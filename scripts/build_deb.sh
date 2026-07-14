@@ -166,6 +166,20 @@ install -Dm755 scripts/install-host-udev.sh \
 # (`--status` / `--remove`) sem o repo. O script resolve o .conf em /usr/share.
 install -Dm755 scripts/install_snd_quirk.sh \
     "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/install_snd_quirk.sh"
+# M10 (auditoria): os scripts que a GUI/doctor executam (via _find_repo_file, que
+# resolve /usr/share/.../scripts) precisam existir no .deb — senão o cartão
+# anti-storm ("Reaplicar fixes seguros") e o doctor caem em no-op silencioso.
+for _s in doctor.sh disable_steam_input.sh fix_wireplumber_default_source.sh usb_recover.sh; do
+    [ -f "scripts/${_s}" ] && install -Dm755 "scripts/${_s}" \
+        "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/${_s}"
+done
+# dualsense_fix.sh + dualsense_fix.desktop (o botão "Reaplicar tudo (terminal)" procura o .desktop
+# 'fix-dualsense'; sem ele, o fallback abre dualsense_fix.sh direto — M8). O
+# _find_repo_file("dualsense_fix.sh") resolve <base>/dualsense_fix.sh, então vai na RAIZ do share.
+[ -f dualsense_fix.sh ] && install -Dm755 dualsense_fix.sh \
+    "${STAGING}/usr/share/hefesto-dualsense4unix/dualsense_fix.sh"
+[ -f assets/dualsense_fix.desktop ] && install -Dm644 assets/dualsense_fix.desktop \
+    "${STAGING}/usr/share/applications/fix-dualsense.desktop"
 # Também copia o conf modules-load para o local que o helper procura
 # em /usr/share/hefesto-dualsense4unix/modules-load/.
 mkdir -p "${STAGING}/usr/share/hefesto-dualsense4unix/modules-load"
