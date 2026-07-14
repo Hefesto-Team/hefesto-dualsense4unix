@@ -178,8 +178,17 @@ done
 # _find_repo_file("dualsense_fix.sh") resolve <base>/dualsense_fix.sh, então vai na RAIZ do share.
 [ -f dualsense_fix.sh ] && install -Dm755 dualsense_fix.sh \
     "${STAGING}/usr/share/hefesto-dualsense4unix/dualsense_fix.sh"
-[ -f assets/dualsense_fix.desktop ] && install -Dm644 assets/dualsense_fix.desktop \
-    "${STAGING}/usr/share/applications/fix-dualsense.desktop"
+# REVIEW-M8-DS-PLACEHOLDER-01: o dualsense_fix.desktop shipa com Exec=__FIX_PATH__ (só o
+# `dualsense_fix.sh --install-launcher` resolvia isso em runtime — que o usuário do .deb
+# nunca roda). Copiar cru deixava o launcher quebrado ("Failed to execute
+# __FIX_PATH__") e o `gtk-launch fix-dualsense` retornando 0 sem rodar nada.
+# Substituímos pelo caminho absoluto do .deb no momento do build.
+if [ -f assets/dualsense_fix.desktop ]; then
+    mkdir -p "${STAGING}/usr/share/applications"
+    sed 's#__FIX_PATH__#/usr/share/hefesto-dualsense4unix/dualsense_fix.sh#g' \
+        assets/dualsense_fix.desktop \
+        > "${STAGING}/usr/share/applications/fix-dualsense.desktop"
+fi
 # Também copia o conf modules-load para o local que o helper procura
 # em /usr/share/hefesto-dualsense4unix/modules-load/.
 mkdir -p "${STAGING}/usr/share/hefesto-dualsense4unix/modules-load"
