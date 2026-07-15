@@ -173,22 +173,8 @@ for _s in doctor.sh disable_steam_input.sh fix_wireplumber_default_source.sh usb
     [ -f "scripts/${_s}" ] && install -Dm755 "scripts/${_s}" \
         "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/${_s}"
 done
-# dualsense_fix.sh + dualsense_fix.desktop (o botão "Reaplicar tudo (terminal)" procura o .desktop
-# 'fix-dualsense'; sem ele, o fallback abre dualsense_fix.sh direto — M8). O
-# _find_repo_file("dualsense_fix.sh") resolve <base>/dualsense_fix.sh, então vai na RAIZ do share.
-[ -f dualsense_fix.sh ] && install -Dm755 dualsense_fix.sh \
-    "${STAGING}/usr/share/hefesto-dualsense4unix/dualsense_fix.sh"
-# REVIEW-M8-DS-PLACEHOLDER-01: o dualsense_fix.desktop shipa com Exec=__FIX_PATH__ (só o
-# `dualsense_fix.sh --install-launcher` resolvia isso em runtime — que o usuário do .deb
-# nunca roda). Copiar cru deixava o launcher quebrado ("Failed to execute
-# __FIX_PATH__") e o `gtk-launch fix-dualsense` retornando 0 sem rodar nada.
-# Substituímos pelo caminho absoluto do .deb no momento do build.
-if [ -f assets/dualsense_fix.desktop ]; then
-    mkdir -p "${STAGING}/usr/share/applications"
-    sed 's#__FIX_PATH__#/usr/share/hefesto-dualsense4unix/dualsense_fix.sh#g' \
-        assets/dualsense_fix.desktop \
-        > "${STAGING}/usr/share/applications/fix-dualsense.desktop"
-fi
+# (O launcher standalone "DualSense Fix (udp)" e o dualsense_fix.sh foram REMOVIDOS — eram
+# baseados na teoria de HW já refutada; a cura de raiz do storm está integrada.)
 # Também copia o conf modules-load para o local que o helper procura
 # em /usr/share/hefesto-dualsense4unix/modules-load/.
 mkdir -p "${STAGING}/usr/share/hefesto-dualsense4unix/modules-load"
