@@ -235,9 +235,9 @@ def resolve_numbered_trigger_mode(
     prontos = UDP_CANNED_TRIGGER_MODES.get(ordinal)
     if prontos is not None:
         raise ValueError(
-            f"TriggerUpdate modo UDP {prontos!r} ({ordinal}) nao implementado: "
-            "e uma curva de forca fechada do protocolo UDP dos mods, sem parametros e sem tabela "
-            "de bytes publicada sob licenca utilizavel"
+            f"TriggerUpdate modo UDP {prontos!r} ({ordinal}) não implementado: "
+            "é uma curva de força fechada do protocolo UDP dos mods, sem parâmetros e sem tabela "
+            "de bytes publicada sob licença utilizável"
         )
     raise ValueError(f"TriggerUpdate modo UDP desconhecido: {ordinal}")
 
