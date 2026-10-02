@@ -193,10 +193,7 @@ def test_o_ativar_diz_o_que_o_lock_manual_comeu(
     _o_disco_tem(monkeypatch, "Ficticio03", "Ficticio07")
     _o_marcador_diz(monkeypatch, None)
     a10_perfis._ESCOLHIDO = "Ficticio03"
-    # SÓ A FALHA É «MENOS» desde 01/10/2026 (`D-0110-SO-A-FALHA-E-MENOS`,
-    # O-QUE-E-DO-COMPUTADOR-NAO-MUDA-COM-O-JOGO-01): a seção que caiu é a que a
-    # frase nomeia.
-    corpo = {"secoes": {"leds": "aplicado", "triggers": "falhou"}}
+    corpo = {"secoes": {"leds": "aplicado", "triggers": "adiado_lock_manual"}}
     ponte = PonteDeMentira(corpo=corpo)
 
     carga = a10_perfis.ativar(_ctx(ativo="Ficticio07"), {"texto": "Ativar"}, ponte)
