@@ -86,7 +86,7 @@ def _forjar_pe(
 
 @pytest.fixture
 def Jogo Fictício A(tmp_path: Path) -> Path:
-    """O jogo QUEBRADO, como ele é no disco dela (medido 16/08/2026)."""
+    """O jogo QUEBRADO, como ele é no disco do usuário (medido 16/08/2026)."""
     alvo = tmp_path / "Jogo Fictício A" / "Jogo Fictício A" / "Binaries" / "Win64"
     alvo.mkdir(parents=True)
     exe = alvo / "Jogo Fictício A-Win64-Shipping.exe"
