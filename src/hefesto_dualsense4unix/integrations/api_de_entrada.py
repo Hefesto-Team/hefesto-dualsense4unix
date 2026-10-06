@@ -21,9 +21,9 @@ Dos 24 jogos, **14 caem no mesmo balde** — a assinatura "XInput e mais nada":
 | jogo | imports do PE | agulhas | funciona hoje com máscara DualSense? |
 |---|---|---|---|
 | **Jogo Fictício A** | (nenhum de entrada) | `rawinput,xinput` | **NÃO** — é o defeito |
-| **FICTICIO04** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil dela) |
-| **Ficticio13** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil dela) |
-| **Ficticio07** | `xinput1_4.dll` | `rawinput,xinput` | **SIM** (perfil dela) |
+| **FICTICIO04** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil do usuário) |
+| **Ficticio13** | (nenhum de entrada) | `rawinput,xinput` | **SIM** (perfil do usuário) |
+| **Ficticio07** | `xinput1_4.dll` | `rawinput,xinput` | **SIM** (perfil do usuário) |
 | **Stray** | `xinput1_3.dll` | `rawinput,xinput` | **SIM** |
 | PEAK, MMJ, Mad King, Jogo Fictício 16, Jogo Fictício 15, オバケイドロ, FICTICIO05,
   Jogo Fictício 04 | (nenhum de entrada) | `rawinput,xinput` | sem perfil |

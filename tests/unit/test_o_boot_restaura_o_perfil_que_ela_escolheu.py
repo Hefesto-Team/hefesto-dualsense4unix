@@ -64,7 +64,7 @@ class _BootDaemon:
 
 
 def _salvar_ficticio07_dela() -> None:
-    """Grava o perfil `Ficticio07` COMO ELE ESTÁ na máquina dela (08/08 01:49)."""
+    """Grava o perfil `Ficticio07` COMO ELE ESTÁ na máquina do usuário (08/08 01:49)."""
     from hefesto_dualsense4unix.profiles.loader import save_profile
     from hefesto_dualsense4unix.profiles.schema import MatchCriteria, Profile
 

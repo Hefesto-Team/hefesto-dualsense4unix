@@ -172,7 +172,7 @@ class TestQualEAPonteDesteAppid:
         assert ponte_confirmada_do_appid("999999") is None
 
     def test_no_empate_vence_quem_sabe_a_ponte(self) -> None:
-        """Duas fichas do mesmo jogo é real no disco dela (ficticio03/ficticio03_2)."""
+        """Duas fichas do mesmo jogo é real no disco do usuário (ficticio03/ficticio03_2)."""
         save_profile(_perfil_de_jogo("Ficticio03", "3357650", prioridade=99))
         save_profile(
             carimbar_ponte(
