@@ -102,7 +102,7 @@ NOMES_DO_DESENHO = (
     "Ficticio01", "Elden Ring", "Ficticio04", "Jogo Fictício B",
     "Orpheus: To Hell and Back", "Ficticio06",
     "Xiaomi Scale S400", "Xiaomi Band 9",
-    "Teclado", "Mouse", "Caixa de som", "Fone", "Celular", "Relógio",
+    "Teclado", "Mouse", "Caixa de som", "Fone", "Celular", "Relógio", "Acessório",
     "Esquerda", "Meio", "Direita",
 )
 
