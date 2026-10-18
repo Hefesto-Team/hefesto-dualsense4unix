@@ -101,9 +101,9 @@ JOGOS_DE_EXEMPLO = (
 MARCA_DO_KIT = "Fala com a Pareado"
 _NO_MENU = "No menu Pareado do jogo: IP 127.0.0.1, porta 20010"
 _EXTRA_DO_KIT = {
-    "pareado-unity": "Use HTTP desligado",
-    "pareado-jj": "Conexão HTTP (20010)",
-    "pareado-rpgmaker": "Mobile",
+    "pareado-unity": "«Use HTTP» desligado",
+    "pareado-jj": "«Conexão HTTP (20010)»",
+    "pareado-rpgmaker": "«Mobile»",
 }
 _OUTRA_MAQUINA = "O jogo fala direto com o app do celular"
 
