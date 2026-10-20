@@ -1,5 +1,9 @@
 # Integrando mods UDP
 
+Este guia é o dos mods do protocolo UDP dos mods, pelo UDP. A extensão do Hefesto (o `hefesto-mod.json`, o processo na caixa,
+o lançador) é outro contrato: [ADR-021](../adr/021-modificacoes-por-processo.md) e
+[a porta das modificações](../protocol/porta-das-modificacoes.md).
+
 O daemon escuta UDP em `127.0.0.1:6969` — a mesma porta do protocolo UDP dos mods no Windows — e traduz as instruções para HID.
 
 **O formato canônico do protocolo UDP dos mods é aceito.** O pacote que o SDK da um terceiro emite (sem campo `version`, `type` como ordinal do enum, `parameters[0]` = `controllerIndex`) chega e é executado. O dialeto textual do Hefesto continua valendo em paralelo, na mesma porta.
