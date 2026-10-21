@@ -148,6 +148,24 @@ def test_trocar_so_a_caixa_do_nome_tambem_leva_as_lembrancas() -> None:
     assert _do_computador() == "perfil:Ficticio07" and _do_perfil("Ficticio03") == "perfil:Ficticio07"
 
 
+def test_a_lembranca_escrita_pelo_slug_tambem_segue_o_nome_novo() -> None:
+    """A lembrança que diz «ficticio07» aponta o mesmo arquivo que «Ficticio07» (`load_profile` acha
+    pelo slug), então ela também vai ao nome novo: o dono casa pelo slug, como o apagado."""
+    from hefesto_dualsense4unix.utils import maquina
+
+    _no_disco("Ficticio03", "Ficticio07")
+    assert maquina.gravar_o_computador(
+        {"global": {"mouse": {"point_and_click": "perfil:ficticio07"}}})
+    session.save_last_profile("ficticio07")
+    session.lembrar_o_ultimo_jogo("ficticio07")
+
+    _renomear("Ficticio07", "Ficticio07 2")
+
+    assert session.load_last_profile() == "Ficticio07 2"
+    assert session._ultimo_jogo_cru() == "Ficticio07 2"
+    assert _do_computador() == "perfil:Ficticio07 2"
+
+
 def test_a_aba_renomeia_pelo_dono_ao_lado_do_que_esquece_o_apagado() -> None:
     """Um dono só para levar as lembranças: o mesmo módulo do `esquecer_o_perfil_apagado`."""
     import inspect
