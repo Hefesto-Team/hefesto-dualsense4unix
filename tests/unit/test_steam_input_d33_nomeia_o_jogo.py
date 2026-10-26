@@ -20,7 +20,6 @@ from hefesto_dualsense4unix.integrations.steam_launch_options import (
 )
 
 _FICTICIO07 = "1599660"
-#: Jogo Fictício 11: o caso legítimo de allowlist (a via oficial de DualSense
 _MMJ = "2111190"
 
 
