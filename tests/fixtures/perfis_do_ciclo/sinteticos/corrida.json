@@ -1,0 +1,91 @@
+{
+  "name": "Corrida",
+  "version": 1,
+  "match": {
+    "type": "criteria",
+    "window_class": [],
+    "window_title_regex": ".*(Jogo Fict\u00edcio A|Jogo Fict\u00edcio B|Jogo Fict\u00edcio C|Jogo Fict\u00edcio D 20|Jogo Fict\u00edcio E 20|Jogo Fict\u00edcio F|Jogo Fict\u00edcio G|Jogo Fict\u00edcio H|Jogo Fict\u00edcio I|Jogo Fict\u00edcio J|Jogo Fict\u00edcio K).*",
+    "process_name": [
+      "jogo_ficticio_a.exe",
+      "jogo_ficticio_b.exe",
+      "jogo_ficticio_c.exe",
+      "jogo_ficticio_d.exe",
+      "jogo_ficticio_e.exe",
+      "jogo_ficticio_f.exe",
+      "jogo_ficticio_g.exe",
+      "jogo_ficticio_h.exe",
+      "jogo_ficticio_i.exe",
+      "jogo_ficticio_j.exe",
+      "jogo_ficticio_k.exe",
+      "jogo_ficticio_l.exe"
+    ]
+  },
+  "priority": 55,
+  "triggers": {
+    "left": {
+      "mode": "Resistance",
+      "params": [
+        5,
+        6
+      ]
+    },
+    "right": {
+      "mode": "MultiPositionVibration",
+      "params": [
+        [
+          0
+        ],
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          8
+        ]
+      ]
+    }
+  },
+  "leds": {
+    "lightbar": [
+      0,
+      180,
+      220
+    ],
+    "player_leds": [
+      false,
+      false,
+      false,
+      true,
+      true
+    ],
+    "lightbar_brightness": 0.8
+  },
+  "rumble": {
+    "passthrough": true
+  },
+  "key_bindings": null,
+  "mode": {
+    "kind": "gamepad",
+    "gamepad_flavor": "xbox"
+  }
+}
