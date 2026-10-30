@@ -1,0 +1,64 @@
+{
+  "name": "Ação",
+  "version": 1,
+  "match": {
+    "type": "criteria",
+    "window_class": [],
+    "window_title_regex": ".*(Jogo Fictício A|Jogo Fictício B|Jogo Fictício C|Jogo Fictício D|Jogo Fictício E|Jogo Fictício F|Jogo Fictício G|Jogo Fictício H|Jogo.*Fictício I|Jogo.*Fictício J|Jogo Fictício K).*",
+    "process_name": [
+      "jogo_ficticio_a.exe",
+      "jogo_ficticio_b.exe",
+      "jogo_ficticio_c.exe",
+      "jogo_ficticio_d.exe",
+      "jogo_ficticio_e.exe",
+      "jogo_ficticio_f.exe",
+      "jogo_ficticio_g.exe",
+      "jogo_ficticio_h.exe",
+      "jogo_ficticio_i.exe"
+    ]
+  },
+  "priority": 65,
+  "triggers": {
+    "left": {
+      "mode": "Rigid",
+      "params": [
+        0,
+        180
+      ]
+    },
+    "right": {
+      "mode": "Vibration",
+      "params": [
+        3,
+        8,
+        20
+      ]
+    }
+  },
+  "leds": {
+    "lightbar": [
+      255,
+      80,
+      0
+    ],
+    "player_leds": [
+      true,
+      true,
+      false,
+      false,
+      false
+    ],
+    "lightbar_brightness": 1.0,
+    "auto_player_colors": true
+  },
+  "rumble": {
+    "passthrough": true,
+    "policy": null,
+    "custom_mult": null
+  },
+  "mode": {
+    "kind": "gamepad",
+    "gamepad_flavor": "xbox"
+  },
+  "suppress_desktop_emulation": false
+}

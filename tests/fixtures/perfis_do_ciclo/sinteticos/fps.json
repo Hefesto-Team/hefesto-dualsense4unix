@@ -1,0 +1,64 @@
+{
+  "name": "FPS",
+  "version": 1,
+  "match": {
+    "type": "criteria",
+    "window_class": [],
+    "window_title_regex": ".*(Jogo Fict\u00edcio A|Jogo Fict\u00edcio B|Jogo Fict\u00edcio C|Jogo Fict\u00edcio D|Jogo Fict\u00edcio E|Jogo Fict\u00edcio F 20|Jogo Fict\u00edcio G|Jogo Fict\u00edcio H|Jogo Fict\u00edcio I|Jogo Fict\u00edcio J|Jogo Fict\u00edcio: K|Jogo Fict\u00edcio L|Jogo Fict\u00edcio M|Jogo Fict\u00edcio N|Jogo Fict\u00edcio O|Jogo Fict\u00edcio P).*",
+    "process_name": [
+      "jogo_ficticio_a",
+      "jogo_ficticio_b.exe",
+      "jogo_ficticio_c.exe",
+      "jogo_ficticio_d.exe",
+      "jogo_ficticio_e.exe",
+      "jogo_ficticio_f.exe",
+      "jogo_ficticio_g.exe",
+      "jogo_ficticio_h.exe",
+      "jogo_ficticio_i.exe",
+      "jogo_ficticio_j.exe",
+      "jogo_ficticio_k.exe",
+      "jogo_ficticio_l.exe"
+    ]
+  },
+  "priority": 60,
+  "triggers": {
+    "left": {
+      "mode": "PulseA",
+      "params": [
+        2,
+        7,
+        180
+      ]
+    },
+    "right": {
+      "mode": "PulseA",
+      "params": [
+        2,
+        7,
+        180
+      ]
+    }
+  },
+  "leds": {
+    "lightbar": [
+      200,
+      20,
+      20
+    ],
+    "player_leds": [
+      false,
+      false,
+      true,
+      false,
+      false
+    ],
+    "lightbar_brightness": 0.9,
+    "auto_player_colors": false
+  },
+  "rumble": {
+    "passthrough": true,
+    "policy": null,
+    "custom_mult": null
+  },
+  "suppress_desktop_emulation": false
+}

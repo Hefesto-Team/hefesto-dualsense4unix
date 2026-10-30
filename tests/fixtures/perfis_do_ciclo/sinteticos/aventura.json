@@ -1,0 +1,117 @@
+{
+  "name": "Aventura",
+  "version": 1,
+  "match": {
+    "type": "criteria",
+    "window_class": [],
+    "window_title_regex": ".*(Jogo Fict\u00edcio A|Jogo Fict\u00edcio B|Jogo Fict\u00edcio C|Jogo Fict\u00edcio D|Jogo Fict\u00edcio E|Jogo Fict\u00edcio F|Jogo Fict\u00edcio G|Jogo Fict\u00edcio H|Jogo Fict\u00edcio I|Jogo Fict\u00edcio J|Jogo Fict\u00edcio K|Jogo Fict\u00edcio L|Jogo Fict\u00edcio M|Jogo.s Fict\u00edcio N|Jogo Fict\u00edcio O).*",
+    "process_name": [
+      "jogo_ficticio_a.exe",
+      "jogo_ficticio_b.exe",
+      "jogo_ficticio_c.exe",
+      "jogo_ficticio_d.exe",
+      "jogo_ficticio_e.exe",
+      "jogo_ficticio_f.exe",
+      "jogo_ficticio_g.exe",
+      "jogo_ficticio_h.exe",
+      "jogo_ficticio_i.exe",
+      "jogo_ficticio_j.exe"
+    ]
+  },
+  "priority": 70,
+  "triggers": {
+    "left": {
+      "mode": "MultiPositionFeedback",
+      "params": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          8
+        ],
+        [
+          8
+        ]
+      ]
+    },
+    "right": {
+      "mode": "MultiPositionFeedback",
+      "params": [
+        [
+          1
+        ],
+        [
+          2
+        ],
+        [
+          3
+        ],
+        [
+          4
+        ],
+        [
+          5
+        ],
+        [
+          6
+        ],
+        [
+          7
+        ],
+        [
+          8
+        ],
+        [
+          8
+        ],
+        [
+          8
+        ]
+      ]
+    }
+  },
+  "leds": {
+    "lightbar": [
+      220,
+      170,
+      30
+    ],
+    "player_leds": [
+      false,
+      true,
+      false,
+      true,
+      false
+    ],
+    "lightbar_brightness": 0.7
+  },
+  "rumble": {
+    "passthrough": true
+  },
+  "key_bindings": null,
+  "mode": {
+    "kind": "gamepad",
+    "gamepad_flavor": "xbox"
+  }
+}
