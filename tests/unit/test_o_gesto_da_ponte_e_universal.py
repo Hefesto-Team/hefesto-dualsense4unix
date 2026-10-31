@@ -15,7 +15,7 @@ EPOCH = 1
 
 QUATRO_JOGOS = [
     ("ficticio03", "dualsense", True),
-    ("Jogo Fictício A", "dualsense", True),
+    ("jogo_ficticio_b", "dualsense", True),
     ("ficticio11", "dualsense", True),
     ("ficticio07", "dualsense", False),
 ]

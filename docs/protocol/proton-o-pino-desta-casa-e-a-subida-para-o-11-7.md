@@ -174,11 +174,11 @@ mapping             = 29 entradas
 | `proton_11` | 3 | `2497900` (preservado), `1245620`, `4046520` |
 | `GE-Proton10-34` | 1 | `2369580` |
 
-Os 24 jogos que carregam o pino: Grim Fandango Remastered, Jogo Fictício 12,
+Os 24 jogos que carregam o pino (dois deles ficam fora desta página): Grim Fandango Remastered, Jogo Fictício 12,
 FAITH, Stray, Ficticio13, Jogo Fictício 15, Ficticio07, Jogo Fictício 16, Bail or Jail,
 Ficticio06, Jogo Fictício 01, Jogo Fictício 11, FICTICIO05, Black Myth:
-Wukong, Avatar Legends, Jogo Fictício A, Jogo Fictício 04, Dark Scrolls, FICTICIO03,
-Jogo Fictício B, PEAK, Pro Jank Footy, ORPHEUS e Future Knight.
+Wukong, Avatar Legends, Jogo Fictício 04, Dark Scrolls, FICTICIO03,
+PEAK, Pro Jank Footy, ORPHEUS e Future Knight.
 
 **As três entradas que o pino não alcança, e a razão de cada uma:**
 
