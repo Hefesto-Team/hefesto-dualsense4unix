@@ -93,7 +93,7 @@ TECLAS = frozenset({
 UNIDADES = frozenset({"MHz", "GHz", "Hz", "kHz", "dB", "dBm", "mA", "ms"})
 
 NOMES_DO_DESENHO = (
-    "Vitória", "Ana", "Pedro", "Rafa", "Davi", "Lia",
+    "Clara", "Ana", "Pedro", "Rafa", "Davi", "Lia",
     "Ficticio01", "Elden Ring", "Ficticio04", "Jogo Fictício B",
     "Orpheus: To Hell and Back", "Ficticio06",
     "Xiaomi Scale S400", "Xiaomi Band 9",
