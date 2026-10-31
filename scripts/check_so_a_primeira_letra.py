@@ -102,6 +102,7 @@ NOMES_DO_DESENHO = (
     "Jogo Fictício 07", "Jogo Fictício 08", "Jogo Fictício 10",
     "Jogo Fictício D", "Jogo Fictício C", "Jogo Fictício G", "Jogo Fictício E",
     "Nora", "Domi", "Ferri", "Servidor Engine", "Game Mode", "Jogo Fictício H",
+    "Corrida de Inverno", "Wine",
 )
 
 DESIGNADORES = frozenset({"Entrada", "Canal", "Player", "Controle"})
