@@ -21,9 +21,9 @@ from hefesto_dualsense4unix.integrations.prontuario_dos_jogos import (
     curar_o_que_e_automatico,
 )
 
-_FICTICIO04 = "2497900"
-_FICTICIO07 = "1599660"
-_MMJ = "2111190"
+_FICTICIO04 = "9949958"
+_FICTICIO07 = "9931993"
+_MMJ = "9942223"
 
 
 def _vdf(
