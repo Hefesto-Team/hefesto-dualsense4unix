@@ -1735,19 +1735,19 @@ def _numero(n: int) -> str:
 CONF_DE_EXEMPLO = Conf("steam", "Steam", "Do sistema", "~/.steam/steam", "48 jogos", 2,
                        ("~/Jogos/SteamLibrary",), True)
 IMPEDIMENTOS_DE_EXEMPLO = (
-    LinhaDeImpedimento("entrada:1", "Jogo Fictício 07",
+    LinhaDeImpedimento("entrada:1", "Jogo um",
                        "Steam Input ligado", "Desligar o Steam Input"),
-    LinhaDeImpedimento("proton:2", "Jogo Fictício 08",
+    LinhaDeImpedimento("proton:2", "Jogo dois",
                        "Fora do Proton fixado", "Usar o Proton fixado"),
 )
 
 
 JOGOS_DA_STEAM = (
-    JogoDaLista("steam_app_1", "Jogo Fictício 07", True),
-    JogoDaLista("steam_app_2", "Jogo Fictício 08"),
-    JogoDaLista("steam_app_3", "Jogo Fictício 01", True),
-    JogoDaLista("steam_app_4", "Ficticio09"),
-    JogoDaLista("steam_app_5", "Jogo Fictício 10"),
+    JogoDaLista("steam_app_1", "Jogo um", True),
+    JogoDaLista("steam_app_2", "Jogo dois"),
+    JogoDaLista("steam_app_3", "Jogo três", True),
+    JogoDaLista("steam_app_4", "Jogo quatro"),
+    JogoDaLista("steam_app_5", "Jogo cinco"),
 )
 
 

@@ -82,7 +82,7 @@ MARCAS = frozenset({
     "DualSense", "DualSense4Unix", "Hefesto", "Steam", "Linux", "Unix", "Proton",
     "Xbox", "Freestyle", "Nintendo", "Pro", "Sony", "PlayStation", "Windows",
     "Wi-Fi", "Bluetooth", "Vulkan", "Big", "Picture", "Input", "Ryujinx",
-    "Lutris", "Heroic", "Wayland", "AppImage", "Flatpak", "Xiaomi", "Edge",
+    "Lutris", "Heroic", "Wayland", "AppImage", "Flatpak", "Edge",
     "Pareado", "Servidor", "Kyty",
 })
 
@@ -95,13 +95,8 @@ UNIDADES = frozenset({"MHz", "GHz", "Hz", "kHz", "dB", "dBm", "mA", "ms"})
 
 NOMES_DO_DESENHO = (
     "Clara", "Ana", "Pedro", "Rafa",
-    "Ficticio01", "Elden Ring", "Ficticio04", "Jogo Fictício B",
-    "Orpheus: To Hell and Back", "Ficticio06",
-    "Xiaomi Scale S400", "Xiaomi Band 9",
     "Teclado", "Mouse", "Caixa de som", "Fone", "Celular", "Relógio", "Acessório",
     "Esquerda", "Meio", "Direita",
-    "Jogo Fictício 07", "Jogo Fictício 08", "Jogo Fictício 10",
-    "Jogo Fictício H",
     "Corrida de Inverno", "Wine",
 )
 
