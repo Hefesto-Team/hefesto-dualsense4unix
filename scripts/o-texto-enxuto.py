@@ -359,12 +359,7 @@ def catraca_do_volume(a: argparse.Namespace, raiz: Path) -> int:
         if a.registrar_subida:
             print(f"  nada a registrar (hoje={veredito.numero} piso={veredito.piso.numero})")
             return 0
-        rc = executar(catraca, a, titulo)
-        if rc == 0 and veredito.numero is not None and veredito.piso.numero is not None \
-                and veredito.numero < veredito.piso.numero:
-            print(f"  o volume desceu ({veredito.piso.numero} -> {veredito.numero}): "
-                  f"grave o piso novo com `{Path(sys.argv[0]).name} --catraca --aceitar {NOME}`")
-        return rc
+        return executar(catraca, a, titulo)
     assert veredito.numero is not None and veredito.piso.numero is not None
     origem = regua("check_a_origem.py")
     pagas = sorted({o for o in origem.origens_da_faixa(raiz, a.base, a.origem) if o in origem.ids_validos(raiz)})
