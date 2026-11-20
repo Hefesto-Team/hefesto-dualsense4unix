@@ -513,11 +513,18 @@ class TestACatracaDoVolume:
         git(repo, "commit", "-q", "-m", "mais um comentário\n\nOrigem: D-NAO-EXISTE")
         assert o_script(repo, "--catraca").returncode == 1
 
-    def test_descer_passa_e_pede_o_piso_novo(self, tmp_path: Path) -> None:
+    def test_descer_regrava_o_piso_e_voltar_ao_numero_velho_reprova(self, tmp_path: Path) -> None:
         repo = self._com_piso(tmp_path)
+        caderno = repo / "docs/data/o-texto-enxuto.json"
+        antes = json.loads(caderno.read_text(encoding="utf-8"))["medidas"]["texto-em-src"]["piso"]
         (repo / PACOTE / "c.py").write_text("X = 1\n", encoding="utf-8")
         corrida = o_script(repo, "--catraca")
-        assert corrida.returncode == 0 and "--aceitar" in corrida.stdout
+        assert corrida.returncode == 0 and "regravado" in corrida.stdout, corrida.stdout
+        depois = json.loads(caderno.read_text(encoding="utf-8"))["medidas"]["texto-em-src"]["piso"]
+        assert depois == _volume(repo) < antes
+        docstring = '"""' + "\n".join(f"linha {i}" for i in range(4)) + '\n"""\n'
+        (repo / PACOTE / "c.py").write_text(docstring + "X = 1\n", encoding="utf-8")
+        assert o_script(repo, "--catraca").returncode == 1
 
     def test_o_piso_da_arvore_real_esta_gravado(self) -> None:
         caderno = (RAIZ / "docs/data/o-texto-enxuto.json").read_text(encoding="utf-8")

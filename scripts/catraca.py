@@ -92,7 +92,13 @@ class Veredito:
 
 
 class Catraca:
-    """O motor. Uma instância por caderno."""
+    """O motor. Uma instância por caderno.
+
+    ``DESCE_SOZINHA``: o ``executar`` regrava o piso menor quando o número desceu e a medida
+    está verde; nunca maior. Uma catraca com folga própria desliga e desce pelo seu gesto.
+    """
+
+    DESCE_SOZINHA = True
 
     def __init__(self, caderno: Path, medidas: Sequence[Medida], raiz: Path) -> None:
         self.caderno = Path(caderno)
@@ -269,6 +275,18 @@ class Catraca:
                 ja_nomeados.add(chave)
         linhas.extend(nome for nome in censo.nomes if nome not in ja_nomeados)
         return tuple(linhas)
+
+    def desceu(self, v: Veredito) -> bool:
+        """O número verde ficou abaixo do piso: o piso novo é o de hoje."""
+        return v.estado == VERDE and v.numero is not None and v.piso.numero is not None \
+            and v.numero < v.piso.numero
+
+    def desce_sozinha(self, vereditos: Sequence[Veredito]) -> list[str]:
+        """Regrava o piso menor das medidas que desceram. Nunca maior."""
+        descidas = [v.medida.nome for v in vereditos if self.desceu(v)]
+        for nome in descidas:
+            self.aceitar([nome], "o teto desceu sozinho com o número")
+        return descidas
 
     def aceitar(self, nomes: Sequence[str] | None = None, razao: str = "") -> list[str]:
         """Desce o piso até o número de hoje. **Só desce.**"""
@@ -478,4 +496,8 @@ def _executar(catraca: Catraca, argumentos: argparse.Namespace, titulo: str) -> 
             )
         )
         return 0 if all(v.passa for v in vereditos) else 1
-    return relatar(vereditos, titulo)
+    rc = relatar(vereditos, titulo)
+    if rc == 0 and catraca.DESCE_SOZINHA:
+        for nome in catraca.desce_sozinha(vereditos):
+            print(f"  o piso de «{nome}» desceu e foi regravado")
+    return rc

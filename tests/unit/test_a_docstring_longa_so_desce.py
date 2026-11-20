@@ -6,9 +6,10 @@ A-DOCSTRING-DIZ-O-CONTRATO-E-A-HISTORIA-MORA-NO-DOCUMENTO-01.
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
-from typing import Any
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -77,15 +78,16 @@ def test_a_docstring_que_cresce_no_mesmo_arquivo_reprova(
     assert "um.py" in saida
 
 
-def test_abaixo_do_piso_passa_e_pede_a_descida(
+def test_abaixo_do_piso_passa_e_o_piso_desce_sozinho(
     arvore: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    caderno = arvore / _modulo().CADERNO
     _escreve(arvore, "um.py", _docstring(11) + "x = 1\n")
     rc, saida = _roda(arvore, capsys)
     assert rc == 0, saida
-    assert "--aceitar docstring-longa" in saida, "descer o piso é um gesto pedido, não calado"
-    rc, _ = _roda(arvore, capsys, "--aceitar", "docstring-longa")
-    assert rc == 0
+    assert "regravado" in saida, "o piso desce no ato, sem gesto pedido"
+    gravado = json.loads(caderno.read_text(encoding="utf-8"))["medidas"]["docstring-longa"]
+    assert gravado["piso"] == 11
     _escreve(arvore, "um.py", _docstring(12) + "x = 1\n")
     rc, saida = _roda(arvore, capsys)
     assert rc == 1, "depois de descer, voltar ao tamanho velho já é subir: " + saida
@@ -144,6 +146,6 @@ def test_pacote_vazio_nao_e_verde(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 def test_a_arvore_de_verdade_esta_no_piso(capsys: pytest.CaptureFixture[str]) -> None:
     """A régua da casa: o pacote de verdade não passa do piso gravado em `docs/data`."""
-    rc = _modulo().main([])
+    rc = _modulo().main(["--json"])
     saida = capsys.readouterr().out
     assert rc == 0, saida
