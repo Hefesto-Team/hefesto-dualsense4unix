@@ -13,38 +13,25 @@ de sintoma, um projeto que só cresce.
    prazo (``timeout=``) por constante e ``except`` que só engole (e o seu gêmeo,
    ``with suppress(Exception)``). O teto é POR
    ARQUIVO: um remendo novo não se esconde atrás de um velho que saiu noutro.
-3. ``tamanho``: as linhas de ``src/``, ``tests/``, ``scripts/`` e ``docs/``
-   versionados. Crescer só passa se algum commit da faixa trouxer
-   ``Origem: <id>`` com o id de uma linha do ``mapa-controles.csv`` ou de uma
-   decisão do ``decisoes-de-produto.csv``.
+3. o peso em tokens do repositório inteiro, que é de ``scripts/o-peso.py``: este portão o chama
+   no fim, e o piso e o orçamento da leva moram em ``docs/data/o-peso.json``.
 
 Medido por AST, nunca por palavra no texto: comentário e string não contam.
-O teto mora em ``docs/data/a-catraca-da-origem.json`` e DESCE sozinho (o portão
-o regrava menor; nunca maior). Para subir de propósito, ``--forcar-piso``.
-
-Faixa dos commits do tamanho: ``--base REV``, ou ``HEFESTO_BASE_DA_LEVA``, ou a
-base da leva (``merge-base HEAD dev``), ou, no próprio ``dev``, o último commit
-que mexeu no teto. Uma ``Origem:`` ainda sem commit entra por
-``--origem ID`` ou ``HEFESTO_ORIGEM``.
-
-O pagamento viaja com o crescimento. Na integração, o crescimento passa por causa da
-``Origem:`` da faixa; no ``dev``, depois do merge ff, a faixa é vazia e o mesmo número
-reprova. Por isso o fecho roda ``--registrar-subida`` ANTES do merge: se o tamanho passou
-do piso e a faixa o paga, o piso sobe no caderno, com a razão gerada (as ``Origem:`` que
-pagaram), e o ``dev`` herda o piso novo. Sem ``Origem:`` válida nenhum piso sobe;
-``--registrar-subida --conferir`` diz o que registraria, sem gravar.
+O teto mora em ``docs/data/a-catraca-da-origem.json`` e DESCE sozinho (o motor o regrava menor;
+nunca maior; ``--conferir`` só mede). Para subir de propósito, ``--forcar-piso``.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
 import csv
-import os
+import importlib.util
 import re
-import subprocess
 import sys
 from collections.abc import Iterable
 from pathlib import Path
+from types import ModuleType
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,16 +50,10 @@ from catraca import (
 PACOTE = Path("src") / "hefesto_dualsense4unix"
 CADERNO = Path("docs/data/a-catraca-da-origem.json")
 DONOS = Path("docs/data/donos-de-comportamento.csv")
-MAPA = Path("docs/data/mapa-controles.csv")
-DECISOES = Path("docs/data/decisoes-de-produto.csv")
-TEMPOS_DA_SUITE = Path("docs/data/tempos-da-suite.csv")
-TEMPOS_DA_CASA = Path("docs/data/tempos-da-casa.json")
-GERADOS_PELO_FECHO = frozenset({CADERNO, TEMPOS_DA_SUITE, TEMPOS_DA_CASA})
 
 VEREDITO_DE_EIXO = "EIXO"
 CASOS = "casos-especiais-fora-do-dono"
 REMENDOS = "remendos-de-sintoma"
-TAMANHO = "tamanho"
 
 _NOMES = {
     "transporte": r"_*(transporte|transport|via)",
@@ -364,204 +345,62 @@ class CatracaDaOrigem(Catraca):
             entrou=subiram)
 
 
-_EXTENSOES = frozenset({".py", ".sh", ".md", ".csv", ".json", ".html", ".toml", ".yml",
-                        ".yaml", ".txt", ".css", ".js", ".po", ".pot", ".service", ".rules",
-                        ".conf", ".desktop", ".svg", ".xml", ".cfg", ".ini"})
-_PASTAS = ("src", "tests", "scripts", "docs")
-
-
-def _versionados(raiz: Path) -> list[Path]:
-    if (raiz / ".git").exists():
-        saida = subprocess.run(
-            ["git", "ls-files", "-z", "--", *_PASTAS], cwd=raiz, capture_output=True, check=False)
-        if saida.returncode == 0:
-            return [raiz / p for p in saida.stdout.decode().split("\0") if p]
-    return [p for pasta in _PASTAS for p in sorted((raiz / pasta).rglob("*")) if p.is_file()]
-
-
-def censo_do_tamanho(raiz: Path) -> Censo:
-    por_pasta = dict.fromkeys(_PASTAS, 0)
-    arquivos = 0
-    for p in _versionados(raiz):
-        gerado = p.relative_to(raiz) in GERADOS_PELO_FECHO
-        if p.suffix not in _EXTENSOES or not p.is_file() or gerado:
-            continue
-        try:
-            texto = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        arquivos += 1
-        por_pasta[p.relative_to(raiz).parts[0]] += texto.count("\n")
-    return Censo(numero=sum(por_pasta.values()), universo=arquivos, por_item=por_pasta,
-                 nota="linhas de src, tests, scripts e docs versionados")
-
-
 MEDIDAS = (
     Medida(CASOS, "ramos que decidem por eixo, escritos fora do dono do eixo",
            censo_dos_casos, "ramos"),
     Medida(REMENDOS, "remendos de sintoma acima do teto de cada arquivo",
            censo_dos_remendos, "remendos"),
-    Medida(TAMANHO, "linhas de src, tests, scripts e docs versionados",
-           censo_do_tamanho, "linhas"),
 )
 
-_TRAILER = re.compile(r"^Origem:[ \t]*(\S+)[ \t]*$", re.M)
-
-
-def ids_validos(raiz: Path) -> set[str]:
-    ids: set[str] = set()
-    for arquivo in (MAPA, DECISOES):
-        caminho = raiz / arquivo
-        if caminho.exists():
-            with caminho.open(encoding="utf-8", newline="") as fh:
-                ids.update(linha[0].strip() for linha in csv.reader(fh) if linha)
-    return ids
-
-
-def origens_da_faixa(raiz: Path, base: str | None, extra: str | None = None) -> list[str]:
-    """Os ``Origem:`` das mensagens de ``base..HEAD`` (git), mais a que ainda não tem commit."""
-    achadas: list[str] = []
-    extra = (extra or os.environ.get("HEFESTO_ORIGEM", "")).strip()
-    if extra:
-        achadas.append(extra)
-    if base is None:
-        base = (os.environ.get("HEFESTO_BASE_DA_LEVA") or _base_da_leva(raiz)
-                or _ultimo_commit_do_teto(raiz))
-    if base and set(base) == {"0"}:
-        base = _ultimo_commit_do_teto(raiz)
-    if base:
-        saida = subprocess.run(
-            ["git", "log", "--format=%B%x00", f"{base}..HEAD"], cwd=raiz,
-            capture_output=True, text=True, check=False)
-        if saida.returncode == 0:
-            for mensagem in saida.stdout.split("\0"):
-                achadas.extend(_TRAILER.findall(mensagem))
-    return achadas
-
-
-def _base_da_leva(raiz: Path) -> str | None:
-    """Onde a leva saiu do ``dev``: a faixa é o que a integração recebe, não o dia.
-
-    Uma leva nasce do ``dev`` (a integração e cada árvore de entrada), e o ``dev``
-    só anda no fecho; logo ``merge-base HEAD dev`` é a base da leva inteira, e a
-    faixa não encolhe quando o teto se regrava no meio da leva. No próprio ``dev``
-    (faixa vazia) vale o último commit que mexeu no teto.
-    """
-    saida = subprocess.run(
-        ["git", "merge-base", "HEAD", "dev"], cwd=raiz,
-        capture_output=True, text=True, check=False)
-    base = saida.stdout.strip() if saida.returncode == 0 else ""
-    topo = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=raiz, capture_output=True, text=True, check=False)
-    return base if base and base != topo.stdout.strip() else None
-
-
-def _ultimo_commit_do_teto(raiz: Path) -> str | None:
-    saida = subprocess.run(
-        ["git", "log", "-1", "--format=%H", "--", str(CADERNO)], cwd=raiz,
-        capture_output=True, text=True, check=False)
-    return saida.stdout.strip() or None if saida.returncode == 0 else None
-
-
-def avaliar_o_tamanho(veredito: Veredito, raiz: Path, base: str | None,
-                      origem: str | None) -> tuple[bool, str]:
-    """Cresceu? Passa se a faixa trouxer uma ``Origem:`` que existe. ``(passa, relato)``."""
-    if veredito.estado != "VERMELHO" or veredito.numero is None or veredito.piso.numero is None:
-        return veredito.passa, ""
-    delta = veredito.numero - veredito.piso.numero
-    ids = ids_validos(raiz)
-    achadas = origens_da_faixa(raiz, base, origem)
-    boas = [o for o in achadas if o in ids]
-    ruins = [o for o in achadas if o not in ids]
-    if boas:
-        return True, (f"tamanho: +{delta} linhas ({veredito.piso.numero} -> {veredito.numero}),"
-                      f" pagas por Origem: {', '.join(sorted(set(boas)))}")
-    dica = (f" (Origem sem linha no mapa nem nas decisões: {', '.join(sorted(set(ruins)))})"
-            if ruins else "")
-    return False, (f"tamanho: +{delta} linhas ({veredito.piso.numero} -> {veredito.numero})"
-                   f" sem `Origem: <id>` na faixa{dica}. O id é o de uma linha do "
-                   f"{MAPA} ou de uma decisão do {DECISOES}.")
-
-
-def registrar_subida(catraca: Catraca, raiz: Path, base: str | None, origem: str | None,
-                     so_conferir: bool = False) -> tuple[int, str]:
-    """Sobe o piso do tamanho quando ele passou do piso E a faixa o paga. ``(rc, relato)``.
-
-    0: nada a registrar, ou registrou (com ``so_conferir``, 1 diz «registraria»).
-    1: o tamanho passou do piso e a faixa não o paga, e nenhum piso sobe.
-    """
-    veredito = next(v for v in catraca.comparar([TAMANHO]) if v.medida.nome == TAMANHO)
-    if veredito.estado != "VERMELHO" or veredito.numero is None or veredito.piso.numero is None:
-        return 0, f"tamanho: nada a registrar (hoje={veredito.numero} piso={veredito.piso.numero})"
-    passa, relato = avaliar_o_tamanho(veredito, raiz, base, origem)
-    if not passa:
-        return 1, f"{relato}\n      nenhum piso sobe sem Origem: a subida NÃO foi registrada."
-    topo = subprocess.run(
-        ["git", "rev-parse", "--short=12", "HEAD"], cwd=raiz, capture_output=True,
-        text=True, check=False).stdout.strip() or "sem git"
-    razao = f"{relato}; registrado no fecho, topo {topo}"
-    if so_conferir:
-        return 1, f"registraria: {razao}"
-    catraca.forcar_piso(TAMANHO, razao)
-    return 0, f"registrada: {razao}"
+def _o_peso() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("_o_peso", Path(__file__).with_name("o-peso.py"))
+    assert spec is not None and spec.loader is not None
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["_o_peso"] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = montar_argumentos(__doc__.split("\n", 1)[0])
-    p.add_argument("--base", default=None, help="a faixa dos commits do tamanho (base..HEAD)")
-    p.add_argument("--origem", default=None, help="uma Origem ainda sem commit")
-    p.add_argument("--registrar-subida", action="store_true",
-                   help="o fecho: sobe o piso do tamanho quando a faixa o paga (grava a razão no caderno)")
-    p.add_argument("--conferir", action="store_true",
-                   help="com --registrar-subida: diz o que registraria, sem gravar (sai 1 se registraria)")
+    p = montar_argumentos((__doc__ or "").split("\n", 1)[0])
+    p.add_argument("--conferir", action="store_true", help="só mede: nenhum piso é regravado")
+    p.add_argument("--base", default=None, help=argparse.SUPPRESS)
     a = p.parse_args(argv)
     raiz = Path(a.raiz) if a.raiz else RAIZ
     catraca = CatracaDaOrigem(raiz / CADERNO, MEDIDAS, raiz)
-    if a.conferir and not a.registrar_subida:
-        print("RECUSADO: --conferir só vale com --registrar-subida", file=sys.stderr)
-        return 2
-    if a.registrar_subida:
-        if a.aceitar is not None or a.forcar_piso:
-            print("RECUSADO: --registrar-subida não se mistura com --aceitar nem --forcar-piso",
-                  file=sys.stderr)
-            return 2
-        try:
-            rc, relato = registrar_subida(catraca, raiz, a.base, a.origem, a.conferir)
-        except CatracaTorta as erro:
-            print(f"RECUSADO: {erro}", file=sys.stderr)
-            return 2
-        print(f"  {relato}")
-        return rc
-    if a.aceitar is not None or a.forcar_piso:
+    catraca.DESCE_SOZINHA = not a.conferir
+    if a.aceitar is not None or a.forcar_piso or a.json:
         return executar(catraca, a, "A catraca da origem")
     try:
         vereditos = catraca.comparar()
+        peso = _o_peso()
+        catraca_do_peso = peso.CatracaDoPeso(raiz / peso.CADERNO, peso.MEDIDAS, raiz)
+        catraca_do_peso.DESCE_SOZINHA = not a.conferir
     except CatracaTorta as erro:
         print(f"RECUSADO: {erro}", file=sys.stderr)
         return 2
     rc = 0
     for v in vereditos:
-        passa = v.passa
-        relato = ""
-        if v.medida.nome == TAMANHO:
-            passa, relato = avaliar_o_tamanho(v, raiz, a.base, a.origem)
         agora = "—" if v.numero is None else v.numero
         piso = "(sem piso)" if not v.piso.existe else v.piso.numero
-        print(f"  [{'VERDE' if passa else v.estado:<10}] {v.medida.nome:<30} hoje={agora} piso={piso}")
-        if relato:
-            print(f"      {relato}")
-        if not passa:
+        print(f"  [{v.estado:<10}] {v.medida.nome:<30} hoje={agora} piso={piso}")
+        if not v.passa:
             rc = 1
             for q in v.queixas:
                 print(f"      {q}")
             for linha in v.entrou[:30]:
                 print(f"      {linha}")
-    if rc == 0:
+    if rc == 0 and catraca.DESCE_SOZINHA:
         for nome in catraca.desce_sozinha(vereditos):
             print(f"  o teto de «{nome}» desceu e foi regravado")
-    else:
+    try:
+        rc_do_peso = peso.conferir(catraca_do_peso)
+    except CatracaTorta as erro:
+        print(f"RECUSADO: {erro}", file=sys.stderr)
+        return 2
+    if rc:
         print("\nA catraca da origem REPROVOU: a cura mora no dono do eixo, não ao lado dele.")
-    return rc
+    return rc or rc_do_peso
 
 
 if __name__ == "__main__":
