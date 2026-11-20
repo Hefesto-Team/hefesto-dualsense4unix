@@ -267,6 +267,8 @@ def medidas_da(casa: Path | None) -> tuple[Medida, ...]:
 class CatracaDoTempo(Catraca):
     """O motor, com a folga: tempo é ruído, e o piso só se mexe fora da folga."""
 
+    DESCE_SOZINHA = False
+
     def folga(self, nome: str) -> int:
         bruto = self._ler_caderno().get("medidas", {}).get(nome, {})
         valor = bruto.get("folga")

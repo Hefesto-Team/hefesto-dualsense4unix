@@ -12,7 +12,7 @@ função que passam de ``LIMITE`` linhas (contadas pelo ``ast``, texto cru:
 comentário e string que não são docstring não contam). O piso mora em
 ``docs/data/a-catraca-da-docstring-longa.json`` e é o motor de ``scripts/catraca.py``:
 um número que sobe reprova e diz o ARQUIVO que subiu; o que desce passa e pede a
-descida do piso (``--aceitar``), que este portão não regrava sozinho.
+descida do piso, que o motor regrava sozinho.
 
 Para subir de propósito: ``--forcar-piso docstring-longa «razão»``.
 """
@@ -28,7 +28,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from catraca import (
     Catraca,
-    CatracaTorta,
     Censo,
     Medida,
     executar,
@@ -98,19 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     a = p.parse_args(argv)
     raiz = Path(a.raiz) if a.raiz else RAIZ
     catraca = Catraca(raiz / CADERNO, MEDIDAS, raiz)
-    rc = executar(catraca, a, "A catraca da docstring longa")
-    if rc == 0 and a.aceitar is None and not a.forcar_piso and not a.json:
-        try:
-            for v in catraca.comparar():
-                if v.piso.numero is not None and v.numero is not None and v.numero < v.piso.numero:
-                    print(
-                        f"  o número desceu ({v.piso.numero} -> {v.numero}): "
-                        f"grave o piso novo com `{Path(sys.argv[0]).name} --aceitar {NOME}`"
-                    )
-        except CatracaTorta as erro:
-            print(f"RECUSADO: {erro}", file=sys.stderr)
-            return 2
-    return rc
+    return executar(catraca, a, "A catraca da docstring longa")
 
 
 if __name__ == "__main__":

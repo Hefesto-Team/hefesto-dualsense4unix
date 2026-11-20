@@ -54,6 +54,7 @@ from catraca import (
     CatracaTorta,
     Censo,
     Medida,
+    VERDE,
     Veredito,
     executar,
     montar_argumentos,
@@ -340,9 +341,14 @@ def censo_dos_remendos(raiz: Path) -> Censo:
 class CatracaDaOrigem(Catraca):
     """O motor, com uma regra a mais: o teto dos remendos é POR ARQUIVO."""
 
+    def desceu(self, v: Veredito) -> bool:
+        return super().desceu(v) or (
+            v.estado == VERDE and v.numero is not None and v.piso.numero is not None
+            and v.medida.nome == REMENDOS and v.censo.por_item != v.piso.por_item)
+
     def _comparar_uma(self, medida: Medida) -> Veredito:
         v = super()._comparar_uma(medida)
-        if medida.nome != REMENDOS or v.estado != "VERDE":
+        if medida.nome != REMENDOS or v.estado != VERDE:
             return v
         subiram = tuple(
             f"{arq}: {v.piso.por_item.get(arq, 0)} -> {n}"
@@ -500,20 +506,6 @@ def registrar_subida(catraca: Catraca, raiz: Path, base: str | None, origem: str
     return 0, f"registrada: {razao}"
 
 
-def _desce_sozinho(catraca: Catraca, vereditos: list[Veredito]) -> list[str]:
-    """Regrava o teto menor quando o número desceu. Nunca maior."""
-    descidas = []
-    for v in vereditos:
-        if v.estado != "VERDE" or v.numero is None or v.piso.numero is None:
-            continue
-        mudou = v.numero < v.piso.numero or (
-            v.medida.nome == REMENDOS and v.censo.por_item != v.piso.por_item)
-        if mudou:
-            catraca.aceitar([v.medida.nome], "o teto desceu sozinho com o número")
-            descidas.append(v.medida.nome)
-    return descidas
-
-
 def main(argv: list[str] | None = None) -> int:
     p = montar_argumentos(__doc__.split("\n", 1)[0])
     p.add_argument("--base", default=None, help="a faixa dos commits do tamanho (base..HEAD)")
@@ -565,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
             for linha in v.entrou[:30]:
                 print(f"      {linha}")
     if rc == 0:
-        for nome in _desce_sozinho(catraca, vereditos):
+        for nome in catraca.desce_sozinha(vereditos):
             print(f"  o teto de «{nome}» desceu e foi regravado")
     else:
         print("\nA catraca da origem REPROVOU: a cura mora no dono do eixo, não ao lado dele.")
