@@ -348,36 +348,13 @@ MEDIDAS = (Medida(NOME, f"linhas de comentário e de docstring em {PACOTE}", cen
 
 
 def catraca_do_volume(a: argparse.Namespace, raiz: Path) -> int:
-    """O volume só desce. Subir passa com ``Origem: <id>`` na faixa, como a catraca da origem."""
+    """O volume só desce, e o piso desce sozinho. Subir é `--forcar-piso` com a razão."""
     catraca = Catraca(raiz / CADERNO, MEDIDAS, raiz)
-    titulo = "A catraca do texto enxuto"
-    if a.forcar_piso or a.aceitar is not None:
-        return executar(catraca, a, titulo)
-    veredito = catraca.comparar()[0]
-    subiu = veredito.estado == "VERMELHO" and veredito.numero is not None and veredito.piso.numero is not None
-    if not subiu:
-        if a.registrar_subida:
-            print(f"  nada a registrar (hoje={veredito.numero} piso={veredito.piso.numero})")
-            return 0
-        return executar(catraca, a, titulo)
-    assert veredito.numero is not None and veredito.piso.numero is not None
-    origem = regua("check_a_origem.py")
-    pagas = sorted({o for o in origem.origens_da_faixa(raiz, a.base, a.origem) if o in origem.ids_validos(raiz)})
-    delta = f"+{veredito.numero - veredito.piso.numero} linhas ({veredito.piso.numero} -> {veredito.numero})"
-    if not pagas:
-        print(f"{NOME}: {delta} sem `Origem: <id>` na faixa. O id é o de uma linha de "
-              f"{origem.MAPA} ou de {origem.DECISOES}.")
-        for linha in veredito.entrou[:TETO_DA_SAIDA]:
-            print(f"      {linha}")
-        return 1
-    if a.registrar_subida:
-        topo = _git(raiz, "rev-parse", "--short=12", "HEAD").stdout.strip() or "sem git"
-        razao = f"{NOME}: {delta}, pagas por Origem: {', '.join(pagas)}; registrado no fecho, topo {topo}"
-        catraca.forcar_piso(NOME, razao)
-        print(f"  registrada: {razao}")
-        return 0
-    print(f"{NOME}: {delta}, pagas por Origem: {', '.join(pagas)}")
-    return 0
+    catraca.DESCE_SOZINHA = not a.conferir
+    rc = executar(catraca, a, "A catraca do texto enxuto")
+    if rc == 1 and not a.json:
+        print(f"  o volume só sobe com `--catraca --forcar-piso {NOME} «razão»`")
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -390,12 +367,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--tudo", action="store_true", help="todos os arquivos versionados no escopo")
     p.add_argument("--mudados", action="store_true", help="os arquivos mudados desde o pé comum com o `dev`")
     p.add_argument("--catraca", action="store_true", help="o volume de comentário e docstring em src/")
-    p.add_argument("--registrar-subida", action="store_true",
-                   help="o fecho: sobe o piso do volume quando a faixa o paga (grava a razão no caderno)")
     p.add_argument("--verbosos", type=int, default=0, metavar="N",
                    help="imprime os N arquivos de src/ com mais linhas de comentário e docstring")
-    p.add_argument("--base", default=None, help="a faixa dos commits da catraca (base..HEAD)")
-    p.add_argument("--origem", default=None, help="uma Origem ainda sem commit")
     a = p.parse_args(argv)
     raiz = Path(a.raiz).resolve() if a.raiz else RAIZ
     try:
@@ -403,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
             for nome, linhas in sorted(censo_do_volume(raiz).por_item.items(), key=lambda i: (-i[1], i[0]))[: a.verbosos]:
                 print(f"{PACOTE}{nome}\t{linhas}")
             return 0
-        if a.catraca or a.registrar_subida:
+        if a.catraca:
             return catraca_do_volume(a, raiz)
         if a.conferir and a.aplicar:
             print("RECUSADO: --conferir e --aplicar se excluem", file=sys.stderr)

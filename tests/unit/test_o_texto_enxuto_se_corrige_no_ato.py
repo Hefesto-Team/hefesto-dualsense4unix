@@ -492,26 +492,19 @@ class TestACatracaDoVolume:
         git(repo, "commit", "-q", "-m", "mais um comentário")
         corrida = o_script(repo, "--catraca")
         assert corrida.returncode == 1, corrida.stdout
-        assert "c.py" in corrida.stdout and "Origem" in corrida.stdout
+        assert "c.py" in corrida.stdout and "--forcar-piso" in corrida.stdout
 
-    def test_com_origem_passa_e_o_fecho_registra_a_subida(self, tmp_path: Path) -> None:
+    def test_a_origem_na_faixa_nao_paga_so_o_forcar_piso_sobe(self, tmp_path: Path) -> None:
         repo = self._com_piso(tmp_path)
         (repo / PACOTE / "c.py").write_text(_comentarios(46) + "X = 1\n", encoding="utf-8")
         git(repo, "add", "-A")
         git(repo, "commit", "-q", "-m", "mais um comentário\n\nOrigem: D-TESTE-1")
-        paga = o_script(repo, "--catraca")
-        assert paga.returncode == 0 and "D-TESTE-1" in paga.stdout
-        registrou = o_script(repo, "--registrar-subida")
-        assert registrou.returncode == 0 and "registrada" in registrou.stdout
-        caderno = json.loads((repo / "docs/data/o-texto-enxuto.json").read_text(encoding="utf-8"))
-        assert "D-TESTE-1" in json.dumps(caderno)
-
-    def test_origem_que_nao_existe_nao_paga(self, tmp_path: Path) -> None:
-        repo = self._com_piso(tmp_path)
-        (repo / PACOTE / "c.py").write_text(_comentarios(46) + "X = 1\n", encoding="utf-8")
-        git(repo, "add", "-A")
-        git(repo, "commit", "-q", "-m", "mais um comentário\n\nOrigem: D-NAO-EXISTE")
         assert o_script(repo, "--catraca").returncode == 1
+        assert o_script(repo, "--registrar-subida").returncode == 2
+        assert o_script(repo, "--catraca", "--forcar-piso", "texto-em-src", "").returncode == 2
+        sobe = o_script(repo, "--catraca", "--forcar-piso", "texto-em-src", "orçamento da leva")
+        assert sobe.returncode == 0, sobe.stdout
+        assert o_script(repo, "--catraca").returncode == 0
 
     def test_descer_regrava_o_piso_e_voltar_ao_numero_velho_reprova(self, tmp_path: Path) -> None:
         repo = self._com_piso(tmp_path)

@@ -1,0 +1,29 @@
+{
+  "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
+  "medidas": {
+    "peso": {
+      "data": "2026-11-20",
+      "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
+      "o_que_conta": "tokens do texto versionado, por área",
+      "piso": 18202354,
+      "por_item": {
+        "assets": 709557,
+        "docs": 3793154,
+        "mockup": 1004884,
+        "outros": 145620,
+        "raiz": 127783,
+        "scripts": 1188604,
+        "src": 3816279,
+        "tests": 7416470
+      },
+      "razao": "piso de partida: o texto versionado inteiro, em tokens, medido em 20/11/2026",
+      "unidade": "tokens",
+      "universo": 3970
+    }
+  },
+  "orcamento": {
+    "id": "D-1911-O-TAMANHO-TEM-ORCAMENTO",
+    "folga_pct": 2,
+    "tokens_por_leva": 180000
+  }
+}
