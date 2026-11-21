@@ -9,7 +9,9 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 _listar_para_varredura_binaria() {
-    if git rev-parse --git-dir >/dev/null 2>&1; then
+    if [[ -n "${HEFESTO_ANONIMATO_DO_INDICE:-}" ]] && git rev-parse --git-dir >/dev/null 2>&1; then
+        git diff --cached --name-only --diff-filter=ACMR -z 2>/dev/null
+    elif git rev-parse --git-dir >/dev/null 2>&1; then
         git ls-files -z --cached --others --exclude-standard 2>/dev/null
     else
         find . -type f -not -path './.git/*' -print0 2>/dev/null

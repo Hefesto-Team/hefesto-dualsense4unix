@@ -6,6 +6,7 @@ script ficou com o endereço de rádio e o número de série de fábrica.
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -44,6 +45,27 @@ def run_check(repo: Path) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def test_no_commit_so_o_indice_e_varrido(fake_repo: Path) -> None:
+    """O gancho do commit liga `HEFESTO_ANONIMATO_DO_INDICE`; o portão e o CI varrem a árvore."""
+    _git_de_mentira(fake_repo)
+    limpo = "src/hefesto_dualsense4unix/limpo.py"
+    sujo = "src/hefesto_dualsense4unix/sujo.py"
+    (fake_repo / limpo).write_text("# código limpo\n")
+    (fake_repo / sujo).write_text(f'SERIAL = "{SERIAL_FORJADO}"\n')
+    env = {**os.environ, "HEFESTO_ANONIMATO_DO_INDICE": "1"}
+
+    def no_commit() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["bash", SCRIPT_REL_PATH], cwd=fake_repo, env=env,
+                              capture_output=True, text=True, check=False)
+
+    subprocess.run(["git", "add", limpo], cwd=fake_repo, check=True)
+    assert no_commit().returncode == 0
+    assert run_check(fake_repo).returncode == 1
+    subprocess.run(["git", "add", sujo], cwd=fake_repo, check=True)
+    com_o_sujo = no_commit()
+    assert com_o_sujo.returncode == 1 and "SERIAL" in com_o_sujo.stdout
 
 
 def _git_de_mentira(repo: Path) -> None:
