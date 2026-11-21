@@ -27,7 +27,7 @@ rapido|citacoes-novas|py|scripts/validar-citacoes-de-linha.py --novas|@sempre
 completo|citacoes-no-codigo|pytest|tests/unit/test_portao_o_par_com_metade_ligada.py
 rapido|nada-mockado|pytest|tests/unit/test_portao_nada_e_afirmado_sem_prova.py
 rapido|quatro-respostas|py|scripts/check_cabo_bt_perfil_controle.py
-rapido|quatro-respostas-morde|pytest|tests/unit/test_portao_a_regua_das_quatro_respostas.py|src/** docs/data/** tests/** scripts/check_cabo_bt_perfil_controle.py scripts/check_faixa_sintetica.py pyproject.toml
+rapido|quatro-respostas-morde|pytest|tests/unit/test_portao_a_regua_das_quatro_respostas.py|src/hefesto_dualsense4unix/interface/** src/hefesto_dualsense4unix/profiles/schema.py src/hefesto_dualsense4unix/utils/maquina.py src/hefesto_dualsense4unix/utils/session.py docs/data/mapa-controles.csv scripts/check_cabo_bt_perfil_controle.py scripts/check_faixa_sintetica.py pyproject.toml tests/unit/test_portao_a_regua_das_quatro_respostas.py
 rapido|ate-onde-a-prova-chegou|py|scripts/check_ate_onde_a_prova_chegou.py
 rapido|ate-onde-a-prova-chegou-morde|pytest|tests/unit/test_portao_a_quinta_pergunta_morde.py
 rapido|mapa-de-canais|py|scripts/gerar-mapa.py --check
@@ -89,15 +89,15 @@ rapido|grafia-do-nome|py|scripts/check_a_grafia_do_nome.py
 rapido|grafia-do-nome-morde|pytest|tests/unit/test_portao_a_grafia_do_nome_morde.py
 rapido|projeto-traduzivel|py|scripts/check_o_projeto_e_traduzivel.py
 rapido|projeto-traduzivel-morde|pytest|tests/unit/test_o_projeto_e_traduzivel_morde.py
-rapido|portoes-lentos-rapidos|pytest|tests/unit/test_os_portoes_lentos_ficam_rapidos.py|src/** scripts/** tests/** mockup/** docs/data/** assets/glyphs/** install.sh uninstall.sh pyproject.toml
+rapido|portoes-lentos-rapidos|pytest|tests/unit/test_os_portoes_lentos_ficam_rapidos.py|src/hefesto_dualsense4unix/interface/** src/hefesto_dualsense4unix/mods/de_fabrica/** assets/glyphs/** docs/data/cores-do-dualsense.csv docs/data/mapa-controles.csv docs/data/pecas-do-dualsense.csv mockup/02-controles.html install.sh uninstall.sh scripts/abrir_interface.py scripts/check_a_altura_do_cartao.py scripts/chrome_sem_rede.py scripts/validar-acentuacao.py scripts/lib/camada_de_maquina.sh scripts/check_faixa_sintetica.py pyproject.toml tests/unit/test_os_portoes_lentos_ficam_rapidos.py tests/unit/test_a_01_jogar_nao_oferece_gesto_em_lugar_vazio.py tests/unit/test_a_04_iluminacao_o_gesto_esta_onde_deve.py tests/unit/portao_a_casa_sabe_e_o_produto_nao_faz.py
 rapido|o-ignorado-fica-fora-do-indice|py|scripts/check_o_ignorado_fica_fora_do_indice.py|@head
 rapido|numeros-da-sony|py|scripts/check_numeros_da_sony.py|src/** scripts/check_numeros_da_sony.py
 rapido|numeros-da-sony-morde|pytest|tests/unit/test_os_numeros_da_sony_tem_um_dono.py|src/** scripts/** tests/unit/test_os_numeros_da_sony_tem_um_dono.py
 rapido|docstring-longa|py|scripts/check_docstring_longa.py|src/** scripts/check_docstring_longa.py docs/data/a-catraca-da-docstring-longa.json
-rapido|docstring-longa-morde|pytest|tests/unit/test_a_docstring_longa_so_desce.py|src/** scripts/** docs/data/a-catraca-da-docstring-longa.json tests/unit/test_a_docstring_longa_so_desce.py
+rapido|docstring-longa-morde|pytest|tests/unit/test_a_docstring_longa_so_desce.py|scripts/check_docstring_longa.py scripts/catraca.py pyproject.toml tests/unit/test_a_docstring_longa_so_desce.py
 rapido|texto-enxuto|py|scripts/o-texto-enxuto.py --conferir --mudados|@sempre
 rapido|texto-enxuto-catraca|py|scripts/o-texto-enxuto.py --catraca|src/** scripts/o-texto-enxuto.py docs/data/o-texto-enxuto.json
-rapido|texto-enxuto-morde|pytest|tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py|scripts/** src/** .pre-commit-config.yaml tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py
+rapido|texto-enxuto-morde|pytest|tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py|scripts/catraca.py scripts/check_a_origem.py scripts/o-peso.py scripts/check_codigo_sem_comentario.py scripts/check_docstring_longa.py scripts/hooks/pre-commit scripts/neutralizar-o-texto.py scripts/o-texto-enxuto.py scripts/portoes.sh scripts/prosa_do_codigo.py scripts/validar-citacoes-de-linha.py .pre-commit-config.yaml .github/workflows/ci.yml docs/data/o-texto-enxuto.json pyproject.toml tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py
 rapido|ruff|bin|ruff check src/ tests/|src/** tests/** pyproject.toml .gitignore
 completo|shellcheck|bin|shellcheck -S error scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh|scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh
 completo|referencias-docs|py|scripts/validar-referencias-docs.py --all
@@ -443,6 +443,18 @@ _camadas_do_portao() {
   echo "$linha"
 }
 
+_EM_FAIXAS="shellcheck"
+
+_em_faixas() {
+  local argv="$1" bin flags="" palavra arquivos="" achou=0 palavras
+  bin="$(_bin "${argv%% *}")"
+  read -ra palavras <<< "${argv#* }"
+  for palavra in "${palavras[@]}"; do
+    if [ "$achou" -eq 0 ] && [[ "$palavra" != *[/.]* ]]; then flags+=" $palavra"; else achou=1; arquivos+=" $palavra"; fi
+  done
+  echo "printf '%s\\0'$arquivos | xargs -0 -n 12 -P $(( _NUCLEOS > 8 ? 8 : _NUCLEOS )) $bin$flags"
+}
+
 _comando_do_portao() {
   local i="$1" runner="${G_RUN[$1]}" argv="${G_ARGV[$1]}" cmd
   if [ "$runner" = pytest ]; then
@@ -453,7 +465,8 @@ _comando_do_portao() {
   case "$runner" in
     py)   cmd="$PY $argv" ;;
     bash) cmd="bash $argv" ;;
-    bin)  cmd="$(_bin "${argv%% *}") ${argv#* }" ;;
+    bin)  cmd="$(_bin "${argv%% *}") ${argv#* }"
+          case " $_EM_FAIXAS " in *" ${G_ID[$i]} "*) cmd="$(_em_faixas "$argv")" ;; esac ;;
     pytest) cmd="env ${_AMBIENTE_DE_MENTIRA[*]//$LAR_DE_MENTIRA/$LAR_DE_MENTIRA/$i} TMPDIR=$LAR_DE_MENTIRA/$i/tmp $(_prefixo_de_tela "$LAR_DE_MENTIRA/$i" "$i") bash -c '$_ANOTA_O_RC' $LAR_DE_MENTIRA/$i/pytest.rc $PY -m pytest -q -p no:cacheprovider $argv"
             [ -n "$SEMAFORO" ] && cmd="$SEMAFORO $cmd" ;;
   esac

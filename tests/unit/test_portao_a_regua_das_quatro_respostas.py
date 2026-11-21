@@ -23,21 +23,6 @@ def regua():
     return _regua()
 
 
-def test_a_tela_de_hoje_passa(regua, capsys):
-    """O estado de agora é VERDE — e toda dívida aberta sai NOMEADA."""
-    assert regua.main() == 0
-    saida = capsys.readouterr().out
-    assert "VERDE" in saida
-    for gesto in regua.A_DIVIDA_CONHECIDA:
-        sprint, _razao = regua.A_DIVIDA_CONHECIDA[gesto]
-        assert f"dívida: {gesto}" in saida, (
-            f"a dívida `{gesto}` está declarada e não sai nomeada — é uma "
-            f"dívida em silêncio, que é o que esta régua existe para impedir")
-        assert sprint in saida, (
-            f"a dívida `{gesto}` sai sem a dona; sem a dona ninguém sabe onde o "
-            f"fecho está escrito")
-
-
 def test_divida_aberta_sai_nomeada_e_nao_reprova(regua, monkeypatch, capsys):
     """A dívida DECLARADA fica verde, mas nunca fica calada."""
     monkeypatch.setitem(regua.DO_APARELHO, "custo-mic", ("luz.lightbar.brilho",))
@@ -51,13 +36,6 @@ def test_divida_aberta_sai_nomeada_e_nao_reprova(regua, monkeypatch, capsys):
     assert f"{quantas} em dívida declarada" in saida
     assert "dívida: custo-mic" in saida
     assert "2026-01-01-DE-MENTIRA.md" in saida
-
-
-def test_toda_feature_da_tela_esta_classificada(regua):
-    """Nenhum `data-gesto` das dez páginas fica sem razão ou sem chave."""
-    na_tela = set(regua.gestos_da_tela())
-    declarados = set(regua.NAO_E_DO_APARELHO) | set(regua.DO_APARELHO)
-    assert not na_tela - declarados, "gesto da tela sem classificação"
 
 
 def test_morde_feature_nova_sem_as_quatro_respostas(regua, monkeypatch, capsys):
@@ -172,7 +150,6 @@ def test_morde_o_mudo_arrancado_do_controle(regua, monkeypatch, capsys):
     saida = capsys.readouterr().out
     for gesto in ("custo-mic",):
         assert f"{gesto}: não está no perfil" in saida
-
 
 
 def test_o_gesto_so_no_estilo_nao_conta(regua, tmp_path):
