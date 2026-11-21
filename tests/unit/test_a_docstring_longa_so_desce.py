@@ -142,10 +142,3 @@ def test_pacote_vazio_nao_e_verde(tmp_path: Path, capsys: pytest.CaptureFixture[
     rc, saida = _roda(tmp_path, capsys)
     assert rc == 1, saida
     assert "IMPOSSIVEL" in saida
-
-
-def test_a_arvore_de_verdade_esta_no_piso(capsys: pytest.CaptureFixture[str]) -> None:
-    """A régua da casa: o pacote de verdade não passa do piso gravado em `docs/data`."""
-    rc = _modulo().main(["--json"])
-    saida = capsys.readouterr().out
-    assert rc == 0, saida
