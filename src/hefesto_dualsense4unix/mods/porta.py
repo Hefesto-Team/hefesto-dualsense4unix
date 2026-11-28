@@ -1375,9 +1375,13 @@ class Porta:
 
     def _mudaram_as_vivas(self) -> None:
         """Quem entra ou sai pode mudar o efeito fixo de uma seção: o perfil que nomeia o modo
-        de quem mudou volta ao aparelho, e o tato vivo relê no tique seguinte."""
+        de quem mudou volta ao aparelho, e o tato vivo e a luz acordam na hora (o caderno do
+        tique é avisado no mesmo gesto, sem esperar a volta dele)."""
         if not isinstance(self._escritor, EscritorDoServico):
             return
+        from hefesto_dualsense4unix.daemon.caderno_do_tique import acordar_quem_espera
+
+        acordar_quem_espera(self._escritor._daemon)
         nome = self._escritor.perfil_que_nomeia(self.vivas() ^ self._vivas_de_antes)
         self._vivas_de_antes = self.vivas()
         if nome is None:
