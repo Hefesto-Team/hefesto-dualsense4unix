@@ -253,6 +253,7 @@ def test_o_blocos_e_as_tres_listas_saem_da_mesma_lista(
 
     perfis = [Profile(name=n, match=MatchAny()) for n in ("Zelda", "Ação", "Mario")]
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: perfis)
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: perfis)
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "", raising=False)
     gui_prefs.guardar_ordem_da_tabela(TABELA, "nome", "asc")
 

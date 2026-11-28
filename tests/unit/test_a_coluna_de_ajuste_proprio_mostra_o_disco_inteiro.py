@@ -87,6 +87,7 @@ def _emitidos(
 
     alvo = _perfil(uniq, **overrides)
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [alvo])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [alvo])
     ctx = Contexto(state={"active_profile": "régua"}, mesa=list(MESA),
                    conectados=list(MESA), estados={})
     return a10_perfis.pacote(ctx)

@@ -140,6 +140,7 @@ def _emitidos(monkeypatch: pytest.MonkeyPatch, state: dict[str, Any],
               perfis: list[Profile], editado: str = "") -> dict[str, Any]:
     """O que `a10_perfis.pacote()` manda pintar, com a mesa do `mesa_viva`."""
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: list(perfis))
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: list(perfis))
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", editado, raising=False)
     mesa = mesa_viva.mesa_do_estado(state, {})
     conectados = [c for c in state.get("controllers") or [] if c.get("connected")]
@@ -269,6 +270,7 @@ def test_o_controle_que_o_daemon_nao_publica_nao_afirma_nada(
     """Na mesa e fora da resposta do daemon: as oito células no «não sei»."""
     state = _o_cenario()
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [])
     mesa = mesa_viva.mesa_do_estado(state, {})
     fora = a10_perfis.pacote(Contexto(state=state, mesa=mesa, conectados=[], estados={}))
     assert set(_por_linha(fora["guarda.secao"])[0].values()) == {TRAVESSAO}
