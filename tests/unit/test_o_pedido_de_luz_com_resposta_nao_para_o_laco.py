@@ -13,6 +13,13 @@ previsto, tique de 5 ms).
 
 MORDIDA: `_write_partial_output_em_futuro` de volta a `escritor.agora(...)` reprova pela frase
 «a luz parou o laço».
+
+O-LED-DE-TODOS-DO-BACKEND-PEDE-PELA-FILA-DO-CONTROLE-01, o resto do mesmo defeito: o `set_led`,
+o `set_player_leds` e o «Todos» do `apply_output_defaults` (o UDP sem endereço, o co-op e a
+extensão por `plugin_api`) escreviam cada controle pelo `_led_na_vez`, no fio de quem chama. Agora
+cada controle recebe o pedido na fila dele. MORDIDA: o `_for_each_led` de volta ao `_led_na_vez`
+reprova pela frase «a luz parou o laço» e o aviso de modo perde a ordem se a fila juntar o aceso
+e o apagado.
 """
 
 from __future__ import annotations
@@ -50,6 +57,7 @@ class _NoDeLed:
         self.atraso = atraso
         self.quebrado = quebrado
         self.cores: list[tuple[int, int, int]] = []
+        self.numeros: list[tuple[bool, ...]] = []
         self.horas: list[float] = []
         self.indicator_dir = "/sys/class/leds/x"
 
@@ -65,6 +73,8 @@ class _NoDeLed:
         return True
 
     def set_players(self, bits: tuple[bool, ...]) -> bool:
+        time.sleep(self.atraso)
+        self.numeros.append(tuple(bits))
         return True
 
     def set_players_verified(self, bits: tuple[bool, ...]) -> bool:
@@ -357,3 +367,63 @@ def test_o_aviso_de_modo_devolve_a_cor_pela_fila(mesa: _Mesa) -> None:
     assert devolvidos == 4
     mesa.esperar_a_luz()
     assert all(no.cores for no in mesa.nos.values())
+
+
+@pytest.mark.asyncio
+async def test_o_led_de_todos_do_backend_nao_para_o_laco_e_chega_aos_quatro(mesa: _Mesa) -> None:
+    """60 `set_led` e 60 `set_player_leds` por segundo no fio do laço (o que o UDP sem endereço, o
+    co-op e o `plugin_api` fazem), P1 e P3 lentos: o laço segue, e a última cor e o último número
+    chegam aos quatro controles quando a fila esvazia."""
+    bits = (True, False, True, False, True)
+
+    async def mandar(fim: float) -> None:
+        i = 0
+        while time.monotonic() < fim:
+            i += 1
+            mesa.ctl.set_led((i % 256, 1, 7))
+            mesa.ctl.set_player_leds(bits if i % 2 else (False, True, False, True, False))
+            await asyncio.sleep(1 / 60)
+        mesa.ctl.set_led((9, 8, 7))
+        mesa.ctl.set_player_leds(bits)
+
+    pior = await _medir_o_laco(mandar)
+    assert pior < TETO_DO_LACO_S, f"a luz parou o laço por {pior * 1000:.0f} ms"
+    await asyncio.to_thread(mesa.esperar_a_luz)
+    for mac in MACS:
+        assert mesa.nos[mac].cores[-1] == (9, 8, 7), f"{mac}: a última cor não chegou"
+        assert mesa.nos[mac].numeros[-1] == bits, f"{mac}: o último número não chegou"
+
+
+@pytest.mark.asyncio
+async def test_o_padrao_de_todos_do_backend_nao_para_o_laco(mesa: _Mesa) -> None:
+    """O «Todos» do `apply_output_defaults` (cor e número) pelo laço, P1 e P3 lentos."""
+    bits = (False, True, False, True, False)
+
+    async def mandar(fim: float) -> None:
+        i = 0
+        while time.monotonic() < fim:
+            i += 1
+            mesa.ctl.apply_output_defaults(OutputSpec(led=(i % 256, 2, 3), player_leds=bits))
+            await asyncio.sleep(1 / 60)
+
+    pior = await _medir_o_laco(mandar)
+    assert pior < TETO_DO_LACO_S, f"a luz parou o laço por {pior * 1000:.0f} ms"
+    await asyncio.to_thread(mesa.esperar_a_luz)
+    assert all(no.numeros and no.numeros[-1] == bits for no in mesa.nos.values())
+
+
+def test_o_aceso_e_o_apagado_do_aviso_de_modo_saem_os_dois_pela_fila(mesa: _Mesa) -> None:
+    """A fila não junta o aceso e o apagado do aviso de modo: o nó vê a cor e depois o preto."""
+    mesa.ctl.pintar_lightbar_sem_lembrar((200, 0, 0))
+    mesa.ctl.pintar_lightbar_sem_lembrar((0, 0, 0))
+    mesa.esperar_a_luz()
+    for no in mesa.nos.values():
+        assert no.cores[-2:] == [(200, 0, 0), (0, 0, 0)], no.cores
+
+
+def test_a_cor_de_todos_com_o_nó_lento_volta_antes_da_escrita(mesa: _Mesa) -> None:
+    inicio = time.monotonic()
+    mesa.ctl.set_led((1, 2, 3))
+    assert time.monotonic() - inicio < 0.2, "o `set_led` esperou o nó lento"
+    mesa.esperar_a_luz()
+    assert all(no.cores[-1] == (1, 2, 3) for no in mesa.nos.values())

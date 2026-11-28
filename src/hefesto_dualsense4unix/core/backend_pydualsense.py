@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import fcntl
+import itertools
 import os
 import select
 import sys
@@ -67,6 +68,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.numero_do_ambiente import numero_do_ambiente
 
 logger = get_logger(__name__)
+_SEQUENCIA_DO_LED = itertools.count()
 DUALSENSE_EDGE_PID = 0x0DF2
 
 KERNEL_DEFAULT_BLUE: tuple[int, int, int] = (0, 0, 128)
@@ -337,7 +339,23 @@ def _led_de_um(
     _acordar_a_volta_de(handle)
 
 
-def _led_na_vez(
+def _rodar_o_led(dados: dict[str, Any]) -> None:
+    """A passada do escritor da luz para o LED de UM controle: cada pedido que esperava."""
+    for pedido in dados["pedidos"].values():
+        _led_de_um(
+            pedido["backend"], pedido["key"], pedido["handle"], pedido["node"],
+            pedido["sysfs_op"], pedido["pydual_op"], pedido["what"], pedido["rgb"],
+            pedido["players"],
+        )
+
+
+def _juntar_os_leds(velho: dict[str, Any], novo: dict[str, Any]) -> dict[str, Any]:
+    """Dois pedidos de LED do mesmo controle viram um: a cor e o número têm um lugar cada, e o
+    pedido novo de cada um vence o velho (a fila não cresce com cor e número alternados)."""
+    return {"pedidos": {**velho["pedidos"], **novo["pedidos"]}}
+
+
+def _led_pela_fila(
     backend: Any,
     key: str,
     handle: Any,
@@ -347,11 +365,31 @@ def _led_na_vez(
     what: str,
     rgb: tuple[int, int, int] | None,
     players: tuple[bool, bool, bool, bool, bool] | None,
+    *,
+    juntar: bool = True,
 ) -> None:
-    """O LED de UM controle na ordem do escritor da luz dele (escoa a fila antes)."""
-    _na_vez_da_luz(
-        handle,
-        partial(_led_de_um, backend, key, handle, node, sysfs_op, pydual_op, what, rgb, players),
+    """O LED de UM controle na fila do escritor da luz dele: o pedido volta antes da escrita, e o
+    pedido novo de cor (ou de número) vence o que espera do mesmo tipo. Sem escritor (dublê, CLI),
+    escreve na hora. ``juntar=False`` guarda cada pedido (o aviso de modo pisca aceso e apagado).
+    O-LED-DE-TODOS-DO-BACKEND-PEDE-PELA-FILA-DO-CONTROLE-01."""
+    escritor = _escritor_da_luz_de(handle)
+    if escritor is None:
+        _led_de_um(backend, key, handle, node, sysfs_op, pydual_op, what, rgb, players)
+        return
+    tipo = "led"
+    tipo_do_pedido = "".join(
+        ("cor" if rgb is not None else "", "numero" if players is not None else ""))
+    if not juntar:
+        tipo += f":{next(_SEQUENCIA_DO_LED)}"
+    escritor.pedir(
+        tipo,
+        {"pedidos": {tipo_do_pedido or what: {
+            "backend": backend, "key": key, "handle": handle, "node": node,
+            "sysfs_op": sysfs_op, "pydual_op": pydual_op, "what": what, "rgb": rgb,
+            "players": players,
+        }}},
+        _rodar_o_led,
+        _juntar_os_leds,
     )
 
 
@@ -3823,6 +3861,7 @@ class PyDualSenseController(IController):
             what="aviso_de_modo",
             broadcast=True,
             rgb=(r, g, b),
+            juntar=False,
         )
         return quantos
 
@@ -3885,8 +3924,11 @@ class PyDualSenseController(IController):
         record: dict[str, Any] | None = None,
         rgb: tuple[int, int, int] | None = None,
         players: tuple[bool, bool, bool, bool, bool] | None = None,
+        juntar: bool = True,
     ) -> None:
-        """Aplica um output de LED ao ALVO, preferindo a rota sysfs do kernel."""
+        """Aplica um output de LED ao ALVO, preferindo a rota sysfs do kernel. Cada controle recebe
+        o pedido na fila da luz dele e o chamador volta sem esperar a escrita; quem lê o nó logo
+        depois espera a fila (`_EscritorDaLuz.esperar`)."""
         with self._io_lock:
             target, items, ausente = _resolver_escopo(
                 self._handles, self._output_target_key, broadcast=broadcast
@@ -3903,8 +3945,9 @@ class PyDualSenseController(IController):
             logger.debug("output_offline_noop", op=what)
             return
         for key, handle in items:
-            _led_na_vez(
-                self, key, handle, sysfs_map.get(key), sysfs_op, pydual_op, what, rgb, players
+            _led_pela_fila(
+                self, key, handle, sysfs_map.get(key), sysfs_op, pydual_op, what, rgb, players,
+                juntar=juntar,
             )
 
 

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import threading
 import time
 from collections.abc import Callable, Hashable
@@ -120,8 +119,10 @@ class CadernoDoTique:
     def _avisar(self, aviso: _Aviso | None) -> None:
         if aviso is None:
             return
-        with contextlib.suppress(Exception):
+        try:
             aviso.acordar()
+        except Exception:
+            logger.debug("caderno_do_tique_aviso_falhou", exc_info=True)
 
     def _a_espera(self) -> float:
         agora = time.monotonic()
