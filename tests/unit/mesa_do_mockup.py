@@ -31,14 +31,14 @@ from hefesto_dualsense4unix.integrations.arranjo_da_mesa import (
 )
 
 APARELHOS: tuple[Aparelho, ...] = (
-    Aparelho("bt-a", "Bluetooth", "TP-Link UB500", "bt"),
-    Aparelho("bt-b", "Bluetooth", "TP-Link UB500", "bt"),
-    Aparelho("bt-c", "Bluetooth", "TP-Link UB500", "bt"),
-    Aparelho("wifi", "Wi-Fi", "Archer T3U", "wifi"),
-    Aparelho("webcam", "Webcam", "Logitech C920", "webcam"),
-    Aparelho("teclado", "Teclado", "Receptor 2,4 GHz", "teclado"),
-    Aparelho("mouse", "Mouse", "Receptor 2,4 GHz", "mouse"),
-    Aparelho("hub", "Hub", "TP-Link UH700", "hub"),
+    Aparelho("bt-a", "Bluetooth", "TP-Link UB500", "bt", usb=2),
+    Aparelho("bt-b", "Bluetooth", "TP-Link UB500", "bt", usb=2),
+    Aparelho("bt-c", "Bluetooth", "TP-Link UB500", "bt", usb=2),
+    Aparelho("wifi", "Wi-Fi", "Archer T3U", "wifi", usb=3),
+    Aparelho("webcam", "Webcam", "Logitech C920", "webcam", usb=2),
+    Aparelho("teclado", "Teclado", "Receptor 2,4 GHz", "teclado", usb=2),
+    Aparelho("mouse", "Mouse", "Receptor 2,4 GHz", "mouse", usb=2),
+    Aparelho("hub", "Hub", "TP-Link UH700", "hub", usb=3),
 )
 
 ALTURA_DO_EXEMPLO = "abaixo"
@@ -105,9 +105,9 @@ CONTROLES: tuple[Controle, ...] = (
 )
 
 SEM_HUB_APARELHOS: tuple[Aparelho, ...] = (
-    Aparelho("wifi", "Wi-Fi", "Archer T3U", "wifi"),
-    Aparelho("teclado", "Teclado", "Receptor 2,4 GHz", "teclado"),
-    Aparelho("mouse", "Mouse", "Receptor 2,4 GHz", "mouse"),
+    Aparelho("wifi", "Wi-Fi", "Archer T3U", "wifi", usb=3),
+    Aparelho("teclado", "Teclado", "Receptor 2,4 GHz", "teclado", usb=2),
+    Aparelho("mouse", "Mouse", "Receptor 2,4 GHz", "mouse", usb=2),
 )
 
 SEM_HUB_LEITURA: Leitura = {"teclado": "1-3", "mouse": "1-6", "wifi": "4-4"}
