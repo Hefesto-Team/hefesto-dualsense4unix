@@ -15,7 +15,9 @@ MORDIDAS (28/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
 - sem a pergunta na `_contar_a_abertura`: `test_a_linha_traz_as_parcelas_de_dentro`;
 - `_dentro_do_webkit` devolvendo vazio: a mesma e `test_as_parcelas_saem_da_leitura`;
 - `PARCELAS_DE_DENTRO` sem os roteiros: `test_as_parcelas_saem_da_leitura`;
-- a pergunta sem o fim do `DOMContentLoaded`: `test_o_webkit_diz_onde_a_pagina_gasta`.
+- a pergunta sem o fim do `DOMContentLoaded`: `test_o_webkit_diz_onde_a_pagina_gasta`;
+- sem o prazo (`ESPERA_DA_MEDIDA_DE_DENTRO_MS`) para a página que nunca responde:
+  `test_a_pagina_que_nunca_responde_ainda_da_a_linha_no_prazo`.
 """
 
 from __future__ import annotations
@@ -109,6 +111,22 @@ def test_a_linha_sai_inteira_quando_a_pagina_nao_responde(
     linha = _linha(capsys)
     assert linha.startswith("[abertura] primeira pintura em ") and "marcos:" in linha, linha
     assert "dentro do WebKit" not in linha, linha
+
+
+def test_a_pagina_que_nunca_responde_ainda_da_a_linha_no_prazo(
+        capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Muda(_Ponte):
+        def perguntar(self, js: str, volta: Any) -> None:
+            self.perguntas.append(js)
+
+    agendados: list[tuple[int, Any]] = []
+    monkeypatch.setattr(hv.GLib, "timeout_add", lambda ms, f: agendados.append((ms, f)) or 1)
+    hv.Piloto._contar_a_abertura(_piloto(_Muda(None)))
+    assert "[abertura]" not in capsys.readouterr().err
+    assert [ms for ms, _f in agendados] == [hv.ESPERA_DA_MEDIDA_DE_DENTRO_MS], agendados
+    assert agendados[0][1]() is False
+    linha = _linha(capsys)
+    assert "marcos:" in linha and "dentro do WebKit" not in linha, linha
 
 
 def test_sem_ponte_a_linha_sai_como_antes(capsys: pytest.CaptureFixture[str]) -> None:
