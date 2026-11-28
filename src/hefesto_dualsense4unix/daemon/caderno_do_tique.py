@@ -112,7 +112,7 @@ class CadernoDoTique:
             if aviso.assinatura is None:
                 continue
             agora = _assinar(aviso.assinatura)
-            if agora != aviso.vista:
+            if _mudou(aviso.vista, agora):
                 aviso.vista = agora
                 self._avisar(aviso)
 

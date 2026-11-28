@@ -7,8 +7,10 @@ repousa quando o plano de todos os controles está vazio. Em repouso o laço nã
 pedido de uma extensão, o gesto de um acessório e a saída de uma extensão acordam o laço do tato
 no mesmo instante, e o caderno do tique (o fio que já lê o disco) acorda o dono da porta quando a
 resposta chega ou muda e quando a assinatura do repouso muda (perfil ativo, sessão da extensão,
-som assinado; na luz, também os controles, o estilo, a corrida e a Bateria longa). Com consumidor,
-o passo é o de sempre.
+som assinado, os controles da mesa e a vista lida do perfil; na luz, também o estilo, a corrida,
+a Bateria longa e a carga de cada controle quando o estilo pinta a bateria). Acordar do repouso
+relê o plano e a receita na hora: a mudança vista dentro do período da releitura não volta a
+dormir com o plano velho. Com consumidor, o passo é o de sempre.
 
 Não há estado por controle nesta cura: o repouso é do serviço, e a pergunta «alguém consome?»
 olha os pedidos de todos os controles de uma vez. A prova usa quatro controles só para mostrar
@@ -42,8 +44,12 @@ from hefesto_dualsense4unix.daemon.subsystems import luz_animada as luz
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.daemon.subsystems.telemetria_do_jogo import TelemetriaDoJogo
 from tests.unit.test_a_luz_animada_obedece_a_bateria_longa import (
+    JOGADORES,
+    _Barra,
+    _daemon,
     _declaracao,
     _passo,
+    _perfil,
     economia,  # noqa: F401
 )
 
@@ -94,8 +100,8 @@ def _correr(roteiro: Any, monkeypatch: pytest.MonkeyPatch, **cena: Any) -> Any:
 
 
 def test_sem_consumidor_o_laco_do_tato_nao_roda_a_60_hz(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS: sem consumidor o laço repousa no passo de
-    250 ms e o pedido de uma extensão o acorda no mesmo instante."""
+    """D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS (nota de 28/11/2026: o passo de 250 ms
+    saiu, o laço em repouso dorme sem prazo): sem consumidor o laço não roda a 60 Hz."""
     async def roteiro(mesa: _Cena) -> int:
         await asyncio.sleep(0.1)
         return await mesa.contar(1.0)
@@ -464,6 +470,129 @@ class _CorridaViva(TelemetriaDoJogo):
 
     def vivo(self, agora: float) -> Any:
         return object()
+
+
+def _luz_de_verdade_no_laco(
+    monkeypatch: pytest.MonkeyPatch, daemon: Any, mudar: Any, barra: Any,
+) -> int:
+    """O laço da luz com o passo de verdade: repousa no primeiro tique, `mudar()` vem logo depois
+    (dentro do meio segundo da releitura) e conta o que a barra recebeu em 2 s."""
+    monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", 0.02)
+    daemon._is_stopping = lambda: False
+
+    async def corrida() -> int:
+        ct.no_caderno(daemon, "porta de apoio", 0, lambda: 0, periodo_s=60.0)
+        tarefa = asyncio.create_task(luz.luz_animada_loop(daemon, barra.laco()))
+        try:
+            await asyncio.sleep(0.08)
+            mudar()
+            limite = time.monotonic() + 2.0
+            while not barra.escritos and time.monotonic() < limite:
+                await asyncio.sleep(0.01)
+            return len(barra.escritos)
+        finally:
+            tarefa.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarefa
+
+    return int(asyncio.run(corrida()))
+
+
+def test_sair_da_bateria_longa_logo_depois_de_repousar_devolve_o_efeito(
+    monkeypatch: pytest.MonkeyPatch, economia: dict[str, Any],  # noqa: F811
+) -> None:
+    """O acordar do repouso relê o plano: sem isso, a mudança vista dentro do meio segundo da
+    releitura acorda o laço, o plano velho (vazio) volta a repousar e a assinatura não muda mais."""
+    economia["declaracao"] = _declaracao(mesa=True)
+    monkeypatch.setattr(luz, "perfil_ativo", lambda _d: _perfil())
+
+    def sair() -> None:
+        economia["declaracao"] = _declaracao()
+
+    escritos = _luz_de_verdade_no_laco(monkeypatch, _daemon([0]), sair, _Barra())
+    assert escritos >= 1, "saiu da Bateria longa e a luz seguiu dormindo sem o efeito"
+
+
+def test_a_bateria_que_acaba_acorda_a_luz_do_estilo_bateria(
+    monkeypatch: pytest.MonkeyPatch, economia: dict[str, Any],  # noqa: F811
+) -> None:
+    """Estilo com a luz da Bateria, perfil sem efeito: a carga cai abaixo do limiar com a luz em
+    repouso e a barra passa a respirar, em qualquer dos quatro controles."""
+    monkeypatch.setattr(luz, "perfil_ativo", lambda _d: _perfil(None))
+    monkeypatch.setattr(luz, "estilo_ativo", lambda _d: "estilo da bateria")
+    monkeypatch.setattr(
+        luz, "reacao_da_luz_do_estilo",
+        lambda estilo: luz.REACAO_BATERIA if estilo else None)
+    daemon = _daemon([0])
+    carga = {"pct": 80}
+    daemon.controller.resolved_led_for = lambda _u: (0, 0, 255)
+    daemon.controller.describe_controllers = lambda: [
+        {"uniq": JOGADORES[0], "battery_pct": carga["pct"], "battery_state": "discharging"}]
+
+    def acabar() -> None:
+        carga["pct"] = 5
+
+    escritos = _luz_de_verdade_no_laco(monkeypatch, daemon, acabar, _Barra())
+    assert escritos >= 1, "a bateria acabou com a luz em repouso e a barra não respirou"
+
+
+def test_a_vista_do_perfil_que_muda_fora_da_receita_acorda_o_tato(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Os meus toques ligados no perfil com a receita do tato desligada: a receita não muda, a
+    vista lida muda, e o laço em repouso acorda e relê na hora. A porta do tato relida a cada
+    50 ms põe o aviso dentro do segundo da releitura do passo: só o acordar que relê o vê."""
+    monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", 0.02)
+    monkeypatch.setattr(tv, "_VISTA_LIDA", None)
+    vista = {"meus": False}
+
+    def ler(nome: str) -> tv.Receita:
+        tv._VISTA_LIDA = (nome, dict(vista))
+        return tv.DESLIGADA
+
+    monkeypatch.setattr(tv, "_ler_a_receita", ler)
+    monkeypatch.setattr(
+        tv, "meus_toques_ativos",
+        lambda _d: bool(tv._VISTA_LIDA is not None and tv._VISTA_LIDA[1].get("meus")))
+
+    class _Meus:
+        ajuste = False
+
+        def ajustar(self, ajuste: bool) -> None:
+            self.ajuste = ajuste
+
+        def precisa_andar(self) -> bool:
+            return bool(self.ajuste)
+
+        def tique(self, _entradas: Any, _agora: float) -> int:
+            return 0
+
+    async def corrida() -> bool:
+        parar = asyncio.Event()
+        daemon = SimpleNamespace(
+            _is_stopping=parar.is_set, bus=None, store=SimpleNamespace(active_profile="a"))
+        motor = tv.TatoVivo([])
+        motor.ouvido = SimpleNamespace(parar=lambda: None)
+        meus = _Meus()
+        motor.meus_toques = meus  # type: ignore[assignment]
+        ct.no_caderno(
+            daemon, tv.PORTA_DO_TATO, "a", lambda: tv._ler_a_receita("a"), periodo_s=0.05,
+            vazio=tv.DESLIGADA)
+        tarefa = asyncio.create_task(tv.tato_vivo_loop(daemon, motor))
+        try:
+            await asyncio.sleep(0.3)
+            assert not meus.ajuste
+            vista["meus"] = True
+            limite = time.monotonic() + 3.0
+            while not meus.ajuste and time.monotonic() < limite:
+                await asyncio.sleep(0.01)
+            return bool(meus.ajuste)
+        finally:
+            tarefa.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarefa
+
+    assert asyncio.run(corrida()), "os meus toques ligados no perfil não acordaram o tato"
 
 
 ADAPTADOR = "aa:bb:cc:00:00:a1"

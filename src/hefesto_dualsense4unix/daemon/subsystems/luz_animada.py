@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
     extensoes_vivas_do,
     ha_jogo,
     motor_do,
+    quem_esta_na_mesa,
 )
 from hefesto_dualsense4unix.profiles.efeitos_de_luz import (
     BASES_COM_LUZINHAS,
@@ -756,20 +757,35 @@ class Passo:
         from hefesto_dualsense4unix.daemon.subsystems.telemetria_do_jogo import telemetria_do
 
         daemon = self.daemon
-        coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
         controller = getattr(daemon, "controller", None)
         tel = telemetria_do(daemon)
+        estilo = estilo_ativo(daemon)
         return (
             _nome_do_perfil(daemon),
             extensoes_vivas_do(daemon),
-            getattr(controller, "primary_uniq", None),
-            tuple(sorted(map(str, list(coop)))) if isinstance(coop, dict) else (),
-            estilo_ativo(daemon),
+            quem_esta_na_mesa(daemon),
+            estilo,
             getattr(controller, "repinturas_da_luz", None),
             tel is not None and tel.vivo(time.monotonic()) is not None,
             economia_da_mesa(),
             controles_em_economia(),
+            self._quem_esta_acabando(controller) if (
+                reacao_da_luz_do_estilo(estilo) == REACAO_BATERIA) else frozenset(),
         )
+
+    @staticmethod
+    def _quem_esta_acabando(controller: Any) -> frozenset[str]:
+        """Os controles com a carga abaixo do limiar, fora do cabo (o que dá plano à Bateria)."""
+        descrever = getattr(controller, "describe_controllers", None)
+        lidos = descrever() if callable(descrever) else []
+        return frozenset(
+            str(item.get("uniq")) for item in lidos
+            if isinstance(item, dict)
+            and bateria_acabando(item.get("battery_pct"), item.get("battery_state")))
+
+    def reler_no_proximo_tique(self) -> None:
+        """Quem acorda do repouso relê o plano e a carga na hora, sem esperar o período."""
+        self._lido_em = self._carga_lida_em = float("-inf")
 
     def tique_do_laco(self, agora: float) -> int:
         resultado = passos_do_daemon(self.daemon, "luz_animada").passo(
@@ -791,6 +807,7 @@ async def luz_animada_loop(daemon: Any, luz: LuzAnimada) -> None:
         while not daemon._is_stopping():
             if passo.em_repouso:
                 await desperto.wait()
+                passo.reler_no_proximo_tique()
             else:
                 await asyncio.sleep(INTERVALO_DO_LACO_S)
             desperto.clear()
