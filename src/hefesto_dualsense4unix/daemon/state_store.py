@@ -3,11 +3,15 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.launch_env import steam_appid_from_wm_class
+from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 MANUAL_PROFILE_LOCK_SEC: float = 30.0
 
@@ -34,6 +38,7 @@ class StateStore:
         self._lock = threading.RLock()
         self._controller_state: ControllerState | None = None
         self._active_profile: str | None = None
+        self.ao_mudar_o_perfil: Callable[[], object] | None = None
         self._last_battery_pct: int | None = None
         self._counters: dict[str, int] = {}
         self._freestyle_ligado: bool = False
@@ -81,9 +86,20 @@ class StateStore:
             self._controller_state = None
 
     def set_active_profile(self, name: str | None) -> None:
-        """Publica o perfil ativo, de qualquer origem (`ProfileManager.activate`)."""
+        """Publica o perfil ativo, de qualquer origem (`ProfileManager.activate`).
+
+        O nome que mudou avisa o caderno do tique (`ao_mudar_o_perfil`, fora da trava, de
+        qualquer thread): quem repousa acorda no mesmo gesto, sem esperar a volta do caderno.
+        """
         with self._lock:
+            mudou = self._active_profile != name
             self._active_profile = name
+            avisar = self.ao_mudar_o_perfil
+        if mudou and avisar is not None:
+            try:
+                avisar()
+            except Exception:
+                logger.debug("state_store_aviso_do_perfil_falhou", exc_info=True)
 
     def set_steam_jogo_appid(self, appid: int | None) -> None:
         """Publica o resultado de UMA sonda por jogo da Steam aberto.
