@@ -27,7 +27,11 @@ import numpy as np
 from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
 from hefesto_dualsense4unix.core.physical_report_reader import TRIGGER_ESTADO_DISPAROU
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-from hefesto_dualsense4unix.daemon.caderno_do_tique import a_resposta_chegou, no_caderno
+from hefesto_dualsense4unix.daemon.caderno_do_tique import (
+    a_resposta_chegou,
+    avisar_quem_espera,
+    no_caderno,
+)
 from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
 from hefesto_dualsense4unix.daemon.lifecycle import (
     MODO_DUALSENSE,
@@ -101,7 +105,6 @@ JANELA_DO_TETO_S = 1.0
 INTERVALO_S = 1.0 / 60.0
 FOLGA_DA_CONTINUA_S = 2 * INTERVALO_S
 RELEITURA_DA_RECEITA_S = 1.0
-PASSO_DO_REPOUSO_S = 0.25
 INTERVALO_DO_AVISO_S = 60.0
 PORTA_DO_TATO = "receita do tato"
 CORPO_MAX_PEDACOS = 16
@@ -4145,6 +4148,7 @@ class Passo:
         self.jogo_por = ""
         self._lida_em = float("-inf")
         self._vivas: frozenset[str] = frozenset()
+        self._nome_lido = ""
         self._aberta_em: dict[str, float | None] = {}
         self._filtro_do_corpo = formas_de_haptica.FiltroDoCorpo()
         self._corpo: deque[Any] = deque(maxlen=CORPO_MAX_PEDACOS)
@@ -4204,10 +4208,14 @@ class Passo:
 
     def receita_de_agora(self, agora: float) -> Receita:
         vivas = extensoes_vivas_do(self.daemon)
-        relida = agora - self._lida_em >= RELEITURA_DA_RECEITA_S or vivas != self._vivas
+        nome = _nome_do_perfil_ativo(self.daemon)
+        relida = (
+            agora - self._lida_em >= RELEITURA_DA_RECEITA_S
+            or vivas != self._vivas or nome != self._nome_lido)
         if a_resposta_chegou(self.daemon, PORTA_DO_TATO) or relida:
             self._lida_em = agora
             self._vivas = vivas
+            self._nome_lido = nome
             self.receita_vigente = receita_ativa(self.daemon)
             publicar_o_modo_da_aba(self.daemon, vivas)
             self.motor.momentos = (
@@ -4547,6 +4555,13 @@ class Passo:
             else:
                 self.motor.disparo[(controle.uniq, lado)] = valor
 
+    def assinatura_do_repouso(self) -> tuple[frozenset[str], bool, str]:
+        """O que, mudando, tira o laço do repouso sem passar por pedido nem gesto: a sessão nova
+        da extensão, o som do jogo assinado e o perfil ativo."""
+        return (
+            extensoes_vivas_do(self.daemon), self.som_assinado(),
+            _nome_do_perfil_ativo(self.daemon))
+
     def ocioso(self) -> bool:
         """Nenhum consumidor com algo a tocar: a receita desligada, nenhum som assinado, a fonte
         de fora, a volta dos acessórios e os meus toques sem trabalho. O laço repousa."""
@@ -4686,7 +4701,8 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
     desperto = asyncio.Event()
 
     def acordar() -> None:
-        laco.call_soon_threadsafe(desperto.set)
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(desperto.set)
 
     motor.de_fora.acordar = motor.de_fora.corpo.acordar = acordar
     if barramento is not None:
@@ -4695,6 +4711,8 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
         _acordar_com(gestos, acordar)
         _acordar_com(estados, acordar)
     repouso = False
+    tirar_o_aviso = avisar_quem_espera(
+        daemon, PORTA_DO_TATO, acordar, passo.assinatura_do_repouso)
 
     def seguro(nome: str, passo_do_laco: Callable[[], Any]) -> Any:
         try:
@@ -4706,8 +4724,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
     try:
         while not daemon._is_stopping():
             if repouso:
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(desperto.wait(), PASSO_DO_REPOUSO_S)
+                await desperto.wait()
             else:
                 await asyncio.sleep(INTERVALO_S)
             desperto.clear()
@@ -4718,6 +4735,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
             seguro("de_fora", partial(motor.de_fora.andar, agora))
             repouso = seguro("do_repouso", passo.ocioso) is True
     finally:
+        tirar_o_aviso()
         motor.de_fora.acordar = motor.de_fora.corpo.acordar = None
         diario.cancel()
         if barramento is not None:

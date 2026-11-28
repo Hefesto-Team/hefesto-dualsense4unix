@@ -496,6 +496,7 @@ async def test_o_laco_do_tato_anda_o_diario_fora_do_fio_dele(
     monkeypatch.setattr(tv, "PASSO_DO_DIARIO_S", 3600.0)
     await asyncio.sleep(0.02)
     parar.set()
+    motor.de_fora.acordar()
     await asyncio.wait_for(laco, 2.0)
     assert threading.main_thread() not in fios
     assert not [t for t in asyncio.all_tasks() if t.get_name() == "tato_diario_do_corpo"]
