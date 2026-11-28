@@ -113,6 +113,14 @@ def peca_do_hefesto_instalada(home: Path | None = None, pino: Path | None = None
         return False
 
 
+def peca_do_hefesto_de_antes(home: Path | None = None, pino: Path | None = None) -> bool:
+    """A `xgameruntime.dll` da pasta da peça é uma das que a casa já pinou e o pino ainda aceita
+    (`sha256_anteriores`): a peça de antes, posta por um install, que a receita mantém até o
+    install pôr a do pino. Um sha estranho ou o arquivo ausente dá falso."""
+    dll = pasta_da_peca(home) / "x86_64-windows" / "xgameruntime.dll"
+    return _dll_e_um_de(dll, _shas_anteriores_do_pino(pino, "sha256"))
+
+
 def _shas_anteriores_do_pino(pino: Path | None, chave: str) -> frozenset[str]:
     try:
         texto = (pino if pino is not None else PINO_DA_PECA).read_text(encoding="utf-8")
@@ -125,12 +133,15 @@ def _shas_anteriores_do_pino(pino: Path | None, chave: str) -> frozenset[str]:
     return frozenset()
 
 
-def _gameinput_e_um_de(home: Path | None, aceitos: frozenset[str]) -> bool:
-    dll = pasta_da_peca(home) / "nativa" / "gameinput.dll"
+def _dll_e_um_de(dll: Path, aceitos: frozenset[str]) -> bool:
     try:
         return hashlib.sha256(dll.read_bytes()).hexdigest() in aceitos
     except OSError:
         return False
+
+
+def _gameinput_e_um_de(home: Path | None, aceitos: frozenset[str]) -> bool:
+    return _dll_e_um_de(pasta_da_peca(home) / "nativa" / "gameinput.dll", aceitos)
 
 
 def gameinput_do_hefesto_instalado(home: Path | None = None, pino: Path | None = None) -> bool:
@@ -278,11 +289,12 @@ def carregar_tabela(caminho: Path | None = None) -> tuple[Receita, ...]:
 
 
 def linhas_do_doctor(
-    tabela: Path | None = None, pino: Path | None = None
+    tabela: Path | None = None, pino: Path | None = None, home: Path | None = None
 ) -> list[tuple[str, str]]:
     """O que o `hefesto doctor` diz das receitas de ambiente desta instalação.
 
-    Tabela ou pino ausentes dizem que não vieram, nunca o silêncio de «nenhum jogo precisa».
+    Tabela ou pino ausentes dizem que não vieram, nunca o silêncio de «nenhum jogo precisa». A
+    DLL da peça que é a de antes, e que a receita mantém, tem a sua linha: o install põe a nova.
     """
     alvo = tabela if tabela is not None else TABELA
     peca = pino if pino is not None else PINO_DA_PECA
@@ -307,6 +319,17 @@ def linhas_do_doctor(
             "[WARN]",
             "o pino da peça GDK não veio nesta instalação: a peça do Hefesto não se confere "
             f"({peca.name})",
+        ))
+    de_antes = [
+        nome for nome, esta in (
+            ("xgameruntime.dll", peca_do_hefesto_de_antes(home, peca)),
+            ("gameinput.dll", gameinput_do_hefesto_de_antes(home, peca)),
+        ) if esta
+    ]
+    if de_antes:
+        linhas.append((
+            "[INFO]",
+            f"a peça GDK do Hefesto é a de antes ({', '.join(de_antes)}); o install põe a nova",
         ))
     return linhas
 
@@ -348,12 +371,12 @@ def ler_jogo(
             continue
         if receita.peca == PECA_DO_HEFESTO:
             if instalada is None:
-                instalada = peca_do_hefesto_instalada(home)
+                instalada = peca_do_hefesto_instalada(home) or peca_do_hefesto_de_antes(home)
             achadas.append(Leitura(receita, sinal, instalada))
             continue
         if receita.peca == PECA_GAMEINPUT_DO_HEFESTO:
             if instalada is None:
-                instalada = peca_do_hefesto_instalada(home)
+                instalada = peca_do_hefesto_instalada(home) or peca_do_hefesto_de_antes(home)
             if gameinput is None:
                 gameinput = instalada and (
                     gameinput_do_hefesto_instalado(home) or gameinput_do_hefesto_de_antes(home)
@@ -459,6 +482,7 @@ __all__ = [
     "override_do_carregador",
     "override_valido",
     "pasta_da_peca",
+    "peca_do_hefesto_de_antes",
     "peca_do_hefesto_instalada",
     "pecas_que_faltam",
     "valor_valido",
