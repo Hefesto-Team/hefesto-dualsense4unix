@@ -2512,6 +2512,14 @@ def controles_do_daemon(daemon: Any) -> list[Controle]:
     return list(vistos.values())
 
 
+def quem_esta_na_mesa(daemon: Any) -> tuple[object, tuple[str, ...]]:
+    """O P1 e os jogadores do co-op, sem ler o estado de cada um: o que muda quando um controle
+    entra ou sai, em qualquer transporte."""
+    coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
+    primario = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
+    return primario, tuple(sorted(map(str, list(coop)))) if isinstance(coop, dict) else ()
+
+
 def ha_jogo(daemon: Any) -> bool:
     """O sinal de jogo do daemon: a autoridade sticky, ou uma janela de jogo em foco."""
     if getattr(daemon, "display_authority", "unknown") == "game":
@@ -4555,12 +4563,17 @@ class Passo:
             else:
                 self.motor.disparo[(controle.uniq, lado)] = valor
 
-    def assinatura_do_repouso(self) -> tuple[frozenset[str], bool, str]:
+    def assinatura_do_repouso(self) -> tuple[object, ...]:
         """O que, mudando, tira o laço do repouso sem passar por pedido nem gesto: a sessão nova
-        da extensão, o som do jogo assinado e o perfil ativo."""
+        da extensão, o som do jogo assinado, o perfil ativo, os controles da mesa e a vista lida do
+        perfil (os meus toques e o modo de cada seção, que a receita não carrega)."""
         return (
             extensoes_vivas_do(self.daemon), self.som_assinado(),
-            _nome_do_perfil_ativo(self.daemon))
+            _nome_do_perfil_ativo(self.daemon), quem_esta_na_mesa(self.daemon), _VISTA_LIDA)
+
+    def reler_no_proximo_tique(self) -> None:
+        """Quem acorda do repouso relê a receita e a vista na hora, sem esperar o período."""
+        self._lida_em = float("-inf")
 
     def ocioso(self) -> bool:
         """Nenhum consumidor com algo a tocar: a receita desligada, nenhum som assinado, a fonte
@@ -4725,6 +4738,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
         while not daemon._is_stopping():
             if repouso:
                 await desperto.wait()
+                passo.reler_no_proximo_tique()
             else:
                 await asyncio.sleep(INTERVALO_S)
             desperto.clear()
