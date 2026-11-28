@@ -1581,7 +1581,11 @@ class Daemon:
         antes = self._keyboard_device
         if not sempre and desejado == (antes is not None):
             return desejado
-        self.set_keyboard_emulation(desejado, persist=False)
+        self._tabela_vem_do_chamador = True
+        try:
+            self.set_keyboard_emulation(desejado, persist=False)
+        finally:
+            self._tabela_vem_do_chamador = False
         if not sempre and desejado and antes is None and self._keyboard_device is not None:
             self._aplicar_as_tabelas(profile, None)
         return desejado
@@ -1773,11 +1777,15 @@ class Daemon:
         regiões do touchpad — quem chama pela interface tem de dizer isso a quem usa.
         """
         with self._emu_lock:
+            antes = self._keyboard_device
             self.config.keyboard_emulation_enabled = bool(enabled)
             if enabled:
                 self._start_keyboard_emulation()
             else:
                 self._stop_keyboard_emulation()
+            nasceu = (
+                enabled and antes is None and self._keyboard_device is not None
+                and not getattr(self, "_tabela_vem_do_chamador", False))
             if persist:
                 self._teclado_global = bool(enabled)
                 with contextlib.suppress(Exception):
@@ -1793,7 +1801,24 @@ class Daemon:
                 device_ativo=ativo,
                 persistido=bool(persist),
             )
-            return ativo if enabled else True
+            resultado = ativo if enabled else True
+        if nasceu:
+            self._levar_a_tabela_ao_teclado_novo()
+        return resultado
+
+    def _levar_a_tabela_ao_teclado_novo(self) -> None:
+        """O teclado que nasce com um perfil valendo recebe a tabela dele (`key_bindings` e
+        `button_actions`), e o Point and click, se de pé, volta por cima; sem perfil, o de fábrica.
+        Quem já tem o perfil na mão (`_ligar_o_teclado_do_perfil`) leva a tabela sem ler o disco.
+        O-TECLADO-LIGADO-PELA-TELA-RECEBE-A-TABELA-DO-PERFIL-01."""
+        try:
+            profile = self._perfil_do_arranjo()
+            if profile is None:
+                return
+            self._aplicar_as_tabelas(profile, None)
+            self._repor_o_point_and_click()
+        except Exception as exc:
+            logger.warning("teclado_novo_sem_a_tabela_do_perfil", err=str(exc))
 
     def set_gamepad_emulation(
         self,
