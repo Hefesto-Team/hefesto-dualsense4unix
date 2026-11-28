@@ -22,8 +22,10 @@ atributo de evento).
 MORDIDAS (28/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
 
 - sem o ``<base>`` do ``documento_da_pagina``: ``test_o_srcdoc_diz_about_srcdoc``;
-- sem o ``com_a_csp`` no ``com_a_base``: ``test_o_img_onerror_pintado_nao_manda_gesto`` e as réguas
-  de forma;
+- o ``com_a_csp`` devolvendo o documento sem a ``<meta>``:
+  ``test_o_img_onerror_pintado_nao_manda_gesto``;
+- sem o ``com_a_csp`` no ``com_a_base``: ``test_a_csp_da_pagina_tem_a_forma``;
+- ``base-uri 'none'`` no lugar de ``base-uri about:``: ``test_o_srcdoc_diz_about_srcdoc``;
 - o ``script-src-attr`` sem os hashes dos manipuladores:
   ``test_o_manipulador_da_pagina_segue_valendo``;
 - sem a lista de permissão nos roteiros: ``test_o_selo_so_vale_na_pasta_das_paginas``.
