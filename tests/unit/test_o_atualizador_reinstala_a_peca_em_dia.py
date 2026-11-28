@@ -819,12 +819,16 @@ def test_o_hold_do_ajudante_que_morreu_se_solta_no_proximo_verbo(raiz: Lar) -> N
     assert registro.read_text().split() == SEGURA_O_SISTEMA.split()
     raiz.duble("apt-get")
     with (Path(raiz.estado) / "hold.trava").open("w") as trava:
-        signal.signal(signal.SIGALRM, signal.default_int_handler)
+        def _estourou(_sinal: int, _quadro: object) -> None:
+            raise TimeoutError("a trava do hold seguiu presa 30 s depois do verbo morto")
+
+        anterior = signal.signal(signal.SIGALRM, _estourou)
         signal.alarm(30)
         try:
             fcntl.flock(trava, fcntl.LOCK_EX)
         finally:
             signal.alarm(0)
+            signal.signal(signal.SIGALRM, anterior)
         assert raiz.rodar("apt-lista").returncode == 0
         assert raiz.lidas("apt-mark unhold") == [], "outro ajudante vivo: o hold é dele"
     feito = raiz.rodar("apt-lista")
