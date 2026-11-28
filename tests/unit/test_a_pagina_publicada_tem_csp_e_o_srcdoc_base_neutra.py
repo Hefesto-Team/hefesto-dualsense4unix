@@ -29,6 +29,14 @@ MORDIDAS (28/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
 - o ``script-src-attr`` sem os hashes dos manipuladores:
   ``test_o_manipulador_da_pagina_segue_valendo``;
 - sem a lista de permissão nos roteiros: ``test_o_selo_so_vale_na_pasta_das_paginas``.
+
+AS-PAGINAS-DO-MAPA-TEM-CSP-E-A-PORTA-DIZ-A-HERANCA-01 (28/11/2026, mesmas condições):
+
+- o ``pagina_com_a_csp`` sem o ``com_a_csp``:
+  ``test_o_mapa_das_portas_do_mockup_sai_do_gerador_com_a_csp``;
+- a ``<meta>`` da CSP fora de ``mockup/mapa-do-radio.html`` ou de ``mockup/mapa-das-portas.html``:
+  ``test_a_pagina_gerada_traz_a_csp_com_todos_os_manipuladores`` da página;
+- a frase da herança fora de ``porta-das-modificacoes.md``: ``test_a_porta_diz_a_heranca_da_csp``.
 """
 
 from __future__ import annotations
@@ -62,7 +70,9 @@ import monta
 
 PAGINAS = sorted(p.name for p in (RAIZ / "mockup").glob("*.html")
                  if p.name[:2].isdigit() or p.name in ("calibrar-sensores.html",
-                                                       "mapa-do-controle.html"))
+                                                       "mapa-do-controle.html",
+                                                       "mapa-das-portas.html",
+                                                       "mapa-do-radio.html"))
 
 _CSP = re.compile(r'<meta id="csp-da-pagina" http-equiv="Content-Security-Policy" '
                   r'content="([^"]*)">')
@@ -285,7 +295,10 @@ def test_a_extensao_segue_falando_sob_a_csp_da_pagina(lar: Path) -> None:
 def test_o_manipulador_de_atributo_da_extensao_herda_o_fechamento(lar: Path) -> None:
     """O custo medido: o ``srcdoc`` herda o ``script-src-attr`` do documento de cima, e o
     ``onclick`` escrito no HTML da extensão não roda (``addEventListener`` e ``.onclick =``
-    rodam). Se um dia o WebKit parar de herdar, este teste acusa e a decisão se revê."""
+    rodam). Se um dia o WebKit parar de herdar, este teste acusa e a decisão se revê.
+
+    D-2811-A-PAGINA-DA-EXTENSAO-LIGA-EVENTO-POR-SCRIPT: a CSP de cima fica, e a porta diz à
+    extensão que a página liga os eventos pelo script (``test_a_porta_diz_a_heranca_da_csp``)."""
     dados = _dados(_abrir(lar, "ext-manipulador"))
     assert dados == [], f"o manipulador da extensão passou a valer: {dados}"
 
@@ -386,6 +399,28 @@ def test_a_pagina_gerada_traz_a_csp_com_todos_os_manipuladores(nome: str) -> Non
         assert monta.hash_da_csp(manipulador) in achou[0], (nome, manipulador[:80])
     assert doc.index('id="csp-da-pagina"') < doc.index("<style")
     assert "<script" not in doc[:doc.index('id="csp-da-pagina"')]
+
+
+def test_o_mapa_das_portas_do_mockup_sai_do_gerador_com_a_csp() -> None:
+    """O ``mockup/mapa-das-portas.html`` é a saída do ``pagina_do_mapa`` com a CSP, e o gerador a
+    põe pelo ``monta.com_a_csp`` (AS-PAGINAS-DO-MAPA-TEM-CSP-E-A-PORTA-DIZ-A-HERANCA-01)."""
+    from hefesto_dualsense4unix.interface import pagina_do_mapa
+    doc = (RAIZ / "mockup" / "mapa-das-portas.html").read_text(encoding="utf-8")
+    assert pagina_do_mapa.pagina_com_a_csp() == doc
+    assert len(_CSP.findall(doc)) == 1
+    assert 'id="csp-da-pagina"' not in pagina_do_mapa.pagina()
+
+
+def test_a_porta_diz_a_heranca_da_csp() -> None:
+    """D-2811-A-PAGINA-DA-EXTENSAO-LIGA-EVENTO-POR-SCRIPT: o documento da porta diz que o atributo
+    ``on…`` não roda no ``srcdoc`` e que o script liga o evento; a CSP que ele cita é a que o
+    produto entrega à página (``CSP_DA_PAGINA``)."""
+    doc = (RAIZ / "docs/protocol/porta-das-modificacoes.md").read_text(encoding="utf-8")
+    texto = " ".join(doc.split())
+    assert exp.CSP_DA_PAGINA in texto
+    for frase in ("herda também a CSP do documento de cima", "não roda",
+                  "A página liga os eventos pelo script", "`addEventListener`"):
+        assert frase in texto, frase
 
 
 def test_todo_manipulador_que_a_janela_pinta_esta_nas_constantes() -> None:
