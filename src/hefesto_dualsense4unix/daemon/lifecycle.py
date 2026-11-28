@@ -1289,7 +1289,10 @@ class Daemon:
             )
         if old.keyboard_emulation_enabled != new_config.keyboard_emulation_enabled:
             if new_config.keyboard_emulation_enabled:
+                antes = self._keyboard_device
                 self._start_keyboard_emulation()
+                if antes is None and self._keyboard_device is not None:
+                    self._levar_a_tabela_ao_teclado_novo()
             else:
                 self._stop_keyboard_emulation()
         keys_changed = [
