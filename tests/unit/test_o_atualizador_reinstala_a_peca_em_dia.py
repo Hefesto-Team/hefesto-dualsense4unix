@@ -800,8 +800,14 @@ SEGURA_O_SISTEMA = "bluez libbluetooth3 linux-system76 nvidia-driver-595 libnvid
 def test_o_hold_do_ajudante_que_morreu_se_solta_no_proximo_verbo(raiz: Lar) -> None:
     """O-HOLD-NAO-FICA-ORFAO-QUANDO-O-AJUDANTE-MORRE-01: o hold do ajudante fica registrado só para
     o root; o ajudante que morre no meio deixa o registro, e o próximo verbo solta, a não ser que
-    outro ajudante ainda esteja vivo segurando."""
+    outro ajudante ainda esteja vivo segurando.
+
+    A-TRAVA-DO-HOLD-NAO-DISPUTA-O-TESTE-QUE-A-SEGURA-01: o filho do verbo morto (o ``apt-get``)
+    fecha os canais de saída antes do descritor da trava, e a leitura dos canais acaba antes de a
+    trava se soltar; o teste espera a trava (bloqueando, com teto de 30 s) em vez de tentá-la sem
+    espera."""
     import fcntl
+    import signal
 
     raiz.estado = str(raiz.base / "estado")
     raiz.duble("apt-get", "kill -KILL $PPID")
@@ -813,7 +819,12 @@ def test_o_hold_do_ajudante_que_morreu_se_solta_no_proximo_verbo(raiz: Lar) -> N
     assert registro.read_text().split() == SEGURA_O_SISTEMA.split()
     raiz.duble("apt-get")
     with (Path(raiz.estado) / "hold.trava").open("w") as trava:
-        fcntl.flock(trava, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        signal.signal(signal.SIGALRM, signal.default_int_handler)
+        signal.alarm(30)
+        try:
+            fcntl.flock(trava, fcntl.LOCK_EX)
+        finally:
+            signal.alarm(0)
         assert raiz.rodar("apt-lista").returncode == 0
         assert raiz.lidas("apt-mark unhold") == [], "outro ajudante vivo: o hold é dele"
     feito = raiz.rodar("apt-lista")
