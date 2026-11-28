@@ -259,14 +259,14 @@
       "data": "2026-11-28",
       "nota": "linhas de src, tests, scripts e docs versionados",
       "o_que_conta": "linhas de src, tests, scripts e docs versionados",
-      "piso": 1347131,
+      "piso": 1350074,
       "por_item": {
-        "docs": 108163,
+        "docs": 108165,
         "scripts": 123068,
-        "src": 333786,
-        "tests": 782114
+        "src": 334014,
+        "tests": 784827
       },
-      "razao": "tamanho: +177 linhas (1346954 -> 1347131), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO; registrado no fecho, topo 6148a67c6842",
+      "razao": "tamanho: +2943 linhas (1347131 -> 1350074), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 582fc572d7a6",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -2781,10 +2781,16 @@
           "de": 1346954,
           "para": 1347131,
           "razao": "tamanho: +177 linhas (1346954 -> 1347131), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO; registrado no fecho, topo 6148a67c6842"
+        },
+        {
+          "data": "2026-11-28",
+          "de": 1347131,
+          "para": 1350074,
+          "razao": "tamanho: +2943 linhas (1347131 -> 1350074), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 582fc572d7a6"
         }
       ],
       "unidade": "linhas",
-      "universo": 3772
+      "universo": 3773
     }
   }
 }
