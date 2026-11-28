@@ -256,17 +256,17 @@
       "universo": 446
     },
     "tamanho": {
-      "data": "2026-11-27",
+      "data": "2026-11-28",
       "nota": "linhas de src, tests, scripts e docs versionados",
       "o_que_conta": "linhas de src, tests, scripts e docs versionados",
-      "piso": 1346954,
+      "piso": 1347131,
       "por_item": {
         "docs": 108163,
-        "scripts": 123018,
+        "scripts": 123068,
         "src": 333786,
-        "tests": 781987
+        "tests": 782114
       },
-      "razao": "tamanho: +80 linhas (1346874 -> 1346954), pagas por Origem: D-2611-A-JANELA-AO-ENTRAR-E-CHAVE-NA-ABA-SISTEMA; registrado no fecho, topo ce71a1644471",
+      "razao": "tamanho: +177 linhas (1346954 -> 1347131), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO; registrado no fecho, topo 6148a67c6842",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -2775,6 +2775,12 @@
           "de": 1346874,
           "para": 1346954,
           "razao": "tamanho: +80 linhas (1346874 -> 1346954), pagas por Origem: D-2611-A-JANELA-AO-ENTRAR-E-CHAVE-NA-ABA-SISTEMA; registrado no fecho, topo ce71a1644471"
+        },
+        {
+          "data": "2026-11-28",
+          "de": 1346954,
+          "para": 1347131,
+          "razao": "tamanho: +177 linhas (1346954 -> 1347131), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO; registrado no fecho, topo 6148a67c6842"
         }
       ],
       "unidade": "linhas",
