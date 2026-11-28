@@ -157,16 +157,28 @@ def test_a_pontuacao_e_o_teclado_numerico_gravam(aberta: Any) -> None:
 
 def test_a_tecla_sem_nome_manda_o_code_cru_em_vez_de_ficar_calada(aberta: Any) -> None:
     _escutando(aberta)
-    aberta.evaluate("window.__tecla('Pause')")
-    assert aberta.evaluate("window.__entregas") == [{"tecla": "Pause", "troca": None}]
+    aberta.evaluate("window.__tecla('Fn')")
+    assert aberta.evaluate("window.__entregas") == [{"tecla": "Fn", "troca": None}]
     _escutando(aberta, "l1")
-    aberta.evaluate("window.__tecla('Pause', {ctrlKey: true})")
-    assert aberta.evaluate("window.__entregas")[-1]["tecla"] == "KEY_LEFTCTRL+Pause"
+    aberta.evaluate("window.__tecla('Fn', {ctrlKey: true})")
+    assert aberta.evaluate("window.__entregas")[-1]["tecla"] == "KEY_LEFTCTRL+Fn"
+
+
+@pytest.mark.parametrize("code,tecla", [
+    ("Pause", "KEY_PAUSE"), ("F13", "KEY_F13"), ("F24", "KEY_F24"), ("F12", "KEY_F12"),
+    ("IntlBackslash", "KEY_102ND"), ("MediaPlayPause", "KEY_PLAYPAUSE"),
+    ("ControlRight", "KEY_RIGHTCTRL"), ("KeyQ", "KEY_Q"), ("Digit7", "KEY_7"),
+])
+def test_a_captura_entrega_toda_tecla_que_o_no_digita(aberta: Any, code: str, tecla: str) -> None:
+    """A-CAPTURA-DE-TECLA-ACEITA-TODA-TECLA-QUE-O-NO-DIGITA-01: a página entrega o `KEY_*`."""
+    _escutando(aberta)
+    aberta.evaluate(f"window.__tecla('{code}')")
+    assert aberta.evaluate("window.__entregas")[-1] == {"tecla": tecla, "troca": None}
 
 
 def test_a_recusa_do_a13_deixa_a_barra_laranja_com_o_motivo(aberta: Any) -> None:
     _escutando(aberta, "cross")
-    aberta.evaluate("window.__tecla('Pause')")
+    aberta.evaluate("window.__tecla('Fn')")
     assert not aberta.evaluate("window.__aberto()")
     aberta.evaluate("document.getElementById('mapa-captura').classList.add('hef-recusou')")
     assert aberta.evaluate("window.__aberto()"), "a recusa não reabriu o seletor do botão"
@@ -174,14 +186,14 @@ def test_a_recusa_do_a13_deixa_a_barra_laranja_com_o_motivo(aberta: Any) -> None
       const g = document.querySelector('.op3.gravar:not(.seq-grava)');
       return {classe: g.classList.contains('recusou'), texto: g.textContent.trim(), dica: g.title,
               cor: getComputedStyle(g).borderTopColor}; }""")
-    assert barra["classe"] and barra["texto"] == "Pause não está no teclado virtual", barra
-    assert barra["dica"] == "A tecla Pause não está entre as do teclado virtual: escolha outra"
+    assert barra["classe"] and barra["texto"] == "Fn não está no teclado virtual", barra
+    assert barra["dica"] == "A tecla Fn não está entre as do teclado virtual: escolha outra"
     assert barra["cor"] != "rgb(255, 85, 85)", "a barra continua vermelha"
 
 
 def test_gravar_de_novo_tira_o_laranja(aberta: Any) -> None:
     _escutando(aberta, "cross")
-    aberta.evaluate("window.__tecla('Pause')")
+    aberta.evaluate("window.__tecla('Fn')")
     aberta.evaluate("document.getElementById('mapa-captura').classList.add('hef-recusou')")
     aberta.evaluate("window.__gravar()")
     assert not aberta.evaluate(
@@ -236,6 +248,58 @@ def test_o_code_cru_grava_a_tecla_do_motor(
     assert mapa._estado()["edicoes"]["cross"] == (mapa.ACAO, tecla)
 
 
+@pytest.mark.parametrize("code,tecla", [
+    ("Pause", "KEY_PAUSE"), ("F13", "KEY_F13"), ("F24", "KEY_F24"), ("IntlBackslash", "KEY_102ND"),
+    ("MediaPlayPause", "KEY_PLAYPAUSE"), ("NumLock", "KEY_NUMLOCK"),
+    ("ScrollLock", "KEY_SCROLLLOCK"), ("ContextMenu", "KEY_COMPOSE"),
+    ("AudioVolumeMute", "KEY_MUTE"),
+])
+def test_a_captura_grava_toda_tecla_que_o_no_digita(
+        mapa: Any, perfil_no_disco: None, code: str, tecla: str) -> None:
+    """A-CAPTURA-DE-TECLA-ACEITA-TODA-TECLA-QUE-O-NO-DIGITA-01: antes, a recusa."""
+    _grava(mapa, code)
+
+    assert mapa._estado()["edicoes"]["cross"] == (mapa.ACAO, tecla)
+    _grava(mapa, f"KEY_LEFTCTRL+{code}")
+    assert mapa._estado()["edicoes"]["cross"] == (mapa.ACAO, f"KEY_LEFTCTRL+{tecla}")
+
+
+CODES_DO_W3C_COM_TECLA_NO_NO: dict[str, str] = {
+    "Pause": "KEY_PAUSE", "ScrollLock": "KEY_SCROLLLOCK", "NumLock": "KEY_NUMLOCK",
+    "ContextMenu": "KEY_COMPOSE", "IntlBackslash": "KEY_102ND", "IntlRo": "KEY_RO",
+    "IntlYen": "KEY_YEN", "KanaMode": "KEY_KATAKANAHIRAGANA", "Lang1": "KEY_HANGEUL",
+    "Lang2": "KEY_HANJA", "Lang3": "KEY_KATAKANA", "Lang4": "KEY_HIRAGANA",
+    "Convert": "KEY_HENKAN", "NonConvert": "KEY_MUHENKAN", "NumpadComma": "KEY_KPCOMMA",
+    "NumpadEqual": "KEY_KPEQUAL", "MediaPlayPause": "KEY_PLAYPAUSE", "MediaStop": "KEY_STOPCD",
+    "MediaTrackNext": "KEY_NEXTSONG", "MediaTrackPrevious": "KEY_PREVIOUSSONG",
+    "AudioVolumeUp": "KEY_VOLUMEUP", "AudioVolumeDown": "KEY_VOLUMEDOWN",
+    "AudioVolumeMute": "KEY_MUTE", "Eject": "KEY_EJECTCD", "BrowserBack": "KEY_BACK",
+    "BrowserForward": "KEY_FORWARD", "BrowserRefresh": "KEY_REFRESH",
+    "BrowserSearch": "KEY_SEARCH", "BrowserHome": "KEY_HOMEPAGE", "LaunchMail": "KEY_MAIL",
+    "Help": "KEY_HELP", "Undo": "KEY_UNDO", "Copy": "KEY_COPY", "Cut": "KEY_CUT",
+    "Paste": "KEY_PASTE", "Find": "KEY_FIND", "Open": "KEY_OPEN",
+    "LaunchApp1": "KEY_COMPUTER", "LaunchApp2": "KEY_CALC", "BrowserFavorites": "KEY_BOOKMARKS",
+    "Again": "KEY_AGAIN", "Props": "KEY_PROPS", "BrightnessUp": "KEY_BRIGHTNESSUP",
+    "BrightnessDown": "KEY_BRIGHTNESSDOWN", "NumpadParenLeft": "KEY_KPLEFTPAREN",
+    "NumpadParenRight": "KEY_KPRIGHTPAREN", "VolumeUp": "KEY_VOLUMEUP",
+    "VolumeDown": "KEY_VOLUMEDOWN", "VolumeMute": "KEY_MUTE",
+    **{f"F{n}": f"KEY_F{n}" for n in range(1, 25)},
+    **{f"Key{c}": f"KEY_{c}" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+    **{f"Digit{n}": f"KEY_{n}" for n in range(10)},
+}
+
+
+def test_a_tabela_cobre_todo_code_do_w3c_que_tem_tecla_no_no() -> None:
+    """A régua cruza a tabela de `code` com `tecla_aceita`, nos dois sentidos."""
+    from hefesto_dualsense4unix.integrations.uinput_keyboard import tecla_aceita
+
+    for code, tecla in CODES_DO_W3C_COM_TECLA_NO_NO.items():
+        assert tecla_aceita(tecla), f"{code} vira {tecla}, que o nó não digita"
+        assert a13.CODIGO_DA_TECLA.get(code) == tecla, f"a tabela não traduz {code}"
+    for tecla in a13.CODIGO_DA_TECLA.values():
+        assert tecla_aceita(tecla), tecla
+
+
 def test_a_combinacao_com_code_cru_traduz_cada_parte(mapa: Any, perfil_no_disco: None) -> None:
     _grava(mapa, "KEY_LEFTCTRL+Minus")
 
@@ -243,8 +307,7 @@ def test_a_combinacao_com_code_cru_traduz_cada_parte(mapa: Any, perfil_no_disco:
 
 
 @pytest.mark.parametrize("tecla,nome", [
-    ("Pause", "Pause"), ("IntlBackslash", "IntlBackslash"), ("KEY_OK", "Ok"),
-    ("KEY_LEFTCTRL+Pause", "Pause"),
+    ("Fn", "Fn"), ("KEY_OK", "Ok"), ("KEY_LEFTCTRL+Fn", "Fn"), ("Unidentified", "Unidentified"),
 ])
 def test_a_tecla_que_o_motor_nao_emite_devolve_a_frase_da_recusa(
         mapa: Any, perfil_no_disco: None, tecla: str, nome: str) -> None:
@@ -273,6 +336,8 @@ def test_a_tecla_gravada_aparece_no_botao_pelo_nome(mapa: Any, perfil_no_disco: 
     _grava(mapa, "Minus")
 
     assert mapa._texto_do_valor(mapa._estado()["edicoes"]["cross"], "cross") == "Menos"
-    for tecla in set(a13.CODIGO_DA_TECLA.values()):
+    com_rotulo = {t for c, t in a13.CODIGO_DA_TECLA.items()
+                  if t not in set(CODES_DO_W3C_COM_TECLA_NO_NO.values())}
+    for tecla in com_rotulo:
         texto = mapa._texto_do_valor((mapa.ACAO, tecla), "cross")
         assert texto != tecla.removeprefix("KEY_"), f"{tecla} aparece no botão com o nome cru"
