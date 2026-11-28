@@ -1,6 +1,7 @@
 """Monta uma aba a partir do esqueleto VALIDADO da Jogar + o miolo dado."""
-import csv, functools, html, pathlib, re
+import base64, csv, functools, hashlib, html, pathlib, re
 from collections.abc import Sequence
+from html.parser import HTMLParser
 from typing import Any
 
 import onde
@@ -19,14 +20,76 @@ BASE_JS = (_F / "base-comum.js").read_text(encoding="utf-8")
 FIM_DA_ABA = '<script id="base-comum">'
 
 
+ID_DA_CSP = "csp-da-pagina"
+
+_CHARSET = re.compile(r"""<meta charset=(["']?)[^"'>]*\1\s*/?>""")
+_CABECA = re.compile(r"<head[^>]*>")
+
+
+class _Manipuladores(HTMLParser):
+    """Os atributos ``on…`` de cada marca da página, já sem as entidades."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.valores: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.valores += [v for k, v in attrs if k.startswith("on") and v]
+
+
+def manipuladores_da_pagina(doc: str) -> list[str]:
+    """Os textos dos atributos ``on…`` que a página traz, sem repetir, na ordem em que vêm."""
+    leitor = _Manipuladores()
+    leitor.feed(doc)
+    leitor.close()
+    return list(dict.fromkeys(leitor.valores))
+
+
+def hash_da_csp(texto: str) -> str:
+    return "'sha256-" + base64.b64encode(hashlib.sha256(texto.encode("utf-8")).digest()).decode() + "'"
+
+
+def csp_da_pagina(doc: str) -> str:
+    """A CSP da página publicada: sem rede (``default-src`` e ``connect-src`` fechados), imagem só
+    ``data:``, fonte do disco, e o ``script-src-attr`` fechado a não ser pelos textos dos
+    manipuladores que a página mesma traz, por hash (o ``<img onerror>`` que um bloco pinta
+    não bate com hash nenhum). O ``script-src`` fica ``'unsafe-inline'`` de propósito: o ``srcdoc``
+    da página da extensão herda a política do documento de cima, e um ``script-src`` por hash ou
+    nonce calaria o roteiro da própria extensão (medido em 28/11/2026 no WebKit 2.52)."""
+    from hefesto_dualsense4unix.interface.desenho_da_experimental import MANIPULADORES_DA_PINTURA
+    hashes = [hash_da_csp(m) for m in dict.fromkeys(
+        [*manipuladores_da_pagina(doc), *MANIPULADORES_DA_PINTURA])]
+    atributos = "'unsafe-hashes' " + " ".join(hashes) if hashes else "'none'"
+    return ("default-src 'none'; script-src 'unsafe-inline'; "
+            f"script-src-attr {atributos}; style-src 'unsafe-inline'; img-src data:; "
+            "font-src data: file:; connect-src 'none'; frame-src about:; object-src 'none'; "
+            "form-action 'none'; base-uri about:")
+
+
+def com_a_csp(doc: str) -> str:
+    """O documento com a CSP numa ``<meta>`` logo depois do ``charset`` (a política só vale para o
+    que vem depois da marca), ou do ``<head>`` se o ``charset`` faltar; levanta se já houver uma
+    ou faltar o ``<head>``."""
+    if f'id="{ID_DA_CSP}"' in doc:
+        raise SystemExit("ERRO: a CSP já está nesta página; a CSP entra uma vez só")
+    achou = _CHARSET.search(doc) or _CABECA.search(doc)
+    if achou is None:
+        raise SystemExit("ERRO: a página não tem `<meta charset=...>` nem `<head>` para a CSP vir depois")
+    meta = (f'\n<meta id="{ID_DA_CSP}" http-equiv="Content-Security-Policy" '
+            f'content="{csp_da_pagina(doc)}">')
+    return doc[:achou.end()] + meta + doc[achou.end():]
+
+
 def com_a_base(doc: str) -> str:
-    """O documento com a base comum posta UMA vez; levanta se a base já estiver lá ou faltar âncora."""
+    """O documento com a base comum e a CSP, postas UMA vez; levanta se a base já estiver lá ou
+    faltar âncora."""
     if 'id="base-comum"' in doc:
         raise SystemExit("ERRO: a base comum já está nesta página; a base entra uma vez só")
     if doc.count("</head>") != 1 or doc.count("</body>") != 1:
         raise SystemExit("ERRO: a página não tem um `</head>` e um `</body>` para a base comum")
     doc = doc.replace("</head>", f'<style id="base-comum">\n{BASE_CSS}</style>\n</head>', 1)
-    return doc.replace("</body>", f"{FIM_DA_ABA}\n{BASE_JS}</script>\n</body>", 1)
+    doc = doc.replace("</body>", f"{FIM_DA_ABA}\n{BASE_JS}</script>\n</body>", 1)
+    return com_a_csp(doc)
 
 LOGO = (R / "assets/hefesto-logo.svg").read_text()
 
