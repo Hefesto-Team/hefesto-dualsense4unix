@@ -494,8 +494,10 @@ def test_a_mordida_com_o_link_do_google_de_volta_a_pagina_nao_abre(
     )
     texto = original.read_text(encoding="utf-8")
     assert recursos_de_fora(texto) == []
+    sem_csp = _SEM_A_CSP.sub("", texto, count=1)
+    assert sem_csp != texto, "a página publicável perdeu a CSP"
     mordido = tmp_path / original.name
-    mordido.write_text(texto.replace("<style>", google + "\n<style>", 1), encoding="utf-8")
+    mordido.write_text(sem_csp.replace("<style>", google + "\n<style>", 1), encoding="utf-8")
     assert recursos_de_fora(mordido.read_text(encoding="utf-8")), "a mordida não pôs o link"
     r = _abrir_sem_rede(mordido, 5.0, cache_morno)
     assert r["abriu"] is False, f"com o link do Google a página abriu com a rede muda: {r}"
@@ -504,3 +506,24 @@ def test_a_mordida_com_o_link_do_google_de_volta_a_pagina_nao_abre(
     controle.write_text(texto, encoding="utf-8")
     r = _abrir_sem_rede(controle, 5.0, cache_morno)
     assert r["abriu"] is True, f"a cópia sem o link não abriu: a mordida mede outra coisa {r}"
+
+
+_SEM_A_CSP = re.compile(r'\n?<meta id="csp-da-pagina"[^>]*>')
+
+
+def test_com_a_csp_o_link_de_fora_nao_trava_a_carga(
+    tmp_path: pathlib.Path, cache_morno: pathlib.Path,
+) -> None:
+    """A-PAGINA-PUBLICADA-TEM-CSP-E-O-SRCDOC-BASE-NEUTRA-01: a CSP da página publicada fecha a
+    rede, e o mesmo ``<link>`` do Google que travava o ``complete`` é recusado sem esperar."""
+    (original,) = sorted(MOCKUP.glob("01-*.html"))
+    google = ('<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400'
+              '&display=swap" rel="stylesheet">')
+    texto = original.read_text(encoding="utf-8")
+    assert _SEM_A_CSP.search(texto), "a página publicável perdeu a CSP"
+    com_link = tmp_path / original.name
+    com_link.write_text(texto.replace("<style>", google + "\n<style>", 1), encoding="utf-8")
+    assert recursos_de_fora(com_link.read_text(encoding="utf-8")), "o link não entrou"
+    r = _abrir_sem_rede(com_link, 5.0, cache_morno)
+    assert r["abriu"] is True, f"com a CSP, o link de fora ainda trava a carga: {r}"
+
