@@ -242,6 +242,10 @@ function noHubSemSuperSpeed(como) {
     m.APARELHOS.filter(function (a) { return a.id === "wifi"; })[0].usb = 2;
     return;
   }
+  if (como === "wifi-sem-usb") {
+    delete m.APARELHOS.filter(function (a) { return a.id === "wifi"; })[0].usb;
+    return;
+  }
   m.FACES.forEach(function (f) {
     f.portas.forEach(function (p) {
       if (p.onde !== "hub") return;
@@ -251,7 +255,7 @@ function noHubSemSuperSpeed(como) {
   });
 }
 
-["wifi-usb2", "hub-usb2"].forEach(function (como) {
+["wifi-usb2", "hub-usb2", "wifi-sem-usb"].forEach(function (como) {
   ["agora", "antes"].forEach(function (leitura) {
     var prefixo = como + "/" + leitura;
     reset(); restaurarFaces(); noHubSemSuperSpeed(como);

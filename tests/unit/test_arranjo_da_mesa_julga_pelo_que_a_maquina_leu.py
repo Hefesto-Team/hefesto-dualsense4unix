@@ -165,10 +165,13 @@ def _hub_a_480(face: motor.Face) -> motor.Face:
 
 
 def _mesa_sem_superspeed(como: str, leitura: str, wifi_usb: int | None = 2) -> motor.Mesa:
-    """A mesa da página viva com o Wi-Fi lido a 480M, ou com o hub só de entradas USB 2."""
+    """A mesa da página viva com o Wi-Fi USB 2 sabido, sem velocidade sabida («wifi-sem-usb»), ou
+    com o hub só de entradas USB 2."""
     aparelhos = mock.APARELHOS
     faces = mock.FACES_DA_PAGINA_VIVA
-    if como == "wifi-usb2":
+    if como == "wifi-sem-usb":
+        wifi_usb = None
+    if como in ("wifi-usb2", "wifi-sem-usb"):
         aparelhos = tuple(
             replace(a, usb=wifi_usb) if a.classe == "wifi" else a for a in aparelhos)
     else:
@@ -193,12 +196,13 @@ def _tudo_o_que_o_mapa_diz(mesa: motor.Mesa) -> str:
 
 
 @pytest.mark.parametrize("leitura", sorted(LEITURAS))
-@pytest.mark.parametrize("como", SEM_SUPERSPEED)
+@pytest.mark.parametrize("como", (*SEM_SUPERSPEED, "wifi-sem-usb"))
 def test_sem_superspeed_no_hub_o_motor_diz_o_mesmo_do_javascript(como: str, leitura: str) -> None:
     """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: porte e página iguais.
 
-    O ouro vem da página rodada em `node` com o adaptador Wi-Fi a 480M ou com o hub de entradas
-    USB 2: plano, receita, o que se perde e o veredito das entradas livres do hub e do PC.
+    O ouro vem da página rodada em `node` com o adaptador Wi-Fi USB 2 sabido, sem velocidade
+    sabida, ou com o hub de entradas USB 2: plano, receita, o que se perde e o veredito das
+    entradas livres do hub e do PC.
     """
     mesa = _mesa_sem_superspeed(como, leitura)
     chave = f"{como}/{leitura}"
@@ -225,12 +229,71 @@ def test_wifi_no_hub_sem_superspeed_nao_diz_superspeed_nem_5_gbps_nem_irradia(
         assert palavra not in texto, (como, leitura, palavra)
 
 
-def test_wifi_sem_velocidade_lida_nao_acusa_superspeed() -> None:
-    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: o censo que não leu a velocidade
-    do adaptador não afirma o tráfego de 5 Gbps."""
+def test_wifi_sem_velocidade_sabida_segue_podendo_ser_superspeed() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: sem a velocidade do adaptador o
+    mapa segue como antes (pode ser USB 3); só o USB 2 sabido perde o veredito de ruído."""
     texto = _tudo_o_que_o_mapa_diz(_mesa_sem_superspeed("wifi-usb2", "antes", wifi_usb=None))
     for palavra in ("SuperSpeed", "5 Gbps", "irradia"):
-        assert palavra not in texto, palavra
+        assert palavra in texto, palavra
+
+
+@pytest.mark.parametrize("n", ("10", "12", "14"))
+def test_wifi_usb3_lido_a_480m_numa_entrada_usb2_segue_fora_do_hub(n: str) -> None:
+    """O Archer T3U numa entrada preta da frente enumera a 480M: o censo não sabe se ele é USB 3,
+    e a entrada azul do hub segue «Evite» para ele, nunca «Serve, que ele não usa»."""
+    leitura = {**mock.LEITURA_ANTES, "wifi": "1-3", "mouse": "4-9"}
+    aparelhos = tuple(replace(a, usb=None) if a.classe == "wifi" else a for a in mock.APARELHOS)
+    mesa = mock.mesa(aparelhos=aparelhos, leitura=leitura)
+    assert motor.entrada_de_em(motor.alocacao(mesa.mapa, mesa.leitura), "wifi") == "1"
+    entrada = motor.por_num(mesa.faces, n)
+    assert entrada is not None and entrada.usb == 3
+    veredito = motor.julgar(entrada, "wifi", mesa)
+    assert veredito is not None and veredito.v == "ruim" and "5 Gbps" in veredito.porque
+
+
+_NOS_DO_FIRMWARE = {
+    "1": ["usb9-port4"],
+    "7": ["usb9-port6", "usb10-port2"],
+}
+
+
+def _ensaio_com_o_wifi(caminho: str, mbps: float) -> motor.Aparelho:
+    from hefesto_dualsense4unix.utils.maquina import FaceDeclarada, MapaDaMesa, PortaDeclarada
+
+    mapa = MapaDaMesa(
+        faces=[FaceDeclarada(nome="Traseira", portas=["1", "7"])],
+        portas={n: PortaDeclarada(nos=nos) for n, nos in _NOS_DO_FIRMWARE.items()},
+    )
+    lido = censo.Censo(
+        aparelhos=(censo.Aparelho(
+            no=f"/sys/{caminho}", nome_do_kernel=caminho, produto="Adaptador",
+            classe="ff", subclasse="ff", protocolo="ff", ligado_como="wifi",
+            velocidade_mbps=mbps),),
+        barramentos=(
+            censo.Barramento(no="/sys/usb9", nome_do_kernel="usb9", velocidade_mbps=480.0),
+            censo.Barramento(no="/sys/usb10", nome_do_kernel="usb10", velocidade_mbps=5000.0),
+        ),
+    )
+    ensaio = mapa_das_portas.mesa_do_motor(mapa, lido)
+    usb = {e.n: e.usb for f in ensaio.mesa.faces for e in f.entradas}
+    assert usb == {"1": 2, "7": 3}, usb
+    (wifi,) = [a for a in ensaio.mesa.aparelhos if a.classe == "wifi"]
+    return wifi
+
+
+@pytest.mark.parametrize(
+    ("caminho", "mbps", "alcanca"),
+    [("10-2", 5000.0, 3), ("9-6", 480.0, 2), ("9-4", 480.0, None), ("9-9", 480.0, None),
+     ("9-6", 0.0, None)],
+    ids=["usb3-lido", "480m-na-entrada-usb3", "480m-na-entrada-usb2", "480m-fora-das-entradas",
+         "nao-lido"],
+)
+def test_o_enlace_abaixo_de_5_gbps_so_prova_usb2_numa_entrada_usb3(
+    caminho: str, mbps: float, alcanca: int | None,
+) -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: a entrada USB 2 limita o enlace,
+    e o adaptador USB 3 ali enumera a 480M; só a entrada USB 3 prova que ele é USB 2."""
+    assert _ensaio_com_o_wifi(caminho, mbps).usb == alcanca
 
 
 def test_wifi_usb3_em_entrada_usb3_do_hub_segue_como_antes() -> None:

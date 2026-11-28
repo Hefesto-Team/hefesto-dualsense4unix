@@ -280,7 +280,7 @@ def mesa_do_motor(
 
     return Ensaio(
         mesa=motor.Mesa(
-            aparelhos=aparelhos,
+            aparelhos=_usb_que_cada_aparelho_alcanca(aparelhos, faces, declarado, leitura),
             faces=tuple(faces),
             mapa=declarado,
             leitura=leitura,
@@ -419,6 +419,25 @@ def _aparelho_do_motor(
         classe=_classe_do_motor(aparelho, tipos),
         usb=_usb_lido_do_aparelho(aparelho),
     )
+
+
+def _usb_que_cada_aparelho_alcanca(
+    aparelhos: Sequence[motor.Aparelho],
+    faces: Sequence[motor.Face],
+    declarado: Mapping[str, str],
+    leitura: Mapping[str, str],
+) -> tuple[motor.Aparelho, ...]:
+    """O enlace lido abaixo de 5 Gbps só prova USB 2 numa entrada USB 3: numa entrada USB 2, ou
+    fora das entradas declaradas, o aparelho USB 3 também enumera abaixo, e o ``usb`` vira
+    ``None`` (não se sabe)."""
+    aloc = motor.alocacao(dict(declarado), dict(leitura))
+    achados: list[motor.Aparelho] = []
+    for aparelho in aparelhos:
+        entrada = motor.por_num(faces, motor.entrada_de_em(aloc, aparelho.id))
+        if aparelho.usb == 2 and (entrada is None or entrada.usb != 3):
+            aparelho = replace(aparelho, usb=None)
+        achados.append(aparelho)
+    return tuple(achados)
 
 
 def _usb_lido_do_aparelho(aparelho: Aparelho) -> int | None:
