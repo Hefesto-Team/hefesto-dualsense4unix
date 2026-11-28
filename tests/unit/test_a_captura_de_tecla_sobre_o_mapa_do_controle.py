@@ -16,6 +16,7 @@ laranja com o motivo curto (tirar o observador da recusa ou o `code` cru do envi
 from __future__ import annotations
 
 import pathlib
+import re
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -264,40 +265,72 @@ def test_a_captura_grava_toda_tecla_que_o_no_digita(
     assert mapa._estado()["edicoes"]["cross"] == (mapa.ACAO, f"KEY_LEFTCTRL+{tecla}")
 
 
-CODES_DO_W3C_COM_TECLA_NO_NO: dict[str, str] = {
-    "Pause": "KEY_PAUSE", "ScrollLock": "KEY_SCROLLLOCK", "NumLock": "KEY_NUMLOCK",
-    "ContextMenu": "KEY_COMPOSE", "IntlBackslash": "KEY_102ND", "IntlRo": "KEY_RO",
-    "IntlYen": "KEY_YEN", "KanaMode": "KEY_KATAKANAHIRAGANA", "Lang1": "KEY_HANGEUL",
-    "Lang2": "KEY_HANJA", "Lang3": "KEY_KATAKANA", "Lang4": "KEY_HIRAGANA",
-    "Convert": "KEY_HENKAN", "NonConvert": "KEY_MUHENKAN", "NumpadComma": "KEY_KPCOMMA",
-    "NumpadEqual": "KEY_KPEQUAL", "MediaPlayPause": "KEY_PLAYPAUSE", "MediaStop": "KEY_STOPCD",
-    "MediaTrackNext": "KEY_NEXTSONG", "MediaTrackPrevious": "KEY_PREVIOUSSONG",
-    "AudioVolumeUp": "KEY_VOLUMEUP", "AudioVolumeDown": "KEY_VOLUMEDOWN",
-    "AudioVolumeMute": "KEY_MUTE", "Eject": "KEY_EJECTCD", "BrowserBack": "KEY_BACK",
-    "BrowserForward": "KEY_FORWARD", "BrowserRefresh": "KEY_REFRESH",
-    "BrowserSearch": "KEY_SEARCH", "BrowserHome": "KEY_HOMEPAGE", "LaunchMail": "KEY_MAIL",
-    "Help": "KEY_HELP", "Undo": "KEY_UNDO", "Copy": "KEY_COPY", "Cut": "KEY_CUT",
-    "Paste": "KEY_PASTE", "Find": "KEY_FIND", "Open": "KEY_OPEN",
-    "LaunchApp1": "KEY_COMPUTER", "LaunchApp2": "KEY_CALC", "BrowserFavorites": "KEY_BOOKMARKS",
-    "Again": "KEY_AGAIN", "Props": "KEY_PROPS", "BrightnessUp": "KEY_BRIGHTNESSUP",
-    "BrightnessDown": "KEY_BRIGHTNESSDOWN", "NumpadParenLeft": "KEY_KPLEFTPAREN",
-    "NumpadParenRight": "KEY_KPRIGHTPAREN", "VolumeUp": "KEY_VOLUMEUP",
-    "VolumeDown": "KEY_VOLUMEDOWN", "VolumeMute": "KEY_MUTE",
-    **{f"F{n}": f"KEY_F{n}" for n in range(1, 25)},
-    **{f"Key{c}": f"KEY_{c}" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
-    **{f"Digit{n}": f"KEY_{n}" for n in range(10)},
+CODES_DO_W3C: frozenset[str] = frozenset({
+    "Backquote", "Backslash", "BracketLeft", "BracketRight", "Comma", "Equal", "IntlBackslash",
+    "IntlRo", "IntlYen", "Minus", "Period", "Quote", "Semicolon", "Slash",
+    *(f"Digit{n}" for n in range(10)), *(f"Key{c}" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+    "AltLeft", "AltRight", "Backspace", "CapsLock", "ContextMenu", "ControlLeft", "ControlRight",
+    "Enter", "MetaLeft", "MetaRight", "ShiftLeft", "ShiftRight", "Space", "Tab", "Convert",
+    "KanaMode", "Lang1", "Lang2", "Lang3", "Lang4", "Lang5", "NonConvert",
+    "Delete", "End", "Help", "Home", "Insert", "PageDown", "PageUp",
+    "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp",
+    "NumLock", *(f"Numpad{n}" for n in range(10)), "NumpadAdd", "NumpadBackspace", "NumpadClear",
+    "NumpadClearEntry", "NumpadComma", "NumpadDecimal", "NumpadDivide", "NumpadEnter",
+    "NumpadEqual", "NumpadHash", "NumpadMemoryAdd", "NumpadMemoryClear", "NumpadMemoryRecall",
+    "NumpadMemoryStore", "NumpadMemorySubtract", "NumpadMultiply", "NumpadParenLeft",
+    "NumpadParenRight", "NumpadStar", "NumpadSubtract",
+    "Escape", *(f"F{n}" for n in range(1, 25)), "Fn", "FnLock", "PrintScreen", "ScrollLock",
+    "Pause",
+    "BrowserBack", "BrowserFavorites", "BrowserForward", "BrowserHome", "BrowserRefresh",
+    "BrowserSearch", "BrowserStop", "Eject", "LaunchApp1", "LaunchApp2", "LaunchMail",
+    "MediaPlayPause", "MediaSelect", "MediaStop", "MediaTrackNext", "MediaTrackPrevious",
+    "Power", "Sleep", "AudioVolumeDown", "AudioVolumeMute", "AudioVolumeUp", "WakeUp",
+    "Hyper", "Super", "Turbo", "Abort", "Resume", "Suspend", "Again", "Copy", "Cut", "Find",
+    "Open", "Paste", "Props", "Select", "Undo",
+    "VolumeDown", "VolumeMute", "VolumeUp", "LaunchMediaPlayer", "MediaPlay", "MediaPause",
+    "MediaRecord", "MediaFastForward", "MediaRewind", "MailReply", "MailForward", "MailSend",
+    "ShowAllWindows", "MicrophoneMuteToggle", "DisplayToggleIntExt", "KeyboardBacklightToggle",
+    "BrightnessUp", "BrightnessDown", "LaunchControlPanel", "LaunchAssistant", "SelectTask",
+    "LaunchScreenSaver", "ZoomToggle", "PrivacyScreenToggle", "KeyboardLayoutSelect",
+})
+"""Os `KeyboardEvent.code` do W3C UI Events (e os que o Chromium e o Gecko acrescentam): a lista
+do padrão, escrita aqui sem olhar a tabela do produto."""
+
+CODES_SEM_TECLA_NO_NO: dict[str, str] = {
+    **{c: "o modificador sozinho vai pelo `MODIFICADOR` da página" for c in (
+        "AltLeft", "AltRight", "ControlLeft", "ControlRight", "MetaLeft", "MetaRight",
+        "ShiftLeft", "ShiftRight")},
+    **{c: "o nó deixa de fora energia, sessão e rádio" for c in (
+        "Power", "Sleep", "WakeUp", "Suspend")},
+    **{c: "o Linux não lhe dá tecla até KEY_MICMUTE" for c in (
+        "Fn", "FnLock", "Hyper", "Super", "Turbo", "Abort", "Resume", "Select",
+        "NumpadBackspace", "NumpadClear", "NumpadClearEntry", "NumpadHash", "NumpadMemoryAdd",
+        "NumpadMemoryClear", "NumpadMemoryRecall", "NumpadMemoryStore", "NumpadMemorySubtract",
+        "NumpadStar", "LaunchControlPanel", "LaunchAssistant", "SelectTask", "LaunchScreenSaver",
+        "ZoomToggle", "PrivacyScreenToggle", "KeyboardLayoutSelect")},
 }
 
 
 def test_a_tabela_cobre_todo_code_do_w3c_que_tem_tecla_no_no() -> None:
-    """A régua cruza a tabela de `code` com `tecla_aceita`, nos dois sentidos."""
+    """Todo `code` do padrão vira tecla que o nó digita, ou tem o porquê de ficar de fora."""
     from hefesto_dualsense4unix.integrations.uinput_keyboard import tecla_aceita
 
-    for code, tecla in CODES_DO_W3C_COM_TECLA_NO_NO.items():
+    sem_destino = CODES_DO_W3C - set(a13.CODIGO_DA_TECLA) - set(CODES_SEM_TECLA_NO_NO)
+    assert not sem_destino, f"code do W3C sem tradução nem porquê: {sorted(sem_destino)}"
+    assert not set(CODES_SEM_TECLA_NO_NO) & set(a13.CODIGO_DA_TECLA)
+    for code, tecla in a13.CODIGO_DA_TECLA.items():
         assert tecla_aceita(tecla), f"{code} vira {tecla}, que o nó não digita"
-        assert a13.CODIGO_DA_TECLA.get(code) == tecla, f"a tabela não traduz {code}"
-    for tecla in a13.CODIGO_DA_TECLA.values():
-        assert tecla_aceita(tecla), tecla
+
+
+def test_a_tabela_traduz_como_o_linux_nomeia_a_tecla() -> None:
+    """A amostra que o kernel fixa (`hid-input`): o `code` vira a tecla do nó, não uma vizinha."""
+    for code, tecla in {
+        "Pause": "KEY_PAUSE", "F13": "KEY_F13", "F24": "KEY_F24", "IntlBackslash": "KEY_102ND",
+        "ContextMenu": "KEY_COMPOSE", "MediaPlayPause": "KEY_PLAYPAUSE", "Escape": "KEY_ESC",
+        "Lang5": "KEY_ZENKAKUHANKAKU", "BrowserStop": "KEY_STOP", "MediaPause": "KEY_PAUSECD",
+        "MicrophoneMuteToggle": "KEY_MICMUTE", "KanaMode": "KEY_KATAKANAHIRAGANA",
+    }.items():
+        assert a13.CODIGO_DA_TECLA.get(code) == tecla, code
 
 
 def test_a_combinacao_com_code_cru_traduz_cada_parte(mapa: Any, perfil_no_disco: None) -> None:
@@ -336,8 +369,8 @@ def test_a_tecla_gravada_aparece_no_botao_pelo_nome(mapa: Any, perfil_no_disco: 
     _grava(mapa, "Minus")
 
     assert mapa._texto_do_valor(mapa._estado()["edicoes"]["cross"], "cross") == "Menos"
-    com_rotulo = {t for c, t in a13.CODIGO_DA_TECLA.items()
-                  if t not in set(CODES_DO_W3C_COM_TECLA_NO_NO.values())}
-    for tecla in com_rotulo:
+    for tecla in set(a13.CODIGO_DA_TECLA.values()):
+        if re.fullmatch(r"KEY_([A-Z0-9]|F[0-9]{1,2})", tecla):
+            continue
         texto = mapa._texto_do_valor((mapa.ACAO, tecla), "cross")
         assert texto != tecla.removeprefix("KEY_"), f"{tecla} aparece no botão com o nome cru"
