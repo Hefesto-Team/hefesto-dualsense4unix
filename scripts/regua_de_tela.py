@@ -278,10 +278,6 @@ window.__REGUA = (function(){
       catch(e){ p.erro = 'o clique levantou: ' + e.message; return sai(p, false); }
       return sai(p, true);
     },
-    verdade: function(expr){
-      try { return {achou:1, valor: !!eval(expr)}; }
-      catch(e){ return {achou:-1, erro:'a pergunta levantou: ' + e.message}; }
-    }
   };
 })(); 'REGUA-PRONTA'
 """
@@ -485,6 +481,18 @@ class Tela:
             raise ErroDeJS(f"__REGUA.{funcao}({crus}): {resposta['erro']}")
         return resposta
 
+    def _a_verdade(self, expressao: str) -> dict[str, Any]:
+        """A expressão avaliada pelo próprio WebKit, e não por um ``eval`` dentro da página: a CSP
+        das páginas publicadas não deixa a página avaliar texto."""
+        resposta = self._cru(
+            "(function(){try{return {achou:1,valor:!!(" + expressao + ")}}"
+            "catch(e){return {achou:-1,erro:'a pergunta levantou: '+e.message}}})()")
+        if not isinstance(resposta, dict):  # pragma: no cover
+            raise ErroDeJS(f"a verdade devolveu {resposta!r}")
+        if resposta.get("erro"):
+            raise ErroDeJS(f"__REGUA.verdade({json.dumps(expressao)}): {resposta['erro']}")
+        return resposta
+
     def _exigir(self, funcao: str, seletor: str, indice: int, *extra: Any) -> dict[str, Any]:
         """Pergunta e REPROVA quando o seletor não casou. Nunca devolve silêncio."""
         resposta = self._perguntar(funcao, seletor, indice, *extra)
@@ -555,7 +563,7 @@ class Tela:
                     ultimo["nota"] = str(erro)
                     return False
             else:
-                ultimo["v"] = bool(self._perguntar("verdade", pergunta)["valor"])
+                ultimo["v"] = bool(self._a_verdade(pergunta)["valor"])
             return bool(ultimo["v"])
 
         if self._bombear(sonda, prazo):
