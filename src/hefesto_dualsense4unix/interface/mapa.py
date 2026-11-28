@@ -739,9 +739,6 @@ JS = r"""
   const FRASE_DA_RECUSA = __FRASE__;
   const tecla = e => {
     const c = e.code;
-    if (/^Key[A-Z]$/.test(c)) return 'KEY_' + c.slice(3);
-    if (/^Digit[0-9]$/.test(c)) return 'KEY_' + c.slice(5);
-    if (/^F([1-9]|1[0-2])$/.test(c)) return 'KEY_' + c;
     return CODIGOS[c] || '';
   };
   const modificadores = e => [e.ctrlKey && 'KEY_LEFTCTRL', e.altKey && 'KEY_LEFTALT', e.shiftKey && 'KEY_LEFTSHIFT',
