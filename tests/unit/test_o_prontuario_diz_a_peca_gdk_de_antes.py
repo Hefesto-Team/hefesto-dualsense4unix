@@ -68,7 +68,8 @@ def test_a_peca_do_pino_leva_a_receita_e_o_doctor_nao_diz_de_antes(lar: Path) ->
 
 
 def test_a_peca_de_antes_mantem_a_receita_e_nao_vira_falta(lar: Path) -> None:
-    """A DLL de antes segue com a receita e o prontuário (`pecas_que_faltam`) não a dá por falta."""
+    """D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA:
+    A DLL de antes segue com a receita e o prontuário (`pecas_que_faltam`) não a dá por falta."""
     _por(_casa(lar), "x86_64-windows/xgameruntime.dll", _XGR_ANTES)
     raiz = _jogo(lar, "730002")
     assert rda.ambiente_do_jogo(raiz) == _TRIO, "a DLL de antes tira o jogo GDK da receita"
