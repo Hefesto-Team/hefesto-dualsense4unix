@@ -102,7 +102,11 @@ ORDEM_DE_DECISAO = ("hub", "teclado", "wifi", "bt", "mouse", "webcam")
 
 @dataclass(frozen=True)
 class Aparelho:
-    """Um aparelho da mesa, como o censo do barramento o entrega."""
+    """Um aparelho da mesa, como o censo do barramento o entrega.
+
+    ``usb`` é a velocidade que o aparelho alcança: ``3`` lido a 5 Gbps, ``2`` lido abaixo numa
+    entrada USB 3, ``None`` quando não se sabe (o enlace numa entrada USB 2 esconde o USB 3).
+    """
 
     id: str
     tipo: str
@@ -504,7 +508,7 @@ def _bonus_separacao(entrada: Entrada, ja_postos: Sequence[Entrada]) -> tuple[in
 
 
 def _usb_do_wifi(mesa: Mesa) -> int | None:
-    """A velocidade que o censo leu do adaptador Wi-Fi (``None``: não leu, ou não há adaptador)."""
+    """A velocidade que o adaptador Wi-Fi alcança (``None``: não se sabe, ou não há adaptador)."""
     for aparelho in mesa.aparelhos:
         if aparelho.classe == "wifi":
             return aparelho.usb
@@ -512,14 +516,15 @@ def _usb_do_wifi(mesa: Mesa) -> int | None:
 
 
 def _wifi_superspeed(mesa: Mesa) -> bool:
-    """O adaptador Wi-Fi é USB 3 e o hub tem entrada USB 3: o tráfego dele pode ser SuperSpeed."""
-    return _usb_do_wifi(mesa) == 3 and any(
+    """O adaptador Wi-Fi não é USB 2 sabido e o hub tem entrada USB 3: o tráfego dele pode ser
+    SuperSpeed."""
+    return _usb_do_wifi(mesa) != 2 and any(
         e.onde == "hub" and e.usb == 3 for e in todas_as_entradas(mesa.faces)
     )
 
 
 def _superspeed_no_hub(mesa: Mesa, plano: Mapping[str, str], aloc: Mapping[str, str]) -> bool:
-    """O Wi-Fi USB 3 está (ou vai ficar) numa entrada USB 3 do hub?"""
+    """O Wi-Fi que não é USB 2 sabido está (ou vai ficar) numa entrada USB 3 do hub?"""
     for aparelho in mesa.aparelhos:
         if aparelho.classe != "wifi":
             continue
@@ -527,7 +532,7 @@ def _superspeed_no_hub(mesa: Mesa, plano: Mapping[str, str], aloc: Mapping[str, 
         entrada = por_num(mesa.faces, onde)
         return bool(
             entrada is not None and entrada.onde == "hub" and entrada.usb == 3
-            and aparelho.usb == 3
+            and aparelho.usb != 2
         )
     return False
 
@@ -854,7 +859,7 @@ def _linha_de_hoje(mesa: Mesa, aparelho: Aparelho, de: str | None) -> Linha:
     no_hub = entrada is not None and entrada.onde == "hub"
     if (
         no_hub and entrada is not None and aparelho.classe == "wifi"
-        and aparelho.usb == 3 and entrada.usb == 3
+        and aparelho.usb != 2 and entrada.usb == 3
     ):
         if not caminho:
             return Linha(SELO_DERIVADO,
@@ -924,10 +929,10 @@ def julgar(
         return _veredito_da_altura(mesa.altura)
 
     if na_mao == "wifi":
-        if no_hub and _usb_do_wifi(mesa) == 3 and entrada.usb == 3:
+        if no_hub and _usb_do_wifi(mesa) != 2 and entrada.usb == 3:
             return Veredito("ruim", "Evite",
                             "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle")
-        if no_hub and _usb_do_wifi(mesa) != 3:
+        if no_hub and _usb_do_wifi(mesa) == 2:
             if vz_radio:
                 return Veredito("evite", "Vale evitar", colada)
             if entrada.usb == 3:
