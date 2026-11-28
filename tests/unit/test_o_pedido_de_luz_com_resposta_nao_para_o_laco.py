@@ -427,3 +427,39 @@ def test_a_cor_de_todos_com_o_nó_lento_volta_antes_da_escrita(mesa: _Mesa) -> N
     assert time.monotonic() - inicio < 0.2, "o `set_led` esperou o nó lento"
     mesa.esperar_a_luz()
     assert all(no.cores[-1] == (1, 2, 3) for no in mesa.nos.values())
+
+
+@pytest.mark.asyncio
+async def test_o_rgbupdate_e_o_playerled_sem_endereco_do_udp_nao_param_o_laco(mesa: _Mesa) -> None:
+    """O jogo que manda cor e número sem jogador casado (o `sem_endereco` do UDP vai ao «Todos»
+    do backend): 60 por segundo pelo laço, P1 e P3 lentos, o laço segue e os quatro recebem o
+    último. MORDIDA: o `_for_each_led` de volta ao fio de quem chama reprova aqui também."""
+    store = StateStore()
+    udp = UdpHandler(
+        controller=mesa.ctl, store=store, rate_limiter=RateLimiter(10_000, 10_000),
+        jogadores=lambda: {},
+    )
+    mesa.ctl.is_connected = lambda: True  # type: ignore[method-assign]
+
+    def _mandar(tipo: str, parametros: list[int]) -> None:
+        instrucao = {"type": tipo, "parameters": parametros}
+        udp.handle_datagram(
+            json.dumps({"instructions": [instrucao]}).encode(), ("127.0.0.1", 9))
+
+    async def mandar(fim: float) -> None:
+        i = 0
+        while time.monotonic() < fim:
+            i += 1
+            _mandar("RGBUpdate", [0, i % 256, 4, 5])
+            _mandar("PlayerLED", [0, 0b00100 if i % 2 else 0b01010])
+            await asyncio.sleep(1 / 60)
+        _mandar("RGBUpdate", [0, 9, 8, 7])
+        _mandar("PlayerLED", [0, 0b10101])
+
+    pior = await _medir_o_laco(mandar)
+    assert pior < TETO_DO_LACO_S, f"a luz parou o laço por {pior * 1000:.0f} ms"
+    await asyncio.to_thread(mesa.esperar_a_luz)
+    for mac in MACS:
+        assert mesa.nos[mac].cores[-1] == (9, 8, 7), f"{mac}: a última cor não chegou"
+        assert mesa.nos[mac].numeros[-1] == (True, False, True, False, True), (
+            f"{mac}: o último número não chegou")
