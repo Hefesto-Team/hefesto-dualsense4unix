@@ -483,8 +483,11 @@ def mesa_do_estado(
             de_fabrica = str(getattr(cor, "codigo", "") or "")  # (noqa-acento)
             slug, nome = CORES.get(de_fabrica, (str(getattr(cor, "id", "") or ""), ""))
             nome = nome or nome_do_aparelho(cor)
+        declarado = entrada.get("nome_declarado")
         fora.append(
             {
+                **({"nome_declarado": declarado.strip()}
+                   if isinstance(declarado, str) and declarado.strip() else {}),
                 "pref": prefs[posicao - 1],
                 "uniq": uniq,
                 "jogador": numeros[posicao - 1],
