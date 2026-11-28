@@ -32,6 +32,7 @@ PASTA_TMP="${CI_LOCAL_TMP:-/tmp}"
 EM_PARALELO="${CI_LOCAL_JOBS:-2}"
 PERNAS="${CI_LOCAL_PERNAS:-3}"
 CACHE_ACOES="${CI_LOCAL_CACHE_ACOES:-$HOME/.cache/act}"
+ORIGEM_DAS_ACOES="${CI_LOCAL_ORIGEM_DAS_ACOES:-https://github.com}"
 DATA="$(date +%Y-%m-%d_%H%M)"
 SAIDA="${CI_LOCAL_SAIDA:-$CASA/ci-local/$DATA}"
 REDE_PASSO='\]\s+\|\s+(W: Failed to fetch .*(Temporary failure resolving|Could not resolve)|Temporary failure resolving .|fatal: unable to access .*Could not resolve host|curl: \([67]\) |.*Failed to establish a new connection: \[Errno -[23]\]|(Error: )?getaddrinfo (EAI_AGAIN|ENOTFOUND))'
@@ -331,10 +332,13 @@ SUJA=""
 if ! git -C "$RAIZ" diff --cached --quiet HEAD -- 2>/dev/null; then SUJA=" (índice com mudança não commitada)"; fi
 
 chamar_act() {
-  local job="$1" yml="$2" log="$3" porta="$4" rotulo="${5:-}" extras=() cache rc
+  local job="$1" yml="$2" log="$3" porta="$4" rotulo="${5:-}" extras=() cache rc a
   cache="$TMP/acoes-$job${rotulo:+-$rotulo}"
   mkdir -p "$CACHE_ACOES"
   cp -a "$CACHE_ACOES/." "$cache/" 2>/dev/null || mkdir -p "$cache"
+  while read -r a; do
+    [ -n "$a" ] && [ -d "$cache/$(pasta_da_acao "$a")" ] && extras+=(--local-repository "$a=$cache/$(pasta_da_acao "$a")")
+  done < <(acoes_a_rodar "$job")
   [ -f "$TMP/tag-$job.json" ] && extras+=(-e "$TMP/tag-$job.json")
   [ -n "$IMAGEM_24" ] && extras+=(-P "ubuntu-24.04=$IMAGEM_24")
   if [ -n "$rotulo" ]; then
@@ -424,20 +428,6 @@ rodar_job() {
   return "$rc"
 }
 
-acoes_em_falta() {
-  local j f u ref
-  for j in "${JOBS[@]}"; do
-    f="$(arquivo_do_job "$j")"; [ -n "$f" ] || continue
-    grep -hoE 'uses: *[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+[^ ]*@[^ ]+' "$ARV/.github/workflows/$f"
-  done | sed -E 's/^uses: *//' | sort -u | while read -r u; do
-    case "$u" in actions/checkout@*) continue ;; esac
-    ref="${u#*@}"; u="${u%%@*}"
-    [ -d "$CACHE_ACOES/$(echo "$u" | cut -d/ -f1,2 | tr / -)@${ref//\//-}" ] || echo "$u@$ref"
-  done
-}
-OFFLINE=()
-if [ -z "$(acoes_em_falta)" ]; then OFFLINE=(--action-offline-mode); fi
-
 needs_do_job() {
   local f tira; f="$(arquivo_do_job "$1")"; [ -n "$f" ] || return 0
   tira=",$(campo SEM-NEEDS "$1" 3),"
@@ -457,6 +447,66 @@ plano_do_job() {
   done
   for d in $visto; do echo "$d"; done
 }
+acoes_do_job() {
+  local f; f="$(arquivo_do_job "$1")"; [ -n "$f" ] || return 0
+  awk -v job="$1" '
+    /^jobs:/ {emjobs=1}
+    emjobs && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ {atual=$1; sub(/:$/, "", atual)}
+    atual==job && match($0, /uses: *[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+[^ ]*@[^ ]+/) {
+      u=substr($0, RSTART, RLENGTH); sub(/^uses: */, "", u); print u}
+  ' "$ARV/.github/workflows/$f"
+}
+chave_da_acao() {
+  local u="$1" ref
+  ref="${u#*@}"; u="${u%%@*}"
+  echo "$(echo "$u" | cut -d/ -f1,2)@$ref"
+}
+pasta_da_acao() {
+  local chave; chave="$(chave_da_acao "$1")"
+  echo "$(echo "${chave%%@*}" | tr / -)@$(echo "${chave#*@}" | tr / -)"
+}
+acoes_a_rodar() {
+  local j p u
+  for j in "$@"; do
+    while read -r p; do [ -n "$p" ] && acoes_do_job "$p"; done < <(plano_do_job "$j")
+  done | while read -r u; do
+    case "$u" in actions/checkout@*) continue ;; esac
+    chave_da_acao "$u"
+  done | sort -u
+}
+acoes_em_falta() {
+  local a
+  while read -r a; do
+    [ -n "$a" ] || continue
+    [ -d "$CACHE_ACOES/$(pasta_da_acao "$a")" ] || echo "$a"
+  done < <(acoes_a_rodar "${JOBS[@]}")
+}
+baixar_o_commit() {
+  rm -rf "$3"
+  mkdir -p "$3" && git -C "$3" init -q && git -C "$3" fetch -q --depth 1 "$ORIGEM_DAS_ACOES/$1" "$2" \
+    && git -C "$3" -c advice.detachedHead=false checkout -q FETCH_HEAD
+}
+guardar_as_acoes_em_falta() {
+  local a pasta baixando
+  mkdir -p "$CACHE_ACOES"
+  while read -r a; do
+    [ -n "$a" ] || continue
+    pasta="$CACHE_ACOES/$(pasta_da_acao "$a")"
+    baixando="$pasta.baixando.$$"
+    rm -rf "$baixando"
+    if GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone -q --depth 1 --branch "${a#*@}" \
+         "$ORIGEM_DAS_ACOES/${a%%@*}" "$baixando" >/dev/null 2>&1 \
+       || GIT_TERMINAL_PROMPT=0 baixar_o_commit "${a%%@*}" "${a#*@}" "$baixando" >/dev/null 2>&1; then
+      [ -d "$pasta" ] || mv "$baixando" "$pasta"
+    else
+      echo "ci-local: a ação $a não baixou (rede?); o act tenta de novo na corrida" >&2
+    fi
+    rm -rf "$baixando"
+  done < <(acoes_em_falta)
+}
+OFFLINE=()
+guardar_as_acoes_em_falta
+if [ -z "$(acoes_em_falta)" ]; then OFFLINE=(--action-offline-mode); fi
 declare -A COBERTO=()
 for j in "${JOBS[@]}"; do
   for k in "${JOBS[@]}"; do
