@@ -1809,6 +1809,48 @@ def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
 
 MARCOS_DA_ABERTURA = ("committed", "abas", "carga", "bootstrap", "estado", "pintura")
 
+PERGUNTA_DE_DENTRO = (
+    "(function(){var t=performance.timing,n=t.navigationStart;"
+    "function d(v){return v>0?Math.round(v-n):-1}"
+    "var p=performance.getEntriesByType('paint').filter(function(e){"
+    "return e.name==='first-contentful-paint'})[0];"
+    "return JSON.stringify({resposta:d(t.responseEnd),interativo:d(t.domInteractive),"
+    "dom:d(t.domContentLoadedEventEnd),carga:d(t.loadEventEnd),"
+    "cor:p?Math.round(p.startTime):-1})})()"
+)
+
+ESPERA_DA_MEDIDA_DE_DENTRO_MS = 2000
+
+PARCELAS_DE_DENTRO = (
+    ("arquivo", None, "resposta"),
+    ("parse", "resposta", "interativo"),
+    ("roteiros", "interativo", "dom"),
+    ("recursos", "dom", "carga"),
+)
+
+
+def _dentro_do_webkit(resposta: str | None) -> str:
+    """As parcelas da carga medidas pelo WebKit (`performance.timing`, em ms desde o início da
+    navegação): o arquivo até chegar, o parse até `domInteractive`, os roteiros até o fim do
+    `DOMContentLoaded`, os recursos até o fim do `load` e a primeira cor. Vazio sem leitura."""
+    try:
+        lido = json.loads(resposta or "")
+    except ValueError:
+        return ""
+    if not isinstance(lido, dict):
+        return ""
+    partes = []
+    for nome, de, ate in PARCELAS_DE_DENTRO:
+        fim = lido.get(ate)
+        inicio = 0 if de is None else lido.get(de)
+        if (isinstance(fim, int) and isinstance(inicio, int) and fim >= 0 and inicio >= 0):
+            partes.append(f"{nome} {fim - inicio}")
+        else:
+            partes.append(f"{nome} -")
+    cor = lido.get("cor")
+    partes.append(f"cor {cor}" if isinstance(cor, int) and cor >= 0 else "cor -")
+    return " · ".join(partes)
+
 
 def _marcar_a_abertura(piloto: Any, marco: str) -> None:
     """Anota o primeiro instante de `marco` na abertura do `piloto`; os seguintes não contam."""
@@ -2724,11 +2766,38 @@ class Piloto:
         importar = max(0.0, total - (agora - piloto))
         marcos = sorted((t, nome) for nome, t in self._abertura.items()
                         if nome in MARCOS_DA_ABERTURA)
-        print(f"[abertura] primeira pintura em {total * 1000:.0f} ms "
-              f"(importar {importar * 1000:.0f} · janela {(janela - piloto) * 1000:.0f} "
-              f"· página {(agora - janela) * 1000:.0f}) · marcos: "
-              + " · ".join(f"{nome} {(t - piloto) * 1000:.0f}" for t, nome in marcos),
-              file=sys.stderr)
+        linha = (f"[abertura] primeira pintura em {total * 1000:.0f} ms "
+                 f"(importar {importar * 1000:.0f} · janela {(janela - piloto) * 1000:.0f} "
+                 f"· página {(agora - janela) * 1000:.0f}) · marcos: "
+                 + " · ".join(f"{nome} {(t - piloto) * 1000:.0f}" for t, nome in marcos))
+        ponte = vars(self).get("ponte")
+        if ponte is None:
+            print(linha, file=sys.stderr)
+            return
+        dita = [False]
+
+        def dizer(resposta: str | None) -> None:
+            if dita[0]:
+                return
+            dita[0] = True
+            dentro = _dentro_do_webkit(resposta)
+            print(linha + (f" · dentro do WebKit: {dentro}" if dentro else ""), file=sys.stderr)
+
+        def respondeu(resposta: str | None, _erro: Exception | None) -> None:
+            dizer(resposta)
+
+        try:
+            ponte.perguntar(PERGUNTA_DE_DENTRO, respondeu)
+        except Exception:
+            dizer(None)
+            return
+        if dita[0]:
+            return
+        def sem_resposta() -> bool:
+            dizer(None)
+            return False
+
+        GLib.timeout_add(ESPERA_DA_MEDIDA_DE_DENTRO_MS, sem_resposta)
 
     def _contar_mutacoes(self) -> None:
         """Um passo do `--conta-mutacoes`, por tique. Fora dele, é um `if` falso."""
