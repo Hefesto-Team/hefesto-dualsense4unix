@@ -6838,9 +6838,23 @@ def pagina(com_as_que_esperam: bool = True) -> str:
     return texto
 
 
+def com_a_csp_da_pagina(doc: str) -> str:
+    """O ``doc`` com a CSP da página (``monta.com_a_csp``), a mesma das dez abas."""
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import monta
+    com_a_politica: str = monta.com_a_csp(doc)
+    return com_a_politica
+
+
+def pagina_com_a_csp(com_as_que_esperam: bool = True) -> str:
+    """A saída do gerador com a CSP, que é o que o ``mockup/`` leva e o produto publica; o texto
+    sem a política fica para quem mede só o desenho."""
+    return com_a_csp_da_pagina(pagina(com_as_que_esperam))
+
+
 def main(argv: list[str] | None = None) -> int:
     _ = argv
-    novo = pagina()
+    novo = pagina_com_a_csp()
     antes = DESTINO.read_text(encoding="utf-8") if DESTINO.exists() else ""
     DESTINO.write_text(novo, encoding="utf-8")
     print(f"mapa-das-portas: {len(_as_edicoes())} edições sobre a origem congelada"

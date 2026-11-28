@@ -77,7 +77,8 @@ def _tag_do_id(doc: str, ident: str) -> str:
 
 def test_o_mockup_das_portas_e_o_que_o_gerador_escreve() -> None:
     """O arquivo de ``mockup/`` é a saída do gerador (``onde.gravar`` tira o espaço do fim)."""
-    gerado = "\n".join(linha.rstrip() for linha in pagina_do_mapa.pagina().split("\n"))
+    gerado = "\n".join(
+        linha.rstrip() for linha in pagina_do_mapa.pagina_com_a_csp().split("\n"))
     assert DESENHOS["mapa-das-portas.html"].read_text(encoding="utf-8") == gerado, (
         "mockup/mapa-das-portas.html não é o que `pagina_do_mapa` escreve: rode o gerador")
 
@@ -190,7 +191,7 @@ def test_as_edicoes_dos_mapas_estao_publicadas_e_a_copia_do_produto_e_a_pagina()
         assert edicao in pagina_do_mapa.EDICOES
         assert edicao not in pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO
     publicada = (INTERFACE / "paginas/mapa-das-portas.html").read_text(encoding="utf-8")
-    assert publicada == pagina_do_mapa.pagina(False)
+    assert publicada == pagina_do_mapa.pagina_com_a_csp(False)
     assert pagina_do_mapa.RECEITA_COM_A_DICA_NO_TITULO in publicada
     assert RECEITA_COM_O_INTERROGACAO not in publicada
     assert publicada.count('<style id="base-comum">') == 1
@@ -205,7 +206,7 @@ def _no_webkit_do_ensaio(passos: list[str], ensaio: pathlib.Path) -> list[object
     from tests.unit import test_o_mapa_das_conexoes_cabe_na_aba as vizinha
 
     nome = arranjo_desta_maquina.PAGINA
-    (ensaio / nome).write_text(pagina_do_mapa.pagina(), encoding="utf-8")
+    (ensaio / nome).write_text(pagina_do_mapa.pagina_com_a_csp(), encoding="utf-8")
     anterior = vizinha.NO_ENSAIO
     vizinha.NO_ENSAIO = True
     try:
