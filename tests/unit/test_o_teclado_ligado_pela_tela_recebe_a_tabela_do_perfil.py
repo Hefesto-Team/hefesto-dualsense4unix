@@ -206,3 +206,17 @@ def test_o_teclado_que_ja_estava_ligado_nao_recebe_a_tabela_de_novo(nos: list[_N
     d.set_keyboard_emulation(True)
 
     assert d._keyboard_device.bindings == {}
+
+
+def test_o_teclado_ligado_pelo_reload_da_config_tambem_recebe_a_tabela(nos: list[_No]) -> None:
+    """A outra porta que liga o teclado (`daemon.reload` com `keyboard_emulation_enabled`) leva
+    a tabela do perfil como a tela. MORDIDA: tirar a cura do `reload_config` reprova."""
+    from dataclasses import replace
+
+    _perfil("KEY_F11")
+    d = _daemon()
+
+    d.reload_config(replace(d.config, keyboard_emulation_enabled=True))
+
+    assert len(nos) == 1
+    assert _o_direcional_emite(d, nos[-1]) == [("KEY_F11", 1)]
