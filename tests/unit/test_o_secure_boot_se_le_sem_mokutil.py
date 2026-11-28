@@ -82,13 +82,15 @@ def _mok(tmp_path: Path, *, gerada: bool, inscrita: bool) -> dict[str, str]:
 
 
 def _lib(
-    tmp_path: Path, script: str, env_extra: dict[str, str], *, com_mokutil: bool = False
+    tmp_path: Path, script: str, env_extra: dict[str, str], *, com_mokutil: bool = False,
+    raiz_de_mentira: Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
     env = {"PATH": str(_bin(tmp_path, com_mokutil=com_mokutil)), "HOME": str(tmp_path),
            "LC_ALL": "C.UTF-8", "HEFESTO_SYS_MODULE": str(tmp_path / "sem-sys-module")}
     env.update(env_extra)
+    argumentos = ["_", str(raiz_de_mentira)] if raiz_de_mentira is not None else []
     return subprocess.run(
-        [BASH, "-c", f"set -euo pipefail\nsource '{LIB}'\n{script}\n"],
+        [BASH, "-c", f"set -euo pipefail\nsource '{LIB}'\n{script}\n", *argumentos],
         capture_output=True, text=True, timeout=60, check=False, env=env,
     )
 
@@ -221,25 +223,122 @@ def test_a_chave_conferida_e_a_que_o_dkms_assina(
     assert r.stdout == esperado, (r.stdout, r.stderr)
 
 
-def test_o_passo_da_mok_gera_a_chave_com_quem_o_dkms_usa(tmp_path: Path) -> None:
-    """No Pop!_OS o `dkms generate_mok` não existe (dkms 3.0): quem gera é o"""
-    (tmp_path / "os-release").write_text(_POP, encoding="utf-8")
+VAR_LIB_DE_MENTIRA = r"""
+_raiz="$1"
+_de="/var/lib"
+_para="${_raiz}/var/lib"
+while IFS= read -r _f; do
+    _corpo="$(declare -f "${_f}")"
+    [[ "${_corpo}" == *"${_de}"* ]] || continue
+    eval "${_corpo//"${_de}"/${_para}}"
+done < <(declare -F | awk '{ print $3 }')
+"""
+
+FAMILIAS = {
+    "pop": (_POP, "/var/lib/shim-signed/mok/MOK.der", "/var/lib/shim-signed/mok/MOK.priv"),
+    "fedora": (_FEDORA, "/var/lib/dkms/mok.pub", "/var/lib/dkms/mok.key"),
+}
+
+
+def _var_lib_de_mentira(
+    tmp_path: Path, familia: str, estado: str
+) -> tuple[subprocess.CompletedProcess[str], Path]:
+    """O `dkms_passo_da_mok` com cada função da lib que cita `/var/lib` relida sobre uma raiz de
+    mentira, num `/var/lib` de mentira no `estado` («vazio», «par», «so-a-privada», «fechada»).
+
+    A saída volta com a raiz de mentira tirada: o caminho de fábrica da família é o que aparece.
+    """
+    os_release, cert, chave = FAMILIAS[familia]
+    raiz = tmp_path / "raiz"
+    (raiz / "var" / "lib").mkdir(parents=True)
+    pasta = (raiz / chave.lstrip("/")).parent
+    pasta.mkdir(parents=True, exist_ok=True)
+    if estado in ("par", "so-a-privada"):
+        (raiz / chave.lstrip("/")).write_bytes(b"CHAVE-PRIVADA-DE-MENTIRA")
+    if estado == "par":
+        (raiz / cert.lstrip("/")).write_bytes(CHAVE)
+    if estado == "fechada":
+        pasta.chmod(0o000)
+    (tmp_path / "os-release").write_text(os_release, encoding="utf-8")
     conf = tmp_path / "framework.conf"
     conf.write_text(_SO_COMENTADO, encoding="utf-8")
     env = {
         "HEFESTO_OS_RELEASE": str(tmp_path / "os-release"),
         "HEFESTO_DKMS_FRAMEWORK_CONFS": str(conf),
     }
-    (tmp_path / "pop").mkdir()
-    r = _lib(tmp_path / "pop", "dkms_passo_da_mok", env)
+    (tmp_path / familia).mkdir()
+    try:
+        r = _lib(
+            tmp_path / familia, f"{VAR_LIB_DE_MENTIRA}\ndkms_passo_da_mok", env,
+            raiz_de_mentira=raiz)
+    finally:
+        pasta.chmod(0o755)
+    limpa = subprocess.CompletedProcess(
+        r.args, r.returncode, r.stdout.replace(str(raiz), ""), r.stderr)
+    return limpa, raiz
+
+
+def test_o_passo_da_mok_gera_a_chave_com_quem_o_dkms_usa(tmp_path: Path) -> None:
+    """No Pop!_OS o `dkms generate_mok` não existe (dkms 3.0): quem gera a chave é o
+    `update-secureboot-policy`; nas outras famílias, o `dkms generate_mok`.
+
+    O passo lê só um `/var/lib` de mentira vazio, nunca o da máquina que roda o teste.
+    """
+    r, _ = _var_lib_de_mentira(tmp_path / "a", "pop", "vazio")
     assert "update-secureboot-policy --new-key" in r.stdout, r.stdout
     assert "generate_mok" not in r.stdout, r.stdout
     assert "mokutil --import /var/lib/shim-signed/mok/MOK.der" in r.stdout, r.stdout
-    (tmp_path / "os-release").write_text(_FEDORA, encoding="utf-8")
-    (tmp_path / "fedora").mkdir()
-    r = _lib(tmp_path / "fedora", "dkms_passo_da_mok", env)
+    r, _ = _var_lib_de_mentira(tmp_path / "b", "fedora", "vazio")
     assert "sudo dkms generate_mok" in r.stdout, r.stdout
     assert "mokutil --import /var/lib/dkms/mok.pub" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("familia", sorted(FAMILIAS))
+@pytest.mark.parametrize(
+    ("estado", "traz", "nao_traz"),
+    [
+        ("vazio", ("gere a chave (sudo ", "mokutil --import {cert}"), ("devolva", "deixe a chave")),
+        ("par", ("inscreva-a com sudo mokutil --import {cert}",),
+         ("gere a chave", "devolva", "deixe a chave")),
+        ("so-a-privada",
+         ("devolva o certificado da chave a {cert}", "a chave privada {chave} existe"),
+         ("gere a chave", "deixe a chave")),
+        ("fechada", ("deixe a chave {cert} legível para quem roda o install",),
+         ("gere a chave", "devolva")),
+    ],
+    ids=["vazio", "par-inteiro", "so-a-privada", "pasta-fechada"],
+)
+def test_o_passo_da_mok_responde_pelo_var_lib_de_mentira_e_nunca_pelo_da_maquina(
+    tmp_path: Path, familia: str, estado: str, traz: tuple[str, ...], nao_traz: tuple[str, ...]
+) -> None:
+    """O passo diz o que o `/var/lib` de mentira tem: nada, o par, só a privada ou a pasta da
+    chave fechada. O caminho de fábrica de cada família é o que o passo cita."""
+    if estado == "fechada" and os.geteuid() == 0:
+        pytest.skip("o root abre a pasta fechada")
+    _, cert, chave = FAMILIAS[familia]
+    r, _ = _var_lib_de_mentira(tmp_path, familia, estado)
+    for frase in traz:
+        assert frase.format(cert=cert, chave=chave) in r.stdout, (estado, r.stdout)
+    for frase in nao_traz:
+        assert frase not in r.stdout, (estado, r.stdout)
+
+
+def test_nenhuma_funcao_da_lib_le_o_var_lib_real_depois_da_troca(tmp_path: Path) -> None:
+    """Depois da troca, toda citação de `/var/lib` em função da lib está sob a raiz de mentira."""
+    (tmp_path / "os-release").write_text(_POP, encoding="utf-8")
+    raiz = tmp_path / "raiz"
+    (raiz / "var" / "lib").mkdir(parents=True)
+    r = _lib(
+        tmp_path, f"{VAR_LIB_DE_MENTIRA}\ndeclare -f",
+        {"HEFESTO_OS_RELEASE": str(tmp_path / "os-release")}, raiz_de_mentira=raiz)
+    assert r.returncode == 0, r.stderr
+    citacoes = [
+        trecho for linha in r.stdout.splitlines() for trecho in linha.split()
+        if "/var/lib" in trecho
+    ]
+    assert citacoes, "a lib não cita /var/lib: a troca não tem o que trocar"
+    soltas = [c for c in citacoes if str(raiz) + "/var/lib" not in c]
+    assert not soltas, soltas
 
 
 def _instalar(tmp_path: Path, *, ligado: bool, inscrita: bool) -> tuple[str, str]:
