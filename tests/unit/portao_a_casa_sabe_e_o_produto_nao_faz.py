@@ -911,6 +911,52 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`a08_conexoes.aparelho_tipo`, e a lista das nove respostas é a mesma "
         "(`TIPOS_DA_GRADE`)."
     ),
+    "interface/desenho_da_experimental.py::janela_pintada": (
+        "28/11/2026 — instrumento de teste: o docstring diz «o miolo que a ponte deixa na "
+        "janela da extensão»; no produto quem pinta é o script da ponte, e a função refaz em "
+        "Python o mesmo corte para as réguas (`test_a_chave_da_extensao_liga_e_desliga.py`, "
+        "`test_a_chave_da_extensao_obedece_ao_que_a_tela_mostra.py`, "
+        "`test_o_tema_aceita_o_css_de_quem_usa.py`). Entrou aqui quando a CSP fez o `monta` "
+        "importar o módulo, que deixou de se alcançar pelo próprio texto."
+    ),
+    "interface/desenho_dos_lancadores.py::Quadro": (
+        "28/11/2026 — instrumento de teste: o pacote da aba no produto sai de "
+        "`pacotes/a07_lancadores.py`, que não usa a classe; a classe junta os cartões e a contagem "
+        "para as réguas da 07 (`test_a_aba_07_lancadores_fecha_as_linhas.py`, "
+        "`test_a_aba_lancadores_diz_a_verdade.py`, `test_o_cartao_da_steam_nao_narra.py`). Entrou "
+        "aqui quando a CSP fez o `monta` importar o módulo, que deixou de se alcançar pelo "
+        "próprio `__all__`."
+    ),
+    "interface/desenho_dos_lancadores.py::cartoes_html": (
+        "28/11/2026 — instrumento de teste: os cartões da 07 no produto saem de "
+        "`pacotes/a07_lancadores.py`; a função monta o miolo inteiro para a régua "
+        "`test_a_aba_lancadores_diz_a_verdade.py`."
+        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
+    ),
+    "interface/desenho_dos_lancadores.py::tela_do_registro_html": (
+        "28/11/2026 — instrumento de teste: a régua `test_a_aba_lancadores_diz_a_verdade.py` lê a "
+        "tela do registro pela função; o produto monta essa tela pelo pacote da 07."
+        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
+    ),
+    "interface/desenho_dos_lancadores.py::miolo_da_escolha_html": (
+        "28/11/2026 — instrumento de teste: só a régua "
+        "`test_os_lancadores_iguais_e_a_lista_de_exclusao.py` a chama; o produto monta a escolha "
+        "pelo pacote da 07."
+        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
+    ),
+    "interface/mapa.py::glifo_do_controle": (
+        "28/11/2026 — é do gerador do desenho: o docstring diz «mora com a silhueta, fora do "
+        "produto: só os geradores o leem» (`interface/aba03.py` e `aba05.py`)."
+        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
+    ),
+    "interface/desenho_dos_lancadores.py::rodape_da_exclusao_html": (
+        "28/11/2026 — lápide: nenhuma referência no repositório (nem teste, nem gerador); sai pela "
+        "sprint O-RESTO-SEM-REFERENCIA-SAI-DOS-MODULOS-DE-DESENHO-01, com a régua de tela."
+    ),
+    "interface/mapa.py::cores_do_csv": (
+        "28/11/2026 — lápide: nenhuma referência no repositório (nem teste, nem gerador); sai pela "
+        "sprint O-RESTO-SEM-REFERENCIA-SAI-DOS-MODULOS-DE-DESENHO-01, com a régua de tela."
+    ),
     "interface/monta.py::modo_auto": (
         "16/10/2026 — é do gerador do desenho, não do produto, como o `par_de_modos`: os "
         "geradores da 02 à 05 (`interface/aba02.py` a `aba05.py`, a chamada "
