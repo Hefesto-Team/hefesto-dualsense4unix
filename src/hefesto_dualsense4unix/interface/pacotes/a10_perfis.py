@@ -967,11 +967,11 @@ def _com_os_lugares_vazios(
 def pacote(ctx: Contexto) -> dict[str, Any]:
     """DELEGA para `app/actions/perfis_web.pacote_da_aba` — a camada do PRODUTO."""
     perfil._com_o_src()
-    from hefesto_dualsense4unix.profiles.loader import load_all_profiles
+    from hefesto_dualsense4unix.profiles.loader import perfis_para_consulta
     from hefesto_dualsense4unix.profiles.manager import os_perfis_de_escolher
 
     try:
-        do_disco = os_perfis_de_escolher(load_all_profiles())
+        do_disco = os_perfis_de_escolher(perfis_para_consulta())
         foto = _foto_do_catalogo()
         ocultos = _fora_do_disco(do_disco, foto, _classe_de_outro_app(ctx))
         todos = _sem_os_ocultos(do_disco, ocultos)

@@ -117,6 +117,7 @@ def _o_disco_tem(monkeypatch: pytest.MonkeyPatch, *nomes: str) -> list[Any]:
     """
     todos = _perfis(*nomes)
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: todos)
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: todos)
     return todos
 
 
@@ -280,6 +281,7 @@ def test_lista_vazia_nao_desarma_a_guarda_do_perfil_que_vale(
     segue guardando o perfil que vale quando ele está na lista.
     """
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [])
     _o_marcador_diz(monkeypatch, "meu_perfil")
     ctx = _ctx()
     assert a10_perfis._valendo(ctx) == "meu_perfil", (

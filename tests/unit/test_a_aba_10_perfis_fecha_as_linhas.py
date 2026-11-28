@@ -119,12 +119,14 @@ def _limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_ULTIMO_TIQUE", 0.0, raising=False)
     monkeypatch.setattr(a10_perfis, "_DESFECHO", None, raising=False)
     monkeypatch.setattr(loader, "load_all_profiles", loader.load_all_profiles)
+    monkeypatch.setattr(loader, "perfis_para_consulta", loader.perfis_para_consulta)
 
 
 def _emitido(prof: Any, mesa: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     from hefesto_dualsense4unix.profiles import loader
 
     loader.load_all_profiles = lambda *a, **k: [prof]  # type: ignore[assignment]
+    loader.perfis_para_consulta = lambda *a, **k: [prof]  # type: ignore[assignment]
     da_mesa = list(MESA if mesa is None else mesa)
     ctx = Contexto(state={"active_profile": prof.name}, mesa=da_mesa,
                    conectados=da_mesa, estados={})
@@ -392,6 +394,7 @@ def test_o_endereco_colado_vira_o_numero_na_frente_do_usuario(
 
     prof = Profile(name="régua", match=MatchAny())
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [prof])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [prof])
     monkeypatch.setattr(loader, "load_profile", lambda *a, **k: prof)
     gravados: list[Any] = []
     monkeypatch.setattr(a10_perfis, "_gravar",
@@ -419,6 +422,7 @@ def test_o_campo_nunca_volta_vazio_da_correcao(
 
     prof = Profile(name="régua", match=MatchAny())
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [prof])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [prof])
     monkeypatch.setattr(loader, "load_profile", lambda *a, **k: prof)
     monkeypatch.setattr(a10_perfis, "_gravar", lambda *a, **k: None)
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "régua", raising=False)
@@ -723,6 +727,7 @@ def test_o_campo_do_jogo_nao_grava_por_tecla(
 
     prof = Profile(name="régua", match=MatchAny())
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: [prof])
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: [prof])
     monkeypatch.setattr(loader, "load_profile", lambda *a, **k: prof)
     gravados: list[Any] = []
     monkeypatch.setattr(a10_perfis, "_gravar",

@@ -40,6 +40,7 @@ def _pacote(nomes: list[str], ativo: str = "") -> dict[str, Any]:
     todos = _perfis(*nomes)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(loader, "load_all_profiles", lambda *a, **k: todos)
+        mp.setattr(loader, "perfis_para_consulta", lambda *a, **k: todos)
         ctx = Contexto(state={"active_profile": ativo}, mesa=list(MESA),
                        conectados=list(MESA), estados={})
         return a10_perfis.pacote(ctx)
