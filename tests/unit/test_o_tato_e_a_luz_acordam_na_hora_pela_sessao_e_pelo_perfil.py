@@ -11,12 +11,13 @@ prova inteira e só o aviso do dono pode acordar o laço, bem abaixo de 1 s.
 
 MORDIDAS (28/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
 
-- sem o aviso do ``set_active_profile`` (``if False and avisar``): seis testes reprovam, entre
-  eles ``test_a_troca_de_perfil_acorda_o_dono_antes_da_volta_do_fio`` e
-  ``test_a_troca_de_perfil_acorda_o_laco_do_tato_sem_esperar_o_fio``;
+- sem o aviso do ``set_active_profile`` (``if False and avisar``): sete testes reprovam, entre
+  eles ``test_a_troca_de_perfil_acorda_o_dono_antes_da_volta_do_fio``,
+  ``test_a_troca_de_perfil_acorda_o_laco_do_tato_sem_esperar_o_fio`` e
+  ``test_a_troca_de_perfil_acorda_o_laco_da_luz_sem_esperar_o_fio``;
 - sem o ``acordar_quem_espera`` do ``_mudaram_as_vivas``:
   ``test_a_sessao_que_abre_acorda_o_dono_antes_da_volta_do_fio``;
-- sem o ``_ligar_o_perfil_ao_caderno`` no ``avisar_quem_espera``: os mesmos seis do perfil;
+- sem o ``_ligar_o_perfil_ao_caderno`` no ``avisar_quem_espera``: os mesmos sete do perfil;
 - o ``_acordar_se_mudou`` acordando sem comparar a assinatura:
   ``test_a_assinatura_igual_nao_acorda_mesmo_com_o_aviso_do_dono`` e mais três.
 """
