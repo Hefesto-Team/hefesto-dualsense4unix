@@ -259,14 +259,14 @@
       "data": "2026-11-28",
       "nota": "linhas de src, tests, scripts e docs versionados",
       "o_que_conta": "linhas de src, tests, scripts e docs versionados",
-      "piso": 1350468,
+      "piso": 1351629,
       "por_item": {
         "docs": 108165,
         "scripts": 123068,
-        "src": 334099,
-        "tests": 785136
+        "src": 334383,
+        "tests": 786013
       },
-      "razao": "tamanho: +394 linhas (1350074 -> 1350468), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 5961f84f2629",
+      "razao": "tamanho: +1161 linhas (1350468 -> 1351629), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 0e39022afbd0",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -2793,10 +2793,16 @@
           "de": 1350074,
           "para": 1350468,
           "razao": "tamanho: +394 linhas (1350074 -> 1350468), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 5961f84f2629"
+        },
+        {
+          "data": "2026-11-28",
+          "de": 1350468,
+          "para": 1351629,
+          "razao": "tamanho: +1161 linhas (1350468 -> 1351629), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 0e39022afbd0"
         }
       ],
       "unidade": "linhas",
-      "universo": 3774
+      "universo": 3776
     }
   }
 }
