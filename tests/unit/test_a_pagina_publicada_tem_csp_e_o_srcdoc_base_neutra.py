@@ -103,6 +103,13 @@ _FILHO = textwrap.dedent(
         "fala": "<script>hefesto.enviar({oi: 1})</script>",
         "manipulador": "<button id=b onclick=\"hefesto.enviar({clicou: 1})\">x</button>"
                        "<script>document.getElementById('b').click()</script>",
+        "por-script": "<button id=b>x</button><button id=c>y</button><script>"
+                      "document.getElementById('b').addEventListener('click',"
+                      "function(){hefesto.enviar({ouvinte: 1})});"
+                      "document.getElementById('c').onclick="
+                      "function(){hefesto.enviar({propriedade: 1})};"
+                      "document.getElementById('b').click();"
+                      "document.getElementById('c').click()</script>",
     }
 
     def da_pagina(m):
@@ -301,6 +308,13 @@ def test_o_manipulador_de_atributo_da_extensao_herda_o_fechamento(lar: Path) -> 
     extensão que a página liga os eventos pelo script (``test_a_porta_diz_a_heranca_da_csp``)."""
     dados = _dados(_abrir(lar, "ext-manipulador"))
     assert dados == [], f"o manipulador da extensão passou a valer: {dados}"
+
+
+def test_o_evento_ligado_pelo_script_da_extensao_roda_sob_a_csp(lar: Path) -> None:
+    """D-2811-A-PAGINA-DA-EXTENSAO-LIGA-EVENTO-POR-SCRIPT: o caminho que a porta manda seguir
+    vale no ``srcdoc`` sob a CSP de cima: ``addEventListener`` e ``elemento.onclick = …``."""
+    dados = _dados(_abrir(lar, "ext-por-script"))
+    assert dados == [{"ouvinte": 1}, {"propriedade": 1}], dados
 
 
 def test_o_img_onerror_pintado_nao_manda_gesto(lar: Path) -> None:

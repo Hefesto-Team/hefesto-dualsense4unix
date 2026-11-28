@@ -194,6 +194,50 @@ def test_a_troca_de_perfil_acorda_o_laco_do_tato_sem_esperar_o_fio(
     assert depois - antes >= 1, "o tato seguiu dormindo depois da troca de perfil"
 
 
+def test_a_troca_de_perfil_acorda_o_laco_da_luz_sem_esperar_o_fio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import luz_animada as luz
+
+    tiques: list[float] = []
+
+    def tique(passo: Any, agora: float) -> int:
+        tiques.append(agora)
+        passo.em_repouso = True
+        return 0
+
+    monkeypatch.setattr(luz.Passo, "tique_do_laco", tique)
+    caderno_do_fio: list[ct.CadernoDoTique] = []
+
+    async def corrida() -> tuple[int, int]:
+        daemon = SimpleNamespace(
+            _is_stopping=lambda: False, store=StateStore(),
+            controller=SimpleNamespace(primary_uniq=None))
+        monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", VOLTA_DO_FIO_S)
+        ct.no_caderno(daemon, "porta de apoio", 0, lambda: 0, periodo_s=VOLTA_DO_FIO_S)
+        caderno_do_fio.append(daemon._caderno_do_tique)
+        tarefa = asyncio.create_task(
+            luz.luz_animada_loop(daemon, SimpleNamespace(parar_tudo=lambda: None)))
+        try:
+            await asyncio.sleep(0.3)
+            antes = len(tiques)
+            daemon.store.set_active_profile("b")
+            await asyncio.sleep(PRAZO_S)
+            return antes, len(tiques)
+        finally:
+            tarefa.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarefa
+
+    try:
+        antes, depois = asyncio.run(corrida())
+    finally:
+        for caderno in caderno_do_fio:
+            _soltar_o_fio(caderno)
+    assert antes >= 1, "o laço da luz não deu o primeiro passo"
+    assert depois - antes >= 1, "a luz seguiu dormindo depois da troca de perfil"
+
+
 def test_a_sessao_que_abre_acorda_o_dono_antes_da_volta_do_fio(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
