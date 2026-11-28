@@ -230,6 +230,47 @@ out["sem-hub/controles"] = m.planoDosControles();
   });
 });
 
+var FACES_PADRAO = copia(m.FACES);
+
+function restaurarFaces() {
+  m.FACES.length = 0;
+  copia(FACES_PADRAO).forEach(function (f) { m.FACES.push(f); });
+}
+
+function noHubSemSuperSpeed(como) {
+  if (como === "wifi-usb2") {
+    m.APARELHOS.filter(function (a) { return a.id === "wifi"; })[0].usb = 2;
+    return;
+  }
+  m.FACES.forEach(function (f) {
+    f.portas.forEach(function (p) {
+      if (p.onde !== "hub") return;
+      p.usb = 2;
+      if (p.filho) p.filho.usb = 2;
+    });
+  });
+}
+
+["wifi-usb2", "hub-usb2"].forEach(function (como) {
+  ["agora", "antes"].forEach(function (leitura) {
+    var prefixo = como + "/" + leitura;
+    reset(); restaurarFaces(); noHubSemSuperSpeed(como);
+    m.leituraAtual = leitura;
+    out[prefixo + "/planejar"] = m.planejar({});
+    out[prefixo + "/receita"] = m.receita({});
+    out[prefixo + "/consequencias"] = m.consequencias({});
+    ["3", "10", "11", "12", "13", "14"].forEach(function (n) {
+      ["wifi", "bt", "mouse"].forEach(function (mao) {
+        reset(); restaurarFaces(); noHubSemSuperSpeed(como);
+        m.leituraAtual = leitura;
+        m.naMao = mao;
+        out[prefixo + "/julgar/" + n + "/" + mao] = m.julgar(n);
+      });
+    });
+  });
+});
+reset(); restaurarFaces();
+
 function serializar(_k, v) {
   if (v === Infinity) return "Infinity";
   if (v === -Infinity) return "-Infinity";

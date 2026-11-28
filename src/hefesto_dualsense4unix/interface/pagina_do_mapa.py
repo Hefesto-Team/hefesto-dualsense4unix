@@ -6682,6 +6682,129 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
             "recebe dele."
         ),
     ),
+    Edicao(
+        antes=(
+            '{ n: 100, quando: function (p) { return p.onde === "pc"; }, peso: "essencial", '
+            'selo: "espec",\n        txt: "fora do hub:'
+        ),
+        depois=(
+            '{ n: 100, quando: function (p, ctx) { return p.onde === "pc" && '
+            'ctx.wifiSuperspeed; }, peso: "essencial", selo: "espec",\n        txt: "fora do hub:'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a frase dos "
+            "5 Gbps só vale para o adaptador USB 3 com entrada USB 3 no hub."
+        ),
+    ),
+    Edicao(
+        antes=(
+            'superspeedNoHub: (function () { var w = portaDeEm(plano, "wifi") || portaDe("wifi"); '
+            'var pw = w && porNum(w); return !!(pw && pw.onde === "hub"); })() };'
+        ),
+        depois=(
+            'wifiSuperspeed: wifiSuperspeed(),\n'
+            '                superspeedNoHub: (function () { var w = portaDeEm(plano, "wifi") '
+            '|| portaDe("wifi"); var pw = w && porNum(w); return !!(wifiUsb() === 3 && pw && '
+            'pw.onde === "hub" && pw.usb === 3); })() };'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: o dongle só "
+            "leva o -120 quando o Wi-Fi USB 3 está numa entrada USB 3 do hub."
+        ),
+    ),
+    Edicao(
+        antes=(
+            '  function superspeedNoHub() {\n'
+            '    var p = portaDe("wifi"); var pp = p && porNum(p);\n'
+            '    return !!(pp && pp.onde === "hub");\n'
+            '  }\n'
+        ),
+        depois=(
+            '  function wifiUsb() { var w = acha("wifi"); return w ? w.usb : null; }\n'
+            '  function wifiSuperspeed() {\n'
+            '    return wifiUsb() === 3 && todasPortas().some(function (p) {\n'
+            '      return p.onde === "hub" && p.usb === 3; });\n'
+            '  }\n'
+            '  function superspeedNoHub() {\n'
+            '    var p = portaDe("wifi"); var pp = p && porNum(p);\n'
+            '    return !!(wifiUsb() === 3 && pp && pp.onde === "hub" && pp.usb === 3);\n'
+            '  }\n'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a velocidade do "
+            "adaptador (`usb`, lida do censo) e a da entrada decidem se há SuperSpeed no hub."
+        ),
+    ),
+    Edicao(
+        antes=(
+            '      if (noHub) return { v: "ruim", txt: "Evite", porque: "aqui o tráfego dele em '
+            '5 Gbps fica ao lado dos dongles do controle" };\n'
+        ),
+        depois=(
+            '      if (noHub && wifiUsb() === 3 && porta.usb === 3) return { v: "ruim", '
+            'txt: "Evite", porque: "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do '
+            'controle" };\n'
+            '      if (noHub && wifiUsb() !== 3) {\n'
+            '        if (vzRadio) return { v: "evite", txt: "Vale evitar", porque: "colada no " '
+            '+ vz.tipo + ", na " + naFraseDe(porta.par) };\n'
+            '        if (porta.usb === 3) return { v: "serve", txt: "Serve", porque: "gasta uma '
+            'entrada azul que ele não usa" };\n'
+            '        return { v: "melhor", txt: "Melhor lugar", porque: "entrada preta, longe de '
+            'outro rádio" };\n'
+            '      }\n'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: o Wi-Fi na mão "
+            "num hub sem SuperSpeed perde o veredito de ruído e fica com as frases que já existem."
+        ),
+    ),
+    Edicao(
+        antes='        if (pd && pd.onde === "hub" && a.classe === "wifi")\n',
+        depois=(
+            '        if (pd && pd.onde === "hub" && a.classe === "wifi" && a.usb === 3 '
+            '&& pd.usb === 3)\n'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: «é o tráfego "
+            "dele que irradia» só se diz do Wi-Fi USB 3 numa entrada USB 3 do hub."
+        ),
+    ),
+    Edicao(
+        antes='        if (ap.classe === "wifi" && porta.onde === "hub") {',
+        depois=(
+            '        if (ap.classe === "wifi" && porta.onde === "hub" && ap.usb === 3 '
+            '&& porta.usb === 3) {'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: «Mudar daqui» "
+            "para o Wi-Fi no hub só quando há SuperSpeed no hub."
+        ),
+    ),
+    Edicao(
+        antes=(
+            '{ n: -120, quando: function (p, ctx) { return p.onde === "hub" && '
+            'ctx.superspeedNoHub; }, peso: "essencial", selo: "espec",'
+        ),
+        depois=(
+            '{ n: -120, quando: function (p, ctx) { return p.onde === "hub" && '
+            'ctx.superspeedNoHub; }, soSe: function (ctx) { return ctx.wifiSuperspeed; }, '
+            'peso: "essencial", selo: "espec",'
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a ausência do "
+            "SuperSpeed só vira porquê quando o Wi-Fi poderia usá-lo."
+        ),
+    ),
+    Edicao(
+        antes="      if (r.n >= 0 || r.quando(porta, ctx)) return;\n",
+        depois=(
+            "      if (r.n >= 0 || r.quando(porta, ctx) || (r.soSe && !r.soSe(ctx))) return;\n"
+        ),
+        porque=(
+            "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a regra que "
+            "só vale com SuperSpeed não dá porquê sem ele."
+        ),
+    ),
 )
 
 EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO: tuple[Edicao, ...] = ()

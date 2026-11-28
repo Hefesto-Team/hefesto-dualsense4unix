@@ -108,6 +108,7 @@ class Aparelho:
     tipo: str
     nome: str
     classe: str
+    usb: int | None = None
 
 
 @dataclass(frozen=True)
@@ -174,6 +175,7 @@ class Contexto:
     vizinho_radio: bool
     superspeed_no_hub: bool
     altura: str | None = None
+    wifi_superspeed: bool = False
 
 
 @dataclass(frozen=True)
@@ -185,6 +187,7 @@ class Regra:
     selo: str
     texto: str
     essencial: bool = False
+    so_se: Callable[[Contexto], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -442,7 +445,8 @@ REGRAS: Mapping[str, tuple[Regra, ...]] = {
               texto="sem gastar uma entrada azul, que ele não usa"),
     ),
     "wifi": (
-        Regra(100, lambda p, c: p.onde == "pc", SELO_ESPEC, essencial=True,
+        Regra(100, lambda p, c: p.onde == "pc" and c.wifi_superspeed, SELO_ESPEC,
+              essencial=True,
               texto="fora do hub: o tráfego dele em 5 Gbps é o que vira ruído em 2,4 GHz"
                     " para os dongles do mesmo hub"),
         Regra(40, lambda p, c: p.usb == 3, SELO_DERIVADO,
@@ -456,7 +460,7 @@ REGRAS: Mapping[str, tuple[Regra, ...]] = {
         Regra(25, lambda p, c: p.esticada, SELO_DERIVADO,
               texto="na ponta do extensor: a antena que fica mais longe das outras"),
         Regra(-120, lambda p, c: p.onde == "hub" and c.superspeed_no_hub, SELO_ESPEC,
-              essencial=True,
+              essencial=True, so_se=lambda c: c.wifi_superspeed,
               texto="sem o Wi-Fi usando o SuperSpeed do mesmo hub"),
         Regra(-45, lambda p, c: c.vizinho_radio, SELO_ESPEC, essencial=True,
               texto="sem outro rádio de 2,4 GHz na entrada colada"),
@@ -499,14 +503,32 @@ def _bonus_separacao(entrada: Entrada, ja_postos: Sequence[Entrada]) -> tuple[in
     )
 
 
+def _usb_do_wifi(mesa: Mesa) -> int | None:
+    """A velocidade que o censo leu do adaptador Wi-Fi (``None``: não leu, ou não há adaptador)."""
+    for aparelho in mesa.aparelhos:
+        if aparelho.classe == "wifi":
+            return aparelho.usb
+    return None
+
+
+def _wifi_superspeed(mesa: Mesa) -> bool:
+    """O adaptador Wi-Fi é USB 3 e o hub tem entrada USB 3: o tráfego dele pode ser SuperSpeed."""
+    return _usb_do_wifi(mesa) == 3 and any(
+        e.onde == "hub" and e.usb == 3 for e in todas_as_entradas(mesa.faces)
+    )
+
+
 def _superspeed_no_hub(mesa: Mesa, plano: Mapping[str, str], aloc: Mapping[str, str]) -> bool:
-    """O Wi-Fi está (ou vai ficar) numa entrada do hub?"""
+    """O Wi-Fi USB 3 está (ou vai ficar) numa entrada USB 3 do hub?"""
     for aparelho in mesa.aparelhos:
         if aparelho.classe != "wifi":
             continue
         onde = entrada_de_em(plano, aparelho.id) or entrada_de_em(aloc, aparelho.id)
         entrada = por_num(mesa.faces, onde)
-        return bool(entrada is not None and entrada.onde == "hub")
+        return bool(
+            entrada is not None and entrada.onde == "hub" and entrada.usb == 3
+            and aparelho.usb == 3
+        )
     return False
 
 
@@ -528,6 +550,7 @@ def nota_de(
         vizinho_radio=eh_radio(vizinho),
         superspeed_no_hub=_superspeed_no_hub(mesa, plano, aloc),
         altura=mesa.altura,
+        wifi_superspeed=_wifi_superspeed(mesa),
     )
 
     regras = REGRAS.get(aparelho.classe, ())
@@ -544,6 +567,8 @@ def nota_de(
                 peso = "essencial"
     for regra in regras:
         if regra.n >= 0 or regra.quando(entrada, ctx):
+            continue
+        if regra.so_se is not None and not regra.so_se(ctx):
             continue
         razoes.append(Razao(regra.selo, regra.texto))
         if regra.essencial:
@@ -827,7 +852,10 @@ def _linha_de_hoje(mesa: Mesa, aparelho: Aparelho, de: str | None) -> Linha:
     caminho = mesa.leitura.get(aparelho.id) or ""
     entrada = por_num(mesa.faces, de)
     no_hub = entrada is not None and entrada.onde == "hub"
-    if no_hub and aparelho.classe == "wifi":
+    if (
+        no_hub and entrada is not None and aparelho.classe == "wifi"
+        and aparelho.usb == 3 and entrada.usb == 3
+    ):
         if not caminho:
             return Linha(SELO_DERIVADO,
                          "Hoje ele está no hub, e é o <b>tráfego</b> dele que irradia.")
@@ -896,9 +924,15 @@ def julgar(
         return _veredito_da_altura(mesa.altura)
 
     if na_mao == "wifi":
-        if no_hub:
+        if no_hub and _usb_do_wifi(mesa) == 3 and entrada.usb == 3:
             return Veredito("ruim", "Evite",
                             "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle")
+        if no_hub and _usb_do_wifi(mesa) != 3:
+            if vz_radio:
+                return Veredito("evite", "Vale evitar", colada)
+            if entrada.usb == 3:
+                return Veredito("serve", "Serve", "gasta uma entrada azul que ele não usa")
+            return Veredito("melhor", "Melhor lugar", "entrada preta, longe de outro rádio")
         if entrada.usb != 3:
             return Veredito("evite", "Vale evitar", "entrada preta — o Wi-Fi perde velocidade")
         if vz_radio:

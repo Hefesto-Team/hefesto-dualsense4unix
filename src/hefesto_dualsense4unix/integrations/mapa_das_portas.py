@@ -417,7 +417,16 @@ def _aparelho_do_motor(
         tipo=aparelho.especie,
         nome=aparelho.produto.strip() or aparelho.especie,
         classe=_classe_do_motor(aparelho, tipos),
+        usb=_usb_lido_do_aparelho(aparelho),
     )
+
+
+def _usb_lido_do_aparelho(aparelho: Aparelho) -> int | None:
+    """``3`` se o aparelho enumerou a 5000M ou mais, ``2`` se enumerou abaixo, ``None`` se o
+    censo não leu a velocidade."""
+    if aparelho.velocidade_mbps <= 0:
+        return None
+    return 3 if aparelho.velocidade_mbps >= VELOCIDADE_SUPERSPEED_MBPS else 2
 
 
 _CLASSE_DO_QUE_O_KERNEL_LIGOU = {"wifi": "wifi", "bluetooth": "bt", "camera": "webcam"}
