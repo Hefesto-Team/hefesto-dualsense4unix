@@ -51,15 +51,31 @@ Política:
 from __future__ import annotations
 
 import contextlib
+import functools
 import math
+import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypeVar, cast
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+_M = TypeVar("_M", bound=Callable[..., Any])
+
+
+def _um_escritor_por_vez(metodo: _M) -> _M:
+    """O método roda sob a trava de escrita do nó: o report inteiro (eixos, botões e `syn`) e o
+    fechamento do nó são de um fio só por vez (o fio da entrada e o tique do laço)."""
+
+    @functools.wraps(metodo)
+    def sob_a_trava(self: Any, *args: Any, **kwargs: Any) -> Any:
+        with self._escrita_trava:
+            return metodo(self, *args, **kwargs)
+
+    return cast("_M", sob_a_trava)
 
 DEVICE_NAME = "Hefesto - Dualsense4Unix Virtual Mouse+Keyboard"
 
@@ -295,7 +311,10 @@ class UinputMouseDevice:
     _cedidos: frozenset[str] = field(default_factory=frozenset)
     _quem_emite_o_teclado: Callable[[], Iterable[str]] | None = None
     _teclado_emitia: frozenset[str] = field(default_factory=frozenset)
+    _escrita_trava: threading.RLock = field(
+        default_factory=threading.RLock, repr=False, compare=False)
 
+    @_um_escritor_por_vez
     def start(self) -> bool:
         """Cria o device. Retorna False se /dev/uinput indisponível ou módulo ausente."""
         if self._device is not None:
@@ -317,6 +336,7 @@ class UinputMouseDevice:
             logger.warning("uinput_mouse_create_failed", err=str(exc))
             return False
 
+    @_um_escritor_por_vez
     def stop(self) -> None:
         if self._device is None:
             return
@@ -353,6 +373,7 @@ class UinputMouseDevice:
             self.scroll_speed = max(SCROLL_SPEED_MIN, min(SCROLL_SPEED_MAX,
                                                           int(scroll_speed)))
 
+    @_um_escritor_por_vez
     def definir_ajuste(self, ajuste: AjusteDoCursor | None, epoca: int = 0) -> None:
         """Troca o ajuste do cursor. Cada ativação de perfil (época nova) solta o clique travado."""
         if ajuste == self._ajuste and epoca == self._epoca:
@@ -364,6 +385,7 @@ class UinputMouseDevice:
         self._travador_antes = False
         self.soltar_o_clique_travado()
 
+    @_um_escritor_por_vez
     def soltar_o_clique_travado(self) -> None:
         """Solta o clique que o travador prendeu (a soltura é garantida: perfil, jogo, queda)."""
         if not self._preso:
@@ -380,6 +402,7 @@ class UinputMouseDevice:
                 self._device.emit(ev, 0, syn=False)
         self._device.syn()
 
+    @_um_escritor_por_vez
     def set_button_actions(
         self,
         do_mouse: dict[str, str] | None,
@@ -438,6 +461,7 @@ class UinputMouseDevice:
         self._mapa_botoes = {b: t for b, t in do_mouse.items() if b not in EIXOS}
         self._montar_o_dpad_e_o_tap(self._o_teclado_emite())
 
+    @_um_escritor_por_vez
     def ceder_ao_teclado(
         self, do_teclado: Iterable[str], quem_emite_o_teclado: Callable[[], Iterable[str]]
     ) -> None:
@@ -486,6 +510,7 @@ class UinputMouseDevice:
             self.soltar_o_que_segura()
             self._montar_o_dpad_e_o_tap(emite)
 
+    @_um_escritor_por_vez
     def soltar_o_que_segura(self) -> None:
         """Solta todo clique e toda seta que segura: a tabela trocou ou o laço o largou."""
         segurados = self._codigos_apertados | self._setas_apertadas
@@ -501,6 +526,7 @@ class UinputMouseDevice:
                 self._device.emit(ev, 0, syn=False)
         self._device.syn()
 
+    @_um_escritor_por_vez
     def dispatch(
         self,
         *,
@@ -740,6 +766,7 @@ class UinputMouseDevice:
         self._device.syn()
         self._last_scroll_at = now
 
+    @_um_escritor_por_vez
     def emit_touchpad_move(self, raw_dx: int, raw_dy: int, now: float | None = None) -> None:
         """Move o cursor a partir de um delta bruto do touchpad (B4)."""
         if self._device is None or self._uinput_mod is None:
@@ -764,6 +791,7 @@ class UinputMouseDevice:
             self._device.emit(u.REL_Y, iy, syn=False)
         self._device.syn()
 
+    @_um_escritor_por_vez
     def emit_gyro_move(self, px_x: float, px_y: float, now: float | None = None) -> None:
         """Move o cursor a partir de um deslocamento já em PIXELS float."""
         if self._device is None or self._uinput_mod is None:
@@ -820,7 +848,10 @@ class CursorDoToque:
     _ultimo_ajudar: float = 0.0
     _andou: bool = False
     _ultimo_movimento: float = 0.0
+    _escrita_trava: threading.RLock = field(
+        default_factory=threading.RLock, repr=False, compare=False)
 
+    @_um_escritor_por_vez
     def start(self) -> bool:
         """Cria o nó. False sem `/dev/uinput` ou sem o módulo — o tique segue."""
         if self._device is not None:
@@ -841,6 +872,7 @@ class CursorDoToque:
         logger.info("cursor_do_toque_criado", name=self.name)
         return True
 
+    @_um_escritor_por_vez
     def stop(self) -> None:
         """Solta o botão, se estava apertado, e destrói o nó. Idempotente."""
         if self._device is None:
@@ -861,6 +893,7 @@ class CursorDoToque:
         self._fatores = {}
         self._travador_antes = {}
 
+    @_um_escritor_por_vez
     def definir_ajuste(self, ajuste: AjusteDoCursor | None, epoca: int = 0) -> None:
         """Troca o ajuste do cursor. Cada ativação de perfil (época nova) solta o clique travado."""
         if ajuste == self._ajuste and epoca == self._epoca:
@@ -873,6 +906,7 @@ class CursorDoToque:
         self._preso = False
         self.conferir()
 
+    @_um_escritor_por_vez
     def ajudar(
         self, peca: str, botoes: frozenset[str], l2: int, r2: int, agora: float | None = None
     ) -> None:
@@ -907,6 +941,7 @@ class CursorDoToque:
             self._travador_antes[peca] = apertado
         self.conferir(agora)
 
+    @_um_escritor_por_vez
     def mover(
         self, px_x: float, px_y: float, peca: str | None = None, agora: float | None = None
     ) -> None:
@@ -935,6 +970,7 @@ class CursorDoToque:
             self._device.emit(u.REL_Y, iy, syn=False)
         self._device.syn()
 
+    @_um_escritor_por_vez
     def clicar(self, peca: str, apertado: bool, agora: float | None = None) -> None:
         """O clique do touchpad da `peca`; o botão só muda na borda da mesa."""
         agora = time.monotonic() if agora is None else agora
@@ -944,6 +980,7 @@ class CursorDoToque:
             self._clicando.pop(peca, None)
         self.conferir(agora)
 
+    @_um_escritor_por_vez
     def conferir(self, agora: float | None = None) -> None:
         """Solta o clique de quem parou de dar notícia, e acerta o botão."""
         agora = time.monotonic() if agora is None else agora
