@@ -259,14 +259,14 @@
       "data": "2026-11-28",
       "nota": "linhas de src, tests, scripts e docs versionados",
       "o_que_conta": "linhas de src, tests, scripts e docs versionados",
-      "piso": 1352453,
+      "piso": 1352866,
       "por_item": {
-        "docs": 108165,
+        "docs": 108171,
         "scripts": 123076,
-        "src": 334541,
-        "tests": 786671
+        "src": 334615,
+        "tests": 787004
       },
-      "razao": "tamanho: +824 linhas (1351629 -> 1352453), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo c709069a75ed",
+      "razao": "tamanho: +413 linhas (1352453 -> 1352866), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PAGINA-DA-EXTENSAO-LIGA-EVENTO-POR-SCRIPT, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 0dae80be1b3a",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -2805,10 +2805,16 @@
           "de": 1351629,
           "para": 1352453,
           "razao": "tamanho: +824 linhas (1351629 -> 1352453), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo c709069a75ed"
+        },
+        {
+          "data": "2026-11-28",
+          "de": 1352453,
+          "para": 1352866,
+          "razao": "tamanho: +413 linhas (1352453 -> 1352866), pagas por Origem: D-1911-O-CI-DO-GITHUB-RODA-UMA-VEZ-NO-FECHO, D-2011-O-PERFIL-COM-TECLA-LIGA-O-TECLADO, D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS, D-2211-A-LUZ-SE-ESCREVE-FORA-DO-FIO-DO-LACO, D-2310-O-CODEQL-ZERA-LENDO-O-HTML-PELO-PARSER, D-2809-O-CURSOR-DO-TOQUE, D-2811-A-PAGINA-DA-EXTENSAO-LIGA-EVENTO-POR-SCRIPT, D-2811-A-PECA-GDK-DE-ANTES-MANTEM-A-RECEITA; registrado no fecho, topo 0dae80be1b3a"
         }
       ],
       "unidade": "linhas",
-      "universo": 3778
+      "universo": 3779
     }
   }
 }
