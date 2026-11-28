@@ -37,6 +37,8 @@ AS-PAGINAS-DO-MAPA-TEM-CSP-E-A-PORTA-DIZ-A-HERANCA-01 (28/11/2026, mesmas condi�
 - a ``<meta>`` da CSP fora de ``mockup/mapa-do-radio.html`` ou de ``mockup/mapa-das-portas.html``:
   ``test_a_pagina_gerada_traz_a_csp_com_todos_os_manipuladores`` da página;
 - a frase da herança fora de ``porta-das-modificacoes.md``: ``test_a_porta_diz_a_heranca_da_csp``.
+- o ``script-src`` de cima com ``'strict-dynamic'`` e nonce (o roteiro da extensão calado):
+  ``test_o_evento_ligado_pelo_script_da_extensao_roda_sob_a_csp``.
 """
 
 from __future__ import annotations
