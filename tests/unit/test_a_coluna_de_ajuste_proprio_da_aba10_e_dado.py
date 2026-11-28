@@ -132,6 +132,8 @@ def _perfil_no_lugar_do_disco(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "", raising=False)
     monkeypatch.setattr(
         loader, "load_all_profiles", lambda *a, **k: [_perfil_de_regua()])
+    monkeypatch.setattr(
+        loader, "perfis_para_consulta", lambda *a, **k: [_perfil_de_regua()])
 
 
 def _emitidos() -> dict[str, Any]:

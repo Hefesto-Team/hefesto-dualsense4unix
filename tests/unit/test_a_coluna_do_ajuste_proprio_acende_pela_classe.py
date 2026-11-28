@@ -116,6 +116,8 @@ def _lar(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_SECAO_POR_CLASSE", None, raising=False)
     monkeypatch.setattr(loader, "load_all_profiles",
                         lambda *a, **k: [_perfil(rumble={"policy": "economia"})])
+    monkeypatch.setattr(loader, "perfis_para_consulta",
+                        lambda *a, **k: [_perfil(rumble={"policy": "economia"})])
 
 
 def _emitidos(**overrides: Any) -> dict[str, Any]:
@@ -125,6 +127,7 @@ def _emitidos(**overrides: Any) -> dict[str, Any]:
     if overrides:
         alvo = _perfil(**overrides)
         loader.load_all_profiles = lambda *a, **k: [alvo]  # type: ignore[assignment]
+        loader.perfis_para_consulta = lambda *a, **k: [alvo]  # type: ignore[assignment]
     ctx = Contexto(state={"active_profile": "régua"}, mesa=list(MESA),
                    conectados=list(MESA), estados={})
     return a10_perfis.pacote(ctx)

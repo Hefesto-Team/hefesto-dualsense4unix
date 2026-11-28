@@ -130,6 +130,7 @@ def maquina_do_usuario(monkeypatch: pytest.MonkeyPatch,
 def _o_disco_tem(monkeypatch: pytest.MonkeyPatch, *perfis: Any) -> list[Any]:
     todos = list(perfis)
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: todos)
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: todos)
     monkeypatch.setattr(
         loader, "load_profile",
         lambda nome, *a, **k: next(p for p in todos if p.name == nome))

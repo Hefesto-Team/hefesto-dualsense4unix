@@ -91,6 +91,7 @@ def _o_disco_tem(monkeypatch: pytest.MonkeyPatch, *nomes: str) -> list[Any]:
     """A pasta de perfis, sem escrever no disco."""
     todos = _perfis(*nomes)
     monkeypatch.setattr(loader, "load_all_profiles", lambda *a, **k: todos)
+    monkeypatch.setattr(loader, "perfis_para_consulta", lambda *a, **k: todos)
     monkeypatch.setattr(
         loader, "load_profile",
         lambda nome, *a, **k: next(p for p in todos if p.name == nome))
