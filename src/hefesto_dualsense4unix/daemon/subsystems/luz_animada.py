@@ -21,7 +21,11 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any, Protocol, cast
 
-from hefesto_dualsense4unix.daemon.caderno_do_tique import a_resposta_chegou, no_caderno
+from hefesto_dualsense4unix.daemon.caderno_do_tique import (
+    a_resposta_chegou,
+    avisar_quem_espera,
+    no_caderno,
+)
 from hefesto_dualsense4unix.daemon.passos_do_laco import passos_do_daemon
 from hefesto_dualsense4unix.daemon.subsystems.chegada import segurando_a_luz
 from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
@@ -90,7 +94,6 @@ QUADROS_POR_SEGUNDO_MAXIMO = 30
 INTERVALO_MINIMO = 1.0 / QUADROS_POR_SEGUNDO_MAXIMO
 INTERVALO_DO_LACO_S = INTERVALO_MINIMO
 RELEITURA_DO_PLANO_S = 0.5
-PASSO_DO_REPOUSO_S = 0.25
 PORTA_DA_LUZ = "perfil da luz"
 RELEITURA_DA_CARGA_S = 2.0
 REACAO_ACENDE = "acende"
@@ -514,10 +517,15 @@ def perfil_ativo(daemon: Any) -> Profile | None:
     (D-1610-O-TATO-LE-O-COMPUTADOR-SEM-PERFIL-ATIVO). O computador que nunca escolheu efeito dá
     um perfil sem efeito: a barra segue fixa. No laço, vale o que o caderno do tique leu.
     """
-    nome = getattr(getattr(daemon, "store", None), "active_profile", None)
+    nome = _nome_do_perfil(daemon)
     return cast("Profile | None", no_caderno(
-        daemon, PORTA_DA_LUZ, nome if isinstance(nome, str) else None,
-        partial(_ler_o_perfil_ativo, nome), periodo_s=RELEITURA_DO_PLANO_S))
+        daemon, PORTA_DA_LUZ, nome, partial(_ler_o_perfil_ativo, nome),
+        periodo_s=RELEITURA_DO_PLANO_S))
+
+
+def _nome_do_perfil(daemon: Any) -> str | None:
+    nome = getattr(getattr(daemon, "store", None), "active_profile", None)
+    return nome if isinstance(nome, str) else None
 
 
 def _ler_o_perfil_ativo(nome: object) -> Profile | None:
@@ -550,6 +558,7 @@ class Passo:
         self._repinturas: int | None = None
         self._perfil: Profile | None = None
         self._vivas: frozenset[str] = frozenset()
+        self._nome_lido: str | None = None
         self._reacao: str | None = None
         self._cores: dict[str, RGB] = {}
         self._brilho_do_acende: dict[str, BrilhoDoAcende] = {}
@@ -570,9 +579,11 @@ class Passo:
         controles = controles_do_daemon(self.daemon)
         if self._houve_repintura_de_fora():
             self.luz.repintar()
-        relida = agora - self._lido_em >= RELEITURA_DO_PLANO_S
+        nome = _nome_do_perfil(self.daemon)
+        relida = agora - self._lido_em >= RELEITURA_DO_PLANO_S or nome != self._nome_lido
         if a_resposta_chegou(self.daemon, PORTA_DA_LUZ) or relida:
             self._lido_em = agora
+            self._nome_lido = nome
             perfil = perfil_ativo(self.daemon)
             self._perfil = perfil
             self._vivas = extensoes_vivas_do(self.daemon)
@@ -738,6 +749,28 @@ class Passo:
         estado = estado_do_controle(controle, jogo)
         return decidir(CANAL_LUZ, dataclasses.replace(estado, ha_jogo=True))
 
+    def assinatura_do_repouso(self) -> tuple[object, ...]:
+        """O que, mudando, pode dar plano a quem repousa sem plano: o perfil ativo, a sessão
+        da extensão, os controles da mesa, o estilo, a repintura do backend, a corrida viva e a
+        Bateria longa. Lida pelo fio do caderno; o laço em repouso não tem relógio."""
+        from hefesto_dualsense4unix.daemon.subsystems.telemetria_do_jogo import telemetria_do
+
+        daemon = self.daemon
+        coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
+        controller = getattr(daemon, "controller", None)
+        tel = telemetria_do(daemon)
+        return (
+            _nome_do_perfil(daemon),
+            extensoes_vivas_do(daemon),
+            getattr(controller, "primary_uniq", None),
+            tuple(sorted(map(str, list(coop)))) if isinstance(coop, dict) else (),
+            estilo_ativo(daemon),
+            getattr(controller, "repinturas_da_luz", None),
+            tel is not None and tel.vivo(time.monotonic()) is not None,
+            economia_da_mesa(),
+            controles_em_economia(),
+        )
+
     def tique_do_laco(self, agora: float) -> int:
         resultado = passos_do_daemon(self.daemon, "luz_animada").passo(
             "tique", lambda: self(agora))
@@ -746,11 +779,24 @@ class Passo:
 
 async def luz_animada_loop(daemon: Any, luz: LuzAnimada) -> None:
     passo = Passo(daemon, luz)
+    laco = asyncio.get_running_loop()
+    desperto = asyncio.Event()
+
+    def acordar() -> None:
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(desperto.set)
+
+    tirar_o_aviso = avisar_quem_espera(daemon, PORTA_DA_LUZ, acordar, passo.assinatura_do_repouso)
     try:
         while not daemon._is_stopping():
-            await asyncio.sleep(PASSO_DO_REPOUSO_S if passo.em_repouso else INTERVALO_DO_LACO_S)
+            if passo.em_repouso:
+                await desperto.wait()
+            else:
+                await asyncio.sleep(INTERVALO_DO_LACO_S)
+            desperto.clear()
             passo.tique_do_laco(time.monotonic())
     finally:
+        tirar_o_aviso()
         try:
             luz.parar_tudo()
         except Exception:
