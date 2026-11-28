@@ -372,6 +372,68 @@ def test_a_regua_dos_pais_do_arquivo_enxerga_o_laco_que_o_pino_tinha():
         "from pathlib import Path\nX = Path(__file__).resolve().parents[2]\n")) == []
 
 
+PERGUNTA_DA_PECA_GDK = """
+import json, os, sys
+from pathlib import Path
+sys.prefix = os.path.join(os.environ["LIB"], "sem-prefixo")
+sys.path.insert(0, os.environ["LIB"])
+from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+pasta = Path(os.environ["HOME"]) / "pecas"
+pa._gravar_a_licenca_da_gdk(pasta)
+gravada = pasta / pa.LICENCA_DA_GDK
+print(json.dumps({
+    "licenca": str(pa._arquivo_do_repo("assets/gdk-runtime/LICENCA-DA-ORIGEM.txt").resolve()),
+    "somas": str(pa._arquivo_do_repo("assets/pipewire-backport/SOMAS-REVISADAS").resolve()),
+    "licenca_gravada": gravada.read_text(encoding="utf-8") if gravada.is_file() else None,
+    "revisadas": len(pa._revisadas_do_som()),
+}))
+"""
+
+ARQUIVOS_DA_PECA_E_DO_SOM = (
+    "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt",
+    "assets/pipewire-backport/SOMAS-REVISADAS",
+)
+
+
+def test_instalado_so_com_o_shared_data_a_licenca_da_gdk_se_grava_e_a_soma_do_som_se_acha(
+    tmp_path,
+):
+    """D-2611-O-PINO-DO-PROTON-SE-ACHA-EM-TODA-INSTALACAO: fora do clone, o atualizador acha a
+    licença e as somas revisadas no `share/` e grava o aviso MIT ao lado da peça baixada."""
+    resposta = _perguntar(tmp_path, pergunta=PERGUNTA_DA_PECA_GDK)
+    share = (tmp_path / "share" / "hefesto-dualsense4unix").resolve()
+    assert resposta["licenca"] == str(share / "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt")
+    assert resposta["somas"] == str(share / "assets/pipewire-backport/SOMAS-REVISADAS")
+    original = (RAIZ / "assets/gdk-runtime/LICENCA-DA-ORIGEM.txt").read_text(encoding="utf-8")
+    assert resposta["licenca_gravada"] == original
+    assert resposta["revisadas"] >= 1
+
+
+def test_os_arquivos_que_o_atualizador_pergunta_ao_repo_viajam_ou_se_dizem_do_clone():
+    """Todo `_arquivo_do_repo("...")` do atualizador está no shared-data; o `construir.sh`, que
+    precisa dos `.c` ao lado e estes não viajam, fica dito como do clone, junto com os fontes."""
+    texto = (PACOTE / "app/actions/pecas_do_atualizador.py").read_text(encoding="utf-8")
+    pedidos = set(re.findall(r'_arquivo_do_repo\(\s*f?"(assets/[^"{}]+)"', texto))
+    pedidos |= {f"assets/gdk-runtime/{LICENCA}" for LICENCA in re.findall(
+        r'LICENCA_DA_GDK = "([^"]+)"', texto)}
+    assert set(ARQUIVOS_DA_PECA_E_DO_SOM) <= pedidos, pedidos
+    fontes = set(_shared_data())
+    do_clone = {"assets/gdk-runtime/construir.sh"}
+    faltam = sorted(p for p in pedidos - do_clone if p not in fontes)
+    assert not faltam, f"o atualizador pergunta e o wheel não leva: {faltam}"
+    sources_c = {f"assets/gdk-runtime/{c.name}" for c in (RAIZ / "assets/gdk-runtime").glob("*.c")}
+    assert sources_c and not (sources_c & fontes), "a receita só roda com os fontes ao lado"
+    assert not (do_clone & fontes), "a receita sem os fontes não compila: segue dita do clone"
+
+
+def test_o_shared_data_leva_a_licenca_da_gdk_e_as_somas_do_som_com_o_destino_do_repositorio():
+    """A licença da origem e as somas revisadas vão para o `share/` e para o sdist."""
+    dados = _shared_data()
+    for caminho in ARQUIVOS_DA_PECA_E_DO_SOM:
+        assert dados.get(caminho) == PREFIXO_DO_SHARE + caminho, caminho
+        assert caminho in _so_do_sdist(), caminho
+
+
 def _sem_clone(tmp_path, monkeypatch):
     """O atualizador de uma instalação por pacote: nenhuma base tem o clone."""
     from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
