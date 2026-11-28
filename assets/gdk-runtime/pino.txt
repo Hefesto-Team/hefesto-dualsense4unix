@@ -9,11 +9,13 @@
 # versão do pyproject) ou compilada ali mesmo, se o compilador estiver no PATH.
 # Mudou um fonte? Rode o construir.sh e grave os sha256 aqui no mesmo commit.
 # O gameinput_sha256 que sai vai para gameinput_sha256_anteriores, se a DLL dele funcionava: a
-# receita do jogo segue com essa DLL até o install pôr a nova. A DLL com defeito que tira o controle
-# do jogo não entra na lista.
+# receita do jogo segue com essa DLL até o install pôr a nova. O mesmo vale para o sha256 da
+# xgameruntime, que sai para sha256_anteriores. A DLL com defeito que tira o controle do jogo não
+# entra na lista.
 name=peca-gdk-1
 url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/xgameruntime.dll
 sha256=9b11967ae3e522ea3da942aa0853eac405c8ad806efe752124a7a05f03365f96
+sha256_anteriores=
 sonda_url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/sonda-gdk.exe
 sonda_sha256=728d4f23359af74d820acb0dbde03f2c4f1e4913400ea144e1873a9a7ccde724
 gameinput_url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/gameinput.dll
