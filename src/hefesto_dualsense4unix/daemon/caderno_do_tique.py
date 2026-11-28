@@ -8,11 +8,14 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from typing import Any
 
+from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 TETO_DA_ESPERA_S = 1.0
+
+_TRAVA_DA_VISTA = threading.Lock()
 
 
 @dataclass
@@ -109,20 +112,10 @@ class CadernoDoTique:
 
     def _vigiar(self) -> None:
         for aviso in list(self._avisos.values()):
-            if aviso.assinatura is None:
-                continue
-            agora = _assinar(aviso.assinatura)
-            if _mudou(aviso.vista, agora):
-                aviso.vista = agora
-                self._avisar(aviso)
+            _acordar_se_mudou(aviso)
 
     def _avisar(self, aviso: _Aviso | None) -> None:
-        if aviso is None:
-            return
-        try:
-            aviso.acordar()
-        except Exception:
-            logger.debug("caderno_do_tique_aviso_falhou", exc_info=True)
+        _chamar(aviso)
 
     def _a_espera(self) -> float:
         agora = time.monotonic()
@@ -144,6 +137,29 @@ class CadernoDoTique:
             porta.chegou, porta.em_aberto = porta.chegou or nova, False
             if nova:
                 self._avisar(self._avisos.get(nome))
+
+
+def _chamar(aviso: _Aviso | None) -> None:
+    if aviso is None:
+        return
+    try:
+        aviso.acordar()
+    except Exception:
+        logger.debug("caderno_do_tique_aviso_falhou", exc_info=True)
+
+
+def _acordar_se_mudou(aviso: _Aviso) -> bool:
+    """Olha a assinatura de `aviso` agora; mudada, guarda a vista e acorda o dono uma vez só (o
+    fio e quem avisa na hora dividem a vista, e a mudança acorda por quem chegar primeiro)."""
+    if aviso.assinatura is None:
+        return False
+    agora = _assinar(aviso.assinatura)
+    with _TRAVA_DA_VISTA:
+        if not _mudou(aviso.vista, agora):
+            return False
+        aviso.vista = agora
+    _chamar(aviso)
+    return True
 
 
 def _mudou(antes: Any, agora: Any) -> bool:
@@ -193,12 +209,31 @@ def avisar_quem_espera(
     avisos = _avisos_do(daemon)
     aviso = _Aviso(acordar, assinatura, _assinar(assinatura))
     avisos[porta] = aviso
+    _ligar_o_perfil_ao_caderno(daemon)
 
     def tirar() -> None:
         if avisos.get(porta) is aviso:
             del avisos[porta]
 
     return tirar
+
+
+def acordar_quem_espera(daemon: Any) -> int:
+    """O dono que sabe na hora (a sessão da extensão que abre ou fecha, o perfil que troca) avisa
+    no mesmo gesto: quem repousa e deixou a assinatura mudada acorda já, sem esperar a volta do
+    fio do caderno, que segue como rede para o que não tem dono que avise. A releitura que não
+    mudou a assinatura não acorda ninguém. Devolve quantos acordaram; de qualquer thread."""
+    avisos = getattr(daemon, "_avisos_do_tique", None)
+    if not isinstance(avisos, dict):
+        return 0
+    return sum(1 for aviso in list(avisos.values()) if _acordar_se_mudou(aviso))
+
+
+def _ligar_o_perfil_ao_caderno(daemon: Any) -> None:
+    """O `set_active_profile` do store do serviço avisa o caderno deste daemon, de todo controle."""
+    store = getattr(daemon, "store", None)
+    if isinstance(store, StateStore) and store.ao_mudar_o_perfil is None:
+        store.ao_mudar_o_perfil = lambda: acordar_quem_espera(daemon)
 
 
 def a_resposta_chegou(daemon: Any, porta: str) -> bool:
@@ -208,4 +243,7 @@ def a_resposta_chegou(daemon: Any, porta: str) -> bool:
     return isinstance(caderno, CadernoDoTique) and caderno.respondeu(porta)
 
 
-__all__ = ["CadernoDoTique", "a_resposta_chegou", "avisar_quem_espera", "no_caderno"]
+__all__ = [
+    "CadernoDoTique", "a_resposta_chegou", "acordar_quem_espera", "avisar_quem_espera",
+    "no_caderno",
+]
