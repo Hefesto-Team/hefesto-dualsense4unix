@@ -6693,7 +6693,7 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
         ),
         porque=(
             "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a frase dos "
-            "5 Gbps só vale para o adaptador USB 3 com entrada USB 3 no hub."
+            "5 Gbps só vale com entrada USB 3 no hub e o adaptador que não é USB 2 sabido."
         ),
     ),
     Edicao(
@@ -6704,12 +6704,12 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
         depois=(
             'wifiSuperspeed: wifiSuperspeed(),\n'
             '                superspeedNoHub: (function () { var w = portaDeEm(plano, "wifi") '
-            '|| portaDe("wifi"); var pw = w && porNum(w); return !!(wifiUsb() === 3 && pw && '
+            '|| portaDe("wifi"); var pw = w && porNum(w); return !!(wifiUsb() !== 2 && pw && '
             'pw.onde === "hub" && pw.usb === 3); })() };'
         ),
         porque=(
             "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: o dongle só "
-            "leva o -120 quando o Wi-Fi USB 3 está numa entrada USB 3 do hub."
+            "leva o -120 quando o Wi-Fi que não é USB 2 sabido está numa entrada USB 3 do hub."
         ),
     ),
     Edicao(
@@ -6722,17 +6722,18 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
         depois=(
             '  function wifiUsb() { var w = acha("wifi"); return w ? w.usb : null; }\n'
             '  function wifiSuperspeed() {\n'
-            '    return wifiUsb() === 3 && todasPortas().some(function (p) {\n'
+            '    return wifiUsb() !== 2 && todasPortas().some(function (p) {\n'
             '      return p.onde === "hub" && p.usb === 3; });\n'
             '  }\n'
             '  function superspeedNoHub() {\n'
             '    var p = portaDe("wifi"); var pp = p && porNum(p);\n'
-            '    return !!(wifiUsb() === 3 && pp && pp.onde === "hub" && pp.usb === 3);\n'
+            '    return !!(wifiUsb() !== 2 && pp && pp.onde === "hub" && pp.usb === 3);\n'
             '  }\n'
         ),
         porque=(
             "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: a velocidade do "
-            "adaptador (`usb`, lida do censo) e a da entrada decidem se há SuperSpeed no hub."
+            "adaptador (`usb`; sem leitura, pode ser USB 3) e a da entrada decidem se há "
+            "SuperSpeed no hub."
         ),
     ),
     Edicao(
@@ -6741,10 +6742,10 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
             '5 Gbps fica ao lado dos dongles do controle" };\n'
         ),
         depois=(
-            '      if (noHub && wifiUsb() === 3 && porta.usb === 3) return { v: "ruim", '
+            '      if (noHub && wifiUsb() !== 2 && porta.usb === 3) return { v: "ruim", '
             'txt: "Evite", porque: "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do '
             'controle" };\n'
-            '      if (noHub && wifiUsb() !== 3) {\n'
+            '      if (noHub && wifiUsb() === 2) {\n'
             '        if (vzRadio) return { v: "evite", txt: "Vale evitar", porque: "colada no " '
             '+ vz.tipo + ", na " + naFraseDe(porta.par) };\n'
             '        if (porta.usb === 3) return { v: "serve", txt: "Serve", porque: "gasta uma '
@@ -6761,18 +6762,18 @@ EDICOES_DO_ARRANJO_PELA_RESPOSTA: tuple[Edicao, ...] = (
     Edicao(
         antes='        if (pd && pd.onde === "hub" && a.classe === "wifi")\n',
         depois=(
-            '        if (pd && pd.onde === "hub" && a.classe === "wifi" && a.usb === 3 '
+            '        if (pd && pd.onde === "hub" && a.classe === "wifi" && a.usb !== 2 '
             '&& pd.usb === 3)\n'
         ),
         porque=(
             "28/11/2026, O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED-01: «é o tráfego "
-            "dele que irradia» só se diz do Wi-Fi USB 3 numa entrada USB 3 do hub."
+            "dele que irradia» não se diz do Wi-Fi USB 2 sabido nem da entrada USB 2 do hub."
         ),
     ),
     Edicao(
         antes='        if (ap.classe === "wifi" && porta.onde === "hub") {',
         depois=(
-            '        if (ap.classe === "wifi" && porta.onde === "hub" && ap.usb === 3 '
+            '        if (ap.classe === "wifi" && porta.onde === "hub" && ap.usb !== 2 '
             '&& porta.usb === 3) {'
         ),
         porque=(

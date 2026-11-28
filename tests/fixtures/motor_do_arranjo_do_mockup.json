@@ -5794,5 +5794,766 @@
   "v": "evite",
   "txt": "Vale evitar",
   "porque": "colada no Teclado, na Entrada 13"
+ },
+ "wifi-sem-usb/agora/planejar": {
+  "plano": {
+   "1": "teclado",
+   "3": "wifi",
+   "4": "hub",
+   "7": "mouse",
+   "8": "webcam",
+   "9": "bt-a",
+   "13": "bt-c",
+   "15a": "bt-b"
+  },
+  "motivo": {
+   "hub": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "entrada direta do PC — o hub não pode pendurar em si mesmo"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada azul, para o hub entregar o que ele oferece"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 0,
+    "forcado": false,
+    "essencial": false
+   },
+   "teclado": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "entrada direta do PC: hub externo nem sempre é ligado pelo firmware, e sem teclado você não entra na BIOS"
+     },
+     {
+      "selo": "derivado",
+      "txt": "na frente, que é a mais perto de você"
+     },
+     {
+      "selo": "espec",
+      "txt": "longe de outro rádio de 2,4 GHz — dois receptores encostados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 0,
+    "forcado": false,
+    "essencial": false
+   },
+   "wifi": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "fora do hub: o tráfego dele em 5 Gbps é o que vira ruído em 2,4 GHz para os dongles do mesmo hub"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada azul, para ele manter a velocidade"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio colado"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": "Infinity",
+    "forcado": false,
+    "essencial": true
+   },
+   "bt-a": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 24,
+    "forcado": false,
+    "essencial": false
+   },
+   "bt-b": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "na ponta do extensor: a antena que fica mais longe das outras"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 24,
+    "forcado": false,
+    "essencial": false
+   },
+   "bt-c": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": "Infinity",
+    "forcado": false,
+    "essencial": true
+   },
+   "mouse": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "entrada direta do PC"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada preta, sem gastar a azul que ele não usa"
+     },
+     {
+      "selo": "espec",
+      "txt": "longe do receptor do teclado — dois rádios de 2,4 GHz encostados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": "Infinity",
+    "forcado": false,
+    "essencial": true
+   },
+   "webcam": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "entrada preta: a webcam não usa a velocidade da azul, e a azul faz falta a quem usa"
+     },
+     {
+      "selo": "derivado",
+      "txt": "direta do PC, sem gastar entrada do hub"
+     }
+    ],
+    "peso": "melhora",
+    "ganho": "Infinity",
+    "forcado": false,
+    "essencial": false
+   }
+  }
+ },
+ "wifi-sem-usb/agora/receita": [
+  {
+   "essencial": true,
+   "ganho": "Infinity",
+   "titulo": "Bluetooth → Entrada 13",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Ele apareceu no sistema e ainda não tem lugar no mapa."
+    },
+    {
+     "s": "espec",
+     "t": "Sem o Wi-Fi usando o SuperSpeed do mesmo hub."
+    },
+    {
+     "s": "espec",
+     "t": "Sem outro rádio de 2,4 GHz na entrada colada."
+    },
+    {
+     "s": "espec",
+     "t": "Com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham."
+    }
+   ]
+  },
+  {
+   "essencial": true,
+   "ganho": "Infinity",
+   "titulo": "Wi-Fi → Entrada 3",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Ele apareceu no sistema e ainda não tem lugar no mapa."
+    },
+    {
+     "s": "espec",
+     "t": "Fora do hub: o tráfego dele em 5 Gbps é o que vira ruído em 2,4 GHz para os dongles do mesmo hub."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada azul, para ele manter a velocidade."
+    },
+    {
+     "s": "espec",
+     "t": "Sem outro rádio colado."
+    }
+   ]
+  },
+  {
+   "essencial": true,
+   "ganho": "Infinity",
+   "titulo": "Mouse → Entrada 7",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Ele apareceu no sistema e ainda não tem lugar no mapa."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada direta do PC."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada preta, sem gastar a azul que ele não usa."
+    },
+    {
+     "s": "espec",
+     "t": "Longe do receptor do teclado — dois rádios de 2,4 GHz encostados se atrapalham."
+    }
+   ]
+  },
+  {
+   "essencial": false,
+   "ganho": "Infinity",
+   "titulo": "Webcam → Entrada 8",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Ele apareceu no sistema e ainda não tem lugar no mapa."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada preta: a webcam não usa a velocidade da azul, e a azul faz falta a quem usa."
+    },
+    {
+     "s": "derivado",
+     "t": "Direta do PC, sem gastar entrada do hub."
+    }
+   ]
+  },
+  {
+   "titulo": "O que muda quando você terminar",
+   "semNumero": true,
+   "linhas": [
+    {
+     "s": "derivado",
+     "t": "Os dongles ficam no alto e separados, com o Wi-Fi fora do hub deles."
+    },
+    {
+     "s": "derivado",
+     "t": "<b>Quanto isso melhora o seu Bluetooth não foi medido nesta máquina.</b> O ensaio que responde conta os quadros que chegam e confere se vieram inteiros — antes e depois da mudança."
+    }
+   ]
+  }
+ ],
+ "wifi-sem-usb/agora/consequencias": [
+  "os dongles ficam abaixo da cabeça"
+ ],
+ "wifi-sem-usb/agora/julgar/3/wifi": {
+  "v": "melhor",
+  "txt": "Melhor lugar",
+  "porque": "azul, direta do PC e longe das antenas de rádio"
+ },
+ "wifi-sem-usb/agora/julgar/3/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/agora/julgar/3/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/agora/julgar/10/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/agora/julgar/10/bt": {
+  "v": "evite",
+  "txt": "Vale evitar",
+  "porque": "colada no Bluetooth, na Entrada 9"
+ },
+ "wifi-sem-usb/agora/julgar/10/mouse": {
+  "v": "evite",
+  "txt": "Vale evitar",
+  "porque": "colada no Bluetooth, na Entrada 9"
+ },
+ "wifi-sem-usb/agora/julgar/11/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/agora/julgar/11/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/agora/julgar/11/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/agora/julgar/12/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/agora/julgar/12/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/agora/julgar/12/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/agora/julgar/13/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/agora/julgar/13/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/agora/julgar/13/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/agora/julgar/14/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/agora/julgar/14/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/agora/julgar/14/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/antes/planejar": {
+  "plano": {
+   "1": "teclado",
+   "3": "wifi",
+   "4": "hub",
+   "7": "mouse",
+   "8": "webcam",
+   "9": "bt-a",
+   "13": "bt-c",
+   "15a": "bt-b"
+  },
+  "motivo": {
+   "hub": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "entrada direta do PC — o hub não pode pendurar em si mesmo"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada azul, para o hub entregar o que ele oferece"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 0,
+    "forcado": false,
+    "essencial": false
+   },
+   "teclado": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "entrada direta do PC: hub externo nem sempre é ligado pelo firmware, e sem teclado você não entra na BIOS"
+     },
+     {
+      "selo": "derivado",
+      "txt": "na frente, que é a mais perto de você"
+     },
+     {
+      "selo": "espec",
+      "txt": "longe de outro rádio de 2,4 GHz — dois receptores encostados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 120,
+    "forcado": false,
+    "essencial": true
+   },
+   "wifi": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "fora do hub: o tráfego dele em 5 Gbps é o que vira ruído em 2,4 GHz para os dongles do mesmo hub"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada azul, para ele manter a velocidade"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio colado"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 100,
+    "forcado": false,
+    "essencial": true
+   },
+   "bt-a": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 24,
+    "forcado": false,
+    "essencial": false
+   },
+   "bt-b": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "na ponta do extensor: a antena que fica mais longe das outras"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 24,
+    "forcado": false,
+    "essencial": false
+   },
+   "bt-c": {
+    "razoes": [
+     {
+      "selo": "espec",
+      "txt": "sem o Wi-Fi usando o SuperSpeed do mesmo hub"
+     },
+     {
+      "selo": "espec",
+      "txt": "sem outro rádio de 2,4 GHz na entrada colada"
+     },
+     {
+      "selo": "espec",
+      "txt": "com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": 24,
+    "forcado": false,
+    "essencial": false
+   },
+   "mouse": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "a Entrada 1 passou a ser do Teclado, então este precisa de outro lugar"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada direta do PC"
+     },
+     {
+      "selo": "derivado",
+      "txt": "entrada preta, sem gastar a azul que ele não usa"
+     },
+     {
+      "selo": "espec",
+      "txt": "longe do receptor do teclado — dois rádios de 2,4 GHz encostados se atrapalham"
+     }
+    ],
+    "peso": "essencial",
+    "ganho": "Infinity",
+    "forcado": true,
+    "essencial": true
+   },
+   "webcam": {
+    "razoes": [
+     {
+      "selo": "derivado",
+      "txt": "entrada preta: a webcam não usa a velocidade da azul, e a azul faz falta a quem usa"
+     },
+     {
+      "selo": "derivado",
+      "txt": "direta do PC, sem gastar entrada do hub"
+     }
+    ],
+    "peso": "melhora",
+    "ganho": 12,
+    "forcado": false,
+    "essencial": false
+   }
+  }
+ },
+ "wifi-sem-usb/antes/receita": [
+  {
+   "essencial": true,
+   "ganho": "Infinity",
+   "titulo": "Mouse → Entrada 7",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Hoje ele está na <b>Entrada 1</b> (<code>1-3</code>)."
+    },
+    {
+     "s": "derivado",
+     "t": "A Entrada 1 passou a ser do Teclado, então este precisa de outro lugar."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada direta do PC."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada preta, sem gastar a azul que ele não usa."
+    }
+   ]
+  },
+  {
+   "essencial": true,
+   "ganho": 120,
+   "titulo": "Teclado → Entrada 1",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Hoje ele está pendurado no hub (<code>3-1.4</code>)."
+    },
+    {
+     "s": "espec",
+     "t": "Entrada direta do PC: hub externo nem sempre é ligado pelo firmware, e sem teclado você não entra na BIOS."
+    },
+    {
+     "s": "derivado",
+     "t": "Na frente, que é a mais perto de você."
+    },
+    {
+     "s": "espec",
+     "t": "Longe de outro rádio de 2,4 GHz — dois receptores encostados se atrapalham."
+    }
+   ]
+  },
+  {
+   "essencial": true,
+   "ganho": 100,
+   "titulo": "Wi-Fi → Entrada 3",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Hoje ele está no hub (<code>4-1.1.2</code>), e é o <b>tráfego</b> dele que irradia."
+    },
+    {
+     "s": "espec",
+     "t": "Fora do hub: o tráfego dele em 5 Gbps é o que vira ruído em 2,4 GHz para os dongles do mesmo hub."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada azul, para ele manter a velocidade."
+    },
+    {
+     "s": "espec",
+     "t": "Sem outro rádio colado."
+    }
+   ]
+  },
+  {
+   "essencial": false,
+   "ganho": 24,
+   "titulo": "Bluetooth → Entrada 13",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Hoje ele está na <b>Entrada 5</b> (<code>3-3</code>)."
+    },
+    {
+     "s": "espec",
+     "t": "Sem o Wi-Fi usando o SuperSpeed do mesmo hub."
+    },
+    {
+     "s": "espec",
+     "t": "Sem outro rádio de 2,4 GHz na entrada colada."
+    },
+    {
+     "s": "espec",
+     "t": "Com 4 posições de folga até o dongle mais próximo — dois rádios colados se atrapalham."
+    }
+   ]
+  },
+  {
+   "essencial": false,
+   "ganho": 12,
+   "titulo": "Webcam → Entrada 8",
+   "linhas": [
+    {
+     "s": "medido",
+     "t": "Hoje ele está na <b>Entrada 6</b> (<code>3-4</code>)."
+    },
+    {
+     "s": "derivado",
+     "t": "Entrada preta: a webcam não usa a velocidade da azul, e a azul faz falta a quem usa."
+    },
+    {
+     "s": "derivado",
+     "t": "Direta do PC, sem gastar entrada do hub."
+    }
+   ]
+  },
+  {
+   "titulo": "O que muda quando você terminar",
+   "semNumero": true,
+   "linhas": [
+    {
+     "s": "derivado",
+     "t": "Os dongles ficam no alto e separados, com o Wi-Fi fora do hub deles."
+    },
+    {
+     "s": "derivado",
+     "t": "<b>Quanto isso melhora o seu Bluetooth não foi medido nesta máquina.</b> O ensaio que responde conta os quadros que chegam e confere se vieram inteiros — antes e depois da mudança."
+    }
+   ]
+  }
+ ],
+ "wifi-sem-usb/antes/consequencias": [
+  "os dongles ficam abaixo da cabeça"
+ ],
+ "wifi-sem-usb/antes/julgar/3/wifi": {
+  "v": "melhor",
+  "txt": "Melhor lugar",
+  "porque": "azul, direta do PC e longe das antenas de rádio"
+ },
+ "wifi-sem-usb/antes/julgar/3/bt": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "abaixo da cabeça, como você disse"
+ },
+ "wifi-sem-usb/antes/julgar/3/mouse": {
+  "v": "serve",
+  "txt": "Serve",
+  "porque": "gasta uma entrada azul que ele não usa"
+ },
+ "wifi-sem-usb/antes/julgar/10/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/antes/julgar/10/bt": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "o Wi-Fi usa o SuperSpeed deste mesmo hub, e esse tráfego vira ruído em 2,4 GHz"
+ },
+ "wifi-sem-usb/antes/julgar/10/mouse": {
+  "v": "evite",
+  "txt": "Vale evitar",
+  "porque": "colada no Bluetooth, na Entrada 9"
+ },
+ "wifi-sem-usb/antes/julgar/11/wifi": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Wi-Fi — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/11/bt": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Wi-Fi — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/11/mouse": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Wi-Fi — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/12/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/antes/julgar/12/bt": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "o Wi-Fi usa o SuperSpeed deste mesmo hub, e esse tráfego vira ruído em 2,4 GHz"
+ },
+ "wifi-sem-usb/antes/julgar/12/mouse": {
+  "v": "evite",
+  "txt": "Vale evitar",
+  "porque": "colada no Wi-Fi, na Entrada 11"
+ },
+ "wifi-sem-usb/antes/julgar/13/wifi": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Teclado — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/13/bt": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Teclado — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/13/mouse": {
+  "v": "cheia",
+  "txt": "Ocupada",
+  "porque": "Teclado — clique para tirar"
+ },
+ "wifi-sem-usb/antes/julgar/14/wifi": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "aqui o tráfego dele em 5 Gbps fica ao lado dos dongles do controle"
+ },
+ "wifi-sem-usb/antes/julgar/14/bt": {
+  "v": "ruim",
+  "txt": "Evite",
+  "porque": "o Wi-Fi usa o SuperSpeed deste mesmo hub, e esse tráfego vira ruído em 2,4 GHz"
+ },
+ "wifi-sem-usb/antes/julgar/14/mouse": {
+  "v": "evite",
+  "txt": "Vale evitar",
+  "porque": "colada no Teclado, na Entrada 13"
  }
 }
