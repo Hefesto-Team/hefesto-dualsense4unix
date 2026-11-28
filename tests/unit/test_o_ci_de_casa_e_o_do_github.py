@@ -338,6 +338,7 @@ class Mundo:
             "HEFESTO_CASA": str(self.casa),
             "CI_LOCAL_SAIDA": str(self.saida),
             "CI_LOCAL_IMAGEM": "imagem-de-mentira",
+            "CI_LOCAL_ORIGEM_DAS_ACOES": str(self.base / "origem-das-acoes"),
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_SYSTEM": os.devnull,
             **ambiente,
@@ -665,6 +666,7 @@ def test_a_corrida_morta_por_sinal_derruba_os_jobs_e_nao_deixa_a_pasta(mundo: Mu
     ambiente = {
         "PATH": str(mundo.ferramentas), "HOME": str(mundo.base), "HEFESTO_CASA": str(mundo.casa),
         "CI_LOCAL_SAIDA": str(mundo.saida), "CI_LOCAL_IMAGEM": "imagem-de-mentira",
+        "CI_LOCAL_ORIGEM_DAS_ACOES": str(mundo.base / "origem-das-acoes"),
         "CI_LOCAL_TMP": str(tmp), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
     }
     corrida = subprocess.Popen(
@@ -1073,3 +1075,128 @@ def test_sem_a_lista_o_act_roda_sem_segredo_e_o_script_diz(mundo: Mundo) -> None
     assert "HEFESTO_BIBLIOTECA_VEDADA" not in _linha(log, "ARGS:")
     assert _linha(log, "SEGREDO:").strip() == "SEGREDO:"
     assert "sem a lista da biblioteca vedada" in r.stderr
+
+
+ACT_DAS_PERNAS = r"""#!/usr/bin/env bash
+# `act` que modela as pernas da matriz: o `Checkout(Force)` + `Reset(HardReset)` da perna que clona
+# (git.go do act 0.2.89) reescreve a pasta da ação enquanto o `docker cp` da outra a copia.
+# Ação passada em `--local-repository` o act lê da pasta dada, sem operação de git na pasta.
+args=("$@"); cache=""; locais=()
+for ((i = 0; i < ${#args[@]}; i++)); do
+  [ "${args[i]}" = "--action-cache-path" ] && cache="${args[i+1]}"
+  [ "${args[i]}" = "--local-repository" ] && locais+=("${args[i+1]}")
+done
+pasta="$cache/actions-setup-python@v7"
+fonte="$pasta"; local_=""
+for l in "${locais[@]}"; do
+  [ "${l%%=*}" = "actions/setup-python@v7" ] && { fonte="${l#*=}"; local_=1; }
+done
+if [ -z "$local_" ]; then
+  alvo="$pasta/dist/cache-save/index.js"
+  ( sleep 0.1; rm -f "$alvo"; sleep 0.6; echo x > "$alvo" ) &
+fi
+echo "ARGS: $*"
+sleep 0.3
+echo "FONTE: $fonte"
+if [ ! -f "$fonte/dist/cache-save/index.js" ]; then
+  echo "Error: Cannot find module '$fonte/dist/cache-save/index.js'"
+  wait; exit 1
+fi
+wait
+exit 0
+"""
+
+
+def _guardar_a_acao_de_setup_python(mundo: Mundo) -> Path:
+    pasta = mundo.base / ".cache" / "act" / "actions-setup-python@v7"
+    (pasta / "dist" / "cache-save").mkdir(parents=True)
+    (pasta / "dist" / "cache-save" / "index.js").write_text("x\n", encoding="utf-8")
+    return pasta
+
+
+def test_as_pernas_da_matriz_nao_escrevem_na_pasta_que_a_outra_copia(mundo: Mundo) -> None:
+    """A ação guardada entra no `act` como repositório local, numa cópia que ninguém reescreve.
+
+    O `act` com a matriz clona a ação em cada perna, na pasta dividida, e o `docker cp` de uma perna
+    leva a pasta sem o arquivo que outra tirava (`Cannot find module .../dist/cache-save/index.js`,
+    17h02 e 17h21 de 26/11). Com `--local-repository` ele só lê.
+    """
+    _escrever_exec(mundo.casa / "bin" / "act", ACT_DAS_PERNAS)
+    _guardar_a_acao_de_setup_python(mundo)
+    r = mundo.rodar("--job", "glifos")
+    log = mundo.log("glifos")
+    assert r.returncode == 0, log
+    fonte = next(ln for ln in log.splitlines() if ln.startswith("FONTE:")).split(": ", 1)[1]
+    assert fonte.startswith("/tmp/cil.") and fonte.endswith("/actions-setup-python@v7"), fonte
+
+
+def test_o_act_recebe_cada_acao_guardada_como_repositorio_local(mundo: Mundo) -> None:
+    privado_da_acao = _guardar_a_acao_de_setup_python(mundo)
+    assert privado_da_acao.is_dir()
+    mundo.rodar("--job", "glifos")
+    args = _linha(mundo.log("glifos"), "ARGS:").split()
+    locais = [args[i + 1] for i, a in enumerate(args) if a == "--local-repository"]
+    assert len(locais) == 1, locais
+    chave, pasta = locais[0].split("=", 1)
+    assert chave == "actions/setup-python@v7"
+    cache = args[args.index("--action-cache-path") + 1]
+    assert pasta == f"{cache}/actions-setup-python@v7" and pasta != str(privado_da_acao)
+
+
+def test_a_acao_que_nao_esta_guardada_nao_vira_repositorio_local(mundo: Mundo) -> None:
+    mundo.rodar("--job", "glifos")
+    assert "--local-repository" not in _linha(mundo.log("glifos"), "ARGS:")
+
+
+def test_as_acoes_em_falta_so_contam_as_dos_jobs_que_vao_rodar(mundo: Mundo) -> None:
+    """O `ci.yml` cita o `download-artifact`, de job que não roda em casa; o `glifos` não o usa."""
+    _guardar_a_acao_de_setup_python(mundo)
+    mundo.rodar("--job", "glifos")
+    assert "--action-offline-mode" in _linha(mundo.log("glifos"), "ARGS:")
+
+
+def _origem_das_acoes(mundo: Mundo) -> str:
+    """Um repositório de mentira de `actions/setup-python` com a etiqueta `v7`; devolve o commit."""
+    origem = mundo.base / "origem-das-acoes" / "actions" / "setup-python"
+    (origem / "dist" / "cache-save").mkdir(parents=True)
+    (origem / "dist" / "cache-save" / "index.js").write_text("x\n", encoding="utf-8")
+    _git(origem, "init", "-q")
+    _git(origem, "add", ".")
+    _git(origem, "commit", "-qm", "v7")
+    _git(origem, "tag", "v7")
+    commit = subprocess.run(
+        ["git", "-C", str(origem), "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    )
+    return commit.stdout.strip()
+
+
+def test_a_acao_que_falta_entra_na_guarda_antes_do_act_e_vira_repositorio_local(
+    mundo: Mundo,
+) -> None:
+    _origem_das_acoes(mundo)
+    _escrever_exec(mundo.casa / "bin" / "act", ACT_DAS_PERNAS)
+    r = mundo.rodar("--job", "glifos")
+    guardada = mundo.base / ".cache" / "act" / "actions-setup-python@v7"
+    assert (guardada / "dist" / "cache-save" / "index.js").is_file(), r.stderr
+    assert r.returncode == 0, mundo.log("glifos")
+    args = _linha(mundo.log("glifos"), "ARGS:")
+    assert "--local-repository actions/setup-python@v7=" in args and "--action-offline-mode" in args
+
+
+def test_a_acao_presa_a_um_commit_tambem_entra_na_guarda(mundo: Mundo) -> None:
+    commit = _origem_das_acoes(mundo)
+    ci = mundo.arvore / ".github" / "workflows" / "ci.yml"
+    presa = ci.read_text(encoding="utf-8").replace(
+        "actions/setup-python@v7", f"actions/setup-python@{commit}"
+    )
+    ci.write_text(presa, encoding="utf-8")
+    _git(mundo.arvore, "add", ".")
+    mundo.rodar("--job", "glifos")
+    guardada = mundo.base / ".cache" / "act" / f"actions-setup-python@{commit}"
+    assert (guardada / "dist" / "cache-save" / "index.js").is_file()
+
+
+def test_a_acao_que_nao_baixou_nao_derruba_a_corrida_e_o_script_diz(mundo: Mundo) -> None:
+    r = mundo.rodar("--job", "glifos")
+    assert r.returncode == 0, mundo.log("glifos")
+    assert "a ação actions/setup-python@v7 não baixou" in r.stderr
