@@ -411,6 +411,8 @@ def _aparelho(
         "cor": pagina_do_mapa.CORES_POR_CLASSE.get(
             aparelho.classe, pagina_do_mapa.COR_SEM_CLASSE),
     }
+    if getattr(aparelho, "usb", None) is not None:
+        corpo["usb"] = aparelho.usb
     if do_censo is None:
         return corpo
     modelo = f"{do_censo.vid}:{do_censo.pid}" if do_censo.vid or do_censo.pid else ""

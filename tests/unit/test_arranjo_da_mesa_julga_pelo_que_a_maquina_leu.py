@@ -11,11 +11,15 @@ os caminhos de 24/08 à linha do Wi-Fi reprova o caso que o nomeia.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.integrations import arranjo_da_mesa as motor
+from hefesto_dualsense4unix.integrations import censo_do_barramento as censo
+from hefesto_dualsense4unix.integrations import mapa_das_portas
+from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 from tests.unit import mesa_do_mockup as mock
 from tests.unit.test_arranjo_da_mesa_bate_com_o_mockup import (
     _mesa,
@@ -143,3 +147,145 @@ def test_o_exemplo_da_pagina_e_o_mapa_sao_a_mesma_resposta() -> None:
     assert mock.ALTURA_DO_EXEMPLO == "abaixo"
     assert mock.mesa().altura == "abaixo"
     assert motor.Mesa(aparelhos=(), faces=(), mapa={}, leitura={}).altura is None
+
+
+SEM_SUPERSPEED = ("wifi-usb2", "hub-usb2")
+LEITURAS = {"agora": mock.LEITURA_AGORA, "antes": mock.LEITURA_ANTES}
+ENTRADAS_DO_HUB = ("3", "10", "11", "12", "13", "14")
+NA_MAO = ("wifi", "bt", "mouse")
+
+
+def _hub_a_480(face: motor.Face) -> motor.Face:
+    def abaixa(e: motor.Entrada) -> motor.Entrada:
+        if e.onde != "hub":
+            return e
+        return replace(e, usb=2, filho=None if e.filho is None else abaixa(e.filho))
+
+    return replace(face, entradas=tuple(abaixa(e) for e in face.entradas))
+
+
+def _mesa_sem_superspeed(como: str, leitura: str, wifi_usb: int | None = 2) -> motor.Mesa:
+    """A mesa da página viva com o Wi-Fi lido a 480M, ou com o hub só de entradas USB 2."""
+    aparelhos = mock.APARELHOS
+    faces = mock.FACES_DA_PAGINA_VIVA
+    if como == "wifi-usb2":
+        aparelhos = tuple(
+            replace(a, usb=wifi_usb) if a.classe == "wifi" else a for a in aparelhos)
+    else:
+        faces = tuple(_hub_a_480(f) for f in faces)
+    return mock.mesa(aparelhos=aparelhos, faces=faces, leitura=LEITURAS[leitura])
+
+
+def _tudo_o_que_o_mapa_diz(mesa: motor.Mesa) -> str:
+    partes: list[str] = []
+    for entrada in motor.todas_as_entradas(mesa.faces):
+        for mao in NA_MAO:
+            veredito = motor.julgar(entrada, mao, mesa)
+            if veredito is not None:
+                partes.append(veredito.porque)
+    for movimento in motor.receita(mesa):
+        partes.append(movimento.titulo)
+        partes.extend(linha.texto for linha in movimento.linhas)
+    partes.extend(motor.consequencias(mesa))
+    for motivo in motor.planejar(mesa).motivo.values():
+        partes.extend(razao.texto for razao in motivo.razoes)
+    return "\n".join(partes)
+
+
+@pytest.mark.parametrize("leitura", sorted(LEITURAS))
+@pytest.mark.parametrize("como", SEM_SUPERSPEED)
+def test_sem_superspeed_no_hub_o_motor_diz_o_mesmo_do_javascript(como: str, leitura: str) -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: porte e página iguais.
+
+    O ouro vem da página rodada em `node` com o adaptador Wi-Fi a 480M ou com o hub de entradas
+    USB 2: plano, receita, o que se perde e o veredito das entradas livres do hub e do PC.
+    """
+    mesa = _mesa_sem_superspeed(como, leitura)
+    chave = f"{como}/{leitura}"
+    assert como_o_mockup_planeja(motor.planejar(mesa)) == ouro(f"{chave}/planejar")
+    assert como_o_mockup_receita(motor.receita(mesa)) == _receita_do_ouro(f"{chave}/receita")
+    assert motor.consequencias(mesa) == ouro(f"{chave}/consequencias")
+    for n in ENTRADAS_DO_HUB:
+        achada = motor.por_num(mesa.faces, n)
+        assert achada is not None
+        for mao in NA_MAO:
+            assert _veredito(motor.julgar(achada, mao, mesa)) == ouro(
+                f"{chave}/julgar/{n}/{mao}"), (n, mao)
+
+
+@pytest.mark.parametrize("leitura", sorted(LEITURAS))
+@pytest.mark.parametrize("como", SEM_SUPERSPEED)
+def test_wifi_no_hub_sem_superspeed_nao_diz_superspeed_nem_5_gbps_nem_irradia(
+    como: str, leitura: str,
+) -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: sem enlace de 5 Gbps no hub,
+    nenhuma frase do mapa acusa o ruído de 2,4 GHz do tráfego do Wi-Fi."""
+    texto = _tudo_o_que_o_mapa_diz(_mesa_sem_superspeed(como, leitura))
+    for palavra in ("SuperSpeed", "5 Gbps", "irradia"):
+        assert palavra not in texto, (como, leitura, palavra)
+
+
+def test_wifi_sem_velocidade_lida_nao_acusa_superspeed() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: o censo que não leu a velocidade
+    do adaptador não afirma o tráfego de 5 Gbps."""
+    texto = _tudo_o_que_o_mapa_diz(_mesa_sem_superspeed("wifi-usb2", "antes", wifi_usb=None))
+    for palavra in ("SuperSpeed", "5 Gbps", "irradia"):
+        assert palavra not in texto, palavra
+
+
+def test_wifi_usb3_em_entrada_usb3_do_hub_segue_como_antes() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: o caso do ruído de verdade."""
+    mesa = _mesa(leitura=mock.LEITURA_ANTES)
+    texto = _tudo_o_que_o_mapa_diz(mesa)
+    for frase in ("SuperSpeed", "5 Gbps", "irradia"):
+        assert frase in texto, frase
+    livre = motor.por_num(mesa.faces, "12")
+    assert livre is not None
+    dongle = motor.julgar(livre, "bt", mesa)
+    assert dongle is not None and dongle.v == "ruim" and "SuperSpeed" in dongle.porque
+
+
+def test_o_dongle_ao_lado_do_wifi_sem_superspeed_nao_leva_o_menos_120() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: a regra «sem o Wi-Fi usando o
+    SuperSpeed do mesmo hub» tira 120 pontos só quando há SuperSpeed."""
+    dongle = next(a for a in mock.APARELHOS if a.classe == "bt")
+    com = _mesa(leitura=mock.LEITURA_ANTES)
+    sem = _mesa_sem_superspeed("wifi-usb2", "antes")
+    notas = []
+    for mesa in (com, sem):
+        entrada = motor.por_num(mesa.faces, "12")
+        assert entrada is not None
+        aloc = motor.alocacao(mesa.mapa, mesa.leitura)
+        notas.append(motor.nota_de(mesa, dongle, entrada, {}, [], aloc).n)
+    assert notas[1] - notas[0] == 120, notas
+
+
+@pytest.mark.parametrize("como", SEM_SUPERSPEED)
+def test_so_o_wifi_usb3_numa_entrada_usb3_do_hub_e_superspeed_no_hub(como: str) -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: o predicado do motor."""
+    base = _mesa(leitura=mock.LEITURA_ANTES)
+    assert motor._superspeed_no_hub(base, {}, motor.alocacao(base.mapa, base.leitura))
+    mesa = _mesa_sem_superspeed(como, "antes")
+    assert not motor._superspeed_no_hub(mesa, {}, motor.alocacao(mesa.mapa, mesa.leitura))
+
+
+def test_o_censo_leva_a_velocidade_do_adaptador_ate_o_aparelho_do_motor() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: 5000M é USB 3, o que enumerou
+    abaixo é USB 2, e velocidade não lida é «não sei», nunca USB 3."""
+    achados = {
+        mbps: mapa_das_portas._aparelho_do_motor(
+            censo.Aparelho(no="1-4", nome_do_kernel="1-4", produto="Adaptador",
+                           velocidade_mbps=mbps, e_hub=False)).usb
+        for mbps in (5000.0, 10000.0, 480.0, 12.0, 0.0)
+    }
+    assert achados == {5000.0: 3, 10000.0: 3, 480.0: 2, 12.0: 2, 0.0: None}
+
+
+def test_a_pagina_viva_recebe_a_velocidade_do_adaptador() -> None:
+    """D-2811-O-WIFI-NO-HUB-SO-E-RUIDO-QUANDO-O-HUB-E-SUPERSPEED: o `usb` chega ao JavaScript."""
+    com = arranjo_desta_maquina._aparelho(
+        motor.Aparelho("wifi", "Wi-Fi", "Adaptador", "wifi", usb=2), "wifi")
+    sem = arranjo_desta_maquina._aparelho(
+        motor.Aparelho("wifi", "Wi-Fi", "Adaptador", "wifi"), "wifi")
+    assert com["usb"] == 2
+    assert "usb" not in sem
