@@ -36,6 +36,7 @@ nascimento do esquema (24/09/2026, ver `_o_que_o_controle_recebe`).
 """
 from __future__ import annotations
 
+import html
 import importlib
 import re
 import time
@@ -743,12 +744,15 @@ def cor_de_borda(tinta: str) -> str:
 
 def miolo_do_chip(jogador: int, nome: str, via: str,
                   conectado: bool = True) -> str:
-    """O texto do chip: `P1 • White • USB`, e cada pedaço só entra se existir."""
+    """O texto do chip: `P1 • White • USB`, e cada pedaço só entra se existir.
+
+    O nome é livre (quem usa o escreve) e o miolo vai à página pelo alvo `html`: sai escapado.
+    """
     if not conectado:
         return f"P{jogador}{PONTO}Desconectado"
     pedacos = [f"P{jogador}"]
     if nome:
-        pedacos.append(nome)
+        pedacos.append(html.escape(nome, quote=False))
     if via:
         pedacos.append(via)
     return PONTO.join(pedacos)
@@ -808,7 +812,7 @@ def chip_do_controle(jogador: int, nome: str, via: str, plastico: str,
                 "fica neutra.")
     else:
         dica = nome
-    titulo = f' title="{dica}"' if dica else ""
+    titulo = f' title="{html.escape(dica, quote=True)}"' if dica else ""
     return (f'<span class="{classe}"{titulo}>'
             f"{miolo_do_chip(jogador, nome, via, conectado)}</span>")
 
