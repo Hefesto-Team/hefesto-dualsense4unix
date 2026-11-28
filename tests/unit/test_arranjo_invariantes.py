@@ -406,14 +406,14 @@ def _o_que_o_gerador_escreve() -> str:
     """O ENSAIO como `pagina_do_mapa` a escreve, agora."""
     from hefesto_dualsense4unix.interface import pagina_do_mapa
 
-    return pagina_do_mapa.pagina()
+    return pagina_do_mapa.pagina_com_a_csp()
 
 
 def _o_que_o_produto_recebe() -> str:
     """A cópia do PRODUTO como o gerador a responde: sem as edições que esperam."""
     from hefesto_dualsense4unix.interface import pagina_do_mapa
 
-    return pagina_do_mapa.pagina(com_as_que_esperam=False)
+    return pagina_do_mapa.pagina_com_a_csp(com_as_que_esperam=False)
 
 
 def _edicoes() -> tuple[Any, ...]:
@@ -504,7 +504,10 @@ def test_toda_edicao_do_gerador_acha_o_seu_alvo_uma_vez() -> None:
                 f"tem de aparecer UMA.\n  motivo declarado: {edicao.porque}")
             texto = texto.replace(edicao.antes, edicao.depois, 1)
             vez.append(texto)
-        assert texto == casa, f"a {nome_da_casa} não é o que as edições escrevem"
+        from hefesto_dualsense4unix.interface import pagina_do_mapa
+
+        assert pagina_do_mapa.com_a_csp_da_pagina(texto) == casa, (
+            f"a {nome_da_casa} não é o que as edições escrevem")
         for numero, edicao in enumerate(lista, 1):
             if not edicao.depois:
                 assert edicao.antes not in casa, (
@@ -558,7 +561,7 @@ def test_a_regua_da_igualdade_sabe_recusar() -> None:
     for fora in range(len(inteiras)):
         pagina_do_mapa.EDICOES = inteiras[:fora] + inteiras[fora + 1:]
         try:
-            sem_uma = pagina_do_mapa.pagina(com_as_que_esperam=False)
+            sem_uma = pagina_do_mapa.pagina_com_a_csp(com_as_que_esperam=False)
         except SystemExit:
             continue
         finally:
@@ -573,7 +576,7 @@ def test_a_regua_da_igualdade_sabe_recusar() -> None:
             esperando[:fora] + esperando[fora + 1:]
         )
         try:
-            sem_uma = pagina_do_mapa.pagina()
+            sem_uma = pagina_do_mapa.pagina_com_a_csp()
         finally:
             pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO = esperando
         assert sem_uma != ensaio, (

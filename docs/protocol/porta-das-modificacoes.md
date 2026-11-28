@@ -838,7 +838,12 @@ sem abas, fica abaixo das opções:
 - A página roda num `iframe` com `sandbox="allow-scripts"` (origem opaca: sem acesso ao DOM, aos cookies nem ao
   armazenamento do Hefesto) e com a CSP `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';
   img-src data:; font-src data:; media-src data:; form-action 'none'; base-uri 'none'`: sem rede, sem `fetch` e sem
-  arquivo de fora. Script, estilo, imagem e fonte vão dentro do próprio HTML. A CSP não cobre a navegação, e a
+  arquivo de fora. Script, estilo, imagem e fonte vão dentro do próprio HTML. O `srcdoc` herda também a CSP do
+  documento de cima (`monta.csp_da_pagina`), e a que vale é a soma das duas: o `script-src-attr` de cima só deixa
+  passar, por hash, os manipuladores que a página da janela traz, então o atributo `on…` escrito no HTML da extensão
+  (`onclick=`, `onerror=`, `oninput=`) não roda. A página liga os eventos pelo script, com `addEventListener` ou
+  `elemento.onclick = …`, que rodam. O `media-src data:` cai por herança no papel (a de cima não o tem); a mídia do
+  `srcdoc` não foi medida e fica só dita. A CSP não cobre a navegação, e a
   janela (`decidir_a_politica` em `interface/janela.py`) só deixa qualquer quadro ir a `about:srcdoc`, a
   `about:blank` e aos arquivos da pasta das páginas, pelo caminho resolvido: `location`, `meta refresh`, âncora,
   formulário, `window.open` e outro `file://` não saem do lugar.
