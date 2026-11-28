@@ -188,6 +188,6 @@ def test_o_ensaio_e_o_que_os_geradores_escrevem(tmp_path: pathlib.Path) -> None:
         "`mockup/mapa-do-controle.html` não é o que `mapa.py` gera — rode "
         "`python3 src/hefesto_dualsense4unix/interface/mapa.py`")
     no_disco = onde.pagina("mapa-das-portas.html").read_text(encoding="utf-8")
-    assert pagina_do_mapa.pagina() == no_disco, (
+    assert pagina_do_mapa.pagina_com_a_csp() == no_disco, (
         "`mockup/mapa-das-portas.html` não é o que `pagina_do_mapa.py` gera — rode "
         "`python3 -m hefesto_dualsense4unix.interface.pagina_do_mapa`")
