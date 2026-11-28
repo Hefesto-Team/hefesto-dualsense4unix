@@ -110,3 +110,26 @@ def test_a_mesa_leva_o_nome_declarado_so_quando_ha() -> None:
         {"uniq": "aabbcc000011", "connected": True, "player": 1, "transport": "usb",
          "nome_declarado": "   "}]}
     assert "nome_declarado" not in mesa_viva.mesa_do_estado(em_branco, {})[0]
+
+
+@pytest.mark.parametrize("posicao,via", [(2, "bt"), (3, "usb"), (4, "bt")])
+def test_o_nome_dado_vale_no_radio_e_de_p2_a_p4(posicao: int, via: str) -> None:
+    entradas = [
+        {"uniq": f"aabbcc00001{n}", "connected": True, "player": n, "player_slot": n,
+         "transport": "usb" if n % 2 else "bt",
+         **({"nome_declarado": NOME} if n == posicao else {})}
+        for n in range(1, 5)
+    ]
+    estado = {"active_profile": "x", "connected": True, "controllers": entradas}
+    mesa = mesa_viva.mesa_do_estado(estado, {})
+    ctx = Contexto(state=estado, mesa=mesa, conectados=entradas, estados={})
+
+    chip, _ = a03._cabecalho_vivo(ctx, entradas[posicao - 1])
+    fita = _le(monta.fita(ativo=f"p{posicao}", mesa=mesa))
+
+    lido = _le(chip)
+    rotulo = {"usb": "USB", "bt": "BT"}[via]
+    assert lido.tags == ["span", "span", "span"], chip
+    assert " ".join(lido.texto.split()) == f"P{posicao} • {NOME} • {rotulo}"
+    assert "tv" not in fita.tags
+    assert f"P{posicao} • {NOME} • {rotulo}" in " ".join(fita.texto.split())
