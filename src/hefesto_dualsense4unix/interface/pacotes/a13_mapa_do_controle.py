@@ -144,6 +144,28 @@ CODIGO_DA_TECLA: dict[str, str] = {
     "NumpadDecimal": "KEY_KPDOT", "NumpadAdd": "KEY_KPPLUS", "NumpadSubtract": "KEY_KPMINUS",
     "NumpadMultiply": "KEY_KPASTERISK", "NumpadDivide": "KEY_KPSLASH",
     **{f"Numpad{n}": f"KEY_KP{n}" for n in range(10)},
+    **{f"Key{c}": f"KEY_{c}" for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"},
+    **{f"Digit{n}": f"KEY_{n}" for n in range(10)},
+    **{f"F{n}": f"KEY_F{n}" for n in range(1, 25)},
+    "Pause": "KEY_PAUSE", "ScrollLock": "KEY_SCROLLLOCK", "NumLock": "KEY_NUMLOCK",
+    "ContextMenu": "KEY_COMPOSE", "IntlBackslash": "KEY_102ND", "IntlRo": "KEY_RO",
+    "IntlYen": "KEY_YEN", "KanaMode": "KEY_KATAKANAHIRAGANA", "Lang1": "KEY_HANGEUL",
+    "Lang2": "KEY_HANJA", "Lang3": "KEY_KATAKANA", "Lang4": "KEY_HIRAGANA",
+    "Convert": "KEY_HENKAN", "NonConvert": "KEY_MUHENKAN", "NumpadComma": "KEY_KPCOMMA",
+    "NumpadEqual": "KEY_KPEQUAL", "NumpadParenLeft": "KEY_KPLEFTPAREN",
+    "NumpadParenRight": "KEY_KPRIGHTPAREN", "MediaPlayPause": "KEY_PLAYPAUSE",
+    "MediaStop": "KEY_STOPCD", "MediaTrackNext": "KEY_NEXTSONG",
+    "MediaTrackPrevious": "KEY_PREVIOUSSONG", "AudioVolumeUp": "KEY_VOLUMEUP",
+    "AudioVolumeDown": "KEY_VOLUMEDOWN", "AudioVolumeMute": "KEY_MUTE",
+    "VolumeUp": "KEY_VOLUMEUP", "VolumeDown": "KEY_VOLUMEDOWN", "VolumeMute": "KEY_MUTE",
+    "Eject": "KEY_EJECTCD", "BrowserBack": "KEY_BACK", "BrowserForward": "KEY_FORWARD",
+    "BrowserRefresh": "KEY_REFRESH", "BrowserSearch": "KEY_SEARCH",
+    "BrowserFavorites": "KEY_BOOKMARKS", "BrowserHome": "KEY_HOMEPAGE",
+    "LaunchMail": "KEY_MAIL", "LaunchApp1": "KEY_COMPUTER", "LaunchApp2": "KEY_CALC",
+    "BrightnessUp": "KEY_BRIGHTNESSUP", "BrightnessDown": "KEY_BRIGHTNESSDOWN",
+    "Help": "KEY_HELP", "Again": "KEY_AGAIN", "Props": "KEY_PROPS", "Undo": "KEY_UNDO",
+    "Copy": "KEY_COPY", "Cut": "KEY_CUT", "Paste": "KEY_PASTE", "Find": "KEY_FIND",
+    "Open": "KEY_OPEN",
 }
 
 SEQUENCIA = "sequencia"
@@ -838,18 +860,13 @@ def _grava_na_edicao(ctx: Contexto, tipo: str, valor: str) -> None:
 def _tecla_do_navegador(tecla: str) -> str:
     """A tecla como o motor a conhece: o `KeyboardEvent.code` cru vira o `KEY_*` dele.
 
-    A página manda `KEY_*` para o que sabe nomear e o `code` cru para o resto; a combinação
-    chega com os modificadores na frente. O que não tem nome fica como veio, e a recusa o diz.
+    A página manda `KEY_*` para o que `CODIGO_DA_TECLA` nomeia e o `code` cru para o resto; a
+    combinação chega com os modificadores na frente. O que não tem nome fica como veio, e a
+    recusa o diz.
     """
     def uma(parte: str) -> str:
         if parte.startswith("KEY_"):
             return parte
-        if len(parte) == 4 and parte.startswith("Key") and parte[3].isalpha():
-            return "KEY_" + parte[3].upper()
-        if len(parte) == 6 and parte.startswith("Digit") and parte[5].isdigit():
-            return "KEY_" + parte[5]
-        if parte[:1] == "F" and parte[1:].isdigit() and 1 <= int(parte[1:]) <= 12:
-            return "KEY_" + parte
         return CODIGO_DA_TECLA.get(parte, parte)
 
     return "+".join(uma(p) for p in tecla.split("+"))
