@@ -199,6 +199,12 @@ ROTEIRO_DO_SELO = (
 )
 
 
+def padrao_da_pasta(pasta: pathlib.Path) -> list[str]:
+    """A lista de permissão dos roteiros do quadro de cima: só os documentos da ``pasta`` das
+    páginas, no endereço que a janela carrega (``file://`` codificado, com ``*`` no fim)."""
+    return [pasta.as_uri().rstrip("/") + "/*"]
+
+
 def roteiro_do_selo(canal: str, selo: str) -> str:
     """O script do quadro de cima que põe o ``selo`` na frente de toda mensagem do ``canal``.
 
@@ -675,8 +681,10 @@ class PonteDaTela:
         esperar_a_pintura: bool = False,
         tema_de_cores: str | None = TEMA_LIGADO,
         meu_css: str | None = None,
+        pasta: pathlib.Path | None = None,
     ) -> None:
         self.canal = canal
+        self._so_na_pasta = padrao_da_pasta(pasta) if pasta is not None else None
         self._ao_receber = ao_receber
         self._ao_recusar = ao_recusar
         self.recusas: list[tuple[str, str]] = []
@@ -691,7 +699,7 @@ class PonteDaTela:
                 roteiro_do_selo(canal, self.selo),
                 WebKit2.UserContentInjectedFrames.TOP_FRAME,
                 WebKit2.UserScriptInjectionTime.START,
-                None,
+                self._so_na_pasta,
                 None,
             )
         )
@@ -707,7 +715,7 @@ class PonteDaTela:
                     ROTEIRO_DA_ESPERA,
                     WebKit2.UserContentInjectedFrames.TOP_FRAME,
                     WebKit2.UserScriptInjectionTime.START,
-                    None,
+                    self._so_na_pasta,
                     None,
                 )
             )
@@ -856,6 +864,7 @@ class JanelaDaAba:
         self.ponte = PonteDaTela(
             canal=canal, ao_receber=ao_receber, ao_recusar=ao_recusar, folha=folha,
             esperar_a_pintura=esperar_a_pintura, tema_de_cores=tema_de_cores,
+            pasta=arquivo.parent,
         )
         self.view = self.ponte.view
         _area.receber(por_na_area_de_transferencia)

@@ -803,11 +803,15 @@ _EMPILHADAS = ("jogos", "por_botao")
 DEGRAU_EM_JS = ("const f=Math.min(1,Math.max(0,(v-Number(this.min))/(Number(this.max)"
                 "-Number(this.min))));const k=f<=0?0:Math.min(n,Math.max(1,"
                 "Math.ceil(Number((f*n).toFixed(6)))));")
-_NUMERO_AO_ARRASTAR = _a(
+_NUMERO_AO_ARRASTAR_CRU = (
     "const b=this.nextElementSibling,v=Number(this.value),n=Number(b.dataset.degraus||0);"
     "if(v===0&&b.dataset.zero){b.textContent=b.dataset.zero}else if(n>0){" + DEGRAU_EM_JS
     + "b.textContent=k+'/'+n}else{b.textContent=this.value+(b.dataset.unidade?"
     "' '+b.dataset.unidade:'')}")
+_NUMERO_AO_ARRASTAR = _a(_NUMERO_AO_ARRASTAR_CRU)
+NUMERO_DO_LIVRE = ("this.parentNode.style.setProperty('--v',this.value);"
+                   "this.nextElementSibling.textContent=this.value")
+MANIPULADORES_DA_PINTURA = (_NUMERO_AO_ARRASTAR_CRU, NUMERO_DO_LIVRE)
 
 
 def degrau_da_faixa(valor: Any, minimo: float, maximo: float, degraus: int) -> int:
@@ -1600,15 +1604,18 @@ _DENTRO_DA_PAGINA = """(function(){
     });
   }});
 })();"""
+BASE_DA_PAGINA = '<base href="about:srcdoc">'
 _BASE_DA_PAGINA = ("html,body{margin:0;background:transparent;color:var(--fg,#f8f8f2);"
                    "font:12px/1.45 system-ui,sans-serif}")
 
 
 def documento_da_pagina(html: str) -> str:
-    """O documento que vai no ``srcdoc``: a CSP sem rede, o ``window.hefesto.enviar`` (a ponte
-    por ``postMessage`` até a extensão), o vestir das cores da casa e, depois, o HTML da
-    extensão, sem o ``doctype`` do arquivo."""
+    """O documento que vai no ``srcdoc``: a base neutra (``document.baseURI`` diz ``about:srcdoc``,
+    nunca o caminho da página de cima; vem antes da CSP, que fecha o ``<base>`` da extensão), a CSP
+    sem rede, o ``window.hefesto.enviar`` (a ponte por ``postMessage`` até a extensão), o vestir
+    das cores da casa e, depois, o HTML da extensão, sem o ``doctype`` do arquivo."""
     return ('<!doctype html><meta charset="utf-8">'
+            f"{BASE_DA_PAGINA}"
             f'<meta http-equiv="Content-Security-Policy" content="{CSP_DA_PAGINA}">'
             f"<style>{_BASE_DA_PAGINA}</style>"
             f"<script>{_DENTRO_DA_PAGINA % {'prazo': PRAZO_DA_PAGINA_MS}}</script>"
@@ -3010,7 +3017,7 @@ def faixa_do_livre_html(o: OpcaoDaJanela, vivo: LivreAoVivo, gestao: Gestao | No
     return f'''<div class="mj-faixa" data-livre="{_a(o.id)}">
       <div class="mj-faixa-topo"><span class="pc-sub">{_e(o.rotulo)}</span></div>
       <div class="mj-livre-rastro" id="mod-livre-rastro">{rastro_html(vivo)}</div>
-      <div {trilho} style="--v:{v}"><input type="range" min="0" max="100" step="1" value="{v}" data-hef-vivo="{GESTO_DO_LIVRE}" data-gesto="{GESTO_DE_SOLTAR}" data-v="{_a(o.mod)}:{_a(o.id)}" aria-label="{_a(o.rotulo)}" oninput="this.parentNode.style.setProperty('--v',this.value);this.nextElementSibling.textContent=this.value"><output>{v}</output></div>
+      <div {trilho} style="--v:{v}"><input type="range" min="0" max="100" step="1" value="{v}" data-hef-vivo="{GESTO_DO_LIVRE}" data-gesto="{GESTO_DE_SOLTAR}" data-v="{_a(o.mod)}:{_a(o.id)}" aria-label="{_a(o.rotulo)}" oninput="{NUMERO_DO_LIVRE}"><output>{v}</output></div>
       <div class="mj-faixa-pe" id="{PEDACO}livre-pe">{modos_do_livre_html(o)}
         <button class="{gravar[0]}" data-gesto="{GESTO_DE_GRAVAR}" data-v="{_a(o.mod)}:{_a(o.id)}" aria-pressed="{gravar[1]}" data-dica="{DICA_DO_GRAVAR}"><i></i>Gravar</button>
         <span class="mj-alvos" id="mod-livre-alvos">{alvos_do_livre_html(gestao)}</span>
