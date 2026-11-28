@@ -165,7 +165,13 @@ CODIGO_DA_TECLA: dict[str, str] = {
     "BrightnessUp": "KEY_BRIGHTNESSUP", "BrightnessDown": "KEY_BRIGHTNESSDOWN",
     "Help": "KEY_HELP", "Again": "KEY_AGAIN", "Props": "KEY_PROPS", "Undo": "KEY_UNDO",
     "Copy": "KEY_COPY", "Cut": "KEY_CUT", "Paste": "KEY_PASTE", "Find": "KEY_FIND",
-    "Open": "KEY_OPEN",
+    "Open": "KEY_OPEN", "Escape": "KEY_ESC", "Lang5": "KEY_ZENKAKUHANKAKU",
+    "BrowserStop": "KEY_STOP", "MediaPlay": "KEY_PLAY", "MediaPause": "KEY_PAUSECD",
+    "MediaRecord": "KEY_RECORD", "MediaFastForward": "KEY_FASTFORWARD",
+    "MediaRewind": "KEY_REWIND", "MediaSelect": "KEY_CONFIG", "LaunchMediaPlayer": "KEY_CONFIG",
+    "MailReply": "KEY_REPLY", "MailForward": "KEY_FORWARDMAIL", "MailSend": "KEY_SEND",
+    "ShowAllWindows": "KEY_SCALE", "MicrophoneMuteToggle": "KEY_MICMUTE",
+    "DisplayToggleIntExt": "KEY_SWITCHVIDEOMODE", "KeyboardBacklightToggle": "KEY_KBDILLUMTOGGLE",
 }
 
 SEQUENCIA = "sequencia"
