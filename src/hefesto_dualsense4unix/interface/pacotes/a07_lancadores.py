@@ -2066,11 +2066,16 @@ def abrir_a_configuracao_do_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -
 
 
 def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
-    """Roda o comando de configuração da extensão, solto da interface, e diz o que abriu."""
+    """Roda o comando de configuração da extensão, solto da interface, e diz o que abriu.
+
+    Só roda o comando que já teve o «sim» (o alcance «Abrir fora da caixa» aceito no ligar): a
+    extensão instalada e nunca aceita, ou cujo comando mudou desde o «sim», recusa sem abrir nada.
+    """
     import os
     import subprocess
 
-    from hefesto_dualsense4unix.mods.manifesto import configuracao_do_lancador
+    from hefesto_dualsense4unix.mods.instalador import aceitos_de
+    from hefesto_dualsense4unix.mods.manifesto import PREFIXO_DO_COMANDO, configuracao_do_lancador
     from hefesto_dualsense4unix.mods.supervisor import _resolver_o_comando
 
     item = _a_instalada(mod_id)
@@ -2079,6 +2084,9 @@ def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
                if item.manifesto is not None and "lancador" in item.manifesto.tipos else ())
     if not comando:
         raise RuntimeError(f"{nome} não declara uma configuração para abrir. Nada foi aberto.")
+    if PREFIXO_DO_COMANDO + " ".join(comando) not in aceitos_de(item.entrada):
+        raise RuntimeError(
+            f"{nome} ainda não teve o «sim» para abrir a configuração. Nada foi aberto.")
     codigo = _lugares().codigo / mod_id
     resolvido = _resolver_o_comando(codigo, list(comando))
     if resolvido is None:
