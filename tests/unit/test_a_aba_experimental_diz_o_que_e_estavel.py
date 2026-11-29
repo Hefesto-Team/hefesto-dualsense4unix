@@ -42,7 +42,7 @@ def test_a_secao_diz_o_que_e_estavel_e_o_que_ainda_pode_mudar() -> None:
     secao = _sem_quebra(_secao_9())
     assert "são de uso diário e estáveis" in secao
     assert "ainda pode mudar" in secao
-    assert "sai da Experimental o que tem régua no tempo e prova nos quatro controles" in secao
+    assert "sai da Experimental o que já foi medido ao longo do tempo e provado nos quatro" in secao
 
 
 def test_a_secao_cita_a_versao_da_porta_e_o_contrato_que_existem() -> None:
