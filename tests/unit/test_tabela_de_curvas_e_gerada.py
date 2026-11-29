@@ -28,7 +28,7 @@ os sete verdes.
 O PORTÃO NASCE ANTES DO DADO, E ISSO É O DESENHO
 -------------------------------------------------
 Não existe curva própria nenhuma no repositório: quem as vai medir é a CR-04,
-com a mão da mantenedora no gatilho. Com o catálogo vazio a função devolve
+com a mão de quem mede no gatilho. Com o catálogo vazio a função devolve
 `_(nenhum ainda)_`, que é a linha que o documento já tinha — então o
 portão entra verde. Criado DEPOIS do dado ele nasceria vermelho e seria
 desligado na mesma semana; criado antes, ele já está de pé no dia em que a

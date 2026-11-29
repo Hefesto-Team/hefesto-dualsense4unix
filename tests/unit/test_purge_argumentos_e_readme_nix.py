@@ -1,4 +1,4 @@
-"""Duas bordas do que o projeto entrega a quem não é a mantenedora."""
+"""Duas bordas do que o projeto entrega a quem não mantém o projeto."""
 from __future__ import annotations
 
 import os

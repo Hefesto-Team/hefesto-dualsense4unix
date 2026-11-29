@@ -19,7 +19,7 @@ from hefesto_dualsense4unix.profiles.curva_propria import (
 CURVA_COMPLETA = {
     "nome": "Pesado",
     "curva": [2, 30, 200, 0, 0, 0, 0],
-    "medido_por": "mantenedora",
+    "medido_por": "medição de teste",
     "medido_em": "2026-07-31",
     "controle": "DualSense CFI-ZCT1W, cabo USB-C",
     "nota": (
@@ -231,7 +231,7 @@ class TestATabelaEGeradaDoDado:
             curvas=[CurvaPropria(**CURVA_COMPLETA)]  # type: ignore[arg-type]
         )
         tabela = gerar_tabela_markdown(catalogo)
-        assert "mantenedora" in tabela
+        assert "medição de teste" in tabela
         assert "2026-07-31" in tabela
         assert "DualSense CFI-ZCT1W" in tabela
         assert "sintético" in tabela

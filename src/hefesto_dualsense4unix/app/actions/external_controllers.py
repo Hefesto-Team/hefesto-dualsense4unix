@@ -6,7 +6,7 @@ do IPC ``controller.list {external: true}`` (8BIT-01): cada entrada tem
 ``name, vid, pid, bus, uniq, driver, evdev_path, hidraw, identity,
 player_slot`` e, opcionalmente, ``holders``.
 
-Regra de ouro desta frente (escopo ditado pela mantenedora): "só uma aba pra
+Regra de ouro desta frente (escopo de produto): "só uma aba pra
 ver como os controles aparecem, não uma super central". Aqui NÃO se controla
 nada — só se traduz a identidade crua para linguagem de gente e se avisa a
 armadilha conhecida (o Nintendo/8BitDo por Bluetooth morre — é o driver

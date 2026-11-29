@@ -1,7 +1,7 @@
 """A cura da fonte padrão não pode eleger uma entrada sem porta usável.
 
 FONTE-PADRÃO-01, segunda metade — medida em 30/07/2026 num `uninstall` +
-`install` limpos na máquina da mantenedora, com o DualSense no cabo.
+`install` limpos numa máquina de teste, com o DualSense no cabo.
 
 O `_source_porta_ativa_indisponivel` já existia no `doctor.sh`, com a medição
 escrita ao lado dele, e **ninguém o chamava**. O `_melhor_source_de_captura`

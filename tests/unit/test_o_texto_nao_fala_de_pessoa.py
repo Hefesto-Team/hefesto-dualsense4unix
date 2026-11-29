@@ -209,13 +209,14 @@ _RITUAL = "ritual Aur" + "ora self-heal"
         "toolchain Aur" + "ora do kernel",
     ],
 )
-def test_a_classe_de_quem_mantem_morde_no_adr_e_so_la(portao, tmp_path, linha):
+def test_a_classe_de_quem_mantem_morde_na_raiz_inteira(portao, tmp_path, linha):
     assert portao.quem_mantem_na_linha(linha)
-    raiz = _repo(
-        tmp_path, {"docs/adr/099-x.md": f"{linha}\n", "docs/usage/x.md": f"{linha}\n"})
+    pastas = ("docs/adr/099-x.md", "docs/usage/x.md", "src/x.py", "tests/unit/test_x.py",
+              "assets/x/README.md", ".github/workflows/x.yml", "scripts/x.py")
+    raiz = _repo(tmp_path, {rel: f"{linha}\n" for rel in pastas})
     achadas = portao.varrer(raiz)
-    assert [(o.rel, o.linha, o.classe) for o in achadas] == [
-        ("docs/adr/099-x.md", 1, "quem_mantem")]
+    assert sorted((o.rel, o.linha, o.classe) for o in achadas) == sorted(
+        (rel, 1, "quem_mantem") for rel in pastas)
 
 
 def test_a_aurora_do_efeito_de_luz_nao_e_a_classe(portao):
@@ -223,7 +224,11 @@ def test_a_aurora_do_efeito_de_luz_nao_e_a_classe(portao):
     assert not portao.quem_mantem_na_linha("os mantenedores da comunidade")
 
 
-def test_os_adrs_do_repositorio_estao_no_piso_da_classe(portao):
-    adrs = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "docs" / "adr").glob("*.md"))
-    assert adrs
-    assert [o for o in portao.varrer(RAIZ, adrs) if o.classe == "quem_mantem"] == []
+def test_o_repositorio_inteiro_esta_no_piso_da_classe(portao):
+    achadas = [o for o in portao.varrer(RAIZ) if o.classe == "quem_mantem"]
+    assert achadas == [], "\n".join(f"{o.rel}:{o.linha}: {o.trecho}" for o in achadas)
+
+
+def test_uma_linha_plantada_em_src_reprova_o_portao(portao, tmp_path):
+    raiz = _repo(tmp_path, {"src/hefesto/x.py": f'"""o ajuste da {_MANTEM} no gatilho."""\n'})
+    assert [(o.rel, o.classe) for o in portao.varrer(raiz)] == [("src/hefesto/x.py", "quem_mantem")]

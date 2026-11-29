@@ -10,7 +10,7 @@ Cobre as três peças da cura da "morte do 8BitDo" (estudo 2026-07-18
 2. `ExternalLedSync.tick()`: escreve LED SÓ em mudança (cache por-valor),
    com rate-limit por dispositivo e telemetria `external_led_written`.
 3. Fiação do lifecycle: com backend fake (identity_registry None) NADA é
-   fiado — hermeticidade (a suíte roda na máquina da mantenedora com um
+   fiado — hermeticidade (a suíte roda numa máquina de teste com um
    8BitDo REAL plugado).
 
 GYRO-02 (2026-07-19): `ExternalImuEnabler` (enable-IMU do Nintendo Pro REAL,

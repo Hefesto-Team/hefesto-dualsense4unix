@@ -314,7 +314,7 @@ Todos os `patch/*.patch` estão em formato `git format-patch` (caminho
 `a/drivers/hid/hid-nintendo.c`, `git am` direto) para submissão a
 `linux-input@vger.kernel.org` (cc Daniel J. Ogorchock). O Signed-off-by é o
 placeholder anônimo do projeto; a submissão real exige trocar o SoB por nome
-real de pessoa (DCO) — decisão da mantenedora, fora do repo. Recomendação:
+real de pessoa (DCO) — decisão de projeto, fora do repo. Recomendação:
 quebrar em série de 3 ([B] correção, [A] retry opt-in, [C] params).
 
 O `0003-*.patch` tem o melhor caso upstream dos três, porque o padding é
