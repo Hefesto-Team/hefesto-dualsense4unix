@@ -3998,12 +3998,13 @@ for i in itens:
 check_proton_pin() {
     local py="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/proton_pin.py"
     local conf="${ROOT_DIR}/assets/proton-pin.conf"
-    if [[ ! -f "${py}" || ! -f "${conf}" ]] || ! command -v python3 >/dev/null 2>&1; then
+    local pyp; pyp="$(_python_do_produto)"
+    if [[ ! -f "${py}" || ! -f "${conf}" || -z "${pyp}" ]]; then
         info "proton_pin.py/proton-pin.conf ausentes ou sem python3 — pulo o check do Proton pinado"
         return
     fi
     local envenenada
-    envenenada="$(HEFESTO_PP="${py}" python3 - <<'PY' 2>/dev/null
+    envenenada="$(HEFESTO_PP="${py}" "${pyp}" - <<'PY' 2>/dev/null
 import os
 import sys
 from pathlib import Path
@@ -4030,7 +4031,7 @@ PY
         return
     fi
     local resumo
-    resumo="$(python3 "${py}" --report 2>/dev/null | python3 -c '
+    resumo="$("${pyp}" "${py}" --report 2>/dev/null | "${pyp}" -c '
 import json
 import sys
 
@@ -4044,12 +4045,13 @@ print("off=" + str(len(off)))
 print("offids=" + " ".join(str(a) for a in off))
 leaky = d.get("games_leaky_proton") or []
 print("leaky=" + " ".join(f"{a}:{t}" for a, t in leaky))
+print("naoconf=" + str(d.get("pino_nao_conferido") or ""))
 ' 2>/dev/null)"
     if [[ -z "${resumo}" ]]; then
-        warn "relatório do Proton pinado indisponível — rode: python3 ${py} --report"
+        warn "relatório do Proton pinado indisponível — rode: ${pyp} ${py} --report"
         return
     fi
-    local nome present manifest glob off offids leaky
+    local nome present manifest glob off offids leaky naoconf
     nome="$(sed -n 's/^name=//p' <<<"${resumo}")"
     present="$(sed -n 's/^present=//p' <<<"${resumo}")"
     manifest="$(sed -n 's/^manifest=//p' <<<"${resumo}")"
@@ -4057,10 +4059,14 @@ print("leaky=" + " ".join(f"{a}:{t}" for a, t in leaky))
     off="$(sed -n 's/^off=//p' <<<"${resumo}")"
     offids="$(sed -n 's/^offids=//p' <<<"${resumo}")"
     leaky="$(sed -n 's/^leaky=//p' <<<"${resumo}")"
+    naoconf="$(sed -n 's/^naoconf=//p' <<<"${resumo}")"
+    if [[ -n "${naoconf}" ]]; then
+        warn "Proton pinado: não consegui conferir as versões do Proton instaladas (${naoconf}) — o nome abaixo pode ser o do proton-pin.conf, e não o que está em uso; rode: ${pyp} ${py} --report"
+    fi
 
     local detalhe
     detalhe="$(HEFESTO_PP="${py}" HEFESTO_CONF="${conf}" HEFESTO_OFF="${offids}" \
-        python3 - <<'PY' 2>/dev/null
+        "${pyp}" - <<'PY' 2>/dev/null
 import json
 import os
 import sys
@@ -4162,7 +4168,7 @@ PY
     elif [[ "${present}" == "1" && "${manifesto}" == "corrompido" ]]; then
         warn "Proton pinado presente (${nome}) e o manifesto do hefesto está ilegível — o instalador trata isso como 'sem manifesto' e MANTÉM o diretório, então rodá-lo de novo não muda nada. Para refazer verificado, tire ${raiz_do_pin:-o diretório dele} do caminho e $(conselho_de_instalacao)"
     elif [[ "${present}" == "1" ]]; then
-        warn "Proton pinado presente (${nome}) mas não consegui ler o manifesto do hefesto — rode: python3 ${py} --report"
+        warn "Proton pinado presente (${nome}) mas não consegui ler o manifesto do hefesto — rode: ${pyp} ${py} --report"
     else
         warn "Proton pinado AUSENTE (${nome}) — $(conselho_de_instalacao)$(so_no_checkout "(baixa, verifica o SHA256 e extrai por default)")"
     fi
@@ -4170,9 +4176,9 @@ PY
         pass "todos os jogos travados no Proton pinado (default global + por jogo)"
     else
         [[ "${glob}" != "1" ]] && warn "default global da Steam NÃO aponta pro Proton pinado — $(_gesto_da_trava_do_pino "${present}"); ou, para refazer tudo, $(conselho_de_instalacao)"
-        [[ -n "${nomeados}" ]] && info "fora do Proton pinado por exceção que você nomeou em ${arquivo_nomeados:-jogos_fora_do_pino.txt}: ${nomeados} — o install, o vigia da Steam e o botão não tocam nestes; para devolver um: python3 ${py} --de-volta-ao-pino APPID"
+        [[ -n "${nomeados}" ]] && info "fora do Proton pinado por exceção que você nomeou em ${arquivo_nomeados:-jogos_fora_do_pino.txt}: ${nomeados} — o install, o vigia da Steam e o botão não tocam nestes; para devolver um: ${pyp} ${py} --de-volta-ao-pino APPID"
         [[ -n "${nativos}" ]] && info "rodando por uma ferramenta que não é Proton, a escolha de rodar nativo, que o produto não troca: ${nativos} — o pino existe por causa do Wine, e estes não passam por ele"
-        [[ -n "${fora}" ]] && warn "jogo(s) fora do Proton pinado, em outro Proton: ${fora} — a ordem de 17/09/2026 é todo jogo que roda por Proton no pino, e um upgrade de Proton pode trazer de volta o controle duplicado neles; $(_gesto_da_trava_do_pino "${present}"). Para deixar um de fora: python3 ${py} --fora-do-pino APPID"
+        [[ -n "${fora}" ]] && warn "jogo(s) fora do Proton pinado, em outro Proton: ${fora} — a ordem de 17/09/2026 é todo jogo que roda por Proton no pino, e um upgrade de Proton pode trazer de volta o controle duplicado neles; $(_gesto_da_trava_do_pino "${present}"). Para deixar um de fora: ${pyp} ${py} --fora-do-pino APPID"
         if [[ "${off:-0}" -gt 0 && -z "${nomeados}" && -z "${nativos}" && -z "${fora}" ]]; then
             warn "${off} jogo(s) fora do Proton pinado — um upgrade de Proton pode reintroduzir o controle duplicado nesses jogos; $(_gesto_da_trava_do_pino "${present}")"
         fi
