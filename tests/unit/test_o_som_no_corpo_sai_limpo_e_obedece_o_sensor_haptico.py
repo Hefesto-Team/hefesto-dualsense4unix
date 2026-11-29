@@ -40,7 +40,11 @@ from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
 
 P = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(1, 5))
 BARRAS = (100, 75, 38, 0)
-_XBOX = tv.EstadoDoCanal(modo=tv.MODO_XBOX, ha_jogo=True)
+MESAS = {
+    "xbox": (tv.MODO_XBOX,) * 4,
+    "dualsense": (tv.MODO_DUALSENSE,) * 4,
+    "misturada": (tv.MODO_DUALSENSE, tv.MODO_XBOX, tv.MODO_XBOX, tv.MODO_DUALSENSE),
+}
 QUADROS_DO_TIQUE = fh.TAXA // ep.TIQUES_DO_TATO_POR_S
 SEGUNDOS = 2.0
 TETO_NO_TOPO = fh.FRACAO_DO_SUSTO * 1.0
@@ -73,10 +77,12 @@ class _Via:
 
 
 def _tocar(
-    monkeypatch: pytest.MonkeyPatch, pcm: bytes, barras: tuple[int, ...]
+    monkeypatch: pytest.MonkeyPatch, pcm: bytes, barras: tuple[int, ...],
+    modos: tuple[str, ...] = MESAS["xbox"],
 ) -> dict[str, np.ndarray]:
     """O bloco de quatro canais que cada tocador escreve no nó, em ``float64``."""
     barra_de = dict(zip(P, barras, strict=True))
+    estado_de = {u: tv.EstadoDoCanal(modo=m, ha_jogo=True) for u, m in zip(P, modos, strict=True)}
     monkeypatch.setattr(GANHO, "pct", lambda uniq: barra_de.get(uniq, 0))
     monkeypatch.setattr(GANHO, "_teto_de", lambda _uniq: None)
     via = _Via()
@@ -90,7 +96,7 @@ def _tocar(
     pendente = 0
     for de in range(0, len(pcm), largura):
         passo.alimentar_o_corpo(pcm[de:de + largura])
-        passo._levar_o_corpo(passo.receita_vigente, P, lambda _u: _XBOX)
+        passo._levar_o_corpo(passo.receita_vigente, P, estado_de.get)
         pendente += QUADROS_DO_TIQUE
         while pendente >= ep.QUADROS_POR_BLOCO:
             pendente -= ep.QUADROS_POR_BLOCO
@@ -124,17 +130,18 @@ def _picos(saidas: dict[str, np.ndarray]) -> dict[str, tuple[float, float]]:
     }
 
 
+@pytest.mark.parametrize("mesa", sorted(MESAS))
 @pytest.mark.parametrize("giro", range(4))
 @pytest.mark.parametrize("dbfs", [0.0, -6.0])
 def test_o_pico_cai_junto_com_a_barra_no_cabo_e_no_radio(
-        giro: int, dbfs: float, monkeypatch: pytest.MonkeyPatch) -> None:
+        giro: int, dbfs: float, mesa: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """D-2911-O-SOM-NO-CORPO-SEGUE-A-BARRA-INTEIRA: o pico do corpo é 70% no 100 e cai com a barra.
 
-    Cada controle numa barra (100, 75, 38, 0), girando entre P1 e P4; o mesmo pico no cabo e no
-    rádio, e o 0 cala.
+    Cada controle numa barra (100, 75, 38, 0), girando entre P1 e P4, no modo Xbox, no DualSense
+    e na mesa misturada; o mesmo pico no cabo e no rádio, e o 0 cala.
     """
     barras = BARRAS[giro:] + BARRAS[:giro]
-    picos = _picos(_tocar(monkeypatch, _pcm_do_jogo(dbfs, "seno"), barras))
+    picos = _picos(_tocar(monkeypatch, _pcm_do_jogo(dbfs, "seno"), barras, MESAS[mesa]))
     for uniq, barra in zip(P, barras, strict=True):
         esperado = TETO_NO_TOPO * barra / 100
         cabo, radio = picos[uniq]
@@ -166,7 +173,8 @@ def test_o_grave_do_jogo_passa_limpo_em_toda_barra(
         dbfs: float, monkeypatch: pytest.MonkeyPatch) -> None:
     """D-2911-O-SOM-NO-CORPO-SEGUE-A-BARRA-INTEIRA: o grave do jogo chega como o jogo mandou.
 
-    Sem teto, sem cauda e na escala da barra: o que sai no cabo é o grave filtrado vezes o fator.
+    Sem teto, sem cauda e na escala da barra: o que sai no cabo e no rádio é o grave filtrado vezes
+    o fator.
     """
     pcm = _pcm_do_jogo(dbfs, "fala")
     referência = np.asarray(fh.FiltroDoCorpo().processar(pcm), dtype=np.float64)
@@ -178,6 +186,8 @@ def test_o_grave_do_jogo_passa_limpo_em_toda_barra(
         fator = barra / 100 * HAPTICA_FATOR_MAX
         assert float(np.abs(cabo).max()) == pytest.approx(
             float(np.abs(ref).max()) * fator, rel=0.03), (uniq, barra)
+        radio = float(np.abs(_no_radio(saidas[uniq], uniq)).max()) / 127
+        assert radio == pytest.approx(float(np.abs(ref).max()) * fator, abs=0.02), (uniq, barra)
 
 
 def test_o_teto_do_corpo_e_o_mesmo_em_toda_barra() -> None:
