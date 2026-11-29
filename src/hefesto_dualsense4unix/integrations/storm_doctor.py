@@ -216,10 +216,17 @@ PACOTE_POR_FORMATO: dict[str, dict[str, str]] = {
         FORMATO_FEDORA: "opus",
         FORMATO_ARCH: "opus",
     },
+    "bubblewrap": dict.fromkeys((FORMATO_DEBIAN, FORMATO_FEDORA, FORMATO_ARCH), "bubblewrap"),
+    "passt": dict.fromkeys((FORMATO_DEBIAN, FORMATO_FEDORA, FORMATO_ARCH), "passt"),
+    "xdg-dbus-proxy": dict.fromkeys(
+        (FORMATO_DEBIAN, FORMATO_FEDORA, FORMATO_ARCH), "xdg-dbus-proxy"),
 }
 
 NOME_DA_DEPENDENCIA: dict[str, str] = {
     "opus": "a libopus",
+    "bubblewrap": "a caixa das extensões (o bwrap)",
+    "passt": "a rede da caixa (o pasta)",
+    "xdg-dbus-proxy": "o filtro do D-Bus da caixa",
 }
 
 GESTO_DE_INSTALAR: dict[str, str] = {
