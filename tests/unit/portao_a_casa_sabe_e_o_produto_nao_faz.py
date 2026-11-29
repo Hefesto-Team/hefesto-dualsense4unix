@@ -57,8 +57,8 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/disable_steam_input.sh",
         "integrations/steam_input_ponte.py",
         "roda como `python3 ${PONTE_PY} --ligar` em "
-        "`scripts/disable_steam_input.sh:203` (`ligar`) e "
-        "`scripts/disable_steam_input.sh:207` (`desligar`), e esse roteiro é "
+        "`scripts/disable_steam_input.sh:209` (`ligar`) e "
+        "`scripts/disable_steam_input.sh:213` (`desligar`), e esse roteiro é "
         "o ExecStart "
         "de `assets/hefesto-steam-input-guard.service:27` (`__SCRIPT__`), que o "
         "`install.sh:3937` (`__SCRIPT__`) troca pelo caminho dele",
@@ -67,14 +67,14 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
         "`install.sh:3974` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
-        "`uninstall.sh:1876` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
+        "`uninstall.sh:1887` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
         "`scripts/doctor.sh:1910` (`steam_launch_options`) o publica como cura",
     ),
     "integrations/proton_pin.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
         "`install.sh:3839` (`PROTON_PIN_PY`, com `--ensure`) e "
-        "`uninstall.sh:1804` (`PROTON_PIN_PY`) o rodam; "
+        "`uninstall.sh:1815` (`PROTON_PIN_PY`) o rodam; "
         "`scripts/doctor.sh:4007` (`check_proton_pin`, --report) também",
     ),
     "integrations/opcoes_por_jogo.py": (
@@ -93,7 +93,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "`install.sh:3250` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
         "bin/hefesto-audio-ks, e o "
         "`assets/hefesto-launch.sh:596` (`curar_audio_ks`) o roda a cada jogo lançado; "
-        "`uninstall.sh:1914-1915` (`AUDIO_KS_PY`) o "
+        "`uninstall.sh:1925-1926` (`AUDIO_KS_PY`) o "
         "roda com --remover-de-todos",
     ),
     "integrations/exame_da_mesa.py": (

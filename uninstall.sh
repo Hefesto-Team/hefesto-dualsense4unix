@@ -58,7 +58,7 @@ Opções:
                         config. O applet saiu do instalador em 19/09/2026 —
                         o tray faz o mesmo.
   --keep-config         preserva config e perfis (padrão)
-  --keep-steam-input    não mexe no PSSupport do Steam Input
+  --keep-steam-input    não devolve o Steam Input de antes (deixa o PSSupport como está)
   --restore-bluez       DEVOLVE o BlueZ original da distro (o padrão PRESERVA o
                         backport). Destrutivo: reinicia o bluetoothd e descarta
                         os bonds pareados.
@@ -1731,12 +1731,23 @@ elif [[ ! -x "${DISABLE_STEAM_INPUT_SCRIPT}" ]]; then
     log "scripts/disable_steam_input.sh ausente — pulei o desligar do Steam Input"
     log "  (rode depois: bash scripts/disable_steam_input.sh --apply)"
 else
-    log "desligando Steam Input PSSupport em todos os localconfig.vdf"
-    if bash "${DISABLE_STEAM_INPUT_SCRIPT}" --apply; then
-        log "  reverter: bash scripts/disable_steam_input.sh --restore"
-    else
-        log "  ERRO: disable_steam_input.sh falhou — rode manualmente"
-    fi
+    log "devolvendo o Steam Input como estava antes do Hefesto, em todos os localconfig.vdf"
+    _si_rc=0
+    _si_saida="$(bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes 2>&1)" || _si_rc=$?
+    [[ -z "${_si_saida}" ]] || printf '%s\n' "${_si_saida}"
+    _si_devolvidos="$(grep -c 'devolvido o Steam Input de antes' <<<"${_si_saida}" || true)"
+    case "${_si_rc}" in
+        0)
+            if [[ "${_si_devolvidos}" -gt 0 ]]; then
+                log "  Steam Input devolvido como estava antes do Hefesto (${_si_devolvidos} arquivo(s))"
+            elif [[ -n "${_si_saida}" ]]; then
+                log "  nada a devolver: o Steam Input já está como antes, ou não há cópia de antes do Hefesto; deixei como está"
+            fi
+            ;;
+        4) log "  um JOGO da Steam está aberto: o Steam Input segue como está; feche o jogo e rode: bash scripts/disable_steam_input.sh --restore --de-antes" ;;
+        5) log "  a Steam não fechou: o Steam Input segue como está; feche a Steam e rode: bash scripts/disable_steam_input.sh --restore --de-antes" ;;
+        *) log "  ERRO: disable_steam_input.sh falhou — rode: bash scripts/disable_steam_input.sh --restore --de-antes" ;;
+    esac
 fi
 
 LISTAS_DE_EXCLUSAO=()
