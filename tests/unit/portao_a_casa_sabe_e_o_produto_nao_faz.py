@@ -75,7 +75,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
         "`install.sh:3881` (`PROTON_PIN_PY`, com `--ensure`) e "
         "`uninstall.sh:1734` (`PROTON_PIN_PY`) o rodam; "
-        "`scripts/doctor.sh:4000` (`check_proton_pin`, --report) também",
+        "`scripts/doctor.sh:4007` (`check_proton_pin`, --report) também",
     ),
     "integrations/opcoes_por_jogo.py": (
         "install.sh",
@@ -99,7 +99,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
     "integrations/exame_da_mesa.py": (
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
-        "`scripts/doctor.sh:3941` (`check_exame_da_mesa`) o roda — e o "
+        "`scripts/doctor.sh:3948` (`check_exame_da_mesa`) o roda — e o "
         "`install.sh:4126` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
@@ -1587,14 +1587,14 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "opt-out continua gravado. Sai com o piloto da aba Controles."
     ),
     "integrations/storm_doctor.py::classificar_o_historico": (
-        "30/10/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3267` "
+        "30/10/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3271` "
         "(`classificar_o_historico`), num heredoc Python, para resumir as famílias do rádio no "
         "kernel-watch (régua: `tests/unit/test_o_doctor_resume_as_familias_do_radio.py`). O "
         "leitor do produto era o sino da Conexões, que saiu com tudo o que só ele usava em "
         "114ffb079 (D-2910-A-CONEXOES-SEM-ONDE-FICA-SINO-E-TITULO-DOS-OUTROS)."
     ),
     "integrations/storm_doctor.py::laudo_dos_resets_do_diario": (
-        "21/11/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3343` "
+        "21/11/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3350` "
         "(`laudo_dos_resets_do_diario`), num heredoc Python, para contar por porta os resets do "
         "cabo lidos do diário do USB (régua: "
         "`tests/unit/test_o_reset_do_cabo_se_registra_por_porta.py`). Nenhuma tela lê a contagem."
