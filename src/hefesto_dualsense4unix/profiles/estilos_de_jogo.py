@@ -326,10 +326,11 @@ def chave_do_catalogo(chave: object) -> object:
 def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
     """Os números do acionamento de UM lado do estilo: o único dono da regra.
 
-    Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado do
-    acionamento do estilo (o R2) leva os ``ajustes_do_gatilho`` da receita e o outro, os de
-    partida (``{}``). Quem grava o perfil (aba Perfis) e quem escreve o ritmo do tiro no gatilho
-    (o tato vivo) perguntam aqui; nenhum número fica copiado em outro lugar.
+    Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado cujo
+    modo é o do acionamento do estilo (``estilo.gatilho``) leva os ``ajustes_do_gatilho`` da
+    receita e o outro, os de partida (``{}``). Quem grava o perfil (aba Perfis) e quem escreve o
+    ritmo do tiro no gatilho (o tato vivo) perguntam aqui; nenhum número fica copiado em outro
+    lugar.
     """
     from hefesto_dualsense4unix.profiles.efeitos_de_imersao import POR_CHAVE as IMERSOES
     from hefesto_dualsense4unix.profiles.efeitos_de_imersao import ajustes_da_imersao

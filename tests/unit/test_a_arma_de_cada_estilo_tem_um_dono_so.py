@@ -43,6 +43,7 @@ def _do_perfil(chave: str, lado: str) -> tuple[str, list[Any]]:
 def _do_ritmo(chave: str, lado: str) -> tuple[str, list[Any]]:
     modo, numeros = tv.arma_do_estilo(chave, dict(LADOS)[lado])  # type: ignore[misc]
     spec = specs.get_spec(modo)
+    assert spec is not None, modo
     return modo, list(specs.preset_to_positional_params(spec, numeros))
 
 
