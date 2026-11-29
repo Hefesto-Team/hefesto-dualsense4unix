@@ -2310,8 +2310,9 @@ class Porta:
             raise RecusaError(CODE_INVALID_PARAMS, f"alto_falante.ligar: {exc}") from exc
         resposta: dict[str, Any] = {"status": "ok"}
         if pedida is not None or volume is not None:
-            self._anotar_a_escrita(sessao.mod_id, "som", uniq)
             motivo = fonte.desfecho_do_alto_falante(uniq)
+            if motivo is None:
+                self._anotar_a_escrita(sessao.mod_id, "som", uniq)
             resposta.update({"alto_falante": "valendo"} if motivo is None else {
                 "alto_falante": "cedeu", "motivo": motivo})
         return resposta
