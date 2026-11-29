@@ -4,7 +4,8 @@ O-MOVIMENTO-CHEGA-AO-JOGO-PELO-CABO-01. A cadeia medida no aparelho (o físico m
 pad virtual leva o giro e o acelerômetro, a calibração 0x05 do jogo é a do físico) vira régua: um
 report cru do cabo (0x01) e um do rádio (0x31, com CRC) entram no `PhysicalReportReader` de
 verdade, e o `UhidDualSense` de verdade entrega ao jogo os doze bytes de giro e acelerômetro
-iguais aos do físico, andando de um report para o outro. O fio do uhid é um pipe.
+iguais aos do físico, andando de um report para o outro, do P1 ao P4 (o leitor e o pad são os
+mesmos para o P1 e para cada secundário do co-op). O fio do uhid é um pipe.
 
 MORDIDAS: sem espelhar a janela de movimento no corpo do report o jogo lê o neutro e a régua
 reprova; com a calibração do físico trocada pela canônica a régua reprova.
@@ -70,13 +71,13 @@ def _report(transporte: str, contador: int, giro_e_acel: bytes, carimbo: int) ->
 class _Fio:
     """O pad virtual no pipe do uhid, o leitor do físico e o que o jogo leu."""
 
-    def __init__(self, produto: int, calibracao: bytes | None = None) -> None:
+    def __init__(self, produto: int, calibracao: bytes | None = None, jogador: int = 1) -> None:
         self.relogio = _Relogio()
         self._leitura, self._escrita = os.pipe()
         os.set_blocking(self._leitura, False)
         os.set_blocking(self._escrita, False)
         self.pad = uhid.UhidDualSense(
-            player=1,
+            player=jogador,
             product=produto,
             calibration_0x05=calibracao,
             time_fn=self.relogio,
@@ -115,8 +116,10 @@ def abrir() -> Iterator[type[_Fio]]:
     abertos: list[_Fio] = []
 
     class _Aberto(_Fio):
-        def __init__(self, produto: int, calibracao: bytes | None = None) -> None:
-            super().__init__(produto, calibracao)
+        def __init__(
+            self, produto: int, calibracao: bytes | None = None, jogador: int = 1,
+        ) -> None:
+            super().__init__(produto, calibracao, jogador)
             abertos.append(self)
 
     yield _Aberto
@@ -128,12 +131,13 @@ _GIRO_A = bytes([0x10, 0x01, 0x20, 0x02, 0x30, 0x03, 0x40, 0x04, 0x50, 0x05, 0x6
 _GIRO_B = bytes([0x11, 0x81, 0x21, 0x82, 0x31, 0x83, 0x41, 0x84, 0x51, 0x85, 0x61, 0x86])
 
 
+@pytest.mark.parametrize("jogador", [1, 2, 3, 4])
 @pytest.mark.parametrize("produto", sorted(_PRODUTOS))
 @pytest.mark.parametrize("transporte", ["cabo", "radio"])
 def test_o_giro_e_o_acelerometro_do_fisico_chegam_ao_jogo_e_andam(
-    abrir: type[_Fio], produto: str, transporte: str,
+    abrir: type[_Fio], produto: str, transporte: str, jogador: int,
 ) -> None:
-    fio = abrir(_PRODUTOS[produto])
+    fio = abrir(_PRODUTOS[produto], jogador=jogador)
     fio.chega(_report(transporte, 1, bytes(12), 4000))
     fio.o_jogo_leu()
     fio.chega(_report(transporte, 2, _GIRO_A, 5250))
@@ -148,7 +152,7 @@ def _blueprint() -> dict[str, Any]:
         "descriptor": bytes([0x05, 0x01, 0x09, 0x05, 0xA1, 0x01]),
         "features": {
             0x05: _CALIBRACAO_CANONICA,
-            0x09: bytes([0x09]) + bytes.fromhex("0100000000aa") + bytes(13),
+            0x09: bytes([0x09]) + bytes.fromhex("aabbcc000001") + bytes(13),
             0x20: bytes([0x20]) + bytes(63),
         },
     }
