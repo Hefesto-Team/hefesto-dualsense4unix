@@ -172,6 +172,37 @@ def test_o_dedo_segue_com_a_cessao_dele_e_o_funil_nao_a_conta_duas_vezes() -> No
         assert classe.cede_ao_radio is True
 
 
+class _CorpoDeMentira:
+    """Um canal que não escreve ``0x31`` (o corpo pelo tocador) e não declara ``cede_ao_radio``."""
+
+    canal = tv.CANAL_HAPTICA
+
+    def __init__(self) -> None:
+        self.tocou: list[str] = []
+
+    def responde_a(self, _evento: tv.Evento, _receita: tv.Receita) -> bool:
+        return True
+
+    def escrever(self, evento: tv.Evento, _receita: tv.Receita, _agora: float) -> float | None:
+        self.tocou.append(evento.uniq)
+        return None
+
+    def devolver(self, _uniq: str, _agora: float) -> None:
+        return None
+
+
+def test_o_funil_so_tira_quem_declara_ceder() -> None:
+    """MORDIDA: tire de ``pedem`` todo atuador quando o rádio cede e o corpo cala junto."""
+    mesa = Mesa()
+    corpo = _CorpoDeMentira()
+    motor = _motor(mesa)
+    motor.atuadores.append(corpo)
+    mesa.cedem = {P2}
+    _atirar(motor, (P1, P2), 0.0)
+    assert corpo.tocou == [P1, P2]
+    assert mesa.quem_escreveu() == {P1}
+
+
 def test_radio_que_nao_responde_conta_como_nao_cedendo() -> None:
     mesa = Mesa()
     motor = _motor(mesa)
@@ -195,7 +226,7 @@ def _daemon_de_mentira(cedendo: set[str]) -> Any:
 @pytest.mark.parametrize("uniq", QUATRO)
 def test_a_cessao_de_producao_pergunta_ao_alto_falante_pela_chave_do_controle(uniq: str) -> None:
     cede = tv.radio_cede_do(_daemon_de_mentira({P1, P2, P3, P4}))
-    assert cede(uniq) is (uniq != P4), "o controle sem chave (cabo) nunca cede"
+    assert cede(uniq) is (uniq != P4), "o controle sem chave na mesa nunca cede"
 
 
 def test_sem_alto_falante_a_cessao_de_producao_nunca_cede() -> None:
@@ -216,7 +247,6 @@ def test_o_motor_de_producao_sobe_com_a_cessao_ligada() -> None:
     motor = asyncio.run(subir())
     assert motor.radio_cede(P1) is True
     assert motor.radio_cede(P2) is False
-
 
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -372,9 +402,19 @@ def test_o_gatilho_termina_desligado_mesmo_se_a_medida_falha(ens: ModuleType) ->
     assert firmware.efeito == 0
 
 
-def test_o_em_seco_sai_antes_de_tocar_o_aparelho() -> None:
-    """O ``--em-seco`` sai antes de abrir o broker e de perguntar ao daemon."""
-    fonte = (ENSAIOS / "o_tato_vivo_no_bloco_da_ponte.py").read_text(encoding="utf-8")
-    corpo = fonte[fonte.index("def main()") :]
-    assert corpo.index("args.em_seco") < corpo.index("abrir_no_hidraw")
-    assert corpo.index("args.em_seco") < corpo.index("cabecalho_do_instrumento")
+def test_o_em_seco_sai_antes_de_tocar_o_aparelho(
+    ens: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """MORDIDA: leve o ``if args.em_seco`` para depois do cabeçalho e o broker é tocado."""
+
+    def tocou(*_a: Any, **_k: Any) -> Any:
+        raise AssertionError("o em seco tocou o broker, o daemon ou a mesa")
+
+    for nome in ("abrir_no_hidraw", "cabecalho_do_instrumento", "estado_do_daemon",
+                 "alvos_da_mesa"):
+        monkeypatch.setattr(ens, nome, tocou)
+    monkeypatch.setattr(sys, "argv", ["o_tato_vivo_no_bloco_da_ponte.py", "--em-seco"])
+    assert ens.main() == 0
+    quadros = [linha for linha in capsys.readouterr().out.splitlines() if " id 0x" in linha]
+    assert [linha.rsplit("CRC", 1)[1].strip() for linha in quadros] == [
+        "certo", "certo", "ERRADO", "certo"]
