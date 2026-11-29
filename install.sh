@@ -2197,7 +2197,7 @@ PYEOF
                         _cmdline_args+=(--tira "${_rm_tok}")
                     done
                     _cmdline_args+=(--poe "${_token}")
-                    _cmdline_pendentes+=("${_param}"$'\t'"${_token}"$'\t'"${_owner}")
+                    _cmdline_pendentes+=("${_param}"$'\t'"${_token}"$'\t'"${_owner}"$'\t'"${_removes}")
                     ;;
             esac
         done <<<"${_cmdline_plan}"
@@ -2209,8 +2209,11 @@ PYEOF
                     "${_cmdline_args[@]}" >/dev/null 2>&1; then
                 _register_cmdline_owner "cmdline.backend" "${_cmdline_backend}"
                 for _pend in "${_cmdline_pendentes[@]}"; do
-                    IFS=$'\t' read -r _param _token _owner <<<"${_pend}"
+                    IFS=$'\t' read -r _param _token _owner _tirados <<<"${_pend}"
                     _register_cmdline_owner "cmdline.${_param}" "${_owner}"
+                    if [[ "${_param}" == "usbcore.autosuspend" && "${_owner}" == "hefesto" && -n "${_tirados}" ]]; then
+                        _register_cmdline_owner "cmdline.${_param}.anterior" "${_tirados}"
+                    fi
                     printf '      %s: %s aplicado em %s (dono: %s) — vale no PRÓXIMO boot\n' \
                         "${_param}" "${_token}" "${_cmdline_backend}" "${_owner}"
                 done
