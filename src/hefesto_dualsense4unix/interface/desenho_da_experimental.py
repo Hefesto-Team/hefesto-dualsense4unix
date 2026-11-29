@@ -392,6 +392,7 @@ class OpcaoDaJanela(NamedTuple):
     canal: str = ""
     marca: str = ""
     leitura: Mapping[str, Any] | None = None
+    desligada: str = ""
 
 
 GESTO_DA_OPCAO = "guardar-opcao-da-modificacao"
@@ -436,6 +437,8 @@ GLIFO_DA_ENTRADA = {"l2": "l2", "r2": "r2", "analogico_esquerdo": "stick_l",
                     "analogico_direito": "stick_r", "touchpad": "touchpad",
                     "sacudir": "giroscopio", "inclinar": "acelerometro"}
 OPCOES_DO_DESENHO_C = (
+    OpcaoDaJanela("exemplo", "controle", "Controle", "ligado", False, (), "Controle",
+                  desligada="Toques desligados"),
     OpcaoDaJanela("exemplo", "toques", "Toque de cada botão", "por_botao",
                   {"cross": "Toque", "circle": "Duplo", "square": "Pulso", "triangle": "Onda",
                    "touchpad_right_press": "Nada"}, (), "Controle",
@@ -787,13 +790,27 @@ def _bolinha_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
             f'data-v="{_a(chave.mod)}:{_a(chave.id)}"{pedido_da_chave(ligada)}></i></span>')
 
 
+def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
+    """A faixa da aba desligada: a frase que o manifesto declara na chave e o «Ligar», que faz o
+    que a bolinha faz (mesmo gesto, mesmo pedido). Sem a frase, ou com a aba ligada, não nasce."""
+    if chave is None or chave.valor or not chave.desligada:
+        return ""
+    return (f'<div class="mj-aba-faixa" id="{PEDACO}faixa-da-aba-{n}" role="status">'
+            f'<span class="pino"></span><span>{_e(chave.desligada)}</span>'
+            f'<button class="btn mini" data-gesto="guardar-opcao-da-modificacao" '
+            f'data-v="{_a(chave.mod)}:{_a(chave.id)}"{pedido_da_chave(False)} '
+            f'data-dica="Liga a aba {_a(chave.rotulo)}, o mesmo que o pontinho">'
+            f'{_e(ROTULO_DA_FAIXA_LIGAR)}</button></div>')
+
+
 def _linhas_da_aba(n: int | str, itens: Sequence[OpcaoDaJanela], chave: OpcaoDaJanela | None,
                    acoes_dos_cartoes: Mapping[str, str] | None = None) -> str:
-    """As linhas de uma aba; com a chave da aba desligada, apagadas e ainda mexíveis."""
+    """As linhas de uma aba; com a chave da aba desligada, apagadas e ainda mexíveis, sob a
+    faixa (:func:`_faixa_da_aba`)."""
     linhas = _linhas_das_opcoes(itens, acoes_dos_cartoes)
     if chave is None:
         return linhas
-    return (f'<div class="mj-da-chave{"" if chave.valor else " apagada"}" '
+    return (f'{_faixa_da_aba(n, chave)}<div class="mj-da-chave{"" if chave.valor else " apagada"}" '
             f'id="{PEDACO}da-chave-{n}">{linhas}</div>')
 
 
@@ -1638,7 +1655,13 @@ def pagina_html(mod: str, pagina: PaginaDaJanela) -> str:
             f'data-gesto="{GESTO_DA_PAGINA}" hidden></output>')
 
 
-ESTILO_DA_PAGINA = """#mod-janela .mj-pagina { margin-top:8px;border:1px solid var(--border-sutil);
+ROTULO_DA_FAIXA_LIGAR = "Ligar"
+ESTILO_DA_PAGINA = """.mj-aba-faixa { display:flex;align-items:center;gap:10px;margin:2px 0 10px;
+  padding:6px 8px 6px 12px;border:1px solid var(--orange);border-radius:8px;
+  background:rgba(255,184,108,.08);color:var(--orange);font-size:12px }
+.mj-aba-faixa .pino { width:7px;height:7px;border-radius:50%;background:var(--border-forte) }
+.mj-aba-faixa .btn.mini { margin-left:auto;height:26px;padding:0 14px;font-size:11.5px }
+#mod-janela .mj-pagina { margin-top:8px;border:1px solid var(--border-sutil);
   border-radius:8px;background:var(--panel);overflow:hidden }
 #mod-janela .mj-pagina-quadro { display:block;width:100%;border:0;background:transparent }
 #mod-janela .mj-abas > .mj-tela:has(> .mj-pagina) { display:flex;flex-direction:column }

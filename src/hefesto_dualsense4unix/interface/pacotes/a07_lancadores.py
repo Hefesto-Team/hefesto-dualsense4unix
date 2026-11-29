@@ -1822,7 +1822,8 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         degraus=x.degraus or 0,
         pede=_MEXIDA.aviso_da_memoria[2] if _MEXIDA.aviso_da_memoria[:2] == (mod_id, jogo)
         and x.tipo == "memoria" else "",
-        cartao=x.cartao or "", canal=x.canal or "", marca=x.marca or "")
+        cartao=x.cartao or "", canal=x.canal or "", marca=x.marca or "",
+        desligada=x.desligada or "")
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
         and (x.tipo != "memoria" or jogo)]

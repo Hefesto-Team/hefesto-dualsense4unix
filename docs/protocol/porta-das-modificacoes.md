@@ -664,6 +664,9 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   peça do controle de que a opção fala. Com o pedaço `controle` no `agora`, o ponteiro sobre a linha (ou sobre o
   cartão da linha) acende aquela peça no desenho. Os dois entram depois da 0.9.5.4, com a mesma `api` 2; o Hefesto de
   antes recusa o manifesto pelo campo.
+- **`desligada`** (desde 29/11/2026, só na opção `ligado` que é a chave da aba): até 30 letras, a frase da
+  faixa que a aba mostra no alto enquanto essa chave está apagada, com o botão «Ligar», que faz o que o pontinho faz.
+  Sem a frase, a aba desligada não ganha a faixa. O Hefesto de antes recusa o manifesto pelo campo.
 - **onde ficam os valores**: a tela grava cada opção em `<config>/mods/<id>/opcoes.json`, ao lado do registro,
   um objeto `{id: valor}`, em `0600`, depois de validar contra o manifesto. Só a janela e a linha de comando gravam
   essa pasta; a caixa a recebe só de leitura, e a extensão lê o arquivo pelo caminho de `HEFESTO_MOD_OPCOES`.
