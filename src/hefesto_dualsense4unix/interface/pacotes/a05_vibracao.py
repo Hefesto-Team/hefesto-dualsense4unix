@@ -1576,7 +1576,7 @@ def _gravar_os_toques(ctx: Contexto, o: dict[str, Any], p: Any, **campos: Any) -
         raise RuntimeError(FRASE_DOS_TOQUES_SEM_PERFIL)
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(
-            str(resposta.get("motivo") or "o Hefesto não gravou os meus toques. Tente de novo."))
+            str(resposta.get("motivo") or "Os meus toques não mudaram. Tente de novo."))
 
 
 def _toques_do_clique(ctx: Contexto, o: dict[str, Any]) -> Any:
