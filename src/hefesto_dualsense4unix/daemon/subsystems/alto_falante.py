@@ -2126,7 +2126,7 @@ class AltoFalanteSubsystem:
         if self._sem_porta.get(marca) == motivo:
             return
         self._sem_porta[marca] = motivo
-        logger.warning("haptica_sem_porta_propria", uniq=uniq, motivo=motivo)
+        logger.info("haptica_sem_porta_propria", uniq=uniq, motivo=motivo)
 
     def _donos_dos_fluxos(self) -> frozenset[str] | None:
         """Os clientes do servidor de som que tocam nos endpoints de háptica. ``None`` = não sei."""
