@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-29",
-      "nota": "799 linhas de comentário e 52760 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "799 linhas de comentário e 52759 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53559,
+      "piso": 53558,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -135,7 +135,7 @@
         "integrations/gesto_de_reconexao.py": 113,
         "integrations/haptica_do_cabo.py": 56,
         "integrations/hidraw_broker_client.py": 97,
-        "integrations/hotkey_daemon.py": 114,
+        "integrations/hotkey_daemon.py": 113,
         "integrations/jogos_locais.py": 85,
         "integrations/kernel_cmdline.py": 69,
         "integrations/leitor_do_estado.py": 49,
