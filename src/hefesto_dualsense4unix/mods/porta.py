@@ -1388,6 +1388,7 @@ class Porta:
         self._o_jogo_escreve = o_jogo_escreve
         self._uniq_do_posto = uniq_do_posto
         self._fichas: dict[str, _Credencial] = {}
+        self._apresentadas: dict[str, asyncio.Event] = {}
         self._server: asyncio.AbstractServer | None = None
         self._inode: int | None = None
         self._conexoes: set[_Conexao] = set()
@@ -1416,12 +1417,31 @@ class Porta:
                   abrir_o_aparelho: Callable[[Any], int] | None = None) -> None:
         """O supervisor diz: esta ficha é da modificação ``mod_id``, no PID ``pid``."""
         self._recusas.pop(mod_id, None)
+        self._apresentadas[ficha] = asyncio.Event()
         self._fichas[ficha] = _Credencial(
             mod_id, pid, frozenset(permissoes), frozenset(comandos),
             frozenset(acoes_dos_aparelhos), abrir_o_aparelho)
 
     def esquecer(self, ficha: str) -> None:
         self._fichas.pop(ficha, None)
+        self._apresentadas.pop(ficha, None)
+
+    def apresentou(self, ficha: str) -> bool:
+        """O processo desta ficha já se apresentou (a ficha e o ``SO_PEERCRED`` conferiram)?"""
+        evento = self._apresentadas.get(ficha)
+        return evento is not None and evento.is_set()
+
+    async def esperar_a_apresentacao(self, ficha: str, prazo_s: float | None) -> bool:
+        """Espera a ficha se apresentar até ``prazo_s`` (sem prazo, até a tarefa ser cancelada);
+        ``False`` passado o prazo ou se a ficha já foi esquecida."""
+        evento = self._apresentadas.get(ficha)
+        if evento is None:
+            return False
+        try:
+            await asyncio.wait_for(evento.wait(), timeout=prazo_s)
+        except TimeoutError:
+            return False
+        return True
 
     def _contar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
         """Um pedido recusado a ``mod_id`` entra na conta da janela, qualquer que seja o código."""
@@ -1770,6 +1790,8 @@ class Porta:
                 criado=credencial.pid,
             )
             raise RecusaError(CODE_QUEM_E_VOCE, "este processo não é o que o Hefesto abriu")
+        if (evento := self._apresentadas.get(ficha)) is not None:
+            evento.set()
         return credencial
 
     def _assinar(

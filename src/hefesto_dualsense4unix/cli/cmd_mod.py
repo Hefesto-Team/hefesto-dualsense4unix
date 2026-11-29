@@ -98,6 +98,8 @@ def situacao_da_extensao(entrada: Any, vivo: dict[str, Any], manifesto: Any, *,
         "ligando": Situacao(
             "[INFO]", f"ligada, o serviço está abrindo o processo{sufixo}", conta),
         "atualizando": Situacao("[INFO]", "ligada, atualizando", conta),
+        "sem_resposta": Situacao(
+            "[WARN]", f"ligada, o processo vive mas não se apresentou à porta{sufixo}", conta),
         "voltando": Situacao(
             "[WARN]", f"ligada, o processo caiu e o serviço o reabre{sufixo}", conta),
         "parou": Situacao("[WARN]", f"ligada, mas o processo parou{sufixo}", conta),

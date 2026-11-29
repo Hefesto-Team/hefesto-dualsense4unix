@@ -98,6 +98,7 @@ class Extensao(NamedTuple):
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
+            "sem_resposta": ("Não respondeu", "amarelo"),
             "parou": ("Caiu", "vermelho"), "recusada": ("Recusada", "vermelho"),
             "desligada": ("Desligada", "mudo")}
 DICA_DE_TENTAR = "Desligue e ligue para tentar de novo."
