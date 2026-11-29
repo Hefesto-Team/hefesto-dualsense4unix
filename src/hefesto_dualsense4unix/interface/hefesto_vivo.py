@@ -2536,8 +2536,8 @@ class Piloto:
         pagina = self.pagina
 
         def ler() -> None:
-            dado = arranjo_desta_maquina.para_a_pagina(faixas=self._as_faixas_do_mapa)
-            porque = "" if dado is not None else arranjo_desta_maquina.porque_sem_leitura()
+            dado, porque = arranjo_desta_maquina.lido_ou_porque(
+                lambda: arranjo_desta_maquina.para_a_pagina(faixas=self._as_faixas_do_mapa))
             GLib.idle_add(lambda: self._entregar(pagina, dado, porque=porque))
 
         pacotes.fios.soltar("arranjo-desta-maquina", ler)
@@ -2570,6 +2570,9 @@ class Piloto:
             return resposta
         modos = ((arranjo.CHAVE_DA_ENTREGA, arranjo.COMO_REEXAME),
                  (arranjo.CHAVE_DEPOIS_DE_GRAVAR, arranjo.COMO_GRAVOU))
+        if arranjo.CHAVE_SEM_LEITURA in resposta:
+            self._entregar(pagina, None, porque=str(resposta[arranjo.CHAVE_SEM_LEITURA]))
+            return {k: v for k, v in resposta.items() if k != arranjo.CHAVE_SEM_LEITURA}
         achadas = [(chave, como) for chave, como in modos if chave in resposta]
         if not achadas:
             return resposta
