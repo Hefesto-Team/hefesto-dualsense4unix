@@ -464,7 +464,9 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
 - `configuracao` (desde 29/11/2026): o comando que a engrenagem da extensão abre quando a extensão não tem opções, uma
   lista de 1 a 8 textos (o primeiro, dentro da pasta da extensão ou um nome do `PATH`). Roda solto da interface, fora
-  da caixa, e o «sim» o mostra como «Abrir fora da caixa». Sem ele e sem opções, a extensão não tem engrenagem.
+  da caixa, e o «sim» o mostra como «Abrir fora da caixa»: a engrenagem só o roda depois desse «sim» (a extensão
+  instalada e nunca aceita, ou cujo comando mudou desde o «sim», recusa sem abrir nada). Sem ele e sem opções, a
+  extensão não tem engrenagem.
 
 As listas vão até 16 itens.
 
