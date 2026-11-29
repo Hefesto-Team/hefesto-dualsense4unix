@@ -7,7 +7,7 @@ disable_steam_input.sh — desliga Steam Input PSSupport no DualSense para
 evitar conflito com o daemon Hefesto (FEAT-DISABLE-STEAM-INPUT-PSSUPPORT-01).
 
 Uso:
-  scripts/disable_steam_input.sh [--apply|--apply-quiet|--status|--restore]
+  scripts/disable_steam_input.sh [--apply|--apply-quiet|--status|--restore [--de-antes]]
     --apply       (default) fecha Steam, edita os .vdf, reabre Steam se
                   estava rodando. Backup automático ao lado de cada .vdf.
     --apply-quiet edita SÓ se a Steam NÃO estiver rodando; se estiver, ADIA
@@ -16,16 +16,22 @@ Uso:
                   acontece quando a Steam já saiu (que é quando a Steam grava o vdf).
     --status      só relata o estado atual (PSSupport / SwitchSupport /
                   UseSteamControllerConfig) em cada .vdf. Não modifica nada.
+    --restore     volta cada .vdf à cópia mais recente guardada ao lado dele.
+    --de-antes    com --restore: volta cada .vdf à cópia MAIS ANTIGA, a que o primeiro
+                  install guardou (o estado de antes do Hefesto). O .vdf de agora fica
+                  numa cópia nova, e o --restore sem esta opção o desfaz.
 AJUDA
 }
 
 MODE="apply"
+DE_ANTES=0
 for arg in "$@"; do
     case "$arg" in
         --apply)       MODE="apply" ;;
         --apply-quiet) MODE="apply-quiet" ;;
         --status)      MODE="status" ;;
         --restore)     MODE="restore" ;;
+        --de-antes)    DE_ANTES=1 ;;
         -h|--help)
             _ajuda
             exit 0
@@ -340,8 +346,42 @@ apply_vdf() {
     log "editado (backup em $bak): $vdf"
 }
 
+devolver_o_de_antes() {
+    local vdf="$1"
+    local primeira="" candidata carimbo menor=-1 bak
+    for candidata in "${vdf}.bak.steam-input-"*; do
+        carimbo="${candidata#"${vdf}.bak.steam-input-"}"
+        [[ "${carimbo}" =~ ^[0-9]+$ ]] || continue
+        if (( menor < 0 || 10#${carimbo} < menor )); then
+            menor=$((10#${carimbo}))
+            primeira="${candidata}"
+        fi
+    done
+    if [[ -z "${primeira}" ]]; then
+        log "sem cópia de antes do Hefesto — deixei como está: $vdf"
+        return 0
+    fi
+    if cmp -s -- "$vdf" "$primeira"; then
+        log "já está como antes do Hefesto: $vdf"
+        return 0
+    fi
+    if [[ -z "${PONTE_PY}" || ! -f "${PONTE_PY}" ]] || ! command -v python3 >/dev/null 2>&1; then
+        log "ERRO: sem o dono dos arquivos de terceiro (steam_input_ponte.py + python3) — não escrevo em $vdf"
+        return 1
+    fi
+    if ! bak="$(python3 "${PONTE_PY}" --gravar-vdf "$vdf" "$primeira" 2>&1)"; then
+        log "ERRO: escrita falhou em $vdf — o arquivo de agora ficou intacto: ${bak}"
+        return 1
+    fi
+    log "devolvido o Steam Input de antes do Hefesto (cópia ${primeira}; o de agora ficou em ${bak}): $vdf"
+}
+
 restore_vdf() {
     local vdf="$1"
+    if [[ "${DE_ANTES}" -eq 1 ]]; then
+        devolver_o_de_antes "$vdf"
+        return
+    fi
     local latest="" candidata carimbo mais_novo=-1
     for candidata in "${vdf}.bak.steam-input-"*; do
         carimbo="${candidata#"${vdf}.bak.steam-input-"}"
@@ -448,7 +488,11 @@ case "${MODE}" in
             resultado "recusado-jogo-aberto"
             exit 4
         fi
-        log "revertendo do backup mais recente em cada arquivo"
+        if [[ "${DE_ANTES}" -eq 1 ]]; then
+            log "devolvendo o de antes do Hefesto (a cópia mais antiga) em cada arquivo"
+        else
+            log "revertendo do backup mais recente em cada arquivo"
+        fi
         was_running=0
         steam_running && was_running=1
         if [[ "${was_running}" -eq 1 ]]; then
@@ -466,6 +510,7 @@ case "${MODE}" in
         exit "${rc}"
         ;;
     apply)
+        [[ "${DE_ANTES}" -eq 1 ]] && log "aviso: --de-antes só vale com --restore"
         if steam_game_running; then
             log "RECUSADO: há um JOGO da Steam em execução — fechar a Steam agora o MATARIA"
             log "  feche o jogo e rode de novo (nada foi tocado)"

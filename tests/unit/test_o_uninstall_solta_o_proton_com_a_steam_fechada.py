@@ -166,7 +166,7 @@ def test_a_steam_aberta_fecha_uma_vez_solta_o_proton_e_reabre_no_fim(tmp_path: P
     assert "desinstalado (wipe completo)" in saida
     ordem = diario.splitlines()
     assert ordem.index("STEAM fechou") < next(
-        i for i, x in enumerate(ordem) if "disable_steam_input.sh --apply" in x)
+        i for i, x in enumerate(ordem) if "disable_steam_input.sh --restore --de-antes" in x)
     assert ordem.index("STEAM abriu") > next(
         i for i, x in enumerate(ordem) if "--strip --stop-steam" in x)
 
@@ -198,7 +198,7 @@ def test_o_dono_da_janela_e_a_lib_dos_dois_roteiros() -> None:
         "trap '_cleanup_sudo_keepalive; reabrir_a_steam_se_fechei' EXIT\n")
     assert reabre_se_morrer < janela < fim < uninstall.index(
         "\ntrap _cleanup_sudo_keepalive EXIT\n", fim)
-    for passo in ('bash "${DISABLE_STEAM_INPUT_SCRIPT}" --apply',
+    for passo in ('bash "${DISABLE_STEAM_INPUT_SCRIPT}" --restore --de-antes',
                   'python3 "${PROTON_PIN_PY}" --unlock',
                   'python3 "${LAUNCH_STRIP_PY}" --strip --stop-steam'):
         assert janela < uninstall.index(passo) < fim, passo
