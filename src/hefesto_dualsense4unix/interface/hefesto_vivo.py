@@ -1807,7 +1807,7 @@ def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
         print(f"[atualizações] a caixa não pintou: {erro}", file=sys.stderr)
 
 
-MARCOS_DA_ABERTURA = ("committed", "abas", "dom", "carga", "bootstrap", "estado", "pintura")
+MARCOS_DA_ABERTURA = ("committed", "abas", "carga", "bootstrap", "estado", "pintura")
 
 PERGUNTA_DE_DENTRO = (
     "(function(){var t=performance.timing,n=t.navigationStart;"
@@ -1929,8 +1929,6 @@ class Piloto:
         self._abertura: dict[str, float] = {"piloto": relogio()}
         self.args = args
         self.pronto = False
-        self._dom_cedo = False
-        self._fim_visto = False
         self._trocando = False
         self.agendado = False
         self.relatou = False
@@ -1997,8 +1995,6 @@ class Piloto:
             ao_receber=self._gesto,
             ao_sair_da_aba=self._navegou,
             ao_morrer_a_pagina=self._a_pagina_morreu,
-            ao_dom_pronto=self._o_dom_chegou,
-            adiantar_no_dom=True,
             oculta=args.oculta,
             esperar_a_pintura=True,
         )
@@ -2385,29 +2381,8 @@ class Piloto:
 
         _marcar_a_abertura(self, {WebKit2.LoadEvent.COMMITTED: "committed",
                                   WebKit2.LoadEvent.FINISHED: "carga"}.get(evento, ""))
-        if evento == WebKit2.LoadEvent.COMMITTED:
-            self._dom_cedo = False
-            self._fim_visto = False
-            return
         if evento != WebKit2.LoadEvent.FINISHED:
             return
-        self._fim_visto = True
-        if self._dom_cedo:
-            self._dom_cedo = False
-            return
-        self._a_pagina_chegou()
-
-    def _o_dom_chegou(self) -> None:
-        """O DOM da carga está pronto: o piloto instala e pede a primeira pintura agora, e o
-        `FINISHED` da mesma carga não repete (`_dom_cedo`). O DOM que chega depois do
-        `FINISHED` não vale (`_fim_visto`)."""
-        if self._dom_cedo or self._fim_visto:
-            return
-        self._dom_cedo = True
-        _marcar_a_abertura(self, "dom")
-        self._a_pagina_chegou()
-
-    def _a_pagina_chegou(self) -> None:
         nova = _pagina_da_uri(self.view.get_uri())
         if not nova or (nova == self.pagina and self.pronto):
             self._a_mesma_recarregou(nova)
