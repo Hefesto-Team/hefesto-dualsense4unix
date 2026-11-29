@@ -148,9 +148,10 @@ def _assinatura(maquina: Maquina, kernel: str, arquivo: str) -> tuple[object, ..
     """O que muda quando o módulo muda: o ``.ko`` (tamanho e ``mtime``) e o ``modules.dep`` do
     kernel, que o ``depmod`` regrava a cada módulo novo. Sem o ``.ko`` no disco, ``None``: não
     há o que lembrar."""
-    try:
+    ko = None
+    with contextlib.suppress(OSError):
         ko = Path(arquivo).stat()
-    except OSError:
+    if ko is None:
         return None
     dep: tuple[int, int] | None = None
     with contextlib.suppress(OSError):

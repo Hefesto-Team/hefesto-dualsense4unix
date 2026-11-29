@@ -99,6 +99,7 @@ subir o `wineserver`.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fcntl
 import json
 import os
@@ -916,16 +917,12 @@ def _gravar_no_disco(caminho: Path, bruto: bytes) -> None:
 
 def _fsync_do_diretorio(pasta: Path) -> None:
     """Põe a troca de nome no disco; onde o sistema de arquivos não deixa, segue sem."""
-    try:
+    with contextlib.suppress(OSError):
         fd = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY)
-    except OSError:
-        return
-    try:
-        os.fsync(fd)
-    except OSError:
-        pass
-    finally:
-        os.close(fd)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
 
 
 def _gravar_com_backup(registro: Path, texto: str) -> None:
@@ -940,11 +937,10 @@ def _gravar_com_backup(registro: Path, texto: str) -> None:
 
 
 def _identidade(caminho: Path | str) -> tuple[int, int] | None:
-    try:
+    with contextlib.suppress(OSError, ValueError):
         marca = os.stat(caminho)
-    except (OSError, ValueError):
-        return None
-    return marca.st_dev, marca.st_ino
+        return marca.st_dev, marca.st_ino
+    return None
 
 
 def wineserver_do_prefixo_vivo(pfx: Path, proc: Path = Path("/proc")) -> bool:
