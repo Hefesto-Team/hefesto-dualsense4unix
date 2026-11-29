@@ -113,6 +113,29 @@ def test_dentro_do_prazo_nada_roda(conferencias: _Conferencias) -> None:
     assert soltas == []
 
 
+def test_com_a_fila_rodando_nada_se_confere(
+        conferencias: _Conferencias, monkeypatch: pytest.MonkeyPatch) -> None:
+    at.mudar_a_escolha(sozinho=True, perguntada_em=AGORA - 8 * at.DIA_S)
+    monkeypatch.setattr(at, "em_curso", lambda: True)
+    soltas, soltar = _soltas()
+    assert not at.conferir_sem_a_janela(
+        soltar_=soltar, agora=lambda: AGORA, jogo_aberto=_sem_jogo)
+    assert conferencias.chamadas == 0
+    assert soltas == []
+
+
+def test_a_pergunta_pelo_jogo_que_falha_vale_jogo_aberto(conferencias: _Conferencias) -> None:
+    at.mudar_a_escolha(sozinho=True, perguntada_em=AGORA - 8 * at.DIA_S)
+
+    def _cai() -> bool:
+        raise OSError("sem resposta")
+
+    soltas, soltar = _soltas()
+    assert not at.conferir_sem_a_janela(soltar_=soltar, agora=lambda: AGORA, jogo_aberto=_cai)
+    assert conferencias.chamadas == 0
+    assert soltas == []
+
+
 def test_conferencia_recente_dentro_do_prazo_dispensa_a_do_tique(
         conferencias: _Conferencias) -> None:
     at.mudar_a_escolha(sozinho=False, perguntada_em=AGORA - 8 * at.DIA_S)
