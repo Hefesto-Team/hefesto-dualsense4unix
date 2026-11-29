@@ -263,12 +263,9 @@ def plano_de_devolucao(
     dono_quirks: str,
     anterior_autosuspend: Sequence[str] = (),
 ) -> list[tuple[str, str]]:
-    """O que o uninstall faz no cmdline, como ``(op, token)`` com ``op`` em ``del`` e ``add``.
+    """O que o uninstall faz no cmdline, como ``(op, token)`` com ``op`` em ``del`` ou ``add``.
 
-    O ``usbcore.autosuspend=-1`` sai só quando o dono registrado é o produto; os tokens que o
-    plano tirou para pô-lo (``anterior_autosuspend``, gravados ao lado do dono no install)
-    voltam, se forem do mesmo parâmetro e ainda não estiverem lá. O quirk sai como no merge
-    inverso: só os ids do produto.
+    O ``-1`` sai só com dono do produto, e volta o que o install tirou (``anterior_autosuspend``).
     """
     passos: list[tuple[str, str]] = []
     if dono_autosuspend == OWNER_HEFESTO and AUTOSUSPEND_TOKEN in tokens:

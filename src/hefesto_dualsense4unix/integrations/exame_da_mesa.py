@@ -146,10 +146,7 @@ def energia_do_radio(
 ) -> Item:
     """O rádio dos controles está proibido de dormir? (`doctor.sh` `check_btusb_autosuspend`)
 
-    O esperado pós-boot é ``enable_autosuspend=N``; o conf só vale no próximo probe: atenção.
-    Sem o parâmetro, o `btusb` não está carregado e nada foi medido. O conf é o que o kmod lê
-    sob ``raiz`` (`regra_que_o_kmod_le`), ou o ``conf`` dado. Rádio que não é USB e computador
-    com bateria (``fontes_de_energia``; o install não grava o conf nele) ficam certos.
+    Rádio que não é USB e computador com bateria (``fontes_de_energia``) ficam certos.
     """
     valor = _texto_de(parametro)
     if valor in ("N", "0"):
