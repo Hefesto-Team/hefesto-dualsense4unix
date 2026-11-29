@@ -95,6 +95,7 @@ def test_a_extensao_de_processo_declara_a_opcao_json(tmp_path: Path) -> None:
 
 def test_o_json_se_importa_como_veio_e_o_nome_vai_para_a_opcao(
         lg: Lugares, manifesto: Manifesto, tmp_path: Path) -> None:
+    """Prova da D-2911-O-IMPORTAR-ACEITA-JSON-DE-QUALQUER-EXTENSAO."""
     escolhido = _arquivo(tmp_path, "minha-receita.json", RECEITA)
     assert importados.importar(manifesto, OPCAO, escolhido, lg) == "minha-receita.json"
     assert importados.caminho(ID, OPCAO, lg).read_text(encoding="utf-8") == RECEITA
