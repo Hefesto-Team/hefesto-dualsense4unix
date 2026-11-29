@@ -256,17 +256,17 @@
       "universo": 446
     },
     "tamanho": {
-      "data": "2026-11-28",
+      "data": "2026-11-29",
       "nota": "linhas de src, tests, scripts e docs versionados",
       "o_que_conta": "linhas de src, tests, scripts e docs versionados",
-      "piso": 1353327,
+      "piso": 1353662,
       "por_item": {
         "docs": 108171,
         "scripts": 123076,
-        "src": 334668,
-        "tests": 787412
+        "src": 334726,
+        "tests": 787689
       },
-      "razao": "tamanho: +313 linhas (1353014 -> 1353327), pagas por Origem: D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL; registrado no fecho, topo 556ac941d71a",
+      "razao": "tamanho: +335 linhas (1353327 -> 1353662), pagas por Origem: D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL, D-2010-O-POINT-AND-CLICK-APLICA-O-PERFIL-ESCOLHIDO; registrado no fecho, topo fa51d0be6432",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -2835,10 +2835,16 @@
           "de": 1353014,
           "para": 1353327,
           "razao": "tamanho: +313 linhas (1353014 -> 1353327), pagas por Origem: D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL; registrado no fecho, topo 556ac941d71a"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 1353327,
+          "para": 1353662,
+          "razao": "tamanho: +335 linhas (1353327 -> 1353662), pagas por Origem: D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL, D-2010-O-POINT-AND-CLICK-APLICA-O-PERFIL-ESCOLHIDO; registrado no fecho, topo fa51d0be6432"
         }
       ],
       "unidade": "linhas",
-      "universo": 3781
+      "universo": 3782
     }
   }
 }
