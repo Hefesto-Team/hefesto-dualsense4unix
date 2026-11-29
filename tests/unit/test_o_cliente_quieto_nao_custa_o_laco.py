@@ -7,7 +7,8 @@ o relógio de 60 s é só a rede de segurança. `laco_lento` e `ipc_lento` saem 
 de 60 s, com a contagem, a pior e a mediana.
 
 MORDIDA: devolver `REDE_DA_BANDEJA_SEC = 3` reprova a régua da bandeja parada; tirar o
-`laco_lento` da tabela do agregado reprova a régua das 200 voltas.
+`laco_lento` da tabela do agregado reprova a régua das 200 voltas; olhar só o nome do arquivo
+(sem a pasta vigiada que nasce) reprova a régua do soquete que nasce depois da bandeja.
 """
 from __future__ import annotations
 
@@ -189,6 +190,20 @@ def test_a_marca_da_sessao_e_o_soquete_tambem_acordam_a_bandeja(
     assert mesa.total() == ao_armar + 2, (nome, mesa.perguntas)
 
 
+def test_a_pasta_do_soquete_que_nasce_depois_da_bandeja_tambem_a_acorda(mesa: _Mesa) -> None:
+    """A bandeja do login sobe antes do serviço: a pasta e o soquete nascem juntos."""
+    mesa.runtime.rmdir()
+    mesa.bandeja._armar_a_atualizacao()
+    ao_armar = mesa.total()
+
+    mesa.runtime.mkdir()
+    mesa.tocar(mesa.runtime / xdg_paths.ipc_socket_name())
+    mesa.bombear(lambda: mesa.bandeja._conferencia_agendada, prazo_s=10.0)
+    mesa.relogio.avancar(1.0)
+
+    assert mesa.total() == ao_armar + 2, mesa.perguntas
+
+
 def test_arquivo_que_nao_muda_o_menu_nao_acorda_a_bandeja(mesa: _Mesa) -> None:
     mesa.bandeja._armar_a_atualizacao()
     ao_armar = mesa.total()
@@ -209,6 +224,51 @@ def test_abrir_o_menu_pergunta(mesa: _Mesa) -> None:
     mesa.bandeja._ao_abrir_o_menu()
 
     assert mesa.total() == ao_armar + 2
+
+
+def test_o_menu_de_verdade_pergunta_quando_o_hospedeiro_o_abre(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O menu do `_start_deferred` ouve o `show`, que o dbusmenu emite ao abrir o menu do ícone."""
+    from tests.unit import test_tray_a_listinha as base
+
+    class _Indicador:
+        _hefesto_ns = SimpleNamespace(IndicatorStatus=SimpleNamespace(ACTIVE=1, PASSIVE=0))
+
+        @staticmethod
+        def new(*_a: Any) -> Any:
+            return _Indicador()
+
+        def set_status(self, _s: Any) -> None:
+            pass
+
+        def set_title(self, _t: str) -> None:
+            pass
+
+        def set_menu(self, _m: Any) -> None:
+            pass
+
+    perguntas: list[str] = []
+    monkeypatch.setattr(mod, "Gtk", base._GtkDeMentira)
+    monkeypatch.setattr(mod, "Gdk", base._GdkDeMentira(base._Tela(1)))
+    monkeypatch.setattr(base._Item, "set_submenu", lambda self, _m: None, raising=False)
+    monkeypatch.setattr(mod, "GLib", SimpleNamespace(
+        timeout_add_seconds=lambda *_a: 0, timeout_add=lambda *_a: 0))
+    monkeypatch.setattr(mod.AppTray, "_resolve_indicator",
+                        staticmethod(lambda _gi: (_Indicador, "cat")))
+    monkeypatch.setattr(mod.AppTray, "_preferred_icon", staticmethod(lambda: "x"))
+    monkeypatch.setattr(mod.AppTray, "_ensinar_o_caminho_do_icone", lambda self, _i: None)
+    monkeypatch.setattr(mod.AppTray, "_vigiar_o_que_muda", lambda self: None)
+    monkeypatch.setattr(mod.AppTray, "_tick_refresh", lambda self: perguntas.append("p") or True)
+    bandeja = mod.AppTray(
+        on_show_window=lambda: None, on_quit=lambda: None,
+        on_list_profiles=lambda: [], on_switch_profile=lambda _n: True)
+    assert bandeja._start_deferred() is True
+    ao_subir = len(perguntas)
+
+    bandeja._menu.emitir("show")
+
+    assert len(perguntas) == ao_subir + 1
 
 
 def test_a_mudanca_no_meio_da_pergunta_nao_se_perde(mesa: _Mesa) -> None:
