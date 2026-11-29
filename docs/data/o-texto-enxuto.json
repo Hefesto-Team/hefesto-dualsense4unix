@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53228,
+      "piso": 53234,
       "por_item": {
         "app/actions/atualizador.py": 105,
         "app/actions/carona_do_wrapper.py": 174,
@@ -198,7 +198,7 @@
         "interface/janela.py": 206,
         "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
-        "interface/navegacao_interna.py": 60,
+        "interface/navegacao_interna.py": 66,
         "interface/pacotes/__init__.py": 264,
         "interface/pacotes/a01_jogar.py": 592,
         "interface/pacotes/a02_controles.py": 933,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto jogos-2811, medido na integração",
+      "razao": "o contrato das funções novas do conjunto navegar-2811, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -661,6 +661,12 @@
           "de": 53180,
           "para": 53228,
           "razao": "o contrato das funções novas do conjunto jogos-2811, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53228,
+          "para": 53234,
+          "razao": "o contrato das funções novas do conjunto navegar-2811, medido na integração"
         }
       ],
       "unidade": "linhas",
