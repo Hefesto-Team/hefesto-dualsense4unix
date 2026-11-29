@@ -27,13 +27,14 @@ from typing import Any
 import numpy as np
 import pytest
 
+from hefesto_dualsense4unix.integrations import alto_falante_bt
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
 
 PARTIDA_S = 0.08
 PASSO_S = 0.06
 BLOCO_S = eh.QUADROS_POR_BLOCO / eh.TAXA_DO_ENDPOINT
-CANAIS = eh.CANAIS_DA_HAPTICA
+CANAIS = alto_falante_bt.CANAIS_DA_HAPTICA
 
 
 class Cano:
