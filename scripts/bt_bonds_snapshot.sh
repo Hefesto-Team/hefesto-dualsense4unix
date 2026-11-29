@@ -10,7 +10,11 @@ QUIET=0
 
 SRC="${HEFESTO_BT_SRC:-/var/lib/bluetooth}"
 DST_ROOT="${HEFESTO_BT_SNAP_ROOT:-/var/lib/hefesto-dualsense4unix/bt-bonds}"
-KEEP=12
+KEEP="${HEFESTO_BT_SNAP_KEEP:-12}"
+PRAZO_DO_MELHOR_DIAS="${HEFESTO_BT_MELHOR_PRAZO_DIAS:-30}"
+AGORA="${HEFESTO_BT_AGORA:-$(date +%s)}"
+LAPIDES="${DST_ROOT}/.lapides"
+_MAC_RE='^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$'
 
 LOG_TAG=hefesto-bt-bonds
 LOG_DEST="${HEFESTO_BT_LOG_DEST:-}"
@@ -76,6 +80,10 @@ if [[ -f "${LAST_SIG_FILE}" ]] && [[ "$(cat "${LAST_SIG_FILE}" 2>/dev/null)" == 
 fi
 
 TS="$(date +%Y%m%d-%H%M%S)-$$"
+case "${SERVICE_RESULT:-}" in
+    ""|success) ;;
+    *) TS="${TS}-queda" ;;
+esac
 DST="${DST_ROOT}/${TS}"
 if ! install -d -m 700 "${DST}" 2>/dev/null; then
     log "não consegui criar ${DST} (ambiente restrito no stop?) — snapshot fica pro próximo timer"
@@ -108,7 +116,53 @@ printf '%s' "${SIG}" > "${LAST_SIG_FILE}"
 chmod 600 "${LAST_SIG_FILE}"
 log "snapshot de bonds gravado em ${DST} (${#INFOS[@]} bond(s))"
 
+declare -A LAPIDE=()
+if [[ -f "${LAPIDES}" && ! -L "${LAPIDES}" ]]; then
+    while read -r _quando _adaptador _controle _resto; do
+        [[ "${_quando}" =~ ^[0-9]+$ ]] || continue
+        [[ "${_adaptador}" =~ ${_MAC_RE} && "${_controle}" =~ ${_MAC_RE} ]] || continue
+        _par="${_adaptador^^}/${_controle^^}"
+        if [[ -z "${LAPIDE[${_par}]:-}" || "${_quando}" -gt "${LAPIDE[${_par}]}" ]]; then
+            LAPIDE["${_par}"]="${_quando}"
+        fi
+    done < "${LAPIDES}"
+fi
+
+_epoch_do_snapshot() {
+    local n="$1"
+    [[ "${n}" =~ ^([0-9]{8})-([0-9]{6}) ]] || return 1
+    local d="${BASH_REMATCH[1]}" t="${BASH_REMATCH[2]}"
+    date -d "${d:0:4}-${d:4:2}-${d:6:2} ${t:0:2}:${t:2:2}:${t:4:2}" +%s 2>/dev/null
+}
+
+_tirar_os_enterrados() {
+    local snap="$1" epoch adaptador dispositivo nome par lapide
+    [[ "${#LAPIDE[@]}" -gt 0 ]] || return 0
+    epoch="$(_epoch_do_snapshot "${snap##*/}" || true)"
+    [[ -n "${epoch}" ]] || return 0
+    while IFS= read -r -d '' adaptador; do
+        [[ -L "${adaptador}" ]] && continue
+        [[ "${adaptador##*/}" =~ ${_MAC_RE} ]] || continue
+        while IFS= read -r -d '' dispositivo; do
+            [[ -L "${dispositivo}" ]] && continue
+            nome="${dispositivo##*/}"
+            [[ "${nome}" =~ ${_MAC_RE} ]] || continue
+            par="${adaptador##*/}"
+            par="${par^^}/${nome^^}"
+            lapide="${LAPIDE[${par}]:-}"
+            if [[ -n "${lapide}" && "${epoch}" -le "${lapide}" ]]; then
+                rm -rf -- "${dispositivo}" "${adaptador}/cache/${nome}"
+                log "poda: ${nome} saiu de ${snap##*/} — foi esquecido de propósito depois dele"
+            fi
+        done < <(find "${adaptador}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
+    done < <(find "${snap}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
+}
+
 mapfile -t TODOS < <(find "${DST_ROOT}" -mindepth 1 -maxdepth 1 -type d | sort)
+for D in "${TODOS[@]:-}"; do
+    [[ -n "${D}" ]] || continue
+    _tirar_os_enterrados "${D}"
+done
 MELHOR=""
 MELHOR_N=-1
 for D in "${TODOS[@]:-}"; do
@@ -123,8 +177,12 @@ mapfile -t OLD < <(printf '%s\n' "${TODOS[@]:-}" | head -n -"${KEEP}")
 for D in "${OLD[@]:-}"; do
     [[ -n "${D}" ]] || continue
     if [[ "${D}" == "${MELHOR}" ]]; then
-        log "poda: ${D##*/} é o melhor snapshot do acervo (${MELHOR_N} bond(s)) — preservado"
-        continue
+        _EPOCH_MELHOR="$(_epoch_do_snapshot "${D##*/}" || true)"
+        if [[ -z "${_EPOCH_MELHOR}" || "${_EPOCH_MELHOR}" -ge $((AGORA - PRAZO_DO_MELHOR_DIAS * 86400)) ]]; then
+            log "poda: ${D##*/} é o melhor snapshot do acervo (${MELHOR_N} bond(s)) — preservado"
+            continue
+        fi
+        log "poda: ${D##*/} era o melhor do acervo (${MELHOR_N} bond(s)) mas passou de ${PRAZO_DO_MELHOR_DIAS} dias — sai"
     fi
     rm -rf "${D}"
 done
