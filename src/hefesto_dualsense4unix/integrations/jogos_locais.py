@@ -629,16 +629,19 @@ def _caderno_das_janelas(
     lar: Path | None,
     pastas: Sequence[Path] | None,
 ) -> tuple[list[JogoLocal], dict[str, str]]:
-    """O último caderno pronto, sem esperar: a LISTA e o índice, de uma vez.
+    """A LISTA e o índice do caderno; o último pronto, com a releitura no relógio lento de fundo.
 
-    A releitura corre num relógio lento, fora de quem pergunta. Só lê aqui quem nomeia o lar, e
-    quem chega antes do primeiro caderno sem estar no laço do serviço.
+    Lê neste fio só quem nomeia o lar ou chega antes do primeiro caderno, fora do laço do serviço.
     """
     if lar is not None or pastas is not None:
         return _reler_o_caderno(lar, pastas)
-    pronto = _NOMES_DAS_JANELAS
-    if pronto is None and not _no_laco_asyncio():
+    if _NOMES_DAS_JANELAS is None and not _no_laco_asyncio():
         return _reler_o_caderno(None, None)
+    return _caderno_pronto()
+
+
+def _caderno_pronto() -> tuple[list[JogoLocal], dict[str, str]]:
+    pronto = _NOMES_DAS_JANELAS
     _pedir_a_releitura()
     return ([], {}) if pronto is None else (pronto[1], pronto[2])
 
@@ -657,6 +660,11 @@ def jogos_de_janela(
 ) -> list[JogoLocal]:
     """A MESMA leitura na forma de LISTA — o que o `<datalist>` oferece."""
     return _caderno_das_janelas(lar, pastas)[0]
+
+
+def jogos_de_janela_prontos() -> list[JogoLocal]:
+    """A LISTA do último caderno pronto, sem ler neste fio: o que o laço do serviço consulta."""
+    return _caderno_pronto()[0]
 
 
 def ofertas_do_campo_do_jogo(
@@ -725,6 +733,7 @@ __all__ = [
     "jogos_com_janela",
     "jogos_da_biblioteca_steam",
     "jogos_de_janela",
+    "jogos_de_janela_prontos",
     "jogos_dos_atalhos_desktop",
     "leitura_das_janelas",
     "nomes_das_janelas",
