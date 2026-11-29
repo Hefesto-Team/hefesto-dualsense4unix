@@ -4,10 +4,81 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$HERE"
 
-PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 APPDIR_SRC="$HERE/assets/appimage"
 WORK_DIR="$HERE/build/appimage"
+PA_HOME="$HERE/build/appimage-home"
 OUT_DIR="$HERE/dist/appimage"
+
+PYTHON_DO_APPIMAGE="3.12.15"
+APPIMAGETOOL_VERSAO="1.9.1"
+PATCHELF_VERSAO="0.14.3"
+BASE_NOME="python${PYTHON_DO_APPIMAGE}-cp312-cp312-manylinux2014_x86_64.AppImage"
+FONTES_FIXADAS=(
+    "${BASE_NOME}|https://github.com/niess/python-appimage/releases/download/python3.12/${BASE_NOME}|a6a9bf619a3e21c5623be144d8ac4e458e1a5b5c133b1cc99b142d6e71b82c76"
+    "appimagetool-${APPIMAGETOOL_VERSAO}-x86_64.AppImage|https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSAO}/appimagetool-x86_64.AppImage|ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+    "patchelf-${PATCHELF_VERSAO}-x86_64.tar.gz|https://github.com/NixOS/patchelf/releases/download/${PATCHELF_VERSAO}/patchelf-${PATCHELF_VERSAO}-x86_64.tar.gz|aaf20a22dc6c23086c19272dcac5c7cfbcb2f1a8e8569fa37b7516f8b7763f87"
+    "excludelist|https://raw.githubusercontent.com/probonopd/AppImages/15a64c20dc23a0154622ba25829364323903b6b5/excludelist|50db0f894f34b169c47a5cbc0c17dbab61e9edebca5bc8269a1e6ac1bf4bdad9"
+)
+FONTES_DIR="${HEFESTO_APPIMAGE_FONTES:-${XDG_CACHE_HOME:-$HOME/.cache}/hefesto-dualsense4unix/appimage-fontes}"
+
+buscar_fonte() {
+    local nome="$1" url="$2" esperado="$3" destino parcial achado
+    destino="$FONTES_DIR/$nome"
+    if [[ -f "$destino" ]] && [[ "$(sha256sum "$destino" | cut -d' ' -f1)" == "$esperado" ]]; then
+        chmod 0755 "$destino"
+        return 0
+    fi
+    mkdir -p "$FONTES_DIR"
+    parcial="$destino.parcial"
+    echo "[fonte] baixando $nome"
+    if ! curl --fail --silent --show-error --location --retry 3 --output "$parcial" "$url"; then
+        rm -f "$parcial"
+        echo "erro: não consegui baixar $nome de $url" >&2
+        echo "       se a peça saiu do ar, troque, em FONTES_FIXADAS, o endereço e o hash dessa peça pelos da nova" >&2
+        exit 6
+    fi
+    achado="$(sha256sum "$parcial" | cut -d' ' -f1)"
+    if [[ "$achado" != "$esperado" ]]; then
+        rm -f "$parcial"
+        echo "erro: o SHA256 de $nome não é o fixado" >&2
+        echo "       fixado:  $esperado" >&2
+        echo "       baixado: $achado" >&2
+        exit 6
+    fi
+    chmod 0755 "$parcial"
+    mv -f "$parcial" "$destino"
+}
+
+semear_a_casa_do_python_appimage() {
+    local cache="$PA_HOME/.cache/python-appimage" ferramenta tmp
+    rm -rf "$PA_HOME"
+    mkdir -p "$cache/bin" "$cache/share"
+    ferramenta="$FONTES_DIR/appimagetool-${APPIMAGETOOL_VERSAO}-x86_64.AppImage"
+    tmp="$(mktemp -d)"
+    cp "$ferramenta" "$tmp/appimagetool.AppImage"
+    chmod +x "$tmp/appimagetool.AppImage"
+    ( cd "$tmp" && ./appimagetool.AppImage --appimage-extract >/dev/null )
+    cp -r "$tmp/squashfs-root" "$cache/bin/.appimagetool-${APPIMAGETOOL_VERSAO}.appdir.x86_64"
+    tar -xzf "$FONTES_DIR/patchelf-${PATCHELF_VERSAO}-x86_64.tar.gz" -C "$tmp" ./bin/patchelf
+    install -m 0755 "$tmp/bin/patchelf" "$cache/bin/patchelf"
+    install -m 0664 "$FONTES_DIR/excludelist" "$cache/share/excludelist"
+    rm -rf "$tmp"
+}
+
+buscar_as_fontes() {
+    local linha
+    for linha in "${FONTES_FIXADAS[@]}"; do
+        IFS='|' read -r _nome _url _sha <<<"$linha"
+        buscar_fonte "$_nome" "$_url" "$_sha"
+    done
+}
+
+if [[ "${1:-}" == "--so-as-fontes" ]]; then
+    buscar_as_fontes
+    semear_a_casa_do_python_appimage
+    echo "[ok] as fontes do AppImage conferem com o SHA256 fixado"
+    exit 0
+fi
 
 if ! command -v python-appimage >/dev/null 2>&1; then
     echo "erro: python-appimage não instalado. Execute:"
@@ -20,6 +91,9 @@ if [[ ! -f "$APPDIR_SRC/Hefesto-Dualsense4Unix.png" ]]; then
     echo "       (o repo distribui o PNG real; verifique o checkout)"
     exit 3
 fi
+
+buscar_as_fontes
+semear_a_casa_do_python_appimage
 
 if [[ ! -d "$HERE/src/hefesto_dualsense4unix/locale" ]] \
         || [[ -z "$(ls "$HERE/src/hefesto_dualsense4unix/locale" 2>/dev/null)" ]]; then
@@ -87,10 +161,9 @@ EOF
 OUT_FILE="$OUT_DIR/Hefesto-Dualsense4Unix-${VERSION}-x86_64.AppImage"
 echo "Versão detectada: ${VERSION}"
 
-echo "[3/4] Gerando AppImage com Python ${PYTHON_VERSION}..."
-python-appimage build app \
-    --python-version "$PYTHON_VERSION" \
-    --linux-tag "manylinux2014_x86_64" \
+echo "[3/4] Gerando AppImage com Python ${PYTHON_DO_APPIMAGE}..."
+HOME="$PA_HOME" python-appimage -a "$APPIMAGETOOL_VERSAO" build app \
+    --base-image "$FONTES_DIR/$BASE_NOME" \
     --name "Hefesto-Dualsense4Unix" \
     "$WORK_DIR" \
     --extra-data "$WORK_DIR/usr"
