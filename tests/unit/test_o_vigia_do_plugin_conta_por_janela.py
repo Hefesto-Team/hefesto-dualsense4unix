@@ -8,7 +8,8 @@ lento parava o laço do serviço.
 A MORDIDA: devolva o zerar da conta no tique rápido (``self._janela.clear()``
 quando ``lento`` é falso) e os testes do padrão alternado e dos dois lentos e um
 rápido reprovam; troque a janela por um contador sem teto e o plugin com tropeços
-espaçados passa a ser desligado.
+espaçados passa a ser desligado; com o teto em 19 os três lentos que cabem em vinte
+chamadas não desligam, e com 21 os dois por janela passam a desligar.
 """
 from __future__ import annotations
 
@@ -106,8 +107,18 @@ def test_dois_tropecos_na_janela_ainda_nao_desligam(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     entry, _ = _entrada(monkeypatch, cycle([True] + [False] * 9))
-    assert _roda(entry, 19) == 19
+    assert _roda(entry, 300) == 300
     assert entry.disabled is False
+
+
+def test_tres_lentos_nas_vinte_ultimas_desligam_na_vigesima(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ritmo = [True] + [False] * 8 + [True] + [False] * 9 + [True] + [False] * 50
+    entry, chamadas = _entrada(monkeypatch, iter(ritmo))
+    _roda(entry, 60)
+    assert entry.disabled is True
+    assert len(chamadas) == _HOOK_JANELA
 
 
 def test_tropecos_espacados_alem_da_janela_nunca_acumulam(
