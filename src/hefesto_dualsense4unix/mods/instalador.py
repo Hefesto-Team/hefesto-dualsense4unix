@@ -1857,12 +1857,9 @@ def _o_aceite_cabe_na_de_antes(entrada: Entrada, manifesto: Manifesto) -> None:
 
 
 def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str) -> None:
-    """Põe a guardada no lugar do código, com o registro de antes, sob o ``flock`` de quem chama
-    (que já anotou o gesto «voltar»).
-
-    O que a versão de agora recebeu de permissão, aparelho, alcance, aviso e preparo não fica; o
-    commit de agora fica esperando (a conferência não o oferece de novo) com o ``motivo``.
-    """
+    """A guardada no lugar do código, com o registro de antes, sob o ``flock`` e o gesto
+    anotado de quem chama. O aceite da versão de agora não fica; o commit de agora espera
+    (a conferência não o oferece de novo) com o ``motivo``."""
     final = lg.codigo / entrada.id
     guarda = _guarda_do_codigo(final)
     caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
@@ -1895,8 +1892,7 @@ def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str) -> None:
 
 
 def _religar_a_que_esperava_o_sim(entrada: Entrada, manifesto: Manifesto) -> None:
-    """A versão que esperava o «sim» desligou a que seguia ligada; a guardada que o aceite de
-    agora cobre inteira (permissões, aviso e preparo) volta ligada, como antes da atualização."""
+    """A guardada que o aceite cobre inteira (permissões, aviso, preparo) volta ligada."""
     if entrada.ligada or not entrada.espera_o_sim:
         return
     if permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto)) or aviso_por_ver(
@@ -1938,10 +1934,9 @@ def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Ent
     """O gesto de quem usa: a extensão volta para a versão que a atualização guardou (uma só).
 
     Código, versão, aceite e opções ficam como estavam; os dados não se tocam. Ligada, a versão
-    de agora para, a guardada entra e o serviço a reabre uma vez; a que a versão de agora
-    desligou à espera do «sim» volta ligada. A versão de que se volta fica
-    esperando (a atualização sozinha não a traz de volta). Sem guarda, ou com uma troca em
-    curso, recusa com a frase.
+    de agora para e o serviço reabre a guardada uma vez; a desligada à espera do «sim» volta
+    ligada. A versão de que se volta espera (a atualização sozinha não a traz). Sem guarda, ou
+    com uma troca em curso, recusa com a frase.
     """
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
