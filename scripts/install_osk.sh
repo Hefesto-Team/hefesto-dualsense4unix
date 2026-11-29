@@ -310,7 +310,12 @@ if ! sudo_utilizavel; then
 fi
 
 info "instalando o teclado na tela pelo ${GERENCIADOR}: ${PACOTE}"
-_saida="$(mktemp 2>/dev/null || printf '/tmp/hefesto-osk.log')"
+if ! _saida="$(mktemp 2>/dev/null)" || [[ -z "${_saida}" ]]; then
+    warn "sem pasta temporária utilizável — o teclado na tela fica de fora"
+    info "rode: $(comando_manual "${PACOTE}")"
+    gravar_sentinela "falhou" "${PACOTE}" "${ESPERADO}" "sem-pasta-temporaria"
+    exit 0
+fi
 _rc=0
 case "${GERENCIADOR}" in
     apt)    sudo_rodar apt-get install -y -qq "${PACOTE}" > "${_saida}" 2>&1 || _rc=$? ;;
