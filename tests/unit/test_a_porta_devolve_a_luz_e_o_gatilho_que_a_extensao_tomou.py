@@ -14,7 +14,8 @@ MORDIDAS: sem o ``ao_vencer`` da porta o gatilho fica no impacto e a cor no dano
 ``_merged_desired_for_key`` a troca de transporte perde o que a extensão tem; sem o largar da
 camada no ``_close_handles`` a saída não leva a camada; sem o ``_troca_valida_locked`` no largar a
 troca de transporte vira saída; sem a rota ``camada`` do ``trigger.set`` o gatilho da extensão cai
-na camada de quem usa.
+na camada de quem usa; sem o ``devolve`` na resposta da escrita que entra na camada, a
+extensão manda o ``Off`` no fim de todo impacto.
 """
 from __future__ import annotations
 
@@ -473,5 +474,27 @@ def test_os_quatro_juntos_cada_um_devolve_o_seu(
                 else:
                     assert mesa.r2(i) == IMPACTO
         assert restantes == set(), "um controle ficou no impacto depois do prazo"
+
+    _correr(tmp_path, monkeypatch, roteiro, transportes=transportes)
+
+
+@MESAS
+def test_a_escrita_que_entra_na_camada_responde_que_a_porta_devolve(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    transportes: tuple[ConnectionType, ...],
+) -> None:
+    async def roteiro(mesa: _Cena, pedir: Callable[..., Awaitable[dict[str, Any]]]) -> None:
+        for i in range(4):
+            golpe = (await pedir("gatilho.set", _golpe(i, ate_ms=150)))["result"]
+            dano = (await pedir("luz.set", _dano(i, ate_ms=400)))["result"]
+            assert (golpe["status"], golpe.get("devolve")) == ("ok", True), i
+            assert (dano["status"], dano.get("devolve")) == ("ok", True), i
+        await mesa.andar(0.5)
+        for i in range(4):
+            assert mesa.r2(i) == mesa.perfil(i), f"o prazo venceu sem o Off e o R2 {i} não voltou"
+            assert mesa.cor(i) == CORES[i], f"o prazo venceu e a barra {i} ficou no dano"
+        solto = (await pedir("gatilho.set", {"uniq": UNIQS[0], "lado": "direito",
+                                             "modo": "Off"}))["result"]
+        assert "devolve" not in solto
 
     _correr(tmp_path, monkeypatch, roteiro, transportes=transportes)
