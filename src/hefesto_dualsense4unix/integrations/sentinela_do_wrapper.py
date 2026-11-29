@@ -171,12 +171,7 @@ except ImportError:  # pragma: no cover
         jogos_novos_a_receber,
     )
     from vigia_do_jogo_novo import garantir as garantir_o_vigia  # type: ignore[no-redef]
-
-try:
-    from ..utils.saida_do_diario import escreve_no_diario
-except ImportError:  # pragma: no cover
-    sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
-    from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
+from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
 
 REGISTRO_BASENAME = "wrapper-visto.json"
 
