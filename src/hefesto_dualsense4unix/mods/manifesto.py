@@ -80,7 +80,7 @@ TOPICOS_DE_PUBLICACAO: dict[str, str] = {
     "jogo.acessorio": EventTopic.JOGO_ACESSORIO,
 }
 
-NOME_DA_FUNCAO = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+NOME_DA_FUNCAO = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")
 FUNCOES_POR_PEDIDO = 16
 
 CANAIS_DE_ESCRITA = ("luz", "vibracao", "gatilho")
@@ -201,14 +201,14 @@ def forma_valida(nome: object, passos: object) -> bool:
             return False
     return True
 
-COR_HEXA = re.compile(r"^#[0-9a-fA-F]{6}$")
+COR_HEXA = re.compile(r"^#[0-9a-fA-F]{6}\Z")
 
 PERMISSOES_DO_ESTADO = ("ler:acessorios.gesto", "publicar:acessorios.estado")
 PRESENTE_NO_ESTADO = "@presente"
 TOPICO_DA_MEMORIA_DO_JOGO = "jogo.memoria"
 
-_NOME_DE_HOST = re.compile(r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
-                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+_NOME_DE_HOST = re.compile(r"^(?=.{1,253}\Z)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+                           r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\Z")
 
 
 def endereco_valido(texto: str) -> tuple[str, int] | None:
@@ -233,10 +233,10 @@ def endereco_valido(texto: str) -> tuple[str, int] | None:
     return (host, int(porta)) if _NOME_DE_HOST.match(host) else None
 
 
-CHAVE_DE_JOGO = re.compile(r"^steam_app_[0-9]{1,12}$")
+CHAVE_DE_JOGO = re.compile(r"^steam_app_[0-9]{1,12}\Z")
 
-_SPDX = re.compile(r"^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*$")
-_CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)$")
+_SPDX = re.compile(r"^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*\Z")
+_CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)\Z")
 
 
 class ManifestoRecusadoError(ValueError):
@@ -810,7 +810,7 @@ class Portas(BaseModel):
 
 APARELHOS_DECLARADOS = 8
 
-_HEX4 = re.compile(r"^[0-9a-f]{4}$")
+_HEX4 = re.compile(r"^[0-9a-f]{4}\Z")
 
 
 class AparelhoDeclarado(BaseModel):
