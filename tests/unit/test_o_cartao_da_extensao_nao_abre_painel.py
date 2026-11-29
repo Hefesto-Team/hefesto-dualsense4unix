@@ -11,6 +11,10 @@ menu (`_MEXIDA.menu`), e o menu com as permissões entrava no fluxo do cartão (
 A cura: o primeiro clique só arma a chave («Aceitar e ligar», o pedido na dica), e o ⋮ com as
 permissões flutua fora da lista, posto pelo `comportamento.js` junto do ⋮.
 
+A sonda espera pelo evento (a página carregada, a medida assentada em duas leituras iguais), nunca
+por tempo fixo: sob carga o carregamento passava dos 4 s e a leitura pegava uma página vazia (em 4
+voltas sob 12 processos presos a 2 núcleos, 3 reprovavam com o prazo fixo e 0 com o evento).
+
 A sonda abre o desenho num WebKit de verdade, sob a tela de mentira, nas duas vistas, e põe as
 linhas como o produto põe (o `innerHTML` de `.ext-lista`, das mesmas funções do desenho).
 
@@ -108,7 +112,8 @@ from hefesto_dualsense4unix.utils.tela_de_mentira import garantir_tela_de_mentir
 garantir_tela_de_mentira(anunciar=False)
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+gi.require_version("WebKit2", "4.1")
+from gi.repository import GLib, Gtk, WebKit2
 from hefesto_dualsense4unix.interface.janela import PonteDaTela
 
 PAGINA = pathlib.Path(sys.argv[1])
@@ -132,6 +137,22 @@ def esperar(caixa, segundos):
     while "v" not in caixa and GLib.get_monotonic_time() < fim:
         Gtk.main_iteration_do(False)
 
+def medir(ponte):
+    caixa = {}
+    ponte.perguntar(MEDIR, lambda v, e: caixa.update(v=v, e=repr(e) if e else ""))
+    esperar(caixa, 60)
+    return caixa
+
+def medir_assentado(ponte):
+    anterior = None
+    fim = GLib.get_monotonic_time() + 60_000_000
+    while GLib.get_monotonic_time() < fim:
+        caixa = medir(ponte)
+        if caixa.get("e") or (caixa.get("v") and caixa["v"] == anterior):
+            return caixa
+        anterior = caixa.get("v")
+    return caixa
+
 saida = {}
 for chave, (largura, altura, lista) in CASOS.items():
     ponte = PonteDaTela(folha=None)
@@ -139,15 +160,15 @@ for chave, (largura, altura, lista) in CASOS.items():
     janela.set_default_size(largura, altura)
     janela.add(ponte.view)
     janela.show_all()
+    carregada = {}
+    ponte.view.connect("load-changed", lambda _v, ev, c=carregada: (
+        c.update(v=True) if ev == WebKit2.LoadEvent.FINISHED else None))
     ponte.view.load_uri(PAGINA.as_uri())
-    esperar({}, 4)
+    esperar(carregada, 120)
     pos = {}
     ponte.perguntar(POR % json.dumps(lista), lambda v, e: pos.update(v=v, e=repr(e) if e else ""))
-    esperar(pos, 8)
-    esperar({}, 0.5)
-    caixa = {}
-    ponte.perguntar(MEDIR, lambda v, e: caixa.update(v=v, e=repr(e) if e else ""))
-    esperar(caixa, 8)
+    esperar(pos, 60)
+    caixa = medir_assentado(ponte)
     saida[chave] = json.loads(caixa["v"]) if caixa.get("v") else {"erro": caixa, "pos": pos}
     janela.destroy()
 print(json.dumps(saida))
