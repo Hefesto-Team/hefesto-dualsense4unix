@@ -1301,6 +1301,7 @@ class _Mexida:
     pinta: bool = True
     pintura: exp.PinturaDaJanela = dataclasses.field(default_factory=exp.PinturaDaJanela)
     aviso_da_memoria: tuple[str, ...] = ()
+    jogo: str = ""
     vivas: tuple[Any, ...] | None = None
     controle_vivo: int | None = None
     clima: list[tuple[float, int]] = dataclasses.field(default_factory=list)
@@ -1327,6 +1328,7 @@ class _Mexida:
         self.pinta = True
         self.pintura.esquecer()
         self.aviso_da_memoria = ()
+        self.jogo = ""
         self.vivas = None
         self.opcoes_vistas: tuple[int, int] | None = None
         self.controle_vivo = None
@@ -1878,9 +1880,11 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         raise RuntimeError("O manifesto desta extensão não pôde ser lido. Nada foi alterado.")
     _MEXIDA.pinta = _pinta(item)
     retrato = _retrato_da_janela(manifesto, _MEXIDA.pinta)
-    valores = guardados = opcoes.ler(manifesto, _lugares())
+    guardados = opcoes.ler(manifesto, _lugares())
     _MEXIDA.agora = tuple(manifesto.agora)
     estado = _estado_da_janela(manifesto)
+    para, proprios = _o_para_da_janela(manifesto, retrato)
+    valores = {**guardados, **proprios}
     jogos = _jogos_com_perfil() if any(x.tipo == "jogos" for x in manifesto.opcoes) else ()
     nota = _MEXIDA.nota_do_css = item.nota_do_css
     notas = {**_notas_do_tema(manifesto, mod_id), **_MEXIDA.recusa_do_importar}
@@ -1905,7 +1909,9 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         pede=_MEXIDA.aviso_da_memoria[2] if _MEXIDA.aviso_da_memoria[:2] == (mod_id, jogo)
         and x.tipo == "memoria" else "",
         cartao=x.cartao or "", canal=x.canal or "", marca=x.marca or "",
-        desligada=x.desligada or "")
+        desligada=x.desligada or "",
+        do_jogo=_nome_do_jogo(para) if x.id in proprios else "",
+        no_padrao=_dito_na_tela(x, guardados[x.id]) if x.id in proprios else "")
         for x in manifesto.opcoes
         if (x.id in aparecem or retrato is not None) and x.id != manifesto.chave
         and (x.tipo != "memoria" or jogo)]
@@ -1927,7 +1933,93 @@ def _montar_a_janela_da_extensao(mod_id: str, item: _Instalada | None = None) ->
         pagina=_pagina_da_janela(manifesto, mod_id),
         vivo=_vivo_da_janela(manifesto, estado), abas=tuple(manifesto.abas),
         vereditos=_MEXIDA.vereditos, ultimas=_ultimas_da_janela(estado),
-        espera_o_sim=_o_que_a_atualizacao_espera(item), **_pecas_da_janela(manifesto, mod_id))
+        espera_o_sim=_o_que_a_atualizacao_espera(item), para=para,
+        **_pecas_da_janela(manifesto, mod_id))
+
+
+def _o_jogo_em_cena() -> str:
+    """O jogo em cena que o serviço disse à janela (``jogo`` do estado); vazio sem jogo."""
+    jogo = (_AGORA.agora() or {}).get("jogo")
+    return jogo if isinstance(jogo, str) else ""
+
+
+def _o_para_da_janela(
+        manifesto: Any, retrato: Any) -> tuple[exp.ParaDaJanela | None, dict[str, Any]]:
+    """O «Para» da janela e os valores próprios do jogo escolhido. Sem opção que valha por jogo,
+    ou na extensão de tema, a janela não tem «Para» e o jogo escolhido se esquece."""
+    from hefesto_dualsense4unix.mods import opcoes
+
+    if retrato is not None or not any(opcoes.vale_por_jogo(manifesto, x) for x in manifesto.opcoes):
+        _MEXIDA.jogo = ""
+        return None, {}
+    em_cena = _o_jogo_em_cena()
+    jogos = dict(_jogos_com_perfil())
+    if em_cena and em_cena not in jogos:
+        jogos[em_cena] = em_cena
+    if _MEXIDA.jogo not in jogos:
+        _MEXIDA.jogo = ""
+    proprios = opcoes.do_jogo(manifesto, _MEXIDA.jogo, _lugares()) if _MEXIDA.jogo else {}
+    return exp.ParaDaJanela(tuple(jogos.items()), _MEXIDA.jogo, em_cena), proprios
+
+
+def _nome_do_jogo(para: exp.ParaDaJanela | None) -> str:
+    if para is None:
+        return ""
+    return next((nome for chave, nome in para.jogos if chave == para.escolhido), "")
+
+
+def _dito_na_tela(opcao: Any, valor: Any) -> str:
+    """O valor como a linha o diz (o degrau do deslizante, Ligado, a escolha)."""
+    if opcao.tipo == "ligado":
+        return "Ligado" if valor else "Desligado"
+    return str(exp.numero_do_deslizante(
+        _valor_na_tela(valor), opcao.unidade or "", opcao.zero or "", opcao.degraus or 0,
+        opcao.minimo or 0, opcao.maximo or 0))
+
+
+def _o_jogo_da_janela(item: _Instalada) -> str:
+    """O jogo que o «Para» da janela aberta escolheu para esta extensão; vazio é «Todo jogo»."""
+    return _MEXIDA.jogo if _MEXIDA.mod == item.entrada.id else ""
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_PARA)
+def opcao_por_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
+    """O «Para» do topo da janela: o jogo cujo valor a janela mostra e muda. Vazio é «Todo jogo»."""
+    if str(o.get("evento") or "") == "click":
+        return None
+    _MEXIDA.armada = ()
+    if not _MEXIDA.mod:
+        raise RuntimeError("A janela da extensão não está aberta. Nada foi alterado.")
+    jogo = str(o.get("valor") or "")
+    if jogo and jogo not in {chave for chave, _nome in _jogos_com_perfil()} | {_o_jogo_em_cena()}:
+        raise RuntimeError("Esse jogo não tem perfil. Nada foi alterado.")
+    _MEXIDA.jogo = jogo
+    _montar_a_janela_da_extensao(_MEXIDA.mod)
+    return _a_pintura_agora(ctx)
+
+
+@gesto("07-lancadores.html", exp.GESTO_AO_PADRAO, grava="_ao_padrao_da_opcao")
+def opcao_ao_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """O ↺ da opção com valor próprio: tira o valor do jogo escolhido, e o padrão vale no jogo."""
+    _MEXIDA.armada = ()
+    mod_id, opcao_id = _partes_do_clique(o, exp.GESTO_AO_PADRAO, 2)
+    item = _a_instalada(mod_id)
+    jogo = _o_jogo_da_janela(item)
+    if item.manifesto is None or not jogo:
+        raise RuntimeError("Escolha um jogo em «Para». Nada foi alterado.")
+    _ao_padrao_da_opcao(item, opcao_id, jogo)
+    _montar_a_janela_da_extensao(mod_id)
+    return _a_pintura_agora(ctx)
+
+
+def _ao_padrao_da_opcao(item: _Instalada, opcao_id: str, jogo: str) -> None:
+    from hefesto_dualsense4unix.mods import opcoes
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
+
+    try:
+        opcoes.ao_padrao(item.manifesto, opcao_id, jogo, _lugares())
+    except InstalacaoRecusadaError as exc:
+        raise RuntimeError(f"{exc.frase} Nada foi alterado.") from exc
 
 
 def _pagina_da_janela(manifesto: Any, mod_id: str) -> exp.PaginaDaJanela | None:
@@ -2097,7 +2189,7 @@ def configurar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
     mod_id = _id_do_clique(o, "configurar-modificacao")
     anterior = _VIVA.mod
     recusa = _desfazer_o_modo(anterior, p) if anterior else None
-    _MEXIDA.mod, _MEXIDA.aba = mod_id, ""
+    _MEXIDA.mod, _MEXIDA.aba, _MEXIDA.jogo = mod_id, "", ""
     _MEXIDA.pintura.esquecer()
     _AGORA.abrir(mod_id, p)
     _AGORA.ler(mod_id, p)
@@ -2337,7 +2429,10 @@ def _a_extensao_volta_ao_guardado(item: _Instalada, opcao_id: str, p: Any) -> No
     no lugar do último arrastar, aplicado sem gravar."""
     from hefesto_dualsense4unix.mods import opcoes
 
-    guardado = opcoes.ler(item.manifesto, _lugares())[opcao_id]
+    if not _vale_agora(item, opcao_id):
+        return
+    jogo = _o_jogo_da_janela(item)
+    guardado = opcoes.ler(item.manifesto, _lugares(), jogo or None)[opcao_id]
     p.chamar_com_o_corpo(METODO_DA_OPCAO, mod=item.entrada.id, id=opcao_id, valor=guardado)
 
 
@@ -2510,9 +2605,14 @@ def _guardar_a_opcao_da_modificacao(item: _Instalada, valores: dict[str, Any]) -
     from hefesto_dualsense4unix.mods import opcoes
 
     _MEXIDA.recusa_do_importar = {}
+    jogo = _o_jogo_da_janela(item)
+    por_id = {x.id: x for x in item.manifesto.opcoes}
     for opcao_id, valor in _livre_primeiro(item.manifesto, valores):
+        propria = bool(jogo) and opcao_id in por_id and opcoes.vale_por_jogo(
+            item.manifesto, por_id[opcao_id])
         with _dizendo_na_linha(item, opcao_id):
-            opcoes.guardar(item.manifesto, opcao_id, valor, _lugares())
+            opcoes.guardar(item.manifesto, opcao_id, valor, _lugares(),
+                           jogo=jogo if propria else None)
 
 
 def _jogos_com_a_caixa(marcados: list[str], jogo: str) -> list[str]:
@@ -2527,10 +2627,11 @@ def _jogos_com_a_caixa(marcados: list[str], jogo: str) -> list[str]:
 
 
 def _valor_na_janela(item: _Instalada, opcao: Any) -> Any:
-    """O que a janela mostra agora: o guardado."""
+    """O que a janela mostra agora: o guardado, com o valor do jogo escolhido por cima."""
     from hefesto_dualsense4unix.mods import opcoes
 
-    return opcoes.ler(item.manifesto, _lugares())[opcao.id]
+    jogo = _o_jogo_da_janela(item) if opcoes.vale_por_jogo(item.manifesto, opcao) else ""
+    return opcoes.ler(item.manifesto, _lugares(), jogo or None)[opcao.id]
 
 
 @gesto("07-lancadores.html", "mais-da-modificacao", grava="_mexer_na_modificacao")
@@ -3862,10 +3963,22 @@ def arrastar_a_opcao_da_modificacao(ctx: Contexto, o: dict[str, Any],
     _MEXIDA.armada = ()
     mod_id, opcao_id = _partes_do_clique(o, exp.GESTO_DA_OPCAO_VIVA, 2)
     valor = _valor_do_deslizante(o)
-    if valor is None:
+    if valor is None or not _vale_agora(_a_instalada(mod_id), opcao_id):
         return {}
     _OPCOES_VIVAS.enviar(mod_id, opcao_id, valor, _numero(o.get("carimbo")), p)
     return {}
+
+
+def _vale_agora(item: _Instalada, opcao_id: str) -> bool:
+    """O que se muda na janela já vale na extensão: sem jogo escolhido, quando o jogo em cena não
+    tem valor próprio na opção; com jogo escolhido, quando ele é o que está em cena."""
+    from hefesto_dualsense4unix.mods import opcoes
+
+    escolhido, em_cena = _o_jogo_da_janela(item), _o_jogo_em_cena()
+    if escolhido:
+        return escolhido == em_cena
+    return not (em_cena and item.manifesto is not None
+                and opcao_id in opcoes.do_jogo(item.manifesto, em_cena, _lugares()))
 
 
 BARRA_SOB_O_DEDO_S = 1.5
@@ -4051,4 +4164,4 @@ SEM_ECO = (*SEM_ECO, exp.GESTO_DA_ACAO, exp.GESTO_DO_LIVRE, exp.GESTO_DE_SOLTAR,
            exp.GESTO_DA_OPCAO_VIVA, exp.GESTO_DA_BARRA_VIVA, exp.GESTO_DE_SOLTAR_A_BARRA,
            exp.GESTO_DA_PAGINA,
            exp.GESTO_DE_GRAVAR, exp.GESTO_DE_ESQUECER_A_FORMA, exp.GESTO_DO_MODO,
-           exp.GESTO_DO_CANCELAR)
+           exp.GESTO_DO_CANCELAR, exp.GESTO_DO_PARA, exp.GESTO_AO_PADRAO)
