@@ -3,8 +3,8 @@
 
 O CodeQL acusava `js/xss-through-dom` em quatro lugares do JavaScript do gerador
 (`pagina_do_mapa.py`) e `js/incomplete-multi-character-sanitization` na regex que tirava tag da dica
-do título. A cura mora no GERADOR, em `EDICOES_DO_CODEQL`; o `mockup/` e o publicado se regeram pelo
-`--publicar`. Esta régua lê o que o gerador PRODUZ, não a origem congelada.
+do título. A cura mora no MOLDE (`mockup/moldes/mapa-das-portas.html`); o `mockup/` e o publicado
+se regeram pelo `--publicar`. Esta régua lê o que o gerador PRODUZ do molde.
 
 MORDIDAS: devolver qualquer das cinco trocas ao texto antigo (a regex `<[^>]+>`, a opção montada
 como cadeia, o número de entrada lido do atributo, o título da face sem escape) reprova o caso que a
@@ -73,10 +73,11 @@ def test_o_titulo_da_face_vai_escapado_para_o_innerhtml(pagina: str) -> None:
     assert "<h3>' + emAtributo(f.titulo || f.nome) + '</h3>" in pagina
 
 
-def test_toda_edicao_do_codeql_esta_na_lista_do_gerador() -> None:
-    """Edição fora de `EDICOES` é edição que não roda: a página nasceria sem a cura."""
-    for edicao in gerador.EDICOES_DO_CODEQL:
-        assert edicao in gerador.EDICOES
+def test_a_cura_do_codeql_mora_no_molde() -> None:
+    """O `emAtributo` e o parser da dica estão no molde: a página nasce com a cura."""
+    molde = gerador.MOLDE.read_text(encoding="utf-8")
+    assert "function emAtributo(" in molde
+    assert "replace(/<[^>]+>/g" not in molde
 
 
 _NOME_COM_MARCA = "<b>Z9</b> & Co"
@@ -177,7 +178,7 @@ def test_no_webkit_o_nome_com_marca_vira_texto_no_titulo_e_a_dica_e_so_texto(
     título da face do hub (antes da cura ele virava negrito, isto é, HTML vivo), e a dica de cada
     troca de «Sugestões» chega sem tag e sem entidade escrita por extenso.
 
-    A MORDIDA: tire o `emAtributo` do `<h3>` em `EDICOES_DO_CODEQL` e a primeira asserção
+    A MORDIDA: tire o `emAtributo` do `<h3>` no molde e a primeira asserção
     reprova; devolva a regex `<[^>]+>` no lugar do `soTexto` e a dica volta a carregar
     `&amp;`/`&lt;` literais onde o texto da troca os tem.
     """

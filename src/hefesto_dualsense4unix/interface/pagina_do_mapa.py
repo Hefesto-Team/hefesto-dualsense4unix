@@ -34,7 +34,7 @@ import sys
 from typing import Any
 
 from hefesto_dualsense4unix.integrations.entrada_a_entrada import LUGARES_DA_PORTA
-from hefesto_dualsense4unix.interface import onde
+from hefesto_dualsense4unix.interface import caixa_da_janela, onde
 from hefesto_dualsense4unix.interface.dados_do_mapa import (  # noqa: F401
     ALTURA_DO_EXEMPLO,
     CAMPOS_DO_ARRANJO,
@@ -87,7 +87,7 @@ def _exemplo_em_js(recuo: str = "  ") -> str:
 
 
 def _com_os_dados(texto: str) -> str:
-    """O molde com o censo de exemplo, os tipos, as cores, os lugares do dono e a base comum."""
+    """O molde com o censo, os tipos, as cores, os lugares do dono, a letra e a base comum."""
     cores = {**CORES_POR_CLASSE, **COR_POR_TIPO_DECLARADO}
     dados = {
         "__EXEMPLO__": _exemplo_em_js(),
@@ -95,6 +95,7 @@ def _com_os_dados(texto: str) -> str:
         "__COR_DO_TIPO__": json.dumps(
             {t: cores.get(t, COR_SEM_CLASSE) for t, _ in TIPOS_DO_APARELHO_NA_PAGINA}),
         "__LUGARES_DA_ENTRADA__": json.dumps(list(LUGARES_DA_PORTA), ensure_ascii=False),
+        "__LETRA_DA_CASA__": caixa_da_janela.letra_da_casa().replace("\n  ", ""),
     }
     for chave, valor in dados.items():
         texto = texto.replace(chave, valor)
@@ -111,8 +112,8 @@ def pagina() -> str:
     """A página: o molde com os dados no lugar. Todo marcador tem de ter achado o seu dado."""
     texto = _com_os_dados(MOLDE.read_text(encoding="utf-8"))
     sobrou = sorted({m for m in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
-                                 "__LUGARES_DA_ENTRADA__", "__BASE_COMUM_CSS__",
-                                 "__BASE_COMUM_JS__") if m in texto})
+                                 "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__",
+                                 "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__") if m in texto})
     if sobrou:
         raise SystemExit(f"ERRO: o molde ficou com marcador sem dado: {', '.join(sobrou)}")
     return texto
