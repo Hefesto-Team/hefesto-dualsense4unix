@@ -5,14 +5,14 @@
       "data": "2026-11-29",
       "nota": "794 linhas de comentário e 52709 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53564,
+      "piso": 53571,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
         "app/actions/config/secao_exame.py": 83,
         "app/actions/config/secao_mesa.py": 118,
         "app/actions/config/secao_orcamento.py": 85,
-        "app/actions/daemon_actions.py": 158,
+        "app/actions/daemon_actions.py": 157,
         "app/actions/external_controllers.py": 62,
         "app/actions/home_actions.py": 270,
         "app/actions/jogar/painel.py": 178,
@@ -65,7 +65,7 @@
         "core/virtual_motion.py": 103,
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
-        "daemon/ipc_handlers.py": 1213,
+        "daemon/ipc_handlers.py": 1214,
         "daemon/launch_env.py": 687,
         "daemon/lifecycle.py": 1230,
         "daemon/protocols.py": 61,
@@ -146,7 +146,7 @@
         "integrations/no_do_vpad.py": 88,
         "integrations/o_cabo_em_espera.py": 45,
         "integrations/ondas_de_som.py": 116,
-        "integrations/opcoes_por_jogo.py": 160,
+        "integrations/opcoes_por_jogo.py": 161,
         "integrations/ordens_da_mesa.py": 165,
         "integrations/pad_usb.py": 209,
         "integrations/plano_de_radio.py": 95,
@@ -154,7 +154,7 @@
         "integrations/ponte_tentativa.py": 221,
         "integrations/porta_do_som.py": 129,
         "integrations/prontuario_dos_jogos.py": 162,
-        "integrations/proton_pin.py": 339,
+        "integrations/proton_pin.py": 344,
         "integrations/qualificar_proton.py": 58,
         "integrations/quem_o_jogo_le.py": 46,
         "integrations/quem_ouve_o_microfone.py": 106,
@@ -163,7 +163,7 @@
         "integrations/receptor_sem_fio.py": 93,
         "integrations/reposicao_dos_lancadores.py": 54,
         "integrations/retrato_do_som.py": 132,
-        "integrations/sentinela_do_wrapper.py": 159,
+        "integrations/sentinela_do_wrapper.py": 157,
         "integrations/sinal_da_barra.py": 180,
         "integrations/steam_em_caixa.py": 59,
         "integrations/steam_input_ponte.py": 195,
@@ -209,7 +209,7 @@
         "interface/pacotes/a06_navegacao.py": 437,
         "interface/pacotes/a07_lancadores.py": 803,
         "interface/pacotes/a08_conexoes.py": 921,
-        "interface/pacotes/a09_sistema.py": 1061,
+        "interface/pacotes/a09_sistema.py": 1058,
         "interface/pacotes/a10_perfis.py": 865,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
         "interface/pacotes/a12_mapa_das_portas.py": 61,
@@ -242,11 +242,11 @@
         "utils/maquina.py": 411,
         "utils/memoria_dos_controles.py": 80,
         "utils/repo_files.py": 55,
-        "utils/session.py": 196,
+        "utils/session.py": 197,
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas da opção por jogo do conjunto wasabi-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto quina-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -745,10 +745,16 @@
           "de": 53541,
           "para": 53564,
           "razao": "o contrato das funções novas da opção por jogo do conjunto wasabi-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53564,
+          "para": 53571,
+          "razao": "o contrato das funções novas do conjunto quina-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
-      "universo": 453
+      "universo": 454
     }
   }
 }
