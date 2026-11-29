@@ -372,7 +372,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_METRICS_PORT": (
         "Porta do servidor de métricas "
-        "(`ENV_METRICS_PORT` em `src/hefesto_dualsense4unix/daemon/subsystems/metrics.py:20`). É "
+        "(`ENV_METRICS_PORT` em `src/hefesto_dualsense4unix/daemon/subsystems/metrics.py:24`). É "
         "parâmetro do instrumento cujo INTERRUPTOR é o verbo `hefesto metrics "
         "ligar` (cli/cmd_metrics.py, que grava o `metrics.flag` lido por "
         "daemon/main.py) — a chave `..._METRICS_ENABLED` saiu em 03/10/2026. "
