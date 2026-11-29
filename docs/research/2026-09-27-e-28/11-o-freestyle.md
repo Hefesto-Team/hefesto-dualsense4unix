@@ -21,7 +21,7 @@ Varreu-se o esquema inteiro do perfil: **83 campos**, dos quais 24 têm ultra, 1
 
 | campo | ultra | de onde vem |
 |---|---|---|
-| gatilhos (modo/params) | `Off` vira `Rigid [5,255]`; os outros modos mantêm a forma e a força maior sobe ao topo que `build_from_name` aceita | índices de `FORCAS_DO_GATILHO` (`src/hefesto_dualsense4unix/profiles/schema.py`), topo sondado no código do gatilho |
+| gatilhos (modo/params) | `Off` vira `Rigid [5,255]` (a projeção desta rodada; o asset de fábrica entrou com `Rigid [5, 200]`, ver «O que ficou aberto»); os outros modos mantêm a forma e a força maior sobe ao topo que `build_from_name` aceita | índices de `FORCAS_DO_GATILHO` (`src/hefesto_dualsense4unix/profiles/schema.py`), topo sondado no código do gatilho |
 | `lightbar_brightness` | 1.0 | o `le=` do campo |
 | `player_led_brightness` | forte | o degrau mais forte de `BRILHOS_DAS_LUZES` (`src/hefesto_dualsense4unix/core/led_control.py`) |
 | `rumble.passthrough` | ligado | — |
@@ -68,7 +68,7 @@ Com isso, o asset no ultra e a decisão `D-2709-O-FREESTYLE-NASCE-NO-ULTRA` pass
 
 ## O que ficou aberto
 
-- **Nada destas duas rodadas está no `dev`.** As duas foram interrompidas: a da tabela durante a conferência, que não devolveu nada, e a da camada ainda no estudo, sem sprint devolvida. Nem o módulo da tabela (`o_ultra`), nem o teste das réguas, nem as decisões `D-2709-O-FREESTYLE-NASCE-NO-ULTRA` e `D-2709-O-FREESTYLE-ANDA-POR-CIMA` existem na árvore.
+- **O que das duas rodadas está no `dev` (conferido em 29/11/2026).** Só o asset de fábrica no ultra, pelo commit `75771c083` (28/09): `assets/profiles_default/freestyle.json` traz gatilhos `Rigid [5, 200]`, brilho da barra 1.0, luzes do número fortes, vibração `max`, alto-falante 102, microfone 100/100, e a régua é `tests/unit/test_o_freestyle_de_fabrica_e_o_decidido.py`. Não existem na árvore o módulo `o_ultra`, o teste `test_o_freestyle_nasce_no_ultra` nem as decisões `D-2709-O-FREESTYLE-NASCE-NO-ULTRA` e `D-2709-O-FREESTYLE-ANDA-POR-CIMA`; valem a `D-2709-O-FREESTYLE-E-UM-PERFIL-QUE-MANDA` e a `D-2709-O-FREESTYLE-TEM-O-QUE-O-USUARIO-CONFIGURAR`. As duas rodadas de 27/09 foram interrompidas (a da tabela na conferência, a da camada no estudo), e o asset veio numa terceira, a de 28/09.
 - O desenho da camada também não durou. Na tarde de 27/09, `docs/data/decisoes-de-produto.csv` passou a trazer a `D-2709-O-FREESTYLE-E-UM-PERFIL-QUE-MANDA` (sprint `O-FREESTYLE-E-UMA-CAMADA-SO-01`), decidida pelo usuário contra a camada fixa: o Freestyle é um perfil que o usuário ajusta nas abas, nasce com tudo no ultra e, ligado, o autoswitch não o troca por perfil de jogo nenhum. A decisão também revoga a `D-2409-COM-O-FREESTYLE-O-JOGO-ENTRA-POR-CIMA`.
 - O volume de captura do microfone não tem valor por controle no nascimento.
 - A seção global de som não alcança os quatro controles na troca de perfil.
