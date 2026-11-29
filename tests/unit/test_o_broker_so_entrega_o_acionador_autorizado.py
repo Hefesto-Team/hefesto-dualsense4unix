@@ -6,7 +6,7 @@ pessoa escolheu o aparelho. O broker só serve a chave que está na lista do roo
 ``pkexec`` do ajudante, com a senha de administrador. Tirar da lista não pede senha.
 
 MORDIDAS: arranque a conferência da lista em ``_cmd_open_acionador`` e o teclado fora da lista
-sai do broker; troque o ``st_mode & 0o022`` de ``acionadores_autorizados`` e a lista que outro
+sai do broker; troque o ``st_mode & 0o022`` de ``ler_a_lista_dos_acionadores`` e a lista que outro
 escreve vale; tire o ``AcionadorNaoAutorizadoError`` do clique e a senha nunca é pedida.
 """
 
@@ -89,7 +89,7 @@ def test_a_lista_que_outro_pode_escrever_vale_vazia(tmp_path: Path, estrago: str
     else:
         lista = tmp_path / "pelo-link"
         lista.symlink_to(tmp_path / "autorizados")
-    assert hb.acionadores_autorizados(str(lista)) == frozenset()
+    assert frozenset(hb.ler_a_lista_dos_acionadores(str(lista))) == frozenset()
     resposta, fd = leitura._pedir(_broker(mesa, lista), no, CHAVE)
     assert fd is None and resposta["error"] == "reject_nao_autorizado", resposta
 
@@ -193,7 +193,7 @@ def test_o_ajudante_autoriza_uma_chave_por_vez_e_nunca_duplica(tmp_path: Path) -
     assert lista.read_text(encoding="ascii").splitlines() == sorted(
         [f"{CHAVE} 30,31", f"{OUTRA} 5"])
     assert lista.stat().st_mode & 0o777 == 0o644
-    assert hb.acionadores_autorizados(str(lista)) == {CHAVE, OUTRA}
+    assert frozenset(hb.ler_a_lista_dos_acionadores(str(lista))) == {CHAVE, OUTRA}
 
     for torta in ("nada\n", "1234:abcd:0123abc\n", f"{CHAVE.upper()}\n", "\n", "",
                   f"{CHAVE} 30;31\n", f"{CHAVE} 768\n", f"{CHAVE} a,b\n"):
@@ -406,7 +406,7 @@ def test_o_acionador_autorizado_chega_a_cada_jogador_da_mesa_mista(
         os.close(fd), mesa.acionador)[1])
 
     def broker(_no: str, chave: str) -> tuple[int | None, str]:
-        if chave in hb.acionadores_autorizados(str(lista)):
+        if chave in frozenset(hb.ler_a_lista_dos_acionadores(str(lista))):
             return os.open(os.devnull, os.O_RDONLY), ""
         return None, "o broker recusou: reject_nao_autorizado"
 
