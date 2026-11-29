@@ -2921,7 +2921,7 @@ def layout_da_steam_no_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[
     try:
         _levar_o_layout(appid)
     except ValueError as erro:
-        raise RuntimeError(str(erro)) from erro
+        raise RuntimeError("O perfil do jogo não aceitou o layout.") from erro
     _montar_os_impedimentos(desenho.STEAM)
     _montar_a_conf(desenho.STEAM, ctx.state)
     return _a_pintura_agora(ctx)
