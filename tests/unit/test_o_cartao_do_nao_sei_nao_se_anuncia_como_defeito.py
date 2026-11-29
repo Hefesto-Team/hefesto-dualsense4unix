@@ -79,7 +79,12 @@ def test_a_08_num_sys_vazio_nao_mostra_alarme(tmp_path: Path) -> None:
     regra = tmp_path / "regra.conf"
     regra.write_text("options btusb enable_autosuspend=N\n", encoding="utf-8")
     itens = [
-        exame.energia_do_radio(parametro=sys_vazio / "enable_autosuspend", conf=regra),
+        exame.energia_do_radio(
+            parametro=sys_vazio / "enable_autosuspend",
+            conf=regra,
+            bluetooth=sys_vazio / "class" / "bluetooth",
+            fontes_de_energia=sys_vazio / "class" / "power_supply",
+        ),
         exame.energia_das_portas(raiz=sys_vazio),
     ]
     assert [i.estado for i in itens] == [exame.ESTADO_NAO_SEI] * 2, (
