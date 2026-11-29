@@ -333,14 +333,12 @@ class AppTray:
         self._vigias = []
 
     def _armar_a_atualizacao(self) -> None:
-        """A bandeja pergunta quando algo pode ter mudado; o relógio é só a rede de segurança."""
         GLib.timeout_add_seconds(REDE_DA_BANDEJA_SEC, self._tick_refresh)
         self._vigiar_o_que_muda()
         self._tick_refresh()
 
     @staticmethod
     def _o_que_vigiar() -> list[tuple[Path, Callable[[str], bool]]]:
-        """As três pastas que mudam o que o menu mostra, cada uma com o nome que importa."""
         from hefesto_dualsense4unix.utils import xdg_paths
 
         socket = xdg_paths.ipc_socket_name()
@@ -375,7 +373,6 @@ class AppTray:
             self._pedir_a_conferencia()
 
     def _pedir_a_conferencia(self) -> None:
-        """Junta a rajada de mudanças numa pergunta só, um instante depois da última."""
         if self._conferencia_agendada:
             return
         self._conferencia_agendada = True
