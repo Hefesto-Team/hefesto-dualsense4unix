@@ -104,7 +104,7 @@ alavanca errada e a abrir bug no lugar errado.
    (`power/control=on`, `autosuspend_delay_ms=-1`) — ver ADR-013 e `USB-POWER-01`.
 
 2. **Dropout `-71` (`EPROTO`) do controlador xHCI.** Em plataformas AMD Ryzen
-   (família Matisse/Zen 2, observada numa plataforma Ryzen Matisse), o *controlador
+   (família Matisse/Zen 2, onde o defeito foi medido), o *controlador
    inteiro* entra em estado de baixa energia governado pelo **Power Supply Idle
    Control** (AGESA/BIOS). O kernel registra `error -71` / `device descriptor
    read/64, error -71` e derruba **todos** os devices daquele barramento (já se
