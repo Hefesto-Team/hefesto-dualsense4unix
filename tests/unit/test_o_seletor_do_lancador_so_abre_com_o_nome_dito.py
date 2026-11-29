@@ -1,6 +1,7 @@
 """O seletor do lançador só abre com o nome dito.
 
-A sprint: O-SELETOR-DO-LANCADOR-SO-ABRE-COM-O-NOME-DITO-01. Desenho escolhido: a opção A, a
+A sprint: O-SELETOR-DO-LANCADOR-SO-ABRE-COM-O-NOME-DITO-01.
+Decisão: D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR. Desenho escolhido: a opção A, a
 janela de sempre; a recusa leva o foco ao campo do nome, com a frase na dica, antes de abrir o
 seletor.
 

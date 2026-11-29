@@ -1,6 +1,7 @@
 """O perfil para compartilhar sai sem o endereço dos controles.
 
-A sprint: O-PERFIL-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES-01. Desenho escolhido: a
+A sprint: O-PERFIL-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES-01.
+Decisão: D-2911-O-EXPORTAR-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES. Desenho escolhido: a
 opção A, um menu pequeno acima do Exportar, com as duas saídas.
 
 MEDIDO EM 29/11/2026, antes da cura: o Exportar copiava o arquivo do perfil, e a seção
