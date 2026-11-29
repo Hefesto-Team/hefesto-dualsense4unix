@@ -310,3 +310,28 @@ def test_o_manter_do_diario_com_um_lancador_de_fora_segue_sem_uma_linha(
     monkeypatch.setattr(pp, "escreve_no_diario", lambda: False)
     assert pp.main(argv) == 0
     assert "itch: 0 escolha(s) apontada(s)" in capsys.readouterr().out
+
+
+def test_o_aplicar_do_guarda_diz_o_que_aplicou_e_depois_cala(mesa: Mesa) -> None:
+    conta = "1000"
+    (mesa.steam / "config" / "loginusers.vdf").write_text(
+        f'"users"\n{{\n\t"{76561197960265728 + int(conta)}"\n\t{{\n'
+        '\t\t"MostRecent"\t\t"1"\n\t\t"Timestamp"\t\t"1"\n\t}\n}\n', encoding="utf-8")
+    localconfig = mesa.steam / "userdata" / conta / "config" / "localconfig.vdf"
+    localconfig.parent.mkdir(parents=True)
+    localconfig.write_text(
+        '"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n'
+        f'\t\t\t{{\n{_TAB * 4}"apps"\n{_TAB * 4}{{\n{_TAB * 5}"{APPID}"\n{_TAB * 5}{{\n'
+        f'{_TAB * 6}"playtime"{_TAB * 2}"42"\n{_TAB * 5}}}\n{_TAB * 4}}}\n'
+        "\t\t\t}\n\t\t}\n\t}\n}\n", encoding="utf-8")
+    tabela = mesa.casa / ".config" / "hefesto-dualsense4unix" / "opcoes_por_jogo.txt"
+    tabela.write_text(f"{APPID}\tPROTON_LOG=1 %command%\n", encoding="utf-8")
+
+    rc, linhas = mesa.aplicar(diario=True)
+    assert rc == 0, linhas
+    assert f"[opcoes-por-jogo] {APPID}: aplicado" in linhas, linhas
+    assert any(linha.startswith("[opcoes-por-jogo] resultado=") for linha in linhas), linhas
+    assert "PROTON_LOG=1" in localconfig.read_text(encoding="utf-8")
+    assert mesa.aplicar(diario=True) == (0, [])
+    rc, linhas = mesa.aplicar(diario=False)
+    assert (rc, linhas) == (0, ["[opcoes-por-jogo] resultado=nada_a_fazer"]), linhas
