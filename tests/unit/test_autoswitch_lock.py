@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -21,6 +22,7 @@ from hefesto_dualsense4unix.profiles.schema import (
 )
 from hefesto_dualsense4unix.testing import FakeController
 
+PRAZO_DA_SUBIDA_S = 30.0
 APPID_MMJ = 9942223
 WM_MMJ = f"steam_app_{APPID_MMJ}"
 
@@ -263,12 +265,30 @@ class TestPersistencia:
         assert sess.load_freestyle_ligado() is False
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("subida_lenta_s", [0.0, 2.5], ids=["subida-quente", "subida-lenta"])
     async def test_boot_retoma_o_freestyle_da_sessao_anterior(
-        self, isolated_profiles_dir: Path, monkeypatch: pytest.MonkeyPatch
+        self, isolated_profiles_dir: Path, monkeypatch: pytest.MonkeyPatch,
+        subida_lenta_s: float
     ) -> None:
-        """`lifecycle.run` carrega a flag no boot — a escolha do usuário atravessa"""
+        """`lifecycle.run` carrega a flag no boot — a escolha do usuário atravessa.
+
+        A subida importa todo módulo do serviço antes de ler a flag (frio, 1,0 s numa máquina
+        parada e 2,4 a 3,1 s com a CPU toda ocupada, medido em 29/11/2026): a espera é pelo
+        perfil aplicado, com prazo de máquina carregada, e nunca por um tique fixo de 2 s. A
+        variante lenta põe 2,5 s no import da subida, o disco frio de quem sobe com o CI cheio.
+        """
         from hefesto_dualsense4unix.core.controller import ControllerState
+        from hefesto_dualsense4unix.daemon import lifecycle
         from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+
+        if subida_lenta_s:
+            importar = lifecycle._importar_o_que_a_subida_usa
+
+            def importar_devagar() -> None:
+                time.sleep(subida_lenta_s)
+                importar()
+
+            monkeypatch.setattr(lifecycle, "_importar_o_que_a_subida_usa", importar_devagar)
 
         save_profile(
             Profile(name=loader_module.NOME_DO_PADRAO, match=MatchAny(), priority=0)
@@ -311,9 +331,9 @@ class TestPersistencia:
             config=config,
         )
         task = asyncio.create_task(daemon.run())
-        for _ in range(200):
-            if daemon.store.active_profile == loader_module.NOME_DO_PADRAO:
-                break
+        fim = time.monotonic() + PRAZO_DA_SUBIDA_S
+        while (daemon.store.active_profile != loader_module.NOME_DO_PADRAO
+               and time.monotonic() < fim):
             await asyncio.sleep(0.01)
         try:
             assert daemon.store.freestyle_ligado is True
