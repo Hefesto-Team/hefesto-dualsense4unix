@@ -88,8 +88,7 @@ def big_picture_ligado(estado: dict[str, Any] | None) -> bool | None:
 
 
 def na_steam_de_agora(estado: dict[str, Any] | None) -> str:
-    """O que a Steam navega, pelo daemon: o Big Picture, ou o «Steam padrão». Sem o bloco, o Big
-    Picture (o que a tela sempre mostrou)."""
+    """O que a Steam navega, pelo daemon; sem o bloco, o Big Picture."""
     bloco = _navegacao(estado).get("big_picture")
     escolhido = bloco.get("na_steam") if isinstance(bloco, dict) else None
     return NA_STEAM_PADRAO if escolhido == NA_STEAM_PADRAO else NA_STEAM_BIG_PICTURE
@@ -905,9 +904,8 @@ def travar_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
 
 @gesto("06-navegacao.html", "na-steam", grava="navegacao.big_picture.set")
 def na_steam(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Na Steam»: o que a Steam navega. «Big Picture»: o Hefesto entrega a tecla a ele. «Steam
-    padrão»: a Steam navega como está e o Hefesto não entrega tecla; a escolha é da máquina e vale
-    para os quatro controles, em todo modo."""
+    """«Na Steam»: no «Big Picture» o Hefesto entrega a tecla; no «Steam padrão», não. É da
+    máquina: vale para os quatro controles, em todo modo."""
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
     if escolhido not in (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO):
         raise ValueError(

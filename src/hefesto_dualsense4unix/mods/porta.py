@@ -1313,8 +1313,7 @@ TETO_DA_FRASE_DA_RECUSA = 160
 
 @dataclass(frozen=True)
 class RecusasDaExtensao:
-    """O que a porta recusou a uma extensão na janela: quantas, por que código, a última frase
-    e a hora de parede (o que a tela mostra na dica da chave)."""
+    """O que a porta recusou a uma extensão na janela: quantas, por código, a última e quando."""
 
     total: int
     por_motivo: dict[int, int]
@@ -1324,10 +1323,8 @@ class RecusasDaExtensao:
 
 
 def recusas_da_linha(bruto: Any, agora: float) -> RecusasDaExtensao | None:
-    """A conta que o supervisor grava na linha da extensão, lida pela tela e pelo doctor: só
-    vale com :data:`PISO_DAS_RECUSAS` pedidos recusados e a última dentro da
-    :data:`JANELA_DAS_RECUSAS_S` de ``agora`` (hora de parede). Gesto isolado, conta velha ou
-    campo que não se lê dão ``None``."""
+    """A conta gravada na linha da extensão, acima do :data:`PISO_DAS_RECUSAS` e com a última
+    na :data:`JANELA_DAS_RECUSAS_S` de ``agora`` (parede); senão, ou ilegível, ``None``."""
     if not isinstance(bruto, dict):
         return None
     total, em = bruto.get("total"), bruto.get("em")
@@ -1438,8 +1435,7 @@ class Porta:
                 logger.warning("mods_porta_recusa_sem_aviso", mod=mod_id, exc_info=True)
 
     def recusas_de(self, mod_id: str) -> RecusasDaExtensao | None:
-        """As recusas de ``mod_id`` na última :data:`JANELA_DAS_RECUSAS_S`, ou ``None`` sem
-        nenhuma. É a única conta: a tela e o doctor leem esta."""
+        """As recusas de ``mod_id`` na janela, ou ``None``: a conta única da tela e do doctor."""
         fila = self._recusas.get(mod_id)
         if not fila:
             return None

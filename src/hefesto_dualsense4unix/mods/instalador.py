@@ -273,9 +273,8 @@ class Lugares:
 
 
 class Aceite(BaseModel):
-    """O que valia de aceite numa versão: o endereço e a ``ref``, as permissões, os aparelhos, os
-    alcances, o aviso e o preparo. É o que a volta para a versão guardada devolve junto do código;
-    ``origem`` e ``endereco`` vazios (registro de antes da troca de endereço) não mudam nada."""
+    """O aceite de uma versão (endereço, ``ref``, permissões, aparelhos, alcances, aviso, preparo),
+    que a volta para a guardada devolve; ``origem`` e ``endereco`` vazios não mudam nada."""
 
     model_config = ConfigDict(extra="ignore")
 

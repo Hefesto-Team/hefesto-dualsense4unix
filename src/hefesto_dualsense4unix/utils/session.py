@@ -853,10 +853,7 @@ NA_STEAM_ACEITOS = (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO)
 
 
 def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> None:
-    """Guarda o «Modo Big Picture na Steam»: ``{"ligado": bool, "na_steam": str}``.
-
-    ``na_steam`` é o que a Steam navega quando a navegação é do usuário: o Big Picture (o Hefesto
-    entrega a tecla) ou o «Steam padrão» (a Steam navega como está, sem o Hefesto).
+    """Guarda o «Modo Big Picture» e o que a Steam navega: ``{"ligado", "na_steam"}``.
 
     A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. É da
     máquina e não do perfil, como a Navegação Interna: trocar de perfil não o
