@@ -139,12 +139,48 @@ def _ordem(versao: str) -> tuple[int, ...]:
     return tuple(int(p) for p in re.findall(r"\d+", versao))
 
 
+_Lembrado = tuple[str, tuple[object, ...], dict[str, str]]
+_modinfos_lembrados: dict[tuple[object, str, str], _Lembrado] = {}
+_TETO_DOS_MODINFOS = 32
+
+
+def _assinatura(maquina: Maquina, kernel: str, arquivo: str) -> tuple[object, ...] | None:
+    """O que muda quando o módulo muda: o ``.ko`` (tamanho e ``mtime``) e o ``modules.dep`` do
+    kernel, que o ``depmod`` regrava a cada módulo novo. Sem o ``.ko`` no disco, ``None``: não
+    há o que lembrar."""
+    try:
+        ko = Path(arquivo).stat()
+    except OSError:
+        return None
+    dep: tuple[int, int] | None = None
+    with contextlib.suppress(OSError):
+        marca = maquina.no_sistema(f"lib/modules/{kernel}/modules.dep").stat()
+        dep = (marca.st_size, marca.st_mtime_ns)
+    return (arquivo, ko.st_size, ko.st_mtime_ns, dep)
+
+
 def _modinfo(maquina: Maquina, kernel: str, nome: str) -> dict[str, str]:
+    """Os campos ``filename`` e ``srcversion`` do ``modinfo``, lembrados enquanto a
+    assinatura do módulo no disco for a mesma: a aba Conexões pergunta a cada segundo."""
+    chave = (maquina, kernel, nome)
+    lembrado = _modinfos_lembrados.get(chave)
+    if lembrado is not None:
+        atual = _assinatura(maquina, kernel, lembrado[0])
+        if atual is not None and lembrado[1] == atual:
+            return dict(lembrado[2])
     campos: dict[str, str] = {}
     for linha in (maquina.comando(["modinfo", "-k", kernel, nome]) or "").splitlines():
-        chave, _, valor = linha.partition(":")
-        if chave in ("filename", "srcversion"):
-            campos.setdefault(chave, valor.strip())
+        chave_do_campo, _, valor = linha.partition(":")
+        if chave_do_campo in ("filename", "srcversion"):
+            campos.setdefault(chave_do_campo, valor.strip())
+    arquivo = campos.get("filename", "")
+    assinatura = _assinatura(maquina, kernel, arquivo) if arquivo else None
+    if assinatura is None:
+        _modinfos_lembrados.pop(chave, None)
+        return campos
+    if len(_modinfos_lembrados) >= _TETO_DOS_MODINFOS:
+        _modinfos_lembrados.clear()
+    _modinfos_lembrados[chave] = (arquivo, assinatura, dict(campos))
     return campos
 
 
