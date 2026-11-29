@@ -1,13 +1,16 @@
 # A porta das modificações
 
 O contrato entre uma modificação ([ADR-021](../adr/021-modificacoes-por-processo.md)) e o serviço.
-Versão da porta: **2** (`API_DAS_MODIFICACOES`, em `src/hefesto_dualsense4unix/mods/__init__.py`). A 2
-(19/10/2026) acrescentou o `aviso` do manifesto e o `lancador.jogos`; o resto é o da 1, e a faixa
-`">=1,<3"` aceita as duas. O `lancador.abrir`, o `mira.ligada`, o `vibracao.escala` e o tópico <!-- ref-externa: método da porta das extensões, não do daemon -->
-`jogo.estilo` (14/11/2026), o `corpo.ligar` (16/11/2026) e o `alto_falante.ligar` (29/11/2026) entraram na 2 sem mudar a faixa: a extensão que os pede declara as
-permissões novas, e o Hefesto que não as conhece recusa o manifesto com a frase. O mesmo vale para o
-`responde` das ações (16/11/2026). O campo `em_cena` do `perfil.trocou` (16/11/2026) também entrou na 2: é um campo <!-- ref-externa: tópico do barramento, não método do daemon -->
-a mais, e quem não o lê segue igual.
+Versão da porta: **2** (`API_DAS_MODIFICACOES`, em `src/hefesto_dualsense4unix/mods/__init__.py`). A faixa
+`">=1,<3"` aceita a 1 e a 2. O que entrou na 2 sem mudar a faixa: a extensão que o pede declara a permissão nova, e o
+Hefesto que não a conhece recusa o manifesto com a frase.
+
+| entrou na porta 2 | desde |
+| --- | --- |
+| o `aviso` do manifesto e o `lancador.jogos` (a própria 2) | 19/10/2026 |
+| o `lancador.abrir`, o `mira.ligada`, o `vibracao.escala` e o tópico `jogo.estilo` | 14/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `corpo.ligar`, o `responde` das ações e o campo `em_cena` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 16/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 
 ## O que o filho recebe
 
@@ -696,7 +699,7 @@ A interface desenha a janela «Configurar» de cada extensão do que o `hefesto-
 código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opcionais, `escolhas`, `padrao`, `grupo`,
 `aparece_com`, `dica`, `unidade` e `zero`.
 
-- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
+- **`tipo`**: `escolha` (lista em `escolhas`), `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `endereco`, `por_botao`, `livre` (ver «As ações, os aparelhos e o controle livre»), `memoria`, `importar` e `css` (só em extensão de tema; ver «O CSS de quem usa»). A `cor` é um
   seletor de cor da interface; o valor é `#rrggbb` em minúsculas, e um `padrao` que não seja `#rrggbb` recusa
   o manifesto. O `deslizante` declara `minimo`, `maximo` e `passo` (`minimo` menor que `maximo`, `passo`
   maior que zero) e o `padrao`, **obrigatório** e dentro da faixa: é a posição inicial; a janela desenha um
@@ -751,6 +754,13 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   mostra o degrau que o aparelho faz naquela posição (`7/20`), também enquanto se arrasta: a fração da faixa
   em `degraus`, arredondada para cima, e o degrau 1 em toda posição acima do mínimo. A faixa anda pelo `passo`.
   Entra na mesma `api` 2; o Hefesto de antes dele recusa o manifesto pelo campo.
+- **`formato`**: só no `importar`, e o `importar` só com ele (sem `padrao`): `tema`, `logo` ou `json`. A pessoa escolhe o
+  arquivo na janela, e o Hefesto o confere antes de gravar a cópia em `<config>/mods/<id>/<opção>.importado`: o `tema`
+  passa pela régua da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
+  bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O valor da
+  opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
+- **`herda`**: `{id de outra opção da antiga: {valor da antiga em JSON: valor daqui}}`, lido pelo `substitui` (ver «A
+  extensão que substitui outra»).
 - **`cartao`** (desde 16/11/2026): o nome (até 30 letras) do cartão em que a opção mora dentro da aba. As opções
   do mesmo cartão viram um cartão só, numa grade que corre em colunas, no lugar da primeira opção; a opção de
   `rotulo` igual ao nome do cartão é a linha do título, e as outras vêm embaixo. Sem essa opção, o título é o nome.
@@ -1014,6 +1024,24 @@ A mesma porta (e protocolo) não se repete, e `portas` sem rede recusa o manifes
 máquina já escuta fica de fora, e a extensão abre assim mesmo. Sem o `pasta`, a caixa com rede fica no espaço de rede da
 casa, e o «sim» diz que a rede inclui os serviços desta máquina.
 
+## O Bluetooth da extensão
+
+Com a permissão `bluetooth`, a extensão na caixa não recebe o `/run/dbus` nem o barramento do sistema (desde
+25/11/2026). O supervisor abre, para cada uma, um `xdg-dbus-proxy` com o `FILTRO_DO_BLUEZ`
+(`src/hefesto_dualsense4unix/integrations/bluez_dbus.py`), monta o soquete dele dentro da caixa em
+`/run/dbus/system_bus_socket` e põe a `DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket` no ambiente
+(`src/hefesto_dualsense4unix/mods/supervisor.py`). Dentro da caixa o `/var/run` não existe: o cliente que ignora a
+variável não acha o barramento. O proxy filtra:
+
+- **Passa:** só o serviço `org.bluez`: a leitura dos objetos e das propriedades (`GetManagedObjects`, `Get`, `GetAll`,
+  `Introspect`), a descoberta (`SetDiscoveryFilter`, `StartDiscovery`, `StopDiscovery`), o `Connect` e o `Disconnect` do
+  aparelho, a leitura, a escrita e as notificações do GATT (característica e descritor, com `AcquireNotify` e
+  `AcquireWrite`) e os sinais do `/org/bluez`.
+- **Barrado:** o `RemoveDevice`, o `Set`, o `Pair`, qualquer outro método e qualquer outro serviço do barramento.
+
+Sem o `xdg-dbus-proxy` na máquina a extensão com `bluetooth` não abre, e o estado diz «Falta o xdg-dbus-proxy». A
+extensão sem `bluetooth` não vê o `/sys/class/bluetooth` nem o proxy.
+
 ## Os aparelhos da caixa (o que o manifesto declara)
 
 Com a permissão `aparelhos`, a caixa fica com o `/dev` mínimo do `bwrap` e recebe só os nós dos aparelhos que o
@@ -1102,7 +1130,18 @@ manifesto aceita só estas chaves:
 - `cor_pela_opcao` e `botoes_pela_opcao`: o `id` de uma opção do tipo `ligado` da própria extensão; a cor (ou o
   lado) vale só enquanto essa opção estiver ligada (a escolha guardada, senão o `padrao`). Sem a chave, vale
   sempre. A instalação recusa, com a frase, a chave que aponta para opção que não existe ou que não é `ligado`,
-  e a que liga uma escolha que o bloco não faz (`botoes_pela_opcao` sem `botoes`).
+  e a que liga uma escolha que o bloco não faz (`botoes_pela_opcao` sem `botoes`);
+- `folhas_por_escolha` (`{escolha: arquivo}`) e `importados_por_escolha` (`{escolha: id de uma opção importar de
+  formato tema}`): a cor vem da escolha de uma opção `escolha`, a que `cor_pela_opcao` aponta (a chave passa a ser
+  obrigatória). Não andam com `folha` nem `arquivo`; a mesma escolha vem do pacote ou do importado, nunca dos dois; a
+  escolha que o mapa não traz deixa a cor da casa. Cada arquivo do pacote passa pela régua da folha ao instalar e ao
+  ligar;
+- `lados_por_escolha` (`{escolha: esquerda|direita}`): o lado vem da escolha da opção `escolha` que
+  `botoes_pela_opcao` aponta, no lugar de `botoes`; os dois não andam juntos;
+- `destaque_pela_opcao`: o `id` de uma opção `cor`, cujo valor pinta o destaque (`--green`), pela régua do tema; `destaque_ligado_pela_opcao`, que só vale com ele, aponta uma opção `ligado` que acende e
+  apaga o destaque;
+- `logo_pela_opcao`: o `id` de uma opção `importar` de formato `logo`, cuja imagem a janela põe na logo, pela
+  extensão ligada por último que a traz.
 
 A cor e o lado se escolhem à parte: cada um vale pela extensão ligada por último que o traz, e as outras ficam
 nos avisos (««X» também escolhe o lado dos botões, e vale o da «Y».»). Quem confere a folha é
@@ -1179,6 +1218,22 @@ frase nomeia cada uma pelo `id`. A exceção é a volta de versão: a antiga ins
 mesma pasta, letra por letra, ou o mesmo git) toma o lugar da substituta; esta sai pelo caminho do `substitui` (para,
 passa as escolhas e o `meu.css`, é removida), e os arquivos que a substituta declara em `leva_dados` voltam à pasta de
 dados da antiga, o mesmo caminho da ida ao contrário.
+
+## As permissões
+
+A permissão é uma palavra do manifesto, mostrada antes do «sim»; a que o Hefesto não conhece recusa o manifesto.
+Cada uma abre só o que a frase de produto diz:
+
+- **Ler**, uma por tópico de `eventos.assinar`: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
+  `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`, `ler:jogo.som`,
+  `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`, `ler:jogo.estilo`,
+  `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba` e `ler:acessorios.gesto`;
+- **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
+  `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
+- **Rede**, uma só por extensão: `rede:nenhuma`, `rede:local` ou `rede:internet`;
+- **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso` e
+  `pedir:lancador.abrir`;
+- **As avulsas:** `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.
 
 ## O teto das assinaturas, dos pedidos e das conexões
 
