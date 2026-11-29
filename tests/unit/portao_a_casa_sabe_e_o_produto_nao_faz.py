@@ -528,46 +528,6 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "fluxo de quem usa passa por aqui; se um dia o tempo for pedido na tela, vira "
         "promessa com porta."
     ),
-    "HEFESTO_DUALSENSE4UNIX_ORDEM_DOS_NOS": (
-        "09/10/2026, O-SOM-DE-CADA-PAD-NA-ORDEM-DO-HIDRAW-01 — a ordem dos nós de háptica: "
-        "assento, assento-sem-refazer ou endereco (integrations/endpoint_de_haptica.py, "
-        "`INTERRUPTOR_DA_ORDEM_DOS_NOS`). Interruptor de ensaio: o padrão é a "
-        "constante com nome, nenhuma unit, install ou empacotamento escreve a chave, e "
-        "a casa troca X por Y com `systemctl --user set-environment`. Nenhum "
-        "fluxo de quem usa passa por aqui; a decisão está a validar no aparelho."
-    ),
-    "HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO": (
-        "09/10/2026, A-GRACA-DO-JOGO-NAO-JOGA-FORA-O-PRIMEIRO-EFEITO-01 — o gatilho que o jogo "
-        "manda na graça: guarda ou descarta (integrations/uhid_gamepad.py, "
-        "`_INTERRUPTOR_DA_GRACA`). Interruptor de ensaio: o padrão é a "
-        "constante com nome, nenhuma unit, install ou empacotamento escreve a chave, e "
-        "a casa troca X por Y com `systemctl --user set-environment`. Nenhum "
-        "fluxo de quem usa passa por aqui; a decisão está a validar no aparelho."
-    ),
-    "HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO_S": (
-        "09/10/2026, A-GRACA-DO-JOGO-NAO-JOGA-FORA-O-PRIMEIRO-EFEITO-01 — o prazo da graça, de 0 a"
-        " 5 s (integrations/uhid_gamepad.py, `_INTERRUPTOR_DO_PRAZO_DA_GRACA`). Interruptor de "
-        "ensaio: o padrão é a "
-        "constante com nome, nenhuma unit, install ou empacotamento escreve a chave, e "
-        "a casa troca X por Y com `systemctl --user set-environment`. Nenhum "
-        "fluxo de quem usa passa por aqui; a decisão está a validar no aparelho."
-    ),
-    "HEFESTO_DUALSENSE4UNIX_REPLICA_DO_GATILHO": (
-        "09/10/2026, A-GRACA-DO-JOGO-NAO-JOGA-FORA-O-PRIMEIRO-EFEITO-01 — a réplica do gatilho: "
-        "sequencia ou coalescido (integrations/uhid_gamepad.py, "
-        "`_INTERRUPTOR_DA_REPLICA_DO_GATILHO`). Interruptor de ensaio: o padrão é a "
-        "constante com nome, nenhuma unit, install ou empacotamento escreve a chave, e "
-        "a casa troca X por Y com `systemctl --user set-environment`. Nenhum "
-        "fluxo de quem usa passa por aqui; a decisão está a validar no aparelho."
-    ),
-    "HEFESTO_DUALSENSE4UNIX_RECOLHER_O_CEDIDO": (
-        "09/10/2026, O-PAD-CEDIDO-AO-P1-NAO-FALA-COM-O-APARELHO-QUE-CEDEU-01 — o recolhimento do "
-        "pad cedido: calado ou com-parada (daemon/subsystems/coop.py, "
-        "`INTERRUPTOR_DO_RECOLHIMENTO`). Interruptor de ensaio: o padrão é a "
-        "constante com nome, nenhuma unit, install ou empacotamento escreve a chave, e "
-        "a casa troca X por Y com `systemctl --user set-environment`. Nenhum "
-        "fluxo de quem usa passa por aqui; a decisão está a validar no aparelho."
-    ),
     "HEFESTO_WIREPLUMBER_SISTEMA": (
         "13/10/2026, as regras do som no WirePlumber da distro — desvia as pastas de sistema "
         "que decidem a forma do drop-in (`wireplumber_forma` em "

@@ -1234,16 +1234,10 @@ class AltoFalanteSubsystem:
             numero_do_assento,
         )
         from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
-            ORDEM_PELO_ASSENTO,
-            ORDEM_PELO_ENDERECO,
             nome_da_marca,
-            ordem_dos_nos,
             plano_da_ordem,
         )
 
-        ordem = ordem_dos_nos()
-        if ordem == ORDEM_PELO_ENDERECO:
-            return list(de_pe_agora)
         no_servidor: dict[str, int] = {}
         for marca in de_pe_agora:
             indices = [
@@ -1255,7 +1249,6 @@ class AltoFalanteSubsystem:
             de_pe_agora,
             lambda marca: numero_do_assento(de_pe_agora.get(marca, "")),
             no_servidor if de_pe is not None else None,
-            refazer=ordem == ORDEM_PELO_ASSENTO,
         )
         plano = (tuple(na_ordem), tuple(refazer))
         if not refazer or plano == getattr(self, "_ordem_ja_refeita", None):

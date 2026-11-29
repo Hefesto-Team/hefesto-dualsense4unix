@@ -10,8 +10,8 @@ O lado do P1 é coerente: entrada e vibração do pad 1 seguem o mesmo dono.
 O jogador que cedeu o aparelho ao posto de P1 não fala mais com ele
 (`O-PAD-CEDIDO-AO-P1-NAO-FALA-COM-O-APARELHO-QUE-CEDEU-01`, 09/10/2026): o pad
 dele descarta, o motor que ele deixou ligado para na cessão, e o recolhimento
-não manda parada nem zero. O interruptor `HEFESTO_DUALSENSE4UNIX_RECOLHER_O_CEDIDO`
-(`calado`, o padrão; `com-parada`, o de antes) troca sem editar código.
+não manda parada nem zero. O recolhimento calado é o único caminho
+(`D-0910-O-CEDIDO-CALA`, validada em 22/10/2026).
 
 AS MORDIDAS: tirar o descarte do sink do cedido reprova
 `test_o_pad_2_cedido_nao_vibra_o_aparelho_que_agora_e_o_p1`; devolver a parada
@@ -30,7 +30,6 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp_mod
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 
@@ -103,7 +102,6 @@ class _Vpad:
 
 class Jogo:
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.delenv(coop_mod.INTERRUPTOR_DO_RECOLHIMENTO, raising=False)
         self.mesa = Mesa()
         self.daemon = SimpleNamespace(
             config=SimpleNamespace(
@@ -248,24 +246,3 @@ def test_a_cessao_sem_motor_ligado_nao_escreve_nada(jogo: Jogo) -> None:
     antes = len(jogo.mesa.escritas)
     jogo.mesa.passa_o_posto(P2)
     assert jogo.mesa.escritas[antes:] == []
-
-
-def test_o_interruptor_com_parada_volta_ao_de_antes(
-    jogo: Jogo, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(coop_mod.INTERRUPTOR_DO_RECOLHIMENTO, coop_mod.RECOLHER_COM_PARADA)
-    jogo.mesa.sai(P1)
-    jogo.mesa.passa_o_posto(P2)
-    assert jogo.pede(2) == [P2]
-    jogo.coop._recolher_os_cedidos()
-    assert jogo.mesa.paradas == [P2]
-
-
-@pytest.mark.parametrize("valor", ["", "outro", "CALADO"])
-def test_valor_desconhecido_fica_na_constante(
-    monkeypatch: pytest.MonkeyPatch, valor: str
-) -> None:
-    monkeypatch.setenv(coop_mod.INTERRUPTOR_DO_RECOLHIMENTO, valor)
-    assert coop_mod.recolher_calado() is (
-        coop_mod.RECOLHIMENTO_DO_CEDIDO == coop_mod.RECOLHER_CALADO
-    )

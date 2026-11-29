@@ -29,9 +29,6 @@ gravadas antes, sem servidor nenhum.
 
 AS VARIÁVEIS (uma linha por variável no fim)
 --------------------------------------------
-- a ordem dos nós no daemon: ``HEFESTO_DUALSENSE4UNIX_ORDEM_DOS_NOS`` no
-  ambiente do daemon (``assento``, ``assento-sem-refazer`` ou ``endereco``),
-  lida do ``/proc`` dele;
 - a ordem medida: a lista do servidor bate com os assentos, ou não;
 - a âncora: quantos nós sobem ao gadget, e se algum contêiner se repete;
 - o jogo: em qual controle cada fluxo toca;
@@ -63,7 +60,6 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     TAMANHO_DA_MARCA_DO_APARELHO,
 )
 from hefesto_dualsense4unix.integrations.endpoint_de_haptica import (
-    INTERRUPTOR_DA_ORDEM_DOS_NOS,
     MARCA_DO_NOME,
     NOME_DA_HAPTICA_DO_CONTROLE,
 )
@@ -215,31 +211,6 @@ def ha_daemon(env: dict[str, str], uid: int) -> bool:
     return False
 
 
-def ordem_pedida_ao_daemon(raiz_proc: str = "/proc") -> str:
-    """O valor do interruptor da ordem no ambiente do daemon, lido do ``/proc``."""
-    try:
-        pids = [p for p in os.listdir(raiz_proc) if p.isdigit()]
-    except OSError:
-        return "não sei"
-    for pid in pids:
-        try:
-            linha = Path(raiz_proc, pid, "cmdline").read_bytes().replace(b"\0", b" ")
-        except OSError:
-            continue
-        if b"hefesto" not in linha or b"daemon" not in linha or b"start" not in linha:
-            continue
-        try:
-            ambiente = Path(raiz_proc, pid, "environ").read_bytes().split(b"\0")
-        except OSError:
-            return "não sei (ambiente do daemon ilegível)"
-        chave = INTERRUPTOR_DA_ORDEM_DOS_NOS.encode() + b"="
-        for item in ambiente:
-            if item.startswith(chave):
-                return item[len(chave):].decode(errors="replace") or "padrão (vazio)"
-        return "padrão (sem o interruptor)"
-    return "não sei (daemon não achado)"
-
-
 def _ler_arquivo(caminho: str) -> str:
     return Path(caminho).read_text(encoding="utf-8", errors="replace")
 
@@ -249,7 +220,6 @@ def relatorio(
     fluxos: Sequence[porta_do_som.Fluxo],
     *,
     log_do_wine: str | None,
-    ordem_pedida: str,
     pads: int | None,
 ) -> list[str]:
     """As linhas do relatório: a tabela e, no fim, uma linha por variável."""
@@ -269,7 +239,6 @@ def relatorio(
     linhas.extend(
         [
             "",
-            f"VARIÁVEL ordem pedida ao daemon: {ordem_pedida}",
             f"VARIÁVEL ordem na lista do servidor: {veredito_da_ordem(nos)} "
             f"({', '.join(rotulo(n) for n in nos) or 'nenhum nó'})",
             f"VARIÁVEL âncora: {no_gadget} de {len(nos)} no gadget"
@@ -343,8 +312,7 @@ def main(
         fluxos = porta_do_som.ler_fluxos("sink-inputs", ler_pactl) or ()
     log = _ler_arquivo(args.log_do_wine) if args.log_do_wine else None
     nos = nos_de_haptica(nos_brutos)
-    ordem_pedida = "lista gravada" if gravado else ordem_pedida_ao_daemon()
-    for linha in relatorio(nos, fluxos, log_do_wine=log, ordem_pedida=ordem_pedida, pads=pads):
+    for linha in relatorio(nos, fluxos, log_do_wine=log, pads=pads):
         print(linha)
     return 0
 

@@ -181,7 +181,6 @@ class _Mesa:
 def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> _Mesa:
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
 
-    monkeypatch.delenv(eh.INTERRUPTOR_DA_ORDEM_DOS_NOS, raising=False)
     sysfs = tmp_path / "sys"
     for n in range(1, 5):
         real = sysfs / "devices" / "platform" / "vhci_hcd.0" / "usb9" / f"9-{n}"
@@ -236,7 +235,6 @@ def test_o_que_volta_faz_renascer_so_quem_ficou_fora_da_ordem() -> None:
     na_ordem, refazer = eh.plano_da_ordem(p, _assento_de(p), no_servidor)
     assert na_ordem == ["APARELHOaa", "APARELHObb", "APARELHOcc", "APARELHOdd"]
     assert refazer == ["APARELHOcc", "APARELHOdd"]
-    assert eh.plano_da_ordem(p, _assento_de(p), no_servidor, refazer=False)[1] == []
 
 
 def test_a_lista_ja_em_ordem_nao_renasce() -> None:
@@ -253,14 +251,6 @@ def test_o_no_fora_do_lugar_no_comeco_tambem_renasce_e_a_volta_seguinte_nao_refa
     assert refazer == ["APARELHOcc", "APARELHOaa", "APARELHObb"]
     depois = {m: 20 + i for i, m in enumerate(na_ordem)}
     assert eh.plano_da_ordem(p, _assento_de(p), depois)[1] == [], "a ordem refaz em laço"
-
-
-def test_o_interruptor_escolhe_entre_as_tres_e_ignora_o_resto() -> None:
-    chave = eh.INTERRUPTOR_DA_ORDEM_DOS_NOS
-    assert eh.ordem_dos_nos({}) == eh.ORDEM_DOS_NOS == eh.ORDEM_PELO_ASSENTO
-    assert eh.ordem_dos_nos({chave: "endereco"}) == eh.ORDEM_PELO_ENDERECO
-    assert eh.ordem_dos_nos({chave: " Assento-Sem-Refazer "}) == eh.ORDEM_PELO_ASSENTO_SEM_REFAZER
-    assert eh.ordem_dos_nos({chave: "qualquer"}) == eh.ORDEM_DOS_NOS
 
 
 @pytest.mark.parametrize("transporte", ["usb", "bluetooth"])
@@ -393,26 +383,6 @@ def test_o_no_do_meio_que_nao_nasce_nao_faz_os_de_tras_renascerem_a_cada_volta(
     mesa.volta(uniqs, transporte)
     mesa.volta(uniqs, transporte)
     assert mesa.ordem_no_servidor() == list(uniqs), "o P2 que nasceu depois ficou no fim"
-
-
-def test_o_interruptor_devolve_a_ordem_do_endereco(
-    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(eh.INTERRUPTOR_DA_ORDEM_DOS_NOS, eh.ORDEM_PELO_ENDERECO)
-    mesa.assentos = dict(_ASSENTO)
-    for u in _U:
-        mesa.gadget(u)
-    mesa.volta(_U, "bluetooth")
-    assert mesa.servidor.cargas == [eh.nome_do_endpoint(u) for u in _U]
-
-
-def test_o_interruptor_sem_refazer_nasce_na_ordem_e_nao_recria(
-    mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv(eh.INTERRUPTOR_DA_ORDEM_DOS_NOS, eh.ORDEM_PELO_ASSENTO_SEM_REFAZER)
-    antes, depois = _sai_e_volta(mesa, "bluetooth")
-    assert antes == list(_U)
-    assert depois == [_U[0], _U[2], _U[3], _U[1]]
 
 
 def _ensaio() -> Any:
