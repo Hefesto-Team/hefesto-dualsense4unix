@@ -22,7 +22,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
   ``test_o_gesto_de_outra_extensao_nao_entra_no_diario``;
 - o ``por`` tirado da linha do gesto (``anotar_o_gesto``) reprova
   ``test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto`` e
-  ``test_o_gesto_de_ligar_e_desligar_aparece_em_frase``.
+  ``test_o_gesto_de_ligar_e_desligar_aparece_em_frase``;
+- a máscara da 07 sem a lista de conhecidos do dono (``a09_sistema.mascarar_com_o_que_a_tela_sabe``
+  trocado por ``formas_do_endereco.mascarar(texto)``) reprova
+  ``test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono`` (29/11/2026).
 """
 from __future__ import annotations
 
@@ -160,6 +163,21 @@ def test_o_endereco_de_cada_controle_sai_mascarado_na_mesa_mista(
         assert uniq.lower().replace("-", ":") not in folha.lower().replace("-", ":"), uniq
     assert sum("00:00" in t.lower().replace("-", ":") for t in textos) == 4
 
+
+
+def test_o_endereco_em_bytes_soltos_sai_mascarado_pelo_dono(
+        lar, ctx, tmp_path) -> None:  # noqa: F811
+    """Os bytes soltos por espaço o padrão não pega: só a lista de conhecidos do dono do serial."""
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path))
+    ctx.mesa[:] = [{"uniq": u, "via": via} for u, via in _MESA]
+    soltos = [" ".join(re.split("[:-]", u)) for u, _via in _MESA]
+    _escrever_o_diario(lar, "toque", [
+        f"2026-11-05 21:0{i}:00 Aparelho {i + 1} visto como {solto}"
+        for i, solto in enumerate(soltos)])
+    folha = _folha(a07.mais_da_modificacao(ctx, {"v": "toque:diario"}, _Ponte())).lower()
+    for solto in soltos:
+        assert solto.lower() not in folha, "a 07 mascarou sem a lista de conhecidos do dono"
 
 def test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas(lar, tmp_path) -> None:  # noqa: F811
     from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao

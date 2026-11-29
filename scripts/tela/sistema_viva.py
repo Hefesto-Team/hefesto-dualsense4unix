@@ -25,7 +25,7 @@ E o resto:
 
     --duble a.json        o `state_full` vem de um arquivo, não do daemon
     --status <estado>     finge a matriz de três fontes (`offline`,
-                          `online_systemd`, `online_avulso`, `iniciando`)
+                          `online_systemd`, `online_avulso`, `iniciando`, `mudando`)
     --sem-exame           não roda o `storm_report` (a lista fica no traço)
     --prova-gesto         cliques sintéticos, para provar tela → Python → eco
 
