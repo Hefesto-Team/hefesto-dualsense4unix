@@ -2063,7 +2063,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
         if entrada is None:
             raise RuntimeError(f"«{mod_id}» não está instalada.")
         if entrada.ligada:
-            desligar(mod_id, lugares=lg)
+            desligar(mod_id, lugares=lg, por="tela")
             REGISTRO.esquecer()
             return f"{entrada.nome} desligada."
         marca[0] = exp.RECUSA_DO_LIGAR
@@ -2075,7 +2075,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
             _MEXIDA.vistas[mod_id] = (*pedidas, aviso)
             _guardar_as_frases(mod_id, manifesto, entrada)
             return None
-        ligar(mod_id, permissoes_vistas=pedidas, aviso_visto=aviso, lugares=lg)
+        ligar(mod_id, permissoes_vistas=pedidas, aviso_visto=aviso, lugares=lg, por="tela")
         _fixar_o_proton_da_extensao(mod_id, manifesto, lg)
         _MEXIDA.vistas.pop(mod_id, None)
         _MEXIDA.html_sim = ""
