@@ -76,7 +76,7 @@ def _escrever_sem_levantar(nome: str, texto: str | None) -> None:
     try:
         _escrever_no_disco(nome, texto)
     except Exception as exc:
-        logger.debug("bandeira_nao_gravada", bandeira=nome, err=str(exc))
+        logger.warning("bandeira_nao_gravada", bandeira=nome, err=str(exc))
 
 
 def _ler_a_bandeira(nome: str) -> str | None:
@@ -123,18 +123,33 @@ def com_as_bandeiras_lidas(
         _BANDEIRAS_LIDAS.reset(marca)
 
 
+class _Gravacao:
+    gravou: bool = True
+
+
+@contextlib.contextmanager
+def _gravando(evento: str, **campos: Any) -> Iterator[_Gravacao]:
+    """O gravador único das marcas da sessão: o que levanta no corpo não sobe, vira ``warning`` e
+    a gravação diz que não gravou. Quem chama devolve ``gravacao.gravou``."""
+    gravacao = _Gravacao()
+    try:
+        yield gravacao
+    except Exception as exc:
+        gravacao.gravou = False
+        logger.warning(evento, err=str(exc), **campos)
+
+
 def _session_path() -> Path:
     return config_dir(ensure=True) / _SESSION_FILE
 
 
-def save_last_profile(name: str) -> None:
-    """Persiste o nome do último perfil ativado em session.json."""
-    path = _session_path()
-    try:
+def save_last_profile(name: str) -> bool:
+    """Persiste o nome do último perfil ativado em session.json. ``False`` = não gravou."""
+    with _gravando("session_save_failed", last_profile=name) as gravacao:
+        path = _session_path()
         escrever_inteiro(path, json.dumps({_PROFILE_KEY: name}, ensure_ascii=False))
         logger.debug("session_saved", last_profile=name)
-    except Exception as exc:
-        logger.debug("session_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_last_profile() -> str | None:
@@ -154,16 +169,15 @@ def load_last_profile() -> str | None:
     return None
 
 
-def save_active_marker(name: str) -> None:
-    """Escreve `active_profile.txt`, o espelho da escolha (ver o cabeçalho)."""
+def save_active_marker(name: str) -> bool:
+    """Escreve `active_profile.txt`, o espelho da escolha. ``False``: não gravou."""
     from hefesto_dualsense4unix.utils.xdg_paths import config_dir as _config_dir
 
-    try:
+    with _gravando("active_marker_write_failed", profile=name) as gravacao:
         marker = _config_dir(ensure=True) / _ACTIVE_MARKER_FILE
         escrever_inteiro(marker, name + "\n")
         logger.debug("active_marker_saved", profile=name)
-    except Exception as exc:
-        logger.warning("active_marker_write_failed", profile=name, err=str(exc))
+    return gravacao.gravou
 
 
 def read_active_marker() -> str | None:
@@ -580,17 +594,16 @@ def migrar_a_escolha_do_usuario() -> str | None:
 _PAUSED_FLAG_FILE = "paused.flag"
 
 
-def save_paused_state(paused: bool) -> None:
-    """Persiste se o daemon está pausado (FEAT-DAEMON-PAUSE-RESUME-01)."""
-    try:
+def save_paused_state(paused: bool) -> bool:
+    """Persiste se o daemon está pausado (FEAT-DAEMON-PAUSE-RESUME-01). ``False`` = não gravou."""
+    with _gravando("paused_state_save_failed", paused=paused) as gravacao:
         flag = config_dir(ensure=True) / _PAUSED_FLAG_FILE
         if paused:
             escrever_inteiro(flag, "1\n")
         else:
             flag.unlink(missing_ok=True)
         logger.debug("paused_state_saved", paused=paused)
-    except Exception as exc:
-        logger.debug("paused_state_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_paused_state() -> bool:
@@ -605,17 +618,16 @@ _FREESTYLE_LIGADO_FLAG_FILE = "freestyle_ligado.flag"
 _FLAG_DO_CADEADO_ANTIGO = "autoswitch_locked.flag"
 
 
-def save_freestyle_ligado(ligado: bool) -> None:
-    """Persiste o Modo Freestyle (O-FREESTYLE-E-UMA-CAMADA-SO-01, 28/09/2026)."""
-    try:
+def save_freestyle_ligado(ligado: bool) -> bool:
+    """Persiste o Modo Freestyle (O-FREESTYLE-E-UMA-CAMADA-SO-01). ``False``: não gravou."""
+    with _gravando("freestyle_ligado_nao_salvou", ligado=ligado) as gravacao:
         flag = config_dir(ensure=True) / _FREESTYLE_LIGADO_FLAG_FILE
         if ligado:
             escrever_inteiro(flag, "1\n")
         else:
             flag.unlink(missing_ok=True)
         logger.debug("freestyle_ligado_salvo", ligado=ligado)
-    except Exception as exc:
-        logger.debug("freestyle_ligado_nao_salvou", err=str(exc))
+    return gravacao.gravou
 
 
 def _o_cadeado_antigo_vira_freestyle(base: Path) -> None:
@@ -644,14 +656,13 @@ def load_freestyle_ligado() -> bool:
 _NATIVE_MODE_FLAG_FILE = "native_mode.flag"
 
 
-def save_native_mode(active: bool, *, emu_stash: dict[str, Any] | None = None) -> None:
-    """Persiste o Modo Nativo (FEAT-NATIVE-MODE-01) — existe = ativo."""
-    try:
+def save_native_mode(active: bool, *, emu_stash: dict[str, Any] | None = None) -> bool:
+    """Persiste o Modo Nativo (FEAT-NATIVE-MODE-01) — existe = ativo. ``False`` = não gravou."""
+    with _gravando("native_mode_save_failed", active=active) as gravacao:
         _escrever_a_bandeira(
             _NATIVE_MODE_FLAG_FILE, json.dumps(emu_stash or {}) if active else None)
         logger.debug("native_mode_saved", active=active)
-    except Exception as exc:
-        logger.debug("native_mode_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_native_mode() -> tuple[bool, dict[str, Any]]:
@@ -707,9 +718,9 @@ def save_mouse_emulation(
     enabled: bool,
     speed: int | None = None,
     scroll_speed: int | None = None,
-) -> None:
-    """Persiste a PREFERÊNCIA de emulação de mouse: toggle + velocidades."""
-    try:
+) -> bool:
+    """Persiste a PREFERÊNCIA de emulação de mouse: toggle + velocidades. ``False`` = não gravou."""
+    with _gravando("mouse_emulation_state_save_failed", enabled=enabled) as gravacao:
         anterior = _read_mouse_flag() or {}
         payload: dict[str, Any] = {"enabled": bool(enabled)}
         for key, valor in (("speed", speed), ("scroll_speed", scroll_speed)):
@@ -724,8 +735,7 @@ def save_mouse_emulation(
             speed=payload.get("speed"),
             scroll_speed=payload.get("scroll_speed"),
         )
-    except Exception as exc:
-        logger.debug("mouse_emulation_state_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_mouse_preference() -> tuple[bool | None, int | None, int | None]:
@@ -745,7 +755,7 @@ def load_mouse_emulation() -> tuple[bool, int | None, int | None]:
 _KEYBOARD_EMULATION_FLAG_FILE = "keyboard_emulation.flag"
 
 
-def save_keyboard_emulation(enabled: bool) -> None:
+def save_keyboard_emulation(enabled: bool) -> bool:
     """Persiste a PREFERÊNCIA de emulação de teclado (EMULACAO-NO-JOGO-01).
 
     Molde exato do `save_mouse_emulation` (HARM-06): JSON com a chave
@@ -756,14 +766,13 @@ def save_keyboard_emulation(enabled: bool) -> None:
     mapa default) trocava de aplicativo dentro do jogo do usuário.
 
     Não usa `session.json`: `save_last_profile` reescreve aquele arquivo inteiro.
-    Best-effort: nunca propaga exceção (o IPC/boot não pode cair por I/O).
+    Nunca propaga exceção (o IPC/boot não pode cair por I/O): ``False`` = não gravou.
     """
-    try:
+    with _gravando("keyboard_emulation_state_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _KEYBOARD_EMULATION_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
         logger.debug("keyboard_emulation_state_saved", enabled=enabled)
-    except Exception as exc:
-        logger.debug("keyboard_emulation_state_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_keyboard_preference() -> bool | None:
@@ -804,22 +813,21 @@ _NAVEGACAO_INTERNA_FLAG_FILE = "navegacao_interna.flag"
 TIPOS_DE_NAVEGACAO = ("interna", "computador")
 
 
-def save_navegacao_interna(ligada: bool, tipo: str) -> None:
+def save_navegacao_interna(ligada: bool, tipo: str) -> bool:
     """Guarda a Navegação Interna: ``{"ligada": bool, "tipo": "interna"|"computador"}``.
 
     A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01, decisão
     ``D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA``: a Interna é da máquina e não do
     perfil, e guarda a última escolha como o mouse guarda a dele. Molde do
     ``save_keyboard_emulation``: os dois sentidos ficam escritos, e o I/O nunca
-    derruba o IPC.
+    derruba o IPC; ``False`` = não gravou.
     """
-    try:
+    with _gravando("navegacao_interna_nao_salvou", ligada=ligada) as gravacao:
         tipo_valido = tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0]
         flag = config_dir(ensure=True) / _NAVEGACAO_INTERNA_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"ligada": bool(ligada), "tipo": tipo_valido}) + "\n")
         logger.debug("navegacao_interna_salva", ligada=ligada, tipo=tipo_valido)
-    except Exception as exc:
-        logger.debug("navegacao_interna_nao_salvou", err=str(exc))
+    return gravacao.gravou
 
 
 def load_navegacao_interna() -> tuple[bool, str]:
@@ -852,20 +860,19 @@ NA_STEAM_PADRAO = "padrao"  # (noqa-acento)
 NA_STEAM_ACEITOS = (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO)
 
 
-def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> None:
+def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> bool:
     """Guarda o «Modo Big Picture» e o que a Steam navega: ``{"ligado", "na_steam"}``.
 
     A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. É da
     máquina e não do perfil, como a Navegação Interna: trocar de perfil não o
-    desliga. O I/O nunca derruba o IPC.
+    desliga. O I/O nunca derruba o IPC; ``False`` = não gravou.
     """
-    try:
+    with _gravando("big_picture_nao_salvou", ligado=ligado) as gravacao:
         flag = config_dir(ensure=True) / _BIG_PICTURE_FLAG_FILE
         escrever_inteiro(
             flag, json.dumps({"ligado": bool(ligado), "na_steam": na_steam}) + "\n")
         logger.debug("big_picture_salvo", ligado=ligado)
-    except Exception as exc:
-        logger.debug("big_picture_nao_salvou", err=str(exc))
+    return gravacao.gravou
 
 
 def load_big_picture() -> bool:
@@ -903,13 +910,10 @@ def save_plugins_enabled(enabled: bool) -> bool:
     de quem o instalou, e desligado é o padrão (OS-INTERRUPTORES-QUE-NINGUEM-LIGA-01,
     02/10/2026). Vale na próxima subida do daemon. ``False`` = não gravou.
     """
-    try:
+    with _gravando("plugins_flag_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _PLUGINS_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
-    except Exception as exc:
-        logger.debug("plugins_flag_save_failed", err=str(exc))
-        return False
-    return True
+    return gravacao.gravou
 
 
 def load_plugins_enabled() -> bool:
@@ -934,13 +938,10 @@ def save_metrics_enabled(enabled: bool) -> bool:
     medir a liga (OS-INTERRUPTORES-QUE-NINGUEM-LIGA-01, 03/10/2026). Vale na
     próxima subida do daemon. ``False`` = não gravou.
     """
-    try:
+    with _gravando("metrics_flag_save_failed", enabled=enabled) as gravacao:
         flag = config_dir(ensure=True) / _METRICS_FLAG_FILE
         escrever_inteiro(flag, json.dumps({"enabled": bool(enabled)}) + "\n")
-    except Exception as exc:
-        logger.debug("metrics_flag_save_failed", err=str(exc))
-        return False
-    return True
+    return gravacao.gravou
 
 
 def load_metrics_enabled() -> bool:
@@ -960,9 +961,9 @@ _GAMEPAD_EMULATION_FLAG_FILE = "gamepad_emulation.flag"
 _GAMEPAD_DISABLED_FLAG_FILE = "gamepad_disabled.flag"
 
 
-def save_gamepad_emulation(enabled: bool, flavor: str | None = None) -> None:
-    """Persiste o estado do gamepad virtual (FEAT-DSX-GAMEPAD-FLAVOR-01)."""
-    try:
+def save_gamepad_emulation(enabled: bool, flavor: str | None = None) -> bool:
+    """Persiste o estado do gamepad virtual (FEAT-DSX-GAMEPAD-FLAVOR-01). ``False`` = não gravou."""
+    with _gravando("gamepad_emulation_state_save_failed", enabled=enabled) as gravacao:
         if enabled:
             _escrever_a_bandeira(
                 _GAMEPAD_EMULATION_FLAG_FILE, f"{(flavor or 'dualsense').strip()}\n")
@@ -971,8 +972,7 @@ def save_gamepad_emulation(enabled: bool, flavor: str | None = None) -> None:
             _escrever_a_bandeira(_GAMEPAD_EMULATION_FLAG_FILE, None)
             _escrever_a_bandeira(_GAMEPAD_DISABLED_FLAG_FILE, "1\n")
         logger.debug("gamepad_emulation_state_saved", enabled=enabled, flavor=flavor)
-    except Exception as exc:
-        logger.debug("gamepad_emulation_state_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_gamepad_preference() -> tuple[bool | None, str | None]:
@@ -994,9 +994,9 @@ ORIGEM_DO_GESTO_FORA_DO_JOGO = "gesto_fora_do_jogo"
 ORIGEM_DA_MIGRACAO_UNICA = "migracao_unica"
 
 
-def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> None:
-    """Persiste o caminho escolhido, com a origem e a hora; vazio apaga. Best-effort."""
-    try:
+def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> bool:
+    """Persiste o caminho escolhido, com a origem e a hora; vazio apaga. ``False`` = não gravou."""
+    with _gravando("gamepad_caminho_save_failed", origem=origem) as gravacao:
         alvo = config_dir(ensure=True) / _GAMEPAD_CAMINHO_FLAG_FILE
         if caminho and caminho.strip():
             from datetime import datetime
@@ -1010,8 +1010,7 @@ def save_gamepad_caminho(caminho: str | None, *, origem: str | None = None) -> N
         else:
             alvo.unlink(missing_ok=True)
         logger.debug("gamepad_caminho_salvo", caminho=caminho, origem=origem)
-    except Exception as exc:
-        logger.debug("gamepad_caminho_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 def load_gamepad_caminho_com_origem() -> tuple[str | None, str | None]:
@@ -1051,15 +1050,14 @@ _COOP_DISABLED_FLAG_FILE = "coop_disabled.flag"
 _COOP_ENABLED_FLAG_FILE_LEGACY = "coop_enabled.flag"
 
 
-def save_coop_enabled(enabled: bool) -> None:
-    """Faxina dos flags de co-op — NUNCA grava opt-out (lápide, 06/08/2026)."""
-    try:
+def save_coop_enabled(enabled: bool) -> bool:
+    """Faxina dos flags de co-op — NUNCA grava opt-out (lápide). ``False``: não gravou."""
+    with _gravando("coop_enabled_state_save_failed", pedido=bool(enabled)) as gravacao:
         cfg = config_dir(ensure=True)
         (cfg / _COOP_ENABLED_FLAG_FILE_LEGACY).unlink(missing_ok=True)
         (cfg / _COOP_DISABLED_FLAG_FILE).unlink(missing_ok=True)
         logger.debug("coop_enabled_state_saved", enabled=True, pedido=bool(enabled))
-    except Exception as exc:
-        logger.debug("coop_enabled_state_save_failed", err=str(exc))
+    return gravacao.gravou
 
 
 _COOP_OPTOUT_MIGRATION_MARKER = ".coop_optout_migrated"
@@ -1135,15 +1133,15 @@ _ARRANJO_DO_DESKTOP_FILE = "arranjo_do_desktop.json"
 _PREF_ANTIGA_DA_NAVEGACAO = "jogar_navegacao_no_desligado"
 
 
-def save_arranjo_do_desktop(arranjo: str) -> None:
-    """Guarda o arranjo do `desktop` (``{"arranjo": ...}``); valor fora da lista não grava."""
+def save_arranjo_do_desktop(arranjo: str) -> bool:
+    """Guarda o arranjo do `desktop` (``{"arranjo": ...}``); valor fora da lista não grava e diz
+    ``False``."""
     if arranjo not in ARRANJOS_DO_DESKTOP:
-        return
-    try:
+        return False
+    with _gravando("arranjo_do_desktop_nao_salvou", arranjo=arranjo) as gravacao:
         flag = config_dir(ensure=True) / _ARRANJO_DO_DESKTOP_FILE
         escrever_inteiro(flag, json.dumps({"arranjo": arranjo}) + "\n")
-    except Exception as exc:
-        logger.debug("arranjo_do_desktop_nao_salvou", err=str(exc))
+    return gravacao.gravou
 
 
 def load_arranjo_do_desktop() -> str:
