@@ -29,35 +29,26 @@ _APP_ID_DO_FLATPAK = "io.github.hefesto_team.hefesto_dualsense4unix"
 
 
 def _ajudante_de_host_do_pacote() -> str | None:
-    """O comando do ajudante que veio no pacote, ou `None` sem ele.
-
-    No Flatpak o ajudante mora no bundle e roda no host (`flatpak info --show-location`); nos
-    demais pacotes é o arquivo achado no share da instalação.
-    """
     from hefesto_dualsense4unix.utils import repo_files
 
     if repo_files.MARCA_DO_FLATPAK.is_file() or os.environ.get("FLATPAK_ID"):
         app_id = os.environ.get("FLATPAK_ID") or _APP_ID_DO_FLATPAK
-        return f'sudo bash "$(flatpak info --show-location {app_id})/files/bin/{_AJUDANTE}"'
+        return f'"$(flatpak info --show-location {app_id})/files/bin/{_AJUDANTE}"'
     achado = repo_files.encontrar_arquivo_do_repo(f"scripts/{_AJUDANTE}")
-    return f"sudo bash {achado}" if achado is not None else None
+    return str(achado) if achado is not None else None
 
 
-def _conselho_do_host(relpath: str, comando: str, reserva: str | None = None) -> str:
-    """A frase `rode: ...` que serve para ESTA instalação, citando só caminho que existe.
-
-    No clone, o script do repositório pelo caminho achado; no pacote, o ajudante de host que veio
-    nele; sem nenhum dos dois, `reserva` ou o gesto de atualizar daquele formato.
-    """
+def _conselho_do_host(relpath: str, como_root: bool, reserva: str | None = None) -> str:
     from hefesto_dualsense4unix.utils import repo_files
 
+    prefixo = "rode: sudo bash " if como_root else "rode: bash "
     if repo_files.esta_instalacao_e_um_checkout():
         achado = repo_files.encontrar_arquivo_do_repo(relpath)
         if achado is not None:
-            return f"rode: {comando.format(arquivo=achado)}"
+            return f"{prefixo}{achado}"
     pacote = _ajudante_de_host_do_pacote()
     if pacote is not None:
-        return f"rode: {pacote}"
+        return f"rode: sudo bash {pacote}"
     return reserva or repo_files.como_atualizar_esta_instalacao()
 
 
@@ -211,7 +202,6 @@ def _dualsenses_no_cabo_sem_ucm() -> list[str]:
 
 
 def _conselho_do_doctor() -> str:
-    """O `doctor --fix` pelo caminho que esta instalação tem, ou pelo verbo do produto."""
     from hefesto_dualsense4unix.utils import repo_files
 
     achado = repo_files.encontrar_arquivo_do_repo("scripts/doctor.sh")
@@ -227,7 +217,7 @@ def system_warnings() -> list[str]:
         if _udev_hotplug_outdated():
             warnings.append(
                 "regras udev de hotplug desatualizadas (nome de unit antigo) — "
-                + _conselho_do_host("scripts/install_udev.sh", "sudo bash {arquivo}")
+                + _conselho_do_host("scripts/install_udev.sh", True)
             )
         if not _dualsense_mic_intended() and _wireplumber_hijacks_mic():
             warnings.append(
@@ -238,8 +228,7 @@ def system_warnings() -> list[str]:
             warnings.append(
                 "DualSense no cabo sem o perfil UCM — a vibração dos jogos da "
                 "Sony não chega pelo cabo; "
-                + _conselho_do_host(
-                    "scripts/install_ucm_dualsense.sh", "bash {arquivo}")
+                + _conselho_do_host("scripts/install_ucm_dualsense.sh", False)
             )
         from hefesto_dualsense4unix.integrations import curas_da_casa
 
