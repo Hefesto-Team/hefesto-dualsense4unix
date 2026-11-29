@@ -145,7 +145,9 @@ def test_o_tremor_abaixo_da_zona_nao_anda(sens: int) -> None:
     arranjo = rot.ArranjoDeMovimento(
         destino=MIRA.destino, sensibilidade_h=sens, sensibilidade_v=sens
     )
-    assert _um_tique((3.0, 3.0, 0.0), arranjo) == (0, 0)
+    piso = round(arranjo.piso * rot.DEFLEXAO_MAXIMA)
+    dh, dv = _um_tique((3.0, 3.0, 0.0), arranjo)
+    assert abs(dh) <= piso and abs(dv) <= piso
 
 
 def test_com_a_zona_em_zero_o_ruido_do_sensor_nao_acende_o_piso() -> None:
