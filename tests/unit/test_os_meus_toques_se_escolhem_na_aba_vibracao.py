@@ -320,3 +320,24 @@ def test_a_ponte_do_app_tem_o_metodo_e_a_aba_o_pede() -> None:
 
     assert callable(ipc_bridge.perfil_meus_toques_set_detalhado)
     assert "perfil_meus_toques_set_detalhado" in a05.PONTE
+
+
+def test_o_daemon_que_recusa_sem_dizer_por_que_deixa_a_frase_da_tela(
+    perfis: Path, tmp_path: Path
+) -> None:
+    class _Muda(_Ponte):
+        def perfil_meus_toques_set_detalhado(self, **k: Any) -> tuple[bool, str | None, Any]:
+            return True, None, {"status": "recusado"}
+
+    with pytest.raises(RuntimeError, match="Os meus toques não mudaram"):
+        _gesto("meus-toques-modo")(
+            _ctx(), {"uniq": _P2, "valor": "so_meus_toques"}, _Muda(_servidor(tmp_path)))
+    with pytest.raises(RuntimeError, match="Escolha um perfil"):
+        class _Sem(_Ponte):
+            def perfil_meus_toques_set_detalhado(
+                self, **k: Any
+            ) -> tuple[bool, str | None, Any]:
+                return True, None, {"status": "sem_perfil"}
+
+        _gesto("meus-toques-modo")(
+            _ctx(), {"uniq": _P2, "valor": "so_meus_toques"}, _Sem(_servidor(tmp_path)))

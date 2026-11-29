@@ -252,6 +252,9 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "externo-cor": _DO_EXTERNO,
     "externo-modo": _DO_EXTERNO,
     "externo-botoes": _DO_EXTERNO,
+    "meus-toques-ajustar": "abre a janela dos meus toques do controle e guarda o que valia — é da tela",
+    "meus-toques-guardar": "fecha a janela dos meus toques com o que ficou, que já está gravado — é "
+                           "da tela",
     "selecionar": "abre um perfil no editor — é da tela",
     "ativar": "troca o perfil ativo (`profile.switch`) — é do perfil; o ATO no aparelho é o "
               "de cada feature do perfil, que responde as quatro por conta própria",
@@ -376,6 +379,10 @@ DO_APARELHO: dict[str, tuple[str, ...]] = {
     "mira-inicio": ("movimento.giroscopio",),
     "mira-velocidade": ("movimento.giroscopio",),
     "intensidade-do-gatilho": ("gatilho.esquerdo.adaptativo", "gatilho.direito.adaptativo"),
+    "meus-toques-modo": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
+    "meus-toques-forca": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
+    "meus-toques-fonte": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
+    "meus-toques-cancelar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
 }
 
 A_DIVIDA_CONHECIDA: dict[str, tuple[str, str]] = {
@@ -417,6 +424,10 @@ NO_PERFIL: dict[str, tuple[str | None, str | None]] = {
     "mira-inicio": ("movimento", "movimento"),
     "mira-velocidade": ("movimento", "movimento"),
     "intensidade-do-gatilho": (None, "triggers"),
+    "meus-toques-modo": ("meus_toques", "rumble"),
+    "meus-toques-forca": ("meus_toques", "rumble"),
+    "meus-toques-fonte": ("meus_toques", "rumble"),
+    "meus-toques-cancelar": ("meus_toques", "rumble"),
 }
 
 
