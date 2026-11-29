@@ -73,13 +73,11 @@ def test_a_configuracao_do_servico_se_monta_com_o_padrao(
 ) -> None:
     from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
 
-    for chave in ("HEFESTO_DUALSENSE4UNIX_POLL_HZ", "HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS"):
-        monkeypatch.setenv(chave, bruto)
+    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_POLL_HZ", bruto)
     with capture_logs() as diario:
         config = montar_a_configuracao()
-    assert (config.poll_hz, config.ps_long_press_ms) == (60, 0)
+    assert config.poll_hz == 60
     assert _avisos(diario, "HEFESTO_DUALSENSE4UNIX_POLL_HZ")
-    assert _avisos(diario, "HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS")
 
 
 def test_as_guardas_antigas_passam_pelo_leitor(monkeypatch: pytest.MonkeyPatch) -> None:

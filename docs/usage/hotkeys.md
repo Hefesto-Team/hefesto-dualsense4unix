@@ -77,9 +77,7 @@ qualquer modo, quando ele está ligado pelo Bluetooth; pelo cabo ele continua
 ligado. Qualquer outro botão apertado junto do PS, inclusive os gatilhos e as pás
 do Edge, faz uma combinação dos Gestos do PS e cancela os 10 segundos.
 
-Segurar o PS por um tempo menor não faz nada por padrão. `ps_long_press_ms` maior
-que zero liga esse gesto (ele pausa o mouse e o teclado, como o PS + Options),
-com o risco de disparar sem querer ao abrir a Steam.
+Segurar o PS por um tempo menor não faz nada.
 
 A tabela dos botões no computador, da aba Navegação, vence o `ps_button_action`:
 com uma ação escolhida ali para o PS, essa ação é a do toque no PS, e o campo só vale

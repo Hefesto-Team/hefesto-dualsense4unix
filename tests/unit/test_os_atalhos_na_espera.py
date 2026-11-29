@@ -61,7 +61,7 @@ ATOS = {
     "on_ps_solo": "ps_solo",
     "on_next": "perfil_seguinte",
     "on_prev": "perfil_anterior",
-    "on_ps_long_press": "modo_jogo",
+    "on_modo_jogo": "modo_jogo",
 }
 
 GESTOS = [

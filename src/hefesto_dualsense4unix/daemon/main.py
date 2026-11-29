@@ -142,8 +142,6 @@ def montar_a_configuracao(poll_hz: int | None = None) -> DaemonConfig:
     config = DaemonConfig(
         poll_hz=poll_hz or numero_do_ambiente(
             "HEFESTO_DUALSENSE4UNIX_POLL_HZ", 60, piso=1, teto=1000),
-        ps_long_press_ms=numero_do_ambiente(
-            "HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS", 0, piso=0),
         keyboard_emulation_enabled=(
             os.getenv("HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION", "1") != "0"
         ),

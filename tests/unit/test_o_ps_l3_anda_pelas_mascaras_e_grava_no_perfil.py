@@ -338,7 +338,7 @@ def test_ps_l3_dispara_a_mascara_e_nao_vaza_o_l3() -> None:
 
 def test_o_daemon_liga_o_gesto_da_mascara() -> None:
     d = SimpleNamespace(
-        config=SimpleNamespace(ps_long_press_ms=0, ps_button_action="steam"),
+        config=SimpleNamespace(ps_button_action="steam"),
         _hotkey_manager=None,
     )
     hotkey.start_hotkey_manager(d)  # type: ignore[arg-type]

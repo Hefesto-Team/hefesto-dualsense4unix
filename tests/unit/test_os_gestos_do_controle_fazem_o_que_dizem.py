@@ -81,8 +81,7 @@ def _daemon(gestos: dict[str, Any] | None = None, *, autoridade: str = "daemon",
     """Um daemon com o que os gestos tocam, e a tabela da máquina em memória."""
     chamados: list[tuple[str, tuple[Any, ...]]] = []
     d = SimpleNamespace(
-        config=SimpleNamespace(ps_button_action=acao_do_ps, ps_button_command="",
-                               ps_long_press_ms=0),
+        config=SimpleNamespace(ps_button_action=acao_do_ps, ps_button_command=""),
         _emulation_suppressed=False, store=None, controller=_Controle(),
         _keyboard_device=None, display_authority=autoridade,
         _maquina=mq.MaquinaConfig.model_validate({"gestos": gestos or {}}),

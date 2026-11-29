@@ -32,9 +32,9 @@ def test_sem_ps_nao_bloqueia_nada() -> None:
     assert hm.combo_buttons_active({"cross", "square"}) == frozenset()
 
 
-def test_combo_gamemode_dispara_on_ps_long_press() -> None:
+def test_combo_gamemode_dispara_on_modo_jogo() -> None:
     calls: list[str] = []
-    hm = HotkeyManager(on_ps_long_press=lambda: calls.append("toggle"))
+    hm = HotkeyManager(on_modo_jogo=lambda: calls.append("toggle"))
     assert hm.observe({"ps", "options"}, now=0.0) is None
     fired = hm.observe({"ps", "options"}, now=0.2)
     assert fired == "gamemode"
@@ -45,12 +45,12 @@ def test_default_combo_gamemode_e_ps_options() -> None:
     assert DEFAULT_COMBO_GAMEMODE == ("ps", "options")
 
 
-def test_combo_gamemode_funciona_com_long_press_desligado() -> None:
-    """Config de quem usa: ps_long_press_ms=0 (modo-jogo só por combo)."""
+def test_combo_gamemode_funciona_com_a_config_de_quem_usa() -> None:
+    """Config de quem usa: o modo jogo só por combo."""
     calls: list[str] = []
     hm = HotkeyManager(
-        on_ps_long_press=lambda: calls.append("toggle"),
-        config=HotkeyConfig(ps_long_press_ms=0),
+        on_modo_jogo=lambda: calls.append("toggle"),
+        config=HotkeyConfig(),
     )
     hm.observe({"ps", "options"}, now=0.0)
     fired = hm.observe({"ps", "options"}, now=0.2)
@@ -58,16 +58,16 @@ def test_combo_gamemode_funciona_com_long_press_desligado() -> None:
     assert calls == ["toggle"]
 
 
-def test_ps_long_press_zero_nao_alterna_em_hold() -> None:
+def test_segurar_o_ps_nao_alterna_o_modo_jogo() -> None:
     calls: list[str] = []
     hm = HotkeyManager(
-        on_ps_long_press=lambda: calls.append("toggle"),
+        on_modo_jogo=lambda: calls.append("toggle"),
         on_ps_solo=lambda: calls.append("steam"),
-        config=HotkeyConfig(ps_long_press_ms=0),
+        config=HotkeyConfig(),
     )
     hm.observe({"ps"}, now=0.0)
     hm.observe({"ps"}, now=2.0)
-    assert "toggle" not in calls, "long-press desligado não deve alternar no hold"
+    assert "toggle" not in calls, "segurar o PS não deve alternar o modo jogo"
     hm.observe(set(), now=2.05)
 
     assert calls == [], "hold de 2 s passa do teto de 700 ms: não é toque curto"

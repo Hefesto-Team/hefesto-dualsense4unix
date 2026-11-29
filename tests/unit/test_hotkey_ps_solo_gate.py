@@ -14,10 +14,8 @@ Steam já aberta, abre uma segunda. Aconteceu duas vezes em 45 segundos.
 
 Por que acontecia: `_observe_ps_solo` calculava `held_ms` no release, LOGAVA o
 valor e disparava `_fire_ps_solo()` sem comparar com teto nenhum. A única
-barreira era `_ps_long_press_fired`, que nunca arma — o long-press nasce
-desligado (`ps_long_press_ms = 0`, por causa do modo-jogo acidental). As duas
-decisões estão certas isoladamente; o defeito é a COMPOSIÇÃO: desligar o
-long-press removeu, sem querer, o único teto que existia.
+barreira era a de um segundo gesto do PS segurado, que nunca armava; o gesto
+saiu depois, e o teto de duração é o único que existe.
 
 A mordida: `test_segurar_para_religar_nao_abre_a_steam` põe os dois holds lado a
 lado — 5.038 ms (o religamento medido no journal da máquina de teste) e 200 ms (um toque
@@ -158,7 +156,7 @@ def test_o_release_exatamente_no_teto_ainda_e_toque() -> None:
 
 
 def test_teto_zero_desliga_o_gate_e_restaura_o_comportamento_antigo() -> None:
-    """Mesma semântica de `ps_long_press_ms`: 0 desliga o gesto."""
+    """Teto em 0 desliga o gate."""
     fired: list[str] = []
     mgr = HotkeyManager(
         on_ps_solo=lambda: fired.append("solo"),
@@ -180,22 +178,6 @@ def test_o_hold_longo_nao_arma_o_proximo_toque() -> None:
     mgr.observe(["ps"], now=6.0)
     assert mgr.observe([], now=6.2) == "ps_solo"
     assert fired == ["solo"]
-
-
-def test_o_teto_nao_atrapalha_o_long_press_quando_ele_esta_ligado() -> None:
-    """Com o long-press LIGADO, quem suprime o release continua sendo ele."""
-    solo: list[str] = []
-    longp: list[str] = []
-    mgr = HotkeyManager(
-        on_ps_solo=lambda: solo.append("solo"),
-        on_ps_long_press=lambda: longp.append("long"),
-        config=HotkeyConfig(ps_long_press_ms=1000),
-    )
-    mgr.observe(["ps"], now=0.0)
-    assert mgr.observe(["ps"], now=1.0) == "ps_long_press"
-    assert mgr.observe([], now=HOLD_RELIGAMENTO_S) is None
-    assert longp == ["long"]
-    assert solo == []
 
 
 def test_a_recusa_do_hold_longo_vai_para_o_journal() -> None:

@@ -442,7 +442,6 @@ class DaemonConfig:
     keyboard_emulation_enabled: bool = True
     ps_button_action: Literal["steam", "none", "custom"] = "steam"
     ps_button_command: list[str] = field(default_factory=list)
-    ps_long_press_ms: int = 0
     rumble_active: tuple[int, int] | None = None
     rumble_active_uniq: str | None = None
     rumble_active_em: float | None = None

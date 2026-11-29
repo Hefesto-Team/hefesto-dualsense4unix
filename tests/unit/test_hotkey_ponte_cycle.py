@@ -326,7 +326,6 @@ async def test_gesto_deixa_rastro_no_store() -> None:
 
 
 class _Cfg:
-    ps_long_press_ms = 0
     ps_button_action = "steam"
 
 
