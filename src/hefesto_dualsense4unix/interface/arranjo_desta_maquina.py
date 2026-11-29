@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import json
+import math
 import secrets
 import sys
 import threading
@@ -624,6 +625,10 @@ def _a_hora(carimbo: float, agora: _dt.datetime) -> str:
     return texto if quando.date() == hoje else quando.strftime("%d/%m ") + texto
 
 
+CARIMBO_MINIMO = 0.0
+CARIMBO_MAXIMO = 253_000_000_000.0
+
+
 def _carimbo_de(linha: Mapping[str, Any]) -> float | None:
     """O carimbo da linha se ele vira uma hora; ``None`` quando falta, não é número, é NaN ou fica
     fora da faixa que o calendário aceita (arquivo do diário corrompido)."""
@@ -631,9 +636,7 @@ def _carimbo_de(linha: Mapping[str, Any]) -> float | None:
     if isinstance(cru, bool) or not isinstance(cru, (int, float)):
         return None
     carimbo = float(cru)
-    try:
-        _dt.datetime.fromtimestamp(carimbo).astimezone()
-    except (OverflowError, OSError, ValueError):
+    if not math.isfinite(carimbo) or not CARIMBO_MINIMO <= carimbo <= CARIMBO_MAXIMO:
         return None
     return carimbo
 
