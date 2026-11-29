@@ -274,22 +274,28 @@ def tirar_da_extensao(mod_id: str, *, lugares: Lugares | None = None,
             _tira_um(pasta / arquivo, arquivo, meus)
 
 
+def _o_registro_das_extensoes_se_le(lg: Lugares) -> bool:
+    """O registro das extensões (ou a cópia dele) se lê: só então se sabe quem saiu."""
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, ler_registro
+
+    try:
+        ler_registro(lg.registro)
+    except (InstalacaoRecusadaError, OSError):
+        return False
+    return True
+
+
 def soltar_as_que_sairam(com_o_campo: Iterable[str], *, lugares: Lugares | None = None,
                          lar: Path | None = None) -> None:
     """Leva os atalhos de toda extensão fora de ``com_o_campo`` (as ligadas que pedem os atalhos):
     a desligada por qualquer caminho (a atualização que espera o «sim», o preparo que falhou), a
     que saiu do registro e a que perdeu o ``atalhos_dos_jogos``. Com o registro das extensões
     ilegível, nada sai. Os editados ficam, como no :func:`tirar_da_extensao`."""
-    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, ler_registro
     from hefesto_dualsense4unix.mods.instalador import Lugares as _Lugares
 
     lg = lugares or _Lugares.do_xdg()
     caminho = _caminho_do_registro(lg)
-    if not caminho.is_file():
-        return
-    try:
-        ler_registro(lg.registro)
-    except (InstalacaoRecusadaError, OSError):
+    if not caminho.is_file() or not _o_registro_das_extensoes_se_le(lg):
         return
     ficam = set(com_o_campo)
     pasta = pasta_dos_atalhos(lar)
