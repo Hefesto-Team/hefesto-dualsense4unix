@@ -6407,10 +6407,10 @@ def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
         lido = entrada.get("inputs")
         if not isinstance(lido, dict):
             return
-        crus = [lido.get(k) for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")]
-        if not all(isinstance(v, int) and not isinstance(v, bool) for v in crus):
+        eixos = [v for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")
+                 if isinstance(v := lido.get(k), int) and not isinstance(v, bool)]
+        if len(eixos) != 6:
             return
-        eixos = tuple(int(v) for v in crus)
         m.leu = True
         if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
             m.repouso_e.append((eixos[0], eixos[1]))
