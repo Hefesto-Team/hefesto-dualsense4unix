@@ -389,9 +389,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-est .est > .certo{margin-left:auto;font-style:normal;font-weight:700;color:var(--texto-suave)}
   .gc-est .est > b + .certo{margin-left:0}
   .gc-est .est.warn > b{color:var(--orange)}
-  .btn.apagado{border-color:var(--border-forte);color:var(--fg);
-               opacity:.55;cursor:help}
-  .btn.apagado:hover{border-color:var(--border-forte);color:var(--fg)}
+  .btn.apagado{cursor:help}
   .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
   .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
@@ -1179,9 +1177,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lugar:not(.aberto) > .aparelhos{display:none}
   .radio .sala-vazia{color:var(--fg);font-size:12.5px;padding:10px 4px}
   .radio .moldes{display:none}
-  .radio .btn.apagado{cursor:not-allowed;border-color:var(--border-sutil);color:var(--fg)}
+  .radio .btn.apagado{cursor:not-allowed}
   .radio .conectar{display:flex;flex-direction:column;gap:11px;min-height:0}
-  .radio .soltar.apagado,.radio .lampada.apagado{cursor:not-allowed;opacity:.5}
+  .radio .soltar.apagado,.radio .lampada.apagado{cursor:not-allowed}
   .radio .linha{grid-template-columns:36px minmax(13ch,30ch) 1fr 6ch 22px;min-height:0;height:30px;
                 padding-top:0;padding-bottom:0}
   .radio .aparelhos{gap:6px;padding-top:6px;padding-bottom:8px}
