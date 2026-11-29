@@ -256,3 +256,49 @@ def test_o_filtro_por_arquivo_da_o_mesmo_veredito_da_varredura_por_linha(
     assert {"tudo.txt", "espacado.txt"} <= nomes
     assert not nomes & {"limpo.py", "isento.md", "mascarado.txt"}, achados
 
+
+
+@pytest.mark.parametrize("ficha", ["docstring-longa", "texto-enxuto-catraca"])
+def test_o_modulo_de_scripts_que_o_script_importa_entra_na_chave(
+    tmp_path: Path, ficha: str
+) -> None:
+    """`docstring-longa` e `texto-enxuto-catraca` importam `scripts/catraca.py` e saíam «lembrados»
+    com ele mudado: a chave soma sozinha os módulos que o script do portão importa."""
+    raiz, entradas, _ = _arvore_do_portao(tmp_path, ficha)
+    script = TABELA[ficha][3].split()[0]
+    (raiz / script).write_text((RAIZ / script).read_text(encoding="utf-8"), encoding="utf-8")
+    (raiz / "scripts" / "catraca.py").write_text(
+        (RAIZ / "scripts" / "catraca.py").read_text(encoding="utf-8"), encoding="utf-8")
+    _git(raiz, "add", ".")
+    antes = _chave(raiz, ficha, entradas)
+    assert antes is not None
+    with (raiz / "scripts" / "catraca.py").open("a", encoding="utf-8") as arquivo:
+        arquivo.write("\nUM_BYTE_NOVO = 1\n")
+    assert _chave(raiz, ficha, entradas) != antes, (
+        f"{ficha}: o `scripts/catraca.py` mudou e o portão seria lembrado")
+
+
+def test_os_imports_do_repositorio_se_seguem_de_um_script_ao_outro(tmp_path: Path) -> None:
+    raiz = tmp_path / "arvore"
+    (raiz / "scripts" / "pacote").mkdir(parents=True)
+    (raiz / "tests").mkdir()
+    (raiz / "scripts" / "portao.py").write_text(
+        "import os\nimport json\nfrom catraca import X\nfrom scripts import ajuda\n"
+        "import pacote.fundo\n", encoding="utf-8")
+    (raiz / "scripts" / "catraca.py").write_text("from medida import Y\nX = 1\n", encoding="utf-8")
+    (raiz / "scripts" / "medida.py").write_text("Y = 1\n", encoding="utf-8")
+    (raiz / "scripts" / "ajuda.py").write_text("A = 1\n", encoding="utf-8")
+    (raiz / "scripts" / "pacote" / "fundo.py").write_text(
+        "from . import vizinho\n", encoding="utf-8")
+    (raiz / "scripts" / "pacote" / "vizinho.py").write_text("B = 1\n", encoding="utf-8")
+    (raiz / "scripts" / "solto.py").write_text("Z = 1\n", encoding="utf-8")
+    (raiz / "tests" / "test_x.py").write_text("from catraca import X\n", encoding="utf-8")
+    ent = RECIBO.Entradas(raiz)
+    assert RECIBO.importados_do_repositorio(ent, "scripts/portao.py") == {
+        "scripts/catraca.py", "scripts/medida.py", "scripts/ajuda.py",
+        "scripts/pacote/fundo.py", "scripts/pacote/vizinho.py"}
+    assert RECIBO.importados_do_repositorio(ent, "tests/test_x.py") == {
+        "scripts/catraca.py", "scripts/medida.py"}
+    (raiz / "scripts" / "quebrado.py").write_text("def (:\n", encoding="utf-8")
+    assert RECIBO.importados_do_repositorio(ent, "scripts/quebrado.py") == set()
+    assert RECIBO.importados_do_repositorio(ent, "scripts/nao-existe.py") == set()
