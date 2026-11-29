@@ -23,30 +23,13 @@ _JA_FEITO = False
 _PR_SET_PDEATHSIG = 1
 
 
-def _carregar_o_prctl() -> Any:
-    """O ``prctl`` da libc, resolvido UMA vez no processo pai. ``None`` fora do Linux."""
-    try:
-        return ctypes.CDLL("libc.so.6", use_errno=True).prctl
-    except (OSError, AttributeError):
-        return None
-
-
-_PRCTL = _carregar_o_prctl()
+_PRCTL: Any = getattr(ctypes.CDLL(None, use_errno=True), "prctl", None)
 
 
 def _morrer_com_o_pai(pai: int) -> Callable[[], None]:
-    """O ``preexec_fn`` do ``Xvfb``: SIGTERM quando o pai morrer, e sai se o pai já morreu.
-
-    O ``atexit`` não roda quando o pai morre por ``os._exit`` ou SIGKILL; o kernel roda. O pai é
-    conferido depois do ``prctl``: se ele morreu entre o ``fork`` e o ``prctl``, o sinal não vem.
-    """
-    prctl = _PRCTL
-
     def preso() -> None:
-        if prctl is None:
-            return
-        with contextlib.suppress(Exception):
-            prctl(_PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+        if _PRCTL is not None:
+            _PRCTL(_PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
         if os.getppid() != pai:
             os._exit(0)
 
