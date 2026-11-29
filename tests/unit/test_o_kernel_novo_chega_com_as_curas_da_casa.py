@@ -72,6 +72,16 @@ def _sha(caminho: Path) -> str:
     return hashlib.sha256(caminho.read_bytes()).hexdigest()
 
 
+def _montado(pacote: str, tmp_path: Path) -> Path:
+    """O pacote com o fonte do kernel novo no lugar, como o gancho do DKMS o deixa."""
+    destino = tmp_path / "montado" / pacote
+    shutil.copytree(DKMS / pacote, destino)
+    preparador = ensaio._carregar(destino)
+    frase = preparador._do_cache(f"{KERNEL}-generic", pacote, destino)
+    assert frase and KERNEL in frase, frase
+    return destino
+
+
 def _validados(pacote: str) -> list[str]:
     return _chaves(pacote)["KERNELS_VALIDADOS"].split()
 
@@ -83,24 +93,24 @@ def test_o_kernel_novo_esta_entre_os_validados_e_tem_pasta(pacote: str) -> None:
     assert KERNEL in _validados(pacote)
     raiz = (DKMS / pacote / "fonte-por-kernel" / "raiz.txt").read_text().split()
     assert KERNEL not in raiz, "um build não serve da raiz e de uma pasta ao mesmo tempo"
-    assert sorted(p.name for p in (pasta / "patch").glob("*.patch")) == sorted(
+    assert sorted(p.name for p in ck._patches_da_pasta(pasta).glob("*.patch")) == sorted(
         p.name for p in (DKMS / pacote / "fonte-por-kernel" / "7.2.6-76070206" / "patch").iterdir()
     )
 
 
 @pytest.mark.parametrize("pacote", ("hid-playstation", "hid-nintendo"))
-def test_o_fonte_dos_hid_e_o_patchado_do_baseline(pacote: str) -> None:
+def test_o_fonte_dos_hid_e_o_patchado_do_baseline(pacote: str, tmp_path: Path) -> None:
     campos = _por_kernel(pacote)
-    pasta = DKMS / pacote / "fonte-por-kernel" / KERNEL
+    pasta = _montado(pacote, tmp_path)
     assert campos["KERNEL_BASE"] == "v7.2.15"
     assert campos["POP_LINUX_COMMIT"] == COMMIT_DO_POP
     assert _sha(pasta / f"{pacote}.c") == campos["SHA256_PATCHED_C"]
     assert _sha(pasta / "hid-ids.h") == campos["SHA256_HID_IDS_H"]
 
 
-def test_o_fonte_do_rtw88_e_o_patchado_do_baseline() -> None:
+def test_o_fonte_do_rtw88_e_o_patchado_do_baseline(tmp_path: Path) -> None:
     dados = _chaves("rtw88-usb")
-    pasta = DKMS / "rtw88-usb" / "fonte-por-kernel" / KERNEL
+    pasta = _montado("rtw88-usb", tmp_path)
     assert dados["POP_LINUX_COMMIT_7_2_15"] == COMMIT_DO_POP
     assert _sha(pasta / "usb.c") == dados["SHA256_PATCHED_C_7_2_15"]
     assert _sha(pasta / "rx.h") == dados["SHA256_RX_H_7_2_15"]
