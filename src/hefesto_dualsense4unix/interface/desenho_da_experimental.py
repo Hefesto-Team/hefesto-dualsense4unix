@@ -846,12 +846,12 @@ def _grupos_das_opcoes(opcoes: Sequence[OpcaoDaJanela]) -> dict[str, list[OpcaoD
 
 
 def _nota_da_opcao(opcao: OpcaoDaJanela) -> str:
-    """A nota da opção, em vermelho sob o rótulo; vazia sem nota."""
+    """A nota da opção, em laranja sob o rótulo; vazia sem nota."""
     return f'<span class="ky-recusa">{_e(opcao.nota)}</span>' if opcao.nota else ""
 
 
 def recusa_curta(frase: str) -> str:
-    """A palavra que a tela diz em vermelho; a frase inteira vai na dica."""
+    """A palavra que a tela diz em laranja; a frase inteira vai na dica."""
     dobrada = frase.casefold()
     if "ilegível" in dobrada:
         return "Ilegível"
