@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -131,9 +132,46 @@ def test_json_gerado_eh_valido(isolated_profiles_dir: Path):
     assert data["triggers"]["right"]["mode"] == "Galloping"
 
 
-def test_lock_file_e_criado(isolated_profiles_dir: Path):
+def test_duas_gravacoes_simultaneas_do_mesmo_perfil_nao_se_misturam(
+    isolated_profiles_dir: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    """Dois processos gravam o mesmo perfil juntos: a gravação de um espera a do outro, e o arquivo
+    que fica é inteiro e é o de um deles (não a mistura dos dois)."""
+    import multiprocessing
+    import time
+
     save_profile(_mk_profile("y"))
-    assert any(isolated_profiles_dir.glob("y.json.lock*")) or True
+    escrever = loader_module._atomic_write_json
+    janelas = tmp_path / "janelas"
+    janelas.mkdir()
+    contexto = multiprocessing.get_context("fork")
+    largada = contexto.Barrier(2)
+
+    def _devagar(alvo: Path, payload: object) -> None:
+        inicio = time.monotonic()
+        time.sleep(0.4)
+        escrever(alvo, payload)
+        (janelas / f"{os.getpid()}.txt").write_text(f"{inicio} {time.monotonic()}")
+
+    monkeypatch.setattr(loader_module, "_atomic_write_json", _devagar)
+
+    def _grava(prioridade: int) -> None:
+        largada.wait(timeout=10)
+        save_profile(_mk_profile("y").model_copy(update={"priority": prioridade}))
+
+    filhos = [contexto.Process(target=_grava, args=(p,)) for p in (11, 22)]
+    for filho in filhos:
+        filho.start()
+    for filho in filhos:
+        filho.join(timeout=30)
+        assert filho.exitcode == 0
+    (primeira, segunda) = sorted(
+        tuple(float(x) for x in f.read_text().split()) for f in janelas.glob("*.txt")
+    )
+    assert primeira[1] <= segunda[0] + 0.05, "as duas gravações se sobrepuseram: a trava não vale"
+    dados = json.loads((isolated_profiles_dir / "y.json").read_text(encoding="utf-8"))
+    assert dados["priority"] in (11, 22)
+    assert load_profile("y").priority == dados["priority"]
 
 
 def test_overwrite_preserva_integridade(isolated_profiles_dir: Path):

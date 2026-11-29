@@ -403,23 +403,66 @@ elif [ -f "$RAIZ/scripts/pilha_nativa.c" ] && command -v cc > /dev/null 2>&1; th
 fi
 [ -n "$pilha" ] || echo "pilha nativa: sem compilador ou sem a fonte; quem morrer por sinal sai só com a pilha Python"
 
+TETO_FATOR="${TETO_DA_PARTE_FATOR:-3}"
+TETO_PISO_S="${TETO_DA_PARTE_PISO_S:-120}"
+
+previsto_ms() {
+  local csv="$CSV_DOS_TEMPOS"
+  [ -f "$csv" ] || csv=/dev/null
+  printf '%s\n' "$@" | LC_ALL=C awk -F, '
+    FILENAME == ARGV[1] {
+      if ($0 !~ /^#/ && $1 != "arquivo" && $2 ~ /^[0-9]+$/ && $2 + 0 > 0) { ms[$1] = $2 + 0; m++; v[m] = $2 + 0 }
+      next
+    }
+    { n++; nome[n] = $0 }
+    END {
+      for (i = 2; i <= m; i++) { x = v[i]; j = i - 1; while (j >= 1 && v[j] > x) { v[j + 1] = v[j]; j-- } v[j + 1] = x }
+      med = (m > 0) ? v[int((m + 1) / 2)] : 1000
+      for (i = 1; i <= n; i++) soma += (nome[i] in ms) ? ms[nome[i]] : med
+      printf "%d\n", soma
+    }' "$csv" -
+}
+
+teto_da_parte() {
+  local previsto
+  [ "$TETO_FATOR" -gt 0 ] 2> /dev/null || { echo 0; return; }
+  previsto=$(previsto_ms "$@")
+  echo $(( previsto * TETO_FATOR / 1000 > TETO_PISO_S ? previsto * TETO_FATOR / 1000 : TETO_PISO_S ))
+}
+
+o_teste_que_parou() {
+  LC_ALL=C awk '
+    /^Fatal Python error: Aborted/ { achou = 1; next }
+    achou && /^Current thread/ { atual = 1; next }
+    achou && atual && match($0, /tests\/[A-Za-z0-9_\/]*test_[A-Za-z0-9_]+\.py", line [0-9]+ in [A-Za-z0-9_]+/) {
+      trecho = substr($0, RSTART, RLENGTH)
+      sub(/", line [0-9]+ in /, "::", trecho)
+      print trecho; exit
+    }' "$1"
+}
+
 rodar_pytest() {
-  local log="$1" rc_do_processo
+  local log="$1" rc_do_processo teto previsto limite=() ambiente=()
   shift
   logs_desta_corrida+=("$log")
-  if [ -n "$pilha" ]; then
-    LD_PRELOAD="$pilha${LD_PRELOAD:+ $LD_PRELOAD}" PYTHONPATH="$RAIZ/src" \
-      "$PY" -m pytest "$@" "${extra[@]}" -q -p no:cacheprovider > "$log" 2>&1
-  else
-    PYTHONPATH="$RAIZ/src" "$PY" -m pytest "$@" "${extra[@]}" -q -p no:cacheprovider > "$log" 2>&1
+  teto=$(teto_da_parte "$@")
+  if [ "$teto" -gt 0 ] && command -v timeout > /dev/null 2>&1; then
+    limite=(timeout -s ABRT -k 30 "$teto")
   fi
+  ambiente=(PYTHONPATH="$RAIZ/src")
+  [ -z "$pilha" ] || ambiente=(LD_PRELOAD="$pilha${LD_PRELOAD:+ $LD_PRELOAD}" "${ambiente[@]}")
+  ${limite[@]+"${limite[@]}"} env "${ambiente[@]}" \
+    "$PY" -m pytest "$@" "${extra[@]}" -q -p no:cacheprovider > "$log" 2>&1
   rc_do_processo=$?
   linha=$(grep -E '(passed|failed|errors?|skipped|deselected|no tests ran).* in [0-9.]+s' "$log" | tail -1)
   case "$linha" in
     *passed*|*failed*|*error*|*skipped*|*deselected*|*"no tests ran"*) ;;
     *) linha="SEM SUMÁRIO — o processo morreu no meio"; ;;
   esac
-  if [ "$rc_do_processo" -gt 128 ]; then
+  if [ "$rc_do_processo" -eq 124 ] && [ ${#limite[@]} -gt 0 ]; then
+    previsto=$(previsto_ms "$@")
+    linha="ESTOUROU O TETO DA PARTE (${teto} s, ${TETO_FATOR}x os $((previsto / 1000)) s previstos): parou em $(o_teste_que_parou "$log" | grep . || echo "teste que a pilha não nomeou"); a pilha está em $log"
+  elif [ "$rc_do_processo" -gt 128 ]; then
     linha="$linha · MORREU PELO SINAL $((rc_do_processo - 128)): a pilha está em $log"
   fi
   if grep -q '^CANARIO-FS-01 PORTÃO' "$log"; then
@@ -429,7 +472,7 @@ rodar_pytest() {
   local semx="${linha//xfailed/}"
   semx="${semx//xpassed/}"
   case "$semx" in
-    *failed*|*error*|*SEM\ SUMÁRIO*|*"no tests ran"*|*"MORREU PELO SINAL"*) vermelha=1;;
+    *failed*|*error*|*SEM\ SUMÁRIO*|*"no tests ran"*|*"MORREU PELO SINAL"*|*"ESTOUROU O TETO"*) vermelha=1;;
   esac
   local n_ok n_pulo
   n_ok=$(printf '%s\n' "$linha" | grep -o '[0-9]\+ passed' | grep -o '[0-9]\+' || true)
