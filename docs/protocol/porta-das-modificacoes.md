@@ -1180,6 +1180,20 @@ mesma pasta, letra por letra, ou o mesmo git) toma o lugar da substituta; esta s
 passa as escolhas e o `meu.css`, é removida), e os arquivos que a substituta declara em `leva_dados` voltam à pasta de
 dados da antiga, o mesmo caminho da ida ao contrário.
 
+## O teto das assinaturas, dos pedidos e das conexões
+
+Três tetos guardam o laço que serve os quatro controles, iguais para qualquer controle, no cabo e no rádio:
+
+- **Assinatura.** O `eventos.assinar` é idempotente por conexão e tópico: a segunda chamada do mesmo tópico não abre
+  fila, tarefa nem assinante, e a resposta é a de sempre. Só atualiza o que a chamada traz de novo: os `dedos` (que
+  seguem ligados até o `eventos.desassinar`), a memória pedida de `jogo.memoria` (o leitor troca na mesma fila) e as
+  regiões de `jogo.tela`. O estado que a primeira chamada já mandou não se repete.
+- **Pedido.** Cada conexão aceita até 200 pedidos por segundo (`TETO_DE_PEDIDOS_POR_SEGUNDO`), de qualquer método,
+  na janela de 1 s; o seguinte recebe `-32014`, «pedidos demais», entra na conta de recusas da extensão e não conta na
+  janela. A porta escreve uma linha no diário do serviço (`mods_porta_pedidos_demais`) por minuto e por conexão.
+- **Conexão.** A ficha tem até 4 conexões vivas (`CONEXOES_POR_FICHA`); o `mod.ola` da quinta recebe `-32014` e entra
+  na mesma conta. A conexão que sai devolve a vaga. O `aparelho.abrir` não conta: a conexão dele vive só o pedido.
+
 ## Os erros
 
 Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` para parâmetro inválido), a porta tem seis próprios:
@@ -1190,7 +1204,7 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo |
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
 | `-32013` | o serviço não conseguiu aplicar a escrita |
-| `-32014` | o teto de efeitos daquele controle está cheio |
+| `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais») ou a extensão já tem 4 conexões abertas |
 | `-32015` | pelo rádio, sem vaga para o som daquele controle |
 
 Toda escrita sem `uniq` é recusada com `-32003`, porque escrever em todos é proibido. Em toda escrita

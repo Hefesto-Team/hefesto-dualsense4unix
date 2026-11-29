@@ -91,6 +91,8 @@ JANELA_DA_VIBRACAO_DO_JOGO_S = 2.0
 
 PUBLICACOES_POR_SEGUNDO = 20
 APARELHOS_POR_SEGUNDO = 4
+TETO_DE_PEDIDOS_POR_SEGUNDO = 200
+CONEXOES_POR_FICHA = 4
 
 PRAZO_PARA_FECHAR_S = 2.0
 PRAZO_DA_CAPTURA_SAIR_S = 2.0
@@ -287,6 +289,7 @@ class _Assinatura:
     barramento: list[tuple[str, asyncio.Queue[Any]]] = field(default_factory=list)
     filas: list[asyncio.Queue[Any]] = field(default_factory=list)
     tarefas: list[asyncio.Task[None]] = field(default_factory=list)
+    memoria: dict[str, Any] | None = None
 
 
 class _FilaDosBotoes(asyncio.Queue[dict[str, Any]]):
@@ -348,6 +351,8 @@ class _Conexao:
     filas_do_movimento: list[asyncio.Queue[Any]] = field(default_factory=list)
     assinados: dict[str, _Assinatura] = field(default_factory=dict)
     ve_a_tela: bool = False
+    pedidos: deque[float] = field(default_factory=deque)
+    avisou_em: float | None = None
 
     def no_barramento(self, feito: _Assinatura, topico: str, fila: asyncio.Queue[Any]) -> None:
         self.assinaturas.append((topico, fila))
@@ -1675,6 +1680,9 @@ class Porta:
         params = pedido.get("params") or {}
         if not isinstance(metodo, str) or not isinstance(params, dict):
             return _erro(req_id, CODE_INVALID_REQUEST, "method e params são obrigatórios")
+        if con.sessao is not None and (demais := self._cobrar_o_pedido(con)) is not None:
+            self._contar_a_recusa(con.sessao.mod_id, demais)
+            return _erro(req_id, demais.codigo, demais.frase)
         if self.apelidos is not None and con.sessao is not None:
             params = self.apelidos.no_pedido(con.sessao.mod_id, params)
         try:
@@ -1683,7 +1691,9 @@ class Porta:
             if con.sessao is None:
                 if metodo != "mod.ola":
                     raise RecusaError(CODE_QUEM_E_VOCE, "a primeira palavra é mod.ola")
-                con.sessao = self._apresentar(params, par)
+                credencial = self._apresentar(params, par)
+                self._caber_mais_uma_conexao(credencial)
+                con.sessao = credencial
                 self._mudaram_as_vivas()
                 return _resposta(req_id, {
                     "id": con.sessao.mod_id,
@@ -1741,6 +1751,38 @@ class Porta:
             if con.sessao is not None:
                 self._contar_a_recusa(con.sessao.mod_id, recusa)
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
+
+    def _cobrar_o_pedido(self, con: _Conexao) -> RecusaError | None:
+        """O balde da conexão: até :data:`TETO_DE_PEDIDOS_POR_SEGUNDO` na janela de 1 s, e o pedido
+        recusado não entra na janela. A porta escreve uma linha por :data:`JANELA_DAS_RECUSAS_S`."""
+        agora = self._relogio()
+        janela = con.pedidos
+        while janela and agora - janela[0] >= 1.0:
+            janela.popleft()
+        if len(janela) < TETO_DE_PEDIDOS_POR_SEGUNDO:
+            janela.append(agora)
+            return None
+        if con.avisou_em is None or agora - con.avisou_em >= JANELA_DAS_RECUSAS_S:
+            con.avisou_em = agora
+            logger.warning("mods_porta_pedidos_demais",
+                           mod=con.sessao.mod_id if con.sessao else None,
+                           teto=TETO_DE_PEDIDOS_POR_SEGUNDO)
+        return RecusaError(
+            CODE_TETO_CHEIO,
+            f"pedidos demais: a porta aceita até {TETO_DE_PEDIDOS_POR_SEGUNDO} por segundo por "
+            "conexão.")
+
+    def _caber_mais_uma_conexao(self, credencial: _Credencial) -> None:
+        """A ficha tem até :data:`CONEXOES_POR_FICHA` conexões vivas; a seguinte recusa e entra
+        na conta de recusas da extensão."""
+        vivas = sum(1 for c in self._conexoes if c.sessao is credencial)
+        if vivas < CONEXOES_POR_FICHA:
+            return
+        recusa = RecusaError(
+            CODE_TETO_CHEIO,
+            f"a extensão já tem {CONEXOES_POR_FICHA} conexões abertas na porta.")
+        self._contar_a_recusa(credencial.mod_id, recusa)
+        raise recusa
 
     async def _abrir_o_aparelho(self, con: _Conexao, params: dict[str, Any],
                                 par: tuple[int, int, int] | None) -> dict[str, Any]:
@@ -1813,6 +1855,9 @@ class Porta:
         memoria = _pedido_da_memoria(params) if TOPICO_DA_MEMORIA in topicos else None
         regioes = _regioes_do_pedido(params) if TOPICO_DA_TELA in topicos else ()
         for publico in topicos:
+            if publico in con.assinados:
+                self._atualizar_a_assinatura(con, publico, memoria)
+                continue
             feito = con.assinados.setdefault(publico, _Assinatura())
             if publico == TOPICO_DOS_BOTOES:
                 if not self.le_os_botoes():
@@ -1850,6 +1895,7 @@ class Porta:
                 elif publico == TOPICO_DA_MEMORIA and memoria is not None:
                     fila = asyncio.Queue(maxsize=DEFAULT_QUEUE_MAXSIZE)
                     feito.filas.append(fila)
+                    feito.memoria = memoria
                     con.tarefa(feito, self._ler_a_memoria(fila, memoria),
                                f"mods-{con.sessao.mod_id}-memoria-leitor")
                 else:
@@ -1869,6 +1915,22 @@ class Porta:
             if con.ve_a_tela:
                 self._ligar_a_captura()
         return {"assinados": list(topicos)}
+
+    def _atualizar_a_assinatura(self, con: _Conexao, publico: str,
+                                memoria: dict[str, Any] | None) -> None:
+        """A assinatura que a conexão já tem não abre fila, tarefa nem assinante de novo: só a
+        memória pedida de outro jeito troca o leitor, na mesma fila."""
+        feito = con.assinados[publico]
+        if publico != TOPICO_DA_MEMORIA or memoria is None or memoria == feito.memoria:
+            return
+        assert con.sessao is not None
+        for tarefa in feito.tarefas:
+            tarefa.cancel()
+        con.tarefas = [t for t in con.tarefas if t not in feito.tarefas]
+        feito.tarefas.clear()
+        feito.memoria = memoria
+        con.tarefa(feito, self._ler_a_memoria(feito.filas[0], memoria),
+                   f"mods-{con.sessao.mod_id}-memoria-leitor")
 
     def _ver_a_tela(self, con: _Conexao, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
         """O ``tela.ver`` do clique em «Ver a tela» abre a captura (sem ficha, a escolha do portal
@@ -3591,6 +3653,8 @@ __all__ = [
     "CODE_O_JOGO_ESCREVE",
     "CODE_QUEM_E_VOCE",
     "CODE_SEM_PERMISSAO",
+    "CODE_TETO_CHEIO",
+    "CONEXOES_POR_FICHA",
     "ENTRADAS_POR_SEGUNDO",
     "EVENTO_DA_ACAO",
     "EVENTO_DA_MENSAGEM",
@@ -3609,6 +3673,7 @@ __all__ = [
     "PREFIXO_DO_APELIDO",
     "PUBLICACOES_POR_SEGUNDO",
     "TETO_DA_MENSAGEM",
+    "TETO_DE_PEDIDOS_POR_SEGUNDO",
     "TOPICO_DO_ESTILO",
     "Apelidos",
     "Controles",
