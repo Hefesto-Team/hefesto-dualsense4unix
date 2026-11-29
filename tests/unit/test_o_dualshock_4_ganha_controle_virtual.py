@@ -12,6 +12,7 @@ A MORDIDA: sem o ramo da marca Sony em ``ganha_controle_virtual``, o DualShock 4
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -176,3 +177,17 @@ def test_o_dualshock_4_que_chega_depois_entra_sem_derrubar_quem_ja_estava(
 
     assert {DS4_CABO, DS4_NOVO_RADIO} <= set(mgr._players)
     assert "/dev/hidraw45" in broker.escondidos
+
+
+@pytest.mark.parametrize(
+    "hid_id",
+    ["0003:0000054C:000005C4", "0005:0000054C:000005C4",
+     "0003:0000054C:000009CC", "0005:0000054C:000009CC"],
+)
+def test_o_broker_esconde_o_hidraw_do_dualshock_4_no_cabo_e_no_radio(
+    tmp_path: Path, hid_id: str
+) -> None:
+    from tests.unit.test_o_broker_esconde_o_hidraw_do_controle_de_fora import _arvore, _valida
+
+    no, raizes = _arvore(tmp_path, hid_id=hid_id)
+    assert _valida(no, raizes) == "hidraw3", f"{DECISAO}: o broker não esconde o {hid_id}"
