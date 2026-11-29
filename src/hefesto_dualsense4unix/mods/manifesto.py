@@ -219,7 +219,7 @@ def endereco_valido(texto: str) -> tuple[str, int] | None:
     import ipaddress
 
     host, separador, porta = texto.strip().rpartition(":")
-    if not separador or not porta.isdigit() or not 1 <= int(porta) <= 65535:
+    if not separador or not (porta.isascii() and porta.isdigit()) or not 1 <= int(porta) <= 65535:
         return None
     colchetes = host.startswith("[") and host.endswith("]")
     if colchetes or host.replace(".", "").isdigit():
