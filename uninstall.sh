@@ -332,14 +332,83 @@ systemctl --user disable --now hefesto-dualsense4unix-presenca.service >/dev/nul
 rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix-presenca.service"
 systemctl --user daemon-reload >/dev/null 2>&1 || true
 
-log "matando processos hefesto*"
-for pat in 'hefesto-dualsense4unix daemon ' 'hefesto-dualsense4unix-gui' 'hefesto_dualsense4unix' 'io\.github\.hefesto_team\.hefesto_dualsense4unix' 'br\.andrefarias\.Hefesto'; do
-    pkill -TERM -f "$pat" 2>/dev/null || true
-done
-sleep 2
-for pat in 'hefesto-dualsense4unix daemon ' 'hefesto-dualsense4unix-gui' 'hefesto_dualsense4unix' 'io\.github\.hefesto_team\.hefesto_dualsense4unix' 'br\.andrefarias\.Hefesto'; do
-    pkill -KILL -f "$pat" 2>/dev/null || true
-done
+_PY_DOS_PROCESSOS_DO_PRODUTO='
+import fcntl, os, struct, sys
+pasta, *fora = sys.argv[1], *sys.argv[2:]
+ofd = struct.Struct("hhqqi4x")
+def segurada(caminho, por_ofd):
+    try:
+        fd = os.open(caminho, os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        if por_ofd:
+            pedido = ofd.pack(fcntl.F_WRLCK, os.SEEK_SET, 0, 0, 0)
+            resposta = fcntl.fcntl(fd, getattr(fcntl, "F_OFD_GETLK", 36), pedido)
+            return ofd.unpack(resposta)[0] != fcntl.F_UNLCK
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+def e_do_produto(pid):
+    for arquivo in ("comm", "cmdline"):
+        try:
+            texto = open("/proc/%d/%s" % (pid, arquivo), "rb").read().decode("utf-8", "replace")
+        except OSError:
+            return False
+        if "hefesto" in texto.lower():
+            return True
+    return False
+try:
+    nomes = sorted(os.listdir(pasta))
+except OSError:
+    sys.exit(0)
+for nome in nomes:
+    daemon_ou_janela = nome == "daemon.pid" or (nome.startswith("gui-") and nome.endswith(".pid"))
+    if not (daemon_ou_janela or nome == "bandeja.vez"):
+        continue
+    caminho = os.path.join(pasta, nome)
+    try:
+        texto = open(caminho, encoding="ascii").read().strip()
+    except (OSError, ValueError):
+        continue
+    if not texto.isdigit() or int(texto) <= 1 or texto in fora:
+        continue
+    pid = int(texto)
+    if segurada(caminho, nome == "bandeja.vez") and e_do_produto(pid):
+        print(nome, pid)
+'
+
+_os_do_produto_vivos() {
+    local pasta="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix"
+    [[ -d "${pasta}" ]] || return 0
+    python3 -I -c "${_PY_DOS_PROCESSOS_DO_PRODUTO}" "${pasta}" "$$" "${PPID}" || true
+}
+
+parar_os_processos_do_produto() {
+    local -a vivos=()
+    local linha
+    mapfile -t vivos < <(_os_do_produto_vivos)
+    [[ "${#vivos[@]}" -gt 0 ]] || { log "nenhum processo do Hefesto de pé pelo PID gravado"; return 0; }
+    for linha in "${vivos[@]}"; do
+        log "encerrando ${linha% *} (processo ${linha#* })"
+        kill -TERM -- "${linha#* }" 2>/dev/null || true
+    done
+    sleep 2
+    mapfile -t vivos < <(_os_do_produto_vivos)
+    for linha in "${vivos[@]}"; do
+        log "${linha% *} não saiu; mandando o fim (processo ${linha#* })"
+        kill -KILL -- "${linha#* }" 2>/dev/null || true
+    done
+}
+log "encerrando a janela, a bandeja e o serviço do Hefesto pelo PID que eles gravaram"
+parar_os_processos_do_produto
 
 _PY_DAS_MODIFICACOES='
 import json, os, sys
@@ -1585,6 +1654,7 @@ HEFESTO_FLATPAK_APP_IDS=(
 )
 for _fp_id in "${HEFESTO_FLATPAK_APP_IDS[@]}"; do
     if grep -q "${_fp_id}" <<<"$(flatpak list --user --app 2>/dev/null)"; then
+        flatpak kill "${_fp_id}" >/dev/null 2>&1 || true
         log "desinstalando Flatpak ${_fp_id}"
         flatpak uninstall --user -y "${_fp_id}" >/dev/null 2>&1 || true
     fi

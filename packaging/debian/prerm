@@ -1,10 +1,30 @@
 #!/bin/bash
 set -e
 
+encerrar_o_que_o_produto_gravou() {
+    local pasta dono arquivo pid inode
+    for pasta in /run/user/*/hefesto-dualsense4unix; do
+        [ -d "${pasta}" ] || continue
+        dono="$(stat -c %u "${pasta}" 2>/dev/null)" || continue
+        for arquivo in "${pasta}/daemon.pid" "${pasta}"/gui-*.pid "${pasta}/bandeja.vez"; do
+            [ -f "${arquivo}" ] || continue
+            pid="$(head -n 1 "${arquivo}" 2>/dev/null)" || continue
+            case "${pid}" in ''|*[!0-9]*) continue ;; esac
+            [ "${pid}" -gt 1 ] || continue
+            [ "$(stat -c %u "/proc/${pid}" 2>/dev/null)" = "${dono}" ] || continue
+            inode="$(stat -c %i "${arquivo}" 2>/dev/null)" || continue
+            grep -q "[0-9a-f]:${inode} " /proc/locks 2>/dev/null || continue
+            if tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null | grep -qi hefesto \
+                    || grep -qi hefesto "/proc/${pid}/comm" 2>/dev/null; then
+                kill -TERM "${pid}" 2>/dev/null || true
+            fi
+        done
+    done
+}
+
 case "$1" in
     remove|upgrade|deconfigure)
-        pkill -TERM -f 'scripts/abrir_interface\.py' 2>/dev/null || true
-        pkill -TERM -f 'hefesto-dualsense4unix daemon start' 2>/dev/null || true
+        encerrar_o_que_o_produto_gravou
         ;;
 esac
 
