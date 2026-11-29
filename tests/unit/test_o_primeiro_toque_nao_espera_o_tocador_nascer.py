@@ -6,12 +6,13 @@ instrumento: o nível e os lados valem por instante, e o passo de 60 ms pedido e
 de o processo ler sai em silêncio (sem a cura: zero amostras). O toque e o estalo são fila de
 amostras, e já saem inteiros, só atrasados: as réguas deles abaixo registram isso.
 
-O prazo de 3 s do processo e a ausência do cache do serial do sink são medidos: o custo dos dois
-``pactl`` é menor que o risco de um serial velho depois de o cabo voltar, e a reposição cobre
-qualquer duração de partida.
+O prazo de 3 s do processo segue, e o serial do sink não se guarda (escolha, não medida): os
+dois ``pactl`` custam menos de 10 ms cada, e a reposição cobre qualquer duração de partida.
 
 A MORDIDA (executada, com o md5 conferido na volta): o ``_carimbar_o_pedido`` sem corpo →
-``test_o_passo_de_60_ms_pedido_na_partida_toca_inteiro`` e o do nível reprovam.
+``test_o_passo_de_60_ms_pedido_na_partida_toca_inteiro`` e o do nível reprovam; um bloco no
+mínimo por pedido, o pedido repetido anotado de novo ou a reposição sem teto → a rajada, o pedido
+repetido e o que muda a cada quadro reprovam, um cada.
 """
 
 from __future__ import annotations
@@ -264,3 +265,44 @@ def test_o_estalo_ja_saia_inteiro_com_o_tocador_frio() -> None:
 
     lido = np.frombuffer(bytes(processos[0].stdin.lido), "<i2")
     assert int((lido == 8000).sum()) >= 0.9 * len(np.frombuffer(pcm, "<i2"))
+
+
+def _rajada(b: Ensaio, duracao_s: float, intervalo_s: float, nivel: Callable[[int], int]) -> None:
+    fim = time.monotonic() + duracao_s
+    n = 0
+    while time.monotonic() < fim:
+        b.tocador.levar_os_lados(nivel(n), 0, sink="s", dono="d")
+        n += 1
+        time.sleep(intervalo_s)
+
+
+def test_a_rajada_de_pedidos_na_partida_toca_pelo_tempo_que_durou(ensaio: Any) -> None:
+    """O jogo que muda o pedido a cada 4 ms não estica a reposição (antes: 100 ms viravam 259)."""
+    b = ensaio("APARELHOIIIIII", partida_s=0.15)
+    inicio = time.monotonic()
+    _rajada(b, 0.1, 0.004, lambda n: 200 - 10 * (n % 2))
+    durou_ms = (time.monotonic() - inicio) * 1000
+    b.tocador.levar_os_lados(0, 0, sink="s", dono="d")
+
+    quadros = b.tocado(0.8)
+
+    ms = _ms_nao_mudos(quadros, (2, 3))
+    assert 0.7 * durou_ms <= ms <= durou_ms + 3 * BLOCO_S * 1000, (ms, durou_ms)
+
+
+def test_o_mesmo_pedido_repetido_na_partida_nao_atrasa_o_tocador(ensaio: Any) -> None:
+    """O jogo que repete o mesmo nível a cada quadro: nada a repor, o tocador fica de pé logo."""
+    b = ensaio("APARELHOJJJJJJ", partida_s=0.15)
+    _rajada(b, 0.15 + 0.25, 0.016, lambda _n: 120)
+
+    assert b.tocador.vivo, "o pedido repetido virou reposição e atrasou o tocador"
+    b.tocador.parar()
+
+
+def test_o_pedido_que_muda_a_cada_quadro_desde_a_partida_tem_fim(ensaio: Any) -> None:
+    """Pedido novo a cada quadro do jogo, desde o frio: a reposição para no teto e fica de pé."""
+    b = ensaio("APARELHOKKKKKK", partida_s=0.15)
+    _rajada(b, 0.15 + eh.REPOSICAO_MAXIMA_S + 0.4, 0.016, lambda n: 100 + 20 * (n % 2))
+
+    assert b.tocador.vivo, "a reposição não terminou e o tocador nunca ficou de pé"
+    b.tocador.parar()
