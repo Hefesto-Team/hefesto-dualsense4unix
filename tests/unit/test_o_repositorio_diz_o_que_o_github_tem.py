@@ -1506,7 +1506,7 @@ def test_o_casador_de_caminho_distingue_estrela_de_estrela_estrela() -> None:
     assert not _casa("docs/usage/bluetooth*.md", "docs/usage/x/bluetooth.md")
 
 
-WORKFLOWS_NOVOS = ("rotulos.yml", "paginas.yml", "imagens-de-teste.yml", "dependencias.yml")
+WORKFLOWS_NOVOS = ("rotulos.yml", "paginas.yml", "dependencias.yml")
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
@@ -1521,7 +1521,7 @@ def _gatilhos(wf: dict[Any, Any]) -> Any:
     return wf.get(True, wf.get("on"))
 
 
-@pytest.mark.parametrize("nome", ("ci", "autoria", "flatpak", "nix", "imagens-de-teste"))
+@pytest.mark.parametrize("nome", ("ci", "autoria", "flatpak", "nix"))
 def test_o_ci_do_github_roda_so_na_tag_da_release_e_a_mao(nome: str) -> None:
     so_na_tag = {"push": {"tags": ["v*"]}, "workflow_dispatch": None}
     assert _gatilhos(_workflow(f"{nome}.yml")) == so_na_tag
@@ -1560,10 +1560,13 @@ def test_os_fluxos_novos_prendem_as_acoes_e_pedem_so_leitura_por_padrao(nome: st
 
 
 def test_mordida_acao_de_fora_numa_versao_solta_reprova() -> None:
-    wf = _workflow("imagens-de-teste.yml")
-    wf["jobs"]["imagem"]["steps"][2]["uses"] = "docker/login-action@v3"
+    commit = "c94ce9fb468520275223c153574b00df6fe4bcc9"
+    passo = {"uses": f"docker/login-action@{commit} # v3"}
+    wf: dict[Any, Any] = {"jobs": {"j": {"steps": [passo]}}}
+    assert usos_mal_fixados(wf) == []
+    wf["jobs"]["j"]["steps"][0]["uses"] = "docker/login-action@v3"
     assert any("docker/login-action" in e for e in usos_mal_fixados(wf))
-    wf["jobs"]["imagem"]["steps"][2]["uses"] = "docker/login-action@main"
+    wf["jobs"]["j"]["steps"][0]["uses"] = "docker/login-action@main"
     assert usos_mal_fixados(wf)
 
 
@@ -1599,73 +1602,6 @@ def test_as_paginas_publicam_so_o_main_e_pelo_ambiente_do_github() -> None:
     passos = " ".join(str(p.get("run", "")) for p in wf["jobs"]["montar"]["steps"])
     assert "scripts/github/montar_pagina.py" in passos
     assert _yaml(GH_DIR / "repositorio.yml")["funções"]["pages"]["ligada"] is True
-
-
-def _matriz_do_smoke() -> list[dict[str, Any]]:
-    ci = _yaml(GH_DIR / "workflows" / "ci.yml")
-    return ci["jobs"]["smoke-multi-distro"]["strategy"]["matrix"]["include"]  # type: ignore[no-any-return]
-
-
-def imagens_fora_da_matriz(matriz: list[dict[str, Any]], pasta: Path) -> list[str]:
-    """Cada distro do `smoke-multi-distro` tem um Dockerfile com a mesma imagem e instalação."""
-    faltas: list[str] = []
-    for d in matriz:
-        arq = pasta / f"{d['distro']}.Dockerfile"
-        if not arq.is_file():
-            faltas.append(f"{d['distro']}: sem Dockerfile")
-            continue
-        linhas = arq.read_text(encoding="utf-8").splitlines()
-        if f"FROM {d['image']}" not in linhas:
-            faltas.append(f"{d['distro']}: não parte de {d['image']}")
-        if f"RUN {d['install_cmd']}" not in linhas:
-            faltas.append(f"{d['distro']}: não instala o `install_cmd` do ci.yml")
-        if d.get("fontes") and not any(f"--fontes {d['fontes']} --so-fontes" in x for x in linhas):
-            faltas.append(f"{d['distro']}: falta o passo das fontes ({d['fontes']})")
-    return faltas
-
-
-def test_as_imagens_de_teste_instalam_o_que_o_smoke_do_ci_instala() -> None:
-    assert imagens_fora_da_matriz(_matriz_do_smoke(), RAIZ / "scripts" / "github" / "imagens") == []
-    wf = _workflow("imagens-de-teste.yml")
-    distros = wf["jobs"]["imagem"]["strategy"]["matrix"]["distro"]
-    assert sorted(distros) == sorted(d["distro"] for d in _matriz_do_smoke())
-    passos = wf["jobs"]["imagem"]["steps"]
-    imagem = next(p for p in passos if p.get("id") == "meta")["with"]["images"]
-    assert imagem.startswith("ghcr.io/hefesto-team/") and imagem == imagem.lower().replace(
-        "${{ matrix.distro }}", "${{ matrix.distro }}"
-    ), "o nome da imagem no ghcr é todo minúsculo"
-    assert wf["jobs"]["imagem"]["permissions"]["packages"] == "write"
-
-
-def test_o_fluxo_das_imagens_so_diz_que_o_ci_as_puxa_quando_o_ci_as_puxa() -> None:
-    """O comentário do fluxo e o `ci.yml` dizem a mesma coisa sobre as imagens do `ghcr.io`."""
-    wf = (GH_DIR / "workflows" / "imagens-de-teste.yml").read_text(encoding="utf-8")
-    ci = (GH_DIR / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    afirma = "puxam a mesma imagem" in wf
-    puxa = "ghcr.io/hefesto-team/hefesto-teste" in ci
-    assert afirma == puxa, (
-        f"o comentário {'afirma' if afirma else 'nega'} que o CI puxa as imagens e o ci.yml "
-        f"{'puxa' if puxa else 'não puxa'}: uma das duas coisas está velha")
-
-
-def test_mordida_imagem_que_instala_outra_coisa_reprova(tmp_path: Path) -> None:
-    copia = tmp_path / "imagens"
-    shutil.copytree(RAIZ / "scripts" / "github" / "imagens", copia)
-    assert imagens_fora_da_matriz(_matriz_do_smoke(), copia) == []
-    arq = copia / "debian-12.Dockerfile"
-    arq.write_text(
-        arq.read_text(encoding="utf-8").replace("libnotify-bin", "libnotify-bin-velho"),
-        encoding="utf-8",
-    )
-    (copia / "archlinux.Dockerfile").write_text("FROM archlinux:latest\n", encoding="utf-8")
-    faltas = imagens_fora_da_matriz(_matriz_do_smoke(), copia)
-    assert any(f.startswith("debian-12") for f in faltas) and any(
-        f.startswith("archlinux") for f in faltas
-    )
-    (copia / "fedora-42.Dockerfile").unlink()
-    assert any(
-        "fedora-42: sem Dockerfile" in f for f in imagens_fora_da_matriz(_matriz_do_smoke(), copia)
-    )
 
 
 def _corpo_de_issue(doctor: str | None) -> str:

@@ -1,7 +1,7 @@
 """As quatro actions do GitHub sobem juntas: `checkout`, `setup-python` e o par de artefatos.
 
 Os PRs do Dependabot de 07/10/2026 traziam cada action num PR só, e os fluxos pinados por SHA
-(`dependencias.yml`, `imagens-de-teste.yml`, `paginas.yml`, `rotulos.yml`, `wiki.yml`) ficam de fora
+(`dependencias.yml`, `paginas.yml`, `rotulos.yml`, `wiki.yml`) ficam de fora
 de quem troca o `@vN` à mão: um fluxo esquecido roda a action velha sem nenhum aviso. Esta régua lê
 TODOS os fluxos e reprova a versão que destoa.
 
@@ -188,7 +188,7 @@ def _usos_de_todos_os_donos() -> list[tuple[str, int, str, str, str, str, bool]]
 def test_a_leitura_dos_donos_enxerga_os_jobs_que_escrevem() -> None:
     usos = _usos_de_todos_os_donos()
     assert len(usos) >= 80, "a régua não achou os usos remotos dos fluxos"
-    assert {u[2] for u in usos} >= {"actions", "pypa", "cachix", "docker"}
+    assert {u[2] for u in usos} >= {"actions", "pypa", "cachix"}
     assert any(u[6] for u in usos), "nenhum job com permissão de escrita foi reconhecido"
     assert "pypi" in _jobs_com_escrita(RAIZ / ".github" / "workflows" / "release.yml")
 
