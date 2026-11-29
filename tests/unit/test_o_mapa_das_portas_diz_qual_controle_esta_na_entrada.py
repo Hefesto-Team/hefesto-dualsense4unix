@@ -286,11 +286,82 @@ class TestAPaginaEOsCaminhosQueLeemAMesa:
         a12_mapa_das_portas._gravou(SimpleNamespace(gravou=True), ctx)  # type: ignore[arg-type]
         assert vistas == [("reexaminar", [VERMELHO]), ("gravou", [VERMELHO])]
 
-    def test_o_piloto_entrega_o_arranjo_com_a_mesa_viva(self) -> None:
-        import inspect
 
+
+class TestOPilotoLevaAMesaAoMapa:
+    """O piloto entrega o arranjo com a mesa viva; o mapa aberto antes da primeira mesa (a janela
+    que nasce nele, como na volta do install) recebe o arranjo de novo quando a mesa chega, e a
+    leitura velha que chega depois da nova não entra.
+
+    MORDIDAS: sem a mesa na entrega os chips saem «Controle»; sem a segunda entrega o mapa que
+    nasce aberto fica sem a cor; sem a leva a leitura vazia que chega por último apaga a cor.
+    """
+
+    @staticmethod
+    def _piloto(monkeypatch: pytest.MonkeyPatch, *, segurar: bool = False) -> Any:
         from hefesto_dualsense4unix.interface import hefesto_vivo
 
-        fonte = inspect.getsource(hefesto_vivo.Piloto._entregar_o_arranjo)
-        assert "os_controles" in fonte
-        assert "_mesa_de_agora" in fonte
+        piloto = hefesto_vivo.Piloto.__new__(hefesto_vivo.Piloto)
+        piloto.pagina = arranjo_desta_maquina.PAGINA
+        piloto._mesa_de_agora = []
+        piloto.lidas = []
+        piloto.entregues = []
+        piloto.fios = []
+
+        def para_a_pagina(**fontes: Any) -> dict[str, Any]:
+            mesa = fontes["os_controles"]()
+            piloto.lidas.append(mesa)
+            return {"mesa": mesa}
+
+        def soltar(_nome: str, alvo: Any, *args: Any) -> None:
+            piloto.fios.append(alvo) if segurar else alvo(*args)
+
+        monkeypatch.setattr(arranjo_desta_maquina, "para_a_pagina", para_a_pagina)
+        monkeypatch.setattr(hefesto_vivo.pacotes.fios, "soltar", soltar)
+        monkeypatch.setattr(hefesto_vivo.GLib, "idle_add", lambda f, *a: f(*a))
+        monkeypatch.setattr(piloto, "_entregar",
+                            lambda pagina, dado, **_k: piloto.entregues.append(dado),
+                            raising=False)
+        return piloto
+
+    def test_a_entrega_leva_a_mesa_de_agora(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        piloto = self._piloto(monkeypatch)
+        piloto._mesa_de_agora = [VERMELHO, AZUL]
+        piloto._entregar_o_arranjo()
+        assert piloto.lidas == [[VERMELHO, AZUL]]
+        assert piloto.entregues == [{"mesa": [VERMELHO, AZUL]}]
+
+    def test_o_mapa_aberto_antes_da_mesa_recebe_o_arranjo_quando_a_mesa_chega(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        piloto = self._piloto(monkeypatch)
+        piloto._entregar_o_arranjo()
+        piloto._a_mesa_chegou_ao_mapa()
+        assert piloto.lidas == [[]], "sem mesa ainda, nada se entrega de novo"
+        piloto._mesa_de_agora = [VERMELHO, BRANCO]
+        piloto._a_mesa_chegou_ao_mapa()
+        piloto._a_mesa_chegou_ao_mapa()
+        assert piloto.lidas == [[], [VERMELHO, BRANCO]]
+        assert piloto.entregues[-1] == {"mesa": [VERMELHO, BRANCO]}
+
+    def test_fora_do_mapa_a_mesa_que_chega_nao_entrega_nada(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        piloto = self._piloto(monkeypatch)
+        piloto._entregar_o_arranjo()
+        piloto.pagina = "08-conexoes.html"
+        piloto._mesa_de_agora = [VERMELHO]
+        piloto._a_mesa_chegou_ao_mapa()
+        assert piloto.lidas == [[]]
+
+    def test_a_leitura_velha_que_chega_depois_nao_entra(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        piloto = self._piloto(monkeypatch, segurar=True)
+        piloto._entregar_o_arranjo()
+        piloto._mesa_de_agora = [ROXO]
+        piloto._a_mesa_chegou_ao_mapa()
+        velha, nova = piloto.fios
+        nova()
+        velha()
+        assert piloto.entregues == [{"mesa": [ROXO]}]
