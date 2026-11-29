@@ -88,6 +88,7 @@ def _vivas(tarefas: list[asyncio.Task[None]]) -> list[asyncio.Task[None]]:
 def test_cem_assinaturas_do_mesmo_topico_deixam_um_assinante_e_uma_linha_por_evento(
     curto: pathlib.Path,  # noqa: F811
 ) -> None:
+    """Prova da D-2911-A-PORTA-TEM-TETO-DE-ASSINATURAS-PEDIDOS-E-CONEXOES."""
     relogio = _Relogio()
 
     async def corrida() -> dict[str, Any]:
