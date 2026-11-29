@@ -24,11 +24,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 ESTE = Path(__file__).resolve().relative_to(RAIZ).as_posix()
 PASTAS = ("scripts", "tests", "src")
 
-ISENTOS: dict[str, str] = {
-    "tests/unit/test_as_abas_vivas_falam_com_o_daemon_certo.py": (
-        "10/10/2026: é a régua que proíbe a árvore de quem usa nas abas vivas; o caminho "
-        "literal é o que a régua procura."),
-}
+ISENTOS: dict[str, str] = {}
 
 
 def _proibidos() -> re.Pattern[str]:
