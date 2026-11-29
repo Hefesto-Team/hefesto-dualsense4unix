@@ -72,9 +72,18 @@ echo '{"jsonrpc":"2.0","id":1,"method":"daemon.reload",
   | nc -U "$XDG_RUNTIME_DIR/hefesto-dualsense4unix/hefesto-dualsense4unix.sock"
 ```
 
-Segurar o PS por um tempo não faz nada por padrão. `ps_long_press_ms` maior
+Segurar o PS sozinho por 10 segundos desliga aquele controle, e só ele: o pedido
+sai pelo rádio, nos quatro controles e em todo modo; no cabo o pedido recusa sem
+escrever. Qualquer outro botão junto do PS, inclusive os gatilhos e as pás do Edge,
+vira combinação dos Gestos do PS e cancela o prazo.
+
+Segurar o PS por um tempo menor não faz nada por padrão. `ps_long_press_ms` maior
 que zero liga esse gesto (ele pausa o mouse e o teclado, como o PS + Options),
 com o risco de disparar sem querer ao abrir a Steam.
+
+A tabela dos botões no computador, da aba Navegação, vence o `ps_button_action`:
+com uma ação escolhida ali para o PS, essa ação é a do toque no PS, e o campo só vale
+quando a tabela não escolheu nada.
 
 ## O PS + Options
 
@@ -96,22 +105,19 @@ Quando o L3 não abre nada, veja «O L3 não abre o teclado na tela» em
 
 ## As variáveis de ambiente
 
-O serviço não lê arquivo de configuração para os atalhos. Na subida, ele lê
-variáveis de ambiente, e hoje são seis:
+O serviço não lê arquivo de configuração para os atalhos. Na subida, ele lê uma
+variável de ambiente que é escolha de quem usa:
 
-- `HEFESTO_DUALSENSE4UNIX_POLL_HZ`: quantas leituras do controle por segundo;
-- `HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS`: o tempo do PS segurado (`0`
-  desliga, o padrão);
 - `HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION`: `0` desliga o teclado emulado. A
-  escolha feita na aba Navegação vence esta variável;
-- `HEFESTO_DUALSENSE4UNIX_NICE`: a prioridade do processo;
-- `HEFESTO_DUALSENSE4UNIX_FAKE` e `HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT`: um
-  controle simulado, para desenvolvimento.
+  escolha feita na aba Navegação vence esta variável.
 
-Para o serviço ler uma dessas variáveis, ponha-a no ambiente do systemd do usuário e
+As outras variáveis que o serviço lê são de ensaio e de diagnóstico, e não são
+promessa de uso.
+
+Para o serviço ler a variável, ponha-a no ambiente do systemd do usuário e
 reinicie o serviço:
 
 ```bash
-systemctl --user set-environment HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS=1000
+systemctl --user set-environment HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION=0
 systemctl --user restart hefesto-dualsense4unix.service
 ```
