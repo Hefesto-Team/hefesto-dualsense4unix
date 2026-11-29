@@ -39,6 +39,7 @@ def _sem_quebra(texto: str) -> str:
 
 
 def test_a_secao_diz_o_que_e_estavel_e_o_que_ainda_pode_mudar() -> None:
+    """Prova da D-2911-A-EXPERIMENTAL-SO-SAI-COM-REGUA-NO-TEMPO-E-PROVA-NOS-QUATRO."""
     secao = _sem_quebra(_secao_9())
     assert "são de uso diário e estáveis" in secao
     assert "ainda pode mudar" in secao
