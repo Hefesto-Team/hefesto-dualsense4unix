@@ -86,7 +86,7 @@ jobs:
       - name: Instalar python-appimage
         run: |
           pip install -e ".[dev]"
-          pip install python-appimage build
+          pip install "python-appimage==1.4.7" build
       - name: Gerar AppImage
         run: bash scripts/build_appimage.sh
       - name: Smoke AppImage
