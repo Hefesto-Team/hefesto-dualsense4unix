@@ -357,13 +357,16 @@ def test_trigger_update_dsx_custom_value_vira_custom_do_hefesto():
     assert bloco == bytes([0x05, 10, 200, 0, 0, 0, 0, 0, 0, 0, 0])
 
 
-def test_trigger_update_dsx_modo_pronto_falha_alto_sem_aproximar():
-    """`Hard`, `Soft`, `Rigid` & cia são curvas fechadas do DSX."""
+def test_trigger_update_dsx_modo_pronto_se_aproxima_em_vez_de_falhar():
+    """`Hard`, `Soft`, `Rigid` & cia pintam o preset mais próximo, e o contador conta."""
+    from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, resistance
+
     handler, fc, store = _mk_handler()
     pkt = {"instructions": [{"type": 1, "parameters": [0, 1, 4]}]}
     handler.handle_datagram(_datagram(pkt), ("127.0.0.1", 12345))
-    assert store.counter("udp.error.TriggerUpdate") == 1
-    assert _gatilhos(fc) == []
+    assert store.counter("udp.error.TriggerUpdate") == 0
+    assert store.counter("udp.trigger.aproximado") == 1
+    assert _gatilhos(fc) == [("left", bloco_do_efeito(resistance(0, 5)))]
 
 
 def test_ordinal_ambiguo_do_racingdsx_nao_age_errado():

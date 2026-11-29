@@ -25,7 +25,7 @@ Um serviço para Linux que faz o DualSense, do PS5, funcionar por inteiro no PC.
 - O jogo pode enxergar um DualSense, um Xbox 360 ou um Nintendo Pro, ou falar direto com o controle físico.
 - Botão trocado por outro, inclusive em jogos que não deixam remapear; mira pelo giroscópio no analógico escolhido (a Mira virtual); o controle como mouse e teclado, com teclado na tela.
 - Perfis por jogo para Steam, Heroic (Epic · GOG) e Flatpak, que entram sozinhos quando o jogo abre; os outros lançadores chegam por [extensão](#extensões).
-- Compatibilidade parcial com mods do DualSenseX ([udp-schema.md](docs/protocol/udp-schema.md)), socket JSON-RPC local ([ipc-unix-socket.md](docs/protocol/ipc-unix-socket.md)) e plugins em Python ([exemplos](examples/)).
+- Compatibilidade parcial com mods do DualSenseX (os modos de gatilho prontos viram o efeito mais próximo, não o byte do original; [udp-schema.md](docs/protocol/udp-schema.md)), socket JSON-RPC local ([ipc-unix-socket.md](docs/protocol/ipc-unix-socket.md)) e plugins em Python ([exemplos](examples/)).
 
 Controles Nintendo Pro e 8BitDo também são reconhecidos, mas chegam ao jogo como o controle que já são.
 
