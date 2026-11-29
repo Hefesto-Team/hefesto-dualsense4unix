@@ -137,6 +137,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "escolher-o-lancador": "abre o seletor do sistema para apontar o atalho do lançador — é da máquina",
     "guardar-lancador": "guarda o atalho e o perfil por jogo do lançador — é da máquina",
     "instalar-modificacao": "instala uma extensão de um endereço git ou de uma pasta — é da máquina",
+    "instalar-da-vitrine": "instala uma extensão do catálogo assinado, do endereço da entrada — é da máquina",
     "escolher-arquivo-da-modificacao": "abre o seletor do sistema para apontar o "
                                        "`hefesto-mod.json` — é da máquina",
     "ver-impedimentos": "abre a lista do que a Steam impede no jogo — é leitura da máquina",

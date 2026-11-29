@@ -4398,3 +4398,18 @@ def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
     pytest.fail(
         f"a sonda do WebKit saiu com rc={filho.returncode} ({quando}): {detalhe}", pytrace=False
     )
+
+
+@pytest.fixture(autouse=True)
+def _a_vitrine_nao_busca_na_internet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A-VITRINE-DAS-EXTENSOES-01 — nenhum caso baixa o catálogo da vitrine de verdade.
+
+    A busca roda numa thread que a aba dispara a cada tique; o caso que quer rede de mentira passa
+    o próprio ``baixar`` à :class:`Vitrine`.
+    """
+    from hefesto_dualsense4unix.mods import vitrine
+
+    def sem_rede(endereco: str, teto: int) -> bytes:
+        raise OSError("sem rede nos testes")
+
+    monkeypatch.setattr(vitrine, "baixar_da_internet", sem_rede)
