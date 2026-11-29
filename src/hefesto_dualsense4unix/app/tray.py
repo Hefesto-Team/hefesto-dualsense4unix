@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,6 +38,9 @@ PROFILE_REFRESH_SEC = 3
 ACTIVE_MARKER = "> "
 
 _INDICATOR_DEFERRED_MS = 1500
+
+CONFERENCIA_SEC = 3600
+_PRIMEIRA_CONFERENCIA_SEC = 90
 
 _WATCHER_PROBE_RETRIES = 30
 _WATCHER_PROBE_RETRY_MS = 1000
@@ -212,6 +216,8 @@ class AppTray:
 
         GLib.timeout_add_seconds(PROFILE_REFRESH_SEC, self._tick_refresh)
         self._tick_refresh()
+        GLib.timeout_add_seconds(CONFERENCIA_SEC, self._tick_da_conferencia)
+        GLib.timeout_add_seconds(_PRIMEIRA_CONFERENCIA_SEC, self._primeira_conferencia)
 
         logger.info("apptray_started", icon=icon)
 
@@ -535,6 +541,25 @@ class AppTray:
             return painel.hefesto_ligado(state)
         except Exception:
             return None
+
+    def _primeira_conferencia(self) -> bool:
+        self._tick_da_conferencia()
+        return False
+
+    def _tick_da_conferencia(self) -> bool:
+        """O serviço confere a versão nova sem a janela, num fio próprio (a rede não segura o
+        refresh do menu): o atualizador decide pelo prazo da escolha, e o que não pegou vai ao
+        diário, sem derrubar a bandeja."""
+        def _conferir() -> None:
+            try:
+                from hefesto_dualsense4unix.app.actions.atualizador import conferir_sem_a_janela
+
+                conferir_sem_a_janela()
+            except Exception as erro:
+                logger.warning("apptray_conferencia_nao_pegou", erro=str(erro))
+
+        threading.Thread(target=_conferir, name="bandeja-conferencia", daemon=True).start()
+        return True
 
     def _tick_refresh(self) -> bool:
         """Dispara a coleta de perfis + estado em thread worker (não bloqueia GTK)."""
