@@ -907,18 +907,54 @@ def esquecer_os_controles_que_se_foram(texto: str) -> tuple[str, int]:
     return "\n".join(b for b in fica if not orfa(b)), len(ids)
 
 
+def _gravar_no_disco(caminho: Path, bruto: bytes) -> None:
+    with caminho.open("wb") as arquivo:
+        arquivo.write(bruto)
+        arquivo.flush()
+        os.fsync(arquivo.fileno())
+
+
+def _fsync_do_diretorio(pasta: Path) -> None:
+    """Põe a troca de nome no disco; onde o sistema de arquivos não deixa, segue sem."""
+    try:
+        fd = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return
+    try:
+        os.fsync(fd)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
 def _gravar_com_backup(registro: Path, texto: str) -> None:
-    """Um backup rotativo só, e a troca atômica."""
+    """Um backup rotativo só e a troca atômica, com o backup, o temporário e a pasta no disco
+    antes de voltar: uma queda logo depois não deixa o registro nem o backup vazios."""
     backup = registro.with_name(registro.name + _BACKUP)
-    backup.write_bytes(registro.read_bytes())
+    _gravar_no_disco(backup, registro.read_bytes())
     tmp = registro.with_name(registro.name + _TMP)
-    tmp.write_text(texto, encoding="utf-8", errors="surrogateescape")
+    _gravar_no_disco(tmp, texto.encode("utf-8", errors="surrogateescape"))
     os.replace(tmp, registro)
+    _fsync_do_diretorio(registro.parent)
+
+
+def _identidade(caminho: Path | str) -> tuple[int, int] | None:
+    try:
+        marca = os.stat(caminho)
+    except (OSError, ValueError):
+        return None
+    return marca.st_dev, marca.st_ino
 
 
 def wineserver_do_prefixo_vivo(pfx: Path, proc: Path = Path("/proc")) -> bool:
-    """Há um `wineserver` servindo ESTE prefixo? (o `WINEPREFIX` no environ dele)"""
+    """Há um `wineserver` servindo ESTE prefixo? (o `WINEPREFIX` no environ dele)
+
+    O mesmo diretório alcançado por um link ou um bind é o mesmo prefixo: compara
+    `(st_dev, st_ino)`, e o texto normalizado fica de reserva quando o `stat` falha.
+    """
     alvo = os.path.normpath(str(pfx))
+    identidade = _identidade(pfx)
     try:
         pids = [p for p in proc.iterdir() if p.name.isdigit()]
     except OSError:
@@ -934,6 +970,8 @@ def wineserver_do_prefixo_vivo(pfx: Path, proc: Path = Path("/proc")) -> bool:
             if kv.startswith(b"WINEPREFIX="):
                 valor = kv[len(b"WINEPREFIX=") :].decode(errors="replace")
                 if os.path.normpath(valor) == alvo:
+                    return True
+                if identidade is not None and _identidade(valor) == identidade:
                     return True
     return False
 
