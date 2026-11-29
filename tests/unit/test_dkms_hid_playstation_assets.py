@@ -71,7 +71,11 @@ PATCH3_PATH = (
     ASSET_DIR / "patch" / "0003-HID-playstation-do-not-parse-microphone-audio-frames-.patch"
 )
 
-PATCH_PATHS = (PATCH_PATH, PATCH2_PATH, PATCH3_PATH)
+PATCH4_PATH = (
+    ASSET_DIR / "patch" / "0004-HID-playstation-do-not-register-a-battery-for-a-virtual-p.patch"
+)
+
+PATCH_PATHS = (PATCH_PATH, PATCH2_PATH, PATCH3_PATH, PATCH4_PATH)
 BASELINE_PATH = ASSET_DIR / "patch" / "BASELINE"
 PREPARAR_PATH = ASSET_DIR / "preparar-o-fonte.py"
 MODPROBE_CONF_PATH = REPO_ROOT / "assets" / "modprobe.d" / "hefesto-hid-playstation.conf"
