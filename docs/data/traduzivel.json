@@ -12,7 +12,7 @@
       "universo": 2473
     },
     "prosa-publicada": {
-      "data": "2026-11-20",
+      "data": "2026-11-28",
       "nota": "0 bytes são cópia do mesmo bloco presente nas 9 páginas — o WebKit os baixa 9 vezes e os descarta outras tantas. A razão de um CSS pertence ao gerador. CONTA comentário de HTML e de CSS, com parser; NÃO conta comentário dentro de <script>, porque separar comentário de literal de expressão regular em JavaScript pede um analisador escrito no escuro.",
       "o_que_conta": "bytes de comentário dentro das páginas publicadas",
       "piso": 0,
