@@ -46,7 +46,7 @@ JOGO, TUDO = "sfx", "mix"
 class _Handlers(IpcHandlersMixin):
     def __init__(self, cena: _Cena) -> None:
         self.controller = cena.mesa.backend  # type: ignore[assignment]
-        self.daemon = cena.mesa.daemon  # type: ignore[assignment]
+        self.daemon = cena.mesa.daemon
 
 
 def _tela(cena: _Cena, **params: Any) -> dict[str, Any]:
@@ -160,7 +160,7 @@ def test_o_volume_da_tela_segue_vencendo(monkeypatch: pytest.MonkeyPatch) -> Non
     assert _tela(cena, uniq=P[1], volume=130)["status"] == "ok"
     cena.fonte.andar(1.0)
     _pedir(cena, P[1])
-    assert cena.mesa.backend.speaker_state_for(P[1])["volume"] == 130
+    assert cena.mesa.backend.speaker_state_for(P[1])["volume"] == 130  # type: ignore[attr-defined]
 
 
 def test_a_tela_sem_o_subsystem_nao_quebra(monkeypatch: pytest.MonkeyPatch) -> None:
