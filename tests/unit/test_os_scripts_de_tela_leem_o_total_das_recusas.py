@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import ast
 import pathlib
+import types
+
+from hefesto_dualsense4unix.interface.janela import ListaComTeto
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PASTAS = ("scripts/tela", "src")
@@ -72,6 +75,11 @@ def _atributo_final(expr: ast.AST) -> str | None:
     return expr.attr if isinstance(expr, ast.Attribute) else None
 
 
+def _dono_direto(expr: ast.AST) -> bool:
+    """`self.gestos` ou `janela.gestos`: a lista do próprio arquivo, nunca `self.piloto.gestos`."""
+    return isinstance(expr, ast.Attribute) and isinstance(expr.value, ast.Name)
+
+
 def len_sobre_lista_com_teto(codigo: str, nomes: set[str]) -> list[tuple[int, str]]:
     """Cada `len(<x>.<nome>)` em que `<nome>` é lista com teto e o arquivo não a faz plana."""
     arvore = ast.parse(codigo)
@@ -83,7 +91,8 @@ def len_sobre_lista_com_teto(codigo: str, nomes: set[str]) -> list[tuple[int, st
         if len(no.args) != 1:
             continue
         nome = _atributo_final(no.args[0])
-        if nome in nomes and nome not in planos:
+        plana = nome in planos and _dono_direto(no.args[0])
+        if nome in nomes and not plana:
             achados.append((no.lineno, ast.unparse(no)))
     return achados
 
@@ -114,8 +123,26 @@ def test_a_regua_reprova_o_len_das_recusas_e_passa_com_o_total() -> None:
         "    def f(self):\n        return len(self.gestos)"
     )
     assert not len_sobre_lista_com_teto(plano, nomes), "lista plana do script não é culpada"
+    do_piloto = plano + "\n    def g(self):\n        return len(self.piloto.gestos)"
+    assert len_sobre_lista_com_teto(do_piloto, nomes), "a lista plana não absolve a do piloto"
 
 
-def test_o_script_das_conexoes_le_o_total_das_recusas() -> None:
-    codigo = (RAIZ / "scripts/tela/conexoes_vivas.py").read_text(encoding="utf-8")
-    assert "self.ponte.recusas.total" in codigo
+def _relato_das_conexoes() -> types.FunctionType:
+    script = RAIZ / "scripts/tela/conexoes_vivas.py"
+    for no in ast.walk(ast.parse(script.read_text(encoding="utf-8"))):
+        if isinstance(no, ast.FunctionDef) and no.name == "relato":
+            espaco: dict[str, object] = {"TIQUE_MS": 100}
+            exec(compile(ast.Module([no], []), str(script), "exec"), espaco)
+            return espaco["relato"]  # type: ignore[return-value]
+    raise AssertionError("o relato sumiu de scripts/tela/conexoes_vivas.py")
+
+
+def test_o_relato_das_conexoes_conta_todas_as_recusas_passado_o_teto() -> None:
+    """Com 7 recusas numa lista de teto 3, o relato diz 7, não as 3 que a lista guarda."""
+    recusas = ListaComTeto(3)
+    for i in range(7):
+        recusas.append(f"gesto-{i}")
+    janela = types.SimpleNamespace(
+        voltas=1, gestos=[], custos=[], rss=[], ponte=types.SimpleNamespace(recusas=recusas))
+    linhas = _relato_das_conexoes()(janela).splitlines()
+    assert "gestos RECUSADOS pela ponte: 7" in linhas, linhas
