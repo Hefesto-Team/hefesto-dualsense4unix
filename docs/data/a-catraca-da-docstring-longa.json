@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 27152,
+      "piso": 27138,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -87,7 +87,7 @@
         "daemon/subsystems/base.py": 73,
         "daemon/subsystems/big_picture.py": 18,
         "daemon/subsystems/bt_mic.py": 129,
-        "daemon/subsystems/coop.py": 443,
+        "daemon/subsystems/coop.py": 429,
         "daemon/subsystems/external_identity.py": 386,
         "daemon/subsystems/external_mask.py": 14,
         "daemon/subsystems/game_signal.py": 68,
