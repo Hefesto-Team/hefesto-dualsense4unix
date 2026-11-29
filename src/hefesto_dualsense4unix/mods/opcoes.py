@@ -72,9 +72,8 @@ def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
                    manifesto: Manifesto | None = None) -> None:
     """Copia o ``opcoes.json`` da pessoa para a pasta de dados da extensão (nada, sem ele e sem
-    cópia de antes), com o valor próprio do ``jogo`` em cena por cima, só o que o ``manifesto``
-    (sem ele, o instalado) aceita; sem ``jogo``, o que o serviço deixou em ``em-cena``. O que não
-    grava é a recusa do instalador."""
+    cópia), com o valor do ``jogo`` (sem ele, o de ``em-cena``) que o ``manifesto`` (ou o instalado)
+    aceita por cima. O que não grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
     jogo = em_cena(mod_id, lugares) if jogo is None else jogo
     proprios = _proprios_aceitos(mod_id, jogo, lugares, manifesto)
