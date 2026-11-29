@@ -75,7 +75,7 @@ def test_a_ligada_que_caiu_diz_caiu_em_vermelho_com_o_porque_na_dica(lar, ctx, t
     chave = _chave(a07, ctx)
     assert 'class="nj-tog ligado vermelho"' in chave and ">Caiu<" in chave
     assert "Caiu 4 vezes seguidas" in chave and "ConnectionRefusedError" in chave
-    assert "Desligue e ligue para tentar de novo." in chave
+    assert a07.exp.DICA_DE_TENTAR in chave
     css = a07.exp.CSS
     assert ".nj-tog.ligado.vermelho {" in css and ".nj-tog.ligado.amarelo {" in css, (
         "a chave vermelha sem regra no CSS se pinta de verde, a cor do «ligado»")
