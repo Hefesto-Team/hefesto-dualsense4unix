@@ -77,12 +77,12 @@ def test_prioridade_maior_continua_vencendo_o_ativo(gerente: ProfileManager) -> 
 def test_a_ponte_confirmada_continua_na_frente_da_chave_do_appid(
     gerente: ProfileManager,
 ) -> None:
-    save_profile(_perfil("zz_a", 99))
     save_profile(_perfil("zz_b", 0))
     gerente.confirmar_ponte(_APPID, kind="native")
+    save_profile(_perfil("zz_a", 99))
     escolhido = perfil_do_appid(_APPID)
     assert escolhido is not None
-    assert escolhido.ponte is not None
+    assert (escolhido.name, escolhido.ponte is not None) == ("zz_b", True)
 
 
 def test_o_que_se_grava_no_perfil_do_jogo_cai_no_ativo(gerente: ProfileManager) -> None:
