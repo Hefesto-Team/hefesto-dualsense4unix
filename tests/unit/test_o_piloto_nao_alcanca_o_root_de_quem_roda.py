@@ -55,6 +55,17 @@ else:
 """
 
 
+_RELATADO = r"""
+import os, subprocess, sys
+sys.path.insert(0, sys.argv[1])
+import hefesto_vivo as hv
+pasta = hv.declarar_a_raiz_de_mentira()
+subprocess.run(["sudo", "-n", "/x/atualizador-raiz", "apt-lista"], capture_output=True, check=False)
+hv._relatar_a_raiz_recusada(pasta)
+print("PASTA-SOME", not pasta.exists())
+"""
+
+
 def _sob_xvfb(codigo: str, *argumentos: str) -> str:
     lar = Path(tempfile.mkdtemp(prefix="vr-", dir="/tmp"))
     try:
@@ -111,3 +122,12 @@ def test_o_main_declara_a_raiz_de_mentira_antes_de_criar_o_piloto() -> None:
     cria = [n.lineno for n in ast.walk(main) if isinstance(n, ast.Call)
             and getattr(n.func, "id", "") == "Piloto"]
     assert declara and cria and min(declara) < min(cria), (declara, cria)
+
+
+def test_o_piloto_relata_as_consultas_recusadas_e_some_com_a_pasta() -> None:
+    """MORDIDA: tirar o `print` de `_relatar_a_raiz_recusada` — o piloto cala as consultas de root
+    que o produto fez, e quem roda a foto não sabe que houve."""
+    saida = _sob_xvfb(_RELATADO, str(INTERFACE))
+    esperado = "[raiz de mentira] 1 chamada(s) recusada(s): sudo -n /x/atualizador-raiz apt-lista"
+    assert esperado in saida, saida[-1500:]
+    assert "PASTA-SOME True" in saida, saida[-1500:]

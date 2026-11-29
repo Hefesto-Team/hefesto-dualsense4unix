@@ -135,12 +135,7 @@ def flag_que_dispensou_a_regra_do_sudo() -> str:
 
 
 def conselho_de_quem_recusou_o_sudo(de_sempre: str, o_que_fica_de_fora: str) -> str:
-    """O que dizer quando o ajudante de root recusou: o dono único da frase.
-
-    Quem instalou com a opção que pula a regra do sudo escolheu isso, e «rode o install» repete
-    a mesma linha e não muda nada: a frase diz como autorizar e o que fica de fora sem a regra.
-    Sem a opção (install velho, regra apagada), vale ``de_sempre``, o conselho de quem pergunta.
-    """
+    """Quem pulou a regra do sudo ouve como autorizar; sem a marca vale ``de_sempre``."""
     flag = flag_que_dispensou_a_regra_do_sudo()
     if not flag:
         return de_sempre
