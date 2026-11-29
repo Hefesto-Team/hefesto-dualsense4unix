@@ -174,8 +174,7 @@ class SemRespostaDoGitError(InstalacaoRecusadaError):
 
 
 class VersaoRecusadaError(InstalacaoRecusadaError):
-    """O que o commit baixado traz não serve (manifesto, lançador): o mesmo commit recusa igual
-    em toda volta. ``commit`` é o recusado; a versão que o manifesto declara é o segundo campo."""
+    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta."""
 
     def __init__(self, frase: str, commit: str, versao: str = "") -> None:
         super().__init__(frase)
@@ -1680,8 +1679,7 @@ def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str
 
 
 def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> None:
-    """Grava na linha da extensão o commit que a conferência recusou e o motivo; o código e a
-    versão de agora ficam, e o commit recusado não volta a ser baixado até haver outro."""
+    """Grava na linha o commit recusado e o motivo; o código de agora fica."""
     def _marca(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is None or entrada.origem == "local" or not recusa.commit:
@@ -1848,8 +1846,7 @@ def atualizar(
     """Baixa de novo do endereço gravado (a tag nova, se ``ref``).
 
     ``sozinha`` é a do supervisor (ver :func:`instalar`); a origem «local» a recusa. O commit
-    cujo manifesto ou lançador a instalação recusa fica em ``commit_esperando``, com o motivo:
-    :func:`commit_novo` não o oferece de novo (:class:`VersaoRecusadaError` segue para quem chama).
+    que a instalação recusa fica em ``commit_esperando`` e :class:`VersaoRecusadaError` segue.
     """
     lg = lugares or Lugares.do_xdg()
     entrada = ler_registro(lg.registro).get(_conferir_id(mod_id))

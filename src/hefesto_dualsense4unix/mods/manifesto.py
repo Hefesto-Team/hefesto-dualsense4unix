@@ -255,10 +255,7 @@ _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)\Z")
 
 
 class ManifestoRecusadoError(ValueError):
-    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha.
-
-    O segundo campo é a versão que o manifesto declara, se o JSON foi lido e a traz legível.
-    """
+    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha."""
 
     def __init__(self, frase: str, versao: str = "") -> None:
         super().__init__(frase)
@@ -339,8 +336,7 @@ def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
 
 
 def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
-    """A faixa da ``api`` acima da porta deste Hefesto, lida ANTES de validar os campos: a mesma
-    razão do ``hefesto``, para a extensão sem ele. Faixa ilegível fica para o esquema."""
+    """A faixa da ``api`` acima da porta, lida ANTES dos campos; a ilegível fica para o esquema."""
     faixa = bruto.get("api")
     if not isinstance(faixa, str):
         return
