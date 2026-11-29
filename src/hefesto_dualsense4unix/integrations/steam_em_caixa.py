@@ -17,7 +17,6 @@ import fnmatch
 import logging
 import os
 import secrets
-import shutil
 import stat
 from dataclasses import dataclass
 from pathlib import Path
@@ -349,16 +348,53 @@ def preparar(caixa: Caixa) -> list[str]:
     return feitos
 
 
+def _apagar_a_arvore(pai: int, nome: str) -> None:
+    """Apaga a pasta ``nome`` de ``pai`` caminhando por descritor: link se apaga, nunca se segue."""
+    fd = os.open(nome, _FLAGS_DA_PASTA, dir_fd=pai)
+    try:
+        for filho in os.listdir(fd):
+            if stat.S_ISDIR(os.stat(filho, dir_fd=fd, follow_symlinks=False).st_mode):
+                _apagar_a_arvore(fd, filho)
+            else:
+                os.unlink(filho, dir_fd=fd)
+    finally:
+        os.close(fd)
+    os.rmdir(nome, dir_fd=pai)
+
+
 def recolher(caixa: Caixa) -> list[str]:
-    """O inverso de :func:`preparar` (uninstall): o que o Hefesto pôs na caixa sai; o resto fica."""
+    """O inverso de :func:`preparar` (uninstall): o que o Hefesto pôs na caixa sai; o resto fica.
+
+    A remoção caminha por descritor a partir da casa e recusa (``OSError``, depois de tirar o
+    soquete) quando um componente entre a casa e o alvo é link: um ``.local/share`` apontado para
+    o host nunca apaga dado do host.
+    """
     tirados: list[str] = []
+    recusas: list[str] = []
     for relativo in (f".local/share/{NOME_DO_PRODUTO}", ESTADO_RELATIVO):
-        alvo = caixa.casa / relativo
-        if alvo.is_dir():
-            shutil.rmtree(alvo, ignore_errors=True)
-            tirados.append(str(alvo))
+        caminho = Path(relativo)
+        try:
+            pai = _pasta_sob(caixa.casa, caminho.parent, criar=False)
+        except FileNotFoundError:
+            continue
+        except OSError as erro:
+            recusas.append(f"{caixa.casa / caminho.parent}: {erro.strerror or erro}")
+            continue
+        try:
+            if not stat.S_ISDIR(os.stat(caminho.name, dir_fd=pai, follow_symlinks=False).st_mode):
+                continue
+            _apagar_a_arvore(pai, caminho.name)
+            tirados.append(str(caixa.casa / caminho))
+        except FileNotFoundError:
+            continue
+        except OSError as erro:
+            recusas.append(f"{caixa.casa / caminho}: {erro.strerror or erro}")
+        finally:
+            os.close(pai)
     if tirar_o_soquete(caixa):
         tirados.append(str(caixa.override))
+    if recusas:
+        raise OSError(errno.ELOOP, "a casa da caixa recusou o desfazer: " + "; ".join(recusas))
     return tirados
 
 
