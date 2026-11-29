@@ -288,6 +288,7 @@ class Navegador:
 class _Selecao:
     endereco: str = ""
     dentro: bool = False
+    tipo: str = ""
 
 
 @dataclass
@@ -316,12 +317,23 @@ class Selecoes:
         sel = self._de.get(uniq)
         return bool(sel and sel.dentro)
 
-    def esquecer_quem_saiu(self, presentes: Iterable[str]) -> None:
-        """Controle que sai perde a seleção; o que volta começa no primeiro."""
+    def esquecer_quem_saiu(self, presentes: Iterable[str]) -> list[dict[str, Any]]:
+        """Controle que sai perde a seleção; o que volta começa no primeiro.
+
+        Devolve as operações que desfazem o que ele segurava, como o O: o item de uma
+        :data:`ORDEM` pego volta ao lugar (``devolver``) e a lista de gesto marcada volta ao que
+        mostrava (``desmarcar``).
+        """
         ficam = set(presentes)
+        ops: list[dict[str, Any]] = []
         for uniq in list(self._de):
             if uniq not in ficam:
-                del self._de[uniq]
+                sel = self._de.pop(uniq)
+                if sel.dentro and sel.tipo == ORDEM:
+                    ops.append({"op": "devolver", "endereco": sel.endereco})
+                elif sel.dentro and sel.tipo == LISTA_DE_GESTO:
+                    ops.append({"op": "desmarcar", "endereco": sel.endereco})
+        return ops
 
     def aplicar(
         self,
@@ -364,7 +376,7 @@ class Selecoes:
                     elif caixa.tipo == ORDEM:
                         ops.append({"op": "soltar", "endereco": caixa.endereco})
                 elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM):
-                    sel.dentro = True
+                    sel.dentro, sel.tipo = True, caixa.tipo
                     if caixa.tipo == ORDEM:
                         ops.append({"op": "pegar", "endereco": caixa.endereco})
                 else:
