@@ -37,6 +37,7 @@ QUEM_ABRE_A_PAGINA = (
     "scripts/tela/regua_estados.py",
     "scripts/tela/regua_popup.py",
     "scripts/tela/importar.py",
+    "scripts/tela/medir_subpaths.py",
 )
 
 REDE_QUIETA = re.compile(r"""(['"])networkidle\1""")

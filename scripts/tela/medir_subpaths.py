@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Mede, no navegador, qual subpath de cada peça é o CONTORNO EXTERNO."""
-import json, pathlib, re
+import json, pathlib, re, sys
 from playwright.sync_api import sync_playwright
 
 R = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(R / "src"))
+from hefesto_dualsense4unix.interface.olhar import abrir_pronta  # noqa: E402
 SVG = R / "src/hefesto_dualsense4unix/interface/ds_limpo.svg"
 SAIDA = R / "src" / "hefesto_dualsense4unix" / "interface" / "subpath-externo.json"
 
@@ -31,11 +33,14 @@ html = ['<!doctype html><meta charset=utf-8><body style="margin:0">'
 for n, (_pid, _k, _q, d) in enumerate(alvos):
     html.append(f'<path id="p{n}" d="{d}" fill="none"/>')
 html.append("</svg>")
-pathlib.Path("/tmp/subpaths.html").write_text("\n".join(html))
+PAGINA = pathlib.Path("/tmp/subpaths.html")
+PAGINA.write_text("\n".join(html))
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-    pg = b.new_page(); pg.goto("file:///tmp/subpaths.html"); pg.wait_for_timeout(400)
+    pg = b.new_page()
+    endereco = PAGINA.as_uri()
+    abrir_pronta(pg, endereco, lambda **ir: pg.goto(endereco, **ir))
     areas = pg.evaluate("""(n) => {const o=[];
       for(let i=0;i<n;i++){const e=document.getElementById('p'+i);
         let b; try{b=e.getBBox();}catch(err){o.push(0); continue;}

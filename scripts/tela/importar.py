@@ -14,6 +14,14 @@ PROD = R / "assets/control-svg/dualsense.svg"
 CSV = DADOS_DO_REPO / "pecas-do-dualsense.csv"
 
 
+AVISO_FINAL = (
+    "agora, da raiz do repositório:\n"
+    "  PYTHONPATH=src .venv/bin/python src/hefesto_dualsense4unix/interface/mapa.py\n"
+    "  .venv/bin/python scripts/check_pecas_do_dualsense.py\n"
+    "  .venv/bin/python scripts/check_cores_do_dualsense.py"
+)
+
+
 def svg_editado() -> pathlib.Path:
     """A OUTRA PONTA DO MESMO CAMINHO — casa com `exportar.svg_para_editar()`."""
     return pathlib.Path.home() / "Imagens" / "dualsense-para-editar.svg"
@@ -83,25 +91,6 @@ def medir_glifo_contra_peca(caminho):
             if(!a.width || !z.width) return;
             o[pid]=Math.hypot((a.x+a.width/2)-(z.x+z.width/2),
                               (a.y+a.height/2)-(z.y+z.height/2));});
-          return o;}""")
-        b.close()
-    return r
-
-
-def medir_no_mapa():
-    """Quais glifos ficaram longe da peça DEPOIS de o mapa ser gerado."""
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as pw:
-        b = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
-        pg = b.new_page(viewport={"width": 1920, "height": 1080})
-        _abrir(pg, R / "layout" / "mapa-do-controle.html")
-        r = pg.evaluate("""() => {const o={};
-          document.querySelectorAll('.sobre').forEach(g=>{
-            const id=[...g.classList].find(c=>c.startsWith('s-')).slice(2);
-            const p=document.getElementById('mp-'+id); if(!p) return;
-            const a=g.getBoundingClientRect(), z=p.getBoundingClientRect();
-            const d=Math.hypot((a.x+a.width/2)-(z.x+z.width/2),(a.y+a.height/2)-(z.y+z.height/2));
-            if(d>4) o[id]=Math.round(d*10)/10;});
           return o;}""")
         b.close()
     return r
@@ -212,9 +201,7 @@ def main():
     subprocess.run([sys.executable, str(R / "scripts/gerar_cores_do_dualsense.py")],
                    check=True)
 
-    print("\nagora: python3 mapa.py && ../../.venv/bin/python "
-          "../../scripts/check_pecas_do_dualsense.py "
-          "&& ../../.venv/bin/python ../../scripts/check_cores_do_dualsense.py")
+    print("\n" + AVISO_FINAL)
 
 
 if __name__ == "__main__":
