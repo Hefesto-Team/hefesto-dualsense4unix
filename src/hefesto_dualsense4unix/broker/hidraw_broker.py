@@ -2405,7 +2405,6 @@ class BrokerState:
             self._pergunta = None
 
     def reperguntar_antes_de_recusar(self) -> int | None:
-        """O uid autorizado, relendo o logind se a resposta guardada tem mais de 0,25 s."""
         if self._quem_esta_na_frente is None:
             return self.uid_autorizado()
         if self._sessao_lida_em is None:
