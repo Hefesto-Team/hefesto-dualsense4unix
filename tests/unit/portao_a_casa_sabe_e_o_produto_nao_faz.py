@@ -35,7 +35,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "própria régua: a fonte era `install.sh` e o commit 304b5f39 do mesmo "
         "dia (*a camada de máquina ganha casa própria*) mudou a boca de lugar "
         "— as dez curas de HOST saíram do instalador e viraram "
-        "`scripts/lib/camada_de_maquina.sh`, que o `install.sh:1090` (`camada_de_maquina`) passa a "
+        "`scripts/lib/camada_de_maquina.sh`, que o `install.sh:1093` (`camada_de_maquina`) passa a "
         "carregar com `source`. O `install_broker_host` de lá "
         "(`install_broker_host` em `scripts/lib/camada_de_maquina.sh:210`) é quem "
         "COPIA o arquivo para /usr/local/lib/hefesto-dualsense4unix/ com "
@@ -48,7 +48,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
     "integrations/sentinela_do_wrapper.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
-        "`install.sh:3981` (`SENTINELA_PY`) substitui __SENTINELA__ na unit, cujo ExecStart é "
+        "`install.sh:3984` (`SENTINELA_PY`) substitui __SENTINELA__ na unit, cujo ExecStart é "
         "`python3 __SENTINELA__ --reparar` "
         "(`__SENTINELA__` em `assets/hefesto-steam-input-guard.service:42`); o "
         "`scripts/doctor.sh:1706` (`check_sentinela_wrapper`, --censo) também o roda",
@@ -61,26 +61,26 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "`scripts/disable_steam_input.sh:207` (`desligar`), e esse roteiro é "
         "o ExecStart "
         "de `assets/hefesto-steam-input-guard.service:27` (`__SCRIPT__`), que o "
-        "`install.sh:3976` (`__SCRIPT__`) troca pelo caminho dele",
+        "`install.sh:3979` (`__SCRIPT__`) troca pelo caminho dele",
     ),
     "integrations/steam_launch_options.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
-        "`install.sh:4013` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
+        "`install.sh:4016` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
         "`uninstall.sh:1806` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
         "`scripts/doctor.sh:1910` (`steam_launch_options`) o publica como cura",
     ),
     "integrations/proton_pin.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-        "`install.sh:3878` (`PROTON_PIN_PY`, com `--ensure`) e "
+        "`install.sh:3881` (`PROTON_PIN_PY`, com `--ensure`) e "
         "`uninstall.sh:1734` (`PROTON_PIN_PY`) o rodam; "
         "`scripts/doctor.sh:4000` (`check_proton_pin`, --report) também",
     ),
     "integrations/opcoes_por_jogo.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py",
-        "`install.sh:3970` (`OPCOES_POR_JOGO_PY`) substitui __OPCOES_POR_JOGO__ na unit, cujo "
+        "`install.sh:3973` (`OPCOES_POR_JOGO_PY`) substitui __OPCOES_POR_JOGO__ na unit, cujo "
         "ExecStart "
         "é `python3 __OPCOES_POR_JOGO__ --aplicar` "
         "(`__OPCOES_POR_JOGO__` em `assets/hefesto-steam-input-guard.service:68`) — o mesmo "
@@ -90,7 +90,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
     "integrations/audio_ks_dualsense.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
-        "`install.sh:3289` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
+        "`install.sh:3292` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
         "bin/hefesto-audio-ks, e o "
         "`assets/hefesto-launch.sh:596` (`curar_audio_ks`) o roda a cada jogo lançado; "
         "`uninstall.sh:1844-1845` (`AUDIO_KS_PY`) o "
@@ -100,7 +100,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
         "`scripts/doctor.sh:3941` (`check_exame_da_mesa`) o roda — e o "
-        "`install.sh:4123` (`bash`) roda o doctor",
+        "`install.sh:4126` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
         "src/hefesto_dualsense4unix/mods/supervisor.py",
@@ -694,7 +694,7 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
         "doctor. É "
         "escolha de quem usa por definição. REMEDIDO em 03/10/2026: a mão existe e não "
         "é a env — é a marca do gesto, que `install.sh --keep-dualsense-mic` "
-        "grava (`fix_wireplumber_default_source` em `install.sh:3801`). Ver "
+        "grava (`fix_wireplumber_default_source` em `install.sh:3804`). Ver "
         "`_MAO_FORA_DO_AMBIENTE`."
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
@@ -837,7 +837,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "REMEDIDO em 03/10/2026, e a lacuna de 12/08 já estava curada desde "
         "26/08 (DROPIN-AMBIGUO-01): `install.sh --keep-dualsense-mic` grava a "
         "MARCA DO GESTO (`fix_wireplumber_default_source.sh --marcar-gesto-do-mic`, "
-        "`fix_wireplumber_default_source` em `install.sh:3801`), e as duas perguntas leem o mesmo "
+        "`fix_wireplumber_default_source` em `install.sh:3804`), e as duas perguntas leem o mesmo "
         "dono em cinco "
         "degraus — `system_warnings` pelo "
         "`_dualsense_mic_intended` em `src/hefesto_dualsense4unix/core/system_check.py:111` "
@@ -3121,7 +3121,7 @@ class TestOPortaoMorde:
             "HEFESTO_DUALSENSE4UNIX_DUALSENSE_MIC_INTENDED"
         ), (
             "o detector aceitou o COMENTÁRIO de "
-            "`install.sh:281-281` (`WITH_WIREPLUMBER_FIX`) como escrita"
+            "`install.sh:284-284` (`WITH_WIREPLUMBER_FIX`) como escrita"
         )
         assert not portas_que_ligam("HEFESTO_DUALSENSE4UNIX_IPC_SOCKET_NAME"), (
             "o detector aceitou a LEITURA do socket como escrita"

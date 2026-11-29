@@ -25,6 +25,7 @@ Wire-up no Daemon (armadilha A-07 — 3 pontos):
   4. `shutdown` em `connection.py` zera o slot e chama `stop()` para liberar
      teclas pressionadas antes do destroy (evita ghost-keys).
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -33,6 +34,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -73,6 +75,21 @@ _OSK_SPAWN_ARGS: dict[str, list[str]] = {
     _OSK_BIN_MALIIT: [_OSK_BIN_MALIIT],
 }
 
+_OSK_GNOME = "gnome-shell"
+_OSK_KDE = "kwin"
+_OSK_FERRAMENTA_DO_AMBIENTE: dict[str, str] = {_OSK_GNOME: "gsettings", _OSK_KDE: "busctl"}
+_OSK_PEDIDO_NA_FRASE: dict[str, str] = {_OSK_GNOME: "gsettings", _OSK_KDE: "maliit-keyboard"}
+_GNOME_CHAVE: tuple[str, str] = (
+    "org.gnome.desktop.a11y.applications",
+    "screen-keyboard-enabled",
+)
+_KWIN_TECLADO: tuple[str, str, str] = (
+    "org.kde.KWin",
+    "/VirtualKeyboard",
+    "org.kde.kwin.VirtualKeyboard",
+)
+_OSK_ESPERA_DO_AMBIENTE_S = 5.0
+
 _OSK_RESOLVE_TTL_SEG = 10.0
 
 _OSK_SESSAO_ARQUIVO = "teclado-na-tela.json"
@@ -84,13 +101,120 @@ _OSK_GESTOS_NA_FILA = 4
 _OSK_ESPERA_DA_PARADA_S = 2 * fora_do_servico.ESPERA_DO_SYSTEMD_RUN_S + 1.0
 
 
+def _sessao_e_wayland() -> bool:
+    return bool(
+        os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland"
+    )
+
+
+def _osk_do_ambiente() -> str | None:
+    """O teclado que o PRÓPRIO ambiente dono da sessão oferece, ou None se ele não tem um.
+
+    A tabela é uma só: GNOME (Wayland ou X11) liga o teclado do shell pela chave de
+    acessibilidade; KDE em Wayland liga o do KWin pelo D-Bus dele. Nos demais
+    (COSMIC, Sway, X11 puro) quem abre é um programa, na ordem de `_osk_candidatos`.
+    """
+    partes = [p for p in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if p]
+    if any("gnome" in p for p in partes):
+        return _OSK_GNOME
+    if "kde" in partes and _sessao_e_wayland():
+        return _OSK_KDE
+    return None
+
+
 def _osk_candidatos() -> tuple[str, ...]:
     """Candidatos na ordem que FUNCIONA na sessão gráfica de agora."""
-    if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland":
+    do_ambiente = _osk_do_ambiente()
+    if do_ambiente is not None:
+        return (do_ambiente,)
+    if _sessao_e_wayland():
         return (_OSK_BIN_WAYLAND, _OSK_BIN_SQUEEKBOARD, _OSK_BIN_MALIIT, _OSK_BIN_X11)
     if os.environ.get("DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "x11":
         return (_OSK_BIN_X11, _OSK_BIN_WAYLAND, _OSK_BIN_SQUEEKBOARD, _OSK_BIN_MALIIT)
     return (_OSK_BIN_WAYLAND, _OSK_BIN_SQUEEKBOARD, _OSK_BIN_MALIIT, _OSK_BIN_X11)
+
+
+def _osk_presente(candidato: str) -> bool:
+    """O candidato tem o que precisa aqui: o programa, ou a ferramenta que fala com o ambiente."""
+    return bool(shutil.which(_OSK_FERRAMENTA_DO_AMBIENTE.get(candidato, candidato)))
+
+
+def _comando_do_ambiente(argv: list[str]) -> subprocess.CompletedProcess[str]:
+    """Roda um pedido ao ambiente e devolve o resultado; a suíte nunca chega ao ambiente."""
+    if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
+        raise OSError("a suíte está no ar e este é o ambiente gráfico de verdade")
+    from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
+
+    return subprocess.run(
+        argv,
+        capture_output=True,
+        text=True,
+        timeout=_OSK_ESPERA_DO_AMBIENTE_S,
+        env=ambiente_limpo(os.environ),
+        stdin=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def _pedir_ao_ambiente(argv: list[str]) -> str | None:
+    """A saída do comando se ele terminou com 0; None se falhou ou o ambiente não respondeu."""
+    try:
+        feito = _comando_do_ambiente(argv)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.debug("osk_ambiente_sem_resposta", argv=argv[:3], err=str(exc))
+        return None
+    if feito.returncode != 0:
+        logger.debug("osk_ambiente_recusou", argv=argv[:3], rc=feito.returncode)
+        return None
+    return feito.stdout or ""
+
+
+def _gnome_aberto() -> bool:
+    saida = _pedir_ao_ambiente(["gsettings", "get", *_GNOME_CHAVE])
+    return saida is not None and saida.strip() == "true"
+
+
+def _gnome_definir(ligado: bool) -> bool:
+    return (
+        _pedir_ao_ambiente(["gsettings", "set", *_GNOME_CHAVE, "true" if ligado else "false"])
+        is not None
+    )
+
+
+def _gnome_abrir() -> bool:
+    return _gnome_definir(True)
+
+
+def _gnome_fechar() -> bool:
+    return _gnome_definir(False)
+
+
+def _kwin_aberto() -> bool:
+    saida = _pedir_ao_ambiente(["busctl", "--user", "get-property", *_KWIN_TECLADO, "visible"])
+    return saida is not None and saida.split()[-1:] == ["true"]
+
+
+def _kwin_abrir() -> bool:
+    _pedir_ao_ambiente(["busctl", "--user", "set-property", *_KWIN_TECLADO, "enabled", "b", "true"])
+    return (
+        _pedir_ao_ambiente(["busctl", "--user", "call", *_KWIN_TECLADO, "forceActivate"])
+        is not None
+    )
+
+
+def _kwin_fechar() -> bool:
+    return (
+        _pedir_ao_ambiente(
+            ["busctl", "--user", "set-property", *_KWIN_TECLADO, "active", "b", "false"]
+        )
+        is not None
+    )
+
+
+_OSK_DO_AMBIENTE: dict[str, tuple[Callable[[], bool], Callable[[], bool], Callable[[], bool]]] = {
+    _OSK_GNOME: (_gnome_aberto, _gnome_abrir, _gnome_fechar),
+    _OSK_KDE: (_kwin_aberto, _kwin_abrir, _kwin_fechar),
+}
 
 
 _OSK_SONDA: list[tuple[float, bool]] = [(float("-inf"), False)]
@@ -112,7 +236,7 @@ def osk_disponivel_no_sistema() -> bool:
     quando, valor = _OSK_SONDA[0]
     if agora - quando < _OSK_RESOLVE_TTL_SEG:
         return valor
-    valor = any(shutil.which(candidato) for candidato in _osk_candidatos())
+    valor = any(_osk_presente(candidato) for candidato in _osk_candidatos())
     _OSK_SONDA[0] = (agora, valor)
     return valor
 
@@ -205,7 +329,7 @@ def _pid_na_unidade(unidade: str, binario: str) -> int | None:
 
 
 class _OSKController:
-    """Gerencia o processo do teclado virtual (onboard/wvkbd-mobintl)."""
+    """Gerencia o teclado virtual: o programa (onboard/wvkbd-mobintl) ou o do GNOME e do KDE."""
 
     def __init__(self) -> None:
         self._resolved_bin: str | None = None
@@ -215,6 +339,7 @@ class _OSKController:
         self._unidade: str | None = None
         self._binario_da_unidade: str = ""
         self._missing_warned: bool = False
+        self._abri_o_do_ambiente: bool = False
         self._tranca = threading.RLock()
         self._fio = fora_do_servico.FioDeTrabalho(
             "hefesto-teclado-na-tela",
@@ -230,8 +355,7 @@ class _OSKController:
         self._resolved_em = agora
         self._resolved_checked = True
         for candidate in _osk_candidatos():
-            path = shutil.which(candidate)
-            if path:
+            if _osk_presente(candidate):
                 self._resolved_bin = candidate
                 return candidate
         self._resolved_bin = None
@@ -243,7 +367,7 @@ class _OSKController:
 
     def _avisar_ausencia(self) -> None:
         """L3 sem teclado na tela deixa de ser silêncio (TECLADO-QUE-NAO-DIGITA-01)."""
-        candidatos = list(_osk_candidatos())
+        candidatos = [_OSK_PEDIDO_NA_FRASE.get(c, c) for c in _osk_candidatos()]
         if not self._missing_warned:
             logger.warning(
                 "osk_binary_missing",
@@ -260,7 +384,14 @@ class _OSKController:
     def aberto(self) -> bool:
         """True se HÁ um teclado na tela vivo que este daemon abriu."""
         with self._tranca:
-            return self._pid_vivo() is not None
+            return self._esta_aberto()
+
+    def _esta_aberto(self) -> bool:
+        """Aberto agora? O do ambiente pergunta ao ambiente; o programa, ao processo."""
+        do_ambiente = _osk_do_ambiente()
+        if do_ambiente is not None:
+            return _OSK_DO_AMBIENTE[do_ambiente][0]()
+        return self._pid_vivo() is not None
 
     def _pid_vivo(self) -> int | None:
         """O PID do teclado na tela que ESTE produto abriu e ainda vive."""
@@ -279,7 +410,7 @@ class _OSKController:
     def toggle(self) -> None:
         """O SEGUNDO TOQUE FECHA — decisão, 02/09/2026."""
         with self._tranca:
-            if self._pid_vivo() is not None:
+            if self._esta_aberto():
                 self._fechar()
             else:
                 self._abrir()
@@ -289,7 +420,27 @@ class _OSKController:
         with self._tranca:
             self._abrir()
 
+    def _abrir_do_ambiente(self, ambiente: str) -> None:
+        """Pede ao GNOME ou ao KDE o teclado deles; ausente ou recusado, a frase de ausência."""
+        if not _osk_presente(ambiente):
+            self._avisar_ausencia()
+            return
+        aberto, abrir, _fechar = _OSK_DO_AMBIENTE[ambiente]
+        if aberto():
+            return
+        if not abrir():
+            logger.warning("osk_open_failed", binary=ambiente, err="o ambiente recusou")
+            self._avisar_ausencia()
+            return
+        self._abri_o_do_ambiente = True
+        logger.info("osk_opened", binary=ambiente, caminho="ambiente")
+        self._avisar_abertura()
+
     def _abrir(self) -> None:
+        do_ambiente = _osk_do_ambiente()
+        if do_ambiente is not None:
+            self._abrir_do_ambiente(do_ambiente)
+            return
         if self._pid_vivo() is not None:
             return
         resolved = self._resolve()
@@ -346,9 +497,22 @@ class _OSKController:
             self._fio.descartar()
             self.esperar_os_toques(_OSK_ESPERA_DA_PARADA_S)
         with self._tranca:
+            if _osk_do_ambiente() is not None and not self._abri_o_do_ambiente:
+                return
             self._fechar()
 
+    def _fechar_do_ambiente(self, ambiente: str) -> None:
+        self._abri_o_do_ambiente = False
+        if _OSK_DO_AMBIENTE[ambiente][2]():
+            logger.info("osk_closed", binary=ambiente, caminho="ambiente")
+        else:
+            logger.warning("osk_close_failed", binary=ambiente, err="o ambiente recusou")
+
     def _fechar(self) -> None:
+        do_ambiente = _osk_do_ambiente()
+        if do_ambiente is not None:
+            self._fechar_do_ambiente(do_ambiente)
+            return
         proc = self._process
         if proc is not None:
             self._process = None
@@ -396,7 +560,7 @@ class _OSKController:
         """O toque, já no fio do teclado."""
         with self._tranca:
             if token == TOKEN_TOGGLE_OSK:
-                if self._pid_vivo() is not None:
+                if self._esta_aberto():
                     self._fechar()
                 else:
                     self._abrir()
@@ -615,4 +779,3 @@ __all__ = [
     "start_keyboard_emulation",
     "stop_keyboard_emulation",
 ]
-

@@ -210,8 +210,11 @@ Flags:
                         a interface ser a do design e as medidas de texto
                         baterem com as do mockup.
   (DEFAULT) teclado na tela — o que o L3 do controle abre. Instalado em TODO
-                        formato pelo scripts/install_osk.sh, que escolhe pela
-                        SESSÃO: em Wayland o `wvkbd` (binário wvkbd-mobintl,
+                        formato pelo scripts/install_osk.sh, que escolhe pelo
+                        AMBIENTE e pela SESSÃO: no GNOME e no KDE (Wayland) o
+                        teclado é o do próprio ambiente e nada se instala (o L3
+                        liga e desliga o do shell ou o do KWin); nos demais, em
+                        Wayland o `wvkbd` (binário wvkbd-mobintl,
                         cliente Wayland puro, digita pelo
                         zwp_virtual_keyboard_manager_v1 que o cosmic-comp
                         expõe — medido); em X11 o `onboard` (GTK3, digita por
@@ -1127,7 +1130,7 @@ _ensaio_camada() {
                 _faria "gravar a escolha (resultado=pulado) em ${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf"
                 return 0
             fi
-            _faria "instalar o teclado na tela do L3 pelo gerenciador de pacotes: wvkbd em Wayland, onboard em X11 (scripts/install_osk.sh)"
+            _faria "instalar o teclado na tela do L3 pelo gerenciador de pacotes: wvkbd em Wayland, onboard em X11; no GNOME e no KDE, o do próprio ambiente, sem instalar nada (scripts/install_osk.sh)"
             _faria "gravar o que aconteceu em ${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf"
             ;;
         broker)
@@ -3404,7 +3407,7 @@ else
     fi
 fi
 
-step "4f" "teclado na tela do L3 (wvkbd em Wayland, onboard em X11)"
+step "4f" "teclado na tela do L3 (o do GNOME e do KDE; wvkbd em Wayland, onboard em X11)"
 install_osk_host
 
 step "5/11" "symlink ${BIN_DIR}/hefesto-dualsense4unix"

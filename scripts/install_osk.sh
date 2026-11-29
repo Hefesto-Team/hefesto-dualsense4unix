@@ -10,6 +10,8 @@ USO
   scripts/install_osk.sh --status     # só relata (saída legível por máquina)
   scripts/install_osk.sh --yes        # não pergunta nada (headless)
   scripts/install_osk.sh --dry-run    # decide e grava, sem instalar nada
+
+No GNOME e no KDE (Wayland) o teclado é o do próprio ambiente: nada se instala.
 AJUDA
 }
 
@@ -17,6 +19,9 @@ readonly OSK_BIN_WAYLAND="wvkbd-mobintl"
 readonly OSK_BIN_X11="onboard"
 readonly OSK_PKG_WAYLAND="wvkbd"
 readonly OSK_PKG_X11="onboard"
+
+readonly OSK_FERRAMENTA_GNOME="gsettings"
+readonly OSK_FERRAMENTA_KDE="busctl"
 
 readonly SENTINELA_PADRAO="${HOME}/.local/state/hefesto-dualsense4unix/teclado-na-tela.conf"
 SENTINELA="${HEFESTO_OSK_STATE:-${SENTINELA_PADRAO}}"
@@ -60,7 +65,41 @@ sessao_grafica() {
     printf 'desconhecida\n'
 }
 
+ambiente_do_teclado() {
+    local desktop
+    if [[ -n "${HEFESTO_OSK_AMBIENTE:-}" ]]; then
+        printf '%s\n' "${HEFESTO_OSK_AMBIENTE}"
+        return 0
+    fi
+    if [[ -n "${HEFESTO_OSK_SESSAO:-}" ]]; then
+        printf 'outro\n'
+        return 0
+    fi
+    desktop=":${XDG_CURRENT_DESKTOP:-}:"
+    desktop="${desktop,,}"
+    if [[ "${desktop}" == *gnome* ]]; then
+        printf 'gnome\n'
+    elif [[ "${desktop}" == *:kde:* && "$(sessao_grafica)" == "wayland" ]]; then
+        printf 'kde\n'
+    else
+        printf 'outro\n'
+    fi
+}
+
+ferramenta_do_ambiente() {
+    case "$(ambiente_do_teclado)" in
+        gnome) printf '%s\n' "${OSK_FERRAMENTA_GNOME}" ;;
+        kde)   printf '%s\n' "${OSK_FERRAMENTA_KDE}" ;;
+    esac
+}
+
 binario_da_sessao() {
+    local ferramenta
+    ferramenta="$(ferramenta_do_ambiente)"
+    if [[ -n "${ferramenta}" ]]; then
+        printf '%s\n' "${ferramenta}"
+        return 0
+    fi
     case "$(sessao_grafica)" in
         x11) printf '%s\n' "${OSK_BIN_X11}" ;;
         *)   printf '%s\n' "${OSK_BIN_WAYLAND}" ;;
@@ -69,16 +108,23 @@ binario_da_sessao() {
 
 pacote_do_binario() {
     case "$1" in
+        "${OSK_FERRAMENTA_GNOME}"|"${OSK_FERRAMENTA_KDE}") printf '\n' ;;
         "${OSK_BIN_X11}") printf '%s\n' "${OSK_PKG_X11}" ;;
         *)                printf '%s\n' "${OSK_PKG_WAYLAND}" ;;
     esac
 }
 
 binario_instalado() {
-    local b
+    local b ferramenta
     if [[ -n "${HEFESTO_OSK_INSTALADO:-}" ]]; then
         [[ "${HEFESTO_OSK_INSTALADO}" == "nenhum" ]] && return 1
         printf '%s\n' "${HEFESTO_OSK_INSTALADO}"
+        return 0
+    fi
+    ferramenta="$(ferramenta_do_ambiente)"
+    if [[ -n "${ferramenta}" ]]; then
+        command -v "${ferramenta}" >/dev/null 2>&1 || return 1
+        printf '%s\n' "${ferramenta}"
         return 0
     fi
     for b in "${OSK_BIN_WAYLAND}" "${OSK_BIN_X11}"; do
@@ -162,6 +208,7 @@ gravar_sentinela() {
         printf 'pacote=%s\n'    "${pacote}"
         printf 'binario=%s\n'   "${binario}"
         printf 'sessao=%s\n'    "$(sessao_grafica)"
+        printf 'ambiente=%s\n'  "$(ambiente_do_teclado)"
         printf 'gerenciador=%s\n' "$(gerenciador)"
         printf 'motivo=%s\n'    "${motivo}"
         printf 'data=%s\n'      "$(date -Is 2>/dev/null || date)"
@@ -186,13 +233,18 @@ relatar() {
     [[ -z "${atual}" ]] && casa="nao"
     sentinela="$(ler_sentinela resultado || true)"
     printf 'sessao=%s\n'     "${sessao}"
+    printf 'ambiente=%s\n'   "$(ambiente_do_teclado)"
     printf 'esperado=%s\n'   "${esperado}"
     printf 'pacote=%s\n'     "$(pacote_do_binario "${esperado}")"
     printf 'instalado=%s\n'  "${atual}"
     printf 'caminho=%s\n'    "${caminho}"
     printf 'casa=%s\n'       "${casa}"
     printf 'sentinela=%s\n'  "${sentinela:-ausente}"
-    printf 'comando=%s\n'    "$(comando_manual "$(pacote_do_binario "${esperado}")")"
+    if [[ -n "$(pacote_do_binario "${esperado}")" ]]; then
+        printf 'comando=%s\n' "$(comando_manual "$(pacote_do_binario "${esperado}")")"
+    else
+        printf 'comando=\n'
+    fi
     [[ "${casa}" == "sim" ]]
 }
 
@@ -205,6 +257,18 @@ SESSAO="$(sessao_grafica)"
 ESPERADO="$(binario_da_sessao)"
 PACOTE="$(pacote_do_binario "${ESPERADO}")"
 ATUAL="$(binario_instalado || true)"
+
+if [[ -n "$(ferramenta_do_ambiente)" ]]; then
+    AMBIENTE="$(ambiente_do_teclado)"
+    if [[ -n "${ATUAL}" ]]; then
+        ok "teclado na tela: o do próprio ${AMBIENTE^^}, nada a instalar (o L3 pede a ele por ${ESPERADO})"
+        gravar_sentinela "do-ambiente" "" "${ESPERADO}"
+    else
+        warn "teclado na tela: ${ESPERADO} não está na máquina, e é por ele que o L3 fala com o ${AMBIENTE^^}"
+        gravar_sentinela "falhou" "" "${ESPERADO}" "sem-ferramenta-do-ambiente"
+    fi
+    exit 0
+fi
 
 if [[ "${ATUAL}" == "${ESPERADO}" ]]; then
     ok "teclado na tela já instalado: ${ESPERADO} (sessão ${SESSAO})"

@@ -122,7 +122,7 @@ Steam fechada.
 
 ### O passo `[11c]` do install
 
-`install.sh:3824-3877` (`PROTON_PIN_PY`), o `--ensure` do passo `11a`, e `install.sh:4053-4078` (`PROTON_PIN_PY`), o `--lock` do passo `11c`, **ligado por default**, opt-out `--no-proton-pin`.
+`install.sh:3824-3877` (`PROTON_PIN_PY`), o `--ensure` do passo `11a`, e `install.sh:4056-4081` (`PROTON_PIN_PY`), o `--lock` do passo `11c`, **ligado por default**, opt-out `--no-proton-pin`.
 Roda `--ensure`, lê o `rc`, e só então `--lock`:
 
 | rc do `--ensure` | o que o install diz |
