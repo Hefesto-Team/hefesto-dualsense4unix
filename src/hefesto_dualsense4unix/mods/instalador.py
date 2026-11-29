@@ -1057,14 +1057,8 @@ def _o_mesmo_endereco(entrada: Entrada, tipo: Origem, endereco: str) -> bool:
 
 
 def nome_na_frase(mod_id: str, nome: str, nome_da_outra: str) -> str:
-    """Como uma frase de substituição cita a extensão ``mod_id``: pelo ``nome``, ou pelo id quando
-    não há nome ou ele é o mesmo da outra extensão da frase."""
+    """Como a frase de substituição cita ``mod_id``: o id sem nome ou com o nome da outra."""
     return mod_id if not nome or nome == nome_da_outra else nome
-
-
-def _nomes_da_frase(quem: Entrada | Manifesto, outra: Entrada | Manifesto) -> str:
-    """O nome de ``quem`` na frase de substituição: o id quando o de ``outra`` é o mesmo nome."""
-    return nome_na_frase(quem.id, quem.nome, outra.nome)
 
 
 def _dados_da_que_sai(lg: Lugares, ids: Sequence[str]) -> list[str]:
@@ -1319,9 +1313,10 @@ def instalar(
         substitutas = _quem_a_substituiu(lg, registro, manifesto.id)
         for substituta in substitutas:
             if not _o_mesmo_endereco(substituta, tipo, endereco):
+                antiga = nome_na_frase(manifesto.id, manifesto.nome, substituta.nome)
+                nova = nome_na_frase(substituta.id, substituta.nome, manifesto.nome)
                 raise InstalacaoRecusadaError(
-                    f"«{_nomes_da_frase(manifesto, substituta)}» está substituída por "
-                    f"«{_nomes_da_frase(substituta, manifesto)}», que já está instalada.")
+                    f"«{antiga}» está substituída por «{nova}», que já está instalada.")
         volta = [s.id for s in substitutas]
         anterior = registro.get(manifesto.id)
         if anterior is not None and anterior.endereco != endereco and not trocar_o_endereco:

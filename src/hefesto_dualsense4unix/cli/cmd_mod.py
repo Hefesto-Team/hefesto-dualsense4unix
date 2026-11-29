@@ -155,8 +155,7 @@ def _nomes_das_instaladas() -> dict[str, str]:
 
 
 def frase_das_substituidas(ids: list[str], nomes: dict[str, str], entrou: str = "") -> str:
-    """«Saiu a «X».» (ou «Saíram a «X» e a «Y».»); vazia quando nenhuma saiu. A que tem o nome
-    ``entrou``, o da que tomou o lugar, é citada pelo id."""
+    """«Saiu a «X».» (ou «Saíram a «X» e a «Y».»); vazia quando nenhuma saiu."""
     from hefesto_dualsense4unix.mods.instalador import nome_na_frase
 
     if not ids:
