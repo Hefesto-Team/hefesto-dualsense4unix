@@ -524,7 +524,6 @@ def resumo_fechado(mic_mudo):
 SELO_ATIVO = mesa_viva.selo_do_mic(False, True)
 SELO_MUDO = mesa_viva.selo_do_mic(True, True)
 SELO_SOM_ATIVO = mesa_viva.selo_do_alto_falante(False, True)
-SELO_SOM_DESLIGADO = mesa_viva.selo_do_alto_falante(True, True)
 
 ATRIBUTO_DA_LUZ_DO_MIC = "data-mic-luz"
 MIC_RETORNO = mesa_viva.BOTAO_MIC_RETORNO
@@ -652,9 +651,8 @@ def sufixo_do_canal(c):
             ' data-campo="alto-canal" data-hef-alvo="classe" data-hef-classe="on"'
             f' data-hef-quando="{SELO_SOM_ATIVO}"'
             '><span class="mic-glifo"'
-            ' data-campo="alto-canal" data-hef-alvo="classe"'
-            f' data-hef-classe="cortado" data-hef-quando="{SELO_SOM_DESLIGADO}"'
-            f'>{ALTO_SVG}</span><span class="selo-palavra" data-campo="alto-canal"'
+            ' data-campo="alto-canal-corte" data-hef-alvo="classe"'
+            f' data-hef-classe="cortado">{ALTO_SVG}</span><span class="selo-palavra" data-campo="alto-canal"'
             f' data-hef-alvo="html">{palavra}</span></span></span>')
 
 

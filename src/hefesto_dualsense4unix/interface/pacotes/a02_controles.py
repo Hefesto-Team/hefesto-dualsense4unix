@@ -1314,6 +1314,11 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         estado = mesa_viva.estado_do_card(c, mic_vol=mic_volume)
         sp_lido = speaker_do_entry(c)
         alto_em_padrao = volume_em_padrao(ctx, uniq, sp_lido)
+        selo_do_canal = (mesa_viva.selo_do_alto_falante(
+            bool(sp_lido and sp_lido[1]),
+            True,
+            sem_volume=bool(not alto_em_padrao and estado["alto_pct"] == 0),
+        ) if sono_do_canal(uniq) else NADA_A_DIZER)
         rotulo_da_luz, base_da_luz = rotulo_lightbar(c, getattr(ctx, "state", None) or {})
         casa = next((m for m in ctx.mesa if str(m.get("uniq") or "") == uniq), {})
 
@@ -1422,10 +1427,9 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                 "mic-apagado": microfone_apagado(c),
                 "card-vpad": dica_do_titulo(c, getattr(ctx, "state", None) or {}) or "",
                 "alto-selo": selo_do_som(saida_muda_do_entry(c)) or NADA_A_DIZER,
-                "alto-canal": (mesa_viva.selo_do_alto_falante(
-                    bool(sp_lido and sp_lido[1]),
-                    True,
-                ) if sono_do_canal(uniq) else NADA_A_DIZER),
+                "alto-canal": selo_do_canal,
+                "alto-canal-corte": ("sim" if mesa_viva.alto_falante_calado(selo_do_canal)
+                                     else ""),
                 "alto-canal-porque": "",
             }),
         }
@@ -1442,7 +1446,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         **_monta().campo_da_extensao(GESTO_DO_MODO, ABA_DO_MODO, modo_da_aba),
     })
     return {"cards": cards, "mesa": da_pagina, "sem_dono": {},
-            LUGAR_VAZIO: {"alto-canal": TRAVESSAO, **_so_se_a_pagina_tiver(ABA_DO_LUGAR_VAZIO)},
+            LUGAR_VAZIO: {"alto-canal": TRAVESSAO, "alto-canal-corte": "",
+                          **_so_se_a_pagina_tiver(ABA_DO_LUGAR_VAZIO)},
             "cobertura": {"pintados": sum(len(v) for v in cards.values()) + len(da_pagina),
                           "sem_dono": 0}}
 
