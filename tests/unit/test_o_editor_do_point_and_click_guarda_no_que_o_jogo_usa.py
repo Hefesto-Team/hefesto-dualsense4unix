@@ -14,7 +14,8 @@ MORDIDAS: devolver o `—` como texto no seletor (nas duas páginas) reprova os 
 troca da escolha em `mapa_guardar` reprova os casos do Guardar, o do segundo Guardar e o da tabela
 do jogo; gravar sempre no perfil ativo (sem `no_computador`) reprova o caso da escolha do
 computador; ler a escolha sem o perfil ativo em `_o_point_and_click_de_hoje` do mapa reprova o
-caso da escolha do perfil do jogo.
+caso da escolha do perfil do jogo; gravar a escolha do computador pelo cartão do mouse (com a
+seção nascendo do estado vivo) reprova o caso das velocidades do jogo.
 """
 
 from __future__ import annotations
@@ -194,6 +195,23 @@ def test_guardar_o_molde_da_escolha_do_computador_leva_a_escolha_ao_computador()
     assert acoes["r2"] == "BTN_LEFT" and acoes["l2"] == "BTN_RIGHT"
     assert any(c.args and c.args[0] == a06.REPOR_O_POINT_AND_CLICK
                for c in ponte.resultado.call_args_list), "o serviço não foi avisado"
+
+
+def test_a_escolha_do_padrao_vai_ao_computador_sem_as_velocidades_do_jogo() -> None:
+    """Computador sem escolha (o padrão vale) e o jogo com velocidades próprias: o computador
+    recebe só a escolha, e não as velocidades que o jogo ativo deixou no estado vivo."""
+    loader.save_profile(Profile.model_validate({
+        "name": JOGO, "match": {"type": "manual"},
+        "mouse": {"enabled": True, "speed": 11, "scroll_speed": 4}}))
+    antes = _md5_do_jogo()
+    ctx = _ctx()
+    ctx.state["mouse_emulation"] = {"enabled": True, "speed": 11, "scroll_speed": 4}
+    _guarda_o_molde(ctx, _a_ponte(), {"r2": "BTN_LEFT"})
+    mouse = maquina.carregar_maquina().computador.global_.mouse
+    assert mouse is not None and mouse.point_and_click == f"perfil:{NOME_DO_NOVO}"
+    assert (mouse.speed, mouse.scroll_speed) == (None, None), mouse
+    assert _md5_do_jogo() == antes
+    assert a06._o_point_and_click_de_hoje(JOGO) == f"perfil:{NOME_DO_NOVO}"
 
 
 def test_guardar_o_molde_da_escolha_do_perfil_do_jogo_leva_a_escolha_ao_jogo() -> None:
