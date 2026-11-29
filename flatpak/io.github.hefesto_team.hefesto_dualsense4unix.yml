@@ -44,13 +44,17 @@ finish-args:
   # O barramento de sessão NÃO vai inteiro (`--socket=session-bus` saiu): com ele o app falaria com o
   # systemd do usuário e rodaria comando fora da caixa, e a caixa não protegeria nada. Vão por nome só
   # os que o produto chama no barramento de sessão: as notificações
-  # (`integrations/desktop_notifications.py`), o vigia da bandeja (`app/tray.py`, o AppIndicator) e os
-  # portais (`--talk-name=org.freedesktop.portal.*`, mais abaixo). O nome próprio da janela, o
-  # app-id, o Flatpak já deixa possuir. O `org.freedesktop.systemd1` do usuário fica fora: a unit do
-  # serviço mora no host, e o `systemctl --user` de dentro da caixa responde erro, que o produto
-  # trata como «serviço não responde».
+  # (`integrations/desktop_notifications.py`), o vigia da bandeja (`app/tray.py`, o AppIndicator), o
+  # KWin (a janela ativa no Plasma sem X11, `window_backends/kwin_toplevel.py`, e o teclado na tela
+  # do Plasma, `daemon/subsystems/keyboard.py`) e os portais (`--talk-name=org.freedesktop.portal.*`,
+  # mais abaixo). O nome próprio da janela, o app-id, o Flatpak já deixa possuir. Ficam fora, de
+  # propósito: o `org.freedesktop.systemd1` do usuário (a unit do serviço mora no host; sem ele o
+  # `barramento_do_sistema.sessao_de_pe` lê o ambiente do processo) e o
+  # `org.freedesktop.impl.portal.PermissionStore` (dele o app daria permissão a si mesmo; sem
+  # resposta, o `tela_do_jogo` mantém a escolha da tela até o portal dizer que a escolha acabou).
   - --talk-name=org.freedesktop.Notifications
   - --talk-name=org.kde.StatusNotifierWatcher
+  - --talk-name=org.kde.KWin
   # Acesso a todos os dispositivos: hidraw (DualSense) + uinput (emulação de mouse/gamepad)
   # Nota: --device=input não basta para /dev/hidraw*; o Flatpak não tem permissão mais fina para
   # hidraw nem para uinput (só `input`, que cobre evdev, e o `all`), por isso o `--device=all` fica.
