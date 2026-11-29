@@ -41,13 +41,9 @@ _diario_escrever() {
     linha="{\"quando\": $(_json_texto "$(date -Iseconds 2>/dev/null || true)"), \"carimbo\": $(date +%s), \"quem\": $(_json_texto "$2"), \"o_que\": $(_json_texto "$3"), \"por_que\": $(_json_texto "$4"), \"antes\": ${5:-null}, \"depois\": ${6:-null}${7:+, $7}}"
     install -d -m 0755 "${alvo%/*}" 2>/dev/null || true
     tamanho="$(stat -c %s "${alvo}" 2>/dev/null || echo 0)"
-    if [[ "${tamanho}" -gt 524288 ]]; then
-        mv -f -- "${alvo}" "${alvo}.1" 2>/dev/null || true
-    fi
+    [[ "${tamanho}" -gt 524288 ]] && { mv -f -- "${alvo}" "${alvo}.1" 2>/dev/null || true; }
     (umask 0137; printf '%s\n' "${linha}" >>"${alvo}" 2>/dev/null) || true
-    if [[ "${EUID}" -eq 0 ]] && getent group hefesto >/dev/null 2>&1; then
-        chgrp hefesto "${alvo}" "${alvo}.1" 2>/dev/null || true
-    fi
+    [[ "${EUID}" -eq 0 ]] && getent group hefesto >/dev/null 2>&1 && { chgrp hefesto "${alvo}" "${alvo}.1" 2>/dev/null || true; }
     chmod 0640 "${alvo}" "${alvo}.1" 2>/dev/null || true
     return 0
 }

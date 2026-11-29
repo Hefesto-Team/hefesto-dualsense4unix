@@ -136,11 +136,6 @@ _INPUT_ID_FMT = "=HHHH"
 SYS_CLASS_INPUT = "/sys/class/input"
 PROC_ROOT = "/proc"
 EVIOCREVOKE = 0x40044591
-EVIOCGRAB = 0x40044590
-_EVIOCGKEY = 0x80604518
-_EVENTO_DE_ENTRADA = struct.Struct("llHHi")
-_EV_SYN, _EV_KEY, _SYN_REPORT, _SYN_DROPPED = 0, 1, 0, 3
-_TECLA_MAXIMA = 0x2FF
 _MAQUINA = os.uname().machine
 _SYS_PIDFD_GETFD = None if _MAQUINA.startswith("mips") else (548 if _MAQUINA == "alpha" else 438)
 _SYS_KCMP = {
@@ -611,6 +606,11 @@ def _teclas_do_input(input_dir: str) -> int:
         return 0
 
 
+EVIOCGRAB = 0x40044590
+_EVIOCGKEY = 0x80604518
+_EVENTO_DE_ENTRADA = struct.Struct("llHHi")
+_EV_SYN, _EV_KEY, _SYN_REPORT, _SYN_DROPPED = 0, 1, 0, 3
+_TECLA_MAXIMA = 0x2FF
 ACIONADOR_APRENDE_S = 120.0
 MAXIMO_DE_TECLAS_DO_ACIONADOR = 64
 MAXIMO_DE_RETRANSMISSORES = 16
