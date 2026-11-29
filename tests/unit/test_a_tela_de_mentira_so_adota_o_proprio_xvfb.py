@@ -131,7 +131,11 @@ def xvfbs():
 inicio = time.monotonic()
 while time.monotonic() - inicio < 3.0 and xvfbs():
     time.sleep(0.02)
-print(json.dumps({"tela": tela, "espera": time.monotonic() - inicio, "sobras": xvfbs()}))
+espera = time.monotonic() - inicio
+numero = tela[1:]
+presos = [str(c) for c in (Path(f"/tmp/.X{numero}-lock"), Path(f"/tmp/.X11-unix/X{numero}"))
+          if c.exists()]
+print(json.dumps({"tela": tela, "espera": espera, "sobras": xvfbs(), "presos": presos}))
 """
 
 _LANCADOR = r"""
@@ -148,11 +152,13 @@ os.kill(os.getpid(), signal.SIGKILL)
 def test_o_xvfb_morre_com_o_processo_que_o_lancou(como: str) -> None:
     """A cura de O-XVFB-DA-TELA-DE-MENTIRA-NAO-FICA-ORFAO-01. O ``atexit`` não roda quando o
     lançador morre por ``os._exit`` ou SIGKILL; o ``Xvfb`` nasce com ``PR_SET_PDEATHSIG`` e o
-    kernel o derruba em até 1 s. Dentro do ``bwrap`` com ``/tmp``, rede e PID próprios.
-    MORDE: sem o ``preexec_fn`` do ``Popen``, o ``Xvfb`` sobrevive nos dois casos."""
+    kernel o derruba em até 1 s, por SIGTERM, que solta o lock e o socket do número. Dentro do
+    ``bwrap`` com ``/tmp``, rede e PID próprios. MORDE: sem o ``preexec_fn`` do ``Popen``, o
+    ``Xvfb`` sobrevive nos dois casos; com SIGKILL no lugar do SIGTERM, o ``:80`` fica preso."""
     medida = _correr(_MORTE_DO_LANCADOR, _LANCADOR.replace("{como}", como))
     assert medida["tela"] == ":80", medida
     assert medida["sobras"] == [], medida
+    assert medida["presos"] == [], medida
     assert float(str(medida["espera"])) < 1.0, medida
 
 
