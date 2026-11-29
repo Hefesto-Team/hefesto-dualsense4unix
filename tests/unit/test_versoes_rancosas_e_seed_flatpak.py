@@ -16,7 +16,6 @@ GATE_REL = "scripts/check_version_consistency.py"
 ENTRYPOINT_REL = "assets/appimage/entrypoint.sh"
 METAINFO_REL = "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.metainfo.xml"
 MANIFESTO_REL = "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml"
-BUILD_GUI_REL = "scripts/build_appimage_gui.sh"
 
 _ALVOS_NOVOS: tuple[tuple[str, str], ...] = (
     (ENTRYPOINT_REL, 'HEFESTO_VERSION_FALLBACK="{v}"\n'),
@@ -279,15 +278,8 @@ def test_flatpak_semeia_presets_no_caminho_que_o_loader_procura() -> None:
     )
 
 
-def test_flatpak_e_appimage_gui_semeiam_o_mesmo_conjunto() -> None:
-    """Os dois levam só o que o loader lista: o AppImage pelo `git ls-files`, o Flatpak por nome."""
-    gui = (REPO / BUILD_GUI_REL).read_text(encoding="utf-8")
-    assert "ls-files" in gui and "assets/profiles_default" in gui, (
-        "o build_appimage_gui.sh perdeu a semeadura de presets pelo versionado"
-    )
-    assert not re.search(r'\$HERE/assets/(?:profiles_default|estilos_de_jogo)/"?\*', gui), (
-        "o build_appimage_gui.sh voltou ao glob do disco: um JSON solto viraria perfil de fábrica"
-    )
+def test_flatpak_semeia_so_o_que_o_loader_lista() -> None:
+    """O Flatpak leva por nome só o que o loader lista, as fábricas e os estilos de jogo."""
     from hefesto_dualsense4unix.profiles.loader import (
         ARQUIVO_DO_PADRAO,
         ARQUIVOS_DE_FABRICA,
@@ -295,10 +287,6 @@ def test_flatpak_e_appimage_gui_semeiam_o_mesmo_conjunto() -> None:
     )
 
     assert ARQUIVO_DO_PADRAO in ARQUIVOS_DE_FABRICA
-    assert "assets/estilos_de_jogo" in gui, (
-        "o build_appimage_gui.sh não leva assets/estilos_de_jogo/ — a migração "
-        "dos gêneros fica sem o asset de referência dentro do AppImage"
-    )
     comandos = _comandos_do_modulo_hefesto()
     for nome in ARQUIVOS_DOS_ESTILOS_DE_JOGO:
         assert any(f"assets/estilos_de_jogo/{nome}" in c for c in comandos), (

@@ -52,7 +52,7 @@ parado.
 |---|---|
 | `--yes`, `-y` | responde sim a tudo e usa o formato nativo (sem terminal interativo, use esta) |
 | `--dry-run`, `-n` | mostra cada mudança que faria e não escreve nada |
-| `--format=native\|flatpak\|appimage\|deb` | pula a pergunta do formato |
+| `--format=native\|flatpak\|deb` | pula a pergunta do formato |
 | `--no-udev` | pula as regras udev e os passos que escrevem em `/etc`, menos os dos módulos de kernel |
 | `--no-dkms` | não instala os módulos de kernel, nem os arquivos de `modprobe.d` que os configuram (`hefesto-hid-nintendo.conf` e `hefesto-hid-playstation.conf`) |
 | `--no-systemd` | não instala o serviço |
@@ -219,7 +219,7 @@ gh attestation verify NOME-DO-ARQUIVO --repo Hefesto-Team/hefesto-dualsense4unix
 - **`.deb`**: `scripts/build_deb.sh`. O pacote leva o ambiente Python dele, com o
   `pydantic` 2 dentro: não há o que instalar antes.
 - **Flatpak**: `scripts/build_flatpak.sh`; ver [flatpak.md](flatpak.md), que traz o comando do sistema que libera o controle e o que o desfaz (`--remover`).
-- **AppImage**: `scripts/build_appimage.sh`, o da release, só com a linha de comando; `scripts/build_appimage_gui.sh`, com a janela.
+- **AppImage**: `scripts/build_appimage.sh`, o da release, só com a linha de comando. O instalador não oferece AppImage com janela; o formato portátil com janela é o Flatpak.
 - **Arch**: `packaging/arch/PKGBUILD`. **Fedora**: `packaging/fedora/hefesto-dualsense4unix.spec`.
   **Nix**: `packaging/nix/package.nix`, pelo `flake.nix` da raiz.
 
