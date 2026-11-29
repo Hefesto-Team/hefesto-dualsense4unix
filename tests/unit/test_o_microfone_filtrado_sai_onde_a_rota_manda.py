@@ -506,7 +506,8 @@ class TestOPadraoGravadoNoCruPassaAVoz:
     """O-MICROFONE-FILTRADO-SAI-ONDE-A-ROTA-MANDA-01, anexo de 19/11/2026.
 
     MORDIDAS: sem a passagem o padrão fica no cru; sem a conferência «é o cru DESTE controle» o
-    padrão de outra fonte é tocado; sem esperar a voz entrar na lista o `pactl` recusa o nome.
+    padrão de outra fonte é tocado; sem esperar a voz entrar na lista o `pactl` recusa o nome; sem
+    a memória da subida a volta seguinte desfaz o cru que a pessoa escolheu.
     """
 
     @pytest.mark.parametrize("quem", range(4))
@@ -566,6 +567,28 @@ class TestOPadraoGravadoNoCruPassaAVoz:
         canal_do_microfone.acertar_o_padrao_da_voz()
         assert canal_do_microfone.acertar_o_padrao_da_voz() == []
         assert sv.escritas == [_voz(uniq)]
+
+    def test_o_cru_que_a_pessoa_escolhe_depois_fica(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[2]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        canal_do_microfone.acertar_o_padrao_da_voz()
+        sv.ativa = sv.gravada = _cru(uniq)
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.ativa == _cru(uniq) and sv.escritas == [_voz(uniq)]
+
+    def test_o_canal_que_volta_acerta_de_novo(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        canal_do_microfone.acertar_o_padrao_da_voz()
+        canal_do_microfone.fechar(uniq)
+        sv.ativa = sv.gravada = _cru(uniq)
+        _abrir(uniq)
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [uniq]
+        assert sv.escritas == [_voz(uniq), _voz(uniq)]
 
     def test_o_filtro_que_cai_devolve_o_padrao_ao_cru(
             self, filtros: list[_Processo], servidor) -> None:
