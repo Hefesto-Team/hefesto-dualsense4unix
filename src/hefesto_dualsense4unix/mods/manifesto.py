@@ -334,9 +334,10 @@ def configuracao_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
 
 
 def tem_o_que_ajustar(manifesto: Manifesto) -> bool:
-    """A janela da extensão teria o que mostrar: opções, ações, o «Agora», os aparelhos, os
-    controles ou a página própria. Sem nenhuma, a janela diria que não há o que ajustar."""
-    return bool(manifesto.opcoes or manifesto.acoes or manifesto.agora
+    """A janela da extensão teria o que mostrar: opções, ações, o «Agora», o «Parar tudo», os
+    aparelhos, os controles ou a página própria. Sem nenhuma, a janela diria que não há o que
+    ajustar."""
+    return bool(manifesto.opcoes or manifesto.acoes or manifesto.agora or manifesto.parar_tudo
                 or manifesto.aparelhos_acoes or manifesto.aparelhos_controles
                 or manifesto.pagina or "tema" in manifesto.tipos)
 
