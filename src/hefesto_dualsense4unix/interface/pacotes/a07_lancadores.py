@@ -153,6 +153,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import html
 import logging
 import math
 import pathlib
@@ -472,6 +473,30 @@ def _fora_do_pino() -> tuple[tuple[str, tuple[tuple[str, str], ...]], ...]:
     return tuple((chave, tuple(linhas)) for chave, linhas in por_cartao.items())
 
 
+_DA_CAIXA: dict[str, str] = {"recusa": ""}
+
+
+def _a_caixa_que_recusa() -> str:
+    """A frase da Steam em caixa que não deixa o Hefesto entrar (o Snap), ou ``""``. Só lê."""
+    from hefesto_dualsense4unix.integrations import steam_em_caixa
+
+    try:
+        return steam_em_caixa.frase_de_quem_recusa()
+    except Exception:
+        return ""
+
+
+def _o_aviso_da_steam_em_caixa() -> str:
+    """O aviso amarelo da fila da Steam quando a caixa do Snap recusa; vazio nos demais casos."""
+    from hefesto_dualsense4unix.integrations import steam_em_caixa
+
+    frase = _DA_CAIXA["recusa"]
+    if not frase:
+        return ""
+    return (f'<span class="lf-imped" tabindex="0" data-dica="{html.escape(frase, quote=True)}">'
+            f'{html.escape(steam_em_caixa.ROTULO_DO_SNAP)}</span>')
+
+
 def _ler_do_disco() -> desenho.Leitura:
     """Uma passada de leitura. **Nunca escreve** — nem no vdf, nem no registro.
 
@@ -497,6 +522,7 @@ def _ler_do_disco() -> desenho.Leitura:
     from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     declarados = _declarados()
+    _DA_CAIXA["recusa"] = _a_caixa_que_recusa()
     onde_estao = _onde_estao_os_lancadores(declarados)
     try:
         com_ponte = frozenset(pdj.classes_com_ponte())
@@ -1618,7 +1644,9 @@ def _fila_de(lancadores: list[desenho.Lancador],
     """A fila: um cartão por lançador, a migração de quem virou extensão e, no fim, «Outros»."""
     cartoes = {x.chave for x in lancadores}
     return [exp.Fila(chave=x.chave, nome=x.nome, jogos=_jogos_da_fila(x), achado=x.presente,
-                     configurar=JANELA_DO_LANCADOR, fora_do_pino=x.fora_do_pino)
+                     configurar=JANELA_DO_LANCADOR,
+                     fora_do_pino=(_o_aviso_da_steam_em_caixa() or x.fora_do_pino)
+                     if x.chave == desenho.STEAM else x.fora_do_pino)
             for x in lancadores] + [
         exp.Fila(chave=chave, nome=nome, jogos="", achado=False,
                  configurar=JANELA_DO_LANCADOR, virou=endereco)

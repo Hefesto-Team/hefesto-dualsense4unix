@@ -103,6 +103,7 @@ ENV_ALLOWLIST = (
     "PROTON_ENABLE_MHWILDS_USB_AUDIO",
 )
 
+
 PAR_STEAM_INPUT_VIRTUAL = (0x28DE, 0x11FF)
 
 _MASCARAS_SO_EVDEV = frozenset({"xbox", "nintendo"})
@@ -2506,6 +2507,20 @@ def materialize_launch_env(daemon: DaemonProtocol) -> None:
     _escrever_o_lancamento(foto)
 
 
+def _espelhar_nas_caixas(origem: Path, nomes: set[str]) -> None:
+    """Leva o ambiente materializado para a casa de cada Steam em caixa (Flatpak, Snap que deixa).
+
+    O ``$HOME`` do atalho dentro da caixa é a casa da caixa, e é de lá que o wrapper lê o
+    ``default.env`` quando o soquete do serviço não responde. Nunca levanta.
+    """
+    try:
+        from hefesto_dualsense4unix.integrations import steam_em_caixa
+
+        steam_em_caixa.espelhar_o_ambiente(origem, nomes)
+    except Exception:
+        logger.warning("launch_env_caixa_falhou", exc_info=True)
+
+
 def _a_parte_de_fora(
     foto: _FotoDoLancamento, devolver: Callable[[Callable[[], None]], None]
 ) -> None:
@@ -2563,6 +2578,7 @@ def _a_parte_de_fora(
         if stale.name not in desired:
             with contextlib.suppress(OSError):
                 stale.unlink()
+    _espelhar_nas_caixas(target, desired)
     devolver(foto.carimbar)
     from hefesto_dualsense4unix.integrations.cura_por_estrada import (
         curar_todas_as_estradas,

@@ -3890,7 +3890,7 @@ else
             warn "o Proton bateu com o SHA256 e a EXTRAÇÃO falhou — veja o espaço livre em disco e rode: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --ensure"
             ;;
         7)
-            warn "a Steam desta máquina é Flatpak/Snap e não enxerga o Proton de fora (o motivo está na linha acima): o Proton fixado ficou guardado no cache para o Heroic ou outro lançador, e o vigia da Steam o fixa neles"
+            warn "a Steam do Snap desta máquina não deixa o Hefesto fixar o Proton (o motivo está na linha acima): o Proton fixado ficou guardado no cache para o Heroic ou outro lançador, e o vigia da Steam o fixa neles"
             ;;
         *)
             warn "garantia da versão pinada falhou (rc=${_pp_rc}) — rode: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --ensure"
@@ -3999,7 +3999,7 @@ if [[ -f "${LAUNCH_MIGRATE_PY}" ]] && command -v python3 >/dev/null 2>&1; then
     printf '      sem isto, as opções de inicialização ficam vazias e o jogo\n'
     printf '      enxerga dois DualSense (jogos que já têm o wrapper são pulados).\n'
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria "pôr a chamada do wrapper hefesto-launch nas Opções de Inicialização de TODOS os jogos da Steam (quem já tem é pulado; Steam Flatpak/Snap fica inteira de fora)"
+        _faria "pôr a chamada do wrapper hefesto-launch nas Opções de Inicialização de TODOS os jogos da Steam (quem já tem é pulado); a Steam do Flatpak recebe o wrapper na casa da caixa e o soquete do serviço no override do Flatpak, e a do Snap só entra se o perfil do Snap deixar"
         _faria "guardar um backup .bak.hefesto-launch-<carimbo> ao lado de cada vdf tocado"
         _faria "FECHAR e reabrir a Steam, se preciso; com um jogo aberto, nada é tocado"
     elif python3 "${LAUNCH_MIGRATE_PY}" --apply --stop-steam; then
@@ -4007,6 +4007,9 @@ if [[ -f "${LAUNCH_MIGRATE_PY}" ]] && command -v python3 >/dev/null 2>&1; then
     else
         warn "aplicação do wrapper adiada — rode com a Steam fechada (e sem jogo aberto): python3 ${LAUNCH_MIGRATE_PY} --apply"
     fi
+    _caixa_diz="$(python3 "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/steam_em_caixa.py" --frase 2>/dev/null || true)"
+    if [[ -n "${_caixa_diz}" ]]; then warn "${_caixa_diz}"; fi
+    unset _caixa_diz
 else
     warn "steam_launch_options.py ausente ou sem python3 — wrapper NÃO aplicado; rode depois: python3 ${LAUNCH_MIGRATE_PY} --apply"
 fi

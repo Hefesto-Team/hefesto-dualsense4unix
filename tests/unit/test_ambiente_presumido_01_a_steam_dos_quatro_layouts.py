@@ -293,7 +293,12 @@ class TestOPortaoAlcancaOScriptsDoctorSh:
 
 
 class TestSteamRootOuRecusa:
-    """`default_steam_root` CONTINUA excluindo Flatpak/Snap (decisão medida)."""
+    """Sem Steam nativa, `default_steam_root` vale a do Flatpak; o Snap que não deixa é recusa.
+
+    Nota de 28/11/2026 (D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON): a exclusão do Flatpak,
+    medida em T-09, partia de que o Proton extraído ficava fora da caixa. A cura extrai no
+    ``compatibilitytools.d`` da própria caixa, e a causa caducou; o Snap segue de fora.
+    """
 
     def test_layout_nativo_devolve_raiz_sem_motivo(self, home_isolado: Path) -> None:
         raiz = _casa_com_steam(home_isolado, _LAYOUTS["nativa"])
@@ -301,20 +306,18 @@ class TestSteamRootOuRecusa:
         assert resultado.raiz == raiz
         assert resultado.motivo is None
 
-    def test_so_flatpak_devolve_recusa_com_motivo_nao_vazio(
+    def test_so_flatpak_devolve_a_raiz_da_caixa_sem_motivo(
         self, home_isolado: Path
     ) -> None:
-        """A MORDIDA central de T-09."""
-        _casa_com_steam(home_isolado, _LAYOUTS["flatpak"])
+        raiz = _casa_com_steam(home_isolado, _LAYOUTS["flatpak"])
         resultado = proton_pin.steam_root_ou_recusa(home_isolado)
-        assert resultado.raiz is None
-        assert resultado.motivo
-        assert "Flatpak" in resultado.motivo
-        assert "caixa" in resultado.motivo
+        assert resultado.raiz == raiz
+        assert resultado.motivo is None
 
-    def test_so_snap_devolve_recusa_com_motivo_nao_vazio(
-        self, home_isolado: Path
+    def test_so_snap_que_nao_deixa_devolve_recusa_com_motivo_nao_vazio(
+        self, home_isolado: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(home_isolado / "sem-perfis"))
         _casa_com_steam(home_isolado, _LAYOUTS["snap"])
         resultado = proton_pin.steam_root_ou_recusa(home_isolado)
         assert resultado.raiz is None
@@ -339,7 +342,8 @@ class TestSteamRootOuRecusa:
         self, home_isolado: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Arrancar a cura: uma versão que devolve `(None, None)` sempre que"""
-        _casa_com_steam(home_isolado, _LAYOUTS["flatpak"])
+        monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(home_isolado / "sem-perfis"))
+        _casa_com_steam(home_isolado, _LAYOUTS["snap"])
 
         def _versao_antiga_sem_motivo(
             home: Path | None = None,
