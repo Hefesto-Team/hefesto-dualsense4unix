@@ -61,6 +61,7 @@ def _faixa(html: str) -> str | None:
 
 
 def test_chave_apagada_com_a_frase_nasce_com_a_faixa_e_o_ligar() -> None:
+    """D-2911-A-ABA-DESLIGADA-MOSTRA-A-FAIXA-E-O-LIGAR."""
     faixa = exp._faixa_da_aba(1, _chave(False))
     assert 'role="status"' in faixa and f"<span>{FRASE}</span>" in faixa
     assert re.search(r">Ligar</button>", faixa)

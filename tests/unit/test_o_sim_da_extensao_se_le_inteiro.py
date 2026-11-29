@@ -57,6 +57,7 @@ def _cartoes(miolo: str) -> dict[str, list[str]]:
 
 
 def test_a_chave_que_pede_o_sim_abre_a_folha_e_a_dica_fica_curta() -> None:
+    """D-2911-O-SIM-DA-EXTENSAO-SE-LE-NUMA-FOLHA."""
     ext = exp.Extensao("t", "Tema", "Muda as cores.", "#", ligada=False, pede="Usa a rede.")
     html = exp.extensao_html(ext)
     assert f'href="{exp.JANELA_DO_SIM}"' in html
