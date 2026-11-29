@@ -51,6 +51,7 @@ class JogoDoLancador:
     titulo_do_jogo: str = ""
     janela: str = ""
     proton: str = ""
+    abrir: tuple[str, ...] = ()
 
     @property
     def classe_de_janela(self) -> str:
@@ -840,7 +841,7 @@ def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
 
 CAMPOS_DO_LANCADOR = frozenset(
     {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador",
-     "configuracao"})  # (noqa-acento)
+     "configuracao", "atalhos_dos_jogos"})  # (noqa-acento)
 
 ARGUMENTOS_DA_CONFIGURACAO = 8
 TAMANHO_DE_UM_ARGUMENTO = 200
@@ -910,6 +911,7 @@ class LancadorDaModificacao:
     titulo_do_jogo: str = ""
     leitor: LeitorPorProcesso | None = None
     fixador: FixadorPorProcesso | None = None
+    atalhos_dos_jogos: bool = False
 
 
 def _agulhas(bloco: dict[str, object], campo: str) -> tuple[str, ...]:
@@ -1100,10 +1102,17 @@ def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
               else _leitor_do_bloco(mod_id, rotulo, bloco["leitor"], pasta, molde))
     fixador = (None if "fixador" not in bloco
                else _fixador_do_bloco(mod_id, rotulo, bloco["fixador"], pasta))
+    no_menu = bloco.get("atalhos_dos_jogos", False)
+    if not isinstance(no_menu, bool):
+        raise ValueError("«lancador.atalhos_dos_jogos» precisa ser verdadeiro ou falso")
+    if no_menu and (leitor is None or not comandos):
+        raise ValueError(
+            "«lancador.atalhos_dos_jogos» pede o «leitor» e os «comandos»: o atalho abre o jogo "
+            "pelo comando que o leitor entrega")
     return LancadorDaModificacao(
         chave=mod_id, rotulo=rotulo, atalhos=atalhos, comandos=comandos,
         janelas=_agulhas(bloco, "janelas"), titulo_do_jogo=molde, leitor=leitor,
-        fixador=fixador)
+        fixador=fixador, atalhos_dos_jogos=no_menu)
 
 
 ESCONDIDAS_NA_CAIXA_DO_LEITOR: tuple[str, ...] = ("/run",)
@@ -1303,6 +1312,19 @@ def _texto_curto(valor: object, teto: int) -> str:
     return valor if len(valor) <= teto and valor.isprintable() else ""
 
 
+TERMOS_MAXIMOS_DO_ABRIR = 64
+
+
+def _abrir_do_leitor(bruto: object) -> tuple[str, ...]:
+    """O ``abrir`` opcional de uma linha do leitor: de 1 a 64 termos de texto sem caractere de
+    controle; torto ou ausente, ``()``."""
+    if (not isinstance(bruto, list) or not 1 <= len(bruto) <= TERMOS_MAXIMOS_DO_ABRIR
+            or not all(isinstance(t, str) and t and len(t) <= 4096 and t.isprintable()
+                       for t in bruto)):
+        return ()
+    return tuple(bruto)
+
+
 def _jogo_do_leitor(linha: object, molde: str,
                     forma_da_chave: re.Pattern[str] = _CHAVE_DO_JOGO) -> JogoDoLancador | None:
     """Uma linha da saída do leitor, conferida; ``None`` quando não serve.
@@ -1332,7 +1354,8 @@ def _jogo_do_leitor(linha: object, molde: str,
                           caminho=Path(caminho) if caminho else None,
                           titulo_do_jogo=titulo,
                           janela=janela if _JANELA_DO_JOGO.match(janela) else "",
-                          proton=_texto_curto(linha.get("proton"), 120))
+                          proton=_texto_curto(linha.get("proton"), 120),
+                          abrir=_abrir_do_leitor(linha.get("abrir")))
 
 
 def biblioteca_da_porta(rotulo: str, jogos: object) -> BibliotecaDoLancador:
@@ -1590,10 +1613,23 @@ def leitura_das_chaves_de_janela(
             continue
         biblioteca = ler_por_processo(ext.bloco.leitor)
         lida = lida and _lida_inteira(biblioteca)
+        if ext.bloco.atalhos_dos_jogos:
+            _manter_os_atalhos(ext.bloco, biblioteca, lar)
         for jogo in biblioteca.jogos:
             if jogo.instalado and jogo.classe_de_janela:
                 achados.append((ext.bloco.rotulo, jogo))
     return achados, lida
+
+
+def _manter_os_atalhos(bloco: LancadorDaModificacao, biblioteca: BibliotecaDoLancador,
+                       lar: Path | None) -> None:
+    """Entrega a leitura que já se fez ao dono dos atalhos de menu; nunca levanta."""
+    try:
+        from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
+
+        atalhos_dos_lancadores.manter(bloco, biblioteca, lar=lar)
+    except Exception:  # pragma: no cover
+        return
 
 
 def chaves_de_janela_fora_do_disco(lar: Path | None = None) -> frozenset[str]:

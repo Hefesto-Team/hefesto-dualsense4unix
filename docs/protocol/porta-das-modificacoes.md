@@ -440,8 +440,8 @@ trabalho vazia da pasta de execução do Hefesto, nunca na `HOME`. Um Hefesto
 mais velho responde `-32601` ao método e recusa o manifesto que pede a permissão nova, com a frase
 «permissão desconhecida»; a extensão mostra a frase.
 
-Cada `lancador.comandos`, cada porta de `portas` (dos dois lados, pelo número), o `fixador.executar` e cada
-`fontes` do leitor e do fixador são linhas do «sim», como as permissões. O registro guarda os aceitos
+Cada `lancador.comandos`, cada porta de `portas` (dos dois lados, pelo número), o `fixador.executar`, cada
+`fontes` do leitor e do fixador e o `atalhos_dos_jogos` são linhas do «sim», como as permissões. O registro guarda os aceitos
 (`alcances_aceitos`): a versão que acrescenta um deles desliga até o «sim» de novo, e a atualização sozinha a deixa
 esperando o «Atualizar». O «sim» gravado antes dessas linhas ganha, uma vez só, as do manifesto instalado.
 
@@ -462,6 +462,9 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `titulo_do_jogo`: a expressão (`re.search`) que o `titulo_do_jogo` de cada jogo tem de casar;
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
+- `atalhos_dos_jogos` (desde 29/11/2026): `true` pede ao Hefesto o atalho de menu de cada jogo instalado, abaixo.
+  Só vale com o `leitor` e os `comandos`; outro valor recusa o manifesto. Não é o `atalhos` (a lista de nomes do
+  `.desktop` do próprio lançador).
 - `configuracao` (desde 29/11/2026): o comando que a engrenagem da extensão abre quando a extensão não tem opções, uma
   lista de 1 a 8 textos sem caractere de controle. O primeiro é um nome nu, que só o `PATH` acha (nunca o arquivo de
   mesmo nome na pasta da extensão), ou um arquivo da extensão escrito como `./caminho`, sem `..` e sem link para fora;
@@ -495,8 +498,9 @@ outras pastas de `.config`) não existe ali:
 
 O leitor imprime uma lista JSON, um objeto por jogo: `chave` e `nome` são exigidos; `caminho`,
 `titulo_do_jogo` (que casa o `lancador.titulo_do_jogo` do manifesto), `janela` (o app-id da janela do
-jogo), `proton` (a versão do Proton do jogo, que conta no «Proton que sobra») e `instalado` (verdadeiro
-quando falta) são opcionais. A linha torta sai sozinha, e as outras ficam.
+jogo), `proton` (a versão do Proton do jogo, que conta no «Proton que sobra»), `abrir` (o comando que abre o jogo,
+de 1 a 64 termos, como no `lancador.jogos`; só o atalho de menu o lê) e `instalado` (verdadeiro quando falta) são
+opcionais. A linha torta sai sozinha, e as outras ficam.
 
 O leitor que percorre uma pasta escolhida no emulador (a pasta de jogos que o `.ini` aponta, em qualquer
 disco) imprime o objeto `{"jogos": [...], "pastas": [...]}`: `jogos` é a mesma lista, e `pastas` são os
@@ -504,6 +508,23 @@ caminhos absolutos que ele percorreu, até 64. São saída da extensão: na caix
 topo da `HOME` e a pasta de outro programa não voltam. A data de cada pasta da última leitura entra na assinatura
 das bibliotecas, e o jogo que entra na assinatura faz a leitura sair de novo. A pasta torta (relativa, vazia, com
 byte nulo) sai sozinha; a lista sem o objeto continua valendo.
+
+### O atalho de menu dos jogos
+
+Com `lancador.atalhos_dos_jogos: true`, o Hefesto mantém um `.desktop` por jogo instalado que o leitor entrega com
+`abrir`, em `$XDG_DATA_HOME/applications`, de nome `hefesto-<id da extensão>-<chave>.desktop`: `Name` é o `nome` (numa
+linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma régua do
+`lancador.abrir` (o primeiro termo é um dos `comandos`, os outros são o id do jogo, e o comando é de um lançador
+conhecido), `Categories=Game;`, `StartupWMClass` é a `janela` quando há e `Icon` é o do `.desktop` do próprio lançador
+(`lancador.atalhos`) ou `applications-games`. É a mesma leitura que o Hefesto já faz quando a impressão das `fontes`
+muda, e também sai no «ligar»; o «desligar» e o «remover» levam os atalhos. A linha do «sim» diz que a extensão põe um
+atalho de cada jogo no menu de aplicativos.
+
+O registro (`atalhos-dos-lancadores.json`, ao lado do das extensões) guarda o sha256 de cada atalho que o Hefesto
+escreveu. Só o arquivo que ainda é o escrito se reescreve ou se apaga: o jogo que sai da lista, ou deixa de estar
+instalado, perde o atalho; o atalho que a pessoa editou fica e deixa de ser do Hefesto; o que foi apagado não volta
+enquanto o jogo estiver na lista; o arquivo de mesmo nome que o Hefesto não escreveu, e o link, nunca se tocam. Leitura
+que não chegou inteira (`estado` diferente de `LIDO`, ou com linhas que não serviam) não tira atalho nenhum.
 
 ### O fixador no manifesto
 
