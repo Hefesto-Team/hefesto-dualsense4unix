@@ -2426,11 +2426,17 @@ class Daemon:
         self._a_supressao_segue_o_foco(False)
         return SEGUIU_SOLTOU
 
+    @property
+    def toque_do_computador(self) -> bool:
+        """Com o pad virtual de pé, se o touchpad é do computador agora; quem decide é o laço."""
+        return self._toque_do_computador
+
     def seguir_o_foco_no_toque(self) -> bool:
         """Com o pad virtual de pé, de quem é o touchpad: True é do computador (cursor e clique).
 
         Fora da janela de jogo (foco cru, como na supressão), passada a `FOLGA_FORA_DO_JOGO_SEC`;
-        o jogo em foco o devolve ao pad na hora. Sem foco legível nada muda.
+        o jogo em foco o devolve ao pad na hora. A janela do cliente da Steam não toma o toque.
+        Sem foco legível nada muda.
         """
         agora = time.monotonic()
         if agora - self._foco_do_toque_lido_em < LEITURA_DO_FOCO_DA_SUPRESSAO_SEC:
@@ -2440,7 +2446,9 @@ class Daemon:
         if not classe or classe == "unknown":
             self._toque_fora_desde = None
             return self._toque_do_computador
-        if self._janela_de_jogo_em_foco():
+        from hefesto_dualsense4unix.profiles.steam_app import e_janela_do_cliente_steam
+
+        if self._janela_de_jogo_em_foco() and not e_janela_do_cliente_steam(classe):
             self._toque_fora_desde = None
             self._toque_do_computador = False
             return False
@@ -4626,11 +4634,18 @@ class Daemon:
 
             input_ready = grace_passed and not self._paused and not self._native_mode
             if not input_ready:
+                self._toque_do_computador = False
                 alimentar_o_desktop(False)
                 from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                     despachar_no_jogo as _largar_a_tabela,
                 )
-                from hefesto_dualsense4unix.daemon.subsystems.mouse import soltar_o_cursor
+                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                    soltar_o_cursor,
+                    soltar_o_touchpad_do_desktop,
+                )
+
+                if self._cursor_do_desktop:
+                    soltar_o_touchpad_do_desktop(self)
 
                 _largar_a_tabela(self, state, frozenset(), no_jogo=False)
                 soltar_o_cursor(self)
@@ -4709,7 +4724,7 @@ class Daemon:
                 toque_no_computador = False
                 if not emu_active:
                     self._toque_do_computador = False
-                elif self._touchpad_reader is not None:
+                else:
                     with passos.isolado("foco_do_toque"):
                         toque_no_computador = self.seguir_o_foco_no_toque()
                 with passos.isolado("toque_no_desktop"):
@@ -4717,13 +4732,14 @@ class Daemon:
                         dispatch_touchpad_no_desktop(self)
                     else:
                         soltar_o_touchpad_do_desktop(self)
-            elif self._cursor_do_desktop is not None:
-                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                    soltar_o_touchpad_do_desktop,
-                )
-
+            else:
                 self._toque_do_computador = False
-                soltar_o_touchpad_do_desktop(self, destruir=True)
+                if self._cursor_do_desktop is not None:
+                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                        soltar_o_touchpad_do_desktop,
+                    )
+
+                    soltar_o_touchpad_do_desktop(self, destruir=True)
             if not gamepad_dispatched:
                 with passos.isolado("big_picture"):
                     emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
