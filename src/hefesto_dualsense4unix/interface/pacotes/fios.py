@@ -33,11 +33,7 @@ def soltar(nome: str, alvo: Callable[..., Any], *args: Any) -> threading.Thread:
 
 
 def vivos() -> list[threading.Thread]:
-    """Os fios soltos por :func:`soltar` que ainda correm.
-
-    A suíte pergunta isto ao fim de cada teste: fio da interface que passa da fronteira do teste
-    corre em C (libudev, `/sys`) enquanto o teste seguinte muda o ambiente do processo.
-    """
+    """Os fios registrados que ainda correm; a suíte os pergunta ao fim de cada teste."""
     return registro_dos_fios.vivos()
 
 
