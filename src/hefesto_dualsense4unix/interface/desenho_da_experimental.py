@@ -94,12 +94,22 @@ class Extensao(NamedTuple):
     abre_a_configuracao: bool = False
     exige_o_sim: bool = False
     recusa: tuple[str, str] = ("", "")
+    barrada: str = ""
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
             "parou": ("Caiu", "vermelho"), "recusada": ("Recusada", "vermelho"),
             "desligada": ("Desligada", "mudo")}
 DICA_DE_TENTAR = "Desligue e ligue para tentar de novo."
+ROTULO_DA_BARRADA = "Barrada"
+
+
+def dica_da_barrada(total: int, ultima: str, em: float) -> str:
+    """A dica da chave «Barrada»: quantos pedidos a porta recusou no último minuto e a frase
+    da última, com a hora."""
+    frase = ultima.strip().rstrip(".")
+    hora = time.strftime("%H:%M", time.localtime(em))
+    return f"{total} pedidos recusados no último minuto. O último, {hora}: {frase}."
 ROTULO_DO_SIM = "Aceitar e ligar"
 DICA_DO_SIM = "Lê o aviso e o que a extensão pede antes de ligar"
 GESTO_DO_SIM = "ver-o-sim-da-modificacao"
@@ -236,6 +246,8 @@ def _chave_html(ext: Extensao) -> str:
         classe, texto = f"nj-tog ligado {cor}", palavra
         dica = " ".join(x for x in (ext.porque, DICA_DE_TENTAR if cor == "vermelho" else "")
                         if x) or "Liga ou desliga"
+    elif ext.barrada:
+        classe, texto, dica = "nj-tog ligado aviso", ROTULO_DA_BARRADA, ext.barrada
     else:
         classe, texto, dica = "nj-tog ligado", "Ligada", "Liga ou desliga"
     marca = f'<span class="pino"></span><span class="txt">{texto}</span>'
