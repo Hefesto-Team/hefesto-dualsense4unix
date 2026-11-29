@@ -114,7 +114,8 @@ def test_o_broker_serve_so_o_no_do_aparelho_declarado(tmp_path: Path) -> None:
     identidade, não pelo número do ``event``. A permissão do nó não muda, e o fd que sai não é o
     do ``eventN``: é a ponta do socket que o broker alimenta.
 
-    D-2811-O-BROKER-RETRANSMITE-SO-AS-TECLAS-DECLARADAS.
+    Prova da D-2510-O-ACIONADOR-SE-LE-PELO-FD-DO-BROKER (a identidade e o nó; o fd cru foi
+    superado pela D-2811-O-BROKER-RETRANSMITE-SO-AS-TECLAS-DECLARADAS).
     """
     mesa = _Mesa(tmp_path)
     declarado = mesa.no("event3")

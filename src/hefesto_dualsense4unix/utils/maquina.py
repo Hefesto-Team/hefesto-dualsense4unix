@@ -719,14 +719,14 @@ class AparelhoRetransmitido:
 
     def _puxar(self) -> None:
         import errno
+        import select
         import struct
         from types import SimpleNamespace
 
         quadro = struct.Struct("llHHi")
-        try:
-            dado = self._sock.recv(quadro.size * 128)
-        except (BlockingIOError, InterruptedError):
+        if not select.select([self._sock], [], [], 0)[0]:
             return
+        dado = self._sock.recv(quadro.size * 128)
         if not dado:
             raise OSError(errno.ENODEV, "o broker encerrou o fluxo do aparelho", self.path)
         util = len(dado) - len(dado) % quadro.size
