@@ -2565,19 +2565,36 @@ class Piloto:
             self.cegueiras.append(
                 f"{self.pagina}: a camada da dica respondeu {resposta!r}")
 
+    _arranjo_sem_a_mesa = False
+    _leva_do_arranjo = 0
+
     def _entregar_o_arranjo(self) -> None:
-        """Entrega ao `mapa-das-portas` o gabinete de quem abriu a janela."""
+        """Entrega ao `mapa-das-portas` o gabinete de quem abriu a janela, com a mesa de agora; a
+        leitura que chega depois de uma mais nova não entra."""
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         pagina = self.pagina
+        mesa = list(getattr(self, "_mesa_de_agora", ()))
+        self._arranjo_sem_a_mesa = not mesa
+        self._leva_do_arranjo += 1
+        leva = self._leva_do_arranjo
 
         def ler() -> None:
-            mesa = list(getattr(self, "_mesa_de_agora", ()))
             dado, porque = arranjo_desta_maquina.lido_ou_porque(
                 lambda: arranjo_desta_maquina.para_a_pagina(os_controles=lambda: mesa))
-            GLib.idle_add(lambda: self._entregar(pagina, dado, porque=porque))
+            GLib.idle_add(lambda: leva == self._leva_do_arranjo
+                          and self._entregar(pagina, dado, porque=porque))
 
         pacotes.fios.soltar("arranjo-desta-maquina", ler)
+
+    def _a_mesa_chegou_ao_mapa(self) -> None:
+        """O mapa aberto antes da primeira mesa (a janela que nasce nele, como na volta do install)
+        recebe o arranjo de novo quando a mesa chega, para cada controle sair pela cor do plástico."""
+        from hefesto_dualsense4unix.interface import arranjo_desta_maquina
+
+        if (self._arranjo_sem_a_mesa and self._mesa_de_agora
+                and self.pagina == arranjo_desta_maquina.PAGINA):
+            self._entregar_o_arranjo()
 
     def _entregar(self, pagina: str, dado: Any, *, reexame: bool = False,
                   como: str = "", porque: str = "") -> bool:
@@ -2804,6 +2821,7 @@ class Piloto:
             return True
         t_ipc = (time.perf_counter() - t0) * 1000
         self._mesa_de_agora, self._ctx_de_agora = ctx.mesa, ctx
+        self._a_mesa_chegou_ao_mapa()
         pacotes.bater_os_coracoes(ctx, ponte)
         _pintar_a_atualizacao(self, ctx)
         self._navegar(st, ctx)
