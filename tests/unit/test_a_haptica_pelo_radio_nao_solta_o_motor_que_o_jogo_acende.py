@@ -151,7 +151,11 @@ def test_o_estado_da_haptica_recusa_se_nao_e_de_um_common() -> None:
 
 @pytest.mark.parametrize("uniq", JOGADORES)
 def test_a_ponte_de_cada_jogador_com_haptica_nao_diz_o_motor(uniq: str) -> None:
-    """A ponte de P1 a P4, lida no cano: o ``0x10`` da háptica sai sem o motor."""
+    """A ponte de P1 a P4, lida no cano: o ``0x10`` da háptica sai sem o motor.
+
+    Guarda, não mordida: a ponte de produção não recebe ``common`` e o seu ``0x10`` já era
+    neutro antes da cura; este caso passa com e sem a cura e prende o neutro de cada jogador.
+    """
     leitura, escrita = os.pipe()
     try:
         ponte = af.PonteDeSomPorRadio(
