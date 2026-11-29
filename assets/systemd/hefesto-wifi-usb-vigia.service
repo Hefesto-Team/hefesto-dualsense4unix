@@ -32,9 +32,12 @@ Nice=10
 ProtectHome=yes
 # A segunda cerca, para quem roda como root a cada minuto: o disco fica só leitura (o estado dos
 # tiques mora no RuntimeDirectory, que sobrevive entre um tique e outro) e o processo guarda só
-# a rede (`ping`, `ip`, `wpa_cli`) e o acesso aos nós do dongle.
+# a rede (`ping`, `ip`, `wpa_cli`) e o acesso aos nós do dongle. O /tmp fica o de todos, e
+# gravável: o `wpa_cli` abre o socket dele em /tmp/wpa_ctrl_* e o wpa_supplicant responde por esse
+# caminho no /tmp do sistema, então um /tmp privado (PrivateTmp) deixa toda pergunta sem resposta
+# e o vigia acha que o dongle não tem rede.
 NoNewPrivileges=yes
-PrivateTmp=yes
+ReadWritePaths=/tmp
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
