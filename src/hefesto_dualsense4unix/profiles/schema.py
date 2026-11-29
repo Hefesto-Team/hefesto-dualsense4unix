@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 import os
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal, NamedTuple
 
@@ -1592,48 +1592,77 @@ def jogador_da_chave(chave: str) -> int | None:
     return None
 
 
-def perfil_para_compartilhar(dados: Mapping[str, Any]) -> dict[str, Any]:
+def perfil_para_compartilhar(
+    dados: Mapping[str, Any], jogadores: Mapping[str, int] | None = None
+) -> dict[str, Any]:
     """Os dados de um perfil como vão a outra pessoa: sem o endereço dos controles.
 
     O dono único da limpeza (o Exportar «para compartilhar» do rodapé). Saem o «Meu comando», a
     `ponte` e os carimbos de data, que são desta máquina. A seção `controllers`, chaveada pelo
-    endereço de cada controle, perde o endereço: a i-ésima seção do arquivo (até a quarta) passa à
-    chave do jogador i (:func:`chave_do_jogador`), e o resto sai. Não toca em `dados`.
+    endereço de cada controle, perde o endereço: a de um controle com número de jogador conhecido
+    em `jogadores` (endereço em 12 hex minúsculos → número) passa à chave desse jogador
+    (:func:`chave_do_jogador`); as outras ocupam, na ordem do arquivo, os jogadores de 1 a 4 que
+    sobraram, e o resto sai. Não toca em `dados`.
     """
     import copy
+
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     saida = {k: copy.deepcopy(v) for k, v in dados.items()
              if k not in CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO and k != "controllers"}
     controles = dados.get("controllers")
-    if isinstance(controles, Mapping) and controles:
-        saida["controllers"] = {
-            chave_do_jogador(n): copy.deepcopy(secao)
-            for n, secao in enumerate(list(controles.values())[:4], start=1)}
+    if not isinstance(controles, Mapping) or not controles:
+        return saida
+    numeros = jogadores or {}
+    por_jogador: dict[int, Any] = {}
+    sem_numero: list[Any] = []
+    for chave, secao in controles.items():
+        mac = norm_mac(str(chave)) or ""
+        n = numeros.get(mac) or jogador_da_chave(mac)
+        if n is not None and 1 <= n <= 4 and n not in por_jogador:
+            por_jogador[n] = secao
+        else:
+            sem_numero.append(secao)
+    livres = [n for n in (1, 2, 3, 4) if n not in por_jogador]
+    for n, secao in zip(livres, sem_numero, strict=False):
+        por_jogador[n] = secao
+    saida["controllers"] = {chave_do_jogador(n): copy.deepcopy(por_jogador[n])
+                            for n in sorted(por_jogador)}
     return saida
 
 
 def controles_de_fora_nos_daqui(
-    controles: Mapping[str, Any], daqui: Sequence[str]
+    controles: Mapping[str, Any],
+    daqui: Sequence[str],
+    jogadores: Mapping[str, int] | None = None,
+    conhecidos: Collection[str] = (),
 ) -> tuple[dict[str, Any], int, int]:
     """As seções por controle de um arquivo de fora, levadas aos controles desta máquina.
 
-    `daqui` são os endereços (12 hex, minúsculos) dos controles ligados, na ordem do jogador. A
-    seção de um controle que esta máquina conhece fica; a da chave do jogador N vai ao controle do
-    jogador N; a de endereço que não conhecemos vai ao primeiro controle daqui ainda sem seção. O
-    que não achou controle sai. Devolve `(seções, quantas foram, quantas saíram)`.
+    `daqui` são os endereços (12 hex, minúsculos) dos controles ligados, na ordem do jogador;
+    `jogadores` dá o número de jogador de cada um deles, quando se sabe (sem número, vale a
+    posição em `daqui`); `conhecidos` são os endereços de controles que esta máquina já viu e que
+    não estão ligados agora. A seção de um controle ligado ou conhecido fica onde está; a da chave
+    do jogador N vai ao controle daqui do jogador N; a de endereço que não conhecemos, e a do
+    jogador que não está aqui, vão ao primeiro controle daqui ainda sem seção. O que não achou
+    controle sai. Devolve `(seções, quantas foram, quantas saíram)`.
     """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
-    conhecidos = set(daqui)
-    levadas: dict[str, Any] = {}
+    numeros = jogadores or {}
+    numero_de = {mac: numeros.get(mac) or i for i, mac in enumerate(daqui, start=1)}
+    ficam = set(daqui) | set(conhecidos)
+    secoes = [(norm_mac(str(chave)) or "", secao) for chave, secao in controles.items()]
+    levadas = {mac: secao for mac, secao in secoes
+               if jogador_da_chave(mac) is None and mac in ficam}
     sobra: list[Any] = []
-    for chave, secao in controles.items():
-        mac = norm_mac(str(chave)) or ""
+    for mac, secao in secoes:
         jogador = jogador_da_chave(mac)
-        if mac in conhecidos and mac not in levadas:
-            levadas[mac] = secao
-        elif jogador is not None and jogador <= len(daqui) and daqui[jogador - 1] not in levadas:
-            levadas[daqui[jogador - 1]] = secao
+        if jogador is None and mac in levadas:
+            continue
+        alvo = next((m for m in daqui if numero_de[m] == jogador and m not in levadas), None)
+        if jogador is not None and alvo is not None:
+            levadas[alvo] = secao
         else:
             sobra.append(secao)
     livres = [mac for mac in daqui if mac not in levadas]
