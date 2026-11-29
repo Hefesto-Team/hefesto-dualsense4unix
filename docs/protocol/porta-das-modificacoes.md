@@ -227,9 +227,13 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   controle, `{uniq, jogador, intensidade: [esquerdo, direito], t}`, cada lado de 0 a 1 (o RMS dos canais 3 e 4;
   senoide de fundo de escala vale 1), em passos de 0,02, de 20 em 20 ms, no máximo 50 por segundo por controle e
   só quando o nível muda. Enquanto não for zero o evento se repete a cada 250 ms. Sem som por meio segundo, com
-  a fonte seca ou com o jogo fechado, o zero sai. No cabo e no Bluetooth é o que o controle recebe: depois do
-  ganho da háptica dele, e zero quando a vibração não vai a ele. Não há segundo gravador: o envelope lê o PCM
-  que a ponte do rádio e o ouvido da placa já leem;
+  a fonte seca ou com o jogo fechado, o zero sai. No cabo e no Bluetooth é só o que o jogo mandou: o nó em que
+  o jogo toca é o mesmo em que o Hefesto toca a própria mistura (o rumble convertido, os lados dos gatilhos, o
+  Som no corpo e o toque das extensões), e o envelope desconta, por motor e em potência, o que o Hefesto
+  escreveu nos últimos 300 ms; o que o Hefesto e as extensões tocam sozinhos publica zero, e só o que passa de
+  um quarto da potência própria conta como jogo. O resto segue: depois do ganho da háptica dele, e zero quando
+  a vibração não vai a ele. Não há segundo gravador: o envelope lê o PCM que a ponte do rádio e o ouvido da
+  placa já leem;
 - `jogo.acessorio` (`ler:jogo.acessorio`) entrega `nome: "jogo.acessorio"`: o que o jogo pede a um acessório,
   passado por outra extensão, `{funcoes: {<função>: 0 a 1}, origem, t}`. O nome de cada função é das extensões que
   conversam (minúsculas, algarismos e `_`, até 32 letras, começando por letra; até 16 por extensão); o Hefesto não
