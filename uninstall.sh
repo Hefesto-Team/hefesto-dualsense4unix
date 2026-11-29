@@ -751,6 +751,13 @@ if sudo -n true 2>/dev/null; then
         log "removendo a regra do atualizador (/etc/sudoers.d/49-hefesto-atualizador)"
         sudo rm -f /etc/sudoers.d/49-hefesto-atualizador /etc/sudoers.d/.49-hefesto-atualizador.novo 2>/dev/null || true
     fi
+    if [[ -x /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz ]]; then
+        _padrao_guardado="$(sudo head -n 1 /var/lib/hefesto-dualsense4unix/atualizador/padrao-do-carregador 2>/dev/null || true)"
+        if ! sudo /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz kernel-padrao >/dev/null 2>&1; then
+            log "  o padrão do carregador ficou trocado pelo «Voltar» do kernel: sudo bootctl set-default ${_padrao_guardado:-<a entrada de antes>}"
+        fi
+    fi
+    sudo rm -f /var/lib/hefesto-dualsense4unix/kernel-padrao-trocado 2>/dev/null || true
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz 2>/dev/null || true
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/sufixos-da-casa 2>/dev/null || true
     sudo rm -rf /var/cache/hefesto-dualsense4unix/mangohud 2>/dev/null || true

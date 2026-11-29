@@ -48,6 +48,7 @@ from hefesto_dualsense4unix.app.actions.atualizador import (
 from hefesto_dualsense4unix.utils import repo_files
 
 AJUDANTE = Path("/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz")
+MARCA_DO_PADRAO_TROCADO = Path("/var/lib/hefesto-dualsense4unix/kernel-padrao-trocado")
 RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parents[4]
 
 
@@ -533,6 +534,28 @@ def _instalar_o_kernel(passo: Passo, _dados_: dict[str, Any]) -> dict[str, Any]:
 
 def _voltar_o_kernel(_anterior: dict[str, Any]) -> None:
     _raiz("kernel-anterior")
+
+
+def _anterior_do_kernel() -> dict[str, Any] | None:
+    """A anterior do kernel que a fila guardou, se o carregador deixa voltar: sem ``bootctl`` o
+    ajudante recusa a volta, e a peça não a oferece."""
+    if shutil.which("bootctl") is None:
+        return None
+    from hefesto_dualsense4unix.app.actions.atualizador import ler_as_anteriores
+
+    anterior = ler_as_anteriores().get("kernel")
+    return anterior if isinstance(anterior, dict) else None
+
+
+def kernel_do_padrao_trocado() -> str:
+    """O kernel pelo qual o computador inicia enquanto o «Voltar» tem o padrão do carregador
+    trocado; vazio com o padrão de fábrica. A marca é do ajudante, que a apaga ao devolver o
+    padrão."""
+    with contextlib.suppress(OSError):
+        linhas = MARCA_DO_PADRAO_TROCADO.read_text(encoding="utf-8").splitlines()
+        if linhas and re.fullmatch(r"[A-Za-z0-9._+-]+", linhas[0]):
+            return linhas[0]
+    return ""
 
 
 def _proton() -> Any:
@@ -1796,7 +1819,7 @@ def registro() -> list[Peca]:
 
     ``reinicia_o_servico``: o padrão é verdadeiro, e só a peça cuja medida provou que o serviço
     não a lê enquanto vive declara falso, com a prova aqui. ``umu`` é falso: o ``_aplicar_o_umu``
-    só aponta o elo ``atual`` e apaga pasta e pacote velhos (``pecas_do_atualizador.py:870``), e o
+    só aponta o elo ``atual`` e apaga pasta e pacote velhos (``pecas_do_atualizador.py:894``), e o
     serviço só conhece ``umu-run`` como nome de processo (``identidade_do_jogo.py:56``) e como
     texto de atalho no censo (``censo_dos_lancadores.py:2092``); quem executa o ``umu-run`` é o
     lançador, na hora do jogo, e nada do pacote ``daemon`` o importa ou o abre ao subir. As
@@ -1825,7 +1848,8 @@ def registro() -> list[Peca]:
         Peca("kernel", "Kernel", "O kernel do sistema", "No próximo início",
              versoes_do_kernel, _do_apt("kernel", "baixar"), _instalar_o_kernel,
              _aplicar_o_kernel, _voltar_o_kernel,
-             reinstalacao=_reinstalacao_do_apt("kernel", _refazer_o_dkms)),
+             reinstalacao=_reinstalacao_do_apt("kernel", _refazer_o_dkms),
+             anterior=_anterior_do_kernel),
         Peca("dkms", "Módulos do kernel", "Os módulos do Hefesto", "Os kernels instalados",
              versoes_do_dkms, None, _refazer_o_dkms, None,
              reinstalacao=Reinstalacao(None, _do_ajudante("dkms-reinstalar"))),
