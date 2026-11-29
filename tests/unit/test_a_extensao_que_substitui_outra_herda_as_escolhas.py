@@ -18,7 +18,9 @@ MORDIDAS (22/10/2026, executadas sobre a cura e devolvidas):
   ``test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras``;
 - a nova que passa por cima do que já tem (``lexists`` tirado) reprova
   ``test_o_arquivo_que_a_nova_ja_tem_vale_mais_que_o_da_antiga``;
-- o desfazer da falha arrancado reprova ``test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca``;
+- o desfazer da falha arrancado reprova ``test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca``,
+  e também a passagem feita depois de trocar o código (a antiga ficava desligada e o código da
+  nova ficava sem a linha no registro);
 - o validador de ``leva_dados`` desligado reprova ``test_a_regua_recusa_o_que_nao_e_nome_de_dados``.
 """
 from __future__ import annotations
@@ -321,6 +323,8 @@ def test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca(
     assert (lg.codigo / ANTIGA).is_dir()
     assert ANTIGA in instalador.ler_registro(lg.registro)
     assert NOVA not in instalador.ler_registro(lg.registro)
+    assert instalador.ler_registro(lg.registro)[ANTIGA].ligada, "a antiga volta a seguir ligada"
+    assert not (lg.codigo / NOVA).exists(), "o código da nova não fica sem a linha no registro"
 
 
 def test_o_arquivo_grande_demais_nao_passa_calado(
