@@ -7,6 +7,12 @@ tinha se espalhado pelo layout nas levas anteriores; ele sai, trocado por
 termos simples para o usuário comum, e «feature» fica. A palavra que nomeava
 a ferramenta saiu em 15/09/2026, por ordem de produto.
 
+**O que está em negrito ou itálico na coluna «na tela» das seções 2 e 3 é o que as páginas
+publicadas escrevem, letra por letra**; o que é descrição, nome de casa ou nome que o manifesto
+de uma extensão traz fica sem destaque. A régua é
+`tests/unit/test_os_textos_de_quem_contribui_batem_com_o_produto.py`. A seção 1 ainda não é
+conferida pela régua.
+
 **Uma palavra, um significado, e dois registros:** o que a TELA diz (para quem usa
 e para qualquer usuária) e o que a CASA diz (código, sprints, commits). Quando
 os dois divergem, a coluna da tela manda no texto de tela, e a da casa manda no
@@ -37,25 +43,27 @@ se acrescenta aqui antes de entrar na tela.
 | na tela | na casa | o que é |
 | --- | --- | --- |
 | **Status: Ligado / Desligado** | `gamepad_emulation.enabled` | o Hefesto no meio, ou fora |
-| **Modo**: *Jogar pelo Hefesto* · *Conexão Nativa (Sony)* · *Controlar o PC* · *Não mexer no modo* | `mode_kind`, `native_mode`, `mouse_emulation` | como o controle chega ao jogo. Os quatro rótulos são do usuário (06/08) |
-| **O controle é visto como**: *DualSense* · *Xbox 360* · *Nintendo Pro* | `flavor`, `mascara` | como o JOGO vê o controle. **A máscara não custa feature** (10-Q6): o Hefesto constrói o mecanismo, não descreve a limitação |
+| **Modo**: *Sony DualSense* · *Xbox* · *Nintendo Pro* · *Steam Input* · *Navegação* · *Nativo* | `par_do_modo`, `modo_do_par`, `escolher_o_modo_unico`, `mode`, `gamepad_flavor` | como o controle chega ao jogo, **um só para todos os controles**, no cabo e no rádio, de P1 a P4 (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES). O modo é o par (caminho, máscara): os três primeiros são de gamepad e mudam o desenho dos botões que o jogo mostra; o Nativo e o Steam Input não passam pelo controle virtual; a Navegação vira mouse e teclado. «Máscara» é só nome de casa: a tela não a mostra, e não há modo por controle |
+| **Modo automático** | `modo-dos-controles`, `leds.modo`, `triggers.modo` | o jogo decide, e o estilo do perfil ajusta: o toque e o som na Jogar, a força na Vibração, a barra na Iluminação, o gatilho nos Gatilhos (D-0810-O-MODO-AUTOMATICO-E-O-PERSONALIZADO) |
+| Modo imersão | extensão `imersao`, `hefesto-mod-imersao` | a extensão que já vem instalada: o jogo chega ao controle como no console, e o ajuste de cada jogo lê a cena e responde com vibração, gatilhos e luz (D-IMERSAO-ID). O nome vem do manifesto da extensão |
+| **Experimental** | `07-lancadores.html`, `mods/` | a aba das extensões e dos lançadores de jogo |
 | **perfil** · **Freestyle** (o padrão, o de fora do jogo) | `Profile`, `freestyle.json`, `active_profile` | o arquivo com o que o usuário tocou; **clicar já aplica e já grava** (D1/D2), e cinco coisas ficam globais (D3) |
 | **Estilo de Jogo** | `estilos_de_jogo/` (receitas), motor a construir | gatilho + vibração + luz prontos para um tipo de jogo. **Não é perfil**: ação, aventura, corrida saem da lista de perfis (06/09) |
-| **Funciona em** (o ambiente do perfil) | `match`, `simple_match`, `steam_app_<id>` | quando o perfil entra sozinho: um jogo, uma janela, todos |
-| **atalho de inicialização** | `hefesto-launch`, o wrapper, `LaunchOptions` | a linha que faz o jogo enxergar o controle pelo Hefesto; **reposta de carona** ao Salvar/Aplicar |
+| **Nome do jogo** · **Quando** (o editor da aba Perfis) | `match`, `simple_match`, `steam_app_<id>` | quando o perfil entra sozinho: um jogo, uma janela, todos |
+| atalho de inicialização | `hefesto-launch`, o wrapper, `LaunchOptions` | a linha que faz o jogo enxergar o controle pelo Hefesto; **reposta de carona** ao Salvar/Aplicar |
 | **Steam Input** | `steam_input`, allowlist | o que a Steam põe entre o controle e o jogo; o Hefesto desliga e marca "este jogo não funciona" |
 
 ## 3. O que a tela responde
 
 | na tela | na casa | regra |
 | --- | --- | --- |
-| **piscada verde** (~1,5 s no campo) | `hef-deu-certo`, `MS_DA_PISCADA` | "deu certo" sem palavra nova (03-Q4) |
-| **recado** no cartão, **laranja 30 s** | `recusa`, `RuntimeError` do gesto | o aparelho NÃO recebeu; a frase é do dono do assunto |
-| **recado** no cartão, **verde 6 s** | `sucesso` com `recado` | deu certo E há notícia (as duas metades: *o aparelho recebeu · o perfil não guardou*) |
-| **coluna Atenção** (até 3, `+N`) | `AVISOS_DA_TELA`, `ORDEM_DA_GRAVIDADE` | só o que pede ação; boa notícia não é Atenção |
+| piscada verde (~1,5 s no campo) | `hef-deu-certo`, `MS_DA_PISCADA` | "deu certo" sem palavra nova (03-Q4) |
+| **recado** no cartão, laranja 30 s | `recusa`, `RuntimeError` do gesto | o aparelho NÃO recebeu; a frase é do dono do assunto |
+| **recado** no cartão, verde 6 s | `sucesso` com `recado` | deu certo E há notícia (as duas metades: *o aparelho recebeu · o perfil não guardou*) |
+| **AVISO** (o item da lista do exame, na aba Sistema) | `AVISOS_DA_TELA`, `ORDEM_DA_GRAVIDADE` | só o que pede ação; boa notícia não é aviso. A coluna Atenção saiu da Jogar em 07/09/2026 |
 | **apagado** (botão cinza que ainda responde) | `.apagado`, `razoes_do_cinza` | "não dá para mexer agora", com a razão no `?`; nunca "está desligado" |
 | **?** (a dica) | `title`, `data-hef-atributo="title"` | a explicação mora aqui; a tela não explica em linha |
-| **dizer as duas metades** | `AS-DUAS-ABAS-FALAM-01` | quando meio ato deu certo, a frase diz o que deu e o que não deu |
+| dizer as duas metades | `AS-DUAS-ABAS-FALAM-01` | quando meio ato deu certo, a frase diz o que deu e o que não deu |
 | **chip** (a pílula de fundo cheio no rótulo) | `.selo-ativo`, `.rot .canal`, `.rot .selo-som` da `aba02` | um fato de UMA palavra que se lê de relance; a geometria é UMA declaração para os três, nunca cópia |
 | **ATIVO** · **DESLIGADO** · **MUDO** (a pílula do alto-falante) | `mesa_viva.selo_do_alto_falante`, o mudo que o `♪` lê, e o volume | DESLIGADO só quando a pílula calou o `♪`; MUDO, no mesmo cinza e com o alto-falante cortado, quando o volume está em 0 (D-2811-A-PILULA-DIZ-MUDO-NO-VOLUME-ZERO; a rota não muda a pílula, D-2409-A-PILULA-FALA-DO-CANAL); canal parado é ATIVO, no cabo e no rádio. O sono do canal (`audio_saida.CANAL_ACORDADO` / `CANAL_DORMINDO`) é palavra da CASA e não vai à tela — ordem de produto, 23/09/2026 (O-ALTO-FALANTE-DIZ-ATIVO-01) |
 
@@ -88,10 +96,10 @@ e por isso ficam de fora da conta.
 | **campo** · **gesto** · **alvo** | `data-campo` (onde o piloto escreve), `data-gesto` (o que o clique chama), `data-hef-alvo` (como escreve: texto, classe, atributo, marcado…) |
 | **dono** | o único lugar que sabe um fato ou uma frase; a tela LÊ do dono, nunca redigita |
 | **motor** | `app/actions/*`, `daemon/` e os donos em `interface/` (`janela`, `cartao_do_controle`, `logica_do_mapa`): o que a tela lê e chama. A janela GTK saiu inteira em 02/10/2026 |
-| **portão** · **régua** · **mordida** | `scripts/portoes.sh` (43); um teste; arrancar a cura e ver a régua reprovar |
+| **portão** · **régua** · **mordida** | `scripts/portoes.sh` (a lista é a do `--listar`, nunca um número escrito); um teste; arrancar a cura e ver a régua reprovar |
 | **lápide** · **nota datada** · **fato substituído** | decisão medida que caducou ganha data; número errado é trocado em todos os lugares |
 | **estado** de uma sprint | `aberta` (vale e se despacha) · `feita` (entrou, com prova) · `absorvida` (o que falta vive em outro lugar) · `caducou` (a premissa morreu). Está no frontmatter; `check_colisao_de_sprints.py --abertas` é a lista viva |
-| **sprint** · **onda** · **leva** · **costura** | uma posse de arquivos com passos e mordidas; sprints paralelas por posse; a leva é o dia; costurar é integrar em `onda/atual` |
+| **sprint** · **onda** · **leva** · **costura** | uma posse de arquivos com passos e mordidas; sprints paralelas por posse; a leva é o dia; costurar é integrar na árvore de integração da leva (`integra/<leva>`) |
 | **a tela do usuário** | uma só. Toda janela de teste nasce `--oculta` ou no workspace `OS` |
 
 ## 5. Como este arquivo se mantém

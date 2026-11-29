@@ -104,7 +104,7 @@ alavanca errada e a abrir bug no lugar errado.
    (`power/control=on`, `autosuspend_delay_ms=-1`) — ver ADR-013 e `USB-POWER-01`.
 
 2. **Dropout `-71` (`EPROTO`) do controlador xHCI.** Em plataformas AMD Ryzen
-   (família Matisse/Zen 2 observada na máquina da mantenedora), o *controlador
+   (família Matisse/Zen 2, observada numa plataforma Ryzen Matisse), o *controlador
    inteiro* entra em estado de baixa energia governado pelo **Power Supply Idle
    Control** (AGESA/BIOS). O kernel registra `error -71` / `device descriptor
    read/64, error -71` e derruba **todos** os devices daquele barramento (já se
@@ -116,8 +116,8 @@ mapeou a topologia: dois controladores xHCI (`02:00.0` chipset, `0c:00.3`
 Matisse/CPU), com DualSense e dongle BT no Matisse e teclado/mouse no chipset.
 
 Adicionalmente, o `usbcore.autosuspend=-1` global e as `99-usb-*.rules` na
-máquina **não** são do Hefesto — pertencem ao toolchain pessoal da mantenedora
-(ritual Aurora self-heal), dono do kernel cmdline e do power USB global. Atribuir
+máquina **não** são do Hefesto — são os ajustes globais de energia do USB, do sistema de
+quem usa, dono do kernel cmdline e do power USB global. Atribuir
 isso ao Hefesto, ou o Hefesto passar a mexer nisso, viola a separação de donos.
 
 ## Decisão
@@ -146,7 +146,7 @@ além disso:
 `-71` → BIOS do usuário + recomendação de porta/BT. Sem mascarar sintoma com a
 alavanca errada.
 
-(+) Respeita a fronteira com o toolchain Aurora (kernel cmdline / power USB
+(+) Respeita a fronteira com os ajustes do sistema de quem usa (kernel cmdline / power USB
 global) — o Hefesto lê o cabeçalho de origem antes de atribuir, e não invade.
 
 (+) O usuário ganha diagnóstico acionável para o `-71` sem que o Hefesto assuma
