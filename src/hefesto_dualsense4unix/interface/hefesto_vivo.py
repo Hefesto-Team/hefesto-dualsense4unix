@@ -6,12 +6,16 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import Any
 
 import argparse
+import atexit
 import contextlib
 import dataclasses
 import json
 import os
 import pathlib
+import shutil
+import stat
 import sys
+import tempfile
 import threading
 import time
 
@@ -3801,6 +3805,58 @@ def _o_processo_da_janela() -> Iterator[None]:
             loader.desligar_a_leitura_pela_assinatura()
 
 
+RAIZ_DE_MENTIRA_LOG = "HEFESTO_RAIZ_DE_MENTIRA_LOG"
+AJUDANTE_DO_ATUALIZADOR = "HEFESTO_AJUDANTE"
+
+_SUDO_DE_MENTIRA = """#!/bin/sh
+echo "sudo $*" >> "$HEFESTO_RAIZ_DE_MENTIRA_LOG"
+echo "sudo: a password is required" >&2
+exit 1
+"""
+
+_AJUDANTE_DE_MENTIRA = """#!/bin/sh
+echo "atualizador-raiz $*" >> "$HEFESTO_RAIZ_DE_MENTIRA_LOG"
+exit 1
+"""
+
+
+def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str | None] = shutil.which
+                               ) -> pathlib.Path:
+    """O piloto nunca alcança o root de quem roda: o `sudo` e o ajudante do install respondem por dublê.
+
+    Cria numa pasta própria um `sudo` que recusa (`rc 1`, a frase do sudo sem senha) e um ajudante que
+    recusa, põe a pasta na frente do `PATH` e aponta o atualizador para o ajudante da pasta
+    (`HEFESTO_AJUDANTE`): a foto não muda com o install da máquina e nenhuma consulta de root sai.
+    Cada chamada recusada vai ao arquivo de `HEFESTO_RAIZ_DE_MENTIRA_LOG`. Sai com `GUARDA:` se, depois
+    de declarado, o `sudo` que o `PATH` acha não for o de mentira.
+    """
+    ambiente = os.environ if ambiente is None else ambiente
+    pasta = pathlib.Path(tempfile.mkdtemp(prefix="hv-raiz-")).resolve()
+    ambiente[RAIZ_DE_MENTIRA_LOG] = str(pasta / "chamadas.log")
+    for nome, texto in (("sudo", _SUDO_DE_MENTIRA), ("atualizador-raiz", _AJUDANTE_DE_MENTIRA)):
+        arquivo = pasta / nome
+        arquivo.write_text(texto, encoding="utf-8")
+        arquivo.chmod(arquivo.stat().st_mode | stat.S_IXUSR)
+    ambiente["PATH"] = f"{pasta}{os.pathsep}{ambiente.get('PATH', '')}"
+    ambiente[AJUDANTE_DO_ATUALIZADOR] = str(pasta / "atualizador-raiz")
+    achado = achar("sudo")
+    if achado is None or pathlib.Path(achado).resolve() != pasta / "sudo":
+        shutil.rmtree(pasta, ignore_errors=True)
+        raise SystemExit(f"GUARDA: o sudo é {achado}, não o de mentira: o piloto não sobe com o root de quem roda ao alcance")
+    return pasta
+
+
+def _relatar_a_raiz_recusada(pasta: pathlib.Path) -> None:
+    """Ao fim do processo: diz quantas consultas de root o produto fez e some com a pasta."""
+    try:
+        chamadas = (pasta / "chamadas.log").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        chamadas = []
+    if chamadas:
+        print(f"[raiz de mentira] {len(chamadas)} chamada(s) recusada(s): " + "; ".join(chamadas[:6]), file=sys.stderr)
+    shutil.rmtree(pasta, ignore_errors=True)
+
+
 def _recusar_a_tela_que_nao_foi_desviada(desviada: str | None) -> None:
     """Sai se a tela que o GTK abriu não é o Xvfb do desvio.
 
@@ -3918,6 +3974,8 @@ def main() -> None:
     from hefesto_dualsense4unix.integrations import ondas_de_som
 
     ondas_de_som.ligar(not args.sem_ondas)
+
+    atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
 
     piloto = Piloto(args)
 

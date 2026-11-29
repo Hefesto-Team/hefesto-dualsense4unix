@@ -47,7 +47,8 @@ from hefesto_dualsense4unix.app.actions.atualizador import (
 )
 from hefesto_dualsense4unix.utils import repo_files
 
-AJUDANTE = Path("/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz")
+AJUDANTE_DO_INSTALL = Path("/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz")
+AJUDANTE = Path(os.environ.get("HEFESTO_AJUDANTE") or AJUDANTE_DO_INSTALL)
 MARCA_DO_PADRAO_TROCADO = Path("/var/lib/hefesto-dualsense4unix/kernel-padrao-trocado")
 RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parents[4]
 
@@ -1820,7 +1821,7 @@ def registro() -> list[Peca]:
 
     ``reinicia_o_servico``: o padrão é verdadeiro, e só a peça cuja medida provou que o serviço
     não a lê enquanto vive declara falso, com a prova aqui. ``umu`` é falso: o ``_aplicar_o_umu``
-    só aponta o elo ``atual`` e apaga pasta e pacote velhos (``pecas_do_atualizador.py:895``), e o
+    só aponta o elo ``atual`` e apaga pasta e pacote velhos (``pecas_do_atualizador.py:896``), e o
     serviço só conhece ``umu-run`` como nome de processo (``identidade_do_jogo.py:56``) e como
     texto de atalho no censo (``censo_dos_lancadores.py:2092``); quem executa o ``umu-run`` é o
     lançador, na hora do jogo, e nada do pacote ``daemon`` o importa ou o abre ao subir. As
