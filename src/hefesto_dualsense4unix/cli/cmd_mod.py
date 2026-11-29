@@ -6,8 +6,9 @@ Nenhum comando daqui fala com o serviço pelo IPC: todos escrevem o registro
 from __future__ import annotations
 
 import shutil
+import time
 import unicodedata
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import typer
 from rich.console import Console
@@ -30,6 +31,81 @@ _ORIGENS = {
     "comunidade": "[yellow]comunidade[/yellow]",
     "local": "[cyan]local[/cyan]",
 }
+
+
+class Situacao(NamedTuple):
+    """Como está uma extensão, dita igual no ``mod listar`` e no ``doctor``: ``tag`` é a do doctor
+    (``[ OK ]``, ``[INFO]`` ou ``[WARN]``) e ``recusas`` a linha da conta da porta, ou vazio."""
+
+    tag: str
+    frase: str
+    recusas: str = ""
+
+
+FALA_DO_CODIGO_DA_PORTA = {
+    -32010: "sem a permissão", -32011: "o jogo escreve no canal", -32013: "não chegou ao aparelho",
+    -32014: "teto de efeitos cheio", -32015: "sem vaga pelo rádio",
+}
+
+
+def _a_conta_da_porta(vivo: dict[str, Any], agora: float) -> str:
+    """A conta que o serviço grava na linha da extensão (``mods.porta.recusas_da_linha``, o dono
+    da conta): quantos pedidos a porta recusou no último minuto, por motivo, e o último."""
+    from hefesto_dualsense4unix.mods.porta import recusas_da_linha
+
+    conta = recusas_da_linha(vivo.get("recusas"), agora)
+    if conta is None:
+        return ""
+    motivos = ", ".join(f"{FALA_DO_CODIGO_DA_PORTA.get(c, f'código {c}')} {n}"
+                        for c, n in sorted(conta.por_motivo.items()) if n)
+    ultima = conta.ultima.strip().rstrip(".")
+    return (f"a porta recusou {conta.total} pedidos no último minuto"
+            + (f" ({motivos})" if motivos else "") + (f"; o último: {ultima}" if ultima else ""))
+
+
+def situacao_da_extensao(entrada: Any, vivo: dict[str, Any], manifesto: Any, *,
+                         lugares: Any, agora: float) -> Situacao:
+    """O estado de uma extensão em uma frase: ligada e viva, ligada mas parada, desligada por
+    gesto (e quando) ou à espera do «sim». O ``mod listar`` e o ``doctor`` leem daqui."""
+    from hefesto_dualsense4unix.mods.instalador import (
+        aceitos_de,
+        aviso_por_ver,
+        quando_foi_o_gesto,
+    )
+    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim, permissoes_novas
+
+    estado = str(vivo.get("estado") or "")
+    porque = " ".join(x for x in (str(vivo.get("motivo") or "").strip(),
+                                  str(vivo.get("ultima_linha") or "").strip()) if x)
+    sufixo = f": {porque}" if porque else ""
+    if not entrada.ligada:
+        if entrada.motivo_do_preparo:
+            return Situacao("[WARN]", f"desligada, o preparo falhou: {entrada.motivo_do_preparo}")
+        pede_o_sim = entrada.espera_o_sim or (manifesto is not None and bool(
+            aviso_por_ver(entrada, manifesto)
+            or permissoes_novas(aceitos_de(entrada), list(pedidos_do_sim(manifesto)))))
+        if pede_o_sim:
+            return Situacao("[INFO]", "desligada, espera o sim (a chave diz «Aceitar e ligar»)")
+        quando = quando_foi_o_gesto(entrada.id, "desligar", lugares=lugares)
+        if quando:
+            return Situacao("[INFO]", f"desligada por gesto em {quando}")
+        return Situacao("[INFO]", "desligada, instalada e ainda não ligada"
+                        if not entrada.ligada_em else "desligada")
+    conta = _a_conta_da_porta(vivo, agora)
+    por_estado = {
+        "rodando": Situacao("[ OK ]", "ligada e viva", conta),
+        "declarativa": Situacao("[ OK ]", "ligada (sem processo: o que declara já vale)", conta),
+        "ligando": Situacao(
+            "[INFO]", f"ligada, o serviço está abrindo o processo{sufixo}", conta),
+        "atualizando": Situacao("[INFO]", "ligada, atualizando", conta),
+        "voltando": Situacao(
+            "[WARN]", f"ligada, o processo caiu e o serviço o reabre{sufixo}", conta),
+        "parou": Situacao("[WARN]", f"ligada, mas o processo parou{sufixo}", conta),
+        "recusada": Situacao("[WARN]", f"ligada, mas o serviço a recusou{sufixo}", conta),
+        "desligada": Situacao("[INFO]", "ligada no registro; o serviço ainda não a subiu", conta),
+    }
+    return por_estado.get(estado) or Situacao(
+        "[INFO]", "ligada; o serviço não diz como a extensão está (parado?)", conta)
 
 
 def _t(texto: object) -> str:
@@ -202,9 +278,22 @@ def cmd_listar() -> None:
         motivo = str(vivo.get("motivo") or "")
         if vivo.get("ultima_linha"):
             motivo = f"{motivo} {vivo['ultima_linha']}".strip()
+        if not entrada.ligada and not motivo:
+            motivo = situacao_da_extensao(
+                entrada, vivo, _o_manifesto_ou_nada(lugares, mod_id), lugares=lugares,
+                agora=time.time()).frase
         tabela.add_row(_t(mod_id), _t(entrada.versao), _ORIGENS[entrada.origem], _t(agora),
                        _t(motivo))
     console.print(tabela)
+
+
+def _o_manifesto_ou_nada(lugares: Any, mod_id: str) -> Any:
+    from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
+
+    try:
+        return ler_manifesto(lugares.codigo / mod_id, exigir_api=False)
+    except (ManifestoRecusadoError, OSError):
+        return None
 
 
 def _dizer_a_rede(manifesto: Any) -> None:

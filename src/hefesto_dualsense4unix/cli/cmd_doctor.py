@@ -499,7 +499,7 @@ async def _daemon_checks() -> list[tuple[str, str]]:
             if linha_do_nascimento is not None:
                 rows.append(linha_do_nascimento)
             rows.extend(
-                _linhas_do_corpo(estado.get("counters") if isinstance(estado, dict) else None)
+                _linhas_do_corpo(contadores) + _linhas_da_fonte_de_fora(contadores)
             )
             linha_da_pro = _linha_da_mascara_pro(estado)
             if linha_da_pro is not None:
@@ -840,6 +840,102 @@ def _o_veredito(codigo: int) -> str:
     return "Diagnóstico: nenhum aviso e nenhuma falha. Código de saída 0."
 
 
+_DEPENDENCIAS_DA_CAIXA = (
+    ("bwrap", "bubblewrap", "a extensão com processo não abre, ou abre sem caixa"),
+    ("pasta", "passt", "a caixa com rede cai na rede do serviço"),
+    ("xdg-dbus-proxy", "xdg-dbus-proxy", "a extensão com Bluetooth não abre"),
+)
+
+
+def _limpo(texto: object) -> str:
+    """O texto de fora (nome, linha do diário da extensão) sem caractere de controle."""
+    import unicodedata
+
+    return "".join(
+        "\ufffd" if unicodedata.category(c)[0] == "C" or c in "\u2028\u2029" else c
+        for c in str(texto))
+
+
+def _linhas_da_caixa() -> list[tuple[str, str]]:
+    """As três ferramentas da caixa das extensões: a que falta vem em aviso, com o comando."""
+    import shutil
+
+    from hefesto_dualsense4unix.mods.supervisor import rede_propria_da_caixa
+
+    linhas = []
+    for programa, pacote, consequencia in _DEPENDENCIAS_DA_CAIXA:
+        achado = rede_propria_da_caixa() if programa == "pasta" else shutil.which(programa)
+        if achado:
+            linhas.append(("[ OK ]", f"caixa das extensões: {programa} em {achado}"))
+        else:
+            linhas.append(("[WARN]", f"caixa das extensões: falta o {programa}; {consequencia}. "
+                                     f"Para instalar: sudo apt install {pacote}"))
+    return linhas
+
+
+def _linhas_das_extensoes(agora: float | None = None) -> list[tuple[str, str]]:
+    """Cada extensão instalada numa linha, do mesmo dono do ``mod listar``
+    (:func:`cmd_mod.situacao_da_extensao`): ligada e viva, parada, desligada por gesto ou à espera
+    do «sim»; a conta de recusas da porta vem na linha seguinte, sem endereço de aparelho."""
+    from hefesto_dualsense4unix.cli.cmd_mod import _o_manifesto_ou_nada, situacao_da_extensao
+    from hefesto_dualsense4unix.mods.instalador import (
+        InstalacaoRecusadaError,
+        Lugares,
+        ler_estado,
+        ler_registro,
+    )
+
+    try:
+        lugares = Lugares.do_xdg()
+        registro = ler_registro(lugares.registro)
+    except (InstalacaoRecusadaError, OSError) as exc:
+        return [("[WARN]", f"extensões: o registro não se lê ({type(exc).__name__})")]
+    if not registro:
+        return [("[INFO]", "extensões: nenhuma instalada")]
+    estado = ler_estado(lugares.estado)
+    agora = time.time() if agora is None else agora
+    linhas: list[tuple[str, str]] = []
+    for mod_id, entrada in sorted(registro.items()):
+        situacao = situacao_da_extensao(
+            entrada, estado.get(mod_id, {}), _o_manifesto_ou_nada(lugares, mod_id),
+            lugares=lugares, agora=agora)
+        quem = f"extensão {entrada.nome} ({mod_id})"
+        linhas.append((situacao.tag, _limpo(mascarar(f"{quem}: {situacao.frase}"))))
+        if situacao.recusas:
+            linhas.append(("[WARN]", _limpo(mascarar(f"{quem}: {situacao.recusas}"))))
+    return linhas
+
+
+def _linhas_da_fonte_de_fora(counters: Any) -> list[tuple[str, str]]:
+    """O que as extensões pediram ao serviço (a fonte de fora do tato vivo), dos contadores que o
+    laço sobe ao store: pedidos, escritas e o que o modo, o teto e o pedido mais forte seguraram.
+    Vazio sem pedido nenhum (ou com o serviço de antes da medida). A conta é do serviço todo:
+    a fonte de fora divide o teto entre os controles e não guarda a conta de cada um."""
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import PREFIXO_DA_FONTE_DE_FORA
+
+    if not isinstance(counters, dict):
+        return []
+
+    def conta(nome: str) -> int:
+        valor = counters.get(f"{PREFIXO_DA_FONTE_DE_FORA}{nome}", 0)
+        return valor if isinstance(valor, int) and not isinstance(valor, bool) else 0
+
+    if not conta("pedidos"):
+        return []
+    return [("[ OK ]", (
+        f"extensões, pedidos ao serviço: {conta('pedidos')} pedidos, "
+        f"{conta('escritas')} escritas; seguraram: o modo do controle "
+        f"{conta('recusas_do_modo')}, o teto {conta('recusas_do_teto')}, "
+        f"um pedido mais forte {conta('mais_fracos')}"))]
+
+
+def _print_bloco_extensoes() -> int:
+    """As extensões instaladas e a caixa onde rodam. Devolve a gravidade do bloco."""
+    linhas = [*_linhas_das_extensoes(), *_linhas_da_caixa()]
+    _bloco("extensões", linhas, soft_wrap=True, highlight=False, markup=False)
+    return _gravidade_das_linhas(linhas)
+
+
 def _rodar_o_doctor(
     fix: bool,
     quiet: bool,
@@ -872,6 +968,7 @@ def _rodar_o_doctor(
     rc = max(rc, _print_bloco_entrada())
 
     rc = max(rc, _print_bloco_registro())
+    rc = max(rc, _print_bloco_extensoes())
     rc = max(rc, _print_bloco_install())
 
     linhas_do_daemon = asyncio.run(_daemon_checks())

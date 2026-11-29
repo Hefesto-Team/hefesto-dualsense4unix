@@ -732,12 +732,30 @@ def _com_a_hora(linhas: Sequence[str]) -> list[tuple[str, str]]:
     return saida
 
 
-def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
-    """O ``[gesto] mod <verbo> <ids> → <caminhos>`` que toca ``mod_id`` vira a frase do verbo."""
+def _o_verbo_do_gesto(texto: str, mod_id: str) -> str:
+    """O verbo do ``[gesto] mod <verbo> <ids> → <caminhos>`` que toca ``mod_id``; vazio se outro."""
     partes = texto.partition("→")[0].split()
     if len(partes) < 4 or partes[:2] != ["[gesto]", "mod"] or mod_id not in partes[3:]:
         return ""
-    return FRASE_DO_GESTO.get(partes[2], f"Gesto «{partes[2]}»")
+    return partes[2]
+
+
+def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
+    """O gesto que toca ``mod_id`` vira a frase do verbo."""
+    verbo = _o_verbo_do_gesto(texto, mod_id)
+    return FRASE_DO_GESTO.get(verbo, f"Gesto «{verbo}»") if verbo else ""
+
+
+def quando_foi_o_gesto(mod_id: str, verbo: str, *, lugares: Lugares | None = None) -> str:
+    """A hora (``dd/mm HH:MM``) do último gesto ``verbo`` que tocou ``mod_id`` no diário dos
+    gestos; vazio quando não há (o diário gira ao passar do teto)."""
+    lg = lugares or Lugares.do_xdg()
+    _conferir_id(mod_id)
+    achada = ""
+    for hora, texto in _com_a_hora(_linhas_do_fim(lg.diario_dos_gestos)):
+        if _o_verbo_do_gesto(texto, mod_id) == verbo:
+            achada = hora
+    return f"{achada[6:8]}/{achada[4:6]} {achada[8:10]}:{achada[10:12]}" if achada else ""
 
 
 def ler_o_diario_da_extensao(
@@ -2001,6 +2019,7 @@ def remover(
 __all__ = [
     "CHAVES_OFICIAIS",
     "DIARIO_DOS_GESTOS",
+    "DIARIO_DO_DESFAZER",
     "DIARIO_DO_PREPARO",
     "INTERVALO_DA_ATUALIZACAO_S",
     "LISTA_DE_QUEM_ASSINA",
@@ -2044,6 +2063,7 @@ __all__ = [
     "o_css_que_fica",
     "origem_da_tag",
     "perguntar_ao_remoto",
+    "quando_foi_o_gesto",
     "remover",
     "rodar_sem_caixa",
     "tirar_da_caixa",
