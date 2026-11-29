@@ -169,6 +169,7 @@ def gestos_sem_elemento(registrados: Any) -> list[tuple[str, str]]:
 
 
 def test_nas_dez_abas_todo_gesto_tem_elemento_ou_esta_declarado() -> None:
+    """Prova da D-2911-GESTO-SEM-ELEMENTO-NA-PAGINA-NAO-SE-GUARDA."""
     sem = set(gestos_sem_elemento(_pacotes().GESTOS))
     declarados = set(MONTADOS_PELO_PACOTE) | set(SEM_ELEMENTO_ACHADO)
     novos = sorted(sem - declarados)
@@ -216,6 +217,7 @@ def test_o_elemento_de_outra_aba_nao_vale_e_o_prefixo_nao_casa() -> None:
 
 
 def test_sem_o_piloto_o_lancador_diz_a_falha_e_nao_abre_outra_tela(monkeypatch: Any) -> None:
+    """Prova da D-2911-O-LANCADOR-NAO-TEM-PILOTO-RESERVA."""
     from hefesto_dualsense4unix.interface import abrir
 
     assert abrir.CANDIDATOS_DO_PILOTO == ("hefesto_dualsense4unix.interface.hefesto_vivo",)
