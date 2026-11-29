@@ -2,11 +2,10 @@
 
 O RMS dos canais 3-4 (os motores), de 0 a 1, sai como
 ``{uniq, jogador, intensidade: [esq, dir], t}``; a senoide de fundo de escala vale 1. Sem gravador
-novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe, e no rádio aplica o ganho e o portão da
-ponte. Janelas de 20 ms, passo de 0,02, teto de 50 por segundo e batida de 250 ms enquanto não é
-zero; o zero sempre chega. Só o que o jogo mandou conta: o tocador anota o que escreve no mesmo nó
-(:func:`anotar_o_proprio`) e o envelope o desconta, por canal e em potência, dos últimos
-:data:`OLHAR_PARA_TRAS_S`; o jogo só conta acima de :data:`FOLGA_DO_PROPRIO`.
+novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe. Janelas de 20 ms, passo de 0,02, teto
+de 50 por segundo e batida de 250 ms enquanto não é zero; o zero sempre chega. Só o que o jogo
+mandou conta: o envelope desconta o máximo dos últimos ``OLHAR_PARA_TRAS_S`` da potência que o
+tocador anota (``anotar_o_proprio``), e o jogo só vale acima de ``FOLGA_DO_PROPRIO`` disso.
 """
 from __future__ import annotations
 
@@ -50,7 +49,6 @@ _TRAVA_DO_PROPRIO = threading.Lock()
 
 
 def _chave_do_controle(uniq: object) -> str:
-    """O controle pelos dígitos do endereço (a grafia da mesa e a do leitor casam)."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
     texto = str(uniq or "")
@@ -58,11 +56,6 @@ def _chave_do_controle(uniq: object) -> str:
 
 
 def anotar_o_proprio(dono: object, esquerdo: float, direito: float, agora: float) -> None:
-    """O que o Hefesto escreveu agora no nó do ``dono``: a potência média de cada motor.
-
-    ``esquerdo`` e ``direito`` são a amplitude ao quadrado média (0 a 1) do bloco que foi ao nó,
-    nos canais dos motores. Nunca levanta.
-    """
     chave = _chave_do_controle(dono)
     if not chave:
         return
@@ -74,22 +67,7 @@ def anotar_o_proprio(dono: object, esquerdo: float, direito: float, agora: float
             fila.popleft()
 
 
-def esquecer_o_proprio(dono: object | None = None) -> None:
-    """O tocador de ``dono`` saiu (ou, sem dono, todos): o que ele anotou deixa de valer."""
-    with _TRAVA_DO_PROPRIO:
-        if dono is None:
-            _PROPRIO.clear()
-        else:
-            _PROPRIO.pop(_chave_do_controle(dono), None)
-
-
 def o_proprio_de(uniq: object, agora: float) -> Nivel:
-    """A potência própria de cada motor, na escala do PCM s16, a descontar neste instante.
-
-    O maior valor, em :data:`OLHAR_PARA_TRAS_S`, da média de dois blocos seguidos (a janela do
-    envelope, de 20 ms): o tocador escreve adiante do que o leitor ouve, e errar para cima só
-    cala o jogo por um instante, nunca o inventa.
-    """
     with _TRAVA_DO_PROPRIO:
         fila = _PROPRIO.get(_chave_do_controle(uniq))
         if not fila:
@@ -106,7 +84,6 @@ def o_proprio_de(uniq: object, agora: float) -> Nivel:
 
 
 def _sem_o_proprio(soma_dos_quadrados: float, n: int, proprio: float) -> float:
-    """A soma dos quadrados do que o jogo mandou: a total menos a própria, ou zero no resíduo."""
     if proprio <= 0.0:
         return soma_dos_quadrados
     if soma_dos_quadrados / n <= proprio * (1.0 + FOLGA_DO_PROPRIO):
@@ -287,10 +264,9 @@ def espiar_a_haptica(
 ) -> Callable[[int], bytes]:
     """A mesma fonte de PCM, e cada bloco entregue passa pelo envelope deste controle.
 
-    ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles: a conta é a do
-    controle, como a do cabo. O bloco que não vai ao controle conta como zero, e a fonte que
-    seca (o leitor recebe vazio) manda o zero na hora, sem esperar o tique. O que o Hefesto
-    mesmo tocou no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes.
+    ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles. O bloco que não vai ao
+    controle conta como zero, e a fonte que seca manda o zero na hora. O que o Hefesto mesmo tocou
+    no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes.
     """
     entradas = _entradas_de(daemon, criar=True)
     if entradas is None or not uniq:
