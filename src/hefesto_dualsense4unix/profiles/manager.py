@@ -1628,11 +1628,7 @@ class ProfileManager:
     @staticmethod
     def _chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
         """A escolha: especificidade, prioridade e, no empate, o perfil de jogo automático."""
-        return (
-            not profile.e_catch_all,
-            profile.priority,
-            e_perfil_de_jogo_automatico(profile),
-        )
+        return chave_de_selecao(profile)
 
     def _nome_do_incumbente(self) -> str | None:
         """Nome do perfil que JÁ ESTÁ ATIVO, ou None quando não há."""
@@ -1643,17 +1639,12 @@ class ProfileManager:
         self, candidates: list[Profile], wm_class: str
     ) -> Profile:
         """Elege UM candidato — e o terceiro termo do desempate é declarado."""
-        melhor = max(self._chave_de_selecao(p) for p in candidates)
-        empatados = [p for p in candidates if self._chave_de_selecao(p) == melhor]
-        if len(empatados) == 1:
-            return empatados[0]
         incumbente = self._nome_do_incumbente()
-        vencedor = empatados[0]
-        if incumbente is not None:
-            for candidato in empatados:
-                if self._refers_same_profile(incumbente, candidato.name):
-                    vencedor = candidato
-                    break
+        vencedor, empatados = eleger_o_vencedor(
+            candidates, chave_de_selecao, incumbente=incumbente
+        )
+        if len(empatados) == 1:
+            return vencedor
         chave_log = (wm_class, vencedor.name)
         if self._ultimo_empate_logado != chave_log:
             self._ultimo_empate_logado = chave_log
@@ -1667,10 +1658,9 @@ class ProfileManager:
             )
         return vencedor
 
-
     def perfil_do_appid(self, appid: object) -> Profile | None:
         """O perfil que é a REGRA deste jogo da Steam, ou None."""
-        return perfil_do_appid(appid)
+        return perfil_do_appid(appid, incumbente=self._nome_do_incumbente())
 
     def ponte_confirmada(self, appid: object) -> PonteConfirmada | None:
         """A ponte já CONFIRMADA neste jogo, ou None = ainda não sei."""
@@ -2011,10 +2001,59 @@ def mudar_o_perfil(
         return _mudar_no_arquivo(nome, mudar)
 
 
+def chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
+    """A chave que as duas consultas dividem: especificidade, prioridade e perfil automático."""
+    return (
+        not profile.e_catch_all,
+        profile.priority,
+        e_perfil_de_jogo_automatico(profile),
+    )
+
+
+def eleger_o_vencedor(
+    candidatos: list[Profile],
+    chave: Callable[[Profile], Any],
+    *,
+    incumbente: str | None,
+) -> tuple[Profile, list[Profile]]:
+    """O DONO do desempate: `(vencedor, empatados)`.
+
+    Maior `chave`; no empate vence o perfil que já está ativo e, sem ele, o primeiro na ordem do
+    arquivo. A escolha pela janela e a consulta pelo jogo chamam esta e só esta.
+    """
+    melhor = max(chave(p) for p in candidatos)
+    empatados = [p for p in candidatos if chave(p) == melhor]
+    if len(empatados) > 1 and incumbente is not None:
+        for candidato in empatados:
+            if ProfileManager._refers_same_profile(incumbente, candidato.name):
+                return candidato, empatados
+    return empatados[0], empatados
+
+
+def _o_perfil_ativo_do_processo() -> str | None:
+    """O perfil ativo no store do processo (o do serviço, ou um vazio); sem ele, nenhum."""
+    from hefesto_dualsense4unix.daemon import passos_do_laco
+
+    store = passos_do_laco.store_do_processo()
+    nome = getattr(store, "active_profile", None)
+    return nome if isinstance(nome, str) and nome else None
+
+
+_DO_PROCESSO: Any = object()
+
+
 def perfil_do_appid(
-    appid: object, *, profiles: list[Profile] | None = None
+    appid: object,
+    *,
+    profiles: list[Profile] | None = None,
+    incumbente: Any = _DO_PROCESSO,
 ) -> Profile | None:
-    """O perfil que é a regra deste appid, ou None."""
+    """O perfil que é a regra deste appid, ou None.
+
+    O empate sai do mesmo :func:`eleger_o_vencedor` da escolha pela janela, com a ponte
+    confirmada na frente da chave. `incumbente` é o perfil ativo; sem ele dito, vale o do store
+    que o serviço registrou.
+    """
     alvo = _chave_do_appid(appid)
     if alvo is None:
         return None
@@ -2025,10 +2064,16 @@ def perfil_do_appid(
     ]
     if not candidatos:
         return None
-    return max(
+    if len(candidatos) == 1:
+        return candidatos[0]
+    if incumbente is _DO_PROCESSO:
+        incumbente = _o_perfil_ativo_do_processo()
+    vencedor, _empatados = eleger_o_vencedor(
         candidatos,
-        key=lambda p: (p.ponte is not None, p.priority, p.name),
+        lambda p: (p.ponte is not None, *chave_de_selecao(p)),
+        incumbente=incumbente,
     )
+    return vencedor
 
 
 def ponte_confirmada_do_appid(
