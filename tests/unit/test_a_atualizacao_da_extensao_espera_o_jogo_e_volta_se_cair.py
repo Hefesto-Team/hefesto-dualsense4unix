@@ -14,8 +14,9 @@ MORDIDAS (25/11/2026, executadas sobre a cura e devolvidas):
 - a prova tirada do ``dar_por_provada`` reprova
   ``test_a_versao_que_ficou_estavel_nao_volta_quando_cai_depois``;
 - o aceite de antes tirado do ``voltar_para_a_anterior`` reprova
-  ``test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada``; essa limpeza tirada do
-  ``dar_por_provada`` reprova ``test_a_versao_provada_solta_o_aceite_de_antes``.
+  ``test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada``; a versão provada guarda o
+  aceite de antes (29/11/2026, para o ``mod voltar``), e a limpeza devolvida ao
+  ``dar_por_provada`` reprova ``test_a_versao_provada_guarda_o_aceite_de_antes``.
 """
 from __future__ import annotations
 
@@ -198,13 +199,13 @@ def test_a_volta_devolve_o_aceite_que_valia_na_versao_guardada(
     assert gravada.aceite_anterior is None
 
 
-def test_a_versao_provada_solta_o_aceite_de_antes(lar: Lugares, remoto: Path) -> None:
-    """D-2511-A-ATUALIZACAO-DA-EXTENSAO-ESPERA-O-JOGO-E-VOLTA-SE-CAIR: a estável o solta."""
+def test_a_versao_provada_guarda_o_aceite_de_antes(lar: Lugares, remoto: Path) -> None:
+    """D-2911-A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES: a estável o guarda, para o mod voltar."""
     _de_antes, nova = _atualizar_e_dar_o_sim_a_nova(lar, remoto)
     assert ler_registro(lar.registro)["exemplo"].aceite_anterior is not None
     instalador.dar_por_provada(lar, "exemplo", nova)
     gravada = ler_registro(lar.registro)["exemplo"]
-    assert gravada.aceite_anterior is None
+    assert gravada.aceite_anterior is not None and not gravada.em_prova
     assert {campo: getattr(gravada, campo) for campo in _ACEITE_DA_NOVA} == _ACEITE_DA_NOVA
 
 

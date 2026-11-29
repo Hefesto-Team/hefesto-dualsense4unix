@@ -257,6 +257,18 @@ def cmd_atualizar(
     _dizer_o_resultado(resultado, "atualizada", nomes)
 
 
+@app.command("voltar")
+def cmd_voltar(mod_id: str = typer.Argument(..., help="O id da modificação.")) -> None:
+    """Devolve a versão de antes da atualização, com as permissões e as opções de então."""
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, voltar
+
+    try:
+        entrada = voltar(mod_id, por="comando")
+    except InstalacaoRecusadaError as exc:
+        raise _recusar(exc) from exc
+    _dizer(f"«{entrada.nome}» voltou para a versão {entrada.versao}.")
+
+
 @app.command("listar")
 def cmd_listar() -> None:
     """As modificações instaladas e o estado de cada uma."""

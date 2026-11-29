@@ -49,6 +49,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     PREFIXO_DA_FONTE,
     PREFIXO_DA_PORTA_DA_CASA,
     PREFIXO_DA_PORTA_PARA_A_CASA,
+    PREFIXO_DO_APARELHO,
     PREFIXO_DO_COMANDO,
     PREFIXO_DO_FIXADOR,
     PREFIXO_DOS_ATALHOS,
@@ -1829,60 +1830,128 @@ def _trocar_o_codigo(nova: Path, final: Path) -> None:
 
 
 def dar_por_provada(lg: Lugares, mod_id: str, commit: str) -> None:
-    """A versão de ``commit`` ficou estável: não volta mais para a guardada se cair depois."""
+    """A versão de ``commit`` ficou estável: a queda não a devolve mais. A guarda e o aceite de
+    antes ficam, para o :func:`voltar` de quem usa."""
     def _prova(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is not None and entrada.em_prova and entrada.commit == commit:
             entrada.em_prova = False
-            entrada.aceite_anterior = None
 
     mudar_o_registro(lg, _prova)
+
+
+def _o_aceite_cabe_na_de_antes(entrada: Entrada, manifesto: Manifesto) -> None:
+    """Sem o aceite guardado (registro de antes da guarda), a volta só mantém o que a versão
+    guardada pede; o pedido que o aceite não cobre desliga a extensão até o «sim»."""
+    pedidos = pedidos_do_sim(manifesto)
+    entrada.permissoes_aceitas = [p for p in entrada.permissoes_aceitas if p in pedidos]
+    if entrada.aparelhos_aceitos is not None:
+        entrada.aparelhos_aceitos = [
+            a for a in entrada.aparelhos_aceitos if PREFIXO_DO_APARELHO + a in pedidos]
+    if entrada.alcances_aceitos is not None:
+        entrada.alcances_aceitos = [a for a in entrada.alcances_aceitos if a in pedidos]
+    cobertos = aceitos_do_sim(
+        entrada.permissoes_aceitas, entrada.aparelhos_aceitos, entrada.alcances_aceitos)
+    if permissoes_novas(cobertos, pedidos):
+        entrada.ligada = False
+
+
+def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str, *, por: str = "") -> None:
+    """Põe a guardada no lugar do código, com o registro de antes, sob o ``flock`` de quem chama.
+
+    O que a versão de agora recebeu de permissão, aparelho, alcance, aviso e preparo não fica; o
+    commit de agora fica esperando (a conferência não o oferece de novo) com o ``motivo``.
+    """
+    final = lg.codigo / entrada.id
+    guarda = _guarda_do_codigo(final)
+    anotar_o_gesto(lg, "voltar", [entrada.id], tocados=[final, guarda, lg.registro], por=por)
+    caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
+    final.rename(caida)
+    try:
+        guarda.rename(final)
+    except OSError:
+        caida.rename(final)
+        raise
+    _apagar_a_pasta(caida)
+    entrada.versao_esperando = entrada.versao
+    entrada.commit_esperando = entrada.commit
+    entrada.motivo_da_espera = motivo
+    entrada.hefesto_da_recusa = ""
+    entrada.versao, entrada.commit = entrada.versao_anterior, entrada.commit_anterior
+    entrada.versao_anterior = entrada.commit_anterior = ""
+    guardado, entrada.aceite_anterior = entrada.aceite_anterior, None
+    if guardado is not None:
+        for campo, valor in guardado.model_dump().items():
+            if valor is not None or campo not in ("origem", "endereco"):
+                setattr(entrada, campo, valor)
+    entrada.em_prova = False
+    entrada.instalada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    with contextlib.suppress(ManifestoRecusadoError):
+        manifesto = ler_manifesto(final, exigir_api=False)
+        entrada.nome = manifesto.nome
+        if guardado is None:
+            _o_aceite_cabe_na_de_antes(entrada, manifesto)
 
 
 def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | None:
     """A versão de ``commit``, recém-trocada, caiu até parar: devolve a guardada, com o registro.
 
-    O código de antes volta ao lugar com o aceite da versão guardada (o que a versão que caiu
-    recebeu de permissão, aparelho, alcance, aviso e preparo não fica), o commit que caiu fica
-    esperando (a conferência não o oferece de novo) e o motivo diz o que houve. ``None`` quando
-    não há o que devolver: outra versão no lugar, a que já ficou estável, a guarda que sumiu ou
-    uma troca em curso.
+    O motivo diz o que houve. ``None`` quando não há o que devolver: outra versão no lugar, a
+    que já ficou estável, a guarda que sumiu ou uma troca em curso.
     """
     def _volta(registro: dict[str, Entrada]) -> Entrada | None:
         entrada = registro.get(mod_id)
-        final = lg.codigo / mod_id
-        guarda = _guarda_do_codigo(final)
+        guarda = _guarda_do_codigo(lg.codigo / mod_id)
         if (entrada is None or entrada.commit != commit or not entrada.em_prova
                 or entrada.em_troca or not entrada.versao_anterior or not guarda.is_dir()):
             return None
-        anotar_o_gesto(lg, "voltar", [mod_id], tocados=[final, guarda, lg.registro])
-        caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
-        final.rename(caida)
-        try:
-            guarda.rename(final)
-        except OSError:
-            caida.rename(final)
-            raise
-        _apagar_a_pasta(caida)
-        entrada.versao_esperando = entrada.versao
-        entrada.commit_esperando = entrada.commit
-        entrada.motivo_da_espera = (
-            f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}.")
-        entrada.hefesto_da_recusa = ""
-        entrada.versao, entrada.commit = entrada.versao_anterior, entrada.commit_anterior
-        entrada.versao_anterior = entrada.commit_anterior = ""
-        if entrada.aceite_anterior is not None:
-            for campo, valor in entrada.aceite_anterior.model_dump().items():
-                if valor is not None or campo not in ("origem", "endereco"):
-                    setattr(entrada, campo, valor)
-            entrada.aceite_anterior = None
-        entrada.em_prova = False
-        entrada.instalada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-        with contextlib.suppress(ManifestoRecusadoError):
-            entrada.nome = ler_manifesto(final, exigir_api=False).nome
+        _devolver_a_guardada(lg, entrada, (
+            f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}."))
         return entrada
 
     return mudar_o_registro(lg, _volta)
+
+
+def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Entrada:
+    """O gesto de quem usa: a extensão volta para a versão que a atualização guardou (uma só).
+
+    Código, versão, aceite e opções ficam como estavam; os dados não se tocam. Ligada, a versão
+    de agora para, a guardada entra e o serviço a reabre uma vez. A versão de que se volta fica
+    esperando (a atualização sozinha não a traz de volta). Sem guarda, ou com uma troca em
+    curso, recusa com a frase.
+    """
+    lg = lugares or Lugares.do_xdg()
+    _conferir_id(mod_id)
+
+    def _tem_para_onde(entrada: Entrada | None, marca: str = "") -> Entrada:
+        if entrada is None:
+            raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
+        if entrada.em_troca != marca and troca_viva(entrada):
+            raise InstalacaoRecusadaError(f"«{entrada.nome}» está em troca; tente de novo.")
+        if not entrada.versao_anterior or not _guarda_do_codigo(lg.codigo / mod_id).is_dir():
+            raise InstalacaoRecusadaError(
+                f"«{entrada.nome}» não tem versão de antes para voltar.")
+        return entrada
+
+    entrada = _tem_para_onde(ler_registro(lg.registro).get(mod_id))
+    marca = _marcar_a_troca(lg, mod_id) if entrada.ligada else ""
+    try:
+        if marca and not esperar_parar(mod_id, lugares=lg):
+            raise InstalacaoRecusadaError(
+                f"A versão de «{entrada.nome}» não parou; não voltei.")
+
+        def _volta(registro: dict[str, Entrada]) -> Entrada:
+            atual = _tem_para_onde(registro.get(mod_id), marca)
+            _devolver_a_guardada(lg, atual, (
+                f"Voltou da versão {atual.versao} para a {atual.versao_anterior}."), por=por)
+            if marca and atual.em_troca == marca:
+                atual.em_troca = ""
+            return atual
+
+        return mudar_o_registro(lg, _volta)
+    finally:
+        if marca:
+            _desfazer_a_troca(lg, mod_id, marca, desligar=False)
 
 
 def atualizar(
@@ -2330,5 +2399,6 @@ __all__ = [
     "rodar_sem_caixa",
     "tirar_da_caixa",
     "troca_viva",
+    "voltar",
     "voltar_para_a_anterior",
 ]
