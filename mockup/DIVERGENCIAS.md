@@ -23,3 +23,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+
+## 07-lancadores.html
+- **29/11/2026** — o «Para» no topo da janela Configurar (com «Todo jogo» e os jogos) e o selo com o nome do jogo e o ↺ na opção com valor próprio, desenho A de 19/11/2026. Até publicar, a janela Configurar da página publicada continua com «Para» fixo em «Todos» e sem selo; o produto já escolhe o jogo.

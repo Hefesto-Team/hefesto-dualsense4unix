@@ -1,13 +1,9 @@
-"""Os valores das opções que uma modificação declara, em ``<config>/mods/<id>/opcoes.json``.
+"""Os valores das opções da modificação, em ``<config>/mods/<id>/opcoes.json`` (a caixa só lê).
 
-A tela grava ali, numa pasta que a caixa só lê, e a cópia na pasta de dados da modificação
-com processo, que nunca lê. Ler nunca levanta: o valor que o manifesto não aceita cai no padrão.
-
-As formas gravadas na opção ``livre`` valem também nos ``por_botao`` da MESMA extensão e na
-escolha dos efeitos (a ``escolha`` cujas ``escolhas`` estão todas nas ``formas`` de um
-``por_botao``): a forma se procura pelo nome nas ``formas`` do manifesto e, depois, no valor do
-``livre``. O botão ou a entrada cuja forma gravada saiu volta sozinho ao padrão, sem levar os
-outros junto.
+Ler nunca levanta: o valor que o manifesto não aceita cai no padrão. As formas gravadas no ``livre``
+valem nos ``por_botao`` da MESMA extensão e na escolha dos efeitos; o botão cuja forma saiu volta ao
+padrão, sem levar os outros. O valor por jogo mora em ``por-jogo.json`` e vale sobre o padrão com o
+jogo em cena; a cópia que a extensão com processo lê traz o que vale agora (``em-cena``).
 """
 from __future__ import annotations
 
@@ -39,6 +35,9 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 NOME_DO_ARQUIVO = "opcoes.json"
+NOME_POR_JOGO = "por-jogo.json"
+NOME_EM_CENA = "em-cena"
+TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
 
@@ -50,18 +49,66 @@ def caminho(mod_id: str, lugares: Lugares) -> Path:
     return pasta_da_pessoa(mod_id, lugares) / NOME_DO_ARQUIVO
 
 
+def caminho_por_jogo(mod_id: str, lugares: Lugares) -> Path:
+    return pasta_da_pessoa(mod_id, lugares) / NOME_POR_JOGO
+
+
+def caminho_do_em_cena(mod_id: str, lugares: Lugares) -> Path:
+    return pasta_da_pessoa(mod_id, lugares) / NOME_EM_CENA
+
+
+def vale_por_jogo(manifesto: Manifesto, opcao: Opcao) -> bool:
+    """A opção que pode ter valor próprio por jogo: as de valor simples, nunca a chave da
+    extensão, a lista de jogos, a memória, o CSS, o importado nem as formas do ``livre``."""
+    return opcao.tipo in TIPOS_POR_JOGO and opcao.id != manifesto.chave
+
+
 def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
     """A cópia que a extensão com processo lê na própria pasta de dados; a janela nunca a lê."""
     return lugares.dados / mod_id / NOME_DO_ARQUIVO
 
 
-def deixar_a_copia(mod_id: str, lugares: Lugares) -> None:
-    """Copia o ``opcoes.json`` da pessoa para a pasta de dados da extensão (nada, sem ele). O
-    que não grava é a recusa do instalador."""
+def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None) -> None:
+    """Copia o ``opcoes.json`` da pessoa para a pasta de dados da extensão (nada, sem ele e sem
+    cópia de antes), com o valor próprio do ``jogo`` em cena por cima; sem ``jogo``, o que o
+    serviço deixou em ``em-cena``. O que não grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
-    if dados:
-        gravar_na_caixa(copia_da_extensao(mod_id, lugares), dados,
-                        "A cópia das opções não foi gravada")
+    jogo = em_cena(mod_id, lugares) if jogo is None else jogo
+    proprios = _proprios_de(mod_id, jogo, lugares)
+    if proprios:
+        atuais = _objeto_de(caminho(mod_id, lugares))
+        dados = (json.dumps({**atuais, **proprios}, ensure_ascii=False, indent=2)
+                 + "\n").encode("utf-8")
+    copia = copia_da_extensao(mod_id, lugares)
+    if dados or copia.is_file():
+        gravar_na_caixa(copia, dados or b"{}\n", "A cópia das opções não foi gravada")
+
+
+def em_cena(mod_id: str, lugares: Lugares) -> str:
+    """O jogo em cena que o serviço deixou para ``mod_id``; vazio sem jogo ou sem o arquivo."""
+    try:
+        texto = ler_da_caixa(caminho_do_em_cena(mod_id, lugares), 64).decode("utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return texto if CHAVE_DE_JOGO.match(texto) else ""
+
+
+def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None) -> None:
+    """Grava o jogo em cena de ``mod_id`` (``None`` o tira) e refaz a cópia que a extensão lê."""
+    alvo = caminho_do_em_cena(mod_id, lugares)
+    if jogo:
+        gravar_na_caixa(alvo, jogo.encode("utf-8"), "O jogo em cena não foi gravado")
+    else:
+        with contextlib.suppress(OSError):
+            alvo.unlink()
+    deixar_a_copia(mod_id, lugares, jogo or "")
+
+
+def _proprios_de(mod_id: str, jogo: str, lugares: Lugares) -> dict[str, Any]:
+    if not CHAVE_DE_JOGO.match(jogo or ""):
+        return {}
+    proprios = _objeto_de(caminho_por_jogo(mod_id, lugares)).get(jogo)
+    return dict(proprios) if isinstance(proprios, dict) else {}
 
 
 def padrao_de(opcao: Opcao) -> Valor:
@@ -295,8 +342,7 @@ def modo_valido(valor: Any) -> str:
     return valor
 
 
-def _guardados(mod_id: str, lugares: Lugares) -> dict[str, Any]:
-    alvo = caminho(mod_id, lugares)
+def _objeto_de(alvo: Path) -> dict[str, Any]:
     try:
         bruto = json.loads(ler_da_caixa(alvo, TETO_DO_ARQUIVO).decode("utf-8"))
     except OSError:
@@ -309,8 +355,13 @@ def _guardados(mod_id: str, lugares: Lugares) -> dict[str, Any]:
     return {}
 
 
-def ler(manifesto: Manifesto, lugares: Lugares) -> dict[str, Valor]:
-    """O valor de agora de cada opção: o guardado, se o manifesto o aceita; senão o padrão."""
+def _guardados(mod_id: str, lugares: Lugares) -> dict[str, Any]:
+    return _objeto_de(caminho(mod_id, lugares))
+
+
+def ler(manifesto: Manifesto, lugares: Lugares, jogo: str | None = None) -> dict[str, Valor]:
+    """O valor de agora de cada opção: o guardado, se o manifesto o aceita; senão o padrão. Com
+    ``jogo``, o valor próprio dele vale por cima, na opção que o tem."""
     guardados = _guardados(manifesto.id, lugares)
     saida: dict[str, Valor] = {}
     for opcao in sorted(manifesto.opcoes, key=lambda o: o.tipo != "livre"):
@@ -329,12 +380,33 @@ def ler(manifesto: Manifesto, lugares: Lugares) -> dict[str, Valor]:
     if chave is not None:
         bruto = guardados.get(chave)
         lidas[chave] = bruto if bruto in MODOS_DO_LIVRE else MODOS_DO_LIVRE[0]
+    if jogo:
+        lidas.update(do_jogo(manifesto, jogo, lugares))
     return lidas
 
 
-def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares) -> Valor:
+def do_jogo(manifesto: Manifesto, jogo: str, lugares: Lugares) -> dict[str, Valor]:
+    """O valor próprio de ``jogo`` em cada opção que o tem e que o manifesto ainda aceita; o que
+    não vale por jogo, ou já não se valida, fica de fora (a opção cai no padrão)."""
+    proprios = _proprios_de(manifesto.id, jogo, lugares)
+    saida: dict[str, Valor] = {}
+    for opcao in manifesto.opcoes:
+        if opcao.id not in proprios or not vale_por_jogo(manifesto, opcao):
+            continue
+        with contextlib.suppress(InstalacaoRecusadaError):
+            saida[opcao.id] = validar(
+                opcao, proprios[opcao.id],
+                formas_extras=aceitas_de(manifesto, opcao, {}, proprios[opcao.id]))
+    return saida
+
+
+def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
+            jogo: str | None = None) -> Valor:
     """Valida e grava UMA opção (ou o modo do ``livre``), preservando as outras (arquivo novo e
-    ``rename``, em ``0600``)."""
+    ``rename``, em ``0600``). Com ``jogo``, grava o valor próprio dele, só na opção que vale por
+    jogo, e deixa o padrão como está."""
+    if jogo:
+        return _guardar_por_jogo(manifesto, opcao_id, valor, lugares, jogo)
     opcao = next((o for o in manifesto.opcoes if o.id == opcao_id), None)
     modo = opcao_id == chave_do_modo(manifesto)
     if opcao is None and not modo:
@@ -348,6 +420,60 @@ def guardar(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares) -
     memorias = {o.id for o in manifesto.opcoes if o.tipo == "memoria"}
     _gravar(manifesto, {k: v for k, v in atuais.items() if k not in memorias}, lugares)
     return certo
+
+
+def _opcao_por_jogo(manifesto: Manifesto, opcao_id: str, jogo: str) -> Opcao:
+    if not CHAVE_DE_JOGO.match(jogo):
+        raise InstalacaoRecusadaError(f"«{jogo}» não é a chave de um jogo.")
+    opcao = next((o for o in manifesto.opcoes if o.id == opcao_id), None)
+    if opcao is None:
+        raise InstalacaoRecusadaError(f"«{manifesto.nome}» não tem a opção «{opcao_id}».")
+    if not vale_por_jogo(manifesto, opcao):
+        raise InstalacaoRecusadaError(f"«{opcao.rotulo}» vale para todo jogo, não por jogo.")
+    return opcao
+
+
+def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: Lugares,
+                      jogo: str) -> Valor:
+    opcao = _opcao_por_jogo(manifesto, opcao_id, jogo)
+    certo = validar(opcao, valor, formas_extras=aceitas_de(manifesto, opcao, {}, valor))
+    todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
+    proprios = todos.get(jogo)
+    todos[jogo] = {**(proprios if isinstance(proprios, dict) else {}), opcao_id: certo}
+    _gravar_por_jogo(manifesto, todos, lugares)
+    return certo
+
+
+def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) -> None:
+    """Tira o valor próprio de ``jogo`` na opção, que passa a valer o padrão no jogo. Sem valor
+    próprio, nada muda."""
+    _opcao_por_jogo(manifesto, opcao_id, jogo)
+    todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
+    proprios = todos.get(jogo)
+    if not isinstance(proprios, dict) or opcao_id not in proprios:
+        return
+    resto = {k: v for k, v in proprios.items() if k != opcao_id}
+    if resto:
+        todos[jogo] = resto
+    else:
+        del todos[jogo]
+    _gravar_por_jogo(manifesto, todos, lugares)
+
+
+def _gravar_por_jogo(manifesto: Manifesto, todos: dict[str, Any], lugares: Lugares) -> None:
+    dados = _texto_que_se_le(todos)
+    if dados is None:
+        raise InstalacaoRecusadaError("A opção não foi gravada: o arquivo não se leria de volta.")
+    gravar_na_caixa(caminho_por_jogo(manifesto.id, lugares), dados, "A opção não foi gravada")
+    _refazer_a_copia(manifesto, lugares)
+
+
+def _refazer_a_copia(manifesto: Manifesto, lugares: Lugares) -> None:
+    if manifesto.processo is not None:
+        try:
+            deixar_a_copia(manifesto.id, lugares)
+        except InstalacaoRecusadaError as exc:
+            logger.warning("mods_opcoes_sem_copia", mod=manifesto.id, err=str(exc))
 
 
 def _profundidade(valor: Any) -> int:
@@ -382,11 +508,7 @@ def _gravar(manifesto: Manifesto, valores: dict[str, Any], lugares: Lugares) -> 
     if dados is None:
         raise InstalacaoRecusadaError("A opção não foi gravada: o arquivo não se leria de volta.")
     gravar_na_caixa(caminho(manifesto.id, lugares), dados, "A opção não foi gravada")
-    if manifesto.processo is not None:
-        try:
-            gravar_na_caixa(copia_da_extensao(manifesto.id, lugares), dados, "sem cópia")
-        except InstalacaoRecusadaError as exc:
-            logger.warning("mods_opcoes_sem_copia", mod=manifesto.id, err=str(exc))
+    _refazer_a_copia(manifesto, lugares)
 
 
 def herdar(manifesto: Manifesto, antigas: Sequence[str], lugares: Lugares, *,
@@ -491,6 +613,7 @@ def _escolhida(opcao: Opcao, guardados: dict[str, Any], extras: Sequence[str] = 
         return False
 
 
-__all__ = ["NOME_DO_ARQUIVO", "Formas", "Valor", "aparecem", "chave_do_modo", "escolhas_de",
+__all__ = ["NOME_DO_ARQUIVO", "NOME_POR_JOGO", "Formas", "Valor", "ao_padrao", "aparecem",
+           "chave_do_modo", "deixar_o_em_cena", "do_jogo", "em_cena", "escolhas_de",
            "formas_da_opcao", "formas_do_livre", "formas_extras_de", "guardar", "herdar", "ler",
-           "modo_valido", "padrao_de", "por_botao_dos_efeitos", "validar"]
+           "modo_valido", "padrao_de", "por_botao_dos_efeitos", "vale_por_jogo", "validar"]

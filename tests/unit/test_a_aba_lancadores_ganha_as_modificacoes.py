@@ -930,7 +930,9 @@ def test_a_janela_com_tres_grupos_desenha_um_cartao_por_grupo_e_a_cor(lar, ctx, 
     assert titulos == ["Segurança", "Gestos", "Luz"], titulos
     assert "mg-aba" not in janela and 'type="radio"' not in janela
     assert 'type="color"' in janela and 'value="#00aaff"' in janela
-    assert '<span class="ext-rot">Para</span>Todos' in janela.split('class="tn-corpo"')[0]
+    topo = janela.split('class="tn-corpo"')[0]
+    assert '<span class="ext-rot" style="margin-left:18px">Para</span>' in topo
+    assert '<option value="" selected>Todo jogo</option>' in topo
     assert 'class="tn-rod"' not in janela and ">Guardar</a>" not in janela, "a janela tem rodapé"
     assert re.search(r'<a class="tn-x" href="#"[^>]*data-gesto="cancelar-modificacao" '
                      r'data-v="toque">', janela), "o X fecha a janela"

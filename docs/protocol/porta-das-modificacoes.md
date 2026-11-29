@@ -769,6 +769,12 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   primeira leitura depois da mudança de pasta, o `opcoes.json` de cada extensão instalada vem de `<dados>/<id>`,
   uma vez só; o `meu.css` e os importados vêm só da extensão sem processo, e a que tem processo volta com o CSS
   desligado e os importados vazios.
+- **a opção por jogo**: a opção de valor simples (`ligado`, `escolha`, `cor`, `deslizante`, `numero`, `endereco`) pode
+  valer só num jogo, menos a `chave` da extensão. O valor próprio mora em `<config>/mods/<id>/por-jogo.json`,
+  `{<chave do jogo>: {id: valor}}`, ao lado do `opcoes.json`, que segue com o padrão. A cópia em
+  `HEFESTO_MOD_DADOS/opcoes.json` traz o que vale agora: o padrão, com o valor do jogo em cena por cima; o serviço
+  a refaz a cada `jogo.identidade` e deixa o jogo em `<config>/mods/<id>/em-cena`. O jogo é o do serviço, igual
+  para P1 a P4, no cabo e no rádio. Valor próprio que o manifesto não aceita mais vale o padrão.
 - **`agora`**: a lista do que a coluna «Agora» mostra, ao vivo, do `acessorios.estado` da extensão:
   `nivel`, `perfil`, `aparelhos`, `conexoes` e `linhas` (os pares que a extensão publica), sem repetir.
   Desde 16/11/2026, também `controle` e `clima`, o controle vivo. O `controle` é o desenho do «Mapa dos
