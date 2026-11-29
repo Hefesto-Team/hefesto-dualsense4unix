@@ -493,6 +493,8 @@ class ProfileMovimentoConfig(BaseModel):
     toque: Literal["nenhum", "cursor", "zonas"] = "nenhum"
     mesmo_parado: bool = False
     lado: Literal["analogico_esquerdo", "analogico_direito"] = "analogico_direito"
+    ganho_minimo: float = Field(default=1.0, ge=0.0, le=5.0)
+    ganho_maximo: float = Field(default=1.0, ge=0.0, le=5.0)
 
     @model_validator(mode="before")
     @classmethod
@@ -527,7 +529,7 @@ class ProfileMovimentoConfig(BaseModel):
         dados = handler(self)
         if isinstance(dados, dict):
             for novo in ("sensibilidade_h", "sensibilidade_v", "velocidade_do_jogo", "piso",
-                         "toque", "mesmo_parado", "lado"):
+                         "toque", "mesmo_parado", "lado", "ganho_minimo", "ganho_maximo"):
                 if novo not in self.model_fields_set:
                     dados.pop(novo, None)
         return dados
@@ -3151,6 +3153,16 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         E_CONTRATO,
         "Parâmetro: a fração do curso em que o jogo começa a ler o analógico. Zero é "
         "válido num jogo sem zona morta; a mira segue andando.",
+    ),
+    "ProfileMovimentoConfig.ganho_minimo": Nascimento(
+        E_CONTRATO,
+        "Parâmetro: o fator do ganho da mira nos movimentos lentos; 1 é o ganho de sempre, e "
+        "um perfil sem o campo continua mirando como antes.",
+    ),
+    "ProfileMovimentoConfig.ganho_maximo": Nascimento(
+        E_CONTRATO,
+        "Parâmetro: o fator do ganho nos movimentos rápidos; com os dois em 1 o ganho não "
+        "cresce com a velocidade. Ver `ProfileMovimentoConfig.ganho_minimo`.",
     ),
     "ProfileMovimentoConfig.pixels_por_grau": Nascimento(
         E_CONTRATO, "Parâmetro do cursor (a Navegação) só; o `gt=0` impede o mudo."
