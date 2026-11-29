@@ -52,6 +52,18 @@ def _da_raiz() -> set[str]:
     return set((POR_KERNEL / "raiz.txt").read_text(encoding="utf-8").split())
 
 
+def _camadas(pasta: Path) -> list[Path]:
+    camadas = [pasta]
+    while (herda := camadas[-1] / "herda.txt").is_file():
+        camadas.append(pasta.parent / herda.read_text(encoding="utf-8").strip())
+    return camadas
+
+
+def _do_kernel(pasta: Path, nome: str) -> Path:
+    """O arquivo da pasta do kernel, ou o da pasta herdada (`herda.txt`)."""
+    return next(c / nome for c in _camadas(pasta) if (c / nome).exists())
+
+
 def _sha(caminho: Path) -> str:
     return hashlib.sha256(caminho.read_bytes()).hexdigest()
 
@@ -100,10 +112,12 @@ def test_o_fonte_de_cada_kernel_e_o_de_fabrica_dele_mais_a_serie(
         pytest.skip("sem o patch(1) nesta máquina")
     campos = _por_kernel()[build]
     pasta = POR_KERNEL / build
-    assert _sha(pasta / f"{DRIVER}.c") == campos["SHA256_PATCHED_C"]
-    assert _sha(pasta / "hid-ids.h") == campos["SHA256_HID_IDS_H"]
-    assert sorted(p.name for p in (pasta / "patch").glob("*.patch")) == sorted(_serie())
-    desfeito = _desfaz_a_serie(pasta / f"{DRIVER}.c", pasta / "patch", tmp_path / "x.c")
+    assert _sha(_do_kernel(pasta, f"{DRIVER}.c")) == campos["SHA256_PATCHED_C"]
+    assert _sha(_do_kernel(pasta, "hid-ids.h")) == campos["SHA256_HID_IDS_H"]
+    assert sorted(p.name for p in _do_kernel(pasta, "patch").glob("*.patch")) == sorted(_serie())
+    desfeito = _desfaz_a_serie(
+        _do_kernel(pasta, f"{DRIVER}.c"), _do_kernel(pasta, "patch"), tmp_path / "x.c"
+    )
     assert desfeito == campos["SHA256_VANILLA_C"], (
         f"a série de {build} desfeita não devolve o de fábrica do kernel dele"
     )
