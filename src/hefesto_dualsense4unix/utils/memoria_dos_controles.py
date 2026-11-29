@@ -345,6 +345,22 @@ INVENTARIO: tuple[Lugar, ...] = (
         devolve=False,
     ),
     Lugar(
+        "core-pattern-de-antes", "varlib", "core-pattern.anterior",
+        "scripts/bt_crash_capture.sh:GUARDADO",
+        ROOT, CASA, COPIAR,
+        "o core_pattern de antes da captura forense, que o --off devolve; "
+        "não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
+        "apelidos-do-adaptador", "varlib", "apelidos-do-adaptador.tsv*",
+        "scripts/bt_active_mode.sh:APELIDOS",
+        ROOT, CASA, COPIAR,
+        "o nome de cada adaptador antes do prefixo Nintendo, que volta quando ele deixa de "
+        "hospedar; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
         "zeros-dos-sensores", "config", f"{_C}/zeros-dos-sensores.json",
         "utils/session.py:_ZEROS_DOS_SENSORES_FILE",
         USUARIO, CONTROLES, MOVER,
