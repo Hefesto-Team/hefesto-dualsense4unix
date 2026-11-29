@@ -33,6 +33,7 @@ def _linha_da_steam(texto: str) -> str:
 
 
 def test_a_pagina_traz_a_remocao_e_o_que_a_evita_na_mesma_linha() -> None:
+    """D-2911-O-INSTALL-AVISA-QUE-APAGA-O-PROTON-SEM-JOGO."""
     linha = _linha_da_steam(PAGINA.read_text(encoding="utf-8"))
     assert "saem de vez" in linha and "sem cópia" in linha
     assert "--no-proton-pin" in linha and "--dry-run" in linha

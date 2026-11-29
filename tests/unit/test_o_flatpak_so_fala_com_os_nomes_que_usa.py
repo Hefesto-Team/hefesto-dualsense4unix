@@ -46,6 +46,7 @@ def _sem_barramento_inteiro(args: list[str]) -> bool:
 
 
 def test_o_manifesto_nao_pede_o_barramento_de_sessao_inteiro() -> None:
+    """D-2911-O-FLATPAK-FALA-SO-COM-OS-NOMES-QUE-USA."""
     assert _sem_barramento_inteiro(_finish_args())
 
 
