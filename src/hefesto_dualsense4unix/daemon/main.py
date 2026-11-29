@@ -6,7 +6,12 @@ import os
 import sys
 
 from hefesto_dualsense4unix.core.controller import IController
-from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig, IpcIndisponivel
+from hefesto_dualsense4unix.daemon.lifecycle import (
+    DEFAULT_POLL_HZ,
+    Daemon,
+    DaemonConfig,
+    IpcIndisponivel,
+)
 from hefesto_dualsense4unix.utils.logging_config import (
     configure_logging,
     get_logger,
@@ -140,8 +145,7 @@ def montar_a_configuracao(poll_hz: int | None = None) -> DaemonConfig:
 
     servidor_dsu = servidor_dsu_declarado()
     config = DaemonConfig(
-        poll_hz=poll_hz or numero_do_ambiente(
-            "HEFESTO_DUALSENSE4UNIX_POLL_HZ", 60, piso=1, teto=1000),
+        poll_hz=poll_hz or DEFAULT_POLL_HZ,
         keyboard_emulation_enabled=(
             os.getenv("HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION", "1") != "0"
         ),

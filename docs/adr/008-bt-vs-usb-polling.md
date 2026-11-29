@@ -44,6 +44,8 @@ lido pelo daemon. A chave real é a variável de ambiente
 `HEFESTO_DUALSENSE4UNIX_POLL_HZ`, lida em `daemon/main.py` na subida (ou o
 parâmetro `poll_hz` do `run_daemon`).
 
+A variável saiu em 29/11/2026: ver a nota do fim.
+
 ## Nota de verificação — 2026-07-31
 
 Esta nota fica porque é a nota que impede alguém de "resolver" a ausência
@@ -97,3 +99,14 @@ tique anterior.
   gasta 27,5 ms de CPU por segundo (cerca de 116 µs por volta, contando a espera que acorda; a
   volta sozinha, 38 µs). O intervalo mínimo entre voltas (4 ms) segue valendo, e o custo com o pad
   de verdade se mede no ensaio.
+
+## Nota de 29/11/2026: a taxa do serviço tem uma porta só
+
+A variável `HEFESTO_DUALSENSE4UNIX_POLL_HZ` nunca valeu: o único chamador do `run_daemon`
+(`daemon start`) passa a opção `--poll-hz`, de padrão 60, e o `or` de `daemon/main.py` nunca chegava
+à variável (medido em 19/11/2026 com a variável em 250: o `run_daemon` recebeu 60). Decisão por
+delegação, a validar: a variável sai, e a taxa se muda só pela opção `--poll-hz` do `daemon start`. O motivo
+é o da nota de 16/10: o tique de 60 Hz é manutenção e tela, e a entrega ao jogo anda no ritmo do
+aparelho, então a variável já não contava «leituras do controle por segundo». O caminho descartado:
+o padrão da opção virar `None` e a variável passar a valer. A régua é
+`tests/unit/test_a_taxa_do_servico_tem_uma_porta_so.py`.

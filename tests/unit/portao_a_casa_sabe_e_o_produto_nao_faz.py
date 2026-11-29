@@ -320,15 +320,15 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_FAKE": (
         "Sobe o daemon com controle de mentira (`HEFESTO_DUALSENSE4UNIX_FAKE` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:20` e "
-        "`daemon_main` em `src/hefesto_dualsense4unix/daemon/main.py:122`). É a "
+        "`src/hefesto_dualsense4unix/daemon/main.py:25` e "
+        "`daemon_main` em `src/hefesto_dualsense4unix/daemon/main.py:127`). É a "
         "chave que permite a suíte inteira rodar sem aparelho na mesa. Ligá-la "
         "em produção seria o defeito, não a cura. MEDIDO em 12/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT": (
         "Diz ao controle de mentira se ele deve fingir cabo ou Bluetooth "
         "(`HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:23`). Irmã da chave FAKE e sem sentido fora "
+        "`src/hefesto_dualsense4unix/daemon/main.py:28`). Irmã da chave FAKE e sem sentido fora "
         "do controle de mentira — é "
         "instrumento de ensaio. MEDIDO em 12/08/2026."
     ),
@@ -380,7 +380,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_NICE": (
         "Prioridade de escalonamento do processo do daemon "
-        "(`nice_level` em `src/hefesto_dualsense4unix/daemon/main.py:111`). "
+        "(`nice_level` em `src/hefesto_dualsense4unix/daemon/main.py:116`). "
         "Ajuste de operação, não escolha publicada: a unit é quem decidiria "
         "isso, e decide por outros meios. MEDIDO em 12/08/2026."
     ),
@@ -401,16 +401,6 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "carregador a um diretório de mentira no teste; em produção o diretório "
         "é o do XDG. O INTERRUPTOR dos plugins é `..._PLUGINS_ENABLED`, que é "
         "outra chave. MEDIDO em 12/08/2026."
-    ),
-    "HEFESTO_DUALSENSE4UNIX_POLL_HZ": (
-        "Frequência do laço de poll (`HEFESTO_DUALSENSE4UNIX_POLL_HZ` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:144`). Já é escolha "
-        "publicada "
-        "por OUTRA porta — `--poll-hz` do subcomando `daemon start` "
-        "(`poll_hz` em `src/hefesto_dualsense4unix/cli/app.py:354`). A env é o atalho de ensaio "
-        "para o mesmo "
-        "número. "
-        "MEDIDO em 12/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS": (
         "O TETO de duração do toque curto do PS "
@@ -663,9 +653,9 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "Liga/desliga o teclado emulado (`HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:146`). É feature "
+        "`src/hefesto_dualsense4unix/daemon/main.py:150`). É feature "
         "de quem usa e "
-        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:145-145` "
+        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:149-149` "
         "(`keyboard_emulation_enabled`) escreve a "
         "precedência: default < esta env "
         "< o `keyboard_emulation.flag`, que é a decisão de quem usa. MEDIDO em "
@@ -781,7 +771,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "utils/session.py::save_keyboard_emulation",
         "MEDIDO em 12/08/2026: a env é o degrau do MEIO de uma precedência de "
-        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:145-145` "
+        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:149-149` "
         "(`keyboard_emulation_enabled`) "
         "— default da dataclass "
         "(True) < "
