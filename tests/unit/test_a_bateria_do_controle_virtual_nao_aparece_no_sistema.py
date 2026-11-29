@@ -153,6 +153,7 @@ pytestmark = pytest.mark.skipif(shutil.which("gcc") is None, reason="sem o gcc")
 def test_o_pad_virtual_nao_registra_bateria_e_o_controle_de_outra_faixa_registra(
     fonte: str, tmp_path: Path
 ) -> None:
+    """Prova da D-2911-A-BATERIA-DO-CONTROLE-VIRTUAL-NAO-APARECE-NO-SISTEMA."""
     funcao = _funcao(_fontes(tmp_path)[fonte].read_text(encoding="utf-8"))
     registrados = registrados_por_endereco(funcao, tmp_path, FORJADOS + OUTRAS_FAIXAS)
     assert registrados == {**{e: 0 for e in FORJADOS}, **{e: 1 for e in OUTRAS_FAIXAS}}
