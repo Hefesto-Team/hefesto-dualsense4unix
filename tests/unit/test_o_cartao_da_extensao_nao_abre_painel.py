@@ -162,8 +162,9 @@ def medida() -> dict[str, dict]:
     ambiente = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     filho = subprocess.run([sys.executable, "-c", _SONDA, str(DESENHO)], input=json.dumps(casos),
                            env=ambiente, capture_output=True, text=True, timeout=300)
-    if filho.returncode != 0:
-        pytest.skip(f"o WebKit não subiu na tela de mentira: {filho.stderr.strip()[-300:]}")
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    a_sonda_do_webkit_subiu(filho)
     return dict(json.loads(filho.stdout.strip().splitlines()[-1]))
 
 

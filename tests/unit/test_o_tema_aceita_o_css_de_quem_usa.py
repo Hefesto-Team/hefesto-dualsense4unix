@@ -471,8 +471,9 @@ def pintura() -> dict[str, list[Any]]:
     exigir_gi_real("abre a PonteDaTela, que carrega o GTK")
     filho = subprocess.run([sys.executable, "-c", _SONDA], env=dict(
         os.environ, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, timeout=180)
-    if filho.returncode != 0:
-        pytest.skip(f"o WebKit não subiu na tela de mentira: {filho.stderr.strip()[-300:]}")
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    a_sonda_do_webkit_subiu(filho)
     return dict(json.loads(filho.stdout.strip().splitlines()[-1]))
 
 

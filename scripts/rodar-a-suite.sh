@@ -455,7 +455,7 @@ rodar_pytest() {
   ambiente=(PYTHONPATH="$RAIZ/src")
   [ -z "$pilha" ] || ambiente=(LD_PRELOAD="$pilha${LD_PRELOAD:+ $LD_PRELOAD}" "${ambiente[@]}")
   ${limite[@]+"${limite[@]}"} env "${ambiente[@]}" \
-    "$PY" -m pytest "$@" "${extra[@]}" -q -p no:cacheprovider > "$log" 2>&1
+    "$PY" -m pytest "$@" "${extra[@]}" -q -rs -p no:cacheprovider > "$log" 2>&1
   rc_do_processo=$?
   linha=$(grep -E '(passed|failed|errors?|skipped|deselected|no tests ran).* in [0-9.]+s' "$log" | tail -1)
   case "$linha" in
@@ -606,11 +606,26 @@ else
   : > "$falhas"
 fi
 quantas=$(wc -l < "$falhas")
+arquivo_dos_pulos="$SAIDA/pulados.txt"
+[ -z "${PARTIDO:-}" ] || arquivo_dos_pulos="$SAIDA/pulados-$so_esta.txt"
+if [ ${#logs_desta_corrida[@]} -gt 0 ]; then
+  grep -ho "^SKIPPED .*" "${logs_desta_corrida[@]}" 2>/dev/null | sort -u > "$arquivo_dos_pulos"
+else
+  : > "$arquivo_dos_pulos"
+fi
 echo "testes que passaram: $passaram · pulados: $pulados"
+if [ -z "${PARTIDO:-}" ] && [ -s "$arquivo_dos_pulos" ]; then
+  if censo=$("$PY" "$RAIZ/scripts/check_pulos_esperados.py" --corrida "$arquivo_dos_pulos" 2>&1); then
+    echo "${censo%%$'\n'*}"
+  else
+    printf '%s\n' "$censo"
+    vermelhos=$((vermelhos + 1))
+  fi
+fi
 echo "partes verdes: $verdes · partes com vermelho: $vermelhos · testes vermelhos: $quantas"
 [ "$quantas" -eq 0 ] || { echo; cat "$falhas"; }
 echo
-echo "os logs ficam em $SAIDA"
+echo "os logs ficam em $SAIDA (falhas em falhas.txt, pulos em pulados.txt)"
 rc=1
 [ "$vermelhos" -eq 0 ] && rc=0
 if [ -n "$recibo_da_corrida" ]; then

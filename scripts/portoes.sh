@@ -99,6 +99,7 @@ rapido|docstring-longa-morde|pytest|tests/unit/test_a_docstring_longa_so_desce.p
 rapido|texto-enxuto|py|scripts/o-texto-enxuto.py --conferir --mudados|@sempre
 rapido|texto-enxuto-catraca|py|scripts/o-texto-enxuto.py --catraca|src/** scripts/o-texto-enxuto.py docs/data/o-texto-enxuto.json
 rapido|texto-enxuto-morde|pytest|tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py|scripts/catraca.py scripts/check_a_origem.py scripts/o-peso.py scripts/check_codigo_sem_comentario.py scripts/check_docstring_longa.py scripts/hooks/pre-commit scripts/neutralizar-o-texto.py scripts/o-texto-enxuto.py scripts/portoes.sh scripts/prosa_do_codigo.py scripts/validar-citacoes-de-linha.py .pre-commit-config.yaml .github/workflows/ci.yml docs/data/o-texto-enxuto.json pyproject.toml tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py
+rapido|pulos-esperados|py|scripts/check_pulos_esperados.py|tests/** docs/data/pulos-esperados.csv scripts/check_pulos_esperados.py
 rapido|ruff|bin|ruff check src/ tests/|src/** tests/** pyproject.toml .gitignore
 completo|shellcheck|bin|shellcheck -S error scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh|scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh
 completo|referencias-docs|py|scripts/validar-referencias-docs.py --all
@@ -124,6 +125,7 @@ ARGUMENTO-DO-EVENTO|scripts/check_paridade_transporte.py|10/10/2026: além do ce
 ARGUMENTO-DO-EVENTO|scripts/check_a_origem.py|10/10/2026: o CI o chama direto, com `--base` (o `BASE_DA_FAIXA` do passo). Desde 20/11/2026 o argumento é aceito e não tem efeito: o peso se mede contra o piso e o orçamento da leva, não contra uma faixa; sai do passo quando o `ci.yml` for tocado.
 ARGUMENTO-DO-EVENTO|scripts/check_autoria.py|10/10/2026: o `autoria.yml` o chama com as refs do evento (`historia origin/dev origin/main <tags>`, `arvore "$REV"`, o texto do PR), que só o runner tem.
 ARGUMENTO-DO-EVENTO|scripts/check_a_coleta_sem_gtk.py|10/10/2026: no CI ele julga (`--julgar`) a coleta que o próprio passo acabou de gravar sem o `gi`; em casa ele coleta sozinho, com o `gi` e o `cairo` bloqueados.
+FORA-DO-CI|scripts/check_pulos_esperados.py|29/11/2026, O-PULO-DA-SUITE-TEM-CENSO-E-A-SONDA-NAO-ESCONDE-FALHA-01: o CI o roda pelo `rodar-a-suite.sh`, que confere o `pulados.txt` da própria corrida contra o censo (docs/data/pulos-esperados.csv) e reprova o pulo que o censo não conhece ou cuja falta a máquina não tem; o modo da árvore (toda razão de pulo em tests/ está no censo) roda aqui no rápido, e os portões de pytest o rodam sobre a saída de cada um.
 FORA-DO-LOCAL|scripts/rodar-a-suite.sh|27/09/2026: é a suíte inteira, e em casa roda no fecho, com a máquina livre, depois dos portões (a lista «Antes de fechar qualquer leva»): toca nós uinput de verdade e leva quarenta minutos. No CI é o job gtk-real, com o GTK real.
 DIV
 }
@@ -468,7 +470,7 @@ _comando_do_portao() {
     bash) cmd="bash $argv" ;;
     bin)  cmd="$(_bin "${argv%% *}") ${argv#* }"
           case " $_EM_FAIXAS " in *" ${G_ID[$i]} "*) cmd="$(_em_faixas "$argv")" ;; esac ;;
-    pytest) cmd="env ${_AMBIENTE_DE_MENTIRA[*]//$LAR_DE_MENTIRA/$LAR_DE_MENTIRA/$i} TMPDIR=$LAR_DE_MENTIRA/$i/tmp $(_prefixo_de_tela "$LAR_DE_MENTIRA/$i" "$i") bash -c '$_ANOTA_O_RC' $LAR_DE_MENTIRA/$i/pytest.rc $PY -m pytest -q -p no:cacheprovider $argv"
+    pytest) cmd="env ${_AMBIENTE_DE_MENTIRA[*]//$LAR_DE_MENTIRA/$LAR_DE_MENTIRA/$i} TMPDIR=$LAR_DE_MENTIRA/$i/tmp $(_prefixo_de_tela "$LAR_DE_MENTIRA/$i" "$i") bash -c '$_ANOTA_O_RC' $LAR_DE_MENTIRA/$i/pytest.rc $PY -m pytest -q -rs -p no:cacheprovider $argv"
             [ -n "$SEMAFORO" ] && cmd="$SEMAFORO $cmd" ;;
   esac
   echo "$cmd"
@@ -589,6 +591,11 @@ for ((n = 0; n < N; n++)); do
   fi
   SOMA_MS=$((SOMA_MS + ms))
 
+  if [ "$rc" -eq 0 ] && [ "$runner" = pytest ] && [ -f "$RAIZ/scripts/check_pulos_esperados.py" ]; then
+    _censo="$("$PY" "$RAIZ/scripts/check_pulos_esperados.py" --corrida "$OUT/$n.out" 2>&1)" \
+      || { rc=1; saida="$saida"$'\n'"$_censo"; }
+  fi
+
   nao_mediu=0
   case "$saida" in "NÃO MEDIDO"*) nao_mediu=1 ;; esac
   if [ "$rc" -eq 0 ] && [ "$nao_mediu" -eq 1 ]; then
@@ -604,6 +611,7 @@ for ((n = 0; n < N; n++)); do
         | tail -1 | grep -o '[0-9]\+ skipped' | grep -o '[0-9]\+' || true)"
       if [ -n "$pulos" ]; then
         printf '      %s teste(s) pulado(s)\n' "$pulos"
+        grep -h '^SKIPPED ' "$OUT/$n.out" | cut -c1-170 | sed 's/^/        /'
         PULADOS+=("$id: $pulos teste(s) pulado(s)")
       fi
     fi

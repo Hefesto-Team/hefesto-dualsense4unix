@@ -197,8 +197,9 @@ def test_a_barra_apaga_e_acende_no_navegador_sem_perder_o_arrasto(
                            input=json.dumps({"barra": (1212, 809, passos)}),
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
                            capture_output=True, text=True, timeout=300)
-    if filho.returncode != 0:
-        pytest.skip(f"o WebKit não subiu na tela de mentira: {filho.stderr.strip()[-300:]}")
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    a_sonda_do_webkit_subiu(filho)
     instalou, *lidos = json.loads(filho.stdout.strip().splitlines()[-1])["barra"]
     assert instalou == "ok" and all(isinstance(v, str) for v in lidos), lidos
     antes, apagou, de_novo, acendeu, segue = (json.loads(v) for v in lidos)
@@ -256,8 +257,9 @@ def test_a_dica_da_barra_apagada_se_ve_com_a_camada_da_janela(
                            input=json.dumps({"dica": (1212, 809, passos)}),
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
                            capture_output=True, text=True, timeout=300)
-    if filho.returncode != 0:
-        pytest.skip(f"o WebKit não subiu na tela de mentira: {filho.stderr.strip()[-300:]}")
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    a_sonda_do_webkit_subiu(filho)
     _, pairou, lido = json.loads(filho.stdout.strip().splitlines()[-1])["dica"]
     assert pairou == "pairou", pairou
     dica = json.loads(lido)
