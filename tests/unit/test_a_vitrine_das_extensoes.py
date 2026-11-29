@@ -7,9 +7,10 @@ chave, com o corpo trocado ou mais velho que o guardado, a vitrine fica como est
 catálogo conferido, o quadro some. D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO: o
 manifesto e o catálogo escolhem o glifo e a cor numa lista fechada.
 
-MORDIDAS (rodadas pela coordenação, com a cura arrancada e o md5 conferido): a conferência que
-aceita tudo, a lista que não tira a já instalada, o texto do catálogo sem escapar, o quadro que
-não some vazio.
+MORDIDAS (com a cura arrancada e o md5 conferido): a conferência que aceita tudo, a aritmética
+do Ed25519 trocada (só a assinatura feita fora do produto a vê), a lista que não tira a já
+instalada, o texto do catálogo sem escapar, o quadro que não some vazio, a busca sem a trava de
+uma por vez.
 """
 from __future__ import annotations
 
@@ -134,6 +135,49 @@ def test_a_assinatura_que_fecha_devolve_a_confianca_e_a_que_nao_fecha_recusa() -
         minisign.conferir_minisign(bruto, b"lixo", CHAVE)
 
 
+RFC_8032 = (
+    ("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+     "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e3970"
+     "1cf9b46bd25bf5f0595bbe24655141438e7a100b"),
+    ("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+     "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613"
+     "d0f11d8c387b2eaeb4302aeeb00d291612bb0c00"),
+)
+
+CHAVE_DE_FORA = "RWQRIjNEVWZ3iNdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Ea"
+CORPO_DE_FORA = (
+    '{"formato": 1, "extensoes": [{"id": "imersao", "nome": "Modo imersão", "versao": '
+    '"0.5.6", "endereco": "https://github.com/Hefesto-Team/hefesto-mod-imersao", "toca": '
+    '"vibração, gatilhos e luz", "icone": "pulso", "cor": "pink", "origem": '
+    '"oficial"}]}').encode()
+ASSINATURA_DE_FORA = (
+    b"untrusted comment: assinatura feita fora do produto\n"
+    b"RUQRIjNEVWZ3iFTNIH0PKRx32xCkOqiHbCbEqtC6RiaL99MuCHY09Xx+tET0KqhodzpjV6Uv209XA4Qa49wqUDs36PRx"
+    b"PON2SA4=\n"
+    b"trusted comment: vitrine 2026-11-29T12:00:00Z\n"
+    b"0U+V9ENeZyAwV1kStvLdJmMFJHpwX8UD6iWjScqh7oeyVTI0nt+Ud3Vb1FWeezCxoX2JfVEa+XCP09tBtGknDA==\n"
+)
+
+
+def test_a_conferencia_fecha_com_assinatura_feita_fora_do_produto() -> None:
+    """Os vetores da RFC 8032 e um catálogo assinado por outra implementação do Ed25519 (a da
+    biblioteca ``cryptography``, com a semente do primeiro vetor, gravado aqui como bytes): o
+    assinador do próprio teste usa a aritmética do módulo e fecharia mesmo com a aritmética
+    errada."""
+    for publica, mensagem, assinatura in RFC_8032:
+        assert minisign.conferir_ed25519(bytes.fromhex(publica), bytes.fromhex(mensagem),
+                                         bytes.fromhex(assinatura))
+        torta = bytearray(bytes.fromhex(assinatura))
+        torta[5] ^= 1
+        assert not minisign.conferir_ed25519(bytes.fromhex(publica), bytes.fromhex(mensagem),
+                                             bytes(torta))
+    catalogo = vitrine.ler_o_catalogo(CORPO_DE_FORA, ASSINATURA_DE_FORA, CHAVE_DE_FORA)
+    assert [e.id for e in catalogo.entradas] == ["imersao"]
+    with pytest.raises(AssinaturaRecusadaError, match="não fecha com o arquivo"):
+        vitrine.ler_o_catalogo(CORPO_DE_FORA.replace(b"0.5.6", b"0.5.7"), ASSINATURA_DE_FORA,
+                               CHAVE_DE_FORA)
+
+
 def test_o_catalogo_assinado_lista_so_as_entradas_inteiras() -> None:
     bruto = _catalogo(
         _entrada("imersao"),
@@ -237,6 +281,28 @@ def test_a_busca_e_uma_por_vez_e_o_prazo_segue_o_resultado(tmp_path: pathlib.Pat
     relogio[0] += 2
     assert v.pedir_a_busca() is True
     v.esperar_a_busca()
+
+
+def test_com_a_busca_em_curso_o_tique_seguinte_nao_abre_outra(tmp_path: pathlib.Path) -> None:
+    """A rede lenta (até o prazo de cada arquivo) atravessa vários tiques da aba: cada um pede a
+    busca, e só a primeira sai até a resposta voltar."""
+    import threading
+
+    rede = _rede()
+    solta = threading.Event()
+
+    def lenta(endereco: str, teto: int) -> bytes:
+        solta.wait(10)
+        return rede(endereco, teto)
+
+    v = vitrine.Vitrine(tmp_path / "v", baixar=lenta, chave_publica=CHAVE, agora=lambda: 1000.0)
+    try:
+        assert v.pedir_a_busca() is True
+        assert [v.pedir_a_busca() for _ in range(3)] == [False] * 3
+    finally:
+        solta.set()
+        v.esperar_a_busca()
+    assert len(rede.pedidos) == 2
 
 
 def test_a_busca_de_verdade_so_vai_ao_repositorio_da_vitrine() -> None:
