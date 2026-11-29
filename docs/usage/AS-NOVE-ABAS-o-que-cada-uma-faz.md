@@ -252,7 +252,7 @@ traz ligadas, o Modo imersão e o Gerenciador de tema, são de uso diário e est
 O que ainda pode mudar é a porta das extensões de fora (hoje na versão 2 do
 [contrato](../protocol/porta-das-modificacoes.md)) e cada extensão que você
 instala; sai da Experimental o que já foi medido ao longo do tempo e provado
-nos quatro controles, no cabo e no rádio.
+nos quatro controles, no cabo e pelo Bluetooth.
 
 - **Extensões**: cada extensão instalada tem uma chave para ligar e desligar, o
   ⋮ (**Atualizar**, **Ver permissões**, **Remover**) e a janela de configurar,
