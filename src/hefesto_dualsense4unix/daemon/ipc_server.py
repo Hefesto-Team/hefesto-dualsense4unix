@@ -508,12 +508,6 @@ def _o_par_do_soquete(writer: asyncio.StreamWriter) -> int | None:
 
 
 async def _descartar_o_resto_da_linha(reader: asyncio.StreamReader) -> None:
-    """Lê e joga fora o fim da linha que passou do teto, para o erro chegar a quem ainda escreve.
-
-    Fechar com bytes por ler faz o núcleo mandar RST e o cliente perde a resposta já enviada. Para
-    na quebra de linha, no fim da conexão, num silêncio de ``_ESPERA_DO_RESTO_S`` ou no teto de
-    ``TETO_DO_RESTO_DA_LINHA`` bytes.
-    """
     restante = TETO_DO_RESTO_DA_LINHA
     try:
         while restante > 0:
