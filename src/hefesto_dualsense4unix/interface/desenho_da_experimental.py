@@ -1513,8 +1513,7 @@ A_TODOS = "todos"
 
 
 class Ultima(NamedTuple):
-    """Uma escrita que chegou ao controle, para a faixa: o canal, o controle, há quanto tempo e o
-    nome do efeito, quando a extensão o declarou."""
+    """Uma escrita que chegou ao controle: canal, controle, há quanto tempo e o efeito nomeado."""
 
     canal: str
     controle: str
@@ -1566,8 +1565,6 @@ def _ultima_html(u: Ultima, novo: bool) -> str:
 
 
 def _ultimas_html(ultimas: Sequence[Ultima]) -> str:
-    """Cada escrita diz o nome do efeito que a extensão deu à escrita, com o canal na dica; sem o
-    nome, diz o canal."""
     itens = "".join(_ultima_html(u, n == 0) for n, u in enumerate(list(ultimas)[:ULTIMAS_DA_FAIXA]))
     return f'<div class="fx-feed" aria-live="polite">{itens}</div>' if itens else ""
 
@@ -1578,8 +1575,7 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
     extensão publica (Tocando, Calado ou Esperando um jogo) com a frase da situação (o jogo, ou o
     motivo do calado), os pares das ``linhas`` e do ``perfil`` e, com o pedaço
     ``controle``, as últimas escritas que chegaram ao controle, com o canal, o controle e há
-    quanto tempo, e o nome do efeito quando a extensão o declarou (a faixa não as mostra calada). Esperando
-    um jogo, a faixa ganha o botão que abre a aba Jogar. Sem a
+    quanto tempo, com o nome do efeito se a extensão o deu (calada, não as mostra; esperando, ganha o botão da aba Jogar). Sem a
     situação, a pílula diz Ligada; com a extensão parada, a palavra do
     processo. As últimas escritas são as que a janela lembra; na falta, as do ``ao_vivo``."""
     ligada = bool(estado and estado.get("ligado") is True)
