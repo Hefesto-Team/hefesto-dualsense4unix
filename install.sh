@@ -3832,6 +3832,13 @@ fi
 step "11a" "Proton pinado: baixar e conferir a versão validada (antes de fechar a Steam)"
 PROTON_PIN_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/proton_pin.py"
 PYTHON_DO_PINO="/usr/bin/env python3"
+_PY_SOBRAS_DO_PROTON='
+from hefesto_dualsense4unix.integrations import proton_pin as pp
+for sobra in [*pp.versoes_que_sobram(), *pp.sobras_das_casas_do_heroic()]:
+    print("%s (%d MB)" % (sobra.pasta, sobra.tamanho // 2**20))
+for tarball in pp.tarballs_que_sobram():
+    print("%s (tarball do cache)" % tarball)
+'
 [[ -x "${VENV_DIR}/bin/python" ]] && PYTHON_DO_PINO="${VENV_DIR}/bin/python"
 _pp_pronto=0
 if [[ "${NO_PROTON_PIN}" -eq 1 ]]; then
@@ -4065,6 +4072,17 @@ if [[ "${NO_PROTON_PIN}" -eq 0 && "${DRY_RUN:-0}" -ne 1 && -f "${PROTON_PIN_PY}"
 elif [[ "${DRY_RUN:-0}" -eq 1 && "${NO_PROTON_PIN}" -eq 0 ]]; then
     _faria "apontar para a mesma versão do Proton os jogos do Heroic (nativo e Flatpak) e os das extensões que dizem como fixar; o jogo que roda pelo Wine fica, e a aba Lançadores o mostra"
     _faria "apagar as cópias velhas que o Hefesto deixou ao lado dos vdf da Steam (ficam a primeira e as cinco mais novas de cada família)"
+    _faria "apagar de vez, sem lixeira e sem volta, a versão do Proton que o Hefesto extraiu e nenhum jogo usa (só com a Steam e os jogos fechados; --no-proton-pin evita)"
+    # shellcheck disable=SC2086
+    _pp_sobras="$(PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}" ${PYTHON_DO_PINO} -c "${_PY_SOBRAS_DO_PROTON}" 2>/dev/null)" || _pp_sobras=""
+    if [[ -n "${_pp_sobras}" ]]; then
+        while IFS= read -r _pp_linha; do
+            _faria "  sairia: ${_pp_linha}"
+        done <<<"${_pp_sobras}"
+    else
+        _faria "  (hoje nenhuma versão do Proton está nessa situação)"
+    fi
+    unset _pp_sobras _pp_linha
 fi
 
 if [[ "${_steam_fechada_por_nos}" -eq 1 ]]; then
