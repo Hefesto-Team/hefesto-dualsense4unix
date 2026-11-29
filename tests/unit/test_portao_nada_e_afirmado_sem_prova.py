@@ -8,9 +8,9 @@ import pathlib
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MAPA = RAIZ / "docs/data/mapa-controles.csv"
 
-TETO_SEM_PROVA_NEM_RESSALVA = 35
+TETO_SEM_PROVA_NEM_RESSALVA = 26
 
-TETO_SEM_PROVA = 117
+TETO_SEM_PROVA = 86
 
 _SIM = {"sim", "1", "true"}
 
