@@ -1294,6 +1294,7 @@ class _Mexida:
     imp: str = ""
     mod: str = ""
     impedimentos: tuple[Any, ...] = ()
+    layouts: dict[str, tuple[str, Any]] = dataclasses.field(default_factory=dict)
     vistas: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
     frases: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
     html_conf: str = ""
@@ -1328,6 +1329,7 @@ class _Mexida:
         self.menu = self.permissoes = self.remover = self.conf = self.imp = self.mod = ""
         self.menu_na_conf = False
         self.impedimentos = ()
+        self.layouts = {}
         self.vistas = {}
         self.frases = {}
         self.html_conf = self.html_imp = self.html_mod = self.html_sim = self.html_dia = ""
@@ -2838,8 +2840,10 @@ def _sondar_a_steam() -> tuple[Any, ...]:
 
 
 def _montar_os_impedimentos(chave: str) -> None:
-    linhas = [exp.LinhaDeImpedimento(i.chave, i.jogo, i.frase, i.botao)
-              for i in _MEXIDA.impedimentos]
+    com_layout = [exp.LinhaDeImpedimento(f"entrada:{appid}", jogo, "", "", layout.resumo())
+                  for appid, (jogo, layout) in _MEXIDA.layouts.items()]
+    linhas = com_layout + [exp.LinhaDeImpedimento(i.chave, i.jogo, i.frase, i.botao)
+                           for i in _MEXIDA.impedimentos]
     nome = next((x.nome for x in desenho.cartoes(VIGIA.agora()) if x.chave == chave), chave)
     _MEXIDA.imp = chave
     _MEXIDA.html_imp = exp.impedimentos_miolo_html(nome, linhas)
@@ -2863,6 +2867,7 @@ def _curar_o_impedimento(chaves: tuple[str, ...] | None) -> str:
 
     atuais = _sondar_a_steam()
     alvo = [i for i in atuais if chaves is None or i.chave in chaves]
+    layouts = _layouts_dos_que_saem_do_steam_input(alvo, imp.ENTRADA)
     try:
         frase = imp.curar(alvo)
     except imp.ImpedimentoNaoCuradoError as exc:
@@ -2871,7 +2876,55 @@ def _curar_o_impedimento(chaves: tuple[str, ...] | None) -> str:
     finally:
         VIGIA.esquecer()
     _MEXIDA.impedimentos = _sondar_a_steam()
+    _MEXIDA.layouts.update(layouts)
     return frase
+
+
+def _layouts_dos_que_saem_do_steam_input(
+        alvo: list[Any], tipo_da_entrada: str) -> dict[str, tuple[str, Any]]:
+    """O layout que a Steam guarda de cada jogo que vai sair do Steam Input, lido ANTES da cura.
+
+    Só entra o jogo cujo layout traz troca de botões ou mira que o perfil entende. A leitura que
+    falha deixa o jogo sem linha de layout e nunca atrapalha a cura.
+    """
+    from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
+
+    achados: dict[str, tuple[str, Any]] = {}
+    for i in alvo:
+        if i.tipo != tipo_da_entrada:
+            continue
+        try:
+            layout = lop.layout_do_jogo(i.appid)
+        except Exception:
+            continue
+        if not layout.vazio:
+            achados[i.appid] = (i.jogo, layout)
+    return achados
+
+
+def _levar_o_layout(appid: str) -> None:
+    """Leva o layout guardado do jogo ao perfil dele e tira a linha da janela."""
+    from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
+
+    jogo, layout = _MEXIDA.layouts[appid]
+    lop.levar_ao_perfil_do_jogo(appid, layout, jogo)
+    del _MEXIDA.layouts[appid]
+
+
+@gesto("07-lancadores.html", exp.GESTO_DO_LAYOUT, grava="_levar_o_layout")
+def layout_da_steam_no_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """«Levar ao perfil»: a troca de botões e a mira da Steam vão ao perfil do jogo, sem recado."""
+    chave = _id_do_clique(o, exp.GESTO_DO_LAYOUT)
+    appid = chave.partition(":")[2]
+    if appid not in _MEXIDA.layouts:
+        raise RuntimeError("Esse layout já foi levado ao perfil.")
+    try:
+        _levar_o_layout(appid)
+    except ValueError as erro:
+        raise RuntimeError(str(erro)) from erro
+    _montar_os_impedimentos(desenho.STEAM)
+    _montar_a_conf(desenho.STEAM, ctx.state)
+    return _a_pintura_agora(ctx)
 
 
 @gesto("07-lancadores.html", "resolver-impedimento", grava="_curar_o_impedimento")
@@ -3116,7 +3169,8 @@ SEM_ECO: tuple[str, ...] = (
            exp.GESTO_DE_ESCOLHER,
            exp.GESTO_DO_GUARDAR_LANCADOR,
            "ver-impedimentos", "resolver-impedimento", "resolver-todos-os-impedimentos",
-           "identificar-lancador", "configurar-lancador", "criar-perfil-do-jogo")
+           exp.GESTO_DO_LAYOUT, "identificar-lancador", "configurar-lancador",
+           "criar-perfil-do-jogo")
 
 
 
