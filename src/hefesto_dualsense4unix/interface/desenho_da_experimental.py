@@ -93,6 +93,7 @@ class Extensao(NamedTuple):
     ajustavel: bool = True
     abre_a_configuracao: bool = False
     exige_o_sim: bool = False
+    recusa: tuple[str, str] = ("", "")
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -340,6 +341,15 @@ def _selo_da_extensao(ext: Extensao) -> str:
     return f'<span class="lanc-selo {origem}">{ext.selo}</span>'
 
 
+def _recusa_da_extensao(ext: Extensao) -> str:
+    """A marca curta ao lado da versão quando ligar ou atualizar recusou; a frase inteira vai na
+    dica, até o próximo gesto sobre a extensão. Sem recusa, vazio."""
+    palavra, frase = ext.recusa
+    if not frase:
+        return ""
+    return f'<span class="tm-recusa" tabindex="0" data-dica="{_a(frase)}">{_e(palavra)}</span>'
+
+
 def _o_que_a_extensao_faz(ext: Extensao) -> str:
     """A descrição da linha; com a atualização que espera o «sim», o aviso e o botão que abre o ⋮
     com as permissões."""
@@ -383,7 +393,7 @@ def extensao_html(ext: Extensao) -> str:
     return f'''          <div class="ext" data-modificacao="{_a(ext.chave)}">
             <span class="ext-ico" style="color:var(--{ext.cor})">{_icone(ext.chave)}</span>
             <div class="ext-quem" data-dica="{_a(ext.nome)}">
-              <span class="ext-sub"><span class="ext-nome">{_e(ext.nome)}</span>{_selo_da_extensao(ext)}<span class="ext-ver">{_e(ext.versao)}</span></span>
+              <span class="ext-sub"><span class="ext-nome">{_e(ext.nome)}</span>{_selo_da_extensao(ext)}<span class="ext-ver">{_e(ext.versao)}</span>{_recusa_da_extensao(ext)}</span>
               {_o_que_a_extensao_faz(ext)}
             </div>
             {_chave_html(ext)}
@@ -418,6 +428,8 @@ def fila_com_novo_html(filas: Sequence[Fila] = LANCADORES) -> str:
 
 
 RECUSA_DO_INSTALAR = "Não instalou"
+RECUSA_DO_LIGAR = "Não ligou"
+RECUSA_DO_ATUALIZAR = "Não atualizou"
 
 
 def instalar_html(endereco: str = "", recusa: str = "") -> str:
