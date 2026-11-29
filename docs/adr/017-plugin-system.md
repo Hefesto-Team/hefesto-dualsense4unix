@@ -106,7 +106,7 @@ de plugins. Mudancas breaking exigirao bump de versão da API e nota de migraç�
 ### Performance
 
 - Cada hook tem watchdog de `time.monotonic`: se demorar > 5 ms, emite log warning.
-- Três avisos consecutivos desativam o plugin automaticamente (flag `_PluginEntry.disabled`).
+- Três avisos entre as últimas vinte chamadas desativam o plugin automaticamente (flag `_PluginEntry.disabled`); desde 29/11/2026 a conta é por janela, ver a nota de 2026-11-29.
 - `on_tick` e chamado no poll loop principal (~60 Hz por padrão). Plugins **não** devem
   fazer I/O bloqueante ou chamadas de rede diretamente em `on_tick`.
 
@@ -188,6 +188,16 @@ O motivo foi medido: um `on_tick` que dorme 200 ms leva cada tique do laço a 20
 num gancho nunca devolve, então o vigia de três tiques lentos nem chega a rodar. Esta ADR segue valendo
 para a receita local de quem escreve o próprio plugin e o liga com `hefesto plugin ligar`, sabendo que
 ele roda dentro do serviço.
+
+## Nota de 2026-11-29: o vigia conta por janela
+
+Até aqui o vigia zerava a conta no primeiro tique rápido, então só três lentos SEGUIDOS desligavam o
+plugin. Medido (20 ms nos lentos, 60 tiques): lento e rápido alternados, 0,6 s parados e nunca
+desligado; dois lentos e um rápido, 0,8 s parados e nunca desligado. Agora o vigia guarda o resultado
+das últimas 20 chamadas do plugin (`_HOOK_JANELA`) e desliga o plugin quando 3 chamadas dessas
+(`_HOOK_DISABLE_THRESH`) passaram de 5 ms; uma chamada rápida não apaga os lentos que a janela ainda guarda. Um tropeço isolado
+num plugin rápido segue ligado. O gancho que nunca devolve continua fora do alcance do vigia: a saída
+dos plugins é outra sprint.
 
 ## Rodape
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -20,6 +21,8 @@ _HOOK_WARN_MS = 5.0 / 1000.0
 
 _HOOK_DISABLE_THRESH = 3
 
+_HOOK_JANELA = 20
+
 
 def _default_plugins_dir() -> Path:
     """Retorna o diretório padrão de plugins (~/.config/hefesto-dualsense4unix/plugins/)."""
@@ -29,12 +32,16 @@ def _default_plugins_dir() -> Path:
 
 
 class _PluginEntry:
-    """Envolve um Plugin com estado de watchdog."""
+    """Envolve um Plugin com o vigia: 3 chamadas lentas nas últimas 20 o desligam."""
 
     def __init__(self, plugin: Plugin) -> None:
         self.plugin = plugin
         self.disabled = False
-        self._slow_ticks: int = 0
+        self._janela: deque[bool] = deque(maxlen=_HOOK_JANELA)
+
+    @property
+    def _slow_ticks(self) -> int:
+        return sum(self._janela)
 
     def _call_hook(self, hook_name: str, *args: Any) -> None:
         """Chama um hook com watchdog de tempo."""
@@ -55,8 +62,9 @@ class _PluginEntry:
                 exc_info=True,
             )
         elapsed = time.monotonic() - t0
-        if elapsed > _HOOK_WARN_MS:
-            self._slow_ticks += 1
+        lento = elapsed > _HOOK_WARN_MS
+        self._janela.append(lento)
+        if lento:
             logger.warning(
                 "plugin_hook_lento",
                 plugin=self.plugin.name,
@@ -72,8 +80,6 @@ class _PluginEntry:
                     slow_ticks=self._slow_ticks,
                 )
                 self.disabled = True
-        else:
-            self._slow_ticks = 0
 
     def call_on_tick(self, state: ControllerState) -> None:
         self._call_hook("on_tick", state)
