@@ -290,6 +290,7 @@ class _Assinatura:
     filas: list[asyncio.Queue[Any]] = field(default_factory=list)
     tarefas: list[asyncio.Task[None]] = field(default_factory=list)
     memoria: dict[str, Any] | None = None
+    leitor: asyncio.Task[None] | None = None
 
 
 class _FilaDosBotoes(asyncio.Queue[dict[str, Any]]):
@@ -358,10 +359,12 @@ class _Conexao:
         self.assinaturas.append((topico, fila))
         feito.barramento.append((topico, fila))
 
-    def tarefa(self, feito: _Assinatura, corrotina: Coroutine[Any, Any, None], nome: str) -> None:
+    def tarefa(self, feito: _Assinatura, corrotina: Coroutine[Any, Any, None],
+               nome: str) -> asyncio.Task[None]:
         tarefa = asyncio.create_task(corrotina, name=nome)
         self.tarefas.append(tarefa)
         feito.tarefas.append(tarefa)
+        return tarefa
 
     def desassinar(self, publico: str, bus: EventBus) -> None:
         """Tira as filas, cancela o encaminhamento e as quedas de ``publico``: nada dele sobra."""
@@ -1896,8 +1899,8 @@ class Porta:
                     fila = asyncio.Queue(maxsize=DEFAULT_QUEUE_MAXSIZE)
                     feito.filas.append(fila)
                     feito.memoria = memoria
-                    con.tarefa(feito, self._ler_a_memoria(fila, memoria),
-                               f"mods-{con.sessao.mod_id}-memoria-leitor")
+                    feito.leitor = con.tarefa(feito, self._ler_a_memoria(fila, memoria),
+                                              f"mods-{con.sessao.mod_id}-memoria-leitor")
                 else:
                     fila = self.bus.subscribe(topico)
                     con.no_barramento(feito, topico, fila)
@@ -1919,18 +1922,20 @@ class Porta:
     def _atualizar_a_assinatura(self, con: _Conexao, publico: str,
                                 memoria: dict[str, Any] | None) -> None:
         """A assinatura que a conexão já tem não abre fila, tarefa nem assinante de novo: só a
-        memória pedida de outro jeito troca o leitor, na mesma fila."""
+        memória pedida de outro jeito troca o leitor, na mesma fila, e o encaminhamento da fila
+        ao soquete segue o mesmo."""
         feito = con.assinados[publico]
         if publico != TOPICO_DA_MEMORIA or memoria is None or memoria == feito.memoria:
             return
         assert con.sessao is not None
-        for tarefa in feito.tarefas:
-            tarefa.cancel()
-        con.tarefas = [t for t in con.tarefas if t not in feito.tarefas]
-        feito.tarefas.clear()
+        velho = feito.leitor
+        if velho is not None:
+            velho.cancel()
+            con.tarefas = [t for t in con.tarefas if t is not velho]
+            feito.tarefas = [t for t in feito.tarefas if t is not velho]
         feito.memoria = memoria
-        con.tarefa(feito, self._ler_a_memoria(feito.filas[0], memoria),
-                   f"mods-{con.sessao.mod_id}-memoria-leitor")
+        feito.leitor = con.tarefa(feito, self._ler_a_memoria(feito.filas[0], memoria),
+                                  f"mods-{con.sessao.mod_id}-memoria-leitor")
 
     def _ver_a_tela(self, con: _Conexao, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
         """O ``tela.ver`` do clique em «Ver a tela» abre a captura (sem ficha, a escolha do portal
