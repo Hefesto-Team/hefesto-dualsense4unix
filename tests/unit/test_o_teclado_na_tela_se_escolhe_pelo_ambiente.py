@@ -156,7 +156,8 @@ def avisos_dados(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
 def test_a_tabela_escolhe_pelo_ambiente_e_nao_pelo_que_esta_instalado(
     monkeypatch: pytest.MonkeyPatch, nome: str, esperado: str
 ) -> None:
-    """Com TODOS os programas instalados, quem decide é o ambiente, nunca o `shutil.which`."""
+    """D-2911-O-TECLADO-NA-TELA-NO-GNOME-E-NO-KDE-E-O-DO-AMBIENTE:
+    com TODOS os programas instalados, quem decide é o ambiente, nunca o `shutil.which`."""
     _ambiente(monkeypatch, nome)
     _tudo_instalado(monkeypatch)
     assert subsistema._osk_candidatos()[0] == esperado
