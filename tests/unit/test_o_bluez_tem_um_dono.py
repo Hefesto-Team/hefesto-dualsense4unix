@@ -587,12 +587,21 @@ def _fala_o_nome_do_bluez(valor: str) -> bool:
     return bool(_NOME_DO_BLUEZ.fullmatch(valor) or _COMECA_COM_O_NOME_DO_BLUEZ.match(valor))
 
 
-def _destinos_declarados(arvore: ast.Module) -> list[str]:
-    """Os destinos D-Bus que o módulo declara por inteiro: ``(nome, /caminho, …)`` na raiz."""
-    nomes: list[str] = []
+def _destinos_declarados(arvore: ast.Module) -> dict[str, str]:
+    """Os destinos D-Bus que o módulo declara por inteiro na raiz: variável -> nome no barramento.
+
+    Só conta a tupla ``(nome, /caminho, …)`` de literais, como ``_KWIN_TECLADO``.
+    """
+    destinos: dict[str, str] = {}
     for no in arvore.body:
-        valor = no.value if isinstance(no, (ast.Assign, ast.AnnAssign)) else None
-        if not isinstance(valor, ast.Tuple):
+        if isinstance(no, ast.Assign) and len(no.targets) == 1:
+            alvo: ast.expr | None = no.targets[0]
+        elif isinstance(no, ast.AnnAssign):
+            alvo = no.target
+        else:
+            continue
+        valor = no.value
+        if not isinstance(alvo, ast.Name) or not isinstance(valor, ast.Tuple):
             continue
         itens = [
             i.value for i in valor.elts if isinstance(i, ast.Constant) and isinstance(i.value, str)
@@ -603,8 +612,38 @@ def _destinos_declarados(arvore: ast.Module) -> list[str]:
             and _NOME_NO_BARRAMENTO.fullmatch(itens[0])
             and itens[1].startswith("/")
         ):
-            nomes.append(itens[0])
-    return nomes
+            destinos[alvo.id] = itens[0]
+    return destinos
+
+
+def _conversas_com_outro_destino(arvore: ast.Module, destinos: dict[str, str]) -> set[int]:
+    """Os literais que estão num argv (lista ou tupla) que leva um destino declarado.
+
+    O argv leva o destino pelo ``*VARIAVEL`` da tupla declarada ou pelo nome no barramento escrito.
+    """
+    nomes = set(destinos.values())
+    ids: set[int] = set()
+    for no in ast.walk(arvore):
+        if not isinstance(no, (ast.List, ast.Tuple)):
+            continue
+        leva = any(
+            (isinstance(e, ast.Starred) and isinstance(e.value, ast.Name)
+             and e.value.id in destinos)
+            or (isinstance(e, ast.Constant) and e.value in nomes)
+            for e in no.elts
+        )
+        if leva:
+            ids.update(id(e) for e in no.elts)
+    return ids
+
+
+def _argvs(arvore: ast.Module) -> set[int]:
+    return {
+        id(e)
+        for no in ast.walk(arvore)
+        if isinstance(no, (ast.List, ast.Tuple))
+        for e in no.elts
+    }
 
 
 def segundos_donos(fonte: str) -> list[tuple[int, str]]:
@@ -612,22 +651,27 @@ def segundos_donos(fonte: str) -> list[tuple[int, str]]:
 
     A régua julga pelo destino da conversa: o nome ``org.bluez`` e o caminho dele reprovam
     onde estiverem, e o programa que só fala com o BlueZ também. Uma ferramenta genérica do
-    barramento (``busctl``, ``gdbus``, ``dbus-send``) reprova a menos que o módulo declare,
-    por inteiro, outro destino (nome, caminho) e não nomeie o BlueZ em lugar nenhum.
+    barramento (``busctl``, ``gdbus``, ``dbus-send``) reprova a menos que o módulo não nomeie
+    o BlueZ em lugar nenhum e declare por inteiro outro destino (nome, caminho); num argv,
+    o literal passa só se aquele argv leva esse destino; fora de argv (o nome dado ao
+    ``which``), basta a declaração.
     """
     arvore = ast.parse(fonte)
     docs = _docstrings(arvore)
     literais = [
-        (no.lineno, no.value.strip())
+        (no, no.lineno, no.value.strip())
         for no in ast.walk(arvore)
         if isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docs
     ]
     nomeia_o_bluez = any(
-        _fala_o_nome_do_bluez(v) or "org.bluez" in v for _l, v in literais
+        _fala_o_nome_do_bluez(v) or "org.bluez" in v or "/org/bluez" in v
+        for _n, _l, v in literais
     )
-    outro_destino = bool(_destinos_declarados(arvore)) and not nomeia_o_bluez
+    destinos = {} if nomeia_o_bluez else _destinos_declarados(arvore)
+    com_destino = _conversas_com_outro_destino(arvore, destinos)
+    em_argv = _argvs(arvore)
     achados: list[tuple[int, str]] = []
-    for linha, valor in literais:
+    for no, linha, valor in literais:
         if _fala_o_nome_do_bluez(valor):
             achados.append((linha, valor))
             continue
@@ -638,7 +682,10 @@ def segundos_donos(fonte: str) -> list[tuple[int, str]]:
             ferramenta = casou.group(1)
         else:
             continue
-        if ferramenta in _DO_BARRAMENTO and outro_destino:
+        conversa_com_outro = id(no) in com_destino or (
+            id(no) not in em_argv and valor == ferramenta
+        )
+        if ferramenta in _DO_BARRAMENTO and destinos and conversa_com_outro:
             continue
         achados.append((linha, valor))
     return achados
@@ -684,6 +731,26 @@ def test_a_regua_julga_pelo_destino_e_nao_pelo_nome_do_programa() -> None:
     assert sorted(v for _l, v in segundos_donos(com_bluez)) == ["busctl", "busctl", "org.bluez"]
     so_bluez = kwin + "def parear():\n    return ['bluetoothctl', 'pair']\n"
     assert [v for _l, v in segundos_donos(so_bluez)] == ["bluetoothctl"]
+
+
+def test_a_isencao_vale_para_a_conversa_e_nao_para_o_modulo() -> None:
+    """Outro ``busctl`` no módulo do KWin, sem o destino declarado no argv, reprova."""
+    kwin = (
+        "import shutil\n"
+        "_KWIN = ('org.kde.KWin', '/VirtualKeyboard', 'org.kde.kwin.VirtualKeyboard')\n"
+        "_FERRAMENTA = {'kwin': 'busctl'}\n"
+        "def aberto():\n"
+        "    shutil.which(_FERRAMENTA['kwin'])\n"
+        "    return ['busctl', '--user', 'get-property', *_KWIN, 'visible']\n"
+    )
+    assert segundos_donos(kwin) == []
+    destino_de_fora = kwin + (
+        "def derrubar(destino, caminho):\n"
+        "    return ['busctl', '--system', 'call', destino, caminho, 'Disconnect']\n"
+    )
+    assert [v for _l, v in segundos_donos(destino_de_fora)] == ["busctl"]
+    pelo_caminho = kwin + "_ADAPTADOR = '/org/bluez/hci0'\n"
+    assert [v for _l, v in segundos_donos(pelo_caminho)] == ["busctl", "busctl"]
 
 
 def test_ninguem_fala_com_o_bluez_fora_do_dono() -> None:
