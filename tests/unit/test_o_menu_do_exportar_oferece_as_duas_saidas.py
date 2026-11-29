@@ -1,6 +1,7 @@
 """O menu do Exportar oferece as duas saídas.
 
-A sprint: O-PERFIL-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES-01. Desenho escolhido: a
+A sprint: O-PERFIL-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES-01.
+Decisão: D-2911-O-EXPORTAR-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES. Desenho escolhido: a
 opção A, um menu pequeno acima do Exportar, no estilo do menu do botão direito, com as duas saídas
 e a diferença na dica. O botão `.r-exportar` (`fim.html`) abre o menu (`base-comum.js`) e não manda
 mais o gesto sozinho (`hefesto_vivo.BOOTSTRAP`); cada item manda `exportar` com o `v` dele.
