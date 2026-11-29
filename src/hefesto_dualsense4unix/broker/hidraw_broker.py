@@ -4473,6 +4473,7 @@ def _o_repouso_do_inicio(
 
 
 def main(argv: list[str] | None = None) -> int:
+    ligar_a_pilha_da_queda_nativa()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--restore-all-and-exit",
@@ -4598,6 +4599,20 @@ def main(argv: list[str] | None = None) -> int:
     )
     broker.run()
     return 0
+
+
+def ligar_a_pilha_da_queda_nativa() -> None:
+    """A queda nativa (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) deixa a pilha no diário do sistema.
+
+    O ``faulthandler`` escreve ``Fatal Python error`` e a pilha de cada fio no descritor 2, o
+    stderr que a unit manda ao diário, sem passar pelo Python que caiu. O broker roda como root e
+    só com a biblioteca padrão: não passa pelo ``logging_config`` do produto. Quem já ligou o
+    ``faulthandler`` (``PYTHONFAULTHANDLER``) fica com o destino dele.
+    """
+    import faulthandler
+
+    if not faulthandler.is_enabled():
+        faulthandler.enable(file=2, all_threads=True)
 
 
 if __name__ == "__main__":  # pragma: no cover
