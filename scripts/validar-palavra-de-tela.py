@@ -157,7 +157,7 @@ cobertura:
   se somam, e nenhum substitui o outro;
 - **`app/` é o alcance da lista inteira; `cli/` lê só `TERMOS_DA_LINHA`.** A linha
   de comando é o outro texto que todo usuário lê (`console.print`, `typer.echo`,
-  o que entra numa lista de linhas e o `help=` de cada opção), e na linha «daemon» é
+  o que entra numa lista de linhas e o `help=` do grupo, do comando e de cada opção), e na linha «daemon» é
   o nome do verbo (`daemon start`), então o resto de `JARGAO_BANIDO` não vale ali:
   valem os termos que a decisão de produto tira de qualquer texto de quem usa,
   «mesa» e o termo de quem mantém o projeto. `core/` e `integrations/` não falam com ninguém;
@@ -367,6 +367,12 @@ ESCOADOUROS_DA_LINHA: dict[str, tuple[int, ...]] = {
     "secho": (0,),
     "append": (0,),
     "BadParameter": (0,),
+    "Typer": (),
+    "Option": (),
+    "Argument": (),
+    "command": (),
+    "callback": (),
+    "add_typer": (),
 }
 
 NOMEADOS_DA_LINHA = frozenset({"help", "message"})
@@ -588,8 +594,8 @@ def conferir_python(caminho: Path, nomes_de_tela: set[str]) -> list[str]:
                 f"{rotulo.arquivo}:{rotulo.linha}: o texto de tela "
                 f"{rotulo.texto!r} ({rotulo.propriedade}) contém o jargão "
                 f"{termo!r}, aposentado pela E3 da PALAVRA-01.\n"
-                f"    Diga {JARGAO_BANIDO[termo]!r}. Quem joga não é "
-                "obrigado a saber o que é um daemon."
+                f"    Diga {JARGAO_BANIDO[termo]!r}."
+                + ("" if termos is not None else " Quem joga não é obrigado a saber o que é um daemon.")
             )
     return achados
 
