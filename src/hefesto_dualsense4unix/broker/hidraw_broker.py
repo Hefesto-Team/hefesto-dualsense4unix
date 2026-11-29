@@ -103,7 +103,6 @@ VALIDADE_NA_VARREDURA_S = 10.0
 VALIDADE_NO_TIQUE_S = 5.0
 PRAZO_DO_LOGINCTL_S = 1.0
 ESPERA_DA_SESSAO_S = 0.25
-VALIDADE_DA_RECUSA_S = 0.25
 ESPERA_DA_PRIMEIRA_SESSAO_S = 1.5
 MAX_CONEXOES_POR_UID = 16
 PRAZO_DA_CONEXAO_MUDA_S = 10.0
@@ -2264,6 +2263,9 @@ class _PerguntaAoLogind:
     def espera(self, segundos: float) -> bool:
         """``True`` quando a resposta já está em ``uid``."""
         return self._pronta.wait(segundos)
+
+
+VALIDADE_DA_RECUSA_S = 0.25
 
 
 class BrokerState:
