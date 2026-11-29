@@ -3499,12 +3499,12 @@ class TestOPortaoMorde:
     def test_o_comentario_do_roteiro_nao_conta_como_chamada(self) -> None:
         """Citar não é chamar — a mesma linha que separa o P3a inteiro."""
         embutido = "\n".join(trechos_python_embutidos(_RAIZ / "uninstall.sh"))
-        assert "kc.strip_quirks_token(tok)" in embutido, (
+        assert "kc.plano_de_devolucao(tokens" in embutido, (
             "o extrator não achou a chamada dentro do heredoc de "
             "`uninstall.sh:1496` (`_cmdline_plan`) — o delimitador ou a linha de abertura mudaram"
         )
-        assert "IDs do hefesto (strip_quirks_token do módulo puro)" not in embutido, (
-            "o extrator engoliu o COMENTÁRIO de "
+        assert "CMDLINE_OWNERS_FILE=" not in embutido, (
+            "o extrator engoliu o shell de "
             "`uninstall.sh:1480-1480` (`CMDLINE_OWNERS_FILE`) junto com o "
             "heredoc — ele está pegando texto demais, e menção viraria prova"
         )
