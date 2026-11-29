@@ -949,14 +949,6 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "produto: só os geradores o leem» (`interface/aba03.py` e `aba05.py`)."
         "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
     ),
-    "interface/desenho_dos_lancadores.py::rodape_da_exclusao_html": (
-        "28/11/2026 — lápide: nenhuma referência no repositório (nem teste, nem gerador); sai pela "
-        "sprint O-RESTO-SEM-REFERENCIA-SAI-DOS-MODULOS-DE-DESENHO-01, com a régua de tela."
-    ),
-    "interface/mapa.py::cores_do_csv": (
-        "28/11/2026 — lápide: nenhuma referência no repositório (nem teste, nem gerador); sai pela "
-        "sprint O-RESTO-SEM-REFERENCIA-SAI-DOS-MODULOS-DE-DESENHO-01, com a régua de tela."
-    ),
     "interface/monta.py::modo_auto": (
         "16/10/2026 — é do gerador do desenho, não do produto, como o `par_de_modos`: os "
         "geradores da 02 à 05 (`interface/aba02.py` a `aba05.py`, a chamada "
