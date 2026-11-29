@@ -1271,7 +1271,6 @@ NAV_INSTALAR = r"""
             el.dispatchEvent(new Event('change', {bubbles: true}));
           } else if(op.op === 'pegar'){
             el.__hefOrdemAntes = Array.prototype.indexOf.call(el.parentNode.children, el);
-            el.classList.add('arrastando-este');
           } else if(op.op === 'mover' || op.op === 'devolver' || op.op === 'soltar'){
             const pai = el.parentNode;
             const pares = Array.prototype.slice.call(pai.children);
@@ -1290,7 +1289,6 @@ NAV_INSTALAR = r"""
             if(op.op !== 'mover'){
               const antes = el.__hefOrdemAntes;
               delete el.__hefOrdemAntes;
-              el.classList.remove('arrastando-este');
               if(op.op === 'soltar' && antes !== undefined && itens.indexOf(el) !== antes){
                 el.dataset.posNova = String(itens.indexOf(el) + 1);
                 el.click();
@@ -3368,13 +3366,16 @@ class Piloto:
             ativa=ativa, inputs=inputs, sem_selecao=sem)
         if not ativa:
             return
-        self._selecoes.esquecer_quem_saiu(set(inputs) - sem)
-        self._atos_pendentes.extend(atos)
-        if self._leiaute_no_ar or not (self._atos_pendentes or self._selecoes.alguma()):
-            return
         pref_de = {str(c.get("uniq") or ""): str(c.get("pref") or "") for c in ctx.mesa}
         cor_de = {str(c.get("uniq") or ""): monta.cor_da_zona(str(c.get("cor")))
                   for c in ctx.mesa if c.get("cor")}
+        desfeitas = self._selecoes.esquecer_quem_saiu(set(inputs) - sem)
+        if desfeitas:
+            self._js(NAV_INSTALAR + "window.__hefNav.aplicar(" + json.dumps(desfeitas) + ","
+                     + json.dumps(self._selecoes.molduras(pref_de, cor_de)) + ")")
+        self._atos_pendentes.extend(atos)
+        if self._leiaute_no_ar or not (self._atos_pendentes or self._selecoes.alguma()):
+            return
         pendentes, self._atos_pendentes = self._atos_pendentes, []
         pagina = self.pagina
         self._leiaute_no_ar = True

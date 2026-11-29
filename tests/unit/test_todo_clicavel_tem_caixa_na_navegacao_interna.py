@@ -13,7 +13,10 @@ em que a página mostra mais botões (parada, cada tela por âncora, cada confir
 3. todo item arrastável de uma ordem (`li[draggable]`, o «Qual vale primeiro» da 10) é caixa do
    tipo `ordem`: o X pega, as setas movem, o X solta e entrega o lugar novo como o fim do arrasto,
    e o O (ou o dedo em outra caixa) devolve o item ao lugar de antes
-   (D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE).
+   (D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE). O perfil pego fica inteiro, só com a borda
+   grossa da moldura, como no desenho escolhido; cada controle (P1 a P4) segura o seu, e o controle
+   que sai da mesa devolve o que segurava;
+4. o duplo clique só existe onde a régua declara (o X não dá duplo clique).
 
 FICAM FORA, declarados: o campo de texto arrastável (pede teclado, o mesmo dos campos de texto da
 07 e da 10); o rótulo de cursor de ajuda (`cursor:help`: só dica, nunca ação, como os três passos
@@ -22,8 +25,9 @@ arrasto das caixas e das linhas da sala do rádio (08 e mapa do rádio), que out
 
 MORDIDAS (cada uma tira UMA cura do JS e a régua tem de reprovar): sem `summary,label[for]` no
 seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem o tipo `ordem`
-do `ler()`; sem o clique que entrega o lugar novo no `soltar`. A da seleção em Python arranca o
-`ORDEM` do `Selecoes.aplicar`: o X deixa de pegar o item.
+do `ler()`; sem o clique que entrega o lugar novo no `soltar`; com o esmaecer do arrasto no
+`pegar`; com um duplo clique novo numa página. A da seleção em Python arranca o `ORDEM` do
+`Selecoes.aplicar`: o X deixa de pegar o item.
 """
 
 from __future__ import annotations
@@ -343,3 +347,111 @@ def test_morde_a_ordem_sem_o_tipo_na_selecao() -> None:
     ops = _aplicar(sel, caixas, nav.Ato("x", uniq=P1))
     assert ops != [{"op": "pegar", "endereco": "a"}], ops
     assert json.dumps(ops).count("clicar") == 1
+
+
+_JS_DA_OPACIDADE = """() => {
+  const lei = JSON.parse(window.__hefNav.ler());
+  const caixa = lei.caixas.find(c => c.tipo === 'ordem');
+  if (!caixa) return null;
+  window.__hefNav.aplicar([{op: 'pegar', endereco: caixa.endereco}], []);
+  const pego = Array.from(document.querySelectorAll('.ordem-vale li'))[0];
+  return getComputedStyle(pego).opacity;
+}"""
+
+
+def _opacidade_do_pego(navegador: Any, nav_js: str) -> str | None:
+    pg = _abrir(navegador, PAGINAS / "10-perfis.html")
+    try:
+        pg.evaluate(nav_js)
+        pg.evaluate("() => { const o = document.querySelector('.ordem-vale');"
+                    " if (o) o.classList.add('on'); }")
+        valor = pg.evaluate(_JS_DA_OPACIDADE)
+        return None if valor is None else str(valor)
+    finally:
+        pg.close()
+
+
+def test_o_perfil_pego_fica_inteiro_so_com_a_borda_grossa(navegador: Any) -> None:
+    """O desenho escolhido mostra o perfil pego com a borda grossa da moldura, sem esmaecer."""
+    assert _opacidade_do_pego(navegador, hefesto_vivo.NAV_INSTALAR) == "1"
+
+
+def test_morde_o_perfil_pego_esmaecido(navegador: Any) -> None:
+    pega = "el.__hefOrdemAntes = Array.prototype.indexOf.call(el.parentNode.children, el);"
+    js = _com(hefesto_vivo.NAV_INSTALAR, pega, pega + " el.classList.add('arrastando-este');")
+    assert _opacidade_do_pego(navegador, js) == "0.45"
+
+
+P3 = "aa:bb:cc:00:00:03"
+
+
+def test_cada_controle_pega_e_solta_o_seu_e_quem_sai_devolve_o_que_segurava() -> None:
+    caixas = [nav.Caixa("a", 0, 0, 80, 20, tipo=nav.ORDEM),
+              nav.Caixa("b", 0, 40, 80, 20, tipo=nav.ORDEM),
+              nav.Caixa("g", 0, 80, 80, 20, tipo=nav.LISTA_DE_GESTO)]
+    sel = nav.Selecoes()
+    pref = {P1: "p1", P3: "p3"}
+
+    def aplicar(*atos: nav.Ato) -> list[dict[str, Any]]:
+        return sel.aplicar(list(atos), lambda _u: caixas, pref_de=pref, popup=False)
+
+    aplicar(nav.Ato("dedo", uniq=P1, ponto=(10, 10)), nav.Ato("dedo", uniq=P3, ponto=(10, 90)))
+    assert aplicar(nav.Ato("x", uniq=P1), nav.Ato("x", uniq=P3)) == [
+        {"op": "pegar", "endereco": "a"}]
+    assert sel.dentro(P1) and sel.dentro(P3)
+    assert aplicar(nav.Ato("passo", uniq=P3, direcao="baixo")) == [
+        {"op": "marcar", "endereco": "g", "passo": 1}]
+    assert sel.esquecer_quem_saiu({P1}) == [{"op": "desmarcar", "endereco": "g"}]
+    assert sel.esquecer_quem_saiu(set()) == [{"op": "devolver", "endereco": "a"}]
+    assert sel.esquecer_quem_saiu(set()) == []
+    aplicar(nav.Ato("dedo", uniq=P1, ponto=(10, 50)))
+    assert sel.esquecer_quem_saiu(set()) == [], "quem só apontava não segurava nada"
+
+
+_DUPLO_CLIQUE_DECLARADO = {
+    "10-perfis.html": "o duplo clique no nome renomeia (pede teclado, como os campos de texto); "
+                      "no título da coluna ele aperta a seta de ordenar, que é caixa",
+}
+
+
+def duplos_cliques_fora(textos: dict[str, str]) -> list[str]:
+    """As páginas com duplo clique que a régua não declara: o X não dá duplo clique."""
+    return [f"{nome}: duplo clique fora da Navegação"
+            for nome, texto in sorted(textos.items())
+            if ("'dblclick'" in texto or '"dblclick"' in texto or "ondblclick" in texto)
+            and nome not in _DUPLO_CLIQUE_DECLARADO]
+
+
+def test_o_duplo_clique_so_onde_a_regua_declara() -> None:
+    textos = {p.name: p.read_text(encoding="utf-8") for p in _paginas()}
+    assert "10-perfis.html" in textos
+    assert "'dblclick'" in textos["10-perfis.html"], "o duplo clique declarado sumiu da 10"
+    assert not duplos_cliques_fora(textos)
+
+
+def test_morde_o_duplo_clique_novo_numa_pagina() -> None:
+    textos = {p.name: p.read_text(encoding="utf-8") for p in _paginas()}
+    textos["06-navegacao.html"] += "<script>document.addEventListener('dblclick', f);</script>"
+    assert duplos_cliques_fora(textos) == ["06-navegacao.html: duplo clique fora da Navegação"]
+
+
+def test_o_controle_que_sai_da_mesa_segurando_o_perfil_o_devolve_na_pagina() -> None:
+    """O `_navegar` do piloto manda à página o que a saída do controle desfaz (rádio que cai)."""
+    from types import SimpleNamespace
+
+    caixas = [nav.Caixa("a", 0, 0, 80, 20, tipo=nav.ORDEM)]
+    sel = nav.Selecoes()
+    sel.aplicar([nav.Ato("dedo", uniq=P3, ponto=(10, 10)), nav.Ato("x", uniq=P3)],
+                lambda _u: caixas, pref_de={P3: "p3"}, popup=False)
+    enviados: list[str] = []
+    piloto: Any = SimpleNamespace(
+        _com_molduras=True, pagina="10-perfis.html", _selecoes=sel, _js=enviados.append,
+        _navegador=SimpleNamespace(atos=lambda **_k: []), _atos_pendentes=[],
+        _estado_vivo=SimpleNamespace(ativa=lambda: True, toques=lambda: {}),
+        _leiaute_no_ar=True)
+    estado = {"navegacao": {"interna_ligada": True},
+              "controllers": [{"uniq": P1, "is_primary": False, "inputs": {}}]}
+    hefesto_vivo.Piloto._navegar(piloto, estado, SimpleNamespace(mesa=[]))
+    assert len(enviados) == 1, enviados
+    assert '{"op": "devolver", "endereco": "a"}' in enviados[0], enviados[0]
+    assert not sel.dentro(P3)
