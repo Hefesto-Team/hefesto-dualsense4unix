@@ -839,7 +839,11 @@ def biblioteca_do_cartao(chave: str, lar: Path | None = None, *,
 
 
 CAMPOS_DO_LANCADOR = frozenset(
-    {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador"})
+    {"rotulo", "atalhos", "comandos", "janelas", "titulo_do_jogo", "leitor", "fixador",
+     "configuracao"})  # (noqa-acento)
+
+ARGUMENTOS_DA_CONFIGURACAO = 8
+TAMANHO_DE_UM_ARGUMENTO = 200
 
 PRAZO_DO_LEITOR_S = 5.0
 PRAZO_MAXIMO_DO_LEITOR_S = 10.0
@@ -1021,6 +1025,24 @@ def _fixador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
     return FixadorPorProcesso(mod_id, rotulo, executar, pasta, fontes, prazo)
 
 
+def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
+    """O campo de configuração do bloco é o comando que a engrenagem do lançador abre: uma lista de
+    textos não vazios, o primeiro dentro da pasta da modificação ou um nome do ``PATH``."""
+    if "configuracao" not in bloco:  # (noqa-acento)
+        return
+    comando = bloco["configuracao"]  # (noqa-acento)
+    if (not isinstance(comando, list) or not comando
+            or len(comando) > ARGUMENTOS_DA_CONFIGURACAO
+            or not all(isinstance(x, str) and x.strip() and len(x) <= TAMANHO_DE_UM_ARGUMENTO
+                       for x in comando)):
+        raise ValueError(
+            f"«lancador.configuracao» precisa ser o comando, uma lista de 1 a "
+            f"{ARGUMENTOS_DA_CONFIGURACAO} textos")
+    primeiro = comando[0]
+    if primeiro.startswith("/") or ".." in Path(primeiro).parts:
+        raise ValueError("«lancador.configuracao» aponta para fora da pasta da modificação")
+
+
 def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
                             ) -> LancadorDaModificacao:
     """Confere o bloco ``lancador`` de uma modificação; recusa com ``ValueError``.
@@ -1041,6 +1063,7 @@ def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path
     atalhos, comandos = _agulhas(bloco, "atalhos"), _agulhas(bloco, "comandos")
     if not atalhos and not comandos:
         raise ValueError("«lancador» não diz onde procurar: sem «atalhos» nem «comandos»")
+    _conferir_a_configuracao(bloco)
     molde = bloco.get("titulo_do_jogo", "")
     if not isinstance(molde, str) or len(molde) > 200:
         raise ValueError("«lancador.titulo_do_jogo» precisa ser um texto curto")

@@ -323,6 +323,24 @@ def _porta(porta: PortaDeclarada) -> str:
     return f"{porta.porta}/udp" if porta.udp else str(porta.porta)
 
 
+def configuracao_do_lancador(manifesto: Manifesto) -> tuple[str, ...]:
+    """O comando de configuração que a engrenagem de uma extensão de lançador abre;
+    vazio sem ele, ou quando o bloco não o traz em forma de comando."""
+    bruto = (manifesto.lancador or {}).get("configuracao")  # (noqa-acento)
+    if (isinstance(bruto, list) and bruto
+            and all(isinstance(x, str) and x.strip() for x in bruto)):
+        return tuple(bruto)
+    return ()
+
+
+def tem_o_que_ajustar(manifesto: Manifesto) -> bool:
+    """A janela da extensão teria o que mostrar: opções, ações, o «Agora», os aparelhos, os
+    controles ou a página própria. Sem nenhuma, a janela diria que não há o que ajustar."""
+    return bool(manifesto.opcoes or manifesto.acoes or manifesto.agora
+                or manifesto.aparelhos_acoes or manifesto.aparelhos_controles
+                or manifesto.pagina or "tema" in manifesto.tipos)
+
+
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     """O que alarga o alcance da extensão sem ser permissão: cada comando aberto fora da
     caixa, cada porta de cada lado, o fixador e cada fonte do leitor e do fixador."""
@@ -333,6 +351,8 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     executar = fixador.get("executar") if isinstance(fixador, dict) else None
     return [
         *(PREFIXO_DO_COMANDO + c for c in _textos(lancador.get("comandos"))),
+        *([PREFIXO_DO_COMANDO + " ".join(configuracao_do_lancador(manifesto))]
+          if configuracao_do_lancador(manifesto) else []),
         *(PREFIXO_DA_PORTA_DA_CASA + _porta(p) for p in portas.da_casa),
         *(PREFIXO_DA_PORTA_PARA_A_CASA + _porta(p) for p in portas.para_a_casa),
         *([PREFIXO_DO_FIXADOR + " ".join(x for x in executar if isinstance(x, str))]
@@ -1309,6 +1329,7 @@ __all__ = [
     "alcances_do_sim",
     "aparelhos_do_sim",
     "arquivo_da_pagina",
+    "configuracao_do_lancador",
     "endereco_valido",
     "estilos_pedidos",
     "forma_valida",
@@ -1319,5 +1340,6 @@ __all__ = [
     "pedidos_do_sim",
     "permissao_valida",
     "permissoes_novas",
+    "tem_o_que_ajustar",
     "texto_da_pagina",
 ]
