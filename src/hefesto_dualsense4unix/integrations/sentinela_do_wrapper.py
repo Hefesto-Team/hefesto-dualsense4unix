@@ -137,6 +137,8 @@ try:
         tem_o_atalho,
         tirar_o_atalho_dos_jogos,
     )
+    from .vigia_do_jogo_novo import ERRO as VIGIA_ERRO
+    from .vigia_do_jogo_novo import ESCRITO as VIGIA_ESCRITO
     from .vigia_do_jogo_novo import esperar_a_calma, jogos_novos_a_receber
     from .vigia_do_jogo_novo import garantir as garantir_o_vigia
 except ImportError:  # pragma: no cover
@@ -157,6 +159,12 @@ except ImportError:  # pragma: no cover
         steam_running,
         tem_o_atalho,
         tirar_o_atalho_dos_jogos,
+    )
+    from vigia_do_jogo_novo import (  # type: ignore[no-redef]
+        ERRO as VIGIA_ERRO,
+    )
+    from vigia_do_jogo_novo import (  # type: ignore[no-redef]
+        ESCRITO as VIGIA_ESCRITO,
     )
     from vigia_do_jogo_novo import (  # type: ignore[no-redef]
         esperar_a_calma,
@@ -520,13 +528,30 @@ def reparar_ou_adiar(
     return REPARO_FEITO, censo, resultado
 
 
-def _imprimir_relatorio(censo: Censo) -> int:
-    print(f"[sentinela-wrapper] jogos COM o wrapper: {len(censo.com_wrapper)}")
-    for vdf in censo.sandbox:
-        print(f"[sentinela-wrapper] vdf sandbox (pulado): {vdf}")
+def _escreve_no_diario() -> bool:
+    """A saída é o diário do systemd? O ``JOURNAL_STREAM`` (``dispositivo:inode``) é o do
+    ``stdout`` ou do ``stderr`` quando a unidade escreve nele; num terminal, nunca."""
+    dito = os.environ.get("JOURNAL_STREAM", "")
+    for fd in (1, 2):
+        try:
+            marca = os.fstat(fd)
+        except OSError:
+            continue
+        if dito == f"{marca.st_dev}:{marca.st_ino}":
+            return True
+    return False
+
+
+def _imprimir_relatorio(censo: Censo, *, so_o_que_mudou: bool = False) -> int:
+    """O relatório do censo; ``so_o_que_mudou`` cala a contagem, o que se pulou por escolha e o
+    «nada a avisar», e deixa o erro, o jogo sem wrapper e o aviso."""
+    if not so_o_que_mudou:
+        print(f"[sentinela-wrapper] jogos COM o wrapper: {len(censo.com_wrapper)}")
+        for vdf in censo.sandbox:
+            print(f"[sentinela-wrapper] vdf sandbox (pulado): {vdf}")
     for erro in censo.erros:
         print(f"[sentinela-wrapper] ERRO: {erro}")
-    if censo.recusados:
+    if censo.recusados and not so_o_que_mudou:
         print(
             "[sentinela-wrapper] fora por escolha do usuário: "
             + ", ".join(censo.recusados)
@@ -539,7 +564,7 @@ def _imprimir_relatorio(censo: Censo) -> int:
     aviso = frase_do_aviso(censo)
     if aviso:
         print(f"[sentinela-wrapper] {aviso}")
-    else:
+    elif not so_o_que_mudou:
         print("[sentinela-wrapper] nada a avisar: todo jogo elegível tem o wrapper")
     return 0
 
@@ -580,6 +605,14 @@ def main(argv: list[str] | None = None) -> int:
         "--dry-run", action="store_true", help="não escreve nada (com --reparar)"
     )
     parser.add_argument(
+        "--so-o-que-mudou",
+        action="store_true",
+        help=(
+            "com --reparar, diz só o que fez, adiou ou falhou; vale sozinho quando a saída é o "
+            "diário do systemd (o guarda), e num terminal o relatório sai inteiro"
+        ),
+    )
+    parser.add_argument(
         "--vdf",
         action="append",
         type=Path,
@@ -617,10 +650,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.reparar:
-        print(f"[sentinela-wrapper] vigia do jogo novo: {garantir_o_vigia(dry_run=args.dry_run)}")
+        quieto = args.so_o_que_mudou or _escreve_no_diario()
+        vigia = garantir_o_vigia(dry_run=args.dry_run)
+        if not quieto or vigia in (VIGIA_ESCRITO, VIGIA_ERRO):
+            print(f"[sentinela-wrapper] vigia do jogo novo: {vigia}")
         status, censo, _ = reparar_ou_adiar(vdfs=args.vdf, dry_run=args.dry_run)
-        _imprimir_relatorio(censo)
-        print(f"[sentinela-wrapper] reparo: {status}")
+        _imprimir_relatorio(censo, so_o_que_mudou=quieto)
+        if not (quieto and status == REPARO_NADA):
+            print(f"[sentinela-wrapper] reparo: {status}")
         if status in (REPARO_ADIADO_JOGO, REPARO_ADIADO_STEAM):
             return 3
         return 1 if status == REPARO_ERRO else 0
