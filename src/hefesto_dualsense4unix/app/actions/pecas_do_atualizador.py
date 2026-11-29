@@ -46,9 +46,11 @@ from hefesto_dualsense4unix.app.actions.atualizador import (
     passou_a_quarentena,
 )
 from hefesto_dualsense4unix.utils import repo_files
+from hefesto_dualsense4unix.utils.repo_files import conselho_de_quem_recusou_o_sudo
 
 AJUDANTE_DO_INSTALL = Path("/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz")
 AJUDANTE = Path(os.environ.get("HEFESTO_AJUDANTE") or AJUDANTE_DO_INSTALL)
+SEM_A_REGRA_FICA_DE_FORA = "as peças que pedem administrador não sobem por aqui"
 MARCA_DO_PADRAO_TROCADO = Path("/var/lib/hefesto-dualsense4unix/kernel-padrao-trocado")
 RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parents[4]
 
@@ -275,7 +277,9 @@ def _raiz(acao: str, *args: str, passo: Passo | None = None,
     """O ajudante root, sem senha: falha com o porquê se a regra do install não está lá. A trava
     do dpkg que outro instalador segura além do prazo do apt é espera, não falha."""
     if not AJUDANTE.is_file():
-        raise EtapaFalhouError("o ajudante do install não está instalado: rode o install")
+        raise EtapaFalhouError(
+            "o ajudante do install não está instalado: "
+            + conselho_de_quem_recusou_o_sudo("rode o install", SEM_A_REGRA_FICA_DE_FORA))
 
     def linha(texto: str) -> None:
         if passo is not None and texto.startswith("removido: "):
@@ -300,7 +304,8 @@ def _resposta_da_raiz(acao: str, *args: str) -> tuple[str, str]:
     except EtapaFalhouError as erro:
         texto = str(erro)
         if texto.startswith("sudo:"):
-            return "a regra do sudo não traz a reinstalação: rode o install", ""
+            conselho = conselho_de_quem_recusou_o_sudo("rode o install", SEM_A_REGRA_FICA_DE_FORA)
+            return f"a regra do sudo não traz a reinstalação: {conselho}", ""
         return re.sub(r"^[\w.-]+: ", "", texto) or acao, ""
 
 

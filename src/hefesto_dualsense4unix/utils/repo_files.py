@@ -50,6 +50,8 @@ from pathlib import Path
 from hefesto_dualsense4unix.utils import xdg_paths
 
 NOME_NO_SHARE = "hefesto-dualsense4unix"
+ESCOLHAS_DO_INSTALL = "install-escolhas"
+FLAGS_SEM_A_REGRA_DO_SUDO = ("--sem-sudo-sem-senha", "--no-udev")
 
 
 def bases_de_instalacao() -> tuple[Path, ...]:
@@ -122,6 +124,30 @@ def como_atualizar_esta_instalacao(e_checkout: bool | None = None) -> str:
     return FRASE_DE_ATUALIZAR[bool(e_checkout)]
 
 
+def flag_que_dispensou_a_regra_do_sudo() -> str:
+    """A opção do último install que pulou as regras do sudo sem senha; vazio se nenhuma."""
+    try:
+        escolhidas = (xdg_paths.state_dir() / ESCOLHAS_DO_INSTALL).read_text(
+            encoding="utf-8").split()
+    except (OSError, ValueError):
+        return ""
+    return next((flag for flag in FLAGS_SEM_A_REGRA_DO_SUDO if flag in escolhidas), "")
+
+
+def conselho_de_quem_recusou_o_sudo(de_sempre: str, o_que_fica_de_fora: str) -> str:
+    """O que dizer quando o ajudante de root recusou: o dono único da frase.
+
+    Quem instalou com a opção que pula a regra do sudo escolheu isso, e «rode o install» repete
+    a mesma linha e não muda nada: a frase diz como autorizar e o que fica de fora sem a regra.
+    Sem a opção (install velho, regra apagada), vale ``de_sempre``, o conselho de quem pergunta.
+    """
+    flag = flag_que_dispensou_a_regra_do_sudo()
+    if not flag:
+        return de_sempre
+    return (f"o install foi feito com {flag}, sem a regra do sudo: para autorizar, rode o "
+            f"install de novo sem {flag}; sem a regra, {o_que_fica_de_fora}")
+
+
 FORMA_CLONE, FORMA_DEB, FORMA_FLATPAK, FORMA_APPIMAGE, FORMA_OUTRA = (
     "clone", "deb", "flatpak", "appimage", "outra")
 MARCA_DO_FLATPAK = Path("/.flatpak-info")
@@ -164,9 +190,11 @@ __all__ = [
     "PASTAS_DOS_GLIFOS",
     "bases_de_instalacao",
     "como_atualizar_esta_instalacao",
+    "conselho_de_quem_recusou_o_sudo",
     "encontrar_arquivo_do_repo",
     "encontrar_glifo",
     "esta_instalacao_e_um_checkout",
+    "flag_que_dispensou_a_regra_do_sudo",
     "forma_da_instalacao",
     "gesto_de_subir_a_versao_nova",
     "ler_arquivo_do_repo",
