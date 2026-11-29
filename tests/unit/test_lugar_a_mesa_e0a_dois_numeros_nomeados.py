@@ -20,7 +20,7 @@ Doze dias publicado e sem um único leitor.
 O que este arquivo trava, e cada linha nasceu de um defeito:
 
 1. **os dois números aparecem, e NOMEADOS** — "jogadores pelo Hefesto" e
-   "controles na mesa" são perguntas diferentes e não podem dividir um rótulo;
+   "controles conectados" são perguntas diferentes e não podem dividir um rótulo;
 2. **daemon antigo imprime `—`, nunca `0`** — `0 controles externos` seria
    trocar a mentira velha por uma NOVA, e com mais autoridade, porque tem
    número. Ausência de dado não é zero;
@@ -56,13 +56,13 @@ class TestOsDoisNumerosNomeados:
         """1 DualSense adotado + 2 externos = 1 jogador, 3 controles."""
         linhas = cmd_coop.linhas_de_contagem(1, 2)
         assert linhas[0] == "jogadores pelo Hefesto: 1"
-        assert linhas[1] == "controles na mesa: 3, sendo 2 externos"
+        assert linhas[1] == "controles conectados: 3, sendo 2 externos"
 
     def test_os_dois_rotulos_sao_distintos(self) -> None:
         """Um rótulo só para duas perguntas foi o defeito inteiro."""
         texto = _texto(1, 2)
         assert "jogadores pelo Hefesto" in texto
-        assert "controles na mesa" in texto
+        assert "controles conectados" in texto
         assert "jogadores ativos" not in texto, (
             "o rótulo antigo não pode voltar: ele era a pergunta sem nome"
         )
@@ -77,7 +77,7 @@ class TestOsDoisNumerosNomeados:
 
     def test_sem_externo_nenhum_nao_inventa_soma(self) -> None:
         linhas = cmd_coop.linhas_de_contagem(2, 0)
-        assert linhas[1] == "controles na mesa: 2 (nenhum externo)"
+        assert linhas[1] == "controles conectados: 2 (nenhum externo)"
 
 
 class TestDaemonAntigoImprimeTravessao:
@@ -85,20 +85,20 @@ class TestDaemonAntigoImprimeTravessao:
 
     def test_sem_a_chave_externals_a_mesa_e_travessao(self) -> None:
         linhas = cmd_coop.linhas_de_contagem(1, None)
-        assert linhas[1] == f"controles na mesa: {cmd_coop.SEM_DADO}"
+        assert linhas[1] == f"controles conectados: {cmd_coop.SEM_DADO}"
 
     @pytest.mark.parametrize("ausente", [None, "3", 1.5, True, -1])
     def test_nenhum_valor_invalido_vira_zero(self, ausente: Any) -> None:
         """Nem `None`, nem string, nem float, nem `bool`, nem negativo."""
         texto = _texto(1, ausente)
         assert cmd_coop.SEM_DADO in texto
-        assert "controles na mesa: 0" not in texto
+        assert "controles conectados: 0" not in texto
         assert "0 externos" not in texto
 
     def test_players_ausente_tambem_e_travessao(self) -> None:
         texto = _texto(None, 2)
         assert f"jogadores pelo Hefesto: {cmd_coop.SEM_DADO}" in texto
-        assert "controles na mesa: 2" not in texto, (
+        assert "controles conectados: 2" not in texto, (
             "sem `players` não há soma: 2 seria a contagem de externos "
             "posando de contagem da mesa"
         )
@@ -137,13 +137,13 @@ class TestABocaDeVerdade:
             monkeypatch, {"enabled": True, "players": 1, "externals": 2}
         )
         assert "jogadores pelo Hefesto: 1" in saida
-        assert "controles na mesa: 3, sendo 2 externos" in saida
+        assert "controles conectados: 3, sendo 2 externos" in saida
 
     def test_status_com_daemon_antigo_nao_imprime_zero(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Daemon sem a chave `externals` — o caso de quem não atualizou."""
         saida = self._rodar(monkeypatch, {"enabled": True, "players": 1})
-        assert f"controles na mesa: {cmd_coop.SEM_DADO}" in saida
-        assert "controles na mesa: 1" not in saida
+        assert f"controles conectados: {cmd_coop.SEM_DADO}" in saida
+        assert "controles conectados: 1" not in saida
         assert "0 externos" not in saida

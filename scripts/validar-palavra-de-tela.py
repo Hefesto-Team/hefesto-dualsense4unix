@@ -155,8 +155,13 @@ cobertura:
   22/08/2026: alcança 175 textos / 101 únicos e LÊ O BARRAMENTO REAL da
   máquina, então num CI sem adaptador o alcance dele encolhe sozinho. Os dois
   se somam, e nenhum substitui o outro;
-- **`app/` é o alcance, não `src/` inteiro.** O texto de tela desta casa mora
-  em `app/`; `core/`, `integrations/` e `cli/` não falam com a janela;
+- **`app/` é o alcance da lista inteira; `cli/` lê só `TERMOS_DA_LINHA`.** A linha
+  de comando é o outro texto que todo usuário lê (`console.print`, `typer.echo`,
+  o que entra numa lista de linhas e o `help=` de cada opção), e na linha «daemon» é
+  o nome do verbo (`daemon start`), então o resto de `JARGAO_BANIDO` não vale ali:
+  valem os termos que a decisão de produto tira de qualquer texto de quem usa,
+  «mesa» e «mantenedora». `core/` e `integrations/` não falam com ninguém;
+  a docstring de um comando, que o `--help` mostra, fica de fora (é contrato);
 - os catálogos de tradução (`po/`) não são varridos;
 - a maiúscula é conferida no primeiro caractere do rótulo, não frase a frase
   dentro dele.
@@ -167,13 +172,14 @@ import argparse
 import ast
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from html.parser import HTMLParser
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 PAGINAS = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "paginas"  # (noqa-acento)
 APP = RAIZ / "src" / "hefesto_dualsense4unix" / "app"
+CLI = RAIZ / "src" / "hefesto_dualsense4unix" / "cli"
 
 ETIQUETAS_MUDAS = frozenset({"script", "style", "template"})
 
@@ -192,7 +198,10 @@ JARGAO_BANIDO: dict[str, str] = {
     "vid:pid": "o código do fabricante não é palavra de tela — põe na dica",
     "mesa": "o termo é 'objeto' ou o sinônimo que couber: escrivaninha, arranjo, "
             "'os controles ligados'",
+    "mantenedora": "o produto não fala de quem o mantém: diga o que ele faz",
 }
+
+TERMOS_DA_LINHA: tuple[str, ...] = ("mesa", "mantenedora")
 
 _A_PALAVRA_QUE_ESPERA_A_LEX_6 = "barramento"
 
@@ -280,10 +289,13 @@ def regua_do_termo(termo: str) -> re.Pattern[str]:
     return re.compile(r"(?<![\wÀ-ÿ])" + re.escape(termo) + r"s?(?![\wÀ-ÿ])", re.IGNORECASE)
 
 
-def jargao_em(texto: str) -> str | None:
-    """O primeiro termo banido que aparece no rótulo, ou None."""
+def jargao_em(texto: str, termos: Iterable[str] | None = None) -> str | None:
+    """O primeiro termo banido que aparece no rótulo, ou None.
+
+    `termos` restringe a lista (a linha de comando lê só `TERMOS_DA_LINHA`).
+    """
     achatado = texto.lower()
-    for termo in JARGAO_BANIDO:
+    for termo in JARGAO_BANIDO if termos is None else termos:
         if termo.lower() in achatado:
             return termo
     return None
@@ -347,6 +359,16 @@ def conferir_html(raiz: Path = PAGINAS) -> list[str]:
 
 DIVIDA_DA_PALAVRA_01_PY: dict[str, str] = {}
 
+ESCOADOUROS_DA_LINHA: dict[str, tuple[int, ...]] = {
+    "print": (0, 1, 2),
+    "echo": (0,),
+    "secho": (0,),
+    "append": (0,),
+    "BadParameter": (0,),
+}
+
+NOMEADOS_DA_LINHA = frozenset({"help", "message"})
+
 ESCOADOUROS: dict[str, int] = {
     "set_label": 1,
     "set_text": 1,
@@ -391,20 +413,27 @@ NOMEADOS_DE_TELA = frozenset(
 )
 
 
-def _posicoes_do_nome(nome: str) -> tuple[int, ...] | None:
+def e_da_linha(caminho: Path) -> bool:
+    """O módulo mora em `cli/`: o texto dele é o da linha de comando."""
+    return CLI in caminho.resolve().parents
+
+
+def _posicoes_do_nome(nome: str, de_linha: bool = False) -> tuple[int, ...] | None:
     """As posições de texto de tela deste nome de chamada, ou None."""
     if nome in ESCOADOUROS:
         return tuple(range(ESCOADOUROS[nome]))
+    if de_linha and nome in ESCOADOUROS_DA_LINHA:
+        return ESCOADOUROS_DA_LINHA[nome]
     return ESCOADOUROS_DE_RECIBO.get(nome)
 
 
-def _escoadouro_de(no: ast.Call) -> tuple[int, ...] | None:
+def _escoadouro_de(no: ast.Call, de_linha: bool = False) -> tuple[int, ...] | None:
     """Que posições desta chamada são texto de tela, ou None."""
     alvo = no.func
     if isinstance(alvo, ast.Name):
-        return _posicoes_do_nome(alvo.id)
+        return _posicoes_do_nome(alvo.id, de_linha)
     if isinstance(alvo, ast.Attribute):
-        posicoes = _posicoes_do_nome(alvo.attr)
+        posicoes = _posicoes_do_nome(alvo.attr, de_linha)
         if posicoes is not None:
             return posicoes
         if alvo.attr in CONSTRUTORES_COM_TEXTO:
@@ -412,13 +441,15 @@ def _escoadouro_de(no: ast.Call) -> tuple[int, ...] | None:
     return None
 
 
-def _argumentos_de_tela(no: ast.Call, posicoes: tuple[int, ...]) -> Iterator[ast.expr]:
+def _argumentos_de_tela(
+    no: ast.Call, posicoes: tuple[int, ...], de_linha: bool = False
+) -> Iterator[ast.expr]:
     """Só o que ocupa posição de texto de tela nesta chamada."""
     for indice in posicoes:
         if indice < len(no.args):
             yield no.args[indice]
     for nomeado in no.keywords:
-        if nomeado.arg in NOMEADOS_DE_TELA:
+        if nomeado.arg in NOMEADOS_DE_TELA or (de_linha and nomeado.arg in NOMEADOS_DA_LINHA):
             yield nomeado.value
 
 
@@ -462,20 +493,23 @@ def arquivos_de_python(raiz: Path = APP) -> list[Path]:
 def nomes_de_constante_de_tela(arvores: dict[Path, ast.Module]) -> set[str]:
     """Os nomes de constante que ATRAVESSAM módulo até um escoadouro."""
     nomes: set[str] = set()
-    for arvore in arvores.values():
+    for caminho, arvore in arvores.items():
+        de_linha = e_da_linha(caminho)
         for no in ast.walk(arvore):
             if not isinstance(no, ast.Call):
                 continue
-            posicoes = _escoadouro_de(no)
+            posicoes = _escoadouro_de(no, de_linha)
             if posicoes is None:
                 continue
-            for argumento in _argumentos_de_tela(no, posicoes):
+            for argumento in _argumentos_de_tela(no, posicoes, de_linha):
                 if isinstance(argumento, ast.Attribute) and argumento.attr.isupper():
                     nomes.add(argumento.attr)
     return nomes
 
 
-def _constantes_de_modulo(arvore: ast.Module) -> dict[str, tuple[list[str], int]]:
+def _constantes_de_modulo(
+    arvore: ast.Module, de_linha: bool = False
+) -> dict[str, tuple[list[str], int]]:
     """As atribuições de nível de módulo que são texto literal."""
     constantes: dict[str, tuple[list[str], int]] = {}
     for no in arvore.body:
@@ -489,9 +523,13 @@ def _constantes_de_modulo(arvore: ast.Module) -> dict[str, tuple[list[str], int]
             continue
         valor = no.value
         if isinstance(valor, ast.Call):
-            posicoes = _escoadouro_de(valor)
+            posicoes = _escoadouro_de(valor, de_linha)
             textos = (
-                [t for arg in _argumentos_de_tela(valor, posicoes) for t in _literais(arg)]
+                [
+                    t
+                    for arg in _argumentos_de_tela(valor, posicoes, de_linha)
+                    for t in _literais(arg)
+                ]
                 if posicoes is not None
                 else []
             )
@@ -505,17 +543,18 @@ def _constantes_de_modulo(arvore: ast.Module) -> dict[str, tuple[list[str], int]
 def rotulos_do_python(caminho: Path, nomes_de_tela: set[str]) -> list[Rotulo]:
     """Todo texto de tela ESTÁTICO do módulo, com a linha em que ele mora."""
     arvore = ast.parse(caminho.read_text(encoding="utf-8"))
-    constantes = _constantes_de_modulo(arvore)
+    de_linha = e_da_linha(caminho)
+    constantes = _constantes_de_modulo(arvore, de_linha)
     achados: list[Rotulo] = []
     usadas: set[str] = {nome for nome in constantes if nome in nomes_de_tela}
 
     for no in ast.walk(arvore):
         if not isinstance(no, ast.Call):
             continue
-        posicoes = _escoadouro_de(no)
+        posicoes = _escoadouro_de(no, de_linha)
         if posicoes is None:
             continue
-        for argumento in _argumentos_de_tela(no, posicoes):
+        for argumento in _argumentos_de_tela(no, posicoes, de_linha):
             for texto in _literais(argumento):
                 if texto.strip():
                     achados.append(Rotulo(caminho, argumento.lineno, "texto de tela", texto))
@@ -538,8 +577,9 @@ def conferir_python(caminho: Path, nomes_de_tela: set[str]) -> list[str]:
         return [f"{caminho}: módulo de interface não encontrado"]
 
     achados: list[str] = []
+    termos = TERMOS_DA_LINHA if e_da_linha(caminho) else None
     for rotulo in rotulos_do_python(caminho, nomes_de_tela):
-        termo = jargao_em(rotulo.texto)
+        termo = jargao_em(rotulo.texto, termos)
         perdoado = rotulo.texto in DIVIDA_DA_PALAVRA_01_PY or rotulo.texto in DIVIDA_DO_RECIBO
         if termo is not None and not perdoado:
             achados.append(
@@ -580,6 +620,21 @@ def conferir_app(raiz: Path = APP) -> list[str]:
     return achados
 
 
+def conferir_a_linha(raiz: Path = CLI) -> list[str]:
+    """A varredura de `cli/`: o texto que a linha de comando mostra, nos `TERMOS_DA_LINHA`."""
+    arquivos = arquivos_de_python(raiz)
+    if not arquivos:
+        return [f"{raiz}: achei zero módulo da linha de comando, e a régua mediria nada em silêncio"]
+    arvores = {
+        caminho: ast.parse(caminho.read_text(encoding="utf-8")) for caminho in arquivos
+    }
+    nomes_de_tela = nomes_de_constante_de_tela(arvores)
+    achados: list[str] = []
+    for caminho in arquivos:
+        achados.extend(conferir_python(caminho, nomes_de_tela))
+    return achados
+
+
 def mostrar_criterio() -> None:
     """Imprime o critério, para quem quiser conferir sem ler o código."""
     print("Portão da palavra de tela (PALAVRA-01 / E5)")
@@ -591,6 +646,10 @@ def mostrar_criterio() -> None:
     print("    o que ele NÃO alcança: o texto que o `<script>` escreve no DOM "
           "e o que\n    só nasce depois de um clique — quem lê isso é "
           "tests/unit/test_a_palavra_de_tela_da_interface_nova.py.")
+    print(f"  Python da linha de comando: {CLI.relative_to(RAIZ)}/**/*.py (por AST)")
+    print(f"    escoadouros a mais: {', '.join(sorted(ESCOADOUROS_DA_LINHA))}; "
+          f"nomeados a mais: {', '.join(sorted(NOMEADOS_DA_LINHA))}")
+    print(f"    termos que valem ali: {', '.join(TERMOS_DA_LINHA)} (daemon é o nome do verbo)")
     print(f"  Python varrido: {APP.relative_to(RAIZ)}/**/*.py (por AST)")
     print("  regra de tela do Python: a string CHEGA a um escoadouro de tela.")
     print(f"    escoadouros: {', '.join(sorted(ESCOADOUROS))}")
@@ -666,6 +725,7 @@ def main(argumentos: list[str] | None = None) -> int:
     if varredura_completa:
         achados.extend(conferir_html())
         achados.extend(conferir_app())
+        achados.extend(conferir_a_linha())
     else:
         nomes_de_tela: set[str] | None = None
         for alvo in alvos:
@@ -679,12 +739,14 @@ def main(argumentos: list[str] | None = None) -> int:
                             f"contém o jargão {termo!r}, aposentado pela E3 da "
                             f"PALAVRA-01.\n    Diga {JARGAO_BANIDO[termo]!r}."
                         )
-            elif alvo.suffix == ".py" and APP in alvo.resolve().parents:
+            elif alvo.suffix == ".py" and (
+                APP in alvo.resolve().parents or CLI in alvo.resolve().parents
+            ):
                 if nomes_de_tela is None:
                     nomes_de_tela = nomes_de_constante_de_tela(
                         {
                             caminho: ast.parse(caminho.read_text(encoding="utf-8"))
-                            for caminho in arquivos_de_python()
+                            for caminho in arquivos_de_python() + arquivos_de_python(CLI)
                         }
                     )
                 achados.extend(conferir_python(alvo.resolve(), nomes_de_tela))

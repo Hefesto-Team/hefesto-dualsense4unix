@@ -18,7 +18,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `profile historico/restore` | as versões guardadas de um perfil, e a volta |
 | `daemon start/stop/restart/status/pause/resume/enable/disable/install-service/uninstall-service` | o serviço |
 | `gamepad on/off/status` | o controle virtual |
-| `gamepad mask <sabor> --uniq …` | a máscara de um controle |
+| `gamepad mask <sabor>` | o modo de todos os controles |
 | `freestyle on/off/status` | o Modo Freestyle |
 | `rumble policy/passthrough` | a intensidade da vibração e o repasse do jogo |
 | `gamepad steam-input list/remove` | os jogos com o Steam Input ligado |
@@ -28,7 +28,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mic …` | o microfone do controle |
 | `speaker …` | o alto-falante e o fone do controle |
 | `esquecer-controles` | esquece os controles, como numa máquina nova, e os devolve |
-| `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz de novo as que o instalador traz |
+| `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz de novo as que o instalador traz, e `sem-caixa` roda a extensão fora da caixa, por escolha de quem usa |
 | `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço) |
 | `metrics ligar/desligar` | as métricas Prometheus (desligadas por padrão, valem na próxima subida do serviço) |
 | `tui` / `tray` | a interface de terminal / o ícone da bandeja |
@@ -77,8 +77,9 @@ perfil ativo com outro nome.
 ### O histórico
 
 Cada vez que um perfil é gravado (ou apagado), a versão anterior vai para
-`~/.config/hefesto-dualsense4unix/profiles/.historico/<nome>/`, e ficam as dez
-mais recentes.
+`~/.config/hefesto-dualsense4unix/profiles/.historico/<nome>/`. Ficam as dez mais
+novas, a primeira de cada um dos catorze dias mais recentes que têm gravação e
+tudo o que foi gravado nos últimos sete dias, até quinhentas versões por perfil.
 
 ```bash
 hefesto-dualsense4unix profile historico <nome>
@@ -116,12 +117,11 @@ hefesto-dualsense4unix gamepad off
 ### `gamepad mask`
 
 ```bash
-hefesto-dualsense4unix gamepad mask xbox --uniq <endereço>      # ou dualsense, ou nintendo
-hefesto-dualsense4unix gamepad mask --limpar --uniq <endereço>  # volta a herdar a do perfil
+hefesto-dualsense4unix gamepad mask xbox      # ou dualsense, ou nintendo
 ```
 
-A máscara é de um controle só, então o `--uniq` é obrigatório. Sai com `1` quando
-o controle não vestiu a máscara pedida.
+O modo é um só para todos os controles; o comando não tem opção. Sai com `1`
+quando o modo pedido não subiu.
 
 ### `gamepad steam-input`
 
@@ -140,9 +140,10 @@ Ver [jogos-e-mascaras.md](jogos-e-mascaras.md).
 ## `coop` e `controller`
 
 `coop on` refaz a numeração dos jogadores agora, e `coop status` conta os
-jogadores do Hefesto e os controles ligados. Cada DualSense conectado é um
-jogador; `coop off` explica isso e sai com `2`. Controles de outras marcas
-entram na conta dos ligados, e não na dos jogadores.
+jogadores do Hefesto e os controles conectados. Cada DualSense conectado é um
+jogador; o co-op local fica sempre ligado, e `coop off` diz isso e sai com `2`.
+Controles de outras marcas entram na conta dos conectados, e não na dos
+jogadores.
 
 `controller list` mostra os controles (`--json` para scripts, `--external` para
 incluir os de outras marcas), e `controller target <n|all>` escolhe a quem os

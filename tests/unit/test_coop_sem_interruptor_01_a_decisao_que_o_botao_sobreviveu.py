@@ -162,7 +162,7 @@ class TestCliCoopOff:
         assert resultado.exit_code == 2, (
             "um `0` silencioso faria um script achar que desligou o co-op"
         )
-        assert "não desliga mais" in resultado.stdout
+        assert "o co-op local fica sempre ligado" in resultado.stdout
         assert "cada controle conectado é um jogador" in resultado.stdout
         assert "desconectado" in resultado.stdout
 

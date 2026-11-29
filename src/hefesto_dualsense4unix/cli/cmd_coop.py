@@ -31,10 +31,10 @@ def cmd_on() -> None:
 
 
 COOP_OFF_RECUSA = (
-    "[yellow]o co-op local não desliga mais.[/yellow]\n"
-    "cada controle conectado é um jogador — decisão da mantenedora "
-    "(06/08/2026): ninguém conecta quatro controles no PC esperando que os "
-    "quatro movam o mesmo personagem.\n"
+    "[yellow]o co-op local fica sempre ligado: cada controle conectado é um "
+    "jogador.[/yellow]\n"
+    "ninguém conecta quatro controles no PC esperando que os quatro movam o "
+    "mesmo personagem.\n"
     "[dim]quer um controle de reserva? deixe-o desconectado. O co-op também "
     "sai de cena sozinho nos jogos com Steam Input (exceção medida), e volta "
     "quando o jogo fecha.[/dim]"
@@ -59,7 +59,7 @@ def _plural_externos(n: int) -> str:
 
 
 def linhas_de_contagem(players: Any, externals: Any) -> list[str]:
-    """As DUAS contagens do co-op, nomeadas — LUGAR-À-MESA-01/E0a."""
+    """As DUAS contagens do co-op, nomeadas: os jogadores do Hefesto e os controles conectados."""
     jogadores = players if isinstance(players, int) and not isinstance(players, bool) else None
     ext = (
         externals
@@ -70,13 +70,13 @@ def linhas_de_contagem(players: Any, externals: Any) -> list[str]:
         f"jogadores pelo Hefesto: {jogadores if jogadores is not None else SEM_DADO}"
     ]
     if jogadores is None or ext is None:
-        linhas.append(f"controles na mesa: {SEM_DADO}")
+        linhas.append(f"controles conectados: {SEM_DADO}")
         linhas.append("(este daemon não sabe dizer — atualize o daemon)")
         return linhas
     if ext == 0:
-        linhas.append(f"controles na mesa: {jogadores} (nenhum externo)")
+        linhas.append(f"controles conectados: {jogadores} (nenhum externo)")
         return linhas
-    linhas.append(f"controles na mesa: {jogadores + ext}, sendo {_plural_externos(ext)}")
+    linhas.append(f"controles conectados: {jogadores + ext}, sendo {_plural_externos(ext)}")
     linhas.append(NOTA_QUEM_NUMERA)
     return linhas
 
