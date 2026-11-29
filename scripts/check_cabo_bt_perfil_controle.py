@@ -95,6 +95,8 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "alvo": "escolhe o alvo do exame — é da tela",
     "dono-renomear": "dá nome a quem joga com o controle, na memória dos controles "
                      "— é da máquina",
+    "apoio-de": "declara no `maquina.json` qual controle este apoia (`controles[chave].apoia`) "
+                "— é da máquina; a soma da entrada é do daemon e vale no cabo e no rádio",
     "mapear-comecar": "o Mapear Entradas começa a olhar as portas — é da máquina",
     "mapear-gravar": "grava o nome e o lugar da porta da vez no mapa das portas do "
                      "`maquina.json` — é da máquina",
