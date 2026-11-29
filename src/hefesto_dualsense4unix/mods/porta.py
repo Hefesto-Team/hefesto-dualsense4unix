@@ -3029,6 +3029,8 @@ class Porta:
                       "strong": round(veredito.fortes["esquerdo"] * 255)}
         resposta = await self._levar(metodo, metodo_do_servico, pedido)
         self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
+        if soltar_a_camada is not None and isinstance(resposta, dict):
+            return {**resposta, "devolve": True}
         return resposta
 
     async def _levar(self, metodo: str, metodo_do_servico: str, pedido: dict[str, Any]) -> Any:

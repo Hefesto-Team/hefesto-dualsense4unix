@@ -206,7 +206,7 @@ def test_o_gatilho_de_forca_6_vence_o_de_forca_3_e_o_empate_fica_com_o_que_vale(
 
     (empate, vence, fora), escritas = _pela_porta(fonte, roteiro)
     assert empate["error"]["code"] == CODE_O_JOGO_ESCREVE
-    assert vence["result"] == {"status": "ok"}
+    assert vence["result"] == {"status": "ok", "devolve": True}
     assert fora["error"]["code"] == CODE_INVALID_PARAMS
     assert [m for m, _ in escritas] == ["trigger.set"]
 
