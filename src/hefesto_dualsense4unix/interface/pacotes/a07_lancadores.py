@@ -2086,7 +2086,7 @@ def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
         raise RuntimeError(f"{nome} não declara uma configuração para abrir. Nada foi aberto.")
     if PREFIXO_DO_COMANDO + " ".join(comando) not in aceitos_de(item.entrada):
         raise RuntimeError(
-            f"{nome} ainda não teve o «sim» para abrir a configuração. Nada foi aberto.")
+            f"A configuração de {nome} pede o «sim» antes de abrir. Nada foi aberto.")
     codigo = _lugares().codigo / mod_id
     resolvido = _resolver_o_comando(codigo, list(comando))
     if resolvido is None:

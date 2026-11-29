@@ -216,7 +216,7 @@ def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
-    with pytest.raises(RuntimeError, match="ainda não teve o «sim»"):
+    with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == [], "o comando rodou fora da caixa sem o «sim»"
 
@@ -233,7 +233,7 @@ def test_o_comando_que_mudou_depois_do_sim_nao_abre(
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
-    with pytest.raises(RuntimeError, match="ainda não teve o «sim»"):
+    with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == []
 
