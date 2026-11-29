@@ -173,6 +173,16 @@ class SemRespostaDoGitError(InstalacaoRecusadaError):
         self.motivo = motivo
 
 
+class VersaoRecusadaError(InstalacaoRecusadaError):
+    """O que o commit baixado traz não serve (manifesto, lançador): o mesmo commit recusa igual
+    em toda volta. ``commit`` é o recusado; a versão que o manifesto declara é o segundo campo."""
+
+    def __init__(self, frase: str, commit: str, versao: str = "") -> None:
+        super().__init__(frase)
+        self.commit = commit
+        self.versao = versao
+
+
 class AvisoParaVerError(InstalacaoRecusadaError):
     """O manifesto traz um ``aviso`` que quem instala ainda não viu: nada se gravou.
 
@@ -1307,8 +1317,11 @@ def instalar(
         try:
             manifesto = ler_manifesto(baixada)
         except ManifestoRecusadoError as exc:
-            raise InstalacaoRecusadaError(exc.frase) from exc
-        _conferir_o_lancador(manifesto, baixada)
+            raise VersaoRecusadaError(exc.frase, commit, exc.versao) from exc
+        try:
+            _conferir_o_lancador(manifesto, baixada)
+        except InstalacaoRecusadaError as exc:
+            raise VersaoRecusadaError(exc.frase, commit, manifesto.versao) from exc
         registro = ler_registro(lg.registro)
         substitutas = _quem_a_substituiu(lg, registro, manifesto.id)
         for substituta in substitutas:
@@ -1666,6 +1679,20 @@ def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str
     return mudar_o_registro(lg, _marca)
 
 
+def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> None:
+    """Grava na linha da extensão o commit que a conferência recusou e o motivo; o código e a
+    versão de agora ficam, e o commit recusado não volta a ser baixado até haver outro."""
+    def _marca(registro: dict[str, Entrada]) -> None:
+        entrada = registro.get(mod_id)
+        if entrada is None or entrada.origem == "local" or not recusa.commit:
+            return
+        entrada.versao_esperando = recusa.versao
+        entrada.commit_esperando = recusa.commit
+        entrada.motivo_da_espera = recusa.frase
+
+    mudar_o_registro(lg, _marca)
+
+
 def _anotar_o_motivo(lg: Lugares, mod_id: str, motivo: str) -> None:
     """Grava na linha da extensão o motivo de não se atualizar; o código e a chave ficam."""
     def _anota(registro: dict[str, Entrada]) -> None:
@@ -1820,7 +1847,9 @@ def atualizar(
 ) -> Resultado:
     """Baixa de novo do endereço gravado (a tag nova, se ``ref``).
 
-    ``sozinha`` é a do supervisor (ver :func:`instalar`); a origem «local» a recusa.
+    ``sozinha`` é a do supervisor (ver :func:`instalar`); a origem «local» a recusa. O commit
+    cujo manifesto ou lançador a instalação recusa fica em ``commit_esperando``, com o motivo:
+    :func:`commit_novo` não o oferece de novo (:class:`VersaoRecusadaError` segue para quem chama).
     """
     lg = lugares or Lugares.do_xdg()
     entrada = ler_registro(lg.registro).get(_conferir_id(mod_id))
@@ -1830,13 +1859,17 @@ def atualizar(
         raise InstalacaoRecusadaError(
             f"«{entrada.nome}» veio de uma pasta e não se atualiza sozinha."
         )
-    return instalar(
-        entrada.endereco,
-        ref=None if entrada.origem == "local" else (ref or entrada.ref),
-        lugares=lg,
-        chaves=chaves,
-        sozinha=sozinha,
-    )
+    try:
+        return instalar(
+            entrada.endereco,
+            ref=None if entrada.origem == "local" else (ref or entrada.ref),
+            lugares=lg,
+            chaves=chaves,
+            sozinha=sozinha,
+        )
+    except VersaoRecusadaError as exc:
+        _marcar_a_recusa(lg, entrada.id, exc)
+        raise
 
 
 def commit_novo(entrada: Entrada, *, lugares: Lugares | None = None) -> str | None:
@@ -2211,6 +2244,7 @@ __all__ = [
     "RespostaDoRemoto",
     "Resultado",
     "SemRespostaDoGitError",
+    "VersaoRecusadaError",
     "aceitos_de",
     "anotar_o_gesto",
     "atualizar",
