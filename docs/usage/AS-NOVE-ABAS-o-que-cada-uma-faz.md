@@ -247,6 +247,13 @@ Um perfil guarda o que você ajustou nas outras abas e o traz quando o jogo abre
 
 Dois quadros: as extensões e os lançadores.
 
+Os lançadores de fábrica, o **Criar perfis** e as duas extensões que o instalador
+traz ligadas, o Modo imersão e o Gerenciador de tema, são de uso diário e estáveis.
+O que ainda pode mudar é a porta das extensões de fora (hoje na versão 2 do
+[contrato](../protocol/porta-das-modificacoes.md)) e cada extensão que você
+instala; sai da Experimental o que tem régua no tempo e prova nos quatro
+controles, no cabo e no rádio.
+
 - **Extensões**: cada extensão instalada tem uma chave para ligar e desligar, o
   ⋮ (**Atualizar**, **Ver permissões**, **Remover**) e a janela de configurar,
   com as opções que a extensão declara e, quando houver, a **Página da extensão**. O
