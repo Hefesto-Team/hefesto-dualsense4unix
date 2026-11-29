@@ -489,11 +489,6 @@ def segundos_desde_o_boot() -> float | None:
         return None
 
 
-def reiniciar_a_paciencia_do_boot() -> None:
-    """Devolve ao próximo pad a espera longa do bind (um ensaio recomeça, o boot não)."""
-    _paciencia_do_boot["gasta"] = False
-
-
 def prazo_do_bind() -> tuple[float, bool]:
     """`(prazo_s, do_boot)`: quanto o bind do uhid espera agora.
 
@@ -808,6 +803,5 @@ __all__ = [
     "par_do_modo",
     "prazo_do_bind",
     "quer_uhid",
-    "reiniciar_a_paciencia_do_boot",
     "segundos_desde_o_boot",
 ]
