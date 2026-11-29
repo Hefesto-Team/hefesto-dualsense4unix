@@ -148,7 +148,7 @@ def test_o_travessao_desta_pagina_e_o_da_casa(calibrar_mod):
 
 
 def test_a_contagem_concorda_com_o_numero(calibrar_mod):
-    """O defeito que batizou esta sprint: `calibrar.py:146` escrevia «dos 1 controles»."""
+    """O defeito que batizou esta sprint: `calibrar.py:147` escrevia «dos 1 controles»."""
     assert calibrar_mod.contagem(1) == "1 controle conectado"
     assert calibrar_mod.contagem(2) == "2 controles conectados"
     assert calibrar_mod.contagem(4) == "4 controles conectados"
