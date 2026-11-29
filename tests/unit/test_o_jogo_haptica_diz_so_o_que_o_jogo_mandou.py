@@ -17,7 +17,10 @@ AS MORDIDAS (executadas na implementação, com o md5 conferido na volta):
 * o desconto sem olhar para trás (só o bloco do instante) →
   ``test_o_atraso_do_monitor_nao_deixa_o_proprio_vazar`` reprova;
 * o desconto pelo primeiro controle (sem a chave do controle) →
-  ``test_o_proprio_de_um_controle_nao_cala_o_jogo_de_outro`` reprova.
+  ``test_o_proprio_de_um_controle_nao_cala_o_jogo_de_outro`` reprova;
+* o cabo sem o ganho do laço no próprio (o laço multiplica os motores por ``G`` entre o tocador e
+  o monitor da placa, e o ``G`` de fábrica é 1,5) → ``test_no_cabo_o_ganho_do_laco_...`` reprova
+  nos dois sentidos: acima de 1 o eco volta, abaixo de 1 o jogo some.
 """
 from __future__ import annotations
 
@@ -71,10 +74,10 @@ def _daemon() -> Any:
     )
 
 
-def _tocador(relogio: _Relogio) -> ep.TocadorDoRumble:
+def _tocador(relogio: _Relogio, via: float = 1.0) -> ep.TocadorDoRumble:
     """O tocador de verdade, sem fio nem processo: o teste dirige os blocos."""
     tocador = ep.TocadorDoRumble(
-        "marca", relogio=relogio, argv_de=lambda s, r: [], ganho_da_via=lambda d: 1.0
+        "marca", relogio=relogio, argv_de=lambda s, r: [], ganho_da_via=lambda d: via
     )
     tocador._fim.set()
     return tocador
@@ -99,7 +102,8 @@ class _Monitor:
 
     O relógio anda um bloco por pedido; o leitor recebe a soma do que o tocador escreveu com o
     jogo, ``atraso`` blocos depois. ``proprio_ate`` é o bloco em que o tocador cala; ``ganho`` é o
-    quanto o monitor lê o que foi escrito (o resto da conta); ``decimar`` baixa a taxa (o cabo).
+    quanto o monitor lê o que foi escrito (o resto da conta, ou o laço do cabo); ``decimar`` baixa
+    a taxa (o cabo); ``via`` é o ganho que o tocador conhece para o teto da mistura.
     """
 
     def __init__(
@@ -115,12 +119,13 @@ class _Monitor:
         decimar: int = 1,
         atraso: int = ATRASO,
         hz_do_jogo: float = 100.0,
+        via: float = 1.0,
     ) -> None:
         self.relogio, self.mistura, self.passos, self.dono = relogio, mistura, passos, dono
         self.jogo = jogo if callable(jogo) else (lambda _k, v=jogo: v)
         self.proprio_ate = passos if proprio_ate is None else proprio_ate
         self.ganho, self.decimar, self.atraso, self.hz = ganho, decimar, atraso, hz_do_jogo
-        self.tocador = _tocador(relogio)
+        self.tocador = _tocador(relogio, via)
         self.fila: list[np.ndarray] = []
         self.k = 0
         self.antes = (0, 0)
@@ -194,6 +199,23 @@ def _maior(eventos: list[list[float]]) -> tuple[float, float]:
     )
 
 
+def _correr_no_cabo(
+    monitor: _Monitor, monkeypatch: pytest.MonkeyPatch, laco: float = 1.0, uniq: str = DONO
+) -> list[list[float]]:
+    """O ouvido da placa de verdade; ``laco`` é o ganho que o laço do cabo põe nos motores."""
+    daemon = _daemon()
+    dizer = _dizer(daemon)
+    monkeypatch.setattr(
+        afb, "fonte_do_monitor_do_no", lambda no, **kw: (monitor, f"gravador:{no}", "")
+    )
+    monkeypatch.setattr(eh, "_ganho_do_laco", lambda _uniq: laco)
+    ouvido = eh.ouvido_da_placa(afb.OuvidoDaPlaca, "placa-de-mentira", uniq, daemon)
+    assert ouvido.subir()
+    ouvido._fio.join(timeout=10)
+    ouvido.descer()
+    return dizer()
+
+
 def _correr_no_radio(monitor: _Monitor, uniq: str = DONO, ganho: float = 1.0) -> list[list[float]]:
     daemon = _daemon()
     dizer = _dizer(daemon)
@@ -229,37 +251,50 @@ def test_o_jogo_em_silencio_com_a_mistura_toda_publica_zero_no_cabo(
     relogio: _Relogio, monkeypatch: pytest.MonkeyPatch, nome: str
 ) -> None:
     monitor = _Monitor(relogio, MISTURAS[nome], 0.0, 120, decimar=6)
-    daemon = _daemon()
-    dizer = _dizer(daemon)
-    monkeypatch.setattr(
-        afb, "fonte_do_monitor_do_no", lambda no, **kw: (monitor, f"gravador:{no}", "")
-    )
-    ouvido = eh.ouvido_da_placa(afb.OuvidoDaPlaca, "placa-de-mentira", DONO.upper(), daemon)
-    assert ouvido.subir()
-    ouvido._fio.join(timeout=10)
-    ouvido.descer()
+
+    eventos = _correr_no_cabo(monitor, monkeypatch, uniq=DONO.upper())
 
     assert max(float(np.abs(b[:, 2:]).max()) for b in monitor.fila) > 0.05, "a mistura saiu muda"
-    assert _maior(dizer()) == (0.0, 0.0), f"no cabo, o que o Hefesto tocou ({nome}) virou jogo"
+    assert _maior(eventos) == (0.0, 0.0), f"no cabo, o que o Hefesto tocou ({nome}) virou jogo"
 
 
 def test_o_jogo_vibrando_no_cabo_publica_o_nivel_do_jogo(
     relogio: _Relogio, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monitor = _Monitor(relogio, MISTURAS["tudo"], 0.6, 160, decimar=6)
-    daemon = _daemon()
-    dizer = _dizer(daemon)
-    monkeypatch.setattr(
-        afb, "fonte_do_monitor_do_no", lambda no, **kw: (monitor, f"gravador:{no}", "")
-    )
-    ouvido = eh.ouvido_da_placa(afb.OuvidoDaPlaca, "placa-de-mentira", DONO, daemon)
-    assert ouvido.subir()
-    ouvido._fio.join(timeout=10)
-    ouvido.descer()
 
-    esquerdo, direito = _maior(dizer())
+    esquerdo, direito = _maior(_correr_no_cabo(monitor, monkeypatch))
 
     assert 0.4 <= esquerdo <= 0.7 and 0.4 <= direito <= 0.7, (esquerdo, direito)
+
+
+@pytest.mark.parametrize("laco", [1.5, 2.0])
+@pytest.mark.parametrize("nome", ["corpo", "tudo"])
+def test_no_cabo_o_ganho_do_laco_nao_devolve_o_eco(
+    relogio: _Relogio, monkeypatch: pytest.MonkeyPatch, nome: str, laco: float
+) -> None:
+    """O laço do cabo põe ``G`` nos motores depois do tocador: a placa ouve o próprio vezes G."""
+    monitor = _Monitor(relogio, MISTURAS[nome], 0.0, 120, decimar=6, ganho=laco, via=laco)
+
+    eventos = _correr_no_cabo(monitor, monkeypatch, laco=laco)
+
+    assert _maior(eventos) == (0.0, 0.0), f"no cabo com o laço em {laco}, {nome} virou jogo"
+
+
+@pytest.mark.parametrize("laco", [0.3, 0.5, 1.5])
+def test_no_cabo_o_ganho_do_laco_nao_cala_o_jogo(
+    relogio: _Relogio, monkeypatch: pytest.MonkeyPatch, laco: float
+) -> None:
+    """O jogo também passa pelo laço: a placa o ouve vezes ``G``, e é isso que sai."""
+    monitor = _Monitor(
+        relogio, MISTURAS["tudo"], 0.4 * laco, 160, decimar=6, ganho=laco, via=laco
+    )
+
+    esquerdo, direito = _maior(_correr_no_cabo(monitor, monkeypatch, laco=laco))
+
+    alvo = 0.4 * laco
+    assert 0.6 * alvo <= esquerdo <= 1.25 * alvo + 0.04, (laco, esquerdo)
+    assert 0.6 * alvo <= direito <= 1.25 * alvo + 0.04, (laco, direito)
 
 
 def test_o_jogo_sozinho_passa_inteiro(relogio: _Relogio) -> None:
@@ -383,3 +418,21 @@ def test_o_tocador_diz_o_que_escreve_nos_canais_dos_motores(relogio: _Relogio) -
     esquerdo, direito = eh.o_proprio_de(DONO, relogio.agora)
 
     assert direito == 0.0 < esquerdo <= eh.ESCALA_DO_S16 ** 2
+
+
+def test_o_ganho_do_laco_e_o_do_controle_que_o_laco_do_cabo_aplica(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+
+    pedidos: list[str | None] = []
+
+    def fator(uniq: str | None) -> float:
+        pedidos.append(uniq)
+        return 1.7 if uniq == DONO else float("nan")
+
+    monkeypatch.setattr(GANHO, "fator", fator)
+
+    assert eh._ganho_do_laco(DONO) == 1.7
+    assert eh._ganho_do_laco(OUTRO) == 1.0
+    assert pedidos == [DONO, OUTRO]

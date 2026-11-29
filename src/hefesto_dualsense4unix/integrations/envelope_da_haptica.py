@@ -5,7 +5,8 @@ O RMS dos canais 3-4 (os motores), de 0 a 1, sai como
 novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe. Janelas de 20 ms, passo de 0,02, teto
 de 50 por segundo e batida de 250 ms enquanto não é zero; o zero sempre chega. Só o que o jogo
 mandou conta: o envelope desconta o máximo dos últimos ``OLHAR_PARA_TRAS_S`` da potência que o
-tocador anota (``anotar_o_proprio``), e o jogo só vale acima de ``FOLGA_DO_PROPRIO`` disso.
+tocador anota (``anotar_o_proprio``), vezes o quadrado do ganho que o PCM lido já traz (o laço do
+cabo), e o jogo só vale acima de ``FOLGA_DO_PROPRIO`` disso.
 """
 from __future__ import annotations
 
@@ -83,6 +84,18 @@ def o_proprio_de(uniq: object, agora: float) -> Nivel:
     return (max(e for e, _ in pares) * escala, max(d for _, d in pares) * escala)
 
 
+def _ganho_do_laco(uniq: str) -> float:
+    """O fator que o laço do cabo põe nos motores deste controle, entre o tocador e a placa."""
+    from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
+
+    try:
+        fator = float(GANHO.fator(uniq or None))
+    except Exception as exc:
+        logger.debug("jogo_haptica_sem_o_ganho_do_laco", uniq=uniq, err=str(exc))
+        return 1.0
+    return fator if math.isfinite(fator) and fator >= 0.0 else 1.0
+
+
 def _sem_o_proprio(soma_dos_quadrados: float, n: int, proprio: float) -> float:
     if proprio <= 0.0:
         return soma_dos_quadrados
@@ -117,12 +130,16 @@ class EnvelopeDaHaptica:
         self._pendente: Nivel | None = None
         self.ultimo_pcm_em = self._relogio()
 
-    def alimentar(self, pcm: bytes | bytearray | memoryview, ganho: float = 1.0) -> None:
+    def alimentar(
+        self, pcm: bytes | bytearray | memoryview, ganho: float = 1.0, no_pcm: float = 1.0
+    ) -> None:
         """Um pedaço do PCM do endpoint (s16 nativo, ``canais`` intercalados). Nunca levanta.
 
         ``ganho`` é o fator de amplitude que o controle leva por cima deste PCM (o do Hefesto
-        no rádio; 1 no cabo, cuja placa já o traz).
+        no rádio; 1 no cabo, cuja placa já o traz). ``no_pcm`` é o que este PCM já traz sobre o
+        que o tocador escreveu (o laço do cabo; 1 no rádio): o próprio desconta vezes o quadrado.
         """
+        escala_do_proprio = max(0.0, float(no_pcm)) ** 2
         agora = self._relogio()
         a_dizer: list[tuple[Nivel, float]] = []
         with self._trava:
@@ -147,8 +164,8 @@ class EnvelopeDaHaptica:
                     soma_e, soma_d = float(self._soma[0]), float(self._soma[1])
                     if self._proprio is not None:
                         proprio_e, proprio_d = self._proprio(agora)
-                        soma_e = _sem_o_proprio(soma_e, self._n, proprio_e)
-                        soma_d = _sem_o_proprio(soma_d, self._n, proprio_d)
+                        soma_e = _sem_o_proprio(soma_e, self._n, proprio_e * escala_do_proprio)
+                        soma_d = _sem_o_proprio(soma_d, self._n, proprio_d * escala_do_proprio)
                     nivel = (
                         _nivel(soma_e, self._n, ganho),
                         _nivel(soma_d, self._n, ganho),
@@ -261,12 +278,14 @@ def espiar_a_haptica(
     canais: int = CANAIS_DO_ENDPOINT,
     ganho: Callable[[], float] | None = None,
     vai: Callable[[], bool] | None = None,
+    no_pcm: Callable[[], float] | None = None,
 ) -> Callable[[int], bytes]:
     """A mesma fonte de PCM, e cada bloco entregue passa pelo envelope deste controle.
 
     ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles. O bloco que não vai ao
     controle conta como zero, e a fonte que seca manda o zero na hora. O que o Hefesto mesmo tocou
-    no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes.
+    no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes; ``no_pcm`` é o ganho que
+    o PCM lido já traz sobre o que o tocador escreveu (o do laço, no cabo).
     """
     entradas = _entradas_de(daemon, criar=True)
     if entradas is None or not uniq:
@@ -288,7 +307,11 @@ def espiar_a_haptica(
             if not pcm or (vai is not None and not vai()):
                 envelope.zerar()
             else:
-                envelope.alimentar(pcm, 1.0 if ganho is None else float(ganho()))
+                envelope.alimentar(
+                    pcm,
+                    1.0 if ganho is None else float(ganho()),
+                    1.0 if no_pcm is None else float(no_pcm()),
+                )
         except Exception as exc:
             logger.debug("jogo_haptica_envelope_falhou", uniq=uniq, err=str(exc))
         return pcm
@@ -354,6 +377,7 @@ def _com_envelope(base: type) -> type:
                 self._daemon, self.uniq,
                 afb.fonte_que_ouve(fonte, self.no, canais=self.canais),
                 taxa=afb.TAXA_DO_OUVIDO_DA_PLACA, canais=self.canais,
+                no_pcm=functools.partial(_ganho_do_laco, self.uniq),
             )
             tamanho = (afb.TAXA_DO_OUVIDO_DA_PLACA // 100) * 2 * self.canais
             parar = self._parar
