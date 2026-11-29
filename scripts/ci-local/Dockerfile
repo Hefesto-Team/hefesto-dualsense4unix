@@ -11,6 +11,8 @@
 #   sound-theme-freedesktop  o `gtk-real`: sem o arquivo do som, `tocar_confirmacao` para antes de acordar o canal
 #   xvfb            o `lint-test`: a guarda da tela em tests/conftest.py recusa sem `Xvfb` (rc=1), que o runner traz
 #   runner          o `gtk-real`: 42 arquivos reprovavam só como root (`id -u`=0); o GitHub roda como `runner`, uid 1001
+#   sudo e su       o job com `sudo`: «sudo must be owned by uid 0» numa imagem em que os dois nasceram do uid 1000 sem
+#                   setuid; o dono e o modo se firmam aqui, e o `ci-local.sh` recusa a imagem que os traga errados
 #   os Pythons      `mapa-de-canais` e `lint-test`: o runner os traz no cache de ferramentas; sem isso o setup-python
 #                   busca o manifesto a cada job, e o manifesto cortado no meio sai 0 sem Python nenhum. A pasta não é
 #                   a /opt/hostedtoolcache porque o `act` monta ali o volume `act-toolcache`. A lista
@@ -25,5 +27,7 @@ RUN apt-get update \
 ENV FERRAMENTAS_DO_RUNNER=/opt/ferramentas-do-runner PYTHONS_DO_RUNNER="3.10 3.11 3.12"
 COPY runner-do-github.sh /usr/local/sbin/runner-do-github.sh
 RUN bash /usr/local/sbin/runner-do-github.sh "$FERRAMENTAS_DO_RUNNER" $PYTHONS_DO_RUNNER
+RUN chown root:root "$(readlink -f /usr/bin/sudo)" "$(readlink -f /usr/bin/su)" \
+    && chmod 4755 "$(readlink -f /usr/bin/sudo)" "$(readlink -f /usr/bin/su)"
 ENV USER=runner RUNNER_USER=runner AGENT_TOOLSDIRECTORY=/opt/ferramentas-do-runner RUNNER_TOOL_CACHE=/opt/ferramentas-do-runner
 USER runner

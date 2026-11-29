@@ -178,6 +178,23 @@ conferir_espaco "$PASTA_TMP" "$PISO_DO_TMP_MB" || exit 2
 RAIZ_DO_DOCKER="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)"
 if [ -d "$RAIZ_DO_DOCKER" ]; then conferir_espaco "$RAIZ_DO_DOCKER" "$PISO_DOS_CONTEINERES_MB" || exit 2; fi
 
+conferir_o_sudo_da_imagem() {
+  local imagem="$1" medida dono modo bin n=0
+  medida="$(docker run --rm --network none --entrypoint stat "$imagem" -L -c '%u %a' /usr/bin/sudo /usr/bin/su 2>/dev/null)" || medida=""
+  while read -r dono modo; do
+    n=$((n + 1))
+    bin=$([ "$n" = 1 ] && echo sudo || echo su)
+    case "$dono$modo" in '' | *[!0-9]*) dono=""; esac
+    [ -n "$modo" ] || dono=""
+    if [ -z "$dono" ] || [ "$dono" != 0 ] || [ $(( 8#$modo & 8#4000 )) -eq 0 ]; then
+      echo "ci-local: na imagem $imagem o /usr/bin/$bin não é do root com setuid (dono '${dono:-?}', modo '${modo:-?}'; o certo é 0 e 4755): todo job com sudo morre em «must be owned by uid 0»; refaça com 'docker rmi $imagem' e rode de novo; nada rodou" >&2
+      return 2
+    fi
+  done <<< "$medida"
+  [ "$n" = 2 ] || { echo "ci-local: não consegui medir o dono do sudo e do su na imagem $imagem; nada rodou, e nada rodado não é verde" >&2; return 2; }
+  return 0
+}
+
 imagem_de() {
   local base="$1" nome
   if [ ! -f "$DOCKERFILE" ]; then
@@ -192,6 +209,7 @@ imagem_de() {
     docker build -q --build-arg "BASE=$base" -t "$nome" -f "$DOCKERFILE" "$RAIZ/scripts/ci-local" >/dev/null 2>&1 \
       || { echo "ci-local: a imagem $nome não montou (rede?); nada rodou" >&2; return 2; }
   fi
+  conferir_o_sudo_da_imagem "$nome" || return 2
   echo "$nome"
 }
 
@@ -227,6 +245,7 @@ for j in "${JOBS[@]}"; do
       docker build -q -t "$IMAGEM_22" -f "$DOCKERFILE_22" "$RAIZ/scripts/ci-local" >/dev/null 2>&1 \
         || { echo "ci-local: a imagem $IMAGEM_22 (do job $j) não montou (rede?); nada rodou" >&2; exit 2; }
     fi
+    conferir_o_sudo_da_imagem "$IMAGEM_22" || exit 2
   else
     docker image inspect "$BASE_22" >/dev/null 2>&1 || docker pull -q "$BASE_22" >/dev/null 2>&1 \
       || { echo "ci-local: a imagem $BASE_22 (do job $j) não baixou (rede?); nada rodou" >&2; exit 2; }
