@@ -210,6 +210,18 @@ def _cenario(
     fakes = raiz / "fakes"
     _exe(
         fakes,
+        "gpgconf",
+        'if [[ "$#" == 2 && "$1" == --kill && "$2" == all ]]; then\n'
+        '    soquetes="$(/usr/bin/gpgconf --list-dirs socketdir)"\n'
+        '    /usr/bin/gpgconf "$@"; rc=$?\n'
+        "    /usr/bin/gpgconf --remove-socketdir\n"
+        f'    printf "apt-key-soquete %s\\n" "$soquetes" >> "{diario}"\n'
+        "    exit $rc\n"
+        "fi\n"
+        'exec /usr/bin/gpgconf "$@"\n',
+    )
+    _exe(
+        fakes,
         "sudo",
         f'printf "sudo %s\\n" "$*" >> "{diario}"\n'
         'if [[ "$1" == "-n" ]]; then shift; [[ "$1" == "true" ]] && exit 0; fi\n'
@@ -474,6 +486,24 @@ def test_a_privada_o_agente_e_o_soquete_morrem_com_a_publicacao(tmp_path: Path) 
     assert not soquetes.exists(), soquetes
     assert _processos_com(str(casa)) == []
     assert _confere(b, "InRelease").returncode == 0
+
+
+def test_o_apt_da_fonte_assinada_nao_deixa_soquete_no_runtime_da_sessao(tmp_path: Path) -> None:
+    """O ``apt-key`` do ``apt-get update`` sobe um ``GNUPGHOME`` por verificação e o fecha com
+    ``gpgconf --kill all``, que cria ``/run/user/<uid>/gnupg/d.*`` (o gnupg acha a pasta pelo uid,
+    não pelo ``XDG_RUNTIME_DIR``) e não o remove: ~170 por dia, medido em 03/11/2026. O ``apt`` de
+    verdade segue o mesmo; o ``gpgconf`` do cenário só acrescenta o ``--remove-socketdir`` depois do
+    ``--kill all`` do próprio ``apt-key``. MORDIDA: sem essa linha do dublê o soquete fica."""
+    b = _cenario(tmp_path)
+    b.passo()
+    assert b.apt("update").returncode == 0
+    soquetes = [
+        Path(linha.split(" ", 1)[1])
+        for linha in b.chamadas()
+        if linha.startswith("apt-key-soquete ")
+    ]
+    assert soquetes, b.chamadas()
+    assert [s for s in soquetes if s.exists()] == [], soquetes
 
 
 def test_a_privada_morre_mesmo_se_o_install_cai_no_meio(tmp_path: Path) -> None:
