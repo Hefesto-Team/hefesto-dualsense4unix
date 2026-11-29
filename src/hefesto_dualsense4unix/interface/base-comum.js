@@ -219,10 +219,15 @@
     const pilotado = document.querySelector('.hef-pos.on');
     return el.classList.contains('hef-pos') && pilotado ? el.classList.contains('on') : a.checked;
   };
+  const LUZES = ['ligado', 'on', 'marcada'];
+  const acendem = new WeakSet();
   const estado = el => {
     const papel = el.getAttribute('role'), a = alvoDoRotulo(el);
     if (a && (papel === 'radio' || papel === 'checkbox')) ajustar(el, 'aria-checked', String(marcado(el, a)));
-    else if (papel === 'switch') ajustar(el, 'aria-checked', String(el.classList.contains('ligado')));
+    else if (papel === 'switch') {
+      if (LUZES.some(c => el.classList.contains(c))) { acendem.add(el); ajustar(el, 'aria-checked', 'true'); }
+      else if (acendem.has(el) || !el.hasAttribute('aria-checked')) ajustar(el, 'aria-checked', 'false');
+    }
     else if (papel === 'button' && !el.matches(NATIVO) && el.matches('.degrau,.chip'))
       ajustar(el, 'aria-pressed', String(el.classList.contains('on')));
     else if (el.matches('tr,li')) ajustar(el, 'aria-current', el.classList.contains('ativo') ? 'true' : null);
