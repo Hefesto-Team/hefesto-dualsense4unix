@@ -637,6 +637,7 @@ def test_o_install_confere_a_regra_ja_do_root_antes_de_valer(tmp_path: Path, rot
     roteiro = tmp_path / "roda.sh"
     roteiro.write_text(f'warn() {{ echo "AVISO $*"; }}\nROOT_DIR="{RAIZ}"\n'
                        "_garantir_a_conta_no_grupo_hefesto() { return 0; }\n"
+                       "_fechar_o_diario_do_root() { return 0; }\n"
                        f"{codigo}\nset -euo pipefail\n{rotina}\n", encoding="utf-8")
     feito = subprocess.run(["bash", str(roteiro)], capture_output=True, text=True, timeout=60,
                            env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}",
