@@ -74,6 +74,7 @@ SEM_SONDA = frozenset(
         "desenho-em-trabalho",
         "opt-in",
         "ambiente-de-mentira",
+        "herda-o-pulo",
     }
 )
 
