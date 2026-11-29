@@ -3,9 +3,8 @@
 O Hefesto reconhece combinações com o botão PS. As combinações valem com o jogo aberto e
 sem largar o controle.
 
-**O PS e as combinações valem em qualquer um dos quatro controles.** O gesto
-que muda um cartão da aba Jogar muda o de quem o fez: o PS + L3 no controle do
-jogador 3 troca a máscara do jogador 3. O cursor do PC continua um só, e o
+**O PS e as combinações valem em qualquer um dos quatro controles.** O modo é um
+só para todos: o PS + L3 no controle do jogador 3 troca o modo dos quatro. O cursor do PC continua um só, e o
 mouse e o teclado do controle saem do controle marcado «Navega o PC» na aba
 Navegação, que é o do jogador 1. No Modo Nativo nenhum controle tem atalho:
 sair dele é pela aba Jogar.
@@ -16,8 +15,8 @@ sair dele é pela aba Jogar.
 |---|---|
 | PS + direcional para cima | próximo perfil |
 | PS + direcional para baixo | perfil anterior |
-| PS + R3 | próximo modo: Sony DualSense, Xbox, Navegação e de volta ao Sony DualSense |
-| PS + L3 | próxima máscara: DualSense, Xbox 360, Nintendo Pro e de volta à DualSense |
+| PS + R3 | próximo modo de todos os controles: Sony DualSense, Xbox, Navegação e de volta ao Sony DualSense (do Nintendo Pro vai à Navegação) |
+| PS + L3 | próximo modo de gamepad de todos os controles: Sony DualSense, Xbox, Nintendo Pro e de volta ao Sony DualSense |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
@@ -36,18 +35,18 @@ gesto só.
 O PS + R3 e o PS + L3 piscam a barra de luz três vezes na cor do que ficou, em
 todos os controles, e a barra volta à cor do perfil em seguida.
 
-| Cor | Modo (PS + R3) | Máscara (PS + L3) |
+| Cor | Modo | Gesto que chega nele |
 |---|---|---|
-| rosa | Sony DualSense | DualSense |
-| verde claro | Xbox | Xbox 360 |
-| laranja | Navegação | |
-| roxo | | Nintendo Pro |
+| rosa | Sony DualSense | PS + R3 e PS + L3 |
+| verde claro | Xbox | PS + R3 e PS + L3 |
+| laranja | Navegação | PS + R3 |
+| roxo | Nintendo Pro | PS + L3 |
 
 O Steam Input (azul claro) e o Modo Nativo (branco) não entram no ciclo do
 gesto; a cor deles aparece quando você os escolhe na aba Jogar.
 
-Com um jogo aberto, dois pulsos vermelhos vêm antes da troca: trocar o modo ou a
-máscara recria o controle virtual, e alguns jogos só o reconhecem reabrindo.
+Com um jogo aberto, dois pulsos vermelhos vêm antes da troca: trocar o modo
+recria o controle virtual, e alguns jogos só o reconhecem reabrindo.
 Dois pulsos vermelhos e um longo dizem que a troca não aconteceu.
 
 Num jogo que ainda não achou o modo que funciona, o PS + R3 também diz ao
