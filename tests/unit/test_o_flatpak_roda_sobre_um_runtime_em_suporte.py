@@ -4,6 +4,8 @@ O runtime GNOME 47 saiu de suporte em 15/10/2025 e é ele que traz o WebKitGTK d
 mora na linha `runtime-version` do manifesto; o `flatpak.yml` e o `release.yml` a leem de lá,
 reprovam runtime marcado em fim de vida no Flathub e instalam o que o manifesto pede. As
 dependências Python do módulo `hefesto-deps` saem do `pyproject.toml`, sem lista redigitada.
+
+Prova D-2911-O-FLATPAK-SOBE-PARA-O-GNOME-51 e D-2911-AS-DEPENDENCIAS-DO-FLATPAK-SAEM-DO-PYPROJECT.
 """
 
 from __future__ import annotations

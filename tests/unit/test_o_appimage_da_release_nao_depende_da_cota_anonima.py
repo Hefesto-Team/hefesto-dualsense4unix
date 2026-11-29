@@ -5,6 +5,8 @@ token e cai no `HTTP Error 403: rate limit exceeded` quando o runner compartilha
 (release v0.9.5.4). Com a imagem base, o appimagetool, o patchelf e a lista de exclusão fixados
 pelo hash e trazidos do endereço de arquivo, o script não pergunta nada à API e não usa o canal
 móvel `continuous`.
+
+Prova D-2911-O-APPIMAGE-SE-MONTA-DE-PECAS-FIXADAS-PELO-HASH.
 """
 
 from __future__ import annotations

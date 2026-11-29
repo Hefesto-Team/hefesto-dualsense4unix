@@ -4,6 +4,8 @@ O venv bundlado linka contra a libpython3.X do build e o control grava `Depends:
 só instala onde a distro tem aquele Python. A release constrói e prova o pacote de cada distro da
 mesma lista nos dois jobs (`deb` e `deb-install-smoke`), o nome do arquivo diz a distro, e o control
 não promete uma versão aberta.
+
+Prova D-2911-O-DEB-SAI-PARA-CADA-DISTRO-EM-SUPORTE.
 """
 
 from __future__ import annotations
