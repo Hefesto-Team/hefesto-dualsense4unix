@@ -217,9 +217,18 @@ def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, int],
     return tuple(linhas)
 
 
+def _linhas_do_desktop(texto: str) -> list[str]:
+    """As linhas de um `.desktop`: o fim de linha é só o LF, e o CR do fim sai.
+
+    O `splitlines` parte também em VT, FF, FS, GS, RS, NEL, U+2028 e U+2029, que a especificação
+    não conhece: o título de um jogo com um deles abriria uma linha nova.
+    """
+    return [linha.removesuffix("\r") for linha in texto.split("\n")]
+
+
 def _nome_do_desktop(texto: str) -> str:
     """O `Name=` do grupo `[Desktop Entry]`, sem as variantes de idioma."""
-    for linha in texto.splitlines():
+    for linha in _linhas_do_desktop(texto):
         crua = linha.strip()
         if crua.startswith("Name="):
             return crua[len("Name=") :].strip()
@@ -234,7 +243,7 @@ _NAO_E_JOGO = frozenset({"TerminalEmulator"})
 def _campo_do_desktop(texto: str, campo: str) -> str:
     """O valor de `campo=` no `.desktop`, sem as variantes de idioma."""
     alvo = f"{campo}="
-    for linha in texto.splitlines():
+    for linha in _linhas_do_desktop(texto):
         crua = linha.strip()
         if crua.startswith(alvo):
             return crua[len(alvo):].strip()
@@ -297,12 +306,12 @@ def jogos_dos_atalhos_desktop(
                 texto = arquivo.read_text(encoding="utf-8", errors="replace")
             except OSError:
                 continue
-            if "NoDisplay=true" in texto:
+            if _campo_do_desktop(texto, "NoDisplay") == "true":
                 continue
             achado = _EXEC_RUNGAMEID_RE.search(texto)
             appid = achado.group(1) if achado is not None else ""
             if not appid:
-                for linha in texto.splitlines():
+                for linha in _linhas_do_desktop(texto):
                     if linha.strip().startswith("X-SteamAppId="):
                         appid = linha.split("=", 1)[1].strip()
                         break
