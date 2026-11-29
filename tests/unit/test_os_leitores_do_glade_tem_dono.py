@@ -191,6 +191,8 @@ def _arvore_de_extracao(tmp_path: Path, *, com_glade: bool) -> Path:
     (pacote / "gui").mkdir(parents=True)
     (arvore / "po").mkdir()
     shutil.copy(RAIZ / "scripts" / "i18n_extract.sh", arvore / "scripts")
+    (arvore / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "7.8.9"\n', encoding="utf-8")
     (pacote / "frases.py").write_text(
         'from gettext import gettext as _\n\nTITULO = _("Frase do Python — çã")\n',
         encoding="utf-8")
@@ -215,49 +217,48 @@ def _extrair(arvore: Path, *argumentos: str) -> subprocess.CompletedProcess:
 
 @pytest.mark.skipif(shutil.which("xgettext") is None,
                     reason="gettext ausente nesta máquina")
-def test_com_o_glade_o_extrator_continua_o_de_sempre(tmp_path: Path) -> None:
-    """A cura não pode cobrar o preço no caminho que já funcionava."""
-    arvore = _arvore_de_extracao(tmp_path, com_glade=True)
+def test_o_extrator_nao_pede_o_glade_nem_bandeira(tmp_path: Path) -> None:
+    """Sem o `main.glade` o extrator roda sozinho, só com o que o Python diz."""
+    arvore = _arvore_de_extracao(tmp_path, com_glade=False)
     saida = _extrair(arvore)
     assert saida.returncode == 0, saida.stderr
     pot = (arvore / "po" / "hefesto-dualsense4unix.pot").read_text(encoding="utf-8")
-    assert "Frase do Python" in pot and "Frase da Janela" in pot, (
-        "com o glade no lugar o catálogo perdeu uma das duas fontes")
+    assert "Frase do Python" in pot
+    assert "main.glade" not in saida.stderr + saida.stdout
+    assert "7.8.9" in pot, "a versão do catálogo não veio do pyproject"
     assert not list((arvore / "po").glob("*.pot.python")), (
         "o parcial ficou para trás no `po/` — o `trap` de limpeza caiu")
 
 
 @pytest.mark.skipif(shutil.which("xgettext") is None,
                     reason="gettext ausente nesta máquina")
-def test_sem_o_glade_o_extrator_para_e_diz_o_que_sumiu(tmp_path: Path) -> None:
-    """A MORDIDA do Passo 3: sem a fonte, o comportamento MUDA e se OUVE."""
-    arvore = _arvore_de_extracao(tmp_path, com_glade=False)
-    pot = arvore / "po" / "hefesto-dualsense4unix.pot"
-    pot.write_text('msgid "o catálogo de ontem"\nmsgstr ""\n', encoding="utf-8")
-
+def test_o_glade_que_sobrar_nao_entra_no_catalogo(tmp_path: Path) -> None:
+    """A janela GTK saiu: um glade esquecido na árvore não volta ao catálogo."""
+    arvore = _arvore_de_extracao(tmp_path, com_glade=True)
     saida = _extrair(arvore)
-    assert saida.returncode != 0, (
-        "o extrator seguiu sem a fonte da janela — é assim que um catálogo "
-        "encolhe em silêncio")
-    assert "main.glade" in saida.stderr, "a recusa não nomeia o que sumiu"
-    assert "D-0609-GTK-LEVA-INTEIRA" in saida.stderr, (
-        "a recusa não diz POR QUE o arquivo sumiu — sem isso a recusa vira mais um "
-        "erro de ferramenta para alguém contornar")
-    assert "--sem-a-janela" in saida.stderr, "a recusa não diz como seguir"
-    assert pot.read_text(encoding="utf-8") == 'msgid "o catálogo de ontem"\nmsgstr ""\n', (
-        "o `.pot` foi mexido numa execução que falhou")
-    assert not list((arvore / "po").glob("*.pot.python")), (
-        "o parcial ficou para trás numa execução interrompida")
+    assert saida.returncode == 0, saida.stderr
+    pot = (arvore / "po" / "hefesto-dualsense4unix.pot").read_text(encoding="utf-8")
+    assert "Frase do Python" in pot
+    assert "Frase da Janela" not in pot
 
 
 @pytest.mark.skipif(shutil.which("xgettext") is None,
                     reason="gettext ausente nesta máquina")
-def test_a_bandeira_deixa_o_catalogo_menor_sair_por_escrito(tmp_path: Path) -> None:
-    """`--sem-a-janela` é a saída, e DIZ o tamanho do buraco."""
+def test_o_catalogo_que_encolhe_diz_de_quanto_e_solta_a_frase_morta(
+        tmp_path: Path) -> None:
+    """O catálogo menor se OUVE, e a frase ausente sai do `.po` em vez de ir a `#~`."""
     arvore = _arvore_de_extracao(tmp_path, com_glade=False)
-    saida = _extrair(arvore, "--sem-a-janela")
+    pot = arvore / "po" / "hefesto-dualsense4unix.pot"
+    pot.write_text(
+        'msgid ""\nmsgstr ""\n\nmsgid "frase morta um"\nmsgstr ""\n\n'
+        'msgid "frase morta dois"\nmsgstr ""\n', encoding="utf-8")
+    (arvore / "po" / "en.po").write_text(
+        'msgid ""\nmsgstr ""\n"Content-Type: text/plain; charset=UTF-8\\n"\n\n'
+        'msgid "frase morta um"\nmsgstr "dead one"\n', encoding="utf-8")
+    saida = _extrair(arvore)
     assert saida.returncode == 0, saida.stderr
-    assert "SEM A JANELA" in saida.stdout, (
-        "o catálogo menor saiu sem dizer que é menor")
-    pot = (arvore / "po" / "hefesto-dualsense4unix.pot").read_text(encoding="utf-8")
-    assert "Frase do Python" in pot
+    assert "encolheu" in saida.stdout and "2 frases antes, 1 agora" in saida.stdout, (
+        saida.stdout)
+    en = (arvore / "po" / "en.po").read_text(encoding="utf-8")
+    assert "frase morta" not in en and "#~" not in en, (
+        "a frase que o código não diz mais ficou no catálogo, comentada ou não")

@@ -1,0 +1,438 @@
+# Arquivo das traduções EN da janela GTK aposentada em 06/09/2026.
+#
+# Fora do domínio: nenhum script lê este arquivo, e nenhum .mo o leva.
+# Razão (D-2309-AS-TRADUCOES-DA-GTK-SE-ARQUIVAM, 23/09/2026): jogar fora
+# perde trabalho já pago. Arquivado em 29/11/2026, quando o catálogo passou a
+# trazer só o que o produto diz (O-CATALOGO-DE-TRADUCAO-SO-TRAZ-O-QUE-O-PRODUTO-DIZ-01).
+# Cada frase aqui vinha de um arquivo que não existe mais (a janela, os
+# diálogos, a janela compacta, o app GTK, o widget de calibragem); as
+# referências de linha foram tiradas porque apontam para o vazio.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: hefesto-dualsense4unix 3.4.0 (janela GTK)\n"
+"Report-Msgid-Bugs-To: [REDACTED]\n"
+"POT-Creation-Date: 2026-09-05 18:05-0300\n"
+"PO-Revision-Date: 2026-05-16 22:00-0300\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Iniciando..."
+msgstr "Starting..."
+
+msgid "Painel"
+msgstr "Panel"
+
+msgid "Perfil"
+msgstr "Profile"
+
+msgid "Daemon offline"
+msgstr "Daemon offline"
+
+msgid "Controle desconectado"
+msgstr "Controller disconnected"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Salvar Perfil"
+msgstr "Save Profile"
+
+msgid "Salvar"
+msgstr "Save"
+
+msgid "Nome do perfil:"
+msgstr "Profile name:"
+
+#, python-format
+msgid "Perfil '%s' já existe."
+msgstr "Profile '%s' already exists."
+
+msgid "Deseja sobrescrever o perfil existente?"
+msgstr "Overwrite the existing profile?"
+
+msgid "Sobrescrever"
+msgstr "Overwrite"
+
+msgid "Escolha o que fazer com o perfil importado:"
+msgstr "Choose what to do with the imported profile:"
+
+msgid "Renomear"
+msgstr "Rename"
+
+msgid "Restaurar perfil original?"
+msgstr "Restore original profile?"
+
+msgid "Isso vai restaurar o 'Personalizado' para a configuração padrão de fábrica (aplica-se a todos os apps). As suas alterações serão perdidas. Continuar?"
+msgstr "This will restore 'Personalizado' to the factory default (applies to all apps). Your changes will be lost. Continue?"
+
+msgid "Restaurar"
+msgstr "Restore"
+
+msgid "Remover"
+msgstr "Remove"
+
+msgid "<b>Este controle funciona</b> — gerenciado pelo Linux e pela Steam; o Hefesto não mexe nele."
+msgstr "<b>This controller works</b> — managed by Linux and Steam; Hefesto does not touch it."
+
+msgid "Estado"
+msgstr "Status"
+
+msgid "Conexão:"
+msgstr "Connection:"
+
+msgid "Consultando..."
+msgstr "Querying..."
+
+msgid "Transporte:"
+msgstr "Transport:"
+
+msgid "Perfil ativo:"
+msgstr "Active profile:"
+
+msgid "Nenhum"
+msgstr "None"
+
+msgid "Bateria:"
+msgstr "Battery:"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "L2 (gatilho esquerdo)"
+msgstr "L2 (left trigger)"
+
+msgid "Modo:"
+msgstr "Mode:"
+
+msgid "Aplicar em L2"
+msgstr "Apply to L2"
+
+msgid "Aplicar gatilho adaptativo no L2"
+msgstr "Apply adaptive trigger on L2"
+
+msgid "Envia configuracao do gatilho esquerdo ao controle selecionado"
+msgstr "Sends left trigger configuration to the selected controller"
+
+msgid "Desligar gatilho L2"
+msgstr "Disable L2 trigger"
+
+msgid "Restaura L2 ao modo Off (sem resistencia)"
+msgstr "Restores L2 to Off mode (no resistance)"
+
+msgid "R2 (gatilho direito)"
+msgstr "R2 (right trigger)"
+
+msgid "Aplicar em R2"
+msgstr "Apply to R2"
+
+msgid "Aplicar gatilho adaptativo no R2"
+msgstr "Apply adaptive trigger on R2"
+
+msgid "Envia configuracao do gatilho direito ao controle selecionado"
+msgstr "Sends right trigger configuration to the selected controller"
+
+msgid "Desligar gatilho R2"
+msgstr "Disable R2 trigger"
+
+msgid "Restaura R2 ao modo Off (sem resistencia)"
+msgstr "Restores R2 to Off mode (no resistance)"
+
+msgid "Gatilhos"
+msgstr "Triggers"
+
+msgid "Lightbar (barra de LED)"
+msgstr "Lightbar (LED strip)"
+
+msgid "Escolha a cor da barra de LED do DualSense."
+msgstr "Choose the color of the DualSense LED strip."
+
+msgid "Selecione a cor"
+msgstr "Select color"
+
+msgid "Prévia"
+msgstr "Preview"
+
+msgid "Aplicar no controle"
+msgstr "Apply to controller"
+
+msgid "Aplicar cor na lightbar"
+msgstr "Apply color to the lightbar"
+
+msgid "Envia cor selecionada para a barra de LED do controle selecionado"
+msgstr "Sends the selected color to the selected controller's LED strip"
+
+msgid "Apagar"
+msgstr "Turn off"
+
+msgid "Apagar lightbar"
+msgstr "Turn off lightbar"
+
+msgid "Desliga a barra de LED do controle selecionado"
+msgstr "Turns off the selected controller's LED strip"
+
+msgid "Luminosidade (%)"
+msgstr "Brightness (%)"
+
+msgid "LED 1"
+msgstr "LED 1"
+
+msgid "LED 2"
+msgstr "LED 2"
+
+msgid "LED 3"
+msgstr "LED 3"
+
+msgid "LED 4"
+msgstr "LED 4"
+
+msgid "LED 5"
+msgstr "LED 5"
+
+msgid "<b>Presets rápidos:</b>"
+msgstr "<b>Quick presets:</b>"
+
+msgid "Lightbar"
+msgstr "Lightbar"
+
+msgid "Economia"
+msgstr "Economy"
+
+msgid "Balanceado"
+msgstr "Balanced"
+
+msgid "Máximo"
+msgstr "Maximum"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Intensidade global:"
+msgstr "Global intensity:"
+
+msgid "Testar por 500 ms"
+msgstr "Test for 500 ms"
+
+msgid "Aplicar"
+msgstr "Apply"
+
+msgid "Parar"
+msgstr "Stop"
+
+msgid "Rumble"
+msgstr "Rumble"
+
+msgid "<b>Perfis salvos</b>"
+msgstr "<b>Saved profiles</b>"
+
+msgid "Novo"
+msgstr "New"
+
+msgid "Criar novo perfil"
+msgstr "Create new profile"
+
+msgid "Abre dialogo para criar um perfil em branco"
+msgstr "Opens dialog to create a blank profile"
+
+msgid "Duplicar"
+msgstr "Duplicate"
+
+msgid "Remover perfil selecionado"
+msgstr "Remove selected profile"
+
+msgid "Apaga permanentemente o perfil destacado na lista"
+msgstr "Permanently deletes the highlighted profile from the list"
+
+msgid "Ativar"
+msgstr "Activate"
+
+msgid "Ativar perfil selecionado"
+msgstr "Activate selected profile"
+
+msgid "Aplica o perfil destacado e o marca como ativo"
+msgstr "Applies the highlighted profile and marks it as active"
+
+msgid "Recarregar"
+msgstr "Reload"
+
+msgid "<b>Editor do perfil</b>"
+msgstr "<b>Profile editor</b>"
+
+msgid "Modo avançado"
+msgstr "Advanced mode"
+
+msgid "Ativa campos técnicos (window_class, title_regex, process_name)"
+msgstr "Enables technical fields (window_class, title_regex, process_name)"
+
+msgid "Nome:"
+msgstr "Name:"
+
+msgid "Prioridade:"
+msgstr "Priority:"
+
+msgid "<b>Aplica a:</b>"
+msgstr "<b>Applies to:</b>"
+
+msgid "Nome do jogo:"
+msgstr "Game name:"
+
+msgid "Nome do executável do jogo (sem extensão no Linux)"
+msgstr "Game executable name (no extension on Linux)"
+
+msgid "Simples"
+msgstr "Simple"
+
+msgid "window_class:"
+msgstr "window_class:"
+
+msgid "title_regex:"
+msgstr "title_regex:"
+
+msgid "regex (re.search)"
+msgstr "regex (re.search)"
+
+msgid "process_name:"
+msgstr "process_name:"
+
+msgid "<i>AND entre campos preenchidos, OR dentro de cada lista. Campos vazios são ignorados.</i>"
+msgstr "<i>AND between filled fields, OR within each list. Empty fields are ignored.</i>"
+
+msgid "Avancado"
+msgstr "Advanced"
+
+msgid "Atualizar"
+msgstr "Refresh"
+
+msgid "UINPUT:"
+msgstr "UINPUT:"
+
+msgid "Device:"
+msgstr "Device:"
+
+msgid "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
+msgstr "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
+
+msgid "045E:028E (Xbox 360)"
+msgstr "045E:028E (Xbox 360)"
+
+msgid "Próximo:"
+msgstr "Next:"
+
+msgid "PS + D-pad cima"
+msgstr "PS + D-pad Up"
+
+msgid "Anterior:"
+msgstr "Previous:"
+
+msgid "PS + D-pad baixo"
+msgstr "PS + D-pad Down"
+
+msgid "Buffer:"
+msgstr "Buffer:"
+
+msgid "Passthrough em emulação:"
+msgstr "Passthrough during emulation:"
+
+msgid "Não"
+msgstr "No"
+
+msgid "Testar o controle virtual"
+msgstr "Test the virtual controller"
+
+msgid "O jogo mostra os botões de PlayStation (X, círculo, quadrado, triângulo). A vibração do jogo chega aos controles, medida no cabo e no rádio. Com o botão 'Copiar opções para os jogos' (aba Sistema) os controles também não aparecem duplicados — layout PS sem o controle dobrado. Atenção: jogos que só entendem controle de Xbox ignoram esta máscara — neles use \"Xbox 360\"."
+msgstr "The game shows PlayStation buttons (cross, circle, square, triangle). The game's rumble reaches the controllers, measured over cable and over radio. With the 'Copy launch options' button (System tab) the controllers also won't show up duplicated — PS layout without the doubled controller. Note: games that only understand Xbox controllers ignore this mask — use \"Xbox 360\" for those."
+
+msgid "Máscara Xbox 360: os controles não aparecem duplicados e os jogos mostram prompts de Xbox (A/B/X/Y). A vibração do jogo chega aos controles, medida no cabo e no rádio. É a única máscara que jogos XInput-only entendem; nessa API não existe giroscópio."
+msgstr "Xbox 360 mask: the controllers won't show up duplicated and games show Xbox prompts (A/B/X/Y). The game's rumble reaches the controllers, measured over cable and over radio. It is the only mask XInput-only games understand; that API has no gyroscope."
+
+msgid "<i>Como o jogo vê o controle: <b>DualSense</b> mostra os botões de PlayStation. <b>Xbox 360</b> serve para jogos que só entendem controle de Xbox. Enquanto isso, o Hefesto é quem fala com os controles.</i>"
+msgstr "<i>How the game sees the controller: <b>DualSense</b> shows PlayStation buttons. <b>Xbox 360</b> is for games that only understand Xbox controllers. Meanwhile, Hefesto is the one talking to the controllers.</i>"
+
+msgid "Emulação"
+msgstr "Emulation"
+
+msgid "Velocidade do cursor:"
+msgstr "Cursor speed:"
+
+msgid "Velocidade da rolagem:"
+msgstr "Scroll speed:"
+
+msgid "<b>Mapeamento</b>"
+msgstr "<b>Mapping</b>"
+
+msgid "Cruz (X) ou L2"
+msgstr "Cross (X) or L2"
+
+msgid "Botão esquerdo"
+msgstr "Left button"
+
+msgid "Botão direito"
+msgstr "Right button"
+
+msgid "R3 (clique no analógico direito)"
+msgstr "R3 (right stick click)"
+
+msgid "Botão do meio"
+msgstr "Middle button"
+
+msgid "Enter"
+msgstr "Enter"
+
+msgid "Quadrado (□)"
+msgstr "Square (□)"
+
+msgid "Esc"
+msgstr "Esc"
+
+msgid "D-pad (↑↓←→)"
+msgstr "D-pad (↑↓←→)"
+
+msgid "Setas do teclado"
+msgstr "Keyboard arrows"
+
+msgid "Analógico esquerdo"
+msgstr "Left stick"
+
+msgid "Movimento do cursor"
+msgstr "Cursor movement"
+
+msgid "Analógico direito"
+msgstr "Right stick"
+
+msgid "Rolagem vertical e horizontal"
+msgstr "Vertical and horizontal scrolling"
+
+msgid "Formato: KEY_* (ex: KEY_C, KEY_ENTER) ou __OPEN_OSK__/__CLOSE_OSK__. Combos com '+' (ex: KEY_LEFTALT+KEY_TAB)."
+msgstr "Format: KEY_* (e.g.: KEY_C, KEY_ENTER) or __OPEN_OSK__/__CLOSE_OSK__. Combos with '+' (e.g.: KEY_LEFTALT+KEY_TAB)."
+
+msgid "Adicionar"
+msgstr "Add"
+
+msgid "Voltar ao padrão"
+msgstr "Back to default"
+
+#. PROVISÓRIO — decisão do produto (T4, CONFIGURAÇÕES-FECHA-01):
+#. redação exata da sprint, para aprovar ou reescrever.
+msgid "Envia a configuração aos controles e grava o que você declarou na aba Configurações"
+msgstr "Sends the configuration to the controllers and saves what you declared in the Settings tab"
+
+msgid "Aplicar todas as configuracoes"
+msgstr "Apply all settings"
+
+msgid "Envia a configuração aos controles e grava a aba Configurações"
+msgstr "Sends the configuration to the controllers and saves the Settings tab"
+
+msgid "Salva o estado atual como um perfil nomeado"
+msgstr "Saves the current state as a named profile"
+
+msgid "Importar"
+msgstr "Import"
+
+msgid "Carrega um perfil de arquivo .json"
+msgstr "Loads a profile from a .json file"
+
+msgid "Restaura o perfil 'Meu Perfil' ao estado original"
+msgstr "Restores the 'My Profile' profile to its original state"
