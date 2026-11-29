@@ -5,9 +5,9 @@
       "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53247,
+      "piso": 53279,
       "por_item": {
-        "app/actions/atualizador.py": 105,
+        "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
         "app/actions/config/secao_exame.py": 83,
         "app/actions/config/secao_mesa.py": 118,
@@ -18,12 +18,12 @@
         "app/actions/jogar/painel.py": 178,
         "app/actions/lightbar_actions.py": 49,
         "app/actions/mode_transition.py": 72,
-        "app/actions/pecas_do_atualizador.py": 87,
+        "app/actions/pecas_do_atualizador.py": 97,
         "app/actions/perfis_web.py": 50,
         "app/actions/profiles_actions.py": 85,
         "app/actions/rumble_actions.py": 96,
         "app/actions/status_actions.py": 94,
-        "app/actions/versao_ao_abrir.py": 80,
+        "app/actions/versao_ao_abrir.py": 99,
         "app/alvo_de_edicao.py": 72,
         "app/audio_saida.py": 286,
         "app/draft_config.py": 197,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto porta-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto versoes-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -673,6 +673,12 @@
           "de": 53234,
           "para": 53247,
           "razao": "o contrato das funções novas do conjunto porta-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53247,
+          "para": 53279,
+          "razao": "o contrato das funções novas do conjunto versoes-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
