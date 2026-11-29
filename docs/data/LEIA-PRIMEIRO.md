@@ -10,8 +10,8 @@ nele. **O que ele não é:** um resumo do mapa. Nada aqui substitui a prosa das
 células — ele te dá o endereço da prosa.
 
 **A conta que justifica este arquivo.** Até hoje havia duas portas: ler o CSV
-inteiro (<!--@caracteres-do-mapa-->1.570.907<!--/--> caracteres em células,
-~<!--@tokens-do-mapa-->393<!--/--> mil tokens) ou não ler nada. O
+inteiro (<!--@caracteres-do-mapa-->1.569.003<!--/--> caracteres em células,
+~<!--@tokens-do-mapa-->392<!--/--> mil tokens) ou não ler nada. O
 veredito por lado das <!--@linhas-do-mapa-->363<!--/--> linhas, sem uma linha de prosa, custa 27.828
 caracteres — **4,2%**. A porta barata sempre existiu; faltava alguém dizer onde
 a porta fica.
@@ -72,7 +72,7 @@ são `dualsense` (<!--@mapa-linhas-dualsense-->149<!--/--> linhas), `pro` (<!--@
 vêm em pares `cabo_*` / `radio_*` (<!--@pares-de-transporte-->14<!--/--> pares) —
 cabo e rádio respondidos lado a lado na mesma linha. As que importam para decidir:
 
-- `existe` — a peça existe no aparelho? (`tem` <!--@mapa-existe-tem-->201<!--/--> · `desconhecido` <!--@mapa-existe-desconhecido-->47<!--/--> ·
+- `existe` — a peça existe no aparelho? (`tem` <!--@mapa-existe-tem-->202<!--/--> · `desconhecido` <!--@mapa-existe-desconhecido-->46<!--/--> ·
   `nao-tem` <!--@mapa-existe-nao-tem-->94<!--/--> · `parcial` <!--@mapa-existe-parcial-->21<!--/-->)
 - `cabo_aceita` / `radio_aceita` — o **aparelho** aceita o comando por ali?
 - `cabo_aciona` / `radio_aciona` — o **Hefesto** aciona aquilo hoje? É a coluna
@@ -84,7 +84,7 @@ cabo e rádio respondidos lado a lado na mesma linha. As que importam para decid
   (`gamepad/dualsense`, `gamepad/xbox360`, `mouse+teclado`). Preenchido em <!--@mapa-com-ponte-alcanca-->12<!--/--> de
   <!--@linhas-do-mapa-->363<!--/--> linhas hoje, todas com `gamepad/dualsense` + `inferido-do-codigo`. Quem
   filtrar o mapa sem estas duas colunas não enxerga a direção inteira.
-- `teste_que_morde` (<!--@mapa-com-teste-que-morde-->122<!--/--> linhas) e `mordida_provada_em` (<!--@mapa-com-mordida-provada-->73<!--/-->) — o teste que
+- `teste_que_morde` (<!--@mapa-com-teste-que-morde-->123<!--/--> linhas) e `mordida_provada_em` (<!--@mapa-com-mordida-provada-->73<!--/-->) — o teste que
   reprova quando a cura é arrancada, e a prova de que alguém arrancou e viu.
 - `provado_em` (<!--@mapa-com-provado-em-->87<!--/--> linhas, data pura) — quando. Cuidado: `mordida_provada_em`
   tem o mesmo sufixo `_em` e **é prosa**, não data.
@@ -93,7 +93,7 @@ cabo e rádio respondidos lado a lado na mesma linha. As que importam para decid
   documento existe para te ajudar a ler **sob demanda, pela chave**.
 
 **Não confie na coluna `transporte`.** A coluna tem seis valores e nenhum deles é o
-transporte de hoje: `ambos` (<!--@mapa-transporte-ambos-->45<!--/-->) e `cabo+rádio` (<!--@mapa-transporte-cabo-radio-->114<!--/-->) são o mesmo valor com duas
+transporte de hoje: `ambos` (<!--@mapa-transporte-ambos-->44<!--/-->) e `cabo+rádio` (<!--@mapa-transporte-cabo-radio-->114<!--/-->) são o mesmo valor com duas
 grafias, e `sem linha no v1` (<!--@mapa-transporte-sem-linha-v1-->169<!--/--> linhas, metade do mapa) é marca de migração,
 não transporte. Quem responde por transporte são os pares `cabo_*` / `radio_*`.
 
@@ -310,7 +310,7 @@ esteja o documento onde ele aparece.
 
 **Termos que ainda colidem — não invente a resposta, é decisão de produto:**
 
-- `transporte` = `ambos` **ou** `cabo+rádio` (<!--@mapa-transporte-ambos-->45<!--/--> e <!--@mapa-transporte-cabo-radio-->114<!--/--> linhas, mesmo sentido). A
+- `transporte` = `ambos` **ou** `cabo+rádio` (<!--@mapa-transporte-ambos-->44<!--/--> e <!--@mapa-transporte-cabo-radio-->114<!--/--> linhas, mesmo sentido). A
   coluna não tem domínio declarado, então o portão não vê. Não filtre por essa coluna.
 - `provado_por` (mapa, <!--@mapa-com-provado-por-->87<!--/--> linhas:
   `aparelho` <!--@mapa-provado-aparelho-->45<!--/-->, `fonte-do-driver`
