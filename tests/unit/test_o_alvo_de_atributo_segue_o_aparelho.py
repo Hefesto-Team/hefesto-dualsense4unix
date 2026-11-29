@@ -13,7 +13,7 @@ O SVG escolhe a cor por ATRIBUTO: ``monta.svg()`` grava
 ``svg[data-colorway="…"] .z-casca{fill:var(--z-casca)}``. Havia **181**
 ``data-colorway`` nas dez páginas publicadas e nenhum alcançável — dos oito
 alvos do ``escrever()``, nenhum escrevia atributo. A aba 08 desistiu com a razão
-escrita no HTML publicado (``08-conexoes.html:1032``): *"a cura certa é um alvo
+escrita no HTML publicado (``08-conexoes.html:1033``): *"a cura certa é um alvo
 de atributo no piloto"*.
 
 **POR QUE NUM WEBKIT DE VERDADE**: o ``escrever()`` é JavaScript, e a única
