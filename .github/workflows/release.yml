@@ -398,10 +398,46 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+      # O CodeQL da tag (`codeql.yml`) tem de ter terminado, e a tag não pode carregar alerta de gravidade alta
+      # ou crítica aberto (um alerta dispensado sai de `state=open`). Lê-se o `ref` da tag, e não o da `main`: é a
+      # análise do código que sobe que conta. O `gh` que falha reprova (nada de «sem alerta» por falta de leitura).
+      - name: Sem alerta alto de código aberto na tag (CodeQL)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          ID=""
+          for _ in $(seq 1 20); do
+            ID="$(gh api "repos/${REPO}/actions/workflows/codeql.yml/runs?head_sha=${SHA}&per_page=100" \
+              --jq '.workflow_runs | sort_by(.created_at) | reverse | .[0].id // empty')"
+            [ -z "${ID}" ] || break
+            sleep 15
+          done
+          if [ -z "${ID}" ]; then
+            echo "::error::Nenhum run do codeql.yml para a SHA ${SHA}: rode o codeql.yml nesta ref (workflow_dispatch) antes de republicar a tag."
+            exit 1
+          fi
+          gh run watch "${ID}" --repo "${REPO}" --exit-status --interval 30
+          ACHADOS=""
+          for NIVEL in critical high; do
+            LIDOS="$(gh api --paginate \
+              "repos/${REPO}/code-scanning/alerts?state=open&severity=${NIVEL}&ref=refs/tags/${TAG}&per_page=100" \
+              --jq '.[] | "#\(.number) \(.rule.id) \(.most_recent_instance.location.path)"')"
+            [ -z "${LIDOS}" ] || ACHADOS="${ACHADOS}${LIDOS}"$'\n'
+          done
+          if [ -n "${ACHADOS}" ]; then
+            echo "::error::A tag ${TAG} carrega alerta de código de gravidade alta aberto e sem dispensa:"
+            printf '%s' "${ACHADOS}"
+            exit 1
+          fi
       - name: Exigir conclusão "success" do ci.yml na mesma SHA
         env:
           GH_TOKEN: ${{ github.token }}
