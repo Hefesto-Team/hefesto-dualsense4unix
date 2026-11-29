@@ -74,6 +74,14 @@ def test_o_carimbo_torto_do_diario_nao_derruba_a_leitura(torto: Any) -> None:
     assert "Ouvindo desde" not in dado["registro"]["ouvindo"]
 
 
+@pytest.mark.parametrize("torto", TORTOS, ids=repr)
+def test_o_diario_so_de_carimbos_tortos_diz_que_ainda_nao_ha_registro(torto: Any) -> None:
+    dado = _o_arranjo_com_o_diario([_linha(diario_do_usb.COMECOU_A_OUVIR, torto),
+                                    _linha("entrou", torto)])
+    assert dado["registro"]["linhas"] == []
+    assert dado["registro"]["ouvindo"] == arranjo_desta_maquina._SEM_REGISTRO
+
+
 def test_o_carimbo_bom_continua_no_registro() -> None:
     dado = _o_arranjo_com_o_diario([
         _linha(diario_do_usb.COMECOU_A_OUVIR, _AGORA - 90), _linha("entrou", _AGORA - 60),

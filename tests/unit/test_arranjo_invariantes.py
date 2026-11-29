@@ -457,7 +457,8 @@ def test_o_molde_nao_deixa_marcador_sem_dado() -> None:
     assert "__EXEMPLO__" not in texto and "__BASE_COMUM_JS__" not in texto
     molde = (_FONTE_DO_MOTOR.parents[3] / _MOLDE).read_text(encoding="utf-8")
     for marcador in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
-                     "__LUGARES_DA_ENTRADA__", "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__"):
+                     "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__", "__BASE_COMUM_CSS__",
+                     "__BASE_COMUM_JS__"):
         assert molde.count(marcador) == 1, (marcador, molde.count(marcador))
 
 
