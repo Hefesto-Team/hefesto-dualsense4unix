@@ -63,7 +63,10 @@ CHROME = pathlib.Path("/usr/bin/google-chrome")
 PAGINAS = INTERFACE / "paginas"  # (noqa-acento)
 LARGURA, ALTURA = 1212, 809
 
-ISENTOS_DE_ARRASTO = (".linha", ".lugar-topo")
+ISENTOS_DE_ARRASTO = (
+    ".linha",  # sai com: O-ARRASTO-DA-SALA-DO-RADIO-SE-FAZ-PELO-CONTROLE-01
+    ".lugar-topo",  # sai com: O-ARRASTO-DA-SALA-DO-RADIO-SE-FAZ-PELO-CONTROLE-01
+)
 
 _JS_DO_ESTADO = """(isentos) => {
   const lei = JSON.parse(window.__hefNav.ler());
