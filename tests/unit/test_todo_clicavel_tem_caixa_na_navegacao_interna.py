@@ -20,11 +20,15 @@ em que a página mostra mais botões (parada, cada tela por âncora, cada confir
 
 FICAM FORA, declarados: o campo de texto arrastável (pede teclado, o mesmo dos campos de texto da
 07 e da 10); o rótulo de cursor de ajuda (`cursor:help`: só dica, nunca ação, como os três passos
-da calibração, que só mostram a etapa; D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-DA-NAVEGACAO); e o
-arrasto das caixas e das linhas da sala do rádio (08 e mapa do rádio), que outra sprint trata.
+da calibração, que só mostram a etapa; D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-DA-NAVEGACAO); o rótulo
+de cursor comum (`cursor:default`: a página diz que ali não se clica, como a faixa do cartão aberto
+da 01, que só mostra a bateria e o microfone e cujo clique não muda nada;
+D-2911-O-ROTULO-QUE-A-PAGINA-DIZ-QUE-NAO-SE-CLICA-NAO-E-CAIXA); e o arrasto das caixas e das linhas
+da sala do rádio (08 e mapa do rádio), que outra sprint trata.
 
 MORDIDAS (cada uma tira UMA cura do JS e a régua tem de reprovar): sem `summary,label[for]` no
-seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem o tipo `ordem`
+seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem a do cursor
+comum; sem o tipo `ordem`
 do `ler()`; sem o clique que entrega o lugar novo no `soltar`; com o esmaecer do arrasto no
 `pegar`; com um duplo clique novo numa página. A da seleção em Python arranca o `ORDEM` do
 `Selecoes.aplicar`: o X deixa de pegar o item.
@@ -90,7 +94,7 @@ _JS_DO_ESTADO = """(isentos) => {
       const alvo = document.getElementById(el.getAttribute('for') || '');
       if (!alvo || alvo.tagName !== 'INPUT' || !['checkbox', 'radio'].includes(alvo.type)) return;
       if (!(el.textContent || '').trim() && !el.getAttribute('aria-label')) return;
-      if (getComputedStyle(el).cursor === 'help') return;
+      if (['help', 'default'].includes(getComputedStyle(el).cursor)) return;
       classe = 'label';
       alcancada = !!casa(el) || (vivo(alvo) && !!casa(alvo));
     } else {
@@ -239,9 +243,45 @@ def test_o_rotulo_de_ajuda_nao_vira_caixa(navegador: Any) -> None:
 
 
 def test_morde_sem_a_regra_do_cursor_de_ajuda(navegador: Any) -> None:
-    js = _com(hefesto_vivo.NAV_INSTALAR,
-              "    if(getComputedStyle(el).cursor === 'help') return false;\n", "")
+    js = _com(hefesto_vivo.NAV_INSTALAR, "/^(help|default)$/", "/^(default)$/")
     assert _passos_que_viraram_caixa(navegador, js) == 3
+
+
+_JS_DA_FAIXA = """() => {
+  const lei = JSON.parse(window.__hefNav.ler());
+  const casa = (el) => {
+    const r = el.getBoundingClientRect();
+    return lei.caixas.some(c => Math.abs(c.x - r.left) < 1 && Math.abs(c.y - r.top) < 1 &&
+      Math.abs(c.w - r.width) < 1);
+  };
+  const faixa = document.querySelector('.ctl:has(> input:checked) > label.faixa');
+  const aba = document.querySelector('label.aba-ctl[for="' + faixa.getAttribute('for') + '"]');
+  return {cursor: getComputedStyle(faixa).cursor, faixa: casa(faixa), aba: casa(aba)};
+}"""
+
+
+def _faixa_do_cartao_aberto(navegador: Any, nav_js: str) -> dict[str, Any]:
+    pg = _abrir(navegador, PAGINAS / "01-jogar.html")
+    try:
+        pg.evaluate(nav_js)
+        return dict(pg.evaluate(_JS_DA_FAIXA))
+    finally:
+        pg.close()
+
+
+def test_a_faixa_do_cartao_aberto_nao_e_caixa_e_a_aba_dele_e(navegador: Any) -> None:
+    """A faixa do cartão aberto da 01 só mostra; o clique sobre a faixa não muda nada.
+
+    D-2911-O-ROTULO-QUE-A-PAGINA-DIZ-QUE-NAO-SE-CLICA-NAO-E-CAIXA: o controle não para numa caixa
+    morta; a aba do mesmo controle, que é o botão, segue caixa.
+    """
+    saida = _faixa_do_cartao_aberto(navegador, hefesto_vivo.NAV_INSTALAR)
+    assert saida == {"cursor": "default", "faixa": False, "aba": True}, saida
+
+
+def test_morde_sem_a_regra_do_cursor_comum(navegador: Any) -> None:
+    js = _com(hefesto_vivo.NAV_INSTALAR, "/^(help|default)$/", "/^(help)$/")
+    assert _faixa_do_cartao_aberto(navegador, js)["faixa"] is True
 
 
 _JS_DA_ORDEM = """async (ops) => {
@@ -451,7 +491,8 @@ def test_o_controle_que_sai_da_mesa_segurando_o_perfil_o_devolve_na_pagina() -> 
         _leiaute_no_ar=True)
     estado = {"navegacao": {"interna_ligada": True},
               "controllers": [{"uniq": P1, "is_primary": False, "inputs": {}}]}
-    hefesto_vivo.Piloto._navegar(piloto, estado, SimpleNamespace(mesa=[]))
+    ctx: Any = SimpleNamespace(mesa=[])
+    hefesto_vivo.Piloto._navegar(piloto, estado, ctx)
     assert len(enviados) == 1, enviados
     assert '{"op": "devolver", "endereco": "a"}' in enviados[0], enviados[0]
     assert not sel.dentro(P3)

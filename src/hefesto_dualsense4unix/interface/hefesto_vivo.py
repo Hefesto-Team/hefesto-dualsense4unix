@@ -1175,7 +1175,7 @@ NAV_INSTALAR = r"""
     const alvo = document.getElementById(el.getAttribute('for') || '');
     if(!alvo || alvo.tagName !== 'INPUT' || (alvo.type !== 'checkbox' && alvo.type !== 'radio')) return false;
     if(!(el.textContent || '').trim() && !el.getAttribute('aria-label')) return false;
-    if(getComputedStyle(el).cursor === 'help') return false;
+    if(/^(help|default)$/.test(getComputedStyle(el).cursor)) return false;
     return !(alvo.matches(TUDO) && visivel(alvo));
   }
   function dono(el){
