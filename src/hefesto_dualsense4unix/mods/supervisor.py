@@ -1774,10 +1774,11 @@ class Supervisor:
                 carga = await fila.get()
                 chave = carga.get("chave") if isinstance(carga, dict) else None
                 jogo = chave if isinstance(chave, str) and chave else None
-                for mod_id in list(self._vigiadas):
+                for mod_id, vigiada in list(self._vigiadas.items()):
                     with contextlib.suppress(InstalacaoRecusadaError, OSError):
                         await asyncio.to_thread(
-                            opcoes.deixar_o_em_cena, mod_id, self.lugares, jogo)
+                            opcoes.deixar_o_em_cena, mod_id, self.lugares, jogo,
+                            getattr(vigiada, "manifesto", None))
         finally:
             self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, fila)
 
@@ -2200,7 +2201,8 @@ class Supervisor:
         da_pessoa = pasta_da_pessoa(manifesto.id, self.lugares)
         da_pessoa.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(InstalacaoRecusadaError):
-            opcoes.deixar_o_em_cena(manifesto.id, self.lugares, self.porta._jogo_aberto())
+            opcoes.deixar_o_em_cena(manifesto.id, self.lugares, self.porta._jogo_aberto(),
+                                    manifesto)
         comando = _resolver_o_comando(codigo, manifesto.processo.executar)
         if comando is None:
             raise ValueError(f"o comando {manifesto.processo.executar[0]} não existe")
