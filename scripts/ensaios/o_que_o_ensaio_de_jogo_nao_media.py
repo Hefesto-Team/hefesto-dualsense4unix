@@ -11,7 +11,8 @@ nasceram na mão e nunca ganharam script que as repita. Cada subcomando mede uma
   Hefesto; mede quanto o pico cresce com ele.
 - ``teclado`` (item 2): lê o evdev do teclado virtual do ensaio (``ensaio-teclado``) e conta as
   teclas que chegaram contra as que se mandaram.
-- ``roupa`` (item 4): no diário do daemon, entre dois ``launch_arm_roupa`` da mesma roupa, conta
+- ``roupa`` (item 4): no diário do daemon, entre dois ``launch_arm_roupa`` da mesma roupa (cada
+  arme com as recriações que o diário escreve logo depois dele), conta
   ``roupa_do_pad``, ``launch_arm_roupa`` e as recriações de cada pad (o P1 pelo
   ``gamepad_emulation_started``, cada secundário pelo ``coop_player_roupa_trocada``); mede quantas
   recriações o pad que mais se recriou fez além das trocas de roupa da janela.
@@ -193,8 +194,9 @@ def contar_a_roupa(
 ) -> dict[str, int] | None:
     """Entre o 1º e o 2º ``launch_arm_roupa`` da ``roupa`` (o 2º incluído), quantos de cada evento.
 
-    A recriação que o diário escreve logo depois do 1º arme é do 1º lançamento e não entra em
-    ``recriacoes`` (`_recriacoes_do_primeiro_lancamento`).
+    O diário escreve a recriação DEPOIS do arme que a provoca: a do 1º arme é do 1º lançamento e
+    não entra em ``recriacoes`` (`_recriacoes_do_primeiro_lancamento`), e a do 2º entra, até o
+    ``roupa_do_pad`` ou o ``launch_arm_roupa`` seguinte (ou o fim do diário).
 
     ``None`` sem dois lançamentos da roupa no diário.
     """
@@ -204,7 +206,11 @@ def contar_a_roupa(
     ]
     if len(marcos) < 2:
         return None
-    janela = eventos[marcos[0] + 1: marcos[1] + 1]
+    fim = next(
+        (i for i in range(marcos[1] + 1, len(eventos)) if eventos[i][0] in EVENTOS_DA_ROUPA),
+        len(eventos),
+    )
+    janela = eventos[marcos[0] + 1: fim]
     do_primeiro = _recriacoes_do_primeiro_lancamento(janela, eventos[marcos[0]][1])
     contagem = {nome: 0 for nome in (*EVENTOS_DA_ROUPA, *EVENTOS_DE_RECRIACAO)}
     por_pad: dict[str, int] = {}
