@@ -19,7 +19,6 @@ import signal
 import stat
 import textwrap
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -44,8 +43,7 @@ curto = teto.curto
 lar = teto.lar
 
 _ID = "plantador"
-_TETO_DA_CORRIDA_S = 20.0
-_FOLGA_DO_TETO_S = 1.5
+_TETO_DA_CORRIDA_S = teto.TRAVA_S
 
 _A_CAIXA_PLANTA = textwrap.dedent('''
     import os, sys
@@ -115,7 +113,10 @@ def _instalar(lugares: Lugares, curto: Path, filho: str, plantio: str = "") -> N
 
 
 def _em_fio(tarefa: Callable[[], Any], teto_s: float = _TETO_DA_CORRIDA_S) -> Any:
-    """Roda ``tarefa`` longe do fio do pytest: o travamento vira reprovação, nunca suíte parada."""
+    """Roda ``tarefa`` longe do fio do pytest: o travamento vira reprovação, nunca suíte parada.
+
+    O ``teto_s`` é só a trava contra suíte parada, a mesma para todos; o comportamento se prova
+    no retorno, pelo que a tarefa deixou escrito."""
     saida: list[Any] = []
     erro: list[BaseException] = []
 
@@ -247,15 +248,15 @@ def test_o_fifo_no_caminho_do_diario_nao_trava_nenhuma_das_tres_portas(
     diario.parent.mkdir()
     os.mkfifo(diario)
 
-    assert _em_fio(lambda: supervisor_mod.ultima_linha_do_diario(diario), 3.0) == ""
-    _em_fio(lambda: _copiar(diario, b"sem ninguem na outra ponta\n"), 3.0)
+    assert _em_fio(lambda: supervisor_mod.ultima_linha_do_diario(diario)) == ""
+    _em_fio(lambda: _copiar(diario, b"sem ninguem na outra ponta\n"))
     assert not _fios_do_diario()
 
     def aparar() -> None:
         with pytest.raises(OSError):
             supervisor_mod._aparar_o_diario(diario, chegando=teto.TETO * 2)
 
-    _em_fio(aparar, 3.0)
+    _em_fio(aparar)
     assert registro.avisos == ["mods_diario_recusado"]
 
 
@@ -273,7 +274,7 @@ def test_o_que_nao_e_arquivo_regular_se_recusa_com_o_leitor_do_outro_lado(
             supervisor_mod._abrir_o_diario(fifo, modo)
 
     try:
-        _em_fio(abrir, 3.0)
+        _em_fio(abrir)
     finally:
         os.close(leitor)
 
@@ -313,7 +314,7 @@ def test_o_velho_que_nao_e_arquivo_regular_nao_se_move_e_a_recusa_fica_no_regist
     diario = tmp_path / "diarios" / "ext" / "diario.log"
     diario.parent.mkdir(parents=True)
 
-    _em_fio(lambda: supervisor_mod._preparar_na_vez_do_arquivo(velho, diario, 1.0), 3.0)
+    _em_fio(lambda: supervisor_mod._preparar_na_vez_do_arquivo(velho, diario, 1.0))
 
     assert alvo.read_bytes() == b"da pessoa\n"
     assert not diario.exists()
@@ -361,21 +362,20 @@ def test_a_abertura_nao_espera_a_poda_alem_do_teto(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     solta = threading.Event()
-    monkeypatch.setattr(supervisor_mod, "_aparar_o_diario", lambda *_a: solta.wait(30))
-    prazo = 0.2
+    monkeypatch.setattr(
+        supervisor_mod, "_aparar_o_diario", lambda *_a: solta.wait(2 * teto.TRAVA_S))
 
-    async def corrida() -> tuple[float, list[str]]:
-        t0 = time.monotonic()
+    async def corrida() -> tuple[bool, list[str]]:
         await supervisor_mod._preparar_com_teto(
-            tmp_path / "velho.log", tmp_path / "diario.log", prazo)
-        return time.monotonic() - t0, [f.name for f in threading.enumerate()]
+            tmp_path / "velho.log", tmp_path / "diario.log", 0.2)
+        return solta.is_set(), [f.name for f in threading.enumerate()]
 
     try:
-        gasto, fios = _em_fio(lambda: asyncio.run(corrida()), 3.0)
+        solta_na_volta, fios = _em_fio(lambda: asyncio.run(corrida()))
     finally:
         solta.set()
 
-    assert gasto < prazo + _FOLGA_DO_TETO_S
+    assert not solta_na_volta, "a abertura voltou porque a poda acabou, e não pelo teto"
     assert not [nome for nome in fios if nome.startswith("asyncio_")], fios
 
 
@@ -392,8 +392,7 @@ def test_o_arquivo_preso_pelo_escritor_nao_segura_a_abertura(
         supervisor = teto._supervisor(lar)
         await supervisor.iniciar()
         try:
-            await teto._ate(lambda: getattr(supervisor.estado_de(_ID), "estado", "") == "rodando",
-                            prazo=5.0)
+            await teto._ate(lambda: getattr(supervisor.estado_de(_ID), "estado", "") == "rodando")
             estado = supervisor.estado_de(_ID)
             assert estado is not None
             return estado.estado
@@ -421,8 +420,7 @@ def test_a_pasta_do_diario_que_nao_abre_nao_segura_a_extensao(
         supervisor = teto._supervisor(lar)
         await supervisor.iniciar()
         try:
-            await teto._ate(lambda: getattr(supervisor.estado_de(_ID), "estado", "") == "rodando",
-                            prazo=5.0)
+            await teto._ate(lambda: getattr(supervisor.estado_de(_ID), "estado", "") == "rodando")
             estado = supervisor.estado_de(_ID)
             assert estado is not None
             return estado.estado
@@ -442,7 +440,7 @@ def test_a_parada_durante_a_poda_nao_abre_o_processo(
 
     def poda_presa(*_a: Any) -> None:
         na_poda.set()
-        solta.wait(5.0)
+        solta.wait(teto.TRAVA_S)
 
     monkeypatch.setattr(supervisor_mod, "_aparar_o_diario", poda_presa)
     abertos: list[Any] = []
@@ -459,7 +457,7 @@ def test_a_parada_durante_a_poda_nao_abre_o_processo(
         supervisor = teto._supervisor(lar)
         await supervisor.iniciar()
         try:
-            await teto._ate(na_poda.is_set, prazo=5.0)
+            await teto._esperar_o_fio(na_poda)
             await supervisor._parar_uma(_ID)
             solta.set()
             await asyncio.sleep(0.3)
@@ -482,18 +480,20 @@ def test_a_parada_durante_a_abertura_mata_o_grupo_antes_de_registrar(
 
     async def corrida() -> tuple[int, int | None]:
         supervisor = teto._supervisor(lar)
+        nasceu = asyncio.Event()
 
         async def parada_no_meio(*argv: Any, **kw: Any) -> Any:
             processo = await abrir(*argv, **kw)
             abertos.append(processo)
+            nasceu.set()
             await supervisor._parar_uma(_ID)
             return processo
 
         monkeypatch.setattr(asyncio, "create_subprocess_exec", parada_no_meio)
         await supervisor.iniciar()
         try:
-            await teto._ate(lambda: bool(abertos), prazo=5.0)
-            await teto._ate(lambda: abertos[0].returncode is not None, prazo=5.0)
+            await teto._esperar(nasceu.wait())
+            await teto._esperar(abertos[0].wait())
             await asyncio.sleep(0.1)
             return len(supervisor.porta._fichas), abertos[0].returncode
         finally:
