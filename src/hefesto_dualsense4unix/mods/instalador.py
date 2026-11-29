@@ -1634,9 +1634,7 @@ def _gravar_o_ligar(lg: Lugares, feita: Entrada) -> None:
     """Leva ao registro de AGORA só os campos que o ``ligar`` mexe na linha da extensão.
 
     O preparo demora até dez minutos: o que outro gesto gravou nas outras extensões nesse meio
-    fica, em vez de voltar ao que o ``ligar`` leu antes. A instalação que trocou o código desta
-    extensão nesse meio (outro ``commit`` ou outro ``instalada_em``) recusa sem gravar nada: o «sim»
-    foi ao código lido, e o código novo não o herda.
+    fica. A troca do código nesse meio (outro ``commit`` ou ``instalada_em``) recusa sem gravar.
     """
     def _leva(registro: dict[str, Entrada]) -> None:
         atual = registro.get(feita.id)
