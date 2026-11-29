@@ -2,8 +2,8 @@
 """check_texto_sem_pessoa.py — o projeto não fala de pessoa nem do posto de ensaio de alguém.
 
 O produto é de quem usa. Nenhum arquivo versionado, no conteúdo nem no nome do
-caminho, aponta para uma pessoa da casa. Quatro classes, sem catraca e com piso
-zero, em qualquer caixa:
+caminho, aponta para uma pessoa da casa. Cinco classes, sem catraca e com piso
+zero, em qualquer caixa (a quinta só vale onde diz):
 
 * ``pronome``: o pronome feminino de terceira pessoa e as contrações com «de» e
   «em», no singular e no plural, mesmo quando aponta para uma coisa. Julgar se o
@@ -15,6 +15,10 @@ zero, em qualquer caixa:
 * ``nome``: o nome próprio e o apelido de conta, salvo a autoria legal.
 * ``citacao``: a fala de uma pessoa entre aspas. A regra que a fala carregava
   vira prosa neutra; a origem fica pela data e pelo ID da decisão.
+* ``quem_mantem``: quem mantém o projeto e o conjunto de ferramentas pessoal, pelo nome, numa decisão de arquitetura. O ADR guarda o fato medido («numa plataforma Ryzen
+  Matisse», «os ajustes de energia do USB são do sistema de quem usa»), nunca a pessoa. Só
+  vale em ``ONDE_VALE_QUEM_MANTEM``: fora dessa pasta o termo ainda mora em dezenas de
+  arquivos, que a sprint própria leva ao piso.
 
 A fronteira é de LETRA, não de palavra: ``_`` e ``-`` separam (o identificador
 ``x_<pronome>_y`` casa), e uma letra colada não separa (as palavras que só
@@ -67,6 +71,15 @@ _NOME_ACENTO = "Vit" + "ória"
 _SEM_LETRA_ANTES = r"(?<![^\W\d_])"
 _SEM_LETRA_DEPOIS = r"(?![^\W\d_])"
 
+_MANTEM = "mante" + "nedora"
+_PESSOAL = "Aur" + "ora"
+_QUEM_MANTEM = re.compile(
+    _SEM_LETRA_ANTES + _MANTEM + _SEM_LETRA_DEPOIS
+    + r"|(?:ritual|toolchain)\s+(?:pessoal\s+)?" + _PESSOAL + _SEM_LETRA_DEPOIS,
+    re.IGNORECASE,
+)
+ONDE_VALE_QUEM_MANTEM = ("docs/adr/",)
+
 _PRONOME_CAIXA = re.compile(_SEM_LETRA_ANTES + r"[dn]?" + _P + r"s?" + _SEM_LETRA_DEPOIS, re.IGNORECASE)
 _PRONOME_CAMELO = re.compile(r"(?<=[a-zà-ÿ])(?:[DN]" + _P + r"|E" + _P[1:] + r")s?(?![a-zà-ÿ])")
 _NOME_SEM_ACENTO = re.compile(_NOME, re.IGNORECASE)
@@ -91,7 +104,7 @@ _ANUNCIO = re.compile(_SEM_LETRA_ANTES + r"(?:usuário|pedidos?|pergunt(?:as?|ou
 _DONO_DA_FALA = re.compile(r"\d{1,2}/\d{2}|usuário|produto|chat|\bPO\b|mantenedora|\bpedido\b|\bsua\b|você|" + _VERBO_DA_FALA, re.I)
 _GIRIA = re.compile(r"«[^»\n]*?(?<![^\W\d_])(?:vc|vcs|pq|tb|tbm|n[ée]|t[aá]|tão|tava|pra)(?![^\W\d_])[^»\n]*»")
 
-CLASSES = ("pronome", "posto", "nome", "citacao")
+CLASSES = ("pronome", "posto", "nome", "citacao", "quem_mantem")
 
 
 def _pronome(texto: str, baixo: str) -> bool:
@@ -132,8 +145,12 @@ def classes_da_linha(linha: str, pesquisa: bool = False) -> list[str]:
 
 def _tem_sinal(texto: str) -> bool:
     baixo = texto.lower()
-    sinais = (_P, _POSTO, "vit", "noqa-acento", "«", "de uso", *_ROTULOS)
+    sinais = (_P, _POSTO, "vit", "noqa-acento", "«", "de uso", _MANTEM, _PESSOAL.lower(), *_ROTULOS)
     return any(sinal in baixo for sinal in sinais) or bool(_ANUNCIO.search(texto))
+
+
+def quem_mantem_na_linha(linha: str) -> bool:
+    return bool(_QUEM_MANTEM.search(linha))
 
 
 def classes_do_caminho(rel: str) -> list[str]:
@@ -221,7 +238,10 @@ def varrer(raiz: Path, arquivos: list[str] | None = None) -> list[Ocorrencia]:
         if texto is None or not (pesquisa or _tem_sinal(texto)):
             continue
         autoria = _autoria(rel)
+        vale_quem_mantem = rel.startswith(ONDE_VALE_QUEM_MANTEM)
         for n, linha in enumerate(texto.splitlines(), 1):
+            if vale_quem_mantem and quem_mantem_na_linha(linha):
+                achadas.append(Ocorrencia(rel, n, "quem_mantem", linha.strip()[:140]))
             for classe in classes_da_linha(linha, pesquisa):
                 if classe == "nome" and autoria and _IDENTIDADE.search(linha):
                     resto = _IDENTIDADE.sub("", linha)

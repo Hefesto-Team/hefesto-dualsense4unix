@@ -42,7 +42,7 @@ garantido", confundindo-o com o objetivo real (o ativo).
    `pactl get-default-source` (ou o `*` parseado do `wpctl status`), nunca apenas
    a chave persistida.
 
-2. **Rebaixar permanece o comportamento default** (decisão da mantenedora na
+2. **Rebaixar permanece o comportamento default** (decisão de produto na
    FEAT original: manter o mic do controle usável para seleção manual). Não muda.
 
 3. **Relatório honesto sob escassez.** Quando, após o reset, o default ativo
