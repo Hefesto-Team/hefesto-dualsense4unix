@@ -348,6 +348,7 @@ def _manifesto(tmp_path: pathlib.Path, **mais: Any) -> pathlib.Path:
 
 
 def test_o_manifesto_escolhe_o_icone_e_a_cor_numa_lista_fechada(tmp_path: pathlib.Path) -> None:
+    """Prova da D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO."""
     m = ler_manifesto(_manifesto(tmp_path, icone="paleta", cor="cyan"))
     assert (m.icone, m.cor) == ("paleta", "cyan")
     m = ler_manifesto(_manifesto(tmp_path))
@@ -422,6 +423,7 @@ def test_sem_catalogo_a_vitrine_vem_vazia_e_o_quadro_some(lar) -> None:
 
 
 def test_o_catalogo_de_outra_chave_na_pasta_nao_lista(lar) -> None:
+    """Prova da D-2911-A-VITRINE-SO-LISTA-O-QUE-O-CATALOGO-ASSINADO-CONFERE."""
     pasta = lar.dados.parent / vitrine.PASTA_DA_VITRINE
     pasta.mkdir(parents=True)
     bruto = _catalogo()
