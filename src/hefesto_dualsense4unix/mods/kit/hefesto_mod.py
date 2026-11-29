@@ -117,11 +117,7 @@ def ler_as_opcoes(ambiente: Ambiente) -> dict[str, Any]:
 
 
 class Porta:
-    """O cliente da porta das modificações: JSON-RPC 2.0, um objeto por linha.
-
-    ``perdas`` conta, por motivo, a linha que a porta mandou e não se entendeu e a conexão que caiu;
-    a primeira de cada motivo vai ao diário.
-    """
+    """O cliente da porta: JSON-RPC 2.0, um objeto por linha; ``perdas`` conta o descartado."""
 
     def __init__(self, leitor: asyncio.StreamReader, escritor: asyncio.StreamWriter) -> None:
         self._leitor = leitor
@@ -252,8 +248,7 @@ def xdg(variavel: str, padrao: Path) -> Path:
 
 @dataclass
 class Leitura:
-    """O que um leitor de arquivo alheio conta: o teto que cortou, as pastas que percorreu e as que
-    não abriram (``puladas``, com o motivo)."""
+    """O que um leitor de arquivo alheio conta: os cortes, as pastas lidas e as ``puladas``."""
 
     cortes: list[str] = field(default_factory=list)
     pastas: list[str] = field(default_factory=list)
@@ -264,10 +259,7 @@ class Leitura:
             self.cortes.append(frase)
 
     def pular(self, caminho: str | Path, erro: OSError) -> None:
-        """Anota a pasta ou o arquivo que não abriu, com o motivo; o primeiro vai ao diário.
-
-        O caminho que não existe não conta: não havia o que ler.
-        """
+        """Anota o que não abriu, com o motivo (o primeiro vai ao diário); o ausente não conta."""
         if isinstance(erro, FileNotFoundError):
             return
         if not self.puladas:
@@ -311,7 +303,7 @@ def varrer(
     """Os arquivos sob ``raizes``, por ``os.scandir``, até ``fundo`` níveis.
 
     Para no teto de entradas ou no de tempo e diz o corte em ``leitura``; pasta que não abre é
-    pulada sem derrubar a varredura e fica em ``leitura.puladas``. Não segue link para pasta.
+    pulada sem derrubar a varredura. Não segue link para pasta.
     """
     registro = leitura if leitura is not None else Leitura()
     inicio = relogio()
