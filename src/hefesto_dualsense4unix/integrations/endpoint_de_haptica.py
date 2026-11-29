@@ -114,6 +114,7 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import itertools
 import math
 import os
 import re
@@ -750,6 +751,8 @@ VIVO_QUE_ZERA_O_RECUO_S = 10.0
 
 PRAZO_DO_NO_RENOVADO_S = 3.0
 
+REPOSICAO_MAXIMA_S = 0.5
+
 SAIDAS_SEM_RECUSA = frozenset({"silencio", "trocou_de_endpoint", "parado", "no_renovado"})
 
 SAIDAS_QUE_ZERAM_O_RECUO = frozenset({"silencio", "trocou_de_endpoint"})
@@ -1273,6 +1276,8 @@ class TocadorDoRumble:
         self._lados: tuple[int, int] = (0, 0)
         self._lados_antes: tuple[int, int] = (0, 0)
         self._lados_valem_ate = 0.0
+        self._pedidos: list[tuple[float, tuple[int, int], tuple[int, int]]] = []
+        self._partida_reposta = False
         self._limitador = LimitadorSuave()
         self._ganho_da_via = ganho_da_via or ganho_do_perfil
         self._ganho_lido: tuple[float, str, float] = (-LEITURA_DO_GANHO_S, "", 1.0)
@@ -1336,6 +1341,7 @@ class TocadorDoRumble:
             self._nivel = par
             self._sink = str(sink or "")
             self._dono = str(dono or "")
+            self._carimbar_o_pedido()
             if any(par) and not self._fim.is_set() and (
                 self._fio is None or not self._fio.is_alive()
             ):
@@ -1350,6 +1356,7 @@ class TocadorDoRumble:
         with self._trava:
             self._nivel = (0, 0)
             self._linha.anotar(self._relogio(), 0, 0)
+            self._carimbar_o_pedido()
         self._acordar.set()
 
     def tocar_o_toque(
@@ -1448,11 +1455,30 @@ class TocadorDoRumble:
         with self._trava:
             self._lados = par
             self._lados_valem_ate = self._relogio() + VALIDADE_DOS_LADOS_S
+            self._carimbar_o_pedido()
             if any(par):
                 self._sink = str(sink or "")
                 self._dono = str(dono or self._dono)
                 self._garantir_o_fio()
         self._acordar.set()
+
+    def _carimbar_o_pedido(self) -> None:
+        """Anota o nível e os lados de agora, com a hora, enquanto o tocador ainda nasce.
+
+        O primeiro bloco depois da partida repõe o que foi pedido nesse intervalo, cada passo
+        pelo tempo que durou: o passo mais curto que a partida não passa mais em branco. Com o
+        tocador de pé, ou com a partida já reposta, o nível vale por instante, como sempre.
+        Chamado com a trava.
+        """
+        if self._vivo or self._partida_reposta:
+            return
+        agora = self._relogio()
+        lados = self._lados if agora < self._lados_valem_ate else (0, 0)
+        if not self._pedidos and not (any(self._nivel) or any(lados)):
+            return
+        corte = agora - REPOSICAO_MAXIMA_S
+        self._pedidos = [p for p in self._pedidos if p[0] >= corte]
+        self._pedidos.append((agora, self._nivel, lados))
 
     def _garantir_o_fio(self) -> None:
         """Sobe o fio do tocador se ele não está de pé. Chamado com a trava."""
@@ -1504,9 +1530,55 @@ class TocadorDoRumble:
             bloco = somar_os_corpos(bloco, corpos)
         if toque is not None:
             bloco = misturar_o_toque(bloco, toque[0], inicio, toque[1])
+        return self._fechar_o_bloco(bloco)
+
+    def _fechar_o_bloco(self, bloco: bytes) -> bytes:
         bloco = self._limitar(bloco)
         self._anotar_o_que_vai_ao_no(bloco)
         return bloco
+
+    def bloco_da_reposicao(
+        self,
+        nivel: tuple[int, int],
+        lados: tuple[int, int],
+        antes: tuple[int, int],
+        lados_antes: tuple[int, int],
+        fase: int,
+    ) -> bytes:
+        """O bloco de um passo pedido durante a partida: só o nível e os lados dele."""
+        bloco = self._bloco(nivel, antes, fase)
+        if any(lados) or any(lados_antes):
+            bloco = somar_os_lados(bloco, lados, lados_antes, fase)
+        return self._fechar_o_bloco(bloco)
+
+    def _repor_o_que_foi_pedido(
+        self, fd: int, fase: int, antes: tuple[int, int]
+    ) -> tuple[str, int, tuple[int, int]]:
+        """Toca o que foi pedido enquanto o tocador nascia, passo a passo, e volta ao vivo.
+
+        Cada passo dura até o carimbo do seguinte; o último é o estado vivo e segue pelo
+        caminho de sempre. O que chega durante a reposição entra na volta seguinte.
+        """
+        while True:
+            with self._trava:
+                corte = self._relogio() - REPOSICAO_MAXIMA_S
+                pedidos = [p for p in self._pedidos[:-1] if p[0] >= corte] + self._pedidos[-1:]
+                if len(pedidos) < 2:
+                    self._pedidos = []
+                    self._partida_reposta = True
+                    return "", fase, antes
+                self._pedidos = pedidos[-1:]
+                lados_antes = self._lados_antes
+            for (inicio, nivel, lados), (fim, _n, _l) in itertools.pairwise(pedidos):
+                for _ in range(max(1, round((fim - inicio) * _TAXA / QUADROS_POR_BLOCO))):
+                    bloco = self.bloco_da_reposicao(nivel, lados, antes, lados_antes, fase)
+                    saida = self._escrever(fd, bloco)
+                    if saida:
+                        return saida, fase, antes
+                    antes, lados_antes = nivel, lados
+                    fase = (fase + QUADROS_POR_BLOCO) % QUADROS_DO_CICLO
+            with self._trava:
+                self._lados_antes = lados_antes
 
     def _anotar_o_que_vai_ao_no(self, bloco: bytes) -> None:
         try:
@@ -1615,6 +1687,8 @@ class TocadorDoRumble:
             estava_vivo = self._vivo
             desde, self._vivo_desde = self._vivo_desde, None
             self._vivo = False
+            with self._trava:
+                self._pedidos, self._partida_reposta = [], False
             self._matar(proc)
             self._proc = None
             motivo = motivo_da_saida(
@@ -1631,6 +1705,9 @@ class TocadorDoRumble:
         fase = 0
         antes = (0, 0)
         silencio_desde: float | None = None
+        fim_da_reposicao, fase, antes = self._repor_o_que_foi_pedido(fd, fase, antes)
+        if fim_da_reposicao:
+            return fim_da_reposicao
         while not self._fim.is_set():
             with self._trava:
                 nivel, sink_agora = self._nivel, self._sink
@@ -1740,6 +1817,7 @@ __all__ = [
     "PRIORIDADE_DO_RELOGIO",
     "QUADROS_POR_BLOCO",
     "RECUSA_DO_TOCADOR_S",
+    "REPOSICAO_MAXIMA_S",
     "SEM_PORTA",
     "VID_SONY",
     "Ancora",
