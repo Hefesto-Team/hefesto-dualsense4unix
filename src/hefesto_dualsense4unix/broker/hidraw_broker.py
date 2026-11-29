@@ -692,10 +692,6 @@ def ler_a_lista_dos_acionadores(
     return {chave: auth for entrada in achadas if entrada is not None for chave, auth in [entrada]}
 
 
-def acionadores_autorizados(caminho: str | None = None) -> frozenset[str]:
-    """As chaves que a lista do root nomeia; a lista que outro pode escrever vale vazia."""
-    return frozenset(ler_a_lista_dos_acionadores(caminho))
-
 
 def _gravar_a_lista(
     caminho: str, mapa: dict[str, AutorizacaoDoAcionador], agora: float
