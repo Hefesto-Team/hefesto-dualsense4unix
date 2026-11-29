@@ -125,6 +125,7 @@ def _desinstalar_de_mentira(
 def test_o_processo_com_o_pid_gravado_sai(
     tmp_path: Path, casa: Casa, arquivo: str, tipo: str
 ) -> None:
+    """D-2911-O-UNINSTALL-ENCERRA-SO-OS-PROCESSOS-DO-PRODUTO."""
     pasta = _pasta_de_execucao(casa[0])
     pid = _dono(casa[2], pasta / arquivo, tipo, "hefesto-dualsense4unix-gui")
     saida, _diario = _desinstalar_de_mentira(casa, tmp_path)
