@@ -539,6 +539,57 @@ class OpcaoDaJanela(NamedTuple):
     marca: str = ""
     leitura: Mapping[str, Any] | None = None
     desligada: str = ""
+    do_jogo: str = ""
+    no_padrao: str = ""
+
+
+class ParaDaJanela(NamedTuple):
+    """O «Para» do topo da janela: os jogos que se escolhem (chave, nome), o escolhido (vazio é
+    «Todo jogo») e o jogo em cena."""
+
+    jogos: tuple[tuple[str, str], ...] = ()
+    escolhido: str = ""
+    em_cena: str = ""
+
+
+GESTO_DO_PARA = "opcao-por-jogo"
+GESTO_AO_PADRAO = "opcao-ao-padrao"
+TODO_JOGO = "Todo jogo"
+DICA_DO_PARA = "O que você muda aqui vale só para este jogo; o resto segue o padrão"
+VOLTAR_AO_PADRAO = "Voltar ao padrão"
+
+
+PARA_FIXO = '<span class="pc-para"><span class="ext-rot">Para</span>Todos</span>'
+
+
+def para_html(para: ParaDaJanela | None) -> str:
+    """O «Para» do topo: «Todo jogo» e os jogos, o que está em cena com «· aberto»; vazio sem
+    ``para``."""
+    if para is None:
+        return ""
+    itens = [("", TODO_JOGO), *para.jogos]
+    opcoes = "".join(
+        f'<option value="{_a(chave)}"{" selected" if chave == para.escolhido else ""}>'
+        f'{_e(nome)}{" · aberto" if chave and chave == para.em_cena else ""}</option>'
+        for chave, nome in itens)
+    return (f'<span class="ext-rot" style="margin-left:18px">Para</span>'
+            f'<select class="ext-sel" data-gesto="{GESTO_DO_PARA}" aria-label="Para qual jogo" '
+            f'data-dica="{_a(DICA_DO_PARA)}" style="width:190px;margin-right:auto">{opcoes}'
+            "</select>")
+
+
+def _selo_do_jogo(o: OpcaoDaJanela) -> str:
+    """O selo com o nome do jogo e o ↺ que volta ao padrão, na opção com valor próprio."""
+    return (f'<span class="lanc-selo comunidade" '
+            f'data-dica="Vale só no {_a(o.do_jogo)}; nos outros, {_a(o.no_padrao)}">'
+            f'{_e(o.do_jogo)}</span>'
+            f'<button type="button" class="ext-mais" data-gesto="{GESTO_AO_PADRAO}" '
+            f'data-v="{_a(o.mod)}:{_a(o.id)}" aria-label="{VOLTAR_AO_PADRAO}" '
+            f'data-dica="{VOLTAR_AO_PADRAO}: {_a(o.no_padrao)}">↺</button>')
+
+
+_ROTULO_COM_SELO = ('<div class="ky-rot" style="display:flex;flex-direction:row;'
+                    'align-items:center;justify-content:flex-start;gap:8px">')
 
 
 GESTO_DA_OPCAO = "guardar-opcao-da-modificacao"
@@ -1064,14 +1115,16 @@ def _dica_da_linha(o: OpcaoDaJanela) -> str:
 def _linha_da_opcao(o: OpcaoDaJanela, cabeca: bool = False) -> str:
     """A linha de uma opção: rótulo à esquerda e controle à direita, ou a lista embaixo. A
     ``cabeca`` é a linha do título de um cartão."""
+    rotulo = _ROTULO_COM_SELO if o.do_jogo else '<div class="ky-rot">'
+    selo = _selo_do_jogo(o) if o.do_jogo else ""
     if o.tipo in _EMPILHADAS:
-        return (f'<div id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}><div class="ky-rot">'
-                f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}</div>'
+        return (f'<div id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>{rotulo}'
+                f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}{selo}</div>'
                 f'{_controle_da_opcao(o)}</div>')
     classe = "ky-linha mj-ct-cabeca" if cabeca else "ky-linha"
     return (f'<div class="{classe}" id="{PEDACO}op-{_a(o.id)}"{_dica_da_linha(o)}>'
-            f'<div class="ky-rot"><span>{_e(o.rotulo)}</span>'
-            f'{_nota_da_opcao(o)}{_slot_da_leitura(o)}</div>'
+            f'{rotulo}<span>{_e(o.rotulo)}</span>'
+            f'{_nota_da_opcao(o)}{selo}{_slot_da_leitura(o)}</div>'
             f'<div class="ky-ctrl">{_controle_da_opcao(o)}</div></div>')
 
 
@@ -2061,7 +2114,8 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
                            vivo: cv.Vivo | None = None, abas: Sequence[str] = (),
                            vereditos: Mapping[str, Veredito] | None = None,
                            ultimas: Sequence[Ultima] | None = None,
-                           espera_o_sim: Sequence[str] = ()) -> str:
+                           espera_o_sim: Sequence[str] = (),
+                           para: ParaDaJanela | None = None) -> str:
     """O conteúdo da janela de uma extensão: um cartão por grupo (em abas com ``em_abas``, a que
     pinta o tema) e «Para» no topo; toda escolha grava no clique, sem rodapé.
 
@@ -2103,14 +2157,16 @@ def modificacao_miolo_html(nome: str, opcoes: Sequence[OpcaoDaJanela], *, mod: s
         fora = dica_da_barra_fora(nome, processo, gestao)
         faixa = (faixa_do_livre_html(livre_op, livre or LivreAoVivo(), gestao, fora=fora)
                  if livre_op else "")
-        return _arranjo_c(nome, ajustes, mod=mod, agora=agora, estado=estado, parar=parar,
+        return _arranjo_c(nome, ajustes, mod=mod, agora=agora, estado=estado,
+                          parar=para_html(para) + parar,
                           processo=processo, porque=porque, faixa=faixa, gestao=gestao,
                           ligas=ligas, vivo=vivo, ultimas=ultimas)
     corpo = ((_abas_das_opcoes(opcoes, aba, mod) if em_abas else _cartoes_das_opcoes(opcoes))
              if opcoes else vazio) + na_pagina
+    topo_para = para_html(para) or PARA_FIXO
     return f'''    <div class="tn-topo">
       <span class="tn-tit">Configurar · {_e(nome)}</span>
-      <span class="pc-para"><span class="ext-rot">Para</span>Todos</span>{parar}
+      {topo_para}{parar}
       {_o_x(mod)}
     </div>
     <div class="tn-corpo">
@@ -2351,10 +2407,18 @@ def janela_da_extensao(miolo: str) -> str:
     return _fragmento("modificacao").replace("{{MODIFICACAO}}", miolo).strip()  # (noqa-acento)
 
 
+PARA_DO_DESENHO = ParaDaJanela(
+    (("steam_app_1", "Jogo um"), ("steam_app_2", "Jogo dois")), "steam_app_1", "steam_app_1")
+
+
 def miolo_do_desenho_da_extensao() -> str:
     """O miolo da janela de exemplo que a 07 do desenho leva."""
+    opcoes = tuple(
+        o._replace(valor="60", do_jogo="Jogo um", no_padrao="7/20") if o.id == "forca" else o
+        for o in OPCOES_DO_DESENHO_DAS_PECAS)
     return modificacao_miolo_html(
-        "Minha extensão", OPCOES_DO_DESENHO_DAS_PECAS, mod="exemplo", agora=AGORA_DO_DESENHO,
+        "Minha extensão", opcoes, mod="exemplo", agora=AGORA_DO_DESENHO,
+        para=PARA_DO_DESENHO,
         estado=ESTADO_DA_CONEXAO_DO_DESENHO, parar_tudo=True, acoes=ACOES_DO_DESENHO,
         aparelhos=APARELHOS_DO_DESENHO, em_curso=frozenset({("testar", "ap-2")}),
         livre=LIVRE_DO_DESENHO, controles=CONTROLES_DO_DESENHO, ligas=LIGAS_DO_DESENHO,

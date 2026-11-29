@@ -1638,6 +1638,7 @@ class Supervisor:
         self.bus = bus
         self.prazo_do_parar_curto_s = PRAZO_DO_PARAR_CURTO_S
         self._ouvinte_do_parar: asyncio.Task[None] | None = None
+        self._ouvinte_do_jogo: asyncio.Task[None] | None = None
         self._parar_curtos: set[asyncio.Task[bool]] = set()
         self.chaves = tuple(chaves)
         self._jogo_aberto = jogo_aberto
@@ -1722,13 +1723,18 @@ class Supervisor:
         self._ouvinte_do_parar = asyncio.create_task(
             self._ouvir_o_parar(fila), name="mods-parar-curto"
         )
+        self._ouvinte_do_jogo = asyncio.create_task(
+            self._ouvir_o_jogo(self.bus.subscribe(EventTopic.JOGO_IDENTIDADE)),
+            name="mods-jogo-em-cena",
+        )
 
     async def parar(self) -> None:
         laco, self._laco = self._laco, None
         ouvinte, self._ouvinte_do_parar = self._ouvinte_do_parar, None
+        do_jogo, self._ouvinte_do_jogo = self._ouvinte_do_jogo, None
         atualizando, self._atualizando = self._atualizando, None
         ouvido, self._ouvido = self._ouvido, None
-        for tarefa in (laco, ouvinte, atualizando, ouvido, *self._parar_curtos):
+        for tarefa in (laco, ouvinte, do_jogo, atualizando, ouvido, *self._parar_curtos):
             if tarefa is not None:
                 tarefa.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
@@ -1759,6 +1765,21 @@ class Supervisor:
                     tarefa.add_done_callback(self._parar_curtos.discard)
         finally:
             self.bus.unsubscribe(EventTopic.ACESSORIOS_GESTO, fila)
+
+    async def _ouvir_o_jogo(self, fila: asyncio.Queue[Any]) -> None:
+        """O jogo em cena muda: cada extensão aberta recebe a cópia das opções com o valor
+        próprio dele por cima (:func:`opcoes.deixar_o_em_cena`); sem jogo, o padrão."""
+        try:
+            while True:
+                carga = await fila.get()
+                chave = carga.get("chave") if isinstance(carga, dict) else None
+                jogo = chave if isinstance(chave, str) and chave else None
+                for mod_id in list(self._vigiadas):
+                    with contextlib.suppress(InstalacaoRecusadaError, OSError):
+                        await asyncio.to_thread(
+                            opcoes.deixar_o_em_cena, mod_id, self.lugares, jogo)
+        finally:
+            self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, fila)
 
     async def conferir_o_parar(self, mod: str | None = None) -> bool:
         """Depois do ``para``, a modificação devolveu ``ligado: false`` a tempo? Senão, é encerrada.
@@ -2179,7 +2200,7 @@ class Supervisor:
         da_pessoa = pasta_da_pessoa(manifesto.id, self.lugares)
         da_pessoa.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(InstalacaoRecusadaError):
-            opcoes.deixar_a_copia(manifesto.id, self.lugares)
+            opcoes.deixar_o_em_cena(manifesto.id, self.lugares, self.porta._jogo_aberto())
         comando = _resolver_o_comando(codigo, manifesto.processo.executar)
         if comando is None:
             raise ValueError(f"o comando {manifesto.processo.executar[0]} não existe")
