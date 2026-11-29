@@ -1,6 +1,7 @@
 """A janela aberta por horas fica leve.
 
 A sprint: A-JANELA-ABERTA-POR-HORAS-FICA-LEVE-E-DIZ-QUANDO-PAROU-01 (a parte da memória).
+Decisão: D-2911-O-RELATO-DO-PILOTO-TEM-TETO.
 
 MEDIDO EM 29/11/2026, antes da cura: as coleções do relato do piloto (`gestos`, `aplicados`,
 `recusados`, `vivos_atendidos`, `vivos_recusados`, `pinturas`) e `ponte.recusas` só cresciam;
