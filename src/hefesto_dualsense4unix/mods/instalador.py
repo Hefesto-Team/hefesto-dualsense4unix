@@ -198,8 +198,7 @@ def tirar_da_caixa(alvo: Path) -> None:
 
 
 def gravar_na_caixa(destino: Path, dados: bytes, frase: str) -> None:
-    """Grava em ``destino``, na pasta que a caixa escreve: arquivo novo e ``rename``, em ``0600``;
-    a pasta que ainda não existe nasce em ``0700``.
+    """Grava em ``destino`` (pasta nova em ``0700``): arquivo novo e ``rename``, em ``0600``.
 
     Quem lê nunca vê a metade. O ``rename`` troca o link e o FIFO sem abri-los, e a pasta plantada
     sai antes dele. O que não grava é a recusa ``frase``, com a causa do sistema.
