@@ -20,7 +20,7 @@ ABAS_VIVAS = (
     "mesa_viva.py",
 )
 
-ARVORE_DO_USUARIO = "/mnt/Apate/Desenvolvimento/hefesto-dualsense4unix"
+ARVORE_CRAVADA = re.compile(r"/(?:mnt|home)/[^\s\"']*hefesto-(?:dualsense4unix|voo)")
 
 
 PILOTOS = RAIZ / "scripts" / "tela"
@@ -37,7 +37,7 @@ def test_nenhuma_aba_viva_crava_a_arvore_do_usuario(nome: str) -> None:
     culpadas = [
         (n, linha.rstrip())
         for n, linha in enumerate(_fonte(nome).splitlines(), 1)
-        if ARVORE_DO_USUARIO in linha
+        if ARVORE_CRAVADA.search(linha)
         and not linha.lstrip().startswith(("#", "*", '"', "'"))
         and ":=" not in linha
     ]

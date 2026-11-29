@@ -10,9 +10,9 @@ com `return 0` na primeira volta — e prefixava `Nintendo` só nele. Na máquin
 o Pro Controller vive no segundo, e o prefixo ficava no primeiro, que não
 hospeda Nintendo nenhum::
 
-    hci0  D8:44:89:...  alias "Nintendo MeowSystem"  ->  1 DualSense, zero Pro
-    hci1  AC:A7:F1:...  alias "MeowSystem #2"        ->  1 DualSense + o PRO
-    hci2  AC:A7:F1:...  alias "MeowSystem #3"        ->  2 DualSense
+    hci0  D8:44:89:...  alias "Nintendo Estacao-Teste"  ->  1 DualSense, zero Pro
+    hci1  AC:A7:F1:...  alias "Estacao-Teste #2"        ->  1 DualSense + o PRO
+    hci2  AC:A7:F1:...  alias "Estacao-Teste #3"        ->  2 DualSense
 
 Com UM adaptador a escolha sempre acertou, e é por isso que ninguém viu. Com
 três, acerta uma vez em três — e a vigia reexecuta o script a cada 2 min, então
