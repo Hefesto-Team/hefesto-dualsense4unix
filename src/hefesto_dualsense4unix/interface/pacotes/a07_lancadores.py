@@ -2896,6 +2896,7 @@ def _layouts_dos_que_saem_do_steam_input(
         try:
             layout = lop.layout_do_jogo(i.appid)
         except Exception:
+            _LOG.warning("layout_do_jogo_falhou appid=%s", i.appid, exc_info=True)
             continue
         if not layout.vazio:
             achados[i.appid] = (i.jogo, layout)
