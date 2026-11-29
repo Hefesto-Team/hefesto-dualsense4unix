@@ -268,7 +268,8 @@ def test_a_pagina_manda_os_dois_gestos_e_eles_tem_dono() -> None:
     """Os dois gestos do editor saem da página e chegam a quem grava."""
     pagina = pagina_do_mapa.pagina()
     produto = onde.pagina(arranjo_desta_maquina.PAGINA, publicado=True)
-    assert produto.read_text(encoding="utf-8") == pagina_do_mapa.pagina(com_as_que_esperam=False)
+    assert produto.read_text(encoding="utf-8") == pagina_do_mapa.pagina_com_a_csp(
+        com_as_que_esperam=False)
     gestos = set(re.findall(r'gravaNaEntrada\((?:editando|n), "([a-z-]+)"\)', pagina))
     assert {"entrada-o-que-tem", "entrada-velocidade"} <= gestos, gestos
     fonte = (Path(ee.__file__).parents[1] / "interface" / "pacotes"
