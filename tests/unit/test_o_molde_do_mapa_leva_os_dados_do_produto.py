@@ -53,7 +53,8 @@ def test_o_molde_e_a_pagina_com_os_marcadores_no_lugar_dos_dados() -> None:
     molde = pagina_do_mapa.MOLDE.read_text(encoding="utf-8")
     pagina = _a_pagina()
     for marcador in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
-                     "__LUGARES_DA_ENTRADA__", "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__"):
+                     "__LUGARES_DA_ENTRADA__", "__LETRA_DA_CASA__", "__BASE_COMUM_CSS__",
+                     "__BASE_COMUM_JS__"):
         assert molde.count(marcador) == 1, marcador
         assert marcador not in pagina, marcador
     assert pagina != molde
