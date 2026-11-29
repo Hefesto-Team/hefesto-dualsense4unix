@@ -1152,6 +1152,9 @@ NAV_INSTALAR = r"""
   const SEL = '[data-gesto],[data-modo],[data-hef-gesto],[data-papel],[data-forca],' +
     '[data-player],[data-sensor],[data-rota],[data-mudo],[data-mic-modo],[data-v],' +
     '.r-aplicar,.r-salvar,.r-importar,.r-exportar,a[href],button';
+  const MAIS = 'summary,label[for]';
+  const TUDO = SEL + ',' + MAIS;
+  const DADOS = SEL.split(',').filter(function(q){ return /^\[data-|^\.r-/.test(q); }).join(',');
   function aberta(){
     for(const d of document.querySelectorAll('[role="dialog"],.tela-nova')){
       if(d.getAttribute('aria-hidden') !== 'true' && !d.hasAttribute('inert') && presente(d)) return d;
@@ -1167,6 +1170,14 @@ NAV_INSTALAR = r"""
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   }
+  function rotulo_de_caixa(el){
+    if(el.tagName !== 'LABEL' || el.matches(DADOS)) return true;
+    const alvo = document.getElementById(el.getAttribute('for') || '');
+    if(!alvo || alvo.tagName !== 'INPUT' || (alvo.type !== 'checkbox' && alvo.type !== 'radio')) return false;
+    if(!(el.textContent || '').trim() && !el.getAttribute('aria-label')) return false;
+    if(getComputedStyle(el).cursor === 'help') return false;
+    return !(alvo.matches(TUDO) && visivel(alvo));
+  }
   function dono(el){
     let b = el.closest('[data-controle]');
     while(b && !/^p[1-4]$/.test(b.dataset.controle || '')){
@@ -1177,16 +1188,19 @@ NAV_INSTALAR = r"""
   function nome(el){
     const d = el.dataset;
     const r = Array.from(el.classList).find(function(k){ return k.indexOf('r-') === 0; }) || '';
-    const sem = el.getAttribute('href') || el.id || (el.textContent || '').trim().slice(0, 24);
+    const sem = el.getAttribute('href') || el.id || el.getAttribute('for') ||
+      (el.textContent || '').trim().slice(0, 24);
+    const ordem = el.matches('li[draggable="true"]') ? (d.hefPerfil || '') : '';
     return [dono(el), d.gesto || d.hefGesto || d.papel || d.modo || d.forca || d.player ||
-            d.sensor || d.rota || d.mudo || d.micModo || r || sem, d.campo || '', d.v || ''].join('|');
+            d.sensor || d.rota || d.mudo || d.micModo || r || sem, d.campo || '', d.v || ordem].join('|');
   }
   function lista(){
     const raiz = aberta() || document;
     const vistos = {};
     const fora = [];
-    for(const el of raiz.querySelectorAll(SEL)){
-      if(el.dataset.campo === 'fita-chip' || el.closest('.fita') || !visivel(el)) continue;
+    for(const el of raiz.querySelectorAll(TUDO)){
+      if(el.dataset.campo === 'fita-chip' || el.closest('.fita') || !visivel(el) ||
+          !rotulo_de_caixa(el)) continue;
       const base = nome(el);
       vistos[base] = (vistos[base] || 0) + 1;
       fora.push({el: el, endereco: base + '#' + vistos[base]});
@@ -1206,7 +1220,8 @@ NAV_INSTALAR = r"""
           const tag = c.el.tagName.toLowerCase();
           const convite = tag === 'select' && !!c.el.options[0] && c.el.options[0].value === '';
           const tipo = tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
-            : (tag === 'input' && c.el.type === 'range') ? 'trilho' : '';
+            : (tag === 'input' && c.el.type === 'range') ? 'trilho'
+            : c.el.matches('li[draggable="true"]') ? 'ordem' : '';
           return {endereco: c.endereco, x: r.left, y: r.top, w: r.width, h: r.height,
                   tipo: tipo, dono: dono(c.el)};
         })
@@ -1254,6 +1269,33 @@ NAV_INSTALAR = r"""
             if(op.passo > 0) el.stepUp(); else el.stepDown();
             el.dispatchEvent(new Event('input', {bubbles: true}));
             el.dispatchEvent(new Event('change', {bubbles: true}));
+          } else if(op.op === 'pegar'){
+            el.__hefOrdemAntes = Array.prototype.indexOf.call(el.parentNode.children, el);
+            el.classList.add('arrastando-este');
+          } else if(op.op === 'mover' || op.op === 'devolver' || op.op === 'soltar'){
+            const pai = el.parentNode;
+            const pares = Array.prototype.slice.call(pai.children);
+            const i = pares.indexOf(el);
+            let j = i;
+            if(op.op === 'mover') j = i + op.passo;
+            else if(el.__hefOrdemAntes !== undefined && op.op === 'devolver') j = el.__hefOrdemAntes;
+            if(j >= 0 && j < pares.length && j !== i){
+              pai.insertBefore(el, j > i ? pares[j].nextSibling : pares[j]);
+            }
+            const itens = Array.prototype.slice.call(pai.children);
+            itens.forEach(function(x, k){
+              const pos = x.querySelector('.pos');
+              if(pos) pos.textContent = String(k + 1);
+            });
+            if(op.op !== 'mover'){
+              const antes = el.__hefOrdemAntes;
+              delete el.__hefOrdemAntes;
+              el.classList.remove('arrastando-este');
+              if(op.op === 'soltar' && antes !== undefined && itens.indexOf(el) !== antes){
+                el.dataset.posNova = String(itens.indexOf(el) + 1);
+                el.click();
+              }
+            }
           }
         }
       }
