@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
 import os
 import select
@@ -56,6 +57,10 @@ _TETO_DA_ESPERA_DO_FECHAMENTO_S = 1.0
 
 PERGUNTAS_QUE_LEEM_SO_DO_GUARDADO = frozenset({"daemon.state_full"})
 
+PASTA_DA_CAIXA = "caixa"
+
+CHAVES_DO_STATUS_DA_CAIXA = ("ambiente",)
+
 PERGUNTAS_QUE_NAO_RODAM_ABANDONADAS = frozenset(
     {"daemon.state_full", "controller.list", "profile.list"}
 )
@@ -80,6 +85,9 @@ class IpcServer(IpcHandlersMixin):
     _socket_inode: int | None = None
     _escrevente: Any = None
     _clientes: set[asyncio.StreamWriter] = field(default_factory=set)
+    _servidor_da_caixa: asyncio.base_events.Server | None = None
+    _inode_da_caixa: int | None = None
+    _clientes_da_caixa: set[asyncio.StreamWriter] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         self._handlers = {
@@ -170,6 +178,7 @@ class IpcServer(IpcHandlersMixin):
         with contextlib.suppress(FileNotFoundError):
             self._socket_inode = self.socket_path.stat().st_ino
         logger.info("ipc_server_listening", path=str(self.socket_path))
+        await self._abrir_a_porta_da_caixa()
         laco = asyncio.get_running_loop()
 
         def devolver(acao: Callable[[], None]) -> None:
@@ -211,6 +220,44 @@ class IpcServer(IpcHandlersMixin):
             with contextlib.suppress(Exception):
                 probe.close()
 
+    @property
+    def socket_da_caixa(self) -> Path:
+        """A porta da Steam em caixa: ``<pasta do socket>/caixa/<nome do socket>``."""
+        return self.socket_path.parent / PASTA_DA_CAIXA / self.socket_path.name
+
+    async def _abrir_a_porta_da_caixa(self) -> None:
+        """Abre a porta que o override do Flatpak dá à Steam em caixa, ao lado do socket principal.
+
+        Só a porta entra na caixa (``xdg-run/<produto>/caixa``), nunca a pasta de execução nem o IPC
+        inteiro: atende só o ``daemon.status`` do lançamento (:meth:`_status_da_caixa`), com teto
+        de conexões próprio. A pasta nunca se apaga, para a montagem da caixa aberta seguir viva
+        quando o serviço reinicia. Falha só se registra: o socket principal segue de pé.
+        """
+        caminho = self.socket_da_caixa
+        try:
+            caminho.parent.mkdir(mode=0o700, exist_ok=True)
+            with contextlib.suppress(FileNotFoundError):
+                caminho.unlink()
+            self._servidor_da_caixa = await asyncio.start_unix_server(
+                functools.partial(
+                    self._serve_client,
+                    metodos={"daemon.status": self._status_da_caixa},
+                    clientes=self._clientes_da_caixa,
+                ),
+                path=str(caminho),
+            )
+            os.chmod(caminho, 0o600)
+            self._inode_da_caixa = caminho.stat().st_ino
+        except OSError as exc:
+            logger.warning("ipc_porta_da_caixa_falhou", path=str(caminho), err=str(exc))
+
+    async def _status_da_caixa(self, params: dict[str, Any]) -> dict[str, Any]:
+        """O ``daemon.status`` da porta da caixa: só o ``appid`` entra e só o ``ambiente`` sai."""
+        appid = params.get("appid")
+        pedido = {"appid": appid} if type(appid) is int else {}
+        status = await self._handle_daemon_status(pedido)
+        return {chave: status[chave] for chave in CHAVES_DO_STATUS_DA_CAIXA if chave in status}
+
     async def stop(self) -> None:
         """Encerra o servidor e remove o socket apenas se ainda formos o owner.
 
@@ -219,16 +266,20 @@ class IpcServer(IpcHandlersMixin):
         estourar ou for cancelada.
         """
         try:
-            if self._server is not None:
-                self._server.close()
-                self._derrubar_os_clientes()
+            servidores = [x for x in (self._server, self._servidor_da_caixa) if x is not None]
+            for servidor in servidores:
+                servidor.close()
+            self._derrubar_os_clientes()
+            for servidor in servidores:
                 with contextlib.suppress(Exception):
                     await asyncio.wait_for(
-                        self._server.wait_closed(), timeout=_TETO_DA_ESPERA_DO_FECHAMENTO_S
+                        servidor.wait_closed(), timeout=_TETO_DA_ESPERA_DO_FECHAMENTO_S
                     )
         finally:
             self._server = None
+            self._servidor_da_caixa = None
             self._tirar_o_socket()
+            self._tirar_a_porta_da_caixa()
             escrevente, self._escrevente = self._escrevente, None
             if escrevente is not None:
                 with contextlib.suppress(Exception):
@@ -241,9 +292,19 @@ class IpcServer(IpcHandlersMixin):
 
     def _derrubar_os_clientes(self) -> None:
         """Aborta o transporte de cada cliente: quem não lê nem fecha não segura a parada."""
-        for escritor in list(self._clientes):
-            escritor.transport.abort()
-        self._clientes.clear()
+        for clientes in (self._clientes, self._clientes_da_caixa):
+            for escritor in list(clientes):
+                escritor.transport.abort()
+            clientes.clear()
+
+    def _tirar_a_porta_da_caixa(self) -> None:
+        """Remove o socket da caixa só se ainda for o do ``start``; a pasta fica."""
+        inode, self._inode_da_caixa = self._inode_da_caixa, None
+        if inode is None:
+            return
+        with contextlib.suppress(FileNotFoundError):
+            if self.socket_da_caixa.stat().st_ino == inode:
+                self.socket_da_caixa.unlink()
 
     def _tirar_o_socket(self) -> None:
         """Remove o socket do disco só se ainda formos o owner (o inode do `start`)."""
@@ -267,14 +328,19 @@ class IpcServer(IpcHandlersMixin):
         self._socket_inode = None
 
     async def _serve_client(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        metodos: dict[str, Handler] | None = None,
+        clientes: set[asyncio.StreamWriter] | None = None,
     ) -> None:
-        if len(self._clientes) >= TETO_DE_CONEXOES:
+        clientes = self._clientes if clientes is None else clientes
+        if len(clientes) >= TETO_DE_CONEXOES:
             self.store.bump("ipc.conexoes_recusadas")
             logger.debug("ipc_conexao_recusada_pelo_teto", teto=TETO_DE_CONEXOES)
             writer.close()
             return
-        self._clientes.add(writer)
+        clientes.add(writer)
         self.store.bump("ipc.conexoes")
         chamador_de_agora.set(Chamador(pid=_o_par_do_soquete(writer)))
         try:
@@ -283,7 +349,7 @@ class IpcServer(IpcHandlersMixin):
                 if not raw:
                     break
                 response = await self._dispatch(
-                    raw, abandonado=lambda: _o_cliente_ja_foi(writer)
+                    raw, abandonado=lambda: _o_cliente_ja_foi(writer), metodos=metodos
                 )
                 if response is not None:
                     writer.write(response + b"\n")
@@ -296,13 +362,16 @@ class IpcServer(IpcHandlersMixin):
         except Exception as exc:
             logger.warning("ipc_client_error", err=str(exc), exc_info=True)
         finally:
-            self._clientes.discard(writer)
+            clientes.discard(writer)
             with contextlib.suppress(Exception):
                 writer.close()
                 await writer.wait_closed()
 
     async def _dispatch(
-        self, raw: bytes, abandonado: Callable[[], bool] | None = None
+        self,
+        raw: bytes,
+        abandonado: Callable[[], bool] | None = None,
+        metodos: dict[str, Handler] | None = None,
     ) -> bytes | None:
         if len(raw) > MAX_PAYLOAD_BYTES:
             logger.warning(
@@ -331,7 +400,7 @@ class IpcServer(IpcHandlersMixin):
         if not isinstance(params, dict):
             return _json_rpc_error(req_id, CODE_INVALID_PARAMS, "params não é objeto")
 
-        handler = self._handlers.get(method)
+        handler = (self._handlers if metodos is None else metodos).get(method)
         if handler is None:
             return _json_rpc_error(req_id, CODE_METHOD_NOT_FOUND, f"método desconhecido: {method}")
 
@@ -444,6 +513,7 @@ __all__ = [
     "CODE_PARSE_ERROR",
     "CODE_PROFILE_NOT_FOUND",
     "MAX_PAYLOAD_BYTES",
+    "PASTA_DA_CAIXA",
     "PERGUNTAS_QUE_NAO_RODAM_ABANDONADAS",
     "PROTOCOL_VERSION",
     "TETO_DO_PEDIDO_MS",

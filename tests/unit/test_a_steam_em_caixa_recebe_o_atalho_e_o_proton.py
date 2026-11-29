@@ -20,6 +20,7 @@ import threading
 from collections.abc import Iterator
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -188,7 +189,7 @@ class TestOAtalhoEntraNaCaixa:
         slo.apply_wrapper_to_all_games(vdfs=[vdf])
 
         texto = arquivo.read_text(encoding="utf-8")
-        assert "filesystems=xdg-download;xdg-run/hefesto-dualsense4unix;" in texto
+        assert "filesystems=xdg-download;xdg-run/hefesto-dualsense4unix/caixa;" in texto
         assert texto.count("xdg-run/hefesto-dualsense4unix") == 1
         assert "shared=network;" in texto and "FOO=bar" in texto
 
@@ -200,7 +201,25 @@ class TestOAtalhoEntraNaCaixa:
         slo.apply_wrapper_to_all_games(vdfs=[vdf])
 
         assert (casa / OVERRIDE).read_text(encoding="utf-8") == (
-            "[Context]\nfilesystems=xdg-run/hefesto-dualsense4unix;\n")
+            "[Context]\nfilesystems=xdg-run/hefesto-dualsense4unix/caixa;\n")
+
+    def test_o_override_de_antes_troca_a_pasta_inteira_pela_porta_da_caixa(
+        self, casa: Path, wrapper_do_lar: Path
+    ) -> None:
+        """MORDIDA: devolva ``SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix"``."""
+        vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
+        arquivo = casa / OVERRIDE
+        arquivo.parent.mkdir(parents=True)
+        arquivo.write_text(
+            "[Context]\nfilesystems=xdg-download;xdg-run/hefesto-dualsense4unix;\n",
+            encoding="utf-8")
+
+        slo.apply_wrapper_to_all_games(vdfs=[vdf])
+
+        assert _o_que_o_flatpak_monta(casa) == ["xdg-download",
+                                                "xdg-run/hefesto-dualsense4unix/caixa"]
+        slo.main(["--strip", "--vdf", str(vdf)])
+        assert _o_que_o_flatpak_monta(casa) == ["xdg-download"]
 
     def test_o_uninstall_recolhe_a_caixa_e_deixa_o_que_nao_e_nosso(
         self, casa: Path, wrapper_do_lar: Path
@@ -210,7 +229,7 @@ class TestOAtalhoEntraNaCaixa:
         arquivo.parent.mkdir(parents=True)
         arquivo.write_text("[Context]\nshared=network;\n", encoding="utf-8")
         slo.apply_wrapper_to_all_games(vdfs=[vdf])
-        assert "xdg-run/hefesto-dualsense4unix" in arquivo.read_text(encoding="utf-8")
+        assert "xdg-run/hefesto-dualsense4unix/caixa" in arquivo.read_text(encoding="utf-8")
 
         rc = slo.main(["--strip", "--vdf", str(vdf)])
 
@@ -566,10 +585,13 @@ class TestOQueQuemUsaLe:
 
 def _soquete_de_mentira(onde: Path) -> tuple[socket.socket, threading.Thread]:
     pasta = onde / "run/hefesto-dualsense4unix"
-    pasta.mkdir(parents=True)
+    (pasta / "caixa").mkdir(parents=True)
+    (pasta / "mods.sock").write_text("", encoding="utf-8")
     servidor = socket.socket(socket.AF_UNIX)
     servidor.bind(str(pasta / "hefesto-dualsense4unix.sock"))
     servidor.listen(4)
+    with socket.socket(socket.AF_UNIX) as porta_da_caixa:
+        porta_da_caixa.bind(str(pasta / "caixa/hefesto-dualsense4unix.sock"))
 
     def _atender() -> None:
         while True:
@@ -585,24 +607,22 @@ def _soquete_de_mentira(onde: Path) -> tuple[socket.socket, threading.Thread]:
 
 
 _ATALHO_DE_MENTIRA = """#!/bin/sh
-if [ -S "$XDG_RUNTIME_DIR/hefesto-dualsense4unix/hefesto-dualsense4unix.sock" ]; then
-    echo "soquete: presente"
-else
-    echo "soquete: ausente"
-fi
+d="$XDG_RUNTIME_DIR/hefesto-dualsense4unix"
+[ -S "$d/caixa/hefesto-dualsense4unix.sock" ] && echo "porta da caixa: presente"
+[ -S "$d/hefesto-dualsense4unix.sock" ] && echo "soquete inteiro: presente"
+[ -e "$d/mods.sock" ] && echo "pasta de execução: presente"
 exec env "$@"
 """
 
 
-def _o_flatpak_monta_o_soquete(lar: Path) -> bool:
+def _o_que_o_flatpak_monta(lar: Path) -> list[str]:
     """O override lido como o Flatpak o lê (keyfile, ``[Context]``), sem o parser do produto."""
     import configparser
 
     leitor = configparser.ConfigParser(interpolation=None)
     leitor.optionxform = str  # type: ignore[assignment,method-assign]
     leitor.read(lar / ".local/share/flatpak/overrides/com.valvesoftware.Steam", encoding="utf-8")
-    itens = leitor.get("Context", "filesystems", fallback="").split(";")
-    return "xdg-run/hefesto-dualsense4unix" in itens
+    return [x for x in leitor.get("Context", "filesystems", fallback="").split(";") if x]
 
 
 class TestOAtalhoRodaDentroDaCaixa:
@@ -619,19 +639,20 @@ class TestOAtalhoRodaDentroDaCaixa:
                   "--setenv", "HOME", "/home/caixa",
                   "--setenv", "XDG_RUNTIME_DIR", "/run/user/1000",
                   "--setenv", "PATH", "/usr/bin:/bin", "--dir", "/run/user/1000"]
-        if _o_flatpak_monta_o_soquete(casa):
-            vistas += ["--bind", str(runtime / "hefesto-dualsense4unix"),
-                       "/run/user/1000/hefesto-dualsense4unix"]
+        for item in _o_que_o_flatpak_monta(casa):
+            if item.startswith("xdg-run/"):
+                relativo = item.removeprefix("xdg-run/")
+                vistas += ["--bind", str(runtime / relativo), f"/run/user/1000/{relativo}"]
         feito = subprocess.run(
             ["bwrap", *vistas, "--unshare-pid", "--new-session", *comando],
             capture_output=True, text=True, timeout=60, check=False)
         assert feito.returncode == 0, feito.stderr
         return feito.stdout
 
-    def test_o_atalho_acha_o_wrapper_na_casa_da_caixa_e_alcanca_o_soquete(
+    def test_o_atalho_acha_o_wrapper_na_casa_da_caixa_e_alcanca_so_a_porta_da_caixa(
         self, casa: Path
     ) -> None:
-        """MORDIDA: tire o ``dar_o_soquete`` do ``preparar`` e o soquete some da vista."""
+        """MORDIDA: devolva ``SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix"``."""
         bin_ = casa / sec.BIN_RELATIVO
         bin_.mkdir(parents=True)
         (bin_ / "hefesto-launch").write_text(_ATALHO_DE_MENTIRA, encoding="utf-8")
@@ -645,7 +666,9 @@ class TestOAtalhoRodaDentroDaCaixa:
         finally:
             servidor.close()
 
-        assert "soquete: presente" in saida, saida
+        assert "porta da caixa: presente" in saida, saida
+        assert "soquete inteiro" not in saida, saida
+        assert "pasta de execução" not in saida, saida
         assert saida.rstrip().endswith("jogo")
 
     def test_sem_o_wrapper_na_casa_o_jogo_abre_do_mesmo_jeito(self, casa: Path) -> None:
@@ -751,3 +774,77 @@ class TestODesfazerNaoAtravessaLinkDaCaixa:
 
         assert not (caixa.casa / ".local/share" / sec.NOME_DO_PRODUTO).exists()
         assert (do_host / "guardado.txt").read_text(encoding="utf-8") == "fica\n"
+
+
+class TestAPortaDaCaixaSoDaOAmbiente:
+    """O serviço abre ao lado do socket a porta que a caixa alcança: só o ambiente do lançamento."""
+
+    def _servidor(self, casa: Path) -> Any:
+        from hefesto_dualsense4unix.daemon.ipc_server import IpcServer
+        from hefesto_dualsense4unix.daemon.state_store import StateStore
+        from hefesto_dualsense4unix.profiles.manager import ProfileManager
+        from hefesto_dualsense4unix.testing import FakeController
+
+        controle = FakeController(transport="usb")
+        controle.connect()
+        guardado = StateStore()
+        pasta = casa.parent / "run/hefesto-dualsense4unix"
+        pasta.mkdir(parents=True)
+        return IpcServer(controller=controle, store=guardado,
+                         profile_manager=ProfileManager(controller=controle, store=guardado),
+                         socket_path=pasta / "hefesto-dualsense4unix.sock")
+
+    @staticmethod
+    async def _pedir(caminho: Path, metodo: str, params: dict[str, Any]) -> Any:
+        import asyncio
+        import json
+
+        leitor, escritor = await asyncio.open_unix_connection(str(caminho))
+        escritor.write(json.dumps(
+            {"jsonrpc": "2.0", "id": 1, "method": metodo, "params": params}).encode() + b"\n")
+        await escritor.drain()
+        linha = await asyncio.wait_for(leitor.readline(), 10)
+        escritor.close()
+        return json.loads(linha)
+
+    def test_a_porta_da_caixa_atende_so_o_status_e_devolve_so_o_ambiente(
+        self, casa: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """MORDIDA: dê à porta da caixa o dispatcher inteiro (``metodos=None``)."""
+        import asyncio
+
+        from hefesto_dualsense4unix.daemon.ipc_server import CODE_METHOD_NOT_FOUND
+
+        pedidos: list[object] = []
+
+        def _ambiente(_servico: object, params: object, *_resto: object) -> dict[str, object]:
+            pedidos.append(params)
+            if isinstance(params, dict) and params.get("appid"):
+                return {"ambiente": {"linhas": ["SDL_X=1"], "receita": []}}
+            return {}
+
+        monkeypatch.setattr(launch_env, "o_ambiente_no_status", _ambiente)
+        servidor = self._servidor(casa)
+
+        async def _rodar() -> list[Any]:
+            await servidor.start()
+            try:
+                caixa = servidor.socket_da_caixa
+                return [
+                    await self._pedir(caixa, "daemon.status", {"appid": 9931993, "folha": 1}),
+                    await self._pedir(caixa, "led.set", {"rgb": [1, 2, 3]}),
+                    await self._pedir(caixa, "daemon.status", {}),
+                    await self._pedir(servidor.socket_path, "daemon.status", {}),
+                ]
+            finally:
+                await servidor.stop()
+
+        status, led, ping, principal = asyncio.run(_rodar())
+
+        assert status["result"] == {"ambiente": {"linhas": ["SDL_X=1"], "receita": []}}
+        assert pedidos[0] == {"appid": 9931993}
+        assert led["error"]["code"] == CODE_METHOD_NOT_FOUND
+        assert ping["result"] == {}
+        assert "connected" in principal["result"]
+        caixa = servidor.socket_da_caixa
+        assert not caixa.exists() and caixa.parent.is_dir()
