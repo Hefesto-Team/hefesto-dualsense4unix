@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -216,6 +217,18 @@ def test_o_aplicar_grava_o_corte_e_a_linha_datada_e_o_padrao_so_conta(tmp_path: 
     assert arquivo.read_text(encoding="utf-8") != original
     linhas = historia.read_text(encoding="utf-8")
     assert "## Cortes de docstring" in linhas and "`tests/unit/test_y.py`" in linhas
+
+
+def test_o_arquivo_que_o_git_ignora_fica_como_esta(tmp_path: Path) -> None:
+    cortar = _carregar("cortar-docstring.py")
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    _escreve(tmp_path, ".gitignore", "scripts/solto.py\n")
+    solto = _escreve(tmp_path, "scripts/solto.py", _docstring(30) + "x = 1\n")
+    guardado = _escreve(tmp_path, "scripts/guardado.py", _docstring(30) + "x = 1\n")
+    original = solto.read_text(encoding="utf-8")
+    assert cortar.main(["--raiz", str(tmp_path), "--aplicar", "--sem-historia", "scripts"]) == 0
+    assert solto.read_text(encoding="utf-8") == original
+    assert guardado.read_text(encoding="utf-8") != original
 
 
 def test_o_corte_da_arvore_real_nao_muda_o_codigo_de_um_punhado_de_arquivos() -> None:
