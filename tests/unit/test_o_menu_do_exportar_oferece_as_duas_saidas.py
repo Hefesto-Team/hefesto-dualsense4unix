@@ -7,7 +7,9 @@ e a diferença na dica. O botão `.r-exportar` (`fim.html`) abre o menu (`base-c
 mais o gesto sozinho (`hefesto_vivo.BOOTSTRAP`); cada item manda `exportar` com o `v` dele.
 
 MORDIDAS: tirar o `aria-haspopup` do botão reprova o teste do gesto sozinho; tirar o ouvinte do
-menu de `base-comum.js` reprova o do menu aberto.
+menu de `base-comum.js` reprova o do menu aberto; tirar do `fechar` a linha que esconde a dica
+do item que saiu reprova o da dica (medido em 29/11/2026: a dica de «Para compartilhar» ficava
+visível na tela depois da escolha, sem o item).
 """
 from __future__ import annotations
 
@@ -110,3 +112,16 @@ def test_clicar_fora_fecha_o_menu() -> None:
         "JSON.stringify({menu: !!document.getElementById('menu-exportar'),"
         " aberto: document.querySelector('.r-exportar').hasAttribute('aria-expanded')})")
     assert lido == {"menu": False, "aberto": False}, lido
+
+
+def test_escolher_a_saida_fecha_o_menu_e_a_dica_do_item() -> None:
+    lido = _lendo(
+        "(function(){ document.querySelector('.r-exportar').click();"
+        " const i = document.querySelector('#menu-exportar [data-v=\"compartilhar\"]');"
+        " i.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); i.click();"
+        " return '{}'; })()",
+        "JSON.stringify({menu: !!document.getElementById('menu-exportar'),"
+        " aberto: document.querySelector('.r-exportar').hasAttribute('aria-expanded'),"
+        " dica: !!document.querySelector('#hef-dica.visivel')})")
+    assert lido == {"menu": False, "aberto": False, "dica": False}, (
+        f"a dica da saída escolhida ficou na tela sem o item: {lido}")
