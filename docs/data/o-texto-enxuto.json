@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 52476 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53403,
+      "piso": 53409,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -33,7 +33,7 @@
         "app/telas/vibracao.py": 211,
         "app/textos_de_aplicacao.py": 72,
         "app/tray.py": 63,
-        "broker/hidraw_broker.py": 607,
+        "broker/hidraw_broker.py": 608,
         "cli/app.py": 114,
         "cli/cmd_doctor.py": 101,
         "cli/cmd_lightbar_reset.py": 64,
@@ -194,7 +194,7 @@
         "interface/controles_vivos.py": 137,
         "interface/desenho_da_experimental.py": 393,
         "interface/desenho_dos_lancadores.py": 404,
-        "interface/hefesto_vivo.py": 391,
+        "interface/hefesto_vivo.py": 394,
         "interface/janela.py": 206,
         "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
@@ -241,12 +241,12 @@
         "utils/logging_config.py": 66,
         "utils/maquina.py": 411,
         "utils/memoria_dos_controles.py": 80,
-        "utils/repo_files.py": 53,
+        "utils/repo_files.py": 55,
         "utils/session.py": 192,
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto quadro-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto achados-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -703,6 +703,12 @@
           "de": 53392,
           "para": 53403,
           "razao": "o contrato das funções novas do conjunto quadro-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53403,
+          "para": 53409,
+          "razao": "o contrato das funções novas do conjunto achados-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
