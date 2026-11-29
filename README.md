@@ -23,7 +23,7 @@ Um serviço para Linux que faz o DualSense, do PS5, funcionar por inteiro no PC.
 - Gatilhos adaptativos (rígido, pulso, arco, galope, metralhadora e outros), cor da barra de luz, luz de jogador e força da vibração por motor, tudo por controle.
 - Giroscópio, acelerômetro, touchpad, microfone e alto-falante de cada controle chegam ao jogo e ao sistema.
 - O jogo pode enxergar um DualSense, um Xbox 360 ou um Nintendo Pro, ou falar direto com o controle físico.
-- Botão trocado por outro, inclusive em jogos que não deixam remapear; mira pelo giroscópio no analógico escolhido (o Analógico Virtual); o controle como mouse e teclado, com teclado na tela.
+- Botão trocado por outro, inclusive em jogos que não deixam remapear; mira pelo giroscópio no analógico escolhido (a Mira virtual); o controle como mouse e teclado, com teclado na tela.
 - Perfis por jogo para Steam, Heroic (Epic · GOG) e Flatpak, que entram sozinhos quando o jogo abre; os outros lançadores chegam por [extensão](#extensões).
 - Compatibilidade parcial com mods do DualSenseX ([udp-schema.md](docs/protocol/udp-schema.md)), socket JSON-RPC local ([ipc-unix-socket.md](docs/protocol/ipc-unix-socket.md)) e plugins em Python ([exemplos](examples/)).
 
@@ -62,7 +62,7 @@ Depois, abra o Hefesto pelo menu de aplicativos ou com `hefesto-dualsense4unix-g
 
 ## Usar
 
-Na aba Jogar, o **Status** decide se o Hefesto fica entre o jogo e o controle, o **Modo** escolhe como o controle chega ao jogo (Sony DualSense, Xbox, Steam Input, Navegação ou Nativo) e a **Máscara** muda o desenho dos botões que o jogo mostra (DualSense, Xbox 360 ou Nintendo Pro). As outras abas ajustam gatilhos, luz, vibração e sensores, e o Salvar Perfil guarda tudo no perfil ativo. Modo e máscara por jogo: [jogos-e-mascaras.md](docs/usage/jogos-e-mascaras.md). Atalhos no controle (PS + direcional troca o perfil, PS + R3 o modo, PS + L3 a máscara): [hotkeys.md](docs/usage/hotkeys.md).
+Na aba Jogar, o **Status** decide se o Hefesto fica entre o jogo e o controle, o **Modo** escolhe como o controle chega ao jogo, para todos os controles de uma vez (Sony DualSense, Xbox, Nintendo Pro, Steam Input, Navegação ou Nativo). As outras abas ajustam gatilhos, luz, vibração e sensores, e o Salvar Perfil guarda tudo no perfil ativo. Modo por jogo: [jogos-e-mascaras.md](docs/usage/jogos-e-mascaras.md). Atalhos no controle (PS + direcional troca o perfil; PS + R3 e PS + L3 trocam o modo de todos os controles): [hotkeys.md](docs/usage/hotkeys.md).
 
 ```bash
 hefesto-dualsense4unix status                    # serviço e controles
