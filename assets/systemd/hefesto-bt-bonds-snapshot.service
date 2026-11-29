@@ -23,3 +23,15 @@ LockPersonality=yes
 SystemCallArchitectures=native
 ReadWritePaths=/var/lib/hefesto-dualsense4unix
 ReadOnlyPaths=/var/lib/bluetooth
+# A segunda cerca: o disco fica só leitura, menos a pasta dos snapshots (acima), e o processo perde o
+# que copiar arquivos de root não usa.
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH
