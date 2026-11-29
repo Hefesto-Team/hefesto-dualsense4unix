@@ -12,6 +12,7 @@ OUT_DIR="$HERE/dist/appimage"
 PYTHON_DO_APPIMAGE="3.12.15"
 APPIMAGETOOL_VERSAO="1.9.1"
 PATCHELF_VERSAO="0.14.3"
+PYTHON_APPIMAGE_VERSAO="1.4.7"
 BASE_NOME="python${PYTHON_DO_APPIMAGE}-cp312-cp312-manylinux2014_x86_64.AppImage"
 FONTES_FIXADAS=(
     "${BASE_NOME}|https://github.com/niess/python-appimage/releases/download/python3.12/${BASE_NOME}|a6a9bf619a3e21c5623be144d8ac4e458e1a5b5c133b1cc99b142d6e71b82c76"
@@ -65,6 +66,21 @@ semear_a_casa_do_python_appimage() {
     rm -rf "$tmp"
 }
 
+conferir_que_o_python_appimage_le_a_casa() {
+    local cache="$PA_HOME/.cache/python-appimage/bin" ferramenta patchelf
+    ferramenta="$(HOME="$PA_HOME" python-appimage -a "$APPIMAGETOOL_VERSAO" which appimagetool)"
+    patchelf="$(HOME="$PA_HOME" python-appimage which patchelf)"
+    if [[ "$ferramenta" != "$cache/.appimagetool-${APPIMAGETOOL_VERSAO}.appdir.x86_64/AppRun" ]] \
+            || [[ "$patchelf" != "$cache/patchelf" ]]; then
+        echo "erro: o python-appimage instalado não lê as peças fixadas da casa semeada" >&2
+        echo "       appimagetool: ${ferramenta:-nenhum}" >&2
+        echo "       patchelf:     ${patchelf:-nenhum}" >&2
+        echo "       o script foi medido com o python-appimage ${PYTHON_APPIMAGE_VERSAO}: pip install python-appimage==${PYTHON_APPIMAGE_VERSAO}" >&2
+        exit 7
+    fi
+    echo "[ok] o python-appimage lê as peças fixadas"
+}
+
 buscar_as_fontes() {
     local linha
     for linha in "${FONTES_FIXADAS[@]}"; do
@@ -82,7 +98,7 @@ fi
 
 if ! command -v python-appimage >/dev/null 2>&1; then
     echo "erro: python-appimage não instalado. Execute:"
-    echo "  pip install python-appimage"
+    echo "  pip install python-appimage==${PYTHON_APPIMAGE_VERSAO}"
     exit 2
 fi
 
@@ -94,6 +110,7 @@ fi
 
 buscar_as_fontes
 semear_a_casa_do_python_appimage
+conferir_que_o_python_appimage_le_a_casa
 
 if [[ ! -d "$HERE/src/hefesto_dualsense4unix/locale" ]] \
         || [[ -z "$(ls "$HERE/src/hefesto_dualsense4unix/locale" 2>/dev/null)" ]]; then
