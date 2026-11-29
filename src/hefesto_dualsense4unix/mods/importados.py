@@ -1,14 +1,17 @@
-"""Os arquivos que quem usa importa numa opção ``importar`` de uma extensão de tema.
+"""Os arquivos que quem usa importa numa opção ``importar`` de uma extensão.
 
 O arquivo é dado da pessoa: entra só depois da régua, e a cópia mora em
 ``<config>/mods/<id>/<opção>.importado``. O tema importado passa pela mesma régua do tema do pacote
 (:func:`tema.validar`, só cores e com contraste) e se grava já reescrito. A logo é PNG, JPEG
 ou WebP, conferida pelos bytes, até 256 KB e até 1024 px de lado; SVG nunca, porque roda código.
+O JSON é de qualquer extensão: o Hefesto só confere que é texto UTF-8, que é JSON e que cabe em
+64 KB, e grava os bytes como vieram; o que o JSON quer dizer é da extensão, que o relê.
 O valor da opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
 """
 from __future__ import annotations
 
 import base64
+import json
 import stat
 import struct
 from pathlib import Path
@@ -27,8 +30,9 @@ TAMANHO_DA_LOGO = 256 * 1024
 LADO_MAXIMO_DA_LOGO = 1024
 LADO_MINIMO_DA_LOGO = 16
 TAMANHO_DO_NOME = 60
+TAMANHO_DO_JSON = 64 * 1024
 TAMANHO_POR_FORMATO = {"tema": tema.TAMANHO_MAXIMO, "logo": TAMANHO_DA_LOGO,
-                       "css": meu_css.TAMANHO_MAXIMO}
+                       "css": meu_css.TAMANHO_MAXIMO, "json": TAMANHO_DO_JSON}
 
 
 def caminho(mod_id: str, opcao_id: str, lugares: Any) -> Path:
@@ -149,6 +153,20 @@ def css_valido(dados: bytes) -> str:
     return texto
 
 
+def json_valido(dados: bytes) -> None:
+    """Confere que os bytes são texto UTF-8 e JSON; a recusa diz a linha do erro."""
+    try:
+        texto = dados.decode("utf-8")
+    except UnicodeDecodeError:
+        raise InstalacaoRecusadaError("O JSON precisa ser um arquivo de texto (UTF-8).") from None
+    try:
+        json.loads(texto)
+    except json.JSONDecodeError as exc:
+        raise InstalacaoRecusadaError(f"Não é JSON: erro na linha {exc.lineno}.") from None
+    except RecursionError:
+        raise InstalacaoRecusadaError("O arquivo é um JSON fundo demais.") from None
+
+
 def nome_para_a_tela(origem: Path) -> str:
     """O nome do arquivo de origem, sem caractere de controle e cortado para caber na linha."""
     limpo = "".join(c for c in origem.name if c.isprintable()).strip()
@@ -172,6 +190,8 @@ def importar(manifesto: Any, opcao_id: str, origem: Path, lugares: Any) -> str:
         return nome_para_a_tela(origem)
     if formato == "tema":
         dados = tema_valido(dados).encode("utf-8")
+    elif formato == "json":
+        json_valido(dados)
     else:
         logo_valida(dados)
     gravar_na_caixa(caminho(manifesto.id, opcao_id, lugares), dados, _NAO_GRAVOU)
@@ -218,5 +238,5 @@ def css_da_logo(mod_id: str, opcao_id: str, lugares: Any) -> str:
 
 
 __all__ = ["LADO_MAXIMO_DA_LOGO", "SUFIXO", "TAMANHO_DA_LOGO", "caminho", "css_da_logo",
-           "css_valido", "imagem", "importar", "ler_o_tema", "logo_valida", "nome_para_a_tela",
-           "tema_valido", "tirar"]
+           "css_valido", "imagem", "importar", "json_valido", "ler_o_tema", "logo_valida",
+           "nome_para_a_tela", "tema_valido", "tirar"]

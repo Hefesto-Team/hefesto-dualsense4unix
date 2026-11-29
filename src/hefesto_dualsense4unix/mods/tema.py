@@ -430,7 +430,7 @@ def conferir_o_bloco_e_as_opcoes(bloco: dict[str, Any] | None, opcoes: Sequence[
     vale o que o mapa diz; a que não está no mapa deixa o da casa). A folha em si é da régua de
     :func:`validar`, que roda ao instalar e ao ligar.
     """
-    importar = [o for o in opcoes if o.tipo == "importar"]
+    importar = [o for o in opcoes if o.tipo == "importar" and o.formato != "json"]
     if importar and "tema" not in tipos:
         raise ValueError(f"a opção {importar[0].id} importa, e só uma extensão de tema importa")
     if not bloco:
