@@ -12,10 +12,12 @@ from __future__ import annotations
 import json
 import math
 import re
+import unicodedata
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -30,6 +32,18 @@ from hefesto_dualsense4unix.integrations.exame_da_mesa import VIDS_DE_CONTROLE
 from hefesto_dualsense4unix.mods import API_DAS_MODIFICACOES
 from hefesto_dualsense4unix.mods.tema import conferir_o_bloco_e_as_opcoes
 from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
+
+
+def _texto_de_uma_linha(valor: str) -> str:
+    """O texto que a tela e a linha de comando mostram: sem caractere de controle (categoria C do
+    Unicode, a quebra de linha e o ESC entre eles) nem separador de linha."""
+    for letra in valor:
+        if unicodedata.category(letra)[0] == "C" or letra in "\u2028\u2029":
+            raise ValueError(f"o texto tem um caractere de controle (U+{ord(letra):04X})")
+    return valor
+
+
+Texto = Annotated[str, AfterValidator(_texto_de_uma_linha)]
 
 NOME_DO_MANIFESTO = "hefesto-mod.json"
 PASTA_DE_FABRICA = Path(__file__).resolve().parent / "de_fabrica"
@@ -416,7 +430,7 @@ class Opcao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    rotulo: str = Field(min_length=1, max_length=60)
+    rotulo: Texto = Field(min_length=1, max_length=60)
     tipo: Literal[
         "escolha", "ligado", "numero", "cor", "deslizante", "jogos", "css", "endereco", "por_botao",
         "livre", "importar", "memoria",
@@ -429,16 +443,16 @@ class Opcao(BaseModel):
     minimo: float | None = None
     maximo: float | None = None
     passo: float | None = None
-    grupo: str | None = Field(default=None, min_length=1, max_length=30)
+    grupo: Texto | None = Field(default=None, min_length=1, max_length=30)
     modos: bool = False
     aparece_com: dict[str, str | bool | list[str]] | None = None
-    dica: str | None = Field(default=None, min_length=1, max_length=120)
+    dica: Texto | None = Field(default=None, min_length=1, max_length=120)
     unidade: str | None = Field(default=None, min_length=1, max_length=4)
     zero: str | None = Field(default=None, min_length=1, max_length=24)
     degraus: int | None = Field(default=None, ge=1, le=1000)
     formato: Literal["tema", "logo"] | None = None
     herda: dict[str, dict[str, str | bool]] | None = None
-    cartao: str | None = Field(default=None, min_length=1, max_length=30)
+    cartao: Texto | None = Field(default=None, min_length=1, max_length=30)
     canal: Literal["haptica", "vibracao", "gatilho", "luz", "leds", "som", "mira",
                    "microfone"] | None = None
     marca: str | None = Field(default=None, min_length=1, max_length=12)
@@ -590,13 +604,13 @@ class Acao(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    rotulo: str = Field(min_length=1, max_length=30)
-    grupo: str | None = Field(default=None, min_length=1, max_length=30)
+    rotulo: Texto = Field(min_length=1, max_length=30)
+    grupo: Texto | None = Field(default=None, min_length=1, max_length=30)
     icone: Literal["procurar", "testar", "esquecer", "ligar", "atualizar"] | None = None
     responde: bool = False
-    cartao: str | None = Field(default=None, min_length=1, max_length=30)
+    cartao: Texto | None = Field(default=None, min_length=1, max_length=30)
     pedida: bool = False
-    dica: str | None = Field(default=None, min_length=1, max_length=120)
+    dica: Texto | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("id")
     @classmethod
@@ -615,12 +629,12 @@ class BarraDoAparelho(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    rotulo: str = Field(min_length=1, max_length=20)
+    rotulo: Texto = Field(min_length=1, max_length=20)
     minimo: float
     maximo: float
     passo: float = Field(gt=0)
     degraus: int | None = Field(default=None, ge=1, le=1000)
-    dica: str | None = Field(default=None, min_length=1, max_length=120)
+    dica: Texto | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("id")
     @classmethod
@@ -651,7 +665,7 @@ class AcoesDosAparelhos(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    grupo: str | None = Field(default=None, min_length=1, max_length=30)
+    grupo: Texto | None = Field(default=None, min_length=1, max_length=30)
     acoes: list[Acao] = Field(min_length=1, max_length=ACOES_DO_APARELHO)
     barra: BarraDoAparelho | None = None
 
@@ -682,7 +696,7 @@ class ControlesDosAparelhos(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    grupo: str = Field(min_length=1, max_length=30)
+    grupo: Texto = Field(min_length=1, max_length=30)
 
 
 class LigaDaConexao(BaseModel):
@@ -710,7 +724,7 @@ class Pagina(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     arquivo: str = Field(min_length=1, max_length=200)
-    rotulo: str = Field(min_length=1, max_length=ROTULO_DA_PAGINA)
+    rotulo: Texto = Field(min_length=1, max_length=ROTULO_DA_PAGINA)
     altura_max: int = Field(ge=ALTURA_DA_PAGINA[0], le=ALTURA_DA_PAGINA[1])
 
     @field_validator("arquivo")
@@ -770,8 +784,8 @@ class ModoDeAba(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    rotulo: str = Field(min_length=1, max_length=ROTULO_DO_MODO_DE_ABA)
-    dica: str = Field(min_length=1, max_length=DICA_DO_MODO_DE_ABA)
+    rotulo: Texto = Field(min_length=1, max_length=ROTULO_DO_MODO_DE_ABA)
+    dica: Texto = Field(min_length=1, max_length=DICA_DO_MODO_DE_ABA)
     abas: list[Literal["02", "03", "04", "05", "10"]] = Field(min_length=1)
 
     @field_validator("id")
@@ -803,7 +817,7 @@ class PortaDeclarada(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     porta: int = Field(strict=True, ge=1, le=65535)
-    nome: str = Field(min_length=1, max_length=60)
+    nome: Texto = Field(min_length=1, max_length=60)
     udp: bool = Field(default=False, strict=True)
 
     @field_validator("nome")
@@ -855,7 +869,7 @@ class AparelhoDeclarado(BaseModel):
     classe: Literal["hidraw", "tty", "usb"]
     vid: str
     pid: str
-    nome: str = Field(min_length=1, max_length=60)
+    nome: Texto = Field(min_length=1, max_length=60)
     pela_porta: bool = False
 
     @field_validator("vid", "pid")
@@ -879,12 +893,12 @@ class Manifesto(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    nome: str = Field(min_length=1, max_length=60)
+    nome: Texto = Field(min_length=1, max_length=60)
     versao: str = Field(min_length=1, max_length=40)
     api: str
     licenca: str
-    descricao: str = Field(default="", max_length=400)
-    aviso: str = Field(default="", max_length=400)
+    descricao: Texto = Field(default="", max_length=400)
+    aviso: Texto = Field(default="", max_length=400)
     tipos: list[Literal["processo", "lancador", "tema", "perfil"]] = Field(min_length=1)
     processo: Processo | None = None
     preparar: list[str] | None = None
@@ -940,6 +954,8 @@ class Manifesto(BaseModel):
             return None
         if not valor:
             raise ValueError("preparar é uma lista vazia")
+        for termo in valor:
+            _texto_de_uma_linha(termo)
         return _comando_dentro_da_pasta(valor, "preparar")
 
     @field_validator("permissoes")  # (noqa-acento)

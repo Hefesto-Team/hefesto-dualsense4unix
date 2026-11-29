@@ -6,10 +6,12 @@ Nenhum comando daqui fala com o serviço pelo IPC: todos escrevem o registro
 from __future__ import annotations
 
 import shutil
+import unicodedata
 from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 if TYPE_CHECKING:
@@ -21,7 +23,7 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-console = Console()
+console = Console(highlight=False, emoji=False)
 
 _ORIGENS = {
     "oficial": "[green]oficial[/green]",
@@ -30,14 +32,26 @@ _ORIGENS = {
 }
 
 
+def _t(texto: object) -> str:
+    """O texto de fora (nome, aviso, endereço, linha do diário) pronto para entrar numa linha com
+    marcação: o caractere de controle vira ``�`` e os colchetes saem escapados."""
+    limpo = "".join(
+        "\ufffd" if unicodedata.category(c)[0] == "C" or c in "\u2028\u2029" else c
+        for c in str(texto))
+    return escape(limpo)
+
+
+def _dizer(texto: object, estilo: str | None = None) -> None:
+    """Todo texto de terceiro sai por aqui: sem marcação, sem realce, sem controle."""
+    console.print(_t(texto), style=estilo, soft_wrap=True)
+
+
 def _recusar(exc: InstalacaoRecusadaError) -> typer.Exit:
-    console.print(f"[red]{exc.frase}[/red]")
+    _dizer(exc.frase, "red")
     return typer.Exit(code=1)
 
 
 def _mostrar_permissoes(permissoes: list[str], manifesto: Any = None) -> None:
-    from rich.markup import escape
-
     from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
     from hefesto_dualsense4unix.mods.supervisor import frase_do_pedido
 
@@ -46,7 +60,7 @@ def _mostrar_permissoes(permissoes: list[str], manifesto: Any = None) -> None:
     for palavra in permissoes:
         frase = (frase_do_pedido(palavra, manifesto, ler_o_usb=True) if manifesto is not None
                  else o_que_a_permissao_deixa(palavra))
-        console.print(f"  [bold]{escape(palavra)}[/bold]: {escape(frase)}")
+        console.print(f"  [bold]{_t(palavra)}[/bold]: {_t(frase)}")
 
 
 def _nomes_das_instaladas() -> dict[str, str]:
@@ -76,17 +90,18 @@ def frase_das_substituidas(ids: list[str], nomes: dict[str, str]) -> str:
 def _dizer_o_resultado(resultado: Resultado, verbo: str, nomes: dict[str, str]) -> None:
     entrada = resultado.entrada
     console.print(
-        f"«{entrada.nome}» {entrada.versao} {verbo} "
-        f"({_ORIGENS[entrada.origem]}, commit {entrada.commit[:12] or 'sem git'})."
+        f"«{_t(entrada.nome)}» {_t(entrada.versao)} {verbo} "
+        f"({_ORIGENS[entrada.origem]}, commit {_t(entrada.commit[:12] or 'sem git')}).",
+        soft_wrap=True,
     )
     if resultado.substituidas:
-        console.print(frase_das_substituidas(resultado.substituidas, nomes), markup=False)
+        _dizer(frase_das_substituidas(resultado.substituidas, nomes))
     if resultado.permissoes_novas:
         console.print("A extensão pede:")
         _mostrar_permissoes(resultado.permissoes_novas)
-        console.print(f"Para ligar: [bold]hefesto-dualsense4unix mod ligar {entrada.id}[/bold]")
+        console.print(f"Para ligar: [bold]hefesto-dualsense4unix mod ligar {_t(entrada.id)}[/bold]")
     elif not entrada.ligada:
-        console.print(f"Para ligar: [bold]hefesto-dualsense4unix mod ligar {entrada.id}[/bold]")
+        console.print(f"Para ligar: [bold]hefesto-dualsense4unix mod ligar {_t(entrada.id)}[/bold]")
 
 
 @app.command("instalar")
@@ -111,7 +126,7 @@ def cmd_instalar(
             resultado = instalar(origem, ref=ref, aviso_visto="",
                                   trocar_o_endereco=trocar_endereco)
         except AvisoParaVerError as aviso:
-            console.print(aviso.frase, markup=False)
+            _dizer(aviso.frase)
             if not sim and not typer.confirm("Instalar mesmo assim?", default=False):
                 console.print("Não instalei.")
                 raise typer.Exit(code=1) from aviso
@@ -134,8 +149,7 @@ def cmd_de_fabrica() -> None:
         raise _recusar(exc) from exc
     falhou = False
     for feito in feitos:
-        console.print(f"{feito.id}: {feito.o_que.replace('_', ' ')}. {feito.frase}".rstrip(),
-                      markup=False)
+        _dizer(f"{feito.id}: {feito.o_que.replace('_', ' ')}. {feito.frase}".rstrip())
         falhou = falhou or feito.o_que == "recusada"
     if falhou:
         raise typer.Exit(code=1)
@@ -188,7 +202,8 @@ def cmd_listar() -> None:
         motivo = str(vivo.get("motivo") or "")
         if vivo.get("ultima_linha"):
             motivo = f"{motivo} {vivo['ultima_linha']}".strip()
-        tabela.add_row(mod_id, entrada.versao, _ORIGENS[entrada.origem], agora, motivo)
+        tabela.add_row(_t(mod_id), _t(entrada.versao), _ORIGENS[entrada.origem], _t(agora),
+                       _t(motivo))
     console.print(tabela)
 
 
@@ -198,11 +213,11 @@ def _dizer_a_rede(manifesto: Any) -> None:
     sem_aparelho = frase_dos_aparelhos(manifesto) if not manifesto.aparelhos else ""
     for frase in (frase_da_rede(manifesto), sem_aparelho):
         if manifesto.processo is not None and frase:
-            console.print(frase, markup=False, soft_wrap=True)
+            _dizer(frase)
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import frase_do_fixador
 
     if "lancador" in manifesto.tipos and (frase := frase_do_fixador(manifesto.lancador)):
-        console.print(frase, markup=False, soft_wrap=True)
+        _dizer(frase)
 
 
 @app.command("permissoes")  # (noqa-acento)
@@ -219,10 +234,10 @@ def cmd_permissoes(mod_id: str = typer.Argument(..., help="O id da modificação
         manifesto = manifesto_instalado(mod_id)
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
-    console.print(f"«{manifesto.nome}» pede:")
+    _dizer(f"«{manifesto.nome}» pede:")
     _mostrar_permissoes(pedidos_do_sim(manifesto), manifesto)
     if manifesto.preparar:
-        console.print(frase_do_preparo(manifesto), markup=False, soft_wrap=True)
+        _dizer(frase_do_preparo(manifesto))
     _dizer_a_rede(manifesto)
 
 
@@ -260,11 +275,11 @@ def cmd_ligar(
         raise _recusar(exc) from exc
     aviso = aviso_por_ver(entrada, manifesto) if entrada is not None else ""
     if aviso:
-        console.print(f"«{manifesto.nome}» avisa: {aviso}", markup=False)
-    console.print(f"«{manifesto.nome}» pede:")
+        _dizer(f"«{manifesto.nome}» avisa: {aviso}")
+    _dizer(f"«{manifesto.nome}» pede:")
     _mostrar_permissoes(pedidos_do_sim(manifesto), manifesto)
     if manifesto.preparar and (entrada is None or entrada.preparada_em != entrada.instalada_em):
-        console.print(frase_do_preparo(manifesto), markup=False, soft_wrap=True)
+        _dizer(frase_do_preparo(manifesto))
     _dizer_a_rede(manifesto)
     if manifesto.processo is not None and shutil.which("bwrap") is None:
         if entrada is not None and entrada.sem_caixa:
@@ -281,11 +296,11 @@ def cmd_ligar(
         raise _recusar(exc) from exc
     _fixar_o_proton_da_extensao(manifesto)
     if manifesto.processo is not None:
-        console.print(f"«{manifesto.nome}» ligada; o serviço abre em um segundo.")
+        _dizer(f"«{manifesto.nome}» ligada; o serviço abre em um segundo.")
     elif manifesto.lancador is not None:
-        console.print(f"«{manifesto.nome}» ligada; os jogos aparecem na aba Experimental.")
+        _dizer(f"«{manifesto.nome}» ligada; os jogos aparecem na aba Experimental.")
     else:
-        console.print(f"«{manifesto.nome}» ligada.")
+        _dizer(f"«{manifesto.nome}» ligada.")
 
 
 @app.command("desligar")
@@ -297,7 +312,7 @@ def cmd_desligar(mod_id: str = typer.Argument(..., help="O id da modificação."
         entrada = desligar(mod_id)
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
-    console.print(f"«{entrada.nome}» desligada.")
+    _dizer(f"«{entrada.nome}» desligada.")
 
 
 @app.command("sem-caixa")
@@ -313,9 +328,9 @@ def cmd_sem_caixa(
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     if entrada.sem_caixa:
-        console.print(f"«{entrada.nome}» roda sem caixa quando o bwrap faltar.")
+        _dizer(f"«{entrada.nome}» roda sem caixa quando o bwrap faltar.")
     else:
-        console.print(f"«{entrada.nome}» só abre na caixa.")
+        _dizer(f"«{entrada.nome}» só abre na caixa.")
 
 
 @app.command("remover")
@@ -333,16 +348,16 @@ def cmd_remover(mod_id: str = typer.Argument(..., help="O id da modificação.")
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     if restos:
-        console.print(f"[red]«{mod_id}» não saiu inteira; ficou:[/red]")
+        _dizer(f"«{mod_id}» não saiu inteira; ficou:", "red")
         for resto in restos:
-            console.print(f"  {resto}")
+            _dizer(f"  {resto}")
         raise typer.Exit(code=1)
     fica = o_css_que_fica(mod_id)
     if fica is None:
-        console.print(f"«{mod_id}» removida: o código, os dados e o registro não existem mais.")
+        _dizer(f"«{mod_id}» removida: o código, os dados e o registro não existem mais.")
         return
-    console.print(f"«{mod_id}» removida: o código, os dados e o registro não existem mais. "
-                  f"O seu CSS ficou em {fica}, e volta se você instalar a extensão de novo.")
+    _dizer(f"«{mod_id}» removida: o código, os dados e o registro não existem mais. "
+           f"O seu CSS ficou em {fica}, e volta se você instalar a extensão de novo.")
 
 
 __all__ = ["app"]

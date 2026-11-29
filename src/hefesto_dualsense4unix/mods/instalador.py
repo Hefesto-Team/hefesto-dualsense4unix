@@ -1070,6 +1070,20 @@ def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
     return manifesto.preparar not in ja_pedidos
 
 
+def _copiar_a_pasta(origem: Path, destino: Path) -> None:
+    """A cópia da pasta que a pessoa aponta; o arquivo que não se lê recusa com a frase."""
+    try:
+        shutil.copytree(origem, destino, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+    except shutil.Error as exc:
+        falhas = exc.args[0] if exc.args and isinstance(exc.args[0], list) else []
+        arquivo = Path(str(falhas[0][0])).name if falhas else origem.name
+        raise InstalacaoRecusadaError(
+            f"Não copiei a pasta «{origem.name}»: o arquivo «{arquivo}» não se lê.") from exc
+    except OSError as exc:
+        raise InstalacaoRecusadaError(
+            f"Não copiei a pasta «{origem.name}»: {exc.strerror or 'erro de leitura'}.") from exc
+
+
 def instalar(
     origem: str,
     *,
@@ -1102,9 +1116,11 @@ def instalar(
         if pasta_local.is_dir():
             if ref:
                 raise InstalacaoRecusadaError("O --ref só vale para endereço git.")
-            shutil.copytree(
-                pasta_local, baixada, symlinks=True, ignore=shutil.ignore_patterns(".git")
-            )
+            try:
+                ler_manifesto(pasta_local)
+            except ManifestoRecusadoError as exc:
+                raise InstalacaoRecusadaError(exc.frase) from exc
+            _copiar_a_pasta(pasta_local, baixada)
             commit = _commit_da_pasta(pasta_local)
             tipo = "local"
             assinado = False
