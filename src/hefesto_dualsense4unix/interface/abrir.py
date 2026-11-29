@@ -34,15 +34,12 @@ if TYPE_CHECKING:
 
 RAIZ = Path(__file__).resolve().parents[3]
 
-CANDIDATOS_DO_PILOTO = (
-    "hefesto_dualsense4unix.interface.hefesto_vivo",
-    "hefesto_dualsense4unix.interface.controles_vivos",
-)
+CANDIDATOS_DO_PILOTO = ("hefesto_dualsense4unix.interface.hefesto_vivo",)
 ICONE_DO_REPO = "assets/appimage/Hefesto-Dualsense4Unix.png"
 
 
 def achar_o_piloto() -> str | None:
-    """O nome do primeiro módulo de piloto que existir, na ordem dos candidatos, ou `None`."""
+    """O nome do módulo do piloto, se ele existir no disco, ou `None`: sem ele não há janela."""
     return next(
         (nome for nome in CANDIDATOS_DO_PILOTO if importlib.util.find_spec(nome) is not None),
         None,
