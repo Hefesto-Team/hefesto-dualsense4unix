@@ -77,6 +77,7 @@ def test_a_regua_do_security_morde_na_porta_e_no_socket() -> None:
 
 
 def test_o_security_diz_a_caixa_a_assinatura_e_o_que_nao_conta() -> None:
+    """D-2911-A-EXTENSAO-SEM-CAIXA-POR-ESCOLHA-NAO-E-FALHA-DE-SEGURANCA: a escolha de quem usa."""
     texto = SEGURANCA.read_text(encoding="utf-8")
     comando = re.search(r'@app\.command\("(sem-caixa)"\)', CMD_MOD.read_text(encoding="utf-8"))
     assert comando, "o comando que tira a caixa mudou de nome em cmd_mod.py"
