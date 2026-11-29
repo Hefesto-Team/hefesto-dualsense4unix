@@ -155,6 +155,80 @@ def dispatch_mouse(daemon: DaemonProtocol, state: Any, buttons_pressed: frozense
     mover_o_cursor_pelo_giro(daemon, buttons_pressed)
 
 
+PECA_DO_DESKTOP = "desktop"
+
+
+def _cursor_do_desktop(daemon: Any) -> Any:
+    """O nó que o touchpad move com o pad virtual de pé, criado na primeira vez. Nunca levanta.
+
+    O mouse virtual do desktop não coexiste com o pad virtual (ligar um desliga o outro), então
+    o touchpad ganha um nó só dele (`CursorDoToque`: REL_X, REL_Y e o esquerdo, com o clique que
+    solta sozinho de quem para de dar notícia). Falha ao criar devolve `None` e vale até o pad cair.
+    """
+    cursor = getattr(daemon, "_cursor_do_desktop", None)
+    if cursor is not None:
+        return cursor or None
+    try:
+        from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
+
+        novo = CursorDoToque()
+        daemon._cursor_do_desktop = novo if novo.start() else False
+    except Exception as exc:
+        logger.warning("cursor_do_desktop_falhou", err=str(exc))
+        daemon._cursor_do_desktop = False
+    return daemon._cursor_do_desktop or None
+
+
+def dispatch_touchpad_no_desktop(daemon: Any) -> None:
+    """Com o pad virtual de pé e fora do jogo, só o touchpad do P1 é do cursor do desktop.
+
+    O movimento do dedo vira cursor, na mesma sensibilidade do mouse do desktop, e o clique do
+    touchpad vira o botão esquerdo; os demais botões e os analógicos seguem no pad virtual. Só
+    age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso): do contrário o sistema
+    já move e clica, e o leitor não acumula. Nunca levanta.
+    """
+    reader = getattr(daemon, "_touchpad_reader", None)
+    if reader is None:
+        return
+    cursor = _cursor_do_desktop(daemon)
+    if cursor is None:
+        discard_touchpad_motion(daemon)
+        return
+    try:
+        from hefesto_dualsense4unix.integrations.uinput_mouse import (
+            DEFAULT_MOUSE_SPEED,
+            TOUCHPAD_SENSITIVITY,
+        )
+
+        dx, dy = reader.consume_motion()
+        if dx or dy:
+            config = getattr(daemon, "config", None)
+            velocidade = getattr(config, "mouse_speed", DEFAULT_MOUSE_SPEED)
+            fator = TOUCHPAD_SENSITIVITY * (velocidade / DEFAULT_MOUSE_SPEED)
+            cursor.mover(dx * fator, dy * fator, peca=PECA_DO_DESKTOP)
+        dono = not getattr(reader, "ponteiro_do_sistema", False)
+        cursor.clicar(PECA_DO_DESKTOP, dono and bool(reader.regions_pressed()))
+        cursor.conferir()
+    except Exception as exc:
+        logger.warning("touchpad_no_desktop_falhou", err=str(exc))
+
+
+def soltar_o_touchpad_do_desktop(daemon: Any, *, destruir: bool = False) -> None:
+    """O touchpad volta ao pad virtual: o clique sai e o movimento acumulado se perde.
+
+    `destruir` também derruba o nó (o pad virtual caiu). Nunca levanta.
+    """
+    cursor = getattr(daemon, "_cursor_do_desktop", None)
+    if cursor:
+        with contextlib.suppress(Exception):
+            cursor.clicar(PECA_DO_DESKTOP, False)
+            if destruir:
+                cursor.stop()
+    if destruir and cursor is not None:
+        daemon._cursor_do_desktop = None
+    discard_touchpad_motion(daemon)
+
+
 def _teclas_dos_outros_no_mouse(daemon: Any, device: Any) -> frozenset[str]:
     """Dos controles que não são o P1, os botões que o mouse do desktop faz virar tecla.
 
@@ -765,10 +839,12 @@ def discard_touchpad_motion(daemon: DaemonProtocol) -> None:
 __all__ = [
     "discard_touchpad_motion",
     "dispatch_mouse",
+    "dispatch_touchpad_no_desktop",
     "fechar_as_teclas_do_analogico",
     "soltar_as_teclas_do_analogico",
     "soltar_o_cursor",
     "soltar_o_mouse",
+    "soltar_o_touchpad_do_desktop",
     "start_mouse_emulation",
     "stop_mouse_emulation",
 ]

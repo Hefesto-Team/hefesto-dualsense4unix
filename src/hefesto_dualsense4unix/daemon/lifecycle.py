@@ -760,6 +760,10 @@ class Daemon:
     _supressao_de_jogo_a_soltar: bool = False
     _foco_fora_desde: float | None = None
     _foco_da_supressao_lido_em: float = field(default=float("-inf"))
+    _toque_do_computador: bool = False
+    _cursor_do_desktop: Any = None
+    _toque_fora_desde: float | None = None
+    _foco_do_toque_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
     _mode_pendente: ModoAdiado | None = None
     _mascara_adiada_por_jogo: MascaraAdiada | None = None
@@ -2421,6 +2425,34 @@ class Daemon:
         self._foco_fora_desde = None
         self._a_supressao_segue_o_foco(False)
         return SEGUIU_SOLTOU
+
+    def seguir_o_foco_no_toque(self) -> bool:
+        """Com o pad virtual de pé, de quem é o touchpad: True é do computador (cursor e clique).
+
+        Fora da janela de jogo (leitura crua do foco, a mesma da supressão), depois de
+        `FOLGA_FORA_DO_JOGO_SEC`, é do computador; o jogo em foco o devolve ao pad virtual na hora.
+        Não toca o pad virtual. Sem leitura útil do foco (detector cego, `unknown`) nada muda.
+        """
+        agora = time.monotonic()
+        if agora - self._foco_do_toque_lido_em < LEITURA_DO_FOCO_DA_SUPRESSAO_SEC:
+            return self._toque_do_computador
+        self._foco_do_toque_lido_em = agora
+        classe = str(getattr(self.store, "window_detect_current_class", None) or "").strip()
+        if not classe or classe == "unknown":
+            self._toque_fora_desde = None
+            return self._toque_do_computador
+        if self._janela_de_jogo_em_foco():
+            self._toque_fora_desde = None
+            self._toque_do_computador = False
+            return False
+        if self._toque_do_computador:
+            return True
+        if self._toque_fora_desde is None:
+            self._toque_fora_desde = agora
+        if agora - self._toque_fora_desde >= FOLGA_FORA_DO_JOGO_SEC:
+            self._toque_fora_desde = None
+            self._toque_do_computador = True
+        return self._toque_do_computador
 
     def _a_supressao_segue_o_foco(self, suprimida: bool) -> None:
         """Vira a supressão pelo foco, sem notificação do desktop e sem tocar o pad virtual."""
@@ -4591,14 +4623,7 @@ class Daemon:
             if grace_passed and self._gamepad_device is not None:
                 with passos.isolado("pad"):
                     self._dispatch_gamepad_emulation(state, buttons_pressed)
-                if self._touchpad_reader is not None:
-                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
-                        discard_touchpad_motion,
-                    )
-
-                    discard_touchpad_motion(self)
                 gamepad_dispatched = True
-
 
             input_ready = grace_passed and not self._paused and not self._native_mode
             if not input_ready:
@@ -4676,6 +4701,30 @@ class Daemon:
 
             emu_buttons = botoes_com_os_gatilhos(emu_buttons, emu_l2, emu_r2)
             alimentar_o_desktop(emu_active and not gamepad_dispatched)
+            if gamepad_dispatched:
+                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                    dispatch_touchpad_no_desktop,
+                    soltar_o_touchpad_do_desktop,
+                )
+
+                toque_no_computador = False
+                if not emu_active:
+                    self._toque_do_computador = False
+                elif self._touchpad_reader is not None:
+                    with passos.isolado("foco_do_toque"):
+                        toque_no_computador = self.seguir_o_foco_no_toque()
+                with passos.isolado("toque_no_desktop"):
+                    if toque_no_computador:
+                        dispatch_touchpad_no_desktop(self)
+                    else:
+                        soltar_o_touchpad_do_desktop(self)
+            elif self._cursor_do_desktop is not None:
+                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                    soltar_o_touchpad_do_desktop,
+                )
+
+                self._toque_do_computador = False
+                soltar_o_touchpad_do_desktop(self, destruir=True)
             if not gamepad_dispatched:
                 with passos.isolado("big_picture"):
                     emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
