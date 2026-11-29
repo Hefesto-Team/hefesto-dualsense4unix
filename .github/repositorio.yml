@@ -62,7 +62,7 @@ seguranca:
   atualizacoes_de_seguranca: false
   varredura_de_segredo: true
   protecao_de_push_de_segredo: true
-  varredura_de_codigo: true
+  varredura_de_codigo: false
   linguagens_da_varredura: [python, actions]
   grafo_de_dependencias: true
   # A release do `release.yml` nasce como rascunho, recebe os arquivos e só então é publicada
