@@ -239,6 +239,7 @@ def _passos_que_viraram_caixa(navegador: Any, nav_js: str) -> int:
 
 
 def test_o_rotulo_de_ajuda_nao_vira_caixa(navegador: Any) -> None:
+    """D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-DA-NAVEGACAO."""
     assert _passos_que_viraram_caixa(navegador, hefesto_vivo.NAV_INSTALAR) == 0
 
 
@@ -354,6 +355,7 @@ def _aplicar(sel: nav.Selecoes, caixas: list[nav.Caixa], *atos: nav.Ato) -> list
 
 
 def test_na_ordem_o_x_pega_a_seta_move_e_o_x_solta() -> None:
+    """D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE."""
     caixas = [nav.Caixa("a", 0, 0, 80, 20, tipo=nav.ORDEM),
               nav.Caixa("b", 0, 40, 80, 20, tipo=nav.ORDEM)]
     sel = nav.Selecoes()
