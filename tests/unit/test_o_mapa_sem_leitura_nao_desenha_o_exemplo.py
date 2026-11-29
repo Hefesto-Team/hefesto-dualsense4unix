@@ -105,7 +105,6 @@ def test_o_piloto_sem_leitura_diz_o_porque_a_pagina(monkeypatch: pytest.MonkeyPa
     class _Piloto:
         _arranjo_entregue = hefesto_vivo.Piloto._arranjo_entregue
         _entregar = hefesto_vivo.Piloto._entregar
-        _as_faixas_do_mapa = hefesto_vivo.Piloto._as_faixas_do_mapa
 
         def __init__(self) -> None:
             self.pagina = arranjo_desta_maquina.PAGINA

@@ -53,6 +53,12 @@ DICAS["mapa-das-portas.html"] = DICAS["pagina_do_mapa.pagina()"] = {
     "reexaminar": "Lê de novo e mostra o que mudou de lugar",
 }
 
+RECEITA_COM_A_DICA_NO_TITULO = (
+    '                 return \'<li><div><h4 data-dica="\' + '
+    'emAtributo(soTexto(m.linhas[0] ? m.linhas[0].t : "")) + \'">\' + m.titulo + '
+    '"</h4></div></li>";\n'
+)
+
 RECEITA_COM_O_INTERROGACAO = (
     '                 return "<li><div><h4>" + m.titulo + \'<span class="ajuda" tabindex="0">?'
     '<span class="dica">\'\n'
@@ -90,7 +96,7 @@ def test_o_detector_do_interrogacao_reconhece_o_que_a_sprint_cura() -> None:
     assert not O_INTERROGACAO.search('<p class="ajuda" id="ajuda-bandeja"></p>')
     assert O_INTERROGACAO.search(RECEITA_COM_O_INTERROGACAO), (
         "a peça de antes da edição já não é a que carrega o «?»")
-    assert not O_INTERROGACAO.search(pagina_do_mapa.RECEITA_COM_A_DICA_NO_TITULO)
+    assert not O_INTERROGACAO.search(RECEITA_COM_A_DICA_NO_TITULO)
 
 
 @pytest.mark.parametrize("nome", list(PAGINAS))
@@ -175,24 +181,20 @@ def test_no_sugestoes_o_titulo_do_movimento_carrega_a_razao() -> None:
     MORDIDA: troque a peça da receita pela antiga e a régua do «?» reprova junto com esta.
     """
     doc = PAGINAS["pagina_do_mapa.pagina()"]
-    assert pagina_do_mapa.RECEITA_COM_A_DICA_NO_TITULO in doc
+    assert RECEITA_COM_A_DICA_NO_TITULO in doc
     assert RECEITA_COM_O_INTERROGACAO not in doc
-    assert '<h4 data-dica="' in pagina_do_mapa.RECEITA_COM_A_DICA_NO_TITULO
+    assert '<h4 data-dica="' in RECEITA_COM_A_DICA_NO_TITULO
     assert 'data-dica="Clique e marque a entrada onde ele está"' in doc
 
 
-def test_as_edicoes_dos_mapas_estao_publicadas_e_a_copia_do_produto_e_a_pagina() -> None:
-    """As edições entraram em ``EDICOES`` e a cópia que o produto serve já tem o desenho do todo.
+def test_os_mapas_do_todo_estao_na_copia_do_produto_e_na_pagina() -> None:
+    """A cópia que o produto serve já tem o desenho do todo.
 
-    MORDIDA: ponha uma edição dos mapas de volta em ``EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO``, ou a
-    receita antiga na cópia publicada, e a régua reprova.
+    MORDIDA: ponha a receita antiga na cópia publicada, e a régua reprova.
     """
-    for edicao in pagina_do_mapa.EDICOES_DOS_MAPAS_DO_TODO:
-        assert edicao in pagina_do_mapa.EDICOES
-        assert edicao not in pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO
     publicada = (INTERFACE / "paginas/mapa-das-portas.html").read_text(encoding="utf-8")
-    assert publicada == pagina_do_mapa.pagina_com_a_csp(False)
-    assert pagina_do_mapa.RECEITA_COM_A_DICA_NO_TITULO in publicada
+    assert publicada == pagina_do_mapa.pagina_com_a_csp()
+    assert RECEITA_COM_A_DICA_NO_TITULO in publicada
     assert RECEITA_COM_O_INTERROGACAO not in publicada
     assert publicada.count('<style id="base-comum">') == 1
 

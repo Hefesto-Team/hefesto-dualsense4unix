@@ -38,9 +38,7 @@ from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 
 RAIZ = Path(__file__).resolve().parents[2]
 CONJUNTO = "Conexões 3"
-MAPA_NO_ENSAIO = any(
-    CONJUNTO in e.porque for e in pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO
-)
+MAPA_NO_ENSAIO = False
 _PUBLICADA_08 = onde.pagina("08-conexoes.html", publicado=True)
 A_08_NO_ENSAIO = any(marca not in _PUBLICADA_08.read_text(encoding="utf-8")
                       for marca in ('class="ar-do"', "data-dica-id="))

@@ -62,22 +62,13 @@ def _a_entrada(o: dict[str, Any]) -> str:
     return numero
 
 
-def _as_faixas(ctx: Contexto | None) -> Any:
-    """A fonte das faixas do painel (a conta da aba 08), ou `None` sem contexto."""
-    if ctx is None:
-        return None
-    from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
-
-    return lambda: a08_conexoes.faixas_para_o_mapa(ctx)
-
-
 def _gravou(recibo: Any, ctx: Contexto | None = None) -> dict[str, Any]:
     """A gravação aconteceu, e a página recebe o arranjo RELIDO do disco."""
     if not getattr(recibo, "gravou", False):
         raise RuntimeError(f"não gravei no mapa desta máquina ({recibo.motivo})")
     _o_rascunho_da_08_caducou()
     try:
-        dado = arranjo_desta_maquina.depois_de_gravar(faixas=_as_faixas(ctx))
+        dado = arranjo_desta_maquina.depois_de_gravar()
     except Exception as erro:
         return arranjo_desta_maquina.a_leitura_falhou(erro)
     return {} if dado is None else {arranjo_desta_maquina.CHAVE_DEPOIS_DE_GRAVAR: dado}
@@ -90,20 +81,13 @@ def _o_rascunho_da_08_caducou() -> None:
     a08_conexoes.esquecer_o_rascunho_do_mapa()
 
 
-EXTENSOR_DE_ANTES = "extensor"
-
-
 @gesto(PAGINA, "entrada-o-que-tem", grava="declarar_a_ligacao")
 def entrada_o_que_tem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Direto» ou «Hub» na entrada — no `maquina.json`.
 
-    O «Extensor» deixou de ser uma resposta daqui (04/10/2026): é a chave da porta, o gesto
-    ``entrada-extensor``. A página publicada até o próximo ``--publicar`` ainda o manda por
-    este gesto, e ele é atendido como a chave.
+    O «Extensor» é a chave da porta, o gesto ``entrada-extensor``.
     """
     liga = str(o.get("liga") or "")
-    if liga == EXTENSOR_DE_ANTES:
-        return _gravou(ee.declarar_o_extensor(_a_entrada(o), True), ctx)
     if liga != DIRETO and liga not in ee.LIGACOES_DECLARAVEIS:
         raise ValueError(f"o clique não disse o que tem na entrada ({liga!r})")
     return _gravou(ee.declarar_a_ligacao(_a_entrada(o), None if liga == DIRETO else liga), ctx)
@@ -207,7 +191,7 @@ def entrada_ensinar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 def reexaminar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Examinar»: relê a máquina e devolve o arranjo novo para a página."""
     try:
-        dado = arranjo_desta_maquina.reexaminar(faixas=_as_faixas(ctx))
+        dado = arranjo_desta_maquina.reexaminar()
     except Exception as erro:
         return arranjo_desta_maquina.a_leitura_falhou(erro)
     if dado is None:

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
-GERADOR = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "pagina_do_mapa.py"
+MOLDE = RAIZ / "mockup" / "moldes" / "mapa-das-portas.html"
 ENSAIO = RAIZ / "mockup" / "mapa-das-portas.html"
 PUBLICADO = (
     RAIZ
@@ -16,20 +16,12 @@ PUBLICADO = (
     / "paginas"  # (noqa-acento)
     / "mapa-das-portas.html"
 )
-CONGELADO = RAIZ / "mockup" / "congelados" / "2026-08-24-mapa-das-portas.html"
 
 PROMESSA = "pareia de novo no adaptador certo — sem terminal"
 
 
-def test_o_congelado_ainda_tem_a_promessa() -> None:
-    assert PROMESSA in CONGELADO.read_text(encoding="utf-8"), (
-        "a promessa sumiu da origem congelada — ou alguém reescreveu o "
-        "congelado (o que a decisão proíbe), ou a Edicao perdeu o alvo."
-    )
-
-
 def test_a_promessa_saiu_do_ensaio_e_do_publicado() -> None:
-    for arquivo in (ENSAIO, PUBLICADO):
+    for arquivo in (MOLDE, ENSAIO, PUBLICADO):
         texto = arquivo.read_text(encoding="utf-8")
         assert PROMESSA not in texto, (
             f"{arquivo.name} ainda oferece parear sem terminal — e o botão não "
@@ -42,7 +34,6 @@ LISTA_DE_MOVER = "no adaptador errado"
 
 def test_o_texto_novo_diz_o_que_ha_hoje() -> None:
     """Onde a página propõe mover um controle, a página diz o caminho de hoje."""
-    assert LISTA_DE_MOVER in CONGELADO.read_text(encoding="utf-8")
     for arquivo in (ENSAIO, PUBLICADO):
         texto = re.sub(r"\s+", " ", arquivo.read_text(encoding="utf-8"))
         if LISTA_DE_MOVER not in texto:
@@ -57,11 +48,9 @@ def test_o_texto_novo_diz_o_que_ha_hoje() -> None:
         )
 
 
-def test_a_edicao_esta_no_gerador_e_nao_so_no_html() -> None:
-    texto = GERADOR.read_text(encoding="utf-8")
-    assert "A-TELA-PROMETE-PAREAR-01" in texto, (
-        "a correção não está no gerador — a próxima geração do "
-        "mapa-das-portas devolve a promessa."
+def test_a_correcao_esta_no_molde_e_nao_so_no_html() -> None:
+    assert PROMESSA not in MOLDE.read_text(encoding="utf-8"), (
+        "a promessa voltou ao molde — a próxima geração do mapa-das-portas a devolve."
     )
 
 
