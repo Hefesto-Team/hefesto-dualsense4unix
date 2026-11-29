@@ -154,6 +154,28 @@ def test_o_arquivo_que_le_o_doc_nao_corta_e_vai_para_a_lista() -> None:
     assert [s.motivo for s in sobras] == ["o arquivo lê __doc__"]
 
 
+def test_o_arquivo_gerado_nao_corta_e_vai_para_a_lista() -> None:
+    corpo = "\n".join(f"Linha {i}." for i in range(20))
+    fonte = f'"""fatos.py: GERADO por scripts/gerar.py.\n{corpo}\n"""\n'
+    novo, cortes, sobras = _corte(f"{PACOTE}/fatos.py", fonte)
+    assert novo == fonte and not cortes
+    assert [s.motivo for s in sobras] == ["arquivo gerado"]
+
+
+def test_a_linha_de_origem_cabe_na_largura_do_ruff_com_o_recuo() -> None:
+    ids = ", ".join(f"BUG-ALGO-MUITO-LONGO-{i:02d}-X-01" for i in range(12))
+    fonte = (
+        "class C:\n    def f(self) -> int:\n"
+        f'        """Faz a conta.\n\n        Origem: {ids}.\n'
+        + "\n".join(f"        História {i}." for i in range(14))
+        + '\n        """\n        return 1\n'
+    )
+    novo, cortes, _ = _corte(f"{PACOTE}/m.py", fonte)
+    assert len(cortes) == 1
+    assert max(len(linha) for linha in novo.splitlines()) <= 100
+    assert "BUG-ALGO-MUITO-LONGO-11-X-01" in novo
+
+
 def test_a_docstring_sem_paragrafo_nem_frase_que_caiba_fica_e_vai_para_a_lista() -> None:
     corpo = "\n".join(f"palavra {i} sem fim de frase" for i in range(20))
     fonte = f'"""{corpo}\n"""\n'
