@@ -473,15 +473,33 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
         assert "a conexão caiu (ConnectionResetError)" in capsys.readouterr().err
 
     def test_a_pasta_que_nao_abre_fica_em_puladas_com_o_motivo(
-            self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+            capsys: pytest.CaptureFixture[str]) -> None:
         (tmp_path / "boa").mkdir()
         (tmp_path / "boa" / "a.txt").write_text("x", encoding="utf-8")
+        trancada = tmp_path / "trancada"
+        trancada.mkdir()
+        abrir = kit.os.scandir
+
+        def abre(pasta: Any) -> Any:
+            if Path(pasta) == trancada:
+                raise PermissionError(13, "Permissão negada")
+            return abrir(pasta)
+
+        monkeypatch.setattr(kit.os, "scandir", abre)
+        leitura = kit.Leitura()
+        achados = list(kit.varrer([trancada, tmp_path / "boa"], leitura=leitura))
+        assert [p.name for p in achados] == ["a.txt"]
+        assert leitura.puladas == [f"{trancada}: Permissão negada"]
+        assert f"a varredura pulou {trancada}: Permissão negada" in capsys.readouterr().err
+
+    def test_a_raiz_que_nao_existe_nao_e_pulada_nem_vai_ao_diario(
+            self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        (tmp_path / "a.txt").write_text("x", encoding="utf-8")
         leitura = kit.Leitura()
         achados = list(kit.varrer([tmp_path / "nao-existe", tmp_path], leitura=leitura))
         assert [p.name for p in achados] == ["a.txt"]
-        assert len(leitura.puladas) == 1
-        assert leitura.puladas[0].startswith(str(tmp_path / "nao-existe") + ": ")
-        assert str(tmp_path / "nao-existe") in capsys.readouterr().err
+        assert leitura.puladas == [] and capsys.readouterr().err == ""
 
     def test_a_entrada_que_nao_se_le_fica_em_puladas(
             self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -499,7 +517,7 @@ class TestOQueOKitEngoleChegaAQuemFazAExtensao:
     def test_as_puladas_tem_teto(self) -> None:
         leitura = kit.Leitura()
         for i in range(kit.TETO_DE_PULADAS + 20):
-            leitura.pular(f"p{i}", OSError(2, "sumiu"))
+            leitura.pular(f"p{i}", OSError(5, "erro de entrada e saída"))
         assert len(leitura.puladas) == kit.TETO_DE_PULADAS
 
     def test_a_linha_que_a_extensao_mandou_e_a_porta_nao_entendeu_fica_na_mentira(self) -> None:

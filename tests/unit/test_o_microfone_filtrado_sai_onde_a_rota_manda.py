@@ -667,6 +667,8 @@ class TestOExceptQueEngoleDizOQueEngoliu:
         assert vistos == [primeiro, segundo] and passaram == [segundo]
         assert any(r.getMessage() == "canal_do_mic_padrao_da_voz_nao_passou"
                    and r.exc_info is not None and "pactl caiu" in str(r.exc_info[1])
+                   and getattr(r, "origem", None) == _cru(primeiro)
+                   and getattr(r, "destino", None) == _voz(primeiro)
                    for r in caplog.records)
 
     def test_o_censo_de_usb_que_nao_monta_diz_a_causa_e_devolve_nao_sei(
