@@ -249,11 +249,16 @@ class TestSemSteamOEnsureNaoEnvenena:
         vdf = (raiz / "config" / "config.vdf").read_text(encoding="utf-8")
         assert vdf.count(PINO) == 2, vdf
 
-    def test_steam_na_caixa_baixa_para_o_cache_e_nao_toca_a_caixa(
-        self, lar: Path, download_local: dict
+    def test_steam_do_snap_que_nao_deixa_baixa_para_o_cache_e_nao_toca_a_caixa(
+        self, lar: Path, download_local: dict, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Flatpak/Snap: o Proton de fora não serve lá dentro, mas o Heroic e os outros o usam."""
-        caixa = lar / ".var/app/com.valvesoftware.Steam/.steam/steam"
+        """Snap sem o perfil que cita o serviço: o Heroic e os outros usam o Proton do cache.
+
+        A Steam do Flatpak recebe o pino na casa da caixa
+        (D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON).
+        """
+        monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(lar / "sem-perfis"))
+        caixa = lar / "snap/steam/common/.steam/steam"
         caixa.mkdir(parents=True)
         cache = lar / "cache"
         rc = pp.main(["--ensure", "--conf", str(download_local["conf"]),

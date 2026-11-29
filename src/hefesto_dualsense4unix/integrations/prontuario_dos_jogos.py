@@ -74,6 +74,7 @@ try:
     from .api_de_entrada import Evidencia, Veredito, examinar_pasta
     from .ficha_declarada import FichaDeclarada, explicar_a_capa, fichas_dos_jogos
     from .receitas_de_ambiente import jogo_gdk_sem_ajudante, pecas_que_faltam
+    from .steam_em_caixa import FRASE_DO_SNAP
     from .steam_input_ponte import (
         PONTE_LIGADA,
         PONTE_NADA,
@@ -85,10 +86,10 @@ try:
     from .steam_launch_options import (
         _PAR_ACF,
         _desescapar_acf,
+        a_caixa_recusa,
         atalho_no_lugar,
         discover_vdfs,
         has_extended_ignore,
-        is_sandboxed_layout,
         parse_steam_input_allowlist,
         pastas_steamapps,
         read_apps_by_appid,
@@ -107,6 +108,7 @@ except ImportError:  # pragma: no cover
         jogo_gdk_sem_ajudante,
         pecas_que_faltam,
     )
+    from steam_em_caixa import FRASE_DO_SNAP  # type: ignore[no-redef]
     from steam_input_ponte import (  # type: ignore[no-redef]
         PONTE_LIGADA,
         PONTE_NADA,
@@ -118,10 +120,10 @@ except ImportError:  # pragma: no cover
     from steam_launch_options import (  # type: ignore[no-redef]
         _PAR_ACF,
         _desescapar_acf,
+        a_caixa_recusa,
         atalho_no_lugar,
         discover_vdfs,
         has_extended_ignore,
-        is_sandboxed_layout,
         parse_steam_input_allowlist,
         pastas_steamapps,
         read_apps_by_appid,
@@ -722,7 +724,9 @@ def levantar_censo(
     global_ps: str | None = None
     erros: list[str] = []
     for vdf in discover_vdfs(home):
-        if is_sandboxed_layout(vdf):
+        if a_caixa_recusa(vdf):
+            if FRASE_DO_SNAP not in erros:
+                erros.append(FRASE_DO_SNAP)
             continue
         try:
             texto = vdf.read_text(encoding="utf-8", errors="replace")
