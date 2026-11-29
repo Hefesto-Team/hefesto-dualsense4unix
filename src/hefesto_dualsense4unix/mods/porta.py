@@ -2378,9 +2378,8 @@ class Porta:
 
     def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
                           efeito: str | None = None) -> None:
-        """O que chegou ao controle, para o controle aceso da janela: só o que foi escrito de fato
-        (nem a recusa, nem o coberto); o ``uniq`` vazio é o de todos. Guarda a última escrita de
-        cada canal, de no máximo ``CONTROLES_DO_AO_VIVO`` controles e a de todos, e o ``efeito``."""
+        """O que chegou ao controle aceso da janela (nem a recusa, nem o coberto); ``uniq`` vazio é
+        o de todos: a última escrita por canal e ``efeito``, de até ``CONTROLES_DO_AO_VIVO``."""
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
