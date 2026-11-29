@@ -126,6 +126,27 @@ BOOTSTRAP = r"""
     const f = document.activeElement;
     return !!(f && f !== bloco && bloco.contains(f) && f.matches(CAMPO_DE_TEXTO));
   }
+  const BARRA_DA_CAIXA = ':scope > input[type="range"],:scope > .trilho > input[type="range"]';
+  function numero_da_barra(r){
+    const pai = r.parentElement;
+    const caixa = pai && pai.classList.contains('trilho') ? pai.parentElement : pai;
+    if(!caixa || caixa.querySelectorAll(BARRA_DA_CAIXA).length !== 1) return null;
+    return caixa.querySelector(':scope > .num,:scope > .n[data-campo],:scope > .n > [data-campo]');
+  }
+  function barra_do_numero(el){
+    const pai = el.parentElement;
+    if(!pai) return null;
+    const em_n = pai.classList.contains('n') && !el.classList.contains('n');
+    if(!em_n && !el.classList.contains('num') && !el.classList.contains('n')) return null;
+    const caixa = em_n ? pai.parentElement : pai;
+    const r = caixa ? caixa.querySelector(BARRA_DA_CAIXA) : null;
+    return r && numero_da_barra(r) === el ? r : null;
+  }
+  function numero_no_polegar(antes, valor){
+    const m = /^(-?\d+(?:[.,]\d+)?)(\s*%)?$/.exec(String(antes).trim());
+    if(!m) return null;
+    return (m[1].indexOf(',') >= 0 ? String(valor).replace('.', ',') : String(valor)) + (m[2] || '');
+  }
   function escrever(el, v){
     if(!el) return 0;
     const vazio = (v === null || v === undefined || v === '');
@@ -261,8 +282,7 @@ BOOTSTRAP = r"""
       el.setAttribute(nome, t);
       return el.getAttribute(nome) === antes ? 0 : 1;
     }
-    const trilho_do_numero = el.classList.contains('num') && el.parentElement
-      ? el.parentElement.querySelector(':scope > input[type="range"]') : null;
+    const trilho_do_numero = barra_do_numero(el);
     if(trilho_do_numero && trilho_do_numero.offsetWidth > 0 && sob_o_dedo(trilho_do_numero)) return 0;
     const so_o_ponto = !!el.firstElementChild
       && Array.prototype.every.call(el.children, function(f){
@@ -511,11 +531,9 @@ BOOTSTRAP = r"""
     }, true);
     document.addEventListener('input', function(ev){
       const r = ev.target;
-      if(r && r.tagName === 'INPUT' && r.type === 'range' && r.parentElement){
-        const num = r.parentElement.querySelector(':scope > .num');
-        if(num && /^-?\d+([.,]\d+)?$/.test(num.textContent.trim()) && num.textContent !== r.value)
-          num.textContent = r.value;
-      }
+      const num = (r && r.tagName === 'INPUT' && r.type === 'range') ? numero_da_barra(r) : null;
+      const dito = num ? numero_no_polegar(num.textContent, r.value) : null;
+      if(dito !== null && num.textContent !== dito) num.textContent = dito;
       manda_do_vivo(ev);
     }, true);
     window.addEventListener('pagehide', function(){ window.__hefSaindo = true; });
