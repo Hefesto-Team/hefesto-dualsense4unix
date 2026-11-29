@@ -493,8 +493,6 @@ class ProfileMovimentoConfig(BaseModel):
     toque: Literal["nenhum", "cursor", "zonas"] = "nenhum"
     mesmo_parado: bool = False
     lado: Literal["analogico_esquerdo", "analogico_direito"] = "analogico_direito"
-    ganho_minimo: float = Field(default=1.0, ge=0.0, le=5.0)
-    ganho_maximo: float = Field(default=1.0, ge=0.0, le=5.0)
 
     @model_validator(mode="before")
     @classmethod
@@ -554,6 +552,8 @@ class ProfileMovimentoConfig(BaseModel):
                 f"(conhecidos: {', '.join(sorted(REMAPEAVEIS))})"
             )
         return value
+    ganho_minimo: float = Field(default=1.0, ge=0.0, le=5.0)
+    ganho_maximo: float = Field(default=1.0, ge=0.0, le=5.0)
 
 
 class PassoDeSequencia(BaseModel):
