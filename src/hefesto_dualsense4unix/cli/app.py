@@ -177,7 +177,7 @@ def led(
     color: str = typer.Option(..., help="Hex (#RRGGBB) ou CSV R,G,B."),
     brightness: int | None = typer.Option(
         None, "--brightness", min=0, max=100,
-        help="Luminosidade 0-100%% (depende de FEAT-LED-BRIGHTNESS-01 no daemon).",
+        help="Luminosidade 0-100%% (depende do serviço em execução).",
     ),
 ) -> None:
     """Define a cor (e, opcionalmente, luminosidade) da lightbar."""
@@ -194,7 +194,7 @@ def lightbar_reset(
 ) -> None:
     """Devolve ao host o claim da lightbar (Reset LED state, 0x08).
 
-    INSTRUMENTO DE MEDIÇÃO — LIGHTBAR-MEDIR-O-0X08-01 (08/08/2026).
+    INSTRUMENTO DE MEDIÇÃO (08/08/2026).
 
     A adoção de um DualSense por Bluetooth derruba o claim da lightbar na
     máquina de estados do FIRMWARE: a barra apaga e passa a IGNORAR as escritas
@@ -273,15 +273,15 @@ def mic(
     algo que precise dele; `mic off` volta a suprimir. Mesmo caminho usado pelo
     botão na GUI e no applet COSMIC. `mic promote` vai além do `on`: elege o mic
     do controle como entrada PADRÃO do sistema e persiste a escolha; `mic
-    demote` devolve a prioridade rebaixada de sempre (MIC-USB-01).
+    demote` devolve a prioridade rebaixada de sempre.
 
-    NO FIRMWARE DO CONTROLE (MIC-USB-01): `mic mute` / `mic unmute` mexem no
+    NO FIRMWARE DO CONTROLE: `mic mute` / `mic unmute` mexem no
     mesmo mudo que o botão físico do controle alterna e que acende o LED —
     exige o daemon rodando. `mic release` devolve esse registrador ao kernel,
     que é quem alterna o mudo na borda do botão; sem ele, o valor que você
     mandou continua valendo e o botão do controle não responde mais.
 
-    EM BLUETOOTH (BT-MIC-01): o controle não fala A2DP/HFP — o áudio vem como
+    EM BLUETOOTH: o controle não fala A2DP/HFP — o áudio vem como
     Opus dentro dos reports HID e precisa de uma ponte. `mic bt` sobe essa ponte
     e publica o microfone no PipeWire (Ctrl-C encerra e desliga o mic no
     controle); `mic bt-status` só diagnostica as pré-condições.
@@ -331,7 +331,7 @@ def esquecer_controles(
     """Faz o produto esquecer os controles, como numa máquina nova — e os devolve.
 
     Move (nunca apaga) para uma pasta datada: a fila de números, as máscaras, o
-    que foi declarado da mesa, os ajustes por controle dos perfis (o resto do
+    que foi declarado sobre os controles, os ajustes por controle dos perfis (o resto do
     perfil fica), os lugares dos adaptadores, os diários do rádio e — com
     privilégio, pelo SUDO_ASKPASS ou por um `sudo -v` antes — os pareamentos
     Bluetooth dos controles e as cópias de pareamento do Hefesto. Os controles
