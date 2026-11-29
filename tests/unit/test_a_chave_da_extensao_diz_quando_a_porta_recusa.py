@@ -283,3 +283,28 @@ def test_a_chave_barrada_tem_o_desenho_escolhido() -> None:
         encoding="utf-8")
     assert ".nj-tog.ligado.aviso { border-color:var(--orange)" in css
     assert ".nj-tog.ligado.aviso .pino { background:transparent" in css
+
+
+def test_a_aba_le_a_conta_pelo_arquivo_que_o_supervisor_grava(
+    curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """O fio inteiro: o arquivo que o supervisor grava chega à linha da aba pelo leitor do
+    registro (``_ler_as_instaladas``), e a chave acende por ele."""
+    from hefesto_dualsense4unix.mods import instalador
+
+    relogios = _Relogios()
+    entrada = SimpleNamespace(id="exemplo", nome="Minha extensão", origem="oficial",
+                              versao="0.1.0", ligada=True)
+
+    async def depois(sup: Supervisor, ext: _Extensao) -> Any:
+        monkeypatch.setattr(a07, "_lugares", lambda: sup.lugares)
+        monkeypatch.setattr(instalador, "ler_registro", lambda caminho: {"exemplo": entrada})
+        return a07._ler_as_instaladas()
+
+    r = asyncio.run(_corrida(curto, PISO_DAS_RECUSAS, UNIQS[0], _o_jogo_escreve_em(UNIQS[0]),
+                             relogios, depois))
+    (item,) = r["extra"]
+    assert item.recusas == r["linha"]["recusas"], "a aba não leu a conta do arquivo"
+    monkeypatch.setattr(time, "time", relogios.agora)
+    chave = _a_chave(exp.extensao_html(a07._extensao_de(item)))
+    assert '<span class="txt">Barrada</span>' in chave, chave

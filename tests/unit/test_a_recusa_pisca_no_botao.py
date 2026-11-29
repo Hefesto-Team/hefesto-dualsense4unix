@@ -891,3 +891,14 @@ def test_o_handler_do_ipc_aceita_a_escolha_e_recusa_outra() -> None:
     for ruim in ({"ligado": True, "na_steam": "outra"}, {"ligado": True, "na_steam": 3}):
         with pytest.raises(ValueError):
             asyncio.run(handler(_Eu(), ruim))  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("escolha", [PADRAO, "big-picture"])
+def test_o_tique_da_06_acende_o_que_o_daemon_guardou(escolha: str) -> None:
+    """O pacote da 06 marca no «Na Steam» o que o daemon devolveu no estado completo."""
+    from hefesto_dualsense4unix.interface import pacotes
+    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
+
+    st = {"navegacao": {"big_picture": {"ligado": True, "na_steam": escolha}}}
+    ctx = pacotes.Contexto(state=st, mesa=[], conectados=[], estados={})
+    assert a06.pacote(ctx)["mesa"]["na-steam"] == escolha
