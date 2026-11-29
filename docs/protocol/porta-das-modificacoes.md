@@ -230,8 +230,8 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   a fonte seca ou com o jogo fechado, o zero sai. No cabo e no Bluetooth é só o que o jogo mandou: o nó em que
   o jogo toca é o mesmo em que o Hefesto toca a própria mistura (o rumble convertido, os lados dos gatilhos, o
   Som no corpo e o toque das extensões), e o envelope desconta, por motor e em potência, o que o Hefesto
-  escreveu nos últimos 300 ms; o que o Hefesto e as extensões tocam sozinhos publica zero, e só o que passa de
-  um quarto da potência própria conta como jogo. O resto segue: depois do ganho da háptica dele, e zero quando
+  escreveu nos últimos 300 ms (no cabo, com o ganho que o laço põe nos motores antes da placa); o que o Hefesto
+  e as extensões tocam sozinhos publica zero, e só o que passa de um quarto da potência própria conta como jogo. O resto segue: depois do ganho da háptica dele, e zero quando
   a vibração não vai a ele. Não há segundo gravador: o envelope lê o PCM que a ponte do rádio e o ouvido da
   placa já leem;
 - `jogo.acessorio` (`ler:jogo.acessorio`) entrega `nome: "jogo.acessorio"`: o que o jogo pede a um acessório,
