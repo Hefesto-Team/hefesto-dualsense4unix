@@ -451,3 +451,47 @@ def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> 
     (menu / "emu2.desktop").unlink()
     real = Path(os.path.realpath(casa.parent / "bin" / "emu"))
     assert real not in censo.executaveis_dos_atalhos_de_jogo(os.environ["PATH"])
+
+
+def test_a_extensao_desligada_por_fora_do_desligar_perde_os_atalhos_na_releitura(
+        casa: Path) -> None:
+    """A atualização que espera o «sim» e o preparo que falhou desligam pelo registro, sem o
+    ``desligar``. Mordida: tire a varredura da releitura; os atalhos ficam."""
+    _extensao(casa)
+    _biblioteca(casa, _jogo("a"))
+    _ligar()
+    assert len(_os_dele(casa)) == 1
+
+    def _desliga(registro: dict[str, Any]) -> Any:
+        registro["emu"].ligada = False
+        return registro["emu"]
+
+    instalador.mudar_o_registro(instalador.Lugares.do_xdg(), _desliga)
+    _reler()
+    assert _os_dele(casa) == []
+
+
+def test_o_manifesto_que_perde_o_campo_leva_os_atalhos_na_releitura(casa: Path) -> None:
+    _extensao(casa)
+    _biblioteca(casa, _jogo("a"))
+    _ligar()
+    assert len(_os_dele(casa)) == 1
+    lg = instalador.Lugares.do_xdg()
+    bruto = json.loads((lg.codigo / "emu/hefesto-mod.json").read_text(encoding="utf-8"))
+    del bruto["lancador"]["atalhos_dos_jogos"]
+    (lg.codigo / "emu/hefesto-mod.json").write_text(json.dumps(bruto), encoding="utf-8")
+    _reler()
+    assert _os_dele(casa) == []
+
+
+def test_o_registro_das_extensoes_ilegivel_nao_leva_atalho_nenhum(casa: Path) -> None:
+    """Sem o registro nem a cópia dele legíveis, a releitura não sabe quem saiu. Mordida: tire a
+    guarda do registro da varredura; os atalhos saem."""
+    _extensao(casa)
+    _biblioteca(casa, _jogo("a"))
+    _ligar()
+    registro = instalador.Lugares.do_xdg().registro
+    registro.write_text("{torto", encoding="utf-8")
+    instalador._copia_do_registro(registro).write_text("{torto", encoding="utf-8")
+    _reler()
+    assert len(_os_dele(casa)) == 1

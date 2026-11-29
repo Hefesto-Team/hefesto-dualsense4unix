@@ -6,7 +6,8 @@ Chamado onde o Hefesto já relê a biblioteca da extensão ligada
 ``hefesto-<id>-<chave>.desktop`` em ``$XDG_DATA_HOME/applications``. O registro ao lado do das
 extensões guarda o sha256 do que o Hefesto escreveu: só o arquivo que ainda é esse se apaga ou se
 reescreve; o editado fica e deixa de ser dele, o apagado não volta enquanto o jogo estiver na
-lista, o de mesmo nome alheio nunca se toca, e leitura incompleta não apaga nada.
+lista, o de mesmo nome alheio nunca se toca, e leitura incompleta não apaga nada. A releitura
+leva também os atalhos da extensão que deixou de pedir (:func:`soltar_as_que_sairam`).
 """
 from __future__ import annotations
 
@@ -17,7 +18,7 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -271,6 +272,32 @@ def tirar_da_extensao(mod_id: str, *, lugares: Lugares | None = None,
         meus = registro.pop(mod_id, {})
         for arquivo in list(meus):
             _tira_um(pasta / arquivo, arquivo, meus)
+
+
+def soltar_as_que_sairam(com_o_campo: Iterable[str], *, lugares: Lugares | None = None,
+                         lar: Path | None = None) -> None:
+    """Leva os atalhos de toda extensão fora de ``com_o_campo`` (as ligadas que pedem os atalhos):
+    a desligada por qualquer caminho (a atualização que espera o «sim», o preparo que falhou), a
+    que saiu do registro e a que perdeu o ``atalhos_dos_jogos``. Com o registro das extensões
+    ilegível, nada sai. Os editados ficam, como no :func:`tirar_da_extensao`."""
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, ler_registro
+    from hefesto_dualsense4unix.mods.instalador import Lugares as _Lugares
+
+    lg = lugares or _Lugares.do_xdg()
+    caminho = _caminho_do_registro(lg)
+    if not caminho.is_file():
+        return
+    try:
+        ler_registro(lg.registro)
+    except (InstalacaoRecusadaError, OSError):
+        return
+    ficam = set(com_o_campo)
+    pasta = pasta_dos_atalhos(lar)
+    with _com_o_registro(caminho) as registro:
+        for mod_id in [m for m in registro if m not in ficam]:
+            meus = registro.pop(mod_id)
+            for arquivo in list(meus):
+                _tira_um(pasta / arquivo, arquivo, meus)
 
 
 def manter_da_extensao(mod_id: str, *, lugares: Lugares | None = None,
