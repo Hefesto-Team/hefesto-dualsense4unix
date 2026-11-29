@@ -857,9 +857,11 @@ def _limpo(texto: object) -> str:
 
 
 def _linhas_da_caixa() -> list[tuple[str, str]]:
-    """As três ferramentas da caixa das extensões: a que falta vem em aviso, com o comando."""
+    """As três ferramentas da caixa das extensões: a que falta vem em aviso, com o gesto de
+    instalar desta instalação (:func:`storm_doctor.gesto_de_instalar`, o dono da frase)."""
     import shutil
 
+    from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_instalar
     from hefesto_dualsense4unix.mods.supervisor import rede_propria_da_caixa
 
     linhas = []
@@ -868,8 +870,8 @@ def _linhas_da_caixa() -> list[tuple[str, str]]:
         if achado:
             linhas.append(("[ OK ]", f"caixa das extensões: {programa} em {achado}"))
         else:
-            linhas.append(("[WARN]", f"caixa das extensões: falta o {programa}; {consequencia}. "
-                                     f"Para instalar: sudo apt install {pacote}"))
+            linhas.append(("[WARN]", f"caixa das extensões: falta o {programa}; {consequencia}; "
+                                     f"{gesto_de_instalar(pacote)}"))
     return linhas
 
 
