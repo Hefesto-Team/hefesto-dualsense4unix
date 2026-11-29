@@ -190,13 +190,6 @@ ROTEIRO_DA_ESPERA = (
     "else window.addEventListener('load',armar,{once:true});})();"
 )
 
-MENSAGEM_DO_DOM_PRONTO = "hef_dom_pronto"
-
-ROTEIRO_DO_DOM_PRONTO = (
-    "(function(){{var m=window.webkit&&window.webkit.messageHandlers;"
-    "var h=m&&m[{canal}];if(h)h.postMessage({mensagem});}})();"
-)
-
 ROTEIRO_DO_SELO = (
     "(function(){{var m=window.webkit&&window.webkit.messageHandlers;"
     "var h=m&&m[{canal}];if(!h)return;var cru=h.postMessage;"
@@ -204,15 +197,6 @@ ROTEIRO_DO_SELO = (
     "Object.defineProperty(h,'postMessage',{{value:function(x){{"
     "return cru.call(h,{selo}+String(x));}}}});}})();"
 )
-
-
-def roteiro_do_dom_pronto(canal: str) -> str:
-    """O script do quadro de cima que diz à janela, no fim do parse, que o DOM está pronto.
-
-    Roda no `END` da injeção (antes dos recursos do `load`) e fala pelo canal selado: a
-    mensagem passa pelo mesmo `postMessage` que o roteiro do selo envolve no `START`."""
-    mensagem = json.dumps(json.dumps({MENSAGEM_DO_DOM_PRONTO: 1}))
-    return ROTEIRO_DO_DOM_PRONTO.format(canal=json.dumps(canal), mensagem=mensagem)
 
 
 def padrao_da_pasta(pasta: pathlib.Path) -> list[str]:
@@ -693,7 +677,6 @@ class PonteDaTela:
         canal: str = CANAL_PADRAO,
         ao_receber: Callable[[dict[str, Any]], None] | None = None,
         ao_recusar: Callable[[str, str], None] | None = None,
-        ao_dom_pronto: Callable[[], None] | None = None,
         folha: str | None = FOLHA_DA_CASA,
         esperar_a_pintura: bool = False,
         tema_de_cores: str | None = TEMA_LIGADO,
@@ -701,7 +684,6 @@ class PonteDaTela:
         pasta: pathlib.Path | None = None,
     ) -> None:
         self.canal = canal
-        self._ao_dom_pronto = ao_dom_pronto
         self._so_na_pasta = padrao_da_pasta(pasta) if pasta is not None else None
         self._ao_receber = ao_receber
         self._ao_recusar = ao_recusar
@@ -721,16 +703,6 @@ class PonteDaTela:
                 None,
             )
         )
-        if ao_dom_pronto is not None:
-            ucm.add_script(
-                WebKit2.UserScript(
-                    roteiro_do_dom_pronto(canal),
-                    WebKit2.UserContentInjectedFrames.TOP_FRAME,
-                    WebKit2.UserScriptInjectionTime.END,
-                    self._so_na_pasta,
-                    None,
-                )
-            )
         self.folha_da_casa = folha or ""
         self.tema_de_cores = _a_folha_do_tema(tema_de_cores)
         self.meu_css = (css_de_quem_usa() if meu_css is None and isinstance(
@@ -831,10 +803,6 @@ class PonteDaTela:
         if not isinstance(objeto, dict):
             self._recusar(f"JSON válido, mas não é objeto (veio {type(objeto).__name__})", bruto)
             return
-        if objeto == {MENSAGEM_DO_DOM_PRONTO: 1}:
-            if self._ao_dom_pronto is not None:
-                self._ao_dom_pronto()
-            return
         if self._ao_receber is not None:
             self._ao_receber(objeto)
 
@@ -860,8 +828,6 @@ class JanelaDaAba:
         ao_sair_da_aba: Callable[[str], None] | None = None,
         ao_falhar: Callable[[str], None] | None = None,
         ao_morrer_a_pagina: Callable[[str], None] | None = None,
-        ao_dom_pronto: Callable[[], None] | None = None,
-        adiantar_no_dom: bool = False,
         oculta: bool = False,
         titulo: str = _CASA.nome_longo,
         subtitulo: str = "",
@@ -877,9 +843,6 @@ class JanelaDaAba:
         self._ao_sair_da_aba = ao_sair_da_aba
         self._ao_falhar = ao_falhar
         self._ao_morrer_a_pagina = ao_morrer_a_pagina
-        self._ao_dom_pronto_de_fora = ao_dom_pronto
-        self._dom_cedo = False
-        self._fim_visto = False
         self.morreu: str | None = None
         self.oculta = oculta
         self.primeira_carga = True
@@ -902,7 +865,6 @@ class JanelaDaAba:
             canal=canal, ao_receber=ao_receber, ao_recusar=ao_recusar, folha=folha,
             esperar_a_pintura=esperar_a_pintura, tema_de_cores=tema_de_cores,
             pasta=arquivo.parent,
-            ao_dom_pronto=self._o_dom_chegou if adiantar_no_dom else None,
         )
         self.view = self.ponte.view
         _area.receber(por_na_area_de_transferencia)
@@ -1301,32 +1263,8 @@ class JanelaDaAba:
         return False
 
     def _carregou(self, _view: Any, evento: Any) -> None:
-        if evento == WebKit2.LoadEvent.COMMITTED:
-            self._dom_cedo = False
-            self._fim_visto = False
-            return
         if evento != WebKit2.LoadEvent.FINISHED:
             return
-        self._fim_visto = True
-        if self._dom_cedo:
-            self._dom_cedo = False
-            return
-        self._a_pagina_chegou()
-
-    def _o_dom_chegou(self) -> None:
-        """O DOM está pronto: a página se confirma agora, sem esperar o `load` dos recursos
-        (só com `adiantar_no_dom`; sem ele o roteiro do DOM nem entra na página).
-
-        O `FINISHED` da mesma carga não confirma de novo (`_dom_cedo`), e o DOM que chega depois
-        do `FINISHED` não vale (`_fim_visto`)."""
-        if self._dom_cedo or self._fim_visto:
-            return
-        self._dom_cedo = True
-        self._a_pagina_chegou()
-        if self._ao_dom_pronto_de_fora is not None:
-            self._ao_dom_pronto_de_fora()
-
-    def _a_pagina_chegou(self) -> None:
         self._dizer_o_tamanho_em_uso(pagina_nova=True)
         self._confirmar_a_pagina()
 
