@@ -375,7 +375,7 @@ resultado lê o `status`.
 Quem faz CADA controle vibrar (não só o do posto) pede `controles.lista`: os controles ligados agora, cada um
 uma vez, com o `jogador` que ele acende (ou `null`) e, desde 02/11/2026, a `cor`: o nome do plástico que a
 interface mostra (o que se deu ao controle, senão o de fábrica), só quando o serviço o sabe. Desde 29/11/2026, o
-`transporte` de cada controle, `usb` ou `bt`, também só quando o serviço o sabe: a extensão que mostra a conexão de
+`transporte` de cada controle, `usb` ou `bt`, nulo quando o serviço não o sabe: a extensão que mostra a conexão de
 cada controle a diz por ele, e cada controle diz o seu, cabo e rádio na mesma lista. Sem a lista do serviço, vale o controle do posto; a lista
 que falha volta vazia. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
 não muda nada. O servidor Buttplug do próprio DualSense mora na extensão `intiface`
