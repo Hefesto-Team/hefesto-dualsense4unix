@@ -245,7 +245,7 @@ def forma_que_vale(escolha: object, estilo: object, economia: bool = False) -> s
 
 CORTE_BAIXO_HZ = 40
 CORTE_ALTO_HZ = 220
-GANHO_DO_CORPO = 4.0
+GANHO_DO_CORPO = 1.0
 TETO_DO_CORPO = 0.7
 _ESCALA_DO_PCM = 32768.0
 
@@ -301,9 +301,11 @@ class _Biquad:
 
 
 class FiltroDoCorpo:
-    """O som do jogo (PCM estéreo, s16le) vira o grave de 40 a 220 Hz, mono, com ganho.
+    """O som do jogo (PCM estéreo, s16le) vira o grave de 40 a 220 Hz, mono, no nível do jogo.
 
-    Sem teto: o teto é do :class:`TetoDoCorpo` de cada controle, que limita sem quadrar a onda.
+    O ganho de entrada é :data:`GANHO_DO_CORPO`: no meio da barra do Sensor háptico (o fator 1) o
+    corpo é o grave como o jogo mandou. Sem teto: o teto é do :class:`TetoDoCorpo` de cada
+    controle, que limita sem quadrar a onda.
     """
 
     def __init__(self, taxa: int = TAXA) -> None:
@@ -324,10 +326,15 @@ SOLTURA_DO_SUSTO_S = 3.0
 FREQUENCIA_DA_SOLTURA_HZ = 50
 
 
-def teto_do_susto(fator: float) -> float:
-    """O teto do corpo antes do ganho ``fator``: 70% do pico que sai hoje, que o PCM corta em 1."""
-    pico_de_hoje = TETO_DO_CORPO if fator <= 0 else min(TETO_DO_CORPO, 1.0 / fator)
-    return FRACAO_DO_SUSTO * pico_de_hoje
+def teto_do_susto() -> float:
+    """O teto do corpo antes do ganho do Sensor háptico: 70% do pico que sai no topo da barra.
+
+    O mesmo em toda posição da barra: o ganho de cada controle vem depois (o laço do cabo, a
+    ponte do rádio) e mede o corpo inteiro, do 0 ao 100, sem que o PCM corte no 100.
+    """
+    from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
+
+    return FRACAO_DO_SUSTO * min(TETO_DO_CORPO, 1.0 / HAPTICA_FATOR_MAX)
 
 
 def _curva_da_soltura(fracao: float) -> float:
@@ -344,8 +351,8 @@ class TetoDoCorpo:
     grave que nunca gritou não ganha cauda.
     """
 
-    def __init__(self, teto: float = FRACAO_DO_SUSTO * TETO_DO_CORPO, taxa: int = TAXA) -> None:
-        self.teto = teto
+    def __init__(self, teto: float | None = None, taxa: int = TAXA) -> None:
+        self.teto = teto_do_susto() if teto is None else teto
         self.taxa = taxa
         self._pico = 0.0
         self._ganho = 1.0
