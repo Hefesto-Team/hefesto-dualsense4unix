@@ -4,7 +4,7 @@ O contrato entre uma modificação ([ADR-021](../adr/021-modificacoes-por-proces
 Versão da porta: **2** (`API_DAS_MODIFICACOES`, em `src/hefesto_dualsense4unix/mods/__init__.py`). A 2
 (19/10/2026) acrescentou o `aviso` do manifesto e o `lancador.jogos`; o resto é o da 1, e a faixa
 `">=1,<3"` aceita as duas. O `lancador.abrir`, o `mira.ligada`, o `vibracao.escala` e o tópico <!-- ref-externa: método da porta das extensões, não do daemon -->
-`jogo.estilo` (14/11/2026) e o `corpo.ligar` (16/11/2026) entraram na 2 sem mudar a faixa: a extensão que os pede declara as
+`jogo.estilo` (14/11/2026), o `corpo.ligar` (16/11/2026) e o `alto_falante.ligar` (29/11/2026) entraram na 2 sem mudar a faixa: a extensão que os pede declara as
 permissões novas, e o Hefesto que não as conhece recusa o manifesto com a frase. O mesmo vale para o
 `responde` das ações (16/11/2026). O campo `em_cena` do `perfil.trocou` (16/11/2026) também entrou na 2: é um campo <!-- ref-externa: tópico do barramento, não método do daemon -->
 a mais, e quem não o lê segue igual.
@@ -53,6 +53,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `mira.ligada` | `{uniq\|"todos", ligada: true\|false}` | `escrever:mira` | `{status, ligada}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
 | `corpo.ligar` | `{uniq, som_no_corpo? (0 a 1), gatilhos?: {tipo, forca (0 a 1)}, ate_ms (1 a 10000)}` | `escrever:corpo` | `{status, corpo?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
 | `acessorios.estado` | `{ligado, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
@@ -106,6 +107,15 @@ em `corpo`: `tocando`, ou `cedeu` com o `motivo` (`sem_aparelho`, `forca_zero`, 
 `radio_cede`; o Pro e o 8BitDo respondem `sem_endpoint`). O toque de padrão registrado (`haptica.tocar`) honra a <!-- ref-externa: método da porta das extensões, não do daemon -->
 mesma recusa: o rádio sem fatia livre cai no motor, o jogo no endpoint cai no nível de cada motor do tocador do
 aparelho, que soma ao rumble do jogo e nunca o apaga, e a Força em 0 não cai em caminho nenhum.
+
+O `alto_falante.ligar` (desde 29/11/2026) pede, por controle e com prazo, a `fonte` do alto-falante dele (`jogo` é só o <!-- ref-externa: método da porta das extensões, não do daemon -->
+som que o jogo manda àquele controle; `tudo` é o som inteiro do computador) e o `volume` (de 0 a 1). Vale até `ate_ms` e
+se renova pedindo de novo; o pedido sem fonte nem volume solta o controle, e a extensão que sai leva os próprios. Ao
+soltar, a fonte volta à que valia antes (a escolha da tela ou do perfil) e o volume ao que estava, salvo se a tela o
+mexeu no meio: o que a tela mexeu fica. Entre extensões vale a fonte mais larga e o volume mais alto. No Modo Nativo e no
+Steam Input o jogo fala direto com o controle: o pedido recusa (`-32011`, com `{canal: "som", modo}`). A resposta diz em
+`alto_falante` `valendo`, ou `cedeu` com o `motivo` (`sem_aparelho`, `sem_endpoint`: o Pro e o 8BitDo não têm alto-falante
+nosso). Vale de um a quatro controles, no cabo e no rádio.
 
 Cada `aparelhos[]` é `{nome, tipo, estado, bateria, forca, id?, ligado?, controles?}`: `nome` (até 60 letras) é o único obrigatório, e um
 texto solto vale `{nome}`; `tipo` é livre (até 30 letras); `estado` é `ligado` (o padrão), `procurando`,

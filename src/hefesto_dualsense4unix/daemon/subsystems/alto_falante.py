@@ -846,6 +846,7 @@ class AltoFalanteSubsystem:
         self._sem_porta: dict[str, str] = {}
         self._fontes_em_cache: tuple[dict[str, str], Any] = ({}, None)
         self._fonte_viva: dict[str, str] = {}
+        self._fonte_pedida: dict[str, str] = {}
         self._so_efeitos_vivos: dict[str, bool] = {}
         self._pc_inteiro_no_controle: frozenset[str] = frozenset()
         self._store: Any = None
@@ -973,6 +974,9 @@ class AltoFalanteSubsystem:
         """`mix` ou `sfx` para ESTE controle, lido do perfil ativo."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_PADRAO
 
+        pedida = self._fonte_pedida.get(_uniq_de_perfil(uniq))
+        if pedida:
+            return pedida
         viva = self._fonte_viva.get(_uniq_de_perfil(uniq))
         if viva:
             return viva
@@ -990,6 +994,25 @@ class AltoFalanteSubsystem:
             return False
         self._fonte_viva[_uniq_de_perfil(uniq)] = fonte
         logger.info("som_fonte_escolhida", uniq=uniq, fonte=fonte)
+        return True
+
+    def pedir_a_fonte(self, uniq: str, fonte: str | None) -> bool:
+        """A ``fonte`` que uma extensão pede para ESTE controle vale por cima da viva e da do
+        perfil; ``None`` solta o pedido e volta o que valia, sem tocar na viva."""
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+            FONTE_MIX,
+            FONTE_SFX,
+        )
+
+        chave = _uniq_de_perfil(uniq)
+        if not chave or (fonte is not None and fonte not in (FONTE_MIX, FONTE_SFX)):
+            return False
+        if fonte is None:
+            self._fonte_pedida.pop(chave, None)
+        else:
+            self._fonte_pedida[chave] = fonte
+        logger.info("som_fonte_pedida", uniq=uniq, fonte=fonte)
+        self._acordar_a_volta("fonte_pedida")
         return True
 
     def fonte_escolhida(self, uniq: str) -> str:

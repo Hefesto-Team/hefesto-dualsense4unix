@@ -1618,6 +1618,8 @@ class Porta:
                 return _resposta(req_id, self._escalar_a_vibracao(con.sessao, params))
             if metodo == "corpo.ligar":
                 return _resposta(req_id, self._ligar_o_corpo(con.sessao, params))
+            if metodo == "alto_falante.ligar":
+                return _resposta(req_id, self._ligar_o_alto_falante(con.sessao, params))
             if metodo in _DA_MEMORIA:
                 return _resposta(req_id, await self._varrer(con.sessao, metodo, params))
             if metodo in _DE_FORA:
@@ -2266,6 +2268,52 @@ class Porta:
                 "corpo": "cedeu", "motivo": motivo})
         if pedido.tipo is not None:
             self._anotar_a_escrita(sessao.mod_id, "vibracao", uniq)
+        return resposta
+
+    def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
+        """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume
+        (0 a 1) do alto-falante de um controle, até ``ate_ms``; renova-se pedindo de novo e o
+        vazio solta. Soltar, vencer o prazo e a saída da extensão devolvem o que era; o volume
+        que a tela mexeu no meio fica. Responde ``alto_falante``: ``valendo``, ou ``cedeu`` com o
+        ``motivo``; o Modo Nativo e o Steam Input recusam com ``CODE_O_JOGO_ESCREVE``."""
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
+            FONTES_DO_ALTO_FALANTE,
+            PedidoDoAltoFalante,
+            o_modo_cala_a_extensao,
+        )
+
+        if "escrever:alto_falante" not in sessao.permissoes:
+            raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão escrever:alto_falante")
+        uniq = _uniq_do_pedido(params, "alto_falante.ligar")
+        ate_ms, pedida, volume = params.get("ate_ms"), params.get("fonte"), params.get("volume")
+        if isinstance(ate_ms, bool) or not isinstance(ate_ms, int):
+            raise RecusaError(
+                CODE_INVALID_PARAMS, "alto_falante.ligar pede ate_ms em milissegundos")
+        if pedida is not None and pedida not in FONTES_DO_ALTO_FALANTE:
+            raise RecusaError(CODE_INVALID_PARAMS, "alto_falante.ligar pede a fonte jogo ou tudo")
+        if volume is not None and not (_numero(volume) and 0 <= volume <= 1):
+            raise RecusaError(CODE_INVALID_PARAMS, "alto_falante.ligar pede o volume de 0 a 1")
+        fonte = self._fonte()
+        if fonte is None:
+            raise RecusaError(CODE_NAO_ESCREVEU, "o tato vivo não subiu")
+        modo = fonte.modo_de(uniq)
+        if modo is None:
+            raise RecusaError(
+                CODE_NAO_ESCREVEU, "alto_falante.ligar: nenhum controle tem esse uniq")
+        if o_modo_cala_a_extensao(modo):
+            raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
+                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "som", "modo": modo})
+        pedido = PedidoDoAltoFalante(pedida, None if volume is None else float(volume))
+        try:
+            fonte.alto_falante.pedir(_origem(sessao), uniq, pedido, ate_ms)
+        except ValueError as exc:
+            raise RecusaError(CODE_INVALID_PARAMS, f"alto_falante.ligar: {exc}") from exc
+        resposta: dict[str, Any] = {"status": "ok"}
+        if pedida is not None or volume is not None:
+            self._anotar_a_escrita(sessao.mod_id, "som", uniq)
+            motivo = fonte.desfecho_do_alto_falante(uniq)
+            resposta.update({"alto_falante": "valendo"} if motivo is None else {
+                "alto_falante": "cedeu", "motivo": motivo})
         return resposta
 
     def _soltar_os_ajustes(self, mod_id: str) -> None:
