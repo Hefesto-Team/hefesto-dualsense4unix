@@ -211,7 +211,7 @@ Flags:
                         baterem com as do mockup.
   (DEFAULT) teclado na tela — o que o L3 do controle abre. Instalado em TODO
                         formato pelo scripts/install_osk.sh, que escolhe pelo
-                        AMBIENTE e pela SESSÃO: no GNOME e no KDE (Wayland) o
+                        AMBIENTE e pela SESSÃO: no GNOME e no KDE em Wayland o
                         teclado é o do próprio ambiente e nada se instala (o L3
                         liga e desliga o do shell ou o do KWin); nos demais, em
                         Wayland o `wvkbd` (binário wvkbd-mobintl,

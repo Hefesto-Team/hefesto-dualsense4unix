@@ -11,7 +11,7 @@ USO
   scripts/install_osk.sh --yes        # não pergunta nada (headless)
   scripts/install_osk.sh --dry-run    # decide e grava, sem instalar nada
 
-No GNOME e no KDE (Wayland) o teclado é o do próprio ambiente: nada se instala.
+No GNOME e no KDE em Wayland o teclado é o do próprio ambiente: nada se instala.
 AJUDA
 }
 
