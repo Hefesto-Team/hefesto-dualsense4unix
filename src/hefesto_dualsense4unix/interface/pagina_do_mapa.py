@@ -5678,6 +5678,7 @@ def _montar_as_edicoes() -> tuple[Edicao, ...]:
     *EDICOES_DO_CODEQL,
     *EDICOES_DO_PORTE,
     *EDICOES_DO_MAPA_SEM_LEITURA,
+    *EDICOES_DA_ABERTURA_SEM_EXEMPLO,
     *EDICOES_DA_LETRA_DA_CASA,
     *EDICOES_DO_PAINEL_DA_ENTRADA,
     *EDICOES_DO_NOME_DO_APARELHO,
@@ -6279,6 +6280,36 @@ EDICOES_DO_MAPA_SEM_LEITURA: tuple[Edicao, ...] = (
         depois=JS_SEM_LEITURA + "  pintar();\n})();\n",
         porque=(f"{_DA_SPRINT_SEM_LEITURA}: a irmã de `hefestoArranjo`, por onde o produto "
                 "diz que não há leitura, e por quê."),
+    ),
+)
+
+_DA_SPRINT_DA_ABERTURA = (
+    "29/11/2026, O-MAPA-DAS-PORTAS-NUNCA-MOSTRA-O-EXEMPLO-NO-LUGAR-DA-LEITURA-01")
+
+JS_DA_ABERTURA_SEM_EXEMPLO = """\
+  function esperaAEntrega() {
+    var canal = window.webkit && window.webkit.messageHandlers
+      && window.webkit.messageHandlers.hefesto;
+    return !!canal && document.documentElement.classList.contains("hef-esperando");
+  }
+
+  if (esperaAEntrega()) {
+    document.querySelector(".palco").hidden = true;
+    var deQuando = document.getElementById("de-quando");
+    if (deQuando) deQuando.textContent = "";
+  } else {
+    pintar();
+  }
+})();
+"""
+
+EDICOES_DA_ABERTURA_SEM_EXEMPLO: tuple[Edicao, ...] = (
+    Edicao(
+        antes="  pintar();\n})();\n",
+        depois=JS_DA_ABERTURA_SEM_EXEMPLO,
+        porque=(f"{_DA_SPRINT_DA_ABERTURA}: no produto a primeira pintura não desenha o "
+                "exemplo; a página espera a entrega da leitura (ou do porquê de não haver). "
+                "O mockup, fora do produto, abre no exemplo."),
     ),
 )
 
