@@ -2,28 +2,36 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "peso": {
-      "data": "2026-11-20",
+      "data": "2026-11-28",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 18202354,
+      "piso": 19190712,
       "por_item": {
-        "assets": 709557,
-        "docs": 3793154,
-        "mockup": 1004884,
-        "outros": 145620,
-        "raiz": 127783,
-        "scripts": 1188604,
-        "src": 3816279,
-        "tests": 7416470
+        "assets": 724720,
+        "docs": 3869474,
+        "mockup": 1059952,
+        "outros": 149265,
+        "raiz": 132648,
+        "scripts": 1258638,
+        "src": 3989891,
+        "tests": 8006121
       },
-      "razao": "piso de partida: o texto versionado inteiro, em tokens, medido em 20/11/2026",
+      "razao": "abertura da leva auditoria-1911 (conjunto peso-2811): o piso é o peso de b98fac0f4, o topo da integração, medido por scripts/o-peso.py; o orçamento é o de D-1911-O-TAMANHO-TEM-ORCAMENTO",
+      "subidas": [
+        {
+          "data": "2026-11-28",
+          "de": 18202354,
+          "para": 19190712,
+          "razao": "abertura da leva auditoria-1911 (conjunto peso-2811): o piso é o peso de b98fac0f4, o topo da integração, medido por scripts/o-peso.py; o orçamento é o de D-1911-O-TAMANHO-TEM-ORCAMENTO"
+        }
+      ],
       "unidade": "tokens",
-      "universo": 3970
+      "universo": 4198
     }
   },
   "orcamento": {
-    "id": "D-1911-O-TAMANHO-TEM-ORCAMENTO",
     "folga_pct": 2,
+    "id": "D-1911-O-TAMANHO-TEM-ORCAMENTO",
     "tokens_por_leva": 180000
   }
 }
