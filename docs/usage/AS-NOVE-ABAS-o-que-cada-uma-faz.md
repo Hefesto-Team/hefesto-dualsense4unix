@@ -251,8 +251,8 @@ Os lançadores de fábrica, o **Criar perfis** e as duas extensões que o instal
 traz ligadas, o Modo imersão e o Gerenciador de tema, são de uso diário e estáveis.
 O que ainda pode mudar é a porta das extensões de fora (hoje na versão 2 do
 [contrato](../protocol/porta-das-modificacoes.md)) e cada extensão que você
-instala; sai da Experimental o que tem régua no tempo e prova nos quatro
-controles, no cabo e no rádio.
+instala; sai da Experimental o que já foi medido ao longo do tempo e provado
+nos quatro controles, no cabo e no rádio.
 
 - **Extensões**: cada extensão instalada tem uma chave para ligar e desligar, o
   ⋮ (**Atualizar**, **Ver permissões**, **Remover**) e a janela de configurar,
