@@ -31,7 +31,8 @@ _PASTA = pathlib.Path(__file__).with_name("experimental")
 
 ROTULO_DA_TIRA = "Experimental"
 
-CSS = (_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS
+CSS_DA_VITRINE = ".quadro:has(#vitrine-lista:empty){display:none}"
+CSS = (_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
 SCRIPT = (_PASTA / "comportamento.js").read_text(encoding="utf-8") + cv.JS
 _ICONES: dict[str, str] = json.loads((_PASTA / "icones.json").read_text(encoding="utf-8"))
 
@@ -95,6 +96,7 @@ class Extensao(NamedTuple):
     exige_o_sim: bool = False
     recusa: tuple[str, str] = ("", "")
     barrada: str = ""
+    icone: str = ""
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -160,11 +162,32 @@ AVISO_DO_SIM_DO_DESENHO = ("Esta extensão muda a vibração, os gatilhos, a luz
 GESTO_DA_CONFIGURACAO_DO_LANCADOR = "abrir-a-configuracao-do-lancador"
 
 
+GLIFOS_DA_EXTENSAO = {
+    "pulso": '<path d="M2 12h3l2-6 4 12 4-12 2 6h5"/>',
+    "paleta": ('<circle cx="12" cy="12" r="9"/><circle cx="8" cy="10" r="1.2"/>'
+               '<circle cx="12" cy="7.5" r="1.2"/><circle cx="16" cy="10" r="1.2"/>'
+               '<path d="M12 21a3 3 0 0 1 0-6h3"/>'),
+    "controle": ('<rect x="2" y="7" width="20" height="11" rx="5"/>'
+                 '<path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/>'),
+    "portatil": ('<rect x="6" y="2" width="12" height="20" rx="2"/>'
+                 '<rect x="8.5" y="5" width="7" height="6"/><path d="M9 16h2M10 15v2M15 16h.01"/>'),
+}
+
+
 def _icone(chave: str, tamanho: int = 16) -> str:
     """O ícone da chave; extensão que o desenho não conhece ganha o genérico, nunca um erro."""
     return (f'<svg viewBox="0 0 24 24" width="{tamanho}" height="{tamanho}" fill="none" '
             f'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
             f'stroke-linejoin="round">{_ICONES.get(chave) or _ICONES["extensao"]}</svg>')  # (noqa-acento)
+
+
+def _glifo(nome: str, tamanho: int = 16) -> str:
+    """O glifo que o manifesto ou o catálogo escolheu; nome fora da lista, ou ``tomada``, é o
+    ícone genérico da extensão."""
+    return (f'<svg viewBox="0 0 24 24" width="{tamanho}" height="{tamanho}" fill="none" '
+            f'stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
+            f'stroke-linejoin="round" aria-hidden="true">'
+            f'{GLIFOS_DA_EXTENSAO.get(nome) or _ICONES["extensao"]}</svg>')  # (noqa-acento)
 
 
 def _engrenagem() -> str:
@@ -435,7 +458,7 @@ def extensao_html(ext: Extensao) -> str:
     menu = (f'\n            <div class="ext-menu ext-pop aberto" data-menu="{_a(ext.chave)}">{ext.menu}</div>'
             if ext.menu else "")
     return f'''          <div class="ext" data-modificacao="{_a(ext.chave)}">
-            <span class="ext-ico" style="color:var(--{ext.cor})">{_icone(ext.chave)}</span>
+            <span class="ext-ico" style="color:var(--{ext.cor})">{_glifo(ext.icone) if ext.icone else _icone(ext.chave)}</span>
             <div class="ext-quem" data-dica="{_a(ext.nome)}">
               <span class="ext-sub"><span class="ext-nome">{_e(ext.nome)}</span>{_selo_da_extensao(ext)}<span class="ext-ver">{_e(ext.versao)}</span>{_recusa_da_extensao(ext)}</span>
               {_o_que_a_extensao_faz(ext)}
@@ -459,6 +482,70 @@ def extensoes_html(exts: Sequence[Extensao] = EXTENSOES) -> str:
 def conta_das_extensoes(n: int) -> str:
     """O contador do topo do quadro."""
     return "Nenhuma instalada" if n == 0 else f"{n} instalada" + ("" if n == 1 else "s")
+
+
+class Vitrinado(NamedTuple):
+    """Uma extensão do catálogo, pronta para virar cartão na vitrine."""
+
+    chave: str
+    nome: str
+    versao: str
+    toca: str
+    icone: str = "tomada"
+    cor: str = "purple"
+    selo: str = "Oficial"
+
+
+GESTO_DA_VITRINE = "instalar-da-vitrine"
+DICA_DO_SELO_DA_VITRINE = "Assinada pela equipe do Hefesto"
+DICA_DA_VITRINE = "As extensões que existem, do catálogo assinado"
+DICA_DO_INSTALAR_DA_VITRINE = "Instala com um clique"
+ROTULO_DA_VITRINE = "Vitrine"
+CAMPO_DA_CONTA_DA_VITRINE = "vit-conta"
+ID_DA_LISTA_DA_VITRINE = "vitrine-lista"
+FRASE_DO_QUE_TOCA = "Toca:"
+
+VITRINE = (
+    Vitrinado("imersao", "Modo imersão", "0.5.6", "vibração, gatilhos e luz", "pulso", "pink"),
+    Vitrinado("gerenciador-de-tema", "Gerenciador de tema", "0.3.1", "as cores da janela",
+              "paleta", "purple"),
+    Vitrinado("dolphin", "Dolphin", "0.2.0", "a fila dos lançadores", "controle", "cyan"),
+    Vitrinado("mgba", "mGBA", "0.2.0", "a fila dos lançadores", "portatil", "green"),
+)
+
+
+def conta_da_vitrine(n: int) -> str:
+    """O contador do topo do quadro da vitrine."""
+    return f"{n} para instalar"
+
+
+def _selo_do_vitrinado(v: Vitrinado) -> str:
+    origem = next((k for k, x in SELO_DA_ORIGEM.items() if x == v.selo), "comunidade")
+    dica = f' data-dica="{DICA_DO_SELO_DA_VITRINE}"' if origem == "oficial" else ""
+    return f'<span class="lanc-selo {origem}"{dica}>{v.selo}</span>'
+
+
+def vitrinado_html(v: Vitrinado) -> str:
+    """O cartão de uma extensão da vitrine: glifo, foto, nome, selo, versão, o que toca e o
+    «Instalar». Tudo o que o catálogo diz sai escapado."""
+    foto = ("width:64px;height:36px;border-radius:6px;border:1px solid var(--border-sutil);"
+            "background:var(--app-bg);display:flex;align-items:center;justify-content:center;"
+            f"color:var(--{v.cor})")
+    return (f'<div class="ext" data-vitrine="{_a(v.chave)}" '
+            f'style="grid-template-columns:28px 64px minmax(0,1fr) 92px">'
+            f'<span class="ext-ico" style="color:var(--{v.cor})">{_glifo(v.icone)}</span>'
+            f'<span class="ext-foto" role="img" aria-label="Foto: {_a(v.nome)}" '
+            f'style="{foto}">{_glifo(v.icone, 20)}</span>'
+            f'<div class="ext-quem"><span class="ext-sub"><span class="ext-nome">{_e(v.nome)}</span>'
+            f'{_selo_do_vitrinado(v)}<span class="ext-ver">{_e(v.versao)}</span></span>'
+            f'<span class="ext-faz">{FRASE_DO_QUE_TOCA} {_e(v.toca)}</span></div>'
+            f'<button class="btn roxo" data-gesto="{GESTO_DA_VITRINE}" data-v="{_a(v.chave)}" '
+            f'data-dica="{DICA_DO_INSTALAR_DA_VITRINE}" style="height:30px">Instalar</button></div>')
+
+
+def vitrine_html(itens: Sequence[Vitrinado] = VITRINE) -> str:
+    """Os cartões da vitrine; sem nenhum, vazio, e o quadro some."""
+    return "".join(vitrinado_html(v) for v in itens)
 
 
 def fila_com_novo_html(filas: Sequence[Fila] = LANCADORES) -> str:
@@ -491,7 +578,7 @@ def instalar_html(endereco: str = "", recusa: str = "") -> str:
 
 
 def miolo() -> str:
-    """Os dois quadros da aba: Extensões e Lançadores."""
+    """Os três quadros da aba: Extensões, Vitrine e Lançadores."""
     return f'''
     <div class="quadro">
       <input class="abre" type="checkbox" id="cx7-1" checked>
@@ -504,6 +591,17 @@ def miolo() -> str:
 {extensoes_html()}
         </div>
         <div class="ext-instalar ext-instalar-pe" id="ext-instalar">{instalar_html()}</div>
+      </div>
+    </div>
+
+    <div class="quadro">
+      <input class="abre" type="checkbox" id="cx7-v" checked>
+      <div class="quadro-topo">
+        <label class="quadro-titulo" for="cx7-v" data-dica="{DICA_DA_VITRINE}">{ROTULO_DA_VITRINE}</label>
+        <span class="conta" data-campo="{CAMPO_DA_CONTA_DA_VITRINE}">{conta_da_vitrine(len(VITRINE))}</span>
+      </div>
+      <div class="quadro-corpo">
+        <div class="ext-lista" id="{ID_DA_LISTA_DA_VITRINE}">{vitrine_html()}</div>
       </div>
     </div>
 

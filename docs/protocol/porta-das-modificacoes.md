@@ -601,6 +601,14 @@ na linha de comando e na tela, e não com o campo que não conhece. Sem o `hefes
 validação dos campos). A recusa vale ao instalar, ao atualizar e ao ligar, e não toca nas outras extensões: o
 que corre nos quatro controles segue.
 
+## O ícone e a cor da extensão
+
+O manifesto pode escolher o glifo e a cor do cartão da extensão, numa lista fechada: `icone` é um de
+`pulso`, `paleta`, `controle`, `portatil` ou `tomada` (o genérico), e `cor` é um de `pink`, `purple`, `cyan`,
+`green`, `orange` ou `yellow`. Valor fora da lista recusa o manifesto; sem os campos, o cartão leva a tomada
+e o roxo. A vitrine das extensões (o catálogo assinado que o Hefesto confere antes de listar) usa os mesmos
+dois campos em cada entrada.
+
 ## O aviso do manifesto
 
 O campo `aviso` (até 400 letras, opcional) é o aviso de uso da extensão: a marca que não a endossa, o jogo
