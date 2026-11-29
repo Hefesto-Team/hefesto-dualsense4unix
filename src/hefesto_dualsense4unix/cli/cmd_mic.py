@@ -100,8 +100,8 @@ def mic_cmd(
 
     `bt` sobe a ponte do microfone por Bluetooth; `bt-status` diagnostica.
     `mute`/`unmute`/`release` mexem no mudo do FIRMWARE do controle
-    (MIC-USB-01, camada 3); `led-on`/`led-off`/`led-release` mexem no LED do
-    botão de mudo, que é OUTRO byte e não muta nada (MIC-DA-MESA-ELEICAO-01);
+    (camada 3); `led-on`/`led-off`/`led-release` mexem no LED do
+    botão de mudo, que é OUTRO byte e não muta nada;
     `promote`/`demote` na política de microfone padrão.
     `canal on|off` e `volume <0-100>` são o ato inteiro do microfone e o volume
     da captura (`valor` é o segundo argumento). `uniq` (MAC normalizado)
@@ -191,7 +191,7 @@ def _mic_canal_ou_volume(action: str, valor: str | None, uniq: str | None) -> in
 
 
 def _mic_led(aceso: bool | None, *, uniq: str | None = None) -> int:
-    """Manda `mic.led.set` ao daemon (MIC-DA-MESA-ELEICAO-01)."""
+    """Manda `mic.led.set` ao serviço: acende, apaga ou devolve o LED do botão de mudo."""
     from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar
 
     payload: dict[str, object] = {"aceso": aceso}
