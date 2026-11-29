@@ -3,8 +3,8 @@
 Nenhum id de sprint (como ``MIC-USB-01`` ou ``LIGHTBAR-MEDIR-O-0X08-01``) e nenhuma «mesa» no
 texto de ``--help``. O id que motivou a prova: MIC-DA-MESA-ELEICAO-01 (docstring de ``_mic_led``).
 
-MORDIDA: devolver ``(MIC-USB-01)`` ao texto do ``mic`` em ``cli/app.py`` reprova
-``test_a_ajuda_de_nenhum_comando_cita_id_de_sprint``.
+MORDIDA: devolver ``(MIC-USB-01)`` ao texto do ``mic`` em ``cli/app.py``, ou o ``0-100%%`` ao
+``--brightness`` do ``led``, reprova ``test_a_ajuda_de_nenhum_comando_cita_id_de_sprint``.
 """
 from __future__ import annotations
 
@@ -51,6 +51,7 @@ def test_a_ajuda_de_nenhum_comando_cita_id_de_sprint(caminho: list[str]) -> None
     texto = _ajuda(caminho)
     assert not _ID.findall(texto), _ID.findall(texto)
     assert not _MESA.findall(texto)
+    assert "%%" not in texto, "o click não formata a ajuda com %: o «%%» aparece dobrado"
 
 
 def test_a_ajuda_do_mic_chega_inteira() -> None:

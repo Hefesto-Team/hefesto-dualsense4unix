@@ -177,7 +177,7 @@ def led(
     color: str = typer.Option(..., help="Hex (#RRGGBB) ou CSV R,G,B."),
     brightness: int | None = typer.Option(
         None, "--brightness", min=0, max=100,
-        help="Luminosidade 0-100%% (depende do serviço em execução).",
+        help="Luminosidade, de 0 a 100%.",
     ),
 ) -> None:
     """Define a cor (e, opcionalmente, luminosidade) da lightbar."""
