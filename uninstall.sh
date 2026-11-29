@@ -1952,7 +1952,8 @@ for _diario_sessao in "${_diarios_da_sessao[@]}"; do
     fi
 done
 if [[ "${KEEP_CONFIG}" -eq 0 ]]; then
-    for _kw in "${ESTADO_DO_RADIO}/kernel.log" "${ESTADO_DO_RADIO}/kernel-watch.boot" \
+    _kernel_log="${ESTADO_DO_RADIO}/kernel.log"
+    for _kw in "${_kernel_log}" "${_kernel_log}.1" "${ESTADO_DO_RADIO}/kernel-watch.boot" \
         "${ESTADO_DO_RADIO}/servico.log" "${ESTADO_DO_RADIO}/servico.log.1" "${ESTADO_DO_RADIO}/servico.log.2"; do
         if [[ -f "${_kw}" ]]; then
             log "removendo ${_kw} (--purge-config)"
