@@ -44,7 +44,8 @@ def test_o_atualizador_diz_como_autorizar_a_quem_pulou_a_regra(
         f"--format=native\n--yes {flag}\n", encoding="utf-8")
     _o_ajudante_recusa(monkeypatch, tmp_path)
     frase = pa._pergunta_da_raiz("backport-reinstalavel", "bluez")
-    assert flag in frase and "para autorizar" in frase and "sem a regra" in frase, frase
+    assert flag in frase and "para autorizar" in frase and "até lá" in frase, frase
+    assert frase.count("sem a regra") == 0 and frase.count(flag) == 1, frase
     assert not frase.endswith("rode o install"), frase
 
 

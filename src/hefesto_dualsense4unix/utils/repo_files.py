@@ -139,8 +139,8 @@ def conselho_de_quem_recusou_o_sudo(de_sempre: str, o_que_fica_de_fora: str) -> 
     flag = flag_que_dispensou_a_regra_do_sudo()
     if not flag:
         return de_sempre
-    return (f"o install foi feito com {flag}, sem a regra do sudo: para autorizar, rode o "
-            f"install de novo sem {flag}; sem a regra, {o_que_fica_de_fora}")
+    return (f"o install foi feito com {flag}: para autorizar, rode-o de novo sem essa opção; "
+            f"até lá, {o_que_fica_de_fora}")
 
 
 FORMA_CLONE, FORMA_DEB, FORMA_FLATPAK, FORMA_APPIMAGE, FORMA_OUTRA = (
