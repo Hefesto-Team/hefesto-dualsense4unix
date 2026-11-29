@@ -2,8 +2,8 @@
 
 O motor lê as peças do registro (:mod:`pecas_do_atualizador`): versões e os passos baixar,
 instalar e aplicar; a peça em dia reinstala a de agora (:class:`Reinstalacao`). A fila roda num
-processo próprio (``--rodar``) e escreve o andamento que a janela lê a cada tique. A escolha, o
-prazo e a versão segurada moram no ``atualizador.json``; a versão de agora vai às anteriores.
+processo próprio (``--rodar``) e escreve o andamento que a janela lê a cada tique. A escolha (e o
+canal do Hefesto), o prazo e a segurada moram no ``atualizador.json``; a de agora vai às anteriores.
 
 Cada peça termina Atualizado (instalou, ou nada a fazer), Esperando (a Steam, o jogo, o voo: a
 fila segue e volta a essa peça quando passa) ou Falhou (o erro de verdade). O andamento de um
@@ -41,6 +41,10 @@ TRAVA = "atualizador.trava"
 PEDIDO_DE_PARAR = "atualizador.parar"
 PEDIDO_DE_TENTAR = "atualizador.tentar"
 PEDIDO_DE_FECHAR_A_STEAM = "atualizador.fechar-a-steam"
+CANAL_PUBLICADO = "publicado"
+CANAL_DEV = "dev"
+CANAIS = (CANAL_PUBLICADO, CANAL_DEV)
+CANAL_PADRAO = CANAL_PUBLICADO
 DIAS_PADRAO = 7
 DIAS_MINIMO = 1
 DIAS_MAXIMO = 90
@@ -267,7 +271,8 @@ def _girar_o_registro() -> None:
 @dataclass
 class Escolha:
     """O que quem usa escolheu: as peças marcadas, a «Atualização automática», o prazo e os dias
-    de quarentena da versão de fora antes de subir sozinha (zero: na hora)."""
+    de quarentena da versão de fora antes de subir sozinha (zero: na hora). ``canal``: o que o clone
+    do Hefesto recebe, a tag assinada mais nova (``publicado``, o padrão) ou a ponta do ``dev``."""
 
     sozinho: bool = False
     dias: int = DIAS_PADRAO
@@ -275,6 +280,7 @@ class Escolha:
     marcadas: dict[str, bool] = field(default_factory=dict)
     perguntada_em: float = 0.0
     seguradas: dict[str, str] = field(default_factory=dict)
+    canal: str = CANAL_PADRAO
 
     def marcada(self, peca: Peca) -> bool:
         return bool(self.marcadas.get(peca.id, peca.marcada_por_padrao)) and peca.volta == 1
@@ -296,6 +302,7 @@ def ler_a_escolha() -> Escolha:
         perguntada = 0.0
     marcadas = dado.get("marcadas")
     seguradas = dado.get("seguradas")
+    canal = dado.get("canal")
     return Escolha(
         sozinho=bool(dado.get("sozinho", False)),
         dias=max(DIAS_MINIMO, min(DIAS_MAXIMO, dias)),
@@ -305,6 +312,7 @@ def ler_a_escolha() -> Escolha:
         perguntada_em=perguntada,
         seguradas={str(k): str(v) for k, v in seguradas.items()} if isinstance(seguradas, dict)
         else {},
+        canal=canal if canal in CANAIS else CANAL_PADRAO,
     )
 
 
@@ -314,9 +322,12 @@ def gravar_a_escolha(escolha: Escolha) -> None:
 
 def mudar_a_escolha(*, sozinho: bool | None = None, dias: int | None = None,
                     peca: str | None = None, marcada: bool | None = None,
-                    perguntada_em: float | None = None) -> Escolha:
-    """Muda só o que veio, e grava. Os dias ficam entre 1 e 90."""
+                    perguntada_em: float | None = None, canal: str | None = None) -> Escolha:
+    """Muda só o que veio, e grava. Os dias ficam entre 1 e 90; o canal fora de ``CANAIS`` fica
+    como estava."""
     escolha = ler_a_escolha()
+    if canal in CANAIS:
+        escolha.canal = str(canal)
     if sozinho is not None:
         escolha.sozinho = bool(sozinho)
     if dias is not None:
@@ -1444,11 +1455,19 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(motivo, file=sys.stderr)
             return 1
         return 0
+    if args[:1] == ["--canal"] and len(args) <= 2:
+        if len(args) == 2:
+            if args[1] not in CANAIS:
+                print(f"canal: {' ou '.join(CANAIS)}", file=sys.stderr)
+                return 2
+            mudar_a_escolha(canal=args[1])
+        print(ler_a_escolha().canal)
+        return 0
     if args[:1] == ["--parar"]:
         pedir_para_parar()
         return 0
-    print("uso: --conferir [--sem-rede] | --rodar <peça>... | --voltar <peça> | --parar",
-          file=sys.stderr)
+    print("uso: --conferir [--sem-rede] | --rodar <peça>... | --voltar <peça> | "
+          "--canal [publicado|dev] | --parar", file=sys.stderr)
     return 2
 
 

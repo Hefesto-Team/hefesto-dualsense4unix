@@ -1,13 +1,12 @@
-"""A versão mais recente do ``dev``: baixa ao abrir a janela e entra quando a janela fecha.
+"""A versão mais recente do canal escolhido: baixa ao abrir a janela e entra quando a janela fecha.
 
-Só numa instalação pelo código, em ``dev``, com a árvore limpa, sem trabalho em voo e sem jogo
-aberto; qualquer outra coisa para em silêncio, com uma linha no diário. A rede fica num fio que a
-janela não espera, e o avanço, só rápido e só com cada commit da faixa assinado por chave da lista
-que vale nele (a do ``HEAD`` de agora, trocada só por commit aceito), fica para o fecho, só com a
-«Atualização automática» ligada (desligada, a versão baixada espera o «Atualizar tudo») e com a
-cópia datada da configuração antes de mudar perfis ou extensões. A faixa que pede install o solta
-fora do cgroup da janela (``--install``): ele espera o jogo fechar de vez, roda uma vez só e nunca
-guarda senha; a falha fica em ``install-pendente``.
+O canal ``publicado`` (o padrão) segue a tag assinada mais nova; o ``dev``, a ponta do ramo. O clone
+fica em ``dev``, com a árvore limpa, sem trabalho em voo e sem jogo aberto; senão para em silêncio.
+A rede fica num fio que a janela não espera; o avanço, só rápido e com cada commit da faixa assinado
+por chave da lista do ``HEAD``, fica para o fecho, com a «Atualização automática» ligada (desligada,
+espera o «Atualizar tudo») e com a cópia datada da configuração. A faixa que pede install o solta
+fora do cgroup da janela (``--install``): espera o jogo fechar, roda uma vez e nunca guarda senha.
+O que o avanço deixou para trás fica em ``versao-anterior.json``, para o «Voltar» do Hefesto.
 """
 from __future__ import annotations
 
@@ -29,6 +28,12 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from hefesto_dualsense4unix.app.actions.atualizador import (
+    CANAL_DEV,
+    CANAL_PUBLICADO,
+    ordem,
+)
 
 RAMO = "dev"
 MARCA_DE_VOO = "hefesto-em-voo"
@@ -70,10 +75,16 @@ PEDEM_INSTALL = (
 )
 PASTAS_DO_INSTALL = ("assets/", "locale/", "packaging/", "scripts/")
 ARQUIVO_DA_BAIXA = "versao-baixada.json"
+ARQUIVO_DA_ANTERIOR = "versao-anterior.json"
+REFS_DAS_PUBLICADAS = "refs/hefesto/publicadas"
+TAG_PUBLICADA = re.compile(r"^v\d+(?:\.\d+)*$")
+INICIO_DA_ASSINATURA_DA_TAG = "-----BEGIN SSH SIGNATURE-----"
+OUTRA_ASSINATURA_DA_TAG = "-----BEGIN PGP SIGNATURE-----"
+PECA_DO_HEFESTO = "hefesto"
 (AVANCA, ATUAL, ESPERA, FORA_DO_RAMO, ARVORE_MUDADA, SEM_REMOTO, SEM_REDE, DIVERGIU,
- SEM_A_ASSINATURA) = (
+ SEM_A_ASSINATURA, SEM_PUBLICADA) = (
     "avança", "atual", "espera", "fora-do-ramo", "árvore-mudada", "sem-remoto", "sem-rede",
-    "divergiu", "sem-assinatura")
+    "divergiu", "sem-assinatura", "sem-publicada")
 VEREDITO_DO_MOTIVO = {f"fora de {RAMO}": FORA_DO_RAMO, "árvore com mudança": ARVORE_MUDADA}
 FRASES_DA_BAIXA = {
     FORA_DO_RAMO: f"O clone não está no ramo {RAMO}: volte para ele para a versão nova entrar",
@@ -327,9 +338,133 @@ def frase_da_baixa(baixa: dict[str, Any]) -> str:
     return FRASES_DA_BAIXA.get(str(veredito), "")
 
 
-def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto) -> str | None:
-    """Traz o ``dev`` do remoto sem tocar na árvore. Devolve o commit, se ele é outro; o que
-    conferiu fica em ``versao-baixada.json``."""
+def versao_do_pyproject(texto: str) -> str:
+    achado = re.search(r'^version\s*=\s*"([^"]+)"', texto, re.MULTILINE)
+    return achado.group(1) if achado else ""
+
+
+def a_versao_de(raiz: Path, commit: str, base: str) -> str:
+    """A versão do ``pyproject.toml`` em ``commit``; igual à ``base`` (ou ausente), é a base com o
+    commit: duas pontas da mesma versão não se confundem."""
+    nova = versao_do_pyproject(_git(raiz, "show", f"{commit}:pyproject.toml") or "")
+    return nova if nova and nova != base else f"{base}+{commit[:7]}"
+
+
+def _a_segurada() -> str:
+    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha
+
+    return ler_a_escolha().seguradas.get(PECA_DO_HEFESTO, "")
+
+
+def o_canal() -> str:
+    """O canal que quem usa escolheu; sem escolha, o das versões publicadas."""
+    from hefesto_dualsense4unix.app.actions.atualizador import ler_a_escolha
+
+    return ler_a_escolha().canal
+
+
+def _tags_publicadas(raiz: Path) -> list[str]:
+    """Os nomes de versão que o último ``fetch`` trouxe, a mais nova primeiro, por partes."""
+    saida = _git(raiz, "for-each-ref", "--format=%(refname:strip=3)", REFS_DAS_PUBLICADAS) or ""
+    return sorted((n for n in saida.splitlines() if TAG_PUBLICADA.match(n)),
+                  key=ordem, reverse=True)
+
+
+def _tag_assinada_pela_lista(raiz: Path, nome: str, commit: str, lista: str) -> bool:
+    """A tag anotada, de uma assinatura SSH só, que diz o próprio nome e aponta o ``commit`` direto,
+    assinada por uma chave da ``lista``: a tag velha que volta com nome de nova não vale."""
+    ref = f"{REFS_DAS_PUBLICADAS}/{nome}"
+    texto = _git(raiz, "cat-file", "tag", ref)
+    if texto is None:
+        return False
+    cabecalho, _, mensagem = texto.partition("\n\n")
+    linhas = cabecalho.splitlines()
+    if linhas[:3] != [f"object {commit}", "type commit", f"tag {nome}"]:
+        return False
+    if mensagem.count(INICIO_DA_ASSINATURA_DA_TAG) != 1 or OUTRA_ASSINATURA_DA_TAG in mensagem:
+        return False
+    descritor, caminho = tempfile.mkstemp(prefix="hefesto-quem-assina-")
+    try:
+        with os.fdopen(descritor, "w", encoding="utf-8") as arquivo:
+            arquivo.write(f"{lista}\n")
+        return _git(
+            raiz, "-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={caminho}",
+            "-c", "gpg.minTrustLevel=fully", "verify-tag", ref) is not None
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(caminho)
+
+
+def _a_publicada_se_aceita(raiz: Path, nome: str, commit: str) -> bool:
+    """A faixa do ``HEAD`` até o commit da tag anda pela linhagem assinada, e a tag é assinada por
+    uma chave da lista do commit que a tag aponta (aceita pela faixa)."""
+    lista = _a_lista(raiz, commit)
+    return bool(lista and not sem_a_assinatura_da_casa(raiz, commit)
+                and _tag_assinada_pela_lista(raiz, nome, commit, lista))
+
+
+def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> str | None:
+    """A tag assinada mais nova que o ``HEAD`` alcança por avanço. O ``HEAD`` que já a tem ou a
+    passou fica como está; a tag sem a assinatura da casa não esconde a assinada mais velha; a
+    versão que quem usa mandou segurar não volta até sair outra."""
+    origem = f"{remoto} (versões publicadas)"
+    espelho = f"+refs/tags/v*:{REFS_DAS_PUBLICADAS}/v*"
+    if _git(raiz, "fetch", "--quiet", "--no-tags", "--prune", remoto, espelho) is None:
+        _dizer("fica como está (o remoto não respondeu)")
+        _registrar_a_baixa(topo, SEM_REDE, origem=origem, canal=CANAL_PUBLICADO,
+                           motivo="o remoto não respondeu")
+        return None
+    nomes = _tags_publicadas(raiz)
+    if not nomes:
+        _dizer("fica como está (o remoto não tem versão publicada)")
+        _registrar_a_baixa(topo, SEM_PUBLICADA, origem=origem, canal=CANAL_PUBLICADO,
+                           motivo="o remoto não tem versão publicada")
+        return None
+    instalada = versao_do_pyproject(_git(raiz, "show", f"{topo}:pyproject.toml") or "")
+    recusada = divergiu = ""
+    for nome in nomes:
+        commit = _git(raiz, "rev-parse", "--verify", f"{REFS_DAS_PUBLICADAS}/{nome}^{{commit}}")
+        if commit is None:
+            continue
+        if commit == topo or _e_avanco(raiz, commit, topo):
+            if recusada:
+                break
+            _esquecer_a_recusa()
+            _dizer("já é a mais recente")
+            _registrar_a_baixa(topo, ATUAL, commit=commit, origem=origem, canal=CANAL_PUBLICADO,
+                               tag=nome)
+            return None
+        if not _e_avanco(raiz, topo, commit):
+            divergiu = divergiu or commit
+            continue
+        if segurada and segurada in (nome.removeprefix("v"), a_versao_de(raiz, commit, instalada)):
+            _dizer(f"{nome} está segurada: fica como está")
+            _registrar_a_baixa(topo, ATUAL, commit=commit, origem=origem, canal=CANAL_PUBLICADO,
+                               tag=nome, segurada=True)
+            return None
+        if not _a_publicada_se_aceita(raiz, nome, commit):
+            recusada = recusada or commit
+            continue
+        _dizer(f"{nome} ({commit[:CURTO]}) baixada: entra quando a janela fechar")
+        _registrar_a_baixa(topo, AVANCA, commit=commit, origem=f"{remoto}/{nome}",
+                           canal=CANAL_PUBLICADO, tag=nome)
+        return commit
+    if recusada:
+        _recusar_sem_assinatura(recusada)
+        _registrar_a_baixa(topo, SEM_A_ASSINATURA, commit=recusada, origem=origem,
+                           canal=CANAL_PUBLICADO)
+        return None
+    _dizer(FORA_DO_AVANCO)
+    _registrar_a_baixa(topo, DIVERGIU, commit=divergiu, origem=origem, canal=CANAL_PUBLICADO,
+                       oferta=False)
+    return None
+
+
+def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto,
+           canal: str = CANAL_DEV, segurada: str | None = None) -> str | None:
+    """Traz do remoto, sem tocar na árvore, o ``dev`` (canal ``dev``) ou a tag assinada mais nova
+    (qualquer outro canal). Devolve o commit, se ele é outro; o que conferiu fica em
+    ``versao-baixada.json``. Quem chama passa o canal de ``o_canal()``."""
     topo = _git(raiz, "rev-parse", "HEAD") or ""
     motivo = por_que_nao(raiz, jogo_aberto)
     if motivo:
@@ -341,6 +476,9 @@ def baixar(raiz: Path, *, jogo_aberto: Callable[[], bool] = _jogo_aberto) -> str
         _dizer("fica como está (sem o remoto do produto)")
         _registrar_a_baixa(topo, SEM_REMOTO)
         return None
+    if canal != CANAL_DEV:
+        return _baixar_a_publicada(
+            raiz, remoto, topo, _a_segurada() if segurada is None else segurada)
     origem = f"{remoto}/{RAMO}"
     if _git(raiz, "fetch", "--quiet", "--no-tags", remoto, RAMO) is None:
         _dizer("fica como está (o remoto não respondeu)")
@@ -708,6 +846,7 @@ def aplicar(
         _dizer("o avanço não coube: fica como está")
         return False
     _esquecer_a_recusa()
+    _guardar_a_anterior(raiz, antes, alvo)
     pede = o_que_a_faixa_pede(caminhos.splitlines())
     if pede == "install":
         _anotar_o_install(antes, alvo)
@@ -719,6 +858,93 @@ def aplicar(
     else:
         _dizer(f"{alvo[:CURTO]} entrou")
     return True
+
+
+def _arquivo_da_anterior() -> Path:
+    from hefesto_dualsense4unix.utils.xdg_paths import state_dir
+
+    return state_dir(ensure=True) / ARQUIVO_DA_ANTERIOR
+
+
+def _guardar_a_anterior(raiz: Path, antes: str, alvo: str) -> None:
+    """O commit de onde o avanço saiu, com as versões dos dois lados, para o «Voltar»: o avanço
+    seguinte o troca, e quem o voltou o apaga."""
+    if antes == alvo:
+        return
+    de = versao_do_pyproject(_git(raiz, "show", f"{antes}:pyproject.toml") or "")
+    with contextlib.suppress(OSError):
+        arquivo = _arquivo_da_anterior()
+        temporaria = arquivo.with_name(f".{arquivo.name}.{os.getpid()}")
+        temporaria.write_text(json.dumps({
+            "antes": antes, "alvo": alvo, "de": de or antes[:CURTO],
+            "para": a_versao_de(raiz, alvo, de), "em": time.time()}), encoding="utf-8")
+        temporaria.replace(arquivo)
+
+
+def ler_a_anterior() -> dict[str, Any]:
+    with contextlib.suppress(OSError, ValueError):
+        dado = json.loads(_arquivo_da_anterior().read_text(encoding="utf-8"))
+        if isinstance(dado, dict):
+            return dado
+    return {}
+
+
+def _esquecer_a_anterior() -> None:
+    with contextlib.suppress(OSError):
+        _arquivo_da_anterior().unlink(missing_ok=True)
+
+
+def a_anterior_que_volta(raiz: Path) -> dict[str, Any] | None:
+    """O registro da anterior, se o clone ainda está no commit que o avanço trouxe e o de antes é
+    história dele; senão ``None``."""
+    registro = ler_a_anterior()
+    antes, alvo = str(registro.get("antes") or ""), str(registro.get("alvo") or "")
+    if not antes or not alvo or _git(raiz, "rev-parse", "HEAD") != alvo:
+        return None
+    return registro if _e_avanco(raiz, antes, alvo) else None
+
+
+def voltar_a(
+    raiz: Path,
+    *,
+    jogo_aberto: Callable[[], bool] = _jogo_aberto,
+    disparar: Callable[[Sequence[str]], Any] = _disparar_a_troca,
+    instalar: Callable[[Path], Any] = soltar_o_install,
+) -> str:
+    """Devolve o clone ao commit de antes do último avanço, sem perder trabalho: a árvore tem de
+    estar limpa, a cópia datada da configuração vem antes quando a faixa mexe em perfis ou
+    extensões, e ``reset --keep`` recusa o que sobrescreveria. Diz o que a faixa pede (``install``,
+    ``serviço`` ou vazio); levanta ``ValueError`` com o porquê se não voltou."""
+    from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
+
+    motivo = por_que_nao(raiz, jogo_aberto) or (INSTALL_EM_CURSO if _install_em_curso() else "")
+    if motivo:
+        raise ValueError(motivo)
+    registro = a_anterior_que_volta(raiz)
+    if registro is None:
+        raise ValueError("sem versão anterior")
+    antes, alvo = str(registro["antes"]), str(registro["alvo"])
+    caminhos = _git(raiz, "diff", "--name-only", "--no-renames", antes, alvo)
+    if caminhos is None:
+        raise ValueError("o git não respondeu")
+    if any(n.startswith(PEDEM_COPIA) for n in caminhos.splitlines()):
+        try:
+            copia = guardar_a_configuracao(alvo)
+        except OSError as erro:
+            raise ValueError(f"a cópia da configuração não coube: {erro}") from erro
+        if copia is not None:
+            _guardada_no_registro(copia)
+    if _git(raiz, "reset", "--quiet", "--keep", antes, com_teto=False) is None:
+        raise ValueError("a volta não coube: fica como está")
+    _esquecer_a_anterior()
+    pede = o_que_a_faixa_pede(caminhos.splitlines())
+    if pede == "install":
+        _anotar_o_install(alvo, antes)
+        instalar(raiz)
+    elif pede == "serviço" and not marca_do_parar().exists():
+        disparar(("daemon",))
+    _dizer(f"voltou a {antes[:CURTO]}")
+    return pede
 
 
 def _atualizacao_automatica() -> bool:
@@ -742,7 +968,7 @@ def baixar_ao_abrir(raiz: Path) -> threading.Thread | None:
 
     def _baixar() -> None:
         try:
-            alvo = baixar(raiz)
+            alvo = baixar(raiz, canal=o_canal())
         except Exception as erro:
             _dizer(f"fica como está ({erro})")
             return

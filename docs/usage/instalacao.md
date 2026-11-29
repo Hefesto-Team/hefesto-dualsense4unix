@@ -24,14 +24,18 @@ As versões conferidas de cada peça estão em [versoes-validadas.md](versoes-va
 
 ## Do código-fonte
 
-A versão corrente é a alfa **0.9.5.4**. Instale pelo ramo padrão, que é o que
-as fotos e as páginas descrevem:
+A versão corrente é a alfa **0.9.5.4**. Instale pela versão publicada mais nova,
+que é a que as fotos e as páginas descrevem:
 
 ```bash
 git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git
 cd hefesto-dualsense4unix
+git checkout -B dev "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
 ./install.sh
 ```
+
+Sem o `git checkout`, o clone nasce na ponta do `dev`, com as novidades do dia
+ainda sem publicação.
 
 Sem opções, o instalador pergunta o formato (Enter escolhe o nativo), pede a
 senha de administrador uma vez e pergunta antes de cada passo opcional. Enter
@@ -145,15 +149,22 @@ Quatro ajustes entram por padrão:
 ## Atualizar
 
 Instalado pelo código (clone no ramo `dev`, árvore limpa, sem jogo aberto), o
-Hefesto baixa a versão nova do `dev` quando a janela abre, e só a aceita se
-cada commit novo vier assinado por uma chave da lista do projeto
+Hefesto baixa a versão publicada mais nova quando a janela abre (a tag assinada
+do projeto; a que ainda não tem a assinatura fica de fora, e a assinada mais
+velha vale), e só a aceita se cada commit novo vier assinado por uma chave da
+lista do projeto
 (`assets/assinaturas/quem-assina`; a troca de chave está em
 [a-troca-da-chave-que-assina.md](a-troca-da-chave-que-assina.md)). Com a **Atualização automática** ligada na
 aba Sistema, a versão baixada entra ao fechar a janela, e o `install.sh` roda
 fora da janela quando a mudança pede. Desligada, que é o padrão, nada entra
 sozinho: a versão nova aparece na linha do Hefesto em **Atualizações** e espera o
 clique em **Atualizar tudo**. Para desligar, tire a marca de **Atualização
-automática**. Os pacotes `.deb`, Flatpak e AppImage não sobem sozinhos: a linha
+automática**. O canal padrão é o das versões publicadas; para receber as
+novidades antes da publicação, rode no clone
+`.venv/bin/python -m hefesto_dualsense4unix.app.actions.atualizador --canal dev`
+(`--canal publicado` volta). No canal das versões publicadas, a linha do Hefesto
+em **Atualizações** volta à versão de antes, com a cópia da configuração; no do
+`dev`, o próximo avanço a desfaria, e o voltar não se oferece. Os pacotes `.deb`, Flatpak e AppImage não sobem sozinhos: a linha
 do Hefesto mostra a versão nova e como instalá-la.
 
 ## Pacotes
