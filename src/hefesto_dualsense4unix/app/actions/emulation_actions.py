@@ -7,22 +7,12 @@ from pathlib import Path
 from typing import ClassVar
 
 from hefesto_dualsense4unix.app.actions.base import WidgetAccessMixin
-from hefesto_dualsense4unix.integrations.uinput_gamepad import (
-    DUALSENSE_EDGE_NAME,
-    XBOX360_NAME,
-)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 
-_VPAD_UNIQ_PREFIX = "02:fe:"
-
 _VPAD_MARCA_NO_NOME = "(Hefesto P"
-
-_UINPUT_SUBTREE = "/devices/virtual/input/"
-
-_VPAD_NOMES_EM_UINPUT = (XBOX360_NAME, DUALSENSE_EDGE_NAME)
 
 
 _RESULTADO_RE = re.compile(r"^\[steam-input\] resultado=(\S+)\s*$", re.MULTILINE)

@@ -1,7 +1,7 @@
 """As sobras da janela antiga saem de app/actions (AS-SOBRAS-DA-JANELA-ANTIGA-...-01).
 
-Nove funções sem leitor, três atributos e a unit digitada à mão saíram; a unit vem do dono
-(``identidade.atual().unit_daemon``).
+Nove funções sem leitor, três atributos, as constantes lidas só por essas funções e a unit
+digitada à mão saíram; a unit vem do dono (``identidade.atual().unit_daemon``).
 
 MORDIDAS: devolver qualquer um dos nomes à classe ou ao arquivo reprova a lista; devolver a
 unit como literal em ``troca_no_fim_do_jogo`` reprova a leitura do dono.
@@ -32,6 +32,9 @@ SAIRAM = (
     ("emulation_actions", "EmulationActionsMixin", "_toast_emulation"),
     ("emulation_actions", "EmulationActionsMixin", "_toast_camadas"),
     ("emulation_actions", None, "_e_vpad_do_hefesto"),
+    ("emulation_actions", None, "_VPAD_UNIQ_PREFIX"),
+    ("emulation_actions", None, "_UINPUT_SUBTREE"),
+    ("emulation_actions", None, "_VPAD_NOMES_EM_UINPUT"),
     ("home_actions", None, "_mode_label"),
 )
 
