@@ -264,21 +264,22 @@ def test_watchdog_desativa_plugin_apos_3_ticks_lentos() -> None:
     assert PluginLento.chamadas == PluginLento.chamadas_antes
 
 
-def test_watchdog_reset_apos_tick_rapido() -> None:
-    """Contador de ticks lentos zera quando o hook executa dentro do limite."""
+def test_watchdog_tick_rapido_nao_apaga_os_lentos_da_janela() -> None:
+    """Tique rápido não zera a conta: os lentos ficam na janela de 20 chamadas."""
 
-    contagem = {"rapidos": 0}
+    ritmo = iter([True, True, False])
 
     class PluginHibrid(Plugin):
         name = "hibrid"
 
         def on_tick(self, state: Any) -> None:
-            contagem["rapidos"] += 1
+            if next(ritmo):
+                time.sleep(0.02)
 
     entry = _PluginEntry(PluginHibrid())
-    entry._slow_ticks = 2
-    entry.call_on_tick(_mk_state())
-    assert entry._slow_ticks == 0
+    for _ in range(3):
+        entry.call_on_tick(_mk_state())
+    assert entry._slow_ticks == 2
     assert entry.disabled is False
 
 

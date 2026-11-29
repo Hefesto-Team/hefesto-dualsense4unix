@@ -31,7 +31,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz as que o instalador traz, e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
 | `mod novo/validar/diario` | o kit de quem faz extensão: `novo <id>` cria a pasta de uma extensão que já abre, `validar [pasta]` confere a pasta como o instalador a confere, e `diario <id>` mostra o que a extensão registrou ([o guia](sua-primeira-extensao.md)) |
 | `mod de-fabrica --de-novo <id>` | traz de novo a extensão de fábrica que foi removida; o boot não a traz sozinho |
-| `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço) |
+| `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço); rodam dentro do serviço, leem só o primeiro controle e são desligados se atrasam 3 vezes em 20 chamadas; o que se instala de fora é extensão (`mod`) |
 | `metrics ligar/desligar` | as métricas Prometheus (desligadas por padrão, valem na próxima subida do serviço) |
 | `tui` / `tray` | a interface de terminal / o ícone da bandeja |
 

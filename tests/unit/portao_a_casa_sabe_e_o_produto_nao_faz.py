@@ -397,7 +397,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_PLUGINS_DIR": (
         "Onde procurar plugins (`env_dir` em "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/plugins.py:112`). "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/plugins.py:118`). "
         "Aponta o "
         "carregador a um diretório de mentira no teste; em produção o diretório "
         "é o do XDG. O INTERRUPTOR dos plugins é `..._PLUGINS_ENABLED`, que é "
