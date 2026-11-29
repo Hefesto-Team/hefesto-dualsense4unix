@@ -67,7 +67,7 @@ class TestOCaminhoEstaEscrito:
         self, mapa: dict[str, dict[str, str]]
     ) -> None:
         linha = mapa["plataforma.probe@sn30"]
-        assert linha["radio_aciona"].strip() == ""
+        assert linha["radio_aciona"].strip() in {"", "desconhecido"}
         assert linha["radio_aceita"].strip() == ""
         assert "8BITDO-NO-RÁDIO-01" in linha["radio_ressalva"]
 

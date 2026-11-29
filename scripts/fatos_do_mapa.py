@@ -307,7 +307,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -315,7 +315,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -820,7 +820,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'desconhecido',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': '',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1094,7 +1094,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': '',
-            'aciona': '',
+            'aciona': 'desconhecido',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1124,7 +1124,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'desconhecido',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': '',
             'de_onde_sei': 'afirmado-no-doc',
@@ -1132,7 +1132,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'parcial',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': '',
             'de_onde_sei': 'incerto',
@@ -1481,6 +1481,63 @@ FATOS: Final[dict[str, dict[str, object]]] = {
             'por_que_nao_aciona': 'nao-medido',
         },
     },
+    'entrada.acao_de_tecla@dualsense': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.acao_de_tecla@pro': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.acao_de_tecla@sn30': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'desconhecido',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
     'entrada.botoes@dualsense': {
         'existe': 'tem',
         'cabo': {
@@ -1561,7 +1618,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': '',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': '',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1569,7 +1626,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': '',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': '',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1690,6 +1747,63 @@ FATOS: Final[dict[str, dict[str, object]]] = {
             'por_que_nao_aciona': '',
         },
     },
+    'entrada.sequencia@dualsense': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.sequencia@pro': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.sequencia@sn30': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'desconhecido',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
     'entrada.stick.calibracao@dualsense': {
         'existe': 'tem',
         'cabo': {
@@ -1770,7 +1884,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1778,7 +1892,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -1802,6 +1916,63 @@ FATOS: Final[dict[str, dict[str, object]]] = {
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
             'por_que_nao_aciona': 'decisao-tomada',
+        },
+    },
+    'entrada.troca@dualsense': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'sim',
+            'ate_onde_foi': 'MONTOU',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.troca@pro': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
+    'entrada.troca@sn30': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'desconhecido',
+            'ate_onde_foi': '',
+            'canal': 'evdev',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
         },
     },
     'gatilho.adaptativo@dualsense': {
@@ -2473,7 +2644,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'parcial',
         'cabo': {
             'aceita': '',
-            'aciona': '',
+            'aciona': 'desconhecido',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -2481,7 +2652,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': '',
-            'aciona': '',
+            'aciona': 'desconhecido',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -2910,7 +3081,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'sysfs',
             'de_onde_sei': 'inferido-do-codigo',
@@ -2918,7 +3089,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'sysfs',
             'de_onde_sei': 'inferido-do-codigo',
@@ -2948,7 +3119,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'sysfs',
             'de_onde_sei': 'inferido-do-codigo',
@@ -2956,7 +3127,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'sysfs',
             'de_onde_sei': 'inferido-do-codigo',
@@ -3537,7 +3708,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'uhid',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4050,7 +4221,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4058,7 +4229,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4362,7 +4533,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4620,7 +4791,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4628,7 +4799,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4639,7 +4810,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4647,7 +4818,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4791,7 +4962,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -4799,7 +4970,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5502,7 +5673,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'parcial',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'afirmado-no-doc',
@@ -5559,7 +5730,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': '',
-            'aciona': '',
+            'aciona': 'desconhecido',
             'ate_onde_foi': '',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5646,7 +5817,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5654,7 +5825,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5684,7 +5855,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5692,7 +5863,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'outro',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5874,7 +6045,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5882,7 +6053,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'hidraw',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5931,7 +6102,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'sysfs',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5988,7 +6159,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -5996,7 +6167,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': '',
             'canal': 'evdev',
             'de_onde_sei': 'inferido-do-codigo',
@@ -6064,7 +6235,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'uhid',
             'de_onde_sei': 'inferido-do-codigo',
@@ -6072,7 +6243,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'uhid',
             'de_onde_sei': 'inferido-do-codigo',
@@ -6083,7 +6254,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         'existe': 'tem',
         'cabo': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'uhid',
             'de_onde_sei': 'inferido-do-codigo',
@@ -6091,7 +6262,7 @@ FATOS: Final[dict[str, dict[str, object]]] = {
         },
         'radio': {
             'aceita': 'sim',
-            'aciona': 'sim',
+            'aciona': 'parcial',
             'ate_onde_foi': 'MONTOU',
             'canal': 'uhid',
             'de_onde_sei': 'inferido-do-codigo',
