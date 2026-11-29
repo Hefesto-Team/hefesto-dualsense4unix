@@ -310,9 +310,11 @@ class _Runner:
     """O runner de mentira da montagem: registra o que subiu e deixa os arquivos da peça real."""
 
     def __init__(self, *, eco: bytes, output: str = "", sink: str = "hefesto-haptica\t4ch",
-                 tom: str = "27", gamepad_rc: int = 0) -> None:
+                 tom: str = "27", gamepad_rc: int = 0, daemon_de_pe: bool = True,
+                 plastico: str = "") -> None:
         self.eco, self.output, self.sink = eco, output, sink
         self.tom, self.gamepad_rc = tom, gamepad_rc
+        self.daemon_de_pe, self.plastico = daemon_de_pe, plastico
         self.lancados: list[list[str]] = []
         self.terminados: list[str] = []
         self.rodados: list[tuple[str, ...]] = []
@@ -320,6 +322,10 @@ class _Runner:
     def rodar(self, argv: Any) -> int:
         argv = tuple(argv)
         self.rodados.append(argv)
+        if argv[1:2] == ("status",):
+            return 0
+        if argv[1:2] == ("gamepad",) and not self.daemon_de_pe:
+            return 3
         if argv[1:3] == ("gamepad", "on"):
             return self.gamepad_rc
         return 0
@@ -337,7 +343,11 @@ class _Runner:
         argv = list(argv)
         self.lancados.append(argv)
         if "--saida" in argv:
-            Path(argv[argv.index("--saida") + 1]).write_text("registrou=sim\n", encoding="utf-8")
+            subiu = ("abriu_uhid=sim\nregistrou=sim\n" if "radio" in argv else
+                     "abriu_hidg=sim\nfeature_0x05=entregue\nfeature_0x09=entregue\n"
+                     "feature_0x20=entregue\n")
+            Path(argv[argv.index("--saida") + 1]).write_text(
+                self.plastico or subiu, encoding="utf-8")
         if "--gravar-output" in argv and self.output:
             Path(argv[argv.index("--gravar-output") + 1]).write_text(self.output, encoding="utf-8")
         if argv[0] == "parec" and saida is not None:
@@ -512,3 +522,81 @@ def test_a_perna_que_o_runner_nao_sustenta_nunca_se_monta(
     with pytest.raises(RuntimeError, match="casa_cabo=so_da_mao"):
         ensaio.montar(r.Caso(1, "cabo", "dualsense", False))
     assert runner.lancados == []
+
+
+@pytest.mark.parametrize("mascara", ["dualsense", "xbox"])
+def test_a_perna_do_cabo_vestida_mede_o_report_que_o_plastico_leu_do_gadget(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mascara: str
+) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: o plástico do cabo fica de pé e grava
+    o output que o host escreve no gadget, como o do rádio. Mordida: o plástico do cabo sem o
+    ``--gravar-output`` deixa toda perna de cabo vermelha pelo gatilho."""
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n")
+    caso = r.Caso(2, "cabo", mascara, False)
+    monkeypatch.setattr(r, "rodar_a_sonda", lambda *_a, **_k: SONDA_QUE_PASSA.replace(
+        '"hid_sony":1', '"hid_sony":2'))
+    resultado = r.rodada(Path("/nada"), Path("/nada"), _vestido(tmp_path, runner), [caso])
+    assert resultado.estado() == qp.VEREDITO_PASSOU, resultado.estado()
+    cabos = [a for a in runner.lancados if "cabo-features" in a]
+    assert len(cabos) == 2 and all("--fica" in a and "--gravar-output" in a for a in cabos)
+
+
+@pytest.mark.parametrize(
+    ("transporte", "saida", "motivo"),
+    [
+        ("radio", "abriu_uhid=sim\nregistrou=não\n", "registrou=não"),
+        ("radio", "abriu_uhid=não\nmotivo=PermissionError\n", "PermissionError"),
+        ("cabo", "abriu_hidg=não\nmotivo=FileNotFoundError\n", "FileNotFoundError"),
+        ("cabo", "abriu_hidg=sim\nfeature_0x05=recusado: OSError errno=25\n", "feature_0x05"),
+    ],
+)
+def test_o_plastico_que_escreveu_sem_subir_aborta_dizendo_o_porque(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    transporte: str, saida: str, motivo: str,
+) -> None:
+    """O arquivo de saída do plástico existe também quando ele NÃO subiu: o kernel que não
+    registrou, o gadget que não abriu, o feature recusado. Mordida: esperar só o arquivo deixa
+    a montagem seguir e a perna ficar vermelha sem dizer a peça."""
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n", plastico=saida)
+    with pytest.raises(RuntimeError, match=f"plástico 1 \\({transporte}\\).*{motivo}"):
+        _rodar_a_perna(r, monkeypatch, _vestido(tmp_path, runner),
+                       r.Caso(1, transporte, "dualsense", False))
+    assert "plastico" in runner.terminados
+    assert not any(argv[1:3] == ("gamepad", "on") for argv in runner.rodados)
+
+
+def test_o_produto_que_nao_subiu_aborta_mesmo_com_o_status_respondendo(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """O ``status`` do produto sai com 0 também fora do ar (lê o aparelho direto); quem diz que o
+    serviço está de pé é o ``gamepad status``, que sai com 3 sem ele. Mordida: esperar o
+    ``status`` deixa a montagem pedir o vpad a um serviço parado e culpar a peça errada."""
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n", daemon_de_pe=False)
+    with pytest.raises(RuntimeError, match="o produto instalado"):
+        _rodar_a_perna(r, monkeypatch, _vestido(tmp_path, runner),
+                       r.Caso(1, "radio", "dualsense", False))
+    assert "plastico" in runner.terminados
+
+
+def test_o_plastico_do_cabo_grava_o_output_que_o_host_escreve_no_gadget(tmp_path: Path) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: um fifo no lugar do ``/dev/hidgN``.
+    Mordida: tirar a gravação do ``_ler_o_hidg`` deixa o arquivo sem a linha."""
+    import os
+    import time
+
+    spec = importlib.util.spec_from_file_location(
+        "sonda_plastico_do_cabo", RAIZ / "scripts" / "banco_de_prova" / "sonda_plastico.py")
+    assert spec and spec.loader
+    plastico = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plastico)
+    gadget = tmp_path / "hidg0"
+    os.mkfifo(gadget)
+    fd = os.open(gadget, os.O_RDWR | os.O_NONBLOCK)
+    gravado = tmp_path / "output.hex"
+    try:
+        os.write(fd, bytes.fromhex(_OUTPUT_DO_GATILHO))
+        lidos = plastico._ler_o_hidg(fd, time.monotonic() + 0.6, gravado)
+    finally:
+        os.close(fd)
+    assert lidos == 1
+    assert gravado.read_text(encoding="utf-8") == _OUTPUT_DO_GATILHO + "\n"

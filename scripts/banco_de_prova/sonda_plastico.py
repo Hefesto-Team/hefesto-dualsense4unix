@@ -20,7 +20,8 @@ Três verbos:
   (`GADGET_HID_WRITE_GET_REPORT`, `userspace_req=0`: valem para todo GET_REPORT
   futuro), que é o que o probe do `hid_playstation` pede pelo cabo. O ioctl só
   existe nos kernels que respondem GET_REPORT pelo `usb_f_hid`; o `ENOTTY` dele é a
-  resposta «sem plástico de cabo nesta casa».
+  resposta «sem plástico de cabo nesta casa». Com `--fica` o plástico continua vivo,
+  lendo os output reports do host, até `SIGTERM`.
 * `acl`: com o daemon de pé, mede se QUEM RODA o jogo (este processo, sem `sudo`) abre
   o hidraw e o evdev do pad que o Hefesto criou. O `uaccess` só dá ACL a quem tem sessão
   num assento, e o runner não tem: sem a ACL o jogo não vê o pad.
@@ -222,7 +223,15 @@ def veredito_da_acl(
 
 
 def _escrever_saida(saida: Path, pares: dict[str, str]) -> None:
-    saida.write_text("".join(f"{k}={v}\n" for k, v in pares.items()), encoding="utf-8")
+    """O veredito inteiro de uma vez: quem espera o arquivo nunca lê a metade dele."""
+    parcial = saida.with_name(saida.name + ".parcial")
+    parcial.write_text("".join(f"{k}={v}\n" for k, v in pares.items()), encoding="utf-8")
+    os.replace(parcial, saida)
+
+
+def _gravar_o_output(gravar: Path, payload: bytes) -> None:
+    with gravar.open("a", encoding="utf-8") as arquivo:
+        arquivo.write(payload.hex() + "\n")
 
 
 def o_output_do_evento(evento: bytes) -> bytes:
@@ -259,9 +268,33 @@ def _servir(
         elif tipo == UHID_SET_REPORT:
             os.write(fd, resposta_de_set_report(evento))
         elif tipo == UHID_OUTPUT and gravar is not None:
-            with gravar.open("a", encoding="utf-8") as arquivo:
-                arquivo.write(o_output_do_evento(evento).hex() + "\n")
+            _gravar_o_output(gravar, o_output_do_evento(evento))
     return vistos
+
+
+def _ler_o_hidg(fd: int, ate: float, gravar: Path | None = None) -> int:
+    """Lê do gadget, até `ate`, os output reports que o host escreveu; devolve quantos.
+
+    Com ``gravar``, cada um entra no arquivo como uma linha com o report em hex, o número
+    do report na frente: é o que o produto escreveu no plástico pelo cabo.
+    """
+    lidos = 0
+    while time.monotonic() < ate:
+        pronto, _, _ = select.select([fd], [], [], 0.2)
+        if not pronto:
+            continue
+        try:
+            report = os.read(fd, HID_MAX)
+        except BlockingIOError:
+            continue
+        except OSError:
+            break
+        if not report:
+            continue
+        lidos += 1
+        if gravar is not None:
+            _gravar_o_output(gravar, report)
+    return lidos
 
 
 def verbo_radio(args: argparse.Namespace) -> int:
@@ -308,6 +341,11 @@ def verbo_cabo_features(args: argparse.Namespace) -> int:
     except OSError as erro:
         _escrever_saida(saida, {"abriu_hidg": "não", "motivo": f"{erro.__class__.__name__}: {erro}"})
         return 0
+    parar = {"sim": False}
+    if args.fica:
+        signal.signal(signal.SIGTERM, lambda *_: parar.__setitem__("sim", True))
+    gravar_output = getattr(args, "gravar_output", "")
+    gravar = Path(gravar_output) if gravar_output else None
     pares = {"abriu_hidg": "sim", "ioctl": hex(GADGET_HID_WRITE_GET_REPORT)}
     for numero, report in sorted(features.items()):
         pedido = _HIDG_REPORT.pack(numero, 0, len(report), report.ljust(64, b"\0"), b"\0" * 4)
@@ -316,8 +354,11 @@ def verbo_cabo_features(args: argparse.Namespace) -> int:
             pares[f"feature_0x{numero:02x}"] = "entregue"
         except OSError as erro:
             pares[f"feature_0x{numero:02x}"] = f"recusado: {erro.__class__.__name__} errno={erro.errno}"
-    os.close(fd)
     _escrever_saida(saida, pares)
+    if args.fica:
+        while not parar["sim"]:
+            _ler_o_hidg(fd, time.monotonic() + 1.0, gravar)
+    os.close(fd)
     return 0
 
 
@@ -345,6 +386,10 @@ def main(argv: list[str] | None = None) -> int:
     acl.set_defaults(func=verbo_acl)
     cabo = sub.add_parser("cabo-features", parents=[comum])
     cabo.add_argument("--hidg", default="/dev/hidg0")
+    cabo.add_argument("--fica", action="store_true",
+                      help="continua vivo até SIGTERM, lendo o que o host escreve no gadget")
+    cabo.add_argument("--gravar-output", default="",
+                      help="arquivo onde cada output report que chega ao plástico entra, em hex")
     cabo.set_defaults(func=verbo_cabo_features)
     args = ap.parse_args(argv)
     return int(args.func(args))
