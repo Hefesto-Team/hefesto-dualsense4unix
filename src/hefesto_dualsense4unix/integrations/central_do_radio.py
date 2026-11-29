@@ -980,7 +980,7 @@ class CentralDoRadio:
         if mover:
             return {"status": MOTIVO_OCUPADO, "busca": agora}
         feito = self.comecar_a_conectar(destino)
-        if feito.motivo:
+        if feito.motivo and self._aberturas_depois(antes) is None:
             return {"status": feito.motivo, "busca": self._busca_publicada()}
 
         def no_pedido(busca: dict[str, Any] | None) -> bool:
@@ -990,9 +990,7 @@ class CentralDoRadio:
         espera = threading.Event()
         while True:
             agora = self._busca_publicada()
-            with self._tranca:
-                aberta = dict(self._ultima_busca) if (
-                    self._aberturas > antes and self._ultima_busca is not None) else None
+            aberta = self._aberturas_depois(antes)
             for busca in (agora, aberta):
                 if no_pedido(busca):
                     return {"status": "ok", "busca": busca}
@@ -1001,6 +999,12 @@ class CentralDoRadio:
                 motivo = conectando.motivo if conectando is not None else ""
                 return {"status": motivo or MOTIVO_SEM_JANELA, "busca": agora}
             espera.wait(0.01)
+
+    def _aberturas_depois(self, antes: int) -> dict[str, Any] | None:
+        with self._tranca:
+            if self._aberturas > antes and self._ultima_busca is not None:
+                return dict(self._ultima_busca)
+        return None
 
     def _esperar_a_busca(
         self, pronta: Callable[[dict[str, Any] | None], bool]

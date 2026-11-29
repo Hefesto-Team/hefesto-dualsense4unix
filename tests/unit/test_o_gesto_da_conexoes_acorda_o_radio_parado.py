@@ -11,7 +11,8 @@ sem o nome no barramento.
 
 MORDIDA: tirar o ``_acordar_o_radio`` do «Conectar», do «Procurar», do ``_mover`` ou do
 ``_ligar_a_busca``, o molde da gaveta sem adaptador, a linha da falha, ou fazer a leitura acordar
-reprova.
+reprova; o retorno cedo do «Procurar» sem olhar as aberturas (``_aberturas_depois``) reprova a
+variante com 0,3 s entre o fio e a leitura.
 
 Faixa sintética da casa: ``aa:bb:cc``.
 """
@@ -205,13 +206,34 @@ def test_a_ativacao_fica_no_diario_do_radio(
             if linha.get("chamada") == bd.ACORDAR] == [(bd.ACORDAR, "tela")]
 
 
+@pytest.mark.parametrize("atraso_s", [0.0, 0.3], ids=["sem-atraso", "atraso-de-0.3s"])
 @pytest.mark.parametrize("transportes", MESAS.values(), ids=MESAS.keys())
 def test_o_procurar_acorda_e_liga_a_busca_no_adaptador_que_chegou(
     montar: Callable[..., EnsaioParado], a08: Any, monkeypatch: pytest.MonkeyPatch,
-    transportes: tuple[str, ...]
+    transportes: tuple[str, ...], atraso_s: float
 ) -> None:
+    """A janela que abre e fecha antes de o chamador ler a resposta ainda é busca ligada
+    (o relógio da central é o de mentira: a janela inteira passa em milissegundos). O atraso
+    entre o ``_no_fio`` e a leitura é o do CI carregado; a recusa só vale sem abertura contada."""
     monkeypatch.setattr(a08, "PRAZO_DOS_ADAPTADORES_S", TETO_S * 3)
     ensaio = montar(transportes)
+    if atraso_s:
+        central = ensaio.central
+        no_fio, pela_chave = central._no_fio, central._pela_chave
+        chamador: dict[str, int] = {}
+
+        def no_fio_do_chamador(*args: Any, **kwargs: Any) -> Any:
+            chamador["fio"] = threading.get_ident()
+            return no_fio(*args, **kwargs)
+
+        def pela_chave_depois_da_demora(chave: str) -> Any:
+            if chamador.get("fio") == threading.get_ident():
+                chamador.clear()
+                time.sleep(atraso_s)
+            return pela_chave(chave)
+
+        monkeypatch.setattr(central, "_no_fio", no_fio_do_chamador)
+        monkeypatch.setattr(central, "_pela_chave", pela_chave_depois_da_demora)
     ensaio.tique()
     assert ensaio.a08._CENA_NA_TELA["destino_do_conectar"] == ""
     parar = threading.Event()
