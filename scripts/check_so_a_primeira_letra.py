@@ -89,6 +89,7 @@ MARCAS = frozenset({
 TECLAS = frozenset({
     "Alt", "Tab", "Shift", "Ctrl", "Super", "Enter", "Esc",
     "Create", "Options", "Share", "Start", "Select", "Menu", "Up", "Down",
+    "Cruz", "Círculo", "Triângulo", "Quadrado",
 })
 
 UNIDADES = frozenset({"MHz", "GHz", "Hz", "kHz", "dB", "dBm", "mA", "ms"})
