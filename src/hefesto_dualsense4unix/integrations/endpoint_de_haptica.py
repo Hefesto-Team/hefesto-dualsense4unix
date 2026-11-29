@@ -1469,6 +1469,8 @@ class TocadorDoRumble:
         lados = self._lados if agora < self._lados_valem_ate else (0, 0)
         if not self._pedidos and not (any(self._nivel) or any(lados)):
             return
+        if self._pedidos and self._pedidos[-1][1:] == (self._nivel, lados):
+            return
         corte = agora - REPOSICAO_MAXIMA_S
         self._pedidos = [p for p in self._pedidos if p[0] >= corte]
         self._pedidos.append((agora, self._nivel, lados))
@@ -1546,22 +1548,29 @@ class TocadorDoRumble:
     def _repor_o_que_foi_pedido(
         self, fd: int, fase: int, antes: tuple[int, int]
     ) -> tuple[str, int, tuple[int, int]]:
+        teto = round(REPOSICAO_MAXIMA_S * _TAXA / QUADROS_POR_BLOCO)
+        origem: float | None = None
+        feitos = 0
         while True:
             with self._trava:
                 corte = self._relogio() - REPOSICAO_MAXIMA_S
                 pedidos = [p for p in self._pedidos[:-1] if p[0] >= corte] + self._pedidos[-1:]
-                if len(pedidos) < 2:
+                if len(pedidos) < 2 or feitos >= teto:
                     self._pedidos = []
                     self._partida_reposta = True
                     return "", fase, antes
                 self._pedidos = pedidos[-1:]
                 lados_antes = self._lados_antes
-            for (inicio, nivel, lados), (fim, _n, _l) in itertools.pairwise(pedidos):
-                for _ in range(max(1, round((fim - inicio) * _TAXA / QUADROS_POR_BLOCO))):
+            if origem is None:
+                origem = pedidos[0][0]
+            for (_inicio, nivel, lados), (fim, _n, _l) in itertools.pairwise(pedidos):
+                alvo = min(teto, round((fim - origem) * _TAXA / QUADROS_POR_BLOCO))
+                while feitos < alvo:
                     bloco = self.bloco_da_reposicao(nivel, lados, antes, lados_antes, fase)
                     saida = self._escrever(fd, bloco)
                     if saida:
                         return saida, fase, antes
+                    feitos += 1
                     antes, lados_antes = nivel, lados
                     fase = (fase + QUADROS_POR_BLOCO) % QUADROS_DO_CICLO
             with self._trava:
