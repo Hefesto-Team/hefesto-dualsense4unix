@@ -1103,3 +1103,30 @@ def test_a_marca_do_padrao_trocado_diz_o_kernel_pelo_qual_o_computador_inicia(
     assert pa.kernel_do_padrao_trocado() == "7.2.15-generic"
     marca.write_text("x; reboot\n", encoding="utf-8")
     assert pa.kernel_do_padrao_trocado() == ""
+
+
+def test_a_conferencia_do_kernel_carrega_o_kernel_pelo_qual_o_computador_inicia(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """D-2911-O-VOLTAR-DO-KERNEL-VALE-ATE-A-PROXIMA-SUBIDA: enquanto o padrão do carregador está
+    trocado, o item do kernel diz por qual kernel o computador inicia, para a linha dizer."""
+    from hefesto_dualsense4unix.app.actions import atualizador as at
+    from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+
+    for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "estado"),
+                     ("XDG_RUNTIME_DIR", "run")):
+        (tmp_path / sub).mkdir(exist_ok=True)
+        monkeypatch.setenv(var, str(tmp_path / sub))
+    ajudante, marca = tmp_path / "atualizador-raiz", tmp_path / "kernel-padrao-trocado"
+    ajudante.touch()
+    monkeypatch.setattr(pa, "AJUDANTE", ajudante)
+    monkeypatch.setattr(pa, "MARCA_DO_PADRAO_TROCADO", marca)
+    monkeypatch.setattr(pa.shutil, "which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr(pa, "_atualizar_a_lista_do_apt", lambda rede: None)
+    monkeypatch.setattr(pa, "_metas_do_kernel", lambda: ["linux-system76"])
+    monkeypatch.setattr(pa, "_saida", lambda argv: None)
+    monkeypatch.setattr(pa.os, "uname", lambda: type("U", (), {"release": "7.2.18-generic"})())
+    peca = next(p for p in pa.registro() if p.id == "kernel")
+
+    assert at.conferir(rede=False, lista=[peca])["pecas"][0]["inicia_por"] == ""
+    marca.write_text("7.2.15-generic\nPop_OS-oldkern.conf\n", encoding="utf-8")
+    assert at.conferir(rede=False, lista=[peca])["pecas"][0]["inicia_por"] == "7.2.15-generic"
