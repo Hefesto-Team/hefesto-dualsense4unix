@@ -430,6 +430,75 @@ class TestOProtonFixadoNaCaixa:
             PINO, casa / CAIXA_SNAP / ".steam/steam/compatibilitytools.d")
 
 
+class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
+    """O ``compatibilitytools.d`` da caixa só recebe: o host nunca lê nem aponta Proton ali."""
+
+    @pytest.fixture()
+    def conf(self, casa: Path) -> dict[str, str]:
+        tarball = _tarball(casa.parent / "release")
+        cache = casa / "cache"
+        cache.mkdir()
+        shutil.copy(tarball, cache / tarball.name)
+        return {"name": PINO, "url": f"https://exemplo.invalido/{PINO}.tar.gz",
+                "sha256": pp.sha256_of_file(tarball)}
+
+    def _proton_plantado(self, compat: Path, nome: str) -> Path:
+        pasta = compat / nome
+        pasta.mkdir(parents=True)
+        (pasta / "proton").write_text("#!/bin/sh\necho da caixa\n", encoding="utf-8")
+        (pasta / "version").write_text(f"1 {nome}\n", encoding="utf-8")
+        return pasta
+
+    def test_o_heroic_do_host_nao_aponta_para_o_proton_da_caixa(
+        self, casa: Path, conf: dict[str, str]
+    ) -> None:
+        """MORDIDA: tire o ``mora_na_caixa`` da vista do ``_o_pino_que_a_casa_ve``."""
+        _steam_na_caixa(casa, CAIXA_FLATPAK)
+        compat = pp.default_compat_dir(casa)
+        self._proton_plantado(compat, PINO)
+        heroic = casa / ".config/heroic"
+        heroic.mkdir(parents=True)
+
+        achado = pp.onde_o_heroic_ve_o_pino(heroic, PINO, conf=conf, compat=compat,
+                                           cache=casa / "cache")
+
+        assert achado == heroic / "tools/proton" / PINO
+        assert not sec.mora_na_caixa(achado)
+        assert "da caixa" not in (achado / "proton").read_text(encoding="utf-8")
+
+    def test_o_proton_mais_novo_plantado_na_caixa_nao_vira_o_pino(
+        self, casa: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """MORDIDA: tire o ``mora_na_caixa`` do ``pino_que_vale_ou_motivo``."""
+        from hefesto_dualsense4unix.integrations import qualificar_proton as qp
+
+        _steam_na_caixa(casa, CAIXA_FLATPAK)
+        compat = pp.default_compat_dir(casa)
+        self._proton_plantado(compat, PINO)
+        self._proton_plantado(compat, "GE-Proton12-1")
+        monkeypatch.setattr(qp, "ficha", lambda *_a, **_k: SimpleNamespace(passou=True))
+        monkeypatch.setattr(qp, "reprovada_pela_rodada", lambda *_a, **_k: False)
+
+        assert pp.pino_que_vale(conf, compat) == PINO
+        heroic = casa / ".config/heroic"
+        heroic.mkdir(parents=True)
+        achado = pp.onde_o_heroic_ve_o_pino(heroic, pp.pino_que_vale(conf, compat), conf=conf,
+                                           compat=compat, cache=casa / "cache")
+        assert achado == heroic / "tools/proton" / PINO
+
+    def test_a_steam_nativa_segue_fonte_do_heroic(self, casa: Path, conf: dict[str, str]) -> None:
+        nativa = casa / ".steam/steam"
+        (nativa / "steamapps").mkdir(parents=True)
+        (nativa / "steam.sh").write_text("", encoding="utf-8")
+        compat = pp.default_compat_dir(casa)
+        self._proton_plantado(compat, PINO)
+        heroic = casa / ".config/heroic"
+        heroic.mkdir(parents=True)
+
+        assert pp.onde_o_heroic_ve_o_pino(heroic, PINO, conf=conf, compat=compat,
+                                          cache=casa / "cache") == compat / PINO
+
+
 class TestOQueQuemUsaLe:
     def test_o_cartao_da_steam_diz_o_snap_so_quando_a_caixa_recusa(self, casa: Path) -> None:
         """MORDIDA: tire o ``_o_aviso_da_steam_em_caixa`` da fila."""
