@@ -270,9 +270,10 @@ pacotes de mods existentes (as divergências entre implementações estão em
 docs/protocol/udp-schema.md), e o formato do report de saída, que é do
 hardware da Sony. Nenhum dos dois é código de terceiro.
 
-Consequência: os doze modos "prontos" do DSX não funcionam no Hefesto, como
-diz docs/protocol/udp-schema.md. Um mod que chame Instruction.Hard() não
-produz efeito.
+Consequência: os doze modos "prontos" do DSX não reproduzem o efeito original
+no Hefesto. Cada um vira o preset mais próximo, numa tabela própria escrita sem
+nenhum byte das tabelas acima (docs/protocol/udp-schema.md, «Aproximados»): um
+mod que chame Instruction.Hard() sente uma resistência parecida, não a do DSX.
 
 Servidor DSU (cemuhook)
 -----------------------
