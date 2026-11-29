@@ -205,7 +205,7 @@ chaves. Só que `exe_basename` chega **sempre vazio** fora do `xlib`:
 Isso importa porque `MatchCriteria.matches` é um **E** entre os campos
 preenchidos e "alvo vazio nunca casa": um perfil com `process_name` num backend
 de Wayland **não entra nunca**, e leva junto a `window_class` que casaria
-sozinha. Foi a causa medida de cinco perfis de gênero da mantenedora jamais
+sozinha. Foi a causa medida de cinco perfis de gênero de quem testou jamais
 ativarem em 30 dias de journal (PERFIL-MUDO-01, 10/08/2026) — o mesmo defeito
 que o ADR-007 recomendava como *workaround* de Wayland (ver a correção lá).
 
