@@ -461,6 +461,42 @@ def reerguer_o_que_sumiu(
     return reerguidos
 
 
+def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = None) -> list[str]:
+    """A fonte padrão acompanha o filtro de cada canal de pé: devolve os controles que passaram.
+
+    Com a voz filtrada na lista do servidor e o padrão (ativo ou gravado) no cru DESTE controle, o
+    padrão passa à voz. Sem filtro de pé e com o padrão na voz, volta ao cru. O padrão de outra
+    fonte nunca se toca. ``fontes`` e ``passar`` entram só nas provas.
+    """
+    with _TRANCA:
+        de_pe_agora = {u: s.nome for u, s in _DE_PE.items()}
+    if not de_pe_agora:
+        return []
+    from hefesto_dualsense4unix.integrations import eleicao_de_microfone
+
+    mover = passar or eleicao_de_microfone.passar_o_padrao_de_um_no_ao_outro
+    lista = fontes
+    lida = fontes is not None
+    passaram: list[str] = []
+    for uniq, cru in de_pe_agora.items():
+        voz = microfone_filtrado.nome_da_voz(cru)
+        if not voz:
+            continue
+        if microfone_filtrado.voz_de(uniq):
+            if not lida:
+                lista = eleicao_de_microfone.fontes_de_captura_agora()
+                lida = True
+            if voz not in (lista or []):
+                continue
+            origem, destino = cru, voz
+        else:
+            origem, destino = voz, cru
+        with contextlib.suppress(Exception):
+            if mover(uniq, origem, destino):
+                passaram.append(uniq)
+    return passaram
+
+
 def _reerguer(
     uniq: str, source: SourceVirtualPipeWire, *, lancar: Any, rodar: Any
 ) -> bool:

@@ -938,6 +938,51 @@ def passar_a_escolha_gravada_ao_nome_novo(
     return rc == 0
 
 
+def _o_padrao_e(
+    nome: str,
+    ler_ativa: Callable[[], str | None] | None,
+    ler_gravada: Callable[[], str | None] | None,
+) -> bool:
+    """A fonte padrão, ativa ou gravada, é ``nome``? A leitura que falha diz que não."""
+    from hefesto_dualsense4unix.core.system_check import fonte_configurada_do_wireplumber
+
+    alvo = nome.strip().lower()
+    for ler in (ler_ativa or fonte_ativa, ler_gravada or fonte_configurada_do_wireplumber):
+        try:
+            lida = ler()
+        except Exception:
+            continue
+        if lida and lida.strip().lower() == alvo:
+            return True
+    return False
+
+
+def passar_o_padrao_de_um_no_ao_outro(
+    uniq: str,
+    de: str,
+    para: str,
+    *,
+    ler_ativa: Callable[[], str | None] | None = None,
+    ler_gravada: Callable[[], str | None] | None = None,
+    rodar: Callable[[list[str]], tuple[int, str]] | None = None,
+) -> bool:
+    """A fonte padrão que é ``de`` (ativa ou gravada) passa a ser ``para``. Nunca levanta.
+
+    O filtro do controle ``uniq`` subiu e o padrão estava no canal cru dele: o jogo que abre a
+    fonte padrão passa a gravar a voz filtrada. O filtro caiu e o padrão estava na voz: volta ao
+    cru. Padrão de outra fonte, de outro controle ou de nenhum não se toca. Devolve se passou.
+    """
+    if not de or not para or de == para or not _o_padrao_e(de, ler_ativa, ler_gravada):
+        return False
+    escrever = rodar or _rodar
+    try:
+        rc, _ = escrever(["pactl", "set-default-source", para])
+    except Exception:
+        rc = -1
+    logger.info("escolha_do_padrao_passou_de_no", uniq=uniq, de=de, para=para, ok=rc == 0)
+    return rc == 0
+
+
 __all__ = [
     "CHAVE_DA_FONTE_GRAVADA",
     "CHAVE_DA_SAIDA_GRAVADA",
@@ -961,6 +1006,7 @@ __all__ = [
     "outra_captura_elegivel",
     "palavra_no_ar",
     "passar_a_escolha_gravada_ao_nome_novo",
+    "passar_o_padrao_de_um_no_ao_outro",
     "pedir_canal",
     "recusa_de_quem_nao_elegeu",
     "registrar_dizedor_do_no_ar",
