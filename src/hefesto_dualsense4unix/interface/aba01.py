@@ -306,7 +306,7 @@ def cartao(c, bateria=None):
     ----------------------------------------------------------------
     `data-controle` é o `uniq` do aparelho quando há um (a mesa viva) e o `pref`
     quando não há (o mockup, cuja mesa é escrita à mão) — a MESMA linha do
-    `aba02.py:658`, e não uma segunda regra.
+    `aba02.py:758`, e não uma segunda regra.
 
     **Os três `data-campo` do rótulo existem porque o rótulo TEM FILHOS.**
     Escrever `textContent` num elemento com filho apaga os filhos e força
