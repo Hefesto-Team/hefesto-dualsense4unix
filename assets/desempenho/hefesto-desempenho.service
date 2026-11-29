@@ -21,6 +21,25 @@ RemainAfterExit=yes
 ExecStart=__COMANDO__
 Restart=on-failure
 RestartSec=5
+# A cerca de quem roda como root no boot só para pedir um perfil de energia pelo barramento:
+# disco só leitura, sem casa, sem privilégio algum e só com socket local.
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+SystemCallFilter=@system-service
 
 [Install]
 WantedBy=multi-user.target
