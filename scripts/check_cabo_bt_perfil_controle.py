@@ -139,6 +139,8 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                                        "`hefesto-mod.json` — é da máquina",
     "ver-impedimentos": "abre a lista do que a Steam impede no jogo — é leitura da máquina",
     "resolver-impedimento": "cura um impedimento do jogo na Steam — é do disco da máquina",
+    "layout-da-steam-no-perfil": "leva a troca de botões e a mira lidas do layout da Steam ao "
+                                 "perfil do jogo — é do perfil do jogo, não de um controle",
     "resolver-todos-os-impedimentos": "cura todos os impedimentos do jogo — é do disco da máquina",
     "cadeado": "trava o perfil ativo — é do perfil",
     "reconectar": "reconcilia os jogadores — é da mesa, não de um controle",
