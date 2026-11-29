@@ -52,6 +52,7 @@ def sem_linha(
 
 
 def test_todo_topico_de_leitura_da_porta_tem_linha_no_mapa() -> None:
+    """Prova da D-2911-O-MAPA-TEM-UMA-LINHA-POR-CANAL-DA-PORTA."""
     faltam = sem_linha(list(manifesto.TOPICOS_DE_LEITURA), [], _linhas_do_dualsense())
     assert faltam == [], f"a porta lê e o mapa não tem linha: {faltam}"
 
