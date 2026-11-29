@@ -937,6 +937,7 @@ def _tira_grupo(x: str, gid: str, quem: str) -> str:
         n, j = n - 1, f
 
 
+@functools.lru_cache(maxsize=256)
 def svg(pref: str, colorway: str, classes: str = "ds-svg",
         acesos: tuple[str, ...] = (), jogador: int | None = None,
         luz: str | None = None, apertados: tuple[str, ...] = (),
