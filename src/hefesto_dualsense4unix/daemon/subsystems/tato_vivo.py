@@ -2872,6 +2872,21 @@ def meus_toques_ativos(daemon: Any) -> Any:
         return SEM_TOQUES
 
 
+def meus_toques_por_controle(daemon: Any) -> dict[str, Any]:
+    """O ajuste dos meus toques de cada controle que escolheu o seu, pela vista lida."""
+    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import ajustes_por_controle
+
+    nome = _nome_do_perfil_ativo(daemon)
+    lida = _VISTA_LIDA
+    if lida is None or lida[0] != nome:
+        return {}
+    try:
+        return ajustes_por_controle(lida[1])
+    except Exception:
+        logger.debug("tato_vivo_meus_toques_por_controle_ilegiveis", exc_info=True)
+        return {}
+
+
 def estilo_ativo(daemon: Any) -> str | None:
     """A chave do estilo do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
@@ -4453,7 +4468,8 @@ class Passo:
             self.motor.vibra_o_gatilho = vibracao_do_gatilho_ativa(self.daemon)
             self.motor.armas_do_gatilho = armas_do_gatilho_ativas(self.daemon)
             if self.motor.meus_toques is not None:
-                self.motor.meus_toques.ajustar(meus_toques_ativos(self.daemon))
+                self.motor.meus_toques.ajustar(
+                    meus_toques_ativos(self.daemon), meus_toques_por_controle(self.daemon))
         return self.receita_vigente
 
     def _com_os_pedidos(self, receita: Receita) -> Receita:
@@ -5105,6 +5121,7 @@ __all__ = [
     "forca_do_bloco",
     "ligar_a_fonte_de_fora",
     "meus_toques_ativos",
+    "meus_toques_por_controle",
     "modo_do_pad",
     "momentos_ativos",
     "momentos_em_efeito",
