@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.integrations import proton_pin as pp
+from tests.unit import servico_de_mentira
 
 RAIZ = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
@@ -241,13 +242,13 @@ def a09(monkeypatch: pytest.MonkeyPatch) -> Any:
         mod._PAINEL[0] = None
         mod._PERGUNTA.clear()
 
-    mod._JANELA_ANTIGA[:] = [_Janela()]
+    servico_de_mentira.instalar(_Janela())
     limpar()
     recibos: list[tuple[str, str]] = []
     monkeypatch.setattr(mod, "_relatar_o_recibo", lambda g, f: recibos.append((g, f)))
     mod.recibos_da_regua = recibos
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     limpar()
 
 

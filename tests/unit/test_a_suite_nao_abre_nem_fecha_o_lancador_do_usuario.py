@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from tests import conftest
+from tests.unit import servico_de_mentira
 
 RAIZ = Path(__file__).resolve().parents[2]
 SIGLA = "A-SUITE-NAO-ABRE-NEM-FECHA-O-LANCADOR-DO-USUARIO-01"
@@ -178,7 +179,7 @@ def test_o_reiniciar_chega_aos_dois_atos_so_pelo_duble(
     from tests.unit.test_a_09_sistema_sai_do_desenho import ESTADO, JanelaDeMentira
 
     janela = JanelaDeMentira()  # type: ignore[no-untyped-call]
-    monkeypatch.setattr(mod, "_JANELA_ANTIGA", [janela])
+    servico_de_mentira.instalar(janela, monkeypatch)
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
     monkeypatch.setattr(rl, "jogo_aberto", lambda: False)
     monkeypatch.setattr(rl, "abertos", lambda: [rl.LANCADORES[0]])

@@ -56,6 +56,7 @@ import textwrap
 from typing import Any
 
 import pytest
+from tests.unit import servico_de_mentira
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src"))
@@ -73,12 +74,11 @@ REPOUSO = "repouso da régua"
 
 
 class JanelaDeMentira:
-    """O dublê de `DaemonActionsMixin`: guarda o que TERIA ido ao systemd."""
+    """O dublê do serviço do systemd: guarda o que TERIA ido a ele."""
 
     def __init__(self) -> None:
         self.status = "online_systemd"
         self.comandos: list[list[str]] = []
-        self._user_stopped_daemon: bool | None = None
 
     def _daemon_status(self) -> str:
         return self.status
@@ -119,17 +119,17 @@ def _limpar(mod: Any) -> None:
 def a09(monkeypatch):
     from pacotes import a09_sistema as mod
 
-    mod._JANELA_ANTIGA[:] = [JanelaDeMentira()]
+    servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
     _limpar(mod)
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     _limpar(mod)
 
 
 @pytest.fixture
 def janela(a09):
-    return a09._JANELA_ANTIGA[0]
+    return servico_de_mentira.atual()
 
 
 @pytest.fixture
@@ -214,11 +214,10 @@ def test_o_painel_em_repouso_nao_pede_o_diario(monkeypatch):
         stdout = "● unidade"
         stderr = ""
 
-    matriz = da.DaemonActionsMixin()
-    monkeypatch.setattr(matriz, "_invoke_systemctl",
+    monkeypatch.setattr(da, "invoke_systemctl",
                         lambda args, **k: pedidos.append(list(args)) or R())
 
-    assert matriz._systemctl_status_text("hefesto.service") == "● unidade"
+    assert da.systemctl_status_text("hefesto.service") == "● unidade"
     (args,) = pedidos
     assert args[:2] == ["status", "hefesto.service"], args
     assert "-n" in args and args[args.index("-n") + 1] == "0", (
@@ -580,10 +579,9 @@ def na_tela(tmp_path_factory) -> dict:
     }
     velhos = {chave: getattr(*chave) for chave in dubles}
     pacote_velho = hv.pacotes.PACOTES.get(PAGINA)
-    janela_velha = list(a9._JANELA_ANTIGA)
     for (dono, nome), valor in dubles.items():
         setattr(dono, nome, valor)
-    a9._JANELA_ANTIGA[:] = [JanelaDeMentira()]
+    servico_de_mentira.instalar(JanelaDeMentira())
     _limpar(a9)
     hv.pacotes.PACOTES[PAGINA] = lambda _ctx: {
         a9.REGISTRO: a9._no_painel(REPOUSO), "blocos": a9.blocos_dos_botoes(True)}
@@ -781,7 +779,7 @@ def na_tela(tmp_path_factory) -> dict:
         else:
             hv.pacotes.PACOTES[PAGINA] = pacote_velho
         _limpar(a9)
-        a9._JANELA_ANTIGA[:] = janela_velha
+        servico_de_mentira.desinstalar()
     assert "diario" in fora, (
         f"o roteiro não chegou ao fim — voltou {sorted(fora)}, faltou {faltou}")
     return fora

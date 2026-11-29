@@ -48,6 +48,7 @@ import sys
 import pytest
 
 from tests.conftest import skip_sem_gi_real
+from tests.unit import servico_de_mentira
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
@@ -69,7 +70,7 @@ ESTADO = {
 
 
 class JanelaDeMentira:
-    """O dublê de `DaemonActionsMixin` — e ele NÃO fala com o systemd."""
+    """O dublê do serviço do systemd — e ele NÃO fala com o systemd."""
 
     def __init__(self, status: str = "online_systemd",
                  texto: str = "● unidade ativa") -> None:
@@ -84,11 +85,7 @@ class JanelaDeMentira:
 
     def _find_repo_file(self, relpath: str):
         """O localizador REAL, e não um dublê — 06/09/2026."""
-        from hefesto_dualsense4unix.app.actions.daemon_actions import (
-            DaemonActionsMixin,
-        )
-
-        return DaemonActionsMixin._find_repo_file(self, relpath)
+        return servico_de_mentira.real("find_repo_file")(relpath)
 
     def _invoke_systemctl(self, args, capture=False, check=False):
         self.comandos.append(list(args))
@@ -126,7 +123,7 @@ class PonteDeMentira:
 def a09(monkeypatch):
     from pacotes import a09_sistema as mod
 
-    mod._JANELA_ANTIGA[:] = [JanelaDeMentira()]
+    servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
     mod._LENTO.clear()
     mod._LENTO_EM_VOO[0] = False
@@ -134,7 +131,7 @@ def a09(monkeypatch):
     mod._PRONTUARIO_EM_VOO[0] = False
     mod._PAINEL[0] = None
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     mod._LENTO.clear()
     mod._PRONTUARIO.clear()
     mod._PAINEL[0] = None
@@ -186,7 +183,7 @@ def test_cada_estado_da_matriz_chega_ao_valor_da_tela(a09, estado):
     from hefesto_dualsense4unix.interface import sistema as tela
 
     calado = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status=estado)]
+    servico_de_mentira.instalar(JanelaDeMentira(status=estado))
     a09._LENTO.clear()
     fora = a09.pacote(calado)
     esperado = tela.status_do_servico(estado, {})
@@ -201,7 +198,7 @@ def test_o_estado_avulso_nao_promete_que_ele_volta_sozinho(a09, ctx):
     """O `online_avulso` não pode sair com o texto e a cor do `online_systemd`."""
     from hefesto_dualsense4unix.interface import sistema as tela
 
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status="online_avulso")]
+    servico_de_mentira.instalar(JanelaDeMentira(status="online_avulso"))
     a09._LENTO.clear()
     fora = a09.pacote(ctx)
     servico = fora[a09.CAMPO_DO_STATUS].split("</div>", 1)[0]
@@ -329,7 +326,7 @@ def test_ver_os_plugins_saiu_da_aba_com_a_trava_dele(a09):
 
     from hefesto_dualsense4unix.interface import sistema as tela
 
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status="offline")]
+    servico_de_mentira.instalar(JanelaDeMentira(status="offline"))
     a09._LENTO.clear()
     parado = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
     assert pacotes.gesto_da_pagina("09-sistema.html", "ver-plugins") is None
@@ -345,7 +342,7 @@ def test_ver_detalhes_nao_obedece_a_trava_e_a_divergencia_e_declarada(a09):
 
     from hefesto_dualsense4unix.interface import sistema as tela
 
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status="offline")]
+    servico_de_mentira.instalar(JanelaDeMentira(status="offline"))
     a09._LENTO.clear()
     parado = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
 
@@ -426,9 +423,9 @@ def test_o_conserto_roda_os_dois_scripts_com_os_argumentos_deles(a09, monkeypatc
 
 def test_o_conserto_procura_os_scripts_pelo_localizador_do_produto(a09):
     """Os dois scripts de :data:`CONSERTOS` EXISTEM nesta instalação."""
-    a09._JANELA_ANTIGA.clear()
-    achados = {str(c) for c in (a09._matriz()._find_repo_file(r) for r, _ in a09.CONSERTOS)
-               if c is not None}
+    servico_de_mentira.desinstalar()
+    achados = {str(c) for c in (servico_de_mentira.real("find_repo_file")(r)
+                                for r, _ in a09.CONSERTOS) if c is not None}
     assert len(achados) == len(a09.CONSERTOS), (
         f"o localizador do produto achou {len(achados)} dos {len(a09.CONSERTOS)} "
         f"scripts de `CONSERTOS`: {sorted(achados)}. Um nome errado aqui é um "

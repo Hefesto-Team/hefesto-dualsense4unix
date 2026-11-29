@@ -19,6 +19,7 @@ import structlog
 
 from hefesto_dualsense4unix.core import formas_do_endereco as dono
 from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_mac, vpad_macs_do_aparelho
+from tests.unit import servico_de_mentira
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -868,7 +869,7 @@ _SO_DA_MAQUINA = ("aa", "bb", "cc", "21", "43", "5d")
 
 
 class _JanelaDeMentira:
-    """O dublê do `DaemonActionsMixin`: nada de `systemctl` na máquina de quem roda."""
+    """O dublê do serviço do systemd: nada de `systemctl` na máquina de quem roda."""
 
     def _systemctl_status_text(self, unit: str) -> str:
         return "● unidade ativa"
@@ -885,7 +886,7 @@ def a09(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     monkeypatch.syspath_prepend(str(RAIZ / "src/hefesto_dualsense4unix/interface"))
     from pacotes import a09_sistema as mod
 
-    monkeypatch.setattr(mod, "_JANELA_ANTIGA", [_JanelaDeMentira()])
+    servico_de_mentira.instalar(_JanelaDeMentira(), monkeypatch)
     mod._PAINEL[0] = None
     yield mod
     mod._PAINEL[0] = None

@@ -92,7 +92,6 @@ _install_gi_stubs()
 
 from hefesto_dualsense4unix.app.actions import daemon_actions
 from hefesto_dualsense4unix.app.actions.daemon_actions import (
-    DaemonActionsMixin,
     format_proton_lock_result,
 )
 
@@ -154,15 +153,6 @@ class TestFormatDoResultado:
         msg = format_proton_lock_result({"locked": 1, "tool": 10})
         assert "1 jogo(s)" in msg
         assert "10" not in msg.replace("1 jogo", "")
-
-
-class _Stub(DaemonActionsMixin):
-    def __init__(self) -> None:
-        self.toasts: list[str] = []
-        self.worker_calls = 0
-
-    def _status_toast(self, _ctx: str, msg: str) -> None:
-        self.toasts.append(msg)
 
 
 @pytest.fixture()

@@ -129,10 +129,6 @@ class TestOFlatpakEntrouNaListaDeBases:
             da, "BASES_DE_INSTALACAO", (tmp_path / "vazia", falsa)
         )
 
-        class _Host(da.DaemonActionsMixin):
-            def __init__(self) -> None:
-                pass
-
-        achado = _Host()._find_repo_file("scripts/disable_steam_input.sh")
+        achado = da.find_repo_file("scripts/disable_steam_input.sh")
 
         assert achado == alvo

@@ -32,6 +32,7 @@ import monta
 import pacotes
 from pacotes import Contexto
 from pacotes import a01_jogar as aba
+from tests.unit import servico_de_mentira
 
 UNIQ_ROXO = "aa:bb:cc:00:00:01"
 UNIQ_VERMELHO = "aa:bb:cc:00:00:02"
@@ -150,7 +151,7 @@ class _ServicoNotify:
         self.de_pe = estado == "active"
         self.verbos: list[str] = []
         self.pedidos: list[tuple[str, bool]] = []
-        self._user_stopped_daemon = True
+        self.marcas: list[bool] = []
 
     def _is_service_active(self) -> str:
         return self.estado
@@ -181,7 +182,8 @@ def unit_instalada(monkeypatch: Any) -> Any:
     from hefesto_dualsense4unix.daemon.service_install import ServiceInstaller
 
     def _instala(servico: _ServicoNotify) -> _ServicoNotify:
-        monkeypatch.setattr(a09_sistema, "_matriz", lambda: servico)
+        servico_de_mentira.instalar(servico, monkeypatch)
+        monkeypatch.setattr(a09_sistema, "lembrar_o_parar", servico.marcas.append)
         monkeypatch.setattr(ServiceInstaller, "detect_installed_unit",
                             lambda _self: pathlib.Path("hefesto-dualsense4unix.service"))
         return servico
@@ -251,31 +253,30 @@ def test_servico_subindo_o_ligado_se_junta_a_subida(unit_instalada: Any) -> None
     servico = unit_instalada(_ServicoNotify("activating"))
     assert a09_sistema.ativar_o_servico() is True
     assert servico.verbos[-1] == "start", f"não se juntou à subida: {servico.verbos}"
-    assert servico._user_stopped_daemon is False, "o desligar do usuário não foi desarmado"
+    assert servico.marcas == [False], "o desligar do usuário não foi desarmado"
     aba.hefesto(_parado(), {"modo": "gamepad"}, servico)
     assert servico.pedidos
     assert all(de_pe for _m, de_pe in servico.pedidos)
 
 
 def test_o_estado_activating_e_iniciando_com_ou_sem_processo(monkeypatch: Any) -> None:
-    """MORDIDA: tire o ramo `activating` de `_daemon_status` e o processo vivo vira
+    """MORDIDA: tire o ramo `activating` de `daemon_status` e o processo vivo vira
     `online_avulso` (um daemon improvisado) e o sem processo, `offline`."""
     from hefesto_dualsense4unix.app.actions import daemon_actions as da
     from hefesto_dualsense4unix.utils import single_instance as si
 
-    host = da.DaemonActionsMixin()
-    monkeypatch.setattr(host, "_systemctl_oneline",
+    monkeypatch.setattr(da, "systemctl_oneline",
                         lambda args: "activating" if "is-active" in args else "enabled")
     for pid in (12345, None):
-        monkeypatch.setattr(host, "_read_daemon_pid", lambda pid=pid: pid)
+        monkeypatch.setattr(da, "read_daemon_pid", lambda pid=pid: pid)
         monkeypatch.setattr(si, "is_alive", lambda _pid: True)
-        assert host._daemon_status() == "iniciando", f"pid={pid}"
+        assert da.daemon_status() == "iniciando", f"pid={pid}"
 
 
 def test_o_prazo_do_start_cobre_o_da_unit(monkeypatch: Any) -> None:
     """O `start`/`restart` bloqueiam até o `READY=1`: o prazo de quem chama passa o
     `TimeoutStartSec` da unit; a consulta continua curta.
-    MORDIDA: devolva o `timeout=5` fixo em `_invoke_systemctl` e isto reprova."""
+    MORDIDA: devolva o `timeout=5` fixo em `invoke_systemctl` e isto reprova."""
     import subprocess
 
     from hefesto_dualsense4unix.app.actions import daemon_actions as da
@@ -288,9 +289,8 @@ def test_o_prazo_do_start_cobre_o_da_unit(monkeypatch: Any) -> None:
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     monkeypatch.setattr(da.subprocess, "run", _run)
-    host = da.DaemonActionsMixin()
     for verbo in ("start", "restart", "is-active", "stop"):
-        host._invoke_systemctl([verbo, "hefesto-dualsense4unix.service"])
+        da.invoke_systemctl([verbo, "hefesto-dualsense4unix.service"])
     assert prazos["start"] > sd_notify.PRAZO_DA_PARTIDA_S
     assert prazos["restart"] > sd_notify.PRAZO_DA_PARTIDA_S
     assert prazos["is-active"] == da.PRAZO_DA_CONSULTA_S == 5.0

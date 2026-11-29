@@ -12,7 +12,6 @@ import pytest
 
 from hefesto_dualsense4unix.app.actions import daemon_actions
 from hefesto_dualsense4unix.app.actions.daemon_actions import (
-    DaemonActionsMixin,
     format_fix_safe_result,
     format_game_broken_result,
     format_steam_janela_recusa,
@@ -111,19 +110,6 @@ class TestFormatGameBroken:
             assert "dobrado" in msg, "o defeito que a marca cura é o dobrado"
         adicionado = format_game_broken_result(status="adicionado", appid=9942223)
         assert "gatilhos continuam valendo" in adicionado
-
-
-class _Stub(DaemonActionsMixin):
-    def __init__(self) -> None:
-        self.toasts: list[str] = []
-        self.diag_refreshes = 0
-        self.window = None
-
-    def _status_toast(self, _ctx: str, msg: str) -> None:
-        self.toasts.append(msg)
-
-    def _refresh_storm_diag(self) -> None:  # type: ignore[override]
-        self.diag_refreshes += 1
 
 
 @pytest.fixture()

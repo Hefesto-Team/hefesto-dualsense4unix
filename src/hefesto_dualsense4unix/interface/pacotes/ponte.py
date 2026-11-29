@@ -26,7 +26,7 @@ OS TRÊS DEGRAUS DO REUSO, nesta ordem — e a ordem é a regra:
                              segundo caminho de escrita, é o mesmo sem atalho.
 
 O QUE **NÃO** SE REUSA, e a razão é estrutural: os `app/actions/*.py` são mixins
-GTK. O `lightbar_actions` depende de `self._get` (widgets), `self._toast_light`,
+GTK. O `lightbar_actions` depende de `self._get` (widgets) e
 `self.draft` — 22 acessos a widget só no primeiro. Eles são a camada da JANELA
 antiga, e a janela nova tem a sua. O que se reusa é o que está ABAIXO deles, que
 é exatamente o `ipc_bridge`.

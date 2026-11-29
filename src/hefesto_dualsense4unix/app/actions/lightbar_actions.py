@@ -161,7 +161,3 @@ class LightbarActionsMixin(WidgetAccessMixin):
         if len(acesos) == 1:
             return f"LED aceso: {acesos[0]}"
         return "LEDs acesos: " + ", ".join(acesos[:-1]) + " e " + acesos[-1]
-
-
-    def _toast_light(self, msg: str) -> None:
-        self._status_toast("light", msg)

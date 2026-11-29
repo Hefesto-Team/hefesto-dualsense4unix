@@ -35,7 +35,7 @@ async def test_liga_dualsense() -> None:
     res = await _Handlers(d)._handle_gamepad_emulation_set(
         {"enabled": True, "flavor": "dualsense"}
     )
-    assert res == {"status": "ok", "enabled": True, "flavor": "dualsense"}
+    assert res == {"status": "ok", "enabled": True, "flavor": "dualsense", "guardado": True}
     assert d.calls == [(True, "dualsense")]
 
 
