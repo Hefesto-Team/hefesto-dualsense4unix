@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "799 linhas de comentário e 52759 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53569,
+      "piso": 53596,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -13,7 +13,7 @@
         "app/actions/config/secao_mesa.py": 118,
         "app/actions/config/secao_orcamento.py": 85,
         "app/actions/daemon_actions.py": 157,
-        "app/actions/external_controllers.py": 62,
+        "app/actions/external_controllers.py": 61,
         "app/actions/home_actions.py": 270,
         "app/actions/jogar/painel.py": 178,
         "app/actions/lightbar_actions.py": 49,
@@ -43,8 +43,9 @@
         "core/acoes_de_botao.py": 181,
         "core/acoes_do_gesto.py": 65,
         "core/ativacao_de_botao.py": 55,
-        "core/backend_pydualsense.py": 1102,
+        "core/backend_pydualsense.py": 1103,
         "core/controller.py": 47,
+        "core/curva_do_analogico.py": 43,
         "core/ds_output_report.py": 70,
         "core/escritor_cru.py": 256,
         "core/evdev_reader.py": 815,
@@ -208,7 +209,7 @@
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
         "interface/pacotes/a07_lancadores.py": 805,
-        "interface/pacotes/a08_conexoes.py": 921,
+        "interface/pacotes/a08_conexoes.py": 944,
         "interface/pacotes/a09_sistema.py": 1058,
         "interface/pacotes/a10_perfis.py": 865,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
@@ -246,7 +247,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto urze-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto esteva-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -757,6 +758,12 @@
           "de": 53558,
           "para": 53569,
           "razao": "o contrato das funções novas do conjunto urze-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53569,
+          "para": 53596,
+          "razao": "o contrato das funções novas do conjunto esteva-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
