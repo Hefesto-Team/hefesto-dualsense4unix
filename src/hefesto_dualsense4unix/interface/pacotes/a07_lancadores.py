@@ -1930,7 +1930,7 @@ def _a_pintura_agora(ctx: Contexto) -> dict[str, Any]:
     return _resposta(VIGIA.agora(), ctx.state)
 
 
-@gesto("07-lancadores.html", exp.GESTO_DO_SIM)
+@gesto("07-lancadores.html", exp.GESTO_DO_SIM, grava="_ligar_ou_desligar_a_modificacao")
 def ver_o_sim_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """A chave da extensão que pede o «sim»: abre a folha com o aviso e cada permissão.
 
@@ -2053,7 +2053,7 @@ def configurar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
 
 
 @gesto("07-lancadores.html", exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR,
-       grava="_abrir_a_configuracao_do_lancador")
+       grava="roda fora da caixa o comando de configuração que a extensão declara")
 def abrir_a_configuracao_do_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """A engrenagem da extensão de lançador que não tem opções: abre a configuração do programa.
 
