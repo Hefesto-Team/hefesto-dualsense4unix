@@ -111,6 +111,7 @@ def test_a_extensao_com_opcoes_segue_com_a_janela_das_opcoes() -> None:
 
 
 def test_a_extensao_sem_opcoes_e_sem_configuracao_nao_tem_engrenagem() -> None:
+    """D-2911-A-ENGRENAGEM-SO-EXISTE-ONDE-HA-O-QUE-ABRIR."""
     html = exp.extensao_html(_ext(ajustavel=False))
     assert "ext-conf" not in html and "configurar-modificacao" not in html
     assert "abrir-a-configuracao-do-lancador" not in html

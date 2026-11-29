@@ -104,6 +104,7 @@ def _duas_ligadas(lar: Lugares, tmp_path: Path) -> None:
 
 def test_desligar_no_meio_do_preparo_de_outra_continua_desligado(
         lar: Lugares, tmp_path: Path) -> None:
+    """D-2911-O-REGISTRO-DAS-EXTENSOES-SO-MUDA-COM-TRAVA-E-COPIA."""
     instalar(str(_fonte(tmp_path, "alfa", ["sh", "prepara.sh"])), lugares=lar)
     instalar(str(_fonte(tmp_path, "beta")), lugares=lar)
     _ligar(lar, "beta")
