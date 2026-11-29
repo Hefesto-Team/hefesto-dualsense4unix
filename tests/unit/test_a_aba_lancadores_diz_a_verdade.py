@@ -205,7 +205,7 @@ def test_nenhum_cartao_promete_um_numero_de_controles(desenho):
     assert 'class="lanc-fila"' in publicada, (
         "a régua não achou a fila dos lançadores — seletor que casa ZERO é erro, "
         "não silêncio")
-    tudo = desenho.cartoes_html(desenho.cartoes(None)) + publicada
+    tudo = publicada
     assert not re.findall(r"[Oo]s \d+ controles chegam", tudo), (
         "um cartão voltou a prometer para um NÚMERO de controles")
 
@@ -462,28 +462,18 @@ def test_localizar_este_lancador_abre_a_tela_de_registro(desenho):
 def test_os_dois_botoes_do_registro_dizem_coisas_diferentes(desenho):
     """O RÓTULO É DE PRODUTO — 08/09/2026, «Adicionar novo lançador»."""
     do_cartao = desenho.ADICIONAR_ROTULO
-    global_ = desenho.ADICIONAR_NOVO_ROTULO
-    assert do_cartao != global_, (
-        f"os dois botões voltaram a dizer a mesma coisa ({do_cartao!r}): um é "
-        f"«ele está aqui, te mostro onde» e o outro é «tem um que você não "
-        f"conhece». O sinônimo foi pedido justamente para separá-los.")
     assert do_cartao == "Localizar este lançador", (
         f"o rótulo do botão do cartão é {do_cartao!r}, e a decisão é "
         f"'Localizar este lançador' — a palavra do SELO daquele cartão")
-    assert global_ == desenho.TELA_DO_NOVO_TITULO, (
-        f"o botão global diz {global_!r} e a tela que ele abre se chama "
-        f"{desenho.TELA_DO_NOVO_TITULO!r}. Decisão de 11/09/2026: um nome "
-        f"por tela — quem clica tem de chegar onde o botão prometeu")
     assert desenho.APONTAR_ROTULO == "Outro caminho", (
         f"o rótulo do cartão LOCALIZADO é {desenho.APONTAR_ROTULO!r}, e a "
         f"decisão é 'Outro caminho' (21/09/2026)")
     assert desenho.APONTAR_DICA == "Apontar outro caminho para este lançador"
-    assert len({do_cartao, global_, desenho.APONTAR_ROTULO}) == 3, (
-        "dois dos três rótulos de registro voltaram a dizer a mesma coisa — "
+    assert do_cartao != desenho.APONTAR_ROTULO, (
+        "os dois rótulos de registro do cartão voltaram a dizer a mesma coisa — "
         "cada um responde por um estado diferente do cartão")
 
-    for rotulo in (do_cartao, global_, desenho.TELA_DO_NOVO_TITULO,
-                   desenho.REMOVER_ROTULO):
+    for rotulo in (do_cartao, desenho.REMOVER_ROTULO):
         assert "launcher" not in rotulo.lower(), (
             f"{rotulo!r} voltou ao inglês. A tela desta casa fala português.")
 
@@ -491,37 +481,6 @@ def test_os_dois_botoes_do_registro_dizem_coisas_diferentes(desenho):
         f"o selo do estado ausente é {desenho.SELOS['off']!r} e o botão dele diz "
         f"{do_cartao!r} — os dois deixaram de falar a mesma palavra, que era a "
         f"razão de o sinônimo ter esta forma e não outra")
-
-
-def test_o_titulo_da_tela_de_registro_nao_contradiz_o_botao_que_a_abriu(desenho):
-    """A CAIXA É UMA E OS CAMINHOS SÃO DOIS — e o título não pode ser de um só."""
-    titulo = desenho.TELA_DO_NOVO_TITULO
-    assert "novo" not in titulo.lower(), (
-        f"o título da caixa é {titulo!r}. A caixa é UMA e chega-se à caixa por "
-        f"dois caminhos: aberta pelo botão de um cartão que JÁ existe, um "
-        f"título com «novo» contradiz a linha logo abaixo, que diz o nome "
-        f"daquele cartão.")
-    assert titulo != desenho.ADICIONAR_ROTULO, (
-        f"o título da caixa é o rótulo do botão do CARTÃO ({titulo!r}) — o "
-        f"caminho em que ele é aberto sobre um cartão existente. Metade das "
-        f"aberturas mostraria um título que não é o do botão que as abriu.")
-    assert titulo in desenho.tela_do_registro_html(), (
-        "o título não chegou à marcação da tela de registro")
-
-    do_cartao = desenho.tela_do_registro_html(
-        desenho.NOVO_PARA_O_CARTAO.format(nome="RetroArch"))
-    assert "RetroArch" in do_cartao, (
-        "a tela aberta pelo botão de um cartão não diz de qual cartão")
-    assert desenho.NOVO_SEM_ALVO in desenho.tela_do_registro_html(), (
-        "a tela aberta pelo botão global perdeu a linha que diz o que a tela é")
-
-    for nome in ("Steam", "RetroArch", "Dolphin · mGBA"):
-        linha = desenho.NOVO_PARA_O_CARTAO.format(nome=nome)
-        assert not linha.lower().startswith(("o ", "a ")), linha
-        assert f" o {nome}" not in linha and f" a {nome}" not in linha, (
-            f"a linha voltou a pôr artigo antes do nome do cartão: {linha!r}. "
-            f"Os nomes têm gêneros diferentes e um deles vem do teclado de quem usa — "
-            f"adivinhar o artigo é palpite na tela.")
 
 
 def test_a_contagem_do_topo_conta_presenca_e_nao_selo(desenho):
@@ -785,7 +744,7 @@ def test_o_cartao_da_steam_nao_achada_mantem_os_enderecos_da_pagina(desenho):
         "da página fica com o desenho e ninguém vê")
     campos = desenho.valores_do_cartao(cartao)
     esperados = {f"steam{s}" for s in desenho.SUFIXOS} | {
-        f"steam{desenho.SUFIXO_DA_LISTA}"}
+        "steam-fora"}
     assert set(campos) == esperados, (
         f"o estado novo emite {sorted(campos)} e a página tem "
         f"{sorted(esperados)}")
@@ -1426,3 +1385,46 @@ def test_a_lista_vazia_da_steam_nao_ocupa_um_pixel(desenho):
     fora = desenho.valores_do_cartao(desenho.cartao_da_steam(lida))["steam-fora"]
     assert trechos_mudos(fora) == [(0, len(fora))] and fora.startswith("<!--"), (
         f"a lista vazia da Steam voltou a desenhar alguma coisa: {fora!r}")
+
+
+def _classes_do_css_da_experimental() -> set[str]:
+    css = (INTERFACE / "experimental" / "experimental.css").read_text(encoding="utf-8")
+    achadas: set[str] = set()
+    for seletor in re.findall(r"([^{}]+)\{", css):
+        if seletor.lstrip().startswith("@"):
+            continue
+        limpo = re.sub(r'\[[^\]]*\]|"[^"]*"|\'[^\']*\'', "", seletor)
+        achadas.update(re.findall(r"\.(-?[A-Za-z_][A-Za-z0-9_-]*)", limpo))
+    return achadas
+
+
+def _o_texto_que_usa_classe() -> tuple[str, set[str]]:
+    """O texto de `interface/` fora do CSS e dos blocos `<style>`, e os prefixos de nome que
+    o código monta por f-string ou por soma (`est-{cor}`, `'onda-' + n`)."""
+    texto = ""
+    for caminho in INTERFACE.rglob("*"):
+        if caminho.is_file() and caminho.suffix in {".py", ".js", ".html", ".json"}:
+            texto += re.sub(r"<style\b.*?</style>", "",
+                            caminho.read_text(encoding="utf-8", errors="ignore"),
+                            flags=re.S) + "\n"
+    prefixos = set(re.findall(r"([A-Za-z0-9_]+-)\{", texto))
+    prefixos |= set(re.findall(r"""['"]([A-Za-z0-9_-]+-)['"]\s*\+""", texto))
+    prefixos |= set(re.findall(r"""['"]([A-Za-z0-9_-]+-)\$\{""", texto))
+    return texto, prefixos
+
+
+def test_o_css_da_experimental_nao_tem_classe_que_nada_usa():
+    """O desenho velho da 07 (famílias `ja-ap*`, `ja-roda*`, `ja-tela*`, `bp-*`, `ext-*`) saiu do
+    CSS em 29/11/2026: 60 de 368 classes não eram valor de classe em lugar nenhum de `interface/`.
+    A classe montada por f-string (`est-vermelho`) conta como usada pelo prefixo.
+
+    MORDIDA: devolver o CSS de antes reprova com as 60 classes.
+    """
+    classes = _classes_do_css_da_experimental()
+    texto, prefixos = _o_texto_que_usa_classe()
+    assert len(classes) > 200, "a régua não achou as classes do CSS: casar zero é erro"
+    orfas = sorted(
+        c for c in classes
+        if not re.search(rf"(?<![A-Za-z0-9_.-]){re.escape(c)}(?![A-Za-z0-9_-])", texto)
+        and not any(c.startswith(p) for p in prefixos))
+    assert not orfas, f"classes do experimental.css que nada usa: {orfas}"

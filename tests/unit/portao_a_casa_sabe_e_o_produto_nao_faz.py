@@ -913,23 +913,6 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "aqui quando a CSP fez o `monta` importar o módulo, que deixou de se alcançar pelo "
         "próprio `__all__`."
     ),
-    "interface/desenho_dos_lancadores.py::cartoes_html": (
-        "28/11/2026 — instrumento de teste: os cartões da 07 no produto saem de "
-        "`pacotes/a07_lancadores.py`; a função monta o miolo inteiro para a régua "
-        "`test_a_aba_lancadores_diz_a_verdade.py`."
-        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
-    ),
-    "interface/desenho_dos_lancadores.py::tela_do_registro_html": (
-        "28/11/2026 — instrumento de teste: a régua `test_a_aba_lancadores_diz_a_verdade.py` lê a "
-        "tela do registro pela função; o produto monta essa tela pelo pacote da 07."
-        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
-    ),
-    "interface/desenho_dos_lancadores.py::miolo_da_escolha_html": (
-        "28/11/2026 — instrumento de teste: só a régua "
-        "`test_os_lancadores_iguais_e_a_lista_de_exclusao.py` a chama; o produto monta a escolha "
-        "pelo pacote da 07."
-        "Entrou aqui quando a CSP fez o `monta` importar o módulo (28/11/2026)."
-    ),
     "interface/mapa.py::glifo_do_controle": (
         "28/11/2026 — é do gerador do desenho: o docstring diz «mora com a silhueta, fora do "
         "produto: só os geradores o leem» (`interface/aba03.py` e `aba05.py`)."

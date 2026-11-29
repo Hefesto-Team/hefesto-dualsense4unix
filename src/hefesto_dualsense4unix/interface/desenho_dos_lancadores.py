@@ -54,8 +54,6 @@ SELOS = {
 MOLDURA = {"ok": "chega", "warn": "impede", "off": "ausente",
            "nao_sei": "ausente", "localizado": "chega"}
 
-CLASSE_DA_GRADE = "lancadores"
-SELETOR_DA_GRADE = f".{CLASSE_DA_GRADE}"
 
 
 @dataclass(frozen=True)
@@ -254,108 +252,15 @@ def acoes_html(lanc: Lancador) -> str:
     return f"\n{miolo}\n        "
 
 
-def um_cartao(lanc: Lancador) -> str:
-    """O cartão inteiro, com os endereços que o pacote pinta.
-
-    Quatro endereços por cartão, e o quinto só onde há lista. Todos com o prefixo da `chave`: a
-    página tem seis cartões e um `data-campo="selo"` sozinho seria pintado nos seis com o mesmo
-    valor (o que a distribuição de lista do piloto faz de propósito).
-    """
-    k = _a(lanc.chave)
-    acoes = (f'<div class="acoes" data-campo="{k}-acoes" '
-             f'data-hef-alvo="html">{acoes_html(lanc)}</div>')
-    lista = (
-        f'\n        <div class="lanc-fora" data-campo="{k}-fora" '
-        f'data-hef-alvo="html">{lanc.fora}</div>'
-        if lanc.tem_lista else ""
-    )
-    return f'''      <div class="lanc {MOLDURA[lanc.selo]}" data-lancador="{k}">
-        <div class="lanc-topo">
-          <span class="lanc-nome">{_e(lanc.nome)}</span>
-          <span data-campo="{k}-selo" data-hef-alvo="html">{selo_html(lanc.selo)}</span>
-          <span class="lanc-jogos" data-campo="{k}-jogos">{_e(lanc.jogos)}</span>
-        </div>
-        <div class="lanc-diz" data-campo="{k}-diz" data-hef-alvo="html">{lanc.diz}</div>
-        {acoes}{lista}
-      </div>'''
 
 
-def cartoes_html(lancadores: list[Lancador]) -> str:
-    """A grade inteira. Usada pelo gerador; o pacote pinta campo a campo."""
-    return "\n".join(um_cartao(x) for x in lancadores)
 
 
-NOVO_SEM_ALVO = "Um lançador ou emulador que você usa"
-
-NOVO_PARA_O_CARTAO = "{nome} — onde ele está nesta máquina"
 
 
-DICA_DO_NOVO = (
-    "Diga o comando, o caminho do programa (é assim que entra um AppImage solto) ou o nome do "
-    "atalho — os três exemplos estão no campo. Confiro no disco antes de guardar.")
 
 
-def tela_do_registro_html(para_quem: str = NOVO_SEM_ALVO) -> str:
-    """A pop-up em que o usuário diz onde o lançador está. Sem uma linha de script.
 
-    Abre por `:target` (`monta.CSS_POPUP`, o mecanismo das cinco pop-ups das abas 06 e 08): o botão
-    é uma âncora para o `id` daqui, e o fechar e o `Cancelar` são âncoras para `#`; um segundo
-    mecanismo seria o vocabulário que o `CSS_POPUP` subiu para o `monta.py` para não existir.
-
-    **Dois campos, e o segundo é o mínimo**: o nome é o rótulo do cartão; o produto precisa do
-    comando ou caminho, e quem chega pelo botão de um cartão não precisa nem do primeiro. **O
-    segundo tem duas portas** (10/09/2026, decisão de produto, opção C): ao lado do campo está
-    :data:`PROCURAR_O_ARQUIVO_ROTULO`, que abre o seletor do sistema para apontar o `.desktop`; **o
-    campo FICA** porque um AppImage solto não tem `.desktop` e é o caso que a frase do cartão
-    promete cobrir.
-
-    O `href` do botão é o `id` desta caixa, não `#`: um `#` mudaria o `:target` e FECHARIA a pop-up
-    no clique que abre o seletor. O glifo de fechar vai como entidade (`&times;`) por LINT: os
-    `aba*.py` têm isenção de `RUF001`/`RUF002` no `pyproject.toml` e este módulo, o desenho
-    compartilhado, não; a régua estrita impede caractere ambíguo num valor que o produto compara.
-
-    A caixa de texto não tem `data-campo` (ver :data:`NOVO_ALVO`): o piloto recolhe `data-linha` e
-    pinta só a linha de cima, texto do produto. O título não é o rótulo de nenhum dos dois botões
-    (ver :data:`TELA_DO_NOVO_TITULO`): a caixa é UMA com dois caminhos, e titulá-la pela palavra de
-    um faria metade das aberturas contradizer a linha abaixo.
-
-    **O «?» encurtou em 11/09/2026 — A2-033, aprovada pelo usuário: 403 → 165.** O parágrafo do meio
-    era a dica do campo em prosa (o `placeholder` já mostra `emulador · /opt/Emulador/emulador ·
-    org.exemplo.Emulador`) e o de cima descrevia como o produto PROCURA, mecânica dita de novo pela
-    recusa de `_achar_o_que_o_usuario_digitou` quando serve. Sobrou o que o usuário precisa antes de
-    digitar: o que vale, e que o produto confere antes de guardar.
-    """
-    return f'''<div class="tela-nova" id="{TELA_DO_NOVO}">
-  <div class="tn-cx">
-    <div class="tn-topo">
-      <span class="tn-tit" data-dica="{_a(DICA_DO_NOVO)}">{_e(TELA_DO_NOVO_TITULO)}</span>
-      <a class="tn-x" href="#" title="Fechar">&times;</a>
-    </div>
-    <div class="tn-corpo">
-      <div class="lanc-novo-para" data-campo="{NOVO_PARA_QUEM}">{_e(para_quem)}</div>
-      <label class="lanc-novo-campo">
-        <span>Como ele se chama</span>
-        <input type="text" data-linha="{NOVO_ROTULO}" placeholder="Meu emulador">
-      </label>
-      <label class="lanc-novo-campo">
-        <span>Onde ele está</span>
-        <div class="lanc-novo-linha">
-          <input type="text" data-linha="{NOVO_ALVO}"
-                 placeholder="Emulador  ·  /opt/emulador/emulador  ·  org.exemplo.emulador">
-          <a class="btn" href="#{TELA_DO_NOVO}"
-             data-gesto="{_a(PROCURAR_O_ARQUIVO)}"
-             data-hef-forma="{_a(TELA_DO_NOVO)}"
-             >{_e(PROCURAR_O_ARQUIVO_ROTULO)}</a>
-        </div>
-      </label>
-    </div>
-    <div class="tn-rod">
-      <a class="btn" href="#">Cancelar</a>
-      <a class="btn roxo" href="#" data-gesto="{_a(ADICIONAR)}"
-         data-hef-forma="{_a(TELA_DO_NOVO)}">Adicionar</a>
-    </div>
-  </div>
-</div>'''
 
 
 def valores_do_cartao(lanc: Lancador) -> dict[str, str]:
@@ -422,7 +327,6 @@ def conta_html(achados: int, impedidos: int) -> str:
 
 
 SUFIXOS = ("-selo", "-jogos", "-diz", "-acoes")
-SUFIXO_DA_LISTA = "-fora"
 
 
 @dataclass(frozen=True)
@@ -545,13 +449,11 @@ DIZ_NAO_ACHEI = "<b>Fora dos caminhos conhecidos</b>"
 
 DIZ_NAO_LI = "<b>Biblioteca da Steam ilegível</b>"
 
-ADICIONAR_NOVO_ROTULO = "Adicionar um lançador"
 
 PROCURAR_O_ARQUIVO = "procurar-o-arquivo"
 
 PROCURAR_O_ARQUIVO_ROTULO = "Escolher o arquivo…"
 
-TELA_DO_NOVO_TITULO = "Adicionar um lançador"
 
 REMOVER = "esquecer-lancador"
 
@@ -562,7 +464,6 @@ TELA_DO_NOVO = "novo-lancador"
 NOVO_ROTULO = "lanc-novo-rotulo"
 NOVO_ALVO = "lanc-novo-alvo"
 NOVO_COMO = "lanc-novo-como"
-NOVO_PARA_QUEM = "lanc-novo-para-quem"
 
 
 def linha_do_wrapper_html(linha: str) -> str:
@@ -794,25 +695,19 @@ def acao_de_tirar(chave: str) -> Acao:
 
 
 TELA_DA_ESCOLHA = "escolher-jogo"
-MIOLO_DA_ESCOLHA = "lanc-escolha"
 ESCOLHA = "lanc-escolha-jogo"
 
 EXCLUIR = "adicionar-a-exclusao"
 EXCLUIR_ROTULO = "Lista de exclusão"
-EXCLUIR_TITULO = "Adicionar à lista de exclusão"
 DICA_EXCLUIR = (
     "Adicionar jogo à lista de exclusão do Hefesto: o jogo passa a ver o "
     "controle como se o Hefesto não estivesse instalado — sem máscara, sem "
     "perfil, sem luz, sem vibração do Hefesto, sem Proton fixado. «Tirar da "
     "lista» devolve tudo.")
-CONFIRMAR_EXCLUSAO = "confirmar-exclusao"
-CONFIRMAR_EXCLUSAO_ROTULO = "Adicionar à lista"
 
 CRIAR_PERFIL = "criar-perfil-para-um-jogo"
 CRIAR_PERFIL_ROTULO = "Criar perfil"
 CRIAR_PERFIL_TITULO = "Criar perfil para um jogo"
-CONFIRMAR_PERFIL = "confirmar-perfil"
-CONFIRMAR_PERFIL_ROTULO = "Criar o perfil"
 
 
 def acao_de_excluir(chave: str) -> Acao:
@@ -849,70 +744,8 @@ class JogoParaEscolher:
     marcado: bool = False
 
 
-NOTA_DO_EMULADOR = (
-    "Todos os jogos abrem na mesma janela do emulador, e o Hefesto não sabe "
-    "qual deles está aberto. Por isso a exclusão vale para o emulador inteiro.")
-NENHUM_JOGO_PARA_ESCOLHER = (
-    "Nenhum jogo aqui ainda. Quando houver, eles aparecem nesta lista.")
-O_ULTIMO_QUE_ABRIU = "o último que você abriu"
 
 
-def miolo_da_escolha_html(modo: str, nome_do_lancador: str,
-                          jogos: list[JogoParaEscolher],
-                          *, emulador: bool = False) -> str:
-    """O conteúdo inteiro da pop-up, para o lançador clicado e o modo pedido.
-
-    `modo` é :data:`EXCLUIR` ou :data:`CRIAR_PERFIL`. O confirmar leva `data-hef-forma` =
-    :data:`MIOLO_DA_ESCOLHA` e o piloto recolhe a opção MARCADA (`ESCOLHA`).
-    """
-    excluir = modo == EXCLUIR
-    titulo = (f"{EXCLUIR_TITULO} — {nome_do_lancador}" if excluir
-              else f"{CRIAR_PERFIL_TITULO} — {nome_do_lancador}")
-    if excluir:
-        para = ('O jogo que você escolher vai ver o controle <b>como se o '
-                'Hefesto não estivesse instalado</b>: sem máscara, sem perfil, '
-                'sem luz e sem vibração do Hefesto. «Tirar da lista» devolve tudo.')
-    else:
-        para = ('O perfil nasce na aba Perfis, já apontado para o jogo que você '
-                'escolher, e a tela vai para lá.')
-    linhas: list[str] = []
-    for jogo in jogos:
-        marca = " checked" if jogo.marcado else ""
-        tags = ""
-        if jogo.marcado and not emulador:
-            tags += f' <span class="excl-tag ok">{_e(O_ULTIMO_QUE_ABRIU)}</span>'
-        if not jogo.instalado:
-            tags += ' <span class="excl-tag">não instalado</span>'
-        linhas.append(
-            f'<label class="excl-jogo"><input type="radio" name="{ESCOLHA}" '
-            f'data-linha="{ESCOLHA}" value="{_a(jogo.chave)}"{marca}>'
-            f"<span>{_e(jogo.nome)}{tags}</span></label>")
-    if linhas:
-        corpo = '<div class="excl-lista">' + "".join(linhas) + "</div>"
-        if emulador:
-            corpo += f'<div class="excl-nota">{_e(NOTA_DO_EMULADOR)}</div>'
-        destino = "#" if excluir else "10-perfis.html"
-        confirmar = (
-            f'<a class="btn roxo" href="{destino}" '
-            f'data-gesto="{_a(CONFIRMAR_EXCLUSAO if excluir else CONFIRMAR_PERFIL)}" '
-            f'data-hef-forma="{_a(MIOLO_DA_ESCOLHA)}">'
-            f"{_e(CONFIRMAR_EXCLUSAO_ROTULO if excluir else CONFIRMAR_PERFIL_ROTULO)}</a>")
-    else:
-        corpo = f'<div class="excl-nota">{_e(NENHUM_JOGO_PARA_ESCOLHER)}</div>'
-        confirmar = ""
-    return f"""<div class="tn-topo">
-      <span class="tn-tit" data-dica="{_a(DICA_EXCLUIR if excluir else
-        "Um gravador só: o perfil é criado pela aba Perfis.")}">{_e(titulo)}</span>
-      <a class="tn-x" href="#" title="Fechar">&times;</a>
-    </div>
-    <div class="tn-corpo">
-      <div class="lanc-novo-para">{para}</div>
-      {corpo}
-    </div>
-    <div class="tn-rod">
-      <a class="btn" href="#">Cancelar</a>
-      {confirmar}
-    </div>"""
 
 
 def cartao_da_steam(lida: Leitura | None) -> Lancador:
@@ -1130,12 +963,10 @@ class Quadro:
 __all__ = [
     "ABRIR",
     "ADICIONAR",
-    "ADICIONAR_NOVO_ROTULO",
     "ADICIONAR_ROTULO",
     "AINDA_LENDO",
     "APONTAR_ROTULO",
     "A_STEAM",
-    "CLASSE_DA_GRADE",
     "CONFIGURAR_ROTULO",
     "DIZ_NAO_ACHEI",
     "DIZ_NAO_LI",
@@ -1147,25 +978,19 @@ __all__ = [
     "NOME_DOS_OUTROS",
     "NOVO_ALVO",
     "NOVO_COMO",
-    "NOVO_PARA_O_CARTAO",
-    "NOVO_PARA_QUEM",
     "NOVO_ROTULO",
-    "NOVO_SEM_ALVO",
     "OUTROS",
     "PROCURAR_O_ARQUIVO",
     "PROCURAR_O_ARQUIVO_ROTULO",
     "REMOVER",
     "REMOVER_ROTULO",
-    "SELETOR_DA_GRADE",
     "SELOS",
     "SEM_DISCO",
     "SEM_FONTE",
     "SEM_LISTA",
     "STEAM",
     "SUFIXOS",
-    "SUFIXO_DA_LISTA",
     "TELA_DO_NOVO",
-    "TELA_DO_NOVO_TITULO",
     "Acao",  # (noqa-acento)
     "DoDisco",
     "JogoNaLista",
@@ -1181,7 +1006,6 @@ __all__ = [
     "cartao_da_steam",
     "cartao_sem_censo",
     "cartoes",
-    "cartoes_html",
     "conta_html",
     "linha_do_wrapper_html",
     "linhas_de_jogos",
@@ -1191,7 +1015,5 @@ __all__ = [
     "procurados",
     "resposta_do_flatpak",
     "selo_html",
-    "tela_do_registro_html",
-    "um_cartao",
     "valores_do_cartao",
 ]
