@@ -25,9 +25,11 @@ permissões que a pessoa aceitou.
 
 1. **O manifesto** (`mods/manifesto.py`) é JSON lido por pydantic com `extra="forbid"`. É JSON porque o
    projeto aceita Python 3.10, que não tem `tomllib`.
-   - Campos: `id`, `nome`, `versao`, `api` (faixa como `">=1,<3"`), `licenca` (SPDX), `descricao`,
-     `aviso`, `tipos`, `processo.executar`, `permissoes`, `opcoes`, `agora`, `parar_tudo`, `lancador`,
-     `tema`, `aparelhos`.
+   - Campos: `id`, `nome`, `versao`, `api` (faixa como `">=1,<3"`), `hefesto`, `licenca` (SPDX), `descricao`,
+     `aviso`, `icone`, `cor`, `tipos`, `processo`, `preparar`, `desfazer`, `permissoes`, `opcoes`, `agora`,
+     `conexoes`, `parar_tudo`, `chave`, `acoes`, `aparelhos_acoes`, `aparelhos_controles`, `lancador`, `tema`,
+     `aparelhos`, `substitui`, `leva_dados`, `estilos`, `modos_de_aba`, `abas`, `pagina` e `portas` (o que cada
+     um declara está na [porta](../protocol/porta-das-modificacoes.md)).
    - `tipos` é um ou mais de `processo`, `lancador` e `tema` (o `perfil` saiu em 29/11/2026: nada o lia). O tipo
      `processo` anda com o bloco `processo`, e o `lancador` com o bloco e a permissão `lancador` (os campos do
      bloco estão na [porta](../protocol/porta-das-modificacoes.md)).
@@ -35,17 +37,25 @@ permissões que a pessoa aceitou.
      ««Nome» pede a porta >=3, e este Hefesto fala a 2.» A 2 (19/10/2026) acrescentou o `aviso` e o
      `lancador.jogos`.
    - `opcoes` é o bloco das escolhas que a tela mostra no ajuste de cada modificação, com os tipos
-     `escolha`, `ligado`, `numero`, `cor`, `deslizante` e `jogos`.
+     `escolha`, `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `css`, `endereco`, `por_botao`, `livre`,
+     `importar` e `memoria`.
 2. **As permissões**, uma palavra cada, aparecem antes de ligar:
-   - `ler:<tópico>`;
-   - `escrever:luz|vibracao|gatilho`;
-   - `rede:nenhuma|local|internet`;
-   - `publicar:jogo.acessorio` e `pedir:luz.pulso`;
+   - `ler:<tópico>`, um por tópico da porta: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
+     `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`,
+     `ler:jogo.som`, `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`,
+     `ler:jogo.estilo`, `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba` e `ler:acessorios.gesto`;
+   - `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`, `escrever:som`,
+     `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
+   - `rede:nenhuma`, `rede:local` e `rede:internet`;
+   - `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso` e `pedir:lancador.abrir`;
    - `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.
 
-   Toda escrita leva o `uniq`, porque escrever em todos é proibido (BROADCAST-PROIBIDO-01). A escrita também
-   nunca entra num canal que o jogo está escrevendo naquele controle. Uma atualização que pede permissão
-   nova desliga a modificação até o novo «sim».
+   Toda escrita leva o `uniq`, porque escrever em todos é proibido (BROADCAST-PROIBIDO-01). Nota de 29/11/2026: até
+   01/11/2026 a escrita nunca entrava num canal que o jogo estivesse escrevendo naquele controle, e isso caducou. Em
+   cada canal vale o pedido mais forte, do jogo ou de uma extensão, sem dono fixo (`FonteDeFora` e
+   `EMPATE_DO_BRILHO` em `daemon/subsystems/tato_vivo.py`; a Origem é a D-2410-A-PORTA-ENTREGA-AS-ENTRADAS-DE-CADA-CONTROLE-EM-TODO-MODO). Só o Modo
+   Nativo recusa toda escrita. O contrato está em «O teto e o mais forte», na porta. Uma atualização que pede
+   permissão nova desliga a modificação até o novo «sim».
 3. **A porta** é `$XDG_RUNTIME_DIR/hefesto-dualsense4unix/mods.sock`, com modo `0600`, e nunca o socket
    principal. O contrato está em [porta-das-modificacoes.md](../protocol/porta-das-modificacoes.md).
    - A entrada exige duas coisas: a ficha aleatória de cada execução e o `SO_PEERCRED` do processo que o
@@ -73,7 +83,7 @@ permissões que a pessoa aceitou.
        `/var`, `/sys`, `/run`, `/mnt`, `/media`, `/srv` e `/home` nascem vazios (nem o diário do
        sistema, nem socket de `/run`, nem o endereço de controle ou de placa de rede alcança a
        extensão; medido em 19/11/2026). Volta só o que a permissão pede: com `bluetooth`, o
-       `/run/dbus`, o `/sys/class/bluetooth` e uma pasta sintética no lugar de
+       `/sys/class/bluetooth`, o soquete do proxy do BlueZ no lugar do `/run/dbus` (nota de 29/11/2026 abaixo) e uma pasta sintética no lugar de
        `/sys/bus/hid/devices`, só com os links dos HID do rádio (barramento `0005`) e os do
        VID:PID declarado e aceito (o teclado, o mouse e o controle pelo cabo ficam fora; os links
        apontam para fora da caixa, e o `uevent` e o `HID_UNIQ` dos outros não se leem; medido em
@@ -160,4 +170,11 @@ porque é só ele que o barramento publica.
   inclusive o controle pelo protocolo do DSX.
 - Com o `pasta`, a extensão alcança no `127.0.0.1` da casa só a porta declarada: o Intiface que a
   pessoa mudou de porta na máquina fica fora até a extensão declarar a porta nova.
-- O `uninstall.sh` ainda não conhece os lugares novos.
+- Nota de 29/11/2026, sobre o `bluetooth` na caixa. Desde 25/11/2026 a extensão com `bluetooth` não recebe o
+  `/run/dbus` nem o barramento do sistema: o supervisor abre, por extensão, um `xdg-dbus-proxy` com o
+  `FILTRO_DO_BLUEZ` (`integrations/bluez_dbus.py`) e monta o soquete dele na caixa em
+  `/run/dbus/system_bus_socket`, avisado pela `DBUS_SYSTEM_BUS_ADDRESS` (`mods/supervisor.py`). O proxy só vê o
+  `org.bluez`; passam a leitura dos objetos e das propriedades, o `Connect` e o `Disconnect` do aparelho, a
+  descoberta e as leituras, escritas e notificações do GATT; `RemoveDevice`, `Set` e `Pair` ficam barrados, e o cliente
+  que ignora a variável não acha o barramento. Sem o `xdg-dbus-proxy` a extensão com `bluetooth` não abre. O detalhe
+  está na [porta](../protocol/porta-das-modificacoes.md), em «O Bluetooth da extensão».
