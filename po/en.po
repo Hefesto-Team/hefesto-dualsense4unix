@@ -3,7 +3,7 @@
 # This file is distributed under the same license as the hefesto-dualsense4unix package.
 # Vitoria Maria <[REDACTED]>, 2026.
 #
-# Traducoes EN para o catalogo baseline v3.4.0.
+# Traduções EN das frases que o produto diz hoje.
 # Sem ambiguidade: texto tecnico simples; preservar markup Pango (<span>, <b>,
 # <i>) e format specifiers (%s, %d) exatamente como no msgid.
 msgid ""

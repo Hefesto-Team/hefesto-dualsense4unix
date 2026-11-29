@@ -21,7 +21,7 @@ pede os dois e nunca rebaixa uma biblioteca que o atualizador subiu.
 | Peça | Versão |
 |---|---|
 | Sistema | Pop!_OS 24.04, sessão COSMIC (Wayland) |
-| Kernel | `7.0.11-76070011-generic`, `7.1.5-76070105-generic`, `7.2.6-76070206-generic` e `7.2.15-76070215-generic`, o que os módulos do Hefesto validaram; o último é o que roda hoje, subido pelo atualizador |
+| Kernel | `7.0.11-76070011-generic`, `7.1.5-76070105-generic`, `7.2.6-76070206-generic` e `7.2.15-76070215-generic`, os builds em que os módulos do Hefesto foram validados |
 | Python | 3.12 |
 | BlueZ | 5.88, pelo BlueZ corrigido que o instalador oferece (o apt do 24.04 tem o 5.72) |
 | Instalação | `./install.sh`, formato nativo |
