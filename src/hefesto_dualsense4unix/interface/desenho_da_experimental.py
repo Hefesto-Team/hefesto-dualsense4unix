@@ -90,6 +90,8 @@ class Extensao(NamedTuple):
     pede: str = ""
     espera: str = ""
     atualizacao: Sequence[str] = ()
+    ajustavel: bool = True
+    abre_a_configuracao: bool = False
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -114,10 +116,13 @@ def processo_de(ligada: bool, estado: str) -> str:
 
 EXTENSOES = (
     Extensao("kytyps5", "KytyPS5", "Os jogos do KytyPS5 na fila dos lançadores, com o perfil de cada um",
-             "#modificacao", "cyan"),  # (noqa-acento)
+             "#modificacao", "cyan", abre_a_configuracao=True),  # (noqa-acento)
     Extensao("exemplo", "Minha extensão", "Uma extensão com opções em três grupos",
              "#modificacao"),  # (noqa-acento)
+    Extensao("contador", "Contador de horas", "Conta as horas de cada jogo",
+             "#modificacao", "green", ajustavel=False),  # (noqa-acento)
 )
+GESTO_DA_CONFIGURACAO_DO_LANCADOR = "abrir-a-configuracao-do-lancador"
 
 
 def _icone(chave: str, tamanho: int = 16) -> str:
@@ -276,6 +281,20 @@ def espera_o_sim_html(frases: Sequence[str]) -> str:
             f'<span class="ja-es-lista">{itens}</span></details></div>')
 
 
+def _engrenagem_da_extensao(ext: Extensao) -> str:
+    """A engrenagem da linha: abre a janela das opções, ou, na extensão de lançador que só
+    declara a configuração do programa, essa configuração; sem nenhuma das duas, não nasce."""
+    if not ext.ajustavel and not ext.abre_a_configuracao:
+        return "<span></span>"
+    if ext.abre_a_configuracao:
+        return (f'<a class="ext-conf" href="#" data-gesto="{GESTO_DA_CONFIGURACAO_DO_LANCADOR}" '
+                f'data-v="{_a(ext.chave)}" data-dica="Abrir a configuração do {_a(ext.nome)}">'
+                f"{_engrenagem()}</a>")
+    return (f'<a class="ext-conf" href="{_a(ext.janela)}" data-gesto="configurar-modificacao" '
+            f'data-v="{_a(ext.chave)}" data-dica="Configurações: {_a(ext.nome)}">'
+            f"{_engrenagem()}</a>")
+
+
 def extensao_html(ext: Extensao) -> str:
     """Uma linha do quadro «Extensões». Nome, versão e dica vêm do manifesto de terceiros: escapados."""
     menu = (f'\n            <div class="ext-menu ext-pop aberto" data-menu="{_a(ext.chave)}">{ext.menu}</div>'
@@ -287,7 +306,7 @@ def extensao_html(ext: Extensao) -> str:
               {_o_que_a_extensao_faz(ext)}
             </div>
             {_chave_html(ext)}
-            <a class="ext-conf" href="{_a(ext.janela)}" data-gesto="configurar-modificacao" data-v="{_a(ext.chave)}" data-dica="Configurações: {_a(ext.nome)}">{_engrenagem()}</a>
+            {_engrenagem_da_extensao(ext)}
             <button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(ext.chave)}" data-dica="Atualizar, ver as permissões ou remover">⋮</button>{menu}
           </div>'''
 

@@ -1580,13 +1580,28 @@ def _extensao_de(item: _Instalada) -> Any:
     if esperando:
         versao = f"{e.versao} · a {esperando} espera o «Atualizar»"
         dica = " ".join(x for x in (getattr(e, "motivo_da_espera", ""), dica) if x)
+    ajustavel, configuracao = _o_que_a_engrenagem_abre(item.manifesto)
     return exp.Extensao(
         chave=e.id, nome=e.nome, dica=dica, janela=JANELA_DA_EXTENSAO,
         versao=versao, selo=exp.SELO_DA_ORIGEM.get(e.origem, "Oficial"),
         ligada=e.ligada, menu=menu, processo=exp.processo_de(e.ligada, item.estado),
         porque=item.porque, pede=_o_que_pede(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
-        atualizacao=_o_que_a_atualizacao_espera(item))
+        atualizacao=_o_que_a_atualizacao_espera(item), ajustavel=ajustavel,
+        abre_a_configuracao=configuracao)
+
+
+def _o_que_a_engrenagem_abre(manifesto: Any) -> tuple[bool, bool]:
+    """``(ajustavel, abre_a_configuracao)``: a engrenagem abre a janela das opções, ou o comando
+    ``lancador.configuracao`` da extensão que não tem opções; sem nenhum dos dois, não nasce. O
+    manifesto que não se lê deixa a engrenagem, e a janela diz a recusa."""
+    from hefesto_dualsense4unix.mods.manifesto import configuracao_do_lancador, tem_o_que_ajustar
+
+    if manifesto is None or tem_o_que_ajustar(manifesto):
+        return True, False
+    if "lancador" in manifesto.tipos and configuracao_do_lancador(manifesto):
+        return True, True
+    return False, False
 
 
 def _o_que_a_atualizacao_espera(item: _Instalada) -> tuple[str, ...]:
@@ -1955,6 +1970,47 @@ def configurar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
     _montar_a_janela_da_extensao(mod_id)
     carga = _a_pintura_agora(ctx)
     return {**carga, "recado": recusa} if recusa else carga
+
+
+@gesto("07-lancadores.html", exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR,
+       grava="_abrir_a_configuracao_do_lancador")
+def abrir_a_configuracao_do_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """A engrenagem da extensão de lançador que não tem opções: abre a configuração do programa.
+
+    O comando é o ``lancador.configuracao`` do manifesto, coberto pelo «sim» como «Abrir fora da
+    caixa»; a extensão sem ele não tem engrenagem, e o gesto recusa.
+    """
+    mod_id = _id_do_clique(o, exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR)
+    recado = _abrir_a_configuracao_do_lancador(mod_id)
+    return {**_a_pintura_agora(ctx), "recado": recado}
+
+
+def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
+    """Roda o comando de configuração da extensão, solto da interface, e diz o que abriu."""
+    import os
+    import subprocess
+
+    from hefesto_dualsense4unix.mods.manifesto import configuracao_do_lancador
+    from hefesto_dualsense4unix.mods.supervisor import _resolver_o_comando
+
+    item = _a_instalada(mod_id)
+    nome = item.entrada.nome
+    comando = (configuracao_do_lancador(item.manifesto)
+               if item.manifesto is not None and "lancador" in item.manifesto.tipos else ())
+    if not comando:
+        raise RuntimeError(f"{nome} não declara uma configuração para abrir. Nada foi aberto.")
+    codigo = _lugares().codigo / mod_id
+    resolvido = _resolver_o_comando(codigo, list(comando))
+    if resolvido is None:
+        raise RuntimeError(f"Não achei o programa de configuração de {nome}: {comando[0]}.")
+    try:
+        subprocess.Popen(
+            resolvido, cwd=codigo, env=dict(os.environ), start_new_session=True,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as exc:
+        raise RuntimeError(
+            f"Não consegui abrir a configuração de {nome}: {exc.strerror or exc}.") from exc
+    return f"Abri a configuração de {nome}."
 
 
 @gesto("07-lancadores.html", exp.GESTO_DO_PARAR)
@@ -2727,6 +2783,7 @@ PROVAS: list[dict[str, Any]] = []
 SEM_ECO: tuple[str, ...] = (
            desenho.ADICIONAR, desenho.PROCURAR_O_ARQUIVO,
            "ligar-modificacao", "configurar-modificacao", "guardar-opcao-da-modificacao",
+           exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR,
            "mais-da-modificacao", "instalar-modificacao", "escolher-arquivo-da-modificacao",
            exp.GESTO_DE_IMPORTAR, exp.GESTO_DE_TIRAR, dtema.GESTO_DE_EXPORTAR,
            exp.GESTO_DO_PARAR, exp.GESTO_DA_CHAVE_DA_EXTENSAO,
