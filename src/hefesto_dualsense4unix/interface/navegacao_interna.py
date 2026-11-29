@@ -31,6 +31,8 @@ DIRECOES = ("cima", "baixo", "esquerda", "direita")
 
 LISTA_DE_GESTO = "lista-de-gesto"
 
+ORDEM = "ordem"
+
 PRAZO_DO_DONO_S = 3.0
 
 
@@ -295,8 +297,9 @@ class Selecoes:
     As operações são dicionários que a página executa: ``clicar`` (com o assento de quem
     apertou), ``escolha`` e ``trilho`` (um passo) e ``fechar``. Na lista de GESTO
     (:data:`LISTA_DE_GESTO`, primeira opção ``value=""``) o passo só ``marcar``, o X
-    ``entregar`` o ``change`` (só se a marcada não é a de antes) e sair sem o X (o O, ou o
-    dedo em outra caixa) ``desmarcar``: a lista volta a mostrar o que mostrava antes do passo.
+    ``entregar`` o ``change`` (só se a marcada não é a de antes) e sair sem o X (o O, ou o dedo
+    em outra caixa) ``desmarcar``: a lista volta a mostrar o que mostrava antes do passo. Na
+    :data:`ORDEM`: o X ``pegar``, a seta ``mover``, o X ``soltar`` e sair ``devolver``.
     """
 
     _de: dict[str, _Selecao] = field(default_factory=dict)
@@ -345,6 +348,8 @@ class Selecoes:
                     sel.dentro = False
                     if atual is not None and caixas[atual].tipo == LISTA_DE_GESTO:
                         ops.append({"op": "desmarcar", "endereco": caixas[atual].endereco})
+                    elif atual is not None and caixas[atual].tipo == ORDEM:
+                        ops.append({"op": "devolver", "endereco": caixas[atual].endereco})
                 elif popup:
                     ops.append({"op": "fechar"})
                 continue
@@ -356,18 +361,23 @@ class Selecoes:
                     sel.dentro = False
                     if caixa.tipo == LISTA_DE_GESTO:
                         ops.append({"op": "entregar", "endereco": caixa.endereco})
-                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO):
+                    elif caixa.tipo == ORDEM:
+                        ops.append({"op": "soltar", "endereco": caixa.endereco})
+                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM):
                     sel.dentro = True
+                    if caixa.tipo == ORDEM:
+                        ops.append({"op": "pegar", "endereco": caixa.endereco})
                 else:
                     ops.append({"op": "clicar", "endereco": caixa.endereco,
                                 "pref": pref_de.get(uniq, "")})
                 continue
             if sel.dentro and atual is not None and ato.tipo == "passo":
                 caixa = caixas[atual]
-                eixo = (("cima", "baixo") if caixa.tipo in ("lista", LISTA_DE_GESTO)
+                eixo = (("cima", "baixo") if caixa.tipo in ("lista", LISTA_DE_GESTO, ORDEM)
                         else ("esquerda", "direita"))
                 if ato.direcao in eixo:
-                    op = {"lista": "escolha", LISTA_DE_GESTO: "marcar"}.get(caixa.tipo, "trilho")
+                    op = {"lista": "escolha", LISTA_DE_GESTO: "marcar",
+                          ORDEM: "mover"}.get(caixa.tipo, "trilho")
                     ops.append({"op": op, "endereco": caixa.endereco,
                                 "passo": 1 if ato.direcao == eixo[1] else -1})
                 continue
@@ -378,6 +388,8 @@ class Selecoes:
             if indice is not None:
                 if sel.dentro and atual is not None and caixas[atual].tipo == LISTA_DE_GESTO:
                     ops.append({"op": "desmarcar", "endereco": caixas[atual].endereco})
+                elif sel.dentro and atual is not None and caixas[atual].tipo == ORDEM:
+                    ops.append({"op": "devolver", "endereco": caixas[atual].endereco})
                 sel.endereco, sel.dentro = caixas[indice].endereco, False
         return ops
 
