@@ -96,11 +96,6 @@ def texto_do_cadeado_cego(state: dict[str, Any] | None) -> str:
     return "" if state.get("window_detect_seeing") else TEXTO_DETECTOR_CEGO
 
 
-def _mode_label(mode_id: object) -> str:
-    """Rótulo do modo como a usuária o lê no botão (LEIGO-02) — função pura."""
-    return dict(_MODE_ITEMS).get(str(mode_id), str(mode_id))
-
-
 def _flavor_label(flavor_id: object) -> str:
     """Idem para a aparência do controle no jogo ("xbox" → "Xbox 360")."""
     return dict(_FLAVOR_ITEMS).get(str(flavor_id), str(flavor_id))

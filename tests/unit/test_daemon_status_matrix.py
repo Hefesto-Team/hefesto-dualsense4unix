@@ -179,8 +179,6 @@ class _Host(DaemonActionsMixin):
     """Host mínimo que permite monkeypatch de _systemctl_oneline e _read_daemon_pid."""
 
     def __init__(self) -> None:
-        self._daemon_autostart_guard = False
-        self._daemon_autostart_attempts = 0
         self._label = _FakeLabelObj()
         self._sw = _FakeSwitchObj()
         self._btn_migrate = _FakeButtonObj()
