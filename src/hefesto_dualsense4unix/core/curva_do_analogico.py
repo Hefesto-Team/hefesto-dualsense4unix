@@ -283,11 +283,7 @@ BOTOES_DO_TESTE: Final[tuple[str, ...]] = (
 
 
 def desvio_do_repouso(amostras: Iterable[tuple[int, int]]) -> float | None:
-    """O desvio do analógico solto, em % do curso: o raio que cobre 95 % das amostras de repouso.
-
-    Mede o analógico FÍSICO, antes de qualquer zona morta. Sem amostra, ``None``: medida que não
-    houve não vira zero.
-    """
+    """O raio, em % do curso, que cobre 95 % das amostras do analógico solto; sem amostra, None."""
     raios = sorted(
         math.hypot(_para_fracao(x), _para_fracao(y)) * 100.0 for x, y in amostras
     )
@@ -297,24 +293,19 @@ def desvio_do_repouso(amostras: Iterable[tuple[int, int]]) -> float | None:
 
 
 def proposta_de_zona_morta(desvio: float | None) -> int | None:
-    """A zona morta que cobre o desvio, ou ``None`` quando o analógico está centrado.
-
-    D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO: o desvio se corrige no computador, pela zona morta
-    do perfil, nunca no controle. Abaixo de ``LIMIAR_DO_DESVIO`` não há proposta; acima, o desvio
-    arredondado para cima mais ``MARGEM_DA_ZONA_MORTA``, no teto da faixa.
-    """
+    """A zona morta que cobre o desvio, ou None abaixo do limiar (D-2409-O-HEFESTO-NUNCA-GRAVA)."""
     if desvio is None or desvio < LIMIAR_DO_DESVIO:
         return None
     return min(math.ceil(desvio) + MARGEM_DA_ZONA_MORTA, FAIXA_DA_ZONA_MORTA[1])
 
 
 def curso_do_gatilho(amostras: Iterable[int]) -> int:
-    """O maior valor cru visto no gatilho (0 a 255); sem amostra, 0."""
+    """O maior valor cru visto no gatilho, de 0 a 255."""
     return max((min(max(int(v), 0), GATILHO_NO_FIM) for v in amostras), default=0)
 
 
 def botoes_vistos(apertos: Iterable[Iterable[str]]) -> tuple[int, int]:
-    """Quantos dos botões do teste já foram apertados, e quantos são: ``(vistos, total)``."""
+    """Os botões do teste já apertados e o total: ``(vistos, total)``."""
     vistos: set[str] = set()
     for aperto in apertos:
         vistos.update(b for b in aperto if b in BOTOES_DO_TESTE)

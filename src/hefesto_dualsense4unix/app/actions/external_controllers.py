@@ -50,9 +50,6 @@ _TYPE_BY_VIDPID: dict[str, str] = {
 MARCA_NINTENDO = "Nintendo"
 MARCA_XBOX = "Xbox"
 MARCA_8BITDO = "8BitDo"
-MARCA_SONY = "Sony"
-
-PIDS_DUALSHOCK_4 = frozenset({"05c4", "09cc"})
 
 _VENDOR_BY_VID: dict[str, str] = {
     "057e": MARCA_NINTENDO,
@@ -61,7 +58,7 @@ _VENDOR_BY_VID: dict[str, str] = {
     "0f0d": "HORI",
     "20d6": "PowerA",
     "28de": "Valve",
-    "054c": MARCA_SONY,
+    "054c": "Sony",
 }
 
 _NINTENDO_MODE_VIDS = frozenset({"057e"})
@@ -182,14 +179,14 @@ def chave_de_maquina(entry: dict[str, Any]) -> str | None:
     return limpo
 
 
-def ganha_controle_virtual(entry: dict[str, Any]) -> bool:
-    """O Pro Controller, o 8BitDo e o DualShock 4 ganham controle virtual, como o DualSense.
+MARCA_SONY = "Sony"
+PIDS_DUALSHOCK_4 = frozenset({"05c4", "09cc"})
 
-    D-3010-OS-EXTERNOS-GANHAM-CONTROLE-VIRTUAL. O 8BitDo no modo X-input fala como Xbox e
-    chega sem endereço: dele não se sabe a marca, e ele segue nativo. O DualShock 4 é o de
-    marca Sony com o PID `05c4` ou `09cc`: a marca vem do `brand_of`, em que o endereço vence o
-    VID, e o 8BitDo no modo PS4, que se apresenta com o mesmo par, segue o caminho dele. O
-    Access controller (`054c:0e5f`) fica fora até ser medido num aparelho.
+
+def ganha_controle_virtual(entry: dict[str, Any]) -> bool:
+    """O Pro Controller, o 8BitDo e o DualShock 4 (marca Sony, PID 05c4 ou 09cc) ganham virtual.
+
+    D-3010-OS-EXTERNOS-GANHAM-CONTROLE-VIRTUAL. Sem endereço o 8BitDo em X-input segue nativo.
     """
     marca = brand_of(entry)
     if marca == MARCA_8BITDO:

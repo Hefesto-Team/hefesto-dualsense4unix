@@ -1609,6 +1609,39 @@ _SEM_CAMINHO_HOJE: dict[str, str] = {
         "chamador a esta função é REGRESSÃO até que a decisão seja revertida, "
         "e quando for, o `bt_active_mode.sh` para de costurar NO MESMO commit."
     ),
+    # sai com: O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01
+    "core/curva_do_analogico.py::botoes_vistos": (
+        "29/11/2026 — as medidas do teste do controle "
+        "(O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01). O caminho se perde na janela "
+        "«Testar o controle» da aba Conexões, que ainda não nasceu: o desenho A está "
+        "escolhido e a janela, o acumulador dos três segundos de repouso e os gestos "
+        "faltam em `src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py`. Fecha "
+        "quando o acumulador da janela chamar esta medida."
+    ),
+    "core/curva_do_analogico.py::curso_do_gatilho": (
+        "29/11/2026 — as medidas do teste do controle "
+        "(O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01). O caminho se perde na janela "
+        "«Testar o controle» da aba Conexões, que ainda não nasceu: o desenho A está "
+        "escolhido e a janela, o acumulador dos três segundos de repouso e os gestos "
+        "faltam em `src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py`. Fecha "
+        "quando o acumulador da janela chamar esta medida."
+    ),
+    "core/curva_do_analogico.py::desvio_do_repouso": (
+        "29/11/2026 — as medidas do teste do controle "
+        "(O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01). O caminho se perde na janela "
+        "«Testar o controle» da aba Conexões, que ainda não nasceu: o desenho A está "
+        "escolhido e a janela, o acumulador dos três segundos de repouso e os gestos "
+        "faltam em `src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py`. Fecha "
+        "quando o acumulador da janela chamar esta medida."
+    ),
+    "core/curva_do_analogico.py::proposta_de_zona_morta": (
+        "29/11/2026 — as medidas do teste do controle "
+        "(O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01). O caminho se perde na janela "
+        "«Testar o controle» da aba Conexões, que ainda não nasceu: o desenho A está "
+        "escolhido e a janela, o acumulador dos três segundos de repouso e os gestos "
+        "faltam em `src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py`. Fecha "
+        "quando o acumulador da janela chamar esta medida."
+    ),
 }
 
 
