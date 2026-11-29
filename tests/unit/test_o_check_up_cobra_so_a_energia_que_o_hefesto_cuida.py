@@ -136,7 +136,8 @@ def test_o_radio_que_nao_e_usb_nao_cobra_o_btusb(tmp_path: Path, usb: bool) -> N
         _radio(sysfs, sysfs / "devices" / "platform" / "serial8250" / "serial0" / "serial0-0")
     sem_btusb = tmp_path / "sem-btusb" / "enable_autosuspend"
     item = exame.energia_do_radio(
-        parametro=sem_btusb, conf=tmp_path / "sem-conf", bluetooth=sysfs / "class" / "bluetooth"
+        parametro=sem_btusb, conf=tmp_path / "sem-conf", bluetooth=sysfs / "class" / "bluetooth",
+        fontes_de_energia=sysfs / "class" / "power_supply",
     )
     saida = _doctor(sysfs, "check_btusb_autosuspend", HEFESTO_DOCTOR_BTUSB_PARAM=str(sem_btusb),
                     HEFESTO_DOCTOR_BTUSB_CONF=str(tmp_path / "sem-conf"))

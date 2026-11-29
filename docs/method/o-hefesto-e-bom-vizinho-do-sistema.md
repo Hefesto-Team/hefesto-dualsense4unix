@@ -135,7 +135,7 @@ da regra 5.
 
 | arquivo | 1 | 2 | 3 | 4 | 5 |
 | --- | --- | --- | --- | --- | --- |
-| `hefesto-btusb-no-autosuspend` | `btusb enable_autosuspend=0`: **todo adaptador Bluetooth**, sem olhar a bateria (risco 8) | no carregar do módulo | a bateria do notebook | nada | `uninstall.sh` |
+| `hefesto-btusb-no-autosuspend` | `btusb enable_autosuspend=0`: todo adaptador Bluetooth de computador sem bateria; com bateria o install não grava e tira o de um install antigo (29/11/2026, risco 8) | no carregar do módulo | a bateria do notebook, só no pacote (deb, rpm, arch), que o grava em `/usr/lib/modprobe.d` sem olhar a bateria | nada | `uninstall.sh` |
 | `hefesto-dualsense-storm` | `snd_usb_audio quirk_flags` só de `054c:0ce6` e `054c:0df2` | idem | só controles | nada | `uninstall.sh` |
 | `hefesto-uhid`, `hefesto-hid-playstation`, `hefesto-hid-nintendo` | parâmetros dos módulos DKMS nossos | idem | só controles | nada | `uninstall.sh` |
 | `/etc/modules-load.d/hefesto-dualsense4unix.conf` | carrega `uinput` e `uhid` em todo boot, com controle ou sem | no boot | ninguém | nada | `uninstall.sh` |
@@ -208,7 +208,7 @@ no `PermissionStore`, gravada pelo portal depois do clique, e não há `conf.d` 
 | 5 | **Os vigias repetem a mesma frase:** ~12 mil linhas por dia, 3,4% das 355 mil do diário, e a guarda da Steam roda 135 vezes. Risco baixo: quem enche o diário é o `cosmic-session`, com 246 mil | as contagens do inventário | `OS-VIGIAS-NAO-ENCHEM-O-DIARIO-DO-SISTEMA-01` |
 | 6 | **O uninstall deixa o portal nosso e o pino do apt** | `grep -c portal-cosmic uninstall.sh` dá 0 | `O-UNINSTALL-DEVOLVE-O-PORTAL-DA-DISTRIBUICAO-01` |
 | 7 | **Nada impede o próximo contato sem proteção** | a tabela dos nomes D-Bus foi feita à mão | `A-REGUA-DO-BOM-VIZINHO-01` |
-| 8 | **O rádio do notebook nunca dorme.** A `81-hefesto-usb-power` guarda o adaptador com a bateria; o `btusb enable_autosuspend=0` vale em toda máquina | o passo 3d do install grava sem olhar a bateria (lido); o custo em bateria falta medir | `O-RADIO-DO-NOTEBOOK-DORME-NA-BATERIA-01` |
+| 8 | **O rádio do notebook nunca dorme.** A `81-hefesto-usb-power` guarda o adaptador com a bateria; o `btusb enable_autosuspend=0` valia em toda máquina | 29/11/2026: o passo 3d do install passou a pular o conf com bateria (decisão por delegação, a validar, estende a de 13/10); o custo em bateria segue sem medida, e o pacote (deb, rpm, arch) ainda grava o conf | `O-RADIO-DO-NOTEBOOK-DORME-NA-BATERIA-01` |
 
 ## O que caiu na medição
 

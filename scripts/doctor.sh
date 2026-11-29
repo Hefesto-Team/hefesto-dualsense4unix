@@ -2730,6 +2730,8 @@ check_btusb_autosuspend() {
         pass "btusb sem autosuspend (enable_autosuspend=N) — o rádio dos controles não dorme"
     elif _doctor_radio_fora_do_usb; then
         pass "o adaptador Bluetooth não é USB (UART, SDIO ou PCIe): a economia do btusb não se aplica"
+    elif _doctor_tem_bateria; then
+        info "btusb segue a economia do kernel (enable_autosuspend=${val:-sem o módulo}), de propósito: o computador tem bateria, e o adaptador acordado custaria a carga de quem joga fora da tomada"
     elif [[ -z "${conf}" ]] && ! conf="$(_regra_que_o_kmod_le hefesto-btusb-no-autosuspend.conf)"; then
         info "não consegui perguntar ao Hefesto onde o kmod lê o modprobe.d do btusb (enable_autosuspend=${val:-sem o módulo})"
     elif [[ -f "${conf}" && -z "${val}" ]]; then

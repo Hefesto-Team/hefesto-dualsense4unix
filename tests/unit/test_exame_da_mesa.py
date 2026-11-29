@@ -31,7 +31,12 @@ def _ensaio_do_radio(tmp_path: Path, valor: str | None, *, com_conf: bool) -> di
     conf = tmp_path / "hefesto-btusb-no-autosuspend.conf"
     if com_conf:
         conf.write_text("options btusb enable_autosuspend=0\n", encoding="utf-8")
-    return {"parametro": parametro, "conf": conf, "bluetooth": tmp_path / "sem-bluetooth"}
+    return {
+        "parametro": parametro,
+        "conf": conf,
+        "bluetooth": tmp_path / "sem-bluetooth",
+        "fontes_de_energia": tmp_path / "sem-fontes",
+    }
 
 
 def _porta(raiz: Path, nome: str, controle: str) -> None:
