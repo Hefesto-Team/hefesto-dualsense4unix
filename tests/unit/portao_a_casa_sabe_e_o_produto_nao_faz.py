@@ -590,6 +590,17 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "de verdade, nenhuma unit, install ou empacotamento a escreve, e ligá-la não abre "
         "feature nenhuma."
     ),
+    "HEFESTO_AJUDANTE": (
+        "29/11/2026 — o piloto de tela aponta o ajudante de root do atualizador "
+        "para um dublê que recusa (O-PILOTO-DE-TELA-NAO-LE-A-MAQUINA-NEM-ALCANCA-O-SUDO-01); "
+        "o `sudoers` só libera o caminho do install, então a chave nunca dá root a quem a "
+        "vira. Viraria promessa se uma feature de quem usa a pedisse."
+    ),
+    "HEFESTO_RAIZ_DE_MENTIRA_LOG": (
+        "29/11/2026 — o arquivo onde o `sudo` e o ajudante de mentira do piloto de tela "
+        "anotam cada consulta recusada; só o piloto o escreve e o lê. Nenhuma feature se "
+        "liga pela chave."
+    ),
 }
 
 _PROMESSA_DE_AMBIENTE: dict[str, str] = {
@@ -1450,7 +1461,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "(instrumento). A "
         "janela "
         "viva desenha a onda do microfone por `integrations/ondas_de_som` "
-        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:3976`) e o daemon "
+        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:3920`) e o daemon "
         "publica o estado "
         "do "
         "mudo; as funções soltas do módulo (`sinks_dualsense`, `muted_de_saida`) "
