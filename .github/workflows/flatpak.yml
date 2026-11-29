@@ -46,6 +46,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: A versão do runtime sai do manifesto
+        id: runtime
+        run: |
+          versao="$(sed -n 's/^runtime-version: *"\([^"]*\)".*/\1/p' flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml)"
+          test -n "${versao}"
+          echo "versao=${versao}" >> "$GITHUB_OUTPUT"
       - name: Instalar dependências do sistema
         run: |
           sudo apt-get update -q
@@ -62,11 +68,25 @@ jobs:
           flatpak remote-add --user --if-not-exists \
             flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 
-      - name: Instalar runtime GNOME//47
+      - name: O runtime não pode estar em fim de vida
+        env:
+          VERSAO: ${{ steps.runtime.outputs.versao }}
+        run: |
+          for ref in org.gnome.Platform org.gnome.Sdk; do
+            info="$(LC_ALL=C flatpak remote-info --user flathub "${ref}//${VERSAO}")"
+            if printf '%s\n' "${info}" | grep -q '^ *End-of-life'; then
+              echo "::error::${ref}//${VERSAO} está em fim de vida no Flathub"
+              printf '%s\n' "${info}" | grep '^ *End-of-life'
+              exit 1
+            fi
+          done
+      - name: Instalar o runtime GNOME do manifesto
+        env:
+          VERSAO: ${{ steps.runtime.outputs.versao }}
         run: |
           flatpak install --user -y flathub \
-            org.gnome.Platform//47 \
-            org.gnome.Sdk//47
+            "org.gnome.Platform//${VERSAO}" \
+            "org.gnome.Sdk//${VERSAO}"
 
       - name: Construir wheel Python
         run: |
@@ -82,6 +102,12 @@ jobs:
             --repo=flatpak-repo \
             flatpak-build-dir \
             flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml
+
+      - name: O produto importa dentro do bundle (a prova do atualizador)
+        run: |
+          flatpak-builder --run flatpak-build-dir \
+            flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml \
+            python3 -c 'from hefesto_dualsense4unix.app.actions.pecas_do_atualizador import PROVA_DO_PRODUTO; exec(PROVA_DO_PRODUTO)'
 
       - name: Exportar bundle .flatpak
         run: |

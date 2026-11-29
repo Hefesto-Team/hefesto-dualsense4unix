@@ -450,6 +450,18 @@ def _nomes_das_dependencias() -> list[str]:
     return [_NOME_DO_PACOTE.match(item).group(0) for item in itens]  # type: ignore[union-attr]
 
 
+_QUE_O_RICH_TRAZ = ["pygments"]
+
+
+def _do_pyproject_para_o_flatpak() -> list[str]:
+    import tomllib
+
+    projeto = tomllib.loads(_texto(REPO / "pyproject.toml"))["project"]
+    extras = projeto["optional-dependencies"]
+    itens = [*projeto["dependencies"], *extras["emulation"], *extras["cosmic"]]
+    return [_NOME_DO_PACOTE.match(item).group(0) for item in itens]  # type: ignore[union-attr]
+
+
 def _o_que_o_flatpak_embute() -> list[str]:
     import yaml
 
@@ -466,6 +478,8 @@ def _o_que_o_flatpak_embute() -> list[str]:
                     _NOME_DO_PACOTE.match(item).group(0)  # type: ignore[union-attr]
                     for item in re.findall(r'"([^"]+)"', comando)
                 ]
+                if "-r requisitos.txt" in comando:
+                    nomes += _do_pyproject_para_o_flatpak() + _QUE_O_RICH_TRAZ
     return nomes
 
 
