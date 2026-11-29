@@ -7,7 +7,7 @@
 
 Sem CAMINHO, varre src, scripts e tests. Fica o que cabe em ``LIMITE`` linhas (em módulo de teste, a primeira
 frase); o id de sprint e de decisão que o corte levaria volta numa linha «Origem:». Só grava se a AST sem
-docstrings ficar igual; o que não corta sem perder contrato (arquivo gerado, ou que lê ``__doc__``) vai à lista.
+docstrings ficar igual; o que não corta sem perder contrato (arquivo gerado, ou que lê além da primeira linha de ``__doc__``) vai à lista.
 """
 
 from __future__ import annotations
@@ -38,6 +38,7 @@ ID_SPRINT = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){3,}-\d{2}"
 IDS = re.compile(rf"\b(?:{ID_DECISAO}|{ID_SPRINT})\b")
 FIM_DE_FRASE = (".", ".)", "!", "?")
 LARGURA_DA_LINHA = 100
+SO_A_PRIMEIRA_LINHA = re.compile(r"__doc__[^\n]*?(?:splitlines\(\)|split\([^)]*\))\s*\[0\]")
 GERADO = re.compile(r"GERADO por", re.IGNORECASE)
 ABRE = re.compile(r"""^([rRuU]?)(\"\"\"|''')""")
 
@@ -182,7 +183,9 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
     except SyntaxError:
         return fonte, cortes, sobras
     modulo_de_teste = rel.startswith("tests/")
-    usa_doc = "__doc__" in fonte or "getdoc" in fonte
+    usa_doc = "getdoc" in fonte or any(
+        "__doc__" in linha and not SO_A_PRIMEIRA_LINHA.search(linha) for linha in fonte.split("\n")
+    )
     gerado = bool(GERADO.search(fonte[:400]))
     linhas = fonte.split("\n")
     alvos: list[tuple[int, int, str, int]] = []
