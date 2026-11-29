@@ -794,7 +794,7 @@ if [[ -f assets/bluetooth/hefesto-bt.block ]]; then
         || missing+=("scripts/doctor.sh define check_bluez_justworks_repairing e NÃO a chama em main()")
     _bt_olhados=(); _bt_pulados=()
     for _bt_pkg in scripts/build_deb.sh flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml \
-                   scripts/build_appimage.sh scripts/build_appimage_gui.sh \
+                   scripts/build_appimage.sh \
                    packaging/fedora/hefesto-dualsense4unix.spec \
                    packaging/arch/PKGBUILD packaging/nix/package.nix; do
         [[ -f "${_bt_pkg}" ]] || continue
@@ -925,7 +925,7 @@ else
     for _dono_cand in install.sh scripts/lib/camada_de_maquina.sh \
                       scripts/install_udev.sh scripts/install-host-udev.sh \
                       scripts/build_deb.sh \
-                      scripts/build_appimage.sh scripts/build_appimage_gui.sh \
+                      scripts/build_appimage.sh \
                       packaging/arch/PKGBUILD \
                       packaging/fedora/hefesto-dualsense4unix.spec \
                       packaging/nix/package.nix \
@@ -1048,7 +1048,7 @@ echo "== irmão sem carona (script distribuído × o irmão que ele chama) =="
 _carona_instaladores=()
 for _carona_cand in install.sh \
                     scripts/build_deb.sh \
-                    scripts/build_appimage.sh scripts/build_appimage_gui.sh \
+                    scripts/build_appimage.sh \
                     packaging/arch/PKGBUILD \
                     packaging/fedora/hefesto-dualsense4unix.spec \
                     packaging/nix/package.nix \
@@ -1158,7 +1158,6 @@ else
         "scripts/build_deb.sh|.deb|share/hefesto-dualsense4unix/scripts"
         "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml|Flatpak|/app/share/hefesto-dualsense4unix/scripts"
         "scripts/build_appimage.sh|AppImage (CLI)|share/hefesto-dualsense4unix/scripts"
-        "scripts/build_appimage_gui.sh|AppImage (GUI)|share/hefesto-dualsense4unix/scripts"
         "packaging/arch/PKGBUILD|Arch|share/hefesto-dualsense4unix/scripts"
         "packaging/fedora/hefesto-dualsense4unix.spec|Fedora|%{app_id}/scripts"
         "packaging/nix/package.nix|Nix|share/hefesto-dualsense4unix/scripts"
@@ -1271,9 +1270,7 @@ else
         fi
     fi
 
-    _SVG_LACUNAS_HOJE=(
-        "scripts/build_appimage_gui.sh:19/08/2026 — o AppImage GUI BUNDLA os loaders do gdk-pixbuf (ele mesmo aponta GDK_PIXBUF_MODULE_FILE para o loaders.cache de dentro do pacote, :134), então quem decide se o SVG desenha é o que estava na MÁQUINA DE BUILD. E a lista de pré-requisitos do cabeçalho (:14-15) pede python3-gi, gir1.2-gtk-3.0 e o appindicator, e NÃO pede o librsvg2-common: buildar num host sem ele produz um AppImage com a bandeja vazia e nenhum erro no log. A cura é do dono do build (pedir o pacote no cabeçalho e ABORTAR quando o loader não estiver no host antes de bundlar), não deste portão."
-    )
+    _SVG_LACUNAS_HOJE=()
     for _svg_lac in ${_SVG_LACUNAS_HOJE[@]+"${_SVG_LACUNAS_HOJE[@]}"}; do
         _svg_lac_arq="${_svg_lac%%:*}"
         [[ -f "${_svg_lac_arq}" ]] && continue

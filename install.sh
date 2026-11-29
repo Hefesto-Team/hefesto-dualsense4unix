@@ -8,9 +8,8 @@ install.sh — instala Hefesto - DualSense4Unix no ambiente do usuário.
 Formatos (--format=FMT, ou prompt interativo; default: native):
   native     venv editável + atalho (instalação de desenvolvimento, atual).
   flatpak    build local + flatpak install --user (sandbox GNOME).
-  appimage   build do .AppImage GUI + atalho em ~/.local/bin.
   deb        build do .deb + sudo apt install (venv bundlado).
-Atalhos equivalentes: --flatpak, --appimage, --deb, --native.
+Atalhos equivalentes: --flatpak, --deb, --native.
 
 Flags:
   --dry-run, -n         ENSAIO. Imprime CADA mudança que este script faria —
@@ -29,7 +28,7 @@ Flags:
                         aparecem como "PULARIA (sudo)", porque é isso que
                         aconteceria de verdade. Para ver o plano inteiro:
                             sudo -v && ./install.sh --dry-run
-  --format=FMT          escolhe o formato (native|flatpak|appimage|deb).
+  --format=FMT          escolhe o formato (native|flatpak|deb).
   --no-udev             pula udev rules (sudo) — útil em CI sem hardware.
                         POR DEFAULT, as regras canônicas + modules-load (uinput, uhid)
                         são aplicadas automaticamente (re-cópia é idempotente).
@@ -107,7 +106,7 @@ Flags:
                         flag de opt-out ainda (broker ausente/recusado
                         degrada para o comportamento de hoje — duplicado,
                         nunca zero controles). Vale para TODO formato
-                        (native/flatpak/appimage/deb).
+                        (native/flatpak/deb).
                         --no-udev pula (mesmo gate dos passos de plataforma).
   (DEFAULT) DKMS hid-nintendo corrigido (cura de raiz do probe BT
                         que mata o Pro Controller/8BitDo em silêncio, sem
@@ -357,8 +356,13 @@ for arg in "$@"; do
 done
 
 case "${FORMAT}" in
-    ""|native|flatpak|appimage|deb) ;;
-    *) printf 'ERRO: formato inválido: %s (use native|flatpak|appimage|deb)\n' "${FORMAT}" >&2; exit 2 ;;
+    ""|native|flatpak|deb) ;;
+    appimage)
+        printf 'ERRO: o instalador não constrói mais AppImage com janela: ele parava de abrir ao mudar de pasta.\n' >&2
+        printf 'Para um formato portátil com janela use --flatpak; para esta máquina, o install nativo (sem --format).\n' >&2
+        printf 'nada foi instalado.\n' >&2
+        exit 2 ;;
+    *) printf 'ERRO: formato inválido: %s (use native|flatpak|deb)\n' "${FORMAT}" >&2; exit 2 ;;
 esac
 
 DESKTOP_IS_COSMIC=0
@@ -1061,21 +1065,19 @@ fi
 if [[ -z "${FORMAT}" ]]; then
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         FORMAT="native"
-        printf '\n      perguntaria o formato (1-4) — no ensaio assumo "native" (o default do menu)\n'
+        printf '\n      perguntaria o formato (1-3) — no ensaio assumo "native" (o default do menu)\n'
     elif [[ "${AUTO_YES}" -eq 1 ]]; then
         FORMAT="native"
     else
         printf '\nFormato de instalação:\n'
         printf '  1) native    venv editável + atalho (desenvolvimento; default)\n'
         printf '  2) flatpak   build local + flatpak install --user (sandbox GNOME)\n'
-        printf '  3) appimage  build do .AppImage GUI + atalho em ~/.local/bin\n'
-        printf '  4) deb       build do .deb + sudo apt install (venv bundlado)\n'
+        printf '  3) deb       build do .deb + sudo apt install (venv bundlado)\n'
         _fmt_choice=""
-        read -r -p "Escolha [1-4] (Enter = native): " _fmt_choice || true
+        read -r -p "Escolha [1-3] (Enter = native): " _fmt_choice || true
         case "${_fmt_choice:-}" in
             2|flatpak)  FORMAT="flatpak" ;;
-            3|appimage) FORMAT="appimage" ;;
-            4|deb)      FORMAT="deb" ;;
+            3|deb)      FORMAT="deb" ;;
             *)          FORMAT="native" ;;
         esac
     fi
@@ -1377,49 +1379,6 @@ format_flatpak() {
     printf '\n      Abrir: flatpak run io.github.hefesto_team.hefesto_dualsense4unix\n'
 }
 
-format_appimage() {
-    step "appimage" "build do .AppImage GUI + atalho"
-    if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria "rodar scripts/build_appimage_gui.sh (constrói o .AppImage em dist/appimage/)"
-        _faria "copiar o .AppImage para ${BIN_DIR}/Hefesto-Dualsense4Unix.AppImage"
-        _faria "copiar o ícone para ${ICON_TARGET}"
-        _faria "escrever o atalho ${DESKTOP_TARGET}"
-        _faria_root "aplicar as regras udev no host (scripts/install_udev.sh)"
-        _faria "instalar os perfis de fábrica (scripts/install_profiles.sh)"
-        return 0
-    fi
-    bash "${ROOT_DIR}/scripts/build_appimage_gui.sh" \
-        || die "build_appimage_gui.sh falhou (veja pré-requisitos no cabeçalho do script)"
-    local appimage
-    appimage="$(ls -t "${ROOT_DIR}/dist/appimage/"*.AppImage 2>/dev/null | head -1)"
-    [[ -n "${appimage}" ]] || die "nenhum .AppImage gerado em dist/appimage/"
-    mkdir -p "${BIN_DIR}"
-    local target="${BIN_DIR}/Hefesto-Dualsense4Unix.AppImage"
-    cp -f "${appimage}" "${target}"
-    chmod +x "${target}"
-    mkdir -p "${ICON_TARGET_DIR}" "$(dirname "${DESKTOP_TARGET}")"
-    cp -f "${ICON_SRC}" "${ICON_TARGET}"
-    cat > "${DESKTOP_TARGET}" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Hefesto - DualSense4Unix
-GenericName=DualSense Controller
-Comment=Gerenciador DualSense para Linux
-Exec=${target} --gui
-Icon=${APP_ID}
-Categories=Settings;HardwareSettings;
-Terminal=false
-StartupNotify=true
-StartupWMClass=Hefesto-Dualsense4Unix
-DESKTOP
-    command -v update-desktop-database >/dev/null 2>&1 \
-        && update-desktop-database -q "$(dirname "${DESKTOP_TARGET}")" 2>/dev/null || true
-    install_udev_host
-    [[ -f "${ROOT_DIR}/scripts/install_profiles.sh" ]] \
-        && bash "${ROOT_DIR}/scripts/install_profiles.sh" "${ROOT_DIR}" >/dev/null 2>&1 || true
-    printf '\n      Instalado: %s\n      Abrir pelo menu de apps ou: %s --gui\n' "${target}" "${target}"
-}
-
 format_deb() {
     step "deb" "build do .deb + sudo apt install"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
@@ -1528,7 +1487,6 @@ fi
 if [[ "${FORMAT}" != "native" ]]; then
     case "${FORMAT}" in
         flatpak)  format_flatpak ;;
-        appimage) format_appimage ;;
         deb)      format_deb ;;
     esac
     if [[ "${SKIP_SND_QUIRK}" -eq 0 ]]; then

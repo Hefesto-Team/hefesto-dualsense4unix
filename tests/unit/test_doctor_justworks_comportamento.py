@@ -287,7 +287,6 @@ def test_empacotamento_leva_o_dono_do_bluez() -> None:
         RAIZ / "scripts" / "build_deb.sh",
         RAIZ / "flatpak" / "io.github.hefesto_team.hefesto_dualsense4unix.yml",
         RAIZ / "scripts" / "build_appimage.sh",
-        RAIZ / "scripts" / "build_appimage_gui.sh",
         RAIZ / "packaging" / "fedora" / "hefesto-dualsense4unix.spec",
         RAIZ / "packaging" / "arch" / "PKGBUILD",
         RAIZ / "packaging" / "nix" / "package.nix",

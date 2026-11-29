@@ -439,11 +439,11 @@ def _nomes_das_dependencias() -> list[str]:
 
     projeto = tomllib.loads(_texto(REPO / "pyproject.toml"))["project"]
     extras: set[str] = set()
-    for script in ("scripts/build_deb.sh", "scripts/build_appimage_gui.sh"):
-        instala = re.findall(r'(?i)pip\}?"?\s+install[^\n]*\[([a-z,]+)\]', _texto(REPO / script))
-        for lista in instala:
-            extras.update(lista.split(","))
-    assert {"emulation", "cosmic", "tray"} <= extras, extras
+    instala = re.findall(
+        r'(?i)pip\}?"?\s+install[^\n]*\[([a-z,]+)\]', _texto(REPO / "scripts/build_deb.sh"))
+    for lista in instala:
+        extras.update(lista.split(","))
+    assert {"emulation", "cosmic"} <= extras, extras
     itens = [*projeto["dependencies"]]
     for extra in sorted(extras):
         itens += projeto["optional-dependencies"][extra]
