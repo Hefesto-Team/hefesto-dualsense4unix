@@ -210,8 +210,10 @@ Esta aba é do computador, não de um controle, e a fita fica esmaecida.
   ou **Espaçoso**).
 - **Perfil global de bateria**: **Perfil máximo**, **Perfil econômico** ou
   **Personalizado**, para todos os controles.
-- **Saúde do app**: **Permitir correções automáticas** (fixa o Proton, corrige
-  o Vulkan e prepara cada jogo novo), **Iniciar com o sistema** e **Restaurar de
+- **Saúde do app**: **Permitir correções automáticas** (fixa o Proton e apaga de
+  vez, sem cópia, as versões dele que o Hefesto extraiu e nenhum jogo usa, com a
+  Steam e os jogos fechados; corrige o Vulkan e prepara cada jogo novo),
+  **Iniciar com o sistema** e **Restaurar de
   fábrica**, que volta ao padrão e guarda os seus perfis.
 - **Detalhes técnicos**: o registro do serviço, para **Copiar** ou **Salvar** ao
   relatar um problema.
