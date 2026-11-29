@@ -1,7 +1,7 @@
 """O install e os pacotes levam só a fábrica que o loader lista, nunca o JSON solto no disco.
 
 Um JSON que não está no git, largado em `assets/profiles_default/`, virava perfil de fábrica:
-o `install_profiles.sh` e o semeador copiavam a pasta por glob, e o `.deb`, o AppImage, o
+o `install_profiles.sh` e o semeador copiavam a pasta por glob, e o `.deb`, o
 Flatpak e o wheel levavam a pasta inteira. Aqui cada caminho roda com um intruso de mentira.
 """
 
@@ -172,33 +172,3 @@ def test_o_deb_nao_leva_o_json_solto(tmp_path: Path) -> None:
     esperado = sorted([*loader.ARQUIVOS_DE_FABRICA, *loader.ARQUIVOS_DOS_ESTILOS_DE_JOGO])
     assert levados == esperado
     assert (staging / SHARE / "assets" / "71-uinput.rules").is_file()
-
-
-def test_o_appimage_nao_leva_o_json_solto(tmp_path: Path) -> None:
-    """O AppImage leva só os JSON versionados, nem o intruso nem o `LEIA-PRIMEIRO.md` da pasta.
-
-    MORDIDA: devolver o `install ... "$HERE/assets/profiles_default/"*.json` ao script, ou tirar o
-    `*.json` do `git ls-files`.
-    """
-    repo = _repo_com_intruso(tmp_path / "repo")
-    appdir = tmp_path / "AppDir"
-    (appdir / SHARE).mkdir(parents=True)
-
-    subprocess.run(
-        [
-            "bash",
-            "-euo",
-            "pipefail",
-            "-c",
-            _bloco("build_appimage_gui.sh", 'git -C "$HERE" ls-files'),
-        ],
-        cwd=repo,
-        check=True,
-        env={**_GIT_ENV, "HERE": str(repo), "APPDIR": str(appdir)},
-    )
-
-    assets = appdir / SHARE / "assets"
-    fabrica = sorted(p.name for p in (assets / "profiles_default").iterdir())
-    estilos = sorted(p.name for p in (assets / "estilos_de_jogo").iterdir())
-    assert fabrica == sorted(loader.ARQUIVOS_DE_FABRICA)
-    assert estilos == sorted(loader.ARQUIVOS_DOS_ESTILOS_DE_JOGO)

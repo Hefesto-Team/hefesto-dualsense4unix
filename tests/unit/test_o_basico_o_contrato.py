@@ -630,7 +630,6 @@ FORMATOS: dict[str, tuple[str, ...]] = {
     "packaging/fedora/hefesto-dualsense4unix.spec": ("{rel}", "%{{_datadir}}/%{{app_id}}/{rel}"),
     "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml": ("{rel}",),
     "scripts/build_appimage.sh": ('"$HERE/{rel}"',),
-    "scripts/build_appimage_gui.sh": ('"$HERE/{rel}"',),
 }
 
 FORA_POR_POSSE = {"packaging/nix/package.nix": "O-NIX-LEVA-AS-REGRAS-DO-HOST-01"}
