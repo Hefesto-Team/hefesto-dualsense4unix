@@ -26,9 +26,9 @@ Description: Gerenciador DualSense para Linux
  /opt/hefesto-dualsense4unix/venv/ com todas as dependencias Python
  pinadas (pydantic 2.x, structlog 23+, typer 0.9+, pydualsense, etc.).
  Os wrappers /usr/bin/hefesto-dualsense4unix(-gui) apontam para esse
- venv. Funciona em qualquer Ubuntu/Pop! a partir de 22.04 sem precisar
- instalar pacotes extras via pip. PyGObject e herdado do sistema via
- python3-gi do apt.
+ venv. Ha um pacote por distribuicao, na lista da pagina de instalacao,
+ cada um com o Python da distribuicao e sem precisar instalar pacotes extras
+ via pip. PyGObject e herdado do sistema via python3-gi do apt.
  .
  Apos instalacao, habilite o daemon com:
    systemctl --user enable --now hefesto-dualsense4unix.service
