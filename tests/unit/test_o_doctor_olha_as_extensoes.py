@@ -153,7 +153,7 @@ def test_a_conta_da_porta_sai_por_motivo_e_sem_endereco(lar, ctx, tmp_path) -> N
     linhas = _doctor(_AGORA)
     (_tag, frase) = next(x for x in linhas if "recusou" in x[1])
     assert "31 pedidos no último minuto" in frase
-    assert "sem a permissão 25" in frase and "teto de efeitos cheio 6" in frase
+    assert "sem a permissão 25" in frase and "passou do teto da porta 6" in frase
     assert "AA:BB:CC:DD:EE:03" not in frase and "aa:bb:cc:dd:ee:03" not in frase.lower()
     assert "00:00" in frase, "o endereço sai na máscara da casa, não some calado"
 
