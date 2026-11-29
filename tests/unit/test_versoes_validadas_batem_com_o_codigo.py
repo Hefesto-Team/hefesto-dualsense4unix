@@ -61,7 +61,7 @@ def _faixa_do_bluez() -> tuple[str, str, str]:
     )
 
 
-def test_a_faixa_do_bluez_bate():
+def test_a_faixa_do_bluez_bate() -> None:
     """A página diz a faixa que o `doctor.sh` decide: o piso, o aviso do 5.87 e o teto."""
     piso, uaf, teto = _faixa_do_bluez()
     linha = _linha_da_tabela(_pagina(), "BlueZ")
@@ -77,7 +77,7 @@ def test_a_faixa_do_bluez_bate():
     )
 
 
-def test_o_bluez_que_o_instalador_oferece_e_o_do_baseline():
+def test_o_bluez_que_o_instalador_oferece_e_o_do_baseline() -> None:
     """As duas páginas dizem a versão que o instalador constrói, lida do `BASELINE`."""
     oferecida = _baseline("assets/bluez-backport/BASELINE")["VERSAO_UPSTREAM"]
     pagina = _pagina()
@@ -97,7 +97,7 @@ def test_o_bluez_que_o_instalador_oferece_e_o_do_baseline():
     )
 
 
-def test_os_kernels_da_pagina_sao_os_que_os_modulos_validaram():
+def test_os_kernels_da_pagina_sao_os_que_os_modulos_validaram() -> None:
     """A linha do kernel lista os builds do `KERNELS_VALIDADOS` dos cinco módulos, e só eles."""
     validados: set[str] = set()
     for baseline in sorted((_raiz_do_repo() / "assets/dkms").glob("*/patch/BASELINE")):
