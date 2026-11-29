@@ -153,7 +153,7 @@ def test_deb_sugerido_pelo_banner_casa_o_nome_que_o_build_deb_gera() -> None:
         f"existe: {linha.strip()!r}"
     )
     build_deb = (REPO / "scripts/build_deb.sh").read_text(encoding="utf-8")
-    assert "_amd64_${PYTAG}.deb" in build_deb, (
+    assert "_amd64_${PYTAG}_${DISTRO}.deb" in build_deb, (
         "o build_deb.sh mudou o padrão do nome; a sugestão do banner precisa "
         "acompanhar"
     )

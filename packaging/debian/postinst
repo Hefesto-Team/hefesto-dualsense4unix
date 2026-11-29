@@ -48,7 +48,7 @@ case "$1" in
         echo ""
         echo "Todas as dependencias Python estao bundladas em"
         echo "  /opt/hefesto-dualsense4unix/venv/"
-        echo "(nao requer pip install manual — funciona em qualquer Ubuntu/Pop! >= 22.04)."
+        echo "(nao requer pip install manual)."
         echo ""
         echo "Para habilitar o inicio automatico do daemon:"
         echo "  systemctl --user enable --now hefesto-dualsense4unix.service"

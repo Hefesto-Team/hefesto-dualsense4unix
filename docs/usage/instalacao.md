@@ -175,7 +175,7 @@ controles segue sendo o `./install.sh`; o pacote é o atalho de quem não quer c
 
 | Arquivo | Para quem | Como atualizar |
 |---|---|---|
-| `*.deb` | Ubuntu, Pop!\_OS e derivadas: há um por versão do Python da distribuição, `py310` para o 22.04 e `py312` para o 24.04, e o `apt` recusa o que não casa | baixe o novo e abra no instalador do sistema (`sudo apt install ./arquivo.deb`) |
+| `*.deb` | Ubuntu 22.04, 24.04 e 26.04, Debian 12 e 13 e as derivadas: há um por distribuição, construído e instalado na imagem limpa da própria distribuição, e o nome do arquivo diz qual (`hefesto-dualsense4unix_<versão>_amd64_py313_debian13.deb`); baixe o da sua, porque o `apt` recusa o de outro Python | baixe o novo e abra no instalador do sistema (`sudo apt install ./arquivo.deb`) |
 | `*.flatpak` | quem usa Flatpak; o bundle traz o que o Hefesto precisa dentro | baixe o novo e rode o mesmo `flatpak install --user arquivo.flatpak`; o `flatpak update` não busca o Hefesto, que não está no Flathub |
 | `*.AppImage` | qualquer distribuição x86\_64; só a linha de comando, sem a janela | baixe o novo, dê permissão de execução e abra |
 | `*.whl` | quem quer o pacote Python num ambiente próprio | `pip install -U ./arquivo.whl` |

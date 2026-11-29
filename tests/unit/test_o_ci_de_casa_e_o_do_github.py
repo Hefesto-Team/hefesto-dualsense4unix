@@ -361,6 +361,44 @@ def mundo(tmp_path: Path) -> Mundo:
     return Mundo(tmp_path)
 
 
+MATRIZ_DE_MENTIRA = """name: Matriz de mentira
+on: push
+jobs:
+  pacote-de-mentira:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    steps:
+      - uses: actions/checkout@v7
+  prova-de-mentira:
+    runs-on: ${{ matrix.os }}
+    needs: pacote-de-mentira
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-22.04]
+    steps:
+      - run: "true"
+"""
+LINHAS_DA_MATRIZ_DE_MENTIRA = (
+    "ROLA|pacote-de-mentira|completo|ubuntu-22.04\nROLA|prova-de-mentira|completo|ubuntu-22.04\n"
+)
+
+
+@pytest.fixture()
+def mundo_com_matriz(tmp_path: Path) -> Mundo:
+    """Dois jobs com matriz de runners (24.04 e 22.04), um precisando do outro: o desenho que o
+    `deb` e o `deb-install-smoke` tinham antes de irem para contêineres de distro."""
+    tabela = TABELA.read_text(encoding="utf-8") + LINHAS_DA_MATRIZ_DE_MENTIRA
+    mundo = Mundo(tmp_path, tabela=tabela)
+    (mundo.arvore / ".github" / "workflows" / "matriz-de-mentira.yml").write_text(
+        MATRIZ_DE_MENTIRA, encoding="utf-8"
+    )
+    _git(mundo.arvore, "add", ".github")
+    _git(mundo.arvore, "commit", "-qm", "matriz de mentira")
+    return mundo
+
+
 def _sem_linha(tabela: str, prefixo: str) -> str:
     saida = [ln for ln in tabela.splitlines() if not ln.startswith(prefixo)]
     assert len(saida) == len(tabela.splitlines()) - 1, (
@@ -801,7 +839,7 @@ def test_toda_versao_que_um_workflow_pede_vem_na_imagem_do_runner_dele() -> None
     Sem a versão no cache de ferramentas o setup-python busca o manifesto a cada job, e o manifesto
     cortado no meio sai 0 sem Python nenhum: medido em 06/11/2026, cinco chamadas em doze."""
     pedidos = _pythons_pedidos()
-    assert {("ubuntu-latest", "3.10"), ("ubuntu-22.04", "3.12")} <= pedidos
+    assert ("ubuntu-latest", "3.10") in pedidos
     do_ultimo, do_22 = (_pythons_da_imagem(dockerfile) for dockerfile in IMAGENS)
     faltam = sorted(
         (perna, versao) for perna, versao in pedidos
@@ -888,12 +926,12 @@ def test_sem_needs_tira_so_a_dependencia_que_a_tabela_manda(mundo: Mundo) -> Non
     assert "needs" not in smoke, (
         "o needs: lint-test mandaria o act rodar a suíte inteira antes do smoke"
     )
-    release = _yaml_do_log(mundo.log("deb-install-smoke"))["jobs"]
-    assert "needs" not in release["deb"], (
-        "o deb ainda manda o act rodar o `build` (e a suíte) antes dele"
+    release = _yaml_do_log(mundo.log("integridade"))["jobs"]
+    assert "needs" not in release["peca-gdk"], (
+        "a peça GDK ainda manda o act rodar o `build` (e a suíte) antes da peça"
     )
-    assert release["deb-install-smoke"]["needs"] == ["deb"], (
-        "o artefato do .deb vem do `deb`: esse needs fica"
+    assert release["integridade"]["needs"] == ["peca-gdk"], (
+        "o artefato da peça vem do `peca-gdk`: esse needs fica, e os outros saem"
     )
     original = yaml.safe_load((WORKFLOWS / "release.yml").read_text(encoding="utf-8"))["jobs"]
     assert release["github-release"]["needs"] == original["github-release"]["needs"]
@@ -902,7 +940,7 @@ def test_sem_needs_tira_so_a_dependencia_que_a_tabela_manda(mundo: Mundo) -> Non
 def test_o_checkout_com_ref_vira_o_da_arvore_local(mundo: Mundo) -> None:
     """Com `ref:` o act roda o checkout de verdade e busca no servidor um repositório qualquer."""
     mundo.rodar("--completo")
-    for job, onde_rodou in (("build", "build"), ("deb", "deb-install-smoke")):
+    for job, onde_rodou in (("build", "build"), ("peca-gdk", "integridade")):
         passos = _yaml_do_log(mundo.log(onde_rodou))["jobs"][job]["steps"]
         checkout = next(p for p in passos if str(p.get("uses", "")).startswith("actions/checkout"))
         assert "ref" not in (checkout.get("with") or {}), f"o checkout do {job} ainda pede ref:"
@@ -912,11 +950,11 @@ def test_o_checkout_com_ref_vira_o_da_arvore_local(mundo: Mundo) -> None:
 
 
 def test_a_matriz_de_runners_roda_uma_perna_por_chamada_com_a_imagem_do_usuario(
-    mundo: Mundo,
+    mundo_com_matriz: Mundo,
 ) -> None:
     """Com as duas imagens no mesmo `-P` o act dava a MESMA imagem às duas pernas, e ao acaso."""
-    mundo.rodar("--job", "deb")
-    log = mundo.log("deb")
+    mundo_com_matriz.rodar("--job", "pacote-de-mentira")
+    log = mundo_com_matriz.log("pacote-de-mentira")
     assert "=== a perna ubuntu-24.04 (rc=0)" in log and "=== a perna ubuntu-22.04 (rc=0)" in log
     chamadas = [ln for ln in log.splitlines() if ln.startswith("ARGS:")]
     assert len(chamadas) == 2, chamadas
@@ -945,9 +983,9 @@ def test_o_job_que_nomeia_o_24_04_roda_na_imagem_do_24_04(mundo: Mundo) -> None:
     assert "ubuntu-latest=catthehacker/ubuntu:act-26.04-dev" in chamadas[0]
 
 
-def test_a_perna_pedida_e_a_unica_que_roda(mundo: Mundo) -> None:
-    mundo.rodar("--job", "deb", "--perna", "ubuntu-22.04")
-    log = mundo.log("deb")
+def test_a_perna_pedida_e_a_unica_que_roda(mundo_com_matriz: Mundo) -> None:
+    mundo_com_matriz.rodar("--job", "pacote-de-mentira", "--perna", "ubuntu-22.04")
+    log = mundo_com_matriz.log("pacote-de-mentira")
     assert len([ln for ln in log.splitlines() if ln.startswith("ARGS:")]) == 1
     assert "--matrix os:ubuntu-22.04" in log and "=== a perna ubuntu-24.04" not in log
 
@@ -988,23 +1026,30 @@ def test_o_job_sem_matriz_de_runners_roda_numa_chamada_so(mundo: Mundo) -> None:
     assert "--matrix" not in log.split("---YAML---")[0]
 
 
-def test_uma_perna_vermelha_faz_o_job_vermelho(mundo: Mundo) -> None:
-    r = mundo.rodar("--job", "deb", FAKE_FALHA="deb")
-    assert r.returncode == 1 and "1 vermelho(s) [deb]" in r.stdout
+def test_uma_perna_vermelha_faz_o_job_vermelho(mundo_com_matriz: Mundo) -> None:
+    r = mundo_com_matriz.rodar(
+        "--job", "pacote-de-mentira", FAKE_FALHA="pacote-de-mentira"
+    )
+    assert r.returncode == 1 and "1 vermelho(s) [pacote-de-mentira]" in r.stdout
 
 
-def test_o_job_que_e_plano_de_outro_nao_roda_sozinho_ao_lado_dele(mundo: Mundo) -> None:
+def test_o_job_que_e_plano_de_outro_nao_roda_sozinho_ao_lado_dele(mundo_com_matriz: Mundo) -> None:
     """Dois act com um job em comum brigam pelo mesmo container (`Conflict. The container name`)."""
-    r = mundo.rodar("--job", "deb,deb-install-smoke")
+    mundo = mundo_com_matriz
+    r = mundo.rodar("--job", "pacote-de-mentira,prova-de-mentira")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "2 verde(s)" in r.stdout.strip().splitlines()[-1]
-    assert "rodou dentro do plano de deb-install-smoke" in mundo.log("deb")
-    assert not (mundo.saida / "deb.seg").exists(), (
-        "o deb rodou o próprio act ao lado do que o cobre"
+    assert "rodou dentro do plano de prova-de-mentira" in mundo.log("pacote-de-mentira")
+    assert not (mundo.saida / "pacote-de-mentira.seg").exists(), (
+        "o pacote rodou o próprio act ao lado do que o cobre"
     )
-    chamadas = [ln for ln in mundo.log("deb-install-smoke").splitlines() if ln.startswith("ARGS:")]
-    assert len(chamadas) == 2, "o deb-install-smoke roda as duas pernas, e o deb vai nas duas"
-    r = mundo.rodar("--job", "deb,deb-install-smoke", FAKE_FALHA="deb-install-smoke")
+    chamadas = [
+        ln for ln in mundo.log("prova-de-mentira").splitlines() if ln.startswith("ARGS:")
+    ]
+    assert len(chamadas) == 2, "a prova roda as duas pernas, e o pacote vai nas duas"
+    r = mundo.rodar(
+        "--job", "pacote-de-mentira,prova-de-mentira", FAKE_FALHA="prova-de-mentira"
+    )
     assert r.returncode == 1 and "2 vermelho(s)" in r.stdout.strip().splitlines()[-1]
 
 

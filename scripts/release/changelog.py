@@ -47,7 +47,7 @@ OS_ARQUIVOS = """### Os arquivos desta versão
 
 - `.whl` e `.tar.gz`: o pacote Python (para o `pip`) e o código-fonte.
 - `.AppImage`: roda sem instalar; baixe, dê permissão de execução e abra.
-- `.deb`: um para cada versão do Ubuntu (22.04 e 24.04); instale o da sua com o `apt`.
+- `.deb`: um para cada distribuição em suporte (Ubuntu 22.04, 24.04 e 26.04, Debian 12 e 13); o nome do arquivo diz a distribuição, e o `apt` instala o da sua.
 - `.flatpak`: o pacote Flatpak, com tudo o que o Hefesto precisa dentro.
 - `xgameruntime.dll` e `gameinput.dll`: as duas peças que fazem os jogos do Xbox para PC (GDK) falarem com o
   controle no Wine e no Proton; o instalador e o atualizador as põem no lugar, e quem usa o pacote não as abre.
