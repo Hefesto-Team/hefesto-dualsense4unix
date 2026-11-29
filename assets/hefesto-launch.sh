@@ -109,6 +109,7 @@ decide_envs() {
 
     runtime="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
     sock="$runtime/hefesto-dualsense4unix/hefesto-dualsense4unix.sock"
+    [ -S "$sock" ] || sock="$runtime/hefesto-dualsense4unix/caixa/hefesto-dualsense4unix.sock"
     if [ ! -S "$sock" ]; then
         registrar_a_fonte nenhuma
         return 0

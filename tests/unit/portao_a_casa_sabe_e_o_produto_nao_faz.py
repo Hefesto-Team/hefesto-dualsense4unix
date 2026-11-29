@@ -92,7 +92,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
         "`install.sh:3264` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
         "bin/hefesto-audio-ks, e o "
-        "`assets/hefesto-launch.sh:595` (`curar_audio_ks`) o roda a cada jogo lançado; "
+        "`assets/hefesto-launch.sh:596` (`curar_audio_ks`) o roda a cada jogo lançado; "
         "`uninstall.sh:1835-1836` (`AUDIO_KS_PY`) o "
         "roda com --remover-de-todos",
     ),
