@@ -186,18 +186,21 @@ def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
             sem_dedos = con.quer_os_dedos
             await _esperar(lambda: len(pedidos) == 1)
             fila = con.assinados["jogo.memoria"].filas[0]
+            tarefas_antes = len(_vivas(con.assinados["jogo.memoria"].tarefas))
             relogio.t += 0.01
             resposta = await asyncio.to_thread(ext.pedir, "eventos.assinar", {
                 "topicos": ["entradas", "jogo.memoria"], "dedos": True,
                 "memoria": {"entradas": OUTRAS}})
             await _esperar(lambda: len(pedidos) == 2)
             await asyncio.sleep(0.05)
+            fila.put_nowait({"vida": 7, "mana": 3})
+            entregue = await asyncio.to_thread(ext.esperar_evento, 2.0)
             return {
                 "resposta": resposta, "sem_dedos": sem_dedos, "com_dedos": con.quer_os_dedos,
-                "pedidos": list(pedidos), "tarefas_da_memoria": len(_vivas(
-                    con.assinados["jogo.memoria"].tarefas)),
+                "pedidos": list(pedidos), "tarefas_antes": tarefas_antes,
+                "tarefas_da_memoria": len(_vivas(con.assinados["jogo.memoria"].tarefas)),
                 "mesma_fila": con.assinados["jogo.memoria"].filas == [fila],
-                "entradas": len(con.filas_das_entradas),
+                "entradas": len(con.filas_das_entradas), "entregue": entregue,
             }
         finally:
             ext.fechar()
@@ -207,8 +210,13 @@ def test_a_repetida_atualiza_os_dedos_e_a_memoria_sem_duplicar(
     assert "result" in r["resposta"], r["resposta"]
     assert not r["sem_dedos"] and r["com_dedos"], "a repetida não atualizou os dedos"
     assert [p["entradas"] for p in r["pedidos"]] == [ENTRADAS, OUTRAS], r["pedidos"]
-    assert r["tarefas_da_memoria"] == 1, "a repetida deixou dois leitores da memória"
+    assert r["tarefas_antes"] == 2, "a memória tem o leitor e o encaminhamento ao soquete"
+    assert r["tarefas_da_memoria"] == r["tarefas_antes"], (
+        "a repetida deixou dois leitores da memória, ou calou o encaminhamento")
     assert r["mesma_fila"] and r["entradas"] == 1
+    assert r["entregue"] is not None, "a memória trocada não chega mais ao soquete"
+    assert r["entregue"]["params"]["topico"] == "jogo.memoria"
+    assert r["entregue"]["params"]["dados"] == {"vida": 7, "mana": 3}
 
 
 def test_o_pedido_seguinte_ao_teto_recusa_e_a_janela_seguinte_volta(
