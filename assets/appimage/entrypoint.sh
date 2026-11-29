@@ -26,9 +26,9 @@ print(version("hefesto-dualsense4unix"))' 2>/dev/null || true)"
     cat <<BANNER >&2
 Hefesto - DualSense4Unix v${HEFESTO_VERSION} — AppImage (CLI only)
 
-Para a GUI GTK3 use:
+Para a janela use:
   - .deb       sudo apt install ./hefesto-dualsense4unix_${HEFESTO_VERSION}_amd64_py*.deb
-  - Flatpak    flatpak install --user Hefesto-Dualsense4Unix.flatpak
+  - Flatpak    flatpak install --user Hefesto-Dualsense4Unix-${HEFESTO_VERSION}-x86_64.flatpak
 
 Subcomandos CLI disponíveis abaixo:
 BANNER

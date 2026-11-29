@@ -35,8 +35,11 @@ jobs:
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
+      - name: O flake tem lock
+        run: |
+          test -f flake.lock || { echo "::error::o flake não tem flake.lock: o nixpkgs de cada build seria o do dia"; exit 1; }
       - name: O pacote compila
-        run: nix build .#default --no-write-lock-file --print-build-logs --out-link resultado
+        run: nix build .#default --no-update-lock-file --print-build-logs --out-link resultado
       - name: As regras 82 e 83 chamam os alvos do pacote
         run: |
           set -eu
@@ -59,7 +62,7 @@ jobs:
           test -x "$pacote/libexec/hefesto-dualsense4unix/bt_bonds_snapshot.sh"
       - name: O módulo NixOS avalia e registra o que deve
         run: |
-          nix eval --impure --no-write-lock-file --raw --expr '
+          nix eval --impure --no-update-lock-file --raw --expr '
             let
               flake = builtins.getFlake (toString ./.);
               nixos = flake.inputs.nixpkgs.lib.nixosSystem {

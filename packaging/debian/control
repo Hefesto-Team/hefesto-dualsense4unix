@@ -14,13 +14,14 @@ Depends: python3 (>= 3.10), python3-venv,
          librsvg2-common
 Recommends: ydotool | wlrctl, passt, xdg-dbus-proxy, dkms, pulseaudio-utils, wvkbd | onboard,
             alsa-ucm-conf, libspa-0.2-modules
-Maintainer: Hefesto - DualSense4Unix Project <noreply@example.com>
+Maintainer: Hefesto DualSense4Unix Project <hefesto-dualsense4unix@users.noreply.github.com>
+Homepage: https://github.com/Hefesto-Team/hefesto-dualsense4unix
 Description: Gerenciador DualSense para Linux
  Hefesto - DualSense4Unix e um daemon user-level que habilita os gatilhos
  adaptativos do DualSense (Sony) em Linux, com suporte a perfis automaticos
  por janela ativa, lightbar RGB, rumble, emulacao Xbox 360 via uinput,
- e GUI GTK3 com 9 abas (Início, Status, Gatilhos, Lightbar, Rumble,
- Perfis, Sistema, Emulação, Navegação DSX).
+ e uma janela com nove abas (Jogar, Gatilhos, Iluminação, Vibração,
+ Navegação, Conexões, Sistema, Perfis e Experimental).
  .
  Este pacote inclui um virtualenv Python pre-construido em
  /opt/hefesto-dualsense4unix/venv/ com todas as dependencias Python

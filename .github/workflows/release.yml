@@ -221,7 +221,7 @@ jobs:
             -o "/home/construtor/pkg/hefesto-dualsense4unix-${VERSAO}.tar.gz" HEAD
           cp packaging/arch/PKGBUILD packaging/arch/hefesto-dualsense4unix.install /home/construtor/pkg/
           chown -R construtor /home/construtor/pkg
-          su construtor -c 'cd ~/pkg && makepkg --syncdeps --noconfirm'
+          su construtor -c 'cd ~/pkg && HEFESTO_PKGBUILD_SO_LOCAL=1 makepkg --syncdeps --noconfirm'
       - name: Instalar e importar o que o produto usa
         run: |
           pacman -U --noconfirm /home/construtor/pkg/hefesto-dualsense4unix-*.pkg.tar.zst
