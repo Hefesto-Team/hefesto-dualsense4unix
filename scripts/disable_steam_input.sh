@@ -17,9 +17,11 @@ Uso:
     --status      só relata o estado atual (PSSupport / SwitchSupport /
                   UseSteamControllerConfig) em cada .vdf. Não modifica nada.
     --restore     volta cada .vdf à cópia mais recente guardada ao lado dele.
-    --de-antes    com --restore: volta cada .vdf à cópia MAIS ANTIGA, a que o primeiro
-                  install guardou (o estado de antes do Hefesto). O .vdf de agora fica
-                  numa cópia nova, e o --restore sem esta opção o desfaz.
+    --de-antes    com --restore: devolve em cada .vdf só as chaves do Steam Input
+                  (PSSupport, SwitchSupport, UseSteamControllerConfig) da cópia MAIS
+                  ANTIGA, a que o primeiro install guardou (o estado de antes do Hefesto);
+                  o resto do arquivo fica como está. O .vdf de agora fica numa cópia nova,
+                  e o --restore sem esta opção o desfaz.
 AJUDA
 }
 
@@ -346,9 +348,47 @@ apply_vdf() {
     log "editado (backup em $bak): $vdf"
 }
 
+_chaves_de_antes() {
+    awk '
+    FNR == 1 { depth = 0; pending = ""; de_antes_lido = (FILENAME != ARGV[1]) }
+    {
+        line = $0
+        if (line ~ /^[[:space:]]*"[^"]*"[[:space:]]*$/) {
+            nome = line
+            gsub(/^[[:space:]]*"/, "", nome)
+            gsub(/"[[:space:]]*$/, "", nome)
+            pending = nome
+        } else if (line ~ /^[[:space:]]*\{[[:space:]]*$/) {
+            depth++
+            stack[depth] = pending
+            pending = ""
+        } else if (line ~ /^[[:space:]]*\}[[:space:]]*$/) {
+            if (depth > 0) { delete stack[depth]; depth-- }
+        } else if (match(line, /"(SteamController_PSSupport|SteamController_SwitchSupport|UseSteamControllerConfig)"[[:space:]]+"[^"]*"/)) {
+            ini = RSTART
+            fim = RSTART + RLENGTH
+            trecho = substr(line, ini, RLENGTH)
+            chave = trecho
+            sub(/^"/, "", chave)
+            sub(/".*$/, "", chave)
+            match(trecho, /"[^"]*"$/)
+            cabeca = substr(trecho, 1, RSTART - 1)
+            valor = substr(trecho, RSTART + 1, RLENGTH - 2)
+            caminho = ""
+            for (i = 1; i <= depth; i++) caminho = caminho SUBSEP stack[i]
+            caminho = caminho SUBSEP chave
+            if (!de_antes_lido) { antes[caminho] = valor; next }
+            if (caminho in antes) {
+                line = substr(line, 1, ini - 1) cabeca "\"" antes[caminho] "\"" substr(line, fim)
+            }
+        }
+        if (de_antes_lido) print line
+    }' "$1" "$2"
+}
+
 devolver_o_de_antes() {
     local vdf="$1"
-    local primeira="" candidata carimbo menor=-1 bak
+    local primeira="" candidata carimbo menor=-1 bak tmp
     for candidata in "${vdf}.bak.steam-input-"*; do
         carimbo="${candidata#"${vdf}.bak.steam-input-"}"
         [[ "${carimbo}" =~ ^[0-9]+$ ]] || continue
@@ -361,19 +401,29 @@ devolver_o_de_antes() {
         log "sem cópia de antes do Hefesto — deixei como está: $vdf"
         return 0
     fi
-    if cmp -s -- "$vdf" "$primeira"; then
+    tmp="${vdf}.hefesto-tmp"
+    if ! _chaves_de_antes "$primeira" "$vdf" > "$tmp"; then
+        log "ERRO: não consegui ler as chaves do Steam Input de $primeira — deixei como está: $vdf"
+        rm -f -- "$tmp"
+        return 1
+    fi
+    if cmp -s -- "$vdf" "$tmp"; then
         log "já está como antes do Hefesto: $vdf"
+        rm -f -- "$tmp"
         return 0
     fi
     if [[ -z "${PONTE_PY}" || ! -f "${PONTE_PY}" ]] || ! command -v python3 >/dev/null 2>&1; then
         log "ERRO: sem o dono dos arquivos de terceiro (steam_input_ponte.py + python3) — não escrevo em $vdf"
+        rm -f -- "$tmp"
         return 1
     fi
-    if ! bak="$(python3 "${PONTE_PY}" --gravar-vdf "$vdf" "$primeira" 2>&1)"; then
+    if ! bak="$(python3 "${PONTE_PY}" --gravar-vdf "$vdf" "$tmp" 2>&1)"; then
         log "ERRO: escrita falhou em $vdf — o arquivo de agora ficou intacto: ${bak}"
+        rm -f -- "$tmp"
         return 1
     fi
-    log "devolvido o Steam Input de antes do Hefesto (cópia ${primeira}; o de agora ficou em ${bak}): $vdf"
+    rm -f -- "$tmp"
+    log "devolvido o Steam Input de antes do Hefesto (as chaves da cópia ${primeira}; o de agora ficou em ${bak}): $vdf"
 }
 
 restore_vdf() {

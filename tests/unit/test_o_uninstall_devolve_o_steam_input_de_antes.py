@@ -2,10 +2,11 @@
 
 O passo do uninstall rodava `disable_steam_input.sh --apply`, o mesmo gesto do install: quem usava o
 Steam Input com o DualSense antes do Hefesto terminava a desinstalação com ele desligado. Agora o
-uninstall chama `--restore --de-antes`, que devolve cada `localconfig.vdf` pela cópia MAIS ANTIGA da
-família do roteiro (a que o primeiro install guardou), pelo dono dos arquivos de terceiro: o vdf de
-agora fica numa cópia nova e o `--restore` de hoje o desfaz. As famílias `ponte` e `fora-da-lista`,
-que o produto tira no meio do uso, nunca entram na escolha.
+uninstall chama `--restore --de-antes`, que devolve em cada `localconfig.vdf` só as chaves do Steam
+Input da cópia MAIS ANTIGA da família do roteiro (a que o primeiro install guardou), pelo dono dos
+arquivos de terceiro; o resto do arquivo, que a Steam regravou depois, fica. O vdf de agora fica
+numa cópia nova e o `--restore` de hoje o desfaz. As famílias `ponte` e `fora-da-lista`, que o
+produto tira no meio do uso, nunca entram na escolha.
 
 O roteiro roda de verdade num lar de mentira (`HOME` desviado, `pgrep`/`steam`/`sleep` dublês); o
 uninstall roda no lar de mentira da casa, onde o `bash` é dublê que só anota a chamada.
@@ -22,6 +23,7 @@ from typing import Any
 import pytest
 
 from tests.unit.test_o_guarda_do_steam_input_escreve_o_vdf_pelo_dono import (
+    PONTE,
     SCRIPT,
     _copias,
     _roda,
@@ -65,13 +67,54 @@ def _dois_installs(lar: dict[str, Any]) -> Path:
 
 
 def test_o_de_antes_devolve_o_vdf_do_primeiro_install(lar: dict[str, Any]) -> None:
+    vdf: Path = lar["vdf"]
+    inicial = vdf.read_bytes()
+    for _rodada in (0, 1):
+        vdf.write_bytes(inicial)
+        assert _roda(lar, "--apply").returncode == 0
+        assert DESLIGADO in vdf.read_text(encoding="utf-8")
+    feito = _roda(lar, "--restore", "--de-antes")
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    assert vdf.read_bytes() == inicial
+    assert "devolvido o Steam Input de antes do Hefesto" in feito.stdout
+
+
+def test_o_de_antes_devolve_as_chaves_da_primeira_copia_e_guarda_o_resto(
+    lar: dict[str, Any],
+) -> None:
     vdf = _dois_installs(lar)
     assert [c.read_text(encoding="utf-8") for c in _copias(vdf)] == [_vdf(0), _vdf(1)]
     feito = _roda(lar, "--restore", "--de-antes")
     assert feito.returncode == 0, feito.stdout + feito.stderr
-    assert vdf.read_text(encoding="utf-8") == _vdf(0)
+    assert vdf.read_text(encoding="utf-8") == _vdf(1)
     assert LIGADO in vdf.read_text(encoding="utf-8")
-    assert "devolvido o Steam Input de antes do Hefesto" in feito.stdout
+
+
+def test_o_que_a_steam_gravou_depois_do_install_fica(lar: dict[str, Any]) -> None:
+    vdf = _dois_installs(lar)
+    depois = vdf.read_text(encoding="utf-8").replace(
+        '\t\t"Rodada"', '\t\t"LaunchOptions"\t\t"gamemoderun %command%"\n\t\t"Rodada"', 1)
+    vdf.write_text(depois, encoding="utf-8")
+    feito = _roda(lar, "--restore", "--de-antes")
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    texto = vdf.read_text(encoding="utf-8")
+    assert '"LaunchOptions"\t\t"gamemoderun %command%"' in texto
+    assert '"Rodada"\t\t"1"' in texto
+    assert LIGADO in texto and '"SteamController_SwitchSupport"\t\t"2"' in texto
+
+
+def test_a_copia_inteira_devolvida_reprova(lar: dict[str, Any]) -> None:
+    """Mordida: devolver o arquivo inteiro da primeira cópia apaga o que a Steam gravou depois."""
+    texto = SCRIPT.read_text(encoding="utf-8")
+    pedido = '_chaves_de_antes "$primeira" "$vdf" > "$tmp"'
+    assert pedido in texto
+    roteiro = lar["tmp"] / "scripts" / SCRIPT.name
+    roteiro.parent.mkdir()
+    roteiro.write_text(texto.replace(pedido, 'cp -- "$primeira" "$tmp"', 1), encoding="utf-8")
+    vdf = _dois_installs(lar)
+    _roda(lar, "--restore", "--de-antes", roteiro=roteiro, PONTE_PY=str(PONTE))
+    assert vdf.read_text(encoding="utf-8") != _vdf(1)
+    assert vdf.read_text(encoding="utf-8") == _vdf(0)
 
 
 def test_o_restore_de_hoje_segue_pegando_a_copia_mais_nova(lar: dict[str, Any]) -> None:
@@ -96,10 +139,11 @@ def test_as_familias_da_ponte_e_da_fora_da_lista_nao_entram_na_escolha(
     vdf = _dois_installs(lar)
     vizinhas = (("steam-input-ponte-5", "da-ponte"), ("steam-input-fora-da-lista-7", "fora"))
     for nome, texto in vizinhas:
-        vdf.with_name(f"{vdf.name}.bak.{nome}").write_text(_vdf(texto), encoding="utf-8")
+        vdf.with_name(f"{vdf.name}.bak.{nome}").write_text(
+            _vdf(texto).replace('"2"', '"1"'), encoding="utf-8")
     feito = _roda(lar, "--restore", "--de-antes")
     assert feito.returncode == 0, feito.stdout + feito.stderr
-    assert vdf.read_text(encoding="utf-8") == _vdf(0)
+    assert vdf.read_text(encoding="utf-8") == _vdf(1)
 
 
 def test_sem_copia_de_antes_nada_muda_e_o_roteiro_diz(lar: dict[str, Any]) -> None:
@@ -176,3 +220,14 @@ def test_o_apply_devolvido_ao_uninstall_reprova(tmp_path: Path) -> None:
     assert chamadas
     assert chamadas[0].endswith("--apply")
     assert not chamadas[0].endswith("--restore --de-antes")
+
+
+def _ensina_a_desligar(texto: str) -> bool:
+    return "disable_steam_input.sh --apply" in texto
+
+
+def test_nenhum_recado_do_uninstall_ensina_a_desligar() -> None:
+    texto = UNINSTALL.read_text(encoding="utf-8")
+    assert not _ensina_a_desligar(texto)
+    assert _ensina_a_desligar(texto.replace(
+        "disable_steam_input.sh --restore --de-antes)", "disable_steam_input.sh --apply)", 1))
