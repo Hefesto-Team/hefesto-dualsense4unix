@@ -267,7 +267,7 @@ def test_o_lugar_vazio_nao_rouba_a_marca_do_piloto(a03):
     POR QUE ISTO É UMA RÉGUA E NÃO UM DETALHE: o piloto deduz "lugar vazio" de
     "coluna que ninguém emitiu" (`hefesto_vivo.py:893-903`) e é essa dedução
     que põe o `data-conectado="nao"` — o atributo de que pende o
-    `pointer-events:none` do lugar vazio (`03-gatilhos.html:900`). Emitir a
+    `pointer-events:none` do lugar vazio (`03-gatilhos.html:899`). Emitir a
     coluna do P2 com um controle só na mesa tiraria o P2 daquela conta, e a
     trava do clique cairia CALADA.
 
