@@ -56,7 +56,10 @@
     const b = e.target.closest && e.target.closest('.modo-auto');
     if (b) setTimeout(() => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'), 0);
   });
-  const fechar = () => document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+  const fechar = () => {
+    document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+  };
   document.addEventListener('contextmenu', e => {
     e.preventDefault(); fechar();
     const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.setAttribute('role', 'menu');
@@ -87,6 +90,19 @@
     }
     setTimeout(fechar, 0);
   });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.r-exportar[aria-haspopup="menu"]');
+    if (!b) return;
+    const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.id = 'menu-exportar';
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Exportar o perfil'); m.style.minWidth = '250px';
+    m.innerHTML = '<button type="button" role="menuitem" data-gesto="exportar" data-v="meu" data-dica="O arquivo inteiro, como está aqui">Para outro computador meu</button>'
+      + '<button type="button" role="menuitem" data-gesto="exportar" data-v="compartilhar" data-dica="Sai sem a identidade dos seus controles; os ajustes seguem o número do jogador">Para compartilhar</button>';
+    document.body.append(m);
+    const r = b.getBoundingClientRect();
+    m.style.right = (innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
 })();
 (() => {
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
