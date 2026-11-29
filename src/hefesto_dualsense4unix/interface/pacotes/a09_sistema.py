@@ -2942,9 +2942,5 @@ def _as_baratas_sem_esperar() -> tuple[int | None, str | None, bool | None]:
 
 
 def mascarar_com_o_que_a_tela_sabe(texto: str, ctx: Contexto) -> str:
-    """O texto na máscara da casa, com os endereços e os seriais dos aparelhos que a tela sabe.
-
-    É a porta das outras abas: o serial do controle tem um dono só, e quem escreve um
-    texto de aparelho na tela pede a máscara aqui, sem ler o serial.
-    """
+    """O texto na máscara da casa, com os endereços e seriais que a tela sabe; o dono do serial."""
     return _formas.mascarar(texto, _conhecidos_do_copiar(ctx))
