@@ -223,13 +223,13 @@ def test_5_sem_uinput_o_hefesto_nao_rouba_botao_nenhum() -> None:
 def test_6_o_bloco_diz_ligado_agindo_e_quem_le() -> None:
     bp, _, _ = _dono()
     assert bp.bloco(_daemon(hotkey.PONTE_DUALSENSE)) == {
-        "ligado": True, "agindo": True, "quem_le": "hefesto"}
+        "ligado": True, "agindo": True, "quem_le": "hefesto", "na_steam": "big-picture"}
     assert bp.bloco(_daemon(hotkey.MODO_NATIVO)) == {
-        "ligado": True, "agindo": False, "quem_le": "steam"}
+        "ligado": True, "agindo": False, "quem_le": "steam", "na_steam": "big-picture"}
     assert bp.bloco(_daemon(hotkey.PONTE_XBOX, classe="firefox"))["agindo"] is False
     apagado, _, _ = _dono(ligado=False)
     assert apagado.bloco(_daemon(hotkey.PONTE_XBOX)) == {
-        "ligado": False, "agindo": False, "quem_le": None}
+        "ligado": False, "agindo": False, "quem_le": None, "na_steam": "big-picture"}
 
 
 def test_7_a_escolha_e_guardada_e_nasce_desligada() -> None:
@@ -250,7 +250,7 @@ def test_7_o_daemon_define_e_devolve_o_bloco() -> None:
     d = Daemon(controller=FakeController(transport="bt"), config=DaemonConfig())
     antes = d.config.mouse_emulation_enabled
     bloco = d.definir_o_big_picture(True)
-    assert bloco["ligado"] is True and set(bloco) == {"ligado", "agindo", "quem_le"}
+    assert bloco["ligado"] is True and set(bloco) == {"ligado", "agindo", "quem_le", "na_steam"}
     assert d.config.mouse_emulation_enabled == antes, "ligar o Big Picture mexeu no mouse"
     from hefesto_dualsense4unix.utils.session import load_big_picture
 
@@ -295,7 +295,8 @@ def test_8_permitir_navegacao_liga_e_desliga_pelo_daemon() -> None:
         ("navegacao.interna.set", {"tipo": "interna", "origin": "manual"}),
         ("navegacao.big_picture.set", {"ligado": False, "origin": "manual"}),
         ("navegacao.interna.set", {"tipo": "computador", "origin": "manual"}),
-        ("navegacao.big_picture.set", {"ligado": True, "origin": "manual"})]
+        ("navegacao.big_picture.set",
+         {"ligado": True, "na_steam": "big-picture", "origin": "manual"})]
     assert pacotes.gesto_da_pagina("06-navegacao.html", "quem-navega") is None
     permitir = pacotes.gesto_da_pagina("06-navegacao.html", a06.PERMITIR)
     with pytest.raises(ValueError):

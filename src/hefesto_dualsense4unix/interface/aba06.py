@@ -322,8 +322,8 @@ OPCOES = "\n".join([
         PERMITIR_INTERNA, " quem")),
     _op("Na Steam", _seg(
         "na-steam", "na-steam", "Na Steam",
-        [("big-picture", "Big Picture", ""),
-         ("padrao", "Steam padrão", "")],  # (noqa-acento)
+        [("big-picture", "Big Picture", "A Steam abre no Big Picture"),
+         ("padrao", "Steam padrão", "A Steam navega como está, sem o Big Picture")],  # (noqa-acento)
         "big-picture"),
         " so-steam"),
     _op("Perfil jogo - navegação", _perfil_de_ponto(), " do-hefesto"),

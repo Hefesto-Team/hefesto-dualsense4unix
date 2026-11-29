@@ -53,7 +53,6 @@ PREFIXO_DA_VALIDADE = "vale-"
 PREFIXO_DA_LIBERDADE = "livre-"
 NA_STEAM_BIG_PICTURE = "big-picture"
 NA_STEAM_PADRAO = "padrao"  # (noqa-acento)
-FRASE_DO_STEAM_PADRAO = "O «Steam padrão» não tem quem o aplique; a navegação segue no Big Picture."
 BLOCO_PARA_QUEM = "para-quem"
 BLOCO_DOS_MEUS_PERFIS = "meus-perfis"
 PREFIXO_DO_ATALHO = "atalho-"
@@ -86,6 +85,14 @@ def big_picture_ligado(estado: dict[str, Any] | None) -> bool | None:
     bloco = _navegacao(estado).get("big_picture")
     ligado = bloco.get("ligado") if isinstance(bloco, dict) else None
     return ligado if isinstance(ligado, bool) else None
+
+
+def na_steam_de_agora(estado: dict[str, Any] | None) -> str:
+    """O que a Steam navega, pelo daemon: o Big Picture, ou o «Steam padrão». Sem o bloco, o Big
+    Picture (o que a tela sempre mostrou)."""
+    bloco = _navegacao(estado).get("big_picture")
+    escolhido = bloco.get("na_steam") if isinstance(bloco, dict) else None
+    return NA_STEAM_PADRAO if escolhido == NA_STEAM_PADRAO else NA_STEAM_BIG_PICTURE
 
 
 def tipo_de_navegacao(estado: dict[str, Any] | None) -> str:
@@ -600,7 +607,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         "fita-chips": chips_da_fita(ctx.mesa),
         "quem-navega": QUEM_STEAM if big_picture_ligado(st) else QUEM_HEFESTO,
         PERMITIR: permitir_de_agora(st),
-        "na-steam": NA_STEAM_BIG_PICTURE,
+        "na-steam": na_steam_de_agora(st),
         "vel-cursor": rato.get("speed"),
         "vel-rolagem": rato.get("scroll_speed"),
         "point-and-click-perfil": _o_point_and_click_de_hoje(st.get("active_profile")),
@@ -898,22 +905,23 @@ def travar_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
 
 @gesto("06-navegacao.html", "na-steam", grava="navegacao.big_picture.set")
 def na_steam(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Na Steam»: o que a Steam navega. O Big Picture tem dono; o modo padrão da Steam não tem."""
+    """«Na Steam»: o que a Steam navega. «Big Picture»: o Hefesto entrega a tecla a ele. «Steam
+    padrão»: a Steam navega como está e o Hefesto não entrega tecla; a escolha é da máquina e vale
+    para os quatro controles, em todo modo."""
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
-    if escolhido == NA_STEAM_PADRAO:
-        raise RuntimeError(FRASE_DO_STEAM_PADRAO)
-    if escolhido != NA_STEAM_BIG_PICTURE:
+    if escolhido not in (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO):
         raise ValueError(
             f"na-steam: não reconheci a opção escolhida ({escolhido!r}); as duas são "
             f"«{NA_STEAM_BIG_PICTURE}» e «{NA_STEAM_PADRAO}».")
-    _big_picture(p, True)
+    _big_picture(p, True, escolhido)
     return None
 
 
-def _big_picture(p: Any, ligado: bool) -> None:
+def _big_picture(p: Any, ligado: bool, na_steam: str | None = None) -> None:
     """Liga ou desliga o Modo Big Picture no daemon, e diz por que não deu."""
+    extra = {} if na_steam is None else {"na_steam": na_steam}
     try:
-        resposta = p.resultado("navegacao.big_picture.set", ligado=ligado, origin=MANUAL)
+        resposta = p.resultado("navegacao.big_picture.set", ligado=ligado, **extra, origin=MANUAL)
     except RuntimeError as erro:
         raise RuntimeError(
             "o Hefesto não respondeu — o Big Picture ficou como estava") from erro
@@ -1307,7 +1315,11 @@ PROVAS = [
             ("resultado", ["navegacao.interna.set"],
              {"tipo": TIPO_COMPUTADOR, "origin": "manual"})]),
     _prova("na-steam", {"valor": NA_STEAM_BIG_PICTURE},
-           [("resultado", [_BIG_PICTURE], {"ligado": True, "origin": "manual"})]),
+           [("resultado", [_BIG_PICTURE],
+             {"ligado": True, "na_steam": NA_STEAM_BIG_PICTURE, "origin": "manual"})]),
+    _prova("na-steam", {"valor": NA_STEAM_PADRAO},
+           [("resultado", [_BIG_PICTURE],
+             {"ligado": True, "na_steam": NA_STEAM_PADRAO, "origin": "manual"})]),
     _prova("vel-cursor", {"valor": "9"},
            [("resultado", [_MOUSE], {"speed": 9, "origin": "manual"})]),
     _prova("vel-cursor", {"valor": "99"},

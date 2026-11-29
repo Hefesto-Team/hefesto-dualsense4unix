@@ -26,13 +26,21 @@ na mesa dublê:
 6. **a aba 05 não declara lugar de recado**, no ensaio e no publicado;
 7. **o clique sem dono também pisca a recusa** (sem janela, no `Piloto._gesto`);
 8. **a casa tomada da 04 diz de quem é, sem a regra colada** (sem janela);
-9. **a recusa do «Na Steam» padrão da 06** (A-ABA-NAVEGACAO-DO-TODO-01): o modo padrão da
-   Steam ainda não tem dono, o clique é recusado pelo gesto REAL, e a recusa segue as regras
-   1 a 3 — sem frase na tela, com a piscada no botão e a frase no diário.
+9. **a recusa do «Na Steam» da 06** (A-ABA-NAVEGACAO-DO-TODO-01): o «Steam padrão» tem dono
+   desde 29/11/2026 (O-STEAM-PADRAO-DA-NAVEGACAO-TEM-QUEM-O-APLIQUE-01) e grava; a recusa que
+   sobra no botão é a do Hefesto que não responde, pelo gesto REAL, e segue as regras 1 a 3 —
+   sem frase na tela, com a piscada no botão e a frase no diário.
 10. **o «Copiar» que falha na 09** (O-COPIAR-QUE-FALHA-NA-09-PISCA-E-A-RAZAO-FICA-NO-DIARIO-01,
     25/10/2026): com a área de transferência recusando (o dublê da área diz `False`) e com o
     painel vazio, o `copiar-registro` REAL recusa, e a recusa segue as regras 1 a 3. A regra 1
     lê também o `data-dica`, que é a dica do botão nas dez abas.
+
+11. **o «Steam padrão» da 06 tem dono** (O-STEAM-PADRAO-DA-NAVEGACAO-TEM-QUEM-O-APLIQUE-01,
+    D-2911-O-STEAM-PADRAO-DEIXA-A-STEAM-NAVEGAR-SOZINHA, 29/11/2026): o gesto grava a escolha
+    em vez de recusar, e no «Steam padrão» o Hefesto não entrega tecla (``agindo`` falso) em
+    modo nenhum, de P1 a P4. Os dublês são o teclado virtual e a ponte; o dono do Big Picture,
+    o gesto, o arquivo da escolha e o handler do IPC são os de verdade. MORDIDA: o ``raise``
+    incondicional de volta no gesto, ou o ``agindo`` sem o ``entrega_a_tecla``, reprova.
 
 O TEMPO É CONDIÇÃO, NÃO RELÓGIO — a lição da FLAKE-DO-PISCA, escrita em
 `test_o_recado_de_sucesso_pousa_no_cartao`: a piscada é estado de PASSAGEM, e
@@ -95,6 +103,7 @@ BOTOES = {
 CASOS = ("04", "02", "01", "06", "09", "09v")
 
 RECUSA_DO_SOM = "o Hefesto não confirmou o volume do alto-falante"
+RECUSA_DA_06 = "o Hefesto não respondeu — o Big Picture ficou como estava"
 RECUSA_DA_AREA = "Não consegui usar a área de transferência."
 RECUSA_DO_VAZIO = "O registro ainda está vazio — não há o que copiar."
 NO_PAINEL = "linha 1 do registro\nlinha 2 do registro"
@@ -253,13 +262,12 @@ def medido() -> dict:
 
     import hefesto_vivo as hv
     import pacotes.a01_jogar as a01
-    import pacotes.a06_navegacao as a06
     from hefesto_dualsense4unix.app.ipc_bridge import _MOTIVOS_NUMERO
     from hefesto_dualsense4unix.utils import area_de_transferencia as area
 
     armar: dict[str, str] = {}
     frases = {"04": _MOTIVOS_NUMERO["numero_fora_da_mesa"], "02": RECUSA_DO_SOM,
-              "01": a01.CADEADO_RECUSA, "06": a06.FRASE_DO_STEAM_PADRAO,
+              "01": a01.CADEADO_RECUSA, "06": RECUSA_DA_06,
               "09": RECUSA_DA_AREA, "09v": RECUSA_DO_VAZIO}
     a09 = sys.modules[hv.pacotes.gesto_da_pagina(PAGINA_09, "copiar-registro").__module__]
     pediu_a_area: list[str] = []
@@ -285,6 +293,12 @@ def medido() -> dict:
         return {"armou": True}
 
     hv.pacotes.GESTOS[chave_01] = cadeado_que_recusa
+    resultado_de_antes = hv.ponte.resultado
+
+    def daemon_que_cala(metodo: str, timeout: float | None = None, **params: object) -> None:
+        raise RuntimeError(f"o daemon não respondeu a {metodo}")
+
+    hv.ponte.resultado = daemon_que_cala  # type: ignore[assignment]
 
     args = argparse.Namespace(
         oculta=True, segundos=0.0, passear=False, parada=900, foto="",
@@ -453,6 +467,7 @@ def medido() -> dict:
         piloto.tela.janela.destroy()
         (hv.mesa_viva.estado_do_daemon, hv.ponte.identity_number_set,
          hv.ponte.speaker_set) = guardado
+        hv.ponte.resultado = resultado_de_antes  # type: ignore[assignment]
         a09._faixa_lenta, pacote_da_09, area._A_DA_MOLDURA[:] = guardado_da_09
         a09._limpar_o_painel()
         if pacote_da_09 is None:
@@ -679,3 +694,200 @@ def test_a_casa_tomada_diz_de_quem_e_sem_a_regra() -> None:
     assert len(casas) == 1, html
     assert 'data-dica="P2 (DualSense)"' in casas[0], casas[0]
     assert "duas peças" not in html, casas[0]
+
+
+PADRAO = "padrao"  # (noqa-acento)
+MODOS_DO_CONTROLE = ("MODO_NATIVO", "MODO_STEAM_INPUT", "PONTE_DUALSENSE", "PONTE_XBOX",
+                     "PONTE_MOUSE_TECLADO", "MODO_NINTENDO")
+FONTES = ("P1", "P2", "P3", "P4")
+
+
+class _PonteDoGesto:
+    def __init__(self, calada: bool = False) -> None:
+        self.calada = calada
+        self.chamadas: list[tuple[str, dict[str, object]]] = []
+
+    def resultado(self, metodo: str, **kw: object) -> dict[str, str]:
+        if self.calada:
+            raise RuntimeError(f"o daemon não respondeu a {metodo}")
+        self.chamadas.append((metodo, kw))
+        return {"status": "ok"}
+
+
+def _gesto_na_steam(valor: str, ponte: _PonteDoGesto) -> None:
+    from hefesto_dualsense4unix.interface import pacotes
+    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06  # noqa: F401
+
+    ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
+    fn = pacotes.gesto_da_pagina("06-navegacao.html", "na-steam")
+    assert fn is not None
+    fn(ctx, {"valor": valor}, ponte)
+
+
+def test_o_steam_padrao_grava_a_escolha_e_responde_sem_recusa() -> None:
+    ponte = _PonteDoGesto()
+    _gesto_na_steam(PADRAO, ponte)
+    assert ponte.chamadas == [("navegacao.big_picture.set", {
+        "ligado": True, "na_steam": PADRAO, "origin": "manual"})]
+
+
+def test_o_big_picture_segue_como_hoje() -> None:
+    ponte = _PonteDoGesto()
+    _gesto_na_steam("big-picture", ponte)
+    assert ponte.chamadas == [("navegacao.big_picture.set", {
+        "ligado": True, "na_steam": "big-picture", "origin": "manual"})]
+
+
+def test_o_hefesto_que_nao_responde_diz_que_o_big_picture_ficou_como_estava() -> None:
+    with pytest.raises(RuntimeError, match="o Hefesto não respondeu"):
+        _gesto_na_steam(PADRAO, _PonteDoGesto(calada=True))
+
+
+def test_a_escolha_de_outro_nome_recusa_dizendo_as_duas() -> None:
+    with pytest.raises(ValueError, match=r"big-picture.*" + PADRAO):
+        _gesto_na_steam("talvez", _PonteDoGesto())
+
+
+def test_a_tela_marca_o_que_o_daemon_guardou_e_sem_o_bloco_mostra_o_big_picture() -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
+
+    def com(escolha: object) -> dict[str, object]:
+        return {"navegacao": {"big_picture": {"ligado": True, "na_steam": escolha}}}
+
+    assert a06.na_steam_de_agora(com(PADRAO)) == PADRAO
+    assert a06.na_steam_de_agora(com("big-picture")) == "big-picture"
+    assert a06.na_steam_de_agora(com(None)) == "big-picture"
+    assert a06.na_steam_de_agora(com("outra")) == "big-picture"
+    assert a06.na_steam_de_agora({}) == "big-picture"
+
+
+def test_o_desenho_escolhido_traz_as_duas_dicas() -> None:
+    import onde
+
+    corpo = onde.pagina("06-navegacao.html", publicado=False).read_text(encoding="utf-8")
+    assert 'value="big-picture" data-gesto="na-steam"' in corpo
+    assert 'data-dica="A Steam abre no Big Picture"' in corpo
+    assert 'data-dica="A Steam navega como está, sem o Big Picture"' in corpo
+
+
+@pytest.mark.parametrize("fonte", FONTES)
+@pytest.mark.parametrize("modo", MODOS_DO_CONTROLE)
+def test_no_steam_padrao_o_hefesto_nao_entrega_tecla_de_controle_nenhum(
+        modo: str, fonte: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """P1 a P4, nos seis modos (cabo e rádio chegam aqui como a mesma fonte): no «Steam padrão» os
+    botões ficam no pad e o teclado virtual nem abre; com o Big Picture, onde o controle é do
+    Hefesto, a tecla sai (a régua que a mordida tira)."""
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.daemon.subsystems import big_picture as dono
+    from hefesto_dualsense4unix.daemon.subsystems import hotkey
+
+    monkeypatch.setattr(hotkey, "modo_vigente", lambda d: d.modo)
+    daemon = SimpleNamespace(store=SimpleNamespace(window_detect_current_class="steam"),
+                             modo=getattr(hotkey, modo))
+    botoes = frozenset({"dpad_down", "cross", "square"})
+    aberturas: list[int] = []
+
+    class _Teclado:
+        def start(self) -> bool:
+            aberturas.append(1)
+            return True
+
+        def stop(self) -> None:
+            pass
+
+        def dispatch(self, apertados: frozenset[str]) -> None:
+            pass
+
+    sozinha = dono.BigPicture(ligado=True, na_steam=PADRAO, teclado=_Teclado)
+    assert sozinha.rotear(daemon, fonte, botoes) == (botoes, frozenset())
+    assert aberturas == [], "o teclado virtual abriu com a Steam navegando sozinha"
+    bloco = sozinha.bloco(daemon)
+    assert bloco["ligado"] is True and bloco["agindo"] is False
+    assert bloco["na_steam"] == PADRAO
+
+    big = dono.BigPicture(ligado=True, na_steam="big-picture", teclado=_Teclado)
+    ficam, _ = big.rotear(daemon, fonte, botoes)
+    hefesto_le = hotkey.quem_le_o_controle(daemon) == hotkey.LE_O_HEFESTO
+    assert (ficam == frozenset({"square"})) is hefesto_le
+
+
+def test_o_padrao_solta_a_tecla_que_o_big_picture_segurava(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from hefesto_dualsense4unix.daemon.subsystems import big_picture as dono
+    from hefesto_dualsense4unix.daemon.subsystems import hotkey
+
+    monkeypatch.setattr(hotkey, "modo_vigente", lambda d: hotkey.PONTE_DUALSENSE)
+    daemon = SimpleNamespace(store=SimpleNamespace(window_detect_current_class="steam"))
+    feitos: list[str] = []
+
+    class _Teclado:
+        def start(self) -> bool:
+            return True
+
+        def stop(self) -> None:
+            feitos.append("parou")
+
+        def dispatch(self, apertados: frozenset[str]) -> None:
+            feitos.append(",".join(sorted(apertados)))
+
+    bp = dono.BigPicture(ligado=True, teclado=_Teclado)
+    bp.rotear(daemon, "P1", frozenset({"cross"}))
+    assert feitos[-1] == "cross"
+    bp.definir(True, PADRAO)
+    assert feitos[-1] == "parou", "o padrão não fechou o teclado virtual"
+    assert bp.agindo(daemon) is False
+
+
+def test_a_escolha_se_guarda_e_o_pedido_sem_escolha_a_mantem() -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import big_picture as dono
+    from hefesto_dualsense4unix.utils.session import load_big_picture, load_na_steam
+
+    assert load_na_steam() == "big-picture", "sem arquivo, a escolha nasce no Big Picture"
+    bp = dono.BigPicture(ligado=False)
+    bp.definir(True, PADRAO)
+    assert load_big_picture() is True and load_na_steam() == PADRAO
+    assert dono.BigPicture.da_sessao().na_steam == PADRAO
+    bp.definir(False)
+    assert load_big_picture() is False and load_na_steam() == PADRAO, (
+        "desligar o «Steam» esqueceu a escolha de «Na Steam»")
+    bp.definir(True, "big-picture")
+    assert load_na_steam() == "big-picture"
+    with pytest.raises(ValueError):
+        bp.definir(True, "outra")
+
+
+def test_o_arquivo_de_antes_sem_a_escolha_segue_no_big_picture() -> None:
+    from hefesto_dualsense4unix.utils import session
+
+    flag = session.config_dir(ensure=True) / "big_picture.flag"
+    flag.write_text('{"ligado": true}\n', encoding="utf-8")
+    assert session.load_big_picture() is True
+    assert session.load_na_steam() == "big-picture"
+    flag.write_text('{"ligado": true, "na_steam": "lixo"}\n', encoding="utf-8")
+    assert session.load_na_steam() == "big-picture"
+    flag.write_text("não é json", encoding="utf-8")
+    assert session.load_na_steam() == "big-picture"
+
+
+def test_o_handler_do_ipc_aceita_a_escolha_e_recusa_outra() -> None:
+    import asyncio
+
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.testing import FakeController
+
+    handler = IpcHandlersMixin._handle_navegacao_big_picture_set
+
+    class _Eu:
+        daemon = Daemon(controller=FakeController(transport="bt"), config=DaemonConfig())
+
+    ok = asyncio.run(handler(_Eu(), {"ligado": True, "na_steam": PADRAO}))  # type: ignore[arg-type]
+    assert ok["big_picture"]["na_steam"] == PADRAO and ok["big_picture"]["agindo"] is False
+    sem = asyncio.run(handler(_Eu(), {"ligado": False}))  # type: ignore[arg-type]
+    assert sem["big_picture"]["na_steam"] == PADRAO, "o pedido sem a escolha a apagou"
+    for ruim in ({"ligado": True, "na_steam": "outra"}, {"ligado": True, "na_steam": 3}):
+        with pytest.raises(ValueError):
+            asyncio.run(handler(_Eu(), ruim))  # type: ignore[arg-type]
