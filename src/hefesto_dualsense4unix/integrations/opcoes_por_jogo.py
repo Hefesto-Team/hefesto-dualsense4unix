@@ -124,6 +124,11 @@ except ImportError:  # pragma: no cover
         ler as ler_de_terceiro,
     )
 
+try:
+    from ..utils.saida_do_diario import escreve_no_diario
+except ImportError:  # pragma: no cover
+    from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
+
 TABELA_RELPATH = "hefesto-dualsense4unix/opcoes_por_jogo.txt"
 
 CABECALHO = """\
@@ -891,8 +896,8 @@ def conferir(
     return resultado
 
 
-def _imprimir(relato: Relato) -> int:
-    """A saída do vigia: uma linha por ato, no formato dos irmãos."""
+def _imprimir(relato: Relato, *, quieto: bool = False) -> int:
+    """A saída do vigia: uma linha por ato; ``quieto`` (o diário) cala o ``nada_a_fazer``."""
     for item in relato["aplicados"]:
         print(f"[opcoes-por-jogo] {item['appid']}: aplicado")
     for item in relato["desfeitos"]:
@@ -910,7 +915,8 @@ def _imprimir(relato: Relato) -> int:
             )
     for item in relato["erros"]:
         print(f"[opcoes-por-jogo] erro: {item['reason']}", file=sys.stderr)
-    print(f"[opcoes-por-jogo] resultado={relato['status']}")
+    if not (quieto and relato["status"] == NADA):
+        print(f"[opcoes-por-jogo] resultado={relato['status']}")
     if relato["status"] in (ADIADO_JOGO, ADIADO_STEAM):
         return 3
     return 1 if relato["status"] in (ERRO, DESFEITO) else 0
@@ -970,7 +976,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(conferir(vdfs=args.vdf), ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     if args.aplicar:
-        return _imprimir(aplicar(vdfs=args.vdf, dry_run=args.dry_run))
+        return _imprimir(aplicar(vdfs=args.vdf, dry_run=args.dry_run), quieto=escreve_no_diario())
     tabela = ler()
     if args.json:
         print(json.dumps(tabela, ensure_ascii=False, indent=2, sort_keys=True))

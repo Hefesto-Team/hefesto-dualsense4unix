@@ -95,6 +95,12 @@ except ImportError:  # pragma: no cover
         podar as podar_de_terceiro,
     )
 
+try:
+    from ..utils.saida_do_diario import escreve_no_diario
+except ImportError:  # pragma: no cover
+    sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
+    from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
+
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
         FixadoNoLancador,
@@ -2803,8 +2809,11 @@ def _baixar_se_falta(conf: dict[str, str], cache: Path, offline: bool, prefixo: 
     return adiantar_para_o_cache(conf, cache_dir=cache, downloader=baixar_a_release)
 
 
-def _manter_os_lancadores(conf: dict[str, str], args: argparse.Namespace, prefixo: str) -> int:
-    """Fixa no pino cada lançador que não é a Steam e diz o que ficou de fora."""
+def _manter_os_lancadores(conf: dict[str, str], args: argparse.Namespace, prefixo: str, *,
+                          quieto: bool = False) -> int:
+    """Fixa no pino cada lançador que não é a Steam e diz o que ficou de fora.
+
+    ``quieto`` cala a contagem zero."""
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
     quem = [q for q in quem_usa_o_proton() if q != "Steam"]
@@ -2821,8 +2830,9 @@ def _manter_os_lancadores(conf: dict[str, str], args: argparse.Namespace, prefix
             print(f"[proton-pin] {prefixo}: {conf['name']}: {baixado.state}"
                   + (f" ({baixado.detail})" if baixado.detail else ""))
     feito = apontar_os_lancadores_para_o_pino(conf=conf, compat_dir=compat, cache_dir=cache)
-    print(f"[proton-pin] {prefixo}: {', '.join(quem)}: {feito.reescritas} escolha(s) "
-          "apontada(s) para o Proton fixado")
+    if feito.reescritas or not quieto:
+        print(f"[proton-pin] {prefixo}: {', '.join(quem)}: {feito.reescritas} escolha(s) "
+              "apontada(s) para o Proton fixado")
     for fora in feito.fora:
         jogo = f" «{fora.jogo}»" if fora.jogo else ""
         print(f"[proton-pin] {prefixo}: fora do Proton fixado — {fora.lancador}{jogo}: "
@@ -2837,23 +2847,28 @@ def _cmd_lancadores(args: argparse.Namespace) -> int:
     return _manter_os_lancadores(conf, args, "lançadores")
 
 
-def _dizer_a_atualizacao(prefixo: str, feita: Atualizacao) -> None:
+ATUALIZACAO_SEM_NOVIDADE: frozenset[str] = frozenset({"em_dia", "em_cache", "sem_candidata"})
+
+
+def _dizer_a_atualizacao(prefixo: str, feita: Atualizacao, *, quieto: bool = False) -> None:
+    if quieto and feita.estado in ATUALIZACAO_SEM_NOVIDADE:
+        return
     print(f"[proton-pin] {prefixo}: atualizar: {feita.estado}"
           + (f" {feita.versao}" if feita.versao else "")
           + (f" ({feita.detalhe})" if feita.detalhe else ""))
 
 
 def _atualizar_o_proton(conf: dict[str, str], args: argparse.Namespace, prefixo: str, *,
-                        forcar: bool) -> None:
+                        forcar: bool, quieto: bool = False) -> None:
     cache = args.cache_dir if args.cache_dir else default_cache_dir()
     compat = args.compat_dir if args.compat_dir else default_compat_dir()
     if not forcar and _jogo_aberto():
-        _dizer_a_atualizacao(prefixo, Atualizacao("espera_o_jogo"))
+        _dizer_a_atualizacao(prefixo, Atualizacao("espera_o_jogo"), quieto=quieto)
         return
     if not args.offline:
-        _dizer_a_atualizacao(prefixo, baixar_a_ultima_do_ge(cache, forcar=forcar))
+        _dizer_a_atualizacao(prefixo, baixar_a_ultima_do_ge(cache, forcar=forcar), quieto=quieto)
     _dizer_a_atualizacao(prefixo, instalar_a_ultima_do_cache(conf, compat_dir=compat,
-                                                             cache_dir=cache))
+                                                             cache_dir=cache), quieto=quieto)
 
 
 def _jogo_aberto() -> bool:
@@ -2896,15 +2911,17 @@ def _cmd_manter(args: argparse.Namespace) -> int:
     conf = _conf_ou_rc(args)
     if isinstance(conf, int):
         return conf
-    _atualizar_o_proton(conf, args, "manter", forcar=False)
-    rc = _manter_a_steam(conf, args)
-    _manter_os_lancadores(conf, args, "manter")
+    quieto = escreve_no_diario()
+    _atualizar_o_proton(conf, args, "manter", forcar=False, quieto=quieto)
+    rc = _manter_a_steam(conf, args, quieto=quieto)
+    _manter_os_lancadores(conf, args, "manter", quieto=quieto)
     if rc == 0:
         _apagar_e_dizer("manter")
     return rc
 
 
-def _manter_a_steam(conf: dict[str, str], args: argparse.Namespace) -> int:
+def _manter_a_steam(conf: dict[str, str], args: argparse.Namespace, *,
+                    quieto: bool = False) -> int:
     raiz, motivo = steam_root_ou_recusa()
     if raiz is None:
         _avisar_da_raiz_envenenada()
@@ -2956,6 +2973,7 @@ def _manter_a_steam(conf: dict[str, str], args: argparse.Namespace) -> int:
         ),
         mirados=len(appids),
         prefixo="manter",
+        quieto=quieto,
     )
     for appid in destravar_os_de_fora(config_vdf=vdf, state_path=args.state):
         print(f"[proton-pin] manter: {appid} saiu do pino (jogos_fora_do_pino.txt)")
@@ -2984,9 +3002,11 @@ def _cmd_lock(args: argparse.Namespace) -> int:
 
 
 def _travar_e_contar(
-    result: dict[str, object], *, mirados: int | None, prefixo: str
+    result: dict[str, object], *, mirados: int | None, prefixo: str, quieto: bool = False
 ) -> int:
-    """Imprime o que o lock FEZ, balde por balde, e devolve o rc do CLI."""
+    """Imprime o que o lock FEZ, balde por balde, e devolve o rc do CLI.
+
+    ``quieto`` (o diário do guarda) cala o ``noop`` e o conselho que segue o adiamento."""
     mudancas = result.get("changes")
     mudancas = mudancas if isinstance(mudancas, dict) else {}
     baldes: dict[str, int] = {}
@@ -3000,12 +3020,13 @@ def _travar_e_contar(
         if mirados is not None
         else ""
     )
-    print(
-        f"[proton-pin] {prefixo}: {result['status']}"
-        + (f" ({result['reason']})" if result["reason"] else "")
-        + f" — {resumo}{alvo}"
-        + f" em {result['vdf']}"
-    )
+    if not (quieto and result["status"] == "noop"):
+        print(
+            f"[proton-pin] {prefixo}: {result['status']}"
+            + (f" ({result['reason']})" if result["reason"] else "")
+            + f" — {resumo}{alvo}"
+            + f" em {result['vdf']}"
+        )
     if result["reason"] == "pino_ausente":
         print(
             f"[proton-pin] o Proton pinado não está instalado ({result.get('pino')}) "
@@ -3015,6 +3036,8 @@ def _travar_e_contar(
         )
         return RC_ADIADO
     if result["status"] == "recusado":
+        if quieto:
+            return 3
         if result["reason"] == "outra_trava_em_curso":
             print(
                 "[proton-pin] outro processo do Hefesto está editando o "
