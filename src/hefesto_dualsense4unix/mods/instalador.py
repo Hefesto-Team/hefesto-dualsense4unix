@@ -287,6 +287,7 @@ class Aceite(BaseModel):
     alcances_aceitos: list[str] | None = None
     aviso_aceito: str = ""
     preparo_aceito: list[str] = []
+    desfazer_aceito: list[str] = []
 
 
 class Entrada(BaseModel):
@@ -314,6 +315,7 @@ class Entrada(BaseModel):
     motivo_da_espera: str = ""
     aviso_aceito: str = ""
     preparo_aceito: list[str] = []
+    desfazer_aceito: list[str] = []
     preparada_em: str = ""
     motivo_do_preparo: str = ""
     em_troca: str = ""
@@ -697,6 +699,7 @@ FRASE_DO_GESTO: dict[str, str] = {
     "sem-caixa": "Passou a rodar sem a caixa",
     "com-caixa": "Passou a rodar na caixa",
     "de-fabrica": "Trazida de fábrica",
+    "desfazer-nao-aceito": "O comando de desfazer não rodou: não foi aceito",
 }
 PREFIXO_DO_ONDE = "por="
 ONDE_DO_GESTO: dict[str, str] = {
@@ -1176,6 +1179,7 @@ def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
 def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> None:
     """O preparo com o «sim» já dado: grava na ``entrada`` o que ele fez; a falha a desliga."""
     entrada.preparo_aceito = list(manifesto.preparar or [])
+    entrada.desfazer_aceito = list(manifesto.desfazer or [])
     entrada.motivo_do_preparo = _preparar(lg, manifesto)
     entrada.preparada_em = "" if entrada.motivo_do_preparo else entrada.instalada_em
     if entrada.motivo_do_preparo:
@@ -1183,17 +1187,23 @@ def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> Non
 
 
 def frase_do_preparo(manifesto: Manifesto) -> str:
-    """O que o «sim» do ligar aceita junto: o ``preparar`` roda fora da caixa, na HOME."""
+    """O que o «sim» do ligar aceita junto: o ``preparar`` e o ``desfazer`` rodam fora da caixa,
+    na HOME."""
     if not manifesto.preparar:
         return ""
-    return (f"Roda `{' '.join(manifesto.preparar)}` fora da caixa, "
-            "com acesso à sua pasta pessoal.")
+    comandos = f"`{' '.join(manifesto.preparar)}`"
+    if manifesto.desfazer:
+        comandos += f" e, ao ser removida, `{' '.join(manifesto.desfazer)}`"
+    return f"Roda {comandos} fora da caixa, com acesso à sua pasta pessoal."
 
 
 def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
-    """O ``preparar`` da versão nova é outro que o aceito e que o da versão instalada?"""
+    """O ``preparar`` da versão nova é outro que o aceito e que o da versão instalada, ou o
+    ``desfazer`` da versão nova é outro que o aceito?"""
     if not manifesto.preparar:
         return False
+    if manifesto.desfazer and manifesto.desfazer != anterior.desfazer_aceito:
+        return True
     ja_pedidos = [anterior.preparo_aceito]
     with contextlib.suppress(ManifestoRecusadoError):
         ja_pedidos.append(ler_manifesto(lg.codigo / anterior.id, exigir_api=False).preparar or [])
@@ -1351,6 +1361,7 @@ def instalar(
             entrada.atualiza_sozinha = anterior.atualiza_sozinha
             entrada.intervalo_da_atualizacao_s = anterior.intervalo_da_atualizacao_s
             entrada.preparo_aceito = list(anterior.preparo_aceito)
+            entrada.desfazer_aceito = list(anterior.desfazer_aceito)
             entrada.sem_caixa = anterior.sem_caixa
             entrada.ligada_em = anterior.ligada_em
             entrada.versao_anterior = anterior.versao
@@ -1794,8 +1805,8 @@ def _atalhos_de_menu(gesto: str, mod_id: str, lg: Lugares) -> None:
 
 _CAMPOS_DO_LIGAR = (
     "permissoes_aceitas", "aparelhos_aceitos", "alcances_aceitos", "aviso_aceito",
-    "preparo_aceito", "preparada_em", "motivo_do_preparo", "ligada", "espera_o_sim",
-    "ligada_em",
+    "preparo_aceito", "desfazer_aceito", "preparada_em", "motivo_do_preparo", "ligada",
+    "espera_o_sim", "ligada_em",
 )
 
 
@@ -1989,9 +2000,15 @@ def conferir_remocao(mod_id: str, *, lugares: Lugares | None = None) -> list[str
     return restos
 
 
-def _o_desfazer_da_remocao(lg: Lugares, mod_id: str) -> str:
-    """Roda o ``desfazer`` do manifesto instalado, se o preparo da extensão foi aceito (o que
-    nunca teve o «sim» para rodar fora da caixa não se desfaz): o motivo da falha, ou vazio."""
+def _o_desfazer_da_remocao(
+    lg: Lugares, mod_id: str, avisar: Callable[[str], None] | None = None
+) -> str:
+    """Roda o ``desfazer`` do manifesto instalado, só se for o que o «sim» aceitou (o que nunca
+    teve o «sim» para rodar fora da caixa não roda): o motivo da falha, ou vazio.
+
+    O ``desfazer`` que não é o aceito não roda: a frase vai a ``avisar`` (e ao diário técnico) e
+    a remoção segue.
+    """
     entrada = ler_registro(lg.registro).get(mod_id)
     if entrada is None or not entrada.preparo_aceito:
         return ""
@@ -1999,17 +2016,28 @@ def _o_desfazer_da_remocao(lg: Lugares, mod_id: str) -> str:
         manifesto = ler_manifesto(lg.codigo / mod_id, exigir_api=False)
     except (ManifestoRecusadoError, OSError):
         return ""
-    return _desfazer(lg, manifesto) if manifesto.desfazer else ""
+    if not manifesto.desfazer:
+        return ""
+    if manifesto.desfazer != entrada.desfazer_aceito:
+        frase = f"O comando de desfazer de «{manifesto.nome}» não rodou: não foi aceito."
+        logger.warning("mods_desfazer_nao_aceito", mod=mod_id)
+        anotar_o_gesto(lg, "desfazer-nao-aceito", [mod_id], tocados=[])
+        if avisar is not None:
+            avisar(frase)
+        return ""
+    return _desfazer(lg, manifesto)
 
 
 def remover(
-    mod_id: str, *, lugares: Lugares | None = None, prazo: float = PRAZO_PARA_PARAR_S
+    mod_id: str, *, lugares: Lugares | None = None, prazo: float = PRAZO_PARA_PARAR_S,
+    avisar: Callable[[str], None] | None = None,
 ) -> list[str]:
     """Para, desfaz o preparo, apaga e confere. Devolve o que sobrou; só a lista vazia é «removida».
 
     O ``desfazer`` do manifesto roda com o processo já parado e antes de apagar o código (é ele
     que o traz). Se falha, nada se apaga: a extensão fica instalada e desligada, e a frase diz por
-    quê, para a pessoa tentar de novo.
+    quê, para a pessoa tentar de novo. O ``desfazer`` que o «sim» não aceitou não roda, e a frase
+    que diz isso vai a ``avisar``; a extensão sai do mesmo jeito.
     """
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
@@ -2020,7 +2048,7 @@ def remover(
         desligar(mod_id, lugares=lg)
     if not esperar_parar(mod_id, lugares=lg, prazo=prazo):
         return [f"o processo de «{mod_id}» não parou"]
-    motivo = _o_desfazer_da_remocao(lg, mod_id)
+    motivo = _o_desfazer_da_remocao(lg, mod_id, avisar)
     if motivo:
         return [f"{motivo} A extensão ficou instalada e desligada"]
     _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
