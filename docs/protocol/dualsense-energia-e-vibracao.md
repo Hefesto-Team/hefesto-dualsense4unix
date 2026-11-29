@@ -153,16 +153,21 @@ um cai.
 
 O byte 36 (`reduce_motor_power` no driver) tem **dois campos de 4 bits**: uma
 redução para o rumble e outra para os motores do gatilho, em passos de **12,5%**.
-Qual nibble é de qual está **contestado**:
+Qual nibble é de qual divergia entre as fontes:
 
 | fonte | rumble | gatilho |
 | --- | --- | --- |
 | SpecialK, dualsense-go | nibble **ALTO** | nibble baixo |
 | família DS5Dongle | nibble **BAIXO** | nibble alto, faixa `0x0`–`0x0A` |
 
-São duas linhagens de igual porte e nenhuma mediu na frente da outra. **Por
-isso a atribuição não foi escrita no mapa** — só a existência dos dois campos e
-o passo de 12,5%.
+São duas linhagens de igual porte e nenhuma mediu na frente da outra. **O Hefesto
+escolheu** (D-2010-A-VIBRACAO-NO-NIBBLE-BAIXO-E-O-GATILHO-NO-ALTO, por delegação em
+20/10/2026, validada em 22/10/2026): a vibração no nibble **baixo** e o gatilho no **alto**,
+como a referência canônica, com confiança baixa. `byte_de_reducao` em
+`core/ds_output_report.py` monta o byte assim, e
+`tests/unit/test_a_intensidade_sai_do_firmware.py` prova a montagem. O ensaio que
+confirma é um só: com a vibração abaixo de 100% o motor enfraquece e o gatilho fica
+igual; se vier trocado, a cura são as duas máscaras de `ds_output_report`.
 
 ### 4.3. O byte 40 continua sem dono
 
