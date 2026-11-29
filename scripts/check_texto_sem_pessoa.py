@@ -15,10 +15,10 @@ zero, em qualquer caixa (a quinta só vale onde diz):
 * ``nome``: o nome próprio e o apelido de conta, salvo a autoria legal.
 * ``citacao``: a fala de uma pessoa entre aspas. A regra que a fala carregava
   vira prosa neutra; a origem fica pela data e pelo ID da decisão.
-* ``quem_mantem``: quem mantém o projeto e o conjunto de ferramentas pessoal, pelo nome, numa decisão de arquitetura. O ADR guarda o fato medido («numa plataforma Ryzen
-  Matisse», «os ajustes de energia do USB são do sistema de quem usa»), nunca a pessoa. Só
-  vale em ``ONDE_VALE_QUEM_MANTEM``: fora dessa pasta o termo ainda mora em dezenas de
-  arquivos, que a sprint própria leva ao piso.
+* ``quem_mantem``: quem mantém o projeto e o conjunto de ferramentas pessoal, pelo nome. O texto
+  guarda o fato medido («numa plataforma Ryzen Matisse», «numa máquina de teste», «decisão de
+  produto»), nunca a pessoa. Vale no repositório inteiro (``ONDE_VALE_QUEM_MANTEM`` é a raiz).
+  ``docs/data/`` e ``docs/specs.html`` saem do gerador: troca-se a frase na fonte e se regera.
 
 A fronteira é de LETRA, não de palavra: ``_`` e ``-`` separam (o identificador
 ``x_<pronome>_y`` casa), e uma letra colada não separa (as palavras que só
@@ -78,7 +78,7 @@ _QUEM_MANTEM = re.compile(
     + r"|(?:ritual|toolchain)\s+(?:pessoal\s+)?" + _PESSOAL + _SEM_LETRA_DEPOIS,
     re.IGNORECASE,
 )
-ONDE_VALE_QUEM_MANTEM = ("docs/adr/",)
+ONDE_VALE_QUEM_MANTEM = ("",)
 
 _PRONOME_CAIXA = re.compile(_SEM_LETRA_ANTES + r"[dn]?" + _P + r"s?" + _SEM_LETRA_DEPOIS, re.IGNORECASE)
 _PRONOME_CAMELO = re.compile(r"(?<=[a-zà-ÿ])(?:[DN]" + _P + r"|E" + _P[1:] + r")s?(?![a-zà-ÿ])")
@@ -101,7 +101,7 @@ _VERBO_DA_FALA = r"pediu|queixa|disse|mandou|autorizou|relatou|descreveu|confirm
 _ANUNCIO = re.compile(_SEM_LETRA_ANTES + r"(?:usuário|pedidos?|pergunt(?:as?|ou)|respost[ao]s?|respondeu|palavras?|decis[ãa]o|"
     r"decidi(?:u|da)|escolh(?:a|eu)|chat|ordem|alerta|falas?(?= d[aeo]s? )|relatad[ao]|" + _VERBO_DA_FALA + ")" + _SEM_LETRA_DEPOIS
     + r"[^«\"“:|\n]{0,90}:\s*(?:<i>)?[*_]*(?:«|\"\"|“|(?<=[*_>])\")[*_]*(?=[^\W_]|[(…`])", re.IGNORECASE)
-_DONO_DA_FALA = re.compile(r"\d{1,2}/\d{2}|usuário|produto|chat|\bPO\b|mantenedora|\bpedido\b|\bsua\b|você|" + _VERBO_DA_FALA, re.I)
+_DONO_DA_FALA = re.compile(r"\d{1,2}/\d{2}|usuário|produto|chat|\bPO\b|" + _MANTEM + r"|\bpedido\b|\bsua\b|você|" + _VERBO_DA_FALA, re.I)
 _GIRIA = re.compile(r"«[^»\n]*?(?<![^\W\d_])(?:vc|vcs|pq|tb|tbm|n[ée]|t[aá]|tão|tava|pra)(?![^\W\d_])[^»\n]*»")
 
 CLASSES = ("pronome", "posto", "nome", "citacao", "quem_mantem")

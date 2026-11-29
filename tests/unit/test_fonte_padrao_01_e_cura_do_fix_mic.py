@@ -1,6 +1,6 @@
 """FONTE-PADRAO-01 — a fonte de captura padrão do sistema era um MONITOR.
 
-MEDIDO na máquina da mantenedora em 29/07/2026, com o DualSense no cabo:
+MEDIDO numa máquina de teste em 29/07/2026, com o DualSense no cabo:
 
     $ pactl get-default-source
     alsa_output.usb-...DualSense...analog-surround-40.monitor

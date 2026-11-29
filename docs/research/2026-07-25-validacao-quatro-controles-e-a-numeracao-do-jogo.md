@@ -150,7 +150,7 @@ São três saídas, e as saídas se excluem:
    por variável de ambiente) e dois controles externos crus, porque o inventário
    de externos é declaradamente **read-only**.
 
-A terceira foi a escolhida, e o desenho veio da mantenedora:
+A terceira foi a escolhida, e o desenho veio de quem usa:
 
 > *"Na interface, ao clicarmos no controle — tipo o Switch — ele abre a tela que
 > escolhemos como ele deve aparecer na tela."*
@@ -191,8 +191,8 @@ sobre o controle, não sobre o jogo aberto.
 
 Duas coisas desta sessão merecem ficar como regra:
 
-**O relato de quem usa é evidência, e a leitura do usuário também.** Foi a mantenedora
-quem notou a dessincronia entre luz, jogo e interface — nenhum teste da suíte
+**O relato de quem usa é evidência, e a leitura do usuário também.** Quem notou foi quem usa:
+a dessincronia entre luz, jogo e interface — nenhum teste da suíte
 chegaria lá, porque os três estão certos isoladamente e só discordam entre si.
 
 **Medir antes de desenhar, e conferir a medição.** O erro de ordenação

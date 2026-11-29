@@ -570,7 +570,7 @@ O `patch/*.patch` está em formato `git format-patch` (caminho
 `a/drivers/hid/hid-playstation.c`, `git am` direto) para submissão a
 `linux-input@vger.kernel.org`. O Signed-off-by é o placeholder anônimo do
 projeto; a submissão real exige trocar o SoB por nome real de pessoa (DCO) —
-decisão da mantenedora, fora do repo.
+decisão de projeto, fora do repo.
 
 O caso upstream do `0001` é bom: o commit message carrega a cadeia causal
 inteira medida (uhid achatando `ETIMEDOUT` em `-EIO`, os 3,26 s, e a linha do

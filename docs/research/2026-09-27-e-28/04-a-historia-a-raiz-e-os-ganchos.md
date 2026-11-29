@@ -350,7 +350,7 @@ eventos dos vazamentos seguem recusados. Cinco processos por comando somam 60 a
 e `OS-GANCHOS-DO-GIT-NAO-ENSINAM-O-CONTORNO-01` → em paralelo
 `A-SENHA-SO-PASSA-PELO-ASKPASS-01`, `O-ENDERECO-NUNCA-CHEGA-A-CONVERSA-01` e
 `A-ARVORE-TEM-UMA-SESSAO-SO-01` → `O-FEITO-SO-COM-A-PROVA-01` (uma semana em
-registro) → `A-GUARDA-FECHA-A-PORTA-01`, armada pela mantenedora no terminal da mantenedora;
+registro) → `A-GUARDA-FECHA-A-PORTA-01`, armada no terminal de quem usa;
 daí em diante, mudar trava é gesto do usuário. Fora das ondas:
 `O-PUSH-SO-COM-O-RECIBO-DOS-PORTOES-01` (depois da autoria) e
 `O-DOCTOR-PERGUNTA-O-MODO-E-A-HORA-DO-PAD-01` (depois da

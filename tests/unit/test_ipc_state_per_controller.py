@@ -9,8 +9,8 @@ escrevemos via classe LED), `inputs` ao vivo (primário espelha
 `vpad_backend`/`vpad_motivo` por jogador (BT-03 — estende o `dedup_status`
 da Fase 2 de agregado para por-controle).
 
-Hermético: nós sysfs são fakes com contador de I/O (nunca o `/sys` real — na
-máquina da mantenedora há DualSense de verdade plugado); o teste do discover
+Hermético: nós sysfs são fakes com contador de I/O (nunca o `/sys` real — numa
+máquina de teste há DualSense de verdade plugado); o teste do discover
 real usa `HEFESTO_DUALSENSE4UNIX_LEDS_ROOT` fake via monkeypatch do ATRIBUTO
 `sysfs_leds.LEDS_ROOT` (o env é lido no IMPORT do módulo — setar o env aqui
 não teria efeito). MACs sempre fake (aa:bb:cc:...), regra da casa.

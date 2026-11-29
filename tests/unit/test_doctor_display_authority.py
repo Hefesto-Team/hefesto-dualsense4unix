@@ -11,7 +11,7 @@ canned — cobre:
    neutro.
 3. `authority == "game"`: PASS mencionando a evidência.
 4. `authority == "unknown"` com `degradado=True`: WARN citando o `motivo`
-   (a causa) — FALHA-SEM: sem o check, a mantenedora não saberia POR QUE.
+   (a causa) — FALHA-SEM: sem o check, quem usa não saberia POR QUE.
 5. `authority == "daemon"`: PASS.
 """
 from __future__ import annotations

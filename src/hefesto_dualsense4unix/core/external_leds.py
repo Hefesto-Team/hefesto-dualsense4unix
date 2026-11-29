@@ -307,7 +307,7 @@ def write_lightbar_slot(
     .. warning::
 
        **NOTA DATADA — 07/08/2026: esta docstring dizia "sem barra de player", e
-       a frase era falsa sobre o PLÁSTICO.** A mantenedora corrigiu, olhando o
+       a frase era falsa sobre o PLÁSTICO.** A correção veio de olhar o
        aparelho: *"não há lightbar mas existe led de identificação de player
        nele também, igual o pro controller"*.
 

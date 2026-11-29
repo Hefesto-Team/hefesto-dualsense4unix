@@ -1,7 +1,7 @@
 """O vermelho da suíte no CI traz a pilha, em vez de só o nome de quem reprovou.
 
 O `scripts/rodar-a-suite.sh` grava cada parte em `$SAIDA/parte-NN.log` e imprime
-só o NOME do teste vermelho (a saída crua não vai ao terminal da mantenedora).
+só o NOME do teste vermelho (a saída crua não vai ao terminal de quem usa).
 No runner o `/tmp` morre com o job: um vermelho intermitente (07/10/2026, o
 `test_o_pacote_leva_a_familia_ao_endereco_do_card`, parte-02 do `gtk-real`)
 chegou sem pilha nenhuma, e a causa não pôde ser decidida.

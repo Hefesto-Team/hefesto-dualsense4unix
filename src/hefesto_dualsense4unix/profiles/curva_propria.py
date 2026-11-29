@@ -17,8 +17,8 @@ A fronteira R4, explícita, porque este arquivo mistura os dois lados:
     devolve ``forces=(5, 200, 0, 0, 0, 0, 0)``. Isso é do hardware da Sony;
 
   - **criação nossa** — os valores dentro daqueles sete bytes, e os campos de
-    proveniência que os acompanham. É o que a CR-04 vai produzir com a mão da
-    mantenedora no gatilho, e é o que este formato protege.
+    proveniência que os acompanham. É o que a CR-04 vai produzir com a mão de
+    quem mede no gatilho, e é o que este formato protege.
 
 Onde os efeitos moram — a decisão de projeto que a CR-02 pedia
 --------------------------------------------------------------

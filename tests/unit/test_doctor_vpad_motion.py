@@ -15,7 +15,7 @@ padrão de `test_doctor_8bitdo_cascade`):
   cada report do vpad MESMO com o espelho morto, então botão/stick durante a
   amostra dava falso "SIM".
 
-Critério do sprint: o probe que a mantenedora rodou à mão (leitura O_RDONLY,
+Critério do sprint: o probe rodado à mão (leitura O_RDONLY,
 sem grab) virado ferramenta pro leigo, read-only por construção.
 """
 from __future__ import annotations

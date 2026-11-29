@@ -26,7 +26,7 @@
 # DualSense em Pop!_OS COSMIC — dropout USB `-71` e WirePlumber default-source (2026-05-28)
 
 > **Estudo de campo.** Achados empíricos coletados em sessão de recuperação na
-> máquina da mantenedora (Pop!_OS COSMIC, Wayland, DualSense USB, AMD Ryzen
+> máquina de teste (Pop!_OS COSMIC, Wayland, DualSense USB, AMD Ryzen
 > Matisse). O Hefesto estava **desinstalado** no momento da coleta — logo, tudo
 > aqui é comportamento de plataforma (kernel `hid_playstation`, WirePlumber,
 > controladores xHCI), não do daemon.
@@ -109,14 +109,14 @@ Consequências:
 | Correção real | `power/control=on`, `autosuspend_delay_ms=-1` | **BIOS**: Power Supply Idle → *Typical Current Idle* |
 
 O `usbcore.autosuspend=-1` global observado na máquina **não** é do Hefesto — é
-do toolchain pessoal da mantenedora (ritual Aurora self-heal, dono do kernel
+do conjunto de ferramentas do próprio sistema (o self-heal dele, dono do kernel
 cmdline e das `99-usb-*.rules`). O Hefesto deliberadamente *não* mexe em cmdline
 nem em tunável global; ver [[018-usb-power-scope-vs-dropout]].
 
 Por que o C-state runtime / autosuspend não resolve o `-71`: o `-71` nasce do
 controlador inteiro entrando em estado de baixa energia (Power Supply Idle
 Control no AGESA), e o ajuste runtime per-device não alcança esse nível — é uma
-decisão de firmware/BIOS. Confirmação cruzada com o histórico da mantenedora
+decisão de firmware/BIOS. Confirmação cruzada com o histórico da máquina
 (reset loop `-71` no Ryzen, derrubando também teclado/mouse no mesmo barramento).
 
 ## 3. WirePlumber: o fix rebaixa, mas não pode vencer a escassez
@@ -147,7 +147,7 @@ O drop-in `51-hefesto-dualsense-no-default-source.conf` **pegou** (DualSense em
 prioridade, a onboard deveria ganhar — **mas não ganhou**. A única explicação
 consistente: a onboard (jack de mic frontal `front:2`) está **indisponível**
 como fonte de captura real (nada plugado no jack), e a **webcam C920 — o mic
-real da mantenedora — estava desconectada** (`lsusb` confirma ausência). Restou
+real da máquina — estava desconectada** (`lsusb` confirma ausência). Restou
 o DualSense como **a única fonte de captura available**, e o WirePlumber, por
 design, usa o que existe.
 
@@ -186,8 +186,8 @@ disable opt-in.
 
 ## 4. Estado de mitigação do dropout no momento da coleta
 
-- BIOS: Power Supply Idle já em *Typical Current Idle* (confirmado pela
-  mantenedora — "já estava tudo ativado").
+- BIOS: Power Supply Idle já em *Typical Current Idle* (confirmado na
+  máquina — "já estava tudo ativado").
 - `usbcore.autosuspend=-1` global ativo (Aurora).
 - Boot atual: **0** ocorrências de `error -71` em ~23 min de uptime.
 - Vigia ad-hoc montado na sessão: `journalctl -kf -o cat --since now | grep -m1

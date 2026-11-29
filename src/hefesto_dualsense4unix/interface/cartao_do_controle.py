@@ -18,8 +18,8 @@ Antes eram seis blocos de largura total, empilhados: o card pedia 457px de
 altura e o giroscópio caía abaixo do corte da janela. Emparelhado, o que
 somava altura passou a dividir a mesma faixa.
 
-STATUS-SIMETRIA-01 fechou a faixa de baixo em três pontos, todos pedidos pela
-mantenedora depois de olhar a tela:
+STATUS-SIMETRIA-01 fechou a faixa de baixo em três pontos, todos de produto,
+depois de olhar a tela:
 
 * o **microfone à direita dos analógicos**, em coluna própria e DENTRO do card
   (a madrugada de 26/07 o mandou para o rodapé da aba e foi revertida);

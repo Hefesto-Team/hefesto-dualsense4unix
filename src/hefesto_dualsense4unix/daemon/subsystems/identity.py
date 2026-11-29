@@ -476,7 +476,7 @@ class ControllerIdentityRegistry:
         cujo lugar na fila é o terceiro exibe 1 quando é o único ligado, e
         volta a exibir 3 quando os dois da frente acordam. Era o mesmo
         inteiro até a versão 2 do schema, e é por isso que o único DualSense
-        ligado da mantenedora nascia jogador 2. Quem saiu há menos de
+        ligado numa máquina de teste nascia jogador 2. Quem saiu há menos de
         :func:`prazo_do_lugar_guardado` ainda conta: o lugar dele fica vazio e
         ninguém anda (O-ASSENTO-GUARDADO-NAO-ANDA-01).
 

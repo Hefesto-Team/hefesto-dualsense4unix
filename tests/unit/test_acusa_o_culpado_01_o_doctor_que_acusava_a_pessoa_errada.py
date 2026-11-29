@@ -1,6 +1,6 @@
 """ACUSA-O-CULPADO-01 — o aviso do doctor culpava quem não tinha feito nada.
 
-MEDIDO na máquina da mantenedora em 06/08/2026, entre 20h50 e 21h10. O doctor
+MEDIDO numa máquina de teste em 06/08/2026, entre 20h50 e 21h10. O doctor
 imprimia, quatro vezes seguidas::
 
     [WARN] /dev/hidraw0 está 0666 (rw global) — provável ajuste manual;

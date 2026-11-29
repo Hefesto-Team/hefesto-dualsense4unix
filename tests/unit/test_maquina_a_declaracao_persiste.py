@@ -44,7 +44,7 @@ def arquivo(tmp_path: Path) -> Path:
 
     CANÁRIO: se algum dia o módulo resolver ``config_dir`` no topo (o defeito de
     ``app/gui_prefs.py:13``), o caminho deixa de cair no ``tmp_path`` e esta
-    asserção é a única coisa entre a suíte e o ``~/.config`` da mantenedora.
+    asserção é a única coisa entre a suíte e o ``~/.config`` de quem usa.
     """
     caminho = caminho_da_maquina()
     assert tmp_path in caminho.parents, f"{caminho} escapou do tmp do ensaio"

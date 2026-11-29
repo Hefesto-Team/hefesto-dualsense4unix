@@ -76,7 +76,7 @@ def test_remove_pela_cli_tira_o_appid_do_arquivo(steam_falsa: Path) -> None:
     assert vivos(steam_falsa) == ["9967153"], "o appid removido continua no arquivo"
 
 
-def test_remove_preserva_o_arquivo_da_mantenedora(steam_falsa: Path) -> None:
+def test_remove_preserva_o_arquivo_de_quem_usa(steam_falsa: Path) -> None:
     """Só a linha do appid sai — cabeçalho e anotações de quem usa ficam byte a byte."""
     runner.invoke(app, ["gamepad", "steam-input", "remove", "9942223"])
 

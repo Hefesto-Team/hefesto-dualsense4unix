@@ -922,7 +922,7 @@ jobs:
     timeout-minutes: 15
     # PORTÃO-VIVO-01 bloco B, dívida paga: os quatro hooks do
     # `.pre-commit-config.yaml` não rodavam em lugar NENHUM. O `core.hooksPath`
-    # global da máquina da mantenedora desvia o git local (a própria ferramenta
+    # global de uma máquina de desenvolvimento desvia o git local (a própria ferramenta
     # `pre-commit` recusa instalar), e nenhum workflow chamava `pre-commit`.
     # Quatro portões declarados, zero portões vivos. A partir daqui eles rodam
     # aqui — que é onde o `hooksPath` de ninguém alcança.
