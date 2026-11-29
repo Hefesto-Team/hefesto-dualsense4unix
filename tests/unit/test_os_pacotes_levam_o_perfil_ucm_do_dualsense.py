@@ -50,6 +50,7 @@ def _leva_o_perfil(texto: str) -> bool:
 
 @pytest.mark.parametrize("formato", sorted(CONSTRUTORES))
 def test_cada_construtor_leva_o_script_e_os_dois_arquivos(formato: str) -> None:
+    """D-2911-OS-PACOTES-LEVAM-O-PERFIL-UCM-DO-DUALSENSE."""
     assert _leva_o_perfil(CONSTRUTORES[formato].read_text(encoding="utf-8")), formato
 
 

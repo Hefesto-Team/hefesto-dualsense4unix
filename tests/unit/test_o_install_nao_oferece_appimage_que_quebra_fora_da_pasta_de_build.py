@@ -27,6 +27,7 @@ def _rodar(*args: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
 
 
 def test_o_construtor_da_janela_nao_existe_mais() -> None:
+    """D-2911-O-INSTALL-NAO-OFERECE-APPIMAGE-COM-JANELA."""
     assert not CONSTRUTOR_DA_JANELA.exists()
 
 

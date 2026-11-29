@@ -67,6 +67,7 @@ def _dois_installs(lar: dict[str, Any]) -> Path:
 
 
 def test_o_de_antes_devolve_o_vdf_do_primeiro_install(lar: dict[str, Any]) -> None:
+    """D-2911-O-UNINSTALL-DEVOLVE-O-STEAM-INPUT-DE-ANTES."""
     vdf: Path = lar["vdf"]
     inicial = vdf.read_bytes()
     for _rodada in (0, 1):
