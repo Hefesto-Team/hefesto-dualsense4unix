@@ -378,7 +378,7 @@ interface mostra (o que se deu ao controle, senão o de fábrica), só quando o 
 `transporte` de cada controle, `usb` ou `bt`, nulo quando o serviço não o sabe: a extensão que mostra a conexão de
 cada controle a diz por ele, e cada controle diz o seu, cabo e rádio na mesma lista. Sem a lista do serviço, vale o controle do posto; a lista
 que falha volta vazia. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
-não muda nada. O servidor Buttplug do próprio DualSense mora na extensão `intiface`
+não muda nada. O servidor Buttplug do próprio DualSense mora na extensão `lovense`
 (`https://github.com/Hefesto-Team/hefesto-mod-lovense`), que usa este método e o `vibracao.set`.
 
 ## O teto e o mais forte
@@ -1141,6 +1141,12 @@ das extensões que estiver instalada:
   já feita na nova vale mais; entre duas antigas, vale a primeira da lista. O modo do `livre` com `modos`
   (`<id>:modo`) passa do mesmo jeito, quando não é o `"soltar"` do padrão. O «sim» às permissões não passa: a
   permissão nova pede o do usuário;
+- passa os arquivos de dados que a nova declara: o campo `leva_dados` é a lista de nomes (arquivo ou pasta, sem
+  `/`, sem começar por ponto, até 16) da pasta de dados que o instalador copia da antiga para a da nova antes de a
+  antiga sair; o que a nova já tem vale mais, entre duas antigas vale a primeira, o link não se segue nem se leva,
+  a pasta nova nasce em `0700` e o arquivo em `0600` (`0700` o que a antiga executava). A cópia que falha desfaz o que
+  pôs e recusa a troca inteira, com a antiga e os dados da antiga no lugar. O Hefesto de antes não conhece o campo e
+  recusa o manifesto; a extensão que o declara pede o Hefesto que o lê no campo `hefesto`, e a recusa dele diz a versão;
 - sai pelo caminho do remover (o código, os dados, o que é da pessoa menos o `meu.css` e a linha do registro).
 
 A nova fica ligada quando alguma das antigas estava ligada e nada novo espera o «sim». A atualização sozinha que

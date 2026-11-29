@@ -13,11 +13,18 @@ MORDIDAS (22/10/2026, executadas sobre a cura e devolvidas):
   ``test_a_permissao_nova_continua_pedindo_o_sim``;
 - a régua do ``substitui`` desligada reprova ``test_a_regua_recusa_o_que_nao_e_substituir``;
 - o padrão que o ``guardar`` grava contado como escolha (``_escolhida`` = id no arquivo) reprova
-  ``test_o_padrao_gravado_na_nova_nao_tapa_a_escolha_da_antiga``.
+  ``test_o_padrao_gravado_na_nova_nao_tapa_a_escolha_da_antiga``;
+- a passagem dos dados (``_levar_os_dados``) arrancada reprova
+  ``test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras``;
+- a nova que passa por cima do que já tem (``lexists`` tirado) reprova
+  ``test_o_arquivo_que_a_nova_ja_tem_vale_mais_que_o_da_antiga``;
+- o desfazer da falha arrancado reprova ``test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca``;
+- o validador de ``leva_dados`` desligado reprova ``test_a_regua_recusa_o_que_nao_e_nome_de_dados``.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -55,7 +62,7 @@ def _lugares(raiz: Path) -> Lugares:
 def _pasta(raiz: Path, mod_id: str, *, versao: str = "1.0.0",
            permissoes: tuple[str, ...] = ("ler:estado",),
            opcoes_: list[dict[str, Any]] | None = None,
-           substitui: tuple[str, ...] = ()) -> Path:
+           substitui: tuple[str, ...] = (), leva_dados: tuple[str, ...] = ()) -> Path:
     """A pasta-fonte de uma extensão de mentira, pronta para o ``instalar`` de pasta."""
     pasta = raiz / "fontes" / mod_id
     pasta.mkdir(parents=True, exist_ok=True)
@@ -69,6 +76,8 @@ def _pasta(raiz: Path, mod_id: str, *, versao: str = "1.0.0",
     }
     if substitui:
         manifesto["substitui"] = list(substitui)
+    if leva_dados:
+        manifesto["leva_dados"] = list(leva_dados)
     (pasta / "hefesto-mod.json").write_text(json.dumps(manifesto), encoding="utf-8")
     return pasta
 
@@ -238,6 +247,93 @@ def test_a_atualizacao_sozinha_nao_leva_embora_a_extensao_de_ninguem(
         nova.motivo_da_espera)
 
 
+def _dados_da_antiga(lg: Lugares) -> None:
+    """O que a antiga escreveu na pasta de dados: arquivo, pasta com executável, link e o que a
+    nova não declara."""
+    pasta = lg.dados / ANTIGA
+    (pasta / "cert").mkdir(parents=True)
+    (pasta / "engine").mkdir()
+    (pasta / "tetos.json").write_text('{"a": 0.5}', encoding="utf-8")
+    (pasta / "cert" / "chave.pem").write_text("chave", encoding="utf-8")
+    (pasta / "engine" / "programa").write_text("#!/bin/sh\n", encoding="utf-8")
+    (pasta / "engine" / "programa").chmod(0o755)
+    (pasta / "so-da-antiga.json").write_text("{}", encoding="utf-8")
+    (pasta / "link.json").symlink_to(pasta / "tetos.json")
+
+
+DECLARADOS = ("tetos.json", "cert", "engine", "link.json", "ausente.json")
+
+
+def test_os_dados_que_a_nova_declara_passam_e_o_que_nao_e_declarado_fica_para_tras(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+    """Prova da D-2911-A-EXTENSAO-QUE-SUBSTITUI-OUTRA-LEVA-OS-DADOS-QUE-DECLARA."""
+    _dados_da_antiga(lg)
+    instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg)
+    nova = lg.dados / NOVA
+    assert (nova / "tetos.json").read_text(encoding="utf-8") == '{"a": 0.5}'
+    assert (nova / "cert" / "chave.pem").read_text(encoding="utf-8") == "chave"
+    assert (nova / "engine" / "programa").stat().st_mode & 0o777 == 0o700
+    assert (nova / "tetos.json").stat().st_mode & 0o777 == 0o600
+    assert (nova / "cert").stat().st_mode & 0o777 == 0o700
+    assert not (nova / "so-da-antiga.json").exists(), "o que a nova não declara não passa"
+    assert not os.path.lexists(nova / "link.json"), "o link não se leva nem se segue"
+    assert not os.path.lexists(nova / "ausente.json")
+    assert sorted(p.name for p in nova.iterdir() if p.name.startswith(".")) == []
+    assert not (lg.dados / ANTIGA).exists(), "a antiga sai com a pasta da antiga"
+    assert opcoes.ler(instalador.manifesto_instalado(NOVA, lugares=lg), lg)["porta"] == 21000
+
+
+def test_o_arquivo_que_a_nova_ja_tem_vale_mais_que_o_da_antiga(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+    _dados_da_antiga(lg)
+    (lg.dados / NOVA).mkdir(parents=True)
+    (lg.dados / NOVA / "tetos.json").write_text('{"b": 0.1}', encoding="utf-8")
+    instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg)
+    assert (lg.dados / NOVA / "tetos.json").read_text(encoding="utf-8") == '{"b": 0.1}'
+    assert (lg.dados / NOVA / "cert" / "chave.pem").is_file(), "o que faltava passa"
+
+
+def test_a_nova_sem_leva_dados_nao_leva_nada(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+    _dados_da_antiga(lg)
+    instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg)
+    assert not (lg.dados / NOVA / "tetos.json").exists()
+
+
+def test_a_falha_ao_levar_os_dados_desfaz_e_segura_a_troca(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Perder o teto de cada brinquedo calado é pior que não trocar: a troca recusa, o que a
+    chamada pôs sai e a antiga segue com os dados da antiga."""
+    _dados_da_antiga(lg)
+    original = instalador._copiar_sem_seguir
+
+    def _falha_na_segunda(origem: Path, destino: Path) -> None:
+        if destino.name == "cert":
+            raise OSError(28, "sem espaço")
+        original(origem, destino)
+
+    monkeypatch.setattr(instalador, "_copiar_sem_seguir", _falha_na_segunda)
+    with pytest.raises(InstalacaoRecusadaError, match="não passaram: sem espaço"):
+        instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg)
+    assert not (lg.dados / NOVA / "tetos.json").exists(), "o que já tinha passado sai"
+    assert (lg.dados / ANTIGA / "tetos.json").is_file()
+    assert (lg.codigo / ANTIGA).is_dir()
+    assert ANTIGA in instalador.ler_registro(lg.registro)
+    assert NOVA not in instalador.ler_registro(lg.registro)
+
+
+def test_o_arquivo_grande_demais_nao_passa_calado(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    _dados_da_antiga(lg)
+    monkeypatch.setattr(instalador, "TETO_DE_UM_ARQUIVO_LEVADO", 4)
+    with pytest.raises(InstalacaoRecusadaError, match="grande demais"):
+        instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=("tetos.json",))),
+                            lugares=lg)
+    assert (lg.dados / ANTIGA / "tetos.json").is_file()
+
+
 def _manifesto(**mais: Any) -> dict[str, Any]:
     base = {"id": NOVA, "nome": "Nova", "versao": "2.0.0", "api": ">=2,<3",  # (noqa-acento)
             "licenca": "MIT", "tipos": ["tema"], "permissoes": ["tema"]}  # (noqa-acento)
@@ -263,6 +359,27 @@ def test_a_regua_aceita_uma_lista_de_ids() -> None:
 def test_a_regua_recusa_o_que_nao_e_substituir(substitui: Any, motivo: str) -> None:
     with pytest.raises(ValueError, match=motivo):
         Manifesto.model_validate(_manifesto(substitui=substitui))
+
+
+@pytest.mark.parametrize("leva, motivo", [
+    (["../fora"], "não é o nome"),
+    (["a/b"], "não é o nome"),
+    ([".."], "não é o nome"),
+    ([".oculto"], "não é o nome"),
+    ([""], "não é o nome"),
+    (["a.json", "a.json"], "repetido"),
+    ([f"d{n}.json" for n in range(17)], "at most 16"),
+    ("tetos.json", "list"),
+])
+def test_a_regua_recusa_o_que_nao_e_nome_de_dados(leva: Any, motivo: str) -> None:
+    with pytest.raises(ValueError, match=motivo):
+        Manifesto.model_validate(_manifesto(leva_dados=leva))
+
+
+def test_a_regua_aceita_nomes_de_dados() -> None:
+    assert Manifesto.model_validate(_manifesto(leva_dados=["tetos.json", "cert"])).leva_dados == [
+        "tetos.json", "cert"]
+    assert Manifesto.model_validate(_manifesto()).leva_dados == []
 
 
 def test_o_mecanismo_nao_cita_extensao_nenhuma() -> None:
