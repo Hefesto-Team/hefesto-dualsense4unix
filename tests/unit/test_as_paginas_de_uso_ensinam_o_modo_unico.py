@@ -15,6 +15,8 @@ from hefesto_dualsense4unix.daemon.subsystems import hotkey
 
 RAIZ = Path(__file__).resolve().parents[2]
 JOGAR = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/01-jogar.html"  # (noqa-acento)
+NAVEGACAO = JOGAR.with_name("06-navegacao.html")
+MOUSE = RAIZ / "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py"
 README = RAIZ / "README.md"
 MODOS = RAIZ / "docs" / "usage" / "modos.md"
 HOTKEYS = RAIZ / "docs" / "usage" / "hotkeys.md"
@@ -105,3 +107,18 @@ def test_a_pagina_de_perfis_diz_o_que_vira_a_mascara_de_um_perfil_antigo() -> No
     texto = (RAIZ / "docs" / "usage" / "creating-profiles.md").read_text(encoding="utf-8")
     assert re.search(r"perfil antigo[^.]*`mascara`[^.]*modo de todos os controles", texto), (
         "a página não diz que a `mascara` de um perfil antigo carrega e vale como o modo de todos")
+
+
+def test_o_hotkeys_md_diz_quem_move_o_cursor_como_o_codigo_e_a_tela() -> None:
+    """Na Navegação o clique e o cursor seguem só do P1 (`mouse.py`), as teclas de todos, e a
+    página não cita rótulo que a aba Navegação perdeu."""
+    codigo = re.sub(r"\s+", " ", MOUSE.read_text(encoding="utf-8"))
+    assert "O clique, o cursor e os botões que o ajuste prende ao cursor seguem só do P1" in codigo
+    texto = re.sub(r"\s+", " ", HOTKEYS.read_text(encoding="utf-8"))
+    assert "ele e o clique andam pelo controle do jogador 1" in texto
+    assert "as teclas da aba Navegação valem em todos os controles" in texto
+    navegacao = re.sub(r"<[^>]+>", " ", NAVEGACAO.read_text(encoding="utf-8"))
+    for rotulo in re.findall(r"«([^»]+)» na aba\s+Navegação", texto):
+        assert rotulo in navegacao, f"o hotkeys.md cita «{rotulo}», que a aba Navegação não mostra"
+    assert "Navega o PC" in navegacao or "Navega o PC" not in texto, (
+        "o hotkeys.md cita «Navega o PC», e a aba Navegação não tem mais esse rótulo")
