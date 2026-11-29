@@ -47,6 +47,7 @@ def _purgar(
     estado: Path, keep_config: int, bloco: str = BLOCO_DO_PURGE
 ) -> subprocess.CompletedProcess[str]:
     roteiro = (
+        "set -euo pipefail\n"
         "log() { printf '[uninstall] %s\\n' \"$*\"; }\n"
         f'KEEP_CONFIG={keep_config}\nESTADO_DO_RADIO="{estado}"\n' + bloco
     )
