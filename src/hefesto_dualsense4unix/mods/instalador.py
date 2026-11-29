@@ -1028,18 +1028,46 @@ def _commit_da_pasta(pasta: Path) -> str:
     return ""
 
 
-def _quem_a_substituiu(lg: Lugares, registro: dict[str, Entrada], mod_id: str) -> str | None:
-    """O nome da extensão instalada cujo ``substitui`` nomeia ``mod_id``; ``None`` quando nenhuma.
+def _quem_a_substituiu(lg: Lugares, registro: dict[str, Entrada], mod_id: str) -> list[Entrada]:
+    """As extensões instaladas cujo ``substitui`` nomeia ``mod_id``, na ordem do registro.
 
     O manifesto instalado que não se lê não nomeia ninguém.
     """
+    achadas: list[Entrada] = []
     for outra_id, outra in registro.items():
         if outra_id == mod_id:
             continue
         with contextlib.suppress(ManifestoRecusadoError, OSError):
             if mod_id in ler_manifesto(lg.codigo / outra_id, exigir_api=False).substitui:
-                return outra.nome
-    return None
+                achadas.append(outra)
+    return achadas
+
+
+def _o_mesmo_endereco(entrada: Entrada, tipo: Origem, endereco: str) -> bool:
+    """A instalada veio do endereço de agora: a mesma pasta, ou o mesmo git (``.git``, barra final
+    e caixa não contam). É o que faz de uma instalação a volta de versão, e não a de uma
+    extensão que outra já substituiu."""
+    from hefesto_dualsense4unix.mods import de_fabrica_por_endereco as fabrica
+
+    return (entrada.origem == "local") == (tipo == "local") and fabrica._o_mesmo(
+        entrada.endereco, endereco)
+
+
+def _nomes_da_frase(quem: Entrada | Manifesto, outra: Entrada | Manifesto) -> str:
+    """O nome de ``quem`` na frase de substituição: o id quando o de ``outra`` é o mesmo nome."""
+    return quem.id if quem.nome == outra.nome else quem.nome
+
+
+def _dados_da_que_sai(lg: Lugares, ids: Sequence[str]) -> list[str]:
+    """Os nomes de dados que as extensões ``ids``, as que saem numa volta de versão, declaram em
+    ``leva_dados``: a de antes não conhece a declaração, e o caminho vale ao contrário."""
+    nomes: list[str] = []
+    for mod_id in ids:
+        with contextlib.suppress(ManifestoRecusadoError, OSError):
+            for nome in ler_manifesto(lg.codigo / mod_id, exigir_api=False).leva_dados:
+                if nome not in nomes:
+                    nomes.append(nome)
+    return nomes
 
 
 def _conferir_o_lancador(manifesto: Manifesto, pasta: Path) -> None:
@@ -1239,11 +1267,11 @@ def instalar(
 
     Reinstalar é atualizar: segue ligada sem permissão nem aviso novos. A mesma extensão de outro
     endereço só entra com ``trocar_o_endereco`` (opções, permissões aceitas e ``ligada_em``
-    ficam; sem o gesto, a recusa diz o caminho). ``sozinha`` é a atualização que ninguém pediu:
-    o que pede o «sim» espera em ``versao_esperando``. ``aviso_visto`` é o da tela (outro aviso
-    recusa com :class:`AvisoParaVerError`; ``None`` o deixa para o ligar). O ``preparar`` roda
-    depois da troca do código quando já teve o «sim» (senão, no ligar); a falha deixa a extensão
-    instalada e desligada, com o motivo.
+    ficam; sem o gesto, a recusa diz o caminho). A de antes, do endereço da substituta, volta.
+    ``sozinha`` é a que ninguém pediu: o que pede o «sim» espera em ``versao_esperando``.
+    ``aviso_visto`` é o da tela (outro aviso recusa com :class:`AvisoParaVerError`; ``None`` o
+    deixa para o ligar). O ``preparar`` roda depois da troca do código quando já teve o «sim»
+    (senão, no ligar); a falha deixa a extensão instalada e desligada, com o motivo.
     """
     lg = lugares or Lugares.do_xdg()
     pasta_local = Path(origem).expanduser()
@@ -1279,10 +1307,13 @@ def instalar(
             raise InstalacaoRecusadaError(exc.frase) from exc
         _conferir_o_lancador(manifesto, baixada)
         registro = ler_registro(lg.registro)
-        substituta = _quem_a_substituiu(lg, registro, manifesto.id)
-        if substituta is not None:
-            raise InstalacaoRecusadaError(
-                f"«{manifesto.nome}» está substituída por «{substituta}», que já está instalada.")
+        substitutas = _quem_a_substituiu(lg, registro, manifesto.id)
+        for substituta in substitutas:
+            if not _o_mesmo_endereco(substituta, tipo, endereco):
+                raise InstalacaoRecusadaError(
+                    f"«{_nomes_da_frase(manifesto, substituta)}» está substituída por "
+                    f"«{_nomes_da_frase(substituta, manifesto)}», que já está instalada.")
+        volta = [s.id for s in substitutas]
         anterior = registro.get(manifesto.id)
         if anterior is not None and anterior.endereco != endereco and not trocar_o_endereco:
             raise InstalacaoRecusadaError(
@@ -1303,8 +1334,9 @@ def instalar(
                 raise AvisoParaVerError(manifesto.nome, manifesto.aviso)
             aviso_aceito = manifesto.aviso
         a_substituir = [i for i in manifesto.substitui if i in registro]
+        a_substituir += [i for i in volta if i not in a_substituir]
         for mod_id in a_substituir:
-            if not mesma_origem(tipo, endereco, registro[mod_id]):
+            if mod_id not in volta and not mesma_origem(tipo, endereco, registro[mod_id]):
                 antiga = registro[mod_id].nome
                 raise InstalacaoRecusadaError(
                     f"«{manifesto.nome}» diz que substitui «{antiga}», que veio de outro lugar; "
@@ -1341,7 +1373,7 @@ def instalar(
                     "não troquei o código."
                 )
         try:
-            levados = _levar_os_dados(lg, manifesto, a_substituir)
+            levados = _levar_os_dados(lg, manifesto, a_substituir, volta)
         except InstalacaoRecusadaError:
             for mod_id in antigas_ligadas:
                 _religar_a_que_seguia(lg, mod_id)
@@ -1463,10 +1495,18 @@ TETO_DE_UM_ARQUIVO_LEVADO = 128 * 1024 * 1024
 TETO_DE_ENTRADAS_LEVADAS = 4096
 
 
-def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> list[Path]:
+def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str],
+                    na_volta: Sequence[str] = ()) -> list[Path]:
+    """Copia da pasta de dados de cada ``ids`` para a de ``manifesto`` os nomes que ele declara em
+    ``leva_dados`` e, na volta de versão, os que as ``na_volta`` declaram; devolve o que pôs.
+
+    O que a de agora já tem vale mais. A cópia que falha desfaz o que pôs e recusa a troca.
+    """
     levados: list[Path] = []
+    nomes = [*manifesto.leva_dados,
+             *(n for n in _dados_da_que_sai(lg, na_volta) if n not in manifesto.leva_dados)]
     try:
-        for nome in manifesto.leva_dados:
+        for nome in nomes:
             destino = lg.dados / manifesto.id / nome
             if os.path.lexists(destino):
                 continue
