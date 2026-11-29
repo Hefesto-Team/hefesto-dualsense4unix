@@ -105,8 +105,26 @@ def test_ligar_a_extensao_com_fixador_roda_o_fixador_uma_vez_com_o_pino(
         saida = _ligar_pela_linha("emu")
         assert saida.exit_code == 0, saida.output
 
+    assert _o_pino_que_vale()
     assert _fixou(casa) == [{"nome": _o_pino_que_vale(), "pino": "", "mod": "emu"}]
     assert instalador.ler_registro(instalador.Lugares.do_xdg().registro)["emu"].ligada
+
+
+@pytest.mark.parametrize("chamador", ["linha-de-comando", "aba"])
+def test_o_pino_instalado_na_steam_chega_ao_fixador_como_pasta(casa: Path, chamador: str) -> None:
+    """Com o Proton fixado na ``compatibilitytools.d``, o fixador recebe a pasta dele."""
+    compat = pp.default_compat_dir()
+    nome = _o_pino_que_vale()
+    (compat / nome).mkdir(parents=True)
+    (compat / nome / "proton").write_text("#!/bin/sh\n", encoding="utf-8")
+    (compat / nome / "version").write_text("1 x\n", encoding="utf-8")
+    nome = _o_pino_que_vale()
+    _extensao(casa, "emu", com_fixador=True)
+    if chamador == "aba":
+        _ligar_pela_aba("emu")
+    else:
+        assert _ligar_pela_linha("emu").exit_code == 0
+    assert _fixou(casa) == [{"nome": nome, "pino": str(compat / nome), "mod": "emu"}]
 
 
 @pytest.mark.parametrize("chamador", ["linha-de-comando", "aba"])
