@@ -61,6 +61,7 @@ def _dados(com_comando: bool = True) -> dict[str, Any]:
 
 
 def test_a_limpeza_tira_o_endereco_a_ponte_e_os_carimbos() -> None:
+    """Prova da D-2911-O-EXPORTAR-PARA-COMPARTILHAR-SAI-SEM-O-ENDERECO-DOS-CONTROLES."""
     dados = _dados()
     antes = json.dumps(dados, sort_keys=True)
     saida = schema.perfil_para_compartilhar(dados)
