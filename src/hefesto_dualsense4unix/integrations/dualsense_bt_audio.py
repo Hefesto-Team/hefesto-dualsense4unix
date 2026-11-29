@@ -38,6 +38,7 @@ from hefesto_dualsense4unix.integrations.storm_doctor import gesto_de_instalar
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
 logger = get_logger(__name__)
 
@@ -564,6 +565,8 @@ class SourceVirtualPipeWire:
                 "bt_mic_source_orfa_removida", source=self.nome, module_id=orfao
             )
         self._fifo = self._caminho_do_fifo()
+        if self._fifo is None:
+            return False
         with contextlib.suppress(OSError):
             os.unlink(self._fifo)
         saida = self.runner(
@@ -673,9 +676,15 @@ class SourceVirtualPipeWire:
         return True
 
 
-    def _caminho_do_fifo(self) -> str:
-        base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
-        return os.path.join(base, f"hefesto-{self.nome}.fifo")
+    def _caminho_do_fifo(self) -> str | None:
+        """O fifo mora na pasta de execução do produto, nunca numa pasta de nome fixo; `None`
+        quando a pasta não nasce."""
+        try:
+            base = runtime_dir(ensure=True)
+        except OSError as exc:
+            logger.warning("bt_mic_fifo_sem_pasta", err=str(exc))
+            return None
+        return str(base / f"hefesto-{self.nome}.fifo")
 
     def _abrir_fifo(self) -> bool:
         if self._fifo is None:
