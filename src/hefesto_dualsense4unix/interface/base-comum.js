@@ -59,6 +59,7 @@
   const fechar = () => {
     document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
     document.querySelectorAll('[aria-haspopup="menu"][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+    if (alvo && !alvo.isConnected) esconder();
   };
   document.addEventListener('contextmenu', e => {
     e.preventDefault(); fechar();
