@@ -315,13 +315,19 @@ def _molde_da_chave(chave: str) -> Any:
     return loader.MOLDE_POR_CHAVE.get(chave.removeprefix(MOLDE))
 
 
-def _moldes_a_vista() -> tuple[Any, ...]:
+def _o_point_and_click_de_hoje(ativo: str | None = None) -> str:
+    """A escolha do «Perfil jogo - navegação» que vale: a do perfil ativo, com a do computador por
+    baixo, pela MESMA função da aba Navegação e com o perfil ativo que a aba lê."""
+    return a06._o_point_and_click_de_hoje(ativo) if ativo else a06._o_point_and_click_de_hoje()
+
+
+def _moldes_a_vista(ativo: str | None = None) -> tuple[Any, ...]:
     from hefesto_dualsense4unix.mods.manifesto import estilos_pedidos
 
     loader = perfil._com_o_src()
     pedidos = estilos_pedidos()
     guardados: set[str | None] = {chave.removeprefix(MOLDE) for chave in (
-        str(_EDITANDO.get("chave") or ""), a06._o_point_and_click_de_hoje())
+        str(_EDITANDO.get("chave") or ""), _o_point_and_click_de_hoje(ativo))
         if chave.startswith(MOLDE)}
     vistos = {m.chave for guardado in (guardados or {None})
               for m in loader.moldes_a_vista(pedidos, guardado)}
@@ -512,7 +518,7 @@ def _opcoes_do_perfil(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = 
         meus_perfis = _perfis_do_disco(ctx)
     moldes = "".join(
         f'<option value="{MOLDE}{m.chave}">{html.escape(m.nome)}</option>'
-        for m in _moldes_a_vista())
+        for m in _moldes_a_vista(ctx.state.get("active_profile")))
     meus = "".join(
         f'<option value="{PERFIL}{html.escape(str(c.get("name") or ""), quote=True)}">'
         f'{html.escape(str(c.get("name") or ""))}</option>'
@@ -579,7 +585,7 @@ def _chave_do_point_and_click(ctx: Contexto) -> str:
     A escolha é lida pela MESMA função da aba Navegação (`a06._o_point_and_click_de_hoje`): sem
     segunda leitura do campo. Escolha que não existe mais (perfil apagado) abre em Navegar.
     """
-    escolha = a06._o_point_and_click_de_hoje()
+    escolha = _o_point_and_click_de_hoje(ctx.state.get("active_profile"))
     return _chave_no_seletor(ctx, escolha) if _chave_valida(ctx, escolha) else NAV
 
 
@@ -739,7 +745,7 @@ def _chave_valida(ctx: Contexto, chave: str) -> bool:
         return True
     if chave.startswith(MOLDE):
         molde = _molde_da_chave(chave)
-        return molde is not None and molde in _moldes_a_vista()
+        return molde is not None and molde in _moldes_a_vista(ctx.state.get("active_profile"))
     return chave.startswith(PERFIL) and bool(_cru_da_chave(ctx, chave))
 
 
@@ -1385,10 +1391,14 @@ def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
             enabled=True, speed=getattr(molde, "velocidade", 8),
             scroll_speed=getattr(molde, "rolagem", 1))
         novo = novo.model_copy(update={"mouse": mouse})
+    escolhido = chave.startswith(MOLDE) and chave == _o_point_and_click_de_hoje(
+        ctx.state.get("active_profile"))
     perfil.gravar_e_reaplicar(_com_o_teclado_ligado(novo), ctx, p)
+    recado = (a06.guardar_a_escolha_do_point_and_click(
+        ctx, f"{PERFIL}{novo.name}", p, de_onde_veio=True) if escolhido else "")
     _largar()
     _estado()["chave"] = f"{PERFIL}{novo.name}"
-    return _repinta(ctx)
+    return {**_repinta(ctx), "recado": recado} if recado else _repinta(ctx)
 
 
 from . import a10_perfis as a10  # noqa: E402
