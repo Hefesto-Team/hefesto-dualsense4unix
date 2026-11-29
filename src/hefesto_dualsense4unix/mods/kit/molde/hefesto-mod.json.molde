@@ -1,0 +1,22 @@
+{
+  "id": "{{id}}",
+  "nome": "{{nome}}",
+  "versao": "0.1.0",
+  "api": ">=2,<3",
+  "licenca": "GPL-3.0-or-later",
+  "descricao": "Pisca a luz de cada controle, um por um, quando a extensão abre.",
+  "tipos": [
+    "processo"
+  ],
+  "processo": {
+    "executar": [
+      "python3",
+      "-I",
+      "servidor.py"
+    ]
+  },
+  "permissoes": [
+    "ler:conexao",
+    "escrever:luz"
+  ]
+}

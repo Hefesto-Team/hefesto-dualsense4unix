@@ -1,0 +1,25 @@
+# {{nome}}
+
+Extensão do Hefesto: pisca a luz de cada controle, um por um, quando abre.
+
+## Instalar
+
+    hefesto-dualsense4unix mod instalar .
+    hefesto-dualsense4unix mod ligar {{id}}
+
+## O que pede
+
+`ler:conexao` para saber quais controles estão ligados e `escrever:luz` para piscar a luz deles.
+
+## Desenvolver
+
+    python3 -m pytest
+    hefesto-dualsense4unix mod validar .
+    hefesto-dualsense4unix mod diario {{id}}
+
+O `hefesto_mod.py` é o kit do Hefesto, copiado sem mudança; `python3 hefesto_mod.py versao` diz a
+versão dele. A porta de mentira dele (`PortaDeMentira`) prova a extensão sem o Hefesto.
+
+## Licença
+
+GPL-3.0-or-later.

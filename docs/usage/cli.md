@@ -29,6 +29,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `speaker …` | o alto-falante e o fone do controle |
 | `esquecer-controles` | esquece os controles, como numa máquina nova, e os devolve |
 | `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz as que o instalador traz, e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
+| `mod novo/validar/diario` | o kit de quem faz extensão: `novo <id>` cria a pasta de uma extensão que já abre, `validar [pasta]` confere a pasta como o instalador a confere, e `diario <id>` mostra o que a extensão registrou ([o guia](sua-primeira-extensao.md)) |
 | `mod de-fabrica --de-novo <id>` | traz de novo a extensão de fábrica que foi removida; o boot não a traz sozinho |
 | `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço) |
 | `metrics ligar/desligar` | as métricas Prometheus (desligadas por padrão, valem na próxima subida do serviço) |
