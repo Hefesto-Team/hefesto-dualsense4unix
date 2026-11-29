@@ -293,11 +293,14 @@ def cmd_listar() -> None:
 
 
 def _o_manifesto_ou_nada(lugares: Any, mod_id: str) -> Any:
+    """O manifesto instalado, ou ``None`` quando não se lê (o diário diz por quê)."""
     from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, ler_manifesto
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
 
     try:
         return ler_manifesto(lugares.codigo / mod_id, exigir_api=False)
-    except (ManifestoRecusadoError, OSError):
+    except (ManifestoRecusadoError, OSError) as exc:
+        get_logger(__name__).debug("mods_manifesto_nao_le", mod=mod_id, erro=type(exc).__name__)
         return None
 
 
