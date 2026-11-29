@@ -5,20 +5,11 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-VERSION=$(python3 - <<'EOF'
-import sys
-try:
-    import tomllib
-except ImportError:
-    try:
-        import tomli as tomllib
-    except ImportError:
-        sys.exit("Erro: tomllib (Python 3.11+) ou tomli não encontrado. Instale: pip install tomli")
-with open("pyproject.toml", "rb") as f:
-    data = tomllib.load(f)
-print(data["project"]["version"])
-EOF
-)
+VERSION="$(sed -n '/^\[project\]/,/^\[/{s/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p}' pyproject.toml | head -1)"
+if [ -z "${VERSION}" ]; then
+    echo "Erro: version não encontrada em [project] do pyproject.toml." >&2
+    exit 1
+fi
 
 echo "Versão detectada: ${VERSION}"
 
@@ -47,7 +38,12 @@ if [ ! -x "$TARGET_PYTHON" ]; then
 fi
 PYVER="$("$TARGET_PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 PYTAG="py$(printf '%s' "$PYVER" | tr -d .)"
-echo "Python target: ${TARGET_PYTHON} ($(${TARGET_PYTHON} --version 2>&1)) -> ${PYTAG}"
+DISTRO="$(. /etc/os-release && printf '%s%s' "${ID}" "${VERSION_ID:-}" | tr -d .)"
+if [ -z "${DISTRO}" ]; then
+    echo "Erro: /etc/os-release não diz a distribuição." >&2
+    exit 1
+fi
+echo "Python target: ${TARGET_PYTHON} ($(${TARGET_PYTHON} --version 2>&1)) -> ${PYTAG} em ${DISTRO}"
 
 echo "Criando venv em ${VENV_DIR} ..."
 "${TARGET_PYTHON}" -m venv --copies "${VENV_DIR}"
@@ -304,7 +300,7 @@ fi
 
 mkdir -p dist
 
-OUTPUT_DEB="dist/hefesto-dualsense4unix_${VERSION}_amd64_${PYTAG}.deb"
+OUTPUT_DEB="dist/hefesto-dualsense4unix_${VERSION}_amd64_${PYTAG}_${DISTRO}.deb"
 
 echo "Construindo ${OUTPUT_DEB} ..."
 dpkg-deb --build --root-owner-group "${STAGING}" "${OUTPUT_DEB}"
