@@ -375,6 +375,20 @@ async def test_o_sistema_dono_do_cursor_o_no_nao_nasce_e_nada_dobra(
         assert mesa.no.eventos == []
 
 
+@pytest.mark.asyncio
+async def test_pausado_o_toque_volta_ao_pad_e_o_clique_solta(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async with _Mesa(monkeypatch) as mesa:
+        mesa.foco(AREA_DE_TRABALHO)
+        await _esperar(lambda: mesa.daemon.toque_do_computador, "o toque virar do computador")
+        mesa.leitor.apertado = True
+        await _esperar(lambda: mesa.no.esquerdo() == 1, "o clique apertar")
+        mesa.daemon._paused = True
+        await _esperar(lambda: not mesa.daemon.toque_do_computador, "o toque voltar ao pad")
+        await _esperar(lambda: mesa.no.esquerdo() == 0, "o clique soltar na pausa")
+
+
 def test_o_helper_do_desktop_nunca_levanta_e_nada_faz_sem_leitor() -> None:
     vazio = SimpleNamespace(_cursor_do_desktop=None, _touchpad_reader=None)
     mouse.dispatch_touchpad_no_desktop(vazio)
