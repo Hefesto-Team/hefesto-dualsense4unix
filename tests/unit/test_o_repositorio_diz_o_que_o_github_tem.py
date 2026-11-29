@@ -445,9 +445,13 @@ def gh_aplicado(gh: Mentira) -> Mentira:
     return gh
 
 
-def rodar(*args: str, arquivo: Path = ARQUIVO) -> int:
+SEM_TAGS = Path("/nonexistent-sem-tags")
+
+
+def rodar(*args: str, arquivo: Path = ARQUIVO, tags_de: Path = SEM_TAGS) -> int:
+    """O aplicador em processo; as tags da série vêm de `tags_de` (sem tags, vale o arquivo)."""
     em_processo = aplicar.Gh(rodar=_gh_em_processo)
-    argv = ["--repo", REPO, "--arquivo", str(arquivo), *args]
+    argv = ["--repo", REPO, "--arquivo", str(arquivo), "--tags-de", str(tags_de), *args]
     return int(aplicar.principal(argv, gh=em_processo))
 
 
@@ -957,6 +961,97 @@ def test_os_marcos_chegam_e_a_deriva_volta(gh: Mentira) -> None:
         rodar("--aplicar", "--so", "milestones") == 0
         and rodar("--conferir", "--so", "milestones") == 0
     )
+
+
+def _repositorio_com_tags(pasta: Path, *tags: str) -> Path:
+    """Um git de aparelho com uma tag por versão: a série que o aplicador lê para os marcos."""
+    pasta.mkdir()
+    ambiente = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t.invalido",
+                "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t.invalido",
+                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+    for args in (("init", "-q"), ("commit", "-q", "--allow-empty", "-m", "x"),
+                 *(("tag", t) for t in tags)):
+        subprocess.run(["git", "-C", str(pasta), *args], check=True, env=ambiente,
+                       capture_output=True)
+    return pasta
+
+
+def _titulos_do(arquivo: Path) -> list[str]:
+    """Os títulos dos dois marcos da série no arquivo (o `feita` e o `aberta`)."""
+    marcos = yaml.safe_load(arquivo.read_text(encoding="utf-8"))["milestones"]
+    return [m["titulo"] for m in marcos if m.get("recebe") in ("feita", "aberta")]
+
+
+def _marcos_velhos(d: dict[str, Any]) -> None:
+    """Os títulos de antes: o arquivo parado numa versão que já saiu."""
+    d["milestones"][0].update(titulo="0.9.5.1", descrição="Pronto, sai na versão 0.9.5.1.")
+    d["milestones"][1].update(titulo="0.9.5.2", descrição="Planejado para a versão 0.9.5.2.")
+
+
+def test_os_marcos_da_serie_seguem_a_ultima_tag(gh: Mentira, tmp_path: Path) -> None:
+    """Prova da D-0610-SERIE-DA-VERSAO: última tag em 0.9.5.4, marcos em 0.9.5.5 e 0.9.5.6."""
+    tags = _repositorio_com_tags(tmp_path / "git", "v0.9.5", "v0.9.5.1", "v0.9.5.4")
+    velho = _arquivo(tmp_path, _marcos_velhos)
+    assert rodar("--conferir", "--so", "milestones", arquivo=velho, tags_de=tags) == 1
+    codigo, detalhe = _detalhe_com_tags(tmp_path, tags, velho, "--aplicar", "--so", "milestones")
+    assert codigo == 1 and "0.9.5.5" in detalhe and "--acertar-os-marcos" in detalhe
+    assert rodar("--acertar-os-marcos", arquivo=velho, tags_de=tags) == 0
+    assert _titulos_do(velho) == ["0.9.5.5", "0.9.5.6"]
+    assert rodar("--aplicar", "--so", "milestones", arquivo=velho, tags_de=tags) == 0
+    no_servidor = [m["title"] for m in gh.estado["milestones"]]
+    assert "0.9.5.5" in no_servidor and "0.9.5.6" in no_servidor
+    assert "0.9.5.1" not in no_servidor and "0.9.5.2" not in no_servidor
+    assert rodar("--conferir", "--so", "milestones", arquivo=velho, tags_de=tags) == 0
+
+
+def _detalhe_com_tags(tmp_path: Path, tags: Path, arquivo: Path, *args: str) -> tuple[int, str]:
+    arq = tmp_path / "detalhe-das-tags.txt"
+    codigo = rodar(*args, "--detalhe", str(arq), arquivo=arquivo, tags_de=tags)
+    return codigo, arq.read_text(encoding="utf-8")
+
+
+def test_acertar_os_marcos_nao_troca_um_numero_pelo_do_vizinho(tmp_path: Path) -> None:
+    """Cada versão empurra os dois títulos uma casa; trocar um e depois o outro os juntaria."""
+    tags = _repositorio_com_tags(tmp_path / "git", "v0.9.5", "v0.9.5.5")
+    arq = _arquivo(tmp_path, lambda d: None)
+    assert _titulos_do(arq) == ["0.9.5.5", "0.9.5.6"]
+    assert rodar("--acertar-os-marcos", arquivo=arq, tags_de=tags) == 0
+    assert _titulos_do(arq) == ["0.9.5.6", "0.9.5.7"]
+    assert rodar("--acertar-os-marcos", arquivo=arq, tags_de=tags) == 0
+    assert _titulos_do(arq) == ["0.9.5.6", "0.9.5.7"]
+
+
+def _marco_publicado(gh: Mentira, com_issue_aberta: bool) -> None:
+    e = gh.estado
+    e["milestones"] = [{"number": 1, "title": "0.9.5.4", "state": "open", "description": "x",
+                        "due_on": None}]
+    if com_issue_aberta:
+        e["issues"] = [{"number": 1, "node_id": "I_1", "title": "t", "body": "", "state": "open",
+                        "state_reason": None, "rotulos": [], "marco": 1}]
+    _gravar(gh, e)
+
+
+def test_o_marco_da_versao_publicada_se_fecha(gh: Mentira, tmp_path: Path) -> None:
+    tags = _repositorio_com_tags(tmp_path / "git", "v0.9.5", "v0.9.5.4")
+    arq = _arquivo(tmp_path, lambda d: None)
+    assert rodar("--acertar-os-marcos", arquivo=arq, tags_de=tags) == 0
+    _marco_publicado(gh, com_issue_aberta=False)
+    assert rodar("--conferir", "--so", "milestones", arquivo=arq, tags_de=tags) == 1
+    assert rodar("--aplicar", "--so", "milestones", arquivo=arq, tags_de=tags) == 0
+    assert next(m for m in gh.estado["milestones"] if m["title"] == "0.9.5.4")["state"] == "closed"
+    assert rodar("--conferir", "--so", "milestones", arquivo=arq, tags_de=tags) == 0
+
+
+def test_mordida_o_marco_publicado_com_issue_aberta_fica_e_pede_a_mao(
+    gh: Mentira, tmp_path: Path
+) -> None:
+    tags = _repositorio_com_tags(tmp_path / "git", "v0.9.5", "v0.9.5.4")
+    arq = _arquivo(tmp_path, lambda d: None)
+    assert rodar("--acertar-os-marcos", arquivo=arq, tags_de=tags) == 0
+    _marco_publicado(gh, com_issue_aberta=True)
+    codigo, detalhe = _detalhe_com_tags(tmp_path, tags, arq, "--aplicar", "--so", "milestones")
+    assert codigo == 1 and "à mão" in detalhe and "1 issue(s) aberta(s)" in detalhe
+    assert next(m for m in gh.estado["milestones"] if m["title"] == "0.9.5.4")["state"] == "open"
 
 
 def _marco_que_sai(gh: Mentira, com_issue: bool) -> None:

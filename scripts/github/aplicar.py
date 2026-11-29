@@ -3,6 +3,7 @@
 
   aplicar.py --repo DONO/NOME --conferir   diz a diferença e sai com 1 se faria alguma coisa
   aplicar.py --repo DONO/NOME --aplicar    aplica o que diverge; rodar de novo não muda nada
+  aplicar.py --acertar-os-marcos           grava no arquivo os títulos dos marcos que a série pede
 
 Idempotente: cada grupo lê o estado do servidor e só escreve o que difere do arquivo. Toda
 escrita recusa se `gh api user` não for a conta da casa. O resumo sai numa linha no stdout;
@@ -16,6 +17,12 @@ Há coisas que o GitHub só mede e não deixa criar por API (as categorias das D
 de dependências, a saúde da comunidade, a edição de uma vista de projeto): entram no
 `--conferir` como diferença e, no `--aplicar`, ficam como «sobrou» com o que fazer à mão, nunca
 como verde.
+
+Os marcos andam com a série: o título do marco que recebe a `feita` é a versão que vem depois da última
+tag da série (`release.serie`), e o da `aberta` a seguinte. O arquivo guarda os títulos por extenso (quem lê o
+arquivo, o `publico.py` e o `sprint.py`, precisa deles), e o `--conferir` diz «à mão» quando não são os da série:
+`--acertar-os-marcos` os grava. O marco aberto de uma versão já publicada se fecha; com issue aberta, pede
+que se movam as issues.
 """
 from __future__ import annotations
 
@@ -679,6 +686,7 @@ class Contexto:
     gh: Gh
     repo: str
     dados: dict[str, Any]
+    versoes: dict[str, str] | None = None
     _repo: dict[str, Any] | None = field(default=None, repr=False)
 
     @property
@@ -992,10 +1000,121 @@ def planejar_rotulos(c: Contexto) -> list[Acao]:
     return acoes
 
 
+PAPEIS_DO_MARCO_DA_SERIE = ("feita", "aberta")
+VERSAO_DE_MARCO = re.compile(r"\d+(?:\.\d+){1,3}")
+
+
+def _release() -> tuple[Any, Any]:
+    """Os donos da série e do número da versão: `scripts/release/_comum.py` e `versao.py`."""
+    pasta = str(Path(__file__).resolve().parents[1] / "release")
+    if pasta not in sys.path:
+        sys.path.insert(0, pasta)
+    import _comum
+    import versao
+
+    return _comum, versao
+
+
+def versoes_da_serie(dados: dict[str, Any], raiz: Path | None) -> dict[str, str] | None:
+    """`publicada` (a última tag da série), `feita` (a que vem depois) e `aberta` (a seguinte); None sem tag."""
+    serie = str((dados.get("release") or {}).get("serie") or "")
+    if not serie or raiz is None:
+        return None
+    comum, versao = _release()
+    try:
+        tags = comum.tags_da_serie(raiz, serie)
+    except SystemExit:
+        return None
+    if not tags:
+        return None
+    publicada = tags[-1]
+    feita = versao.subir(publicada, serie)
+    return {"publicada": publicada, "feita": feita, "aberta": versao.subir(feita, serie)}
+
+
+def _marcos_da_serie_no_arquivo(dados: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    return {m["recebe"]: m for m in dados["milestones"] if m.get("recebe") in PAPEIS_DO_MARCO_DA_SERIE}
+
+
+def acertar_os_marcos(caminho: Path, versoes: dict[str, str]) -> list[str]:
+    """Troca, no arquivo, o título (e o número dito na descrição) dos marcos `feita` e `aberta`. Devolve o que mudou."""
+    dados = carregar(caminho)
+    antigos = {papel: m["titulo"] for papel, m in _marcos_da_serie_no_arquivo(dados).items()}
+    texto = caminho.read_text(encoding="utf-8")
+    inicio = re.search(r"^milestones:\n", texto, re.MULTILINE)
+    if inicio is None:
+        return []
+    fim = re.search(r"^(?![ \t]|- )\S", texto[inicio.end():], re.MULTILINE)
+    corte = inicio.end() + (fim.start() if fim else len(texto) - inicio.end())
+    corpo = texto[inicio.end():corte]
+    blocos = re.split(r"(?m)^(?=[ \t]*- titulo:)", corpo)
+    mudou: list[str] = []
+    for i, bloco in enumerate(blocos):
+        for papel, antigo in antigos.items():
+            if re.search(rf'titulo:\s*"?{re.escape(antigo)}"?\s*$', bloco, re.MULTILINE) and re.search(
+                rf"recebe:\s*{papel}\b", bloco
+            ):
+                novo = versoes[papel]
+                if novo != antigo:
+                    blocos[i] = bloco.replace(antigo, novo)
+                    mudou.append(f"{papel}: {antigo} -> {novo}")
+    if mudou:
+        caminho.write_text(texto[:inicio.end()] + "".join(blocos) + texto[corte:], encoding="utf-8")
+    return mudou
+
+
+def _marcos_da_serie_defasados(c: Contexto) -> list[Acao]:
+    if c.versoes is None:
+        return []
+    achados = _marcos_da_serie_no_arquivo(c.dados)
+    diferentes = {p: (m["titulo"], c.versoes[p]) for p, m in achados.items() if m["titulo"] != c.versoes[p]}
+    if not diferentes:
+        return []
+    dito = ", ".join(f"«{antigo}» devia ser «{novo}»" for antigo, novo in diferentes.values())
+    return [Acao(
+        f"milestones: o arquivo não segue a série (a última tag é v{c.versoes['publicada']}): {dito}",
+        lambda: None,
+        a_mao="rode `aplicar.py --acertar-os-marcos` e depois `--aplicar`",
+    )]
+
+
+def _marcos_das_versoes_publicadas(c: Contexto, existentes: dict[str, Any]) -> list[Acao]:
+    """O marco aberto de uma versão já publicada se fecha; com issue aberta, as issues se movem à mão."""
+    if c.versoes is None:
+        return []
+    comum, _ = _release()
+    serie = comum.como_tupla(str((c.dados.get("release") or {}).get("serie") or ""))
+    limite = comum.comparavel(c.versoes["publicada"])
+    declarados = {m["titulo"] for m in c.dados["milestones"]}
+    acoes: list[Acao] = []
+    for titulo, atual in existentes.items():
+        if titulo in declarados or atual.get("state") != "open" or not VERSAO_DE_MARCO.fullmatch(titulo):
+            continue
+        if comum.como_tupla(titulo)[: len(serie)] != serie or comum.comparavel(titulo) > limite:
+            continue
+        _, contas = c.gh.ler(f"repos/{c.repo}/milestones/{atual['number']}")
+        abertas = int(contas.get("open_issues", 0))
+        if abertas:
+            acoes.append(Acao(
+                f"milestones: «{titulo}» é de uma versão publicada e tem {abertas} issue(s) aberta(s)",
+                lambda: None,
+                a_mao=f"mova as issues para «{c.versoes['aberta']}» e rode de novo: o marco com issue aberta não se fecha",
+            ))
+        else:
+            acoes.append(Acao(f"milestones: «{titulo}» fecha (versão publicada)",
+                              c.escreve("PATCH", f"milestones/{atual['number']}", {"state": "closed"})))
+    return acoes
+
+
 def planejar_milestones(c: Contexto) -> list[Acao]:
     existentes = {m["title"]: m for m in c.gh.ler_lista(f"repos/{c.repo}/milestones?state=all")}
-    acoes: list[Acao] = []
+    defasados = _marcos_da_serie_defasados(c)
+    acoes: list[Acao] = list(defasados)
+    defasados_no_arquivo = {m["titulo"] for p, m in _marcos_da_serie_no_arquivo(c.dados).items()
+                            if defasados and c.versoes and m["titulo"] != c.versoes[p]}
     for m in c.dados["milestones"]:
+        if m["titulo"] in defasados_no_arquivo:
+            continue
         if m.get("sai"):
             atual = existentes.get(m["titulo"])
             if atual is None:
@@ -1023,6 +1142,8 @@ def planejar_milestones(c: Contexto) -> list[Acao]:
         if diff:
             acoes.append(Acao(f"milestones: «{m['titulo']}» difere", c.escreve(
                 "PATCH", f"milestones/{atual['number']}", quer)))
+    if not defasados:
+        acoes += _marcos_das_versoes_publicadas(c, existentes)
     return acoes
 
 
@@ -1401,18 +1522,22 @@ def _linha(texto: str, x: Acao) -> str:
 
 def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n", 1)[0])
-    ap.add_argument("--repo", required=True, help="DONO/NOME")
+    ap.add_argument("--repo", help="DONO/NOME")
     ap.add_argument("--arquivo", type=Path, default=ARQUIVO_PADRAO)
+    ap.add_argument("--tags-de", type=Path, help="a pasta do git de onde saem as tags da série "
+                    "(padrão: a raiz do repositório do arquivo)")
     modo = ap.add_mutually_exclusive_group(required=True)
     modo.add_argument("--conferir", action="store_true")
     modo.add_argument("--aplicar", action="store_true")
+    modo.add_argument("--acertar-os-marcos", action="store_true",
+                      help="grava no arquivo os títulos dos marcos que a série pede (não fala com o servidor)")
     ap.add_argument("--so", default="", help=f"só estes grupos: {','.join(GRUPOS)}")
     ap.add_argument("--sem", default="", help="todos menos estes grupos (por exemplo `rulesets`, "
                     "antes do primeiro push de um histórico com merges)")
     ap.add_argument("--detalhe", type=Path, help="arquivo para o detalhe (padrão: stderr)")
     a = ap.parse_args(argv)
 
-    if a.repo.count("/") != 1 or not all(a.repo.split("/")):
+    if not a.acertar_os_marcos and (not a.repo or a.repo.count("/") != 1 or not all(a.repo.split("/"))):
         print("aplicar: --repo é DONO/NOME", file=sys.stderr)
         return 2
     pedidos = {g for g in a.so.split(",") if g}
@@ -1428,6 +1553,15 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     except SystemExit as e:
         print(e, file=sys.stderr)
         return 2
+    raiz_das_tags = a.tags_de if a.tags_de else a.arquivo.resolve().parents[1]
+    versoes = versoes_da_serie(dados, raiz_das_tags)
+    if a.acertar_os_marcos:
+        if versoes is None:
+            print(f"aplicar: sem tag da série em {raiz_das_tags}: não há de onde tirar os títulos", file=sys.stderr)
+            return 2
+        mudou = acertar_os_marcos(a.arquivo, versoes)
+        print(f"{a.arquivo.name}: " + ("; ".join(mudou) if mudou else "os marcos já seguem a série"))
+        return 0
     detalhe: list[str] = []
 
     def encerrar(codigo: int, resumo: str) -> int:
@@ -1444,7 +1578,7 @@ def principal(argv: list[str] | None = None, gh: Gh | None = None) -> int:
         if motivo:
             return encerrar(2, f"recusado: {motivo}")
 
-    c = Contexto(gh, a.repo, dados)
+    c = Contexto(gh, a.repo, dados, versoes)
     acoes, sem_medida = planejar(c, grupos)
     detalhe += [_linha(f"falta: {x.texto}", x) for x in acoes]
     detalhe += [f"sem medida: {m}" for m in sem_medida]
