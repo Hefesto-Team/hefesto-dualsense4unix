@@ -53,6 +53,9 @@ logger = get_logger(__name__)
 TETO_DO_PEDIDO_MS = 100.0
 TETO_DE_CONEXOES = 128
 _TETO_DE_OCIOSIDADE_S = 120.0
+LIMITE_DA_LINHA = MAX_PAYLOAD_BYTES + 1024
+TETO_DO_RESTO_DA_LINHA = 16 * 1024 * 1024
+_ESPERA_DO_RESTO_S = 1.0
 _TETO_DA_ESPERA_DO_FECHAMENTO_S = 1.0
 
 PERGUNTAS_QUE_LEEM_SO_DO_GUARDADO = frozenset({"daemon.state_full"})
@@ -172,7 +175,7 @@ class IpcServer(IpcHandlersMixin):
         self._probe_socket_and_cleanup()
 
         self._server = await asyncio.start_unix_server(
-            self._serve_client, path=str(self.socket_path)
+            self._serve_client, path=str(self.socket_path), limit=LIMITE_DA_LINHA
         )
         os.chmod(self.socket_path, 0o600)
         with contextlib.suppress(FileNotFoundError):
@@ -245,6 +248,7 @@ class IpcServer(IpcHandlersMixin):
                     clientes=self._clientes_da_caixa,
                 ),
                 path=str(caminho),
+                limit=LIMITE_DA_LINHA,
             )
             os.chmod(caminho, 0o600)
             self._inode_da_caixa = caminho.stat().st_ino
@@ -345,7 +349,21 @@ class IpcServer(IpcHandlersMixin):
         chamador_de_agora.set(Chamador(pid=_o_par_do_soquete(writer)))
         try:
             while not reader.at_eof():
-                raw = await asyncio.wait_for(reader.readline(), timeout=_TETO_DE_OCIOSIDADE_S)
+                try:
+                    raw = await asyncio.wait_for(
+                        reader.readline(), timeout=_TETO_DE_OCIOSIDADE_S
+                    )
+                except (asyncio.LimitOverrunError, ValueError) as exc:
+                    logger.warning("ipc_payload_excede_limite", limit=MAX_PAYLOAD_BYTES)
+                    writer.write(_json_rpc_error(
+                        None,
+                        CODE_INVALID_REQUEST,
+                        f"request excede limite de {MAX_PAYLOAD_BYTES} bytes",
+                    ) + b"\n")
+                    await writer.drain()
+                    if "Separator is found" not in str(exc):
+                        await _descartar_o_resto_da_linha(reader)
+                    break
                 if not raw:
                     break
                 response = await self._dispatch(
@@ -487,6 +505,24 @@ def _o_par_do_soquete(writer: asyncio.StreamWriter) -> int | None:
         logger.debug("ipc_par_do_soquete_ilegivel", err=repr(exc))
         return None
     return pid if pid > 0 else None
+
+
+async def _descartar_o_resto_da_linha(reader: asyncio.StreamReader) -> None:
+    """Lê e joga fora o fim da linha que passou do teto, para o erro chegar a quem ainda escreve.
+
+    Fechar com bytes por ler faz o núcleo mandar RST e o cliente perde a resposta já enviada. Para
+    na quebra de linha, no fim da conexão, num silêncio de ``_ESPERA_DO_RESTO_S`` ou no teto de
+    ``TETO_DO_RESTO_DA_LINHA`` bytes.
+    """
+    restante = TETO_DO_RESTO_DA_LINHA
+    try:
+        while restante > 0:
+            pedaco = await asyncio.wait_for(reader.read(65_536), timeout=_ESPERA_DO_RESTO_S)
+            if not pedaco or b"\n" in pedaco:
+                return
+            restante -= len(pedaco)
+    except (TimeoutError, asyncio.TimeoutError, ConnectionError):
+        return
 
 
 def _json_rpc_result(req_id: Any, result: Any) -> bytes:
