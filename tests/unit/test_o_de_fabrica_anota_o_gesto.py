@@ -115,8 +115,10 @@ def test_o_endereco_novo_anota_o_gesto_com_o_registro(
     status, saida = _fechar(capsys)
     assert status == 0 and _portao(saida) == [], saida
     assert "mods.json" in saida and f"gesto: [gesto] mod de-fabrica {MOD}" in saida, saida
-    assert _gestos(real) == [(f"[gesto] mod de-fabrica {MOD}", [str(lugares.registro)])], (
-        _gestos(real))
+    sombras = [str(instalador._copia_do_registro(lugares.registro)),
+               str(lugares.registro.with_name(lugares.registro.name + instalador.SUFIXO_DA_TRAVA))]
+    assert _gestos(real) == [
+        (f"[gesto] mod de-fabrica {MOD}", [str(lugares.registro), *sombras])], _gestos(real)
 
 
 def test_o_que_nada_muda_nao_anota(real: Path, tmp_path: Path,
@@ -134,13 +136,13 @@ def test_cada_escrita_anota_antes_de_tocar_o_disco(
     lugares = instalador.Lugares.do_xdg()
     trazidas = lugares.registro.with_name(de_fabrica.TRAZIDAS)
     gravados: list[tuple[str, list[str]]] = []
-    original = instalador.gravar_registro
+    original = instalador.mudar_o_registro
 
-    def gravar(caminho: Path, registro: dict[str, Any]) -> None:
+    def mudar(lugares_: Any, mudanca: Any) -> Any:
         gravados.append(("mods.json", [g for g, _c in _gestos(real)]))
-        original(caminho, registro)
+        return original(lugares_, mudanca)
 
-    monkeypatch.setattr(de_fabrica, "gravar_registro", gravar)
+    monkeypatch.setattr(de_fabrica, "mudar_o_registro", mudar)
     _vinda_do_endereco_antigo(real).registro.with_name(de_fabrica.TRAZIDAS).unlink()
     _diario(real).unlink(missing_ok=True)
     real_replace = Path.replace
