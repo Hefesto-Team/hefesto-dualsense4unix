@@ -209,12 +209,11 @@ def test_a_pergunta_do_diario_tem_um_dono_so() -> None:
     from hefesto_dualsense4unix.utils import saida_do_diario
 
     dono = saida_do_diario.escreve_no_diario
-    assert proton_pin.escreve_no_diario is dono
-    assert opcoes_por_jogo.escreve_no_diario is dono
-    assert sentinela.escreve_no_diario is dono
+    for modulo in (proton_pin, opcoes_por_jogo, sentinela):
+        assert vars(modulo)["escreve_no_diario"] is dono, modulo.__name__
     assert not hasattr(sentinela, "_escreve_no_diario")
     for modulo in (proton_pin, opcoes_por_jogo, sentinela):
-        fonte = Path(modulo.__file__).read_text(encoding="utf-8")
+        fonte = Path(str(modulo.__file__)).read_text(encoding="utf-8")
         assert "JOURNAL_STREAM" not in fonte.replace("``JOURNAL_STREAM``", ""), modulo.__name__
 
 
