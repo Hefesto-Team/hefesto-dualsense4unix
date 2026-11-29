@@ -11,7 +11,7 @@ bt_bonds_restore.sh — restauração MANUAL de um snapshot de bonds do BlueZ.
 Uso:
   bt_bonds_restore.sh --list           lista snapshots disponíveis
   bt_bonds_restore.sh --verificar <ts> valida um snapshot SEM restaurar nada
-  bt_bonds_restore.sh --latest         restaura o snapshot mais recente
+  bt_bonds_restore.sh --latest         restaura o snapshot sadio mais recente (o da queda só se não houver outro)
   bt_bonds_restore.sh <timestamp>      restaura um snapshot específico
 AJUDA
 }
@@ -137,7 +137,8 @@ if [[ "${ARG}" == "--verificar" ]]; then
 fi
 
 if [[ "${ARG}" == "--latest" ]]; then
-    SNAP="$(find "${SRC_ROOT}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)"
+    SNAP="$(find "${SRC_ROOT}" -mindepth 1 -maxdepth 1 -type d ! -name '*-queda' 2>/dev/null | sort | tail -1)"
+    [[ -n "${SNAP}" ]] || SNAP="$(find "${SRC_ROOT}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort | tail -1)"
     [[ -z "${SNAP}" ]] && { printf 'nenhum snapshot disponível em %s\n' "${SRC_ROOT}" >&2; exit 1; }
 else
     SNAP="${SRC_ROOT}/${ARG}"
