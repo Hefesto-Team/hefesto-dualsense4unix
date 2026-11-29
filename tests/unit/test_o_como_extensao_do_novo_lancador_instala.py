@@ -64,6 +64,7 @@ def _segs_sem_destino(doc: str) -> list[str]:
 
 
 def test_o_seletor_leva_o_ramo_na_forma_e_o_botao_diz_o_que_abre() -> None:
+    """D-2911-O-COMO-EXTENSAO-INSTALA-PELO-QUADRO-DAS-EXTENSOES."""
     escondido = (f'<input type="hidden" data-linha="{desenho.NOVO_COMO}" '
                  'data-escolha value="sistema">')
     assert escondido in JANELA
