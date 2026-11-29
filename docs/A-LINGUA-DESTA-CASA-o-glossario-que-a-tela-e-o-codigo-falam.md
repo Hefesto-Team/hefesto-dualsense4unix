@@ -57,7 +57,7 @@ se acrescenta aqui antes de entrar na tela.
 | **?** (a dica) | `title`, `data-hef-atributo="title"` | a explicação mora aqui; a tela não explica em linha |
 | **dizer as duas metades** | `AS-DUAS-ABAS-FALAM-01` | quando meio ato deu certo, a frase diz o que deu e o que não deu |
 | **chip** (a pílula de fundo cheio no rótulo) | `.selo-ativo`, `.rot .canal`, `.rot .selo-som` da `aba02` | um fato de UMA palavra que se lê de relance; a geometria é UMA declaração para os três, nunca cópia |
-| **ATIVO** · **DESLIGADO** (a pílula do alto-falante) | `mesa_viva.selo_do_alto_falante`, o mudo que o `♪` lê | DESLIGADO só quando a pílula calou o `♪`; canal parado é ATIVO, no cabo e no rádio. O sono do canal (`audio_saida.CANAL_ACORDADO` / `CANAL_DORMINDO`) é palavra da CASA e não vai à tela — ordem de produto, 23/09/2026 (O-ALTO-FALANTE-DIZ-ATIVO-01) |
+| **ATIVO** · **DESLIGADO** · **MUDO** (a pílula do alto-falante) | `mesa_viva.selo_do_alto_falante`, o mudo que o `♪` lê, e o volume | DESLIGADO só quando a pílula calou o `♪`; MUDO, no mesmo cinza e com o alto-falante cortado, quando o volume está em 0 (D-2811-A-PILULA-DIZ-MUDO-NO-VOLUME-ZERO; a rota não muda a pílula, D-2409-A-PILULA-FALA-DO-CANAL); canal parado é ATIVO, no cabo e no rádio. O sono do canal (`audio_saida.CANAL_ACORDADO` / `CANAL_DORMINDO`) é palavra da CASA e não vai à tela — ordem de produto, 23/09/2026 (O-ALTO-FALANTE-DIZ-ATIVO-01) |
 
 **Proibido em texto de tela:** `env`, `vdf`, `uinput`, `hidraw`, `MAC`, `uniq`,
 `wrapper_used`, `dedup`, "mesa", "janela do aplicativo", "linha de comando",
