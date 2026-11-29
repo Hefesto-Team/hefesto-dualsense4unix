@@ -42,7 +42,8 @@ def _trazer_de_fabrica(lar, tmp_path: pathlib.Path, pasta: pathlib.Path) -> list
 
 def _chave(lista: str, mod_id: str = "toque") -> tuple[str, str, str]:
     """A classe, a palavra e a dica da chave da linha ``mod_id``."""
-    trecho = lista.split(f'data-gesto="ligar-modificacao" data-v="{mod_id}"', 1)
+    gesto = exp.GESTO_DO_SIM if f'data-gesto="{exp.GESTO_DO_SIM}"' in lista else "ligar-modificacao"
+    trecho = lista.split(f'data-gesto="{gesto}" data-v="{mod_id}"', 1)
     classe = trecho[0].rsplit('class="', 1)[1].split('"', 1)[0]
     dica = trecho[1].split('data-dica="', 1)[1].split('"', 1)[0]
     palavra = trecho[1].split('<span class="txt">', 1)[1].split("<", 1)[0]
@@ -58,16 +59,17 @@ def test_a_de_fabrica_com_aviso_chega_e_espera_o_sim(lar, ctx, tmp_path) -> None
     assert entrada.ligada is False and entrada.aviso_aceito == "", "a fábrica aceitou o aviso"
     classe, palavra, dica = _chave(a07._a_pintura_agora(ctx)["blocos"][".ext-lista"])
     assert palavra == exp.ROTULO_DA_ESPERA, palavra
-    assert classe == "nj-tog" and _AVISO in dica
+    assert classe == "nj-tog" and dica == exp.DICA_DO_SIM
 
 
 def test_o_primeiro_clique_mostra_o_aviso_e_o_segundo_liga(lar, ctx, tmp_path) -> None:  # noqa: F811
     a07 = _a07()
     _trazer_de_fabrica(lar, tmp_path, _fonte(tmp_path, extra={"aviso": _AVISO}))
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True and _entrada(lar, "toque").ligada is False
     classe, palavra, dica = _chave(primeiro["blocos"][".ext-lista"])
-    assert (classe, palavra) == ("nj-tog pede", exp.ROTULO_DO_SIM) and _AVISO in dica
+    assert (classe, palavra) == ("nj-tog pede", exp.ROTULO_DO_SIM) and dica == exp.DICA_DO_SIM
+    assert _AVISO in primeiro["blocos"]["#sim-janela"]
     segundo = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     entrada = _entrada(lar, "toque")
     assert segundo["recado"] == "Toque ligada." and entrada.ligada is True
@@ -95,6 +97,6 @@ def test_a_palavra_da_espera_e_do_desenho() -> None:
     ext = exp.Extensao("t", "Tema", "Muda as cores.", "#", ligada=False, espera="Avisa algo.")
     html = exp.extensao_html(ext)
     assert f'<span class="txt">{exp.ROTULO_DA_ESPERA}</span>' in html
-    assert 'data-dica="Avisa algo."' in html
+    assert f'data-dica="{exp.DICA_DO_SIM}"' in html
     assert f'<span class="txt">{exp.ROTULO_DO_SIM}</span>' in exp.extensao_html(
         ext._replace(pede="Avisa algo."))

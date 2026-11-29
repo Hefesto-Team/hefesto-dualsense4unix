@@ -44,14 +44,20 @@ def _problemas(doc: str) -> list[str]:
     corpo = quadro.group(1)
     linhas = re.split(r'(?=<div class="ext" data-modificacao=)', corpo)[1:]
     chaves = [re.search(r'data-modificacao="([^"]+)"', x).group(1) for x in linhas]
-    if chaves != ["kytyps5", "exemplo"]:
-        falta.append(f"linhas de extensão {chaves}, e o desenho tem kytyps5 e exemplo")
+    if chaves != ["kytyps5", "exemplo", "contador", "imersao"]:
+        falta.append(f"linhas de extensão {chaves}, e o desenho tem kytyps5, exemplo, contador "
+                     "e imersao")
+    engrenagens = {"kytyps5": "abrir-a-configuracao-do-lancador",
+                   "exemplo": "configurar-modificacao", "imersao": "configurar-modificacao"}
+    chaves_do_sim = {"imersao": "ver-o-sim-da-modificacao"}
     for chave, linha in zip(chaves, linhas, strict=False):
-        for gesto, rotulo in (("ligar-modificacao", "a chave"),
-                              ("configurar-modificacao", "a engrenagem"),
+        for gesto, rotulo in ((chaves_do_sim.get(chave, "ligar-modificacao"), "a chave"),
+                              (engrenagens.get(chave, ""), "a engrenagem"),
                               ("mais-da-modificacao", "o «⋮»")):
-            if f'data-gesto="{gesto}" data-v="{chave}"' not in linha:
+            if gesto and f'data-gesto="{gesto}" data-v="{chave}"' not in linha:
                 falta.append(f"{chave}: sem {rotulo}")
+        if chave not in engrenagens and 'class="ext-conf"' in linha:
+            falta.append(f"{chave}: a engrenagem sobrou onde não há o que abrir")
         faz = re.search(r'<span class="ext-faz" data-dica="([^"]*)">([^<]*)</span>', linha)
         if not faz or faz.group(1) != faz.group(2):
             falta.append(f"{chave}: o «o que faz» não é igual à dica")
@@ -76,7 +82,7 @@ def test_o_quadro_das_extensoes_traz_uma_linha_por_extensao_com_as_tres_acoes() 
 
 def test_a_regua_morde_a_engrenagem_o_mais_o_endereco_e_o_aviso() -> None:
     doc = _doc()
-    sem_engrenagem = doc.replace('data-gesto="configurar-modificacao" data-v="kytyps5"',
+    sem_engrenagem = doc.replace('data-gesto="abrir-a-configuracao-do-lancador" data-v="kytyps5"',
                                  'data-x="1"')
     assert any("kytyps5: sem a engrenagem" in p for p in _problemas(sem_engrenagem))
     sem_mais = doc.replace('data-gesto="mais-da-modificacao" data-v="exemplo"', 'data-x="1"')
@@ -295,9 +301,9 @@ def test_o_nome_de_terceiros_vai_escapado_para_a_linha(lar, ctx, tmp_path) -> No
 def test_ligar_com_permissao_nova_mostra_antes_e_liga_no_segundo(lar, ctx, tmp_path) -> None:
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",)))
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True and "recado" not in primeiro
-    assert "Usar a rede desta casa" in primeiro["blocos"][".ext-lista"]
+    assert "Usar a rede desta casa" in primeiro["blocos"]["#sim-janela"]
     assert _entrada(lar, "toque").ligada is False, "ligou sem o «sim»"
     segundo = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert "ligada" in segundo["recado"] and _entrada(lar, "toque").ligada is True
@@ -311,9 +317,9 @@ def test_o_sim_da_chave_mostra_o_vid_pid_e_grava_o_aparelho_aceito(lar, ctx, tmp
     aparelho = {"classe": "hidraw", "vid": "1a86", "pid": "e429", "nome": "Adaptador"}
     _instalar(a07, ctx, _fonte(tmp_path, permissoes=("aparelhos",),
                                extra={"aparelhos": [aparelho]}))
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert primeiro.get("armou") is True
-    assert "Abrir «Adaptador» (hidraw 1a86:e429" in primeiro["blocos"][".ext-lista"]
+    assert "Abrir «Adaptador» (hidraw 1a86:e429" in primeiro["blocos"]["#sim-janela"]
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert _entrada(lar, "toque").aparelhos_aceitos == ["hidraw:1a86:e429"]
 
@@ -368,14 +374,14 @@ _AVISO = "Não é afiliada à marca. Jogue só o que você comprou."
 
 
 def test_o_instalar_da_tela_deixa_o_aviso_para_o_sim_da_chave(lar, ctx, tmp_path) -> None:
-    """O recado do gesto não chega à tela: o aviso vai na dica da chave do primeiro «sim»."""
+    """O recado do gesto não chega à tela: o aviso vai na folha do primeiro «sim»."""
     a07 = _a07()
     feito = _instalar(a07, ctx, _fonte(tmp_path, extra={"aviso": _AVISO}))
     assert "Toque instalada" in feito["recado"]
     entrada = _entrada(lar, "toque")
     assert entrada.ligada is False and entrada.aviso_aceito == ""
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
-    assert primeiro.get("armou") is True and _AVISO in primeiro["blocos"][".ext-lista"]
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
+    assert primeiro.get("armou") is True and _AVISO in primeiro["blocos"]["#sim-janela"]
     assert _entrada(lar, "toque").ligada is False, "ligou sem o aviso passar pela tela"
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     entrada = _entrada(lar, "toque")
@@ -387,8 +393,8 @@ def test_o_aviso_nao_aceito_vem_primeiro_no_sim_do_ligar(lar, ctx, tmp_path) -> 
 
     a07 = _a07()
     instalar(str(_fonte(tmp_path, permissoes=("rede:local",), extra={"aviso": _AVISO})))
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
-    lista = primeiro["blocos"][".ext-lista"]
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
+    lista = primeiro["blocos"]["#sim-janela"]
     assert primeiro.get("armou") is True and _AVISO in lista
     assert lista.index(_AVISO) < lista.index("Usar a rede desta casa")
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())

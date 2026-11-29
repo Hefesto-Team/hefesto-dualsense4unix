@@ -92,6 +92,7 @@ class Extensao(NamedTuple):
     atualizacao: Sequence[str] = ()
     ajustavel: bool = True
     abre_a_configuracao: bool = False
+    exige_o_sim: bool = False
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -99,6 +100,9 @@ PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo
             "desligada": ("Desligada", "mudo")}
 DICA_DE_TENTAR = "Desligue e ligue para tentar de novo."
 ROTULO_DO_SIM = "Aceitar e ligar"
+DICA_DO_SIM = "Lê o aviso e o que a extensão pede antes de ligar"
+GESTO_DO_SIM = "ver-o-sim-da-modificacao"
+JANELA_DO_SIM = "#aceitar"
 ROTULO_DA_ESPERA = "Espera o sim"
 ATUALIZACAO_ESPERANDO = "Atualização esperando o seu sim"
 ROTULO_DA_PERMISSAO_NOVA = "Ver a permissão nova"
@@ -121,7 +125,18 @@ EXTENSOES = (
              "#modificacao"),  # (noqa-acento)
     Extensao("contador", "Contador de horas", "Conta as horas de cada jogo",
              "#modificacao", "green", ajustavel=False),  # (noqa-acento)
+    Extensao("imersao", "Modo imersão", "O jogo no corpo do controle: vibração, gatilhos, luz e som",
+             "#modificacao", ligada=False, pede="sim"),  # (noqa-acento)
 )
+PEDIDOS_DO_SIM_DO_DESENHO = (
+    "ler:estado", "ler:botoes", "ler:entradas", "ler:movimento", "ler:microfone.nivel",
+    "ler:modo.aba", "rede:nenhuma", "ler:jogo.vibracao", "ler:jogo.gatilho", "ler:jogo.haptica",
+    "ler:perfil.jogo", "ler:jogo.som", "ler:jogo.identidade", "ler:jogo.tela", "escrever:luz",
+    "escrever:vibracao", "escrever:gatilho", "escrever:haptica", "escrever:som",
+    "escrever:leds", "escrever:corpo", "escrever:mira",
+)
+AVISO_DO_SIM_DO_DESENHO = ("Esta extensão muda a vibração, os gatilhos, a luz e o som de cada "
+                           "controle enquanto o jogo roda, e lê a tela do jogo em números.")
 GESTO_DA_CONFIGURACAO_DO_LANCADOR = "abrir-a-configuracao-do-lancador"
 
 
@@ -204,10 +219,16 @@ def _chave_html(ext: Extensao) -> str:
     O clique segue o registro (a ligada desliga): a vermelha diz na dica como tentar de novo.
     """
     palavra, cor = PROCESSO.get(ext.processo, ("", "")) if ext.ligada else ("", "")
+    gesto_, quando = "ligar-modificacao", ""
     if not ext.ligada and ext.pede:
-        classe, texto, dica = "nj-tog pede", ROTULO_DO_SIM, ext.pede
+        classe, texto, dica = "nj-tog pede", ROTULO_DO_SIM, DICA_DO_SIM
+        gesto_, quando = GESTO_DO_SIM, "sim"
     elif not ext.ligada and ext.espera:
-        classe, texto, dica = "nj-tog", ROTULO_DA_ESPERA, ext.espera
+        classe, texto, dica = "nj-tog", ROTULO_DA_ESPERA, DICA_DO_SIM
+        gesto_, quando = GESTO_DO_SIM, "sim"
+    elif not ext.ligada and ext.exige_o_sim:
+        classe, texto, dica = "nj-tog", "Desligada", DICA_DO_SIM
+        gesto_, quando = GESTO_DO_SIM, "sim"
     elif not ext.ligada:
         classe, texto, dica = "nj-tog", "Desligada", "Liga ou desliga"
     elif palavra:
@@ -216,8 +237,68 @@ def _chave_html(ext: Extensao) -> str:
                         if x) or "Liga ou desliga"
     else:
         classe, texto, dica = "nj-tog ligado", "Ligada", "Liga ou desliga"
-    return (f'<span class="{classe}" data-gesto="ligar-modificacao" data-v="{_a(ext.chave)}" '
-            f'data-dica="{_a(dica)}"><span class="pino"></span><span class="txt">{texto}</span></span>')
+    marca = f'<span class="pino"></span><span class="txt">{texto}</span>'
+    if quando == "sim":
+        return (f'<a class="{classe}" href="{JANELA_DO_SIM}" data-gesto="{gesto_}" '
+                f'data-v="{_a(ext.chave)}" data-dica="{_a(dica)}">{marca}</a>')
+    return (f'<span class="{classe}" data-gesto="{gesto_}" data-v="{_a(ext.chave)}" '
+            f'data-dica="{_a(dica)}">{marca}</span>')
+
+
+_SVG = ('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" '
+        'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{}</svg>')
+GRUPOS_DO_SIM = (
+    ("controle", "Lê do controle", '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>'),
+    ("jogo", "Lê do jogo", '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    ("muda", "Muda no controle", '<path d="M3 12h3l3-7 6 14 3-7h3"/>'),
+    ("rede", "Rede", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
+    ("outras", "Outras", '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/>'),
+)
+AVISO_DO_SIM_SVG = '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/>'
+ROTULO_DE_CANCELAR = "Cancelar"
+
+
+def grupo_do_sim(pedido: str) -> str:
+    """O cartão da folha do «sim» a que um pedido pertence: o que lê do controle, o que lê do
+    jogo, o que muda no controle, a rede, e as outras (aparelho, comando, tema, lançador…)."""
+    if pedido.startswith("rede:"):
+        return "rede"
+    if pedido.startswith("escrever:"):
+        return "muda"
+    if pedido.startswith("ler:jogo.") or pedido == "ler:perfil.jogo":
+        return "jogo"
+    if pedido.startswith("ler:"):
+        return "controle"
+    return "outras"
+
+
+def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mod: str) -> str:
+    """A folha do «sim» de uma extensão: o aviso no alto, o que a extensão pede em cartões por grupo
+    (cada um com a contagem) e, no rodapé, Cancelar e o «Aceitar e ligar», que liga."""
+    por_grupo: dict[str, list[str]] = {g[0]: [] for g in GRUPOS_DO_SIM}
+    for pedido, frase in pedidos:
+        por_grupo[grupo_do_sim(pedido)].append(frase)
+    cartoes = [
+        f'<div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit">'
+        f'{_SVG.format(glifo)}{_e(rotulo)}</span><span class="ac-sub">{len(por_grupo[chave])}'
+        f'</span></div><ul class="sim-lista">'
+        f'{"".join(f"<li>{_e(f)}</li>" for f in por_grupo[chave])}</ul></div>'
+        for chave, rotulo, glifo in GRUPOS_DO_SIM if por_grupo[chave]]
+    colunas = ["", "", ""]
+    for i, cartao in enumerate(cartoes):
+        colunas[i % 3 if i < 3 else 0] += cartao
+    grade = "".join(f'<div class="sim-col">{c}</div>' for c in colunas if c)
+    topo = (f'<div class="sim-atencao">{_SVG.format(AVISO_DO_SIM_SVG)}<span>{_e(aviso)}</span></div>'
+            if aviso else "")
+    return f'''    <div class="tn-topo">
+      <span class="tn-tit">{ROTULO_DO_SIM} · {_e(nome)}</span>
+      <a class="tn-x" href="#" data-dica="Fechar">\u00d7</a>
+    </div>
+    <div class="tn-corpo">{topo}<div class="sim-grade">{grade}</div></div>
+    <div class="tn-rod">
+      <a class="btn" href="#">{ROTULO_DE_CANCELAR}</a>
+      <a class="btn roxo" href="#" data-gesto="ligar-modificacao" data-v="{_a(mod)}">{ROTULO_DO_SIM}</a>
+    </div>'''
 
 
 SELO_DA_ORIGEM = {"oficial": "Oficial", "comunidade": "Comunidade", "local": "Local"}
@@ -2180,7 +2261,7 @@ PAGINA_DO_DESENHO = PaginaDaJanela(
     'document.getElementById("r").textContent=JSON.stringify(d)},function(e){'
     'document.getElementById("r").textContent=e.message})}</script>',
     "Página da extensão", 80)
-JANELAS = ("novo-lancador", "escolher-jogo", "impedimentos", "lanc-conf",
+JANELAS = ("novo-lancador", "escolher-jogo", "impedimentos", "lanc-conf", "aceitar",
            "modificacao")  # (noqa-acento)
 
 
@@ -2201,6 +2282,8 @@ def miolo_do_desenho_da_extensao() -> str:
 
 def telas() -> str:
     """Todas as janelas da aba, em ordem, prontas para entrar antes do fim da página."""
+    from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
+
     partes = []
     for nome in JANELAS:
         if nome == "modificacao":  # (noqa-acento)
@@ -2209,6 +2292,9 @@ def telas() -> str:
         texto = _fragmento(nome)
         texto = texto.replace("{{ESCOLHA}}", escolha_miolo_html("Steam", JOGOS_DA_STEAM, desenho=True))
         texto = texto.replace("{{CONF}}", lanc_conf_miolo_html(CONF_DE_EXEMPLO))
+        texto = texto.replace("{{SIM}}", sim_miolo_html(
+            "Modo imersão", AVISO_DO_SIM_DO_DESENHO,  # (noqa-acento)
+            [(x, o_que_a_permissao_deixa(x)) for x in PEDIDOS_DO_SIM_DO_DESENHO], "imersao"))
         texto = texto.replace("{{IMPEDIMENTOS}}", impedimentos_miolo_html("Steam", IMPEDIMENTOS_DE_EXEMPLO))
         partes.append(texto.strip())
     return ("\n".join(partes) + f"\n{sprite_dos_botoes()}\n{cv.molde_html()}"
