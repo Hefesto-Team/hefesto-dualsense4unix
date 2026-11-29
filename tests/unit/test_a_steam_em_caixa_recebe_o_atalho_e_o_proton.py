@@ -525,6 +525,17 @@ exec env "$@"
 """
 
 
+def _o_flatpak_monta_o_soquete(lar: Path) -> bool:
+    """O override lido como o Flatpak o lê (keyfile, ``[Context]``), sem o parser do produto."""
+    import configparser
+
+    leitor = configparser.ConfigParser(interpolation=None)
+    leitor.optionxform = str  # type: ignore[assignment,method-assign]
+    leitor.read(lar / ".local/share/flatpak/overrides/com.valvesoftware.Steam", encoding="utf-8")
+    itens = leitor.get("Context", "filesystems", fallback="").split(";")
+    return "xdg-run/hefesto-dualsense4unix" in itens
+
+
 class TestOAtalhoRodaDentroDaCaixa:
     """O atalho de mentira roda num ``bwrap`` com as vistas da caixa: o ``$HOME`` da caixa e, só no
     Flatpak com o override, o ``xdg-run`` do serviço."""
@@ -539,7 +550,7 @@ class TestOAtalhoRodaDentroDaCaixa:
                   "--setenv", "HOME", "/home/caixa",
                   "--setenv", "XDG_RUNTIME_DIR", "/run/user/1000",
                   "--setenv", "PATH", "/usr/bin:/bin", "--dir", "/run/user/1000"]
-        if sec.o_soquete_esta_no_override(sec.caixas(casa)[0]):
+        if _o_flatpak_monta_o_soquete(casa):
             vistas += ["--bind", str(runtime / "hefesto-dualsense4unix"),
                        "/run/user/1000/hefesto-dualsense4unix"]
         feito = subprocess.run(
