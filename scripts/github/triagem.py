@@ -70,7 +70,7 @@ def _mascarador() -> Callable[[str], str]:
     uhid = PACOTE / "integrations" / "uhid_gamepad.py"
     primeiro, segundo = _constante(uhid, "VPAD_MAC_PREFIXO").lower().split(":")
     bit = _constante(uhid, "_VPAD_MAC_BIT_DERIVADO")
-    modulo._o_virtual = lambda: ((primeiro, segundo), bit)
+    modulo.__dict__["_o_virtual"] = lambda: ((primeiro, segundo), bit)
     return modulo.mascarar  # type: ignore[no-any-return]
 
 
