@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-11-28",
+      "data": "2026-11-29",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 27347,
+      "piso": 27227,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -160,7 +160,7 @@
         "integrations/sentinela_do_wrapper.py": 130,
         "integrations/sinal_da_barra.py": 137,
         "integrations/steam_input_ponte.py": 139,
-        "integrations/steam_launch_options.py": 380,
+        "integrations/steam_launch_options.py": 311,
         "integrations/storm_doctor.py": 87,
         "integrations/transiente_do_jogo.py": 28,
         "integrations/uhid_blueprint.py": 75,
@@ -172,8 +172,7 @@
         "integrations/varredura_do_radio.py": 56,
         "integrations/vestido_de_dualsense.py": 34,
         "integrations/virtual_pad.py": 141,
-        "integrations/window_backends/wlr_toplevel.py": 21,
-        "integrations/window_detect.py": 59,
+        "integrations/window_detect.py": 29,
         "interface/aba01.py": 151,
         "interface/aba02.py": 149,
         "interface/aba04.py": 88,
@@ -233,7 +232,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 447
+      "universo": 450
     }
   }
 }
