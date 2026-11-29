@@ -276,6 +276,74 @@ def test_o_fd_servido_que_nao_e_o_fluxo_e_recusado_no_cliente() -> None:
     os.close(leitura_)
 
 
+def test_o_socket_de_outro_tipo_recusado_fica_aberto_para_quem_chamou_fechar() -> None:
+    """Quem chama fecha o fd na recusa; fechar aqui também fecharia duas vezes o mesmo número."""
+    errado, par = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
+    fd = errado.detach()
+    try:
+        with pytest.raises(OSError) as erro:
+            maquina._aparelho_retransmitido(fd, "/dev/input/event3")
+        assert erro.value.errno == errno.EPROTOTYPE
+        assert stat.S_ISSOCK(os.fstat(fd).st_mode), "a recusa fechou o fd que é de quem chamou"
+    finally:
+        with contextlib.suppress(OSError):
+            os.close(fd)
+        par.close()
+
+
+def _broker_com_fluxo(c: Any) -> tuple[hb.Broker, socket.socket, maquina.AparelhoRetransmitido]:
+    broker = hb.Broker(c.estado, peercred_fn=lambda _s: (os.getpid(), leitura.UID, 0),
+                       log=lambda *_a, **_k: None)
+    nosso, do_cliente = socket.socketpair()
+    assert broker.register_client(nosso) is not None
+    do_cliente.send(json.dumps({"cmd": "open", "node": c.no, "acionador": CHAVE}).encode() + b"\n")
+    broker.step(1.0)
+    _dado, ancilar, _flags, _addr = do_cliente.recvmsg(4096, socket.CMSG_SPACE(4))
+    (fd,) = struct.unpack("i", ancilar[0][2][:4])
+    return broker, do_cliente, maquina.AparelhoRetransmitido(socket.socket(fileno=fd), c.no)
+
+
+def test_a_troca_de_usuario_fecha_o_fluxo_da_conta_que_ficou_atras(cena: Any) -> None:
+    c = cena([f"{CHAVE} {TECLA_A}"])
+    broker, conexao, aparelho = _broker_com_fluxo(c)
+    try:
+        c.estado.allowed_uid = None
+        broker._soltar_quem_ficou_atras(leitura.UID + 1)
+        assert c.estado.retransmissor(1) is None, "o fluxo da conta que ficou atrás seguiu vivo"
+        with pytest.raises(OSError):
+            aparelho.read_one()
+    finally:
+        aparelho.close()
+        conexao.close()
+
+
+def test_o_tique_da_troca_fecha_o_fluxo_mesmo_sem_conexao_nenhuma(
+        cena: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    c = cena([f"{CHAVE} {TECLA_A}"])
+    broker, conexao, aparelho = _broker_com_fluxo(c)
+    try:
+        conexao.close()
+        broker.step(1.0)
+        assert not broker._peer_uids and c.estado.retransmissor(1) is not None
+        monkeypatch.setattr(broker, "_ficou_atras", lambda uid, *_a: uid == leitura.UID)
+        broker._soltar_na_troca()
+        assert c.estado.retransmissor(1) is None, "o fluxo sem conexão escapou do tique da troca"
+    finally:
+        aparelho.close()
+
+
+def test_a_troca_poupa_o_fluxo_da_conta_da_frente(cena: Any) -> None:
+    c = cena([f"{CHAVE} {TECLA_A}"])
+    broker, conexao, aparelho = _broker_com_fluxo(c)
+    try:
+        c.estado.allowed_uid = None
+        broker._soltar_quem_ficou_atras(leitura.UID)
+        assert c.estado.retransmissor(1) is not None
+    finally:
+        aparelho.close()
+        conexao.close()
+
+
 def test_o_cliente_que_recebe_o_fd_errado_o_fecha_e_diz_a_frase_do_aparelho(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     import evdev

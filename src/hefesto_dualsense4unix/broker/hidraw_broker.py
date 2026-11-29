@@ -771,9 +771,11 @@ class RetransmissorDoAcionador:
         node: str = "",
         pode_aprender: bool = False,
         relogio: Callable[[], float] = time.time,
+        dono: int | None = None,
     ) -> None:
         self.no_fd = no_fd
         self.pode_aprender = pode_aprender
+        self.dono = dono
         self.sock = sock
         self.chave = chave
         self.node = node
@@ -2908,7 +2910,7 @@ class BrokerState:
             if "acionador" in request:
                 return self._cmd_open_acionador(
                     conn_id, request.get("node"), request.get("acionador"),
-                    aprender=request.get("aprender") is True)
+                    aprender=request.get("aprender") is True, dono=peer_uid)
             return self._cmd_open(conn_id, request.get("node"))
         if cmd == "acionador_retirar":
             chave = request.get("acionador")
@@ -3388,7 +3390,8 @@ class BrokerState:
         return descidos
 
     def _cmd_open_acionador(
-        self, conn_id: int, node: object, chave: object, *, aprender: bool = False
+        self, conn_id: int, node: object, chave: object, *, aprender: bool = False,
+        dono: int | None = None,
     ) -> tuple[dict[str, object], int | None]:
         """O `open` do nó de um acionador declarado: o broker lê, e o cliente só recebe as teclas.
 
@@ -3447,7 +3450,7 @@ class BrokerState:
         self._retransmissores[rid] = RetransmissorDoAcionador(
             no_fd=no_fd, sock=nosso, chave=chave, caminho_da_lista=(
                 ACIONADORES_PATH if self._acionadores_path is None else self._acionadores_path),
-            ops=self._ops, log=self._log, node=raw, pode_aprender=aprender)
+            ops=self._ops, log=self._log, node=raw, pode_aprender=aprender, dono=dono)
         self._retransmissores_novos.append(rid)
         self._log("acionador_fluxo_servido", node=raw, conn=conn_id, aprende=aprender,
                   teclas=len(auth.teclas))
@@ -4128,11 +4131,30 @@ class Broker:
         relay = self._state.retransmissor(rid)
         if relay is None or relay.andar():
             return
+        self._fechar_o_fluxo(rid, relay)
+
+    def _fechar_o_fluxo(
+        self, rid: int, relay: RetransmissorDoAcionador, motivo: str | None = None
+    ) -> None:
         for fd in relay.fds():
             with contextlib.suppress(KeyError, ValueError):
                 self._sel.unregister(fd)
         self._state.soltar_retransmissor(rid)
-        self._log("acionador_fluxo_fechado", conn=rid)
+        if motivo is None:
+            self._log("acionador_fluxo_fechado", conn=rid)
+        else:
+            self._log("acionador_fluxo_fechado", conn=rid, motivo=motivo)
+
+    def _soltar_os_fluxos_de_quem_ficou_atras(self, ficou_atras: Callable[[int], bool]) -> None:
+        """Os fluxos do acionador da conta que ficou atrás caem (vivem além da conexão curta)."""
+        for chave in list(self._sel.get_map().values()):
+            tipo, rid = chave.data
+            if tipo != "relay":
+                continue
+            relay = self._state.retransmissor(rid)
+            if relay is None or relay.dono is None or not ficou_atras(relay.dono):
+                continue
+            self._fechar_o_fluxo(rid, relay, motivo="ficou_atras_na_troca_de_usuario")
 
     def _pausar_a_escuta(self, sock: socket.socket, exc: OSError) -> None:
         """Sem descritor para aceitar, a escuta sai do seletor (legível, faria o laço girar)."""
@@ -4292,6 +4314,8 @@ class Broker:
 
     def _soltar_na_troca(self) -> None:
         """No tique, a conexão calada da conta que ficou atrás cai: o pedido não a alcançaria."""
+        self._soltar_os_fluxos_de_quem_ficou_atras(
+            lambda uid: self._ficou_atras(uid, VALIDADE_NO_TIQUE_S))
         if not self._peer_uids:
             return
         for chave in list(self._sel.get_map().values()):
@@ -4311,6 +4335,7 @@ class Broker:
         """
         if self._state.allowed_uid is not None:
             return
+        self._soltar_os_fluxos_de_quem_ficou_atras(lambda uid: uid != autorizado)
         for chave in list(self._sel.get_map().values()):
             tipo, conn_id = chave.data
             if tipo != "conn" or self._peer_uids.get(conn_id, autorizado) == autorizado:
