@@ -66,8 +66,9 @@ def no_webkit(pagina: pathlib.Path, casos: dict[str, tuple[int, int, list[list[A
     filho = subprocess.run([sys.executable, "-c", SONDA, str(pagina)], input=json.dumps(casos),
                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"),
                            capture_output=True, text=True, timeout=600)
-    if filho.returncode != 0:
-        pytest.skip(f"o WebKit não subiu na tela de mentira: {filho.stderr.strip()[-300:]}")
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    a_sonda_do_webkit_subiu(filho)
     return dict(json.loads(filho.stdout.strip().splitlines()[-1]))
 
 
