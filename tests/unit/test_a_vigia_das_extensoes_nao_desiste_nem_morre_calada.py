@@ -4,7 +4,8 @@ A sprint A-VIGIA-DAS-EXTENSOES-NAO-DESISTE-NEM-MORRE-CALADA-01, decisão
 D-2911-A-VIGIA-NAO-DESISTE-NEM-MORRE-CALADA (a validar pelo usuário):
 
 1. depois da rajada de quedas (1, 2 e 4 s) o supervisor marca «parou» com o motivo e entra num
-   degrau longo (5 min, dobrando até 1 h) em vez de largar a extensão: passado o degrau, abre de
+   degrau longo (5 min de fábrica, o que a dica da chave promete; o teto que dobra fica de
+   parâmetro) em vez de largar a extensão: passado o degrau, abre de
    novo; 60 s de pé zeram a conta; mudar o registro da extensão acorda a espera e zera a conta;
 2. o corpo da volta da vigia fica num ``try`` que registra ``mods_vigia_falhou`` com o traceback e
    segue (ligar, desligar, instalar e atualizar seguem obedecidos), e a tarefa ganha um retorno
@@ -21,7 +22,9 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
 - o ``try`` tirado da volta da vigia reprova
   ``test_a_volta_que_levanta_nao_derruba_a_vigia_e_fica_no_diario``;
 - o ``acordar.set()`` tirado do ``reconciliar`` reprova
-  ``test_mudar_o_registro_acorda_a_espera_e_zera_a_conta``.
+  ``test_mudar_o_registro_acorda_a_espera_e_zera_a_conta``;
+- o teto de fábrica de volta a 1 h reprova
+  ``test_de_fabrica_toda_espera_longa_e_a_que_a_dica_da_chave_promete``.
 """
 # ruff: noqa: F811
 from __future__ import annotations
@@ -134,11 +137,20 @@ def test_quatro_quedas_marcam_parou_e_passado_o_degrau_abre_de_novo(
 
 
 def test_o_degrau_dobra_ate_o_teto() -> None:
-    """D-2911-A-VIGIA-NAO-DESISTE-NEM-MORRE-CALADA: 5, 10, 20, 40 e 60 min, e daí em diante 60."""
-    supervisor = SimpleNamespace(espera_longa_s=sup.ESPERA_LONGA_S,
-                                 teto_da_espera_longa_s=sup.TETO_DA_ESPERA_LONGA_S)
+    """D-2911-A-VIGIA-NAO-DESISTE-NEM-MORRE-CALADA: com teto de 1 h, 5, 10, 20, 40 e 60 min."""
+    supervisor = SimpleNamespace(espera_longa_s=300.0, teto_da_espera_longa_s=3600.0)
     degraus = [sup.Supervisor._o_degrau(supervisor, n) for n in range(7)]  # type: ignore[arg-type]
     assert [d / 60 for d in degraus] == [5, 10, 20, 40, 60, 60, 60]
+
+
+def test_de_fabrica_toda_espera_longa_e_a_que_a_dica_da_chave_promete() -> None:
+    """D-2911-A-VIGIA-NAO-DESISTE-NEM-MORRE-CALADA: a tela diz o que o serviço faz; a dica
+    escolhida diz «5 min», e de fábrica toda tentativa sozinha vem em 5 min, não só a primeira."""
+    supervisor = SimpleNamespace(espera_longa_s=sup.ESPERA_LONGA_S,
+                                 teto_da_espera_longa_s=sup.TETO_DA_ESPERA_LONGA_S)
+    degraus = {sup.Supervisor._o_degrau(supervisor, n) for n in range(7)}  # type: ignore[arg-type]
+    assert degraus == {sup.ESPERA_LONGA_S}
+    assert f"em {sup.ESPERA_LONGA_S / 60:g} min" in exp.DICA_DE_TENTAR
 
 
 def test_a_rajada_seguinte_espera_o_degrau_dobrado(
