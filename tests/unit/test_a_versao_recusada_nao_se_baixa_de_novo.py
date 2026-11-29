@@ -23,7 +23,9 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - a faixa da porta lida depois do ``model_validate`` reprova
   ``test_a_porta_acima_com_campo_novo_recusa_falando_da_porta``;
 - o ``VersaoRecusadaError`` do lançador virado em recusa comum reprova
-  ``test_a_recusa_do_lancador_da_versao_nova_tambem_fica_marcada``.
+  ``test_a_recusa_do_lancador_da_versao_nova_tambem_fica_marcada``;
+- o ``commit_novo`` que ignora o Hefesto da recusa reprova
+  ``test_o_hefesto_novo_volta_a_tentar_a_versao_recusada``.
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ from typing import Any
 
 import pytest
 
+import hefesto_dualsense4unix
 from hefesto_dualsense4unix.mods import instalador
 from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
@@ -127,6 +130,30 @@ def test_um_commit_mais_novo_volta_a_ser_tentado(
     entrada = ler_registro(lar.registro)["exemplo"]
     assert entrada.versao == "0.3.0" and entrada.versao_esperando == ""
     assert entrada.commit_esperando == "" and entrada.motivo_da_espera == ""
+
+
+def test_o_hefesto_novo_volta_a_tentar_a_versao_recusada(
+    lar: Lugares, remoto: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-2911-A-VERSAO-RECUSADA-NAO-SE-BAIXA-DE-NOVO: depois de atualizar o Hefesto, a vigia baixa
+    a versão que o Hefesto de antes recusou, sem o «Atualizar»."""
+    _instalar_ligada(lar, remoto, intervalo_da_atualizacao_s=0.0)
+    ruim = _publicar(remoto, "0.2.0", hefesto="99.0")
+    sup = _supervisor_rapido(lar)
+
+    async def volta() -> bool:
+        return await sup.atualizar_sozinha(ler_registro(lar.registro)["exemplo"])
+
+    assert asyncio.run(volta()) is False
+    entrada = ler_registro(lar.registro)["exemplo"]
+    assert entrada.hefesto_da_recusa == hefesto_dualsense4unix.__version__
+    assert commit_novo(entrada, lugares=lar) is None
+    monkeypatch.setattr(hefesto_dualsense4unix, "__version__", "99.0")
+    assert commit_novo(entrada, lugares=lar) == ruim
+    assert asyncio.run(volta()) is True
+    entrada = ler_registro(lar.registro)["exemplo"]
+    assert (entrada.versao, entrada.commit_esperando, entrada.hefesto_da_recusa) == (
+        "0.2.0", "", "")
 
 
 def test_a_recusa_do_manifesto_volta_no_intervalo_e_a_falta_de_rede_na_espera_curta(
