@@ -947,6 +947,7 @@ class Manifesto(BaseModel):
     tipos: list[Literal["processo", "lancador", "tema", "perfil"]] = Field(min_length=1)
     processo: Processo | None = None
     preparar: list[str] | None = None
+    desfazer: list[str] | None = None
     permissoes: list[str] = Field(default_factory=list)
     opcoes: list[Opcao] = Field(default_factory=list)
     agora: list[
@@ -1010,6 +1011,17 @@ class Manifesto(BaseModel):
             _texto_de_uma_linha(termo)
         return _comando_dentro_da_pasta(valor, "preparar")
 
+    @field_validator("desfazer")
+    @classmethod
+    def _desfazer_dentro_da_pasta(cls, valor: list[str] | None) -> list[str] | None:
+        if valor is None:
+            return None
+        if not valor:
+            raise ValueError("desfazer é uma lista vazia")
+        for termo in valor:
+            _texto_de_uma_linha(termo)
+        return _comando_dentro_da_pasta(valor, "desfazer")
+
     @field_validator("permissoes")  # (noqa-acento)
     @classmethod
     def _permissoes_conhecidas(cls, valor: list[str]) -> list[str]:
@@ -1055,6 +1067,8 @@ class Manifesto(BaseModel):
             raise ValueError("substitui: uma extensão não substitui a si mesma")
         if len(set(self.tipos)) != len(self.tipos):
             raise ValueError("tipo repetido")
+        if self.desfazer is not None and self.preparar is None:
+            raise ValueError("desfazer pede o preparar: ele desfaz o que o preparo fez")
         if ("processo" in self.tipos) != (self.processo is not None):
             raise ValueError("o tipo processo e o bloco processo andam juntos")
         if len(set(self.agora)) != len(self.agora):
