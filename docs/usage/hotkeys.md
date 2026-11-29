@@ -4,10 +4,10 @@ O Hefesto reconhece combinações com o botão PS. As combinações valem com o 
 sem largar o controle.
 
 **O PS e as combinações valem em qualquer um dos quatro controles.** O modo é um
-só para todos: o PS + L3 no controle do jogador 3 troca o modo dos quatro. O cursor do PC continua um só, e o
-mouse e o teclado do controle saem do controle marcado «Navega o PC» na aba
-Navegação, que é o do jogador 1. No Modo Nativo nenhum controle tem atalho:
-sair dele é pela aba Jogar.
+só para todos: o PS + L3 no controle do jogador 3 troca o modo dos quatro. Na
+Navegação, o cursor do PC continua um só: ele e o clique andam pelo controle do
+jogador 1, e as teclas da aba Navegação valem em todos os controles. No Modo Nativo nenhum
+controle tem atalho: sair dele é pela aba Jogar.
 
 ## Os gestos
 
