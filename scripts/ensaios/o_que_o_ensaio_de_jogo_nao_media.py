@@ -54,7 +54,7 @@ FORMATO_DO_EVENTO = "llHHi"
 TAMANHO_DO_EVENTO = struct.calcsize(FORMATO_DO_EVENTO)
 
 _LINHA_DO_DIARIO = re.compile(r"\[\s*[a-z]+\s*\]\s+(?P<evento>[a-z_0-9]+)\s*(?P<resto>.*)$")
-_PAR = re.compile(r"(\w+)=('[^']*'|\"[^\"]*\"|\S+)")
+_PAR = re.compile(r"(\w+)=('[^']*'|\"[^\"]*\"|\[[^\]]*\]|\S+)")
 
 
 @dataclass(frozen=True)
@@ -193,6 +193,9 @@ def contar_a_roupa(
 ) -> dict[str, int] | None:
     """Entre o 1º e o 2º ``launch_arm_roupa`` da ``roupa`` (o 2º incluído), quantos de cada evento.
 
+    A recriação que o diário escreve logo depois do 1º arme é do 1º lançamento e não entra em
+    ``recriacoes`` (`_recriacoes_do_primeiro_lancamento`).
+
     ``None`` sem dois lançamentos da roupa no diário.
     """
     marcos = [
@@ -202,12 +205,13 @@ def contar_a_roupa(
     if len(marcos) < 2:
         return None
     janela = eventos[marcos[0] + 1: marcos[1] + 1]
+    do_primeiro = _recriacoes_do_primeiro_lancamento(janela, eventos[marcos[0]][1])
     contagem = {nome: 0 for nome in (*EVENTOS_DA_ROUPA, *EVENTOS_DE_RECRIACAO)}
     por_pad: dict[str, int] = {}
-    for evento, campos in janela:
+    for i, (evento, campos) in enumerate(janela):
         if evento in contagem:
             contagem[evento] += 1
-        if evento in EVENTOS_DE_RECRIACAO:
+        if evento in EVENTOS_DE_RECRIACAO and i not in do_primeiro:
             pad = _o_pad_recriado(evento, campos)
             por_pad[pad] = por_pad.get(pad, 0) + 1
     maior = max(por_pad.values(), default=0)
@@ -216,6 +220,32 @@ def contar_a_roupa(
     contagem["maior_por_pad"] = maior
     contagem["a_mais"] = max(0, maior - contagem["roupa_do_pad"])
     return contagem
+
+
+def _recriacoes_do_primeiro_lancamento(
+    janela: Sequence[tuple[str, dict[str, str]]], arme: dict[str, str],
+) -> set[int]:
+    """Os índices da janela que são a recriação do próprio 1º lançamento.
+
+    O diário escreve ``launch_arm_roupa`` e, logo depois, a recriação de cada pad que ele
+    vestiu (``vestem``): a recriação do 1º lançamento cai dentro da janela e não é do 2º. Sai a
+    do P1 se ``p1`` veste e uma de secundário por ``p2``..``p4`` que veste, só antes do primeiro
+    ``roupa_do_pad`` da janela (depois dele a recriação já é da troca seguinte).
+    """
+    vestem = re.findall(r"p[1-4]", arme.get("vestem", ""))
+    falta_p1 = "p1" in vestem
+    faltam_secundarios = sum(1 for pad in vestem if pad != "p1")
+    saem: set[int] = set()
+    for i, (evento, _campos) in enumerate(janela):
+        if evento == "roupa_do_pad":
+            break
+        if evento == "gamepad_emulation_started" and falta_p1:
+            falta_p1 = False
+            saem.add(i)
+        elif evento == "coop_player_roupa_trocada" and faltam_secundarios:
+            faltam_secundarios -= 1
+            saem.add(i)
+    return saem
 
 
 def _o_pad_recriado(evento: str, campos: dict[str, str]) -> str:

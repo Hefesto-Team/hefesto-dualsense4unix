@@ -165,7 +165,9 @@ def test_o_diario_se_le_no_formato_do_journal() -> None:
 def test_as_recriacoes_entre_dois_lancamentos_da_mesma_roupa(
     entre: list[str], recriacoes: int, a_mais: int, veredito: str,
 ) -> None:
-    linhas = _diario(RECRIOU_P1, RECRIOU_P1, ARME_0CE6, ARME_EDGE, *entre, ARME_0CE6, RECRIOU_P1)
+    linhas = _diario(
+        RECRIOU_P1, RECRIOU_P1, ARME_0CE6, RECRIOU_P1, ARME_EDGE, *entre, ARME_0CE6, RECRIOU_P1,
+    )
     contagem = E.contar_a_roupa(E.eventos_do_diario(linhas))
     assert contagem is not None
     assert contagem["recriacoes"] == recriacoes
@@ -174,6 +176,29 @@ def test_as_recriacoes_entre_dois_lancamentos_da_mesma_roupa(
     linha = E.linha_da_roupa(contagem)
     assert linha.item == 4
     assert linha.veredito == veredito
+
+
+ARME_0CE6_COOP = "launch_arm_roupa               appid=9901000 roupa=0ce6 vestem=['p1', 'p2']"
+
+
+@pytest.mark.parametrize(
+    ("diario", "recriacoes", "veredito"),
+    [
+        ([ARME_0CE6, RECRIOU_P1, ARME_0CE6, RECRIOU_P1], 0, "ok"),
+        ([ARME_0CE6, RECRIOU_P1, RECRIOU_P1, ARME_0CE6], 1, "reprovou"),
+        ([ARME_0CE6, RECRIOU_P1, ROUPA_EDGE, ARME_EDGE, RECRIOU_P1, ROUPA, ARME_0CE6], 1, "ok"),
+        ([ARME_0CE6, ROUPA, RECRIOU_P1, ARME_0CE6], 1, "ok"),
+        ([ARME_0CE6_COOP, RECRIOU_P1, RECRIOU_P2, ARME_0CE6], 0, "ok"),
+        ([ARME_0CE6_COOP, RECRIOU_P1, RECRIOU_P2, RECRIOU_P2, ARME_0CE6], 1, "reprovou"),
+    ],
+)
+def test_a_recriacao_que_o_diario_escreve_depois_do_primeiro_arme_nao_e_do_segundo(
+    diario: list[str], recriacoes: int, veredito: str,
+) -> None:
+    contagem = E.contar_a_roupa(E.eventos_do_diario(_diario(*diario)))
+    assert contagem is not None
+    assert contagem["recriacoes"] == recriacoes
+    assert E.linha_da_roupa(contagem).veredito == veredito
 
 
 def test_um_lancamento_so_e_sem_medida() -> None:
