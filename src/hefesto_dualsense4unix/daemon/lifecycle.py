@@ -1730,8 +1730,7 @@ class Daemon:
         na_steam: str | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga ou desliga o Modo Big Picture na Steam e guarda a escolha, com o que a Steam
-        navega (``na_steam``; ``None`` o deixa como estava).
+        """Liga ou desliga o Modo Big Picture e guarda, com ``na_steam`` (``None``: como estava).
 
         A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. A lista
         «Modo Big Picture na Steam» da aba Navegação chama aqui

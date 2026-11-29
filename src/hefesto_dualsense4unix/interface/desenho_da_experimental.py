@@ -105,8 +105,7 @@ ROTULO_DA_BARRADA = "Barrada"
 
 
 def dica_da_barrada(total: int, ultima: str, em: float) -> str:
-    """A dica da chave «Barrada»: quantos pedidos a porta recusou no último minuto e a frase
-    da última, com a hora."""
+    """A dica da chave «Barrada»: as recusas do último minuto e a última, com a hora."""
     frase = ultima.strip().rstrip(".")
     hora = time.strftime("%H:%M", time.localtime(em))
     return f"{total} pedidos recusados no último minuto. O último, {hora}: {frase}."

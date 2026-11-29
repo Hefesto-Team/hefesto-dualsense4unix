@@ -1604,8 +1604,7 @@ def _frases_guardadas(manifesto: Any, entrada: Any) -> list[str]:
 
 
 def _a_dica_da_barrada(item: _Instalada) -> str:
-    """A dica da chave «Barrada», ou vazio: a porta recusou pedidos da extensão ligada acima do
-    piso e a última recusa ainda está na janela (a conta é a da porta, lida do estado vivo)."""
+    """A dica da chave «Barrada» da extensão ligada, pela conta da porta no estado; ou vazio."""
     from hefesto_dualsense4unix.mods.porta import recusas_da_linha
 
     recusas = recusas_da_linha(item.recusas, time.time()) if item.entrada.ligada else None

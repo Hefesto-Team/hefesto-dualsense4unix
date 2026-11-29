@@ -85,9 +85,8 @@ class BigPicture:
         return cls(ligado=load_big_picture(), na_steam=load_na_steam())
 
     def definir(self, ligado: bool, na_steam: str | None = None) -> None:
-        """Liga ou desliga e guarda; ``na_steam`` muda o que a Steam navega, e ``None`` o
-        deixa como estava. Sem o Hefesto entregar a tecla (desligado ou «Steam padrão»), solta toda
-        tecla e fecha o teclado."""
+        """Liga ou desliga e guarda; ``na_steam`` ``None`` fica como estava. Sem entregar a tecla,
+        solta toda tecla e fecha o teclado."""
         if na_steam is not None and na_steam not in NA_STEAM_ACEITOS:
             raise ValueError(f"na_steam é um de {', '.join(NA_STEAM_ACEITOS)}")
         self.ligado = bool(ligado)
@@ -118,8 +117,7 @@ class BigPicture:
                 logger.debug("big_picture_teclado_nao_parou", err=str(exc))
 
     def agindo(self, daemon: Any) -> bool:
-        """Ligado, a Steam na frente e o controle é do Hefesto neste modo; no «Steam padrão» a Steam
-        navega como está e o Hefesto não age, em modo nenhum."""
+        """Entrega a tecla, a Steam na frente e o controle é do Hefesto neste modo."""
         if not self.entrega_a_tecla():
             return False
         classe = getattr(getattr(daemon, "store", None), "window_detect_current_class", None)

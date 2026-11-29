@@ -1663,8 +1663,7 @@ class Supervisor:
         self._gravar_estado()
 
     def _linha_do_estado(self, mod_id: str, estado: EstadoDaModificacao) -> dict[str, Any]:
-        """A linha da extensão no arquivo: o estado do processo e, com recusa na janela da
-        porta, a conta (a mesma que o doctor lê)."""
+        """A linha da extensão no arquivo: o estado do processo e a conta das recusas da porta."""
         linha: dict[str, Any] = asdict(estado)
         recusas = self.porta.recusas_de(mod_id)
         if recusas is not None:
@@ -1676,8 +1675,7 @@ class Supervisor:
         return linha
 
     def _avisar_a_recusa(self, mod_id: str) -> None:
-        """A porta recusou um pedido: a conta vai ao arquivo, no máximo a cada
-        :data:`PISO_DA_GRAVACAO_DAS_RECUSAS_S`; a última recusa nunca fica sem gravar."""
+        """A conta vai ao arquivo a cada :data:`PISO_DA_GRAVACAO_DAS_RECUSAS_S`; a última grava."""
         if mod_id not in self._estados:
             return
         espera = self._gravou_as_recusas_em + PISO_DA_GRAVACAO_DAS_RECUSAS_S - time.monotonic()
