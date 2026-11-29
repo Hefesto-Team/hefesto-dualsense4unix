@@ -384,6 +384,44 @@ _gravar_os_orfaos_de_antes() {
         || _recusar "não registrei o que o apt já tiraria antes da subida"
 }
 
+_padrao_do_carregador() {
+    LC_ALL=C bootctl status 2>/dev/null | awk '
+        /^Default Boot Loader Entry:/ { dentro = 1; next }
+        dentro && /^[^[:space:]]/ { exit }
+        dentro && $1 == "id:" { print $2; exit }'
+}
+
+_registro_do_padrao() { printf '%s/padrao-do-carregador\n' "${ESTADO}"; }
+_marca_do_padrao() { printf '%s/kernel-padrao-trocado\n' "${LEGIVEL}"; }
+
+_devolver_o_padrao() {
+    local registro id trocado atual
+    [[ -n "${ESTADO}" ]] && registro="$(_registro_do_padrao)" && [[ -e "${registro}" ]] || return 0
+    _e_so_do_dono "${registro}" || { _erro "o registro do padrão do carregador não é só do root: nada muda"; return 1; }
+    id="$(sed -n 1p "${registro}")"
+    trocado="$(sed -n 2p "${registro}")"
+    if ! [[ "${id}" =~ ^[A-Za-z0-9._+@-]+$ && "${trocado}" =~ ^[A-Za-z0-9._+@-]+$ ]]; then
+        _erro "o registro do padrão do carregador está estragado"
+        rm -f "${registro}"
+        return 1
+    fi
+    command -v bootctl >/dev/null 2>&1 || { _erro "bootctl ausente: o padrão de antes (${id}) volta pelo menu do carregador"; return 1; }
+    atual="$(_padrao_do_carregador)"
+    if [[ "${atual}" != "${trocado}" ]]; then
+        printf 'o padrão do carregador mudou por outra mão: fica como está\n'
+        rm -f "${registro}"
+        [[ -z "${LEGIVEL}" ]] || rm -f "$(_marca_do_padrao)"
+        return 0
+    fi
+    [[ -e "${ENTRADAS}/${id}" ]] || { _erro "a entrada ${id} do carregador não existe mais: o kernel novo volta pelo menu do carregador"; return 1; }
+    bootctl set-default "${id}" || return 1
+    rm -f "${registro}"
+    [[ -z "${LEGIVEL}" ]] || rm -f "$(_marca_do_padrao)"
+    printf 'o padrão do carregador voltou a %s\n' "${id}"
+}
+
+verbo_kernel_padrao() { _exige_raiz kernel-padrao; _devolver_o_padrao; }
+
 verbo_apt_instalar() {
     _exige_raiz apt-instalar
     local grupo="${1:-}" antes depois rodando
@@ -396,6 +434,9 @@ verbo_apt_instalar() {
     rodando="$(uname -r)"
     _apt_do_grupo kernel || return 1
     depois="$(_kernels_instalados)"
+    if [[ "${depois}" != "${antes}" ]]; then
+        _devolver_o_padrao || printf 'o padrão do carregador não voltou: o kernel novo só vale por ele\n'
+    fi
     if [[ "${depois}" != "${antes}" && "${rodando}" =~ ^[A-Za-z0-9._+-]+$ ]]; then
         printf '%s\n' "${rodando}" > "${ESTADO}/kernel-anterior"
         chmod 600 "${ESTADO}/kernel-anterior"
@@ -802,7 +843,7 @@ _entrada_do_kernel() {
 verbo_kernel_anterior() {
     _exige_raiz kernel-anterior
     _pasta_do_estado
-    local registro="${ESTADO}/kernel-anterior" ver entrada
+    local registro="${ESTADO}/kernel-anterior" ver entrada corrente guardado original
     _e_so_do_dono "${registro}" || _recusar "nenhuma subida de kernel deste ajudante a desfazer"
     ver="$(head -n 1 "${registro}")"
     [[ "${ver}" =~ ^[A-Za-z0-9._+-]+$ ]] || _recusar "o registro do kernel anterior está estragado"
@@ -811,8 +852,28 @@ verbo_kernel_anterior() {
         || _recusar "a entrada «oldkern» do carregador não é o kernel ${ver}: nada muda"
     [[ -n "${entrada}" ]] || _recusar "sem a entrada do kernel ${ver} no carregador"
     command -v bootctl >/dev/null 2>&1 || _recusar "bootctl ausente"
+    corrente="$(_padrao_do_carregador)"
+    [[ "${corrente}" =~ ^[A-Za-z0-9._+@-]+$ ]] \
+        || _recusar "não li o padrão atual do carregador: a volta é pelo menu do carregador"
+    guardado="$(_registro_do_padrao)"
+    original="${corrente}"
+    if [[ -e "${guardado}" && "$(sed -n 2p "${guardado}")" == "${corrente}" ]]; then
+        original="$(sed -n 1p "${guardado}")"
+    fi
+    if [[ "${original}" != "${entrada}" ]]; then
+        printf '%s\n%s\n' "${original}" "${entrada}" > "${guardado}.novo" \
+            && mv -f "${guardado}.novo" "${guardado}" || _recusar "não guardei o padrão do carregador"
+    else
+        rm -f "${guardado}"
+    fi
     bootctl set-default "${entrada}" || exit 1
     rm -f "${registro}"
+    if [[ -n "${LEGIVEL}" ]]; then
+        install -d -m 755 "${LEGIVEL}" \
+            && printf '%s\n%s\n' "${ver}" "${entrada}" > "$(_marca_do_padrao).novo" \
+            && chmod 644 "$(_marca_do_padrao).novo" && mv -f "$(_marca_do_padrao).novo" "$(_marca_do_padrao)" \
+            || _erro "não escrevi a marca do padrão trocado"
+    fi
     printf 'o próximo início usa %s (%s)\n' "${entrada}" "${ver}"
 }
 
@@ -1119,11 +1180,12 @@ case "${1:-}" in
     mangohud-voltar) [[ $# -eq 1 ]] || _recusar "mangohud-voltar não leva argumento"; verbo_mangohud_voltar ;;
     kernel-metas) [[ $# -eq 1 ]] || _recusar "kernel-metas não leva argumento"; verbo_kernel_metas ;;
     kernel-anterior) [[ $# -eq 1 ]] || _recusar "kernel-anterior não leva argumento"; verbo_kernel_anterior ;;
+    kernel-padrao) [[ $# -eq 1 ]] || _recusar "kernel-padrao não leva argumento"; verbo_kernel_padrao ;;
     backport-construir) [[ $# -eq 2 ]] || _recusar "backport-construir <peça>"; verbo_backport_construir "$2" ;;
     backport-instalar) [[ $# -eq 2 ]] || _recusar "backport-instalar <peça>"; verbo_backport_instalar "$2" ;;
     backport-reinstalavel) [[ $# -eq 2 ]] || _recusar "backport-reinstalavel <peça>"; verbo_backport_reinstalavel "$2" ;;
     backport-reinstalar) [[ $# -eq 2 ]] || _recusar "backport-reinstalar <peça>"; verbo_backport_reinstalar "$2" ;;
     backport-voltar) [[ $# -eq 2 ]] || _recusar "backport-voltar <peça>"; verbo_backport_voltar "$2" ;;
     regra-sudo) verbo_regra_sudo "${2:-}" ;;
-    *) _recusar "verbo desconhecido: '${1:-}' (apt-lista | apt-baixar|apt-instalar <grupo> | apt-baixar-de-novo|apt-reinstalar <grupo> | apt-consertar | apt-limpar | dkms-refazer | dkms-reinstalar | mangohud-instalar | mangohud-reinstalavel | mangohud-reinstalar | mangohud-voltar | kernel-metas | kernel-anterior | backport-construir|backport-instalar|backport-reinstalavel|backport-reinstalar|backport-voltar <peça> | regra-sudo <usuária>)" ;;
+    *) _recusar "verbo desconhecido: '${1:-}' (apt-lista | apt-baixar|apt-instalar <grupo> | apt-baixar-de-novo|apt-reinstalar <grupo> | apt-consertar | apt-limpar | dkms-refazer | dkms-reinstalar | mangohud-instalar | mangohud-reinstalavel | mangohud-reinstalar | mangohud-voltar | kernel-metas | kernel-anterior | kernel-padrao | backport-construir|backport-instalar|backport-reinstalavel|backport-reinstalar|backport-voltar <peça> | regra-sudo <usuária>)" ;;
 esac
