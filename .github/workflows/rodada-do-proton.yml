@@ -2,7 +2,8 @@ name: Rodada do Proton
 
 # A-RODADA-DO-PROTON-RODA-FORA-DA-MAQUINA-DE-QUEM-JOGA-01. Só à mão. O passo 0 (medir) diz o que o runner
 # sustenta: o banco de prova (rádio e cabo), /dev/kvm, uhid, uinput, o servidor de som, o Steam Linux Runtime
-# 4.0 (appid 4183110) pelo steamcmd anônimo e pela imagem pública, e o sha256 do sonda.exe compilado aqui.
+# 4.0 (o pressure-vessel com o steamrt4, da imagem pública do repo.steampowered.com, sem Steam e sem login) e o
+# sha256 do sonda.exe compilado aqui. O steamcmd anônimo não baixa o appid 4183110 («Missing configuration»).
 # A rodada roda a matriz com o GE candidato; perna que o runner não sustenta sai «não medida».
 on:
   workflow_dispatch:
@@ -27,7 +28,7 @@ jobs:
     timeout-minutes: 120
     env:
       MEDIDA: ${{ github.workspace }}/medida
-      SLR_APPID: "4183110"
+      SLR_IMAGEM: https://repo.steampowered.com/steamrt4/images/latest-container-runtime-depot
     steps:
       - uses: actions/checkout@v7
       - name: Prazo do apt (três tentativas, 30 s por conexão)
@@ -60,31 +61,29 @@ jobs:
           echo "sonda_sha256=$(sha256sum sonda.exe | cut -d' ' -f1)" | tee -a "$MEDIDA/runner.txt"
           echo "sonda_sha256_do_pino=$(sed -n 's/^sha256=//p' pino.txt)" | tee -a "$MEDIDA/runner.txt"
           cp sonda.exe "$MEDIDA/"
-      - name: O Steam Linux Runtime 4.0 pelo steamcmd anônimo
-        continue-on-error: true
-        timeout-minutes: 30
-        run: |
-          sudo dpkg --add-architecture i386
-          sudo apt-get update
-          sudo apt-get install -y lib32gcc-s1
-          mkdir -p steamcmd slr
-          curl -fsSL --retry 3 -o steamcmd.tgz https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz
-          tar -xzf steamcmd.tgz -C steamcmd
-          rc=0
-          ./steamcmd/steamcmd.sh +@sSteamCmdForcePlatformType linux +force_install_dir "$PWD/slr" \
-            +login anonymous +app_update "$SLR_APPID" validate +quit > "$MEDIDA/steamcmd.log" 2>&1 || rc=$?
-          echo "slr_steamcmd_rc=$rc" | tee -a "$MEDIDA/runner.txt"
-          acf="slr/steamapps/appmanifest_${SLR_APPID}.acf"
-          buildid="$(sed -n 's/.*"buildid"[[:space:]]*"\([0-9]*\)".*/\1/p' "$acf" 2>/dev/null | head -n 1)"
-          echo "slr_buildid=${buildid}" | tee -a "$MEDIDA/runner.txt"
-          echo "slr_entrada=$([ -x slr/_v2-entry-point ] && echo sim || echo não)" | tee -a "$MEDIDA/runner.txt"
-      - name: O Steam Linux Runtime 4.0 pela imagem pública
-        continue-on-error: true
+      - name: O Steam Linux Runtime 4.0, da imagem pública
+        continue-on-error: ${{ inputs.passo == 'medir' }}
         timeout-minutes: 20
         run: |
-          rc=0
-          docker pull registry.gitlab.steamos.cloud/steamrt/steamrt4/sdk:latest > "$MEDIDA/imagem.log" 2>&1 || rc=$?
-          echo "slr_imagem_rc=$rc" | tee -a "$MEDIDA/runner.txt"
+          set -euo pipefail
+          mkdir -p slr "$MEDIDA"
+          curl -fsSL --retry 3 -o slr.tar.xz "${SLR_IMAGEM}/SteamLinuxRuntime_4.tar.xz"
+          curl -fsSL --retry 3 -o slr.sha256sums "${SLR_IMAGEM}/SHA256SUMS"
+          digest="$(sha256sum slr.tar.xz | cut -d' ' -f1)"
+          grep -qxF "${digest} *SteamLinuxRuntime_4.tar.xz" slr.sha256sums
+          tar -xJf slr.tar.xz -C slr --strip-components=1
+          echo "slr_imagem=${SLR_IMAGEM}" | tee -a "$MEDIDA/runner.txt"
+          echo "slr_digest=${digest}" | tee -a "$MEDIDA/runner.txt"
+          echo "slr_entrada=$([ -x slr/_v2-entry-point ] && echo sim || echo não)" | tee -a "$MEDIDA/runner.txt"
+          buildid="$(slr/_v2-entry-point --verb=waitforexitandrun -- \
+            sh -c '. /usr/lib/os-release; printf %s "$BUILD_ID"' 2> "$MEDIDA/slr.log" || true)"
+          fonte="/usr/lib/os-release"
+          if [ -z "$buildid" ]; then
+            buildid="$(awk '$1 == "depot" { print $2 }' slr/VERSIONS.txt)"
+            fonte="slr/VERSIONS.txt"
+          fi
+          echo "slr_buildid=${buildid}" | tee -a "$MEDIDA/runner.txt"
+          echo "slr_buildid_fonte=${fonte}" | tee -a "$MEDIDA/runner.txt"
       - name: O GE candidato, conferido pelo sha512 do release
         if: inputs.passo == 'rodada'
         timeout-minutes: 15
@@ -107,13 +106,15 @@ jobs:
           .venv-rodada/bin/pip install -e .
           mkdir -p rodada
           pasta="$(find ge -maxdepth 1 -mindepth 1 -type d -name 'GE-Proton*' | head -n 1)"
-          runtime=()
-          [ -x slr/_v2-entry-point ] && runtime=(--runtime slr)
+          [ -x slr/_v2-entry-point ] || { echo "::error::sem o runtime da imagem pública (slr/_v2-entry-point): a rodada não mede o Proton fora do container em que a Steam o roda"; exit 1; }
           rc=0
           .venv-rodada/bin/python scripts/ensaios/a_rodada_do_proton_candidato.py "$pasta" \
             --sonda "$MEDIDA/sonda.exe" --compilar \
             --tarball-sha256 "$(sed -n 's/^ge_sha256=//p' "$MEDIDA/runner.txt")" \
-            "${runtime[@]}" --medida "$MEDIDA/banco/sonda.txt" \
+            --runtime slr \
+            --runtime-buildid "$(sed -n 's/^slr_buildid=//p' "$MEDIDA/runner.txt")" \
+            --runtime-digest "$(sed -n 's/^slr_digest=//p' "$MEDIDA/runner.txt")" \
+            --medida "$MEDIDA/banco/sonda.txt" \
             --saida rodada/linha.csv --relato rodada/relato.json || rc=$?
           echo "rodada_rc=$rc" | tee -a "$MEDIDA/runner.txt"
       - name: O resumo

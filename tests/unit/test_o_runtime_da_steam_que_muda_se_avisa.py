@@ -94,3 +94,55 @@ def test_sem_steam_e_informacao(tmp_path: Path) -> None:
 def test_o_recibo_vem_do_dono() -> None:
     linhas = cf._o_recibo_do_proton()
     assert linhas and all("runtime" in linha for linha in linhas)
+
+
+VERSAO = "4.0.20261021.265997"
+
+
+def _com_a_versao_instalada(home: Path, raiz: str, versao: str) -> None:
+    steam = home / raiz
+    acf = steam / "steamapps" / f"appmanifest_{APPID}.acf"
+    acf.write_text(
+        f'"AppState"\n{{\n\t"appid"\t\t"{APPID}"\n\t"installdir"\t\t"SteamLinuxRuntime_4"\n'
+        '\t"buildid"\t\t"26116036"\n}\n',
+        encoding="utf-8",
+    )
+    pasta = steam / "steamapps" / "common" / "SteamLinuxRuntime_4"
+    pasta.mkdir(parents=True)
+    (pasta / "VERSIONS.txt").write_text(
+        f"#Name\tVersion\ndepot\t{versao}\t\t\t# Overall version number\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize("raiz", RAIZES)
+def test_a_versao_da_imagem_no_recibo_cala_quando_o_runtime_instalado_e_a_mesma(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raiz: str
+) -> None:
+    """D-2911-O-RUNTIME-DA-RODADA-VEM-DA-IMAGEM-PUBLICA: a rodada grava o BUILD_ID da imagem
+    pública, que não é o número de depot do `appmanifest` da Steam."""
+    _recibo(monkeypatch, VERSAO)
+    amb = _casa(tmp_path, raiz, buildid="26116036")
+    _com_a_versao_instalada(tmp_path, raiz, VERSAO)
+    assert _linha(amb)[0] == "[ OK ]"
+
+
+@pytest.mark.parametrize("raiz", RAIZES)
+def test_a_versao_da_imagem_diferente_da_instalada_avisa_com_as_duas(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raiz: str
+) -> None:
+    _recibo(monkeypatch, VERSAO)
+    amb = _casa(tmp_path, raiz, buildid="26116036")
+    _com_a_versao_instalada(tmp_path, raiz, "4.0.20261110.268882")
+    tag, mensagem = _linha(amb)
+    assert tag == "[WARN]", mensagem
+    assert VERSAO in mensagem and "4.0.20261110.268882" in mensagem
+
+
+def test_o_recibo_com_buildid_de_steam_continua_a_valer_com_o_versions_instalado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _recibo(monkeypatch, "26116036")
+    amb = _casa(tmp_path, RAIZES[0], buildid="26116036")
+    _com_a_versao_instalada(tmp_path, RAIZES[0], VERSAO)
+    assert _linha(amb)[0] == "[ OK ]"
