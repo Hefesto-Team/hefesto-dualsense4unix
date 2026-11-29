@@ -456,3 +456,146 @@ class TestQuemGravaOCruAcendeALuz:
         uniq = MESA[0]
         nos = qo._os_nos_que_carregam_a_voz(_cru(uniq), [_cru(uniq)], uniq, [uniq], None)
         assert nos == [_cru(uniq)]
+
+
+WEBCAM = "alsa_input.usb-Logitech_Webcam-02.analog-stereo"
+
+
+class _Servidor:
+    """O servidor de som de mentira: a fonte padrão, a escolha gravada e a lista de fontes."""
+
+    def __init__(self, ativa: str, gravada: str | None, fontes: list[str]) -> None:
+        self.ativa = ativa
+        self.gravada = gravada
+        self.fontes = fontes
+        self.escritas: list[str] = []
+
+    def rodar(self, argv: list[str]) -> tuple[int, str]:
+        if argv[1:] == ["get-default-source"]:
+            return 0, self.ativa
+        if argv[1:] == ["list", "sources"] or argv[1:] == ["list", "sources", "short"]:
+            return 0, "".join(f"{i}\t{n}\tPipeWire\ts16le 1ch 48000Hz\tIDLE\n"
+                              for i, n in enumerate(self.fontes))
+        if argv[1] == "set-default-source":
+            self.ativa = self.gravada = argv[2]
+            self.escritas.append(argv[2])
+            return 0, ""
+        return 127, ""
+
+
+@pytest.fixture
+def servidor(monkeypatch: pytest.MonkeyPatch):
+    from hefesto_dualsense4unix.core import system_check
+    from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+
+    def montar(ativa: str, gravada: str | None, fontes: list[str]) -> _Servidor:
+        falso = _Servidor(ativa, gravada, fontes)
+        monkeypatch.setattr(el, "_rodar", falso.rodar)
+        monkeypatch.setattr(system_check, "fonte_configurada_do_wireplumber",
+                            lambda: falso.gravada)
+        return falso
+
+    return montar
+
+
+def _nas_fontes(*uniqs: str, com_voz: bool = True) -> list[str]:
+    return [n for u in uniqs for n in ((_cru(u), _voz(u)) if com_voz else (_cru(u),))]
+
+
+class TestOPadraoGravadoNoCruPassaAVoz:
+    """O-MICROFONE-FILTRADO-SAI-ONDE-A-ROTA-MANDA-01, anexo de 19/11/2026.
+
+    MORDIDAS: sem a passagem o padrão fica no cru; sem a conferência «é o cru DESTE controle» o
+    padrão de outra fonte é tocado; sem esperar a voz entrar na lista o `pactl` recusa o nome.
+    """
+
+    @pytest.mark.parametrize("quem", range(4))
+    def test_padrao_no_cru_do_controle_passa_a_voz_dele(
+            self, filtros: list[_Processo], servidor, quem: int) -> None:
+        uniq = MESA[quem]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [uniq]
+        assert sv.escritas == [_voz(uniq)] and sv.ativa == _voz(uniq)
+
+    def test_so_a_escolha_gravada_no_cru_tambem_passa(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(WEBCAM, _cru(uniq), _nas_fontes(uniq))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [uniq]
+        assert sv.escritas == [_voz(uniq)]
+
+    def test_padrao_de_outra_fonte_nao_se_toca(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(WEBCAM, WEBCAM, [*_nas_fontes(uniq), WEBCAM])
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == [] and sv.ativa == WEBCAM
+
+    def test_padrao_no_cru_de_outro_controle_nao_vai_para_a_voz_deste(
+            self, filtros: list[_Processo], servidor) -> None:
+        _abrir(MESA[0])
+        sv = servidor(_cru(MESA[1]), _cru(MESA[1]), _nas_fontes(MESA[0], MESA[1]))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == []
+
+    def test_a_mesa_dos_quatro_mexe_so_no_dono_do_padrao(
+            self, filtros: list[_Processo], servidor) -> None:
+        for uniq in MESA:
+            _abrir(uniq, f"Microfone do Controle {MESA.index(uniq) + 1}")
+        sv = servidor(_cru(MESA[2]), _cru(MESA[2]), _nas_fontes(*MESA))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [MESA[2]]
+        assert sv.escritas == [_voz(MESA[2])]
+
+    def test_a_voz_que_ainda_nao_chegou_a_lista_espera(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq, com_voz=False))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [] and sv.escritas == []
+        sv.fontes = _nas_fontes(uniq)
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [uniq]
+
+    def test_a_segunda_volta_nao_escreve_de_novo(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[1]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        canal_do_microfone.acertar_o_padrao_da_voz()
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == []
+        assert sv.escritas == [_voz(uniq)]
+
+    def test_o_filtro_que_cai_devolve_o_padrao_ao_cru(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[3]
+        _abrir(uniq)
+        sv = servidor(_cru(uniq), _cru(uniq), _nas_fontes(uniq))
+        canal_do_microfone.acertar_o_padrao_da_voz()
+        assert sv.ativa == _voz(uniq)
+        filtros[0].codigo = 1
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [uniq]
+        assert sv.ativa == _cru(uniq) and sv.escritas == [_voz(uniq), _cru(uniq)]
+
+    def test_filtro_que_cai_com_o_padrao_em_outra_fonte_nao_toca_em_nada(
+            self, filtros: list[_Processo], servidor) -> None:
+        uniq = MESA[0]
+        _abrir(uniq)
+        sv = servidor(WEBCAM, WEBCAM, [*_nas_fontes(uniq, com_voz=False), WEBCAM])
+        filtros[0].codigo = 1
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [] and sv.escritas == []
+
+    def test_sem_canal_de_pe_nao_se_pergunta_nada(self, filtros: list[_Processo], servidor) -> None:
+        sv = servidor(_cru(MESA[0]), _cru(MESA[0]), _nas_fontes(MESA[0]))
+        assert canal_do_microfone.acertar_o_padrao_da_voz() == [] and sv.escritas == []
+
+    def test_a_volta_do_servico_chama_o_acerto(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from hefesto_dualsense4unix.daemon.subsystems.bt_mic import BtMicSubsystem
+
+        chamadas: list[str] = []
+        monkeypatch.setattr(canal_do_microfone, "reerguer_o_que_sumiu", lambda: [])
+        monkeypatch.setattr(canal_do_microfone, "acertar_o_padrao_da_voz",
+                            lambda: chamadas.append("acertou") or [])
+        BtMicSubsystem.__new__(BtMicSubsystem)._reerguer_os_canais()
+        assert chamadas == ["acertou"]
