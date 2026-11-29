@@ -305,3 +305,41 @@ class TestAPodaFiltraPelasLapidesEDaPrazoAoMelhor:
         assert proc.returncode == 0, proc.stderr
         assert rico.exists()
         assert "preservado" in proc.stdout
+
+
+class TestOutroAdaptadorEORestoreMaisRecente:
+    def test_esquecer_num_adaptador_nao_tira_o_par_do_outro(self, tmp_path: Path) -> None:
+        outro = "AA:BB:CC:00:00:11"
+        lib, acervo = tmp_path / "lib", tmp_path / "acervo"
+        _poe(lib, FONE)
+        snap = _snapshot(acervo, _nome(AGORA - 60), (FONE,))
+        (snap / outro / FONE).mkdir(parents=True)
+        (snap / outro / FONE / "info").write_text(_info("K2"), encoding="utf-8")
+        (snap / outro / "cache").mkdir()
+        (snap / outro / "cache" / FONE).write_text("[ServiceRecords]\n0x1=2\n", encoding="utf-8")
+
+        proc = _esquecer(lib, acervo, acervo / ".lapides")
+
+        assert proc.returncode == 0, proc.stderr
+        assert not (snap / ADAPTADOR / FONE).exists()
+        assert (snap / outro / FONE / "info").is_file(), "apagou o par do outro adaptador"
+        assert (snap / outro / "cache" / FONE).is_file()
+
+    def test_o_latest_parte_do_snapshot_sadio_e_nao_do_da_queda(self, tmp_path: Path) -> None:
+        acervo, destino = tmp_path / "acervo", tmp_path / "bt"
+        _snapshot(acervo, _nome(AGORA - 600, "a"), (FONE, CONTROLE))
+        _snapshot(acervo, _nome(AGORA - 2, "b") + "-queda", (CONTROLE,))
+
+        proc = _restore(acervo, destino, "--latest")
+
+        assert proc.returncode == 0, proc.stderr
+        assert _bonds(destino) == {FONE, CONTROLE}, "o restore manual partiu do retrato do estrago"
+
+    def test_so_com_o_snapshot_da_queda_o_latest_usa_ele(self, tmp_path: Path) -> None:
+        acervo, destino = tmp_path / "acervo", tmp_path / "bt"
+        _snapshot(acervo, _nome(AGORA - 2, "b") + "-queda", (CONTROLE,))
+
+        proc = _restore(acervo, destino, "--latest")
+
+        assert proc.returncode == 0, proc.stderr
+        assert _bonds(destino) == {CONTROLE}
