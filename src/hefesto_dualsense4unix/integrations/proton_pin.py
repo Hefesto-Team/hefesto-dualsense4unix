@@ -96,7 +96,10 @@ except ImportError:  # pragma: no cover
     )
 
 if TYPE_CHECKING:
-    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import FixadoNoLancador
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+        FixadoNoLancador,
+        FixadorPorProcesso,
+    )
 
 MANIFEST_BASENAME = ".hefesto-proton-pin.json"
 
@@ -2054,6 +2057,31 @@ def _tarball_do_conf(conf: dict[str, str], cache: Path) -> Path | None:
     return tarball if tarball.is_file() else None
 
 
+def _fixar_a_extensao(
+    fixador: FixadorPorProcesso, pino: str, conf: dict[str, str], compat: Path, cache: Path,
+    lar: Path, bwrap: str | bool | None,
+) -> FixadoNoLancador:
+    """Roda o fixador de UMA extensão com o pino que vale (o ponto único das duas voltas)."""
+    from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+
+    return censo.fixar_por_processo(
+        fixador, nome=pino,
+        pino_dir=(compat / pino if pinned_proton_installed(pino, compat)
+                  and not caixa_da_steam.mora_na_caixa(compat) else None),
+        tarball=_tarball_do_conf(conf, cache), lar=lar, bwrap=bwrap)
+
+
+def fixar_a_extensao_que_ligou(mod_id: str, *, lugares: object = None) -> FixadoNoLancador:
+    """Fixa o Proton na extensão de lançador que acabou de ligar, se traz ``fixador``.
+
+    Chamada pelos dois chamadores do ``ligar`` (a linha de comando e o gesto da aba Lançadores),
+    depois do ``ligar`` bem-sucedido; nunca por dentro de ``mods.instalador.ligar``, que não
+    conhece a Steam. A Steam aberta não bloqueia: o fixador escreve no arquivo da extensão, não no
+    ``config.vdf``. A falha do fixador não desfaz o «ligar»: a aba mostra o porquê. Nunca levanta.
+    """
+    return apontar_os_lancadores_para_o_pino(so=mod_id, lugares=lugares)
+
+
 def apontar_os_lancadores_para_o_pino(
     home: Path | None = None,
     *,
@@ -2062,15 +2090,16 @@ def apontar_os_lancadores_para_o_pino(
     cache_dir: Path | None = None,
     escrever: bool = True,
     bwrap: str | bool | None = True,
+    so: str | None = None,
+    lugares: object = None,
 ) -> FixadoNoLancador:
     """Fixa no Proton que vale todo jogo de todo lançador que não é a Steam (30/10/2026).
 
     D-3010-O-PIN-DO-PROTON-VALE-PARA-TODO-JOGO. A Steam é do :func:`lock_proton_for_all_games`;
-    aqui entram cada casa do Heroic (:func:`censo_dos_lancadores.fixar_o_heroic`), cada casa do
-    Bottles (:func:`censo_dos_lancadores.fixar_o_bottles`, o pino na ``runners/`` da casa) e cada
-    extensão de lançador ligada, pelo ``fixador`` do manifesto. O atalho do umu avulso e o que não
-    se fixa vão a ``fora``, com o porquê, para a aba Lançadores dizer. ``escrever=False`` só mede
-    (é o que a aba lê). Nunca levanta.
+    aqui entram cada casa do Heroic, cada casa do Bottles e cada extensão de lançador ligada, pelo
+    ``fixador`` do manifesto. O umu avulso e o que não se fixa vão a ``fora``, com o porquê.
+    ``escrever=False`` só mede. ``so=<id>`` restringe ao fixador da extensão desse id
+    (:func:`fixar_a_extensao_que_ligou`); ``lugares`` é o ``Lugares`` a ler. Nunca levanta.
     """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 
@@ -2084,6 +2113,17 @@ def apontar_os_lancadores_para_o_pino(
         return censo.FixadoNoLancador()
     total = 0
     fora: list[censo.ForaDoPino] = []
+    if so is not None:
+        extensoes = censo.lancadores_das_extensoes() if lugares is None else (
+            censo.lancadores_das_extensoes(lugares))
+        for ext in extensoes:
+            bloco = ext.bloco
+            if bloco.chave != so or bloco.fixador is None or not escrever:
+                continue
+            feito = _fixar_a_extensao(bloco.fixador, pino, conf, compat, cache, lar, bwrap)
+            total += feito.reescritas
+            fora.extend(feito.fora)
+        return censo.FixadoNoLancador(total, tuple(fora))
     pastas, ilegiveis = censo.casas_do_heroic(home)
     fora.extend(ilegiveis)
     for pasta in pastas:
@@ -2115,11 +2155,7 @@ def apontar_os_lancadores_para_o_pino(
         bloco = ext.bloco
         if bloco.fixador is not None and escrever:
             cuidadas.add(bloco.chave)
-            feito = censo.fixar_por_processo(
-                bloco.fixador, nome=pino,
-                pino_dir=(compat / pino if pinned_proton_installed(pino, compat)
-                          and not caixa_da_steam.mora_na_caixa(compat) else None),
-                tarball=_tarball_do_conf(conf, cache), lar=lar, bwrap=bwrap)
+            feito = _fixar_a_extensao(bloco.fixador, pino, conf, compat, cache, lar, bwrap)
             total += feito.reescritas
             fora.extend(feito.fora)
             continue

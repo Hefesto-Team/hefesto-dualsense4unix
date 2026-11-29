@@ -221,6 +221,16 @@ def cmd_permissoes(mod_id: str = typer.Argument(..., help="O id da modificação
     _dizer_a_rede(manifesto)
 
 
+def _fixar_o_proton_da_extensao(manifesto: Any) -> None:
+    """Depois do «ligar», a extensão de lançador com ``fixador`` já fica no Proton que vale."""
+    lancador = getattr(manifesto, "lancador", None)
+    if not isinstance(lancador, dict) or not lancador.get("fixador"):
+        return
+    from hefesto_dualsense4unix.integrations.proton_pin import fixar_a_extensao_que_ligou
+
+    fixar_a_extensao_que_ligou(manifesto.id)
+
+
 @app.command("ligar")
 def cmd_ligar(
     mod_id: str = typer.Argument(..., help="O id da modificação."),
@@ -264,6 +274,7 @@ def cmd_ligar(
         ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=aviso)
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
+    _fixar_o_proton_da_extensao(manifesto)
     if manifesto.processo is not None:
         console.print(f"«{manifesto.nome}» ligada; o serviço abre em um segundo.")
     elif manifesto.lancador is not None:
