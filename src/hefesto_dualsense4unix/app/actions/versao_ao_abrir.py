@@ -403,9 +403,17 @@ def _a_publicada_se_aceita(raiz: Path, nome: str, commit: str) -> bool:
                 and _tag_assinada_pela_lista(raiz, nome, commit, lista))
 
 
+def _a_tag_da_casa(raiz: Path, nome: str, commit: str) -> bool:
+    """A tag assinada por uma chave da lista do commit apontado, sem conferir faixa: só essa tag
+    diz que o ``HEAD`` já tem a versão publicada ou que a publicada divergiu dele."""
+    lista = _a_lista(raiz, commit)
+    return bool(lista and _tag_assinada_pela_lista(raiz, nome, commit, lista))
+
+
 def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> str | None:
     """A tag assinada mais nova que o ``HEAD`` alcança por avanço. O ``HEAD`` que já a tem ou a
-    passou fica como está; a tag sem a assinatura da casa não esconde a assinada mais velha; a
+    passou fica como está; a tag sem a assinatura da casa não esconde a assinada mais velha, nem
+    a que o ``HEAD`` já tem (as antigas, de número maior, sem assinatura) esconde a nova; a
     versão que quem usa mandou segurar não volta até sair outra."""
     origem = f"{remoto} (versões publicadas)"
     espelho = f"+refs/tags/v*:{REFS_DAS_PUBLICADAS}/v*"
@@ -427,6 +435,8 @@ def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> st
         if commit is None:
             continue
         if commit == topo or _e_avanco(raiz, commit, topo):
+            if not _a_tag_da_casa(raiz, nome, commit):
+                continue
             if recusada:
                 break
             _esquecer_a_recusa()
@@ -435,7 +445,8 @@ def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> st
                                tag=nome)
             return None
         if not _e_avanco(raiz, topo, commit):
-            divergiu = divergiu or commit
+            if not divergiu and _a_tag_da_casa(raiz, nome, commit):
+                divergiu = commit
             continue
         if segurada and segurada in (nome.removeprefix("v"), a_versao_de(raiz, commit, instalada)):
             _dizer(f"{nome} está segurada: fica como está")
@@ -453,6 +464,11 @@ def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> st
         _recusar_sem_assinatura(recusada)
         _registrar_a_baixa(topo, SEM_A_ASSINATURA, commit=recusada, origem=origem,
                            canal=CANAL_PUBLICADO)
+        return None
+    if not divergiu:
+        _esquecer_a_recusa()
+        _dizer("já é a mais recente")
+        _registrar_a_baixa(topo, ATUAL, origem=origem, canal=CANAL_PUBLICADO)
         return None
     _dizer(FORA_DO_AVANCO)
     _registrar_a_baixa(topo, DIVERGIU, commit=divergiu, origem=origem, canal=CANAL_PUBLICADO,

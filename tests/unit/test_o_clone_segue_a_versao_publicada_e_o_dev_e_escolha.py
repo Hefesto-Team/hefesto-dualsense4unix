@@ -115,6 +115,22 @@ def test_a_tag_mais_nova_vale_por_partes_e_nao_por_texto(casa: Casa) -> None:
     assert va.ler_a_baixa()["tag"] == "v0.9.5.10"
 
 
+def test_a_tag_antiga_sem_assinatura_de_numero_maior_nao_esconde_a_nova(casa: Casa) -> None:
+    """O remoto do projeto guarda ``v1.0.0`` a ``v4.0.0`` sem assinatura (a ``v3.12.0`` leve), de
+    antes da numeração de agora, e o ``HEAD`` já tem todas: o número maior não diz que a nova
+    chegou."""
+    _etiquetar(casa, "v4.0.0", None)
+    _git(casa.autor, "tag", "v3.12.0")
+    _git(casa.autor, "push", "-q", "origin", "v3.12.0")
+    nova = _versao(casa, "0.9.5.5")
+
+    assert _baixar(casa, at.CANAL_PUBLICADO) == nova
+    assert va.ler_a_baixa()["tag"] == "v0.9.5.5"
+    _avancar_para(casa, nova)
+    assert _baixar(casa, at.CANAL_PUBLICADO) is None
+    assert va.ler_a_baixa()["veredito"] == va.ATUAL
+
+
 def test_o_clone_na_tag_ou_a_frente_da_tag_nao_volta_nem_baixa(
         casa: Casa) -> None:
     publicada = _versao(casa, "1.0.0")
@@ -300,7 +316,7 @@ def test_o_hefesto_volta_a_versao_de_antes_e_a_que_saiu_fica_segurada(
     assert feitos == ["install"]
     assert at.ler_a_escolha().seguradas["hefesto"] == "1.1.0"
     assert "hefesto" not in at.anteriores_a_mostrar([peca])
-    assert _baixar(casa, at.CANAL_PUBLICADO, at.ler_a_escolha().seguradas["hefesto"]) is None
+    assert va.baixar(casa.clone, jogo_aberto=lambda: False, canal=at.CANAL_PUBLICADO) is None
     assert va.ler_a_baixa()["segurada"] is True
     terceira = _versao(casa, "1.2.0", caminho="src/tres.py")
     assert _baixar(casa, at.CANAL_PUBLICADO, "1.1.0") == terceira
