@@ -281,6 +281,51 @@ def aceita_a_api(faixa: str, versao: int = API_DAS_MODIFICACOES) -> bool:
     return all(contas[op](numero) for op, numero in _clausulas(faixa))
 
 
+_VERSAO_DO_HEFESTO = re.compile(r"^\d{1,4}(?:\.\d{1,4}){0,3}$")
+NOME_DA_EXTENSAO_SEM_NOME = "A extensão"
+
+
+def _numeros_da_versao(texto: str) -> tuple[int, int, int, int] | None:
+    """``"0.9.6"`` vira ``(0, 9, 6, 0)``; o que não é número separado por ponto vira ``None``."""
+    if not _VERSAO_DO_HEFESTO.match(texto):
+        return None
+    partes = [int(x) for x in texto.split(".")]
+    partes += [0] * (4 - len(partes))
+    return partes[0], partes[1], partes[2], partes[3]
+
+
+def versao_do_hefesto() -> str:
+    """A versão do Hefesto que roda, a que o manifesto compara com o ``hefesto`` dele."""
+    from hefesto_dualsense4unix import __version__
+
+    return str(__version__)
+
+
+def hefesto_aceita(minima: str, atual: str | None = None) -> bool:
+    """Este Hefesto (``atual``, ou o que roda) é igual ou mais novo que o ``minima`` pedido?
+    Versão que não se lê não barra: quem barra é o campo do manifesto, com a frase dele."""
+    pedida = _numeros_da_versao(minima)
+    em_uso = _numeros_da_versao(atual if atual is not None else versao_do_hefesto())
+    return pedida is None or em_uso is None or em_uso >= pedida
+
+
+def frase_do_hefesto(nome: str, minima: str) -> str:
+    """A recusa de quem pede um Hefesto mais novo, a mesma na linha de comando e na tela."""
+    return f"«{nome}» pede o Hefesto {minima} ou mais novo."
+
+
+def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
+    """Lido ANTES de validar os campos: a extensão feita para um Hefesto mais novo traz campo que
+    este não conhece, e a recusa certa é a versão, não o campo."""
+    minima = bruto.get("hefesto")
+    if not isinstance(minima, str) or hefesto_aceita(minima.strip()):
+        return
+    nome = bruto.get("nome")
+    nome = " ".join(nome.split())[:60] if isinstance(nome, str) and nome.strip() else ""
+    raise ManifestoRecusadoError(
+        frase_do_hefesto(nome or NOME_DA_EXTENSAO_SEM_NOME, minima.strip()[:20]))
+
+
 def permissao_valida(palavra: str) -> bool:
     """A palavra é uma permissão que este Hefesto sabe mostrar e conferir?"""
     return palavra in _O_QUE_DEIXA
@@ -895,6 +940,7 @@ class Manifesto(BaseModel):
     nome: Texto = Field(min_length=1, max_length=60)
     versao: str = Field(min_length=1, max_length=40)
     api: str
+    hefesto: str | None = None
     licenca: str
     descricao: Texto = Field(default="", max_length=400)
     aviso: Texto = Field(default="", max_length=400)
@@ -925,6 +971,13 @@ class Manifesto(BaseModel):
         default_factory=list, max_length=12)
     pagina: Pagina | None = None
     portas: Portas | None = None
+
+    @field_validator("hefesto")
+    @classmethod
+    def _hefesto_e_versao(cls, valor: str | None) -> str | None:
+        if valor is not None and _numeros_da_versao(valor) is None:
+            raise ValueError("versão fora da forma: números separados por ponto, como 0.9.6")
+        return valor
 
     @field_validator("id")
     @classmethod
@@ -1231,6 +1284,8 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
         ) from exc
     if not isinstance(bruto, dict):
         raise ManifestoRecusadoError(f"O {NOME_DO_MANIFESTO} precisa ser um objeto JSON.")
+    if exigir_api:
+        _recusar_o_hefesto_velho(bruto)
     try:
         manifesto = Manifesto.model_validate(bruto)
     except ValidationError as exc:
@@ -1357,6 +1412,8 @@ __all__ = [
     "estilos_pedidos",
     "forma_valida",
     "frase_da_api",
+    "frase_do_hefesto",
+    "hefesto_aceita",
     "ler_manifesto",
     "modos_pedidos",
     "o_que_a_permissao_deixa",
@@ -1365,4 +1422,5 @@ __all__ = [
     "permissoes_novas",
     "tem_o_que_ajustar",
     "texto_da_pagina",
+    "versao_do_hefesto",
 ]
