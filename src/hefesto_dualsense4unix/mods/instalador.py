@@ -1274,9 +1274,16 @@ def _copiar_os_arquivos(origem: Path, destino: Path, caminhos: Sequence[str]) ->
     """Copia só ``caminhos`` (relativos a ``origem``): o link simbólico vai como link, o arquivo
     com o modo; o que o git lista e não é arquivo (apagado, submódulo) fica de fora."""
     destino.mkdir(parents=True)
+    raiz_da_origem, raiz_do_destino = origem.resolve(), destino.resolve()
     for caminho in caminhos:
         fonte = origem / caminho
         alvo = destino / caminho
+        if (Path(caminho).is_absolute() or ".." in Path(caminho).parts
+                or not fonte.parent.resolve().is_relative_to(raiz_da_origem)
+                or not alvo.parent.resolve().is_relative_to(raiz_do_destino)):
+            raise InstalacaoRecusadaError(
+                f"Não copiei a pasta «{origem.name}»: «{caminho}» passa por um atalho "
+                "para fora da pasta.")
         if fonte.is_symlink():
             alvo.parent.mkdir(parents=True, exist_ok=True)
             os.symlink(os.readlink(fonte), alvo)
