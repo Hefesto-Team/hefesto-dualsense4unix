@@ -80,7 +80,7 @@ repos:
         always_run: true
       - id: ruff-check
         name: Ruff check
-        entry: ruff check
+        entry: bash scripts/ruff-da-arvore.sh check
         language: system
         types: [python]
       # ÍCONE-VIVO-01 (03/08): o `scripts/gerar_icones.sh` declara, no próprio
