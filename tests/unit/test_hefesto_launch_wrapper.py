@@ -169,6 +169,20 @@ def test_daemon_vivo_exporta_as_envs_materializadas(runtime, tmp_path):
     )
 
 
+def test_na_caixa_so_a_porta_da_caixa_esta_a_vista_e_o_ambiente_chega(runtime, tmp_path):
+    """MORDIDA: tire do wrapper a queda para ``caixa/hefesto-dualsense4unix.sock``."""
+    _write_env_file(tmp_path, "default.env", ["SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6"])
+    porta = runtime / "hefesto-dualsense4unix" / "caixa" / "hefesto-dualsense4unix.sock"
+    porta.parent.mkdir()
+    daemon = _FakeDaemon(porta)
+    try:
+        result = _run_wrapper(runtime=runtime, state_home=tmp_path)
+    finally:
+        daemon.stop()
+    assert result.returncode == 0
+    assert result.stdout.strip() == "IGNORE=0x054c/0x0ce6|HIDAPI=|HIDRAW=|LD="
+
+
 def test_arquivo_por_appid_vence_o_default(runtime, tmp_path):
     _write_env_file(
         tmp_path, "default.env",

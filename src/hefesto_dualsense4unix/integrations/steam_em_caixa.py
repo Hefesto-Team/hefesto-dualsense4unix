@@ -2,10 +2,10 @@
 
 Dentro da caixa o ``$HOME`` do atalho é a casa da própria caixa
 (``~/.var/app/com.valvesoftware.Steam`` no Flatpak, ``~/snap/steam/common`` no Snap), e o
-soquete do serviço só aparece onde a caixa o deixa entrar. O Flatpak recebe o soquete por um
-override de usuário; o Snap estrito só o alcança quando o perfil do AppArmor dele cita o
-serviço, e quando não cita o Hefesto não entra nos jogos dele nem fixa o Proton: a frase
-:data:`FRASE_DO_SNAP` diz isso, sem prometer.
+serviço só aparece onde a caixa o deixa entrar. O Flatpak recebe por override só a porta da caixa
+(``xdg-run/<produto>/caixa``, o ambiente do lançamento e nada mais); o Snap estrito só alcança o
+serviço quando o perfil do AppArmor o cita, e sem isso o Hefesto não entra nos jogos do Snap nem
+fixa o Proton: a frase :data:`FRASE_DO_SNAP` diz isso, sem prometer.
 
 Módulo 100% stdlib: o ``steam_launch_options`` o executa solto (install e uninstall).
 """
@@ -33,7 +33,9 @@ CASAS_RELATIVAS = (
     (TIPO_SNAP, "snap/steam/common"),
 )
 
-SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix"
+SOQUETE_DO_SERVICO = "xdg-run/hefesto-dualsense4unix/caixa"
+
+SOQUETE_DE_ANTES = "xdg-run/hefesto-dualsense4unix"
 
 PASTA_DOS_OVERRIDES = ".local/share/flatpak/overrides"
 
@@ -283,66 +285,77 @@ def _gravar_o_override(caixa: Caixa, conteudo: bytes) -> None:
     _atomico(caixa.override.parent, Path(caixa.override.name), conteudo)
 
 
-def o_soquete_esta_no_override(caixa: Caixa) -> bool:
-    """O override de usuário da Steam do Flatpak já dá o soquete do serviço?"""
-    linhas = _linhas_do_override(caixa)
+def _itens_do_contexto(linhas: list[str]) -> list[str]:
     inicio = _indice_da_secao(linhas, "Context")
     if inicio < 0:
-        return False
+        return []
+    itens: list[str] = []
     for linha in linhas[inicio + 1:_fim_da_secao(linhas, inicio)]:
         chave, _, valor = linha.partition("=")
-        if chave.strip() == "filesystems" and SOQUETE_DO_SERVICO in _itens(valor.strip()):
-            return True
-    return False
+        if chave.strip() == "filesystems":
+            itens.extend(_itens(valor.strip()))
+    return itens
 
 
-def dar_o_soquete(caixa: Caixa) -> bool:
-    """Põe ``filesystems=xdg-run/hefesto-dualsense4unix`` no override do Flatpak, o resto intacto.
+def o_soquete_esta_no_override(caixa: Caixa) -> bool:
+    """O override do Flatpak dá a porta da caixa, sem a pasta inteira que se dava antes?"""
+    itens = _itens_do_contexto(_linhas_do_override(caixa))
+    return SOQUETE_DO_SERVICO in itens and SOQUETE_DE_ANTES not in itens
 
-    Só o Flatpak: o Snap não tem override. Devolve True quando escreveu.
-    """
-    if caixa.tipo != TIPO_FLATPAK or o_soquete_esta_no_override(caixa):
-        return False
-    linhas = _linhas_do_override(caixa)
+
+def _trocar_os_itens(linhas: list[str], tirar: set[str], por: str | None) -> list[str]:
     inicio = _indice_da_secao(linhas, "Context")
     if inicio < 0:
-        linhas += (["[Context]"] if not linhas else ["", "[Context]"])
+        if por is None:
+            return linhas
+        linhas = linhas + (["[Context]"] if not linhas else ["", "[Context]"])
         inicio = len(linhas) - 1
-    fim = _fim_da_secao(linhas, inicio)
-    for i in range(inicio + 1, fim):
-        chave, _, valor = linhas[i].partition("=")
-        if chave.strip() == "filesystems":
-            itens = [*_itens(valor.strip()), SOQUETE_DO_SERVICO]
-            linhas[i] = "filesystems=" + ";".join(itens) + ";"
-            break
-    else:
-        linhas.insert(fim, f"filesystems={SOQUETE_DO_SERVICO};")
-    _gravar_o_override(caixa, ("\n".join(linhas) + "\n").encode("utf-8"))
-    return True
-
-
-def tirar_o_soquete(caixa: Caixa) -> bool:
-    """Desfaz :func:`dar_o_soquete`: tira só o nosso item, e o arquivo some se ficar vazio."""
-    if caixa.tipo != TIPO_FLATPAK or not o_soquete_esta_no_override(caixa):
-        return False
-    linhas = _linhas_do_override(caixa)
-    inicio = _indice_da_secao(linhas, "Context")
     fim = _fim_da_secao(linhas, inicio)
     for i in range(inicio + 1, fim):
         chave, _, valor = linhas[i].partition("=")
         if chave.strip() != "filesystems":
             continue
-        itens = [x for x in _itens(valor.strip()) if x != SOQUETE_DO_SERVICO]
+        itens = [x for x in _itens(valor.strip()) if x not in tirar]
+        if por is not None and por not in itens:
+            itens.append(por)
         if itens:
             linhas[i] = "filesystems=" + ";".join(itens) + ";"
         else:
             del linhas[i]
         break
+    else:
+        if por is not None:
+            linhas.insert(fim, f"filesystems={por};")
     secao = _indice_da_secao(linhas, "Context")
     if secao >= 0 and not any(
         x.strip() for x in linhas[secao + 1:_fim_da_secao(linhas, secao)]
     ):
         del linhas[secao]
+    return linhas
+
+
+def dar_o_soquete(caixa: Caixa) -> bool:
+    """Põe ``filesystems=xdg-run/hefesto-dualsense4unix/caixa`` no override do Flatpak.
+
+    Tira a pasta inteira que versões antigas davam (:data:`SOQUETE_DE_ANTES`) e deixa o resto
+    intacto. Só o Flatpak: o Snap não tem override. Devolve True quando escreveu.
+    """
+    if caixa.tipo != TIPO_FLATPAK or o_soquete_esta_no_override(caixa):
+        return False
+    linhas = _trocar_os_itens(_linhas_do_override(caixa), {SOQUETE_DE_ANTES}, SOQUETE_DO_SERVICO)
+    _gravar_o_override(caixa, ("\n".join(linhas).strip("\n") + "\n").encode("utf-8"))
+    return True
+
+
+def tirar_o_soquete(caixa: Caixa) -> bool:
+    """Desfaz :func:`dar_o_soquete` (e o item de antes): o arquivo some se ficar vazio."""
+    if caixa.tipo != TIPO_FLATPAK:
+        return False
+    linhas = _linhas_do_override(caixa)
+    nossos = {SOQUETE_DO_SERVICO, SOQUETE_DE_ANTES}
+    if not nossos & set(_itens_do_contexto(linhas)):
+        return False
+    linhas = _trocar_os_itens(linhas, nossos, None)
     if not any(x.strip() for x in linhas):
         caixa.override.unlink(missing_ok=True)
         return True
