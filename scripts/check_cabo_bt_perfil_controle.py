@@ -114,6 +114,10 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "criar-perfil-do-jogo": "cria o perfil do jogo escolhido na janela dos lançadores — é do perfil",
     "ligar-modificacao": "liga ou desliga uma extensão — é do supervisor da máquina",
     "configurar-modificacao": "abre a janela de uma extensão — é da tela",
+    "abrir-a-configuracao-do-lancador": "roda o comando de configuração que a extensão de lançador "
+                                        "declara, solto da interface — é da máquina",
+    "ver-o-sim-da-modificacao": "abre a folha com o aviso e as permissões da extensão antes de "
+                                "ligar — é da tela",
     "controle-vivo-da-modificacao": "o chip troca o controle que o desenho da janela mostra — é da tela",
     "guardar-opcao-da-modificacao": "guarda uma opção da extensão no `opcoes.json` da extensão — é da máquina",
     "mais-da-modificacao": "o ⋮ da extensão (atualizar, ver as permissões, remover) — é da máquina",
