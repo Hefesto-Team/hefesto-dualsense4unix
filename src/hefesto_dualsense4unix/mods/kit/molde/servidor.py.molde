@@ -1,0 +1,57 @@
+"""{{nome}}: ao abrir, pisca a luz de cada controle ligado, um por um."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+if str(AQUI) not in sys.path:
+    sys.path.insert(0, str(AQUI))
+
+import hefesto_mod as kit  # noqa: E402
+
+COR = [0, 160, 255]
+PISCADA_MS = 600
+ENTRE_UM_E_OUTRO_S = 0.7
+
+
+async def piscar_todos(porta: kit.Porta, espera_s: float = ENTRE_UM_E_OUTRO_S) -> list[str]:
+    """Pisca a luz de cada controle da lista, na ordem, e devolve os que piscaram.
+
+    O cabo e o rádio, de P1 a P4, entram na mesma lista; a recusa de um controle vai ao diário e
+    não impede o seguinte.
+    """
+    resposta = await porta.pedir("controles.lista")
+    piscaram: list[str] = []
+    for controle in resposta.get("controles", []):
+        uniq = controle.get("uniq")
+        if not isinstance(uniq, str):
+            continue
+        try:
+            await porta.pedir("luz.set", {"uniq": uniq, "rgb": COR, "ate_ms": PISCADA_MS})
+        except kit.RecusaDaPorta as recusa:
+            kit.diario(f"a luz do controle {controle.get('jogador', '?')} foi recusada: {recusa}")
+        else:
+            piscaram.append(uniq)
+        await asyncio.sleep(espera_s)
+    return piscaram
+
+
+async def principal(ambiente: kit.Ambiente) -> None:
+    fim = kit.fim_pelo_sinal()
+    porta = await kit.abrir_a_porta(ambiente)
+    piscando = asyncio.create_task(piscar_todos(porta))
+    await kit.esperar_o_fim(porta, fim)
+    piscando.cancel()
+    with contextlib.suppress(asyncio.CancelledError, ConnectionError):
+        await piscando
+
+
+def main() -> int:
+    return kit.rodar(principal)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,10 @@
+{{nome}}
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Este programa é software livre: você pode redistribuí-lo e modificá-lo sob os termos da Licença
+Pública Geral GNU, na versão 3 ou, a seu critério, em qualquer versão posterior.
+
+Ele é distribuído na esperança de que seja útil, mas SEM NENHUMA GARANTIA.
+
+O texto inteiro da licença: https://www.gnu.org/licenses/gpl-3.0.txt
+Troque este arquivo por esse texto antes de publicar a extensão.
