@@ -774,7 +774,9 @@ def test_o_desenho_escolhido_traz_as_duas_dicas() -> None:
 @pytest.mark.parametrize("modo", MODOS_DO_CONTROLE)
 def test_no_steam_padrao_o_hefesto_nao_entrega_tecla_de_controle_nenhum(
         modo: str, fonte: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """P1 a P4, nos seis modos (cabo e rádio chegam aqui como a mesma fonte): no «Steam padrão» os
+    """Prova da D-2911-O-STEAM-PADRAO-DEIXA-A-STEAM-NAVEGAR-SOZINHA.
+
+    P1 a P4, nos seis modos (cabo e rádio chegam aqui como a mesma fonte): no «Steam padrão» os
     botões ficam no pad e o teclado virtual nem abre; com o Big Picture, onde o controle é do
     Hefesto, a tecla sai (a régua que a mordida tira)."""
     from types import SimpleNamespace

@@ -155,6 +155,7 @@ def test_a_porta_conta_cada_recusa_por_extensao_e_por_motivo(
 def test_vinte_recusas_acendem_a_chave_barrada_com_a_dica(
     curto: pathlib.Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
+    """Prova da D-2911-A-CHAVE-DA-EXTENSAO-DIZ-BARRADA."""
     relogios = _Relogios()
     r = asyncio.run(_corrida(curto, PISO_DAS_RECUSAS, UNIQS[0], _o_jogo_escreve_em(UNIQS[0]),
                              relogios))
