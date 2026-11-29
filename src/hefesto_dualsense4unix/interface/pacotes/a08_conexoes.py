@@ -2779,6 +2779,7 @@ DICA_DA_ZONA_MORTA = "Grava a zona morta só neste controle"
 DICA_DOS_MOTORES = "Vibra o esquerdo e depois o direito"
 DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
 PREFIXO_DO_TESTE = "tc-"
+COR_DO_VISTO = "{fill:#bd93f9}"
 DICA_DO_TESTAR = "Mede os analógicos, os botões, os motores e o firmware"
 LINHA_DO_TESTE_NO_CARTAO = (
     '<span class="gc-est"><span class="est">Teste<a class="btn roxo" href="#testar-controle" '
@@ -2978,8 +2979,9 @@ def css_dos_vistos(vistos: frozenset[str]) -> str:
     pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
     if not pecas:
         return ""
-    return (",".join(f"#testar-controle #{PREFIXO_DO_TESTE}{p}" for p in pecas)
-            + _BRILHO_DO_DESTINO.format())
+    seletores = [f"#testar-controle #{PREFIXO_DO_TESTE}{p}" for p in pecas]
+    return (",".join(seletores) + _BRILHO_DO_DESTINO.format()
+            + ",".join(f"{s} .peca" for s in seletores) + COR_DO_VISTO)
 
 
 def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
@@ -3064,7 +3066,8 @@ def html_do_teste(desenho: str, opcoes: list[tuple[str, str]]) -> str:
         '<div class="tn-corpo ac-corpo">'
         '<div class="ac-lista" style="flex-basis:330px;gap:6px">'
         f'<div class="ac-dica">{DICA_DO_TESTE}</div>'
-        '<div class="tc-linhas" data-campo="teste-lista" data-hef-alvo="html">'
+        '<div class="tc-linhas" data-campo="teste-lista" data-hef-alvo="html" '
+        'style="display:flex;flex-direction:column;gap:6px">'
         f"{html_da_ficha(ficha)}</div>"
         '<button type="button" class="btn ac-mais" data-gesto="teste-copiar" '
         f'data-dica="{DICA_DA_FICHA}">Copiar a ficha</button></div>'

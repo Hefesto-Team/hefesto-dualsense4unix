@@ -194,9 +194,10 @@ def test_o_que_se_mexe_depois_do_repouso_nao_entra_no_desvio(a08: Any) -> None:
     assert valores["Analógico esquerdo"] == "Desvio de 0%"
     assert valores["Gatilhos"] == "L2 255 · R2 255"
     assert valores["Botões"] == f"3 de {len(curva.BOTOES_DO_TESTE)}"
-    assert a08.css_dos_vistos(ficha.vistos).count("#testar-controle #tc-") == 3
-    assert "#tc-l2" in a08.css_dos_vistos(ficha.vistos)
-    assert "#tc-share" in a08.css_dos_vistos(ficha.vistos)
+    css = a08.css_dos_vistos(ficha.vistos)
+    assert css.count("#testar-controle #tc-") == 6
+    assert "#testar-controle #tc-l2 .peca" in css and "#testar-controle #tc-share .peca" in css
+    assert css.endswith(a08.COR_DO_VISTO)
 
 
 def test_sem_leitura_do_controle_nada_vira_zero(a08: Any) -> None:
