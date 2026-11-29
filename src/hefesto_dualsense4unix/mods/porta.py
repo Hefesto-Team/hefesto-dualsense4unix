@@ -1790,7 +1790,7 @@ class Porta:
                 criado=credencial.pid,
             )
             raise RecusaError(CODE_QUEM_E_VOCE, "este processo não é o que o Hefesto abriu")
-        if (evento := self._apresentadas.get(ficha)) is not None:
+        if isinstance(ficha, str) and (evento := self._apresentadas.get(ficha)) is not None:
             evento.set()
         return credencial
 
