@@ -67,6 +67,7 @@ def _pintados(fc: FakeController) -> list[tuple[str, bytes]]:
 
 @pytest.mark.parametrize("ordinal", ORDINAIS_PRONTOS)
 def test_cada_um_dos_doze_pinta_o_gatilho_e_conta(ordinal: int) -> None:
+    """Prova da D-2911-APROXIMAR-EM-VEZ-DE-RECUSAR-OS-GATILHOS-PRONTOS-DO-DSX."""
     handler, fc, store = _mk()
     _manda(handler, ordinal)
     nome, params = DSX_APROXIMACAO_DOS_PRONTOS[ordinal]
