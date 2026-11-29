@@ -187,13 +187,13 @@ def _amostras_do_teste(forma: str) -> Any:
 
 @functools.lru_cache(maxsize=1)
 def _grave_do_teste() -> Any:
-    """Um trecho de grave (seno de 80 Hz, mono) no teto do Som no corpo, sempre o mesmo."""
+    """Um trecho de grave (seno de 80 Hz, mono) no teto do susto do Som no corpo, o do jogo."""
     import math
     from array import array
-
+    teto = formas_de_haptica.teto_do_susto()
     n = formas_de_haptica.TAXA * MS_DO_GRAVE_DO_TESTE // 1000
     passo = 2.0 * math.pi * HZ_DO_GRAVE_DO_TESTE / formas_de_haptica.TAXA
-    return array("f", [formas_de_haptica.TETO_DO_CORPO * math.sin(passo * i) for i in range(n)])
+    return array("f", [teto * math.sin(passo * i) for i in range(n)])
 
 _UNIQ_HEX = 12
 
