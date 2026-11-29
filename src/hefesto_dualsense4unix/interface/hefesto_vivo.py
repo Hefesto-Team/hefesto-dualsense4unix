@@ -51,7 +51,11 @@ if __name__ != "__main__":
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
-from hefesto_dualsense4unix.interface.janela import JanelaDaAba  # noqa: E402
+from hefesto_dualsense4unix.interface.janela import (  # noqa: E402
+    TETO_DO_RELATO,
+    JanelaDaAba,
+    ListaComTeto,
+)
 from hefesto_dualsense4unix.profiles.loader import gesto_de_agora  # noqa: E402
 
 PRIMEIRA = "01-jogar.html"
@@ -2016,20 +2020,16 @@ class Piloto:
         self.relatou = False
         self.pagina = PRIMEIRA
         self.voltas = 0
-        self.pinturas: dict[str, list[int]] = {}
+        self.pinturas: dict[str, ListaComTeto] = {}
         self.tiques: dict[str, int] = {}
         self.trocas: dict[str, int] = {}
         self.visitadas: list[str] = []
         self.custos: deque[float] = deque(maxlen=self.CUSTOS_GUARDADOS)
-        self.gestos: list[dict[str, Any]] = []
-        self.aplicados: list[str] = []
-        self.recusados: list[str] = []
+        self._abrir_o_relato(em_prova=_em_modo_de_prova(args))
         self.provas: list[dict[str, Any]] = []
         self.desfechos: dict[str, tuple[str, str]] = {}
         self._onde_clicou: dict[str, str] = {}
         self._vivos: dict[str, str] = {}
-        self.vivos_atendidos: list[str] = []
-        self.vivos_recusados: list[str] = []
         self.vivos_descartados = 0
         self._fila: list[str] = []
         self.cravados: dict[str, list[regua_do_mockup._Campo]] = {}
@@ -2447,6 +2447,17 @@ class Piloto:
             print(f"[relato] {pagina} · {nome}: {frase}", file=sys.stderr)
         return self._deu_certo(pagina, nome, resposta)
 
+    def _abrir_o_relato(self, em_prova: bool) -> None:
+        """As coleções do relato de saída: com teto na janela aberta por horas, inteiras nos modos
+        de prova, que leem cada entrada no fim."""
+        teto = None if em_prova else TETO_DO_RELATO
+        self._teto_do_relato = teto
+        self.gestos: ListaComTeto = ListaComTeto(teto)
+        self.aplicados: ListaComTeto = ListaComTeto(teto)
+        self.recusados: ListaComTeto = ListaComTeto(teto)
+        self.vivos_atendidos: ListaComTeto = ListaComTeto(teto)
+        self.vivos_recusados: ListaComTeto = ListaComTeto(teto)
+
     def _a_pagina_morreu(self, motivo: str) -> None:
         """O processo web do WebKit caiu. A janela já está recarregando; aqui se DIZ."""
         print(f"[página morreu] {motivo} — a pintura pausou até a página voltar",
@@ -2796,7 +2807,8 @@ class Piloto:
                 return
             self.tiques[self.pagina] = self.tiques.get(self.pagina, 0) + 1
             if n > 0:
-                self.pinturas.setdefault(self.pagina, []).append(n)
+                self.pinturas.setdefault(
+                    self.pagina, ListaComTeto(getattr(self, "_teto_do_relato", TETO_DO_RELATO))).append(n)
                 abertura = getattr(self, "_abertura", None)
                 if abertura is not None and "pintura" not in abertura:
                     Piloto._contar_a_abertura(self)
@@ -3493,11 +3505,11 @@ class Piloto:
         print(f"{'aba':22s} {'tiques':>7s} {'pinturas':>8s} {'valores':>8s}")
         mudas = []
         for pagina in sorted(pacotes.PACOTES):
-            conta = self.pinturas.get(pagina) or []
-            pico = max(conta) if conta else 0
+            conta = self.pinturas.get(pagina) or ListaComTeto(None)
+            pico = conta.maior or 0
             tiques = self.tiques.get(pagina, 0)
-            print(f"{pagina:22s} {tiques:7d} {len(conta):8d} {pico:8d}")
-            if tiques and not conta:
+            print(f"{pagina:22s} {tiques:7d} {conta.total:8d} {pico:8d}")
+            if tiques and not conta.total:
                 mudas.append(pagina)
         if self.trocas:
             print("página trocada no meio do tique: " + " · ".join(
@@ -3537,7 +3549,7 @@ class Piloto:
                 print(f"   alvo FORÇADO pela régua (a página não diz em quem "
                       f"agir): {', '.join(forcados)}")
         if self.gestos:
-            print(f"gestos: {len(self.gestos)} · aplicados: {len(self.aplicados)} · "
+            print(f"gestos: {self.gestos.total} · aplicados: {self.aplicados.total} · "
                   f"sem dono: {len(set(self.recusados))}")
             for r in sorted(set(self.recusados)):
                 print(f"   sem dono: {r}")
@@ -3674,6 +3686,12 @@ def _so_abre_a_lista(o: dict[str, Any]) -> bool:
     tipo = str(o.get("tipo") or "").lower()
     return tipo == "select" or (
         tipo == "input" and str(o.get("tipoDoCampo") or "").lower() == "range")
+
+
+def _em_modo_de_prova(args: Any) -> bool:
+    """Os modos que leem o relato inteiro no fim: não podem perder entrada."""
+    return bool(getattr(args, "prova_clique", "") or getattr(args, "prova_no_aparelho", False)
+                or getattr(args, "prova_de_mockup", False))
 
 
 def _esquecer_a_pintura(piloto: Any) -> None:
