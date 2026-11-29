@@ -5,16 +5,16 @@
       "data": "2026-11-29",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19059867,
+      "piso": 19048194,
       "por_item": {
         "assets": 724903,
-        "docs": 3578112,
-        "mockup": 1064118,
+        "docs": 3616751,
+        "mockup": 1073167,
         "outros": 103367,
-        "raiz": 134026,
-        "scripts": 1271790,
-        "src": 4031329,
-        "tests": 8152220
+        "raiz": 134032,
+        "scripts": 1277128,
+        "src": 3957421,
+        "tests": 8161422
       },
       "razao": "o teto desceu sozinho com o número",
       "subidas": [
@@ -32,7 +32,7 @@
         }
       ],
       "unidade": "tokens",
-      "universo": 4257
+      "universo": 4266
     }
   },
   "orcamento": {

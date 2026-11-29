@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 27227,
+      "piso": 27197,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -206,7 +206,7 @@
         "interface/pacotes/perfil.py": 306,
         "interface/pacotes/ponte.py": 113,
         "interface/pacotes/rodape.py": 132,
-        "interface/pagina_do_mapa.py": 55,
+        "interface/pagina_do_mapa.py": 25,
         "interface/regua_do_mockup.py": 136,
         "interface/sistema.py": 75,
         "mods/instalador.py": 16,
@@ -232,7 +232,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 450
+      "universo": 452
     }
   }
 }
