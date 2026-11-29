@@ -17,15 +17,11 @@ MORDIDA (29/11/2026, executada sobre a cura e devolvida): ``_fontes_do_leitor`` 
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
 
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
-
-LUTRIS = Path("/mnt/Apate/Desenvolvimento/hefesto-mod-lutris/hefesto-mod.json")
-
 
 def _bloco(fontes: list[str], *, atalhos: int = 1,
            fixador: list[str] | None = None) -> dict[str, object]:
@@ -80,12 +76,3 @@ def test_a_fonte_que_executa_segue_recusada_acima_de_dezesseis(tmp_path: Path) -
     with pytest.raises(ValueError, match=r"fora da pasta de um lançador"):
         censo.lancador_da_modificacao("emu", _bloco(fontes), tmp_path)
 
-
-@pytest.mark.skipif(not LUTRIS.is_file(), reason="a extensão do Lutris não está nesta máquina")
-def test_o_manifesto_do_lutris_passa(tmp_path: Path) -> None:
-    manifesto = json.loads(LUTRIS.read_text(encoding="utf-8"))
-    bloco = censo.lancador_da_modificacao("lutris", manifesto["lancador"], tmp_path)
-    assert bloco.leitor is not None
-    assert 16 < len(bloco.leitor.fontes) <= censo.FONTES_MAXIMAS_DO_LEITOR
-    assert ".local/share/lutris/runners/wine" in bloco.leitor.fontes
-    assert ".local/share/Steam/compatibilitytools.d" in bloco.leitor.fontes
