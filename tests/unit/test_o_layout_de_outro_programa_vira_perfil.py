@@ -10,7 +10,11 @@ que saiu do Steam Input mostra o resumo do layout e o «Levar ao perfil».
 MORDIDAS: sem a conferência do layout vazio nasce seção; sem o filtro do ativador cheio o toque
 longo entra; sem o limpa-colisão o remapeamento reprova no schema; sem a recusa da declaração de
 tipo o XML com entidade é lido; sem a leitura ANTES da cura o jogo perde a linha; sem o botão do
-desenho a janela não leva ao perfil.
+desenho a janela não leva ao perfil. Os arquivos de prova têm a forma que a Steam e o DS4Windows
+gravam (a ligação «xinput_button B, , », o preset dos grupos ligados, ``<Cross>B Button</Cross>``):
+sem ler a ligação como a Steam a grava, sem deixar o grupo inativo de fora, sem a saída pelo nome
+do Xbox, sem deixar de fora a troca presa ao ``Trigger`` e sem deixar de fora o layout do Switch,
+a régua reprova.
 """
 from __future__ import annotations
 
@@ -39,29 +43,28 @@ def _entrada(nome: str, destino: str, ativador: str = "Full_Press",
 \t\t\t\t\t{{
 \t\t\t\t\t\t"bindings"
 \t\t\t\t\t\t{{
-\t\t\t\t\t\t\t"binding"\t\t"{tipo} {destino}"
+\t\t\t\t\t\t\t"binding"\t\t"{tipo} {destino}, , "
 \t\t\t\t\t\t}}
 \t\t\t\t\t}}
 \t\t\t\t}}
 \t\t\t}}'''
 
 
-def _vdf(entradas: str = "", modo_do_giro: str = "gyro_to_joystick_camera") -> str:
-    giro = (f'\n\t"group"\n\t{{\n\t\t"id"\t\t"7"\n\t\t"mode"\t\t"{modo_do_giro}"\n\t}}'
-            if modo_do_giro else "")
-    return f'''"controller_mappings"
-{{
-\t"version"\t\t"3"
-\t"group"
-\t{{
-\t\t"id"\t\t"0"
-\t\t"mode"\t\t"four_buttons"
-\t\t"inputs"
-\t\t{{{entradas}
-\t\t}}
-\t}}{giro}
-}}
-'''
+def _grupo(ident: str, modo: str, entradas: str = "") -> str:
+    corpo = f'\n\t\t"inputs"\n\t\t{{{entradas}\n\t\t}}' if entradas else ""
+    return f'\n\t"group"\n\t{{\n\t\t"id"\t\t"{ident}"\n\t\t"mode"\t\t"{modo}"{corpo}\n\t}}'
+
+
+def _vdf(entradas: str = "", modo_do_giro: str = "gyro_to_joystick_camera",
+         estado_do_giro: str = "gyro active", mais: str = "", ligacoes: str = "") -> str:
+    """O VDF na forma em que a Steam o grava: grupos, e o ``preset`` que diz quais estão ligados."""
+    giro = _grupo("7", modo_do_giro) if modo_do_giro else ""
+    preset = (f'\n\t"preset"\n\t{{\n\t\t"id"\t\t"0"\n\t\t"name"\t\t"Default"'
+              f'\n\t\t"group_source_bindings"\n\t\t{{'
+              f'\n\t\t\t"0"\t\t"button_diamond active"'
+              f'\n\t\t\t"7"\t\t"{estado_do_giro}"{ligacoes}\n\t\t}}\n\t}}')
+    return (f'"controller_mappings"\n{{\n\t"version"\t\t"3"'
+            f'{_grupo("0", "four_buttons", entradas)}{giro}{mais}{preset}\n}}\n')
 
 
 A_POR_B = _entrada("button_a", "B") + _entrada("button_b", "A")
@@ -73,8 +76,8 @@ def _xml(corpo: str = "") -> str:
 
 XML_DE_EXEMPLO = _xml(
     "<Color>10,200,30</Color><LSDeadZone>13</LSDeadZone><RSDeadZone>6</RSDeadZone>"
-    "<Control><Button><Cross>Circle</Cross><Circle>Cross</Circle><Up>Up</Up></Button>"
-    "<Macro /></Control>")
+    "<Control><Button><Cross>B Button</Cross><Circle>A Button</Circle>"
+    "<DpadUp>Up Button</DpadUp></Button><Key /><Macro /></Control>")
 
 BASE = {"name": "Jogo", "version": 1, "match": {"type": "any"}}
 
@@ -122,6 +125,27 @@ class TestOLayoutDaSteam:
         assert "controllers" not in dados
         assert set(dados) <= {"name", "version", "match", "remapeamento", "movimento"}
 
+    def test_o_grupo_inativo_e_a_troca_de_modo_nao_contam(self) -> None:
+        inativo = _grupo("3", "four_buttons", _entrada("button_a", "Y"))
+        so_segurando = _vdf(modo_do_giro="", mais=inativo,
+                            ligacoes='\n\t\t\t"3"\t\t"button_diamond active modeshift"')
+        assert lop.layout_da_steam(so_segurando).vazio
+        fora = _vdf(A_POR_B, mais=inativo, estado_do_giro="gyro inactive",
+                    ligacoes='\n\t\t\t"3"\t\t"button_diamond inactive"')
+        layout = lop.layout_da_steam(fora)
+        assert dict(layout.remapeamento) == {"cross": "circle", "circle": "cross"}
+        assert not layout.giro_no_analogico
+
+    def test_sem_o_preset_nenhum_grupo_esta_ligado(self) -> None:
+        sem = _vdf(A_POR_B).split('\n\t"preset"')[0] + "\n}\n"
+        assert lop.layout_da_steam(sem).vazio
+
+    def test_options_e_create_pela_fileira_de_cima(self) -> None:
+        cima = _grupo("7", "switches", _entrada("button_escape", "select")
+                      + _entrada("button_menu", "start"))
+        layout = lop.layout_da_steam(_vdf(modo_do_giro="", mais=cima))
+        assert dict(layout.remapeamento) == {"options": "create", "create": "options"}
+
     def test_o_resumo_corta_no_teto_e_diz_quantos_ficaram(self) -> None:
         layout = lop.LayoutDeFora(lop.ORIGEM_STEAM, {"cross": "circle", "square": "triangle",
                                                      "l1": "r1", "dpad_up": "dpad_down"})
@@ -147,7 +171,10 @@ class TestOLayoutDoDS4Windows:
     @pytest.mark.parametrize("texto", [
         "", "nem XML", "<DS4Windows>", _xml(), _xml("<Control><Button /></Control>"),
         _xml("<Color>999,0,0</Color>"), _xml("<LSDeadZone>0</LSDeadZone>"),
-        _xml("<Control><Button><Cross>Cross</Cross></Button></Control>"),
+        _xml("<Control><Button><Cross>A Button</Cross></Button></Control>"),
+        _xml("<Control><Button><Cross>Circle</Cross></Button></Control>"),
+        _xml('<Control><Button><Cross Trigger="5">B Button</Cross></Button></Control>'),
+        _xml("<ShiftControl><Button><Cross>B Button</Cross></Button></ShiftControl>"),
     ])
     def test_xml_sem_nada_que_o_perfil_entenda_e_vazio(self, texto: str) -> None:
         layout = lop.layout_do_ds4windows(texto)
@@ -188,6 +215,13 @@ class TestOLayoutDoJogoNaSteam:
         })
         layout = lop.layout_do_jogo("4242", tmp_path)
         assert layout.resumo() == "Cruz ↔ Círculo · mira no giro"
+
+    def test_o_layout_de_outro_controle_fica_de_fora(self, tmp_path: pathlib.Path) -> None:
+        _a_steam_do_jogo(tmp_path, "4243", {
+            "controller_switch_pro.vdf": _vdf(A_POR_B),
+            "controller_mobile_touch.vdf": _vdf(A_POR_B),
+        })
+        assert lop.layout_do_jogo("4243", tmp_path).vazio
 
     def test_jogo_sem_pasta_ou_com_arquivo_vazio_e_layout_vazio(
             self, tmp_path: pathlib.Path) -> None:

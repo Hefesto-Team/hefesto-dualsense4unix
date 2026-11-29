@@ -37,6 +37,7 @@ NOMES = {
 _ENTRADAS_DA_STEAM = {
     "button_a": "cross", "button_b": "circle", "button_x": "square", "button_y": "triangle",
     "left_bumper": "l1", "right_bumper": "r1",
+    "button_escape": "options", "button_menu": "create",
     "dpad_north": "dpad_up", "dpad_south": "dpad_down",
     "dpad_west": "dpad_left", "dpad_east": "dpad_right",
 }
@@ -54,8 +55,20 @@ _BOTOES_XINPUT = {
 _BOTOES_DO_DS4WINDOWS = {
     "cross": "cross", "circle": "circle", "square": "square", "triangle": "triangle",
     "l1": "l1", "r1": "r1", "l2": "l2", "r2": "r2", "l3": "l3", "r3": "r3",
-    "up": "dpad_up", "down": "dpad_down", "left": "dpad_left", "right": "dpad_right",
-    "options": "options", "share": "create",
+    "dpadup": "dpad_up", "dpaddown": "dpad_down", "dpadleft": "dpad_left",
+    "dpadright": "dpad_right", "options": "options", "share": "create",
+}
+
+_SAIDAS_DO_DS4WINDOWS = {
+    "a button": "cross", "a": "cross", "b button": "circle", "b": "circle",
+    "x button": "square", "x": "square", "y button": "triangle", "y": "triangle",
+    "left bumper": "l1", "lb": "l1", "right bumper": "r1", "rb": "r1",
+    "left trigger": "l2", "lt": "l2", "right trigger": "r2", "rt": "r2",
+    "left stick": "l3", "ls": "l3", "right stick": "r3", "rs": "r3",
+    "up button": "dpad_up", "dpadup": "dpad_up", "down button": "dpad_down",
+    "dpaddown": "dpad_down", "left button": "dpad_left", "dpadleft": "dpad_left",
+    "right button": "dpad_right", "dpadright": "dpad_right",
+    "start": "options", "back": "create",
 }
 
 _PREFERENCIA_DO_ARQUIVO = ("controller_ps5", "controller_ps4", "controller_xboxone",
@@ -186,6 +199,20 @@ def _texto(pares: list[tuple[str, Any]], nome: str) -> str:
     return ""
 
 
+def _grupos_ativos(mapeamentos: list[tuple[str, Any]]) -> set[str]:
+    """Os ``id`` dos grupos ligados no primeiro conjunto de ações; o inativo e o de troca de modo
+    só valem enquanto a pessoa segura outro botão, e ficam de fora."""
+    for preset in _blocos(mapeamentos, "preset"):
+        ativos: set[str] = set()
+        for ligacoes in _blocos(preset, "group_source_bindings"):
+            for ident, valor in ligacoes:
+                partes = valor.split() if isinstance(valor, str) else []
+                if len(partes) >= 2 and partes[1] == "active" and "modeshift" not in partes:
+                    ativos.add(ident)
+        return ativos
+    return set()
+
+
 def _binding_de_press(entrada: list[tuple[str, Any]]) -> str:
     for ativadores in _blocos(entrada, "activators"):
         for nome, bloco in ativadores:
@@ -201,8 +228,10 @@ def _binding_de_press(entrada: list[tuple[str, Any]]) -> str:
 def layout_da_steam(texto: str) -> LayoutDeFora:
     """O layout do ``controller_*.vdf`` do jogo: a troca de botões e o giro no analógico.
 
-    Só o toque cheio ligado a um botão do controle conta; tecla, mouse, camada e outro ativador
-    ficam de fora. Texto que não é VDF, ou sem o bloco ``controller_mappings``, é layout vazio.
+    Só o toque cheio ligado a um botão do controle, num grupo ligado no primeiro conjunto de ações,
+    conta; tecla, mouse, camada, outro ativador e grupo inativo ficam de fora. A ligação vem como a
+    Steam a grava (``xinput_button B, , ``). Texto que não é VDF, ou sem o bloco
+    ``controller_mappings``, é layout vazio.
     """
     vazio = LayoutDeFora(ORIGEM_STEAM)
     if len(texto) > TETO_DO_ARQUIVO:
@@ -214,7 +243,10 @@ def layout_da_steam(texto: str) -> LayoutDeFora:
     bruto: dict[str, str] = {}
     giro = False
     for mapeamentos in _blocos(raiz, "controller_mappings"):
+        ativos = _grupos_ativos(mapeamentos)
         for grupo in _blocos(mapeamentos, "group"):
+            if _texto(grupo, "id") not in ativos:
+                continue
             if _texto(grupo, "mode").lower().startswith("gyro_to_joystick"):
                 giro = True
             for entradas in _blocos(grupo, "inputs"):
@@ -222,7 +254,7 @@ def layout_da_steam(texto: str) -> LayoutDeFora:
                     fisico = _ENTRADAS_DA_STEAM.get(nome.lower())
                     if fisico is None or not isinstance(entrada, list):
                         continue
-                    ligacao = _binding_de_press(entrada).split()
+                    ligacao = _binding_de_press(entrada).split(",", 1)[0].split()
                     if len(ligacao) == 2 and ligacao[0].lower() == "xinput_button":
                         destino = _BOTOES_XINPUT.get(ligacao[1].upper())
                         if destino is not None:
@@ -231,17 +263,18 @@ def layout_da_steam(texto: str) -> LayoutDeFora:
 
 
 def layout_do_jogo_na_steam(pasta_do_jogo: Path) -> LayoutDeFora:
-    """O layout da pasta ``<configs>/<appid>``: o primeiro arquivo, na preferência, com algo."""
+    """O layout da pasta ``<configs>/<appid>``: o primeiro arquivo, na preferência, com algo.
+
+    Só contam os layouts que a Steam aplica ao DualSense e ao controle virtual do modo Xbox; o do
+    Switch, do toque no celular e de outro controle desenha outros botões e fica de fora.
+    """
     try:
-        arquivos = sorted(p for p in pasta_do_jogo.glob("controller_*.vdf") if p.is_file())
+        arquivos = [p for p in pasta_do_jogo.glob("controller_*.vdf")
+                    if p.stem in _PREFERENCIA_DO_ARQUIVO and p.is_file()]
     except OSError:
         return LayoutDeFora(ORIGEM_STEAM)
 
-    def ordem(caminho: Path) -> tuple[int, str]:
-        estudo = _PREFERENCIA_DO_ARQUIVO
-        return (estudo.index(caminho.stem) if caminho.stem in estudo else len(estudo), caminho.name)
-
-    for arquivo in sorted(arquivos, key=ordem):
+    for arquivo in sorted(arquivos, key=lambda c: _PREFERENCIA_DO_ARQUIVO.index(c.stem)):
         try:
             with open(arquivo, "rb") as aberto:
                 texto = aberto.read(TETO_DO_ARQUIVO + 1).decode("utf-8", errors="replace")
@@ -288,6 +321,10 @@ def _zona_morta_do_ds4windows(raiz: ET.Element) -> int | None:
 def layout_do_ds4windows(texto: str) -> LayoutDeFora:
     """O perfil XML do DS4Windows: a troca de botões, a luz e a zona morta (de 0 a 127 vira %).
 
+    O botão vem como o DS4Windows o grava: o nome do botão do DualShock e a saída pelo nome do
+    controle do Xbox (``<Cross>B Button</Cross>``); a troca presa a um botão de troca (``Trigger``)
+    fica de fora.
+
     Documento com declaração de tipo ou entidade é recusado antes de ler. XML que não abre, ou
     sem nada que o perfil entenda, é layout vazio.
     """
@@ -299,11 +336,13 @@ def layout_do_ds4windows(texto: str) -> LayoutDeFora:
     except ET.ParseError:
         return vazio
     bruto: dict[str, str] = {}
-    for controle in raiz.iter("Control"):
-        for botoes in controle.iter("Button"):
+    for controle in raiz.findall("Control"):
+        for botoes in controle.findall("Button"):
             for filho in botoes:
+                if filho.get("Trigger"):
+                    continue
                 origem = _BOTOES_DO_DS4WINDOWS.get(filho.tag.lower())
-                destino = _BOTOES_DO_DS4WINDOWS.get((filho.text or "").strip().lower())
+                destino = _SAIDAS_DO_DS4WINDOWS.get((filho.text or "").strip().lower())
                 if origem is not None and destino is not None:
                     bruto[origem] = destino
     return LayoutDeFora(ORIGEM_DS4WINDOWS, _remapeamento_valido(bruto),
