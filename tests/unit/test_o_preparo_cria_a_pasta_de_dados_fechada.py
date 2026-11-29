@@ -3,7 +3,8 @@
 Cobre a D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS: entre o preparo e a primeira subida a pasta
 de dados não fica aberta a outros usuários da máquina. Lar de mentira, umask 0002.
 
-MORDIDA: o ``mkdir`` cru no ``_preparar`` do instalador reprova os dois primeiros testes.
+MORDIDA: o ``mkdir`` cru no ``_preparar`` do instalador reprova os dois primeiros testes; o
+``mkdir`` sem ``mode=0o700`` no ``gravar_na_caixa`` reprova o da opção gravada antes da subida.
 """
 from __future__ import annotations
 
@@ -70,3 +71,18 @@ def test_o_preparo_e_o_supervisor_criam_a_pasta_pelo_mesmo_dono(
     instalar(str(_fonte(tmp_path)), lugares=lar)
     _ligar(lar)
     assert chamadas == [lar.dados / "exemplo"]
+
+
+def test_a_opcao_gravada_antes_da_primeira_subida_nao_abre_a_pasta_de_dados(
+    lar: Lugares, tmp_path: Path, umask_002: None
+) -> None:
+    """A cópia das opções da extensão com processo também cria a pasta de dados."""
+    from hefesto_dualsense4unix.mods import opcoes
+    from hefesto_dualsense4unix.mods.instalador import manifesto_instalado
+
+    opcao = {"id": "claro", "rotulo": "Claro", "tipo": "ligado", "padrao": False}  # (noqa-acento)
+    instalar(str(_fonte(tmp_path, preparar=None, opcoes=[opcao])), lugares=lar)
+    assert not (lar.dados / "exemplo").exists()
+    opcoes.guardar(manifesto_instalado("exemplo", lugares=lar), "claro", True, lar)
+    assert (lar.dados / "exemplo" / opcoes.NOME_DO_ARQUIVO).is_file()
+    assert _modo(lar.dados / "exemplo") == 0o700
