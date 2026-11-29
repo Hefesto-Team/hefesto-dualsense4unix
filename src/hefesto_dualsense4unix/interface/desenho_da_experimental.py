@@ -313,8 +313,29 @@ def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mo
     </div>'''
 
 
+def diario_miolo_html(nome: str, linhas: Sequence[tuple[str, str]]) -> str:
+    """A folha do diário de uma extensão: uma linha por registro, a hora à esquerda, a mais nova
+    em cima; sem registro, a folha fica vazia."""
+    corpo = "".join(
+        f'\n      <div class="lc-linha"><span><code>{_e(hora)}</code></span>'
+        f'<span class="lc-val">{_e(texto)}</span></div>' for hora, texto in linhas)
+    return f'''    <div class="tn-topo">
+      <span class="tn-tit">{ROTULO_DO_DIARIO} \u00b7 {_e(nome)}</span>
+      <a class="tn-x" href="#" data-dica="Fechar">\u00d7</a>
+    </div>
+    <div class="tn-corpo">{corpo}
+    </div>
+    <div class="tn-rod">
+      <a class="btn" href="#">Fechar</a>
+    </div>'''
+
+
 SELO_DA_ORIGEM = {"oficial": "Oficial", "comunidade": "Comunidade", "local": "Local"}
-ACOES_DO_MENU = (("atualizar", "Atualizar"), ("permissoes", "Ver permissões"), ("remover", "Remover"))  # (noqa-acento)
+ROTULO_DO_DIARIO = "Diário"  # (noqa-acento)
+ACOES_DO_MENU = (("atualizar", "Atualizar"), ("permissoes", "Ver permissões"),  # (noqa-acento)
+                 ("diario", ROTULO_DO_DIARIO), ("remover", "Remover"))  # (noqa-acento)
+JANELA_DO_DIARIO = "#diario"
+ID_DA_JANELA_DO_DIARIO = "dia-janela"
 
 ROTULO_DA_CONFIRMACAO = "Confirmar remoção"
 ONDE_DA_CONF = "conf"
@@ -322,11 +343,11 @@ ONDE_DA_CONF = "conf"
 
 def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: bool = False,
               fecha: bool = False, apagado: bool = False) -> str:
-    """O conteúdo do ⋮ de uma extensão: três botões e, se pedido, o que a extensão pode fazer.
+    """O conteúdo do ⋮ de uma extensão: quatro botões e, se pedido, o que a extensão pode fazer.
 
     ``remover`` é o primeiro clique em Remover: o botão passa a dizer «Confirmar remoção».
     ``fecha`` é o ⋮ da janela «Configurar»: a confirmação fecha a janela do lançador que sai.
-    ``apagado`` é o lançador que vem com o Hefesto: os três ficam à vista, sem gesto.
+    ``apagado`` é o lançador que vem com o Hefesto: os quatro ficam à vista, sem gesto.
     """
     if apagado:
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
@@ -336,7 +357,9 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
         alvo = f'data-gesto="mais-da-modificacao" data-v="{_a(chave)}:{acao}"'
         if fecha:
             alvo += f' data-onde="{ONDE_DA_CONF}"'
-        if remover and acao == "remover":
+        if acao == "diario":
+            botoes.append(f'<a class="btn mini" href="{JANELA_DO_DIARIO}" {alvo}>{rotulo}</a>')
+        elif remover and acao == "remover":
             botoes.append(f'<a class="btn mini" href="#" {alvo}>{ROTULO_DA_CONFIRMACAO}</a>' if fecha
                           else f'<button class="btn mini" {alvo}>{ROTULO_DA_CONFIRMACAO}</button>')
         else:
@@ -409,7 +432,7 @@ def extensao_html(ext: Extensao) -> str:
             </div>
             {_chave_html(ext)}
             {_engrenagem_da_extensao(ext)}
-            <button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(ext.chave)}" data-dica="Atualizar, ver as permissões ou remover">⋮</button>{menu}
+            <button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(ext.chave)}" data-dica="Atualizar, ver as permissões, o diário ou remover">⋮</button>{menu}
           </div>'''
 
 
@@ -1808,6 +1831,9 @@ ESTILO_DA_PAGINA = """.mj-aba-faixa { display:flex;align-items:center;gap:10px;m
 #mod-janela .mj-abas > .mj-tela > .mj-pagina > .mj-pagina-quadro { height:auto !important;
   max-height:var(--altura);flex:1 1 auto }
 #mod-janela .mj-pagina-recusa { margin:0;padding:10px 12px;color:var(--texto-suave) }
+#diario .lc-linha { grid-template-columns:110px minmax(0,1fr);min-height:34px }
+#diario .tn-cx { width:720px }
+#diario .tn-corpo { overflow-y:auto }
 """
 _FORA_DA_PAGINA = """(function(){
   if(window.__hefPaginaDaExtensao) return;
@@ -2172,7 +2198,7 @@ def _mais_da_conf(c: Conf) -> str:
     """O ⋮ do topo da janela: o mesmo menu da linha da extensão; no que vem com o Hefesto, apagado."""
     if c.modificacao:
         botao = (f'<button class="ext-mais" data-gesto="mais-da-modificacao" data-v="{_a(c.modificacao)}" '
-                 f'data-onde="{ONDE_DA_CONF}" data-dica="Atualizar, ver as permissões ou remover">⋮</button>')
+                 f'data-onde="{ONDE_DA_CONF}" data-dica="Atualizar, ver as permissões, o diário ou remover">⋮</button>')
         if not c.menu:
             return botao
         return f'{botao}<div class="ext-menu ext-pop aberto" data-menu="{_a(c.modificacao)}">{c.menu}</div>'
@@ -2300,8 +2326,24 @@ PAGINA_DO_DESENHO = PaginaDaJanela(
     'document.getElementById("r").textContent=JSON.stringify(d)},function(e){'
     'document.getElementById("r").textContent=e.message})}</script>',
     "Página da extensão", 80)
-JANELAS = ("novo-lancador", "escolher-jogo", "impedimentos", "lanc-conf", "aceitar",
+JANELAS = ("novo-lancador", "escolher-jogo", "impedimentos", "lanc-conf", "aceitar", "diario",
            "modificacao")  # (noqa-acento)
+DIARIO_DO_DESENHO = (
+    ("05/11 23:44", "Desligada na chave da aba Experimental"),
+    ("05/11 23:44", "O processo parou: o Hefesto pediu"),
+    ("05/11 23:12", "Aparelho 2 saiu da conexão Bluetooth AA:BB:CC:00:00:FF"),
+    ("05/11 22:40", "Recusado: tocar a vibração fina no controle 3, sem essa permissão"),
+    ("05/11 21:03", "Aparelho 2 conectado por Bluetooth AA:BB:CC:00:00:FF"),
+    ("05/11 21:02", "Apresentou-se ao Hefesto"),
+    ("05/11 21:02", "Ligada na chave da aba Experimental"),
+)
+
+
+def janela_do_diario(miolo: str) -> str:
+    """A janela do diário de uma extensão, com ``miolo`` dentro (o :func:`diario_miolo_html`)."""
+    return (f'<div class="tela-nova" id="{JANELA_DO_DIARIO[1:]}">\n'
+            f'  <div class="tn-cx" id="{ID_DA_JANELA_DO_DIARIO}" role="dialog" aria-modal="true" '
+            f'aria-label="Diário da extensão">\n{miolo}\n  </div>\n</div>')  # (noqa-acento)
 
 
 def janela_da_extensao(miolo: str) -> str:
@@ -2325,6 +2367,9 @@ def telas() -> str:
 
     partes = []
     for nome in JANELAS:
+        if nome == "diario":
+            partes.append(janela_do_diario(diario_miolo_html("Minha extensão", DIARIO_DO_DESENHO)))
+            continue
         if nome == "modificacao":  # (noqa-acento)
             partes.append(janela_da_extensao(miolo_do_desenho_da_extensao()))
             continue

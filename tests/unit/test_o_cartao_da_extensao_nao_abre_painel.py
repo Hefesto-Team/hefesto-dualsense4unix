@@ -68,13 +68,14 @@ def test_o_primeiro_clique_na_chave_so_arma_sem_abrir_o_menu(lar, ctx, tmp_path)
     assert segundo["recado"] == "Toque ligada." and _entrada(lar, "toque").ligada is True
     assert exp.ROTULO_DO_SIM not in segundo["blocos"][".ext-lista"]
 
-
+    """O ⋮ é o lugar das ações (Atualizar, Ver permissões, Diário, Remover); «Ver permissões»
+    mostra a lista nele."""
 def test_o_mais_continua_com_as_tres_acoes(lar, ctx, tmp_path) -> None:  # noqa: F811
     """O ⋮ é o lugar das três; «Ver permissões» mostra a lista nele."""
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",)))
     aberto = a07.mais_da_modificacao(ctx, {"v": "toque"}, _Ponte())["blocos"][".ext-lista"]
-    for rotulo in ("Atualizar", "Ver permissões", "Remover"):
+    for rotulo in ("Atualizar", "Ver permissões", "Diário", "Remover"):
         assert rotulo in aberto, rotulo
     pedido = {"v": "toque:permissoes"}  # (noqa-acento)
     com = a07.mais_da_modificacao(ctx, pedido, _Ponte())["blocos"][".ext-lista"]
@@ -180,4 +181,4 @@ def test_o_mais_com_as_permissoes_nao_estica_a_fileira(medida: dict[str, dict], 
     assert m["posicao"] == "fixed", f"o ⋮ com as permissões entrou no fluxo do cartão: {m}"
     assert menu[0] >= 0 and menu[2] <= janela[0], f"o ⋮ sai da janela pelo lado: {m}"
     assert menu[1] >= 0 and menu[3] <= janela[1], f"o ⋮ sai da janela por cima ou por baixo: {m}"
-    assert m["botoes"] == ["Atualizar", "Ver permissões", "Remover"], m
+    assert m["botoes"] == ["Atualizar", "Ver permissões", "Diário", "Remover"], m
