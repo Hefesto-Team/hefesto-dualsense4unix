@@ -117,3 +117,25 @@ def test_o_manifesto_fora_do_git_recusa_dizendo_que_o_git_nao_o_conhece(
     assert "não está no git" in str(exc.value)
     assert not (lar.codigo / ID).exists()
     assert not [p for p in lar.codigo.iterdir() if p.name.startswith(".baixando-")]
+
+
+def test_a_pasta_trocada_por_atalho_para_fora_recusa_e_nao_copia_o_de_fora(
+        lar: Lugares, tmp_path: Path) -> None:
+    """A pasta versionada que vira um atalho para fora da extensão não leva o arquivo de fora."""
+    pasta = _pasta(tmp_path, com_git=True)
+    (pasta / "sub").mkdir()
+    (pasta / "sub" / "f.txt").write_text("de dentro", encoding="utf-8")
+    _git(pasta, "add", "sub/f.txt")
+    _git(pasta, "commit", "-qm", "sub")
+    fora = tmp_path / "fora"
+    fora.mkdir()
+    (fora / "f.txt").write_text("segredo de fora", encoding="utf-8")
+    for arquivo in (pasta / "sub").iterdir():
+        arquivo.unlink()
+    (pasta / "sub").rmdir()
+    (pasta / "sub").symlink_to(fora, target_is_directory=True)
+    destino = tmp_path / "destino"
+    with pytest.raises(InstalacaoRecusadaError, match="atalho para fora"):
+        instalador._copiar_a_pasta(pasta, destino)
+    assert not any("segredo" in f.read_text(encoding="utf-8")
+                   for f in destino.rglob("*") if f.is_file() and not f.is_symlink())
