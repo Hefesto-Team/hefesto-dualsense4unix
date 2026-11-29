@@ -3183,14 +3183,18 @@ check_kernel_watch() {
     local dias_da_janela="${HEFESTO_DOCTOR_JANELA_DIAS:-7}"
     local corte
     corte="$(date -d "${dias_da_janela} days ago" +%Y-%m-%d 2>/dev/null || echo 0000-00-00)"
+    local base logs=()
+    base="$(readlink -f "${log}" 2>/dev/null || echo "${log}")"
+    [[ -f "${base}.1" ]] && logs+=("${base}.1")
+    logs+=("${log}")
 
     _quantos_desde() {
         awk -v tag="[$1]" -v corte="$2" \
             'index($0, tag) && substr($0,1,10) >= corte { n++ } END { print n+0 }' \
-            "${log}" 2>/dev/null || echo 0
+            "${logs[@]}" 2>/dev/null || echo 0
     }
     _quando_o_ultimo() {
-        grep -F "[$1]" "${log}" 2>/dev/null | tail -1 |
+        grep -ahF "[$1]" "${logs[@]}" 2>/dev/null | tail -1 |
             awk '{ d=substr($0,1,10); if (d ~ /^[0-9]{4}-/) printf "%s/%s", substr(d,9,2), substr(d,6,2) }'
     }
     _relata() {
@@ -3208,7 +3212,7 @@ check_kernel_watch() {
                     s = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", s); n += s
                 } else n++
             }
-            END { print n + 0 }' "${log}" 2>/dev/null || echo 0
+            END { print n + 0 }' "${logs[@]}" 2>/dev/null || echo 0
     }
     local tag n resumo="" n_joycon=0 n_joycon_probe=0 n_usb71=0 n_bterr=0
     for tag in USB-71 JOYCON JOYCON-PROBE BT-HCI XHCI BT-ERR; do
@@ -3221,7 +3225,7 @@ check_kernel_watch() {
             BT-ERR) n_bterr="${n}" ;;
         esac
     done
-    info "kernel-watch (${log##*/}), o log INTEIRO desde $(head -1 "${log}" 2>/dev/null | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1):${resumo}"
+    info "kernel-watch (${log##*/}), o log INTEIRO desde $(head -1 "${logs[0]}" 2>/dev/null | grep -aoE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1):${resumo}"
 
     _relata JOYCON "${n_joycon}" "$(_quantos_desde JOYCON "${corte}")" \
         "$(_quando_o_ultimo JOYCON)" \
@@ -3241,7 +3245,7 @@ check_kernel_watch() {
         "$(_quando_o_ultimo BT-ERR)" \
         "o rádio BT acumulou erros [BT-ERR] — rádio sujo; ver os conselhos de posicionamento acima"
     local n_semcontador
-    n_semcontador="$(grep -cF '[BT-SEM-CONTADOR]' "${log}" 2>/dev/null || true)"
+    n_semcontador="$(cat -- "${logs[@]}" 2>/dev/null | grep -acF '[BT-SEM-CONTADOR]' || true)"
     if [[ "${n_semcontador:-0}" -gt 0 ]]; then
         info "o kernel-watch NÃO está medindo os erros do rádio ([BT-SEM-CONTADOR]) — o 'hciconfig' foi depreciado pelo BlueZ e não está aqui, e nenhuma ferramenta viva devolve esses contadores. Não leia 'BT-ERR=0' acima como rádio limpo: é ausência de medida, não medida de ausência. Para recuperá-la, instale bluez-deprecated (ou bluez-deprecated-tools)"
     fi
@@ -3269,8 +3273,11 @@ try:
 except Exception:  # noqa: BLE001
     print("sem-produto")
     raise SystemExit(0)
-with open(sys.argv[1], encoding="utf-8", errors="ignore") as fh:
-    linhas = fh.read().splitlines()
+linhas = []
+for caminho in (os.path.realpath(sys.argv[1]) + ".1", sys.argv[1]):
+    if os.path.isfile(caminho):
+        with open(caminho, encoding="utf-8", errors="ignore") as fh:
+            linhas.extend(fh.read().replace("\x00", "").splitlines())
 tudo = classificar_o_historico(linhas)
 janela = classificar_o_historico(
     [linha for linha in linhas if linha.startswith("#") or linha[:10] >= sys.argv[2]]
