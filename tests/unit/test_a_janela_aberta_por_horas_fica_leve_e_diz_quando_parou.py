@@ -54,6 +54,7 @@ def _piloto(em_prova: bool = False) -> Any:
 
 def test_cem_mil_gestos_sem_dono_deixam_as_coleções_abaixo_do_teto(
         monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """Prova da D-2911-O-RELATO-DO-PILOTO-TEM-TETO."""
     monkeypatch.setattr(pacotes, "gesto_da_pagina", lambda pagina, nome: None)
     piloto = _piloto()
     for i in range(MUITOS):
