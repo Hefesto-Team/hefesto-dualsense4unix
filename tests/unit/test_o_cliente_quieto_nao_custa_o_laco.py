@@ -8,7 +8,8 @@ de 60 s, com a contagem, a pior e a mediana.
 
 MORDIDA: devolver `REDE_DA_BANDEJA_SEC = 3` reprova a régua da bandeja parada; tirar o
 `laco_lento` da tabela do agregado reprova a régua das 200 voltas; olhar só o nome do arquivo
-(sem a pasta vigiada que nasce) reprova a régua do soquete que nasce depois da bandeja.
+(sem a pasta vigiada que nasce) reprova a régua do soquete que nasce depois da bandeja; tirar a
+escuta do item «Perfis» reprova a régua do menu de verdade.
 """
 from __future__ import annotations
 
@@ -229,7 +230,12 @@ def test_abrir_o_menu_pergunta(mesa: _Mesa) -> None:
 def test_o_menu_de_verdade_pergunta_quando_o_hospedeiro_o_abre(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """O menu do `_start_deferred` ouve o `show`, que o dbusmenu emite ao abrir o menu do ícone."""
+    """O menu do `_start_deferred` pergunta quando o hospedeiro abre os Perfis.
+
+    Medido em 29/11/2026 com o AppIndicator de verdade num barramento próprio: o `AboutToShow` e o
+    `opened` do item raiz não emitem nada no `Gtk.Menu`; o `AboutToShow` do item «Perfis» emite o
+    `activate` dele, e o `opened` emite o `show` do submenu.
+    """
     from tests.unit import test_tray_a_listinha as base
 
     class _Indicador:
@@ -266,9 +272,16 @@ def test_o_menu_de_verdade_pergunta_quando_o_hospedeiro_o_abre(
     assert bandeja._start_deferred() is True
     ao_subir = len(perguntas)
 
-    bandeja._menu.emitir("show")
-
+    bandeja._profiles_item.emitir("activate")
     assert len(perguntas) == ao_subir + 1
+    bandeja._profiles_submenu.emitir("show")
+    assert len(perguntas) == ao_subir + 2
+    bandeja._menu.emitir("show")
+    assert len(perguntas) == ao_subir + 3
+
+    bandeja._refresh_inflight = True
+    bandeja._profiles_submenu.emitir("show")
+    assert len(perguntas) == ao_subir + 3
 
 
 def test_a_mudanca_no_meio_da_pergunta_nao_se_perde(mesa: _Mesa) -> None:
