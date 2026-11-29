@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from itertools import pairwise
 from pathlib import Path
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
@@ -175,6 +176,9 @@ class CoopManager:
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
     _nos_vistos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None
     _jogadores_em_falha: frozenset[tuple[str, str]] = frozenset()
+    _apoios: dict[str, _Apoio] = MappingProxyType({})  # type: ignore[assignment]
+    _apoios_pedidos: Mapping[str, str] = MappingProxyType({})
+    _apoio_no_posto_tentado: tuple[str, str] | None = None
 
     def __init__(self, daemon: DaemonProtocol) -> None:
         self._daemon = daemon
@@ -204,9 +208,9 @@ class CoopManager:
         self._esconderijo: dict[str, bool | None] = {}
         self._hidraw_dos_externos: dict[str, str] = {}
         self._pares_de_fora: dict[str, tuple[int, int] | None] = {}
-        self._apoios: dict[str, _Apoio] = {}
-        self._apoios_pedidos: dict[str, str] = {}
-        self._apoio_no_posto_tentado: tuple[str, str] | None = None
+        self._apoios = {}
+        self._apoios_pedidos = {}
+        self._apoio_no_posto_tentado = None
 
     def should_be_active(self) -> bool:
         """True se o co-op deve estar ativo agora (flag + gamepad + 2+ controles)."""
