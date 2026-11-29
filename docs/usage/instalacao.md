@@ -57,7 +57,7 @@ parado.
 | `--no-dkms` | não instala os módulos de kernel, nem os arquivos de `modprobe.d` que os configuram (`hefesto-hid-nintendo.conf` e `hefesto-hid-playstation.conf`) |
 | `--no-systemd` | não instala o serviço |
 | `--no-snd-quirk` | não grava a correção do áudio USB do controle |
-| `--no-proton-pin` | não fixa a versão do Proton dos jogos |
+| `--no-proton-pin` | não fixa a versão do Proton dos jogos e não apaga as versões antigas dele (o padrão apaga de vez as que o Hefesto extraiu e nenhum jogo usa) |
 | `--keep-steam-input` | mantém o Steam Input ligado (o padrão é desligá-lo) |
 | `--no-kernel-watch` | não instala a vigia do diário do kernel |
 | `--force-xwayland` | abre a janela pelo XWayland |
@@ -110,7 +110,7 @@ aplicativos, ou acrescente a pasta ao `PATH`.
 | cmdline do kernel | `usbcore.autosuspend=-1` (só em computador sem bateria) e `usbcore.quirks=054c:0ce6:gn`, pelo kernelstub ou pelo grub. Um valor que já existia é preservado (só o `054c:0df2:gn` que o Hefesto punha até 14/10/2026 sai), e o desinstalador tira só o que o Hefesto pôs |
 | módulos de kernel (DKMS) | `hefesto-hid-playstation`, `hefesto-hid-nintendo`, `hefesto-rtw88-usb` e `hefesto-usb-f-hid`. Eles não apagam os módulos de fábrica e valem a partir do próximo boot. O `hefesto-usb-f-hid` (a resposta dos controles virtuais ao jogo no Proton) troca na hora quando nenhum outro aparelho o usa. `--no-dkms` pula |
 | teclado na tela | `wvkbd` ou `onboard`, pelo gerenciador de pacotes. `--no-osk` pula |
-| a Steam | desliga o Steam Input, põe o Hefesto nas Opções de Inicialização dos jogos e fixa o Proton, sempre com cópia de segurança |
+| a Steam | desliga o Steam Input, põe o Hefesto nas Opções de Inicialização dos jogos e fixa o Proton, sempre com cópia de segurança dos arquivos da Steam; as versões do Proton que o Hefesto extraiu e nenhum jogo usa saem de vez, sem cópia e só com a Steam e os jogos fechados (`--no-proton-pin` evita, e `--dry-run` lista as pastas que sairiam) |
 
 O `hefesto-rtw88-usb` corrige um adaptador Wi-Fi USB (RTL8822BU) que derrubava
 o Bluetooth do controle. Sem um adaptador desses ligado na máquina, o instalador pula o módulo e o vigia do Wi-Fi USB, e diz por quê; ao plugar um, rode `./install.sh` de novo.
