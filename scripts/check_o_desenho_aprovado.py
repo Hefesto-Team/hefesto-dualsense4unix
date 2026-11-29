@@ -111,6 +111,17 @@ def divergencia_do_ignore(texto: str, raiz: Path = RAIZ, ensaio: Path = ENSAIO,
     return sorted(pedido - tem), sorted(tem - pedido)
 
 
+def divergencia_que_reprova(texto: str, raiz: Path = RAIZ, ensaio: Path = ENSAIO,
+                            publicado: Path = PUBLICADO,
+                            em_trabalho: set[str] | None = None) -> tuple[list[str], list[str]]:
+    """A divergência sem as páginas declaradas em trabalho, cujo desenho anda à frente do
+    publicado até o `--publicar`, que regrava o `.ignore`."""
+    faltam, sobram = divergencia_do_ignore(texto, raiz, ensaio, publicado)
+    pasta = ensaio.relative_to(raiz).as_posix()
+    dispensadas = {f"{pasta}/{nome}" for nome in (declaradas() if em_trabalho is None else em_trabalho)}
+    return faltam, [s for s in sobram if s not in dispensadas]
+
+
 def regravar_o_ignore() -> bool:
     """Regrava o `.ignore` quando ele difere do que a árvore pede. True se mexeu."""
     novo = conteudo_do_ignore(RAIZ, ENSAIO, PUBLICADO)
