@@ -1609,8 +1609,7 @@ def _o_que_entrou(novas: Sequence[str]) -> list[str]:
 
 def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str,
                      mod_id: str = "") -> Entrada:
-    """Grava na linha da extensão (``mod_id``, ou a do manifesto) a versão que espera o
-    «Atualizar»; o código fica."""
+    """Grava na linha ``mod_id`` (ou na do manifesto) a versão que espera o «Atualizar»."""
     def _marca(registro: dict[str, Entrada]) -> Entrada:
         entrada = registro[mod_id or manifesto.id]
         entrada.versao_esperando = manifesto.versao
