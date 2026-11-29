@@ -218,7 +218,6 @@ class ServidorDsu:
     def _atender(
         self, sock: socket.socket, dados: bytes, endereco: tuple[str, int], agora: float
     ) -> bool:
-        """Atende o datagrama; False se o limitador, o formato ou a inscrição o recusou."""
         ip, porta = endereco[0], int(endereco[1])
         if not self._limitador.allow(ip, now=agora):
             self._bump("dsu.recusado")
@@ -258,11 +257,6 @@ class ServidorDsu:
         hub: Any,
         agora: float,
     ) -> bool:
-        """Guarda a inscrição do cliente; False (e `dsu.recusado`) se a inscrição não cabe.
-
-        Endereço só vale se um slot publicado o tem, e cada cliente guarda no máximo as chaves que
-        existem (o «todos», os slots, os endereços e os pares slot e endereço).
-        """
         cliente_id = endereco
         slot = pedido.slot if pedido.por_slot else None
         mac = pedido.mac if pedido.por_mac else None
