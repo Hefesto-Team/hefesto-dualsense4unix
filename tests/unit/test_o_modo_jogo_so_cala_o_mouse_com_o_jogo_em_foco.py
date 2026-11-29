@@ -102,6 +102,7 @@ def _fora_do_jogo_ate_soltar(daemon: Daemon, relogio: _Relogio) -> str:
 def test_foco_na_area_de_trabalho_devolve_e_foco_no_jogo_cala(
     relogio: _Relogio, daemon: Daemon
 ) -> None:
+    """D-2911-O-MODO-JOGO-E-ENQUANTO-O-JOGO-ESTA-EM-FOCO."""
     _foco(daemon, JOGO)
     daemon.apply_profile_suppression(True, profile=_perfil_de_jogo(), origin="launch")
     assert daemon._emulation_suppressed is True
