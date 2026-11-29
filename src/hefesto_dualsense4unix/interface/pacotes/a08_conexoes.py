@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses as _dataclasses
-import functools
 import html
 import re
 import sys
@@ -1882,7 +1881,7 @@ def acionador_nova_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
         frase_da_recusa_de_ler,
     )
 
-    abrir = _ABRIR_O_EVENTO or functools.partial(abrir_o_aparelho_de_entrada, aprender=True)
+    abrir = _ABRIR_O_EVENTO or (lambda e: abrir_o_aparelho_de_entrada(e, aprender=True))
     try:
         dispositivo = abrir(evento)
     except AcionadorNaoAutorizadoError:
