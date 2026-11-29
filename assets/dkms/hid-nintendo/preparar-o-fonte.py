@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Põe no lugar o fonte do kernel que roda: o de fábrica dele mais a série de `patch/`.
 
-A ordem: o fonte conferido em `fonte-por-kernel/` (o cache); senão, o de fábrica do kernel,
-achado na árvore do kernel, na fonte da distro ou no stable do kernel.org da versão que os
-headers declaram, conferido pelo `srcversion` do módulo de fábrica, com a série aplicada sem
-fuzz. O veredito vai ao `fonte-<kernel>.txt` da pasta do veredito.
+A ordem: o fonte conferido em `fonte-por-kernel/` (o cache, em camadas pelo `herda.txt`); senão,
+o de fábrica do kernel, achado na árvore do kernel, na fonte da distro ou no stable do
+kernel.org da versão que os headers declaram, conferido pelo `srcversion` do módulo de fábrica,
+com a série aplicada sem fuzz. O veredito vai ao `fonte-<kernel>.txt` da pasta do veredito.
 
 Com `--exclusivo`, roda quando o DKMS lê o `dkms.conf` e imprime o `BUILD_EXCLUSIVE_KERNEL`:
 vazio quando o fonte se preparou (guardado em `fonte-<kernel>.tar`), e um padrão que nenhum
@@ -121,6 +121,21 @@ def _build(kver: str) -> str:
     return kver.rsplit("-", 1)[0] if "-" in kver else kver
 
 
+def _camadas(pasta: Path) -> list[Path] | None:
+    """A pasta do kernel e as de que herda pelo `herda.txt`, da mais própria à mais longe.
+
+    Cada pasta guarda só o que difere da raiz e do kernel de que herda; herdar de pasta que não
+    existe (ou em laço) deixa o kernel sem cache, e o fonte do kernel decide.
+    """
+    camadas = [pasta]
+    while (herda := camadas[-1] / "herda.txt").is_file():
+        proxima = pasta.parent / herda.read_text(encoding="utf-8").strip()
+        if not proxima.is_dir() or proxima in camadas:
+            return None
+        camadas.append(proxima)
+    return camadas
+
+
 def _do_cache(kver: str, modulo: str, destino: Path) -> str | None:
     build = _build(kver)
     por_kernel = AQUI / "fonte-por-kernel"
@@ -132,9 +147,13 @@ def _do_cache(kver: str, modulo: str, destino: Path) -> str | None:
         (por_kernel / "raiz.txt").read_text().split() if (por_kernel / "raiz.txt").is_file() else []
     )
     if pasta.is_dir():
-        for arquivo in pasta.iterdir():
-            if arquivo.is_file():
-                shutil.copyfile(arquivo, destino / arquivo.name)
+        camadas = _camadas(pasta)
+        if camadas is None:
+            return None
+        for camada in reversed(camadas):
+            for arquivo in camada.iterdir():
+                if arquivo.is_file() and arquivo.name != "herda.txt":
+                    shutil.copyfile(arquivo, destino / arquivo.name)
         origem = f"o fonte conferido de {build} no lugar"
     elif build in raiz:
         origem = f"o fonte da raiz serve a {build}"
