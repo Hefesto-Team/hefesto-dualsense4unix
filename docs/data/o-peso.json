@@ -2,31 +2,37 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "peso": {
-      "data": "2026-11-28",
+      "data": "2026-11-29",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 18887865,
+      "piso": 19076176,
       "por_item": {
-        "assets": 724720,
-        "docs": 3563296,
-        "mockup": 1060038,
-        "outros": 149265,
-        "raiz": 132815,
-        "scripts": 1259471,
-        "src": 3989891,
-        "tests": 8008365
+        "assets": 724762,
+        "docs": 3576349,
+        "mockup": 1064118,
+        "outros": 150240,
+        "raiz": 133959,
+        "scripts": 1269835,
+        "src": 4028288,
+        "tests": 8128622
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou na costura de faixa-2911 (+188.311); o piso sobe ao número da integração para os conjuntos que restam, e a leva seguinte abre com piso novo",
       "subidas": [
         {
           "data": "2026-11-28",
           "de": 18202354,
           "para": 19190712,
           "razao": "abertura da leva auditoria-1911 (conjunto peso-2811): o piso é o peso de b98fac0f4, o topo da integração, medido por scripts/o-peso.py; o orçamento é o de D-1911-O-TAMANHO-TEM-ORCAMENTO"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 18887865,
+          "para": 19076176,
+          "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou na costura de faixa-2911 (+188.311); o piso sobe ao número da integração para os conjuntos que restam, e a leva seguinte abre com piso novo"
         }
       ],
       "unidade": "tokens",
-      "universo": 4203
+      "universo": 4247
     }
   },
   "orcamento": {
