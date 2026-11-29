@@ -4550,8 +4550,8 @@ class Passo:
         return fora
 
     def _sob_o_teto(self, uniq: str, amostras: Any, forca: float) -> Any:
-        """O corpo de ``uniq`` sob o teto dele, na ``forca`` da cena: o susto sai a 70% do pico do
-        topo da barra e solta devagar; o ganho do Sensor háptico vem depois, na via do controle."""
+        """O corpo de ``uniq`` sob o teto dele, na ``forca`` da cena: o susto sai no teto e solta
+        devagar."""
         teto = self._tetos_do_corpo.setdefault(uniq, formas_de_haptica.TetoDoCorpo())
         meu = teto.passar(amostras)
         return meu if forca == 1.0 else array("f", [x * forca for x in meu])
