@@ -696,7 +696,7 @@ def _o_que_nao_guardou(nome: str) -> str:
             f"perfil “{nome}” para gravar.")
 
 
-def _guardar_no_perfil(ctx: Contexto, *, no_computador: bool = False, **campos: Any) -> str:
+def _guardar_no_perfil(ctx: Contexto, **campos: Any) -> str:
     """Grava o que ESTE clique mudou onde a marca do cartão diz. Disco, e nada mais.
 
     Aceita `teclado_emulado=`, `teclado_so_no_jogo=` e `teclado_sempre=` (lista «Função do
@@ -716,7 +716,7 @@ def _guardar_no_perfil(ctx: Contexto, *, no_computador: bool = False, **campos: 
     IGUALDADE, não um relógio (mais forte que o `_so_abriu_o_seletor` da aba 04: cobre também
     arrastar e voltar ao valor de origem).
     """
-    nome = "" if no_computador else perfil.nome_do_ativo(ctx.state).strip()
+    nome = perfil.nome_do_ativo(ctx.state).strip()
     loader = perfil._com_o_src()
     if nome:
         try:
@@ -962,16 +962,30 @@ def escolha_do_point_and_click_mora_no_perfil(ctx: Contexto) -> bool:
     return bool((perfil.ativo(nome).get("mouse") or {}).get("point_and_click"))
 
 
+def _guardar_so_a_escolha_no_computador(valor: str) -> str:
+    """Grava `mouse.point_and_click` no computador e nada mais. Devolve a frase do que não deu."""
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    try:
+        opc.gravar("mouse", {"mouse": {"point_and_click": valor}}, origem="interface-nova")
+    except (OSError, ValueError):
+        return _o_que_nao_guardou("")
+    return ""
+
+
 def guardar_a_escolha_do_point_and_click(
         ctx: Contexto, valor: str, p: Any, *, de_onde_veio: bool = False) -> str:
     """Grava `valor` em `mouse.point_and_click` e pede ao serviço que reponha a tabela.
 
     Sem `de_onde_veio`, grava onde o cartão manda (o perfil ativo, ou o computador sem perfil).
     Com ele, no lugar de onde a escolha de agora veio: o perfil ativo, se a escolha mora nele;
-    senão o computador. Devolve a frase do que não deu, ou `""`.
+    senão o computador, e ali só a escolha (as velocidades do jogo ativo não descem ao
+    computador). Devolve a frase do que não deu, ou `""`.
     """
-    no_computador = de_onde_veio and not escolha_do_point_and_click_mora_no_perfil(ctx)
-    recado = _guardar_no_perfil(ctx, no_computador=no_computador, point_and_click=valor)
+    if de_onde_veio and not escolha_do_point_and_click_mora_no_perfil(ctx):
+        recado = _guardar_so_a_escolha_no_computador(valor)
+    else:
+        recado = _guardar_no_perfil(ctx, point_and_click=valor)
     if not recado:
         try:
             p.resultado(REPOR_O_POINT_AND_CLICK)
