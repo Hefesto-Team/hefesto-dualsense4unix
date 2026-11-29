@@ -12,9 +12,6 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 
-_VPAD_MARCA_NO_NOME = "(Hefesto P"
-
-
 _RESULTADO_RE = re.compile(r"^\[steam-input\] resultado=(\S+)\s*$", re.MULTILINE)
 
 

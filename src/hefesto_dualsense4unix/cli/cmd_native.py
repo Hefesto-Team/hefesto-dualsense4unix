@@ -31,10 +31,13 @@ def _call_sync(method: str, params: dict[str, Any] | None = None) -> Any:
         prazo_vencido,
         teto_da_linha_de_comando,
     )
+    from hefesto_dualsense4unix.cli.chamada_ao_servico import dizer_se_nao_guardou
     from hefesto_dualsense4unix.cli.ipc_client import IpcError
 
     try:
-        return _run_call(method, params, timeout=teto_da_linha_de_comando(method))
+        corpo = _run_call(method, params, timeout=teto_da_linha_de_comando(method))
+        dizer_se_nao_guardou(console, corpo)
+        return corpo
     except IpcError as exc:
         if prazo_vencido(exc):
             console.print(f"[yellow]{FRASE_DO_PRAZO_VENCIDO}[/yellow]")

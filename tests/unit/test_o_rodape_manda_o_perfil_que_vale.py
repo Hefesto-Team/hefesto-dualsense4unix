@@ -44,6 +44,7 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 from hefesto_dualsense4unix.utils import session, xdg_paths
+from tests.unit import servico_de_mentira
 
 APPID = 9912410
 JOGO = "Mad King Redemption"
@@ -265,7 +266,7 @@ def _reiniciar(a09: Any, monkeypatch: pytest.MonkeyPatch, servico: _Servico) -> 
                 servico.reiniciou()
             return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-    monkeypatch.setattr(a09, "_matriz", lambda: _Janela())
+    servico_de_mentira.instalar(_Janela(), monkeypatch)
     a09.reiniciar(SimpleNamespace(state={}), {}, None)
 
 
@@ -408,7 +409,7 @@ def test_o_aplicar_durante_o_restart_espera_o_servico_voltar(
                 _gesto("aplicar", servico, {"active_profile": JOGO})
             return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-    monkeypatch.setattr(a09, "_matriz", lambda: _Janela())
+    servico_de_mentira.instalar(_Janela(), monkeypatch)
     a09.reiniciar(SimpleNamespace(state={}), {}, None)
     mundo.dormir(10.0)
     assert servico.pedidos, "o gesto não mandou nada"
@@ -455,7 +456,7 @@ def test_o_restart_que_estoura_o_prazo_segue_esperando_o_start(
                 _gesto(gesto, servico, {"active_profile": ""})
             return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-    monkeypatch.setattr(a09, "_matriz", lambda: _Janela())
+    servico_de_mentira.instalar(_Janela(), monkeypatch)
     a09.reiniciar(SimpleNamespace(state={}), {}, None)
     assert len(filas) == 1, "o restart estourado não pôs o start na fila"
     filas[0]()
@@ -498,7 +499,7 @@ def test_o_gesto_que_solta_com_o_restart_estourado_espera_antes_do_start_da_fila
                 servico.reiniciou()
             return SimpleNamespace(returncode=0, stderr="", stdout="")
 
-    monkeypatch.setattr(a09, "_matriz", lambda: _Janela())
+    servico_de_mentira.instalar(_Janela(), monkeypatch)
     a09.reiniciar(SimpleNamespace(state={}), {}, None)
     assert len(filas) == 1, "o restart estourado não pôs o start na fila"
     soltou: list[int] = []
@@ -552,7 +553,7 @@ def test_o_reiniciar_que_falha_apaga_a_marca(
             return SimpleNamespace(returncode=1 if args[0] == "restart" else 0,
                                    stderr="", stdout="")
 
-    monkeypatch.setattr(a09, "_matriz", lambda: _Janela())
+    servico_de_mentira.instalar(_Janela(), monkeypatch)
     with pytest.raises(RuntimeError):
         a09.reiniciar(SimpleNamespace(state={}), {}, None)
     assert not session.reinicio_em_curso()

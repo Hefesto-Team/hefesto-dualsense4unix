@@ -373,7 +373,3 @@ class ProfilesActionsMixin(CaronaDoWrapperMixin):
         tetos = [p.priority for p in cache if p.e_catch_all]
         base = max(tetos) if tetos else 0
         return max(0, min(PRIORIDADE_MAXIMA, base + _FOLGA_ACIMA_DO_CATCH_ALL))
-
-
-    def _toast_profile(self, msg: str) -> None:
-        self._status_toast("profiles", msg)

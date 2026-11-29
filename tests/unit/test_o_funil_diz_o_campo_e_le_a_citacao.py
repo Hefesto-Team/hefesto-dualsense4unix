@@ -25,6 +25,7 @@ import hefesto_vivo as hv
 from hefesto_dualsense4unix.interface import frases_banidas as fb
 from hefesto_dualsense4unix.interface.pacotes import Contexto
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
+from tests.unit import servico_de_mentira
 
 PAGINA = "09-sistema.html"
 CAMPO = a09.REGISTRO
@@ -75,8 +76,9 @@ def servico(monkeypatch: pytest.MonkeyPatch, limpo: None) -> dict[str, Any]:
                                stderr="", returncode=0)
 
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(a09, "_matriz", lambda: SimpleNamespace(
-        _systemctl_status_text=lambda unidade: STATUS))
+    servico_de_mentira.instalar(
+        SimpleNamespace(_systemctl_status_text=lambda unidade: STATUS), monkeypatch,
+        so_o_que_declara=True)
     return estado
 
 

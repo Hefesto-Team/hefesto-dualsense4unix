@@ -46,6 +46,7 @@ import pytest
 
 from hefesto_dualsense4unix.interface import onde, pacotes
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema
+from tests.unit import servico_de_mentira
 
 RAIZ = pathlib.Path(onde.RAIZ)
 
@@ -68,7 +69,7 @@ DO_MOCKUP = ("Cosmic Red", "Starlight Blue")
 
 
 class JanelaDeMentira:
-    """O dublê do `DaemonActionsMixin` — e ele NÃO fala com o systemd."""
+    """O dublê do serviço do systemd — e ele NÃO fala com o systemd."""
 
     def _systemctl_status_text(self, unit: str) -> str:
         return "● unidade ativa"
@@ -79,10 +80,10 @@ DIARIO_DE_MENTIRA = "set 25 21:00:00 daemon pronto"
 
 @pytest.fixture
 def a09(monkeypatch):
-    a09_sistema._JANELA_ANTIGA[:] = [JanelaDeMentira()]
+    servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(a09_sistema, "_diario", lambda: DIARIO_DE_MENTIRA)
     yield a09_sistema
-    a09_sistema._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
 
 
 def test_o_controle_do_radio_e_nomeado_pela_mesa() -> None:

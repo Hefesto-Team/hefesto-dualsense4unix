@@ -55,14 +55,13 @@ def abrir_o_painel() -> None:
 
 def mexer_no_servico(verbo: str) -> bool:
     """`restart` · `stop` · `start` pela unit desta instalação."""
-    from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+    from hefesto_dualsense4unix.app.actions import daemon_actions
 
     unit = identidade.atual().unit_daemon
-    janela = DaemonActionsMixin()
     if verbo in ("start", "restart"):
-        janela._invoke_systemctl(["reset-failed", unit], check=False)
+        daemon_actions.invoke_systemctl(["reset-failed", unit], check=False)
     pedido_ao_servico.anotar(verbo, "bandeja", MOTIVOS_DA_BANDEJA.get(verbo, verbo))
-    resultado = janela._invoke_systemctl([verbo, unit], capture=True)
+    resultado = daemon_actions.invoke_systemctl([verbo, unit], capture=True)
     pegou = getattr(resultado, "returncode", -1) == 0
     if verbo == "restart" and pegou:
         repor_o_lancador()

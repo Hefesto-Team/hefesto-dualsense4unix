@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 27186,
+      "piso": 27184,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -198,7 +198,7 @@
         "interface/pacotes/a06_navegacao.py": 145,
         "interface/pacotes/a07_lancadores.py": 349,
         "interface/pacotes/a08_conexoes.py": 274,
-        "interface/pacotes/a09_sistema.py": 811,
+        "interface/pacotes/a09_sistema.py": 809,
         "interface/pacotes/a10_perfis.py": 598,
         "interface/pacotes/a11_calibrar_sensores.py": 76,
         "interface/pacotes/a12_mapa_das_portas.py": 39,

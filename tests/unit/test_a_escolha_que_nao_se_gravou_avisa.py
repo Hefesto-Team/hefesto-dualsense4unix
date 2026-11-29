@@ -149,9 +149,12 @@ def test_com_a_pasta_so_de_leitura_de_verdade_o_freestyle_set_diz_que_nao_guardo
 def test_a_linha_de_comando_diz_que_vale_so_ate_reiniciar(
     monkeypatch: pytest.MonkeyPatch, guardado: bool, diz: bool
 ) -> None:
+    from hefesto_dualsense4unix.app import ipc_bridge
+
+    corpo = {"status": "ok", "freestyle_ligado": True, "guardado": guardado}
     monkeypatch.setattr(
-        cmd_freestyle, "chamar",
-        lambda *_a, **_k: {"status": "ok", "freestyle_ligado": True, "guardado": guardado},
+        ipc_bridge, "pedir_ao_servico",
+        lambda *_a, **_k: ipc_bridge.Desfecho(ipc_bridge.ATENDEU, corpo),
     )
     resultado = CliRunner().invoke(cmd_freestyle.app, ["on"], env={"COLUMNS": "200"})
     assert resultado.exit_code == 0

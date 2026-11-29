@@ -58,6 +58,25 @@ class _BandeirasLidas:
 
 _BANDEIRAS_LIDAS: ContextVar[_BandeirasLidas | None] = ContextVar("bandeiras_lidas", default=None)
 
+_FALHAS_DO_PEDIDO: ContextVar[list[str] | None] = ContextVar("falhas_do_pedido", default=None)
+
+
+@contextlib.contextmanager
+def contando_as_falhas_de_gravacao() -> Iterator[list[str]]:
+    """Neste contexto, a gravação de marca que falha põe o nome do evento na lista devolvida."""
+    falhas: list[str] = []
+    marca = _FALHAS_DO_PEDIDO.set(falhas)
+    try:
+        yield falhas
+    finally:
+        _FALHAS_DO_PEDIDO.reset(marca)
+
+
+def _anotar_a_falha(evento: str) -> None:
+    falhas = _FALHAS_DO_PEDIDO.get()
+    if falhas is not None:
+        falhas.append(evento)
+
 
 def _texto_no_disco(nome: str) -> str | None:
     caminho = config_dir() / nome
@@ -77,6 +96,7 @@ def _escrever_sem_levantar(nome: str, texto: str | None) -> None:
         _escrever_no_disco(nome, texto)
     except Exception as exc:
         logger.warning("bandeira_nao_gravada", bandeira=nome, err=str(exc))
+        _anotar_a_falha("bandeira_nao_gravada")
 
 
 def _ler_a_bandeira(nome: str) -> str | None:
@@ -136,6 +156,7 @@ def _gravando(evento: str, **campos: Any) -> Iterator[_Gravacao]:
     except Exception as exc:
         gravacao.gravou = False
         logger.warning(evento, err=str(exc), **campos)
+        _anotar_a_falha(evento)
 
 
 def _session_path() -> Path:
@@ -1165,6 +1186,7 @@ __all__ = [
     "ARRANJO_NAVEGACAO",
     "ARRANJO_POINT_AND_CLICK",
     "a_escolha_do_usuario",
+    "contando_as_falhas_de_gravacao",
     "encerrar_o_reinicio",
     "espelhar_a_escolha",
     "esquecer_a_escolha",

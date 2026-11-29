@@ -4,9 +4,8 @@ from __future__ import annotations
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import Literal
 
-from hefesto_dualsense4unix.app.actions.base import WidgetAccessMixin
 from hefesto_dualsense4unix.daemon.service_install import SERVICE_NORMAL
 from hefesto_dualsense4unix.integrations.steam_launch_options import juntar_rotulos
 from hefesto_dualsense4unix.utils import repo_files
@@ -622,114 +621,111 @@ def format_proton_lock_result(result: object) -> str:
     return msg
 
 
-class DaemonActionsMixin(WidgetAccessMixin):
-    """Controla a aba Sistema (o `daemon_box` do Glade)."""
-
-    def _find_repo_file(self, relpath: str) -> Path | None:
-        """Localiza um arquivo do repo (ex.: scripts/install_snd_quirk.sh).
-
-        A busca é de `utils/repo_files` — esta era uma das cinco listas de
-        "onde estão os scripts", e a que contava a raiz do checkout à mão já
-        pagou a BUG-GUI-REPO-ROOT-OFFBYONE-01 (os botões do cartão anti-storm
-        viravam no-op SILENCIOSO: toast de sucesso, nada executado).
-        """
-        return encontrar_arquivo_do_repo(relpath, bases=BASES_DE_INSTALACAO)
+ESTADOS_COM_DAEMON_DE_PE: frozenset[str] = frozenset(
+    {"online_systemd", "online_avulso", "iniciando", "mudando"}
+)
 
 
-    _ESTADOS_COM_DAEMON_DE_PE: ClassVar[frozenset[str]] = frozenset(
-        {"online_systemd", "online_avulso", "iniciando", "mudando"}
+def find_repo_file(relpath: str) -> Path | None:
+    """Localiza um arquivo do repo (ex.: scripts/install_snd_quirk.sh).
+
+    A busca é de `utils/repo_files`, a lista única de "onde estão os scripts".
+    """
+    return encontrar_arquivo_do_repo(relpath, bases=BASES_DE_INSTALACAO)
+
+
+def read_daemon_pid() -> int | None:
+    """O PID de quem segura a vez do daemon, ou None se ninguém segura (número velho)."""
+    try:
+        from hefesto_dualsense4unix.utils.single_instance import quem_segura_a_vez
+    except Exception:
+        return None
+    return quem_segura_a_vez("daemon")
+
+
+def daemon_pid_alive() -> bool:
+    """Retorna True se alguém segura a vez do daemon (o número do arquivo não basta)."""
+    return read_daemon_pid() is not None
+
+
+def invoke_systemctl(
+    args: list[str],
+    *,
+    capture: bool = False,
+    check: bool = False,
+) -> subprocess.CompletedProcess[str] | None:
+    """`systemctl --user <args>` com o prazo do verbo; `None` sem systemctl."""
+    try:
+        return subprocess.run(
+            ["systemctl", "--user", *args],
+            capture_output=capture,
+            text=True,
+            check=check,
+            timeout=prazo_do_systemctl(args),
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(args, PRAZO_ESTOURADO_RC, "", "")
+    except (FileNotFoundError, subprocess.SubprocessError):
+        return None
+
+
+def systemctl_oneline(args: list[str]) -> str:
+    """A primeira linha da saída do `systemctl --user <args>`, vazia sem systemctl."""
+    result = invoke_systemctl(args, capture=True, check=False)
+    if result is None:
+        return ""
+    return (result.stdout or "").strip().splitlines()[:1][0] if result.stdout.strip() else ""
+
+
+def systemctl_status_text(unit: str) -> str:
+    """O texto de `systemctl --user status <unit>`."""
+    result = invoke_systemctl(
+        ["status", unit, "--no-pager", "-n", "0"], capture=True, check=False
     )
+    if result is None:
+        return "(systemctl indisponível)"
+    return (result.stdout or "") + (result.stderr or "")
 
 
-    def _daemon_pid_alive(self) -> bool:
-        """Retorna True se alguém segura a vez do daemon (o número do arquivo não basta)."""
-        return self._read_daemon_pid() is not None
+def is_service_active() -> str:
+    """Retorna saída de `systemctl --user is-active hefesto-dualsense4unix.service`.
 
-    def _is_service_active(self) -> str:
-        """Retorna saída de `systemctl --user is-active hefesto-dualsense4unix.service`.
-
-        Retorna string vazia se systemctl indisponível.
-        """
-        result = self._invoke_systemctl(
-            ["is-active", SERVICE_NORMAL], capture=True, check=False
-        )
-        if result is None:
-            return ""
-        return (result.stdout or "").strip()
+    Retorna string vazia se systemctl indisponível.
+    """
+    result = invoke_systemctl(["is-active", SERVICE_NORMAL], capture=True, check=False)
+    if result is None:
+        return ""
+    return (result.stdout or "").strip()
 
 
-    def _read_daemon_pid(self) -> int | None:
-        """O PID de quem segura a vez do daemon, ou None se ninguém segura (número velho)."""
+def daemon_status() -> DaemonStatus:
+    """O estado canônico do daemon: o `is-active` da unit cruzado com quem segura a vez.
+
+    `activating` é iniciando; `deactivating` e `reloading` são mudando. Nos demais, o processo
+    é o de `quem_segura_a_vez`: com a unit ativa é online_systemd (iniciando se não há dono);
+    com a unit parada é online_avulso (offline se não há dono).
+    """
+    estado_da_unit = systemctl_oneline(["is-active", SERVICE_NORMAL])
+    if estado_da_unit == "activating":
+        return "iniciando"
+    if estado_da_unit in ("deactivating", "reloading"):
+        return "mudando"
+    systemd_active = estado_da_unit == "active"
+    pid = read_daemon_pid()
+    process_alive: bool
+    if pid is not None:
         try:
-            from hefesto_dualsense4unix.utils.single_instance import quem_segura_a_vez
+            from hefesto_dualsense4unix.utils.single_instance import is_alive
+            process_alive = is_alive(pid)
         except Exception:
-            return None
-        return quem_segura_a_vez("daemon")
-
-    def _daemon_status(self) -> DaemonStatus:
-        """O estado canônico do daemon: o `is-active` da unit cruzado com quem segura a vez.
-
-        `activating` é iniciando; `deactivating` e `reloading` são mudando. Nos demais, o processo
-        é o de `quem_segura_a_vez`: com a unit ativa é online_systemd (iniciando se não há dono);
-        com a unit parada é online_avulso (offline se não há dono).
-        """
-        estado_da_unit = self._systemctl_oneline(["is-active", SERVICE_NORMAL])
-        if estado_da_unit == "activating":
-            return "iniciando"
-        if estado_da_unit in ("deactivating", "reloading"):
-            return "mudando"
-        systemd_active = estado_da_unit == "active"
-        pid = self._read_daemon_pid()
-        process_alive: bool
-        if pid is not None:
-            try:
-                from hefesto_dualsense4unix.utils.single_instance import is_alive
-                process_alive = is_alive(pid)
-            except Exception:
-                process_alive = False
-        else:
             process_alive = False
+    else:
+        process_alive = False
 
-        if systemd_active and process_alive:
-            return "online_systemd"
-        if not systemd_active and process_alive:
-            return "online_avulso"
-        if systemd_active and not process_alive:
-            return "iniciando"
-        return "offline"
-
-
-    def _systemctl_oneline(self, args: list[str]) -> str:
-        result = self._invoke_systemctl(args, capture=True, check=False)
-        if result is None:
-            return ""
-        return (result.stdout or "").strip().splitlines()[:1][0] if result.stdout.strip() else ""
-
-    def _systemctl_status_text(self, unit: str) -> str:
-        result = self._invoke_systemctl(
-            ["status", unit, "--no-pager", "-n", "0"], capture=True, check=False
-        )
-        if result is None:
-            return "(systemctl indisponível)"
-        return (result.stdout or "") + (result.stderr or "")
-
-
-    def _invoke_systemctl(
-        self,
-        args: list[str],
-        *,
-        capture: bool = False,
-        check: bool = False,
-    ) -> subprocess.CompletedProcess[str] | None:
-        try:
-            return subprocess.run(
-                ["systemctl", "--user", *args],
-                capture_output=capture,
-                text=True,
-                check=check,
-                timeout=prazo_do_systemctl(args),
-            )
-        except subprocess.TimeoutExpired:
-            return subprocess.CompletedProcess(args, PRAZO_ESTOURADO_RC, "", "")
-        except (FileNotFoundError, subprocess.SubprocessError):
-            return None
+    if systemd_active and process_alive:
+        return "online_systemd"
+    if not systemd_active and process_alive:
+        return "online_avulso"
+    if systemd_active and not process_alive:
+        return "iniciando"
+    return "offline"

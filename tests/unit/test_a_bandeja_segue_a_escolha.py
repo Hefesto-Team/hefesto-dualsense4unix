@@ -295,10 +295,10 @@ def test_o_retomar_o_ativar_e_o_start_trazem_a_bandeja(
     a09.desligar(ctx, {}, _Ponte())
     assert chamadas == ["bandeja"], chamadas
     chamadas.clear()
-    from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+    from hefesto_dualsense4unix.app.actions import daemon_actions
 
-    monkeypatch.setattr(DaemonActionsMixin, "_invoke_systemctl",
-                        lambda _s, *_a, **_k: subprocess.CompletedProcess([], 0))
+    monkeypatch.setattr(daemon_actions, "invoke_systemctl",
+                        lambda *_a, **_k: subprocess.CompletedProcess([], 0))
     assert ab.mexer_no_servico("start")
     assert ab.mexer_no_servico("stop")
     assert chamadas == ["bandeja"], "só o «start» devolve a bandeja; o «stop» não"

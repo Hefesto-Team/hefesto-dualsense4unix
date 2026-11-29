@@ -85,7 +85,7 @@ async def test_enabled_bool_preserva_contrato_original() -> None:
     res = await _Handlers(d)._handle_mouse_emulation_set(
         {"enabled": True, "speed": 7, "scroll_speed": 2}
     )
-    assert res == {"status": "ok", "enabled": True}
+    assert res == {"status": "ok", "enabled": True, "guardado": True}
     assert d.emulation_calls == [(True, 7, 2)]
     assert d.speed_calls == []
 

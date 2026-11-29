@@ -60,8 +60,8 @@ ENDERECOS: dict[str, str] = {
 GESTOS: dict[str, str] = {
     "parar-ou-retomar": "`a09_sistema.desligar` — com a pausa ativa, IPC "
     "`daemon.resume` (daemon/ipc_server.py:125); com o serviço de pé, "
-    "`systemctl --user stop` em dois cliques e `_user_stopped_daemon` armado "
-    "(o mesmo de `daemon_actions.on_daemon_stop:2234`); com ele parado, "
+    "`systemctl --user stop` em dois cliques e a parada lembrada "
+    "(`a09_sistema.lembrar_o_parar`); com ele parado, "
     "`a09_sistema.ativar_o_servico`.",
     "reiniciar": "`daemon_actions.on_daemon_service_restart:2277`",
     "atualizar": "`daemon_actions.on_daemon_refresh:2267`",
@@ -123,7 +123,7 @@ class Leitura(NamedTuple):
 
     Cada campo nomeia quem o produz, e nenhum deles é produzido aqui:
 
-    :param status: ``daemon_actions._daemon_status()`` — um de
+    :param status: ``daemon_actions.daemon_status()`` — um de
         ``online_systemd``, ``online_avulso``, ``iniciando``, ``mudando``, ``offline``.
     :param autostart: a saída crua de ``systemctl --user is-enabled``.
     :param state: o ``daemon.state_full``, ou ``None`` com o daemon calado.
@@ -549,9 +549,9 @@ def exame(achados: list[tuple[str, ...]] | None) -> dict[str, Any]:
 
 def _de_pe_do_dono() -> tuple[str, ...]:
     """Os estados em que o serviço está DE PÉ — LIDOS do dono, não digitados."""
-    from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+    from hefesto_dualsense4unix.app.actions.daemon_actions import ESTADOS_COM_DAEMON_DE_PE
 
-    return tuple(sorted(DaemonActionsMixin._ESTADOS_COM_DAEMON_DE_PE))
+    return tuple(sorted(ESTADOS_COM_DAEMON_DE_PE))
 
 
 DE_PE = _de_pe_do_dono()

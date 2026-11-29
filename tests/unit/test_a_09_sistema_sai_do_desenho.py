@@ -8,6 +8,7 @@ import sys
 from typing import Any
 
 import pytest
+from tests.unit import servico_de_mentira
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
@@ -33,7 +34,7 @@ ESTADO = {
 
 
 class JanelaDeMentira:
-    """O dublê de `DaemonActionsMixin` — e ele NÃO fala com o systemd."""
+    """O dublê do serviço do systemd — e ele NÃO fala com o systemd."""
 
     def __init__(self, status="online_systemd", texto="● unidade ativa", rc=0):
         self.status, self.texto, self.rc = status, texto, rc
@@ -70,7 +71,7 @@ def a09(monkeypatch):
 
     gravar_maquina({"orcamento": {"teto": TETO_POR_PERFIL[PERFIL_BATERIA_LONGA]}})
 
-    mod._JANELA_ANTIGA[:] = [JanelaDeMentira()]
+    servico_de_mentira.instalar(JanelaDeMentira())
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
     from hefesto_dualsense4unix.integrations import reposicao_dos_lancadores as rl
 
@@ -88,7 +89,7 @@ def a09(monkeypatch):
     mod._PRONTUARIO_EM_VOO[0] = False
     mod._PAINEL[0] = None
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     mod._LENTO.clear()
     mod._PRONTUARIO.clear()
     mod._PAINEL[0] = None
@@ -238,7 +239,7 @@ def test_o_aceso_do_perfil_de_bateria_e_dado(a09, ctx):
      ("iniciando", "iniciando")])
 def test_o_estado_do_servico_vem_da_matriz_de_tres_fontes(a09, matriz, esperado):
     """Os quatro estados chegam à tela — não os dois que esta aba colapsava."""
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status=matriz)]
+    servico_de_mentira.instalar(JanelaDeMentira(status=matriz))
     assert a09._status_do_daemon(ESTADO) == esperado, (
         f"a matriz respondeu {matriz!r} e a aba disse "
         f"{a09._status_do_daemon(ESTADO)!r} — os dois estados que a camada de "
@@ -253,7 +254,7 @@ def test_o_daemon_que_responde_nao_e_chamado_de_desligado(a09):
     faria a tela dizer "Desligado" sobre um daemon que acabou de publicar o
     estado inteiro.
     """
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(status="offline")]
+    servico_de_mentira.instalar(JanelaDeMentira(status="offline"))
     assert a09._status_do_daemon(ESTADO) == "online_avulso"
     assert a09._status_do_daemon(None) == "offline"
 
@@ -395,7 +396,7 @@ def test_o_autostart_manda_enable_ou_disable_conforme_o_lido(a09, ctx, monkeypat
         "no stdout do processo.")
 
     janela = JanelaDeMentira()
-    a09._JANELA_ANTIGA[:] = [janela]
+    servico_de_mentira.instalar(janela)
     monkeypatch.setattr(a09, "_autostart", lambda: "enabled")
     acao(ctx, {}, None)
     assert janela.comandos == [["disable", a09._unidade()]], (
@@ -411,7 +412,7 @@ def test_o_autostart_manda_enable_ou_disable_conforme_o_lido(a09, ctx, monkeypat
 def test_o_autostart_recusa_quando_nao_sabe_o_estado(a09, ctx, monkeypatch):
     """Sem `is-enabled` legível, ele NÃO adivinha — recusa dizendo."""
     janela = JanelaDeMentira()
-    a09._JANELA_ANTIGA[:] = [janela]
+    servico_de_mentira.instalar(janela)
     monkeypatch.setattr(a09, "_autostart", lambda: None)
     acao = __import__("pacotes").gesto_da_pagina("09-sistema.html", "autostart")
     with pytest.raises(RuntimeError):
@@ -422,7 +423,7 @@ def test_o_autostart_recusa_quando_nao_sabe_o_estado(a09, ctx, monkeypatch):
 def test_o_reiniciar_faz_reset_failed_antes(a09, ctx):
     """`reset-failed` + `restart`, nesta ordem — é a sequência da janela antiga."""
     janela = JanelaDeMentira()
-    a09._JANELA_ANTIGA[:] = [janela]
+    servico_de_mentira.instalar(janela)
     acao = __import__("pacotes").gesto_da_pagina("09-sistema.html", "reiniciar")
     acao(ctx, {}, None)
     assert janela.comandos == [["reset-failed", a09._unidade()],
@@ -434,7 +435,7 @@ def test_o_reiniciar_faz_reset_failed_antes(a09, ctx):
 
 def test_o_systemctl_que_falha_recusa_dizendo(a09, ctx):
     """`rc != 0` vira `RuntimeError` com o `stderr` junto — nunca silêncio."""
-    a09._JANELA_ANTIGA[:] = [JanelaDeMentira(rc=1)]
+    servico_de_mentira.instalar(JanelaDeMentira(rc=1))
     acao = __import__("pacotes").gesto_da_pagina("09-sistema.html", "reiniciar")
     with pytest.raises(RuntimeError) as erro:
         acao(ctx, {}, None)

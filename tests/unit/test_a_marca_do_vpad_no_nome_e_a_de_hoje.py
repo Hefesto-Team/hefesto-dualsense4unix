@@ -26,12 +26,12 @@ uma redação nova: é a `VPAD_MARCA_NO_NOME` de `scripts/identidade_do_vpad.py`
 a régua única desta casa, cujo cabeçalho já registrava em 12/08 que *"há código
 nesta casa que ainda procura o nome velho"*. Era este.
 
-AS TRÊS PONTAS QUE ESTE PORTÃO AMARRA
+AS DUAS PONTAS QUE ESTE PORTÃO AMARRA
 ======================================
 1. o nome que `integrations/uhid_gamepad.py` REALMENTE publica;
-2. a régua da aba (`emulation_actions._VPAD_MARCA_NO_NOME`);
-3. a régua única de `scripts/identidade_do_vpad.py`.
-Renomear qualquer uma das três sem as outras reprova.
+2. a régua única de `scripts/identidade_do_vpad.py`.
+Renomear uma das duas sem a outra reprova. A cópia da aba (`emulation_actions`) saiu: nenhuma
+aba a lia.
 
 A MORDIDA, PROVADA EM 25/08/2026 — ver o relatório da mordida E1.
 """
@@ -98,18 +98,13 @@ def _no(dev: str, nome: str, uniq: str, sysfs: str) -> dict[str, str]:
 
 def test_a_marca_da_aba_esta_no_nome_que_o_vpad_publica_hoje() -> None:
     """ARRANQUE A CURA: devolva `"Hefesto Virtual"` e este caso REPROVA."""
+    marca = _constante_do_script("VPAD_MARCA_NO_NOME")
     for jogador in (1, 2, 5):
         publicado = _nome_publicado_pelo_vpad(jogador)
-        assert ea._VPAD_MARCA_NO_NOME in publicado, (
-            f"a aba procura {ea._VPAD_MARCA_NO_NOME!r} e o vpad publica "
+        assert marca in publicado, (
+            f"a régua única procura {marca!r} e o vpad publica "
             f"{publicado!r} — a segunda regra da contagem não casa com nada"
         )
-
-
-def test_a_marca_e_a_mesma_da_regua_unica_da_casa() -> None:
-    """Duas redações da mesma marca é uma das duas envelhecendo calada."""
-    do_script = _constante_do_script("VPAD_MARCA_NO_NOME")
-    assert do_script == ea._VPAD_MARCA_NO_NOME
 
 
 def test_a_marca_nao_casa_com_o_nome_de_um_aparelho_de_verdade() -> None:
@@ -120,13 +115,14 @@ def test_a_marca_nao_casa_com_o_nome_de_um_aparelho_de_verdade() -> None:
     físico por rádio, cujo nome do evdev não traz o "Sony Interactive
     Entertainment" do cabo.
     """
+    marca = _constante_do_script("VPAD_MARCA_NO_NOME")
     for alheio in (
         "Sony Interactive Entertainment DualSense Wireless Controller",
         "DualSense Wireless Controller",
         "Wireless Controller",
         "DualSense Edge Wireless Controller",
     ):
-        assert ea._VPAD_MARCA_NO_NOME not in alheio, (
+        assert marca not in alheio, (
             f"a marca do vpad casa com {alheio!r}, que é nome de aparelho"
         )
 

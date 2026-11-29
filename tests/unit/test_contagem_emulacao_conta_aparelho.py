@@ -92,12 +92,17 @@ class TestAQuartaRegra:
         self,
     ) -> None:
         """Trava a premissa: é por isso que a terceira regra não bastava."""
-        from hefesto_dualsense4unix.app.actions.emulation_actions import (
-            _VPAD_MARCA_NO_NOME,
-        )
+        import importlib.util
+        from pathlib import Path
+
+        caminho = Path(__file__).resolve().parents[2] / "scripts" / "identidade_do_vpad.py"
+        spec = importlib.util.spec_from_file_location("identidade_do_vpad", caminho)
+        assert spec is not None and spec.loader is not None
+        regua = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(regua)
 
         assert "Hefesto" in XBOX360_NAME
-        assert _VPAD_MARCA_NO_NOME not in XBOX360_NAME
+        assert regua.VPAD_MARCA_NO_NOME not in XBOX360_NAME
 
     def test_a_mascara_dualsense_nao_menciona_hefesto(self) -> None:
         assert "Hefesto" not in DUALSENSE_EDGE_NAME

@@ -7,6 +7,7 @@ import re
 import sys
 
 import pytest
+from tests.unit import servico_de_mentira
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
@@ -15,13 +16,13 @@ PAGINA = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/09-sistema.html"
 
 
 class JanelaDeMentira:
-    """O dublê de `DaemonActionsMixin`. Guarda o que TERIA ido ao systemd."""
+    """O dublê do serviço do systemd. Guarda o que TERIA ido a ele."""
 
     def __init__(self, status: str = "online_systemd", ativo: str = "active",
                  pid_vivo: bool = False, rc: int = 0) -> None:
         self.status, self.ativo, self.pid_vivo, self.rc = status, ativo, pid_vivo, rc
         self.comandos: list[list[str]] = []
-        self._user_stopped_daemon: bool | None = None
+        self.marcas: list[bool] = []
 
     def _daemon_status(self) -> str:
         return self.status
@@ -53,14 +54,15 @@ def a09(monkeypatch):
     from pacotes import a09_sistema as mod
 
     janela = JanelaDeMentira()
-    mod._JANELA_ANTIGA[:] = [janela]
+    servico_de_mentira.instalar(janela)
+    monkeypatch.setattr(mod, "lembrar_o_parar", janela.marcas.append)
     monkeypatch.setattr(mod, "_autostart", lambda: "enabled")
     mod._LENTO.clear()
     mod._LENTO_EM_VOO[0] = False
     mod._ARMADO.clear()
     mod._PAINEL[0] = None
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     mod._LENTO.clear()
     mod._ARMADO.clear()
     mod._PAINEL[0] = None
@@ -68,7 +70,7 @@ def a09(monkeypatch):
 
 @pytest.fixture
 def janela(a09):
-    return a09._JANELA_ANTIGA[0]
+    return servico_de_mentira.atual()
 
 
 @pytest.fixture
@@ -151,21 +153,19 @@ def test_o_segundo_clique_so_vale_com_o_rotulo_do_botao_armado(a09, ctx, janela)
 def test_os_dois_cliques_param_o_servico_e_seguram_o_autostart(a09, ctx, janela):
     """Armado, o clique com `Confirma?` manda `stop` — e arma a trava do religa.
 
-    O `_user_stopped_daemon` é a metade que a janela antiga já tinha
-    (`daemon_actions.on_daemon_stop:2234`): sem ele o `ensure_daemon_running`
-    ressuscita o daemon na próxima abertura, e o "Parar" dura até o próximo F5.
-    Ele é armado NO SUCESSO — e aqui isso sai de graça, porque `_systemctl`
-    levanta quando o `rc != 0`.
+    O `lembrar_o_parar` é a metade do ato: sem ele o daemon volta na próxima
+    abertura, e o "Parar" dura até o próximo F5. Ele é armado NO SUCESSO — e aqui isso sai de
+    graça, porque `_systemctl` levanta quando o `rc != 0`.
 
-    A MORDIDA: apague o `_matriz()._user_stopped_daemon = True`. Reprova dizendo
+    A MORDIDA: apague o `lembrar_o_parar(True)` do `desligar`. Reprova dizendo
     que o desligamento não segura o autostart.
     """
     a09.desligar(ctx, _clique(a09._rotulo_do_desenho(a09.DESLIGAR)), None)
     carga = a09.desligar(ctx, _clique(a09.CONFIRMA), None)
 
     assert janela.atos() == ["stop"]
-    assert janela._user_stopped_daemon is True, (
-        "o `stop` saiu e o `_user_stopped_daemon` não foi armado — o daemon "
+    assert janela.marcas == [True], (
+        "o `stop` saiu e o `lembrar_o_parar` não foi armado — o daemon "
         "volta sozinho na próxima abertura da janela.")
     assert a09._armado_agora() == "", "o botão ficou armado depois de agir"
     assert carga["blocos"]['[data-gesto="parar-ou-retomar"]'] == a09.ATIVAR
@@ -275,8 +275,8 @@ def test_ligar_e_um_clique_so_e_desarma_a_trava_do_religa(a09, ctx_parado, janel
     carga = a09.desligar(ctx_parado, _clique(a09.ATIVAR), None)
 
     assert janela.atos() == ["start"]
-    assert janela._user_stopped_daemon is False, (
-        "ligou e não desarmou o `_user_stopped_daemon` — o autostart continuaria "
+    assert janela.marcas == [False], (
+        "ligou e não desarmou o `lembrar_o_parar` — o autostart continuaria "
         "respeitando um desligamento que quem usa acabou de desfazer.")
     assert carga["blocos"]
 
@@ -345,7 +345,7 @@ def test_o_interruptor_da_jogar_liga_o_servico_so_no_ligado(monkeypatch, modo, l
 def test_o_ato_de_ligar_tem_um_dono_so(monkeypatch):
     """A aba Jogar não reescreve o `systemctl` — chama o dono.
 
-    Duas cópias deste ato se afastariam: uma desarmaria o `_user_stopped_daemon`
+    Duas cópias deste ato se afastariam: uma desarmaria o `lembrar_o_parar`
     e a outra não, e o daemon voltaria a morrer no próximo F5 por um caminho e
     não pelo outro.
 

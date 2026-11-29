@@ -24,6 +24,7 @@ from hefesto_dualsense4unix.interface import pacotes
 from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
 from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
 from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
+from tests.unit import servico_de_mentira
 
 P1 = "aa:bb:cc:00:00:01"
 P2 = "aa:bb:cc:00:00:02"
@@ -64,7 +65,7 @@ def faixa(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[str, ...]]]:
         "lento_voo": a09._LENTO_EM_VOO[0], "antes": pacotes._NA_MESA_ANTES[0],
         "vigia": (a07.VIGIA._dado, a07.VIGIA._quando, a07.VIGIA._em_curso),
     }
-    a09._JANELA_ANTIGA[:] = [_JanelaDeMentira()]
+    servico_de_mentira.instalar(_JanelaDeMentira())
     lidas: list[tuple[str, ...]] = []
 
     def lenta(state: Any, pode_perguntar: bool = True, mesa: Any = None) -> Any:
@@ -92,7 +93,7 @@ def faixa(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[tuple[str, ...]]]:
     a09._LENTO_EM_VOO[0] = guardado["lento_voo"]
     pacotes._NA_MESA_ANTES[0] = guardado["antes"]
     a07.VIGIA._dado, a07.VIGIA._quando, a07.VIGIA._em_curso = guardado["vigia"]
-    a09._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
 
 
 def _cronometrar(ctx: pacotes.Contexto) -> float:

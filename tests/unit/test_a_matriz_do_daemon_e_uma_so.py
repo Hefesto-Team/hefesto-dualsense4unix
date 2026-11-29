@@ -22,12 +22,12 @@ Esta régua não digita a lista: compara as duas pontas.
 from __future__ import annotations
 
 
-from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+from hefesto_dualsense4unix.app.actions.daemon_actions import ESTADOS_COM_DAEMON_DE_PE
 from hefesto_dualsense4unix.interface import sistema as aba_sistema
 
 
 def test_a_tela_nova_le_a_matriz_do_dono():
-    assert set(aba_sistema.DE_PE) == set(DaemonActionsMixin._ESTADOS_COM_DAEMON_DE_PE), (
+    assert set(aba_sistema.DE_PE) == set(ESTADOS_COM_DAEMON_DE_PE), (
         "a tela nova voltou a digitar os estados em vez de ler o dono. Um "
         "estado a menos aqui faz a tela oferecer 'Ativar' sobre um serviço que "
         "já está de pé, e o clique devolve um erro falso."
