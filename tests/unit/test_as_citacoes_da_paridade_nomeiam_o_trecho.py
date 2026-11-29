@@ -95,9 +95,11 @@ def test_os_enderecos_que_a_sprint_nomeou_abrem_no_trecho_que_prometem() -> None
     assert _nomeadas_que_falham(_linhas(PLANILHA.read_text(encoding="utf-8"))) == []
 
 
-def _acima_do_teto(linhas: list[dict[str, str]]) -> dict[str, int]:
+def _acima_do_teto(
+    linhas: list[dict[str, str]], teto: dict[str, int] = TETO_DA_CRUA_POR_COLUNA,
+) -> dict[str, int]:
     atual = _crua_por_coluna(linhas)
-    return {c: n for c, n in atual.items() if n > TETO_DA_CRUA_POR_COLUNA[c]}
+    return {c: n for c, n in atual.items() if n > teto[c]}
 
 
 def test_a_crua_da_paridade_so_desce() -> None:
@@ -108,6 +110,7 @@ def test_a_mordida_o_endereco_sem_nome_reprova_as_duas_conferencias() -> None:
     texto = PLANILHA.read_text(encoding="utf-8")
     velho = f"{INTERFACE}pacotes/rodape.py:260 (`exportar`)"
     assert velho in texto
+    hoje = _crua_por_coluna(_linhas(texto))
     linhas = _linhas(texto.replace(velho, f"{INTERFACE}pacotes/rodape.py:197"))
     assert _nomeadas_que_falham(linhas)
-    assert _acima_do_teto(linhas) == {"html_onde": TETO_DA_CRUA_POR_COLUNA["html_onde"] + 1}
+    assert _acima_do_teto(linhas, hoje) == {"html_onde": hoje["html_onde"] + 1}
