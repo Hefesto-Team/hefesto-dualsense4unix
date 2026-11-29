@@ -2405,14 +2405,7 @@ class BrokerState:
             self._pergunta = None
 
     def reperguntar_antes_de_recusar(self) -> int | None:
-        """O uid autorizado, com a resposta que justificaria uma recusa posta à prova.
-
-        A resposta guardada vale `VALIDADE_DA_SESSAO_S`, e uma sessão que assenta
-        dentro do prazo fazia o broker recusar quem já estava na frente, até o fim da
-        validade. Antes de recusar, a resposta com mais de `VALIDADE_DA_RECUSA_S`
-        é perguntada de novo ao logind; a recém-lida (ou a primeira, ainda em
-        voo) não é, e uma rajada de recusas não vira rajada de `loginctl`.
-        """
+        """O uid autorizado, relendo o logind se a resposta guardada tem mais de 0,25 s."""
         if self._quem_esta_na_frente is None:
             return self.uid_autorizado()
         if self._sessao_lida_em is None:
