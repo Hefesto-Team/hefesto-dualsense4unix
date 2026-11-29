@@ -49,6 +49,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     PREFIXO_DA_PORTA_PARA_A_CASA,
     PREFIXO_DO_COMANDO,
     PREFIXO_DO_FIXADOR,
+    PREFIXO_DOS_ATALHOS,
     Manifesto,
     ManifestoRecusadoError,
     aceitos_do_sim,
@@ -1340,6 +1341,7 @@ _O_QUE_ENTROU = (
     (PREFIXO_DA_PORTA_PARA_A_CASA, "abre aos programas deste computador a porta {}"),
     (PREFIXO_DO_FIXADOR, "fixa o Proton dos jogos com: {}"),
     (PREFIXO_DA_FONTE, "alcança na pasta pessoal: {}"),
+    (PREFIXO_DOS_ATALHOS, "põe no menu de aplicativos o atalho de cada jogo instalado"),
 )
 
 
@@ -1620,7 +1622,19 @@ def ligar(
     entrada.espera_o_sim = False
     entrada.ligada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
     _gravar_o_ligar(lg, entrada)
+    _atalhos_de_menu("manter_da_extensao", mod_id, lg)
     return entrada
+
+
+def _atalhos_de_menu(gesto: str, mod_id: str, lg: Lugares) -> None:
+    """Entrega ao dono dos atalhos de menu (:mod:`integrations.atalhos_dos_lancadores`) o que o
+    ``ligar``, o ``desligar`` e o ``remover`` mudaram; o que ele não faz não desfaz o gesto."""
+    try:
+        from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
+
+        getattr(atalhos_dos_lancadores, gesto)(mod_id, lugares=lg)
+    except Exception as exc:
+        logger.warning("mods_atalhos_de_menu_nao_mantidos", mod=mod_id, gesto=gesto, err=str(exc))
 
 
 _CAMPOS_DO_LIGAR = (
@@ -1675,7 +1689,9 @@ def desligar(mod_id: str, *, lugares: Lugares | None = None) -> Entrada:
             entrada.ligada = False
         return entrada
 
-    return mudar_o_registro(lg, _desliga)
+    desligada = mudar_o_registro(lg, _desliga)
+    _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
+    return desligada
 
 
 def rodar_sem_caixa(mod_id: str, sim: bool, *, lugares: Lugares | None = None) -> Entrada:
@@ -1830,6 +1846,7 @@ def remover(
         desligar(mod_id, lugares=lg)
     if not esperar_parar(mod_id, lugares=lg, prazo=prazo):
         return [f"o processo de «{mod_id}» não parou"]
+    _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
     _apagar_o_codigo(lg, mod_id)
     _apagar_os_dados(lg, mod_id)
     _tirar_do_registro(lg, mod_id)

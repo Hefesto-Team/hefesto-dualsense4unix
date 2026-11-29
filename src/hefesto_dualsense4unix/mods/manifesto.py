@@ -297,12 +297,17 @@ PREFIXO_DO_FIXADOR = "fixador:"
 
 PREFIXO_DA_FONTE = "fonte:"
 
+PREFIXO_DOS_ATALHOS = "atalhos-dos-jogos:"
+
+ALCANCE_DOS_ATALHOS = PREFIXO_DOS_ATALHOS + "menu"
+
 _FRASE_DO_ALCANCE = {
     PREFIXO_DO_COMANDO: "Abrir fora da caixa: {0}.",
     PREFIXO_DA_PORTA_DA_CASA: "Alcançar a porta {1} deste computador.",
     PREFIXO_DA_PORTA_PARA_A_CASA: "Abrir a porta {1} aos programas deste computador.",
     PREFIXO_DO_FIXADOR: "Fixar o Proton dos jogos com: {0}.",
     PREFIXO_DA_FONTE: "Alcançar ~/{0}.",
+    PREFIXO_DOS_ATALHOS: "Pôr no menu de aplicativos um atalho para cada jogo instalado.",
 }
 
 
@@ -358,6 +363,7 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
         *([PREFIXO_DO_FIXADOR + " ".join(x for x in executar if isinstance(x, str))]
           if isinstance(executar, list) else []),
         *dict.fromkeys(PREFIXO_DA_FONTE + f for b in blocos for f in _textos(b.get("fontes"))),
+        *([ALCANCE_DOS_ATALHOS] if lancador.get("atalhos_dos_jogos") is True else []),
     ]
 
 
@@ -1286,6 +1292,7 @@ __all__ = [
     "ACOES_DA_JANELA",
     "ACOES_DO_APARELHO",
     "ALCANCES_DE_REDE",
+    "ALCANCE_DOS_ATALHOS",
     "APARELHOS_DECLARADOS",
     "BOTOES_DO_POR_BOTAO",
     "CANAIS_DE_ESCRITA",
@@ -1303,6 +1310,7 @@ __all__ = [
     "PREFIXO_DA_FONTE",
     "PREFIXO_DA_PORTA_DA_CASA",
     "PREFIXO_DA_PORTA_PARA_A_CASA",
+    "PREFIXO_DOS_ATALHOS",
     "PREFIXO_DO_APARELHO",
     "PREFIXO_DO_COMANDO",
     "PREFIXO_DO_FIXADOR",
