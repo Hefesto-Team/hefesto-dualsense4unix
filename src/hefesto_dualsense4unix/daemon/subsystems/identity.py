@@ -193,11 +193,7 @@ def motivo_da_falha_de_gravacao(erro: BaseException) -> str:
 
 
 class RelatorDaGravacao:
-    """A falha de gravar o cartório sai uma vez em ``warning``; a volta sai em ``info``.
-
-    Falhas de mesmo motivo se calam até uma gravação dar certo. ``nao_gravado`` diz se a última
-    tentativa falhou: o dono do cartório mantém o ``_dirty`` aceso enquanto for verdade.
-    """
+    """A falha de gravar sai uma vez em ``warning``, a volta em ``info``; segura o ``_dirty``."""
 
     def __init__(self, evento: str) -> None:
         self._evento = evento
