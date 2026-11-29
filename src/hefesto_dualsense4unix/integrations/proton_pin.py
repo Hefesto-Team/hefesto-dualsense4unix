@@ -1900,9 +1900,14 @@ def pino_que_vale_ou_motivo(
     Decisão de 22/10/2026: vale a versão mais nova que cumpre a ficha de qualificação e que nenhuma
     rodada reprovou; nada vem da rede. Se a conferência quebra, vale o do conf e ``motivo`` diz o
     que quebrou, para o relatório e o doctor avisarem. Nunca levanta.
+
+    A pasta de uma Steam em caixa só recebe: o host nunca escolhe nem lê Proton dali, e vale o do
+    conf, que sai do tarball conferido do cache do host.
     """
     nome = conf["name"]
     compat = compat_dir if compat_dir is not None else default_compat_dir()
+    if caixa_da_steam.mora_na_caixa(compat):
+        return nome, ""
     try:
         from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
@@ -1963,12 +1968,14 @@ def _o_pino_que_a_casa_ve(proprio: Path, pino: str, *, conf: dict[str, str], com
 
     da_casa = pino_que_vale(conf, proprio)
     candidatos = sorted(dict.fromkeys((pino, da_casa)), key=qp.ordem_da_versao, reverse=True)
-    vista = compat if ve_a_steam else None
+    do_host = None if caixa_da_steam.mora_na_caixa(compat) else compat
+    vista = do_host if ve_a_steam else None
     for nome in dict.fromkeys((*candidatos, conf["name"])):
         achado = _onde_ja_esta(proprio, nome, vista)
         if achado is not None:
             return achado
-        sha = _read_manifest_sha256(nome, compat) if nome != conf["name"] else None
+        sha = (_read_manifest_sha256(nome, do_host)
+               if do_host is not None and nome != conf["name"] else None)
         if extrair and sha and (cache / f"{nome}.tar.gz").is_file():
             proprio.mkdir(parents=True, exist_ok=True)
             ensure_pinned_proton({"name": nome, "url": "", "sha256": sha}, compat_dir=proprio,
@@ -1988,7 +1995,8 @@ def onde_o_heroic_ve_o_pino(pasta: Path, pino: str, *, conf: dict[str, str], com
 
     O pino da casa é o mais novo entre o da Steam (``pino``) e o :func:`pino_que_vale` da
     ``tools/proton`` da casa, com a mesma ficha (D-2210). O Heroic nativo usa o da Steam quando ele
-    está lá; a caixa do Flatpak só vê a própria ``tools/proton``. Sem nenhum que passe, o do conf
+    está lá e a Steam não mora numa caixa (a pasta da caixa nunca é fonte do host); a caixa do
+    Flatpak só vê a própria ``tools/proton``. Sem nenhum que passe, o do conf
     sai do tarball conferido do cache para a ``tools/proton`` da casa, sem rede (``extrair``). A
     extração que falha levanta ``OSError``.
     """
@@ -2109,7 +2117,8 @@ def apontar_os_lancadores_para_o_pino(
             cuidadas.add(bloco.chave)
             feito = censo.fixar_por_processo(
                 bloco.fixador, nome=pino,
-                pino_dir=compat / pino if pinned_proton_installed(pino, compat) else None,
+                pino_dir=(compat / pino if pinned_proton_installed(pino, compat)
+                          and not caixa_da_steam.mora_na_caixa(compat) else None),
                 tarball=_tarball_do_conf(conf, cache), lar=lar, bwrap=bwrap)
             total += feito.reescritas
             fora.extend(feito.fora)
