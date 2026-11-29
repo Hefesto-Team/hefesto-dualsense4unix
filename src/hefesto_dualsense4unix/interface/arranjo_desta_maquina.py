@@ -498,10 +498,11 @@ def _com_os_controles(
     aparelho fica como o censo o leu."""
     if not dos_controles:
         return
-    if corpo.get("classe") == "bt":
+    eh_um_controle = str(getattr(do_censo, "vid", "")).lower() == _VID_DA_SONY
+    if not eh_um_controle:
         corpo["nome"] = " · ".join(c["nome"] for c in dos_controles)
         return
-    if str(getattr(do_censo, "vid", "")).lower() != _VID_DA_SONY or len(dos_controles) != 1:
+    if len(dos_controles) != 1:
         return
     unico = dos_controles[0]
     corpo["tipo"] = unico["nome"]
