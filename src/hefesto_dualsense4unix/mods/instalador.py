@@ -1454,13 +1454,6 @@ TETO_DE_ENTRADAS_LEVADAS = 4096
 
 
 def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> list[Path]:
-    """Os arquivos e pastas que ``leva_dados`` nomeia passam de ``<dados>/<antiga>`` para
-    ``<dados>/<nova>``, antes de a antiga sair (que apaga a pasta do usuário).
-
-    O que a nova já tem vale mais, entre duas antigas a primeira da lista vale, e o link não se
-    segue nem se leva. O que falha desfaz o que esta chamada pôs e recusa a troca. Devolve o que
-    pôs na pasta da nova.
-    """
     levados: list[Path] = []
     try:
         for nome in manifesto.leva_dados:
@@ -1487,9 +1480,6 @@ def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> li
 
 
 def _copiar_sem_seguir(origem: Path, destino: Path) -> None:
-    """Copia ``origem`` (arquivo ou pasta) para ``destino``, que não existe: pasta em ``0700``,
-    arquivo em ``0600`` (``0700`` o que a origem executa), tudo pronto num provisório e posto no
-    lugar por um ``rename``."""
     destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     provisorio = Path(tempfile.mkdtemp(prefix=".levando-", dir=destino.parent))
     try:
