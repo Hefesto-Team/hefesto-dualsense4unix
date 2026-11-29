@@ -69,6 +69,7 @@ def a_chamada_dispensa_a_api(texto: str) -> bool:
 
 
 def test_a_chamada_do_build_traz_a_imagem_base_e_o_appimagetool_fixados() -> None:
+    """D-2911-O-APPIMAGE-SE-MONTA-DE-PECAS-FIXADAS-PELO-HASH."""
     assert a_chamada_dispensa_a_api(_texto())
 
 

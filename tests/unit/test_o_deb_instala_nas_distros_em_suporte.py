@@ -62,6 +62,7 @@ def promessas_do_control(control: str) -> list[str]:
 
 
 def test_as_duas_matrizes_sao_a_mesma_lista_das_cinco_distros() -> None:
+    """D-2911-O-DEB-SAI-PARA-CADA-DISTRO-EM-SUPORTE."""
     assert problemas_da_matriz(RELEASE.read_text(encoding="utf-8")) == []
 
 
