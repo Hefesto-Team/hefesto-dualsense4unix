@@ -1397,6 +1397,24 @@ def soltar_sozinha(ids: Sequence[str]) -> bool:
     return soltar(ids, sozinha=True)
 
 
+def _conferir_e_soltar(soltar_: Callable[[Sequence[str]], bool],
+                       agora: Callable[[], float]) -> bool:
+    """Encerra o andamento órfão, confere e, com «Atualização automática» no prazo e sem fila
+    rodando, solta a fila. Diz se conferiu."""
+    try:
+        ler_o_andamento()
+        conferencia = conferir(rede=True)
+    except Exception as erro:
+        _anotar(f"vigia: {erro}")
+        return False
+    escolha = ler_a_escolha()
+    if escolha.sozinho and prazo_vencido(escolha, agora()) and not em_curso():
+        ids = novas(conferencia, escolha, sozinha_em=agora())
+        if ids and soltar_(ids):
+            mudar_a_escolha(perguntada_em=agora())
+    return True
+
+
 def conferir_ao_abrir(fio_do_dev: threading.Thread | None = None, *,
                       soltar_: Callable[[Sequence[str]], bool] = soltar_sozinha,
                       agora: Callable[[], float] = time.time) -> threading.Thread:
@@ -1408,21 +1426,34 @@ def conferir_ao_abrir(fio_do_dev: threading.Thread | None = None, *,
     def _conferir() -> None:
         if fio_do_dev is not None:
             fio_do_dev.join(ESPERA_DO_DEV_S)
-        try:
-            ler_o_andamento()
-            conferencia = conferir(rede=True)
-        except Exception as erro:
-            _anotar(f"vigia: {erro}")
-            return
-        escolha = ler_a_escolha()
-        if escolha.sozinho and prazo_vencido(escolha, agora()) and not em_curso():
-            ids = novas(conferencia, escolha, sozinha_em=agora())
-            if ids and soltar_(ids):
-                mudar_a_escolha(perguntada_em=agora())
+        _conferir_e_soltar(soltar_, agora)
 
     fio = threading.Thread(target=_conferir, name="atualizador-vigia", daemon=True)
     fio.start()
     return fio
+
+
+def conferir_sem_a_janela(*, soltar_: Callable[[Sequence[str]], bool] = soltar_sozinha,
+                          agora: Callable[[], float] = time.time,
+                          jogo_aberto: Callable[[], bool] = _jogo_aberto) -> bool:
+    """O tique da bandeja, sem janela: vencido o prazo da escolha, sem fila rodando e sem jogo
+    aberto, confere pela mesma passada do vigia da abertura e, com «Atualização automática», solta
+    a fila. Uma conferência recente (da janela ou do tique anterior) dentro do prazo a dispensa.
+    Diz se conferiu."""
+    escolha = ler_a_escolha()
+    momento = agora()
+    if not prazo_vencido(escolha, momento) or em_curso():
+        return False
+    ultima = ler_a_conferencia().get("em")
+    if isinstance(ultima, int | float) and momento - ultima < escolha.dias * DIA_S:
+        return False
+    try:
+        if jogo_aberto():
+            return False
+    except Exception as erro:
+        _anotar(f"vigia: {erro}")
+        return False
+    return _conferir_e_soltar(soltar_, agora)
 
 
 def hora_da_pergunta(agora: float | None = None) -> bool:
