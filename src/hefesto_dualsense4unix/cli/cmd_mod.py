@@ -8,6 +8,7 @@ from __future__ import annotations
 import shutil
 import time
 import unicodedata
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, NamedTuple
 
 import typer
@@ -459,6 +460,146 @@ def cmd_remover(mod_id: str = typer.Argument(..., help="O id da modificação.")
         return
     _dizer(f"«{mod_id}» removida: o código, os dados e o registro não existem mais. "
            f"O seu CSS ficou em {fica}, e volta se você instalar a extensão de novo.")
+
+
+_ARQUIVOS_DO_MOLDE = (
+    ("hefesto-mod.json.molde", "hefesto-mod.json"),
+    ("servidor.py.molde", "servidor.py"),
+    ("README.md.molde", "README.md"),
+    ("LICENSE.molde", "LICENSE"),
+    ("pytest.ini.molde", "pytest.ini"),
+    ("gitignore.molde", ".gitignore"),
+    ("testes/test_servidor.py.molde", "testes/test_servidor.py"),
+    ("ci.yml.molde", ".github/workflows/ci.yml"),
+)
+
+
+def _nome_do_molde(mod_id: str) -> str:
+    return " ".join(parte.capitalize() for parte in mod_id.replace("_", "-").split("-") if parte)
+
+
+def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "") -> list[str]:
+    """Escreve a extensão de exemplo em ``destino`` (que não existe ou está vazia) e devolve os
+    caminhos criados. O ``hefesto_mod.py`` vai byte a byte; o resto vem do molde do kit."""
+    from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT, PASTA_DO_MOLDE
+    from hefesto_dualsense4unix.mods.manifesto import Manifesto
+
+    Manifesto.model_validate({
+        "id": mod_id, "nome": "x", "versao": "0.1.0", "api": ">=2,<3",  # (noqa-acento)
+        "licenca": "GPL-3.0-or-later", "tipos": ["tema"], "permissoes": ["tema"]})  # (noqa-acento)
+    destino.mkdir(parents=True, exist_ok=True)
+    feitos: list[str] = []
+    troca = {"{{id}}": mod_id, "{{nome}}": nome or _nome_do_molde(mod_id)}
+    for origem, alvo in _ARQUIVOS_DO_MOLDE:
+        texto = (PASTA_DO_MOLDE / origem).read_text(encoding="utf-8")
+        for de, para in troca.items():
+            texto = texto.replace(de, para.replace('"', ""))
+        arquivo = destino / alvo
+        arquivo.parent.mkdir(parents=True, exist_ok=True)
+        arquivo.write_text(texto, encoding="utf-8")
+        feitos.append(alvo)
+    shutil.copyfile(ARQUIVO_DO_KIT, destino / "hefesto_mod.py")
+    feitos.append("hefesto_mod.py")
+    return feitos
+
+
+@app.command("novo")
+def cmd_novo(
+    mod_id: str = typer.Argument(..., help="O id da extensão: minúsculas, dígitos, - e _."),
+    em: Path | None = typer.Option(  # noqa: B008
+        None, "--em", help="A pasta a criar; por padrão hefesto-mod-<id> aqui."),
+    nome: str = typer.Option("", "--nome", help="O nome que a extensão mostra."),
+) -> None:
+    """Cria uma extensão que já abre: manifesto, o kit, um exemplo que pisca a luz de cada
+    controle, os testes com a porta de mentira, a licença e o CI."""
+    destino = em or Path(f"hefesto-mod-{mod_id}")
+    if destino.exists() and any(destino.iterdir()):
+        _dizer(f"A pasta {destino} já existe e não está vazia: nada foi escrito.", "red")
+        raise typer.Exit(code=1)
+    try:
+        feitos = criar_a_pasta_da_extensao(mod_id, destino, nome)
+    except ValueError as exc:
+        _dizer(f"O id «{mod_id}» não serve: minúsculas, dígitos, - e _, até 32.", "red")
+        raise typer.Exit(code=1) from exc
+    _dizer(f"Extensão «{mod_id}» criada em {destino}: {', '.join(feitos)}.")
+    _dizer(f"Para conferir: hefesto-dualsense4unix mod validar {destino}")
+
+
+def _o_kit_da_pasta(pasta: Path) -> int | None:
+    """A ``VERSAO_DO_KIT`` do ``hefesto_mod.py`` da pasta, lida sem executá-lo; ``None`` sem kit."""
+    import re
+
+    try:
+        texto = (pasta / "hefesto_mod.py").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    achou = re.search(r"^VERSAO_DO_KIT = (\d+)$", texto, re.MULTILINE)
+    return int(achou.group(1)) if achou else 0
+
+
+def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
+    """O manifesto da pasta (recusa com :class:`ManifestoRecusadoError`) e as frases do que a
+    pasta promete e não cumpre: o arquivo que o processo abre e o kit de versão velha."""
+    from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
+    from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
+
+    manifesto = ler_manifesto(pasta)
+    defeitos: list[str] = []
+    if manifesto.processo is not None:
+        for argumento in manifesto.processo.executar[1:]:
+            if not argumento.startswith("-") and not (pasta / argumento).is_file():
+                defeitos.append(f"o processo abre {argumento}, que não está na pasta.")
+                break
+    do_pacote = _o_kit_da_pasta(ARQUIVO_DO_KIT.parent)
+    da_pasta = _o_kit_da_pasta(pasta)
+    if da_pasta is not None and do_pacote is not None and da_pasta < do_pacote:
+        defeitos.append(
+            f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "
+            "copie o arquivo de novo.")
+    return manifesto, defeitos
+
+
+@app.command("validar")
+def cmd_validar(
+    pasta: Path = typer.Argument(  # noqa: B008
+        Path(), help="A pasta da extensão (a de agora, por padrão)."),
+) -> None:
+    """Confere a pasta como o instalador a confere, sem instalar nada."""
+    from hefesto_dualsense4unix.mods.manifesto import ManifestoRecusadoError, pedidos_do_sim
+
+    try:
+        manifesto, defeitos = os_defeitos_da_pasta(pasta)
+    except ManifestoRecusadoError as exc:
+        _dizer(exc.frase, "red")
+        raise typer.Exit(code=1) from exc
+    for defeito in defeitos:
+        _dizer(defeito, "red")
+    if defeitos:
+        raise typer.Exit(code=1)
+    _dizer(f"«{manifesto.nome}» {manifesto.versao} confere. Pede:")
+    _mostrar_permissoes(pedidos_do_sim(manifesto), manifesto)
+
+
+@app.command("diario")
+def cmd_diario(
+    mod_id: str = typer.Argument(..., help="O id da extensão."),
+    linhas: int = typer.Option(40, "--linhas", min=1, max=500, help="Quantas linhas."),
+) -> None:
+    """O que a extensão registrou: a saída do processo e os gestos que a tocaram."""
+    from hefesto_dualsense4unix.mods.instalador import (
+        InstalacaoRecusadaError,
+        ler_o_diario_da_extensao,
+    )
+
+    try:
+        achadas = ler_o_diario_da_extensao(mod_id, linhas=linhas)
+    except InstalacaoRecusadaError as exc:
+        raise _recusar(exc) from exc
+    if not achadas:
+        _dizer(f"O diário de «{mod_id}» está vazio.")
+        return
+    for linha in achadas:
+        _dizer(f"{linha.hora}  {linha.texto}")
 
 
 __all__ = ["app"]

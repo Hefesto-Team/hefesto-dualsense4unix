@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+import asyncio
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import hefesto_mod as kit  # noqa: E402
+import servidor  # noqa: E402
+
+
+def test_a_luz_pisca_nos_quatro_controles_um_por_um() -> None:
+    async def cena() -> tuple[list[str], list[dict]]:
+        async with kit.PortaDeMentira() as mentira:
+            porta = await kit.Porta.abrir(mentira.caminho)
+            await porta.pedir("mod.ola", {"ficha": mentira.FICHA})
+            piscaram = await servidor.piscar_todos(porta, espera_s=0)
+            porta.fechar()
+            return piscaram, mentira.pedidos_de("luz.set")
+
+    piscaram, pedidos = asyncio.run(cena())
+    assert len(piscaram) == 4
+    assert [p["uniq"] for p in pedidos] == piscaram
+
+
+def test_a_recusa_de_um_controle_nao_para_os_outros() -> None:
+    async def cena() -> list[str]:
+        async with kit.PortaDeMentira() as mentira:
+            mentira.recusas["luz.set"] = (-32010, "sem a permissão")
+            porta = await kit.Porta.abrir(mentira.caminho)
+            await porta.pedir("mod.ola", {"ficha": mentira.FICHA})
+            piscaram = await servidor.piscar_todos(porta, espera_s=0)
+            porta.fechar()
+            return piscaram
+
+    assert asyncio.run(cena()) == []
