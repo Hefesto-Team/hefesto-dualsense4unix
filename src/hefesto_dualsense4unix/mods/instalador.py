@@ -1856,15 +1856,15 @@ def _o_aceite_cabe_na_de_antes(entrada: Entrada, manifesto: Manifesto) -> None:
         entrada.ligada = False
 
 
-def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str, *, por: str = "") -> None:
-    """Põe a guardada no lugar do código, com o registro de antes, sob o ``flock`` de quem chama.
+def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str) -> None:
+    """Põe a guardada no lugar do código, com o registro de antes, sob o ``flock`` de quem chama
+    (que já anotou o gesto «voltar»).
 
     O que a versão de agora recebeu de permissão, aparelho, alcance, aviso e preparo não fica; o
     commit de agora fica esperando (a conferência não o oferece de novo) com o ``motivo``.
     """
     final = lg.codigo / entrada.id
     guarda = _guarda_do_codigo(final)
-    anotar_o_gesto(lg, "voltar", [entrada.id], tocados=[final, guarda, lg.registro], por=por)
     caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
     final.rename(caida)
     try:
@@ -1891,6 +1891,27 @@ def _devolver_a_guardada(lg: Lugares, entrada: Entrada, motivo: str, *, por: str
         entrada.nome = manifesto.nome
         if guardado is None:
             _o_aceite_cabe_na_de_antes(entrada, manifesto)
+        _religar_a_que_esperava_o_sim(entrada, manifesto)
+
+
+def _religar_a_que_esperava_o_sim(entrada: Entrada, manifesto: Manifesto) -> None:
+    """A versão que esperava o «sim» desligou a que seguia ligada; a guardada que o aceite de
+    agora cobre inteira (permissões, aviso e preparo) volta ligada, como antes da atualização."""
+    if entrada.ligada or not entrada.espera_o_sim:
+        return
+    if permissoes_novas(aceitos_de(entrada), pedidos_do_sim(manifesto)) or aviso_por_ver(
+            entrada, manifesto):
+        return
+    if manifesto.preparar and manifesto.preparar != entrada.preparo_aceito:
+        return
+    entrada.ligada = True
+    entrada.espera_o_sim = False
+
+
+def _anotar_a_volta(lg: Lugares, mod_id: str, *, por: str = "") -> None:
+    final = lg.codigo / mod_id
+    anotar_o_gesto(lg, "voltar", [mod_id], tocados=[final, _guarda_do_codigo(final), lg.registro],
+                   por=por)
 
 
 def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | None:
@@ -1905,6 +1926,7 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
         if (entrada is None or entrada.commit != commit or not entrada.em_prova
                 or entrada.em_troca or not entrada.versao_anterior or not guarda.is_dir()):
             return None
+        _anotar_a_volta(lg, mod_id)
         _devolver_a_guardada(lg, entrada, (
             f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}."))
         return entrada
@@ -1916,7 +1938,8 @@ def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Ent
     """O gesto de quem usa: a extensão volta para a versão que a atualização guardou (uma só).
 
     Código, versão, aceite e opções ficam como estavam; os dados não se tocam. Ligada, a versão
-    de agora para, a guardada entra e o serviço a reabre uma vez. A versão de que se volta fica
+    de agora para, a guardada entra e o serviço a reabre uma vez; a que a versão de agora
+    desligou à espera do «sim» volta ligada. A versão de que se volta fica
     esperando (a atualização sozinha não a traz de volta). Sem guarda, ou com uma troca em
     curso, recusa com a frase.
     """
@@ -1934,6 +1957,7 @@ def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Ent
         return entrada
 
     entrada = _tem_para_onde(ler_registro(lg.registro).get(mod_id))
+    _anotar_a_volta(lg, mod_id, por=por)
     marca = _marcar_a_troca(lg, mod_id) if entrada.ligada else ""
     try:
         if marca and not esperar_parar(mod_id, lugares=lg):
@@ -1943,7 +1967,7 @@ def voltar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Ent
         def _volta(registro: dict[str, Entrada]) -> Entrada:
             atual = _tem_para_onde(registro.get(mod_id), marca)
             _devolver_a_guardada(lg, atual, (
-                f"Voltou da versão {atual.versao} para a {atual.versao_anterior}."), por=por)
+                f"Voltou da versão {atual.versao} para a {atual.versao_anterior}."))
             if marca and atual.em_troca == marca:
                 atual.em_troca = ""
             return atual
