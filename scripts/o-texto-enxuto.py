@@ -218,8 +218,7 @@ def examinar(raiz: Path, rel: str, texto: str, aplicar: bool) -> tuple[str, list
     head = no_head(raiz, rel)
     if head == texto:
         return texto, achados
-    if rel.startswith(PACOTE):
-        achados += docstrings_novas(rel, texto, head)
+    achados += docstrings_novas(rel, texto, head)
     return texto, achados
 
 

@@ -48,7 +48,14 @@ def arvore(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> Path:
     """Um pacote de mentira com UMA docstring de 12 linhas, e o piso da docstring já gravado."""
     _escreve(tmp_path, "um.py", _docstring(12) + "x = 1\n")
     _escreve(tmp_path, "dois.py", "x = 2\n")
+    for vizinha in ("tests/unit/test_um.py", "scripts/um.py"):
+        destino = tmp_path / vizinha
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_text("x = 1\n", encoding="utf-8")
     rc, _ = _roda(tmp_path, capsys, "--aceitar", "docstring-longa", "--razao", "piso do ensaio")
+    assert rc == 0
+    outros = ("docstring-longa-testes", "docstring-longa-scripts")
+    rc, _ = _roda(tmp_path, capsys, "--aceitar", *outros, "--razao", "piso do ensaio")
     assert rc == 0
     return tmp_path
 

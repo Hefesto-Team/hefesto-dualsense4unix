@@ -7,9 +7,9 @@ documentos de tema. O que esta catraca impede é o caminho de volta: a narraçã
 que a dieta de código tirou dos comentários e que reaparece, linha a linha, dentro
 de uma docstring.
 
-A medida é o total de linhas, em ``src/``, das docstrings de módulo, classe e
-função que passam de ``LIMITE`` linhas (contadas pelo ``ast``, texto cru:
-comentário e string que não são docstring não contam). O piso mora em
+A medida é o total de linhas, em ``src/``, ``tests/`` e ``scripts/`` (um piso para cada), das
+docstrings de módulo, classe e função que passam de ``LIMITE`` linhas (contadas pelo ``ast``, texto
+cru: comentário e string que não são docstring não contam). O piso mora em
 ``docs/data/a-catraca-da-docstring-longa.json`` e é o motor de ``scripts/catraca.py``:
 um número que sobe reprova e diz o ARQUIVO que subiu; o que desce passa e pede a
 descida do piso, que o motor regrava sozinho.
@@ -35,9 +35,13 @@ from catraca import (
 )
 
 PACOTE = Path("src/hefesto_dualsense4unix")
+TESTES = Path("tests")
+SCRIPTS = Path("scripts")
 CADERNO = Path("docs/data/a-catraca-da-docstring-longa.json")
 LIMITE = 10
 NOME = "docstring-longa"
+NOME_DOS_TESTES = "docstring-longa-testes"
+NOME_DOS_SCRIPTS = "docstring-longa-scripts"
 
 _COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -61,9 +65,9 @@ def docstrings_longas(fonte: str, limite: int = LIMITE) -> list[tuple[str, int]]
     return achadas
 
 
-def censo_das_docstrings(raiz: Path) -> Censo:
-    """O total de linhas em docstrings longas; o de cada arquivo vai em ``por_item``."""
-    base = raiz / PACOTE
+def censo_das_docstrings(raiz: Path, pacote: Path = PACOTE) -> Censo:
+    """O total de linhas em docstrings longas de ``pacote``; o de cada arquivo vai em ``por_item``."""
+    base = raiz / pacote
     arquivos = sorted(base.rglob("*.py")) if base.is_dir() else []
     por_item: dict[str, int] = {}
     for p in arquivos:
@@ -78,17 +82,23 @@ def censo_das_docstrings(raiz: Path) -> Censo:
         numero=sum(por_item.values()),
         universo=len(arquivos),
         por_item=por_item,
-        nota=f"linhas em docstrings de mais de {LIMITE} linhas, em {PACOTE}",
+        nota=f"linhas em docstrings de mais de {LIMITE} linhas, em {pacote}",
+    )
+
+
+def _medida(nome: str, pacote: Path) -> Medida:
+    return Medida(
+        nome,
+        f"linhas em docstrings de mais de {LIMITE} linhas, em {pacote}",
+        lambda raiz: censo_das_docstrings(raiz, pacote),
+        "linhas",
     )
 
 
 MEDIDAS = (
-    Medida(
-        NOME,
-        f"linhas em docstrings de mais de {LIMITE} linhas, em {PACOTE}",
-        censo_das_docstrings,
-        "linhas",
-    ),
+    _medida(NOME, PACOTE),
+    _medida(NOME_DOS_TESTES, TESTES),
+    _medida(NOME_DOS_SCRIPTS, SCRIPTS),
 )
 
 
