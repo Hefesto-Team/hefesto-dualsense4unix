@@ -1,37 +1,15 @@
 """Detecção de janela ativa com seleção automática de backend.
 
-`detect_window_backend()` escolhe o backend adequado conforme as variáveis
-de ambiente do compositor:
-
-  WAYLAND_DISPLAY + DISPLAY  → _XlibComCosmicBackend (XWayland + Wayland nativo)
-  WAYLAND_DISPLAY sem DISPLAY → _WaylandCascadeBackend (cosmic → wlrctl)
-  DISPLAY sem WAYLAND_DISPLAY → XlibBackend
-  Nenhum                      → NullBackend    (loga autoswitch_compositor_unsupported)
-
-Função `get_active_window_info()` mantém compatibilidade com a API legada de
-`xlib_window.py`: retorna `dict[str, Any]` com chaves `wm_class`, `wm_name`,
-`pid`, `exe_basename`.
-
-O `CosmicToplevelBackend` cobre o COSMIC por `zcosmic_toplevel_info_v1`; o
-`WlrctlBackend` cobre o bloco wlroots (Sway, Hyprland, niri, river) via
-`wlr-foreign-toplevel-management-unstable-v1`. O xdg-desktop-portal não tem
-pergunta de janela ativa, e a cascata não pergunta a ele.
-
-O `wlrctl` não cobre o COSMIC (medido com `wayland-info` em 02/09/2026): dos 58
-globais que o cosmic-comp 0.1 publica, o `zwlr_foreign_toplevel_manager_v1` não
-é um, e o que fala de janela é o `zcosmic_toplevel_info_v1` (versão 3). Por isso
-o `CosmicToplevelBackend` vem primeiro na cascata.
-
-JANELA-WAYLAND-CEGA-01 (02/09/2026): em XWayland, o backend deixa de ser só o
-`xlib`. Ele continua PREFERIDO — é o único que resolve `exe_basename` —, mas
-quando ele não enxerga (um app Wayland nativo em foco: `sem_foco_x`), a leitura
-passa para o `cosmic`, em vez de virar `unknown`. Medido na sessão do usuário: com o
-Chrome/Wayland em foco, o produto lia `wm_class="unknown"` e o
-`zcosmic_toplevel_info_v1` lia `google-chrome`, no mesmo instante.
+`detect_window_backend()` escolhe pelo ambiente: WAYLAND_DISPLAY + DISPLAY é XWayland com o cosmic
+de reserva; só WAYLAND_DISPLAY é a cascata cosmic → wlrctl → kwin; só DISPLAY é o xlib; nada é o
+NullBackend. O GNOME fica sem leitor nativo (`sem_leitor_de_janela_nativa`).
+`get_active_window_info()` mantém a API legada de `xlib_window.py`: dict com `wm_class`, `wm_name`,
+`pid` e `exe_basename`.
 """
 from __future__ import annotations
 
 import os
+import shutil
 import time
 from collections.abc import Callable
 from dataclasses import replace
@@ -52,7 +30,7 @@ MOTIVO_JANELA_SEM_CLASSE = "janela_sem_classe"
 MOTIVO_BACKEND_SEM_MOTIVO = "backend_sem_motivo"
 
 BACKENDS_QUE_VEEM_O_PROCESSO = frozenset({"xlib"})
-BACKENDS_CEGOS_AO_PROCESSO = frozenset({"wlrctl", "cosmic", "null"})
+BACKENDS_CEGOS_AO_PROCESSO = frozenset({"wlrctl", "cosmic", "kwin", "null"})
 
 
 def backend_ve_nome_do_processo(backend: str | None) -> bool | None:
@@ -188,11 +166,14 @@ class ExeDoWine:
 
 
 class _WaylandCascadeBackend:
-    """Cascade: cosmic → wlrctl → None."""
+    """Cascade: cosmic → wlrctl → kwin → None."""
 
     def __init__(self) -> None:
         from hefesto_dualsense4unix.integrations.window_backends.cosmic_toplevel import (
             CosmicToplevelBackend,
+        )
+        from hefesto_dualsense4unix.integrations.window_backends.kwin_toplevel import (
+            KWinBackend,
         )
         from hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel import (
             WlrctlBackend,
@@ -200,6 +181,7 @@ class _WaylandCascadeBackend:
 
         self._cosmic = CosmicToplevelBackend()
         self._wlrctl = WlrctlBackend()
+        self._kwin = KWinBackend()
         self._fallback_announced: bool = False
         self.last_failure_reason: str | None = None
         self._last_source: str | None = None
@@ -207,15 +189,19 @@ class _WaylandCascadeBackend:
 
     @property
     def backend_name(self) -> str:
-        """Backend ativo na cascata: "cosmic" | "wlrctl" | "null"."""
+        """Backend ativo na cascata: "cosmic" | "wlrctl" | "kwin" | "null"."""
         if self._last_source == "cosmic" and self._cosmic.available:
             return "cosmic"
         if self._last_source == "wlrctl" and self._wlrctl.available:
             return "wlrctl"
+        if self._last_source == "kwin" and self._kwin.available:
+            return "kwin"
         if self._cosmic.available:
             return "cosmic"
         if self._wlrctl.available:
             return "wlrctl"
+        if self._kwin.available:
+            return "kwin"
         return "null"
 
     def get_active_window_info(self) -> WindowInfo | None:
@@ -238,6 +224,12 @@ class _WaylandCascadeBackend:
                     ),
                 )
                 self._fallback_announced = True
+            return self._exe_do_wine.completar(info)
+
+        info = self._kwin.get_active_window_info()
+        if info is not None:
+            self._last_source = "kwin"
+            self.last_failure_reason = None
             return self._exe_do_wine.completar(info)
 
         self.last_failure_reason = MOTIVO_CASCATA_SEM_LEITURA
@@ -306,6 +298,43 @@ class _XlibComCosmicBackend:
             or MOTIVO_CASCATA_SEM_LEITURA
         )
         return None
+
+
+_COMPOSITORES_WLROOTS = ("sway", "hyprland", "niri", "river", "wayfire", "labwc", "wlroots")
+_SINAIS_DE_WLROOTS = ("SWAYSOCK", "HYPRLAND_INSTANCE_SIGNATURE", "NIRI_SOCKET")
+
+
+def sem_leitor_de_janela_nativa(
+    ambiente: dict[str, str] | None = None, *, tem_wlrctl: bool | None = None
+) -> str:
+    """A frase do limite quando a sessão Wayland não tem leitor de janela nativa; ``""`` se tem.
+
+    O COSMIC (``zcosmic_toplevel_info_v1``), o KDE (D-Bus do KWin) e os wlroots com o ``wlrctl``
+    têm leitor. O GNOME (Mutter) e o resto não têm canal sem extensão do Shell, e o wlroots sem o
+    ``wlrctl`` não lê: ali o perfil por janela só vale para a janela XWayland. Sessão X11 pura não
+    entra (a janela é a do X).
+    """
+    env = os.environ if ambiente is None else ambiente
+    if not env.get("WAYLAND_DISPLAY"):
+        return ""
+    desktop = env.get("XDG_CURRENT_DESKTOP", "").strip()
+    baixo = desktop.lower()
+    if "cosmic" in baixo or "kde" in baixo:
+        return ""
+    e_wlroots = any(n in baixo for n in _COMPOSITORES_WLROOTS) or any(
+        env.get(s) for s in _SINAIS_DE_WLROOTS)
+    if e_wlroots:
+        achou = shutil.which("wlrctl") is not None if tem_wlrctl is None else tem_wlrctl
+        if achou:
+            return ""
+        return (
+            f"Neste ambiente ({desktop or 'wlroots'}) falta o wlrctl: o perfil por janela só "
+            "vale para janela XWayland."
+        )
+    return (
+        f"Neste ambiente ({desktop or 'Wayland'}) o perfil por janela só vale para janela "
+        "XWayland."
+    )
 
 
 def detect_window_backend() -> WindowBackend:
@@ -483,4 +512,5 @@ __all__ = [
     "build_window_reader",
     "detect_window_backend",
     "get_active_window_info",
+    "sem_leitor_de_janela_nativa",
 ]

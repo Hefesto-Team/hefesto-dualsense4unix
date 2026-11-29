@@ -77,7 +77,7 @@ class TestATabelaBateComOsBackends:
 
         class _Resposta:
             returncode = 0
-            stdout = '[{"app_id": "steam_app_9967153", "title": "FICTICIO03"}]'
+            stdout = "steam_app_9967153: FICTICIO03\n"
             stderr = ""
 
         monkeypatch.setattr(wlr_toplevel.shutil, "which", lambda _b: "/usr/bin/wlrctl")

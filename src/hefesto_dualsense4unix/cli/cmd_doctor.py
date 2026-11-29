@@ -621,6 +621,18 @@ def _print_bloco_steam_em_caixa() -> int:
     return _gravidade_das_linhas(linhas)
 
 
+def _print_bloco_janela_nativa() -> int:
+    """O limite da janela nativa: sem leitor, o perfil por janela só vale para janela XWayland."""
+    from hefesto_dualsense4unix.integrations import window_detect
+
+    frase = window_detect.sem_leitor_de_janela_nativa()
+    if not frase:
+        return 0
+    _bloco("Janela nativa (perfil por janela)", [("[INFO]", frase)],
+           soft_wrap=True, highlight=False)
+    return 0
+
+
 def _print_bloco_receitas() -> int:
     """As receitas de ambiente dos jogos e o pino da peça GDK. Devolve a gravidade do bloco."""
     from hefesto_dualsense4unix.integrations import receitas_de_ambiente
@@ -852,6 +864,8 @@ def _rodar_o_doctor(
     rc = max(rc, _print_bloco_proton_fixado())
 
     rc = max(rc, _print_bloco_steam_em_caixa())
+
+    rc = max(rc, _print_bloco_janela_nativa())
 
     rc = max(rc, _print_bloco_receitas())
 
