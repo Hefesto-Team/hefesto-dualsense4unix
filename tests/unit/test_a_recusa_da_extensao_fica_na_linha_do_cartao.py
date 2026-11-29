@@ -76,6 +76,7 @@ def _estragar_o_manifesto_instalado(lar, mod_id: str) -> str:
 
 
 def test_o_ligar_que_recusa_deixa_a_marca_ao_lado_da_versao(lar, ctx, tmp_path) -> None:
+    """D-2911-A-RECUSA-DA-EXTENSAO-FICA-NA-LINHA-DO-CARTAO."""
     a07 = _a07()
     _instalar(a07, ctx, tmp_path, "toque", "Toque")
     _estragar_o_manifesto_instalado(lar, "toque")

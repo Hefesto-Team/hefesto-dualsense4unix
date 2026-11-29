@@ -46,6 +46,7 @@ def _pastas(n: int) -> list[str]:
 
 
 def test_o_teto_das_fontes_nao_e_o_dos_atalhos() -> None:
+    """D-2911-O-TETO-DAS-FONTES-DO-LEITOR-E-PROPRIO."""
     assert censo.FONTES_MAXIMAS_DO_LEITOR > censo._MAXIMO_DE_AGULHAS
     assert censo.FONTES_MAXIMAS_DO_FIXADOR == censo._MAXIMO_DE_AGULHAS
 
