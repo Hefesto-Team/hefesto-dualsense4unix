@@ -147,7 +147,8 @@ class TestOAtalhoEntraNaCaixa:
     def test_o_flatpak_recebe_o_atalho_no_vdf_e_o_wrapper_na_casa_da_caixa(
         self, casa: Path, wrapper_do_lar: Path
     ) -> None:
-        """MORDIDA: devolva o pulo «sandbox» no ``apply_wrapper_to_all_games``."""
+        """D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON:
+        MORDIDA: devolva o pulo «sandbox» no ``apply_wrapper_to_all_games``."""
         vdf = _steam_na_caixa(casa, CAIXA_FLATPAK)
 
         resultado = slo.apply_wrapper_to_all_games(vdfs=[vdf])
@@ -488,7 +489,8 @@ class TestAPastaDaCaixaNuncaEFonteDeProtonDoHost:
     def test_o_proton_mais_novo_plantado_na_caixa_nao_vira_o_pino(
         self, casa: Path, conf: dict[str, str], monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: tire o ``mora_na_caixa`` do ``pino_que_vale_ou_motivo``."""
+        """D-2911-O-PROTON-DA-CAIXA-NUNCA-E-FONTE-DO-HOST:
+        MORDIDA: tire o ``mora_na_caixa`` do ``pino_que_vale_ou_motivo``."""
         from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
         _steam_na_caixa(casa, CAIXA_FLATPAK)
@@ -810,7 +812,8 @@ class TestAPortaDaCaixaSoDaOAmbiente:
     def test_a_porta_da_caixa_atende_so_o_status_e_devolve_so_o_ambiente(
         self, casa: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: dê à porta da caixa o dispatcher inteiro (``metodos=None``)."""
+        """D-2911-A-CAIXA-DA-STEAM-SO-VE-A-PORTA-MINIMA:
+        MORDIDA: dê à porta da caixa o dispatcher inteiro (``metodos=None``)."""
         import asyncio
 
         from hefesto_dualsense4unix.daemon.ipc_server import CODE_METHOD_NOT_FOUND
