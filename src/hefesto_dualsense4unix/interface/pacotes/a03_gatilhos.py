@@ -1614,54 +1614,6 @@ def _metade_do_meu(nome: str, lado: str) -> tuple[str, list[int]]:
             [int(v) for v in (meia.get("params") or [])])
 
 
-@gesto("03-gatilhos.html", "modo", grava="_gravar_so_o_gatilho")
-def modo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """Escolher um modo APLICA o efeito naquele gatilho, naquele controle.
-
-    É O QUE O PRÓPRIO DESENHO PROMETE, na dica do quadro: *"Escolher um modo já
-    manda o efeito para aquele controle, e quem está com ele na mão sente na
-    hora"* — e *"soltar já manda"*. É também a decisão de 01/09 para a
-    interface inteira: o gesto age na hora, e não junta rascunho.
-
-    E É O QUE A GUI ESTÁVEL FAZ. `triggers_actions._on_mode_changed` remonta os
-    ajustes nos padrões do modo (`_rebuild_params`) e agenda o live-preview de
-    300 ms, que chama `_apply_trigger` com esses mesmos padrões. Aqui não há
-    debounce a fazer: o clique é um, não um arrastar de slider.
-
-    "DESLIGADO" É `trigger.reset`, pelo `_aplicar`: o `Off` sem efeito do
-    Hefesto, e o jogo que mandar efeito depois vence.
-
-    A PORTA É A `_detalhado`, e não a `_checked`, pela mesma razão que a GUI
-    estável migrou (ELO-MUDO-01/T3): só essa função junta as DUAS formas de o daemon
-    dizer não — o erro JSON-RPC de parâmetro inválido e a recusa que vem DENTRO
-    de uma resposta bem-sucedida (`_recusa_no_corpo`). Com a `_checked`, a
-    segunda chegaria como sucesso.
-    """
-    _nao_no_automatico(ctx)
-    uniq, lado = _exigir_controle(o, "modo"), _lado(o)
-    chave = _escolhido(o)
-    if not chave:
-        raise ValueError(
-            "modo: o clique não trouxe qual modo foi escolhido. O `<select>` "
-            "carrega a chave no `value` de cada opção; quem tem de mandá-la é a "
-            "ponte do piloto, no `change` — ver `_escolhido`.")
-    if _sem_efeito.e_sem_efeito(chave):
-        chave = "Off"
-    if chave.startswith(PREFIXO_DO_MEU):
-        nome = chave[len(PREFIXO_DO_MEU):]
-        modo_salvo, params = _metade_do_meu(nome, lado)
-        ok, motivo, recibo = _aplicar(p, lado, modo_salvo, params, uniq, ctx)
-        if not ok:
-            raise RuntimeError(_na_lingua_da_tela(motivo, modo_salvo)
-                               or f"o Hefesto não aplicou o efeito «{nome}»")
-        return {"recado": recibo}
-    ok, motivo, recibo = _aplicar(p, lado, chave, _padroes(chave), uniq, ctx)
-    if not ok:
-        raise RuntimeError(_na_lingua_da_tela(motivo, chave)
-                           or f"o Hefesto não aplicou o modo «{_rotulo_do_modo(chave)}»")
-    return {"recado": recibo}
-
-
 def _ajustes_de_agora(ctx: Contexto, uniq: str, disco: str, modo_: str) -> list[int]:
     """Os números do gatilho quando ele já está em `modo_`; senão, os padrões do modo.
 
@@ -2207,7 +2159,7 @@ PONTE = {"trigger_set_detalhado", "trigger_reset_detalhado"}
 METODOS: set[str] = set()
 
 
-PISO_DA_ABA = 6
+PISO_DA_ABA = 5
 _UNIQ = "aa:bb:cc:00:00:01"
 _GUARDOU: tuple[str, list[str], dict[str, Any]] = (
     "chamar", ["launch_env.refresh"], {})
@@ -2216,16 +2168,6 @@ _IMERSAO_DE_PROVA = _imersoes().imersoes_do_acionamento("Machine")[0]
 
 
 PROVAS = [
-    {"pagina": PAGINA, "gesto": "modo", "clique": {"lado": "e",  # (noqa-acento)
-     "modo": "Rigid"},
-     "chama": [("trigger_set_detalhado", ["left", "Rigid", _padroes("Rigid")],
-                {"uniq": _UNIQ}), _GUARDOU]},
-    {"pagina": PAGINA, "gesto": "modo", "clique": {"lado": "d", "modo": "Off"},  # (noqa-acento)
-     "chama": [("trigger_reset_detalhado", ["right"], {"uniq": _UNIQ}), _GUARDOU]},
-    {"pagina": PAGINA,  # (noqa-acento)
-     "gesto": "modo", "clique": {"lado": "e", "valor": "Vibration"},
-     "chama": [("trigger_set_detalhado", ["left", "Vibration", _padroes("Vibration")],
-                {"uniq": _UNIQ}), _GUARDOU]},
     {"pagina": PAGINA,  # (noqa-acento)
      "gesto": "imersao", "clique": {"lado": "e", "valor": _IMERSAO_DE_PROVA.chave},
      "chama": [("trigger_set_detalhado",
@@ -2236,4 +2178,4 @@ PROVAS = [
      "chama": [("trigger_reset_detalhado", ["right"], {"uniq": _UNIQ}), _GUARDOU]},
 ]
 
-SEM_ECO = ("modo", "imersao")
+SEM_ECO = ("imersao",)

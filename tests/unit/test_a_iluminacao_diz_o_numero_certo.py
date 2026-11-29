@@ -875,8 +875,7 @@ def _clicar_mudo(gesto, clique, conectados=None):
     return p
 
 
-QUE_ESCREVEM = [("cor", {"hex": "#FF8000"}),
-                ("apagar", {})]
+QUE_ESCREVEM = [("cor", {"hex": "#FF8000"})]
 
 
 @pytest.mark.parametrize("gesto,clique", QUE_ESCREVEM)

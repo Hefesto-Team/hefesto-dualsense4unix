@@ -169,7 +169,7 @@ def test_morde_o_degrau_que_desceu_no_mapa(regua, monkeypatch, capsys):
     assert regua.main() == 1
     saida = capsys.readouterr().out
     assert "parou antes do destino" in saida
-    for gesto in ("cor", "brilho", "apagar", "modo-da-luz"):
+    for gesto in ("cor", "brilho", "modo-da-luz"):
         assert gesto in saida, f"{gesto} desceu no mapa e a régua não o nomeou"
 
 

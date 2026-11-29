@@ -110,6 +110,12 @@ def _clicar(gesto_: str, o: dict, p) -> None:
     acao(_clicar.ctx, {"uniq": UNIQ, **o}, p)  # type: ignore[attr-defined]
 
 
+def _clicar_modo(o: dict, p) -> None:
+    chave = o["valor"]
+    valor = "sem_efeito" if chave == "Off" else f"acionamento:{chave}"
+    _clicar("imersao", {**o, "valor": valor}, p)
+
+
 def _modo(a03, ctx) -> str:
     """O modo do L2 depois de um tique: o `pacote()` poda o rascunho, e `_modo_de_agora` o lê."""
     a03.pacote(ctx)
@@ -128,7 +134,7 @@ def test_o_modo_aplicado_continua_no_campo_no_tique_seguinte(a03):
     assert antes == "Off", "o cenário partiu do lugar errado"
 
     _clicar.ctx = ctx  # type: ignore[attr-defined]
-    _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte())
+    _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte())
 
     depois = _modo(a03, ctx)
     assert depois == "Resistance", (
@@ -147,7 +153,7 @@ def test_trocar_de_perfil_esquece_o_que_foi_aplicado(a03):
     """
     ctx = _ctx(perfil_ativo="ação", modo_no_disco="Off")
     _clicar.ctx = ctx  # type: ignore[attr-defined]
-    _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte())
+    _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte())
     assert _modo(a03, ctx) == "Resistance"
 
     outro = _ctx(perfil_ativo="corrida", modo_no_disco="Off")
@@ -162,7 +168,7 @@ def test_o_controle_que_sai_da_mesa_leva_o_rascunho(a03):
 
     ctx = _ctx(modo_no_disco="Off")
     _clicar.ctx = ctx  # type: ignore[attr-defined]
-    _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte())
+    _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte())
 
     a03.pacote(Contexto(state={"active_profile": "régua"}, mesa=MESA,
                         conectados=[], estados={}))
@@ -177,7 +183,7 @@ def test_o_rascunho_so_recebe_o_que_o_daemon_aceitou(a03):
     _clicar.ctx = ctx  # type: ignore[attr-defined]
     guardado = {"status": "ok", "aplicado_em": [], "guardado_em": [UNIQ]}
     with pytest.raises(RuntimeError):
-        _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte(guardado))
+        _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte(guardado))
     assert _modo(a03, ctx) == "Off", (
         "o rascunho ficou com um efeito que o daemon GUARDOU sem mandar ao fio")
 
@@ -209,7 +215,7 @@ def test_o_que_nao_chegou_ao_gatilho_e_dito(a03, corpo, pedaco):
     ctx = _ctx(modo_no_disco="Off")
     _clicar.ctx = ctx  # type: ignore[attr-defined]
     with pytest.raises(RuntimeError) as erro:
-        _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte(corpo))
+        _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte(corpo))
     assert pedaco in str(erro.value), (
         f"a frase não diz o que aconteceu: {erro.value!r}")
     assert a03.NOME_DO_LADO["left"] in str(erro.value), (
@@ -222,7 +228,7 @@ def test_o_que_chegou_ao_gatilho_nao_vira_recusa(a03):
     """A mordida gêmea: a cura não pode avançar longe demais."""
     ctx = _ctx(modo_no_disco="Off")
     _clicar.ctx = ctx  # type: ignore[attr-defined]
-    _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Ponte())
+    _clicar_modo({"lado": "e", "valor": "Resistance"}, _Ponte())
 
 
 def test_a_ponte_sem_corpo_continua_calada(a03):
@@ -236,7 +242,7 @@ def test_a_ponte_sem_corpo_continua_calada(a03):
 
     ctx = _ctx(modo_no_disco="Off")
     _clicar.ctx = ctx  # type: ignore[attr-defined]
-    _clicar("modo", {"lado": "e", "valor": "Resistance"}, _Muda())
+    _clicar_modo({"lado": "e", "valor": "Resistance"}, _Muda())
 
 
 def test_o_ctx_nao_troca_simbolo_de_modulo() -> None:

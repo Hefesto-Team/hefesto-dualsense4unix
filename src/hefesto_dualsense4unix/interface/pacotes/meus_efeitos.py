@@ -12,8 +12,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from . import Contexto, gesto
-
 PREFIXO_DO_MEU = "meu:"
 
 SEPARADOR_DOS_MEUS = "Meus efeitos"
@@ -114,14 +112,3 @@ def criar_efeito(feature: str, nome: str, base: str, parametros: Any) -> dict[st
     todos[apelido] = item
     guardar_meus_efeitos(todos, feature)
     return item
-
-
-@gesto("*", GESTO_DE_CRIAR, grava="guardar_meus_efeitos")
-def criar_efeito_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A área «Criar efeitos novos» das abas: guarda na biblioteca da feature da própria aba.
-
-    O clique manda `feature` (`imersao`, `luz`, `vibracao` ou `controles`), `nome`, `base` e
-    `parametros`. Grava só a caixa de preferências da interface: nenhum perfil, nenhum aparelho.
-    """
-    criar_efeito(str(o.get("feature") or ""), str(o.get("nome") or ""),
-                 str(o.get("base") or ""), o.get("parametros"))

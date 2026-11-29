@@ -196,11 +196,11 @@ def test_nenhum_gesto_chama_funcao_que_a_ponte_nao_tem():
 
 
 def test_o_gesto_recusa_o_clique_sem_controle(pac, ctx):
-    """Um "Desligar" sem dono apagaria a barra dos QUATRO em vez de um."""
-    fn = pac.gesto_da_pagina("04-iluminacao.html", "apagar")
+    """Um clique de cor sem dono pintaria a barra dos QUATRO em vez de uma."""
+    fn = pac.gesto_da_pagina("04-iluminacao.html", "cor")
     p = PonteDeMentira()
     with pytest.raises(ValueError):
-        fn(ctx, {"controle": "", "uniq": "", "texto": "Desligar"}, p)
+        fn(ctx, {"controle": "", "uniq": "", "hex": "#FF8000"}, p)
     assert p.chamadas == [], "recusou e chamou o daemon assim mesmo"
 
 

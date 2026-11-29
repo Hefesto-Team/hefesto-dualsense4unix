@@ -267,7 +267,6 @@ def test_o_reenvio_sai_do_pacote_quando_sair_do_produto(a03):
 
 
 _OS_QUE_APLICAM = [
-    ("modo", {"lado": "e", "valor": "Rigid"}),
     ("imersao", {"lado": "e", "valor": "rajada-que-sobe-sozinha"}),
 ]
 

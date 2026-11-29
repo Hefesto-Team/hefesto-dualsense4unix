@@ -101,8 +101,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "mapear-gravar": "grava o nome e o lugar da porta da vez no mapa das portas do "
                      "`maquina.json` — é da máquina",
     "mapear-parar": "o Mapear Entradas para de olhar as portas — é da máquina",
-    "modo": "o efeito do gatilho (03) e o modo de navegação (06) — o gesto tem "
-            "dois donos, e os dois caem em linhas do mapa por outro gesto",
     "modo-dualsense": "o modo é UM para todos — decisão de 08/09 "
                       "(`D-0809-O-MODO-E-UM-PARA-TODOS-OS-CONTROLES`)",
     "modo-navegacao": "idem",
@@ -348,7 +346,6 @@ DO_APARELHO: dict[str, tuple[str, ...]] = {
     "sensor": ("movimento.giroscopio",),
     "cor": ("luz.lightbar.cor",),
     "brilho": ("luz.lightbar.cor",),
-    "apagar": ("luz.lightbar.cor",),
     "efeito-da-luz": ("luz.lightbar.cor",),
     "player": ("luz.led_jogador.escrita_hefesto",),
     "brilho-luzes": ("luz.led_jogador.brilho",),
@@ -396,7 +393,6 @@ NO_PERFIL: dict[str, tuple[str | None, str | None]] = {
     "touchpad": (None, "sensores"),
     "cor": ("leds", "leds"),
     "brilho": ("leds", "leds"),
-    "apagar": ("leds", "leds"),
     "efeito-da-luz": ("leds", "leds"),
     "player": ("leds", "leds"),
     "brilho-luzes": ("leds", "leds"),

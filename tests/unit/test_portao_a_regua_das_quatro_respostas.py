@@ -122,7 +122,7 @@ def test_morde_o_transporte_rebaixado_no_mapa(regua, monkeypatch, capsys):
     monkeypatch.setattr(regua, "_linhas_do_mapa", lambda: real)
     assert regua.main() == 1
     saida = capsys.readouterr().out
-    for gesto in ("cor", "brilho", "apagar"):
+    for gesto in ("cor", "brilho"):
         assert f"{gesto}: rádio: {regua.NAO}" in saida
 
 
