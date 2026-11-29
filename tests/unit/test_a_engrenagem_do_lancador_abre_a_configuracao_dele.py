@@ -20,7 +20,11 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
   ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``;
 - a conferência do «sim» arrancada do ``_abrir_a_configuracao_do_lancador`` reprova
   ``test_a_extensao_sem_o_sim_nao_abre_a_configuracao`` e
-  ``test_o_comando_que_mudou_depois_do_sim_nao_abre`` (o comando rodava fora da caixa sem o «sim»).
+  ``test_o_comando_que_mudou_depois_do_sim_nao_abre`` (o comando rodava fora da caixa sem o «sim»);
+- o ``parar_tudo`` tirado do ``tem_o_que_ajustar`` reprova
+  ``test_o_parar_tudo_sozinho_conta_como_o_que_ajustar`` e
+  ``test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela`` (a extensão sem opções e com
+  o «Parar tudo» perdia a engrenagem, e o «Parar tudo», que só a janela tem, ficava sem caminho).
 """
 from __future__ import annotations
 
@@ -133,6 +137,21 @@ def test_tem_o_que_ajustar_conta_opcoes_e_nao_conta_o_lancador_sozinho(tmp_path)
     assert not tem_o_que_ajustar(sem) and tem_o_que_ajustar(com)
 
 
+def _fonte_com_parar_tudo(base: pathlib.Path, mod_id: str, **campos: Any) -> pathlib.Path:
+    pasta = _fonte(base, mod_id, **campos)
+    arquivo = pasta / "hefesto-mod.json"
+    manifesto = json.loads(arquivo.read_text(encoding="utf-8"))
+    manifesto["parar_tudo"] = True
+    arquivo.write_text(json.dumps(manifesto), encoding="utf-8")
+    return pasta
+
+
+def test_o_parar_tudo_sozinho_conta_como_o_que_ajustar(tmp_path) -> None:
+    manifesto = ler_manifesto(_fonte_com_parar_tudo(tmp_path, "lutris", configuracao=None),
+                              exigir_api=False)
+    assert tem_o_que_ajustar(manifesto), "o «Parar tudo» mora na janela das opções"
+
+
 def _quadro(a07: Any, ctx: Any) -> str:  # noqa: F811
     blocos = a07._resposta(a07.VIGIA.agora(), ctx.state)["blocos"]
     return "".join(str(v) for v in blocos.values())
@@ -154,6 +173,22 @@ def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
     assert "abrir-a-configuracao-do-lancador" in linha("retroarch")
     assert "ext-conf" not in linha("lutris")
     assert 'data-gesto="configurar-modificacao"' in linha("heroic")
+
+
+def test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela(
+        lar, ctx, tmp_path) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte_com_parar_tudo(tmp_path, "lutris", configuracao=None))
+    _instalar(a07, ctx, _fonte_com_parar_tudo(tmp_path, "retroarch"))
+    quadro = _quadro(a07, ctx)
+
+    def linha(mod: str) -> str:
+        i = quadro.index(f'data-modificacao="{mod}"')
+        return quadro[i:quadro.index("ext-mais", i)]
+
+    for mod in ("lutris", "retroarch"):
+        assert 'data-gesto="configurar-modificacao"' in linha(mod), (
+            f"{mod}: sem a engrenagem da janela, o «Parar tudo» fica sem caminho")
 
 
 def _ligar(lar, mod_id: str) -> None:  # noqa: F811
