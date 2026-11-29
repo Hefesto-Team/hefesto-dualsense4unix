@@ -21,9 +21,9 @@ da calibração, que só mostram a etapa; D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-D
 arrasto das caixas e das linhas da sala do rádio (08 e mapa do rádio), que outra sprint trata.
 
 MORDIDAS (cada uma tira UMA cura do JS e a régua tem de reprovar): sem `summary,label[for]` no
-seletor (o `MAIS`); sem a regra do rótulo de caixa; sem o tipo `ordem` do `ler()`; sem o clique
-que entrega o lugar novo no `soltar`. A da seleção em Python arranca o `ORDEM` do
-`Selecoes.aplicar`: o X deixa de pegar o item.
+seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem o tipo `ordem`
+do `ler()`; sem o clique que entrega o lugar novo no `soltar`. A da seleção em Python arranca o
+`ORDEM` do `Selecoes.aplicar`: o X deixa de pegar o item.
 """
 
 from __future__ import annotations
@@ -210,6 +210,34 @@ def test_morde_sem_o_tipo_ordem_do_ler(navegador: Any) -> None:
               "c.el.matches('li[draggable=\"true\"]') ? 'ordem' : ''", "''")
     achados = medir_pagina(navegador, PAGINAS / "10-perfis.html", js)
     assert any("ordem" in a for a in achados), achados
+
+
+_JS_DOS_PASSOS = """() => {
+  const lei = JSON.parse(window.__hefNav.ler());
+  return Array.from(document.querySelectorAll('label.passo')).filter(el => {
+    const r = el.getBoundingClientRect();
+    return lei.caixas.some(c => Math.abs(c.x - r.left) < 1 && Math.abs(c.y - r.top) < 1);
+  }).length;
+}"""
+
+
+def _passos_que_viraram_caixa(navegador: Any, nav_js: str) -> int:
+    pg = _abrir(navegador, PAGINAS / "calibrar-sensores.html")
+    try:
+        pg.evaluate(nav_js)
+        return int(pg.evaluate(_JS_DOS_PASSOS))
+    finally:
+        pg.close()
+
+
+def test_o_rotulo_de_ajuda_nao_vira_caixa(navegador: Any) -> None:
+    assert _passos_que_viraram_caixa(navegador, hefesto_vivo.NAV_INSTALAR) == 0
+
+
+def test_morde_sem_a_regra_do_cursor_de_ajuda(navegador: Any) -> None:
+    js = _com(hefesto_vivo.NAV_INSTALAR,
+              "    if(getComputedStyle(el).cursor === 'help') return false;\n", "")
+    assert _passos_que_viraram_caixa(navegador, js) == 3
 
 
 _JS_DA_ORDEM = """async (ops) => {
