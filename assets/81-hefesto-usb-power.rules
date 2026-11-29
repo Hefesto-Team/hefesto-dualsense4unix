@@ -28,8 +28,9 @@ ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendo
 # e0/01/01 PROVADO no sysfs).
 # SÓ SEM BATERIA: esta linha é larga (pega todo Bluetooth USB, inclusive o interno
 # de notebook), e manter o rádio acordado custa bateria de quem joga fora da
-# tomada. As duas guardas TEST! pulam a linha quando o computador tem bateria
-# ACPI (BAT0 ou BAT1); o adaptador de notebook segue com o que o kernel decidir.
+# tomada. A guarda PROGRAM pula a linha quando o computador tem bateria: alguma fonte
+# de /sys/class/power_supply é Battery com scope diferente de Device, qualquer que
+# seja o nome; o adaptador de notebook segue com o que o kernel decidir.
 # As linhas por fabricante de controle, acima, não têm guarda: o controle é
 # nosso e vale em qualquer máquina.
-ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="e0", TEST!="/sys/class/power_supply/BAT0", TEST!="/sys/class/power_supply/BAT1", TEST=="power/control", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
+ACTION=="add|change", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{bDeviceClass}=="e0", PROGRAM=="/bin/sh -c 'for f in /sys/class/power_supply/*; do t=$$(cat $$f/type 2>/dev/null); s=$$(cat $$f/scope 2>/dev/null); [ x$$t = xBattery ] && [ x$$s != xDevice ] && exit 1; done; exit 0'", TEST=="power/control", ATTR{power/control}="on", ATTR{power/autosuspend_delay_ms}="-1"
