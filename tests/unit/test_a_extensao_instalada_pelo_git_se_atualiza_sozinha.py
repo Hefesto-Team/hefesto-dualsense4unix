@@ -390,6 +390,8 @@ def test_o_registro_ilegivel_nao_abre_conferencia(lar: Lugares, remoto: Path) ->
     async def uma_volta() -> None:
         await sup.reconciliar()
         lar.registro.write_text("{ torto", encoding="utf-8")
+        lar.registro.with_name(lar.registro.name + instalador.SUFIXO_DA_COPIA).unlink(
+            missing_ok=True)
         await sup.reconciliar()
         sup._talvez_atualizar()
         aberta = sup._atualizando is not None

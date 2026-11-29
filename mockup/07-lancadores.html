@@ -1222,6 +1222,16 @@
 #mod-janela .ja-espera-sim summary { cursor:pointer;list-style:none;padding:2px 8px;border:1px solid var(--border-forte);border-radius:6px;color:var(--fg);font-size:11.5px }
 #mod-janela .ja-espera-sim summary::-webkit-details-marker { display:none }
 #mod-janela .ja-espera-sim .ja-es-lista { position:absolute;top:calc(100% + 6px);right:0;z-index:5;display:flex;flex-direction:column;gap:4px;min-width:260px;max-width:360px;padding:8px 10px;border:1px solid var(--border-forte);border-radius:8px;background:var(--app-bg);color:var(--fg);white-space:normal }
+#aceitar .tn-cx { width:1000px }
+#aceitar .sim-atencao { display:flex;align-items:flex-start;gap:8px;margin:2px 0 12px;font-size:12.5px;line-height:1.45;color:var(--orange) }
+#aceitar .sim-atencao svg { flex:none;margin-top:1px }
+#aceitar .sim-grade { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start }
+#aceitar .sim-col { display:flex;flex-direction:column;gap:12px;min-width:0 }
+#aceitar .sim-tit { display:inline-flex;align-items:center;gap:7px }
+#aceitar .sim-tit svg { color:var(--purple) }
+#aceitar .sim-lista { margin:0;padding:0 0 0 16px;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.4;color:var(--texto-suave) }
+#aceitar .tn-rod { padding-top:4px }
+a.nj-tog { text-decoration:none }
 #mod-janela .cv-defs { position:absolute;width:0;height:0;overflow:hidden }
 #mod-janela .cv-lugar { display:block;width:100%;max-width:250px;margin:0 auto }
 #mod-janela .cv-lugar svg.cv-ds { width:100%;height:auto;display:block }
@@ -1418,7 +1428,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       <input class="abre" type="checkbox" id="cx7-1" checked>
       <div class="quadro-topo">
         <label class="quadro-titulo" for="cx7-1">Extensões</label>
-        <span class="conta" data-campo="mod-conta">3 instaladas</span>
+        <span class="conta" data-campo="mod-conta">4 instaladas</span>
       </div>
       <div class="quadro-corpo">
         <div class="ext-lista">
@@ -1454,6 +1464,17 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
             <span></span>
             <button class="ext-mais" data-gesto="mais-da-modificacao" data-v="contador" data-dica="Atualizar, ver as permissões ou remover">⋮</button>
             <div class="ext-menu ext-pop" data-menu="contador"><button class="btn mini" data-gesto="mais-da-modificacao" data-v="contador:atualizar">Atualizar</button><button class="btn mini" data-gesto="mais-da-modificacao" data-v="contador:permissoes">Ver permissões</button><button class="btn mini" data-gesto="mais-da-modificacao" data-v="contador:remover">Remover</button></div>
+          </div>
+          <div class="ext" data-modificacao="imersao">
+            <span class="ext-ico" style="color:var(--purple)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v4M15 3v4M7 7h10v5a5 5 0 0 1-10 0zM12 17v4"/></svg></span>
+            <div class="ext-quem" data-dica="Modo imersão">
+              <span class="ext-sub"><span class="ext-nome">Modo imersão</span><span class="lanc-selo oficial">Oficial</span><span class="ext-ver">0.1.0</span></span>
+              <span class="ext-faz" data-dica="O jogo no corpo do controle: vibração, gatilhos, luz e som">O jogo no corpo do controle: vibração, gatilhos, luz e som</span>
+            </div>
+            <a class="nj-tog pede" href="#aceitar" data-gesto="ver-o-sim-da-modificacao" data-v="imersao" data-dica="Lê o aviso e o que a extensão pede antes de ligar"><span class="pino"></span><span class="txt">Aceitar e ligar</span></a>
+            <a class="ext-conf" href="#modificacao" data-gesto="configurar-modificacao" data-v="imersao" data-dica="Configurações: Modo imersão"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+            <button class="ext-mais" data-gesto="mais-da-modificacao" data-v="imersao" data-dica="Atualizar, ver as permissões ou remover">⋮</button>
+            <div class="ext-menu ext-pop" data-menu="imersao"><button class="btn mini" data-gesto="mais-da-modificacao" data-v="imersao:atualizar">Atualizar</button><button class="btn mini" data-gesto="mais-da-modificacao" data-v="imersao:permissoes">Ver permissões</button><button class="btn mini" data-gesto="mais-da-modificacao" data-v="imersao:remover">Remover</button></div>
           </div>
         </div>
         <div class="ext-instalar ext-instalar-pe" id="ext-instalar">
@@ -1609,6 +1630,19 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     <div class="tn-rod">
       <a class="btn" href="#">Cancelar</a>
       <a class="btn roxo" href="#" data-gesto="guardar-lancador" data-hef-forma="lanc-janela" data-v="steam">Guardar</a>
+    </div>
+  </div>
+</div>
+<div class="tela-nova" id="aceitar">
+  <div class="tn-cx" id="sim-janela" role="dialog" aria-modal="true" aria-label="Aceitar e ligar">
+    <div class="tn-topo">
+      <span class="tn-tit">Aceitar e ligar · Modo imersão</span>
+      <a class="tn-x" href="#" data-dica="Fechar">×</a>
+    </div>
+    <div class="tn-corpo"><div class="sim-atencao"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/></svg><span>Esta extensão muda a vibração, os gatilhos, a luz e o som de cada controle enquanto o jogo roda, e lê a tela do jogo em números.</span></div><div class="sim-grade"><div class="sim-col"><div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/></svg>Lê do controle</span><span class="ac-sub">6</span></div><ul class="sim-lista"><li>Ler os botões, os eixos, os gatilhos e a bateria do controle do jogador 1.</li><li>Saber quando um botão é apertado e solto.</li><li>Ler os analógicos, os gatilhos e o touchpad de cada controle.</li><li>Ler o giroscópio e o acelerômetro de cada controle.</li><li>Saber o volume do microfone de cada controle e se o jogo o escuta, sem receber a voz.</li><li>Saber em que seções de cada controle o modo que a extensão traz está aceso.</li></ul></div><div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Rede</span><span class="ac-sub">1</span></div><ul class="sim-lista"><li>Sem acesso à rede.</li></ul></div></div><div class="sim-col"><div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Lê do jogo</span><span class="ac-sub">7</span></div><ul class="sim-lista"><li>Saber a vibração que o jogo pede a cada controle e quando o jogo fecha.</li><li>Saber o efeito de gatilho que o jogo pede a cada controle.</li><li>Saber a intensidade da vibração fina que o jogo envia a cada controle.</li><li>Saber o perfil, o jogo e o estilo em uso em cada controle.</li><li>Saber quando o som do jogo estala, de que lado e com que timbre, sem receber o áudio.</li><li>Saber qual jogo está aberto, a versão dele e a loja de onde veio.</li><li>Saber do dano, do clarão, do escuro e do tremor na tela do jogo, em números, sem receber a imagem, só depois do clique em «Ver a tela».</li></ul></div></div><div class="sim-col"><div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l3-7 6 14 3-7h3"/></svg>Muda no controle</span><span class="ac-sub">8</span></div><ul class="sim-lista"><li>Mudar a cor da luz de um controle.</li><li>Fazer um controle vibrar e deixar a vibração dele mais fraca.</li><li>Mudar a resistência dos gatilhos de um controle.</li><li>Tocar na vibração fina de um controle os padrões que a extensão traz.</li><li>Tocar no alto-falante de um controle um som curto, ou o estalo que o jogo acabou de fazer.</li><li>Acender por um instante as cinco luzes de jogador de um controle.</li><li>Ligar num controle o som do jogo na vibração e a vibração ao apertar o L2 e o R2, só enquanto a extensão pede.</li><li>Deixar a mira do giroscópio mais pesada por alguns segundos, e desligar o giroscópio de um controle enquanto a extensão está ligada.</li></ul></div></div></div></div>
+    <div class="tn-rod">
+      <a class="btn" href="#">Cancelar</a>
+      <a class="btn roxo" href="#" data-gesto="ligar-modificacao" data-v="imersao">Aceitar e ligar</a>
     </div>
   </div>
 </div>
