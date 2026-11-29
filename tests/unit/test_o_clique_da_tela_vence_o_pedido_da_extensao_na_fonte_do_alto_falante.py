@@ -19,7 +19,8 @@ reprova ``test_a_fonte_da_tela_vale_so_no_controle_clicado`` e
 ``test_a_tela_vence_nos_dois_sentidos_e_no_radio``; soltar o pedido de todos os controles em
 vez do clicado reprova o primeiro, nos vizinhos; pôr o soltar dentro de ``escolher_a_fonte`` do
 dono do nó (onde o estilo entra) reprova
-``test_o_estilo_do_perfil_segue_perdendo_para_a_extensao``.
+``test_o_estilo_do_perfil_segue_perdendo_para_a_extensao``; reescrever a fonte do pedido na volta
+do controle reprova ``test_o_controle_que_sai_e_volta_segue_na_fonte_da_tela``.
 """
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from tests.unit import test_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
 from tests.unit.test_a_porta_pede_o_corpo_o_lado_e_a_fonte import (
+    _chave,
     _Cena,
     _com_caixa,
     _pedir,
@@ -100,6 +102,34 @@ def test_a_extensao_que_solta_deixa_a_escolha_da_tela(monkeypatch: pytest.Monkey
     _pedir(cena, P[1])
     assert alto.fonte_escolhida(P[1]) == TUDO
     assert alto._fonte_pedida == {}
+
+
+@pytest.mark.parametrize("transporte", [mesa_mod.CABO, mesa_mod.RADIO_COM_PONTE],
+                         ids=["cabo", "radio"])
+def test_o_controle_que_sai_e_volta_segue_na_fonte_da_tela(
+    monkeypatch: pytest.MonkeyPatch, transporte: object,
+) -> None:
+    """O P2 sai e volta com o pedido da extensão vivo: a fonte que a tela escolheu fica (a volta
+    não é pedido novo), o volume do pedido volta a valer nele e o P1 segue no pedido."""
+    cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: transporte})
+    cena.cede(P[1], False)
+    caixa, _ = _com_caixa(monkeypatch, cena, {
+        P[0]: {"volume": 200, "muted": False}, P[1]: {"volume": 180, "muted": False}})
+    for uniq in P[:2]:
+        _pedir(cena, uniq, ate_ms=10000, fonte=tv.FONTE_JOGO, volume=0.2)
+    _tela(cena, uniq=P[1], fonte=TUDO)
+    jogadores = cena.mesa.daemon._coop_manager._players
+    jogador = jogadores.pop(P[1])
+    caixa.fora.add(_chave(P[1]))
+    cena.fonte.andar(1.0)
+    jogadores[P[1]] = jogador
+    caixa.fora.discard(_chave(P[1]))
+    caixa.poe(P[1], {"volume": 255, "muted": False})
+    cena.fonte.andar(2.0)
+    alto = cena.mesa.alto
+    assert [alto.fonte_escolhida(u) for u in P[:2]] == [JOGO, TUDO], (
+        "a volta do controle devolveu o pedido da extensão por cima da tela")
+    assert [caixa.de(u)["volume"] for u in P[:2]] == [51, 51], "o volume do pedido não voltou"
 
 
 def test_um_pedido_novo_da_extensao_volta_a_valer(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -4064,7 +4064,7 @@ class FonteDeFora:
 
     def _acertar_o_alto_falante(self) -> int:
         """O alto-falante segue o pedido vivo, e o que o perdeu volta ao que era; o controle que
-        saiu e voltou recebe o pedido de novo."""
+        saiu e voltou recebe o volume de novo."""
         querido = self.alto_falante.valendo()
         partes = (("fonte", self.levar_a_fonte), ("volume", self.levar_o_volume))
         feitas = 0
@@ -4081,7 +4081,7 @@ class FonteDeFora:
                 continue
             if uniq in self._longe_do_alto_falante:
                 self._longe_do_alto_falante.discard(uniq)
-                self._no_alto_falante[uniq] = PedidoDoAltoFalante()
+                self._no_alto_falante[uniq] = replace(self._no_alto_falante[uniq], volume=None)
             if self.desfecho_do_alto_falante(uniq) is not None and uniq not in (
                     self._no_alto_falante):
                 continue
