@@ -500,7 +500,8 @@ def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = No
             if mover(uniq, origem, destino):
                 passaram.append(uniq)
         except Exception:
-            logger.warning("canal_do_mic_padrao_da_voz_nao_passou", exc_info=True)
+            logger.warning("canal_do_mic_padrao_da_voz_nao_passou", exc_info=True,
+                           extra={"origem": origem, "destino": destino})
         with _TRANCA:
             if uniq in _DE_PE:
                 _VOZ_ACERTADA[uniq] = com_voz
