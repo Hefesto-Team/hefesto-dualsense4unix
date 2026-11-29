@@ -1557,10 +1557,6 @@ def _resolver_o_comando(codigo: Path, executar: list[str]) -> list[str] | None:
 
 
 def pasta_de_dados_fechada(dados: Path) -> None:
-    """A pasta de dados de uma extensão: nasce 0700 e a que já existe é acertada na subida.
-
-    Quem não consegue criá-la levanta, como antes; o modo que não muda só vai ao registro.
-    """
     dados.parent.mkdir(parents=True, exist_ok=True)
     dados.mkdir(mode=0o700, exist_ok=True)
     try:
