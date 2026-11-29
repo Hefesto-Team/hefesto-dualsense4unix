@@ -34,12 +34,25 @@ Não escreve nada no controle nem no ``~/.config``. Nenhum endereço sai: o
 adaptador é «1», «2» pela ordem do endereço, o controle é «controle 1..4», e o
 nome do nó de som nunca é impresso.
 
+CONTROLE NEGATIVO
+-----------------
+O ``medir`` fecha a sessão com mais uma janela de 0 pontes. Duas janelas sem ponte têm de dar o mesmo
+Hz: a diferença, em fatias por segundo, é o ruído da medida, e ``conferir`` reprova a tabela gravada
+cujo ruído passa de ``RUIDO_MAXIMO_DO_ZERO`` (um quarto do custo da menor ponte possível) ou que não
+tem as duas janelas. ``--sem-controle-negativo`` a tira.
+
+A ESCADA ALÉM DO TETO
+---------------------
+``--alem-do-teto`` deixa pedir mais pontes que ``radio_da_mesa.N_MAX_PONTES``: sobe uma por vez e para
+na primeira queda, anotando em ``ate_cair_s`` o segundo em que a ponte caiu (``None`` se não caiu).
+Queda aqui é resultado, e nenhum jogo roda junto; o daemon segue com o governador ligado.
+
 RECUSA
 ------
 Sem ``--medir`` (só descreve o plano); com mais pontes que
 ``radio_da_mesa.N_MAX_PONTES`` (a terceira derrubou os quatro controles em
-22/09); com o daemon fora do ar; com jogo aberto; com mais pontes que controles
-no adaptador.
+22/09), a menos que ``--alem-do-teto``; com o daemon fora do ar; com jogo aberto; com mais pontes que
+controles no adaptador.
 
 USO
 ---
@@ -54,7 +67,7 @@ dizer o ``k`` que a tabela mede, e a régua cobra.
 
 OS INTERRUPTORES (trocar X por Y no ensaio sem editar código)
 -------------------------------------------------------------
-``--janela`` / ``HEFESTO_PONTE_JANELA_S`` (30), ``--descarte`` /
+``--sem-controle-negativo``, ``--alem-do-teto``, ``--janela`` / ``HEFESTO_PONTE_JANELA_S`` (30), ``--descarte`` /
 ``HEFESTO_PONTE_DESCARTE_S`` (5), ``--pontes`` / ``HEFESTO_PONTE_PONTES`` («0,1,2»),
 ``--sinal`` / ``HEFESTO_PONTE_SINAL_DBFS`` («auto», ou um nível como «-60»), e no
 resumo ``--k`` / ``HEFESTO_PONTE_K`` (o ``k`` que a previsão usa; o padrão é o
@@ -154,6 +167,7 @@ class Janela:
     segundos: float = 0.0
     valida: bool = True
     motivo: str = ""
+    ate_cair_s: float | None = None
 
     @property
     def soma_hz(self) -> float | None:
@@ -170,6 +184,7 @@ class Janela:
             "acl_tx_por_s": self.acl_tx_por_s, "mestre": dict(self.mestre),
             "pontes_de_pe": self.pontes_de_pe, "sinal": self.sinal,
             "segundos": self.segundos, "valida": self.valida, "motivo": self.motivo,
+            "ate_cair_s": self.ate_cair_s,
         }
 
     @classmethod
@@ -184,6 +199,7 @@ class Janela:
             pontes_de_pe=_numero(linha.get("pontes_de_pe")),
             sinal=str(linha.get("sinal") or ""), segundos=float(linha.get("segundos") or 0.0),
             valida=bool(linha.get("valida", True)), motivo=str(linha.get("motivo") or ""),
+            ate_cair_s=_numero(linha.get("ate_cair_s")),
         )
 
 
@@ -330,6 +346,7 @@ class Pedido:
     medir: bool
     adaptador: str
     pontes: tuple[int, ...]
+    alem_do_teto: bool = False
 
 
 def jogo_do_estado(estado: Mapping[str, Any]) -> bool:
@@ -369,7 +386,7 @@ def recusas_do_pedido(pedido: Pedido) -> list[str]:
     motivos: list[str] = []
     if not pedido.medir:
         motivos.append(RECUSA_SEM_MEDIR)
-    if any(p > rm.N_MAX_PONTES for p in pedido.pontes):
+    if not pedido.alem_do_teto and any(p > rm.N_MAX_PONTES for p in pedido.pontes):
         motivos.append(RECUSA_TRES_PONTES)
     return motivos
 
@@ -392,6 +409,46 @@ def recusas(pedido: Pedido, estado: Mapping[str, Any] | None) -> list[str]:
 
 PACOTES_DA_PONTE: tuple[int, ...] = (3, 5)
 FOLGA_DO_K = 0.5
+RUIDO_MAXIMO_DO_ZERO = 0.25 * (min(PACOTES_DA_PONTE) - 1) * rm.HZ_DA_PONTE
+
+
+def ruido_do_zero(janelas: Sequence[Janela]) -> dict[tuple[str, int], float | None]:
+    """O controle negativo: 0 pontes contra 0 pontes, em fatias por segundo, por (adaptador, controles).
+
+    É a diferença entre a primeira e a última janela válida sem ponte da sessão; ``None`` quando há
+    uma só, e a medida não tem como dizer o que é ruído.
+    """
+    grupos: dict[tuple[str, int], list[Janela]] = {}
+    for j in janelas:
+        if j.valida and j.pontes == 0 and j.soma_hz is not None:
+            grupos.setdefault((j.adaptador, j.controles), []).append(j)
+    saida: dict[tuple[str, int], float | None] = {}
+    for chave, grupo in sorted(grupos.items()):
+        primeira, ultima = grupo[0].soma_hz, grupo[-1].soma_hz
+        if len(grupo) >= 2 and primeira is not None and ultima is not None:
+            saida[chave] = abs(deslocamento(primeira, ultima))
+        else:
+            saida[chave] = None
+    return saida
+
+
+def conferir_o_controle_negativo(gravada: Sequence[Janela] | None) -> list[str]:
+    """O que destoa no controle negativo da tabela gravada; vazio sem tabela."""
+    if gravada is None:
+        return []
+    ruidos = ruido_do_zero(gravada)
+    com_ponte = sorted({(j.adaptador, j.controles) for j in gravada if j.valida and j.pontes > 0})
+    problemas: list[str] = []
+    for adaptador, controles in com_ponte:
+        nome = f"adaptador {adaptador} · {controles} controle(s)"
+        ruido = ruidos.get((adaptador, controles))
+        if ruido is None:
+            problemas.append(f"{nome}: falta o controle negativo (duas janelas válidas com 0 pontes)")
+        elif ruido > RUIDO_MAXIMO_DO_ZERO:
+            problemas.append(
+                f"{nome}: 0 pontes contra 0 pontes deu {ruido:.1f} fatias/s, acima do ruído aceito "
+                f"({RUIDO_MAXIMO_DO_ZERO:.1f}): a medida não separa a ponte do ruído")
+    return problemas
 
 
 def k_do_ensaio(linhas: Sequence[LinhaDaTabela]) -> tuple[int, str] | None:
@@ -558,9 +615,24 @@ def medir_uma_janela(
     portas: Portas, *, adaptador: str, rotulo: str, uniqs: Sequence[str], pontes: int,
     endereco: str, sinal: str, janela_s: float, descarte_s: float,
 ) -> Janela:
-    """Uma janela: descarta o começo e lê por segundo; a média é o que fica."""
+    """Uma janela: descarta o começo e lê por segundo; a média é o que fica.
+
+    ``ate_cair_s`` é o segundo, contado desde o começo do descarte, em que uma ponte que já tinha
+    subido deixou de estar de pé; ``None`` se nenhuma caiu.
+    """
     nomes = {u: f"controle {n}" for n, u in enumerate(uniqs, start=1)}
-    portas.dormir(descarte_s)
+    queda: float | None = None
+    subiu = False
+    passado = 0.0
+    while passado < descarte_s:
+        passo = min(1.0, descarte_s - passado)
+        portas.dormir(passo)
+        passado += passo
+        if pontes:
+            de_pe_agora = _de_pe(portas.estado(), uniqs)
+            subiu = subiu or de_pe_agora >= pontes
+            if subiu and queda is None and de_pe_agora < pontes:
+                queda = passado
     hz: dict[str, list[float | None]] = {u: [] for u in uniqs}
     rx: list[float | None] = []
     tx: list[float | None] = []
@@ -573,6 +645,9 @@ def medir_uma_janela(
         for u in uniqs:
             hz[u].append(_numero((por_uniq.get(u.lower()) or {}).get("hz_movimento")))
         de_pe.append(_de_pe(estado, uniqs))
+        subiu = subiu or de_pe[-1] >= pontes
+        if pontes and subiu and queda is None and de_pe[-1] < pontes:
+            queda = descarte_s + len(de_pe) - 1.0
         ar = portas.ar().get(endereco)
         rx.append(_numero(getattr(ar, "entrada_por_s", None)))
         tx.append(_numero(getattr(ar, "saida_por_s", None)))
@@ -592,13 +667,13 @@ def medir_uma_janela(
         adaptador=adaptador, rotulo=rotulo, controles=len(uniqs), pontes=pontes, hz=medias,
         acl_rx_por_s=_media(rx), acl_tx_por_s=_media(tx), mestre=mestre,
         pontes_de_pe=_media(float(n) for n in de_pe), sinal=sinal,
-        segundos=float(len(de_pe)), valida=valida, motivo=motivo,
+        segundos=float(len(de_pe)), valida=valida, motivo=motivo, ate_cair_s=queda,
     )
 
 
 def medir(
     portas: Portas, pedido: Pedido, *, rotulo: str, saida: Path, sinal: float | str | None,
-    janela_s: float, descarte_s: float,
+    janela_s: float, descarte_s: float, controle_negativo: bool = True,
 ) -> int:
     estado = portas.estado()
     motivos = recusas(pedido, estado)
@@ -619,7 +694,10 @@ def medir(
         return 2
     nivel = None if isinstance(achado, str) else achado
     janelas: list[Janela] = []
-    for p in pedido.pontes:
+    passos = list(pedido.pontes)
+    if controle_negativo and 0 in passos:
+        passos.append(0)
+    for p in passos:
         paradas = [portas.tocar(u, nivel) for u in uniqs[:p]]
         try:
             janela = medir_uma_janela(
@@ -634,6 +712,10 @@ def medir(
             arquivo.write(json.dumps(janela.linha(), ensure_ascii=False) + "\n")
         portas.escrever(
             f"pontes {p}: {'válida' if janela.valida else 'fora: ' + janela.motivo}")
+        if pedido.alem_do_teto and p and (not janela.valida or janela.ate_cair_s is not None):
+            quando = "" if janela.ate_cair_s is None else f" aos {janela.ate_cair_s:g} s"
+            portas.escrever(f"a ponte caiu com {p} ponte(s){quando}: paro aqui, a queda é o resultado")
+            break
     for linha in linhas_curtas(tabela(janelas), rm.FATIAS_DA_PONTE):
         portas.escrever(linha)
     return 0
@@ -666,6 +748,8 @@ def main(argv: Sequence[str] | None = None, portas: Portas | None = None) -> int
     m.add_argument("--rotulo", default="")
     m.add_argument("--saida", type=Path, required=True)
     m.add_argument("--medir", action="store_true")
+    m.add_argument("--sem-controle-negativo", action="store_true")
+    m.add_argument("--alem-do-teto", action="store_true")
     m.add_argument("--pontes", default=_do_ambiente("HEFESTO_PONTE_PONTES", "0,1,2"))
     m.add_argument("--janela", type=float,
                    default=float(_do_ambiente("HEFESTO_PONTE_JANELA_S", str(JANELA_S))))
@@ -690,6 +774,9 @@ def main(argv: Sequence[str] | None = None, portas: Portas | None = None) -> int
             print(tabela_em_markdown(linhas))
         for linha in linhas_curtas(linhas, args.k):
             print(linha)
+        for (adaptador, controles), ruido in ruido_do_zero(ler_janelas(args.arquivo)).items():
+            print(f"adaptador {adaptador} · {controles} controle(s): 0 pontes contra 0 pontes "
+                  f"{'sem a segunda janela' if ruido is None else _br(ruido) + ' fatias/s'}")
         for adaptador, cabem in pontes_que_cabem(linhas, args.controles).items():
             print(f"adaptador {adaptador} · {args.controles} controle(s): cabem {cabem} ponte(s) "
                   f"(teto {rm.N_MAX_PONTES})")
@@ -701,12 +788,13 @@ def main(argv: Sequence[str] | None = None, portas: Portas | None = None) -> int
         problemas = conferir_a_constante(
             gravada(), fatias=rm.FATIAS_DA_PONTE,
             procedencia=procedencia_do_k(), marginal=marginal_do_desenho())
+        problemas += conferir_o_controle_negativo(gravada())
         for p in problemas:
             print(p)
         print(f"k: {'confere' if not problemas else 'destoa'}")
         return 1 if problemas else 0
     pedido = Pedido(medir=args.medir, adaptador=str(args.adaptador),
-                    pontes=pontes_do_texto(args.pontes))
+                    pontes=pontes_do_texto(args.pontes), alem_do_teto=args.alem_do_teto)
     if portas is None:
         if not args.medir:
             print("RECUSO: " + "; ".join(recusas_do_pedido(pedido)))
@@ -716,7 +804,7 @@ def main(argv: Sequence[str] | None = None, portas: Portas | None = None) -> int
         portas = portas_de_verdade(args.janela + args.descarte + 30.0)
     return medir(portas, pedido, rotulo=args.rotulo, saida=args.saida,
                  sinal=sinal_do_texto(args.sinal), janela_s=args.janela,
-                 descarte_s=args.descarte)
+                 descarte_s=args.descarte, controle_negativo=not args.sem_controle_negativo)
 
 
 if __name__ == "__main__":
