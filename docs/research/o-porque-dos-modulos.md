@@ -2362,17 +2362,23 @@ Decisões herdadas da revisão adversarial (não relaxar):
 - Steam aberta => recusa com mensagem honesta (a Steam regrava o vdf ao
   sair e pisaria a edição). `--stop-steam` (install/uninstall) fecha e
   reabre com o mesmo fluxo do precedente `scripts/disable_steam_input.sh`.
-- Steam Flatpak/Snap: o wrapper entra no vdf da caixa, e a casa da caixa
-  recebe a cópia do wrapper (`steam_em_caixa.preparar`), porque o `$HOME` do
-  atalho é o da caixa; a queda para `exec env` segue valendo. Só o Snap que não
-  deixa o serviço entrar fica de fora, e nele a migração só REMOVE o veneno
-  legado; o strip é sempre permitido (remover é seguro).
+- Steam Flatpak/Snap: a MIGRAÇÃO não escreve o wrapper (o caminho do host
+  num vdf cuja sandbox não enxerga o wrapper quebraria o launch) mas ainda
+  REMOVE o veneno legado — pular o vdf por completo o deixaria gravado para
+  sempre; o strip é sempre permitido (remover é seguro).
 
 Módulo 100% stdlib DE PROPÓSITO: o uninstall.sh o executa como script
 avulso (`python3 src/.../steam_launch_options.py --strip`) depois de o
 .venv já ter sido removido.
 
 ~~~~
+
+Nota de 28/11/2026 (A-STEAM-EM-FLATPAK-OU-SNAP-RECEBE-O-ATALHO-E-O-PROTON-01): o motivo do DEDUP-04 caducou. O atalho
+não leva o caminho do host: o prefixo lê `$HOME/.local/share/hefesto-dualsense4unix/bin/hefesto-launch` e, sem ele, cai em
+`exec env "$@"`, então o vdf da caixa recebe o atalho sem quebrar o lançamento. Dentro da caixa o `$HOME` é a casa da
+caixa, e o `steam_em_caixa.preparar` leva o wrapper para lá (e, no Flatpak, o soquete do serviço pelo override). Só o
+Snap cujo perfil do AppArmor não cita o serviço segue de fora: nele a migração só remove o veneno legado e o apply o pula
+com o motivo `sandbox`.
 
 ## steam_launch_options.apply_wrapper_to_all_games
 
@@ -2384,10 +2390,8 @@ Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
     PATH-06 item 2 (a via em-massa consentida do botão "Aplicar aos jogos da
     Steam"): SOMENTE com a Steam fechada (mesmo gate de processo do
     migrate/strip — a Steam viva regrava o vdf ao sair e a edição seria
-    perdida; com um JOGO aberto nem se cogita). O vdf da Steam em caixa
-    (Flatpak/Snap) recebe o wrapper como os outros e a casa da caixa recebe a
-    cópia dele; só o Snap que não deixa o serviço entrar é pulado inteiro
-    (motivo ``sandbox``).
+    perdida; com um JOGO aberto nem se cogita). vdf sandbox (Flatpak/Snap) é
+    pulado inteiro: o wrapper do host é invisível lá dentro (DEDUP-04).
 
     ``excluir``: os appids do `jogos_sem_wrapper.txt` (SENTINELA-WRAPPER-01).
     O `main()` os lê e passa por default — inclusive no passo sem flag do
@@ -2400,6 +2404,9 @@ Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
     tocado, como o ``process_vdf``.
 
 ~~~~
+
+Nota de 28/11/2026: o pulo do vdf da caixa caducou com o DEDUP-04 (a nota da docstring do módulo, acima); hoje
+só o Snap que não deixa o serviço entrar é pulado, com o motivo `sandbox`.
 
 ## wlr_toplevel (docstring do módulo)
 
