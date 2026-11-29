@@ -52,6 +52,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 UHID_BIND_TIMEOUT_S = 0.5
+UHID_BIND_TIMEOUT_DO_BOOT_S = 10.0
+JANELA_DO_BOOT_S = 300.0
 
 CAMINHO_DUALSENSE = "dualsense"
 CAMINHO_XBOX = "xbox"
@@ -475,6 +477,41 @@ def make_virtual_pad(
     return pad
 
 
+_paciencia_do_boot = {"gasta": False}
+
+
+def segundos_desde_o_boot() -> float | None:
+    """Há quantos segundos o kernel subiu (`/proc/uptime`), ou `None` se ilegível."""
+    try:
+        with open("/proc/uptime", encoding="utf-8") as arquivo:
+            return float(arquivo.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def reiniciar_a_paciencia_do_boot() -> None:
+    """Devolve ao próximo pad a espera longa do bind (um ensaio recomeça, o boot não)."""
+    _paciencia_do_boot["gasta"] = False
+
+
+def prazo_do_bind() -> tuple[float, bool]:
+    """`(prazo_s, do_boot)`: quanto o bind do uhid espera agora.
+
+    Nos primeiros `JANELA_DO_BOOT_S` depois de o kernel subir, o `hid_playstation`
+    e a sessão ainda estão assentando, e a falta do bind é espera, não degrau para
+    o uinput: o prazo é `UHID_BIND_TIMEOUT_DO_BOOT_S`, no fio do nascimento (que
+    não para o laço). Um uhid que nunca binda gasta essa paciência uma vez só:
+    os pads seguintes caem no prazo curto de sempre, sem fila de dez segundos por
+    jogador. Fora do boot, ou sem ler o `/proc/uptime`, vale o prazo de antes.
+    """
+    if _paciencia_do_boot["gasta"]:
+        return UHID_BIND_TIMEOUT_S, False
+    subiu_ha = segundos_desde_o_boot()
+    if subiu_ha is None or subiu_ha >= JANELA_DO_BOOT_S:
+        return UHID_BIND_TIMEOUT_S, False
+    return UHID_BIND_TIMEOUT_DO_BOOT_S, True
+
+
 def _try_uhid(
     flavor: str,
     *,
@@ -533,11 +570,21 @@ def _try_uhid(
     if not pad.start():
         logger.warning("vpad_uhid_start_falhou_usando_uinput", player=player)
         return None, "uhid_start_falhou"
-    if not pad.wait_for_bind(UHID_BIND_TIMEOUT_S):
-        logger.warning("vpad_uhid_bind_falhou_usando_uinput", player=player)
+    prazo, do_boot = prazo_do_bind()
+    inicio = time.monotonic()
+    if not pad.wait_for_bind(prazo):
+        if do_boot:
+            _paciencia_do_boot["gasta"] = True
+        logger.warning(
+            "vpad_uhid_bind_falhou_usando_uinput",
+            player=player, prazo_s=prazo, do_boot=do_boot,
+        )
         pad.stop()
         return None, "uhid_bind_falhou"
-    logger.info("vpad_uhid_ativo", player=player, name=pad.name, mac=pad.mac)
+    logger.info(
+        "vpad_uhid_ativo", player=player, name=pad.name, mac=pad.mac,
+        bind_ms=round((time.monotonic() - inicio) * 1000.0, 1), do_boot=do_boot,
+    )
     return pad, None
 
 
@@ -601,7 +648,7 @@ class FioDeNascimento:
     """O dono único do nascimento do pad fora do laço do tique.
 
     O-PAD-QUE-NASCE-NAO-PARA-O-TIQUE-DOS-OUTROS-01 (16/10/2026): o
-    `make_virtual_pad` espera o bind do `uhid` (até `UHID_BIND_TIMEOUT_S`, e o
+    `make_virtual_pad` espera o bind do `uhid` (até `prazo_do_bind()`, e o
     assentamento depois dele) e, no gadget USB, a ida e volta ao broker. No laço
     do tique isso parava a entrada de todos os jogadores. Aqui ele roda numa
     thread só, um pedido por vez, na ordem de chegada: a ordem dos nós que o
@@ -733,12 +780,14 @@ __all__ = [
     "CAMINHOS",
     "CAMINHO_DUALSENSE",
     "CAMINHO_XBOX",
+    "JANELA_DO_BOOT_S",
     "LINHA_DA_PRO_NO_UINPUT",
     "MASCARA_DO_CANAL_COMUM",
     "MODOS",
     "MODO_NINTENDO",
     "MOTIVO_MODO_XBOX_ESCOLHIDO",
     "MOTIVO_SEM_CANAL_PROPRIO",
+    "UHID_BIND_TIMEOUT_DO_BOOT_S",
     "UHID_BIND_TIMEOUT_S",
     "FioDeNascimento",
     "PedidoDePad",
@@ -757,5 +806,8 @@ __all__ = [
     "o_fio_de_nascimento",
     "o_jogo_ve_a_pro",
     "par_do_modo",
+    "prazo_do_bind",
     "quer_uhid",
+    "reiniciar_a_paciencia_do_boot",
+    "segundos_desde_o_boot",
 ]
