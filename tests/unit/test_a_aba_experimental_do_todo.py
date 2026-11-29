@@ -160,12 +160,18 @@ def test_configurar_e_criar_perfis_abrem_a_janela_e_o_impedimento_vem_depois(pag
 
 
 def test_o_botao_apagado_de_um_nao_achado_nao_abre_nada(pagina) -> None:
-    """Nem o mouse nem o ``click()`` da ponte: o apagado não abre a janela nem acha gesto."""
+    """Nem o mouse nem o ``click()`` da ponte: o apagado não abre a janela nem acha gesto.
+
+    O clique chega ao apagado (a regra da casa,
+    O-APAGADO-DAS-ABAS-06-08-E-DO-TOPO-SEGUE-A-REGRA-DA-CASA-01), e quem o barra é a falta de
+    gesto, não o ``pointer-events``.
+    """
     pagina.goto(MOCKUP.as_uri() + "#")
-    ev, gesto = pagina.evaluate("""() => { const a = document.querySelectorAll(
+    seletor = '.lf[data-lancador="heroic"] .lf-botoes .btn >> nth=2'
+    pagina.click(seletor)
+    gesto = pagina.evaluate("""() => { const a = document.querySelectorAll(
       '.lf[data-lancador="heroic"] .lf-botoes .btn')[2];
       a.click();
-      return [getComputedStyle(a).pointerEvents, a.closest('[data-gesto],[data-v],a[href]')]; }""")
-    assert ev == "none", "o botão apagado ainda recebe o clique"
+      return a.closest('[data-gesto],[data-v],a[href]'); }""")
     assert gesto is None, "o botão apagado ainda leva um gesto que o clique dispara"
     assert not _visivel(pagina, "lanc-conf"), "o «Configurar» apagado abriu a janela"
