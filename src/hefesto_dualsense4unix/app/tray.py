@@ -14,7 +14,7 @@ import gi
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk
 
 from hefesto_dualsense4unix.app.ambiente import ambiente_efetivo, aviso_da_bandeja_ausente
 from hefesto_dualsense4unix.integrations.desktop_notifications import (
@@ -34,7 +34,8 @@ TRAY_ICON_NAME = f"{identidade.atual().icone}-symbolic"
 TRAY_ICON_NAME_LEGADO = identidade.atual().icone
 
 TRAY_ICON_FALLBACK = "input-gaming"
-PROFILE_REFRESH_SEC = 3
+REDE_DA_BANDEJA_SEC = 60
+ESPERA_DA_MUDANCA_MS = 300
 ACTIVE_MARKER = "> "
 
 _INDICATOR_DEFERRED_MS = 1500
@@ -46,6 +47,15 @@ _WATCHER_PROBE_RETRIES = 30
 _WATCHER_PROBE_RETRY_MS = 1000
 
 _TRAY_WARNED_FLAG_NAME = "cosmic_tray_warned.flag"
+
+_EVENTOS_QUE_MUDAM = frozenset({
+    Gio.FileMonitorEvent.CHANGES_DONE_HINT,
+    Gio.FileMonitorEvent.CREATED,
+    Gio.FileMonitorEvent.DELETED,
+    Gio.FileMonitorEvent.MOVED_IN,
+    Gio.FileMonitorEvent.MOVED_OUT,
+    Gio.FileMonitorEvent.RENAMED,
+})
 
 
 def _desktop_is_cosmic() -> bool:
@@ -137,6 +147,9 @@ class AppTray:
     _perfis_esperando_tela: list[dict[str, Any]] | None = None
     _tela: Any = None
     _escuta_da_tela: int = 0
+    _vigias: list[Any] = field(default_factory=list)
+    _conferencia_agendada: bool = False
+    _refazer_ao_fim: bool = False
 
     def is_available(self) -> bool:
         ok, _ = probe_gi_availability()
@@ -214,8 +227,8 @@ class AppTray:
         self._menu.show_all()
         self._indicator.set_menu(self._menu)
 
-        GLib.timeout_add_seconds(PROFILE_REFRESH_SEC, self._tick_refresh)
-        self._tick_refresh()
+        self._menu.connect("show", self._ao_abrir_o_menu)
+        self._armar_a_atualizacao()
         GLib.timeout_add_seconds(CONFERENCIA_SEC, self._tick_da_conferencia)
         GLib.timeout_add_seconds(_PRIMEIRA_CONFERENCIA_SEC, self._primeira_conferencia)
 
@@ -314,6 +327,67 @@ class AppTray:
             self._tela.disconnect(self._escuta_da_tela)
         self._tela = None
         self._escuta_da_tela = 0
+        for vigia in self._vigias:
+            with contextlib.suppress(Exception):
+                vigia.cancel()
+        self._vigias = []
+
+    def _armar_a_atualizacao(self) -> None:
+        """A bandeja pergunta quando algo pode ter mudado; o relógio é só a rede de segurança."""
+        GLib.timeout_add_seconds(REDE_DA_BANDEJA_SEC, self._tick_refresh)
+        self._vigiar_o_que_muda()
+        self._tick_refresh()
+
+    @staticmethod
+    def _o_que_vigiar() -> list[tuple[Path, Callable[[str], bool]]]:
+        """As três pastas que mudam o que o menu mostra, cada uma com o nome que importa."""
+        from hefesto_dualsense4unix.utils import xdg_paths
+
+        socket = xdg_paths.ipc_socket_name()
+        return [
+            (xdg_paths.profiles_dir(), lambda nome: nome.endswith(".json")),
+            (
+                xdg_paths.config_dir(),
+                lambda nome: nome.endswith(".flag")
+                or nome in ("session.json", "active_profile.txt"),
+            ),
+            (xdg_paths.runtime_dir(), lambda nome: nome == socket),
+        ]
+
+    def _vigiar_o_que_muda(self) -> None:
+        for pasta, importa in self._o_que_vigiar():
+            try:
+                vigia = Gio.File.new_for_path(str(pasta)).monitor_directory(
+                    Gio.FileMonitorFlags.WATCH_MOVES, None)
+            except (GLib.Error, OSError) as erro:
+                logger.debug("apptray_pasta_sem_vigia", pasta=str(pasta), erro=str(erro))
+                continue
+            vigia.connect("changed", self._ao_mudar_a_pasta, importa)
+            self._vigias.append(vigia)
+
+    def _ao_mudar_a_pasta(
+        self, _vigia: Any, arquivo: Any, outro: Any, evento: Any, importa: Callable[[str], bool],
+    ) -> None:
+        if evento not in _EVENTOS_QUE_MUDAM:
+            return
+        nomes = [a.get_basename() for a in (arquivo, outro) if a is not None]
+        if any(importa(nome) for nome in nomes if nome):
+            self._pedir_a_conferencia()
+
+    def _pedir_a_conferencia(self) -> None:
+        """Junta a rajada de mudanças numa pergunta só, um instante depois da última."""
+        if self._conferencia_agendada:
+            return
+        self._conferencia_agendada = True
+        GLib.timeout_add(ESPERA_DA_MUDANCA_MS, self._conferir_agora)
+
+    def _conferir_agora(self) -> bool:
+        self._conferencia_agendada = False
+        self._tick_refresh()
+        return False
+
+    def _ao_abrir_o_menu(self, *_args: Any) -> None:
+        self._tick_refresh()
 
     def _ouvir_as_telas(self) -> None:
         """Uma tela que volta aplica a troca de perfis que chegou enquanto não havia nenhuma."""
@@ -562,6 +636,7 @@ class AppTray:
     def _tick_refresh(self) -> bool:
         """Dispara a coleta de perfis + estado em thread worker (não bloqueia GTK)."""
         if self._refresh_inflight:
+            self._refazer_ao_fim = True
             return True
         self._refresh_inflight = True
         from hefesto_dualsense4unix.app.ipc_bridge import run_in_thread
@@ -592,13 +667,19 @@ class AppTray:
         profiles, state = data
         self._render_profiles(profiles)
         self._pintar_o_estado_dos_atos(state)
+        self._refazer_se_pediram()
         return False
 
     def _on_refresh_failed(self, _exc: Exception) -> bool:
         """Callback de falha (thread GTK): só libera o guard; mantém UI estável."""
         self._refresh_inflight = False
+        self._refazer_se_pediram()
         return False
 
+    def _refazer_se_pediram(self) -> None:
+        if self._refazer_ao_fim:
+            self._refazer_ao_fim = False
+            self._tick_refresh()
 
     @staticmethod
     def _o_que_o_submenu_mostra(

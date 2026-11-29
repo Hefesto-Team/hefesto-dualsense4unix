@@ -48,6 +48,9 @@ class _Menu:
     def show_all(self) -> None:
         self.mexidas += 1
 
+    def connect(self, _sinal: str, _funcao: Any, *_extra: Any) -> None:
+        pass
+
 
 class _Fabrica:
     def __call__(self, label: str = "", **_k: Any) -> _Item:

@@ -9,6 +9,7 @@ import faulthandler
 import logging
 import os
 import re
+import statistics
 import sys
 import threading
 import time
@@ -145,6 +146,7 @@ def instalar_os_ganchos_do_fio_que_cai() -> None:
 EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "gatilho_armado": ("nome",),
     "ipc_lento": ("metodo",),  # (noqa-acento)
+    "laco_lento": (),
     "som_rotulo_velho_espera_o_silencio": ("uniq",),
     "haptics_select_borda": ("uniq",),
     "haptica_fina_saiu": ("controle",),
@@ -172,6 +174,8 @@ EVENTOS_AGREGADOS: dict[str, tuple[str, ...]] = {
     "udp_reset_to_user_settings_parcial": (),
     "player_leds_suprimidos_noop": ("op",),
 }
+EVENTOS_COM_MEDIDA: frozenset[str] = frozenset({"ipc_lento", "laco_lento"})
+TETO_DAS_MEDIDAS = 4096
 JANELA_DO_AGREGADO_S = 60.0
 JANELA_MAXIMA_DO_AGREGADO_S = 900.0
 _MARCA_DO_AGREGADO = "_agregado"
@@ -224,7 +228,7 @@ def desce_o_estado_normal(
 
 
 class _Janela:
-    __slots__ = ("contagem", "inicio", "largura", "nivel", "recente")
+    __slots__ = ("contagem", "do_pior", "inicio", "largura", "medidas", "nivel", "recente")
 
     def __init__(self, inicio: float, largura: float) -> None:
         self.inicio = inicio
@@ -232,6 +236,25 @@ class _Janela:
         self.contagem = 0
         self.nivel = "info"
         self.recente: dict[str, Any] = {}
+        self.medidas: list[float] = []
+        self.do_pior: dict[str, Any] | None = None
+
+    def medir(self, evento: MutableMapping[str, Any]) -> None:
+        ms = evento.get("ms")
+        if isinstance(ms, bool) or not isinstance(ms, (int, float)):
+            return
+        if len(self.medidas) < TETO_DAS_MEDIDAS:
+            self.medidas.append(float(ms))
+        if self.do_pior is None or ms > self.do_pior["ms"]:
+            self.do_pior = dict(evento)
+
+    def resumo(self) -> dict[str, Any]:
+        if not self.medidas or self.do_pior is None:
+            return {}
+        return {
+            "pior_ms": round(self.do_pior["ms"]),
+            "mediana_ms": round(statistics.median(self.medidas)),
+        }
 
 
 class AgregadoDoDiario:
@@ -289,6 +312,8 @@ class AgregadoDoDiario:
                 janela.contagem += 1
                 janela.nivel = nivel
                 janela.recente = dict(evento)
+                if nome in EVENTOS_COM_MEDIDA:
+                    janela.medir(evento)
                 self._ultimas[chave] = (agora, janela.largura)
                 if janela.contagem == 1:
                     self._agendar(chave, janela, janela.largura - (agora - janela.inicio))
@@ -299,6 +324,7 @@ class AgregadoDoDiario:
             if janela is not None and janela.contagem:
                 evento["vezes"] = janela.contagem + 1
                 evento["janela_s"] = janela.largura
+                evento.update(janela.resumo())
         return evento
 
     def _agendar(self, chave: tuple[Any, ...], janela: _Janela, segundos: float) -> None:
@@ -323,8 +349,11 @@ class AgregadoDoDiario:
             self._escrever(janela)
 
     def _escrever(self, janela: _Janela) -> None:
-        campos = {k: v for k, v in janela.recente.items() if k not in ("event", "log_level")}
-        campos.update(vezes=janela.contagem, janela_s=janela.largura)
+        origem = janela.do_pior if janela.do_pior is not None else janela.recente
+        campos = {k: v for k, v in origem.items() if k not in ("event", "log_level")}
+        if janela.do_pior is not None:
+            campos.pop("ms", None)
+        campos.update(vezes=janela.contagem, janela_s=janela.largura, **janela.resumo())
         campos[_MARCA_DO_AGREGADO] = True
         diario = self.diario if self.diario is not None else structlog.get_logger("agregado")
         try:
