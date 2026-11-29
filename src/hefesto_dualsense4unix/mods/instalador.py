@@ -1335,6 +1335,12 @@ def instalar(
                     f"A versão anterior de «{manifesto.id}» não parou; "
                     "não troquei o código."
                 )
+        try:
+            levados = _levar_os_dados(lg, manifesto, a_substituir)
+        except InstalacaoRecusadaError:
+            for mod_id in antigas_ligadas:
+                _religar_a_que_seguia(lg, mod_id)
+            raise
         _trocar_o_codigo(baixada, lg.codigo / manifesto.id)
         trocou = True
         pronta = not novas and manifesto.aviso in ("", aviso_aceito)
@@ -1376,7 +1382,6 @@ def instalar(
         if a_substituir:
             from hefesto_dualsense4unix.mods import opcoes
 
-            levados = _levar_os_dados(lg, manifesto, a_substituir)
             try:
                 opcoes.herdar(manifesto, a_substituir, lg, ligadas=antigas_ligadas)
                 _levar_o_meu_css(lg, manifesto, a_substituir)
