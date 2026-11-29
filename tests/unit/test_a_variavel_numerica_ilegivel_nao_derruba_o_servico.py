@@ -1,8 +1,8 @@
 """A variável numérica ilegível do ambiente não derruba o serviço: vale o padrão, e o aviso sai.
 
-Um leitor só (``utils/numero_do_ambiente.py``) para toda variável numérica: o backend importa, a
-configuração do serviço se monta e cada guarda antiga (o teto do toque curto, a porta das
-métricas) cai no padrão com o ``warning`` da chave.
+Um leitor só (``utils/numero_do_ambiente.py``) para toda variável numérica: o backend importa e
+cada guarda antiga (o teto do toque curto, a porta das métricas) cai no padrão com o ``warning``
+da chave.
 """
 from __future__ import annotations
 
@@ -65,19 +65,6 @@ def test_o_backend_importa_com_a_variavel_ilegivel(chave: str, bruto: str, tmp_p
     assert feito.returncode == 0, feito.stderr[-2000:]
     assert json.loads(feito.stdout.strip().splitlines()[-1]) == [5.0, 0.008]
     assert "variavel_numerica_ilegivel" in feito.stdout + feito.stderr
-
-
-@pytest.mark.parametrize("bruto", ["", "abc", "5s"])
-def test_a_configuracao_do_servico_se_monta_com_o_padrao(
-    bruto: str, monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
-
-    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_POLL_HZ", bruto)
-    with capture_logs() as diario:
-        config = montar_a_configuracao()
-    assert config.poll_hz == 60
-    assert _avisos(diario, "HEFESTO_DUALSENSE4UNIX_POLL_HZ")
 
 
 def test_as_guardas_antigas_passam_pelo_leitor(monkeypatch: pytest.MonkeyPatch) -> None:

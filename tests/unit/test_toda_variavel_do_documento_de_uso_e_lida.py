@@ -1,16 +1,15 @@
 """Toda variável de ambiente que um documento de uso cita é lida pelo produto e vale
 (OS-DOCUMENTOS-DE-USO-DIZEM-O-QUE-O-PRODUTO-FAZ-HOJE-01).
 
-O guia dos atalhos contava «hoje são seis» e listava a `POLL_HZ`, que `daemon/main.py` lê, mas
-que nunca vale: o único chamador do `run_daemon` (`daemon start`) passa o `--poll-hz`, de padrão
-60, e o `or` nunca chega à variável. O texto mandava ajustar uma coisa que não ajustava.
+O guia dos atalhos contava «hoje são seis» e listava uma variável que `daemon/main.py` lia, mas
+que nunca valia, porque o único chamador do `run_daemon` passava o `--poll-hz`. O texto mandava
+ajustar uma coisa que não ajustava; a variável saiu, e a taxa tem uma porta só
+(`test_a_taxa_do_servico_tem_uma_porta_so.py`).
 
 O QUE A RÉGUA CONFERE: cada `HEFESTO_DUALSENSE4UNIX_*` citada em `docs/usage` existe em `src/`
-como primeiro argumento de uma leitura do ambiente; a que tem sonda de efeito (a `POLL_HZ`) tem de
-chegar ao número que o serviço usa pelo caminho em que ele sobe.
+como primeiro argumento de uma leitura do ambiente.
 
-MORDIDAS: cite uma variável inventada no `hotkeys.md` (a primeira reprova); devolva a
-`HEFESTO_DUALSENSE4UNIX_POLL_HZ` à lista do `hotkeys.md` (a sonda reprova, porque o CLI passa 60).
+MORDIDA: cite uma variável inventada no `hotkeys.md`, e a régua reprova.
 """
 
 from __future__ import annotations
@@ -18,9 +17,6 @@ from __future__ import annotations
 import ast
 import pathlib
 import re
-
-import pytest
-from typer.testing import CliRunner
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 USO = RAIZ / "docs" / "usage"
@@ -80,33 +76,3 @@ def test_toda_variavel_citada_em_docs_usage_e_lida_em_src() -> None:
     lidas = _lidas()
     sem_leitor = {n: docs for n, docs in _citadas().items() if n not in lidas}
     assert not sem_leitor, f"documento de uso cita variável que nada lê: {sem_leitor}"
-
-
-def _a_poll_hz_chega_ao_servico(monkeypatch: pytest.MonkeyPatch) -> bool:
-    from hefesto_dualsense4unix.cli.app import app
-    from hefesto_dualsense4unix.daemon import main as principal
-
-    recebido: dict[str, int | None] = {}
-
-    def run_daemon_de_mentira(poll_hz: int | None = None) -> int:
-        recebido["poll_hz"] = poll_hz
-        return 0
-
-    monkeypatch.setattr(principal, "run_daemon", run_daemon_de_mentira)
-    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_POLL_HZ", "250")
-    resultado = CliRunner().invoke(app, ["daemon", "start"])
-    assert resultado.exit_code == 0, resultado.output
-    return principal.montar_a_configuracao(recebido["poll_hz"]).poll_hz == 250
-
-
-SONDAS_DE_EFEITO = {"HEFESTO_DUALSENSE4UNIX_POLL_HZ": _a_poll_hz_chega_ao_servico}
-
-
-@pytest.mark.parametrize("nome", sorted(SONDAS_DE_EFEITO))
-def test_a_variavel_citada_vale_pelo_caminho_em_que_o_servico_sobe(
-    nome: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    if nome not in _citadas():
-        return
-    assert SONDAS_DE_EFEITO[nome](monkeypatch), (
-        f"{nome} está citada em docs/usage e o `daemon start` não a deixa valer")
