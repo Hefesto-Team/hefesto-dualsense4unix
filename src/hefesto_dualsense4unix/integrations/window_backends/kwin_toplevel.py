@@ -9,6 +9,7 @@ verdade é :class:`PonteJeepney`, e o ensaio põe uma de mentira.
 """
 from __future__ import annotations
 
+import contextlib
 import os
 import time
 from pathlib import Path
@@ -16,11 +17,14 @@ from typing import Any, Protocol
 
 from hefesto_dualsense4unix.integrations.barramento_do_sistema import sem_ativar
 from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
+from hefesto_dualsense4unix.utils import xdg_paths
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 NOME_DO_SCRIPT = "hefesto-janela-ativa"
+
+ARQUIVO_DO_SCRIPT = "kwin-janela-ativa.js"
 
 CAMINHO_DA_CHAMADA = "/hefesto"
 INTERFACE_DA_CHAMADA = "org.hefesto.Janela"
@@ -66,6 +70,30 @@ def _o_desktop_e_kde(ambiente: dict[str, str] | None = None) -> bool:
     return "kde" in env.get("XDG_CURRENT_DESKTOP", "").lower()
 
 
+def gravar_o_script(pasta: Path, texto: str) -> Path:
+    """Grava o script do KWin em ``pasta`` e devolve o caminho; ``OSError`` se a pasta não é segura.
+
+    A pasta abre por ``O_NOFOLLOW`` e tem de ser do próprio usuário, sem acesso de grupo nem de
+    outros; o arquivo velho sai e o novo nasce ``0600`` por ``O_CREAT|O_EXCL|O_NOFOLLOW``. Quem
+    plantar um link ou a pasta não injeta JavaScript no compositor pelo ``loadScript``.
+    """
+    fd_da_pasta = os.open(pasta, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        info = os.fstat(fd_da_pasta)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise OSError(f"a pasta do script do KWin não é privada: {pasta}")
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(ARQUIVO_DO_SCRIPT, dir_fd=fd_da_pasta)
+        fd = os.open(ARQUIVO_DO_SCRIPT,
+                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600, dir_fd=fd_da_pasta)
+        with os.fdopen(fd, "w", encoding="utf-8") as arquivo:
+            arquivo.write(texto)
+    finally:
+        os.close(fd_da_pasta)
+    return pasta / ARQUIVO_DO_SCRIPT
+
+
 class PonteJeepney:
     """A ponte de verdade: uma conexão da sessão pelo ``jeepney`` (Python puro)."""
 
@@ -79,15 +107,14 @@ class PonteJeepney:
             return self._conexao
         from jeepney.io.blocking import open_dbus_connection
 
-        self._conexao = open_dbus_connection(bus="SESSION")
-        pasta = self._onde
-        if pasta is None:
-            base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
-            pasta = Path(base) / "hefesto-dualsense4unix"
-        pasta.mkdir(parents=True, exist_ok=True)
-        self._script = pasta / "kwin-janela-ativa.js"
-        self._script.write_text(
-            script_da_janela_ativa(str(self._conexao.unique_name)), encoding="utf-8")
+        conexao = open_dbus_connection(bus="SESSION")
+        pasta = self._onde if self._onde is not None else xdg_paths.runtime_dir(ensure=True)
+        try:
+            self._script = gravar_o_script(pasta, script_da_janela_ativa(str(conexao.unique_name)))
+        except BaseException:
+            conexao.close()
+            raise
+        self._conexao = conexao
         return self._conexao
 
     def fechar(self) -> None:
@@ -230,5 +257,6 @@ __all__ = [
     "KWinBackend",
     "PonteDoKWin",
     "PonteJeepney",
+    "gravar_o_script",
     "script_da_janela_ativa",
 ]
