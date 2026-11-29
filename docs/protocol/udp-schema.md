@@ -124,19 +124,33 @@ Isso é mapeamento **semântico**, não transcrição de bytes: cada modo passa 
 usar a implementação que o Hefesto já tem para aquele nome — a mesma que a GUI
 e os perfis usam. Os bytes HID resultantes podem diferir dos do DSX.
 
-**Não traduzidos** — `GameCube` (1), `VerySoft` (2), `Soft` (3), `Hard` (4),
-`VeryHard` (5), `Hardest` (6), `Rigid` (7), `VibrateTrigger` (8), `Choppy` (9),
-`Medium` (10), `VibrateTriggerPulse` (11), `VibrateTrigger10Hz` (19).
+**Aproximados** — os doze modos prontos do SDK (`GameCube` a `VibrateTriggerPulse`,
+mais `VibrateTrigger10Hz`) são curvas de força fechadas: o mod não manda
+parâmetro nenhum, e o efeito inteiro mora numa tabela de bytes interna do DSX.
+Essa tabela não está publicada sob licença que permita copiá-la, então o Hefesto
+não a transcreve: cada modo vira o preset mais próximo, numa tabela própria, e
+qualquer parâmetro que o mod mande junto sai.
 
-São **curvas de força fechadas**: o mod não manda parâmetro nenhum, o efeito
-inteiro está numa tabela de bytes interna do DSX. Motivo concreto de não
-estarem aqui: a única transcrição pública dessas tabelas que localizei está no
-`DualSenseY-v2`, um repositório **sem licença** (`license: null` na API do
-GitHub, sem arquivo `LICENSE`) — todos os direitos reservados. Copiá-las para
-um projeto empacotado e distribuído seria problema de licença, não de
-engenharia. Implementar com fidelidade exige documentação oficial da Paliverse
-ou medir os bytes do DSX em execução. Até lá, o pedido falha com
-`udp.error.TriggerUpdate` e uma mensagem que nomeia o modo.
+| ordinal | `TriggerMode` do DSX  | preset do Hefesto | parâmetros |
+|---------|-----------------------|-------------------|------------|
+| 1       | `GameCube`            | `Weapon`          | `[7, 8, 200]` (o estalo perto do fim do curso) |
+| 2       | `VerySoft`            | `Resistance`      | `[0, 1]` |
+| 3       | `Soft`                | `Resistance`      | `[0, 2]` |
+| 10      | `Medium`              | `Resistance`      | `[0, 4]` |
+| 4       | `Hard`                | `Resistance`      | `[0, 5]` |
+| 5       | `VeryHard`            | `Resistance`      | `[0, 7]` |
+| 6       | `Hardest`             | `Resistance`      | `[0, 8]` |
+| 7       | `Rigid`               | `Rigid`           | `[0, 255]` |
+| 8       | `VibrateTrigger`      | `Vibration`       | `[0, 4, 40]` |
+| 9       | `Choppy`              | `Vibration`       | `[0, 3, 15]` (vibração lenta e fraca) |
+| 11      | `VibrateTriggerPulse` | `Vibration`       | `[0, 5, 6]` |
+| 19      | `VibrateTrigger10Hz`  | `Vibration`       | `[0, 4, 10]` |
+
+A resistência começa no início do curso e a força cresce de `VerySoft` a
+`Hardest`. É uma aproximação: a sensação no gatilho não é a do DSX, e os bytes
+também não. Cada pedido aproximado que chega a pintar o gatilho incrementa
+`udp.trigger.aproximado`, um contador de chave fixa. Vale na camada do jogo, pelo
+índice do jogador, no cabo e no rádio.
 
 ## `controllerIndex`
 
@@ -194,7 +208,7 @@ DSX. O que **ainda não** funciona sem adaptação, para não haver ilusão:
 
 | lacuna | consequência para o mod |
 |--------|--------------------------|
-| Modos de gatilho "prontos" (12 dos 19 helpers de `Instruction.cs`: `Normal` à parte, todos de `GameCube` a `VibrateTriggerPulse`) | `udp.error.TriggerUpdate`; o gatilho não muda |
+| Modos de gatilho "prontos" (12 dos 19 helpers de `Instruction.cs`: `Normal` à parte, todos de `GameCube` a `VibrateTriggerPulse`) | aproximados pelo preset mais próximo (tabela acima); a sensação no gatilho não é a do DSX |
 | `PlayerLEDNewRevision` (ordinal 6) | `udp.unknown_instruction`; sem efeito |
 | Mods do dialeto RacingDSX (ordinal 6 = `TriggerThreshold`) | `udp.unknown_instruction`; sem efeito |
 | `controllerIndex` sem controle na mesa | descartado, com `udp.indice_sem_jogador` |
@@ -202,8 +216,9 @@ DSX. O que **ainda não** funciona sem adaptação, para não haver ilusão:
 | `GetDSXStatus` / qualquer resposta no fio | não há canal de resposta; um mod que espere confirmação do DSX não a recebe |
 | `ResetToUserSettings` | devolve só o gatilho do perfil e a deadzone |
 
-Os modos "prontos" são a lacuna que mais pesa: são a maioria dos atalhos do
-SDK, e é por eles que um mod simples começa.
+Os modos "prontos" são a maioria dos atalhos do SDK, e é por eles que um mod
+simples começa: por isso se aproximam em vez de falhar, e a lacuna que fica é a
+fidelidade da sensação, não o pedido ignorado.
 
 ## Teto
 
