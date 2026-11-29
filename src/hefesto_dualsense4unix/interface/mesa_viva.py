@@ -630,13 +630,26 @@ def selo_do_mic(mudo: bool, sabemos: bool) -> str:
 
 ATIVO = "ATIVO"
 DESLIGADO = "DESLIGADO"
+MUDO_PELO_VOLUME = "MUDO"
 
 
-def selo_do_alto_falante(mudo: bool, sabemos: bool) -> str:
-    """O selo do alto-falante: `ATIVO`, `DESLIGADO`, ou `—` quando não se leu."""
+def selo_do_alto_falante(mudo: bool, sabemos: bool, sem_volume: bool = False) -> str:
+    """O selo do alto-falante: `DESLIGADO`, `MUDO`, `ATIVO`, ou `—` quando não se leu.
+
+    D-2811-A-PILULA-DIZ-MUDO-NO-VOLUME-ZERO. `mudo` é o do firmware e vence: `DESLIGADO`.
+    Com o firmware aceso e o volume em 0 (`sem_volume`) nada sai do controle e o selo diz
+    `MUDO`. A rota não entra (D-2409-A-PILULA-FALA-DO-CANAL): o selo fala do canal.
+    """
     if not sabemos:
         return SEM_LEITOR
-    return DESLIGADO if mudo else ATIVO
+    if mudo:
+        return DESLIGADO
+    return MUDO_PELO_VOLUME if sem_volume else ATIVO
+
+
+def alto_falante_calado(selo: str) -> bool:
+    """O selo é um dos dois cinzas, o do firmware ou o do volume em 0: o glifo vai cortado."""
+    return selo in (DESLIGADO, MUDO_PELO_VOLUME)
 
 
 
