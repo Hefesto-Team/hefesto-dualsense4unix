@@ -466,6 +466,14 @@ ADIADO_LOCK_MANUAL = "adiado_lock_manual"
 IGNORADO_CATCH_ALL = "ignorado_catch_all"
 IGNORADO_JANELA_DE_JOGO = "ignorado_janela_de_jogo"
 
+LEITURA_DO_FOCO_DA_SUPRESSAO_SEC: Final = 0.25
+FOLGA_FORA_DO_JOGO_SEC: Final = 0.8
+SEGUIU_SEM_OPINIAO = "sem_opiniao"
+SEGUIU_ESPERA = "espera"
+SEGUIU_IGUAL = "igual"
+SEGUIU_CALOU = "calou"
+SEGUIU_SOLTOU = "soltou"
+
 
 def _a_mascara_do_usuario_sem_o_vazamento(do_disco: object) -> str | None:
     """A máscara do usuário lida do disco, com o `xbox` do vazamento devolvido.
@@ -747,6 +755,10 @@ class Daemon:
     _estava_no_jogo: bool = False
     _suppress_manual_ts: float = field(default=float("-inf"))
     _suppress_from_profile: bool = False
+    _supressao_do_perfil_pede: bool = False
+    _supressao_de_jogo_a_soltar: bool = False
+    _foco_fora_desde: float | None = None
+    _foco_da_supressao_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
     _mode_pendente: ModoAdiado | None = None
     _mascara_adiada_por_jogo: MascaraAdiada | None = None
@@ -2248,6 +2260,8 @@ class Daemon:
         if origin == "manual":
             self._suppress_manual_ts = time.monotonic()
             self._suppress_from_profile = False
+            self._supressao_do_perfil_pede = False
+            self._supressao_de_jogo_a_soltar = False
         if new_state:
             self._flush_emulation_devices()
         logger.info("emulation_suppressed_changed", suppressed=new_state)
@@ -2302,6 +2316,7 @@ class Daemon:
             MANUAL_PROFILE_LOCK_SEC,
         )
         from hefesto_dualsense4unix.daemon.subsystems.mouse import trocar_a_tabela_no_jogo
+        from hefesto_dualsense4unix.profiles.schema import perfil_e_de_jogo
 
         with contextlib.suppress(Exception):
             trocar_a_tabela_no_jogo(self, profile)
@@ -2329,6 +2344,11 @@ class Daemon:
                 ),
             )
             return ADIADO_LOCK_MANUAL
+        if not desired and not self._perfil_e_catch_all(profile):
+            self._supressao_de_jogo_a_soltar = (
+                self._supressao_do_perfil_pede and self._emulation_suppressed
+            )
+            self._supressao_do_perfil_pede = False
         if desired:
             if self._perfil_e_catch_all(profile):
                 logger.info(
@@ -2341,6 +2361,9 @@ class Daemon:
             if not self._emulation_suppressed:
                 self.set_emulation_suppressed(True, origin="profile")
             self._suppress_from_profile = True
+            self._supressao_do_perfil_pede = origin == "launch" or perfil_e_de_jogo(profile)
+            self._supressao_de_jogo_a_soltar = False
+            self._foco_fora_desde = None
         elif self._emulation_suppressed and self._suppress_from_profile:
             if not self._perfil_tem_opiniao(profile):
                 logger.info(
@@ -2359,6 +2382,53 @@ class Daemon:
             self.set_emulation_suppressed(False, origin="profile")
             self._suppress_from_profile = False
         return APLICADO
+
+    def seguir_o_foco_na_supressao(self) -> str:
+        """A supressão de um perfil de jogo vale só com o jogo em foco (leitura crua do foco).
+
+        Fora do jogo, depois de `FOLGA_FORA_DO_JOGO_SEC`, solta; o foco de volta cala. Só vira
+        `_emulation_suppressed`: não toca o pad virtual. Segue o pedido de perfil de jogo ou do
+        lançamento; o gesto manual o zera até a próxima troca de perfil. Devolve `SEGUIU_*`.
+        """
+        pede = self._supressao_do_perfil_pede
+        if not (pede or self._supressao_de_jogo_a_soltar):
+            self._foco_fora_desde = None
+            return SEGUIU_SEM_OPINIAO
+        agora = time.monotonic()
+        if agora - self._foco_da_supressao_lido_em < LEITURA_DO_FOCO_DA_SUPRESSAO_SEC:
+            return SEGUIU_ESPERA
+        self._foco_da_supressao_lido_em = agora
+        if self._janela_de_jogo_em_foco():
+            self._foco_fora_desde = None
+            if pede and not self._emulation_suppressed:
+                self._a_supressao_segue_o_foco(True)
+                return SEGUIU_CALOU
+            return SEGUIU_IGUAL
+        if not self._emulation_suppressed:
+            self._foco_fora_desde = None
+            return SEGUIU_IGUAL
+        if self._foco_fora_desde is None:
+            self._foco_fora_desde = agora
+        if agora - self._foco_fora_desde < FOLGA_FORA_DO_JOGO_SEC:
+            return SEGUIU_ESPERA
+        self._foco_fora_desde = None
+        self._a_supressao_segue_o_foco(False)
+        return SEGUIU_SOLTOU
+
+    def _a_supressao_segue_o_foco(self, suprimida: bool) -> None:
+        """Vira a supressão pelo foco, sem notificação do desktop e sem tocar o pad virtual."""
+        self._emulation_suppressed = suprimida
+        if suprimida:
+            self._suppress_from_profile = True
+            self._flush_emulation_devices()
+        elif not self._supressao_do_perfil_pede:
+            self._suppress_from_profile = False
+            self._supressao_de_jogo_a_soltar = False
+        logger.info(
+            "supressao_seguiu_o_foco",
+            suprimida=suprimida,
+            janela=str(getattr(self.store, "window_detect_current_class", None) or ""),
+        )
 
     def _furar_lock_de_emulacao(self, secao: str, *, agora: float) -> None:
         """R-03: consome o carimbo de gesto manual da EMULAÇÃO (`_emu_manual_ts`).
@@ -4588,6 +4658,8 @@ class Daemon:
                     emu_buttons, mouse_ligado=self.config.mouse_emulation_enabled
                 )
 
+            with passos.isolado("foco_da_supressao"):
+                self.seguir_o_foco_na_supressao()
             emu_active = not self._emulation_suppressed
             from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                 botoes_com_os_gatilhos,
