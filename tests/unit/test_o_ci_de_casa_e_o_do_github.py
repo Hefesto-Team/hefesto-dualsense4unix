@@ -282,6 +282,7 @@ exit 0
 """
 
 DOCKER_DE_MENTIRA = """#!/usr/bin/env bash
+[ "$1" = run ] && printf '0 4755\\n0 4755\\n'
 exit 0
 """
 
