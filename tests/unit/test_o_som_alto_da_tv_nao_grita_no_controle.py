@@ -7,7 +7,7 @@ ganho do fluxo o levava ao teto do PCM: meio segundo no máximo, e zero 20 ms de
 MORDIDAS:
 - troque a ``cauda`` do ``TetoDoCorpo.passar`` por ``0.0`` e
   ``test_o_susto_desce_devagar_ate_zero_em_tres_segundos`` reprova: o corte seco volta;
-- troque ``teto.teto = ...`` do ``Passo._sob_o_teto`` por ``teto.teto = float("inf")`` e
+- troque o teto que o ``TetoDoCorpo`` nasce com por ``float("inf")`` e
   ``test_o_susto_sai_a_setenta_por_cento_do_pico_de_hoje_em_todo_ganho`` reprova: o pico volta
   a 100%;
 - troque o ganho do ``TetoDoCorpo.passar`` por ``max(-teto, min(teto, x))`` e
@@ -71,7 +71,6 @@ class _Alto:
 
 
 def _passo(monkeypatch: pytest.MonkeyPatch) -> tuple[tv.Passo, _Alto]:
-    monkeypatch.setattr(tv.GANHO, "fator", lambda uniq: FATORES[uniq])
     alto = _Alto()
     motor = tv.TatoVivo([])
     motor.escolhas = {norm_mac(u): fh.SOM_NO_CORPO for u in P}
@@ -124,20 +123,23 @@ def pcm() -> bytes:
 
 
 def test_o_estrondo_levava_o_corpo_de_hoje_ao_teto(pcm: bytes) -> None:
-    """O grave do estrondo passa de longe o corte de hoje: o pico de hoje era o corte."""
+    """O grave do estrondo passa do pico do topo da barra: é o som que grita."""
     grave = fh.FiltroDoCorpo().processar(pcm)
-    assert max(map(abs, grave)) > 2 * fh.TETO_DO_CORPO
+    assert max(map(abs, grave)) > fh.teto_do_susto() / fh.FRACAO_DO_SUSTO
 
 
 def test_o_susto_sai_a_setenta_por_cento_do_pico_de_hoje_em_todo_ganho(
         monkeypatch: pytest.MonkeyPatch, pcm: bytes) -> None:
-    """D-0811-O-SOM-ALTO-DA-TV-NAO-GRITA-NO-CONTROLE: o pico sai a 70% do de hoje, em todo ganho."""
+    """D-0811-O-SOM-ALTO-DA-TV-NAO-GRITA-NO-CONTROLE: o pico sai a 70% do de hoje, em todo ganho.
+
+    D-2911-O-SOM-NO-CORPO-SEGUE-A-BARRA-INTEIRA: os 70% são do pico do topo da barra, e o ganho
+    de cada controle os mede dali para baixo.
+    """
     saida = _tocar(monkeypatch, pcm)
     for uniq, fator in FATORES.items():
         no_controle = _no_controle(saida[uniq], fator)
-        pico_de_hoje = min(1.0, fh.TETO_DO_CORPO * fator)
         pico = max(map(abs, no_controle))
-        assert pico == pytest.approx(fh.FRACAO_DO_SUSTO * pico_de_hoje, rel=0.02), (uniq, fator)
+        assert pico == pytest.approx(fh.teto_do_susto() * fator, rel=0.02), (uniq, fator)
         assert sum(1 for x in no_controle if abs(x) >= 0.999) == 0, "nada encosta no teto do PCM"
 
 
@@ -204,9 +206,9 @@ def test_o_grave_abaixo_do_teto_passa_sem_mudar(monkeypatch: pytest.MonkeyPatch)
 
 def test_o_grave_que_nunca_gritou_nao_ganha_cauda(monkeypatch: pytest.MonkeyPatch) -> None:
     """Uma batida que passava limpa sai no teto, e o vão entre as batidas continua mudo."""
-    pcm = _batida(0.15)
+    pcm = _batida(0.42)
     grave = fh.FiltroDoCorpo().processar(pcm)
-    assert fh.teto_do_susto(1.5) < max(map(abs, grave)) < min(fh.TETO_DO_CORPO, 1.0 / 1.5)
+    assert fh.teto_do_susto() < max(map(abs, grave)) < fh.teto_do_susto() / fh.FRACAO_DO_SUSTO
     saida = _tocar(monkeypatch, pcm)[P[1]]
     vaos = [abs(x) for i, x in enumerate(saida) if i >= fh.TAXA and (i / fh.TAXA) % 0.5 > 0.25]
     assert max(vaos) < 0.01
