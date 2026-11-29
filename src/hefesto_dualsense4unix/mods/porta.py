@@ -1305,6 +1305,45 @@ class Apelidos:
         return valor
 
 
+PISO_DAS_RECUSAS = 20
+JANELA_DAS_RECUSAS_S = 60.0
+GUARDA_DAS_RECUSAS = 1000
+TETO_DA_FRASE_DA_RECUSA = 160
+
+
+@dataclass(frozen=True)
+class RecusasDaExtensao:
+    """O que a porta recusou a uma extensão na janela: quantas, por que código, a última frase
+    e a hora de parede (o que a tela mostra na dica da chave)."""
+
+    total: int
+    por_motivo: dict[int, int]
+    ultima: str
+    codigo: int
+    em: float
+
+
+def recusas_da_linha(bruto: Any, agora: float) -> RecusasDaExtensao | None:
+    """A conta que o supervisor grava na linha da extensão, lida pela tela e pelo doctor: só
+    vale com :data:`PISO_DAS_RECUSAS` pedidos recusados e a última dentro da
+    :data:`JANELA_DAS_RECUSAS_S` de ``agora`` (hora de parede). Gesto isolado, conta velha ou
+    campo que não se lê dão ``None``."""
+    if not isinstance(bruto, dict):
+        return None
+    total, em = bruto.get("total"), bruto.get("em")
+    frase, motivo = bruto.get("frase"), bruto.get("motivo")
+    if (isinstance(total, bool) or not isinstance(total, int) or isinstance(em, bool)
+            or not isinstance(em, int | float) or not isinstance(frase, str)
+            or isinstance(motivo, bool) or not isinstance(motivo, int)):
+        return None
+    if total < PISO_DAS_RECUSAS or agora - em >= JANELA_DAS_RECUSAS_S:
+        return None
+    motivos = bruto.get("por_motivo")
+    por_motivo = {int(c): n for c, n in motivos.items() if str(c).lstrip("-").isdigit()
+                  and isinstance(n, int)} if isinstance(motivos, dict) else {}
+    return RecusasDaExtensao(total, por_motivo, frase, motivo, float(em))
+
+
 class Porta:
     """O servidor da porta das modificações, dentro do laço do serviço."""
 
@@ -1324,9 +1363,13 @@ class Porta:
         fonte_da_tela: Callable[[], FonteDaTela] = fonte_do_sistema,
         abrir_o_jogo: AbrirOJogo = abrir_pelo_lancador,
         apelidos: Apelidos | None = None,
+        parede: Callable[[], float] = time.time,
     ) -> None:
         self.caminho = caminho
         self.apelidos = apelidos
+        self.ao_recusar: Callable[[str], None] | None = None
+        self._parede = parede
+        self._recusas: dict[str, deque[tuple[float, float, int, str]]] = {}
         self._abrir_o_jogo = abrir_o_jogo
         self._fonte_da_tela = fonte_da_tela
         self._regioes_da_tela: dict[str, Regiao] = {}
@@ -1375,12 +1418,41 @@ class Porta:
                   acoes_dos_aparelhos: tuple[str, ...] = (),
                   abrir_o_aparelho: Callable[[Any], int] | None = None) -> None:
         """O supervisor diz: esta ficha é da modificação ``mod_id``, no PID ``pid``."""
+        self._recusas.pop(mod_id, None)
         self._fichas[ficha] = _Credencial(
             mod_id, pid, frozenset(permissoes), frozenset(comandos),
             frozenset(acoes_dos_aparelhos), abrir_o_aparelho)
 
     def esquecer(self, ficha: str) -> None:
         self._fichas.pop(ficha, None)
+
+    def _contar_a_recusa(self, mod_id: str, recusa: RecusaError) -> None:
+        """Um pedido recusado a ``mod_id`` entra na conta da janela, qualquer que seja o código."""
+        fila = self._recusas.setdefault(mod_id, deque(maxlen=GUARDA_DAS_RECUSAS))
+        fila.append((self._relogio(), self._parede(), recusa.codigo,
+                     " ".join(recusa.frase.split())[:TETO_DA_FRASE_DA_RECUSA]))
+        if self.ao_recusar is not None:
+            try:
+                self.ao_recusar(mod_id)
+            except Exception:
+                logger.warning("mods_porta_recusa_sem_aviso", mod=mod_id, exc_info=True)
+
+    def recusas_de(self, mod_id: str) -> RecusasDaExtensao | None:
+        """As recusas de ``mod_id`` na última :data:`JANELA_DAS_RECUSAS_S`, ou ``None`` sem
+        nenhuma. É a única conta: a tela e o doctor leem esta."""
+        fila = self._recusas.get(mod_id)
+        if not fila:
+            return None
+        agora = self._relogio()
+        while fila and agora - fila[0][0] >= JANELA_DAS_RECUSAS_S:
+            fila.popleft()
+        if not fila:
+            return None
+        por_motivo: dict[int, int] = {}
+        for _t, _p, codigo, _frase in fila:
+            por_motivo[codigo] = por_motivo.get(codigo, 0) + 1
+        _t, em, codigo, frase = fila[-1]
+        return RecusasDaExtensao(len(fila), por_motivo, frase, codigo, em)
 
     def vivas(self) -> frozenset[str]:
         """As extensões com a sessão aberta agora: o modo de aba de cada uma vale."""
@@ -1650,6 +1722,8 @@ class Porta:
                 return _resposta(req_id, feito)
             raise RecusaError(CODE_METHOD_NOT_FOUND, f"método desconhecido: {metodo}")
         except RecusaError as recusa:
+            if con.sessao is not None:
+                self._contar_a_recusa(con.sessao.mod_id, recusa)
             return _erro(req_id, recusa.codigo, recusa.frase, recusa.dados)
 
     async def _abrir_o_aparelho(self, con: _Conexao, params: dict[str, Any],
@@ -3503,11 +3577,14 @@ __all__ = [
     "EVENTO_DA_OPCAO",
     "EVENTO_DO_LIVRE",
     "EVENTO_DO_PARAR",
+    "GUARDA_DAS_RECUSAS",
+    "JANELA_DAS_RECUSAS_S",
     "JANELA_DA_VIBRACAO_DO_JOGO_S",
     "LINHAS_DO_AGORA",
     "LIVRE_POR_SEGUNDO",
     "MENSAGENS_POR_SEGUNDO",
     "MOVIMENTO_POR_SEGUNDO",
+    "PISO_DAS_RECUSAS",
     "PRAZO_DA_RESPOSTA_S",
     "PREFIXO_DO_APELIDO",
     "PUBLICACOES_POR_SEGUNDO",
@@ -3517,6 +3594,7 @@ __all__ = [
     "Controles",
     "Porta",
     "RecusaError",
+    "RecusasDaExtensao",
     "abrir_pelo_lancador",
     "botoes_de_todo_controle_no_servico",
     "caminho_da_sessao",
@@ -3536,6 +3614,7 @@ __all__ = [
     "o_jogo_escreve_no_servico",
     "pastas_que_a_caixa_escreve",
     "pulsar_no_servico",
+    "recusas_da_linha",
     "termos_do_abrir",
     "topicos_de_todo_controle_no_servico",
     "uniq_do_posto_no_servico",

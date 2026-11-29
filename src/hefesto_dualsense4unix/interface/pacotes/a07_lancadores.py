@@ -1241,6 +1241,7 @@ class _Instalada:
     estado: str = ""
     nota_do_css: str = ""
     porque: str = ""
+    recusas: Any = None
 
 
 class _Registro:
@@ -1520,7 +1521,7 @@ def _ler_as_instaladas() -> tuple[_Instalada, ...]:
         nota = tema.css_da_extensao(manifesto, lg).recusa_curta if manifesto is not None else ""
         do_mod = vivo.get(mod_id) or {}
         saida.append(_Instalada(entrada, manifesto, str(do_mod.get("estado") or ""), nota,
-                                _porque_do_supervisor(do_mod)))
+                                _porque_do_supervisor(do_mod), do_mod.get("recusas")))
     return tuple(saida)
 
 
@@ -1602,6 +1603,15 @@ def _frases_guardadas(manifesto: Any, entrada: Any) -> list[str]:
     return [o_que_a_permissao_deixa(x) for x in pedidas]
 
 
+def _a_dica_da_barrada(item: _Instalada) -> str:
+    """A dica da chave «Barrada», ou vazio: a porta recusou pedidos da extensão ligada acima do
+    piso e a última recusa ainda está na janela (a conta é a da porta, lida do estado vivo)."""
+    from hefesto_dualsense4unix.mods.porta import recusas_da_linha
+
+    recusas = recusas_da_linha(item.recusas, time.time()) if item.entrada.ligada else None
+    return exp.dica_da_barrada(recusas.total, recusas.ultima, recusas.em) if recusas else ""
+
+
 def _extensao_de(item: _Instalada) -> Any:
     """A linha do quadro «Extensões» de uma modificação instalada."""
     from hefesto_dualsense4unix.mods.instalador import aviso_por_ver
@@ -1627,6 +1637,7 @@ def _extensao_de(item: _Instalada) -> Any:
         versao=versao, selo=exp.SELO_DA_ORIGEM.get(e.origem, "Oficial"),
         recusa=_MEXIDA.recusa_da_extensao.get(e.id, ("", "")),
         ligada=e.ligada, menu=menu, processo=exp.processo_de(e.ligada, item.estado),
+        barrada=_a_dica_da_barrada(item),
         porque=item.porque, pede=_o_que_pede(item), exige_o_sim=_exige_o_sim(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
         atualizacao=_o_que_a_atualizacao_espera(item), ajustavel=ajustavel,
