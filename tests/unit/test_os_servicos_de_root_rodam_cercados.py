@@ -37,6 +37,7 @@ DA_CERCA = (
 )
 DO_BASICO = ("NoNewPrivileges=yes", "ProtectHome=yes", "PrivateTmp=yes")
 NOTA = re.compile(r"Overall exposure level for \S+: ([0-9.]+)")
+WPA_CLI_NO_TMP = re.compile(r"^(?!\s*#).*\bwpa_cli\b(?![^\n]*\s-s)", re.M)
 
 
 def _diretivas(texto: str) -> list[str]:
@@ -113,11 +114,40 @@ def unidades(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     return _unidades(tmp_path_factory.mktemp("cercadas"))
 
 
+def _roteiro(texto: str) -> str:
+    """O texto do roteiro da casa que a unit roda (o último `ExecStart`), ou vazio."""
+    for linha in reversed(_valor(texto, "ExecStart")):
+        caminho = RAIZ / "scripts" / Path(linha.lstrip("-+@!:").split()[0]).name
+        if caminho.is_file():
+            return caminho.read_text(encoding="utf-8")
+    return ""
+
+
+def fala_com_o_wpa_supplicant(texto: str) -> bool:
+    """O roteiro chama o `wpa_cli` sem `-s`: o socket de cliente dele mora no /tmp do sistema."""
+    return bool(WPA_CLI_NO_TMP.search(_roteiro(texto)))
+
+
+def tmp_que_cala_o_wpa(texto: str) -> list[str]:
+    """O que impede o wpa_supplicant de responder ao `wpa_cli` de uma unit cercada."""
+    if not fala_com_o_wpa_supplicant(texto):
+        return []
+    problemas = []
+    if "PrivateTmp=yes" in _diretivas(texto):
+        problemas.append("PrivateTmp=yes")
+    if "/tmp" not in " ".join(_valor(texto, "ReadWritePaths")).split():
+        problemas.append("/tmp fora dos ReadWritePaths")
+    return problemas
+
+
 def faltas(texto: str) -> list[str]:
     """O que a cerca de uma unit de root pede e a unit não traz."""
     diretivas = _diretivas(texto)
     chaves = {d.split("=", 1)[0] for d in diretivas}
-    faltam = [e for e in (*DA_CERCA, *DO_BASICO) if e not in diretivas]
+    basico = [
+        e for e in DO_BASICO if not (e == "PrivateTmp=yes" and fala_com_o_wpa_supplicant(texto))
+    ]
+    faltam = [e for e in (*DA_CERCA, *basico) if e not in diretivas]
     return faltam + [
         c for c in ("RestrictAddressFamilies", "CapabilityBoundingSet") if c not in chaves
     ]
@@ -212,6 +242,22 @@ def test_mordida_tirar_a_cerca_de_uma_unit_reprova(
 def test_mordida_a_regua_estatica_acusa_cada_diretiva_que_sai(
     nome: str, tirada: str, unidades: dict[str, str]
 ) -> None:
+    if tirada not in _diretivas(unidades[nome]):
+        assert tirada == "PrivateTmp=yes" and fala_com_o_wpa_supplicant(unidades[nome]), nome
+        return
     sem = "\n".join(ln for ln in unidades[nome].splitlines() if ln != tirada)
     assert faltas(unidades[nome]) == []
     assert faltas(sem) == [tirada]
+
+
+def test_quem_fala_com_o_wpa_supplicant_ve_o_tmp_de_todos(unidades: dict[str, str]) -> None:
+    falam = [n for n in CERCADAS if fala_com_o_wpa_supplicant(unidades[n])]
+    assert "hefesto-wifi-usb-vigia.service" in falam
+    assert {n: tmp_que_cala_o_wpa(unidades[n]) for n in falam} == {n: [] for n in falam}
+
+
+def test_mordida_o_vigia_com_tmp_privado_reprova(unidades: dict[str, str]) -> None:
+    texto = unidades["hefesto-wifi-usb-vigia.service"]
+    assert tmp_que_cala_o_wpa(texto + "\nPrivateTmp=yes\n") == ["PrivateTmp=yes"]
+    sem_tmp = "\n".join(ln for ln in texto.splitlines() if ln != "ReadWritePaths=/tmp")
+    assert tmp_que_cala_o_wpa(sem_tmp) == ["/tmp fora dos ReadWritePaths"]
