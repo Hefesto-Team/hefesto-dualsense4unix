@@ -1,11 +1,10 @@
 """Subcomando `hefesto-dualsense4unix plugin ...`."""
 from __future__ import annotations
 
-from typing import Any
-
 import typer
-from rich.console import Console
 from rich.table import Table
+
+from hefesto_dualsense4unix.cli.chamada_ao_servico import chamar, console
 
 app = typer.Typer(
     name="plugin",
@@ -13,30 +12,10 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-console = Console()
-
-
-async def _ipc_call(method: str, params: dict[str, Any]) -> Any:
-    """Executa uma chamada IPC async conectando ao daemon."""
-    from hefesto_dualsense4unix.cli.ipc_client import IpcClient
-
-    async with IpcClient.connect() as client:
-        return await client.call(method, params)
-
-
 @app.command("list")
 def cmd_list() -> None:
     """Lista plugins carregados no daemon."""
-    import asyncio
-
-    from hefesto_dualsense4unix.cli.ipc_client import IpcError
-
-    try:
-        resultado = asyncio.run(_ipc_call("plugin.list", {}))
-    except IpcError as exc:
-        console.print(f"[red]Erro IPC:[/red] {exc}")
-        console.print("[dim]Daemon não acessivel ou plugins não habilitados.[/dim]")
-        raise typer.Exit(code=1) from exc
+    resultado = chamar("plugin.list", {}, console_do_comando=console)
 
     plugins = resultado if isinstance(resultado, list) else []
 
@@ -88,19 +67,10 @@ def cmd_desligar() -> None:
 @app.command("reload")
 def cmd_reload() -> None:
     """Recarrega plugins do disco no daemon em execução."""
-    import asyncio
-
-    from hefesto_dualsense4unix.cli.ipc_client import IpcError
-
-    try:
-        resultado = asyncio.run(_ipc_call("plugin.reload", {}))
-    except IpcError as exc:
-        console.print(f"[red]Erro IPC:[/red] {exc}")
-        console.print("[dim]Daemon não acessivel ou plugins não habilitados.[/dim]")
-        raise typer.Exit(code=1) from exc
+    resultado = chamar("plugin.reload", {}, console_do_comando=console)
 
     total = resultado.get("total", 0) if isinstance(resultado, dict) else 0
-    console.print(f"[green]Reload concluido:[/green] {total} plugin(s) carregado(s).")
+    console.print(f"[green]Recarga concluída:[/green] {total} plugin(s) carregado(s).")
 
 
 __all__ = ["app"]

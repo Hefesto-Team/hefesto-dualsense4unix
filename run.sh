@@ -91,7 +91,7 @@ async def main():
 
 asyncio.run(main())
 PY
-    echo "[smoke] concluido." | tee -a "$SMOKE_LOG"
+    echo "[smoke] concluído." | tee -a "$SMOKE_LOG"
     exit 0
 fi
 

@@ -31,4 +31,4 @@ pip install --upgrade pip
 pip install -e ".[$EXTRAS]"
 
 echo "[4/4] próximo passo: rodar ./scripts/install_udev.sh para configurar udev rules."
-echo "Bootstrap concluido."
+echo "Bootstrap concluído."
