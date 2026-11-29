@@ -11,11 +11,17 @@ if [[ "${EUID}" -eq 0 ]]; then
     ESTADO=/run/hefesto-dualsense4unix/placa
     SYS=/sys
     NVSMI="nvidia-smi"
+    DONO="${SUDO_UID:-0}"
+    TETO_S=43200
 else
     ESTADO="${HEFESTO_PLACA_ESTADO:-}"
     SYS="${HEFESTO_PLACA_SYS:-/sys}"
     NVSMI="${HEFESTO_PLACA_NVSMI:-nvidia-smi}"
+    DONO="${HEFESTO_PLACA_SUDO_UID:-${EUID}}"
+    TETO_S="${HEFESTO_PLACA_TETO_S:-43200}"
 fi
+[[ "${DONO}" =~ ^[0-9]{1,10}$ ]] || { printf '%s: uid de quem pediu inválido: %s\n' "${0##*/}" "${DONO}" >&2; exit 2; }
+[[ "${TETO_S}" =~ ^[0-9]{1,9}$ ]] || { printf '%s: teto de idade inválido: %s\n' "${0##*/}" "${TETO_S}" >&2; exit 2; }
 
 _erro() { printf '%s: %s\n' "${0##*/}" "$*" >&2; }
 _recusar() { _erro "$*"; exit 2; }
@@ -35,12 +41,56 @@ _pid_do_stdin() {
 
 _vivo() { [[ -d "/proc/$1" ]]; }
 
+_inicio_do_processo() {
+    local stat resto
+    local -a campos
+    stat="$(cat "/proc/$1/stat" 2>/dev/null)" || return 1
+    resto="${stat##*) }"
+    read -r -a campos <<<"${resto}"
+    [[ "${campos[19]:-}" =~ ^[0-9]+$ ]] || return 1
+    printf '%s\n' "${campos[19]}"
+}
+
+_uid_do_processo() {
+    local chave uid _resto
+    while read -r chave uid _resto; do
+        [[ "${chave}" == "Uid:" ]] && { printf '%s\n' "${uid}"; return 0; }
+    done <"/proc/$1/status" 2>/dev/null
+    return 1
+}
+
+_pedido_vale() {
+    local f="$1" pid="${1##*/}" gravado="" mtime idade
+    _vivo "${pid}" || return 1
+    mtime="$(stat -c %Y "${f}" 2>/dev/null)" || return 1
+    idade="$(( $(date +%s) - mtime ))"
+    (( idade <= TETO_S )) || return 1
+    read -r gravado _ <"${f}" || true
+    [[ -n "${gravado}" ]] || return 0
+    [[ "$(_inicio_do_processo "${pid}")" == "${gravado}" ]]
+}
+
 _podar() {
     local f
     for f in "${ESTADO}"/pedidos/*; do
         [[ -e "${f}" ]] || continue
-        _vivo "${f##*/}" || rm -f "${f}"
+        _pedido_vale "${f}" || rm -f "${f}"
     done
+}
+
+_devolver_se_ninguem_pede() {
+    _podar
+    _ha_pedido && return 0
+    [[ -e "${ESTADO}/acordada" ]] && _devolver_a_placa
+    return 0
+}
+
+_tirar_o_pedido_de_quem_pediu() {
+    local f="${ESTADO}/pedidos/$1" _inicio uid=""
+    [[ -e "${f}" ]] || return 0
+    read -r _inicio uid <"${f}" || true
+    [[ -z "${uid}" || "${uid}" == "${DONO}" ]] && rm -f "${f}"
+    return 0
 }
 
 _ha_pedido() {
@@ -131,24 +181,25 @@ verbo_acordar() {
     _exige_estado acordar
     _pid_do_stdin
     _vivo "${PID}" || _recusar "o processo ${PID} não existe"
+    local uid inicio
+    uid="$(_uid_do_processo "${PID}")" || _recusar "não li o dono do processo ${PID}"
+    [[ "${uid}" == "${DONO}" ]] || _recusar "o processo ${PID} não é de quem pediu"
+    inicio="$(_inicio_do_processo "${PID}")" || _recusar "não li o início do processo ${PID}"
     _podar
-    : >"${ESTADO}/pedidos/${PID}"
+    printf '%s %s\n' "${inicio}" "${uid}" >"${ESTADO}/pedidos/${PID}"
     [[ -e "${ESTADO}/acordada" ]] || _acordar_a_placa
 }
 
 verbo_devolver() {
     _exige_estado devolver
     _pid_do_stdin
-    rm -f "${ESTADO}/pedidos/${PID}"
-    _podar
-    _ha_pedido && return 0
-    [[ -e "${ESTADO}/acordada" ]] && _devolver_a_placa
-    return 0
+    _tirar_o_pedido_de_quem_pediu "${PID}"
+    _devolver_se_ninguem_pede
 }
 
 verbo_estado() {
     _exige_estado estado
-    _podar
+    _devolver_se_ninguem_pede
     if [[ -e "${ESTADO}/acordada" ]]; then printf 'acordada'; else printf 'livre'; fi
     local f
     for f in "${ESTADO}"/pedidos/*; do
