@@ -1295,6 +1295,7 @@ class _Mexida:
     desligada: bool = False
     recusa_do_importar: dict[str, str] = dataclasses.field(default_factory=dict)
     recusa_do_instalar: tuple[str, str] = ("", "")
+    recusa_da_extensao: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
     pinta: bool = True
     pintura: exp.PinturaDaJanela = dataclasses.field(default_factory=exp.PinturaDaJanela)
     aviso_da_memoria: tuple[str, ...] = ()
@@ -1320,6 +1321,7 @@ class _Mexida:
         self.desligada = False
         self.recusa_do_importar = {}
         self.recusa_do_instalar = ("", "")
+        self.recusa_da_extensao = {}
         self.pinta = True
         self.pintura.esquecer()
         self.aviso_da_memoria = ()
@@ -1544,6 +1546,23 @@ def _dizendo_a_recusa() -> Any:
 
 
 @contextlib.contextmanager
+def _marcando_a_recusa(mod_id: str) -> Any:
+    """A recusa de ligar ou de atualizar vira a marca curta na linha da extensão, com a frase na
+    dica, até o próximo gesto sobre a extensão. Quem chama põe no valor entregue a palavra da marca
+    (``exp.RECUSA_DO_LIGAR``, ``exp.RECUSA_DO_ATUALIZAR``) quando o gesto é um desses; a recusa
+    de outro gesto só vai ao diário. A frase é a mesma de :func:`_dizendo_a_recusa`."""
+    palavra = [""]
+    _MEXIDA.recusa_da_extensao.pop(mod_id, None)
+    try:
+        with _dizendo_a_recusa():
+            yield palavra
+    except RuntimeError as exc:
+        if palavra[0]:
+            _MEXIDA.recusa_da_extensao[mod_id] = (palavra[0], str(exc))
+        raise
+
+
+@contextlib.contextmanager
 def _dizendo_na_linha(item: _Instalada, opcao_id: str) -> Any:
     """A recusa de gravar aparece na linha da opção, e a janela volta ao que está guardado."""
     try:
@@ -1604,6 +1623,7 @@ def _extensao_de(item: _Instalada) -> Any:
     return exp.Extensao(
         chave=e.id, nome=e.nome, dica=dica, janela=JANELA_DA_EXTENSAO,
         versao=versao, selo=exp.SELO_DA_ORIGEM.get(e.origem, "Oficial"),
+        recusa=_MEXIDA.recusa_da_extensao.get(e.id, ("", "")),
         ligada=e.ligada, menu=menu, processo=exp.processo_de(e.ligada, item.estado),
         porque=item.porque, pede=_o_que_pede(item), exige_o_sim=_exige_o_sim(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
@@ -1707,6 +1727,8 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
                       outros: desenho.Lancador | None = None) -> dict[str, Any]:
     """Acrescenta à carga da aba o quadro das extensões, a fila e as janelas abertas."""
     instaladas = REGISTRO.ler()
+    for id_ in set(_MEXIDA.recusa_da_extensao) - {i.entrada.id for i in instaladas}:
+        del _MEXIDA.recusa_da_extensao[id_]
     carga["mesa"][CAMPO_DA_CONTA] = exp.conta_das_extensoes(len(instaladas))
     carga["mesa"][exp.CAMPO_DA_BARRA_FORA] = ""
     carga["mesa"][exp.CAMPO_DA_RESPOSTA] = ""
@@ -1960,12 +1982,13 @@ def _armar_o_sim(mod_id: str) -> str | None:
     from hefesto_dualsense4unix.mods.supervisor import frase_do_pedido
 
     lg = _lugares()
-    with _dizendo_a_recusa():
+    with _marcando_a_recusa(mod_id) as marca:
         entrada = ler_registro(lg.registro).get(mod_id)
         if entrada is None:
             raise RuntimeError(f"«{mod_id}» não está instalada.")
         if entrada.ligada:
             return None
+        marca[0] = exp.RECUSA_DO_LIGAR
         manifesto = manifesto_instalado(mod_id, lugares=lg)
         pedidas = tuple(sorted(pedidos_do_sim(manifesto)))
         aviso = aviso_por_ver(entrada, manifesto)
@@ -2021,7 +2044,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
     from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim, permissoes_novas
 
     lg = _lugares()
-    with _dizendo_a_recusa():
+    with _marcando_a_recusa(mod_id) as marca:
         entrada = ler_registro(lg.registro).get(mod_id)
         if entrada is None:
             raise RuntimeError(f"«{mod_id}» não está instalada.")
@@ -2029,6 +2052,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
             desligar(mod_id, lugares=lg)
             REGISTRO.esquecer()
             return f"{entrada.nome} desligada."
+        marca[0] = exp.RECUSA_DO_LIGAR
         manifesto = manifesto_instalado(mod_id, lugares=lg)
         pedidas = tuple(sorted(pedidos_do_sim(manifesto)))
         aviso = aviso_por_ver(entrada, manifesto)
@@ -2549,8 +2573,9 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
     item = _a_instalada(mod_id)
     nome = item.entrada.nome
     lg = _lugares()
-    with _dizendo_a_recusa():
+    with _marcando_a_recusa(mod_id) as marca:
         if acao == "atualizar":
+            marca[0] = exp.RECUSA_DO_ATUALIZAR
             nomes = _nomes_das_instaladas(lg)
             feito = atualizar(mod_id, lugares=lg)
             REGISTRO.esquecer()
