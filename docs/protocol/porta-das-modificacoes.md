@@ -488,12 +488,18 @@ numa caixa só de leitura, sem rede (`bwrap`), quando a biblioteca muda. A `HOME
 de leitura, as pastas visíveis da `HOME` (sem ponto: onde moram as pastas de jogos que a configuração aponta), cada
 fonte (o que o padrão casa, e o `-wal`, o `-shm` e o `-journal` do banco ao lado, nunca a pasta inteira) e as pastas da
 última leitura que, pelo caminho real, moram na pasta do mesmo programa de uma fonte; o resto (`.ssh`, `.gnupg`, as
-outras pastas de `.config`) não existe ali:
+outras pastas de `.config`) não existe ali. O `/run` da caixa nasce vazio, com uma exceção: o `/run/media`, onde o
+udisks2 monta o disco removível (`/run/media/<usuário>`), volta só de leitura quando existe, e a caixa do fixador faz o mesmo:
+a pasta de jogos num disco externo se lê ali como fora da caixa:
 
 - `executar`: o comando, a partir da pasta da extensão (`["python3", "-I", "leitor.py"]`);
 - `prazo_s`: o prazo da leitura, em segundos;
 - `fontes`: os arquivos e as pastas que o leitor lê, relativos à `HOME`, até 32 (as do `fixador` seguem em 16), numa pasta visível da `HOME` ou na pasta de um
-  programa em `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`, e nunca o que roda na sessão ou
+  programa em `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`. Quem muda o `XDG_CONFIG_HOME` ou o
+  `XDG_DATA_HOME` (`$HOME/.cfg`) declara a fonte com o prefixo `$XDG_CONFIG_HOME/` ou `$XDG_DATA_HOME/` (`$XDG_CONFIG_HOME/dolphin-emu/Dolphin.ini`):
+  o Hefesto resolve pelo ambiente, ou pela pasta padrão quando ele não a muda, e só quando a pasta cai sob a `HOME` e
+  fora do que roda na sessão (do contrário a fonte não entra na caixa); as regras abaixo valem sobre a pasta padrão
+  (`$XDG_CONFIG_HOME/systemd` é recusada como `.config/systemd`), e nenhuma outra variável vale. Nunca o que roda na sessão ou
   guarda chave (os rc de shell, `.config/autostart`, `.config/systemd`, `.config/environment.d`, `.config/fish`,
   `.config/zsh`, as pastas do próprio Hefesto, `.local/share/applications`, `.local/bin`, `.local/lib`,
   `site-packages`, `.ssh`, `.gnupg`; o padrão que os alcança também recusa). A mudança de um deles é o que faz a

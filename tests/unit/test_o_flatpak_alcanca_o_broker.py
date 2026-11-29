@@ -26,6 +26,11 @@ NAO_SE_EXPOE: dict[str, str] = {
         "`bluetooth` só recebe o soquete do proxy); o barramento do sistema chega ao sandbox pelo "
         "`--system-talk-name`, nunca pelo arquivo do socket"
     ),
+    "/run/media": (
+        "o código não o abre: o nome está ali para a caixa do `bwrap` do leitor o devolver só de "
+        "leitura, depois do tmpfs do `/run`, quando o sandbox o tem; o disco removível chega ao "
+        "sandbox pelo que o Flatpak monta, nunca por esta linha"
+    ),
     "/run/systemd": (
         "é a sonda de «há systemd?» do `daemon_actions`; dentro do sandbox a "
         "resposta certa é não, e o FLATPAK_ID já decide antes da pergunta"
