@@ -188,14 +188,12 @@ def passa_da_zona_morta(
 
 
 def _velocidade_efetiva(bruta: float, suave: float, zona: float) -> float:
-    """Dentro da zona: a média abaixo da metade da zona, e o cru entrando até a zona."""
     baixo = zona / 2.0
     peso = max(0.0, min(1.0, (abs(suave) - baixo) / (zona - baixo)))
     return suave + (bruta - suave) * peso
 
 
 def _ganho_da_velocidade(excesso: float, arranjo: ArranjoDeMovimento) -> float:
-    """O fator do ganho entre o mínimo e o máximo do arranjo, crescendo com a velocidade."""
     minimo = max(0.0, arranjo.ganho_minimo)
     maximo = max(0.0, arranjo.ganho_maximo)
     avanco = max(0.0, min(1.0, excesso / arranjo.velocidade_do_jogo))
@@ -211,13 +209,9 @@ def _saida_do_eixo(
 ) -> float:
     """UM eixo do analógico, em contagens exatas: o inverso da resposta do analógico do jogo.
 
-    `piso` é onde o jogo começa a ler o analógico, e o resto do curso pede ao jogo a velocidade
-    que a mão fez. O ganho da Imersão pesa acima do piso, para nunca calar a mira. Com a zona em
-    zero, o ruído do sensor (`RUIDO_DO_GIRO_GRAUS_S`) não acende o piso.
-
-    Dentro da zona vale a média do controle: passada a metade da zona, o jogo anda devagar (o
-    piso, ou uma contagem com o piso em zero); sem média ainda, o corte de antes. Acima da zona
-    o cru passa, e o ganho cresce entre `ganho_minimo` e `ganho_maximo`.
+    `piso` é onde o jogo começa a ler; acima dele o curso pede a velocidade da mão, com o ganho da
+    Imersão e o de `ganho_minimo` a `ganho_maximo`. Dentro da zona, a média além da metade da zona
+    anda no piso (uma contagem no piso zero); o ruído do sensor nunca acende o piso.
     """
     zona = max(RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
     if sensibilidade <= 0 or ganho <= 0.0:
@@ -785,7 +779,6 @@ def _a_media_do_tique(
     gravidade: tuple[float, float, float] | None,
     agora: float | None,
 ) -> tuple[float, float] | None:
-    """A média móvel por eixo, por tempo, nascendo do repouso; `None` sem memória."""
     instante = agora if agora is not None else estado.amostra_em
     horizontal, vertical = _componentes(velocidade, arranjo, gravidade)
     if velocidade == _PARADO or not math.isfinite(instante):

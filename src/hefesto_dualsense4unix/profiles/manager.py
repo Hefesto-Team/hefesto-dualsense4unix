@@ -1628,7 +1628,11 @@ class ProfileManager:
     @staticmethod
     def _chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
         """A escolha: especificidade, prioridade e, no empate, o perfil de jogo automático."""
-        return chave_de_selecao(profile)
+        return (
+            not profile.e_catch_all,
+            profile.priority,
+            e_perfil_de_jogo_automatico(profile),
+        )
 
     def _nome_do_incumbente(self) -> str | None:
         """Nome do perfil que JÁ ESTÁ ATIVO, ou None quando não há."""
@@ -1638,10 +1642,10 @@ class ProfileManager:
     def _melhor_candidato(
         self, candidates: list[Profile], wm_class: str
     ) -> Profile:
-        """Elege UM candidato — e o terceiro termo do desempate é declarado."""
+        """Elege UM candidato; no empate, o ativo e, sem ele, o primeiro pelo arquivo."""
         incumbente = self._nome_do_incumbente()
-        vencedor, empatados = eleger_o_vencedor(
-            candidates, chave_de_selecao, incumbente=incumbente
+        vencedor, empatados = _eleger_o_vencedor(
+            candidates, self._chave_de_selecao, incumbente=incumbente
         )
         if len(empatados) == 1:
             return vencedor
@@ -2001,22 +2005,12 @@ def mudar_o_perfil(
         return _mudar_no_arquivo(nome, mudar)
 
 
-def chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
-    """A chave que a janela e o jogo dividem."""
-    return (
-        not profile.e_catch_all,
-        profile.priority,
-        e_perfil_de_jogo_automatico(profile),
-    )
-
-
-def eleger_o_vencedor(
+def _eleger_o_vencedor(
     candidatos: list[Profile],
     chave: Callable[[Profile], Any],
     *,
     incumbente: str | None,
 ) -> tuple[Profile, list[Profile]]:
-    """O dono do desempate: o ativo vence o empate e, sem ele, o primeiro pelo arquivo."""
     melhor = max(chave(p) for p in candidatos)
     empatados = [p for p in candidatos if chave(p) == melhor]
     if len(empatados) > 1 and incumbente is not None:
@@ -2027,7 +2021,6 @@ def eleger_o_vencedor(
 
 
 def _o_perfil_ativo_do_processo() -> str | None:
-    """O perfil ativo no store do processo."""
     from hefesto_dualsense4unix.daemon import passos_do_laco
 
     store = passos_do_laco.store_do_processo()
@@ -2044,11 +2037,7 @@ def perfil_do_appid(
     profiles: list[Profile] | None = None,
     incumbente: Any = _DO_PROCESSO,
 ) -> Profile | None:
-    """O perfil que é a regra deste appid, ou None.
-
-    O empate sai do :func:`eleger_o_vencedor` da janela, com a ponte na frente da chave; sem
-    `incumbente`, vale o ativo do store do processo.
-    """
+    """O perfil que é a regra deste appid, ou None; a ponte e depois o empate da janela."""
     alvo = _chave_do_appid(appid)
     if alvo is None:
         return None
@@ -2063,9 +2052,9 @@ def perfil_do_appid(
         return candidatos[0]
     if incumbente is _DO_PROCESSO:
         incumbente = _o_perfil_ativo_do_processo()
-    vencedor, _empatados = eleger_o_vencedor(
+    vencedor, _empatados = _eleger_o_vencedor(
         candidatos,
-        lambda p: (p.ponte is not None, *chave_de_selecao(p)),
+        lambda p: (p.ponte is not None, *ProfileManager._chave_de_selecao(p)),
         incumbente=incumbente,
     )
     return vencedor
