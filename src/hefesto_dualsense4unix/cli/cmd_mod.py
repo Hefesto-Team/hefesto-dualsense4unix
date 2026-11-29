@@ -45,7 +45,7 @@ class Situacao(NamedTuple):
 
 FALA_DO_CODIGO_DA_PORTA = {
     -32010: "sem a permissão", -32011: "o jogo escreve no canal", -32013: "não chegou ao aparelho",
-    -32014: "teto de efeitos cheio", -32015: "sem vaga pelo rádio",
+    -32014: "passou do teto da porta", -32015: "sem vaga pelo rádio",
 }
 
 
