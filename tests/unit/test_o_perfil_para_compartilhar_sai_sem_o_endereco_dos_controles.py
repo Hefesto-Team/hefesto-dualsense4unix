@@ -12,7 +12,12 @@ controle passa à chave do jogador i (`02fe0000000i`), sem endereço nenhum. No 
 de um endereço que esta máquina não conhece vai ao controle daqui do mesmo jogador, ou sai.
 
 MORDIDAS: o exportar que ignora o `v` reprova o teste do arquivo; o importar sem o remapeamento
-reprova o do disco.
+reprova o do disco; a chave pela ordem do arquivo, e não pelo número do jogador, reprova os dois
+do jogador; esquecer os controles que a pasta conhece reprova o do controle desligado.
+
+CONFERIDO EM 29/11/2026: as entradas de `ctx.conectados` são as do serviço (`uniq`,
+`player_slot`, `player`), sem `pref`; o dublê de antes trazia `pref` e a ordem do jogador saía da
+ordem da lista do serviço.
 """
 from __future__ import annotations
 
@@ -148,8 +153,8 @@ def _arquivo_de_outra_maquina(tmp_path: pathlib.Path) -> pathlib.Path:
 def test_o_importar_leva_cada_secao_ao_controle_daqui_do_mesmo_jogador(
         a_maquina: pathlib.Path, tmp_path: pathlib.Path,
         capsys: pytest.CaptureFixture[str]) -> None:
-    daqui = [{"uniq": "aa:bb:cc:00:00:0a", "pref": "p1"},
-             {"uniq": "aa:bb:cc:00:00:0b", "pref": "p2"}]
+    daqui = [{"uniq": "aa:bb:cc:00:00:0b", "player_slot": 2},
+             {"uniq": "aa:bb:cc:00:00:0a", "player_slot": 1}]
     rodape.importar(_ctx(daqui), {}, _Ponte(_arquivo_de_outra_maquina(tmp_path)))
     novo = load_profile("ensaio 2")
     assert set(novo.controllers or {}) == {"aabbcc00000a", "aabbcc00000b"}, (
@@ -170,3 +175,25 @@ def test_o_controle_que_esta_maquina_conhece_fica_onde_esta() -> None:
     levadas, foram, saiu = schema.controles_de_fora_nos_daqui(
         {"aabbcc00000a": "A", "aabbcc00000f": "F"}, ["aabbcc00000a", "aabbcc00000b"])
     assert levadas == {"aabbcc00000a": "A", "aabbcc00000b": "F"} and (foram, saiu) == (2, 0)
+
+
+def test_o_exportar_para_compartilhar_segue_o_numero_do_jogador(
+        a_maquina: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    destino = tmp_path / "pelo-jogador.json"
+    ligados = [{"uniq": "aa:bb:cc:00:00:03", "player_slot": 1},
+               {"uniq": "aa:bb:cc:00:00:01", "player_slot": 3}]
+    rodape.exportar(_ctx(ligados), {"v": "compartilhar"}, _Ponte(destino))
+    controles = json.loads(destino.read_text(encoding="utf-8"))["controllers"]
+    luz = {schema.jogador_da_chave(k): v["leds"]["lightbar"][0] for k, v in controles.items()}
+    assert luz == {1: 3, 3: 1, 2: 2, 4: 4}, luz
+
+
+def test_o_controle_que_a_pasta_conhece_fica_mesmo_desligado(
+        a_maquina: pathlib.Path, tmp_path: pathlib.Path) -> None:
+    arquivo = tmp_path / "meu.json"
+    dados = _dados(com_comando=False)
+    dados["name"] = "backup"
+    arquivo.write_text(json.dumps(dados), encoding="utf-8")
+    daqui = [{"uniq": "aa:bb:cc:00:00:01", "player_slot": 1}]
+    rodape.importar(_ctx(daqui), {}, _Ponte(arquivo))
+    assert set(load_profile("backup").controllers or {}) == set(ENDERECOS)

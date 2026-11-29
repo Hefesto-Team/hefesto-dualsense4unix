@@ -11,7 +11,9 @@ deixava uma lista de inteiros por aba. A cura é `ListaComTeto` (`interface/jane
 `--prova-no-aparelho`, `--prova-de-mockup`) abrem o relato sem teto, porque leem cada entrada no
 fim.
 
-MORDIDA: `TETO_DO_RELATO = 10**9` em `janela.py` reprova cada teste de teto abaixo.
+MORDIDA: `TETO_DO_RELATO = 10**9` em `janela.py` reprova cada teste de teto abaixo; o
+`_contar_a_pintura` de volta à lista simples reprova o das pinturas (antes, o teste montava a
+própria lista e não passava pelo tique).
 """
 from __future__ import annotations
 
@@ -67,8 +69,7 @@ def test_cem_mil_gestos_sem_dono_deixam_as_coleções_abaixo_do_teto(
 def test_cem_mil_pinturas_deixam_a_conta_abaixo_do_teto_e_guardam_o_pico() -> None:
     piloto = _piloto()
     for i in range(MUITOS):
-        piloto.pinturas.setdefault(
-            piloto.pagina, jn.ListaComTeto(piloto._teto_do_relato)).append(i % 977)
+        piloto._contar_a_pintura(i % 977)
     conta = piloto.pinturas[piloto.pagina]
     assert len(conta) <= ABAIXO, len(conta)
     assert conta.total == MUITOS
@@ -111,10 +112,9 @@ def test_o_modo_de_prova_guarda_tudo() -> None:
     n = ABAIXO * 3
     for i in range(n):
         piloto.gestos.append({"gesto": i})
-        piloto.pinturas.setdefault(
-            "a", jn.ListaComTeto(piloto._teto_do_relato)).append(i)
+        piloto._contar_a_pintura(i)
     assert len(piloto.gestos) == n
-    assert len(piloto.pinturas["a"]) == n
+    assert len(piloto.pinturas[piloto.pagina]) == n
 
 
 def test_a_lista_com_teto_se_comporta_como_lista_para_quem_le() -> None:

@@ -2479,6 +2479,11 @@ class Piloto:
         self.vivos_atendidos: ListaComTeto = ListaComTeto(teto)
         self.vivos_recusados: ListaComTeto = ListaComTeto(teto)
 
+    def _contar_a_pintura(self, n: int) -> None:
+        """Uma pintura de `n` valores na aba de agora, no relato com teto."""
+        teto = getattr(self, "_teto_do_relato", TETO_DO_RELATO)
+        self.pinturas.setdefault(self.pagina, ListaComTeto(teto)).append(n)
+
     def _a_pagina_morreu(self, motivo: str) -> None:
         """O processo web do WebKit caiu. A janela já está recarregando; aqui se DIZ."""
         print(f"[página morreu] {motivo} — a pintura pausou até a página voltar",
@@ -2828,8 +2833,7 @@ class Piloto:
                 return
             self.tiques[self.pagina] = self.tiques.get(self.pagina, 0) + 1
             if n > 0:
-                self.pinturas.setdefault(
-                    self.pagina, ListaComTeto(getattr(self, "_teto_do_relato", TETO_DO_RELATO))).append(n)
+                self._contar_a_pintura(n)
                 abertura = getattr(self, "_abertura", None)
                 if abertura is not None and "pintura" not in abertura:
                     Piloto._contar_a_abertura(self)
