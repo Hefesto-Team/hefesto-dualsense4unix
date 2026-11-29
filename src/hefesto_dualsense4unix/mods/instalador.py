@@ -1044,18 +1044,27 @@ def _quem_a_substituiu(lg: Lugares, registro: dict[str, Entrada], mod_id: str) -
 
 
 def _o_mesmo_endereco(entrada: Entrada, tipo: Origem, endereco: str) -> bool:
-    """A instalada veio do endereço de agora: a mesma pasta, ou o mesmo git (``.git``, barra final
-    e caixa não contam). É o que faz de uma instalação a volta de versão, e não a de uma
-    extensão que outra já substituiu."""
+    """A instalada veio do endereço de agora: a mesma pasta, letra por letra, ou o mesmo git
+    (``.git``, barra final e caixa não contam). É o que faz de uma instalação a volta de versão,
+    e não a de uma extensão que outra já substituiu."""
     from hefesto_dualsense4unix.mods import de_fabrica_por_endereco as fabrica
 
-    return (entrada.origem == "local") == (tipo == "local") and fabrica._o_mesmo(
-        entrada.endereco, endereco)
+    if (entrada.origem == "local") != (tipo == "local"):
+        return False
+    if tipo == "local":
+        return entrada.endereco == endereco
+    return fabrica._o_mesmo(entrada.endereco, endereco)
+
+
+def nome_na_frase(mod_id: str, nome: str, nome_da_outra: str) -> str:
+    """Como uma frase de substituição cita a extensão ``mod_id``: pelo ``nome``, ou pelo id quando
+    não há nome ou ele é o mesmo da outra extensão da frase."""
+    return mod_id if not nome or nome == nome_da_outra else nome
 
 
 def _nomes_da_frase(quem: Entrada | Manifesto, outra: Entrada | Manifesto) -> str:
     """O nome de ``quem`` na frase de substituição: o id quando o de ``outra`` é o mesmo nome."""
-    return quem.id if quem.nome == outra.nome else quem.nome
+    return nome_na_frase(quem.id, quem.nome, outra.nome)
 
 
 def _dados_da_que_sai(lg: Lugares, ids: Sequence[str]) -> list[str]:
@@ -1621,7 +1630,9 @@ def _o_que_segura_a_atualizacao(
 
 def _quem_toma_o_lugar(registro: dict[str, Entrada], manifesto: Manifesto,
                        a_substituir: Sequence[str]) -> str:
-    nomes = ", ".join(f"«{registro[i].nome if i in registro else i}»" for i in a_substituir)
+    nomes = ", ".join(
+        f"«{nome_na_frase(i, registro[i].nome if i in registro else '', manifesto.nome)}»"
+        for i in a_substituir)
     return f"A versão {manifesto.versao} toma o lugar de {nomes}."
 
 
@@ -2230,6 +2241,7 @@ __all__ = [
     "migrar_os_alcances",
     "migrar_os_aparelhos",
     "mudar_o_registro",
+    "nome_na_frase",
     "o_css_que_fica",
     "origem_da_tag",
     "perguntar_ao_remoto",
