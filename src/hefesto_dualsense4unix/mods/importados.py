@@ -1,11 +1,9 @@
-"""Os arquivos que quem usa importa numa opção ``importar`` de uma extensão.
+"""Os arquivos que quem usa importa numa opção ``importar``; o JSON vale a qualquer extensão.
 
 O arquivo é dado da pessoa: entra só depois da régua, e a cópia mora em
 ``<config>/mods/<id>/<opção>.importado``. O tema importado passa pela mesma régua do tema do pacote
 (:func:`tema.validar`, só cores e com contraste) e se grava já reescrito. A logo é PNG, JPEG
 ou WebP, conferida pelos bytes, até 256 KB e até 1024 px de lado; SVG nunca, porque roda código.
-O JSON é de qualquer extensão: o Hefesto só confere que é texto UTF-8, que é JSON e que cabe em
-64 KB, e grava os bytes como vieram; o que o JSON quer dizer é da extensão, que o relê.
 O valor da opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
 """
 from __future__ import annotations
@@ -154,7 +152,6 @@ def css_valido(dados: bytes) -> str:
 
 
 def json_valido(dados: bytes) -> None:
-    """Confere que os bytes são texto UTF-8 e JSON; a recusa diz a linha do erro."""
     try:
         texto = dados.decode("utf-8")
     except UnicodeDecodeError:
