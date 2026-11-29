@@ -471,7 +471,22 @@ def _nomes(dependencia: str) -> set[str]:
     return {nome, nome.removeprefix("python-"), nome.removeprefix("py")} - {""}
 
 
+_LE_AS_DEPENDENCIAS_DO_PYPROJECT = re.compile(
+    r"tomllib\.load\(open\('pyproject\.toml'.*\['project'\].*\*p\['dependencies'\]"
+    r".*>\s*requisitos\.txt"
+)
+
+
+def _manifesto_deriva_do_pyproject(texto: str) -> bool:
+    """O manifesto do Flatpak não redigita as dependências: gera o `requisitos.txt` da lista do
+    `pyproject.toml` e o entrega ao pip, que é como cada uma chega ao bundle."""
+    return bool(_LE_AS_DEPENDENCIAS_DO_PYPROJECT.search(texto)) and bool(
+        re.search(r"pip3 install\b[^\n]*-r requisitos\.txt", texto))
+
+
 def _esta_no_formato(texto: str, formato: str, nomes: set[str], pip: str) -> bool:
+    if formato == "pip" and _manifesto_deriva_do_pyproject(texto):
+        return True
     if re.search(rf'"{re.escape(pip)}\b', texto, re.IGNORECASE):
         return True
     for n in nomes:
@@ -482,6 +497,15 @@ def _esta_no_formato(texto: str, formato: str, nomes: set[str], pip: str) -> boo
         if re.search(padrao, texto, re.IGNORECASE | re.MULTILINE):
             return True
     return False
+
+
+def test_o_flatpak_so_conta_a_dependencia_que_o_manifesto_deriva_do_pyproject() -> None:
+    """MORDIDA: o manifesto sem a lista do `pyproject.toml` (ou sem o `-r`) não passa."""
+    texto = (RAIZ / "flatpak/io.github.hefesto_team.hefesto_dualsense4unix.yml").read_text(
+        encoding="utf-8")
+    assert _manifesto_deriva_do_pyproject(texto)
+    assert not _manifesto_deriva_do_pyproject(texto.replace("*p['dependencies'], ", ""))
+    assert not _manifesto_deriva_do_pyproject(texto.replace("-r requisitos.txt", "pydantic"))
 
 
 def test_a_dependencia_de_execucao_chega_a_todo_formato() -> None:
