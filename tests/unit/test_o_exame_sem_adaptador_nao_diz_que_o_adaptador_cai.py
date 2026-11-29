@@ -72,7 +72,12 @@ def test_o_exame_responde_pelo_que_mediu(
     tmp_path: Path, com_conf: bool, valor: str | None
 ) -> None:
     parametro, conf = _ensaio(tmp_path, com_conf, valor)
-    item = energia_do_radio(parametro=parametro, conf=conf)
+    item = energia_do_radio(
+        parametro=parametro,
+        conf=conf,
+        bluetooth=tmp_path / "sem-bluetooth",
+        fontes_de_energia=tmp_path / "sem-fontes",
+    )
 
     assert item.estado == CASOS[(com_conf, valor)][0], (
         f"conf={com_conf} parâmetro={valor}: o exame deu {item.estado} "
