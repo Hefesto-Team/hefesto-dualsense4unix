@@ -1,17 +1,21 @@
 """O número ao lado da barra segue o polegar sem esperar o tique (sprint
 O-NUMERO-DA-BARRA-SEGUE-O-POLEGAR-SEM-ESPERAR-O-TIQUE-01).
 
-O `.num` ao lado de uma barra (a velocidade da Navegação, a intensidade dos Gatilhos, a força da
-Vibração) só mudava quando o tique trazia o campo: a barra já estava no valor novo e o número
-ficava no velho até o tique, e um tique entre o arrasto e a gravação o devolvia ao valor velho.
+O número ao lado de uma barra (o volume da Controles, a intensidade dos Gatilhos, o brilho da
+Iluminação, a força da Vibração, a velocidade da Navegação, a mira da Calibrar) só mudava quando o
+tique trazia o campo: a barra já estava no valor novo e o número ficava no velho até o tique, e um
+tique entre o arrasto e a gravação o devolvia ao valor velho.
 
-A cura é a da ponte comum, `hefesto_vivo.BOOTSTRAP`: o `input` da barra escreve o número irmão, e a
-pintura não escreve o número de uma barra que está sob o dedo (a mesma guarda do valor da barra).
-O ensaio abre cada desenho num WebKit, instala a ponte e conta três instantes: o arrasto, o tique
-que chega com o valor velho com a barra sob o dedo, e o tique depois de soltar.
+A cura é a da ponte comum, `hefesto_vivo.BOOTSTRAP`: o `input` da barra escreve o próprio número (o
+`.num` ou o `.n` da mesma caixa, a barra solta ou dentro do `.trilho`), e a pintura não escreve o
+número de uma barra que está sob o dedo (a mesma guarda do valor da barra). O ensaio acha o par
+pelo desenho de cada aba (o seletor da barra e o do número, no menor bloco que tem os dois), não
+pela regra da ponte, e conta três instantes: o arrasto, o tique que chega com o valor velho com a
+barra sob o dedo, e o tique depois de soltar.
 
-AS MORDIDAS (executadas em 29/11/2026): tirar o ouvinte do `input` reprova o primeiro instante;
-tirar a guarda `trilho_do_numero` reprova o segundo.
+AS MORDIDAS (29/11/2026): tirar o ouvinte do `input` reprova o primeiro instante em todas as abas;
+tirar a guarda `trilho_do_numero` reprova o segundo; a ponte que só olha o `.num` irmão da barra
+reprova a 02, a 04 e a Calibrar.
 """
 from __future__ import annotations
 
@@ -19,18 +23,33 @@ import json
 
 import pytest
 
-PAGINAS = ["03-gatilhos.html", "05-vibracao.html", "06-navegacao.html"]
+PAGINAS = {
+    "02-controles.html": ('input.puxa-vol[data-volume="alto-falante"]', '[data-campo="alto-num"]'),
+    "03-gatilhos.html": ('.g2-int > input[type="range"]', ".num"),
+    "04-iluminacao.html": ("input.puxador", '.num[data-campo="brilho"]'),
+    "05-vibracao.html": ('.motor > input[type="range"]', ".num"),
+    "06-navegacao.html": ('.campo-num > input[type="range"]', ".num"),
+    "calibrar-sensores.html": ('label.desl > input[type="range"]', '[data-campo$="-num"]'),
+}
 
 ENSAIO = r"""
-(function(){
-  const trilhos = Array.from(document.querySelectorAll('input[type="range"]')).filter(function(r){
-    const n = r.parentElement && r.parentElement.querySelector(':scope > .num');
-    return n && /^\d+$/.test(n.textContent.trim());
+(function(BARRA, NUMERO){
+  function numero_de(r){
+    for(let c = r.parentElement; c && c !== document.body; c = c.parentElement){
+      const n = c.querySelector(NUMERO);
+      if(n) return n;
+    }
+    return null;
+  }
+  const trilhos = Array.from(document.querySelectorAll(BARRA)).filter(function(r){
+    const n = numero_de(r);
+    return r.offsetWidth > 0 && n && /^\d+%?$/.test(n.textContent.trim());
   });
   if(!trilhos.length) return JSON.stringify({sem_barra: true});
   const r = trilhos[0];
-  const num = r.parentElement.querySelector(':scope > .num');
+  const num = numero_de(r);
   const velho = num.textContent.trim();
+  const unidade = velho.endsWith('%') ? '%' : '';
   const antes = r.value;
   r.stepUp();
   if(r.value === antes) r.stepDown();
@@ -48,14 +67,14 @@ ENSAIO = r"""
   const tiqueSobODedo = num.textContent.trim();
   r.blur();
   tique();
-  return JSON.stringify({velho: velho, novo: novo, barras: trilhos.length,
+  return JSON.stringify({velho: velho, novo: novo + unidade, barras: trilhos.length,
                          no_arrasto: noArrasto, tique_sob_o_dedo: tiqueSobODedo,
                          tique_depois_de_soltar: num.textContent.trim()});
-})()
+})(__BARRA__, __NUMERO__)
 """
 
 
-def _no_webkit(aba: str) -> dict:
+def _no_webkit(aba: str, barra: str, numero: str) -> dict:
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
@@ -87,7 +106,9 @@ def _no_webkit(aba: str) -> dict:
             saiu.append(f"ERRO no bootstrap: {e}")
             Gtk.main_quit()
             return
-        v.evaluate_javascript(ENSAIO, -1, None, None, None, mediu)
+        ensaio = ENSAIO.replace("__BARRA__", json.dumps(barra))
+        ensaio = ensaio.replace("__NUMERO__", json.dumps(numero))
+        v.evaluate_javascript(ensaio, -1, None, None, None, mediu)
 
     def carregou(v, evento):
         if evento == WebKit2.LoadEvent.FINISHED:
@@ -105,9 +126,9 @@ def _no_webkit(aba: str) -> dict:
     return json.loads(saiu[0])
 
 
-@pytest.mark.parametrize("aba", PAGINAS)
+@pytest.mark.parametrize("aba", sorted(PAGINAS))
 def test_o_numero_acompanha_a_barra_no_arrasto_e_o_tique_o_corrige_so_depois(aba: str) -> None:
-    lido = _no_webkit(aba)
+    lido = _no_webkit(aba, *PAGINAS[aba])
     assert not lido.get("sem_barra"), f"{aba}: nenhuma barra com número ao lado"
     assert lido["no_arrasto"] == lido["novo"], (
         f"{aba}: a barra foi para {lido['novo']} e o número ficou em {lido['no_arrasto']}")
