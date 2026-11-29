@@ -1523,6 +1523,12 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "o `interface/aba08.py` (a chamada `_pacote08.html_do_acionador`) escreve com a função a "
         "janela do acionador no mockup, e o produto a mostra pela página publicada."
     ),
+    "interface/pacotes/a08_conexoes.py::html_do_teste": (
+        "29/11/2026 — é do gerador do desenho, como o `html_do_acionador`: o `interface/aba08.py` "
+        "(a chamada `_pacote08.html_do_teste`) escreve com a função a janela «Testar o controle» "
+        "no mockup, e o produto a mostra pela página publicada; o miolo vivo é o "
+        "`campos_do_teste`."
+    ),
     "app/actions/jogar/painel.py::modo_lembrado": (
         "30/10/2026 — é o instrumento do piloto da aba Controles e da régua do opt-out, não "
         "promessa ao produto: o único leitor no produto era o aviso do opt-out antigo da Jogar, "
