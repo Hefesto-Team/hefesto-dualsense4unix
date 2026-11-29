@@ -174,6 +174,35 @@ def decidir_a_politica(decisao: Any, tipo: Any, pasta: pathlib.Path) -> bool:
 
 RECARGAS_SEGUIDAS = 3
 
+TETO_DO_RELATO = 500
+
+
+class ListaComTeto(list):  # type: ignore[type-arg]
+    """Lista de relato que guarda só as últimas `teto` entradas e conta todas em `total`.
+
+    `teto=None` guarda tudo: é o modo de prova, que lê cada entrada no fim. `maior` é o maior
+    número já guardado, para quem relata um pico sem guardar a série inteira.
+    """
+
+    def __init__(self, teto: int | None = TETO_DO_RELATO, itens: Any = ()) -> None:
+        super().__init__(itens)
+        self.teto = teto
+        self.total = len(self)
+        self.maior: Any = max((i for i in self if isinstance(i, int)), default=None)
+
+    def append(self, item: Any) -> None:
+        super().append(item)
+        self.total += 1
+        if isinstance(item, int) and (self.maior is None or item > self.maior):
+            self.maior = item
+        if self.teto is not None and len(self) > self.teto:
+            del self[0]
+
+    def clear(self) -> None:
+        super().clear()
+        self.total = 0
+        self.maior = None
+
 SEGUNDOS_PARA_ESQUECER_O_CRASH = 60.0
 
 CANAL_PADRAO = "hefesto"
@@ -687,7 +716,7 @@ class PonteDaTela:
         self._so_na_pasta = padrao_da_pasta(pasta) if pasta is not None else None
         self._ao_receber = ao_receber
         self._ao_recusar = ao_recusar
-        self.recusas: list[tuple[str, str]] = []
+        self.recusas: ListaComTeto = ListaComTeto()
         self.chamadas = 0
 
         ucm = WebKit2.UserContentManager()
