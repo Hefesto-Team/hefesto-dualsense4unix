@@ -1112,20 +1112,17 @@ def arma_do_estilo(estilo: str | None, lado: str) -> tuple[str, dict[str, int]] 
     Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado do
     acionamento do estilo leva os ``ajustes_do_gatilho`` da receita e o outro, os de partida.
     """
-    from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE, chave_do_catalogo
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
+        POR_CHAVE,
+        chave_do_catalogo,
+        numeros_do_lado,
+    )
 
     dele = POR_CHAVE.get(str(chave_do_catalogo(estilo))) if estilo else None
     lado_do_estilo = getattr(dele, "l2" if lado == LADO_ESQUERDO else "r2", None)
     if dele is None or lado_do_estilo is None:
         return None
-    invisivel = dele.receita_invisivel
-    numeros: dict[str, int] = (
-        dict(invisivel.ajustes_do_gatilho)
-        if invisivel is not None and lado_do_estilo.modo == dele.gatilho else {})
-    imersao = POR_CHAVE_DE_IMERSAO.get(lado_do_estilo.imersao or "")
-    if imersao is not None:
-        numeros = ajustes_da_imersao(imersao, lado_do_estilo.modo, dele.chave) or numeros
-    return lado_do_estilo.modo, numeros
+    return lado_do_estilo.modo, numeros_do_lado(dele, lado_do_estilo)
 
 
 def bloco_do_gatilho(modo: str, receita: Receita, arma: bytes | None = None) -> bytes:

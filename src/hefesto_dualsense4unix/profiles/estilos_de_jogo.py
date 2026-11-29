@@ -323,6 +323,26 @@ def chave_do_catalogo(chave: object) -> object:
     return SAIU_DO_CATALOGO.get(chave, chave) if isinstance(chave, str) else chave
 
 
+def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
+    """Os números do acionamento de UM lado do estilo: o único dono da regra.
+
+    Com imersão no ``Lado``, os da imersão (com a variante do estilo); sem imersão, o lado do
+    acionamento do estilo (o R2) leva os ``ajustes_do_gatilho`` da receita e o outro, os de
+    partida (``{}``). Quem grava o perfil (aba Perfis) e quem escreve o ritmo do tiro no gatilho
+    (o tato vivo) perguntam aqui; nenhum número fica copiado em outro lugar.
+    """
+    from hefesto_dualsense4unix.profiles.efeitos_de_imersao import POR_CHAVE as IMERSOES
+    from hefesto_dualsense4unix.profiles.efeitos_de_imersao import ajustes_da_imersao
+
+    invisivel = estilo.receita_invisivel
+    numeros: dict[str, int] = (
+        dict(invisivel.ajustes_do_gatilho)
+        if invisivel is not None and lado.modo == estilo.gatilho else {})
+    if lado.imersao:
+        numeros = ajustes_da_imersao(IMERSOES[lado.imersao], lado.modo, estilo.chave) or numeros
+    return numeros
+
+
 SEM_COR = frozenset({"personalizado", "nativo"})
 
 PEDIVEIS = frozenset(e.chave for e in ESTILOS if e.so_quando_pedido)

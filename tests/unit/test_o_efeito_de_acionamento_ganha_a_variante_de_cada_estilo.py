@@ -56,10 +56,7 @@ def _receita(estilo: str) -> tv.Receita:
 def _do_perfil(estilo: str, lado: str) -> bytes:
     """O bloco que o perfil do estilo põe no lado, pelo caminho da aba Perfis."""
     dele = POR_CHAVE[estilo]
-    invisivel = dele.receita_invisivel
-    ajustes = dict(invisivel.ajustes_do_gatilho) if invisivel else {}
-    config = a10_perfis._gatilho_do_lado(
-        specs, dele, dele.r2 if lado == DIREITO else dele.l2, ajustes)
+    config = a10_perfis._gatilho_do_lado(specs, dele, dele.r2 if lado == DIREITO else dele.l2)
     efeito = build_from_name(config.mode, list(config.params))
     f = efeito.forces
     return bytes([efeito.mode, f[0], f[1], f[2], f[3], f[4], f[5], 0, 0, f[6], 0])
