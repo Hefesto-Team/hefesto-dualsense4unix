@@ -42,7 +42,7 @@ _LINHA = {
     "sinal": "rumble_ff",
     "sinal_espera": "PRESENTE",
     "sinal_escopo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
-    "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:234",
+    "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:233",
     "html_faz": "—", "porque": "—",
 }
 
