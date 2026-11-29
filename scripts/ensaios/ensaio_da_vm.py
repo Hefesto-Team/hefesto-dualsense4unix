@@ -131,6 +131,24 @@ def sink_da_haptica(listagem: str) -> str | None:
     return None
 
 
+def o_plastico_nao_subiu(veredito: dict[str, str], transporte: str) -> str | None:
+    """``None`` quando a saída do plástico diz «subiu»; senão o que faltou, como a saída diz.
+
+    No rádio, o kernel registrou o DualSense de mentira; no cabo, o gadget abriu e os três
+    feature reports foram entregues. O arquivo que existe sem isso nunca vale «subiu».
+    """
+    if transporte == "radio":
+        if veredito.get("registrou") == "sim":
+            return None
+        return veredito.get("motivo") or f"registrou={veredito.get('registrou', '')}"
+    if veredito.get("abriu_hidg") != "sim":
+        return veredito.get("motivo") or "o gadget não abriu"
+    recusados = [k for k, v in veredito.items() if k.startswith("feature_0x") and v != "entregue"]
+    if recusados or not any(k.startswith("feature_0x") for k in veredito):
+        return "feature reports não entregues: " + (", ".join(recusados) or "nenhum")
+    return None
+
+
 def o_report_0x02(linhas: str) -> str:
     """O último payload gravado pelo plástico que é o report 0x02; vazio se nenhum chegou."""
     achados = [x.strip() for x in linhas.splitlines() if x.strip().startswith("02")]
@@ -199,10 +217,15 @@ class EnsaioDaVm:
         else:
             argv = [
                 *SUDO, sys.executable, str(PLASTICO), "cabo-features", "--saida", str(saida),
-                "--mac", mac, "--hidg", f"/dev/hidg{numero - 1}",
+                "--mac", mac, "--hidg", f"/dev/hidg{numero - 1}", "--fica",
+                "--gravar-output", str(pasta / "output.hex"),
             ]
         self._lancados.append(self.lancar(argv, pasta / f"plastico-{numero}.log"))
-        self._esperar(saida.is_file, f"plástico {numero} ({caso.transporte})")
+        peca = f"plástico {numero} ({caso.transporte})"
+        self._esperar(saida.is_file, peca)
+        faltou = o_plastico_nao_subiu(ler_a_medida(saida), caso.transporte)
+        if faltou is not None:
+            raise RuntimeError(f"a peça «{peca}» não subiu neste runner: {faltou}")
 
     def montar(self, caso: Caso) -> dict[str, str]:
         """Veste as três provas da perna e devolve o ambiente que a sonda herda.
@@ -226,7 +249,8 @@ class EnsaioDaVm:
             self._plastico(caso, pasta, numero)
         self._lancados.append(
             self.lancar((BINARIO, "daemon", "start", "--foreground"), pasta / "daemon.log"))
-        self._esperar(lambda: self.rodar((BINARIO, "status")) == 0, "o produto instalado")
+        self._esperar(
+            lambda: self.rodar((BINARIO, "gamepad", "status")) == 0, "o produto instalado")
         if self.rodar((BINARIO, "gamepad", "on", "--flavor", caso.mascara)) != 0:
             raise RuntimeError(f"a peça «vpad na máscara {caso.mascara}» não subiu neste runner")
         sink = ""
