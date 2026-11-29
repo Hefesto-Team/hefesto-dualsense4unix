@@ -832,6 +832,7 @@ CSS_FOLHA = """  [data-controle][data-conectado="nao"]:not(.vazia) button,
     border-color:var(--border-sutil);color:var(--fg);opacity:.45;cursor:not-allowed}
   .btn.apagado:hover,.seg button.apagado:hover{
     border-color:var(--border-sutil);color:var(--fg)}
+  .lampada.apagado,.soltar.apagado{opacity:.45}
 
   .ressalva{font-size:11.5px;line-height:1.5;color:var(--fg);margin-top:5px}
   .ressalva:empty{display:none}
