@@ -5,18 +5,18 @@
       "data": "2026-11-29",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19076176,
+      "piso": 19059867,
       "por_item": {
-        "assets": 724762,
-        "docs": 3576349,
+        "assets": 724903,
+        "docs": 3578112,
         "mockup": 1064118,
-        "outros": 150240,
-        "raiz": 133959,
-        "scripts": 1269835,
-        "src": 4028288,
-        "tests": 8128622
+        "outros": 103367,
+        "raiz": 134026,
+        "scripts": 1271790,
+        "src": 4031329,
+        "tests": 8152220
       },
-      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou na costura de faixa-2911 (+188.311); o piso sobe ao número da integração para os conjuntos que restam, e a leva seguinte abre com piso novo",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -32,7 +32,7 @@
         }
       ],
       "unidade": "tokens",
-      "universo": 4247
+      "universo": 4257
     }
   },
   "orcamento": {
