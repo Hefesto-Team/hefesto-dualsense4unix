@@ -2,9 +2,9 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "linhas-frageis": {
-      "data": "2026-11-22",
+      "data": "2026-11-29",
       "o_que_conta": "linhas do censo de contratos de fora com porta interna, pergunta por versão ou forma por comando",
-      "piso": 41,
+      "piso": 42,
       "por_item": {
         "bluez": 11,
         "kernel": 1,
@@ -12,9 +12,9 @@
         "proton": 2,
         "sdl": 1,
         "sistema": 2,
-        "steam": 20
+        "steam": 21
       },
-      "razao": "22/11/2026: o leitor do shortcuts.vdf da Steam (jogo de fora adicionado à Steam) é um contrato de fora novo, a linha cfg:shortcuts.vdf do censo; o piso sobe de 40 para 41 (D-2211-JOGO-DE-FORA-SO-VAI-AO-PROTON-SE-E-DO-WINDOWS)",
+      "razao": "o layout da Steam por jogo (controller_*.vdf) passa a ser lido para virar perfil, sem porta oficial da Steam; sprint O-LAYOUT-DE-OUTRO-PROGRAMA-VIRA-PERFIL-01, conjunto bromo-2911",
       "subidas": [
         {
           "data": "2026-10-07",
@@ -45,10 +45,16 @@
           "de": 40,
           "para": 41,
           "razao": "22/11/2026: o leitor do shortcuts.vdf da Steam (jogo de fora adicionado à Steam) é um contrato de fora novo, a linha cfg:shortcuts.vdf do censo; o piso sobe de 40 para 41 (D-2211-JOGO-DE-FORA-SO-VAI-AO-PROTON-SE-E-DO-WINDOWS)"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 41,
+          "para": 42,
+          "razao": "o layout da Steam por jogo (controller_*.vdf) passa a ser lido para virar perfil, sem porta oficial da Steam; sprint O-LAYOUT-DE-OUTRO-PROGRAMA-VIRA-PERFIL-01, conjunto bromo-2911"
         }
       ],
       "unidade": "linhas",
-      "universo": 368
+      "universo": 382
     }
   }
 }
