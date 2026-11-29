@@ -16,7 +16,9 @@ AS MORDIDAS (executadas, uma a uma, com o md5 conferido na volta):
 * a guarda que guarda qualquer resposta (``SEM_NO``) →
   ``test_o_grafo_do_ouvido_se_le_toda_volta_sem_retrato_vivo_e_sem_link_de_pe``;
 * a origem guardada que sobrevive ao ``_ligar`` e ao ``_calar`` →
-  ``test_a_origem_guardada_nao_passa_para_o_gravador_novo``.
+  ``test_a_origem_guardada_nao_passa_para_o_gravador_novo``;
+* a origem guardada que vale com o PCM parado →
+  ``test_o_pcm_que_para_rele_o_grafo_na_volta_seguinte``.
 """
 from __future__ import annotations
 
@@ -271,3 +273,33 @@ def test_a_origem_guardada_nao_passa_para_o_gravador_novo() -> None:
     mesa.volta()
     assert mesa.leituras == 2, "o gravador novo foi conferido pela origem do de antes"
     assert mesa.ouvido.contadores["alvo_errado"] == 0
+
+
+def test_o_pcm_que_para_rele_o_grafo_na_volta_seguinte() -> None:
+    """D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL: a origem guardada só vale com o PCM chegando.
+    A queda de link sem aviso do servidor cala o PCM, e a volta seguinte relê o grafo e religa
+    por ``link_caido``, sem esperar o prazo de segurança nem passar pelo destino."""
+    refeitos: list[object] = []
+    motivos: list[str] = []
+    mesa = _OuvidoDeMentira(OrigemDoGravador(171, 719, "village.exe"), marca=7)
+    perder = mesa.ouvido._perder
+
+    def refazer(fluxo: object) -> bool:
+        refeitos.append(fluxo)
+        return True
+
+    def perder_anotando(motivo: str) -> None:
+        motivos.append(motivo)
+        perder(motivo)
+
+    mesa.ouvido._refazer_o_destino = refazer
+    mesa.ouvido._perder = perder_anotando  # type: ignore[method-assign]
+    mesa.volta()
+    mesa.volta()
+    assert mesa.leituras == 1
+    mesa.resposta = tj.SEM_LINK
+    mesa.agora += tj.PROCURA_S
+    mesa.ouvido.uma_volta()
+    assert mesa.leituras == 2, "o PCM parou e a origem guardada respondeu pelo grafo"
+    assert mesa.ouvido.contadores["religadas"] == 1, "a queda de link sem aviso não religou"
+    assert motivos == [tj.MOTIVO_LINK_CAIDO] and not refeitos
