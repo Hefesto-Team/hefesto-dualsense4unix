@@ -32,7 +32,6 @@ from hefesto_dualsense4unix.daemon.caderno_do_tique import (
     avisar_quem_espera,
     no_caderno,
 )
-from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
 from hefesto_dualsense4unix.daemon.lifecycle import (
     MODO_DUALSENSE,
     MODO_NATIVO,
@@ -4551,10 +4550,9 @@ class Passo:
         return fora
 
     def _sob_o_teto(self, uniq: str, amostras: Any, forca: float) -> Any:
-        """O corpo de ``uniq`` sob o teto do ganho dele, na ``forca`` da cena: o susto sai a 70%
-        do pico de hoje e solta devagar."""
+        """O corpo de ``uniq`` sob o teto dele, na ``forca`` da cena: o susto sai a 70% do pico do
+        topo da barra e solta devagar; o ganho do Sensor háptico vem depois, na via do controle."""
         teto = self._tetos_do_corpo.setdefault(uniq, formas_de_haptica.TetoDoCorpo())
-        teto.teto = formas_de_haptica.teto_do_susto(GANHO.fator(uniq))
         meu = teto.passar(amostras)
         return meu if forca == 1.0 else array("f", [x * forca for x in meu])
 
