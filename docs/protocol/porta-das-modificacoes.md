@@ -1165,7 +1165,11 @@ dizem «Saiu a «Y».» pelo nome que a substituída tinha no registro (sem ele,
 
 A extensão cujo `id` está no `substitui` de uma instalada não se instala nem se atualiza por cima: a instalação recusa,
 antes de gravar qualquer coisa, com a frase ««X» está substituída por «Y», que já está instalada.», e a instalada fica
-inteira. Vale para toda extensão; removida a substituta, a antiga volta a instalar.
+inteira. Vale para toda extensão; removida a substituta, a antiga volta a instalar. Quando os dois nomes são o mesmo,
+a frase nomeia cada uma pelo `id`. A exceção é a volta de versão: a antiga instalada do MESMO endereço da substituta
+(a mesma pasta, ou o mesmo git) toma o lugar da substituta; esta sai pelo caminho do `substitui` (para, passa as
+escolhas e o `meu.css`, é removida), e os arquivos que a substituta declara em `leva_dados` voltam à pasta de dados da antiga, o
+mesmo caminho da ida ao contrário.
 
 ## Os erros
 
