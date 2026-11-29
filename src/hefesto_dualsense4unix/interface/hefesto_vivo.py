@@ -142,6 +142,11 @@ BOOTSTRAP = r"""
     const r = caixa ? caixa.querySelector(BARRA_DA_CAIXA) : null;
     return r && numero_da_barra(r) === el ? r : null;
   }
+  function cheio_da_barra(r){
+    const pai = r.parentElement;
+    return pai && pai.classList.contains('trilho')
+      ? pai.querySelector(':scope > .cheio[data-hef-alvo="largura"]') : null;
+  }
   function numero_no_polegar(antes, valor){
     const m = /^(-?\d+(?:[.,]\d+)?)(\s*%)?$/.exec(String(antes).trim());
     if(!m) return null;
@@ -159,6 +164,9 @@ BOOTSTRAP = r"""
     const alvo = el.dataset.hefAlvo || 'texto';
     if(el.dataset.hefVisto !== '1'){ el.dataset.hefVisto = '1'; }
     if(alvo === 'largura'){
+      const r = el.classList.contains('cheio') && el.parentElement
+        ? el.parentElement.querySelector(':scope > input[type="range"]') : null;
+      if(r && r.offsetWidth > 0 && sob_o_dedo(r)) return 0;
       const antes = el.style.width;
       el.style.width = t + '%';
       return el.style.width === antes ? 0 : 1;
@@ -531,9 +539,14 @@ BOOTSTRAP = r"""
     }, true);
     document.addEventListener('input', function(ev){
       const r = ev.target;
-      const num = (r && r.tagName === 'INPUT' && r.type === 'range') ? numero_da_barra(r) : null;
-      const dito = num ? numero_no_polegar(num.textContent, r.value) : null;
-      if(dito !== null && num.textContent !== dito) num.textContent = dito;
+      if(r && r.tagName === 'INPUT' && r.type === 'range'){
+        const num = numero_da_barra(r);
+        const dito = num ? numero_no_polegar(num.textContent, r.value) : null;
+        if(dito !== null && num.textContent !== dito) num.textContent = dito;
+        const cheio = cheio_da_barra(r);
+        const de = Number(r.min || 0), ate = Number(r.max || 100);
+        if(cheio && ate > de) cheio.style.width = ((Number(r.value) - de) / (ate - de) * 100) + '%';
+      }
       manda_do_vivo(ev);
     }, true);
     window.addEventListener('pagehide', function(){ window.__hefSaindo = true; });
