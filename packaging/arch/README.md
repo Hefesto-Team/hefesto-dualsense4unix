@@ -5,14 +5,20 @@ PKGBUILD oficial para usuários Arch / Manjaro / EndeavourOS / SteamOS
 
 ## Build local
 
+Use o PKGBUILD que a release publica: o artefato `pacotes-<versão>` da corrida da
+release, pasta `arch/`, traz o `PKGBUILD` com a soma do tarball da tag.
+
 ```bash
-cd packaging/arch
+cd <pasta arch/ do artefato>
 makepkg -si
 ```
 
+O `PKGBUILD` deste diretório é o modelo do repositório (`sha256sums=('SKIP')`) e recusa
+rodar: o `prepare()` para a construção com a mensagem de que o da release é o que vale.
+
 Vai:
 
-1. Baixar o tarball do release v3.4.0 do GitHub.
+1. Baixar o tarball da versão do GitHub.
 2. Verificar deps (`python-gobject`, `gtk3`, `libayatana-appindicator`, etc).
 3. Compilar catalogos i18n (`scripts/i18n_compile.sh`).
 4. Buildar wheel via `python -m build`.
@@ -27,7 +33,7 @@ similar dependendo do helper AUR).
 
 ## Submissao ao AUR
 
-Quando o projeto sair de Alpha (v4.0+), considerar submeter ao AUR
+Quando o projeto sair de Alpha, considerar submeter ao AUR
 oficialmente.
 
 Passos:
@@ -45,7 +51,7 @@ Passos:
 3. Commit + push:
    ```bash
    git add PKGBUILD hefesto-dualsense4unix.install .SRCINFO
-   git commit -m "v3.4.0 — initial release"
+   git commit -m "versão nova — primeira publicação"
    git push origin master
    ```
 
@@ -57,15 +63,15 @@ A cada release nova:
 2. `makepkg --printsrcinfo > .SRCINFO`.
 3. Commit + push.
 
-Optional: substituir `sha256sums=('SKIP')` por checksum real via
-`makepkg -g >> PKGBUILD` apos baixar o tarball.
+A soma do tarball entra no PKGBUILD da release, que o `scripts/release/pacotes.py`
+prepara; o do repositório fica com `SKIP` de propósito.
 
 ## Dependências do pacman
 
 | Pacman package | Para que serve |
 |---|---|
 | `python>=3.10` | Runtime Python |
-| `python-gobject` | Bindings PyGObject (GUI GTK3) |
+| `python-gobject` | Bindings PyGObject (a janela) |
 | `python-cairo` | Cairo bindings (renderizacao) |
 | `gtk3` | Toolkit GUI |
 | `libayatana-appindicator` | Tray icon (KDE / COSMIC compativel) |

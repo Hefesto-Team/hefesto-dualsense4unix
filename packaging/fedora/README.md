@@ -58,7 +58,7 @@ Passos:
 
 ## Submissao ao Fedora oficial
 
-Apos o projeto sair de Alpha (v4.0+), considerar package review oficial:
+Apos o projeto sair de Alpha, considerar package review oficial:
 
 1. Build local + test em mock (`mock -r fedora-40-x86_64 --rebuild
    hefesto-dualsense4unix-3.4.0-1.src.rpm`).

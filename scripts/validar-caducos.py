@@ -11,9 +11,12 @@ RAIZ = Path(__file__).resolve().parent.parent
 CADUCOS_RELATIVO = "docs/data/caducos.csv"
 CADUCOS_CAMINHO = RAIZ / CADUCOS_RELATIVO
 
-RAIZES_VIVAS = ("README.md", "docs/usage", "docs/protocol", "src", "po")
+RAIZES_VIVAS = (
+    "README.md", "docs/usage", "docs/protocol", "src", "po", "packaging", "assets/appimage",
+)
 
-EXTENSOES = {".md", ".py", ".html", ".rst", ".txt", ".glade", ".po"}
+EXTENSOES = {".md", ".py", ".html", ".rst", ".txt", ".glade", ".po", ".spec", ".sh"}
+NOMES_SEM_SUFIXO = {"control", "PKGBUILD"}
 
 
 @dataclass(frozen=True)
@@ -67,7 +70,7 @@ def _arquivos_vivos(raiz: Path) -> list[Path]:
                     continue
                 if "__pycache__" in arquivo.parts:
                     continue
-                if arquivo.suffix.lower() not in EXTENSOES:
+                if arquivo.suffix.lower() not in EXTENSOES and arquivo.name not in NOMES_SEM_SUFIXO:
                     continue
                 achados.append(arquivo)
     return achados
