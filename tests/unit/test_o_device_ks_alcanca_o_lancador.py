@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import ast
 import pathlib
 
 import pytest
 
 from hefesto_dualsense4unix.daemon import launch_env
+
+LAUNCH_ENV = pathlib.Path("src/hefesto_dualsense4unix/daemon/launch_env.py")
 
 
 @pytest.fixture
@@ -88,15 +91,53 @@ def test_sem_lancador_nao_ha_o_que_fazer(monkeypatch):
         "escritos": 0, "ocupados": 0, "prefixos": 0}
 
 
+def _funcoes_do_launch_env() -> dict[str, ast.FunctionDef]:
+    """As funções de `launch_env.py`, pela árvore: a régua não depende de onde o `try` mora."""
+    fonte = LAUNCH_ENV.read_text(encoding="utf-8")
+    return {
+        no.name: no for no in ast.walk(ast.parse(fonte))
+        if isinstance(no, ast.FunctionDef)
+    }
+
+
+def _chama(no: ast.AST, nome: str) -> bool:
+    return any(
+        isinstance(c, ast.Call)
+        and getattr(c.func, "id", getattr(c.func, "attr", None)) == nome
+        for c in ast.walk(no)
+    )
+
+
 def test_a_carona_vai_dentro_do_try_da_materializacao():
-    """Uma escrita que levanta não pode derrubar o start da emulação."""
-    fonte = pathlib.Path(
-        "src/hefesto_dualsense4unix/daemon/launch_env.py"
-    ).read_text(encoding="utf-8")
-    corpo = fonte[fonte.index("def materialize_launch_env("):]
-    corpo = corpo[: corpo.index("\n    except Exception:")]
-    assert "_device_ks_nos_lancadores()" in corpo, (
-        "a carona do device KS saiu do `try` da materialização")
+    """Uma escrita que levanta não pode derrubar o start da emulação.
+
+    A carona é chamada só pela parte de fora da materialização, e a parte de fora só
+    roda dentro do `try ... except Exception` de `_escrever_o_lancamento`. A régua lê a
+    árvore: o `try` pode mudar de função, a carona não pode sair de debaixo dele.
+
+    MORDIDA: chame `_device_ks_nos_lancadores()` de `materialize_launch_env`, fora de
+    `_a_parte_de_fora`, ou tire o `try` de `_escrever_o_lancamento`.
+    """
+    funcoes = _funcoes_do_launch_env()
+    chamadores = [
+        nome for nome, no in funcoes.items()
+        if nome != "_device_ks_nos_lancadores"
+        and _chama(no, "_device_ks_nos_lancadores")
+    ]
+    assert chamadores == ["_a_parte_de_fora"], (
+        f"a carona do device KS é chamada de {chamadores}, e só a parte de fora "
+        "da materialização está sob o `try`")
+    sob_o_try = [
+        t for t in ast.walk(funcoes["_escrever_o_lancamento"])
+        if isinstance(t, ast.Try)
+        and any(_chama(corpo, "_a_parte_de_fora") for corpo in t.body)
+        and any(h.type is not None and "Exception" in ast.unparse(h.type)
+                for h in t.handlers)
+    ]
+    assert sob_o_try, "a carona do device KS saiu do `try` da materialização"
+    da_parte_de_fora = [nome for nome, no in funcoes.items() if _chama(no, "_a_parte_de_fora")]
+    assert da_parte_de_fora == ["_escrever_o_lancamento"], (
+        f"{da_parte_de_fora} chamam a parte de fora sem o `try` de `_escrever_o_lancamento`")
 
 
 def test_o_numero_vai_ao_log(monkeypatch):

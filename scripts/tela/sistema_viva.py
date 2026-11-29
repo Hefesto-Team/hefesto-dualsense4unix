@@ -99,52 +99,17 @@ def _unidade() -> str:
 
 
 def _status_do_daemon() -> str | None:
-    """A matriz de três fontes, com as DUAS que este processo pode consultar.
+    """O estado do serviço, perguntado ao dono único: `daemon_actions.daemon_status`.
 
-    O `daemon_status` do produto cruza o `is-active` da unit com quem segura a
-    vez do daemon, e lê `activating`, `deactivating` e `reloading`. Desde
-    29/11/2026 ele é função do módulo `daemon_actions` e se importa sem janela;
-    esta cópia é anterior a isso. **Este é um segundo leitor da mesma regra, e
-    está declarado como tal:** não lê as transições da unit nem quem segura a
-    vez (lê o arquivo de pid), e até chamar o `daemon_status` a regra tem dois
-    donos.
+    Ele cruza o `is-active` da unit com quem segura a vez do daemon e lê `activating`,
+    `deactivating` e `reloading`. `None` é «nem deu para perguntar».
     """
-    ativo = _systemctl("is-active", _unidade())
-    if ativo is None:
-        return None
-    vivo = _processo_vivo()
-    if ativo == "active" and vivo:
-        return "online_systemd"
-    if ativo != "active" and vivo:
-        return "online_avulso"
-    if ativo == "active" and not vivo:
-        return "iniciando"
-    return "offline"
-
-
-def _processo_vivo() -> bool:
-    """O daemon está de pé fora do systemd? Pelo arquivo de pid, como o produto."""
     try:
-        from hefesto_dualsense4unix.utils.single_instance import is_alive
+        from hefesto_dualsense4unix.app.actions import daemon_actions
+
+        return str(daemon_actions.daemon_status())
     except Exception:
-        return False
-    for caminho in _lugares_do_pid():
-        try:
-            pid = int(pathlib.Path(caminho).read_text().strip())
-        except (OSError, ValueError):
-            continue
-        try:
-            return bool(is_alive(pid))
-        except Exception:
-            return False
-    return False
-
-
-def _lugares_do_pid() -> list[str]:
-    import os
-
-    base = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    return [f"{base}/hefesto-dualsense4unix/hefesto-dualsense4unix.pid"]
+        return None
 
 
 def _exame() -> list[tuple[str, str]] | None:
@@ -534,7 +499,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"tique: {len(custos)} voltas · mediana {meio:.2f} ms "
               f"· {meio / TIQUE_MS * 100:.1f}% do orçamento de {TIQUE_MS} ms")
     print(f"gestos ouvidos: {len(janela.gestos)}")
-    print(f"recusas da ponte: {len(janela.ponte.recusas)}")
+    print(f"recusas da ponte: {janela.ponte.recusas.total}")
 
     if not custos and not args.sem_ponte:
         print("ERRO: o ensaio não deu uma volta — nada foi medido.", file=sys.stderr)
