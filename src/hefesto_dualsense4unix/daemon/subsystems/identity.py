@@ -11,6 +11,7 @@ A razão de cada regra: ``docs/research/o-porque-dos-modulos.md``, seção «ide
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import os
 import re
@@ -182,6 +183,46 @@ def _session_anchor() -> str | None:
     return f"machine:{machine_id}" if machine_id else None
 
 
+def motivo_da_falha_de_gravacao(erro: BaseException) -> str:
+    """O motivo de uma gravação que falhou, sem endereço de pasta nem de arquivo."""
+    tipo = type(erro).__name__
+    if isinstance(erro, OSError) and erro.errno:
+        nome = errno.errorcode.get(erro.errno, str(erro.errno))
+        return f"{tipo} {nome} ({os.strerror(erro.errno)})"
+    return tipo
+
+
+class RelatorDaGravacao:
+    """A falha de gravar o cartório sai uma vez em ``warning``; a volta sai em ``info``.
+
+    Falhas de mesmo motivo se calam até uma gravação dar certo. ``nao_gravado`` diz se a última
+    tentativa falhou: o dono do cartório mantém o ``_dirty`` aceso enquanto for verdade.
+    """
+
+    def __init__(self, evento: str) -> None:
+        self._evento = evento
+        self._motivo: str | None = None
+        self._trava = threading.Lock()
+
+    @property
+    def nao_gravado(self) -> bool:
+        return self._motivo is not None
+
+    def falhou(self, erro: BaseException) -> None:
+        motivo = motivo_da_falha_de_gravacao(erro)
+        with self._trava:
+            igual = self._motivo == motivo
+            self._motivo = motivo
+        if not igual:
+            logger.warning(f"{self._evento}_falhou", motivo=motivo)
+
+    def gravou(self) -> None:
+        with self._trava:
+            antes, self._motivo = self._motivo, None
+        if antes is not None:
+            logger.info(f"{self._evento}_voltou", motivo_de_antes=antes)
+
+
 class ControllerIdentityRegistry:
     """MAC normalizado → lugar na FILA; a exibição é 1..N entre os presentes."""
 
@@ -202,6 +243,7 @@ class ControllerIdentityRegistry:
         self._entradas = 0
         self._entradas_no_ultimo_tique = 0
         self._dirty = False
+        self._cartorio = RelatorDaGravacao("identity_save")
         self._loaded = False
         self._vpad_logged: set[str] = set()
         self._cracha_provider: Callable[[str], str | None] | None = None
@@ -1067,7 +1109,7 @@ class ControllerIdentityRegistry:
                     self._marcar_chegada_locked(key)
             if self._dirty:
                 self._save_locked(sem_parar_o_laco=True)
-                self._dirty = False
+                self._dirty = self._cartorio.nao_gravado
         if chegou_gente_nova:
             self._soltar_os_lugares_dos_externos()
         for key, uniq in a_perguntar:
@@ -1259,7 +1301,7 @@ class ControllerIdentityRegistry:
             if changed:
                 self._dirty = True
                 self._save_locked()
-                self._dirty = False
+                self._dirty = self._cartorio.nao_gravado
 
 
     def alinhar_gravado_com_a_tela(self) -> bool:
@@ -1304,7 +1346,7 @@ class ControllerIdentityRegistry:
             if self._ordem == antes:
                 return False
             self._save_locked()
-            self._dirty = False
+            self._dirty = self._cartorio.nao_gravado
             return True
 
     def escolha_da_mao(self, ranks: dict[str, int]) -> None:
@@ -1387,7 +1429,7 @@ class ControllerIdentityRegistry:
             )
             self._dirty = True
             self._save_locked()
-            self._dirty = False
+            self._dirty = self._cartorio.nao_gravado
 
 
     def load(self) -> None:
@@ -1473,16 +1515,21 @@ class ControllerIdentityRegistry:
                 futuro = None
                 self._gravar_a_fila(ordem, geracao)
         except Exception as exc:
-            logger.debug("identity_save_falhou", err=str(exc))
+            self._cartorio.falhou(exc)
             return
         if futuro is not None:
             futuro.add_done_callback(self._dizer_a_falha_da_gravacao)
 
-    @staticmethod
-    def _dizer_a_falha_da_gravacao(futuro: Future[None]) -> None:
+    @property
+    def fila_nao_gravada(self) -> bool:
+        """``True`` enquanto a última gravação da fila falhou: o número vale só até reiniciar."""
+        return self._cartorio.nao_gravado
+
+    def _dizer_a_falha_da_gravacao(self, futuro: Future[None]) -> None:
         erro = futuro.exception()
         if erro is not None:
-            logger.debug("identity_save_falhou", err=str(erro))
+            self._cartorio.falhou(erro)
+            self._dirty = True
 
     def _gravar_a_fila(self, ordem: dict[str, int], geracao: int) -> None:
         """Grava ``ordem`` no ``controllers.json`` por :func:`escrever_inteiro`; a falha levanta.
@@ -1503,6 +1550,7 @@ class ControllerIdentityRegistry:
             payload[ORDER_FIELD] = merged_order_payload(existente, KIND_DUALSENSE, ordem)
             escrever_inteiro(path, json.dumps(payload, ensure_ascii=False))
             self._geracao_gravada = geracao
+            self._cartorio.gravou()
             logger.debug("identity_fila_salva", ordem=payload[ORDER_FIELD])
 
     def o_lugar_espera(self, uniq: str | None) -> bool:
