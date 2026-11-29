@@ -4965,7 +4965,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
             if gestos is not None and estados is not None:
                 seguro("da_volta", partial(volta.drenar, gestos, estados, agora))
             passo.tique_do_laco(agora)
-            seguro("de_fora", partial(motor.de_fora.andar, agora))
+            seguro("de_fora", partial(andar_a_fonte_de_fora, daemon, motor, agora))
             repouso = seguro("do_repouso", passo.ocioso) is True
     finally:
         tirar_o_aviso()
@@ -5005,6 +5005,38 @@ def start_tato_vivo(daemon: DaemonProtocol) -> None:
     logger.info("tato_vivo_iniciado")
 
 
+PREFIXO_DA_FONTE_DE_FORA = "fonte_de_fora."
+
+
+class SubidaDaFonteDeFora:
+    """Leva ao ``store`` o que as extensões pediram ao serviço (os contadores da
+    :class:`FonteDeFora`), pela diferença desde a última subida; o doctor lê dali. Só números:
+    nenhum aparelho, nenhum endereço."""
+
+    def __init__(self, fonte: FonteDeFora, subir: Callable[[str, int], object]) -> None:
+        self._fonte = fonte
+        self._subir = subir
+        self._ja: dict[str, int] = {}
+
+    def andar(self) -> None:
+        for nome, valor in tuple(self._fonte.contadores.items()):
+            falta = valor - self._ja.get(nome, 0)
+            if falta > 0:
+                self._ja[nome] = valor
+                self._subir(f"{PREFIXO_DA_FONTE_DE_FORA}{nome}", falta)
+
+
+def andar_a_fonte_de_fora(daemon: Any, motor: TatoVivo, agora: float) -> Any:
+    """Um passo da fonte de fora e a subida da sua conta ao ``store``."""
+    resultado = motor.de_fora.andar(agora)
+    subida = motor.__dict__.get("_subida_da_fonte_de_fora")
+    if subida is None:
+        subida = motor.__dict__["_subida_da_fonte_de_fora"] = SubidaDaFonteDeFora(
+            motor.de_fora, subida_ao_store(daemon))
+    subida.andar()
+    return resultado
+
+
 __all__ = [
     "CAMPOS_DA_RECEITA",
     "CAMPO_DA_RECEITA",
@@ -5021,6 +5053,7 @@ __all__ = [
     "MODO_DUALSENSE",
     "MODO_NATIVO",
     "MODO_XBOX",
+    "PREFIXO_DA_FONTE_DE_FORA",
     "SEM_RUMBLE_NO_DEDO_S",
     "SEM_RUMBLE_S",
     "Atuador",
@@ -5048,10 +5081,12 @@ __all__ = [
     "PlanoDoGatilho",
     "Receita",
     "SessaoDoMotor",
+    "SubidaDaFonteDeFora",
     "TatoVivo",
     "Teto",
     "Veredito",
     "VibracaoDoGatilho",
+    "andar_a_fonte_de_fora",
     "anotar_o_rumble",
     "bloco_do_dedo",
     "bloco_do_gatilho",

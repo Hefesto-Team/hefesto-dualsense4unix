@@ -161,6 +161,7 @@ def test_o_doctor_em_json_leva_o_bloco_dos_fios(monkeypatch: pytest.MonkeyPatch)
         "_print_bloco_proton_fixado",
         "_print_bloco_entrada",
         "_print_bloco_registro",
+        "_print_bloco_extensoes",
         "_print_bloco_install",
     ):
         monkeypatch.setattr(cmd_doctor, bloco, lambda: 0)

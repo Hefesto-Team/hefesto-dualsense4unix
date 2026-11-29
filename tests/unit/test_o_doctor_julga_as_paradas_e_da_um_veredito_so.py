@@ -163,6 +163,7 @@ def _o_doctor_com(
         "_print_bloco_receitas",
         "_print_bloco_entrada",
         "_print_bloco_registro",
+        "_print_bloco_extensoes",
         "_print_bloco_install",
     ):
         monkeypatch.setattr(cmd_doctor, bloco, lambda: 0)
