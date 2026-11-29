@@ -20,8 +20,6 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
-import subprocess
 import time
 import warnings
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -147,24 +145,23 @@ _GERENCIADORES: tuple[tuple[str, str, str], ...] = (
 
 
 @lru_cache(maxsize=8)
-def _dono_do_arquivo(caminho: str) -> str | None:
-    """Qual gerenciador de pacotes diz ser dono deste caminho, ou ``None``."""
+def _dono_pelo(comando: Callable[[Sequence[str]], str | None], caminho: str) -> str | None:
     for formato, binario, flag in _GERENCIADORES:
-        if shutil.which(binario) is None:
-            continue
-        try:
-            proc = subprocess.run(
-                [binario, flag, caminho],
-                capture_output=True,
-                text=True,
-                timeout=5,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        if proc.returncode == 0 and proc.stdout.strip():
+        saida = comando([binario, flag, caminho])
+        if saida and saida.strip():
             return formato
     return None
+
+
+def _dono_do_arquivo(caminho: str) -> str | None:
+    """Qual gerenciador de pacotes diz ser dono deste caminho, ou ``None``.
+
+    Roda o ``pacman``, o ``dpkg`` e o ``rpm`` pelo ``comando`` da ``curas_da_casa.MAQUINA``, o
+    dono único dos comandos que leem a máquina: o lar de mentira responde por ele.
+    """
+    from hefesto_dualsense4unix.integrations import curas_da_casa
+
+    return _dono_pelo(curas_da_casa.MAQUINA.comando, caminho)
 
 
 def formato_desta_instalacao(
