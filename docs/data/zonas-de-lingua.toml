@@ -289,6 +289,11 @@ zona = "CODIGO"
 razao = "receita de ambiente."
 
 [[regra]]
+caminho = "flake.lock"
+zona = "CODIGO"
+razao = "as revisões travadas das entradas do flake, escritas pelo `nix flake lock`."
+
+[[regra]]
 caminho = "*.yaml"
 zona = "CODIGO"
 razao = "configuração na raiz (pre-commit)."
