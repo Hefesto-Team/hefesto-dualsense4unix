@@ -664,14 +664,36 @@ _DECLARACAO_DO_ENSAIO = SimpleNamespace(controles={}, orcamento=SimpleNamespace(
 DICAS_DA_CENA = _dicas_da_cena()
 
 
+APOIO_NA_CENA = {"p2": 1}
+ENDERECO_DA_CENA = "aa:bb:cc:00:00:0{}"
+
+
+def _o_apoio_da_cena(c):
+    """O número do jogador que o controle `c` apoia na cena do desenho, ou `None`."""
+    return APOIO_NA_CENA.get(c["pref"]) if c.get("conectado", True) else None
+
+
+def _opcoes_do_apoio_da_cena(c):
+    """A lista «Apoia» do cartão `c`, pelo MESMO dono que o produto chama a cada tique."""
+    mesa = [{"uniq": ENDERECO_DA_CENA.format(m["jogador"]), "nome": m["nome"],
+             "jogador": m["jogador"]} for m in CONECTADOS]
+    declarado = SimpleNamespace(controles={
+        _pacote08._so_hex(ENDERECO_DA_CENA.format(int(k[1:]))): SimpleNamespace(
+            apoia=_pacote08._so_hex(ENDERECO_DA_CENA.format(v)))
+        for k, v in APOIO_NA_CENA.items()})
+    return _pacote08.opcoes_do_apoio(ENDERECO_DA_CENA.format(c["jogador"]), mesa, declarado)
+
+
 def _estado_do_ensaio(c):
     """Os quatro selos da cena, pelo MESMO dono que o produto chama a cada tique."""
     radio = e_radio(c)
     vivo = {"uniq": "", "transport": "bt" if radio else "usb",
             "battery_pct": DA_CONTROLES[c["pref"]]["bat"], "hz_movimento": 480,
             "hz_voz": 1 if radio else None, "speaker": {"volume": 100, "muted": False}}
-    return _pacote08.estado_do_controle(vivo, {"mascara": c["mascara"]}, {"native_mode": False},
-                                        _DECLARACAO_DO_ENSAIO, _MODO_DA_CENA)
+    principal = _o_apoio_da_cena(c)
+    return _pacote08.estado_do_controle(
+        vivo, {"mascara": c["mascara"]}, {"native_mode": False}, _DECLARACAO_DO_ENSAIO,
+        _MODO_DA_CENA, f"P{principal}" if principal is not None else "")
 
 
 def _modo_da_cena():
@@ -736,6 +758,10 @@ def linha_do_controle(c):
 
     dica_linha = (f"{SO_ESTE_DICA} A fita do topo passa a apontar para ele."
                   if conectado else "Nenhum controle neste lugar.")
+    apoia = _o_apoio_da_cena(c)
+    numero = _pacote08.NUMERO_DO_APOIO if apoia is not None else f"P{c['jogador']}"
+    dica_do_numero = (f' data-dica="{_pacote08.dica_do_numero_do_apoio(f"P{apoia}")}"'
+                      if apoia is not None else "")
     return f'''          <div class="gc-item gc-{c["pref"]}{marca}" data-controle="{c["pref"]}"{diz}>
             {barra}
             <div class="gc-cabeca">
@@ -743,7 +769,7 @@ def linha_do_controle(c):
                 {desenho_do_controle(c, luz)}
               </label>
               <div class="gc-quem">
-                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}">P{c["jogador"]}</label>
+                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}"{dica_do_numero} data-campo="numero-dica" data-hef-alvo="atributo" data-hef-atributo="data-dica"><span data-campo="numero" data-hef-alvo="html">{numero}</span></label>
                 <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
                        value="" placeholder="Nome de quem joga" maxlength="24" spellcheck="false"
                        aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
@@ -751,7 +777,7 @@ def linha_do_controle(c):
               </div>
             </div>
             <div class="gc-resumo">
-{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.LINHA_DO_TESTE_NO_CARTAO}
+{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.linha_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}{_pacote08.LINHA_DO_TESTE_NO_CARTAO}
             </div>
           </div>'''
 
