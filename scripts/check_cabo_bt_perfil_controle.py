@@ -292,6 +292,12 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                        "até o «Guardar»",
     "acionador-guardar": "declara o controle e as teclas do acionador no `maquina.json` — é "
                          "da máquina",
+    "testar-controle": "abre a janela do teste no controle do cartão e zera a medida — é da tela",
+    "teste-quem": "escolhe o controle medido na janela do teste — é da tela",
+    "teste-de-novo": "zera a medida da janela do teste — é da tela",
+    "teste-zona-morta": "grava `analogicos.zona_morta` na peça do controle medido — é do perfil e "
+                        "por controle; o ATO no aparelho é o do motor, o mesmo no cabo e no rádio",
+    "teste-copiar": "põe a ficha do teste na área de transferência, sem endereço — é da máquina",
     "acao-da-modificacao": "um botão que a extensão declarou (Procurar, Testar, a chave de um "
                            "aparelho) — é do serviço da extensão, não de um controle",
     "mover-o-livre-da-modificacao": "o controle livre da extensão, no compasso de 1/20 s — é do "
@@ -352,6 +358,7 @@ DO_APARELHO: dict[str, tuple[str, ...]] = {
     "intensidade": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "motor": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "testar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
+    "teste-motores": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "parar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "mira-sensibilidade": ("movimento.giroscopio",),
     "mira-tremor": ("movimento.giroscopio",),
@@ -393,6 +400,7 @@ NO_PERFIL: dict[str, tuple[str | None, str | None]] = {
     "intensidade": ("rumble", "rumble"),
     "motor": ("rumble", "rumble"),
     "testar": (None, "rumble"),
+    "teste-motores": (None, "rumble"),
     "parar": (None, "rumble"),
     "mira-sensibilidade": ("movimento", "movimento"),
     "mira-tremor": ("movimento", "movimento"),
