@@ -2751,7 +2751,7 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
             extra = (" A extensão pede permissão nova: ligue-a de novo para aceitar."
                      if feito.permissoes_novas else "")
             return (f"{nome} atualizada para a versão {feito.entrada.versao}."
-                    f"{_saiu(feito.substituidas, nomes)}{extra}")
+                    f"{_saiu(feito.substituidas, nomes, feito.entrada.nome)}{extra}")
         if acao != "remover":
             raise RuntimeError("Essa ação do menu não existe. Nada foi alterado.")
         if _MEXIDA.remover != mod_id:
@@ -2791,7 +2791,8 @@ def _instalar_a_modificacao(origem: str) -> str:
         lugar = {0: "", 1: " no lugar da antiga"}.get(len(feito.substituidas),
                                                        " no lugar das antigas")
         fim = f"Ficou ligada{lugar}."
-    return f"{feito.entrada.nome} instalada.{_saiu(feito.substituidas, nomes)} {fim}"
+    return (f"{feito.entrada.nome} instalada."
+            f"{_saiu(feito.substituidas, nomes, feito.entrada.nome)} {fim}")
 
 
 def _nomes_das_instaladas(lg: Any) -> dict[str, str]:
@@ -2805,11 +2806,14 @@ def _nomes_das_instaladas(lg: Any) -> dict[str, str]:
         return {}
 
 
-def _saiu(ids: Sequence[str], nomes: dict[str, str]) -> str:
-    """« Saiu a X.» (ou « Saíram a X e a Y.»), com o espaço da frase de antes; vazio sem nenhuma."""
+def _saiu(ids: Sequence[str], nomes: dict[str, str], entrou: str = "") -> str:
+    """« Saiu a X.» (ou « Saíram a X e a Y.»), com o espaço da frase de antes; vazio sem nenhuma.
+    A que tem o nome ``entrou``, o da que tomou o lugar, é citada pelo id."""
+    from hefesto_dualsense4unix.mods.instalador import nome_na_frase
+
     if not ids:
         return ""
-    citadas = [f"a {nomes.get(mod_id, mod_id)}" for mod_id in ids]
+    citadas = [f"a {nome_na_frase(mod_id, nomes.get(mod_id, ''), entrou)}" for mod_id in ids]
     lista = citadas[0] if len(citadas) == 1 else f"{', '.join(citadas[:-1])} e {citadas[-1]}"
     return f" {'Saiu' if len(ids) == 1 else 'Saíram'} {lista}."
 
