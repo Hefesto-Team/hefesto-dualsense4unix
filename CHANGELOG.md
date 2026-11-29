@@ -134,6 +134,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 - O uninstall devolve o portal de captura da distribuição e remove o pino do apt.
 - «Mover com: Analógico direito» no Mapa do controle passa a mover o cursor pelo direito e a rolar pelo esquerdo; antes os dois paravam. Num jogo de teclado e mouse, o esquerdo pode andar com WASD e o direito girar a câmera.
 
+## [0.9.5.2] — 2026-11-15
+
+A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu no mesmo dia só para consertar o empacotamento: o AppImage passou a levar os scripts do diagnóstico e a peça gráfica passou a gravar no caminho certo. Use a 0.9.5.3.
+
 ## [0.9.5.1] — 2026-10-29
 
 ### Adicionado
@@ -834,7 +838,7 @@ Publicada e retirada no mesmo dia. Não instale esta versão; a 0.2.0 a substitu
 
 ## [0.1.0] — 2026-07-24
 
-Primeiro lançamento público, em alfa.
+Primeiro lançamento público, em alfa, na numeração que recomeçou aqui. A tag `v0.1.0` é de 20/04/2026, do primeiro empacotamento, e as tags `v1.0.0` a `v4.0.0` que vieram depois são a série anterior, explicada no fim deste arquivo.
 
 ### Adicionado
 
@@ -849,4 +853,6 @@ Primeiro lançamento público, em alfa.
 - O aviso de vibração travada aparece em qualquer aba.
 - O mesmo controle aparecia com dois números na janela.
 
-As versões anteriores à 0.1.0 foram de desenvolvimento interno.
+## A série anterior
+
+Entre 21/04 e 24/07/2026 o projeto publicou as tags `v1.0.0` a `v4.0.0`, sob a licença MIT. Essa numeração foi encerrada em 24/07/2026 e a série atual é a 0.x, que recomeçou na 0.1.0: quem ordena as tags só pelo número vê a `v4.0.0` como a mais nova, o que não é verdade. As tags antigas ficam como estão, sem renumerar nem apagar, e a ordem certa para o gerenciador de pacotes é a do epoch 1 dos pacotes (o Arch, o Fedora e o Debian), que faz a 0.x valer mais que a 4.0.0.

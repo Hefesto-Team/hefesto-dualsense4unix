@@ -121,7 +121,7 @@ rotulos:
     - {nome: "precisa do doctor", cor: "fbca04", descrição: "Falta a saída do comando hefesto-dualsense4unix doctor --para-colar"}
     - {nome: "aceito", cor: "0e8a16", descrição: "Quem mantém aceitou: entra na fila de trabalho"}
     - {nome: "dependências", cor: "0366d6", descrição: "Atualização de uma dependência"}
-    - {nome: "área: tela", cor: "c5def5", descrição: "A janela e as dez abas"}
+    - {nome: "área: tela", cor: "c5def5", descrição: "A janela e as nove abas"}
     - {nome: "área: rádio", cor: "c5def5", descrição: "Pareamento, adaptadores e conexão por Bluetooth"}
     - {nome: "área: som", cor: "c5def5", descrição: "Microfone e alto-falante do controle"}
     - {nome: "área: háptica", cor: "c5def5", descrição: "Vibração e vibração fina"}
@@ -140,15 +140,17 @@ rotulos:
 
 # Um marco por versão, na série de `release.serie`. `recebe` diz em que marco a issue nasce, pelo estado do
 # trabalho: `feita` (o que já está pronto e sai na próxima versão), `aberta` (o que vem depois) e
-# `espera-teste-no-aparelho` (o que espera o teste no aparelho). A cada versão que sai, os dois números andam uma casa.
+# `espera-teste-no-aparelho` (o que espera o teste no aparelho). Os dois títulos são os da série: a versão que vem depois da
+# última tag e a seguinte; a cada versão que sai o `aplicar.py --conferir` pede `--acertar-os-marcos`, que os grava, e o
+# marco da versão publicada se fecha.
 # `sai: true` tira o marco do servidor quando ele não tem issue nenhuma; com issue, o `aplicar.py` diz e
 # quem mantém move as issues à mão. As datas ficam em branco até quem mantém decidir.
 milestones:
-  - titulo: "0.9.5.1"
-    descrição: "O que já está pronto e sai na versão 0.9.5.1."
+  - titulo: "0.9.5.5"
+    descrição: "O que já está pronto e sai na versão 0.9.5.5."
     recebe: feita
-  - titulo: "0.9.5.2"
-    descrição: "O que está planejado para a versão 0.9.5.2."
+  - titulo: "0.9.5.6"
+    descrição: "O que está planejado para a versão 0.9.5.6."
     recebe: aberta
   - titulo: "Aguarda o teste no aparelho"
     descrição: "Pronto no código; falta o teste com o controle na mão para entrar numa versão."
