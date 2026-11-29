@@ -179,6 +179,7 @@ BOTOES_DO_POR_BOTAO = (
 PASSOS_DA_FORMA = 16
 SEGUNDOS_DO_PASSO = 10.0
 FORMAS_POR_OPCAO = 16
+FRASE_DA_ABA_DESLIGADA = 30
 ACOES_DA_JANELA = 8
 ACOES_DO_APARELHO = 6
 ACAO_DE_LIGAR = "ligar"
@@ -415,6 +416,7 @@ class Opcao(BaseModel):
     canal: Literal["haptica", "vibracao", "gatilho", "luz", "leds", "som", "mira",
                    "microfone"] | None = None
     marca: str | None = Field(default=None, min_length=1, max_length=12)
+    desligada: str | None = Field(default=None, min_length=1, max_length=FRASE_DA_ABA_DESLIGADA)
 
     @field_validator("id")
     @classmethod
@@ -462,6 +464,8 @@ class Opcao(BaseModel):
             raise ValueError(f"a opção {self.id} não é deslizante e declara degraus")
         if self.tipo == "memoria" and self.padrao is not None:
             raise ValueError(f"a opção {self.id} é a memória do jogo em cena e não tem padrão")
+        if self.desligada is not None and self.tipo != "ligado":
+            raise ValueError(f"a opção {self.id} não é ligado e declara a frase da aba desligada")
         if (self.tipo == "importar") != (self.formato is not None) or (
                 self.tipo == "importar" and self.padrao not in (None, "")):
             raise ValueError(f"a opção {self.id}: importar e formato andam juntos, sem padrão")
