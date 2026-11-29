@@ -7,8 +7,8 @@ O-APARELHO-SE-CORRIGE-ONDE-SE-CLICA-01, o defeito que o conferente achou: a mini
 
 Tudo de mentira: barramento ``usb9``, ``maquina.json`` no ``tmp_path``, cena fabricada à mão.
 
-MORDIDAS: o JS que desenha a faixa; o ``faixa`` que o ``_aparelho`` põe no dado; o ``modelo`` do
-lugar na cena; a marca de quem perde na célula ocupada.
+MORDIDAS: o JS que desenha a faixa; o ``faixa`` ou as ``etiquetas`` que o ``_aparelho`` volta a pôr
+no dado; o ``modelo`` do lugar na cena; a marca de quem perde na célula ocupada.
 """
 
 from __future__ import annotations
@@ -64,33 +64,27 @@ def _faixa_de_mentira() -> dict[str, Any]:
             "partes": [["perde para ", ""], ["Wi-Fi", "#c3e88d"]]}
 
 
-def test_o_dado_do_aparelho_leva_a_faixa_pelo_vid_pid(disco: Any) -> None:  # noqa: F811
+def test_o_dado_do_aparelho_nao_leva_a_faixa_nem_as_etiquetas(disco: Any) -> None:  # noqa: F811
+    """A página não lê `faixa` nem `etiquetas` (a faixa mora na aba Conexões): o produtor não as
+    monta, e `para_a_pagina` não pede mais a fonte das faixas."""
     from hefesto_dualsense4unix.interface import arranjo_desta_maquina
     from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
     fontes = {"carregar": carregar_maquina, "ler_o_barramento": lambda: base._censo(_teclado()),
               "ler_o_serial": lambda _no: ""}
-    dado = arranjo_desta_maquina.para_a_pagina(**fontes, faixas=lambda: {"1111:0001": {"x": 1}})
+    dado = arranjo_desta_maquina.para_a_pagina(**fontes)
     assert dado is not None
     (teclado,) = [a for a in dado["aparelhos"] if a.get("modelo") == "1111:0001"]
-    assert teclado["faixa"] == {"x": 1}
-    sem = arranjo_desta_maquina.para_a_pagina(**fontes)
-    assert sem is not None
-    assert all("faixa" not in a for a in sem["aparelhos"]), "sem leitura, sem faixa"
-
-    def quebra() -> Any:
-        raise RuntimeError("a leitura do rádio caiu")
-
-    dado = arranjo_desta_maquina.para_a_pagina(**fontes, faixas=quebra)
-    assert dado is not None, "a faixa é um extra: o arranjo chega sem a faixa"
-    assert all("faixa" not in a for a in dado["aparelhos"])
+    assert "faixa" not in teclado and "etiquetas" not in teclado, sorted(teclado)
+    with pytest.raises(TypeError):
+        arranjo_desta_maquina.para_a_pagina(**fontes, faixas=lambda: {})
 
 
 @skip_sem_gi_real
 def test_o_painel_unico_nao_repete_a_faixa_que_a_aba_08_desenha(disco: Any) -> None:  # noqa: F811
     """Desenho aprovado de 05/10/2026 (conjunto «Conexões 3»): o painel único do Mapa traz Nome,
     Tipo e uma linha de estado do aparelho; a faixa dele mora na aba Conexões, que a desenha com
-    a mesma conta. O dado continua chegando à página (o teste acima), só não se repete ali.
+    a mesma conta. O dado não chega mais à página (o teste acima).
 
     MORDIDA: devolva o bloco ``faixa-dele`` ao ``htmlDoPainelDoAparelho`` e a régua reprova."""
     dado = _ler(_teclado())

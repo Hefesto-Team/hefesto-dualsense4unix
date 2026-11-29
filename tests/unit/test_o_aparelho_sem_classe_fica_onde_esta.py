@@ -141,4 +141,4 @@ def test_a_pagina_publicada_tem_a_reserva() -> None:
     marca = "AS-DICAS-SAO-CARTOES-COM-UM-GESTO-01"
     reserva = "if (ordem.indexOf(a.classe) !== -1) return;"
     assert reserva in pagina_do_mapa.pagina()
-    assert reserva in pagina_do_mapa.pagina(com_as_que_esperam=False), marca
+    assert reserva in pagina_do_mapa.pagina(), marca

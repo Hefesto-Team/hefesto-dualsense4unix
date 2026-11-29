@@ -15,13 +15,12 @@ from typing import Any
 
 from hefesto_dualsense4unix.integrations import diario_do_usb
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
-    ESPECIE_DESCONHECIDA,
     HubFisico,
     cadeia_de_hubs,
     enlace_abaixo,
     hubs_fisicos,
 )
-from hefesto_dualsense4unix.interface import pagina_do_mapa
+from hefesto_dualsense4unix.interface import dados_do_mapa
 
 PAGINA = "mapa-das-portas.html"
 
@@ -80,7 +79,6 @@ def _ler_a_maquina(
     *,
     antes: Mapping[str, tuple[str, str]] | None = None,
     ler_o_serial: Callable[[str], str] | None = None,
-    faixas: Callable[[], Mapping[str, Any]] | None = None,
     ler_o_diario: Callable[[], list[dict[str, Any]]] | None = None,
     boot_id: Callable[[], str | None] | None = None,
 ) -> tuple[dict[str, Any], Lida] | None:
@@ -116,10 +114,6 @@ def _ler_a_maquina(
     except Exception:
         return None
 
-    try:
-        das_faixas = dict(faixas()) if faixas is not None else {}
-    except Exception:
-        das_faixas = {}
     mesa = ensaio.mesa
     pelo_caminho = {a.nome_do_kernel: a for a in conectados}
     sem_lugar = _a_fileira_sem_lugar(declarado, censo, mapa_das_portas)
@@ -151,7 +145,7 @@ def _ler_a_maquina(
         "quando": QUANDO_DE_AGORA.format(quando=quando),
         "aparelhos": [
             _aparelho(a, ids.get(a.id, a.id), pelo_caminho.get(a.id), tipos,
-                      _apelidos(documento), censo, das_faixas,
+                      _apelidos(documento),
                       da_cadeia.get(ids.get(a.id, a.id)))
             for a in mesa.aparelhos
         ],
@@ -231,19 +225,19 @@ def porque_sem_leitura(carregar: Callable[[], Any] | None = None) -> str:
 
         documento = (carregar or carregar_maquina)()
     except Exception:
-        return pagina_do_mapa.SEM_LEITURA
+        return dados_do_mapa.SEM_LEITURA
     try:
         ha = _ha_o_que_desenhar(getattr(documento, "mapa", None))
     except Exception:
-        return pagina_do_mapa.SEM_LEITURA
-    return pagina_do_mapa.SEM_LEITURA if ha else pagina_do_mapa.SEM_MAPA
+        return dados_do_mapa.SEM_LEITURA
+    return dados_do_mapa.SEM_LEITURA if ha else dados_do_mapa.SEM_MAPA
 
 
 def a_leitura_falhou(erro: BaseException) -> dict[str, str]:
     """A resposta de gesto que diz à página que a leitura levantou: a causa vai ao stderr e a
     página recebe o porquê ``sem-leitura`` (:data:`CHAVE_SEM_LEITURA`)."""
     print(f"mapa das entradas: a leitura deste computador falhou — {erro!r}", file=sys.stderr)
-    return {CHAVE_SEM_LEITURA: pagina_do_mapa.SEM_LEITURA}
+    return {CHAVE_SEM_LEITURA: dados_do_mapa.SEM_LEITURA}
 
 
 def lido_ou_porque(ler: Callable[[], dict[str, Any] | None]) -> tuple[dict[str, Any] | None, str]:
@@ -255,7 +249,7 @@ def lido_ou_porque(ler: Callable[[], dict[str, Any] | None]) -> tuple[dict[str, 
         dado = ler()
     except Exception as erro:
         a_leitura_falhou(erro)
-        return None, pagina_do_mapa.SEM_LEITURA
+        return None, dados_do_mapa.SEM_LEITURA
     if dado is not None:
         return dado, ""
     return None, porque_sem_leitura()
@@ -263,7 +257,7 @@ def lido_ou_porque(ler: Callable[[], dict[str, Any] | None]) -> tuple[dict[str, 
 
 def js_sem_leitura(porque: str) -> str:
     """O JavaScript que diz à página que não há leitura, e por quê: o exemplo sai."""
-    if porque not in pagina_do_mapa.FRASES_SEM_LEITURA:
+    if porque not in dados_do_mapa.FRASES_SEM_LEITURA:
         raise ValueError(f"{porque!r} não é um porquê que a página conheça")
     return f"window.hefestoSemLeitura({json.dumps(porque)})"
 
@@ -420,23 +414,20 @@ def _aparelho(
     do_censo: Any = None,
     tipos: Mapping[str, str] | None = None,
     apelidos: Mapping[str, str] | None = None,
-    censo: Any = None,
-    faixas: Mapping[str, Any] | None = None,
     da_cadeia: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Um aparelho do motor nos campos que a página LÊ, com o que o painel dele diz.
+    """Um aparelho do motor nos campos que a página LÊ.
 
-    ``modelo`` é o ``vid:pid`` (a chave do que se declara do aparelho) e ``etiquetas`` é «o que
-    a máquina vê», em palavras, sem botão. ``da_cadeia`` é o que :func:`_a_cadeia_usb` diz dele
-    (o hub físico, o enlace abaixo, onde ele pende).
+    ``modelo`` é o ``vid:pid`` (a chave do que se declara do aparelho). ``da_cadeia`` é o que
+    :func:`_a_cadeia_usb` diz dele (o hub físico, o enlace abaixo, onde ele pende).
     """
     corpo: dict[str, Any] = {
         "id": identidade,
         "tipo": aparelho.tipo,
         "nome": aparelho.nome,
         "classe": aparelho.classe,
-        "cor": pagina_do_mapa.CORES_POR_CLASSE.get(
-            aparelho.classe, pagina_do_mapa.COR_SEM_CLASSE),
+        "cor": dados_do_mapa.CORES_POR_CLASSE.get(
+            aparelho.classe, dados_do_mapa.COR_SEM_CLASSE),
     }
     if getattr(aparelho, "usb", None) is not None:
         corpo["usb"] = aparelho.usb
@@ -447,18 +438,15 @@ def _aparelho(
     declarado = (tipos or {}).get(modelo, "")
     if declarado:
         corpo["tipoDeclarado"] = declarado
-        corpo["cor"] = pagina_do_mapa.COR_POR_TIPO_DECLARADO.get(
-            declarado, pagina_do_mapa.CORES_POR_CLASSE.get(declarado, corpo["cor"]))
+        corpo["cor"] = dados_do_mapa.COR_POR_TIPO_DECLARADO.get(
+            declarado, dados_do_mapa.CORES_POR_CLASSE.get(declarado, corpo["cor"]))
     if (apelidos or {}).get(modelo):
         corpo["nomeDeclarado"] = (apelidos or {})[modelo]
     if not do_censo.produto.strip() and do_censo.produto_da_base.strip():
         corpo["nome"] = do_censo.produto_da_base.strip()
     corpo.update(da_cadeia or {})
-    corpo["etiquetas"] = _etiquetas_do_aparelho(do_censo, censo)
     if getattr(do_censo, "receptor", False):
         corpo["receptor"] = True
-    if (faixas or {}).get(modelo):
-        corpo["faixa"] = faixas[modelo]  # type: ignore[index]
     return corpo
 
 
@@ -469,34 +457,6 @@ def _apelidos(documento: Any) -> dict[str, str]:
 
 
 _VELOCIDADE_SUPERSPEED_MBPS = 5000
-
-
-def _etiquetas_do_aparelho(aparelho: Any, censo: Any) -> list[str]:
-    """O que a máquina vê do aparelho: o chip, a velocidade, os hubs e quem divide o hub."""
-    etiquetas: list[str] = []
-    if getattr(aparelho, "receptor", False):
-        etiquetas.append("receptor 2.4G")
-    elif aparelho.especie and aparelho.especie != ESPECIE_DESCONHECIDA:
-        etiquetas.append(aparelho.especie)
-    enlace = enlace_abaixo(censo, aparelho) if censo is not None else None
-    if enlace is not None:
-        etiquetas.append(frase_do_enlace(enlace.velocidade_mbps))
-    elif aparelho.velocidade_mbps > 0:
-        etiquetas.append(
-            "USB 3.0" if aparelho.velocidade_mbps >= _VELOCIDADE_SUPERSPEED_MBPS else "USB 2.0")
-    cadeia = cadeia_de_hubs(censo, aparelho.no) if censo is not None else ()
-    if cadeia:
-        etiquetas.append(f"atrás de {len(cadeia)} hub" + ("s" if len(cadeia) > 1 else ""))
-        vizinhos = [
-            outro for outro in censo.conectados()
-            if outro.no != aparelho.no and cadeia[0] in cadeia_de_hubs(censo, outro.no)
-            and not outro.e_hub
-        ]
-        if any(v.velocidade_mbps >= _VELOCIDADE_SUPERSPEED_MBPS for v in vizinhos):
-            etiquetas.append("USB 3.0 no mesmo hub")
-        elif len(vizinhos) >= 2:
-            etiquetas.append("outros rádios no mesmo hub")
-    return etiquetas
 
 
 SABE_SUPERSPEED = "Sabe 5 Gb/s"
@@ -615,12 +575,12 @@ def _boot_id_deste_boot() -> str | None:
 
 
 def _cor_do_tipo(tipo: str, vid_pid: str, tipos: Mapping[str, str]) -> str:
-    cor = pagina_do_mapa.CORES_POR_CLASSE.get(
-        _CLASSE_DO_TIPO.get(tipo, ""), pagina_do_mapa.COR_SEM_CLASSE)
+    cor = dados_do_mapa.CORES_POR_CLASSE.get(
+        _CLASSE_DO_TIPO.get(tipo, ""), dados_do_mapa.COR_SEM_CLASSE)
     declarado = tipos.get(vid_pid, "")
     if declarado:
-        cor = pagina_do_mapa.COR_POR_TIPO_DECLARADO.get(
-            declarado, pagina_do_mapa.CORES_POR_CLASSE.get(declarado, cor))
+        cor = dados_do_mapa.COR_POR_TIPO_DECLARADO.get(
+            declarado, dados_do_mapa.CORES_POR_CLASSE.get(declarado, cor))
     return cor
 
 

@@ -6,7 +6,6 @@ import ast
 import math
 import re
 from collections.abc import Iterator
-from typing import Any
 from pathlib import Path
 
 import pytest
@@ -389,48 +388,24 @@ def test_a_regua_da_copia_sabe_recusar() -> None:
         "HZ_INPUT_SEM_MIC", "SLOTS_POR_RELATORIO"}
 
 
-_ORIGEM_CONGELADA = "mockup/congelados/2026-08-24-mapa-das-portas.html"
+_MOLDE = "mockup/moldes/mapa-das-portas.html"
 _COPIA_DO_PRODUTO = ("src/hefesto_dualsense4unix/interface/paginas/mapa-das-portas.html")
 _REFERENCIA_DO_DESENHO = "mockup/mapa-das-portas.html"
 
 _CAMINHOS_DO_MOCKUP_DO_ARRANJO = (
-    _ORIGEM_CONGELADA,
+    _MOLDE,
     _COPIA_DO_PRODUTO,
     _REFERENCIA_DO_DESENHO,
 )
 
-_CASAS_VERSIONADAS = (_ORIGEM_CONGELADA, _COPIA_DO_PRODUTO)
+_CASAS_VERSIONADAS = (_MOLDE, _COPIA_DO_PRODUTO)
 
 
 def _o_que_o_gerador_escreve() -> str:
-    """O ENSAIO como `pagina_do_mapa` a escreve, agora."""
+    """O mockup como `pagina_do_mapa` o escreve, agora: o molde com os dados no lugar e a CSP."""
     from hefesto_dualsense4unix.interface import pagina_do_mapa
 
     return pagina_do_mapa.pagina_com_a_csp()
-
-
-def _o_que_o_produto_recebe() -> str:
-    """A cópia do PRODUTO como o gerador a responde: sem as edições que esperam."""
-    from hefesto_dualsense4unix.interface import pagina_do_mapa
-
-    return pagina_do_mapa.pagina_com_a_csp(com_as_que_esperam=False)
-
-
-def _edicoes() -> tuple[Any, ...]:
-    from hefesto_dualsense4unix.interface import pagina_do_mapa
-
-    return tuple(pagina_do_mapa.EDICOES)
-
-
-def _esperando() -> tuple[Any, ...]:
-    from hefesto_dualsense4unix.interface import pagina_do_mapa
-
-    return tuple(pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO)
-
-
-_DATA_NA_RAZAO = re.compile(r"\b\d{2}/\d{2}/\d{4}\b")
-
-_PESO_DA_REGRA = re.compile(r"\{\s*n:\s*(-?\d+),\s*quando:")
 
 
 _LINK_RELATIVO_DO_MOCKUP = re.compile(r'href="(?!https?:|//|#|mailto:)([^"#?]+\.html)"')
@@ -458,130 +433,41 @@ def test_o_mockup_carrega_os_mesmos_numeros_que_o_python() -> None:
 
 
 def test_as_duas_casas_versionadas_do_mockup_nao_andam_sozinhas() -> None:
-    """Corrigir nos DOIS foi a palavra de produto, e agora é o gerador quem corrige."""
+    """O mockup e a cópia do produto são o que o gerador escreve a partir do molde."""
     raiz = _FONTE_DO_MOTOR.parents[3]
-    ensaio = _o_que_o_gerador_escreve()
-    produto = _o_que_o_produto_recebe()
-    no_produto = (raiz / _COPIA_DO_PRODUTO).read_text(encoding="utf-8")
-    assert not (_esperando() and no_produto == ensaio and ensaio != produto), (
-        "a cópia do produto já recebeu o desenho que espera a sessão de aprovação — no "
-        "mesmo commit do `--publicar mapa-das-portas.html`, junte as edições de "
-        "`pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO` ao fim de `EDICOES` e "
-        "deixe aquela tupla vazia")
-    for caminho, esperado in ((_COPIA_DO_PRODUTO, produto), (_REFERENCIA_DO_DESENHO, ensaio)):
+    esperado = _o_que_o_gerador_escreve()
+    for caminho in (_COPIA_DO_PRODUTO, _REFERENCIA_DO_DESENHO):
         arquivo = raiz / caminho
         assert arquivo.exists(), (
             f"{caminho} não está nesta árvore — mas é versionado. Sem ele a "
             "igualdade passaria por vacuidade, que é o pior estado de um portão")
         assert arquivo.read_text(encoding="utf-8") == esperado, (
-            f"{caminho} não é o que `interface/pagina_do_mapa.py` escreve.\n"
-            "Esta página é GERADA desde 11/09/2026 — mexer no HTML à mão é a\n"
-            "mão que a fez divergir treze vezes da origem congelada.\n"
+            f"{caminho} não é o que `interface/pagina_do_mapa.py` escreve do molde.\n"
             "FAÇA ASSIM:\n"
-            "  1. escreva a mudança como uma `Edicao` em `pagina_do_mapa.EDICOES`,\n"
-            "     com a data e o motivo;\n"
+            "  1. mude a página no molde, `mockup/moldes/mapa-das-portas.html`;\n"
             "  2. `python3 -m hefesto_dualsense4unix.interface.pagina_do_mapa`;\n"
             "  3. `scripts/check_o_desenho_aprovado.py --publicar mapa-das-portas.html`.")
 
 
-def test_toda_edicao_do_gerador_acha_o_seu_alvo_uma_vez() -> None:
-    """Edição que erra o alvo é edição que não aconteceu — e cala."""
-    raiz = _FONTE_DO_MOTOR.parents[3]
-    origem = (raiz / _ORIGEM_CONGELADA).read_text(encoding="utf-8")
-    produto = (raiz / _COPIA_DO_PRODUTO).read_text(encoding="utf-8")
-    ensaio = (raiz / _REFERENCIA_DO_DESENHO).read_text(encoding="utf-8")
-    edicoes = _edicoes()
-    assert edicoes, "nenhuma edição — a régua passaria por vacuidade"
-    casas = [(edicoes, produto, "cópia do produto"),
-             (edicoes + _esperando(), ensaio, "ensaio")]
-    for lista, casa, nome_da_casa in casas:
-        texto = origem
-        vez: list[str] = []
-        for edicao in lista:
-            assert texto.count(edicao.antes) == 1, (
-                f"edição {len(vez) + 1}: o pedaço aparece "
-                f"{texto.count(edicao.antes)} vez(es) no texto da própria vez, e "
-                f"tem de aparecer UMA.\n  motivo declarado: {edicao.porque}")
-            texto = texto.replace(edicao.antes, edicao.depois, 1)
-            vez.append(texto)
-        from hefesto_dualsense4unix.interface import pagina_do_mapa
+def test_o_molde_nao_deixa_marcador_sem_dado() -> None:
+    """O gerador recusa o molde com marcador que nenhum dado preencheu."""
+    from hefesto_dualsense4unix.interface import pagina_do_mapa
 
-        assert pagina_do_mapa.com_a_csp_da_pagina(texto) == casa, (
-            f"a {nome_da_casa} não é o que as edições escrevem")
-        for numero, edicao in enumerate(lista, 1):
-            if not edicao.depois:
-                assert edicao.antes not in casa, (
-                    f"edição {numero} tira um pedaço que voltou à {nome_da_casa}")
-                continue
-            if casa.count(edicao.depois) == 1:
-                continue
-            consumida = any(
-                edicao.depois in vez[j - 1] and edicao.depois not in vez[j]
-                for j in range(numero, len(lista)))
-            assert consumida, (
-                f"edição {numero}: o que a edição escreve aparece "
-                f"{casa.count(edicao.depois)} vez(es) na {nome_da_casa}, e "
-                "nenhuma edição de depois o consumiu. Ou a página não foi "
-                "regerada, ou duas edições escrevem a mesma coisa.\n"
-                f"  motivo declarado: {edicao.porque}")
-    for numero, edicao in enumerate(edicoes + _esperando(), 1):
-        assert _DATA_NA_RAZAO.search(edicao.porque), (
-            f"edição {numero} não diz QUANDO foi decidida: {edicao.porque!r}. "
-            "Uma razão sem data é uma razão que ninguém consegue conferir "
-            "depois — e é a porta por onde uma mudança sem dono entra.")
-
-
-def test_nenhuma_edicao_mexe_nos_pesos_do_motor() -> None:
-    """O que a página DECIDE é o que a origem decide — medido nos pesos."""
-    raiz = _FONTE_DO_MOTOR.parents[3]
-    origem = _PESO_DA_REGRA.findall((raiz / _ORIGEM_CONGELADA).read_text(encoding="utf-8"))
-    produto = _PESO_DA_REGRA.findall((raiz / _COPIA_DO_PRODUTO).read_text(encoding="utf-8"))
-    assert len(origem) >= 10, (
-        f"li {len(origem)} pesos na origem congelada, e a tabela de regras tem "
-        "mais que isso — o seletor ficou cego e a régua passaria por vacuidade")
-    assert produto == origem, (
-        "os pesos das regras do produto não são os da origem congelada. "
-        "Alguma edição mexeu no que a página DECIDE, não no que a página diz — e o "
-        f"ouro do `fumaca.js` não veria.\n  origem:  {origem}\n  produto: {produto}")
+    texto = pagina_do_mapa.pagina()
+    assert "__EXEMPLO__" not in texto and "__BASE_COMUM_JS__" not in texto
+    molde = (_FONTE_DO_MOTOR.parents[3] / _MOLDE).read_text(encoding="utf-8")
+    for marcador in ("__EXEMPLO__", "__TIPOS_DO_APARELHO__", "__COR_DO_TIPO__",
+                     "__LUGARES_DA_ENTRADA__", "__BASE_COMUM_CSS__", "__BASE_COMUM_JS__"):
+        assert molde.count(marcador) == 1, (marcador, molde.count(marcador))
 
 
 def test_a_regua_da_igualdade_sabe_recusar() -> None:
     """A MORDIDA: um byte fora do lugar derruba a comparação."""
     raiz = _FONTE_DO_MOTOR.parents[3]
-    esperado = _o_que_o_produto_recebe()
+    esperado = _o_que_o_gerador_escreve()
     produto = (raiz / _COPIA_DO_PRODUTO).read_text(encoding="utf-8")
-    ensaio = (raiz / _REFERENCIA_DO_DESENHO).read_text(encoding="utf-8")
     assert produto == esperado
-
     assert produto.replace("</html>", "</html> ") != esperado
-
-    from hefesto_dualsense4unix.interface import pagina_do_mapa
-
-    inteiras = pagina_do_mapa.EDICOES
-    for fora in range(len(inteiras)):
-        pagina_do_mapa.EDICOES = inteiras[:fora] + inteiras[fora + 1:]
-        try:
-            sem_uma = pagina_do_mapa.pagina_com_a_csp(com_as_que_esperam=False)
-        except SystemExit:
-            continue
-        finally:
-            pagina_do_mapa.EDICOES = inteiras
-        assert sem_uma != produto, (
-            f"arrancar a edição {fora + 1} não mudou a página — a edição não faz nada, "
-            f"e uma edição que não muda nada é um perdão morto: {inteiras[fora].porque}")
-
-    esperando = pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO
-    for fora in range(len(esperando)):
-        pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO = (
-            esperando[:fora] + esperando[fora + 1:]
-        )
-        try:
-            sem_uma = pagina_do_mapa.pagina_com_a_csp()
-        finally:
-            pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO = esperando
-        assert sem_uma != ensaio, (
-            f"arrancar a edição que espera {fora + 1} não mudou o ensaio — a edição "
-            f"não faz nada: {esperando[fora].porque}")
 
 
 def test_a_palavra_que_o_usuario_baniu_nao_esta_na_tela_do_mapa() -> None:
@@ -592,13 +478,10 @@ def test_a_palavra_que_o_usuario_baniu_nao_esta_na_tela_do_mapa() -> None:
 
     raiz = _FONTE_DO_MOTOR.parents[3]
     banida = re.compile(r"\bmesas?\b", re.I)
-    na_origem = banida.findall(
-        texto_visivel_no_produto((raiz / _ORIGEM_CONGELADA).read_text(encoding="utf-8")))
-    assert na_origem, (
-        "a origem congelada não diz mais a palavra — ou a origem foi reescrita (e "
-        "não podia ser), ou este leitor parou de ver o texto da tela. Nos dois "
-        "casos a régua abaixo estaria medindo o nada")
-    for caminho in (_COPIA_DO_PRODUTO, _REFERENCIA_DO_DESENHO):
+    amostra = texto_visivel_no_produto("<body><p>a mesa do usuário</p></body>")
+    assert banida.findall(amostra), (
+        "este leitor parou de ver o texto da tela: a régua abaixo estaria medindo o nada")
+    for caminho in (_MOLDE, _COPIA_DO_PRODUTO, _REFERENCIA_DO_DESENHO):
         visivel = texto_visivel_no_produto((raiz / caminho).read_text(encoding="utf-8"))
         achados = banida.findall(visivel)
         assert not achados, (
@@ -610,7 +493,7 @@ def test_nenhum_botao_do_mockup_vai_a_lugar_nenhum() -> None:
     """Botão que aponta para arquivo que não existe ao lado não está entregue."""
     raiz = _FONTE_DO_MOTOR.parents[3]
     links = 0
-    for caminho in _CAMINHOS_DO_MOCKUP_DO_ARRANJO:
+    for caminho in (_COPIA_DO_PRODUTO, _REFERENCIA_DO_DESENHO):
         mockup = raiz / caminho
         if not mockup.exists():  # pragma: no cover
             continue
@@ -636,17 +519,6 @@ _A_COPIA_DECLARADA: dict[str, str] = {
         "reprova a geração no dia em que o produto trocar qualquer uma destas "
         "frases, e é isso que a impede de virar segunda verdade. O que o produto "
         "PINTA vem do motor, por `mapa_da_mesa.veredito_do_quadrado`."
-    ),
-    "interface/pagina_do_mapa.py": (
-        "O GERADOR DA PÁGINA, e a frase está lá como ALVO de uma troca, não como "
-        "regra. Ele escreve `mapa-das-portas.html` lendo a origem congelada e "
-        "aplicando as `EDICOES`; uma das edições troca a palavra banida dentro "
-        "de uma razão do motor, e para trocar é preciso nomear o que se troca. "
-        "A CÓPIA NÃO PODE ENVELHECER EM SILÊNCIO — que é o que esta varredura "
-        "existe para impedir: o gerador exige que cada `antes` apareça UMA vez "
-        "na origem e sai com `SystemExit` quando não aparece. No dia em que a "
-        "origem disser outra coisa, o gerador PARA; nenhuma outra cópia desta "
-        "casa tem essa garantia."
     ),
 }
 
