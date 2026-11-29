@@ -295,7 +295,8 @@ def lancadores_por_conteudo(
 def jogos_dos_atalhos_desktop(
     pastas: Sequence[Path] | None = None,
 ) -> list[JogoLocal]:
-    """Os jogos dos `.desktop` que apontam para `steam://rungameid/<id>`."""
+    """Os jogos dos `.desktop` que apontam para `steam://rungameid/<id>` no `Exec=` ou no `URL=`
+    (o mesmo endereço no `Name=` não conta), ou que declaram `X-SteamAppId=`."""
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
     for pasta in alvos:
@@ -310,7 +311,8 @@ def jogos_dos_atalhos_desktop(
                 continue
             if _campo_do_desktop(texto, "NoDisplay") == "true":
                 continue
-            achado = _EXEC_RUNGAMEID_RE.search(texto)
+            achado = (_EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "Exec"))
+                      or _EXEC_RUNGAMEID_RE.search(_campo_do_desktop(texto, "URL")))
             appid = achado.group(1) if achado is not None else ""
             if not appid:
                 for linha in _linhas_do_desktop(texto):
