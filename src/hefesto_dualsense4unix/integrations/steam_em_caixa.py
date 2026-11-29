@@ -11,9 +11,14 @@ Módulo 100% stdlib: o ``steam_launch_options`` o executa solto (install e unins
 """
 from __future__ import annotations
 
+import contextlib
+import errno
+import fnmatch
 import logging
 import os
+import secrets
 import shutil
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -143,13 +148,81 @@ def frase_de_quem_recusa(home: Path | None = None) -> str:
     return FRASE_DO_SNAP if any(not c.deixa for c in caixas(home)) else ""
 
 
-def _atomico(destino: Path, conteudo: bytes, modo: int | None = None) -> None:
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    temporario = destino.with_name(destino.name + ".tmp-hefesto")
-    temporario.write_bytes(conteudo)
-    if modo is not None:
-        temporario.chmod(modo)
-    temporario.replace(destino)
+_FLAGS_DA_PASTA = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+
+
+def _pasta_sob(ancora: Path, relativo: str | Path, *, criar: bool) -> int:
+    """O descritor de ``ancora/relativo``, sem cruzar link em nenhum passo abaixo da âncora.
+
+    A âncora é do host e se abre como está. Cada componente abaixo da âncora nasce ``0700`` (com
+    ``criar``) e se abre por ``O_NOFOLLOW``: o link que a caixa plantar levanta ``OSError`` em vez
+    de levar a escrita ou a remoção para fora da caixa. Quem chama fecha o descritor.
+    """
+    if criar:
+        ancora.mkdir(parents=True, exist_ok=True)
+    fd = os.open(ancora, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        for parte in Path(relativo).parts:
+            if parte in (".", "..") or "/" in parte:
+                raise OSError(errno.EINVAL, "componente fora da casa", parte)
+            if criar:
+                with contextlib.suppress(FileExistsError):
+                    os.mkdir(parte, 0o700, dir_fd=fd)
+            filho = os.open(parte, _FLAGS_DA_PASTA, dir_fd=fd)
+            os.close(fd)
+            fd = filho
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _ler_sob(ancora: Path, relativo: Path) -> bytes | None:
+    """O conteúdo do arquivo comum ``ancora/relativo`` sem seguir link; ``None`` se não há."""
+    try:
+        pasta = _pasta_sob(ancora, relativo.parent, criar=False)
+    except OSError:
+        return None
+    try:
+        fd = os.open(relativo.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                     dir_fd=pasta)
+    except OSError:
+        return None
+    finally:
+        os.close(pasta)
+    with os.fdopen(fd, "rb") as arquivo:
+        try:
+            if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
+                return None
+            return arquivo.read()
+        except OSError:
+            return None
+
+
+def _atomico(ancora: Path, relativo: Path, conteudo: bytes, modo: int | None = None) -> None:
+    """Grava ``ancora/relativo`` por troca atômica, sem seguir link nas pastas nem no arquivo.
+
+    O temporário tem nome aleatório e nasce por ``O_CREAT|O_EXCL|O_NOFOLLOW``; o modo vai pelo
+    descritor (``0600`` sem ``modo``) e a troca é relativa à pasta aberta.
+    """
+    pasta = _pasta_sob(ancora, relativo.parent, criar=True)
+    try:
+        temporario = f".{relativo.name}.{secrets.token_hex(8)}.tmp-hefesto"
+        fd = os.open(temporario,
+                     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC,
+                     0o600, dir_fd=pasta)
+        try:
+            with os.fdopen(fd, "wb") as arquivo:
+                arquivo.write(conteudo)
+                arquivo.flush()
+                os.fchmod(arquivo.fileno(), 0o600 if modo is None else modo)
+            os.replace(temporario, relativo.name, src_dir_fd=pasta, dst_dir_fd=pasta)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.unlink(temporario, dir_fd=pasta)
+            raise
+    finally:
+        os.close(pasta)
 
 
 def levar_o_wrapper(caixa: Caixa) -> list[Path]:
@@ -160,17 +233,13 @@ def levar_o_wrapper(caixa: Caixa) -> list[Path]:
         for arquivo in sorted(origem.iterdir()):
             if not arquivo.is_file() or arquivo.is_symlink():
                 continue
-            destino = caixa.bin / arquivo.name
+            relativo = Path(BIN_RELATIVO) / arquivo.name
             conteudo = arquivo.read_bytes()
-            try:
-                igual = destino.read_bytes() == conteudo
-            except OSError:
-                igual = False
-            if igual:
+            if _ler_sob(caixa.casa, relativo) == conteudo:
                 continue
-            _atomico(destino, conteudo, arquivo.stat().st_mode & 0o777)
-            escritos.append(destino)
-    caixa.ambiente.mkdir(parents=True, exist_ok=True)
+            _atomico(caixa.casa, relativo, conteudo, arquivo.stat().st_mode & 0o777)
+            escritos.append(caixa.casa / relativo)
+    os.close(_pasta_sob(caixa.casa, AMBIENTE_RELATIVO, criar=True))
     return escritos
 
 
@@ -197,6 +266,10 @@ def _fim_da_secao(linhas: list[str], inicio: int) -> int:
 
 def _itens(valor: str) -> list[str]:
     return [x for x in valor.split(";") if x]
+
+
+def _gravar_o_override(caixa: Caixa, conteudo: bytes) -> None:
+    _atomico(caixa.override.parent, Path(caixa.override.name), conteudo)
 
 
 def o_soquete_esta_no_override(caixa: Caixa) -> bool:
@@ -233,7 +306,7 @@ def dar_o_soquete(caixa: Caixa) -> bool:
             break
     else:
         linhas.insert(fim, f"filesystems={SOQUETE_DO_SERVICO};")
-    _atomico(caixa.override, ("\n".join(linhas) + "\n").encode("utf-8"))
+    _gravar_o_override(caixa, ("\n".join(linhas) + "\n").encode("utf-8"))
     return True
 
 
@@ -262,7 +335,7 @@ def tirar_o_soquete(caixa: Caixa) -> bool:
     if not any(x.strip() for x in linhas):
         caixa.override.unlink(missing_ok=True)
         return True
-    _atomico(caixa.override, ("\n".join(linhas).strip("\n") + "\n").encode("utf-8"))
+    _gravar_o_override(caixa, ("\n".join(linhas).strip("\n") + "\n").encode("utf-8"))
     return True
 
 
@@ -305,21 +378,27 @@ def espelhar_o_ambiente(
     for caixa in caixas(lar):
         if not caixa.deixa:
             continue
-        caixa.ambiente.mkdir(parents=True, exist_ok=True)
-        for nome in sorted(nomes):
-            try:
-                conteudo = (origem / nome).read_bytes()
-            except OSError as erro:
-                _LOG.debug("ambiente sem origem: %s (%s)", nome, erro)
-                continue
-            destino = caixa.ambiente / nome
-            if destino.is_file() and destino.read_bytes() == conteudo:
-                continue
-            _atomico(destino, conteudo)
-            escritos.append(destino)
-        for velho in caixa.ambiente.glob("steam_app_*.env"):
-            if velho.name not in nomes:
-                velho.unlink(missing_ok=True)
+        pasta = _pasta_sob(caixa.casa, AMBIENTE_RELATIVO, criar=True)
+        try:
+            for nome in sorted(nomes):
+                if "/" in nome or nome in ("", ".", ".."):
+                    continue
+                try:
+                    conteudo = (origem / nome).read_bytes()
+                except OSError as erro:
+                    _LOG.debug("ambiente sem origem: %s (%s)", nome, erro)
+                    continue
+                relativo = Path(AMBIENTE_RELATIVO) / nome
+                if _ler_sob(caixa.casa, relativo) == conteudo:
+                    continue
+                _atomico(caixa.casa, relativo, conteudo)
+                escritos.append(caixa.casa / relativo)
+            for velho in os.listdir(pasta):
+                if fnmatch.fnmatchcase(velho, "steam_app_*.env") and velho not in nomes:
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(velho, dir_fd=pasta)
+        finally:
+            os.close(pasta)
     return escritos
 
 
