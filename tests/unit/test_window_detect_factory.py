@@ -237,7 +237,8 @@ class TestKdeEmWaylandSemDisplay:
     def test_a_cascata_traz_o_kwin_e_ele_esta_disponivel_no_kde(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """MORDIDA: tire o `KWinBackend` da cascata e a sessão KDE fica sem leitor."""
+        """D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR:
+        MORDIDA: tire o `KWinBackend` da cascata e a sessão KDE fica sem leitor."""
         _sessao_wayland(monkeypatch, "KDE")
         backend = detect_window_backend()
         assert type(backend._kwin).__name__ == "KWinBackend"  # type: ignore[attr-defined]
