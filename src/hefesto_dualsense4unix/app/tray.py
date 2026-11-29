@@ -547,9 +547,7 @@ class AppTray:
         return False
 
     def _tick_da_conferencia(self) -> bool:
-        """O serviço confere a versão nova sem a janela, num fio próprio (a rede não segura o
-        refresh do menu): o atualizador decide pelo prazo da escolha, e o que não pegou vai ao
-        diário, sem derrubar a bandeja."""
+        """A conferência sem a janela, num fio próprio: o prazo é do atualizador."""
         def _conferir() -> None:
             try:
                 from hefesto_dualsense4unix.app.actions.atualizador import conferir_sem_a_janela
