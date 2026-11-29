@@ -52,8 +52,6 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 UHID_BIND_TIMEOUT_S = 0.5
-UHID_BIND_TIMEOUT_DO_BOOT_S = 10.0
-JANELA_DO_BOOT_S = 300.0
 
 CAMINHO_DUALSENSE = "dualsense"
 CAMINHO_XBOX = "xbox"
@@ -477,6 +475,8 @@ def make_virtual_pad(
     return pad
 
 
+UHID_BIND_TIMEOUT_DO_BOOT_S = 10.0
+JANELA_DO_BOOT_S = 300.0
 _paciencia_do_boot = {"gasta": False}
 
 
