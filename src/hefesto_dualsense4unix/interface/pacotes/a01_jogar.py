@@ -999,7 +999,7 @@ def hefesto(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     serviço parado o daemon não tem socket; a ordem inversa recusaria o clique e deixaria o serviço
     parado, falhando no caso que o usuário pediu que funcionasse. O ato é
     `a09_sistema.ativar_o_servico()`, o mesmo do botão "Ativar o serviço", com o
-    `_user_stopped_daemon` desarmado junto (sem ele o `ensure_daemon_running` mata o daemon na
+    `lembrar_o_parar(False)` junto (sem ele a parada lembrada seguraria o serviço parado na
     próxima abertura por um caminho e não pelo outro); duas cópias se afastariam. Só nas posições
     **LIGADAS** (`painel.MODOS_LIGADOS`: `gamepad` e `desktop` são o Hefesto no meio, `native`
     fora): ligar o serviço no "Desligado" subiria o que acabou de mandar sair da frente.

@@ -2259,7 +2259,7 @@ def ativar_o_servico() -> bool:
     2. **já ativo, não se liga de novo** (`is_service_active`) — é o defeito
        que `travas()` nomeia: `systemctl start` numa unit ativa devolve `rc=0` e
        a tela confirmaria um trabalho que não houve;
-    3. **daemon avulso vivo, não se duplica** (`_daemon_pid_alive`, a
+    3. **daemon avulso vivo, não se duplica** (`daemon_actions.daemon_pid_alive`, a
        BUG-MULTI-INSTANCE-01): com o daemon rodando fora do systemd, subir a
        unit criaria um segundo processo disputando o mesmo hidraw.
 
