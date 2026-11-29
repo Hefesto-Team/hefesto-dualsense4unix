@@ -49,6 +49,7 @@ def test_a_opcao_entrega_a_taxa_pedida_ao_servico(monkeypatch: pytest.MonkeyPatc
 def test_sem_a_opcao_vale_o_padrao_mesmo_com_a_variavel_no_ambiente(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Prova da D-2911-A-TAXA-DO-SERVICO-TEM-UMA-PORTA-SO."""
     from hefesto_dualsense4unix.cli.app import app
     from hefesto_dualsense4unix.daemon.lifecycle import DEFAULT_POLL_HZ
     from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
