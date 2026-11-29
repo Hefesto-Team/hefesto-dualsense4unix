@@ -24,7 +24,7 @@ uma linha mascarada, pelo nome do endpoint da háptica ao lado do ``uniq=``.
    3. ``_<6 hex>``, o sufixo dos nós ``hefesto_som_``, ``_mic_``, ``_haptica_``;
    4. ``HEFESTO<6 hex>``, o nome do endpoint da háptica;
    5. (a invertida com espaço é só da primeira camada);
-   6. ``hefesto-<palavra>-<6 hex>``, o rótulo do gravador da ponte;
+   6. ``hefesto-<palavra>-<6 hex>`` (rótulo do gravador) e ``battery_<6 octetos por o>`` (UPower);
 
    mais **o virtual derivado** (o prefixo do vpad com o bit de derivação no
    terceiro octeto), que sai com os quatro bytes do hash zerados — com a
@@ -96,6 +96,10 @@ _SUFIXO_DO_NO = re.compile(r"(?<=_)[0-9A-Fa-f]{4}([0-9A-Fa-f]{2})(?![0-9A-Za-z])
 _NOME_DO_ENDPOINT = re.compile(r"((?i:HEFESTO))[0-9A-Fa-f]{4}([0-9A-Fa-f]{2})(?![0-9A-Fa-f])")
 _ROTULO_DO_GRAVADOR = re.compile(
     r"((?i:hefesto)-(?:[A-Za-z]+-)+)[0-9A-Fa-f]{4}([0-9A-Fa-f]{2})(?![0-9A-Za-z])"
+)
+_DO_UPOWER = re.compile(
+    rf"(?<![0-9A-Za-z])((?i:battery)_)({_HEX2})o({_HEX2})o({_HEX2})o({_HEX2})o({_HEX2})o({_HEX2})"
+    r"(?![0-9A-Za-z])"
 )
 _SERIAL = re.compile(PADRAO_DE_SERIAL)
 
@@ -265,6 +269,11 @@ def _separada(achado: re.Match[str]) -> str:
     return achado.group(2).join(_mascarado(octetos))
 
 
+def _do_upower(achado: re.Match[str]) -> str:
+    octetos = [achado.group(i) for i in range(2, 8)]
+    return achado.group(1) + "o".join(_mascarado(octetos))
+
+
 def _colada(achado: re.Match[str]) -> str:
     doze = achado.group(1)
     return "".join(_mascarado([doze[i : i + 2] for i in range(0, 12, 2)]))
@@ -272,6 +281,7 @@ def _colada(achado: re.Match[str]) -> str:
 
 def _pela_forma(trecho: str) -> str:
     """A segunda camada, num trecho sem guardado."""
+    trecho = _DO_UPOWER.sub(_do_upower, trecho)
     trecho = _SEPARADA.sub(_separada, trecho)
     trecho = _COLADA.sub(_colada, trecho)
     trecho = _SUFIXO_DO_NO.sub(r"0000\1", trecho)
