@@ -9,6 +9,7 @@ Toda recusa sai como :class:`ManifestoRecusadoError`, com UMA frase para a tela.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
@@ -259,6 +260,10 @@ class ManifestoRecusadoError(ValueError):
     def __init__(self, frase: str) -> None:
         super().__init__(frase)
         self.frase = frase
+
+
+class PaginaQueFaltaError(ManifestoRecusadoError):
+    """O arquivo da página declarada não está na pasta: recusa só a página, nunca a extensão."""
 
 
 def _clausulas(faixa: str) -> list[tuple[str, int]]:
@@ -803,7 +808,7 @@ def arquivo_da_pagina(pasta: Path, pagina: Pagina) -> Path:
         raise ManifestoRecusadoError("A página da extensão aponta para fora da pasta do código.")
     try:
         if not alvo.is_file():
-            raise ManifestoRecusadoError(
+            raise PaginaQueFaltaError(
                 f"A página da extensão ({pagina.arquivo}) não está na pasta do código.")
         if alvo.stat().st_size > TETO_DO_ARQUIVO_DA_PAGINA:
             raise ManifestoRecusadoError("A página da extensão passa de 1 MB.")
@@ -1338,7 +1343,8 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
     if exigir_api and not manifesto.api_aceita():
         raise ManifestoRecusadoError(frase_da_api(manifesto))
     if manifesto.pagina is not None:
-        arquivo_da_pagina(pasta, manifesto.pagina)
+        with contextlib.suppress(PaginaQueFaltaError):
+            arquivo_da_pagina(pasta, manifesto.pagina)
     return manifesto
 
 
@@ -1445,6 +1451,7 @@ __all__ = [
     "ModoDeAba",
     "Opcao",  # (noqa-acento)
     "Pagina",  # (noqa-acento)
+    "PaginaQueFaltaError",
     "PortaDeclarada",
     "Portas",
     "Processo",
