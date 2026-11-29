@@ -28,9 +28,9 @@ permissões que a pessoa aceitou.
    - Campos: `id`, `nome`, `versao`, `api` (faixa como `">=1,<3"`), `licenca` (SPDX), `descricao`,
      `aviso`, `tipos`, `processo.executar`, `permissoes`, `opcoes`, `agora`, `parar_tudo`, `lancador`,
      `tema`, `aparelhos`.
-   - `tipos` é um ou mais de `processo`, `lancador`, `tema` e `perfil`. O tipo `processo` anda com o bloco
-     `processo`, e o `lancador` com o bloco e a permissão `lancador` (os campos do bloco estão na
-     [porta](../protocol/porta-das-modificacoes.md)).
+   - `tipos` é um ou mais de `processo`, `lancador` e `tema` (o `perfil` saiu em 29/11/2026: nada o lia). O tipo
+     `processo` anda com o bloco `processo`, e o `lancador` com o bloco e a permissão `lancador` (os campos do
+     bloco estão na [porta](../protocol/porta-das-modificacoes.md)).
    - Fora da faixa de `API_DAS_MODIFICACOES = 2`, a modificação não sobe. A recusa é uma frase:
      ««Nome» pede a porta >=3, e este Hefesto fala a 2.» A 2 (19/10/2026) acrescentou o `aviso` e o
      `lancador.jogos`.

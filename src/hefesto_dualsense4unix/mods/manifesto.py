@@ -56,7 +56,7 @@ def ids_de_fabrica() -> frozenset[str]:
     except OSError:
         return frozenset()
 
-TIPOS = ("processo", "lancador", "tema", "perfil")
+TIPOS = ("processo", "lancador", "tema")
 
 NOME_DAS_ENTRADAS = "controle.entradas"
 NOME_DO_MOVIMENTO = "controle.movimento"
@@ -948,7 +948,7 @@ class Manifesto(BaseModel):
     licenca: str
     descricao: Texto = Field(default="", max_length=400)
     aviso: Texto = Field(default="", max_length=400)
-    tipos: list[Literal["processo", "lancador", "tema", "perfil"]] = Field(min_length=1)
+    tipos: list[Literal["processo", "lancador", "tema"]] = Field(min_length=1)
     processo: Processo | None = None
     preparar: list[str] | None = None
     desfazer: list[str] | None = None
@@ -1295,6 +1295,9 @@ def _frase_do_esquema(exc: ValidationError) -> str:
         return f"O {NOME_DO_MANIFESTO} tem o campo «{onde}», que este Hefesto não conhece."
     if primeiro.get("type") == "missing":
         return f"O {NOME_DO_MANIFESTO} não tem o campo «{onde}»."
+    if primeiro.get("type") == "literal_error" and primeiro.get("loc", ())[:1] == ("tipos",):
+        return (f"O {NOME_DO_MANIFESTO} declara o tipo «{primeiro.get('input')}», "
+                f"que este Hefesto não tem: os tipos são {', '.join(TIPOS)}.")
     motivo = str(primeiro.get("msg", "")).removeprefix("Value error, ")
     return f"O {NOME_DO_MANIFESTO} tem «{onde}» inválido: {motivo}."
 
