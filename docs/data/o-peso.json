@@ -5,18 +5,18 @@
       "data": "2026-11-29",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19234205,
+      "piso": 19207101,
       "por_item": {
-        "assets": 724905,
-        "docs": 3622570,
-        "mockup": 1073095,
+        "assets": 643920,
+        "docs": 3627665,
+        "mockup": 1073773,
         "outros": 105164,
         "raiz": 135273,
-        "scripts": 1287801,
-        "src": 4031771,
-        "tests": 8253622
+        "scripts": 1291370,
+        "src": 4040735,
+        "tests": 8289198
       },
-      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de harpa-2911 (+187.471, de kiwi, zinco, jirau e harpa: provas e réguas novas em tests e src); o piso sobe ao número da integração para os conjuntos que seguem",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -38,7 +38,7 @@
         }
       ],
       "unidade": "tokens",
-      "universo": 4311
+      "universo": 4326
     }
   },
   "orcamento": {
