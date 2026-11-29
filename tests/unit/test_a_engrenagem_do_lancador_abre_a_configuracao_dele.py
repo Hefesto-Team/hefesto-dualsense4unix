@@ -18,9 +18,30 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
   ``test_o_comando_de_configuracao_entra_no_sim_como_abrir_fora_da_caixa``;
 - o ``_conferir_a_configuracao`` arrancado do ``censo_dos_lancadores`` reprova
   ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``;
-- a conferência do «sim» arrancada do ``_abrir_a_configuracao_do_lancador`` reprova
-  ``test_a_extensao_sem_o_sim_nao_abre_a_configuracao`` e
-  ``test_o_comando_que_mudou_depois_do_sim_nao_abre`` (o comando rodava fora da caixa sem o «sim»);
+- o ``permissoes_novas`` arrancado do ``_o_que_impede_a_configuracao`` (o comando de configuração
+  é um dos pedidos do «sim», e o alcance aceito se confere por ele) reprova
+  ``test_a_extensao_sem_o_sim_nao_abre_a_configuracao``,
+  ``test_o_comando_que_mudou_depois_do_sim_nao_abre``,
+  ``test_o_alcance_que_falta_no_registro_nao_abre`` e a permissão nova de
+  ``test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem`` (o comando rodava fora da
+  caixa sem o «sim»);
+- o ``aviso_por_ver`` arrancado reprova o aviso de
+  ``test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem``; o ``espera_o_sim``
+  arrancado reprova ``test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem``;
+- a conferência da entrada ligada arrancada reprova
+  ``test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem``;
+- o ``_conferir_a_configuracao`` arrancado do clique reprova
+  ``test_o_caminho_plantado_depois_do_sim_nao_abre`` (o ``..`` e o absoluto);
+- o ``resolver_a_configuracao`` que volta a achar o nome nu na pasta da extensão reprova
+  ``test_o_nome_nu_nunca_e_o_arquivo_da_extensao``; o que segue o link para fora reprova
+  ``test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito``;
+- o ``_conferir_a_configuracao`` sem a regra do ``./caminho`` reprova o ``bin/conf`` de
+  ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``; sem o ``isprintable``, a quebra de
+  linha no argumento;
+- o ``env=dict(os.environ)`` de volta reprova
+  ``test_o_programa_de_configuracao_roda_com_o_ambiente_minimo``;
+- o desenho que esquece o ``_o_que_impede_a_configuracao`` reprova
+  ``test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem``;
 - o ``parar_tudo`` tirado do ``tem_o_que_ajustar`` reprova
   ``test_o_parar_tudo_sozinho_conta_como_o_que_ajustar`` e
   ``test_a_extensao_com_parar_tudo_e_sem_opcoes_segue_com_a_janela`` (a extensão sem opções e com
@@ -116,7 +137,8 @@ def test_o_manifesto_sem_configuracao_nao_pede_comando_a_mais(tmp_path) -> None:
 
 
 @pytest.mark.parametrize("ruim", ["retroarch", [], [""], ["/usr/bin/retroarch"], ["../fora"],
-                                  [1], ["a"] * 9])
+                                  [1], ["a"] * 9, ["bin/conf"], ["./bin/../../fora"],
+                                  ["retroarch", "--menu\nrm"]])
 def test_o_censo_recusa_a_configuracao_que_nao_e_um_comando(ruim, tmp_path) -> None:
     pasta = _fonte(tmp_path, "retroarch", configuracao=ruim)
     bloco = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))["lancador"]
@@ -164,6 +186,8 @@ def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
     _instalar(a07, ctx, _fonte(tmp_path, "lutris", configuracao=None))
     _instalar(a07, ctx, _fonte(tmp_path, "heroic", configuracao=None, opcoes=[
         {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado"}]))
+    _ligar(lar, "retroarch")
+    a07.REGISTRO.esquecer()
     quadro = _quadro(a07, ctx)
 
     def linha(mod: str) -> str:
@@ -214,7 +238,7 @@ def test_o_clique_na_engrenagem_abre_o_comando_da_extensao_solto_da_interface(
     _ligar(lar, "retroarch")
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
-    monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
     saida = a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert saida["recado"] == "Abri a configuração de Retroarch."
     (chamada,) = _Popen.chamadas
@@ -239,7 +263,7 @@ def test_o_programa_que_nao_existe_recusa_dizendo_qual(
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch", configuracao=["nao-existe-aqui"]))
     _ligar(lar, "retroarch")
-    monkeypatch.setattr("shutil.which", lambda nome: None)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: None)
     with pytest.raises(RuntimeError, match="nao-existe-aqui"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
 
@@ -250,7 +274,7 @@ def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
-    monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
     with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == [], "o comando rodou fora da caixa sem o «sim»"
@@ -267,7 +291,7 @@ def test_o_comando_que_mudou_depois_do_sim_nao_abre(
     instalado.write_text(json.dumps(manifesto), encoding="utf-8")
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
-    monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
     with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == []
@@ -279,3 +303,167 @@ def test_o_gesto_entra_na_lista_dos_que_gravam_e_dos_sem_eco() -> None:
     from hefesto_dualsense4unix.interface import pacotes
 
     assert ("07-lancadores.html", exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR) in pacotes.perigosos()
+
+
+def _linha_do_quadro(a07: Any, ctx: Any, mod: str) -> str:  # noqa: F811
+    a07.REGISTRO.esquecer()
+    quadro = _quadro(a07, ctx)
+    i = quadro.index(f'data-modificacao="{mod}"')
+    return quadro[i:quadro.index("ext-mais", i)]
+
+
+def _clique_que_recusa(a07: Any, ctx: Any, monkeypatch: Any, frase: str) -> None:  # noqa: F811
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match=frase):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas == [], "o comando rodou fora da caixa"
+
+
+def _mudar_o_instalado(lar: Any, **campos: Any) -> None:  # noqa: F811
+    instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
+    manifesto = json.loads(instalado.read_text(encoding="utf-8"))
+    for chave, valor in campos.items():
+        if chave == "configuracao":  # (noqa-acento)
+            manifesto["lancador"][chave] = valor
+        else:
+            manifesto[chave] = valor
+    instalado.write_text(json.dumps(manifesto), encoding="utf-8")
+
+
+def _mudar_a_entrada(lar: Any, **campos: Any) -> None:  # noqa: F811
+    from hefesto_dualsense4unix.mods.instalador import mudar_o_registro
+
+    def _muda(registro: dict[str, Any]) -> None:
+        for chave, valor in campos.items():
+            setattr(registro["retroarch"], chave, valor)
+
+    mudar_o_registro(lar, _muda)
+
+
+def test_a_extensao_desligada_nao_abre_e_fica_sem_a_engrenagem(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    from hefesto_dualsense4unix.mods.instalador import desligar
+
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    assert "abrir-a-configuracao-do-lancador" in _linha_do_quadro(a07, ctx, "retroarch")
+    desligar("retroarch", lugares=lar)
+    _clique_que_recusa(a07, ctx, monkeypatch, "Retroarch está desligada")
+    assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
+
+
+def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
+    _ligar(lar, "retroarch")
+    _mudar_a_entrada(lar, espera_o_sim=True)
+    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+    assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
+
+
+@pytest.mark.parametrize("mudanca", [
+    {"permissoes": ["lancador", "rede:local"]},  # (noqa-acento)
+    {"aviso": "Esta versão apaga a configuração do programa."},  # (noqa-acento)
+])
+def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
+        mudanca, lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_o_instalado(lar, **mudanca)
+    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+    assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
+
+
+def test_o_alcance_que_falta_no_registro_nao_abre(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_a_entrada(lar, alcances_aceitos=[PREFIXO_DO_COMANDO + "retroarch"])
+    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+
+
+@pytest.mark.parametrize("plantado", [["../fora", "--x"], ["/usr/bin/fora"]])
+def test_o_caminho_plantado_depois_do_sim_nao_abre(
+        plantado, lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    _mudar_o_instalado(lar, configuracao=plantado)
+    _mudar_a_entrada(lar, alcances_aceitos=[
+        PREFIXO_DO_COMANDO + "retroarch", PREFIXO_DO_COMANDO + " ".join(plantado)])
+    _clique_que_recusa(a07, ctx, monkeypatch, "aponta para fora da extensão")
+
+
+def test_o_nome_nu_nunca_e_o_arquivo_da_extensao(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    fonte = _fonte(tmp_path, "retroarch")
+    (fonte / "retroarch").write_text("#!/bin/sh\n", encoding="utf-8")
+    (fonte / "retroarch").chmod(0o755)
+    _instalar(a07, ctx, fonte)
+    _ligar(lar, "retroarch")
+    assert (lar.codigo / "retroarch" / "retroarch").is_file()
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: None)
+    with pytest.raises(RuntimeError, match="Não achei o programa de configuração"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas == [], "o nome nu rodou o arquivo da extensão"
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas[-1]["argv"] == ["/usr/bin/retroarch", "--menu"]
+
+
+def test_o_arquivo_da_extensao_vem_so_pelo_caminho_explicito(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
+
+    a07 = _a07()
+    fonte = _fonte(tmp_path, "retroarch", configuracao=["./bin/conf", "--menu"])
+    (fonte / "bin").mkdir()
+    (fonte / "bin" / "conf").write_text("#!/bin/sh\n", encoding="utf-8")
+    (fonte / "bin" / "fora").symlink_to("/bin/sh")
+    _instalar(a07, ctx, fonte)
+    manifesto = ler_manifesto(lar.codigo / "retroarch", exigir_api=False)
+    frase = o_que_a_permissao_deixa(PREFIXO_DO_COMANDO + "./bin/conf --menu")
+    assert "./bin/conf --menu" in frase
+    assert PREFIXO_DO_COMANDO + "./bin/conf --menu" in alcances_do_sim(manifesto)
+    _ligar(lar, "retroarch")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas[-1]["argv"] == [str(lar.codigo / "retroarch" / "bin" / "conf"),
+                                          "--menu"]
+    _mudar_o_instalado(lar, configuracao=["./bin/fora"])
+    _mudar_a_entrada(lar, alcances_aceitos=[
+        PREFIXO_DO_COMANDO + "retroarch", PREFIXO_DO_COMANDO + "./bin/fora"])
+    _Popen.chamadas = []
+    with pytest.raises(RuntimeError, match="Não achei o programa de configuração"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas == [], "o link para fora da extensão rodou"
+
+
+def test_o_programa_de_configuracao_roda_com_o_ambiente_minimo(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    monkeypatch.setenv("LD_PRELOAD", "/tmp/injeta.so")
+    monkeypatch.setenv("PYTHONPATH", "/em/outra/arvore")
+    monkeypatch.setenv("DISPLAY", ":9")
+    monkeypatch.setenv("PATH", "relativo::/usr/bin")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
+    a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    ambiente = _Popen.chamadas[-1]["env"]
+    assert "LD_PRELOAD" not in ambiente and "PYTHONPATH" not in ambiente
+    assert ambiente["DISPLAY"] == ":9" and ambiente["PATH"] == "/usr/bin"

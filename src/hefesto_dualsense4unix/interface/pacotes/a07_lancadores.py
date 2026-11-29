@@ -1599,6 +1599,8 @@ def _extensao_de(item: _Instalada) -> Any:
         versao = f"{e.versao} · a {esperando} espera o «Atualizar»"
         dica = " ".join(x for x in (getattr(e, "motivo_da_espera", ""), dica) if x)
     ajustavel, configuracao = _o_que_a_engrenagem_abre(item.manifesto)
+    if configuracao and _o_que_impede_a_configuracao(item):
+        ajustavel = configuracao = False
     return exp.Extensao(
         chave=e.id, nome=e.nome, dica=dica, janela=JANELA_DA_EXTENSAO,
         versao=versao, selo=exp.SELO_DA_ORIGEM.get(e.origem, "Oficial"),
@@ -2068,37 +2070,89 @@ def abrir_a_configuracao_do_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -
 def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
     """Roda o comando de configuração da extensão, solto da interface, e diz o que abriu.
 
-    Só roda o comando que já teve o «sim» (o alcance «Abrir fora da caixa» aceito no ligar): a
-    extensão instalada e nunca aceita, ou cujo comando mudou desde o «sim», recusa sem abrir nada.
+    Confere tudo na hora do clique (:func:`_o_que_impede_a_configuracao`) e roda sem shell, com o
+    ambiente mínimo da sessão gráfica (:func:`_ambiente_da_configuracao`).
     """
-    import os
     import subprocess
 
-    from hefesto_dualsense4unix.mods.instalador import aceitos_de
-    from hefesto_dualsense4unix.mods.manifesto import PREFIXO_DO_COMANDO, configuracao_do_lancador
-    from hefesto_dualsense4unix.mods.supervisor import _resolver_o_comando
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import resolver_a_configuracao
+    from hefesto_dualsense4unix.mods.manifesto import configuracao_do_lancador
 
     item = _a_instalada(mod_id)
     nome = item.entrada.nome
-    comando = (configuracao_do_lancador(item.manifesto)
-               if item.manifesto is not None and "lancador" in item.manifesto.tipos else ())
-    if not comando:
-        raise RuntimeError(f"{nome} não declara uma configuração para abrir. Nada foi aberto.")
-    if PREFIXO_DO_COMANDO + " ".join(comando) not in aceitos_de(item.entrada):
-        raise RuntimeError(
-            f"A configuração de {nome} pede o «sim» antes de abrir. Nada foi aberto.")
+    recusa = _o_que_impede_a_configuracao(item)
+    if recusa:
+        raise RuntimeError(f"{recusa} Nada foi aberto.")
+    comando = configuracao_do_lancador(item.manifesto)
     codigo = _lugares().codigo / mod_id
-    resolvido = _resolver_o_comando(codigo, list(comando))
+    resolvido = resolver_a_configuracao(codigo, comando)
     if resolvido is None:
         raise RuntimeError(f"Não achei o programa de configuração de {nome}: {comando[0]}.")
     try:
         subprocess.Popen(
-            resolvido, cwd=codigo, env=dict(os.environ), start_new_session=True,
+            resolvido, cwd=codigo, env=_ambiente_da_configuracao(), start_new_session=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as exc:
         raise RuntimeError(
             f"Não consegui abrir a configuração de {nome}: {exc.strerror or exc}.") from exc
     return f"Abri a configuração de {nome}."
+
+
+def _o_que_impede_a_configuracao(item: _Instalada) -> str:
+    """Por que a engrenagem do lançador não abre a configuração agora; vazio quando abre.
+
+    Abre só a extensão de lançador que declara o comando, ligada, com o «sim» em dia (nenhum
+    pedido do manifesto de agora fora do aceito, e o comando é um desses pedidos; nenhum aviso por
+    ver; nada esperando o «sim») e com o comando que passa de novo no conferidor do censo. O
+    desenho e o gesto perguntam a esta mesma função.
+    """
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _conferir_a_configuracao
+    from hefesto_dualsense4unix.mods.instalador import aceitos_de, aviso_por_ver
+    from hefesto_dualsense4unix.mods.manifesto import (
+        configuracao_do_lancador,
+        pedidos_do_sim,
+        permissoes_novas,
+    )
+
+    e, m = item.entrada, item.manifesto
+    comando = (configuracao_do_lancador(m)
+               if m is not None and "lancador" in m.tipos else ())
+    if not comando:
+        return f"{e.nome} não declara uma configuração para abrir."
+    if (e.espera_o_sim or permissoes_novas(aceitos_de(e), list(pedidos_do_sim(m)))
+            or aviso_por_ver(e, m)):
+        return f"A configuração de {e.nome} pede o «sim» antes de abrir."
+    if not e.ligada:
+        return f"{e.nome} está desligada."
+    try:
+        _conferir_a_configuracao(m.lancador)
+    except ValueError:
+        return f"A configuração de {e.nome} aponta para fora da extensão."
+    return ""
+
+
+_AMBIENTE_DA_CONFIGURACAO = (
+    "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES",
+    "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_RUNTIME_DIR", "XDG_SESSION_TYPE", "XDG_CURRENT_DESKTOP",
+    "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
+    "XDG_CONFIG_DIRS", "XDG_DATA_DIRS",
+)
+
+
+def _ambiente_da_configuracao() -> dict[str, str]:
+    """O ambiente do programa de configuração: a sessão gráfica e as pastas da pessoa, com o
+    ``PATH`` só das pastas absolutas; nada do que a interface carrega a mais."""
+    import os
+
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
+        caminhos_absolutos_do_path,
+    )
+
+    ambiente = {k: os.environ[k] for k in _AMBIENTE_DA_CONFIGURACAO if os.environ.get(k)}
+    ambiente["PATH"] = caminhos_absolutos_do_path()
+    ambiente.setdefault("LANG", "C.UTF-8")
+    return ambiente
 
 
 @gesto("07-lancadores.html", exp.GESTO_DO_PARAR)
