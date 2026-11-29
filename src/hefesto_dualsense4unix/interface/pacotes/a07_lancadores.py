@@ -1991,6 +1991,19 @@ def _ligar_pela_chave(ctx: Contexto, mod_id: str) -> dict[str, Any]:
     return {**_a_pintura_agora(ctx), "recado": recado}
 
 
+def _fixar_o_proton_da_extensao(mod_id: str, manifesto: Any, lugares: Any) -> None:
+    """Depois do «ligar», a extensão de lançador com ``fixador`` já fica no Proton que vale.
+
+    O mesmo ponto da linha de comando (:func:`proton_pin.fixar_a_extensao_que_ligou`); a falha do
+    fixador não desfaz o «ligar», o cartão da aba diz o porquê.
+    """
+    lancador = getattr(manifesto, "lancador", None)
+    if isinstance(lancador, dict) and lancador.get("fixador"):
+        from hefesto_dualsense4unix.integrations import proton_pin
+
+        proton_pin.fixar_a_extensao_que_ligou(mod_id, lugares=lugares)
+
+
 def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
     """Liga ou desliga pela infra. Permissão nova pede o «sim»: o primeiro clique só arma.
 
@@ -2025,6 +2038,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
             _guardar_as_frases(mod_id, manifesto, entrada)
             return None
         ligar(mod_id, permissoes_vistas=pedidas, aviso_visto=aviso, lugares=lg)
+        _fixar_o_proton_da_extensao(mod_id, manifesto, lg)
         _MEXIDA.vistas.pop(mod_id, None)
         _MEXIDA.html_sim = ""
         if _MEXIDA.menu == mod_id:
