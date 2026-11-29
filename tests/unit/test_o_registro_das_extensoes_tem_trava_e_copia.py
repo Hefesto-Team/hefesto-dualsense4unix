@@ -19,7 +19,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
   ``test_a_entrada_que_este_hefesto_nao_valida_sobrevive_a_um_gravar``;
 - o ``_gravar_firme`` sem o ``fsync`` do arquivo novo reprova
   ``test_o_registro_gravado_vai_para_o_disco_com_fsync`` (a versão que só contava as chamadas
-  passava com o ``fsync`` da pasta sozinho).
+  passava com o ``fsync`` da pasta sozinho);
+- o ``_gravar_o_ligar`` sem a conferência do ``commit`` e do ``instalada_em`` reprova
+  ``test_a_atualizacao_entre_o_ler_e_o_gravar_do_ligar_recusa_o_sim_velho`` (o «sim» dado ao código
+  lido ligava o código novo, com a permissão nova sem «sim»).
 """
 from __future__ import annotations
 
@@ -252,3 +255,30 @@ def test_uma_mudanca_nao_abre_outra_dentro_da_trava(lar: Lugares, tmp_path: Path
     _duas_ligadas(lar, tmp_path)
     with pytest.raises(RuntimeError, match="outra mudança"):
         mudar_o_registro(lar, lambda registro: mudar_o_registro(lar, lambda r: None))
+
+
+def test_a_atualizacao_entre_o_ler_e_o_gravar_do_ligar_recusa_o_sim_velho(
+        lar: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fonte = _fonte(tmp_path, "alfa")
+    instalar(str(fonte), lugares=lar)
+    vista = manifesto_instalado("alfa", lugares=lar).permissoes
+    arquivo = fonte / "hefesto-mod.json"
+    nova = {**json.loads(arquivo.read_text(encoding="utf-8")), "versao": "0.2.0",  # (noqa-acento)
+            "permissoes": ["rede:local"]}  # (noqa-acento)
+    real = instalador._conferir_o_tema
+    feitas: list[str] = []
+
+    def _atualiza_no_meio(manifesto: Any, pasta: Path) -> None:
+        real(manifesto, pasta)
+        if not feitas:
+            arquivo.write_text(json.dumps(nova), encoding="utf-8")
+            feitas.append(instalar(str(fonte), lugares=lar).entrada.versao)
+
+    monkeypatch.setattr(instalador, "_conferir_o_tema", _atualiza_no_meio)
+    with pytest.raises(InstalacaoRecusadaError, match="mudou enquanto ligava"):
+        ligar("alfa", permissoes_vistas=vista, lugares=lar)
+    assert feitas == ["0.2.0"]
+    entrada = ler_registro(lar.registro)["alfa"]
+    assert entrada.versao == "0.2.0"
+    assert not entrada.ligada, "o «sim» do código lido ligou o código novo"
+    assert entrada.permissoes_aceitas == [] and not entrada.ligada_em
