@@ -162,8 +162,8 @@ def _sem_comentario_py(fonte: str) -> str | None:
     return "".join(letras)
 
 
-_BLOCO_DE_SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script\s*>)", re.S | re.I)
-_BLOCO_DE_ESTILO = re.compile(r"(<style\b[^>]*>)(.*?)(</style\s*>)", re.S | re.I)
+_BLOCO_DE_SCRIPT = re.compile(r"(<script\b[^>]*>)(.*?)(</script\b[^>]*>)", re.S | re.I)
+_BLOCO_DE_ESTILO = re.compile(r"(<style\b[^>]*>)(.*?)(</style\b[^>]*>)", re.S | re.I)
 
 
 def _sem_comentario_de_chaves(fonte: str, aspas: str, de_linha: bool) -> str:
