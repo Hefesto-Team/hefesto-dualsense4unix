@@ -135,9 +135,25 @@ def _pastas_por_kernel(pacote: str) -> list[Path]:
     return sorted(p for p in por_kernel.iterdir() if p.is_dir())
 
 
+def _camadas(pasta: Path) -> list[Path]:
+    """A pasta e as de que herda pelo `herda.txt`, da mais própria à mais longe."""
+    camadas = [pasta]
+    while (herda := camadas[-1] / "herda.txt").is_file():
+        proxima = pasta.parent / herda.read_text(encoding="utf-8").strip()
+        if not proxima.is_dir() or proxima in camadas:
+            break
+        camadas.append(proxima)
+    return camadas
+
+
+def _patches_da_pasta(pasta: Path) -> Path:
+    """O `patch/` da pasta, ou o da primeira herdada quando não guarda o seu."""
+    return next((c / "patch" for c in _camadas(pasta) if (c / "patch").is_dir()), pasta / "patch")
+
+
 def _serie_da_pasta(pasta: Path) -> list[str]:
     """Os patches que a pasta guarda em `patch/`, na ordem do nome (o número manda)."""
-    return sorted(p.name for p in (pasta / "patch").glob("*.patch"))
+    return sorted(p.name for p in _patches_da_pasta(pasta).glob("*.patch"))
 
 
 def _kernel_da_chave(pasta: Path, kernel: str) -> bool:
@@ -219,8 +235,9 @@ def _bases(pacote: str) -> list[tuple[str, dict[str, set[str]]]]:
     com_chaves(raiz, None)
     bases = [("da raiz", raiz)]
     for pasta in pastas:
-        serie = Serie(pasta.name, pasta / "patch", _serie_da_pasta(pasta), pasta.name)
-        base = {c: {s} for c, s in _fabrica_dos_arquivos(pacote, [pasta, raiz_dir], serie).items()}
+        serie = Serie(pasta.name, _patches_da_pasta(pasta), _serie_da_pasta(pasta), pasta.name)
+        camadas = [*_camadas(pasta), raiz_dir]
+        base = {c: {s} for c, s in _fabrica_dos_arquivos(pacote, camadas, serie).items()}
         com_chaves(base, pasta)
         bases.append((f"fonte-por-kernel/{pasta.name}", base))
     return bases
@@ -231,9 +248,11 @@ def _series(pacote: str) -> list[Serie]:
     nomes = _serie_da_raiz(_linhas_do_baseline(pacote))
     series = [Serie("da raiz", DKMS / pacote / "patch", nomes, "da raiz")]
     for pasta in _pastas_por_kernel(pacote):
-        if (pasta / "patch").is_dir():
+        if _patches_da_pasta(pasta).is_dir():
             nome = f"fonte-por-kernel/{pasta.name}"
-            series.append(Serie(f"de {nome}", pasta / "patch", _serie_da_pasta(pasta), nome))
+            series.append(
+                Serie(f"de {nome}", _patches_da_pasta(pasta), _serie_da_pasta(pasta), nome)
+            )
     return series
 
 
