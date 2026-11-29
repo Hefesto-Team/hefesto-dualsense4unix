@@ -4491,15 +4491,24 @@ class IpcHandlersMixin:
         return corpo
 
     def _speaker_fonte(self, uniq: str | None, fonte: str) -> str | None:
-        """Entrega a `fonte` ao dono do nó, e devolve a que ficou valendo."""
+        """Entrega a `fonte` ao dono do nó, e devolve a que ficou valendo.
+
+        É o gesto da tela: a mão de quem usa vence o pedido da extensão (`alto_falante.ligar`)
+        naquele controle, e o pedido da extensão só volta a valer num pedido novo. O estilo do
+        perfil entra por `escolher_a_fonte` direto, sem passar por aqui, e segue perdendo para a
+        extensão.
+        """
         sub = getattr(self.daemon, "_alto_falante_subsystem", None)
         escolher = getattr(sub, "escolher_a_fonte", None)
         valendo = getattr(sub, "fonte_escolhida", None)
+        soltar_o_pedido = getattr(sub, "pedir_a_fonte", None)
         if not uniq or not callable(escolher) or not callable(valendo):
             return None
         try:
             if not escolher(uniq, fonte):
                 return None
+            if callable(soltar_o_pedido):
+                soltar_o_pedido(uniq, None)
             return str(valendo(uniq))
         except Exception:  # pragma: no cover
             logger.debug("som_fonte_nao_escolhida", uniq=uniq, exc_info=True)
