@@ -441,7 +441,7 @@ def cmd_remover(mod_id: str = typer.Argument(..., help="O id da modificação.")
     )
 
     try:
-        restos = remover(mod_id)
+        restos = remover(mod_id, avisar=_dizer)
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     if restos:

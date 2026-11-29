@@ -644,7 +644,10 @@ arquivo da pasta ou um nome do `PATH`, nunca caminho absoluto nem `..`), que apa
 código e dos dados (o binário baixado, o atalho, o certificado). O `remover` o roda (`mods/instalador.py`,
 `_o_desfazer_da_remocao`), pela linha de comando e pela tela, com o processo da extensão já parado e antes de apagar
 o código, que é quem o traz; no mesmo ambiente do preparo e com a saída em `desfazer.log`, ao lado do `preparo.log`.
-Só roda se o preparo teve o «sim» (`preparo_aceito`): o que nunca rodou fora da caixa não se desfaz. Se falha, nada
+A frase do «sim» do ligar diz os dois comandos, e a linha guarda o `desfazer` que teve o «sim» (`desfazer_aceito`,
+vazio no registro antigo): só esse roda, e o `desfazer` de outra versão que o «sim» não viu não roda, com a frase
+«O comando de desfazer de «X» não rodou: não foi aceito.» (na linha de comando e no diário da extensão); a versão
+nova que troca só o `desfazer` espera o «Atualizar», como o `preparar` novo. A extensão sai do mesmo jeito. Se falha, nada
 se apaga: a extensão fica instalada e desligada, a frase diz o motivo (código, prazo ou comando que não existe), e
 remover de novo tenta outra vez. O comando precisa ser idempotente: rodado de novo, sem nada a desfazer, sai 0.
 
