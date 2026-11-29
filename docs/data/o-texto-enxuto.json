@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 52476 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53285,
+      "piso": 53313,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -65,9 +65,9 @@
         "core/virtual_motion.py": 103,
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
-        "daemon/ipc_handlers.py": 1209,
+        "daemon/ipc_handlers.py": 1214,
         "daemon/launch_env.py": 687,
-        "daemon/lifecycle.py": 1223,
+        "daemon/lifecycle.py": 1230,
         "daemon/protocols.py": 61,
         "daemon/sensor_hub.py": 218,
         "daemon/servidor_dsu.py": 45,
@@ -81,7 +81,7 @@
         "daemon/subsystems/external_identity.py": 457,
         "daemon/subsystems/external_mask.py": 57,
         "daemon/subsystems/game_signal.py": 125,
-        "daemon/subsystems/gamepad.py": 791,
+        "daemon/subsystems/gamepad.py": 792,
         "daemon/subsystems/governador_do_radio.py": 264,
         "daemon/subsystems/hotkey.py": 626,
         "daemon/subsystems/identity.py": 617,
@@ -89,7 +89,7 @@
         "daemon/subsystems/luz_animada.py": 90,
         "daemon/subsystems/luz_do_mic.py": 293,
         "daemon/subsystems/mic_da_mesa.py": 86,
-        "daemon/subsystems/mouse.py": 123,
+        "daemon/subsystems/mouse.py": 138,
         "daemon/subsystems/navegacao_interna.py": 49,
         "daemon/subsystems/ouvido_do_usb.py": 43,
         "daemon/subsystems/poll.py": 94,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto touch-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -685,6 +685,12 @@
           "de": 53277,
           "para": 53286,
           "razao": "o contrato das funções novas do conjunto mouse-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53285,
+          "para": 53313,
+          "razao": "o contrato das funções novas do conjunto touch-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
