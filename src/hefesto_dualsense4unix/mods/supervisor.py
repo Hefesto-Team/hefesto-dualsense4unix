@@ -1556,6 +1556,20 @@ def _resolver_o_comando(codigo: Path, executar: list[str]) -> list[str] | None:
     return None
 
 
+def pasta_de_dados_fechada(dados: Path) -> None:
+    """A pasta de dados de uma extensão: nasce 0700 e a que já existe é acertada na subida.
+
+    Quem não consegue criá-la levanta, como antes; o modo que não muda só vai ao registro.
+    """
+    dados.parent.mkdir(parents=True, exist_ok=True)
+    dados.mkdir(mode=0o700, exist_ok=True)
+    try:
+        if stat.S_IMODE(dados.stat().st_mode) != 0o700:
+            dados.chmod(0o700)
+    except OSError as exc:
+        logger.warning("mods_pasta_de_dados_nao_fechou", pasta=str(dados), err=str(exc))
+
+
 def _ha_jogo_aberto() -> bool:
     """A pergunta que a troca no fim do jogo faz; na dúvida, há jogo."""
     from hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo import _jogo_aberto
@@ -2124,7 +2138,7 @@ class Supervisor:
         assert manifesto.processo is not None
         codigo = self.lugares.codigo / manifesto.id
         dados = self.lugares.dados / manifesto.id
-        dados.mkdir(parents=True, exist_ok=True)
+        pasta_de_dados_fechada(dados)
         da_pessoa = pasta_da_pessoa(manifesto.id, self.lugares)
         da_pessoa.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(InstalacaoRecusadaError):
