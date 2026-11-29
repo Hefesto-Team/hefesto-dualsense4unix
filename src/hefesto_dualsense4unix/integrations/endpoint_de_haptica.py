@@ -129,7 +129,12 @@ from typing import Any
 
 import numpy as np
 
-from hefesto_dualsense4unix.integrations import classe_do_rumble, pad_usb, porta_do_som
+from hefesto_dualsense4unix.integrations import (
+    classe_do_rumble,
+    envelope_da_haptica,
+    pad_usb,
+    porta_do_som,
+)
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     CANAIS_DA_HAPTICA,
     o_servidor_e_o_pipewire,
@@ -1499,7 +1504,19 @@ class TocadorDoRumble:
             bloco = somar_os_corpos(bloco, corpos)
         if toque is not None:
             bloco = misturar_o_toque(bloco, toque[0], inicio, toque[1])
-        return self._limitar(bloco)
+        bloco = self._limitar(bloco)
+        self._anotar_o_que_vai_ao_no(bloco)
+        return bloco
+
+    def _anotar_o_que_vai_ao_no(self, bloco: bytes) -> None:
+        """Diz ao envelope do controle o que este bloco põe nos motores. Nunca levanta."""
+        try:
+            quadros = np.frombuffer(bloco, dtype=_FLOAT32_LE).reshape(-1, CANAIS_DA_HAPTICA)
+            esquerdo = float(np.mean(np.square(quadros[:, 2], dtype=np.float64)))
+            direito = float(np.mean(np.square(quadros[:, 3], dtype=np.float64)))
+            envelope_da_haptica.anotar_o_proprio(self._dono, esquerdo, direito, self._relogio())
+        except Exception as exc:
+            logger.debug("haptica_fina_sem_anotar_o_proprio", controle=self.marca, err=str(exc))
 
     def _limitar(self, bloco: bytes) -> bytes:
         """A soma do bloco sob o teto de cada canal; sem nada a limitar, o mesmo ``bytes``."""
