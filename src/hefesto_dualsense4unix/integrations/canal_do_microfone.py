@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import contextlib
 import logging
 import subprocess
 import threading
@@ -250,8 +249,10 @@ def _passar_a_escolha_do_usuario(uniq: str, nome: str) -> None:
         passar_a_escolha_gravada_ao_nome_novo,
     )
 
-    with contextlib.suppress(Exception):
+    try:
         passar_a_escolha_gravada_ao_nome_novo(uniq, nome, prefixo=PREFIXO_CANAL)
+    except Exception:
+        logger.warning("canal_do_mic_escolha_nao_passou_ao_nome_novo", exc_info=True)
 
 
 def _a_palavra_do_usuario(uniq: str) -> bool | None:
@@ -495,9 +496,11 @@ def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = No
             origem, destino = cru, voz
         else:
             origem, destino = voz, cru
-        with contextlib.suppress(Exception):
+        try:
             if mover(uniq, origem, destino):
                 passaram.append(uniq)
+        except Exception:
+            logger.warning("canal_do_mic_padrao_da_voz_nao_passou", exc_info=True)
         with _TRANCA:
             if uniq in _DE_PE:
                 _VOZ_ACERTADA[uniq] = com_voz
