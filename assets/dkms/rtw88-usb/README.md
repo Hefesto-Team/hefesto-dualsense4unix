@@ -87,4 +87,4 @@ faz). Citar: journal do incidente (fantasma 13h + WARN "Have pending ack
 frames!"), precedente rtw89 (mesmo mantenedor, Ping-Ke Shih) e análogos
 mt76 (`MT76_REMOVED`)/rt2x00 (`DEVICE_STATE_PRESENT`). O SoB é o
 placeholder anônimo do projeto; submissão real exige DCO com nome real —
-decisão da mantenedora, fora do repo.
+decisão de projeto, fora do repo.

@@ -11,7 +11,7 @@ DE ONDE SAI ESTE ENSAIO
 
 Da leitura de **25/08/2026 às 02h30**, uid 1000, sem root, feita por quem
 coordena a leva. A leitura substitui a tabela de 24/08 às 21h que a sprint carrega:
-entre as duas, a mantenedora moveu três aparelhos, tirou a webcam e tirou o
+entre as duas, quem testou moveu três aparelhos, tirou a webcam e tirou o
 Wi-Fi do hub. Um teste escrito contra a tabela velha mediria uma mesa que não
 existe mais::
 

@@ -414,7 +414,7 @@ def _reconcile(inst: PyDualSenseController, keys: list[str], opened: list[_FakeH
     """Um tick de hotplug: `keys` presentes; handles novos saem de `opened`.
 
     Hermético: `sysfs_leds.discover` é stubado para {} — nunca toca o
-    /sys/class/leds real (na máquina da mantenedora há DualSense de verdade).
+    /sys/class/leds real (numa máquina de teste há DualSense de verdade).
     """
     fila = list(opened)
     with patch.object(

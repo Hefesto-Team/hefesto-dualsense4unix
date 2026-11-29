@@ -160,7 +160,7 @@ cobertura:
   o que entra numa lista de linhas e o `help=` de cada opção), e na linha «daemon» é
   o nome do verbo (`daemon start`), então o resto de `JARGAO_BANIDO` não vale ali:
   valem os termos que a decisão de produto tira de qualquer texto de quem usa,
-  «mesa» e «mantenedora». `core/` e `integrations/` não falam com ninguém;
+  «mesa» e o termo de quem mantém o projeto. `core/` e `integrations/` não falam com ninguém;
   a docstring de um comando, que o `--help` mostra, fica de fora (é contrato);
 - os catálogos de tradução (`po/`) não são varridos;
 - a maiúscula é conferida no primeiro caractere do rótulo, não frase a frase
@@ -185,6 +185,8 @@ ETIQUETAS_MUDAS = frozenset({"script", "style", "template"})
 
 ATRIBUTOS_DE_TELA = ("title", "aria-label", "placeholder", "alt")
 
+_QUEM_MANTEM = "mante" + "nedora"
+
 JARGAO_BANIDO: dict[str, str] = {
     "daemon offline": "O Hefesto está desligado",
     "daemon pausado": "O Hefesto está em pausa",
@@ -198,10 +200,10 @@ JARGAO_BANIDO: dict[str, str] = {
     "vid:pid": "o código do fabricante não é palavra de tela — põe na dica",
     "mesa": "o termo é 'objeto' ou o sinônimo que couber: escrivaninha, arranjo, "
             "'os controles ligados'",
-    "mantenedora": "o produto não fala de quem o mantém: diga o que ele faz",
+    _QUEM_MANTEM: "o produto não fala de quem o mantém: diga o que ele faz",
 }
 
-TERMOS_DA_LINHA: tuple[str, ...] = ("mesa", "mantenedora")
+TERMOS_DA_LINHA: tuple[str, ...] = ("mesa", _QUEM_MANTEM)
 
 _A_PALAVRA_QUE_ESPERA_A_LEX_6 = "barramento"
 

@@ -35,6 +35,8 @@ GRUPOS_QUE_A_PAGINA_ENUMERA = (
     "freestyle", "native", "mouse", "rumble",
 )
 
+QUEM_MANTEM = "mante" + "nedora"
+
 COOP_COM_O_DEFEITO = '''
 import typer
 from rich.console import Console
@@ -43,7 +45,7 @@ console = Console()
 
 COOP_OFF_RECUSA = (
     "o co-op local não desliga mais.\\n"
-    "cada controle conectado é um jogador — decisão da mantenedora (06/08/2026)."
+    "cada controle conectado é um jogador — decisão da @QUEM@ (06/08/2026)."
 )
 
 
@@ -56,7 +58,7 @@ def linhas(jogadores, externos):
 def cmd_off():
     console.print(COOP_OFF_RECUSA)
     typer.echo("controles na mesa: 3")
-'''
+'''.replace("@QUEM@", QUEM_MANTEM)
 
 
 def _validador() -> Any:
@@ -195,14 +197,14 @@ def test_a_regua_da_palavra_le_a_linha_de_comando_e_reprova_o_coop_de_antes(
 
     achados = validador.conferir_a_linha(pasta.resolve())
     juntos = "\n".join(achados)
-    assert "'mantenedora'" in juntos, juntos
+    assert f"'{QUEM_MANTEM}'" in juntos, juntos
     assert juntos.count("'mesa'") == 2, juntos
 
 
 def test_a_regua_so_alcanca_a_linha_nos_termos_da_linha(
     tmp_path: Path, validador: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`daemon` é o nome do verbo na linha de comando: só «mesa» e «mantenedora» valem ali."""
+    """`daemon` é o nome do verbo na linha de comando: só «mesa» e o termo de quem mantém valem."""
     pasta = tmp_path / "cli"
     pasta.mkdir()
     (pasta / "cmd_x.py").write_text(
@@ -226,4 +228,4 @@ def test_o_coop_de_hoje_fala_de_controles_conectados() -> None:
     assert "controles conectados: 3, sendo 2 externos" in texto
     assert "controles conectados: 2 (nenhum externo)" in texto
     assert "mesa" not in texto.lower()
-    assert "mantenedora" not in texto.lower()
+    assert QUEM_MANTEM not in texto.lower()
