@@ -593,8 +593,8 @@ Três leituras, e a terceira é a que importa:
    wrapper exportou.
 2. A lista inclui `0x054C/0x0DF2` — o PID do nosso vpad. Se disparar, o vpad
    perde `hidraw`, e com ele rumble, gatilhos e lightbar do jogo. É precisamente
-   o que `daemon/launch_env.py:147` proíbe em letras maiúsculas
-   (*"NUNCA incluir 0x0DF2"*).
+   o que o `_IGNORE_VALUE` em `daemon/launch_env.py:154` evita: ele leva só o
+   físico e o espelho do Steam Input, nunca o `0x0DF2` do vpad.
 3. **A variável não pode disparar nesta máquina**: exige `SteamDeck == "1"`, e este PC
    não é um Deck. **GRAU: ALTA** — a condição está no fonte, lida.
 
