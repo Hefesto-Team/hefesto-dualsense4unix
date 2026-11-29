@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import tempfile
 import threading
@@ -1375,8 +1376,14 @@ def instalar(
         if a_substituir:
             from hefesto_dualsense4unix.mods import opcoes
 
-            opcoes.herdar(manifesto, a_substituir, lg, ligadas=antigas_ligadas)
-            _levar_o_meu_css(lg, manifesto, a_substituir)
+            levados = _levar_os_dados(lg, manifesto, a_substituir)
+            try:
+                opcoes.herdar(manifesto, a_substituir, lg, ligadas=antigas_ligadas)
+                _levar_o_meu_css(lg, manifesto, a_substituir)
+            except BaseException:
+                for item in levados:
+                    tirar_da_caixa(item)
+                raise
         mudar_o_registro(lg, lambda registro: registro.__setitem__(manifesto.id, entrada))
         troca = None
         _mandar_embora(lg, manifesto, a_substituir)
@@ -1440,6 +1447,81 @@ def _parar_as_substituidas(lg: Lugares, ids: Sequence[str]) -> list[str]:
                 f"«{antiga.nome}», que esta extensão substitui, não parou; não troquei nada."
             )
     return ligadas
+
+
+TETO_DE_UM_ARQUIVO_LEVADO = 128 * 1024 * 1024
+TETO_DE_ENTRADAS_LEVADAS = 4096
+
+
+def _levar_os_dados(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> list[Path]:
+    """Os arquivos e pastas que ``leva_dados`` nomeia passam de ``<dados>/<antiga>`` para
+    ``<dados>/<nova>``, antes de a antiga sair (que apaga a pasta do usuário).
+
+    O que a nova já tem vale mais, entre duas antigas a primeira da lista vale, e o link não se
+    segue nem se leva. O que falha desfaz o que esta chamada pôs e recusa a troca. Devolve o que
+    pôs na pasta da nova.
+    """
+    levados: list[Path] = []
+    try:
+        for nome in manifesto.leva_dados:
+            destino = lg.dados / manifesto.id / nome
+            if os.path.lexists(destino):
+                continue
+            for mod_id in ids:
+                pasta = lg.dados / mod_id
+                origem = pasta / nome
+                if pasta.is_symlink() or origem.is_symlink() or not origem.exists():
+                    continue
+                _copiar_sem_seguir(origem, destino)
+                levados.append(destino)
+                break
+    except (OSError, InstalacaoRecusadaError) as exc:
+        for item in levados:
+            tirar_da_caixa(item)
+        motivo = exc.strerror if isinstance(exc, OSError) and exc.strerror else str(exc)
+        raise InstalacaoRecusadaError(
+            f"Os dados que «{manifesto.nome}» herda não passaram: {motivo}. "
+            "Não troquei nada."
+        ) from exc
+    return levados
+
+
+def _copiar_sem_seguir(origem: Path, destino: Path) -> None:
+    """Copia ``origem`` (arquivo ou pasta) para ``destino``, que não existe: pasta em ``0700``,
+    arquivo em ``0600`` (``0700`` o que a origem executa), tudo pronto num provisório e posto no
+    lugar por um ``rename``."""
+    destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    provisorio = Path(tempfile.mkdtemp(prefix=".levando-", dir=destino.parent))
+    try:
+        alvo = provisorio / destino.name
+        _copiar_a_arvore(origem, alvo, [0])
+        os.rename(alvo, destino)
+    finally:
+        shutil.rmtree(provisorio, ignore_errors=True)
+
+
+def _copiar_a_arvore(origem: Path, alvo: Path, contas: list[int]) -> None:
+    contas[0] += 1
+    if contas[0] > TETO_DE_ENTRADAS_LEVADAS:
+        raise InstalacaoRecusadaError("a pasta tem entradas demais")
+    if origem.is_symlink():
+        return
+    if origem.is_dir():
+        alvo.mkdir(mode=0o700)
+        for filho in sorted(origem.iterdir()):
+            _copiar_a_arvore(filho, alvo / filho.name, contas)
+        return
+    if not origem.is_file():
+        return
+    with open(origem, "rb", opener=abrir_sem_seguir) as lido:
+        visto = os.fstat(lido.fileno())
+        if visto.st_size > TETO_DE_UM_ARQUIVO_LEVADO:
+            raise InstalacaoRecusadaError(f"«{origem.name}» é grande demais")
+        modo = 0o700 if visto.st_mode & stat.S_IXUSR else 0o600
+        escrito = os.open(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, modo)
+        with os.fdopen(escrito, "wb") as novo:
+            shutil.copyfileobj(lido, novo)
+        os.chmod(alvo, modo)
 
 
 def _levar_o_meu_css(lg: Lugares, manifesto: Manifesto, ids: Sequence[str]) -> None:
