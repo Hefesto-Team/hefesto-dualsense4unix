@@ -38,7 +38,8 @@ def _o_ajudante_recusa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
 @pytest.mark.parametrize("flag", ["--sem-sudo-sem-senha", "--no-udev"])
 def test_o_atualizador_diz_como_autorizar_a_quem_pulou_a_regra(
         monkeypatch: pytest.MonkeyPatch, tmp_path: Path, estado: Path, flag: str) -> None:
-    """MORDIDA: tirar `conselho_de_quem_recusou_o_sudo` da `_resposta_da_raiz` — a frase volta a
+    """D-2911-QUEM-RECUSOU-O-SUDO-SEM-SENHA-OUVE-COMO-AUTORIZAR:
+    MORDIDA: tirar `conselho_de_quem_recusou_o_sudo` da `_resposta_da_raiz` — a frase volta a
     ser «rode o install»."""
     (estado / repo_files.ESCOLHAS_DO_INSTALL).write_text(
         f"--format=native\n--yes {flag}\n", encoding="utf-8")
