@@ -4492,7 +4492,7 @@ class IpcHandlersMixin:
 
     def _speaker_fonte(self, uniq: str | None, fonte: str) -> str | None:
         """Entrega a `fonte` da tela ao dono do nó e solta ali o pedido da extensão."""
-        sub = getattr(self.daemon, "_alto_falante_subsystem", None)
+        sub: Any = getattr(self.daemon, "_alto_falante_subsystem", None)
         escolher = getattr(sub, "escolher_a_fonte", None)
         valendo = getattr(sub, "fonte_escolhida", None)
         if not uniq or not callable(escolher) or not callable(valendo):
