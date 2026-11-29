@@ -318,7 +318,7 @@ def _molde_da_chave(chave: str) -> Any:
 def _o_point_and_click_de_hoje(ativo: str | None = None) -> str:
     """A escolha do «Perfil jogo - navegação» que vale: a do perfil ativo, com a do computador por
     baixo, pela MESMA função da aba Navegação e com o perfil ativo que a aba lê."""
-    return a06._o_point_and_click_de_hoje(ativo) if ativo else a06._o_point_and_click_de_hoje()
+    return a06._o_point_and_click_de_hoje(ativo)
 
 
 def _moldes_a_vista(ativo: str | None = None) -> tuple[Any, ...]:
@@ -1358,7 +1358,13 @@ def _com_o_teclado_ligado(prof: Any) -> Any:
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar»: grava o perfil em edição. O molde e o novo viram perfil em «Meus perfis»."""
+    """«Guardar»: grava o perfil em edição. O molde e o novo viram perfil em «Meus perfis».
+
+    O molde que é a escolha do «Perfil jogo - navegação» leva a escolha ao perfil novo, gravada no
+    lugar de onde a escolha veio (`a06.guardar_a_escolha_do_point_and_click`): o jogo e o editor
+    reaberto passam a usar o perfil guardado, e o Guardar seguinte o edita em vez de criar outra
+    cópia.
+    """
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])

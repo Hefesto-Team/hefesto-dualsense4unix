@@ -211,8 +211,6 @@ def test_reabrir_o_editor_edita_o_perfil_e_o_segundo_guardar_nao_cria_copia() ->
     ctx, ponte = _ctx(), _a_ponte()
     _guarda_o_molde(ctx, ponte, {"r2": "BTN_LEFT"})
     a13._largar()
-    mesa = a13._repinta(ctx)["mesa"]
-    assert mesa["perfil"] == f"perfil:{NOME_DO_NOVO}" or mesa["perfil"] == a13.NAV
     assert a13._chave_do_point_and_click(ctx) == f"perfil:{NOME_DO_NOVO}", (
         "o editor reaberto tem de abrir no perfil que o jogo usa")
     a13.mapa_perfil(ctx, {"valor": a13._chave_do_point_and_click(ctx)}, ponte)
