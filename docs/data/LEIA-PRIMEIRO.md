@@ -476,3 +476,11 @@ podem ser comparados.
      Rodá-lo de novo escrevia 264 linhas por cima das 308 de hoje, sem backup,
      imprimindo verde. Não se tranca uma arma descarregada: apaga-se. O git os
      guarda em 6155b49d, e a medição que os justificava está acima. -->
+
+**O que sai da busca e do git (28/11/2026).** O `.ignore` da raiz lista `docs/specs.html` (gerado do
+mapa) e cada `mockup/NN.html` igual ao publicado em `interface/paginas/`: a busca (`rg`) lê a página uma vez, e
+os portões abrem os arquivos pelo caminho. Quem o regrava é `scripts/check_o_desenho_aprovado.py` (`--publicar`
+e `--ignore`). O texto decodificado da captura `docs/data/ensaios-brutos/2026-08-15-PAREADO-hci.btsnoop`
+saiu do git: refaz-se com `btmon -r` sobre essa captura, e o estudo PAREADO cita o pacote pelo
+«Handle» da saída. As colunas `gtk_onde` e `gtk_faz` de `paridade-gtk-html.csv` saíram: descreviam a janela GTK
+aposentada em 06/09/2026.

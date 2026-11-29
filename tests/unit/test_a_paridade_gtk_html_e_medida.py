@@ -95,9 +95,8 @@ _MODELO = {
     "sinal": "rumble_policy_set_checked",
     "sinal_espera": "PRESENTE",
     "sinal_escopo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
-    "gtk_onde": "src/hefesto_dualsense4unix/app/actions/rumble_actions.py:603",
     "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:233",
-    "gtk_faz": "—", "html_faz": "—", "porque": "—",
+    "html_faz": "—", "porque": "—",
 }
 
 

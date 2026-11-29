@@ -22,8 +22,7 @@ MAPA = RAIZ / "docs" / "data" / "mapa-controles.csv"
 COLUNAS = [
     "aba", "feature", "veredito",
     "sinal", "sinal_espera", "sinal_escopo",
-    "gtk_onde", "html_onde",
-    "gtk_faz", "html_faz", "porque",
+    "html_onde", "html_faz", "porque",
 ]
 
 VEREDITOS = {
@@ -157,7 +156,7 @@ def sem_acento(texto: str) -> str:
 def diz_o_transporte(linha: dict[str, str]) -> set[str]:
     """Que transportes a linha do CSV NOMEIA, em palavra inteira."""
     texto = sem_acento(" ".join(
-        linha.get(c, "") for c in ("feature", "gtk_faz", "html_faz", "porque")))
+        linha.get(c, "") for c in ("feature", "html_faz", "porque")))
     achados = set()
     for lado, palavras in PALAVRA_DO_LADO.items():
         if any(re.search(rf"\b{p}\b", texto) for p in palavras):
@@ -327,7 +326,7 @@ def conferir(linhas: list[dict[str, str]], arvore: Arvore) -> list[str]:
     falhas: list[str] = conferir_a_lista_de_aposentados()
     for n, l in enumerate(linhas, 2):
         onde = f"{CSV.name}:{n}  [{l['aba']}] {l['feature'][:64]}"
-        gtk, html = enderecos(l["gtk_onde"]), enderecos(l["html_onde"])
+        html = enderecos(l["html_onde"])
 
         for coluna, lista, esperado in (("html_onde", html, "html"),):
             for e in lista:
@@ -335,12 +334,10 @@ def conferir(linhas: list[dict[str, str]], arvore: Arvore) -> list[str]:
                 p = RAIZ / caminho
                 razao = aposentado(caminho)
                 if razao is not None:
-                    if coluna != "gtk_onde":
-                        falhas.append(
-                            f"endereco-morto: {onde}\n"
-                            f"    {coluna}: {e} — o arquivo foi APOSENTADO ({razao}),\n"
-                            "    e endereço aposentado só vale em `gtk_onde`. O lado HTML "
-                            "tem de\n    apontar para arquivo que abre.")
+                    falhas.append(
+                        f"endereco-morto: {onde}\n"
+                        f"    {coluna}: {e} — o arquivo foi APOSENTADO ({razao}),\n"
+                        "    e o lado HTML tem de apontar para arquivo que abre.")
                     continue
                 if not p.is_file():
                     falhas.append(f"endereco-morto: {onde}\n    {coluna}: {e} — o arquivo não existe.")
@@ -358,8 +355,6 @@ def conferir(linhas: list[dict[str, str]], arvore: Arvore) -> list[str]:
                         f"    {coluna} cita {e}, que é do lado {achado.upper()}.\n"
                         "    Endereço no lado errado é a régua comparando o produto contra ele mesmo.")
 
-        if not gtk and not html:
-            falhas.append(f"sem-endereco: {onde}\n    a linha não cita um endereço sequer.")
         if l["sinal_espera"] == "PRESENTE" and not html:
             falhas.append(
                 f"sem-endereco: {onde}\n"

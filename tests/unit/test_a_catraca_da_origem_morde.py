@@ -222,3 +222,12 @@ def test_os_donos_da_casa_declaram_os_cinco_eixos():
     for eixo, arquivos in donos.items():
         for arquivo in arquivos:
             assert (RAIZ / mod.PACOTE / arquivo).exists(), f"o dono de {eixo} sumiu: {arquivo}"
+
+
+def test_o_fecho_so_confere_e_commita_a_descida() -> None:
+    fecho = RAIZ / "docs/process/ferramentas-da-leva/fecho.sh"
+    if not fecho.is_file():
+        pytest.skip("o fecho.sh mora em docs/process, que o git ignora: clone limpo não o tem")
+    texto = fecho.read_text(encoding="utf-8")
+    assert "registrar-subida" not in texto
+    assert "docs/data/o-peso.json" in texto

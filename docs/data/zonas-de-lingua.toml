@@ -304,6 +304,11 @@ zona = "CODIGO"
 razao = "configuração do próprio git (.gitignore, .gitattributes)."
 
 [[regra]]
+caminho = ".ignore"
+zona = "CODIGO"
+razao = "lista do que a busca (ripgrep) não lê duas vezes: o gerado e a cópia do publicado."
+
+[[regra]]
 caminho = ".mailmap"
 zona = "CODIGO"
 razao = "mapa de autoria do git."

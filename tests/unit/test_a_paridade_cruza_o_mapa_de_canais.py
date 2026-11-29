@@ -42,9 +42,8 @@ _LINHA = {
     "sinal": "rumble_ff",
     "sinal_espera": "PRESENTE",
     "sinal_escopo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
-    "gtk_onde": "src/hefesto_dualsense4unix/app/actions/rumble_actions.py:603",
     "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:233",
-    "gtk_faz": "—", "html_faz": "—", "porque": "—",
+    "html_faz": "—", "porque": "—",
 }
 
 _PONTE = {("05-vibracao", "dublê"): "canal.do.duble@dualsense"}
@@ -143,7 +142,7 @@ def test_aceita_a_linha_que_nomeia_o_transporte(regua, declaracao: str) -> None:
 
 
 def test_a_declaracao_vale_em_qualquer_coluna_da_linha(regua) -> None:
-    for coluna in ("gtk_faz", "html_faz", "porque"):
+    for coluna in ("html_faz", "porque"):
         falhas, _ = _cruza(
             regua,
             mapa=_celula(cabo_aciona="não", cabo_por_que_nao_aciona="divida"),

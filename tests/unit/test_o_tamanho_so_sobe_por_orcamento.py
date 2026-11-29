@@ -231,12 +231,3 @@ def test_o_piso_da_arvore_de_verdade_esta_gravado() -> None:
     caderno = json.loads((RAIZ / "docs/data/o-peso.json").read_text(encoding="utf-8"))
     assert isinstance(caderno["medidas"]["peso"]["piso"], int)
     assert caderno["orcamento"]["tokens_por_leva"] > 0
-
-
-def test_o_fecho_so_confere_e_commita_a_descida() -> None:
-    fecho = RAIZ / "docs/process/ferramentas-da-leva/fecho.sh"
-    if not fecho.is_file():
-        pytest.skip("o fecho.sh mora em docs/process, que o git ignora: clone limpo não o tem")
-    texto = fecho.read_text(encoding="utf-8")
-    assert "registrar-subida" not in texto
-    assert "docs/data/o-peso.json" in texto

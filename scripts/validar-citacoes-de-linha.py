@@ -539,7 +539,7 @@ BASES_DAS_NOVAS = ("dev", "origin/dev")
 
 CELULAS_DE_ENDERECO_PURO: dict[str, tuple[tuple[str, ...], str]] = {
     "paridade-gtk-html.csv": (
-        ("gtk_onde", "html_onde"),
+        ("html_onde",),
         "10/10/2026: o `check_paridade_gtk_html.py` lê a célula como `caminho:N · caminho:N` e "
         "confere que cada um abre e é do lado certo. 25/10/2026: ele aceita também "
         "`caminho:N (`nome`)` (`NOME_PROMETIDO`), e a crua continua aceita: o `--novas` não a exige"),

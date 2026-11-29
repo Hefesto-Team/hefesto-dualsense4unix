@@ -49,5 +49,9 @@ terceiro, o `--publicar-enderecos NN`, que leva só `data-campo`/`data-gesto`
 novos em elementos que já existiam: isso não muda um pixel, então não precisa
 de aprovação. Ele RECUSA sozinho quando o desenho mudou.
 
+**A busca não lê a mesma página duas vezes (28/11/2026).** O `.ignore` da raiz lista cada `mockup/NN.html` igual
+byte a byte ao publicado; o `--publicar` e o `--ignore` o regravam. Mockup que ainda difere do publicado fica
+fora da lista, e por isso aparece na busca: depois de editá-lo, rode `scripts/check_o_desenho_aprovado.py --ignore`.
+
 **Nunca** conserte o portão editando `mockup/` à mão para calar o vermelho: o
 vermelho é a informação.
