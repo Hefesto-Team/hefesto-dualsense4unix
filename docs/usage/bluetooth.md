@@ -71,7 +71,7 @@ acende, tenta conectar e desiste (`Refusing input device connect`). O gatilho
 observado foi ligar dois controles Nintendo no mesmo instante.
 
 - Ligue um controle por vez e espere ele conectar antes do próximo.
-- O instalador oferece o BlueZ 5.86 corrigido
+- O instalador oferece o BlueZ 5.88 corrigido
   ([receita-backport-bluez.md](receita-backport-bluez.md)).
 - As cópias de pareamento ficam guardadas; `scripts/bt_bonds_restore.sh` as
   devolve. Ele é manual de propósito: se o controle já trocou a chave dele,
