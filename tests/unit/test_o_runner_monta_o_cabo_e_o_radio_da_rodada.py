@@ -116,6 +116,7 @@ def _indice(chamadas: list[str], trecho: str) -> int:
 def test_o_usbipd_do_banco_sobe_em_modo_de_dispositivo_e_o_attach_vem_depois(
     tmp_path: Path,
 ) -> None:
+    """Prova da D-2911-A-RODADA-MONTA-O-CABO-E-O-RADIO-NO-RUNNER."""
     chamadas, sonda = _rodar(tmp_path)
     sobe = _indice(chamadas, "linux-tools/6.8/usbipd")
     assert chamadas[sobe].endswith("linux-tools/6.8/usbipd --device"), chamadas[sobe]
