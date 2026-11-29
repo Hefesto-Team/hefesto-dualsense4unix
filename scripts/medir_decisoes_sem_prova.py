@@ -72,6 +72,13 @@ CAMPOS_DA_TRIAGEM = ("titulo", "a_pergunta", "escolha", "onde_mora",
                      "recomendacao", "caminhos")
 
 COLISOES_DECLARADAS = {
+    "D-0610-SERIE-DA-VERSAO": (
+        "É de PRODUTO: a decisão diz o número da versão que quem instala vê, e "
+        "`test_a_release_sai_sozinha.py::test_o_changelog_explica_a_serie_anterior_das_tags_v1_a_v4` e "
+        "`test_o_repositorio_diz_o_que_o_github_tem.py::test_os_marcos_da_serie_seguem_a_ultima_tag` medem "
+        "o CHANGELOG e os marcos. A triagem a chama de processo porque «versão» e «série» são palavras de "
+        "processo e nenhuma palavra de produto está no título (29/11/2026)."
+    ),
     "D-3110-O-SDIST-SEM-A-SUITE": (
         "É de PRODUTO: a decisão diz o que o pacote de fonte publica, e `test_o_install_nasce_sem_"
         "perfil_pessoal.py::test_o_wheel_e_o_sdist_listam_a_fabrica_por_nome` mede o sdist montado. "
