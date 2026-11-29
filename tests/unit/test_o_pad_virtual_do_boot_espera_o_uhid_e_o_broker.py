@@ -60,7 +60,7 @@ def kernel(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
 
     def esperar(self: UhidDualSense, timeout_s: float = 2.0) -> bool:
         estado["esperas"].append(timeout_s)
-        return timeout_s >= estado["bind_s"]
+        return bool(timeout_s >= estado["bind_s"])
 
     monkeypatch.setattr(UinputGamepad, "start", lambda self: True)
     monkeypatch.setattr(uhid_gamepad, "uhid_available", lambda: True)
