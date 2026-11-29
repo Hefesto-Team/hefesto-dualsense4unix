@@ -12,7 +12,8 @@ sem o nome no barramento.
 MORDIDA: tirar o ``_acordar_o_radio`` do «Conectar», do «Procurar», do ``_mover`` ou do
 ``_ligar_a_busca``, o molde da gaveta sem adaptador, a linha da falha, ou fazer a leitura acordar
 reprova; o retorno cedo do «Procurar» sem olhar as aberturas (``_aberturas_depois``) reprova a
-variante com 0,3 s entre o fio e a leitura.
+variante com 0,3 s entre o fio e a leitura; tirar a conta das aberturas do
+``_aberturas_depois`` faz a busca de antes responder pelo pedido em que a janela não abriu.
 
 Faixa sintética da casa: ``aa:bb:cc``.
 """
@@ -256,6 +257,45 @@ def test_o_procurar_acorda_e_liga_a_busca_no_adaptador_que_chegou(
     assert len(pedidos) == 1
     assert pedidos[0]["ligada"] is True
     assert pedidos[0]["destino"] in {id_da_tela(e) for e in rm.HCIS}
+
+
+class JanelaQueNaoAbre:
+    """A janela que o adaptador recusa abrir: nenhuma abertura entra na conta."""
+
+    def abrir_a_janela(self) -> str:
+        return "recusada"
+
+    def candidatos(self) -> tuple[Any, ...]:
+        return ()
+
+    def parear(self, endereco: str) -> Any:
+        raise AssertionError(f"a janela que não abriu não pareia {endereco}")
+
+    def fechar(self) -> None:
+        return None
+
+
+@pytest.mark.parametrize("transportes", MESAS.values(), ids=MESAS.keys())
+def test_a_busca_de_antes_nao_responde_pelo_procurar_cuja_janela_nao_abriu(
+    montar: Callable[..., EnsaioParado], monkeypatch: pytest.MonkeyPatch,
+    transportes: tuple[str, ...]
+) -> None:
+    """A recusa sem abertura contada segue recusa: a busca de um «Procurar» anterior, já
+    fechada, não vira o ``ok`` do pedido em que a janela não abriu."""
+    ensaio = montar(transportes)
+    ensaio.parado.chamar(bd.BARRAMENTO_DBUS, "", "", bd.ACORDAR, "su", (bd.SERVICO, 0),
+                         espera=1.0)
+    _ate(lambda: ensaio.dono.responde() and ensaio.dono.adaptadores())
+    central = ensaio.central
+    assert central.ligar_a_busca(True)["status"] == "ok"
+    ensaio.esperar_a_central()
+    assert central._busca_publicada() is None
+    monkeypatch.setattr(central, "_abrir_janela", lambda *_args: JanelaQueNaoAbre())
+    resposta = central.ligar_a_busca(True)
+    assert resposta["status"] != "ok", (
+        f"a janela não abriu e o «Procurar» respondeu {resposta}: a busca anterior respondeu "
+        "por este pedido")
+    assert resposta["busca"] is None
 
 
 def test_desligar_a_busca_nao_acorda(montar: Callable[..., EnsaioParado], a08: Any) -> None:
