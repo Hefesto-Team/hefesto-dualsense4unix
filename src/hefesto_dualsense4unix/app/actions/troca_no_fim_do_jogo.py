@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from hefesto_dualsense4unix.utils import pedido_ao_servico
+from hefesto_dualsense4unix.utils import identidade, pedido_ao_servico
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
@@ -28,7 +28,7 @@ logger = get_logger(__name__)
 ARQUIVO = "troca-no-fim-do-jogo"
 TROCA_ENV = "HEFESTO_TROCA_NO_FIM_DO_JOGO"
 ITENS = ("broker", "daemon", "recarga")
-UNIT_DO_DAEMON = "hefesto-dualsense4unix.service"
+UNIT_DO_DAEMON = identidade.atual().unit_daemon
 MODULO = "hefesto_dualsense4unix.app.actions.troca_no_fim_do_jogo"
 MODULO_DA_RECARGA = "hefesto_dualsense4unix.app.actions.recarga_do_install"
 ESPERA_SEM_JOGO_S = 10.0

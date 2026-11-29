@@ -137,8 +137,6 @@ class _Host(DaemonActionsMixin):
     """Host mínimo com widgets fake e executor síncrono."""
 
     def __init__(self) -> None:
-        self._daemon_autostart_guard = False
-        self._daemon_autostart_attempts = 0
         self._label = _FakeLabelObj()
         self._sw = _FakeSwitchObj()
         self._btn_migrate = _FakeButtonObj()

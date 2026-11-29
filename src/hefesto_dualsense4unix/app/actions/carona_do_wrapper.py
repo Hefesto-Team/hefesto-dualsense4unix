@@ -263,16 +263,6 @@ class CaronaDoWrapperMixin(WidgetAccessMixin):
     _carona_ja_avisado: frozenset[str] = frozenset()
 
 
-    def _carona_toast(self, msg: str) -> None:
-        """A linha no rodapé, pelo caminho que o mixin dono já usa."""
-        for nome in ("_footer_toast", "_toast_profile"):
-            toast = getattr(self, nome, None)
-            if callable(toast):
-                toast(msg)
-                return
-        self._status_toast(CONTEXTO_DA_BARRA, msg)
-
-
 __all__ = [
     "ADIADO_SEM_OLHAR",
     "CARONA_ENV",
