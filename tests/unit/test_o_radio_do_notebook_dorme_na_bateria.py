@@ -110,6 +110,7 @@ class TestOInstall:
         assert "SEGUIU" in feito.stdout
 
     def test_com_bateria_nao_grava_o_conf_nem_zera_o_parametro(self, tmp_path: Path) -> None:
+        """D-2911-O-RADIO-DO-NOTEBOOK-DORME-NA-BATERIA."""
         m = Maquina(tmp_path, bateria=True)
         m.param.write_text("Y\n", encoding="utf-8")
 
