@@ -1021,13 +1021,19 @@ def fonte_que_executa(fonte: str) -> bool:
     ``.config/x`` e ``.local/share/x``."""
     do_xdg = _fonte_do_xdg(fonte)
     partes = (*do_xdg[1], *Path(do_xdg[2]).parts) if do_xdg else Path(fonte).parts
-    if not partes or PECAS_QUE_EXECUTAM.intersection(partes):
-        return True
-    if any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
-               in zip(Path(caminho).parts, partes, strict=False))
-           for caminho in FONTES_QUE_EXECUTAM):
+    if not partes or _alcanca_o_que_executa(partes):
         return True
     return not _na_casa_de_um_lancador(partes)
+
+
+def _alcanca_o_que_executa(partes: tuple[str, ...]) -> bool:
+    """O caminho alcança uma peça ou uma pasta que roda na sessão ou guarda chave, lido como
+    está, sem tradução de XDG."""
+    if PECAS_QUE_EXECUTAM.intersection(partes):
+        return True
+    return any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
+                   in zip(Path(caminho).parts, partes, strict=False))
+               for caminho in FONTES_QUE_EXECUTAM)
 
 
 def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
@@ -1240,6 +1246,7 @@ def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
     """O alvo de uma fonte, pelo caminho real, ainda mora na pasta de um lançador."""
     partes = _relativo_a_casa(alvo, lar)
     return (alvo.exists() and not alvo.is_symlink() and partes is not None
+            and not _alcanca_o_que_executa(partes)
             and not fonte_que_executa(str(Path(*_no_padrao(partes, lar)))))
 
 
@@ -1249,7 +1256,7 @@ def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: 
     pasta do mesmo programa de uma fonte declarada. Fora da ``HOME`` a raiz já se vê, e o
     escondido de propósito (``/tmp``, ``/run``) não volta."""
     partes = _relativo_a_casa(Path(pasta), lar) if os.path.isdir(pasta) else None
-    if partes is None:
+    if partes is None or _alcanca_o_que_executa(partes):
         return False
     partes = _no_padrao(partes, lar)
     if fonte_que_executa(str(Path(*partes))):

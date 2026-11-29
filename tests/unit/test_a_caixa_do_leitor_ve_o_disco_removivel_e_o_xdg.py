@@ -217,3 +217,21 @@ def test_a_assinatura_conta_a_fonte_do_xdg_mudado(
     ini.write_text("outro texto", encoding="utf-8")
     os.utime(ini, ns=(1, ini.stat().st_mtime_ns + 1_000_000_000))
     assert censo.assinatura_das_bibliotecas(casa, xdg_config=casa / ".cfg") != antes
+
+
+def test_o_xdg_mudado_nao_traduz_para_fora_da_recusa_o_caminho_real(
+        curto: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A recusa do que roda na sessão lê o caminho real, não só o traduzido: com o
+    ``XDG_CONFIG_HOME`` em ``.local/share``, a pasta real ``.local/share/applications`` não volta
+    à caixa, mesmo quando o traduzido (``.config/applications``) passaria."""
+    casa = curto / "casa"
+    real = casa / ".local" / "share" / "applications"
+    real.mkdir(parents=True)
+    (real / "x.desktop").write_text("[Desktop Entry]\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(casa))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(casa / ".local" / "share"))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    monkeypatch.setattr(censo, "_na_casa_de_um_lancador", lambda partes: True)
+    assert not censo._alvo_que_volta(real / "x.desktop", casa)
+    assert not censo._pasta_que_volta(str(real), casa, ("$XDG_CONFIG_HOME/applications/x",),
+                                      escrever=True)
