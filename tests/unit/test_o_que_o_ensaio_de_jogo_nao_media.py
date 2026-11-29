@@ -166,7 +166,8 @@ def test_as_recriacoes_entre_dois_lancamentos_da_mesma_roupa(
     entre: list[str], recriacoes: int, a_mais: int, veredito: str,
 ) -> None:
     linhas = _diario(
-        RECRIOU_P1, RECRIOU_P1, ARME_0CE6, RECRIOU_P1, ARME_EDGE, *entre, ARME_0CE6, RECRIOU_P1,
+        RECRIOU_P1, RECRIOU_P1, ARME_0CE6, RECRIOU_P1, ARME_EDGE, *entre, ARME_0CE6,
+        ROUPA_EDGE, RECRIOU_P1,
     )
     contagem = E.contar_a_roupa(E.eventos_do_diario(linhas))
     assert contagem is not None
@@ -184,9 +185,21 @@ ARME_0CE6_COOP = "launch_arm_roupa               appid=9901000 roupa=0ce6 vestem
 @pytest.mark.parametrize(
     ("diario", "recriacoes", "veredito"),
     [
-        ([ARME_0CE6, RECRIOU_P1, ARME_0CE6, RECRIOU_P1], 0, "ok"),
+        ([ARME_0CE6, RECRIOU_P1, ARME_0CE6], 0, "ok"),
+        ([ARME_0CE6, RECRIOU_P1, ARME_0CE6, ROUPA_EDGE, RECRIOU_P1], 0, "ok"),
+        ([ARME_0CE6, RECRIOU_P1, ARME_0CE6, RECRIOU_P1], 1, "reprovou"),
         ([ARME_0CE6, RECRIOU_P1, RECRIOU_P1, ARME_0CE6], 1, "reprovou"),
         ([ARME_0CE6, RECRIOU_P1, ROUPA_EDGE, ARME_EDGE, RECRIOU_P1, ROUPA, ARME_0CE6], 1, "ok"),
+        (
+            [ARME_0CE6, RECRIOU_P1, ROUPA_EDGE, ARME_EDGE, RECRIOU_P1, ROUPA, ARME_0CE6,
+             RECRIOU_P1],
+            2, "ok",
+        ),
+        (
+            [ARME_0CE6, RECRIOU_P1, ROUPA_EDGE, ARME_EDGE, RECRIOU_P1, ROUPA, ARME_0CE6,
+             RECRIOU_P1, RECRIOU_P1],
+            3, "reprovou",
+        ),
         ([ARME_0CE6, ROUPA, RECRIOU_P1, ARME_0CE6], 1, "ok"),
         ([ARME_0CE6_COOP, RECRIOU_P1, RECRIOU_P2, ARME_0CE6], 0, "ok"),
         ([ARME_0CE6_COOP, RECRIOU_P1, RECRIOU_P2, RECRIOU_P2, ARME_0CE6], 1, "reprovou"),
