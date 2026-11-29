@@ -256,7 +256,52 @@ def _sem_o_comando(bruto: bytes) -> bytes:
     return (_json.dumps(dados, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
-def _para_compartilhar(bruto: bytes) -> bytes:
+def _os_ligados_por_jogador(ctx: Contexto) -> tuple[list[str], dict[str, int]]:
+    """Os endereços dos controles ligados, na ordem do jogador, e o número de cada um que o tem."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    from . import jogador_de
+
+    ligados: list[tuple[int, int, str]] = []
+    numeros: dict[str, int] = {}
+    for i, c in enumerate(ctx.conectados):
+        mac = norm_mac(str(c.get("uniq") or ""))
+        if not mac or any(m == mac for _, _, m in ligados):
+            continue
+        n = jogador_de(c)
+        if n is not None:
+            numeros[mac] = n
+        ligados.append((n if n is not None else 99, i, mac))
+    return [mac for _, _, mac in sorted(ligados)], numeros
+
+
+def _os_controles_que_esta_maquina_conhece(ctx: Contexto) -> set[str]:
+    """Os endereços que esta máquina já viu: os do estado do serviço e os das seções por controle
+    dos perfis na pasta. Nunca levanta."""
+    perfil._com_o_src()
+    import json as _json
+
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+    from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
+
+    vistos = {str(c.get("uniq") or "") for c in (ctx.state.get("controllers") or [])
+              if isinstance(c, dict)}
+    try:
+        arquivos = sorted(profiles_dir().glob("*.json"))
+    except OSError:
+        arquivos = []
+    for arquivo in arquivos:
+        try:
+            controles = _json.loads(arquivo.read_text(encoding="utf-8")).get("controllers")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(controles, dict):
+            vistos.update(str(chave) for chave in controles)
+    return {mac for mac in (norm_mac(v) for v in vistos) if mac}
+
+
+def _para_compartilhar(bruto: bytes, jogadores: dict[str, int]) -> bytes:
     """Os bytes do perfil sem o endereço dos controles (o dono é o schema)."""
     perfil._com_o_src()
     import json as _json
@@ -266,7 +311,7 @@ def _para_compartilhar(bruto: bytes) -> bytes:
     dados = _json.loads(bruto)
     if not isinstance(dados, dict):
         return bruto
-    return (_json.dumps(perfil_para_compartilhar(dados), ensure_ascii=False, indent=2)
+    return (_json.dumps(perfil_para_compartilhar(dados, jogadores), ensure_ascii=False, indent=2)
             + "\n").encode("utf-8")
 
 
@@ -300,25 +345,26 @@ def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     if not escolhido:
         return
     destino = pathlib.Path(escolhido)
-    saida = _para_compartilhar if o.get("v") == "compartilhar" else _sem_o_comando
-    destino.write_bytes(saida(origem.read_bytes()))
+    bruto = origem.read_bytes()
+    if o.get("v") == "compartilhar":
+        destino.write_bytes(_para_compartilhar(bruto, _os_ligados_por_jogador(ctx)[1]))
+    else:
+        destino.write_bytes(_sem_o_comando(bruto))
     print(f"[exportar] {destino}")
 
 
 def _os_controles_de_fora_nos_daqui(ctx: Contexto, dados: Any) -> Any:
     """As seções por controle de endereço que esta máquina não conhece vão aos controles daqui,
-    pela ordem do jogador, ou saem; o diário diz quantas foram e quantas saíram."""
+    pelo número do jogador, ou saem; o diário diz quantas foram e quantas saíram."""
     controles = dados.get("controllers") if isinstance(dados, dict) else None
     if not isinstance(controles, dict) or not controles:
         return dados
     perfil._com_o_src()
-    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
     from hefesto_dualsense4unix.profiles.schema import controles_de_fora_nos_daqui
 
-    ligados = sorted((c for c in ctx.conectados if c.get("uniq")),
-                     key=lambda c: str(c.get("pref") or "p9"))
-    daqui = [m for m in (norm_mac(str(c["uniq"])) for c in ligados) if m]
-    levadas, foram, saiu = controles_de_fora_nos_daqui(controles, daqui)
+    daqui, numeros = _os_ligados_por_jogador(ctx)
+    levadas, foram, saiu = controles_de_fora_nos_daqui(
+        controles, daqui, numeros, _os_controles_que_esta_maquina_conhece(ctx))
     novo = {k: v for k, v in dados.items() if k != "controllers"}
     if levadas:
         novo["controllers"] = levadas
