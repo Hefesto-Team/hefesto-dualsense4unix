@@ -1844,12 +1844,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         return report
 
     def _dizer_o_quadro_que_nao_montou(self, exc: BaseException) -> None:
-        """A primeira falha de cada tipo sai em ``error`` (tipo, mensagem, nó); as seguintes contam.
-
-        O quadro que não monta não passa pelo upstream, que ignora as políticas do
-        ``_build_common`` (dono do áudio, LED pelo sysfs, vibração só com dono): a volta não
-        escreve.
-        """
+        """O primeiro quadro de cada tipo que não monta sai em ``error``; a volta não escreve."""
         contagem = getattr(self, "_quadros_nao_montados", None)
         if contagem is None:
             contagem = {}
