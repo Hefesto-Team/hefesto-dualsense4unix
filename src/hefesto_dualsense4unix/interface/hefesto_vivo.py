@@ -2469,8 +2469,7 @@ class Piloto:
         return self._deu_certo(pagina, nome, resposta)
 
     def _abrir_o_relato(self, em_prova: bool) -> None:
-        """As coleções do relato de saída: com teto na janela aberta por horas, inteiras nos modos
-        de prova, que leem cada entrada no fim."""
+        """As coleções do relato: com teto na janela aberta por horas, inteiras nos modos de prova."""
         teto = None if em_prova else TETO_DO_RELATO
         self._teto_do_relato = teto
         self.gestos: ListaComTeto = ListaComTeto(teto)

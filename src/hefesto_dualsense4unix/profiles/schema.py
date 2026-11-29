@@ -1597,12 +1597,10 @@ def perfil_para_compartilhar(
 ) -> dict[str, Any]:
     """Os dados de um perfil como vão a outra pessoa: sem o endereço dos controles.
 
-    O dono único da limpeza (o Exportar «para compartilhar» do rodapé). Saem o «Meu comando», a
-    `ponte` e os carimbos de data, que são desta máquina. A seção `controllers`, chaveada pelo
-    endereço de cada controle, perde o endereço: a de um controle com número de jogador conhecido
-    em `jogadores` (endereço em 12 hex minúsculos → número) passa à chave desse jogador
-    (:func:`chave_do_jogador`); as outras ocupam, na ordem do arquivo, os jogadores de 1 a 4 que
-    sobraram, e o resto sai. Não toca em `dados`.
+    Dono único da limpeza (o Exportar «para compartilhar»). Saem o «Meu comando», a `ponte` e os
+    carimbos. Cada seção de `controllers` vai à chave do jogador (:func:`chave_do_jogador`) do
+    número que `jogadores` (endereço → número) lhe dá; as sem número ocupam, na ordem do arquivo,
+    os jogadores de 1 a 4 que sobraram, e o resto sai. Não toca em `dados`.
     """
     import copy
 
@@ -1639,13 +1637,10 @@ def controles_de_fora_nos_daqui(
 ) -> tuple[dict[str, Any], int, int]:
     """As seções por controle de um arquivo de fora, levadas aos controles desta máquina.
 
-    `daqui` são os endereços (12 hex, minúsculos) dos controles ligados, na ordem do jogador;
-    `jogadores` dá o número de jogador de cada um deles, quando se sabe (sem número, vale a
-    posição em `daqui`); `conhecidos` são os endereços de controles que esta máquina já viu e que
-    não estão ligados agora. A seção de um controle ligado ou conhecido fica onde está; a da chave
-    do jogador N vai ao controle daqui do jogador N; a de endereço que não conhecemos, e a do
-    jogador que não está aqui, vão ao primeiro controle daqui ainda sem seção. O que não achou
-    controle sai. Devolve `(seções, quantas foram, quantas saíram)`.
+    `daqui`: os endereços dos ligados, na ordem do jogador; `jogadores`: o número de cada um (sem
+    ele, a posição); `conhecidos`: os que esta máquina já viu. A seção de ligado ou conhecido fica;
+    a do jogador N vai ao controle daqui do jogador N; as outras, ao primeiro daqui ainda sem
+    seção, e o resto sai. Devolve `(seções, quantas foram, quantas saíram)`.
     """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
