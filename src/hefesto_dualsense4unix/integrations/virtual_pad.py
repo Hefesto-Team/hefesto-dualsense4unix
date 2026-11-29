@@ -481,24 +481,13 @@ _paciencia_do_boot = {"gasta": False}
 
 
 def segundos_desde_o_boot() -> float | None:
-    """Há quantos segundos o kernel subiu (`/proc/uptime`), ou `None` se ilegível."""
-    try:
-        with open("/proc/uptime", encoding="utf-8") as arquivo:
-            return float(arquivo.read().split()[0])
-    except (OSError, ValueError, IndexError):
-        return None
+    """Segundos desde que o kernel subiu, ou `None` sem o relógio."""
+    relogio = getattr(time, "CLOCK_BOOTTIME", None)
+    return None if relogio is None else time.clock_gettime(relogio)
 
 
 def prazo_do_bind() -> tuple[float, bool]:
-    """`(prazo_s, do_boot)`: quanto o bind do uhid espera agora.
-
-    Nos primeiros `JANELA_DO_BOOT_S` depois de o kernel subir, o `hid_playstation`
-    e a sessão ainda estão assentando, e a falta do bind é espera, não degrau para
-    o uinput: o prazo é `UHID_BIND_TIMEOUT_DO_BOOT_S`, no fio do nascimento (que
-    não para o laço). Um uhid que nunca binda gasta essa paciência uma vez só:
-    os pads seguintes caem no prazo curto de sempre, sem fila de dez segundos por
-    jogador. Fora do boot, ou sem ler o `/proc/uptime`, vale o prazo de antes.
-    """
+    """`(prazo_s, do_boot)` do bind do uhid: longo nos `JANELA_DO_BOOT_S` do boot, uma vez só."""
     if _paciencia_do_boot["gasta"]:
         return UHID_BIND_TIMEOUT_S, False
     subiu_ha = segundos_desde_o_boot()
