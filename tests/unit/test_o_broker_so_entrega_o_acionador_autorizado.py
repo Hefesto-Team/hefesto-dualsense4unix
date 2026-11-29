@@ -16,6 +16,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
@@ -25,7 +26,6 @@ import evdev
 import pytest
 
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
-from hefesto_dualsense4unix.core import evdev_reader
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 from hefesto_dualsense4unix.utils import maquina
 from tests.unit import test_o_acionador_le_o_aparelho_declarado_sem_o_grupo_input as leitura
@@ -41,7 +41,8 @@ OUTRA = "046d:c31c:0123abcd"
 
 
 def _lista(caminho: Path, *chaves: str, modo: int = 0o644) -> Path:
-    caminho.write_text("".join(f"{c}\n" for c in chaves), encoding="ascii")
+    caminho.write_text("".join(
+        f"{c}\n" if " " in c else f"{c} 30,31\n" for c in chaves), encoding="ascii")
     caminho.chmod(modo)
     return caminho
 
@@ -64,6 +65,16 @@ def test_o_teclado_fora_da_lista_nao_sai_do_broker(tmp_path: Path) -> None:
     resposta, fd = leitura._pedir(_broker(mesa, _lista(tmp_path / "com", OUTRA, CHAVE)), no, CHAVE)
     assert resposta["ok"] and fd is not None, resposta
     os.close(fd)
+
+
+def test_a_chave_na_lista_sem_tecla_nem_bilhete_pede_a_senha(tmp_path: Path) -> None:
+    """A lista de antes (só a chave, sem teclas) não serve nada: o aparelho pede a senha de novo."""
+    mesa = leitura._Mesa(tmp_path)
+    no = mesa.no("event3")
+    lista = _lista(tmp_path / "antiga", f"{CHAVE}")
+    lista.write_text(f"{CHAVE}\n", encoding="ascii")
+    resposta, fd = leitura._pedir(_broker(mesa, lista), no, CHAVE)
+    assert fd is None and resposta["error"] == "reject_nao_autorizado", resposta
 
 
 @pytest.mark.parametrize("estrago", ["escrita-dos-outros", "escrita-do-grupo", "link"])
@@ -101,7 +112,7 @@ def test_retirar_tira_da_lista_sem_senha_e_o_broker_para_de_servir(tmp_path: Pat
     pedido = json.dumps({"cmd": "acionador_retirar", "acionador": CHAVE}).encode()
     resposta, fd = broker.handle_line(1, leitura.UID, pedido)
     assert resposta["ok"] and fd is None, resposta
-    assert lista.read_text(encoding="ascii") == f"{OUTRA}\n"
+    assert lista.read_text(encoding="ascii") == f"{OUTRA} 30,31\n"
     assert lista.stat().st_mode & 0o777 == 0o644
 
     resposta, fd = leitura._pedir(broker, no, CHAVE)
@@ -109,7 +120,7 @@ def test_retirar_tira_da_lista_sem_senha_e_o_broker_para_de_servir(tmp_path: Pat
 
     torto = json.dumps({"cmd": "acionador_retirar", "acionador": "nada"}).encode()
     assert not broker.handle_line(1, leitura.UID, torto)[0]["ok"]
-    assert lista.read_text(encoding="ascii") == f"{OUTRA}\n"
+    assert lista.read_text(encoding="ascii") == f"{OUTRA} 30,31\n"
 
 
 def test_o_cliente_pede_a_retirada_pela_chave(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -176,33 +187,43 @@ def _ajudante(pasta: Path, verbo: str, entrada: str,
 def test_o_ajudante_autoriza_uma_chave_por_vez_e_nunca_duplica(tmp_path: Path) -> None:
     pasta = tmp_path / "acionadores"
     lista = pasta / "autorizados"
-    assert _ajudante(pasta, "autorizar", f"{CHAVE}\n").returncode == 0
-    assert _ajudante(pasta, "autorizar", f"{CHAVE}\n").returncode == 0
-    assert _ajudante(pasta, "autorizar", OUTRA).returncode == 0
-    assert lista.read_text(encoding="ascii").splitlines() == sorted([CHAVE, OUTRA])
+    assert _ajudante(pasta, "autorizar", f"{CHAVE} 30,31\n").returncode == 0
+    assert _ajudante(pasta, "autorizar", f"{CHAVE} 31,30\n").returncode == 0
+    assert _ajudante(pasta, "autorizar", f"{OUTRA} 5\n").returncode == 0
+    assert lista.read_text(encoding="ascii").splitlines() == sorted(
+        [f"{CHAVE} 30,31", f"{OUTRA} 5"])
     assert lista.stat().st_mode & 0o777 == 0o644
     assert hb.acionadores_autorizados(str(lista)) == {CHAVE, OUTRA}
 
-    for torta in ("nada\n", "1234:abcd:0123abc\n", f"{CHAVE.upper()}\n", "\n", ""):
+    for torta in ("nada\n", "1234:abcd:0123abc\n", f"{CHAVE.upper()}\n", "\n", "",
+                  f"{CHAVE} 30;31\n", f"{CHAVE} 768\n", f"{CHAVE} a,b\n"):
         feito = _ajudante(pasta, "autorizar", torta)
         assert feito.returncode == 2, (torta, feito.stderr)
-    assert lista.read_text(encoding="ascii").splitlines() == sorted([CHAVE, OUTRA])
+    assert lista.read_text(encoding="ascii").splitlines() == sorted(
+        [f"{CHAVE} 30,31", f"{OUTRA} 5"])
     assert sorted(p.name for p in pasta.iterdir()) == ["autorizados"]
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="o ajudante como root escreve no /var/lib real")
-def test_semear_so_cria_a_lista_na_migracao(tmp_path: Path) -> None:
+def test_o_ajudante_sem_teclas_abre_o_bilhete_e_so_isso(tmp_path: Path) -> None:
     pasta = tmp_path / "acionadores"
     lista = pasta / "autorizados"
-    assert _ajudante(pasta, "semear", f"{CHAVE}\nlixo\n{OUTRA}\n").returncode == 0
-    assert lista.read_text(encoding="ascii").splitlines() == sorted([CHAVE, OUTRA])
-    _lista(lista, CHAVE)
-    assert _ajudante(pasta, "semear", f"{OUTRA}\n").returncode == 0
-    assert lista.read_text(encoding="ascii") == f"{CHAVE}\n", "o segundo install semeou de novo"
+    agora = time.time()
+    assert _ajudante(pasta, "autorizar", f"{CHAVE}\n").returncode == 0
+    (entrada,) = lista.read_text(encoding="ascii").split()[1:]
+    assert entrada.startswith("aprende=")
+    assert agora + hb.ACIONADOR_APRENDE_S - 5 <= int(entrada.split("=")[1]) <= (
+        agora + hb.ACIONADOR_APRENDE_S + 5)
+    autorizacao = hb.ler_a_lista_dos_acionadores(str(lista))[CHAVE]
+    assert autorizacao.teclas == frozenset() and autorizacao.aprende(agora)
+    assert not autorizacao.serve(agora + hb.ACIONADOR_APRENDE_S + 10)
 
-    vazia = tmp_path / "vazia"
-    assert _ajudante(vazia, "semear", "").returncode == 0
-    assert (vazia / "autorizados").read_text(encoding="ascii") == ""
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="o ajudante como root escreve no /var/lib real")
+def test_o_ajudante_nao_semeia_mais(tmp_path: Path) -> None:
+    feito = _ajudante(tmp_path / "acionadores", "semear", f"{CHAVE}\n")
+    assert feito.returncode == 2
+    assert not (tmp_path / "acionadores" / "autorizados").exists()
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="como root o ajudante usa o /var/lib real")
@@ -227,7 +248,8 @@ def test_a_politica_pede_a_senha_de_administrador_e_aponta_o_ajudante() -> None:
                            "allow_active": "auth_admin"}
         anotado = {a.get("key"): a.text for a in acao.findall("annotate")}
         caminhos.append(anotado["org.freedesktop.policykit.exec.path"])
-        assert acao.findtext("message") == "O Hefesto vai ler todas as teclas deste aparelho."
+        assert acao.findtext("message") == (
+            "O Hefesto vai ler a próxima tecla deste aparelho e, depois, só as teclas escolhidas.")
     assert tuple(caminhos) == maquina.AJUDANTES_DO_ACIONADOR
 
 
@@ -237,26 +259,17 @@ def _funcao(nome: str) -> str:
     return texto[inicio:texto.index("\n}\n", inicio) + 3]
 
 
-def test_o_install_semeia_as_chaves_declaradas_e_instala_antes_do_broker_subir(
-        tmp_path: Path) -> None:
-    casa = tmp_path / "casa"
-    conf = casa / ".config" / "hefesto-dualsense4unix"
-    conf.mkdir(parents=True)
-    (conf / "maquina.json").write_text(json.dumps({"acionadores": {
-        CHAVE: {"controle": "aabbcc000001"}, OUTRA: {"controle": "aabbcc000002"}}}))
-    nome = "_chaves_dos_acionadores_declarados"
-    roteiro = f"{_funcao(nome)}\n{nome}\n"
-    feito = subprocess.run(["bash", "-c", roteiro], capture_output=True, text=True, check=False,
-                           env={"PATH": os.environ["PATH"], "HOME": str(casa)}, timeout=30)
-    assert sorted(feito.stdout.split()) == sorted([CHAVE, OUTRA]), feito.stderr
-
+def test_o_install_nao_semeia_a_lista_e_instala_antes_do_broker_subir() -> None:
+    """A lista do root só cresce pela senha: o install não lê o ``maquina.json`` da conta."""
+    texto = CAMADA.read_text(encoding="utf-8")
+    assert "_chaves_dos_acionadores_declarados" not in texto
+    assert "semear" not in texto
     corpo = _funcao("install_broker_host")
-    assert corpo.index("_instalar_o_acionador_raiz") < corpo.index("enable --now"), (
-        "a lista tem de existir antes do broker novo subir, ou o pedal declarado some")
+    assert corpo.index("_instalar_o_acionador_raiz") < corpo.index("enable --now")
     instalar = _funcao("_instalar_o_acionador_raiz")
-    assert "semear" in instalar and "/usr/share/polkit-1/actions/" in instalar
-    assert "NOPASSWD" not in CAMADA.read_text(encoding="utf-8").split(
-        "_instalar_o_acionador_raiz() {", 1)[1].split("\n}\n", 1)[0]
+    assert "/usr/share/polkit-1/actions/" in instalar and "sudo \"${_ac_alvo}\"" not in instalar
+    corpo_instalar = texto.split("_instalar_o_acionador_raiz() {", 1)[1].split("\n}\n", 1)[0]
+    assert "NOPASSWD" not in corpo_instalar
 
 
 def test_o_aparelho_fora_da_lista_diz_que_falta_autorizar(
@@ -389,7 +402,7 @@ def test_o_acionador_autorizado_chega_a_cada_jogador_da_mesa_mista(
     lista = _lista(tmp_path / "autorizados", *([usb.CHAVE] if autorizado else [OUTRA]))
     monkeypatch.setattr(maquina, "RAIZ_DAS_ENTRADAS", str(tmp_path / "input"))
     monkeypatch.setattr(evdev, "InputDevice", leitura._recusar)
-    monkeypatch.setattr(evdev_reader, "_input_device_do_fd", lambda fd, _c: (
+    monkeypatch.setattr(maquina, "_aparelho_retransmitido", lambda fd, _c: (
         os.close(fd), mesa.acionador)[1])
 
     def broker(_no: str, chave: str) -> tuple[int | None, str]:
