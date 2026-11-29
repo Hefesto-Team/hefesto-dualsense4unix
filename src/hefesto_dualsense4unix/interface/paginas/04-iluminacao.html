@@ -2405,7 +2405,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     <button class="r-importar" title="Carrega um perfil de arquivo .json.">Importar</button>
     <button class="r-exportar" data-campo="rodape.exportar"
             data-hef-alvo="atributo" data-hef-atributo="title"
-            title="Escreve o perfil ativo num arquivo .json, para guardar ou levar para outra máquina.">Exportar</button>
+            aria-haspopup="menu" title="Escreve o perfil ativo num arquivo .json, para guardar ou levar para outra máquina.">Exportar</button>
   </div>
 
 </div>
@@ -2513,7 +2513,11 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     const b = e.target.closest && e.target.closest('.modo-auto');
     if (b) setTimeout(() => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'), 0);
   });
-  const fechar = () => document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+  const fechar = () => {
+    document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+    if (alvo && !alvo.isConnected) esconder();
+  };
   document.addEventListener('contextmenu', e => {
     e.preventDefault(); fechar();
     const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.setAttribute('role', 'menu');
@@ -2544,6 +2548,19 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     }
     setTimeout(fechar, 0);
   });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.r-exportar[aria-haspopup="menu"]');
+    if (!b) return;
+    const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.id = 'menu-exportar';
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Exportar o perfil'); m.style.minWidth = '250px';
+    m.innerHTML = '<button type="button" role="menuitem" data-gesto="exportar" data-v="meu" data-dica="O arquivo inteiro, como está aqui">Para outro computador meu</button>'
+      + '<button type="button" role="menuitem" data-gesto="exportar" data-v="compartilhar" data-dica="Sai sem a identidade dos seus controles; os ajustes seguem o número do jogador">Para compartilhar</button>';
+    document.body.append(m);
+    const r = b.getBoundingClientRect();
+    m.style.right = (innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
 })();
 (() => {
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
@@ -2676,10 +2693,15 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     const pilotado = document.querySelector('.hef-pos.on');
     return el.classList.contains('hef-pos') && pilotado ? el.classList.contains('on') : a.checked;
   };
+  const LUZES = ['ligado', 'on', 'marcada'];
+  const acendem = new WeakSet();
   const estado = el => {
     const papel = el.getAttribute('role'), a = alvoDoRotulo(el);
     if (a && (papel === 'radio' || papel === 'checkbox')) ajustar(el, 'aria-checked', String(marcado(el, a)));
-    else if (papel === 'switch') ajustar(el, 'aria-checked', String(el.classList.contains('ligado')));
+    else if (papel === 'switch') {
+      if (LUZES.some(c => el.classList.contains(c))) { acendem.add(el); ajustar(el, 'aria-checked', 'true'); }
+      else if (acendem.has(el) || !el.hasAttribute('aria-checked')) ajustar(el, 'aria-checked', 'false');
+    }
     else if (papel === 'button' && !el.matches(NATIVO) && el.matches('.degrau,.chip'))
       ajustar(el, 'aria-pressed', String(el.classList.contains('on')));
     else if (el.matches('tr,li')) ajustar(el, 'aria-current', el.classList.contains('ativo') ? 'true' : null);
