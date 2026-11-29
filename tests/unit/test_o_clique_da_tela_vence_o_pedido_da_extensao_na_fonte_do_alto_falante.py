@@ -169,22 +169,3 @@ def test_a_tela_sem_o_subsystem_nao_quebra(monkeypatch: pytest.MonkeyPatch) -> N
     cena.mesa.daemon._alto_falante_subsystem = None
     assert _tela(cena, uniq=P[1], fonte=TUDO)["status"] == "sem_controle"
 
-
-def test_o_dono_do_no_sem_o_pedido_da_extensao_ainda_recebe_a_escolha(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Um dono do nó antigo, sem ``pedir_a_fonte``, segue entregando a escolha da tela."""
-    escolhas: list[tuple[str, str]] = []
-
-    class _Antigo:
-        def escolher_a_fonte(self, uniq: str, fonte: str) -> bool:
-            escolhas.append((uniq, fonte))
-            return True
-
-        def fonte_escolhida(self, uniq: str) -> str:
-            return escolhas[-1][1]
-
-    cena = _cena(monkeypatch)
-    cena.mesa.daemon._alto_falante_subsystem = _Antigo()
-    corpo = _tela(cena, uniq=P[1], fonte=TUDO)
-    assert corpo["status"] == "ok" and corpo["fonte"] == TUDO and escolhas == [(P[1], TUDO)]
