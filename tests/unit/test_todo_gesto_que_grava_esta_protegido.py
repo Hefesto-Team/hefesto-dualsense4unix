@@ -254,6 +254,11 @@ FORA_DA_ARVORE: dict[tuple[str, str], str] = {
         "fecha a janela pelo `GLib.idle_add` do `JanelaDaAba.fechar` guardado em "
         "`hefesto_vivo._FECHAR_A_JANELA`; a régua de clique que o acionasse "
         "fecharia a própria janela que mede",
+    ("07-lancadores.html", "abrir-a-configuracao-do-lancador"):
+        "a engrenagem da extensão de lançador roda o `lancador.configuracao` do manifesto "
+        "fora da caixa (`subprocess.Popen`, A-ENGRENAGEM-DO-LANCADOR-ABRE-A-CONFIGURACAO-DELE-01, "
+        "29/11/2026): o perigo é um programa abrindo na sessão de quem usa, e isso não é "
+        "chamada a uma porta de disco",
 }
 
 

@@ -17,7 +17,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - o ``GESTO_DO_SIM`` trocado por ``ligar-modificacao`` na chave reprova
   ``test_a_chave_que_pede_o_sim_abre_a_folha_e_a_dica_fica_curta``;
 - o cartão que corta a lista em dez reprova
-  ``test_a_extensao_de_22_permissoes_mostra_as_22_sem_cortar``.
+  ``test_a_extensao_de_22_permissoes_mostra_as_22_sem_cortar``;
+- o ``grava=`` tirado do gesto ``ver-o-sim-da-modificacao`` reprova
+  ``test_o_gesto_do_sim_declara_que_grava`` (o gesto que não tem o que ler liga pela chave, e a
+  régua de clique o tomaria por inofensivo).
 """
 from __future__ import annotations
 
@@ -174,3 +177,11 @@ def test_a_janela_da_folha_nasce_na_pagina_e_o_desenho_a_traz() -> None:
     assert 'id="aceitar"' in telas and 'id="sim-janela"' in telas
     assert "Aceitar e ligar · Modo imersão" in telas
     assert "{{SIM}}" not in telas
+
+
+def test_o_gesto_do_sim_declara_que_grava() -> None:
+    from hefesto_dualsense4unix.interface import pacotes
+
+    _a07()
+    assert ("07-lancadores.html", exp.GESTO_DO_SIM) in pacotes.perigosos(), (
+        "sem nada a ler, o gesto liga pela chave: grava como o ligar-modificacao")
