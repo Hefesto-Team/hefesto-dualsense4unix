@@ -75,6 +75,7 @@ def lugares(tmp_path: pathlib.Path) -> Lugares:
 
 
 def test_o_padrao_vale_fora_do_jogo_e_o_valor_do_jogo_vale_nele(lugares: Lugares) -> None:
+    """Prova da D-2911-A-OPCAO-DA-EXTENSAO-VALE-POR-JOGO-NOS-TIPOS-SIMPLES."""
     m = _manifesto()
     opcoes.guardar(m, "forca", 50, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM)

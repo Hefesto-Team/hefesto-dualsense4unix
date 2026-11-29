@@ -48,6 +48,7 @@ def test_os_tipos_da_tabela_e_do_esquema_sao_os_mesmos_tres() -> None:
 
 
 def test_o_manifesto_com_o_tipo_perfil_e_recusado_com_a_frase(tmp_path: Path) -> None:
+    """Prova da D-2911-O-TIPO-PERFIL-SAI-DO-MANIFESTO."""
     pasta = _fonte(tmp_path / "p", ["processo", "perfil"])
     with pytest.raises(m.ManifestoRecusadoError) as exc:
         m.ler_manifesto(pasta)
