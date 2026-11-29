@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53234,
+      "piso": 53247,
       "por_item": {
         "app/actions/atualizador.py": 105,
         "app/actions/carona_do_wrapper.py": 174,
@@ -33,7 +33,7 @@
         "app/telas/vibracao.py": 211,
         "app/textos_de_aplicacao.py": 72,
         "app/tray.py": 63,
-        "broker/hidraw_broker.py": 608,
+        "broker/hidraw_broker.py": 607,
         "cli/app.py": 114,
         "cli/cmd_doctor.py": 101,
         "cli/cmd_lightbar_reset.py": 64,
@@ -73,7 +73,7 @@
         "daemon/servidor_dsu.py": 45,
         "daemon/state_store.py": 67,
         "daemon/subsystems/__init__.py": 53,
-        "daemon/subsystems/alto_falante.py": 528,
+        "daemon/subsystems/alto_falante.py": 530,
         "daemon/subsystems/autoswitch.py": 45,
         "daemon/subsystems/base.py": 78,
         "daemon/subsystems/bt_mic.py": 243,
@@ -95,7 +95,7 @@
         "daemon/subsystems/poll.py": 94,
         "daemon/subsystems/recado_do_microfone.py": 137,
         "daemon/subsystems/rumble.py": 192,
-        "daemon/subsystems/tato_vivo.py": 407,
+        "daemon/subsystems/tato_vivo.py": 414,
         "daemon/subsystems/telemetria_do_jogo.py": 45,
         "daemon/subsystems/vibracao_do_jogo.py": 47,
         "daemon/udp_server.py": 62,
@@ -223,7 +223,7 @@
         "mods/instalador.py": 218,
         "mods/manifesto.py": 118,
         "mods/opcoes.py": 72,
-        "mods/porta.py": 379,
+        "mods/porta.py": 384,
         "mods/supervisor.py": 310,
         "mods/tema.py": 82,
         "profiles/autoswitch.py": 129,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto navegar-2811, medido na integração",
+      "razao": "o contrato das funções novas do conjunto porta-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -667,6 +667,12 @@
           "de": 53228,
           "para": 53234,
           "razao": "o contrato das funções novas do conjunto navegar-2811, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53234,
+          "para": 53247,
+          "razao": "o contrato das funções novas do conjunto porta-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
