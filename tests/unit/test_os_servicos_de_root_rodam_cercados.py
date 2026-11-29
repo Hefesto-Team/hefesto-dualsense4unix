@@ -261,3 +261,29 @@ def test_mordida_o_vigia_com_tmp_privado_reprova(unidades: dict[str, str]) -> No
     assert tmp_que_cala_o_wpa(texto + "\nPrivateTmp=yes\n") == ["PrivateTmp=yes"]
     sem_tmp = "\n".join(ln for ln in texto.splitlines() if ln != "ReadWritePaths=/tmp")
     assert tmp_que_cala_o_wpa(sem_tmp) == ["/tmp fora dos ReadWritePaths"]
+
+
+def reinicia_a_porta_pelo_no(texto: str) -> bool:
+    """O roteiro da unit abre o nó do aparelho em /dev/bus/usb para o USBDEVFS_RESET (0x5514)."""
+    roteiro = _roteiro(texto)
+    return "/bus/usb/" in roteiro and "0x5514" in roteiro
+
+
+def nos_que_a_cerca_fecha(texto: str) -> list[str]:
+    """O nó de /dev que o roteiro abre e a unit fecha: o ProtectClock implica `DeviceAllow`."""
+    if "ProtectClock=yes" not in _diretivas(texto) or not reinicia_a_porta_pelo_no(texto):
+        return []
+    liberados = {v.split()[0] for v in _valor(texto, "DeviceAllow")}
+    return [] if "char-usb_device" in liberados else ["char-usb_device"]
+
+
+def test_o_reset_da_porta_do_vigia_alcanca_o_no_do_dongle(unidades: dict[str, str]) -> None:
+    texto = unidades["hefesto-wifi-usb-vigia.service"]
+    assert reinicia_a_porta_pelo_no(texto), "o wifi_usb.sh mudou o jeito de reiniciar a porta"
+    assert {n: nos_que_a_cerca_fecha(unidades[n]) for n in CERCADAS} == {n: [] for n in CERCADAS}
+
+
+def test_mordida_o_vigia_sem_o_no_usb_reprova(unidades: dict[str, str]) -> None:
+    texto = unidades["hefesto-wifi-usb-vigia.service"]
+    sem = "\n".join(ln for ln in texto.splitlines() if not ln.startswith("DeviceAllow="))
+    assert nos_que_a_cerca_fecha(sem) == ["char-usb_device"]
