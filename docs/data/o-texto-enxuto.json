@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53180,
+      "piso": 53228,
       "por_item": {
         "app/actions/atualizador.py": 105,
         "app/actions/carona_do_wrapper.py": 174,
@@ -35,7 +35,7 @@
         "app/tray.py": 63,
         "broker/hidraw_broker.py": 608,
         "cli/app.py": 114,
-        "cli/cmd_doctor.py": 99,
+        "cli/cmd_doctor.py": 101,
         "cli/cmd_lightbar_reset.py": 64,
         "cli/cmd_mic.py": 61,
         "cli/cmd_profile.py": 59,
@@ -66,7 +66,7 @@
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
         "daemon/ipc_handlers.py": 1209,
-        "daemon/launch_env.py": 682,
+        "daemon/launch_env.py": 687,
         "daemon/lifecycle.py": 1214,
         "daemon/protocols.py": 61,
         "daemon/sensor_hub.py": 218,
@@ -152,8 +152,8 @@
         "integrations/ponte_escada.py": 204,
         "integrations/ponte_tentativa.py": 221,
         "integrations/porta_do_som.py": 129,
-        "integrations/prontuario_dos_jogos.py": 161,
-        "integrations/proton_pin.py": 322,
+        "integrations/prontuario_dos_jogos.py": 162,
+        "integrations/proton_pin.py": 332,
         "integrations/qualificar_proton.py": 58,
         "integrations/quem_o_jogo_le.py": 46,
         "integrations/quem_ouve_o_microfone.py": 106,
@@ -164,8 +164,9 @@
         "integrations/retrato_do_som.py": 132,
         "integrations/sentinela_do_wrapper.py": 153,
         "integrations/sinal_da_barra.py": 180,
+        "integrations/steam_em_caixa.py": 59,
         "integrations/steam_input_ponte.py": 193,
-        "integrations/steam_launch_options.py": 521,
+        "integrations/steam_launch_options.py": 470,
         "integrations/storm_doctor.py": 138,
         "integrations/tela_do_jogo.py": 67,
         "integrations/transiente_do_jogo.py": 121,
@@ -179,7 +180,7 @@
         "integrations/vestido_de_dualsense.py": 47,
         "integrations/vigia_do_jogo_novo.py": 47,
         "integrations/virtual_pad.py": 261,
-        "integrations/window_detect.py": 88,
+        "integrations/window_detect.py": 72,
         "interface/aba01.py": 168,
         "interface/aba02.py": 199,
         "interface/aba04.py": 93,
@@ -205,7 +206,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 435,
-        "interface/pacotes/a07_lancadores.py": 752,
+        "interface/pacotes/a07_lancadores.py": 754,
         "interface/pacotes/a08_conexoes.py": 932,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
@@ -245,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto haptica-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto jogos-2811, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -654,10 +655,16 @@
           "de": 53167,
           "para": 53180,
           "razao": "o contrato das funções novas do conjunto haptica-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53180,
+          "para": 53228,
+          "razao": "o contrato das funções novas do conjunto jogos-2811, medido na integração"
         }
       ],
       "unidade": "linhas",
-      "universo": 447
+      "universo": 450
     }
   }
 }
