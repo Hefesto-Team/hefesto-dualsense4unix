@@ -643,11 +643,7 @@ def test_criar_efeito_guarda_na_chave_da_feature_e_preserva_o_resto(feature: str
     prefs["gatilhos_meus_efeitos"] = {"Recuo": {"left": {"mode": "Rigid", "params": [1, 2]}}}
     save_gui_prefs(prefs)
 
-    gesto = pacotes.gesto_da_pagina("*", "criar-efeito")
-    assert gesto is not None
-    gesto(_contexto(pacotes, "Jogo X"),
-          {"feature": feature, "nome": " Meu pulso ", "base": "Pulso", "parametros": {"ritmo": 3}},
-          _Ponte())
+    meus_efeitos.criar_efeito(feature, " Meu pulso ", "Pulso", {"ritmo": 3})
 
     guardado = load_gui_prefs()
     assert guardado[CHAVES[feature]] == {

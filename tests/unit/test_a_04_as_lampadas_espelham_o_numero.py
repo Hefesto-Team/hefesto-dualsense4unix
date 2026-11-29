@@ -323,14 +323,14 @@ def test_os_tres_gestos_da_botoeira_sairam_do_pacote(pac, a04):
             f"o gesto `{morto}` voltou ao pacote sem o widget que o oferecia — "
             f"um gesto que a tela não alcança é código morto, e a decisão mandou "
             f"remover a botoeira inteira em 07/09/2026")
-    assert vivos == {"cor", "apagar", "brilho", "player", "modo-da-luz",
+    assert vivos == {"cor", "brilho", "player", "modo-da-luz",
                      "brilho-luzes", "efeito-da-luz"}, (
         f"a poda da botoeira levou junto um gesto que FICA: {sorted(vivos)}")
 
 
 def test_o_piso_da_aba_desceu_com_a_ordem_do_usuario(a04):
     """A ÚNICA vez em que o piso desce, e tem nome, razão e data."""
-    assert a04.PISO_DA_ABA == 7, (
+    assert a04.PISO_DA_ABA == 6, (
         f"o piso da aba é {a04.PISO_DA_ABA}. Ele desceu DUAS vezes em "
         f"07/09/2026, nas duas ordens de produto — 11 para 8 com a botoeira das "
         f"lâmpadas, 8 para 6 com os dois botões do automático — e subiu UMA em "
@@ -339,7 +339,9 @@ def test_o_piso_da_aba_desceu_com_a_ordem_do_usuario(a04):
         f"efeitos do desenho, e de 9 para 10 em 15/10/2026 com o interruptor «Sem piscar»; "
         f"desceu de 10 para 8 em 16/10/2026, quando saíram o «Sem piscar» e a caixa do "
         f"hexadecimal, que reenviava; desceu de 8 para 7 em 28/10/2026, com o «Criar efeitos "
-        f"novos» que saiu do desenho aprovado em 27/10. Cada degrau pede que o produto decida")
+        f"novos» que saiu do desenho aprovado em 27/10; "
+        f"desceu de 7 para 6 em 29/11/2026, quando o gesto `apagar`, sem botão na página, saiu "
+        f"do pacote. Cada degrau pede que o produto decida")
 
 
 def test_a_linha_de_ressalva_saiu_da_celula_de_leds():
