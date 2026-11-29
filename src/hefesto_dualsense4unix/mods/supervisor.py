@@ -47,11 +47,11 @@ from hefesto_dualsense4unix.mods.instalador import (
     aviso_por_ver,
     commit_novo,
     dar_por_provada,
-    gravar_registro,
     ler_registro,
     manifesto_instalado,
     migrar_os_alcances,
     migrar_os_aparelhos,
+    mudar_o_registro,
     pasta_da_pessoa,
     troca_viva,
     voltar_para_a_anterior,
@@ -1945,10 +1945,12 @@ class Supervisor:
         if migradas := list(dict.fromkeys([*migrar_os_aparelhos(self.lugares, registro),
                                             *migrar_os_alcances(self.lugares, registro)])):
             try:
-                gravar_registro(self.lugares.registro, registro)
+                lg = self.lugares
+                mudar_o_registro(lg, lambda lido: (migrar_os_aparelhos(lg, lido),
+                                                   migrar_os_alcances(lg, lido)))
                 self._marca_do_registro = self._marca()
                 logger.info("mods_sim_aceito_migrado", mods=migradas)
-            except OSError as exc:
+            except (OSError, InstalacaoRecusadaError) as exc:
                 logger.warning("mods_sim_aceito_sem_gravar", err=str(exc))
         self._registro_lido = registro
         em_troca = {k for k, v in registro.items() if v.ligada and troca_viva(v)}
