@@ -743,7 +743,7 @@ def test_o_mais_do_configurar_e_o_da_extensao_e_some_com_o_usuario(lar, ctx, mon
     assert ('<a class="btn mini" href="#" data-gesto="mais-da-modificacao" '
             'data-v="kytyps5:remover" data-onde="conf">Confirmar remoção</a>') in topo, (
         "a confirmação não fecha")
-    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 4, "o ⋮ da janela não diz de onde veio"
+    assert topo.count(f'data-onde="{exp.ONDE_DA_CONF}"') == 5, "o ⋮ da janela não diz de onde veio"
     assert "escolher-o-lancador" not in html, "onde ele está é a extensão quem diz"
 
     a07 = _a07()
