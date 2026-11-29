@@ -87,6 +87,7 @@ class RaizDaCaptura:
 
 class TestOCorePatternVoltaAoDeAntes:
     def test_ligar_e_desligar_deixa_o_valor_de_antes(self, tmp_path: Path) -> None:
+        """D-2911-O-QUE-O-HEFESTO-MUDA-NO-SISTEMA-VOLTA-COMO-ESTAVA."""
         b = RaizDaCaptura(tmp_path)
 
         ligou = b.rodar("--on")

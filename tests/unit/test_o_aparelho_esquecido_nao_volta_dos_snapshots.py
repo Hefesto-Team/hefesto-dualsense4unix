@@ -140,6 +140,7 @@ def _restore(acervo: Path, destino: Path, alvo: str) -> subprocess.CompletedProc
 
 class TestOAutorestoreDevolveSoOQueEstavaNoDisco:
     def test_o_fone_que_ja_faltava_no_snapshot_sadio_nao_volta(self, tmp_path: Path) -> None:
+        """D-2911-O-APARELHO-ESQUECIDO-NAO-VOLTA-DOS-SNAPSHOTS."""
         acervo, destino = tmp_path / "acervo", tmp_path / "bt"
         _snapshot(acervo, _nome(AGORA - 600, "a"), (FONE, CONTROLE))
         _snapshot(acervo, _nome(AGORA - 300, "b"), (CONTROLE,))

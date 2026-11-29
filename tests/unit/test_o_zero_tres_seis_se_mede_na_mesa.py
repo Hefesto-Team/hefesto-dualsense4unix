@@ -96,6 +96,7 @@ def _janela(inst: Any, pontes: int, soma_hz: float, **kw: Any) -> Any:
 
 class TestOControleNegativo:
     def test_a_sessao_fecha_com_uma_janela_sem_ponte(self, inst: Any, tmp_path: Path) -> None:
+        """D-2911-O-ZERO-TRES-SEIS-SE-MEDE-COM-CONTROLE-NEGATIVO-E-ESCADA."""
         assert _rodar(inst, _Mesa(), tmp_path, "--medir") == 0
         linhas = [json.loads(x) for x in (tmp_path / "x.jsonl").read_text().splitlines()]
         assert [li["pontes"] for li in linhas] == [0, 1, 2, 0]
