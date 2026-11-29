@@ -44,7 +44,11 @@ _diario_escrever() {
     if [[ "${tamanho}" -gt 524288 ]]; then
         mv -f -- "${alvo}" "${alvo}.1" 2>/dev/null || true
     fi
-    printf '%s\n' "${linha}" >>"${alvo}" 2>/dev/null || true
+    (umask 0137; printf '%s\n' "${linha}" >>"${alvo}" 2>/dev/null) || true
+    if [[ "${EUID}" -eq 0 ]] && getent group hefesto >/dev/null 2>&1; then
+        chgrp hefesto "${alvo}" "${alvo}.1" 2>/dev/null || true
+    fi
+    chmod 0640 "${alvo}" "${alvo}.1" 2>/dev/null || true
     return 0
 }
 
