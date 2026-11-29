@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
+from hefesto_dualsense4unix.integrations import jogos_locais
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.mods.instalador import Lugares
@@ -139,8 +140,6 @@ def _termo_do_exec(termo: str) -> str:
 def _icone(bloco: censo.LancadorDaModificacao) -> str:
     """O ``Icon`` do atalho do próprio lançador (``lancador.atalhos`` do manifesto, pelo
     ``.desktop`` dele), ou o genérico."""
-    from hefesto_dualsense4unix.integrations import jogos_locais
-
     for nome in bloco.atalhos:
         arquivo = nome if nome.endswith(".desktop") else nome + ".desktop"
         for pasta in jogos_locais.pastas_de_atalhos():
@@ -181,7 +180,8 @@ def texto_do_atalho(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancad
         return None
     linhas = ["[Desktop Entry]", "Type=Application", "Version=1.0", f"Name={nome}",
               f"Exec={comando}", f"Icon={icone if icone is not None else _icone(bloco)}",
-              "Terminal=false", "Categories=Game;", f"X-Hefesto-Extensao={bloco.chave}"]
+              "Terminal=false", "Categories=Game;",
+              f"{jogos_locais.CAMPO_DO_ATALHO_DO_HEFESTO}={bloco.chave}"]
     if jogo.janela:
         linhas.append(f"StartupWMClass={jogo.janela}")
     return "\n".join(linhas) + "\n"

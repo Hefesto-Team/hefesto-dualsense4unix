@@ -74,6 +74,8 @@ def pastas_de_atalhos() -> list[Path]:
 
 _EXEC_RUNGAMEID_RE = re.compile(r"steam://rungameid/(\d+)", re.IGNORECASE)
 
+CAMPO_DO_ATALHO_DO_HEFESTO = "X-Hefesto-Extensao"
+
 _FERRAMENTA_RE = re.compile(
     r"^(?:Proton (?:Experimental|Hotfix|\d)"
     r"|Steam Linux Runtime\b"
@@ -433,7 +435,8 @@ def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
 
     O atalho que declara `StartupWMClass` entra com essa classe. O que não declara (o
     jogo nativo comum) entra com o id do atalho como chave
-    (:func:`_chave_do_atalho_sem_classe`).
+    (:func:`_chave_do_atalho_sem_classe`). O atalho que o Hefesto escreveu para o jogo de uma
+    extensão (`CAMPO_DO_ATALHO_DO_HEFESTO`) não entra: o jogo já vem da segunda origem.
     """
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
     achados: dict[str, JogoLocal] = {}
@@ -462,6 +465,8 @@ def _leitura_dos_atalhos(pastas: Sequence[Path] | None) -> LeituraDosJogos:
                 continue
             entrada = cfg["Desktop Entry"]
             if entrada.get("NoDisplay", "").strip().casefold() == "true":
+                continue
+            if entrada.get(CAMPO_DO_ATALHO_DO_HEFESTO, "").strip():
                 continue
             classe = entrada.get("StartupWMClass", "").strip()
             categorias = {c.strip().casefold()

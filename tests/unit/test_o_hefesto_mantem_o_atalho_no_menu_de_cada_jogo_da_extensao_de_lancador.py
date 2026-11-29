@@ -421,3 +421,33 @@ def test_a_linha_do_leitor_traz_o_abrir_opcional() -> None:
         jogo = censo._jogo_do_leitor({"chave": "a", "nome": "A", "abrir": ruim}, "")
         assert jogo is not None and jogo.abrir == ()
     assert censo._jogo_do_leitor({"chave": "a", "nome": "A"}, "").abrir == ()  # type: ignore[union-attr]
+
+
+def test_o_atalho_que_o_hefesto_pos_nao_vira_jogo_de_fora_dos_lancadores(casa: Path) -> None:
+    """Mordida: tire a marca da terceira origem; o jogo sem janela vira um jogo fantasma
+    «Instalado aqui» de chave ``hefesto-emu-…``, que janela nenhuma anuncia."""
+    from hefesto_dualsense4unix.integrations import jogos_locais
+
+    _extensao(casa)
+    _ligar()
+    _biblioteca(casa, _jogo("a"), _jogo("sem", janela=""))
+    _reler()
+    assert len(_os_dele(casa)) == 2
+    menu = casa / ".local/share/applications"
+    chaves = {j.chave for j in jogos_locais._leitura_dos_atalhos([menu]).jogos}
+    assert not any(c.startswith("hefesto-emu-") for c in chaves)
+    assert "emu.a" not in chaves
+
+
+def test_o_atalho_que_o_hefesto_pos_nao_atesta_o_proprio_comando(casa: Path) -> None:
+    """Mordida: tire a marca do ``executaveis_dos_atalhos_de_jogo``; o atalho que o Hefesto
+    escreveu passa a provar que o comando é de um lançador conhecido."""
+    _extensao(casa)
+    _biblioteca(casa, _jogo("a"))
+    _ligar()
+    assert len(_os_dele(casa)) == 1
+    menu = casa / ".local/share/applications"
+    (menu / "emu.desktop").unlink()
+    (menu / "emu2.desktop").unlink()
+    real = Path(os.path.realpath(casa.parent / "bin" / "emu"))
+    assert real not in censo.executaveis_dos_atalhos_de_jogo(os.environ["PATH"])

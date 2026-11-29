@@ -243,14 +243,18 @@ def _primeiro_termo(linha: str) -> str:
 
 def executaveis_dos_atalhos_de_jogo(caminho: str) -> frozenset[Path]:
     """O arquivo real que o ``Exec`` de cada atalho ``.desktop`` de jogo ou emulador
-    (``CATEGORIAS_DE_LANCADOR``) abre, achado no ``caminho``."""
+    (``CATEGORIAS_DE_LANCADOR``) abre, achado no ``caminho``. O atalho que o Hefesto escreveu
+    (``jogos_locais.CAMPO_DO_ATALHO_DO_HEFESTO``) não conta: ele não atesta o próprio comando."""
     from hefesto_dualsense4unix.integrations import jogos_locais
 
+    marca = jogos_locais.CAMPO_DO_ATALHO_DO_HEFESTO.lower()
     reais: set[Path] = set()
     for pasta in jogos_locais.pastas_de_atalhos():
         for arquivo in pasta.glob("*.desktop"):
             entrada = _entrada_do_atalho(arquivo)
             if not CATEGORIAS_DE_LANCADOR & set(entrada.get("categories", "").split(";")):
+                continue
+            if entrada.get(marca, "").strip():
                 continue
             comando = _primeiro_termo(entrada.get("exec", ""))
             achado = shutil.which(comando, path=caminho) if comando else None
