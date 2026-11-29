@@ -193,6 +193,7 @@ def test_a_janela_lembra_o_nome_do_efeito_junto_com_a_escrita() -> None:
 
 
 def test_esperando_um_jogo_a_faixa_mostra_o_que_o_testar_tocou_e_o_botao_da_aba_jogar() -> None:
+    """D-2911-A-FAIXA-ESPERANDO-MOSTRA-O-TESTAR-PELO-NOME."""
     botao = re.compile(r'<a class="btn mini" href="01-jogar\.html"[^>]*data-dica="Escolha o jogo e '
                        r'abra-o pela aba Jogar">Abrir a aba Jogar</a>')
     for situacao, com_botao in (("esperando", True), ("tocando", False), ("calado", False),
