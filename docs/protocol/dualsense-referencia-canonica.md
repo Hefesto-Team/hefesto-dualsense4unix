@@ -760,7 +760,7 @@ um DualSense.
 Em 01/08 mediu-se a curva do volume do alto-falante: **mudo até 38, satura em
 102** — 60% do curso inerte. A explicação está aqui: o driver desta máquina,
 para fazer o alto-falante soar quando o fone sai, escreve **três** campos —
-`assets/dkms/hid-playstation/hid-playstation.c:1529-1545`, no ramo `else` da
+`assets/dkms/hid-playstation/hid-playstation.c:1536-1552`, no ramo `else` da
 borda de `DS_STATUS1_HP_DETECT`:
 
 ```c
@@ -1607,7 +1607,7 @@ com medição no fio: ver
 [a pilha do Steam Input](pilha-steam-input-xpad-sdl.md), seção 6-bis.
 
 **Os padrões de player LED — FONTE DESTA MÁQUINA.** A tabela sai do driver, em
-`assets/dkms/hid-playstation/hid-playstation.c:1888-1894`, e o comentário logo
+`assets/dkms/hid-playstation/hid-playstation.c:1895-1901`, e o comentário logo
 acima (`:1831-1834`) diz de onde a tabela vem: *"Behavior on the PlayStation 5
 console is to center the player id across the LEDs"*.
 
