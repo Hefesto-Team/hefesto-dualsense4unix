@@ -1524,7 +1524,6 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         radio = campos_do_radio(ctx)
     with medida.parte("mapa"):
         mapa = _html_do_mapa()
-    teste = campos_do_teste(ctx)
     return {
         **campos_do_mapear(),
         "colunas": colunas,
@@ -1536,14 +1535,13 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         "externos-lista": _html_dos_externos(ctx),
         "extensoes-lista": _html_do_agora_das_extensoes(),
         "mic-escopo": escopo_do_botao_do_mic(st),
-        **radio,
-        **teste,
+        **radio, **campos_do_teste(ctx),
         "alvo-aberto": _alvo_de_saida(ctx),
         "sem-driver": _frase_do_sem_driver(st),
         "radio-fragil": _frase_do_radio_fragil(st),
         "sem_dono": {},
         "cobertura": {"pintados": 1 + 2 + 5 + len(confissao)
-                      + 1 + 13 + len(teste)
+                      + 1 + 13 + len(CAMPOS_DO_TESTE)
                       + sum(len(v) for v in colunas.values()),
                       "sem_dono": len(SEM_DONO)},
     }
@@ -2766,319 +2764,6 @@ def html_do_acionador(cena: dict[str, Any], desenho: str) -> str:
         '<style data-campo="acionador-brilho-de-fora" data-hef-alvo="html">'
         f'{c["acionador-brilho-de-fora"]}</style>'
         '</div></div>')
-
-TITULO_DO_TESTE = "Testar o controle"
-DICA_DO_TESTE = "Solte os analógicos e aperte cada botão"
-SEGUNDOS_DO_REPOUSO = 3.0
-SEGUNDOS_DE_CADA_MOTOR = 0.6
-FORCA_DO_TESTE_DOS_MOTORES = 200
-DICA_DO_DESVIO = "Parado, ele deveria marcar perto de zero"
-DICA_DOS_BOTOES = "Os vistos acendem no desenho"
-DICA_DO_FIRMWARE_ANTIGO = "Atualize no PS5 ou no atualizador da Sony"
-DICA_DA_ZONA_MORTA = "Grava a zona morta só neste controle"
-DICA_DOS_MOTORES = "Vibra o esquerdo e depois o direito"
-DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
-PREFIXO_DO_TESTE = "tc-"
-COR_DO_VISTO = "{fill:#bd93f9}"
-DICA_DO_TESTAR = "Mede os analógicos, os botões, os motores e o firmware"
-LINHA_DO_TESTE_NO_CARTAO = (
-    '<span class="gc-est"><span class="est">Teste<a class="btn roxo" href="#testar-controle" '
-    f'data-gesto="testar-controle" data-dica="{DICA_DO_TESTAR}" style="margin-left:auto;'
-    'height:20px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center;'
-    f'text-decoration:none">{TITULO_DO_TESTE}</a></span></span>')
-PECA_DO_BOTAO_DO_TESTE = {"l2_btn": "l2", "r2_btn": "r2", "create": "share", "l3": "stick_l",
-                          "r3": "stick_r"}
-
-
-@_dataclasses.dataclass
-class _Medida:
-    """O que o teste viu de um controle desde que a janela o escolheu."""
-
-    uniq: str
-    desde: float
-    repouso_e: list[tuple[int, int]] = _dataclasses.field(default_factory=list)
-    repouso_d: list[tuple[int, int]] = _dataclasses.field(default_factory=list)
-    l2: list[int] = _dataclasses.field(default_factory=list)
-    r2: list[int] = _dataclasses.field(default_factory=list)
-    apertos: list[frozenset[str]] = _dataclasses.field(default_factory=list)
-    dedos: int | None = None
-    leu: bool = False
-
-
-_TESTE: _Medida | None = None
-_TRAVA_DO_TESTE = threading.Lock()
-
-
-def comecar_o_teste(uniq: str, agora: float | None = None) -> None:
-    """A medida do controle `uniq` começa do zero; o repouso conta a partir daqui."""
-    global _TESTE
-    with _TRAVA_DO_TESTE:
-        _TESTE = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
-
-
-def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
-    """Uma leitura do `inputs` do controle em teste entra na medida (o repouso só nos 3 s)."""
-    from hefesto_dualsense4unix.interface.cartao_do_controle import dedos_do_inputs
-
-    with _TRAVA_DO_TESTE:
-        m = _TESTE
-        if m is None or str(entrada.get("uniq") or "") != m.uniq:
-            return
-        lido = entrada.get("inputs")
-        if not isinstance(lido, dict):
-            return
-        crus = [lido.get(k) for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")]
-        if not all(isinstance(v, int) and not isinstance(v, bool) for v in crus):
-            return
-        eixos = tuple(int(v) for v in crus)
-        m.leu = True
-        if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
-            m.repouso_e.append((eixos[0], eixos[1]))
-            m.repouso_d.append((eixos[2], eixos[3]))
-        m.l2.append(eixos[4])
-        m.r2.append(eixos[5])
-        m.apertos.append(frozenset(str(b) for b in lido.get("buttons") or ()))
-        dedos = dedos_do_inputs(lido)
-        if dedos is not None:
-            m.dedos = max(m.dedos or 0, len(dedos))
-
-
-@_dataclasses.dataclass(frozen=True)
-class LinhaDoTeste:
-    """Uma linha da ficha: o rótulo, o valor (o travessão quando ainda não se sabe) e o estado."""
-
-    rotulo: str
-    valor: str
-    certo: bool = False
-    aviso: bool = False
-    dica: str = ""
-    gesto: str = ""
-    botao: str = ""
-
-
-@_dataclasses.dataclass(frozen=True)
-class FichaDoTeste:
-    """O que a janela mostra e o «Copiar a ficha» copia, de um dono só."""
-
-    nome: str
-    linhas: tuple[LinhaDoTeste, ...]
-    zona_morta: int | None
-    vistos: frozenset[str]
-
-
-def _desvio_da_medida(amostras: list[tuple[int, int]], m: _Medida, agora: float) -> float | None:
-    from hefesto_dualsense4unix.core import curva_do_analogico as curva
-
-    if agora - m.desde < SEGUNDOS_DO_REPOUSO:
-        return None
-    return curva.desvio_do_repouso(amostras)
-
-
-def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
-                   zona_atual: int = 0) -> FichaDoTeste:
-    """A ficha do controle em teste. O que não se mediu ainda é travessão, nunca zero."""
-    from hefesto_dualsense4unix.core import curva_do_analogico as curva
-    from hefesto_dualsense4unix.core.backend_pydualsense import conselho_do_firmware
-
-    nada = TRAVESSAO_DA_LINHA
-    leu = m is not None and m.leu
-    desvios = ((_desvio_da_medida(m.repouso_e, m, agora), _desvio_da_medida(m.repouso_d, m, agora))
-               if m is not None and leu else (None, None))
-    propostas = [curva.proposta_de_zona_morta(d) for d in desvios]
-    zona = max((z for z in propostas if z is not None), default=None)
-    if zona is not None and zona <= zona_atual:
-        zona = None
-
-    def analogico(rotulo: str, desvio: float | None, proposta: int | None) -> LinhaDoTeste:
-        if desvio is None:
-            return LinhaDoTeste(rotulo, nada)
-        return LinhaDoTeste(rotulo, f"Desvio de {round(desvio)}%", certo=proposta is None,
-                            aviso=proposta is not None,
-                            dica=DICA_DO_DESVIO if proposta is not None else "")
-
-    linhas = [analogico("Analógico esquerdo", desvios[0], propostas[0])]
-    if zona is not None:
-        linhas.append(LinhaDoTeste("", f"Usar zona morta de {zona}%", gesto="teste-zona-morta",
-                                   dica=DICA_DA_ZONA_MORTA))
-    linhas.append(analogico("Analógico direito", desvios[1], propostas[1]))
-    vistos: frozenset[str] = frozenset()
-    if m is not None and leu:
-        l2, r2 = curva.curso_do_gatilho(m.l2), curva.curso_do_gatilho(m.r2)
-        no_fim = l2 == r2 == curva.GATILHO_NO_FIM
-        linhas.append(LinhaDoTeste("Gatilhos", f"L2 {l2} · R2 {r2}", certo=no_fim))
-        quantos, total = curva.botoes_vistos(m.apertos)
-        vistos = frozenset(b for a in m.apertos for b in a if b in curva.BOTOES_DO_TESTE)
-        linhas.append(LinhaDoTeste("Botões", f"{quantos} de {total}", certo=quantos == total,
-                                   dica=DICA_DOS_BOTOES))
-    else:
-        linhas.append(LinhaDoTeste("Gatilhos", nada))
-        linhas.append(LinhaDoTeste("Botões", nada, dica=DICA_DOS_BOTOES))
-    dois = m is not None and (m.dedos or 0) >= 2
-    linhas.append(LinhaDoTeste("Touchpad", "Dois dedos" if dois else nada, certo=dois))
-    linhas.append(LinhaDoTeste("Motores", "", gesto="teste-motores", botao="Vibrar",
-                               dica=DICA_DOS_MOTORES))
-    bateria = entrada.get("battery_pct")
-    linhas.append(LinhaDoTeste(
-        "Bateria", f"{int(bateria)}%" if isinstance(bateria, int)
-        and not isinstance(bateria, bool) else nada))
-    versao = entrada.get("firmware")
-    if isinstance(versao, int) and not isinstance(versao, bool):
-        antigo = conselho_do_firmware(versao, edge=bool(entrada.get("edge"))) is not None
-        linhas.append(LinhaDoTeste(
-            "Firmware", f"Antigo · 0x{versao:04x}" if antigo else f"0x{versao:04x}",
-            certo=not antigo, aviso=antigo, dica=DICA_DO_FIRMWARE_ANTIGO if antigo else ""))
-    else:
-        linhas.append(LinhaDoTeste("Firmware", nada))
-    return FichaDoTeste(nome=nome, linhas=tuple(linhas), zona_morta=zona, vistos=vistos)
-
-
-def texto_da_ficha(ficha: FichaDoTeste) -> str:
-    """A ficha copiável: o plástico e cada medida, sem endereço nem serial."""
-    corpo = [f"{ln.rotulo}: {ln.valor}" for ln in ficha.linhas if ln.rotulo and ln.valor]
-    return "\n".join([f"{TITULO_DO_TESTE} · {ficha.nome}", *corpo])
-
-
-def html_da_ficha(ficha: FichaDoTeste) -> str:
-    """As linhas da janela, no molde do resumo do cartão."""
-    partes: list[str] = []
-    aberta = False
-    for ln in ficha.linhas:
-        if ln.gesto == "teste-zona-morta":
-            if aberta:
-                partes.append("</div>")
-                aberta = False
-            partes.append(
-                '<button type="button" class="btn verde" data-gesto="teste-zona-morta" '
-                f'data-dica="{_x(ln.dica)}" style="height:28px;font-size:12px">'
-                f"{_x(ln.valor)}</button>")
-            continue
-        if not aberta:
-            partes.append('<div class="gc-resumo">')
-            aberta = True
-        dica = f' data-dica="{_x(ln.dica)}"' if ln.dica else ""
-        classe = "est warn" if ln.aviso else "est"
-        if ln.botao:
-            miolo = (f'<button type="button" class="btn" data-gesto="{ln.gesto}"{dica} '
-                     'style="margin-left:auto;height:20px;padding:0 12px;font-size:11px">'
-                     f"{_x(ln.botao)}</button>")
-            dica = ""
-        else:
-            certo = ' <i class="certo">✓</i>' if ln.certo else ""
-            miolo = f" <b>{_x(ln.valor)}</b>{certo}"
-        partes.append(f'<span class="gc-est"{dica}><span class="{classe}">{_x(ln.rotulo)}'
-                      f"{miolo}</span></span>")
-    if aberta:
-        partes.append("</div>")
-    return "".join(partes)
-
-
-def css_dos_vistos(vistos: frozenset[str]) -> str:
-    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador."""
-    from hefesto_dualsense4unix.core.curva_do_analogico import BOTOES_DO_TESTE
-
-    pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
-    if not pecas:
-        return ""
-    seletores = [f"#testar-controle #{PREFIXO_DO_TESTE}{p}" for p in pecas]
-    return (",".join(seletores) + _BRILHO_DO_DESTINO.format()
-            + ",".join(f"{s} .peca" for s in seletores) + COR_DO_VISTO)
-
-
-def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
-    """Os controles ligados que o seletor oferece: a chave, o plástico e a entrada do daemon."""
-    quem: list[tuple[str, str, dict[str, Any]]] = []
-    for m in ctx.mesa:
-        uniq = str(m.get("uniq") or "")
-        chave = _so_hex(uniq).lower()
-        entrada = ctx.por_uniq(uniq)
-        if _CHAVE_DE_CONTROLE.match(chave) and entrada and all(k != chave for k, _, _ in quem):
-            quem.append((chave, _nome_de_quem_recebe(m), entrada))
-    return quem
-
-
-def _zona_morta_de_agora(ctx: Contexto, uniq: str) -> int:
-    """A zona morta que vale hoje para o controle: a da peça por cima da do perfil."""
-    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
-
-    vale = perfil.ativo_que_vale(ctx.state.get("active_profile"))
-    zona = (vale.get("analogicos") or {}).get("zona_morta")
-    quem = opc.chave(uniq)
-    for original, dele in (vale.get("controllers") or {}).items():
-        if quem is not None and opc.chave(original) == quem:
-            zona = ((dele or {}).get("analogicos") or {}).get("zona_morta", zona)
-    return int(zona) if isinstance(zona, int) and not isinstance(zona, bool) else 0
-
-
-def campos_do_teste(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
-    """Os campos vivos da janela do teste: o seletor, as linhas, o brilho e a cor do desenho."""
-    agora = time.monotonic() if agora is None else agora
-    quem = _quem_se_testa(ctx)
-    m = _TESTE
-    escolhido = next(((k, n, e) for k, n, e in quem
-                      if m is not None and _so_hex(m.uniq).lower() == k), None)
-    if escolhido is not None:
-        acumular_o_teste(escolhido[2], agora)
-        m = _TESTE
-    opcoes = "".join(
-        f'<option value="{_x(k)}"{" selected" if escolhido and k == escolhido[0] else ""}>'
-        f"{_x(n)}</option>" for k, n, _ in quem)
-    if escolhido is None:
-        ficha = ficha_do_teste(None, {}, "", agora)
-    else:
-        uniq = str(escolhido[2].get("uniq") or "")
-        ficha = ficha_do_teste(m, escolhido[2], escolhido[1], agora,
-                               _zona_morta_de_agora(ctx, uniq))
-    cor = ""
-    if escolhido is not None:
-        eu = next((x for x in ctx.mesa if _so_hex(str(x.get("uniq") or "")).lower()
-                   == escolhido[0]), {})
-        cor = colorway_do_controle(eu) if eu else ""
-    return {"teste-quem": opcoes, "teste-lista": html_da_ficha(ficha),
-            "teste-brilho": css_dos_vistos(ficha.vistos), "teste-desenho": cor}
-
-
-def medida_do_ensaio() -> tuple[_Medida, dict[str, Any]]:
-    """A medida que o desenho mostra: o esquerdo a 6 %, doze botões e firmware antigo."""
-    from hefesto_dualsense4unix.core import curva_do_analogico as curva
-    from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
-
-    apertos = [frozenset(curva.BOTOES_DO_TESTE[:12])]
-    m = _Medida(uniq="", desde=0.0, repouso_e=[(curva.CENTRO + 7, curva.CENTRO)] * 30,
-                repouso_d=[(curva.CENTRO + 1, curva.CENTRO)] * 30, l2=[255], r2=[255],
-                apertos=apertos, dedos=2, leu=True)
-    return m, {"battery_pct": 64, "firmware": LIMITE_DA_VIBRACAO_V2 - 1}
-
-
-def html_do_teste(desenho: str, opcoes: list[tuple[str, str]]) -> str:
-    """A janela «Testar o controle», no molde da do acionador; o miolo vivo são quatro campos."""
-    m, entrada = medida_do_ensaio()
-    ficha = ficha_do_teste(m, entrada, opcoes[0][1] if opcoes else "", SEGUNDOS_DO_REPOUSO)
-    quem = "".join(f'<option value="{_x(k)}"{" selected" if i == 0 else ""}>{_x(n)}</option>'
-                   for i, (k, n) in enumerate(opcoes))
-    return (
-        '<div class="tela-nova" id="testar-controle">'
-        '<div class="tn-cx ac-cx" role="dialog" aria-modal="true" '
-        f'aria-label="{TITULO_DO_TESTE}">'
-        f'<div class="tn-topo"><span class="tn-tit">{TITULO_DO_TESTE}</span>'
-        '<select class="ac-quem" aria-label="Qual controle" data-gesto="teste-quem" '
-        f'data-campo="teste-quem" data-hef-alvo="html">{quem}</select>'
-        '<a class="tn-x" href="#" data-dica="Fechar">\u00d7</a></div>'
-        '<div class="tn-corpo ac-corpo">'
-        '<div class="ac-lista" style="flex-basis:330px;gap:6px">'
-        f'<div class="ac-dica">{DICA_DO_TESTE}</div>'
-        '<div class="tc-linhas" data-campo="teste-lista" data-hef-alvo="html" '
-        'style="display:flex;flex-direction:column;gap:6px">'
-        f"{html_da_ficha(ficha)}</div>"
-        '<button type="button" class="btn ac-mais" data-gesto="teste-copiar" '
-        f'data-dica="{DICA_DA_FICHA}">Copiar a ficha</button></div>'
-        f'<div class="ac-desenho">{desenho}</div></div>'
-        '<div class="tn-rod"><a class="btn" href="#">Fechar</a>'
-        '<button type="button" class="btn roxo" data-gesto="teste-de-novo">Medir de novo'
-        "</button></div>"
-        '<style data-campo="teste-brilho" data-hef-alvo="html">'
-        f"{css_dos_vistos(ficha.vistos)}</style>"
-        "</div></div>")
-
 
 
 def _os_acionadores_declarados(declaracao: Any, lugares: list[dict[str, Any]]
@@ -6321,97 +6006,7 @@ def entrada_parar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     return {"armou": True}
 
 
-def _dormir_no_teste(segundos: float) -> None:
-    """O tempo de cada motor no «Vibrar». Isolado para a régua não esperar."""
-    time.sleep(segundos)
-
-
-def _uniq_do_teste(ctx: Contexto) -> str:
-    """O controle que a janela está medindo, se ele ainda está ligado."""
-    m = _TESTE
-    if m is None or not ctx.por_uniq(m.uniq):
-        raise RuntimeError("escolha um controle ligado no topo da janela")
-    return m.uniq
-
-
-def _o_controle_escolhido(ctx: Contexto, chave: str) -> str:
-    alvo = _so_hex(chave).lower()
-    for c in ctx.conectados:
-        uniq = str(c.get("uniq") or "")
-        if uniq and _so_hex(uniq).lower() == alvo:
-            return uniq
-    raise ValueError(f"teste: {chave!r} não é um controle ligado")
-
-
-@gesto("08-conexoes.html", "testar-controle")
-def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Testar o controle» no cartão: a janela abre medindo aquele controle, do zero."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("testar-controle: o clique não disse em qual controle")
-    comecar_o_teste(uniq)
-
-
-@gesto("08-conexoes.html", "teste-quem")
-def teste_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O seletor da janela: o controle escolhido passa a ser medido, do zero."""
-    comecar_o_teste(_o_controle_escolhido(ctx, str(o.get("valor") or "")))
-
-
-@gesto("08-conexoes.html", "teste-de-novo")
-def teste_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Medir de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
-    comecar_o_teste(_uniq_do_teste(ctx))
-
-
-@gesto("08-conexoes.html", "teste-zona-morta", grava="perfil.analogicos.set")
-def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Usar zona morta de N%»: a zona da medida (nunca a do clique) vai à peça (D-2409)."""
-    uniq = _uniq_do_teste(ctx)
-    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), "", time.monotonic(),
-                           _zona_morta_de_agora(ctx, uniq))
-    if ficha.zona_morta is None:
-        raise RuntimeError("o desvio medido não pede zona morta")
-    corpo = p.resultado("perfil.analogicos.set", zona_morta=ficha.zona_morta, uniq=uniq)
-    if not isinstance(corpo, dict):
-        raise RuntimeError("o Hefesto não respondeu; nada foi guardado")
-    if corpo.get("status") != "ok":
-        raise RuntimeError(str(corpo.get("motivo") or f"o Hefesto recusou: {corpo.get('status')}"))
-
-
-@gesto("08-conexoes.html", "teste-motores")
-def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Vibrar»: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
-    uniq = _uniq_do_teste(ctx)
-    forca = FORCA_DO_TESTE_DOS_MOTORES
-    try:
-        for fraco, forte in ((0, forca), (forca, 0)):
-            ok, motivo = _resposta(p.rumble_set_checked(fraco, forte, uniq=uniq))
-            if not ok:
-                raise RuntimeError(motivo or "o Hefesto não está rodando — ligue na aba Sistema")
-            _dormir_no_teste(SEGUNDOS_DE_CADA_MOTOR)
-    finally:
-        p.rumble_stop_checked(uniq=uniq)
-        p.rumble_passthrough(True, uniq=uniq)
-
-
-@gesto("08-conexoes.html", "teste-copiar", grava="põe a ficha do teste na área de transferência")
-def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Copiar a ficha»: as medidas, com o plástico e sem endereço nem serial."""
-    from hefesto_dualsense4unix.core import formas_do_endereco as _formas
-    from hefesto_dualsense4unix.utils import area_de_transferencia
-
-    uniq = _uniq_do_teste(ctx)
-    nome = next((n for k, n, _ in _quem_se_testa(ctx) if k == _so_hex(uniq).lower()), "")
-    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), nome, time.monotonic(),
-                           _zona_morta_de_agora(ctx, uniq))
-    texto = _formas.mascarar(texto_da_ficha(ficha), [uniq])
-    if not area_de_transferencia.por(texto):
-        raise RuntimeError("Não consegui usar a área de transferência.")
-
-
-PONTE = {"chamar_detalhado", "machine_declare", "resultado", "mic_canal_set_detalhado",
-         "rumble_set_checked", "rumble_stop_checked", "rumble_passthrough"}
+PONTE = {"chamar_detalhado", "machine_declare", "resultado", "mic_canal_set_detalhado"}
 METODOS = {"controller.target.set", "radio.mover", "radio.ponte.ligar_aqui",
            "radio.busca.set", "radio.dispensar"}
 
@@ -6750,3 +6345,419 @@ def _selo_da_declaracao() -> tuple[int, int, int] | None:
 
 
 _SELO_DA_DECLARACAO: tuple[int, int, int] | None = None
+
+TITULO_DO_TESTE = "Testar o controle"
+DICA_DO_TESTE = "Solte os analógicos e aperte cada botão"
+SEGUNDOS_DO_REPOUSO = 3.0
+SEGUNDOS_DE_CADA_MOTOR = 0.6
+FORCA_DO_TESTE_DOS_MOTORES = 200
+DICA_DO_DESVIO = "Parado, ele deveria marcar perto de zero"
+DICA_DOS_BOTOES = "Os vistos acendem no desenho"
+DICA_DO_FIRMWARE_ANTIGO = "Atualize no PS5 ou no atualizador da Sony"
+DICA_DA_ZONA_MORTA = "Grava a zona morta só neste controle"
+DICA_DOS_MOTORES = "Vibra o esquerdo e depois o direito"
+DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
+PREFIXO_DO_TESTE = "tc-"
+CAMPOS_DO_TESTE = ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho")
+COR_DO_VISTO = "{fill:#bd93f9}"
+DICA_DO_TESTAR = "Mede os analógicos, os botões, os motores e o firmware"
+LINHA_DO_TESTE_NO_CARTAO = (
+    '<span class="gc-est"><span class="est">Teste<a class="btn roxo" href="#testar-controle" '
+    f'data-gesto="testar-controle" data-dica="{DICA_DO_TESTAR}" style="margin-left:auto;'
+    'height:20px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center;'
+    f'text-decoration:none">{TITULO_DO_TESTE}</a></span></span>')
+PECA_DO_BOTAO_DO_TESTE = {"l2_btn": "l2", "r2_btn": "r2", "create": "share", "l3": "stick_l",
+                          "r3": "stick_r"}
+
+
+@_dataclasses.dataclass
+class _Medida:
+    """O que o teste viu de um controle desde que a janela o escolheu."""
+
+    uniq: str
+    desde: float
+    repouso_e: list[tuple[int, int]] = _dataclasses.field(default_factory=list)
+    repouso_d: list[tuple[int, int]] = _dataclasses.field(default_factory=list)
+    l2: list[int] = _dataclasses.field(default_factory=list)
+    r2: list[int] = _dataclasses.field(default_factory=list)
+    apertos: list[frozenset[str]] = _dataclasses.field(default_factory=list)
+    dedos: int | None = None
+    leu: bool = False
+
+
+_TESTE: _Medida | None = None
+_TRAVA_DO_TESTE = threading.Lock()
+
+
+def comecar_o_teste(uniq: str, agora: float | None = None) -> None:
+    """A medida do controle `uniq` começa do zero; o repouso conta a partir daqui."""
+    global _TESTE
+    with _TRAVA_DO_TESTE:
+        _TESTE = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
+
+
+def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
+    """Uma leitura do `inputs` do controle em teste entra na medida (o repouso só nos 3 s)."""
+    from hefesto_dualsense4unix.interface.cartao_do_controle import dedos_do_inputs
+
+    with _TRAVA_DO_TESTE:
+        m = _TESTE
+        if m is None or str(entrada.get("uniq") or "") != m.uniq:
+            return
+        lido = entrada.get("inputs")
+        if not isinstance(lido, dict):
+            return
+        crus = [lido.get(k) for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")]
+        if not all(isinstance(v, int) and not isinstance(v, bool) for v in crus):
+            return
+        eixos = tuple(int(v) for v in crus)
+        m.leu = True
+        if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
+            m.repouso_e.append((eixos[0], eixos[1]))
+            m.repouso_d.append((eixos[2], eixos[3]))
+        m.l2.append(eixos[4])
+        m.r2.append(eixos[5])
+        m.apertos.append(frozenset(str(b) for b in lido.get("buttons") or ()))
+        dedos = dedos_do_inputs(lido)
+        if dedos is not None:
+            m.dedos = max(m.dedos or 0, len(dedos))
+
+
+@_dataclasses.dataclass(frozen=True)
+class LinhaDoTeste:
+    """Uma linha da ficha: o rótulo, o valor (o travessão quando ainda não se sabe) e o estado."""
+
+    rotulo: str
+    valor: str
+    certo: bool = False
+    aviso: bool = False
+    dica: str = ""
+    gesto: str = ""
+    botao: str = ""
+
+
+@_dataclasses.dataclass(frozen=True)
+class FichaDoTeste:
+    """O que a janela mostra e o «Copiar a ficha» copia, de um dono só."""
+
+    nome: str
+    linhas: tuple[LinhaDoTeste, ...]
+    zona_morta: int | None
+    vistos: frozenset[str]
+
+
+def _desvio_da_medida(amostras: list[tuple[int, int]], m: _Medida, agora: float) -> float | None:
+    from hefesto_dualsense4unix.core import curva_do_analogico as curva
+
+    if agora - m.desde < SEGUNDOS_DO_REPOUSO:
+        return None
+    return curva.desvio_do_repouso(amostras)
+
+
+def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
+                   zona_atual: int = 0) -> FichaDoTeste:
+    """A ficha do controle em teste. O que não se mediu ainda é travessão, nunca zero."""
+    from hefesto_dualsense4unix.core import curva_do_analogico as curva
+    from hefesto_dualsense4unix.core.backend_pydualsense import conselho_do_firmware
+
+    nada = TRAVESSAO_DA_LINHA
+    leu = m is not None and m.leu
+    desvios = ((_desvio_da_medida(m.repouso_e, m, agora), _desvio_da_medida(m.repouso_d, m, agora))
+               if m is not None and leu else (None, None))
+    propostas = [curva.proposta_de_zona_morta(d) for d in desvios]
+    zona = max((z for z in propostas if z is not None), default=None)
+    if zona is not None and zona <= zona_atual:
+        zona = None
+
+    def analogico(rotulo: str, desvio: float | None, proposta: int | None) -> LinhaDoTeste:
+        if desvio is None:
+            return LinhaDoTeste(rotulo, nada)
+        return LinhaDoTeste(rotulo, f"Desvio de {round(desvio)}%", certo=proposta is None,
+                            aviso=proposta is not None,
+                            dica=DICA_DO_DESVIO if proposta is not None else "")
+
+    linhas = [analogico("Analógico esquerdo", desvios[0], propostas[0])]
+    if zona is not None:
+        linhas.append(LinhaDoTeste("", f"Usar zona morta de {zona}%", gesto="teste-zona-morta",
+                                   dica=DICA_DA_ZONA_MORTA))
+    linhas.append(analogico("Analógico direito", desvios[1], propostas[1]))
+    vistos: frozenset[str] = frozenset()
+    if m is not None and leu:
+        l2, r2 = curva.curso_do_gatilho(m.l2), curva.curso_do_gatilho(m.r2)
+        no_fim = l2 == r2 == curva.GATILHO_NO_FIM
+        linhas.append(LinhaDoTeste("Gatilhos", f"L2 {l2} · R2 {r2}", certo=no_fim))
+        quantos, total = curva.botoes_vistos(m.apertos)
+        vistos = frozenset(b for a in m.apertos for b in a if b in curva.BOTOES_DO_TESTE)
+        linhas.append(LinhaDoTeste("Botões", f"{quantos} de {total}", certo=quantos == total,
+                                   dica=DICA_DOS_BOTOES))
+    else:
+        linhas.append(LinhaDoTeste("Gatilhos", nada))
+        linhas.append(LinhaDoTeste("Botões", nada, dica=DICA_DOS_BOTOES))
+    dois = m is not None and (m.dedos or 0) >= 2
+    linhas.append(LinhaDoTeste("Touchpad", "Dois dedos" if dois else nada, certo=dois))
+    linhas.append(LinhaDoTeste("Motores", "", gesto="teste-motores", botao="Vibrar",
+                               dica=DICA_DOS_MOTORES))
+    bateria = entrada.get("battery_pct")
+    linhas.append(LinhaDoTeste(
+        "Bateria", f"{int(bateria)}%" if isinstance(bateria, int)
+        and not isinstance(bateria, bool) else nada))
+    versao = entrada.get("firmware")
+    if isinstance(versao, int) and not isinstance(versao, bool):
+        antigo = conselho_do_firmware(versao, edge=bool(entrada.get("edge"))) is not None
+        linhas.append(LinhaDoTeste(
+            "Firmware", f"Antigo · 0x{versao:04x}" if antigo else f"0x{versao:04x}",
+            certo=not antigo, aviso=antigo, dica=DICA_DO_FIRMWARE_ANTIGO if antigo else ""))
+    else:
+        linhas.append(LinhaDoTeste("Firmware", nada))
+    return FichaDoTeste(nome=nome, linhas=tuple(linhas), zona_morta=zona, vistos=vistos)
+
+
+def texto_da_ficha(ficha: FichaDoTeste) -> str:
+    """A ficha copiável: o plástico e cada medida, sem endereço nem serial."""
+    corpo = [f"{ln.rotulo}: {ln.valor}" for ln in ficha.linhas if ln.rotulo and ln.valor]
+    return "\n".join([f"{TITULO_DO_TESTE} · {ficha.nome}", *corpo])
+
+
+def html_da_ficha(ficha: FichaDoTeste) -> str:
+    """As linhas da janela, no molde do resumo do cartão."""
+    partes: list[str] = []
+    aberta = False
+    for ln in ficha.linhas:
+        if ln.gesto == "teste-zona-morta":
+            if aberta:
+                partes.append("</div>")
+                aberta = False
+            partes.append(
+                '<button type="button" class="btn verde" data-gesto="teste-zona-morta" '
+                f'data-dica="{_x(ln.dica)}" style="height:28px;font-size:12px">'
+                f"{_x(ln.valor)}</button>")
+            continue
+        if not aberta:
+            partes.append('<div class="gc-resumo">')
+            aberta = True
+        dica = f' data-dica="{_x(ln.dica)}"' if ln.dica else ""
+        classe = "est warn" if ln.aviso else "est"
+        if ln.botao:
+            miolo = (f'<button type="button" class="btn" data-gesto="{ln.gesto}"{dica} '
+                     'style="margin-left:auto;height:20px;padding:0 12px;font-size:11px">'
+                     f"{_x(ln.botao)}</button>")
+            dica = ""
+        else:
+            certo = ' <i class="certo">✓</i>' if ln.certo else ""
+            miolo = f" <b>{_x(ln.valor)}</b>{certo}"
+        partes.append(f'<span class="gc-est"{dica}><span class="{classe}">{_x(ln.rotulo)}'
+                      f"{miolo}</span></span>")
+    if aberta:
+        partes.append("</div>")
+    return "".join(partes)
+
+
+def css_dos_vistos(vistos: frozenset[str]) -> str:
+    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador."""
+    from hefesto_dualsense4unix.core.curva_do_analogico import BOTOES_DO_TESTE
+
+    pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
+    if not pecas:
+        return ""
+    seletores = [f"#testar-controle #{PREFIXO_DO_TESTE}{p}" for p in pecas]
+    return (",".join(seletores) + _BRILHO_DO_DESTINO.format()
+            + ",".join(f"{s} .peca" for s in seletores) + COR_DO_VISTO)
+
+
+def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
+    """Os controles ligados que o seletor oferece: a chave, o plástico e a entrada do daemon."""
+    quem: list[tuple[str, str, dict[str, Any]]] = []
+    for m in ctx.mesa:
+        uniq = str(m.get("uniq") or "")
+        chave = _so_hex(uniq).lower()
+        entrada = ctx.por_uniq(uniq)
+        if _CHAVE_DE_CONTROLE.match(chave) and entrada and all(k != chave for k, _, _ in quem):
+            quem.append((chave, _nome_de_quem_recebe(m), entrada))
+    return quem
+
+
+def _zona_morta_de_agora(ctx: Contexto, uniq: str) -> int:
+    """A zona morta que vale hoje para o controle: a da peça por cima da do perfil."""
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    vale = perfil.ativo_que_vale(ctx.state.get("active_profile"))
+    zona = (vale.get("analogicos") or {}).get("zona_morta")
+    quem = opc.chave(uniq)
+    for original, dele in (vale.get("controllers") or {}).items():
+        if quem is not None and opc.chave(original) == quem:
+            zona = ((dele or {}).get("analogicos") or {}).get("zona_morta", zona)
+    return int(zona) if isinstance(zona, int) and not isinstance(zona, bool) else 0
+
+
+def campos_do_teste(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
+    """Os campos vivos da janela do teste: o seletor, as linhas, o brilho e a cor do desenho."""
+    agora = time.monotonic() if agora is None else agora
+    quem = _quem_se_testa(ctx)
+    m = _TESTE
+    escolhido = next(((k, n, e) for k, n, e in quem
+                      if m is not None and _so_hex(m.uniq).lower() == k), None)
+    if escolhido is not None:
+        acumular_o_teste(escolhido[2], agora)
+        m = _TESTE
+    opcoes = "".join(
+        f'<option value="{_x(k)}"{" selected" if escolhido and k == escolhido[0] else ""}>'
+        f"{_x(n)}</option>" for k, n, _ in quem)
+    if escolhido is None:
+        ficha = ficha_do_teste(None, {}, "", agora)
+    else:
+        uniq = str(escolhido[2].get("uniq") or "")
+        ficha = ficha_do_teste(m, escolhido[2], escolhido[1], agora,
+                               _zona_morta_de_agora(ctx, uniq))
+    cor = ""
+    if escolhido is not None:
+        eu = next((x for x in ctx.mesa if _so_hex(str(x.get("uniq") or "")).lower()
+                   == escolhido[0]), {})
+        cor = colorway_do_controle(eu) if eu else ""
+    return {"teste-quem": opcoes, "teste-lista": html_da_ficha(ficha),
+            "teste-brilho": css_dos_vistos(ficha.vistos), "teste-desenho": cor}
+
+
+def medida_do_ensaio() -> tuple[_Medida, dict[str, Any]]:
+    """A medida que o desenho mostra: o esquerdo a 6 %, doze botões e firmware antigo."""
+    from hefesto_dualsense4unix.core import curva_do_analogico as curva
+    from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
+
+    apertos = [frozenset(curva.BOTOES_DO_TESTE[:12])]
+    m = _Medida(uniq="", desde=0.0, repouso_e=[(curva.CENTRO + 7, curva.CENTRO)] * 30,
+                repouso_d=[(curva.CENTRO + 1, curva.CENTRO)] * 30, l2=[255], r2=[255],
+                apertos=apertos, dedos=2, leu=True)
+    return m, {"battery_pct": 64, "firmware": LIMITE_DA_VIBRACAO_V2 - 1}
+
+
+def desenho_do_teste(desenho_do_acionador: str) -> str:
+    """O desenho do acionador com o prefixo do teste, sem gesto nos botões e numa linha só."""
+    sem_gesto = desenho_do_acionador.replace(
+        ' data-gesto="acionador-botao" data-hef-forma="acionador"', "")
+    trocado = re.sub(r'(\sid="|#)ac-', lambda m: m.group(1) + PREFIXO_DO_TESTE, sem_gesto)
+    trocado = trocado.replace('data-campo="acionador-desenho"', 'data-campo="teste-desenho"')
+    return " ".join(linha.strip() for linha in trocado.splitlines() if linha.strip())
+
+
+def html_do_teste(cena: dict[str, Any], desenho_do_acionador: str) -> str:
+    """A janela «Testar o controle», no molde da do acionador, numa linha só da página."""
+    desenho = desenho_do_teste(desenho_do_acionador)
+    opcoes = _quem_recebe(cena)
+    m, entrada = medida_do_ensaio()
+    ficha = ficha_do_teste(m, entrada, opcoes[0][1] if opcoes else "", SEGUNDOS_DO_REPOUSO)
+    quem = "".join(f'<option value="{_x(k)}"{" selected" if i == 0 else ""}>{_x(n)}</option>'
+                   for i, (k, n) in enumerate(opcoes))
+    return (
+        '<div class="tela-nova" id="testar-controle">'
+        '<div class="tn-cx ac-cx" role="dialog" aria-modal="true" '
+        f'aria-label="{TITULO_DO_TESTE}">'
+        f'<div class="tn-topo"><span class="tn-tit">{TITULO_DO_TESTE}</span>'
+        '<select class="ac-quem" aria-label="Qual controle" data-gesto="teste-quem" '
+        f'data-campo="teste-quem" data-hef-alvo="html">{quem}</select>'
+        '<a class="tn-x" href="#" data-dica="Fechar">\u00d7</a></div>'
+        '<div class="tn-corpo ac-corpo">'
+        '<div class="ac-lista" style="flex-basis:330px;gap:6px">'
+        f'<div class="ac-dica">{DICA_DO_TESTE}</div>'
+        '<div class="tc-linhas" data-campo="teste-lista" data-hef-alvo="html" '
+        'style="display:flex;flex-direction:column;gap:6px">'
+        f"{html_da_ficha(ficha)}</div>"
+        '<button type="button" class="btn ac-mais" data-gesto="teste-copiar" '
+        f'data-dica="{DICA_DA_FICHA}">Copiar a ficha</button></div>'
+        f'<div class="ac-desenho">{desenho}</div></div>'
+        '<div class="tn-rod"><a class="btn" href="#">Fechar</a>'
+        '<button type="button" class="btn roxo" data-gesto="teste-de-novo">Medir de novo'
+        "</button></div>"
+        '<style data-campo="teste-brilho" data-hef-alvo="html">'
+        f"{css_dos_vistos(ficha.vistos)}</style>"
+        "</div></div>")
+
+
+def _dormir_no_teste(segundos: float) -> None:
+    """O tempo de cada motor no «Vibrar». Isolado para a régua não esperar."""
+    time.sleep(segundos)
+
+
+def _uniq_do_teste(ctx: Contexto) -> str:
+    """O controle que a janela está medindo, se ele ainda está ligado."""
+    m = _TESTE
+    if m is None or not ctx.por_uniq(m.uniq):
+        raise RuntimeError("escolha um controle ligado no topo da janela")
+    return m.uniq
+
+
+def _o_controle_escolhido(ctx: Contexto, chave: str) -> str:
+    alvo = _so_hex(chave).lower()
+    for c in ctx.conectados:
+        uniq = str(c.get("uniq") or "")
+        if uniq and _so_hex(uniq).lower() == alvo:
+            return uniq
+    raise ValueError(f"teste: {chave!r} não é um controle ligado")
+
+
+@gesto("08-conexoes.html", "testar-controle")
+def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Testar o controle» no cartão: a janela abre medindo aquele controle, do zero."""
+    uniq = _uniq(o)
+    if not uniq:
+        raise ValueError("testar-controle: o clique não disse em qual controle")
+    comecar_o_teste(uniq)
+
+
+@gesto("08-conexoes.html", "teste-quem")
+def teste_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O seletor da janela: o controle escolhido passa a ser medido, do zero."""
+    comecar_o_teste(_o_controle_escolhido(ctx, str(o.get("valor") or "")))
+
+
+@gesto("08-conexoes.html", "teste-de-novo")
+def teste_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Medir de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
+    comecar_o_teste(_uniq_do_teste(ctx))
+
+
+@gesto("08-conexoes.html", "teste-zona-morta", grava="perfil.analogicos.set")
+def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Usar zona morta de N%»: a zona da medida (nunca a do clique) vai à peça (D-2409)."""
+    uniq = _uniq_do_teste(ctx)
+    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), "", time.monotonic(),
+                           _zona_morta_de_agora(ctx, uniq))
+    if ficha.zona_morta is None:
+        raise RuntimeError("o desvio medido não pede zona morta")
+    corpo = p.resultado("perfil.analogicos.set", zona_morta=ficha.zona_morta, uniq=uniq)
+    if not isinstance(corpo, dict):
+        raise RuntimeError("o Hefesto não respondeu; nada foi guardado")
+    if corpo.get("status") != "ok":
+        raise RuntimeError(str(corpo.get("motivo") or f"o Hefesto recusou: {corpo.get('status')}"))
+
+
+@gesto("08-conexoes.html", "teste-motores")
+def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Vibrar»: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
+    uniq = _uniq_do_teste(ctx)
+    forca = FORCA_DO_TESTE_DOS_MOTORES
+    try:
+        for fraco, forte in ((0, forca), (forca, 0)):
+            ok, motivo = _resposta(p.rumble_set_checked(fraco, forte, uniq=uniq))
+            if not ok:
+                raise RuntimeError(motivo or "o Hefesto não está rodando — ligue na aba Sistema")
+            _dormir_no_teste(SEGUNDOS_DE_CADA_MOTOR)
+    finally:
+        p.rumble_stop_checked(uniq=uniq)
+        p.rumble_passthrough(True, uniq=uniq)
+
+
+@gesto("08-conexoes.html", "teste-copiar", grava="põe a ficha do teste na área de transferência")
+def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Copiar a ficha»: as medidas, com o plástico e sem endereço nem serial."""
+    from hefesto_dualsense4unix.core import formas_do_endereco as _formas
+    from hefesto_dualsense4unix.utils import area_de_transferencia
+
+    uniq = _uniq_do_teste(ctx)
+    nome = next((n for k, n, _ in _quem_se_testa(ctx) if k == _so_hex(uniq).lower()), "")
+    ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), nome, time.monotonic(),
+                           _zona_morta_de_agora(ctx, uniq))
+    texto = _formas.mascarar(texto_da_ficha(ficha), [uniq])
+    if not area_de_transferencia.por(texto):
+        raise RuntimeError("Não consegui usar a área de transferência.")
+
+
+PONTE |= {"rumble_set_checked", "rumble_stop_checked", "rumble_passthrough"}
