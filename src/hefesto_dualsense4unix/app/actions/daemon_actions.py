@@ -625,10 +625,6 @@ def format_proton_lock_result(result: object) -> str:
 class DaemonActionsMixin(WidgetAccessMixin):
     """Controla a aba Sistema (o `daemon_box` do Glade)."""
 
-    _daemon_autostart_guard: bool = False
-    _daemon_autostart_attempts: int = 0
-
-
     def _find_repo_file(self, relpath: str) -> Path | None:
         """Localiza um arquivo do repo (ex.: scripts/install_snd_quirk.sh).
 
@@ -638,17 +634,6 @@ class DaemonActionsMixin(WidgetAccessMixin):
         viravam no-op SILENCIOSO: toast de sucesso, nada executado).
         """
         return encontrar_arquivo_do_repo(relpath, bases=BASES_DE_INSTALACAO)
-
-
-    _STEAM_READY_CORPO = (
-        "Eu ajusto de uma vez as duas coisas que costumam brigar com o "
-        "controle: quem entrega o controle para o jogo e como cada jogo é "
-        "aberto.\n\n"
-        "Para isso a Steam precisa estar fechada — se estiver aberta eu "
-        "fecho por uns 20 segundos e abro de novo. Pause os downloads antes.\n\n"
-        "Se algum jogo estiver aberto eu não faço NADA (fechar a Steam mataria "
-        "o jogo). Fica um backup ao lado de cada arquivo da Steam."
-    )
 
 
     _ESTADOS_COM_DAEMON_DE_PE: ClassVar[frozenset[str]] = frozenset(
@@ -748,6 +733,3 @@ class DaemonActionsMixin(WidgetAccessMixin):
             return subprocess.CompletedProcess(args, PRAZO_ESTOURADO_RC, "", "")
         except (FileNotFoundError, subprocess.SubprocessError):
             return None
-
-    def _toast_daemon(self, msg: str) -> None:
-        self._status_toast("daemon", msg)

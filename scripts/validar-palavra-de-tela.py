@@ -395,15 +395,9 @@ ESCOADOUROS: dict[str, int] = {
 
 ESCOADOUROS_DE_RECIBO: dict[str, tuple[int, ...]] = {
     "_status_toast": (1,),
-    "_toast_do_relancar": (0,),
-    "_carona_toast": (0,),
     "_footer_toast": (0,),
-    "_toast_camadas": (0,),
-    "_toast_daemon": (0,),
     "_toast_de_gravacao": (0,),
-    "_toast_emulation": (0,),
     "_toast_input": (0,),
-    "_toast_keyboard": (0,),
     "_toast_light": (0,),
     "_toast_mouse": (0,),
     "_toast_profile": (0,),

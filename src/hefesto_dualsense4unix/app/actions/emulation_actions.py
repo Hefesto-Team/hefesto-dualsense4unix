@@ -25,17 +25,6 @@ _UINPUT_SUBTREE = "/devices/virtual/input/"
 _VPAD_NOMES_EM_UINPUT = (XBOX360_NAME, DUALSENSE_EDGE_NAME)
 
 
-def _e_vpad_do_hefesto(no: dict[str, str]) -> bool:
-    """True quando o aparelho é um gamepad virtual NOSSO — nos dois backends."""
-    uniq = no.get("uniq", "").strip().lower()
-    nome = no.get("name", "").strip()
-    if uniq.startswith(_VPAD_UNIQ_PREFIX) or _VPAD_MARCA_NO_NOME in nome:
-        return True
-    return (
-        _UINPUT_SUBTREE in no.get("sys", "") and nome in _VPAD_NOMES_EM_UINPUT
-    )
-
-
 _RESULTADO_RE = re.compile(r"^\[steam-input\] resultado=(\S+)\s*$", re.MULTILINE)
 
 
@@ -151,10 +140,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
             return self.MIC_SEM_ALVO
         return self.MIC_LIGADO
 
-    def _mic_is_on(self) -> bool:
-        """Mic ligado DE VERDADE: sem supressão (52/53) **e** com o promotor (51)."""
-        return self._mic_state() == self.MIC_LIGADO
-
     _USB_QUIRK_MARKER = "054c:0ce6:gn"
     _USB_QUIRK_PATHS: ClassVar[tuple[str, ...]] = (
         "/proc/cmdline",
@@ -206,10 +191,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
     _keyboard_confirmado: bool = True
 
 
-    def _toast_keyboard(self, msg: str) -> None:
-        self._status_toast("keyboard_emulation", msg)
-
-
     @staticmethod
     def _steam_input_appids_ligados() -> list[str]:
         """AppIDs com Steam Input per-app ligado FORA da allowlist, sem repetir."""
@@ -230,11 +211,3 @@ class EmulationActionsMixin(WidgetAccessMixin):
                         achados.append(appid)
         return achados
 
-
-    def _toast_emulation(self, msg: str) -> None:
-        self._status_toast("emulation", msg)
-
-
-    def _toast_camadas(self, msg: str) -> None:
-        """Rodapé das camadas. Contexto próprio para não brigar com os outros."""
-        self._status_toast("camadas_vulkan", msg)

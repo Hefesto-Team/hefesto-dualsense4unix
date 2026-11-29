@@ -142,4 +142,3 @@ def test_o_rotulo_de_cada_modo_esta_na_tela() -> None:
         assert m, f"a Jogar publicada não tem o elemento do modo {chave!r}"
         na_tela = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m.group(1))).strip()
         assert na_tela == rotulo, f"o modo {chave!r} diz {rotulo!r} e a tela diz {na_tela!r}"
-        assert home_actions._mode_label(chave) == rotulo

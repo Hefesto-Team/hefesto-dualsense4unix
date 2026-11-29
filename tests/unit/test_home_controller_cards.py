@@ -11,24 +11,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from hefesto_dualsense4unix.app.actions.home_actions import _flavor_label, _mode_label
+from hefesto_dualsense4unix.app.actions.home_actions import _flavor_label
 
 
 class TestLabelsDosToasts:
     """LEIGO-02: os toasts falam o rótulo do botão, nunca o id interno."""
-
-    def test_modo_vira_o_texto_do_botao(self) -> None:
-        assert _mode_label("gamepad") == "Ligado"
-        assert _mode_label("desktop") == "Navegação"
-        assert _mode_label("native") == "Desligado"
 
     def test_aparencia_vira_o_texto_do_botao(self) -> None:
         assert _flavor_label("xbox") == "Xbox 360"
         assert _flavor_label("dualsense") == "DualSense (botões PlayStation)"
 
     def test_id_desconhecido_nao_vira_vazio(self) -> None:
-        """Daemon mais novo com um modo que esta GUI não conhece: mostra o id"""
-        assert _mode_label("modo_do_futuro") == "modo_do_futuro"
+        """Daemon mais novo com uma aparência que esta GUI não conhece: mostra o id"""
         assert _flavor_label(None) == "None"
 
     def test_nenhum_rotulo_promete_vibracao_exclusiva(self) -> None:

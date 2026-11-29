@@ -1,12 +1,7 @@
 """Helpers compartilhados por todos os mixins da GUI."""
 from __future__ import annotations
 
-import contextlib
 from typing import Any
-
-from hefesto_dualsense4unix.utils.logging_config import get_logger
-
-logger = get_logger(__name__)
 
 
 def numero_do_controle(entry: dict[str, Any]) -> int:
@@ -48,23 +43,6 @@ class WidgetAccessMixin:
 
     _maquina_pendente: dict[str, Any] | None = None
 
-
-    _RESP_DEPOIS = 210
-    _RESP_FECHAR_E_ABRIR = 211
-
-
-    def _toast_do_relancar(self, texto: str) -> None:
-        """Onde o resultado do diálogo aparece. A aba dona pode especializar."""
-        for nome in ("_toast_profile", "_status_toast_home", "_status_toast"):
-            metodo = getattr(self, nome, None)
-            if callable(metodo):
-                with contextlib.suppress(Exception):
-                    if nome == "_status_toast":
-                        metodo("home", texto)
-                    else:
-                        metodo(texto)
-                    return
-        logger.info("relancar_toast_sem_destino", texto=texto)
 
     def _get(self, widget_id: str) -> Any:
         return self.builder.get_object(widget_id)
