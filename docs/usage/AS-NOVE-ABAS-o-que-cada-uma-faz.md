@@ -255,7 +255,8 @@ Dois quadros: as extensões e os lançadores.
   que existem estão no [README](../../README.md#extensões).
 - **Lançadores**: uma linha por lançador (**Steam**, **Heroic (Epic · GOG)** e
   **Flatpak**, e os que uma extensão traz), com a contagem de jogos achados.
-  **Identificar** reconhece o jogo aberto, **Criar perfis** cria o perfil de
+  **Identificar** procura o lançador de novo no disco e diz onde achou, ou como
+  ensinar onde ele está, **Criar perfis** cria o perfil de
   cada jogo da lista e **Configurar** mostra a pasta, os jogos e os impedimentos
   (o Steam Input ligado, o jogo fora do Proton fixado), com o botão que resolve
   cada um.

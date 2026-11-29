@@ -190,27 +190,19 @@ def test_nenhuma_pagina_viva_repete_a_lista_antiga_de_tres() -> None:
             )
 
 
-def test_hotkeys_lista_todas_as_variaveis_lidas_na_subida() -> None:
-    """`hotkeys.md` omitia a quarta variável, e a quarta é a que dói."""
-    envs = _envs_lidas_na_subida()
+def test_hotkeys_nao_conta_variaveis_e_so_cita_as_que_o_servico_le() -> None:
+    """O guia dos atalhos lista só a escolha de quem usa; contar as lidas virava promessa.
+
+    OS-DOCUMENTOS-DE-USO-DIZEM-O-QUE-O-PRODUTO-FAZ-HOJE-01: a contagem «hoje são seis» e a
+    lista de todas as variáveis saíram, e `test_toda_variavel_do_documento_de_uso_e_lida.py`
+    confere que cada citada é lida e vale.
+    """
     texto = _texto(PAGINA_DAS_ENVS)
-    faltando = sorted(nome for nome in envs if f"`{nome}`" not in texto)
-
-    assert not faltando, (
-        f"{PAGINA_DAS_ENVS} não cita: {', '.join(faltando)}. São lidas por "
-        "`os.getenv` em daemon/main.py, na subida do daemon."
-    )
-
-
-def test_hotkeys_afirma_a_contagem_certa_de_variaveis() -> None:
-    """A mordida escrita na sprint: uma env nova sem tocar o documento reprova."""
+    assert "hoje são" not in texto, f"{PAGINA_DAS_ENVS} voltou a contar as variáveis"
     envs = _envs_lidas_na_subida()
-    esperado = f"hoje são {POR_EXTENSO[len(envs)]}"
-
-    assert esperado in _texto(PAGINA_DAS_ENVS), (
-        f"{PAGINA_DAS_ENVS} não afirma '{esperado}'. `daemon/main.py` lê "
-        f"{len(envs)} variáveis na subida: {', '.join(sorted(envs))}."
-    )
+    citadas = set(re.findall(r"HEFESTO_DUALSENSE4UNIX_[A-Z0-9_]+", texto))
+    assert citadas <= envs, (
+        f"{PAGINA_DAS_ENVS} cita o que `daemon/main.py` não lê: {sorted(citadas - envs)}")
 
 
 def test_o_protocolo_carrega_o_caminho_canonico_do_socket() -> None:
