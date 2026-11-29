@@ -17,6 +17,7 @@ import pytest
 
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.core.evdev_reader import EvdevSnapshot
+from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
@@ -187,6 +188,41 @@ def test_a_entrada_do_apoio_soma_no_pad_do_primario() -> None:
     assert estado.raw_rx == 120
 
 
+def test_os_atalhos_e_o_teste_leem_o_apoio_que_o_coop_segura(
+    patched: None, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """O nó do apoio está com `EVIOCGRAB`: o leitor passivo não o vê, então o PS dele, o teste
+    do controle e as extensões o leem pelo co-op (`live_snapshots`)."""
+    from hefesto_dualsense4unix.daemon.subsystems import poll
+
+    _mesa(monkeypatch, MAC_P1, MAC_P2)
+    mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
+    mgr._daemon._coop_manager = mgr
+    mgr.sync()
+    mgr._apoios[MAC_P2].reader.snap = _leitura({"ps"})
+    assert mgr.live_snapshots()[MAC_P2].buttons_pressed == frozenset({"ps"})
+    assert poll._botoes_do_coop(mgr._daemon)[MAC_P2] == frozenset({"ps"})
+
+
+def test_o_gesto_do_ps_que_o_apoio_segura_nao_vaza_ao_principal() -> None:
+    """O PS + R3 do apoio é atalho DELE: o R3 se cala pela trava do apoio antes da soma."""
+    mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
+    leitor = _FakeReader()
+    leitor.snap = _leitura({"ps", "r3", "cross"})
+    mgr._apoios[MAC_P2] = SimpleNamespace(
+        identity=MAC_P2, principal=MAC_P1, reader=leitor, evdev_path="x"
+    )
+
+    def combo(botoes: frozenset[str], de: str | None = None) -> frozenset[str]:
+        return frozenset({"ps", "r3"}) & botoes if de == MAC_P2 else frozenset()
+
+    mgr._daemon._hotkey_manager = SimpleNamespace(
+        combo_buttons_active=combo, config=SimpleNamespace(passthrough_in_emulation=False)
+    )
+    (soma,) = mgr.snapshots_dos_apoios(MAC_P1)
+    assert soma.buttons_pressed == frozenset({"ps", "cross"})
+
+
 def test_o_apoio_so_soma_no_principal_dele() -> None:
     mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
     leitor = _FakeReader()
@@ -248,25 +284,100 @@ def test_a_mesa_diz_quem_apoia_cada_jogador(
     assert MAC_P3 not in itens
 
 
+def _o_posto_segue_a_troca(
+    monkeypatch: pytest.MonkeyPatch, daemon: Any, mgr: CoopManager,
+) -> list[tuple[str, int]]:
+    """A troca de número do registro e o posto do backend, no papel do real: quem toma o
+    número do primário vira o primário, e o co-op é avisado antes (`ceder_ao_primario`)."""
+    trocas: list[tuple[str, int]] = []
+    numeros = {m: n for n, m in enumerate(
+        [daemon.controller.primary_uniq, *sorted(set(CAMINHOS) - {daemon.controller.primary_uniq})],
+        start=1)}
+    daemon.identity_registry = SimpleNamespace(
+        slot_for=lambda uniq, assign=True: numeros.get(uniq))
+
+    def trocar(_reg: Any, _ext: Any, alvo: str, numero: int, authority_check: Any = None,
+               ) -> dict[str, int]:
+        alvo = alvo.replace(":", "")
+        trocas.append((alvo, numero))
+        dono = next(m for m, n in numeros.items() if n == numero)
+        numeros[dono], numeros[alvo] = numeros[alvo], numero
+        return {alvo: numero, dono: numeros[dono]}
+
+    def seguir(chaves: Any) -> bool:
+        novo = min(numeros, key=numeros.__getitem__)
+        anterior = daemon.controller.primary_uniq
+        if novo != anterior:
+            mgr.ceder_ao_primario(anterior, novo)
+            daemon.controller.primary_uniq = novo
+            daemon.controller._evdev._device_path = Path(CAMINHOS[novo])
+        return True
+
+    monkeypatch.setattr(IpcHandlersMixin, "_set_number_locked", staticmethod(trocar))
+    daemon.controller.seguir_o_numero_pedido = seguir
+    daemon._coop_manager = mgr
+    return trocas
+
+
+def test_o_apoio_que_chega_antes_cede_o_posto_ao_principal(
+    patched: None, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    """O apoio ligado primeiro senta no P1; o principal toma o número dele e o par vale."""
+    _mesa(monkeypatch, MAC_P1, MAC_P2)
+    daemon = _make_daemon(primary_uniq=MAC_P2, primary_path=CAMINHOS[MAC_P2])
+    daemon._maquina = _maquina(**{MAC_P2: MAC_P1})
+    mgr = CoopManager(daemon)
+    trocas = _o_posto_segue_a_troca(monkeypatch, daemon, mgr)
+    mgr.sync()
+    mgr.sync()
+    assert trocas == [(MAC_P1, 1)]
+    assert daemon.controller.primary_uniq == MAC_P1
+    assert mgr._apoios[MAC_P2].principal == MAC_P1
+    assert mgr._players == {}
+    assert _FakeVpad.created == []
+    mgr.sync(force=True)
+    assert trocas == [(MAC_P1, 1)]
+
+
+def test_a_troca_que_falha_se_tenta_uma_vez_e_o_par_segue_dormente(
+    patched: None, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+) -> None:
+    _mesa(monkeypatch, MAC_P1, MAC_P2)
+    daemon = _make_daemon(primary_uniq=MAC_P2, primary_path=CAMINHOS[MAC_P2],
+                          slots={MAC_P2: 1, MAC_P1: 2})
+    daemon._maquina = _maquina(**{MAC_P2: MAC_P1})
+    mgr = CoopManager(daemon)
+    tentativas: list[str] = []
+
+    def recusar(*args: Any, **kwargs: Any) -> dict[str, int]:
+        tentativas.append(args[2])
+        raise TimeoutError
+
+    monkeypatch.setattr(IpcHandlersMixin, "_set_number_locked", staticmethod(recusar))
+    mgr.sync()
+    mgr.sync(force=True)
+    assert len(tentativas) == 1
+    assert mgr._apoios == {}
+    assert list(mgr._players) == [MAC_P1]
+
+
 @pytest.mark.parametrize("ordem", list(itertools.permutations([MAC_P1, MAC_P2, MAC_P3, MAC_P4])))
 def test_em_qualquer_ordem_de_ligar_a_mesa_de_quatro_com_dois_apoios(
     ordem: tuple[str, ...], patched: None, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
-    """Dois pares (P3 apoia P1, P4 apoia P2), sejam quais forem o primário e a ordem."""
+    """Dois pares (P3 apoia P1, P4 apoia P2), sejam quais forem o primário e a ordem: todo par
+    vale, e o apoio que chegou primeiro cede o posto ao principal dele."""
     _mesa(monkeypatch, *ordem)
-    maquina = _maquina(**{MAC_P3: MAC_P1, MAC_P4: MAC_P2})
-    mgr = _manager(maquina, primario=ordem[0])
+    daemon = _make_daemon(primary_uniq=ordem[0], primary_path=CAMINHOS[ordem[0]])
+    daemon._maquina = _maquina(**{MAC_P3: MAC_P1, MAC_P4: MAC_P2})
+    mgr = CoopManager(daemon)
+    _o_posto_segue_a_troca(monkeypatch, daemon, mgr)
+    mgr.sync()
     mgr.sync()
     efetivos = {m: a.principal for m, a in mgr._apoios.items()}
-    jogadores = set(mgr._players)
-    for apoio, principal in ((MAC_P3, MAC_P1), (MAC_P4, MAC_P2)):
-        if apoio == ordem[0]:
-            assert apoio not in efetivos
-            continue
-        assert efetivos[apoio] == principal
-        assert apoio not in jogadores
-    assert not set(efetivos) & jogadores
-    assert set(efetivos) | jogadores | {ordem[0]} == set(ordem)
+    assert efetivos == {MAC_P3: MAC_P1, MAC_P4: MAC_P2}
+    assert daemon.controller.primary_uniq in {MAC_P1, MAC_P2}
+    assert set(mgr._players) == {MAC_P1, MAC_P2} - {daemon.controller.primary_uniq}
 
 
 def test_o_par_se_sustenta_so_sem_ciclo_e_sem_cadeia() -> None:
