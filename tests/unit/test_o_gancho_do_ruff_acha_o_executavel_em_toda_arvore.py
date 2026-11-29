@@ -1,7 +1,7 @@
 """O gancho do ruff acha o executável em toda árvore, com o PATH do sistema.
 
 O-GANCHO-DO-RUFF-ACHA-O-EXECUTAVEL-EM-TODA-ARVORE-01 (29/11/2026). O gancho `ruff-check` rodava
-`ruff check` pelo PATH e reprovava, na worktree de agente (sem `.venv`), por não achar o
+`ruff check` pelo PATH e reprovava, numa árvore sem `.venv`, por não achar o
 executável. Agora ele roda `scripts/ruff-da-arvore.sh`: a `.venv` da árvore do commit, senão a da
 primeira árvore do mesmo repositório que a tem, senão o PATH. Tudo de mentira: o repositório e o
 `ruff` são de `tmp_path`; o PATH leva só o `git`.
