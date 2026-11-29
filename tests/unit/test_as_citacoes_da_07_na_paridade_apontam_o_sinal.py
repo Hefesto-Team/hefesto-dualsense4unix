@@ -65,9 +65,8 @@ def test_o_codigo_que_anda_reprova_a_citacao_parada(tmp_path: Path) -> None:
 
 
 def test_citar_a_07_numa_linha_cujo_sinal_mora_em_outro_arquivo_reprova(tmp_path: Path) -> None:
-    cabecalho = ("aba,feature,veredito,sinal,sinal_espera,sinal_escopo,gtk_onde,html_onde,"
-                 "gtk_faz,html_faz,porque\n")
-    linha = f"07-lancadores,uma,IGUAL,SINAL_DE_OUTRO,PRESENTE,x.py,,{A07_CITADO}:10,a,b,c\n"
+    cabecalho = "aba,feature,veredito,sinal,sinal_espera,sinal_escopo,html_onde,html_faz,porque\n"
+    linha = f"07-lancadores,uma,IGUAL,SINAL_DE_OUTRO,PRESENTE,x.py,{A07_CITADO}:10,b,c\n"
     outro = tmp_path / "p.csv"
     outro.write_text(cabecalho + linha, encoding="utf-8")
     feito = _roda(outro)

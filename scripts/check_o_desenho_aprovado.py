@@ -20,6 +20,14 @@ SAIRAM = frozenset(PAGINAS_QUE_SAIRAM)
 
 PUBLICADO = onde.PUBLICADO
 DECLARACOES = ENSAIO / "DIVERGENCIAS.md"
+IGNORE = RAIZ / ".ignore"
+GERADOS_DA_BUSCA = ("docs/specs.html",)
+CABECALHO_DO_IGNORE = (
+    "# O que a busca (ripgrep e a dos agentes) não lê duas vezes: o que se gera ou se copia.\n"
+    "# docs/specs.html é gerado do mapa-controles.csv; cada mockup/ igual ao publicado em\n"
+    "# interface/paginas/ é a mesma página. Quem regrava: scripts/check_o_desenho_aprovado.py\n"
+    "# (--publicar e --ignore). Os portões abrem esses arquivos pelo caminho e não mudam.\n"
+)
 
 
 def paginas() -> list[str]:
@@ -80,6 +88,38 @@ def medir() -> tuple[list[str], list[str], list[str]]:
     return atrasadas, so_ensaio, sorted(so_publicado)
 
 
+def iguais_ao_publicado(ensaio: Path = ENSAIO, publicado: Path = PUBLICADO) -> list[str]:
+    """Os `mockup/NN.html` byte a byte iguais à página publicada: a mesma página, duas vezes."""
+    return sorted(
+        p.name for p in ensaio.glob("*.html")
+        if (publicado / p.name).is_file() and p.read_bytes() == (publicado / p.name).read_bytes()
+    )
+
+
+def conteudo_do_ignore(raiz: Path = RAIZ, ensaio: Path = ENSAIO, publicado: Path = PUBLICADO) -> str:
+    """O texto que o `.ignore` tem de ter: os gerados e cada desenho igual ao publicado."""
+    pasta = ensaio.relative_to(raiz).as_posix()
+    linhas = [*GERADOS_DA_BUSCA, *(f"{pasta}/{nome}" for nome in iguais_ao_publicado(ensaio, publicado))]
+    return CABECALHO_DO_IGNORE + "\n".join(linhas) + "\n"
+
+
+def divergencia_do_ignore(texto: str, raiz: Path = RAIZ, ensaio: Path = ENSAIO,
+                          publicado: Path = PUBLICADO) -> tuple[list[str], list[str]]:
+    """``(faltam, sobram)``: o que o `.ignore` deveria listar e não lista, e o que lista sem dever."""
+    pedido = {l for l in conteudo_do_ignore(raiz, ensaio, publicado).splitlines() if not l.startswith("#")}
+    tem = {l.strip() for l in texto.splitlines() if l.strip() and not l.startswith("#")}
+    return sorted(pedido - tem), sorted(tem - pedido)
+
+
+def regravar_o_ignore() -> bool:
+    """Regrava o `.ignore` quando ele difere do que a árvore pede. True se mexeu."""
+    novo = conteudo_do_ignore(RAIZ, ENSAIO, PUBLICADO)
+    if IGNORE.is_file() and IGNORE.read_text(encoding="utf-8") == novo:
+        return False
+    IGNORE.write_text(novo, encoding="utf-8")
+    return True
+
+
 def _alvos(argv: list[str]) -> list[str]:
     """Traduz `--publicar 02 09` nos nomes de arquivo. Sem argumento: todas."""
     pedidos = [a for a in argv if not a.startswith("-")]
@@ -112,6 +152,7 @@ def publicar(argv: list[str]) -> int:
                     p.name in SAIRAM or not (ENSAIO / p.name).exists()):
                 p.unlink()
     _tirar_declaracoes(alvos)
+    regravar_o_ignore()
     mudaram = [n for n in alvos if n in atrasadas]
     print(f"publicado: {len(alvos)} página(s) · {len(mudaram)} mudou/mudaram de fato")
     for nome in mudaram:
@@ -183,6 +224,7 @@ def publicar_enderecos(argv: list[str]) -> int:
         for nome, _ in recusadas:
             print(f"      scripts/check_o_desenho_aprovado.py --publicar {nome[:2]}")
     _tirar_declaracoes([n for n in levadas if soma(ENSAIO / n) == soma(PUBLICADO / n)])
+    regravar_o_ignore()
     return 0
 
 
@@ -211,6 +253,9 @@ def main() -> int:
     if not ENSAIO.exists():
         print("ERRO: não há `mockup/`, e sem `mockup/` não há desenho.")
         return 2
+    if "--ignore" in sys.argv:
+        print(".ignore regravado" if regravar_o_ignore() else ".ignore já estava em dia")
+        return 0
     if "--publicar-enderecos" in sys.argv:
         return publicar_enderecos(
             sys.argv[sys.argv.index("--publicar-enderecos") + 1:]

@@ -20,8 +20,7 @@ X_PY = (
     "import os\n\ndef fala():\n    return os.sep\n\n\nclass Casa:\n    def guarda(self):\n"
     "        return 1\n")
 CABECALHO_PARIDADE = (
-    "aba,feature,veredito,sinal,sinal_espera,sinal_escopo,gtk_onde,html_onde,gtk_faz,html_faz,"
-    "porque\n")
+    "aba,feature,veredito,sinal,sinal_espera,sinal_escopo,html_onde,html_faz,porque\n")
 
 
 def _ambiente(casa: Path) -> dict[str, str]:
@@ -142,7 +141,7 @@ def test_a_fonte_de_fora_da_arvore_nao_conta(tmp_path: Path) -> None:
 
 def test_a_planilha_le_celula_a_celula_e_respeita_a_coluna_de_endereco_puro(tmp_path: Path) -> None:
     raiz = _repo(tmp_path, "# P\n")
-    linha = "06-x,feature,SO_NO_HTML,s,PRESENTE,,,x.py:3,Não existe.,faz,porque\n"
+    linha = "06-x,feature,SO_NO_HTML,s,PRESENTE,,x.py:3,faz,porque\n"
     _escreve(raiz, "docs/data/paridade-gtk-html.csv", CABECALHO_PARIDADE + linha)
     _commita(raiz)
     assert _roda(raiz).returncode == 0, "a coluna `html_onde` é lista de endereço por formato"
