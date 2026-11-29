@@ -249,10 +249,16 @@ def test_apply_dry_run_nao_escreve_nada(tmp_path: Path, monkeypatch, capsys):
     assert "nada foi escrito" in out
 
 
-def test_apply_pula_o_vdf_de_sandbox_inteiro(tmp_path: Path, steam_fechada, capsys):
-    """Steam Flatpak/Snap: o wrapper do host é invisível lá dentro (DEDUP-04) —"""
+def test_apply_pula_o_vdf_do_snap_que_nao_deixa_inteiro(
+    tmp_path: Path, steam_fechada, capsys, monkeypatch
+):
+    """Steam do Snap sem o perfil que cita o serviço: o Hefesto não entra.
+
+    D-2811-A-STEAM-EM-CAIXA-RECEBE-O-ATALHO-E-O-PROTON: o Flatpak recebe; o Snap, se o perfil deixa.
+    """
+    monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(tmp_path / "sem-perfis"))
     sandbox = (
-        tmp_path / ".var/app/com.valvesoftware.Steam/.steam/steam/userdata"
+        tmp_path / "snap/steam/common/.steam/steam/userdata"
         / "12345678/config"
     )
     sandbox.mkdir(parents=True)

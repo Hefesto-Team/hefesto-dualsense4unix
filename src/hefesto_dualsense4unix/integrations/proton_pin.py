@@ -75,6 +75,11 @@ except ImportError:  # pragma: no cover
     )
 
 try:
+    from . import steam_em_caixa as caixa_da_steam
+except ImportError:  # pragma: no cover
+    import steam_em_caixa as caixa_da_steam  # type: ignore[no-redef]
+
+try:
     from ..utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
     from ..utils.arquivo_de_terceiro import ler as ler_de_terceiro
     from ..utils.arquivo_de_terceiro import podar as podar_de_terceiro
@@ -199,13 +204,20 @@ def e_raiz_de_steam(raiz: Path) -> bool:
 
 
 def default_steam_root(home: Path | None = None) -> Path:
-    """Raiz da Steam NATIVA (~/.steam/steam, fallback ~/.local/share/Steam)."""
+    """Raiz da Steam: a NATIVA (~/.steam/steam ou ~/.local/share/Steam); sem a nativa, a da caixa.
+
+    Sem Steam nativa, vale a do Flatpak (ou a do Snap que deixa o Hefesto entrar), pela casa da
+    própria caixa: é o ``compatibilitytools.d`` da caixa que o Proton fixado ocupa.
+    """
     base = home or Path.home()
     primary = base / ".steam/steam"
     fallback = base / ".local/share/Steam"
     for candidata in (primary, fallback):
         if e_raiz_de_steam(candidata):
             return candidata
+    for caixa in caixa_da_steam.caixas(base):
+        if caixa.deixa and e_raiz_de_steam(caixa.raiz):
+            return caixa.raiz
     for candidata in (primary, fallback):
         if candidata.is_dir():
             return candidata
@@ -213,12 +225,10 @@ def default_steam_root(home: Path | None = None) -> Path:
 
 
 def steam_em_caixa(home: Path | None = None) -> str | None:
-    """``"Flatpak"``/``"Snap"`` quando há uma Steam em sandbox, senão ``None``."""
-    base = home or Path.home()
-    if (base / ".var/app/com.valvesoftware.Steam/.steam/steam").is_dir():
-        return "Flatpak"
-    if (base / "snap/steam/common/.steam/steam").is_dir():
-        return "Snap"
+    """``"Snap"`` quando há uma Steam em caixa que não deixa o Hefesto entrar, senão ``None``."""
+    for caixa in caixa_da_steam.caixas(home or Path.home()):
+        if not caixa.deixa:
+            return caixa.tipo
     return None
 
 
@@ -263,13 +273,8 @@ def steam_root_ou_recusa(home: Path | None = None) -> RaizDaSteamOuRecusa:
     if e_raiz_de_steam(raiz):
         return RaizDaSteamOuRecusa(raiz, None)
 
-    caixa = steam_em_caixa(base)
-    if caixa is not None:
-        return RaizDaSteamOuRecusa(
-            None,
-            f"a sua Steam está instalada pela {caixa}, e o Proton que o "
-            f"Hefesto extrai fica fora da caixa do {caixa}",
-        )
+    if steam_em_caixa(base) is not None:
+        return RaizDaSteamOuRecusa(None, caixa_da_steam.FRASE_DO_SNAP)
     return RaizDaSteamOuRecusa(None, "nenhuma Steam encontrada nesta máquina")
 
 
@@ -2000,8 +2005,9 @@ def quem_usa_o_proton(home: Path | None = None) -> tuple[str, ...]:
 
     A Steam nativa, cada casa do Heroic e do Bottles, o atalho que chama o umu avulso, cada
     extensão de lançador que diz como fixar o Proton e cada lançador que virou extensão pelo
-    Proton e tem pasta aqui. A Steam do Flatpak ou do Snap
-    não entra: o Proton de fora não serve dentro da caixa.
+    Proton e tem pasta aqui. A Steam do Flatpak entra pela casa da própria caixa (o Proton é
+    extraído no ``compatibilitytools.d`` da caixa); a do Snap que não deixa o Hefesto entrar fica
+    de fora.
     """
     from hefesto_dualsense4unix.integrations import censo_dos_lancadores as censo
 

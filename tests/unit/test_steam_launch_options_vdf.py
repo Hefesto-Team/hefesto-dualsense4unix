@@ -371,9 +371,10 @@ def test_main_migra_com_steam_fechada(tmp_path, monkeypatch, capsys):
 
 
 def test_main_migrate_em_vdf_de_sandbox_so_remove_o_veneno(tmp_path, monkeypatch, capsys):
-    """Steam Flatpak/Snap: o wrapper do host é invisível à sandbox — escrever"""
+    """Steam do Snap que não deixa o Hefesto entrar: o wrapper seria promessa que a caixa nega."""
+    monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(tmp_path / "sem-perfis"))
     sandbox = (
-        tmp_path / ".var/app/com.valvesoftware.Steam/.steam/steam/userdata"
+        tmp_path / "snap/steam/common/.steam/steam/userdata"
         / "12345678/config"
     )
     sandbox.mkdir(parents=True)
@@ -388,7 +389,7 @@ def test_main_migrate_em_vdf_de_sandbox_so_remove_o_veneno(tmp_path, monkeypatch
     texto = vdf.read_text(encoding="utf-8")
     assert slo.IGNORE_SIGNATURE not in texto
     assert slo._vdf_escape(slo.WRAPPER_PREFIX) not in texto
-    assert "sandbox" in capsys.readouterr().out
+    assert "Steam do Snap" in capsys.readouterr().out
 
     rc = slo.main(["--strip", "--vdf", str(vdf)])
     assert rc == 0
@@ -691,9 +692,10 @@ def test_main_strip_vdf_nao_utf8_nao_estoura_traceback(
     assert slo.IGNORE_SIGNATURE not in bom.read_text(encoding="utf-8")
 
 
-def test_apply_wrapper_to_all_games_pula_vdf_de_sandbox(tmp_path, monkeypatch):
+def test_apply_wrapper_to_all_games_pula_vdf_do_snap_que_nao_deixa(tmp_path, monkeypatch):
+    monkeypatch.setenv("HEFESTO_PERFIS_DO_SNAP", str(tmp_path / "sem-perfis"))
     sandbox = (
-        tmp_path / ".var/app/com.valvesoftware.Steam/.steam/steam/userdata"
+        tmp_path / "snap/steam/common/.steam/steam/userdata"
         / "12345678/config"
     )
     sandbox.mkdir(parents=True)

@@ -2313,3 +2313,90 @@ como `nome-2.json` com o mesmo `name` dentro, e o resto do produto, que acha o p
 arquivo errado (D-1911-O-IMPORTADO-DE-NOME-REPETIDO-GANHA-NOME-PROPRIO): hoje o `name` muda junto, pelo
 `loader.nome_livre`. Depois de gravar, a volta (`perfil.a_volta_do_perfil`, 02/10/2026) é a do «Salvar»: todo botão
 do rodapé que grava perfil termina igual (resposta 44 da O-APLICAR-E-O-SALVAR-JA-ATUALIZAM-01).
+
+## steam_launch_options (docstring do módulo)
+
+`src/hefesto_dualsense4unix/integrations/steam_launch_options.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
+
+~~~~text
+Launch Options da Steam: string do wrapper + migração do veneno legado.
+
+DEDUP-04/DEDUP-05 (sprint 2026-07-16-sprint-dedup-sem-launch-option.md) e
+UX-04/UX-05 (sprint autoswitch-e-launch-options): a desduplicação deixa de ser
+uma env ESTÁTICA colada por jogo e vira o wrapper `hefesto-launch %command%`
+— string CONSTANTE que decide as envs NA HORA consultando o daemon via IPC.
+
+Este módulo concentra:
+
+1. A string constante do wrapper (`WRAPPER_LAUNCH`) — consumida pelo botão
+   "Copiar opções para os jogos" da GUI (`compose_launch`) e pela migração. A constante
+   degrada sozinha: se o wrapper não existir no caminho, o `sh -c` cai em
+   `exec env "$@"` e o jogo abre do mesmo jeito (pior caso: controle
+   duplicado, nunca zero controles nem launch quebrado).
+2. A MIGRAÇÃO do veneno persistido no `localconfig.vdf` (a variante de ondas
+   anteriores com `SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6` esconde o
+   único controle quando o vpad degrada — "em BT nada funciona", provado ao
+   vivo). `--migrate` troca as linhas envenenadas pela chamada do wrapper;
+   `--strip` (uninstall) remove o nosso trecho — novo E legado — deixando o
+   resto intacto.
+3. A APLICAÇÃO em massa (`--apply`, `apply_wrapper_to_all_games`): põe a
+   chamada do wrapper em TODOS os jogos do bloco `apps`, inclusive nos que
+   nunca tiveram LaunchOptions. É o que o botão "Aplicar aos jogos da Steam"
+   da GUI faz e — desde a JOGO-COMPLETO-01/E4 — o que o `install.sh` faz sem
+   flag: a migração sozinha não põe NADA numa instalação limpa (não há veneno
+   legado a migrar), e sem o wrapper as envs que o projeto materializa nunca
+   são exportadas — todo jogo enxerga dois DualSense.
+
+Decisões herdadas da revisão adversarial (não relaxar):
+
+- "Nunca clobberar" vale só para opções genuinamente do usuário (MANGOHUD
+  etc.): essas são preservadas e continuam funcionando porque o wrapper
+  termina em `exec env "$@"` — `VAR=VAL` pré-existente vira argumento do
+  env(1), nunca um comando a executar.
+- O strip NUNCA caça `SDL_JOYSTICK_HIDAPI=0`/`PROTON_ENABLE_HIDRAW=1`
+  soltos: só em linhas que contenham a assinatura do IGNORE (o primeiro é
+  fix comum de controles de terceiros; o segundo é o enabler do hidraw).
+- `__GL_SHADER_*` é preservado byte a byte no strip do uninstall (não é
+  veneno); na MIGRAÇÃO ele sai da linha envenenada porque o wrapper repõe o
+  preload via arquivo de env materializado.
+- Steam aberta => recusa com mensagem honesta (a Steam regrava o vdf ao
+  sair e pisaria a edição). `--stop-steam` (install/uninstall) fecha e
+  reabre com o mesmo fluxo do precedente `scripts/disable_steam_input.sh`.
+- Steam Flatpak/Snap: o wrapper entra no vdf da caixa, e a casa da caixa
+  recebe a cópia do wrapper (`steam_em_caixa.preparar`), porque o `$HOME` do
+  atalho é o da caixa; a queda para `exec env` segue valendo. Só o Snap que não
+  deixa o serviço entrar fica de fora, e nele a migração só REMOVE o veneno
+  legado; o strip é sempre permitido (remover é seguro).
+
+Módulo 100% stdlib DE PROPÓSITO: o uninstall.sh o executa como script
+avulso (`python3 src/.../steam_launch_options.py --strip`) depois de o
+.venv já ter sido removido.
+
+~~~~
+
+## steam_launch_options.apply_wrapper_to_all_games
+
+`src/hefesto_dualsense4unix/integrations/steam_launch_options.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
+
+~~~~text
+Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
+
+    PATH-06 item 2 (a via em-massa consentida do botão "Aplicar aos jogos da
+    Steam"): SOMENTE com a Steam fechada (mesmo gate de processo do
+    migrate/strip — a Steam viva regrava o vdf ao sair e a edição seria
+    perdida; com um JOGO aberto nem se cogita). O vdf da Steam em caixa
+    (Flatpak/Snap) recebe o wrapper como os outros e a casa da caixa recebe a
+    cópia dele; só o Snap que não deixa o serviço entrar é pulado inteiro
+    (motivo ``sandbox``).
+
+    ``excluir``: os appids do `jogos_sem_wrapper.txt` (SENTINELA-WRAPPER-01).
+    O `main()` os lê e passa por default — inclusive no passo sem flag do
+    install —, para que "não quero o wrapper neste jogo" sobreviva ao próximo
+    `./install.sh` em vez de ser desfeito por ele.
+
+    Retorna ``{"applied": [...], "skipped": [...], "errors": [...]}`` — cada
+    item é ``{"vdf": ..., "appid": ..., "reason": ...}`` (``reason`` vazio nos
+    aplicados). Backups ``.bak.hefesto-launch-<ts>`` ao lado de cada vdf
+    tocado, como o ``process_vdf``.
+
+~~~~

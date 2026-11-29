@@ -100,7 +100,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
         "`scripts/doctor.sh:3939` (`check_exame_da_mesa`) o roda — e o "
-        "`install.sh:4095` (`bash`) roda o doctor",
+        "`install.sh:4098` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
         "src/hefesto_dualsense4unix/mods/supervisor.py",
@@ -197,7 +197,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DOCTOR_CONTAGEM": (
         "25/11/2026 — o contrato que o comando `doctor` passa ao `scripts/doctor.sh`: "
-        "`src/hefesto_dualsense4unix/cli/cmd_doctor.py:781` (`HEFESTO_DOCTOR_CONTAGEM`); "
+        "`src/hefesto_dualsense4unix/cli/cmd_doctor.py:792` (`HEFESTO_DOCTOR_CONTAGEM`); "
         "o script anota as falhas e os avisos no arquivo e cala o veredito dele, para o "
         "comando fechar com uma linha só. O produto escreve a chave no ambiente do filho e "
         "não a lê; nenhuma feature se liga pela chave."

@@ -1,54 +1,10 @@
-"""Launch Options da Steam: string do wrapper + migração do veneno legado.
+"""Launch Options da Steam: o wrapper `hefesto-launch %command%`, a migração do veneno e o strip.
 
-DEDUP-04/DEDUP-05 (sprint 2026-07-16-sprint-dedup-sem-launch-option.md) e
-UX-04/UX-05 (sprint autoswitch-e-launch-options): a desduplicação deixa de ser
-uma env ESTÁTICA colada por jogo e vira o wrapper `hefesto-launch %command%`
-— string CONSTANTE que decide as envs NA HORA consultando o daemon via IPC.
-
-Este módulo concentra:
-
-1. A string constante do wrapper (`WRAPPER_LAUNCH`) — consumida pelo botão
-   "Copiar opções para os jogos" da GUI (`compose_launch`) e pela migração. A constante
-   degrada sozinha: se o wrapper não existir no caminho, o `sh -c` cai em
-   `exec env "$@"` e o jogo abre do mesmo jeito (pior caso: controle
-   duplicado, nunca zero controles nem launch quebrado).
-2. A MIGRAÇÃO do veneno persistido no `localconfig.vdf` (a variante de ondas
-   anteriores com `SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6` esconde o
-   único controle quando o vpad degrada — "em BT nada funciona", provado ao
-   vivo). `--migrate` troca as linhas envenenadas pela chamada do wrapper;
-   `--strip` (uninstall) remove o nosso trecho — novo E legado — deixando o
-   resto intacto.
-3. A APLICAÇÃO em massa (`--apply`, `apply_wrapper_to_all_games`): põe a
-   chamada do wrapper em TODOS os jogos do bloco `apps`, inclusive nos que
-   nunca tiveram LaunchOptions. É o que o botão "Aplicar aos jogos da Steam"
-   da GUI faz e — desde a JOGO-COMPLETO-01/E4 — o que o `install.sh` faz sem
-   flag: a migração sozinha não põe NADA numa instalação limpa (não há veneno
-   legado a migrar), e sem o wrapper as envs que o projeto materializa nunca
-   são exportadas — todo jogo enxerga dois DualSense.
-
-Decisões herdadas da revisão adversarial (não relaxar):
-
-- "Nunca clobberar" vale só para opções genuinamente do usuário (MANGOHUD
-  etc.): essas são preservadas e continuam funcionando porque o wrapper
-  termina em `exec env "$@"` — `VAR=VAL` pré-existente vira argumento do
-  env(1), nunca um comando a executar.
-- O strip NUNCA caça `SDL_JOYSTICK_HIDAPI=0`/`PROTON_ENABLE_HIDRAW=1`
-  soltos: só em linhas que contenham a assinatura do IGNORE (o primeiro é
-  fix comum de controles de terceiros; o segundo é o enabler do hidraw).
-- `__GL_SHADER_*` é preservado byte a byte no strip do uninstall (não é
-  veneno); na MIGRAÇÃO ele sai da linha envenenada porque o wrapper repõe o
-  preload via arquivo de env materializado.
-- Steam aberta => recusa com mensagem honesta (a Steam regrava o vdf ao
-  sair e pisaria a edição). `--stop-steam` (install/uninstall) fecha e
-  reabre com o mesmo fluxo do precedente `scripts/disable_steam_input.sh`.
-- Steam Flatpak/Snap: a MIGRAÇÃO não escreve o wrapper (o caminho do host
-  num vdf cuja sandbox não enxerga o wrapper quebraria o launch) mas ainda
-  REMOVE o veneno legado — pular o vdf por completo o deixaria gravado para
-  sempre; o strip é sempre permitido (remover é seguro).
-
-Módulo 100% stdlib DE PROPÓSITO: o uninstall.sh o executa como script
-avulso (`python3 src/.../steam_launch_options.py --strip`) depois de o
-.venv já ter sido removido.
+A constante `WRAPPER_LAUNCH` cai em `exec env "$@"` se o wrapper não existir. `--migrate` troca o
+veneno legado pela chamada do wrapper, `--apply` a põe em todos os jogos e `--strip` (uninstall)
+tira o nosso trecho. Steam aberta recusa. A Steam em Flatpak/Snap recebe o vdf e a casa da caixa
+(`steam_em_caixa`); só o Snap que não deixa o serviço entrar fica de fora.
+Módulo 100% stdlib: o uninstall.sh o executa solto, depois de a .venv sair.
 """
 from __future__ import annotations
 
@@ -68,7 +24,7 @@ from pathlib import Path
 from typing import Any
 
 try:
-    from . import atalhos_da_steam, fora_do_servico
+    from . import atalhos_da_steam, fora_do_servico, steam_em_caixa
     from .ambiente_do_jogo import ambiente_limpo
     from .quem_o_jogo_le import (
         _STEAM_LAUNCH_APPID_RE,
@@ -78,6 +34,7 @@ try:
 except ImportError:  # pragma: no cover
     import atalhos_da_steam  # type: ignore[no-redef]
     import fora_do_servico  # type: ignore[no-redef]
+    import steam_em_caixa  # type: ignore[no-redef]
     from ambiente_do_jogo import ambiente_limpo  # type: ignore[no-redef]
     from quem_o_jogo_le import (  # type: ignore[no-redef]
         _STEAM_LAUNCH_APPID_RE,
@@ -531,9 +488,48 @@ def caminho_do_localconfig(raiz: Path, conta: str) -> Path:
 
 
 def is_sandboxed_layout(vdf: Path) -> bool:
-    """True para vdf de Steam Flatpak/Snap (migração proibida — DEDUP-04)."""
+    """True para vdf de Steam Flatpak/Snap, deixe a caixa o Hefesto entrar ou não."""
     text = str(vdf)
     return any(marker in text for marker in _SANDBOXED_MARKERS)
+
+
+def a_caixa_recusa(vdf: Path) -> bool:
+    """True para vdf de uma Steam em caixa que não deixa o Hefesto entrar (o Snap sem o serviço)."""
+    return steam_em_caixa.a_caixa_recusa(vdf)
+
+
+def preparar_as_caixas(vdfs: Sequence[Path]) -> tuple[list[str], list[str]]:
+    """Leva o wrapper (e, no Flatpak, o soquete) à caixa de cada vdf: ``(feitos, falhas)``."""
+    feitos: list[str] = []
+    falhas: list[str] = []
+    vistas: set[Path] = set()
+    for vdf in vdfs:
+        caixa = steam_em_caixa.caixa_do_vdf(vdf)
+        if caixa is None or not caixa.deixa or caixa.casa in vistas:
+            continue
+        vistas.add(caixa.casa)
+        try:
+            feitos.extend(steam_em_caixa.preparar(caixa))
+        except OSError as erro:
+            falhas.append(f"{caixa.casa}: {erro}")
+    return feitos, falhas
+
+
+def recolher_as_caixas(vdfs: Sequence[Path]) -> tuple[list[str], list[str]]:
+    """O inverso de :func:`preparar_as_caixas`, só nas caixas dos vdfs: ``(tirados, falhas)``."""
+    tirados: list[str] = []
+    falhas: list[str] = []
+    vistas: set[Path] = set()
+    for vdf in vdfs:
+        caixa = steam_em_caixa.caixa_do_vdf(vdf)
+        if caixa is None or caixa.casa in vistas:
+            continue
+        vistas.add(caixa.casa)
+        try:
+            tirados.extend(steam_em_caixa.recolher(caixa))
+        except OSError as erro:
+            falhas.append(f"{caixa.casa}: {erro}")
+    return tirados, falhas
 
 
 _CAMINHO_CANONICO = ("apps", "steam", "valve", "software")
@@ -932,7 +928,7 @@ def _aplicar_aos_atalhos(
     excluir: Sequence[str] | None, dry_run: bool,
 ) -> None:
     arquivo = atalhos_do_vdf(vdf)
-    if arquivo is None or is_sandboxed_layout(vdf) or not arquivo.is_file():
+    if arquivo is None or a_caixa_recusa(vdf) or not arquivo.is_file():
         return
     try:
         original = arquivo.read_bytes()
@@ -965,7 +961,7 @@ def _tirar_dos_atalhos(
     alvo: Collection[str] | None, dry_run: bool,
 ) -> None:
     arquivo = atalhos_do_vdf(vdf)
-    if arquivo is None or is_sandboxed_layout(vdf) or not arquivo.is_file():
+    if arquivo is None or not arquivo.is_file():
         return
     try:
         novo, tirados = tirar_o_atalho_bruto(arquivo.read_bytes(), so_os_jogos=alvo)
@@ -1007,23 +1003,12 @@ def apply_wrapper_to_all_games(
     excluir: Sequence[str] | None = None,
     instalados: Sequence[str] = (),
 ) -> dict[str, list[dict[str, str]]]:
-    """Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
+    """Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis, com a Steam fechada.
 
-    PATH-06 item 2 (a via em-massa consentida do botão "Aplicar aos jogos da
-    Steam"): SOMENTE com a Steam fechada (mesmo gate de processo do
-    migrate/strip — a Steam viva regrava o vdf ao sair e a edição seria
-    perdida; com um JOGO aberto nem se cogita). vdf sandbox (Flatpak/Snap) é
-    pulado inteiro: o wrapper do host é invisível lá dentro (DEDUP-04).
-
-    ``excluir``: os appids do `jogos_sem_wrapper.txt` (SENTINELA-WRAPPER-01).
-    O `main()` os lê e passa por default — inclusive no passo sem flag do
-    install —, para que "não quero o wrapper neste jogo" sobreviva ao próximo
-    `./install.sh` em vez de ser desfeito por ele.
-
-    Retorna ``{"applied": [...], "skipped": [...], "errors": [...]}`` — cada
-    item é ``{"vdf": ..., "appid": ..., "reason": ...}`` (``reason`` vazio nos
-    aplicados). Backups ``.bak.hefesto-launch-<ts>`` ao lado de cada vdf
-    tocado, como o ``process_vdf``.
+    ``excluir`` são os appids do `jogos_sem_wrapper.txt`. A caixa (Flatpak, Snap que deixa) recebe o
+    wrapper no vdf e a cópia dele na casa da caixa; o Snap que não deixa é pulado (``sandbox``).
+    Retorna ``{"applied", "skipped", "errors"}``, cada item ``{"vdf", "appid", "reason"}``, com
+    backup ``.bak.hefesto-launch-<ts>`` ao lado de cada vdf tocado.
     """
     result: dict[str, list[dict[str, str]]] = {
         "applied": [],
@@ -1040,8 +1025,11 @@ def apply_wrapper_to_all_games(
         result["errors"].append({"vdf": "", "appid": "", "reason": "steam_aberta"})
         return result
     alvos = list(vdfs) if vdfs is not None else discover_vdfs(home)
+    if not dry_run:
+        for falha in preparar_as_caixas(alvos)[1]:
+            result["errors"].append({"vdf": "", "appid": "", "reason": f"caixa: {falha}"})
     for vdf in alvos:
-        if is_sandboxed_layout(vdf):
+        if a_caixa_recusa(vdf):
             result["skipped"].append(
                 {"vdf": str(vdf), "appid": "", "reason": "sandbox"}
             )
@@ -1129,11 +1117,6 @@ def tirar_o_atalho_dos_jogos(
         return result
     alvos = list(vdfs) if vdfs is not None else discover_vdfs(home)
     for vdf in alvos:
-        if is_sandboxed_layout(vdf):
-            result["skipped"].append(
-                {"vdf": str(vdf), "appid": "", "reason": "sandbox"}
-            )
-            continue
         try:
             original = vdf.read_text(encoding="utf-8")
         except (OSError, ValueError) as exc:
@@ -2368,13 +2351,16 @@ def main(argv: list[str] | None = None) -> int:
 
     rc = 0
     total = 0
+    if not args.dry_run and mode == "migrate":
+        for falha in preparar_as_caixas(vdfs)[1]:
+            print(f"[launch-options] caixa não preparada: {falha}", file=sys.stderr)
     for vdf in vdfs:
         effective_mode = mode
-        if mode == "migrate" and is_sandboxed_layout(vdf):
+        if mode == "migrate" and a_caixa_recusa(vdf):
             effective_mode = "strip"
             print(
-                f"[launch-options] Steam Flatpak/Snap: {vdf} — o wrapper do host "
-                "é invisível dentro da sandbox, então aqui só REMOVO o veneno "
+                f"[launch-options] Steam do Snap: {vdf} — "
+                f"{steam_em_caixa.FRASE_DO_SNAP} Aqui só REMOVO o veneno "
                 "legado (não escrevo o wrapper)."
             )
         try:
@@ -2407,6 +2393,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[launch-options] {verb}: {changed} LaunchOptions em {vdf}")
         if args.dry_run and diff:
             print(diff, end="")
+    if not args.dry_run and mode == "strip":
+        tirados, falhas = recolher_as_caixas(vdfs)
+        for tirado in tirados:
+            print(f"[launch-options] caixa limpa: {tirado}")
+        for falha in falhas:
+            print(f"[launch-options] caixa não limpa: {falha}", file=sys.stderr)
     if not args.dry_run and total:
         print(
             f"[launch-options] {total} LaunchOptions atualizadas "
