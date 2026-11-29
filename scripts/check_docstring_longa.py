@@ -9,10 +9,10 @@ de uma docstring.
 
 A medida é o total de linhas, em ``src/``, ``tests/`` e ``scripts/`` (um piso para cada), das
 docstrings de módulo, classe e função que passam de ``LIMITE`` linhas (contadas pelo ``ast``, texto
-cru: comentário e string que não são docstring não contam). O piso mora em
-``docs/data/a-catraca-da-docstring-longa.json`` e é o motor de ``scripts/catraca.py``:
-um número que sobe reprova e diz o ARQUIVO que subiu; o que desce passa e pede a
-descida do piso, que o motor regrava sozinho.
+cru: comentário e string que não são docstring não contam; o arquivo que o git ignora também não,
+porque o CI não o tem). O piso mora em ``docs/data/a-catraca-da-docstring-longa.json`` e é o motor
+de ``scripts/catraca.py``: um número que sobe reprova e diz o ARQUIVO que subiu; o que desce passa
+e pede a descida do piso, que o motor regrava sozinho.
 
 Para subir de propósito: ``--forcar-piso docstring-longa «razão»``.
 """
@@ -20,7 +20,9 @@ Para subir de propósito: ``--forcar-piso docstring-longa «razão»``.
 from __future__ import annotations
 
 import ast
+import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
@@ -65,10 +67,25 @@ def docstrings_longas(fonte: str, limite: int = LIMITE) -> list[tuple[str, int]]
     return achadas
 
 
+def ignorados_pelo_git(raiz: Path, pastas: Sequence[str]) -> set[str]:
+    """Os arquivos de ``pastas`` que o git ignora, relativos a ``raiz``; vazio fora de um repositório."""
+    feito = subprocess.run(
+        ["git", "-C", str(raiz), "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", *pastas],
+        capture_output=True, text=True, check=False,
+    )
+    if feito.returncode != 0:
+        return set()
+    return {r for r in feito.stdout.split("\0") if r}
+
+
 def censo_das_docstrings(raiz: Path, pacote: Path = PACOTE) -> Censo:
-    """O total de linhas em docstrings longas de ``pacote``; o de cada arquivo vai em ``por_item``."""
+    """O total de linhas em docstrings longas de ``pacote``, sem o que o git ignora; cada arquivo em ``por_item``."""
     base = raiz / pacote
-    arquivos = sorted(base.rglob("*.py")) if base.is_dir() else []
+    ignorados = ignorados_pelo_git(raiz, [pacote.as_posix()]) if base.is_dir() else set()
+    arquivos = [
+        p for p in (sorted(base.rglob("*.py")) if base.is_dir() else [])
+        if p.relative_to(raiz).as_posix() not in ignorados
+    ]
     por_item: dict[str, int] = {}
     for p in arquivos:
         try:

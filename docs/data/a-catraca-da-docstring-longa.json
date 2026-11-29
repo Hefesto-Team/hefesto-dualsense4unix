@@ -238,7 +238,7 @@
       "data": "2026-11-29",
       "nota": "linhas em docstrings de mais de 10 linhas, em scripts",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em scripts",
-      "piso": 7006,
+      "piso": 6657,
       "por_item": {
         "abrir_interface.py": 11,
         "banco_de_prova/sonda_plastico.py": 28,
@@ -256,7 +256,6 @@
         "check_autoria.py": 19,
         "check_broadcast_proibido.py": 63,
         "check_codigo_sem_comentario.py": 15,
-        "check_colisao_de_sprints.py": 110,
         "check_docstring_longa.py": 16,
         "check_donos_de_comportamento.py": 29,
         "check_ensaio_de_bt.py": 32,
@@ -344,10 +343,7 @@
         "ensaios/taxa_no_hidraw.py": 88,
         "ensaios/tres_casos_de_som.py": 93,
         "fatos_do_mapa.py": 14,
-        "gerar-frases-de-tela.py": 45,
-        "gerar-indice-html.py": 32,
         "gerar-mapa.py": 54,
-        "gerar-painel.py": 62,
         "gerar-tabela-de-curvas.py": 37,
         "gerar_cores_do_dualsense.py": 53,
         "github/aplicar.py": 24,
@@ -370,8 +366,6 @@
         "release/sums.py": 16,
         "release/versao.py": 21,
         "remapear-citacoes-de-commit.py": 34,
-        "sanitizar_saida_de_agente.py": 73,
-        "subir-steam-limpa.py": 27,
         "tela/casamento.py": 22,
         "tela/conexoes_vivas.py": 22,
         "tela/jogar_vivo.py": 71,
@@ -383,9 +377,9 @@
         "validar-palavra-de-tela.py": 166,
         "wiki/gerar.py": 16
       },
-      "razao": "piso inicial de tests/ e scripts/, medido em 29/11/2026 (A-DOCSTRING-FICA-NO-CONTRATO-EM-SRC-SCRIPTS-E-TESTES-01)",
+      "razao": "piso inicial de tests/ e scripts/, medido em 29/11/2026 sem o que o git ignora (A-DOCSTRING-FICA-NO-CONTRATO-EM-SRC-SCRIPTS-E-TESTES-01)",
       "unidade": "linhas",
-      "universo": 229
+      "universo": 223
     },
     "docstring-longa-testes": {
       "data": "2026-11-29",

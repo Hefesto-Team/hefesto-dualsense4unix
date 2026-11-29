@@ -251,3 +251,43 @@ def test_o_corte_da_arvore_real_nao_muda_o_codigo_de_um_punhado_de_arquivos() ->
         antes, depois = portao.docstrings_longas(fonte), portao.docstrings_longas(novo)
         assert sum(n for _, n in depois) <= sum(n for _, n in antes)
         assert len(depois) == len(antes) - len(cortes), rel
+
+
+def test_o_arquivo_que_le_o_primeiro_paragrafo_do_doc_nao_perde_o_paragrafo() -> None:
+    paragrafo = "\n".join(f"Frase {i} do uso." for i in range(14))
+    fonte = f'"""{paragrafo}\n\nResto.\n"""\n\nDESCRICAO = __doc__.split("\\n\\n")[0]\n'
+    novo, cortes, sobras = _corte("scripts/m.py", fonte)
+    assert novo == fonte and not cortes
+    assert [s.motivo for s in sobras] == ["o arquivo lê o começo de __doc__"]
+
+
+def test_a_catraca_nao_conta_o_arquivo_que_o_git_ignora(tmp_path: Path) -> None:
+    portao = _carregar("check_docstring_longa.py")
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    _escreve(tmp_path, ".gitignore", "scripts/solto.py\n")
+    _escreve(tmp_path, "scripts/solto.py", _docstring(30) + "x = 1\n")
+    _escreve(tmp_path, "scripts/guardado.py", _docstring(12) + "x = 1\n")
+    censo = portao.censo_das_docstrings(tmp_path, Path("scripts"))
+    assert list(censo.por_item) == ["guardado.py"] and censo.universo == 1
+
+
+def test_a_docstring_que_um_teste_le_fica_e_vai_para_a_lista(tmp_path: Path) -> None:
+    cortar = _carregar("cortar-docstring.py")
+    lida_por_nome = "def lida() -> int:\n" + _docstring(15, "    ") + "    return 1\n"
+    solta = "\n\ndef solta() -> int:\n" + _docstring(15, "    ") + "    return 1\n"
+    modulo = _escreve(tmp_path, "src/pacote/radio.py", _docstring(30) + lida_por_nome + solta)
+    _escreve(tmp_path, "tests/unit/test_le.py", (
+        "from pacote import radio\nfrom pacote.radio import lida\n\n\n"
+        "def test_le() -> None:\n    assert radio.__doc__ and lida.__doc__\n"
+    ))
+    lista = tmp_path / "sobras.tsv"
+    argumentos = ["--raiz", str(tmp_path), "--aplicar", "--sem-historia", "--lista", str(lista)]
+    assert cortar.main([*argumentos, "src"]) == 0
+    docs = {getattr(n, "name", "<módulo>"): ast.get_docstring(n, clean=False) or ""
+            for n in ast.walk(ast.parse(modulo.read_text(encoding="utf-8")))
+            if isinstance(n, ast.Module | ast.FunctionDef)}
+    assert len(docs["<módulo>"].splitlines()) > 10 and len(docs["lida"].splitlines()) > 10
+    assert len(docs["solta"].splitlines()) <= 10
+    colunas = [linha.split("\t") for linha in lista.read_text(encoding="utf-8").splitlines()]
+    lida = "um teste lê esta docstring"
+    assert {c[1]: c[3] for c in colunas} == {"<módulo>": lida, "lida": lida}
