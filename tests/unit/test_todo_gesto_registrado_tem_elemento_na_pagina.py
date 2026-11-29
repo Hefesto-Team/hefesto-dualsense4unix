@@ -98,3 +98,12 @@ def test_a_regua_morde_gesto_sem_elemento() -> None:
     registrados = dict(_pacotes().GESTOS)
     registrados[("04-iluminacao.html", "gesto-fantasma-sem-botao")] = lambda *a: None
     assert ("04-iluminacao.html", "gesto-fantasma-sem-botao") in gestos_sem_elemento(registrados)
+
+
+def test_sem_o_piloto_o_lancador_diz_a_falha_e_nao_abre_outra_tela(monkeypatch: Any) -> None:
+    from hefesto_dualsense4unix.interface import abrir
+
+    assert abrir.CANDIDATOS_DO_PILOTO == ("hefesto_dualsense4unix.interface.hefesto_vivo",)
+    assert abrir.achar_o_piloto() == abrir.CANDIDATOS_DO_PILOTO[0]
+    monkeypatch.setattr(abrir.importlib.util, "find_spec", lambda nome: None)
+    assert abrir.achar_o_piloto() is None
