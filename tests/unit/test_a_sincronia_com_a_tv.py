@@ -1,12 +1,13 @@
 """A sincronia com a TV se mede: a conta devolve o atraso conhecido e o ensaio recusa o que briga.
 
 `scripts/ensaios/a_sincronia_com_a_tv.py` (29/11/2026) junta o som da TV, gravado pelo microfone de
-outro controle, ao tato do controle, por clique. Aqui o WAV é sintético, com o clique posto num
-atraso conhecido, e o estado do daemon é montado pela régua.
+outro controle, ao tato do controle, por clique. Aqui o WAV e o giro são sintéticos, com o clique
+posto num atraso conhecido, e o estado do daemon é montado pela régua.
 
 MORDIDA: com 50 ms a mais injetados no som gravado a medida sobe 50 ms; sem subtrair a latência
 declarada do gravador a conta erra por essa latência; a diferença com o sinal trocado
-inverte a leitura.
+inverte a leitura; o tato contado de outra origem que não o carimbo do clique erra o atraso
+conhecido do giro.
 """
 
 from __future__ import annotations
@@ -117,6 +118,51 @@ def test_o_wav_de_8_bits_e_recusado(tmp_path: Path) -> None:
         S.ler_o_wav(caminho, 0.0)
 
 
+def _giro(atrasos_ms: list[float | None], segundos: float = 4.0) -> list[list[float]]:
+    """Quadros de 4 ms com ruído baixo e, em cada clique com atraso, 60 ms de vibração."""
+    acaso = random.Random(11)
+    quadros: list[list[float]] = []
+    for n in range(int(segundos / 0.004)):
+        t = INICIO + n * 0.004
+        x, y, z = (acaso.uniform(-0.1, 0.1) for _ in range(3))
+        for carimbo, atraso in zip(CARIMBOS, atrasos_ms, strict=True):
+            if atraso is not None and 0 <= t - (carimbo + atraso / 1000.0) < 0.060:
+                x += 40.0 if n % 2 else -40.0
+        quadros.append([t, x, y, z])
+    return quadros
+
+
+def _quadros(atrasos_ms: list[float | None]) -> list[Any]:
+    tato = S._do_tato()
+    return [tato.Quadro(*q) for q in _giro(atrasos_ms)]
+
+
+def test_o_tato_conta_do_carimbo_do_clique() -> None:
+    for medido in S.tato_por_clique_ms(_quadros([130.0, 130.0, 130.0]), CARIMBOS):
+        assert medido == pytest.approx(130.0, abs=4.5)
+
+
+def test_cinquenta_ms_a_mais_no_giro_sobem_cinquenta_no_tato() -> None:
+    base = S.tato_por_clique_ms(_quadros([130.0] * 3), CARIMBOS)
+    mais = S.tato_por_clique_ms(_quadros([180.0] * 3), CARIMBOS)
+    for antes, depois in zip(base, mais, strict=True):
+        assert antes is not None and depois is not None
+        assert depois - antes == pytest.approx(50.0, abs=4.5)
+
+
+def test_clique_sem_vibracao_e_none_e_nunca_zero() -> None:
+    medidas = S.tato_por_clique_ms(_quadros([130.0, None, 130.0]), CARIMBOS)
+    assert medidas[0] is not None and medidas[2] is not None
+    assert medidas[1] is None
+
+
+def test_o_giro_fora_do_formato_nao_mede(tmp_path: Path) -> None:
+    caminho = tmp_path / "giro.json"
+    caminho.write_text(json.dumps([[1.0, 2.0]]), encoding="utf-8")
+    with pytest.raises(S.SemMedicao, match="t, x, y, z"):
+        S.ler_o_giro(caminho)
+
+
 def test_a_diferenca_e_tato_menos_tv_e_pula_o_clique_sem_um_lado() -> None:
     assert S.diferencas_ms([130.0, None, 100.0], [100.0, 90.0, None]) == [30.0, None, None]
     assert S.diferencas_ms([80.0], [100.0]) == [-20.0]
@@ -140,7 +186,11 @@ def test_a_leitura_segue_o_sinal_da_mediana(mediana: float | None, frase: str) -
     assert S.veredito(mediana) == frase
 
 
-ESTADO_LIVRE = {"controllers": [{"connected": True}, {"connected": True}], "jogo_steam": None}
+ESTADO_LIVRE = {
+    "controllers": [{"connected": True}, {"connected": True}],
+    "jogo_steam": {"lido": True, "appid": None},
+    "game_signal": {"authority": "daemon"},
+}
 
 
 def test_sem_recusa_com_dois_controles_sem_jogo_e_gravador_declarado() -> None:
@@ -152,17 +202,22 @@ def test_sem_recusa_com_dois_controles_sem_jogo_e_gravador_declarado() -> None:
     [
         (ESTADO_LIVRE, None, S.RECUSA_SEM_GRAVADOR),
         (None, 20.0, S.RECUSA_SEM_ESTADO),
-        ({**ESTADO_LIVRE, "jogo_steam": {"appid": 1234}}, 20.0, S.RECUSA_JOGO),
+        ({**ESTADO_LIVRE, "jogo_steam": {"lido": True, "appid": 1234}}, 20.0, S.RECUSA_JOGO),
+        ({**ESTADO_LIVRE, "game_signal": {"authority": "game"}}, 20.0, S.RECUSA_JOGO),
+        ({**ESTADO_LIVRE, "jogo_steam": {"lido": False, "appid": None}}, 20.0,
+         S.RECUSA_JOGO_INCERTO),
+        ({**ESTADO_LIVRE, "jogo_steam": None}, 20.0, S.RECUSA_JOGO_INCERTO),
+        ({**ESTADO_LIVRE, "game_signal": {"authority": "unknown"}}, 20.0, S.RECUSA_JOGO_INCERTO),
+        ({k: v for k, v in ESTADO_LIVRE.items() if k != "game_signal"}, 20.0,
+         S.RECUSA_JOGO_INCERTO),
+        ({**ESTADO_LIVRE, "controllers": [{"connected": True}]}, 20.0, S.RECUSA_POUCOS_CONTROLES),
         (
-            {"controllers": [{"connected": True}], "jogo_steam": None},
+            {**ESTADO_LIVRE, "controllers": [{"connected": True}, {"connected": False}]},
             20.0,
             S.RECUSA_POUCOS_CONTROLES,
         ),
-        (
-            {"controllers": [{"connected": True}, {"connected": False}]},
-            20.0,
-            S.RECUSA_POUCOS_CONTROLES,
-        ),
+        ({**ESTADO_LIVRE, "controllers": [{"connected": True}, {}]}, 20.0,
+         S.RECUSA_POUCOS_CONTROLES),
     ],
 )
 def test_o_instrumento_recusa_o_que_briga_com_o_ensaio(
@@ -176,13 +231,13 @@ def _pasta_do_ensaio(
 ) -> list[str]:
     _wav(tmp_path / "tv.wav", [c + 0.100 for c in CARIMBOS])
     (tmp_path / "carimbos.json").write_text(json.dumps(CARIMBOS), encoding="utf-8")
-    (tmp_path / "tato.json").write_text(json.dumps(tato_ms), encoding="utf-8")
+    (tmp_path / "giro.json").write_text(json.dumps(_giro(tato_ms)), encoding="utf-8")
     (tmp_path / "estado.json").write_text(json.dumps(estado), encoding="utf-8")
     return [
         "--carimbos", str(tmp_path / "carimbos.json"),
         "--gravacao", str(tmp_path / "tv.wav"),
         "--inicio-da-gravacao", str(INICIO),
-        "--tato-ms", str(tmp_path / "tato.json"),
+        "--giro", str(tmp_path / "giro.json"),
         "--estado", str(tmp_path / "estado.json"),
         "--transporte", "cabo", "--controle", "P1",
     ]
@@ -197,6 +252,14 @@ def test_a_linha_de_comando_imprime_a_linha_da_tabela(
     assert linhas[0].startswith("| transporte |")
     assert linhas[2].startswith("| cabo | P1 | sem ponte | 3 de 3 |")
     assert "o controle chega depois da TV" in linhas[2]
+
+
+def test_a_linha_de_comando_com_o_tato_antes_da_tv_le_antes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = _pasta_do_ensaio(tmp_path, [60.0, 60.0, 60.0], ESTADO_LIVRE)
+    assert S.main([*args, "--latencia-do-gravador-ms", "0"]) == 0
+    assert "o controle chega antes da TV" in capsys.readouterr().out
 
 
 def test_a_linha_de_comando_recusa_sem_o_gravador_declarado(
