@@ -1,7 +1,7 @@
 """Os textos de quem contribui dizem o produto de hoje.
 
 O SECURITY.md cita toda porta e todo socket que o código abre, e o glossário só põe em negrito
-ou itálico, na coluna «na tela» das seções 2 e 3, o que as páginas publicadas escrevem.
+ou itálico, na coluna «na tela» das seções 1 a 3, o que as páginas publicadas escrevem.
 """
 from __future__ import annotations
 
@@ -38,10 +38,10 @@ def superficies_que_faltam(texto: str) -> list[str]:
 
 
 def rotulos_da_tela(glossario: str) -> list[str]:
-    """Os rótulos em negrito ou itálico da primeira coluna das seções 2 e 3."""
+    """Os rótulos em negrito ou itálico da primeira coluna das seções 1 a 3."""
     achados: list[str] = []
     for secao in re.split(r"^## ", glossario, flags=re.MULTILINE):
-        if secao[:2] not in ("2.", "3."):
+        if secao[:2] not in ("1.", "2.", "3."):
             continue
         for linha in secao.splitlines():
             if not linha.startswith("|") or linha.startswith(("| ---", "| na tela")):
@@ -130,3 +130,11 @@ def test_o_glossario_nao_escreve_numero_de_portao_nem_o_ramo_antigo() -> None:
     texto = GLOSSARIO.read_text(encoding="utf-8")
     assert not re.search(r"portoes\.sh`? \(\d+\)", texto), "o número de portões sai de comando"
     assert "onda/atual" not in texto
+
+
+def test_a_regua_do_glossario_le_a_secao_do_aparelho() -> None:
+    texto = GLOSSARIO.read_text(encoding="utf-8")
+    assert "controle" in rotulos_da_tela(texto)
+    assert "ainda não é\nconferida" not in texto and "ainda não é conferida" not in texto
+    plantado = texto.replace("| **controle** ·", "| **Jogar pelo Hefesto** · **controle** ·")
+    assert rotulos_que_a_tela_nao_escreve(plantado, _paginas()) == ["Jogar pelo Hefesto"]
