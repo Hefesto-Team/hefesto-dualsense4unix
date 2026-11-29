@@ -13,7 +13,6 @@ import re
 import shutil
 import tempfile
 import textwrap
-import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -30,7 +29,15 @@ from hefesto_dualsense4unix.mods.instalador import (
     manifesto_instalado,
 )
 from hefesto_dualsense4unix.mods.supervisor import Supervisor
-from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import chave_sem_caixa_no_lar
+from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import (
+    TRAVA_S,
+    _ate,
+    _esperar,
+    _esperar_o_fio,
+    chave_sem_caixa_no_lar,
+)
+
+__all__ = ["TRAVA_S", "_ate", "_esperar", "_esperar_o_fio"]
 
 TETO = 64 * 1024
 
@@ -119,15 +126,6 @@ def _supervisor(lar: Lugares, **mais: Any) -> Supervisor:
     if supervisor.bwrap is None:
         chave_sem_caixa_no_lar(lar)
     return supervisor
-
-
-async def _ate(condicao: Any, prazo: float = 15.0) -> None:
-    fim = time.monotonic() + prazo
-    while time.monotonic() < fim:
-        if condicao():
-            return
-        await asyncio.sleep(0.02)
-    raise AssertionError("o prazo passou sem a condição")
 
 
 def _texto(diario: Path) -> str:

@@ -19,8 +19,9 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +51,7 @@ from hefesto_dualsense4unix.mods.porta import (
     Porta,
     o_jogo_escreve_no_servico,
 )
+from hefesto_dualsense4unix.mods import supervisor as supervisor_mod
 from hefesto_dualsense4unix.mods.supervisor import Supervisor, parar_o_grupo
 from tests.conftest import exigir_caixa_do_bwrap
 
@@ -170,13 +172,32 @@ def _pasta_do_mod(base: Path, modo: str = "fica", **mais: Any) -> Path:
     return pasta
 
 
-async def _ate(condicao: Any, prazo: float = 10.0, passo: float = 0.02) -> None:
+TRAVA_S = 60.0
+
+
+async def _ate(condicao: Any, prazo: float = TRAVA_S, passo: float = 0.02) -> None:
+    """Espera a condição aparecer. O ``prazo`` é só a trava contra suíte parada, alta e a mesma
+    para todos: o que o teste prova é o encontro, nunca um tempo de relógio."""
     fim = time.monotonic() + prazo
     while time.monotonic() < fim:
         if condicao():
             return
         await asyncio.sleep(passo)
-    raise AssertionError("o prazo passou sem a condição")
+    raise AssertionError("a trava passou sem o encontro")
+
+
+async def _esperar(espera: Awaitable[Any]) -> Any:
+    """Espera o evento que o próprio código emite (``Event.wait()``, ``Process.wait()``)."""
+    try:
+        return await asyncio.wait_for(espera, TRAVA_S)
+    except asyncio.TimeoutError:
+        raise AssertionError("a trava passou sem o encontro") from None
+
+
+async def _esperar_o_fio(evento: threading.Event) -> None:
+    """O mesmo para o evento de um fio: a espera corre fora do laço, com a trava na espera."""
+    if not await asyncio.to_thread(evento.wait, TRAVA_S):
+        raise AssertionError("a trava passou sem o encontro")
 
 
 def _supervisor(
@@ -596,28 +617,38 @@ def test_o_filho_que_cai_volta_tres_vezes_e_na_quarta_para_com_a_ultima_linha(
 
 
 def test_o_filho_que_ignora_o_sigterm_morre_pelo_pid_dentro_do_prazo(
-    lar: Lugares, curto: Path
+    lar: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """O prazo que o supervisor passa a ``parar_o_grupo`` é o dele, e o filho que ignora o
+    ``SIGTERM`` sai pelo ``SIGKILL``: o encontro é o código de saída, não o tempo gasto."""
     _instalar_e_ligar(lar, curto, "teimoso")
     prazo = 0.5
+    vistos: list[tuple[float, int | None]] = []
+    parar_de_verdade = supervisor_mod.parar_o_grupo
 
-    async def corrida() -> tuple[int, float]:
+    async def espia(processo: Any, dado: float) -> int | None:
+        codigo = await parar_de_verdade(processo, dado)
+        vistos.append((dado, codigo))
+        return codigo
+
+    monkeypatch.setattr(supervisor_mod, "parar_o_grupo", espia)
+
+    async def corrida() -> int:
         supervisor = _supervisor(lar, procurar_bwrap=False, prazo_para_parar_s=prazo)
         await supervisor.iniciar()
         try:
             await _ate(lambda: _relato(lar) is not None)
             relato = _relato(lar)
             assert relato is not None
-            inicio = time.monotonic()
             await supervisor.parar()
-            return relato["pid"], time.monotonic() - inicio
+            return int(relato["pid"])
         finally:
             await supervisor.parar()
 
-    pid, levou = asyncio.run(corrida())
+    pid = asyncio.run(corrida())
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
-    assert prazo <= levou < prazo + 2.0
+    assert vistos == [(prazo, -9)]
 
 
 def test_parar_o_grupo_manda_o_sigkill_no_fim_do_prazo() -> None:
@@ -738,7 +769,6 @@ def test_o_achado_que_sai_antes_do_sinal_nao_leva_o_sigterm_a_grupo_de_fora(
     """O PID achado na caixa sai entre a leitura e o sinal, e o número volta num processo de
     fora: o ``SIGTERM`` vai ao grupo do PID criado, nunca ao de fora. MORDIDA: tirar a
     conferência com o ``pidfd`` aberto."""
-    from hefesto_dualsense4unix.mods import supervisor as supervisor_mod
 
     def abrir() -> subprocess.Popen[bytes]:
         processo = subprocess.Popen([sys.executable, "-c", _SEGURA_O_SIGTERM],
