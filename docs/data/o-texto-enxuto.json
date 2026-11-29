@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 52476 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53409,
+      "piso": 53480,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -105,6 +105,7 @@
         "integrations/api_de_entrada.py": 88,
         "integrations/ar_do_adaptador.py": 111,
         "integrations/arranjo_da_mesa.py": 126,
+        "integrations/atalhos_dos_lancadores.py": 44,
         "integrations/audio_control.py": 140,
         "integrations/audio_ks_dualsense.py": 218,
         "integrations/bluez_dbus.py": 128,
@@ -112,7 +113,7 @@
         "integrations/canal_do_microfone.py": 129,
         "integrations/canal_sem_imu.py": 101,
         "integrations/censo_do_barramento.py": 199,
-        "integrations/censo_dos_lancadores.py": 302,
+        "integrations/censo_dos_lancadores.py": 307,
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
@@ -135,7 +136,7 @@
         "integrations/haptica_do_cabo.py": 56,
         "integrations/hidraw_broker_client.py": 97,
         "integrations/hotkey_daemon.py": 114,
-        "integrations/jogos_locais.py": 78,
+        "integrations/jogos_locais.py": 85,
         "integrations/kernel_cmdline.py": 69,
         "integrations/leitor_do_estado.py": 49,
         "integrations/lista_de_exclusao.py": 97,
@@ -153,7 +154,7 @@
         "integrations/ponte_tentativa.py": 221,
         "integrations/porta_do_som.py": 129,
         "integrations/prontuario_dos_jogos.py": 162,
-        "integrations/proton_pin.py": 332,
+        "integrations/proton_pin.py": 339,
         "integrations/qualificar_proton.py": 58,
         "integrations/quem_o_jogo_le.py": 46,
         "integrations/quem_ouve_o_microfone.py": 106,
@@ -206,7 +207,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 435,
-        "interface/pacotes/a07_lancadores.py": 780,
+        "interface/pacotes/a07_lancadores.py": 785,
         "interface/pacotes/a08_conexoes.py": 932,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
@@ -220,7 +221,7 @@
         "interface/pagina_do_mapa.py": 117,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
-        "mods/instalador.py": 246,
+        "mods/instalador.py": 248,
         "mods/manifesto.py": 123,
         "mods/opcoes.py": 72,
         "mods/porta.py": 384,
@@ -246,7 +247,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto achados-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto lancador-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -709,10 +710,16 @@
           "de": 53403,
           "para": 53409,
           "razao": "o contrato das funções novas do conjunto achados-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53409,
+          "para": 53480,
+          "razao": "o contrato das funções novas do conjunto lancador-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
-      "universo": 451
+      "universo": 452
     }
   }
 }
