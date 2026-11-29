@@ -587,3 +587,61 @@ class TestOAtalhoRodaDentroDaCaixa:
             casa, ["sh", "-c", slo._WRAPPER_INNER, "hefesto-launch", "echo", "jogo"])
 
         assert saida == "jogo\n"
+
+
+class TestACaixaNaoLevaAEscritaParaFora:
+    """O lar da caixa é escrito pela Steam e pelos jogos: o Hefesto não segue link plantado nele."""
+
+    def _caixa(self, casa: Path) -> sec.Caixa:
+        caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
+        assert caixa is not None
+        return caixa
+
+    def test_o_link_no_lugar_do_temporario_nao_escreve_no_host(
+        self, casa: Path, wrapper_do_lar: Path
+    ) -> None:
+        """MORDIDA: devolva ao ``_atomico`` o temporário de nome fixo do ``write_bytes``."""
+        caixa = self._caixa(casa)
+        alvo = casa / "do-host.txt"
+        alvo.write_text("do host\n", encoding="utf-8")
+        caixa.bin.mkdir(parents=True)
+        for nome in ("hefesto-launch", "arquivo_de_terceiro.py"):
+            (caixa.bin / f"{nome}.tmp-hefesto").symlink_to(alvo)
+        (caixa.bin / "hefesto-launch").symlink_to(alvo)
+
+        sec.preparar(caixa)
+
+        assert alvo.read_text(encoding="utf-8") == "do host\n"
+        assert not (caixa.bin / "hefesto-launch").is_symlink()
+        assert (caixa.bin / "hefesto-launch").read_bytes() == wrapper_do_lar.read_bytes()
+
+    def test_a_pasta_da_caixa_apontada_para_fora_recusa_e_nao_escreve_no_host(
+        self, casa: Path, wrapper_do_lar: Path
+    ) -> None:
+        """MORDIDA: devolva ao ``_atomico`` o ``mkdir(parents=True)`` que atravessa link."""
+        caixa = self._caixa(casa)
+        fora = casa / "fora-da-caixa"
+        fora.mkdir()
+        (caixa.casa / ".local").mkdir(parents=True, exist_ok=True)
+        (caixa.casa / ".local/share").symlink_to(fora)
+
+        with pytest.raises(OSError):
+            sec.preparar(caixa)
+
+        assert list(fora.iterdir()) == []
+
+    def test_o_estado_da_caixa_apontado_para_fora_nao_recebe_o_ambiente(self, casa: Path) -> None:
+        """MORDIDA: devolva o ``caixa.ambiente.mkdir(parents=True)`` ao ``espelhar_o_ambiente``."""
+        caixa = self._caixa(casa)
+        origem = casa / sec.AMBIENTE_RELATIVO
+        origem.mkdir(parents=True)
+        (origem / "default.env").write_text("SDL_X=1\n", encoding="utf-8")
+        fora = casa / "fora-do-estado"
+        fora.mkdir()
+        (caixa.casa / ".local").mkdir(parents=True, exist_ok=True)
+        (caixa.casa / ".local/state").symlink_to(fora)
+
+        with pytest.raises(OSError):
+            sec.espelhar_o_ambiente(origem, {"default.env"}, home=casa)
+
+        assert list(fora.iterdir()) == []
