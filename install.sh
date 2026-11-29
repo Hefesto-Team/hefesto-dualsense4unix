@@ -7,7 +7,7 @@ install.sh — instala Hefesto - DualSense4Unix no ambiente do usuário.
 
 Formatos (--format=FMT, ou prompt interativo; default: native):
   native     venv editável + atalho (instalação de desenvolvimento, atual).
-  flatpak    build local + flatpak install --user (sandbox GNOME//47).
+  flatpak    build local + flatpak install --user (sandbox GNOME).
   appimage   build do .AppImage GUI + atalho em ~/.local/bin.
   deb        build do .deb + sudo apt install (venv bundlado).
 Atalhos equivalentes: --flatpak, --appimage, --deb, --native.
@@ -1067,7 +1067,7 @@ if [[ -z "${FORMAT}" ]]; then
     else
         printf '\nFormato de instalação:\n'
         printf '  1) native    venv editável + atalho (desenvolvimento; default)\n'
-        printf '  2) flatpak   build local + flatpak install --user (sandbox GNOME//47)\n'
+        printf '  2) flatpak   build local + flatpak install --user (sandbox GNOME)\n'
         printf '  3) appimage  build do .AppImage GUI + atalho em ~/.local/bin\n'
         printf '  4) deb       build do .deb + sudo apt install (venv bundlado)\n'
         _fmt_choice=""
@@ -1362,7 +1362,7 @@ _ensaio_wireplumber() {
 }
 
 format_flatpak() {
-    step "flatpak" "build + flatpak install --user (GNOME//47)"
+    step "flatpak" "build + flatpak install --user (sandbox GNOME)"
     if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "rodar scripts/build_flatpak.sh --install (compila o bundle e o instala com flatpak --user)"
         _faria_root "aplicar as regras udev no host (scripts/install_udev.sh)"

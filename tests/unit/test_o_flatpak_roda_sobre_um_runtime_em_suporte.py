@@ -70,6 +70,31 @@ def test_o_47_devolvido_a_um_fluxo_reprova() -> None:
     assert RUNTIME_FIXO.search(devolvido)
 
 
+RUNTIME_NO_TEXTO = re.compile(r"GNOME\s*(?://|\s)\s*\d{2}\b")
+
+
+def test_o_install_nao_digita_a_versao_do_runtime() -> None:
+    """A ajuda, o menu dos formatos e o passo do Flatpak dizem «sandbox GNOME», sem número."""
+    texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    assert not RUNTIME_FIXO.search(texto)
+    assert not RUNTIME_NO_TEXTO.search(texto), "o install.sh escreve o número do runtime GNOME"
+    assert len(_textos_do_flatpak_no_install()) == 3
+
+
+def _textos_do_flatpak_no_install() -> list[str]:
+    linhas = (RAIZ / "install.sh").read_text(encoding="utf-8").splitlines()
+    return [ln for ln in linhas if "sandbox GNOME" in ln or "GNOME//" in ln]
+
+
+def test_o_47_devolvido_ao_install_reprova() -> None:
+    """Mordida: o «//47» de volta em qualquer um dos três textos do install é visto como número."""
+    texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    for linha in _textos_do_flatpak_no_install():
+        devolvida = linha.replace("sandbox GNOME", "GNOME//47", 1)
+        assert devolvida != linha
+        assert RUNTIME_NO_TEXTO.search(texto.replace(linha, devolvida, 1))
+
+
 @pytest.mark.parametrize("nome", FLUXOS)
 def test_o_fluxo_le_a_versao_do_manifesto(nome: str, tmp_path: Path) -> None:
     job, arquivo = FLUXOS[nome]
