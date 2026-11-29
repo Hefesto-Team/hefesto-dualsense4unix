@@ -343,33 +343,86 @@ class TestKdeEmWaylandSemDisplay:
         assert backend.available is False
 
 
-class TestAPonteDoKWinNuncaAtivaOKWin:
-    """Perguntar a janela ativa ao KWin só chega a quem já está de pé."""
+class _KWinNoSoquete:
+    """O KWin de mentira do outro lado de um soquete, falando D-Bus de verdade com o ``jeepney``.
 
-    def _conexao(self, monkeypatch: pytest.MonkeyPatch, pasta: Path) -> tuple[Any, Any]:
-        from jeepney import DBusAddress, new_method_call, new_method_return
+    No ``run`` o script corre dentro do tratador da chamada e o ``callDBus`` dele sai antes do
+    retorno do ``run``: a chamada de volta chega à ponte enquanto a ponte ainda espera o retorno.
+    Guarda em ``recebidas`` o que a ponte mandou (fora o ``Hello`` do próprio ``jeepney``).
+    """
+
+    def __init__(self, lado: Any, janela: tuple[str, str, int]) -> None:
+        import threading
+
+        self._lado = lado
+        self._janela = janela
+        self._serial = 1000
+        self.recebidas: list[Any] = []
+        self._fio = threading.Thread(target=self._servir, daemon=True)
+        self._fio.start()
+
+    def _enviar(self, mensagem: Any) -> None:
+        self._serial += 1
+        self._lado.sendall(mensagem.serialise(serial=self._serial))
+
+    def _servir(self) -> None:
+        from jeepney import DBusAddress, HeaderFields, new_method_call, new_method_return
+        from jeepney.low_level import Parser
+
+        leitor = Parser()
+        while True:
+            try:
+                dados = self._lado.recv(4096)
+            except OSError:
+                return
+            if not dados:
+                return
+            leitor.add_data(dados)
+            while (mensagem := leitor.get_next_message()) is not None:
+                membro = mensagem.header.fields.get(HeaderFields.member)
+                if membro == "Hello":
+                    self._enviar(new_method_return(mensagem, "s", (":1.99",)))
+                    continue
+                self.recebidas.append(mensagem)
+                if membro == "loadScript":
+                    self._enviar(new_method_return(mensagem, "i", (3,)))
+                elif membro == "run":
+                    volta = DBusAddress(
+                        "/hefesto", bus_name=":1.99", interface="org.hefesto.Janela")
+                    self._enviar(new_method_call(volta, "Resultado", "ssi", self._janela))
+                    self._enviar(new_method_return(mensagem))
+                else:
+                    self._enviar(new_method_return(mensagem, "b", (True,)))
+
+
+class TestAPonteDoKWin:
+    """A ponte sobre uma conexão ``jeepney`` real: a ordem das mensagens é a do barramento."""
+
+    def _ponte(
+        self, monkeypatch: pytest.MonkeyPatch, pasta: Path, janela: tuple[str, str, int]
+    ) -> tuple[Any, _KWinNoSoquete]:
+        import socket
+
+        from jeepney.io.blocking import DBusConnection
 
         from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
 
-        enviadas: list[Any] = []
+        nosso, do_kwin = socket.socketpair()
+        kwin = _KWinNoSoquete(do_kwin, janela)
+        conexao = DBusConnection(nosso)
+        monkeypatch.setattr("jeepney.io.blocking.open_dbus_connection", lambda bus: conexao)
+        return kwin_toplevel.PonteJeepney(onde_escrever=pasta), kwin
 
-        class _Conexao:
-            unique_name = ":1.99"
-
-            def send_and_get_reply(self, mensagem: Any, timeout: float) -> Any:
-                enviadas.append(mensagem)
-                return new_method_return(mensagem, "i", (3,))
-
-            def receive(self, timeout: float) -> Any:
-                chamada = DBusAddress("/hefesto", bus_name=":1.99", interface="org.hefesto.Janela")
-                return new_method_call(chamada, "Resultado", "ssi", ("firefox", "Aba", 42))
-
-            def close(self) -> None:
-                return None
-
-        monkeypatch.setattr(
-            "jeepney.io.blocking.open_dbus_connection", lambda bus: _Conexao())
-        return kwin_toplevel.PonteJeepney(onde_escrever=pasta), enviadas
+    def test_a_chamada_de_volta_que_chega_antes_do_retorno_do_run_nao_se_perde(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """MORDIDA: tire o filtro da chamada de volta e a ponte a descarta à espera do ``run``."""
+        ponte, _kwin = self._ponte(monkeypatch, tmp_path, ("org.kde.dolphin", "Pasta", 77))
+        try:
+            assert ponte.janela_ativa(1.0) == ("org.kde.dolphin", "Pasta", 77)
+            assert ponte.janela_ativa(1.0) == ("org.kde.dolphin", "Pasta", 77)
+        finally:
+            ponte.fechar()
 
     def test_toda_mensagem_ao_kwin_leva_a_bandeira_de_nao_ativar(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
@@ -377,12 +430,14 @@ class TestAPonteDoKWinNuncaAtivaOKWin:
         """MORDIDA: tire o ``sem_ativar`` de uma das chamadas da ponte."""
         from jeepney import MessageFlag
 
-        ponte, enviadas = self._conexao(monkeypatch, tmp_path)
+        ponte, kwin = self._ponte(monkeypatch, tmp_path, ("firefox", "Aba", 42))
+        try:
+            assert ponte.janela_ativa(1.0) == ("firefox", "Aba", 42)
+        finally:
+            ponte.fechar()
 
-        assert ponte.janela_ativa(1.0) == ("firefox", "Aba", 42)
-
-        assert len(enviadas) >= 4
-        for mensagem in enviadas:
+        assert len(kwin.recebidas) >= 4
+        for mensagem in kwin.recebidas:
             assert mensagem.header.flags & MessageFlag.no_auto_start, mensagem.header.fields
 
     def test_o_kwin_fora_do_ar_vira_oserror_e_nao_um_numero_torto(
@@ -390,7 +445,7 @@ class TestAPonteDoKWinNuncaAtivaOKWin:
     ) -> None:
         from jeepney import new_error
 
-        ponte, _enviadas = self._conexao(monkeypatch, tmp_path)
+        ponte, _kwin = self._ponte(monkeypatch, tmp_path, ("firefox", "Aba", 42))
         conexao = ponte._abrir()
 
         def _erro(mensagem: Any, timeout: float) -> Any:
