@@ -15,7 +15,9 @@ barra sob o dedo, e o tique depois de soltar.
 
 AS MORDIDAS (29/11/2026): tirar o ouvinte do `input` reprova o primeiro instante em todas as abas;
 tirar a guarda `trilho_do_numero` reprova o segundo; a ponte que só olha o `.num` irmão da barra
-reprova a 02, a 04 e a Calibrar.
+reprova a 02, a 04 e a Calibrar. A barra cheia (o `.cheio` do `.trilho`, na 02 e na 04) segue a
+mesma regra (A-BARRA-CHEIA-SEGUE-O-POLEGAR-NO-BRILHO-E-NO-VOLUME-01): sem a escrita no `input` ou
+sem a guarda da largura, a régua da barra cheia reprova.
 """
 from __future__ import annotations
 
@@ -55,21 +57,32 @@ ENSAIO = r"""
   if(r.value === antes) r.stepDown();
   const novo = r.value;
   r.value = antes;
+  const cheio = r.parentElement.querySelector(':scope > .cheio');
+  const largura = function(){ return cheio ? cheio.style.width : null; };
   const tique = function(){
     const mesa = {}; mesa[num.dataset.campo] = velho;
+    if(cheio) mesa[cheio.dataset.campo] = antes;
     window.__hef.pintar({mesa: mesa});
   };
+  tique();
+  const larguraVelha = largura();
   r.focus();
   r.value = novo;
   r.dispatchEvent(new Event('input', {bubbles: true}));
   const noArrasto = num.textContent.trim();
+  const larguraNoArrasto = largura();
   tique();
   const tiqueSobODedo = num.textContent.trim();
+  const larguraSobODedo = largura();
   r.blur();
   tique();
   return JSON.stringify({velho: velho, novo: novo + unidade, barras: trilhos.length,
                          no_arrasto: noArrasto, tique_sob_o_dedo: tiqueSobODedo,
-                         tique_depois_de_soltar: num.textContent.trim()});
+                         tique_depois_de_soltar: num.textContent.trim(),
+                         cheio: cheio ? {velha: larguraVelha, nova: novo + '%',
+                                         no_arrasto: larguraNoArrasto,
+                                         sob_o_dedo: larguraSobODedo,
+                                         depois_de_soltar: largura()} : null});
 })(__BARRA__, __NUMERO__)
 """
 
@@ -138,3 +151,17 @@ def test_o_numero_acompanha_a_barra_no_arrasto_e_o_tique_o_corrige_so_depois(aba
     assert lido["tique_depois_de_soltar"] == lido["velho"], (
         f"{aba}: solta a barra, o tique deixou de corrigir o número: "
         f"{lido['tique_depois_de_soltar']}")
+
+
+@pytest.mark.parametrize("aba", ["02-controles.html", "04-iluminacao.html"])
+def test_a_barra_cheia_acompanha_o_polegar_e_o_tique_a_corrige_so_depois(aba: str) -> None:
+    cheio = _no_webkit(aba, *PAGINAS[aba]).get("cheio")
+    assert cheio, f"{aba}: a barra do ensaio não tem o `.cheio` no `.trilho`"
+    assert cheio["no_arrasto"] == cheio["nova"], (
+        f"{aba}: o polegar foi a {cheio['nova']} e a barra cheia ficou em {cheio['no_arrasto']}")
+    assert cheio["sob_o_dedo"] == cheio["nova"], (
+        f"{aba}: um tique com o valor velho devolveu a barra cheia sob o dedo: "
+        f"{cheio['sob_o_dedo']}")
+    assert cheio["depois_de_soltar"] == cheio["velha"], (
+        f"{aba}: solta a barra, o tique deixou de corrigir a barra cheia: "
+        f"{cheio['depois_de_soltar']}")
