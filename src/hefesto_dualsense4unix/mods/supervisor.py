@@ -2158,8 +2158,8 @@ class Supervisor:
                     "rodando", pid=processo.pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
             aberto_em = time.monotonic()
             vigia = asyncio.create_task(self._avisar_as_pontes_caladas(vigiada, processo.pid))
-            prova = asyncio.create_task(
-                self._provar_depois_de_estavel(self._registro_lido.get(mod_id)))
+            prova = asyncio.create_task(self._provar_depois_de_estavel(
+                self._registro_lido.get(mod_id), vigiada.ficha if espera_a_ficha else ""))
             codigo = await processo.wait()
             await self._soltar_o_proxy(vigiada)
             vigia.cancel()
@@ -2247,11 +2247,13 @@ class Supervisor:
             self._marcar(vigiada.mod_id, EstadoDaModificacao(
                 "rodando", pid=pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
 
-    async def _provar_depois_de_estavel(self, entrada: Entrada | None) -> None:
-        """A versão recém-trocada que fica estável deixa de poder voltar para a guardada."""
+    async def _provar_depois_de_estavel(self, entrada: Entrada | None, ficha: str = "") -> None:
+        """A versão trocada que fica estável, e com ``ficha`` se apresentou, deixa de voltar."""
         if entrada is None or not entrada.em_prova:
             return
         await asyncio.sleep(self.estavel_s)
+        if ficha and not await self.porta.esperar_a_apresentacao(ficha, None):
+            return
         try:
             await asyncio.to_thread(dar_por_provada, self.lugares, entrada.id, entrada.commit)
         except (OSError, InstalacaoRecusadaError) as exc:
