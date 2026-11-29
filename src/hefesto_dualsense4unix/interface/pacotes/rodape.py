@@ -257,7 +257,7 @@ def _sem_o_comando(bruto: bytes) -> bytes:
 
 
 def _os_ligados_por_jogador(ctx: Contexto) -> tuple[list[str], dict[str, int]]:
-    """Os endereços dos controles ligados, na ordem do jogador, e o número de cada um que o tem."""
+    """Os endereços dos controles ligados, na ordem do jogador, e o número de quem o tem."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
@@ -277,25 +277,16 @@ def _os_ligados_por_jogador(ctx: Contexto) -> tuple[list[str], dict[str, int]]:
 
 
 def _os_controles_que_esta_maquina_conhece(ctx: Contexto) -> set[str]:
-    """Os endereços que esta máquina já viu: os do estado do serviço e os das seções por controle
-    dos perfis na pasta. Nunca levanta."""
+    """Os endereços do estado do serviço e das seções por controle dos perfis na pasta."""
     perfil._com_o_src()
-    import json as _json
-
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+    from hefesto_dualsense4unix.profiles.loader import _dados_crus_do_perfil
     from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
     vistos = {str(c.get("uniq") or "") for c in (ctx.state.get("controllers") or [])
               if isinstance(c, dict)}
-    try:
-        arquivos = sorted(profiles_dir().glob("*.json"))
-    except OSError:
-        arquivos = []
-    for arquivo in arquivos:
-        try:
-            controles = _json.loads(arquivo.read_text(encoding="utf-8")).get("controllers")
-        except (OSError, ValueError, AttributeError):
-            continue
+    for arquivo in sorted(profiles_dir().glob("*.json")):
+        controles = (_dados_crus_do_perfil(arquivo) or {}).get("controllers")
         if isinstance(controles, dict):
             vistos.update(str(chave) for chave in controles)
     return {mac for mac in (norm_mac(v) for v in vistos) if mac}
@@ -326,8 +317,7 @@ def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     "Importar", injetado pelo piloto. A sugestão é `hefesto-<perfil>.json` na
     pasta pessoal, para que aceitar sem pensar já dê num lugar previsível.
 
-    Copia o arquivo do disco em vez de reserializar o perfil, sem passar pelo pydantic, que
-    normalizaria campos. Com `v` igual a «compartilhar», sai sem o endereço dos controles.
+    Copia o arquivo sem o pydantic (que normalizaria campos); o `v` «compartilhar» tira o endereço.
 
     SEM PERFIL ATIVO, EXPORTA O «FREESTYLE» (:func:`perfil_do_rodape`).
     """
@@ -354,8 +344,7 @@ def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _os_controles_de_fora_nos_daqui(ctx: Contexto, dados: Any) -> Any:
-    """As seções por controle de endereço que esta máquina não conhece vão aos controles daqui,
-    pelo número do jogador, ou saem; o diário diz quantas foram e quantas saíram."""
+    """As seções de controle de fora vão aos daqui pelo número do jogador, ou saem (no diário)."""
     controles = dados.get("controllers") if isinstance(dados, dict) else None
     if not isinstance(controles, dict) or not controles:
         return dados
