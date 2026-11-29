@@ -778,17 +778,19 @@ class OuvidoDoJogo:
     def _origem_do_alvo(self) -> OrigemDoGravador | SemLink | str | None:
         """A origem do gravador, lida do grafo só quando o som pode ter mudado.
 
-        Com o retrato do som vivo, a leitura do grafo inteiro (o dump e o ``json.loads`` no
-        fio do ouvido) só corre se o servidor avisou mudança em nós ou fluxos desde a
-        última conferência que achou o link de pé, ou se passaram :data:`CONFERENCIA_SEM_EVENTO_S`:
-        a rede de segurança de uma queda de link que o ``pactl subscribe`` não diga. Resposta
-        que não é a origem de um link de pé nunca se guarda. Sem retrato vivo, lê toda volta.
+        Com o retrato do som vivo e o PCM chegando (:attr:`ouvindo`: o link está de pé), a
+        leitura do grafo inteiro (o dump e o ``json.loads`` no fio do ouvido) só corre se o
+        servidor avisou mudança em nós ou fluxos desde a última conferência que achou o link de
+        pé, ou se passaram :data:`CONFERENCIA_SEM_EVENTO_S`. O PCM que para relê o grafo na
+        volta seguinte, como antes da guarda: a queda de link que o ``pactl subscribe`` não diga
+        se vê como ``link_caido``, nunca como surdez do destino. Resposta que não é a origem de
+        um link de pé nunca se guarda. Sem retrato vivo, lê toda volta.
         """
         marca = self._marca_do_som()
         agora = self._relogio()
         guardada = self._origem_guardada
         if (guardada is not None and marca is not None and guardada[1] == marca
-                and agora - guardada[2] < CONFERENCIA_SEM_EVENTO_S):
+                and agora - guardada[2] < CONFERENCIA_SEM_EVENTO_S and self.ouvindo):
             return guardada[0]
         origem = self._conferir_o_alvo(ROTULO_DO_OUVIDO)
         if isinstance(origem, OrigemDoGravador) and marca is not None:
