@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53167,
+      "piso": 53180,
       "por_item": {
         "app/actions/atualizador.py": 105,
         "app/actions/carona_do_wrapper.py": 174,
@@ -95,12 +95,12 @@
         "daemon/subsystems/poll.py": 94,
         "daemon/subsystems/recado_do_microfone.py": 137,
         "daemon/subsystems/rumble.py": 192,
-        "daemon/subsystems/tato_vivo.py": 401,
+        "daemon/subsystems/tato_vivo.py": 407,
         "daemon/subsystems/telemetria_do_jogo.py": 45,
         "daemon/subsystems/vibracao_do_jogo.py": 47,
         "daemon/udp_server.py": 62,
         "integrations/a_roupa_do_jogo.py": 64,
-        "integrations/alto_falante_bt.py": 536,
+        "integrations/alto_falante_bt.py": 543,
         "integrations/apelido_do_dongle.py": 135,
         "integrations/api_de_entrada.py": 88,
         "integrations/ar_do_adaptador.py": 111,
@@ -245,7 +245,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "contrato das funções novas do broker-2811 (fluxo do acionador, placa acordada, diário do root): +66 linhas de docstring, medidas na integração",
+      "razao": "o contrato das funções novas do conjunto haptica-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -648,6 +648,12 @@
           "de": 53101,
           "para": 53167,
           "razao": "contrato das funções novas do broker-2811 (fluxo do acionador, placa acordada, diário do root): +66 linhas de docstring, medidas na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53167,
+          "para": 53180,
+          "razao": "o contrato das funções novas do conjunto haptica-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
