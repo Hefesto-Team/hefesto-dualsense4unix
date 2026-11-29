@@ -756,13 +756,15 @@ class AparelhoRetransmitido:
 
 
 def _aparelho_retransmitido(fd: int, caminho: str) -> AparelhoRetransmitido:
-    """O fluxo que o broker serviu (a ponta do socket), no formato do leitor do daemon."""
+    """O fluxo que o broker serviu (a ponta do socket), no formato do leitor do daemon.
+
+    Na recusa (``OSError``), o ``fd`` segue aberto: fechá-lo é de quem chamou."""
     import errno
     import socket
 
     ponta = socket.socket(fileno=fd)
     if ponta.type != socket.SOCK_SEQPACKET:
-        ponta.close()
+        ponta.detach()
         raise OSError(errno.EPROTOTYPE, "o broker serviu um fd que não é o fluxo do aparelho")
     return AparelhoRetransmitido(ponta, caminho)
 
