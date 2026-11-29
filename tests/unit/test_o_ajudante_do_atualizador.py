@@ -1130,3 +1130,61 @@ def test_a_conferencia_do_kernel_carrega_o_kernel_pelo_qual_o_computador_inicia(
     assert at.conferir(rede=False, lista=[peca])["pecas"][0]["inicia_por"] == ""
     marca.write_text("7.2.15-generic\nPop_OS-oldkern.conf\n", encoding="utf-8")
     assert at.conferir(rede=False, lista=[peca])["pecas"][0]["inicia_por"] == "7.2.15-generic"
+
+
+def test_o_padrao_que_vinha_da_configuracao_do_carregador_volta_a_configuracao(lar: Lar) -> None:
+    """Na distro com uma entrada por kernel, o padrão de fábrica vem da configuração do carregador,
+    sem a variável EFI: devolver tira a variável, e o kernel que a subida trouxe volta a valer, em
+    vez de o padrão ficar preso à entrada do kernel do dia da volta."""
+    efivars = lar.base / "efivars"
+    efivars.mkdir()
+    variavel = efivars / "LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+    lar.duble("bootctl", (
+        f'V="{variavel}"\n'
+        'case "$1" in\n'
+        '  status) if [ -e "$V" ]; then id="$(cat "$V")"; else '
+        'id="$(ls "ENTRADAS" | sort -V | tail -n 1)"; fi\n'
+        '    printf "Default Boot Loader Entry:\\n          id: %s\\n" "$id"; exit 0;;\n'
+        '  set-default) if [ -z "$2" ]; then rm -f "$V"; else printf "%s\\n" "$2" > "$V"; fi;'
+        ' exit 0;;\n'
+        'esac').replace("ENTRADAS", str(lar.entradas)))
+
+    def _apt_com_entrada(novo: str) -> None:
+        lar.duble("apt-get", f'case "$*" in *install*) mkdir -p "{lar.modulos}/{novo}"; '
+                  f'echo "linux /{novo}/linux" > "{lar.entradas}/maquina-{novo}.conf" ;; esac')
+
+    (lar.modulos / "7.2.15-generic").mkdir(parents=True)
+    (lar.entradas / "maquina-7.2.15-generic.conf").write_text("linux /7.2.15/linux\n",
+                                                              encoding="utf-8")
+    _apt_com_entrada("7.2.18-generic")
+    ambiente = {"HEFESTO_ATUALIZADOR_EFIVARS": str(efivars)}
+    assert lar.rodar("apt-instalar", "kernel", **ambiente).returncode == 0
+    feito = lar.rodar("kernel-anterior", **ambiente)
+    assert feito.returncode == 0, feito.stderr
+    assert variavel.read_text(encoding="utf-8").strip() == "maquina-7.2.15-generic.conf"
+
+    _apt_com_entrada("7.2.20-generic")
+    subida = lar.rodar("apt-instalar", "kernel", **ambiente)
+
+    assert subida.returncode == 0, subida.stderr
+    assert "voltou ao da configuração" in subida.stdout
+    assert not variavel.exists(), "a variável EFI que a volta pôs prende o padrão a um kernel velho"
+    assert "bootctl set-default " in lar.lidas()
+    assert not (lar.estado / "padrao-do-carregador").exists()
+    assert not (lar.legivel / "kernel-padrao-trocado").exists()
+
+
+def test_a_volta_ao_kernel_que_ja_era_o_padrao_nao_deixa_a_marca_presa(lar: Lar) -> None:
+    """O padrão que já era a entrada do kernel anterior não se guarda, e a marca da linha do Kernel
+    sai na subida seguinte, como sai quando o ajudante devolve o padrão."""
+    _kernels(lar, "7.2.15-generic")
+    _apt_que_traz_o_kernel(lar, "7.2.18-generic")
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+    lar.efi.write_text("Pop_OS-oldkern.conf\n", encoding="utf-8")
+    assert lar.rodar("kernel-anterior").returncode == 0
+    assert not (lar.estado / "padrao-do-carregador").exists()
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+
+    assert not (lar.legivel / "kernel-padrao-trocado").exists()

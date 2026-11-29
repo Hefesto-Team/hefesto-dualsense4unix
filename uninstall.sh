@@ -753,6 +753,7 @@ if sudo -n true 2>/dev/null; then
     fi
     if [[ -x /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz ]]; then
         _padrao_guardado="$(sudo head -n 1 /var/lib/hefesto-dualsense4unix/atualizador/padrao-do-carregador 2>/dev/null || true)"
+        [[ "${_padrao_guardado}" != "@configuracao-do-carregador" ]] || _padrao_guardado='""'
         if ! sudo /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz kernel-padrao >/dev/null 2>&1; then
             log "  o padrão do carregador ficou trocado pelo «Voltar» do kernel: sudo bootctl set-default ${_padrao_guardado:-<a entrada de antes>}"
         fi

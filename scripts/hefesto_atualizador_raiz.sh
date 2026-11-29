@@ -29,6 +29,7 @@ if [[ "${EUID}" -eq 0 ]]; then
     BOOT=/boot
     ESTADO=/var/lib/hefesto-dualsense4unix/atualizador
     LEGIVEL=/var/lib/hefesto-dualsense4unix
+    EFIVARS=/sys/firmware/efi/efivars
     SUFIXOS="${SUFIXOS_INSTALADOS}"
     RECEITAS="${RECEITAS_INSTALADAS}"
     CASA_DA_USUARIA=""
@@ -46,6 +47,7 @@ else
     BOOT="${HEFESTO_ATUALIZADOR_BOOT:-/boot}"
     ESTADO="${HEFESTO_ATUALIZADOR_ESTADO:-}"
     LEGIVEL="${HEFESTO_ATUALIZADOR_LEGIVEL:-}"
+    EFIVARS="${HEFESTO_ATUALIZADOR_EFIVARS:-}"
     SUFIXOS="${HEFESTO_ATUALIZADOR_SUFIXOS:-${SUFIXOS_INSTALADOS}}"
     RECEITAS="${HEFESTO_ATUALIZADOR_RECEITAS:-}"
     CASA_DA_USUARIA="${HEFESTO_ATUALIZADOR_CASA:-}"
@@ -391,12 +393,18 @@ _padrao_do_carregador() {
         dentro && $1 == "id:" { print $2; exit }'
 }
 
+VARIAVEL_DO_PADRAO=LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+PADRAO_DA_CONFIGURACAO=@configuracao-do-carregador
+
 _registro_do_padrao() { printf '%s/padrao-do-carregador\n' "${ESTADO}"; }
 _marca_do_padrao() { printf '%s/kernel-padrao-trocado\n' "${LEGIVEL}"; }
 
 _devolver_o_padrao() {
     local registro id trocado atual
-    [[ -n "${ESTADO}" ]] && registro="$(_registro_do_padrao)" && [[ -e "${registro}" ]] || return 0
+    if ! { [[ -n "${ESTADO}" ]] && registro="$(_registro_do_padrao)" && [[ -e "${registro}" ]]; }; then
+        [[ -z "${LEGIVEL}" ]] || rm -f "$(_marca_do_padrao)"
+        return 0
+    fi
     _e_so_do_dono "${registro}" || { _erro "o registro do padrão do carregador não é só do root: nada muda"; return 1; }
     id="$(sed -n 1p "${registro}")"
     trocado="$(sed -n 2p "${registro}")"
@@ -413,11 +421,19 @@ _devolver_o_padrao() {
         [[ -z "${LEGIVEL}" ]] || rm -f "$(_marca_do_padrao)"
         return 0
     fi
-    [[ -e "${ENTRADAS}/${id}" ]] || { _erro "a entrada ${id} do carregador não existe mais: o kernel novo volta pelo menu do carregador"; return 1; }
-    bootctl set-default "${id}" || return 1
+    if [[ "${id}" == "${PADRAO_DA_CONFIGURACAO}" ]]; then
+        bootctl set-default "" || return 1
+    else
+        [[ -e "${ENTRADAS}/${id}" ]] || { _erro "a entrada ${id} do carregador não existe mais: o kernel novo volta pelo menu do carregador"; return 1; }
+        bootctl set-default "${id}" || return 1
+    fi
     rm -f "${registro}"
     [[ -z "${LEGIVEL}" ]] || rm -f "$(_marca_do_padrao)"
-    printf 'o padrão do carregador voltou a %s\n' "${id}"
+    if [[ "${id}" == "${PADRAO_DA_CONFIGURACAO}" ]]; then
+        printf 'o padrão do carregador voltou ao da configuração dele\n'
+    else
+        printf 'o padrão do carregador voltou a %s\n' "${id}"
+    fi
 }
 
 verbo_kernel_padrao() { _exige_raiz kernel-padrao; _devolver_o_padrao; }
@@ -857,6 +873,9 @@ verbo_kernel_anterior() {
         || _recusar "não li o padrão atual do carregador: a volta é pelo menu do carregador"
     guardado="$(_registro_do_padrao)"
     original="${corrente}"
+    if [[ -n "${EFIVARS}" && -d "${EFIVARS}" && ! -e "${EFIVARS}/${VARIAVEL_DO_PADRAO}" ]]; then
+        original="${PADRAO_DA_CONFIGURACAO}"
+    fi
     if [[ -e "${guardado}" && "$(sed -n 2p "${guardado}")" == "${corrente}" ]]; then
         original="$(sed -n 1p "${guardado}")"
     fi
