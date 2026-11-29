@@ -242,6 +242,10 @@ FORA_DA_ARVORE: dict[tuple[str, str], str] = {
         "põe o texto na área de transferência de quem usa pelo `Gtk.Clipboard`, dentro "
         "de um `GLib.idle_add` — a chamada mora numa função aninhada, e o perigo "
         "é apagar o que quem usa tinha copiado, que nenhuma porta de disco nomeia",
+    ("08-conexoes.html", "teste-copiar"):
+        "põe a ficha do teste na área de transferência de quem usa pela moldura "
+        "(`utils/area_de_transferencia.por`) — o perigo é apagar o que quem usa tinha "
+        "copiado, que nenhuma porta de disco nomeia",
     ("*", "menu-desligar"):
         "chama o `parar-ou-retomar` da aba Sistema procurado na hora em "
         "`pacotes.GESTOS` (`hefesto_vivo._gesto_do_menu`); o `_systemctl` dele "
