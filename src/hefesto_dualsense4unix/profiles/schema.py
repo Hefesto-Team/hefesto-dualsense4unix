@@ -3156,13 +3156,11 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     ),
     "ProfileMovimentoConfig.ganho_minimo": Nascimento(
         E_CONTRATO,
-        "Parâmetro: o fator do ganho da mira nos movimentos lentos; 1 é o ganho de sempre, e "
-        "um perfil sem o campo continua mirando como antes.",
+        "Parâmetro: o fator do ganho nos movimentos lentos; 1 é o ganho de sempre.",
     ),
     "ProfileMovimentoConfig.ganho_maximo": Nascimento(
         E_CONTRATO,
-        "Parâmetro: o fator do ganho nos movimentos rápidos; com os dois em 1 o ganho não "
-        "cresce com a velocidade. Ver `ProfileMovimentoConfig.ganho_minimo`.",
+        "Parâmetro: o fator do ganho nos movimentos rápidos. Ver `ganho_minimo`.",
     ),
     "ProfileMovimentoConfig.pixels_por_grau": Nascimento(
         E_CONTRATO, "Parâmetro do cursor (a Navegação) só; o `gt=0` impede o mudo."

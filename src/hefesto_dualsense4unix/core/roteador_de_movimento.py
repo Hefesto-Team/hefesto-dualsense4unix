@@ -188,13 +188,7 @@ def passa_da_zona_morta(
 
 
 def _velocidade_efetiva(bruta: float, suave: float | None, zona: float) -> float:
-    """O filtro de dois limiares: o cru passa a partir da zona, e abaixo da zona vale a média.
-
-    O peso do cru entre metade da zona e a zona é o da MÉDIA, não o da amostra: o tremor oscila e
-    a média do tremor fica perto de zero, enquanto o gesto que dura leva a média para cima e o cru
-    entra aos poucos. A amostra que já passa da zona vale inteira, para o gesto rápido não ter
-    atraso. Sem média (primeira amostra, ou chamada sem estado) vale o cru.
-    """
+    """O filtro de dois limiares: o cru passa da zona sem atraso; abaixo, pesa como a média."""
     if suave is None or abs(bruta) >= zona:
         return bruta
     baixo = zona / 2.0
@@ -223,9 +217,8 @@ def _saida_do_eixo(
     que a mão fez. O ganho da Imersão pesa acima do piso, para nunca calar a mira. Com a zona em
     zero, o ruído do sensor (`RUIDO_DO_GIRO_GRAUS_S`) não acende o piso.
 
-    Abaixo da zona não há corte: a velocidade filtrada (`suave`, a média da peça) sobe de zero,
-    no ruído do sensor, ao piso, na zona, numa rampa, e o salto da zona some. Acima da zona o curso
-    é o de sempre, com o ganho entre `ganho_minimo` e `ganho_maximo` crescendo com a velocidade.
+    Abaixo da zona a velocidade filtrada sobe numa rampa, do ruído do sensor ao piso na zona, sem
+    degrau; acima, o ganho cresce entre `ganho_minimo` e `ganho_maximo`.
     """
     zona = max(RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
     efetiva = _velocidade_efetiva(velocidade, suave, zona)
@@ -790,13 +783,7 @@ def _a_media_do_tique(
     gravidade: tuple[float, float, float] | None,
     agora: float | None,
 ) -> tuple[float, float] | None:
-    """A média móvel por eixo (a janela curta), andando por tempo e nunca por tique.
-
-    `None` na primeira amostra de uma ativação e depois de um silêncio (a velocidade zerada que
-    `velocidade_do_tique` devolve): sem memória o cru vale, e o analógico nunca fica preso.
-    O instante é o da amostra que o hub entregou; o tique que só repete a velocidade não anda o
-    filtro. Chamada sem instante nenhum não guarda memória.
-    """
+    """A média móvel por eixo, por tempo e nunca por tique; `None` sem memória (o cru vale)."""
     instante = agora if agora is not None else estado.amostra_em
     horizontal, vertical = _componentes(velocidade, arranjo, gravidade)
     if velocidade == _PARADO or not math.isfinite(instante):
@@ -825,8 +812,7 @@ def deflexao_do_tique(
 ) -> tuple[int, int]:
     """Velocidade angular (graus/s) → deslocamento a SOMAR num analógico, eixo a eixo.
 
-    A velocidade passa pelo filtro de dois limiares da peça (`_velocidade_efetiva`), com a média
-    guardada por controle. O que o arredondamento perde vai ao tique seguinte, por eixo.
+    Passa pelo filtro de dois limiares; o que o arredondamento perde vai ao tique seguinte.
     """
     estado = _mira_da_peca(dono, uniq)
     suaves = _a_media_do_tique(estado, arranjo, velocidade, gravidade, agora)
