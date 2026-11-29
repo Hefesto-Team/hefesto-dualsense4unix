@@ -78,6 +78,7 @@ def _soltas() -> tuple[list[list[str]], Any]:
 
 def test_vencido_o_prazo_confere_sem_a_janela_e_solta_a_fila(
         conferencias: _Conferencias) -> None:
+    """Prova da D-2911-O-SERVICO-CONFERE-A-VERSAO-NOVA-SEM-A-JANELA."""
     at.mudar_a_escolha(sozinho=True, perguntada_em=AGORA - 8 * at.DIA_S)
     soltas, soltar = _soltas()
     assert at.conferir_sem_a_janela(soltar_=soltar, agora=lambda: AGORA, jogo_aberto=_sem_jogo)
