@@ -752,6 +752,9 @@ def decode_acl_user_uids(blob: bytes) -> set[int]:
 
 
 SYS_BUS_HID_DRIVERS = "/sys/bus/hid/drivers"
+JANELA_DO_RELIGAR_REVOGADO_S = 60.0
+"""Um aparelho religado depois da revogação só se religa de novo passado este prazo."""
+
 _ID_DO_APARELHO_HID_RE = re.compile(
     r"^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}$"
 )
@@ -1435,6 +1438,28 @@ class FsAclOps:
         """O nó de entrada ``canon`` (``base`` = ``eventN``): quem o segura de fora."""
         return self._revogar_nos([(canon, f"{self._sys_class_input}/{base}")], poupado)
 
+    def ha_dono_de_direito(
+        self, canon: str, base: str, poupado: Callable[[int, int], bool]
+    ) -> bool:
+        """Alguém do Hefesto (o broker, um cliente vivo ou quem recebeu um nó) segura o aparelho?
+
+        Vale para o hidraw ``canon`` e os nós de entrada do físico ``base``. O root não conta:
+        o ``logind`` que cede o nó ao compositor sobrevive à queda do nó, como na primeira
+        entrega. Quem religar o driver de um aparelho com dono de direito derrubaria o daemon.
+        """
+        nos = [(canon, f"{self._sys_class_hidraw}/{base}"), *self.entradas_do_no(base)]
+        alvos = self._fechados(nos)
+        if not alvos:
+            return False
+        eu = os.getpid()
+        for pid, _fd, _node, _st in self._seguradores(alvos):
+            proc = self.processo(pid)
+            if proc is None:
+                continue
+            if pid == eu or (proc.uid != 0 and poupado(pid, proc.inicio)):
+                return True
+        return False
+
 
 def reinicio_sem_abrir_pedido(
     path: str = REINICIO_SEM_ABRIR_PATH,
@@ -2073,6 +2098,7 @@ class BrokerState:
         self._pediram: set[int] = set()
         self._servidos: dict[int, int] = self._ler_os_servidos()
         self._segurados: dict[str, set[tuple[str, int, str]]] = {}
+        self._religados_em: dict[str, float] = {}
         self._validator_externo = validator_externo
         self._externos_path = externos_path
         self.externos: dict[str, _ExternoEscondido] = ler_os_externos(externos_path)
@@ -2341,12 +2367,18 @@ class BrokerState:
         except OSError as erro:
             self._log("servidos_nao_gravados", erro=str(erro))
 
-    def _revogar_o_que_escapou(self, canon: str, *, entrada: str | None = None) -> None:
+    def _revogar_o_que_escapou(
+        self, canon: str, *, entrada: str | None = None, religar: bool = False
+    ) -> None:
         """Quem segura de fora o físico fechado perde o nó, e o diário diz quem era.
 
         ``canon`` é o hidraw (com os nós de entrada dele), ou o nó de ENTRADA
         ``entrada``, cujo ``base`` é o ``eventN``. A mesma linha não se repete enquanto
         o mesmo processo segue segurando o mesmo nó.
+
+        Com ``religar`` (só o retomar do esconderijo, sem lease nem cliente no aparelho), o
+        descritor revogado que o dono ainda mantém recebe ``ENODEV`` a cada tique até o nó
+        sumir de vez; o driver HID desse aparelho, e só dele, se religa para o nó sumir.
         """
         if entrada is not None:
             base = canonical_input_base(entrada, dev_input_root=self._dev_input_root)
@@ -2377,6 +2409,89 @@ class BrokerState:
             self._segurados[chave] = vistos
         else:
             self._segurados.pop(chave, None)
+        if religar and entrada is None and self._so_revogou(achados):
+            self._religar_o_revogado(chave, base)
+
+    @staticmethod
+    def _so_revogou(achados: list[tuple[str, int, str, str]]) -> bool:
+        """Houve revogação agora, e nada ficou preso (``sem_revoke``, ``sem_kcmp``, falha)?"""
+        desfechos = {desfecho for _node, _pid, _comm, desfecho in achados}
+        return "revogado" in desfechos and desfechos == {"revogado"}
+
+    def _lease_no_aparelho(self, canon: str) -> bool:
+        """Algum cliente tem lease (esconder, expor ou entrada) neste físico?"""
+        if canon in self.hidden or canon in self.expostos:
+            return True
+        return any(
+            canon in held
+            for mapa in (self.by_conn, self.expostos_by_conn, self.entradas_by_conn)
+            for held in mapa.values()
+        )
+
+    def _religar_o_revogado(self, canon: str, base: str) -> list[str]:
+        """Solta e prende o driver HID do físico cujo nó foi revogado; os outros seguem de pé.
+
+        Só sem lease, sem dono de direito (cliente vivo, servido ou o próprio broker) e sem
+        outro segurador que o revoke não alcança (o jogo no ``jsN`` ou no hidraw): o físico
+        some e volta por um instante, e quem o usa não pode estar nele. Uma vez por
+        :data:`JANELA_DO_RELIGAR_REVOGADO_S` por aparelho. Falha é log.
+        """
+        soltar = getattr(self._ops, "soltar_driver_hid", None)
+        prender = getattr(self._ops, "prender_driver_hid", None)
+        achar = getattr(self._ops, "aparelho_e_driver_hid", None)
+        de_direito = getattr(self._ops, "ha_dono_de_direito", None)
+        if not (callable(soltar) and callable(prender) and callable(achar)):
+            return []
+        if self._lease_no_aparelho(canon):
+            self._log("religar_adiado", node=canon, motivo="lease")
+            return []
+        if callable(de_direito) and de_direito(canon, base, self._poupado):
+            self._log("religar_adiado", node=canon, motivo="cliente")
+            return []
+        try:
+            achado = achar(base)
+        except OSError as erro:
+            self._log("religar_falhou", node=canon, passo="achar", erro=str(erro))
+            return []
+        if achado is None:
+            return []
+        aparelho, driver = achado
+        agora = self._relogio_da_sessao()
+        ultimo = self._religados_em.get(aparelho)
+        if ultimo is not None and agora - ultimo < JANELA_DO_RELIGAR_REVOGADO_S:
+            self._log("religar_adiado", node=canon, motivo="janela")
+            return []
+        if not self._soltar_e_prender(canon, aparelho, driver, soltar, prender):
+            return []
+        self._religados_em[aparelho] = agora
+        self._segurados.pop(canon, None)
+        self._log("driver_hid_religado_apos_revogar", nodes=canon)
+        return [canon]
+
+    def _soltar_e_prender(
+        self,
+        node: str,
+        aparelho: str,
+        driver: str,
+        soltar: Callable[[str, str], None],
+        prender: Callable[[str, str], None],
+    ) -> bool:
+        """``unbind`` e, em até duas tentativas, ``bind`` de UM aparelho; a falha vai ao diário."""
+        try:
+            soltar(aparelho, driver)
+        except OSError as erro:
+            self._log("religar_falhou", node=node, passo="unbind", erro=str(erro))
+            return False
+        ultimo: OSError | None = None
+        for _tentativa in range(2):
+            try:
+                prender(aparelho, driver)
+            except OSError as erro:
+                ultimo = erro
+                continue
+            return True
+        self._log("religar_falhou", node=node, passo="bind", erro=str(ultimo))
+        return False
 
     def _entradas_seguem(self, resposta: dict[str, object]) -> dict[str, object]:
         """Depois de um comando sobre UM nó, os nós de entrada dele seguem."""
@@ -3319,24 +3434,8 @@ class BrokerState:
                 continue
             aparelho, driver = achado
             vistos.add(aparelho)
-            try:
-                soltar(aparelho, driver)
-            except OSError as erro:
-                self._log("religar_falhou", node=node, passo="unbind", erro=str(erro))
-                continue
-            ultimo: OSError | None = None
-            for _tentativa in range(2):
-                try:
-                    prender(aparelho, driver)
-                except OSError as erro:
-                    ultimo = erro
-                    continue
-                ultimo = None
-                break
-            if ultimo is not None:
-                self._log("religar_falhou", node=node, passo="bind", erro=str(ultimo))
-                continue
-            religados.append(node)
+            if self._soltar_e_prender(node, aparelho, driver, soltar, prender):
+                religados.append(node)
         if religados:
             self._log("driver_hid_religado", nodes=",".join(religados))
         return religados
@@ -3365,7 +3464,7 @@ class BrokerState:
                 os.unlink(self._marca_da_entrega)
         self._log("entrega_desfeita", nodes=",".join(fechados) or "-")
         for canon in fechados:
-            self._revogar_o_que_escapou(canon)
+            self._revogar_o_que_escapou(canon, religar=True)
         return fechados
 
     def restore_everything(self) -> list[str]:
