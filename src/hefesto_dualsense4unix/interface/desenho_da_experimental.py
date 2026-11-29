@@ -1501,15 +1501,25 @@ PALAVRA_DO_CANAL = {"haptica": "Vibração fina", "vibracao": "Motores", "gatilh
                     "luz": "Barra de luz", "leds": "Luzes de jogador", "som": "Alto-falante",
                     "mira": "Mira", "microfone": "Microfone"}
 ULTIMAS_DA_FAIXA = 3
+TETO_DO_EFEITO_NA_FAIXA = 30
+ABA_DO_JOGAR = "01-jogar.html"
+ROTULO_DO_ABRIR_A_JOGAR = "Abrir a aba Jogar"
+DICA_DO_ABRIR_A_JOGAR = "Escolha o jogo e abra-o pela aba Jogar"
+BOTAO_DO_ABRIR_A_JOGAR = (
+    f'<a class="btn mini" href="{ABA_DO_JOGAR}" style="margin-left:auto;height:24px;padding:0 9px;'
+    f'font-size:11px;text-decoration:none;display:inline-flex;align-items:center" '
+    f'data-dica="{DICA_DO_ABRIR_A_JOGAR}">{ROTULO_DO_ABRIR_A_JOGAR}</a>')
 A_TODOS = "todos"
 
 
 class Ultima(NamedTuple):
-    """Uma escrita que chegou ao controle, para a faixa: o canal, o controle e há quanto tempo."""
+    """Uma escrita que chegou ao controle, para a faixa: o canal, o controle, há quanto tempo e o
+    nome do efeito, quando a extensão o declarou."""
 
     canal: str
     controle: str
     ha_ms: int
+    efeito: str = ""
 
 
 def em_faixa(pedacos: Sequence[str]) -> bool:
@@ -1538,7 +1548,9 @@ def ultimas_do_estado(estado: Mapping[str, Any] | None) -> list[Ultima]:
             quem = vivo.controles[posicao].nome
         else:
             continue
-        saida.append(Ultima(str(e["canal"]), quem, ha))
+        efeito = e.get("efeito")
+        nome = efeito.strip() if isinstance(efeito, str) and efeito.isprintable() else ""
+        saida.append(Ultima(str(e["canal"]), quem, ha, nome[:TETO_DO_EFEITO_NA_FAIXA]))
     return sorted(saida, key=lambda u: u.ha_ms)
 
 
@@ -1546,11 +1558,17 @@ def _ha_quanto(ha_ms: int) -> str:
     return "Agora" if ha_ms < 1000 else f"{ha_ms // 1000} s"
 
 
+def _ultima_html(u: Ultima, novo: bool) -> str:
+    canal = PALAVRA_DO_CANAL[u.canal]
+    dica = f' data-dica="{_a(canal)}"' if u.efeito else ""
+    return (f'<span class="fx-ev{" novo" if novo else ""}"{dica}><b>{_e(u.efeito or canal)}</b>'
+            f'{_e(u.controle)}<i>{_ha_quanto(u.ha_ms)}</i></span>')
+
+
 def _ultimas_html(ultimas: Sequence[Ultima]) -> str:
-    itens = "".join(
-        f'<span class="fx-ev{" novo" if n == 0 else ""}"><b>{_e(PALAVRA_DO_CANAL[u.canal])}</b>'
-        f'{_e(u.controle)}<i>{_ha_quanto(u.ha_ms)}</i></span>'
-        for n, u in enumerate(list(ultimas)[:ULTIMAS_DA_FAIXA]))
+    """Cada escrita diz o nome do efeito que a extensão deu à escrita, com o canal na dica; sem o
+    nome, diz o canal."""
+    itens = "".join(_ultima_html(u, n == 0) for n, u in enumerate(list(ultimas)[:ULTIMAS_DA_FAIXA]))
     return f'<div class="fx-feed" aria-live="polite">{itens}</div>' if itens else ""
 
 
@@ -1560,7 +1578,8 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
     extensão publica (Tocando, Calado ou Esperando um jogo) com a frase da situação (o jogo, ou o
     motivo do calado), os pares das ``linhas`` e do ``perfil`` e, com o pedaço
     ``controle``, as últimas escritas que chegaram ao controle, com o canal, o controle e há
-    quanto tempo (só tocando, ou sem situação: calado ou esperando, a faixa não as mostra). Sem a
+    quanto tempo, e o nome do efeito quando a extensão o declarou (a faixa não as mostra calada). Esperando
+    um jogo, a faixa ganha o botão que abre a aba Jogar. Sem a
     situação, a pílula diz Ligada; com a extensão parada, a palavra do
     processo. As últimas escritas são as que a janela lembra; na falta, as do ``ao_vivo``."""
     ligada = bool(estado and estado.get("ligado") is True)
@@ -1591,12 +1610,13 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
             pares.append(("Perfil", estado["perfil"]))
     texto_dos_pares = "".join(f'<span class="fx-par"><span>{_e(r)}</span>{_e(v)}</span>'
                               for r, v in pares)
+    estado_da_situacao = situacao.get("estado") if isinstance(situacao, Mapping) else None
     feed = ""
-    if "controle" in pedacos and ligada and not (
-            isinstance(situacao, Mapping) and situacao.get("estado") in ("calado", "esperando")):
+    if "controle" in pedacos and ligada and estado_da_situacao != "calado":
         feed = _ultimas_html(ultimas if ultimas is not None else ultimas_do_estado(estado))
+    botao = BOTAO_DO_ABRIR_A_JOGAR if ligada and estado_da_situacao == "esperando" else ""
     linha1 = f'<div class="fx-l1">{_e(frase)}</div>' if frase else ""
-    linha2 = f'<div class="fx-l2">{texto_dos_pares}</div>' if texto_dos_pares else ""
+    linha2 = f'<div class="fx-l2">{texto_dos_pares}{botao}</div>' if texto_dos_pares or botao else ""
     return (f'{pilula}<div class="fx-oque">{linha1}{linha2}</div>{feed}')
 
 
