@@ -5,12 +5,22 @@ if [[ "${EUID}" -eq 0 ]]; then
 fi
 set -euo pipefail
 
-SYSCTL_FILE=/etc/sysctl.d/99-hefesto-bt-coredump.conf
-DROPIN_DIR=/etc/systemd/system/bluetooth.service.d
+if [[ -n "${SUDO_UID:-}" || -n "${SUDO_USER:-}" ]]; then
+    unset HEFESTO_CAPTURA_RAIZ
+fi
+RAIZ="${HEFESTO_CAPTURA_RAIZ:-}"
+RAIZ="${RAIZ%/}"
+
+SYSCTL_FILE="${RAIZ}/etc/sysctl.d/99-hefesto-bt-coredump.conf"
+DROPIN_DIR="${RAIZ}/etc/systemd/system/bluetooth.service.d"
 DROPIN_FILE="${DROPIN_DIR}/90-hefesto-debug.conf"
 AUTO_OFF_UNIT=hefesto-bt-crash-capture-off
+COREDUMP_CAMINHO=/usr/lib/systemd/systemd-coredump
+COREDUMP_BIN="${RAIZ}${COREDUMP_CAMINHO}"
+CORE_PATTERN_FILE="${RAIZ}/proc/sys/kernel/core_pattern"
+GUARDADO="${RAIZ}/var/lib/hefesto-dualsense4unix/core-pattern.anterior"
 
-if [[ "$(id -u)" -ne 0 ]]; then
+if [[ -z "${RAIZ}" && "$(id -u)" -ne 0 ]]; then
     printf 'bt_crash_capture.sh: requer root\n' >&2
     exit 1
 fi
@@ -18,11 +28,51 @@ fi
 status() {
     printf 'sysctl coredump : %s\n' "$([[ -f "${SYSCTL_FILE}" ]] && echo LIGADO || echo desligado)"
     printf 'drop-in debug   : %s\n' "$([[ -f "${DROPIN_FILE}" ]] && echo LIGADO || echo desligado)"
-    printf 'core_pattern    : %s\n' "$(cat /proc/sys/kernel/core_pattern 2>/dev/null | head -c 80)"
+    printf 'core_pattern    : %s\n' "$(cat "${CORE_PATTERN_FILE}" 2>/dev/null | head -c 80)"
+    printf 'valor de antes  : %s\n' "$([[ -f "${GUARDADO}" ]] && head -c 80 "${GUARDADO}" || echo sem registro)"
+}
+
+guardar_o_core_pattern() {
+    local atual
+    [[ -f "${GUARDADO}" ]] && return 0
+    atual="$(cat "${CORE_PATTERN_FILE}" 2>/dev/null || true)"
+    [[ -n "${atual}" ]] || return 0
+    [[ "${atual}" == "|${COREDUMP_CAMINHO}"* ]] && return 0
+    install -d -m 700 "${GUARDADO%/*}"
+    (umask 077; printf '%s\n' "${atual}" > "${GUARDADO}")
+}
+
+devolver_o_core_pattern() {
+    local anterior atual
+    if [[ ! -f "${GUARDADO}" || -L "${GUARDADO}" ]]; then
+        printf 'AVISO: sem registro do core_pattern de antes — o do sistema volta no próximo boot (confira com --status).\n'
+        return 0
+    fi
+    anterior="$(cat "${GUARDADO}")"
+    atual="$(cat "${CORE_PATTERN_FILE}" 2>/dev/null || true)"
+    if [[ "${atual}" == "|${COREDUMP_CAMINHO}"* ]]; then
+        printf '%s\n' "${anterior}" > "${CORE_PATTERN_FILE}" 2>/dev/null \
+            || sysctl -w "kernel.core_pattern=${anterior}" >/dev/null 2>&1 || true
+        atual="$(cat "${CORE_PATTERN_FILE}" 2>/dev/null || true)"
+    fi
+    if [[ "${atual}" == "${anterior}" ]]; then
+        rm -f -- "${GUARDADO}"
+        printf 'core_pattern devolvido ao de antes: %s\n' "${anterior}"
+    else
+        printf 'AVISO: o core_pattern agora é outro (%s) e o de antes era %s — não mexi; o registro fica em %s\n' \
+            "${atual}" "${anterior}" "${GUARDADO}" >&2
+    fi
 }
 
 case "${1:-}" in
     --on)
+        if [[ ! -x "${COREDUMP_BIN}" ]]; then
+            printf 'bt_crash_capture.sh: falta %s — instale o pacote que o traz (systemd-coredump no Debian e no Ubuntu). Nada foi escrito.\n' \
+                "${COREDUMP_CAMINHO}" >&2
+            exit 1
+        fi
+        guardar_o_core_pattern
+        install -d -m 755 "${SYSCTL_FILE%/*}"
         cat > "${SYSCTL_FILE}" <<'EOF'
 # hefesto-dualsense4unix — captura forense TEMPORÁRIA do crash do bluetoothd.
 # core_pattern é global do kernel; desligar com: bt_crash_capture.sh --off
@@ -70,7 +120,8 @@ EOF
         systemctl stop "${AUTO_OFF_UNIT}.timer" >/dev/null 2>&1 || true
         systemctl reset-failed "${AUTO_OFF_UNIT}.service" >/dev/null 2>&1 || true
         systemctl daemon-reload
-        printf 'captura DESLIGADA (core_pattern devolvido ao default do sistema via sysctl --system).\n'
+        devolver_o_core_pattern
+        printf 'captura DESLIGADA.\n'
         printf 'o MALLOC_CHECK_ sai do bluetoothd no próximo restart do serviço.\n'
         ;;
     --status) status ;;

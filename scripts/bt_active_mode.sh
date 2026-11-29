@@ -6,12 +6,17 @@ fi
 set -euo pipefail
 
 if [[ -n "${SUDO_UID:-}" || -n "${SUDO_USER:-}" ]]; then
-    unset HEFESTO_SYS_BLUETOOTH HEFESTO_BT_LIB HEFESTO_MAQUINA_JSON HEFESTO_RADIO_TRAVA HEFESTO_RADIO_TRAVA_PRAZO_S
+    unset HEFESTO_SYS_BLUETOOTH HEFESTO_BT_LIB HEFESTO_MAQUINA_JSON HEFESTO_RADIO_TRAVA HEFESTO_RADIO_TRAVA_PRAZO_S \
+        HEFESTO_BT_APELIDOS
 fi
 SYS_BLUETOOTH="${HEFESTO_SYS_BLUETOOTH:-/sys/class/bluetooth}"
 SYS_BLUETOOTH="${SYS_BLUETOOTH%/}"
 LIB="${HEFESTO_BT_LIB:-/var/lib/bluetooth}"
 LIB="${LIB%/}"
+APELIDOS="${HEFESTO_BT_APELIDOS:-}"
+if [[ -z "${APELIDOS}" && "${LIB}" == "/var/lib/bluetooth" ]]; then
+    APELIDOS="/var/lib/hefesto-dualsense4unix/apelidos-do-adaptador.tsv"
+fi
 
 LOG_TAG=hefesto-bt-active
 LOG_DEST="${HEFESTO_BT_LOG_DEST:-}"
@@ -218,6 +223,29 @@ if _bluez_de_pe; then
         return 0
     }
     declare -A NOME_DO_ADAPTADOR=()
+    _apelido_anotado() {
+        [[ -n "${APELIDOS}" && -f "${APELIDOS}" && ! -L "${APELIDOS}" ]] || return 0
+        awk -F'\t' -v chave="$1" '$1 == chave { print $2 "\t" $3; exit }' "${APELIDOS}" 2>/dev/null || true
+    }
+    _apelido_anotar() {
+        local chave="$1" antes="$2" depois="$3" novo
+        [[ -n "${APELIDOS}" && ! -L "${APELIDOS}" ]] || return 0
+        if [[ "${antes}${depois}" == *$'\t'* || "${antes}${depois}" == *$'\n'* ]]; then
+            return 0
+        fi
+        install -d -m 700 "${APELIDOS%/*}" 2>/dev/null || true
+        novo="${APELIDOS}.novo"
+        {
+            if [[ -f "${APELIDOS}" ]]; then
+                awk -F'\t' -v chave="${chave}" '$1 != chave' "${APELIDOS}" 2>/dev/null || true
+            fi
+            if [[ -n "${depois}" ]]; then
+                printf '%s\t%s\t%s\n' "${chave}" "${antes}" "${depois}"
+            fi
+        } > "${novo}" 2>/dev/null || return 0
+        chmod 600 "${novo}" 2>/dev/null || true
+        mv -f -- "${novo}" "${APELIDOS}" 2>/dev/null || true
+    }
     _uid_da_sessao_ativa() {
         local assento sid uid uids=()
         command -v loginctl >/dev/null 2>&1 || return 0
@@ -295,6 +323,31 @@ for chave, dele in sorted(adaptadores.items() if isinstance(adaptadores, dict) e
         print(chave.lower() + "\t" + nome)
 ' "${arquivo}" "${dono}" 2>/dev/null || true)
     }
+    _devolver_o_prefixo() {
+        local hci="$1" chave="$2" anotado antes depois atual
+        [[ -n "${chave}" ]] || return 0
+        anotado="$(_apelido_anotado "${chave}")"
+        [[ -n "${anotado}" ]] || return 0
+        antes="${anotado%%$'\t'*}"
+        depois="${anotado#*$'\t'}"
+        atual="$(_prop_adaptador "${hci}" Alias)"
+        if [[ "${atual}" != "${depois}" ]]; then
+            _apelido_anotar "${chave}" "" ""
+            log "o apelido de ${hci} mudou depois do prefixo do Hefesto ('${atual}') — fica como quem usa deixou"
+            return 0
+        fi
+        if ! _na_trava; then
+            log "NÃO devolvi o apelido de ${hci}: outro motor segura a trava do rádio há mais de ${PRAZO_DA_TRAVA_S} s — o watchdog re-tenta"
+            return 1
+        fi
+        if busctl set-property org.bluez "/org/bluez/${hci}" org.bluez.Adapter1 Alias s "${antes}" 2>/dev/null; then
+            _apelido_anotar "${chave}" "" ""
+            log "alias do adaptador ${hci} devolvido a '${antes}' (nenhum aparelho Nintendo hospedado nele)"
+        else
+            log "falha ao devolver o alias de ${hci} (adaptador não pronto?) — o watchdog re-tenta"
+        fi
+        return 0
+    }
     _ler_os_nomes_dos_adaptadores
     for HCI in "${ADAPTADORES[@]}"; do
         ADAPTER_OBJ="/org/bluez/${HCI}"
@@ -303,18 +356,23 @@ for chave, dele in sorted(adaptadores.items() if isinstance(adaptadores, dict) e
             [[ "${UM}" == "${HCI}" ]] && HOSPEDA=1
         done
         NOME=""
+        CHAVE="$(_prop_adaptador "${HCI}" Address)"
+        CHAVE="${CHAVE//:/}"
+        CHAVE="${CHAVE,,}"
         if [[ "${#NOME_DO_ADAPTADOR[@]}" -gt 0 ]]; then
-            CHAVE="$(_prop_adaptador "${HCI}" Address)"
-            CHAVE="${CHAVE//:/}"
-            CHAVE="${CHAVE,,}"
             [[ -n "${CHAVE}" ]] && NOME="${NOME_DO_ADAPTADOR[${CHAVE}]:-}"
         fi
-        [[ -n "${NOME}" || "${HOSPEDA}" -eq 1 ]] || continue
+        if [[ -z "${NOME}" && "${HOSPEDA}" -eq 0 ]]; then
+            _devolver_o_prefixo "${HCI}" "${CHAVE}" || break
+            continue
+        fi
         ALIAS_ATUAL="$(_prop_adaptador "${HCI}" Alias)"
         BASE="${NOME:-${ALIAS_ATUAL}}"
         [[ -n "${BASE}" ]] || continue
+        PREFIXADO_AGORA=0
         if [[ "${HOSPEDA}" -eq 1 && "${BASE}" != Nintendo* ]]; then
             NOVO="Nintendo ${BASE}"
+            PREFIXADO_AGORA=1
         else
             NOVO="${BASE}"
         fi
@@ -328,6 +386,18 @@ for chave, dele in sorted(adaptadores.items() if isinstance(adaptadores, dict) e
             break
         fi
         if _bluez_de_pe && busctl set-property org.bluez "${ADAPTER_OBJ}" org.bluez.Adapter1 Alias s "${NOVO}" 2>/dev/null; then
+            if [[ -n "${CHAVE}" ]]; then
+                if [[ "${PREFIXADO_AGORA}" -eq 1 ]]; then
+                    ANOTADO="$(_apelido_anotado "${CHAVE}")"
+                    ANTES_DO_PREFIXO="${ALIAS_ATUAL}"
+                    if [[ -n "${ANOTADO}" && "${ANOTADO#*$'\t'}" == "${ALIAS_ATUAL}" ]]; then
+                        ANTES_DO_PREFIXO="${ANOTADO%%$'\t'*}"
+                    fi
+                    _apelido_anotar "${CHAVE}" "${ANTES_DO_PREFIXO}" "${NOVO}"
+                elif [[ "${HOSPEDA}" -eq 0 ]]; then
+                    _apelido_anotar "${CHAVE}" "" ""
+                fi
+            fi
             if [[ -n "${NOME}" ]]; then
                 log "alias do adaptador ${HCI} -> '${NOVO}' (o nome dado a ele na aba Conexões)"
             else
