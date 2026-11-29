@@ -1062,7 +1062,7 @@ def storm_por_porta(
         if log is None:
             return LaudoDoStorm(dias=dias, porque_nao="nenhum log do kernel-watch informado")
         try:
-            linhas = log.read_text(encoding="utf-8", errors="replace").splitlines()
+            linhas = linhas_do_kernel_watch(log)
         except OSError:
             return LaudoDoStorm(
                 dias=dias,
@@ -1152,13 +1152,41 @@ def storm_por_porta(
     )
 
 
+def linhas_do_kernel_watch(log: Path) -> list[str]:
+    """As linhas do `kernel.log` girado (`.1`) e do atual, nessa ordem, sem bytes nulos.
+
+    Levanta ``OSError`` só se nenhum dos dois abre.
+    """
+    try:
+        base = log.resolve()
+    except OSError:
+        base = log
+    linhas: list[str] = []
+    lidos = 0
+    ultimo: OSError | None = None
+    for caminho in (base.with_name(base.name + ".1"), base):
+        try:
+            texto = caminho.read_text(encoding="utf-8", errors="replace")
+        except OSError as erro:
+            ultimo = erro
+            continue
+        lidos += 1
+        linhas.extend(texto.replace("\x00", "").splitlines())
+    if not lidos and ultimo is not None:
+        raise ultimo
+    return linhas
+
+
 def log_do_kernel_watch(lar: Path | None = None) -> Path | None:
-    """O `kernel.log`, ou o `storm.log` antigo, ou ``None`` se não há nenhum."""
+    """O `kernel.log`, ou o `storm.log` antigo, ou ``None`` se não há nenhum.
+
+    Um `kernel.log` que acabou de girar e ainda não recomeçou conta: o `.1` tem o histórico.
+    """
     raiz = (lar or Path.home()) / ".local/state/hefesto-dualsense4unix"
     for nome in ("kernel.log", "storm.log"):
         caminho = raiz / nome
         try:
-            if caminho.is_file():
+            if caminho.is_file() or caminho.with_name(nome + ".1").is_file():
                 return caminho
         except OSError:
             continue

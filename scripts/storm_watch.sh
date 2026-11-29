@@ -173,6 +173,7 @@ bt_delta_loop() {
             [[ "${dev}" =~ ^hci[0-9]+$ ]] || continue
             read -r rx tx <<<"$(bt_read_errors "${dev}")"
             if [[ -n "${prev_rx[${dev}]:-}" ]]; then
+                girar_o_log "${LOG}"
                 bt_emit_delta "${prev_rx[${dev}]}" "${prev_tx[${dev}]}" \
                     "${rx}" "${tx}" "${dev}" >>"${LOG}"
             fi
@@ -330,6 +331,43 @@ anotar() {
     done
 }
 
+TETO_DO_LOG="${HEFESTO_KERNELWATCH_TETO_BYTES:-4194304}"
+BLOCO_DO_GIRO="${HEFESTO_KERNELWATCH_BLOCO_DO_GIRO:-20}"
+
+girar_o_log() {
+    local alvo="${1:-${LOG:-}}" teto="${2:-${TETO_DO_LOG}}" tamanho
+    [[ -n "${alvo}" && -f "${alvo}" && ! -L "${alvo}" ]] || return 0
+    tamanho="$(stat -c %s "${alvo}" 2>/dev/null || echo 0)"
+    [[ "${tamanho}" -gt "${teto}" ]] || return 0
+    mv -f -- "${alvo}" "${alvo}.1" 2>/dev/null || true
+    return 0
+}
+
+tirar_os_nulos() {
+    local alvo="${1:-}" tamanho limpo
+    [[ -n "${alvo}" && -f "${alvo}" && ! -L "${alvo}" ]] || return 0
+    tamanho="$(stat -c %s "${alvo}" 2>/dev/null || echo 0)"
+    limpo="$(tr -d '\000' <"${alvo}" 2>/dev/null | wc -c)"
+    [[ "${limpo}" -lt "${tamanho}" ]] || return 0
+    if tr -d '\000' <"${alvo}" >"${alvo}.sem-nulos" 2>/dev/null; then
+        mv -f -- "${alvo}.sem-nulos" "${alvo}" 2>/dev/null || rm -f -- "${alvo}.sem-nulos"
+    else
+        rm -f -- "${alvo}.sem-nulos"
+    fi
+    return 0
+}
+
+gravar_no_log() {
+    local linha escritas=0
+    while IFS= read -r linha || [[ -n "${linha}" ]]; do
+        printf '%s\n' "${linha}" >>"${LOG}"
+        escritas=$((escritas + 1))
+        if (( escritas % BLOCO_DO_GIRO == 0 )); then
+            girar_o_log "${LOG}"
+        fi
+    done
+}
+
 case "${1:-}" in
     --classify)
         classify
@@ -353,6 +391,20 @@ case "${1:-}" in
         wait
         exit 0
         ;;
+    --test-girar)
+        girar_o_log "${2:-}" "${3:-${TETO_DO_LOG}}"
+        exit 0
+        ;;
+    --test-nulos)
+        tirar_os_nulos "${2:-}"
+        exit 0
+        ;;
+    --test-gravar)
+        LOG="${2:-}"
+        [[ -n "${LOG}" ]] || exit 2
+        gravar_no_log
+        exit 0
+        ;;
     --test-bt-delta)
         shift
         bt_emit_delta "$@"
@@ -372,6 +424,10 @@ STATE_DIR="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix"
 mkdir -p "${STATE_DIR}"
 LOG="${STATE_DIR}/kernel.log"
 LEGACY_LOG="${STATE_DIR}/storm.log"
+
+girar_o_log "${LOG}"
+tirar_os_nulos "${LOG}"
+tirar_os_nulos "${LOG}.1"
 
 TRAVA_DO_RELIGAR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix"
 if mkdir -p "${TRAVA_DO_RELIGAR}" 2>/dev/null && [[ -w "${TRAVA_DO_RELIGAR}" ]]; then
@@ -411,7 +467,7 @@ trap 'exit 0' INT TERM
 
 journalctl -f "${DESDE[@]}" -o short-iso-precise --case-sensitive=false --grep="${GREP_UNION}" \
     _TRANSPORT=kernel + _SYSTEMD_UNIT=bluetooth.service \
-    2>>"${LOG}" | classify | anotar "${TRAVA_DO_RELIGAR}" >>"${LOG}" &
+    2> >(gravar_no_log) | classify | anotar "${TRAVA_DO_RELIGAR}" | gravar_no_log &
 wait "$!"
 
 echo "# $(date '+%F %T') kernel-watch terminou inesperadamente (journalctl caiu?) — a unit re-tenta" >>"${LOG}"
