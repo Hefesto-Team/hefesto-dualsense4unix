@@ -484,9 +484,7 @@ TETO_DO_EFEITO = 30
 
 
 def _efeito_do_pedido(params: dict[str, Any]) -> str | None:
-    """O ``efeito`` que a extensão dá à escrita, para a janela dizer o que tocou: um texto de até
-    ``TETO_DO_EFEITO`` letras, numa linha. O que não serve se ignora, e a escrita vale do mesmo
-    jeito: o nome é enfeite, nunca motivo de recusa."""
+    """O ``efeito`` da escrita (texto de uma linha); o que não serve se ignora, nunca recusa."""
     bruto = params.get("efeito")
     if not isinstance(bruto, str):
         return None
@@ -2032,9 +2030,8 @@ class Porta:
         return {"ligada": True}
 
     def _lista_dos_controles(self, sessao: _Credencial) -> dict[str, Any]:
-        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte?}]}``, a
-        quem lê a conexão; ``cor`` é o nome do plástico e ``transporte`` o ``usb`` ou ``bt`` dele,
-        quando o serviço os sabe.
+        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte?}]}``, a quem
+        lê a conexão; ``cor`` é o plástico e ``transporte`` o ``usb`` ou ``bt``, se o serviço sabe.
 
         Sem a lista do serviço, vale o controle do posto. Nunca levanta: a lista que falha é vazia.
         """
@@ -2382,10 +2379,8 @@ class Porta:
     def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
                           efeito: str | None = None) -> None:
         """O que chegou ao controle, para o controle aceso da janela: só o que foi escrito de fato
-        (nem a recusa, nem o pedido coberto por um mais forte); o ``uniq`` vazio é o de todos.
-        Guarda só a última escrita de cada canal, de no máximo ``CONTROLES_DO_AO_VIVO``
-        controles (o seguinte tira o que escreveu há mais tempo) e mais a de todos. O ``efeito``
-        é o nome que a extensão deu à escrita; a escrita sem ele apaga o da anterior."""
+        (nem a recusa, nem o coberto); o ``uniq`` vazio é o de todos. Guarda a última escrita de
+        cada canal, de no máximo ``CONTROLES_DO_AO_VIVO`` controles e a de todos, e o ``efeito``."""
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
@@ -2418,9 +2413,8 @@ class Porta:
     def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
         """O ``ao_vivo`` do ``mods.agora``: os controles ligados (``{jogador, cor}``) e o que a
         extensão escreveu há no máximo ``ACESO_DO_AO_VIVO_S``, uma ``escrita`` por canal e
-        controle, ``{canal, controle, ha_ms, todos?, efeito?}``; ``controle`` é o lugar na lista,
-        nulo para o controle fora da lista, e ``efeito`` o nome que a extensão deu à escrita.
-        Nunca leva o ``uniq``."""
+        controle, ``{canal, controle, ha_ms, todos?, efeito?}``; ``controle`` é o lugar na lista
+        (nulo se está fora). Nunca leva o ``uniq``."""
         agora = self._relogio()
         porcontrole = self._escritas.get(mod_id) or {}
         controles = self._controles_do_ao_vivo()
@@ -3245,8 +3239,6 @@ def controles_no_servico(daemon: Any) -> Controles:
                     **({"cor": cor} if cor else {}),
                     **({"transporte": via} if via in ("usb", "bt") else {})}
 
-        vias = _transportes_por_controle(daemon)
-
         descrever = getattr(getattr(daemon, "controller", None), "describe_controllers", None)
         if not callable(descrever):
             posto = _primario(getattr(daemon, "controller", None))
@@ -3377,7 +3369,6 @@ def _eixo(valor: Any, padrao: int) -> int:
 
 
 def _vias_sem_levantar(daemon: Any) -> dict[str | None, Any]:
-    """Os transportes da mesa; o que o backend não diz não derruba a lista dos controles."""
     try:
         return _transportes_por_controle(daemon)
     except Exception:
