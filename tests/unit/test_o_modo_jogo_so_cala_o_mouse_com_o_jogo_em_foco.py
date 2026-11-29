@@ -7,6 +7,8 @@ novo. O gesto manual vence até a próxima troca de perfil. Não recria nem para
 from __future__ import annotations
 
 import ast
+import asyncio
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
@@ -18,6 +20,7 @@ from hefesto_dualsense4unix.daemon.lifecycle import (
     FOLGA_FORA_DO_JOGO_SEC,
     LEITURA_DO_FOCO_DA_SUPRESSAO_SEC,
     SEGUIU_CALOU,
+    SEGUIU_IGUAL,
     SEGUIU_ESPERA,
     SEGUIU_SEM_LEITURA,
     SEGUIU_SEM_OPINIAO,
@@ -30,11 +33,14 @@ from hefesto_dualsense4unix.profiles.schema import (
     Profile,
     ProfileModeConfig,
 )
+from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.testing import FakeController
 
 JOGO = "steam_app_2455140"
 AREA_DE_TRABALHO = "cosmic-files"
 A_INTERFACE = "hefesto-dualsense4unix"
+JOGO_DE_LANCADOR = "jogo-de-lancador.x86_64"
+_A_PORTA_DO_CADERNO = jogos_locais.jogos_de_janela_prontos
 
 
 class _Relogio:
@@ -64,7 +70,7 @@ def _sem_notificacao(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
         avisos.append,
     )
     monkeypatch.setattr(
-        "hefesto_dualsense4unix.integrations.jogos_locais.jogos_de_janela", lambda: []
+        "hefesto_dualsense4unix.integrations.jogos_locais.jogos_de_janela_prontos", lambda: []
     )
     return avisos
 
@@ -294,3 +300,56 @@ def test_o_laco_do_poll_segue_o_foco_antes_de_ler_a_supressao() -> None:
         and any(isinstance(a, ast.Name) and a.id == "emu_active" for a in no.targets)
     ]
     assert segue and le and min(segue) < min(le)
+
+
+def test_o_caderno_caduco_chega_a_supressao_pela_releitura_fora_do_laco(
+    relogio: _Relogio, daemon: Daemon, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No laço, a supressão só lê o caderno pronto; o caduco é relido no fio de fundo e chega.
+
+    MORDIDA: faça `_janela_de_jogo_em_foco` consultar `jogos_de_janela` (relê no fio de quem
+    pergunta): a régua do laço reprova a cadeia até o `subprocess`.
+    """
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos", _A_PORTA_DO_CADERNO)
+    monkeypatch.setattr(jogos_locais, "_NOMES_DAS_JANELAS", (("velha",), [], {}))
+    monkeypatch.setattr(jogos_locais, "_relendo", False)
+    monkeypatch.setattr(jogos_locais, "_relido_em", float("-inf"))
+    monkeypatch.setattr(jogos_locais, "_assinatura_que_estourou", None)
+    monkeypatch.setattr(jogos_locais, "assinatura_das_janelas", lambda *_a, **_k: ("nova",))
+    solta = threading.Event()
+    fios: list[str] = []
+
+    def reler(*_a: object, **_k: object) -> list[jogos_locais.JogoLocal]:
+        fios.append(threading.current_thread().name)
+        solta.wait(3.0)
+        return [jogos_locais.JogoLocal(
+            appid="", nome="Jogo de Lançador", fonte="lancador", chave=JOGO_DE_LANCADOR)]
+
+    monkeypatch.setattr(jogos_locais, "jogos_com_janela", reler)
+    perfil = Profile(
+        name="jogo_de_lancador",
+        match=MatchCriteria(window_class=[JOGO_DE_LANCADOR]),
+        priority=80,
+        suppress_desktop_emulation=True,
+    )
+
+    async def no_laco() -> tuple[list[str], str]:
+        do_laco = threading.current_thread().name
+        seguiu: list[str] = []
+        _foco(daemon, JOGO_DE_LANCADOR)
+        daemon.apply_profile_suppression(True, profile=perfil, origin="launch")
+        seguiu.append(_fora_do_jogo_ate_soltar(daemon, relogio))
+        assert jogos_locais._NOMES_DAS_JANELAS[0] == ("velha",)
+        solta.set()
+        for _ in range(300):
+            if jogos_locais._NOMES_DAS_JANELAS[0] == ("nova",):
+                break
+            await asyncio.sleep(0.01)
+        seguiu.append(_passa_e_segue(daemon, relogio, LEITURA_DO_FOCO_DA_SUPRESSAO_SEC))
+        seguiu.append(_passa_e_segue(daemon, relogio, LEITURA_DO_FOCO_DA_SUPRESSAO_SEC))
+        return seguiu, do_laco
+
+    seguiu, do_laco = asyncio.run(no_laco())
+    assert seguiu == [SEGUIU_SOLTOU, SEGUIU_CALOU, SEGUIU_IGUAL]
+    assert daemon._emulation_suppressed is True
+    assert fios and do_laco not in fios, f"o caderno foi relido no fio do laço: {fios}"

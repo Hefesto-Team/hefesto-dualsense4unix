@@ -2644,10 +2644,10 @@ class Daemon:
         try:
             from hefesto_dualsense4unix.integrations.jogos_locais import (
                 jogo_da_janela,
-                jogos_de_janela,
+                jogos_de_janela_prontos,
             )
 
-            return jogo_da_janela(wm_class, jogos_de_janela()) is not None
+            return jogo_da_janela(wm_class, jogos_de_janela_prontos()) is not None
         except Exception as exc:  # pragma: no cover
             logger.debug("catalogo_de_janelas_indisponivel", err=str(exc))
             return False
