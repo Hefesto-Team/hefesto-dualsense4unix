@@ -230,3 +230,12 @@ def test_a_porta_ilegivel_ou_dentro_da_faixa_deixa_o_esquema_falar(tmp_path: Pat
         with pytest.raises(ManifestoRecusadoError) as recusa:
             ler_manifesto(tmp_path)
         assert "pede a porta" not in recusa.value.frase
+
+
+@pytest.mark.parametrize("faixa", [">=" + "9" * 5000, ">=" + chr(0x0663), "==" + chr(0xFF11)])
+def test_a_faixa_torta_da_porta_nao_derruba_a_leitura(faixa: str) -> None:
+    """A faixa com dígitos demais ou de outro alfabeto não passa na régua e não levanta erro cru."""
+    from hefesto_dualsense4unix.mods import manifesto
+
+    assert manifesto._CLAUSULA_DA_FAIXA.match(faixa) is None
+    manifesto._recusar_a_porta_nova({"api": faixa})
