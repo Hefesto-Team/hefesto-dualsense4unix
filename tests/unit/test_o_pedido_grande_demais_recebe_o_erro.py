@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import structlog
 
 from hefesto_dualsense4unix.daemon.ipc_server import (
     CODE_INVALID_REQUEST,
@@ -58,15 +59,32 @@ async def _enviar(caminho: Path, linha: bytes) -> bytes:
     [MAX_PAYLOAD_BYTES + 1, 70_000, 200_000, 2_000_000],
 )
 async def test_pedido_acima_do_teto_recebe_o_erro(
-    servidor: tuple[IpcServer, Path], caplog: pytest.LogCaptureFixture, tamanho: int
+    servidor: tuple[IpcServer, Path], tamanho: int
 ) -> None:
+    """O erro chega a quem pediu, e o diário do serviço (o structlog) fica sem defeito."""
     _srv, caminho = servidor
-    resposta = await _enviar(caminho, _linha(tamanho))
+    with structlog.testing.capture_logs() as registros:
+        leitor, escritor = await asyncio.open_unix_connection(str(caminho))
+        try:
+            escritor.write(_linha(tamanho))
+            await escritor.drain()
+            resposta = await asyncio.wait_for(leitor.readline(), timeout=5)
+            if tamanho > MAX_PAYLOAD_BYTES + 1024:
+                assert await asyncio.wait_for(leitor.read(), timeout=5) == b""
+            else:
+                escritor.write(b'{"jsonrpc": "2.0", "id": 8, "method": "daemon.status"}\n')
+                await escritor.drain()
+                assert "result" in json.loads(await asyncio.wait_for(leitor.readline(), timeout=5))
+        finally:
+            escritor.close()
+        await asyncio.sleep(0.05)
     assert resposta, "a conexão fechou sem resposta"
     corpo = json.loads(resposta)
     assert corpo["error"]["code"] == CODE_INVALID_REQUEST
     assert str(MAX_PAYLOAD_BYTES) in corpo["error"]["message"]
-    assert "ipc_client_error" not in caplog.text
+    eventos = [r["event"] for r in registros]
+    assert "ipc_payload_excede_limite" in eventos, f"o diário não viu o pedido: {eventos}"
+    assert "ipc_client_error" not in eventos, f"o pedido grande virou defeito no diário: {eventos}"
 
 
 @pytest.mark.asyncio
