@@ -719,8 +719,8 @@ def test_dongle_trocado_na_mesma_porta_e_outra_frase() -> None:
 @pytest.mark.parametrize(
     ("bruto", "valor"),
     [
-        ('{"type":"s","data":"Nintendo MeowSystem"}', "Nintendo MeowSystem"),
-        ('s "Nintendo MeowSystem"', "Nintendo MeowSystem"),
+        ('{"type":"s","data":"Nintendo Estacao-Teste"}', "Nintendo Estacao-Teste"),
+        ('s "Nintendo Estacao-Teste"', "Nintendo Estacao-Teste"),
         ('{"type":"b","data":true}', True),
         ("b false", False),
         ("u 9480", 9480),

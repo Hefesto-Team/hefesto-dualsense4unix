@@ -170,9 +170,9 @@ def test_o_nome_de_fabrica_do_bluez_com_numero_volta_ao_padrao(tmp_path: Path) -
     r = _mesa(
         tmp_path,
         {
-            "hci0": ("Nintendo MeowSystem #1", "MeowSystem"),
-            "hci1": ("Nintendo MeowSystem", "MeowSystem #2"),
-            "hci2": ("Nintendo Sala", "MeowSystem #3"),
+            "hci0": ("Nintendo Estacao-Teste #1", "Estacao-Teste"),
+            "hci1": ("Nintendo Estacao-Teste", "Estacao-Teste #2"),
+            "hci2": ("Nintendo Sala", "Estacao-Teste #3"),
         },
         [],
     )
@@ -208,8 +208,8 @@ def test_o_lugar_com_acento_volta_ao_padrao_e_nada_sai_escapado(tmp_path: Path) 
 
 def test_sem_maquina_json_o_prefixo_ainda_sai(tmp_path: Path) -> None:
     """A casa sem nenhum lugar declarado: o comportamento de antes, intacto."""
-    r = _mesa(tmp_path, {"hci0": ("Nintendo meowsystem", "outra")}, [])
-    assert _escritas(r.stdout).get("hci0") == "meowsystem", r.stdout
+    r = _mesa(tmp_path, {"hci0": ("Nintendo estacao-teste", "outra")}, [])
+    assert _escritas(r.stdout).get("hci0") == "estacao-teste", r.stdout
 
 
 BLOCO_DA_SESSAO = _recorte(

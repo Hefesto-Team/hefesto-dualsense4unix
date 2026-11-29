@@ -81,9 +81,9 @@ PHYS_DO_CABO = "usb-0000:0c:00.3-1/input3"
 TETO_MEDIDO_NO_BLUEZ = 247
 
 ALIAS_INICIAL = {
-    UM: "Nintendo MeowSystem",
-    DOIS: "MeowSystem #2",
-    TRES: "MeowSystem #3",
+    UM: "Nintendo Estacao-Teste",
+    DOIS: "Estacao-Teste #2",
+    TRES: "Estacao-Teste #3",
 }
 
 
@@ -155,7 +155,7 @@ class BusDublado:
             if propriedade == "Alias":
                 return _json(self.aliases[endereco])
             if propriedade == "Name":
-                return _json("MeowSystem")
+                return _json("Estacao-Teste")
             if propriedade == "Powered":
                 return json.dumps({"type": "b", "data": True})
             raise AssertionError(f"propriedade não prevista: {propriedade}")
@@ -246,7 +246,7 @@ def test_o_nome_do_usuario_nao_e_comido_no_segundo_salvamento() -> None:
 @pytest.mark.parametrize("hospeda", [True, False])
 @pytest.mark.parametrize(
     "alias",
-    ["Sala", "Nintendo Sala", "Nintendo do sofá", "MeowSystem #2", "Nintendo"],
+    ["Sala", "Nintendo Sala", "Nintendo do sofá", "Estacao-Teste #2", "Nintendo"],
 )
 def test_ida_e_volta_estabiliza_na_primeira_passagem(
     alias: str, hospeda: bool
@@ -263,7 +263,7 @@ def test_ida_e_volta_estabiliza_na_primeira_passagem(
 
 @pytest.mark.parametrize("hospeda", [True, False])
 @pytest.mark.parametrize(
-    "alias", ["Nintendo Sala", "Nintendo do sofá", "MeowSystem #2", "Nintendo"]
+    "alias", ["Nintendo Sala", "Nintendo do sofá", "Estacao-Teste #2", "Nintendo"]
 )
 def test_alias_ja_protegido_atravessa_a_ida_e_volta_intacto(
     alias: str, hospeda: bool
@@ -373,10 +373,10 @@ def test_a_leitura_traz_endereco_alias_e_quem_hospeda_nintendo() -> None:
 
 
 def test_o_nome_com_espaco_chega_inteiro() -> None:
-    """`s "Nintendo MeowSystem"` não pode virar `MeowSystem`."""
+    """`s "Nintendo Estacao-Teste"` não pode virar `Estacao-Teste`."""
     bus = BusDublado()
     por_endereco = {d.endereco: d for d in ler_os_dongles(**_mesa(bus))}
-    assert por_endereco[UM.upper()].alias == "Nintendo MeowSystem"
+    assert por_endereco[UM.upper()].alias == "Nintendo Estacao-Teste"
 
 
 def test_a_ordem_da_tabela_nao_muda_quando_o_hci_inverte() -> None:
@@ -402,7 +402,7 @@ def test_o_busctl_sem_json_ainda_entrega_o_nome_com_espaco() -> None:
             return f's "{dado}"\n'
 
     por_endereco = {d.endereco: d for d in ler_os_dongles(**_mesa(BusDeTexto()))}
-    assert por_endereco[UM.upper()].alias == "Nintendo MeowSystem"
+    assert por_endereco[UM.upper()].alias == "Nintendo Estacao-Teste"
     assert por_endereco[UM.upper()].ligado is True
 
 
@@ -456,9 +456,9 @@ def test_a_mesa_deste_ensaio_costura_o_adaptador_do_pro_e_so_ele() -> None:
     bus = BusDublado()
     feitos = costurar_a_mesa(**_mesa(bus))
     assert [(r.endereco, r.alias) for r in feitos] == [
-        (DOIS.upper(), "Nintendo MeowSystem #2")
+        (DOIS.upper(), "Nintendo Estacao-Teste #2")
     ]
-    assert bus.escritas == [(DOIS, "Nintendo MeowSystem #2")]
+    assert bus.escritas == [(DOIS, "Nintendo Estacao-Teste #2")]
 
 
 def test_o_passe_de_reparo_e_idempotente() -> None:
@@ -471,7 +471,7 @@ def test_o_passe_nunca_tira_prefixo_de_quem_nao_hospeda_nintendo() -> None:
     """O produto acrescenta, nunca subtrai."""
     bus = BusDublado()
     costurar_a_mesa(**_mesa(bus))
-    assert bus.aliases[UM] == "Nintendo MeowSystem"
+    assert bus.aliases[UM] == "Nintendo Estacao-Teste"
 
 
 def test_mesa_sem_nintendo_nenhum_nao_escreve_em_ninguem() -> None:
@@ -488,7 +488,7 @@ def test_o_dongle_sabe_dizer_se_esta_protegido() -> None:
     por_endereco = {d.endereco: d for d in ler_os_dongles(**_mesa(bus))}
     assert por_endereco[DOIS.upper()].protegido is False
     assert por_endereco[TRES.upper()].protegido is True
-    assert por_endereco[DOIS.upper()].nome == "MeowSystem #2"
+    assert por_endereco[DOIS.upper()].nome == "Estacao-Teste #2"
 
 
 def test_dongle_sem_objeto_nao_tenta_escrever() -> None:

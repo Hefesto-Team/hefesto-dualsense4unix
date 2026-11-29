@@ -12,27 +12,27 @@ SCRIPT_PATH = REPO_ROOT / "scripts" / "storm_watch.sh"
 UNIT_PATH = REPO_ROOT / "assets" / "hefesto-dualsense4unix-storm-watch.service"
 
 LINHA_JOYCON = (
-    "2026-07-18T20:23:22-0300 meowsystem kernel: nintendo 0005:057E:2009.000C: "
+    "2026-07-18T20:23:22-0300 estacao-teste kernel: nintendo 0005:057E:2009.000C: "
     "joycon_enforce_subcmd_rate: exceeded max attempts"
 )
 LINHA_USB71 = (
-    "2026-07-18T10:00:00-0300 meowsystem kernel: usb 3-4: "
+    "2026-07-18T10:00:00-0300 estacao-teste kernel: usb 3-4: "
     "device descriptor read/64, error -71"
 )
 LINHA_USB71_HID = (
-    "2026-07-18T10:00:01-0300 meowsystem kernel: usbhid 3-4:1.3: "
+    "2026-07-18T10:00:01-0300 estacao-teste kernel: usbhid 3-4:1.3: "
     "can't add hid device: -71"
 )
 LINHA_XHCI = (
-    "2026-07-18T11:00:00-0300 meowsystem kernel: xhci_hcd 0000:02:00.0: "
+    "2026-07-18T11:00:00-0300 estacao-teste kernel: xhci_hcd 0000:02:00.0: "
     "HC died; cleaning up"
 )
 LINHA_BT_HCI = (
-    "2026-07-18T12:00:00-0300 meowsystem kernel: Bluetooth: hci0: "
+    "2026-07-18T12:00:00-0300 estacao-teste kernel: Bluetooth: hci0: "
     "command tx timeout"
 )
 LINHA_NEUTRA = (
-    "2026-07-18T13:00:00-0300 meowsystem kernel: usb 3-4: new high-speed USB device"
+    "2026-07-18T13:00:00-0300 estacao-teste kernel: usb 3-4: new high-speed USB device"
 )
 
 
@@ -93,7 +93,7 @@ class TestClassify:
 
     def test_formato_ts_tag_mensagem_sem_hostname(self, tmp_path: Path) -> None:
         saida = _run(["--classify"], stdin=LINHA_JOYCON + "\n", tmp_path=tmp_path)
-        assert "meowsystem" not in saida
+        assert "estacao-teste" not in saida
         assert "kernel:" not in saida
 
 

@@ -78,7 +78,7 @@ def _sysfs_bt_hci0(tmp_path: Path) -> Path:
 def _busctl_fake(
     dirbin: Path,
     *,
-    alias: str = "meowsystem",
+    alias: str = "estacao-teste",
     connected: str = "false",
     uuids: str = 'as 1 "00001124-0000-1000-8000-00805f9b34fb"',
 ) -> Path:
@@ -181,7 +181,7 @@ class TestLinkPolicyDoModoAtivoNintendo:
     ) -> None:
         """Alias certo + SNIFF ilegível não é "modo ativo OK" — é meia medida."""
         fakes = tmp_path / "fakes"
-        _busctl_fake(fakes, alias="Nintendo meowsystem", connected="true")
+        _busctl_fake(fakes, alias="Nintendo estacao-teste", connected="true")
         self._systemctl_fake(fakes)
         sysfs_bt = _sysfs_bt_hci0(tmp_path)
         saida = _rodar_check(
@@ -199,7 +199,7 @@ class TestLinkPolicyDoModoAtivoNintendo:
     def test_com_as_velhas_o_veredito_medido_continua(self, tmp_path: Path) -> None:
         """Regressão: em quem TEM as depreciadas, o [ OK ] de 23/07 fica igual."""
         fakes = tmp_path / "fakes"
-        _busctl_fake(fakes, alias="Nintendo meowsystem", connected="true")
+        _busctl_fake(fakes, alias="Nintendo estacao-teste", connected="true")
         self._systemctl_fake(fakes)
         _fake(
             fakes,
@@ -216,7 +216,7 @@ class TestLinkPolicyDoModoAtivoNintendo:
             "/bin",
             HEFESTO_BT_SYSFS_ROOT=str(sysfs_bt),
         )
-        assert "[ OK ] modo ativo p/ Nintendo (nome 'Nintendo meowsystem'" in saida, saida
+        assert "[ OK ] modo ativo p/ Nintendo (nome 'Nintendo estacao-teste'" in saida, saida
 
 
 class TestQuemEstaConectado:
@@ -426,7 +426,7 @@ class TestModoAtivoNaoDesisteInteiro:
     ) -> None:
         """A medida (1) sai pelo D-Bus e nunca precisou do `hciconfig`."""
         saida = self._rodar(tmp_path, sandbox_sem_velhas)
-        assert "alias do adaptador hci0 -> 'Nintendo meowsystem'" in saida, saida
+        assert "alias do adaptador hci0 -> 'Nintendo estacao-teste'" in saida, saida
         assert "NÃO apliquei o SNIFF default" in saida, (
             "e o que NÃO foi aplicado tem de aparecer no diário, não sumir"
         )

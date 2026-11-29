@@ -1093,7 +1093,7 @@ GRAU: MEDIDO AQUI.
 ### 6.6 O estado do adaptador — e por que ele muda o denominador
 
 MEDIDO AQUI às 19h41 (`hciconfig -a`): OUI `d8:44:89`, alias
-`Nintendo MeowSystem` (o prefixo do `scripts/bt_active_mode.sh` aplicado), Class
+`Nintendo Estacao-Teste` (o prefixo do `scripts/bt_active_mode.sh` aplicado), Class
 `0x6c0104`, HCI 5.1 Realtek, link policy default `RSWITCH HOLD SNIFF PARK`,
 flags **`UP RUNNING PSCAN ISCAN`**.
 
