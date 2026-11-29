@@ -169,12 +169,57 @@ do Hefesto mostra a versão nova e como instalá-la.
 
 ## Pacotes
 
-Os formatos abaixo existem, mas o caminho testado é o do código-fonte.
+Cada versão publicada traz os pacotes prontos na página de releases:
+<https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases>. O caminho testado com
+controles segue sendo o `./install.sh`; o pacote é o atalho de quem não quer clonar o código.
+
+| Arquivo | Para quem | Como atualizar |
+|---|---|---|
+| `*.deb` | Ubuntu, Pop!\_OS e derivadas: há um por versão do Python da distribuição, `py310` para o 22.04 e `py312` para o 24.04, e o `apt` recusa o que não casa | baixe o novo e abra no instalador do sistema (`sudo apt install ./arquivo.deb`) |
+| `*.flatpak` | quem usa Flatpak; o bundle traz o que o Hefesto precisa dentro | baixe o novo e rode o mesmo `flatpak install --user arquivo.flatpak`; o `flatpak update` não busca o Hefesto, que não está no Flathub |
+| `*.AppImage` | qualquer distribuição x86\_64; só a linha de comando, sem a janela | baixe o novo, dê permissão de execução e abra |
+| `*.whl` | quem quer o pacote Python num ambiente próprio | `pip install -U ./arquivo.whl` |
+| `*.tar.gz` | o código-fonte da versão, para quem empacota | baixe o novo |
+| `xgameruntime.dll` e `gameinput.dll` | ninguém: são as peças dos jogos do Xbox para PC (GDK) no Wine e no Proton, que o instalador e o atualizador buscam sozinhos | nada a fazer |
+| `sonda-gdk.exe` e `sonda-gameinput.exe` | ninguém: programas de prova das duas peças, que conferem a versão | nada a fazer |
+| `LICENCA-DA-ORIGEM.txt` | o aviso de licença das duas peças | nada a fazer |
+
+O `SHA256SUMS` fica ao lado, com a soma de cada arquivo. Fora dos arquivos da release, o
+**Arch** tem o `PKGBUILD` no artefato `pacotes-<versão>` da execução da release (baixe-o e rode
+`makepkg -si`; para atualizar, baixe o da versão nova e rode de novo) e o **Nix**, o `flake.nix`
+da raiz (`nix flake update` para subir). O AUR ainda não tem o pacote.
+
+### Conferir o que você baixou
+
+Baixe o `SHA256SUMS` junto com o arquivo e rode, na mesma pasta:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+```
+
+Cada arquivo também traz um atestado de procedência, que diz de qual commit e de qual fluxo ele saiu:
+
+```bash
+gh attestation verify NOME-DO-ARQUIVO --repo Hefesto-Team/hefesto-dualsense4unix
+```
+
+### O que o pacote não faz
+
+- Nenhum pacote faz os ajustes de sistema do `./install.sh`: a correção do BlueZ e do PipeWire, o
+  Steam Input, os parâmetros de boot, as regras de administrador sem senha e o grupo `hefesto`.
+- O `.deb` põe o programa, as regras udev e o serviço que entrega o controle físico, e compila os
+  módulos de kernel quando o `dkms` e os cabeçalhos do kernel em uso estão no sistema; sem eles,
+  o controle segue com os drivers de fábrica.
+- O Flatpak não grava no sistema: as regras udev e os módulos de kernel vêm do ajudante que
+  [flatpak.md](flatpak.md) descreve.
+- O AppImage não grava nada no sistema e não abre a janela.
+
+### Construir o pacote
 
 - **`.deb`**: `scripts/build_deb.sh`. O pacote leva o ambiente Python dele, com o
   `pydantic` 2 dentro: não há o que instalar antes.
 - **Flatpak**: `scripts/build_flatpak.sh`; ver [flatpak.md](flatpak.md), que traz o comando do sistema que libera o controle e o que o desfaz (`--remover`).
-- **AppImage**: `scripts/build_appimage_gui.sh`.
+- **AppImage**: `scripts/build_appimage.sh`, o da release, só com a linha de comando; `scripts/build_appimage_gui.sh`, com a janela.
 - **Arch**: `packaging/arch/PKGBUILD`. **Fedora**: `packaging/fedora/hefesto-dualsense4unix.spec`.
   **Nix**: `packaging/nix/package.nix`, pelo `flake.nix` da raiz.
 
