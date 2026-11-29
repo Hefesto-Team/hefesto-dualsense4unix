@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 53052 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53867,
+      "piso": 53884,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -38,7 +38,7 @@
         "cli/cmd_doctor.py": 112,
         "cli/cmd_lightbar_reset.py": 64,
         "cli/cmd_mic.py": 61,
-        "cli/cmd_mod.py": 48,
+        "cli/cmd_mod.py": 49,
         "cli/cmd_profile.py": 59,
         "cli/cmd_speaker.py": 63,
         "core/acoes_de_botao.py": 181,
@@ -224,7 +224,7 @@
         "interface/pacotes/rodape.py": 162,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
-        "mods/instalador.py": 295,
+        "mods/instalador.py": 311,
         "mods/kit/hefesto_mod.py": 49,
         "mods/manifesto.py": 138,
         "mods/opcoes.py": 79,
@@ -251,7 +251,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto jambo-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto embu-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -798,6 +798,12 @@
           "de": 53861,
           "para": 53867,
           "razao": "o contrato das funções novas do conjunto jambo-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53867,
+          "para": 53884,
+          "razao": "o contrato das funções novas do conjunto embu-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
