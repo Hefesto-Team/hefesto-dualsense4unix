@@ -263,7 +263,7 @@ def test_o_reiniciar_do_tray_repoe_tambem(
 
     import hefesto_dualsense4unix.app.actions.daemon_actions as da
 
-    monkeypatch.setattr(da, "DaemonActionsMixin", _Janela)
+    monkeypatch.setattr(da, "invoke_systemctl", _Janela()._invoke_systemctl)
     repos: list[str] = []
     monkeypatch.setattr(rl, "repor", lambda: repos.append("repôs") or rl.Recibo())
 
@@ -282,7 +282,7 @@ def test_parar_o_servico_nao_mexe_no_lancador(
 
     import hefesto_dualsense4unix.app.actions.daemon_actions as da
 
-    monkeypatch.setattr(da, "DaemonActionsMixin", _Janela)
+    monkeypatch.setattr(da, "invoke_systemctl", _Janela()._invoke_systemctl)
     monkeypatch.setattr(rl, "repor", lambda: pytest.fail(
         "o «Parar o serviço» mexeu no lançador"))
 

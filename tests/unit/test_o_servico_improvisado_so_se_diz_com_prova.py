@@ -18,8 +18,9 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+from hefesto_dualsense4unix.app.actions import daemon_actions
 from hefesto_dualsense4unix.utils import single_instance
+from tests.unit import servico_de_mentira
 
 OCIOSO = "import time\ntime.sleep(30)\n"
 COM_O_LOCK = (
@@ -31,7 +32,7 @@ COM_O_LOCK = (
 ESPERA_S = 20.0
 
 
-class _Janela(DaemonActionsMixin):
+class _Janela:
     """A janela antiga de mentira: só a unit é falada, o dono da vez é o de verdade."""
 
     def __init__(self, unit: str = "inactive") -> None:
@@ -117,11 +118,12 @@ def test_o_numero_velho_sem_flock_nao_tem_dono_e_o_servico_esta_parado(
 
     _numero_velho(ocioso)
     janela = _Janela()
+    servico_de_mentira.instalar(janela, monkeypatch, so_o_que_declara=True)
     assert single_instance.quem_segura_a_vez("daemon") is None
-    assert janela._read_daemon_pid() is None and janela._daemon_pid_alive() is False
-    assert janela._daemon_status() == "offline"
+    assert daemon_actions.read_daemon_pid() is None
+    assert daemon_actions.daemon_pid_alive() is False
+    assert daemon_actions.daemon_status() == "offline"
 
-    monkeypatch.setattr(a09, "_matriz", lambda: janela)
     monkeypatch.setattr(service_install.ServiceInstaller, "detect_installed_unit",
                         lambda self: "hefesto-dualsense4unix")
     assert a09.ativar_o_servico() is True
@@ -141,10 +143,10 @@ def test_quem_segura_o_flock_e_o_dono_e_o_ativar_nao_duplica(
     from hefesto_dualsense4unix.daemon import service_install
 
     janela = _Janela()
+    servico_de_mentira.instalar(janela, monkeypatch, so_o_que_declara=True)
     assert single_instance.quem_segura_a_vez("daemon") == dono.pid
-    assert janela._daemon_status() == "online_avulso"
+    assert daemon_actions.daemon_status() == "online_avulso"
 
-    monkeypatch.setattr(a09, "_matriz", lambda: janela)
     monkeypatch.setattr(service_install.ServiceInstaller, "detect_installed_unit",
                         lambda self: "hefesto-dualsense4unix")
     assert a09.ativar_o_servico() is False
@@ -152,7 +154,7 @@ def test_quem_segura_o_flock_e_o_dono_e_o_ativar_nao_duplica(
 
     _enterrar(dono)
     assert single_instance.quem_segura_a_vez("daemon") is None
-    assert janela._daemon_status() == "offline"
+    assert daemon_actions.daemon_status() == "offline"
     assert single_instance._pid_file("daemon").exists()
 
 
@@ -201,10 +203,10 @@ def test_a_unit_mudando_nunca_e_improvisado_e_nao_oferece_corrigir(
     from hefesto_dualsense4unix.interface.pacotes import Contexto, normalizar
 
     janela = _Janela(unit)
-    monkeypatch.setattr(a09, "_matriz", lambda: janela)
+    servico_de_mentira.instalar(janela, monkeypatch, so_o_que_declara=True)
     monkeypatch.setattr(a09, "_ha_como_subir_a_unit", lambda: True)
     ctx = Contexto(state={}, mesa=[], conectados=[], estados={})
-    assert janela._daemon_status() == "mudando"
+    assert daemon_actions.daemon_status() == "mudando"
     assert a09._de_pe(ctx) is True
 
     saida = normalizar(dict(a09.pacote(ctx)))["mesa"]

@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
-from typing import TYPE_CHECKING, Any, Literal, cast, get_args, get_type_hints
+from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args, get_type_hints
 
 from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
 from hefesto_dualsense4unix.core.trigger_effects import build_from_name
@@ -127,6 +127,25 @@ def origem_do_pedido(params: dict[str, Any] | None) -> Literal["manual", "profil
     if bruto not in ("manual", "profile"):
         raise ValueError("'origin' precisa ser 'manual' ou 'profile'")
     return cast('Literal["manual", "profile"]', bruto)
+
+
+_Handler = TypeVar("_Handler", bound=Callable[..., Any])
+
+
+def diz_se_guardou(handler: _Handler) -> _Handler:
+    """O pedido que grava escolha da sessão responde ``guardado``: falso se uma gravação falhou."""
+
+    @functools.wraps(handler)
+    async def com_o_guardado(self: Any, params: dict[str, Any]) -> Any:
+        from hefesto_dualsense4unix.utils.session import contando_as_falhas_de_gravacao
+
+        with contando_as_falhas_de_gravacao() as falhas:
+            resposta = await handler(self, params)
+        if isinstance(resposta, dict) and "guardado" not in resposta:
+            resposta["guardado"] = not falhas
+        return resposta
+
+    return cast(_Handler, com_o_guardado)
 
 
 logger = get_logger(__name__)
@@ -815,6 +834,7 @@ class IpcHandlersMixin:
     _sensor_hub: Any = None
 
 
+    @diz_se_guardou
     async def _handle_profile_switch(self, params: dict[str, Any]) -> dict[str, Any]:
         """Aplica perfil escolhido pelo usuário (entrada manual via IPC)."""
         name = params.get("name")
@@ -2002,11 +2022,13 @@ class IpcHandlersMixin:
             ),
         }
 
+    @diz_se_guardou
     async def _handle_daemon_pause(self, params: dict[str, Any]) -> dict[str, Any]:
         """Pausa o despacho de input sem matar o daemon (FEAT-DAEMON-PAUSE-RESUME-01)."""
         self.daemon.pause()
         return {"status": "ok", "paused": True}
 
+    @diz_se_guardou
     async def _handle_daemon_resume(self, params: dict[str, Any]) -> dict[str, Any]:
         """Retoma o despacho de input (FEAT-DAEMON-PAUSE-RESUME-01)."""
         self.daemon.resume()
@@ -2076,6 +2098,7 @@ class IpcHandlersMixin:
                 materialize_launch_env(self.daemon)
         return {"active_profile": self.store.active_profile, "secoes": dict(relatorio)}
 
+    @diz_se_guardou
     async def _handle_native_mode_set(self, params: dict[str, Any]) -> dict[str, Any]:
         """Liga/desliga o Modo Nativo — "release total" do controle (FEAT-NATIVE-MODE-01)."""
         if self.daemon is None:
@@ -4812,6 +4835,7 @@ class IpcHandlersMixin:
             "aparelho": aparelho,
         }
 
+    @diz_se_guardou
     async def _handle_mouse_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -4888,6 +4912,7 @@ class IpcHandlersMixin:
         enabled = bool(restore())
         return {"status": "ok", "enabled": enabled}
 
+    @diz_se_guardou
     async def _handle_desktop_arranjo_apply(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -4918,6 +4943,7 @@ class IpcHandlersMixin:
         arranjo = aplicar(origin=origem, **modo, **_o_arranjo_pedido(params))
         return {"status": "ok", "arranjo": dict(arranjo or {})}
 
+    @diz_se_guardou
     async def _handle_desktop_status_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -4966,6 +4992,7 @@ class IpcHandlersMixin:
             "gravado": bool(desfecho.get("gravado")),
         }
 
+    @diz_se_guardou
     async def _handle_navegacao_interna_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -5068,6 +5095,7 @@ class IpcHandlersMixin:
             bloco = {**bloco, "big_picture": bp.bloco(self.daemon)}
         return bloco
 
+    @diz_se_guardou
     async def _handle_navegacao_big_picture_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -5096,6 +5124,7 @@ class IpcHandlersMixin:
         bloco = definir(ligado, na_steam=na_steam, origin=origem_do_pedido(params))
         return {"status": "ok", "big_picture": dict(bloco)}
 
+    @diz_se_guardou
     async def _handle_keyboard_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -5152,6 +5181,7 @@ class IpcHandlersMixin:
             resposta["motivo"] = "aparelho_nao_vestiu"
         return resposta
 
+    @diz_se_guardou
     async def _handle_gamepad_emulation_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
@@ -5250,6 +5280,7 @@ class IpcHandlersMixin:
             return None
         return normalizar_caminho(getattr(mode, "caminho", None))
 
+    @diz_se_guardou
     async def _handle_coop_set(self, params: dict[str, Any]) -> dict[str, Any]:
         """Liga o co-op local; RECUSA desligar (FEAT-DSX-COOP-LOCAL-01)."""
         enabled = params.get("enabled")

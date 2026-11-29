@@ -28,6 +28,7 @@ import pytest
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja, profiles_actions
 from hefesto_dualsense4unix.interface import abrir
 from hefesto_dualsense4unix.interface.pacotes import Contexto, a09_sistema, a10_perfis, fios, topo
+from tests.unit import servico_de_mentira
 
 PARADO: dict[str, Any] = {}
 DE_PE: dict[str, Any] = {"active_profile": "meu_perfil", "paused": False, "controllers": []}
@@ -179,9 +180,8 @@ def test_com_o_servico_parado_nada_esta_em_uso_na_tela() -> None:
 
 
 class JanelaDeMentira:
-    """O dublê de `DaemonActionsMixin`: guarda o que TERIA ido ao systemd."""
+    """O dublê do serviço do systemd: guarda o que TERIA ido a ele."""
 
-    _user_stopped_daemon: bool | None = None
 
     def __init__(self) -> None:
         self.comandos: list[list[str]] = []
@@ -222,7 +222,7 @@ def test_o_parar_da_aba_sistema_segura_o_servico_parado(
 ) -> None:
     """O Parar em dois cliques deixa a marca, e a janela reaberta não liga o serviço."""
     janela = JanelaDeMentira()
-    monkeypatch.setattr(a09_sistema, "_JANELA_ANTIGA", [janela])
+    servico_de_mentira.instalar(janela, monkeypatch)
     monkeypatch.setattr(a09_sistema, "_autostart", lambda: "enabled")
     monkeypatch.setattr(a09_sistema, "_PAINEL", [None])
     monkeypatch.setattr(a09_sistema, "_LENTO", {})

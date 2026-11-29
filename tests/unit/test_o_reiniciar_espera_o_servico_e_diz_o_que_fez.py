@@ -17,6 +17,7 @@ import pytest
 from hefesto_dualsense4unix.app.actions import daemon_actions as da
 from hefesto_dualsense4unix.integrations.reposicao_dos_lancadores import Recibo
 from hefesto_dualsense4unix.utils import sd_notify, single_instance
+from tests.unit import servico_de_mentira
 
 RAIZ = Path(__file__).resolve().parents[2]
 UNIT = "hefesto-dualsense4unix.service"
@@ -47,12 +48,11 @@ def test_o_prazo_estourado_nao_se_confunde_com_o_comando_ausente(
     def falta(argv: list[str], **_: Any) -> Any:
         raise FileNotFoundError(argv[0])
 
-    janela = da.DaemonActionsMixin()
     monkeypatch.setattr(subprocess, "run", estoura)
-    resultado = janela._invoke_systemctl(["restart", UNIT], capture=True)
+    resultado = da.invoke_systemctl(["restart", UNIT], capture=True)
     assert resultado is not None and resultado.returncode == da.PRAZO_ESTOURADO_RC
     monkeypatch.setattr(subprocess, "run", falta)
-    assert janela._invoke_systemctl(["restart", UNIT], capture=True) is None
+    assert da.invoke_systemctl(["restart", UNIT], capture=True) is None
 
 
 @pytest.fixture
@@ -82,7 +82,7 @@ class _Janela:
 
 def _montar(a09: Any, monkeypatch: pytest.MonkeyPatch, janela: _Janela) -> list[str]:
     reposicoes: list[str] = []
-    monkeypatch.setattr(a09, "_matriz", lambda: janela)
+    servico_de_mentira.instalar(janela, monkeypatch)
     monkeypatch.setattr(a09, "_repor_o_lancador", lambda: reposicoes.append("repos"))
     monkeypatch.setattr(a09, "na_fila", lambda _filas, trabalho, nome="": trabalho())
     return reposicoes

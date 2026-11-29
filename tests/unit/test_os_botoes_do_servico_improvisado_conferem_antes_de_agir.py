@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from tests.unit import servico_de_mentira
 
 PID = 424242
 SAIDA_DEPOIS_DE_S = 8.0
@@ -38,7 +39,6 @@ class _Janela:
     def __init__(self, ativo: str = "inactive") -> None:
         self.ativo = ativo
         self.comandos: list[list[str]] = []
-        self._user_stopped_daemon: bool | None = None
         self.vivo = True
 
     def _read_daemon_pid(self) -> int:
@@ -102,7 +102,7 @@ def _montar(a09: Any, monkeypatch: pytest.MonkeyPatch, sai_depois: float | None,
 
     relogio, janela = _Relogio(), _Janela(ativo)
     mundo = _Mundo(relogio, janela, sai_depois)
-    monkeypatch.setattr(a09, "_matriz", lambda: janela)
+    servico_de_mentira.instalar(janela, monkeypatch)
     monkeypatch.setattr(a09, "time", SimpleNamespace(monotonic=relogio.monotonic,
                                                      sleep=relogio.sleep))
     monkeypatch.setattr(os, "kill", mundo.kill)
@@ -194,7 +194,7 @@ def test_o_parar_do_improvisado_desliga_o_processo_e_so_depois_grava_a_marca(
     _parar(a09)
     assert mundo.sinais == [(PID, signal.SIGTERM)]
     assert mundo.janela.verbos() == []
-    assert mundo.marcas == [True] and mundo.janela._user_stopped_daemon is True
+    assert mundo.marcas == [True]
 
 
 def test_o_parar_do_improvisado_que_nao_sai_nao_grava_a_marca(
@@ -212,7 +212,7 @@ def test_o_parar_do_improvisado_que_nao_sai_nao_grava_a_marca(
     with pytest.raises(RuntimeError) as erro:
         _parar(a09)
     assert "não saiu quando pedi" in str(erro.value)
-    assert mundo.marcas == [] and mundo.janela._user_stopped_daemon is None
+    assert mundo.marcas == []
     assert mundo.janela.verbos() == []
 
 

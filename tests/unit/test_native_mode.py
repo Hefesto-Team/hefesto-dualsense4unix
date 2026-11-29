@@ -180,10 +180,10 @@ def test_ipc_native_mode_set_toggle(daemon: Daemon) -> None:
     import asyncio
 
     r1 = asyncio.run(server._handle_native_mode_set({}))
-    assert r1 == {"status": "ok", "native_mode": True}
+    assert r1 == {"status": "ok", "native_mode": True, "guardado": True}
     daemon._reapply_last_profile = lambda: None  # type: ignore[method-assign]
     r2 = asyncio.run(server._handle_native_mode_set({}))
-    assert r2 == {"status": "ok", "native_mode": False}
+    assert r2 == {"status": "ok", "native_mode": False, "guardado": True}
 
 
 class _FakeVpad:

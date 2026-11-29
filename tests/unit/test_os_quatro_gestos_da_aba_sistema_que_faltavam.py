@@ -169,7 +169,7 @@ def test_o_corrigir_modo_pede_ao_avulso_que_saia_e_sobe_a_unit(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """Os três tempos da janela antiga, na ordem de produto — e NADA é reescrito aqui."""
     monkeypatch.setattr(a09, "_status_do_daemon", lambda _s: "online_avulso")
-    monkeypatch.setattr(a09._matriz(), "_read_daemon_pid", lambda: 4242)
+    monkeypatch.setattr(_daemon, "read_daemon_pid", lambda: 4242)
     saiu: list[int] = []
     monkeypatch.setattr(a09, "_o_avulso_saiu", lambda pid: (saiu.append(pid), True)[1])
     monkeypatch.setattr(a09, "_ha_como_subir_a_unit", lambda: True)
@@ -178,9 +178,8 @@ def test_o_corrigir_modo_pede_ao_avulso_que_saia_e_sobe_a_unit(
 
     monkeypatch.setattr(service_install.ServiceInstaller, "detect_installed_unit",
                         lambda self: "hefesto-dualsense4unix.service")
-    janela = a09._matriz()
-    monkeypatch.setattr(janela, "_is_service_active", lambda: "inactive")
-    monkeypatch.setattr(janela, "_daemon_pid_alive", lambda: False)
+    monkeypatch.setattr(_daemon, "is_service_active", lambda: "inactive")
+    monkeypatch.setattr(_daemon, "daemon_pid_alive", lambda: False)
     comandos: list[list[str]] = []
 
     class _Saiu:
@@ -188,7 +187,7 @@ def test_o_corrigir_modo_pede_ao_avulso_que_saia_e_sobe_a_unit(
         stderr = ""
 
     monkeypatch.setattr(
-        janela, "_invoke_systemctl",
+        _daemon, "invoke_systemctl",
         lambda args, **k: (comandos.append(list(args)), _Saiu())[1])
 
     fora = a09.corrigir_modo(_ctx(), {"gesto": "corrigir-modo"}, PonteDeMentira())
@@ -204,7 +203,7 @@ def test_o_corrigir_modo_recusa_quando_o_avulso_nao_sai(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """A metade que o dublê frouxo esconderia: o caminho de erro é um caminho."""
     monkeypatch.setattr(a09, "_status_do_daemon", lambda _s: "online_avulso")
-    monkeypatch.setattr(a09._matriz(), "_read_daemon_pid", lambda: 4242)
+    monkeypatch.setattr(_daemon, "read_daemon_pid", lambda: 4242)
     monkeypatch.setattr(a09, "_o_avulso_saiu", lambda _pid: False)
     monkeypatch.setattr(a09, "_ha_como_subir_a_unit", lambda: True)
     monkeypatch.setattr(a09, "_o_systemd_responde", lambda: True)

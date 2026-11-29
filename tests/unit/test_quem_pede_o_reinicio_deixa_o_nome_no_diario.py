@@ -44,6 +44,7 @@ import pytest
 from structlog.testing import capture_logs
 
 from hefesto_dualsense4unix.utils import pedido_ao_servico as pedido
+from tests.unit import servico_de_mentira
 
 RAIZ = Path(__file__).resolve().parents[2]
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
@@ -105,11 +106,11 @@ def test_a_subida_so_vale_para_start_e_restart() -> None:
 
 def test_a_bandeja_anota_antes_de_pedir_ao_systemd(monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
-    from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+    from hefesto_dualsense4unix.app.actions import daemon_actions
 
     lido: list[Any] = []
-    monkeypatch.setattr(DaemonActionsMixin, "_invoke_systemctl",
-                        lambda _s, args, **_k: _o_que_o_systemd_leria(lido)()
+    monkeypatch.setattr(daemon_actions, "invoke_systemctl",
+                        lambda args, **_k: _o_que_o_systemd_leria(lido)()
                         if args[0] in pedido.VERBOS else subprocess.CompletedProcess([], 0))
     monkeypatch.setattr(ab, "repor_o_lancador", lambda: None)
     monkeypatch.setattr(ab, "garantir_a_bandeja", lambda: None)
@@ -125,14 +126,14 @@ def test_a_anotacao_que_falha_nao_impede_o_pedido(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from hefesto_dualsense4unix.app.actions import atos_da_bandeja as ab
-    from hefesto_dualsense4unix.app.actions.daemon_actions import DaemonActionsMixin
+    from hefesto_dualsense4unix.app.actions import daemon_actions
 
     ocupado = tmp_path / "ocupado"
     ocupado.write_text("arquivo no lugar da pasta", encoding="utf-8")
     monkeypatch.setattr(pedido, "runtime_dir", lambda *a, **k: ocupado / "dentro")
     pedidos: list[list[str]] = []
-    monkeypatch.setattr(DaemonActionsMixin, "_invoke_systemctl",
-                        lambda _s, args, **_k: pedidos.append(list(args))
+    monkeypatch.setattr(daemon_actions, "invoke_systemctl",
+                        lambda args, **_k: pedidos.append(list(args))
                         or subprocess.CompletedProcess([], 0))
     monkeypatch.setattr(ab, "repor_o_lancador", lambda: None)
     monkeypatch.setattr(ab, "garantir_a_bandeja", lambda: None)
@@ -154,15 +155,15 @@ def a09(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
                 lido.append(pedido.ler(30.0))
             return subprocess.CompletedProcess(args, 0, "", "")
 
-    mod._JANELA_ANTIGA[:] = [_Janela()]
+    servico_de_mentira.instalar(_Janela())
     mod._LENTO.clear()
     yield mod
-    mod._JANELA_ANTIGA.clear()
+    servico_de_mentira.desinstalar()
     mod._LENTO.clear()
 
 
 def test_a_aba_sistema_anota_antes_de_pedir_ao_systemd(a09: ModuleType) -> None:
-    lido = a09._matriz().lido_no_pedido
+    lido = servico_de_mentira.atual().lido_no_pedido
     for verbo, motivo in (("restart", "gesto-reiniciar"), ("stop", "gesto-desligar"),
                           ("start", "ativar-o-servico")):
         lido.clear()
@@ -201,7 +202,7 @@ def test_desligar_o_servico_avulso_anota_antes_do_sinal(
 def test_o_reinicio_que_passou_do_prazo_anota_o_start(
     a09: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lido = a09._matriz().lido_no_pedido
+    lido = servico_de_mentira.atual().lido_no_pedido
     monkeypatch.setattr(a09, "_repor_o_lancador", lambda: None)
     a09._repor_quando_o_servico_voltar()
     assert lido and lido[0] is not None
@@ -495,7 +496,7 @@ def test_a_subida_sem_pedido_do_produto_nao_inventa_quem(monkeypatch: pytest.Mon
 
 
 VERBOS_DA_UNIDADE = {"restart", "try-restart", "stop", "start"}
-TERMINAIS = {"_invoke_systemctl", "_systemctl_do_usuario"}
+TERMINAIS = {"_invoke_systemctl", "invoke_systemctl", "_systemctl_do_usuario"}
 TERMINAIS_POR_ARQUIVO = {"daemon/service_install.py": {"_systemctl"}}
 OUTRAS_UNIDADES = ("bluetooth", ".path", "hefesto-bt-agent")
 NOMES_DA_ANOTACAO = {"anotar", "_anotar_o_pedido"}

@@ -659,7 +659,7 @@ def _repouso_do_painel(state: dict[str, Any] | None,
     linhas do registro, que o `ver-detalhes` passou a entregar em 01/09).
 
     O TEXTO DO `systemctl status` É DA JANELA ANTIGA, chamado e não copiado:
-    `_matriz()._systemctl_status_text`. A unit vem de `_unidade()`, que a pede ao
+    `daemon_actions.systemctl_status_text`. A unit vem de `_unidade()`, que a pede ao
     dono da unit — nunca digitada, pela razão que `_autostart()` já pagou.
 
     E A IDENTIDADE DE FÁBRICA VEM POR ÚLTIMO, que é a decisão 10. As duas
@@ -677,7 +677,7 @@ def _repouso_do_painel(state: dict[str, Any] | None,
     O DIÁRIO SAIU DO REPOUSO — SISTEMA-BOTOES-01, 13/09/2026, a §3 da
     TELA-CALADA-04. As linhas do journal traziam o `uniq=` inteiro do controle,
     e o funil do piloto acusava `[texto banido] 'uniq'` a cada abertura da aba.
-    `_systemctl_status_text` pede `-n 0`; o diário é do «Ver detalhes».
+    `systemctl_status_text` pede `-n 0`; o diário é do «Ver detalhes».
 
     A `mesa` É A FITA DO TOPO, e entra por aqui só para atravessar até
     :func:`_linha_de_identidade` — nada nesta função a lê. Tem valor padrão
@@ -687,7 +687,7 @@ def _repouso_do_painel(state: dict[str, Any] | None,
     """
     partes: list[str] = []
     try:
-        status = _matriz()._systemctl_status_text(_unidade())
+        status = _daemon.systemctl_status_text(_unidade())
     except Exception as erro:
         status = f"Não consegui perguntar ao systemd: {erro}"
     partes.append(str(status).strip())
@@ -747,16 +747,6 @@ def _perfil_da_bateria() -> str | None:
         return None
 
 
-_JANELA_ANTIGA: list[Any] = []
-
-
-def _matriz() -> Any:
-    """A instância de `DaemonActionsMixin` desta sessão. Ver :data:`_JANELA_ANTIGA`."""
-    if not _JANELA_ANTIGA:
-        _JANELA_ANTIGA.append(_daemon.DaemonActionsMixin())
-    return _JANELA_ANTIGA[0]
-
-
 def _status_do_daemon(state: dict[str, Any] | None) -> str:
     """Um dos QUATRO estados da janela antiga — não os dois que esta aba tinha.
 
@@ -769,7 +759,7 @@ def _status_do_daemon(state: dict[str, Any] | None) -> str:
       estado. A GTK escreve "Ligado, em modo improvisado", em laranja;
     * enquanto a unit sobe, `iniciando` virava "Desligado".
 
-    O `state` CONTINUA VALENDO COMO PISO. `_daemon_status()` fala com o systemd e
+    O `state` CONTINUA VALENDO COMO PISO. `daemon_status()` fala com o systemd e
     com o arquivo de pid, não com o daemon: se ele levantar, ou responder
     `offline` enquanto o IPC acabou de devolver um `state_full`, quem tem razão é
     o `state` — o daemon respondeu, logo está de pé. Nesse desempate sai
@@ -777,7 +767,7 @@ def _status_do_daemon(state: dict[str, Any] | None) -> str:
     systemd", e não `online_systemd`, que afirmaria uma unit que ninguém viu.
     """
     try:
-        status = str(_matriz()._daemon_status())
+        status = str(_daemon.daemon_status())
     except Exception:
         status = "offline"
     if state and status == "offline":
@@ -1847,7 +1837,7 @@ def perfil_da_mesa(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     `ipc_bridge`. Não é uma segunda porta para o disco.
 
     E ELE PEGA NA HORA, sem reiniciar nada: o `_handle_machine_declare`
-    (`daemon/ipc_handlers.py:5314`) relê o `maquina.json` e **rebinda**
+    (`daemon/ipc_handlers.py:5345`) relê o `maquina.json` e **rebinda**
     `daemon._maquina`; o `_orcamento_declarado` (`core/rumble.py:95`) lê a
     fonte a cada pedido de vibração, e não uma cópia do boot. Está escrito lá
     com todas as letras: *"uma cópia feita no boot ficaria velha exatamente no
@@ -1886,13 +1876,12 @@ class ReinicioEmCursoError(RuntimeError):
 
 
 def _systemctl(verbo: str, motivo: str = "") -> None:
-    """Roda `systemctl --user <verbo>` pela janela antiga, e LEVANTA se não pegou."""
-    janela = _matriz()
+    """Roda `systemctl --user <verbo>` por `daemon_actions`, e LEVANTA se não pegou."""
     if verbo in pedido_ao_servico.VERBOS:
         pedido_ao_servico.anotar(verbo, "aba-sistema", motivo or verbo)
     if verbo in ("start", "restart"):
-        janela._invoke_systemctl(["reset-failed", _unidade()], check=False)
-    r = janela._invoke_systemctl([verbo, _unidade()], capture=True)
+        _daemon.invoke_systemctl(["reset-failed", _unidade()], check=False)
+    r = _daemon.invoke_systemctl([verbo, _unidade()], capture=True)
     rc = getattr(r, "returncode", -1) if r is not None else -1
     if verbo == "restart" and rc == _daemon.PRAZO_ESTOURADO_RC:
         raise ReinicioEmCursoError(REINICIO_EM_CURSO)
@@ -2005,7 +1994,7 @@ def _repor_quando_o_servico_voltar() -> None:
 
     session.marcar_o_reinicio(_daemon.prazo_do_systemctl(["start"]))
     pedido_ao_servico.anotar("start", "aba-sistema", "o-reinicio-passou-do-prazo")
-    resultado = _matriz()._invoke_systemctl(["start", _unidade()], capture=True)
+    resultado = _daemon.invoke_systemctl(["start", _unidade()], capture=True)
     if getattr(resultado, "returncode", -1) == 0:
         session.marcar_que_o_servico_subiu(_daemon.prazo_do_systemctl(["start"]))
         _repor_o_lancador()
@@ -2185,11 +2174,9 @@ def desligar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
       daemon parado esta aba emudece INTEIRA (`pacote()` cai no `sem_dono`), e
       este botão é o único caminho de volta que a interface nova tem.
 
-    O `_user_stopped_daemon` É METADE DO ATO, e a janela antiga já o sabia
-    (`daemon_actions.on_daemon_stop:2234`): sem ele o `ensure_daemon_running`
-    ressuscita o daemon na próxima abertura, e o "Parar" dura até o próximo F5.
-    Ele é armado **no sucesso**, nunca no clique — e aqui isso sai de graça,
-    porque :func:`_systemctl` LEVANTA quando o `rc != 0`. "Ativar" o desarma,
+    O `lembrar_o_parar` É METADE DO ATO: sem ele o daemon ressuscita na próxima abertura, e o
+    "Parar" dura até o próximo F5. Ele é armado **no sucesso**, nunca no clique — e aqui isso sai
+    de graça, porque :func:`_systemctl` LEVANTA quando o `rc != 0`. "Ativar" o desarma,
     que é o gesto explícito de volta, exatamente como o `on_daemon_start:2231`.
 
     A TRAVA DA CAMADA NÃO É CONSULTADA NESTE, e está declarado: `travas()` prende
@@ -2232,7 +2219,6 @@ def desligar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
         _parar_o_avulso()
     else:
         _systemctl("stop", "gesto-desligar")
-    _matriz()._user_stopped_daemon = True
     lembrar_o_parar(True)
     return {"blocos": blocos_dos_botoes(False)}
 
@@ -2243,7 +2229,7 @@ def _parar_o_avulso() -> None:
     A unit está parada, então o `systemctl stop` nada desligaria: quem desliga é o pedido de saída
     ao processo, e a marca do Parar só vale depois de vê-lo fora.
     """
-    pid = _matriz()._read_daemon_pid()
+    pid = _daemon.read_daemon_pid()
     if pid is None:
         raise RuntimeError(
             "Não achei o processo do serviço que roda por fora, e por isso não desliguei nada.")
@@ -2260,7 +2246,7 @@ def ativar_o_servico() -> bool:
     *"Adiciona essa função extra quando clicar em ligar"* — o interruptor
     **Ligado** da aba Jogar liga o serviço também, e é o mesmo ato que o "Ativar
     o serviço" desta aba faz. Escrito duas vezes, ele teria dois donos: uma
-    cópia desarmaria o `_user_stopped_daemon` e a outra não, e o daemon voltaria
+    cópia desarmaria o `lembrar_o_parar` e a outra não, e o daemon voltaria
     a morrer no próximo F5 por um caminho e não pelo outro.
 
     OS TRÊS PORTÕES SÃO DO PRODUTO, e não deste pacote — são exatamente os que
@@ -2270,7 +2256,7 @@ def ativar_o_servico() -> bool:
     1. **sem unit instalada, não se liga nada** (`detect_installed_unit`). Quem
        nunca rodou o `install.sh` não tem o que iniciar, e um `systemctl start`
        aí devolve erro sobre uma unit que não existe;
-    2. **já ativo, não se liga de novo** (`_is_service_active`) — é o defeito
+    2. **já ativo, não se liga de novo** (`is_service_active`) — é o defeito
        que `travas()` nomeia: `systemctl start` numa unit ativa devolve `rc=0` e
        a tela confirmaria um trabalho que não houve;
     3. **daemon avulso vivo, não se duplica** (`_daemon_pid_alive`, a
@@ -2291,23 +2277,20 @@ def ativar_o_servico() -> bool:
     """
     from hefesto_dualsense4unix.daemon.service_install import ServiceInstaller
 
-    janela = _matriz()
     try:
         if ServiceInstaller().detect_installed_unit() is None:
             return False
     except Exception:
         return False
-    estado = str(janela._is_service_active())
+    estado = str(_daemon.is_service_active())
     if estado == "active":
         return False
     if estado == "activating":
-        janela._user_stopped_daemon = False
         lembrar_o_parar(False)
         _systemctl("start", "ativar-o-servico")
         return True
-    if janela._daemon_pid_alive():
+    if _daemon.daemon_pid_alive():
         return False
-    janela._user_stopped_daemon = False
     lembrar_o_parar(False)
     _systemctl("start", "ativar-o-servico")
     return True
@@ -2329,7 +2312,7 @@ def _ha_como_subir_a_unit() -> bool:
 
 def _o_systemd_responde() -> bool:
     """`systemctl --user` respondeu agora: a leitura de `is-active` não veio vazia."""
-    return str(_matriz()._is_service_active()) != ""
+    return str(_daemon.is_service_active()) != ""
 
 
 def _modo_a_corrigir(estado: str) -> str:
@@ -2401,16 +2384,16 @@ def corrigir_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     janela antiga tinha (`daemon_actions.on_daemon_migrate_to_systemd`).
 
     O QUE É O MODO IMPROVISADO, medido pela matriz de três fontes do produto
-    (`_daemon_status`): o processo está VIVO e a unit do systemd está parada.
+    (`daemon_status`): o processo está VIVO e a unit do systemd está parada.
     Funciona, e é frágil — ninguém o religa quando ele cai, e ele não volta com
     o computador.
 
     OS TRÊS TEMPOS SÃO OS DA JANELA ANTIGA, na ordem de produto: ler o pid, pedir ao
     processo avulso que saia, subir a unit. **Nenhum deles é escrito aqui de
-    novo:** o pid vem de `_read_daemon_pid`, a saída passa por
+    novo:** o pid vem de `daemon_actions.read_daemon_pid`, a saída passa por
     :func:`_o_avulso_saiu` (que consulta o `is_alive` do produto) e quem sobe a
     unit é :func:`ativar_o_servico` — o dono único do ato de ligar, com os três
-    portões do produto e o `_user_stopped_daemon` desarmado.
+    portões do produto e o `lembrar_o_parar` desarmado.
 
     A ORDEM IMPORTA E É A RAZÃO DE `_o_avulso_saiu` ESPERAR: o terceiro portão
     de `ativar_o_servico` recusa subir a unit enquanto o avulso vive
@@ -2439,7 +2422,7 @@ def corrigir_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
         raise RuntimeError(NADA_A_CORRIGIR)
     if not _ha_como_subir_a_unit() or not _o_systemd_responde():
         raise RuntimeError(SEM_COMO_SUBIR_A_UNIT)
-    pid = _matriz()._read_daemon_pid()
+    pid = _daemon.read_daemon_pid()
     if pid is not None and not _o_avulso_saiu(pid):
         raise RuntimeError(
             f"{_daemon.MIGRAR_NAO_DEU} O Hefesto que roda por fora não saiu "
@@ -2617,7 +2600,7 @@ def _rodar_os_consertos(jogos: list[str] | None) -> dict[str, Any]:
     relatorio: dict[str, Any] = {"ran": 0, "missing": 0, "steam_input": None,
                                  "steam_input_jogos": jogos}
     for relpath, args in CONSERTOS:
-        caminho = _matriz()._find_repo_file(relpath)
+        caminho = _daemon.find_repo_file(relpath)
         if caminho is None:
             relatorio["missing"] += 1
             continue

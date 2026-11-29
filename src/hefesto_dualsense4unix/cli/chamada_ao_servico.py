@@ -25,6 +25,14 @@ FRASE_DO_SERVICO_PARADO = (
     "O serviço do Hefesto está parado. Suba com `hefesto-dualsense4unix daemon start`."
 )
 
+FRASE_DO_QUE_NAO_FOI_GUARDADO = "vale só até reiniciar: a escolha não pôde ser guardada"
+
+
+def dizer_se_nao_guardou(console_do_comando: Console, corpo: Any) -> None:
+    """A resposta do serviço com ``guardado: false`` diz que a escolha vale só até reiniciar."""
+    if isinstance(corpo, dict) and corpo.get("guardado") is False:
+        console_do_comando.print(f"[yellow]{FRASE_DO_QUE_NAO_FOI_GUARDADO}[/yellow]")
+
 
 def chamar(
     metodo: str, params: dict[str, Any] | None = None, *, console_do_comando: Console | None = None
@@ -54,9 +62,18 @@ def sair_se_o_servico_vive(console_do_comando: Console, desfecho: Desfecho) -> N
 
     Recusa sai com a frase do motivo e rc 2; serviço que não respondeu, com a do prazo vencido
     e rc 1.
-    ``atendeu`` e ``parado`` voltam: quem chama decide o que fazer com cada um.
+    ``atendeu`` e ``parado`` voltam: quem chama decide o que fazer com cada um; o ``atendeu`` com
+    ``guardado: false`` diz «vale só até reiniciar».
     """
-    from hefesto_dualsense4unix.app.ipc_bridge import FRASE_DO_PRAZO_VENCIDO, MUDO, RECUSOU
+    from hefesto_dualsense4unix.app.ipc_bridge import (
+        ATENDEU,
+        FRASE_DO_PRAZO_VENCIDO,
+        MUDO,
+        RECUSOU,
+    )
+
+    if desfecho.estado == ATENDEU:
+        dizer_se_nao_guardou(console_do_comando, desfecho.corpo)
 
     if desfecho.estado == RECUSOU:
         motivo = desfecho.motivo or "sem motivo informado"
@@ -67,4 +84,11 @@ def sair_se_o_servico_vive(console_do_comando: Console, desfecho: Desfecho) -> N
         raise typer.Exit(code=1)
 
 
-__all__ = ["FRASE_DO_SERVICO_PARADO", "chamar", "console", "sair_se_o_servico_vive"]
+__all__ = [
+    "FRASE_DO_QUE_NAO_FOI_GUARDADO",
+    "FRASE_DO_SERVICO_PARADO",
+    "chamar",
+    "console",
+    "dizer_se_nao_guardou",
+    "sair_se_o_servico_vive",
+]

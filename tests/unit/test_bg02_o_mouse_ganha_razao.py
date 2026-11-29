@@ -221,14 +221,14 @@ async def test_o_sucesso_nao_carrega_bloqueio() -> None:
     res = await _Handlers(d)._handle_mouse_emulation_set(
         {"enabled": True, "speed": 7, "scroll_speed": 2}
     )
-    assert res == {"status": "ok", "enabled": True}
+    assert res == {"status": "ok", "enabled": True, "guardado": True}
 
 
 @pytest.mark.asyncio
 async def test_desligar_continua_sendo_sempre_um_sim() -> None:
     d = _FakeDaemonMouse(enabled=True)
     res = await _Handlers(d)._handle_mouse_emulation_set({"enabled": False})
-    assert res == {"status": "ok", "enabled": False}
+    assert res == {"status": "ok", "enabled": False, "guardado": True}
 
 
 @pytest.mark.asyncio

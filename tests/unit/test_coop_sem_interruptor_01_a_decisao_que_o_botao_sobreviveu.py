@@ -93,7 +93,7 @@ class TestCoopSetRecusaDesligar:
 
         resultado = await _Handlers(d)._handle_coop_set({"enabled": True})
 
-        assert resultado == {"status": "ok", "enabled": True, "players": 2}
+        assert resultado == {"status": "ok", "enabled": True, "players": 2, "guardado": True}
         assert d.setters == [True]
 
     @pytest.mark.asyncio
