@@ -721,7 +721,8 @@ JS = r"""
     if (b.dataset.fixo === 'sim') return;
     linha = b;
     $('.sel2-b', pop).textContent = $('.b2-nm', b).textContent;
-    const atual = ($('.b2-atual', b) || {}).textContent || '';
+    const lido = (($('.b2-atual', b) || {}).textContent || '').trim();
+    const atual = lido === '—' ? '' : lido;
     $$('.op3', pop).forEach(o => o.classList.toggle('on', !!atual && o.dataset.v === atual));
     const troca = b.dataset.troca === 'sim';
     $('.seg2 [data-aba="controle"]', pop).hidden = !troca;
