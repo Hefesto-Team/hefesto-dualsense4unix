@@ -10,7 +10,8 @@ Prova da D-2911-A-RELEASE-NAO-SAI-COM-ALERTA-ALTO-DE-CODIGO-ABERTO.
 
 A MORDIDA: troque no passo os níveis lidos por um que nenhum alerta tem e o teste do alerta aberto
 passa a aprovar; volte a regex do `_BLOCO_DE_SCRIPT` a `</script\\s*>` e o teste do fechamento
-com atributo reprova.
+com atributo reprova; tire o `--exit-status` do `gh run watch` (o `gh` de verdade, sem ele, sai 0
+com o run vermelho) e o teste do run vermelho reprova.
 """
 
 from __future__ import annotations
@@ -38,7 +39,7 @@ dados = json.load(open(os.environ["GH_DADOS"]))
 jq = args[args.index("--jq") + 1] if "--jq" in args else "."
 if args[:2] == ["run", "watch"]:
     open(os.environ["GH_LOG"], "a").write("watch " + args[2] + "\\n")
-    sys.exit(dados.get("watch_rc", 0))
+    sys.exit(dados.get("watch_rc", 0) if "--exit-status" in args else 0)
 if args[0] != "api":
     sys.exit(2)
 if dados.get("api_rc"):
