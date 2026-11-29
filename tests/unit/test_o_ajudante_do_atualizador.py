@@ -1138,7 +1138,10 @@ def test_o_padrao_que_vinha_da_configuracao_do_carregador_volta_a_configuracao(l
     vez de o padrão ficar preso à entrada do kernel do dia da volta."""
     efivars = lar.base / "efivars"
     efivars.mkdir()
-    variavel = efivars / "LoaderEntryDefault-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+    nome = next(x.split("=", 1)[1] for x in SCRIPT.read_text(encoding="utf-8").splitlines()
+                if x.startswith("VARIAVEL_DO_PADRAO="))
+    assert nome.startswith("LoaderEntryDefault-")
+    variavel = efivars / nome
     lar.duble("bootctl", (
         f'V="{variavel}"\n'
         'case "$1" in\n'

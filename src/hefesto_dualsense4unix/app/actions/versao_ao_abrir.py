@@ -404,16 +404,13 @@ def _a_publicada_se_aceita(raiz: Path, nome: str, commit: str) -> bool:
 
 
 def _a_tag_da_casa(raiz: Path, nome: str, commit: str) -> bool:
-    """A tag assinada por uma chave da lista do commit apontado, sem conferir faixa: só essa tag
-    diz que o ``HEAD`` já tem a versão publicada ou que a publicada divergiu dele."""
     lista = _a_lista(raiz, commit)
     return bool(lista and _tag_assinada_pela_lista(raiz, nome, commit, lista))
 
 
 def _baixar_a_publicada(raiz: Path, remoto: str, topo: str, segurada: str) -> str | None:
-    """A tag assinada mais nova que o ``HEAD`` alcança por avanço. O ``HEAD`` que já a tem ou a
-    passou fica como está; a tag sem a assinatura da casa não esconde a assinada mais velha, nem
-    a que o ``HEAD`` já tem (as antigas, de número maior, sem assinatura) esconde a nova; a
+    """A tag assinada mais nova que o ``HEAD`` alcança por avanço; só a tag assinada pela lista diz
+    que o ``HEAD`` já a tem ou passou, e a sem assinatura não esconde a assinada mais velha; a
     versão que quem usa mandou segurar não volta até sair outra."""
     origem = f"{remoto} (versões publicadas)"
     espelho = f"+refs/tags/v*:{REFS_DAS_PUBLICADAS}/v*"
