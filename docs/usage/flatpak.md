@@ -112,7 +112,7 @@ cp ~/.config/hefesto-dualsense4unix/profiles/*.json \
 |---|---|
 | `--device=all` | o controle (`/dev/hidraw*`) e os dispositivos virtuais (`/dev/uinput`, `/dev/uhid`) |
 | `--socket=x11`, `--socket=wayland` | a janela e a troca automática de perfil. É `x11`, e não `fallback-x11`, porque a troca automática lê a janela dos jogos (a Steam, o Proton) pelo X11 mesmo com Wayland presente |
-| `--talk-name=org.freedesktop.Notifications`, `--talk-name=org.kde.StatusNotifierWatcher`, `--talk-name=org.freedesktop.portal.*` | as notificações, a bandeja e os portais; o barramento de sessão inteiro não vai |
+| `--talk-name=org.freedesktop.Notifications`, `--talk-name=org.kde.StatusNotifierWatcher`, `--talk-name=org.kde.KWin`, `--talk-name=org.freedesktop.portal.*` | as notificações, a bandeja, a janela ativa e o teclado na tela do Plasma, e os portais; o barramento de sessão inteiro não vai |
 | `--filesystem=xdg-run/hefesto-dualsense4unix:create` | a conversa entre a janela e o serviço |
 | `--filesystem=xdg-config/hefesto-dualsense4unix:create` | os perfis |
 | `--filesystem=~/.steam`, `--filesystem=~/.local/share/Steam` e as instalações da Steam por Flatpak e Snap (só leitura) | as opções dos jogos da Steam |
