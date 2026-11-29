@@ -328,7 +328,6 @@ _RUNTIME_INSTALDIR_RX = re.compile(r'"installdir"\s+"([^"/]+)"')
 
 
 def _versao_do_runtime_instalado(appid: int, bibliotecas: list[Path]) -> str | None:
-    """A linha ``depot`` do ``VERSIONS.txt`` do runtime instalado, a versão que a rodada grava."""
     for pasta in bibliotecas:
         achado = _RUNTIME_INSTALDIR_RX.search(_texto_do_arquivo(pasta / f"appmanifest_{appid}.acf"))
         if achado is None:
