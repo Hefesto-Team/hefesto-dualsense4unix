@@ -22,6 +22,7 @@ import concurrent.futures
 import contextlib
 import csv
 import dataclasses
+import difflib
 import functools
 import importlib.util
 import io
@@ -1006,6 +1007,141 @@ def _historico_do_documento(raiz: Path, relativo: str) -> list[tuple[str, str, b
     return historico
 
 
+@dataclass
+class _CsvLido:
+    """Um CSV lido por inteiro uma vez: as linhas físicas, onde cada registro começa e as contagens.
+
+    ``inicios`` são os números (base 0) das linhas em que um registro começa; o registro de uma
+    célula com quebra de linha (entre aspas) vai até a linha anterior ao início do seguinte.
+    """
+
+    linhas: list[str]
+    inicios: list[int]
+    todas: collections.Counter[str]
+    inteiras: collections.Counter[str]
+
+
+def _linhas_fisicas(texto: str) -> list[str]:
+    """As linhas do texto como o ``csv`` e o git as contam: só ``\\n`` quebra, e a quebra fica na linha."""
+    partes = texto.split("\n")
+    linhas = [parte + "\n" for parte in partes[:-1]]
+    if partes[-1]:
+        linhas.append(partes[-1])
+    return linhas
+
+
+def _tem_cr_solto(texto: str) -> bool:
+    return "\r" in texto.replace("\r\n", "")
+
+
+def _inicios_dos_registros(texto: str, primeira: int = 0) -> list[int] | None:
+    """As linhas (base 0, somadas a ``primeira``) em que cada registro de ``texto`` começa.
+
+    ``None`` se o texto termina dentro de aspas abertas: o registro não fecha, e o texto não é feito
+    de registros inteiros.
+    """
+    fechado = texto if texto.endswith("\n") or not texto else texto + "\n"
+    leitor = csv.reader(io.StringIO(fechado + "\x01\n", newline=""))
+    inicios: list[int] = []
+    ultima = 0
+    ultimo: list[str] = []
+    for registro in leitor:
+        inicios.append(primeira + ultima)
+        ultima = leitor.line_num
+        ultimo = registro
+    if ultimo != ["\x01"]:
+        return None
+    inicios.pop()
+    return inicios
+
+
+def _csv_por_inteiro(
+    texto: str, val: ModuleType, resolve: Callable[[str], bool] | None
+) -> _CsvLido | None:
+    """O CSV lido de uma vez; ``None`` se tem ``\\r`` solto (o ``csv`` e o git contam as linhas de
+    jeitos diferentes) ou não fecha os registros: quem chamou conta pela leitura de sempre."""
+    if _tem_cr_solto(texto):
+        return None
+    inicios = _inicios_dos_registros(texto)
+    if inicios is None:
+        return None
+    todas, inteiras = _contagens(texto, val, "csv", resolve)
+    return _CsvLido(_linhas_fisicas(texto), inicios, todas, inteiras)
+
+
+def _regioes_que_mudaram(base: _CsvLido, linhas: list[str]) -> list[tuple[int, int, int, int]]:
+    """``[(a, b, x, y)]``: as linhas ``base.linhas[a:b]`` viraram ``linhas[x:y]``.
+
+    Cada região é feita de registros INTEIROS da base, as regiões vêm em ordem e sem se tocar, e as
+    linhas de fora das regiões são iguais nas duas versões.
+    """
+    total = len(base.linhas)
+    inicios = base.inicios
+    grupos: list[list[int]] = []
+    opcodes = difflib.SequenceMatcher(None, base.linhas, linhas, autojunk=False).get_opcodes()
+    for tag, i1, i2, j1, j2 in opcodes:
+        if tag == "equal":
+            continue
+        k = bisect.bisect_right(inicios, i1) - 1
+        if i2 > i1:
+            a = inicios[k]
+            k_fim = bisect.bisect_right(inicios, i2 - 1) - 1
+            b = inicios[k_fim + 1] if k_fim + 1 < len(inicios) else total
+        elif i1 >= total or inicios[k] == i1:
+            a = b = i1
+        else:
+            a = inicios[k]
+            b = inicios[k + 1] if k + 1 < len(inicios) else total
+        if grupos and a <= grupos[-1][1]:
+            grupos[-1][1], grupos[-1][4], grupos[-1][5] = b, i2, j2
+        else:
+            grupos.append([a, b, i1, j1, i2, j2])
+    return [(a, b, j1 - (i1 - a), j2 + (b - i2)) for a, b, i1, j1, i2, j2 in grupos]
+
+
+def _csv_por_diferenca(
+    base: _CsvLido, texto: str, val: ModuleType, resolve: Callable[[str], bool] | None
+) -> _CsvLido | None:
+    """O CSV ``texto`` lido a partir do já lido ``base``: só os registros que as duas versões não
+    dividem são contados de novo, e a diferença entra nas contagens da base.
+
+    ``None`` quando não dá para garantir o resultado da leitura inteira (``\\r`` solto, a região que
+    não fecha os registros, mudança que toca metade do arquivo): quem chamou lê por inteiro.
+    """
+    if not base.linhas or _tem_cr_solto(texto):
+        return None
+    linhas = _linhas_fisicas(texto)
+    regioes = _regioes_que_mudaram(base, linhas)
+    if sum(max(b - a, y - x) for a, b, x, y in regioes) * 2 > max(len(linhas), len(base.linhas)):
+        return None
+    todas = collections.Counter(base.todas)
+    inteiras = collections.Counter(base.inteiras)
+    inicios: list[int] = []
+    cursor = 0
+    deslocamento = 0
+    for a, b, x, y in regioes:
+        if x != a + deslocamento:
+            return None
+        de, ate = bisect.bisect_left(base.inicios, cursor), bisect.bisect_left(base.inicios, a)
+        inicios += [i + deslocamento for i in base.inicios[de:ate]]
+        nova = "".join(linhas[x:y])
+        dos_novos = _inicios_dos_registros(nova, x)
+        if dos_novos is None:
+            return None
+        antes = _contagens("".join(base.linhas[a:b]), val, "csv", resolve)
+        depois = _contagens(nova, val, "csv", resolve)
+        for soma, tirar, acrescentar in zip((todas, inteiras), antes, depois, strict=True):
+            soma.subtract(tirar)
+            soma.update(acrescentar)
+        inicios += dos_novos
+        cursor, deslocamento = b, y - b
+    inicios += [i + deslocamento for i in base.inicios[bisect.bisect_left(base.inicios, cursor) :]]
+    for soma in (todas, inteiras):
+        for chave in [k for k, n in soma.items() if n == 0]:
+            del soma[chave]
+    return _CsvLido(linhas, inicios, todas, inteiras)
+
+
 class _Memoria:
     """O que a leitura de UM documento já pagou: o histórico, as contagens por commit e os diffs.
 
@@ -1018,6 +1154,22 @@ class _Memoria:
         self._lidas: dict[str, tuple[collections.Counter[str], collections.Counter[str]]] = {}
         self._tirados: dict[tuple[str, str], int] = {}
         self._diffs: dict[tuple[str, str], tuple[dict[str, set[str]], dict[str, str]]] = {}
+        self._csv: _CsvLido | None = None
+
+    def _contar(
+        self, texto: str, val: ModuleType, modo: str, resolve: Callable[[str], bool] | None
+    ) -> tuple[collections.Counter[str], collections.Counter[str]]:
+        """``(todas, inteiras)`` do texto. O CSV se lê por inteiro na primeira vez e, nas seguintes,
+        pela diferença para a versão anterior lida: o resultado é o mesmo da leitura inteira."""
+        if modo != "csv":
+            return _contagens(texto, val, modo, resolve)
+        lido = _csv_por_diferenca(self._csv, texto, val, resolve) if self._csv else None
+        if lido is None:
+            lido = _csv_por_inteiro(texto, val, resolve)
+        self._csv = lido
+        if lido is None:
+            return _contagens(texto, val, modo, resolve)
+        return lido.todas, lido.inteiras
 
     def historico(self, raiz: Path, relativo: str) -> list[tuple[str, str, bool]]:
         if relativo not in self._historico:
@@ -1048,7 +1200,7 @@ class _Memoria:
         if chave not in self._lidas:
             texto = cat.texto(chave)
             todas, inteiras = (
-                _contagens(texto, val, modo, resolve)
+                self._contar(texto, val, modo, resolve)
                 if texto is not None
                 else (collections.Counter(), collections.Counter())
             )
