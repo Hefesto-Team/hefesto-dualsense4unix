@@ -401,13 +401,15 @@ def test_a_resposta_fora_da_forma_do_veredito_nao_diz_que_a_extensao_calou(
     assert exp.SEM_RESPOSTA_A_TEMPO not in html and "Tocou no Cosmic Red." not in html
 
 
-def test_calado_ou_esperando_a_faixa_nao_mostra_as_escritas() -> None:
-    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: como no desenho aprovado, as últimas escritas
-    saem da faixa fora do «Tocando»: «Calado» ao lado de um efeito de «Agora» se contradiz."""
+def test_calada_a_faixa_nao_mostra_as_escritas_e_esperando_mostra_o_que_o_testar_tocou() -> None:
+    """D-1611-O-MODO-IMERSAO-TOCA-EM-TODO-JOGO: as últimas escritas saem da faixa «Calado»
+    («Calado» ao lado de um efeito de «Agora» se contradiz).
+    D-2911-A-FAIXA-ESPERANDO-MOSTRA-O-TESTAR-PELO-NOME: em «Esperando um jogo» ficam, porque é por
+    ali que o «Testar» toca, como no desenho escolhido."""
     ao_vivo = {"controles": [{"jogador": 1, "cor": "white"}],
                "escritas": [{"canal": "haptica", "controle": 0, "ha_ms": 200}]}
     lembradas = [exp.Ultima("haptica", "White", 100)]
-    for situacao, mostra in (("tocando", True), ("calado", False), ("esperando", False),
+    for situacao, mostra in (("tocando", True), ("calado", False), ("esperando", True),
                              (None, True)):
         base: dict[str, Any] = {"ligado": True, "ao_vivo": ao_vivo}
         if situacao is not None:

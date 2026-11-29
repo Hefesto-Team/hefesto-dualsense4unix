@@ -480,6 +480,20 @@ def _uniq_do_pedido(params: dict[str, Any], metodo: str) -> str:
     return uniq.strip()
 
 
+TETO_DO_EFEITO = 30
+
+
+def _efeito_do_pedido(params: dict[str, Any]) -> str | None:
+    """O ``efeito`` que a extensão dá à escrita, para a janela dizer o que tocou: um texto de até
+    ``TETO_DO_EFEITO`` letras, numa linha. O que não serve se ignora, e a escrita vale do mesmo
+    jeito: o nome é enfeite, nunca motivo de recusa."""
+    bruto = params.get("efeito")
+    if not isinstance(bruto, str):
+        return None
+    nome = bruto.strip()
+    return nome if nome and len(nome) <= TETO_DO_EFEITO and nome.isprintable() else None
+
+
 def _pedido_da_luz(params: dict[str, Any], uniq: str) -> dict[str, Any]:
     rgb = params.get("rgb")
     if not isinstance(rgb, list) or len(rgb) != 3:
@@ -1344,6 +1358,7 @@ class Porta:
         self._aparelhos_pedidos: dict[str, deque[float]] = {}
         self._estados_dos_acessorios: dict[str, dict[str, Any]] = {}
         self._escritas: dict[str, dict[str, dict[str, float]]] = {}
+        self._efeitos: dict[str, dict[str, dict[str, str]]] = {}
         self._jogos_dos_lancadores: dict[str, list[dict[str, Any]]] = {}
         self._botoes_antes: dict[str | None, frozenset[str]] | None = None
         self._entradas_enviadas: dict[str | None, tuple[_Valores | None, float, Any, Any]] = {}
@@ -2017,8 +2032,9 @@ class Porta:
         return {"ligada": True}
 
     def _lista_dos_controles(self, sessao: _Credencial) -> dict[str, Any]:
-        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?}]}``, a quem lê a
-        conexão; ``cor`` é o nome do plástico, quando o serviço o sabe.
+        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte?}]}``, a
+        quem lê a conexão; ``cor`` é o nome do plástico e ``transporte`` o ``usb`` ou ``bt`` dele,
+        quando o serviço os sabe.
 
         Sem a lista do serviço, vale o controle do posto. Nunca levanta: a lista que falha é vazia.
         """
@@ -2041,10 +2057,11 @@ class Porta:
                 continue
             jogador = bruto.get("jogador")
             ok = isinstance(jogador, int) and not isinstance(jogador, bool) and jogador >= 1
-            cor = bruto.get("cor")
+            cor, via = bruto.get("cor"), bruto.get("transporte")
             controles.append({"uniq": uniq, "jogador": jogador if ok else None,
                               **({"cor": cor.strip()[:40]}
-                                 if isinstance(cor, str) and cor.strip() else {})})
+                                 if isinstance(cor, str) and cor.strip() else {}),
+                              **({"transporte": via} if via in ("usb", "bt") else {})})
         return {"controles": controles}
 
     def _publicar(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
@@ -2362,22 +2379,31 @@ class Porta:
             saida["ao_vivo"] = self.ao_vivo_de(mod_id)
         return {**saida, "jogo": jogo} if jogo else saida
 
-    def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str) -> None:
+    def _anotar_a_escrita(self, mod_id: str, canal: str, uniq: str,
+                          efeito: str | None = None) -> None:
         """O que chegou ao controle, para o controle aceso da janela: só o que foi escrito de fato
         (nem a recusa, nem o pedido coberto por um mais forte); o ``uniq`` vazio é o de todos.
         Guarda só a última escrita de cada canal, de no máximo ``CONTROLES_DO_AO_VIVO``
-        controles (o seguinte tira o que escreveu há mais tempo) e mais a de todos."""
+        controles (o seguinte tira o que escreveu há mais tempo) e mais a de todos. O ``efeito``
+        é o nome que a extensão deu à escrita; a escrita sem ele apaga o da anterior."""
         porcontrole = self._escritas.setdefault(mod_id, {})
         if uniq not in porcontrole and uniq and sum(
                 1 for u in porcontrole if u) >= CONTROLES_DO_AO_VIVO:
             velho = min((u for u in porcontrole if u),
                         key=lambda u: max(porcontrole[u].values(), default=0.0))
             del porcontrole[velho]
+            self._efeitos.get(mod_id, {}).pop(velho, None)
         porcontrole.setdefault(uniq, {})[canal] = self._relogio()
+        nomes = self._efeitos.setdefault(mod_id, {}).setdefault(uniq, {})
+        if efeito is None:
+            nomes.pop(canal, None)
+        else:
+            nomes[canal] = efeito
 
     def _esquecer_as_escritas(self, mod_id: str) -> None:
         """A extensão desligou ou saiu: o controle da janela fica apagado."""
         self._escritas.pop(mod_id, None)
+        self._efeitos.pop(mod_id, None)
 
     def _controles_do_ao_vivo(self) -> list[dict[str, Any]]:
         if self._controles is None:
@@ -2392,8 +2418,9 @@ class Porta:
     def ao_vivo_de(self, mod_id: str) -> dict[str, Any]:
         """O ``ao_vivo`` do ``mods.agora``: os controles ligados (``{jogador, cor}``) e o que a
         extensão escreveu há no máximo ``ACESO_DO_AO_VIVO_S``, uma ``escrita`` por canal e
-        controle, ``{canal, controle, ha_ms, todos?}``; ``controle`` é o lugar na lista, nulo
-        para o controle fora da lista. Nunca leva o ``uniq``."""
+        controle, ``{canal, controle, ha_ms, todos?, efeito?}``; ``controle`` é o lugar na lista,
+        nulo para o controle fora da lista, e ``efeito`` o nome que a extensão deu à escrita.
+        Nunca leva o ``uniq``."""
         agora = self._relogio()
         porcontrole = self._escritas.get(mod_id) or {}
         controles = self._controles_do_ao_vivo()
@@ -2403,9 +2430,11 @@ class Porta:
             for canal, t in canais.items():
                 if agora - t > ACESO_DO_AO_VIVO_S:
                     continue
+                efeito = self._efeitos.get(mod_id, {}).get(uniq, {}).get(canal)
                 escritas.append({"canal": canal, "controle": posicao_de.get(uniq),
                                  "ha_ms": max(0, round((agora - t) * 1000)),
-                                 **({"todos": True} if not uniq else {})})
+                                 **({"todos": True} if not uniq else {}),
+                                 **({"efeito": efeito} if efeito else {})})
         escritas.sort(key=lambda e: (e["ha_ms"], e["canal"]))
         return {"controles": [{"jogador": _jogador_do_ao_vivo(c.get("jogador")),
                                "cor": str(c.get("cor") or "")} for c in controles],
@@ -2909,7 +2938,7 @@ class Porta:
                     {"vence": "jogo", "canal": canal},
                 )
             resposta = await self._levar(metodo, metodo_do_servico, pedido)
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq)
+            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
             return resposta
         vagas = _vagas_do_pedido(canal, params)
         soltar_a_camada = self._soltar_a_camada_da_extensao(canal, uniq, params)
@@ -2936,7 +2965,7 @@ class Porta:
             pedido = {**pedido, "weak": round(veredito.fortes["direito"] * 255),
                       "strong": round(veredito.fortes["esquerdo"] * 255)}
         resposta = await self._levar(metodo, metodo_do_servico, pedido)
-        self._anotar_a_escrita(sessao.mod_id, canal, uniq)
+        self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
         return resposta
 
     async def _levar(self, metodo: str, metodo_do_servico: str, pedido: dict[str, Any]) -> Any:
@@ -3001,14 +3030,14 @@ class Porta:
             else:
                 resposta_dos_leds = await self._acender_os_leds(fonte, origem, uniq, params, agora)
                 if resposta_dos_leds.get("status") == "ok":
-                    self._anotar_a_escrita(sessao.mod_id, canal, uniq)
+                    self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
                 return resposta_dos_leds
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"{metodo}: {exc}") from exc
         if not veredito.vale:
             raise _recusa_do_veredito(veredito, canal)
         if not veredito.coberto:
-            self._anotar_a_escrita(sessao.mod_id, canal, uniq)
+            self._anotar_a_escrita(sessao.mod_id, canal, uniq, _efeito_do_pedido(params))
         resposta: dict[str, Any] = {"status": "coberto" if veredito.coberto else "ok"}
         if metodo == "haptica.tocar":
             toque = fonte.toques.get((uniq, params.get("lado")))
@@ -3210,16 +3239,21 @@ def controles_no_servico(daemon: Any) -> Controles:
     def controles() -> list[dict[str, Any]]:
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
 
-        def um(uniq: str) -> dict[str, Any]:
+        def um(uniq: str, via: Any) -> dict[str, Any]:
             cor = cor_do_plastico_no_servico(daemon, uniq)
             return {"uniq": uniq, "jogador": _jogador_de(daemon, uniq),
-                    **({"cor": cor} if cor else {})}
+                    **({"cor": cor} if cor else {}),
+                    **({"transporte": via} if via in ("usb", "bt") else {})}
+
+        vias = _transportes_por_controle(daemon)
 
         descrever = getattr(getattr(daemon, "controller", None), "describe_controllers", None)
         if not callable(descrever):
             posto = _primario(getattr(daemon, "controller", None))
-            return [um(posto)] if posto else []
-        return [um(item["uniq"]) for item in descrever()
+            return [um(posto, _vias_sem_levantar(daemon).get(posto))] if posto else []
+        vias = _vias_sem_levantar(daemon)
+        return [um(item["uniq"], item.get("transport") or vias.get(item["uniq"]))
+                for item in descrever()
                 if isinstance(item, dict) and isinstance(item.get("uniq"), str)
                 and item["uniq"] and item.get("connected")]
 
@@ -3340,6 +3374,14 @@ def _eixo(valor: Any, padrao: int) -> int:
     if not isinstance(valor, int) or isinstance(valor, bool):
         return padrao
     return min(255, max(0, valor))
+
+
+def _vias_sem_levantar(daemon: Any) -> dict[str | None, Any]:
+    """Os transportes da mesa; o que o backend não diz não derruba a lista dos controles."""
+    try:
+        return _transportes_por_controle(daemon)
+    except Exception:
+        return {}
 
 
 def _transportes_por_controle(daemon: Any) -> dict[str | None, Any]:
