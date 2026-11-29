@@ -124,6 +124,13 @@ desligado.
   continua. **Padrão dos motores** escolhe o efeito dos motores.
 - As listas de efeito abrem no «—», que cala o efeito do Hefesto e deixa passar
   o do jogo; num perfil com estilo, **Do estilo** segue o estilo.
+- **Meus toques** escolhe, para cada controle, se ele vibra só pelo jogo, pelo
+  jogo e pelos seus toques, ou só pelos seus toques: o controle vibra a cada
+  botão que você aperta, mesmo num jogo sem vibração. O **Ajustar** abre a força
+  do toque e de onde ele vem (botões, gatilhos, analógicos, touchpad): cada
+  escolha vale na hora, o **Cancelar** devolve o que valia ao abrir a janela e o
+  **Guardar** a fecha. Vale no cabo e no rádio, em cada controle, e fora do
+  Modo Nativo.
 - **Vibração** e **Háptica** testam os motores e a háptica daquele controle até
   o **Parar**, que devolve a vibração ao jogo. No mesmo controle, ligar um
   desliga o outro.

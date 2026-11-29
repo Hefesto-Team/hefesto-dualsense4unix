@@ -100,7 +100,7 @@ def _rumble_do_disco() -> ControllerRumbleOverride | None:
 
 class TestAsLinhas:
     def test_as_nove_faixas_na_ordem_do_desenho_a(self) -> None:
-        """Controle, Modelo, Força, Sensor háptico, Efeito háptico, motores, Padrão, Testar.
+        """Controle, Modelo, Força, Sensor háptico, Efeito háptico, motores, Padrão, Toques, Testar.
 
         MORDIDA: trocar a ordem das duas linhas no gerador reprova.
 
@@ -112,7 +112,7 @@ class TestAsLinhas:
                              .split('<div class="ctrl', 1)[0])
         assert rotulos == ["Controle", "Modelo", "Força da vibração", "Sensor háptico",
                            "Efeito háptico", aba05.ESQ["rot"], aba05.DIR["rot"],
-                           "Padrão dos motores", "Testar agora"]
+                           "Padrão dos motores", "Meus toques", "Testar agora"]
 
     def test_em_cada_coluna_as_listas_ficam_ao_lado_de_quem_governam(self) -> None:
         """Na coluna: Sensor háptico, Efeito háptico, os dois motores, Padrão, Testar."""

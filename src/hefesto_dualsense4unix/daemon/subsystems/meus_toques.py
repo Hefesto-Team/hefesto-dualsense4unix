@@ -18,6 +18,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
     TETO_POR_CONTROLE,
     TETO_TOTAL,
@@ -33,6 +34,7 @@ _AVISO = AvisoPorMinuto()
 MODO_SO_O_JOGO = "so_o_jogo"
 MODO_JOGO_E_TOQUES = "jogo_e_meus_toques"
 MODO_SO_TOQUES = "so_meus_toques"
+MODOS = (MODO_SO_O_JOGO, MODO_JOGO_E_TOQUES, MODO_SO_TOQUES)
 MISTURA_MAIOR = "maior"
 MISTURA_SOMAR = "somar"
 ANALOGICO_DESLIGADO = "desligado"
@@ -136,9 +138,7 @@ def ajuste_do_perfil(perfil: Any) -> Ajuste:
         return SEM_TOQUES
     forca = _ler(bloco, "forca", SEM_TOQUES.forca)
     return Ajuste(
-        modo=_escolha(
-            _ler(bloco, "modo", None),
-            (MODO_SO_O_JOGO, MODO_JOGO_E_TOQUES, MODO_SO_TOQUES), MODO_SO_O_JOGO),
+        modo=_escolha(_ler(bloco, "modo", None), MODOS, MODO_SO_O_JOGO),
         mistura=_escolha(
             _ler(bloco, "mistura", None), (MISTURA_MAIOR, MISTURA_SOMAR), MISTURA_MAIOR),
         forca=max(0, min(100, forca)) if isinstance(forca, int) and not isinstance(
@@ -151,6 +151,22 @@ def ajuste_do_perfil(perfil: Any) -> Ajuste:
         chacoalhar=_booleano(_ler(bloco, "chacoalhar", None), True),
         touchpad=_ajuste_do_touchpad(_ler(bloco, "touchpad", None)),
     )
+
+
+def ajustes_por_controle(perfil: Any) -> dict[str, Ajuste]:
+    """O ajuste que cada controle escolheu (``controllers[...].rumble.meus_toques``), por MAC.
+
+    Só entra quem escolheu: o controle fora daqui segue o do perfil (:func:`ajuste_do_perfil`).
+    A seção da peça vale inteira para a peça, e escolha que não se lê também fica fora.
+    """
+    controles = _ler(perfil, "controllers", None)
+    fora: dict[str, Ajuste] = {}
+    for chave, dele in (controles.items() if isinstance(controles, dict) else ()):
+        bloco = _ler(_ler(dele, "rumble", None), "meus_toques", None)
+        alvo = norm_mac(str(chave))
+        if alvo and bloco is not None:
+            fora[alvo] = ajuste_do_perfil({"meus_toques": bloco})
+    return fora
 
 
 def _ajuste_do_touchpad(bloco: Any) -> AjusteDoTouchpad:
@@ -257,6 +273,7 @@ class MeusToques:
         self._teto = teto if teto is not None else Teto(TETO_POR_CONTROLE, TETO_TOTAL)
         self._trava = threading.RLock()
         self._ajuste = SEM_TOQUES
+        self._do_controle: dict[str, Ajuste] = {}
         self._por_uniq: dict[str, _Estado] = {}
         self.escritas = 0
         self.toques_dados = 0
@@ -265,15 +282,25 @@ class MeusToques:
     def ajuste(self) -> Ajuste:
         return self._ajuste
 
-    def ajustar(self, ajuste: Ajuste) -> None:
-        """A escolha do perfil de agora; a volta ao jogo sozinho sai no tique seguinte."""
+    def ajustar(self, ajuste: Ajuste, do_controle: dict[str, Ajuste] | None = None) -> None:
+        """A escolha do perfil de agora e a de cada controle que escolheu a sua, por MAC.
+
+        A volta ao jogo sozinho sai no tique seguinte.
+        """
         with self._trava:
             self._ajuste = ajuste
+            self._do_controle = dict(do_controle or {})
+
+    def ajuste_de(self, uniq: str) -> Ajuste:
+        """O ajuste que vale neste controle: o dele, ou o do perfil quando ele não escolheu."""
+        proprio = self._do_controle.get(norm_mac(uniq) or "") if self._do_controle else None
+        return proprio if proprio is not None else self._ajuste
 
     def precisa_andar(self) -> bool:
         """Há toque a dar, ou um toque a desfazer: o laço só monta as entradas se for preciso."""
         with self._trava:
-            return self._ajuste.liga or any(c.ativo for c in self._por_uniq.values())
+            return (self._ajuste.liga or any(a.liga for a in self._do_controle.values())
+                    or any(c.ativo for c in self._por_uniq.values()))
 
     def tique(self, entradas: Sequence[Entrada], agora: float) -> int:
         """Anda os toques de cada controle; devolve quantas escritas saíram."""
@@ -294,7 +321,7 @@ class MeusToques:
                 self._l.motores(uniq, 0, 0)
             self._esquecer(estado, entrada)
             return
-        if not self._ajuste.liga:
+        if not self.ajuste_de(uniq).liga:
             estado.botoes = entrada.botoes
             estado.toques = (0, 0)
             estado.acentos.clear()
@@ -325,35 +352,37 @@ class MeusToques:
         estado.toques, estado.jogo, estado.ativo, estado.escrito = (0, 0), (0, 0), False, None
 
     def _toques_de(self, entrada: Entrada, estado: _Estado, agora: float) -> Par:
-        ajuste = self._ajuste
+        ajuste = self.ajuste_de(entrada.uniq)
         nivel_esq = nivel_dir = 0.0
         if ajuste.analogicos != ANALOGICO_DESLIGADO:
-            nivel_esq = self._analogico(estado, "l", entrada.lx, entrada.ly, agora)
-            nivel_dir = self._analogico(estado, "r", entrada.rx, entrada.ry, agora)
+            nivel_esq = self._analogico(ajuste, estado, "l", entrada.lx, entrada.ly, agora)
+            nivel_dir = self._analogico(ajuste, estado, "r", entrada.rx, entrada.ry, agora)
         if ajuste.gatilhos and not self._l.gatilho_do_jogo(entrada.uniq):
             nivel_esq = max(nivel_esq, _nivel_do_gatilho(entrada.l2))
             nivel_dir = max(nivel_dir, _nivel_do_gatilho(entrada.r2))
         if ajuste.chacoalhar:
             giro = _nivel_do_giro(entrada.giro)
             nivel_esq, nivel_dir = max(nivel_esq, giro), max(nivel_dir, giro)
-        do_dedo = self._do_touchpad(entrada.uniq, estado, agora)
+        do_dedo = self._do_touchpad(ajuste.touchpad, entrada.uniq, estado, agora)
         nivel_esq, nivel_dir = max(nivel_esq, do_dedo[0]), max(nivel_dir, do_dedo[1])
         base = round(255 * ajuste.forca / 100)
         esq, dir_ = round(base * nivel_esq), round(base * nivel_dir)
         estado.acentos = [a for a in estado.acentos if a[0] > agora]
         for _, nivel in estado.acentos:
             esq, dir_ = max(esq, round(base * nivel)), max(dir_, round(base * nivel))
-        for lado in self._toques_de_botao(entrada, estado, agora):
+        for lado in self._toques_de_botao(ajuste, entrada, estado, agora):
             esq, dir_ = (max(esq, base), dir_) if lado == ESQUERDO else (esq, max(dir_, base))
         if not (esq or dir_):
             return (0, 0)
         mult_fraco, mult_forte = self._l.forca(entrada.uniq)
         return (min(255, round(esq * mult_forte)), min(255, round(dir_ * mult_fraco)))
 
-    def _toques_de_botao(self, entrada: Entrada, estado: _Estado, agora: float) -> list[str]:
+    def _toques_de_botao(
+        self, ajuste: Ajuste, entrada: Entrada, estado: _Estado, agora: float
+    ) -> list[str]:
         novos = entrada.botoes - estado.botoes
         estado.botoes = entrada.botoes
-        if self._ajuste.botoes:
+        if ajuste.botoes:
             for botao in sorted(novos):
                 lado = BOTOES_DO_LADO.get(botao)
                 if lado is None or not self._teto.cabe(entrada.uniq, agora):
@@ -364,12 +393,14 @@ class MeusToques:
         estado.toques_de_botao = [t for t in estado.toques_de_botao if t[0] > agora]
         return [lado for _, lado in estado.toques_de_botao]
 
-    def _analogico(self, estado: _Estado, lado: str, x: int, y: int, agora: float) -> float:
+    def _analogico(
+        self, ajuste: Ajuste, estado: _Estado, lado: str, x: int, y: int, agora: float
+    ) -> float:
         desvio = min(1.0, math.hypot((x - 128) / 127.0, (y - 128) / 127.0))
         nivel = 0.0
         if desvio >= ZONA_MORTA_DO_ANALOGICO:
             nivel = (desvio - ZONA_MORTA_DO_ANALOGICO) / (1.0 - ZONA_MORTA_DO_ANALOGICO)
-        if self._ajuste.analogicos == ANALOGICO_POSICAO:
+        if ajuste.analogicos == ANALOGICO_POSICAO:
             return nivel
         ref = estado.ref.get(lado)
         if ref is None:
@@ -388,9 +419,10 @@ class MeusToques:
         estado.acentos.append((agora + duracao, 1.0))
         self.toques_dados += 1
 
-    def _do_touchpad(self, uniq: str, estado: _Estado, agora: float) -> tuple[float, float]:
+    def _do_touchpad(
+        self, cfg: AjusteDoTouchpad, uniq: str, estado: _Estado, agora: float
+    ) -> tuple[float, float]:
         """Os níveis ``(esquerdo, direito)`` do dedo; o surto e o acento entram à parte."""
-        cfg = self._ajuste.touchpad
         dedo = estado.dedo
         if not cfg.liga:
             if dedo.visto or dedo.clicado or dedo.solto_em is not None:
@@ -470,11 +502,10 @@ class MeusToques:
             return (0.0, 0.0)
         return (dedo.ultimo[0] * resto, dedo.ultimo[1] * resto)
 
-    def _juntar(self, estado: _Estado) -> ParDoRumble:
+    def _juntar(self, ajuste: Ajuste, estado: _Estado) -> ParDoRumble:
         """O par do rumble (fraco, forte): o jogo e os toques, pela mistura do perfil."""
         forte_t, fraco_t = estado.toques
         jogo_fraco, jogo_forte = estado.jogo
-        ajuste = self._ajuste
         if ajuste.modo == MODO_SO_TOQUES:
             return (fraco_t, forte_t)
         if ajuste.mistura == MISTURA_SOMAR:
@@ -482,7 +513,7 @@ class MeusToques:
         return (max(jogo_fraco, fraco_t), max(jogo_forte, forte_t))
 
     def _escrever(self, uniq: str, estado: _Estado, agora: float) -> None:
-        alvo = self._juntar(estado)
+        alvo = self._juntar(self.ajuste_de(uniq), estado)
         if alvo == (estado.escrito or (0, 0)):
             estado.ativo = estado.toques != (0, 0)
             return
@@ -505,11 +536,12 @@ class MeusToques:
         """
         with self._trava:
             estado = self._por_uniq.setdefault(uniq, _Estado())
-            if pelo_audio or not self._ajuste.liga or not self._l.pode_falar(uniq):
+            ajuste = self.ajuste_de(uniq)
+            if pelo_audio or not ajuste.liga or not self._l.pode_falar(uniq):
                 estado.jogo = jogo if not pelo_audio else (0, 0)
                 return None
             estado.jogo = jogo
-            alvo = self._juntar(estado)
+            alvo = self._juntar(ajuste, estado)
             estado.escrito, estado.escrito_em = alvo, float("-inf")
             estado.ativo = estado.toques != (0, 0)
             return Mistura(alvo, _lados(jogo), estado.toques)
@@ -683,6 +715,7 @@ def meus_toques_de_producao(daemon: Any) -> MeusToques:
 
 
 __all__ = [
+    "MODOS",
     "Ajuste",
     "AjusteDoTouchpad",
     "Entrada",
@@ -691,6 +724,7 @@ __all__ = [
     "Mistura",
     "Toque",
     "ajuste_do_perfil",
+    "ajustes_por_controle",
     "entradas_do_daemon",
     "meus_toques_de_producao",
 ]

@@ -1190,16 +1190,18 @@ class ControllerRumbleOverride(BaseModel):
     def _efeito_imersao_legivel(cls, value: str | None) -> str | None:
         return value if isinstance(value, str) and value in ESCOLHAS_DE_IMERSAO else None
 
+    meus_toques: ProfileMeusToquesConfig | None = None
+
     @model_serializer(mode="wrap")
     def _o_que_ninguem_escreveu_nao_vai_ao_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """O que ninguém escreveu (``haptica`` e os dois efeitos) não vai ao arquivo."""
+        """O que ninguém escreveu (``haptica``, os dois efeitos e os toques) não vai ao arquivo."""
         dados = handler(self)
         if isinstance(dados, dict):
             if "haptica" not in self.model_fields_set:
                 dados.pop("haptica", None)
-            for campo in ("efeito_haptico", "efeito_imersao"):
+            for campo in ("efeito_haptico", "efeito_imersao", "meus_toques"):
                 if getattr(self, campo) is None:
                     dados.pop(campo, None)
         return dados
@@ -2802,6 +2804,12 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "`None` vale «Do estilo» num perfil com estilo e «—» num perfil sem "
         "(`formas_de_haptica.escolha_que_vale`). «—» e «Do estilo» guardados valem como escolhas.",
         dono="hefesto_dualsense4unix.daemon.subsystems.padroes_de_vibracao:padrao_que_vale",
+    ),
+    "ControllerRumbleOverride.meus_toques": Nascimento(
+        NASCE_NO_LEITOR,
+        "`None` = este controle segue os meus toques do perfil (`Profile.meus_toques`), e o do "
+        "perfil sem seção vibra só pelo que o jogo pede. A seção da peça vale inteira para a peça.",
+        dono="hefesto_dualsense4unix.daemon.subsystems.meus_toques:ajustes_por_controle",
     ),
     "ControllerMicOverride.muted": Nascimento(
         E_CONTRATO,

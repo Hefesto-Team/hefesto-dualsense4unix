@@ -690,6 +690,21 @@ def rumble_motores_set(
     return corpo is not None, corpo
 
 
+def perfil_meus_toques_set_detalhado(
+    *, uniq: str | None = None, **campos: Any
+) -> tuple[bool, str | None, dict[str, Any] | None]:
+    """``perfil.meus_toques.set``: os meus toques do perfil, ou de UMA peça com ``uniq``.
+
+    Campo omitido NÃO mexe no que já está. Devolve ``(ok, motivo, corpo)``: ``motivo`` é a frase
+    do daemon quando ele recusa o pedido, e o corpo é o dele (`status`, `perfil`, `gravado` e a
+    seção que passou a valer, ou `sem_perfil`); `ok=False` sem motivo é daemon fora do ar.
+    """
+    params: dict[str, Any] = dict(campos)
+    if uniq:
+        params["uniq"] = uniq
+    return _call_checked_detalhado("perfil.meus_toques.set", params)
+
+
 def rumble_policy_set_checked(
     policy: str, *, timeout: float | None = None
 ) -> tuple[bool, str | None]:
@@ -1297,6 +1312,7 @@ __all__ = [
     "mic_set_detalhado",
     "mic_volume_set_detalhado",
     "mira_set_detalhado",
+    "perfil_meus_toques_set_detalhado",
     "player_leds_set",
     "player_leds_set_detalhado",
     "profile_list",
