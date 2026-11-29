@@ -154,6 +154,13 @@ def test_o_arquivo_que_le_o_doc_nao_corta_e_vai_para_a_lista() -> None:
     assert [s.motivo for s in sobras] == ["o arquivo lê __doc__"]
 
 
+def test_o_arquivo_que_so_le_a_primeira_linha_do_doc_corta() -> None:
+    fonte = _docstring(30) + "\nDESCRICAO = (__doc__ or '').splitlines()[0]\n"
+    novo, cortes, sobras = _corte("scripts/m.py", fonte)
+    assert len(cortes) == 1 and not sobras
+    assert novo.splitlines()[0] == fonte.splitlines()[0]
+
+
 def test_o_arquivo_gerado_nao_corta_e_vai_para_a_lista() -> None:
     corpo = "\n".join(f"Linha {i}." for i in range(20))
     fonte = f'"""fatos.py: GERADO por scripts/gerar.py.\n{corpo}\n"""\n'
