@@ -208,11 +208,19 @@ ligar_ponte_da_allowlist() {
         return 0
     fi
     local saida rc_ponte=0 rc=0
-    saida="$(python3 "${PONTE_PY}" --ligar 2>&1)" || rc_ponte=$?
+    if [[ "${MODE}" == "apply-quiet" ]]; then
+        saida="$(python3 "${PONTE_PY}" --ligar --so-o-que-mudou 2>&1)" || rc_ponte=$?
+    else
+        saida="$(python3 "${PONTE_PY}" --ligar 2>&1)" || rc_ponte=$?
+    fi
     _imprime_linhas "${saida}"
     _conta_o_codigo_da_ponte "--ligar" "${rc_ponte}" || rc=1
     rc_ponte=0
-    saida="$(python3 "${PONTE_PY}" --desligar-fora-da-lista 2>&1)" || rc_ponte=$?
+    if [[ "${MODE}" == "apply-quiet" ]]; then
+        saida="$(python3 "${PONTE_PY}" --desligar-fora-da-lista --so-o-que-mudou 2>&1)" || rc_ponte=$?
+    else
+        saida="$(python3 "${PONTE_PY}" --desligar-fora-da-lista 2>&1)" || rc_ponte=$?
+    fi
     _imprime_linhas "${saida}"
     _conta_o_codigo_da_ponte "--desligar-fora-da-lista" "${rc_ponte}" || rc=1
     return "${rc}"
@@ -628,7 +636,6 @@ case "${MODE}" in
                 resultado "erro"
                 exit 1
             fi
-            log "nada a fazer — Steam Input já está OFF em todos os ${#VDFS[@]} vdf(s)"
             resultado "nada-a-fazer"
             exit 0
         fi

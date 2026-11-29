@@ -948,6 +948,23 @@ def gravar_vdf(vdf: Path, origem: Path) -> Path | None:
     return escrever_vdf(vdf, ler_vdf(origem), familia=FAMILIA_DO_GUARDA)
 
 
+_JA_ESTAVA = (JA_LIGADO, JA_DESLIGADO)
+
+
+def _tem_o_que_dizer(status: str, so_o_que_mudou: bool) -> bool:
+    """O modo silencioso cala o ``nada_a_fazer``; o resto (fez, adiou, falhou) sempre sai."""
+    return not (so_o_que_mudou and status == PONTE_NADA)
+
+
+def _o_que_se_diz(
+    detalhe: Sequence[dict[str, str]], so_o_que_mudou: bool
+) -> list[dict[str, str]]:
+    """O detalhe do relatório; no modo silencioso, sem o «já estava» de cada jogo."""
+    if not so_o_que_mudou:
+        return list(detalhe)
+    return [item for item in detalhe if item["desfecho"] not in _JA_ESTAVA]
+
+
 _SAIDA = {
     PONTE_NADA: 0,
     PONTE_LIGADA: 0,
@@ -996,6 +1013,11 @@ def main(argv: list[str] | None = None) -> int:
         help="não escreve nada (com --ligar ou --desligar-fora-da-lista)",
     )
     parser.add_argument(
+        "--so-o-que-mudou",
+        action="store_true",
+        help="diz só o que fez, adiou ou falhou: sem o «nada a fazer» nem o «já estava» por jogo",
+    )
+    parser.add_argument(
         "--vdf",
         action="append",
         type=Path,
@@ -1016,22 +1038,24 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.ligar:
         status, estado, detalhe = garantir_ponte(vdfs=args.vdf, dry_run=args.dry_run)
-        print(f"[steam-input-ponte] resultado={status}")
-        for item in detalhe:
-            alvo = item["appid"] or item["vdf"]
-            print(f"[steam-input-ponte] {alvo}: {item['desfecho']}")
-        if status != PONTE_LIGADA:
-            print(f"[steam-input-ponte] {estado.frase()}")
+        if _tem_o_que_dizer(status, args.so_o_que_mudou):
+            print(f"[steam-input-ponte] resultado={status}")
+            for item in _o_que_se_diz(detalhe, args.so_o_que_mudou):
+                alvo = item["appid"] or item["vdf"]
+                print(f"[steam-input-ponte] {alvo}: {item['desfecho']}")
+            if status != PONTE_LIGADA:
+                print(f"[steam-input-ponte] {estado.frase()}")
         return _SAIDA.get(status, 1)
 
     if args.desligar_fora_da_lista:
         status, detalhe = garantir_fora_da_lista_desligado(
             vdfs=args.vdf, dry_run=args.dry_run
         )
-        print(f"[steam-input-fora-da-lista] resultado={status}")
-        for item in detalhe:
-            alvo = item["appid"] or item["vdf"] or "-"
-            print(f"[steam-input-fora-da-lista] {alvo}: {item['desfecho']}")
+        if _tem_o_que_dizer(status, args.so_o_que_mudou):
+            print(f"[steam-input-fora-da-lista] resultado={status}")
+            for item in _o_que_se_diz(detalhe, args.so_o_que_mudou):
+                alvo = item["appid"] or item["vdf"] or "-"
+                print(f"[steam-input-fora-da-lista] {alvo}: {item['desfecho']}")
         return _SAIDA.get(status, 1)
 
     estado = estado_da_ponte(vdfs=args.vdf)
