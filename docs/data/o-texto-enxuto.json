@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "789 linhas de comentário e 52603 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53392,
+      "piso": 53411,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -113,7 +113,7 @@
         "integrations/canal_do_microfone.py": 129,
         "integrations/canal_sem_imu.py": 101,
         "integrations/censo_do_barramento.py": 199,
-        "integrations/censo_dos_lancadores.py": 307,
+        "integrations/censo_dos_lancadores.py": 320,
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
@@ -193,7 +193,7 @@
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
-        "interface/desenho_da_experimental.py": 393,
+        "interface/desenho_da_experimental.py": 395,
         "interface/desenho_dos_lancadores.py": 404,
         "interface/hefesto_vivo.py": 393,
         "interface/janela.py": 206,
@@ -207,7 +207,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 435,
-        "interface/pacotes/a07_lancadores.py": 785,
+        "interface/pacotes/a07_lancadores.py": 789,
         "interface/pacotes/a08_conexoes.py": 921,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto extensoes-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -715,6 +715,12 @@
           "de": 53409,
           "para": 53480,
           "razao": "o contrato das funções novas do conjunto lancador-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53392,
+          "para": 53411,
+          "razao": "o contrato das funções novas do conjunto extensoes-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
