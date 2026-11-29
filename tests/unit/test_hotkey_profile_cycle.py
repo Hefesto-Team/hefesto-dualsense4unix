@@ -244,7 +244,6 @@ async def test_cycle_ativo_desconhecido_comeca_do_zero(
 
 
 class _Cfg:
-    ps_long_press_ms = 0
     ps_button_action = "steam"
 
 

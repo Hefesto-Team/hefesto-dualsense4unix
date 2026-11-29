@@ -1,13 +1,14 @@
-"""Testes do PS solo (FEAT-HOTKEY-STEAM-01)."""
+"""Testes do PS solo (FEAT-HOTKEY-STEAM-01) e do PS segurado sem gesto de pausa."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 from hefesto_dualsense4unix.integrations import steam_launcher
-from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyConfig, HotkeyManager
+from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager
 
 
 def test_ps_solo_dispara_no_release_sem_combo():
@@ -72,45 +73,42 @@ def test_ps_solo_readiepara_em_novo_press():
     assert fired == ["solo", "solo"]
 
 
-def test_long_press_desligado_por_default():
-    """Default novo (FEAT-EMULATION-GAMEMODE-COMBO-01): ps_long_press_ms=0 →"""
+def test_segurar_o_ps_sozinho_nao_aciona_o_modo_jogo():
+    """O modo jogo é o PS + Options (FEAT-EMULATION-GAMEMODE-COMBO-01), não o PS segurado."""
     fired: list[str] = []
-    mgr = HotkeyManager(on_ps_long_press=lambda: fired.append("long"))
+    mgr = HotkeyManager(on_modo_jogo=lambda: fired.append("long"))
     assert mgr.observe(["ps"], now=0.0) is None
     assert mgr.observe(["ps"], now=2.0) is None
     assert fired == []
 
 
-def test_long_press_dispara_apos_threshold():
-    """Com ps_long_press_ms>0 (gesto reativado), segurar o PS >= threshold dispara"""
-    fired: list[str] = []
-    mgr = HotkeyManager(
-        on_ps_long_press=lambda: fired.append("long"),
-        config=HotkeyConfig(ps_long_press_ms=1000),
-    )
-    assert mgr.observe(["ps"], now=0.0) is None
-    assert mgr.observe(["ps"], now=0.5) is None
-    assert fired == []
-    assert mgr.observe(["ps"], now=1.0) == "ps_long_press"
-    assert fired == ["long"]
-    assert mgr.observe(["ps"], now=1.2) is None
-    assert fired == ["long"]
+def test_a_variavel_do_ps_segurado_nao_liga_gesto_nenhum(monkeypatch):
+    """Com a variável do PS segurado no ambiente, o serviço não a lê e o PS não pausa nada."""
+    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
 
+    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_" + "PS_LONG_" + "PRESS_MS", "1000")
+    config = montar_a_configuracao()
+    assert not hasattr(config, "ps_long_" + "press_ms")
 
-def test_long_press_suprime_ps_solo_no_release():
-    """Após o long-press disparar, o release do PS NÃO abre a Steam (ps_solo)."""
-    solo: list[str] = []
-    longp: list[str] = []
-    mgr = HotkeyManager(
-        on_ps_solo=lambda: solo.append("solo"),
-        on_ps_long_press=lambda: longp.append("long"),
-        config=HotkeyConfig(ps_long_press_ms=1000),
-    )
+    pausas: list[str] = []
+    mgr = HotkeyManager(on_modo_jogo=lambda: pausas.append("pausa"))
     mgr.observe(["ps"], now=0.0)
-    mgr.observe(["ps"], now=1.0)
-    assert mgr.observe([], now=1.1) is None
-    assert longp == ["long"]
-    assert solo == []
+    assert mgr.observe(["ps"], now=10.0) is None
+    assert pausas == []
+
+
+def test_nenhum_rastro_do_ps_segurado_por_variavel_em_src_tests_e_uso():
+    """O campo e a variável do PS segurado não aparecem em src/, tests/ nem docs/usage."""
+    raiz = Path(__file__).resolve().parents[2]
+    termos = ("ps_long_" + "press", "PS_LONG_" + "PRESS")
+    achados = []
+    for pasta in ("src", "tests", "docs/usage"):
+        for arquivo in (raiz / pasta).rglob("*"):
+            if not arquivo.is_file() or arquivo.suffix not in {".py", ".md", ".html", ".toml"}:
+                continue
+            texto = arquivo.read_text(encoding="utf-8", errors="ignore")
+            achados += [str(arquivo.relative_to(raiz)) for t in termos if t in texto]
+    assert achados == []
 
 
 def test_toque_curto_no_ps_ainda_abre_steam():
@@ -119,7 +117,7 @@ def test_toque_curto_no_ps_ainda_abre_steam():
     longp: list[str] = []
     mgr = HotkeyManager(
         on_ps_solo=lambda: solo.append("solo"),
-        on_ps_long_press=lambda: longp.append("long"),
+        on_modo_jogo=lambda: longp.append("long"),
     )
     mgr.observe(["ps"], now=0.0)
     assert mgr.observe([], now=0.1) == "ps_solo"
@@ -127,33 +125,19 @@ def test_toque_curto_no_ps_ainda_abre_steam():
     assert longp == []
 
 
-def test_long_press_suprimido_por_combo():
-    """PS+D-pad (combo) não dispara long-press mesmo segurando muito tempo."""
+def test_ps_dpad_segurado_nao_aciona_o_modo_jogo():
+    """PS+D-pad (combo) não aciona o modo jogo mesmo segurando muito tempo."""
     longp: list[str] = []
     nextp: list[str] = []
     mgr = HotkeyManager(
         on_next=lambda: nextp.append("n"),
-        on_ps_long_press=lambda: longp.append("long"),
+        on_modo_jogo=lambda: longp.append("long"),
     )
     mgr.observe(["ps", "dpad_up"], now=0.0)
     mgr.observe(["ps", "dpad_up"], now=0.2)
     mgr.observe(["ps", "dpad_up"], now=1.5)
     assert longp == []
     assert nextp == ["n"]
-
-
-def test_long_press_threshold_configuravel():
-    """ps_long_press_ms configuravel via HotkeyConfig."""
-    from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyConfig
-
-    fired: list[str] = []
-    mgr = HotkeyManager(
-        on_ps_long_press=lambda: fired.append("long"),
-        config=HotkeyConfig(ps_long_press_ms=300),
-    )
-    mgr.observe(["ps"], now=0.0)
-    assert mgr.observe(["ps"], now=0.35) == "ps_long_press"
-    assert fired == ["long"]
 
 
 @pytest.fixture(autouse=True)
@@ -260,8 +244,8 @@ def test_set_emulation_suppressed_toggle_e_set(monkeypatch):
     assert daemon.set_emulation_suppressed(False) is False
 
 
-def test_start_hotkey_manager_long_press_toggla_modo_jogo(monkeypatch):
-    """on_ps_long_press do HotkeyManager alterna daemon._emulation_suppressed."""
+def test_start_hotkey_manager_modo_jogo_toggla_a_supressao(monkeypatch):
+    """on_modo_jogo do HotkeyManager alterna daemon._emulation_suppressed."""
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
     from hefesto_dualsense4unix.testing import FakeController
 
@@ -272,9 +256,9 @@ def test_start_hotkey_manager_long_press_toggla_modo_jogo(monkeypatch):
     daemon = Daemon(controller=FakeController(transport="usb", states=[]), config=DaemonConfig())
     daemon._start_hotkey_manager()
 
-    assert daemon._hotkey_manager.on_ps_long_press is not None
+    assert daemon._hotkey_manager.on_modo_jogo is not None
     assert daemon._emulation_suppressed is False
-    daemon._hotkey_manager.on_ps_long_press()
+    daemon._hotkey_manager.on_modo_jogo()
     assert daemon._emulation_suppressed is True
-    daemon._hotkey_manager.on_ps_long_press()
+    daemon._hotkey_manager.on_modo_jogo()
     assert daemon._emulation_suppressed is False

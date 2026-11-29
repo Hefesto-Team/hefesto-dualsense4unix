@@ -7225,7 +7225,6 @@ def config_do_reload_conferida(overrides: dict[str, Any]) -> dict[str, Any]:
         "mouse_scroll_speed": _o_inteiro_entre(_um.SCROLL_SPEED_MIN, _um.SCROLL_SPEED_MAX),
         "ps_button_action": _um_de(get_args(get_type_hints(DaemonConfig)["ps_button_action"])),
         "ps_button_command": _o_comando,
-        "ps_long_press_ms": _o_inteiro_entre(0, 10_000),
         "rumble_policy": _um_de(tuple(RUMBLE_POLICIES)),
         "rumble_policy_custom_mult": _o_multiplicador,
     }

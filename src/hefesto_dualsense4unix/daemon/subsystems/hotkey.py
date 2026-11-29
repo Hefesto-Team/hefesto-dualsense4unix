@@ -798,7 +798,6 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
     )
 
     hotkey_config = HotkeyConfig(
-        ps_long_press_ms=getattr(daemon.config, "ps_long_press_ms", 0),
         next_profile=DEFAULT_COMBO_NEXT,
         prev_profile=DEFAULT_COMBO_PREV,
         next_bridge=DEFAULT_COMBO_PONTE,
@@ -809,7 +808,7 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
 
     daemon._hotkey_manager = HotkeyManager(
         on_ps_solo=build_ps_solo_callback(daemon, atos),
-        on_ps_long_press=atos.callback("ps_options"),
+        on_modo_jogo=atos.callback("ps_options"),
         on_next=atos.callback("ps_cima"),
         on_prev=atos.callback("ps_baixo"),
         on_next_bridge=atos.callback("ps_r3"),
@@ -825,7 +824,6 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
     logger.info(
         "hotkey_manager_started",
         ps_button_action=daemon.config.ps_button_action,
-        ps_long_press_ms=hotkey_config.ps_long_press_ms,
         next_prev_combos="ps+dpad_up / ps+dpad_down",
         ponte_combo="ps+r3", mascara_combo="ps+l3",
         gestos=atos.resumo(),

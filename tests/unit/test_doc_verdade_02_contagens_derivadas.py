@@ -4,7 +4,7 @@ Sprint DOC-VERDADE-02, entregas E3 e E7. As duas mentiras que estes testes
 travam nasceram do mesmo jeito, e vale escrever por quê:
 
   - **E7**, `DaemonConfig`: três páginas afirmavam "o daemon o constrói com três
-    parâmetros só (`poll_hz`, a reconexão e `ps_long_press_ms`)". Era
+    parâmetros só (`poll_hz`, a reconexão e o PS segurado)". Era
     verdade quando foi escrito. Em 29/07 a EMULACAO-NO-JOGO-01 acrescentou
     `keyboard_emulation_enabled` — o campo que desliga o teclado emulado dentro
     da partida — e as três frases ficaram falsas no mesmo instante, sem que
@@ -137,13 +137,12 @@ def _linhas_antes_da_nota(relativo: str) -> list[tuple[int, str]]:
     return list(enumerate(linhas[:fim], start=1))
 
 
-def test_o_daemon_config_e_construido_com_cinco_parametros() -> None:
+def test_o_daemon_config_e_construido_com_quatro_parametros() -> None:
     """Ancora a premissa: se o número mudar, mudou de propósito."""
     campos = _campos_do_daemon_config()
 
     assert campos == [
         "poll_hz",
-        "ps_long_press_ms",
         "keyboard_emulation_enabled",
         "plugins_enabled",
         "metrics_enabled",
