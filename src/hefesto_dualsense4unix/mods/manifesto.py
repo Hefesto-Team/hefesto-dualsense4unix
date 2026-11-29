@@ -494,7 +494,7 @@ class Opcao(BaseModel):
     unidade: str | None = Field(default=None, min_length=1, max_length=4)
     zero: str | None = Field(default=None, min_length=1, max_length=24)
     degraus: int | None = Field(default=None, ge=1, le=1000)
-    formato: Literal["tema", "logo"] | None = None
+    formato: Literal["tema", "logo", "json"] | None = None
     herda: dict[str, dict[str, str | bool]] | None = None
     cartao: Texto | None = Field(default=None, min_length=1, max_length=30)
     canal: Literal["haptica", "vibracao", "gatilho", "luz", "leds", "som", "mira",
