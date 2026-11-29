@@ -9,8 +9,9 @@
 # tomada, e a causa medida é de desktop. A guarda PROGRAM pergunta na hora do evento
 # se algum /sys/class/power_supply/* é Battery com scope diferente de Device (o tipo,
 # não o nome: BAT0, BATT, CMB0 e macsmc-battery contam; a bateria de um controle, de
-# scope Device, não) e pula a linha em máquina com bateria. Não depende de o nó
-# existir quando a regra é lida.
+# scope Device, não) e pula a linha em máquina com bateria. Como toda chave de
+# udev, a guarda olha o sysfs na hora do evento: bateria publicada depois do coldplug
+# do host não é vista naquele evento (não medido).
 # Classe PCI 0x0c03xx = USB host (xHCI 0x0c0330, EHCI 0x0c0320, OHCI/UHCI 0x0c0310/00).
 # Match por CLASSE (não por driver): pega o host mesmo antes/sem bind do xhci_hcd.
 #

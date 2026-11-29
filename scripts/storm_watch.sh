@@ -334,12 +334,21 @@ anotar() {
 TETO_DO_LOG="${HEFESTO_KERNELWATCH_TETO_BYTES:-4194304}"
 BLOCO_DO_GIRO="${HEFESTO_KERNELWATCH_BLOCO_DO_GIRO:-20}"
 
+_passou_do_teto() {
+    [[ -f "$1" && ! -L "$1" && "$(stat -c %s "$1" 2>/dev/null || echo 0)" -gt "$2" ]]
+}
+
 girar_o_log() {
-    local alvo="${1:-${LOG:-}}" teto="${2:-${TETO_DO_LOG}}" tamanho
-    [[ -n "${alvo}" && -f "${alvo}" && ! -L "${alvo}" ]] || return 0
-    tamanho="$(stat -c %s "${alvo}" 2>/dev/null || echo 0)"
-    [[ "${tamanho}" -gt "${teto}" ]] || return 0
-    mv -f -- "${alvo}" "${alvo}.1" 2>/dev/null || true
+    local alvo="${1:-${LOG:-}}" teto="${2:-${TETO_DO_LOG}}"
+    [[ -n "${alvo}" ]] && _passou_do_teto "${alvo}" "${teto}" || return 0
+    {
+        if command -v flock >/dev/null 2>&1; then
+            flock -w 5 9 || return 0
+        fi
+        _passou_do_teto "${alvo}" "${teto}" || return 0
+        mv -f -- "${alvo}" "${alvo}.1" || return 0
+        : >>"${alvo}"
+    } 9<"$(dirname -- "${alvo}")" 2>/dev/null
     return 0
 }
 

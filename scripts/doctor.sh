@@ -3175,8 +3175,8 @@ check_kernel_watch() {
         fi
     fi
     local log="${HOME}/.local/state/hefesto-dualsense4unix/kernel.log"
-    [[ -f "${log}" ]] || log="${HOME}/.local/state/hefesto-dualsense4unix/storm.log"
-    if [[ ! -f "${log}" ]]; then
+    [[ -f "${log}" || -f "${log}.1" ]] || log="${HOME}/.local/state/hefesto-dualsense4unix/storm.log"
+    if [[ ! -f "${log}" && ! -f "${log}.1" ]]; then
         info "sem log do kernel-watch ainda (nasce no primeiro start/evento)"
         return
     fi
@@ -3186,7 +3186,7 @@ check_kernel_watch() {
     local base logs=()
     base="$(readlink -f "${log}" 2>/dev/null || echo "${log}")"
     [[ -f "${base}.1" ]] && logs+=("${base}.1")
-    logs+=("${log}")
+    [[ -f "${log}" ]] && logs+=("${log}")
 
     _quantos_desde() {
         awk -v tag="[$1]" -v corte="$2" \
@@ -3254,7 +3254,7 @@ check_kernel_watch() {
 check_familias_do_radio() {
     local log="${HOME}/.local/state/hefesto-dualsense4unix/kernel.log"
     local dias="${HEFESTO_DOCTOR_JANELA_DIAS:-7}" corte py saida
-    [[ -f "${log}" ]] || return 0
+    [[ -f "${log}" || -f "${log}.1" ]] || return 0
     corte="$(date -d "${dias} days ago" +%Y-%m-%d 2>/dev/null || echo 0000-00-00)"
     py="$(_python_do_produto)"
     [[ -n "${py}" ]] || { info "sem python para ler as famílias do rádio no kernel-watch"; return; }
