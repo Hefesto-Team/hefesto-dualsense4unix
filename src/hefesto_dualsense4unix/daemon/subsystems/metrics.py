@@ -1,6 +1,7 @@
 """Subsystem de métricas Prometheus — HTTP exposition text format (sem dep externa)."""
 from __future__ import annotations
 
+import asyncio
 import http.server
 import socketserver
 import threading
@@ -16,6 +17,9 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 _BIND_HOST = "127.0.0.1"
+
+PRAZO_DO_CLIENTE_S = 2.0
+PRAZO_DA_PARADA_S = 2.0
 
 ENV_METRICS_PORT = "HEFESTO_DUALSENSE4UNIX_METRICS_PORT"
 
@@ -265,6 +269,8 @@ def _make_handler(collector: MetricsCollector) -> type[http.server.BaseHTTPReque
     class _MetricsHandler(http.server.BaseHTTPRequestHandler):
         """Handler HTTP que serve o endpoint /metrics."""
 
+        timeout = PRAZO_DO_CLIENTE_S
+
         def do_GET(self) -> None:
             if self.path == "/metrics":
                 try:
@@ -286,8 +292,12 @@ def _make_handler(collector: MetricsCollector) -> type[http.server.BaseHTTPReque
     return _MetricsHandler
 
 
-class _ServidorDeMetricas(socketserver.TCPServer):
-    """``TCPServer`` que religa a porta em ``TIME_WAIT``.
+class _ServidorDeMetricas(socketserver.ThreadingTCPServer):
+    """``ThreadingTCPServer`` que religa a porta em ``TIME_WAIT``.
+
+    Cada conexão tem a sua thread, de fundo e sem ser esperada no ``server_close``: um cliente
+    que conecta e não diz nada não segura os pedidos seguintes nem a parada, e o handler o solta
+    em ``PRAZO_DO_CLIENTE_S``.
 
     O ``allow_reuse_address`` tem de existir ANTES do bind, e o bind é do
     construtor: atribuído à instância depois dele, não muda nada, e o daemon que
@@ -295,6 +305,8 @@ class _ServidorDeMetricas(socketserver.TCPServer):
     """
 
     allow_reuse_address = True
+    daemon_threads = True
+    block_on_close = False
 
 
 class MetricsSubsystem:
@@ -340,17 +352,24 @@ class MetricsSubsystem:
         logger.info("metrics_subsystem_started", host=_BIND_HOST, port=port)
 
     async def stop(self) -> None:
-        """Para o servidor HTTP de forma limpa. Idempotente."""
-        if self._server is not None:
+        """Para o servidor HTTP sem esperar cliente algum, fora do laço do serviço. Idempotente."""
+        servidor, self._server = self._server, None
+        fio, self._thread = self._thread, None
+        if servidor is not None:
             try:
-                self._server.shutdown()
-                self._server.server_close()
+                await asyncio.wait_for(
+                    asyncio.to_thread(servidor.shutdown), timeout=PRAZO_DA_PARADA_S
+                )
+            except asyncio.TimeoutError:
+                logger.warning("metrics_stop_timeout", prazo_s=PRAZO_DA_PARADA_S)
             except Exception as exc:
                 logger.warning("metrics_stop_error", err=str(exc))
-            self._server = None
-        if self._thread is not None:
-            self._thread.join(timeout=3.0)
-            self._thread = None
+            try:
+                servidor.server_close()
+            except Exception as exc:
+                logger.warning("metrics_stop_error", err=str(exc))
+        if fio is not None:
+            await asyncio.to_thread(fio.join, PRAZO_DA_PARADA_S)
         logger.info("metrics_subsystem_stopped")
 
     def is_enabled(self, config: DaemonConfig) -> bool:
