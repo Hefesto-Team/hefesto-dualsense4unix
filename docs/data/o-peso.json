@@ -5,18 +5,18 @@
       "data": "2026-11-29",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19207101,
+      "piso": 19408332,
       "por_item": {
         "assets": 643920,
-        "docs": 3627665,
-        "mockup": 1073773,
-        "outros": 105164,
-        "raiz": 135273,
-        "scripts": 1291370,
-        "src": 4040735,
-        "tests": 8289198
+        "docs": 3636205,
+        "mockup": 1107412,
+        "outros": 105168,
+        "raiz": 135333,
+        "scripts": 1291645,
+        "src": 4100051,
+        "tests": 8388595
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de hissopo-2911 (+201.231, de bromo, wok, erva, quiri, ipe e hissopo: provas e réguas novas em tests, src e mockup); o piso sobe ao número da integração para os conjuntos que seguem",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -35,10 +35,16 @@
           "de": 19046734,
           "para": 19234205,
           "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de harpa-2911 (+187.471, de kiwi, zinco, jirau e harpa: provas e réguas novas em tests e src); o piso sobe ao número da integração para os conjuntos que seguem"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 19207101,
+          "para": 19408332,
+          "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de hissopo-2911 (+201.231, de bromo, wok, erva, quiri, ipe e hissopo: provas e réguas novas em tests, src e mockup); o piso sobe ao número da integração para os conjuntos que seguem"
         }
       ],
       "unidade": "tokens",
-      "universo": 4326
+      "universo": 4377
     }
   },
   "orcamento": {
