@@ -225,6 +225,7 @@ def test_guardar_o_molde_da_escolha_do_perfil_do_jogo_leva_a_escolha_ao_jogo() -
 
 
 def test_reabrir_o_editor_edita_o_perfil_e_o_segundo_guardar_nao_cria_copia() -> None:
+    """D-2811-O-GUARDAR-DO-MOLDE-ESCOLHIDO-LEVA-A-ESCOLHA-AO-PERFIL-NOVO."""
     _o_jogo(f"molde:{MOLDE}")
     ctx, ponte = _ctx(), _a_ponte()
     _guarda_o_molde(ctx, ponte, {"r2": "BTN_LEFT"})
