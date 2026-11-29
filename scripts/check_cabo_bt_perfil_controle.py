@@ -120,6 +120,9 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                                 "ligar — é da tela",
     "controle-vivo-da-modificacao": "o chip troca o controle que o desenho da janela mostra — é da tela",
     "guardar-opcao-da-modificacao": "guarda uma opção da extensão no `opcoes.json` da extensão — é da máquina",
+    "opcao-por-jogo": "o «Para» da janela da extensão escolhe o jogo cujo valor a janela mostra — é da tela",
+    "opcao-ao-padrao": "o ↺ tira o valor próprio do jogo no `por-jogo.json` da extensão — é da "
+                       "máquina e do jogo, não de um controle",
     "mais-da-modificacao": "o ⋮ da extensão (atualizar, ver as permissões, remover) — é da máquina",
     "parar-tudo-da-modificacao": "o «Parar tudo» da janela pede à extensão que zere os aparelhos "
                                  "da extensão — é do serviço, não de um controle",
