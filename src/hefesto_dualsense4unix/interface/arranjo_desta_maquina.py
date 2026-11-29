@@ -7,6 +7,7 @@ import datetime as _dt
 import hashlib
 import json
 import secrets
+import sys
 import threading
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
@@ -33,6 +34,8 @@ ROTULO_DA_ANTERIOR = "a leitura anterior"
 CHAVE_DA_ENTREGA = "arranjo"
 
 CHAVE_DEPOIS_DE_GRAVAR = "arranjoGravado"
+
+CHAVE_SEM_LEITURA = "arranjoSemLeitura"
 
 COMO_ABRE = ""
 COMO_REEXAME = "releitura"
@@ -229,9 +232,33 @@ def porque_sem_leitura(carregar: Callable[[], Any] | None = None) -> str:
         documento = (carregar or carregar_maquina)()
     except Exception:
         return pagina_do_mapa.SEM_LEITURA
-    if _ha_o_que_desenhar(getattr(documento, "mapa", None)):
+    try:
+        ha = _ha_o_que_desenhar(getattr(documento, "mapa", None))
+    except Exception:
         return pagina_do_mapa.SEM_LEITURA
-    return pagina_do_mapa.SEM_MAPA
+    return pagina_do_mapa.SEM_LEITURA if ha else pagina_do_mapa.SEM_MAPA
+
+
+def a_leitura_falhou(erro: BaseException) -> dict[str, str]:
+    """A resposta de gesto que diz à página que a leitura levantou: a causa vai ao stderr e a
+    página recebe o porquê ``sem-leitura`` (:data:`CHAVE_SEM_LEITURA`)."""
+    print(f"mapa das entradas: a leitura deste computador falhou — {erro!r}", file=sys.stderr)
+    return {CHAVE_SEM_LEITURA: pagina_do_mapa.SEM_LEITURA}
+
+
+def lido_ou_porque(ler: Callable[[], dict[str, Any] | None]) -> tuple[dict[str, Any] | None, str]:
+    """``(o arranjo, "")`` se ``ler`` devolveu um; senão ``(None, o porquê)``.
+
+    Qualquer exceção de ``ler`` vira o porquê ``sem-leitura``, com a causa no stderr: a abertura
+    nunca fica sem resposta, e a página nunca fica no desenho de exemplo."""
+    try:
+        dado = ler()
+    except Exception as erro:
+        a_leitura_falhou(erro)
+        return None, pagina_do_mapa.SEM_LEITURA
+    if dado is not None:
+        return dado, ""
+    return None, porque_sem_leitura()
 
 
 def js_sem_leitura(porque: str) -> str:
@@ -637,6 +664,20 @@ def _a_hora(carimbo: float, agora: _dt.datetime) -> str:
     return texto if quando.date() == hoje else quando.strftime("%d/%m ") + texto
 
 
+def _carimbo_de(linha: Mapping[str, Any]) -> float | None:
+    """O carimbo da linha se ele vira uma hora; ``None`` quando falta, não é número, é NaN ou fica
+    fora da faixa que o calendário aceita (arquivo do diário corrompido)."""
+    cru = linha.get("carimbo")
+    if isinstance(cru, bool) or not isinstance(cru, (int, float)):
+        return None
+    carimbo = float(cru)
+    try:
+        _dt.datetime.fromtimestamp(carimbo).astimezone()
+    except (OverflowError, OSError, ValueError):
+        return None
+    return carimbo
+
+
 def _o_evento(linha: Mapping[str, Any]) -> tuple[str, str] | None:
     """``(a palavra, o tom)`` do evento, ou ``None`` quando ele não é uma linha do registro."""
     o_que = linha.get("o_que")
@@ -672,22 +713,23 @@ def _o_registro(
     for numero in sorted(mapa, key=lambda n: (not n.isdigit(), int(n) if n.isdigit() else 0, n)):
         entrada_de.setdefault(mapa[numero], numero)
     ouvindo = ""
+    datadas = [(linha, carimbo) for linha in linhas
+               if (carimbo := _carimbo_de(linha)) is not None]
     if not linhas:
         ouvindo = _SEM_REGISTRO
     else:
-        for linha in linhas:
+        for linha, carimbo in datadas:
             if linha.get("o_que") == diario_do_usb.COMECOU_A_OUVIR:
-                ouvindo = "Ouvindo desde " + _a_hora(float(linha["carimbo"]), agora)
+                ouvindo = "Ouvindo desde " + _a_hora(carimbo, agora)
             elif linha.get("o_que") == diario_do_usb.PAROU_DE_OUVIR and ouvindo:
-                ouvindo = "Sem ouvir desde " + _a_hora(float(linha["carimbo"]), agora)
+                ouvindo = "Sem ouvir desde " + _a_hora(carimbo, agora)
     saida: list[dict[str, str]] = []
     hubs_vistos: dict[tuple[str, str], float] = {}
-    for linha in reversed(linhas):
+    for linha, carimbo in reversed(datadas):
         evento = _o_evento(linha)
-        if evento is None or "carimbo" not in linha:
+        if evento is None:
             continue
         tipo = str(linha.get("tipo", ""))
-        carimbo = float(linha["carimbo"])
         if tipo == "Hub":
             chave = (str(linha.get("o_que")), str(linha.get("hub_fisico") or linha.get("no")))
             if chave in hubs_vistos and abs(hubs_vistos[chave] - carimbo) <= _JANELA_DO_HUB_S:

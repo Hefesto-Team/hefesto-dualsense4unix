@@ -76,7 +76,10 @@ def _gravou(recibo: Any, ctx: Contexto | None = None) -> dict[str, Any]:
     if not getattr(recibo, "gravou", False):
         raise RuntimeError(f"não gravei no mapa desta máquina ({recibo.motivo})")
     _o_rascunho_da_08_caducou()
-    dado = arranjo_desta_maquina.depois_de_gravar(faixas=_as_faixas(ctx))
+    try:
+        dado = arranjo_desta_maquina.depois_de_gravar(faixas=_as_faixas(ctx))
+    except Exception as erro:
+        return arranjo_desta_maquina.a_leitura_falhou(erro)
     return {} if dado is None else {arranjo_desta_maquina.CHAVE_DEPOIS_DE_GRAVAR: dado}
 
 
@@ -203,7 +206,10 @@ def entrada_ensinar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 @gesto(PAGINA, "reexaminar")
 def reexaminar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Examinar»: relê a máquina e devolve o arranjo novo para a página."""
-    dado = arranjo_desta_maquina.reexaminar(faixas=_as_faixas(ctx))
+    try:
+        dado = arranjo_desta_maquina.reexaminar(faixas=_as_faixas(ctx))
+    except Exception as erro:
+        return arranjo_desta_maquina.a_leitura_falhou(erro)
     if dado is None:
         raise RuntimeError("não li o mapa deste computador de novo")
     return {arranjo_desta_maquina.CHAVE_DA_ENTREGA: dado}
