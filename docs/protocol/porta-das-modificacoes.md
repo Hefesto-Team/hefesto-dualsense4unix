@@ -508,10 +508,31 @@ opcionais. A linha torta sai sozinha, e as outras ficam.
 
 O leitor que percorre uma pasta escolhida no emulador (a pasta de jogos que o `.ini` aponta, em qualquer
 disco) imprime o objeto `{"jogos": [...], "pastas": [...]}`: `jogos` é a mesma lista, e `pastas` são os
-caminhos absolutos que ele percorreu, até 64. São saída da extensão: na caixa, a `HOME`, a raiz, o escondido do
-topo da `HOME` e a pasta de outro programa não voltam. A data de cada pasta da última leitura entra na assinatura
-das bibliotecas, e o jogo que entra na assinatura faz a leitura sair de novo. A pasta torta (relativa, vazia, com
-byte nulo) sai sozinha; a lista sem o objeto continua valendo.
+caminhos absolutos que ele percorreu (a pasta de jogos e cada subpasta aberta), até 64. São saída da extensão: na
+caixa, a `HOME`, a raiz, o escondido do topo da `HOME` e a pasta de outro programa não voltam. A data de cada pasta
+da última leitura entra na assinatura das bibliotecas, e o jogo que entra na assinatura faz a leitura sair de novo.
+A pasta torta (relativa, vazia, com byte nulo) sai sozinha; a lista sem o objeto continua valendo.
+
+#### Os tetos da leitura, e o corte que se diz
+
+A saída do leitor tem teto: 1 MiB (`SAIDA_MAXIMA_DO_LEITOR`), 5000 jogos (`JOGOS_MAXIMOS_DO_LEITOR`) e 64 pastas, e
+o prazo do manifesto (`prazo_s`, até 10 s). O leitor para com folga abaixo deles (o teto de bytes das extensões da
+casa é 1 000 000) e diz que cortou no campo opcional `cortada` do objeto, um texto curto de até 120 letras («a lista
+passou de 1000000 bytes», «uma pasta não abriu»); `true` vale como «o leitor parou antes de listar tudo».
+
+- A biblioteca com `cortada` chega **lida**, com os jogos que vieram, e o aviso «a lista veio cortada: …» no erro
+  da biblioteca. A lista cortada segue como dúvida para quem precisa da lista inteira (a limpeza do Proton não apaga o que um jogo que
+  faltou pode usar, e o atalho de menu de um jogo não sai por ele não estar na lista cortada).
+- A saída que passa do teto de bytes sem o leitor ter avisado (um leitor sem a cura) não derruba a biblioteca: os
+  jogos que vieram inteiros no começo ficam, e o último, partido no meio, sai; só a saída sem nenhum jogo inteiro é
+  «não pôde ser lida». A lista de mais de 5000 jogos fica com os 5000 primeiros, e as pastas que o corte levou não
+  atualizam as da última leitura.
+- O leitor que sai com código diferente de zero entra no erro com a última linha do que escreveu no stderr, de uma
+  linha só e sem caminho da `HOME` (cada caminho vira `~`): «o leitor saiu com o código 1 · PermissionError: …». O
+  stderr de um leitor que saiu com zero não entra em nada.
+- O leitor percorre com `os.scandir` em pilha, filtra ao visitar e conta os arquivos vistos e o relógio; a pasta que
+  não abre (sem permissão, sumida) não derruba a leitura: os jogos das outras pastas ficam, e o `cortada` diz que
+  uma pasta não abriu.
 
 ### O atalho de menu dos jogos
 
