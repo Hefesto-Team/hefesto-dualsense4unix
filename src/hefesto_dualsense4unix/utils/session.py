@@ -129,8 +129,7 @@ class _Gravacao:
 
 @contextlib.contextmanager
 def _gravando(evento: str, **campos: Any) -> Iterator[_Gravacao]:
-    """O gravador único das marcas da sessão: o que levanta no corpo não sobe, vira ``warning`` e
-    a gravação diz que não gravou. Quem chama devolve ``gravacao.gravou``."""
+    """O gravador único das marcas: o erro do corpo vira ``warning`` e ``gravou`` fica falso."""
     gravacao = _Gravacao()
     try:
         yield gravacao
