@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "799 linhas de comentário e 52796 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53838,
+      "piso": 53891,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -196,7 +196,7 @@
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
-        "interface/desenho_da_experimental.py": 419,
+        "interface/desenho_da_experimental.py": 427,
         "interface/desenho_dos_lancadores.py": 363,
         "interface/hefesto_vivo.py": 399,
         "interface/janela.py": 212,
@@ -210,7 +210,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
-        "interface/pacotes/a07_lancadores.py": 810,
+        "interface/pacotes/a07_lancadores.py": 816,
         "interface/pacotes/a08_conexoes.py": 961,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 865,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas dos conjuntos lima-2911 (a vigia das extensões), bromo-2911 (o kit, o layout, o mapa das portas), wok-2911 (o apoio do segundo controle) e erva-2911 (o que o kit engole), de 29/11",
+      "razao": "o contrato das funções novas do conjunto quiri-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -779,10 +779,16 @@
           "de": 53616,
           "para": 53838,
           "razao": "o contrato das funções novas dos conjuntos lima-2911 (a vigia das extensões), bromo-2911 (o kit, o layout, o mapa das portas), wok-2911 (o apoio do segundo controle) e erva-2911 (o que o kit engole), de 29/11"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53838,
+          "para": 53891,
+          "razao": "o contrato das funções novas do conjunto quiri-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
-      "universo": 457
+      "universo": 459
     }
   }
 }
