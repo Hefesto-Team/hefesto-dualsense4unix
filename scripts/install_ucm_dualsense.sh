@@ -27,6 +27,9 @@ _aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ASSETS=""
 for cand in \
     "${_aqui}/../assets/ucm" \
+    "${_aqui}/../ucm" \
+    "${_aqui}/../share/hefesto-dualsense4unix/ucm" \
+    "/app/share/hefesto-dualsense4unix/ucm" \
     "/usr/share/hefesto-dualsense4unix/ucm" \
     "/usr/local/share/hefesto-dualsense4unix/ucm"; do
     [[ -f "${cand}/DualSense-gancho.conf" ]] && { ASSETS="${cand}"; break; }

@@ -368,6 +368,11 @@ python3Packages.buildPythonApplication rec {
         $out/share/hefesto-dualsense4unix/scripts/fix_wireplumber_default_source.sh
     install -Dm755 scripts/install_snd_quirk.sh \
         $out/share/hefesto-dualsense4unix/scripts/install_snd_quirk.sh
+    install -Dm755 scripts/install_ucm_dualsense.sh \
+        $out/share/hefesto-dualsense4unix/scripts/install_ucm_dualsense.sh
+    install -Dm644 -t $out/share/hefesto-dualsense4unix/ucm/ \
+        assets/ucm/DualSense-gancho.conf \
+        assets/ucm/DualSense-HiFi.conf
 
     # Catalogos i18n compilados.
     if [ -d locale ]; then
