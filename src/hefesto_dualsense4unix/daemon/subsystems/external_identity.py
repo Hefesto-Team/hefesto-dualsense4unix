@@ -91,6 +91,7 @@ from hefesto_dualsense4unix.daemon.subsystems.identity import (
     KIND_DUALSENSE,
     KIND_EXTERNAL,
     ORDER_FIELD,
+    RelatorDaGravacao,
     _read_machine_id,
     merged_order_payload,
     order_entries,
@@ -295,6 +296,7 @@ class ExternalIdentityRegistry:
         self._connected: set[str] = set()
         self._volatile_absences: dict[str, int] = {}
         self._dirty = False
+        self._cartorio = RelatorDaGravacao("external_identity_save")
         self._loaded = False
         self._ds_presence: Callable[[], set[int]] | None = None
         self._ultimo_piso = 0
@@ -567,7 +569,7 @@ class ExternalIdentityRegistry:
             self._prune_volatile_locked(vivos)
             if self._dirty:
                 self._save_locked()
-                self._dirty = False
+                self._dirty = self._cartorio.nao_gravado
             soltar_os_dualsense = self._soltar_os_dualsense
         if chegou_gente_nova and soltar_os_dualsense is not None:
             with contextlib.suppress(Exception):
@@ -635,7 +637,7 @@ class ExternalIdentityRegistry:
             if changed:
                 self._dirty = True
                 self._save_locked()
-                self._dirty = False
+                self._dirty = self._cartorio.nao_gravado
 
 
     def load(self) -> None:
@@ -757,9 +759,15 @@ class ExternalIdentityRegistry:
                     },
                 )
                 escrever_inteiro(path, json.dumps(data, ensure_ascii=False))
+                self._cartorio.gravou()
                 logger.debug("external_fila_salva", ordem=data[ORDER_FIELD])
         except Exception as exc:
-            logger.debug("external_identity_save_falhou", err=str(exc))
+            self._cartorio.falhou(exc)
+
+    @property
+    def fila_nao_gravada(self) -> bool:
+        """``True`` enquanto a última gravação da fila de fora falhou."""
+        return self._cartorio.nao_gravado
 
 
 class ExternalImuEnabler:

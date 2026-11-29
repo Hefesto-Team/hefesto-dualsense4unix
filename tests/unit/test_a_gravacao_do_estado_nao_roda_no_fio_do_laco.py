@@ -168,7 +168,7 @@ def test_a_falha_do_disco_deixa_o_arquivo_de_antes_inteiro_e_sem_temporario(
     antes = (config / "controllers.json").read_bytes()
     dito: list[str] = []
     monkeypatch.setattr(
-        id_mod.logger, "debug", lambda evento, **_kw: dito.append(evento)
+        id_mod.logger, "warning", lambda evento, **_kw: dito.append(evento)
     )
     disco.falha = OSError(28, "sem espaço")
 

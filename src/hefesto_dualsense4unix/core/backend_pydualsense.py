@@ -504,6 +504,10 @@ def _read_feature_via_hidraw(
         os.close(fd)
 
 
+class _QuadroNaoMontadoError(Exception):
+    """O ``prepareReport`` não montou o quadro: a volta não escreve nada neste tique."""
+
+
 class NoDeOutroControleError(OSError):
     """O nó hidraw aberto pelo caminho copiado é de OUTRO controle (o número foi reusado)."""
 
@@ -1241,31 +1245,35 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 if not self._output_muted:
                     dono_do_rumble = self._rumble_active or self._rumble_stop_pending
                     geracao = self._geracao_da_saida
-                    out = self.prepareReport()
-                    now = time.monotonic()
-                    mudou = out != self._last_out_report
-                    if mudou:
-                        self._last_change_at = now
-                    confirmando = (
-                        now - self._last_change_at
-                    ) < OUT_REPORT_KEEPALIVE_CONFIRMACAO_SEC
-                    vencido = (now - self._last_write_at) >= OUT_REPORT_KEEPALIVE_SEC
-                    deve_escrever = mudou or (
-                        vencido and (dono_do_rumble or confirmando)
-                    )
-                    if deve_escrever and self._a_saida_espera_a_entrada(now):
-                        self._saida_adiada_pelo_silencio = True
-                        deve_escrever = False
-                    elif (
-                        self._saida_adiada_pelo_silencio
-                        and not self._a_saida_espera_a_entrada(now)
-                    ):
-                        deve_escrever = True
-                        self._saida_adiada_pelo_silencio = False
-                    if deve_escrever:
-                        escrito = self.writeReport(out, geracao=geracao)
-                        self._last_out_report, self._last_write_at = out, now
-                        _o_quadro_saiu(self, out, escrito)
+                    try:
+                        out: list[int] | None = self.prepareReport()
+                    except _QuadroNaoMontadoError:
+                        out = None
+                    if out is not None:
+                        now = time.monotonic()
+                        mudou = out != self._last_out_report
+                        if mudou:
+                            self._last_change_at = now
+                        confirmando = (
+                            now - self._last_change_at
+                        ) < OUT_REPORT_KEEPALIVE_CONFIRMACAO_SEC
+                        vencido = (now - self._last_write_at) >= OUT_REPORT_KEEPALIVE_SEC
+                        deve_escrever = mudou or (
+                            vencido and (dono_do_rumble or confirmando)
+                        )
+                        if deve_escrever and self._a_saida_espera_a_entrada(now):
+                            self._saida_adiada_pelo_silencio = True
+                            deve_escrever = False
+                        elif (
+                            self._saida_adiada_pelo_silencio
+                            and not self._a_saida_espera_a_entrada(now)
+                        ):
+                            deve_escrever = True
+                            self._saida_adiada_pelo_silencio = False
+                        if deve_escrever:
+                            escrito = self.writeReport(out, geracao=geracao)
+                            self._last_out_report, self._last_write_at = out, now
+                            _o_quadro_saiu(self, out, escrito)
                 self._dormir_a_volta(acordar, lidos=bool(lidos))
             except (OSError, AttributeError) as exc:
                 self.connected = False
@@ -1829,10 +1837,42 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
                 report = list(rep.build_usb_report(common))
             if stop_pending:
                 self._rumble_stop_pending = False
-            return report
-        except Exception:
-            fallback: list[int] = super().prepareReport()
-            return fallback
+        except Exception as exc:
+            self._dizer_o_quadro_que_nao_montou(exc)
+            raise _QuadroNaoMontadoError(type(exc).__name__) from exc
+        self._dizer_o_quadro_que_voltou()
+        return report
+
+    def _dizer_o_quadro_que_nao_montou(self, exc: BaseException) -> None:
+        """A primeira falha de cada tipo sai em ``error`` (tipo, mensagem, nó); as seguintes contam.
+
+        O quadro que não monta não passa pelo upstream, que ignora as políticas do
+        ``_build_common`` (dono do áudio, LED pelo sysfs, vibração só com dono): a volta não
+        escreve.
+        """
+        contagem = getattr(self, "_quadros_nao_montados", None)
+        if contagem is None:
+            contagem = {}
+            self._quadros_nao_montados = contagem
+        tipo = type(exc).__name__
+        contagem[tipo] = contagem.get(tipo, 0) + 1
+        if contagem[tipo] == 1:
+            logger.error(
+                "quadro_nao_montado",
+                tipo=tipo,
+                err=str(exc),
+                path=getattr(self, "_pinned_path", None),
+            )
+
+    def _dizer_o_quadro_que_voltou(self) -> None:
+        contagem = getattr(self, "_quadros_nao_montados", None)
+        if contagem:
+            logger.info(
+                "quadro_voltou_a_montar",
+                quadros_perdidos=dict(contagem),
+                path=getattr(self, "_pinned_path", None),
+            )
+            self._quadros_nao_montados = {}
 
     def writeReport(  # noqa: N802
         self, outReport: list[int], geracao: int | None = None  # noqa: N803
