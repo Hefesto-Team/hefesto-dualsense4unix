@@ -123,6 +123,7 @@ def test_todo_gesto_do_html_tem_dono_ou_esta_declarado_sem_dono(a07):
     com_dono = {n for (p, n) in pacotes.GESTOS if p == PAGINA}
     no_html -= pacotes.camada.GESTOS_DO_MENU
     no_html -= pacotes.camada.GESTOS_DA_MOLDURA
+    no_html -= {n for (p, n) in pacotes.GESTOS if p == "*"}
     assert no_html <= com_dono, (
         f"a página tem gestos que ninguém atende: {sorted(no_html - com_dono)}")
     assert com_dono - no_html <= {"consertar", "ver-o-que-impede",
