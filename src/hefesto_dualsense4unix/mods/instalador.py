@@ -60,6 +60,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     o_que_a_permissao_deixa,
     pedidos_do_sim,
     permissoes_novas,
+    versao_do_hefesto,
 )
 from hefesto_dualsense4unix.utils import xdg_paths
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -323,6 +324,7 @@ class Entrada(BaseModel):
     versao_esperando: str = ""
     commit_esperando: str = ""
     motivo_da_espera: str = ""
+    hefesto_da_recusa: str = ""
     aviso_aceito: str = ""
     preparo_aceito: list[str] = []
     desfazer_aceito: list[str] = []
@@ -1673,13 +1675,14 @@ def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str
         entrada.versao_esperando = manifesto.versao
         entrada.commit_esperando = commit
         entrada.motivo_da_espera = motivo
+        entrada.hefesto_da_recusa = ""
         return entrada
 
     return mudar_o_registro(lg, _marca)
 
 
 def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> None:
-    """Grava na linha o commit recusado e o motivo; o código de agora fica."""
+    """Grava na linha o commit recusado, o motivo e o Hefesto que recusou; o código fica."""
     def _marca(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is None or entrada.origem == "local" or not recusa.commit:
@@ -1687,6 +1690,7 @@ def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> N
         entrada.versao_esperando = recusa.versao
         entrada.commit_esperando = recusa.commit
         entrada.motivo_da_espera = recusa.frase
+        entrada.hefesto_da_recusa = versao_do_hefesto()
 
     mudar_o_registro(lg, _marca)
 
@@ -1819,6 +1823,7 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
         entrada.commit_esperando = entrada.commit
         entrada.motivo_da_espera = (
             f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}.")
+        entrada.hefesto_da_recusa = ""
         entrada.versao, entrada.commit = entrada.versao_anterior, entrada.commit_anterior
         entrada.versao_anterior = entrada.commit_anterior = ""
         if entrada.aceite_anterior is not None:
@@ -1872,6 +1877,8 @@ def atualizar(
 def commit_novo(entrada: Entrada, *, lugares: Lugares | None = None) -> str | None:
     """O commit do endereço quando ele é outro que o instalado e o que já espera.
 
+    O que espera por recusa da versão volta quando o Hefesto que roda é outro que o que recusou.
+
     ``None`` sem novidade ou para a origem «local», que nunca pergunta ao git. O endereço que
     não responde (sem rede) levanta :class:`SemRespostaDoGitError`, e a referência que não
     existe ou o git que não roda, :class:`InstalacaoRecusadaError`; nos dois quem pergunta tenta
@@ -1891,7 +1898,9 @@ def commit_novo(entrada: Entrada, *, lugares: Lugares | None = None) -> str | No
             raise SemRespostaDoGitError(
                 f"O git não respondeu sobre «{entrada.nome}».", resposta.motivo)
         raise InstalacaoRecusadaError(f"«{entrada.nome}»: {resposta.motivo}.")
-    if resposta.commit in (entrada.commit, entrada.commit_esperando):
+    if resposta.commit == entrada.commit or (
+            resposta.commit == entrada.commit_esperando
+            and entrada.hefesto_da_recusa in ("", versao_do_hefesto())):
         return None
     return resposta.commit
 
