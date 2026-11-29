@@ -58,6 +58,7 @@ desenho vive um tique. Esta ficou eloquente por ONZE DIAS sem ninguém a pintar,
 e o que estava na tela era afirmação. Um arquivo que nasce com número é um
 arquivo que mente quando o tique não vem.
 """
+import functools
 import pathlib
 import re
 import sys
@@ -161,8 +162,9 @@ INVERTER = (
 _PECA_DO_BOTAO = {"l3": "stick_l", "r3": "stick_r", "create": "share"}
 
 
+@functools.lru_cache(maxsize=1)
 def _pecas() -> dict:
-    """O mapa das peças (`docs/data/pecas-do-dualsense.csv` desta instalação), por id."""
+    """O mapa das peças (`docs/data/pecas-do-dualsense.csv` desta instalação), por id, lido UMA vez."""
     import csv
 
     linhas = [x for x in (ler_arquivo_do_repo("docs/data/pecas-do-dualsense.csv") or "")
