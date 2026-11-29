@@ -16,7 +16,8 @@ Réguas:
 
 MORDIDAS (29/11/2026, md5 conferido): ``ler`` sem o ``do_jogo`` reprova as réguas 1 e 3; o
 supervisor sem ``deixar_o_em_cena`` reprova a régua 2; o ``_guardar_a_opcao_da_modificacao`` sem o
-``jogo`` grava no padrão e reprova a régua 3.
+``jogo`` grava no padrão e reprova a régua 3; a cópia com o ``por-jogo.json`` cru, sem passar
+pelo ``do_jogo``, leva à extensão o valor fora da faixa e a chave, e reprova a régua 2.
 """
 
 from __future__ import annotations
