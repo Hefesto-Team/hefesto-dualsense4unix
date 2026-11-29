@@ -313,3 +313,47 @@ def test_o_perfil_ativado_pela_linha_de_comando_diz_o_mesmo(
     desfecho = ipc_bridge.pedir_ao_servico("profile.switch", {"name": "Perfil"})
     chamada_ao_servico.sair_se_o_servico_vive(console, desfecho)
     assert "vale só até reiniciar" in buffer.getvalue()
+
+
+DELEGAM: dict[str, str] = {"_handle_gamepad_mask_set": "_handle_gamepad_emulation_set"}
+
+
+def _handlers_que_dizem_se_guardou() -> set[str]:
+    linhas = (SRC / "daemon" / "ipc_handlers.py").read_text(encoding="utf-8").splitlines()
+    achados: set[str] = set()
+    for i, linha in enumerate(linhas):
+        if linha.strip() == "@diz_se_guardou":
+            seguinte = linhas[i + 1].strip()
+            achados.add(seguinte.split("def ", 1)[1].split("(", 1)[0])
+    return achados
+
+
+def _metodos_do_servidor() -> dict[str, str]:
+    import re
+
+    texto = (SRC / "daemon" / "ipc_server.py").read_text(encoding="utf-8")
+    return dict(re.findall(r'"([\w.]+)": self\.(_handle_\w+),', texto))
+
+
+def test_todo_handler_que_diz_se_guardou_tem_o_caso_dele() -> None:
+    assert _handlers_que_dizem_se_guardou() == {nome for nome, _p in PEDIDOS.values()}
+
+
+def test_o_contrato_lista_os_pedidos_que_dizem_se_guardou() -> None:
+    import re
+
+    decorados = _handlers_que_dizem_se_guardou()
+    fonte = (SRC / "daemon" / "ipc_handlers.py").read_text(encoding="utf-8")
+    for quem, para in DELEGAM.items():
+        corpo = fonte.split(f"async def {quem}(", 1)[1].split("\n    async def ", 1)[0]
+        assert f"self.{para}(" in corpo
+    esperado = {
+        metodo for metodo, handler in _metodos_do_servidor().items()
+        if handler in decorados or DELEGAM.get(handler) in decorados
+    }
+    contrato = (ROOT / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
+    secao = contrato.split("### `guardado`", 1)[1].split("\n### ", 1)[0]
+    lista = re.search(r"Todo pedido que grava escolha da sessão \(([^)]*)\)", secao)
+    assert lista is not None
+    listados = {m.strip() for m in lista.group(1).replace("\n", " ").split(",")}
+    assert listados == esperado
