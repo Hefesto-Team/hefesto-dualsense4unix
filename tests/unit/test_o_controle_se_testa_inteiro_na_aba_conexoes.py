@@ -342,3 +342,13 @@ def test_o_desenho_tem_a_linha_teste_nos_quatro_cartoes_e_a_janela() -> None:
     comeco = janela.index('data-campo="teste-lista"')
     lista = janela[comeco:janela.index('data-gesto="teste-copiar"')]
     assert "Alto-falante" not in lista and "Microfone" not in lista
+
+
+def test_a_leitura_torta_nao_entra_na_medida(a08: Any) -> None:
+    a08.comecar_o_teste(P1, agora=0.0)
+    torta = _entrada(P1, "usb")
+    torta["inputs"]["lx"] = "135"
+    a08.acumular_o_teste(torta, 0.1)
+    torta["inputs"]["lx"] = True
+    a08.acumular_o_teste(torta, 0.2)
+    assert not a08._TESTE.leu and a08._TESTE.repouso_e == []

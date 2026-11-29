@@ -2827,10 +2827,10 @@ def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
         lido = entrada.get("inputs")
         if not isinstance(lido, dict):
             return
-        try:
-            eixos = tuple(int(lido[k]) for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw"))
-        except (KeyError, TypeError, ValueError):
+        crus = [lido.get(k) for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")]
+        if not all(isinstance(v, int) and not isinstance(v, bool) for v in crus):
             return
+        eixos = tuple(int(v) for v in crus)
         m.leu = True
         if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
             m.repouso_e.append((eixos[0], eixos[1]))
@@ -6366,11 +6366,7 @@ def teste_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "teste-zona-morta", grava="perfil.analogicos.set")
 def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Usar zona morta de N%»: a zona que cobre o desvio medido vai à peça deste controle.
-
-    D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO: o desvio se corrige no computador, pelo perfil.
-    O número sai da medida desta janela, nunca do clique.
-    """
+    """«Usar zona morta de N%»: a zona da medida (nunca a do clique) vai à peça (D-2409)."""
     uniq = _uniq_do_teste(ctx)
     ficha = ficha_do_teste(_TESTE, ctx.por_uniq(uniq), "", time.monotonic(),
                            _zona_morta_de_agora(ctx, uniq))
