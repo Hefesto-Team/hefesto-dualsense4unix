@@ -72,10 +72,10 @@ echo '{"jsonrpc":"2.0","id":1,"method":"daemon.reload",
   | nc -U "$XDG_RUNTIME_DIR/hefesto-dualsense4unix/hefesto-dualsense4unix.sock"
 ```
 
-Segurar o PS sozinho por 10 segundos desliga aquele controle, e só ele: o pedido
-sai pelo rádio, nos quatro controles e em todo modo; no cabo o pedido recusa sem
-escrever. Qualquer outro botão junto do PS, inclusive os gatilhos e as pás do Edge,
-vira combinação dos Gestos do PS e cancela o prazo.
+Segurar o PS sozinho por 10 segundos desliga aquele controle, e só ele, em
+qualquer modo, quando ele está ligado pelo Bluetooth; pelo cabo ele continua
+ligado. Qualquer outro botão apertado junto do PS, inclusive os gatilhos e as pás
+do Edge, faz uma combinação dos Gestos do PS e cancela os 10 segundos.
 
 Segurar o PS por um tempo menor não faz nada por padrão. `ps_long_press_ms` maior
 que zero liga esse gesto (ele pausa o mouse e o teclado, como o PS + Options),
