@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "794 linhas de comentário e 52709 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53503,
+      "piso": 53541,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -107,13 +107,13 @@
         "integrations/arranjo_da_mesa.py": 126,
         "integrations/atalhos_dos_lancadores.py": 44,
         "integrations/audio_control.py": 140,
-        "integrations/audio_ks_dualsense.py": 218,
+        "integrations/audio_ks_dualsense.py": 224,
         "integrations/bluez_dbus.py": 128,
         "integrations/camadas_vulkan.py": 66,
         "integrations/canal_do_microfone.py": 129,
         "integrations/canal_sem_imu.py": 101,
         "integrations/censo_do_barramento.py": 199,
-        "integrations/censo_dos_lancadores.py": 320,
+        "integrations/censo_dos_lancadores.py": 335,
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
@@ -163,12 +163,12 @@
         "integrations/receptor_sem_fio.py": 93,
         "integrations/reposicao_dos_lancadores.py": 54,
         "integrations/retrato_do_som.py": 132,
-        "integrations/sentinela_do_wrapper.py": 153,
+        "integrations/sentinela_do_wrapper.py": 159,
         "integrations/sinal_da_barra.py": 180,
         "integrations/steam_em_caixa.py": 59,
-        "integrations/steam_input_ponte.py": 193,
+        "integrations/steam_input_ponte.py": 195,
         "integrations/steam_launch_options.py": 470,
-        "integrations/storm_doctor.py": 138,
+        "integrations/storm_doctor.py": 142,
         "integrations/tela_do_jogo.py": 67,
         "integrations/transiente_do_jogo.py": 121,
         "integrations/uhid_blueprint.py": 84,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto bambu-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -733,6 +733,12 @@
           "de": 53429,
           "para": 53506,
           "razao": "o contrato das funções novas do conjunto xadrez-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53503,
+          "para": 53541,
+          "razao": "o contrato das funções novas do conjunto bambu-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
