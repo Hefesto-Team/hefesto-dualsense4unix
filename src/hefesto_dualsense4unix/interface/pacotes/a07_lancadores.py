@@ -2807,8 +2807,7 @@ def _nomes_das_instaladas(lg: Any) -> dict[str, str]:
 
 
 def _saiu(ids: Sequence[str], nomes: dict[str, str], entrou: str = "") -> str:
-    """« Saiu a X.» (ou « Saíram a X e a Y.»), com o espaço da frase de antes; vazio sem nenhuma.
-    A que tem o nome ``entrou``, o da que tomou o lugar, é citada pelo id."""
+    """« Saiu a X.» (ou « Saíram a X e a Y.»), com o espaço da frase de antes; vazio sem nenhuma."""
     from hefesto_dualsense4unix.mods.instalador import nome_na_frase
 
     if not ids:
