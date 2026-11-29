@@ -51,7 +51,7 @@
       "data": "2026-11-29",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 941,
+      "piso": 939,
       "por_item": {
         "__init__.py": 1,
         "app/actions/config/secao_orcamento.py": 1,
@@ -117,7 +117,6 @@
         "integrations/audio_ks_dualsense.py": 11,
         "integrations/bluez_dbus.py": 8,
         "integrations/camadas_vulkan.py": 13,
-        "integrations/canal_do_microfone.py": 1,
         "integrations/censo_do_barramento.py": 2,
         "integrations/censo_do_gabinete.py": 2,
         "integrations/censo_dos_lancadores.py": 2,
@@ -128,7 +127,6 @@
         "integrations/desktop_notifications.py": 2,
         "integrations/diario_do_radio.py": 3,
         "integrations/dualsense_bt_audio.py": 15,
-        "integrations/eleicao_de_microfone.py": 1,
         "integrations/endpoint_de_haptica.py": 6,
         "integrations/entradas_do_gabinete.py": 3,
         "integrations/exame_da_mesa.py": 5,
@@ -200,7 +198,7 @@
         "utils/single_instance.py": 9,
         "utils/tela_de_mentira.py": 3
       },
-      "razao": "a vigia das extensões ganha o try que registra a falha e segue (sprint A-VIGIA-DAS-EXTENSOES-NAO-DESISTE-NEM-MORRE-CALADA-01, conjunto lima-2911)",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-10",
@@ -258,7 +256,7 @@
         }
       ],
       "unidade": "remendos",
-      "universo": 454
+      "universo": 457
     }
   }
 }
