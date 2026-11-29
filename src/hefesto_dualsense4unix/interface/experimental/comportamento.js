@@ -5,6 +5,13 @@
   document.addEventListener('click', function(e){
     var b = e.target.closest('.seg button');
     if (b){ b.parentElement.querySelectorAll('button').forEach(function(x){ x.classList.toggle('on', x === b); });
+            var v = b.dataset.valor, cx = b.closest('.tn-cx');
+            if (v && cx){
+              cx.querySelectorAll('input[type=hidden][data-escolha]').forEach(function(h){ h.value = v; });
+              cx.querySelectorAll('[data-por-escolha]').forEach(function(el){
+                var s = el.dataset[v]; if (s === undefined) return;
+                if (el.tagName === 'INPUT') el.placeholder = s; else el.textContent = s; });
+            }
             b.dispatchEvent(new CustomEvent('escolha', {bubbles:true})); }
     var t = e.target.closest('.nj-tog[data-on]');
     if (t){ t.classList.toggle('ligado'); t.querySelector('.txt').textContent = t.classList.contains('ligado') ? t.dataset.on : t.dataset.off; }
