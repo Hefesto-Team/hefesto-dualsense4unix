@@ -23,3 +23,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+
+## 08-conexoes.html
+- **29/11/2026** — a janela «Testar o controle» (O-CONTROLE-SE-TESTA-INTEIRO-NA-ABA-CONEXOES-01, desenho A escolhido em 19/11): a linha «Teste» nos cartões e a janela das medidas. O `--publicar 08` é da costura do conjunto `esteva-2911`. Até publicar, a página publicada não tem a linha nem a janela: o pacote escreve os quatro campos do teste, que não têm onde pousar, nenhum gesto novo chega e o teste não mede nada. O gerador também traz o `base-comum.js` de hoje (o `aria-checked` das chaves acesas), que a página publicada ainda não tem.
