@@ -6,7 +6,7 @@
       <a class="tn-x" href="#" title="Fechar">&times;</a>
     </div>
     <div class="tn-corpo">
-      <div class="lanc-novo-campo"><span>Como ele entra</span><div class="seg mini"><button class="on" data-dica="Um programa já instalado nesta máquina">Do sistema</button><button data-dica="Um pacote de extensão, como o Kyty">Como extensão</button></div></div>
+      <div class="lanc-novo-campo"><span>Como ele entra</span><div class="seg mini"><button class="on" data-valor="sistema" data-dica="Um programa já instalado nesta máquina">Do sistema</button><button data-valor="extensao" data-dica="Um pacote de extensão, como o Kyty">Como extensão</button></div><input type="hidden" data-linha="lanc-novo-como" data-escolha value="sistema"></div>
       <label class="lanc-novo-campo">
         <span>Como ele se chama</span>
         <input type="text" data-linha="lanc-novo-rotulo" placeholder="Meu emulador">
@@ -14,12 +14,15 @@
       <label class="lanc-novo-campo">
         <span>Onde ele está</span>
         <div class="lanc-novo-linha">
-          <input type="text" data-linha="lanc-novo-alvo"
+          <input type="text" data-linha="lanc-novo-alvo" data-por-escolha
+                 data-sistema="Emulador  ·  /opt/emulador/emulador  ·  org.exemplo.emulador"
+                 data-extensao="https://github.com/…  ·  a pasta da extensão"
                  placeholder="Emulador  ·  /opt/emulador/emulador  ·  org.exemplo.emulador">
           <a class="btn" href="#novo-lancador"
              data-gesto="procurar-o-arquivo"
              data-hef-forma="novo-lancador"
-             >Escolher a pasta…</a>
+             data-por-escolha data-sistema="Escolher o arquivo…" data-extensao="Escolher a pasta…"
+             >Escolher o arquivo…</a>
         </div>
       </label>
     </div>
