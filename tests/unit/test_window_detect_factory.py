@@ -456,6 +456,86 @@ class TestAPonteDoKWin:
             ponte.janela_ativa(1.0)
 
 
+class TestOScriptDoKWinNuncaCaiNoTmp:
+    """O script que o KWin carrega mora na pasta de execução do produto, privada e sem link."""
+
+    def _ponte_sem_pasta(
+        self, monkeypatch: pytest.MonkeyPatch, pasta: Path | None
+    ) -> Any:
+        import socket
+
+        from jeepney.io.blocking import DBusConnection
+
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        nosso, do_kwin = socket.socketpair()
+        _KWinNoSoquete(do_kwin, ("firefox", "Aba", 42))
+        conexao = DBusConnection(nosso)
+        monkeypatch.setattr("jeepney.io.blocking.open_dbus_connection", lambda bus: conexao)
+        return kwin_toplevel.PonteJeepney(onde_escrever=pasta)
+
+    def test_sem_xdg_runtime_dir_o_script_vai_para_a_pasta_de_execucao_do_produto(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """MORDIDA: devolva o recuo ``os.environ.get("XDG_RUNTIME_DIR") or "/tmp"`` à ponte."""
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.utils import xdg_paths
+
+        execucao = tmp_path / "run" / "hefesto-dualsense4unix"
+        monkeypatch.delenv("XDG_RUNTIME_DIR", raising=False)
+        monkeypatch.setattr(xdg_paths, "_DIRS", SimpleNamespace(
+            user_runtime_dir=str(execucao), user_cache_dir=str(tmp_path / "cache")))
+        ponte = self._ponte_sem_pasta(monkeypatch, None)
+        try:
+            assert ponte.janela_ativa(1.0) == ("firefox", "Aba", 42)
+        finally:
+            ponte.fechar()
+
+        assert ponte._script == execucao / "kwin-janela-ativa.js"
+        assert not str(ponte._script).startswith("/tmp/hefesto-dualsense4unix")
+        assert ponte._script.stat().st_mode & 0o777 == 0o600
+
+    def test_o_link_plantado_no_lugar_do_script_nao_escreve_no_alvo(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """MORDIDA: devolva o ``write_text`` que segue link ao gravar o script."""
+        pasta = tmp_path / "privada"
+        pasta.mkdir(mode=0o700)
+        alvo = tmp_path / "alvo.txt"
+        alvo.write_text("intacto\n", encoding="utf-8")
+        (pasta / "kwin-janela-ativa.js").symlink_to(alvo)
+        ponte = self._ponte_sem_pasta(monkeypatch, pasta)
+        try:
+            assert ponte.janela_ativa(1.0) == ("firefox", "Aba", 42)
+        finally:
+            ponte.fechar()
+
+        assert alvo.read_text(encoding="utf-8") == "intacto\n"
+        assert not (pasta / "kwin-janela-ativa.js").is_symlink()
+
+    @pytest.mark.parametrize("estrago", ["link", "aberta"])
+    def test_a_pasta_que_nao_e_privada_recusa_o_script(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, estrago: str
+    ) -> None:
+        """MORDIDA: tire a conferência de dono, modo e link da pasta do script."""
+        de_verdade = tmp_path / "de-verdade"
+        de_verdade.mkdir(mode=0o700)
+        pasta = tmp_path / "plantada"
+        if estrago == "link":
+            pasta.symlink_to(de_verdade)
+        else:
+            pasta.mkdir()
+            pasta.chmod(0o777)
+        ponte = self._ponte_sem_pasta(monkeypatch, pasta)
+
+        with pytest.raises(OSError):
+            ponte.janela_ativa(1.0)
+
+        assert not (de_verdade / "kwin-janela-ativa.js").exists()
+        assert not (pasta / "kwin-janela-ativa.js").exists()
+
+
 class TestGnomeEmWaylandSemDisplay:
     """GNOME (Mutter) em Wayland: sem extensão do Shell não há canal, e o produto diz isso."""
 
