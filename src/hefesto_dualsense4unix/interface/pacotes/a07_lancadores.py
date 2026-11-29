@@ -1173,6 +1173,18 @@ def _pastas_de_atalhos_para_a_frase() -> tuple[str, ...]:
         return ()
 
 
+NOME_ANTES_DO_ARQUIVO = "Diga como ele se chama antes de escolher o arquivo"
+
+
+class RecusaNoCampoError(ValueError):
+    """A recusa que a tela conserta num campo: o piloto leva o foco ao `data-linha` de nome
+    `campo` e põe a frase na dica dele. `procurar_o_arquivo` a levanta antes do seletor."""
+
+    def __init__(self, frase: str, campo: str) -> None:
+        super().__init__(frase)
+        self.campo = campo
+
+
 @gesto("07-lancadores.html", desenho.PROCURAR_O_ARQUIVO, grava="machine_declare")
 def procurar_o_arquivo(ctx: Contexto, o: dict[str, Any], p: Any
                        ) -> dict[str, Any] | None:
@@ -1207,11 +1219,13 @@ def procurar_o_arquivo(ctx: Contexto, o: dict[str, Any], p: Any
     """
     if _entra_como_extensao(o):
         return escolher_arquivo_da_modificacao(ctx, o, p)
+    rotulo, _digitado = _o_que_o_usuario_digitou(o)
+    if not (_PARA_QUEM or chave_do_rotulo(rotulo)):
+        raise RecusaNoCampoError(NOME_ANTES_DO_ARQUIVO, desenho.NOVO_ROTULO)
     caminho = p.escolher_arquivo(TITULO_DO_SELETOR, padrao="*.desktop",
                                  sugestao=_pasta_de_partida())
     if not caminho:
         return None
-    rotulo, _digitado = _o_que_o_usuario_digitou(o)
     recado = _guardar_onde_ele_esta(p, rotulo, str(caminho),
                                     _achar_o_que_o_usuario_apontou)
     return {**_resposta(VIGIA.ler(), ctx.state), "recado": recado}

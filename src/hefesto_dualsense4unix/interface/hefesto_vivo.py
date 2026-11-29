@@ -325,6 +325,20 @@ BOOTSTRAP = r"""
     }
     return n;
   }
+  window.__hef.recusaNoCampo = function(linha, frase){
+    const el = document.querySelector('[data-linha="' + linha + '"]');
+    if(!el) return 0;
+    const limpar = function(){
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('data-dica');
+      el.removeEventListener('input', limpar);
+    };
+    el.setAttribute('aria-invalid', 'true');
+    el.setAttribute('data-dica', frase);
+    el.addEventListener('input', limpar);
+    el.focus();
+    return 1;
+  };
   window.__hef.voltouDoVoo = function(n, certo){
     const chave = String(n);
     const acende = certo === true ? 'hef-deu-certo'
@@ -2364,6 +2378,12 @@ class Piloto:
                          erro: BaseException) -> bool:
         """A recusa do produto chegando ao DIÁRIO — e ao botão, pela piscada."""
         print(f"[gesto falhou] {pagina} · {nome}: {erro}", file=sys.stderr)
+        campo = str(getattr(erro, "campo", "") or "")
+        if campo:
+            _esquecer_a_pintura(self)
+            self._js(
+                f"window.__hef && window.__hef.recusaNoCampo("
+                f"{_json(campo, pagina=pagina)}, {_json(str(erro), pagina=pagina)})")
         return False
 
     def _deu_certo_dizendo(self, pagina: str, nome: str, uniq: str,
