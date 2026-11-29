@@ -111,13 +111,11 @@ def _gravar(caminho: Path, conteudo: bytes, modo: int) -> None:
 
 def _sha(alvo: Path) -> str | None:
     """O sha256 do atalho se for arquivo comum; ``None`` se sumiu, é link ou não se lê."""
-    try:
-        if alvo.is_symlink() or not alvo.is_file():
-            return None
-        dados = alvo.read_bytes()[:_TETO_DO_ARQUIVO + 1]
-    except OSError:
-        return None
-    return hashlib.sha256(dados).hexdigest()
+    dados: bytes | None = None
+    with contextlib.suppress(OSError):
+        if not alvo.is_symlink() and alvo.is_file():
+            dados = alvo.read_bytes()[:_TETO_DO_ARQUIVO + 1]
+    return None if dados is None else hashlib.sha256(dados).hexdigest()
 
 
 def _limpo(texto: str) -> str:
@@ -146,10 +144,9 @@ def _icone(bloco: censo.LancadorDaModificacao) -> str:
     for nome in bloco.atalhos:
         arquivo = nome if nome.endswith(".desktop") else nome + ".desktop"
         for pasta in jogos_locais.pastas_de_atalhos():
-            try:
+            texto = ""
+            with contextlib.suppress(OSError):
                 texto = (pasta / arquivo).read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
             for linha in texto.split("\n"):
                 chave, _, valor = linha.strip().partition("=")
                 valor = valor.strip()
@@ -166,12 +163,13 @@ def _o_exec(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador) -> s
     argv = list(jogo.abrir)
     if not argv or argv[0] not in bloco.comandos or not porta.termos_do_abrir(argv[1:]):
         return None
-    try:
-        argv[0] = porta.comando_fora_da_caixa(
+    resolvido = ""
+    with contextlib.suppress(ValueError, OSError):
+        resolvido = porta.comando_fora_da_caixa(
             argv[0], porta.caminho_da_sessao(), porta.pastas_que_a_caixa_escreve())
-    except (ValueError, OSError):
+    if not resolvido:
         return None
-    return " ".join(_termo_do_exec(t) for t in argv)
+    return " ".join(_termo_do_exec(t) for t in [resolvido, *argv[1:]])
 
 
 def texto_do_atalho(bloco: censo.LancadorDaModificacao, jogo: censo.JogoDoLancador,
