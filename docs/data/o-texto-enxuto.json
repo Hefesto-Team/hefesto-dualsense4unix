@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 53052 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53861,
+      "piso": 53867,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -228,7 +228,7 @@
         "mods/kit/hefesto_mod.py": 49,
         "mods/manifesto.py": 138,
         "mods/opcoes.py": 79,
-        "mods/porta.py": 392,
+        "mods/porta.py": 398,
         "mods/supervisor.py": 321,
         "mods/tema.py": 82,
         "profiles/autoswitch.py": 129,
@@ -251,7 +251,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto jambo-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -792,6 +792,12 @@
           "de": 53891,
           "para": 53899,
           "razao": "o contrato das funções novas do conjunto ipe-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53861,
+          "para": 53867,
+          "razao": "o contrato das funções novas do conjunto jambo-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
