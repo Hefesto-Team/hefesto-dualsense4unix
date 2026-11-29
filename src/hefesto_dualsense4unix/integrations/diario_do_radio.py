@@ -36,6 +36,10 @@ PRAZO_DA_TRAVA_S = 30.0
 PASSO_DA_ESPERA_S = 0.05
 
 
+AVISO_DO_DIARIO_ILEGIVEL = "não li o diário do root: o grupo hefesto vale na sessão seguinte"
+
+_SEM_PERMISSAO_JA_DITA: set[Path] = set()
+
 ESPEROU_A_TRAVA = "esperou a trava"
 DESISTIU_DA_TRAVA = "desistiu da trava"
 PONTE_SUBIU = "ponte subiu"
@@ -99,10 +103,13 @@ def _anexar(caminho: Path, dado: bytes) -> None:
     caminho.parent.mkdir(parents=True, exist_ok=True)
     bandeiras = os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW
     for _ in range(5):
-        fd = os.open(caminho, bandeiras, 0o644)
+        fd = os.open(caminho, bandeiras, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX)
             aberto = os.fstat(fd)
+            if aberto.st_mode & 0o077:
+                with contextlib.suppress(OSError):
+                    os.fchmod(fd, 0o600)
             try:
                 atual = os.stat(caminho, follow_symlinks=False)
             except FileNotFoundError:
@@ -158,8 +165,16 @@ def registrar(
 def _linhas(caminho: Path) -> Iterator[dict[str, Any]]:
     try:
         texto = caminho.read_text(encoding="utf-8", errors="replace")
+    except PermissionError:
+        if caminho not in _SEM_PERMISSAO_JA_DITA:
+            _SEM_PERMISSAO_JA_DITA.add(caminho)
+            logger.warning(
+                "diario_do_radio_ilegivel", caminho=str(caminho), frase=AVISO_DO_DIARIO_ILEGIVEL
+            )
+        return
     except OSError:
         return
+    _SEM_PERMISSAO_JA_DITA.discard(caminho)
     for linha in texto.splitlines():
         linha = linha.strip()
         if not linha:
@@ -326,6 +341,7 @@ def trava_do_radio(
 
 
 __all__ = [
+    "AVISO_DO_DIARIO_ILEGIVEL",
     "DESISTIU_DA_TRAVA",
     "DIARIO_DO_ROOT",
     "ENV_DIARIO",
