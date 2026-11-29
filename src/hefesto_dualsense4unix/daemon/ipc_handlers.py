@@ -4500,8 +4500,7 @@ class IpcHandlersMixin:
         try:
             if not escolher(uniq, fonte):
                 return None
-            getattr(sub, "pedir_a_fonte", lambda *_: None)(uniq, None)
-            return str(valendo(uniq))
+            return str(valendo(uniq)) if sub.pedir_a_fonte(uniq, None) else None
         except Exception:  # pragma: no cover
             logger.debug("som_fonte_nao_escolhida", uniq=uniq, exc_info=True)
             return None
