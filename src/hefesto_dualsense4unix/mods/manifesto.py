@@ -931,6 +931,10 @@ class AparelhoDeclarado(BaseModel):
         return valor.strip()
 
 
+LEVA_DADOS_MAXIMO = 16
+_NOME_DE_DADOS = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
 class Manifesto(BaseModel):
     """O ``hefesto-mod.json`` inteiro."""
 
@@ -966,6 +970,7 @@ class Manifesto(BaseModel):
     aparelhos: list[AparelhoDeclarado] = Field(default_factory=list,
                                                max_length=APARELHOS_DECLARADOS)
     substitui: list[str] = Field(default_factory=list)
+    leva_dados: list[str] = Field(default_factory=list, max_length=LEVA_DADOS_MAXIMO)
     estilos: list[str] = Field(default_factory=list)
     modos_de_aba: list[ModoDeAba] = Field(default_factory=list, max_length=1)
     abas: list[Annotated[str, Field(min_length=1, max_length=30)]] = Field(
@@ -1045,6 +1050,17 @@ class Manifesto(BaseModel):
                 raise ValueError(f"substitui: «{mod_id}» está fora da forma de id")
             if mod_id in de_fabrica:
                 raise ValueError(f"substitui: «{mod_id}» vem com o Hefesto e não se substitui")
+        return valor
+
+    @field_validator("leva_dados")
+    @classmethod
+    def _leva_so_nomes_da_pasta_de_dados(cls, valor: list[str]) -> list[str]:
+        if len(set(valor)) != len(valor):
+            raise ValueError("leva_dados: nome repetido")
+        for nome in valor:
+            if not _NOME_DE_DADOS.match(nome) or nome in (".", ".."):
+                raise ValueError(
+                    f"leva_dados: «{nome[:40]}» não é o nome de um arquivo ou pasta de dados")
         return valor
 
     @field_validator("estilos")
