@@ -225,8 +225,20 @@ def _escrever_saida(saida: Path, pares: dict[str, str]) -> None:
     saida.write_text("".join(f"{k}={v}\n" for k, v in pares.items()), encoding="utf-8")
 
 
-def _servir(fd: int, features: dict[int, bytes], ate: float) -> list[str]:
-    """Atende os eventos do uhid até `ate`; devolve os tipos vistos (para o relatório)."""
+def o_output_do_evento(evento: bytes) -> bytes:
+    """O payload do ``UHID_OUTPUT`` (``data[4096]``, ``size``, ``rtype``): os ``size`` bytes."""
+    tamanho = struct.unpack_from("<H", evento, 4 + HID_MAX)[0] if len(evento) >= 6 + HID_MAX else 0
+    return evento[4:4 + min(tamanho, HID_MAX)]
+
+
+def _servir(
+    fd: int, features: dict[int, bytes], ate: float, gravar: Path | None = None,
+) -> list[str]:
+    """Atende os eventos do uhid até `ate`; devolve os tipos vistos (para o relatório).
+
+    Com ``gravar``, cada ``UHID_OUTPUT`` entra no arquivo como uma linha com o payload em hex:
+    é o que o produto escreveu no plástico, visto do lado do aparelho.
+    """
     vistos: list[str] = []
     nomes = {UHID_START: "START", UHID_OPEN: "OPEN", UHID_CLOSE: "CLOSE", UHID_STOP: "STOP",
              UHID_GET_REPORT: "GET_REPORT", UHID_SET_REPORT: "SET_REPORT", UHID_OUTPUT: "OUTPUT"}
@@ -246,6 +258,9 @@ def _servir(fd: int, features: dict[int, bytes], ate: float) -> list[str]:
             os.write(fd, resposta_de_get_report(evento, features))
         elif tipo == UHID_SET_REPORT:
             os.write(fd, resposta_de_set_report(evento))
+        elif tipo == UHID_OUTPUT and gravar is not None:
+            with gravar.open("a", encoding="utf-8") as arquivo:
+                arquivo.write(o_output_do_evento(evento).hex() + "\n")
     return vistos
 
 
@@ -254,6 +269,8 @@ def verbo_radio(args: argparse.Namespace) -> int:
     descritor = (pasta / "dualsense_usb_descriptor_054c0ce6.bin").read_bytes()
     features = features_de_radio(args.mac, pasta)
     saida = Path(args.saida)
+    gravar_output = getattr(args, "gravar_output", "")
+    gravar = Path(gravar_output) if gravar_output else None
     try:
         fd = os.open("/dev/uhid", os.O_RDWR | os.O_NONBLOCK)
     except OSError as erro:
@@ -267,7 +284,7 @@ def verbo_radio(args: argparse.Namespace) -> int:
     vistos: list[str] = []
     veredito = veredito_do_kernel(raiz, BUS_BLUETOOTH)
     while time.monotonic() < limite and veredito["registrou"] != "sim":
-        vistos += _servir(fd, features, min(limite, time.monotonic() + 0.5))
+        vistos += _servir(fd, features, min(limite, time.monotonic() + 0.5), gravar)
         veredito = veredito_do_kernel(raiz, BUS_BLUETOOTH)
     nos = nos_do_aparelho(raiz, veredito["no_hid"]) if veredito["no_hid"] else {}
     _escrever_saida(saida, {
@@ -277,7 +294,7 @@ def verbo_radio(args: argparse.Namespace) -> int:
     })
     if args.fica:
         while not parar["sim"]:
-            _servir(fd, features, time.monotonic() + 1.0)
+            _servir(fd, features, time.monotonic() + 1.0, gravar)
     os.write(fd, struct.pack("<I", UHID_DESTROY))
     os.close(fd)
     return 0
@@ -320,6 +337,8 @@ def main(argv: list[str] | None = None) -> int:
     radio.add_argument("--segundos", type=float, default=8.0)
     radio.add_argument("--fica", action="store_true", help="continua vivo até SIGTERM")
     radio.add_argument("--sys", default="/sys", help="raiz do sysfs (os testes trocam)")
+    radio.add_argument("--gravar-output", default="",
+                       help="arquivo onde cada output report que chega ao plástico entra, em hex")
     radio.set_defaults(func=verbo_radio)
     acl = sub.add_parser("acl", parents=[comum])
     acl.add_argument("--sys", default="/sys")

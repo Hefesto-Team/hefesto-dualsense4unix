@@ -7,7 +7,10 @@ o runner não sustenta sai «não medida». Nada aqui roda Proton, Steam ou rede
 AS MORDIDAS: o endpoint sem os canais 3-4, o vpad sem o report 0x02 e a fonte calada reprovam
 `test_cada_prova_estragada_reprova_a_rodada`; tirar o `sustenta` da `rodada` (montar toda perna)
 reprova `test_a_perna_nao_medida_nunca_vira_passou`; tirar a coluna `runtime` da
-`linha_do_recibo` reprova `test_a_linha_leva_o_runtime_da_rodada`.
+`linha_do_recibo` reprova `test_a_linha_leva_o_runtime_da_rodada`. Na montagem vestida do
+`EnsaioDaVm`: o endpoint sem os canais 3-4, o plástico sem o report 0x02 e a fonte calada reprovam
+`test_a_montagem_estragada_reprova_pela_medida_e_nunca_passa` e
+`test_a_peca_que_nao_sobe_aborta_a_rodada_dizendo_qual_foi`.
 """
 
 from __future__ import annotations
@@ -236,7 +239,10 @@ def test_o_ensaio_do_runner_diz_a_peca_que_falta(tmp_path: Path) -> None:
     assert "servidor de som" in str(sem_som.sustenta(radio))
     com_som = ensaio_da_vm.EnsaioDaVm(medida, rodar=lambda _a: 0)
     assert "casa_cabo=so_da_mao" in str(com_som.sustenta(cabo))
-    assert com_som.sustenta(radio) == ensaio_da_vm.MONTAGEM_DAS_PROVAS
+    assert com_som.sustenta(radio) is None
+    sem_parec = ensaio_da_vm.EnsaioDaVm(
+        medida, rodar=lambda argv: 1 if argv[:2] == ("which", "parec") else 0)
+    assert "sem parec" in str(sem_parec.sustenta(radio))
 
 
 def test_o_fluxo_so_roda_a_mao_e_leva_o_runtime_ao_recibo() -> None:
@@ -298,3 +304,211 @@ def test_o_resumo_da_rodada_nao_quebra_pelo_arquivo_que_falta() -> None:
     leituras = [linha.strip() for linha in passo["run"].splitlines()
                 if linha.strip().startswith(("cat ", "grep "))]
     assert leituras and all(linha.endswith("|| true") for linha in leituras)
+
+
+class _Runner:
+    """O runner de mentira da montagem: registra o que subiu e deixa os arquivos da peça real."""
+
+    def __init__(self, *, eco: bytes, output: str = "", sink: str = "hefesto-haptica\t4ch",
+                 tom: str = "27", gamepad_rc: int = 0) -> None:
+        self.eco, self.output, self.sink = eco, output, sink
+        self.tom, self.gamepad_rc = tom, gamepad_rc
+        self.lancados: list[list[str]] = []
+        self.terminados: list[str] = []
+        self.rodados: list[tuple[str, ...]] = []
+
+    def rodar(self, argv: Any) -> int:
+        argv = tuple(argv)
+        self.rodados.append(argv)
+        if argv[1:3] == ("gamepad", "on"):
+            return self.gamepad_rc
+        return 0
+
+    def perguntar(self, argv: Any) -> str:
+        argv = tuple(argv)
+        if argv[:4] == ("pactl", "list", "short", "sinks"):
+            nome, canais = self.sink.split("\t")
+            return f"51\t{nome}\tPipeWire\ts16le {canais} 48000Hz\tRUNNING\n"
+        if argv[:2] == ("pactl", "load-module"):
+            return self.tom
+        return ""
+
+    def lancar(self, argv: Any, saida: Path | None) -> Any:
+        argv = list(argv)
+        self.lancados.append(argv)
+        if "--saida" in argv:
+            Path(argv[argv.index("--saida") + 1]).write_text("registrou=sim\n", encoding="utf-8")
+        if "--gravar-output" in argv and self.output:
+            Path(argv[argv.index("--gravar-output") + 1]).write_text(self.output, encoding="utf-8")
+        if argv[0] == "parec" and saida is not None:
+            saida.write_bytes(self.eco)
+        nome = argv[0] if argv[0] != "sudo" else "plastico"
+        terminados = self.terminados
+
+        class _Lancado:
+            def terminate(self) -> None:
+                terminados.append(nome)
+
+            def wait(self, timeout: float | None = None) -> int:
+                return 0
+
+        return _Lancado()
+
+
+def _pcm(canais_com_tom: tuple[int, ...]) -> bytes:
+    quadro = [8000 if c in canais_com_tom else 0 for c in range(4)]
+    return b"".join(int(v).to_bytes(2, "little", signed=True) for v in quadro * 400)
+
+
+def _vestido(tmp_path: Path, runner: _Runner) -> Any:
+    ensaio_da_vm = _carregar("ensaio_da_vm")
+    medida = tmp_path / "sonda.txt"
+    medida.write_text("casa_radio=no_runner\ncasa_cabo=no_runner\n", encoding="utf-8")
+    return ensaio_da_vm.EnsaioDaVm(
+        medida, rodar=runner.rodar, lancar=runner.lancar, perguntar=runner.perguntar,
+        pasta=tmp_path / "ensaio", dormir=lambda _s: None, trava_s=1.0)
+
+
+_OUTPUT_DO_GATILHO = "0204"
+
+
+def _rodar_a_perna(r: ModuleType, monkeypatch: pytest.MonkeyPatch, ensaio: Any, caso: Any) -> Any:
+    monkeypatch.setattr(r, "rodar_a_sonda", lambda *_a, **_k: SONDA_QUE_PASSA)
+    return r.rodada(Path("/nada"), Path("/nada"), ensaio, [caso])
+
+
+def test_a_montagem_vestida_devolve_a_medida_e_a_rodada_julga(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: a perna que o runner sustenta passa
+    pelas três provas com o que a montagem mediu do outro lado."""
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n")
+    ensaio = _vestido(tmp_path, runner)
+    caso = r.Caso(1, "radio", "dualsense", False)
+    resultado = _rodar_a_perna(r, monkeypatch, ensaio, caso)
+    assert resultado.estado() == qp.VEREDITO_PASSOU, resultado.estado()
+    assert not resultado.nao_medidas
+    assert ("hefesto-dualsense4unix", "gamepad", "on", "--flavor", "dualsense") in runner.rodados
+    assert ("pactl", "set-default-source", "hefesto_rodada_tom") in runner.rodados
+    assert any(argv[0] == "parec" and "hefesto-haptica.monitor" in argv for argv in runner.lancados)
+    assert "plastico" in runner.terminados and ("pactl", "unload-module", "27") in runner.rodados
+
+
+@pytest.mark.parametrize(
+    ("estrago", "prova"),
+    [
+        ({"eco": _pcm((0, 1))}, "canais 3-4"),
+        ({"eco": b""}, "canais 3-4"),
+        ({"output": ""}, "chegou diferente"),
+        ({"output": "0205\n"}, "chegou diferente"),
+    ],
+)
+def test_a_montagem_estragada_reprova_pela_medida_e_nunca_passa(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    estrago: dict[str, Any], prova: str,
+) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB. Mordidas: o endpoint sem os canais
+    3-4, o plástico que não recebeu o report e o que recebeu outro."""
+    base: dict[str, Any] = {"eco": _pcm((2, 3)), "output": _OUTPUT_DO_GATILHO + "\n"}
+    runner = _Runner(**{**base, **estrago})
+    resultado = _rodar_a_perna(r, monkeypatch, _vestido(tmp_path, runner),
+                               r.Caso(1, "radio", "dualsense", False))
+    assert resultado.estado() != qp.VEREDITO_PASSOU
+    assert prova in resultado.estado(), resultado.estado()
+
+
+@pytest.mark.parametrize(
+    ("estrago", "peca"),
+    [
+        ({"tom": ""}, "fonte do microfone com o tom"),
+        ({"sink": "hefesto-haptica\t2ch"}, "endpoint de háptica"),
+        ({"gamepad_rc": 1}, "vpad na máscara"),
+    ],
+)
+def test_a_peca_que_nao_sobe_aborta_a_rodada_dizendo_qual_foi(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+    estrago: dict[str, Any], peca: str,
+) -> None:
+    """A fonte calada, o endpoint sem os quatro canais e o vpad que não sobe nunca viram
+    «passou»: a rodada para dizendo qual peça faltou, e o ensaio se desfaz."""
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n", **estrago)
+    ensaio = _vestido(tmp_path, runner)
+    with pytest.raises(RuntimeError, match=peca):
+        _rodar_a_perna(r, monkeypatch, ensaio, r.Caso(1, "radio", "dualsense", False))
+    assert "plastico" in runner.terminados
+
+
+def test_cada_vpad_ganha_o_plastico_dele_no_transporte_do_caso(
+    r: ModuleType, tmp_path: Path
+) -> None:
+    runner = _Runner(eco=_pcm((2, 3)), output=_OUTPUT_DO_GATILHO + "\n")
+    ensaio = _vestido(tmp_path, runner)
+    ensaio.montar(r.Caso(4, "radio", "xbox", True))
+    radios = [a for a in runner.lancados if "radio" in a]
+    assert [a[a.index("--mac") + 1] for a in radios] == [
+        "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03", "aa:bb:cc:00:00:04"]
+    assert ("hefesto-dualsense4unix", "gamepad", "on", "--flavor", "xbox") in runner.rodados
+    ensaio.desmontar()
+    assert runner.terminados.count("plastico") == 4
+
+    (tmp_path / "cabo").mkdir()
+    cabos = _Runner(eco=b"")
+    por_cabo = _vestido(tmp_path / "cabo", cabos)
+    por_cabo.montar(r.Caso(2, "cabo", "dualsense", False))
+    hidgs = [a[a.index("--hidg") + 1] for a in cabos.lancados if "cabo-features" in a]
+    assert hidgs == ["/dev/hidg0", "/dev/hidg1"]
+
+
+def test_o_eco_so_conta_a_energia_dos_canais_3_e_4() -> None:
+    ensaio_da_vm = _carregar("ensaio_da_vm")
+    assert ensaio_da_vm.eco_nos_canais_3_4(_pcm((2, 3))) == pytest.approx(1.0)
+    assert ensaio_da_vm.eco_nos_canais_3_4(_pcm((0, 1))) == 0.0
+    assert ensaio_da_vm.eco_nos_canais_3_4(_pcm((0, 1, 2, 3))) == pytest.approx(0.5)
+    assert ensaio_da_vm.eco_nos_canais_3_4(b"") == 0.0
+    assert ensaio_da_vm.o_report_0x02("31aa\n" + _OUTPUT_DO_GATILHO + "\n05bb\n") == (
+        _OUTPUT_DO_GATILHO)
+    assert ensaio_da_vm.o_report_0x02("31aa\n") == ""
+
+
+def test_o_plastico_grava_o_output_que_chega_ao_uhid(tmp_path: Path) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: o plástico que grava o report 0x02.
+    Mordida: tirar o ramo do ``UHID_OUTPUT`` do ``_servir`` deixa o arquivo sem a linha."""
+    import os
+    import struct
+    import time
+
+    spec = importlib.util.spec_from_file_location(
+        "sonda_plastico_da_rodada", RAIZ / "scripts" / "banco_de_prova" / "sonda_plastico.py")
+    assert spec and spec.loader
+    plastico = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(plastico)
+    report = bytes.fromhex(_OUTPUT_DO_GATILHO)
+    evento = (struct.pack("<I", plastico.UHID_OUTPUT) + report.ljust(plastico.HID_MAX, b"\0")
+              + struct.pack("<HB", len(report), 1))
+    leitura, escrita = os.pipe()
+    gravado = tmp_path / "output.hex"
+    try:
+        os.write(escrita, evento)
+        vistos = plastico._servir(leitura, {}, time.monotonic() + 0.6, gravado)
+    finally:
+        os.close(leitura)
+        os.close(escrita)
+    assert vistos == ["OUTPUT"]
+    assert gravado.read_text(encoding="utf-8") == _OUTPUT_DO_GATILHO + "\n"
+
+
+def test_a_perna_que_o_runner_nao_sustenta_nunca_se_monta(
+    r: ModuleType, tmp_path: Path
+) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: montar a perna sem peça subiria
+    plástico e produto num runner que a medida disse não sustentar."""
+    ensaio_da_vm = _carregar("ensaio_da_vm")
+    runner = _Runner(eco=b"")
+    medida = tmp_path / "sonda.txt"
+    medida.write_text("casa_radio=no_runner\ncasa_cabo=so_da_mao\n", encoding="utf-8")
+    ensaio = ensaio_da_vm.EnsaioDaVm(
+        medida, rodar=runner.rodar, lancar=runner.lancar, perguntar=runner.perguntar,
+        pasta=tmp_path / "ensaio", dormir=lambda _s: None, trava_s=1.0)
+    with pytest.raises(RuntimeError, match="casa_cabo=so_da_mao"):
+        ensaio.montar(r.Caso(1, "cabo", "dualsense", False))
+    assert runner.lancados == []
