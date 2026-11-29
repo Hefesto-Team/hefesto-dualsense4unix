@@ -150,9 +150,9 @@ já rodando.
 > **Dois números desta nota caducaram, e os dois ficam aqui porque medição
 > datada não se apaga.**
 >
-> 1. **A contagem de parâmetros** caducou quatro dias depois — hoje são cinco
->    parâmetros. Ver as notas de 2026-08-01 e de 2026-10-16, abaixo. (A frase
->    "cinco parâmetros" é literal de propósito: `test_doc_verdade_02_contagens_derivadas`
+> 1. **A contagem de parâmetros** caducou quatro dias depois — hoje são quatro
+>    parâmetros. Ver as notas de 2026-08-01, de 2026-10-16 e de 2026-11-29, abaixo. (A frase
+>    "quatro parâmetros" é literal de propósito: `test_doc_verdade_02_contagens_derivadas`
 >    a procura inteira, e quebrá-la em duas linhas já derrubou o portão uma vez.)
 > 2. **O "zero ocorrências em `src/`"** caducou em 01/08/2026, quando as duas
 >    variáveis nasceram. Medido em 03/10/2026:
@@ -264,3 +264,12 @@ dia; a régua é a mesma
 `prometheus-client`, que nenhum arquivo de `src/` nem de `scripts/` importava: o
 endpoint sempre escreveu o formato sem a biblioteca, como esta ADR decidiu. Quem
 quiser a biblioteca oficial a instala à parte; o daemon não muda.
+
+## Nota de verificação — 2026-11-29
+
+**A contagem de 16/10 caiu de cinco para quatro parâmetros.** O `ps_long_press_ms` saiu do
+`DaemonConfig`, do `daemon.reload` e do ambiente: o gesto do PS segurado por tempo
+curto nunca teve lugar na tela e o PS segurado por 10 s já desliga aquele controle. Hoje o
+`DaemonConfig` é construído em `daemon/main.py` com quatro parâmetros: `poll_hz`,
+`keyboard_emulation_enabled`, `plugins_enabled` e `metrics_enabled`. A nota de 16/10 fica
+como estava, porque o número era esse naquele dia.

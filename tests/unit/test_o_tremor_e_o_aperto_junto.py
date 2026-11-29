@@ -447,7 +447,7 @@ def test_o_gerente_do_daemon_pergunta_ao_filtro_do_controle(
     fb.definir_ativo(store, None, {P2: fb.Filtro(ps_travado_s=0.6)})
     daemon = SimpleNamespace(
         store=store, _hotkey_manager=None, _tasks=[],
-        config=SimpleNamespace(ps_long_press_ms=0, ps_button_action="steam"))
+        config=SimpleNamespace(ps_button_action="steam"))
     hotkey.start_hotkey_manager(daemon)  # type: ignore[arg-type]
     pergunta = daemon._hotkey_manager.ps_travado_de
     assert pergunta("AA:BB:CC:00:00:02") == 600

@@ -59,8 +59,7 @@ class _Controle:
 def _daemon() -> Any:
     chamados: list[tuple[str, tuple[Any, ...]]] = []
     d = SimpleNamespace(
-        config=SimpleNamespace(ps_button_action="steam", ps_button_command="",
-                               ps_long_press_ms=0),
+        config=SimpleNamespace(ps_button_action="steam", ps_button_command=""),
         _emulation_suppressed=False, store=None, controller=_Controle(),
         _keyboard_device=None, display_authority="daemon",
         _maquina=mq.carregar_maquina(), _hotkey_manager=None, chamados=chamados)

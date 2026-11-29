@@ -10,7 +10,7 @@ Política (V2-4 + V3-2 + FEAT-HOTKEY-STEAM-01):
     `ProfileManager.activate` (ver daemon/subsystems/hotkey.py). NÃO há
     leitura de `daemon.toml`; config efetiva vem de env vars + IPC
     daemon.reload.
-  - Modo jogo: segurar o botão PS (ps_long_press) suspende a emulação.
+  - Modo jogo: PS + Options suspende a emulação.
   - Buffer de 150ms (V3-2): pressionar PS solo atrasa repasse ao uinput
     pra aguardar possível segundo botão; se passou o buffer, libera.
   - Em modo emulação (uinput gamepad virtual ativo), os outros membros do
@@ -35,7 +35,7 @@ Vocabulário completo dos gestos:
     PS + L3             próximo modo único (DualSense, Xbox, Nintendo Pro), para todos os controles
     PS + R3             próximo modo
     PS + Options        modo jogo
-    PS segurado         desligado por padrão (disparava modo-jogo acidental)
+    PS segurado 10 s   desliga aquele controle (backend)
 R1, L1, R2, L2 e `dpad_left`/`dpad_right` comandam os acessórios (`gestos_dos_acessorios.py`).
 
 Todos valem em QUALQUER um dos quatro controles (`D-2709-O-PS-R3-EM-QUALQUER-
@@ -70,7 +70,6 @@ DEFAULT_BUFFER_MS = 150
 DEFAULT_COMBO_NEXT = ("ps", "dpad_up")
 DEFAULT_COMBO_PREV = ("ps", "dpad_down")
 PS_BUTTON = "ps"
-DEFAULT_PS_LONG_PRESS_MS = 0
 DEFAULT_PS_TOQUE_CURTO_TETO_MS = 700
 ENV_PS_TOQUE_CURTO_TETO_MS = "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS"
 
@@ -110,7 +109,6 @@ class _Aperto:
     ps_combo_fired: bool = False
     ps_outro_botao: bool = False
     vistos: frozenset[str] = frozenset()
-    ps_long_press_fired: bool = False
     latch: set[str] = field(default_factory=set)
     ps_virtual_ate: float | None = None
     ps_virtual_usou: bool = False
@@ -123,7 +121,6 @@ class HotkeyConfig:
     next_profile: tuple[str, ...] = DEFAULT_COMBO_NEXT
     prev_profile: tuple[str, ...] = DEFAULT_COMBO_PREV
     passthrough_in_emulation: bool = False
-    ps_long_press_ms: int = DEFAULT_PS_LONG_PRESS_MS
     ps_toque_curto_teto_ms: int = field(
         default_factory=_teto_do_toque_curto_do_ambiente
     )
@@ -139,7 +136,7 @@ class HotkeyManager:
     on_next: Any | None = None
     on_prev: Any | None = None
     on_ps_solo: Any | None = None
-    on_ps_long_press: Any | None = None
+    on_modo_jogo: Any | None = None
     on_next_bridge: Any | None = None
     on_next_mask: Any | None = None
     config: HotkeyConfig = field(default_factory=HotkeyConfig)
@@ -427,35 +424,19 @@ class HotkeyManager:
         if ps_now:
             if aperto.ps_pressed_at is None:
                 aperto.ps_pressed_at = t
-            elif (
-                self.config.ps_long_press_ms > 0
-                and not aperto.ps_long_press_fired
-                and not aperto.ps_combo_fired
-                and (t - aperto.ps_pressed_at) * 1000 >= self.config.ps_long_press_ms
-            ):
-                aperto.ps_long_press_fired = True
-                logger.info(
-                    "ps_long_press_fired",
-                    held_ms=round((t - aperto.ps_pressed_at) * 1000, 1),
-                )
-                self._fire_ps_long_press()
-                return "ps_long_press"
             return None
 
         if aperto.ps_pressed_at is None:
             aperto.ps_combo_fired = False
             aperto.ps_outro_botao = False
-            aperto.ps_long_press_fired = False
             return None
 
         pressed_at = aperto.ps_pressed_at
         fired_during = aperto.ps_combo_fired
         outro_botao = aperto.ps_outro_botao
-        long_press_fired = aperto.ps_long_press_fired
         aperto.ps_pressed_at = None
         aperto.ps_combo_fired = False
         aperto.ps_outro_botao = False
-        aperto.ps_long_press_fired = False
 
         if fired_during:
             logger.debug(
@@ -467,13 +448,6 @@ class HotkeyManager:
         if outro_botao:
             logger.debug(
                 "ps_solo_suppressed_by_outro_botao",
-                held_ms=round((t - pressed_at) * 1000, 1),
-            )
-            return None
-
-        if long_press_fired:
-            logger.debug(
-                "ps_solo_suppressed_by_long_press",
                 held_ms=round((t - pressed_at) * 1000, 1),
             )
             return None
@@ -563,13 +537,12 @@ class HotkeyManager:
         partida, silenciosamente. Aqui, nome desconhecido é `(False, None)`:
         não dispara nada e deixa rastro no journal.
 
-        `gamemode` reaproveita o callback do long-press de propósito
-        (FEAT-EMULATION-GAMEMODE-COMBO-01): os dois alternam a mesma supressão.
+        `gamemode` é o PS + Options (FEAT-EMULATION-GAMEMODE-COMBO-01): alterna a supressão.
         """
         despacho: dict[str, Any | None] = {
             "next": self.on_next,
             "prev": self.on_prev,
-            "gamemode": self.on_ps_long_press,
+            "gamemode": self.on_modo_jogo,
             "ponte": self.on_next_bridge,
             "mascara": self.on_next_mask,
         }
@@ -608,18 +581,6 @@ class HotkeyManager:
         except Exception as exc:
             logger.warning("hotkey_ps_solo_callback_failed", err=str(exc))
 
-    def _fire_ps_long_press(self) -> None:
-        cb = self.on_ps_long_press
-        if cb is None:
-            return
-        try:
-            result = cb()
-            if asyncio.iscoroutine(result):
-                with contextlib.suppress(RuntimeError, Exception):
-                    asyncio.get_running_loop().create_task(result)
-        except Exception as exc:
-            logger.warning("hotkey_ps_long_press_callback_failed", err=str(exc))
-
 
 __all__ = [
     "DEFAULT_BUFFER_MS",
@@ -628,7 +589,6 @@ __all__ = [
     "DEFAULT_COMBO_NEXT",
     "DEFAULT_COMBO_PONTE",
     "DEFAULT_COMBO_PREV",
-    "DEFAULT_PS_LONG_PRESS_MS",
     "PS_BUTTON",
     "HotkeyConfig",
     "HotkeyManager",

@@ -412,17 +412,10 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "número. "
         "MEDIDO em 12/08/2026."
     ),
-    "HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS": (
-        "Quantos milissegundos seguram o PS para contar como pressão longa "
-        "(`HEFESTO_DUALSENSE4UNIX_PS_LONG_PRESS_MS` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:146`). Calibração de gesto; afinada por quem "
-        "mede, não "
-        "escolhida por quem usa. MEDIDO em 12/08/2026."
-    ),
     "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS": (
         "O TETO de duração do toque curto do PS "
         "(integrations/hotkey_daemon.py::_teto_do_toque_curto_do_ambiente). "
-        "Irmã da PS_LONG_PRESS_MS acima e da mesma natureza: calibração de "
+        "Calibração de "
         "gesto, afinada por quem mede. Não abre feature nenhuma — o teto já "
         "nasce LIGADO em 700 ms, que é o que separa o toque humano (80-250 ms) "
         "do gesto de religar o controle no rádio (5.038 ms medidos no journal "
@@ -670,9 +663,9 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "Liga/desliga o teclado emulado (`HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:148`). É feature "
+        "`src/hefesto_dualsense4unix/daemon/main.py:146`). É feature "
         "de quem usa e "
-        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:147-147` "
+        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:145-145` "
         "(`keyboard_emulation_enabled`) escreve a "
         "precedência: default < esta env "
         "< o `keyboard_emulation.flag`, que é a decisão de quem usa. MEDIDO em "
@@ -757,7 +750,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:790` (`start_hotkey_manager`) "
         "cria o `_AtosDoGesto`, e o `_rodar_o_script_do_gesto` põe esta chave no ambiente do "
         "script de quem usa antes de rodá-lo (`_rodar_o_script_do_gesto` em "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2655`). Não há `Environment=` a "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2653`). Não há `Environment=` a "
         "escrever: a chave"
         " nasce a cada gesto, para o script, e não para o serviço.",
     ),
@@ -767,7 +760,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:790` (`start_hotkey_manager`) "
         "cria o `_AtosDoGesto`, e o `_rodar_o_script_do_gesto` põe esta chave no ambiente do "
         "script de quem usa antes de rodá-lo (`_rodar_o_script_do_gesto` em "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2655`). Não há `Environment=` a "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2653`). Não há `Environment=` a "
         "escrever: a chave"
         " nasce a cada gesto, para o script, e não para o serviço.",
     ),
@@ -788,13 +781,13 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "utils/session.py::save_keyboard_emulation",
         "MEDIDO em 12/08/2026: a env é o degrau do MEIO de uma precedência de "
-        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:147-147` "
+        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:145-145` "
         "(`keyboard_emulation_enabled`) "
         "— default da dataclass "
         "(True) < "
         "esta env < `keyboard_emulation.flag`. Quem grava o flag é "
         "`save_keyboard_emulation`, e ele É chamado em produção "
-        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1814`, "
+        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1813`, "
         "dentro de "
         "`set_keyboard_emulation`, na "
         "borda que alterna o teclado em runtime — o endereço antigo, a linha 1300, caducou; "
