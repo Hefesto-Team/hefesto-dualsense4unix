@@ -41,14 +41,14 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `mod.ola` | `{ficha}` | a ficha e o `SO_PEERCRED` | `{id, api, permissoes}` |
 | `eventos.assinar` | `{topicos: [...], dedos?}` | `ler:<tópico>` para cada um | `{assinados}` |
 | `eventos.desassinar` | `{topicos: [...]}` | os tópicos já assinados pela conexão | `{desassinados}` |
-| `luz.set` | `{uniq, rgb: [r, g, b], brilho?, ate_ms?}` | `escrever:luz` | o resultado do `led.set`, ou `{status: "coberto", vence}` |
-| `vibracao.set` | `{uniq, fraco, forte, ate_ms?}` (0 a 255) | `escrever:vibracao` | o resultado do `rumble.set`, ou `{status: "coberto", vence}` |
-| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?}` | `escrever:gatilho` | o resultado do `trigger.set`, ou `{status: "coberto", vence}` |
+| `luz.set` | `{uniq, rgb: [r, g, b], brilho?, ate_ms?, efeito?}` | `escrever:luz` | o resultado do `led.set`, ou `{status: "coberto", vence}` |
+| `vibracao.set` | `{uniq, fraco, forte, ate_ms?, efeito?}` (0 a 255) | `escrever:vibracao` | o resultado do `rumble.set`, ou `{status: "coberto", vence}` |
+| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?, efeito?}` | `escrever:gatilho` | o resultado do `trigger.set`, ou `{status: "coberto", vence}` |
 | `haptica.registrar` | `{id, golpes: [[inicio_ms, dura_ms, frequencia_hz, amplitude]], repete?}` | `escrever:haptica` | `{status}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
-| `haptica.tocar` | `{uniq, id, forca (0 a 1), lado: esquerdo\|direito, bpm?, ate_ms?}` | `escrever:haptica` | `{status, pelo_motor}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
+| `haptica.tocar` | `{uniq, id, forca (0 a 1), lado: esquerdo\|direito, bpm?, ate_ms?, efeito?}` | `escrever:haptica` | `{status, pelo_motor}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
 | `som.registrar` | `{id, golpes: [...]}` (como o da háptica) | `escrever:som` | `{status}` |
-| `som.tocar` | `{uniq, som: <id>\|recorte, volume (0 a 1), t?, dura_s? (0,05 a 5)}` | `escrever:som` | `{status}` |
-| `leds.set` | `{uniq, mascara (0 a 31), ate_ms}` | `escrever:leds` | `{status}` |
+| `som.tocar` | `{uniq, som: <id>\|recorte, volume (0 a 1), t?, dura_s? (0,05 a 5), efeito?}` | `escrever:som` | `{status}` |
+| `leds.set` | `{uniq, mascara (0 a 31), ate_ms, efeito?}` | `escrever:leds` | `{status}` |
 | `mira.peso` | `{uniq\|"todos", ganho (0,3 a 1), ate_ms (até 10000)}` | `escrever:mira` | `{status}` |
 | `mira.ligada` | `{uniq\|"todos", ligada: true\|false}` | `escrever:mira` | `{status, ligada}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
@@ -59,7 +59,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
-| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?}]}` |
+| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, transporte?}]}` |
 | `chave.ligar` | `{}` | a `chave` no manifesto instalado | `{ligada}` |
 | `tela.ver` | `{tela?: {regioes: [...]}}` | `ler:jogo.tela` | `{status}` |
 | `tela.parar` | `{}` | `ler:jogo.tela` | `{status}` |
@@ -374,7 +374,9 @@ resultado lê o `status`.
 
 Quem faz CADA controle vibrar (não só o do posto) pede `controles.lista`: os controles ligados agora, cada um
 uma vez, com o `jogador` que ele acende (ou `null`) e, desde 02/11/2026, a `cor`: o nome do plástico que a
-interface mostra (o que se deu ao controle, senão o de fábrica), só quando o serviço o sabe. Sem a lista do serviço, vale o controle do posto; a lista
+interface mostra (o que se deu ao controle, senão o de fábrica), só quando o serviço o sabe. Desde 29/11/2026, o
+`transporte` de cada controle, `usb` ou `bt`, também só quando o serviço o sabe: a extensão que mostra a conexão de
+cada controle a diz por ele, e cada controle diz o seu, cabo e rádio na mesma lista. Sem a lista do serviço, vale o controle do posto; a lista
 que falha volta vazia. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
 não muda nada. O servidor Buttplug do próprio DualSense mora na extensão `intiface`
 (`https://github.com/Hefesto-Team/hefesto-mod-lovense`), que usa este método e o `vibracao.set`.
@@ -747,8 +749,9 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   O `agora` sem `conexoes`, `aparelhos`, `nivel` nem `clima` (desde 16/11/2026) não abre a coluna: vira a faixa do
   alto da janela, com a pílula da `situacao` (Tocando, Calado ou Esperando um jogo; sem a `situacao`, Ligada), a
   `frase` da `situacao`, os pares das `linhas` e do `perfil` e, com o `controle`, as três últimas escritas que chegaram aos controles
-  (do `ao_vivo`, guardadas pela janela por 60 s), com o canal, o plástico e há quanto tempo; calado ou esperando um jogo,
-  a faixa não mostra as escritas.
+  (do `ao_vivo`, guardadas pela janela por 60 s), com o nome do efeito (o `efeito` da escrita; sem ele, o canal), o
+  plástico e há quanto tempo; calada, a faixa não mostra as escritas, e esperando um jogo mostra o que o «Testar»
+  tocou e o botão «Abrir a aba Jogar», que leva à aba Jogar.
 - **`abas`** (desde 16/11/2026): a ordem das abas, até 12 nomes de grupo. As abas que a lista não cita vêm depois,
   na ordem de sempre; a página própria fica por último.
 - **`conexoes`** (desde 01/11/2026): o mapa `{id da conexão: {liga, escolha?}}`, até 8, que faz da coluna
@@ -777,13 +780,17 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
 - `mods.agora {mod}` devolve o último `acessorios.estado` daquela extensão, `{mod, ligado, nivel, perfil,
   aparelhos, conexoes, ajustes}`, mais `ao_vivo` (com a extensão conectada), `linhas`, `presentes`, `limiar` e <!-- noqa-acento: chave do estado -->
   `jogo` (o jogo em cena) quando os há. O `ao_vivo` (desde 16/11/2026) é `{controles: [{jogador, cor}], escritas: [{canal,
-  controle, ha_ms, todos?}]}`: os controles ligados, com o nome do plástico, e a última escrita de cada canal em
+  controle, ha_ms, todos?, efeito?}]}`: os controles ligados, com o nome do plástico, e a última escrita de cada canal em
   cada controle nos últimos 2 s (há quantos milissegundos), sem o `uniq`. O `controle` é o lugar do controle na
   lista `controles`, e nulo quando a escrita foi a um controle fora da lista (o de fora, que não tem o desenho do
   DualSense): essa não acende o desenho. `todos` marca a escrita a todos os controles, que acende em qualquer um.
   Só entra a escrita que passou: a recusada e a coberta por um pedido mais forte, não. A porta guarda só a última
   escrita de cada canal, de no máximo 4 controles (o quinto tira o que escreveu há mais tempo) e mais a de todos,
-  e esquece tudo quando a extensão publica `ligado: false` ou fecha a última conexão. Sem conexão viva da extensão, ou quando a conexão cai, volta o estado vazio (`ligado: false`), e a <!-- noqa-acento: chave do estado -->
+  e esquece tudo quando a extensão publica `ligado: false` ou fecha a última conexão. O `efeito` (desde 29/11/2026) é o
+  nome que a extensão deu à escrita no próprio pedido (`efeito`, um texto de até 30 letras, numa linha), na `luz.set`,
+  `vibracao.set`, `gatilho.set`, `haptica.tocar`, `som.tocar` e `leds.set` <!-- ref-externa: método da porta das extensões, não do daemon -->: a porta o guarda com a escrita que passou
+  e o entrega no `ao_vivo`; o que não serve se ignora, e a escrita vale do mesmo jeito. A escrita sem o `efeito` apaga o
+  da anterior no mesmo canal e controle. Sem conexão viva da extensão, ou quando a conexão cai, volta o estado vazio (`ligado: false`), e a <!-- noqa-acento: chave do estado -->
   coluna mostra cada pedaço vazio, sem número. Com o `ligado: false` da própria extensão (o «Parar tudo»), o nível
   e o perfil ficam vazios e as conexões e os aparelhos seguem como a extensão os publicou, na janela e na aba Conexões. A janela pergunta no máximo duas vezes por segundo, fora do tique,
   e desenha só os pedaços do `agora`;

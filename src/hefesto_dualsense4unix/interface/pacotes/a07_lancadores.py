@@ -1303,7 +1303,7 @@ class _Mexida:
     controle_vivo: int | None = None
     clima: list[tuple[float, int]] = dataclasses.field(default_factory=list)
     vereditos: dict[str, Any] = dataclasses.field(default_factory=dict)
-    ultimas: dict[tuple[str, str], float] = dataclasses.field(default_factory=dict)
+    ultimas: dict[tuple[str, str], tuple[float, str]] = dataclasses.field(default_factory=dict)
     trilhas: dict[str, list[float]] = dataclasses.field(default_factory=dict)
     trilha_em: float = float("-inf")
 
@@ -1376,11 +1376,13 @@ def _ultimas_da_janela(estado: dict[str, Any] | None) -> list[Any]:
     for u in exp.ultimas_do_estado(estado):
         quando = agora - u.ha_ms / 1000
         chave = (u.canal, u.controle)
-        _MEXIDA.ultimas[chave] = max(quando, _MEXIDA.ultimas.get(chave, float("-inf")))
-    _MEXIDA.ultimas = {k: t for k, t in _MEXIDA.ultimas.items() if agora - t <= ULTIMAS_POR_S}
-    ordem = sorted(_MEXIDA.ultimas.items(), key=lambda kv: -kv[1])
-    return [exp.Ultima(canal, quem, max(0, round((agora - t) * 1000)))
-            for (canal, quem), t in ordem[:exp.ULTIMAS_DA_FAIXA]]
+        antes = _MEXIDA.ultimas.get(chave)
+        if antes is None or quando >= antes[0]:
+            _MEXIDA.ultimas[chave] = (quando, u.efeito)
+    _MEXIDA.ultimas = {k: v for k, v in _MEXIDA.ultimas.items() if agora - v[0] <= ULTIMAS_POR_S}
+    ordem = sorted(_MEXIDA.ultimas.items(), key=lambda kv: -kv[1][0])
+    return [exp.Ultima(canal, quem, max(0, round((agora - t) * 1000)), efeito)
+            for (canal, quem), (t, efeito) in ordem[:exp.ULTIMAS_DA_FAIXA]]
 
 
 def _trilhas_da_janela(estado: dict[str, Any] | None) -> dict[str, list[float]]:
