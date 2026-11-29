@@ -35,6 +35,8 @@ def _pedir(ligado: bool) -> None:
         )
         raise typer.Exit(code=1)
     _dizer(estado)
+    if resposta.get("guardado") is False:
+        console.print("[yellow]vale só até reiniciar: a escolha não pôde ser guardada[/yellow]")
     if estado != ligado:
         raise typer.Exit(code=1)
 

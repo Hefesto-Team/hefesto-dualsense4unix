@@ -2032,6 +2032,7 @@ class IpcHandlersMixin:
             o_freestyle_manda,
             soltar_a_trava_da_mao,
         )
+        from hefesto_dualsense4unix.utils.session import load_freestyle_ligado
 
         pedido = params.get("ligado")
         if pedido is not None and not isinstance(pedido, bool):
@@ -2044,7 +2045,12 @@ class IpcHandlersMixin:
             resposta = await self._o_que_volta_sem_o_freestyle()
         resposta["status"] = "ok"
         resposta["freestyle_ligado"] = o_freestyle_manda(self.store)
-        logger.info("freestyle_set", ligado=resposta["freestyle_ligado"])
+        resposta["guardado"] = (
+            await asyncio.to_thread(load_freestyle_ligado) is resposta["freestyle_ligado"]
+        )
+        logger.info(
+            "freestyle_set", ligado=resposta["freestyle_ligado"], guardado=resposta["guardado"]
+        )
         return resposta
 
     async def _o_que_volta_sem_o_freestyle(self) -> dict[str, Any]:
