@@ -814,9 +814,6 @@ CRIAR_PERFIL_TITULO = "Criar perfil para um jogo"
 CONFIRMAR_PERFIL = "confirmar-perfil"
 CONFIRMAR_PERFIL_ROTULO = "Criar o perfil"
 
-TIRAR_DA_EXCLUSAO = "tirar-da-exclusao"
-TIRAR_DA_EXCLUSAO_ROTULO = "Tirar da lista"
-
 
 def acao_de_excluir(chave: str) -> Acao:
     """O «Adicionar à lista de exclusão» de um cartão — abre a escolha do jogo."""
@@ -840,24 +837,6 @@ def fileira_comum(chave: str) -> tuple[Acao, ...]:
             acao_de_criar_perfil(chave),
             acao_de_localizar(chave, APONTAR_ROTULO),
             acao_de_excluir(chave))
-
-
-def rodape_da_exclusao_html(excluidos: list[tuple[str, str]]) -> str:
-    """O pé do cartão: os jogos DESTE lançador na lista, cada um com o seu «Tirar».
-
-    `excluidos` é ``[(chave, nome)]``. Sem nenhum, NADA — o pé do cartão não
-    diz a lista vazia (palavra, 21/09/2026).
-    """
-    if not excluidos:
-        return ""
-    partes = [
-        f"<b>{_e(nome)}</b> · <a class=\"tirar\" href=\"#\" "
-        f'data-gesto="{_a(TIRAR_DA_EXCLUSAO)}" data-v="{_a(chave)}">'
-        f"{_e(TIRAR_DA_EXCLUSAO_ROTULO)}</a>"
-        for chave, nome in excluidos
-    ]
-    return ('<div class="lanc-excl">Na lista de exclusão: '
-            + " — ".join(partes) + "</div>")
 
 
 @dataclass(frozen=True)

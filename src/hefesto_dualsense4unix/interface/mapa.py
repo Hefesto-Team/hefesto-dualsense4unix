@@ -518,16 +518,6 @@ def controle(pecas):
     return x.replace("</svg>", "\n".join(t[2] for t in saida) + "\n</svg>", 1)
 
 
-def cores_do_csv():
-    """Os 28 modelos do `cores-do-dualsense.csv`, agrupados por modelo."""
-    linhas = [x for x in _do_repo("docs/data/cores-do-dualsense.csv").splitlines()
-              if x and not x.startswith("#")]
-    fora = {}
-    for c in csv.DictReader(linhas):
-        fora.setdefault(c["id"], []).append(c)
-    return fora
-
-
 CSS_BASE = """
   :root{
     --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
