@@ -72,6 +72,12 @@ class Lar:
         (self.sys_module / nome).mkdir(parents=True, exist_ok=True)
         (self.sys_module / nome / "srcversion").write_text(srcversion + "\n")
 
+    def depmod(self) -> None:
+        """O módulo de outro arquivo só aparece depois que o `depmod` regrava o `modules.dep`."""
+        dep = self.cache / "raiz" / "lib" / "modules" / KERNEL / "modules.dep"
+        dep.parent.mkdir(parents=True, exist_ok=True)
+        dep.write_text("depmod\n")
+
     def comando(self, argv: Sequence[str]) -> str | None:
         if argv[0] == "modinfo" and argv[-1] in self.modinfo:
             arquivo, src = self.modinfo[argv[-1]]
@@ -201,6 +207,7 @@ def test_o_suporte_ao_controle_diz_quando_o_driver_e_o_de_fabrica(lar: Lar) -> N
     certo = exame_da_mesa.suporte_ao_controle(modulos=modulos, maquina=lar.maquina())
     assert certo.estado == exame_da_mesa.ESTADO_CERTO
     lar.modinfo["hid_playstation"] = (f"/lib/modules/{KERNEL}/kernel/hid-playstation.ko", "F")
+    lar.depmod()
     fabrica = exame_da_mesa.suporte_ao_controle(modulos=modulos, maquina=lar.maquina())
     assert fabrica.estado == exame_da_mesa.ESTADO_ATENCAO
     assert fabrica.porque.startswith("O driver do DualSense é o de fábrica")
