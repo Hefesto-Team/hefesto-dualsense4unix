@@ -91,6 +91,7 @@ def test_sem_apoio_o_segundo_controle_e_o_jogador_2(
 def test_o_apoio_nao_ganha_numero_nem_controle_virtual(
     patched: None, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
 ) -> None:
+    """Prova da D-2911-UM-SEGUNDO-CONTROLE-APOIA-O-MESMO-JOGADOR."""
     _mesa(monkeypatch, MAC_P1, MAC_P2)
     mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
     mgr.sync()
