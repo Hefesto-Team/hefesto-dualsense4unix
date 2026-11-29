@@ -945,7 +945,7 @@ def test_a_unit_do_vigia_deixa_o_sudo_funcionar() -> None:
 def test_o_servico_passa_pelo_anotar() -> None:
     """O serviço de verdade põe o ``anotar`` depois do ``classify``, com a trava volátil."""
     texto = VIGIA.read_text(encoding="utf-8")
-    assert '| classify | anotar "${TRAVA_DO_RELIGAR}" >>"${LOG}"' in texto
+    assert '| classify | anotar "${TRAVA_DO_RELIGAR}" | gravar_no_log' in texto
     volatil = 'TRAVA_DO_RELIGAR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix"'
     assert volatil in texto
 
