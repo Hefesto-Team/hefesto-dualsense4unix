@@ -151,6 +151,7 @@ def test_o_total_e_o_do_git_dividido_por_quatro(tmp_path: Path) -> None:
 def test_o_piso_so_sobe_com_o_id_de_uma_decisao_de_orcamento(
     arvore: tuple[Path, ModuleType], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """D-1911-O-TAMANHO-TEM-ORCAMENTO."""
     raiz = arvore[0]
     _escreve(raiz, f"{PACOTE}/a.py", 1100)
     antes = _piso(raiz)
