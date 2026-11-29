@@ -13,7 +13,12 @@ sai para o HDMI e para o controle pelo mesmo fluxo. De fora vêm duas medidas da
 - o som da TV, gravado pelo microfone de OUTRO DualSense parado perto da TV (um WAV PCM de 16 bits
   e o instante em que a gravação começou). O instante em que o som sai do ruído, menos o carimbo e
   menos a latência declarada do gravador, é o atraso da TV;
-- o tato do controle, em ms por clique, pelo método do giroscópio de `latencia_do_tato.py`.
+- o giro do controle que toca, gravado do nó «Motion Sensors» dele durante os mesmos cliques (um
+  JSON de quadros `[t, x, y, z]`, `t` no `CLOCK_REALTIME` do evdev, em graus por segundo). O tato
+  de cada clique é o primeiro desvio do giro, pelo método de `latencia_do_tato.py`, MENOS o carimbo
+  DAQUELE clique: as duas pontas contam do mesmo carimbo. O número da tabela do tato (da escrita do
+  relatório ao motor, com o daemon parado) não serve aqui: ele deixa de fora o caminho do som do
+  jogo até a escrita, e a diferença penderia para «o controle chega antes».
 
 A diferença `tato - TV` por clique diz se o controle chega depois (positivo) ou antes (negativo)
 da TV. Mediana e p95 saem pelo mesmo `resumir` do ensaio do tato.
@@ -21,9 +26,11 @@ da TV. Mediana e p95 saem pelo mesmo `resumir` do ensaio do tato.
 O QUE ELE RECUSA
 ----------------
 Sem `--latencia-do-gravador-ms` (instrumento que não declara o próprio atraso produz alarme
-falso); com jogo aberto no estado do daemon; com menos de dois controles ligados (um grava, outro
-toca); sem o estado (`--estado`, o JSON de `daemon.state_full` guardado por quem coordena). Nunca
-fala com o daemon, nunca escreve no aparelho: só lê arquivos.
+falso); com jogo aberto no estado do daemon, pela Steam (`jogo_steam`) ou por outro lançador
+(`game_signal`); quando o estado não sabe dizer se há jogo (`jogo_steam` ainda sem leitura, sinal
+de jogo que não é `daemon`); com menos de dois controles ligados (um grava, outro toca); sem o
+estado (`--estado`, o JSON de `daemon.state_full` guardado por quem coordena). Nunca fala com o
+daemon, nunca escreve no aparelho: só lê arquivos.
 
 O QUE A MEDIDA NÃO É
 --------------------
@@ -61,6 +68,10 @@ RECUSA_SEM_GRAVADOR = (
     "sem --latencia-do-gravador-ms: o instrumento que não declara o próprio atraso produz alarme falso"
 )
 RECUSA_JOGO = "há jogo aberto: o ensaio mexe no som e o jogo mediria outra coisa"
+RECUSA_JOGO_INCERTO = (
+    "o estado não sabe dizer se há jogo aberto (jogo_steam sem leitura ou sinal de jogo fora de"
+    " daemon): sem saber, não mede"
+)
 RECUSA_SEM_ESTADO = "sem --estado: não sei se há jogo aberto nem quantos controles estão ligados"
 RECUSA_POUCOS_CONTROLES = (
     "preciso de dois controles ligados: um grava a TV e o outro toca o clique"
@@ -143,6 +154,36 @@ def atrasos_da_tv_ms(
     return saida
 
 
+def ler_o_giro(caminho: Path) -> list[Any]:
+    """Os quadros do giro do controle que toca: um JSON de ``[t, x, y, z]`` por quadro."""
+    tato = _do_tato()
+    bruto = json.loads(caminho.read_text(encoding="utf-8"))
+    try:
+        return [tato.Quadro(float(t), float(x), float(y), float(z)) for t, x, y, z in bruto]
+    except (TypeError, ValueError) as erro:
+        raise SemMedicao(f"o giro precisa ser uma lista de [t, x, y, z]: {erro}") from erro
+
+
+def tato_por_clique_ms(quadros: Sequence[Any], carimbos_s: Sequence[float]) -> list[float | None]:
+    """O tato de cada clique: o primeiro desvio do giro MENOS o carimbo daquele clique.
+
+    A linha de base é o giro de antes do carimbo (``linha_de_base`` do ensaio do tato); o desvio
+    só vale até ``JANELA_DO_CLIQUE_S`` depois do carimbo ou até o carimbo seguinte. Sem desvio, o
+    clique é ``None``, nunca zero.
+    """
+    tato = _do_tato()
+    saida: list[float | None] = []
+    for i, carimbo in enumerate(carimbos_s):
+        antes = [q for q in quadros if carimbo - tato.JANELA_DO_RUIDO_S <= q.t < carimbo]
+        base = tato.linha_de_base(antes)
+        fim = carimbo + JANELA_DO_CLIQUE_S
+        if i + 1 < len(carimbos_s):
+            fim = min(fim, carimbos_s[i + 1])
+        achado = tato.primeiro_desvio(quadros, base, carimbo, fim)
+        saida.append(None if achado is None else (achado - carimbo) * 1000.0)
+    return saida
+
+
 def diferencas_ms(
     tato_ms: Sequence[float | None], tv_ms: Sequence[float | None],
 ) -> list[float | None]:
@@ -197,13 +238,17 @@ def recusas(
         motivos.append(RECUSA_SEM_ESTADO)
         return motivos
     jogo = estado.get("jogo_steam")
-    if isinstance(jogo, dict):
-        appid = jogo.get("appid")
-        if isinstance(appid, int) and not isinstance(appid, bool) and appid > 0:
-            motivos.append(RECUSA_JOGO)
+    sinal = estado.get("game_signal")
+    autoridade = sinal.get("authority") if isinstance(sinal, dict) else None
+    appid = jogo.get("appid") if isinstance(jogo, dict) else None
+    tem_appid = isinstance(appid, int) and not isinstance(appid, bool) and appid > 0
+    if tem_appid or autoridade == "game":
+        motivos.append(RECUSA_JOGO)
+    elif not (isinstance(jogo, dict) and jogo.get("lido") is True) or autoridade != "daemon":
+        motivos.append(RECUSA_JOGO_INCERTO)
     ligados = [
         c for c in estado.get("controllers") or []
-        if isinstance(c, dict) and c.get("connected", True)
+        if isinstance(c, dict) and c.get("connected") is True
     ]
     if len(ligados) < CONTROLES_MINIMOS:
         motivos.append(RECUSA_POUCOS_CONTROLES)
@@ -221,7 +266,10 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--gravacao", required=True, help="WAV PCM 16 bits do microfone do outro controle")
     ap.add_argument("--inicio-da-gravacao", type=float, required=True, help="time.time() do início")
     ap.add_argument("--latencia-do-gravador-ms", type=float)
-    ap.add_argument("--tato-ms", required=True, help="JSON: o tato por clique (null = não li)")
+    ap.add_argument(
+        "--giro", required=True,
+        help="JSON: os quadros [t, x, y, z] do giro do controle que toca, nos mesmos cliques",
+    )
     ap.add_argument("--transporte", default="?")
     ap.add_argument("--controle", default="?")
     ap.add_argument("--condicao", default="sem ponte")
@@ -242,14 +290,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         tv_ms = atrasos_da_tv_ms(
             ler_o_wav(Path(a.gravacao), a.inicio_da_gravacao), carimbos, a.latencia_do_gravador_ms,
         )
-        dif = diferencas_ms(_json(a.tato_ms), tv_ms)
-    except (SemMedicao, OSError, ValueError) as erro:
+        tato_ms = tato_por_clique_ms(ler_o_giro(Path(a.giro)), carimbos)
+        dif = diferencas_ms(tato_ms, tv_ms)
+    except (SemMedicao, tato.SemMedicao, OSError, ValueError) as erro:
         print(f"SEM MEDIÇÃO: {erro}")
         return RC_SEM_MEDICAO
     print(CABECALHO_DA_TABELA)
     print(linha_da_tabela(
         a.transporte, a.controle, a.condicao,
-        tato.resumir(tv_ms), tato.resumir(_json(a.tato_ms)), tato.resumir(dif),
+        tato.resumir(tv_ms), tato.resumir(tato_ms), tato.resumir(dif),
     ))
     return 0
 
