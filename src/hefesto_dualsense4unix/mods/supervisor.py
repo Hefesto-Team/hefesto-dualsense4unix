@@ -2207,7 +2207,7 @@ class Supervisor:
 
     def _o_degrau(self, degrau: int) -> float:
         """A espera do ``degrau`` (de 0): :attr:`espera_longa_s`, dobrando até o teto."""
-        return min(self.espera_longa_s * 2 ** degrau, self.teto_da_espera_longa_s)
+        return min(self.espera_longa_s * float(2 ** degrau), self.teto_da_espera_longa_s)
 
     async def _esperar_o_degrau_longo(self, vigiada: _Vigiada, espera_s: float) -> bool:
         """Depois da rajada de quedas, espera ``espera_s`` para tentar de novo; ``False`` quando a
