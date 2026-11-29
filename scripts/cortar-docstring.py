@@ -7,7 +7,7 @@
 
 Sem CAMINHO, varre src, scripts e tests. Fica o que cabe em ``LIMITE`` linhas (em módulo de teste, a primeira
 frase); o id de sprint e de decisão que o corte levaria volta numa linha «Origem:». Só grava se a AST sem
-docstrings ficar igual; o que não corta sem perder contrato (arquivo que lê ``__doc__``) vai à lista.
+docstrings ficar igual; o que não corta sem perder contrato (arquivo gerado, ou que lê ``__doc__``) vai à lista.
 """
 
 from __future__ import annotations
@@ -37,7 +37,8 @@ ID_DECISAO = r"D-\d{4}-[A-Z0-9]+(?:-[A-Z0-9]+)*"
 ID_SPRINT = r"[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){3,}-\d{2}"
 IDS = re.compile(rf"\b(?:{ID_DECISAO}|{ID_SPRINT})\b")
 FIM_DE_FRASE = (".", ".)", "!", "?")
-LARGURA_DA_ORIGEM = 100
+LARGURA_DA_LINHA = 100
+GERADO = re.compile(r"GERADO por", re.IGNORECASE)
 ABRE = re.compile(r"""^([rRuU]?)(\"\"\"|''')""")
 
 
@@ -117,7 +118,7 @@ def _candidato(texto: list[str], teto: int, so_a_primeira_frase: bool) -> list[s
 
 
 def _linhas_da_origem(ids: list[str], recuo: str) -> list[str]:
-    corpo = textwrap.wrap("Origem: " + ", ".join(ids) + ".", width=LARGURA_DA_ORIGEM, break_long_words=False,
+    corpo = textwrap.wrap("Origem: " + ", ".join(ids) + ".", width=LARGURA_DA_LINHA - len(recuo), break_long_words=False,
                           break_on_hyphens=False)
     return [recuo + linha for linha in corpo]
 
@@ -182,6 +183,7 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
         return fonte, cortes, sobras
     modulo_de_teste = rel.startswith("tests/")
     usa_doc = "__doc__" in fonte or "getdoc" in fonte
+    gerado = bool(GERADO.search(fonte[:400]))
     linhas = fonte.split("\n")
     alvos: list[tuple[int, int, str, int]] = []
     for no in ast.walk(arvore):
@@ -196,6 +198,8 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
         nome = getattr(no, "name", "<módulo>")
         if rel in NAO_TOCA:
             sobras.append(Sobra(rel, nome, total, "arquivo que a sprint não toca"))
+        elif gerado:
+            sobras.append(Sobra(rel, nome, total, "arquivo gerado"))
         elif usa_doc:
             sobras.append(Sobra(rel, nome, total, "o arquivo lê __doc__"))
         else:
