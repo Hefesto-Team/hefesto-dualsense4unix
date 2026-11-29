@@ -561,6 +561,7 @@ TELA_DO_NOVO = "novo-lancador"
 
 NOVO_ROTULO = "lanc-novo-rotulo"
 NOVO_ALVO = "lanc-novo-alvo"
+NOVO_COMO = "lanc-novo-como"
 
 NOVO_PARA_QUEM = "lanc-novo-para-quem"
 
@@ -1146,6 +1147,7 @@ __all__ = [
     "NOMES_DE_QUEM_SEM_CARTAO",
     "NOME_DOS_OUTROS",
     "NOVO_ALVO",
+    "NOVO_COMO",
     "NOVO_PARA_O_CARTAO",
     "NOVO_PARA_QUEM",
     "NOVO_ROTULO",

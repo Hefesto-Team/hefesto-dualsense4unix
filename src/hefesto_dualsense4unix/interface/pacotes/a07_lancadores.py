@@ -1008,6 +1008,15 @@ def _o_que_o_usuario_digitou(o: dict[str, Any]) -> tuple[str, str]:
             str(forma.get(desenho.NOVO_ALVO) or "").strip())
 
 
+COMO_EXTENSAO = "extensao"  # (noqa-acento)
+
+
+def _entra_como_extensao(o: dict[str, Any]) -> bool:
+    """O seletor «Do sistema | Como extensão» da janela Adicionar um lançador, lido da forma."""
+    forma = o.get("forma") or {}
+    return isinstance(forma, dict) and str(forma.get(desenho.NOVO_COMO) or "") == COMO_EXTENSAO
+
+
 @gesto("07-lancadores.html", desenho.ADICIONAR, grava="machine_declare")
 def adicionar_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Localizar este Lançador» — o usuário diz ONDE ele está, e o cartão acende.
@@ -1045,6 +1054,12 @@ def adicionar_lancador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, An
     if not o.get("forma"):
         _PARA_QUEM = str(o.get("v") or "").strip()
         return _resposta(VIGIA.agora(), ctx.state)
+
+    if _entra_como_extensao(o):
+        if not alvo:
+            raise RuntimeError("Digite o endereço da extensão, ou escolha a pasta.")
+        recado = _instalar_a_modificacao(alvo)
+        return {**_a_pintura_agora(ctx), "recado": recado}
 
     if not alvo:
         raise ValueError(
@@ -1190,6 +1205,8 @@ def procurar_o_arquivo(ctx: Contexto, o: dict[str, Any], p: Any
     é como um deles esquece a colisão com cartão de fábrica. O que muda é só a
     frase de "não achei" — ver :func:`_achar_o_que_o_usuario_apontou`.
     """
+    if _entra_como_extensao(o):
+        return escolher_arquivo_da_modificacao(ctx, o, p)
     caminho = p.escolher_arquivo(TITULO_DO_SELETOR, padrao="*.desktop",
                                  sugestao=_pasta_de_partida())
     if not caminho:
