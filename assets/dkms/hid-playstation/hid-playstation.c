@@ -786,6 +786,13 @@ static int ps_device_register_battery(struct ps_device *dev)
 	struct power_supply_config battery_cfg = { .drv_data = dev };
 	int ret;
 
+	/*
+	 * mac_address is stored little endian and printed with %pMR: 02:fe:... is
+	 * the forged address of a userspace gamepad, whose battery is not a battery.
+	 */
+	if (dev->mac_address[5] == 0x02 && dev->mac_address[4] == 0xfe)
+		return 0;
+
 	dev->battery_desc.type = POWER_SUPPLY_TYPE_BATTERY;
 	dev->battery_desc.properties = ps_power_supply_props;
 	dev->battery_desc.num_properties = ARRAY_SIZE(ps_power_supply_props);

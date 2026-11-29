@@ -73,6 +73,11 @@ Bluetooth ele sobe, no cabo ele morre.
   quadros de áudio do microfone de um que os lê como gamepad, e é por ele que
   o daemon decide se põe o microfone no ar pelo rádio
   (`daemon/subsystems/bt_mic.py`).
+- **O 0004** (29/11/2026): o `ps_device_register_battery` não registra o `power_supply` do pad
+  virtual da casa (endereço forjado `02:fe:…`). O UPower não tem propriedade que esconda um
+  nó de bateria (só `UPOWER_BATTERY_TYPE`, `UPOWER_VENDOR`, `UPOWER_PRODUCT` e `UPOWER_FAKE_*`),
+  e o painel de energia mostrava um «DualSense Edge» a mais por controle. Nada mais lê a
+  bateria desse nó: o jogo a lê do relatório de entrada que o pad manda.
 - Código C em inglês (convenção do subsistema HID, visando o upstream).
 
 >  **`srcversion` NÃO serve para conferir proveniência.** Ele não é
