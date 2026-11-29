@@ -561,13 +561,15 @@ def test_a_escrita_que_muda_o_radio_vai_ao_diario_e_o_nome_nao(
     assert linha["depois"]["feita"] is True
 
 
-_FERRAMENTAS = frozenset({"busctl", "bluetoothctl", "gdbus", "dbus-send"})
+_SO_DO_BLUEZ = frozenset({"bluetoothctl"})
+_DO_BARRAMENTO = frozenset({"busctl", "gdbus", "dbus-send"})
+_FERRAMENTAS = _SO_DO_BLUEZ | _DO_BARRAMENTO
 
 _NOME_DO_BLUEZ = re.compile(r"org\.bluez(\.[A-Za-z0-9_]+)*")
 
-_COMECA_FALANDO_COM_O_BLUEZ = re.compile(
-    r"^(?:busctl|bluetoothctl|gdbus|dbus-send)(?:\s|$)|^org\.bluez(?:\.|$)"
-)
+_COMECA_COM_O_NOME_DO_BLUEZ = re.compile(r"^org\.bluez(?:\.|$)")
+_COMECA_COM_A_FERRAMENTA = re.compile(r"^(busctl|bluetoothctl|gdbus|dbus-send)(?:\s|$)")
+_NOME_NO_BARRAMENTO = re.compile(r"org\.[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+")
 
 
 def _docstrings(arvore: ast.AST) -> set[int]:
@@ -581,21 +583,64 @@ def _docstrings(arvore: ast.AST) -> set[int]:
     return ids
 
 
+def _fala_o_nome_do_bluez(valor: str) -> bool:
+    return bool(_NOME_DO_BLUEZ.fullmatch(valor) or _COMECA_COM_O_NOME_DO_BLUEZ.match(valor))
+
+
+def _destinos_declarados(arvore: ast.Module) -> list[str]:
+    """Os destinos D-Bus que o módulo declara por inteiro: ``(nome, /caminho, …)`` na raiz."""
+    nomes: list[str] = []
+    for no in arvore.body:
+        valor = no.value if isinstance(no, (ast.Assign, ast.AnnAssign)) else None
+        if not isinstance(valor, ast.Tuple):
+            continue
+        itens = [
+            i.value for i in valor.elts if isinstance(i, ast.Constant) and isinstance(i.value, str)
+        ]
+        if (
+            len(itens) == len(valor.elts)
+            and len(itens) >= 2
+            and _NOME_NO_BARRAMENTO.fullmatch(itens[0])
+            and itens[1].startswith("/")
+        ):
+            nomes.append(itens[0])
+    return nomes
+
+
 def segundos_donos(fonte: str) -> list[tuple[int, str]]:
-    """Os literais que falam com o BlueZ num arquivo. Docstring e comentário não"""
+    """Os literais que falam com o BlueZ num arquivo. Docstring e comentário não.
+
+    A régua julga pelo destino da conversa: o nome ``org.bluez`` e o caminho dele reprovam
+    onde estiverem, e o programa que só fala com o BlueZ também. Uma ferramenta genérica do
+    barramento (``busctl``, ``gdbus``, ``dbus-send``) reprova a menos que o módulo declare,
+    por inteiro, outro destino (nome, caminho) e não nomeie o BlueZ em lugar nenhum.
+    """
     arvore = ast.parse(fonte)
     docs = _docstrings(arvore)
+    literais = [
+        (no.lineno, no.value.strip())
+        for no in ast.walk(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, str) and id(no) not in docs
+    ]
+    nomeia_o_bluez = any(
+        _fala_o_nome_do_bluez(v) or "org.bluez" in v for _l, v in literais
+    )
+    outro_destino = bool(_destinos_declarados(arvore)) and not nomeia_o_bluez
     achados: list[tuple[int, str]] = []
-    for no in ast.walk(arvore):
-        if not isinstance(no, ast.Constant) or not isinstance(no.value, str) or id(no) in docs:
+    for linha, valor in literais:
+        if _fala_o_nome_do_bluez(valor):
+            achados.append((linha, valor))
             continue
-        valor = no.value.strip()
-        if (
-            valor in _FERRAMENTAS
-            or _NOME_DO_BLUEZ.fullmatch(valor)
-            or _COMECA_FALANDO_COM_O_BLUEZ.match(valor)
-        ):
-            achados.append((no.lineno, valor))
+        casou = _COMECA_COM_A_FERRAMENTA.match(valor)
+        if valor in _FERRAMENTAS:
+            ferramenta = valor
+        elif casou:
+            ferramenta = casou.group(1)
+        else:
+            continue
+        if ferramenta in _DO_BARRAMENTO and outro_destino:
+            continue
+        achados.append((linha, valor))
     return achados
 
 
@@ -623,6 +668,22 @@ def test_a_regua_de_dono_morde_a_linha_inteira_e_a_f_string() -> None:
         "    return f'org.bluez.{interface}'\n"
     )
     assert sorted(v for _l, v in segundos_donos(novo)) == ["busctl call org.bluez", "org.bluez."]
+
+
+def test_a_regua_julga_pelo_destino_e_nao_pelo_nome_do_programa() -> None:
+    """O ``busctl`` que fala com o KWin não é um segundo dono do BlueZ; os outros três são."""
+    kwin = (
+        "_KWIN = ('org.kde.KWin', '/VirtualKeyboard', 'org.kde.kwin.VirtualKeyboard')\n"
+        "def aberto():\n"
+        "    return ['busctl', '--user', 'get-property', *_KWIN, 'visible']\n"
+    )
+    assert segundos_donos(kwin) == []
+    sem_destino = "def aberto():\n    return ['busctl', '--user', 'tree', 'x']\n"
+    assert [v for _l, v in segundos_donos(sem_destino)] == ["busctl"]
+    com_bluez = kwin + "def derrubar(n):\n    return ['busctl', 'call', 'org.bluez', n]\n"
+    assert sorted(v for _l, v in segundos_donos(com_bluez)) == ["busctl", "busctl", "org.bluez"]
+    so_bluez = kwin + "def parear():\n    return ['bluetoothctl', 'pair']\n"
+    assert [v for _l, v in segundos_donos(so_bluez)] == ["bluetoothctl"]
 
 
 def test_ninguem_fala_com_o_bluez_fora_do_dono() -> None:
