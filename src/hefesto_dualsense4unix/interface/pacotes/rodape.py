@@ -256,6 +256,20 @@ def _sem_o_comando(bruto: bytes) -> bytes:
     return (_json.dumps(dados, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
+def _para_compartilhar(bruto: bytes) -> bytes:
+    """Os bytes do perfil sem o endereço dos controles (o dono é o schema)."""
+    perfil._com_o_src()
+    import json as _json
+
+    from hefesto_dualsense4unix.profiles.schema import perfil_para_compartilhar
+
+    dados = _json.loads(bruto)
+    if not isinstance(dados, dict):
+        return bruto
+    return (_json.dumps(perfil_para_compartilhar(dados), ensure_ascii=False, indent=2)
+            + "\n").encode("utf-8")
+
+
 @gesto("*", "exportar")
 def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """Escreve o perfil ativo num `.json` na pasta pessoal do usuário.
@@ -267,9 +281,8 @@ def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     "Importar", injetado pelo piloto. A sugestão é `hefesto-<perfil>.json` na
     pasta pessoal, para que aceitar sem pensar já dê num lugar previsível.
 
-    Copia o arquivo do disco em vez de reserializar o perfil: o que o usuário leva
-    para outra máquina é byte a byte o que está aqui — sem passar pelo pydantic,
-    que normalizaria campos e mudaria o arquivo sem ninguém pedir.
+    Copia o arquivo do disco em vez de reserializar o perfil, sem passar pelo pydantic, que
+    normalizaria campos. Com `v` igual a «compartilhar», sai sem o endereço dos controles.
 
     SEM PERFIL ATIVO, EXPORTA O «FREESTYLE» (:func:`perfil_do_rodape`).
     """
@@ -287,8 +300,31 @@ def exportar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     if not escolhido:
         return
     destino = pathlib.Path(escolhido)
-    destino.write_bytes(_sem_o_comando(origem.read_bytes()))
+    saida = _para_compartilhar if o.get("v") == "compartilhar" else _sem_o_comando
+    destino.write_bytes(saida(origem.read_bytes()))
     print(f"[exportar] {destino}")
+
+
+def _os_controles_de_fora_nos_daqui(ctx: Contexto, dados: Any) -> Any:
+    """As seções por controle de endereço que esta máquina não conhece vão aos controles daqui,
+    pela ordem do jogador, ou saem; o diário diz quantas foram e quantas saíram."""
+    controles = dados.get("controllers") if isinstance(dados, dict) else None
+    if not isinstance(controles, dict) or not controles:
+        return dados
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+    from hefesto_dualsense4unix.profiles.schema import controles_de_fora_nos_daqui
+
+    ligados = sorted((c for c in ctx.conectados if c.get("uniq")),
+                     key=lambda c: str(c.get("pref") or "p9"))
+    daqui = [m for m in (norm_mac(str(c["uniq"])) for c in ligados) if m]
+    levadas, foram, saiu = controles_de_fora_nos_daqui(controles, daqui)
+    novo = {k: v for k, v in dados.items() if k != "controllers"}
+    if levadas:
+        novo["controllers"] = levadas
+    print(f"[relato] rodapé · importar: {foram} seção(ões) por controle foram aos controles daqui, "
+          f"{saiu} saíram por falta de controle", file=sys.stderr)
+    return novo
 
 
 @gesto("*", "importar", grava="save_profile")
@@ -313,6 +349,7 @@ def importar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     origem = pathlib.Path(caminho)
     try:
         dados = _json.loads(origem.read_text(encoding="utf-8"))
+        dados = _os_controles_de_fora_nos_daqui(ctx, dados)
         novo = Profile.model_validate(dados)
     except Exception as erro:
         raise ValueError(f"{origem.name} não é um perfil do Hefesto: {erro}") from erro
