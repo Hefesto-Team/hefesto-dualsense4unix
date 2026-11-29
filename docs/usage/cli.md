@@ -28,7 +28,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mic …` | o microfone do controle |
 | `speaker …` | o alto-falante e o fone do controle |
 | `esquecer-controles` | esquece os controles, como numa máquina nova, e os devolve |
-| `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz de novo as que o instalador traz, e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
+| `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz as que o instalador traz (a removida por quem usa não volta no boot: `de-fabrica --de-novo <id>` a traz), e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
 | `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço) |
 | `metrics ligar/desligar` | as métricas Prometheus (desligadas por padrão, valem na próxima subida do serviço) |
 | `tui` / `tray` | a interface de terminal / o ícone da bandeja |

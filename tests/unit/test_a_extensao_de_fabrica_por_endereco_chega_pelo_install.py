@@ -158,7 +158,7 @@ def test_a_que_quem_usa_removeu_nao_volta(lg: Lugares, tmp_path: Path) -> None:
     fabrica.trazer(lugares=lg, arquivo=lista)
     instalador.remover(NOVA, lugares=lg)
     feitos = fabrica.trazer(lugares=lg, arquivo=lista)
-    assert [(f.o_que, f.frase) for f in feitos] == [("removida", fabrica.FRASE_DA_REMOVIDA)]
+    assert [(f.o_que, f.frase) for f in feitos] == [("removida", fabrica.frase_da_removida(NOVA))]
     assert NOVA not in ler_registro(lg.registro)
 
 

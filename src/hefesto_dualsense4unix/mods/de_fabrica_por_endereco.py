@@ -5,12 +5,14 @@ extensão nenhuma. Trazer é idempotente. A que falta se instala do endereço e 
 manda, mesmo se substitui uma desligada: vale o registro DESTA extensão, e a que quem usa desligou
 fica desligada. A que nasceu desligada pela regra antiga se liga uma vez. A que veio de um endereço
 antigo passa a apontar para o novo. Aviso nunca se aceita por quem usa: a que pede aviso fica
-desligada. A que quem usa removeu não volta: as trazidas e as revistas ficam ao lado do registro.
+desligada. A que quem usa removeu não volta sozinha: as trazidas e as revistas ficam ao lado do
+registro, e só o pedido explícito (``de_novo``, o ``--de-novo`` do comando) a traz; o boot
+nunca o faz.
 """
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -35,6 +37,12 @@ TRAZIDAS = "mods-de-fabrica.json"
 REVISTAS = "revistas"
 FRASE_DA_REMOVIDA = "Quem usa a removeu; não volta sozinha."
 VERBO = "de-fabrica"
+
+def frase_da_removida(mod_id: str) -> str:
+    """A frase da extensão de fábrica removida: por que não volta e o gesto que a traz."""
+    return (f"{FRASE_DA_REMOVIDA} Para trazer de novo: "
+            f"hefesto-dualsense4unix mod de-fabrica --de-novo {mod_id}")
+
 
 OQueFez = Literal["instalada", "ligada", "ja_estava", "endereco_novo", "recusada", "removida"]
 
@@ -102,8 +110,8 @@ def _anotar(lg: Lugares, mod_id: str) -> None:
 
 
 def _uma(item: DeFabrica, lg: Lugares, instalar_: Callable[..., Any],
-         ligar_: Callable[..., Any]) -> Feito:
-    feito = _trazer_uma(item, lg, instalar_, ligar_)
+         ligar_: Callable[..., Any], de_novo: bool = False) -> Feito:
+    feito = _trazer_uma(item, lg, instalar_, ligar_, de_novo)
     if feito.o_que not in ("recusada", "removida"):
         _anotar(lg, item.id)
     return feito
@@ -128,11 +136,13 @@ def _nasceu_desligada(item: DeFabrica, lg: Lugares, entrada: Any) -> bool:
 
 
 def _trazer_uma(item: DeFabrica, lg: Lugares, instalar_: Callable[..., Any],
-                ligar_: Callable[..., Any]) -> Feito:
+                ligar_: Callable[..., Any], de_novo: bool = False) -> Feito:
     registro = ler_registro(lg.registro)
     entrada = registro.get(item.id)
     if entrada is None and item.id in _trazidas(lg):
-        return Feito(item.id, "removida", FRASE_DA_REMOVIDA)
+        if not de_novo:
+            return Feito(item.id, "removida", frase_da_removida(item.id))
+        anotar_o_gesto(lg, VERBO, [item.id], tocados=[lg.registro])
     if entrada is not None:
         o_que: OQueFez = "ja_estava"
         if entrada.origem != "local" and any(
@@ -162,10 +172,24 @@ def _trazer_uma(item: DeFabrica, lg: Lugares, instalar_: Callable[..., Any],
 
 def trazer(*, lugares: Lugares | None = None, arquivo: Path = ARQUIVO,
            instalar_: Callable[..., Any] = instalar,
-           ligar_: Callable[..., Any] = ligar) -> list[Feito]:
-    """Traz cada extensão da lista; a que falha não segura as outras."""
+           ligar_: Callable[..., Any] = ligar,
+           de_novo: Collection[str] = ()) -> list[Feito]:
+    """Traz cada extensão da lista; a que falha não segura as outras.
+
+    ``de_novo`` são os ids que quem usa pediu trazer mesmo removidos; só eles passam pela recusa
+    da removida, e id fora da lista recusa o pedido inteiro, antes de tocar em qualquer uma.
+    """
     lg = lugares or Lugares.do_xdg()
-    return [_uma(item, lg, instalar_, ligar_) for item in ler(arquivo)]
+    itens = ler(arquivo)
+    conhecidos = {item.id for item in itens}
+    for pedido in de_novo:
+        if pedido not in conhecidos:
+            limpo = "".join(c for c in str(pedido) if c.isprintable())[:64]
+            raise InstalacaoRecusadaError(f"«{limpo}» não está na lista de fábrica.")
+    return [_uma(item, lg, instalar_, ligar_, item.id in de_novo) for item in itens]
 
 
-__all__ = ["ARQUIVO", "FRASE_DA_REMOVIDA", "TRAZIDAS", "DeFabrica", "Feito", "ler", "trazer"]
+__all__ = [
+    "ARQUIVO", "FRASE_DA_REMOVIDA", "TRAZIDAS", "DeFabrica", "Feito", "frase_da_removida", "ler",
+    "trazer",
+]
