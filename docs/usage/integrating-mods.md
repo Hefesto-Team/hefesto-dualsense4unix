@@ -8,7 +8,7 @@ O daemon escuta UDP em `127.0.0.1:6969` — a mesma porta do protocolo UDP dos m
 
 **O formato canônico do protocolo UDP dos mods é aceito.** O pacote que o SDK da um terceiro emite (sem campo `version`, `type` como ordinal do enum, `parameters[0]` = `controllerIndex`) chega e é executado. O dialeto textual do Hefesto continua valendo em paralelo, na mesma porta.
 
-O que **ainda não** funciona sem adaptação está na tabela "Fidelidade ao protocolo UDP dos mods original — o que falta" em `docs/protocol/udp-schema.md`. O item que mais pesa: os modos de gatilho "prontos" do protocolo UDP dos mods (`Hard`, `Soft`, `Rigid`, `GameCube` e cia) não estão implementados e devolvem erro.
+O que **ainda não** funciona sem adaptação está na tabela "Fidelidade ao protocolo UDP dos mods original — o que falta" em `docs/protocol/udp-schema.md`. O item que mais pesa: os modos de gatilho "prontos" do protocolo UDP dos mods (`Hard`, `Soft`, `Rigid`, `GameCube` e cia) viram o efeito mais próximo do Hefesto, e a sensação no gatilho não é a do original.
 
 ## Protocolo
 

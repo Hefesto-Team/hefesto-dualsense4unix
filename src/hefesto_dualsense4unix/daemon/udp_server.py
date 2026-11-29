@@ -73,6 +73,23 @@ UDP_CANNED_TRIGGER_MODES: dict[int, str] = {
     19: "VibrateTrigger10Hz",
 }
 
+UDP_APROXIMACAO_DOS_PRONTOS: dict[int, tuple[str, tuple[int, ...]]] = {
+    1: ("Weapon", (7, 8, 200)),
+    2: ("Resistance", (0, 1)),
+    3: ("Resistance", (0, 2)),
+    4: ("Resistance", (0, 5)),
+    5: ("Resistance", (0, 7)),
+    6: ("Resistance", (0, 8)),
+    7: ("Rigid", (0, 255)),
+    8: ("Vibration", (0, 4, 40)),
+    9: ("Vibration", (0, 3, 15)),
+    10: ("Resistance", (0, 4)),
+    11: ("Vibration", (0, 5, 6)),
+    19: ("Vibration", (0, 4, 10)),
+}
+
+CONTADOR_DO_PRONTO_APROXIMADO = "udp.trigger.aproximado"
+
 UDP_CUSTOM_VALUE_MODES: dict[int, int] = {
     0: 0x00,
     1: 0x01,
@@ -103,7 +120,12 @@ def resolve_instruction_type(raw: object) -> str | None:
 def resolve_numbered_trigger_mode(
     raw_mode: object, rest: list[Any]
 ) -> tuple[str, list[Any]]:
-    """Traduz `(TriggerMode do protocolo UDP dos mods, params)` para `(preset do Hefesto, params)`."""
+    """Traduz `(TriggerMode do protocolo UDP dos mods, params)` para `(preset do Hefesto, params)`.
+
+    Os doze modos prontos do protocolo UDP dos mods (curvas fechadas, sem parâmetro) não têm tabela
+    de bytes utilizável sob licença: cada um vira o preset mais próximo de
+    `UDP_APROXIMACAO_DOS_PRONTOS`, e os parâmetros do mod, se vierem, saem.
+    """
     ordinal = int(raw_mode)  # type: ignore[call-overload]
     if ordinal == UDP_TRIGGER_MODE_CUSTOM_VALUE:
         if not rest:
@@ -122,13 +144,9 @@ def resolve_numbered_trigger_mode(
     preset = UDP_TRIGGER_MODES.get(ordinal)
     if preset is not None:
         return preset, list(rest)
-    prontos = UDP_CANNED_TRIGGER_MODES.get(ordinal)
-    if prontos is not None:
-        raise ValueError(
-            f"TriggerUpdate modo UDP {prontos!r} ({ordinal}) não implementado: "
-            "e uma curva de forca fechada do protocolo UDP dos mods, sem parametros e sem tabela "
-            "de bytes publicada sob licenca utilizavel"
-        )
+    aproximado = UDP_APROXIMACAO_DOS_PRONTOS.get(ordinal)
+    if aproximado is not None:
+        return aproximado[0], list(aproximado[1])
     raise ValueError(f"TriggerUpdate modo UDP desconhecido: {ordinal}")
 
 
@@ -359,6 +377,7 @@ class UdpHandler:
                 raise ValueError(f"TriggerUpdate side invalido: {side_raw!r}")
             mode_name: str = mode_raw
             destinos = self._destinos()
+            aproximado = False
         else:
             if len(params) < 3:
                 raise ValueError("TriggerUpdate (protocolo UDP dos mods) precisa [idx, side, mode, ...]")
@@ -367,9 +386,12 @@ class UdpHandler:
             if side is None:
                 raise ValueError(f"TriggerUpdate side invalido: {params[1]!r}")
             mode_name, rest = resolve_numbered_trigger_mode(params[2], params[3:])
+            aproximado = _como_indice(params[2]) in UDP_APROXIMACAO_DOS_PRONTOS
         rest_ints = [int(v) for v in rest]
         bloco = bloco_do_efeito(build_from_name(mode_name, rest_ints))
         self._pintar_como_jogo(side, bloco, destinos)
+        if aproximado:
+            self.store.bump(CONTADOR_DO_PRONTO_APROXIMADO)
 
     def _pintar_como_jogo(self, side: str, bloco: bytes, destinos: list[str]) -> None:
         """Grava o bloco na camada do JOGO de cada destino, nunca no desejo da pessoa.
@@ -649,8 +671,10 @@ class UdpServer:
 
 
 __all__ = [
+    "CONTADOR_DO_PRONTO_APROXIMADO",
     "DEFAULT_HOST",
     "DEFAULT_PORT",
+    "UDP_APROXIMACAO_DOS_PRONTOS",
     "UDP_CANNED_TRIGGER_MODES",
     "UDP_CUSTOM_VALUE_MODES",
     "UDP_INSTRUCTION_TYPES",
