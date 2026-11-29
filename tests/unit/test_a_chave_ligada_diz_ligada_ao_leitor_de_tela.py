@@ -11,10 +11,11 @@ A régua mede o DOM no Chrome, com o ``base-comum.js`` da árvore:
 1. a fileira, a chave do topo, a bolinha da aba e a chave do controle, desenhadas pelo gerador
    da janela, acesas e apagadas, anunciam o estado que acendem, antes e depois de virar a classe;
 2. em toda página publicada, cada ``role=switch`` fica com o estado que a página declara, e o
-   que acende por classe acompanha a classe ao virar.
+   que acende por classe acompanha a classe ao virar;
+3. a chave que acende por outro sinal fica com o ``aria-checked`` que a página declara.
 
 MORDIDA: devolver a leitura só pela classe ``ligado`` reprova nomeando as chaves ``mj-fc``,
-``mj-chave``, ``mj-bolinha`` e ``cx-liga``.
+``mj-chave``, ``mj-bolinha`` e ``cx-liga``; apagar toda chave sem luz de classe reprova o item 3.
 """
 from __future__ import annotations
 
@@ -150,3 +151,16 @@ def test_toda_chave_das_paginas_publicadas_diz_o_que_a_pagina_declara(
              for c in antes if c["declarado"] is not None and c["anunciado"] != c["declarado"]]
     assert not ruins, f"{arquivo.name} antes: {ruins}"
     assert not _desacordos(depois), f"{arquivo.name} depois: {_desacordos(depois)}"
+
+
+def test_a_chave_sem_luz_de_classe_diz_o_que_a_pagina_declara(navegador: Any) -> None:
+    """A chave que acende por outro sinal que não as classes conhecidas segue com o
+    ``aria-checked`` declarado; a que não declara nada nasce ``false``; e acender por classe
+    depois passa a mandar."""
+    chaves = "".join(
+        f'<span class="outra-luz" role="switch" data-gesto="x"{d}>{n}</span>'
+        for n, d in (("a", ' aria-checked="true"'), ("b", ' aria-checked="false"'), ("c", "")))
+    antes, depois = _medir(
+        navegador, "declarada.html", _com_a_base(f"<!doctype html><body>{chaves}"))
+    assert [c["anunciado"] for c in antes] == ["true", "false", "false"], antes
+    assert not _desacordos(depois), _desacordos(depois)
