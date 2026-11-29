@@ -324,6 +324,21 @@ def _sonda_proton(amb: Ambiente) -> Resultado:
 
 
 _RUNTIME_PEDIDO_RX = re.compile(r'"require_tool_appid"\s+"(\d+)"')
+_RUNTIME_INSTALDIR_RX = re.compile(r'"installdir"\s+"([^"/]+)"')
+
+
+def _versao_do_runtime_instalado(appid: int, bibliotecas: list[Path]) -> str | None:
+    """A linha ``depot`` do ``VERSIONS.txt`` do runtime instalado, a versão que a rodada grava."""
+    for pasta in bibliotecas:
+        achado = _RUNTIME_INSTALDIR_RX.search(_texto_do_arquivo(pasta / f"appmanifest_{appid}.acf"))
+        if achado is None:
+            continue
+        versoes = _texto_do_arquivo(pasta / "common" / achado.group(1) / "VERSIONS.txt")
+        for linha in versoes.splitlines():
+            campos = linha.split()
+            if len(campos) >= 2 and campos[0] == "depot":
+                return campos[1]
+    return None
 
 
 def _o_recibo_do_proton() -> list[dict[str, str]]:
@@ -363,15 +378,17 @@ def _sonda_runtime_do_proton(amb: Ambiente) -> Resultado:
     sem_dado: list[str] = []
     for nome, appid in pedidos:
         buildid = buildid_do_appid(int(appid), bibliotecas)
+        versao = _versao_do_runtime_instalado(int(appid), bibliotecas)
         provado = provados.get(nome)
         if buildid is None:
             sem_dado.append(f"{nome} pede o runtime {appid}, que não está em biblioteca nenhuma")
         elif provado is None:
             sem_dado.append(f"o recibo não tem a rodada do {nome} num runtime (hoje no {buildid})")
-        elif provado != buildid:
+        elif provado not in (buildid, versao):
+            atual = buildid if provado.isdigit() else (versao or buildid)
             mudaram.append(
                 f"o runtime da Steam mudou depois da prova do Proton fixado: o {nome} passou com "
-                f"o runtime {appid} no buildid {provado}, e ele está no {buildid}"
+                f"o runtime {appid} no buildid {provado}, e ele está no {atual}"
             )
     if mudaram:
         return Resultado(QUEBROU, "; ".join(mudaram))

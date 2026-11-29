@@ -6,6 +6,8 @@ O `guarda-ci` do `release.yml` espera o CodeQL da tag e reprova com alerta alto 
 o passo é executado de verdade, com um `gh` de mentira que responde como a API (estado, gravidade
 e `ref`).
 
+Prova da D-2911-A-RELEASE-NAO-SAI-COM-ALERTA-ALTO-DE-CODIGO-ABERTO.
+
 A MORDIDA: troque no passo os níveis lidos por um que nenhum alerta tem e o teste do alerta aberto
 passa a aprovar; volte a regex do `_BLOCO_DE_SCRIPT` a `</script\\s*>` e o teste do fechamento
 com atributo reprova.

@@ -28,8 +28,6 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 from hefesto_dualsense4unix.integrations import qualificar_proton as qp
 
-APPID_DO_RUNTIME = "4183110"
-
 RC_FORA_DA_VM = 3
 RC_SONDA_SEM_PINO = 4
 
@@ -241,12 +239,18 @@ def rodada(
 
 
 def buildid_do_runtime(runtime: Path | None) -> str:
-    """O buildid do Steam Linux Runtime instalado em ``runtime`` (o ``force_install_dir``)."""
-    from hefesto_dualsense4unix.daemon.subsystems.identidade_do_jogo import buildid_do_appid
-
+    """A versão do Steam Linux Runtime da pasta ``runtime`` (a do ``_v2-entry-point``): a linha ``depot`` do ``VERSIONS.txt``."""
     if runtime is None:
         return ""
-    return buildid_do_appid(int(APPID_DO_RUNTIME), [runtime / "steamapps"]) or ""
+    try:
+        linhas = (runtime / "VERSIONS.txt").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for linha in linhas:
+        campos = linha.split()
+        if len(campos) >= 2 and campos[0] == "depot":
+            return campos[1]
+    return ""
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -259,6 +263,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                         help="aceita a sonda compilada aqui, quando o pino diz «a-medir»")
     parser.add_argument("--runtime", type=Path, default=None,
                         help="a pasta do Steam Linux Runtime (a do _v2-entry-point)")
+    parser.add_argument("--runtime-buildid", default="",
+                        help="o BUILD_ID do /usr/lib/os-release da imagem; vazio lê o VERSIONS.txt")
+    parser.add_argument("--runtime-digest", default="",
+                        help="o sha256 da imagem pública, que a rodada grava no relato")
     parser.add_argument("--medida", type=Path, default=None,
                         help="a sonda.txt do banco de prova, que diz o que o runner sustenta")
     parser.add_argument("--saida", type=Path, default=None, help="onde gravar a linha")
@@ -283,7 +291,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return RC_SONDA_SEM_PINO
 
     hoje = date.today().isoformat()
-    buildid = buildid_do_runtime(args.runtime)
+    buildid = args.runtime_buildid or buildid_do_runtime(args.runtime)
     f = qp.ficha(args.proton, args.fixada)
     if not f.passou:
         linha = qp.linha_do_recibo(f, args.tarball_sha256, qp.RODADA_NAO_RODOU, hoje, buildid)
@@ -302,7 +310,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.saida.write_text(linha + "\n", encoding="utf-8")
     if args.relato is not None:
         args.relato.write_text(json.dumps(
-            {"nao_medidas": resultado.nao_medidas, "casos": resultado.relato},
+            {"runtime": {"buildid": buildid, "sha256": args.runtime_digest},
+             "nao_medidas": resultado.nao_medidas, "casos": resultado.relato},
             ensure_ascii=False, indent=1,
         ) + "\n", encoding="utf-8")
     return 0 if f.passou and resultado.estado() == qp.VEREDITO_PASSOU else 1
