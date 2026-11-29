@@ -2274,7 +2274,7 @@ def _o_que_impede_a_configuracao(item: _Instalada) -> str:
         return f"{e.nome} não declara uma configuração para abrir."
     if (e.espera_o_sim or permissoes_novas(aceitos_de(e), list(pedidos_do_sim(m)))
             or aviso_por_ver(e, m)):
-        return f"A configuração de {e.nome} pede o «sim» antes de abrir."
+        return f"A configuração de {e.nome} espera o «Aceitar e ligar» antes de abrir."
     if not e.ligada:
         return f"{e.nome} está desligada."
     try:
@@ -2679,30 +2679,15 @@ def mais_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
     return {**_a_pintura_agora(ctx), "recado": recado}
 
 
-def _conhecidos_do_diario(ctx: Contexto) -> list[str]:
-    """Os endereços e os seriais que a tela sabe que são de um aparelho: a máscara os acha mesmo
-    escritos de um jeito que a forma não pega."""
-    from hefesto_dualsense4unix.utils import maquina
-
-    conhecidos: list[str] = []
-    estado = ctx.state if isinstance(ctx.state, dict) else {}
-    for controle in [*(estado.get("controllers") or []), *(ctx.mesa or [])]:
-        if isinstance(controle, dict):
-            conhecidos += [str(controle[chave]) for chave in ("uniq", "serial")
-                           if controle.get(chave)]
-    declarada = maquina.carregar_maquina()
-    return [*conhecidos, *(declarada.controles or {}), *(declarada.adaptadores or {})]
-
-
 def _o_diario_da_extensao(ctx: Contexto, mod_id: str) -> str:
-    """A folha do diário de ``mod_id``, lida agora e na máscara da casa (``formas_do_endereco``,
-    o dono que a aba Sistema usa em ``mascarar_o_diario``)."""
-    from hefesto_dualsense4unix.core import formas_do_endereco
+    """A folha do diário de ``mod_id``, lida agora e na máscara da casa, pedida ao dono que a aba
+    Sistema usa (``a09_sistema.mascarar_com_o_que_a_tela_sabe``)."""
     from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
 
+    from . import a09_sistema
+
     item = _a_instalada(mod_id)
-    conhecidos = _conhecidos_do_diario(ctx)
-    linhas = [(hora, formas_do_endereco.mascarar(texto, conhecidos))
+    linhas = [(hora, a09_sistema.mascarar_com_o_que_a_tela_sabe(texto, ctx))
               for hora, texto in ler_o_diario_da_extensao(mod_id, lugares=_lugares())]
     return exp.diario_miolo_html(item.entrada.nome, linhas)
 

@@ -2678,7 +2678,7 @@ def copiar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     texto = _no_painel(_faixa_lenta(ctx.state or None, ctx.mesa)[4])
     if not texto or texto == _tela.NAO_DEU:
         raise RuntimeError("O registro ainda está vazio — não há o que copiar.")
-    texto = _formas.mascarar(texto, _conhecidos_do_copiar(ctx))
+    texto = mascarar_com_o_que_a_tela_sabe(texto, ctx)
     if not _por_na_area_de_transferencia(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
 
@@ -2848,7 +2848,7 @@ def salvar_registro(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
                                  sugestao=str(Path.home() / "hefesto-registro.txt"))
     if not escolhido:
         return
-    texto = _formas.mascarar(texto, _conhecidos_do_copiar(ctx))
+    texto = mascarar_com_o_que_a_tela_sabe(texto, ctx)
     try:
         Path(escolhido).write_text(texto + "\n", encoding="utf-8")
     except OSError as erro:
@@ -2939,3 +2939,12 @@ def _as_baratas_sem_esperar() -> tuple[int | None, str | None, bool | None]:
     if valor is None:
         raise fios.AindaNaoChegou("as leituras baratas da 09")
     return valor  # type: ignore[no-any-return]
+
+
+def mascarar_com_o_que_a_tela_sabe(texto: str, ctx: Contexto) -> str:
+    """O texto na máscara da casa, com os endereços e os seriais dos aparelhos que a tela sabe.
+
+    É a porta das outras abas: o serial do controle tem um dono só, e quem escreve um
+    texto de aparelho na tela pede a máscara aqui, sem ler o serial.
+    """
+    return _formas.mascarar(texto, _conhecidos_do_copiar(ctx))
