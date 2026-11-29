@@ -131,7 +131,8 @@ def test_as_duas_copias_do_mo_sao_a_mesma(lingua: str) -> None:
 
 
 def test_a_bandeja_em_ingles_sai_inteira_e_nao_pela_metade() -> None:
-    """Tudo ou nada por superfície: cada frase `_()` da bandeja está traduzida no catálogo `en`."""
+    """D-2911-O-CATALOGO-SO-TRAZ-O-QUE-O-PRODUTO-DIZ:
+    tudo ou nada por superfície: cada frase `_()` da bandeja está traduzida no catálogo `en`."""
     frases = frases_da_bandeja()
     assert len(frases) >= 10, frases
     traducao = gettext.translation(
