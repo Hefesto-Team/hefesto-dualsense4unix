@@ -11,7 +11,12 @@ AS MORDIDAS (executadas, uma a uma, com o md5 conferido na volta):
 * o ``pids_de_jogo`` sem a memória por programa → ``test_a_varredura_so_abre_o_processo_novo``;
 * o ``list_profiles`` pelo ``load_all_profiles`` → ``test_a_lista_dos_perfis_nao_copia_fundo``;
 * o ``_origem_do_alvo`` lendo o grafo a toda volta →
-  ``test_o_grafo_do_ouvido_so_se_le_quando_o_som_muda``.
+  ``test_o_grafo_do_ouvido_so_se_le_quando_o_som_muda``;
+* o ``_origem_do_alvo`` sem o prazo de segurança → o mesmo teste;
+* a guarda que guarda qualquer resposta (``SEM_NO``) →
+  ``test_o_grafo_do_ouvido_se_le_toda_volta_sem_retrato_vivo_e_sem_link_de_pe``;
+* a origem guardada que sobrevive ao ``_ligar`` e ao ``_calar`` →
+  ``test_a_origem_guardada_nao_passa_para_o_gravador_novo``.
 """
 from __future__ import annotations
 
@@ -190,7 +195,7 @@ class _OuvidoDeMentira:
             relogio=lambda: self.agora,
         )
 
-    def _conferir(self, _rotulo: str) -> object:
+    def _conferir(self, _rotulo: str) -> Any:
         self.leituras += 1
         return self.resposta
 
@@ -240,3 +245,29 @@ def test_o_grafo_do_ouvido_se_le_toda_volta_sem_retrato_vivo_e_sem_link_de_pe() 
     caiu.marca = 4
     caiu.volta()
     assert caiu.ouvido.contadores["religadas"] == 1, "a queda de link com aviso não religou"
+
+
+def test_a_origem_guardada_nao_passa_para_o_gravador_novo() -> None:
+    """D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL: o gravador que sai e volta em outro fluxo
+    relê o grafo, mesmo sem aviso do servidor; a origem do gravador de antes daria alvo errado."""
+    fluxos = iter([tj.FluxoDoJogo(78, 719, "village.exe", 4242, ident=171),
+                   tj.FluxoDoJogo(79, 720, "village.exe", 4242, ident=172)])
+    atual: list[tj.FluxoDoJogo] = [next(fluxos)]
+    saiu: list[int | None] = [None]
+    mesa = _OuvidoDeMentira(OrigemDoGravador(171, 719, "village.exe"), marca=7)
+    mesa.ouvido._achar_o_fluxo = lambda: atual[0]
+    mesa.ouvido._abrir = lambda _argv: type("G", (), {
+        "stdout": type("S", (), {"read": staticmethod(lambda _n: b"")})(),
+        "poll": staticmethod(lambda: saiu[0])})()
+    mesa.volta()
+    mesa.volta()
+    assert mesa.leituras == 1
+    saiu[0] = 0
+    atual[0] = next(fluxos)
+    mesa.resposta = OrigemDoGravador(172, 720, "village.exe")
+    mesa.volta()
+    saiu[0] = None
+    assert mesa.ouvido.contadores["gravacoes"] == 2, "o gravador não voltou"
+    mesa.volta()
+    assert mesa.leituras == 2, "o gravador novo foi conferido pela origem do de antes"
+    assert mesa.ouvido.contadores["alvo_errado"] == 0
