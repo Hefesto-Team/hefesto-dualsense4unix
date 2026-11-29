@@ -31,21 +31,84 @@ def _doctor() -> str:
     return (arvore_congelada() / "scripts" / "doctor.sh").read_text(encoding="utf-8")
 
 
-def test_a_faixa_do_bluez_bate():
-    """O piso e o teto do BlueZ são os mesmos na página e no `doctor.sh`."""
-    doctor = _doctor()
-    pisos = set(re.findall(r"\b5\.79\b", doctor))
-    tetos = set(re.findall(r"\b5\.87\b", doctor))
-    assert pisos, "o doctor.sh não menciona mais 5.79 — o piso mudou?"
-    assert tetos, "o doctor.sh não menciona mais 5.87 — o teto mudou?"
+def _constante_do_doctor(nome: str) -> str:
+    achado = re.search(rf'^readonly {nome}="([0-9.]+)"$', _doctor(), re.MULTILINE)
+    assert achado, f"o doctor.sh não declara mais {nome}: a faixa do BlueZ mudou de lugar?"
+    return achado.group(1)
 
-    pagina = _pagina()
-    assert "5.79" in pagina, (
-        "o doctor.sh cobra piso 5.79 e a página não o menciona; quem instalar "
-        f"não vai saber. Atualize {PAGINA}."
+
+def _baseline(caminho: str) -> dict[str, str]:
+    dados: dict[str, str] = {}
+    texto = (_raiz_do_repo() / caminho).read_text(encoding="utf-8")
+    for linha in texto.splitlines():
+        if linha and not linha.startswith("#") and "=" in linha:
+            chave, _, valor = linha.partition("=")
+            dados[chave] = valor
+    return dados
+
+
+def _linha_da_tabela(pagina: str, peca: str) -> str:
+    linhas = [ln for ln in pagina.splitlines() if ln.startswith(f"| {peca} |")]
+    assert linhas, f"a página não tem a linha «{peca}»"
+    return linhas[0]
+
+
+def _faixa_do_bluez() -> tuple[str, str, str]:
+    return (
+        _constante_do_doctor("_BZ_PISO"),
+        _constante_do_doctor("_BZ_COM_O_UAF"),
+        _constante_do_doctor("_BZ_TETO"),
     )
-    assert "5.87" in pagina, (
-        f"o doctor.sh usa 5.87 como teto e a página não o menciona. Atualize {PAGINA}."
+
+
+def test_a_faixa_do_bluez_bate():
+    """A página diz a faixa que o `doctor.sh` decide: o piso, o aviso do 5.87 e o teto."""
+    piso, uaf, teto = _faixa_do_bluez()
+    linha = _linha_da_tabela(_pagina(), "BlueZ")
+    assert f"`>= {piso}`" in linha, (
+        f"o doctor.sh cobra piso {piso} e a linha do BlueZ não o diz. Atualize {PAGINA}."
+    )
+    assert f"`{uaf}`" in linha and f"{teto}" in linha, (
+        f"o doctor.sh avisa no {uaf} e serve do {teto} em diante; a linha do BlueZ "
+        f"tem de dizer os dois. Atualize {PAGINA}."
+    )
+    assert f"< {uaf}" not in linha and f"<= {uaf}" not in linha, (
+        f"a linha do BlueZ fecha a faixa no {uaf}, e o doctor.sh serve do {teto} em diante"
+    )
+
+
+def test_o_bluez_que_o_instalador_oferece_e_o_do_baseline():
+    """As duas páginas dizem a versão que o instalador constrói, lida do `BASELINE`."""
+    oferecida = _baseline("assets/bluez-backport/BASELINE")["VERSAO_UPSTREAM"]
+    pagina = _pagina()
+    assert re.search(
+        rf"^\| BlueZ \| {re.escape(oferecida)},", pagina, re.MULTILINE
+    ), f"o BlueZ que roda com o instalador é o {oferecida}, e a tabela do que rodou diz outro"
+    bluetooth = (_raiz_do_repo() / "docs/usage/bluetooth.md").read_text(encoding="utf-8")
+    assert f"BlueZ {oferecida} corrigido" in bluetooth, (
+        f"o instalador oferece o BlueZ {oferecida} e docs/usage/bluetooth.md diz outro número"
+    )
+    for velho in re.findall(r"BlueZ (5\.\d+) corrigido", bluetooth + pagina):
+        assert velho == oferecida, (
+            f"«BlueZ {velho} corrigido» nas páginas, e o instalador oferece o {oferecida}"
+        )
+    assert "nenhuma versão lançada a traz" not in pagina, (
+        f"o {_faixa_do_bluez()[2]} já traz a correção: a página não pode dizer que nenhuma traz"
+    )
+
+
+def test_os_kernels_da_pagina_sao_os_que_os_modulos_validaram():
+    """A linha do kernel lista os builds do `KERNELS_VALIDADOS` dos cinco módulos, e só eles."""
+    validados: set[str] = set()
+    for baseline in sorted((_raiz_do_repo() / "assets/dkms").glob("*/patch/BASELINE")):
+        lista = _baseline(str(baseline.relative_to(_raiz_do_repo())))["KERNELS_VALIDADOS"]
+        validados |= set(re.split(r"[ ,]+", lista.strip()))
+    assert validados, "nenhum módulo declara KERNELS_VALIDADOS"
+    linha = _linha_da_tabela(_pagina(), "Kernel")
+    citados = set(re.findall(r"`(\d+\.\d+\.\d+-\d+)-generic`", linha))
+    assert citados == validados, (
+        f"a página cita {sorted(citados)} e os módulos validaram {sorted(validados)}. "
+        f"Atualize {PAGINA}."
     )
 
 
