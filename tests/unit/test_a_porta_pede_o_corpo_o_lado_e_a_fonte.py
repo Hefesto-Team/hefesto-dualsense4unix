@@ -18,23 +18,35 @@ tocador em ``AltoFalanteSubsystem.levar_os_lados`` deixa o toque apagar o padrã
 o ``soltar`` do ``esquecer`` e o ``None`` do ``_acertar_o_alto_falante`` deixa a fonte e o volume
 presos; pedir a fonte por ``escolher_a_fonte`` (a viva) em vez de ``pedir_a_fonte`` apaga a
 escolha da tela; desfazer o volume sem conferir o que a tela mexeu apaga o ajuste da tela; tirar a
-permissão do ``_ligar_o_alto_falante`` abre a porta a quem não a pediu.
+permissão do ``_ligar_o_alto_falante`` abre a porta a quem não a pediu; sem o
+``alto_falante.acordar`` no laço o pedido espera o repouso; conferir só o volume (e não o mudo
+que o volume 0 traz) deixa o 0 da extensão preso; sem o ``_longe_do_alto_falante`` o controle
+que saiu e voltou fica no volume da adoção; anotar a escrita antes do desfecho acende o som na
+janela de quem cedeu.
 """
 from __future__ import annotations
 
+import asyncio
 from array import array
 from types import MappingProxyType, SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
+from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon import ganho_da_haptica
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa, permissao_valida
-from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE, CODE_SEM_PERMISSAO
+from hefesto_dualsense4unix.mods.porta import (
+    CODE_O_JOGO_ESCREVE,
+    CODE_SEM_PERMISSAO,
+    Porta,
+    _Credencial,
+)
 from tests.unit import test_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
+from tests.unit import test_o_servico_em_repouso_espera_quem_consome as repouso_mod
 from tests.unit.test_a_porta_liga_o_som_no_corpo import _pela_porta
 
 P = mesa_mod.P
@@ -275,12 +287,14 @@ def _chave(uniq: str | None) -> str:
 
 class _Caixa:
     """O volume do alto-falante de cada controle, no lugar do backend: guarda o que a tela e a
-    extensão escreveram e o que foi devolvido ao firmware."""
+    extensão escreveram e o que foi devolvido ao firmware. Como o backend, diz ``muted`` com o
+    volume efetivo 0 e não escreve no controle que saiu (``fora``)."""
 
     def __init__(self, estado: dict[str, dict[str, Any]]) -> None:
         self.estado = {_chave(u): dict(e) for u, e in estado.items()}
         self.escritas: list[tuple[str, int, bool]] = []
         self.soltas: list[str] = []
+        self.fora: set[str] = set()
 
     def de(self, uniq: str) -> dict[str, Any]:
         return self.estado[_chave(uniq)]
@@ -289,7 +303,7 @@ class _Caixa:
         self.estado[_chave(uniq)] = estado
 
     def speaker_state_for(self, uniq: str | None = None) -> dict[str, Any] | None:
-        achado = self.estado.get(_chave(uniq))
+        achado = None if _chave(uniq) in self.fora else self.estado.get(_chave(uniq))
         return None if achado is None else dict(achado)
 
     def set_speaker_volume(
@@ -297,7 +311,9 @@ class _Caixa:
         rota: int | None = None,
     ) -> bool:
         assert uniq is not None and volume is not None
-        self.estado[_chave(uniq)] = {"volume": volume, "muted": bool(muted)}
+        if _chave(uniq) in self.fora:
+            return False
+        self.estado[_chave(uniq)] = {"volume": volume, "muted": bool(muted) or volume == 0}
         self.escritas.append((_chave(uniq), volume, bool(muted)))
         return True
 
@@ -537,3 +553,99 @@ def test_o_controle_sem_aparelho_cede_sem_aparelho_e_nada_se_escreve(
     assert resposta["result"] == {
         "status": "ok", "alto_falante": "cedeu", "motivo": "sem_aparelho"}
     assert escritas == []
+
+
+def test_o_volume_zero_da_extensao_volta_ao_que_estava_ao_soltar(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
+
+    o volume 0 deixa o alto-falante mudo no backend, e esse mudo é da extensão, não da tela.
+    """
+    cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
+    cena.cede(P[1], False)
+    caixa, _ = _com_caixa(monkeypatch, cena, {
+        P[0]: {"volume": 200, "muted": False}, P[1]: {"volume": 90, "muted": True}})
+    for uniq in P[:2]:
+        _pedir(cena, uniq, volume=0.0)
+    assert [caixa.de(u) for u in P[:2]] == [{"volume": 0, "muted": True}] * 2
+    for uniq in P[:2]:
+        _pedir(cena, uniq)
+    assert [caixa.de(u) for u in P[:2]] == [
+        {"volume": 200, "muted": False}, {"volume": 90, "muted": True}], (
+        "o volume 0 da extensão ficou preso depois de soltar")
+
+
+def test_o_controle_que_sai_e_volta_recebe_o_pedido_de_novo_e_solta_no_que_era(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
+
+    o controle que volta é adotado com o volume cheio; o pedido vivo vale de novo nele, e o
+    outro controle não muda.
+    """
+    cena = _Cena(monkeypatch, conexoes={P[0]: mesa_mod.CABO, P[1]: mesa_mod.RADIO_COM_PONTE})
+    cena.cede(P[1], False)
+    caixa, _ = _com_caixa(monkeypatch, cena, {
+        P[0]: {"volume": 200, "muted": False}, P[1]: {"volume": 180, "muted": False}})
+    for uniq in P[:2]:
+        _pedir(cena, uniq, ate_ms=10000, volume=0.2, fonte=tv.FONTE_TUDO)
+    jogadores = cena.mesa.daemon._coop_manager._players
+    jogador = jogadores.pop(P[1])
+    caixa.fora.add(_chave(P[1]))
+    cena.fonte.andar(1.0)
+    jogadores[P[1]] = jogador
+    caixa.fora.discard(_chave(P[1]))
+    caixa.poe(P[1], {"volume": 255, "muted": False})
+    cena.fonte.andar(2.0)
+    assert [caixa.de(u)["volume"] for u in P[:2]] == [51, 51], (
+        "o controle que voltou ficou no volume da adoção")
+    assert cena.mesa.alto.fonte_escolhida(P[1]) == "mix"
+    for uniq in P[:2]:
+        _pedir(cena, uniq)
+    assert [caixa.de(u)["volume"] for u in P[:2]] == [200, 180]
+    assert [cena.mesa.alto.fonte_escolhida(u) for u in P[:2]] == ["sfx", "sfx"]
+
+
+def test_o_pedido_do_alto_falante_acorda_o_laco_de_repouso(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
+
+    o laço do tato em repouso anda na hora em que o pedido chega, em qualquer controle.
+    """
+
+    async def roteiro(mesa: Any) -> list[int]:
+        contas = []
+        for uniq in repouso_mod.UNIQS:
+            await asyncio.sleep(0.4)
+            mesa.motor.de_fora.alto_falante.pedir(
+                repouso_mod.EXT, uniq, tv.PedidoDoAltoFalante(tv.FONTE_JOGO, 0.2), 200)
+            contas.append(await mesa.contar(0.15))
+        return contas
+
+    contas = repouso_mod._correr(roteiro, monkeypatch)
+    assert all(c >= 4 for c in contas), f"o pedido esperou o passo de repouso ({contas} tiques)"
+
+
+def test_o_controle_que_cede_nao_acende_o_som_na_janela(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any,
+) -> None:
+    """D-2911-A-PORTA-PEDE-A-FONTE-E-O-VOLUME-DO-ALTO-FALANTE.
+
+    a janela acende o som só no controle em que o pedido vale.
+    """
+    cena = _quatro(monkeypatch)
+    _com_caixa(monkeypatch, cena, {u: {"volume": 255, "muted": False} for u in P})
+
+    async def escritor(_m: str, _p: dict[str, Any]) -> Any:
+        return {"status": "ok"}
+
+    porta = Porta(tmp_path / "m.sock", EventBus(), escritor=escritor,
+                  o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P[0],
+                  arbitro=lambda: cena.fonte)
+    sessao = _Credencial("baixinho", 1, frozenset({"escrever:alto_falante"}))
+    respostas = [porta._ligar_o_alto_falante(sessao, {"uniq": u, "volume": 0.2, "ate_ms": 500})
+                 for u in (P[3], P[0])]
+    assert [r.get("alto_falante") for r in respostas] == ["cedeu", "valendo"]
+    assert set(porta._escritas["baixinho"]) == {P[0]}, "o Pro cedeu e a janela acendeu o som nele"
