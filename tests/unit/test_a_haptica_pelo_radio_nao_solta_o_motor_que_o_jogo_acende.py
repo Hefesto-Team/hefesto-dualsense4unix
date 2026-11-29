@@ -99,7 +99,8 @@ def _diz_o_motor(estado: bytes) -> bool:
 
 
 def test_o_common_do_jogo_perde_o_motor_no_quadro_com_haptica() -> None:
-    """MORDIDA: devolva ``self.common`` em ``_o_estado_do_quadro`` e veja o motor no fio."""
+    """D-2911-O-0X10-DA-HAPTICA-NAO-DIZ-O-MOTOR:
+    MORDIDA: devolva ``self.common`` em ``_o_estado_do_quadro`` e veja o motor no fio."""
     relatorios = _com_haptica(_common_do_jogo())
     assert len(relatorios) == 6
     for report in relatorios:

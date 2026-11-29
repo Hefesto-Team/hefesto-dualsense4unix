@@ -120,7 +120,8 @@ def test_sem_cessao_os_quatro_escrevem_o_gatilho_a_luz_e_os_motores() -> None:
 
 
 def test_o_controle_que_cede_nao_recebe_0x31_e_os_outros_seguem() -> None:
-    """MORDIDA: tire ``cede_ao_radio`` dos atuadores (ou o filtro do ``tique``) e veja P2 e P4."""
+    """D-2911-O-TATO-VIVO-CEDE-AO-RADIO-POR-CONTROLE:
+    MORDIDA: tire ``cede_ao_radio`` dos atuadores (ou o filtro do ``tique``) e veja P2 e P4."""
     mesa = Mesa()
     mesa.cedem = {P2, P4}
     motor = _motor(mesa)
