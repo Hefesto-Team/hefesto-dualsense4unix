@@ -65,7 +65,7 @@ DEFLEXAO_MAXIMA: Final = 127
 
 ZONA_MORTA_PADRAO_GRAUS_S: Final = 3.0
 RUIDO_DO_GIRO_GRAUS_S: Final = 1.0
-TEMPO_DA_SUAVIZACAO_S: Final = 0.1
+TEMPO_DA_SUAVIZACAO_S: Final = 0.15
 GANHO_DA_VELOCIDADE_PADRAO: Final = 1.0
 
 SENSIBILIDADE_MIN: Final = 0
@@ -187,10 +187,8 @@ def passa_da_zona_morta(
     return _acima_da_zona(math.hypot(horizontal, vertical), arranjo)
 
 
-def _velocidade_efetiva(bruta: float, suave: float | None, zona: float) -> float:
-    """O filtro de dois limiares: o cru passa da zona sem atraso; abaixo, pesa como a média."""
-    if suave is None or abs(bruta) >= zona:
-        return bruta
+def _velocidade_efetiva(bruta: float, suave: float, zona: float) -> float:
+    """Dentro da zona: a média abaixo da metade da zona, e o cru entrando até a zona."""
     baixo = zona / 2.0
     peso = max(0.0, min(1.0, (abs(suave) - baixo) / (zona - baixo)))
     return suave + (bruta - suave) * peso
@@ -217,18 +215,22 @@ def _saida_do_eixo(
     que a mão fez. O ganho da Imersão pesa acima do piso, para nunca calar a mira. Com a zona em
     zero, o ruído do sensor (`RUIDO_DO_GIRO_GRAUS_S`) não acende o piso.
 
-    Abaixo da zona a velocidade filtrada sobe numa rampa, do ruído do sensor ao piso na zona, sem
-    degrau; acima, o ganho cresce entre `ganho_minimo` e `ganho_maximo`.
+    Dentro da zona vale a média do controle: passada a metade da zona, o jogo anda devagar (o
+    piso, ou uma contagem com o piso em zero); sem média ainda, o corte de antes. Acima da zona
+    o cru passa, e o ganho cresce entre `ganho_minimo` e `ganho_maximo`.
     """
     zona = max(RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
-    efetiva = _velocidade_efetiva(velocidade, suave, zona)
-    magnitude = abs(efetiva)
-    if sensibilidade <= 0 or ganho <= 0.0 or magnitude <= RUIDO_DO_GIRO_GRAUS_S:
+    if sensibilidade <= 0 or ganho <= 0.0:
         return 0.0
     piso = max(0.0, min(1.0, arranjo.piso))
+    magnitude = abs(velocidade)
     if magnitude <= zona:
-        rampa = (magnitude - RUIDO_DO_GIRO_GRAUS_S) / (zona - RUIDO_DO_GIRO_GRAUS_S)
-        return math.copysign(piso * rampa * DEFLEXAO_MAXIMA, efetiva)
+        if suave is None:
+            return 0.0
+        efetiva = _velocidade_efetiva(velocidade, suave, zona)
+        if abs(efetiva) <= max(RUIDO_DO_GIRO_GRAUS_S, zona / 2.0):
+            return 0.0
+        return math.copysign(max(1.0, piso * DEFLEXAO_MAXIMA), efetiva)
     excesso = magnitude - zona
     ganho_do_eixo = (
         GANHO_NA_SENSIBILIDADE_PADRAO
@@ -238,7 +240,7 @@ def _saida_do_eixo(
         * _ganho_da_velocidade(excesso, arranjo)
     )
     curso = min(1.0, ganho_do_eixo * excesso / arranjo.velocidade_do_jogo)
-    return math.copysign((piso + (1.0 - piso) * curso) * DEFLEXAO_MAXIMA, efetiva)
+    return math.copysign((piso + (1.0 - piso) * curso) * DEFLEXAO_MAXIMA, velocidade)
 
 
 def _deflexao_exata(
@@ -783,7 +785,7 @@ def _a_media_do_tique(
     gravidade: tuple[float, float, float] | None,
     agora: float | None,
 ) -> tuple[float, float] | None:
-    """A média móvel por eixo, por tempo e nunca por tique; `None` sem memória (o cru vale)."""
+    """A média móvel por eixo, por tempo, nascendo do repouso; `None` sem memória."""
     instante = agora if agora is not None else estado.amostra_em
     horizontal, vertical = _componentes(velocidade, arranjo, gravidade)
     if velocidade == _PARADO or not math.isfinite(instante):
@@ -791,7 +793,7 @@ def _a_media_do_tique(
         return None
     decorrido = instante - estado.suave_em
     if not math.isfinite(estado.suave_em) or decorrido > SILENCIO_DA_DRENAGEM_S:
-        estado.suave_h, estado.suave_v, estado.suave_em = horizontal, vertical, instante
+        estado.suave_h, estado.suave_v, estado.suave_em = 0.0, 0.0, instante
         return None
     if decorrido > 0.0:
         peso = 1.0 - math.exp(-decorrido / TEMPO_DA_SUAVIZACAO_S)

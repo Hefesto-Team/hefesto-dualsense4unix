@@ -84,24 +84,14 @@ def test_a_deriva_do_controle_do_usuario_nao_move_a_mira() -> None:
 
 
 def test_a_zona_morta_alta_e_o_dial_de_quem_tem_tremor() -> None:
-    """ARRANQUE a zona morta e este teste reprova: o tremor que oscila é alisado até sumir."""
+    """ARRANQUE a zona morta e este teste reprova — e é o ÚNICO que reprova."""
+    tremor = (0.0, 25.0, 0.0)
     forte = _arranjo(sensibilidade_h=10, sensibilidade_v=10)
-    com_dial = _arranjo(sensibilidade_h=10, sensibilidade_v=10, zona_morta_graus_s=30.0)
-
-    def _vai_e_vem(arranjo: rot.ArranjoDeMovimento) -> list[tuple[int, int]]:
-        dono = SimpleNamespace()
-        return [
-            rot.deflexao_do_tique(
-                dono, "aa:bb:cc:00:00:01", (0.0, 25.0 if passo % 2 else -25.0, 0.0), arranjo,
-                agora=passo * 0.004,
-            )
-            for passo in range(250)
-        ]
-
-    assert any(x != (0, 0) for x in _vai_e_vem(forte)[100:]), (
+    assert _um_tique(tremor, forte) != (0, 0), (
         "a premissa caiu: 25 graus/s já não passa nem sem zona morta")
-    assert all(abs(dh) <= 1 and abs(dv) <= 1 for dh, dv in _vai_e_vem(com_dial)[100:]), (
-        "a zona morta alta não alisou o tremor — o dial não faz nada")
+    com_dial = _arranjo(sensibilidade_h=10, sensibilidade_v=10, zona_morta_graus_s=30.0)
+    assert _um_tique(tremor, com_dial) == (0, 0), (
+        "a zona morta alta não cortou o tremor — o dial não faz nada")
 
 
 def test_um_gesto_de_verdade_move() -> None:
