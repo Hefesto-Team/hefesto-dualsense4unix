@@ -9,7 +9,7 @@ A mão esquerda e a direita são predefinições: dizem quem troca e para que la
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Final
@@ -272,16 +272,72 @@ def lado_do_giro(dono: object, uniq: object, destino: str) -> str:
     return DESTINO_ANALOGICO_DIREITO if curva.mao == "esquerda" else DESTINO_ANALOGICO_ESQUERDO
 
 
+LIMIAR_DO_DESVIO: Final = 3.0
+MARGEM_DA_ZONA_MORTA: Final = 2
+PERCENTIL_DO_REPOUSO: Final = 0.95
+GATILHO_NO_FIM: Final = 255
+BOTOES_DO_TESTE: Final[tuple[str, ...]] = (
+    "cross", "circle", "triangle", "square", "l1", "r1", "l2_btn", "r2_btn", "create",
+    "options", "ps", "l3", "r3", "dpad_up", "dpad_down", "dpad_left", "dpad_right",
+)
+
+
+def desvio_do_repouso(amostras: Iterable[tuple[int, int]]) -> float | None:
+    """O desvio do analógico solto, em % do curso: o raio que cobre 95 % das amostras de repouso.
+
+    Mede o analógico FÍSICO, antes de qualquer zona morta. Sem amostra, ``None``: medida que não
+    houve não vira zero.
+    """
+    raios = sorted(
+        math.hypot(_para_fracao(x), _para_fracao(y)) * 100.0 for x, y in amostras
+    )
+    if not raios:
+        return None
+    return raios[min(int(len(raios) * PERCENTIL_DO_REPOUSO), len(raios) - 1)]
+
+
+def proposta_de_zona_morta(desvio: float | None) -> int | None:
+    """A zona morta que cobre o desvio, ou ``None`` quando o analógico está centrado.
+
+    D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO: o desvio se corrige no computador, pela zona morta
+    do perfil, nunca no controle. Abaixo de ``LIMIAR_DO_DESVIO`` não há proposta; acima, o desvio
+    arredondado para cima mais ``MARGEM_DA_ZONA_MORTA``, no teto da faixa.
+    """
+    if desvio is None or desvio < LIMIAR_DO_DESVIO:
+        return None
+    return min(math.ceil(desvio) + MARGEM_DA_ZONA_MORTA, FAIXA_DA_ZONA_MORTA[1])
+
+
+def curso_do_gatilho(amostras: Iterable[int]) -> int:
+    """O maior valor cru visto no gatilho (0 a 255); sem amostra, 0."""
+    return max((min(max(int(v), 0), GATILHO_NO_FIM) for v in amostras), default=0)
+
+
+def botoes_vistos(apertos: Iterable[Iterable[str]]) -> tuple[int, int]:
+    """Quantos dos botões do teste já foram apertados, e quantos são: ``(vistos, total)``."""
+    vistos: set[str] = set()
+    for aperto in apertos:
+        vistos.update(b for b in aperto if b in BOTOES_DO_TESTE)
+    return len(vistos), len(BOTOES_DO_TESTE)
+
+
 __all__ = [
+    "BOTOES_DO_TESTE",
     "CAMPOS",
     "CURVAS",
     "EIXOS",
+    "GATILHO_NO_FIM",
+    "LIMIAR_DO_DESVIO",
     "MAOS",
+    "MARGEM_DA_ZONA_MORTA",
     "Curva",
     "alguma",
+    "botoes_vistos",
     "campos_juntos",
+    "curso_do_gatilho",
     "da_peca",
     "definir_ativo",
+    "desvio_do_repouso",
     "entregar",
     "gatilho",
     "inverter_e_trocar",
@@ -289,5 +345,6 @@ __all__ = [
     "moldar",
     "moldar_o_fisico",
     "montar",
+    "proposta_de_zona_morta",
     "recusar",
 ]

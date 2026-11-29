@@ -7265,3 +7265,20 @@ def _fechar_a_janela_do_buraco(leitor: Any, conta: _BuracoDaEntrada, agora: floa
         voltas_vazias_no_pior=voltas,
         janela_s=round(agora - desde),
     )
+
+
+def conselho_do_firmware(versao: int | None, *, edge: bool) -> str | None:
+    """O conselho de um firmware antigo, ou ``None`` quando não há o que aconselhar.
+
+    Dono único da regra que o doctor e o teste do controle dizem: abaixo do
+    ``LIMITE_DA_VIBRACAO_V2`` o controle vibra no modo antigo e o SDL o trata de outro jeito, e o
+    defeito de um firmware velho parece defeito do Hefesto. O Edge é sempre v2 e tem outra
+    numeração. Versão não lida não aconselha. O Hefesto nunca atualiza firmware.
+    """
+    if versao is None or fala_a_vibracao_v2(versao, edge=edge):
+        return None
+    return (
+        f"firmware 0x{versao:04x}, anterior ao 0x{LIMITE_DA_VIBRACAO_V2:04x}: o controle vibra "
+        "no modo antigo e o SDL o trata de outro jeito. Atualize pelo PS5 ou pelo aplicativo da "
+        "Sony no Windows; o Hefesto nunca atualiza firmware"
+    )
