@@ -516,10 +516,11 @@ Com `lancador.atalhos_dos_jogos: true`, o Hefesto mantém um `.desktop` por jogo
 linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma régua do
 `lancador.abrir` (o primeiro termo é um dos `comandos`, os outros são o id do jogo, e o comando é de um lançador
 conhecido), `Categories=Game;`, `StartupWMClass` é a `janela` quando há e `Icon` é o do `.desktop` do próprio lançador
-(`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não
-entra como jogo «Instalado aqui» (o jogo já vem do leitor) nem atesta que o comando é de um lançador. É a mesma leitura que o Hefesto já faz quando a impressão das `fontes`
-muda, e também sai no «ligar»; o «desligar» e o «remover» levam os atalhos. A linha do «sim» diz que a extensão põe um
-atalho de cada jogo no menu de aplicativos.
+(`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não entra como
+jogo «Instalado aqui» (o jogo já vem do leitor) nem atesta que o comando é de um lançador. É a mesma leitura que o
+Hefesto já faz quando a impressão das `fontes` muda, e também sai no «ligar»; o «desligar» e o «remover» levam os
+atalhos, e a releitura leva os da extensão que deixou de pedir (desligada por qualquer caminho, removida, ou sem o
+campo). A linha do «sim» diz que a extensão põe um atalho de cada jogo no menu de aplicativos.
 
 O registro (`atalhos-dos-lancadores.json`, ao lado do das extensões) guarda o sha256 de cada atalho que o Hefesto
 escreveu. Só o arquivo que ainda é o escrito se reescreve ou se apaga: o jogo que sai da lista, ou deixa de estar

@@ -1607,11 +1607,12 @@ def leitura_das_chaves_de_janela(
         for jogo in biblioteca.jogos:
             if jogo.instalado and jogo.classe_de_janela:
                 achados.append((nome, jogo))
+    listou = True
     try:
         extensoes = lancadores_das_extensoes()
     except Exception:
         extensoes = ()
-        lida = False
+        lida = listou = False
     for ext in extensoes:
         if ext.bloco.leitor is None:
             continue
@@ -1622,6 +1623,8 @@ def leitura_das_chaves_de_janela(
         for jogo in biblioteca.jogos:
             if jogo.instalado and jogo.classe_de_janela:
                 achados.append((ext.bloco.rotulo, jogo))
+    if listou:
+        _soltar_os_atalhos(extensoes, lar)
     return achados, lida
 
 
@@ -1636,6 +1639,19 @@ def _manter_os_atalhos(bloco: LancadorDaModificacao, biblioteca: BibliotecaDoLan
     except Exception as exc:
         get_logger(__name__).warning(
             "atalhos_dos_jogos_nao_mantidos", mod=bloco.chave, err=str(exc))
+
+
+def _soltar_os_atalhos(extensoes: Sequence[LancadorDaExtensao], lar: Path | None) -> None:
+    """Leva os atalhos de menu das extensões que deixaram de pedir; nunca levanta."""
+    from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+    try:
+        atalhos_dos_lancadores.soltar_as_que_sairam(
+            [e.bloco.chave for e in extensoes
+             if e.bloco.atalhos_dos_jogos and e.bloco.leitor is not None], lar=lar)
+    except Exception as exc:
+        get_logger(__name__).warning("atalhos_dos_jogos_nao_soltos", err=str(exc))
 
 
 def chaves_de_janela_fora_do_disco(lar: Path | None = None) -> frozenset[str]:
