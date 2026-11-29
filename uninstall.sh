@@ -1728,8 +1728,8 @@ DISABLE_STEAM_INPUT_SCRIPT="${ROOT_DIR}/scripts/disable_steam_input.sh"
 if [[ "${KEEP_STEAM_INPUT}" -eq 1 ]]; then
     log "Steam Input PSSupport preservado (--keep-steam-input)"
 elif [[ ! -x "${DISABLE_STEAM_INPUT_SCRIPT}" ]]; then
-    log "scripts/disable_steam_input.sh ausente — pulei o desligar do Steam Input"
-    log "  (rode depois: bash scripts/disable_steam_input.sh --apply)"
+    log "scripts/disable_steam_input.sh ausente — o Steam Input segue como está"
+    log "  (rode depois: bash scripts/disable_steam_input.sh --restore --de-antes)"
 else
     log "devolvendo o Steam Input como estava antes do Hefesto, em todos os localconfig.vdf"
     _si_rc=0
