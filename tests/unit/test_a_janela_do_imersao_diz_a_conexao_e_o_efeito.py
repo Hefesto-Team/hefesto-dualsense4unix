@@ -213,3 +213,43 @@ def test_o_botao_vai_na_linha_dos_pares_depois_deles() -> None:
     linha = re.search(r'<div class="fx-l2">(.*?)</div>', html, re.S)
     assert linha is not None
     assert linha.group(1).index("Universal") < linha.group(1).index("Abrir a aba Jogar")
+
+
+@pytest.mark.parametrize("qual", ["haptica.tocar", "som.tocar", "leds.set"])
+def test_a_haptica_o_som_e_as_luzes_de_jogador_levam_o_efeito_ao_ao_vivo(
+        curto: Path, qual: str) -> None:  # noqa: F811
+    """O «Testar» do Coração e do Susto vai pela háptica e pelo som, e o do lado pelas luzes: o
+    nome que a extensão dá chega ao ``ao_vivo`` também por esse caminho, e o coberto não entra."""
+    from hefesto_dualsense4unix.mods.porta import _Credencial
+
+    async def escritor(_metodo: str, _pedido: dict[str, Any]) -> Any:
+        return {"status": "ok"}
+
+    fonte = SimpleNamespace(relogio=lambda: 1000.0, toques={})
+    porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
+                  o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+                  relogio=lambda: 1000.0, arbitro=lambda: fonte,
+                  controles=lambda: [{"uniq": P1, "jogador": 1}, {"uniq": P2, "jogador": 2}])
+    cobre = {"agora": False}
+
+    def veredito(*_a: Any) -> Any:
+        return SimpleNamespace(vale=True, coberto=cobre["agora"])
+
+    async def leds(*_a: Any) -> dict[str, Any]:
+        return {"status": "coberto" if cobre["agora"] else "ok"}
+
+    porta._tocar_a_haptica = veredito  # type: ignore[method-assign]
+    porta._tocar_o_som = veredito  # type: ignore[method-assign]
+    porta._acender_os_leds = leds  # type: ignore[method-assign]
+    sessao = _Credencial("exemplo", os.getpid(), frozenset(
+        {"escrever:haptica", "escrever:som", "escrever:leds"}))
+    canal = {"haptica.tocar": "haptica", "som.tocar": "som", "leds.set": "leds"}[qual]
+
+    async def corrida() -> None:
+        await porta._de_fora(sessao, qual, {"uniq": P1, "lado": "esquerdo", "efeito": "Coração"})
+        cobre["agora"] = True
+        await porta._de_fora(sessao, qual, {"uniq": P2, "lado": "esquerdo", "efeito": "Susto"})
+
+    asyncio.run(corrida())
+    assert [(e["canal"], e["controle"], e.get("efeito"))
+            for e in porta.ao_vivo_de("exemplo")["escritas"]] == [(canal, 0, "Coração")]
