@@ -137,6 +137,7 @@ def _passo_dos_lados(b: Ensaio, par: tuple[int, int]) -> None:
 
 
 def test_o_passo_de_60_ms_pedido_na_partida_toca_inteiro(ensaio: Any) -> None:
+    """Prova da D-2911-O-PASSO-PEDIDO-NA-PARTIDA-DO-TOCADOR-SE-REPOE."""
     b = ensaio("APARELHOAAAAAA")
     _passo_dos_lados(b, (200, 0))
 

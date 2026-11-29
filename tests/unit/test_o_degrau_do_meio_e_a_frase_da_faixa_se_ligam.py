@@ -54,6 +54,7 @@ def _terminar_sem_faixa(causa: str) -> None:
 
 @pytest.mark.parametrize("causa", sorted(CAUSAS))
 def test_a_linha_diz_a_causa_medida_com_o_mesmo_tentar_de_novo(causa: str) -> None:
+    """Prova da D-2911-A-FRASE-DA-FAIXA-DIZ-A-CAUSA-MEDIDA."""
     frase, dica = CAUSAS[causa]
     _terminar_sem_faixa(causa)
 
