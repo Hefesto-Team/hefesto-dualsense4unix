@@ -261,6 +261,9 @@ BOOTSTRAP = r"""
       el.setAttribute(nome, t);
       return el.getAttribute(nome) === antes ? 0 : 1;
     }
+    const trilho_do_numero = el.classList.contains('num') && el.parentElement
+      ? el.parentElement.querySelector(':scope > input[type="range"]') : null;
+    if(trilho_do_numero && sob_o_dedo(trilho_do_numero)) return 0;
     const so_o_ponto = !!el.firstElementChild
       && Array.prototype.every.call(el.children, function(f){
            return f.classList.contains('pt') && !f.firstElementChild; });
@@ -506,7 +509,15 @@ BOOTSTRAP = r"""
     document.addEventListener('blur', function(ev){
       if(ev.target && ev.target.isContentEditable) manda_do_alvo(ev);
     }, true);
-    document.addEventListener('input', function(ev){ manda_do_vivo(ev); }, true);
+    document.addEventListener('input', function(ev){
+      const r = ev.target;
+      if(r && r.tagName === 'INPUT' && r.type === 'range' && r.parentElement){
+        const num = r.parentElement.querySelector(':scope > .num');
+        if(num && /^-?\d+([.,]\d+)?$/.test(num.textContent.trim()) && num.textContent !== r.value)
+          num.textContent = r.value;
+      }
+      manda_do_vivo(ev);
+    }, true);
     window.addEventListener('pagehide', function(){ window.__hefSaindo = true; });
     window.addEventListener('pageshow', function(){
       window.__hefSaindo = false;
