@@ -239,6 +239,7 @@ _ALIMENTANDO: dict[str, _Alimentador] = {}
 _FONTE_PEDIDA: dict[str, str] = {}
 
 _MUDO_ESCRITO: dict[str, bool] = {}
+_VOZ_ACERTADA: dict[str, bool] = {}
 _TRAVAS_DO_CANAL: dict[str, threading.Lock] = {}
 _TRANCA = threading.Lock()
 
@@ -464,12 +465,14 @@ def reerguer_o_que_sumiu(
 def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = None) -> list[str]:
     """A fonte padrão acompanha o filtro de cada canal de pé: devolve os controles que passaram.
 
-    Com a voz filtrada na lista do servidor e o padrão (ativo ou gravado) no cru DESTE controle, o
-    padrão passa à voz. Sem filtro de pé e com o padrão na voz, volta ao cru. O padrão de outra
-    fonte nunca se toca. ``fontes`` e ``passar`` entram só nas provas.
+    Quando a voz filtrada sobe (e já está na lista do servidor) com o padrão, ativo ou gravado, no
+    cru DESTE controle, o padrão passa à voz; quando o filtro cai com o padrão na voz, volta ao cru.
+    Só a subida e a queda contam: o cru que a pessoa escolhe depois, com o filtro de pé, fica. O
+    padrão de outra fonte nunca se toca. ``fontes`` e ``passar`` entram só nas provas.
     """
     with _TRANCA:
         de_pe_agora = {u: s.nome for u, s in _DE_PE.items()}
+        acertadas = dict(_VOZ_ACERTADA)
     if not de_pe_agora:
         return []
     from hefesto_dualsense4unix.integrations import eleicao_de_microfone
@@ -480,9 +483,10 @@ def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = No
     passaram: list[str] = []
     for uniq, cru in de_pe_agora.items():
         voz = microfone_filtrado.nome_da_voz(cru)
-        if not voz:
+        com_voz = bool(microfone_filtrado.voz_de(uniq))
+        if not voz or acertadas.get(uniq) is com_voz:
             continue
-        if microfone_filtrado.voz_de(uniq):
+        if com_voz:
             if not lida:
                 lista = eleicao_de_microfone.fontes_de_captura_agora()
                 lida = True
@@ -494,6 +498,9 @@ def acertar_o_padrao_da_voz(*, fontes: list[str] | None = None, passar: Any = No
         with contextlib.suppress(Exception):
             if mover(uniq, origem, destino):
                 passaram.append(uniq)
+        with _TRANCA:
+            if uniq in _DE_PE:
+                _VOZ_ACERTADA[uniq] = com_voz
     return passaram
 
 
@@ -504,6 +511,7 @@ def _reerguer(
     with _TRANCA:
         alimentador = _ALIMENTANDO.pop(uniq, None)
         _MUDO_ESCRITO.pop(uniq, None)
+        _VOZ_ACERTADA.pop(uniq, None)
     microfone_filtrado.fechar(uniq)
     if alimentador is not None:
         try:
@@ -642,6 +650,7 @@ def fechar(uniq: str) -> bool:
         alimentador = _ALIMENTANDO.pop(uniq, None)
         _FONTE_PEDIDA.pop(uniq, None)
         _MUDO_ESCRITO.pop(uniq, None)
+        _VOZ_ACERTADA.pop(uniq, None)
     microfone_filtrado.fechar(uniq)
     if alimentador is not None:
         try:
