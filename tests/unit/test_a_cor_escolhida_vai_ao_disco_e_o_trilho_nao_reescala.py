@@ -177,10 +177,11 @@ def test_gravar_a_cor_preserva_o_brilho_que_ja_estava(pac, a04):
     assert leds["lightbar"] == [255, 128, 0]
 
 
-def test_desligar_a_barra_tambem_grava(pac, a04):
-    """"Desligar" é escolha do usuário, e sem gravar o perfil reaplicado a reacenderia."""
+def test_apagar_a_barra_pelo_trilho_tambem_grava(pac, a04):
+    """Apagar pelo trilho em 0% é escolha de quem usa; sem gravar, o perfil a reacenderia."""
     caminho = _semear("regua", campos={"lightbar": [255, 128, 0]})
-    a04.apagar(_ctx(pac), {"uniq": UNIQ}, PonteDeMentira())
+    a04.brilho(_ctx(pac), {"uniq": UNIQ, "valor": "0",
+                           "tipo": "input", "evento": "change"}, PonteDeMentira())
 
     leds = _do_disco(caminho)["controllers"][CHAVE]["leds"]
     assert leds["lightbar_brightness"] == 0.0

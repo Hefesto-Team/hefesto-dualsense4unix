@@ -14,7 +14,8 @@
 A REGRA DA CASA: *pergunte ao daemon vivo, não ao perfil*. O daemon publica
 `brilho_da_barra` e `brilho_das_luzes` por controle (`_brilhos_acesos`, do
 dono do merge), a aba lê dali e cai no disco quando ele não diz; e o
-«Desligar» é o brilho em 0% (`D-2509-O-DESLIGAR-E-O-BRILHO-EM-ZERO`).
+«Desligar» é o brilho em 0% (`D-2509-O-DESLIGAR-E-O-BRILHO-EM-ZERO`); desde 29/11/2026 a tela
+apaga só pelo trilho em 0% (o botão e o gesto `apagar` saíram), e é por ele que estas réguas apagam.
 
 A MESA é a da A-MARCA com duas coisas a mais, as duas do produto: o tique
 publica os dois brilhos pelo MESMO método que o `state_full` chama, e a
@@ -337,13 +338,12 @@ def _reaplicar(mesa: MesaViva, caminho: str) -> None:
 def test_o_desligar_sobrevive_a_reaplicar_o_perfil(mesa_de, n, caminho, via):
     """O controle «Desligado» fica apagado em todo caminho, e a cor do controle fica no disco.
 
-    **AS MORDIDAS:** devolva o preto como a cor gravada do «Desligar» (o
-    `_guardar_a_cor_no_perfil` no ramo `apagando`) e a troca manual, o boot
-    e o Salvar acendem a barra; e o laranja some do disco.
+    **AS MORDIDAS:** grave o preto como a cor do controle no trilho em 0% (o
+    `_com_o_brilho_gravado` trocando a cor) e a troca manual, o boot e o Salvar
+    acendem a barra; e o laranja some do disco.
     """
     mesa = mesa_de("todos", via)
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[n - 1], "tipo": "button",
-                                 "evento": "click"}, mesa.ponte)
+    mesa.soltar(n, 0)
     assert mesa.luz(n) == (0, 0, 0)
     for _ in range(2):
         _reaplicar(mesa, caminho)
@@ -361,7 +361,7 @@ def test_o_desligar_sobrevive_a_reaplicar_o_perfil(mesa_de, n, caminho, via):
 def test_o_trilho_acende_de_novo_na_cor_dele(mesa_de, n):
     """Depois do «Desligar», subir o trilho acende a cor dele — a escolhida, ou a do número."""
     mesa = mesa_de()
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[n - 1]}, mesa.ponte)
+    mesa.soltar(n, 0)
     mesa.trocar(NOME, "manual")
     mesa.soltar(n, 70)
     assert mesa.luz(n) == _na(COR_DELE[n], 0.70)
@@ -372,7 +372,7 @@ def test_o_trilho_acende_de_novo_na_cor_dele(mesa_de, n):
 def test_um_tom_numa_barra_apagada_a_acende_no_brilho_do_perfil(mesa_de, n):
     """O tom da guia não aceita o toque sem agir: a barra apagada acende no brilho do perfil."""
     mesa = mesa_de()
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[n - 1]}, mesa.ponte)
+    mesa.soltar(n, 0)
     mesa.trocar(NOME, "manual")
     mesa.clicar_no_tom(n, ROXO)
     assert mesa.luz(n) == _na(ROXO, BRILHO_GLOBAL)
@@ -462,8 +462,7 @@ def test_o_desligar_sem_a_paleta_tambem_sobrevive(mesa_de, n, paleta):
     mesa = mesa_de("um", "bt")
     if not paleta:
         mesa.desligar_a_paleta(GLOBAL)
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[n - 1], "tipo": "button",
-                                 "evento": "click"}, mesa.ponte)
+    mesa.soltar(n, 0)
     for caminho in ("manual", "aplicar", "autoswitch"):
         _reaplicar(mesa, caminho)
         assert mesa.luz(n) == (0, 0, 0), f"P{n} acendeu {mesa.luz(n)} depois de {caminho}"
@@ -535,7 +534,7 @@ def test_o_tom_religa_no_brilho_que_o_perfil_do_jogo_guarda(mesa_de):
     chave = mesa.a04.chave_do_override(UNIQS[1])
     save_profile(b.model_copy(update={"controllers": {chave: ControllerOverrides(
         leds=LedsConfig.model_validate({"lightbar_brightness": 0.40}))}}), origem="regua")
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[1]}, mesa.ponte)
+    mesa.soltar(2, 0)
     mesa.trocar(NOME_B, "autoswitch")
     assert mesa.luz(2) == (0, 0, 0), "a régua precisa do P2 apagado no perfil do jogo"
     assert mesa.coluna(2)["brilho"] == "0%"
