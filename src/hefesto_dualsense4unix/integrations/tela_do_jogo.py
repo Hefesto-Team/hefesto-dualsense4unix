@@ -57,7 +57,7 @@ AMOSTRAS_DA_REGIAO = 64
 ALCANCE_DO_TREMOR = 2
 GANHO_DO_DANO = 3.0
 GANHO_DO_FLASH = 2.0
-NOME_DA_REGIAO = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+NOME_DA_REGIAO = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")
 CANAIS: Mapping[str, tuple[int, int, int, int]] = {
     "BGRx": (2, 1, 0, 4),
     "BGRA": (2, 1, 0, 4),
