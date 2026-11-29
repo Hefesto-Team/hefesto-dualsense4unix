@@ -74,7 +74,8 @@ def _cartoes(volumes: dict[str, int], *, calados: frozenset[str] = frozenset(),
     c for n in range(1, 5) for c in itertools.combinations(range(4), n)
 ])
 def test_so_o_controle_em_zero_diz_mudo_em_qualquer_combinacao(zerados: tuple[int, ...]) -> None:
-    """Cabo e rádio, P1 a P4: o MUDO é do cartão de volume 0, e só dele."""
+    """D-2811-A-PILULA-DIZ-MUDO-NO-VOLUME-ZERO:
+    cabo e rádio, P1 a P4: o MUDO é do cartão de volume 0, e só dele."""
     volumes = {u: REGISTRADOR_ZERO if i in zerados else REGISTRADOR_AUDIVEL
                for i, (u, _, _) in enumerate(MESA)}
     cartoes = _cartoes(volumes)
