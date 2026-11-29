@@ -477,7 +477,7 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
   com a extensão ligada e o «sim» em dia (nenhuma permissão nova, nenhum aviso por ver, nada esperando o «sim»), e o
   clique refaz a conferência do comando. Sem ele e sem opções, a extensão não tem engrenagem.
 
-As listas vão até 16 itens.
+As listas vão até 16 itens (os `atalhos`, os `comandos`, as `janelas`); as `fontes` do leitor têm teto próprio, abaixo.
 
 ### O leitor no manifesto
 
@@ -490,7 +490,7 @@ outras pastas de `.config`) não existe ali:
 
 - `executar`: o comando, a partir da pasta da extensão (`["python3", "-I", "leitor.py"]`);
 - `prazo_s`: o prazo da leitura, em segundos;
-- `fontes`: os arquivos que o leitor lê, relativos à `HOME`, até 16, numa pasta visível da `HOME` ou na pasta de um
+- `fontes`: os arquivos e as pastas que o leitor lê, relativos à `HOME`, até 32 (as do `fixador` seguem em 16), numa pasta visível da `HOME` ou na pasta de um
   programa em `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`, e nunca o que roda na sessão ou
   guarda chave (os rc de shell, `.config/autostart`, `.config/systemd`, `.config/environment.d`, `.config/fish`,
   `.config/zsh`, as pastas do próprio Hefesto, `.local/share/applications`, `.local/bin`, `.local/lib`,
@@ -498,7 +498,11 @@ outras pastas de `.config`) não existe ali:
   leitura sair de novo. A fonte sem `*` conta só pela própria data, e a data de uma pasta muda quando um
   arquivo entra ou sai da pasta, não quando um arquivo de dentro muda no lugar: para a pasta que o leitor
   percorre, declare o padrão (`.config/retroarch/playlists/*.lpl`; o `*` vale só no último pedaço), que
-  conta a pasta e cada arquivo que casa.
+  conta a pasta e cada arquivo que casa. A fonte que é uma pasta, sem `*` (a pasta dos Proton, `.local/share/lutris/runners/wine`, ou
+  `.local/share/Steam/compatibilitytools.d`), volta inteira à caixa, só de leitura: o leitor que pergunta se um arquivo
+  daquela pasta existe o vê, e a data da pasta conta na assinatura. O que o leitor procura fora das `fontes` e das
+  pastas visíveis da `HOME` não existe na caixa: quem olha o Proton em `.steam/steam` perde a janela do jogo ali
+  dentro e a acha fora da caixa.
 
 O leitor imprime uma lista JSON, um objeto por jogo: `chave` e `nome` são exigidos; `caminho`,
 `titulo_do_jogo` (que casa o `lancador.titulo_do_jogo` do manifesto), `janela` (o app-id da janela do
