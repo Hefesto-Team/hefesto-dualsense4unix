@@ -1222,7 +1222,7 @@ jobs:
           # --break-system-packages cobre Debian 12+/Fedora 40+ que bloqueiam
           # pip install fora de venv por PEP 668. Container e descartavel,
           # sem risco real.
-          python3 -m pip install --break-system-packages \
+          python3 -m pip install --break-system-packages -c constraints.txt \
               dist/*.whl \
               "pydualsense>=0.7.5"
       - name: Smoke version
