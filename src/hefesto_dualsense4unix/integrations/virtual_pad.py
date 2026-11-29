@@ -481,13 +481,11 @@ _paciencia_do_boot = {"gasta": False}
 
 
 def segundos_desde_o_boot() -> float | None:
-    """Segundos desde que o kernel subiu, ou `None` sem o relógio."""
     relogio = getattr(time, "CLOCK_BOOTTIME", None)
     return None if relogio is None else time.clock_gettime(relogio)
 
 
 def prazo_do_bind() -> tuple[float, bool]:
-    """`(prazo_s, do_boot)` do bind do uhid: longo nos `JANELA_DO_BOOT_S` do boot, uma vez só."""
     if _paciencia_do_boot["gasta"]:
         return UHID_BIND_TIMEOUT_S, False
     subiu_ha = segundos_desde_o_boot()

@@ -521,7 +521,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "08/10/2026, DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-LINUX-01 — quanto "
         "o broker espera sem cliente antes de entregar o físico ao sistema "
         "(`_graca_da_entrega_do_ambiente` em "
-        "`src/hefesto_dualsense4unix/broker/hidraw_broker.py:4424`). O "
+        "`src/hefesto_dualsense4unix/broker/hidraw_broker.py:4423`). O "
         "padrão é a medida (30 s, o dobro do pior reinício do daemon), e "
         "nenhuma unit, install ou empacotamento a escreve: `0` é a válvula de "
         "quem depura o broker para voltar ao comportamento de antes. Nenhum "
@@ -1503,7 +1503,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`scripts/doctor.sh:3056` (`Discovering`) cita (régua: "
         "`tests/unit/test_a_varredura_do_radio_se_le_e_custa.py`). A janela "
         "viva lê quem varre do dono do BlueZ, no próprio processo "
-        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:4748 (`varrendo`))."
+        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:4747 (`varrendo`))."
     ),
     "integrations/varredura_do_radio.py::quem_esta_varrendo": (
         "03/10/2026, O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01 — é o instrumento da "
