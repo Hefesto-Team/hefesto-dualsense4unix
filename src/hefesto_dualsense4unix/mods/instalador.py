@@ -647,15 +647,16 @@ def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
 
 
 def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
-                   tocados: Sequence[Path] | None = None) -> None:
+                   tocados: Sequence[Path] | None = None, por: str = "") -> None:
     """Uma linha ``[gesto]`` com os caminhos que o gesto vai tocar, antes de tocá-los.
 
     O canário da suíte lê o diário do lar de verdade e reconhece por essa linha a escrita de
     quem usa. Sem ``tocados``, os caminhos são o código e os dados de cada id e o registro (com a
     cópia ``.antes`` e a trava ``.trava`` ao lado dele), mais a guarda da versão de antes quando
     o gesto é atualizar ou a guarda já existe; com ele, só os que o gesto toca (e, se o registro
-    é um deles, a cópia e a trava dele). A volta passa do teto para o ``.1``; o diário que não
-    abre nunca barra o gesto.
+    é um deles, a cópia e a trava dele). ``por`` é onde quem usa fez o gesto (uma chave de
+    :data:`ONDE_DO_GESTO`), anotado depois dos ids. A volta passa do teto para o ``.1``; o
+    diário que não abre nunca barra o gesto.
     """
     if tocados is None:
         caminhos = []
@@ -672,8 +673,9 @@ def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
                      str(lg.registro.with_name(lg.registro.name + SUFIXO_DA_TRAVA))]
     diario = lg.diario_dos_gestos
     with contextlib.suppress(OSError):
-        linha = (f"{time.strftime('%Y-%m-%d %H:%M:%S')} [gesto] mod {verbo} {' '.join(ids)} → "
-                 f"{json.dumps(caminhos, ensure_ascii=False)}\n")
+        onde = f" {PREFIXO_DO_ONDE}{por}" if por in ONDE_DO_GESTO else ""
+        linha = (f"{time.strftime('%Y-%m-%d %H:%M:%S')} [gesto] mod {verbo} {' '.join(ids)}"
+                 f"{onde} → {json.dumps(caminhos, ensure_ascii=False)}\n")
         diario.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             if diario.stat().st_size > TETO_DO_DIARIO_DOS_GESTOS_BYTES:
@@ -695,6 +697,11 @@ FRASE_DO_GESTO: dict[str, str] = {
     "sem-caixa": "Passou a rodar sem a caixa",
     "com-caixa": "Passou a rodar na caixa",
     "de-fabrica": "Trazida de fábrica",
+}
+PREFIXO_DO_ONDE = "por="
+ONDE_DO_GESTO: dict[str, str] = {
+    "tela": "na chave da aba Experimental",
+    "comando": "pela linha de comando",
 }
 
 
@@ -741,9 +748,14 @@ def _o_verbo_do_gesto(texto: str, mod_id: str) -> str:
 
 
 def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
-    """O gesto que toca ``mod_id`` vira a frase do verbo."""
+    """O gesto que toca ``mod_id`` vira a frase do verbo, com onde quem usa o fez, se anotado."""
     verbo = _o_verbo_do_gesto(texto, mod_id)
-    return FRASE_DO_GESTO.get(verbo, f"Gesto «{verbo}»") if verbo else ""
+    if not verbo:
+        return ""
+    frase = FRASE_DO_GESTO.get(verbo, f"Gesto «{verbo}»")
+    onde = next((ONDE_DO_GESTO.get(p.removeprefix(PREFIXO_DO_ONDE), "")
+                 for p in texto.partition("→")[0].split()[3:] if p.startswith(PREFIXO_DO_ONDE)), "")
+    return f"{frase} {onde}" if onde else frase
 
 
 def quando_foi_o_gesto(mod_id: str, verbo: str, *, lugares: Lugares | None = None) -> str:
@@ -1725,6 +1737,7 @@ def ligar(
     permissoes_vistas: Sequence[str],
     aviso_visto: str = "",
     lugares: Lugares | None = None,
+    por: str = "",
 ) -> Entrada:
     """Liga, aceitando as permissões que quem chama mostrou e ouviu o «sim».
 
@@ -1750,7 +1763,7 @@ def ligar(
     if aviso_por_ver(entrada, manifesto) and aviso_visto != manifesto.aviso:
         raise AvisoParaVerError(manifesto.nome, manifesto.aviso)
     _conferir_o_tema(manifesto, lg.codigo / mod_id)
-    anotar_o_gesto(lg, "ligar", [mod_id])
+    anotar_o_gesto(lg, "ligar", [mod_id], por=por)
     entrada.permissoes_aceitas = list(manifesto.permissoes)
     entrada.aparelhos_aceitos = aparelhos_do_sim(manifesto)
     entrada.alcances_aceitos = alcances_do_sim(manifesto)
@@ -1818,7 +1831,8 @@ def _conferir_o_tema(manifesto: Manifesto, pasta: Path) -> None:
             f"O tema de «{manifesto.nome}» não liga. {exc.frase}") from exc
 
 
-def desligar(mod_id: str, *, lugares: Lugares | None = None) -> Entrada:
+def desligar(mod_id: str, *, lugares: Lugares | None = None, por: str = "") -> Entrada:
+    """Desliga; ``por`` é onde quem usa fez o gesto (:data:`ONDE_DO_GESTO`), para o diário."""
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
 
@@ -1827,7 +1841,7 @@ def desligar(mod_id: str, *, lugares: Lugares | None = None) -> Entrada:
         if entrada is None:
             raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
         if entrada.ligada:
-            anotar_o_gesto(lg, "desligar", [mod_id])
+            anotar_o_gesto(lg, "desligar", [mod_id], por=por)
             entrada.ligada = False
         return entrada
 
@@ -2023,6 +2037,7 @@ __all__ = [
     "DIARIO_DO_PREPARO",
     "INTERVALO_DA_ATUALIZACAO_S",
     "LISTA_DE_QUEM_ASSINA",
+    "ONDE_DO_GESTO",
     "PACOTE",
     "PRAZO_DO_PREPARO_S",
     "PRAZO_PARA_PARAR_S",

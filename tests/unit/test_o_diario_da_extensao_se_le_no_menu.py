@@ -19,7 +19,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - o ``reversed`` tirado do ``ler_o_diario_da_extensao`` reprova
   ``test_a_mais_nova_vem_primeiro_e_o_teto_corta_as_velhas``;
 - o filtro de ``mod_id`` tirado do ``_a_frase_do_gesto`` reprova
-  ``test_o_gesto_de_outra_extensao_nao_entra_no_diario``.
+  ``test_o_gesto_de_outra_extensao_nao_entra_no_diario``;
+- o ``por`` tirado da linha do gesto (``anotar_o_gesto``) reprova
+  ``test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto`` e
+  ``test_o_gesto_de_ligar_e_desligar_aparece_em_frase``.
 """
 from __future__ import annotations
 
@@ -112,8 +115,23 @@ def test_o_gesto_de_ligar_e_desligar_aparece_em_frase(lar, ctx, tmp_path) -> Non
     a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     textos = [t for _h, t in _linhas(_folha(a07.mais_da_modificacao(
         ctx, {"v": "toque:diario"}, _Ponte())))]
-    assert textos[:3] == ["Desligada", "Ligada", "Instalada"], textos
-    assert not any("→" in t or "[gesto]" in t for t in textos)
+    assert textos[:3] == ["Desligada na chave da aba Experimental",
+                          "Ligada na chave da aba Experimental", "Instalada"], textos
+    assert not any("→" in t or "[gesto]" in t or "por=" in t for t in textos)
+
+
+def test_o_diario_diz_quem_desligou_a_tela_a_linha_de_comando_ou_o_hefesto(lar) -> None:  # noqa: F811
+    """O defeito medido em 06/11: a desligada não dizia quem. A chave da tela, o comando e o
+    próprio Hefesto (a troca na atualização, o remover) se leem diferentes."""
+    from hefesto_dualsense4unix.mods.instalador import anotar_o_gesto, ler_o_diario_da_extensao
+
+    anotar_o_gesto(lar, "desligar", ["toque"], por="tela")
+    anotar_o_gesto(lar, "ligar", ["toque"], por="comando")
+    anotar_o_gesto(lar, "desligar", ["toque"])
+    anotar_o_gesto(lar, "desligar", ["toque"], por="inventado")
+    textos = [x.texto for x in ler_o_diario_da_extensao("toque", lugares=lar)]
+    assert textos == ["Desligada", "Desligada", "Ligada pela linha de comando",
+                      "Desligada na chave da aba Experimental"], textos
 
 
 def test_o_gesto_de_outra_extensao_nao_entra_no_diario(lar, ctx, tmp_path) -> None:  # noqa: F811

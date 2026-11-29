@@ -388,7 +388,7 @@ def cmd_ligar(
         console.print("Não liguei.")
         raise typer.Exit(code=1)
     try:
-        ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=aviso)
+        ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=aviso, por="comando")
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     _fixar_o_proton_da_extensao(manifesto)
@@ -406,7 +406,7 @@ def cmd_desligar(mod_id: str = typer.Argument(..., help="O id da modificação."
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, desligar
 
     try:
-        entrada = desligar(mod_id)
+        entrada = desligar(mod_id, por="comando")
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     _dizer(f"«{entrada.nome}» desligada.")
