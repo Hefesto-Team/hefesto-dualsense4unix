@@ -19,6 +19,7 @@ from hefesto_dualsense4unix.daemon.lifecycle import (
     LEITURA_DO_FOCO_DA_SUPRESSAO_SEC,
     SEGUIU_CALOU,
     SEGUIU_ESPERA,
+    SEGUIU_SEM_LEITURA,
     SEGUIU_SEM_OPINIAO,
     SEGUIU_SOLTOU,
     Daemon,
@@ -246,6 +247,28 @@ def test_catch_all_sem_opiniao_nao_tira_o_pedido(relogio: _Relogio, daemon: Daem
     daemon.apply_profile_suppression(False, profile=geral, origin="autoswitch")
     assert daemon._supressao_do_perfil_pede is True
 
+
+@pytest.mark.parametrize("cega", [None, "unknown"])
+def test_sem_leitura_do_foco_o_modo_jogo_fica_como_esta(
+    relogio: _Relogio, daemon: Daemon, cega: str | None
+) -> None:
+    _foco(daemon, JOGO)
+    daemon.apply_profile_suppression(True, profile=_perfil_de_jogo(), origin="launch")
+    daemon.store.record_window_detect_read("x11", cega, reason="sem_foco")
+    daemon.seguir_o_foco_na_supressao()
+    assert _passa_e_segue(daemon, relogio, 5.0) == SEGUIU_SEM_LEITURA
+    assert _passa_e_segue(daemon, relogio, 5.0) == SEGUIU_SEM_LEITURA
+    assert daemon._emulation_suppressed is True
+
+
+def test_detector_que_nunca_leu_nao_solta_o_modo_jogo(
+    relogio: _Relogio, daemon: Daemon
+) -> None:
+    daemon.apply_profile_suppression(True, profile=_perfil_de_jogo(), origin="launch")
+    daemon.seguir_o_foco_na_supressao()
+    _passa_e_segue(daemon, relogio, 5.0)
+    assert _passa_e_segue(daemon, relogio, 5.0) == SEGUIU_SEM_LEITURA
+    assert daemon._emulation_suppressed is True
 
 
 def test_o_laco_do_poll_segue_o_foco_antes_de_ler_a_supressao() -> None:
