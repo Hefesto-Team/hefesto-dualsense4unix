@@ -434,11 +434,14 @@ o_teste_que_parou() {
   LC_ALL=C awk '
     /^Fatal Python error: Aborted/ { achou = 1; next }
     achou && /^Current thread/ { atual = 1; next }
-    achou && atual && match($0, /tests\/[A-Za-z0-9_\/]*test_[A-Za-z0-9_]+\.py", line [0-9]+ in [A-Za-z0-9_]+/) {
+    achou && /^Thread / { atual = 0; next }
+    achou && match($0, /tests\/[A-Za-z0-9_\/]*test_[A-Za-z0-9_]+\.py", line [0-9]+ in [A-Za-z0-9_]+/) {
       trecho = substr($0, RSTART, RLENGTH)
       sub(/", line [0-9]+ in /, "::", trecho)
-      print trecho; exit
-    }' "$1"
+      if (atual) { print trecho; dito = 1; exit }
+      if (outro == "") outro = trecho
+    }
+    END { if (!dito && outro != "") print outro }' "$1"
 }
 
 rodar_pytest() {
