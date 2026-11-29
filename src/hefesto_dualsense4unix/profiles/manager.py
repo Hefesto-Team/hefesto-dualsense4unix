@@ -2002,7 +2002,7 @@ def mudar_o_perfil(
 
 
 def chave_de_selecao(profile: Profile) -> tuple[bool, int, bool]:
-    """A chave que as duas consultas dividem: especificidade, prioridade e perfil automático."""
+    """A chave que a janela e o jogo dividem."""
     return (
         not profile.e_catch_all,
         profile.priority,
@@ -2016,11 +2016,7 @@ def eleger_o_vencedor(
     *,
     incumbente: str | None,
 ) -> tuple[Profile, list[Profile]]:
-    """O DONO do desempate: `(vencedor, empatados)`.
-
-    Maior `chave`; no empate vence o perfil que já está ativo e, sem ele, o primeiro na ordem do
-    arquivo. A escolha pela janela e a consulta pelo jogo chamam esta e só esta.
-    """
+    """O dono do desempate: o ativo vence o empate e, sem ele, o primeiro pelo arquivo."""
     melhor = max(chave(p) for p in candidatos)
     empatados = [p for p in candidatos if chave(p) == melhor]
     if len(empatados) > 1 and incumbente is not None:
@@ -2031,7 +2027,7 @@ def eleger_o_vencedor(
 
 
 def _o_perfil_ativo_do_processo() -> str | None:
-    """O perfil ativo no store do processo (o do serviço, ou um vazio); sem ele, nenhum."""
+    """O perfil ativo no store do processo."""
     from hefesto_dualsense4unix.daemon import passos_do_laco
 
     store = passos_do_laco.store_do_processo()
@@ -2050,9 +2046,8 @@ def perfil_do_appid(
 ) -> Profile | None:
     """O perfil que é a regra deste appid, ou None.
 
-    O empate sai do mesmo :func:`eleger_o_vencedor` da escolha pela janela, com a ponte
-    confirmada na frente da chave. `incumbente` é o perfil ativo; sem ele dito, vale o do store
-    que o serviço registrou.
+    O empate sai do :func:`eleger_o_vencedor` da janela, com a ponte na frente da chave; sem
+    `incumbente`, vale o ativo do store do processo.
     """
     alvo = _chave_do_appid(appid)
     if alvo is None:
