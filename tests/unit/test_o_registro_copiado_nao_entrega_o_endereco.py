@@ -1397,6 +1397,8 @@ _DONOS_DA_FORMA_DA_CONTA = {
         "o piso e o numerado do vpad: o endereço que o produto fabrica, não o que mascara",
     "scripts/check_o_endereco_em_toda_forma.py":
         "a régua de forma monta o mascarado para comparar com o achado",
+    "scripts/ensaios/ensaio_da_vm.py":
+        "o ensaio fabrica o endereço forjado do plástico na faixa aa:bb:cc, não mascara",
 }
 
 
