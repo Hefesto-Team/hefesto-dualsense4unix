@@ -460,10 +460,10 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-${{ needs.build.outputs.version }}*"
           path: dist/tudo/
@@ -476,11 +476,11 @@ jobs:
           cd dist/tudo && sha256sum --check SHA256SUMS
       - name: Atestado de procedência
         if: ${{ !env.ACT }}
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
         with:
           subject-checksums: dist/tudo/SHA256SUMS
       - name: Guardar o SHA256SUMS
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sums-${{ needs.build.outputs.version }}
           path: dist/tudo/SHA256SUMS
@@ -496,12 +496,12 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       # Tudo o que a release publica numa pasta só: o wheel, o sdist, o AppImage, um .deb por distro, o bundle
       # Flatpak e o `SHA256SUMS` que o job `integridade` guardou.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: "*-${{ needs.build.outputs.version }}*"
           path: dist/tudo/
@@ -574,9 +574,9 @@ jobs:
       id-token: write
     if: ${{ vars.PYPI_PUBLISH == 'true' }}
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: dist-${{ needs.build.outputs.version }}
           path: dist/
       - name: Publicar no PyPI (OIDC trusted publisher)
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
