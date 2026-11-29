@@ -311,16 +311,19 @@ def test_o_andamento_ausente_ou_meio_escrito_e_sem_andamento(registro: list[at.P
     assert gestos.conteudo(None, agora=10.0) == ""
 
 
-def test_o_hefesto_nao_tem_voltar_a_anterior() -> None:
+def test_o_hefesto_tem_voltar_a_anterior_e_so_o_oferece_no_canal_publicado() -> None:
+    """D-2911-O-HEFESTO-VOLTA-A-VERSAO-PUBLICADA-ANTERIOR: a peça Hefesto volta; quem a oferece é
+    o registro da anterior da peça, que no canal do ``dev`` não existe (ver
+    ``test_o_clone_segue_a_versao_publicada_e_o_dev_e_escolha``)."""
     from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
 
     hefesto = next(p for p in pa.registro() if p.id == "hefesto")
-    assert hefesto.voltar is None
+    assert hefesto.voltar is not None and hefesto.anterior is not None
     anteriores = {"hefesto": {"nome": "Hefesto", "agora": "0.9.5.2", "anterior": "0.9.5.1"},
                   "kernel": {"nome": "Kernel", "agora": "7.2.18", "anterior": "7.2.15"}}
     voltam = [p.id for p in pa.registro() if p.voltar is not None]
     corpo = tela.html_das_anteriores(anteriores, voltam)
-    assert 'data-v="kernel"' in corpo and 'data-v="hefesto"' not in corpo
+    assert 'data-v="kernel"' in corpo and 'data-v="hefesto"' in corpo
 
 
 def test_o_portal_e_a_gdk_sobem_pelo_motor_na_volta_2(monkeypatch: pytest.MonkeyPatch,

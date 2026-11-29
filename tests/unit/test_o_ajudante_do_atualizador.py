@@ -67,6 +67,15 @@ def sufixos_dos_backports() -> list[str]:
                 achados.append(linha.split("=", 1)[1])
     return sorted(set(achados))
 SCRIPT = RAIZ / "scripts" / "hefesto_atualizador_raiz.sh"
+BOOTCTL = (
+    'case "$1" in\n'
+    '  status) id="$(cat EFI 2>/dev/null)"\n'
+    '    [ -n "$id" ] && printf "Boot Loader Entries:\\n        type: x\\n\\n'
+    'Default Boot Loader Entry:\\n        type: Boot Loader Specification Type #1 (.conf)\\n'
+    '       title: Pop!_OS\\n          id: %s\\n      source: /boot/efi/loader/entries/%s\\n'
+    '\\nOutra Secao:\\n          id: nao-e-este\\n" "$id" "$id"; exit 0;;\n'
+    '  set-default) printf "%s\\n" "$2" > EFI; exit 0;;\n'
+    'esac')
 ALVO = "/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz"
 
 
@@ -90,6 +99,9 @@ class Lar:
         self.casa = base / "casa"
         self.casa.mkdir()
         self.estado = base / "estado"
+        self.legivel = base / "legivel"
+        self.efi = base / "padrao-na-efi"
+        self.efi.write_text("Pop_OS-current.conf\n", encoding="utf-8")
         self.segurados = base / "segurados"
         self.segurados.write_text("pipewire\n", encoding="utf-8")
         self.sufixos = base / "sufixos-da-casa"
@@ -98,8 +110,9 @@ class Lar:
         self.sufixos.chmod(0o644)
         self.depende = base / "depende"
         self.api = ""
-        for nome in ("apt-get", "dkms", "bootctl", "update-initramfs"):
+        for nome in ("apt-get", "dkms", "update-initramfs"):
             self.duble(nome)
+        self.duble("bootctl", BOOTCTL.replace("EFI", str(self.efi)))
         self.duble("uname", 'echo 7.2.15-generic')
         self.duble("ldconfig")
         self.dpkg = base / "dpkg"
@@ -134,6 +147,7 @@ class Lar:
                     "HEFESTO_ATUALIZADOR_BOOT": str(self.boot),
                     "HEFESTO_ATUALIZADOR_CASA": str(self.casa),
                     "HEFESTO_ATUALIZADOR_ESTADO": str(self.estado),
+                    "HEFESTO_ATUALIZADOR_LEGIVEL": str(self.legivel),
                     "HEFESTO_ATUALIZADOR_SUFIXOS": str(self.sufixos),
                     "HEFESTO_ATUALIZADOR_DONO": pwd.getpwuid(os.getuid()).pw_name,
                     "HEFESTO_ATUALIZADOR_API": self.api,
@@ -447,7 +461,7 @@ def test_o_kernel_so_volta_ao_que_o_ajudante_trocou_e_uma_vez(lar: Lar) -> None:
     assert not registro.exists()
     segunda = lar.rodar("kernel-anterior")
     assert segunda.returncode == 2
-    assert [x for x in lar.lidas() if x.startswith("bootctl")] == [
+    assert [x for x in lar.lidas() if x.startswith("bootctl set-default")] == [
         "bootctl set-default Pop_OS-oldkern.conf"]
 
 
@@ -877,3 +891,215 @@ def test_o_grupo_kernel_e_o_nvidia_nao_se_seguram(lar: Lar) -> None:
         assert lar.rodar("apt-instalar", grupo).returncode == 0
     segurados = " ".join(x for x in lar.lidas() if x.startswith("apt-mark hold "))
     assert "linux-system76" not in segurados and "nvidia-driver" not in segurados
+
+
+def _o_voltar_do_kernel(lar: Lar, novo: str = "7.2.18-generic") -> None:
+    _kernels(lar, "7.2.15-generic")
+    _apt_que_traz_o_kernel(lar, novo)
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+    feito = lar.rodar("kernel-anterior")
+    assert feito.returncode == 0, feito.stderr
+
+
+def _o_padrao_na_efi(lar: Lar) -> str:
+    return lar.efi.read_text(encoding="utf-8").strip()
+
+
+def test_o_voltar_guarda_o_padrao_de_antes_e_a_proxima_subida_o_devolve(lar: Lar) -> None:
+    """D-2911-O-VOLTAR-DO-KERNEL-VALE-ATE-A-PROXIMA-SUBIDA: a volta guarda o padrão do
+    carregador antes de trocá-lo, e a subida seguinte do kernel o devolve."""
+    _o_voltar_do_kernel(lar)
+
+    assert _o_padrao_na_efi(lar) == "Pop_OS-oldkern.conf"
+    guardado = lar.estado / "padrao-do-carregador"
+    assert guardado.read_text(encoding="utf-8").split() == [
+        "Pop_OS-current.conf", "Pop_OS-oldkern.conf"]
+    assert oct(guardado.stat().st_mode & 0o777) == "0o600"
+    marca = lar.legivel / "kernel-padrao-trocado"
+    assert marca.read_text(encoding="utf-8").split() == ["7.2.15-generic", "Pop_OS-oldkern.conf"]
+    assert oct(marca.stat().st_mode & 0o777) == "0o644"
+
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+    subida = lar.rodar("apt-instalar", "kernel")
+
+    assert subida.returncode == 0, subida.stderr
+    assert "o padrão do carregador voltou a Pop_OS-current.conf" in subida.stdout
+    assert _o_padrao_na_efi(lar) == "Pop_OS-current.conf"
+    assert not guardado.exists() and not marca.exists()
+    assert (lar.estado / "kernel-anterior").exists(), "a subida nova ganha a sua volta"
+
+
+def test_a_subida_que_nao_traz_kernel_novo_nao_devolve_o_padrao(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+
+    assert _o_padrao_na_efi(lar) == "Pop_OS-oldkern.conf"
+    assert (lar.estado / "padrao-do-carregador").exists()
+    assert (lar.legivel / "kernel-padrao-trocado").exists()
+
+
+def test_o_padrao_que_outra_mao_trocou_nao_e_devolvido_por_cima(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+    lar.efi.write_text("maquina-6.8.0.conf\n", encoding="utf-8")
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+
+    subida = lar.rodar("apt-instalar", "kernel")
+
+    assert subida.returncode == 0
+    assert _o_padrao_na_efi(lar) == "maquina-6.8.0.conf"
+    assert not (lar.estado / "padrao-do-carregador").exists()
+    assert not (lar.legivel / "kernel-padrao-trocado").exists()
+    assert [x for x in lar.lidas() if x.startswith("bootctl set-default")] == [
+        "bootctl set-default Pop_OS-oldkern.conf"]
+
+
+def test_a_entrada_de_antes_que_sumiu_nao_derruba_a_subida_e_o_registro_fica(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+    (lar.entradas / "Pop_OS-current.conf").unlink()
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+
+    subida = lar.rodar("apt-instalar", "kernel")
+
+    assert subida.returncode == 0
+    assert "não existe mais" in subida.stderr
+    assert "o padrão do carregador não voltou" in subida.stdout
+    assert _o_padrao_na_efi(lar) == "Pop_OS-oldkern.conf"
+    assert (lar.estado / "padrao-do-carregador").exists()
+
+
+def test_a_pasta_do_estado_com_registro_que_outro_escreve_recusa_a_subida(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+    (lar.estado / "padrao-do-carregador").chmod(0o666)
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+
+    subida = lar.rodar("apt-instalar", "kernel")
+
+    assert subida.returncode == 2 and "não é só do root" in subida.stderr
+    assert _o_padrao_na_efi(lar) == "Pop_OS-oldkern.conf"
+    assert not [x for x in lar.lidas() if x.startswith("bootctl set-default")][1:]
+
+
+def test_o_padrao_guardado_estragado_nao_chega_ao_carregador(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+    (lar.estado / "padrao-do-carregador").write_text("x; reboot\ny\n", encoding="utf-8")
+    _apt_que_traz_o_kernel(lar, "7.2.20-generic")
+
+    subida = lar.rodar("apt-instalar", "kernel")
+
+    assert subida.returncode == 0 and "estragado" in subida.stderr
+    assert [x for x in lar.lidas() if x.startswith("bootctl set-default")] == [
+        "bootctl set-default Pop_OS-oldkern.conf"]
+
+
+def test_duas_voltas_seguidas_guardam_sempre_o_padrao_de_fabrica(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+    (lar.estado / "kernel-anterior").write_text("7.2.15-generic\n", encoding="utf-8")
+    (lar.estado / "kernel-anterior").chmod(0o600)
+
+    assert lar.rodar("kernel-anterior").returncode == 0
+
+    assert (lar.estado / "padrao-do-carregador").read_text(encoding="utf-8").split() == [
+        "Pop_OS-current.conf", "Pop_OS-oldkern.conf"]
+
+
+def _sem_bootctl(lar: Lar) -> dict[str, str]:
+    limpo = lar.base / "limpo"
+    limpo.mkdir()
+    for nome in ("bash", "sh", "find", "head", "sed", "awk", "grep", "cmp", "install", "mv", "rm",
+                 "chmod", "cat", "sort", "dirname", "basename", "mkdir", "tr", "id", "stat"):
+        achado = shutil.which(nome)
+        if achado:
+            (limpo / nome).symlink_to(achado)
+    (limpo / "uname").write_text("#!/bin/sh\necho 7.2.15-generic\n", encoding="utf-8")
+    (limpo / "uname").chmod(0o755)
+    return {"PATH": str(limpo)}
+
+
+def test_sem_bootctl_a_volta_se_recusa_e_nada_se_guarda(lar: Lar) -> None:
+    _kernels(lar, "7.2.15-generic")
+    _apt_que_traz_o_kernel(lar, "7.2.18-generic")
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+    ambiente = _sem_bootctl(lar)
+
+    feito = lar.rodar("kernel-anterior", **ambiente)
+
+    assert feito.returncode == 2 and "bootctl ausente" in feito.stderr
+    assert not (lar.estado / "padrao-do-carregador").exists()
+    assert (lar.estado / "kernel-anterior").exists()
+
+
+def test_o_carregador_que_nao_diz_o_padrao_nao_deixa_trocar(lar: Lar) -> None:
+    _kernels(lar, "7.2.15-generic")
+    _apt_que_traz_o_kernel(lar, "7.2.18-generic")
+    assert lar.rodar("apt-instalar", "kernel").returncode == 0
+    lar.efi.write_text("", encoding="utf-8")
+
+    feito = lar.rodar("kernel-anterior")
+
+    assert feito.returncode == 2 and "não li o padrão atual do carregador" in feito.stderr
+    assert not [x for x in lar.lidas() if x.startswith("bootctl set-default")]
+    assert (lar.estado / "kernel-anterior").exists()
+
+
+def test_o_verbo_que_devolve_o_padrao_serve_ao_uninstall(lar: Lar) -> None:
+    _o_voltar_do_kernel(lar)
+
+    assert lar.rodar("kernel-padrao", "x").returncode == 2
+    assert lar.rodar("kernel-padrao", root=False).returncode == 1
+    assert _o_padrao_na_efi(lar) == "Pop_OS-oldkern.conf"
+    feito = lar.rodar("kernel-padrao")
+
+    assert feito.returncode == 0, feito.stderr
+    assert _o_padrao_na_efi(lar) == "Pop_OS-current.conf"
+    assert not (lar.legivel / "kernel-padrao-trocado").exists()
+    assert lar.rodar("kernel-padrao").returncode == 0
+    assert [x for x in lar.lidas() if x.startswith("bootctl set-default")] == [
+        "bootctl set-default Pop_OS-oldkern.conf", "bootctl set-default Pop_OS-current.conf"]
+
+
+def test_o_uninstall_devolve_o_padrao_antes_de_apagar_o_ajudante() -> None:
+    linhas = (RAIZ / "uninstall.sh").read_text(encoding="utf-8").splitlines()
+    devolve = next(i for i, x in enumerate(linhas) if "atualizador-raiz kernel-padrao" in x)
+    ajudante = "sudo rm -f /usr/local/lib/hefesto-dualsense4unix/atualizador-raiz"
+    apaga = next(i for i, x in enumerate(linhas) if x.strip().startswith(ajudante))
+    marca = next(i for i, x in enumerate(linhas)
+                 if "kernel-padrao-trocado" in x and "rm" in x)
+    assert devolve < apaga and marca < apaga
+
+
+def _o_kernel_com(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bootctl: bool,
+                  gravada: bool = True) -> dict[str, object] | None:
+    from hefesto_dualsense4unix.app.actions import atualizador as at
+    from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+
+    for var, sub in (("XDG_CONFIG_HOME", "config"), ("XDG_STATE_HOME", "estado"),
+                     ("XDG_RUNTIME_DIR", "run")):
+        (tmp_path / sub).mkdir(exist_ok=True)
+        monkeypatch.setenv(var, str(tmp_path / sub))
+    if gravada:
+        at._gravar_json(at._estado() / at.ARQUIVO_DAS_ANTERIORES,
+                        {"kernel": {"nome": "Kernel", "anterior": "7.2.15", "agora": "7.2.18",
+                                    "desde": 1.0}})
+    monkeypatch.setattr(pa.shutil, "which", lambda nome: "/usr/bin/bootctl" if bootctl else None)
+    peca = next(p for p in pa.registro() if p.id == "kernel")
+    return at.anteriores_a_mostrar([peca]).get("kernel")
+
+
+def test_sem_bootctl_a_peca_nao_oferece_o_voltar_do_kernel(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert _o_kernel_com(monkeypatch, tmp_path, bootctl=True) is not None
+    assert _o_kernel_com(monkeypatch, tmp_path, bootctl=False) is None
+
+
+def test_a_marca_do_padrao_trocado_diz_o_kernel_pelo_qual_o_computador_inicia(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    from hefesto_dualsense4unix.app.actions import pecas_do_atualizador as pa
+
+    marca = tmp_path / "kernel-padrao-trocado"
+    monkeypatch.setattr(pa, "MARCA_DO_PADRAO_TROCADO", marca)
+    assert pa.kernel_do_padrao_trocado() == ""
+    marca.write_text("7.2.15-generic\nPop_OS-oldkern.conf\n", encoding="utf-8")
+    assert pa.kernel_do_padrao_trocado() == "7.2.15-generic"
+    marca.write_text("x; reboot\n", encoding="utf-8")
+    assert pa.kernel_do_padrao_trocado() == ""
