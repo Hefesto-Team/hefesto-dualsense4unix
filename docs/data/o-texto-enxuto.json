@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "794 linhas de comentário e 52709 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53541,
+      "piso": 53564,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -193,7 +193,7 @@
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
-        "interface/desenho_da_experimental.py": 402,
+        "interface/desenho_da_experimental.py": 407,
         "interface/desenho_dos_lancadores.py": 404,
         "interface/hefesto_vivo.py": 393,
         "interface/janela.py": 206,
@@ -207,7 +207,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
-        "interface/pacotes/a07_lancadores.py": 794,
+        "interface/pacotes/a07_lancadores.py": 803,
         "interface/pacotes/a08_conexoes.py": 921,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
@@ -222,9 +222,9 @@
         "interface/sistema.py": 109,
         "mods/instalador.py": 279,
         "mods/manifesto.py": 131,
-        "mods/opcoes.py": 72,
+        "mods/opcoes.py": 79,
         "mods/porta.py": 389,
-        "mods/supervisor.py": 312,
+        "mods/supervisor.py": 314,
         "mods/tema.py": 82,
         "profiles/autoswitch.py": 129,
         "profiles/curva_propria.py": 48,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto bambu-2911, medido na integração",
+      "razao": "o contrato das funções novas da opção por jogo do conjunto wasabi-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -739,6 +739,12 @@
           "de": 53503,
           "para": 53541,
           "razao": "o contrato das funções novas do conjunto bambu-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53541,
+          "para": 53564,
+          "razao": "o contrato das funções novas da opção por jogo do conjunto wasabi-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
