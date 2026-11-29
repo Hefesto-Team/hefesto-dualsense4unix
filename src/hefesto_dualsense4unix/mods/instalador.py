@@ -990,6 +990,7 @@ def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
     from hefesto_dualsense4unix.mods.supervisor import (
         _mudar_o_diario_velho,
         _resolver_o_comando,
+        pasta_de_dados_fechada,
         ultima_linha_do_diario,
     )
 
@@ -1004,7 +1005,7 @@ def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
     dados = lg.dados / manifesto.id
     diario = lg.pasta_do_diario(manifesto.id) / DIARIO_DO_PREPARO
     try:
-        dados.mkdir(parents=True, exist_ok=True)
+        pasta_de_dados_fechada(dados)
         diario.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(OSError):
             _mudar_o_diario_velho(dados / DIARIO_DO_PREPARO, diario)
