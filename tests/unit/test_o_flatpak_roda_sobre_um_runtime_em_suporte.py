@@ -48,6 +48,7 @@ def versao_do_manifesto() -> str:
 
 
 def test_o_manifesto_pede_um_runtime_gnome_em_suporte() -> None:
+    """D-2911-O-FLATPAK-SOBE-PARA-O-GNOME-51."""
     assert versao_do_manifesto() not in RUNTIMES_FORA_DE_SUPORTE
     assert int(versao_do_manifesto()) >= 49
 
@@ -159,6 +160,7 @@ def dependencias_redigitadas(modulo: dict[str, Any]) -> list[str]:
 
 
 def test_as_dependencias_do_flatpak_saem_do_pyproject(tmp_path: Path) -> None:
+    """D-2911-AS-DEPENDENCIAS-DO-FLATPAK-SAEM-DO-PYPROJECT."""
     modulo = _modulo_de_dependencias(MANIFESTO.read_text(encoding="utf-8"))
     assert dependencias_redigitadas(modulo) == []
     assert {"type": "file", "path": "../pyproject.toml"} in modulo["sources"]
