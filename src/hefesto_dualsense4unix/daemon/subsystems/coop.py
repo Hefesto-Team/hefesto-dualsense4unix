@@ -4,7 +4,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
-import os
 import threading
 import time
 from collections.abc import Callable
@@ -32,18 +31,6 @@ _CALIB_PRAZO_S = 2.0
 ESPERA_PELA_ORDEM_S = 4.0
 _PAD_A_CAMINHO_S = _CALIB_PRAZO_S + ESPERA_PELA_ORDEM_S + 4.0
 _A_MESA_VALE_S = 5.0
-
-RECOLHER_CALADO = "calado"
-RECOLHER_COM_PARADA = "com-parada"
-RECOLHIMENTO_DO_CEDIDO = RECOLHER_CALADO
-INTERRUPTOR_DO_RECOLHIMENTO = "HEFESTO_DUALSENSE4UNIX_RECOLHER_O_CEDIDO"
-
-
-def recolher_calado() -> bool:
-    """O cedido se recolhe calado? O interruptor, se válido; senão a constante."""
-    valor = os.environ.get(INTERRUPTOR_DO_RECOLHIMENTO, "")
-    escolha = valor if valor in (RECOLHER_CALADO, RECOLHER_COM_PARADA) else RECOLHIMENTO_DO_CEDIDO
-    return escolha == RECOLHER_CALADO
 
 
 def _texto_ou_none(valor: Any) -> str | None:
@@ -404,8 +391,7 @@ class CoopManager:
         player.cedido_ao_primario = True
         with contextlib.suppress(Exception):
             player.reader.set_grab(False)
-        if recolher_calado():
-            self._calar_o_motor_que_o_pad_deixou(novo, player)
+        self._calar_o_motor_que_o_pad_deixou(novo, player)
         self._retry_spawn = True
         logger.info(
             "coop_player_cedido_ao_primario",
@@ -1410,7 +1396,7 @@ class CoopManager:
         ele já saiu de `_players`, e o `stop` do pad ainda fecha a sessão.
         """
         jogador = dono if dono is not None else self._players.get(identity)
-        return bool(getattr(jogador, "cedido_ao_primario", False)) and recolher_calado()
+        return bool(getattr(jogador, "cedido_ao_primario", False))
 
     def _make_player_replica_sinks(self, identity: str) -> dict[str, Any]:
         """Sinks de replicação (REPLICA-03) do vpad de UM jogador → físico DELE.
@@ -1981,7 +1967,7 @@ class CoopManager:
             with contextlib.suppress(Exception):
                 player.motion_reader.stop()
             player.motion_reader = None
-        calado = player.cedido_ao_primario and recolher_calado()
+        calado = player.cedido_ao_primario
         if calado:
             logger.info("coop_cedido_recolhido_sem_parada", identity=identity)
         elif not externo:

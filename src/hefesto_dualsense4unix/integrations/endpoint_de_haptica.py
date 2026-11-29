@@ -251,28 +251,10 @@ def a_porta_e_dele(uniq: str, ancora: Ancora) -> bool:
     return bool(ancora.declarado) and pad_usb.interface_do_aparelho(uniq) == ancora.declarado
 
 
-ORDEM_PELO_ASSENTO = "assento"
-ORDEM_PELO_ASSENTO_SEM_REFAZER = "assento-sem-refazer"
-ORDEM_PELO_ENDERECO = "endereco"
-ORDENS_DOS_NOS = (ORDEM_PELO_ASSENTO, ORDEM_PELO_ASSENTO_SEM_REFAZER, ORDEM_PELO_ENDERECO)
-ORDEM_DOS_NOS = ORDEM_PELO_ASSENTO
-
-INTERRUPTOR_DA_ORDEM_DOS_NOS = "HEFESTO_DUALSENSE4UNIX_ORDEM_DOS_NOS"
-
-
-def ordem_dos_nos(ambiente: Mapping[str, str] | None = None) -> str:
-    """A ordem que vale agora: a do interruptor, quando ele diz uma das três."""
-    valor = (os.environ if ambiente is None else ambiente).get(INTERRUPTOR_DA_ORDEM_DOS_NOS, "")
-    valor = str(valor).strip().lower()
-    return valor if valor in ORDENS_DOS_NOS else ORDEM_DOS_NOS
-
-
 def plano_da_ordem(
     marcas: Iterable[str],
     assento: Callable[[str], int | None],
     no_servidor: Mapping[str, int] | None = None,
-    *,
-    refazer: bool = True,
 ) -> tuple[list[str], list[str]]:
     """``(na_ordem, a_refazer)``: a ordem de nascimento e os nós de pé que renascem.
 
@@ -298,7 +280,7 @@ def plano_da_ordem(
         if marca != devida:
             break
         fica += 1
-    return na_ordem, (de_pe[fica:] if refazer else [])
+    return na_ordem, de_pe[fica:]
 
 
 def nome_da_marca(marca: str) -> str:
@@ -1798,17 +1780,11 @@ __all__ = [
     "FOLGA_DO_TOCADOR_S",
     "FREQUENCIA_DO_FORTE_HZ",
     "FREQUENCIA_DO_FRACO_HZ",
-    "INTERRUPTOR_DA_ORDEM_DOS_NOS",
     "MARCA_DO_ENSAIO",
     "MARCA_DO_TOCADOR",
     "MOLDE_DO_NOME",
     "MOLDE_DO_NOME_SEM_PORTA",
     "NOME_DA_HAPTICA_DO_CONTROLE",
-    "ORDEM_DOS_NOS",
-    "ORDEM_PELO_ASSENTO",
-    "ORDEM_PELO_ASSENTO_SEM_REFAZER",
-    "ORDEM_PELO_ENDERECO",
-    "ORDENS_DOS_NOS",
     "PID_DUALSENSE",
     "PRIORIDADE_DO_RELOGIO",
     "QUADROS_POR_BLOCO",
@@ -1842,7 +1818,6 @@ __all__ = [
     "nome_da_marca",
     "nome_do_endpoint",
     "nome_sem_porta",
-    "ordem_dos_nos",
     "plano_da_ordem",
     "propriedades_do_endpoint",
     "rotulo_da_haptica",
