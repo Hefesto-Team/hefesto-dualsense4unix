@@ -33,6 +33,7 @@ perfil não mexe naquilo quando entra.
 | `triggers` | os gatilhos ([Os modos de gatilho](#os-modos-de-gatilho)) |
 | `leds` | a barra de luz (`lightbar`, `lightbar_brightness` de 0.0 a 1.0) e a cor automática por número (`auto_player_colors`, ligada por padrão) |
 | `rumble` | a vibração: `passthrough`, e a força em `policy` (`economia`, `balanceado`, `max`, `auto`, `custom`) com `custom_mult` |
+| `meus_toques` | o controle vibra a cada botão que você aperta, além do jogo ([Os meus toques](#os-meus-toques)) |
 | `button_actions`, `key_bindings` | o que cada botão faz fora do jogo ([hotkeys.md](hotkeys.md)) |
 | `remapeamento` | trocar um botão por outro no jogo, nos quatro controles (`{"cross": "circle"}`) |
 | `movimento` | a mira pelo giroscópio |
@@ -147,10 +148,33 @@ som dentro do mesmo perfil:
 A chave é o endereço do controle, com ou sem os dois-pontos
 (`AA:BB:CC:00:00:02` vira `aabbcc000002`). O que não estiver ali vem do perfil,
 campo a campo. Aceita `leds`, `triggers`, `rumble`, `speaker`, `mic`,
-`sensores`, `movimento`, `ativacao` e `analogicos`. O `rumble` daqui só aceita `policy` (sem
-`auto`) e `custom_mult`. O modo não é por controle: é um só, o `mode` do perfil, e vale para todos
+`sensores`, `movimento`, `ativacao` e `analogicos`. O `rumble` daqui aceita `policy` (sem
+`auto`), `custom_mult`, `motor_forte_pct`, `motor_fraco_pct`, `haptica`, `efeito_haptico`,
+`efeito_imersao` e `meus_toques`. O modo não é por controle: é um só, o `mode` do perfil, e vale para todos
 os controles. Um perfil antigo que traz a chave `mascara` num controle carrega, e a máscara passa a
 valer como o modo de todos os controles.
+
+## Os meus toques
+
+O controle vibra a cada entrada de quem joga (botão, gatilho, analógico, chacoalhar e touchpad),
+além do que o jogo manda. Sem a seção, o controle vibra só pelo jogo, como sempre.
+
+```json
+{"meus_toques": {"modo": "jogo_e_meus_toques", "forca": 60, "touchpad": {"leitura": "pelos_lados"}}}
+```
+
+- `modo`: `so_o_jogo` (o padrão), `jogo_e_meus_toques` ou `so_meus_toques`.
+- `forca`: o teto do toque, de 0 a 100 %. `mistura`: `maior` (o maior entre o jogo e o toque) ou
+  `somar`.
+- `botoes`, `gatilhos`, `chacoalhar`: de onde vem o toque (todos ligados de fábrica).
+  `analogicos`: `desligado`, `movimento` (o de fábrica) ou `posicao`.
+- `touchpad`: `leitura` (`desligado` de fábrica, `pelos_lados` ou `mistura`), `altura` (`forca`,
+  `invertida` ou `fixa`), `dedo_parado` (`vibra` ou `so_o_toque`), `deslize_rapido` e `clique`.
+- Dentro de um controle, a seção mora no bloco `rumble` do controle, em `meus_toques`, e vale inteira
+  para ele; o controle que não escolheu segue a do perfil.
+
+Na aba Vibração, a linha **Meus toques** de cada coluna escolhe o `modo`, e o **Ajustar** abre a
+`forca` e as fontes (botões, gatilhos, analógicos e touchpad).
 
 ## A acessibilidade do controle
 

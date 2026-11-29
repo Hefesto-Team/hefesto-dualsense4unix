@@ -121,6 +121,44 @@ def _escolha_da_lista(overrides: dict[str, Any], uniq: str, campo: str,
     return _formas.escolha_que_vale(valor, estilo, lista)
 
 
+GESTO_DOS_TOQUES_MODO = "meus-toques-modo"
+GESTO_DOS_TOQUES_FORCA = "meus-toques-forca"
+GESTO_DOS_TOQUES_FONTE = "meus-toques-fonte"
+GESTO_DOS_TOQUES_AJUSTAR = "meus-toques-ajustar"
+GESTO_DOS_TOQUES_CANCELAR = "meus-toques-cancelar"
+GESTO_DOS_TOQUES_GUARDAR = "meus-toques-guardar"
+CAMPO_DO_MODO_DOS_TOQUES = "meus-toques-escolha"
+CAMPO_DA_FORCA_DOS_TOQUES = "meus-toques-forca-pos"
+CAMPO_DO_NUMERO_DOS_TOQUES = "meus-toques-forca-num"
+CAMPO_DO_TITULO_DOS_TOQUES = "meus-toques-titulo"
+FONTES_DOS_TOQUES = ("botoes", "gatilhos", "analogicos", "touchpad")
+CAMPO_DA_FONTE = "meus-toques-{}"
+TITULO_DOS_TOQUES = "Meus toques"
+FRASE_DOS_TOQUES_SEM_PERFIL = "Escolha um perfil antes: os meus toques ficam guardados nele."
+_ANTES_DOS_TOQUES: dict[str, dict[str, Any]] = {}
+
+
+def _toques_em_vigor(perfil: dict[str, Any], overrides: dict[str, Any], uniq: str) -> Any:
+    """Os meus toques que valem NESTE controle: os dele, ou os do perfil quando não escolheu."""
+    from hefesto_dualsense4unix.daemon.subsystems import meus_toques as _toques
+
+    dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
+    vibra = dele.get("rumble") if isinstance(dele, dict) else None
+    seu = vibra.get("meus_toques") if isinstance(vibra, dict) else None
+    bloco = seu if isinstance(seu, dict) else perfil.get("meus_toques")
+    return _toques.ajuste_do_perfil({"meus_toques": bloco if isinstance(bloco, dict) else {}})
+
+
+def _toques_como_pedido(ajuste: Any) -> dict[str, Any]:
+    """O ajuste como o `perfil.meus_toques.set` o recebe: o que a tela escolhe, por inteiro."""
+    return {
+        "modo": ajuste.modo, "forca": ajuste.forca, "botoes": ajuste.botoes,
+        "gatilhos": ajuste.gatilhos,
+        "analogicos": ajuste.analogicos,
+        "touchpad": {"leitura": ajuste.touchpad.leitura},
+    }
+
+
 def _chave_no_perfil(uniq: str) -> str:
     """O `uniq` na grafia com que o PERFIL o guarda — doze hexa, ou `""`."""
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
@@ -577,6 +615,18 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                 overrides, uniq, CHAVE_DO_PERFIL[campo], lista, perfil_ativo.get("estilo"))
             plano[campo] = escolha
             plano[dica] = textos[escolha]
+        toques = _toques_em_vigor(perfil_ativo, overrides, uniq)
+        plano[CAMPO_DO_MODO_DOS_TOQUES] = toques.modo
+        plano[CAMPO_DA_FORCA_DOS_TOQUES] = str(toques.forca)
+        plano[CAMPO_DO_NUMERO_DOS_TOQUES] = str(toques.forca)
+        plano[CAMPO_DA_FONTE.format("botoes")] = "1" if toques.botoes else ""
+        plano[CAMPO_DA_FONTE.format("gatilhos")] = "1" if toques.gatilhos else ""
+        plano[CAMPO_DA_FONTE.format("analogicos")] = (
+            "1" if toques.analogicos != "desligado" else "")
+        plano[CAMPO_DA_FONTE.format("touchpad")] = "1" if toques.touchpad.liga else ""
+        modelo = str((da_mesa.get(uniq) or {}).get("nome") or "")
+        plano[CAMPO_DO_TITULO_DOS_TOQUES] = (
+            f"{TITULO_DOS_TOQUES} · {modelo}" if modelo else TITULO_DOS_TOQUES)
         entrada = ctx.por_uniq(uniq)
         for sufixo in CHEGADAS:
             plano.update(_a_chegada.campos_da_coluna(
@@ -1507,6 +1557,92 @@ def efeito_imersao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         _padrao_neste_controle(ctx, p, uniq, padrao, _padroes.AMBOS)
 
 
+def _gravar_os_toques(ctx: Contexto, o: dict[str, Any], p: Any, **campos: Any) -> None:
+    """Grava os meus toques do controle do clique pelo `perfil.meus_toques.set`.
+
+    Sem perfil valendo o daemon diz `sem_perfil` e a tela diz a frase; recusa do daemon (valor
+    fora do que o perfil aceita) chega com o motivo dele.
+    """
+    uniq = _uniq(o)
+    if not uniq:
+        raise RuntimeError(
+            "Use este botão dentro da coluna do controle que você quer mudar.")
+    ok, motivo, corpo = p.perfil_meus_toques_set_detalhado(uniq=uniq, **campos)
+    if not ok:
+        raise RuntimeError(
+            motivo or "o Hefesto não está rodando — ligue na aba Sistema")
+    resposta = corpo if isinstance(corpo, dict) else {}
+    if str(resposta.get("status") or "") == "sem_perfil":
+        raise RuntimeError(FRASE_DOS_TOQUES_SEM_PERFIL)
+    if str(resposta.get("status") or "") != "ok":
+        raise RuntimeError(
+            str(resposta.get("motivo") or "o Hefesto não gravou os meus toques. Tente de novo."))
+
+
+def _toques_do_clique(ctx: Contexto, o: dict[str, Any]) -> Any:
+    perfil = _perfil_ativo(ctx)
+    bloco = perfil.get("controllers")
+    return _toques_em_vigor(perfil, bloco if isinstance(bloco, dict) else {}, _uniq(o))
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_MODO, grava="perfil_meus_toques_set_detalhado")
+def meus_toques_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """A lista «Meus toques» da coluna: só o jogo, jogo e meus toques, ou só meus toques."""
+    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import MODOS
+
+    modo = str(o.get("valor") or "").strip()
+    if modo not in MODOS:
+        raise RuntimeError("Escolha uma das opções da lista.")
+    _gravar_os_toques(ctx, o, p, modo=modo)
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_FORCA, grava="perfil_meus_toques_set_detalhado")
+def meus_toques_forca(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """A força do toque deste controle, de 0 a 100, pelo trilho da janela «Meus toques»."""
+    try:
+        forca = int(float(str(o.get("valor") or "")))
+    except ValueError:
+        raise RuntimeError("A força do toque é um número de 0 a 100.") from None
+    _gravar_os_toques(ctx, o, p, forca=max(0, min(100, forca)))
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_FONTE, grava="perfil_meus_toques_set_detalhado")
+def meus_toques_fonte(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """Uma das quatro fontes do toque (botões, gatilhos, analógicos, touchpad): liga ou desliga."""
+    fonte = str(o.get("v") or "").strip()
+    if fonte not in FONTES_DOS_TOQUES:
+        raise RuntimeError("Escolha uma das quatro fontes do toque.")
+    ajuste = _toques_do_clique(ctx, o)
+    if fonte == "analogicos":
+        _gravar_os_toques(
+            ctx, o, p, analogicos="desligado" if ajuste.analogicos != "desligado" else "movimento")
+    elif fonte == "touchpad":
+        _gravar_os_toques(ctx, o, p, touchpad={
+            "leitura": "desligado" if ajuste.touchpad.liga else "pelos_lados"})
+    else:
+        _gravar_os_toques(ctx, o, p, **{fonte: not getattr(ajuste, fonte)})
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_AJUSTAR)
+def meus_toques_ajustar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Ajustar» abre a janela: o que valia fica de lado, para o «Cancelar» devolver."""
+    _ANTES_DOS_TOQUES[_uniq(o)] = _toques_como_pedido(_toques_do_clique(ctx, o))
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_CANCELAR, grava="perfil_meus_toques_set_detalhado")
+def meus_toques_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Cancelar» devolve os meus toques deste controle ao que valia quando a janela abriu."""
+    antes = _ANTES_DOS_TOQUES.pop(_uniq(o), None)
+    if antes is not None:
+        _gravar_os_toques(ctx, o, p, **antes)
+
+
+@gesto("05-vibracao.html", GESTO_DOS_TOQUES_GUARDAR)
+def meus_toques_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Guardar» fecha a janela com o que ficou: cada toque já está gravado no perfil."""
+    _ANTES_DOS_TOQUES.pop(_uniq(o), None)
+
+
 SEGUNDOS_DA_FORMA_UNICA = 1.0
 
 
@@ -1722,7 +1858,8 @@ def modo_da_vibracao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 PONTE = {"chamar", "profile_switch", "rumble_set_checked",
          "rumble_stop", "rumble_stop_checked", "rumble_passthrough",
-         "rumble_motores_set", "rumble_policy_set_checked", "haptica_testar"}
+         "rumble_motores_set", "rumble_policy_set_checked", "haptica_testar",
+         "perfil_meus_toques_set_detalhado"}
 METODOS: set[str] = set()
 
 
@@ -1737,4 +1874,6 @@ PROVAS = [
 ]
 
 SEM_ECO = ("testar", "parar", "intensidade", "motor", "lado",
-           "testar-haptica", GESTO_DO_EFEITO_HAPTICO, GESTO_DO_EFEITO_IMERSAO)
+           "testar-haptica", GESTO_DO_EFEITO_HAPTICO, GESTO_DO_EFEITO_IMERSAO,
+           GESTO_DOS_TOQUES_MODO, GESTO_DOS_TOQUES_FORCA, GESTO_DOS_TOQUES_FONTE,
+           GESTO_DOS_TOQUES_AJUSTAR, GESTO_DOS_TOQUES_CANCELAR, GESTO_DOS_TOQUES_GUARDAR)
