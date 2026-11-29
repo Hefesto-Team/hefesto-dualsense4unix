@@ -1921,9 +1921,8 @@ class Porta:
 
     def _atualizar_a_assinatura(self, con: _Conexao, publico: str,
                                 memoria: dict[str, Any] | None) -> None:
-        """A assinatura que a conexão já tem não abre fila, tarefa nem assinante de novo: só a
-        memória pedida de outro jeito troca o leitor, na mesma fila, e o encaminhamento da fila
-        ao soquete segue o mesmo."""
+        """A assinatura repetida não abre fila, tarefa nem assinante: só a memória pedida de
+        outro jeito troca o leitor, e a mesma fila segue encaminhada ao soquete."""
         feito = con.assinados[publico]
         if publico != TOPICO_DA_MEMORIA or memoria is None or memoria == feito.memoria:
             return
