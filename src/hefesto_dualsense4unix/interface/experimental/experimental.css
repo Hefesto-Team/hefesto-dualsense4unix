@@ -247,7 +247,7 @@
 .ky-linha:last-child { border-bottom:0 }
 .ky-rot { display:flex;flex-direction:column;gap:2px;min-width:0 }
 .ky-rot > span { font-size:11.5px;color:var(--texto-suave);display:flex;align-items:center;gap:6px }
-.ky-rot > span.ky-recusa { color:var(--red) }
+.ky-rot > span.ky-recusa { color:var(--orange) }
 .ky-rot code { font:10px 'JetBrains Mono',monospace;color:var(--fg) }
 .ky-ctrl { display:flex;align-items:center;gap:8px }
 .ky-ctrl .campo-linha { height:28px;width:170px }
@@ -771,7 +771,7 @@
 #mod-janela .tm-carta.on .tm-carta-pe em { color:var(--purple) }
 #mod-janela .tm-acoes { display:flex;align-items:center;gap:8px;min-width:0 }
 #mod-janela .tm-acoes .btn.mini { height:28px;padding:0 14px;font-size:11.5px }
-#mod-janela .tm-recusa, #mod-janela .tm-acoes > .ky-recusa { font-size:11.5px;color:var(--red);white-space:nowrap }
+#mod-janela .tm-recusa, #mod-janela .tm-acoes > .ky-recusa { font-size:11.5px;color:var(--orange);white-space:nowrap }
 #mod-janela .tm-cores { display:flex;align-items:center;gap:10px;flex-wrap:wrap }
 #mod-janela .tm-cor { width:34px;height:34px;border-radius:50%;background:var(--c);cursor:pointer;flex:none;
   border:2px solid transparent;box-shadow:0 0 0 1px var(--border-forte);position:relative }

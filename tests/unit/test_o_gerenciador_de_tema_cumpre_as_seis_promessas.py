@@ -7,6 +7,10 @@
 - D4: o tema importado recusado diz a marca na linha do tema, com a frase inteira na dica.
 - D5: a janela aberta segue o desligar feito de fora; o foco que o código dá à janela que abre
   (e a quem a abriu, quando a janela fecha) não abre a dica.
+- D6 (A-RECUSA-DO-TEMA-NAO-NASCE-NA-COR-DO-ALARME-01, 29/11/2026): a recusa do tema e a nota da
+  opção saem em ``--orange``, a cor do selo «Local», nunca em ``--red``, e o laranja lê com 4,5:1
+  nos dois temas. MORDIDA: devolver ``var(--red)`` em qualquer regra de ``.tm-recusa`` ou
+  ``.ky-recusa`` reprova ``test_d6_a_recusa_nasce_na_cor_de_aviso_e_nao_na_do_alarme``.
 
 Extensões FALSAS num lar de mentira; a barra no ``Gtk.OffscreenWindow`` da sonda da sprint
 anterior; a dica no WebKit do produto, com o X de mentira.
@@ -414,3 +418,59 @@ def test_d5_o_claro_escolhido_sai_da_coluna_quando_desligam_de_fora(
     a07.REGISTRO.esquecer()
     a07._seguir_o_meu_css(a07.REGISTRO.ler())
     assert a07._MEXIDA.html_mod == ligada, "religar não devolveu o Claro"
+
+
+FOLHAS_DA_RECUSA = (
+    INTERFACE / "experimental" / "experimental.css",
+    RAIZ / "mockup" / "07-lancadores.html",
+    RAIZ / "mockup" / "janela-do-modo-imersao.html",
+)
+
+
+def _cores_da_recusa(texto: str) -> list[tuple[str, str]]:
+    achadas = []
+    for seletor, corpo in re.findall(r"([^{}]+)\{([^{}]*)\}", texto):
+        if re.search(r"\.(?:tm|ky)-recusa\b", seletor):
+            cor = re.search(r"(?<![-\w])color:\s*var\((--[\w-]+)\)", corpo)
+            achadas.append((" ".join(seletor.split()), cor.group(1) if cor else ""))
+    return achadas
+
+
+@pytest.mark.parametrize("folha", FOLHAS_DA_RECUSA, ids=lambda p: p.name)
+def test_d6_a_recusa_nasce_na_cor_de_aviso_e_nao_na_do_alarme(folha: Path) -> None:
+    """A-RECUSA-DO-TEMA-NAO-NASCE-NA-COR-DO-ALARME-01: o «Ilegível», o «Não ligou» e a nota da
+    opção saem em ``--orange``, a cor do selo «Local»; o ``--red`` é do que para."""
+    texto = folha.read_text(encoding="utf-8")
+    cores = _cores_da_recusa(texto)
+    assert len(cores) >= 2, f"a folha {folha.name} perdeu as regras da recusa: {cores}"
+    for seletor, cor in cores:
+        assert cor == "--orange", f"{folha.name}: «{seletor}» pinta a recusa com {cor or 'nada'}"
+    selo = re.search(r"\.lanc-selo\.local\s*\{[^}]*color:var\((--[\w-]+)\)", texto)
+    assert selo and selo.group(1) == "--orange", "o selo «Local» deixou de ser o laranja de aviso"
+
+
+@pytest.mark.parametrize("lado", ["escuro", "claro"])
+def test_d6_o_laranja_da_recusa_passa_de_4_5_para_1_nos_dois_temas(lado: str) -> None:
+    """D-2010-O-DESTAQUE-DO-TEMA-PASSA-DE-3-PARA-1: o texto de 11,5 px lê com 4,5:1."""
+    if lado == "escuro":
+        fichas = tema.tokens_da_casa()
+    else:
+        fichas = dict(re.findall(r"(--[\w-]+):(#[0-9a-fA-F]{6})", CLARO))
+    for fundo in ("--panel", "--elevated"):
+        razao = tema.contraste(fichas["--orange"], fichas[fundo])
+        assert razao >= 4.5, f"tema {lado}: o laranja sobre {fundo} lê com {razao:.2f}:1"
+
+
+def test_d6_a_marca_da_recusa_nao_traz_cor_de_alarme_na_pagina() -> None:
+    """A marca é só a classe, e a cor mora na folha: nenhum estilo ou classe de alarme vai junto,
+    com qualquer número de controles na mesa."""
+    from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
+
+    marcas = [exp.instalar_html("https://exemplo.invalido/x", "O texto ficaria ilegível."),
+              exp.recusa_curta("O texto ficaria ilegível: não passa de 4,5:1."),
+              exp._nota_da_opcao(
+                  exp.OpcaoDaJanela("m", "x", "Cor", "ligado", True, nota="Não gravou."))]
+    for html in marcas:
+        assert "red" not in html and "vermelho" not in html and "style=" not in html, html
+    assert "vermelho" not in (exp.recusa_curta.__doc__ or "")
+    assert "vermelho" not in (exp._nota_da_opcao.__doc__ or "")
