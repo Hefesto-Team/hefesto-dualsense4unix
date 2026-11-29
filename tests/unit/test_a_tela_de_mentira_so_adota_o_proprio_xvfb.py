@@ -104,6 +104,76 @@ print(json.dumps({"tela": tela, "espera": espera}))
 """
 
 
+_MORTE_DO_LANCADOR = r"""
+import json, os, subprocess, sys, time
+from pathlib import Path
+os.makedirs("/tmp/.X11-unix", mode=0o1777, exist_ok=True)
+lancador = subprocess.Popen(
+    [sys.executable, "-c", sys.argv[1]], stdout=subprocess.PIPE, text=True
+)
+tela = lancador.stdout.readline().strip()
+lancador.wait()
+
+
+def xvfbs():
+    achados = []
+    for pasta in Path("/proc").iterdir():
+        if pasta.name.isdigit():
+            try:
+                argv = (pasta / "cmdline").read_bytes().split(b"\0")
+            except OSError:
+                continue
+            if argv and argv[0].endswith(b"Xvfb"):
+                achados.append(pasta.name)
+    return achados
+
+
+inicio = time.monotonic()
+while time.monotonic() - inicio < 3.0 and xvfbs():
+    time.sleep(0.02)
+print(json.dumps({"tela": tela, "espera": time.monotonic() - inicio, "sobras": xvfbs()}))
+"""
+
+_LANCADOR = r"""
+import os, signal, sys
+from hefesto_dualsense4unix.utils import tela_de_mentira as t
+print(t.garantir_tela_de_mentira(anunciar=False), flush=True)
+if "{como}" == "exit":
+    os._exit(0)
+os.kill(os.getpid(), signal.SIGKILL)
+"""
+
+
+@pytest.mark.parametrize("como", ["exit", "sigkill"])
+def test_o_xvfb_morre_com_o_processo_que_o_lancou(como: str) -> None:
+    """A cura de O-XVFB-DA-TELA-DE-MENTIRA-NAO-FICA-ORFAO-01. O ``atexit`` não roda quando o
+    lançador morre por ``os._exit`` ou SIGKILL; o ``Xvfb`` nasce com ``PR_SET_PDEATHSIG`` e o
+    kernel o derruba em até 1 s. Dentro do ``bwrap`` com ``/tmp``, rede e PID próprios.
+    MORDE: sem o ``preexec_fn`` do ``Popen``, o ``Xvfb`` sobrevive nos dois casos."""
+    medida = _correr(_MORTE_DO_LANCADOR, _LANCADOR.replace("{como}", como))
+    assert medida["tela"] == ":80", medida
+    assert medida["sobras"] == [], medida
+    assert float(str(medida["espera"])) < 1.0, medida
+
+
+def test_o_xvfb_nao_nasce_se_o_lancador_ja_morreu() -> None:
+    """O pai é conferido depois do ``prctl``: se ele morreu entre o ``fork`` e o ``prctl``, o
+    sinal não vem e o filho sai sozinho. MORDE: sem a conferência, o ``preexec_fn`` deixa o
+    filho seguir com outro pai."""
+    sonda = (
+        "import os\n"
+        "from hefesto_dualsense4unix.utils import tela_de_mentira as t\n"
+        "t._morrer_com_o_pai(os.getpid() + 1)()\n"
+        "print('seguiu')\n"
+    )
+    feito = subprocess.run(
+        [sys.executable, "-c", sonda],
+        env={**os.environ, "PYTHONPATH": str(_SRC)},
+        capture_output=True, text=True, timeout=30,
+    )
+    assert (feito.returncode, feito.stdout) == (0, ""), feito.stderr[-400:]
+
+
 def _caixa() -> list[str]:
     if shutil.which("bwrap") is None:
         pytest.skip("sem `bwrap` não há /tmp e rede próprios para a corrida")
