@@ -115,7 +115,7 @@ soltar, a fonte volta à que valia antes (a escolha da tela ou do perfil) e o vo
 mexeu no meio: o que a tela mexeu fica. Entre extensões vale a fonte mais larga e o volume mais alto. No Modo Nativo e no
 Steam Input o jogo fala direto com o controle: o pedido recusa (`-32011`, com `{canal: "som", modo}`). A resposta diz em
 `alto_falante` `valendo`, ou `cedeu` com o `motivo` (`sem_aparelho`, `sem_endpoint`: o Pro e o 8BitDo não têm alto-falante
-nosso). Vale de um a quatro controles, no cabo e no rádio.
+nosso). Vale de um a quatro controles, no cabo e no rádio, e o controle que sai e volta recebe o pedido de novo.
 
 Cada `aparelhos[]` é `{nome, tipo, estado, bateria, forca, id?, ligado?, controles?}`: `nome` (até 60 letras) é o único obrigatório, e um
 texto solto vale `{nome}`; `tipo` é livre (até 30 letras); `estado` é `ligado` (o padrão), `procurando`,
