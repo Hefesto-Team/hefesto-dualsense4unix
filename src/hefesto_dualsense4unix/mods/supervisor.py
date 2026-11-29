@@ -1686,9 +1686,8 @@ class Supervisor:
             return
         if self._gravacao_das_recusas is not None:
             return
-        try:
-            laco = asyncio.get_running_loop()
-        except RuntimeError:
+        laco = asyncio._get_running_loop()
+        if laco is None:
             return
         self._gravacao_das_recusas = laco.call_later(espera, self._gravar_as_recusas)
 
