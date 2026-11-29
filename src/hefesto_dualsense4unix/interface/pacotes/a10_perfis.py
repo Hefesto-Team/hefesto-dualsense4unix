@@ -1616,13 +1616,13 @@ def _estilo_do_perfil(prof: Any) -> Any:
     return POR_CHAVE.get(str(getattr(prof, "estilo", "") or ""))
 
 
-def _gatilho_do_lado(specs: Any, estilo: Any, lado: Any, ajustes: dict[str, int]) -> Any:
+def _gatilho_do_lado(specs: Any, estilo: Any, lado: Any) -> Any:
     """O ``TriggerConfig`` de UM lado: o L2 e o R2 do estilo são receitas separadas.
 
-    Com imersão no ``Lado``, os números são os da imersão (com a variante do estilo); sem imersão, o
-    lado do acionamento do estilo leva os ``ajustes`` da receita e o outro, os números de partida.
+    Os números são os de ``estilos_de_jogo.numeros_do_lado``, o dono da regra: o mesmo que o ritmo
+    do tiro escreve no gatilho (``tato_vivo.arma_do_estilo``).
     """
-    from hefesto_dualsense4unix.profiles import efeitos_de_imersao
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import numeros_do_lado
     from hefesto_dualsense4unix.profiles.schema import TriggerConfig
 
     spec = specs.get_spec(lado.modo)
@@ -1630,11 +1630,7 @@ def _gatilho_do_lado(specs: Any, estilo: Any, lado: Any, ajustes: dict[str, int]
         raise RuntimeError(
             f"o estilo “{estilo.rotulo}” pede o gatilho {lado.modo!r}, "
             f"que não é um dos modos do produto. Nada foi salvo.")
-    numeros = ajustes if lado.modo == estilo.gatilho else {}
-    if lado.imersao:
-        imersao = efeitos_de_imersao.POR_CHAVE[lado.imersao]
-        numeros = efeitos_de_imersao.ajustes_da_imersao(
-            imersao, lado.modo, estilo.chave) or numeros
+    numeros = numeros_do_lado(estilo, lado)
     return TriggerConfig(
         mode=lado.modo, params=list(specs.preset_to_positional_params(spec, numeros)))
 
@@ -1699,10 +1695,9 @@ def _com_o_estilo(prof: Any, estilo: Any, mesa: list[dict[str, Any]]) -> tuple[A
 
     mudanca: dict[str, Any] = {"estilo": estilo.chave}
     invisivel = estilo.receita_invisivel
-    ajustes = dict(invisivel.ajustes_do_gatilho) if invisivel else {}
     if estilo.gatilho:
-        direito = _gatilho_do_lado(specs, estilo, estilo.r2, ajustes)
-        esquerdo = _gatilho_do_lado(specs, estilo, estilo.l2, ajustes)
+        direito = _gatilho_do_lado(specs, estilo, estilo.r2)
+        esquerdo = _gatilho_do_lado(specs, estilo, estilo.l2)
         mudanca["triggers"] = TriggersConfig(left=esquerdo, right=direito)
     if estilo.vibracao:
         mudanca["rumble"] = RumbleConfig(
