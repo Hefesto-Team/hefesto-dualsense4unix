@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import errno
 import json
 import os
 import re
@@ -719,6 +718,7 @@ class AparelhoRetransmitido:
         return int(self._sock.fileno())
 
     def _puxar(self) -> None:
+        import errno
         import struct
         from types import SimpleNamespace
 
@@ -757,6 +757,7 @@ class AparelhoRetransmitido:
 
 def _aparelho_retransmitido(fd: int, caminho: str) -> AparelhoRetransmitido:
     """O fluxo que o broker serviu (a ponta do socket), no formato do leitor do daemon."""
+    import errno
     import socket
 
     ponta = socket.socket(fileno=fd)
