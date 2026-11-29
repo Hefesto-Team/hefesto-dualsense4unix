@@ -99,7 +99,11 @@ class PonteJeepney:
                 logger.debug("kwin_conexao_fechar_falhou", exc_info=True)
 
     def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]:
-        from jeepney import DBusAddress, HeaderFields, MessageType, new_method_call
+        """``(classe, título, pid)`` por uma volta do script, ou ``OSError``.
+
+        A chamada de volta pode chegar antes do retorno do ``run``: o filtro a guarda desde antes.
+        """
+        from jeepney import DBusAddress, MatchRule, MessageType, new_method_call
 
         try:
             conexao = self._abrir()
@@ -120,16 +124,16 @@ class PonteJeepney:
             corrida = DBusAddress(
                 f"/Scripting/Script{numero}", bus_name="org.kde.KWin",
                 interface="org.kde.kwin.Script")
-            conexao.send_and_get_reply(
-                sem_ativar(new_method_call(corrida, "run")), timeout=prazo_s)
-            fim = time.monotonic() + prazo_s
-            while time.monotonic() < fim:
-                mensagem = conexao.receive(timeout=max(0.01, fim - time.monotonic()))
-                cabecalho = mensagem.header
-                if (cabecalho.message_type == MessageType.method_call
-                        and cabecalho.fields.get(HeaderFields.member) == METODO_DA_CHAMADA):
-                    return _janela_do_corpo(mensagem.body)
-            raise OSError("o KWin não respondeu qual janela está ativa")
+            volta = MatchRule(type="method_call", interface=INTERFACE_DA_CHAMADA,
+                              member=METODO_DA_CHAMADA)
+            with conexao.filter(volta) as chegadas:
+                conexao.send_and_get_reply(
+                    sem_ativar(new_method_call(corrida, "run")), timeout=prazo_s)
+                try:
+                    mensagem = conexao.recv_until_filtered(chegadas, timeout=prazo_s)
+                except TimeoutError as erro:
+                    raise OSError("o KWin não respondeu qual janela está ativa") from erro
+            return _janela_do_corpo(mensagem.body)
         except OSError:
             self.fechar()
             raise
