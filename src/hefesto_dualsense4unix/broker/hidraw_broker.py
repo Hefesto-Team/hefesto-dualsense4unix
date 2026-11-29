@@ -4602,13 +4602,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def ligar_a_pilha_da_queda_nativa() -> None:
-    """A queda nativa (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT) deixa a pilha no diário do sistema.
-
-    O ``faulthandler`` escreve ``Fatal Python error`` e a pilha de cada fio no descritor 2, o
-    stderr que a unit manda ao diário, sem passar pelo Python que caiu. O broker roda como root e
-    só com a biblioteca padrão: não passa pelo ``logging_config`` do produto. Quem já ligou o
-    ``faulthandler`` (``PYTHONFAULTHANDLER``) fica com o destino dele.
-    """
+    """A queda nativa escreve ``Fatal Python error`` e a pilha no stderr, que vai ao diário."""
     import faulthandler
 
     if not faulthandler.is_enabled():
