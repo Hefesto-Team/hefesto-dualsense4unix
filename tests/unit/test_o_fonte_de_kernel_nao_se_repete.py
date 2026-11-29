@@ -90,6 +90,7 @@ def _preparador(modulo: Path) -> ModuleType:
 
 
 def test_nenhum_arquivo_de_fonte_por_kernel_repete_a_raiz_nem_outra_versao() -> None:
+    """Prova da D-2911-O-FONTE-DE-KERNEL-IGUAL-MORA-UMA-VEZ-SO."""
     assert repeticoes(DKMS) == []
 
 

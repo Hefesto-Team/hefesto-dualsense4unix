@@ -39,6 +39,7 @@ def led_solto(pasta: Path) -> list[str]:
 
 
 def test_toda_regra_que_libera_led_casa_o_driver_ou_o_fabricante() -> None:
+    """Prova da D-2911-A-REGRA-DOS-LEDS-SO-CASA-O-CONTROLE."""
     assert led_solto(ASSETS) == []
 
 

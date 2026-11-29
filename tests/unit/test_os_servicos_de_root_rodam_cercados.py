@@ -154,6 +154,7 @@ def faltas(texto: str) -> list[str]:
 
 
 def test_cada_unit_de_root_traz_a_cerca_inteira(unidades: dict[str, str]) -> None:
+    """Prova da D-2911-OS-SERVICOS-DE-ROOT-RODAM-CERCADOS."""
     assert {nome: faltas(texto) for nome, texto in unidades.items()} == {
         nome: [] for nome in unidades
     }
