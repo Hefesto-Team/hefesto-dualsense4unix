@@ -338,13 +338,10 @@ def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
 def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
     """A faixa da ``api`` acima da porta, lida ANTES dos campos; a ilegível fica para o esquema."""
     faixa = bruto.get("api")
-    if not isinstance(faixa, str):
+    if not isinstance(faixa, str) or not all(
+            _CLAUSULA_DA_FAIXA.match(parte.strip()) for parte in faixa.split(",")):
         return
-    try:
-        aceita = aceita_a_api(faixa)
-    except ValueError:
-        return
-    if not aceita:
+    if not aceita_a_api(faixa):
         raise ManifestoRecusadoError(_frase_da_porta(_nome_do_bruto(bruto), faixa.strip()[:40]))
 
 
