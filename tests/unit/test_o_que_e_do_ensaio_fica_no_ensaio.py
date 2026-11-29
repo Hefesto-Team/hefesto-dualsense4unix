@@ -70,6 +70,14 @@ def _casa(
             bate = _glob(v, ambiente.get(a or "", ""))
         elif k == "ATTR":
             bate = _glob(v, atributos.get(a or "", ""))
+        elif k == "PROGRAM":
+            programa = v.replace("$$", "$").replace("/sys/", f"{sys_falso}/")
+            bate = (
+                subprocess.run(
+                    shlex.split(programa), capture_output=True, timeout=30, check=False
+                ).returncode
+                == 0
+            )
         elif k == "TEST":
             if v.startswith("/sys/"):
                 bate = (sys_falso / v[len("/sys/") :]).exists()
@@ -94,7 +102,11 @@ def _sys_com(tmp_path: Path, *baterias: str) -> Path:
     sys_falso = tmp_path / "sys"
     (sys_falso / "class" / "power_supply").mkdir(parents=True)
     for nome in baterias:
-        (sys_falso / "class" / "power_supply" / nome).mkdir()
+        fonte = sys_falso / "class" / "power_supply" / nome
+        fonte.mkdir()
+        (fonte / "type").write_text("Battery\n", encoding="utf-8")
+        escopo = "Device" if nome.startswith("ps-controller") else "System"
+        (fonte / "scope").write_text(escopo + "\n", encoding="utf-8")
     return sys_falso
 
 
@@ -169,7 +181,7 @@ class TestEnergiaSoSemBateria:
 
     def test_o_casador_morde_uma_regra_sem_a_guarda(self, tmp_path: Path) -> None:
         """O casador não é tapete: com a guarda arrancada ele diz que casa."""
-        sem_guarda = [re.sub(r'TEST!="[^"]*",\s*', "", ln) for ln in _linhas(REGRA_HOSTS)]
+        sem_guarda = [re.sub(r'PROGRAM=="[^"]*",\s*', "", ln) for ln in _linhas(REGRA_HOSTS)]
         sys_falso = _sys_com(tmp_path, "BAT0")
         assert any(
             _casa(

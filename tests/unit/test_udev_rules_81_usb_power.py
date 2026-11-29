@@ -11,10 +11,7 @@ HOSTS_RULE = REPO_ROOT / "assets" / "81-hefesto-usb-host-power.rules"
 
 VENDORS = ("054c", "057e", "2dc8", "045e")
 
-GUARDAS_DE_BATERIA = (
-    'TEST!="/sys/class/power_supply/BAT0"',
-    'TEST!="/sys/class/power_supply/BAT1"',
-)
+GUARDAS_DE_BATERIA = ("PROGRAM==", "/sys/class/power_supply/*", "xBattery", "xDevice")
 
 
 def _rule_lines(path: Path) -> list[str]:
