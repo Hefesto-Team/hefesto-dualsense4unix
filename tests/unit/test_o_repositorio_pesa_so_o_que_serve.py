@@ -37,8 +37,6 @@ GRANDES: dict[str, str] = {
     "docs/specs.html": "gerado do mapa-controles.csv; é a página que o mapa publica",
     "docs/data/mapa-controles.csv": "o mapa de canais; é portão (check_paridade_transporte)",
     "docs/data/decisoes-de-produto.csv": "o registro das decisões; uma linha por decisão",
-    "docs/data/ensaios-brutos/2026-08-15-PAREADO-hci-decodificado.txt":
-        "a captura do btmon em texto que o estudo PAREADO cita por «Handle» e por pacote",
 }
 
 ESPERAM_A_ESCOLHA: dict[str, str] = {}
