@@ -19,10 +19,11 @@ from hefesto_dualsense4unix.utils.logging_config import (
     ligar_a_pilha_da_queda_nativa,
 )
 from hefesto_dualsense4unix.utils.numero_do_ambiente import numero_do_ambiente
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 
 def build_controller() -> IController:
-    if os.getenv("HEFESTO_DUALSENSE4UNIX_FAKE") == "1":
+    if fake_mode_enabled():
         from hefesto_dualsense4unix.testing import FakeController
 
         transport = os.getenv("HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT", "usb")
@@ -124,7 +125,7 @@ def run_daemon(poll_hz: int | None = None) -> int:
     config = montar_a_configuracao(poll_hz)
     daemon = Daemon(controller=controller, config=config)
 
-    logger.info("daemon_main", fake=os.getenv("HEFESTO_DUALSENSE4UNIX_FAKE") == "1")
+    logger.info("daemon_main", fake=fake_mode_enabled())
     from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import vigiado
 
     try:

@@ -319,16 +319,17 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "feature nenhuma. MEDIDO em 12/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_FAKE": (
-        "Sobe o daemon com controle de mentira (`HEFESTO_DUALSENSE4UNIX_FAKE` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:25` e "
-        "`daemon_main` em `src/hefesto_dualsense4unix/daemon/main.py:127`). É a "
+        "Sobe o daemon com controle de mentira (`FAKE_ENV_VAR` em "
+        "`src/hefesto_dualsense4unix/utils/xdg_paths.py:27`, lida por todo leitor pelo "
+        "`fake_mode_enabled`, e `daemon_main` em "
+        "`src/hefesto_dualsense4unix/daemon/main.py:128`). É a "
         "chave que permite a suíte inteira rodar sem aparelho na mesa. Ligá-la "
         "em produção seria o defeito, não a cura. MEDIDO em 12/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT": (
         "Diz ao controle de mentira se ele deve fingir cabo ou Bluetooth "
         "(`HEFESTO_DUALSENSE4UNIX_FAKE_TRANSPORT` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:28`). Irmã da chave FAKE e sem sentido fora "
+        "`src/hefesto_dualsense4unix/daemon/main.py:29`). Irmã da chave FAKE e sem sentido fora "
         "do controle de mentira — é "
         "instrumento de ensaio. MEDIDO em 12/08/2026."
     ),
@@ -380,7 +381,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_NICE": (
         "Prioridade de escalonamento do processo do daemon "
-        "(`nice_level` em `src/hefesto_dualsense4unix/daemon/main.py:116`). "
+        "(`nice_level` em `src/hefesto_dualsense4unix/daemon/main.py:117`). "
         "Ajuste de operação, não escolha publicada: a unit é quem decidiria "
         "isso, e decide por outros meios. MEDIDO em 12/08/2026."
     ),
@@ -653,9 +654,9 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "Liga/desliga o teclado emulado (`HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:150`). É feature "
+        "`src/hefesto_dualsense4unix/daemon/main.py:151`). É feature "
         "de quem usa e "
-        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:149-149` "
+        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:150-150` "
         "(`keyboard_emulation_enabled`) escreve a "
         "precedência: default < esta env "
         "< o `keyboard_emulation.flag`, que é a decisão de quem usa. MEDIDO em "
@@ -771,13 +772,13 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "utils/session.py::save_keyboard_emulation",
         "MEDIDO em 12/08/2026: a env é o degrau do MEIO de uma precedência de "
-        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:149-149` "
+        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:150-150` "
         "(`keyboard_emulation_enabled`) "
         "— default da dataclass "
         "(True) < "
         "esta env < `keyboard_emulation.flag`. Quem grava o flag é "
         "`save_keyboard_emulation`, e ele É chamado em produção "
-        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1813`, "
+        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1814`, "
         "dentro de "
         "`set_keyboard_emulation`, na "
         "borda que alterna o teclado em runtime — o endereço antigo, a linha 1300, caducou; "

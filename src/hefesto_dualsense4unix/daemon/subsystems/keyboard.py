@@ -49,6 +49,7 @@ from hefesto_dualsense4unix.core.keyboard_mappings import (
 from hefesto_dualsense4unix.integrations import fora_do_servico
 from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -695,7 +696,7 @@ def _start_touchpad_reader(daemon: DaemonProtocol) -> None:
     """Inicia TouchpadReader se device evdev disponível; no-op caso contrário."""
     if getattr(daemon, "_touchpad_reader", None) is not None:
         return
-    if os.environ.get("HEFESTO_DUALSENSE4UNIX_FAKE"):
+    if fake_mode_enabled():
         logger.debug("touchpad_reader_desativado_em_fake_mode")
         return
     try:
