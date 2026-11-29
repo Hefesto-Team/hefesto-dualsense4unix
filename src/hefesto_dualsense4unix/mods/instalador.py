@@ -45,6 +45,7 @@ from hefesto_dualsense4unix.mods.leitura_da_caixa import (
     ler_ou_vazio,
 )
 from hefesto_dualsense4unix.mods.manifesto import (
+    NOME_DO_MANIFESTO,
     PREFIXO_DA_FONTE,
     PREFIXO_DA_PORTA_DA_CASA,
     PREFIXO_DA_PORTA_PARA_A_CASA,
@@ -1253,9 +1254,53 @@ def _preparo_novo(lg: Lugares, anterior: Entrada, manifesto: Manifesto) -> bool:
     return manifesto.preparar not in ja_pedidos
 
 
-def _copiar_a_pasta(origem: Path, destino: Path) -> None:
-    """A cópia da pasta que a pessoa aponta; o arquivo que não se lê recusa com a frase."""
+def _arquivos_que_o_git_conhece(pasta: Path) -> list[str] | None:
+    """Os caminhos que ``git ls-files`` lista na ``pasta`` de um repositório; ``None`` quando a
+    pasta não é um (sem ``.git``). O repositório que o git não lê recusa com a frase."""
+    if not (pasta / ".git").exists():
+        return None
+    falha = f"Não li a lista de arquivos do git em «{pasta.name}»."
     try:
+        feito = _git(["ls-files", "-z", "--cached"], cwd=pasta)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise InstalacaoRecusadaError(falha) from exc
+    if feito.returncode != 0:
+        raise InstalacaoRecusadaError(falha)
+    return [caminho for caminho in feito.stdout.split("\0") if caminho]
+
+
+def _copiar_os_arquivos(origem: Path, destino: Path, caminhos: Sequence[str]) -> None:
+    """Copia só ``caminhos`` (relativos a ``origem``): o link simbólico vai como link, o arquivo
+    com o modo; o que o git lista e não é arquivo (apagado, submódulo) fica de fora."""
+    destino.mkdir(parents=True)
+    for caminho in caminhos:
+        fonte = origem / caminho
+        alvo = destino / caminho
+        if fonte.is_symlink():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(os.readlink(fonte), alvo)
+        elif fonte.is_file():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                shutil.copy2(fonte, alvo)
+            except OSError as exc:
+                raise InstalacaoRecusadaError(
+                    f"Não copiei a pasta «{origem.name}»: o arquivo «{fonte.name}» "
+                    "não se lê.") from exc
+
+
+def _copiar_a_pasta(origem: Path, destino: Path) -> None:
+    """A cópia da pasta apontada: só o que o git conhece num repositório, tudo menos o ``.git``
+    fora dele. O arquivo que não se lê recusa com a frase."""
+    try:
+        versionados = _arquivos_que_o_git_conhece(origem)
+        if versionados is not None:
+            if NOME_DO_MANIFESTO not in versionados:
+                raise InstalacaoRecusadaError(
+                    f"O {NOME_DO_MANIFESTO} de «{origem.name}» não está no git: "
+                    "só se instala o que o git conhece.")
+            _copiar_os_arquivos(origem, destino, versionados)
+            return
         shutil.copytree(origem, destino, symlinks=True, ignore=shutil.ignore_patterns(".git"))
     except shutil.Error as exc:
         falhas = exc.args[0] if exc.args and isinstance(exc.args[0], list) else []
