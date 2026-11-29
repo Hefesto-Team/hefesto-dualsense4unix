@@ -62,10 +62,10 @@ def _casa_com_sobras(lar: Path) -> None:
         _vdf({"1": PINO, "2": PINO, "3": DO_JOGO}), encoding="utf-8")
 
 
-def _ensaiar(tmp_path: Path, *flags: str) -> tuple[str, Path]:
+def _ensaiar(tmp_path: Path, *flags: str, pythonpath_extra: str = "") -> tuple[str, Path]:
     lar, _diario, ambiente = _ensaio(tmp_path)
     _casa_com_sobras(lar)
-    ambiente["PYTHONPATH"] = str(RAIZ / "src")
+    ambiente["PYTHONPATH"] = ":".join(p for p in (str(RAIZ / "src"), pythonpath_extra) if p)
     ambiente.pop("VIRTUAL_ENV", None)
     resultado = subprocess.run(
         [BASH, str(INSTALL_PATH), "--dry-run", *flags], capture_output=True, text=True,
@@ -94,3 +94,16 @@ def test_a_remocao_de_verdade_segue_uma_so_e_o_ensaio_a_le_do_mesmo_dono() -> No
     texto = (RAIZ / "install.sh").read_text(encoding="utf-8")
     assert texto.count("--apagar-as-sobras") == 1
     assert "_PY_SOBRAS_DO_PROTON" in texto and "versoes_que_sobram" in texto
+
+
+def test_a_leitura_que_falha_nao_vira_nenhuma(tmp_path: Path) -> None:
+    quebra = tmp_path / "quebra"
+    quebra.mkdir()
+    (quebra / "sitecustomize.py").write_text(
+        "import sys\n"
+        "if any('versoes_que_sobram' in a for a in getattr(sys, 'orig_argv', [])):\n"
+        "    raise SystemExit(1)\n", encoding="utf-8")
+    saida, _compat = _ensaiar(tmp_path, pythonpath_extra=str(quebra))
+    assert "sairia:" not in saida
+    assert "nenhuma versão do Proton está nessa situação" not in saida
+    assert "não consegui ler quais versões sairiam" in saida
