@@ -152,11 +152,11 @@ def faltas_da_cobertura(jobs: dict[str, Any]) -> list[str]:
     if not baixa or "cobertura-" not in str((baixa[0].get("with") or {}).get("pattern", "")):
         faltas.append("cobertura: não baixa os artefatos cobertura-*")
     corpo = "\n".join(str(p.get("run", "")) for p in job.get("steps", []))
-    soma, piso = corpo.find("coverage combine"), corpo.find("coverage report --fail-under=70")
+    soma, piso = corpo.find("coverage combine"), corpo.find("coverage report --fail-under=87")
     if soma < 0:
         faltas.append("cobertura: não faz o `coverage combine`; o piso mediria só uma faixa")
     if piso < 0:
-        faltas.append("cobertura: não cobra o piso de 70")
+        faltas.append("cobertura: não cobra o piso de 87")
     if 0 <= piso < soma:
         faltas.append("cobertura: cobra o piso ANTES de somar")
     return faltas
@@ -366,7 +366,7 @@ def test_mordida_job_sem_a_soma_da_cobertura() -> None:
     ("de", "para", "esperado"),
     [
         ("coverage combine", "coverage erase", "não faz o `coverage combine`"),
-        ("coverage report --fail-under=70", "coverage report", "não cobra o piso de 70"),
+        ("coverage report --fail-under=87", "coverage report", "não cobra o piso de 87"),
     ],
 )
 def test_mordida_cobertura_sem_soma_ou_sem_piso(de: str, para: str, esperado: str) -> None:
