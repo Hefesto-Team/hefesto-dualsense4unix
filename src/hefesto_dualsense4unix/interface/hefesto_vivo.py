@@ -4066,8 +4066,7 @@ exit 1
 
 
 def o_piloto_e_o_instrumento(oculta: bool, argv: list[str]) -> bool:
-    """Falso só na janela de quem usa (a que `abrir.a_janela_vai_para_a_tela` manda à tela), que
-    guarda o `sudo` e o ajudante do install; o piloto oculto ou rodado à mão é o instrumento."""
+    """Falso só na janela que `abrir.a_janela_vai_para_a_tela` manda à tela de quem usa."""
     from hefesto_dualsense4unix.interface.abrir import a_janela_vai_para_a_tela
 
     return oculta or not a_janela_vai_para_a_tela(argv)
