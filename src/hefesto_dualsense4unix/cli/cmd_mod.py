@@ -94,6 +94,9 @@ def cmd_instalar(
     origem: str = typer.Argument(..., help="Endereço git ou pasta com o hefesto-mod.json."),
     ref: str | None = typer.Option(None, "--ref", help="A tag (ou o ramo) a instalar."),
     sim: bool = typer.Option(False, "--sim", help="Aceita o aviso da extensão sem perguntar."),
+    trocar_endereco: bool = typer.Option(
+        False, "--trocar-endereco",
+        help="A extensão já instalada passa a vir deste endereço, com as opções e as permissões."),
 ) -> None:
     """Instala sem ligar. «Oficial» só com tag assinada pelo time; o resto é «comunidade»."""
     from hefesto_dualsense4unix.mods.instalador import (
@@ -105,13 +108,15 @@ def cmd_instalar(
     nomes = _nomes_das_instaladas()
     try:
         try:
-            resultado = instalar(origem, ref=ref, aviso_visto="")
+            resultado = instalar(origem, ref=ref, aviso_visto="",
+                                  trocar_o_endereco=trocar_endereco)
         except AvisoParaVerError as aviso:
             console.print(aviso.frase, markup=False)
             if not sim and not typer.confirm("Instalar mesmo assim?", default=False):
                 console.print("Não instalei.")
                 raise typer.Exit(code=1) from aviso
-            resultado = instalar(origem, ref=ref, aviso_visto=aviso.aviso)
+            resultado = instalar(origem, ref=ref, aviso_visto=aviso.aviso,
+                                  trocar_o_endereco=trocar_endereco)
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     _dizer_o_resultado(resultado, "instalada", nomes)

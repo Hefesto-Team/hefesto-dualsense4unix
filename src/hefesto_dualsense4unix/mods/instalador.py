@@ -131,6 +131,7 @@ _PRAZO_DO_GIT_S = 300.0
 _PRAZO_DO_LS_REMOTE_S = 60.0
 
 INTERVALO_DA_ATUALIZACAO_S = 6 * 3600.0
+GESTO_DE_TROCAR_O_ENDERECO = "o comando `mod instalar --trocar-endereco`"
 
 _ESTADOS_VIVOS = frozenset({"ligando", "rodando", "voltando"})
 
@@ -272,11 +273,14 @@ class Lugares:
 
 
 class Aceite(BaseModel):
-    """O que valia de aceite numa versão: a ``ref``, as permissões, os aparelhos, os alcances, o
-    aviso e o preparo. É o que a volta para a versão guardada devolve junto do código."""
+    """O que valia de aceite numa versão: o endereço e a ``ref``, as permissões, os aparelhos, os
+    alcances, o aviso e o preparo. É o que a volta para a versão guardada devolve junto do código;
+    ``origem`` e ``endereco`` vazios (registro de antes da troca de endereço) não mudam nada."""
 
     model_config = ConfigDict(extra="ignore")
 
+    origem: Origem | None = None
+    endereco: str | None = None
     ref: str | None = None
     permissoes_aceitas: list[str] = []
     aparelhos_aceitos: list[str] | None = None
@@ -1074,16 +1078,17 @@ def instalar(
     chaves: Sequence[str] = CHAVES_OFICIAIS,
     sozinha: bool = False,
     aviso_visto: str | None = None,
+    trocar_o_endereco: bool = False,
 ) -> Resultado:
     """Instala de um endereço git (``--ref`` para a tag) ou de uma pasta, sem ligar.
 
-    Reinstalar é atualizar: segue ligada sem permissão nem aviso novos. ``sozinha`` é a que
-    ninguém pediu: permissão, aviso ou preparo novos, a tag que não confere e o ``substitui``
-    esperam o «Atualizar» em ``versao_esperando``. ``aviso_visto`` é o da tela (outro aviso recusa
-    com :class:`AvisoParaVerError` antes de gravar; ``None`` o deixa para o ligar). O ``preparar``
-    roda depois da troca do código quando ele já teve o «sim» e nada mais o espera (senão, no
-    ligar, e sempre no ligar na primeira instalação); o que falha deixa a extensão instalada e
-    desligada, com o motivo, e recusa com a frase.
+    Reinstalar é atualizar: segue ligada sem permissão nem aviso novos. A mesma extensão de outro
+    endereço só entra com ``trocar_o_endereco`` (opções, permissões aceitas e ``ligada_em``
+    ficam; sem o gesto, a recusa diz o caminho). ``sozinha`` é a atualização que ninguém pediu:
+    o que pede o «sim» espera em ``versao_esperando``. ``aviso_visto`` é o da tela (outro aviso
+    recusa com :class:`AvisoParaVerError`; ``None`` o deixa para o ligar). O ``preparar`` roda
+    depois da troca do código quando já teve o «sim» (senão, no ligar); a falha deixa a extensão
+    instalada e desligada, com o motivo.
     """
     lg = lugares or Lugares.do_xdg()
     pasta_local = Path(origem).expanduser()
@@ -1122,10 +1127,11 @@ def instalar(
             raise InstalacaoRecusadaError(
                 f"«{manifesto.nome}» está substituída por «{substituta}», que já está instalada.")
         anterior = registro.get(manifesto.id)
-        if anterior is not None and anterior.endereco != endereco:
+        if anterior is not None and anterior.endereco != endereco and not trocar_o_endereco:
             raise InstalacaoRecusadaError(
-                f"Já existe «{manifesto.id}» instalada de {anterior.endereco}; remova antes."
-            )
+                f"Já existe «{manifesto.id}» instalada de {anterior.endereco}. Para trocar o "
+                f"endereço e guardar as opções, instale de novo com {GESTO_DE_TROCAR_O_ENDERECO}; "
+                "ou remova antes.")
         if anterior is not None:
             migrar_os_aparelhos(lg, {anterior.id: anterior})
             migrar_os_alcances(lg, {anterior.id: anterior})
@@ -1502,7 +1508,8 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
         entrada.versao_anterior = entrada.commit_anterior = ""
         if entrada.aceite_anterior is not None:
             for campo, valor in entrada.aceite_anterior.model_dump().items():
-                setattr(entrada, campo, valor)
+                if valor is not None or campo not in ("origem", "endereco"):
+                    setattr(entrada, campo, valor)
             entrada.aceite_anterior = None
         entrada.em_prova = False
         entrada.instalada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
