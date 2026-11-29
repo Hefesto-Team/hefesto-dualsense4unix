@@ -6481,15 +6481,17 @@ def opcoes_do_apoio(uniq: str, mesa: list[dict[str, Any]], declaracao: Any) -> s
 
 def apoios_da_mesa(estado: Any) -> dict[str, int]:
     """`{chave de quem apoia: número do jogador que ele apoia}`, do que o daemon publica agora."""
+    from . import jogador_de
+
     pares: dict[str, int] = {}
     coop = (estado or {}).get("coop")
     itens = coop.get("mesa") if isinstance(coop, dict) else None
     for item in itens if isinstance(itens, list) else ():
         if not isinstance(item, dict):
             continue
-        numero = item.get("player")
+        numero = jogador_de(item)
         for apoio in item.get("apoiado_por") or ():
-            if isinstance(numero, int) and not isinstance(numero, bool) and numero > 0:
+            if numero is not None and numero > 0:
                 pares[_so_hex(str(apoio))] = numero
     return pares
 
