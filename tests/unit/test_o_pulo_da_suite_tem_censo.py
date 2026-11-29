@@ -184,6 +184,28 @@ def test_o_censo_proibe_o_pulo_que_esconde_o_rc_do_filho(tmp_path: Path) -> None
     assert saida.returncode == 1 and "proibido" in saida.stdout, saida.stdout
 
 
+@pytest.mark.parametrize(
+    "razao",
+    ["'sem explicação'", "f'{1} caiu'", "f'a sonda de locale não subiu: {1}'"],
+    ids=["sem-qualquer-coisa", "so-interpolacao", "sonda-que-cai"],
+)
+def test_o_censo_de_verdade_nao_tem_linha_que_aceita_qualquer_pulo(
+    tmp_path: Path, razao: str
+) -> None:
+    teste = f"import pytest\n\n\ndef test_a():\n    pytest.skip({razao})\n"
+    raiz = _arvore(tmp_path, teste, CENSO.read_text(encoding="utf-8"))
+    saida = _rodar(raiz)
+    assert saida.returncode == 1 and "fora do censo" in saida.stdout, saida.stdout
+
+
+def test_a_sonda_de_locale_da_barra_passa_pelo_ajudante() -> None:
+    fonte = (RAIZ / "tests" / "unit" / "test_a_barra_diz_o_estado_da_janela.py").read_text(
+        encoding="utf-8"
+    )
+    assert "a_sonda_do_webkit_subiu(filho)" in fonte
+    assert "if filho.returncode != 0" not in fonte
+
+
 def test_linha_do_censo_sem_arquivo_ou_com_ambiente_desconhecido_reprova(tmp_path: Path) -> None:
     raiz = _arvore(
         tmp_path,

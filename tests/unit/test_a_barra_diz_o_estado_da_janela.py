@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tests.conftest import exigir_gi_real
+from tests.conftest import a_sonda_do_webkit_subiu, exigir_gi_real
 
 exigir_gi_real("a barra da janela da interface nova")
 
@@ -151,8 +151,7 @@ def test_o_nome_acessivel_nao_segue_o_locale() -> None:
         text=True,
         timeout=120,
     )
-    if filho.returncode != 0:
-        pytest.skip(f"a sonda de locale não subiu: {filho.stderr.strip()[-200:]}")
+    a_sonda_do_webkit_subiu(filho)
     lido = dict(
         linha.split("=", 1)
         for linha in filho.stdout.strip().splitlines()
