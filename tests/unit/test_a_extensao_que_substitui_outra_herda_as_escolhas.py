@@ -249,6 +249,28 @@ def test_a_atualizacao_sozinha_nao_leva_embora_a_extensao_de_ninguem(
         nova.motivo_da_espera)
 
 
+def test_a_atualizacao_sozinha_que_traz_outro_id_espera_o_atualizar_na_linha_da_antiga(
+        lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
+    """O endereço da antiga passa a trazer a nova (a troca de id): a sozinha não troca nada, e a
+    espera fica na linha da antiga, onde o «Atualizar» está; o gesto faz a troca."""
+    _dados_da_antiga(lg)
+    resultado = instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)),
+                                    lugares=lg, sozinha=True)
+    registro = instalador.ler_registro(lg.registro)
+    assert resultado.trocou is False
+    assert NOVA not in registro and not (lg.codigo / NOVA).exists()
+    assert not (lg.dados / NOVA).exists(), "nada se levou"
+    antiga = registro[ANTIGA]
+    assert antiga.ligada and (lg.dados / ANTIGA / "tetos.json").is_file()
+    assert antiga.versao_esperando == "2.0.0"
+    assert antiga.motivo_da_espera == f"A versão 2.0.0 toma o lugar de «Extensão {ANTIGA}».", (
+        antiga.motivo_da_espera)
+    instalador.instalar(str(_publicar_a_nova(tmp_path, leva_dados=DECLARADOS)), lugares=lg)
+    registro = instalador.ler_registro(lg.registro)
+    assert ANTIGA not in registro and NOVA in registro
+    assert (lg.dados / NOVA / "tetos.json").is_file()
+
+
 def _dados_da_antiga(lg: Lugares) -> None:
     """O que a antiga escreveu na pasta de dados: arquivo, pasta com executável, link e o que a
     nova não declara."""
