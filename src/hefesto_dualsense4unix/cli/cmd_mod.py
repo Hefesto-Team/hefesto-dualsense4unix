@@ -154,11 +154,14 @@ def _nomes_das_instaladas() -> dict[str, str]:
         return {}
 
 
-def frase_das_substituidas(ids: list[str], nomes: dict[str, str]) -> str:
-    """«Saiu a «X».» (ou «Saíram a «X» e a «Y».»); vazia quando nenhuma saiu."""
+def frase_das_substituidas(ids: list[str], nomes: dict[str, str], entrou: str = "") -> str:
+    """«Saiu a «X».» (ou «Saíram a «X» e a «Y».»); vazia quando nenhuma saiu. A que tem o nome
+    ``entrou``, o da que tomou o lugar, é citada pelo id."""
+    from hefesto_dualsense4unix.mods.instalador import nome_na_frase
+
     if not ids:
         return ""
-    citadas = [f"a «{nomes.get(mod_id, mod_id)}»" for mod_id in ids]
+    citadas = [f"a «{nome_na_frase(mod_id, nomes.get(mod_id, ''), entrou)}»" for mod_id in ids]
     lista = citadas[0] if len(citadas) == 1 else f"{', '.join(citadas[:-1])} e {citadas[-1]}"
     return f"{'Saiu' if len(ids) == 1 else 'Saíram'} {lista}."
 
@@ -171,7 +174,7 @@ def _dizer_o_resultado(resultado: Resultado, verbo: str, nomes: dict[str, str]) 
         soft_wrap=True,
     )
     if resultado.substituidas:
-        _dizer(frase_das_substituidas(resultado.substituidas, nomes))
+        _dizer(frase_das_substituidas(resultado.substituidas, nomes, entrada.nome))
     if resultado.permissoes_novas:
         console.print("A extensão pede:")
         _mostrar_permissoes(resultado.permissoes_novas)
