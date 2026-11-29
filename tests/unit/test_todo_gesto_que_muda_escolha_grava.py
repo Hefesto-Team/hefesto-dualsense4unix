@@ -236,6 +236,14 @@ ATOS: dict[Chave, str] = {
         "quem grava é o «Guardar»",
     ("08-conexoes.html", "acionador-botao"):
         "tela: escolhe no desenho o botão da tecla, no rascunho; quem grava é o «Guardar»",
+    ("08-conexoes.html", "testar-controle"):
+        "tela: abre a janela do teste no controle do cartão e zera a medida; nada se grava",
+    ("08-conexoes.html", "teste-quem"):
+        "tela: o controle medido na janela do teste; nada se grava",
+    ("08-conexoes.html", "teste-de-novo"):
+        "tela: zera a medida da janela do teste; nada se grava",
+    ("08-conexoes.html", "teste-motores"):
+        "ato: o motor esquerdo e depois o direito, e a vibração volta ao jogo; nada se grava",
     ("09-sistema.html", "atualizar"):
         "ato: o serviço relê a configuração (`daemon.reload`) e confere",
     ("10-perfis.html", "ativar"):
