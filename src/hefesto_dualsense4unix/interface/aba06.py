@@ -706,7 +706,6 @@ CSS = CSS_GLIFO + """
 .fila2 { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:12px 16px;background:var(--app-bg); border:1px solid var(--border-sutil);border-radius:9px;flex:none }
 .fila2 > .btn,.fila2 .amarelo-padrao { height:38px;width:100%;text-decoration:none;white-space:nowrap }
 .padrao2 { position:relative;display:block }
-.btn.apagado,.btn.apagado:hover { opacity:.4;cursor:not-allowed;background:none }
 .padrao2 .confirma { left:auto;right:0;width:420px }
 .tn-cx.ac2-cx { width:1060px }
 .ac2-grade { display:grid;grid-template-columns:1fr 1fr;gap:0 30px }
