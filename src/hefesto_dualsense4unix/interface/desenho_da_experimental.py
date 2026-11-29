@@ -101,8 +101,17 @@ PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo
             "sem_resposta": ("Não respondeu", "amarelo"),
             "parou": ("Caiu", "vermelho"), "recusada": ("Recusada", "vermelho"),
             "desligada": ("Desligada", "mudo")}
-DICA_DE_TENTAR = "Desligue e ligue para tentar de novo."
+DICA_DE_TENTAR = "Tenta de novo em 5 min; ou desligue e ligue."
+DICA_DE_RECOMECAR = "Desligue e ligue para tentar de novo."
 ROTULO_DA_BARRADA = "Barrada"
+
+
+def dica_de_tentar(processo: str, cor: str) -> str:
+    """O fim da dica da chave vermelha: a que caiu o supervisor reabre sozinho (``parou``), a
+    recusada só volta com o gesto."""
+    if cor != "vermelho":
+        return ""
+    return DICA_DE_TENTAR if processo == "parou" else DICA_DE_RECOMECAR
 
 
 def dica_da_barrada(total: int, ultima: str, em: float) -> str:
@@ -244,7 +253,7 @@ def _chave_html(ext: Extensao) -> str:
         classe, texto, dica = "nj-tog", "Desligada", "Liga ou desliga"
     elif palavra:
         classe, texto = f"nj-tog ligado {cor}", palavra
-        dica = " ".join(x for x in (ext.porque, DICA_DE_TENTAR if cor == "vermelho" else "")
+        dica = " ".join(x for x in (ext.porque, dica_de_tentar(ext.processo, cor))
                         if x) or "Liga ou desliga"
     elif ext.barrada:
         classe, texto, dica = "nj-tog ligado aviso", ROTULO_DA_BARRADA, ext.barrada
@@ -1530,7 +1539,7 @@ def _topo_do_agora(vivo: bool, processo: str, porque: str) -> str:
     palavra, cor = PROCESSO.get(processo, ("", ""))
     if vivo or not palavra:
         return f'<span class="ja-srv">{"Ligada" if vivo else "Parada"}</span>'
-    dica = " ".join(x for x in (porque, DICA_DE_TENTAR if cor == "vermelho" else "") if x)
+    dica = " ".join(x for x in (porque, dica_de_tentar(processo, cor)) if x)
     atributo = f' data-dica="{_a(dica)}"' if dica else ""
     return f'<span class="ja-srv est est-{cor}"{atributo}><i></i>{palavra}</span>'
 
@@ -1699,7 +1708,7 @@ def faixa_html(pedacos: Sequence[str], estado: Mapping[str, Any] | None, *, proc
         pilula = '<span class="est est-verde fx-pilula"><i></i>Ligada</span>'
     else:
         palavra, cor = PROCESSO.get(processo, ("Parada", "mudo"))
-        dica = " ".join(x for x in (porque, DICA_DE_TENTAR if cor == "vermelho" else "") if x)
+        dica = " ".join(x for x in (porque, dica_de_tentar(processo, cor)) if x)
         atributo = f' data-dica="{_a(dica)}"' if dica else ""
         pilula = f'<span class="est est-{cor} fx-pilula"{atributo}><i></i>{palavra}</span>'
     pares: list[tuple[str, str]] = []
