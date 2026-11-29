@@ -7,7 +7,8 @@
 #   o ID MAPEIA para `github.com/hefesto-team/hefesto-dualsense4unix`, que é o
 #   repositório que existe. O Flatpak NÃO migra id sozinho: quem tinha o antigo
 #   instalado tem outro aplicativo, e o `install.sh` avisa.
-# Runtime: org.gnome.Platform//47 (GTK3, PyGObject, python3 3.12, gi-repository)
+# Runtime: org.gnome.Platform//51 (GTK3, PyGObject, python3 3.14, gi-repository). A versão mora
+# na linha `runtime-version` abaixo, e o flatpak.yml e o release.yml a leem daqui.
 # Construção local: scripts/build_flatpak.sh
 # CI: .github/workflows/flatpak.yml
 #
@@ -18,10 +19,13 @@
 #     ausentes ao abrir hefesto-gui em instalação recém-feita).
 #   - v3.0.0 rebrand (2026-04-27): paths internos hefesto -> hefesto-dualsense4unix;
 #     command -> hefesto-dualsense4unix-gui; runtime e deps mantidos.
+#   - 2026-11-29: GNOME Platform//51. O 47 saiu de suporte em 15/10/2025 (eol no
+#     Flathub) e trazia o WebKitGTK da janela sem correção de segurança. As notas
+#     abaixo que citam o //47 são medidas datadas, do runtime de então.
 
 app-id: io.github.hefesto_team.hefesto_dualsense4unix
 runtime: org.gnome.Platform
-runtime-version: "47"
+runtime-version: "51"
 sdk: org.gnome.Sdk
 
 # Ponto de entrada principal — GUI GTK3
@@ -183,24 +187,14 @@ modules:
       # o pip detecta pygments no /usr/lib do SDK e pula a instalação em
       # /app/, deixando o runtime do usuário órfão. `--ignore-installed`
       # força o bundling em /app para sobreviver à troca SDK->Platform.
-      - pip3 install --prefix=/app --no-build-isolation
-          --ignore-installed
-          "pydualsense>=0.7.5"
-          "python-uinput"
-          "textual>=0.47"
-          "typer>=0.9"
-          "pydantic>=2.0"
-          "python-xlib>=0.33"
-          "evdev>=1.6"
-          "structlog>=23.0"
-          "rich>=13.0"
-          "pygments>=2.17"
-          "platformdirs>=4.0"
-          "filelock>=3.13"
-          "jeepney>=0.8"
-          "PyYAML>=6.0"
-          "numpy>=1.24"
-    sources: []
+      # As dependências NÃO se redigitam aqui: saem do `pyproject.toml` (a lista do produto mais os
+      # extras `emulation` e `cosmic`, os mesmos que o .deb e o AppImage pedem), que é o dono das
+      # versões. Cada construção resolve o que o `pyproject.toml` pede, sem piso copiado.
+      - python3 -c "import tomllib; p = tomllib.load(open('pyproject.toml', 'rb'))['project']; e = p['optional-dependencies']; print(*p['dependencies'], *e['emulation'], *e['cosmic'], sep='\n')" > requisitos.txt
+      - pip3 install --prefix=/app --no-build-isolation --ignore-installed -r requisitos.txt
+    sources:
+      - type: file
+        path: ../pyproject.toml
 
   # Módulo intermediário: libhidapi — biblioteca nativa que o wrapper Python
   # `hidapi-usb` carrega via `ctypes.CDLL("libhidapi-hidraw.so")`.
@@ -224,8 +218,8 @@ modules:
       - -DCMAKE_INSTALL_LIBDIR=lib
     sources:
       - type: archive
-        url: https://github.com/libusb/hidapi/archive/refs/tags/hidapi-0.14.0.tar.gz
-        sha256: a5714234abe6e1f53647dd8cba7d69f65f71c558b7896ed218864ffcf405bcbd
+        url: https://github.com/libusb/hidapi/archive/refs/tags/hidapi-0.15.0.tar.gz
+        sha256: 5d84dec684c27b97b921d2f3b73218cb773cf4ea915caee317ac8fc73cef8136
     cleanup:
       - /include
       - /lib/pkgconfig
