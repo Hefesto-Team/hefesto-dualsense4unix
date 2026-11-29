@@ -108,12 +108,6 @@ def _sessao_e_wayland() -> bool:
 
 
 def _osk_do_ambiente() -> str | None:
-    """O teclado que o PRÓPRIO ambiente dono da sessão oferece, ou None se ele não tem um.
-
-    A tabela é uma só: GNOME (Wayland ou X11) liga o teclado do shell pela chave de
-    acessibilidade; KDE em Wayland liga o do KWin pelo D-Bus dele. Nos demais
-    (COSMIC, Sway, X11 puro) quem abre é um programa, na ordem de `_osk_candidatos`.
-    """
     partes = [p for p in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if p]
     if any("gnome" in p for p in partes):
         return _OSK_GNOME
@@ -135,12 +129,10 @@ def _osk_candidatos() -> tuple[str, ...]:
 
 
 def _osk_presente(candidato: str) -> bool:
-    """O candidato tem o que precisa aqui: o programa, ou a ferramenta que fala com o ambiente."""
     return bool(shutil.which(_OSK_FERRAMENTA_DO_AMBIENTE.get(candidato, candidato)))
 
 
 def _comando_do_ambiente(argv: list[str]) -> subprocess.CompletedProcess[str]:
-    """Roda um pedido ao ambiente e devolve o resultado; a suíte nunca chega ao ambiente."""
     if os.environ.get("PYTEST_CURRENT_TEST") or "pytest" in sys.modules:
         raise OSError("a suíte está no ar e este é o ambiente gráfico de verdade")
     from hefesto_dualsense4unix.integrations.ambiente_do_jogo import ambiente_limpo
@@ -157,7 +149,6 @@ def _comando_do_ambiente(argv: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def _pedir_ao_ambiente(argv: list[str]) -> str | None:
-    """A saída do comando se ele terminou com 0; None se falhou ou o ambiente não respondeu."""
     try:
         feito = _comando_do_ambiente(argv)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -387,7 +378,6 @@ class _OSKController:
             return self._esta_aberto()
 
     def _esta_aberto(self) -> bool:
-        """Aberto agora? O do ambiente pergunta ao ambiente; o programa, ao processo."""
         do_ambiente = _osk_do_ambiente()
         if do_ambiente is not None:
             return _OSK_DO_AMBIENTE[do_ambiente][0]()
@@ -421,7 +411,6 @@ class _OSKController:
             self._abrir()
 
     def _abrir_do_ambiente(self, ambiente: str) -> None:
-        """Pede ao GNOME ou ao KDE o teclado deles; ausente ou recusado, a frase de ausência."""
         if not _osk_presente(ambiente):
             self._avisar_ausencia()
             return
