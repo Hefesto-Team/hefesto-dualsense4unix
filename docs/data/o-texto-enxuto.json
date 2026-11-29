@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 52476 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53392,
+      "piso": 53403,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -43,7 +43,7 @@
         "core/acoes_de_botao.py": 181,
         "core/acoes_do_gesto.py": 65,
         "core/ativacao_de_botao.py": 55,
-        "core/backend_pydualsense.py": 1100,
+        "core/backend_pydualsense.py": 1102,
         "core/controller.py": 47,
         "core/ds_output_report.py": 70,
         "core/escritor_cru.py": 256,
@@ -78,13 +78,13 @@
         "daemon/subsystems/base.py": 78,
         "daemon/subsystems/bt_mic.py": 243,
         "daemon/subsystems/coop.py": 848,
-        "daemon/subsystems/external_identity.py": 457,
+        "daemon/subsystems/external_identity.py": 458,
         "daemon/subsystems/external_mask.py": 57,
         "daemon/subsystems/game_signal.py": 125,
         "daemon/subsystems/gamepad.py": 792,
         "daemon/subsystems/governador_do_radio.py": 264,
         "daemon/subsystems/hotkey.py": 626,
-        "daemon/subsystems/identity.py": 617,
+        "daemon/subsystems/identity.py": 620,
         "daemon/subsystems/keyboard.py": 110,
         "daemon/subsystems/luz_animada.py": 90,
         "daemon/subsystems/luz_do_mic.py": 293,
@@ -125,7 +125,7 @@
         "integrations/endpoint_de_haptica.py": 333,
         "integrations/entrada_a_entrada.py": 394,
         "integrations/entradas_do_gabinete.py": 92,
-        "integrations/exame_da_mesa.py": 172,
+        "integrations/exame_da_mesa.py": 173,
         "integrations/faixa_do_wifi.py": 43,
         "integrations/faixas_do_ar.py": 49,
         "integrations/ficha_declarada.py": 65,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto faixa-2911, medido na integração",
+      "razao": "o contrato das funções novas do conjunto quadro-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -697,6 +697,12 @@
           "de": 53313,
           "para": 53392,
           "razao": "o contrato das funções novas do conjunto faixa-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53392,
+          "para": 53403,
+          "razao": "o contrato das funções novas do conjunto quadro-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
