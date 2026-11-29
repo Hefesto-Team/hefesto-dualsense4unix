@@ -1,12 +1,16 @@
-"""Testes do `WlrctlBackend` (BUG-COSMIC-WLR-BACKEND-REGRESSION-01)."""
+"""Testes do `WlrctlBackend` (BUG-COSMIC-WLR-BACKEND-REGRESSION-01 e a janela Wayland nativa).
+
+D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR: o `wlrctl` 0.2.2 responde em texto
+(`app_id: título`, filtro `state:active`), e o backend recua com teto quando ele cala.
+"""
 from __future__ import annotations
 
-import json
 import subprocess
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from hefesto_dualsense4unix.integrations.window_backends import wlr_toplevel
 from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
 from hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel import (
     WlrctlBackend,
@@ -56,23 +60,38 @@ def _make_backend_available() -> WlrctlBackend:
         return WlrctlBackend()
 
 
+_RODAR = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run"
+_RELOGIO = "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel._agora"
+
+
+def _resultado(stdout: str, rc: int = 0, stderr: str = "") -> MagicMock:
+    falso = MagicMock(spec=subprocess.CompletedProcess)
+    falso.returncode = rc
+    falso.stdout = stdout
+    falso.stderr = stderr
+    return falso
+
+
 class TestWlrctlBackendParsing:
-    """Parsing do JSON de `wlrctl toplevel list --json --state activated`."""
+    """A saída em texto de `wlrctl toplevel list state:active`: uma linha `app_id: título`.
+
+    O wlrctl 0.2.2 (o do apt) não tem `--json` nem `--state`: o filtro é o `state:active` do
+    matchspec e cada janela sai como `app_id: título`.
+    """
+
+    def test_o_pedido_e_o_matchspec_de_estado_ativo_sem_json(self) -> None:
+        """MORDIDA: devolva o `--json --state activated` ao pedido e o wlrctl 0.2.2 o recusa."""
+        backend = _make_backend_available()
+
+        with patch(_RODAR, return_value=_resultado("firefox: Mozilla Firefox\n")) as rodar:
+            backend.get_active_window_info()
+
+        assert rodar.call_args.args[0] == ["wlrctl", "toplevel", "list", "state:active"]
 
     def test_caminho_feliz_retorna_window_info(self) -> None:
         backend = _make_backend_available()
 
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = json.dumps(
-            [{"app_id": "firefox", "title": "Mozilla Firefox"}]
-        )
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
+        with patch(_RODAR, return_value=_resultado("firefox: Mozilla Firefox\n")):
             info = backend.get_active_window_info()
 
         assert isinstance(info, WindowInfo)
@@ -82,74 +101,116 @@ class TestWlrctlBackendParsing:
         assert info.pid == 0
         assert info.exe_basename == ""
 
-    def test_camel_case_app_id(self) -> None:
-        """Algumas versões do wlrctl emitem `appId` em vez de `app_id`."""
+    def test_o_titulo_pode_ter_dois_pontos_dentro(self) -> None:
         backend = _make_backend_available()
 
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = json.dumps([{"appId": "steam", "title": "Steam"}])
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
+        with patch(_RODAR, return_value=_resultado("org.kde.dolphin: Início: /home/x\n")):
             info = backend.get_active_window_info()
 
         assert info is not None
-        assert info.app_id == "steam"
-        assert info.wm_class == "steam"
+        assert info.app_id == "org.kde.dolphin"
+        assert info.title == "Início: /home/x"
 
-    def test_lista_vazia_retorna_none(self) -> None:
+    def test_so_a_primeira_linha_vale(self) -> None:
         backend = _make_backend_available()
 
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = json.dumps([])
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
+        with patch(_RODAR, return_value=_resultado("steam: Steam\nkitty: kitty\n")):
             info = backend.get_active_window_info()
-        assert info is None
 
-    def test_stdout_vazio_retorna_none(self) -> None:
+        assert info is not None and info.app_id == "steam"
+
+    def test_o_json_de_antes_nao_e_a_saida_da_ferramenta(self) -> None:
+        """A saída que o wlrctl 0.2.2 não produz (JSON) não vira janela inventada."""
         backend = _make_backend_available()
 
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = "   \n  "
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
+        with patch(_RODAR, return_value=_resultado('[{"app_id": "firefox", "title": "X"}]')):
             info = backend.get_active_window_info()
-        assert info is None
 
-    def test_sem_app_id_e_sem_title(self) -> None:
-        """Toplevel sem app_id nem title → wm_class=unknown."""
+        assert info is None or info.app_id != "firefox"
+
+    def test_stdout_vazio_retorna_none_sem_recuar(self) -> None:
+        """Nenhuma janela ativa não é falha: o próximo tique pergunta de novo."""
         backend = _make_backend_available()
 
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = json.dumps([{}])
-        fake_result.stderr = ""
+        with patch(_RODAR, return_value=_resultado("   \n  ")) as rodar:
+            assert backend.get_active_window_info() is None
+            assert backend.get_active_window_info() is None
 
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
+        assert rodar.call_count == 2
+
+    def test_sem_app_id_o_wm_class_e_unknown(self) -> None:
+        backend = _make_backend_available()
+
+        with patch(_RODAR, return_value=_resultado(": Sem nome\n")):
             info = backend.get_active_window_info()
 
         assert info is not None
         assert info.wm_class == "unknown"
         assert info.app_id == ""
-        assert info.title == ""
+        assert info.title == "Sem nome"
+
+
+class TestWlrctlRecuaQuandoFalha:
+    """O rc diferente de zero repetido recua, com teto, em vez de um processo por tique."""
+
+    def test_em_falha_as_execucoes_caem_de_uma_a_cada_meio_segundo_para_o_teto(self) -> None:
+        """MORDIDA: tire o `_recuar()` do rc diferente de zero e o processo nasce em todo tique."""
+        backend = _make_backend_available()
+        agora = [1000.0]
+
+        with patch(_RELOGIO, side_effect=lambda: agora[0]), patch(
+            _RODAR, return_value=_resultado("", 2, "wlrctl: cannot connect to compositor")
+        ) as rodar:
+            for _ in range(120):
+                backend.get_active_window_info()
+                agora[0] += 0.5
+
+        assert 0 < rodar.call_count <= 8, rodar.call_count
+
+    def test_o_recuo_tem_teto(self) -> None:
+        backend = _make_backend_available()
+        agora = [0.0]
+
+        with patch(_RELOGIO, side_effect=lambda: agora[0]), patch(
+            _RODAR, return_value=_resultado("", 2)
+        ):
+            for _ in range(40):
+                backend.get_active_window_info()
+                agora[0] = backend._so_depois_de
+
+        assert backend._so_depois_de - agora[0] == 0
+        assert wlr_toplevel.RECUO_TETO_S == 30.0
+        agora[0] -= 1
+        assert backend._so_depois_de - agora[0] <= wlr_toplevel.RECUO_TETO_S
+
+    def test_a_leitura_que_responde_zera_o_recuo(self) -> None:
+        backend = _make_backend_available()
+        agora = [0.0]
+
+        with patch(_RELOGIO, side_effect=lambda: agora[0]):
+            with patch(_RODAR, return_value=_resultado("", 2)):
+                backend.get_active_window_info()
+            assert backend._falhas_seguidas == 1
+            agora[0] = backend._so_depois_de + 0.1
+            with patch(_RODAR, return_value=_resultado("kitty: kitty\n")):
+                info = backend.get_active_window_info()
+
+        assert info is not None
+        assert backend._falhas_seguidas == 0
+        assert backend._so_depois_de == 0.0
+
+    def test_tempo_esgotado_tambem_recua(self) -> None:
+        backend = _make_backend_available()
+        agora = [0.0]
+
+        with patch(_RELOGIO, side_effect=lambda: agora[0]), patch(
+            _RODAR, side_effect=subprocess.TimeoutExpired(cmd="wlrctl", timeout=1.0)
+        ) as rodar:
+            backend.get_active_window_info()
+            agora[0] += 0.5
+            backend.get_active_window_info()
+
+        assert rodar.call_count == 1
 
 
 class TestWlrctlBackendErrosSubprocess:
@@ -198,37 +259,6 @@ class TestWlrctlBackendErrosSubprocess:
         with patch(
             "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
             side_effect=OSError("dummy"),
-        ):
-            info = backend.get_active_window_info()
-        assert info is None
-
-    def test_json_invalido_retorna_none(self) -> None:
-        backend = _make_backend_available()
-
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = "<not json>"
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
-        ):
-            info = backend.get_active_window_info()
-        assert info is None
-
-    def test_json_nao_e_lista(self) -> None:
-        """wlrctl pode retornar dict em variantes antigas — também retorna None."""
-        backend = _make_backend_available()
-
-        fake_result = MagicMock(spec=subprocess.CompletedProcess)
-        fake_result.returncode = 0
-        fake_result.stdout = json.dumps({"app_id": "firefox"})
-        fake_result.stderr = ""
-
-        with patch(
-            "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-            return_value=fake_result,
         ):
             info = backend.get_active_window_info()
         assert info is None
@@ -303,28 +333,18 @@ class TestWlrctlProtocoloNaoSuportado:
 
 
 @pytest.mark.parametrize(
-    "input_data,expected_wm_class",
+    "saida,expected_wm_class",
     [
-        ([{"app_id": "code"}], "code"),
-        ([{"appId": "Spotify"}], "Spotify"),
-        ([{"app_id": "", "title": "X"}], "unknown"),
-        ([{"app_id": "kitty", "title": "kitty"}], "kitty"),
+        ("code: main.py\n", "code"),
+        ("Spotify: Spotify Premium\n", "Spotify"),
+        (": X\n", "unknown"),
+        ("kitty: kitty\n", "kitty"),
     ],
 )
-def test_parametrizado_app_id_variantes(
-    input_data: list[dict[str, str]], expected_wm_class: str
-) -> None:
+def test_parametrizado_app_id_variantes(saida: str, expected_wm_class: str) -> None:
     backend = _make_backend_available()
 
-    fake_result = MagicMock(spec=subprocess.CompletedProcess)
-    fake_result.returncode = 0
-    fake_result.stdout = json.dumps(input_data)
-    fake_result.stderr = ""
-
-    with patch(
-        "hefesto_dualsense4unix.integrations.window_backends.wlr_toplevel.subprocess.run",
-        return_value=fake_result,
-    ):
+    with patch(_RODAR, return_value=_resultado(saida)):
         info = backend.get_active_window_info()
 
     assert info is not None

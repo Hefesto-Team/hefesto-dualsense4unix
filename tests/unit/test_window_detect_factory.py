@@ -1,5 +1,12 @@
-"""Testes da factory `detect_window_backend` em `window_detect`."""
+"""Testes da factory `detect_window_backend` em `window_detect`.
+
+D-2811-A-JANELA-WAYLAND-NATIVA-SE-LE-EM-TODO-COMPOSITOR: o KDE tem leitor de janela nativa (o KWin
+pelo D-Bus, sem ativá-lo) e o GNOME diz que o perfil por janela só vale para janela XWayland.
+"""
 from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -199,3 +206,289 @@ class TestWindowInfoAsDict:
         d = info.as_dict()
         assert d["wm_class"] == "unknown"
         assert d["pid"] == 0
+
+
+def _sessao_wayland(monkeypatch: pytest.MonkeyPatch, desktop: str) -> None:
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-0")
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", desktop)
+
+
+class _PonteDeMentira:
+    """O KWin de mentira: devolve a janela dita, ou levanta ``OSError`` como o barramento mudo."""
+
+    def __init__(self, resposta: tuple[str, str, int] | None) -> None:
+        self.resposta = resposta
+        self.chamadas = 0
+
+    def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]:
+        self.chamadas += 1
+        if self.resposta is None:
+            raise OSError("o KWin não respondeu qual janela está ativa")
+        return self.resposta
+
+    def fechar(self) -> None:
+        return None
+
+
+class TestKdeEmWaylandSemDisplay:
+    """KDE (KWin) em Wayland: o backend do KWin entra na cascata."""
+
+    def test_a_cascata_traz_o_kwin_e_ele_esta_disponivel_no_kde(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """MORDIDA: tire o `KWinBackend` da cascata e a sessão KDE fica sem leitor."""
+        _sessao_wayland(monkeypatch, "KDE")
+        backend = detect_window_backend()
+        assert type(backend._kwin).__name__ == "KWinBackend"  # type: ignore[attr-defined]
+        assert backend._kwin.available is True  # type: ignore[attr-defined]
+        for outro in (backend._cosmic, backend._wlrctl):  # type: ignore[attr-defined]
+            monkeypatch.setattr(type(outro), "available", property(lambda _s: False))
+        assert backend.backend_name == "kwin"  # type: ignore[attr-defined]
+
+    def test_fora_do_kde_o_kwin_nao_conta_como_leitor(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _sessao_wayland(monkeypatch, "GNOME")
+        backend = detect_window_backend()
+        assert backend._kwin.available is False  # type: ignore[attr-defined]
+
+    def test_a_cascata_le_a_janela_do_kwin_quando_cosmic_e_wlrctl_calam(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from unittest.mock import MagicMock
+
+        _sessao_wayland(monkeypatch, "KDE")
+        backend = detect_window_backend()
+        backend._cosmic.get_active_window_info = MagicMock(return_value=None)  # type: ignore[attr-defined]
+        backend._wlrctl.get_active_window_info = MagicMock(return_value=None)  # type: ignore[attr-defined]
+        backend._kwin._ponte = _PonteDeMentira(("org.kde.dolphin", "Início", 4242))  # type: ignore[attr-defined]
+
+        info = backend.get_active_window_info()
+
+        assert info is not None
+        assert info.wm_class == "org.kde.dolphin"
+        assert info.title == "Início"
+        assert info.pid == 4242
+        assert backend.backend_name == "kwin"  # type: ignore[attr-defined]
+
+    def test_o_kwin_mudo_recua_com_teto_em_vez_de_perguntar_a_cada_tique(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """MORDIDA: tire o `_recuar()` do `OSError` e o KWin é perguntado em todo tique."""
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        _sessao_wayland(monkeypatch, "KDE")
+        ponte = _PonteDeMentira(None)
+        agora = [100.0]
+        backend = kwin_toplevel.KWinBackend(ponte=ponte, relogio=lambda: agora[0])
+
+        for _ in range(120):
+            assert backend.get_active_window_info() is None
+            agora[0] += 0.5
+
+        assert 0 < ponte.chamadas <= 8, ponte.chamadas
+
+    def test_o_kwin_que_volta_a_responder_zera_o_recuo(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        _sessao_wayland(monkeypatch, "KDE")
+        ponte = _PonteDeMentira(None)
+        agora = [0.0]
+        backend = kwin_toplevel.KWinBackend(ponte=ponte, relogio=lambda: agora[0])
+        backend.get_active_window_info()
+        agora[0] = 10.0
+        ponte.resposta = ("kitty", "kitty", 7)
+
+        info = backend.get_active_window_info()
+
+        assert info is not None and info.wm_class == "kitty"
+        assert backend._falhas_seguidas == 0
+
+    def test_o_script_e_o_mesmo_no_plasma_5_e_6_e_chama_de_volta_o_nome_unico(self) -> None:
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        script = kwin_toplevel.script_da_janela_ativa(":1.77")
+
+        assert "workspace.activeWindow" in script and "workspace.activeClient" in script
+        assert 'callDBus(":1.77", "/hefesto", "org.hefesto.Janela", "Resultado"' in script
+        assert "resourceClass" in script and "caption" in script and "pid" in script
+
+    def test_a_resposta_do_kwin_vira_classe_titulo_e_pid(self) -> None:
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        assert kwin_toplevel._janela_do_corpo(("firefox", "Mozilla Firefox", 99.0)) == (
+            "firefox", "Mozilla Firefox", 99)
+        with pytest.raises(OSError):
+            kwin_toplevel._janela_do_corpo(("só uma",))
+
+    def test_sem_jeepney_o_kwin_se_desliga_calado(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        class _SemJeepney:
+            def janela_ativa(self, prazo_s: float) -> tuple[str, str, int]:
+                raise ImportError("jeepney")
+
+            def fechar(self) -> None:
+                return None
+
+        _sessao_wayland(monkeypatch, "KDE")
+        backend = kwin_toplevel.KWinBackend(ponte=_SemJeepney())
+
+        assert backend.get_active_window_info() is None
+        assert backend.available is False
+
+
+class TestAPonteDoKWinNuncaAtivaOKWin:
+    """Perguntar a janela ativa ao KWin só chega a quem já está de pé."""
+
+    def _conexao(self, monkeypatch: pytest.MonkeyPatch, pasta: Path) -> tuple[Any, Any]:
+        from jeepney import DBusAddress, new_method_call, new_method_return
+
+        from hefesto_dualsense4unix.integrations.window_backends import kwin_toplevel
+
+        enviadas: list[Any] = []
+
+        class _Conexao:
+            unique_name = ":1.99"
+
+            def send_and_get_reply(self, mensagem: Any, timeout: float) -> Any:
+                enviadas.append(mensagem)
+                return new_method_return(mensagem, "i", (3,))
+
+            def receive(self, timeout: float) -> Any:
+                chamada = DBusAddress("/hefesto", bus_name=":1.99", interface="org.hefesto.Janela")
+                return new_method_call(chamada, "Resultado", "ssi", ("firefox", "Aba", 42))
+
+            def close(self) -> None:
+                return None
+
+        monkeypatch.setattr(
+            "jeepney.io.blocking.open_dbus_connection", lambda bus: _Conexao())
+        return kwin_toplevel.PonteJeepney(onde_escrever=pasta), enviadas
+
+    def test_toda_mensagem_ao_kwin_leva_a_bandeira_de_nao_ativar(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        """MORDIDA: tire o ``sem_ativar`` de uma das chamadas da ponte."""
+        from jeepney import MessageFlag
+
+        ponte, enviadas = self._conexao(monkeypatch, tmp_path)
+
+        assert ponte.janela_ativa(1.0) == ("firefox", "Aba", 42)
+
+        assert len(enviadas) >= 4
+        for mensagem in enviadas:
+            assert mensagem.header.flags & MessageFlag.no_auto_start, mensagem.header.fields
+
+    def test_o_kwin_fora_do_ar_vira_oserror_e_nao_um_numero_torto(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    ) -> None:
+        from jeepney import new_error
+
+        ponte, _enviadas = self._conexao(monkeypatch, tmp_path)
+        conexao = ponte._abrir()
+
+        def _erro(mensagem: Any, timeout: float) -> Any:
+            return new_error(mensagem, "org.freedesktop.DBus.Error.ServiceUnknown", "s", ("sem",))
+
+        monkeypatch.setattr(conexao, "send_and_get_reply", _erro)
+        with pytest.raises(OSError):
+            ponte.janela_ativa(1.0)
+
+
+class TestGnomeEmWaylandSemDisplay:
+    """GNOME (Mutter) em Wayland: sem extensão do Shell não há canal, e o produto diz isso."""
+
+    def test_gnome_nao_tem_leitor_e_a_cascata_responde_sem_leitura(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        _sessao_wayland(monkeypatch, "GNOME")
+        backend = detect_window_backend()
+        backend._cosmic.get_active_window_info = lambda: None  # type: ignore[attr-defined]
+        backend._wlrctl.get_active_window_info = lambda: None  # type: ignore[attr-defined]
+
+        assert backend.get_active_window_info() is None
+        assert backend.last_failure_reason == window_detect.MOTIVO_CASCATA_SEM_LEITURA  # type: ignore[attr-defined]
+
+    def test_a_frase_do_limite_diz_que_so_a_janela_xwayland_vale(self) -> None:
+        """MORDIDA: faça `sem_leitor_de_janela_nativa` devolver `""` no GNOME."""
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        frase = window_detect.sem_leitor_de_janela_nativa(
+            {"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": "GNOME"})
+
+        assert "GNOME" in frase
+        assert "só vale para janela XWayland" in frase
+
+    @pytest.mark.parametrize("desktop", ["KDE", "COSMIC", "X-Cinnamon:COSMIC"])
+    def test_cosmic_e_kde_tem_leitor_e_nao_dizem_limite(self, desktop: str) -> None:
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        assert window_detect.sem_leitor_de_janela_nativa(
+            {"WAYLAND_DISPLAY": "wayland-0", "XDG_CURRENT_DESKTOP": desktop}) == ""
+
+    def test_x11_puro_nao_entra(self) -> None:
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        assert window_detect.sem_leitor_de_janela_nativa(
+            {"DISPLAY": ":0", "XDG_CURRENT_DESKTOP": "GNOME"}) == ""
+
+    def test_wlroots_com_wlrctl_le_e_sem_ele_diz_que_falta(self) -> None:
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        env = {"WAYLAND_DISPLAY": "wayland-1", "XDG_CURRENT_DESKTOP": "sway"}
+        assert window_detect.sem_leitor_de_janela_nativa(env, tem_wlrctl=True) == ""
+        sem = window_detect.sem_leitor_de_janela_nativa(env, tem_wlrctl=False)
+        assert "falta o wlrctl" in sem and "XWayland" in sem
+
+    def test_o_wlroots_sem_desktop_se_acha_pelo_soquete_do_compositor(self) -> None:
+        from hefesto_dualsense4unix.integrations import window_detect
+
+        sem = window_detect.sem_leitor_de_janela_nativa(
+            {"WAYLAND_DISPLAY": "wayland-1", "SWAYSOCK": "/run/user/1000/sway.sock"},
+            tem_wlrctl=False)
+        assert "falta o wlrctl" in sem
+
+
+class TestODoctorDizOLimiteDaJanelaNativa:
+    """O `hefesto doctor` diz, sem leitor, que o perfil por janela só vale para a XWayland."""
+
+    def _blocos(self, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, list[tuple[str, str]]]]:
+        from hefesto_dualsense4unix.cli import cmd_doctor
+
+        vistos: list[tuple[str, list[tuple[str, str]]]] = []
+        monkeypatch.setattr(
+            cmd_doctor, "_bloco",
+            lambda titulo, linhas, **_k: vistos.append((titulo, list(linhas))))
+        assert cmd_doctor._print_bloco_janela_nativa() == 0
+        return vistos
+
+    def test_no_gnome_a_linha_aparece(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """MORDIDA: tire o `_print_bloco_janela_nativa` e o doctor cala o limite."""
+        _sessao_wayland(monkeypatch, "GNOME")
+
+        vistos = self._blocos(monkeypatch)
+
+        assert len(vistos) == 1
+        tag, mensagem = vistos[0][1][0]
+        assert tag == "[INFO]"
+        assert "GNOME" in mensagem and "só vale para janela XWayland" in mensagem
+
+    def test_no_kde_nao_ha_limite_a_dizer(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        _sessao_wayland(monkeypatch, "KDE")
+
+        assert self._blocos(monkeypatch) == []
+
+    def test_o_bloco_esta_no_roteiro_do_doctor(self) -> None:
+        from pathlib import Path
+
+        fonte = (Path(__file__).resolve().parents[2]
+                 / "src/hefesto_dualsense4unix/cli/cmd_doctor.py").read_text(encoding="utf-8")
+        assert "_print_bloco_janela_nativa()" in fonte.split("def _rodar_o_doctor(")[1]
