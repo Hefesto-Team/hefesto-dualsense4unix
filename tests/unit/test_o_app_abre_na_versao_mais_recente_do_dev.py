@@ -384,7 +384,7 @@ def test_o_avanco_so_acontece_no_fim_do_processo(
 ) -> None:
     from hefesto_dualsense4unix.app.actions import atualizador
 
-    atualizador.mudar_a_escolha(sozinho=True)
+    atualizador.mudar_a_escolha(sozinho=True, canal=atualizador.CANAL_DEV)
     fins = _capturar_o_fim(monkeypatch)
     pedidos: list[Any] = []
     monkeypatch.setattr(troca, "disparar", pedidos.append)
@@ -410,6 +410,7 @@ def test_com_a_atualizacao_automatica_desligada_o_fecho_so_baixa_e_a_peca_mostra
     from hefesto_dualsense4unix.app.actions import atualizador, pecas_do_atualizador
 
     assert atualizador.ler_a_escolha().sozinho is False
+    atualizador.mudar_a_escolha(canal=atualizador.CANAL_DEV)
     fins = _capturar_o_fim(monkeypatch)
     pedidos: list[Any] = []
     monkeypatch.setattr(troca, "disparar", pedidos.append)
@@ -485,7 +486,7 @@ def test_o_fio_que_erra_nao_derruba_a_janela(
     (tmp_path / ".git").mkdir()
     fins = _capturar_o_fim(monkeypatch)
 
-    def _explodir(_raiz: Path) -> None:
+    def _explodir(_raiz: Path, **_k: Any) -> None:
         raise RuntimeError("quebrou")
 
     monkeypatch.setattr(va, "baixar", _explodir)
@@ -595,7 +596,7 @@ def test_o_fio_de_baixa_nao_e_o_fio_da_janela(
     (tmp_path / ".git").mkdir()
     _capturar_o_fim(monkeypatch)
     viu: list[threading.Thread] = []
-    monkeypatch.setattr(va, "baixar", lambda _r: viu.append(threading.current_thread()))
+    monkeypatch.setattr(va, "baixar", lambda _r, **_k: viu.append(threading.current_thread()))
     fio = va.baixar_ao_abrir(tmp_path)
     assert fio is not None
     fio.join(5)

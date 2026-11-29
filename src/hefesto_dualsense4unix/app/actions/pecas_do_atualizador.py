@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions.atualizador import (
+    CANAL_PUBLICADO,
     EsperaError,
     Etapa,
     EtapaFalhouError,
@@ -1226,8 +1227,7 @@ def _voltar_o_python(anterior: dict[str, Any]) -> None:
 
 
 def _versao_do_pyproject(texto: str) -> str:
-    achado = re.search(r'^version\s*=\s*"([^"]+)"', texto, re.MULTILINE)
-    return achado.group(1) if achado else ""
+    return str(_vao().versao_do_pyproject(texto))
 
 
 def _vao() -> Any:
@@ -1291,10 +1291,7 @@ def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
     if veredito == vao.ATUAL:
         return Versoes(instalada, instalada)
     if veredito == vao.AVANCA:
-        nova = _versao_do_pyproject(vao._git(raiz, "show", f"{commit}:pyproject.toml") or "")
-        if not nova or nova == instalada:
-            nova = f"{instalada}+{commit[:7]}"
-        return Versoes(instalada, nova, nova=True)
+        return Versoes(instalada, vao.a_versao_de(raiz, commit, instalada), nova=True)
     frase = vao.frase_da_baixa(baixa)
     if frase:
         return Versoes(instalada, None, revisar=frase)
@@ -1321,7 +1318,7 @@ def _baixar_o_hefesto(passo: Passo, _dados_: dict[str, Any]) -> dict[str, Any]:
     vao = _vao()
     raiz = RAIZ_DO_REPOSITORIO
     _o_hefesto_pode(vao.por_que_nao(raiz))
-    alvo = vao.baixar(raiz)
+    alvo = vao.baixar(raiz, canal=vao.o_canal())
     if not alvo:
         raise EtapaFalhouError("o remoto não trouxe versão nova")
     passo.fracao(1.0)
@@ -1352,6 +1349,42 @@ def _aplicar_o_hefesto(passo: Passo, dados: dict[str, Any]) -> dict[str, Any]:
         return {"reiniciou": True}
     passo.fracao(1.0)
     return {}
+
+
+def _anterior_do_hefesto() -> dict[str, Any] | None:
+    """A anterior do clone, só no canal das versões publicadas: no canal do ``dev`` o próximo avanço
+    a desfaria. ``None``: sem clone, no outro canal ou sem avanço que volte."""
+    vao = _vao()
+    if repo_files.forma_da_instalacao(RAIZ_DO_REPOSITORIO) != repo_files.FORMA_CLONE \
+            or vao.o_canal() != CANAL_PUBLICADO:
+        return None
+    registro = vao.a_anterior_que_volta(RAIZ_DO_REPOSITORIO)
+    if registro is None:
+        return None
+    return {"nome": "Hefesto", "anterior": str(registro.get("de") or ""),
+            "agora": str(registro.get("para") or ""), "desde": registro.get("em", 0)}
+
+
+def _voltar_o_hefesto(_anterior: dict[str, Any]) -> None:
+    """Devolve o clone ao commit de antes do último avanço, pela guarda do avanço (jogo, voo,
+    árvore limpa) e com a cópia da configuração; o que a faixa pede (install ou o serviço) roda
+    como na subida."""
+    from hefesto_dualsense4unix.app.actions.atualizador import _reiniciar_o_servico
+
+    vao = _vao()
+    pedidos: list[str] = []
+    try:
+        vao.voltar_a(RAIZ_DO_REPOSITORIO, disparar=lambda _itens: pedidos.append("daemon"),
+                     instalar=lambda _raiz_: pedidos.append("install"))
+    except ValueError as erro:
+        raise EtapaFalhouError(str(erro)) from erro
+    if "install" in pedidos:
+        vao._instalar(RAIZ_DO_REPOSITORIO, vao._rodar_o_install)
+        motivo = vao._motivo_da_nota(vao._linhas_da_nota() or [])
+        if motivo:
+            raise EtapaFalhouError(f"voltou, e o install não terminou ({motivo})")
+    elif "daemon" in pedidos and not _reiniciar_o_servico():
+        _anotar("hefesto: voltou, e o serviço não reiniciou")
 
 
 def _hefesto_sem_reinstalar(_versoes: Versoes) -> str:
@@ -1817,7 +1850,7 @@ def registro() -> list[Peca]:
              anterior=_anterior_do_proton, steam_fechada=True),
         Peca("hefesto", "Hefesto", "Interface, serviço e correções", "O serviço e a janela",
              versoes_do_hefesto, _baixar_o_hefesto, _instalar_o_hefesto, _aplicar_o_hefesto,
-             grupo="hefesto", steam_fechada=True,
+             _voltar_o_hefesto, grupo="hefesto", steam_fechada=True, anterior=_anterior_do_hefesto,
              reinstalacao=Reinstalacao(None, _reinstalar_o_hefesto, None,
                                        _hefesto_sem_reinstalar)),
     ]
