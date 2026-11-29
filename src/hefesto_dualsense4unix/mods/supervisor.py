@@ -118,6 +118,7 @@ TAMANHO_DO_TMP_BYTES = 128 << 20
 CONTROLADORES_DO_TETO = frozenset({"cpu", "memory", "pids"})
 
 PISO_DA_ATUALIZACAO_S = 60.0
+PISO_DA_GRAVACAO_DAS_RECUSAS_S = 0.5
 
 ESPERA_DEPOIS_DA_FALHA_S = 600.0
 
@@ -1617,6 +1618,7 @@ class Supervisor:
                 lambda: chave_dos_apelidos(self.lugares.registro.with_name(CHAVE_DOS_APELIDOS)),
                 lambda: _uniqs_de_agora(controles, uniq_do_posto)),
         )
+        self.porta.ao_recusar = self._avisar_a_recusa
         self.bwrap = bwrap or (shutil.which("bwrap") if procurar_bwrap else None)
         self.proxy_dbus = proxy_dbus or (
             shutil.which("xdg-dbus-proxy") if procurar_proxy_dbus else None)
@@ -1631,6 +1633,8 @@ class Supervisor:
         self._marca_do_registro: tuple[int, int] | None = None
         self._prctl = _prctl()
         self._gravou_o_estado = False
+        self._gravou_as_recusas_em = float("-inf")
+        self._gravacao_das_recusas: asyncio.TimerHandle | None = None
         self.bus = bus
         self.prazo_do_parar_curto_s = PRAZO_DO_PARAR_CURTO_S
         self._ouvinte_do_parar: asyncio.Task[None] | None = None
@@ -1658,11 +1662,48 @@ class Supervisor:
         self._estados[mod_id] = estado
         self._gravar_estado()
 
+    def _linha_do_estado(self, mod_id: str, estado: EstadoDaModificacao) -> dict[str, Any]:
+        """A linha da extensão no arquivo: o estado do processo e, com recusa na janela da
+        porta, a conta (a mesma que o doctor lê)."""
+        linha: dict[str, Any] = asdict(estado)
+        recusas = self.porta.recusas_de(mod_id)
+        if recusas is not None:
+            linha["recusas"] = {
+                "total": recusas.total,
+                "por_motivo": {str(c): n for c, n in sorted(recusas.por_motivo.items())},
+                "frase": recusas.ultima, "motivo": recusas.codigo, "em": recusas.em,
+            }
+        return linha
+
+    def _avisar_a_recusa(self, mod_id: str) -> None:
+        """A porta recusou um pedido: a conta vai ao arquivo, no máximo a cada
+        :data:`PISO_DA_GRAVACAO_DAS_RECUSAS_S`; a última recusa nunca fica sem gravar."""
+        if mod_id not in self._estados:
+            return
+        espera = self._gravou_as_recusas_em + PISO_DA_GRAVACAO_DAS_RECUSAS_S - time.monotonic()
+        if espera <= 0:
+            self._gravar_as_recusas()
+            return
+        if self._gravacao_das_recusas is not None:
+            return
+        try:
+            laco = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        self._gravacao_das_recusas = laco.call_later(espera, self._gravar_as_recusas)
+
+    def _gravar_as_recusas(self) -> None:
+        pendente, self._gravacao_das_recusas = self._gravacao_das_recusas, None
+        if pendente is not None:
+            pendente.cancel()
+        self._gravou_as_recusas_em = time.monotonic()
+        self._gravar_estado()
+
     def _gravar_estado(self) -> None:
         corpo = {
             "api": API_DAS_MODIFICACOES,
             "caixa": "bwrap" if self.bwrap else "",
-            "mods": {k: asdict(v) for k, v in sorted(self._estados.items())},
+            "mods": {k: self._linha_do_estado(k, v) for k, v in sorted(self._estados.items())},
         }
         caminho = self.lugares.estado
         try:
@@ -1699,6 +1740,9 @@ class Supervisor:
             *(self._parar_uma(mod_id) for mod_id in list(self._vigiadas)),
             return_exceptions=True,
         )
+        if self._gravacao_das_recusas is not None:
+            self._gravacao_das_recusas.cancel()
+            self._gravacao_das_recusas = None
         await self.porta.parar()
         if self._gravou_o_estado:
             with contextlib.suppress(FileNotFoundError):
