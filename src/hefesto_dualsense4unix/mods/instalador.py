@@ -681,6 +681,86 @@ def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
             arquivo.write(linha)
 
 
+LINHAS_DO_DIARIO_DA_EXTENSAO = 40
+BYTES_LIDOS_DE_CADA_DIARIO = 32 * 1024
+_A_HORA_DO_REGISTRO = re.compile(r"^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):\d{2} ?")
+FRASE_DO_GESTO: dict[str, str] = {
+    "instalar": "Instalada",
+    "atualizar": "Atualizada",
+    "voltar": "Voltou à versão de antes",
+    "ligar": "Ligada",
+    "desligar": "Desligada",
+    "remover": "Removida",
+    "sem-caixa": "Passou a rodar sem a caixa",
+    "com-caixa": "Passou a rodar na caixa",
+    "de-fabrica": "Trazida de fábrica",
+}
+
+
+class LinhaDoDiario(NamedTuple):
+    """Uma linha do diário de uma extensão: a hora (``dd/mm HH:MM``) e o que se registrou."""
+
+    hora: str
+    texto: str
+
+
+def _linhas_do_fim(caminho: Path) -> list[str]:
+    """As linhas inteiras do fim do arquivo; vazio quando ele não abre."""
+    try:
+        with open(caminho, "rb", opener=abrir_sem_seguir) as arquivo:
+            tamanho = arquivo.seek(0, os.SEEK_END)
+            arquivo.seek(max(0, tamanho - BYTES_LIDOS_DE_CADA_DIARIO))
+            bruto = arquivo.read().decode("utf-8", errors="replace")
+    except OSError:
+        return []
+    linhas = bruto.splitlines()
+    return linhas[1:] if tamanho > BYTES_LIDOS_DE_CADA_DIARIO and linhas else linhas
+
+
+def _com_a_hora(linhas: Sequence[str]) -> list[tuple[str, str]]:
+    """(hora ordenável, texto); a linha sem hora (a continuação de uma pilha) herda a de cima."""
+    saida: list[tuple[str, str]] = []
+    hora = ""
+    for linha in linhas:
+        achou = _A_HORA_DO_REGISTRO.match(linha)
+        if achou:
+            hora = "".join(achou.groups())
+        texto = (linha[achou.end():] if achou else linha).strip()
+        if texto and hora:
+            saida.append((hora, texto))
+    return saida
+
+
+def _a_frase_do_gesto(texto: str, mod_id: str) -> str:
+    """O ``[gesto] mod <verbo> <ids> → <caminhos>`` que toca ``mod_id`` vira a frase do verbo."""
+    partes = texto.partition("→")[0].split()
+    if len(partes) < 4 or partes[:2] != ["[gesto]", "mod"] or mod_id not in partes[3:]:
+        return ""
+    return FRASE_DO_GESTO.get(partes[2], f"Gesto «{partes[2]}»")
+
+
+def ler_o_diario_da_extensao(
+    mod_id: str, *, lugares: Lugares | None = None, linhas: int = LINHAS_DO_DIARIO_DA_EXTENSAO,
+) -> list[LinhaDoDiario]:
+    """As últimas ``linhas`` do que a extensão registrou, a mais nova primeiro: a saída do
+    processo da extensão (``diario.log``, que o supervisor escreve) e os gestos que a tocaram
+    (``gestos-das-extensoes.log``, com o verbo dito em frase). Sem máscara: quem mostra mascara.
+    Id que não é de extensão recusa; diário que não abre é diário vazio."""
+    from hefesto_dualsense4unix.mods.supervisor import DIARIO_DA_MODIFICACAO
+
+    lg = lugares or Lugares.do_xdg()
+    _conferir_id(mod_id)
+    do_processo = _com_a_hora(_linhas_do_fim(lg.pasta_do_diario(mod_id) / DIARIO_DA_MODIFICACAO))
+    dos_gestos: list[tuple[str, str]] = []
+    for hora, texto in _com_a_hora(_linhas_do_fim(lg.diario_dos_gestos)):
+        frase = _a_frase_do_gesto(texto, mod_id)
+        if frase:
+            dos_gestos.append((hora, frase))
+    todas = sorted([*do_processo, *dos_gestos], key=lambda par: par[0])
+    return [LinhaDoDiario(f"{h[6:8]}/{h[4:6]} {h[8:10]}:{h[10:12]}", t)
+            for h, t in reversed(todas[-linhas:])]
+
+
 def ler_estado(caminho: Path) -> dict[str, dict[str, Any]]:
     """O estado vivo que o supervisor escreve; vazio sem serviço."""
     try:
@@ -1889,6 +1969,7 @@ __all__ = [
     "AvisoParaVerError",
     "Entrada",
     "InstalacaoRecusadaError",
+    "LinhaDoDiario",
     "Lugares",
     "RespostaDoRemoto",
     "Resultado",
@@ -1910,6 +1991,7 @@ __all__ = [
     "gravar_registro",
     "instalar",
     "ler_estado",
+    "ler_o_diario_da_extensao",
     "ler_registro",
     "ligar",
     "manifesto_instalado",

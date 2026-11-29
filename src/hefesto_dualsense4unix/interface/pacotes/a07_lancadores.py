@@ -1286,6 +1286,7 @@ class _Mexida:
     html_imp: str = ""
     html_mod: str = ""
     html_sim: str = ""
+    html_dia: str = ""
     agora: tuple[str, ...] = ()
     ligas: dict[str, exp.Liga] = dataclasses.field(default_factory=dict)
     onde_escolhido: str = ""
@@ -1314,7 +1315,7 @@ class _Mexida:
         self.impedimentos = ()
         self.vistas = {}
         self.frases = {}
-        self.html_conf = self.html_imp = self.html_mod = self.html_sim = ""
+        self.html_conf = self.html_imp = self.html_mod = self.html_sim = self.html_dia = ""
         self.agora = ()
         self.ligas = {}
         self.onde_escolhido = self.conf_da_modificacao = self.nota_do_css = self.aba = ""
@@ -1750,7 +1751,8 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
     blocos["#ext-instalar"] = exp.instalar_html(*_MEXIDA.recusa_do_instalar)
     _seguir_o_meu_css(instaladas)
     janelas = (("#lanc-janela", _MEXIDA.html_conf), ("#imp-janela", _MEXIDA.html_imp),
-               ("#lanc-escolha", _ESCOLHA.miolo_novo), ("#sim-janela", _MEXIDA.html_sim))
+               ("#lanc-escolha", _ESCOLHA.miolo_novo), ("#sim-janela", _MEXIDA.html_sim),
+               (f"#{exp.ID_DA_JANELA_DO_DIARIO}", _MEXIDA.html_dia))
     for seletor, miolo in janelas:
         if miolo:
             blocos[seletor] = miolo
@@ -2549,11 +2551,44 @@ def mais_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
         _MEXIDA.permissoes, _MEXIDA.remover = mod_id, ""
         _repintar_a_conf_da(mod_id)
         return _a_pintura_agora(ctx)
+    if acao == "diario":
+        _MEXIDA.html_dia = _o_diario_da_extensao(ctx, mod_id)
+        _MEXIDA.remover = ""
+        _repintar_a_conf_da(mod_id)
+        return _a_pintura_agora(ctx)
     recado = _mexer_na_modificacao(mod_id, acao)
     _repintar_a_conf_da(mod_id)
     if recado is None:
         return {**_a_pintura_agora(ctx), "armou": True}
     return {**_a_pintura_agora(ctx), "recado": recado}
+
+
+def _conhecidos_do_diario(ctx: Contexto) -> list[str]:
+    """Os endereços e os seriais que a tela sabe que são de um aparelho: a máscara os acha mesmo
+    escritos de um jeito que a forma não pega."""
+    from hefesto_dualsense4unix.utils import maquina
+
+    conhecidos: list[str] = []
+    estado = ctx.state if isinstance(ctx.state, dict) else {}
+    for controle in [*(estado.get("controllers") or []), *(ctx.mesa or [])]:
+        if isinstance(controle, dict):
+            conhecidos += [str(controle[chave]) for chave in ("uniq", "serial")
+                           if controle.get(chave)]
+    declarada = maquina.carregar_maquina()
+    return [*conhecidos, *(declarada.controles or {}), *(declarada.adaptadores or {})]
+
+
+def _o_diario_da_extensao(ctx: Contexto, mod_id: str) -> str:
+    """A folha do diário de ``mod_id``, lida agora e na máscara da casa (``formas_do_endereco``,
+    o dono que a aba Sistema usa em ``mascarar_o_diario``)."""
+    from hefesto_dualsense4unix.core import formas_do_endereco
+    from hefesto_dualsense4unix.mods.instalador import ler_o_diario_da_extensao
+
+    item = _a_instalada(mod_id)
+    conhecidos = _conhecidos_do_diario(ctx)
+    linhas = [(hora, formas_do_endereco.mascarar(texto, conhecidos))
+              for hora, texto in ler_o_diario_da_extensao(mod_id, lugares=_lugares())]
+    return exp.diario_miolo_html(item.entrada.nome, linhas)
 
 
 def _repintar_a_conf_da(mod_id: str) -> None:
