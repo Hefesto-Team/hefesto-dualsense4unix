@@ -4,7 +4,7 @@ A-JANELA-DO-IMERSAO-DIZ-A-CONEXAO-E-O-EFEITO-01, desenho escolhido (opção A) e
 D-2911-A-FAIXA-ESPERANDO-MOSTRA-O-TESTAR-PELO-NOME.
 
 - ``controles.lista`` traz o ``transporte`` de cada controle (``usb`` ou ``bt``), cabo e rádio na
-  mesma lista, de P1 a P4; o transporte que o serviço não diz, ou que não é um dos dois, não entra.
+  mesma lista, de P1 a P4; o transporte que o serviço não diz, ou que não é um dos dois, vai nulo.
 - A escrita leva o ``efeito`` que a extensão lhe deu: a porta o guarda com a escrita que passou e o
   entrega no ``ao_vivo``; o que não serve se ignora e a escrita vale; a escrita sem ele apaga o da
   anterior.
@@ -55,11 +55,11 @@ def test_a_lista_diz_o_transporte_de_cada_controle_de_um_a_quatro(vias: tuple[st
     assert all(c["uniq"].startswith("aa:bb:cc") for c in lista)
 
 
-def test_o_transporte_que_o_servico_nao_diz_ou_que_nao_serve_nao_entra() -> None:
+def test_o_transporte_que_o_servico_nao_diz_ou_que_nao_serve_vai_nulo() -> None:
     daemon = SimpleNamespace(controller=SimpleNamespace(
         describe_controllers=lambda: _descricao([None, "wifi", "usb"])))
     lista = controles_no_servico(daemon)()
-    assert ["transporte" in c for c in lista] == [False, False, True]
+    assert [c["transporte"] for c in lista] == [None, None, "usb"]
 
 
 def test_a_porta_entrega_a_lista_com_o_transporte_de_cada_um(
@@ -74,8 +74,8 @@ def test_a_porta_entrega_a_lista_com_o_transporte_de_cada_um(
     assert resposta["result"]["controles"] == [
         {"uniq": _lista.UM, "jogador": 1, "transporte": "usb"},
         {"uniq": _lista.DOIS, "jogador": 2, "cor": "Cosmic Red", "transporte": "bt"},
-        {"uniq": "aa:bb:cc:00:00:03", "jogador": 3},
-        {"uniq": "aa:bb:cc:00:00:04", "jogador": 4}]
+        {"uniq": "aa:bb:cc:00:00:03", "jogador": 3, "transporte": None},
+        {"uniq": "aa:bb:cc:00:00:04", "jogador": 4, "transporte": None}]
 
 
 class _Relogio:

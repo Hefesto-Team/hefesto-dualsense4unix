@@ -2030,8 +2030,8 @@ class Porta:
         return {"ligada": True}
 
     def _lista_dos_controles(self, sessao: _Credencial) -> dict[str, Any]:
-        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte?}]}``, a quem
-        lê a conexão; ``cor`` é o plástico e ``transporte`` o ``usb`` ou ``bt``, se o serviço sabe.
+        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte}]}``, a quem
+        lê a conexão; ``cor`` é o plástico e ``transporte`` o ``usb`` ou ``bt`` (nulo, sem saber).
 
         Sem a lista do serviço, vale o controle do posto. Nunca levanta: a lista que falha é vazia.
         """
@@ -2058,7 +2058,7 @@ class Porta:
             controles.append({"uniq": uniq, "jogador": jogador if ok else None,
                               **({"cor": cor.strip()[:40]}
                                  if isinstance(cor, str) and cor.strip() else {}),
-                              **({"transporte": via} if via in ("usb", "bt") else {})})
+                              "transporte": via_publica(via)})
         return {"controles": controles}
 
     def _publicar(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
@@ -3236,8 +3236,7 @@ def controles_no_servico(daemon: Any) -> Controles:
         def um(uniq: str, via: Any) -> dict[str, Any]:
             cor = cor_do_plastico_no_servico(daemon, uniq)
             return {"uniq": uniq, "jogador": _jogador_de(daemon, uniq),
-                    **({"cor": cor} if cor else {}),
-                    **({"transporte": via} if via in ("usb", "bt") else {})}
+                    **({"cor": cor} if cor else {}), "transporte": via_publica(via)}
 
         descrever = getattr(getattr(daemon, "controller", None), "describe_controllers", None)
         if not callable(descrever):
@@ -3366,6 +3365,14 @@ def _eixo(valor: Any, padrao: int) -> int:
     if not isinstance(valor, int) or isinstance(valor, bool):
         return padrao
     return min(255, max(0, valor))
+
+
+VIAS_PUBLICAS = {"usb": "usb", "bt": "bt"}
+
+
+def via_publica(via: Any) -> str | None:
+    """O transporte que a porta publica: ``usb`` ou ``bt``; ``None`` quando o serviço não sabe."""
+    return VIAS_PUBLICAS.get(str(via))
 
 
 def _vias_sem_levantar(daemon: Any) -> dict[str | None, Any]:

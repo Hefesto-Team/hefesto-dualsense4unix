@@ -59,7 +59,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
-| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, transporte?}]}` |
+| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, transporte}]}` |
 | `chave.ligar` | `{}` | a `chave` no manifesto instalado | `{ligada}` |
 | `tela.ver` | `{tela?: {regioes: [...]}}` | `ler:jogo.tela` | `{status}` |
 | `tela.parar` | `{}` | `ler:jogo.tela` | `{status}` |
