@@ -7,7 +7,8 @@
 
 Sem CAMINHO, varre src, scripts e tests. Fica o que cabe em ``LIMITE`` linhas (em módulo de teste, a primeira
 frase); o id de sprint e de decisão que o corte levaria volta numa linha «Origem:». Só grava se a AST sem
-docstrings ficar igual; não toca o arquivo que o git ignora; o que não corta sem perder contrato (arquivo gerado, ou que lê além da primeira linha de ``__doc__``) vai à lista.
+docstrings ficar igual; não toca o arquivo que o git ignora; o que não corta sem perder contrato (arquivo
+gerado, que lê além do começo de ``__doc__``, ou docstring que um teste lê) vai à lista.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ import argparse
 import ast
 import importlib.util
 import re
-import subprocess
 import sys
 import textwrap
 from dataclasses import dataclass
@@ -28,7 +28,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 
-from check_docstring_longa import LIMITE, PACOTE
+from check_docstring_longa import LIMITE, PACOTE, ignorados_pelo_git
 
 RAIZES = (PACOTE.as_posix(), "scripts", "tests")
 NAO_TOCA = ("tests/conftest.py",)
@@ -40,6 +40,7 @@ IDS = re.compile(rf"\b(?:{ID_DECISAO}|{ID_SPRINT})\b")
 FIM_DE_FRASE = (".", ".)", "!", "?")
 LARGURA_DA_LINHA = 100
 SO_A_PRIMEIRA_LINHA = re.compile(r"__doc__[^\n]*?(?:splitlines\(\)|split\([^)]*\))\s*\[0\]")
+LE_O_PARAGRAFO = re.compile(r"__doc__[^\n]*\\n\\n")
 GERADO = re.compile(r"GERADO por", re.IGNORECASE)
 ABRE = re.compile(r"""^([rRuU]?)(\"\"\"|''')""")
 
@@ -61,6 +62,94 @@ class Sobra:
 
     def __str__(self) -> str:
         return f"{self.arquivo}\t{self.nome}\t{self.linhas}\t{self.motivo}"
+
+
+@dataclass(frozen=True)
+class Lidas:
+    """O que algum teste lê de docstring: nomes de classe ou função, e módulos (caminho relativo à raiz)."""
+
+    nomes: frozenset[str] = frozenset()
+    modulos: frozenset[str] = frozenset()
+
+
+def _modulo_de(raiz: Path, pontilhado: str) -> str | None:
+    partes = pontilhado.split(".")
+    for base in (Path("src"), Path(".")):
+        for rel in (base.joinpath(*partes).with_suffix(".py"), base.joinpath(*partes, "__init__.py")):
+            if (raiz / rel).is_file():
+                return rel.as_posix()
+    return None
+
+
+def _apelidos(raiz: Path, arvore: ast.AST) -> dict[str, str]:
+    """Cada nome importado que é módulo, com o arquivo dele."""
+    apelidos: dict[str, str] = {}
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Import):
+            for a in no.names:
+                modulo = _modulo_de(raiz, a.name) if a.asname else None
+                if modulo and a.asname:
+                    apelidos[a.asname] = modulo
+        elif isinstance(no, ast.ImportFrom) and no.module:
+            for a in no.names:
+                modulo = _modulo_de(raiz, f"{no.module}.{a.name}")
+                if modulo:
+                    apelidos[a.asname or a.name] = modulo
+    return apelidos
+
+
+def _alvos_lidos(arvore: ast.AST, le_por_caminho: bool) -> tuple[list[ast.expr], list[str]]:
+    """``(expressões cujo __doc__ se lê, textos que nomeiam o alvo de um ast.get_docstring)``."""
+    lacos: dict[str, list[ast.expr]] = {}
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.For) and isinstance(no.target, ast.Name) and isinstance(no.iter, ast.Tuple | ast.List):
+            lacos[no.target.id] = list(no.iter.elts)
+    lidos: list[ast.expr] = []
+    textos: list[str] = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Attribute) and no.attr == "__doc__":
+            lidos.append(no.value)
+        elif isinstance(no, ast.Call) and no.args and getattr(no.func, "attr", getattr(no.func, "id", "")) == "getdoc":
+            lidos.append(no.args[0])
+        elif le_por_caminho and isinstance(no, ast.Constant) and isinstance(no.value, str):
+            textos.append(no.value)
+    expandidos: list[ast.expr] = []
+    for lido in lidos:
+        expandidos += lacos.get(lido.id, [lido]) if isinstance(lido, ast.Name) else [lido]
+    return expandidos, textos
+
+
+def docstrings_lidas_por_teste(raiz: Path) -> Lidas:
+    """O que os testes de ``tests/`` leem de docstring (``X.__doc__``, ``getdoc(X)``, ``ast.get_docstring``)."""
+    nomes: set[str] = set()
+    modulos: set[str] = set()
+    ignorados = ignorados_pelo_git(raiz, ["tests"])
+    base = raiz / "tests"
+    for p in sorted(base.rglob("*.py")) if base.is_dir() else []:
+        if p.relative_to(raiz).as_posix() in ignorados:
+            continue
+        try:
+            fonte = p.read_text(encoding="utf-8")
+            arvore = ast.parse(fonte) if any(m in fonte for m in ("__doc__", "getdoc", "get_docstring")) else None
+        except (OSError, UnicodeDecodeError, SyntaxError):
+            continue
+        if arvore is None:
+            continue
+        apelidos = _apelidos(raiz, arvore)
+        lidos, textos = _alvos_lidos(arvore, "get_docstring" in fonte)
+        for lido in lidos:
+            if isinstance(lido, ast.Name):
+                nomes.add(lido.id)
+                if lido.id in apelidos:
+                    modulos.add(apelidos[lido.id])
+            elif isinstance(lido, ast.Attribute):
+                nomes.add(lido.attr)
+        for texto in textos:
+            if texto.endswith(".py") and (raiz / texto).is_file():
+                modulos.add(Path(texto).as_posix())
+            elif texto.isidentifier():
+                nomes.add(texto)
+    return Lidas(frozenset(nomes), frozenset(modulos))
 
 
 def _o_texto_enxuto() -> ModuleType:
@@ -175,7 +264,15 @@ def _novo_bloco(bruto: list[str], limite: int, modulo_de_teste: bool) -> tuple[l
     return [*novas, recuo + aspas], ""
 
 
-def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Corte], list[Sobra]]:
+def _comeco_do_doc(fonte: str) -> str:
+    """O que o arquivo lê do próprio ``__doc__``: o primeiro parágrafo se parte em ``\\n\\n``, senão a primeira linha."""
+    doc = ast.get_docstring(ast.parse(fonte), clean=False) or ""
+    return doc.split("\n\n" if LE_O_PARAGRAFO.search(fonte) else "\n", 1)[0]
+
+
+def reescrever(
+    rel: str, fonte: str, limite: int = LIMITE, lidas: Lidas | None = None
+) -> tuple[str, list[Corte], list[Sobra]]:
     """``(fonte nova, cortes, sobras)``: a docstring longa vira o contrato, ou fica e é listada."""
     cortes: list[Corte] = []
     sobras: list[Sobra] = []
@@ -200,8 +297,13 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
         if total <= limite:
             continue
         nome = getattr(no, "name", "<módulo>")
+        lida = lidas is not None and (
+            rel in lidas.modulos if nome == "<módulo>" else nome in lidas.nomes
+        )
         if rel in NAO_TOCA:
             sobras.append(Sobra(rel, nome, total, "arquivo que a sprint não toca"))
+        elif lida:
+            sobras.append(Sobra(rel, nome, total, "um teste lê esta docstring"))
         elif gerado:
             sobras.append(Sobra(rel, nome, total, "arquivo gerado"))
         elif usa_doc:
@@ -218,23 +320,15 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
     novo = "\n".join(linhas)
     if cortes and not _o_texto_enxuto().mesmo_codigo(fonte, novo):
         return fonte, [], [*sobras, *(Sobra(c.arquivo, c.nome, c.antes, "a AST mudaria") for c in cortes)]
+    if cortes and "__doc__" in fonte and _comeco_do_doc(fonte) != _comeco_do_doc(novo):
+        motivo = "o arquivo lê o começo de __doc__"
+        return fonte, [], [*sobras, *(Sobra(c.arquivo, c.nome, c.antes, motivo) for c in cortes)]
     return novo, cortes, sobras
-
-
-def _fora_do_git(raiz: Path) -> set[str] | None:
-    """Os arquivos que o git ignora (``None`` fora de um repositório): o corte não os toca, o git não os guarda."""
-    feito = subprocess.run(
-        ["git", "-C", str(raiz), "ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
-        capture_output=True, text=True, check=False,
-    )
-    if feito.returncode != 0:
-        return None
-    return {r for r in feito.stdout.split("\0") if r}
 
 
 def arquivos_de(raiz: Path, caminhos: list[str]) -> list[str]:
     pedidos = caminhos or list(RAIZES)
-    ignorados = _fora_do_git(raiz) or set()
+    ignorados = ignorados_pelo_git(raiz, pedidos)
     achados: set[str] = set()
     for pedido in pedidos:
         base = Path(pedido)
@@ -281,12 +375,13 @@ def anotar_a_historia(raiz: Path, historia: Path, cortes: list[Corte], hoje: dat
 def varrer(raiz: Path, arquivos: list[str], aplicar: bool) -> tuple[list[Corte], list[Sobra]]:
     cortes: list[Corte] = []
     sobras: list[Sobra] = []
+    lidas = docstrings_lidas_por_teste(raiz)
     for rel in arquivos:
         try:
             fonte = (raiz / rel).read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
-        novo, feitos, restos = reescrever(rel, fonte)
+        novo, feitos, restos = reescrever(rel, fonte, lidas=lidas)
         cortes += feitos
         sobras += restos
         if aplicar and novo != fonte:
