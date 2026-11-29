@@ -95,7 +95,10 @@ from pathlib import Path
 from hefesto_dualsense4unix.integrations.ar_do_adaptador import TIPO_ACL, LeitorDoKernel
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.logging_config import get_logger
-from hefesto_dualsense4unix.utils.repo_files import como_atualizar_esta_instalacao
+from hefesto_dualsense4unix.utils.repo_files import (
+    como_atualizar_esta_instalacao,
+    conselho_de_quem_recusou_o_sudo,
+)
 
 logger = get_logger(__name__)
 
@@ -354,15 +357,22 @@ class PontePrivilegiada:
         if not Path(self.caminho).exists():
             motivos.append(
                 "a ponte privilegiada não está instalada "
-                f"({self.caminho}) — {como_atualizar_esta_instalacao()}"
+                f"({self.caminho}) — "
+                + conselho_de_quem_recusou_o_sudo(
+                    como_atualizar_esta_instalacao(),
+                    "o controle não muda de adaptador sozinho"
+                )
             )
         if shutil.which("sudo") is None:
             motivos.append("o 'sudo' não está nesta máquina")
         elif not all(self._sudo_sem_senha(pedido) for pedido in pedidos):
             motivos.append(
                 "o sudo sem senha para a ponte não está no lugar "
-                f"(/etc/sudoers.d/49-hefesto-bt-ponte) — "
-                f"{como_atualizar_esta_instalacao()}"
+                "(/etc/sudoers.d/49-hefesto-bt-ponte) — "
+                + conselho_de_quem_recusou_o_sudo(
+                    como_atualizar_esta_instalacao(),
+                    "o controle não muda de adaptador sozinho"
+                )
             )
         return motivos
 
