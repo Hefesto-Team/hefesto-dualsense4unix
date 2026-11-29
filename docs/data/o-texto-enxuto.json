@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "809 linhas de comentário e 52468 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53277,
+      "piso": 53286,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -67,7 +67,7 @@
         "daemon/connection.py": 276,
         "daemon/ipc_handlers.py": 1209,
         "daemon/launch_env.py": 687,
-        "daemon/lifecycle.py": 1214,
+        "daemon/lifecycle.py": 1223,
         "daemon/protocols.py": 61,
         "daemon/sensor_hub.py": 218,
         "daemon/servidor_dsu.py": 45,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto mouse-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -679,6 +679,12 @@
           "de": 53247,
           "para": 53279,
           "razao": "o contrato das funções novas do conjunto versoes-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53277,
+          "para": 53286,
+          "razao": "o contrato das funções novas do conjunto mouse-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
