@@ -495,11 +495,13 @@ a pasta de jogos num disco externo se lê ali como fora da caixa:
 - `executar`: o comando, a partir da pasta da extensão (`["python3", "-I", "leitor.py"]`);
 - `prazo_s`: o prazo da leitura, em segundos;
 - `fontes`: os arquivos e as pastas que o leitor lê, relativos à `HOME`, até 32 (as do `fixador` seguem em 16), numa pasta visível da `HOME` ou na pasta de um
-  programa em `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`. Quem muda o `XDG_CONFIG_HOME` ou o
-  `XDG_DATA_HOME` (`$HOME/.cfg`) declara a fonte com o prefixo `$XDG_CONFIG_HOME/` ou `$XDG_DATA_HOME/` (`$XDG_CONFIG_HOME/dolphin-emu/Dolphin.ini`):
+  programa em `.config/<programa>`, `.local/share/<programa>` ou `.var/app/<id>`. Para valer também para quem muda o
+  `XDG_CONFIG_HOME` ou o `XDG_DATA_HOME` (`$HOME/.cfg`), a extensão declara a fonte com o prefixo `$XDG_CONFIG_HOME/` ou `$XDG_DATA_HOME/` (`$XDG_CONFIG_HOME/dolphin-emu/Dolphin.ini`):
   o Hefesto resolve pelo ambiente, ou pela pasta padrão quando ele não a muda, e só quando a pasta cai sob a `HOME` e
   fora do que roda na sessão (do contrário a fonte não entra na caixa); as regras abaixo valem sobre a pasta padrão
-  (`$XDG_CONFIG_HOME/systemd` é recusada como `.config/systemd`), e nenhuma outra variável vale. Nunca o que roda na sessão ou
+  (`$XDG_CONFIG_HOME/systemd` é recusada como `.config/systemd`), e nenhuma outra variável vale. O prefixo entra depois
+  da 0.9.5.4, com a mesma `api` 2: o Hefesto de antes não o recusa, lê `$XDG_CONFIG_HOME` como o nome de uma pasta e
+  não acha nada, então a extensão que o usa declara no `hefesto` a versão que o traz. Nunca o que roda na sessão ou
   guarda chave (os rc de shell, `.config/autostart`, `.config/systemd`, `.config/environment.d`, `.config/fish`,
   `.config/zsh`, as pastas do próprio Hefesto, `.local/share/applications`, `.local/bin`, `.local/lib`,
   `site-packages`, `.ssh`, `.gnupg`; o padrão que os alcança também recusa). A mudança de um deles é o que faz a
