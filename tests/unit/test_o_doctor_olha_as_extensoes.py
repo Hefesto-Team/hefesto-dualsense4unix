@@ -27,6 +27,8 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - a subida que soma o total em vez da diferença reprova
   ``test_a_subida_leva_so_a_diferenca_ao_store``;
 - a linha do ``pasta`` tirada reprova ``test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando``;
+- o ``sudo apt install`` fixo no lugar do ``gesto_de_instalar`` reprova
+  ``test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao`` (dnf, pacman e o genérico);
 - o ``_limpo`` arrancado reprova ``test_o_nome_e_a_linha_de_fora_saem_sem_caractere_de_controle``.
 """
 from __future__ import annotations
@@ -186,14 +188,40 @@ def test_a_caixa_sem_pasta_vem_em_aviso_com_o_comando(monkeypatch: pytest.Monkey
 
     from hefesto_dualsense4unix.mods import supervisor
 
+    from hefesto_dualsense4unix.integrations import storm_doctor
+
     monkeypatch.setattr(shutil, "which", lambda programa: f"/usr/bin/{programa}")
     monkeypatch.setattr(supervisor, "rede_propria_da_caixa", lambda: None)
-    linhas = dict(reversed(cmd_doctor._linhas_da_caixa()))
+    monkeypatch.setattr(storm_doctor, "esta_instalacao_e_um_checkout", lambda: False)
+    monkeypatch.setattr(storm_doctor, "_dono_do_arquivo", lambda _c: storm_doctor.FORMATO_DEBIAN)
     avisos = [(tag, f) for tag, f in cmd_doctor._linhas_da_caixa() if tag == "[WARN]"]
     assert len(avisos) == 1 and "falta o pasta" in avisos[0][1]
-    assert avisos[0][1].endswith("Para instalar: sudo apt install passt")
-    assert len(linhas) == 1 or True
+    assert avisos[0][1].endswith("rode sudo apt install passt")
     assert sum(tag == "[ OK ]" for tag, _f in cmd_doctor._linhas_da_caixa()) == 2
+
+
+@pytest.mark.parametrize(("formato", "gesto"), [
+    ("fedora", "rode sudo dnf install bubblewrap"),
+    ("arch", "rode sudo pacman -S bubblewrap"),
+    ("debian", "rode sudo apt install bubblewrap"),
+    ("desconhecido", "instale a caixa das extensões (o bwrap) pelo gerenciador de pacotes da sua "
+                     "distribuição"),
+])
+def test_o_gesto_de_instalar_a_caixa_e_o_desta_instalacao(
+        monkeypatch: pytest.MonkeyPatch, formato: str, gesto: str) -> None:
+    """Qualquer computador: o comando é o da distribuição que instalou o Hefesto, pelo dono da
+    frase (``storm_doctor.gesto_de_instalar``), e nunca o ``apt`` de uma só."""
+    import shutil
+
+    from hefesto_dualsense4unix.integrations import storm_doctor
+    from hefesto_dualsense4unix.mods import supervisor
+
+    monkeypatch.setattr(shutil, "which", lambda p: None if p == "bwrap" else f"/usr/bin/{p}")
+    monkeypatch.setattr(supervisor, "rede_propria_da_caixa", lambda: "/usr/bin/pasta")
+    monkeypatch.setattr(storm_doctor, "esta_instalacao_e_um_checkout", lambda: False)
+    monkeypatch.setattr(storm_doctor, "_dono_do_arquivo", lambda _c: formato)
+    avisos = [f for tag, f in cmd_doctor._linhas_da_caixa() if tag == "[WARN]"]
+    assert len(avisos) == 1 and avisos[0].endswith(gesto), avisos
 
 
 def test_a_caixa_inteira_diz_ok(monkeypatch: pytest.MonkeyPatch) -> None:
