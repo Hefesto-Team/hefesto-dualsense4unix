@@ -847,10 +847,16 @@ def load_navegacao_interna() -> tuple[bool, str]:
 
 
 _BIG_PICTURE_FLAG_FILE = "big_picture.flag"
+NA_STEAM_BIG_PICTURE = "big-picture"
+NA_STEAM_PADRAO = "padrao"  # (noqa-acento)
+NA_STEAM_ACEITOS = (NA_STEAM_BIG_PICTURE, NA_STEAM_PADRAO)
 
 
-def save_big_picture(ligado: bool) -> None:
-    """Guarda o «Modo Big Picture na Steam»: ``{"ligado": bool}``.
+def save_big_picture(ligado: bool, na_steam: str = NA_STEAM_BIG_PICTURE) -> None:
+    """Guarda o «Modo Big Picture na Steam»: ``{"ligado": bool, "na_steam": str}``.
+
+    ``na_steam`` é o que a Steam navega quando a navegação é do usuário: o Big Picture (o Hefesto
+    entrega a tecla) ou o «Steam padrão» (a Steam navega como está, sem o Hefesto).
 
     A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. É da
     máquina e não do perfil, como a Navegação Interna: trocar de perfil não o
@@ -858,7 +864,8 @@ def save_big_picture(ligado: bool) -> None:
     """
     try:
         flag = config_dir(ensure=True) / _BIG_PICTURE_FLAG_FILE
-        escrever_inteiro(flag, json.dumps({"ligado": bool(ligado)}) + "\n")
+        escrever_inteiro(
+            flag, json.dumps({"ligado": bool(ligado), "na_steam": na_steam}) + "\n")
         logger.debug("big_picture_salvo", ligado=ligado)
     except Exception as exc:
         logger.debug("big_picture_nao_salvou", err=str(exc))
@@ -874,6 +881,19 @@ def load_big_picture() -> bool:
     except Exception:
         return False
     return isinstance(data, dict) and data.get("ligado") is True
+
+
+def load_na_steam() -> str:
+    """O que a Steam navega, guardado; sem arquivo, sem o campo ou malformado, o Big Picture."""
+    try:
+        flag = config_dir() / _BIG_PICTURE_FLAG_FILE
+        if not flag.exists():
+            return NA_STEAM_BIG_PICTURE
+        data = json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+    except Exception:
+        return NA_STEAM_BIG_PICTURE
+    guardado = data.get("na_steam") if isinstance(data, dict) else None
+    return guardado if guardado in NA_STEAM_ACEITOS else NA_STEAM_BIG_PICTURE
 
 
 _PLUGINS_FLAG_FILE = "plugins.flag"

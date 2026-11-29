@@ -21,5 +21,10 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ---
 
+## 06-navegacao.html
+- **29/11/2026** — as duas dicas do «Na Steam» («A Steam abre no Big Picture» e «A Steam navega como está, sem o Big Picture»), o desenho A escolhido; o `--publicar 06` leva ao produto. Até publicar, o «Steam padrão» grava e o botão acende pelo que o daemon guardou, e as duas opções seguem sem a dica na página publicada. O gerador também traz o `base-comum.js` de hoje (o `aria-checked` das chaves acesas), que a página publicada ainda não tem.
+
+---
+
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.

@@ -1727,20 +1727,22 @@ class Daemon:
         self,
         ligado: bool,
         *,
+        na_steam: str | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga ou desliga o Modo Big Picture na Steam e guarda a escolha.
+        """Liga ou desliga o Modo Big Picture na Steam e guarda a escolha, com o que a Steam
+        navega (``na_steam``; ``None`` o deixa como estava).
 
         A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. A lista
         «Modo Big Picture na Steam» da aba Navegação chama aqui
         (`navegacao.big_picture.set`). É da máquina, não do perfil, como a Interna:
-        trocar de perfil não a desliga. Devolve o bloco ``{ligado, agindo, quem_le}``.
+        trocar de perfil não a desliga. Devolve o bloco ``{ligado, agindo, quem_le, na_steam}``.
         """
         if self._big_picture is None:
             self._big_picture = BigPicture.da_sessao()
         bp = self._big_picture
-        bp.definir(ligado)
-        logger.info("big_picture_pedido", ligado=bool(ligado), origin=origin)
+        bp.definir(ligado, na_steam)
+        logger.info("big_picture_pedido", ligado=bool(ligado), na_steam=na_steam, origin=origin)
         return dict(bp.bloco(self))
 
     def set_mouse_speed(
