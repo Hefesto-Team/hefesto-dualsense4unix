@@ -137,9 +137,19 @@ SUSPENSOS=0
 ENTERRADOS=0
 declare -A JA_VISTO=()
 
+REFERENCIA=""
 while IFS= read -r SNAP; do
     NOME="$(basename "${SNAP}")"
     [[ "${NOME}" == .* ]] && continue
+    [[ "${NOME}" == *-queda ]] && continue
+    [[ -n "$(_epoch_do_snapshot "${NOME}" || true)" ]] || continue
+    REFERENCIA="${SNAP}"
+    break
+done < <(find "${SRC_ROOT}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -r)
+
+while IFS= read -r SNAP; do
+    [[ -n "${SNAP}" ]] || continue
+    NOME="$(basename "${SNAP}")"
     EPOCH="$(_epoch_do_snapshot "${NOME}" || true)"
     [[ -n "${EPOCH}" ]] || continue
     [[ "${EPOCH}" -ge "${CORTE_IDADE}" ]] || continue
@@ -215,7 +225,7 @@ while IFS= read -r SNAP; do
             log "bond de ${DBASE} restaurado do snapshot ${NOME} (sumiu do disco; nenhuma chave viva foi sobrescrita)"
         done < <(find "${ADAPTER}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
     done < <(find "${SNAP}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
-done < <(find "${SRC_ROOT}" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -r)
+done < <(printf '%s\n' "${REFERENCIA}")
 
 if [[ "${RESTAURADOS}" -eq 0 && "${SUSPENSOS}" -eq 0 && "${ENTERRADOS}" -eq 0 ]]; then
     log "nenhum bond faltando — nada a restaurar"

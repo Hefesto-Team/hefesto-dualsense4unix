@@ -135,7 +135,7 @@ class TestEscolhaDoSnapshot:
             "20260815-062901",
             {VERMELHO: "V1", AZUL: "A1", PRETO: "P1", BRANCO: "B1"},
         )
-        _snapshot(acervo, "20260815-062941", {VERMELHO: "V1"})
+        _snapshot(acervo, "20260815-062941-1-queda", {VERMELHO: "V1"})
         _poe_device(destino, VERMELHO, "V1")
         _poe_device(destino, AZUL, "A1")
 
@@ -387,6 +387,7 @@ class TestPodaPorValor:
                 **os.environ,
                 "HEFESTO_BT_SRC": str(fonte),
                 "HEFESTO_BT_SNAP_ROOT": str(acervo),
+                "HEFESTO_BT_AGORA": "1786822200",
             },
         )
 

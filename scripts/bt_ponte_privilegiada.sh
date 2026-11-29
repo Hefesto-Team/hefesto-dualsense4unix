@@ -7,7 +7,7 @@ set -euo pipefail
 
 if [[ -n "${SUDO_UID:-}" || -n "${SUDO_USER:-}" ]]; then
     unset HEFESTO_BT_LIB HEFESTO_PONTE_DRY_RUN HEFESTO_BT_LOG_DEST HEFESTO_BT_BIN \
-        HEFESTO_BT_LAPIDES HEFESTO_RADIO_DIARIO_ROOT HEFESTO_SYSFS_RAIZ \
+        HEFESTO_BT_LAPIDES HEFESTO_BT_BONDS_SRC HEFESTO_RADIO_DIARIO_ROOT HEFESTO_SYSFS_RAIZ \
         HEFESTO_BT_JOURNAL HEFESTO_PONTE_STAMPS HEFESTO_USB_PAUSA_S \
         HEFESTO_USB_ESPERA_S HEFESTO_SYSFS_BLUETOOTH \
         HEFESTO_HID_DEVICES_DIR HEFESTO_USB_DEVICES_DIR
@@ -24,6 +24,7 @@ SYSFS="${SYSFS%/}"
 SYSFS_REAL="/sys"
 
 LAPIDES_REAIS="/var/lib/hefesto-dualsense4unix/bt-bonds/.lapides"
+SNAPSHOTS_REAIS="/var/lib/hefesto-dualsense4unix/bt-bonds"
 DIARIO_REAL="/var/lib/hefesto-dualsense4unix/radio-diario.jsonl"
 
 BIN_DE_TESTE="${HEFESTO_BT_BIN:-}"
@@ -316,8 +317,9 @@ verbo_esquecer() {
     _apagar "${pasta_bond}" "bond"
     _apagar "${LIB}/${adaptador}/cache/${controle}" "cache SDP da origem"
     _enterrar "${adaptador}" "${controle}"
+    _tirar_dos_snapshots "${adaptador}" "${controle}"
     if ! _seco; then
-        _registrar "um controle esquecido $(_onde "${hci}") (bond + cache da origem + lápide)"
+        _registrar "um controle esquecido $(_onde "${hci}") (bond + cache da origem + cópias de segurança + lápide)"
         _diario "bt-ponte" "esqueceu o controle" "pedido à ponte privilegiada" \
             "{\"bond\": $(_json_texto "no adaptador")}" \
             "{\"bond\": null, \"lapide\": true}" \
@@ -349,6 +351,52 @@ _enterrar() {
     install -d -m 700 "${alvo%/*}" 2>/dev/null || true
     printf '%s %s %s\n' "$(date +%s)" "${adaptador}" "${controle}" >>"${alvo}"
     chmod 600 "${alvo}" 2>/dev/null || true
+}
+
+_snapshots_alvo() {
+    if [[ -n "${HEFESTO_BT_BONDS_SRC:-}" ]]; then
+        printf '%s\n' "${HEFESTO_BT_BONDS_SRC%/}"
+    elif [[ "${LIB}" == "${LIB_REAL}" ]]; then
+        printf '%s\n' "${SNAPSHOTS_REAIS}"
+    fi
+}
+
+_tirar_dos_snapshots() {
+    local adaptador="$1" controle="$2" raiz snap dir_adaptador dir_dispositivo nome
+    raiz="$(_snapshots_alvo)"
+    [[ -n "${raiz}" && -d "${raiz}" && ! -L "${raiz}" ]] || return 0
+    while IFS= read -r -d '' snap; do
+        [[ -L "${snap}" ]] && continue
+        [[ "${snap##*/}" =~ ^[0-9]{8}-[0-9]{6} ]] || continue
+        while IFS= read -r -d '' dir_adaptador; do
+            [[ -L "${dir_adaptador}" ]] && continue
+            [[ "${dir_adaptador##*/}" =~ ^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$ ]] || continue
+            nome="${dir_adaptador##*/}"
+            [[ "${nome^^}" == "${adaptador^^}" ]] || continue
+            while IFS= read -r -d '' dir_dispositivo; do
+                nome="${dir_dispositivo##*/}"
+                [[ "${nome^^}" == "${controle^^}" ]] || continue
+                [[ "${nome}" =~ ^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$ ]] || continue
+                if _seco; then
+                    _dizer_seco "apagaria o aparelho da cópia de segurança: ${dir_dispositivo}"
+                    continue
+                fi
+                rm -rf -- "${dir_dispositivo}"
+            done < <(find "${dir_adaptador}" -mindepth 1 -maxdepth 1 -type d ! -name cache -print0 2>/dev/null)
+            if [[ -d "${dir_adaptador}/cache" && ! -L "${dir_adaptador}/cache" ]]; then
+                while IFS= read -r -d '' dir_dispositivo; do
+                    nome="${dir_dispositivo##*/}"
+                    [[ "${nome^^}" == "${controle^^}" ]] || continue
+                    [[ "${nome}" =~ ^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$ ]] || continue
+                    if _seco; then
+                        _dizer_seco "apagaria o cache SDP da cópia de segurança: ${dir_dispositivo}"
+                        continue
+                    fi
+                    rm -f -- "${dir_dispositivo}"
+                done < <(find "${dir_adaptador}/cache" -mindepth 1 -maxdepth 1 -print0 2>/dev/null)
+            fi
+        done < <(find "${snap}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
+    done < <(find "${raiz}" -mindepth 1 -maxdepth 1 -type d -print0 2>/dev/null)
 }
 
 _apagar() {
