@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,7 @@ from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import (
     EnsaioDoGadget,
     _EspiaoDoDiario,
 )
+from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import TRAVA_S
 
 IDENTIDADE_P3 = "aa:bb:cc:00:00:33"
 IDENTIDADE_P4 = "aa:bb:cc:00:00:44"
@@ -75,9 +76,13 @@ class Mesa:
     def nao_enumera(self, pad: Any) -> None:
         """O prazo da enumeração vence sem o hidraw, e o tique devolve o pad ao uhid."""
         self.relogio[0] += 16.0 * (1 + len(self.ug._FILA_DA_ENUMERACAO))
-        assert self.b.esperar(lambda: pad._gadget_falhou)
+        assert self.ate(lambda: pad._gadget_falhou)
         pad.pump_ff()
         assert pad._gadget is None and pad.is_active
+
+    def ate(self, condicao: Callable[[], bool]) -> bool:
+        """O encontro com o que o código emite; o prazo é só a trava contra suíte parada."""
+        return self.b.esperar(condicao, segundos=TRAVA_S)
 
     def eventos(self, nome: str) -> int:
         return sum(1 for _nivel, evento in self.espiao.eventos if evento == nome)
@@ -87,7 +92,7 @@ class Mesa:
         pad.pump_ff()
         pedido = pad._pedido_ao_broker
         if pedido is not None:
-            assert pedido.esperar(5.0), "o pedido ao broker não voltou"
+            assert pedido.esperar(TRAVA_S), "o pedido ao broker não voltou"
             pad.pump_ff()
 
 
@@ -109,7 +114,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             assert p4.start()
             assert p4._gadget is not None, "o P4 caiu no uhid pela falha do P3"
             mesa.enumerados[mesa.serial(p4)] = ("hidraw9", INTERFACE_DO_GADGET)
-            assert mesa.b.esperar(lambda: p4.is_bound)
+            assert mesa.ate(lambda: p4.is_bound)
             assert mesa.eventos("pad_usb_sem_contrato_fica_o_uhid") == 0
             assert pad_usb.contrato_que_faltou_ao_montar() == []
         finally:
@@ -132,7 +137,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
             mesa.tentar(p3)
             assert len(mesa.b.pedidos) == 2 and p3._gadget is not None
             mesa.enumerados[mesa.serial(p3)] = ("hidraw7", INTERFACE_DO_GADGET)
-            assert mesa.b.esperar(lambda: p3.is_bound)
+            assert mesa.ate(lambda: p3.is_bound)
             assert pad_usb.porta_fora(3) is False
         finally:
             p3.stop()
@@ -178,7 +183,7 @@ class TestAFalhaDeUmNaoViraAFalhaDeTodos:
         try:
             assert p3.start() and p3._gadget is not None
             mesa.enumerados[mesa.serial(p3)] = ("hidraw7", INTERFACE_DO_GADGET)
-            assert mesa.b.esperar(lambda: p3.is_bound)
+            assert mesa.ate(lambda: p3.is_bound)
             mesa.relogio[0] += 20.0
             p3.pump_ff()
             assert pad_usb.anotar_falha_da_porta(3) == 1
@@ -207,13 +212,13 @@ class TestALeituraQueFalhaPerguntaEDorme:
 
         try:
             assert p1.start()
-            assert mesa.b.esperar(lambda: p1.is_bound)
+            assert mesa.ate(lambda: p1.is_bound)
             assert mesa.b.jogo is not None
             alvo.append(p1._fd)
             monkeypatch.setattr(os, "read", ler_com_falha)
             mesa.b.jogo.send(bytes([0x02]) + bytes(47))
-            assert mesa.b.esperar(lambda: len(tentativas) >= 20, segundos=6.0)
-            assert mesa.b.esperar(lambda: p1.output_count >= 1, segundos=3.0)
+            assert mesa.ate(lambda: len(tentativas) >= 20)
+            assert mesa.ate(lambda: p1.output_count >= 1)
         finally:
             monkeypatch.setattr(os, "read", ler)
             p1.stop()
@@ -245,13 +250,13 @@ class TestALeituraQueFalhaPerguntaEDorme:
 
         try:
             assert p1.start()
-            assert mesa.b.esperar(lambda: p1.is_bound)
+            assert mesa.ate(lambda: p1.is_bound)
             assert mesa.b.jogo is not None
             alvo.append(p1._fd)
             monkeypatch.setattr(os, "read", ler_com_falha)
             mesa.b.jogo.send(bytes([0x02]) + bytes(47))
-            assert mesa.b.esperar(
-                lambda: mesa.eventos("pad_usb_leitura_falhou") >= 2, segundos=4.0
+            assert mesa.ate(
+                lambda: mesa.eventos("pad_usb_leitura_falhou") >= 2
             ), "a rajada sem fim não se disse antes do stop"
         finally:
             monkeypatch.setattr(os, "read", ler)
@@ -290,18 +295,18 @@ class TestALeituraQueFalhaPerguntaEDorme:
 
         try:
             assert p1.start()
-            assert mesa.b.esperar(lambda: p1.is_bound)
+            assert mesa.ate(lambda: p1.is_bound)
             assert mesa.b.jogo is not None
             alvo.append(p1._fd)
             achado.clear()
             monkeypatch.setattr(os, "read", ler_com_falha)
             mesa.b.jogo.send(bytes([0x02]) + bytes(47))
-            assert mesa.b.esperar(lambda: p1._gadget_caiu, segundos=4.0)
-            assert mesa.eventos("pad_usb_caiu_fica_o_uhid") == 1
-            assert mesa.eventos("pad_usb_leitura_falhou") == linhas, mesa.espiao.eventos
+            assert mesa.ate(lambda: mesa.eventos("pad_usb_caiu_fica_o_uhid") >= 1)
         finally:
             monkeypatch.setattr(os, "read", ler)
             p1.stop()
+        assert mesa.eventos("pad_usb_caiu_fica_o_uhid") == 1
+        assert mesa.eventos("pad_usb_leitura_falhou") == linhas, mesa.espiao.eventos
 
 
 def _linha(evento: str, campos: str = "", nivel: str = "info") -> str:
