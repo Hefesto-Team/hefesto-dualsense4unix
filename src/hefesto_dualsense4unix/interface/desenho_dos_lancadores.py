@@ -562,7 +562,6 @@ TELA_DO_NOVO = "novo-lancador"
 NOVO_ROTULO = "lanc-novo-rotulo"
 NOVO_ALVO = "lanc-novo-alvo"
 NOVO_COMO = "lanc-novo-como"
-
 NOVO_PARA_QUEM = "lanc-novo-para-quem"
 
 
