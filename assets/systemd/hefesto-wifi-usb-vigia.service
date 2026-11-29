@@ -54,3 +54,6 @@ RestrictNamespaces=yes
 SystemCallFilter=@system-service
 RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_DAC_OVERRIDE
+# O ProtectClock fecha os nós de /dev da unit (ele implica DeviceAllow=char-rtc r): o reset da
+# porta abre o nó do dongle em /dev/bus/usb, e sem esta linha cairia sempre no authorized 0 -> 1.
+DeviceAllow=char-usb_device rw
