@@ -110,7 +110,6 @@ Módulo 100% stdlib, como os vizinhos `steam_launch_options` e `proton_pin`: o
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
 import os
 import sys
@@ -172,6 +171,12 @@ except ImportError:  # pragma: no cover
         jogos_novos_a_receber,
     )
     from vigia_do_jogo_novo import garantir as garantir_o_vigia  # type: ignore[no-redef]
+
+try:
+    from ..utils.saida_do_diario import escreve_no_diario
+except ImportError:  # pragma: no cover
+    sys.path.insert(1, str(Path(__file__).resolve().parents[2]))
+    from hefesto_dualsense4unix.utils.saida_do_diario import escreve_no_diario
 
 REGISTRO_BASENAME = "wrapper-visto.json"
 
@@ -529,18 +534,6 @@ def reparar_ou_adiar(
     return REPARO_FEITO, censo, resultado
 
 
-def _escreve_no_diario() -> bool:
-    """A saída é o diário do systemd? O ``JOURNAL_STREAM`` (``dispositivo:inode``) é o do
-    ``stdout`` ou do ``stderr`` quando a unidade escreve nele; num terminal, nunca."""
-    dito = os.environ.get("JOURNAL_STREAM", "")
-    for fd in (1, 2):
-        with contextlib.suppress(OSError):
-            marca = os.fstat(fd)
-            if dito == f"{marca.st_dev}:{marca.st_ino}":
-                return True
-    return False
-
-
 def _imprimir_relatorio(censo: Censo, *, so_o_que_mudou: bool = False) -> int:
     """O relatório do censo; ``so_o_que_mudou`` cala a contagem, o que se pulou por escolha e o
     «nada a avisar», e deixa o erro, o jogo sem wrapper e o aviso."""
@@ -649,7 +642,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.reparar:
-        quieto = args.so_o_que_mudou or _escreve_no_diario()
+        quieto = args.so_o_que_mudou or escreve_no_diario()
         vigia = garantir_o_vigia(dry_run=args.dry_run)
         if not quieto or vigia in (VIGIA_ESCRITO, VIGIA_ERRO):
             print(f"[sentinela-wrapper] vigia do jogo novo: {vigia}")
