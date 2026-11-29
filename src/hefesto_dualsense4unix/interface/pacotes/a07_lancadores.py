@@ -2099,13 +2099,8 @@ def _abrir_a_configuracao_do_lancador(mod_id: str) -> str:
 
 
 def _o_que_impede_a_configuracao(item: _Instalada) -> str:
-    """Por que a engrenagem do lançador não abre a configuração agora; vazio quando abre.
-
-    Abre só a extensão de lançador que declara o comando, ligada, com o «sim» em dia (nenhum
-    pedido do manifesto de agora fora do aceito, e o comando é um desses pedidos; nenhum aviso por
-    ver; nada esperando o «sim») e com o comando que passa de novo no conferidor do censo. O
-    desenho e o gesto perguntam a esta mesma função.
-    """
+    """Por que a engrenagem do lançador não abre agora (vazio: abre); o desenho e o gesto perguntam
+    aqui. Pede o «sim» em dia (o comando é um pedido dele), a extensão ligada e o censo."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _conferir_a_configuracao
     from hefesto_dualsense4unix.mods.instalador import aceitos_de, aviso_por_ver
     from hefesto_dualsense4unix.mods.manifesto import (
@@ -2141,8 +2136,7 @@ _AMBIENTE_DA_CONFIGURACAO = (
 
 
 def _ambiente_da_configuracao() -> dict[str, str]:
-    """O ambiente do programa de configuração: a sessão gráfica e as pastas da pessoa, com o
-    ``PATH`` só das pastas absolutas; nada do que a interface carrega a mais."""
+    """A sessão gráfica e as pastas da pessoa, com o ``PATH`` absoluto; nada a mais da interface."""
     import os
 
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (

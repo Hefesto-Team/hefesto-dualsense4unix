@@ -1026,10 +1026,8 @@ def _fixador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
 
 
 def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
-    """O campo de configuração do bloco é o comando que a engrenagem do lançador abre: uma lista de
-    textos não vazios e sem caractere de controle. O primeiro é um nome nu, que só o ``PATH``
-    acha, ou um arquivo da modificação escrito como caminho relativo explícito (``./bin/x``),
-    sem ``..``: o texto do «sim» mostra o que roda."""
+    """O comando que a engrenagem do lançador abre: textos imprimíveis, o primeiro um nome nu (só o
+    ``PATH`` o acha) ou ``./caminho`` da modificação, sem ``..``: o «sim» mostra o que roda."""
     if "configuracao" not in bloco:  # (noqa-acento)
         return
     comando = bloco["configuracao"]  # (noqa-acento)
@@ -1049,11 +1047,8 @@ def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
 
 
 def resolver_a_configuracao(pasta: Path, comando: Sequence[str]) -> list[str] | None:
-    """O ``argv`` do comando de configuração, ou ``None`` quando o programa não está onde ele diz.
-
-    ``./caminho`` é o arquivo da pasta da modificação, e só ele (o link que leva para fora não
-    vale); o nome nu é só o do ``PATH``, nas pastas absolutas dele, nunca o da modificação.
-    """
+    """O ``argv`` da configuração, ou ``None``: ``./caminho`` só dentro da pasta (o link para fora
+    não vale), o nome nu só nas pastas absolutas do ``PATH``."""
     primeiro = comando[0]
     if primeiro.startswith("./"):
         alvo = pasta / primeiro[2:]
@@ -1067,8 +1062,7 @@ def resolver_a_configuracao(pasta: Path, comando: Sequence[str]) -> list[str] | 
 
 
 def caminhos_absolutos_do_path() -> str:
-    """O ``PATH`` da sessão só com as pastas absolutas: a vazia e a relativa achariam o programa
-    na pasta de trabalho."""
+    """O ``PATH`` da sessão só com as pastas absolutas."""
     pastas = os.environ.get("PATH", "/usr/bin:/bin").split(os.pathsep)
     return os.pathsep.join(p for p in pastas if os.path.isabs(p)) or "/usr/bin:/bin"
 
