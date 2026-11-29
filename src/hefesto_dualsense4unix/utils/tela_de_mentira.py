@@ -4,17 +4,53 @@ from __future__ import annotations
 
 import atexit
 import contextlib
+import ctypes
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 _XVFB: subprocess.Popen[bytes] | None = None
 
 _JA_FEITO = False
+
+_PR_SET_PDEATHSIG = 1
+
+
+def _carregar_o_prctl() -> Any:
+    """O ``prctl`` da libc, resolvido UMA vez no processo pai. ``None`` fora do Linux."""
+    try:
+        return ctypes.CDLL("libc.so.6", use_errno=True).prctl
+    except (OSError, AttributeError):
+        return None
+
+
+_PRCTL = _carregar_o_prctl()
+
+
+def _morrer_com_o_pai(pai: int) -> Callable[[], None]:
+    """O ``preexec_fn`` do ``Xvfb``: SIGTERM quando o pai morrer, e sai se o pai já morreu.
+
+    O ``atexit`` não roda quando o pai morre por ``os._exit`` ou SIGKILL; o kernel roda. O pai é
+    conferido depois do ``prctl``: se ele morreu entre o ``fork`` e o ``prctl``, o sinal não vem.
+    """
+    prctl = _PRCTL
+
+    def preso() -> None:
+        if prctl is None:
+            return
+        with contextlib.suppress(Exception):
+            prctl(_PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+        if os.getppid() != pai:
+            os._exit(0)
+
+    return preso
 
 
 def _ha_sessao_viva() -> bool:
@@ -106,6 +142,7 @@ def garantir_tela_de_mentira(*, anunciar: bool = True) -> str | None:
             [xvfb, f":{numero}", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            preexec_fn=_morrer_com_o_pai(os.getpid()),
         )
         if not _a_tela_e_deste_xvfb(proc, numero):
             _encerrar(proc)
