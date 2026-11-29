@@ -48,6 +48,18 @@ def _por_kernel() -> dict[str, dict[str, str]]:
     return saida
 
 
+def _camadas(pasta: Path) -> list[Path]:
+    camadas = [pasta]
+    while (herda := camadas[-1] / "herda.txt").is_file():
+        camadas.append(pasta.parent / herda.read_text(encoding="utf-8").strip())
+    return camadas
+
+
+def _do_kernel(pasta: Path, nome: str) -> Path:
+    """O arquivo da pasta do kernel, ou o da pasta herdada (`herda.txt`)."""
+    return next(c / nome for c in _camadas(pasta) if (c / nome).exists())
+
+
 def _sha(caminho: Path) -> str:
     return hashlib.sha256(caminho.read_bytes()).hexdigest()
 
@@ -83,15 +95,15 @@ def test_o_fonte_de_cada_kernel_e_o_de_fabrica_dele_mais_a_serie(
         pytest.skip("sem o patch(1) nesta máquina")
     campos = _por_kernel()[build]
     pasta = POR_KERNEL / build
-    assert _sha(pasta / f"{DRIVER}.c") == campos["SHA256_PATCHED_C"]
-    assert _sha(pasta / "hid-ids.h") == campos["SHA256_HID_IDS_H"]
-    assert sorted(p.name for p in (pasta / "patch").glob("*.patch")) == sorted(_serie())
+    assert _sha(_do_kernel(pasta, f"{DRIVER}.c")) == campos["SHA256_PATCHED_C"]
+    assert _sha(_do_kernel(pasta, "hid-ids.h")) == campos["SHA256_HID_IDS_H"]
+    assert sorted(p.name for p in _do_kernel(pasta, "patch").glob("*.patch")) == sorted(_serie())
     copia = tmp_path / f"{DRIVER}.c"
-    copia.write_bytes((pasta / f"{DRIVER}.c").read_bytes())
+    copia.write_bytes(_do_kernel(pasta, f"{DRIVER}.c").read_bytes())
     for nome in reversed(_serie()):
         resultado = subprocess.run(
             ["patch", "-R", "-p3", "-F0", "-s", str(copia)],
-            input=(pasta / "patch" / nome).read_bytes(),
+            input=(_do_kernel(pasta, "patch") / nome).read_bytes(),
             capture_output=True,
             timeout=30,
             check=False,
