@@ -16,11 +16,16 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - o ``ler_registro`` sem a queda para o ``.antes`` reprova
   ``test_registro_truncado_com_a_copia_boa_carrega_a_copia``;
 - o ``_separar`` que descarta a linha estranha reprova
-  ``test_a_entrada_que_este_hefesto_nao_valida_sobrevive_a_um_gravar``.
+  ``test_a_entrada_que_este_hefesto_nao_valida_sobrevive_a_um_gravar``;
+- o ``_gravar_firme`` sem o ``fsync`` do arquivo novo reprova
+  ``test_o_registro_gravado_vai_para_o_disco_com_fsync`` (a versão que só contava as chamadas
+  passava com o ``fsync`` da pasta sozinho).
 """
 from __future__ import annotations
 
 import json
+import os
+import stat
 import threading
 import time
 from pathlib import Path
@@ -208,11 +213,18 @@ def test_a_entrada_que_este_hefesto_nao_valida_sobrevive_a_um_gravar(
 def test_o_registro_gravado_vai_para_o_disco_com_fsync(
         lar: Lugares, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     instalar(str(_fonte(tmp_path, "alfa")), lugares=lar)
-    chamados: list[int] = []
+    chamados: list[str] = []
     real = instalador.os.fsync
-    monkeypatch.setattr(instalador.os, "fsync", lambda fd: (chamados.append(fd), real(fd))[1])
+
+    def _anota(fd: int) -> None:
+        modo = os.fstat(fd).st_mode
+        chamados.append("pasta" if stat.S_ISDIR(modo) else "arquivo" if stat.S_ISREG(modo) else "?")
+        real(fd)
+
+    monkeypatch.setattr(instalador.os, "fsync", _anota)
     _ligar(lar, "alfa")
-    assert len(chamados) >= 2, "o gravar não sincronizou o arquivo e a pasta"
+    assert "arquivo" in chamados, "o gravar não sincronizou o arquivo novo antes do rename"
+    assert "pasta" in chamados, "o gravar não sincronizou a pasta depois do rename"
     assert (lar.registro.stat().st_mode & 0o777) == 0o600
 
 

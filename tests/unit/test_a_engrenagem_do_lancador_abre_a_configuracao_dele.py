@@ -17,7 +17,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 - o comando de configuração tirado do ``alcances_do_sim`` reprova
   ``test_o_comando_de_configuracao_entra_no_sim_como_abrir_fora_da_caixa``;
 - o ``_conferir_a_configuracao`` arrancado do ``censo_dos_lancadores`` reprova
-  ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``.
+  ``test_o_censo_recusa_a_configuracao_que_nao_e_um_comando``;
+- a conferência do «sim» arrancada do ``_abrir_a_configuracao_do_lancador`` reprova
+  ``test_a_extensao_sem_o_sim_nao_abre_a_configuracao`` e
+  ``test_o_comando_que_mudou_depois_do_sim_nao_abre`` (o comando rodava fora da caixa sem o «sim»).
 """
 from __future__ import annotations
 
@@ -153,6 +156,15 @@ def test_o_quadro_do_produto_so_traz_a_engrenagem_de_quem_tem_o_que_abrir(
     assert 'data-gesto="configurar-modificacao"' in linha("heroic")
 
 
+def _ligar(lar, mod_id: str) -> None:  # noqa: F811
+    from hefesto_dualsense4unix.mods.instalador import ligar, manifesto_instalado
+    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
+
+    manifesto = manifesto_instalado(mod_id, lugares=lar)
+    ligar(mod_id, permissoes_vistas=pedidos_do_sim(manifesto), aviso_visto=manifesto.aviso or "",
+          lugares=lar)
+
+
 class _Popen:
     chamadas: ClassVar[list[dict[str, Any]]] = []
 
@@ -164,6 +176,7 @@ def test_o_clique_na_engrenagem_abre_o_comando_da_extensao_solto_da_interface(
         lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
@@ -190,9 +203,39 @@ def test_o_programa_que_nao_existe_recusa_dizendo_qual(
         lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch", configuracao=["nao-existe-aqui"]))
+    _ligar(lar, "retroarch")
     monkeypatch.setattr("shutil.which", lambda nome: None)
     with pytest.raises(RuntimeError, match="nao-existe-aqui"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+
+
+def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match="ainda não teve o «sim»"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas == [], "o comando rodou fora da caixa sem o «sim»"
+
+
+def test_o_comando_que_mudou_depois_do_sim_nao_abre(
+        lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811
+    a07 = _a07()
+    _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
+    _ligar(lar, "retroarch")
+    instalado = lar.codigo / "retroarch" / "hefesto-mod.json"
+    manifesto = json.loads(instalado.read_text(encoding="utf-8"))
+    manifesto["lancador"]["configuracao"] = ["outro", "--tudo"]  # (noqa-acento)
+    instalado.write_text(json.dumps(manifesto), encoding="utf-8")
+    _Popen.chamadas = []
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr("shutil.which", lambda nome: f"/usr/bin/{nome}")
+    with pytest.raises(RuntimeError, match="ainda não teve o «sim»"):
+        a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
+    assert _Popen.chamadas == []
 
 
 def test_o_gesto_entra_na_lista_dos_que_gravam_e_dos_sem_eco() -> None:
