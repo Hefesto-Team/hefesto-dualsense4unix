@@ -187,7 +187,7 @@ def test_o_endereco_do_aceso_nao_mora_no_container(a02):
 
     O defeito de 01/09 **não é o endereço; é o ALVO**. O piloto resolve
     `const alvo = el.dataset.hefAlvo || 'texto'`
-    (`interface/hefesto_vivo.py:241`), e só o ramo padrão chama `textContent`
+    (`interface/hefesto_vivo.py:270`), e só o ramo padrão chama `textContent`
     (`:915`). Um container com alvo declarado nunca passa por ali.
 
     Então a régua passa a proibir o que de fato apaga: endereço no container

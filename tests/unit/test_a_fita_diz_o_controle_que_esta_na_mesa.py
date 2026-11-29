@@ -22,7 +22,7 @@ sobre um controle branco.
    `radio_aciona = não`), então com um controle no BT a fita morria a cada
    tique — e a tela ficava com o mockup para sempre;
 3. ``fita()`` devolvia a string RECUADA. O ``outerHTML`` que o navegador
-   devolve não tem recuo, então a comparação de ``hefesto_vivo.py:201`` nunca
+   devolve não tem recuo, então a comparação de ``hefesto_vivo.py:230`` nunca
    casava: a fita se trocava inteira **a cada tique**, e cada troca deixava
    para trás o nó de texto dos quatro espaços. Medido: 29 tiques, 29 pinturas;
    com o recuo fora, 29 tiques e **2** pinturas.

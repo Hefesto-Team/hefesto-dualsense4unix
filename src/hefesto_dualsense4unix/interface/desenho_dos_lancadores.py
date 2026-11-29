@@ -97,7 +97,7 @@ def _e(txt: object) -> str:
     aparelho em `interface/conexoes`).
 
     O `quote=False` impede um LAÇO INFINITO: o piloto só reescreve quando `innerHTML !== valor`
-    (`hefesto_vivo.py:263` no campo, `:944` no bloco), comparações de TEXTO LITERAL cujo lado
+    (`hefesto_vivo.py:292` no campo, `:944` no bloco), comparações de TEXTO LITERAL cujo lado
     esquerdo é o que o DOM **devolve**; se a grafia emitida não for a que o DOM devolve, a
     comparação nunca casa. Medido no WebKit da janela do usuário em 02/09/2026 (`<div>` solto,
     `innerHTML` de ida e volta, seis caracteres nas duas grafias, 28 casos):
