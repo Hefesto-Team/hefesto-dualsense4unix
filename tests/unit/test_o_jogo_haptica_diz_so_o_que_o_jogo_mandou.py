@@ -238,6 +238,7 @@ MISTURAS = {
 
 @pytest.mark.parametrize("nome", sorted(MISTURAS))
 def test_o_que_o_hefesto_toca_sozinho_nao_vira_jogo(relogio: _Relogio, nome: str) -> None:
+    """D-2911-O-JOGO-HAPTICA-DIZ-SO-O-QUE-O-JOGO-MANDOU."""
     monitor = _Monitor(relogio, MISTURAS[nome], 0.0, 120)
 
     eventos = _correr_no_radio(monitor)
