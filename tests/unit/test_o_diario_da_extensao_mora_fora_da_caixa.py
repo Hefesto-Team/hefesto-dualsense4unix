@@ -365,17 +365,18 @@ def test_a_abertura_nao_espera_a_poda_alem_do_teto(
     monkeypatch.setattr(
         supervisor_mod, "_aparar_o_diario", lambda *_a: solta.wait(2 * teto.TRAVA_S))
 
-    async def corrida() -> tuple[bool, list[str]]:
+    async def corrida() -> list[str]:
         await supervisor_mod._preparar_com_teto(
             tmp_path / "velho.log", tmp_path / "diario.log", 0.2)
-        return solta.is_set(), [f.name for f in threading.enumerate()]
+        return [f.name for f in threading.enumerate()]
 
     try:
-        solta_na_volta, fios = _em_fio(lambda: asyncio.run(corrida()))
+        fios = _em_fio(lambda: asyncio.run(corrida()))
     finally:
         solta.set()
 
-    assert not solta_na_volta, "a abertura voltou porque a poda acabou, e não pelo teto"
+    assert [nome for nome in fios if nome.startswith("mods-preparo-")], (
+        f"a abertura voltou com a poda já solta, e não pelo teto: {fios}")
     assert not [nome for nome in fios if nome.startswith("asyncio_")], fios
 
 
@@ -456,11 +457,13 @@ def test_a_parada_durante_a_poda_nao_abre_o_processo(
     async def corrida() -> int:
         supervisor = teto._supervisor(lar)
         await supervisor.iniciar()
+        tarefa = supervisor._vigiadas[_ID].tarefa
+        assert tarefa is not None
         try:
             await teto._esperar_o_fio(na_poda)
             await supervisor._parar_uma(_ID)
             solta.set()
-            await asyncio.sleep(0.3)
+            await teto._esperar(asyncio.wait({tarefa}))
             return len(supervisor.porta._fichas)
         finally:
             await supervisor.parar()
@@ -482,9 +485,14 @@ def test_a_parada_durante_a_abertura_mata_o_grupo_antes_de_registrar(
         supervisor = teto._supervisor(lar)
         nasceu = asyncio.Event()
 
+        tarefas: list[asyncio.Task[Any]] = []
+
         async def parada_no_meio(*argv: Any, **kw: Any) -> Any:
             processo = await abrir(*argv, **kw)
             abertos.append(processo)
+            tarefa = asyncio.current_task()
+            assert tarefa is not None
+            tarefas.append(tarefa)
             nasceu.set()
             await supervisor._parar_uma(_ID)
             return processo
@@ -494,7 +502,7 @@ def test_a_parada_durante_a_abertura_mata_o_grupo_antes_de_registrar(
         try:
             await teto._esperar(nasceu.wait())
             await teto._esperar(abertos[0].wait())
-            await asyncio.sleep(0.1)
+            await teto._esperar(asyncio.wait(set(tarefas)))
             return len(supervisor.porta._fichas), abertos[0].returncode
         finally:
             await supervisor.parar()

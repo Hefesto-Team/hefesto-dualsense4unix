@@ -705,7 +705,8 @@ def test_na_caixa_o_que_a_modificacao_abriu_morre_com_o_usuario(
             antes = _com_a_marca(marca)
         finally:
             await supervisor.parar()
-        await asyncio.sleep(0.3)
+        with contextlib.suppress(AssertionError):
+            await _ate(lambda: not _com_a_marca(marca))
         return antes, _com_a_marca(marca)
 
     try:
