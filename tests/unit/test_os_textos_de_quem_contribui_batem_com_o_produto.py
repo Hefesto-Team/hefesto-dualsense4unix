@@ -5,6 +5,7 @@ ou itálico, na coluna «na tela» das seções 2 e 3, o que as páginas publica
 """
 from __future__ import annotations
 
+import html
 import re
 from pathlib import Path
 
@@ -58,10 +59,19 @@ def rotulos_que_a_tela_nao_escreve(glossario: str, paginas: str) -> list[str]:
     return [r for r in rotulos_da_tela(glossario) if r.lower() not in paginas]
 
 
+def texto_visivel(pagina: str) -> str:
+    """O que a página escreve para quem usa: o texto e as dicas (`title`), sem CSS nem classe."""
+    sem_codigo = re.sub(r"<style.*?</style>|<script.*?</script>|<!--.*?-->", " ", pagina,
+                        flags=re.DOTALL)
+    dicas = " ".join(re.findall(r'title="([^"]*)"', sem_codigo))
+    texto = re.sub(r"<[^>]+>", " ", sem_codigo) + " " + dicas
+    return re.sub(r"\s+", " ", html.unescape(texto))
+
+
 def _paginas() -> str:
     arquivos = sorted(PAGINAS.glob("*.html"))
     assert len(arquivos) >= 10, "as páginas publicadas sumiram"
-    return " ".join(a.read_text(encoding="utf-8") for a in arquivos).lower()
+    return " ".join(texto_visivel(a.read_text(encoding="utf-8")) for a in arquivos).lower()
 
 
 def test_o_security_cita_toda_porta_e_todo_socket_do_produto() -> None:
@@ -97,6 +107,18 @@ def test_a_regua_do_glossario_morde_no_rotulo_que_a_tela_perdeu() -> None:
     plantado = GLOSSARIO.read_text(encoding="utf-8").replace(
         "| **Experimental** |", "| **Jogar pelo Hefesto** · **Experimental** |")
     assert rotulos_que_a_tela_nao_escreve(plantado, _paginas()) == ["Jogar pelo Hefesto"]
+
+
+def test_a_regua_do_glossario_nao_le_a_classe_nem_o_css() -> None:
+    """Nome de classe e de CSS não é o que a tela escreve: `apagado` é classe, não rótulo."""
+    pagina = (
+        '<style>.apagado{}</style><b class="apagado chip">Ligado</b><span title="A dica">x</span>')
+    assert "apagado" not in texto_visivel(pagina).lower()
+    assert "chip" not in texto_visivel(pagina).lower()
+    assert "Ligado" in texto_visivel(pagina) and "A dica" in texto_visivel(pagina)
+    plantado = GLOSSARIO.read_text(encoding="utf-8").replace(
+        "| apagado (botão cinza", "| **apagado** (botão cinza")
+    assert rotulos_que_a_tela_nao_escreve(plantado, _paginas()) == ["apagado"]
 
 
 @pytest.mark.parametrize("termo", TERMOS_NOVOS)
