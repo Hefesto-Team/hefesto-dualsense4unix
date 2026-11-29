@@ -646,10 +646,11 @@ def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
     """Uma linha ``[gesto]`` com os caminhos que o gesto vai tocar, antes de tocá-los.
 
     O canário da suíte lê o diário do lar de verdade e reconhece por essa linha a escrita de
-    quem usa. Sem ``tocados``, os caminhos são o código e os dados de cada id e o registro, mais
-    a guarda da versão de antes quando o gesto é atualizar ou a guarda já existe; com ele, só os
-    que o gesto toca. A volta passa do teto para o ``.1``; o diário que não abre nunca barra o
-    gesto.
+    quem usa. Sem ``tocados``, os caminhos são o código e os dados de cada id e o registro (com a
+    cópia ``.antes`` e a trava ``.trava`` ao lado dele), mais a guarda da versão de antes quando
+    o gesto é atualizar ou a guarda já existe; com ele, só os que o gesto toca (e, se o registro
+    é um deles, a cópia e a trava dele). A volta passa do teto para o ``.1``; o diário que não
+    abre nunca barra o gesto.
     """
     if tocados is None:
         caminhos = []
@@ -661,6 +662,9 @@ def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
         caminhos.append(str(lg.registro))
     else:
         caminhos = [str(p) for p in tocados]
+    if str(lg.registro) in caminhos:
+        caminhos += [str(_copia_do_registro(lg.registro)),
+                     str(lg.registro.with_name(lg.registro.name + SUFIXO_DA_TRAVA))]
     diario = lg.diario_dos_gestos
     with contextlib.suppress(OSError):
         linha = (f"{time.strftime('%Y-%m-%d %H:%M:%S')} [gesto] mod {verbo} {' '.join(ids)} → "
