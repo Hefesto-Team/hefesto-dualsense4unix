@@ -6,6 +6,8 @@ O-PULO-DA-SUITE-TEM-CENSO-E-A-SONDA-NAO-ESCONDE-FALHA-01. O `rodar-a-suite.sh` p
 `a_sonda_do_webkit_subiu` do `conftest.py` só pula quando a máquina não tem tela e reprova em
 qualquer outro rc do filho.
 
+Prova da D-2911-O-PULO-DA-SUITE-TEM-CENSO-E-A-SONDA-NAO-ESCONDE-FALHA.
+
 A MORDIDA: com o `raise` no começo da sonda de um dos dez arquivos, sob `xvfb-run -a`, o pulo era
 «o WebKit não subiu na tela de mentira» e o teste saía `skipped`; com o ajudante sai `failed`.
 Tire do `conferir_a_arvore` o casamento com o censo e o teste da razão nova passa a aprovar.

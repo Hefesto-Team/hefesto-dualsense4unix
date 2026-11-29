@@ -13,6 +13,7 @@ reprova `test_a_perna_nao_medida_nunca_vira_passou`; tirar a coluna `runtime` da
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -152,14 +153,54 @@ def test_o_recibo_do_repositorio_tem_a_coluna_runtime() -> None:
     assert tuple(cabecalho.split(",")) == qp.CAMPOS_DO_RECIBO
 
 
-def test_o_buildid_do_runtime_sai_da_pasta_instalada(r: ModuleType, tmp_path: Path) -> None:
-    (tmp_path / "steamapps").mkdir()
-    (tmp_path / "steamapps" / f"appmanifest_{r.APPID_DO_RUNTIME}.acf").write_text(
-        '"AppState"\n{\n\t"buildid"\t\t"26116036"\n}\n', encoding="utf-8"
+def test_o_buildid_do_runtime_sai_do_versions_da_imagem(r: ModuleType, tmp_path: Path) -> None:
+    (tmp_path / "VERSIONS.txt").write_text(
+        "#Name\tVersion\t\tRuntime\tRuntime_Version\tComment\n"
+        "depot\t4.0.20261021.265997\t\t\t# Overall version number\n"
+        "pressure-vessel\t0.20261021.0\t\t\t\n",
+        encoding="utf-8",
     )
-    assert r.buildid_do_runtime(tmp_path) == "26116036"
+    assert r.buildid_do_runtime(tmp_path) == "4.0.20261021.265997"
     assert r.buildid_do_runtime(tmp_path / "outra") == ""
     assert r.buildid_do_runtime(None) == ""
+    assert not hasattr(r, "APPID_DO_RUNTIME"), "o runtime não se pede mais ao steamcmd"
+
+
+def _rodar_o_main(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *extra: str
+) -> tuple[str, dict[str, Any]]:
+    pino = (RAIZ / "assets" / "sonda-proton" / "pino.txt").read_text(encoding="utf-8")
+    sha = next(x.split("=", 1)[1] for x in pino.splitlines() if x.startswith("sha256="))
+    monkeypatch.setattr(r, "na_vm_ou_no_ci", lambda *_a, **_k: True)
+    monkeypatch.setattr(r, "sha256", lambda _c: sha)
+    monkeypatch.setattr(qp, "ficha", lambda *_a, **_k: qp.Ficha(versao="GE-Proton11-12-x86_64"))
+    monkeypatch.setattr(r, "rodada", lambda *_a, **_k: r.Resultado([], {}, {}, 0))
+    slr = tmp_path / "slr"
+    slr.mkdir()
+    (slr / "VERSIONS.txt").write_text("depot\t4.0.20261021.265997\t\t\t#\n", encoding="utf-8")
+    saida, relato = tmp_path / "linha.csv", tmp_path / "relato.json"
+    argv = [str(tmp_path), "--sonda", str(tmp_path / "s.exe"), "--tarball-sha256", "a" * 64,
+            "--runtime", str(slr), "--saida", str(saida), "--relato", str(relato), *extra]
+    assert r.main(argv) == 0
+    return saida.read_text(encoding="utf-8"), json.loads(relato.read_text(encoding="utf-8"))
+
+
+def test_o_recibo_leva_o_buildid_da_imagem_e_o_relato_o_digest(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """D-2911-O-RUNTIME-DA-RODADA-VEM-DA-IMAGEM-PUBLICA."""
+    linha, relato = _rodar_o_main(r, monkeypatch, tmp_path, "--runtime-digest", "d" * 64)
+    (lida,) = qp.ler_recibo(",".join(qp.CAMPOS_DO_RECIBO) + "\n" + linha)
+    assert lida["runtime"] == "4.0.20261021.265997" and lida["veredito"] == qp.VEREDITO_PASSOU
+    assert relato["runtime"] == {"buildid": "4.0.20261021.265997", "sha256": "d" * 64}
+
+
+def test_o_buildid_lido_do_os_release_da_imagem_vence_o_versions(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    linha, relato = _rodar_o_main(r, monkeypatch, tmp_path, "--runtime-buildid", "4.0.20261110.1")
+    assert linha.strip().endswith(",4.0.20261110.1")
+    assert relato["runtime"]["buildid"] == "4.0.20261110.1"
 
 
 def test_o_runtime_entra_no_comando_da_sonda(r: ModuleType) -> None:
@@ -206,8 +247,28 @@ def test_o_fluxo_so_roda_a_mao_e_leva_o_runtime_ao_recibo() -> None:
     assert job["timeout-minutes"] <= 120
     texto = FLUXO.read_text(encoding="utf-8")
     assert "s/^compilar=//p' pino.txt" in texto
-    assert "runtime=(--runtime slr)" in texto and "appmanifest_${SLR_APPID}.acf" in texto
+    assert "--runtime slr" in texto and "--runtime-buildid" in texto and "--runtime-digest" in texto
     assert texto.index("80-prazo") < texto.index("apt-get")
+
+
+def test_o_fluxo_traz_o_runtime_da_imagem_publica_e_nao_depende_do_steamcmd() -> None:
+    """D-2911-O-RUNTIME-DA-RODADA-VEM-DA-IMAGEM-PUBLICA: o `steamcmd` anônimo não baixa o appid
+    4183110 («Missing configuration»); o runtime vem da imagem pública, conferido pelo SHA256SUMS,
+    e a rodada sem ele reprova em vez de rodar o Proton fora do container."""
+    texto = FLUXO.read_text(encoding="utf-8")
+    codigo = "\n".join(x for x in texto.splitlines() if not x.lstrip().startswith("#"))
+    for proibido in ("steamcmd", "SLR_APPID", "app_update", "appmanifest_", "lib32gcc"):
+        assert proibido not in codigo, proibido
+    assert "repo.steampowered.com/steamrt4/images/" in codigo
+    assert "SteamLinuxRuntime_4.tar.xz" in codigo and "SHA256SUMS" in codigo
+    assert "/usr/lib/os-release" in codigo and "BUILD_ID" in codigo
+    assert "slr_digest=" in codigo and "slr_buildid=" in codigo
+    fluxo = yaml.safe_load(texto)
+    (job,) = fluxo["jobs"].values()
+    (passo,) = [p for p in job["steps"] if "SteamLinuxRuntime_4.tar.xz" in str(p.get("run", ""))]
+    assert passo["continue-on-error"] == "${{ inputs.passo == 'medir' }}"
+    matriz = next(p for p in job["steps"] if p.get("name") == "A matriz da rodada")
+    assert "slr/_v2-entry-point ] ||" in matriz["run"] and "exit 1" in matriz["run"]
 
 
 def test_a_sonda_so_usa_a_chave_que_o_mingw_do_runner_declara() -> None:
