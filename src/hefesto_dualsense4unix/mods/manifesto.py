@@ -153,6 +153,10 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Ligar num controle o som do jogo na vibração e a vibração ao apertar o L2 e o R2, só "
         "enquanto a extensão pede."
     ),
+    "escrever:alto_falante": (
+        "Escolher num controle se o alto-falante toca só o som do jogo ou o som inteiro do "
+        "computador, e o volume dele, só enquanto a extensão pede."
+    ),
     "escrever:mira": (
         "Deixar a mira do giroscópio mais pesada por alguns segundos, e desligar o giroscópio de "
         "um controle enquanto a extensão está ligada."

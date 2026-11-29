@@ -3659,6 +3659,84 @@ class PedidosDoCorpo:
             0.0 if motores is None else motores.forca_dos_motores)
 
 
+FONTE_JOGO = "jogo"
+FONTE_TUDO = "tudo"
+FONTES_DO_ALTO_FALANTE = (FONTE_JOGO, FONTE_TUDO)
+PEDIDOS_DO_ALTO_FALANTE_POR_EXTENSAO = 8
+
+
+@dataclass(frozen=True)
+class PedidoDoAltoFalante:
+    """O que uma extensão pede ao alto-falante: a ``fonte`` (``jogo`` ou ``tudo``) e o ``volume``
+    de 0 a 1; ``None`` não pede."""
+
+    fonte: str | None = None
+    volume: float | None = None
+
+
+class PedidosDoAltoFalante:
+    """Os pedidos do alto-falante, por controle e com prazo: vale o volume mais alto e a fonte
+    mais larga."""
+
+    def __init__(self, relogio: Callable[[], float] = time.monotonic) -> None:
+        self._relogio = relogio
+        self._pedidos: dict[tuple[str, str], tuple[PedidoDoAltoFalante, float]] = {}
+        self._trava = threading.Lock()
+        self.acordar: Callable[[], object] | None = None
+
+    def em_curso(self) -> bool:
+        with self._trava:
+            return bool(self._pedidos)
+
+    def pedir(self, dono: str, uniq: str, pedido: PedidoDoAltoFalante, ate_ms: int) -> None:
+        if self.acordar is not None:
+            self.acordar()
+        if not 0 < ate_ms <= PRAZO_MAXIMO_DO_CORPO_MS:
+            raise ValueError(f"o prazo vai de 1 a {PRAZO_MAXIMO_DO_CORPO_MS} ms")
+        if pedido.fonte is not None and pedido.fonte not in FONTES_DO_ALTO_FALANTE:
+            raise ValueError("a fonte é «jogo» ou «tudo»")
+        if pedido.volume is not None and not 0.0 <= pedido.volume <= 1.0:
+            raise ValueError("o volume vai de 0 a 1")
+        chave = (dono, norm_mac(uniq) or uniq)
+        with self._trava:
+            if pedido.fonte is None and pedido.volume is None:
+                self._pedidos.pop(chave, None)
+                return
+            agora = self._relogio()
+            for velha in [c for c, (_p, ate) in self._pedidos.items() if ate <= agora]:
+                del self._pedidos[velha]
+            if chave not in self._pedidos and sum(
+                    1 for c in self._pedidos if c[0] == dono
+            ) >= PEDIDOS_DO_ALTO_FALANTE_POR_EXTENSAO:
+                raise ValueError(
+                    f"no máximo {PEDIDOS_DO_ALTO_FALANTE_POR_EXTENSAO} controles com pedido "
+                    "de alto-falante por extensão")
+            self._pedidos[chave] = (pedido, agora + ate_ms / 1000.0)
+
+    def soltar(self, dono: str) -> None:
+        with self._trava:
+            for chave in [c for c in self._pedidos if c[0] == dono]:
+                del self._pedidos[chave]
+
+    def _vivos(self) -> list[tuple[str, PedidoDoAltoFalante]]:
+        agora = self._relogio()
+        with self._trava:
+            for chave in [c for c, (_p, ate) in self._pedidos.items() if ate <= agora]:
+                del self._pedidos[chave]
+            return [(c[1], p) for c, (p, _ate) in self._pedidos.items()]
+
+    def valendo(self) -> dict[str, PedidoDoAltoFalante]:
+        """O que vale em cada controle com pedido vivo: a fonte mais larga e o volume mais alto."""
+        saida: dict[str, PedidoDoAltoFalante] = {}
+        for uniq, pedido in self._vivos():
+            antes = saida.get(uniq, PedidoDoAltoFalante())
+            fonte = FONTE_TUDO if FONTE_TUDO in (antes.fonte, pedido.fonte) else (
+                antes.fonte or pedido.fonte)
+            volumes = [v for v in (antes.volume, pedido.volume) if v is not None]
+            saida[uniq] = PedidoDoAltoFalante(fonte, max(volumes, default=None))
+        return saida
+
+
 @dataclass
 class ToqueDeFora:
     origem: str
@@ -3692,6 +3770,9 @@ class FonteDeFora:
         tocar_lados: Callable[[str, int, int], object] = lambda uniq, esquerdo, direito: False,
         desfecho_do_corpo: Callable[[str], str | None] = lambda uniq: None,
         tocar_som: Callable[[str, Any], object] = lambda uniq, recorte: False,
+        levar_a_fonte: Callable[[str, str | None], object] = lambda uniq, fonte: False,
+        levar_o_volume: Callable[[str, float | None], object] = lambda uniq, volume: False,
+        desfecho_do_alto_falante: Callable[[str], str | None] = lambda uniq: None,
         relogio: Callable[[], float] = time.monotonic,
     ) -> None:
         self.relogio = relogio
@@ -3704,6 +3785,9 @@ class FonteDeFora:
         self.tocar_lados = tocar_lados
         self.desfecho_do_corpo = desfecho_do_corpo
         self.tocar_som = tocar_som
+        self.levar_a_fonte = levar_a_fonte
+        self.levar_o_volume = levar_o_volume
+        self.desfecho_do_alto_falante = desfecho_do_alto_falante
         self._vivos: dict[tuple[str, str, str], list[PedidoVivo]] = {}
         self._vencedor: dict[tuple[str, str, str], tuple[str, float]] = {}
         self.padroes: dict[tuple[str, str], PadraoDeFora] = {}
@@ -3714,6 +3798,8 @@ class FonteDeFora:
         self._trava = threading.Lock()
         self.acordar: Callable[[], object] | None = None
         self.corpo = PedidosDoCorpo(lambda: self.relogio())
+        self.alto_falante = PedidosDoAltoFalante(lambda: self.relogio())
+        self._no_alto_falante: dict[str, PedidoDoAltoFalante] = {}
         self.contadores: dict[str, int] = {
             "pedidos": 0, "escritas": 0, "recusas_do_modo": 0, "recusas_do_teto": 0,
             "mais_fracos": 0, "pelo_motor": 0,
@@ -3728,7 +3814,8 @@ class FonteDeFora:
         ``andar`` não tem o que fazer."""
         with self._trava:
             sem_nada = not (self._vivos or self.toques or self._devolver)
-        return sem_nada and not self.corpo.em_curso()
+        return (sem_nada and not self.corpo.em_curso() and not self.alto_falante.em_curso()
+                and not self._no_alto_falante)
 
     def _podar(self, chave: tuple[str, str, str], agora: float) -> list[PedidoVivo]:
         vivos = []
@@ -3855,6 +3942,7 @@ class FonteDeFora:
         self.sons = {k: p for k, p in self.sons.items() if k[0] != origem}
         self.toques = {k: t for k, t in self.toques.items() if t.origem != origem}
         self.corpo.soltar(origem)
+        self.alto_falante.soltar(origem)
 
     def registrar(self, origem: str, ident: str, padrao: PadraoDeFora) -> None:
         if (origem, ident) not in self.padroes and sum(
@@ -3972,7 +4060,44 @@ class FonteDeFora:
                     pedido.coberto = False
                     pedido.reescrever()
                     escritas += 1
-        return escritas + self._devolver_o_que_venceu()
+        return escritas + self._devolver_o_que_venceu() + self._acertar_o_alto_falante()
+
+    def _acertar_o_alto_falante(self) -> int:
+        """O alto-falante segue o pedido vivo, e o que o perdeu volta ao que era."""
+        querido = self.alto_falante.valendo()
+        partes = (("fonte", self.levar_a_fonte), ("volume", self.levar_o_volume))
+        feitas = 0
+        for uniq in [u for u in self._no_alto_falante if u not in querido]:
+            for _campo, levar in partes:
+                self._levar_ao_alto_falante(levar, uniq, None)
+            del self._no_alto_falante[uniq]
+            feitas += 1
+        for uniq, pedido in querido.items():
+            if self.desfecho_do_alto_falante(uniq) is not None and uniq not in (
+                    self._no_alto_falante):
+                continue
+            ja = self._no_alto_falante.get(uniq, PedidoDoAltoFalante())
+            for campo, levar in partes:
+                valor = getattr(pedido, campo)
+                if valor != getattr(ja, campo) and self._levar_ao_alto_falante(
+                        levar, uniq, valor):
+                    ja = replace(ja, **{campo: valor})
+                    feitas += 1
+            if ja == PedidoDoAltoFalante():
+                self._no_alto_falante.pop(uniq, None)
+            else:
+                self._no_alto_falante[uniq] = ja
+        return feitas
+
+    @staticmethod
+    def _levar_ao_alto_falante(
+        levar: Callable[[str, Any], object], uniq: str, valor: Any,
+    ) -> bool:
+        try:
+            return bool(levar(uniq, valor)) or valor is None
+        except Exception:
+            logger.warning("tato_de_fora_alto_falante_falhou", uniq=uniq, exc_info=True)
+            return valor is None
 
     def _devolver_o_que_venceu(self) -> int:
         pendentes, self._devolver = self._devolver, []
@@ -4135,6 +4260,54 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
         quem = falante()
         return bool(quem is not None and quem.tocar_o_estalo(uniq, recorte))
 
+    def levar_a_fonte(uniq: str, pedida: str | None) -> bool:
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import FONTE_MIX, FONTE_SFX
+
+        quem = falante()
+        pedir = getattr(quem, "pedir_a_fonte", None)
+        if not callable(pedir):
+            return False
+        return bool(pedir(uniq, None if pedida is None else (
+            FONTE_MIX if pedida == FONTE_TUDO else FONTE_SFX)))
+
+    anterior: dict[str, dict[str, Any] | None] = {}
+    escrito: dict[str, int] = {}
+
+    def levar_o_volume(uniq: str, volume: float | None) -> bool:
+        controle = getattr(daemon, "controller", None)
+        chave = norm_mac(uniq) or uniq
+        estado_de = getattr(controle, "speaker_state_for", None)
+        escrever = getattr(controle, "set_speaker_volume", None)
+        if not callable(escrever):
+            return False
+        if volume is not None:
+            if chave not in escrito:
+                lido = estado_de(uniq) if callable(estado_de) else None
+                anterior[chave] = dict(lido) if isinstance(lido, dict) else None
+            nivel = round(255 * volume)
+            if not escrever(nivel, uniq=uniq):
+                return False
+            escrito[chave] = nivel
+            return True
+        nivel_escrito = escrito.pop(chave, None)
+        antes = anterior.pop(chave, None)
+        atual = estado_de(uniq) if callable(estado_de) else None
+        if nivel_escrito is None or not isinstance(atual, dict) or (
+                atual.get("volume") != nivel_escrito or atual.get("muted")):
+            return True
+        if antes is None:
+            soltar = getattr(controle, "release_speaker_volume", None)
+            return bool(callable(soltar) and soltar(uniq=uniq))
+        return bool(escrever(
+            int(antes.get("volume", nivel_escrito)), muted=bool(antes.get("muted")), uniq=uniq))
+
+    def desfecho_do_alto_falante(uniq: str) -> str | None:
+        alvo = norm_mac(uniq)
+        if any(c.externo and norm_mac(c.uniq) == alvo for c in controles_do_daemon(daemon)):
+            return RECUSA_SEM_ENDPOINT
+        quem = falante()
+        return RECUSA_SEM_APARELHO if quem is None or quem._chave_do_rumble(uniq) is None else None
+
     fonte.modo_de = modo_de
     fonte.do_jogo = _do_jogo_de_producao(daemon)
     fonte.radio_cede = radio_cede
@@ -4143,6 +4316,9 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
     fonte.tocar_lados = tocar_lados
     fonte.desfecho_do_corpo = desfecho_do_corpo
     fonte.tocar_som = tocar_som
+    fonte.levar_a_fonte = levar_a_fonte
+    fonte.levar_o_volume = levar_o_volume
+    fonte.desfecho_do_alto_falante = desfecho_do_alto_falante
     return fonte
 
 
