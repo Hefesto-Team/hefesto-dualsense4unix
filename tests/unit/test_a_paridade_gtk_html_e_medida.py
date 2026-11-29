@@ -95,7 +95,7 @@ _MODELO = {
     "sinal": "rumble_policy_set_checked",
     "sinal_espera": "PRESENTE",
     "sinal_escopo": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py",
-    "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:234",
+    "html_onde": "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:233",
     "html_faz": "—", "porque": "—",
 }
 
@@ -138,7 +138,7 @@ def test_aceita_o_endereco_que_promete_o_nome(regua, tmp_path) -> None:
     """A forma nomeada, que o `reapontar-citacoes.py` leva pelo nome, ao lado da crua."""
     falhas = _com(regua, tmp_path, html_onde=(
         "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:3 (`nome`) · "
-        "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:234"))
+        "src/hefesto_dualsense4unix/interface/pacotes/a05_vibracao.py:233"))
     assert falhas == [], falhas
 
 
