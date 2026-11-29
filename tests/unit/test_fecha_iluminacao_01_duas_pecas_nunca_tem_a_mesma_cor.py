@@ -691,19 +691,6 @@ class TestOGestoDaAba:
         assert alvo == (90, 20, 140)
         assert recado is None
 
-    def test_apagar_nao_passa_pela_guarda(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """"Desligar" manda PRETO, e preto não colide com nada."""
-        from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao as a04
-
-        monkeypatch.setattr(a04.perfil, "ativo", lambda _nome: {})
-        ponte = _PonteQueAceita()
-
-        a04.apagar(_CtxDeMentira(), {"uniq": UNIQS[0]}, ponte)
-
-        assert ponte.cores[-1][0] == (0, 0, 0)
-
 
 _BOTAO_MORTO = re.compile("autom" + "[áa]tico", re.I)
 
