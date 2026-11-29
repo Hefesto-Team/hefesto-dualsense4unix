@@ -206,7 +206,7 @@ def test_2e_o_silencio_nao_levanta_e_o_sinal_mais_baixo_e_o_escolhido(
     assert mesa.toques[1] == (UNIQ_1, -60.0)
     assert any("o sinal que mantém a ponte de pé: -60 dBFS" in e for e in mesa.escrito)
     linhas = [json.loads(x) for x in (tmp_path / "x.jsonl").read_text().splitlines()]
-    assert [li["pontes"] for li in linhas] == [0, 1, 2]
+    assert [li["pontes"] for li in linhas] == [0, 1, 2, 0]
     assert all(li["valida"] for li in linhas)
     assert linhas[2]["mestre"] == {"controle 1": True, "controle 2": True}
 
