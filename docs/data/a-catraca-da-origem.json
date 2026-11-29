@@ -48,10 +48,10 @@
       "universo": 416
     },
     "remendos-de-sintoma": {
-      "data": "2026-11-26",
+      "data": "2026-11-29",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 945,
+      "piso": 944,
       "por_item": {
         "__init__.py": 1,
         "app/actions/base.py": 1,
@@ -104,7 +104,6 @@
         "daemon/subsystems/identity.py": 8,
         "daemon/subsystems/keyboard.py": 8,
         "daemon/subsystems/luz_do_mic.py": 6,
-        "daemon/subsystems/metrics.py": 1,
         "daemon/subsystems/mouse.py": 10,
         "daemon/subsystems/ouvinte_do_som.py": 3,
         "daemon/subsystems/recado_do_microfone.py": 1,
@@ -253,7 +252,7 @@
         }
       ],
       "unidade": "remendos",
-      "universo": 446
+      "universo": 451
     }
   }
 }
