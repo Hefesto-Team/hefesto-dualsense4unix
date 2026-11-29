@@ -420,7 +420,7 @@ def _supervisor_com_caixa(lar: Lugares) -> Supervisor:
 
     return Supervisor(EventBus(), escritor=escritor, o_jogo_escreve=lambda uniq, canal: False,
                       uniq_do_posto=lambda: "aa:bb:cc:00:00:01", lugares=lar,
-                      bwrap=shutil.which("bwrap"))
+                      bwrap=shutil.which("bwrap"), prazo_da_apresentacao_s=None)
 
 
 def _a_ponte_atende(ponte: int) -> bool:

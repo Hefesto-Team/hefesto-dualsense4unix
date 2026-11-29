@@ -62,6 +62,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     ManifestoRecusadoError,
     ler_manifesto,
     o_que_a_permissao_deixa,
+    passa_pela_porta,
     pedidos_do_sim,
     permissoes_novas,
 )
@@ -98,6 +99,8 @@ ESPERA_DA_PODA_S = 0.5
 ESPERAS_PARA_VOLTAR: tuple[float, ...] = (1.0, 2.0, 4.0)
 
 ESTAVEL_DEPOIS_DE_S = 60.0
+
+PRAZO_DA_APRESENTACAO_S = 20.0
 
 PRAZO_PARA_PARAR_S = 3.0
 
@@ -1598,6 +1601,7 @@ class Supervisor:
         procurar_proxy_dbus: bool = True,
         esperas: tuple[float, ...] = ESPERAS_PARA_VOLTAR,
         estavel_s: float = ESTAVEL_DEPOIS_DE_S,
+        prazo_da_apresentacao_s: float | None = PRAZO_DA_APRESENTACAO_S,
         prazo_para_parar_s: float = PRAZO_PARA_PARAR_S,
         intervalo_s: float = INTERVALO_DO_REGISTRO_S,
         chaves: Sequence[str] = CHAVES_OFICIAIS,
@@ -1624,6 +1628,7 @@ class Supervisor:
             shutil.which("xdg-dbus-proxy") if procurar_proxy_dbus else None)
         self.esperas = esperas
         self.estavel_s = estavel_s
+        self.prazo_da_apresentacao_s = prazo_da_apresentacao_s
         self.prazo_para_parar_s = prazo_para_parar_s
         self.intervalo_s = intervalo_s
         self._vigiadas: dict[str, _Vigiada] = {}
@@ -2097,10 +2102,11 @@ class Supervisor:
         diario = diario_da_extensao(self.lugares, mod_id)
         caixa = "bwrap" if self.bwrap else ""
         sem_caixa = "" if self.bwrap else "Roda sem caixa: o bwrap não está instalado."
+        espera_a_ficha = self.prazo_da_apresentacao_s is not None and passa_pela_porta(manifesto)
         while not vigiada.quer_parar.is_set():
+            antes = "ligando" if quedas == 0 else "voltando"
             self._marcar(mod_id, EstadoDaModificacao(
-                "ligando" if quedas == 0 else "voltando",
-                caixa=caixa, motivo=sem_caixa, quedas=quedas))
+                antes, caixa=caixa, motivo=sem_caixa, quedas=quedas))
             try:
                 processo = await self._abrir(vigiada, manifesto, diario)
             except (OSError, ValueError) as exc:
@@ -2110,8 +2116,15 @@ class Supervisor:
                 return
             if processo is None:
                 return
-            self._marcar(mod_id, EstadoDaModificacao(
-                "rodando", pid=processo.pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
+            apresentacao: asyncio.Task[None] | None = None
+            if espera_a_ficha:
+                self._marcar(mod_id, EstadoDaModificacao(
+                    antes, pid=processo.pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
+                apresentacao = asyncio.create_task(self._conferir_a_apresentacao(
+                    vigiada, processo.pid, diario, caixa, sem_caixa, quedas))
+            else:
+                self._marcar(mod_id, EstadoDaModificacao(
+                    "rodando", pid=processo.pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
             aberto_em = time.monotonic()
             vigia = asyncio.create_task(self._avisar_as_pontes_caladas(vigiada, processo.pid))
             prova = asyncio.create_task(
@@ -2120,7 +2133,10 @@ class Supervisor:
             await self._soltar_o_proxy(vigiada)
             vigia.cancel()
             prova.cancel()
-            await asyncio.wait({vigia, prova})
+            esperas = {vigia, prova} | ({apresentacao} if apresentacao is not None else set())
+            if apresentacao is not None:
+                apresentacao.cancel()
+            await asyncio.wait(esperas)
             copia, vigiada.copia = vigiada.copia, None
             await _esvaziar_a_copia(copia, ESPERA_DO_DIARIO_S)
             self.porta.esquecer(vigiada.ficha)
@@ -2152,6 +2168,27 @@ class Supervisor:
                 await asyncio.wait_for(
                     vigiada.quer_parar.wait(), timeout=self.esperas[quedas - 1]
                 )
+
+    async def _conferir_a_apresentacao(self, vigiada: _Vigiada, pid: int, diario: Path,
+                                       caixa: str, sem_caixa: str, quedas: int) -> None:
+        """O processo vivo só vira «rodando» quando a ficha dele se apresenta à porta; sem a
+        apresentação no prazo fica «sem_resposta», sem matar, e a tardia leva a «rodando»."""
+        assert self.prazo_da_apresentacao_s is not None
+        if await self.porta.esperar_a_apresentacao(vigiada.ficha, self.prazo_da_apresentacao_s):
+            self._marcar(vigiada.mod_id, EstadoDaModificacao(
+                "rodando", pid=pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
+            return
+        ultima = ultima_linha_do_diario(diario, hora=True)
+        prazo = f"{self.prazo_da_apresentacao_s:g}"
+        motivo = f"Não se apresentou em {prazo} s." + (" A última linha:" if ultima else "")
+        logger.warning("mods_sem_resposta", mod=vigiada.mod_id, pid=pid, prazo_s=prazo)
+        self._marcar(vigiada.mod_id, EstadoDaModificacao(
+            "sem_resposta", pid=pid, caixa=caixa,
+            motivo=" ".join(x for x in (sem_caixa, motivo) if x), ultima_linha=ultima,
+            quedas=quedas))
+        if await self.porta.esperar_a_apresentacao(vigiada.ficha, None):
+            self._marcar(vigiada.mod_id, EstadoDaModificacao(
+                "rodando", pid=pid, caixa=caixa, motivo=sem_caixa, quedas=quedas))
 
     async def _provar_depois_de_estavel(self, entrada: Entrada | None) -> None:
         """A versão recém-trocada que fica estável deixa de poder voltar para a guardada."""
@@ -2575,6 +2612,7 @@ __all__ = [
     "PASTA_DA_CAIXA",
     "PASTA_DO_HID",
     "PESO_DA_CPU",
+    "PRAZO_DA_APRESENTACAO_S",
     "PRAZO_DO_PARAR_CURTO_S",
     "PRAZO_PARA_PARAR_S",
     "TAMANHO_DO_TMP_BYTES",
