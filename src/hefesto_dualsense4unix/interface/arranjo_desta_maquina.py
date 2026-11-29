@@ -678,7 +678,7 @@ def _o_registro(
     ouvindo = ""
     datadas = [(linha, carimbo) for linha in linhas
                if (carimbo := _carimbo_de(linha)) is not None]
-    if not linhas:
+    if not datadas:
         ouvindo = _SEM_REGISTRO
     else:
         for linha, carimbo in datadas:
