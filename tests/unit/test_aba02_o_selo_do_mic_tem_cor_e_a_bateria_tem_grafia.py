@@ -141,7 +141,9 @@ def test_o_quando_do_selo_vem_do_dono() -> None:
     selos = _selos(_ensaio())
     assert selos, "não achei um `.selo-ativo` no ensaio da aba Controles"
     for selo in selos:
-        nome = re.search(r'data-campo="([^"]+)"', selo).group(1)
+        campo = re.search(r'data-campo="([^"]+)"', selo)
+        assert campo, f"selo sem endereço nenhum: {selo[:160]}"
+        nome = campo.group(1)
         assert nome in donos, f"o selo `{nome}` não tem dono declarado nesta régua"
         acende, corta = donos[nome]
         for classe, esperado in (("on", acende), ("cortado", corta)):
