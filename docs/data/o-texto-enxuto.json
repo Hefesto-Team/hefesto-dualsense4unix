@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "799 linhas de comentário e 52759 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53558,
+      "piso": 53569,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -220,7 +220,7 @@
         "interface/pacotes/rodape.py": 161,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
-        "mods/instalador.py": 279,
+        "mods/instalador.py": 290,
         "mods/manifesto.py": 131,
         "mods/opcoes.py": 79,
         "mods/porta.py": 389,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto urze-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -751,6 +751,12 @@
           "de": 53564,
           "para": 53571,
           "razao": "o contrato das funções novas do conjunto quina-2911, medido na integração"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53558,
+          "para": 53569,
+          "razao": "o contrato das funções novas do conjunto urze-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
