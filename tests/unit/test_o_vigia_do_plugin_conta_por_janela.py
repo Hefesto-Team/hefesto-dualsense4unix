@@ -72,6 +72,7 @@ def test_a_janela_e_os_tres_da_proposta() -> None:
 def test_lento_e_rapido_alternados_desligam_dentro_da_janela(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Prova da D-2911-O-VIGIA-DO-PLUGIN-CONTA-POR-JANELA."""
     entry, chamadas = _entrada(monkeypatch, cycle([True, False]))
     tiques = _roda(entry, 60)
     assert entry.disabled is True
