@@ -7,7 +7,7 @@
 
 Sem CAMINHO, varre src, scripts e tests. Fica o que cabe em ``LIMITE`` linhas (em módulo de teste, a primeira
 frase); o id de sprint e de decisão que o corte levaria volta numa linha «Origem:». Só grava se a AST sem
-docstrings ficar igual; o que não corta sem perder contrato (arquivo gerado, ou que lê além da primeira linha de ``__doc__``) vai à lista.
+docstrings ficar igual; não toca o arquivo que o git ignora; o que não corta sem perder contrato (arquivo gerado, ou que lê além da primeira linha de ``__doc__``) vai à lista.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import argparse
 import ast
 import importlib.util
 import re
+import subprocess
 import sys
 import textwrap
 from dataclasses import dataclass
@@ -220,8 +221,20 @@ def reescrever(rel: str, fonte: str, limite: int = LIMITE) -> tuple[str, list[Co
     return novo, cortes, sobras
 
 
+def _fora_do_git(raiz: Path) -> set[str] | None:
+    """Os arquivos que o git ignora (``None`` fora de um repositório): o corte não os toca, o git não os guarda."""
+    feito = subprocess.run(
+        ["git", "-C", str(raiz), "ls-files", "-z", "--others", "--ignored", "--exclude-standard"],
+        capture_output=True, text=True, check=False,
+    )
+    if feito.returncode != 0:
+        return None
+    return {r for r in feito.stdout.split("\0") if r}
+
+
 def arquivos_de(raiz: Path, caminhos: list[str]) -> list[str]:
     pedidos = caminhos or list(RAIZES)
+    ignorados = _fora_do_git(raiz) or set()
     achados: set[str] = set()
     for pedido in pedidos:
         base = Path(pedido)
@@ -237,7 +250,7 @@ def arquivos_de(raiz: Path, caminhos: list[str]) -> list[str]:
                 achados.add(p.resolve().relative_to(raiz.resolve()).as_posix())
             except ValueError:
                 continue
-    return sorted(achados)
+    return sorted(achados - ignorados)
 
 
 def anotar_a_historia(raiz: Path, historia: Path, cortes: list[Corte], hoje: date) -> None:
