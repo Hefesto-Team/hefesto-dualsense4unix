@@ -214,13 +214,18 @@ def cmd_instalar(
 
 
 @app.command("de-fabrica")
-def cmd_de_fabrica() -> None:
-    """Traz as extensões que o install traz de um endereço; o que já está fica como está."""
+def cmd_de_fabrica(
+    de_novo: list[str] | None = typer.Option(  # noqa: B008
+        None, "--de-novo",
+        help="Traz de novo a extensão de fábrica que foi removida (repita para mais de uma)."),
+) -> None:
+    """Traz as extensões que o install traz de um endereço; o que já está fica como está, e a que
+    foi removida só volta com --de-novo <id>."""
     from hefesto_dualsense4unix.mods.de_fabrica_por_endereco import trazer
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
 
     try:
-        feitos = trazer()
+        feitos = trazer(de_novo=de_novo or ())
     except InstalacaoRecusadaError as exc:
         raise _recusar(exc) from exc
     falhou = False
