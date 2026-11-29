@@ -29,6 +29,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
     aceitos_de,
+    desligar,
     gravar_registro,
     instalar,
     ler_registro,
@@ -261,6 +262,40 @@ def test_a_ligada_antes_dos_alcances_segue_ligada_sem_pedir_o_sim(
     entrada = ler_registro(lar.registro)["exemplo"]
     assert entrada.ligada and entrada.alcances_aceitos == ["porta-da-casa:12345"]
     assert supervisor._o_que_impede(entrada)[0] == ""
+
+
+def test_o_escritor_no_meio_da_migracao_e_o_que_o_supervisor_enxerga(
+        lar: Lugares, curto: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """MORDIDA (29/11/2026, executada e devolvida): o ``reconciliar`` que segue com o registro
+    lido antes da migração reprova aqui; a extensão desligada no meio seguia ligada para ele."""
+    pasta = curto / "fonte"
+    pasta.mkdir()
+    (pasta / "hefesto-mod.json").write_text(json.dumps({
+        **_manifesto([]), "tipos": ["tema"], "tema": {}, "processo": None,
+        "permissoes": ["rede:local"],  # (noqa-acento)
+        "portas": {"da_casa": [{"porta": 12345, "nome": "Serviço"}]}}), encoding="utf-8")
+    instalar(str(pasta), lugares=lar)
+    ligar("exemplo", permissoes_vistas=pedidos_do_sim(manifesto_instalado("exemplo", lugares=lar)),
+          lugares=lar)
+    bruto = json.loads(lar.registro.read_text(encoding="utf-8"))
+    for linha in bruto["mods"]:
+        linha.pop("alcances_aceitos", None)
+    lar.registro.write_text(json.dumps(bruto), encoding="utf-8")
+    real = sup.mudar_o_registro
+
+    def _outro_escritor_logo_depois(lugares: Lugares, mudanca: Any) -> Any:
+        feito = real(lugares, mudanca)
+        desligar("exemplo", lugares=lugares)
+        return feito
+
+    monkeypatch.setattr(sup, "mudar_o_registro", _outro_escritor_logo_depois)
+    supervisor = _supervisor(lar)
+    asyncio.run(supervisor.reconciliar())
+    no_disco = ler_registro(lar.registro)["exemplo"]
+    assert not no_disco.ligada and no_disco.alcances_aceitos == ["porta-da-casa:12345"]
+    assert not supervisor._registro_lido["exemplo"].ligada, "o supervisor agiu sobre o velho"
+    assert supervisor._estados["exemplo"].estado == "desligada"
+    assert supervisor._marca_do_registro == supervisor._marca()
 
 
 def test_sem_o_sim_de_aparelhos_a_migracao_nao_aceita_nenhum(lar: Lugares, curto: Path) -> None:
