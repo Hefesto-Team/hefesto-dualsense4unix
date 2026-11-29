@@ -173,6 +173,7 @@ def test_o_motor_le_o_ajuste_de_cada_controle() -> None:
 
 
 def test_o_controle_pode_calar_o_que_o_perfil_liga() -> None:
+    """Prova da D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE."""
     mesa = Mesa()
     meus = _meus(mesa, modo="jogo_e_meus_toques")
     meus.ajustar(Ajuste(modo="jogo_e_meus_toques", analogicos="posicao"),
