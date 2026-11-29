@@ -5,7 +5,7 @@
       "data": "2026-11-29",
       "nota": "790 linhas de comentário e 52639 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53429,
+      "piso": 53506,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -35,7 +35,7 @@
         "app/tray.py": 64,
         "broker/hidraw_broker.py": 608,
         "cli/app.py": 114,
-        "cli/cmd_doctor.py": 101,
+        "cli/cmd_doctor.py": 112,
         "cli/cmd_lightbar_reset.py": 64,
         "cli/cmd_mic.py": 61,
         "cli/cmd_profile.py": 59,
@@ -95,7 +95,7 @@
         "daemon/subsystems/poll.py": 94,
         "daemon/subsystems/recado_do_microfone.py": 137,
         "daemon/subsystems/rumble.py": 192,
-        "daemon/subsystems/tato_vivo.py": 414,
+        "daemon/subsystems/tato_vivo.py": 418,
         "daemon/subsystems/telemetria_do_jogo.py": 45,
         "daemon/subsystems/vibracao_do_jogo.py": 47,
         "daemon/udp_server.py": 62,
@@ -193,7 +193,7 @@
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
-        "interface/desenho_da_experimental.py": 396,
+        "interface/desenho_da_experimental.py": 402,
         "interface/desenho_dos_lancadores.py": 404,
         "interface/hefesto_vivo.py": 393,
         "interface/janela.py": 206,
@@ -207,7 +207,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
-        "interface/pacotes/a07_lancadores.py": 790,
+        "interface/pacotes/a07_lancadores.py": 794,
         "interface/pacotes/a08_conexoes.py": 921,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
@@ -220,8 +220,8 @@
         "interface/pacotes/rodape.py": 159,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
-        "mods/instalador.py": 249,
-        "mods/manifesto.py": 124,
+        "mods/instalador.py": 279,
+        "mods/manifesto.py": 131,
         "mods/opcoes.py": 72,
         "mods/porta.py": 389,
         "mods/supervisor.py": 312,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o contrato das funções novas do conjunto xadrez-2911, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -727,6 +727,12 @@
           "de": 53411,
           "para": 53430,
           "razao": "29/11/2026, jirau-2911: +19 linhas pagas pelo contrato novo de cinco sprints (a conta das recusas da porta, o «Steam padrão», a troca de endereço, o texto sem controle), já enxutas"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53429,
+          "para": 53506,
+          "razao": "o contrato das funções novas do conjunto xadrez-2911, medido na integração"
         }
       ],
       "unidade": "linhas",
