@@ -466,6 +466,12 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "escreve, e sem ele o diário mora em ~/.local/state, que é o que a "
         "sprint pede. Ligá-lo não abre feature nenhuma."
     ),
+    "HEFESTO_PERFIS_DO_SNAP": (
+        "29/11/2026, A-STEAM-EM-FLATPAK-OU-SNAP-RECEBE-O-ATALHO-E-O-PROTON-01 — desvia a pasta dos "
+        "perfis do AppArmor do snapd que `integrations/steam_em_caixa.py` só lê para saber se o "
+        "perfil da Steam do Snap cita o serviço; é o gancho da prova em lar de mentira, o produto "
+        "instalado não o escreve e ligá-lo não abre feature nenhuma."
+    ),
     "HEFESTO_RADIO_DIARIO_ROOT": (
         "23/09/2026, O-DIARIO-DO-RADIO-01 — desvia o diário dos motores ROOT "
         "(`diario_do_radio.caminho_do_diario_do_root`, a ponte privilegiada e o "
@@ -515,7 +521,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "08/10/2026, DESLIGAR-O-HEFESTO-DEVOLVE-O-CONTROLE-AO-LINUX-01 — quanto "
         "o broker espera sem cliente antes de entregar o físico ao sistema "
         "(`_graca_da_entrega_do_ambiente` em "
-        "`src/hefesto_dualsense4unix/broker/hidraw_broker.py:4417`). O "
+        "`src/hefesto_dualsense4unix/broker/hidraw_broker.py:4413`). O "
         "padrão é a medida (30 s, o dobro do pior reinício do daemon), e "
         "nenhuma unit, install ou empacotamento a escreve: `0` é a válvula de "
         "quem depura o broker para voltar ao comportamento de antes. Nenhum "
