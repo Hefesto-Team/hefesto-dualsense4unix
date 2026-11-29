@@ -328,8 +328,7 @@ class AppTray:
         self._tela = None
         self._escuta_da_tela = 0
         for vigia in self._vigias:
-            with contextlib.suppress(Exception):
-                vigia.cancel()
+            vigia.cancel()
         self._vigias = []
 
     def _armar_a_atualizacao(self) -> None:
