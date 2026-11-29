@@ -110,6 +110,7 @@ Módulo 100% stdlib, como os vizinhos `steam_launch_options` e `proton_pin`: o
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -533,12 +534,10 @@ def _escreve_no_diario() -> bool:
     ``stdout`` ou do ``stderr`` quando a unidade escreve nele; num terminal, nunca."""
     dito = os.environ.get("JOURNAL_STREAM", "")
     for fd in (1, 2):
-        try:
+        with contextlib.suppress(OSError):
             marca = os.fstat(fd)
-        except OSError:
-            continue
-        if dito == f"{marca.st_dev}:{marca.st_ino}":
-            return True
+            if dito == f"{marca.st_dev}:{marca.st_ino}":
+                return True
     return False
 
 
