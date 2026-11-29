@@ -2890,7 +2890,8 @@ class IpcHandlersMixin:
 
     def _jogo_tem_toque_proprio(self, uniq: str) -> bool:
         """O toque é do jogo fora da janela do cliente da Steam: no Nativo em toda máscara
-        guardada (D-2411-NO-NATIVO-COM-JOGO-O-TOQUE-E-DO-JOGO), fora dele só no vpad DualSense."""
+        guardada (D-2411-NO-NATIVO-COM-JOGO-O-TOQUE-E-DO-JOGO), fora dele só no vpad DualSense e
+        com o jogo em foco (D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR)."""
         from hefesto_dualsense4unix.daemon.subsystems.external_mask import mascara_efetiva
 
         if bool(getattr(self.daemon, "is_native_mode", bool)()):
@@ -2898,7 +2899,8 @@ class IpcHandlersMixin:
         cfg = getattr(self.daemon, "config", None)
         da_sessao = str(getattr(cfg, "gamepad_flavor", "dualsense"))
         pad = bool(getattr(cfg, "gamepad_emulation_enabled", True)) and not _na_steam(self)
-        return str(mascara_efetiva(uniq, da_sessao)) == "dualsense" and pad
+        do_computador = getattr(self.daemon, "toque_do_computador", False) is True
+        return str(mascara_efetiva(uniq, da_sessao)) == "dualsense" and pad and not do_computador
 
     def _inputs_passivos(
         self, entry: dict[str, Any], uniq: str | None, com_leitor_coop: set[str]
