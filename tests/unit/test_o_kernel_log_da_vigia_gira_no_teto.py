@@ -9,10 +9,12 @@ na partida e a cada bloco escrito), tira os nulos do que herdou, e os leitores (
 from __future__ import annotations
 
 import datetime
+import fcntl
 import os
 import shutil
 import subprocess
 import textwrap
+import time
 from pathlib import Path
 
 from hefesto_dualsense4unix.integrations.exame_da_mesa import (
@@ -54,7 +56,7 @@ class TestOGiroDaVigia:
         r = _vigia(["--test-girar", str(log), "500"])
         assert r.returncode == 0, r.stderr
         assert (tmp_path / "kernel.log.1").read_text(encoding="utf-8") == "a" * 900 + "\n"
-        assert not log.exists()
+        assert log.read_text(encoding="utf-8") == "", "o atual não renasceu vazio depois do giro"
 
     def test_abaixo_do_teto_nada_muda(self, tmp_path: Path) -> None:
         log = tmp_path / "kernel.log"
@@ -70,6 +72,32 @@ class TestOGiroDaVigia:
         log.write_text("b" * 900 + "\n", encoding="utf-8")
         _vigia(["--test-girar", str(log), "500"])
         assert (tmp_path / "kernel.log.1").read_text(encoding="utf-8") == "b" * 900 + "\n"
+
+    def test_o_giro_que_esperou_a_trava_reconfere_o_teto_e_poupa_o_ponto_um(
+        self, tmp_path: Path
+    ) -> None:
+        log = tmp_path / "kernel.log"
+        girado = tmp_path / "kernel.log.1"
+        log.write_text("c" * 900 + "\n", encoding="utf-8")
+        fd = os.open(tmp_path, os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            proc = subprocess.Popen(
+                [BASH, str(VIGIA), "--test-girar", str(log), "500"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"},
+            )
+            time.sleep(1.0)
+            assert proc.poll() is None, "o giro não esperou a trava de quem já girava"
+            os.replace(log, girado)
+            log.write_text("linha nova\n", encoding="utf-8")
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            assert proc.wait(timeout=30) == 0
+        finally:
+            os.close(fd)
+        assert girado.read_text(encoding="utf-8") == "c" * 900 + "\n", "o .1 virou o atual curto"
+        assert log.read_text(encoding="utf-8") == "linha nova\n"
 
     def test_o_teto_padrao_e_o_do_servico_log(self) -> None:
         texto = VIGIA.read_text(encoding="utf-8")
@@ -210,10 +238,11 @@ def _bloco_do_kernel_watch() -> str:
     return fonte[i:j]
 
 
-def _doctor(tmp_path: Path, atual: bytes, girado: bytes | None = None) -> str:
+def _doctor(tmp_path: Path, atual: bytes | None, girado: bytes | None = None) -> str:
     estado = tmp_path / ESTADO
     estado.mkdir(parents=True)
-    (estado / "kernel.log").write_bytes(atual)
+    if atual is not None:
+        (estado / "kernel.log").write_bytes(atual)
     if girado is not None:
         (estado / "kernel.log.1").write_bytes(girado)
     roteiro = _PREAMBULO + "\n_bloco() {\n" + _bloco_do_kernel_watch() + "\n}\n_bloco\n"
@@ -241,6 +270,13 @@ class TestODoctor:
         saida = _doctor(tmp_path, atual, girado)
         assert "USB-71=1" in saida, saida
         assert f"a última em {_ddmm(2)}" in saida, saida
+
+    def test_so_com_o_ponto_um_o_doctor_le_o_historico(self, tmp_path: Path) -> None:
+        girado = f"{_dia(3)} 08:00:00 [USB-71] usb 3-4: error -71\n".encode()
+        saida = _doctor(tmp_path, None, girado)
+        assert "sem log do kernel-watch" not in saida, saida
+        assert "USB-71=1" in saida, saida
+        assert f"a última em {_ddmm(3)}" in saida, saida
 
     def test_um_trecho_de_nulos_no_meio_nao_esconde_a_ultima_ocorrencia(
         self, tmp_path: Path
