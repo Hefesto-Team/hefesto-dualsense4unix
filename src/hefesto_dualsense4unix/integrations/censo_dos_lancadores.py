@@ -956,10 +956,71 @@ def _na_casa_de_um_lancador(partes: tuple[str, ...]) -> bool:
                for casa in CASAS_DE_LANCADOR)
 
 
+XDG_DAS_FONTES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("$XDG_CONFIG_HOME/", "XDG_CONFIG_HOME", (".config",)),
+    ("$XDG_DATA_HOME/", "XDG_DATA_HOME", (".local", "share")),
+)
+
+
+def _fonte_do_xdg(fonte: str) -> tuple[str, tuple[str, ...], str] | None:
+    """``(variável, pasta padrão, resto)`` de uma fonte que começa por ``$XDG_CONFIG_HOME/`` ou
+    ``$XDG_DATA_HOME/``; ``None`` nas outras."""
+    for prefixo, variavel, padrao in XDG_DAS_FONTES:
+        if fonte.startswith(prefixo):
+            return variavel, padrao, fonte[len(prefixo):]
+    return None
+
+
+def _dentro_do_que_executa(partes: tuple[str, ...]) -> bool:
+    """O caminho é um dos que rodam na sessão ou guardam chave, ou mora dentro de um."""
+    if PECAS_QUE_EXECUTAM.intersection(partes):
+        return True
+    return any(partes[:len(proibida)] == proibida
+               for proibida in (Path(c).parts for c in FONTES_QUE_EXECUTAM))
+
+
+def _pasta_do_xdg(variavel: str, padrao: tuple[str, ...], lar: Path,
+                  dada: Path | None = None) -> tuple[str, ...] | None:
+    """A pasta do XDG relativa à ``HOME``: a padrão quando o ambiente não a muda; a do ambiente
+    só quando cai sob a ``HOME`` e fora do que roda na sessão (senão ``None``)."""
+    bruto = dada if dada is not None else _do_ambiente(variavel)
+    if bruto is None:
+        return padrao
+    partes = _relativo_a_casa(bruto, lar)
+    if partes is None or _dentro_do_que_executa(partes):
+        return None
+    return partes
+
+
+def _no_padrao(partes: tuple[str, ...], lar: Path) -> tuple[str, ...]:
+    """Um caminho sob a pasta do XDG que o ambiente mudou (``.cfg/dolphin-emu``), como se
+    estivesse sob a padrão (``.config/dolphin-emu``): as regras do que executa e da pasta de um
+    programa são escritas sobre a padrão."""
+    for _, variavel, padrao in XDG_DAS_FONTES:
+        base = _pasta_do_xdg(variavel, padrao, lar)
+        if base is not None and base != padrao and partes[:len(base)] == base:
+            return (*padrao, *partes[len(base):])
+    return partes
+
+
+def _fonte_na_home(fonte: str, lar: Path, *, config: Path | None = None,
+                   dados: Path | None = None) -> str | None:
+    """A fonte relativa à ``HOME``: a literal como está; a de ``$XDG_*_HOME/`` pela pasta do
+    ambiente (ou a padrão), ``None`` quando essa pasta não cai sob a ``HOME``."""
+    do_xdg = _fonte_do_xdg(fonte)
+    if do_xdg is None:
+        return fonte
+    variavel, padrao, resto = do_xdg
+    base = _pasta_do_xdg(variavel, padrao, lar, config if variavel == "XDG_CONFIG_HOME" else dados)
+    return None if base is None else str(Path(*base, *Path(resto).parts))
+
+
 def fonte_que_executa(fonte: str) -> bool:
     """A fonte fica fora da pasta de um lançador ou alcança um caminho que roda na sessão ou
-    guarda chave (o padrão conta)."""
-    partes = Path(fonte).parts
+    guarda chave (o padrão conta). ``$XDG_CONFIG_HOME/x`` e ``$XDG_DATA_HOME/x`` valem como
+    ``.config/x`` e ``.local/share/x``."""
+    do_xdg = _fonte_do_xdg(fonte)
+    partes = (*do_xdg[1], *Path(do_xdg[2]).parts) if do_xdg else Path(fonte).parts
     if not partes or PECAS_QUE_EXECUTAM.intersection(partes):
         return True
     if any(all(fnmatch.fnmatchcase(proibida, parte) for proibida, parte
@@ -981,6 +1042,11 @@ def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
         raise ValueError(f"«{campo}.fontes» passa de {maximo} itens")
     for fonte in limpas:
         partes = Path(fonte).parts
+        do_xdg = _fonte_do_xdg(fonte)
+        if fonte.startswith("$") and (do_xdg is None or not do_xdg[2]):
+            raise ValueError(
+                f"«{campo}.fontes» tem {fonte!r}: só `$XDG_CONFIG_HOME/` e `$XDG_DATA_HOME/`, "
+                "seguidos do caminho, valem como variável")
         if (fonte.startswith(("/", "~")) or ".." in partes or len(fonte) > 200
                 or any("*" in parte for parte in partes[:-1])):
             raise ValueError(f"«{campo}.fontes» tem {fonte!r}, que não é um caminho da HOME")
@@ -1135,6 +1201,19 @@ def _execucao_escondida() -> tuple[str, ...]:
                                and not os.path.islink(p)))
 
 
+DISCOS_REMOVIVEIS_NA_CAIXA: tuple[str, ...] = ("/run/media",)
+
+
+def _discos_removiveis_na_caixa() -> list[str]:
+    """Onde o udisks2 monta o disco removível (``/run/media/<usuário>``), de volta só de leitura
+    depois do ``tmpfs`` do ``/run``, quando existe: ali moram as pastas de jogos do disco."""
+    argv: list[str] = []
+    for pasta in DISCOS_REMOVIVEIS_NA_CAIXA:
+        if os.path.isdir(pasta) and not os.path.islink(pasta):
+            argv += ["--ro-bind", pasta, pasta]
+    return argv
+
+
 def _lar_de_quem_roda() -> Path:
     return Path(os.environ.get("HOME") or str(Path.home()))
 
@@ -1161,7 +1240,7 @@ def _alvo_que_volta(alvo: Path, lar: Path) -> bool:
     """O alvo de uma fonte, pelo caminho real, ainda mora na pasta de um lançador."""
     partes = _relativo_a_casa(alvo, lar)
     return (alvo.exists() and not alvo.is_symlink() and partes is not None
-            and not fonte_que_executa(str(Path(*partes))))
+            and not fonte_que_executa(str(Path(*_no_padrao(partes, lar)))))
 
 
 def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: bool) -> bool:
@@ -1170,11 +1249,15 @@ def _pasta_que_volta(pasta: str, lar: Path, fontes: Sequence[str], *, escrever: 
     pasta do mesmo programa de uma fonte declarada. Fora da ``HOME`` a raiz já se vê, e o
     escondido de propósito (``/tmp``, ``/run``) não volta."""
     partes = _relativo_a_casa(Path(pasta), lar) if os.path.isdir(pasta) else None
-    if partes is None or fonte_que_executa(str(Path(*partes))):
+    if partes is None:
+        return False
+    partes = _no_padrao(partes, lar)
+    if fonte_que_executa(str(Path(*partes))):
         return False
     if not partes[0].startswith("."):
         return escrever
-    programas = {_o_programa(Path(fonte).parts) for fonte in fontes}
+    programas = {_o_programa(_no_padrao(Path(achada).parts, lar)) for achada in
+                 (_fonte_na_home(fonte, lar) for fonte in fontes) if achada}
     return _o_programa(partes) in programas - {None}
 
 
@@ -1198,7 +1281,10 @@ def _a_casa_na_caixa(lar: Path, fontes: Sequence[str], pastas: Sequence[str], *,
                 else:
                     argv += ["--ro-bind", str(item), str(item)]
     modo = "--bind" if escrever else "--ro-bind"
-    for fonte in fontes:
+    for declarada_na_fonte in fontes:
+        fonte = _fonte_na_home(declarada_na_fonte, lar)
+        if fonte is None:
+            continue
         for alvo in sorted(lar.glob(fonte)) if "*" in fonte else [lar / fonte]:
             irmaos = [alvo.with_name(alvo.name + fim) for fim in ("-wal", "-shm", "-journal")]
             for item in [alvo, *irmaos] if alvo.is_file() else [alvo]:
@@ -1239,6 +1325,7 @@ def linha_do_leitor(leitor: LeitorPorProcesso, comando: list[str],
                              escrever=False)
     for pasta in _execucao_escondida():
         argv += ["--tmpfs", pasta]
+    argv += _discos_removiveis_na_caixa()
     comando = _o_executavel_fora_da_casa(comando, casa, argv)
     argv += ["--ro-bind", str(leitor.pasta), str(leitor.pasta),
              "--chdir", str(leitor.pasta), "--", *comando]
@@ -1604,6 +1691,7 @@ def linha_do_fixador(fixador: FixadorPorProcesso, comando: list[str], bwrap: str
                              escrever=True)
     for pasta in _execucao_escondida():
         argv += ["--tmpfs", pasta]
+    argv += _discos_removiveis_na_caixa()
     comando = _o_executavel_fora_da_casa(comando, lar, argv)
     for leitura in leituras:
         if leitura.exists():
@@ -1826,8 +1914,11 @@ def assinatura_das_bibliotecas(
         if leitor is None:
             continue
         linhas.append((ext.bloco.chave, len(leitor.fontes), 0))
-        for fonte in leitor.fontes:
-            linhas.extend(_impressoes_do_padrao(onde.lar, fonte))
+        for declarada_na_fonte in leitor.fontes:
+            fonte = _fonte_na_home(declarada_na_fonte, onde.lar, config=onde.config,
+                                   dados=onde.dados)
+            if fonte is not None:
+                linhas.extend(_impressoes_do_padrao(onde.lar, fonte))
         for declarada in pastas_da_ultima_leitura(leitor.modificacao):
             linhas.append(_impressao(Path(declarada)))
     return tuple(linhas)
