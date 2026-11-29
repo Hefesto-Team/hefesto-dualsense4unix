@@ -65,6 +65,8 @@ DEFLEXAO_MAXIMA: Final = 127
 
 ZONA_MORTA_PADRAO_GRAUS_S: Final = 3.0
 RUIDO_DO_GIRO_GRAUS_S: Final = 1.0
+TEMPO_DA_SUAVIZACAO_S: Final = 0.1
+GANHO_DA_VELOCIDADE_PADRAO: Final = 1.0
 
 SENSIBILIDADE_MIN: Final = 0
 SENSIBILIDADE_MAX: Final = 10
@@ -104,6 +106,8 @@ class ArranjoDeMovimento:
     toque: str = DESTINO_NENHUM
     mesmo_parado: bool = False
     lado: str = DESTINO_ANALOGICO_DIREITO
+    ganho_minimo: float = GANHO_DA_VELOCIDADE_PADRAO
+    ganho_maximo: float = GANHO_DA_VELOCIDADE_PADRAO
 
     @property
     def ligado(self) -> bool:
@@ -183,23 +187,65 @@ def passa_da_zona_morta(
     return _acima_da_zona(math.hypot(horizontal, vertical), arranjo)
 
 
+def _velocidade_efetiva(bruta: float, suave: float | None, zona: float) -> float:
+    """O filtro de dois limiares: o cru passa a partir da zona, e abaixo da zona vale a média.
+
+    O peso do cru entre metade da zona e a zona é o da MÉDIA, não o da amostra: o tremor oscila e
+    a média do tremor fica perto de zero, enquanto o gesto que dura leva a média para cima e o cru
+    entra aos poucos. A amostra que já passa da zona vale inteira, para o gesto rápido não ter
+    atraso. Sem média (primeira amostra, ou chamada sem estado) vale o cru.
+    """
+    if suave is None or abs(bruta) >= zona:
+        return bruta
+    baixo = zona / 2.0
+    peso = max(0.0, min(1.0, (abs(suave) - baixo) / (zona - baixo)))
+    return suave + (bruta - suave) * peso
+
+
+def _ganho_da_velocidade(excesso: float, arranjo: ArranjoDeMovimento) -> float:
+    """O fator do ganho entre o mínimo e o máximo do arranjo, crescendo com a velocidade."""
+    minimo = max(0.0, arranjo.ganho_minimo)
+    maximo = max(0.0, arranjo.ganho_maximo)
+    avanco = max(0.0, min(1.0, excesso / arranjo.velocidade_do_jogo))
+    return minimo + (maximo - minimo) * avanco
+
+
 def _saida_do_eixo(
-    velocidade: float, sensibilidade: int, arranjo: ArranjoDeMovimento, ganho: float
+    velocidade: float,
+    sensibilidade: int,
+    arranjo: ArranjoDeMovimento,
+    ganho: float,
+    suave: float | None = None,
 ) -> float:
     """UM eixo do analógico, em contagens exatas: o inverso da resposta do analógico do jogo.
 
     `piso` é onde o jogo começa a ler o analógico, e o resto do curso pede ao jogo a velocidade
     que a mão fez. O ganho da Imersão pesa acima do piso, para nunca calar a mira. Com a zona em
     zero, o ruído do sensor (`RUIDO_DO_GIRO_GRAUS_S`) não acende o piso.
+
+    Abaixo da zona não há corte: a velocidade filtrada (`suave`, a média da peça) sobe de zero,
+    no ruído do sensor, ao piso, na zona, numa rampa, e o salto da zona some. Acima da zona o curso
+    é o de sempre, com o ganho entre `ganho_minimo` e `ganho_maximo` crescendo com a velocidade.
     """
-    magnitude = abs(velocidade)
     zona = max(RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
-    if sensibilidade <= 0 or ganho <= 0.0 or magnitude <= zona:
+    efetiva = _velocidade_efetiva(velocidade, suave, zona)
+    magnitude = abs(efetiva)
+    if sensibilidade <= 0 or ganho <= 0.0 or magnitude <= RUIDO_DO_GIRO_GRAUS_S:
         return 0.0
     piso = max(0.0, min(1.0, arranjo.piso))
-    ganho_do_eixo = GANHO_NA_SENSIBILIDADE_PADRAO * sensibilidade / SENSIBILIDADE_PADRAO * ganho
-    curso = min(1.0, ganho_do_eixo * (magnitude - zona) / arranjo.velocidade_do_jogo)
-    return math.copysign((piso + (1.0 - piso) * curso) * DEFLEXAO_MAXIMA, velocidade)
+    if magnitude <= zona:
+        rampa = (magnitude - RUIDO_DO_GIRO_GRAUS_S) / (zona - RUIDO_DO_GIRO_GRAUS_S)
+        return math.copysign(piso * rampa * DEFLEXAO_MAXIMA, efetiva)
+    excesso = magnitude - zona
+    ganho_do_eixo = (
+        GANHO_NA_SENSIBILIDADE_PADRAO
+        * sensibilidade
+        / SENSIBILIDADE_PADRAO
+        * ganho
+        * _ganho_da_velocidade(excesso, arranjo)
+    )
+    curso = min(1.0, ganho_do_eixo * excesso / arranjo.velocidade_do_jogo)
+    return math.copysign((piso + (1.0 - piso) * curso) * DEFLEXAO_MAXIMA, efetiva)
 
 
 def _deflexao_exata(
@@ -207,13 +253,15 @@ def _deflexao_exata(
     arranjo: ArranjoDeMovimento,
     ganho: float,
     gravidade: tuple[float, float, float] | None,
+    suaves: tuple[float, float] | None = None,
 ) -> tuple[float, float]:
     if not arranjo.ligado:
         return 0.0, 0.0
     horizontal, vertical = _componentes(giro, arranjo, gravidade)
+    suave_h, suave_v = suaves if suaves is not None else (None, None)
     return (
-        _saida_do_eixo(horizontal, arranjo.sensibilidade_h, arranjo, ganho),
-        _saida_do_eixo(vertical, arranjo.sensibilidade_v, arranjo, ganho),
+        _saida_do_eixo(horizontal, arranjo.sensibilidade_h, arranjo, ganho, suave_h),
+        _saida_do_eixo(vertical, arranjo.sensibilidade_v, arranjo, ganho, suave_v),
     )
 
 
@@ -428,6 +476,8 @@ def montar(secao: object) -> ArranjoDeMovimento:
         toque=toque,
         mesmo_parado=bool(getattr(secao, "mesmo_parado", False)),
         lado=lado,
+        ganho_minimo=max(0.0, float(getattr(secao, "ganho_minimo", GANHO_DA_VELOCIDADE_PADRAO))),
+        ganho_maximo=max(0.0, float(getattr(secao, "ganho_maximo", GANHO_DA_VELOCIDADE_PADRAO))),
     )
 
 
@@ -648,6 +698,9 @@ class _Mira:
     gravidade_em: float = -math.inf
     resto_h: float = 0.0
     resto_v: float = 0.0
+    suave_h: float = 0.0
+    suave_v: float = 0.0
+    suave_em: float = -math.inf
 
 
 def _mira_da_peca(dono: object, uniq: str) -> _Mira:
@@ -685,6 +738,7 @@ def velocidade_do_tique(
         estado.velocidade = _PARADO
         estado.amostra_em = agora
         estado.resto_h = estado.resto_v = 0.0
+        _esquecer_a_media(estado)
         return _PARADO
     if segundos <= 0.0:
         if agora - estado.amostra_em <= SILENCIO_DA_AMOSTRA_S:
@@ -724,6 +778,42 @@ def gravidade_do_tique(
     return estado.gravidade
 
 
+def _esquecer_a_media(estado: _Mira) -> None:
+    estado.suave_h = estado.suave_v = 0.0
+    estado.suave_em = -math.inf
+
+
+def _a_media_do_tique(
+    estado: _Mira,
+    arranjo: ArranjoDeMovimento,
+    velocidade: tuple[float, float, float],
+    gravidade: tuple[float, float, float] | None,
+    agora: float | None,
+) -> tuple[float, float] | None:
+    """A média móvel por eixo (a janela curta), andando por tempo e nunca por tique.
+
+    `None` na primeira amostra de uma ativação e depois de um silêncio (a velocidade zerada que
+    `velocidade_do_tique` devolve): sem memória o cru vale, e o analógico nunca fica preso.
+    O instante é o da amostra que o hub entregou; o tique que só repete a velocidade não anda o
+    filtro. Chamada sem instante nenhum não guarda memória.
+    """
+    instante = agora if agora is not None else estado.amostra_em
+    horizontal, vertical = _componentes(velocidade, arranjo, gravidade)
+    if velocidade == _PARADO or not math.isfinite(instante):
+        _esquecer_a_media(estado)
+        return None
+    decorrido = instante - estado.suave_em
+    if not math.isfinite(estado.suave_em) or decorrido > SILENCIO_DA_DRENAGEM_S:
+        estado.suave_h, estado.suave_v, estado.suave_em = horizontal, vertical, instante
+        return None
+    if decorrido > 0.0:
+        peso = 1.0 - math.exp(-decorrido / TEMPO_DA_SUAVIZACAO_S)
+        estado.suave_h += (horizontal - estado.suave_h) * peso
+        estado.suave_v += (vertical - estado.suave_v) * peso
+        estado.suave_em = instante
+    return estado.suave_h, estado.suave_v
+
+
 def deflexao_do_tique(
     dono: object,
     uniq: str,
@@ -731,13 +821,16 @@ def deflexao_do_tique(
     arranjo: ArranjoDeMovimento,
     ganho: float = 1.0,
     gravidade: tuple[float, float, float] | None = None,
+    agora: float | None = None,
 ) -> tuple[int, int]:
     """Velocidade angular (graus/s) → deslocamento a SOMAR num analógico, eixo a eixo.
 
-    O que o arredondamento perde vai ao tique seguinte, por eixo.
+    A velocidade passa pelo filtro de dois limiares da peça (`_velocidade_efetiva`), com a média
+    guardada por controle. O que o arredondamento perde vai ao tique seguinte, por eixo.
     """
-    horizontal, vertical = _deflexao_exata(velocidade, arranjo, ganho, gravidade)
     estado = _mira_da_peca(dono, uniq)
+    suaves = _a_media_do_tique(estado, arranjo, velocidade, gravidade, agora)
+    horizontal, vertical = _deflexao_exata(velocidade, arranjo, ganho, gravidade, suaves)
     dh, estado.resto_h = _com_o_resto(horizontal, estado.resto_h)
     dv, estado.resto_v = _com_o_resto(vertical, estado.resto_v)
     return dh, dv
@@ -755,6 +848,7 @@ def zerar_o_resto(dono: object, uniq: str) -> None:
     """A mira da peça fechou: a próxima ativação nasce sem o resto da anterior."""
     estado = _mira_da_peca(dono, uniq)
     estado.resto_h = estado.resto_v = 0.0
+    _esquecer_a_media(estado)
 
 
 GRAVIDADE_MINIMA_G: Final = 0.2

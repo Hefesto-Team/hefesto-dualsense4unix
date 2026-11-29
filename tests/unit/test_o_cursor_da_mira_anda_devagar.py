@@ -286,11 +286,12 @@ def test_o_destino_mouse_no_jogo_da_o_mesmo(
                     transporte=transporte) == (0, 0)
 
 
-def test_o_predicado_e_a_deflexao_dizem_a_mesma_zona() -> None:
-    """A regra mora num lugar só: o analógico também começa acima da zona, nunca antes."""
+def test_o_predicado_do_cursor_e_a_deflexao_do_analogico_dizem_a_mesma_zona() -> None:
+    """O cursor começa acima da zona; o analógico chega ao piso na zona, em rampa, sem degrau."""
     arranjo = rot.ArranjoDeMovimento(destino=rot.DESTINO_ANALOGICO_DIREITO)
     assert not rot.passa_da_zona_morta((0.0, 3.0, 0.0), arranjo)
     assert rot.passa_da_zona_morta((0.0, 3.01, 0.0), arranjo)
     giro = (0.0, 3.0, 0.0)
-    assert rot.deflexao_do_tique(SimpleNamespace(), "aa:bb:cc:00:00:01", giro, arranjo) == (0, 0)
+    na_zona = rot.deflexao_do_tique(SimpleNamespace(), "aa:bb:cc:00:00:01", giro, arranjo)[0]
+    assert abs(na_zona) == round(arranjo.piso * rot.DEFLEXAO_MAXIMA)
     assert not rot.passa_da_zona_morta((0.0, 50.0, 0.0), rot.ArranjoDeMovimento())
