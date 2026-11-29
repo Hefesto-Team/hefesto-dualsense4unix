@@ -11,6 +11,10 @@ mora na Jogar desde 28/10/2026 (a 02 saiu do produto; a folha `02-controles` vei
 * **As outras sete abas têm teto declarado** (`TETO_DAS_OUTRAS`): quanto cada uma ainda fica abaixo
   do piso HOJE. O teto só desce; tela que nasce pequena reprova. Zerar uma das sete é o desenho,
   que a sprint seguinte pede (a escolha de 20/10 cobriu só a 02 e a 09).
+  Em 29/11/2026 o teto de dicas da 07 subiu de 2 para 4 sem letra nem alvo novo: o desenho
+  escolhido em 19/11 (A-ENGRENAGEM-DO-LANCADOR-ABRE-A-CONFIGURACAO-DELE-01 e
+  O-SIM-DA-EXTENSAO-SE-LE-INTEIRO-01) põe duas linhas a mais na lista de exemplo, e a frase
+  curta de cada linha abre a dica com a inteira (D-2110-A-FRASE-DA-EXTENSAO-CORTA-COM-A-DICA).
 * **O tamanho da interface** (`interface_escala`, escrito pela 09) é lido pela janela, que põe o
   zoom no WebView ao abrir e quando o arquivo muda (filho sob `xvfb-run`: a janela do pytest
   nasceria no compositor de quem roda).
@@ -64,7 +68,7 @@ TETO_DAS_OUTRAS: dict[str, tuple[int, int, int]] = {
     "04-iluminacao": (2, 3, 46),
     "05-vibracao": (8, 2, 38),
     "06-navegacao": (0, 2, 20),
-    "07-lancadores": (2, 2, 2),
+    "07-lancadores": (2, 4, 2),
     "08-conexoes": (4, 3, 29),
     "10-perfis": (0, 17, 71),
 }

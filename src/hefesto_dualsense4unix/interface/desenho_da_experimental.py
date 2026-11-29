@@ -125,7 +125,7 @@ EXTENSOES = (
              "#modificacao"),  # (noqa-acento)
     Extensao("contador", "Contador de horas", "Conta as horas de cada jogo",
              "#modificacao", "green", ajustavel=False),  # (noqa-acento)
-    Extensao("imersao", "Modo imersão", "O jogo no corpo do controle: vibração, gatilhos, luz e som",
+    Extensao("imersao", "Modo imersão", "O jogo no controle: vibração, gatilhos, luz e som",
              "#modificacao", ligada=False, pede="sim"),  # (noqa-acento)
 )
 PEDIDOS_DO_SIM_DO_DESENHO = (
@@ -899,7 +899,7 @@ def _faixa_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
             f'<span class="pino"></span><span>{_e(chave.desligada)}</span>'
             f'<button class="btn mini" data-gesto="guardar-opcao-da-modificacao" '
             f'data-v="{_a(chave.mod)}:{_a(chave.id)}"{pedido_da_chave(False)} '
-            f'data-dica="Liga a aba {_a(chave.rotulo)}, o mesmo que o pontinho">'
+            f'data-dica="Liga a aba «{_a(chave.rotulo)}», o mesmo que o pontinho">'
             f'{_e(ROTULO_DA_FAIXA_LIGAR)}</button></div>')
 
 
