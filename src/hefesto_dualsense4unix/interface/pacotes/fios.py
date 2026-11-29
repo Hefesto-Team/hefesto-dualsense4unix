@@ -15,7 +15,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from hefesto_dualsense4unix.interface import registro_dos_fios
+from hefesto_dualsense4unix.interface import registro_dos_fios as registro_dos_fios
 
 
 def soltar(nome: str, alvo: Callable[..., Any], *args: Any) -> threading.Thread:
