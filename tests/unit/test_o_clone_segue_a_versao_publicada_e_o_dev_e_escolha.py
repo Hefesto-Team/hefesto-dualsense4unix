@@ -98,6 +98,7 @@ def _avancar(casa: Casa, alvo: str) -> list[str]:
 
 
 def test_o_canal_publicado_vai_a_tag_e_o_dev_vai_a_ponta(casa: Casa) -> None:
+    """D-2911-O-CLONE-SEGUE-A-VERSAO-PUBLICADA-E-O-DEV-E-ESCOLHA."""
     publicada = _versao(casa, "1.0.0")
     ponta = casa.publicar(casa.chave, "src/dois.py")
 
