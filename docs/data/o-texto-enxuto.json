@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-29",
-      "nota": "795 linhas de comentário e 52696 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "799 linhas de comentário e 52760 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53571,
+      "piso": 53559,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -194,9 +194,9 @@
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
         "interface/desenho_da_experimental.py": 407,
-        "interface/desenho_dos_lancadores.py": 404,
-        "interface/hefesto_vivo.py": 393,
-        "interface/janela.py": 206,
+        "interface/desenho_dos_lancadores.py": 363,
+        "interface/hefesto_vivo.py": 396,
+        "interface/janela.py": 212,
         "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
         "interface/navegacao_interna.py": 66,
@@ -207,7 +207,7 @@
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
-        "interface/pacotes/a07_lancadores.py": 803,
+        "interface/pacotes/a07_lancadores.py": 805,
         "interface/pacotes/a08_conexoes.py": 921,
         "interface/pacotes/a09_sistema.py": 1058,
         "interface/pacotes/a10_perfis.py": 865,
@@ -246,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto quina-2911, medido na integração",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
