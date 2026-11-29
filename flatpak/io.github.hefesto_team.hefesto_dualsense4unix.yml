@@ -41,10 +41,19 @@ finish-args:
   - --socket=x11
   # A janela abre em Wayland nativo.
   - --socket=wayland
-  # Acesso ao D-Bus de sessão (portals, notificações)
-  - --socket=session-bus
+  # O barramento de sessão NÃO vai inteiro (`--socket=session-bus` saiu): com ele o app falaria com o
+  # systemd do usuário e rodaria comando fora da caixa, e a caixa não protegeria nada. Vão por nome só
+  # os que o produto chama no barramento de sessão: as notificações
+  # (`integrations/desktop_notifications.py`), o vigia da bandeja (`app/tray.py`, o AppIndicator) e os
+  # portais (`--talk-name=org.freedesktop.portal.*`, mais abaixo). O nome próprio da janela, o
+  # app-id, o Flatpak já deixa possuir. O `org.freedesktop.systemd1` do usuário fica fora: a unit do
+  # serviço mora no host, e o `systemctl --user` de dentro da caixa responde erro, que o produto
+  # trata como «serviço não responde».
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.kde.StatusNotifierWatcher
   # Acesso a todos os dispositivos: hidraw (DualSense) + uinput (emulação de mouse/gamepad)
-  # Nota: --device=input não basta para /dev/hidraw*; usar --device=all
+  # Nota: --device=input não basta para /dev/hidraw*; o Flatpak não tem permissão mais fina para
+  # hidraw nem para uinput (só `input`, que cobre evdev, e o `all`), por isso o `--device=all` fica.
   - --device=all
   # Socket IPC do daemon Hefesto - DualSense4Unix em $XDG_RUNTIME_DIR/hefesto-dualsense4unix/
   - --filesystem=xdg-run/hefesto-dualsense4unix:create
@@ -82,7 +91,7 @@ finish-args:
   # do que o código usa.
   - --filesystem=~/.var/app/com.valvesoftware.Steam:ro
   - --filesystem=~/snap/steam:ro
-  # Portals do freedesktop (notificações, tray, background, window tracking)
+  # Portais do freedesktop (captura de tela, background, rastreio de janela, o WebKit da janela)
   - --talk-name=org.freedesktop.portal.*
   # O AR MEDIDO (AR-MEDIDO-01; decisão de produto, INSTALL-E-UNINSTALL-
   # DO-RADIO-01, 23/09/2026). No Flatpak o daemon roda DENTRO do sandbox, e o
