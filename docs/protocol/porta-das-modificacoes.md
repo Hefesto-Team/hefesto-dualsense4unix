@@ -639,6 +639,15 @@ versão espera o «Atualizar» com a frase «A versão X traz um preparo novo.»
 Um Hefesto anterior a este campo recusa o manifesto que o declara («O hefesto-mod.json tem o campo
 «preparar», que este Hefesto não conhece.»).
 
+O campo `desfazer` (opcional, só com o `preparar`) é a contraparte dele: um comando com as mesmas regras (um
+arquivo da pasta ou um nome do `PATH`, nunca caminho absoluto nem `..`), que apaga o que o preparo pôs fora do
+código e dos dados (o binário baixado, o atalho, o certificado). O `remover` o roda (`mods/instalador.py`,
+`_o_desfazer_da_remocao`), pela linha de comando e pela tela, com o processo da extensão já parado e antes de apagar
+o código, que é quem o traz; no mesmo ambiente do preparo e com a saída em `desfazer.log`, ao lado do `preparo.log`.
+Só roda se o preparo teve o «sim» (`preparo_aceito`): o que nunca rodou fora da caixa não se desfaz. Se falha, nada
+se apaga: a extensão fica instalada e desligada, a frase diz o motivo (código, prazo ou comando que não existe), e
+remover de novo tenta outra vez. O comando precisa ser idempotente: rodado de novo, sem nada a desfazer, sai 0.
+
 ## A volta dos acessórios no controle
 
 Com o `acessorios.estado` e os gestos, o serviço devolve três coisas ao controle do gesto, sem a modificação

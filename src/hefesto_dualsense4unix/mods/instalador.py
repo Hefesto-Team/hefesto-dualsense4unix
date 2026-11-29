@@ -138,6 +138,7 @@ _ESTADOS_VIVOS = frozenset({"ligando", "rodando", "voltando"})
 PRAZO_DO_PREPARO_S = 600.0
 
 DIARIO_DO_PREPARO = "preparo.log"
+DIARIO_DO_DESFAZER = "desfazer.log"
 TETO_DO_DIARIO_DO_PREPARO_BYTES = 256 * 1024
 
 DIARIO_DOS_GESTOS = "gestos-das-extensoes.log"
@@ -1062,13 +1063,17 @@ def _parar_o_preparo(processo: subprocess.Popen[bytes]) -> None:
     processo.wait()
 
 
-def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
-    """Roda o ``preparar`` fora da caixa, como quem usa: o motivo da falha, ou vazio.
+def _rodar_fora_da_caixa(
+    lg: Lugares, manifesto: Manifesto, declarado: list[str], *, o_que: str, arquivo_do_diario: str,
+    herda_o_diario_velho: bool,
+) -> str:
+    """Roda o comando que o manifesto declara (``preparar`` ou ``desfazer``) fora da caixa, como
+    quem usa: o motivo da falha, ou vazio.
 
     Nunca como root. A pasta de trabalho é a do código, a entrada é vazia (sem terminal, vale o
-    padrão do comando) e a saída vai a :data:`DIARIO_DO_PREPARO`, na pasta do diário: a caixa não
-    a alcança, e o velho da pasta de dados se muda uma vez. Passado o prazo, o grupo de
-    processos que o instalador abriu recebe o ``SIGKILL``, pelo PID que ele mesmo guardou.
+    padrão do comando) e a saída vai a ``arquivo_do_diario``, na pasta do diário: a caixa não
+    a alcança. Passado o prazo, o grupo de processos que o instalador abriu recebe o ``SIGKILL``,
+    pelo PID que ele mesmo guardou. ``o_que`` abre a frase («O preparo», «O desfazer»).
     """
     from hefesto_dualsense4unix.mods.supervisor import (
         _mudar_o_diario_velho,
@@ -1077,21 +1082,21 @@ def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
         ultima_linha_do_diario,
     )
 
-    assert manifesto.preparar
     nome = manifesto.nome
     if os.geteuid() == 0:
-        return f"O preparo de «{nome}» não roda como root."
+        return f"{o_que} de «{nome}» não roda como root."
     codigo = lg.codigo / manifesto.id
-    comando = _resolver_o_comando(codigo, manifesto.preparar)
+    comando = _resolver_o_comando(codigo, declarado)
     if comando is None:
-        return f"O preparo de «{nome}» não achou o comando {manifesto.preparar[0]}."
+        return f"{o_que} de «{nome}» não achou o comando {declarado[0]}."
     dados = lg.dados / manifesto.id
-    diario = lg.pasta_do_diario(manifesto.id) / DIARIO_DO_PREPARO
+    diario = lg.pasta_do_diario(manifesto.id) / arquivo_do_diario
     try:
         pasta_de_dados_fechada(dados)
         diario.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with contextlib.suppress(OSError):
-            _mudar_o_diario_velho(dados / DIARIO_DO_PREPARO, diario)
+        if herda_o_diario_velho:
+            with contextlib.suppress(OSError):
+                _mudar_o_diario_velho(dados / arquivo_do_diario, diario)
         with open(diario, "wb", opener=abrir_sem_seguir) as saida:
             processo = subprocess.Popen(
                 comando,
@@ -1111,15 +1116,31 @@ def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
                 _parar_o_preparo(processo)
                 raise
     except OSError as exc:
-        return f"O preparo de «{nome}» não abriu: {exc.strerror or exc}."
+        return f"{o_que} de «{nome}» não abriu: {exc.strerror or exc}."
     finally:
         _aparar_o_diario_do_preparo(diario)
     if saiu is None:
-        return f"O preparo de «{nome}» passou de {PRAZO_DO_PREPARO_S:.0f} s e foi parado."
+        return f"{o_que} de «{nome}» passou de {PRAZO_DO_PREPARO_S:.0f} s e foi parado."
     if saiu != 0:
         ultima = ultima_linha_do_diario(diario)
-        return f"O preparo de «{nome}» falhou (código {saiu})" + (f": {ultima}" if ultima else ".")
+        return f"{o_que} de «{nome}» falhou (código {saiu})" + (f": {ultima}" if ultima else ".")
     return ""
+
+
+def _preparar(lg: Lugares, manifesto: Manifesto) -> str:
+    """Roda o ``preparar``: o motivo da falha, ou vazio (:func:`_rodar_fora_da_caixa`)."""
+    assert manifesto.preparar
+    return _rodar_fora_da_caixa(
+        lg, manifesto, manifesto.preparar, o_que="O preparo", arquivo_do_diario=DIARIO_DO_PREPARO,
+        herda_o_diario_velho=True)
+
+
+def _desfazer(lg: Lugares, manifesto: Manifesto) -> str:
+    """Roda o ``desfazer``, a contraparte do ``preparar``: o motivo da falha, ou vazio."""
+    assert manifesto.desfazer
+    return _rodar_fora_da_caixa(
+        lg, manifesto, manifesto.desfazer, o_que="O desfazer", arquivo_do_diario=DIARIO_DO_DESFAZER,
+        herda_o_diario_velho=False)
 
 
 def _rodar_o_preparo(lg: Lugares, manifesto: Manifesto, entrada: Entrada) -> None:
@@ -1936,10 +1957,28 @@ def conferir_remocao(mod_id: str, *, lugares: Lugares | None = None) -> list[str
     return restos
 
 
+def _o_desfazer_da_remocao(lg: Lugares, mod_id: str) -> str:
+    """Roda o ``desfazer`` do manifesto instalado, se o preparo da extensão foi aceito (o que
+    nunca teve o «sim» para rodar fora da caixa não se desfaz): o motivo da falha, ou vazio."""
+    entrada = ler_registro(lg.registro).get(mod_id)
+    if entrada is None or not entrada.preparo_aceito:
+        return ""
+    try:
+        manifesto = ler_manifesto(lg.codigo / mod_id, exigir_api=False)
+    except (ManifestoRecusadoError, OSError):
+        return ""
+    return _desfazer(lg, manifesto) if manifesto.desfazer else ""
+
+
 def remover(
     mod_id: str, *, lugares: Lugares | None = None, prazo: float = PRAZO_PARA_PARAR_S
 ) -> list[str]:
-    """Para, apaga e confere. Devolve o que sobrou; só a lista vazia é «removida»."""
+    """Para, desfaz o preparo, apaga e confere. Devolve o que sobrou; só a lista vazia é «removida».
+
+    O ``desfazer`` do manifesto roda com o processo já parado e antes de apagar o código (é ele
+    que o traz). Se falha, nada se apaga: a extensão fica instalada e desligada, e a frase diz por
+    quê, para a pessoa tentar de novo.
+    """
     lg = lugares or Lugares.do_xdg()
     _conferir_id(mod_id)
     if not conferir_remocao(mod_id, lugares=lg):
@@ -1949,6 +1988,9 @@ def remover(
         desligar(mod_id, lugares=lg)
     if not esperar_parar(mod_id, lugares=lg, prazo=prazo):
         return [f"o processo de «{mod_id}» não parou"]
+    motivo = _o_desfazer_da_remocao(lg, mod_id)
+    if motivo:
+        return [f"{motivo} A extensão ficou instalada e desligada"]
     _atalhos_de_menu("tirar_da_extensao", mod_id, lg)
     _apagar_o_codigo(lg, mod_id)
     _apagar_os_dados(lg, mod_id)
