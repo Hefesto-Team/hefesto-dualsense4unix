@@ -66,7 +66,7 @@ def relogio(monkeypatch: pytest.MonkeyPatch) -> _Relogio:
 @pytest.fixture(autouse=True)
 def _sem_jogos_de_janela(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "hefesto_dualsense4unix.integrations.jogos_locais.jogos_de_janela", lambda: []
+        "hefesto_dualsense4unix.integrations.jogos_locais.jogos_de_janela_prontos", lambda: []
     )
 
 

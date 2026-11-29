@@ -264,7 +264,7 @@ class TestJogoEmFocoNaoPerguntaSeEDaSteam:
         from hefesto_dualsense4unix.integrations import jogos_locais as jl
 
         achado = type("J", (), {"nome": "Celeste", "chave": "celeste.x86_64"})()
-        monkeypatch.setattr(jl, "jogos_de_janela", lambda *a, **k: [achado])
+        monkeypatch.setattr(jl, "jogos_de_janela_prontos", lambda *a, **k: [achado])
         monkeypatch.setattr(
             jl, "jogo_da_janela",
             lambda classe, jogos: achado if classe == "Celeste.x86_64" else None)
@@ -275,7 +275,7 @@ class TestJogoEmFocoNaoPerguntaSeEDaSteam:
         """**A RÉGUA QUE IMPEDE A CURA DE PASSAR DO PONTO.** Se tudo virar"""
         from hefesto_dualsense4unix.integrations import jogos_locais as jl
 
-        monkeypatch.setattr(jl, "jogos_de_janela", lambda *a, **k: [])
+        monkeypatch.setattr(jl, "jogos_de_janela_prontos", lambda *a, **k: [])
         monkeypatch.setattr(jl, "jogo_da_janela", lambda *a, **k: None)
 
         assert not self._daemon("firefox")._janela_de_jogo_em_foco()
@@ -287,5 +287,5 @@ class TestJogoEmFocoNaoPerguntaSeEDaSteam:
         def _explode(*a, **k):
             raise OSError("disco hostil")
 
-        monkeypatch.setattr(jl, "jogos_de_janela", _explode)
+        monkeypatch.setattr(jl, "jogos_de_janela_prontos", _explode)
         assert not self._daemon("qualquer")._janela_de_jogo_em_foco()

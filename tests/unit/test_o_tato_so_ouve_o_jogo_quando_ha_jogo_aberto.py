@@ -100,7 +100,7 @@ def test_a_janela_do_jogo_da_steam_liga_o_ouvido_com_o_tato_pedindo_o_som() -> N
 def test_o_jogo_local_do_catalogo_com_a_janela_de_pe_liga_o_ouvido(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(jogos_locais, "jogos_de_janela",
+    monkeypatch.setattr(jogos_locais, "jogos_de_janela_prontos",
                         lambda *_a, **_k: [SimpleNamespace(chave="Jogo-Local")])
     mesa = _Mesa("jogo-local")
     assert mesa.passo.ouvido_quer()
