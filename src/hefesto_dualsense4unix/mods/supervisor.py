@@ -1948,10 +1948,17 @@ class Supervisor:
                 lg = self.lugares
                 mudar_o_registro(lg, lambda lido: (migrar_os_aparelhos(lg, lido),
                                                    migrar_os_alcances(lg, lido)))
-                self._marca_do_registro = self._marca()
                 logger.info("mods_sim_aceito_migrado", mods=migradas)
             except (OSError, InstalacaoRecusadaError) as exc:
                 logger.warning("mods_sim_aceito_sem_gravar", err=str(exc))
+            else:
+                self._marca_do_registro = self._marca()
+                try:
+                    registro = ler_registro(self.lugares.registro)
+                except InstalacaoRecusadaError as exc:
+                    logger.warning("mods_registro_ilegivel", err=exc.frase)
+                    self._registro_lido = {}
+                    return
         self._registro_lido = registro
         em_troca = {k for k, v in registro.items() if v.ligada and troca_viva(v)}
         ligadas = {k: v for k, v in registro.items() if v.ligada and k not in em_troca}
