@@ -5068,21 +5068,26 @@ class IpcHandlersMixin:
         """Liga ou desliga o Modo Big Picture na Steam.
 
         A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01. Ligado e com a Steam
-        na frente, onde o controle é do Hefesto (Sony DualSense, Xbox, Navegação), o direcional, a
-        Cruz e o Círculo viram setas, Enter e Esc; no Nativo e no Steam Input a Steam lê o físico e
-        o Hefesto não entra. É da máquina, não do perfil.
+        na frente, onde o controle é do Hefesto, o direcional, a Cruz e o Círculo viram setas,
+        Enter e Esc; no Nativo e no Steam Input o Hefesto não entra. É da máquina, não do perfil.
 
-        Params: ``ligado`` bool (o valor da lista «Modo Big Picture na Steam»), ``origin``
-        "manual"|"profile". Resposta: ``{"status": "ok", "big_picture": {ligado, agindo,
-        quem_le}}``.
+        Params: ``ligado`` bool, ``na_steam`` opcional (um de ``NA_STEAM_ACEITOS``; no «Steam
+        padrão» o Hefesto não entrega tecla), ``origin``. Resposta: ``{"status": "ok",
+        "big_picture": {ligado, agindo, quem_le, na_steam}}``.
         """
         ligado = params.get("ligado")
         if not isinstance(ligado, bool):
             raise ValueError("navegacao.big_picture.set exige 'ligado' boolean")
+        from hefesto_dualsense4unix.utils.session import NA_STEAM_ACEITOS
+
+        na_steam = params.get("na_steam")
+        if na_steam is not None and na_steam not in NA_STEAM_ACEITOS:
+            raise ValueError(
+                f"navegacao.big_picture.set: na_steam é {' ou '.join(NA_STEAM_ACEITOS)}")
         definir = getattr(self.daemon, "definir_o_big_picture", None)
         if not callable(definir):
             raise ValueError("daemon sem suporte ao Modo Big Picture")
-        bloco = definir(ligado, origin=origem_do_pedido(params))
+        bloco = definir(ligado, na_steam=na_steam, origin=origem_do_pedido(params))
         return {"status": "ok", "big_picture": dict(bloco)}
 
     async def _handle_keyboard_emulation_set(

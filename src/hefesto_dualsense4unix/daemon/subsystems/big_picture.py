@@ -25,6 +25,11 @@ from collections.abc import Callable
 from typing import Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
+from hefesto_dualsense4unix.utils.session import (
+    NA_STEAM_ACEITOS,
+    NA_STEAM_BIG_PICTURE,
+    NA_STEAM_PADRAO,
+)
 
 logger = get_logger(__name__)
 
@@ -58,10 +63,12 @@ class BigPicture:
         self,
         *,
         ligado: bool = False,
+        na_steam: str = NA_STEAM_BIG_PICTURE,
         teclado: Callable[[], Any] = _teclado_de_verdade,
         relogio: Callable[[], float] = time.monotonic,
     ) -> None:
         self.ligado = bool(ligado)
+        self.na_steam = na_steam if na_steam in NA_STEAM_ACEITOS else NA_STEAM_BIG_PICTURE
         self._fabrica = teclado
         self._relogio = relogio
         self._teclado: Any = None
@@ -73,19 +80,29 @@ class BigPicture:
     @classmethod
     def da_sessao(cls) -> BigPicture:
         """A escolha guardada (``big_picture.flag``); sem a escolha, desligado."""
-        from hefesto_dualsense4unix.utils.session import load_big_picture
+        from hefesto_dualsense4unix.utils.session import load_big_picture, load_na_steam
 
-        return cls(ligado=load_big_picture())
+        return cls(ligado=load_big_picture(), na_steam=load_na_steam())
 
-    def definir(self, ligado: bool) -> None:
-        """Liga ou desliga e guarda. Desligar solta toda tecla e fecha o teclado."""
+    def definir(self, ligado: bool, na_steam: str | None = None) -> None:
+        """Liga ou desliga e guarda; ``na_steam`` muda o que a Steam navega, e ``None`` o
+        deixa como estava. Sem o Hefesto entregar a tecla (desligado ou «Steam padrão»), solta toda
+        tecla e fecha o teclado."""
+        if na_steam is not None and na_steam not in NA_STEAM_ACEITOS:
+            raise ValueError(f"na_steam é um de {', '.join(NA_STEAM_ACEITOS)}")
         self.ligado = bool(ligado)
+        if na_steam is not None:
+            self.na_steam = na_steam
         from hefesto_dualsense4unix.utils.session import save_big_picture
 
-        save_big_picture(self.ligado)
-        if not self.ligado:
+        save_big_picture(self.ligado, self.na_steam)
+        if not self.entrega_a_tecla():
             self.parar()
-        logger.info("big_picture_definido", ligado=self.ligado)
+        logger.info("big_picture_definido", ligado=self.ligado, na_steam=self.na_steam)
+
+    def entrega_a_tecla(self) -> bool:
+        """O Hefesto entrega a tecla ao Big Picture: ligado, e a Steam não navega sozinha."""
+        return self.ligado and self.na_steam != NA_STEAM_PADRAO
 
     def parar(self) -> None:
         """Solta as teclas e fecha o teclado virtual."""
@@ -101,8 +118,9 @@ class BigPicture:
                 logger.debug("big_picture_teclado_nao_parou", err=str(exc))
 
     def agindo(self, daemon: Any) -> bool:
-        """Ligado, a Steam na frente e o controle é do Hefesto neste modo."""
-        if not self.ligado:
+        """Ligado, a Steam na frente e o controle é do Hefesto neste modo; no «Steam padrão» a Steam
+        navega como está e o Hefesto não age, em modo nenhum."""
+        if not self.entrega_a_tecla():
             return False
         classe = getattr(getattr(daemon, "store", None), "window_detect_current_class", None)
         from hefesto_dualsense4unix.profiles.steam_app import e_janela_do_cliente_steam
@@ -182,13 +200,14 @@ class BigPicture:
         return botoes - BOTOES_QUE_NAVEGAM, soltos - BOTOES_QUE_NAVEGAM
 
     def bloco(self, daemon: Any) -> dict[str, Any]:
-        """O bloco ``big_picture`` do ``state_full``: ``{ligado, agindo, quem_le}``."""
+        """O bloco ``big_picture`` do ``state_full``: ``{ligado, agindo, quem_le, na_steam}``."""
         quem = None
         if self.ligado:
             from hefesto_dualsense4unix.daemon.subsystems.hotkey import quem_le_o_controle
 
             quem = quem_le_o_controle(daemon)
-        return {"ligado": self.ligado, "agindo": self.agindo(daemon), "quem_le": quem}
+        return {"ligado": self.ligado, "agindo": self.agindo(daemon), "quem_le": quem,
+                "na_steam": self.na_steam}
 
 
 def da_big_picture(daemon: Any) -> BigPicture | None:

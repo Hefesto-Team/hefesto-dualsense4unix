@@ -220,10 +220,11 @@ class DaemonProtocol(Protocol):
         self,
         ligado: bool,
         *,
+        na_steam: str | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
         """Liga ou desliga o Modo Big Picture na Steam; devolve o bloco
-        ``{ligado, agindo, quem_le}``
+        ``{ligado, agindo, quem_le, na_steam}``
         (A-ABA-NAVEGACAO-FAZ-O-QUE-DIZ-E-O-MODO-STEAM-NAVEGA-O-BIG-PICTURE-01).
         O `navegacao.big_picture.set` o chama.
         """
