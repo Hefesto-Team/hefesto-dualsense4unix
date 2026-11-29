@@ -827,6 +827,76 @@ _RODADA_DO_PROTON = (
 )
 
 _NAO_E_PROMESSA: dict[str, str] = {
+    "mods/kit/hefesto_mod.py::abrir_a_porta": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::Ambiente": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::ambiente_do_hefesto": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::esperar_o_fim": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::fim_pelo_sinal": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::Leitura": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::ler_as_opcoes": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::ler_com_teto": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::lista_do_qsettings": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::Porta": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::PortaDeMentira": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::RecusaDaPorta": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::SemPortaError": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
+    "mods/kit/hefesto_mod.py::xdg": (
+        "29/11/2026, O-KIT-DE-QUEM-FAZ-EXTENSAO-01 — não é promessa ao produto: o docstring do "
+        "kit diz «Copie este arquivo, sem mudá-lo, para a pasta da extensão: ``import hefesto_mod "
+        "as kit``». Quem chama é a extensão, fora do pacote; o produto só o entrega (`mod novo`)."
+    ),
     "daemon/subsystems/quem_mexe.py::teve_entrada": (
         "26/10/2026, A-HAPTICA-E-DO-JOGO-SEM-PORTAO-DE-QUEM-MEXE-01 — instrumento de ensaio: o "
         "portão de quem mexe saiu do produto, e a pergunta «o físico teve entrada» ficou só para "
