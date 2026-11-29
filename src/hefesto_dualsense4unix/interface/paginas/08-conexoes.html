@@ -160,7 +160,7 @@
   }
   .seg button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
   .seg button:hover:not(.on){border-color:var(--comment);color:var(--texto-suave)}
-  .seg button:disabled{border-color:var(--border-sutil);color:var(--fg);cursor:not-allowed}
+  .seg button:disabled{border-color:var(--border-sutil);color:var(--fg);opacity:.45;cursor:not-allowed}
   .seg button:disabled:hover{border-color:var(--border-sutil);color:var(--fg)}
 
   .estado{
@@ -331,6 +331,7 @@
     border-color:var(--border-sutil);color:var(--fg);opacity:.45;cursor:not-allowed}
   .btn.apagado:hover,.seg button.apagado:hover{
     border-color:var(--border-sutil);color:var(--fg)}
+  .lampada.apagado,.soltar.apagado{opacity:.45}
 
   .ressalva{font-size:11.5px;line-height:1.5;color:var(--fg);margin-top:5px}
   .ressalva:empty{display:none}
@@ -521,9 +522,7 @@
   .gc-est .est > .certo{margin-left:auto;font-style:normal;font-weight:700;color:var(--texto-suave)}
   .gc-est .est > b + .certo{margin-left:0}
   .gc-est .est.warn > b{color:var(--orange)}
-  .btn.apagado{border-color:var(--border-forte);color:var(--fg);
-               opacity:.55;cursor:help}
-  .btn.apagado:hover{border-color:var(--border-forte);color:var(--fg)}
+  .btn.apagado{cursor:help}
   .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
   .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
@@ -963,9 +962,9 @@
   .radio .lugar:not(.aberto) > .aparelhos{display:none}
   .radio .sala-vazia{color:var(--fg);font-size:12.5px;padding:10px 4px}
   .radio .moldes{display:none}
-  .radio .btn.apagado{cursor:not-allowed;border-color:var(--border-sutil);color:var(--fg)}
+  .radio .btn.apagado{cursor:not-allowed}
   .radio .conectar{display:flex;flex-direction:column;gap:11px;min-height:0}
-  .radio .soltar.apagado,.radio .lampada.apagado{cursor:not-allowed;opacity:.5}
+  .radio .soltar.apagado,.radio .lampada.apagado{cursor:not-allowed}
   .radio .linha{grid-template-columns:36px minmax(13ch,30ch) 1fr 6ch 22px;min-height:0;height:30px;
                 padding-top:0;padding-bottom:0}
   .radio .aparelhos{gap:6px;padding-top:6px;padding-bottom:8px}
