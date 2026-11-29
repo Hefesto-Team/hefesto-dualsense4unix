@@ -25,6 +25,7 @@ import re
 import pytest
 
 from hefesto_dualsense4unix.mods import manifesto as m
+from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError
 from hefesto_dualsense4unix.mods.opcoes import validar
 from hefesto_dualsense4unix.utils import maquina
 
@@ -103,3 +104,19 @@ def test_o_vid_e_o_pid_com_quebra_no_fim_sao_recusados() -> None:
 def test_o_host_com_quebra_antes_da_porta_e_recusado() -> None:
     assert m.endereco_valido("meu-pc.local:80") == ("meu-pc.local", 80)
     assert m.endereco_valido("meu-pc.local\n:80") is None
+
+
+@pytest.mark.parametrize("porta", ["\u00b2", "\u0668\u0660", "\uff18\uff10"])
+def test_a_porta_do_endereco_so_aceita_algarismos_de_0_a_9(porta: str) -> None:
+    assert m.endereco_valido(f"meu-pc.local:{porta}") is None
+    assert m.endereco_valido(f"10.0.0.1:{porta}") is None
+
+
+def test_a_porta_estranha_e_recusada_com_a_frase_do_endereco() -> None:
+    opcao = _opcao(tipo="endereco")
+    assert validar(opcao, "10.0.0.1:8080") == "10.0.0.1:8080"
+    for porta in ("\u00b2", "\u0668\u0660"):
+        with pytest.raises(InstalacaoRecusadaError, match="IP e a porta"):
+            validar(opcao, f"10.0.0.1:{porta}")
+    with pytest.raises(ValueError, match="host:porta"):
+        _opcao(tipo="endereco", padrao="10.0.0.1:\u00b2")
