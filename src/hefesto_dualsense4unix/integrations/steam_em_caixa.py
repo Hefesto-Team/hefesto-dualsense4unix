@@ -194,22 +194,18 @@ def _ler_sob(ancora: Path, relativo: Path) -> bytes | None:
     """O conteúdo do arquivo comum ``ancora/relativo`` sem seguir link; ``None`` se não há."""
     try:
         pasta = _pasta_sob(ancora, relativo.parent, criar=False)
-    except OSError:
-        return None
-    try:
-        fd = os.open(relativo.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
-                     dir_fd=pasta)
-    except OSError:
-        return None
-    finally:
-        os.close(pasta)
-    with os.fdopen(fd, "rb") as arquivo:
         try:
+            fd = os.open(relativo.name,
+                         os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=pasta)
+        finally:
+            os.close(pasta)
+        with os.fdopen(fd, "rb") as arquivo:
             if not stat.S_ISREG(os.fstat(arquivo.fileno()).st_mode):
                 return None
             return arquivo.read()
-        except OSError:
-            return None
+    except OSError as erro:
+        _LOG.debug("sem cópia legível na caixa: %s (%s)", relativo, erro)
+        return None
 
 
 def _atomico(ancora: Path, relativo: Path, conteudo: bytes, modo: int | None = None) -> None:
@@ -400,20 +396,17 @@ def recolher(caixa: Caixa) -> list[str]:
         caminho = Path(relativo)
         try:
             pai = _pasta_sob(caixa.casa, caminho.parent, criar=False)
-        except FileNotFoundError:
-            continue
         except OSError as erro:
-            recusas.append(f"{caixa.casa / caminho.parent}: {erro.strerror or erro}")
+            if erro.errno != errno.ENOENT:
+                recusas.append(f"{caixa.casa / caminho.parent}: {erro.strerror or erro}")
             continue
         try:
-            if not stat.S_ISDIR(os.stat(caminho.name, dir_fd=pai, follow_symlinks=False).st_mode):
-                continue
-            _apagar_a_arvore(pai, caminho.name)
-            tirados.append(str(caixa.casa / caminho))
-        except FileNotFoundError:
-            continue
+            if stat.S_ISDIR(os.stat(caminho.name, dir_fd=pai, follow_symlinks=False).st_mode):
+                _apagar_a_arvore(pai, caminho.name)
+                tirados.append(str(caixa.casa / caminho))
         except OSError as erro:
-            recusas.append(f"{caixa.casa / caminho}: {erro.strerror or erro}")
+            if erro.errno != errno.ENOENT:
+                recusas.append(f"{caixa.casa / caminho}: {erro.strerror or erro}")
         finally:
             os.close(pai)
     if tirar_o_soquete(caixa):
