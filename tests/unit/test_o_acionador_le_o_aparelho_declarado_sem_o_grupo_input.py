@@ -23,7 +23,7 @@ import pytest
 
 from hefesto_dualsense4unix.broker import hidraw_broker as hb
 from hefesto_dualsense4unix.cli import cmd_doctor
-from hefesto_dualsense4unix.core import evdev_reader, system_check
+from hefesto_dualsense4unix.core import system_check
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 from hefesto_dualsense4unix.utils import maquina
@@ -48,7 +48,7 @@ class _Mesa:
         self.devices.mkdir(parents=True)
         self.dev.mkdir(parents=True)
         self.autorizados = raiz / "autorizados"
-        self.autorizados.write_text(CHAVE + "\n", encoding="ascii")
+        self.autorizados.write_text(CHAVE + " 30,31\n", encoding="ascii")
         self.autorizados.chmod(0o644)
 
     def no(self, evento: str, *, nome: str = NOME, fisico: str = FISICO, vendor: str = "1234",
@@ -110,10 +110,11 @@ def test_a_chave_do_broker_e_a_que_o_daemon_declara(tmp_path: Path) -> None:
 
 
 def test_o_broker_serve_so_o_no_do_aparelho_declarado(tmp_path: Path) -> None:
-    """O fd é só de leitura e é o do nó pedido; o nó de outro aparelho com a mesma chave pedida é
-    recusado pela identidade, não pelo número do ``event``. A permissão do nó não muda.
+    """O fluxo é o do nó pedido; o nó de outro aparelho com a mesma chave pedida é recusado pela
+    identidade, não pelo número do ``event``. A permissão do nó não muda, e o fd que sai não é o
+    do ``eventN``: é a ponta do socket que o broker alimenta.
 
-    Prova da D-2510-O-ACIONADOR-SE-LE-PELO-FD-DO-BROKER.
+    D-2811-O-BROKER-RETRANSMITE-SO-AS-TECLAS-DECLARADAS.
     """
     mesa = _Mesa(tmp_path)
     declarado = mesa.no("event3")
@@ -124,10 +125,11 @@ def test_o_broker_serve_so_o_no_do_aparelho_declarado(tmp_path: Path) -> None:
     assert resposta["ok"] and resposta["state"] == "acionador", resposta
     assert fd is not None
     try:
-        assert fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY
-        assert os.read(fd, 64) == b"o n\xc3\xb3 event3"
+        assert stat.S_ISSOCK(os.fstat(fd).st_mode), "o fd do evdev não pode sair do broker"
+        assert fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDWR
     finally:
         os.close(fd)
+        broker.soltar_os_retransmissores()
 
     resposta, fd = _pedir(broker, outro, CHAVE)
     assert fd is None
@@ -234,7 +236,7 @@ def sem_permissao(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, 
         return dispositivo
 
     monkeypatch.setattr(maquina, "_pedir_o_acionador_ao_broker", broker)
-    monkeypatch.setattr(evdev_reader, "_input_device_do_fd", embrulhar)
+    monkeypatch.setattr(maquina, "_aparelho_retransmitido", embrulhar)
     return cena
 
 

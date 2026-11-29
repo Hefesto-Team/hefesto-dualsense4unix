@@ -136,6 +136,11 @@ _INPUT_ID_FMT = "=HHHH"
 SYS_CLASS_INPUT = "/sys/class/input"
 PROC_ROOT = "/proc"
 EVIOCREVOKE = 0x40044591
+EVIOCGRAB = 0x40044590
+_EVIOCGKEY = 0x80604518
+_EVENTO_DE_ENTRADA = struct.Struct("llHHi")
+_EV_SYN, _EV_KEY, _SYN_REPORT, _SYN_DROPPED = 0, 1, 0, 3
+_TECLA_MAXIMA = 0x2FF
 _MAQUINA = os.uname().machine
 _SYS_PIDFD_GETFD = None if _MAQUINA.startswith("mips") else (548 if _MAQUINA == "alpha" else 438)
 _SYS_KCMP = {
@@ -606,16 +611,69 @@ def _teclas_do_input(input_dir: str) -> int:
         return 0
 
 
-def acionadores_autorizados(caminho: str | None = None) -> frozenset[str]:
-    """As chaves da lista do root que o broker serve; a lista que outro pode escrever vale vazia.
+ACIONADOR_APRENDE_S = 120.0
+MAXIMO_DE_TECLAS_DO_ACIONADOR = 64
+MAXIMO_DE_RETRANSMISSORES = 16
+RELER_A_LISTA_A_CADA_S = 1.0
+_TECLAS_DA_LISTA_RE = re.compile(r"^[0-9]{1,3}(,[0-9]{1,3})*$")
+_APRENDE_DA_LISTA_RE = re.compile(r"^aprende=([0-9]{1,12})$")
+
+
+@dataclass(frozen=True)
+class AutorizacaoDoAcionador:
+    """O que a lista do root deixa chegar de um aparelho: as teclas declaradas e o bilhete.
+
+    ``aprende_ate`` é a hora (época) até a qual o aparelho entrega a PRÓXIMA tecla, seja qual
+    for: o bilhete que a senha de administrador abre, e que a primeira tecla consome."""
+
+    teclas: frozenset[int] = frozenset()
+    aprende_ate: float | None = None
+
+    def aprende(self, agora: float) -> bool:
+        return self.aprende_ate is not None and agora < self.aprende_ate
+
+    def serve(self, agora: float) -> bool:
+        return bool(self.teclas) or self.aprende(agora)
+
+
+def _linha_da_lista(chave: str, auth: AutorizacaoDoAcionador, agora: float) -> str:
+    partes = [chave]
+    if auth.teclas:
+        partes.append(",".join(str(t) for t in sorted(auth.teclas)))
+    if auth.aprende(agora) and auth.aprende_ate is not None:
+        partes.append(f"aprende={int(auth.aprende_ate)}")
+    return " ".join(partes)
+
+
+def _entrada_da_lista(linha: str) -> tuple[str, AutorizacaoDoAcionador] | None:
+    partes = linha.split()
+    if not partes or _CHAVE_DO_ACIONADOR_RE.match(partes[0]) is None:
+        return None
+    teclas: set[int] = set()
+    aprende: float | None = None
+    for parte in partes[1:]:
+        if _TECLAS_DA_LISTA_RE.match(parte):
+            teclas |= {int(t) for t in parte.split(",") if int(t) <= _TECLA_MAXIMA}
+        elif (achou := _APRENDE_DA_LISTA_RE.match(parte)) is not None:
+            aprende = float(achou.group(1))
+    if len(teclas) > MAXIMO_DE_TECLAS_DO_ACIONADOR:
+        teclas = set(sorted(teclas)[:MAXIMO_DE_TECLAS_DO_ACIONADOR])
+    return partes[0], AutorizacaoDoAcionador(frozenset(teclas), aprende)
+
+
+def ler_a_lista_dos_acionadores(
+    caminho: str | None = None,
+) -> dict[str, AutorizacaoDoAcionador]:
+    """A lista do root, por chave: as teclas declaradas e o bilhete de aprender de cada uma.
 
     Arquivo comum, sem symlink, do root (ou de quem roda o broker, na régua), sem escrita do grupo
-    nem dos outros, uma chave ``vvvv:pppp:hhhhhhhh`` por linha. Na dúvida, nenhuma chave."""
+    nem dos outros, uma linha ``vvvv:pppp:hhhhhhhh [teclas] [aprende=<época>]`` por aparelho. Na
+    dúvida, vazia."""
     caminho = ACIONADORES_PATH if caminho is None else caminho
     try:
         fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
     except OSError:
-        return frozenset()
+        return {}
     try:
         st = os.fstat(fd)
         if (
@@ -624,32 +682,32 @@ def acionadores_autorizados(caminho: str | None = None) -> frozenset[str]:
             or st.st_mode & 0o022
             or st.st_size > 64 * 1024
         ):
-            return frozenset()
+            return {}
         texto = os.read(fd, 64 * 1024).decode("ascii", errors="replace")
     except OSError:
-        return frozenset()
+        return {}
     finally:
         os.close(fd)
-    return frozenset(
-        linha.strip() for linha in texto.splitlines()
-        if _CHAVE_DO_ACIONADOR_RE.match(linha.strip()))
+    achadas = (_entrada_da_lista(linha) for linha in texto.splitlines())
+    return {chave: auth for entrada in achadas if entrada is not None for chave, auth in [entrada]}
 
 
-def retirar_o_acionador_autorizado(chave: str, caminho: str | None = None) -> bool:
-    """Tira ``chave`` da lista do root (só estreita); True = a chave não está mais lá."""
-    caminho = ACIONADORES_PATH if caminho is None else caminho
-    if _CHAVE_DO_ACIONADOR_RE.match(chave) is None:
-        return False
-    antes = acionadores_autorizados(caminho)
-    if chave not in antes:
-        return True
+def acionadores_autorizados(caminho: str | None = None) -> frozenset[str]:
+    """As chaves que a lista do root nomeia; a lista que outro pode escrever vale vazia."""
+    return frozenset(ler_a_lista_dos_acionadores(caminho))
+
+
+def _gravar_a_lista(
+    caminho: str, mapa: dict[str, AutorizacaoDoAcionador], agora: float
+) -> bool:
     provisorio = f"{caminho}.novo"
+    linhas = "".join(f"{_linha_da_lista(c, mapa[c], agora)}\n" for c in sorted(mapa))
     try:
         fd = os.open(provisorio, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
                      | os.O_CLOEXEC, 0o644)
         try:
             os.fchmod(fd, 0o644)
-            os.write(fd, "".join(f"{c}\n" for c in sorted(antes - {chave})).encode("ascii"))
+            os.write(fd, linhas.encode("ascii"))
             os.fsync(fd)
         finally:
             os.close(fd)
@@ -659,6 +717,199 @@ def retirar_o_acionador_autorizado(chave: str, caminho: str | None = None) -> bo
             os.unlink(provisorio)
         return False
     return True
+
+
+def retirar_o_acionador_autorizado(chave: str, caminho: str | None = None) -> bool:
+    """Tira ``chave`` da lista do root (só estreita); True = a chave não está mais lá."""
+    caminho = ACIONADORES_PATH if caminho is None else caminho
+    if _CHAVE_DO_ACIONADOR_RE.match(chave) is None:
+        return False
+    antes = ler_a_lista_dos_acionadores(caminho)
+    if chave not in antes:
+        return True
+    return _gravar_a_lista(caminho, {c: a for c, a in antes.items() if c != chave}, time.time())
+
+
+def aprender_a_tecla(
+    chave: str, tecla: int, caminho: str | None = None, agora: float | None = None
+) -> bool:
+    """Põe ``tecla`` nas teclas da ``chave`` e gasta o bilhete; só com o bilhete de pé.
+
+    O bilhete é o que a senha de administrador abriu (``acionador-raiz autorizar``): vale uma
+    tecla e :data:`ACIONADOR_APRENDE_S`. Sem ele, a lista não cresce."""
+    caminho = ACIONADORES_PATH if caminho is None else caminho
+    agora = time.time() if agora is None else agora
+    lista = ler_a_lista_dos_acionadores(caminho)
+    auth = lista.get(chave)
+    if auth is None or not auth.aprende(agora) or not 0 <= tecla <= _TECLA_MAXIMA:
+        return False
+    if tecla not in auth.teclas and len(auth.teclas) >= MAXIMO_DE_TECLAS_DO_ACIONADOR:
+        return False
+    lista[chave] = AutorizacaoDoAcionador(auth.teclas | {tecla}, None)
+    return _gravar_a_lista(caminho, lista, agora)
+
+
+class RetransmissorDoAcionador:
+    """Lê o nó do acionador e entrega ao cliente só os eventos das teclas declaradas.
+
+    O fd do ``eventN`` fica no broker, que também segura o ``EVIOCGRAB`` quando o cliente pede
+    (``G``/``U`` no socket); o cliente recebe um ``socketpair`` ``SOCK_SEQPACKET`` com quadros
+    ``input_event`` das teclas da lista, fechados pelo ``SYN_REPORT``. O ``SYN_DROPPED`` o broker
+    resolve sozinho (relê as teclas do kernel e manda a diferença). A lista é relida a cada
+    :data:`RELER_A_LISTA_A_CADA_S`: tirar a chave da lista encerra o fluxo.
+    """
+
+    def __init__(
+        self,
+        *,
+        no_fd: int,
+        sock: socket.socket,
+        chave: str,
+        caminho_da_lista: str,
+        ops: Any,
+        log: Callable[..., None],
+        node: str = "",
+        pode_aprender: bool = False,
+        relogio: Callable[[], float] = time.time,
+    ) -> None:
+        self.no_fd = no_fd
+        self.pode_aprender = pode_aprender
+        self.sock = sock
+        self.chave = chave
+        self.node = node
+        self._lista = caminho_da_lista
+        self._ops = ops
+        self._log = log
+        self._relogio = relogio
+        self._auth: AutorizacaoDoAcionador | None = None
+        self._lida_em = float("-inf")
+        self._estado: set[int] = set()
+        self._buraco = False
+        self._reter = False
+        os.set_blocking(no_fd, False)
+        sock.setblocking(False)
+
+    def fds(self) -> tuple[int, int]:
+        return self.no_fd, self.sock.fileno()
+
+    def fechar(self) -> None:
+        with contextlib.suppress(OSError):
+            os.close(self.no_fd)
+        with contextlib.suppress(OSError):
+            self.sock.close()
+
+    def andar(self) -> bool:
+        """Atende o cliente e o nó que estiverem prontos; False = acabou (fechar)."""
+        try:
+            return self._do_cliente() and self._do_no()
+        except OSError:
+            return False
+
+    def _autorizacao(self) -> AutorizacaoDoAcionador | None:
+        agora = self._relogio()
+        if self._auth is None or agora - self._lida_em >= RELER_A_LISTA_A_CADA_S:
+            self._lida_em = agora
+            self._auth = ler_a_lista_dos_acionadores(self._lista).get(self.chave)
+        return self._auth
+
+    def _do_cliente(self) -> bool:
+        while True:
+            try:
+                dado = self.sock.recv(64)
+            except (BlockingIOError, InterruptedError):
+                return True
+            if not dado:
+                return False
+            for byte in dado:
+                if byte in (ord("G"), ord("U")):
+                    prender = getattr(self._ops, "prender_acionador", None)
+                    if not callable(prender):
+                        continue
+                    try:
+                        prender(self.no_fd, byte == ord("G"))
+                    except OSError as exc:
+                        self._log("acionador_grab_falhou", node=self.node, errno=exc.errno)
+
+    def _do_no(self) -> bool:
+        try:
+            dado = os.read(self.no_fd, _EVENTO_DE_ENTRADA.size * 64)
+        except (BlockingIOError, InterruptedError):
+            return True
+        if not dado:
+            return False
+        auth = self._autorizacao()
+        if auth is None:
+            self._log("acionador_fluxo_encerrado", node=self.node, motivo="fora_da_lista")
+            return False
+        util = len(dado) - len(dado) % _EVENTO_DE_ENTRADA.size
+        saida: list[tuple[int, int, int, int, int]] = []
+        estado = set(self._estado)
+        mudou = False
+        for sec, usec, tipo, codigo, valor in _EVENTO_DE_ENTRADA.iter_unpack(dado[:util]):
+            if tipo == _EV_SYN and codigo == _SYN_DROPPED:
+                self._buraco = True
+                continue
+            if self._buraco or self._reter:
+                if tipo == _EV_SYN and codigo == _SYN_REPORT:
+                    self._buraco = self._reter = False
+                    diferenca, estado = self._ressincronizar(auth, estado)
+                    saida.extend(diferenca)
+                continue
+            if tipo == _EV_KEY and valor in (0, 1, 2):
+                auth = self._aprender_se_pode(auth, codigo, valor)
+                if codigo not in auth.teclas:
+                    continue
+                if valor == 0:
+                    estado.discard(codigo)
+                else:
+                    estado.add(codigo)
+                saida.append((sec, usec, tipo, codigo, valor))
+                mudou = True
+            elif tipo == _EV_SYN and codigo == _SYN_REPORT and mudou:
+                saida.append((sec, usec, tipo, codigo, valor))
+                mudou = False
+        if self._emitir(saida):
+            self._estado = estado
+        return True
+
+    def _aprender_se_pode(
+        self, auth: AutorizacaoDoAcionador, codigo: int, valor: int
+    ) -> AutorizacaoDoAcionador:
+        agora = self._relogio()
+        if (not self.pode_aprender or valor != 1 or codigo in auth.teclas
+                or not auth.aprende(agora)):
+            return auth
+        if not aprender_a_tecla(self.chave, codigo, self._lista, agora):
+            return auth
+        self._log("acionador_tecla_aprendida", node=self.node)
+        self._auth = AutorizacaoDoAcionador(auth.teclas | {codigo}, None)
+        return self._auth
+
+    def _ressincronizar(
+        self, auth: AutorizacaoDoAcionador, estado: set[int]
+    ) -> tuple[list[tuple[int, int, int, int, int]], set[int]]:
+        ler = getattr(self._ops, "teclas_apertadas", None)
+        try:
+            agora_no_kernel = set(ler(self.no_fd)) if callable(ler) else set()
+        except OSError:
+            agora_no_kernel = set()
+        alvo = {c for c in agora_no_kernel if c in auth.teclas}
+        agora = time.time()
+        sec, usec = int(agora), int((agora % 1) * 1_000_000)
+        sai = [(sec, usec, _EV_KEY, c, 0) for c in sorted(estado - alvo)]
+        sai += [(sec, usec, _EV_KEY, c, 1) for c in sorted(alvo - estado)]
+        quadros = [*sai, (sec, usec, _EV_SYN, _SYN_REPORT, 0)] if sai else []
+        return quadros, alvo
+
+    def _emitir(self, quadros: list[tuple[int, int, int, int, int]]) -> bool:
+        for inicio in range(0, len(quadros), 64):
+            lote = b"".join(_EVENTO_DE_ENTRADA.pack(*q) for q in quadros[inicio:inicio + 64])
+            try:
+                self.sock.send(lote)
+            except (BlockingIOError, InterruptedError):
+                self._reter = True
+                return False
+        return True
 
 
 def motivo_de_recusar_o_acionador(
@@ -1270,6 +1521,18 @@ class FsAclOps:
             os.close(fd)
             raise StaleNodeError(node)
         return fd
+
+    @staticmethod
+    def prender_acionador(fd: int, prender: bool) -> None:
+        """``EVIOCGRAB`` no nó do acionador: o teclado sai da sessão enquanto o broker o segura."""
+        fcntl.ioctl(fd, EVIOCGRAB, 1 if prender else 0)
+
+    @staticmethod
+    def teclas_apertadas(fd: int) -> set[int]:
+        """``EVIOCGKEY``: as teclas que o kernel diz apertadas agora no nó."""
+        buf = bytearray(96)
+        fcntl.ioctl(fd, _EVIOCGKEY, buf, True)
+        return {i * 8 + b for i, byte in enumerate(buf) for b in range(8) if byte >> b & 1}
 
     @staticmethod
     def _ler_input_id(fd: int) -> tuple[int, int, int, int]:
@@ -2098,6 +2361,9 @@ class BrokerState:
         self._pediram: set[int] = set()
         self._servidos: dict[int, int] = self._ler_os_servidos()
         self._segurados: dict[str, set[tuple[str, int, str]]] = {}
+        self._retransmissores: dict[int, RetransmissorDoAcionador] = {}
+        self._retransmissores_novos: list[int] = []
+        self._proximo_retransmissor = 1
         self._religados_em: dict[str, float] = {}
         self._validator_externo = validator_externo
         self._externos_path = externos_path
@@ -2641,7 +2907,8 @@ class BrokerState:
         if cmd == "open":
             if "acionador" in request:
                 return self._cmd_open_acionador(
-                    conn_id, request.get("node"), request.get("acionador"))
+                    conn_id, request.get("node"), request.get("acionador"),
+                    aprender=request.get("aprender") is True)
             return self._cmd_open(conn_id, request.get("node"))
         if cmd == "acionador_retirar":
             chave = request.get("acionador")
@@ -3121,9 +3388,13 @@ class BrokerState:
         return descidos
 
     def _cmd_open_acionador(
-        self, conn_id: int, node: object, chave: object
+        self, conn_id: int, node: object, chave: object, *, aprender: bool = False
     ) -> tuple[dict[str, object], int | None]:
-        """O `open` do nó de um acionador declarado: o fd só de leitura, só a quem pede."""
+        """O `open` do nó de um acionador declarado: o broker lê, e o cliente só recebe as teclas.
+
+        Nenhum fd de evdev sai por ``SCM_RIGHTS``: o fd que viaja é a ponta de um ``socketpair``
+        que o :class:`RetransmissorDoAcionador` alimenta só com as teclas da lista do root.
+        ``aprender`` pede o bilhete (a próxima tecla, qualquer uma), que só a senha abre."""
         raw = node if isinstance(node, str) else None
         validar = self._validator_acionador or (
             lambda n, c: motivo_de_recusar_o_acionador(
@@ -3131,19 +3402,26 @@ class BrokerState:
                 sys_class_input=self._sys_class_input))
         motivo = validar(raw, chave) if raw is not None and isinstance(chave, str) else (
             "reject_bad_path")
-        if motivo is None and chave not in acionadores_autorizados(self._acionadores_path):
-            motivo = "reject_nao_autorizado"
+        auth: AutorizacaoDoAcionador | None = None
+        if motivo is None and isinstance(chave, str):
+            auth = ler_a_lista_dos_acionadores(self._acionadores_path).get(chave)
+            servido = auth is not None and (
+                auth.aprende(time.time()) if aprender else bool(auth.teclas))
+            if not servido:
+                motivo = "reject_nao_autorizado"
+        if motivo is None and len(self._retransmissores) >= MAXIMO_DE_RETRANSMISSORES:
+            motivo = "reject_demais_acionadores"
         if motivo is not None:
             self._log("acionador_recusado", node=raw, motivo=motivo)
             return ({"ok": False, "cmd": "open", "node": raw, "error": motivo}, None)
-        assert raw is not None and isinstance(chave, str)
+        assert raw is not None and isinstance(chave, str) and auth is not None
         base = os.path.basename(raw)
         abrir = getattr(self._ops, "open_acionador", None)
         if not callable(abrir):
             return ({"ok": False, "cmd": "open", "node": raw, "error": "reject_sem_entrada"},
                     None)
         try:
-            fd = abrir(raw, base, chave)
+            no_fd = abrir(raw, base, chave)
         except StaleNodeError:
             self._log("open_stale_node", node=raw)
             return ({"ok": False, "cmd": "open", "node": raw, "error": "reject_stale_node"}, None)
@@ -3154,8 +3432,50 @@ class BrokerState:
                  "errno": exc.errno},
                 None,
             )
-        self._log("acionador_fd_servido", node=raw, conn=conn_id)
-        return ({"ok": True, "cmd": "open", "node": raw, "state": "acionador"}, fd)
+        try:
+            nosso, do_cliente = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+        except OSError as exc:
+            os.close(no_fd)
+            self._log("open_failed", node=raw, errno=exc.errno)
+            return (
+                {"ok": False, "cmd": "open", "node": raw, "error": "open_failed",
+                 "errno": exc.errno},
+                None,
+            )
+        rid = self._proximo_retransmissor
+        self._proximo_retransmissor += 1
+        self._retransmissores[rid] = RetransmissorDoAcionador(
+            no_fd=no_fd, sock=nosso, chave=chave, caminho_da_lista=(
+                ACIONADORES_PATH if self._acionadores_path is None else self._acionadores_path),
+            ops=self._ops, log=self._log, node=raw, pode_aprender=aprender)
+        self._retransmissores_novos.append(rid)
+        self._log("acionador_fluxo_servido", node=raw, conn=conn_id, aprende=aprender,
+                  teclas=len(auth.teclas))
+        return (
+            {"ok": True, "cmd": "open", "node": raw, "state": "acionador",
+             "teclas": sorted(auth.teclas), "aprende": aprender},
+            do_cliente.detach(),
+        )
+
+    def retransmissores_novos(self) -> list[tuple[int, RetransmissorDoAcionador]]:
+        """Os fluxos abertos desde a última pergunta: quem chama os põe no seletor."""
+        novos = [(rid, self._retransmissores[rid]) for rid in self._retransmissores_novos
+                 if rid in self._retransmissores]
+        self._retransmissores_novos = []
+        return novos
+
+    def retransmissor(self, rid: int) -> RetransmissorDoAcionador | None:
+        return self._retransmissores.get(rid)
+
+    def soltar_retransmissor(self, rid: int) -> None:
+        """Fecha o nó e o socket do fluxo ``rid``: o ``EVIOCGRAB`` cai com o fd."""
+        relay = self._retransmissores.pop(rid, None)
+        if relay is not None:
+            relay.fechar()
+
+    def soltar_os_retransmissores(self) -> None:
+        for rid in list(self._retransmissores):
+            self.soltar_retransmissor(rid)
 
     def _cmd_open_entrada(
         self, conn_id: int, raw: str
@@ -3779,6 +4099,9 @@ class Broker:
         self._retomar_a_escuta()
         for key, _events in self._sel.select(timeout):
             kind, conn_id = key.data
+            if kind == "relay":
+                self._andar_o_retransmissor(conn_id)
+                continue
             sock = key.fileobj
             assert isinstance(sock, socket.socket)
             if kind == "accept":
@@ -3792,6 +4115,24 @@ class Broker:
             else:
                 self._service(sock, conn_id)
         self._state.vencer_a_graca_dos_pads()
+
+    def _registrar_os_retransmissores(self) -> None:
+        novos = getattr(self._state, "retransmissores_novos", None)
+        if not callable(novos):
+            return
+        for rid, relay in novos():
+            for fd in relay.fds():
+                self._sel.register(fd, selectors.EVENT_READ, ("relay", rid))
+
+    def _andar_o_retransmissor(self, rid: int) -> None:
+        relay = self._state.retransmissor(rid)
+        if relay is None or relay.andar():
+            return
+        for fd in relay.fds():
+            with contextlib.suppress(KeyError, ValueError):
+                self._sel.unregister(fd)
+        self._state.soltar_retransmissor(rid)
+        self._log("acionador_fluxo_fechado", conn=rid)
 
     def _pausar_a_escuta(self, sock: socket.socket, exc: OSError) -> None:
         """Sem descritor para aceitar, a escuta sai do seletor (legível, faria o laço girar)."""
@@ -3870,6 +4211,9 @@ class Broker:
                 self.step(timeout=1.0)
                 self.tique_da_entrega()
         finally:
+            soltar = getattr(self._state, "soltar_os_retransmissores", None)
+            if callable(soltar):
+                soltar()
             restored = self._state.restore_everything()
             if restored:
                 self._log("shutdown_restored", nodes=",".join(restored))
@@ -3911,6 +4255,7 @@ class Broker:
                 if fd is not None
                 else self._send(sock, response)
             )
+            self._registrar_os_retransmissores()
             if not sent:
                 self._close_conn(sock, conn_id)
                 return

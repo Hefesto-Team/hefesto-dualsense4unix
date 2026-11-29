@@ -5,7 +5,7 @@
   <vendor>Hefesto</vendor>
   <action id="org.hefesto.dualsense4unix.acionador.autorizar">
     <description>Usar um teclado ou um pedal como botões de um controle</description>
-    <message>O Hefesto vai ler todas as teclas deste aparelho.</message>
+    <message>O Hefesto vai ler a próxima tecla deste aparelho e, depois, só as teclas escolhidas.</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
@@ -15,7 +15,7 @@
   </action>
   <action id="org.hefesto.dualsense4unix.acionador.autorizar-do-pacote">
     <description>Usar um teclado ou um pedal como botões de um controle</description>
-    <message>O Hefesto vai ler todas as teclas deste aparelho.</message>
+    <message>O Hefesto vai ler a próxima tecla deste aparelho e, depois, só as teclas escolhidas.</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
