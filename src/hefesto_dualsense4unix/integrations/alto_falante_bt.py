@@ -692,34 +692,6 @@ def montar_com_o_common_preservado(
     return bytes(pkt)
 
 
-FLAGS_DO_MOTOR_NO_COMMON = (
-    rep.VALID_FLAG0_COMPATIBLE_VIBRATION | rep.VALID_FLAG0_HAPTICS_SELECT
-)
-BYTES_DO_MOTOR_NO_COMMON = (2, 3)
-
-
-def estado_da_haptica(common: bytes | None = None) -> bytes:
-    """O ``0x10`` do quadro com háptica: o ``common`` sem o que é do motor do jogo.
-
-    A háptica pede o ``0x10`` e não pede o motor: os dois bits de vibração do
-    ``valid_flag0``, o ``COMPATIBLE_VIBRATION2`` do ``valid_flag2`` e os dois bytes de
-    motor saem, de modo que o quadro nunca diz o estado que o ``0x31`` do jogo pôs. Sem
-    ``common`` o ``0x10`` é neutro (zeros). Rota, volume e pré-amp dados seguem como vêm.
-    """
-    if common is None:
-        return bytes(COMMON_LEN)
-    if len(common) != COMMON_LEN:
-        raise ValueError(
-            f"o `common` tem de ter {COMMON_LEN} B medidos, veio com {len(common)}"
-        )
-    saida = bytearray(common)
-    saida[0] &= ~FLAGS_DO_MOTOR_NO_COMMON & 0xFF
-    saida[rep.COMMON_VALID_FLAG2] &= ~rep.VALID_FLAG2_COMPATIBLE_VIBRATION2 & 0xFF
-    for indice in BYTES_DO_MOTOR_NO_COMMON:
-        saida[indice] = 0
-    return bytes(saida)
-
-
 VOLUME_QUE_O_USUARIO_OUVIU = 85
 
 
@@ -1560,8 +1532,7 @@ class BombaDeSomPeloRadio:
     """Do monitor dos nós ao fio: o som e a háptica num ``0x36`` por quadro, um escritor.
 
     O ``0x10`` vai com o :attr:`common` dado, ou neutro só junto da háptica: sem ele a
-    háptica cala, e o neutro solta o motor que o ``0x31`` do jogo acendeu. No quadro com
-    háptica o ``0x10`` nunca leva o motor (:func:`estado_da_haptica`). A fonte da
+    háptica cala, e o neutro solta o motor que o ``0x31`` do jogo acendeu. A fonte da
     háptica é lida mesmo quando ``leva_a_haptica`` a tira do fio.
     """
 
@@ -1713,10 +1684,7 @@ class BombaDeSomPeloRadio:
         return report
 
     def _o_estado_do_quadro(self, bloco: bytes | None) -> bytes | None:
-        """O ``0x10`` deste relatório: o dado, o neutro com a háptica, ou nenhum.
-
-        Com a háptica o ``0x10`` passa por :func:`estado_da_haptica` e não leva o motor.
-        """
+        """O ``0x10`` deste relatório: o dado ou o neutro com a háptica, sem o motor; ou nenhum."""
         if bloco is not None:
             return estado_da_haptica(self.common)
         return self.common
@@ -3477,6 +3445,34 @@ def _enquanto_o_servidor_atende(
             logger.debug("som_rota_espera_o_pactl", argv=" ".join(argv))
             return
         yield argv
+
+
+FLAGS_DO_MOTOR_NO_COMMON = (
+    rep.VALID_FLAG0_COMPATIBLE_VIBRATION | rep.VALID_FLAG0_HAPTICS_SELECT
+)
+BYTES_DO_MOTOR_NO_COMMON = (2, 3)
+
+
+def estado_da_haptica(common: bytes | None = None) -> bytes:
+    """O ``0x10`` do quadro com háptica: o ``common`` sem o que é do motor do jogo.
+
+    A háptica pede o ``0x10`` e não pede o motor: os dois bits de vibração do
+    ``valid_flag0``, o ``COMPATIBLE_VIBRATION2`` do ``valid_flag2`` e os dois bytes de
+    motor saem, de modo que o quadro nunca diz o estado que o ``0x31`` do jogo pôs. Sem
+    ``common`` o ``0x10`` é neutro (zeros). Rota, volume e pré-amp dados seguem como vêm.
+    """
+    if common is None:
+        return bytes(COMMON_LEN)
+    if len(common) != COMMON_LEN:
+        raise ValueError(
+            f"o `common` tem de ter {COMMON_LEN} B medidos, veio com {len(common)}"
+        )
+    saida = bytearray(common)
+    saida[0] &= ~FLAGS_DO_MOTOR_NO_COMMON & 0xFF
+    saida[rep.COMMON_VALID_FLAG2] &= ~rep.VALID_FLAG2_COMPATIBLE_VIBRATION2 & 0xFF
+    for indice in BYTES_DO_MOTOR_NO_COMMON:
+        saida[indice] = 0
+    return bytes(saida)
 
 
 __all__ = [
