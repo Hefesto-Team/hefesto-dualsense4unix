@@ -67,14 +67,14 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
         "`install.sh:3974` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
-        "`uninstall.sh:1806` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
+        "`uninstall.sh:1876` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
         "`scripts/doctor.sh:1910` (`steam_launch_options`) o publica como cura",
     ),
     "integrations/proton_pin.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
         "`install.sh:3839` (`PROTON_PIN_PY`, com `--ensure`) e "
-        "`uninstall.sh:1734` (`PROTON_PIN_PY`) o rodam; "
+        "`uninstall.sh:1804` (`PROTON_PIN_PY`) o rodam; "
         "`scripts/doctor.sh:4007` (`check_proton_pin`, --report) também",
     ),
     "integrations/opcoes_por_jogo.py": (
@@ -93,7 +93,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "`install.sh:3250` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
         "bin/hefesto-audio-ks, e o "
         "`assets/hefesto-launch.sh:596` (`curar_audio_ks`) o roda a cada jogo lançado; "
-        "`uninstall.sh:1844-1845` (`AUDIO_KS_PY`) o "
+        "`uninstall.sh:1914-1915` (`AUDIO_KS_PY`) o "
         "roda com --remover-de-todos",
     ),
     "integrations/exame_da_mesa.py": (
@@ -3518,11 +3518,11 @@ class TestOPortaoMorde:
         embutido = "\n".join(trechos_python_embutidos(_RAIZ / "uninstall.sh"))
         assert "kc.plano_de_devolucao(tokens" in embutido, (
             "o extrator não achou a chamada dentro do heredoc de "
-            "`uninstall.sh:1496` (`_cmdline_plan`) — o delimitador ou a linha de abertura mudaram"
+            "`uninstall.sh:1565` (`_cmdline_plan`) — o delimitador ou a linha de abertura mudaram"
         )
         assert "CMDLINE_OWNERS_FILE=" not in embutido, (
             "o extrator engoliu o shell de "
-            "`uninstall.sh:1480-1480` (`CMDLINE_OWNERS_FILE`) junto com o "
+            "`uninstall.sh:1549-1549` (`CMDLINE_OWNERS_FILE`) junto com o "
             "heredoc — ele está pegando texto demais, e menção viraria prova"
         )
 
