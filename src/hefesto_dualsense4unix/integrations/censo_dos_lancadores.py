@@ -1027,20 +1027,50 @@ def _fixador_do_bloco(mod_id: str, rotulo: str, bruto: object, pasta: Path,
 
 def _conferir_a_configuracao(bloco: dict[str, object]) -> None:
     """O campo de configuração do bloco é o comando que a engrenagem do lançador abre: uma lista de
-    textos não vazios, o primeiro dentro da pasta da modificação ou um nome do ``PATH``."""
+    textos não vazios e sem caractere de controle. O primeiro é um nome nu, que só o ``PATH``
+    acha, ou um arquivo da modificação escrito como caminho relativo explícito (``./bin/x``),
+    sem ``..``: o texto do «sim» mostra o que roda."""
     if "configuracao" not in bloco:  # (noqa-acento)
         return
     comando = bloco["configuracao"]  # (noqa-acento)
     if (not isinstance(comando, list) or not comando
             or len(comando) > ARGUMENTOS_DA_CONFIGURACAO
             or not all(isinstance(x, str) and x.strip() and len(x) <= TAMANHO_DE_UM_ARGUMENTO
-                       for x in comando)):
+                       and x.isprintable() for x in comando)):
         raise ValueError(
             f"«lancador.configuracao» precisa ser o comando, uma lista de 1 a "
             f"{ARGUMENTOS_DA_CONFIGURACAO} textos")
     primeiro = comando[0]
     if primeiro.startswith("/") or ".." in Path(primeiro).parts:
         raise ValueError("«lancador.configuracao» aponta para fora da pasta da modificação")
+    if "/" in primeiro and not primeiro.startswith("./"):
+        raise ValueError(
+            "«lancador.configuracao» escreve o arquivo da modificação como ./caminho")
+
+
+def resolver_a_configuracao(pasta: Path, comando: Sequence[str]) -> list[str] | None:
+    """O ``argv`` do comando de configuração, ou ``None`` quando o programa não está onde ele diz.
+
+    ``./caminho`` é o arquivo da pasta da modificação, e só ele (o link que leva para fora não
+    vale); o nome nu é só o do ``PATH``, nas pastas absolutas dele, nunca o da modificação.
+    """
+    primeiro = comando[0]
+    if primeiro.startswith("./"):
+        alvo = pasta / primeiro[2:]
+        if not alvo.resolve().is_relative_to(pasta.resolve()) or not alvo.is_file():
+            return None
+        return [str(alvo), *comando[1:]]
+    if "/" in primeiro:
+        return None
+    achado = shutil.which(primeiro, path=caminhos_absolutos_do_path())
+    return [achado, *comando[1:]] if achado else None
+
+
+def caminhos_absolutos_do_path() -> str:
+    """O ``PATH`` da sessão só com as pastas absolutas: a vazia e a relativa achariam o programa
+    na pasta de trabalho."""
+    pastas = os.environ.get("PATH", "/usr/bin:/bin").split(os.pathsep)
+    return os.pathsep.join(p for p in pastas if os.path.isabs(p)) or "/usr/bin:/bin"
 
 
 def lancador_da_modificacao(mod_id: str, bloco: object, pasta: Path

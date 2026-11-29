@@ -463,10 +463,12 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
 - `configuracao` (desde 29/11/2026): o comando que a engrenagem da extensão abre quando a extensão não tem opções, uma
-  lista de 1 a 8 textos (o primeiro, dentro da pasta da extensão ou um nome do `PATH`). Roda solto da interface, fora
-  da caixa, e o «sim» o mostra como «Abrir fora da caixa»: a engrenagem só o roda depois desse «sim» (a extensão
-  instalada e nunca aceita, ou cujo comando mudou desde o «sim», recusa sem abrir nada). Sem ele e sem opções, a
-  extensão não tem engrenagem.
+  lista de 1 a 8 textos sem caractere de controle. O primeiro é um nome nu, que só o `PATH` acha (nunca o arquivo de
+  mesmo nome na pasta da extensão), ou um arquivo da extensão escrito como `./caminho`, sem `..` e sem link para fora;
+  o texto do «sim» mostra esse primeiro como está escrito. Roda solto da interface, fora da caixa, sem shell e com o
+  ambiente mínimo da sessão gráfica, e o «sim» o mostra como «Abrir fora da caixa». A engrenagem só aparece e só abre
+  com a extensão ligada e o «sim» em dia (nenhuma permissão nova, nenhum aviso por ver, nada esperando o «sim»), e o
+  clique refaz a conferência do comando. Sem ele e sem opções, a extensão não tem engrenagem.
 
 As listas vão até 16 itens.
 
