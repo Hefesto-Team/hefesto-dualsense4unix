@@ -255,11 +255,15 @@ _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)\Z")
 
 
 class ManifestoRecusadoError(ValueError):
-    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha."""
+    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha.
 
-    def __init__(self, frase: str) -> None:
+    O segundo campo é a versão que o manifesto declara, se o JSON foi lido e a traz legível.
+    """
+
+    def __init__(self, frase: str, versao: str = "") -> None:
         super().__init__(frase)
         self.frase = frase
+        self.versao = versao
 
 
 class PaginaQueFaltaError(ManifestoRecusadoError):
@@ -319,16 +323,42 @@ def frase_do_hefesto(nome: str, minima: str) -> str:
     return f"«{nome}» pede o Hefesto {minima} ou mais novo."
 
 
+def _nome_do_bruto(bruto: dict[str, Any]) -> str:
+    nome = bruto.get("nome")
+    nome = " ".join(nome.split())[:60] if isinstance(nome, str) and nome.strip() else ""
+    return nome or NOME_DA_EXTENSAO_SEM_NOME
+
+
 def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
     """Lido ANTES de validar os campos: a extensão feita para um Hefesto mais novo traz campo que
     este não conhece, e a recusa certa é a versão, não o campo."""
     minima = bruto.get("hefesto")
     if not isinstance(minima, str) or hefesto_aceita(minima.strip()):
         return
-    nome = bruto.get("nome")
-    nome = " ".join(nome.split())[:60] if isinstance(nome, str) and nome.strip() else ""
-    raise ManifestoRecusadoError(
-        frase_do_hefesto(nome or NOME_DA_EXTENSAO_SEM_NOME, minima.strip()[:20]))
+    raise ManifestoRecusadoError(frase_do_hefesto(_nome_do_bruto(bruto), minima.strip()[:20]))
+
+
+def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
+    """A faixa da ``api`` acima da porta deste Hefesto, lida ANTES de validar os campos: a mesma
+    razão do ``hefesto``, para a extensão sem ele. Faixa ilegível fica para o esquema."""
+    faixa = bruto.get("api")
+    if not isinstance(faixa, str):
+        return
+    try:
+        aceita = aceita_a_api(faixa)
+    except ValueError:
+        return
+    if not aceita:
+        raise ManifestoRecusadoError(_frase_da_porta(_nome_do_bruto(bruto), faixa.strip()[:40]))
+
+
+def _versao_do_bruto(bruto: dict[str, Any]) -> str:
+    """A versão do JSON quando é um texto curto de uma linha; senão vazio."""
+    versao = bruto.get("versao")  # (noqa-acento)
+    if not isinstance(versao, str):
+        return ""
+    versao = versao.strip()
+    return versao if 0 < len(versao) <= 40 and versao.isprintable() else ""
 
 
 def permissao_valida(palavra: str) -> bool:
@@ -1304,12 +1334,13 @@ class Manifesto(BaseModel):
         return aceita_a_api(self.api, versao)
 
 
+def _frase_da_porta(nome: str, faixa: str) -> str:
+    return f"«{nome}» pede a porta {faixa}, e este Hefesto fala a {API_DAS_MODIFICACOES}."
+
+
 def frase_da_api(manifesto: Manifesto) -> str:
     """A frase da recusa por versão de API, a mesma na linha de comando e na tela."""
-    return (
-        f"«{manifesto.nome}» pede a porta {manifesto.api}, "
-        f"e este Hefesto fala a {API_DAS_MODIFICACOES}."
-    )
+    return _frase_da_porta(manifesto.nome, manifesto.api)
 
 
 def _frase_do_esquema(exc: ValidationError) -> str:
@@ -1341,14 +1372,19 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
         ) from exc
     if not isinstance(bruto, dict):
         raise ManifestoRecusadoError(f"O {NOME_DO_MANIFESTO} precisa ser um objeto JSON.")
-    if exigir_api:
-        _recusar_o_hefesto_velho(bruto)
     try:
-        manifesto = Manifesto.model_validate(bruto)
-    except ValidationError as exc:
-        raise ManifestoRecusadoError(_frase_do_esquema(exc)) from exc
-    if exigir_api and not manifesto.api_aceita():
-        raise ManifestoRecusadoError(frase_da_api(manifesto))
+        if exigir_api:
+            _recusar_o_hefesto_velho(bruto)
+            _recusar_a_porta_nova(bruto)
+        try:
+            manifesto = Manifesto.model_validate(bruto)
+        except ValidationError as exc:
+            raise ManifestoRecusadoError(_frase_do_esquema(exc)) from exc
+        if exigir_api and not manifesto.api_aceita():
+            raise ManifestoRecusadoError(frase_da_api(manifesto))
+    except ManifestoRecusadoError as exc:
+        exc.versao = _versao_do_bruto(bruto)
+        raise
     if manifesto.pagina is not None:
         with contextlib.suppress(PaginaQueFaltaError):
             arquivo_da_pagina(pasta, manifesto.pagina)

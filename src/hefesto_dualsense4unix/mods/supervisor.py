@@ -42,6 +42,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
     SemRespostaDoGitError,
+    VersaoRecusadaError,
     aceitos_de,
     atualizar,
     aviso_por_ver,
@@ -1974,11 +1975,12 @@ class Supervisor:
     async def atualizar_sozinha(self, entrada: Entrada) -> bool:
         """Pergunta ao endereço se há commit novo e, havendo, atualiza como o «Atualizar».
 
-        Devolve ``True`` quando o código trocou. Sem rede, sem novidade ou com a versão nova
-        esperando o «Atualizar» (permissão nova, tag que deixou de ser a oficial), a extensão
-        fica na versão de agora, viva como estava. A extensão com processo vivo não troca com
-        jogo aberto (a pergunta roda fora do laço, só quando há commit novo): a conferência volta
-        na espera de depois de uma falha.
+        Devolve ``True`` quando o código trocou. O commit que o manifesto recusa fica marcado e a
+        conferência só volta no intervalo da extensão (a espera curta é da falta de rede). Sem
+        rede, sem novidade ou com a versão nova esperando o «Atualizar» (permissão nova, tag que
+        deixou de ser a oficial), a extensão fica na versão de agora, viva como estava. A extensão
+        com processo vivo não troca com jogo aberto (a pergunta roda fora do laço, só quando há
+        commit novo): a conferência volta na espera de depois de uma falha.
         """
         intervalo = max(float(entrada.intervalo_da_atualizacao_s), self.piso_da_atualizacao_s)
         espera = self._espera_curta(entrada)
@@ -1997,6 +1999,10 @@ class Supervisor:
         except SemRespostaDoGitError as exc:
             logger.info("mods_sem_rede_para_conferir", mod=entrada.id, motivo=exc.motivo,
                         proxima_as=time.strftime("%H:%M:%S", time.localtime(time.time() + espera)))
+        except VersaoRecusadaError as exc:
+            logger.warning("mods_atualizacao_recusada", mod=entrada.id, err=exc.frase,
+                           commit=exc.commit)
+            return False
         except InstalacaoRecusadaError as exc:
             logger.warning("mods_atualizacao_recusada", mod=entrada.id, err=exc.frase)
         except Exception as exc:
