@@ -405,20 +405,13 @@ class TestCoopHooks:
         manager._teardown_player(player.identity)
         assert ("restore", "/dev/hidraw7") in wired.broker.calls
 
-    @pytest.mark.parametrize("regra", ["calado", "com-parada"])
     @pytest.mark.parametrize("indice", [2, 3, 4], ids=["P2", "P3", "P4"])
     def test_o_cedido_ao_p1_nao_devolve_o_no_que_virou_do_p1(
         self,
         wired: _FakeDaemon,
-        monkeypatch: pytest.MonkeyPatch,
         indice: int,
-        regra: str,
     ) -> None:
         """O-APARELHO-QUE-VIRA-P1-SEGUE-ESCONDIDO-DO-JOGO-01: o nó do cedido é do P1."""
-        from hefesto_dualsense4unix.daemon.subsystems import coop
-
-        monkeypatch.setenv(coop.INTERRUPTOR_DO_RECOLHIMENTO, regra)
-        assert coop.recolher_calado() is (regra == coop.RECOLHER_CALADO)
         mac = f"aabbccddee0{indice}"
         wired.controller.nodes[mac] = "/dev/hidraw7"
         manager = self._manager(wired)

@@ -6,10 +6,9 @@ filtrar o player-LED e a luz que o `hid_playstation` escreve na sonda
 nesse meio segundo; e o dedup pelo último ENTREGUE, com os 4 ms do limite de
 taxa, comia o `X → Off → X` de quem rearma a arma.
 
-As escolhas que o ensaio decide moram em constante e interruptor:
-`HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO` (`guarda`/`descarta`),
-`HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO_S` (o prazo) e
-`HEFESTO_DUALSENSE4UNIX_REPLICA_DO_GATILHO` (`sequencia`/`coalescido`).
+As escolhas do ensaio de 09/10/2026 estão validadas (22/10/2026, em bloco) e são o único
+caminho: a graça guarda o último gatilho do jogo (`D-0910-A-GRACA-GUARDA-O-GATILHO`) e a
+réplica do gatilho sai em sequência (`D-0910-GATILHO-EM-SEQUENCIA`).
 
 AS MORDIDAS: voltar ao `return` puro da graça (`_replicate_from_output`)
 reprova as provas da graça; voltar o dedup ao último entregue
@@ -46,17 +45,6 @@ __all__ = ["fake_uhid"]
 
 _OFF = bytes(11)
 _OUTRO_R = bytes([0x26, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9])
-_INTERRUPTORES = (
-    ug._INTERRUPTOR_DA_GRACA,
-    ug._INTERRUPTOR_DO_PRAZO_DA_GRACA,
-    ug._INTERRUPTOR_DA_REPLICA_DO_GATILHO,
-)
-
-
-@pytest.fixture(autouse=True)
-def _sem_interruptor(monkeypatch: pytest.MonkeyPatch) -> None:
-    for nome in _INTERRUPTORES:
-        monkeypatch.delenv(nome, raising=False)
 
 
 def _pad_recem_aberto(
@@ -145,41 +133,6 @@ class TestAGracaGuardaOGatilho:
         _pump_em(pad, clock, 0.6)
 
         assert sinks.triggers == []
-
-    def test_o_interruptor_descarta_volta_ao_de_antes(
-        self, fake_uhid: _FakeFd, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv(ug._INTERRUPTOR_DA_GRACA, "descarta")
-        sinks = _Sinks()
-        pad, clock = _pad_recem_aberto(fake_uhid, sinks)
-        clock.t = 0.2
-        _jogo_manda(fake_uhid, pad, _edge_report(flag0=0x04, trigger_r=_BLOCO_R))
-
-        _pump_em(pad, clock, 0.6)
-
-        assert sinks.triggers == []
-
-    def test_o_interruptor_do_prazo_muda_quando_a_graca_vence(
-        self, fake_uhid: _FakeFd, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv(ug._INTERRUPTOR_DO_PRAZO_DA_GRACA, "1,0")
-        sinks = _Sinks()
-        pad, clock = _pad_recem_aberto(fake_uhid, sinks)
-        clock.t = 0.2
-        _jogo_manda(fake_uhid, pad, _edge_report(flag0=0x04, trigger_r=_BLOCO_R))
-
-        _pump_em(pad, clock, 0.6)
-        assert sinks.triggers == []
-        _pump_em(pad, clock, 1.1)
-        assert sinks.triggers == [("right", _BLOCO_R)]
-
-    @pytest.mark.parametrize("valor", ["", "abc", "-1", "60"])
-    def test_prazo_fora_da_faixa_fica_na_constante(
-        self, monkeypatch: pytest.MonkeyPatch, valor: str
-    ) -> None:
-        monkeypatch.setenv(ug._INTERRUPTOR_DO_PRAZO_DA_GRACA, valor)
-        assert ug._prazo_da_graca() == ug._GAME_REPLICA_GRACE_S
-
 
 def _pad_depois_da_graca(fake: _FakeFd, sinks: _Sinks) -> tuple[UhidDualSense, _Clock]:
     pad, clock = _pad_recem_aberto(fake, sinks)
@@ -278,19 +231,6 @@ class TestASequenciaDoGatilho:
 
         assert sinks.triggers == [("right", _BLOCO_R), ("right", _OFF), ("right", _BLOCO_R)]
 
-    def test_o_interruptor_coalescido_volta_ao_de_antes(
-        self, fake_uhid: _FakeFd, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setenv(ug._INTERRUPTOR_DA_REPLICA_DO_GATILHO, "coalescido")
-        sinks = _Sinks()
-        pad, clock = _pad_depois_da_graca(fake_uhid, sinks)
-        _rearme_em_dois_ms(fake_uhid, pad, clock)
-        for _ in range(3):
-            clock.t += ug._REPLICA_MIN_INTERVAL_S
-            pad.pump_ff()
-
-        assert sinks.triggers == [("right", _BLOCO_R)]
-
     def test_a_luz_segue_coalescendo_no_ultimo(self, fake_uhid: _FakeFd) -> None:
         """Só o gatilho é evento: a luz em rajada continua valendo o último."""
         sinks = _Sinks()
@@ -318,3 +258,33 @@ class TestASequenciaDoGatilho:
 def test_o_duble_por_new_nao_tem_a_fila_e_nao_quebra() -> None:
     pad: Any = UhidDualSense.__new__(UhidDualSense)
     assert pad._as_filas() == {}
+
+
+_CHAVES_QUE_SAIRAM = (
+    "HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO",
+    "HEFESTO_DUALSENSE4UNIX_REPLICA_DO_GATILHO",
+    "HEFESTO_DUALSENSE4UNIX_ORDEM_DOS_NOS",
+    "HEFESTO_DUALSENSE4UNIX_RECOLHER_O_CEDIDO",
+)
+
+
+def test_os_interruptores_validados_de_09_10_nao_voltam_ao_codigo() -> None:
+    """O lado validado é o único caminho (`D-0910-A-GRACA-GUARDA-O-GATILHO`,
+    `D-0910-GATILHO-EM-SEQUENCIA`, `D-0910-ORDEM-DOS-NOS-PELO-ASSENTO`,
+    `D-0910-O-CEDIDO-CALA`, validadas em 22/10/2026): nenhuma chave de ambiente que
+    troque o lado deles mora em `src/` nem em `scripts/`.
+
+    MORDIDA: devolva uma das chaves a qualquer módulo e isto reprova.
+    """
+    from pathlib import Path
+
+    raiz = Path(__file__).resolve().parents[2]
+    achados = [
+        f"{arquivo.relative_to(raiz)}: {chave}"
+        for pasta in ("src", "scripts")
+        for arquivo in sorted((raiz / pasta).rglob("*"))
+        if arquivo.suffix in {".py", ".sh", ".service", ".conf"} and arquivo.is_file()
+        for chave in _CHAVES_QUE_SAIRAM
+        if chave in arquivo.read_text(encoding="utf-8", errors="replace")
+    ]
+    assert achados == []

@@ -175,46 +175,9 @@ _REPLICA_MIN_INTERVAL_S = 1.0 / 250.0
 
 _GAME_REPLICA_GRACE_S = 0.5
 
-_GRACA_GUARDA = "guarda"
-_GRACA_DESCARTA = "descarta"
-_A_GRACA_DO_JOGO = _GRACA_GUARDA
-_INTERRUPTOR_DA_GRACA = "HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO"
-_INTERRUPTOR_DO_PRAZO_DA_GRACA = "HEFESTO_DUALSENSE4UNIX_GRACA_DO_JOGO_S"
-_PRAZO_DA_GRACA_MAX_S = 5.0
 _GUARDADAS_NA_GRACA = frozenset({"trigger_right", "trigger_left"})
-_GATILHO_EM_SEQUENCIA = "sequencia"
-_GATILHO_COALESCIDO = "coalescido"
-_A_REPLICA_DO_GATILHO = _GATILHO_EM_SEQUENCIA
-_INTERRUPTOR_DA_REPLICA_DO_GATILHO = "HEFESTO_DUALSENSE4UNIX_REPLICA_DO_GATILHO"
 _REPLICADAS_EM_SEQUENCIA = frozenset({"trigger_right", "trigger_left"})
 _SEQUENCIA_MAX = 8
-
-
-def _prazo_da_graca() -> float:
-    """O prazo da graça: o interruptor, se for um número de 0 a 5 s; senão a constante."""
-    valor = os.environ.get(_INTERRUPTOR_DO_PRAZO_DA_GRACA, "")
-    try:
-        prazo = float(valor.replace(",", "."))
-    except ValueError:
-        return _GAME_REPLICA_GRACE_S
-    if not 0.0 <= prazo <= _PRAZO_DA_GRACA_MAX_S:
-        return _GAME_REPLICA_GRACE_S
-    return prazo
-
-
-def _a_graca_guarda() -> bool:
-    valor = os.environ.get(_INTERRUPTOR_DA_GRACA, "")
-    escolha = valor if valor in (_GRACA_GUARDA, _GRACA_DESCARTA) else _A_GRACA_DO_JOGO
-    return escolha == _GRACA_GUARDA
-
-
-def _o_gatilho_em_sequencia() -> bool:
-    valor = os.environ.get(_INTERRUPTOR_DA_REPLICA_DO_GATILHO, "")
-    escolha = (
-        valor if valor in (_GATILHO_EM_SEQUENCIA, _GATILHO_COALESCIDO)
-        else _A_REPLICA_DO_GATILHO
-    )
-    return escolha == _GATILHO_EM_SEQUENCIA
 
 _INPUT_REPORT_USB = 0x01
 
@@ -1682,14 +1645,14 @@ class UhidDualSense:
         bound_at = self._bound_at
         if bound_at is None:
             return False
-        return (self.time_fn() - bound_at) >= _prazo_da_graca()
+        return (self.time_fn() - bound_at) >= _GAME_REPLICA_GRACE_S
 
     def _na_graca(self) -> bool:
         """True com a sessão aberta e a graça do bind ainda correndo."""
         bound_at = self._bound_at
         if not self._game_open or bound_at is None:
             return False
-        return (self.time_fn() - bound_at) < _prazo_da_graca()
+        return (self.time_fn() - bound_at) < _GAME_REPLICA_GRACE_S
 
     @staticmethod
     def _gatilhos_do_report(body: bytes) -> list[tuple[str, bytes]]:
@@ -1727,7 +1690,7 @@ class UhidDualSense:
     def _replicate_from_output(self, body: bytes) -> None:
         """Enfileira as categorias presentes no report 0x02 (bits de valid_flag)."""
         if not self._replicating():
-            if self._na_graca() and _a_graca_guarda():
+            if self._na_graca():
                 self._guardar_na_graca(body)
             return
         flag1 = body[_VALID_FLAG1_OFFSET]
@@ -1756,7 +1719,7 @@ class UhidDualSense:
         O gatilho em sequência compara com o último DA FILA: `X → Off → X` dentro
         do intervalo mínimo chega inteiro, porque rearmar a arma é um evento.
         """
-        if categoria in _REPLICADAS_EM_SEQUENCIA and _o_gatilho_em_sequencia():
+        if categoria in _REPLICADAS_EM_SEQUENCIA:
             fila = self._as_filas().setdefault(
                 categoria, collections.deque(maxlen=_SEQUENCIA_MAX)
             )

@@ -14,7 +14,6 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager, _SecondaryPlayer
 
 IDENTIDADES = ("AA:BB:CC:00:00:02", "AA:BB:CC:00:00:03", "AA:BB:CC:00:00:04")
@@ -80,11 +79,6 @@ def _tudo(ralos: dict[str, Any]) -> None:
     ralos["session_end_sink"]()
 
 
-@pytest.fixture(autouse=True)
-def _calado(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv(coop_mod.INTERRUPTOR_DO_RECOLHIMENTO, raising=False)
-
-
 @pytest.mark.parametrize("identity", IDENTIDADES)
 def test_o_jogador_que_nao_cedeu_fala_com_o_aparelho_dele(identity: str) -> None:
     _mgr, aparelho, ralos = _mesa(identity)
@@ -115,13 +109,3 @@ def test_o_recolhimento_nao_toca_o_led_nem_fecha_a_sessao_do_p1(
     ralos["session_end_sink"]()
     assert devolvidos == []
     assert aparelho.chegou == []
-
-
-def test_o_interruptor_com_parada_devolve_o_de_antes(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setenv(coop_mod.INTERRUPTOR_DO_RECOLHIMENTO, coop_mod.RECOLHER_COM_PARADA)
-    mgr, aparelho, ralos = _mesa(IDENTIDADES[0])
-    mgr.ceder_ao_primario(None, IDENTIDADES[0])
-    ralos["trigger_sink"]("left", _BLOCO)
-    assert aparelho.chegou == [("gatilho", IDENTIDADES[0])]
