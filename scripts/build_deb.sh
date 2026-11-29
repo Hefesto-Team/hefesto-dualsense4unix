@@ -114,6 +114,10 @@ install -Dm755 scripts/regra_do_no_aberta.sh \
     "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/regra_do_no_aberta.sh"
 install -Dm755 scripts/install_snd_quirk.sh \
     "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/install_snd_quirk.sh"
+install -Dm755 scripts/install_ucm_dualsense.sh \
+    "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/install_ucm_dualsense.sh"
+install -Dm644 -t "${STAGING}/usr/share/hefesto-dualsense4unix/ucm/" \
+    assets/ucm/DualSense-gancho.conf assets/ucm/DualSense-HiFi.conf
 install -Dm755 scripts/bt_nosniff_now.sh \
     "${STAGING}/usr/share/hefesto-dualsense4unix/scripts/bt_nosniff_now.sh"
 install -Dm755 scripts/bt_active_mode.sh \

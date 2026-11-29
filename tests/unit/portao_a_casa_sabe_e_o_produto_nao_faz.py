@@ -41,7 +41,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "COPIA o arquivo para /usr/local/lib/hefesto-dualsense4unix/ com "
         "`sudo install -Dm755`, e o ExecStart continua sendo "
         "`assets/systemd/hefesto-hidraw-broker.service:34` (`ExecStart`). O .deb "
-        "(`hidraw_broker` em `scripts/build_deb.sh:217`) e o flatpak fazem o mesmo por conta "
+        "(`hidraw_broker` em `scripts/build_deb.sh:221`) e o flatpak fazem o mesmo por conta "
         "própria. A boca não morreu; mudou de arquivo, que é exatamente o "
         "caso que esta régua manda CONFERIR em vez de apagar",
     ),
@@ -701,7 +701,7 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
     "HEFESTO_DUALSENSE4UNIX_DUALSENSE_MIC_INTENDED": (
         "Declara que quem usa QUER o DualSense como microfone padrão do sistema "
         "(`HEFESTO_DUALSENSE4UNIX_DUALSENSE_MIC_INTENDED` em "
-        "`src/hefesto_dualsense4unix/core/system_check.py:144`), e com isso cala o alarme do "
+        "`src/hefesto_dualsense4unix/core/system_check.py:179`), e com isso cala o alarme do "
         "doctor. É "
         "escolha de quem usa por definição. REMEDIDO em 03/10/2026: a mão existe e não "
         "é a env — é a marca do gesto, que `install.sh --keep-dualsense-mic` "
@@ -851,9 +851,9 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "`fix_wireplumber_default_source` em `install.sh:3762`), e as duas perguntas leem o mesmo "
         "dono em cinco "
         "degraus — `system_warnings` pelo "
-        "`_dualsense_mic_intended` em `src/hefesto_dualsense4unix/core/system_check.py:111` "
+        "`_dualsense_mic_intended` em `src/hefesto_dualsense4unix/core/system_check.py:146` "
         "(chamada por `avisar_da_infra_no_boot` em "
-        "`src/hefesto_dualsense4unix/core/system_check.py:315-324`, que o boot do daemon roda) "
+        "`src/hefesto_dualsense4unix/core/system_check.py:362-371`, que o boot do daemon roda) "
         "e o doctor pelo "
         "`_prefere_mic_do_dualsense`. A env é o degrau 2 desses cinco, o atalho "
         "de quem exporta à mão; gravá-la no instalador daria uma SEGUNDA fonte "
