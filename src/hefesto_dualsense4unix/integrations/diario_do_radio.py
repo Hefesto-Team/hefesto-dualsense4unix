@@ -23,6 +23,8 @@ PASTA_DO_ROOT = Path("/var/lib/hefesto-dualsense4unix")
 
 DIARIO_DO_ROOT = PASTA_DO_ROOT / NOME_DO_DIARIO
 
+MARCA_DO_PADRAO_TROCADO = PASTA_DO_ROOT / "kernel-padrao-trocado"
+
 TRAVA_COMUM = Path("/run/hefesto-dualsense4unix/radio.lock")
 
 ENV_TRAVA = "HEFESTO_RADIO_TRAVA"
@@ -348,6 +350,7 @@ __all__ = [
     "ENV_DIARIO_DO_ROOT",
     "ENV_TRAVA",
     "ESPEROU_A_TRAVA",
+    "MARCA_DO_PADRAO_TROCADO",
     "NOME_DO_DIARIO",
     "PASSO_DA_ESPERA_S",
     "PASTA_DO_ROOT",
