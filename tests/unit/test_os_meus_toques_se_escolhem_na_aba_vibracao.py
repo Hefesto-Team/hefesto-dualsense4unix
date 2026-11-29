@@ -274,6 +274,20 @@ def test_o_guardar_deixa_o_que_ficou_e_o_cancelar_seguinte_nao_desfaz(
     assert len(ponte.pedidos) == chamadas and _da_peca(_P2).forca == 70
 
 
+def test_abrir_e_cancelar_sem_mudar_nada_deixa_o_controle_seguindo_o_perfil(
+    perfis: Path, tmp_path: Path
+) -> None:
+    """MORDIDA: o «Cancelar» que grava sempre congela no controle uma cópia do perfil."""
+    servidor = _servidor(tmp_path)
+    ponte = _Ponte(servidor)
+    _chama(servidor, modo="jogo_e_meus_toques", forca=50)
+    _gesto("meus-toques-ajustar")(_ctx(), {"uniq": _P2}, ponte)
+    _gesto("meus-toques-cancelar")(_ctx(), {"uniq": _P2}, ponte)
+    assert ponte.pedidos == [] and _da_peca(_P2) is None
+    _chama(servidor, forca=80)
+    assert ajustes_por_controle(_do_disco()) == {}, "o controle deixou de seguir o perfil"
+
+
 def test_o_gesto_sem_controle_e_o_valor_fora_da_lista_sao_recusados(
     perfis: Path, tmp_path: Path
 ) -> None:

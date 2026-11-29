@@ -1631,9 +1631,12 @@ def meus_toques_ajustar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("05-vibracao.html", GESTO_DOS_TOQUES_CANCELAR, grava="perfil_meus_toques_set_detalhado")
 def meus_toques_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O «Cancelar» devolve os meus toques deste controle ao que valia quando a janela abriu."""
+    """O «Cancelar» devolve os meus toques deste controle ao que valia quando a janela abriu.
+
+    Sem mudança desde a abertura não grava nada: o controle que segue o perfil continua seguindo.
+    """
     antes = _ANTES_DOS_TOQUES.pop(_uniq(o), None)
-    if antes is not None:
+    if antes is not None and antes != _toques_como_pedido(_toques_do_clique(ctx, o)):
         _gravar_os_toques(ctx, o, p, **antes)
 
 
