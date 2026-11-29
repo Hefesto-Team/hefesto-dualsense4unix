@@ -585,7 +585,8 @@ def _guardar_a_copia(caminho: Path) -> None:
     try:
         atual = caminho.read_bytes()
         json.loads(atual.decode("utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        logger.debug("mods_registro_ilegivel_nao_vira_copia", err=str(exc))
         return
     try:
         _gravar_firme(_copia_do_registro(caminho), atual)

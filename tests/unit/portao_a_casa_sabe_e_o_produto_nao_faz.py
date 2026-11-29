@@ -1145,6 +1145,12 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "logging entre casos; em produção o logging é configurado uma vez, no "
         "início do processo, e reconfigurá-lo perderia handlers."
     ),
+    "mods/instalador.py::gravar_registro": (
+        "29/11/2026, O-REGISTRO-DAS-EXTENSOES-TEM-TRAVA-E-COPIA-01. Instrumento de teste e de "
+        "ensaio de tela, e o docstring o diz: «grava o que recebe, e uma leitura velha apagaria "
+        "o que outro gravou no meio». O produto muda o registro só por `mudar_o_registro`, sob "
+        "o `flock`; os testes e os ensaios montam um registro inteiro e o gravam por aqui."
+    ),
     "utils/nome_do_fio.py::desinstalar": (
         "26/11/2026, OS-FIOS-DO-SERVICO-TEM-NOME-E-CUSTO-MEDIDO-01. Instrumento de teste, e o "
         "docstring o diz: «Devolve o nascimento original dos fios; para os testes». Em produção "
