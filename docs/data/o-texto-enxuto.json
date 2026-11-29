@@ -3,7 +3,7 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-29",
-      "nota": "794 linhas de comentário e 52709 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "795 linhas de comentário e 52696 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
       "piso": 53571,
       "por_item": {
@@ -217,7 +217,7 @@
         "interface/pacotes/atualizacoes.py": 40,
         "interface/pacotes/perfil.py": 350,
         "interface/pacotes/ponte.py": 131,
-        "interface/pacotes/rodape.py": 159,
+        "interface/pacotes/rodape.py": 161,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
         "mods/instalador.py": 279,
@@ -236,7 +236,7 @@
         "profiles/manager.py": 659,
         "profiles/o_padrao_do_computador.py": 122,
         "profiles/sanidade.py": 44,
-        "profiles/schema.py": 676,
+        "profiles/schema.py": 692,
         "profiles/simple_match.py": 174,
         "utils/logging_config.py": 66,
         "utils/maquina.py": 411,
