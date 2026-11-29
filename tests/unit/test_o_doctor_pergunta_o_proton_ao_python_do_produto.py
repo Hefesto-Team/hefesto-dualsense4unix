@@ -105,7 +105,8 @@ def _check_proton_pin(lar: Path, bin_: Path, extra: dict[str, str] | None = None
 
 class TestODoctorUsaOPythonDoProduto:
     def test_o_pino_atualizado_nao_vira_ausente_nem_jogo_fora(self, lar: Path) -> None:
-        """MORDIDA: devolva o ``python3`` cru às chamadas do ``proton_pin.py`` do doctor."""
+        """D-2811-O-DOCTOR-PERGUNTA-O-PROTON-AO-PYTHON-DO-PRODUTO:
+        MORDIDA: devolva o ``python3`` cru às chamadas do ``proton_pin.py`` do doctor."""
         pythons = _ambiente_dos_pythons(lar)
 
         saida = _check_proton_pin(lar, pythons["bin"])
