@@ -69,6 +69,7 @@ def _os_arquivos(raiz: Path) -> list[str]:
 
 
 def test_o_ignorado_e_o_novo_sem_git_add_nao_chegam(lar: Lugares, tmp_path: Path) -> None:
+    """Prova da D-2911-A-PASTA-INSTALA-SO-O-QUE-O-GIT-CONHECE."""
     pasta = _pasta(tmp_path, com_git=True)
     instalador.instalar(str(pasta), lugares=lar)
     assert _os_arquivos(lar.codigo / ID) == [".gitignore", "hefesto-mod.json", "mod.py"]

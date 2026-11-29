@@ -52,6 +52,7 @@ def _codigo(lar: Lugares) -> str:
 
 def test_atualizar_e_voltar_devolve_codigo_versao_aceite_e_opcoes(
         lar: Lugares, remoto: Path) -> None:
+    """Prova da D-2911-A-EXTENSAO-VOLTA-PARA-A-VERSAO-DE-ANTES."""
     _instalar_ligada(lar, remoto, ligada=False)
     de_antes = ler_registro(lar.registro)["exemplo"]
     codigo_de_antes = _codigo(lar)
