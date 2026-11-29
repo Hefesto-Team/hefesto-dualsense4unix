@@ -41,6 +41,7 @@ from hefesto_dualsense4unix.app.actions.base import numero_do_controle
 from hefesto_dualsense4unix.app.mesa import controles_conectados
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.core.speaker_scale import percentual_do_volume
+from hefesto_dualsense4unix.interface.registro_dos_fios import registrar
 from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     MODELO_GENERICO,
     AgendaDaPergunta,
@@ -262,9 +263,9 @@ class LeitorDeCor:
     def disparar(self, entradas: list[dict[str, Any]]) -> None:
         """`pendentes` + uma thread por pergunta. É o que o tique chama."""
         for uniq in self.pendentes(entradas):
-            threading.Thread(
+            registrar(threading.Thread(
                 target=self.perguntar, args=(uniq,), name=mascarar(f"cor-{uniq}"), daemon=True
-            ).start()
+            )).start()
 
     def perguntar(self, uniq: str) -> Any:
         """Bloqueia. Quem chama põe numa thread — nunca na do GTK."""

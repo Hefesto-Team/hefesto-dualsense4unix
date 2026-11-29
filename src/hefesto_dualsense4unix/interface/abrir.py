@@ -23,6 +23,7 @@ from collections import deque
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, BinaryIO, TextIO
 
+from hefesto_dualsense4unix.interface.registro_dos_fios import registrar
 from hefesto_dualsense4unix.utils.identidade import Identidade
 from hefesto_dualsense4unix.utils.marca_do_parar import marca_do_parar
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
@@ -206,7 +207,9 @@ class _FilaDoDiario(io.RawIOBase):
         self._no_disco = False
         self._parar = False
         self._erro_do_giro = ""
-        threading.Thread(target=self._rodar, name="diario-da-janela", daemon=True).start()
+        registrar(
+            threading.Thread(target=self._rodar, name="diario-da-janela", daemon=True)
+        ).start()
 
     def writable(self) -> bool:
         return True

@@ -31,8 +31,11 @@ ENSAIO = r"""
   const r = trilhos[0];
   const num = r.parentElement.querySelector(':scope > .num');
   const velho = num.textContent.trim();
-  const atual = Number(r.value);
-  const novo = String(atual + 1 <= Number(r.max) ? atual + 1 : atual - 1);
+  const antes = r.value;
+  r.stepUp();
+  if(r.value === antes) r.stepDown();
+  const novo = r.value;
+  r.value = antes;
   const tique = function(){
     const mesa = {}; mesa[num.dataset.campo] = velho;
     window.__hef.pintar({mesa: mesa});
