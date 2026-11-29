@@ -83,10 +83,19 @@ def _doctor(raiz: Path, parametro: Path, python: str = sys.executable) -> str:
     return r.stdout.strip()
 
 
+def _exame(tmp_path: Path, parametro: Path, raiz: Path) -> Item:
+    return energia_do_radio(
+        parametro=parametro,
+        raiz=raiz,
+        bluetooth=tmp_path / "sem-bluetooth",
+        fontes_de_energia=tmp_path / "sem-fontes",
+    )
+
+
 def _os_dois(tmp_path: Path, valor: str | None, *onde: str) -> tuple[Item, str]:
     raiz = _raiz(tmp_path, *onde)
     parametro = _parametro(tmp_path, valor)
-    return energia_do_radio(parametro=parametro, raiz=raiz), _doctor(raiz, parametro)
+    return _exame(tmp_path, parametro, raiz), _doctor(raiz, parametro)
 
 
 @pytest.mark.parametrize("pasta", ONDE_O_KMOD_LE)
@@ -124,7 +133,7 @@ def test_o_link_para_dev_null_em_etc_mascara_o_do_pacote(tmp_path: Path) -> None
     (raiz / "etc" / "modprobe.d" / REGRA_DO_BTUSB).symlink_to(os.devnull)
     parametro = _parametro(tmp_path, "Y")
 
-    item = energia_do_radio(parametro=parametro, raiz=raiz)
+    item = _exame(tmp_path, parametro, raiz)
     doctor = _doctor(raiz, parametro)
 
     assert "pode desligar o adaptador" in item.porque, item.porque
