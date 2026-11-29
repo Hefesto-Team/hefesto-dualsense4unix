@@ -59,6 +59,7 @@ class _Radio(_Item):
 class _Menu:
     def __init__(self) -> None:
         self.itens: list[Any] = []
+        self._handlers: list[tuple[str, Any, tuple[Any, ...]]] = []
 
     def append(self, item: Any) -> None:
         self.itens.append(item)
@@ -70,8 +71,13 @@ class _Menu:
     def show_all(self) -> None:
         pass
 
-    def connect(self, _sinal: str, _funcao: Any, *_extra: Any) -> None:
-        pass
+    def connect(self, sinal: str, funcao: Any, *extra: Any) -> None:
+        self._handlers.append((sinal, funcao, extra))
+
+    def emitir(self, sinal: str) -> None:
+        for nome, funcao, extra in list(self._handlers):
+            if nome == sinal:
+                funcao(self, *extra)
 
 
 class _Separador(_Item):

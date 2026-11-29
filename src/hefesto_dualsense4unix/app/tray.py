@@ -359,16 +359,19 @@ class AppTray:
             except (GLib.Error, OSError) as erro:
                 logger.debug("apptray_pasta_sem_vigia", pasta=str(pasta), erro=str(erro))
                 continue
-            vigia.connect("changed", self._ao_mudar_a_pasta, importa)
+            vigia.connect("changed", self._ao_mudar_a_pasta, pasta, importa)
             self._vigias.append(vigia)
 
     def _ao_mudar_a_pasta(
-        self, _vigia: Any, arquivo: Any, outro: Any, evento: Any, importa: Callable[[str], bool],
+        self, _vigia: Any, arquivo: Any, outro: Any, evento: Any, pasta: Path,
+        importa: Callable[[str], bool],
     ) -> None:
         if evento not in _EVENTOS_QUE_MUDAM:
             return
-        nomes = [a.get_basename() for a in (arquivo, outro) if a is not None]
-        if any(importa(nome) for nome in nomes if nome):
+        tocados = [a for a in (arquivo, outro) if a is not None]
+        if any(a.get_path() == str(pasta) for a in tocados) or any(
+            importa(nome) for nome in (a.get_basename() for a in tocados) if nome
+        ):
             self._pedir_a_conferencia()
 
     def _pedir_a_conferencia(self) -> None:
