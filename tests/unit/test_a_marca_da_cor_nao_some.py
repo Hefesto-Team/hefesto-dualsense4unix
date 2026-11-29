@@ -512,10 +512,9 @@ def test_o_brilho_nao_ressuscita_a_cor_fossil(mesa_de, n, para):
 
 
 def test_a_barra_apagada_segue_a_regra_do_fossil(mesa_de):
-    """Quem foi apagado pelo «Desligar» e trocou de número sobe na cor do número de hoje."""
+    """Quem foi apagado (o trilho em 0%) e trocou de número sobe na cor do número de hoje."""
     mesa = mesa_de()
-    mesa.a04.apagar(mesa.ctx(), {"uniq": UNIQS[1], "tipo": "button", "evento": "click"},
-                    mesa.ponte)
+    mesa.soltar(2, 0)
     mesa.fossilizar(2, escolhida_para=3, reaplicar=False)
     assert mesa.publicado()[1]["lightbar_rgb"] == [0, 0, 0], "a régua precisa do P2 apagado"
     do_numero = player_slot_color(2)

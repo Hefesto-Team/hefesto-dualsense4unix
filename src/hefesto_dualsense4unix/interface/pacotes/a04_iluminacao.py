@@ -1713,13 +1713,10 @@ def _nome_da_coluna(ctx: Contexto, uniq: str) -> str:
     return str(casa.get("nome") or "")
 
 
-def _textos_do_desfecho(brilho: float | None, apagando: bool) -> tuple[str, str]:
-    """O par (assunto, frase feliz) daquele gesto — e os quatro saem da GTK."""
+def _textos_do_desfecho(brilho: float | None) -> tuple[str, str]:
+    """O par (assunto, frase feliz) daquele gesto — e os dois saem da GTK."""
     from hefesto_dualsense4unix.app.actions import lightbar_actions
 
-    if apagando:
-        return (str(lightbar_actions._ASSUNTO_APAGAR),
-                str(lightbar_actions._TOAST_LIGHTBAR_APAGADA))
     pct = 100 if brilho is None else round(brilho * 100)
     return (str(lightbar_actions._ASSUNTO_COR).format(pct=pct),
             str(lightbar_actions._TOAST_COR_ENVIADA).format(pct=pct))
@@ -1730,7 +1727,6 @@ _DO_PERFIL: Any = object()
 
 def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
                     rgb: tuple[int, int, int], *,
-                    apagando: bool = False,
                     escolha: bool = False,
                     brilho: Any = _DO_PERFIL) -> str | None:
     """O CAMINHO ÚNICO de escrita de cor desta aba — com o brilho e com a frase.
@@ -1739,8 +1735,7 @@ def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
     ter.
 
     **Guarda de cor única** (desde 08/09/2026). `escolha=True` a liga no gesto que ESCOLHE um tom
-    (`cor`). `apagar` passa por fora (manda preto, ausência
-    de cor); `brilho` reenvia a cor que o controle JÁ TEM com outro fator, e deslocá-la trocaria a
+    (`cor`). `brilho` reenvia a cor que o controle JÁ TEM com outro fator, e deslocá-la trocaria a
     cor da barra num arraste.
 
     :return: o RECADO quando a cor pedida foi deslocada, senão `None`.
@@ -1797,15 +1792,13 @@ def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
     corpo = p.led_set_detalhado(rgb, brightness=brilho, uniq=uniq)
     if corpo is None:
         raise RuntimeError(sem_resposta_do_daemon())
-    assunto, enviado = _textos_do_desfecho(brilho, apagando)
+    assunto, enviado = _textos_do_desfecho(brilho)
     frase = frase_do_envio(assunto, enviado, corpo,
                            _janela_do_desfecho(ctx, uniq, _nome_da_coluna(ctx, uniq)))
     if frase != enviado:
         raise RuntimeError(frase)
     if escolha:
         _guardar_a_cor_no_perfil(ctx, uniq, rgb, religar=religar)
-    elif apagando:
-        _guardar_o_apagado_no_perfil(ctx, uniq)
     return recado
 
 
@@ -1832,26 +1825,6 @@ def _o_brilho_de_religar(cru: dict[str, Any] | None, uniq: str) -> float:
     return 1.0
 
 
-def _guardar_o_apagado_no_perfil(ctx: Contexto, uniq: str) -> None:
-    """O «Desligar» vai ao disco como o BRILHO em 0% deste controle, e a cor fica.
-
-    A-04-PERGUNTA-AO-DAEMON-VIVO-01 (25/09/2026). Gravar o preto como a COR do controle falhava
-    desde 22/09, quando o preto deixou de ser cor (`led_control.cor_escolhida`, ordem de produto:
-    *"vamos banir esse preto de aparecer"*): o perfil reaplicado lia «não opinou» e acendia a barra
-    (medido na mesa de quatro: o P2 apagado voltava vermelho na troca manual, no boot e no «Salvar
-    perfil», e o preto apagava do disco o laranja escolhido). O caminho de apagar que aquela decisão
-    deixou é o brilho, *"um campo que só a mão do usuário move"*. Os mesmos dois estados sem onde
-    gravar de `_guardar_a_cor_no_perfil`, e a mesma razão para sair calado: a barra já apagou.
-    """
-    nome = perfil.nome_do_ativo(ctx.state).strip()
-    perfil._com_o_src()
-    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import gravar_pelo_gesto
-
-    with contextlib.suppress(OSError):
-        gravar_pelo_gesto("luz", nome, lambda prof: _com_o_brilho_gravado(prof, uniq, 0),
-                          uniq=uniq, origem="interface-nova")
-
-
 def _guardar_a_cor_no_perfil(ctx: Contexto, uniq: str,
                              rgb: tuple[int, int, int], *,
                              religar: bool = False) -> None:
@@ -1876,11 +1849,10 @@ def _guardar_a_cor_no_perfil(ctx: Contexto, uniq: str,
     lê para não fossilizar a escolha, e só tinha UM chamador (desligar o automático); a escolha de
     um tom nunca passou por ele (fechado em 08/09/2026).
 
-    Quem grava a cor é quem a escolhe: um tom (`cor`, `escolha=True`). O «Desligar»
-    grava o brilho em 0% em `_guardar_o_apagado_no_perfil` (o preto não é cor desde 22/09) e o
-    `brilho` passa por fora: gravar ali congelaria no perfil uma cor não pedida. `religar` é
-    a cor escolhida numa barra em 0%: o 0% do controle sai do override e ele volta ao brilho do
-    perfil, o mesmo em que o `_escrever_a_cor` a acendeu.
+    Quem grava a cor é quem a escolhe: um tom (`cor`, `escolha=True`). Apagar é o trilho em 0%
+    (o preto não é cor desde 22/09), e o `brilho` passa por fora: gravar ali congelaria no perfil
+    uma cor não pedida. `religar` é a cor escolhida numa barra em 0%: o 0% do controle sai do
+    override e ele volta ao brilho do perfil, o mesmo em que o `_escrever_a_cor` a acendeu.
 
     Sem perfil no disco não há onde guardar e o gesto sai calado: a cor JÁ está no aparelho e um
     cartão de recusa depois do ato diria que o produto não fez o que fez (o gesto `brilho` recusa na

@@ -11,10 +11,16 @@ MORDIDA: recoloque `@gesto("09-sistema.html", "fixar-proton")` (ou `todos` ou `m
 qualquer pacote e `test_o_registro_real_nao_tem_gesto_sem_elemento` reprova com o nome dele;
 `test_a_regua_acusa_o_gesto_sem_elemento` morde sozinho, sem tocar no produto.
 Escopo destas três: as duas abas. As outras oito têm a régua das dez abas, no fim do arquivo
-(A-INTERFACE-SO-GUARDA-GESTO-QUE-A-TELA-MANDA-01, 29/11/2026): cruza os gestos de todas as
-páginas com os atributos e os nomes entre aspas das páginas, do desenho e dos montadores fora de
-`pacotes/`. O que o pacote monta em tempo de execução, ou ainda não tem elemento achado, fica
-declarado em `MONTADOS_PELO_PACOTE` e `SEM_ELEMENTO_ACHADO`, com a razão, e a lista só encolhe.
+(A-INTERFACE-SO-GUARDA-GESTO-QUE-A-TELA-MANDA-01, 29/11/2026): cada gesto se procura na SUA
+página (a publicada e o desenho), no montador da página (`abaNN*.py`) e nos montadores comuns
+fora de `pacotes/`; a página de outra aba, o montador de outra aba e os pilotos não contam. Conta o
+atributo inteiro (`data-gesto="nome"`, com a aspa que fecha: `modo` não se acha em
+`modo-dos-gatilhos`) ou o nome entre aspas num montador. O que o pacote monta em tempo de
+execução, ou ainda não tem elemento achado, fica declarado em `MONTADOS_PELO_PACOTE` e
+`SEM_ELEMENTO_ACHADO`, com a razão, e a lista só encolhe. Limite: um nome entre aspas no montador
+da própria página conta como elemento (o `'data-gesto="modo"' not in corpo` da `aba03.py` é um);
+por isso os gestos que a sprint tirou têm a prova nominal em
+`test_os_tres_gestos_da_sprint_nao_voltam`.
 """
 from __future__ import annotations
 
@@ -118,29 +124,48 @@ SEM_ELEMENTO_ACHADO: dict[tuple[str, str], str] = {
 }
 
 
-def _texto_da_tela() -> str:
-    partes: list[str] = []
-    for arquivo in INTERFACE_DA_TELA.rglob("*"):
-        if not arquivo.is_file() or arquivo.suffix not in (".py", ".html", ".js", ".css"):
-            continue
-        if "pacotes" in arquivo.relative_to(INTERFACE_DA_TELA).parts:
-            continue
-        partes.append(arquivo.read_text(encoding="utf-8", errors="ignore"))
-    for arquivo in (RAIZ / "mockup").glob("*.html"):
-        partes.append(arquivo.read_text(encoding="utf-8"))
-    return "\n".join(partes)
+PILOTOS = frozenset({"hefesto_vivo.py", "mesa_viva.py", "controles_vivos.py"})
+
+
+def _arquivos_da_tela() -> list[tuple[Path, str]]:
+    arquivos = [a for a in sorted(INTERFACE_DA_TELA.rglob("*"))
+                if a.is_file() and a.suffix in (".py", ".html", ".js", ".css")
+                and "pacotes" not in a.relative_to(INTERFACE_DA_TELA).parts]
+    arquivos += sorted((RAIZ / "mockup").glob("*.html"))
+    return [(a, a.read_text(encoding="utf-8", errors="ignore")) for a in arquivos]
+
+
+def _e_da_pagina(arquivo: Path, pagina: str) -> bool:
+    """Se o arquivo conta para a página: a própria, o montador da página ou um montador comum."""
+    numero = re.match(r"(\d\d)-", pagina)
+    if pagina == "*" or numero is None:
+        return True
+    if arquivo.name in PILOTOS:
+        return False
+    if arquivo.suffix == ".html":
+        return arquivo.name == pagina
+    de_aba = re.match(r"aba(\d\d)", arquivo.name)
+    return de_aba is None or de_aba.group(1) == numero.group(1)
 
 
 def _tem_elemento(nome: str, texto: str) -> bool:
     alvo = re.escape(nome)
     return re.search(
-        rf"""["']{alvo}["']|data-(?:hef-)?gesto=\\?["']{alvo}|data-papel=\\?["']{alvo}""",
+        rf"""["']{alvo}["']|data-(?:hef-)?gesto=\\?["']{alvo}\\?["']"""
+        rf"""|data-papel=\\?["']{alvo}\\?["']""",
         texto) is not None
 
 
 def gestos_sem_elemento(registrados: Any) -> list[tuple[str, str]]:
-    texto = _texto_da_tela()
-    return sorted(chave for chave in registrados if not _tem_elemento(chave[1], texto))
+    arquivos = _arquivos_da_tela()
+    textos: dict[str, str] = {}
+    sem: list[tuple[str, str]] = []
+    for pagina, nome in registrados:
+        if pagina not in textos:
+            textos[pagina] = "\n".join(t for a, t in arquivos if _e_da_pagina(a, pagina))
+        if not _tem_elemento(nome, textos[pagina]):
+            sem.append((pagina, nome))
+    return sorted(sem)
 
 
 def test_nas_dez_abas_todo_gesto_tem_elemento_ou_esta_declarado() -> None:
@@ -172,6 +197,22 @@ def test_a_regua_das_dez_abas_morde_gesto_sem_elemento() -> None:
     registrados = dict(_pacotes().GESTOS)
     registrados[("04-iluminacao.html", "gesto-fantasma-sem-botao")] = lambda *a: None
     assert ("04-iluminacao.html", "gesto-fantasma-sem-botao") in gestos_sem_elemento(registrados)
+
+
+def test_o_elemento_de_outra_aba_nao_vale_e_o_prefixo_nao_casa() -> None:
+    """MORDIDA: o `apagar`, o `criar-efeito` e o `modo` registrados na 04 reprovam.
+
+    O `criar-efeito` tem elemento só na 03, e o `modo` só aparece como prefixo de outro gesto
+    e no montador de outras abas: a régua de antes, que juntava a tela
+    inteira e não fechava a aspa, aprovava os dois.
+    """
+    registrados = dict(_pacotes().GESTOS)
+    fantasmas = [("04-iluminacao.html", "apagar"), ("04-iluminacao.html", "criar-efeito"),
+                 ("04-iluminacao.html", "modo")]
+    for chave in fantasmas:
+        registrados[chave] = lambda *a: None
+    sem = gestos_sem_elemento(registrados)
+    assert [c for c in fantasmas if c not in sem] == []
 
 
 def test_sem_o_piloto_o_lancador_diz_a_falha_e_nao_abre_outra_tela(monkeypatch: Any) -> None:
