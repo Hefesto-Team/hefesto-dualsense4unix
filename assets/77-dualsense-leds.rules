@@ -16,9 +16,14 @@
 # caminho pydualsense — sem regressão, mas a cor por BT volta a falhar. Por isso a
 # regra e o código sysfs entram JUNTOS.
 #
-# MECANISMO: RUN+= chmod 0666 garante gravabilidade dos nós de LED (LED é
-# inócuo; world-writable aqui não é risco). Reaplicado a cada replug/reconexão
-# (ACTION=="add").
+# MECANISMO: RUN+= chmod 0666 garante gravabilidade dos nós de LED. Reaplicado a
+# cada replug/reconexão (ACTION=="add"). Cada linha casa só o nó que o driver
+# `playstation` criou (`DRIVERS=="playstation"`, como a 79): o nome do LED é a
+# função padrão do kernel, e outro aparelho que o traga não fica gravável por
+# toda conta. O 0666 fica porque grupo novo só vale na sessão seguinte ao
+# install, e o serviço que não escreve no sysfs cai no caminho em que a cor pelo
+# rádio falha; ancorado no driver, o que sobra dele é outra conta mudar a luz do
+# controle.
 #
 # ONDA-R (2026-07-19): TAG+="uaccess" foi REMOVIDA desta regra — este arquivo
 # é instalado como 77-dualsense-leds.rules, e systemd-logind só converte a TAG
@@ -29,5 +34,5 @@
 # funcional (o chmod 0666 abaixo já cobre 100% do acesso). Removida para não
 # sugerir uma garantia que a ordem de carga do udev não entrega.
 
-ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*:rgb:indicator", RUN+="/bin/chmod 0666 /sys/class/leds/%k/multi_intensity /sys/class/leds/%k/brightness"
-ACTION=="add", SUBSYSTEM=="leds", KERNEL=="*:white:player-*", RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", DRIVERS=="playstation", KERNEL=="*:rgb:indicator", RUN+="/bin/chmod 0666 /sys/class/leds/%k/multi_intensity /sys/class/leds/%k/brightness"
+ACTION=="add", SUBSYSTEM=="leds", DRIVERS=="playstation", KERNEL=="*:white:player-*", RUN+="/bin/chmod 0666 /sys/class/leds/%k/brightness"

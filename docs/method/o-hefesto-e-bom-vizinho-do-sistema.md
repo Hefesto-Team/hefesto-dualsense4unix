@@ -116,7 +116,7 @@ Lido de `assets/`; a remoção foi conferida em `uninstall.sh`, regra por regra.
 | `73-hefesto-ps5-controller` | `hidraw` do físico em 0600 de root; o virtual fica aberto | independe; o físico fechado não depende do broker estar de pé | sem o serviço no ar, o `hidraw` fica fechado para a Steam até o broker devolver o nó, avisado pela `-presenca` | nada | `uninstall.sh` |
 | `75-ps5-controller-disable-usb-audio` | desliga o áudio USB do controle | não instalada nesta máquina | só controles | nada | `uninstall.sh` |
 | `76-dualsense-touchpad-libinput-ignore` | o `libinput` ignora o touchpad virtual | independe | só controles | nada | `uninstall.sh` |
-| `77-dualsense-leds` | `chmod 0666` em todo LED `*:rgb:indicator` e `*:white:player-*` | independe | **casa por nome, e não por aparelho** (lido); o pior é outro usuário local trocar uma cor | nada | `uninstall.sh` |
+| `77-dualsense-leds` | `chmod 0666` em todo LED `*:rgb:indicator` e `*:white:player-*` | independe | casa só o nó do driver `playstation` (`DRIVERS==`, como a 79); o pior é outro usuário local trocar a cor do controle | nada | `uninstall.sh` |
 | `78-dualsense-motion-not-joystick` | o sensor de movimento deixa de ser joystick | independe | só controles | nada | `uninstall.sh` |
 | `79-external-controller-leds` | `chmod 0666` nos LEDs de Nintendo e do driver `playstation` | independe | só controles | nada | `uninstall.sh` |
 | `80-motion-joydev-hide` | `js*` de sensor de movimento em 0000 | independe | casa `*Motion Sensors*`, que é só controle na prática | nada | `uninstall.sh` |
