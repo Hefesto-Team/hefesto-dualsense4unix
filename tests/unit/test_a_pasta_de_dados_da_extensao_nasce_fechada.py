@@ -73,6 +73,7 @@ def _subir_e_ver(lar: Lugares) -> int:
 
 
 def test_a_pasta_nasce_fechada_com_umask_002(curto: Path, lar: Lugares, umask_002: None) -> None:
+    """D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS."""
     _instalar(curto, lar)
     shutil.rmtree(lar.dados / "exemplo", ignore_errors=True)
     assert not (lar.dados / "exemplo").exists()
