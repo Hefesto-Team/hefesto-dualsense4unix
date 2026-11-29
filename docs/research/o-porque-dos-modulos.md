@@ -2400,3 +2400,24 @@ Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
     tocado, como o ``process_vdf``.
 
 ~~~~
+
+## proton_pin.pino_que_vale_ou_motivo
+
+`src/hefesto_dualsense4unix/integrations/proton_pin.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
+
+~~~~text
+``(nome, motivo)``: o pino que vale e por que não se conferiu (``""`` se conferiu).
+
+    O nome é o MAIS RECENTE instalado que passa na ficha.
+
+    22/10/2026, decisão de produto: é sempre a versão mais recente do Proton, desde que cumpra
+    os pré-requisitos, e só a nova se usa. Os pré-requisitos são a ficha de qualificação
+    (:func:`qualificar_proton.ficha`, contra a do `proton-pin.conf` quando está no disco), e
+    nenhuma rodada que rodou a reprovou. Só conta versão do GE-Proton que está em ``compat_dir``
+    e é mais nova que a do conf; nada vem da rede. Sem candidata vale a do conf. Se a conferência
+    quebra (pasta que não se lê, ficha que falha), vale a do conf e o motivo diz o que quebrou:
+    quem mostra o pino ao usuário (o relatório, o doctor) avisa que não conferiu as versões
+    instaladas em vez de dar o do conf como certo. Nunca levanta.
+
+~~~~
+

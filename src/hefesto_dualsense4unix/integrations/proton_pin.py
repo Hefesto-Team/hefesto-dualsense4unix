@@ -1888,14 +1888,18 @@ def nomes_internos(pasta: Path) -> tuple[str, ...]:
 
 
 def pino_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> str:
-    """O nome do Proton que vale como pino: o MAIS RECENTE instalado que passa na ficha.
+    """O nome do Proton que vale como pino (:func:`pino_que_vale_ou_motivo` sem o motivo)."""
+    return pino_que_vale_ou_motivo(conf, compat_dir)[0]
 
-    22/10/2026, decisão de produto: é sempre a versão mais recente do Proton, desde que cumpra
-    os pré-requisitos, e só a nova se usa. Os pré-requisitos são a ficha de qualificação
-    (:func:`qualificar_proton.ficha`, contra a do `proton-pin.conf` quando está no disco), e
-    nenhuma rodada que rodou a reprovou. Só conta versão do GE-Proton que está em ``compat_dir``
-    e é mais nova que a do conf; nada vem da rede. Sem candidata, ou na dúvida (pasta que não
-    se lê), vale a do conf. Nunca levanta.
+
+def pino_que_vale_ou_motivo(
+    conf: dict[str, str], compat_dir: Path | None = None
+) -> tuple[str, str]:
+    """``(nome, motivo)``: o GE-Proton instalado mais recente que passa na ficha, ou o do conf.
+
+    Decisão de 22/10/2026: vale a versão mais nova que cumpre a ficha de qualificação e que nenhuma
+    rodada reprovou; nada vem da rede. Se a conferência quebra, vale o do conf e ``motivo`` diz o
+    que quebrou, para o relatório e o doctor avisarem. Nunca levanta.
     """
     nome = conf["name"]
     compat = compat_dir if compat_dir is not None else default_compat_dir()
@@ -1904,7 +1908,7 @@ def pino_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> str:
 
         melhor, ordem_do_melhor = nome, qp.ordem_da_versao(nome)
         if ordem_do_melhor == (-1, -1):
-            return nome
+            return nome, ""
         fixada = compat / nome if pinned_proton_installed(nome, compat) else None
         recibo = qp.recibo_do_repositorio()
         for pasta in sorted(compat.iterdir()):
@@ -1918,9 +1922,9 @@ def pino_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> str:
             if not qp.ficha(pasta, fixada).passou:
                 continue
             melhor, ordem_do_melhor = pasta.name, ordem
-        return melhor
-    except Exception:
-        return nome
+        return melhor, ""
+    except Exception as erro:
+        return nome, f"{type(erro).__name__}: {erro}"
 
 
 def conf_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> dict[str, str]:
@@ -1929,12 +1933,19 @@ def conf_que_vale(conf: dict[str, str], compat_dir: Path | None = None) -> dict[
     A versão instalada à mão não tem o ``url`` do conf: leva ``instalada`` e o sha256 do
     manifesto que houver (a que o Hefesto extraiu), senão o do conf, que não vale ali.
     """
+    return conf_que_vale_ou_motivo(conf, compat_dir)[0]
+
+
+def conf_que_vale_ou_motivo(
+    conf: dict[str, str], compat_dir: Path | None = None
+) -> tuple[dict[str, str], str]:
+    """:func:`conf_que_vale` com o motivo de :func:`pino_que_vale_ou_motivo`."""
     compat = compat_dir if compat_dir is not None else default_compat_dir()
-    vale = pino_que_vale(conf, compat)
+    vale, motivo = pino_que_vale_ou_motivo(conf, compat)
     if vale == conf["name"]:
-        return conf
+        return conf, motivo
     return {**conf, "name": vale, "sha256": _read_manifest_sha256(vale, compat) or "",
-            "instalada": "1"}
+            "instalada": "1"}, motivo
 
 
 PROTON_MINIMO = (11, 7)
@@ -3058,7 +3069,7 @@ def _cmd_unlock(args: argparse.Namespace) -> int:
 
 def _cmd_report(args: argparse.Namespace) -> int:
     compat = args.compat_dir if args.compat_dir else default_compat_dir()
-    conf = conf_que_vale(_load_conf(args.conf), compat)
+    conf, nao_conferido = conf_que_vale_ou_motivo(_load_conf(args.conf), compat)
     vdf = args.config_vdf if args.config_vdf else default_config_vdf()
     text = ler_de_terceiro(vdf, errors="replace").texto or ""
     report = proton_pin_report(
@@ -3067,6 +3078,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
         config_vdf_text=text,
         installed_appids=list_installed_appids() or None,
     )
+    report["pino_nao_conferido"] = nao_conferido
     print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 

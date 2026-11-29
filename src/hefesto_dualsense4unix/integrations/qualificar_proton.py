@@ -66,7 +66,7 @@ _VERSAO_GE_RE = re.compile(r"GE-Proton(\d+)-(\d+)", re.IGNORECASE)
 
 def envs_pedidas() -> tuple[str, ...]:
     """A allowlist do lançamento mais as envs que o script do Proton decide."""
-    from hefesto_dualsense4unix.daemon.launch_env import ENV_ALLOWLIST
+    from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
 
     return (*ENV_ALLOWLIST, *ENVS_ALEM_DA_ALLOWLIST)
 
