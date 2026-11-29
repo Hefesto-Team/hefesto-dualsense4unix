@@ -106,7 +106,6 @@ def test_o_aparelho_chega_a_pagina_com_o_modelo_e_o_que_a_maquina_ve(disco: Path
     por_tipo = {a["nome"]: a for a in dado["aparelhos"]}
     teclado = por_tipo["Teclado de prova"]
     assert teclado["modelo"] == "1111:0001", "sem o vid:pid o painel não sabe a quem gravar"
-    assert "USB 2.0" in teclado["etiquetas"]
     assert "tipoDeclarado" not in teclado and "nomeDeclarado" not in teclado
 
     assert ee.declarar_o_aparelho("1111:0001", tipo="mouse", apelido="O teclado de casa").gravou

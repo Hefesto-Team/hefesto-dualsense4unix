@@ -430,18 +430,18 @@ def test_o_mouse_que_engasga_vira_o_cartao_mouse_engasgando() -> None:
     assert dica.titulo == "Mouse engasgando"
 
 
-def test_o_painel_diz_receptor_24g_como_primeira_etiqueta() -> None:
+def test_o_aparelho_receptor_leva_a_marca_de_receptor() -> None:
     from hefesto_dualsense4unix.integrations.censo_do_barramento import Aparelho
     from hefesto_dualsense4unix.interface import arranjo_desta_maquina as adm
 
     receptor = Aparelho(no="/s/1-6", nome_do_kernel="1-6", vid="aaaa", pid="bbbb",
                         velocidade_mbps=12.0, especie="Mouse", receptor=True)
     comum = Aparelho(no="/s/1-7", nome_do_kernel="1-7", velocidade_mbps=12.0, especie="Mouse")
-    assert adm._etiquetas_do_aparelho(receptor, None)[:2] == ["receptor 2.4G", "USB 2.0"]
-    assert adm._etiquetas_do_aparelho(comum, None)[:1] == ["Mouse"]
     corpo = adm._aparelho(SimpleNamespace(tipo="Mouse", nome="x", classe="mouse"), "x",
                           do_censo=receptor)
     assert corpo["receptor"] is True
+    assert "receptor" not in adm._aparelho(SimpleNamespace(tipo="Mouse", nome="x", classe="mouse"),
+                                           "x", do_censo=comum)
 
 
 def test_o_gesto_esta_registrado_e_diz_porque_nao_tem_eco() -> None:

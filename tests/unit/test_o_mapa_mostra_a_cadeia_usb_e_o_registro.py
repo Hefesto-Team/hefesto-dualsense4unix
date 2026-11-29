@@ -145,9 +145,6 @@ def test_a_marca_do_enlace_so_no_aparelho_que_publica_superspeed(sys_usb: SysDeM
     assert com_enlace == {"f0e2:0811": "480 Mb/s · Sabe 5 Gb/s"}, (
         "só o Wi-Fi sabe 5 Gb/s e negociou 480 Mb/s; o receptor e o Bluetooth a 12 Mb/s "
         f"não publicam SuperSpeed: {com_enlace}")
-    (wifi,) = _por_modelo(dado)["f0e2:0811"]
-    assert "480 Mb/s · Sabe 5 Gb/s" in wifi["etiquetas"]
-    assert "USB 2.0" not in wifi["etiquetas"], "o enlace diz o fato no lugar do «USB 2.0»"
 
     sys_usb.nos[WIFI].pop("bos")
     sys_usb.montar()
@@ -325,17 +322,25 @@ def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto() -> None:
     """Publicados em 16/10/2026 (`21f604b96`): a cópia do produto tem a quarta aba e a cadeia,
     e a lista velha não volta, nem no que o gerador escreve nem no arquivo que o produto serve."""
     servida = (onde.PUBLICADO / "mapa-das-portas.html").read_text(encoding="utf-8")
-    for texto in (pagina_do_mapa.pagina(False), servida):
+    for texto in (pagina_do_mapa.pagina(), servida):
         assert 'data-modo="registro"' in texto and 'id="registro"' in texto
         assert ">A cadeia</h3>" in texto
         assert "Conectado agora</h3>" not in texto, "a lista é a cadeia"
 
 
+def _a_cadeia_e_o_registro() -> str:
+    """O JavaScript da cadeia e do registro, lido da página gerada: do dado de exemplo até a
+    função `pintar`."""
+    pagina = pagina_do_mapa.pagina()
+    inicio = pagina.index("  var DICA_DO_ENLACE = ")
+    return pagina[inicio:pagina.index("  function pintar() {", inicio)]
+
+
 def test_o_que_a_pagina_le_do_registro_e_o_que_o_produtor_manda(sys_usb: SysDeMentira) -> None:
     dado = _arranjo(sys_usb)
     for chave in ("sumiram", "registro"):
-        assert f"fonte.{chave}" in pagina_do_mapa.JS_DA_CADEIA_E_DO_REGISTRO
+        assert f"fonte.{chave}" in _a_cadeia_e_o_registro()
         assert chave in dado
     for campo in ("hubFisico", "parteDe", "dentroDe", "enlace"):
-        assert f"a.{campo}" in pagina_do_mapa.JS_DA_CADEIA_E_DO_REGISTRO, (
+        assert f"a.{campo}" in _a_cadeia_e_o_registro(), (
             f"o produtor manda `{campo}` e a página não o lê")

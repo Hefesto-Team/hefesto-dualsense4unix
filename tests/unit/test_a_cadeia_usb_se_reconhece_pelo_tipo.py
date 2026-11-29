@@ -34,7 +34,6 @@ from hefesto_dualsense4unix.integrations.censo_do_barramento import (
 from hefesto_dualsense4unix.interface.arranjo_desta_maquina import (
     SABE_SUPERSPEED,
     _a_cadeia_usb,
-    _etiquetas_do_aparelho,
 )
 from tests.fixtures.cadeia_usb.montar import SysDeMentira
 
@@ -118,9 +117,6 @@ def test_a_webcam_nao_recebe_o_aviso_de_superspeed_que_nao_usa(sys_usb: SysDeMen
         "Câmera", True, 480.0), "o caso mede o que a C920 faz: câmera que declara SuperSpeed a 480M"
     assert enlace_abaixo(censo, webcam) is None
     assert enlace_abaixo(censo, wifi) is not None, "o Wi-Fi no mesmo caso continua avisado"
-    chips = _etiquetas_do_aparelho(webcam, censo)
-    assert "USB 2.0" in chips and not any(SABE_SUPERSPEED in c for c in chips), chips
-    assert any(SABE_SUPERSPEED in c for c in _etiquetas_do_aparelho(wifi, censo))
     cadeia = _a_cadeia_usb(censo, {"3-1.5": "camera", "3-1.4": "wifi"})
     assert "enlace" not in cadeia["camera"], cadeia
     assert SABE_SUPERSPEED in cadeia["wifi"]["enlace"], cadeia

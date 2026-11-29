@@ -78,11 +78,15 @@ def test_a_leitura_que_falha_nao_vira_gabinete_vazio() -> None:
 
 def _a_porta() -> str:
     """O JavaScript da porta, conferido contra a página que foi gerada."""
-    porta = pagina_do_mapa.ABRE_A_PORTA
-    assert porta in pagina_do_mapa.pagina(), (
-        "o JavaScript da porta não está na página gerada — ou a edição que o "
-        "acrescenta caiu, ou ele passou a ser montado noutro lugar")
-    return porta
+    pagina = pagina_do_mapa.pagina()
+    inicio = pagina.index("  function controlesSobre(")
+    return pagina[inicio:pagina.index("  var FRASES_SEM_LEITURA", inicio)]
+
+
+def _a_cadeia() -> str:
+    pagina = pagina_do_mapa.pagina()
+    inicio = pagina.index("  var DICA_DO_ENLACE = ")
+    return pagina[inicio:pagina.index("  function pintar() {", inicio)]
 
 
 def test_o_arranjo_traz_tudo_o_que_a_pagina_le_e_nada_alem() -> None:
@@ -92,9 +96,7 @@ def test_o_arranjo_traz_tudo_o_que_a_pagina_le_e_nada_alem() -> None:
         carregar=lambda: documento, ler_o_barramento=lambda: censo)
     assert veio is not None
 
-    assert pagina_do_mapa.JS_DA_CADEIA_E_DO_REGISTRO in pagina_do_mapa.pagina(), (
-        "o JavaScript da cadeia e do registro não está na página gerada")
-    porta = _a_porta() + pagina_do_mapa.JS_DA_CADEIA_E_DO_REGISTRO
+    porta = _a_porta() + _a_cadeia()
     lidos = set(re.findall(r"\b(?:f|fonte)\.(\w+)", porta))
     assert len(lidos) >= 5, (
         f"li {len(lidos)} campos na porta — o seletor ficou cego e a régua "
@@ -215,24 +217,12 @@ def test_o_piloto_entrega_o_arranjo_a_esta_pagina_e_so_ao_usuario() -> None:
         "sabendo que a leitura desta máquina não chegou")
 
 
-def test_o_gerador_recusa_a_edicao_que_erra_o_alvo() -> None:
-    """A MORDIDA do gerador: `str.replace` que não acha nada não levanta nada."""
-    inteiras = pagina_do_mapa.EDICOES
-    fantasma = pagina_do_mapa.Edicao(
-        antes="isto não está na origem congelada em lugar nenhum",
-        depois="tanto faz",
-        porque="11/09/2026 — dublê desta régua",
-    )
-    pagina_do_mapa.EDICOES = (*inteiras, fantasma)
-    try:
-        with pytest.raises(SystemExit) as caiu:
-            pagina_do_mapa.pagina()
-    finally:
-        pagina_do_mapa.EDICOES = inteiras
-    assert "0 vez(es)" in str(caiu.value)
-    assert "dublê desta régua" in str(caiu.value), (
-        "a recusa não diz QUAL edição errou o alvo — e sem isso quem lê tem de "
-        "procurar entre todas")
+def test_o_gerador_recusa_o_molde_com_marcador_sem_dado(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A MORDIDA do gerador: marcador que nenhum dado preencheu não vai para a página."""
+    monkeypatch.setattr(pagina_do_mapa, "_com_os_dados", lambda texto: texto)
+    with pytest.raises(SystemExit) as caiu:
+        pagina_do_mapa.pagina()
+    assert "marcador sem dado" in str(caiu.value) and "__EXEMPLO__" in str(caiu.value)
 
 
 def test_a_cor_de_cada_especie_e_lida_do_censo_e_nao_digitada() -> None:

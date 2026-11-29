@@ -15,7 +15,7 @@ from hefesto_dualsense4unix.integrations.censo_do_barramento import (
     Barramento,
     Censo,
 )
-from hefesto_dualsense4unix.interface import arranjo_desta_maquina, onde, pagina_do_mapa
+from hefesto_dualsense4unix.interface import arranjo_desta_maquina, onde
 from hefesto_dualsense4unix.utils.maquina import (
     FaceDeclarada,
     MaquinaConfig,
@@ -28,9 +28,8 @@ SPRINT_DOS_940 = "O-SUGESTOES-DO-MAPA-DAS-PORTAS-NAO-ROLAM-A-940-PX-01"
 SPRINT_DO_SEM_LUGAR = (
     "O-SUGESTOES-DO-MAPA-DAS-PORTAS-CABE-COM-A-FACE-SEM-LUGAR-E-COM-SEIS-TROCAS-01")
 
-NO_ENSAIO = any(SPRINT in e.porque or SPRINT_DOS_940 in e.porque
-                 for e in pagina_do_mapa.EDICOES_ESPERANDO_A_SESSAO_DO_USUARIO)
-QUAL = "ensaio" if NO_ENSAIO else "publicada"
+NO_ENSAIO = False
+QUAL = "publicada"
 
 VISTAS = {"foto-3": (1920, 887), "notebook": (1918, 840), "ladrilhada": (1212, 809),
           "estreita": (860, 809),
