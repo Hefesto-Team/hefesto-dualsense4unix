@@ -105,12 +105,6 @@ _OSK_ESPERA_DA_PARADA_S = 2 * fora_do_servico.ESPERA_DO_SYSTEMD_RUN_S + 1.0
 
 
 def _da_sessao(nome: str) -> str:
-    """A variável da sessão gráfica: a deste processo ou, na falta, a que a sessão exportou ao
-    gerente do usuário (`systemctl --user show-environment`, relido a cada `_OSK_RESOLVE_TTL_SEG`).
-
-    O serviço sobe em `default.target`, antes de a sessão exportar o ambiente, e o autoswitch só
-    traz o display; sem esta leitura o daemon do login nunca veria o GNOME nem o KDE.
-    """
     proprio = os.environ.get(nome, "")
     if proprio:
         return proprio
