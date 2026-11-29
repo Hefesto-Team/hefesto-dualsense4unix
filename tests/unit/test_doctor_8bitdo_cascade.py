@@ -7,19 +7,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DOCTOR = ROOT / "scripts" / "doctor.sh"
 
-_PREFIX = "jul 16 13:23:47 Estacao-Teste kernel: nintendo"
+_PREFIX = "jul 16 13:23:47 Estacao-T1 kernel: nintendo"
 
 _RUIDO = [
-    "jul 16 12:38:45 Estacao-Teste kernel: nintendo 0005:057E:2009.0008: "
+    "jul 16 12:38:45 Estacao-T1 kernel: nintendo 0005:057E:2009.0008: "
     "unknown main item tag 0x0",
-    "jul 16 12:38:45 Estacao-Teste kernel: nintendo 0005:057E:2009.0008: hidraw7: "
+    "jul 16 12:38:45 Estacao-T1 kernel: nintendo 0005:057E:2009.0008: hidraw7: "
     "BLUETOOTH HID v80.01 Gamepad [Pro Controller] on aa:bb:cc:00:00:c4",
-    "jul 16 12:38:47 Estacao-Teste kernel: nintendo 0005:057E:2009.0008: "
+    "jul 16 12:38:47 Estacao-T1 kernel: nintendo 0005:057E:2009.0008: "
     "compensating for 15 dropped IMU reports",
-    "jul 16 12:51:29 Estacao-Teste kernel: joycon_parse_imu_report: 1 callbacks suppressed",
-    "jul 16 12:41:10 Estacao-Teste kernel: Modules linked in: hid_nintendo "
+    "jul 16 12:51:29 Estacao-T1 kernel: joycon_parse_imu_report: 1 callbacks suppressed",
+    "jul 16 12:41:10 Estacao-T1 kernel: Modules linked in: hid_nintendo "
     "hid_playstation ff_memless led_class_multicolor hidp",
-    "jul 16 12:31:40 Estacao-Teste kernel: usb 3-2: new full-speed USB device number 4 "
+    "jul 16 12:31:40 Estacao-T1 kernel: usb 3-2: new full-speed USB device number 4 "
     "using xhci_hcd",
 ]
 
@@ -113,7 +113,7 @@ class TestZeroFalsoPositivo:
 
     def test_journal_limpo_fica_em_silencio(self) -> None:
         assert _scan(_RUIDO) == ""
-        assert _scan(["jul 17 00:00:01 Estacao-Teste kernel: wlan0: associated"]) == ""
+        assert _scan(["jul 17 00:00:01 Estacao-T1 kernel: wlan0: associated"]) == ""
 
 
 class TestFiacaoNoDoctor:
