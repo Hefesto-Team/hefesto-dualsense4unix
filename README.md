@@ -48,11 +48,11 @@ Você precisa de Linux com systemd (incluindo o `systemd-logind`), Python 3.10 o
 ```bash
 git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git
 cd hefesto-dualsense4unix
-git checkout -B dev "$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+git checkout -B dev "$(git for-each-ref --sort=-v:refname --format='%(if)%(contents:signature)%(then)%(refname:strip=2)%(end)' 'refs/tags/v[0-9]*' | grep -m 1 .)"
 ./install.sh
 ```
 
-O `git checkout` põe o clone na versão publicada mais nova; sem ele, o clone nasce na ponta do `dev`, com as novidades do dia ainda sem publicação. Quem quer receber as novidades antes da publicação pula essa linha e, depois do `./install.sh`, escolhe o canal do `dev`: `.venv/bin/python -m hefesto_dualsense4unix.app.actions.atualizador --canal dev` (com `--canal publicado` volta às versões publicadas).
+O `git checkout` põe o clone na versão publicada mais nova (a tag assinada de número maior); sem ele, o clone nasce na ponta do `dev`, com as novidades do dia ainda sem publicação. Quem quer receber as novidades antes da publicação pula essa linha e, depois do `./install.sh`, escolhe o canal do `dev`: `.venv/bin/python -m hefesto_dualsense4unix.app.actions.atualizador --canal dev` (com `--canal publicado` volta às versões publicadas).
 
 Não rode com `sudo` na frente: o instalador pede a senha uma vez e pergunta antes dos passos opcionais (sem terminal interativo, `./install.sh --yes`). Ele instala regras udev, serviços do systemd, quatro módulos de kernel via DKMS, parâmetros de boot e ajustes no Bluetooth e na Steam. Também grava três regras de administrador sem senha em `/etc/sudoers.d`, cria o grupo `hefesto` e, no Pop!_OS 24.04, troca o PipeWire e o WirePlumber por pacotes próprios (o som da sessão reinicia). Cada item tem opção para pular, e `./install.sh --dry-run` mostra o plano sem mudar nada. Com o Secure Boot ligado, registre a chave do DKMS que o instalador indicar e reinicie. Detalhes, os pacotes `.deb`, Flatpak, AppImage, Arch, Fedora e Nix (o caminho testado é o `./install.sh`) e o `./uninstall.sh` estão em [instalacao.md](docs/usage/instalacao.md).
 
