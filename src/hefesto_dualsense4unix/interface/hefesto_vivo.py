@@ -591,6 +591,7 @@ BOOTSTRAP = r"""
         '[data-player],[data-sensor],[data-rota],[data-mudo],[data-mic-modo],[data-v],' +
         '.r-aplicar,.r-salvar,.r-importar,.r-exportar');
       if(!alvo) return;
+      if(alvo.getAttribute('aria-haspopup') === 'menu') return;
       if(ev.type === 'click'){
         const barra = function(e){ return !!e && e.tagName === 'INPUT' && e.type === 'range'; };
         const lista = function(e){ return !!e && e.tagName === 'SELECT'; };
