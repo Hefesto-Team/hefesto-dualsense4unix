@@ -368,6 +368,10 @@ _PARES: list[tuple[str, str]] = [
     _par("gr" + "afico", "gr" + "á" + "fico"),
     _par("gr" + "aficos", "gr" + "á" + "ficos"),
     _par("est" + "rategia", "est" + "rat" + E + "gia"),
+    _par("acess" + "ivel", "acess" + I_ + "vel"),
+    _par("acess" + "iveis", "acess" + I_ + "veis"),
+    _par("conclu" + "ido", "conclu" + I_ + "do"),
+    _par("conclu" + "ida", "conclu" + I_ + "da"),
 ]
 
 _vistos: set[str] = set()
