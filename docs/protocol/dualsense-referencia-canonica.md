@@ -1785,8 +1785,8 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 >
 > **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de
 > `dualsense_parse_report` está em
-> `assets/dkms/hid-playstation/hid-playstation.c:1727-1753`, com o
-> `min(battery_data * 10 + 5, 100)` em `:1733` e `:1737`, e o código do Hefesto
+> `assets/dkms/hid-playstation/hid-playstation.c:1786-1812`, com o
+> `min(battery_data * 10 + 5, 100)` em `:1792` e `:1796`, e o código do Hefesto
 > aplica a mesma conta nos dois sentidos. **O grau não é mais herdado de "o
 > kernel 6.18 faz assim":** é o fonte que compilou o módulo carregado agora, com
 > a linha na mão. **Não medido:** o que o **jogo** faz com o número — nenhum
