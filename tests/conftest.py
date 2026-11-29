@@ -3113,6 +3113,8 @@ def _recuo_do_pactl_zerado() -> Iterator[None]:
 
 _MARCA_DO_INSUMO = "insumo_fora_do_git"
 
+_FORA_DO_REPOSITORIO = "fora do repositório"
+
 _GITIGNORE_POR_RAIZ: dict[str, list[tuple[int, str, bool, bool]]] = {}
 
 
@@ -3131,6 +3133,8 @@ class InsumoDeclarado:
 
     @property
     def razao(self) -> str:
+        if self.regra == _FORA_DO_REPOSITORIO:
+            return f"`{self.relativo}` (vive fora do repositório)"
         return f"`{self.relativo}` (excluído por `{self.regra}`)"
 
 
@@ -3187,11 +3191,13 @@ def olhar_insumo(relativo: str, raiz: Path | None = None) -> InsumoDeclarado:
     raiz_real = _RAIZ_DESTA_ARVORE if raiz is None else Path(raiz)
     caminho = raiz_real / relativo
     existe = caminho.exists()
-    return InsumoDeclarado(
-        relativo=relativo,
-        existe=existe,
-        regra=None if existe else _regra_que_exclui(raiz_real, relativo),
-    )
+    if existe:
+        regra = None
+    elif Path(relativo).is_absolute() and not caminho.is_relative_to(raiz_real):
+        regra = _FORA_DO_REPOSITORIO
+    else:
+        regra = _regra_que_exclui(raiz_real, relativo)
+    return InsumoDeclarado(relativo=relativo, existe=existe, regra=regra)
 
 
 def motivo_do_pulo(*relativos: str, raiz: Path | None = None) -> str | None:
@@ -4318,3 +4324,33 @@ def _a_varredura_de_orfaos_da_suite_nao_toca_a_maquina(
     finally:
         laco_de_audio._PROC = raiz_antes
         laco_de_audio._MATAR = matar_antes
+
+
+MOTIVO_SEM_SERVIDOR_GRAFICO = "sem servidor gráfico: rode sob `xvfb-run -a` (pulo não é verde)"
+MOTIVO_SEM_XVFB = "sem `Xvfb` não há tela de mentira para a sonda do WebKit"
+
+
+def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
+    """Julga o filho que roda a `PonteDaTela`: volta no rc 0 e só pula quando falta tela.
+
+    Pula, com a razão do censo, quando falta o GTK real, o servidor gráfico (nem `DISPLAY` nem
+    `WAYLAND_DISPLAY`) ou o `Xvfb` que a `tela_de_mentira` sobe. Qualquer outro rc diferente de 0
+    (ImportError, erro de JS, queda do WebKit) reprova com o fim do stderr, e sob
+    `HEFESTO_EXIGE_GTK_REAL=1` reprova até a falta de tela.
+    """
+    if filho.returncode == 0:
+        return
+    motivo = ""
+    if not GI_REAL_DISPONIVEL:
+        motivo = _MOTIVO_SEM_GI
+    elif not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+        motivo = MOTIVO_SEM_SERVIDOR_GRAFICO
+    elif shutil.which("Xvfb") is None:
+        motivo = MOTIVO_SEM_XVFB
+    detalhe = filho.stderr.strip()[-300:]
+    if motivo and not EXIGE_GTK_REAL:
+        pytest.skip(motivo)
+    quando = f"HEFESTO_EXIGE_GTK_REAL=1 e {motivo}" if motivo else "a máquina tem tela e GTK"
+    pytest.fail(
+        f"a sonda do WebKit saiu com rc={filho.returncode} ({quando}): {detalhe}", pytrace=False
+    )

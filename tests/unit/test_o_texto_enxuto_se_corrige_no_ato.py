@@ -533,9 +533,7 @@ PASTA_DOS_GANCHOS = Path(
 )
 GANCHO_DA_ESCRITA = PASTA_DOS_GANCHOS / "texto-enxuto.py"
 FRAGMENTO = PASTA_DOS_GANCHOS / "travas/manifesto.d/o-texto-enxuto.json"
-sem_o_gancho = pytest.mark.skipif(
-    not GANCHO_DA_ESCRITA.is_file(), reason="o gancho vive fora do git"
-)
+sem_o_gancho = pytest.mark.insumo_fora_do_git(str(GANCHO_DA_ESCRITA))
 
 
 def _gesto(repo: Path, arquivo: str, ferramenta: str = "Write") -> str:
@@ -657,7 +655,7 @@ class TestOGanchoDaEscrita:
         )[0]
         assert fora.stdout == "", "outro projeto: a régua é do Hefesto"
 
-    @pytest.mark.skipif(not FRAGMENTO.is_file(), reason="o fragmento vive fora do git")
+    @pytest.mark.insumo_fora_do_git(str(FRAGMENTO))
     def test_o_fragmento_do_manifesto_e_valido_e_registra_o_post_tool_use(self) -> None:
         fragmento = json.loads(FRAGMENTO.read_text(encoding="utf-8"))
         assert fragmento["sprint"] == "O-TEXTO-ENXUTO-SE-CORRIGE-NO-ATO-01"
