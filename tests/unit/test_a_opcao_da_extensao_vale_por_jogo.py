@@ -26,6 +26,7 @@ import inspect
 import json
 import pathlib
 import re
+import types
 from typing import Any
 
 import pytest
@@ -147,11 +148,11 @@ def test_a_copia_da_extensao_segue_o_jogo_em_cena(lugares: Lugares) -> None:
     m = _manifesto()
     opcoes.guardar(m, "forca", 50, lugares)
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM)
-    opcoes.deixar_o_em_cena("forca-mod", lugares, UM)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, UM, m)
     assert _copia(lugares)["forca"] == 80
-    opcoes.deixar_o_em_cena("forca-mod", lugares, DOIS)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, DOIS, m)
     assert _copia(lugares)["forca"] == 50
-    opcoes.deixar_o_em_cena("forca-mod", lugares, None)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, None, m)
     assert _copia(lugares)["forca"] == 50
     assert opcoes.em_cena("forca-mod", lugares) == ""
 
@@ -159,7 +160,7 @@ def test_a_copia_da_extensao_segue_o_jogo_em_cena(lugares: Lugares) -> None:
 def test_gravar_o_padrao_com_o_jogo_em_cena_nao_desfaz_o_valor_do_jogo(lugares: Lugares) -> None:
     m = _manifesto()
     opcoes.guardar(m, "forca", 80, lugares, jogo=UM)
-    opcoes.deixar_o_em_cena("forca-mod", lugares, UM)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, UM, m)
     opcoes.guardar(m, "avisar", True, lugares)
     copia = _copia(lugares)
     assert (copia["forca"], copia["avisar"]) == (80, True)
@@ -168,11 +169,26 @@ def test_gravar_o_padrao_com_o_jogo_em_cena_nao_desfaz_o_valor_do_jogo(lugares: 
 def test_o_valor_novo_do_jogo_em_cena_chega_a_copia_na_hora(lugares: Lugares) -> None:
     m = _manifesto()
     opcoes.guardar(m, "avisar", False, lugares)
-    opcoes.deixar_o_em_cena("forca-mod", lugares, UM)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, UM, m)
     opcoes.guardar(m, "forca", 70, lugares, jogo=UM)
     assert _copia(lugares)["forca"] == 70
     opcoes.ao_padrao(m, "forca", UM, lugares)
     assert _copia(lugares)["forca"] == 33
+
+
+def test_a_copia_da_extensao_leva_so_o_valor_do_jogo_que_o_manifesto_aceita(
+        lugares: Lugares) -> None:
+    m = _manifesto()
+    opcoes.guardar(m, "forca", 50, lugares)
+    alvo = opcoes.caminho_por_jogo("forca-mod", lugares)
+    alvo.write_text(json.dumps({UM: {"forca": 999, "ligada": False, "avisar": True}}))
+    opcoes.deixar_o_em_cena("forca-mod", lugares, UM, m)
+    copia = _copia(lugares)
+    assert (copia["forca"], copia.get("ligada", True), copia.get("avisar")) == (50, True, True)
+    opcoes.deixar_o_em_cena("forca-mod", lugares, UM)
+    copia = _copia(lugares)
+    assert (copia["forca"], copia.get("ligada", True), copia.get("avisar", False)) == (
+        50, True, False)
 
 
 def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares) -> None:
@@ -183,7 +199,7 @@ def test_o_supervisor_refaz_a_copia_a_cada_jogo_que_entra_e_sai(lugares: Lugares
     supervisor = object.__new__(Supervisor)
     supervisor.bus = barramento
     supervisor.lugares = lugares
-    supervisor._vigiadas = {"forca-mod": object()}  # type: ignore[dict-item]
+    supervisor._vigiadas = {"forca-mod": types.SimpleNamespace(manifesto=m)}  # type: ignore[dict-item]
 
     async def corre() -> list[int]:
         fila = barramento.subscribe(EventTopic.JOGO_IDENTIDADE)

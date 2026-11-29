@@ -17,6 +17,7 @@ from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
     gravar_na_caixa,
+    manifesto_instalado,
     pasta_da_pessoa,
 )
 from hefesto_dualsense4unix.mods.leitura_da_caixa import dizer_a_recusa, ler_da_caixa, ler_ou_vazio
@@ -68,13 +69,15 @@ def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
     return lugares.dados / mod_id / NOME_DO_ARQUIVO
 
 
-def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None) -> None:
+def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
+                   manifesto: Manifesto | None = None) -> None:
     """Copia o ``opcoes.json`` da pessoa para a pasta de dados da extensão (nada, sem ele e sem
-    cópia de antes), com o valor próprio do ``jogo`` em cena por cima; sem ``jogo``, o que o
-    serviço deixou em ``em-cena``. O que não grava é a recusa do instalador."""
+    cópia de antes), com o valor próprio do ``jogo`` em cena por cima, só o que o ``manifesto``
+    (sem ele, o instalado) aceita; sem ``jogo``, o que o serviço deixou em ``em-cena``. O que não
+    grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
     jogo = em_cena(mod_id, lugares) if jogo is None else jogo
-    proprios = _proprios_de(mod_id, jogo, lugares)
+    proprios = _proprios_aceitos(mod_id, jogo, lugares, manifesto)
     if proprios:
         atuais = _objeto_de(caminho(mod_id, lugares))
         dados = (json.dumps({**atuais, **proprios}, ensure_ascii=False, indent=2)
@@ -93,7 +96,8 @@ def em_cena(mod_id: str, lugares: Lugares) -> str:
     return texto if CHAVE_DE_JOGO.match(texto) else ""
 
 
-def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None) -> None:
+def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None,
+                     manifesto: Manifesto | None = None) -> None:
     """Grava o jogo em cena de ``mod_id`` (``None`` o tira) e refaz a cópia que a extensão lê."""
     alvo = caminho_do_em_cena(mod_id, lugares)
     if jogo:
@@ -101,7 +105,19 @@ def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None) -> None:
     else:
         with contextlib.suppress(OSError):
             alvo.unlink()
-    deixar_a_copia(mod_id, lugares, jogo or "")
+    deixar_a_copia(mod_id, lugares, jogo or "", manifesto)
+
+
+def _proprios_aceitos(mod_id: str, jogo: str, lugares: Lugares,
+                      manifesto: Manifesto | None) -> dict[str, Valor]:
+    if not _proprios_de(mod_id, jogo, lugares):
+        return {}
+    if manifesto is None:
+        try:
+            manifesto = manifesto_instalado(mod_id, lugares=lugares)
+        except (InstalacaoRecusadaError, OSError):
+            return {}
+    return do_jogo(manifesto, jogo, lugares)
 
 
 def _proprios_de(mod_id: str, jogo: str, lugares: Lugares) -> dict[str, Any]:
@@ -471,7 +487,7 @@ def _gravar_por_jogo(manifesto: Manifesto, todos: dict[str, Any], lugares: Lugar
 def _refazer_a_copia(manifesto: Manifesto, lugares: Lugares) -> None:
     if manifesto.processo is not None:
         try:
-            deixar_a_copia(manifesto.id, lugares)
+            deixar_a_copia(manifesto.id, lugares, manifesto=manifesto)
         except InstalacaoRecusadaError as exc:
             logger.warning("mods_opcoes_sem_copia", mod=manifesto.id, err=str(exc))
 
