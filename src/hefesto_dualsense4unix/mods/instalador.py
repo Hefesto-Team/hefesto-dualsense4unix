@@ -198,13 +198,14 @@ def tirar_da_caixa(alvo: Path) -> None:
 
 
 def gravar_na_caixa(destino: Path, dados: bytes, frase: str) -> None:
-    """Grava em ``destino``, na pasta que a caixa escreve: arquivo novo e ``rename``, em ``0600``.
+    """Grava em ``destino``, na pasta que a caixa escreve: arquivo novo e ``rename``, em ``0600``;
+    a pasta que ainda não existe nasce em ``0700``.
 
     Quem lê nunca vê a metade. O ``rename`` troca o link e o FIFO sem abri-los, e a pasta plantada
     sai antes dele. O que não grava é a recusa ``frase``, com a causa do sistema.
     """
     try:
-        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd, nome = tempfile.mkstemp(prefix=".gravando-", dir=destino.parent)
         try:
             with os.fdopen(fd, "wb") as arquivo:
