@@ -51,7 +51,7 @@
       "data": "2026-11-29",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 943,
+      "piso": 941,
       "por_item": {
         "__init__.py": 1,
         "app/actions/config/secao_orcamento.py": 1,
@@ -156,7 +156,7 @@
         "integrations/sinal_da_barra.py": 5,
         "integrations/steam_input_ponte.py": 3,
         "integrations/steam_launch_options.py": 6,
-        "integrations/storm_doctor.py": 6,
+        "integrations/storm_doctor.py": 4,
         "integrations/tela_do_jogo.py": 1,
         "integrations/teste_do_microfone.py": 2,
         "integrations/transiente_do_jogo.py": 5,
