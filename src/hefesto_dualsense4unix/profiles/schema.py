@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Annotated, Any, Final, Literal, NamedTuple
 
@@ -1574,6 +1574,73 @@ def _a_mascara_que_fica(mascaras: list[str], caminho: object) -> str:
 
 
 CHAVE_DO_COMANDO_NO_ARQUIVO: Final = "evento_comando"
+
+PREFIXO_DO_JOGADOR_NO_ARQUIVO: Final = "02fe0000000"
+CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO: Final = (
+    CHAVE_DO_COMANDO_NO_ARQUIVO, "ponte", "criado_em", "modificado_em")
+
+
+def chave_do_jogador(numero: int) -> str:
+    """A chave de `controllers` que o arquivo de compartilhar usa no lugar do endereço."""
+    return f"{PREFIXO_DO_JOGADOR_NO_ARQUIVO}{numero}"
+
+
+def jogador_da_chave(chave: str) -> int | None:
+    """O jogador (1 a 4) de uma chave de :func:`chave_do_jogador`; `None` para qualquer outra."""
+    if len(chave) == 12 and chave.startswith(PREFIXO_DO_JOGADOR_NO_ARQUIVO) and chave[-1] in "1234":
+        return int(chave[-1])
+    return None
+
+
+def perfil_para_compartilhar(dados: Mapping[str, Any]) -> dict[str, Any]:
+    """Os dados de um perfil como vão a outra pessoa: sem o endereço dos controles.
+
+    O dono único da limpeza (o Exportar «para compartilhar» do rodapé). Saem o «Meu comando», a
+    `ponte` e os carimbos de data, que são desta máquina. A seção `controllers`, chaveada pelo
+    endereço de cada controle, perde o endereço: a i-ésima seção do arquivo (até a quarta) passa à
+    chave do jogador i (:func:`chave_do_jogador`), e o resto sai. Não toca em `dados`.
+    """
+    import copy
+
+    saida = {k: copy.deepcopy(v) for k, v in dados.items()
+             if k not in CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO and k != "controllers"}
+    controles = dados.get("controllers")
+    if isinstance(controles, Mapping) and controles:
+        saida["controllers"] = {
+            chave_do_jogador(n): copy.deepcopy(secao)
+            for n, secao in enumerate(list(controles.values())[:4], start=1)}
+    return saida
+
+
+def controles_de_fora_nos_daqui(
+    controles: Mapping[str, Any], daqui: Sequence[str]
+) -> tuple[dict[str, Any], int, int]:
+    """As seções por controle de um arquivo de fora, levadas aos controles desta máquina.
+
+    `daqui` são os endereços (12 hex, minúsculos) dos controles ligados, na ordem do jogador. A
+    seção de um controle que esta máquina conhece fica; a da chave do jogador N vai ao controle do
+    jogador N; a de endereço que não conhecemos vai ao primeiro controle daqui ainda sem seção. O
+    que não achou controle sai. Devolve `(seções, quantas foram, quantas saíram)`.
+    """
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    conhecidos = set(daqui)
+    levadas: dict[str, Any] = {}
+    sobra: list[Any] = []
+    for chave, secao in controles.items():
+        mac = norm_mac(str(chave)) or ""
+        jogador = jogador_da_chave(mac)
+        if mac in conhecidos and mac not in levadas:
+            levadas[mac] = secao
+        elif jogador is not None and jogador <= len(daqui) and daqui[jogador - 1] not in levadas:
+            levadas[daqui[jogador - 1]] = secao
+        else:
+            sobra.append(secao)
+    livres = [mac for mac in daqui if mac not in levadas]
+    for secao, mac in zip(sobra, livres, strict=False):
+        levadas[mac] = secao
+    saiu = max(0, len(sobra) - len(livres))
+    return levadas, len(controles) - saiu, saiu
 
 
 FRASE_DO_NOME_VAZIO: Final = "O nome não pode ficar vazio"
