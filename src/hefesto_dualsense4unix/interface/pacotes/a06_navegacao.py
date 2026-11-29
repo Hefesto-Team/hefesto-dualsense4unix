@@ -696,7 +696,7 @@ def _o_que_nao_guardou(nome: str) -> str:
             f"perfil “{nome}” para gravar.")
 
 
-def _guardar_no_perfil(ctx: Contexto, **campos: Any) -> str:
+def _guardar_no_perfil(ctx: Contexto, *, no_computador: bool = False, **campos: Any) -> str:
     """Grava o que ESTE clique mudou onde a marca do cartão diz. Disco, e nada mais.
 
     Aceita `teclado_emulado=`, `teclado_so_no_jogo=` e `teclado_sempre=` (lista «Função do
@@ -716,7 +716,7 @@ def _guardar_no_perfil(ctx: Contexto, **campos: Any) -> str:
     IGUALDADE, não um relógio (mais forte que o `_so_abriu_o_seletor` da aba 04: cobre também
     arrastar e voltar ao valor de origem).
     """
-    nome = perfil.nome_do_ativo(ctx.state).strip()
+    nome = "" if no_computador else perfil.nome_do_ativo(ctx.state).strip()
     loader = perfil._com_o_src()
     if nome:
         try:
@@ -945,14 +945,40 @@ def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
         raise ValueError(
             f"point-and-click-perfil: {valor!r} não é um molde nem um perfil "
             f"(`{PREFIXO_DO_MOLDE}<chave>` ou `{PREFIXO_DO_PERFIL}<nome>`).")
-    recado = _guardar_no_perfil(ctx, point_and_click=valor)
+    recado = guardar_a_escolha_do_point_and_click(ctx, valor, p)
+    return {"recado": recado} if recado else None
+
+
+def escolha_do_point_and_click_mora_no_perfil(ctx: Contexto) -> bool:
+    """O perfil ativo (que não é o Freestyle) tem a escolha do Point and click escrita nele.
+
+    Falso: a escolha que vale vem do computador (ou do padrão), e é lá que se grava de volta.
+    """
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
+
+    nome = perfil.nome_do_ativo(ctx.state).strip()
+    if not nome or e_o_freestyle(nome):
+        return False
+    return bool((perfil.ativo(nome).get("mouse") or {}).get("point_and_click"))
+
+
+def guardar_a_escolha_do_point_and_click(
+        ctx: Contexto, valor: str, p: Any, *, de_onde_veio: bool = False) -> str:
+    """Grava `valor` em `mouse.point_and_click` e pede ao serviço que reponha a tabela.
+
+    Sem `de_onde_veio`, grava onde o cartão manda (o perfil ativo, ou o computador sem perfil).
+    Com ele, no lugar de onde a escolha de agora veio: o perfil ativo, se a escolha mora nele;
+    senão o computador. Devolve a frase do que não deu, ou `""`.
+    """
+    no_computador = de_onde_veio and not escolha_do_point_and_click_mora_no_perfil(ctx)
+    recado = _guardar_no_perfil(ctx, no_computador=no_computador, point_and_click=valor)
     if not recado:
         try:
             p.resultado(REPOR_O_POINT_AND_CLICK)
         except RuntimeError:
             recado = ("guardei a escolha, mas o Hefesto não respondeu: a escolha vale na próxima "
                       "entrada no Point and click.")
-    return {"recado": recado} if recado else None
+    return recado
 
 
 _ESCOLHA: dict[str, tuple[bool, bool, bool]] = {

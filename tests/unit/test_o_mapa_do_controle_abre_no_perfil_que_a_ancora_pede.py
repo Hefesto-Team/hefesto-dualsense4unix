@@ -119,7 +119,7 @@ def test_o_mapa_le_a_escolha_pela_funcao_da_06_e_nao_pelo_campo(
     _a_escolha_da_06(monkeypatch, "molde:mouse")
     visto: list[int] = []
 
-    def so_o_usuario() -> str:
+    def so_o_usuario(ativo: str | None = None) -> str:
         visto.append(1)
         return "molde:visual_novel"
 

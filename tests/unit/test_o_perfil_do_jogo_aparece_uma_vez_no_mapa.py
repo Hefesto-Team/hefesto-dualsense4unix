@@ -48,7 +48,7 @@ def _disco(monkeypatch: pytest.MonkeyPatch) -> None:
         for nome in (JOGO, OUTRO, FREESTYLE)}
     monkeypatch.setattr(a13.perfil, "lista", lambda: [{"nome": n} for n in perfis])
     monkeypatch.setattr(a13.perfil, "ativo", lambda nome=None: dict(perfis.get(str(nome), {})))
-    monkeypatch.setattr(a06, "_o_point_and_click_de_hoje", lambda: f"perfil:{JOGO}")
+    monkeypatch.setattr(a06, "_o_point_and_click_de_hoje", lambda ativo=None: f"perfil:{JOGO}")
     a13._largar()
 
 
