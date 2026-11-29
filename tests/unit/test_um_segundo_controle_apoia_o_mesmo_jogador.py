@@ -223,6 +223,43 @@ def test_o_gesto_do_ps_que_o_apoio_segura_nao_vaza_ao_principal() -> None:
     assert soma.buttons_pressed == frozenset({"ps", "cross"})
 
 
+class _PadDoP1:
+    """O pad do P1 de mentira: guarda o que o `dispatch_gamepad` lhe entrega."""
+
+    def __init__(self) -> None:
+        self.analog: list[dict[str, int]] = []
+        self.buttons: list[frozenset[str]] = []
+
+    def forward_analog(self, **eixos: int) -> None:
+        self.analog.append(dict(eixos))
+
+    def forward_buttons(self, botoes: Any) -> None:
+        self.buttons.append(frozenset(botoes))
+
+
+def test_o_pad_do_p1_recebe_a_soma_pelo_caminho_da_entrada() -> None:
+    """O `dispatch_gamepad` (o fio da entrada do P1) entrega ao pad a soma do apoio."""
+    mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
+    leitor = _FakeReader()
+    leitor.snap = _leitura({"triangle"}, rx=10, r2=90)
+    mgr._apoios[MAC_P2] = SimpleNamespace(
+        identity=MAC_P2, principal=MAC_P1, reader=leitor, evdev_path="x"
+    )
+    pad = _PadDoP1()
+    daemon = SimpleNamespace(
+        controller=SimpleNamespace(primary_uniq=MAC_P1),
+        store=SimpleNamespace(udp_trigger_thresholds=(0, 0)),
+        _gamepad_device=pad, _mouse_device=None, _input_ready_at=0.0, _coop_manager=mgr,
+    )
+    estado = ControllerState(
+        battery_pct=50, l2_raw=40, r2_raw=10, connected=True, transport="bt",
+        raw_lx=100, raw_rx=120,
+    )
+    gp.dispatch_gamepad(daemon, estado, frozenset({"cross"}), manter=False)
+    assert pad.analog[-1] == {"lx": 100, "ly": 128, "rx": 10, "ry": 128, "l2": 40, "r2": 90}
+    assert pad.buttons[-1] == frozenset({"cross", "triangle"})
+
+
 def test_o_apoio_so_soma_no_principal_dele() -> None:
     mgr = _manager(_maquina(**{MAC_P2: MAC_P1}))
     leitor = _FakeReader()
