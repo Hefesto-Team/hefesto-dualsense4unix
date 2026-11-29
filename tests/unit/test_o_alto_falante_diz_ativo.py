@@ -137,7 +137,7 @@ def test_o_dono_do_selo_nao_pergunta_pelo_sono() -> None:
     import inspect
 
     assert list(inspect.signature(mesa_viva.selo_do_alto_falante).parameters) == [
-        "mudo", "sabemos"]
+        "mudo", "sabemos", "sem_volume"]
 
 
 @skip_sem_gi_real
