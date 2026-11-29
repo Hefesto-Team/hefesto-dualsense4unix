@@ -2,18 +2,19 @@
 
 ``quem_o_jogo_le.ha_jogo_aberto`` lê o ``/proc``, o ``/sys`` e o ``/dev`` da máquina, e a guarda do
 ``steam_game_running`` não a cobre. A cura é um fixture de sessão em ``tests/conftest.py`` que
-aponta as raízes para pastas vazias; quem quer um jogo monta o seu de mentira. A régua põe um
-processo com a assinatura de jogo VIVO na máquina e confere que a pergunta do produto, sem dublê,
-segue dizendo que não há jogo.
+aponta as raízes para pastas vazias; quem quer um jogo monta o seu de mentira. A régua espia o
+``os`` e o ``open`` do leitor e confere que a pergunta do produto, sem dublê, não toca nenhum
+caminho da máquina: vale para qualquer coisa aberta, e nenhum processo com a assinatura de jogo
+nasce na sessão, onde o serviço de quem usa o veria como jogo de verdade.
 """
 
 from __future__ import annotations
 
 import os
-import subprocess
-import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -23,20 +24,53 @@ from hefesto_dualsense4unix.integrations import (
     uhid_gamepad,
 )
 
+DA_MAQUINA = ("/proc", "/sys", "/dev")
+
+ESPIADOS = ("listdir", "scandir", "readlink", "stat", "lstat")
+
+
+def _da_maquina(caminho: object) -> str | None:
+    if isinstance(caminho, bytes):
+        caminho = caminho.decode("utf-8", "replace")
+    if not isinstance(caminho, (str, os.PathLike)):
+        return None
+    texto = os.fspath(caminho)
+    if not isinstance(texto, str):
+        return None
+    return texto if any(texto == r or texto.startswith(r + "/") for r in DA_MAQUINA) else None
+
+
+class _OsEspiado:
+    """O ``os`` de verdade, com o caminho de cada leitura anotado quando é da máquina."""
+
+    def __init__(self, lidos: list[str]) -> None:
+        self._lidos = lidos
+
+    def __getattr__(self, nome: str) -> Any:
+        original = getattr(os, nome)
+        if nome not in ESPIADOS:
+            return original
+        return _anotando(original, self._lidos)
+
+
+def _anotando(original: Callable[..., Any], lidos: list[str]) -> Callable[..., Any]:
+    def espiado(caminho: Any = ".", *args: Any, **kwargs: Any) -> Any:
+        achado = _da_maquina(caminho)
+        if achado is not None:
+            lidos.append(achado)
+        return original(caminho, *args, **kwargs)
+
+    return espiado
+
 
 @pytest.fixture()
-def jogo_vivo_na_maquina() -> Iterator[int]:
-    """Um ``sleep`` com a assinatura ``SteamGameId`` no ambiente: o que o leitor chama de jogo."""
-    ambiente = {**os.environ, "SteamGameId": "480"}
-    processo = subprocess.Popen(["sleep", "60"], env=ambiente)
-    try:
-        fim = time.monotonic() + 5
-        while time.monotonic() < fim and not Path(f"/proc/{processo.pid}/environ").exists():
-            time.sleep(0.01)
-        yield processo.pid
-    finally:
-        processo.kill()
-        processo.wait()
+def lidos_da_maquina(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
+    lidos: list[str] = []
+    modulos: tuple[ModuleType, ...] = (quem_o_jogo_le, reposicao_dos_lancadores)
+    for modulo in modulos:
+        monkeypatch.setattr(modulo, "os", _OsEspiado(lidos))
+        monkeypatch.setattr(modulo, "open", _anotando(open, lidos), raising=False)
+    yield lidos
 
 
 @pytest.mark.parametrize(
@@ -59,20 +93,22 @@ def test_as_raizes_do_leitor_do_jogo_sao_pastas_vazias_na_suite(
     assert Path(atual).is_dir() and os.listdir(atual) == [], f"{nome} não é uma pasta vazia"
 
 
-def test_o_jogo_vivo_na_maquina_existe_para_quem_le_o_proc_real(jogo_vivo_na_maquina: int) -> None:
-    """O instrumento vale: lido no ``/proc`` real, o ``sleep`` com a assinatura conta como jogo."""
-    assert Path(f"/proc/{jogo_vivo_na_maquina}/environ").read_bytes().count(b"SteamGameId=") == 1
-    assert quem_o_jogo_le.ha_jogo_aberto("/proc") is True
-    assert quem_o_jogo_le.conta_como_jogo(
-        "sleep", "sleep\x0060", pid=jogo_vivo_na_maquina, meu_pid=os.getpid(), raiz_proc="/proc"
-    )
+def test_o_espiao_ve_a_leitura_do_proc_da_maquina(
+    lidos_da_maquina: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O instrumento vale: com a raiz na máquina, a pergunta lê o ``/proc`` e o espião vê."""
+    monkeypatch.setattr(quem_o_jogo_le, "RAIZ_PROC", "/proc")
+    monkeypatch.setattr(quem_o_jogo_le, "RAIZ_SYS", "/sys")
+    quem_o_jogo_le.ha_jogo_aberto()
+    assert "/proc" in lidos_da_maquina, lidos_da_maquina
+    assert any(c.startswith("/sys") for c in lidos_da_maquina), lidos_da_maquina
 
 
-def test_a_pergunta_do_produto_nao_ve_o_jogo_da_maquina(jogo_vivo_na_maquina: int) -> None:
-    """MORDIDA: sem o fixture, a pergunta sem dublê enxerga o ``sleep`` e responde que há jogo."""
-    assert Path(f"/proc/{jogo_vivo_na_maquina}").is_dir()
+def test_a_pergunta_do_produto_nao_le_a_maquina(lidos_da_maquina: list[str]) -> None:
+    """MORDIDA: sem o fixture, a pergunta sem dublê lê o ``/proc`` e o ``/sys`` da máquina."""
     assert quem_o_jogo_le.ha_jogo_aberto() is False
     assert uhid_gamepad.JOGO_ABERTO() is False
+    assert lidos_da_maquina == [], f"a pergunta leu a máquina: {sorted(set(lidos_da_maquina))}"
 
 
 def test_o_teste_que_quer_um_jogo_monta_o_seu(
@@ -88,4 +124,3 @@ def test_o_teste_que_quer_um_jogo_monta_o_seu(
     assert quem_o_jogo_le.ha_jogo_aberto(str(proc), meu_pid=1) is True
     monkeypatch.setattr(quem_o_jogo_le, "RAIZ_PROC", str(proc))
     assert quem_o_jogo_le.ha_jogo_aberto(meu_pid=1) is True
-
