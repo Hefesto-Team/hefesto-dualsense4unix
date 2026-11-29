@@ -66,3 +66,39 @@ desenvolvimento: a árvore não toca o aparelho.
 
 Datas e condições de cada linha vão em nota abaixo da tabela quando for preenchida
 (8 de outubro de 2026: ainda sem linha).
+
+## A sincronia com a TV
+
+A tabela acima é da escrita ao motor. A tabela não diz se o controle chega antes ou depois do som da
+TV, e nenhuma tela diz «sincronizado» antes desta medida. No papel, sem filas nem firmware, são
+cerca de 127 ms nos dois transportes; o atraso da TV é desconhecido e não há compensação no
+código. Nenhum ajuste de atraso entra antes do número: se o controle chega depois da TV, atrasar
+não resolve e a cura é cortar a latência da cadeia; se chega antes, é outra conversa.
+
+`scripts/ensaios/a_sincronia_com_a_tv.py` junta as duas pontas do MESMO clique. Cada clique tem um
+carimbo (`time.time()`), tirado quando ele sai para o HDMI e para o controle pelo mesmo fluxo. O
+som da TV é gravado pelo microfone de OUTRO DualSense parado perto da TV; o instante em que o som
+sai do ruído, menos o carimbo e menos a latência declarada do gravador, é o atraso da TV. O tato
+vem do método do giroscópio acima. A diferença `tato - TV` positiva diz que o controle chega
+depois da TV.
+
+```
+.venv/bin/python scripts/ensaios/a_sincronia_com_a_tv.py --estado estado.json \
+    --carimbos carimbos.json --gravacao tv.wav --inicio-da-gravacao <time.time()> \
+    --latencia-do-gravador-ms <ms> --tato-ms tato.json --transporte cabo --controle P1
+```
+
+Recusas: sem a latência do gravador declarada (rc 2), com jogo aberto no estado do daemon, com
+menos de dois controles ligados e sem o estado. O instrumento só lê arquivos: nunca fala com o
+daemon nem escreve no aparelho. Medir a cadeia do gravador antes (um clique de latência
+conhecida pelo mesmo microfone) é o passo zero: o número declarado vem desse passo.
+
+Roteiro no aparelho, com a máquina livre de jogo: trinta cliques por linha da tabela, no cabo e no
+rádio, com e sem ponte em regime, mediana e p95; depois a medida de um controle com os outros três
+tocando, em dois e dois e em quatro rádios, com máscara DualSense e Xbox, porque a ponte cheia
+pode atrasar quem divide o adaptador. Quem mede cola a linha abaixo, com a data.
+
+| transporte | controle | condição | cliques lidos | TV (mediana / p95) | tato (mediana / p95) | tato - TV (mediana / p95) | leitura |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+Nenhuma linha foi medida na árvore de desenvolvimento (29 de novembro de 2026: sem linha).
