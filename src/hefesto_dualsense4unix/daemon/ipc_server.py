@@ -507,16 +507,17 @@ def _o_par_do_soquete(writer: asyncio.StreamWriter) -> int | None:
     return pid if pid > 0 else None
 
 
-async def _descartar_o_resto_da_linha(reader: asyncio.StreamReader) -> None:
+async def _descartar_o_resto_da_linha(reader: asyncio.StreamReader) -> bool:
     restante = TETO_DO_RESTO_DA_LINHA
     try:
         while restante > 0:
             pedaco = await asyncio.wait_for(reader.read(65_536), timeout=_ESPERA_DO_RESTO_S)
             if not pedaco or b"\n" in pedaco:
-                return
+                return True
             restante -= len(pedaco)
     except (TimeoutError, asyncio.TimeoutError, ConnectionError):
-        return
+        return False
+    return False
 
 
 def _json_rpc_result(req_id: Any, result: Any) -> bytes:
