@@ -1711,6 +1711,73 @@ def test_a_ideia_nao_precisa_do_doctor() -> None:
     assert d == {"adicionar": [], "remover": [], "comentar": False}
 
 
+def test_quem_mantem_o_repositorio_nao_e_relato_de_fora() -> None:
+    """A triagem só pede o doctor a quem relata de fora (`author_association` do evento)."""
+    t = _modulo("triagem")
+    nada = {"adicionar": [], "remover": [], "comentar": False}
+    pede = {"adicionar": [t.ROTULO], "remover": [], "comentar": True}
+    for casa in ("OWNER", "MEMBER", "COLLABORATOR"):
+        assert t.decidir(_corpo_de_issue(None), ["bug"], "opened", casa) == nada, casa
+    for fora in ("NONE", "CONTRIBUTOR", "FIRST_TIME_CONTRIBUTOR", ""):
+        assert t.decidir(_corpo_de_issue(None), ["bug"], "opened", fora) == pede, fora
+    assert t.decidir(_corpo_de_issue(""), ["bug"], "opened", "OWNER") == pede, (
+        "quem mantém e abriu pelo formulário, com o campo vazio, também recebe o pedido")
+    assert t.decidir(_corpo_de_issue("x"), ["bug"], "opened", "OWNER") == pede
+
+
+def test_o_evento_do_dono_sem_o_campo_sai_sem_rotulo_pelo_script(tmp_path: Path) -> None:
+    evento = tmp_path / "evento.json"
+    for associacao, esperado in (("OWNER", []), ("NONE", ["precisa do doctor"])):
+        evento.write_text(
+            json.dumps({
+                "action": "opened",
+                "issue": {"number": 9, "body": "um relato qualquer",
+                          "author_association": associacao, "labels": [{"name": "bug"}]},
+            }),
+            encoding="utf-8",
+        )
+        r = subprocess.run(
+            [sys.executable, str(RAIZ / "scripts/github/triagem.py"), "--evento", str(evento),
+             "--repo", REPO],
+            capture_output=True, text=True, check=False,
+        )
+        assert r.returncode == 0, r.stderr
+        assert json.loads(r.stdout)["adicionar"] == esperado, associacao
+
+
+@pytest.mark.parametrize(
+    "forma",
+    ["aa:bb:cc:dd:ee:ff", "aa-bb-cc-dd-ee-ff", "aa_bb_cc_dd_ee_ff", "aa.bb.cc.dd.ee.ff",
+     "aabbccddeeff", "AABBCCDDEEFF"],
+)
+def test_a_triagem_reconhece_toda_forma_de_endereco_da_mascara(forma: str) -> None:
+    """Um dono só: a triagem pergunta à máscara da casa, inclusive pela forma colada."""
+    t = _modulo("triagem")
+    saida = f"[WARN] o controle {forma} está pela metade e o resto da saida"
+    d = t.decidir(_corpo_de_issue(saida), ["bug"], "opened", "NONE")
+    assert d == {"adicionar": [t.ROTULO], "remover": [], "comentar": True, "endereco": True}, forma
+    mascarada = t._mascarador()(saida)
+    assert t.decidir(_corpo_de_issue(mascarada), ["bug"], "opened", "NONE") == {
+        "adicionar": [], "remover": [], "comentar": False}, "a saída do --para-colar passa"
+
+
+def test_a_triagem_roda_sem_as_dependencias_do_produto(tmp_path: Path) -> None:
+    """O fluxo roda `python3` puro: sem site-packages a máscara ainda carrega."""
+    evento = tmp_path / "evento.json"
+    corpo = _corpo_de_issue("[WARN] o controle aabbccddeeff está pela metade e o resto da saida")
+    evento.write_text(
+        json.dumps({"action": "opened", "issue": {"number": 3, "body": corpo, "labels": []}}),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        [sys.executable, "-I", "-S", str(RAIZ / "scripts/github/triagem.py"), "--evento",
+         str(evento), "--repo", REPO],
+        capture_output=True, text=True, check=False, cwd=tmp_path,
+    )
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout)["endereco"] is True
+
+
 def test_a_triagem_le_o_evento_do_github_e_nao_escreve_sem_o_aplicar(tmp_path: Path) -> None:
     evento = tmp_path / "evento.json"
     evento.write_text(
