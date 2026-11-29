@@ -109,7 +109,9 @@ def test_cada_fonte_tem_hash_inteiro_e_endereco_de_arquivo_fixo() -> None:
 
 def test_as_fontes_chegam_antes_do_build_e_o_hash_vale_antes_de_usar() -> None:
     texto = _texto()
-    assert texto.index("\nbuscar_as_fontes\n") < texto.index("python-appimage -a")
+    guarda = texto.index("\nconferir_que_o_python_appimage_le_a_casa\n")
+    assert texto.index("\nbuscar_as_fontes\n") < guarda
+    assert guarda < texto.index('"$APPIMAGETOOL_VERSAO" build app')
     assert "sha256sum" in texto and "exit 6" in texto
 
 
@@ -179,14 +181,35 @@ class Mundo:
         arq = self.servido / nome_do_servido
         arq.write_bytes(arq.read_bytes() + b"x")
 
-    def rodar(self) -> subprocess.CompletedProcess[str]:
+    def python_appimage(self, cache: str) -> None:
+        """Um `python-appimage` de mentira que responde ao `which` como o real: o caminho no
+        cache dele sob o `HOME`, e só quando o arquivo existe; `cache` é onde ele procura."""
+        (self.raiz / "assets" / "appimage").mkdir(parents=True, exist_ok=True)
+        (self.raiz / "assets" / "appimage" / "Hefesto-Dualsense4Unix.png").write_bytes(b"png")
+        pa = self.bin / "python-appimage"
+        pa.write_text(
+            "#!/bin/sh\n"
+            'versao=continuous; [ "$1" = "-a" ] && versao="$2" && shift 2\n'
+            '[ "$1" = "which" ] || exit 9\n'
+            f'base="$HOME/{cache}"\n'
+            'case "$2" in\n'
+            '  appimagetool) alvo="$base/bin/.appimagetool-$versao.appdir.x86_64/AppRun";;\n'
+            '  *) alvo="$base/bin/$2";;\n'
+            "esac\n"
+            '[ -e "$alvo" ] && echo "$alvo"\n'
+            "exit 0\n",
+            encoding="utf-8",
+        )
+        pa.chmod(pa.stat().st_mode | stat.S_IXUSR)
+
+    def rodar(self, so_as_fontes: bool = True) -> subprocess.CompletedProcess[str]:
         env = {
             "PATH": f"{self.bin}:{os.environ['PATH']}",
             "HOME": str(self.raiz.parent / "casa"),
             "HEFESTO_APPIMAGE_FONTES": str(self.fontes),
         }
         return subprocess.run(
-            ["bash", str(self.script), "--so-as-fontes"],
+            ["bash", str(self.script), *(["--so-as-fontes"] if so_as_fontes else [])],
             capture_output=True,
             text=True,
             env=env,
@@ -250,6 +273,30 @@ def test_sem_rede_e_sem_cache_diz_qual_peca_faltou(mundo: Mundo) -> None:
     assert r.returncode == 6
     assert "não consegui baixar" in r.stderr
     assert "FONTES_FIXADAS" in r.stderr
+
+
+def test_o_python_appimage_que_le_a_casa_semeada_passa_pela_guarda(mundo: Mundo) -> None:
+    mundo.python_appimage(".cache/python-appimage")
+    r = mundo.rodar(so_as_fontes=False)
+    assert "[ok] o python-appimage lê as peças fixadas" in r.stdout, r.stdout + r.stderr
+
+
+def test_o_python_appimage_que_procura_em_outro_lugar_reprova_antes_do_build(mundo: Mundo) -> None:
+    """Mordida: uma versão do `python-appimage` com outro cache ignoraria a casa semeada e iria
+    buscar as peças na rede; a guarda para antes do `build app`."""
+    mundo.python_appimage(".local/share/python-appimage")
+    r = mundo.rodar(so_as_fontes=False)
+    assert r.returncode == 7, r.stdout + r.stderr
+    assert "não lê as peças fixadas" in r.stderr
+    assert "python-appimage==1.4.7" in r.stderr
+    assert "[3/4]" not in r.stdout
+
+
+def test_a_release_instala_o_python_appimage_com_que_o_script_foi_medido() -> None:
+    versao = re.search(r'^PYTHON_APPIMAGE_VERSAO="([^"]+)"$', _texto(), re.MULTILINE)
+    assert versao is not None
+    release = (RAIZ / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert f'pip install "python-appimage=={versao.group(1)}" build' in release
 
 
 @pytest.mark.skipif(shutil.which("shellcheck") is None, reason="sem shellcheck")
