@@ -905,6 +905,15 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "a chamada `com_o_piso`) põem o piso de alvo e de letra na cabeça da página; o produto "
         "lê a página já gerada e a folha do usuário (`FOLHA_DA_CASA`), nunca esta função."
     ),
+    "interface/caixa_da_janela.py::letra_da_casa": (
+        "29/11/2026, O-MAPA-DAS-PORTAS-NASCE-DA-PAGINA-DE-HOJE-01 — é do gerador do desenho, não "
+        "do produto: o gerador da calibração (`interface/calibrar.py`, a chamada "
+        "`caixa_da_janela.letra_da_casa` em `documento`) e o do mapa das entradas "
+        "(`interface/pagina_do_mapa.py`, que enche o marcador `__LETRA_DA_CASA__` do molde "
+        "`mockup/moldes/mapa-das-portas.html`) escrevem com a função a letra da casa na cabeça da "
+        "página; o produto lê a página já gerada. Entrou aqui quando o produto deixou de importar "
+        "o gerador do mapa (o `arranjo_desta_maquina` lê as constantes de `dados_do_mapa`)."
+    ),
     "integrations/pad_usb.py::quem_ficou_no_uhid": (
         "16/10/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh`, num "
         "heredoc Python, para dizer que pad ficou no uhid desde o último `daemon_starting`; "
@@ -1340,8 +1349,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::adaptadores_da_mesa": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `adaptadores_da_mesa` é parte da gêmea Python do motor do "
-        "arranjo que nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "arranjo que nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1353,8 +1362,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::candidatas": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `candidatas` é parte da gêmea Python do motor do arranjo que "
-        "nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1366,8 +1375,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::consequencias": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `consequencias` é parte da gêmea Python do motor do arranjo "
-        "que nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "que nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1379,8 +1388,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::plano_dos_controles": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `plano_dos_controles` é parte da gêmea Python do motor do "
-        "arranjo que nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "arranjo que nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1392,8 +1401,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::qualidade": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `qualidade` é parte da gêmea Python do motor do arranjo que "
-        "nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1405,8 +1414,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::reexame": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `reexame` é parte da gêmea Python do motor do arranjo que "
-        "nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1418,8 +1427,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::sem_entrada": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `sem_entrada` é parte da gêmea Python do motor do arranjo "
-        "que nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "que nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1431,8 +1440,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/arranjo_da_mesa.py::variante_por_id": (
         "29/09/2026, A-CONEXOES-DIZ-O-QUE-O-PRODUTO-JA-MEDE-01 — não é promessa "
         "ao produto: `variante_por_id` é parte da gêmea Python do motor do "
-        "arranjo que nasceu em JavaScript no mockup "
-        "`mockup/congelados/2026-08-24-mapa-das-portas.html`, presa a ele pelos "
+        "arranjo que nasceu em JavaScript no mapa das entradas e vive no molde "
+        "`mockup/moldes/mapa-das-portas.html`, presa a ele pelos "
         "testes de equivalência "
         "(`tests/unit/test_arranjo_da_mesa_bate_com_o_mockup.py`). A escolha "
         "entre esta régua e a do `plano_de_radio` cabe ao produto, com a "
@@ -1494,7 +1503,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`scripts/doctor.sh:3056` (`Discovering`) cita (régua: "
         "`tests/unit/test_a_varredura_do_radio_se_le_e_custa.py`). A janela "
         "viva lê quem varre do dono do BlueZ, no próprio processo "
-        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:4799 (`varrendo`))."
+        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:4725 (`varrendo`))."
     ),
     "integrations/varredura_do_radio.py::quem_esta_varrendo": (
         "03/10/2026, O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01 — é o instrumento da "

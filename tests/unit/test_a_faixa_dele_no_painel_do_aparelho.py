@@ -13,7 +13,6 @@ no dado; o ``modelo`` do lugar na cena; a marca de quem perde na célula ocupada
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 import pytest
@@ -98,62 +97,6 @@ def test_o_painel_unico_nao_repete_a_faixa_que_a_aba_08_desenha(disco: Any) -> N
 
 
 ADAPTADOR = "AA:BB:CC:00:00:0A"
-
-
-def _cena() -> dict[str, Any]:
-    lug = {"id": ADAPTADOR, "lugar": "L1", "nome": "Esquerda", "entrada": "Entrada 15",
-           "sabido": True, "face": "", "hub": False, "varrendo": False, "junto": "",
-           "usb3": False, "conectando": False, "chegou": [], "quedas": [], "modelo": "8888:0008"}
-    receptor = {"id": "1111:0001", "tipo": "teclado", "nome": "Teclado", "sugestao": "",
-                "sugestao_tipo": "", "no": "", "lido": "", "produto": "", "receptor": True,
-                "banda": [18, 35], "saude": {"teclas_presas": 3, "buracos": 0, "janela_s": 3600,
-                                             "lendo": True}}
-    return {
-        "lido": True, "lugares": [lug], "aparelhos": [], "enlaces": {},
-        "evitados": [{"lugar": ADAPTADOR, "ini": 18, "fim": 24}],
-        "canais_medidos": {ADAPTADOR: True},
-        "vizinhos": [receptor], "wifi": [], "portas": [], "pedido": None, "proposta": None,
-        "ocupado": False, "aberto": None, "perto": [], "procurando": a08.PROCURAR_DESLIGADO,
-    }
-
-
-def test_a_faixa_do_radio_e_a_do_receptor_saem_da_conta_da_aba_08(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(a08, "cena_do_radio", lambda _ctx: _cena())
-    faixas = a08.faixas_para_o_mapa(object())  # type: ignore[arg-type]
-    radio = faixas["8888:0008"]
-    estados = [c[0] for c in radio["celulas"]]
-    assert len(estados) == 79 and estados[17] == "b" and estados[18:24] == ["p"] * 6
-    assert radio["celulas"][18][2] == "Teclado", "o canal perdido na banda do teclado é dele"
-    teclado = faixas["1111:0001"]
-    ocupados = [k for k, c in enumerate(teclado["celulas"]) if c[0] == "o"]
-    assert ocupados == list(range(18, 35))
-    assert "3 teclas presas" in teclado["texto"], teclado["texto"]
-    assert ["Teclado", a08.COR_DA_FAIXA_NO_MAPA["teclado"]] in radio["partes"], radio["partes"]
-    for faixa in (radio, teclado):
-        assert "".join(t for t, _c in faixa["partes"]) == faixa["texto"], faixa
-    json.dumps(faixas)
-
-
-def test_a_marca_de_quem_perde_aparece_no_canal_ocupado_do_receptor(
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    """A briga aparece nos DOIS gráficos: o receptor leva a marca do aparelho que perde ali."""
-    cena = _cena()
-    cena["aparelhos"] = [{"id": "AA:BB:CC:00:00:01", "lugar": ADAPTADOR, "tipo": "controle",
-                          "nome": "Controle", "cor": "#ffffff", "conectado": True,
-                          "estado": "conectado", "player": 1}]
-    cena["enlaces"] = {ADAPTADOR: {"AABBCC000001": {"canais_evitados": list(range(20, 26))}}}
-    monkeypatch.setattr(a08, "cena_do_radio", lambda _ctx: cena)
-    faixas = a08.faixas_para_o_mapa(object())  # type: ignore[arg-type]
-    teclado = faixas["1111:0001"]["celulas"]
-    com_marca = [k for k, c in enumerate(teclado) if c[0] == "o" and c[1]]
-    assert com_marca, "o teclado não leva a marca de quem perde nos canais dele"
-    texto = faixas["1111:0001"]["texto"]
-    assert texto.startswith("briga com Controle"), texto
-    assert ["Controle", a08.COR_DA_FAIXA_NO_MAPA["controle"]] in faixas["1111:0001"]["partes"]
-    cena["vizinhos"][0].pop("saude")
-    texto = a08.faixas_para_o_mapa(object())["1111:0001"]["texto"]  # type: ignore[arg-type]
-    assert texto.count("briga com") == 1, texto
 
 
 def test_a_cena_inteira_diz_de_que_dongle_e_cada_adaptador(
