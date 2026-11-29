@@ -1,5 +1,5 @@
 # Maintainer: Vitoria Maria <[REDACTED]>
-# Contributor: Andre Farias <noreply@example.com>
+# Contributor: Andre Farias
 #
 # PKGBUILD para o Hefesto - DualSense4Unix (gerenciador DualSense para
 # Linux). FEAT-PACKAGING-ARCH-01.
@@ -7,8 +7,10 @@
 # Strategy: o pacote consolida deps Python via `pip install --root --prefix
 # /usr` para cobrir pydualsense (sem pacote oficial em repos Arch), e usa
 # PyGObject + GTK3 + libayatana-appindicator do pacman para a stack GUI.
-# Idempotente; usuario final faz `makepkg -si` apos clonar o repo ou via
-# `yay -S hefesto-dualsense4unix` se o pacote for submetido ao AUR.
+# Idempotente. A soma do tarball NAO mora neste arquivo: o `sha256sums=('SKIP')` do repositorio
+# e o modelo, e o `prepare()` recusa rodar com ele. Quem constroi usa o PKGBUILD que a release
+# publica (o artefato `pacotes-<versao>`, pasta `arch/`, com a soma da tag); o smoke do CI,
+# que constroi do proprio checkout, declara `HEFESTO_PKGBUILD_SO_LOCAL=1`.
 
 pkgname=hefesto-dualsense4unix
 pkgver=0.9.5.4
@@ -18,7 +20,7 @@ pkgrel=1
 # instalado e o upgrade é RECUSADO. O epoch vence a comparação de pkgver e é
 # o único jeito de a série 0.x suceder a 4.0. Mesmo valor do .deb e do RPM.
 epoch=1
-pkgdesc="DualSense controller manager for Linux (GTK3 GUI + CLI + TUI)"
+pkgdesc="DualSense controller manager for Linux (window + CLI + TUI)"
 arch=('x86_64' 'aarch64')
 url="https://github.com/Hefesto-Team/hefesto-dualsense4unix"
 license=('GPL-3.0-or-later')
@@ -100,6 +102,13 @@ optdepends=(
 install="${pkgname}.install"
 source=("${pkgname}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz")
 sha256sums=('SKIP')
+
+prepare() {
+    if [[ "${sha256sums[0]}" == 'SKIP' && -z "${HEFESTO_PKGBUILD_SO_LOCAL:-}" ]]; then
+        error "este PKGBUILD e o modelo do repositorio (sha256sums SKIP): use o PKGBUILD da release"
+        return 1
+    fi
+}
 
 build() {
     cd "${srcdir}/${pkgname}-${pkgver}"

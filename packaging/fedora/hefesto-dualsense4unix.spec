@@ -105,8 +105,7 @@ Suggests:       onboard
 Hefesto - DualSense4Unix is a user-level Linux daemon that enables the
 DualSense (PS5) adaptive triggers, with automatic per-window profile
 switching, RGB lightbar, rumble, Xbox 360 controller emulation via
-uinput, and a 9-tab GTK3 GUI (Status, Triggers, Lightbar, Rumble,
-Profiles, Daemon, Emulation, Mouse, Keyboard).
+uinput, and a window with nine tabs.
 
 It runs without root: udev rules and uinput module enable raw access
 to /dev/hidraw* and /dev/uinput for the active user session.
