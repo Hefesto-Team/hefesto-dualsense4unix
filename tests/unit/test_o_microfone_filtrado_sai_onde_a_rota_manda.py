@@ -622,3 +622,96 @@ class TestOPadraoGravadoNoCruPassaAVoz:
                             lambda: chamadas.append("acertou") or [])
         BtMicSubsystem.__new__(BtMicSubsystem)._reerguer_os_canais()
         assert chamadas == ["acertou"]
+
+
+class TestOExceptQueEngoleDizOQueEngoliu:
+    """O-EXCEPT-QUE-ENGOLE-DO-KIT-DO-MICROFONE-E-DO-LAYOUT-DIZ-O-QUE-ENGOLIU-01 (29/11/2026).
+
+    A passagem da escolha, o acerto do padrão da voz, o censo de USB e a leitura do padrão não
+    engolem calados: cada falha vai ao diário com a causa, e o resto segue. MORDIDAS: voltar o
+    ``suppress(Exception)`` ou o ``except`` sem registro apaga a linha do diário e a catraca
+    ``remendos-de-sintoma`` conta de novo.
+    """
+
+    def test_a_passagem_da_escolha_que_falha_vai_ao_diario(
+            self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+        from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+
+        def quebra(*_a: object, **_k: object) -> bool:
+            raise RuntimeError("wpctl sumiu")
+
+        monkeypatch.setattr(el, "passar_a_escolha_gravada_ao_nome_novo", quebra)
+        with caplog.at_level("WARNING"):
+            canal_do_microfone._passar_a_escolha_do_usuario(MESA[0], _cru(MESA[0]))
+        registro = [r for r in caplog.records
+                    if r.getMessage() == "canal_do_mic_escolha_nao_passou_ao_nome_novo"]
+        assert registro and registro[0].exc_info is not None
+        assert "wpctl sumiu" in str(registro[0].exc_info[1])
+
+    def test_o_padrao_que_nao_passa_vai_ao_diario_e_o_controle_seguinte_passa(
+            self, filtros: list[_Processo], servidor, caplog: pytest.LogCaptureFixture) -> None:
+        primeiro, segundo = MESA[0], MESA[1]
+        _abrir(primeiro)
+        _abrir(segundo)
+        servidor(_cru(segundo), _cru(segundo), _nas_fontes(primeiro, segundo))
+        vistos: list[str] = []
+
+        def passar(uniq: str, origem: str, destino: str) -> bool:
+            vistos.append(uniq)
+            if uniq == primeiro:
+                raise OSError("pactl caiu")
+            return True
+
+        with caplog.at_level("WARNING"):
+            passaram = canal_do_microfone.acertar_o_padrao_da_voz(passar=passar)
+        assert vistos == [primeiro, segundo] and passaram == [segundo]
+        assert any(r.getMessage() == "canal_do_mic_padrao_da_voz_nao_passou"
+                   and r.exc_info is not None and "pactl caiu" in str(r.exc_info[1])
+                   for r in caplog.records)
+
+    def test_o_censo_de_usb_que_nao_monta_diz_a_causa_e_devolve_nao_sei(
+            self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from structlog.testing import capture_logs
+
+        from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+        from hefesto_dualsense4unix.integrations import porta_do_som, usb_pai
+
+        def quebra(*_a: object, **_k: object) -> dict[str, str]:
+            raise PermissionError("sem acesso ao sysfs")
+
+        monkeypatch.setattr(el, "_ler", lambda _a: (0, ""))
+        monkeypatch.setattr(porta_do_som, "sysfs_por_no", lambda *_a, **_k: {"no": "x"})
+        monkeypatch.setattr(usb_pai, "usb_pai_por_uniq", quebra)
+        with capture_logs() as linhas:
+            assert el.casamento_usb_agora([MESA[0]]) is None
+        achada = [x for x in linhas if x["event"] == "eleicao_mic_censo_de_usb_nao_montou"]
+        assert achada and achada[0]["log_level"] == "warning" and achada[0]["exc_info"] is True
+
+    def test_a_leitura_do_padrao_que_falha_diz_e_a_outra_leitura_responde(self) -> None:
+        from structlog.testing import capture_logs
+
+        from hefesto_dualsense4unix.integrations import eleicao_de_microfone as el
+
+        def quebra() -> str | None:
+            raise OSError("pactl não responde")
+
+        with capture_logs() as linhas:
+            assert el._o_padrao_e("fonte-x", quebra, lambda: "fonte-x") is True
+            assert el._o_padrao_e("fonte-x", quebra, lambda: None) is False
+        falhas = [x for x in linhas if x["event"] == "eleicao_mic_leitura_do_padrao_falhou"]
+        assert len(falhas) == 2 and all(x["log_level"] == "warning" for x in falhas)
+
+    def test_a_catraca_nao_conta_remendo_no_canal_nem_na_eleicao(self) -> None:
+        import importlib.util
+
+        raiz = Path(__file__).resolve().parents[2]
+        espec = importlib.util.spec_from_file_location(
+            "check_a_origem_do_microfone", raiz / "scripts" / "check_a_origem.py")
+        assert espec is not None and espec.loader is not None
+        regua = importlib.util.module_from_spec(espec)
+        espec.loader.exec_module(regua)
+        pacote = raiz / "src" / "hefesto_dualsense4unix" / "integrations"
+        for nome in ("canal_do_microfone.py", "eleicao_de_microfone.py"):
+            achados = [a for a in regua.remendos((pacote / nome).read_text(encoding="utf-8"))
+                       if a[1] == "except-que-so-engole"]
+            assert achados == [], (nome, achados)

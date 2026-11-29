@@ -876,6 +876,7 @@ def casamento_usb_agora(uniqs: list[str]) -> CasamentoUSB | None:
             por_no=usb_pai_por_no(sysfs),
         )
     except OSError:
+        logger.warning("eleicao_mic_censo_de_usb_nao_montou", exc_info=True)
         return None
 
 
@@ -951,6 +952,7 @@ def _o_padrao_e(
         try:
             lida = ler()
         except Exception:
+            logger.warning("eleicao_mic_leitura_do_padrao_falhou", exc_info=True)
             continue
         if lida and lida.strip().lower() == alvo:
             return True
