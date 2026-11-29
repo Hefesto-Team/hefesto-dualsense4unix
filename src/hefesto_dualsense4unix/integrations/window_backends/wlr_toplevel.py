@@ -1,31 +1,14 @@
-"""Backend wlr-foreign-toplevel-management via `wlrctl` CLI.
+"""Backend wlr-foreign-toplevel-management via `wlrctl` (Sway, Hyprland, niri, river).
 
-Cobre o bloco wlroots: Sway, Hyprland, niri, river.
-
-**Não cobre o COSMIC** (medido com `wayland-info` em 02/09/2026): o cosmic-comp
-0.1 não publica o `zwlr_foreign_toplevel_manager_v1`, e o `wlrctl` responde
-*"Foreign Toplevel Management interface not found"*. Quem cobre o COSMIC é o
-`cosmic_toplevel.py`, pelo `zcosmic_toplevel_info_v1`.
-
-O protocolo `wlr-foreign-toplevel-management-unstable-v1` é suportado pelos
-compositors wlroots. `wlrctl` é um CLI pequeno que conversa com o compositor via esse protocolo e
-emite JSON — mais simples que embutir `pywayland` e resolve o problema hoje.
-
-Disponibilidade do `wlrctl`:
-  - Arch:          `pacman -S wlrctl`.
-  - Fedora:        `dnf install wlrctl` (COPR em versões antigas).
-  - Ubuntu/Debian: Ubuntu 24.04+ tem no universe; versões antigas precisam
-                   AUR-like via `cargo install wlrctl` ou PPA.
-
-Se o binário não está no PATH ou não responde, `get_active_window_info`
-retorna `None` e o caller (autoswitch via cascade) degrada silenciosamente.
+O COSMIC é do `cosmic_toplevel.py`. O `wlrctl` 0.2.2 não tem `--json` nem `--state`: o filtro é o
+`state:active` e cada janela sai como `app_id: título`. Sem o binário, ou sem resposta, devolve
+`None` e recua com teto (de 1 s a 30 s) em vez de repetir o processo a cada leitura.
 """
 from __future__ import annotations
 
-import json
 import shutil
 import subprocess
-from typing import Any
+import time
 
 from hefesto_dualsense4unix.integrations.window_backends.base import WindowInfo
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -34,12 +17,42 @@ logger = get_logger(__name__)
 
 _WLRCTL_BIN = "wlrctl"
 _WLRCTL_TIMEOUT_SECONDS = 1.0
+_WLRCTL_PEDIDO = [_WLRCTL_BIN, "toplevel", "list", "state:active"]
+
+RECUO_INICIAL_S = 1.0
+RECUO_TETO_S = 30.0
 
 _PROTOCOL_UNSUPPORTED_MARKER = "foreign toplevel management interface not found"
 
 
+def _agora() -> float:
+    return time.monotonic()
+
+
+def _linha_da_janela(saida: str) -> tuple[str, str] | None:
+    """``(app_id, título)`` da primeira linha ``app_id: título``; ``None`` se a saída é vazia.
+
+    O título pode ter ``: `` dentro; o ``app_id`` não, e o primeiro separador é o dele.
+    """
+    for linha in saida.splitlines():
+        linha = linha.strip()
+        if not linha:
+            continue
+        app_id, separador, titulo = linha.partition(": ")
+        if not separador:
+            app_id, _, titulo = linha.partition(":")
+        return app_id.strip(), titulo.strip()
+    return None
+
+
 class WlrctlBackend:
-    """Backend de detecção de janela ativa via `wlrctl toplevel list --json`."""
+    """Backend de detecção de janela ativa via `wlrctl toplevel list state:active`.
+
+    O ``wlrctl`` que falha (rc diferente de zero, tempo esgotado) recua: a próxima chamada ao
+    processo só nasce depois de ``RECUO_INICIAL_S`` dobrando a cada falha seguida, até o teto
+    ``RECUO_TETO_S``. Sem o recuo, a cascata sem outro leitor abria um processo a cada tique do
+    autoswitch. Uma leitura que responde zera o recuo.
+    """
 
     backend_name: str = "wlrctl"
 
@@ -47,6 +60,8 @@ class WlrctlBackend:
         self._available: bool = shutil.which(_WLRCTL_BIN) is not None
         self._missing_warned: bool = False
         self._protocol_unsupported: bool = False
+        self._falhas_seguidas: int = 0
+        self._so_depois_de: float = 0.0
         if not self._available:
             logger.debug("wlrctl_bin_missing")
 
@@ -64,17 +79,12 @@ class WlrctlBackend:
         """Retorna WindowInfo do toplevel ativo, ou None se indisponível."""
         if not self._available:
             return None
+        if _agora() < self._so_depois_de:
+            return None
 
         try:
             result = subprocess.run(
-                [
-                    _WLRCTL_BIN,
-                    "toplevel",
-                    "list",
-                    "--json",
-                    "--state",
-                    "activated",
-                ],
+                _WLRCTL_PEDIDO,
                 capture_output=True,
                 text=True,
                 timeout=_WLRCTL_TIMEOUT_SECONDS,
@@ -85,9 +95,11 @@ class WlrctlBackend:
             return None
         except subprocess.TimeoutExpired:
             logger.debug("wlrctl_timeout")
+            self._recuar()
             return None
         except OSError as exc:
             logger.debug("wlrctl_oserror", err=str(exc))
+            self._recuar()
             return None
 
         combined = f"{result.stdout or ''}\n{result.stderr or ''}".lower()
@@ -111,27 +123,16 @@ class WlrctlBackend:
                 rc=result.returncode,
                 stderr=(result.stderr or "").strip()[:200],
             )
+            self._recuar()
             return None
 
-        stdout = (result.stdout or "").strip()
-        if not stdout:
+        self._falhas_seguidas = 0
+        self._so_depois_de = 0.0
+        lida = _linha_da_janela(result.stdout or "")
+        if lida is None:
             return None
 
-        try:
-            data: Any = json.loads(stdout)
-        except json.JSONDecodeError as exc:
-            logger.debug("wlrctl_json_decode_failed", err=str(exc))
-            return None
-
-        if not isinstance(data, list) or not data:
-            return None
-
-        top = data[0]
-        if not isinstance(top, dict):
-            return None
-
-        app_id = str(top.get("app_id") or top.get("appId") or "")
-        title = str(top.get("title") or "")
+        app_id, title = lida
         wm_class = app_id or "unknown"
 
         return WindowInfo(
@@ -141,6 +142,12 @@ class WlrctlBackend:
             title=title,
             exe_basename="",
         )
+
+    def _recuar(self) -> None:
+        """Marca uma falha e adia a próxima chamada ao processo, com teto."""
+        self._falhas_seguidas += 1
+        espera = min(RECUO_TETO_S, RECUO_INICIAL_S * 2 ** (self._falhas_seguidas - 1))
+        self._so_depois_de = _agora() + espera
 
 
 __all__ = ["WlrctlBackend"]

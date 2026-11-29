@@ -2401,6 +2401,77 @@ Aplica o wrapper a todos os jogos dos localconfig.vdf elegíveis.
 
 ~~~~
 
+## wlr_toplevel (docstring do módulo)
+
+`src/hefesto_dualsense4unix/integrations/window_backends/wlr_toplevel.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
+
+~~~~text
+Backend wlr-foreign-toplevel-management via `wlrctl` CLI.
+
+Cobre o bloco wlroots: Sway, Hyprland, niri, river.
+
+**Não cobre o COSMIC** (medido com `wayland-info` em 02/09/2026): o cosmic-comp
+0.1 não publica o `zwlr_foreign_toplevel_manager_v1`, e o `wlrctl` responde
+*"Foreign Toplevel Management interface not found"*. Quem cobre o COSMIC é o
+`cosmic_toplevel.py`, pelo `zcosmic_toplevel_info_v1`.
+
+O protocolo `wlr-foreign-toplevel-management-unstable-v1` é suportado pelos
+compositors wlroots. `wlrctl` é um CLI pequeno que conversa com o compositor via esse protocolo —
+mais simples que embutir `pywayland`. O `wlrctl` 0.2.2 (o do apt) não tem `--json` nem
+`--state`: o filtro é o `state:active` do matchspec, e cada janela sai em texto, uma linha
+`app_id: título`.
+
+Disponibilidade do `wlrctl`:
+  - Arch:          `pacman -S wlrctl`.
+  - Fedora:        `dnf install wlrctl` (COPR em versões antigas).
+  - Ubuntu/Debian: Ubuntu 24.04+ tem no universe; versões antigas precisam
+                   AUR-like via `cargo install wlrctl` ou PPA.
+
+Se o binário não está no PATH ou não responde, `get_active_window_info`
+retorna `None` e o caller (autoswitch via cascade) degrada silenciosamente.
+
+~~~~
+
+## window_detect (docstring do módulo)
+
+`src/hefesto_dualsense4unix/integrations/window_detect.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
+
+~~~~text
+Detecção de janela ativa com seleção automática de backend.
+
+`detect_window_backend()` escolhe o backend adequado conforme as variáveis
+de ambiente do compositor:
+
+  WAYLAND_DISPLAY + DISPLAY  → _XlibComCosmicBackend (XWayland + Wayland nativo)
+  WAYLAND_DISPLAY sem DISPLAY → _WaylandCascadeBackend (cosmic → wlrctl → kwin)
+  DISPLAY sem WAYLAND_DISPLAY → XlibBackend
+  Nenhum                      → NullBackend    (loga autoswitch_compositor_unsupported)
+
+Função `get_active_window_info()` mantém compatibilidade com a API legada de
+`xlib_window.py`: retorna `dict[str, Any]` com chaves `wm_class`, `wm_name`,
+`pid`, `exe_basename`.
+
+O `CosmicToplevelBackend` cobre o COSMIC por `zcosmic_toplevel_info_v1`; o
+`WlrctlBackend` cobre o bloco wlroots (Sway, Hyprland, niri, river) via
+`wlr-foreign-toplevel-management-unstable-v1`; o `KWinBackend` cobre o KDE pelo
+D-Bus do KWin. O GNOME (Mutter) não tem canal sem extensão do Shell: fica sem leitor
+de janela nativa (`sem_leitor_de_janela_nativa`). O xdg-desktop-portal não tem
+pergunta de janela ativa, e a cascata não pergunta a ele.
+
+O `wlrctl` não cobre o COSMIC (medido com `wayland-info` em 02/09/2026): dos 58
+globais que o cosmic-comp 0.1 publica, o `zwlr_foreign_toplevel_manager_v1` não
+é um, e o que fala de janela é o `zcosmic_toplevel_info_v1` (versão 3). Por isso
+o `CosmicToplevelBackend` vem primeiro na cascata.
+
+JANELA-WAYLAND-CEGA-01 (02/09/2026): em XWayland, o backend deixa de ser só o
+`xlib`. Ele continua PREFERIDO — é o único que resolve `exe_basename` —, mas
+quando ele não enxerga (um app Wayland nativo em foco: `sem_foco_x`), a leitura
+passa para o `cosmic`, em vez de virar `unknown`. Medido na sessão do usuário: com o
+Chrome/Wayland em foco, o produto lia `wm_class="unknown"` e o
+`zcosmic_toplevel_info_v1` lia `google-chrome`, no mesmo instante.
+
+~~~~
+
 ## proton_pin.pino_que_vale_ou_motivo
 
 `src/hefesto_dualsense4unix/integrations/proton_pin.py (docstring, levada para cá em 28/11/2026)`. O texto que a docstring tinha antes de virar contrato, sem corte:
