@@ -228,6 +228,8 @@ class AppTray:
         self._indicator.set_menu(self._menu)
 
         self._menu.connect("show", self._ao_abrir_o_menu)
+        self._profiles_item.connect("activate", self._ao_abrir_o_menu)
+        self._profiles_submenu.connect("show", self._ao_abrir_o_menu)
         self._armar_a_atualizacao()
         GLib.timeout_add_seconds(CONFERENCIA_SEC, self._tick_da_conferencia)
         GLib.timeout_add_seconds(_PRIMEIRA_CONFERENCIA_SEC, self._primeira_conferencia)
@@ -386,7 +388,8 @@ class AppTray:
         return False
 
     def _ao_abrir_o_menu(self, *_args: Any) -> None:
-        self._tick_refresh()
+        if not self._refresh_inflight:
+            self._tick_refresh()
 
     def _ouvir_as_telas(self) -> None:
         """Uma tela que volta aplica a troca de perfis que chegou enquanto não havia nenhuma."""
