@@ -49,6 +49,7 @@ LIMPEZA_S: Final = 1.0
 INTERVALO_MINIMO_S: Final = 0.004
 INTERVALO_MAXIMO_S: Final = 0.100
 MAXIMO_DE_CLIENTES: Final = 32
+MAXIMO_DE_INSCRICOES_POR_CLIENTE: Final = 1 + 3 * dsu.SLOTS
 SALTO_MAXIMO_DO_RELOGIO_US: Final = 1_000_000
 _MASCARA_DO_CONTADOR: Final = 0xFFFFFFFF
 PRAZO_DA_THREAD_S: Final = 2.0
@@ -130,6 +131,7 @@ class ServidorDsu:
         self._thread: threading.Thread | None = None
         self._parar = threading.Event()
         self._ultima_limpeza = 0.0
+        self._ultimo_tique = float("-inf")
 
     @property
     def porta(self) -> int:
@@ -206,23 +208,25 @@ class ServidorDsu:
                 endereco = ("", 0)
             agora = self._agora()
             try:
-                if dados:
-                    self._atender(sock, dados, endereco, agora)
-                self._tique(sock, agora)
+                aceito = self._atender(sock, dados, endereco, agora) if dados else True
+                if aceito or agora - self._ultimo_tique >= _ESPERA_COM_CLIENTE_S:
+                    self._ultimo_tique = agora
+                    self._tique(sock, agora)
             except Exception as exc:
                 logger.warning("dsu_laco_falhou", err=str(exc))
 
     def _atender(
         self, sock: socket.socket, dados: bytes, endereco: tuple[str, int], agora: float
-    ) -> None:
+    ) -> bool:
+        """Atende o datagrama; False se o limitador, o formato ou a inscrição o recusou."""
         ip, porta = endereco[0], int(endereco[1])
         if not self._limitador.allow(ip, now=agora):
             self._bump("dsu.recusado")
-            return
+            return False
         pedido = dsu.interpretar_pedido(dados)
         if pedido is None:
             self._bump("dsu.recusado")
-            return
+            return False
         tabela, hub = self._estado
         if isinstance(pedido, dsu.PedidoDeVersao):
             sock.sendto(dsu.montar_versao(self._id), endereco)
@@ -230,7 +234,8 @@ class ServidorDsu:
             for slot in pedido.slots:
                 sock.sendto(self._porta_do_slot(slot, tabela), endereco)
         else:
-            self._inscrever(pedido, (ip, porta), tabela, hub, agora)
+            return self._inscrever(pedido, (ip, porta), tabela, hub, agora)
+        return True
 
     def _porta_do_slot(self, slot: int, tabela: Mapping[int, SlotDsu]) -> bytes:
         publicado = tabela.get(slot)
@@ -252,29 +257,46 @@ class ServidorDsu:
         tabela: Mapping[int, SlotDsu],
         hub: Any,
         agora: float,
-    ) -> None:
+    ) -> bool:
+        """Guarda a inscrição do cliente; False (e `dsu.recusado`) se a inscrição não cabe.
+
+        Endereço só vale se um slot publicado o tem, e cada cliente guarda no máximo as chaves que
+        existem (o «todos», os slots, os endereços e os pares slot e endereço).
+        """
         cliente_id = endereco
         slot = pedido.slot if pedido.por_slot else None
         mac = pedido.mac if pedido.por_mac else None
         if slot is not None and slot >= dsu.SLOTS:
             self._bump("dsu.recusado")
-            return
+            return False
+        if mac is not None and not _slots_da_inscricao((slot, mac), tabela):
+            self._bump("dsu.recusado")
+            return False
         cliente = self._clientes.get(cliente_id)
         if cliente is None:
             if len(self._clientes) >= MAXIMO_DE_CLIENTES:
                 self._bump("dsu.recusado")
-                return
+                return False
             cliente = self._clientes[cliente_id] = _Cliente(endereco)
             self._bump("dsu.clientes")
+        chave = (slot, mac)
+        if chave not in cliente.inscricoes and len(cliente.inscricoes) >= (
+            MAXIMO_DE_INSCRICOES_POR_CLIENTE
+        ):
+            cliente.inscricoes = {k: v for k, v in cliente.inscricoes.items() if v > agora}
+            if len(cliente.inscricoes) >= MAXIMO_DE_INSCRICOES_POR_CLIENTE:
+                self._bump("dsu.recusado")
+                return False
         cliente.endereco = endereco
-        cliente.inscricoes[(slot, mac)] = agora + PRAZO_DA_INSCRICAO_S
+        cliente.inscricoes[chave] = agora + PRAZO_DA_INSCRICAO_S
         if hub is None:
-            return
+            return True
         for numero in _slots_da_inscricao((slot, mac), tabela):
             try:
                 hub.segurar_o_dedo(tabela[numero].uniq)
             except Exception as exc:
                 logger.debug("dsu_segurar_o_dedo_falhou", err=str(exc))
+        return True
 
     def _tique(self, sock: socket.socket, agora: float) -> None:
         tabela, hub = self._estado
