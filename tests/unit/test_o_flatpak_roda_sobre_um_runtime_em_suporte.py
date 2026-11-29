@@ -3,7 +3,8 @@
 O runtime GNOME 47 saiu de suporte em 15/10/2025 e é ele que traz o WebKitGTK da janela. A versão
 mora na linha `runtime-version` do manifesto; o `flatpak.yml` e o `release.yml` a leem de lá,
 reprovam runtime marcado em fim de vida no Flathub e instalam o que o manifesto pede. As
-dependências Python do módulo `hefesto-deps` saem do `pyproject.toml`, sem lista redigitada.
+dependências Python do módulo `hefesto-deps` saem do `pyproject.toml`, sem lista redigitada, com o
+piso medido do `constraints.txt` que o `install.sh` também lê.
 
 Prova D-2911-O-FLATPAK-SOBE-PARA-O-GNOME-51 e D-2911-AS-DEPENDENCIAS-DO-FLATPAK-SAEM-DO-PYPROJECT.
 """
@@ -177,13 +178,33 @@ def test_as_dependencias_do_flatpak_saem_do_pyproject(tmp_path: Path) -> None:
     assert (tmp_path / "requisitos.txt").read_text(encoding="utf-8").splitlines() == esperado
     instalar = next(c for c in modulo["build-commands"] if c.startswith("pip3 install"))
     assert "-r requisitos.txt" in instalar and "--ignore-installed" in instalar
+    assert segue_o_piso_do_install(modulo)
+
+
+def segue_o_piso_do_install(modulo: dict[str, Any]) -> bool:
+    """O pip do `hefesto-deps` lê o `constraints.txt`, o piso medido que o `install.sh` lê."""
+    instalar = next(c for c in modulo["build-commands"] if c.startswith("pip3 install"))
+    install_sh = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    return (
+        "-c constraints.txt" in instalar
+        and {"type": "file", "path": "../constraints.txt"} in modulo["sources"]
+        and '-c "${ROOT_DIR}/constraints.txt"' in install_sh
+    )
+
+
+def test_o_pip_do_flatpak_sem_o_piso_medido_reprova() -> None:
+    """Mordida: sem o `-c constraints.txt`, o Flatpak deixa de seguir o piso que o install segue."""
+    texto = MANIFESTO.read_text(encoding="utf-8")
+    sem = texto.replace(" -c constraints.txt -r requisitos.txt", " -r requisitos.txt")
+    assert sem != texto
+    assert not segue_o_piso_do_install(_modulo_de_dependencias(sem))
 
 
 def test_a_lista_digitada_de_volta_no_manifesto_reprova() -> None:
     """Mordida: o `pydantic>=2.0` redigitado no comando do pip é pego como piso copiado."""
     texto = MANIFESTO.read_text(encoding="utf-8")
     redigitado = texto.replace(
-        "--ignore-installed -r requisitos.txt", '--ignore-installed "pydantic>=2.0" "evdev>=1.6"'
+        "-c constraints.txt -r requisitos.txt", '-c constraints.txt "pydantic>=2.0" "evdev>=1.6"'
     )
     assert redigitado != texto
     assert dependencias_redigitadas(_modulo_de_dependencias(redigitado)) != []

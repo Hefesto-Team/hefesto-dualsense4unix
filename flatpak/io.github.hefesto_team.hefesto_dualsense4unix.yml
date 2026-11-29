@@ -189,12 +189,14 @@ modules:
       # força o bundling em /app para sobreviver à troca SDK->Platform.
       # As dependências NÃO se redigitam aqui: saem do `pyproject.toml` (a lista do produto mais os
       # extras `emulation` e `cosmic`, os mesmos que o .deb e o AppImage pedem), que é o dono das
-      # versões. Cada construção resolve o que o `pyproject.toml` pede, sem piso copiado.
+      # versões, com o piso que a casa mediu no aparelho (`constraints.txt`), o mesmo `-c` do `install.sh`.
       - python3 -c "import tomllib; p = tomllib.load(open('pyproject.toml', 'rb'))['project']; e = p['optional-dependencies']; print(*p['dependencies'], *e['emulation'], *e['cosmic'], sep='\n')" > requisitos.txt
-      - pip3 install --prefix=/app --no-build-isolation --ignore-installed -r requisitos.txt
+      - pip3 install --prefix=/app --no-build-isolation --ignore-installed -c constraints.txt -r requisitos.txt
     sources:
       - type: file
         path: ../pyproject.toml
+      - type: file
+        path: ../constraints.txt
 
   # Módulo intermediário: libhidapi — biblioteca nativa que o wrapper Python
   # `hidapi-usb` carrega via `ctypes.CDLL("libhidapi-hidraw.so")`.
