@@ -1463,7 +1463,6 @@ class TocadorDoRumble:
         self._acordar.set()
 
     def _carimbar_o_pedido(self) -> None:
-        """Anota (hora, nível, lados) enquanto o tocador nasce, para a reposição. Com a trava."""
         if self._vivo or self._partida_reposta:
             return
         agora = self._relogio()
@@ -1539,7 +1538,6 @@ class TocadorDoRumble:
         lados_antes: tuple[int, int],
         fase: int,
     ) -> bytes:
-        """O bloco de um passo pedido durante a partida: só o nível e os lados dele."""
         bloco = self._bloco(nivel, antes, fase)
         if any(lados) or any(lados_antes):
             bloco = somar_os_lados(bloco, lados, lados_antes, fase)
@@ -1548,7 +1546,6 @@ class TocadorDoRumble:
     def _repor_o_que_foi_pedido(
         self, fd: int, fase: int, antes: tuple[int, int]
     ) -> tuple[str, int, tuple[int, int]]:
-        """Toca cada passo pedido na partida pelo tempo que durou; o último segue ao vivo."""
         while True:
             with self._trava:
                 corte = self._relogio() - REPOSICAO_MAXIMA_S

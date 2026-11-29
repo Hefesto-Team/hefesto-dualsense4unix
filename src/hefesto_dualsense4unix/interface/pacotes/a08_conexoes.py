@@ -4095,7 +4095,6 @@ def _passo_da_linha(chave: str) -> str:
 
 
 def _o_fim_da_descoberta(chave: str) -> str:
-    """A frase da causa medida do «Descobrir» DESTE receptor, ou `""` quando não há causa dita."""
     d = _DESCOBERTA
     if d.chave != chave or d.causa not in receptor_sem_fio.FRASE_DA_CAUSA:
         return ""
