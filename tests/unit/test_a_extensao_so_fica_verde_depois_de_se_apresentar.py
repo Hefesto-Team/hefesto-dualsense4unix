@@ -18,7 +18,10 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
   ``test_antes_de_se_apresentar_a_chave_diz_ligando_com_o_pid``;
 - o ``passa_pela_porta`` sempre verdadeiro reprova
   ``test_a_extensao_sem_porta_por_desenho_fica_rodando_sem_esperar``;
-- o ``evento.set()`` tirado do ``_apresentar`` reprova ``test_o_que_diz_mod_ola_fica_rodando``.
+- o ``evento.set()`` tirado do ``_apresentar`` reprova ``test_o_que_diz_mod_ola_fica_rodando`` e
+  ``test_o_filho_de_verdade_que_diz_mod_ola_pelo_soquete_fica_rodando`` (o processo de verdade,
+  pelo soquete da porta); o «rodando» devolvido reprova também
+  ``test_o_filho_de_verdade_que_nunca_diz_mod_ola_fica_sem_resposta_e_vivo``.
 """
 # ruff: noqa: F811
 from __future__ import annotations
@@ -36,7 +39,9 @@ from hefesto_dualsense4unix.mods.instalador import _ESTADOS_VIVOS, Lugares
 from hefesto_dualsense4unix.mods.manifesto import Manifesto, passa_pela_porta
 from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import (  # noqa: F401
     _ate,
+    _instalar_e_ligar,
     _manifesto,
+    _relato,
     _supervisor,
     curto,
     lar,
@@ -297,3 +302,45 @@ def test_o_mods_listar_diz_o_estado_novo_com_o_motivo() -> None:
     vivo = {"estado": "sem_resposta", "motivo": "Não se apresentou em 20 s."}
     situacao = situacao_da_extensao(entrada, vivo, None, lugares=None, agora=0.0)
     assert "não se apresentou" in situacao.frase and "parado?" not in situacao.frase
+
+
+def test_o_filho_de_verdade_que_diz_mod_ola_pelo_soquete_fica_rodando(
+        lar: Lugares, curto: Path) -> None:
+    """D-2911-A-EXTENSAO-SO-FICA-VERDE-DEPOIS-DE-SE-APRESENTAR: o processo de verdade, aberto pelo
+    ``_abrir`` do supervisor, que diz ``mod.ola`` pelo soquete da porta, vira «rodando»."""
+    _instalar_e_ligar(lar, curto, "fica")
+
+    async def corrida() -> None:
+        supervisor = _supervisor(lar, procurar_bwrap=False, prazo_da_apresentacao_s=30.0)
+        await supervisor.iniciar()
+        try:
+            await _ate(lambda: _relato(lar) is not None)
+            await _ate(lambda: _estado(supervisor) == "rodando")
+            vigiada = supervisor._vigiadas["exemplo"]
+            assert supervisor.porta.apresentou(vigiada.ficha)
+        finally:
+            await supervisor.parar()
+
+    asyncio.run(corrida())
+
+
+def test_o_filho_de_verdade_que_nunca_diz_mod_ola_fica_sem_resposta_e_vivo(
+        lar: Lugares, curto: Path) -> None:
+    """D-2911-A-EXTENSAO-SO-FICA-VERDE-DEPOIS-DE-SE-APRESENTAR: o processo de verdade que vive e
+    nunca fala com a porta fica «sem_resposta» com o pid dele, sem que o supervisor o mate."""
+    _instalar_e_ligar(lar, curto, "teimoso")
+
+    async def corrida() -> None:
+        supervisor = _supervisor(lar, procurar_bwrap=False, prazo_da_apresentacao_s=0.3,
+                                 prazo_para_parar_s=0.5)
+        await supervisor.iniciar()
+        try:
+            await _ate(lambda: _relato(lar) is not None)
+            await _ate(lambda: _estado(supervisor) == "sem_resposta")
+            pid = _relato(lar)["pid"]  # type: ignore[index]
+            assert supervisor.estado_de("exemplo").pid == pid  # type: ignore[union-attr]
+            os.kill(pid, 0)
+        finally:
+            await supervisor.parar()
+
+    asyncio.run(corrida())

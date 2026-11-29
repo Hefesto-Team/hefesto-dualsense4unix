@@ -21,7 +21,6 @@ MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas, md5 conferido):
   ``test_a_pagina_com_o_rotulo_de_um_grupo_marca_um_radio_so``.
 """
 # ruff: noqa: F811
-# ruff: noqa: F811
 from __future__ import annotations
 
 import json
