@@ -55,7 +55,7 @@ def test_sem_ler_conexao_a_lista_e_recusada_nomeando_a_permissao(curto: Path) ->
 
 def test_sem_a_lista_do_servico_vale_o_controle_do_posto(curto: Path) -> None:
     resposta = _pedir_a_lista(curto, [LER_CONEXAO])
-    assert resposta["result"] == {"controles": [{"uniq": UM, "jogador": None}]}
+    assert resposta["result"] == {"controles": [{"uniq": UM, "jogador": None, "transporte": None}]}
 
 
 def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path) -> None:
@@ -66,8 +66,9 @@ def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path)
 
     resposta = _pedir_a_lista(curto, [LER_CONEXAO], controles)
     assert resposta["result"]["controles"] == [
-        {"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2},
-        {"uniq": "aa:bb:cc:00:00:03", "jogador": None}]
+        {"uniq": UM, "jogador": 1, "transporte": None},
+        {"uniq": DOIS, "jogador": 2, "transporte": None},
+        {"uniq": "aa:bb:cc:00:00:03", "jogador": None, "transporte": None}]
 
 
 def test_a_lista_que_falha_e_vazia_e_a_porta_segue(curto: Path) -> None:
@@ -86,4 +87,4 @@ def test_o_servico_lista_so_os_ligados_com_o_jogador_de_cada_um() -> None:
     daemon = SimpleNamespace(controller=SimpleNamespace(describe_controllers=lambda: descricao))
     lista = controles_no_servico(daemon)()
     assert [c["uniq"] for c in lista] == [UM]
-    assert set(lista[0]) == {"uniq", "jogador"}
+    assert set(lista[0]) == {"uniq", "jogador", "transporte"}
