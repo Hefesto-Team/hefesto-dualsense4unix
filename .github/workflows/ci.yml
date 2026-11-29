@@ -888,7 +888,7 @@ jobs:
           if-no-files-found: error
 
   # A COBERTURA DA SUÍTE INTEIRA, somada das faixas (O-CI-TERMINA-E-DIZ-O-VERMELHO-01).
-  # Cada faixa do `gtk-real` mede só as suas seis partes, e o piso de 70 é da suíte inteira: o
+  # Cada faixa do `gtk-real` mede só as suas seis partes, e o piso de 87 é da suíte inteira: o
   # `coverage combine` junta os arquivos antes de o `report` cobrar o piso. Só roda quando as
   # faixas passaram (o padrão do `needs:`): a cobertura de uma suíte que reprova não diz nada.
   cobertura:
@@ -914,7 +914,7 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           ls -l /tmp/cobertura
           python -m coverage combine --keep /tmp/cobertura/dados-*
-          python -m coverage report --fail-under=70
+          python -m coverage report --fail-under=87
 
   pre-commit:
     name: pre-commit run --all-files
