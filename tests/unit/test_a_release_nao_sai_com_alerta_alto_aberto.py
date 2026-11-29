@@ -127,6 +127,7 @@ def _corrida(alertas: list[dict[str, Any]], **resto: Any) -> dict[str, Any]:
 
 
 def test_a_tag_com_alerta_alto_aberto_reprova_e_diz_qual(tmp_path: Path) -> None:
+    """Prova da D-2911-A-RELEASE-NAO-SAI-COM-ALERTA-ALTO-DE-CODIGO-ABERTO."""
     r = _rodar_o_passo(tmp_path, _passo_do_guarda(), _corrida([_alerta(41, "open", "high")]))
     assert r.returncode != 0, r.stdout + r.stderr
     assert "#41 js/xss-through-dom mockup/mapa-das-portas.html" in r.stdout

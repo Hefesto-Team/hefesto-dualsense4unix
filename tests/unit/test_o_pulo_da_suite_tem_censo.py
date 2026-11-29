@@ -84,6 +84,7 @@ def _ambiente(
 
 
 def test_o_filho_que_sobe_nao_pula_nem_reprova(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prova da D-2911-O-PULO-DA-SUITE-TEM-CENSO-E-A-SONDA-NAO-ESCONDE-FALHA."""
     _ambiente(monkeypatch, tela=False, gi=False, xvfb=False, exige=True)
     assert _desfecho(_filho(0)) == ("voltou", "")
 
