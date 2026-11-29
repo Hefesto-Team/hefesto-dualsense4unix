@@ -276,7 +276,7 @@ def test_a_extensao_sem_o_sim_nao_abre_a_configuracao(
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
-    with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
+    with pytest.raises(RuntimeError, match="espera o «Aceitar e ligar» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == [], "o comando rodou fora da caixa sem o «sim»"
 
@@ -293,7 +293,7 @@ def test_o_comando_que_mudou_depois_do_sim_nao_abre(
     _Popen.chamadas = []
     monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr("shutil.which", lambda nome, **kw: f"/usr/bin/{nome}")
-    with pytest.raises(RuntimeError, match="pede o «sim» antes de abrir"):
+    with pytest.raises(RuntimeError, match="espera o «Aceitar e ligar» antes de abrir"):
         a07.abrir_a_configuracao_do_lancador(ctx, {"v": "retroarch"}, _Ponte())
     assert _Popen.chamadas == []
 
@@ -363,7 +363,7 @@ def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
     assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
     _ligar(lar, "retroarch")
     _mudar_a_entrada(lar, espera_o_sim=True)
-    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+    _clique_que_recusa(a07, ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
     assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
 
 
@@ -377,7 +377,7 @@ def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
     _mudar_o_instalado(lar, **mudanca)
-    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+    _clique_que_recusa(a07, ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
     assert "ext-conf" not in _linha_do_quadro(a07, ctx, "retroarch")
 
 
@@ -387,7 +387,7 @@ def test_o_alcance_que_falta_no_registro_nao_abre(
     _instalar(a07, ctx, _fonte(tmp_path, "retroarch"))
     _ligar(lar, "retroarch")
     _mudar_a_entrada(lar, alcances_aceitos=[PREFIXO_DO_COMANDO + "retroarch"])
-    _clique_que_recusa(a07, ctx, monkeypatch, "pede o «sim» antes de abrir")
+    _clique_que_recusa(a07, ctx, monkeypatch, "espera o «Aceitar e ligar» antes de abrir")
 
 
 @pytest.mark.parametrize("plantado", [["../fora", "--x"], ["/usr/bin/fora"]])
