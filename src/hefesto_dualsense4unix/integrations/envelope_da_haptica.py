@@ -1,11 +1,12 @@
 """O envelope da háptica por áudio do jogo, dito no barramento (``jogo.haptica``).
 
-O-GATILHO-E-A-HAPTICA-DO-JOGO-VIRAM-EVENTOS-PARA-AS-EXTENSOES-01. O RMS dos canais 3-4 (os
-motores), de 0 a 1, sai como ``{uniq, jogador, intensidade: [esq, dir], t}``; a senoide de fundo
-de escala vale 1. Sem gravador novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe. Nos
-dois transportes é o que o controle recebe: a placa do cabo já traz o ganho e o portão, e no rádio
-o envelope aplica os da ponte. Janelas de 20 ms, passo de 0,02, teto de 50 por segundo e batida
-de 250 ms enquanto não é zero; o zero sempre chega, com a fonte seca ou com o jogo que sai.
+O RMS dos canais 3-4 (os motores), de 0 a 1, sai como
+``{uniq, jogador, intensidade: [esq, dir], t}``; a senoide de fundo de escala vale 1. Sem gravador
+novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe, e no rádio aplica o ganho e o portão da
+ponte. Janelas de 20 ms, passo de 0,02, teto de 50 por segundo e batida de 250 ms enquanto não é
+zero; o zero sempre chega. Só o que o jogo mandou conta: o tocador anota o que escreve no mesmo nó
+(:func:`anotar_o_proprio`) e o envelope o desconta, por canal e em potência, dos últimos
+:data:`OLHAR_PARA_TRAS_S`; o jogo só conta acima de :data:`FOLGA_DO_PROPRIO`.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import math
 import threading
 import time
 from array import array
+from collections import deque
 from collections.abc import Callable
 from operator import mul
 from typing import Any
@@ -33,11 +35,83 @@ INTERVALO_MINIMO_S = 1.0 / 50.0
 PERIODO_DA_BATIDA_S = 0.25
 SILENCIO_S = 0.5
 
+OLHAR_PARA_TRAS_S = 0.3
+FOLGA_DO_PROPRIO = 0.25
+ESCALA_DO_S16 = 32767.0
+
 _ATRIBUTO = "_envelopes_da_haptica_vistos"
 _TRAVA_DA_CRIACAO = threading.Lock()
 
 Nivel = tuple[float, float]
 ZERO: Nivel = (0.0, 0.0)
+
+_PROPRIO: dict[str, deque[tuple[float, float, float]]] = {}
+_TRAVA_DO_PROPRIO = threading.Lock()
+
+
+def _chave_do_controle(uniq: object) -> str:
+    """O controle pelos dígitos do endereço (a grafia da mesa e a do leitor casam)."""
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    texto = str(uniq or "")
+    return norm_mac(texto) or texto.lower()
+
+
+def anotar_o_proprio(dono: object, esquerdo: float, direito: float, agora: float) -> None:
+    """O que o Hefesto escreveu agora no nó do ``dono``: a potência média de cada motor.
+
+    ``esquerdo`` e ``direito`` são a amplitude ao quadrado média (0 a 1) do bloco que foi ao nó,
+    nos canais dos motores. Nunca levanta.
+    """
+    chave = _chave_do_controle(dono)
+    if not chave:
+        return
+    with _TRAVA_DO_PROPRIO:
+        fila = _PROPRIO.setdefault(chave, deque())
+        fila.append((agora, max(0.0, float(esquerdo)), max(0.0, float(direito))))
+        corte = agora - 2 * OLHAR_PARA_TRAS_S
+        while fila and fila[0][0] < corte:
+            fila.popleft()
+
+
+def esquecer_o_proprio(dono: object | None = None) -> None:
+    """O tocador de ``dono`` saiu (ou, sem dono, todos): o que ele anotou deixa de valer."""
+    with _TRAVA_DO_PROPRIO:
+        if dono is None:
+            _PROPRIO.clear()
+        else:
+            _PROPRIO.pop(_chave_do_controle(dono), None)
+
+
+def o_proprio_de(uniq: object, agora: float) -> Nivel:
+    """A potência própria de cada motor, na escala do PCM s16, a descontar neste instante.
+
+    O maior valor, em :data:`OLHAR_PARA_TRAS_S`, da média de dois blocos seguidos (a janela do
+    envelope, de 20 ms): o tocador escreve adiante do que o leitor ouve, e errar para cima só
+    cala o jogo por um instante, nunca o inventa.
+    """
+    with _TRAVA_DO_PROPRIO:
+        fila = _PROPRIO.get(_chave_do_controle(uniq))
+        if not fila:
+            return ZERO
+        recentes = [(e, d) for t, e, d in fila if agora - OLHAR_PARA_TRAS_S <= t <= agora]
+    if not recentes:
+        return ZERO
+    pares = [
+        ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+        for a, b in zip(recentes, recentes[1:] + recentes[-1:], strict=True)
+    ]
+    escala = ESCALA_DO_S16 * ESCALA_DO_S16
+    return (max(e for e, _ in pares) * escala, max(d for _, d in pares) * escala)
+
+
+def _sem_o_proprio(soma_dos_quadrados: float, n: int, proprio: float) -> float:
+    """A soma dos quadrados do que o jogo mandou: a total menos a própria, ou zero no resíduo."""
+    if proprio <= 0.0:
+        return soma_dos_quadrados
+    if soma_dos_quadrados / n <= proprio * (1.0 + FOLGA_DO_PROPRIO):
+        return 0.0
+    return soma_dos_quadrados - proprio * n
 
 
 class EnvelopeDaHaptica:
@@ -50,8 +124,10 @@ class EnvelopeDaHaptica:
         taxa: int,
         canais: int = CANAIS_DO_ENDPOINT,
         relogio: Callable[[], float] | None = None,
+        proprio: Callable[[float], Nivel] | None = None,
     ) -> None:
         self._dizer = dizer
+        self._proprio = proprio
         self._canais = int(canais)
         self._relogio = relogio or time.monotonic
         self._janela = max(1, round(int(taxa) * JANELA_S))
@@ -91,9 +167,14 @@ class EnvelopeDaHaptica:
                 self._n += tomar
                 pos += tomar
                 if self._n >= self._janela:
+                    soma_e, soma_d = float(self._soma[0]), float(self._soma[1])
+                    if self._proprio is not None:
+                        proprio_e, proprio_d = self._proprio(agora)
+                        soma_e = _sem_o_proprio(soma_e, self._n, proprio_e)
+                        soma_d = _sem_o_proprio(soma_d, self._n, proprio_d)
                     nivel = (
-                        _nivel(self._soma[0], self._n, ganho),
-                        _nivel(self._soma[1], self._n, ganho),
+                        _nivel(soma_e, self._n, ganho),
+                        _nivel(soma_d, self._n, ganho),
                     )
                     self._soma, self._n = [0, 0], 0
                     saiu = self._decidir(nivel, agora)
@@ -142,7 +223,7 @@ class EnvelopeDaHaptica:
         return ZERO
 
 
-def _nivel(soma_dos_quadrados: int, n: int, ganho: float = 1.0) -> float:
+def _nivel(soma_dos_quadrados: float, n: int, ganho: float = 1.0) -> float:
     """O RMS da janela de 0 a 1 (senoide de fundo de escala = 1), em degraus de ``PASSO``."""
     rms = math.sqrt(soma_dos_quadrados / n)
     bruto = min(1.0, max(0.0, ganho) * rms * math.sqrt(2.0) / 32768.0)
@@ -206,9 +287,10 @@ def espiar_a_haptica(
 ) -> Callable[[int], bytes]:
     """A mesma fonte de PCM, e cada bloco entregue passa pelo envelope deste controle.
 
-    ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles: o envelope diz o
-    que chega ao controle, como o do cabo. O bloco que não vai ao controle conta como zero, e
-    a fonte que seca (o leitor recebe vazio) manda o zero na hora, sem esperar o tique.
+    ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles: a conta é a do
+    controle, como a do cabo. O bloco que não vai ao controle conta como zero, e a fonte que
+    seca (o leitor recebe vazio) manda o zero na hora, sem esperar o tique. O que o Hefesto
+    mesmo tocou no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes.
     """
     entradas = _entradas_de(daemon, criar=True)
     if entradas is None or not uniq:
@@ -219,6 +301,7 @@ def espiar_a_haptica(
             lambda nivel, agora: _publicar(daemon, uniq, nivel, agora),
             taxa=taxa,
             canais=canais,
+            proprio=lambda agora: o_proprio_de(uniq, agora),
         )
         entrada = entradas[uniq] = _Entrada(envelope, taxa)
     envelope = entrada.envelope
