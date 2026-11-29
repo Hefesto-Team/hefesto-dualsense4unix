@@ -100,7 +100,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
         "`scripts/doctor.sh:3948` (`check_exame_da_mesa`) o roda — e o "
-        "`install.sh:4102` (`bash`) roda o doctor",
+        "`install.sh:4105` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
         "src/hefesto_dualsense4unix/mods/supervisor.py",

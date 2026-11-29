@@ -4074,15 +4074,18 @@ elif [[ "${DRY_RUN:-0}" -eq 1 && "${NO_PROTON_PIN}" -eq 0 ]]; then
     _faria "apagar as cópias velhas que o Hefesto deixou ao lado dos vdf da Steam (ficam a primeira e as cinco mais novas de cada família)"
     _faria "apagar de vez, sem lixeira e sem volta, a versão do Proton que o Hefesto extraiu e nenhum jogo usa (só com a Steam e os jogos fechados; --no-proton-pin evita)"
     # shellcheck disable=SC2086
-    _pp_sobras="$(PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}" ${PYTHON_DO_PINO} -c "${_PY_SOBRAS_DO_PROTON}" 2>/dev/null)" || _pp_sobras=""
-    if [[ -n "${_pp_sobras}" ]]; then
+    _pp_rc=0
+    _pp_sobras="$(PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}" ${PYTHON_DO_PINO} -c "${_PY_SOBRAS_DO_PROTON}" 2>/dev/null)" || _pp_rc=$?
+    if [[ "${_pp_rc}" -ne 0 ]]; then
+        _faria "  (não consegui ler quais versões sairiam; o install de verdade usa a mesma leitura)"
+    elif [[ -n "${_pp_sobras}" ]]; then
         while IFS= read -r _pp_linha; do
             _faria "  sairia: ${_pp_linha}"
         done <<<"${_pp_sobras}"
     else
         _faria "  (hoje nenhuma versão do Proton está nessa situação)"
     fi
-    unset _pp_sobras _pp_linha
+    unset _pp_sobras _pp_linha _pp_rc
 fi
 
 if [[ "${_steam_fechada_por_nos}" -eq 1 ]]; then
