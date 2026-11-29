@@ -722,10 +722,17 @@ if sudo -n true 2>/dev/null; then
             /etc/systemd/system/bluetooth.service.d/90-hefesto-debug.conf 2>/dev/null || true
         sudo rmdir /etc/systemd/system/bluetooth.service.d 2>/dev/null || true
     fi
-    if [[ -f /etc/sysctl.d/99-hefesto-bt-coredump.conf ]]; then
-        log "removendo captura forense do core_pattern (sysctl.d) e reaplicando defaults"
-        sudo rm -f /etc/sysctl.d/99-hefesto-bt-coredump.conf
-        sudo sysctl --system >/dev/null 2>&1 || true
+    if [[ -f /etc/sysctl.d/99-hefesto-bt-coredump.conf \
+          || -f /var/lib/hefesto-dualsense4unix/core-pattern.anterior ]]; then
+        log "desligando a captura forense e devolvendo o core_pattern ao de antes"
+        if [[ -f /usr/local/lib/hefesto-dualsense4unix/bt_crash_capture.sh ]] \
+           && sudo bash /usr/local/lib/hefesto-dualsense4unix/bt_crash_capture.sh --off >/dev/null 2>&1; then
+            :
+        else
+            sudo rm -f /etc/sysctl.d/99-hefesto-bt-coredump.conf
+            sudo sysctl --system >/dev/null 2>&1 || true
+            log "  não consegui devolver o core_pattern de antes — confira: cat /proc/sys/kernel/core_pattern"
+        fi
     fi
     sudo rm -f /usr/local/lib/hefesto-dualsense4unix/bt_bonds_restore.sh \
         /usr/local/lib/hefesto-dualsense4unix/bt_bonds_autorestore.sh \
@@ -866,6 +873,8 @@ for dele in registros:
             log "nome do adaptador revertido para '${_base}' (tirado o prefixo Nintendo)"
         fi
     done
+    sudo rm -f /var/lib/hefesto-dualsense4unix/apelidos-do-adaptador.tsv \
+        /var/lib/hefesto-dualsense4unix/apelidos-do-adaptador.tsv.novo 2>/dev/null || true
     _carimbo_do_acervo="$(date +%Y%m%d-%H%M%S)"
     if [[ -d /var/lib/hefesto-dualsense4unix/bt-bonds ]]; then
         if [[ "${KEEP_CONFIG}" -eq 1 ]]; then
@@ -1476,6 +1485,7 @@ if [[ -f "${CMDLINE_OWNERS_FILE}" ]]; then
     _cmdline_dono="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/kernel_cmdline.py"
     _own_autosusp="$(sed -n 's/^cmdline\.usbcore\.autosuspend=//p' "${CMDLINE_OWNERS_FILE}" | head -1)"
     _own_quirks="$(sed -n 's/^cmdline\.usbcore\.quirks=//p' "${CMDLINE_OWNERS_FILE}" | head -1)"
+    _own_anterior="$(sed -n 's/^cmdline\.usbcore\.autosuspend\.anterior=//p' "${CMDLINE_OWNERS_FILE}" | head -1)"
     if ! command -v python3 >/dev/null 2>&1 || [[ ! -f "${_cmdline_dono}" ]]; then
         log "cmdline: sem python3 ou sem ${_cmdline_dono} — reverta manualmente os params"
         log "  marcados 'hefesto' em ${CMDLINE_OWNERS_FILE} (${_cmdline_backend}; registro preservado)"
@@ -1483,11 +1493,11 @@ if [[ -f "${CMDLINE_OWNERS_FILE}" ]]; then
         log "cmdline: sudo indisponível — params NÃO revertidos (registro preservado;"
         log "  re-execute o uninstall com sudo para reverter)"
     else
-        _cmdline_plan="$(python3 - "${ROOT_DIR}" "${_cmdline_backend}" "${_own_autosusp}" "${_own_quirks}" <<'PYEOF'
+        _cmdline_plan="$(python3 - "${ROOT_DIR}" "${_cmdline_backend}" "${_own_autosusp}" "${_own_quirks}" "${_own_anterior}" <<'PYEOF'
 import os
 import sys
 
-root, backend, own_autosusp, own_quirks = sys.argv[1:5]
+root, backend, own_autosusp, own_quirks, anterior = sys.argv[1:6]
 sys.path.insert(0, os.path.join(root, "src"))
 from hefesto_dualsense4unix.integrations import kernel_cmdline as kc
 
@@ -1496,16 +1506,8 @@ if backend not in presentes:
     print("sem\t" + backend)
     raise SystemExit(0)
 tokens = list(presentes[backend].tokens)
-if own_autosusp == "hefesto" and kc.AUTOSUSPEND_TOKEN in tokens:
-    print("del\t" + kc.AUTOSUSPEND_TOKEN)
-if own_quirks in ("hefesto", "compartilhado"):
-    for tok in kc.tokens_for_param(tokens, kc.QUIRKS_PARAM):
-        rest, changed = kc.strip_quirks_token(tok)
-        if not changed:
-            continue
-        print("del\t" + tok)
-        if rest is not None:
-            print("add\t" + rest)
+for op, tok in kc.plano_de_devolucao(tokens, own_autosusp, own_quirks, anterior.split()):
+    print(op + "\t" + tok)
 PYEOF
 )" || _cmdline_plan=$'sem\t'"${_cmdline_backend}"
         _cmdline_args=()

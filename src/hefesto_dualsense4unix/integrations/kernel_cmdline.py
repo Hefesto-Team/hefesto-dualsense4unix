@@ -257,6 +257,39 @@ def apply_plan(tokens: Sequence[str], actions: Iterable[CmdlineAction]) -> list[
     return result
 
 
+def plano_de_devolucao(
+    tokens: Sequence[str],
+    dono_autosuspend: str,
+    dono_quirks: str,
+    anterior_autosuspend: Sequence[str] = (),
+) -> list[tuple[str, str]]:
+    """O que o uninstall faz no cmdline, como ``(op, token)`` com ``op`` em ``del`` e ``add``.
+
+    O ``usbcore.autosuspend=-1`` sai só quando o dono registrado é o produto; os tokens que o
+    plano tirou para pô-lo (``anterior_autosuspend``, gravados ao lado do dono no install)
+    voltam, se forem do mesmo parâmetro e ainda não estiverem lá. O quirk sai como no merge
+    inverso: só os ids do produto.
+    """
+    passos: list[tuple[str, str]] = []
+    if dono_autosuspend == OWNER_HEFESTO and AUTOSUSPEND_TOKEN in tokens:
+        passos.append(("del", AUTOSUSPEND_TOKEN))
+        ficam = [t for t in tokens if t != AUTOSUSPEND_TOKEN]
+        for token in dict.fromkeys(anterior_autosuspend):
+            if token in ficam or token == AUTOSUSPEND_TOKEN:
+                continue
+            if token.startswith(AUTOSUSPEND_PARAM + "="):
+                passos.append(("add", token))
+    if dono_quirks in (OWNER_HEFESTO, OWNER_COMPARTILHADO):
+        for token in tokens_for_param(tokens, QUIRKS_PARAM):
+            resto, mudou = strip_quirks_token(token)
+            if not mudou:
+                continue
+            passos.append(("del", token))
+            if resto is not None:
+                passos.append(("add", resto))
+    return passos
+
+
 def forbidden_reintroductions(actions: Iterable[CmdlineAction]) -> list[str]:
     """Violações da regra "nunca reintroduzir" nos tokens que o plano ADICIONA."""
     violations: list[str] = []

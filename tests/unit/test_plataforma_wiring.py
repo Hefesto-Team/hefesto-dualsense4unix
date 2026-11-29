@@ -91,7 +91,7 @@ class TestCmdlineGerenciado:
 
     def test_uninstall_reverte_so_o_registrado_como_nosso(self) -> None:
         assert "cmdline-owners.conf" in UNINSTALL
-        assert "strip_quirks_token" in UNINSTALL
+        assert "plano_de_devolucao" in UNINSTALL
         assert "preservado" in UNINSTALL
 
     def test_doctor_compara_proc_cmdline_e_configuration(self) -> None:
