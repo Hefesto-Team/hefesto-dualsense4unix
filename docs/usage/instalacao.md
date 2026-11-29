@@ -247,7 +247,9 @@ confere isso é o `hefesto-dualsense4unix doctor`.
 
 Desfaz o que o instalador fez: serviços, regras udev, arquivos de `modprobe.d` e
 do BlueZ, timers, módulos de kernel, os parâmetros de boot que o Hefesto pôs e
-as Opções de Inicialização da Steam.
+as Opções de Inicialização da Steam. O Steam Input volta a como estava antes do
+Hefesto, pela cópia que o primeiro instalador guardou ao lado de cada
+`localconfig.vdf` (sem cópia, fica como está; `--keep-steam-input` não o toca).
 
 Ficam, por padrão: a sua configuração, as cópias de pareamento do Bluetooth, o
 quirk de boot do USB (`--remove-usb-quirk` o tira) e o BlueZ corrigido
