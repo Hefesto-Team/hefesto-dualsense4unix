@@ -1267,6 +1267,7 @@ class _Mexida:
     html_conf: str = ""
     html_imp: str = ""
     html_mod: str = ""
+    html_sim: str = ""
     agora: tuple[str, ...] = ()
     ligas: dict[str, exp.Liga] = dataclasses.field(default_factory=dict)
     onde_escolhido: str = ""
@@ -1294,7 +1295,7 @@ class _Mexida:
         self.impedimentos = ()
         self.vistas = {}
         self.frases = {}
-        self.html_conf = self.html_imp = self.html_mod = ""
+        self.html_conf = self.html_imp = self.html_mod = self.html_sim = ""
         self.agora = ()
         self.ligas = {}
         self.onde_escolhido = self.conf_da_modificacao = self.nota_do_css = self.aba = ""
@@ -1585,10 +1586,21 @@ def _extensao_de(item: _Instalada) -> Any:
         chave=e.id, nome=e.nome, dica=dica, janela=JANELA_DA_EXTENSAO,
         versao=versao, selo=exp.SELO_DA_ORIGEM.get(e.origem, "Oficial"),
         ligada=e.ligada, menu=menu, processo=exp.processo_de(e.ligada, item.estado),
-        porque=item.porque, pede=_o_que_pede(item),
+        porque=item.porque, pede=_o_que_pede(item), exige_o_sim=_exige_o_sim(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
         atualizacao=_o_que_a_atualizacao_espera(item), ajustavel=ajustavel,
         abre_a_configuracao=configuracao)
+
+
+def _exige_o_sim(item: _Instalada) -> bool:
+    """A chave desligada abre a folha do «sim»: há permissão nova ou aviso por ver."""
+    from hefesto_dualsense4unix.mods.instalador import aceitos_de, aviso_por_ver
+    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim, permissoes_novas
+
+    e, m = item.entrada, item.manifesto
+    if e.ligada or m is None:
+        return False
+    return bool(permissoes_novas(aceitos_de(e), list(pedidos_do_sim(m))) or aviso_por_ver(e, m))
 
 
 def _o_que_a_engrenagem_abre(manifesto: Any) -> tuple[bool, bool]:
@@ -1614,10 +1626,10 @@ def _o_que_a_atualizacao_espera(item: _Instalada) -> tuple[str, ...]:
 
 
 def _o_que_pede(item: _Instalada) -> str:
-    """O aviso e as permissões da extensão cuja chave já armou o «sim»: a dica da chave.
+    """O aviso e as permissões da extensão cuja folha do «sim» já foi aberta: a chave diz
+    «Aceitar e ligar» e a folha traz o texto.
 
-    Vazio quando a chave não está armada (o próximo clique não liga), ou quando a extensão já
-    está ligada. O primeiro clique na chave não abre nada no cartão: as três ações moram no ⋮.
+    Vazio quando a folha ainda não foi aberta, ou quando a extensão já está ligada.
     """
     from hefesto_dualsense4unix.mods.instalador import aceitos_de, aviso_por_ver
     from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim, permissoes_novas
@@ -1685,7 +1697,7 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
     blocos["#ext-instalar"] = exp.instalar_html(*_MEXIDA.recusa_do_instalar)
     _seguir_o_meu_css(instaladas)
     janelas = (("#lanc-janela", _MEXIDA.html_conf), ("#imp-janela", _MEXIDA.html_imp),
-               ("#lanc-escolha", _ESCOLHA.miolo_novo))
+               ("#lanc-escolha", _ESCOLHA.miolo_novo), ("#sim-janela", _MEXIDA.html_sim))
     for seletor, miolo in janelas:
         if miolo:
             blocos[seletor] = miolo
@@ -1901,10 +1913,60 @@ def _a_pintura_agora(ctx: Contexto) -> dict[str, Any]:
     return _resposta(VIGIA.agora(), ctx.state)
 
 
+@gesto("07-lancadores.html", exp.GESTO_DO_SIM)
+def ver_o_sim_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """A chave da extensão que pede o «sim»: abre a folha com o aviso e cada permissão.
+
+    A folha se lê inteira e o «Aceitar e ligar» da folha é o gesto ``ligar-modificacao``, que liga
+    porque a folha já foi vista. A extensão que não pede nada (ou já está ligada) segue o
+    caminho da chave de sempre.
+    """
+    mod_id = _id_do_clique(o, exp.GESTO_DO_SIM)
+    miolo = _armar_o_sim(mod_id)
+    if miolo is None:
+        return _ligar_pela_chave(ctx, mod_id)
+    _MEXIDA.html_sim = miolo
+    return {**_a_pintura_agora(ctx), "armou": True}
+
+
+def _armar_o_sim(mod_id: str) -> str | None:
+    """Marca o «sim» como visto e devolve o miolo da folha; ``None`` quando não há o que ler."""
+    from hefesto_dualsense4unix.mods.instalador import (
+        aceitos_de,
+        aviso_por_ver,
+        ler_registro,
+        manifesto_instalado,
+    )
+    from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim, permissoes_novas
+    from hefesto_dualsense4unix.mods.supervisor import frase_do_pedido
+
+    lg = _lugares()
+    with _dizendo_a_recusa():
+        entrada = ler_registro(lg.registro).get(mod_id)
+        if entrada is None:
+            raise RuntimeError(f"«{mod_id}» não está instalada.")
+        if entrada.ligada:
+            return None
+        manifesto = manifesto_instalado(mod_id, lugares=lg)
+        pedidas = tuple(sorted(pedidos_do_sim(manifesto)))
+        aviso = aviso_por_ver(entrada, manifesto)
+        if not (permissoes_novas(aceitos_de(entrada), list(pedidas)) or aviso):
+            return None
+        _MEXIDA.vistas[mod_id] = (*pedidas, aviso)
+        _guardar_as_frases(mod_id, manifesto, entrada)
+        return exp.sim_miolo_html(
+            entrada.nome, aviso,
+            [(x, frase_do_pedido(x, manifesto)) for x in pedidos_do_sim(manifesto)], mod_id)
+
+
 @gesto("07-lancadores.html", "ligar-modificacao", grava="_ligar_ou_desligar_a_modificacao")
 def ligar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """A chave da extensão. Permissão nova pede um segundo clique, depois de mostrada."""
-    recado = _ligar_ou_desligar_a_modificacao(_id_do_clique(o, "ligar-modificacao"))
+    return _ligar_pela_chave(ctx, _id_do_clique(o, "ligar-modificacao"))
+
+
+def _ligar_pela_chave(ctx: Contexto, mod_id: str) -> dict[str, Any]:
+    recado = _ligar_ou_desligar_a_modificacao(mod_id)
     if recado is None:
         return {**_a_pintura_agora(ctx), "armou": True}
     return {**_a_pintura_agora(ctx), "recado": recado}
@@ -1945,6 +2007,7 @@ def _ligar_ou_desligar_a_modificacao(mod_id: str) -> str | None:
             return None
         ligar(mod_id, permissoes_vistas=pedidas, aviso_visto=aviso, lugares=lg)
         _MEXIDA.vistas.pop(mod_id, None)
+        _MEXIDA.html_sim = ""
         if _MEXIDA.menu == mod_id:
             _MEXIDA.menu = _MEXIDA.permissoes = ""
     REGISTRO.esquecer()
@@ -2783,7 +2846,7 @@ PROVAS: list[dict[str, Any]] = []
 SEM_ECO: tuple[str, ...] = (
            desenho.ADICIONAR, desenho.PROCURAR_O_ARQUIVO,
            "ligar-modificacao", "configurar-modificacao", "guardar-opcao-da-modificacao",
-           exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR,
+           exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR, exp.GESTO_DO_SIM,
            "mais-da-modificacao", "instalar-modificacao", "escolher-arquivo-da-modificacao",
            exp.GESTO_DE_IMPORTAR, exp.GESTO_DE_TIRAR, dtema.GESTO_DE_EXPORTAR,
            exp.GESTO_DO_PARAR, exp.GESTO_DA_CHAVE_DA_EXTENSAO,

@@ -50,20 +50,20 @@ _PERMISSAO = "Acrescentar um lançador de jogos e abrir os jogos que ele lista."
 
 
 def test_o_primeiro_clique_na_chave_so_arma_sem_abrir_o_menu(lar, ctx, tmp_path) -> None:  # noqa: F811
-    """A chave armada diz «Aceitar e ligar», com o aviso e as permissões na dica; nada abre.
+    """A chave armada diz «Aceitar e ligar», com o aviso e as permissões na folha; nada abre.
 
     Prova da D-2410-O-CARTAO-DA-EXTENSAO-NAO-ABRE-PAINEL.
     """
     a07 = _a07()
     _instalar(a07, ctx, _fonte(tmp_path, permissoes=("rede:local",), extra={"aviso": _AVISO}))
-    primeiro = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
+    primeiro = a07.ver_o_sim_da_modificacao(ctx, {"v": "toque"}, _Ponte())
     lista = primeiro["blocos"][".ext-lista"]
     assert primeiro.get("armou") is True and _entrada(lar, "toque").ligada is False
     assert 'class="ext-menu' not in lista, "o clique na chave abriu o ⋮ dentro do cartão"
     assert "Ver permissões" not in lista and "ext-perm" not in lista
     assert exp.ROTULO_DO_SIM in lista and 'class="nj-tog pede"' in lista
-    dica = lista.split('class="nj-tog pede"', 1)[1].split('data-dica="', 1)[1].split('"', 1)[0]
-    assert dica.index(_AVISO) < dica.index("Usar a rede desta casa"), dica
+    folha = primeiro["blocos"]["#sim-janela"]
+    assert folha.index(_AVISO) < folha.index("Usar a rede desta casa"), folha
     segundo = a07.ligar_modificacao(ctx, {"v": "toque"}, _Ponte())
     assert segundo["recado"] == "Toque ligada." and _entrada(lar, "toque").ligada is True
     assert exp.ROTULO_DO_SIM not in segundo["blocos"][".ext-lista"]
@@ -82,11 +82,11 @@ def test_o_mais_continua_com_as_tres_acoes(lar, ctx, tmp_path) -> None:  # noqa:
 
 
 def test_a_chave_armada_e_do_desenho() -> None:
-    """A chave com o pedido: a palavra do «sim» e a dica com o pedido inteiro."""
+    """A chave com o pedido: a palavra do «sim» e a dica curta, que abre a folha."""
     ext = exp.Extensao("t", "Tema", "Muda as cores.", "#", ligada=False, pede="Usa a rede.")
     html = exp.extensao_html(ext)
     assert f'<span class="txt">{exp.ROTULO_DO_SIM}</span>' in html
-    assert 'data-dica="Usa a rede."' in html
+    assert f'data-dica="{exp.DICA_DO_SIM}"' in html
     assert "Desligada" in exp.extensao_html(ext._replace(pede=""))
 
 

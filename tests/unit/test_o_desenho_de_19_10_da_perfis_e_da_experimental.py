@@ -252,7 +252,7 @@ def test_a_janela_generica_da_extensao_tem_um_cartao_por_grupo_e_fecha_pelo_x() 
 def test_a_janela_da_extensao_com_agora_no_desenho_e_o_arranjo_c() -> None:
     """O arranjo C escolhido em 22/10/2026: a coluna «Agora», os grupos em abas e o «Parar tudo»."""
     janela = _janela(_ler(SETE), _ID)
-    abas = re.findall(r'<label for="mj-aba-\d+">([^<]*)</label>', janela)
+    abas = re.findall(r'<label for="mj-aba-\d+">([^<]*)', janela)
     assert abas == ["Aparelhos", "Controle", "Conexão", "Geral", "Luz e vibração", "Avançado",
                     "Página da extensão"], abas
     assert janela.count(" checked>") >= 1 and 'id="mj-aba-0" checked' in janela
