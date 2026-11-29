@@ -69,9 +69,22 @@ def test_o_publicar_regrava_a_parte_do_ignore(tmp_path: Path, monkeypatch) -> No
     assert "mockup/02-diferente.html" in (raiz / ".ignore").read_text(encoding="utf-8")
 
 
+def test_a_pagina_em_trabalho_listada_nao_reprova_e_a_sem_declaracao_sim(tmp_path: Path) -> None:
+    raiz, ensaio, publicado = _arvore(tmp_path)
+    texto = "docs/specs.html\nmockup/01-igual.html\nmockup/02-diferente.html\n"
+    desenho = _desenho()
+    assert desenho.divergencia_que_reprova(
+        texto, raiz, ensaio, publicado, em_trabalho={"02-diferente.html"}) == ([], [])
+    assert desenho.divergencia_que_reprova(
+        texto, raiz, ensaio, publicado, em_trabalho=set()) == ([], ["mockup/02-diferente.html"])
+    assert desenho.divergencia_que_reprova(
+        "docs/specs.html\n", raiz, ensaio, publicado,
+        em_trabalho={"01-igual.html"}) == (["mockup/01-igual.html"], [])
+
+
 def test_o_ignore_da_arvore_de_verdade_esta_em_dia() -> None:
     texto = (RAIZ / ".ignore").read_text(encoding="utf-8")
-    faltam, sobram = _desenho().divergencia_do_ignore(texto)
+    faltam, sobram = _desenho().divergencia_que_reprova(texto)
     assert (faltam, sobram) == ([], []), (
         "o `.ignore` diverge da árvore: rode `scripts/check_o_desenho_aprovado.py --ignore`")
     assert "docs/specs.html" in texto.splitlines()
