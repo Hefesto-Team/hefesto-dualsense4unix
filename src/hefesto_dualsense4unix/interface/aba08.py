@@ -751,8 +751,7 @@ def linha_do_controle(c):
               </div>
             </div>
             <div class="gc-resumo">
-{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}
-              {_pacote08.LINHA_DO_TESTE_NO_CARTAO}
+{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.LINHA_DO_TESTE_NO_CARTAO}
             </div>
           </div>'''
 
@@ -1495,19 +1494,6 @@ def _desenho_do_acionador() -> str:
     A tabela e a folha das cores saem: a página tem UMA (`TABELA_DAS_CORES`), e o
     `data-colorway` ganha endereço (`acionador-desenho`) para seguir o controle escolhido.
     """
-    cor = _pacote08.campos_do_acionador(CENA_DO_RADIO)["acionador-desenho"]
-    return _o_dualsense_na_janela("ac-", "acionador-desenho", cor, com_gesto=True)
-
-
-def _desenho_do_teste() -> str:
-    """O mesmo DualSense na janela do teste, com o prefixo ``tc-`` e sem gesto nos botões."""
-    cor = _pacote08.campos_do_acionador(CENA_DO_RADIO)["acionador-desenho"]
-    return _o_dualsense_na_janela(_pacote08.PREFIXO_DO_TESTE, "teste-desenho", cor,
-                                  com_gesto=False)
-
-
-def _o_dualsense_na_janela(prefixo: str, campo: str, cor: str, *, com_gesto: bool) -> str:
-    """O `dualsense.svg` com os `id` prefixados, a cor endereçada em `campo` e sem tamanho fixo."""
     cru = (R / "assets" / "control-svg" / "dualsense.svg").read_text(encoding="utf-8")
     cru = cru[cru.index("<svg"):]
     cru, tabelas = _CORES_NO_DESENHO.subn("", cru)
@@ -1516,23 +1502,20 @@ def _o_dualsense_na_janela(prefixo: str, campo: str, cor: str, *, com_gesto: boo
             f"ERRO em 08-conexoes: o `dualsense.svg` trouxe {tabelas} tabela(s) de cor (com a "
             "folha dentro) onde a janela do acionador espera uma — a segunda ficaria na página "
             "vencendo a da janela.")
+    cor = _pacote08.campos_do_acionador(CENA_DO_RADIO)["acionador-desenho"]
     cru = re.sub(r'<svg data-colorway="[^"]*"',
-                 f'<svg data-campo="{campo}" data-hef-alvo="atributo" '
+                 '<svg data-campo="acionador-desenho" data-hef-alvo="atributo" '
                  f'data-hef-atributo="data-colorway" data-colorway="{cor}"', cru, count=1)
     ids = set(re.findall(r'\sid="([^"]+)"', cru))
-    cru = re.sub(r'(\sid=")([^"]+)"', lambda m: f'{m.group(1)}{prefixo}{m.group(2)}"', cru)
+    cru = re.sub(r'(\sid=")([^"]+)"', r'\1ac-\2"', cru)
     cru = re.sub(r"url\(#([^)]+)\)",
-                 lambda m: f"url(#{prefixo}{m.group(1)})" if m.group(1) in ids else m.group(0),
-                 cru)
+                 lambda m: f"url(#ac-{m.group(1)})" if m.group(1) in ids else m.group(0), cru)
     cru = re.sub(r'href="#([^"]+)"',
-                 lambda m: f'href="#{prefixo}{m.group(1)}"' if m.group(1) in ids else m.group(0),
-                 cru)
+                 lambda m: f'href="#ac-{m.group(1)}"' if m.group(1) in ids else m.group(0), cru)
     cru = re.sub(r"#([A-Za-z_][\w-]*)(?=[\s,{.:>\[)])",
-                 lambda m: f"#{prefixo}{m.group(1)}" if m.group(1) in ids else m.group(0), cru)
+                 lambda m: f"#ac-{m.group(1)}" if m.group(1) in ids else m.group(0), cru)
     cru = re.sub(r'<svg\s', '<svg class="ac-svg" ', cru, count=1)
     cru = re.sub(r'(<svg[^>]*?)\swidth="[^"]*"\sheight="[^"]*"', r"\1", cru, count=1)
-    if not com_gesto:
-        return cru.strip()
     trocam = {peca for peca, _, _ in _pacote08._botoes_do_desenho()}
     return re.sub(
         r'<g ([^>]*)data-entrada="([^"]+)"',
@@ -1733,7 +1716,6 @@ def _cena_do_desenho() -> dict:
 
 CENA_CRUA_DO_RADIO = _cena_do_desenho()
 CENA_DO_RADIO = _pacote08.com_a_falta(CENA_CRUA_DO_RADIO, _pacote08.OPCAO_DA_FALTA or "a")
-_QUEM_SE_TESTA_NO_ENSAIO = _pacote08._quem_recebe(CENA_DO_RADIO)
 CAMPOS_DO_RADIO = _pacote08.campos_da_secao(CENA_DO_RADIO)
 SALA_DO_DESENHO = _pacote08.html_da_sala(CENA_DO_RADIO, com_hz=True)
 
@@ -2626,9 +2608,7 @@ if __name__ == "__main__":
         raise SystemExit("ERRO: a marca da legenda mudou no fim.html")
     TELAS = "\n".join(t.strip() for t in (TELA_MAPEAR,
                                              _pacote08.html_do_acionador(CENA_DO_RADIO,
-                                                                         _desenhos_do_acionador()),
-                                             _pacote08.html_do_teste(
-                                                 _desenho_do_teste(), _QUEM_SE_TESTA_NO_ENSAIO),
+                                                                         _desenhos_do_acionador()), _pacote08.html_do_teste(CENA_DO_RADIO, _desenho_do_acionador()),
                                              _pacote08.html_da_grade_de_tipos(), TELA_SENTADA,
                                              TELA_FIM, TELA_EM_PE, TELA_MAPEAR_PORTAS))
     x = x.replace(MARCA, TELAS + "\n\n" + MARCA, 1)
