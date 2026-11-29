@@ -13,7 +13,8 @@ tinha ``aceite_anterior`` vazio.
 MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas): ``_trocar_o_codigo`` apagando a
 guarda reprova o voltar e a guarda; o ``dar_por_provada`` soltando o aceite reprova a volta
 depois da prova; sem a marca de troca e a espera, a volta com a extensão ligada deixa o processo
-velho vivo; sem o commit esperando, a atualização sozinha desfaz a volta.
+velho vivo; sem o commit esperando, a atualização sozinha desfaz a volta; sem religar a que
+esperava o «sim», a de antes volta desligada, esperando um «sim» que já tinha.
 """
 from __future__ import annotations
 
@@ -204,3 +205,63 @@ def test_o_comando_mod_voltar_diz_a_frase_e_recusa_sem_guarda(
     assert feito.exit_code == 0, feito.output
     assert "voltou para a versão 0.1.0" in feito.output
     assert ler_registro(lar.registro)["exemplo"].versao == "0.1.0"
+
+
+def test_a_volta_da_que_espera_o_sim_devolve_a_de_antes_ligada(
+        lar: Lugares, remoto: Path) -> None:
+    _instalar_ligada(lar, remoto)
+    _publicar(remoto, "0.2.0", permissoes=("ler:estado", "rede:internet"))
+    feito = instalador.atualizar("exemplo", lugares=lar)
+    nova = ler_registro(lar.registro)["exemplo"]
+    assert feito.permissoes_novas == ["rede:internet"]
+    assert not nova.ligada and nova.espera_o_sim
+
+    instalador.voltar("exemplo", lugares=lar)
+
+    gravada = ler_registro(lar.registro)["exemplo"]
+    assert gravada.versao == "0.1.0" and gravada.permissoes_aceitas == ["ler:estado"]
+    assert gravada.ligada and not gravada.espera_o_sim, "a de antes esperou o sim que já tinha"
+
+
+def test_a_volta_da_que_espera_o_sim_sem_o_aceite_guardado_segue_esperando(
+        lar: Lugares, remoto: Path) -> None:
+    _instalar_ligada(lar, remoto)
+    _publicar(remoto, "0.2.0", permissoes=("ler:estado", "rede:internet"))
+    instalador.atualizar("exemplo", lugares=lar)
+    registro = ler_registro(lar.registro)
+    registro["exemplo"].aceite_anterior = None
+    registro["exemplo"].permissoes_aceitas = []
+    gravar_registro(lar.registro, registro)
+
+    instalador.voltar("exemplo", lugares=lar)
+
+    gravada = ler_registro(lar.registro)["exemplo"]
+    assert gravada.versao == "0.1.0" and not gravada.ligada and gravada.espera_o_sim
+
+
+def test_a_volta_anota_o_gesto_antes_de_marcar_a_troca_e_recusa_se_a_atual_nao_para(
+        lar: Lugares, remoto: Path, monkeypatch) -> None:
+    _instalar_ligada(lar, remoto)
+    _publicar(remoto, "0.2.0")
+    instalador.atualizar("exemplo", lugares=lar)
+    gravacoes: list[str] = []
+    de_verdade = instalador.mudar_o_registro
+
+    def espia(*args, **kwargs):
+        diario = lar.diario_dos_gestos
+        gravacoes.append(diario.read_text("utf-8") if diario.exists() else "")
+        return de_verdade(*args, **kwargs)
+
+    monkeypatch.setattr(instalador, "mudar_o_registro", espia)
+    monkeypatch.setattr(instalador, "esperar_parar", lambda *_a, **_k: False)
+    try:
+        instalador.voltar("exemplo", lugares=lar, por="comando")
+    except InstalacaoRecusadaError as exc:
+        assert "não parou" in str(exc)
+    else:
+        raise AssertionError("voltou com a versão de agora viva")
+    assert gravacoes and all(
+        "[gesto] mod voltar exemplo por=comando" in g for g in gravacoes), gravacoes
+    gravada = ler_registro(lar.registro)["exemplo"]
+    assert gravada.versao == "0.2.0" and gravada.ligada and not gravada.em_troca
+    assert (lar.codigo / ".exemplo.anterior").is_dir()
