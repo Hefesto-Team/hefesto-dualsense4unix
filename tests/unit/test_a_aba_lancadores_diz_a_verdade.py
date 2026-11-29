@@ -1300,7 +1300,9 @@ def test_cancelar_o_seletor_nao_e_erro_nem_noticia(a07, ctx, desenho,
     a07.adicionar_lancador(ctx, {"gesto": desenho.ADICIONAR, "v": ""}, p)
 
     assert a07.procurar_o_arquivo(
-        ctx, {"gesto": desenho.PROCURAR_O_ARQUIVO, "forma": {}}, p) is None
+        ctx, {"gesto": desenho.PROCURAR_O_ARQUIVO,
+              "forma": {desenho.NOVO_ROTULO: "Ryujinx"}}, p) is None
+    assert len(p.pedidos) == 1, "com o nome dito o seletor abre"
     assert p.chamadas == [], f"cancelar GRAVOU alguma coisa: {p.chamadas}"
 
 
