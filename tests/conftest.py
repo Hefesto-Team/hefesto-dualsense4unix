@@ -3969,6 +3969,50 @@ def _nenhum_teclado_vivo_na_pergunta_da_permissao(
     finally:
         maquina.RAIZ_DAS_ENTRADAS = antes
 
+@pytest.fixture(autouse=True, scope="session")
+def _nenhum_jogo_da_maquina_na_pergunta_do_jogo_aberto(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[None]:
+    """As raízes que ``quem_o_jogo_le`` lê saem de pastas VAZIAS: o jogo da máquina não entra.
+
+    ``ha_jogo_aberto`` (a pergunta do ``repor()``, do ``JOGO_ABERTO`` e do alto-falante) lê o
+    ``/proc``, o ``/sys`` e o ``/dev`` da máquina para ver jogo de qualquer lançador, e a guarda do
+    ``steam_game_running`` não a cobre: com um jogo aberto, todo teste que a chamasse sem dublê
+    passava a depender do que está aberto, e não do código. Medido em 29/11/2026 sobre os 56
+    arquivos de teste que tocam a pergunta (1.964 testes): 8 testes de 5 arquivos liam o ``/proc``
+    ou o ``/sys`` reais. Quem precisa de um jogo monta o seu de mentira e passa a raiz, ou
+    aponta a constante com o ``monkeypatch``.
+    """
+    try:
+        from hefesto_dualsense4unix.integrations import quem_o_jogo_le, reposicao_dos_lancadores
+    except ModuleNotFoundError as erro:  # pragma: no cover
+        if not _o_produto_nao_roda_neste_ambiente(erro):
+            raise
+        yield
+        return
+
+    antes = (
+        quem_o_jogo_le.RAIZ_PROC,
+        quem_o_jogo_le.RAIZ_SYS,
+        quem_o_jogo_le.RAIZ_DEV,
+        reposicao_dos_lancadores.RAIZ_PROC,
+    )
+    proc = str(tmp_path_factory.mktemp("proc-sem-jogo"))
+    quem_o_jogo_le.RAIZ_PROC = proc
+    quem_o_jogo_le.RAIZ_SYS = str(tmp_path_factory.mktemp("sys-sem-jogo"))
+    quem_o_jogo_le.RAIZ_DEV = str(tmp_path_factory.mktemp("dev-sem-jogo"))
+    reposicao_dos_lancadores.RAIZ_PROC = proc
+    try:
+        yield
+    finally:
+        (
+            quem_o_jogo_le.RAIZ_PROC,
+            quem_o_jogo_le.RAIZ_SYS,
+            quem_o_jogo_le.RAIZ_DEV,
+            reposicao_dos_lancadores.RAIZ_PROC,
+        ) = antes
+
+
 _ESCRITA_DO_SERVICO = "escrita_do_servico"
 
 _UNIDADE_DO_SERVICO = f"{_NOME_DO_PRODUTO}.service"
