@@ -1509,7 +1509,6 @@ class TocadorDoRumble:
         return bloco
 
     def _anotar_o_que_vai_ao_no(self, bloco: bytes) -> None:
-        """Diz ao envelope do controle o que este bloco põe nos motores. Nunca levanta."""
         try:
             quadros = np.frombuffer(bloco, dtype=_FLOAT32_LE).reshape(-1, CANAIS_DA_HAPTICA)
             esquerdo = float(np.mean(np.square(quadros[:, 2], dtype=np.float64)))

@@ -59,9 +59,9 @@ class _Relogio:
 def relogio(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Relogio]:
     r = _Relogio()
     monkeypatch.setattr(eh, "time", SimpleNamespace(monotonic=r.monotonic))
-    eh.esquecer_o_proprio()
+    eh._PROPRIO.clear()
     yield r
-    eh.esquecer_o_proprio()
+    eh._PROPRIO.clear()
 
 
 def _daemon() -> Any:
