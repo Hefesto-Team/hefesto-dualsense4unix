@@ -2429,9 +2429,8 @@ class Daemon:
     def seguir_o_foco_no_toque(self) -> bool:
         """Com o pad virtual de pé, de quem é o touchpad: True é do computador (cursor e clique).
 
-        Fora da janela de jogo (leitura crua do foco, a mesma da supressão), depois de
-        `FOLGA_FORA_DO_JOGO_SEC`, é do computador; o jogo em foco o devolve ao pad virtual na hora.
-        Não toca o pad virtual. Sem leitura útil do foco (detector cego, `unknown`) nada muda.
+        Fora da janela de jogo (foco cru, como na supressão), passada a `FOLGA_FORA_DO_JOGO_SEC`;
+        o jogo em foco o devolve ao pad na hora. Sem foco legível nada muda.
         """
         agora = time.monotonic()
         if agora - self._foco_do_toque_lido_em < LEITURA_DO_FOCO_DA_SUPRESSAO_SEC:

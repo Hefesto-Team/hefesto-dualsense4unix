@@ -159,11 +159,10 @@ PECA_DO_DESKTOP = "desktop"
 
 
 def _cursor_do_desktop(daemon: Any) -> Any:
-    """O nó que o touchpad move com o pad virtual de pé, criado na primeira vez. Nunca levanta.
+    """O nó do cursor que o touchpad move com o pad virtual de pé, criado na primeira vez.
 
-    O mouse virtual do desktop não coexiste com o pad virtual (ligar um desliga o outro), então
-    o touchpad ganha um nó só dele (`CursorDoToque`: REL_X, REL_Y e o esquerdo, com o clique que
-    solta sozinho de quem para de dar notícia). Falha ao criar devolve `None` e vale até o pad cair.
+    O mouse virtual do desktop não coexiste com o pad virtual, então o touchpad tem um nó só dele
+    (`CursorDoToque`). Falha ao criar devolve `None` e vale até o pad cair. Nunca levanta.
     """
     cursor = getattr(daemon, "_cursor_do_desktop", None)
     if cursor is not None:
@@ -180,12 +179,10 @@ def _cursor_do_desktop(daemon: Any) -> Any:
 
 
 def dispatch_touchpad_no_desktop(daemon: Any) -> None:
-    """Com o pad virtual de pé e fora do jogo, só o touchpad do P1 é do cursor do desktop.
+    """Com o pad virtual de pé e fora do jogo, o touchpad do P1 move o cursor e clica.
 
-    O movimento do dedo vira cursor, na mesma sensibilidade do mouse do desktop, e o clique do
-    touchpad vira o botão esquerdo; os demais botões e os analógicos seguem no pad virtual. Só
-    age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso): do contrário o sistema
-    já move e clica, e o leitor não acumula. Nunca levanta.
+    Só age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso); do contrário o
+    sistema já move e clica. Botões e analógicos seguem no pad virtual. Nunca levanta.
     """
     reader = getattr(daemon, "_touchpad_reader", None)
     if reader is None:
@@ -216,14 +213,16 @@ def dispatch_touchpad_no_desktop(daemon: Any) -> None:
 def soltar_o_touchpad_do_desktop(daemon: Any, *, destruir: bool = False) -> None:
     """O touchpad volta ao pad virtual: o clique sai e o movimento acumulado se perde.
 
-    `destruir` também derruba o nó (o pad virtual caiu). Nunca levanta.
+    `destruir` também derruba o nó. Nunca levanta.
     """
     cursor = getattr(daemon, "_cursor_do_desktop", None)
     if cursor:
-        with contextlib.suppress(Exception):
+        try:
             cursor.clicar(PECA_DO_DESKTOP, False)
             if destruir:
                 cursor.stop()
+        except Exception as exc:
+            logger.warning("touchpad_no_desktop_soltar_falhou", err=str(exc))
     if destruir and cursor is not None:
         daemon._cursor_do_desktop = None
     discard_touchpad_motion(daemon)
