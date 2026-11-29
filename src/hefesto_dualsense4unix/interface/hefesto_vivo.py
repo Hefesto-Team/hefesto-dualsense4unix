@@ -2572,8 +2572,9 @@ class Piloto:
         pagina = self.pagina
 
         def ler() -> None:
+            mesa = list(getattr(self, "_mesa_de_agora", ()))
             dado, porque = arranjo_desta_maquina.lido_ou_porque(
-                arranjo_desta_maquina.para_a_pagina)
+                lambda: arranjo_desta_maquina.para_a_pagina(os_controles=lambda: mesa))
             GLib.idle_add(lambda: self._entregar(pagina, dado, porque=porque))
 
         pacotes.fios.soltar("arranjo-desta-maquina", ler)

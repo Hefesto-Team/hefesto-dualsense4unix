@@ -1388,7 +1388,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       : (tipoAgora ? "" : '<option value="" selected></option>') + TIPOS_DO_APARELHO.map(function (t) {
           return '<option value="' + t[0] + '"' + (t[0] === tipoAgora ? " selected" : "") + ">" + t[1] + "</option>";
         }).join("");
-    h += '<label class="campo"><span>Tipo</span><span class="sel"><i style="background:' + emAtributo(cor) + '"></i>'
+    if (!quem.controle) h += '<label class="campo"><span>Tipo</span><span class="sel"><i style="background:' + emAtributo(cor) + '"></i>'
       + '<select class="tipo-do-aparelho"' + (daMaquina ? "" : g("aparelho-tipo"))
       + (edita && !daMaquina ? "" : " disabled") + ' aria-label="Tipo do aparelho">' + opcoes + "</select></span></label>";
     return h + estadoDoAparelho(n, quem);
@@ -2180,7 +2180,11 @@ if (location.hash === '#registro') { document.addEventListener('DOMContentLoaded
     const b = e.target.closest && e.target.closest('.modo-auto');
     if (b) setTimeout(() => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'), 0);
   });
-  const fechar = () => document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+  const fechar = () => {
+    document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+    if (alvo && !alvo.isConnected) esconder();
+  };
   document.addEventListener('contextmenu', e => {
     e.preventDefault(); fechar();
     const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.setAttribute('role', 'menu');
@@ -2211,6 +2215,19 @@ if (location.hash === '#registro') { document.addEventListener('DOMContentLoaded
     }
     setTimeout(fechar, 0);
   });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.r-exportar[aria-haspopup="menu"]');
+    if (!b) return;
+    const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.id = 'menu-exportar';
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Exportar o perfil'); m.style.minWidth = '250px';
+    m.innerHTML = '<button type="button" role="menuitem" data-gesto="exportar" data-v="meu" data-dica="O arquivo inteiro, como está aqui">Para outro computador meu</button>'
+      + '<button type="button" role="menuitem" data-gesto="exportar" data-v="compartilhar" data-dica="Sai sem a identidade dos seus controles; os ajustes seguem o número do jogador">Para compartilhar</button>';
+    document.body.append(m);
+    const r = b.getBoundingClientRect();
+    m.style.right = (innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
 })();
 (() => {
   const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
