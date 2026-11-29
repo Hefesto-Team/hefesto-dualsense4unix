@@ -139,7 +139,7 @@ def cmd_led(
     color: str = typer.Option(..., help="Cor em hex (#FF0080) ou nome r,g,b."),
     brightness: int | None = typer.Option(
         None, "--brightness", min=0, max=100,
-        help="Luminosidade 0-100%% (depende do serviço em execução).",
+        help="Luminosidade, de 0 a 100%.",
     ),
 ) -> None:
     """Aplica cor (e luminosidade opcional) na lightbar."""
