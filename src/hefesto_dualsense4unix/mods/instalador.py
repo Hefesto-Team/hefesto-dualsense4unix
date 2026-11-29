@@ -1634,12 +1634,17 @@ def _gravar_o_ligar(lg: Lugares, feita: Entrada) -> None:
     """Leva ao registro de AGORA só os campos que o ``ligar`` mexe na linha da extensão.
 
     O preparo demora até dez minutos: o que outro gesto gravou nas outras extensões nesse meio
-    (e o que a atualização gravou nesta) fica, em vez de voltar ao que o ``ligar`` leu antes.
+    fica, em vez de voltar ao que o ``ligar`` leu antes. A instalação que trocou o código desta
+    extensão nesse meio (outro ``commit`` ou outro ``instalada_em``) recusa sem gravar nada: o «sim»
+    foi ao código lido, e o código novo não o herda.
     """
     def _leva(registro: dict[str, Entrada]) -> None:
         atual = registro.get(feita.id)
         if atual is None:
             raise InstalacaoRecusadaError(f"«{feita.id}» não está instalada.")
+        if (atual.commit, atual.instalada_em) != (feita.commit, feita.instalada_em):
+            raise InstalacaoRecusadaError(
+                f"«{feita.nome}» mudou enquanto ligava; veja de novo antes de ligar.")
         for campo in _CAMPOS_DO_LIGAR:
             setattr(atual, campo, copy.deepcopy(getattr(feita, campo)))
 
