@@ -76,8 +76,8 @@ def pac():
 
 @pytest.fixture
 def gesto(pac):
-    fn = pac.gesto_da_pagina("03-gatilhos.html", "modo")
-    assert fn is not None, "03-gatilhos.html:modo perdeu o dono"
+    fn = pac.gesto_da_pagina("03-gatilhos.html", "imersao")
+    assert fn is not None, "03-gatilhos.html:imersao perdeu o dono"
     return fn
 
 
@@ -104,7 +104,7 @@ def _ctx(pac):
 
 def _clique() -> dict[str, str]:
     """Um modo NOVO no L2, para haver o que gravar."""
-    return {"uniq": UNIQ, "lado": "e", "valor": "Rigid"}
+    return {"uniq": UNIQ, "lado": "e", "valor": "acionamento:Rigid"}
 
 
 def test_o_clique_grava_no_disco(pac, gesto, disco) -> None:

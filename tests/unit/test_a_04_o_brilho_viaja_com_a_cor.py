@@ -223,7 +223,6 @@ def test_sem_brilho_no_perfil_o_campo_nao_viaja(a04, ctx, monkeypatch):
 
 @pytest.mark.parametrize(("nome", "clique", "espera"), [
     ("cor", {"hex": "#FF8000"}, ["led_set_detalhado"]),
-    ("apagar", {}, ["led_set_detalhado"]),
 ])
 def test_os_tres_gestos_de_cor_passam_pela_porta_detalhada(
         a04, ctx, monkeypatch, nome, clique, espera):
@@ -242,15 +241,8 @@ def test_os_tres_gestos_de_cor_passam_pela_porta_detalhada(
     assert [c[0] for c in p.chamadas] == espera
 
 
-def test_o_apagar_manda_preto_e_o_brilho_nao_o_altera(a04, ctx, monkeypatch):
+def test_o_preto_sai_preto_com_o_brilho_junto(a04):
     """`int(0 * b)` é `0` para qualquer `b` — o preto sai preto com o campo junto."""
-    import pacotes
-
-    _com_o_perfil(monkeypatch, a04, {"leds": {"lightbar_brightness": 0.5}})
-    p = PonteDeMentira({"status": "ok", "aplicado_em": [UNIQ], "guardado_em": []})
-    fn = pacotes.gesto_da_pagina("04-iluminacao.html", "apagar")
-    fn(ctx, {"controle": "p1", "uniq": UNIQ}, p)
-    assert p.chamadas[0][1] == ((0, 0, 0),)
     assert a04._com_o_brilho((0, 0, 0), 0.5) == (0, 0, 0)
 
 

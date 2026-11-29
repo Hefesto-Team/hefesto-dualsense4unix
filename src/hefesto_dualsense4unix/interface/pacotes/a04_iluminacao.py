@@ -2107,29 +2107,6 @@ def _quem_e(ctx: Contexto, c: dict[str, Any]) -> str:
     return f"{numero} ({modelo})" if modelo else numero
 
 
-@gesto("04-iluminacao.html", "apagar", grava="gravar_pelo_gesto")
-def apagar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Desligar": o brilho da barra vai a 0%, e a cor fica.
-
-    Não é `lightbar.reset` (esse devolve a cor AUTOMÁTICA, o outro botão). O desfecho se lê como no
-    `cor` (`sem_resposta_do_daemon`): sem resposta, "Desligar" deixa a barra ACESA, a cara de "não
-    cliquei direito".
-
-    O apagado é o brilho, não a cor (D-2509-O-DESLIGAR-E-O-BRILHO-EM-ZERO,
-    A-04-PERGUNTA-AO-DAEMON-VIVO-01, 25/09/2026): o preto ia ao disco como a cor e desde 22/09 o
-    preto é «não opinou», então a troca manual, o boot e o «Salvar perfil» acendiam a barra de novo
-    e o laranja escolhido se perdia. O brilho em 0% sobrevive a reaplicar o perfil
-    (`_guardar_o_apagado_no_perfil`); para acender, o trilho ou um tom da guia (`_escrever_a_cor`,
-    `religar`). Pelo mesmo caminho de escrita, com brilho 0: o preto que sai é `int(c * 0)` e o
-    daemon guarda o 0%.
-    """
-    _nao_no_automatico(ctx)
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("apagar: o clique não disse em qual controle")
-    _escrever_a_cor(ctx, p, uniq, (0, 0, 0), apagando=True, brilho=0.0)
-
-
 def _pct_pedido(o: dict[str, Any]) -> int:
     """Os 0-100 que o trilho mandou, validados PELO ESQUEMA e não por uma conta local.
 
@@ -2834,13 +2811,10 @@ METODOS = {"coop.sync"}
 
 
 PAGINA = "04-iluminacao.html"
-PISO_DA_ABA = 7
+PISO_DA_ABA = 6
 PROVAS = [
     {"pagina": PAGINA, "gesto": "cor", "clique": {"hex": "#FF8000"},  # (noqa-acento)
      "chama": [("led_set_detalhado", [(255, 128, 0)],
-                {"uniq": "aa:bb:cc:00:00:01"})]},
-    {"pagina": PAGINA, "gesto": "apagar", "clique": {},  # (noqa-acento)
-     "chama": [("led_set_detalhado", [(0, 0, 0)],
                 {"uniq": "aa:bb:cc:00:00:01"})]},
     {"pagina": PAGINA, "gesto": "player", "clique": {"player": "2"},  # (noqa-acento)
      "chama": [("identity_number_set", ["aa:bb:cc:00:00:01", 2], {}),

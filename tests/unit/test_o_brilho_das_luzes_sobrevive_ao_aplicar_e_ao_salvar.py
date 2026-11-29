@@ -175,7 +175,6 @@ def _gestos_que_gravam() -> list[str]:
 CLIQUES: dict[str, dict[str, Any]] = {
     "cor": {"hex": "8000FF"},
     "brilho": {"valor": "40", "tipo": "input", "evento": "change"},
-    "apagar": {},
     "brilho-luzes": {"luzes": "forte"},
     "modo-da-luz": {"tipo": "button", "evento": "click", "modo": "personalizado"},
     "efeito-da-luz": {"valor": "sem_efeito"},

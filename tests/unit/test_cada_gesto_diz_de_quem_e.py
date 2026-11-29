@@ -100,7 +100,6 @@ def test_todo_gesto_das_dez_tem_camada() -> None:
 
 A_ABA_AINDA_TRAZ = {
     ("01-jogar.html", "modo-dos-controles"),
-    ("04-iluminacao.html", "apagar"),
 }
 
 
@@ -110,7 +109,6 @@ SEM_BOTAO_NA_PAGINA = {
     ("07-lancadores.html", "importar-na-modificacao"),
     ("07-lancadores.html", "tirar-da-modificacao"),
     ("07-lancadores.html", "exportar-o-tema-da-modificacao"),
-    ("03-gatilhos.html", "modo"),
     ("09-sistema.html", "atualizacoes-anteriores"),
     ("09-sistema.html", "peca-da-atualizacao"),
 }

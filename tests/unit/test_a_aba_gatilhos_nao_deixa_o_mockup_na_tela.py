@@ -182,7 +182,7 @@ class _PonteDeMentira:
         return registrar
 
 
-@pytest.mark.parametrize("nome_do_gesto", ["modo", "imersao"])
+@pytest.mark.parametrize("nome_do_gesto", ["imersao"])
 def test_o_lugar_vazio_nao_alcanca_a_ponte(a03, nome_do_gesto):
     """Os dois gestos de escolha da coluna recusam antes de falar com o daemon."""
     from pacotes import Contexto, gesto_da_pagina
@@ -332,7 +332,7 @@ class _PonteQueRecusa:
 @pytest.mark.parametrize(
     ("gesto_", "clique", "cru", "esperado"),
     [
-        ("modo", {"lado": "d", "modo": "SemiAutoGun"},
+        ("imersao", {"lado": "d", "valor": "acionamento:SemiAutoGun"},
          "end (3) deve ser > start (5)",
          "Fim (3) precisa ser maior que Início (5)"),
     ],
@@ -364,12 +364,12 @@ def test_a_recusa_que_o_tradutor_nao_conhece_volta_inteira(a03):
     """
     from pacotes import Contexto, gesto_da_pagina
 
-    fn = gesto_da_pagina(PAGINA, "modo")
+    fn = gesto_da_pagina(PAGINA, "imersao")
     ponte = _PonteQueRecusa("o hidraw sumiu no meio do caminho")
     ctx = Contexto(state={"active_profile": "régua"}, mesa=MESA,
                    conectados=[FALSO], estados={})
     with pytest.raises(RuntimeError) as recusa:
-        fn(ctx, {"lado": "e", "modo": "Rigid", "uniq": FALSO["uniq"]}, ponte)
+        fn(ctx, {"lado": "e", "valor": "acionamento:Rigid", "uniq": FALSO["uniq"]}, ponte)
     assert str(recusa.value) == "o hidraw sumiu no meio do caminho"
 
 

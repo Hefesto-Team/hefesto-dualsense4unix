@@ -2343,50 +2343,6 @@ MIRA_SEM_O_CONTROLE = (
 MIRA_CINZA_NO_NATIVO = _camada.MIRA_CINZA_NO_NATIVO
 
 
-def mira(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O liga do «Analógico virtual» — o movimento DESTE controle vira um analógico dele.
-
-    O corpo do gesto `analogico-virtual` da Calibrar giroscópio; a aba Controles do todo
-    (15/10/2026) não tem mais o chip, e o liga da 02 é o «Mira virtual» de cada analógico.
-
-    Decisão de 23/09/2026: um botão virtual ao lado do giroscópio e do
-    acelerômetro, chamado Mira Virtual.
-
-    O QUE ESTE GESTO FAZ, na ordem do interruptor de sensor (`sensor`, acima):
-
-    1. **LÊ o estado** do bloco `mira` do `daemon.state_full` — o que o tique
-       deste controle está usando agora. Sem ele, RECUSA
-       (:data:`SEM_LEITURA_DA_MIRA`) em vez de chutar;
-    2. **CHAMA `mira.set` com UM campo só**, o `ligada`, que acende no lado
-       guardado (o `lado` do bloco). A sensibilidade e o
-       «Ignorar tremor até» são da tela Calibrar sensores, e mandar os três
-       aqui reafirmaria os números do usuário a cada clique;
-    3. **NO MODO NATIVO NÃO PEDE NADA** — A-MIRA-POR-MOVIMENTO-NA-TELA-02,
-       decisão de 24/09/2026: fica cinza no Nativo, sem gravar. O
-       chip está cinza (`mira-fora`), e o clique recusa ANTES da ponte com
-       :data:`MIRA_CINZA_NO_NATIVO` — quem recusa é a camada (`pacotes/camada.py`,
-       aplicada pelo `@gesto`), não um `if` aqui. O daemon tem a MESMA guarda
-       (`status: "nativo"`), porque o estado que esta tela leu é de um tique
-       atrás: a recusa dele volta pela mesma frase.
-
-    ELE GRAVA NO PERFIL DO USUÁRIO, e por isso declara `grava=`: o chip é a opinião
-    DESTE controle (`ControllerOverrides.movimento`), e `mira.set` a leva ao
-    disco no mesmo pedido em que passa a valer no tique.
-    """
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("mira: o clique não disse em qual controle")
-    agora = _analogico_virtual(ctx.por_uniq(uniq))
-    if agora is None:
-        raise RuntimeError(SEM_LEITURA_DA_MIRA)
-    corpo = _corpo(p.mira_set_detalhado(ligada=not agora, uniq=uniq))
-    if corpo is None:
-        raise RuntimeError(
-            "o Hefesto não confirmou a mira: ou ele parou, ou este controle se "
-            "desligou")
-    _recusa_da_mira(corpo)
-
-
 def _recusa_da_mira(corpo: dict[str, Any]) -> None:
     """Levanta a frase de quem recusou a mira; `ok` passa."""
     if corpo.get("status") == "nativo":

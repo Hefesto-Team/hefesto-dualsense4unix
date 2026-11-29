@@ -158,6 +158,18 @@ def _gesto(pac, nome: str):
     return fn
 
 
+def _gesto_modo(pac):
+    imersao = _gesto(pac, "imersao")
+    return lambda ctx, o, p: imersao(ctx, _pela_imersao(o), p)
+
+
+def _pela_imersao(o: dict) -> dict:
+    """O clique de um modo, na forma que o `<select>` da coluna manda: a chave da lista."""
+    chave = o.get("valor") or o.get("modo")
+    resto = {k: v for k, v in o.items() if k not in ("valor", "modo")}
+    return {**resto, "valor": "sem_efeito" if chave == "Off" else f"acionamento:{chave}"}
+
+
 def _triggers_gravados(prof: Any) -> Any:
     override = (prof.controllers or {}).get(CHAVE)
     assert override is not None, (
@@ -169,7 +181,7 @@ def _triggers_gravados(prof: Any) -> Any:
 def test_escolher_um_modo_grava_no_perfil(pac, disco) -> None:
     """A queixa de uso, no caso mais simples: escolher `Rígido` no L2 e ir jogar."""
     _, gravados = disco
-    _gesto(pac, "modo")(_ctx(pac),
+    _gesto_modo(pac)(_ctx(pac),
                         {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
 
@@ -203,7 +215,7 @@ def test_um_efeito_de_imersao_grava_o_modo_com_os_ajustes_dele(pac, disco) -> No
 def test_o_clique_num_lado_nao_da_dono_ao_outro(pac, disco) -> None:
     """O R2 continua herdando a seção GLOBAL do perfil."""
     _, gravados = disco
-    _gesto(pac, "modo")(_ctx(pac),
+    _gesto_modo(pac)(_ctx(pac),
                         {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
 
@@ -218,9 +230,9 @@ def test_o_segundo_lado_soma_e_nao_substitui(pac, disco) -> None:
     """Clicar nos dois lados deixa os DOIS no disco — a soma é o esperado."""
     _, gravados = disco
     ctx = _ctx(pac)
-    _gesto(pac, "modo")(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
+    _gesto_modo(pac)(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
-    _gesto(pac, "modo")(ctx, {"uniq": UNIQ, "lado": "d", "valor": "Off"},
+    _gesto_modo(pac)(ctx, {"uniq": UNIQ, "lado": "d", "valor": "Off"},
                         PonteDeMentira())
 
     trig = _triggers_gravados(gravados[-1])
@@ -235,7 +247,7 @@ def test_a_secao_global_do_perfil_fica_intacta(pac, disco) -> None:
     from hefesto_dualsense4unix.profiles.schema import TriggersConfig
 
     _, gravados = disco
-    _gesto(pac, "modo")(_ctx(pac),
+    _gesto_modo(pac)(_ctx(pac),
                         {"uniq": UNIQ, "lado": "e", "valor": "Pulse"},
                         PonteDeMentira())
 
@@ -250,13 +262,13 @@ def test_nada_mudou_nada_grava(pac, disco) -> None:
 
     _, gravados = disco
     ctx = _ctx(pac)
-    _gesto(pac, "modo")(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
+    _gesto_modo(pac)(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
     assert len(gravados) == 1
     esquecer_o_rascunho()
 
     p2 = PonteDeMentira()
-    _gesto(pac, "modo")(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
+    _gesto_modo(pac)(ctx, {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         p2)
     assert len(gravados) == 1, (
         "regravou um perfil idêntico — um `profile.switch` no meio de uma "
@@ -270,7 +282,7 @@ def test_o_aparelho_recusou_o_disco_nao_guarda(pac, disco) -> None:
     """Guardar o que o aparelho recusou seria prometer amanhã o que não fez hoje."""
     _, gravados = disco
     with pytest.raises(RuntimeError):
-        _gesto(pac, "modo")(_ctx(pac),
+        _gesto_modo(pac)(_ctx(pac),
                             {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                             PonteDeMentira(aceita=False))
     assert gravados == [], (
@@ -282,7 +294,7 @@ def test_sem_perfil_ativo_aplica_e_nao_levanta(pac, disco) -> None:
     """O efeito FOI para o aparelho; dizer "não deu" seria mentir do lado caro."""
     _, gravados = disco
     p = PonteDeMentira()
-    saida = _gesto(pac, "modo")(_ctx(pac, ativo=""),
+    saida = _gesto_modo(pac)(_ctx(pac, ativo=""),
                                 {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                                 p)
 
@@ -298,7 +310,7 @@ def test_perfil_que_nao_abre_aplica_grava_nada_e_nao_levanta(
     """O NOME PUBLICADO PODE NÃO EXISTIR PARA ESTE LEITOR — achado em 05/09/2026."""
     gravados = perfil_que_nao_abre
     p = PonteDeMentira()
-    saida = _gesto(pac, "modo")(_ctx(pac, ativo=SUMIU),
+    saida = _gesto_modo(pac)(_ctx(pac, ativo=SUMIU),
                                 {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                                 p)
     assert p.enviados, "o gatilho não chegou ao aparelho"
@@ -336,7 +348,7 @@ def test_a_falha_de_abrir_o_perfil_diz_as_duas_metades(
     from pacotes.a03_gatilhos import _E_TAMBEM, _assunto
 
     gravados = perfil_que_nao_abre
-    saida = _gesto(pac, "modo")(_ctx(pac, ativo=SUMIU),
+    saida = _gesto_modo(pac)(_ctx(pac, ativo=SUMIU),
                                 {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                                 PonteDeMentira())
 
@@ -362,8 +374,7 @@ def test_a_falha_de_abrir_o_perfil_diz_as_duas_metades(
 
 @pytest.mark.parametrize(
     ("gesto_", "clique"),
-    [("modo", {"lado": "e", "valor": "Rigid"}),
-     ("imersao", {"lado": "e", "valor": "rajada-que-sobe-sozinha",
+    [("imersao", {"lado": "e", "valor": "rajada-que-sobe-sozinha",
                   "forma": {"modo-chave-e": "Machine"}})])
 def test_os_gestos_que_gravam_carregam_a_frase(
         pac, perfil_que_nao_abre, gesto_, clique) -> None:
@@ -412,7 +423,7 @@ def test_a_falha_de_disco_diz_as_duas_metades(pac, monkeypatch) -> None:
     monkeypatch.setattr(loader, "save_profile", _explode, raising=False)
 
     with pytest.raises(RuntimeError) as erro:
-        _gesto(pac, "modo")(_ctx(pac),
+        _gesto_modo(pac)(_ctx(pac),
                             {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                             PonteDeMentira())
     frase = str(erro.value).lower()

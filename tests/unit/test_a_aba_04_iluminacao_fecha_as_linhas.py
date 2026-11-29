@@ -361,7 +361,7 @@ def test_o_recado_do_par_conta_a_consequencia(pac, a04):
         f"o recado não conta a gravação da cor: {saiu['recado']!r}")
 
 
-@pytest.mark.parametrize("gesto", ["cor", "apagar", "brilho", "brilho-luzes", "player"])
+@pytest.mark.parametrize("gesto", ["cor", "brilho", "brilho-luzes", "player"])
 def test_no_automatico_escrito_os_gestos_da_coluna_recusam(pac, a04, gesto):
     """O Automático deixa PARADO o que a coluna escolhe: a porta sem a tela também fecha."""
     caminho = _semear(automatico=True)
