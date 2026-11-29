@@ -630,3 +630,54 @@ def test_a_chave_do_pop_e_conferida_pela_impressao_digital() -> None:
         "a chave baixada do servidor de chaves deixou de ser conferida pela "
         "impressão digital antes de entrar no apt"
     )
+
+
+P3_CONTEINER = RAIZ / "scripts" / "maquina-limpa" / "p3-conteiner.sh"
+
+
+def test_o_p3_da_escada_sobe_as_imagens_do_ci() -> None:
+    """O `p3-conteiner.sh` sem `--imagem` sobe as imagens da matriz do `install-multi-distro`.
+
+    O P3 local e o job do CI respondem à mesma pergunta; uma lista que muda
+    sem a outra faz o ensaio local medir outra distro que a que o CI mede.
+    """
+    texto = P3_CONTEINER.read_text(encoding="utf-8")
+    achado = re.search(r"\|\|\s*IMAGENS=\(([^)]*)\)", texto)
+    assert achado, "o p3-conteiner.sh deixou de ter uma lista padrão de imagens"
+    do_p3 = set(achado.group(1).split())
+    matriz = _matriz("install-multi-distro")
+    do_ci = {str(e["image"]) for e in matriz}
+    assert do_p3 == do_ci, (
+        f"o P3 sobe {sorted(do_p3)} e o install-multi-distro mede {sorted(do_ci)}"
+    )
+    for entrada in matriz:
+        if entrada.get("fontes"):
+            assert f'[[ "${{img}}" == {entrada["image"]} ]]' in texto, entrada
+            assert f'fontes="{entrada["fontes"]}"' in texto, entrada
+
+
+def test_o_ci_instala_o_produto_com_o_piso_medido() -> None:
+    """Todo `pip install` do `ci.yml` que instala o produto leva o `-c constraints.txt`.
+
+    O produto é o `-e` da árvore ou o wheel: sem o piso, o CI resolve outra versão
+    das bibliotecas que o `install.sh` instala, e mede outra coisa.
+    """
+    yaml = pytest.importorskip("yaml")
+    dados = yaml.safe_load(CI_YML.read_text(encoding="utf-8"))
+    vistos: list[str] = []
+    sem_piso: list[str] = []
+    for nome, job in dados["jobs"].items():
+        for passo in job.get("steps", []):
+            corrido = str(passo.get("run", "")).replace("\\\n", " ")
+            for comando in re.split(r"\n|&&|;", corrido):
+                if "pip install" not in comando:
+                    continue
+                if " -e " not in comando and ".whl" not in comando:
+                    continue
+                vistos.append(f"{nome}: {comando.strip()}")
+                if "-c constraints.txt" not in comando:
+                    sem_piso.append(f"{nome}: {comando.strip()}")
+    assert any(".whl" in v for v in vistos), (
+        "a régua deixou de ver o wheel do smoke-multi-distro e leria só metade do CI"
+    )
+    assert sem_piso == [], f"instalam o produto sem o piso medido: {sem_piso}"
