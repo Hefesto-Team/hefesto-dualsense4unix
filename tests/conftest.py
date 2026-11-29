@@ -4207,6 +4207,7 @@ def _o_diario_da_maquina_nao_entra_no_teste(
 
 
 _NOMES_DO_DONO_DOS_FIOS = (
+    "hefesto_dualsense4unix.interface.registro_dos_fios",
     "hefesto_dualsense4unix.interface.pacotes.fios",
     "pacotes.fios",
 )

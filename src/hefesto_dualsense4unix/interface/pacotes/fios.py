@@ -4,20 +4,18 @@ O fio da janela é o do GTK: o que espera ali (subprocesso, `/sys`, IPC) congela
 janela inteira. O trabalho que espera vem para um fio daqui, e a resposta volta pelo
 escaninho de quem pediu (o tique seguinte a lê) ou por `GLib.idle_add`.
 
-Ficam fora os dois fios com o endereço no nome (`mesa_viva`, `a05_vibracao`): a régua 4
-de `test_o_registro_copiado_nao_entrega_o_endereco.py` os lê por `Thread(name=mascarar(…))`.
-O fio do diário em `abrir.py` também: ele nasce antes da vez da janela, e importar este pacote
-custa 176 módulos e meio segundo a quem só ia achar a janela aberta.
+Os dois fios com o endereço no nome (`mesa_viva`, `a05_vibracao`) e o do diário (`abrir.py`)
+montam o próprio `Thread` e o registram em `registro_dos_fios`, que este pacote usa: a régua 4
+de `test_o_registro_copiado_nao_entrega_o_endereco.py` os lê por `Thread(name=mascarar(…))`, e o
+diário nasce antes da janela, sem importar as abas.
 """
 from __future__ import annotations
 
-import contextlib
 import threading
-import weakref
 from collections.abc import Callable
 from typing import Any
 
-_SOLTOS: weakref.WeakSet[threading.Thread] = weakref.WeakSet()
+from hefesto_dualsense4unix.interface import registro_dos_fios
 
 
 def soltar(nome: str, alvo: Callable[..., Any], *args: Any) -> threading.Thread:
@@ -28,9 +26,8 @@ def soltar(nome: str, alvo: Callable[..., Any], *args: Any) -> threading.Thread:
     """
     if not nome:
         raise ValueError("fio sem nome: diga o que ele faz")
-    fio = threading.Thread(target=alvo, args=args, name=nome, daemon=True)
-    with contextlib.suppress(TypeError):
-        _SOLTOS.add(fio)
+    fio = registro_dos_fios.registrar(
+        threading.Thread(target=alvo, args=args, name=nome, daemon=True))
     fio.start()
     return fio
 
@@ -41,7 +38,7 @@ def vivos() -> list[threading.Thread]:
     A suíte pergunta isto ao fim de cada teste: fio da interface que passa da fronteira do teste
     corre em C (libudev, `/sys`) enquanto o teste seguinte muda o ambiente do processo.
     """
-    return [fio for fio in list(_SOLTOS) if getattr(fio, "is_alive", lambda: False)()]
+    return registro_dos_fios.vivos()
 
 
 class AindaNaoChegou(BaseException):

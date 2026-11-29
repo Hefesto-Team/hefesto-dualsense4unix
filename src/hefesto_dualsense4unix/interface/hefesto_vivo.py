@@ -263,7 +263,7 @@ BOOTSTRAP = r"""
     }
     const trilho_do_numero = el.classList.contains('num') && el.parentElement
       ? el.parentElement.querySelector(':scope > input[type="range"]') : null;
-    if(trilho_do_numero && sob_o_dedo(trilho_do_numero)) return 0;
+    if(trilho_do_numero && trilho_do_numero.offsetWidth > 0 && sob_o_dedo(trilho_do_numero)) return 0;
     const so_o_ponto = !!el.firstElementChild
       && Array.prototype.every.call(el.children, function(f){
            return f.classList.contains('pt') && !f.firstElementChild; });

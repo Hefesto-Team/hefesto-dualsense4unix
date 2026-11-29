@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.core.rumble import vale_o_padrao
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as _padroes
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
 from hefesto_dualsense4unix.interface.monta import MODO_AUTOMATICO, partes_do_modelo
+from hefesto_dualsense4unix.interface.registro_dos_fios import registrar as registrar_o_fio
 from hefesto_dualsense4unix.profiles import formas_de_haptica as _formas
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
 
@@ -718,7 +719,8 @@ def _repetir_o_padrao(ctx: Contexto, p: Any, uniq: str, padrao: str, motores: st
         except Exception as erro:
             print(f"[vibração] o padrão em teste parou: {erro}", file=sys.stderr)
 
-    fio = threading.Thread(target=voltas, name=mascarar(f"padrao-em-teste-{uniq}"), daemon=True)
+    fio = registrar_o_fio(
+        threading.Thread(target=voltas, name=mascarar(f"padrao-em-teste-{uniq}"), daemon=True))
     _REPIQUE_DO_PADRAO[uniq] = (fim, fio)
     _EM_TESTE.add(uniq)
     fio.start()
