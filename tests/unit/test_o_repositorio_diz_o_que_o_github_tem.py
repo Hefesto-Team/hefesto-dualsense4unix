@@ -153,7 +153,10 @@ def test_mordida_funcao_sem_aplicador_reprova(monkeypatch: pytest.MonkeyPatch) -
         lambda d: d["funções"]["wiki"].update(ligada=False),
         lambda d: d["funções"].pop("sponsor"),
         lambda d: d["seguranca"]["releases_imutaveis"].update(ligada=False),
-        lambda d: d["seguranca"].pop("linguagens_da_varredura"),
+        lambda d: (
+            d["seguranca"].update(varredura_de_codigo=True),
+            d["seguranca"].pop("linguagens_da_varredura"),
+        ),
         lambda d: d["seguranca"].update(grafo_de_dependencias=False),
         lambda d: d["rotulos"]["lista"][0].update(cor="#d73a4a"),
         lambda d: d["rotulos"]["lista"].append(dict(d["rotulos"]["lista"][0])),
@@ -830,16 +833,24 @@ def test_o_fluxo_do_actions_so_le_e_o_pr_de_fora_espera_aprovacao(gh: Mentira) -
     assert gh.estado["fluxo"]["default_workflow_permissions"] == "read"
 
 
-def test_a_varredura_de_codigo_liga_com_as_linguagens_e_a_deriva_volta(gh: Mentira) -> None:
+def test_a_varredura_de_codigo_padrao_fica_desligada_e_a_deriva_volta(gh: Mentira) -> None:
+    """D-2911-A-RELEASE-NAO-SAI-COM-ALERTA-ALTO-DE-CODIGO-ABERTO: a padrão fica desligada."""
     assert rodar("--aplicar", "--so", "seguranca") == 0
+    assert gh.estado["varredura"].get("state") != "configured"
+    gh.mudar(varredura={"state": "configured", "languages": ["python"], "query_suite": "default"})
+    assert rodar("--conferir", "--so", "seguranca") == 1
+    assert rodar("--aplicar", "--so", "seguranca") == 0
+    assert gh.estado["varredura"]["state"] == "not-configured"
+
+
+def test_a_varredura_padrao_ligada_pelo_arquivo_vai_com_as_linguagens(
+    gh: Mentira, tmp_path: Path
+) -> None:
+    ligada = _arquivo(tmp_path, lambda d: d["seguranca"].update(varredura_de_codigo=True))
+    assert rodar("--aplicar", "--so", "seguranca", arquivo=ligada) == 0
     v = gh.estado["varredura"]
     assert v["state"] == "configured" and sorted(v["languages"]) == ["actions", "python"]
     assert v["query_suite"] == "default"
-    gh.mudar(varredura={"state": "configured", "languages": ["python"], "query_suite": "default"})
-    assert rodar("--conferir", "--so", "seguranca") == 1
-    assert rodar("--aplicar", "--so", "seguranca") == 0 and sorted(
-        gh.estado["varredura"]["languages"]
-    ) == ["actions", "python"]
 
 
 def test_o_grafo_de_dependencias_que_o_github_nao_liga_por_api_so_se_mede(
