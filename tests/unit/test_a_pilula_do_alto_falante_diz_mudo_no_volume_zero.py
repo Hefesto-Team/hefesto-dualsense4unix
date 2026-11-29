@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -45,8 +46,15 @@ def _entrada(uniq: str, slot: int, transporte: str, *, volume: int, calado: bool
     }
 
 
+DESENHO = Path(__file__).resolve().parents[2] / "mockup" / "01-jogar.html"
+
+
 @pytest.fixture(autouse=True)
 def canal_acordado(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O pacote só emite o campo que a página tem onde pôr: aqui a página é o desenho, que é o
+    que o `--publicar` leva ao produto."""
+    enderecos = frozenset(re.findall(r'data-campo="([^"]+)"', DESENHO.read_text("utf-8")))
+    monkeypatch.setattr(a02, "_ENDERECOS", enderecos)
     monkeypatch.setattr(a02, "_CAMADA_1_QUANDO", [float("inf")])
     monkeypatch.setattr(a02, "_CAMADA_1_SELO", [a02._CAMADA_1_SELO[0] + 1])
     monkeypatch.setattr(a02, "_SONO", {u: audio_saida.CANAL_DORMINDO for u, _, _ in MESA})
