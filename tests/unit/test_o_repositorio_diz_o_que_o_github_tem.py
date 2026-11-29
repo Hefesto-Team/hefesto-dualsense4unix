@@ -1712,7 +1712,7 @@ def test_a_ideia_nao_precisa_do_doctor() -> None:
 
 
 def test_quem_mantem_o_repositorio_nao_e_relato_de_fora() -> None:
-    """A triagem só pede o doctor a quem relata de fora (`author_association` do evento)."""
+    """D-2911-A-TRIAGEM-SO-PEDE-O-DOCTOR-A-QUEM-RELATA-DE-FORA: o `author_association` do evento."""
     t = _modulo("triagem")
     nada = {"adicionar": [], "remover": [], "comentar": False}
     pede = {"adicionar": [t.ROTULO], "remover": [], "comentar": True}
