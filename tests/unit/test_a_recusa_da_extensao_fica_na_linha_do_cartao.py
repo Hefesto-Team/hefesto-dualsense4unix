@@ -13,8 +13,7 @@ A cura, na origem: ``_marcando_a_recusa`` guarda a palavra e a frase por extens�
 
 D-2911-A-RECUSA-DA-EXTENSAO-FICA-NA-LINHA-DO-CARTAO: a palavra do ligar é «Não ligou» (a do
 desenho escolhido) e a do atualizar é «Não atualizou», a mesma forma curta (por delegação, a
-validar
-pelo usuário).
+validar pelo usuário).
 
 MORDIDAS (29/11/2026, executadas sobre a cura e devolvidas):
 
