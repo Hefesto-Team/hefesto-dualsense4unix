@@ -5,8 +5,7 @@ O RMS dos canais 3-4 (os motores), de 0 a 1, sai como
 novo: ``espiar_a_haptica`` lê o PCM do leitor que já existe. Janelas de 20 ms, passo de 0,02, teto
 de 50 por segundo e batida de 250 ms enquanto não é zero; o zero sempre chega. Só o que o jogo
 mandou conta: o envelope desconta o máximo dos últimos ``OLHAR_PARA_TRAS_S`` da potência que o
-tocador anota (``anotar_o_proprio``), vezes o quadrado do ganho que o PCM lido já traz (o laço do
-cabo), e o jogo só vale acima de ``FOLGA_DO_PROPRIO`` disso.
+tocador anota, vezes o ganho do laço do cabo ao quadrado, acima de ``FOLGA_DO_PROPRIO``.
 """
 from __future__ import annotations
 
@@ -85,7 +84,6 @@ def o_proprio_de(uniq: object, agora: float) -> Nivel:
 
 
 def _ganho_do_laco(uniq: str) -> float:
-    """O fator que o laço do cabo põe nos motores deste controle, entre o tocador e a placa."""
     from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
 
     try:
@@ -135,9 +133,8 @@ class EnvelopeDaHaptica:
     ) -> None:
         """Um pedaço do PCM do endpoint (s16 nativo, ``canais`` intercalados). Nunca levanta.
 
-        ``ganho`` é o fator de amplitude que o controle leva por cima deste PCM (o do Hefesto
-        no rádio; 1 no cabo, cuja placa já o traz). ``no_pcm`` é o que este PCM já traz sobre o
-        que o tocador escreveu (o laço do cabo; 1 no rádio): o próprio desconta vezes o quadrado.
+        ``ganho`` é o que o controle leva por cima deste PCM (o da ponte no rádio; 1 no cabo);
+        ``no_pcm``, o que ele já traz sobre o que o tocador escreveu (o laço do cabo; 1 no rádio).
         """
         escala_do_proprio = max(0.0, float(no_pcm)) ** 2
         agora = self._relogio()
@@ -283,9 +280,8 @@ def espiar_a_haptica(
     """A mesma fonte de PCM, e cada bloco entregue passa pelo envelope deste controle.
 
     ``ganho`` e ``vai`` são os da ponte do rádio, que lê o PCM antes deles. O bloco que não vai ao
-    controle conta como zero, e a fonte que seca manda o zero na hora. O que o Hefesto mesmo tocou
-    no nó (:func:`anotar_o_proprio`) sai da conta, nos dois transportes; ``no_pcm`` é o ganho que
-    o PCM lido já traz sobre o que o tocador escreveu (o do laço, no cabo).
+    controle conta como zero, e a fonte que seca manda o zero na hora. O que o Hefesto tocou no
+    nó sai da conta, vezes ``no_pcm`` ao quadrado (o ganho do laço, no cabo).
     """
     entradas = _entradas_de(daemon, criar=True)
     if entradas is None or not uniq:
