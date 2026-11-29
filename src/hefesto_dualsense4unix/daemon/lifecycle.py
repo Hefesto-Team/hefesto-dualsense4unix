@@ -73,6 +73,7 @@ from hefesto_dualsense4unix.daemon.subsystems.rumble import (
 from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import PoolQueDizQuem, vigia_ativo
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
+from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.launch_env import MarcaDoEscritor
@@ -4885,7 +4886,7 @@ class Daemon:
 
     async def _start_central_do_radio(self) -> None:
         """Sobe a central e abre o dono do BlueZ — decisão registrada, 23/09."""
-        if os.environ.get("HEFESTO_DUALSENSE4UNIX_FAKE") == "1":
+        if fake_mode_enabled():
             return
         from hefesto_dualsense4unix.integrations.central_do_radio import CentralDoRadio
 
