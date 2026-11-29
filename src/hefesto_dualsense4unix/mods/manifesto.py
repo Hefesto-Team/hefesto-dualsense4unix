@@ -281,7 +281,7 @@ def aceita_a_api(faixa: str, versao: int = API_DAS_MODIFICACOES) -> bool:
     return all(contas[op](numero) for op, numero in _clausulas(faixa))
 
 
-_VERSAO_DO_HEFESTO = re.compile(r"^\d{1,4}(?:\.\d{1,4}){0,3}$")
+_VERSAO_DO_HEFESTO = re.compile(r"^\d{1,4}(?:\.\d{1,4}){0,3}\Z")
 NOME_DA_EXTENSAO_SEM_NOME = "A extensão"
 
 
