@@ -71,7 +71,7 @@ def test_o_manifesto_recusa_a_pagina_fora_da_pasta_ou_que_nao_e_html(
         mf.ler_manifesto(pasta)
 
 
-def test_o_manifesto_recusa_o_link_que_sai_da_pasta_e_o_arquivo_que_falta(
+def test_o_manifesto_recusa_o_link_que_sai_da_pasta_e_o_que_nao_e_utf8_e_a_falta_e_so_da_pagina(
         tmp_path: pathlib.Path) -> None:
     pasta = _pasta_com_a_pagina(tmp_path)
     fora = tmp_path / "fora.html"
@@ -81,8 +81,9 @@ def test_o_manifesto_recusa_o_link_que_sai_da_pasta_e_o_arquivo_que_falta(
     with pytest.raises(mf.ManifestoRecusadoError, match="fora da pasta"):
         mf.ler_manifesto(pasta)
     (pasta / "estudio" / "pagina.html").unlink()
+    m = mf.ler_manifesto(pasta)
     with pytest.raises(mf.ManifestoRecusadoError, match="não está na pasta"):
-        mf.ler_manifesto(pasta)
+        mf.texto_da_pagina(pasta, m.pagina)
     (pasta / "estudio" / "pagina.html").write_bytes(b"\xff\xfe<p>")
     with pytest.raises(mf.ManifestoRecusadoError, match="UTF-8"):
         mf.ler_manifesto(pasta)

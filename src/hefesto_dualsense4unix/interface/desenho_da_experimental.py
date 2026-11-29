@@ -966,12 +966,32 @@ def chave_da_aba(nome: str, itens: Sequence[OpcaoDaJanela]
     return chave, [o for o in itens if o is not chave]
 
 
-def _radio_da_aba(n: int | str, nome: str, aberta: str, mod: str) -> str:
+ABA_DA_PAGINA = "#página"
+
+
+def _aba_aberta(aba: str, nomes: Sequence[str], pagina: str | None) -> tuple[str, bool]:
+    """A aba que nasce aberta, o nome do grupo e se é a da página: o rótulo da página e o nome de
+    um grupo vivem em espaços separados, e quando iguais o grupo vence o nome solto; a página se
+    chama pelo :data:`ABA_DA_PAGINA`."""
+    if pagina is not None and aba == ABA_DA_PAGINA:
+        return "", True
+    if aba in nomes:
+        return aba, False
+    if pagina is not None and aba == pagina:
+        return "", True
+    return (nomes[0] if nomes else ""), False
+
+
+def _radio_da_aba(n: int | str, nome: str, aberta: str, mod: str, *, valor: str | None = None,
+                  marcada: bool | None = None) -> str:
     """O rádio de uma aba. Na janela de uma extensão a troca avisa o Hefesto (``GESTO_DA_ABA``):
-    a aba fica a aberta ao redesenhar, e a ação armada desarma."""
-    gesto_ = f' data-gesto="{GESTO_DA_ABA}" data-v="{_a(mod)}:{_a(nome)}"' if mod else ""
+    a aba fica a aberta ao redesenhar, e a ação armada desarma. ``marcada`` e ``valor`` são da aba
+    da página, que não nasce do texto do rótulo."""
+    chave = nome if valor is None else valor
+    gesto_ = f' data-gesto="{GESTO_DA_ABA}" data-v="{_a(mod)}:{_a(chave)}"' if mod else ""
+    marcado = (nome == aberta) if marcada is None else marcada
     return (f'<input type="radio" name="mj-aba"{gesto_} id="mj-aba-{n}"'
-            f'{" checked" if nome == aberta else ""}>')
+            f'{" checked" if marcado else ""}>')
 
 
 def _bolinha_da_aba(n: int | str, chave: OpcaoDaJanela | None) -> str:
@@ -1273,11 +1293,13 @@ def _secao_da_opcao(o: OpcaoDaJanela) -> str:
             f'<span>{_e(o.rotulo)}</span>{_nota_da_opcao(o)}</div>{_controle_da_opcao(o)}</div>')
 
 
-def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: str, mod: str) -> str:
+def _aba_da_pagina(n: int, pagina: tuple[str, str], aberta: bool, mod: str) -> str:
     """A aba da página própria da extensão no arranjo C: o rótulo do manifesto e a área isolada,
-    empilhada com as abas das opções sem roubar altura das outras."""
+    empilhada com as abas das opções sem roubar altura das outras. O rádio vem marcado por
+    ``aberta`` e se chama :data:`ABA_DA_PAGINA`, nunca pelo rótulo."""
     rotulo, area = pagina
-    return (f'{_radio_da_aba(n, rotulo, aberta, mod)}<label for="mj-aba-{n}">{_e(rotulo)}</label>'
+    radio = _radio_da_aba(n, rotulo, "", mod, valor=ABA_DA_PAGINA, marcada=aberta)
+    return (f'{radio}<label for="mj-aba-{n}">{_e(rotulo)}</label>'
             f'<div class="mj-tela" id="{PEDACO}tela-{n}">{area}</div>')
 
 
@@ -1296,8 +1318,7 @@ def _abas_das_opcoes(opcoes: Sequence[OpcaoDaJanela], aba: str, mod: str = "",
         return _cartoes_das_opcoes(opcoes)
     if pagina is not None and list(grupos) == [""]:
         grupos = {"Opções": grupos[""]}
-    da_pagina = pagina is not None and aba == pagina[0]
-    aberta = aba if aba in grupos or da_pagina else next(iter(grupos))
+    aberta, da_pagina = _aba_aberta(aba, list(grupos), pagina[0] if pagina else None)
     telas = []
     for n, (nome, itens) in enumerate(grupos.items()):
         chave, linhas = chave_da_aba(nome, itens)
@@ -1306,7 +1327,7 @@ def _abas_das_opcoes(opcoes: Sequence[OpcaoDaJanela], aba: str, mod: str = "",
             f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>'
             f'<div class="mj-tela" id="{PEDACO}tela-{n}">{_linhas_da_aba(n, linhas, chave)}</div>')
     if pagina is not None:
-        telas.append(_aba_da_pagina(len(telas), pagina, aberta, mod))
+        telas.append(_aba_da_pagina(len(telas), pagina, da_pagina, mod))
     partes = "".join(telas)
     return f'<div class="ac-card mj-abas" style="--n:{len(telas)}">{partes}</div>'
 
@@ -3154,8 +3175,7 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
     for a in acoes:
         if not a.cartao:
             acoes_da[a.grupo or primeiro].append(a)
-    da_pagina = pagina is not None and aba == pagina[0]
-    aberta = aba if aba in por_aba or da_pagina else primeiro
+    aberta, da_pagina = _aba_aberta(aba, nomes, pagina[0] if pagina else None)
     em_curso = gestao.em_curso if gestao else frozenset()
     nos_cartoes = acoes_dos_cartoes_html(mod, acoes, em_curso, armada, desligada, vereditos,
                                          estado)
@@ -3184,7 +3204,7 @@ def _abas_com_as_pecas(opcoes: Sequence[OpcaoDaJanela], aba: str, *, mod: str,
             f'<label for="mj-aba-{n}">{_e(nome)}{_bolinha_da_aba(n, chave)}</label>'
             f'<div class="mj-tela" id="{PEDACO}tela-{n}">{"".join(partes)}</div>')
     if pagina is not None:
-        telas.append(_aba_da_pagina(len(telas), pagina, aberta, mod))
+        telas.append(_aba_da_pagina(len(telas), pagina, da_pagina, mod))
     return f'<div class="ac-card mj-abas" style="--n:{len(telas)}">{"".join(telas)}</div>'
 
 

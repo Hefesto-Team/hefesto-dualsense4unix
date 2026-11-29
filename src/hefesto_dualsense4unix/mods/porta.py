@@ -1439,7 +1439,7 @@ class Porta:
             return False
         try:
             await asyncio.wait_for(evento.wait(), timeout=prazo_s)
-        except TimeoutError:
+        except (TimeoutError, asyncio.TimeoutError):
             return False
         return True
 
