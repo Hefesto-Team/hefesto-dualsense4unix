@@ -1150,7 +1150,8 @@ das extensões que estiver instalada:
 - sai pelo caminho do remover (o código, os dados, o que é da pessoa menos o `meu.css` e a linha do registro).
 
 A nova fica ligada quando alguma das antigas estava ligada e nada novo espera o «sim». A atualização sozinha que
-substitui outra não troca o código: espera o «Atualizar», com a frase «A versão X toma o lugar de «Y».». O
+substitui outra não troca o código: espera o «Atualizar», com a frase «A versão X toma o lugar de «Y».»; quando o
+endereço de «Y» passa a trazer outro `id` (a troca de id), a espera fica na linha de «Y», onde o «Atualizar» está. O
 `Resultado` da instalação traz os `id` que saíram (`substituidas`), e a linha de comando e a aba Experimental
 dizem «Saiu a «Y».» pelo nome que a substituída tinha no registro (sem ele, pelo `id`).
 

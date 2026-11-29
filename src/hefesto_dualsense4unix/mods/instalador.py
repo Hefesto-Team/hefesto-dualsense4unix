@@ -1323,6 +1323,11 @@ def instalar(
                 return Resultado(
                     _marcar_a_espera(lg, manifesto, commit, motivo), manifesto, novas, trocou=False
                 )
+        if sozinha and anterior is None and a_substituir:
+            motivo = _quem_toma_o_lugar(registro, manifesto, a_substituir)
+            for mod_id in a_substituir:
+                esperando = _marcar_a_espera(lg, manifesto, commit, motivo, mod_id)
+            return Resultado(esperando, manifesto, novas, trocou=False)
         seguia_ligada = anterior is not None and anterior.ligada
         antigas_ligadas = _parar_as_substituidas(lg, a_substituir)
         if seguia_ligada:
@@ -1570,10 +1575,14 @@ def _o_que_segura_a_atualizacao(
     if manifesto.preparar:
         return f"A versão {manifesto.versao} roda o preparo de novo, fora da caixa."
     if a_substituir:
-        registro = ler_registro(lg.registro)
-        nomes = ", ".join(f"«{registro[i].nome if i in registro else i}»" for i in a_substituir)
-        return f"A versão {manifesto.versao} toma o lugar de {nomes}."
+        return _quem_toma_o_lugar(ler_registro(lg.registro), manifesto, a_substituir)
     return ""
+
+
+def _quem_toma_o_lugar(registro: dict[str, Entrada], manifesto: Manifesto,
+                       a_substituir: Sequence[str]) -> str:
+    nomes = ", ".join(f"«{registro[i].nome if i in registro else i}»" for i in a_substituir)
+    return f"A versão {manifesto.versao} toma o lugar de {nomes}."
 
 
 _O_QUE_ENTROU = (
@@ -1598,10 +1607,12 @@ def _o_que_entrou(novas: Sequence[str]) -> list[str]:
     return ([f"pede {', '.join(restam)}"] if restam else []) + trechos
 
 
-def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str) -> Entrada:
-    """Grava na linha da extensão a versão que espera o «Atualizar»; o código fica."""
+def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str,
+                     mod_id: str = "") -> Entrada:
+    """Grava na linha da extensão (``mod_id``, ou a do manifesto) a versão que espera o
+    «Atualizar»; o código fica."""
     def _marca(registro: dict[str, Entrada]) -> Entrada:
-        entrada = registro[manifesto.id]
+        entrada = registro[mod_id or manifesto.id]
         entrada.versao_esperando = manifesto.versao
         entrada.commit_esperando = commit
         entrada.motivo_da_espera = motivo
