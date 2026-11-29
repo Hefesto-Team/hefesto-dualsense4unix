@@ -475,8 +475,17 @@ class Atuador(Protocol):
         """Devolve o canal deste controle ao valor do perfil."""
 
 
+def _o_radio_nunca_cede(_uniq: str) -> bool:
+    return False
+
+
 class TatoVivo:
-    """A fila de eventos, a política, o teto e a volta. Sem efeito próprio."""
+    """A fila de eventos, a política, o teto e a volta. Sem efeito próprio.
+
+    ``radio_cede`` diz, por controle, que a ponte do rádio dele cede ao governador: o evento
+    novo não abre escrita ``0x31`` naquele controle nos atuadores que declaram
+    ``cede_ao_radio``. O que já está escrito segue o seu prazo e a sua volta.
+    """
 
     def __init__(
         self,
@@ -519,6 +528,14 @@ class TatoVivo:
         self.meus_toques: Any = None
         self.queda: Any = None
         self.cena = IntensidadeDaCena()
+        self.radio_cede: Callable[[str], bool] = _o_radio_nunca_cede
+
+    def _o_radio_cede(self, uniq: str) -> bool:
+        try:
+            return bool(self.radio_cede(uniq))
+        except Exception:
+            logger.debug("tato_vivo_radio_cede_ilegivel", exc_info=True)
+            return False
 
     def anotar(self, evento: Evento) -> None:
         """Põe um evento na fila. Chamável de qualquer thread."""
@@ -582,6 +599,12 @@ class TatoVivo:
                 continue
             self._prolongar(evento, receita, agora)
             pedem = [a for a in self.atuadores if a.responde_a(evento, receita)]
+            if pedem and self._o_radio_cede(evento.uniq):
+                cedem = [a for a in pedem if getattr(a, "cede_ao_radio", False)]
+                if cedem:
+                    self.contadores["recusas_do_radio"] = (
+                        self.contadores.get("recusas_do_radio", 0) + len(cedem))
+                    pedem = [a for a in pedem if a not in cedem]
             if not pedem:
                 continue
             livres = [a for a in pedem if decidir(a.canal, estado)]
@@ -1152,6 +1175,7 @@ class AtuadorDoGatilho:
     """
 
     canal = CANAL_GATILHO
+    cede_ao_radio = True
 
     def __init__(
         self,
@@ -2150,6 +2174,7 @@ class AtuadorDosMotores:
     """
 
     canal = CANAL_MOTORES
+    cede_ao_radio = True
 
     def __init__(
         self,
@@ -2358,6 +2383,7 @@ class AtuadorDaLuz:
     """O pulso de brilho, ou a cor do evento, na barra do controle do tiro."""
 
     canal = CANAL_LUZ
+    cede_ao_radio = True
 
     def __init__(
         self,
@@ -3109,6 +3135,21 @@ def fator_da_cena(daemon: Any) -> float:
     return 1.0 if motor is None else motor.cena.fator(estilo_ativo(daemon))
 
 
+def radio_cede_do(daemon: Any) -> Callable[[str], bool]:
+    """``uniq`` -> a ponte do rádio deste controle cede ao governador (cabo: nunca cede)."""
+
+    def radio_cede(uniq: str) -> bool:
+        alto_falante = getattr(daemon, "_alto_falante_subsystem", None)
+        chave_de = getattr(alto_falante, "_chave_do_rumble", None)
+        cede = getattr(alto_falante, "_o_radio_cede", None)
+        if not callable(chave_de) or not callable(cede):
+            return False
+        chave = chave_de(uniq)
+        return chave is not None and bool(cede(chave))
+
+    return radio_cede
+
+
 def atuadores_de_producao(daemon: Any) -> list[Atuador]:
     """Os canais que o motor sabe escrever hoje."""
     from hefesto_dualsense4unix.daemon.subsystems.chegada import nota_da_unidade
@@ -3255,14 +3296,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
     def o_lado_tem_dono(uniq: str, lado: str) -> bool:
         return do_momento(uniq, lado) or gatilho_vibra(uniq) or na_economia(uniq)
 
-    def radio_cede(uniq: str) -> bool:
-        alto_falante = getattr(daemon, "_alto_falante_subsystem", None)
-        chave_de = getattr(alto_falante, "_chave_do_rumble", None)
-        cede = getattr(alto_falante, "_o_radio_cede", None)
-        if not callable(chave_de) or not callable(cede):
-            return False
-        chave = chave_de(uniq)
-        return chave is not None and bool(cede(chave))
+    radio_cede = radio_cede_do(daemon)
 
     def arma_de(uniq: str, lado: str) -> bytes | None:
         motor = motor_do(daemon)
@@ -4769,6 +4803,7 @@ def start_tato_vivo(daemon: DaemonProtocol) -> None:
     from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
 
     motor = TatoVivo(atuadores_de_producao(daemon))
+    motor.radio_cede = radio_cede_do(daemon)
     ligar_a_fonte_de_fora(daemon, motor.de_fora)
     try:
         motor.volta = volta_de_producao(daemon)
