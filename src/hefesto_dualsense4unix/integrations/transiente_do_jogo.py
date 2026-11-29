@@ -611,6 +611,7 @@ PRAZO_DA_VOLTA_DO_OUVIDO_S = 1.5
 PRAZO_DO_SILENCIO_S = 10.0
 RECUO_TETO_S = 60.0
 LINK_FIRME_S = 30.0
+CONFERENCIA_SEM_EVENTO_S = 15.0
 LEITURA = BYTES_POR_JANELA * 4
 
 MOTIVO_GRAVADOR_SAIU = "gravador_saiu"
@@ -633,6 +634,7 @@ class OuvidoDoJogo:
         abrir: Callable[[list[str]], Any] | None = None,
         derrubar: Callable[..., Any] | None = None,
         conferir_o_alvo: Callable[[str], OrigemDoGravador | SemLink | str | None] | None = None,
+        marca_do_som: Callable[[], int | None] | None = None,
         relogio: Callable[[], float] = time.monotonic,
         procura_s: float = PROCURA_S,
         recortar: Callable[[], bool] | None = None,
@@ -655,6 +657,8 @@ class OuvidoDoJogo:
         self._abrir = abrir
         self._derrubar = derrubar
         self._conferir_o_alvo = conferir_o_alvo or conferir_o_alvo_do_ouvido
+        self._marca_do_som = marca_do_som or marca_do_som_do_ouvido
+        self._origem_guardada: tuple[OrigemDoGravador, int, float] | None = None
         self._relogio = relogio
         self.procura_s = procura_s
         self._fila: deque[Transiente] = deque(maxlen=256)
@@ -731,7 +735,7 @@ class OuvidoDoJogo:
         if fluxo is None:
             return None
         self._conferido = False
-        origem = self._conferir_o_alvo(ROTULO_DO_OUVIDO)
+        origem = self._origem_do_alvo()
         if origem is None or (origem is SEM_NO and not self._no_visto):
             return None
         self._no_visto = True
@@ -770,6 +774,28 @@ class OuvidoDoJogo:
             return MOTIVO_FLUXO_NOVO
         self._talvez_refazer_o_destino(achado)
         return MOTIVO_SEM_PCM
+
+    def _origem_do_alvo(self) -> OrigemDoGravador | SemLink | str | None:
+        """A origem do gravador, lida do grafo só quando o som pode ter mudado.
+
+        Com o retrato do som vivo, a leitura do grafo inteiro (o dump e o ``json.loads`` no
+        fio do ouvido) só corre se o servidor avisou mudança em nós ou fluxos desde a
+        última conferência que achou o link de pé, ou se passaram :data:`CONFERENCIA_SEM_EVENTO_S`:
+        a rede de segurança de uma queda de link que o ``pactl subscribe`` não diga. Resposta
+        que não é a origem de um link de pé nunca se guarda. Sem retrato vivo, lê toda volta.
+        """
+        marca = self._marca_do_som()
+        agora = self._relogio()
+        guardada = self._origem_guardada
+        if (guardada is not None and marca is not None and guardada[1] == marca
+                and agora - guardada[2] < CONFERENCIA_SEM_EVENTO_S):
+            return guardada[0]
+        origem = self._conferir_o_alvo(ROTULO_DO_OUVIDO)
+        if isinstance(origem, OrigemDoGravador) and marca is not None:
+            self._origem_guardada = (origem, marca, agora)
+        else:
+            self._origem_guardada = None
+        return origem
 
     def _talvez_refazer_o_destino(self, achado: FluxoDoJogo) -> None:
         """O gravador refeito não curou e o mesmo fluxo segue tocando sem PCM: o destino dele
@@ -848,6 +874,7 @@ class OuvidoDoJogo:
             recortar=bool(self._recortar()), imprimir=self._imprimir())
         self._fluxo = fluxo
         self._conferido = self._no_visto = False
+        self._origem_guardada = None
         self._proc = proc
         self._ligado_em = self._relogio()
         self.contadores["gravacoes"] += 1
@@ -907,6 +934,7 @@ class OuvidoDoJogo:
     def _calar(self) -> None:
         proc, leitor = self._proc, self._leitor
         self._proc = self._leitor = self._fluxo = None
+        self._origem_guardada = None
         self._ultimo_pcm = float("-inf")
         self.pausado = False
         if proc is not None:
@@ -1022,6 +1050,15 @@ def conferir_o_alvo_do_ouvido(rotulo: str) -> OrigemDoGravador | SemLink | None:
     if not objetos:
         return None
     return origem_no_grafo(objetos, rotulo) or (SEM_LINK if _no_grafo(objetos, rotulo) else SEM_NO)
+
+
+def marca_do_som_do_ouvido() -> int | None:
+    """A geração do retrato nos tipos que mexem no link do gravador; ``None`` sem retrato vivo."""
+    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+    if not RETRATO.vivo:
+        return None
+    return RETRATO.marca(("sinks", "sources", "sink-inputs", "source-outputs"))
 
 
 MARCA_DO_ESTALO = "hefesto-tato-estalo-"
@@ -1399,6 +1436,7 @@ __all__ = [
     "conferir_o_alvo_do_ouvido",
     "e_o_fluxo_pedido",
     "lado_da_razao",
+    "marca_do_som_do_ouvido",
     "montar_o_argv_do_ouvido",
     "o_jogo_toca_no_no",
     "outro_fluxo_no_no",

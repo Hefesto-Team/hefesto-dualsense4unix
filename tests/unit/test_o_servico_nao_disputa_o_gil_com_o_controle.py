@@ -9,7 +9,9 @@ AS MORDIDAS (executadas, uma a uma, com o md5 conferido na volta):
 * o ``misturar_o_toque`` amostra por amostra → ``test_o_dsp_nao_anda_amostra_por_amostra``;
 * o ``_Biquad.passar`` de uma amostra → ``test_o_dsp_nao_anda_amostra_por_amostra``;
 * o ``pids_de_jogo`` sem a memória por programa → ``test_a_varredura_so_abre_o_processo_novo``;
-* o ``list_profiles`` pelo ``load_all_profiles`` → ``test_a_lista_dos_perfis_nao_copia_fundo``.
+* o ``list_profiles`` pelo ``load_all_profiles`` → ``test_a_lista_dos_perfis_nao_copia_fundo``;
+* o ``_origem_do_alvo`` lendo o grafo a toda volta →
+  ``test_o_grafo_do_ouvido_so_se_le_quando_o_som_muda``.
 """
 from __future__ import annotations
 
@@ -28,6 +30,8 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.integrations import endpoint_de_haptica as eh
 from hefesto_dualsense4unix.integrations import quem_o_jogo_le as q
+from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
+from hefesto_dualsense4unix.integrations.alto_falante_bt import OrigemDoGravador
 from hefesto_dualsense4unix.profiles import formas_de_haptica as fh
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
@@ -162,3 +166,77 @@ def test_a_lista_dos_perfis_nao_copia_fundo(perfis_isolados: Path) -> None:
     depois = {p.name: p for p in gerente.list_profiles()}
     assert "corrida" in depois
     assert depois["corrida"] is antes["corrida"], "cada profile.list copiou fundo cada perfil"
+
+
+class _OuvidoDeMentira:
+    """O ouvido do produto com gravador de mentira, o relógio falso e a marca do retrato à mão."""
+
+    def __init__(self, resposta: object, marca: int | None) -> None:
+        self.agora = 100.0
+        self.marca = marca
+        self.resposta = resposta
+        self.leituras = 0
+        fluxo = tj.FluxoDoJogo(78, 719, "village.exe", 4242, ident=171)
+        self.ouvido = tj.OuvidoDoJogo(
+            lambda: True,
+            achar_o_fluxo=lambda: fluxo,
+            montar_argv=lambda f: ["pw-record", f"--target={f.serial}"],
+            abrir=lambda _argv: type("G", (), {
+                "stdout": type("S", (), {"read": staticmethod(lambda _n: b"")})(),
+                "poll": staticmethod(lambda: None)})(),
+            derrubar=lambda proc, **_k: None,
+            conferir_o_alvo=self._conferir,
+            marca_do_som=lambda: self.marca,
+            relogio=lambda: self.agora,
+        )
+
+    def _conferir(self, _rotulo: str) -> object:
+        self.leituras += 1
+        return self.resposta
+
+    def volta(self, passar_s: float = tj.PROCURA_S) -> None:
+        self.agora += passar_s
+        self.ouvido._ultimo_pcm = self.agora
+        self.ouvido.uma_volta()
+
+
+def test_o_grafo_do_ouvido_so_se_le_quando_o_som_muda() -> None:
+    """D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL: sem aviso do servidor, o grafo inteiro não
+    passa pelo `json.loads` a cada volta; com aviso, ou passado o prazo de segurança, passa."""
+    origem = OrigemDoGravador(171, 719, "village.exe")
+    mesa = _OuvidoDeMentira(origem, marca=7)
+    mesa.volta()
+    mesa.volta()
+    assert mesa.leituras == 1, "a primeira volta liga o gravador, e a segunda o confere"
+    antes = mesa.leituras
+    for _ in range(12):
+        mesa.volta()
+    lidas_em_60_s = mesa.leituras - antes
+    assert lidas_em_60_s <= 5, f"o grafo foi lido {lidas_em_60_s} vezes em 60 s sem aviso"
+    assert lidas_em_60_s >= 3, "sem rede de segurança: a queda de link muda fica cega"
+    antes = mesa.leituras
+    mesa.volta()
+    mesa.marca = 8
+    mesa.volta()
+    assert mesa.leituras == antes + 1, "o aviso do servidor não mandou reler o grafo"
+
+
+def test_o_grafo_do_ouvido_se_le_toda_volta_sem_retrato_vivo_e_sem_link_de_pe() -> None:
+    """D-1911-O-TRABALHO-DE-VAZAO-NAO-PRENDE-O-GIL: a guarda é só da origem de um link de pé,
+    e só com o retrato vivo (marca ``None`` = ninguém avisa, então lê sempre)."""
+    origem = OrigemDoGravador(171, 719, "village.exe")
+    sem_retrato = _OuvidoDeMentira(origem, marca=None)
+    for _ in range(7):
+        sem_retrato.volta()
+    assert sem_retrato.leituras == 6, "sem retrato vivo a guarda não vale"
+    sem_no = _OuvidoDeMentira(tj.SEM_NO, marca=3)
+    for _ in range(7):
+        sem_no.volta()
+    assert sem_no.leituras == 6, "o nó que o grafo ainda não mostrou foi guardado como resposta"
+    caiu = _OuvidoDeMentira(origem, marca=3)
+    caiu.volta()
+    caiu.volta()
+    caiu.resposta = tj.SEM_LINK
+    caiu.marca = 4
+    caiu.volta()
+    assert caiu.ouvido.contadores["religadas"] == 1, "a queda de link com aviso não religou"
