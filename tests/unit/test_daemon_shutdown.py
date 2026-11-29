@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
+import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -40,8 +43,10 @@ def _mk_daemon(*, ipc_enabled: bool = True) -> Daemon:
     )
 
 
-async def _let_subsystems_boot(daemon: Daemon, *, timeout: float = 1.0) -> None:
-    """Espera o `run()` popular pelo menos as tasks de poll e (se habilitado) o IPC."""
+async def _let_subsystems_boot(daemon: Daemon, *, timeout: float = 30.0) -> None:
+    """Espera o `run()` popular as tasks de poll e (se habilitado) o IPC; o teto só vale para o
+    travamento: com a máquina ocupada o IPC leva mais de um segundo, e a espera volta no instante
+    em que ele escuta."""
     deadline = asyncio.get_running_loop().time() + timeout
     while asyncio.get_running_loop().time() < deadline:
         if daemon._tasks and (
@@ -52,9 +57,13 @@ async def _let_subsystems_boot(daemon: Daemon, *, timeout: float = 1.0) -> None:
 
 
 @pytest.mark.asyncio
-async def test_shutdown_zera_subsystems_e_tasks(tmp_path_factory, monkeypatch) -> None:
-    """`shutdown` deve liberar IPC, executor e cancelar tasks pendentes."""
-    short_runtime = tmp_path_factory.mktemp("hsd", numbered=True)
+async def test_shutdown_zera_subsystems_e_tasks(monkeypatch) -> None:
+    """`shutdown` deve liberar IPC, executor e cancelar tasks pendentes.
+
+    O runtime nasce em `/tmp` com nome curto: o soquete do IPC leva o caminho do runtime mais 57
+    caracteres, e o limite do AF_UNIX é 107; sob o `tmp_path_factory` o caminho passava disso
+    com o `TMPDIR` de uma rodada longa."""
+    short_runtime = Path(tempfile.mkdtemp(prefix="hsd", dir="/tmp"))
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(short_runtime))
     daemon = _mk_daemon(ipc_enabled=True)
 
@@ -82,6 +91,7 @@ async def test_shutdown_zera_subsystems_e_tasks(tmp_path_factory, monkeypatch) -
 
         with _ctx.suppress(asyncio.CancelledError, asyncio.TimeoutError):
             await asyncio.wait_for(run_task, timeout=2.0)
+        shutil.rmtree(short_runtime, ignore_errors=True)
 
 
 @pytest.mark.asyncio
