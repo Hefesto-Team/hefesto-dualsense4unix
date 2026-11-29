@@ -20,6 +20,9 @@ from hefesto_dualsense4unix.core.remapeamento_de_botao import (
     RemapeamentoRecusadoError,
     resolver,
 )
+from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 ORIGEM_STEAM = "steam"
 ORIGEM_DS4WINDOWS = "ds4windows"
@@ -278,7 +281,9 @@ def layout_do_jogo_na_steam(pasta_do_jogo: Path) -> LayoutDeFora:
         try:
             with open(arquivo, "rb") as aberto:
                 texto = aberto.read(TETO_DO_ARQUIVO + 1).decode("utf-8", errors="replace")
-        except OSError:
+        except OSError as erro:
+            logger.warning("layout_de_fora_arquivo_nao_abriu", arquivo=arquivo.name,
+                           erro=erro.strerror or type(erro).__name__)
             continue
         layout = layout_da_steam(texto)
         if not layout.vazio:
@@ -287,11 +292,11 @@ def layout_do_jogo_na_steam(pasta_do_jogo: Path) -> LayoutDeFora:
 
 
 def _byte(texto: str) -> int | None:
-    try:
-        valor = int(texto.strip())
-    except ValueError:
+    limpo = texto.strip()
+    if not (limpo.isascii() and limpo.isdecimal()):
         return None
-    return valor if 0 <= valor <= 255 else None
+    valor = int(limpo)
+    return valor if valor <= 255 else None
 
 
 def _luz_do_ds4windows(raiz: ET.Element) -> tuple[int, int, int] | None:

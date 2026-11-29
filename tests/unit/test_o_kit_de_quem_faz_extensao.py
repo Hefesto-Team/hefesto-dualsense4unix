@@ -396,3 +396,179 @@ class TestOGuiaEAsPalavras:
             assert comando in guia
         glossario = next(raiz.glob("docs/A-LINGUA-DESTA-CASA-*.md")).read_text(encoding="utf-8")
         assert "hefesto_mod.py" in glossario and "mod novo" in glossario
+
+
+class _LeitorQueCai:
+    """O leitor de um socket que cai no meio: ``readline`` levanta o erro dado."""
+
+    def __init__(self, erro: BaseException) -> None:
+        self._erro = erro
+
+    async def readline(self) -> bytes:
+        raise self._erro
+
+
+class _EscritorDeMentira:
+    def __init__(self, erro_ao_fechar: BaseException | None = None) -> None:
+        self.fechou = False
+        self._erro = erro_ao_fechar
+
+    def close(self) -> None:
+        self.fechou = True
+        if self._erro is not None:
+            raise self._erro
+
+    def write(self, _dados: bytes) -> None:
+        return None
+
+    async def drain(self) -> None:
+        return None
+
+
+class TestOQueOKitEngoleChegaAQuemFazAExtensao:
+    """O-EXCEPT-QUE-ENGOLE-DO-KIT-DO-MICROFONE-E-DO-LAYOUT-DIZ-O-QUE-ENGOLIU-01 (29/11/2026).
+
+    O kit é biblioteca de quem faz extensão: a linha que a porta mandou e ele não entendeu, a
+    pasta que a varredura não abriu e a conexão que caiu ficam em ``perdas``, ``puladas``,
+    ``descartadas`` e ``quedas`` (e a primeira de cada vai ao diário), nunca somem. O ``validar``
+    diz o ``hefesto_mod.py`` que existe e não se lê. MORDIDAS: voltar o ``except ...: continue``
+    (ou ``pass``) deixa a lista vazia; a catraca ``remendos-de-sintoma`` conta de novo.
+    """
+
+    def test_a_linha_que_a_porta_mandou_e_nao_se_entende_fica_em_perdas_e_no_diario(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        async def cena() -> dict[str, int]:
+            async with kit.PortaDeMentira() as mentira:
+                porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
+                for escritor in mentira._escritores:
+                    escritor.write("isto não é json\n[1, 2]\n".encode()
+                                   + b"x" * (kit.LIMITE_DA_LINHA + 10) + b"\n")
+                    await escritor.drain()
+                await mentira.enviar("perfil.trocou", {"nome": "x"})
+                evento = await asyncio.wait_for(porta.eventos.get(), 5)
+                assert evento["method"] == "perfil.trocou"
+                porta.fechar()
+                return dict(porta.perdas)
+
+        perdas = asyncio.run(cena())
+        assert perdas == {"linha que não é JSON, descartada": 1,
+                          "mensagem que não é um objeto, descartada": 1,
+                          "linha maior que o limite, descartada": 1}
+        diario = capsys.readouterr().err
+        for motivo in perdas:
+            assert f"a porta: {motivo}" in diario
+
+    def test_a_porta_que_cai_diz_a_conexao_e_acende_porta_fechou(
+            self, capsys: pytest.CaptureFixture[str]) -> None:
+        async def cena() -> tuple[dict[str, int], str]:
+            escritor = _EscritorDeMentira()
+            porta = kit.Porta(_LeitorQueCai(ConnectionResetError("caiu")),  # type: ignore[arg-type]
+                              escritor)  # type: ignore[arg-type]
+            evento = await asyncio.wait_for(porta.eventos.get(), 5)
+            return dict(porta.perdas), str(evento["method"])
+
+        perdas, metodo = asyncio.run(cena())
+        assert metodo == "porta.fechou"
+        assert perdas == {"a conexão caiu (ConnectionResetError)": 1}
+        assert "a conexão caiu (ConnectionResetError)" in capsys.readouterr().err
+
+    def test_a_pasta_que_nao_abre_fica_em_puladas_com_o_motivo(
+            self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        (tmp_path / "boa").mkdir()
+        (tmp_path / "boa" / "a.txt").write_text("x", encoding="utf-8")
+        leitura = kit.Leitura()
+        achados = list(kit.varrer([tmp_path / "nao-existe", tmp_path], leitura=leitura))
+        assert [p.name for p in achados] == ["a.txt"]
+        assert len(leitura.puladas) == 1
+        assert leitura.puladas[0].startswith(str(tmp_path / "nao-existe") + ": ")
+        assert str(tmp_path / "nao-existe") in capsys.readouterr().err
+
+    def test_a_entrada_que_nao_se_le_fica_em_puladas(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        class _Entrada:
+            path = str(tmp_path / "quebrada")
+
+            def is_dir(self, follow_symlinks: bool = True) -> bool:
+                raise PermissionError(13, "Permissão negada")
+
+        monkeypatch.setattr(kit.os, "scandir", lambda _p: [_Entrada()])
+        leitura = kit.Leitura()
+        assert list(kit.varrer([tmp_path], leitura=leitura)) == []
+        assert leitura.puladas == [f"{tmp_path / 'quebrada'}: Permissão negada"]
+
+    def test_as_puladas_tem_teto(self) -> None:
+        leitura = kit.Leitura()
+        for i in range(kit.TETO_DE_PULADAS + 20):
+            leitura.pular(f"p{i}", OSError(2, "sumiu"))
+        assert len(leitura.puladas) == kit.TETO_DE_PULADAS
+
+    def test_a_linha_que_a_extensao_mandou_e_a_porta_nao_entendeu_fica_na_mentira(self) -> None:
+        async def cena() -> list[str]:
+            async with kit.PortaDeMentira() as mentira:
+                porta = await kit.abrir_a_porta(kit.ambiente_do_hefesto(mentira.ambiente()))
+                porta._escritor.write(b"lixo\n[3]\n")
+                await porta.pedir("controles.lista")
+                porta.fechar()
+                return list(mentira.descartadas)
+
+        assert asyncio.run(cena()) == ["lixo", "[3]"]
+
+    @pytest.mark.parametrize("erro", [ConnectionResetError("caiu"),
+                                      asyncio.IncompleteReadError(b"", 5)])
+    def test_a_conexao_que_cai_no_meio_fica_em_quedas_e_o_socket_fecha(
+            self, erro: BaseException) -> None:
+        async def cena() -> tuple[list[str], bool]:
+            mentira = kit.PortaDeMentira()
+            escritor = _EscritorDeMentira()
+            await mentira._atender(_LeitorQueCai(erro), escritor)  # type: ignore[arg-type]
+            return mentira.quedas, escritor.fechou
+
+        quedas, fechou = asyncio.run(cena())
+        assert quedas == [type(erro).__name__] and fechou
+
+    def test_o_fechamento_que_falha_por_oserror_ou_runtime_nao_derruba_e_o_resto_sobe(
+            self) -> None:
+        async def cena(erro: BaseException) -> bool:
+            mentira = kit.PortaDeMentira()
+            escritor = _EscritorDeMentira(erro)
+            await mentira._atender(_LeitorQueCai(ConnectionResetError("x")),  # type: ignore[arg-type]
+                                   escritor)  # type: ignore[arg-type]
+            return escritor.fechou
+
+        assert asyncio.run(cena(RuntimeError("Event loop is closed")))
+        assert asyncio.run(cena(OSError("já fechado")))
+        with pytest.raises(ValueError, match="inesperado"):
+            asyncio.run(cena(ValueError("inesperado")))
+
+    def test_o_validar_diz_o_hefesto_mod_que_existe_e_nao_se_le(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        pasta = _nova(tmp_path)
+        original = Path.read_text
+
+        def le(self: Path, *a: Any, **k: Any) -> str:
+            if self == pasta / "hefesto_mod.py":
+                raise PermissionError(13, "Permissão negada")
+            return original(self, *a, **k)
+
+        monkeypatch.setattr(Path, "read_text", le)
+        resultado = _rodar("validar", str(pasta))
+        assert resultado.exit_code == 1
+        assert "hefesto_mod.py da pasta não se lê: Permissão negada" in resultado.output
+
+    def test_a_pasta_sem_kit_segue_valida_porque_o_kit_e_opcional(self, tmp_path: Path) -> None:
+        pasta = _nova(tmp_path)
+        (pasta / "hefesto_mod.py").unlink()
+        resultado = _rodar("validar", str(pasta))
+        assert "não se lê" not in resultado.output
+
+    def test_a_catraca_nao_conta_remendo_no_kit_nem_no_comando(self) -> None:
+        raiz = Path(__file__).resolve().parents[2]
+        espec = importlib.util.spec_from_file_location(
+            "check_a_origem_do_kit", raiz / "scripts" / "check_a_origem.py")
+        assert espec is not None and espec.loader is not None
+        regua = importlib.util.module_from_spec(espec)
+        espec.loader.exec_module(regua)
+        for caminho in (ARQUIVO_DO_KIT, raiz / "src/hefesto_dualsense4unix/cli/cmd_mod.py"):
+            achados = [a for a in regua.remendos(caminho.read_text(encoding="utf-8"))
+                       if a[1] == "except-que-so-engole"]
+            assert achados == [], (caminho.name, achados)

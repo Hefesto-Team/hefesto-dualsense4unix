@@ -526,13 +526,16 @@ def cmd_novo(
 
 
 def _o_kit_da_pasta(pasta: Path) -> int | None:
-    """A ``VERSAO_DO_KIT`` do ``hefesto_mod.py`` da pasta, lida sem executá-lo; ``None`` sem kit."""
+    """A ``VERSAO_DO_KIT`` do ``hefesto_mod.py`` da pasta, sem executá-lo; ``None`` sem kit.
+
+    O arquivo que não se lê levanta ``OSError``.
+    """
     import re
 
-    try:
-        texto = (pasta / "hefesto_mod.py").read_text(encoding="utf-8")
-    except OSError:
+    arquivo = pasta / "hefesto_mod.py"
+    if not arquivo.is_file():
         return None
+    texto = arquivo.read_text(encoding="utf-8", errors="replace")
     achou = re.search(r"^VERSAO_DO_KIT = (\d+)$", texto, re.MULTILINE)
     return int(achou.group(1)) if achou else 0
 
@@ -551,7 +554,12 @@ def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
                 defeitos.append(f"o processo abre {argumento}, que não está na pasta.")
                 break
     do_pacote = _o_kit_da_pasta(ARQUIVO_DO_KIT.parent)
-    da_pasta = _o_kit_da_pasta(pasta)
+    try:
+        da_pasta = _o_kit_da_pasta(pasta)
+    except OSError as erro:
+        defeitos.append(
+            f"o hefesto_mod.py da pasta não se lê: {erro.strerror or type(erro).__name__}.")
+        da_pasta = None
     if da_pasta is not None and do_pacote is not None and da_pasta < do_pacote:
         defeitos.append(
             f"o hefesto_mod.py da pasta é o kit {da_pasta} e este Hefesto traz o {do_pacote}: "

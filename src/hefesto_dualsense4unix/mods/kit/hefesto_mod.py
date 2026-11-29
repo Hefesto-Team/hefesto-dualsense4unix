@@ -28,6 +28,7 @@ LIMITE_DA_LINHA = 1 << 20
 TETO_DE_BYTES = 1 << 20
 TETO_DE_ENTRADAS = 20000
 TETO_DE_SEGUNDOS = 5.0
+TETO_DE_PULADAS = 50
 
 __all__ = [
     "API_DA_PORTA",
@@ -123,6 +124,7 @@ class Porta:
         self._escritor = escritor
         self._proximo = 0
         self._esperando: dict[int, asyncio.Future[dict[str, Any]]] = {}
+        self.perdas: dict[str, int] = {}
         self.eventos: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         self.fechada = False
         self._lendo = asyncio.create_task(self._ler())
@@ -138,14 +140,17 @@ class Porta:
                 try:
                     linha = await self._leitor.readline()
                 except ValueError:
+                    self._perder("linha maior que o limite, descartada")
                     continue
                 if not linha:
                     break
                 try:
                     mensagem = json.loads(linha)
                 except ValueError:
+                    self._perder("linha que não é JSON, descartada")
                     continue
                 if not isinstance(mensagem, dict):
+                    self._perder("mensagem que não é um objeto, descartada")
                     continue
                 ident = mensagem.get("id")
                 espera = self._esperando.pop(ident, None) if isinstance(ident, int) else None
@@ -153,14 +158,20 @@ class Porta:
                     espera.set_result(mensagem)
                 elif "method" in mensagem:
                     await self.eventos.put(mensagem)
-        except ConnectionError:
-            pass
+        except ConnectionError as erro:
+            self._perder(f"a conexão caiu ({type(erro).__name__})")
         finally:
             self.fechada = True
             for espera in self._esperando.values():
                 if not espera.done():
                     espera.set_exception(ConnectionError("a porta fechou"))
             self.eventos.put_nowait({"method": "porta.fechou"})
+
+    def _perder(self, motivo: str) -> None:
+        vezes = self.perdas.get(motivo, 0) + 1
+        self.perdas[motivo] = vezes
+        if vezes == 1:
+            diario(f"a porta: {motivo}")
 
     async def pedir(self, metodo: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
         """O ``result`` do pedido; o ``error`` da porta vira :class:`RecusaDaPorta`."""
@@ -241,10 +252,18 @@ class Leitura:
 
     cortes: list[str] = field(default_factory=list)
     pastas: list[str] = field(default_factory=list)
+    puladas: list[str] = field(default_factory=list)
 
     def cortar(self, frase: str) -> None:
         if frase not in self.cortes:
             self.cortes.append(frase)
+
+    def pular(self, caminho: str | Path, erro: OSError) -> None:
+        """Anota a pasta ou o arquivo que não abriu, com o motivo; o primeiro vai ao diário."""
+        if not self.puladas:
+            diario(f"a varredura pulou {caminho}: {erro.strerror or type(erro).__name__}")
+        if len(self.puladas) < TETO_DE_PULADAS:
+            self.puladas.append(f"{caminho}: {erro.strerror or type(erro).__name__}")
 
     @property
     def aviso(self) -> str:
@@ -292,7 +311,8 @@ def varrer(
         pasta, nivel = pilha.pop()
         try:
             entradas = list(os.scandir(pasta))
-        except OSError:
+        except OSError as erro:
+            registro.pular(pasta, erro)
             continue
         registro.pastas.append(str(pasta))
         subpastas: list[tuple[Path, int]] = []
@@ -310,7 +330,8 @@ def varrer(
                         subpastas.append((Path(entrada.path), nivel + 1))
                 elif entrada.is_file():
                     yield Path(entrada.path)
-            except OSError:
+            except OSError as erro:
+                registro.pular(entrada.path, erro)
                 continue
         pilha.extend(reversed(subpastas))
 
@@ -344,7 +365,8 @@ class PortaDeMentira:
     ``pedidos`` como ``(método, params)``. ``respostas`` troca o ``result`` de um método (valor ou
     função de ``params``, que pode levantar :class:`RecusaDaPorta` para recusar só aquele pedido) e
     ``recusas`` o faz devolver ``error`` com ``(código, mensagem)`` em todo pedido.
-    ``enviar`` empurra um evento para a extensão. Use com ``async with``.
+    ``enviar`` empurra um evento para a extensão; ``descartadas`` guarda a linha que a extensão
+    mandou e a porta não entendeu, e ``quedas`` a conexão que caiu no meio. Use com ``async with``.
     """
 
     FICHA = "ficha-de-mentira"
@@ -356,6 +378,8 @@ class PortaDeMentira:
         self.respostas: dict[str, Any] = {}
         self.recusas: dict[str, tuple[int, str]] = {}
         self.permissoes: list[str] = []
+        self.descartadas: list[str] = []
+        self.quedas: list[str] = []
         self.dados: Path | None = None
         self._pasta = ""
         self._servidor: asyncio.AbstractServer | None = None
@@ -417,8 +441,10 @@ class PortaDeMentira:
                 try:
                     pedido = json.loads(linha)
                 except ValueError:
+                    self.descartadas.append(linha.decode("utf-8", errors="replace").strip())
                     continue
                 if not isinstance(pedido, dict):
+                    self.descartadas.append(linha.decode("utf-8", errors="replace").strip())
                     continue
                 metodo = str(pedido.get("method", ""))
                 bruto = pedido.get("params")
@@ -436,10 +462,10 @@ class PortaDeMentira:
                     resposta["error"] = {"code": recusa.codigo, "message": str(recusa)}
                 escritor.write(json.dumps(resposta).encode() + b"\n")
                 await escritor.drain()
-        except (ConnectionError, asyncio.IncompleteReadError):
-            pass
+        except (ConnectionError, asyncio.IncompleteReadError) as erro:
+            self.quedas.append(type(erro).__name__)
         finally:
-            with contextlib.suppress(Exception):
+            with contextlib.suppress(OSError, RuntimeError):
                 escritor.close()
 
 
