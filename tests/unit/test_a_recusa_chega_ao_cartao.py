@@ -107,6 +107,8 @@ import sys
 
 import pytest
 
+from tests.unit.roteiro_no_relogio import Roteiro
+
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 INTERFACE = RAIZ / "src/hefesto_dualsense4unix/interface"
 sys.path.insert(0, str(INTERFACE))
@@ -196,7 +198,7 @@ def medido() -> dict:
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
-    from gi.repository import GLib, Gtk
+    from gi.repository import Gtk
 
     if not Gtk.init_check(None)[0]:
         pytest.skip("sem sessão gráfica — o WebKit não abre")
@@ -218,7 +220,10 @@ def medido() -> dict:
         prova_de_mockup=False, voltas_por_aba=8, teto_de_mockup=-1,
         sem_cravado=False, sem_selo=False,
     )
-    piloto = hv.Piloto(args)
+    monkeypatch = pytest.MonkeyPatch()
+    roteiro = Roteiro(Gtk, monkeypatch)
+    piloto = hv.Piloto(args, relogio=roteiro.relogio, agendar=roteiro.relogio.agendar)
+    roteiro.ocupado = lambda: piloto._pintura_no_ar
     fora: dict[str, object] = {}
 
     def ler(rotulo: str):
@@ -232,86 +237,55 @@ def medido() -> dict:
             fora[rotulo] = f"ERRO {erro}" if erro is not None else str(valor)
         return _leu
 
-    def antes_do_clique() -> bool:
-        if not piloto.pronto:
-            return True
-        piloto.ponte.perguntar(LER_A_TELA, ler("antes"))
-        piloto.ponte.perguntar(CLICAR_NO_PADRAO, anotar("clique"))
-        GLib.timeout_add(700, logo_depois)
-        return False
+    def perguntar(js: str, quem) -> None:
+        roteiro.perguntar(piloto.ponte, js, quem)
 
-    def logo_depois() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("logo-depois"))
-        GLib.timeout_add(2300, sobreviveu)
-        return False
-
-    def sobreviveu() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-de-seis-tiques"))
-        piloto.ponte.perguntar(MATAR_O_CARTAO, anotar("matei-o-cartao"))
-        GLib.timeout_add(1100, voltou)
-        return False
-
-    def voltou() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-da-troca-de-bloco"))
-        piloto.ponte.perguntar(CLICAR_NO_PADRAO, anotar("segundo-clique"))
-        GLib.timeout_add(900, depois_do_segundo)
-        return False
-
-    def depois_do_segundo() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-do-segundo-clique"))
-        GLib.timeout_add(120, com_o_tique_parado)
-        return False
-
-    def com_o_tique_parado() -> bool:
+    try:
+        piloto._ir(args.abre)
+        assert roteiro.drenar_ate(lambda: piloto.pronto), "a página não assentou"
+        roteiro.esperar(0.6)
+        perguntar(LER_A_TELA, ler("antes"))
+        perguntar(CLICAR_NO_PADRAO, anotar("clique"))
+        roteiro.esperar(0.7)
+        perguntar(LER_A_TELA, ler("logo-depois"))
+        roteiro.esperar(2.3)
+        perguntar(LER_A_TELA, ler("depois-de-seis-tiques"))
+        perguntar(MATAR_O_CARTAO, anotar("matei-o-cartao"))
+        roteiro.esperar(1.1)
+        perguntar(LER_A_TELA, ler("depois-da-troca-de-bloco"))
+        perguntar(CLICAR_NO_PADRAO, anotar("segundo-clique"))
+        roteiro.esperar(0.9)
+        perguntar(LER_A_TELA, ler("depois-do-segundo-clique"))
+        roteiro.esperar(0.12)
         piloto.pronto = False
-        piloto.ponte.perguntar(APAGAR_OS_RECADOS, anotar("apaguei-os-recados"))
-        piloto.ponte.perguntar(CLICAR_NO_PADRAO, anotar("terceiro-clique"))
-        GLib.timeout_add(600, mediu_a_pintura_na_hora)
-        return False
-
-    def mediu_a_pintura_na_hora() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("sem-tique-depois-do-clique"))
+        perguntar(APAGAR_OS_RECADOS, anotar("apaguei-os-recados"))
+        perguntar(CLICAR_NO_PADRAO, anotar("terceiro-clique"))
+        roteiro.esperar(0.6)
+        perguntar(LER_A_TELA, ler("sem-tique-depois-do-clique"))
         piloto.pronto = True
         MESA["estado"] = SEM_O_DO_CABO
-        GLib.timeout_add(2300, um_saiu)
-        return False
-
-    def um_saiu() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-de-um-sair"))
+        roteiro.esperar(2.3)
+        perguntar(LER_A_TELA, ler("depois-de-um-sair"))
+        roteiro.assentar()
         fora["mesa-de-um-so"] = [f"{c['pref']}:{c['uniq']}"
                                  for c in piloto._mesa_de_agora]
         fora["chaves-do-deposito"] = sorted(getattr(piloto, "_recados", {}))
         MESA["estado"] = ESTADO
-        GLib.timeout_add(1300, voltou_a_mesa)
-        return False
-
-    def voltou_a_mesa() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-de-o-controle-voltar"))
-        GLib.timeout_add(int(VENCE_EM_S * 1000), venceu)
-        return False
-
-    def venceu() -> bool:
-        piloto.ponte.perguntar(LER_A_TELA, ler("depois-de-vencer"))
-        GLib.timeout_add(900, fim)
-        return False
-
-    def fim() -> bool:
+        roteiro.esperar(1.3)
+        perguntar(LER_A_TELA, ler("depois-de-o-controle-voltar"))
+        roteiro.esperar(VENCE_EM_S)
+        perguntar(LER_A_TELA, ler("depois-de-vencer"))
+        roteiro.esperar(0.9)
         fora["desfechos"] = {k: list(v) for k, v in piloto.desfechos.items()}
-        Gtk.main_quit()
-        return False
-
-    GLib.timeout_add(400, lambda: piloto._ir(args.abre))
-    GLib.timeout_add(2000, antes_do_clique)
-    guarda = GLib.timeout_add(int(30000 + VENCE_EM_S * 1000), Gtk.main_quit)
-    try:
-        Gtk.main()
     finally:
-        GLib.source_remove(guarda)
+        roteiro.fechar()
         piloto.pronto = False
+        piloto._estado_vivo.parar()
         piloto.tela.janela.destroy()
         (hv.mesa_viva.estado_do_daemon,
          hv.ponte.speaker_set) = guardado
         MESA["estado"] = ESTADO
+        monkeypatch.undo()
     fora["prazo-no-produto"] = fora_do_produto
     assert "depois-de-vencer" in fora, (
         f"o roteiro não chegou ao fim — o que voltou foi {sorted(fora)}")
