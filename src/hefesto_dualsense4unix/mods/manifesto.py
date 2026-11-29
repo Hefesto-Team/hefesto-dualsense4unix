@@ -35,8 +35,7 @@ from hefesto_dualsense4unix.utils.maquina import _CHAVE_DE_LANCADOR
 
 
 def _texto_de_uma_linha(valor: str) -> str:
-    """O texto que a tela e a linha de comando mostram: sem caractere de controle (categoria C do
-    Unicode, a quebra de linha e o ESC entre eles) nem separador de linha."""
+    """O texto da tela e do terminal: sem caractere C do Unicode nem separador de linha."""
     for letra in valor:
         if unicodedata.category(letra)[0] == "C" or letra in "\u2028\u2029":
             raise ValueError(f"o texto tem um caractere de controle (U+{ord(letra):04X})")
