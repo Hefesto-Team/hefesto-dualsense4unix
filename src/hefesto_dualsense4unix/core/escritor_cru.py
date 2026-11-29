@@ -59,11 +59,11 @@ RUMBLE-SEM-DONO-01 era um report que levava os motores).
 
 O QUE ELE NÃO VÊ, dito antes que alguém descubra do jeito caro
 ==============================================================
-- **Só reconhece a Steam.** A varredura é restrita aos PIDs da Steam (o ``comm``
-  e a cmdline de :func:`pids_da_steam`). Um segundo escritor cru — um jogo
-  fora do Steam, outro daemon de controle — passa despercebido. Varrer
-  ``/proc/*/fd`` inteiro seria caro e indiscreto, e a Steam é o escritor que
-  o ensaio mediu;
+- **A sonda padrão varre todo processo que segura o nó**, não só a Steam: a sentinela e a
+  vigia usam :func:`escritores_crus_alheios`, que lê ``/proc/*/fd`` e tira o próprio serviço,
+  o pai dele e quem roda um programa do produto. Segurar não é escrever: um jogo fora do Steam
+  ou outro daemon de controle entra na lista do mesmo jeito, e a Steam é só o escritor que o
+  ensaio mediu. :func:`pids_da_steam` serve a quem quer só a Steam, e a sonda padrão não o usa;
 - **Não sabe QUANDO a Steam escreveu**, só que pode. Daí a rate-limit não vir
   daqui: quem decide a frequência é o gatilho;
 - **Degrada em silêncio.** Sem ``/proc``, sem permissão, orçamento estourado —
