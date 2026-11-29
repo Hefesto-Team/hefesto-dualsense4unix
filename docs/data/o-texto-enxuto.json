@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-29",
-      "nota": "809 linhas de comentário e 52476 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "789 linhas de comentário e 52603 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53480,
+      "piso": 53392,
       "por_item": {
         "app/actions/atualizador.py": 108,
         "app/actions/carona_do_wrapper.py": 174,
@@ -128,7 +128,7 @@
         "integrations/entradas_do_gabinete.py": 92,
         "integrations/exame_da_mesa.py": 173,
         "integrations/faixa_do_wifi.py": 43,
-        "integrations/faixas_do_ar.py": 49,
+        "integrations/faixas_do_ar.py": 44,
         "integrations/ficha_declarada.py": 65,
         "integrations/fontes_de_captura.py": 210,
         "integrations/gesto_de_pareamento.py": 125,
@@ -187,7 +187,7 @@
         "interface/aba04.py": 93,
         "interface/aba05.py": 175,
         "interface/aba08.py": 153,
-        "interface/arranjo_desta_maquina.py": 54,
+        "interface/arranjo_desta_maquina.py": 59,
         "interface/calibracao_das_entradas.py": 97,
         "interface/calibrar.py": 122,
         "interface/cartao_do_controle.py": 239,
@@ -195,7 +195,7 @@
         "interface/controles_vivos.py": 137,
         "interface/desenho_da_experimental.py": 393,
         "interface/desenho_dos_lancadores.py": 404,
-        "interface/hefesto_vivo.py": 394,
+        "interface/hefesto_vivo.py": 393,
         "interface/janela.py": 206,
         "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
@@ -208,17 +208,16 @@
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 435,
         "interface/pacotes/a07_lancadores.py": 785,
-        "interface/pacotes/a08_conexoes.py": 932,
+        "interface/pacotes/a08_conexoes.py": 921,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
-        "interface/pacotes/a12_mapa_das_portas.py": 64,
+        "interface/pacotes/a12_mapa_das_portas.py": 61,
         "interface/pacotes/a13_mapa_do_controle.py": 168,
         "interface/pacotes/atualizacoes.py": 40,
         "interface/pacotes/perfil.py": 350,
         "interface/pacotes/ponte.py": 131,
         "interface/pacotes/rodape.py": 159,
-        "interface/pagina_do_mapa.py": 117,
         "interface/regua_do_mockup.py": 168,
         "interface/sistema.py": 109,
         "mods/instalador.py": 248,
@@ -247,7 +246,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto lancador-2911, medido na integração",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -719,7 +718,7 @@
         }
       ],
       "unidade": "linhas",
-      "universo": 452
+      "universo": 453
     }
   }
 }
