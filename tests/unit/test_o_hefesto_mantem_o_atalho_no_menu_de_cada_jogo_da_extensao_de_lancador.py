@@ -129,6 +129,7 @@ def _os_dele(casa: Path) -> list[str]:
 
 
 def test_o_jogo_que_entra_ganha_o_atalho_na_releitura_sem_ligar(casa: Path) -> None:
+    """D-2911-O-CAMPO-DOS-ATALHOS-DE-MENU-SE-CHAMA-ATALHOS-DOS-JOGOS."""
     _extensao(casa)
     _ligar()
     assert _os_dele(casa) == []
