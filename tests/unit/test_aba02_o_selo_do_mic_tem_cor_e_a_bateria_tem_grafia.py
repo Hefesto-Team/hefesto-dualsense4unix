@@ -79,6 +79,23 @@ def _selos(doc: str) -> list[str]:
     return fora
 
 
+RISCO_EM_CAMPO_PROPRIO = {"alto-canal": "alto-canal-corte"}
+
+
+def _donos_do_selo() -> dict[str, tuple[str, str | None]]:
+    """O `quando` da cor e o do risco de cada selo, tirados do dono dele.
+
+    `None` é o risco que mora num campo próprio (`RISCO_EM_CAMPO_PROPRIO`): o glifo do
+    alto-falante corta no DESLIGADO do firmware e no MUDO do volume 0
+    (D-2811-A-PILULA-DIZ-MUDO-NO-VOLUME-ZERO), um `data-hef-quando` casa um valor só, e quem
+    decide o corte é `mesa_viva.alto_falante_calado`.
+    """
+    return {
+        "mic-selo": (mesa_viva.selo_do_mic(False, True), mesa_viva.selo_do_mic(True, True)),
+        "alto-canal": (mesa_viva.selo_do_alto_falante(False, True), None),
+    }
+
+
 def test_o_selo_tem_tres_alvos() -> None:
     """A cor, o risco e a palavra são TRÊS alvos, e um elemento aceita UM."""
     selos = _selos(_ensaio())
@@ -87,9 +104,12 @@ def test_o_selo_tem_tres_alvos() -> None:
     for selo in selos:
         campo = re.search(r'data-campo="([^"]+)"', selo)
         assert campo, f"selo sem endereço nenhum: {selo[:160]}"
-        enderecos = selo.count(f'data-campo="{campo.group(1)}"')
+        nome = campo.group(1)
+        risco = RISCO_EM_CAMPO_PROPRIO.get(nome)
+        enderecos = selo.count(f'data-campo="{nome}"') + (
+            selo.count(f'data-campo="{risco}"') if risco else 0)
         assert enderecos == 3, (
-            f"o selo de `{campo.group(1)}` tem {enderecos} endereço(s) e precisa "
+            f"o selo de `{nome}` tem {enderecos} endereço(s) e precisa "
             f"de 3 — a cor, o risco e a palavra. Achado: {selo[:160]}"
         )
         assert 'data-hef-alvo="classe" data-hef-classe="on"' in selo, (
@@ -112,13 +132,31 @@ def test_o_selo_tem_tres_alvos() -> None:
 
 
 def test_o_quando_do_selo_vem_do_dono() -> None:
-    """O valor que acende cada classe é o que `mesa_viva.selo_do_mic` devolve."""
-    doc = _ensaio()
-    for selo in _selos(doc):
-        for classe, esperado in (("on", mesa_viva.selo_do_mic(False, True)),
-                                 ("cortado", mesa_viva.selo_do_mic(True, True))):
+    """O valor que acende cada classe é o que o dono do selo devolve.
+
+    O microfone acende pelo `mesa_viva.selo_do_mic`; a cor do alto-falante, pelo
+    `mesa_viva.selo_do_alto_falante`, e o risco dele, pelo campo próprio sem `quando`.
+    """
+    donos = _donos_do_selo()
+    selos = _selos(_ensaio())
+    assert selos, "não achei um `.selo-ativo` no ensaio da aba Controles"
+    for selo in selos:
+        nome = re.search(r'data-campo="([^"]+)"', selo).group(1)
+        assert nome in donos, f"o selo `{nome}` não tem dono declarado nesta régua"
+        acende, corta = donos[nome]
+        for classe, esperado in (("on", acende), ("cortado", corta)):
             achado = re.search(
                 rf'data-hef-classe="{classe}" data-hef-quando="([^"]*)"', selo)
+            if esperado is None:
+                assert achado is None, (
+                    f"o risco de `{nome}` declara quando {achado.group(1)!r}, e ele corta "
+                    "pelo campo próprio em mais de um valor"
+                )
+                assert (f'data-campo="{RISCO_EM_CAMPO_PROPRIO[nome]}" data-hef-alvo="classe"'
+                        f' data-hef-classe="{classe}"') in selo, (
+                    f"o risco de `{nome}` não mora no campo `{RISCO_EM_CAMPO_PROPRIO[nome]}`"
+                )
+                continue
             assert achado is not None, f"o selo não declara quando `{classe}` acende"
             assert achado.group(1) == esperado, (
                 f"`{classe}` acende em {achado.group(1)!r} e o dono do selo diz "
