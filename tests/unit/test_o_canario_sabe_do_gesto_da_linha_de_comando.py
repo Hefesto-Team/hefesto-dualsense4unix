@@ -216,7 +216,9 @@ def test_todo_comando_que_muda_o_lar_anota_o_gesto_com_os_caminhos(
     assert (f"[gesto] mod {verbo} {MOD}", tuple(str(c) for c in (
         lugares.codigo / MOD, *guarda, lugares.dados / MOD, lugares.da_pessoa / MOD,
         lugares.pasta_do_diario(MOD),
-        lugares.registro))) in gestos, gestos
+        lugares.registro, instalador._copia_do_registro(lugares.registro),
+        lugares.registro.with_name(
+            lugares.registro.name + instalador.SUFIXO_DA_TRAVA)))) in gestos, gestos
 
 
 def test_o_instalar_anota_antes_de_escrever(
@@ -246,8 +248,10 @@ def test_o_diario_dos_gestos_tem_teto_e_o_canario_le_a_volta(
 
     diario = _diario(real)
     volta = diario.with_name(diario.name + ".1")
-    assert volta.is_file() and os.path.getsize(diario) <= 400 + 400
-    assert os.path.getsize(volta) <= 400 + 400
+    maior = max(len(x.encode()) + 1
+                for arq in (diario, volta) for x in arq.read_text().splitlines())
+    assert volta.is_file() and os.path.getsize(diario) <= 400 + maior
+    assert os.path.getsize(volta) <= 400 + maior
     gestos = canario._gestos_das_extensoes_na_sessao()
     linhas = len(volta.read_text().splitlines()) + len(diario.read_text().splitlines())
     assert len(gestos) == linhas
