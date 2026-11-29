@@ -885,6 +885,8 @@ class BtMicSubsystem:
         for uniq in canal_do_microfone.reerguer_o_que_sumiu():
             RELOGIO.marcar(uniq, MICROFONE)
             logger.info("bt_mic_canal_reerguido", uniq=uniq)
+        for uniq in canal_do_microfone.acertar_o_padrao_da_voz():
+            logger.info("bt_mic_padrao_acompanha_a_voz", uniq=uniq)
 
     def _reconciliar_as_pontes(self, gerenciador: Any, nos: Any) -> None:
         gerenciador.reconciliar(self.alvos(nos))
