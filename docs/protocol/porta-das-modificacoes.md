@@ -544,7 +544,7 @@ passou de 1000000 bytes», «uma pasta não abriu»); `true` vale como «o leito
 
 Com `lancador.atalhos_dos_jogos: true`, o Hefesto mantém um `.desktop` por jogo instalado que o leitor entrega com
 `abrir`, em `$XDG_DATA_HOME/applications`, de nome `hefesto-<id da extensão>-<chave>.desktop`: `Name` é o `nome` (numa
-linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma régua do
+linha só, sem caractere de controle), `Exec` é o `abrir` com o primeiro termo no caminho absoluto, pela mesma regra do
 `lancador.abrir` (o primeiro termo é um dos `comandos`, os outros são o id do jogo, e o comando é de um lançador
 conhecido), `Categories=Game;`, `StartupWMClass` é a `janela` quando há e `Icon` é o do `.desktop` do próprio lançador
 (`lancador.atalhos`) ou `applications-games`, e `X-Hefesto-Extensao` traz o id da extensão: esse atalho não entra como
