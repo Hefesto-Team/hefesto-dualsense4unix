@@ -1043,7 +1043,7 @@ class ControleDeclarado(BaseModel):
 _MAXIMO_DO_NOME_DO_CONTROLE = 248
 
 
-_CHAVE_DE_LANCADOR = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
+_CHAVE_DE_LANCADOR = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}\Z")
 
 _MAXIMO_DE_LANCADORES = 32
 
