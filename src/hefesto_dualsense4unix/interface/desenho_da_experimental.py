@@ -2342,23 +2342,49 @@ def lanc_conf_miolo_html(c: Conf) -> str:
 
 
 class LinhaDeImpedimento(NamedTuple):
+    """Um jogo da janela: a cura que falta, ou, com ``layout``, o layout da Steam a levar ao perfil."""
+
     chave: str
     jogo: str
     frase: str
     botao: str
+    layout: str = ""
+
+
+DICA_DO_LAYOUT = ("O layout que você montou na Steam. Para mantê-lo inteiro, "
+                  "use o modo Steam Input")
+GESTO_DO_LAYOUT = "layout-da-steam-no-perfil"
+BOTAO_DO_LAYOUT = "Levar ao perfil"
+
+
+def _linha_do_impedimento(i: LinhaDeImpedimento) -> str:
+    if i.layout:
+        return _linha_conf(
+            i.jogo,
+            f'<small data-dica="{_a(DICA_DO_LAYOUT)}">{_e(i.layout)}</small>'
+            f'<a class="btn mini" href="#impedimentos" data-gesto="{GESTO_DO_LAYOUT}" '
+            f'data-v="{_a(i.chave)}" '
+            f'data-dica="{_a(f"Leva a troca de botões e a mira ao perfil do {i.jogo}")}">'
+            f"{BOTAO_DO_LAYOUT}</a>")
+    return _linha_conf(
+        i.jogo, f'<small>{_e(i.frase)}</small><a class="btn mini" href="#impedimentos" '
+                f'data-gesto="resolver-impedimento" data-v="{_a(i.chave)}">{_e(i.botao)}</a>')
 
 
 def impedimentos_miolo_html(nome: str, linhas: Sequence[LinhaDeImpedimento]) -> str:
-    """O conteúdo da janela dos impedimentos: uma linha por jogo e a cura de cada um."""
+    """O conteúdo da janela dos impedimentos: uma linha por jogo e a cura de cada um.
+
+    A linha com ``layout`` é a do jogo que já saiu do Steam Input: o resumo do que ele montou e o
+    botão que leva isso ao perfil. Sem nenhuma cura pendente não há «Resolver».
+    """
     if linhas:
-        corpo = "\n      ".join(
-            _linha_conf(i.jogo, f'<small>{_e(i.frase)}</small><a class="btn mini" href="#impedimentos" '
-                                f'data-gesto="resolver-impedimento" data-v="{_a(i.chave)}">{_e(i.botao)}</a>')
-            for i in linhas)
+        corpo = "\n      ".join(_linha_do_impedimento(i) for i in linhas)
+        curas = [i for i in linhas if not i.layout]
         titulo = (f"{nome} · {len(linhas)} jogo com impedimento" if len(linhas) == 1
                   else f"{nome} · {len(linhas)} jogos com impedimento")
         todos = (f'<a class="btn roxo" href="#impedimentos" data-gesto="resolver-todos-os-impedimentos">'
-                 f"{'Resolver o jogo' if len(linhas) == 1 else 'Resolver os ' + _numero(len(linhas))}</a>")
+                 f"{'Resolver o jogo' if len(linhas) == 1 else 'Resolver os ' + _numero(len(linhas))}</a>"
+                 if curas else "")
     else:
         corpo = '<div class="ext-vazia">Nenhum jogo com impedimento.</div>'
         titulo, todos = f"{nome} · sem impedimentos", ""
@@ -2383,7 +2409,8 @@ CONF_DE_EXEMPLO = Conf("steam", "Steam", "Do sistema", "~/.steam/steam", "48 jog
                        ("~/Jogos/SteamLibrary",), True)
 IMPEDIMENTOS_DE_EXEMPLO = (
     LinhaDeImpedimento("entrada:1", "Jogo um",
-                       "Steam Input ligado", "Desligar o Steam Input"),
+                       "Steam Input ligado", "Desligar o Steam Input",
+                       layout="Cruz ↔ Círculo · mira no giro"),
     LinhaDeImpedimento("proton:2", "Jogo dois",
                        "Fora do Proton fixado", "Usar o Proton fixado"),
 )
