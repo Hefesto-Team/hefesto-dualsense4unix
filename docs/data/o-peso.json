@@ -5,18 +5,18 @@
       "data": "2026-11-28",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19190712,
+      "piso": 18887865,
       "por_item": {
         "assets": 724720,
-        "docs": 3869474,
-        "mockup": 1059952,
+        "docs": 3563296,
+        "mockup": 1060038,
         "outros": 149265,
-        "raiz": 132648,
-        "scripts": 1258638,
+        "raiz": 132815,
+        "scripts": 1259471,
         "src": 3989891,
-        "tests": 8006121
+        "tests": 8008365
       },
-      "razao": "abertura da leva auditoria-1911 (conjunto peso-2811): o piso é o peso de b98fac0f4, o topo da integração, medido por scripts/o-peso.py; o orçamento é o de D-1911-O-TAMANHO-TEM-ORCAMENTO",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -26,7 +26,7 @@
         }
       ],
       "unidade": "tokens",
-      "universo": 4198
+      "universo": 4203
     }
   },
   "orcamento": {
