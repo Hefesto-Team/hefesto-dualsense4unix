@@ -645,3 +645,40 @@ class TestACaixaNaoLevaAEscritaParaFora:
             sec.espelhar_o_ambiente(origem, {"default.env"}, home=casa)
 
         assert list(fora.iterdir()) == []
+
+
+class TestODesfazerNaoAtravessaLinkDaCaixa:
+    """O uninstall apaga só o que o Hefesto pôs na caixa, e nunca por um link plantado na caixa."""
+
+    def test_o_local_share_apontado_para_o_host_recusa_e_nao_apaga_o_host(
+        self, casa: Path, wrapper_do_lar: Path
+    ) -> None:
+        """MORDIDA: devolva ao ``recolher`` o ``rmtree`` sobre ``casa / relativo``."""
+        caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
+        assert caixa is not None
+        do_host = casa / "dados-do-host"
+        (do_host / sec.NOME_DO_PRODUTO).mkdir(parents=True)
+        (do_host / sec.NOME_DO_PRODUTO / "perfil.json").write_text("{}\n", encoding="utf-8")
+        (caixa.casa / ".local").mkdir(parents=True, exist_ok=True)
+        (caixa.casa / ".local/share").symlink_to(do_host)
+
+        with pytest.raises(OSError):
+            sec.recolher(caixa)
+
+        assert (do_host / sec.NOME_DO_PRODUTO / "perfil.json").read_text(encoding="utf-8") == "{}\n"
+
+    def test_o_link_dentro_da_arvore_sai_e_o_alvo_dele_fica(
+        self, casa: Path, wrapper_do_lar: Path
+    ) -> None:
+        caixa = sec.caixa_do_vdf(_steam_na_caixa(casa, CAIXA_FLATPAK))
+        assert caixa is not None
+        sec.preparar(caixa)
+        do_host = casa / "outra-pasta-do-host"
+        do_host.mkdir()
+        (do_host / "guardado.txt").write_text("fica\n", encoding="utf-8")
+        (caixa.bin / "atalho").symlink_to(do_host)
+
+        sec.recolher(caixa)
+
+        assert not (caixa.casa / ".local/share" / sec.NOME_DO_PRODUTO).exists()
+        assert (do_host / "guardado.txt").read_text(encoding="utf-8") == "fica\n"
