@@ -362,9 +362,19 @@ def _os_controles_de_fora_nos_daqui(ctx: Contexto, dados: Any) -> Any:
     return novo
 
 
+def _o_perfil_de_outro_programa(texto: str, nome: str) -> Any:
+    """O perfil novo de um XML do DS4Windows (botões, luz e zona morta); ``None`` se não é um."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
+
+    if not lop.e_perfil_do_ds4windows(texto):
+        return None
+    return lop.perfil_do_layout(lop.layout_do_ds4windows(texto), nome)
+
+
 @gesto("*", "importar", grava="save_profile")
 def importar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """Carrega um perfil de um `.json` que o usuário escolhe, pelo seletor injetado do sistema.
+    """Carrega o perfil que o usuário escolhe (`.json` do Hefesto ou XML do DS4Windows).
 
     A validação é a do produto (`Profile.model_validate`) e vem ANTES de tocar a pasta. O conflito
     de nome não sobrescreve: o `name` muda junto (`loader.nome_livre`, «Corrida 2») e a gravação é
@@ -372,7 +382,7 @@ def importar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     volta (:func:`perfil.a_volta_do_perfil`), como no «Salvar». O porquê de cada peça mora em
     `docs/research/o-porque-dos-modulos.md`.
     """
-    caminho = p.escolher_arquivo("Escolha o perfil para importar", padrao="*.json")
+    caminho = p.escolher_arquivo("Escolha o perfil para importar", padrao="*")
     if not caminho:
         return None
 
@@ -383,9 +393,11 @@ def importar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
     origem = pathlib.Path(caminho)
     try:
-        dados = _json.loads(origem.read_text(encoding="utf-8"))
-        dados = _os_controles_de_fora_nos_daqui(ctx, dados)
-        novo = Profile.model_validate(dados)
+        texto = origem.read_text(encoding="utf-8")
+        novo = _o_perfil_de_outro_programa(texto, origem.stem)
+        if novo is None:
+            dados = _os_controles_de_fora_nos_daqui(ctx, _json.loads(texto))
+            novo = Profile.model_validate(dados)
     except Exception as erro:
         raise ValueError(f"{origem.name} não é um perfil do Hefesto: {erro}") from erro
 
