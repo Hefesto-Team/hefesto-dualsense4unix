@@ -772,7 +772,7 @@ def load_keyboard_preference() -> bool | None:
     ``None`` = **nunca configurada** (arquivo ausente, que é o caso de toda
     instalação anterior a esta sprint). Quem lê no boot mantém, nesse caso, o
     default histórico da config (`DaemonConfig.keyboard_emulation_enabled`,
-    hoje `True`) — ver a precedência em `daemon/lifecycle.py:481-486`.
+    hoje `True`) — ver a precedência em `daemon/lifecycle.py:914-917`.
 
     Tolerante a conteúdo legado/malformado do mesmo jeito que
     `_read_mouse_flag`: arquivo vazio ou JSON inválido conta como "ligada" (era
