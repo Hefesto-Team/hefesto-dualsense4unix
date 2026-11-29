@@ -41,9 +41,9 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `mod.ola` | `{ficha}` | a ficha e o `SO_PEERCRED` | `{id, api, permissoes}` |
 | `eventos.assinar` | `{topicos: [...], dedos?}` | `ler:<tópico>` para cada um | `{assinados}` |
 | `eventos.desassinar` | `{topicos: [...]}` | os tópicos já assinados pela conexão | `{desassinados}` |
-| `luz.set` | `{uniq, rgb: [r, g, b], brilho?, ate_ms?, efeito?}` | `escrever:luz` | o resultado do `led.set`, ou `{status: "coberto", vence}` |
+| `luz.set` | `{uniq, rgb: [r, g, b], brilho?, ate_ms?, efeito?}` | `escrever:luz` | o resultado do `led.set` com `devolve: true`, ou `{status: "coberto", vence}` |
 | `vibracao.set` | `{uniq, fraco, forte, ate_ms?, efeito?}` (0 a 255) | `escrever:vibracao` | o resultado do `rumble.set`, ou `{status: "coberto", vence}` |
-| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?, efeito?}` | `escrever:gatilho` | o resultado do `trigger.set`, ou `{status: "coberto", vence}` |
+| `gatilho.set` | `{uniq, lado: esquerdo\|direito, modo, params, ate_ms?, efeito?}` | `escrever:gatilho` | o resultado do `trigger.set` com `devolve: true`, ou `{status: "coberto", vence}` |
 | `haptica.registrar` | `{id, golpes: [[inicio_ms, dura_ms, frequencia_hz, amplitude]], repete?}` | `escrever:haptica` | `{status}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
 | `haptica.tocar` | `{uniq, id, forca (0 a 1), lado: esquerdo\|direito, bpm?, ate_ms?, efeito?}` | `escrever:haptica` | `{status, pelo_motor}` <!-- ref-externa: método da porta das extensões, não do daemon --> |
 | `som.registrar` | `{id, golpes: [...]}` (como o da háptica) | `escrever:som` | `{status}` |
@@ -414,7 +414,8 @@ cabe recebe `-32014`, nunca o silêncio. A ordem é sempre a mesma: o modo, o ma
   3 s do pedido sem prazo), quando o pedido sai todo em zero (no gatilho, `Off`) e quando a extensão sai: o
   controle volta ao valor resolvido de antes, o perfil ou a escolha da aba, por controle e por lado do gatilho, sem
   devolver duas vezes. O controle que sai de verdade leva a camada; o que só troca de cabo para rádio, ou de rádio
-  para cabo, mantém.
+  para cabo, mantém. A escrita que entra na camada responde com `devolve: true` junto do resultado do serviço: a
+  extensão sabe que não precisa do `Off` no fim do efeito.
 
 ## A extensão de lançador
 
