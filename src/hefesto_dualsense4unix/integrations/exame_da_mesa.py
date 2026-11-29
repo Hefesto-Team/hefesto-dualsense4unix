@@ -142,16 +142,14 @@ def energia_do_radio(
     conf: Path | None = None,
     raiz: Path = Path("/"),
     bluetooth: Path = Path("/sys/class/bluetooth"),
+    fontes_de_energia: Path = bateria_do_computador.FONTES,
 ) -> Item:
     """O rádio dos controles está proibido de dormir? (`doctor.sh` `check_btusb_autosuspend`)
 
-    O `btusb` liga o autosuspend no probe; o conf do Hefesto corta na raiz e o
-    esperado pós-boot é ``N``. Conf no disco com o valor antigo só vale no
-    próximo probe, e a regra 81 só segura o adaptador de classe ``e0`` em
-    máquina sem bateria: é atenção. Sem o parâmetro, o `btusb` não está
-    carregado e nada foi medido. O conf é o que o kmod lê sob ``raiz``
-    (`regra_que_o_kmod_le`), ou o ``conf`` dado. Rádio que não é USB
-    (:func:`radio_fora_do_usb` em ``bluetooth``) não passa pelo `btusb`: certo.
+    O esperado pós-boot é ``enable_autosuspend=N``; o conf só vale no próximo probe: atenção.
+    Sem o parâmetro, o `btusb` não está carregado e nada foi medido. O conf é o que o kmod lê
+    sob ``raiz`` (`regra_que_o_kmod_le`), ou o ``conf`` dado. Rádio que não é USB e computador
+    com bateria (``fontes_de_energia``; o install não grava o conf nele) ficam certos.
     """
     valor = _texto_de(parametro)
     if valor in ("N", "0"):
@@ -167,6 +165,13 @@ def energia_do_radio(
             rotulo=ROTULO_ENERGIA_DO_RADIO,
             estado=ESTADO_CERTO,
             porque="O adaptador Bluetooth não é USB: a economia do btusb não se aplica.",
+        )
+    if bateria_do_computador.tem_bateria(fontes_de_energia):
+        return Item(
+            chave="energia_do_radio",
+            rotulo=ROTULO_ENERGIA_DO_RADIO,
+            estado=ESTADO_CERTO,
+            porque="Este computador tem bateria: o adaptador segue a economia do sistema.",
         )
     presente = (
         conf.is_file()
@@ -588,6 +593,8 @@ def exame(
         argumentos_do_radio["conf"] = conf_do_radio
     if bluetooth is not None:
         argumentos_do_radio["bluetooth"] = bluetooth
+    if fontes_de_energia is not None:
+        argumentos_do_radio["fontes_de_energia"] = fontes_de_energia
     argumentos_das_portas: dict[str, Path] = {}
     if raiz_usb is not None:
         argumentos_das_portas["raiz"] = raiz_usb
