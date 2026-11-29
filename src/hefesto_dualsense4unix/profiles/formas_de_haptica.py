@@ -303,9 +303,7 @@ class _Biquad:
 class FiltroDoCorpo:
     """O som do jogo (PCM estéreo, s16le) vira o grave de 40 a 220 Hz, mono, no nível do jogo.
 
-    O ganho de entrada é :data:`GANHO_DO_CORPO`: no meio da barra do Sensor háptico (o fator 1) o
-    corpo é o grave como o jogo mandou. Sem teto: o teto é do :class:`TetoDoCorpo` de cada
-    controle, que limita sem quadrar a onda.
+    Sem teto: o teto é do :class:`TetoDoCorpo` de cada controle, que limita sem quadrar a onda.
     """
 
     def __init__(self, taxa: int = TAXA) -> None:
@@ -327,11 +325,7 @@ FREQUENCIA_DA_SOLTURA_HZ = 50
 
 
 def teto_do_susto() -> float:
-    """O teto do corpo antes do ganho do Sensor háptico: 70% do pico que sai no topo da barra.
-
-    O mesmo em toda posição da barra: o ganho de cada controle vem depois (o laço do cabo, a
-    ponte do rádio) e mede o corpo inteiro, do 0 ao 100, sem que o PCM corte no 100.
-    """
+    """O teto do corpo antes do ganho de cada controle, o mesmo em toda barra: 70% do PCM no 100."""
     from hefesto_dualsense4unix.profiles.schema import HAPTICA_FATOR_MAX
 
     return FRACAO_DO_SUSTO * min(TETO_DO_CORPO, 1.0 / HAPTICA_FATOR_MAX)
