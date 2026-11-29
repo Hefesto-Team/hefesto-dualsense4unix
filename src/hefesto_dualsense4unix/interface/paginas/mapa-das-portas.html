@@ -339,18 +339,6 @@
   .edita .etq { padding: .12rem .45rem; font-family: var(--font-dado); font-size: .6875rem;
                 border: 1px solid var(--color-rule); border-radius: var(--radius-sm); }
   .edita .etq.medida { border-style: dashed; }
-  .edita .faixa-dele { display: grid; grid-template-columns: repeat(79, 1fr); gap: 1px;
-                       height: .75rem; }
-  .edita .faixa-dele i { display: block; border-radius: 1px; background: transparent;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-rule) 60%, transparent); }
-  .edita .faixa-dele i.b, .edita .faixa-dele i.o {
-    background: var(--cor-faixa, var(--color-ink)); box-shadow: none; }
-  .edita .faixa-dele i.p { box-shadow: inset 0 -3px 0 var(--marca, var(--color-rule)); }
-  .edita .faixa-dele i.o { box-shadow: inset 0 -3px 0 var(--marca, transparent); }
-  .edita .faixa-dele-txt { display: block; margin-top: .25rem; font-family: var(--font-dado);
-                           font-size: .6875rem; text-transform: none; }
-  .edita .faixa-dele-txt .marca-txt { display: inline-block; width: .5rem; height: .5rem;
-    margin-right: .25rem; border-radius: 1px; background: var(--marca); }
   .edita .onde { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
                  font-size: var(--text-sm); }
   .edita .chave { display: inline-flex; align-items: center; gap: .4rem; font: inherit;
@@ -1002,12 +990,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     }
     return movs;
   }
-  function rot(a) {
-    if (a.classe === "bt") return { g: "o", n: "dongle Bluetooth" };
-    if (a.classe === "hub") return { g: "o", n: "cabo do hub" };
-    if (a.classe === "webcam") return { g: "a", n: "webcam" };
-    return { g: "o", n: a.tipo.toLowerCase() };
-  }
 
   function wifiUsb() { var w = acha("wifi"); return w ? w.usb : null; }
   function wifiSuperspeed() {
@@ -1149,35 +1131,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
 
   var CUSTO_SEM_MIC = 260.4, CUSTO_COM_MIC = 276.7, SLOTS = 1600;
 
-  function fatias(v) { return (Math.round(v * 10) / 10).toString().replace(".", ","); }
 
-  function faixa(usado) {
-    var f = usado / SLOTS;
-    if (f <= 0.60) return { nome: "Folgada",  classe: "folgada" };
-    if (f <= 0.85) return { nome: "Apertada", classe: "apertada" };
-    return { nome: "Cheia", classe: "cheia" };
-  }
 
-  var PERFIS = [
-    { id: "tudo", rotulo: "Tudo ligado",
-      resumo: "Gatilho adaptativo, vibração no que o jogo pedir, barra de luz, giroscópio e touchpad.",
-      liga: { gatilho: true, vibracao: "sem teto", lightbar: true },
-      bateria: "não medido" },
-    { id: "bateria", rotulo: "Bateria longa",
-      resumo: "Vibração com teto de 30% e barra de luz apagada. Gatilho, giroscópio e touchpad continuam.",
-      liga: { gatilho: true, vibracao: "30%", lightbar: false },
-      bateria: "não medido" },
-    { id: "escolho", rotulo: "Eu escolho",
-      resumo: "Abre os ajustes de cada aba, um por um. É o que existe hoje.",
-      liga: null, bateria: "—" }
-  ];
-  var perfil = "tudo";
-  function perfilAtual() {
-    for (var i = 0; i < PERFIS.length; i++) if (PERFIS[i].id === perfil) return PERFIS[i];
-    return PERFIS[0];
-  }
-  var MIGRACAO = { economia: "bateria", balanceado: "tudo", max: "tudo",
-                   auto: "tudo", "": "tudo", custom: "escolho" };
 
   var CONTROLES = fonte.controles;
   var quantos = CONTROLES.length;
@@ -1296,11 +1251,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
   var HUB_LIDO = {};
   var USB_DE = {};
   var FRASES_DA_ORIGEM = {"placa": "É o que a placa-mãe diz.", "declarada": "É o que você disse.", "aparelho": "Um aparelho está nesta entrada a 5 Gbps.", "": "A placa-mãe não diz. Diga você."};
-  function origemDaVelocidade(n) {
-    if (!doProduto() || !podeGravar(n)) return "";
-    var frase = FRASES_DA_ORIGEM[USB_DE[String(n)] || ""];
-    return frase ? '<span class="origem">' + frase + "</span>" : "";
-  }
   function rotuloDe(n) {
     var r = ROTULOS[String(n)];
     if (r) return r.rotulo;
@@ -1324,26 +1274,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       return x.portas.some(function (q) { return q.n === m || (q.filho && q.filho.n === m); });
     })[0];
     return f ? f.nome : "";
-  }
-  function linhaDaTroca(n) {
-    if (GRAVA.indexOf(String(n)) === -1 || !/^[0-9]{1,3}$/.test(String(n))) return "";
-    var outras = GRAVA.filter(function (m) { return m !== String(n) && /^[0-9]{1,3}$/.test(m); });
-    if (!outras.length) return "";
-    return '<div class="edita-linha"><span>Mover para…</span>'
-      + '<select class="troca" data-gesto="entrada-trocar" data-entrada="' + n + '">'
-      + '<option value="">Mover para…</option>'
-      + outras.map(function (m) {
-          var ali = alocacao[m] ? acha(alocacao[m]) : null;
-          var partes = [rotuloDe(m), faceDe(m), ali ? ali.tipo : "vazia"].filter(Boolean);
-          return '<option value="' + m + '">' + emAtributo(partes.join(" · ")) + "</option>";
-        }).join("")
-      + "</select></div>";
-  }
-  function linhaDoNome(n) {
-    return '<div class="edita-linha"><span>Nome da entrada</span><input class="campo-nome" type="text"'
-      + ' data-nome="' + n + '"' + gravaNaEntrada(n, "entrada-nome")
-      + ' maxlength="' + MAXIMO_DO_NOME + '" value="' + emAtributo(nomeDe(n)) + '"'
-      + ' placeholder="' + emAtributo(PALAVRA_DA_ENTRADA + " " + n) + '" aria-label="Nome"></div>';
   }
   var GRAVA = [];
   function podeGravar(n) {
@@ -1409,24 +1339,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     return '<button class="chave" role="switch" aria-checked="' + ligado + '" data-extensor="' + n + '"'
       + ' data-ligado="' + (!ligado) + '"' + gravaNaEntrada(n, "entrada-extensor")
       + ' title="Há um cabo de extensão entre esta entrada e o aparelho" aria-label="Extensor"><i></i></button>';
-  }
-  function linhaDoExtensor(n) {
-    var c = chaveDoExtensor(n);
-    return c ? '<div class="edita-linha"><span>Extensor</span><div class="onde">'
-      + '<span>Tem um cabo de extensão nesta entrada?</span>' + c + "</div></div>" : "";
-  }
-  function linhaDoLugar(n) {
-    if (!doProduto() || !podeGravar(n) || !/^[0-9]{1,3}$/.test(String(n))) return "";
-    var atual = faceDe(n), nomes = LUGARES_DA_ENTRADA.slice();
-    FACES.forEach(function (f) { if (!f.semLugar && !f.daEntrada && nomes.indexOf(f.nome) === -1) nomes.push(f.nome); });
-    return '<div class="edita-linha"><span>Lugar</span><select class="troca" data-gesto="entrada-lugar"'
-      + ' data-entrada="' + n + '" aria-label="Lugar">'
-      + (atual && nomes.indexOf(atual) !== -1 ? "" : '<option value="" selected>Sem lugar</option>')
-      + nomes.map(function (nome) {
-          return '<option value="' + emAtributo(nome) + '"' + (nome === atual ? " selected" : "") + ">"
-            + emAtributo(nome) + "</option>";
-        }).join("")
-      + "</select></div>";
   }
   function semLugar(p) {
     return FACES.some(function (f) { return !!f.semLugar && f.portas.indexOf(p) !== -1; });
@@ -2028,16 +1940,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       declarar(editando, "extensor", liga); if (pe) pe.esticada = liga;
       pintar(); return;
     }
-    var tp = ev.target.closest("#edita [data-tipodito]");
-    if (tp && (tp.hasAttribute("data-gesto") || tp.disabled)) return;
-    if (tp) {
-      var ap0 = aparelhoDaEntrada(editando);
-      if (ap0) {
-        ap0.tipoDeclarado = tp.getAttribute("data-tipodito");
-        ap0.cor = COR_DO_TIPO[ap0.tipoDeclarado] || ap0.cor;
-      }
-      pintar(); return;
-    }
     var vauto = ev.target.closest("#edita #voltar-ao-automatico");
     if (vauto && (vauto.hasAttribute("data-gesto") || vauto.disabled)) return;
     if (vauto) {
@@ -2065,14 +1967,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     }
     var m = ev.target.closest(".modo[data-modo]");
     if (m) { modo = m.getAttribute("data-modo"); if (modo !== "mao") { naMao = null; segurando = null; } pintar(); return; }
-
-    var pb = ev.target.closest(".escolha[data-perfil]");
-    if (pb) { perfil = pb.getAttribute("data-perfil"); pintar(); return; }
-    var qb = ev.target.closest(".escolha[data-quantos]");
-    if (qb) { quantos = parseInt(qb.getAttribute("data-quantos"), 10); pintar(); return; }
-    var mb = ev.target.closest(".escolha[data-mic-de]");
-    if (mb) { var quem = mb.getAttribute("data-mic-de");
-      CONTROLES.forEach(function (c) { if (c.nome === quem) c.mic = !c.mic; }); pintar(); return; }
 
     var vb = ev.target.closest(".escolha[data-var]");
     if (vb) { variante = vb.getAttribute("data-var"); pintar(); return; }
@@ -2209,7 +2103,19 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     try { return arranjoDaPorta(dado, como); } catch (erro) { semLeitura = estava; throw erro; }
   };
 
-  pintar();
+  function esperaAEntrega() {
+    var canal = window.webkit && window.webkit.messageHandlers
+      && window.webkit.messageHandlers.hefesto;
+    return !!canal && document.documentElement.classList.contains("hef-esperando");
+  }
+
+  if (esperaAEntrega()) {
+    document.querySelector(".palco").hidden = true;
+    var deQuando = document.getElementById("de-quando");
+    if (deQuando) deQuando.textContent = "";
+  } else {
+    pintar();
+  }
 })();
 </script>
 <script data-aba="registro">
@@ -2437,10 +2343,15 @@ if (location.hash === '#registro') { document.addEventListener('DOMContentLoaded
     const pilotado = document.querySelector('.hef-pos.on');
     return el.classList.contains('hef-pos') && pilotado ? el.classList.contains('on') : a.checked;
   };
+  const LUZES = ['ligado', 'on', 'marcada'];
+  const acendem = new WeakSet();
   const estado = el => {
     const papel = el.getAttribute('role'), a = alvoDoRotulo(el);
     if (a && (papel === 'radio' || papel === 'checkbox')) ajustar(el, 'aria-checked', String(marcado(el, a)));
-    else if (papel === 'switch') ajustar(el, 'aria-checked', String(el.classList.contains('ligado')));
+    else if (papel === 'switch') {
+      if (LUZES.some(c => el.classList.contains(c))) { acendem.add(el); ajustar(el, 'aria-checked', 'true'); }
+      else if (acendem.has(el) || !el.hasAttribute('aria-checked')) ajustar(el, 'aria-checked', 'false');
+    }
     else if (papel === 'button' && !el.matches(NATIVO) && el.matches('.degrau,.chip'))
       ajustar(el, 'aria-pressed', String(el.classList.contains('on')));
     else if (el.matches('tr,li')) ajustar(el, 'aria-current', el.classList.contains('ativo') ? 'true' : null);
