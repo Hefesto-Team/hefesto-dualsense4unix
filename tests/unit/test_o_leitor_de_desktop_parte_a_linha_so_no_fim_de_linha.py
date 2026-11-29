@@ -97,3 +97,21 @@ def test_o_partidor_so_corta_no_lf_e_tira_o_cr_do_fim() -> None:
 def test_o_acf_da_steam_segue_como_esta() -> None:
     assert jl._campos_do_acf('"AppState"\n{\n\t"appid"\t\t"7"\n\t"name"\t\t"A\u2028B"\n}\n')[
         "appid"] == "7"
+
+
+@pytest.mark.parametrize("nome", ["Jogo steam://rungameid/123",
+                                  "Jogo\u2028Exec=steam steam://rungameid/123"])
+def test_o_rungameid_no_nome_nao_vira_appid(nome: str, tmp_path: Path) -> None:
+    """Sprint O-RUNGAMEID-SE-LE-SO-NO-EXEC-DO-ATALHO-01. Mordida: devolva a busca no arquivo
+    inteiro."""
+    (tmp_path / "um.desktop").write_text(_desktop(nome, "Exec=/usr/bin/jogo"), encoding="utf-8")
+    assert jl.jogos_dos_atalhos_desktop([tmp_path]) == []
+
+
+@pytest.mark.parametrize("campo", ["Exec=steam steam://rungameid/77",
+                                   "Exec=xdg-open steam://rungameid/77",
+                                   "URL=steam://rungameid/77"])
+def test_o_rungameid_do_exec_ou_do_url_vale(campo: str, tmp_path: Path) -> None:
+    (tmp_path / "um.desktop").write_text(_desktop("Jogo steam://rungameid/1", campo),
+                                         encoding="utf-8")
+    assert [j.appid for j in jl.jogos_dos_atalhos_desktop([tmp_path])] == ["77"]
