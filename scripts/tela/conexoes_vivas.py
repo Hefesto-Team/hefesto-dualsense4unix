@@ -347,7 +347,7 @@ class Janela:
                 f"{self.rss[-1] / 1024:.1f} MB ({len(self.rss)} amostras)"
             )
         if self.ponte.recusas:
-            linhas.append(f"gestos RECUSADOS pela ponte: {len(self.ponte.recusas)}")
+            linhas.append(f"gestos RECUSADOS pela ponte: {self.ponte.recusas.total}")
         return "\n".join(linhas)
 
 
