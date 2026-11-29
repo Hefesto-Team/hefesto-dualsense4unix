@@ -4797,6 +4797,36 @@ _osk_sessao() {
     fi
 }
 
+_osk_ambiente() {
+    local desktop=":${XDG_CURRENT_DESKTOP:-}:"
+    desktop="${desktop,,}"
+    if [[ "${desktop}" == *:gnome:* && "${desktop}" != *:budgie:* \
+          && "${desktop}" != *:gnome-flashback:* ]]; then
+        printf 'gnome\n'
+    elif [[ "${desktop}" == *:kde:* && "$(_osk_sessao)" == "wayland" ]]; then
+        printf 'kde\n'
+    else
+        printf 'outro\n'
+    fi
+}
+
+_osk_do_ambiente() {
+    local ambiente="$1" ferramenta
+    case "${ambiente}" in
+        gnome) ferramenta="gsettings" ;;
+        *)     ferramenta="busctl" ;;
+    esac
+    if ! command -v "${ferramenta}" >/dev/null 2>&1; then
+        fail "teclado na tela: ${ferramenta} não está na máquina, e é por ele que o L3 fala com o teclado do ${ambiente^^}"
+        return
+    fi
+    if [[ "${ambiente}" == "kde" ]] && ! command -v maliit-keyboard >/dev/null 2>&1; then
+        warn "teclado na tela: o KWin só mostra o teclado virtual com o maliit-keyboard instalado e escolhido em Configurações do sistema > Teclado virtual"
+        return
+    fi
+    pass "teclado na tela: o do próprio ${ambiente^^} (o L3 do controle o liga e desliga por ${ferramenta})"
+}
+
 _osk_sentinela() {
     local chave="$1"
     [[ -r "${OSK_SENTINELA}" ]] || return 1
@@ -4804,7 +4834,12 @@ _osk_sentinela() {
 }
 
 check_teclado_na_tela() {
-    local sessao esperado pacote gestor comando instalado outro
+    local sessao esperado pacote gestor comando instalado outro ambiente
+    ambiente="$(_osk_ambiente)"
+    if [[ "${ambiente}" != "outro" ]]; then
+        _osk_do_ambiente "${ambiente}"
+        return
+    fi
     sessao="$(_osk_sessao)"
     if [[ "${sessao}" == "x11" ]]; then
         esperado="${OSK_BIN_X11}";     pacote="${OSK_PKG_X11}"

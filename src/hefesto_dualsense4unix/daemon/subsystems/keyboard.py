@@ -89,6 +89,9 @@ _KWIN_TECLADO: tuple[str, str, str] = (
     "org.kde.kwin.VirtualKeyboard",
 )
 _OSK_ESPERA_DO_AMBIENTE_S = 5.0
+_DESKTOPS_GNOME_SEM_O_SHELL = frozenset({"budgie", "gnome-flashback"})
+_VARIAVEIS_DA_SESSAO = ("XDG_CURRENT_DESKTOP", "WAYLAND_DISPLAY", "XDG_SESSION_TYPE")
+_OSK_SESSAO_DO_GERENTE: list[tuple[float, dict[str, str]]] = [(float("-inf"), {})]
 
 _OSK_RESOLVE_TTL_SEG = 10.0
 
@@ -101,15 +104,36 @@ _OSK_GESTOS_NA_FILA = 4
 _OSK_ESPERA_DA_PARADA_S = 2 * fora_do_servico.ESPERA_DO_SYSTEMD_RUN_S + 1.0
 
 
+def _da_sessao(nome: str) -> str:
+    """A variável da sessão gráfica: a deste processo ou, na falta, a que a sessão exportou ao
+    gerente do usuário (`systemctl --user show-environment`, relido a cada `_OSK_RESOLVE_TTL_SEG`).
+
+    O serviço sobe em `default.target`, antes de a sessão exportar o ambiente, e o autoswitch só
+    traz o display; sem esta leitura o daemon do login nunca veria o GNOME nem o KDE.
+    """
+    proprio = os.environ.get(nome, "")
+    if proprio:
+        return proprio
+    agora = time.monotonic()
+    quando, lido = _OSK_SESSAO_DO_GERENTE[0]
+    if agora - quando >= _OSK_RESOLVE_TTL_SEG:
+        saida = _pedir_ao_ambiente(["systemctl", "--user", "show-environment"]) or ""
+        lido = {}
+        for linha in saida.splitlines():
+            chave, _, valor = linha.partition("=")
+            if chave in _VARIAVEIS_DA_SESSAO:
+                lido[chave] = valor
+        _OSK_SESSAO_DO_GERENTE[0] = (agora, lido)
+    return lido.get(nome, "")
+
+
 def _sessao_e_wayland() -> bool:
-    return bool(
-        os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XDG_SESSION_TYPE") == "wayland"
-    )
+    return bool(_da_sessao("WAYLAND_DISPLAY") or _da_sessao("XDG_SESSION_TYPE") == "wayland")
 
 
 def _osk_do_ambiente() -> str | None:
-    partes = [p for p in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":") if p]
-    if any("gnome" in p for p in partes):
+    partes = {p for p in _da_sessao("XDG_CURRENT_DESKTOP").lower().split(":") if p}
+    if "gnome" in partes and partes.isdisjoint(_DESKTOPS_GNOME_SEM_O_SHELL):
         return _OSK_GNOME
     if "kde" in partes and _sessao_e_wayland():
         return _OSK_KDE
@@ -186,6 +210,11 @@ def _kwin_aberto() -> bool:
 
 
 def _kwin_abrir() -> bool:
+    disponivel = _pedir_ao_ambiente(
+        ["busctl", "--user", "get-property", *_KWIN_TECLADO, "available"]
+    )
+    if disponivel is not None and disponivel.split()[-1:] == ["false"]:
+        return False
     _pedir_ao_ambiente(["busctl", "--user", "set-property", *_KWIN_TECLADO, "enabled", "b", "true"])
     return (
         _pedir_ao_ambiente(["busctl", "--user", "call", *_KWIN_TECLADO, "forceActivate"])

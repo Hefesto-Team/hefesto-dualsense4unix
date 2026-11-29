@@ -54,6 +54,7 @@ def _ambiente(monkeypatch: pytest.MonkeyPatch, nome: str) -> None:
     for chave, valor in AMBIENTES[nome].items():
         monkeypatch.setenv(chave, valor)
     subsistema._OSK_SONDA[0] = (float("-inf"), False)
+    subsistema._OSK_SESSAO_DO_GERENTE[0] = (float("-inf"), {})
 
 
 def _tudo_instalado(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -75,6 +76,8 @@ class AmbienteDeMentira:
         self.gnome = False
         self.kde_visivel = False
         self.kde_ativo = False
+        self.kde_disponivel = True
+        self.sessao: dict[str, str] = {}
         self.pedidos: list[list[str]] = []
         self.recusa = recusa
 
@@ -83,7 +86,9 @@ class AmbienteDeMentira:
         if self.recusa:
             return subprocess.CompletedProcess(argv, 1, "", "recusado")
         saida = ""
-        if argv[0] == "gsettings":
+        if argv[:3] == ["systemctl", "--user", "show-environment"]:
+            saida = "".join(f"{k}={v}\n" for k, v in self.sessao.items())
+        elif argv[0] == "gsettings":
             if argv[1] == "get":
                 saida = "true\n" if self.gnome else "false\n"
             elif argv[1] == "set":
@@ -91,7 +96,8 @@ class AmbienteDeMentira:
         elif argv[0] == "busctl":
             verbo = argv[2]
             if verbo == "get-property":
-                saida = f"b {'true' if self.kde_visivel else 'false'}\n"
+                valor = self.kde_disponivel if argv[-1] == "available" else self.kde_visivel
+                saida = f"b {'true' if valor else 'false'}\n"
             elif verbo == "call" and argv[-1] == "forceActivate":
                 self.kde_ativo = self.kde_visivel = True
             elif verbo == "set-property" and argv[-3] == "active":
@@ -385,3 +391,119 @@ def test_o_install_em_kde_x11_segue_pelo_pacote_como_o_daemon(tmp_path: Path) ->
     gravado, _ = _roda_o_dono(tmp_path, "", ("busctl",), instalado="nenhum", pelo_desktop=desktop)
     assert gravado["ambiente"] == "outro"
     assert gravado["pacote"] == "onboard"
+
+
+@pytest.mark.parametrize("desktop", ["Budgie:GNOME", "GNOME-Flashback:GNOME"])
+def test_quem_se_diz_gnome_sem_o_shell_segue_pelo_programa(
+    monkeypatch: pytest.MonkeyPatch, desktop: str
+) -> None:
+    """Budgie e GNOME Flashback declaram GNOME, mas não rodam o gnome-shell que lê a chave."""
+    _ambiente(monkeypatch, "sway")
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", desktop)
+    _tudo_instalado(monkeypatch)
+    assert _OSKController()._resolve() == "wvkbd-mobintl"
+
+
+@pytest.mark.parametrize("desktop", ["Budgie:GNOME", "GNOME-Flashback:GNOME"])
+def test_o_install_de_quem_se_diz_gnome_sem_o_shell_segue_pelo_pacote(
+    tmp_path: Path, desktop: str
+) -> None:
+    pelo_desktop = {"XDG_CURRENT_DESKTOP": desktop, "WAYLAND_DISPLAY": "wayland-0"}
+    gravado, _ = _roda_o_dono(
+        tmp_path, "", ("gsettings",), instalado="nenhum", pelo_desktop=pelo_desktop
+    )
+    assert gravado["ambiente"] == "outro"
+    assert gravado["pacote"] == "wvkbd"
+
+
+@pytest.mark.parametrize(
+    ("exportado", "esperado"),
+    [
+        ({"XDG_CURRENT_DESKTOP": "ubuntu:GNOME", "WAYLAND_DISPLAY": "wayland-0"}, "gnome-shell"),
+        ({"XDG_CURRENT_DESKTOP": "KDE", "WAYLAND_DISPLAY": "wayland-0"}, "kwin"),
+    ],
+)
+def test_o_daemon_que_subiu_antes_da_sessao_le_o_ambiente_exportado_depois(
+    monkeypatch: pytest.MonkeyPatch,
+    ambiente_de_mentira: AmbienteDeMentira,
+    exportado: dict[str, str],
+    esperado: str,
+) -> None:
+    """O serviço nasce em `default.target` sem `XDG_CURRENT_DESKTOP`: a sessão o exporta depois."""
+    for chave in TODAS_AS_VARIAVEIS:
+        monkeypatch.delenv(chave, raising=False)
+    subsistema._OSK_SESSAO_DO_GERENTE[0] = (float("-inf"), {})
+    ambiente_de_mentira.sessao = dict(exportado)
+    assert _OSKController()._resolve() == esperado
+
+
+def test_o_kwin_sem_metodo_de_entrada_vira_a_frase_de_ausencia(
+    monkeypatch: pytest.MonkeyPatch,
+    ambiente_de_mentira: AmbienteDeMentira,
+    avisos_dados: dict[str, list[Any]],
+) -> None:
+    """Sem teclado virtual escolhido no KWin, o `forceActivate` não mostraria nada."""
+    _ambiente(monkeypatch, "kde-wayland")
+    ambiente_de_mentira.kde_disponivel = False
+    _OSKController().open()
+    assert not any(p[-1] == "forceActivate" for p in ambiente_de_mentira.pedidos)
+    assert avisos_dados["ausente"] == [["maliit-keyboard"]]
+    assert avisos_dados["aberto"] == []
+
+
+DOCTOR = RAIZ / "scripts" / "doctor.sh"
+
+
+def _roda_o_doctor(tmp_path: Path, desktop: str, ferramentas: tuple[str, ...]) -> str:
+    lar = tmp_path / "lar"
+    estado = lar / ".local" / "state" / "hefesto-dualsense4unix"
+    estado.mkdir(parents=True)
+    (estado / "teclado-na-tela.conf").write_text(
+        "resultado=do-ambiente\npacote=\n", encoding="utf-8"
+    )
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    for nome in ("sed", "head"):
+        alvo = shutil.which(nome)
+        if alvo:
+            (pasta / nome).symlink_to(alvo)
+    for nome in ferramentas:
+        falso = pasta / nome
+        falso.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        falso.chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in TODAS_AS_VARIAVEIS}
+    env.update(
+        {
+            "HOME": str(lar),
+            "PATH": str(pasta),
+            "XDG_CURRENT_DESKTOP": desktop,
+            "WAYLAND_DISPLAY": "wayland-0",
+        }
+    )
+    feito = subprocess.run(
+        [BASH, "-c", f"source '{DOCTOR}'; check_teclado_na_tela"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    return feito.stdout
+
+
+@pytest.mark.parametrize(
+    ("desktop", "ferramentas"),
+    [("ubuntu:GNOME", ("gsettings",)), ("KDE", ("busctl", "maliit-keyboard"))],
+)
+def test_o_doctor_aceita_o_teclado_do_ambiente_que_o_install_registrou(
+    tmp_path: Path, desktop: str, ferramentas: tuple[str, ...]
+) -> None:
+    """O install grava `resultado=do-ambiente` e não instala nada: o doctor não acusa falta."""
+    saida = _roda_o_doctor(tmp_path, desktop, ferramentas)
+    assert "[ OK ]" in saida, saida
+    assert "AUSENTE" not in saida and "nunca passou" not in saida
+
+
+def test_o_doctor_do_gnome_sem_a_ferramenta_diz_qual_falta(tmp_path: Path) -> None:
+    saida = _roda_o_doctor(tmp_path, "GNOME", ())
+    assert "gsettings" in saida and "[ OK ]" not in saida, saida
