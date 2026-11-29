@@ -487,7 +487,7 @@ corridos**.
   para as 39 que esperam a fds.
 - **O HANDOFF:** reescrever em `docs/process/estudos/2026-10-12-a-volta/HANDOFF.md`, apontando para este plano e
   para a onda 0, com a frase de abertura da sessão nova. É o último passo desta sessão.
-- **A ficha da MeowSystem:** em voo (`wf_dc595d13-a6e`), fora do Hefesto (`/mnt/Apate/Desenvolvimento/specs/`,
+- **A ficha da outra máquina:** em voo (`wf_dc595d13-a6e`), fora do Hefesto (`/mnt/Apate/Desenvolvimento/specs/`,
   porta 8768). Não entra nas ondas.
 - **O Sackboy (D1):** as rodadas já rodaram sozinhas e mediram. A `d1-volta-1210-d-dois` mostrou que a cura do
   gadget não curou o engasgo. A `d1-a-quem-varre` (15h38 a 15h44) reproduziu a corrida. **A causa ainda é
