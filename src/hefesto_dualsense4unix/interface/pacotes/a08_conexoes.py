@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses as _dataclasses
+import functools
 import html
 import re
 import sys
@@ -1681,7 +1682,7 @@ def sala_altura(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def sala_visada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """"Tem gente sentada entre o dongle e o sofá?" — grava a resposta.
 
-    O par da altura: `MesaDeclarada.linha_de_visada` (`utils/maquina.py:204`), `"com_gente"` /
+    O par da altura: `MesaDeclarada.linha_de_visada` (`utils/maquina.py:205`), `"com_gente"` /
     `"livre"` / `None`. Corpo humano absorve 2,4 GHz e nenhum barramento sabe. É gesto separado
     porque são duas perguntas: um gesto único mandaria as duas chaves e a não respondida iria como
     `None`, que na fusão é uma ESCOLHA ("voltei para 'Não sei'"), não ausência
@@ -1881,7 +1882,7 @@ def acionador_nova_tecla(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
         frase_da_recusa_de_ler,
     )
 
-    abrir = _ABRIR_O_EVENTO or abrir_o_aparelho_de_entrada
+    abrir = _ABRIR_O_EVENTO or functools.partial(abrir_o_aparelho_de_entrada, aprender=True)
     try:
         dispositivo = abrir(evento)
     except AcionadorNaoAutorizadoError:

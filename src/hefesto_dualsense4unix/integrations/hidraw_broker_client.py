@@ -150,13 +150,19 @@ class HidrawBrokerClient:
         """`(fd, motivo)` — o `open` do broker COM a razão dita em português."""
         return self._abrir_pelo_pedido({"cmd": "open", "node": node}, node)
 
-    def abrir_acionador(self, node: str, chave: str) -> tuple[int | None, str]:
-        """`(fd, motivo)` do nó do acionador declarado `chave`, só de leitura.
+    def abrir_acionador(
+        self, node: str, chave: str, *, aprender: bool = False
+    ) -> tuple[int | None, str]:
+        """`(fd, motivo)` do fluxo do acionador declarado `chave`: a ponta de um socket.
 
-        O broker confere que o nó é o aparelho da chave, e que não é controle de jogo: a
-        permissão é do aparelho declarado, e só dele (nunca o grupo `input`)."""
-        return self._abrir_pelo_pedido(
-            {"cmd": "open", "node": node, "acionador": chave}, node)
+        O fd NÃO é o do evdev: o broker lê o nó e manda só os eventos das teclas declaradas
+        (quadros ``input_event``; ``G`` e ``U`` no socket prendem e soltam o teclado).
+        `aprender` pede a próxima tecla, qualquer uma, e só vale com o bilhete que a senha abre.
+        O broker confere que o nó é o aparelho da chave, e que não é controle de jogo."""
+        pedido: dict[str, Any] = {"cmd": "open", "node": node, "acionador": chave}
+        if aprender:
+            pedido["aprender"] = True
+        return self._abrir_pelo_pedido(pedido, node)
 
     def retirar_acionador(self, chave: str) -> bool:
         """Tira `chave` da lista dos aparelhos que o broker serve; só estreita, sem senha."""

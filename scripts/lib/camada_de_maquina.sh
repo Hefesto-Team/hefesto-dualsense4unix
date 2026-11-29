@@ -183,21 +183,6 @@ install_ucm_dualsense_host() {
     fi
 }
 
-_chaves_dos_acionadores_declarados() {
-    local _maq="${XDG_CONFIG_HOME:-${HOME}/.config}/hefesto-dualsense4unix/maquina.json"
-    [[ -f "${_maq}" ]] || return 0
-    python3 -I -c '
-import json, sys
-try:
-    doc = json.load(open(sys.argv[1], encoding="utf-8"))
-except Exception:
-    sys.exit(0)
-acionadores = doc.get("acionadores") if isinstance(doc, dict) else None
-for chave in acionadores if isinstance(acionadores, dict) else ():
-    print(chave)
-' "${_maq}" 2>/dev/null || true
-}
-
 _instalar_o_acionador_raiz() {
     local _ac_fonte="${ROOT_DIR}/scripts/hefesto_acionador_raiz.sh"
     local _ac_alvo=/usr/local/lib/hefesto-dualsense4unix/acionador-raiz
@@ -210,11 +195,7 @@ _instalar_o_acionador_raiz() {
             /usr/share/polkit-1/actions/org.hefesto.dualsense4unix.acionador.policy 2>/dev/null; then
         warn "a política do polkit do acionador NÃO gravada — o pedido da senha sai com a frase genérica do pkexec"
     fi
-    if ! _chaves_dos_acionadores_declarados | sudo "${_ac_alvo}" semear >/dev/null 2>&1; then
-        warn "a lista dos aparelhos autorizados NÃO semeada — o teclado ou o pedal já declarado pede a senha uma vez na aba Conexões"
-        return 0
-    fi
-    printf '      só o teclado ou o pedal autorizado vira botão; o aparelho novo pede a senha de administrador uma vez\n'
+    printf '      só as teclas autorizadas do teclado ou do pedal viram botão; cada tecla nova pede a senha de administrador uma vez\n'
 }
 
 _fechar_a_regra_do_no_com_o_broker_de_pe() {

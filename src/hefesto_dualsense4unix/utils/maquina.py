@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import json
 import os
 import re
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final, Literal, NamedTuple
 
@@ -554,6 +555,7 @@ class AparelhoDeclarado(BaseModel):
 _CHAVE_DO_ACIONADOR = re.compile(r"^[0-9a-f]{4}:[0-9a-f]{4}:[0-9a-f]{8}$")
 _MAXIMO_DE_ACIONADORES = 16
 _MAXIMO_DE_TECLAS = 64
+_TECLA_MAXIMA_DO_KERNEL = 0x2FF
 _CODIGO_DA_TECLA = re.compile(r"^[0-9]{1,3}$")
 _MAXIMO_DO_NOME_DO_ACIONADOR = 128
 
@@ -643,16 +645,23 @@ class AcionadorNaoAutorizadoError(SemPermissaoDeLerError):
 
 
 def autorizar_o_acionador(
-    chave: str, *, pkexec: str | None = None, ajudante: str | None = None,
-    rodar: Callable[..., Any] | None = None,
+    chave: str, teclas: Iterable[int] | None = None, *, pkexec: str | None = None,
+    ajudante: str | None = None, rodar: Callable[..., Any] | None = None,
 ) -> str | None:
-    """Põe ``chave`` na lista do root pelo ``pkexec`` (a senha de administrador, uma vez).
+    """Pela senha de administrador (``pkexec``), abre a lista do root para ``chave``.
 
-    Devolve a frase do que faltou, ou None quando a chave entrou."""
+    Sem ``teclas``, abre o bilhete de aprender a PRÓXIMA tecla (vale uma tecla e dois minutos);
+    com ``teclas``, grava esses códigos na lista. A lista só cresce por aqui.
+
+    Devolve a frase do que faltou, ou None quando a lista aceitou."""
     import shutil
     import subprocess
 
-    if _CHAVE_DO_ACIONADOR.match(chave) is None:
+    codigos = None if teclas is None else sorted({int(t) for t in teclas})
+    if _CHAVE_DO_ACIONADOR.match(chave) is None or (
+            codigos is not None and (
+                not codigos or len(codigos) > _MAXIMO_DE_TECLAS
+                or not all(0 <= c <= _TECLA_MAXIMA_DO_KERNEL for c in codigos))):
         return FRASE_O_APARELHO_NAO_ABRE
     ajudante = ajudante or next(
         (a for a in AJUDANTES_DO_ACIONADOR if os.access(a, os.X_OK)), AJUDANTE_DO_ACIONADOR)
@@ -661,9 +670,10 @@ def autorizar_o_acionador(
         return FRASE_FALTA_O_POLKIT
     if not os.access(ajudante, os.X_OK):
         return FRASE_SEM_PERMISSAO_DE_LER
+    entrada = chave if codigos is None else f"{chave} {','.join(str(c) for c in codigos)}"
     try:
         feito = (rodar or subprocess.run)(
-            [pkexec, ajudante, "autorizar"], input=f"{chave}\n", text=True,
+            [pkexec, ajudante, "autorizar"], input=f"{entrada}\n", text=True,
             capture_output=True, timeout=_PRAZO_DA_SENHA_S, check=False)
     except (OSError, subprocess.SubprocessError):
         return FRASE_A_SENHA_NAO_VEIO
@@ -689,13 +699,82 @@ def frase_da_recusa_de_ler(erro: OSError) -> str:
             else FRASE_O_APARELHO_NAO_ABRE)
 
 
-def _pedir_o_acionador_ao_broker(no: str, chave: str) -> tuple[int | None, str]:
-    """``(fd, motivo)`` do nó pelo ``open`` do broker, numa conexão curta; fd None = não serviu."""
+class AparelhoRetransmitido:
+    """O aparelho de entrada que o broker lê e retransmite: só as teclas declaradas chegam.
+
+    Tem a forma que a ponte dos acionadores e a espera da tecla usam do ``evdev.InputDevice``
+    (``fd``, ``read_one``, ``active_keys``, ``grab``, ``ungrab``, ``close``), sobre a ponta
+    ``SOCK_SEQPACKET`` do fluxo do broker. O ``SYN_DROPPED`` não chega: o broker o resolve e manda
+    a diferença das teclas. Leitura em fim de fluxo levanta ``OSError`` (o aparelho saiu)."""
+
+    def __init__(self, ponta: Any, caminho: str) -> None:
+        self.path = caminho
+        self._sock = ponta
+        self._sock.setblocking(False)
+        self._fila: list[Any] = []
+        self._apertadas: set[int] = set()
+
+    @property
+    def fd(self) -> int:
+        return int(self._sock.fileno())
+
+    def _puxar(self) -> None:
+        import struct
+        from types import SimpleNamespace
+
+        quadro = struct.Struct("llHHi")
+        try:
+            dado = self._sock.recv(quadro.size * 128)
+        except (BlockingIOError, InterruptedError):
+            return
+        if not dado:
+            raise OSError(errno.ENODEV, "o broker encerrou o fluxo do aparelho", self.path)
+        util = len(dado) - len(dado) % quadro.size
+        for sec, usec, tipo, codigo, valor in quadro.iter_unpack(dado[:util]):
+            if tipo == 1:
+                (self._apertadas.discard if valor == 0 else self._apertadas.add)(codigo)
+            self._fila.append(SimpleNamespace(
+                sec=sec, usec=usec, type=tipo, code=codigo, value=valor))
+
+    def read_one(self) -> Any:
+        """O próximo evento, ou ``None`` se nada chegou."""
+        if not self._fila:
+            self._puxar()
+        return self._fila.pop(0) if self._fila else None
+
+    def active_keys(self) -> list[int]:
+        return sorted(self._apertadas)
+
+    def grab(self) -> None:
+        self._sock.send(b"G")
+
+    def ungrab(self) -> None:
+        self._sock.send(b"U")
+
+    def close(self) -> None:
+        self._sock.close()
+
+
+def _aparelho_retransmitido(fd: int, caminho: str) -> AparelhoRetransmitido:
+    """O fluxo que o broker serviu (a ponta do socket), no formato do leitor do daemon."""
+    import socket
+
+    ponta = socket.socket(fileno=fd)
+    if ponta.type != socket.SOCK_SEQPACKET:
+        ponta.close()
+        raise OSError(errno.EPROTOTYPE, "o broker serviu um fd que não é o fluxo do aparelho")
+    return AparelhoRetransmitido(ponta, caminho)
+
+
+def _pedir_o_acionador_ao_broker(
+    no: str, chave: str, aprender: bool = False
+) -> tuple[int | None, str]:
+    """``(fd, motivo)`` do fluxo pelo ``open`` do broker, numa conexão curta; fd None = recusado."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import HidrawBrokerClient
 
     cliente = HidrawBrokerClient(timeout_s=_PRAZO_DO_BROKER_DO_ACIONADOR_S)
     try:
-        resposta = cliente.abrir_acionador(no, chave)
+        resposta = cliente.abrir_acionador(no, chave, aprender=aprender)
     except Exception as exc:
         resposta = (None, str(exc))
     finally:
@@ -705,14 +784,18 @@ def _pedir_o_acionador_ao_broker(no: str, chave: str) -> tuple[int | None, str]:
 
 def abrir_o_aparelho_de_entrada(
     evento: str, *,
-    pedir_ao_broker: Callable[[str, str], int | tuple[int | None, str] | None] | None = None,
+    aprender: bool = False,
+    pedir_ao_broker: Callable[..., int | tuple[int | None, str] | None] | None = None,
 ) -> Any:
     """O ``/dev/input/<evento>`` aberto pelo evdev, sem prender (quem prende é a ponte, no jogo).
 
     O nó que o sistema não deixa abrir se pede ao broker pela identidade do aparelho (a
-    :func:`chave_do_acionador` que o ``/sys`` diz dele): o fd é só de quem pede, e a permissão
-    do nó não muda. Sem o fd, levanta ``SemPermissaoDeLerError`` (a frase do que fazer); o nó que
-    some ou não abre levanta ``AparelhoNaoAbreError``, com a frase dele."""
+    :func:`chave_do_acionador` que o ``/sys`` diz dele): o broker lê o nó e retransmite só as
+    teclas declaradas (:class:`AparelhoRetransmitido`); a permissão do nó não muda e nenhum fd de
+    evdev sai dele. ``aprender`` pede a próxima tecla, qualquer uma, e só vale com o bilhete que a
+    senha abre (:func:`autorizar_o_acionador` sem teclas). Sem o fluxo, levanta
+    ``SemPermissaoDeLerError`` (a frase do que fazer); o nó que some ou não abre levanta
+    ``AparelhoNaoAbreError``, com a frase dele."""
     import evdev
 
     caminho = f"/dev/input/{evento}"
@@ -723,8 +806,9 @@ def abrir_o_aparelho_de_entrada(
     except OSError as exc:
         raise AparelhoNaoAbreError(exc.errno, FRASE_O_APARELHO_NAO_ABRE, caminho) from exc
     chave = next((a.chave for a in aparelhos_de_entrada() if a.evento == evento), None)
-    resposta = None if chave is None else (pedir_ao_broker or _pedir_o_acionador_ao_broker)(
-        caminho, chave)
+    pedir = pedir_ao_broker or _pedir_o_acionador_ao_broker
+    resposta = None if chave is None else (
+        pedir(caminho, chave, aprender) if aprender else pedir(caminho, chave))
     fd, motivo = resposta if isinstance(resposta, tuple) else (resposta, "")
     if fd is None:
         if RECUSA_DE_QUEM_NAO_FOI_AUTORIZADO in motivo:
@@ -732,11 +816,11 @@ def abrir_o_aparelho_de_entrada(
                                               caminho) from recusa
         raise SemPermissaoDeLerError(recusa.errno, FRASE_SEM_PERMISSAO_DE_LER,
                                      caminho) from recusa
-    from hefesto_dualsense4unix.core.evdev_reader import _input_device_do_fd
-
     try:
-        return _input_device_do_fd(fd, caminho)
+        return _aparelho_retransmitido(fd, caminho)
     except OSError as exc:
+        with contextlib.suppress(OSError):
+            os.close(fd)
         raise AparelhoNaoAbreError(exc.errno, FRASE_O_APARELHO_NAO_ABRE, caminho) from exc
 
 
