@@ -17,6 +17,7 @@ CONSUMIDOR_DE_PRODUCAO: dict[str, str] = {
     "controles.economia": "profiles/schema.py:def controles_em_economia",
     "controles.microfone_mudo": "profiles/manager.py:def _mudo_do_controle",
     "controles.nome": "integrations/central_do_radio.py:def cuidar_dos_nomes",
+    "controles.apoia": "daemon/subsystems/coop.py:def _apoios_efetivos",
     "orcamento.teto": "core/rumble.py:def _orcamento_declarado",
     "mesa.altura_da_antena": "integrations/exame_da_mesa.py:def vizinhanca_das_portas",
     "mesa.linha_de_visada": "integrations/exame_da_mesa.py:def vizinhanca_das_portas",

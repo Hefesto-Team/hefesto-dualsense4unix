@@ -61,7 +61,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -2722,6 +2722,9 @@ def dispatch_gamepad(
         if do_edge:
             buttons_pressed = buttons_pressed | do_edge
         buttons_pressed = com_os_acionadores(daemon, primary_identity(daemon), buttons_pressed)
+        buttons_pressed, state = com_os_apoios(
+            daemon, primary_identity(daemon), buttons_pressed, state
+        )
         com_o_ps = buttons_pressed
         buttons_pressed = sem_o_gesto_do_ps(daemon, primary_identity(daemon), buttons_pressed)
         buttons_pressed, soltos = roubar_o_que_navega(daemon, buttons_pressed, soltos)
@@ -3359,6 +3362,73 @@ def com_os_acionadores(daemon: Any, uniq: object, botoes: frozenset[str]) -> fro
     return botoes | extra if extra else botoes
 
 
+_CENTRO_DO_ANALOGICO = 128
+
+
+def _o_de_maior_desvio(a: int, b: int) -> int:
+    """Dos dois valores de um analógico, o mais longe do centro (empate fica com `a`)."""
+    return a if abs(a - _CENTRO_DO_ANALOGICO) >= abs(b - _CENTRO_DO_ANALOGICO) else b
+
+
+def _entradas_somadas(
+    botoes: frozenset[str],
+    eixos: tuple[int, int, int, int, int, int],
+    apoios: Iterable[tuple[frozenset[str], tuple[int, int, int, int, int, int]]],
+) -> tuple[frozenset[str], tuple[int, int, int, int, int, int]]:
+    """A entrada do principal somada à de quem o apoia.
+
+    Botões em OU; cada analógico (`lx ly rx ry`) pelo maior desvio do centro; cada gatilho
+    (`l2 r2`) pelo maior valor. A vibração e o gatilho adaptativo não entram: ficam no principal.
+    """
+    lx, ly, rx, ry, l2, r2 = eixos
+    for apertados, (alx, aly, arx, ary, al2, ar2) in apoios:
+        botoes = botoes | apertados
+        lx, ly = _o_de_maior_desvio(lx, alx), _o_de_maior_desvio(ly, aly)
+        rx, ry = _o_de_maior_desvio(rx, arx), _o_de_maior_desvio(ry, ary)
+        l2, r2 = max(l2, al2), max(r2, ar2)
+    return botoes, (lx, ly, rx, ry, l2, r2)
+
+
+def _entrada_do_snapshot(snap: Any) -> tuple[frozenset[str], tuple[int, int, int, int, int, int]]:
+    return (
+        frozenset(snap.buttons_pressed),
+        (snap.lx, snap.ly, snap.rx, snap.ry, snap.l2_raw, snap.r2_raw),
+    )
+
+
+def somar_os_apoios_no_snapshot(snap: Any, apoios: Iterable[Any]) -> Any:
+    """O retrato do principal (o `EvdevSnapshot`) com a entrada dos apoios somada."""
+    botoes, (lx, ly, rx, ry, l2, r2) = _entradas_somadas(
+        *_entrada_do_snapshot(snap), [_entrada_do_snapshot(a) for a in apoios]
+    )
+    return replace(snap, buttons_pressed=botoes, lx=lx, ly=ly, rx=rx, ry=ry, l2_raw=l2, r2_raw=r2)
+
+
+def com_os_apoios(
+    daemon: Any, uniq: object, botoes: frozenset[str], state: Any
+) -> tuple[frozenset[str], Any]:
+    """Os botões e o estado do primário `uniq` somados aos dos controles que o apoiam."""
+    manager = getattr(daemon, "_coop_manager", None)
+    ler = getattr(manager, "snapshots_dos_apoios", None)
+    if not callable(ler) or not uniq:
+        return botoes, state
+    try:
+        apoios = ler(uniq)
+        if not apoios:
+            return botoes, state
+        soma, (lx, ly, rx, ry, l2, r2) = _entradas_somadas(
+            botoes,
+            (state.raw_lx, state.raw_ly, state.raw_rx, state.raw_ry, state.l2_raw, state.r2_raw),
+            [_entrada_do_snapshot(a) for a in apoios],
+        )
+        return soma, replace(
+            state, raw_lx=lx, raw_ly=ly, raw_rx=rx, raw_ry=ry, l2_raw=l2, r2_raw=r2
+        )
+    except Exception as exc:
+        logger.debug("apoios_do_primario_falhou", err=str(exc))
+        return botoes, state
+
+
 def gatilhos_dos_acionadores(daemon: Any, uniq: object, l2: int, r2: int) -> tuple[int, int]:
     """O L2 e o R2 que uma tecla do acionador segura vão inteiros (o gatilho do pad é eixo).
 
@@ -3576,6 +3646,7 @@ __all__ = [
     "apply_game_rumble",
     "apply_game_trigger",
     "com_os_acionadores",
+    "com_os_apoios",
     "cortar_pelo_limiar",
     "dedup_status",
     "depois_do_p1",
@@ -3602,6 +3673,7 @@ __all__ = [
     "sem_o_gesto_do_ps",
     "soltar_o_cursor_do_toque",
     "soltar_o_que_o_controle_segurava",
+    "somar_os_apoios_no_snapshot",
     "start_gamepad_emulation",
     "start_gamepad_emulation_desfecho",
     "start_motion_reader",
