@@ -79,6 +79,7 @@ def _procurar(ctx: Any, p: _Seletor, forma: dict[str, str]) -> Any:
 def test_sem_o_nome_o_seletor_nao_abre(
         ctx: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path,
         forma: dict[str, str]) -> None:
+    """Prova da D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR."""
     _lar(monkeypatch, tmp_path)
     p = _Seletor(str(tmp_path / "x.desktop"))
     with pytest.raises(a07.RecusaNoCampoError) as caiu:
