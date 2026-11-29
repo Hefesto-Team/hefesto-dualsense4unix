@@ -245,7 +245,7 @@ CELULAS_RESPONDIDAS: tuple[tuple[str, str, str], ...] = (
     ("energia.bateria.jogo", "não", "não"),
     ("energia.bateria.leitura_hefesto", "não", "não"),
     ("energia.bateria.percentual", "não", "não"),
-    ("entrada.bruta", "sim", "sim"),
+    ("entrada.bruta", "parcial", "parcial"),
     ("entrada.stick.calibracao", "não", "não"),
     ("gatilho.leitura", "não", "não"),
     ("gatilho.modos_firmware", "não", "não"),

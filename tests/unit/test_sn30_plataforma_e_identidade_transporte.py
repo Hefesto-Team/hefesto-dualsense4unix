@@ -25,13 +25,13 @@ LINHAS_RESPONDIDAS: dict[str, dict[str, str | None]] = {
     "identidade.pareamento@sn30": {"cabo_aciona": "não", "radio_aciona": "sim"},
     "plataforma.camera_ir@sn30": {"cabo_aciona": "não", "radio_aciona": "não"},
     "plataforma.referencias_nintendo@sn30": {"cabo_aciona": "não", "radio_aciona": "não"},
-    "plataforma.diagnostico_morte_radio@sn30": {"cabo_aciona": "não", "radio_aciona": "sim"},
+    "plataforma.diagnostico_morte_radio@sn30": {"cabo_aciona": "não", "radio_aciona": "parcial"},
     "plataforma.link_parametros@sn30": {"cabo_aciona": "não", "radio_aciona": "não"},
     "plataforma.sniff@sn30": {"cabo_aciona": "não", "radio_aciona": "sim"},
     "plataforma.taxa_relatorios.botao@sn30": {"cabo_aciona": "não", "radio_aciona": "não"},
     "plataforma.transporte_radio@sn30": {"cabo_aciona": "não", "radio_aciona": "não"},
     "plataforma.vigia_zumbi@sn30": {"cabo_aciona": "não", "radio_aciona": "parcial"},
-    "plataforma.vpad@sn30": {"cabo_aciona": "sim", "radio_aciona": "sim"},
+    "plataforma.vpad@sn30": {"cabo_aciona": "parcial", "radio_aciona": "parcial"},
 }
 
 LINHAS_COM_ASSIMETRIA_DECLARADA = (

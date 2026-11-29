@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import csv
+import re
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -261,3 +263,95 @@ def test_o_mapa_de_verdade_esta_sob_o_portao() -> None:
     assert conferidas >= 700, (
         f"o portão conferiu só {conferidas} citações do mapa, contra as 723 "
         "medidas em 31/08/2026 — o alcance encolheu.")
+
+
+MAPA = RAIZ_REAL / "docs" / "data" / "mapa-controles.csv"
+
+LADOS = ("cabo", "radio")
+
+PREFIXOS_DE_CAMINHO = (
+    "src/hefesto_dualsense4unix/", "app/", "core/", "daemon/", "integrations/", "interface/",
+    "profiles/", "mods/", "utils/", "cli/", "scripts/", "tests/", "assets/", "docs/",
+)
+
+CAMINHO_CITADO = re.compile(
+    r"(?<![\w/.-])((?:" + "|".join(re.escape(p) for p in PREFIXOS_DE_CAMINHO)
+    + r")[\w./-]+?\.(?:py|sh|html|csv|md|json|toml|rules|conf|c|h))(?![\w])")
+
+
+def linhas_do_mapa(caminho: Path = MAPA) -> list[dict[str, str]]:
+    with caminho.open(encoding="utf-8", newline="") as fluxo:
+        return list(csv.DictReader(fluxo))
+
+
+def aciona_vazio(linhas: Sequence[dict[str, str]]) -> list[str]:
+    """As células `aciona` sem resposta numa linha que existe (`desconhecido` é resposta)."""
+    return [
+        f"{r['id']} [{lado}]" for r in linhas if r["existe"] != "nao-tem"
+        for lado in LADOS if not r[f"{lado}_aciona"].strip()]
+
+
+def aciona_sim_sem_teste(linhas: Sequence[dict[str, str]]) -> list[str]:
+    """As linhas que afirmam `sim` num lado e não citam o teste que morde."""
+    return [
+        r["id"] for r in linhas
+        if any(r[f"{lado}_aciona"] == "sim" for lado in LADOS) and not r["teste_que_morde"].strip()]
+
+
+def citacao_de_arquivo_ausente(
+    linhas: Sequence[dict[str, str]], raiz: Path = RAIZ_REAL,
+) -> list[str]:
+    """Os caminhos que um `*_codigo_ref` cita e que não existem na árvore (nem no pacote)."""
+    achados = []
+    for r in linhas:
+        for lado in LADOS:
+            for caminho in CAMINHO_CITADO.findall(r[f"{lado}_codigo_ref"]):
+                candidatos = (raiz / caminho, raiz / "src" / "hefesto_dualsense4unix" / caminho)
+                if not any(c.exists() for c in candidatos):
+                    achados.append(f"{r['id']} [{lado}]: {caminho}")
+    return achados
+
+
+def uma_linha(**campos: str) -> dict[str, str]:
+    base = {"id": "luz.x@dualsense", "existe": "tem", "cabo_aciona": "sim", "radio_aciona": "sim",
+            "teste_que_morde": "tests/unit/x.py::t", "cabo_codigo_ref": "", "radio_codigo_ref": ""}
+    base.update(campos)
+    return base
+
+
+def test_o_mapa_de_verdade_nao_tem_aciona_vazio() -> None:
+    linhas = linhas_do_mapa()
+    assert len(linhas) >= 350, "a régua leu menos linhas do que o mapa tem: passaria por vacuidade"
+    assert aciona_vazio(linhas) == [], (
+        "célula `aciona` sem resposta: escreva sim, não, parcial ou desconhecido")
+
+
+def test_o_mapa_de_verdade_nao_cita_arquivo_ausente() -> None:
+    achados = citacao_de_arquivo_ausente(linhas_do_mapa())
+    assert achados == [], f"um `*_codigo_ref` cita arquivo que não existe mais: {achados}"
+
+
+def test_o_mapa_de_verdade_nao_afirma_sim_sem_teste() -> None:
+    assert aciona_sim_sem_teste(linhas_do_mapa()) == []
+
+
+def test_aciona_vazio_reprova_e_desconhecido_passa() -> None:
+    assert aciona_vazio([uma_linha(radio_aciona="")]) == ["luz.x@dualsense [radio]"]
+    assert aciona_vazio([uma_linha(radio_aciona="desconhecido")]) == []
+    assert aciona_vazio([uma_linha(radio_aciona="", existe="nao-tem")]) == []
+
+
+def test_a_citacao_de_app_widgets_de_volta_reprova() -> None:
+    ref = "src/hefesto_dualsense4unix/app/widgets/external_card.py:1-10 (o externo só mostra)"
+    achados = citacao_de_arquivo_ausente([uma_linha(cabo_codigo_ref=ref)])
+    assert achados == [
+        "luz.x@dualsense [cabo]: src/hefesto_dualsense4unix/app/widgets/external_card.py"]
+    viva = "src/hefesto_dualsense4unix/interface/cartao_do_controle.py:400 (`dedos_do_inputs`)"
+    assert citacao_de_arquivo_ausente([uma_linha(radio_codigo_ref=viva)]) == []
+
+
+def test_sim_sem_teste_reprova() -> None:
+    assert aciona_sim_sem_teste([uma_linha(teste_que_morde="")]) == ["luz.x@dualsense"]
+    assert aciona_sim_sem_teste([uma_linha(teste_que_morde="", cabo_aciona="parcial",
+                                           radio_aciona="não")]) == []
+
