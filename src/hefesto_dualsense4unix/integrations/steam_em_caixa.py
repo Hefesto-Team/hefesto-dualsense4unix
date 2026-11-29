@@ -136,6 +136,18 @@ def caixa_do_vdf(vdf: Path, perfis: Path | None = None) -> Caixa | None:
     return None
 
 
+def mora_na_caixa(caminho: Path) -> bool:
+    """True quando ``caminho``, como está ou resolvido, mora na casa de uma Steam em caixa.
+
+    O que mora ali é escrito pela Steam e pelos jogos da caixa: o host não lê dali o que executa.
+    """
+    for texto in (str(caminho), os.path.realpath(caminho)):
+        com_barra = texto.rstrip("/") + "/"
+        if any("/" + relativo + "/" in com_barra for _tipo, relativo in CASAS_RELATIVAS):
+            return True
+    return False
+
+
 def a_caixa_recusa(vdf: Path) -> bool:
     """True quando o vdf é de uma caixa que não deixa o Hefesto entrar (o Snap sem o perfil)."""
     caixa = caixa_do_vdf(vdf)
