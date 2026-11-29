@@ -1,0 +1,40 @@
+name: CodeQL
+
+# O CodeQL deste repositório roda aqui, e não na configuração padrão do GitHub: a padrão não lê o
+# `.github/codeql/codeql-config.yml` (o `paths-ignore` dele) e, desde 22/10/2026, lia só `python` e `actions`,
+# deixando de fora o JavaScript das páginas que o WebKit renderiza (O-CODEQL-VOLTA-A-LER-O-JAVASCRIPT-01).
+# O gatilho é o dos outros fluxos de segurança da casa: a tag e o disparo manual. A configuração padrão do
+# repositório fica desligada (`varredura_de_codigo: false` no `.github/repositorio.yml`), porque o GitHub
+# recusa a análise de um fluxo avançado enquanto a padrão está ligada. A release só sai sem alerta alto
+# aberto: o `guarda-ci` do `release.yml` lê `code-scanning/alerts` antes de entregar qualquer arquivo.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  varrer:
+    name: CodeQL (${{ matrix.linguagem }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        linguagem: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4.39.0
+        with:
+          languages: ${{ matrix.linguagem }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@6f2ac81f5cd81fe351a197ba0b00d91d03cd2aee # v4.39.0
+        with:
+          category: "/language:${{ matrix.linguagem }}"
