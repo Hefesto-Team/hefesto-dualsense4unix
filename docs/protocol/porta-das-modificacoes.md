@@ -582,6 +582,16 @@ nascem como extensão. Quem tem a
 pasta de um deles no disco e não tem a extensão lê na 07 uma linha que diz que ele virou extensão, com o
 endereço; nada se instala sozinho.
 
+## O Hefesto que a extensão pede
+
+O campo `hefesto` do manifesto (opcional) é a versão mínima do Hefesto que a extensão exige, números separados
+por ponto (`"0.9.6"`; `0.9` vale `0.9.0.0`). A porta (`api`) só sobe quando o contrato quebra; o que entra na 2 sem
+mudar a faixa (campo novo, permissão nova) a extensão declara por este campo. O Hefesto lê o `hefesto` ANTES de validar
+os outros campos: o que é mais novo que este recusa com a frase de produto (o nome da extensão, `pede o Hefesto X ou mais novo`),
+na linha de comando e na tela, e não com o campo que não conhece. Sem o `hefesto`, vale o de antes (a `api` e a
+validação dos campos). A recusa vale ao instalar, ao atualizar e ao ligar, e não toca nas outras extensões: o
+que corre nos quatro controles segue.
+
 ## O aviso do manifesto
 
 O campo `aviso` (até 400 letras, opcional) é o aviso de uso da extensão: a marca que não a endossa, o jogo
