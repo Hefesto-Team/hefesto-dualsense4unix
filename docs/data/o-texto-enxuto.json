@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "texto-em-src": {
-      "data": "2026-11-28",
+      "data": "2026-11-29",
       "nota": "804 linhas de comentário e 52258 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53062,
+      "piso": 53101,
       "por_item": {
         "app/actions/atualizador.py": 105,
         "app/actions/carona_do_wrapper.py": 174,
@@ -168,7 +168,7 @@
         "integrations/steam_launch_options.py": 521,
         "integrations/storm_doctor.py": 138,
         "integrations/tela_do_jogo.py": 67,
-        "integrations/transiente_do_jogo.py": 110,
+        "integrations/transiente_do_jogo.py": 121,
         "integrations/uhid_blueprint.py": 84,
         "integrations/uhid_gamepad.py": 662,
         "integrations/uinput_gamepad.py": 227,
@@ -192,11 +192,10 @@
         "interface/conexoes.py": 62,
         "interface/controles_vivos.py": 137,
         "interface/desenho_da_experimental.py": 381,
-        "interface/desenho_dos_lancadores.py": 409,
+        "interface/desenho_dos_lancadores.py": 404,
         "interface/hefesto_vivo.py": 391,
         "interface/janela.py": 206,
-        "interface/mapa.py": 40,
-        "interface/mesa_viva.py": 229,
+        "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
         "interface/navegacao_interna.py": 60,
         "interface/pacotes/__init__.py": 264,
@@ -205,14 +204,14 @@
         "interface/pacotes/a03_gatilhos.py": 829,
         "interface/pacotes/a04_iluminacao.py": 1088,
         "interface/pacotes/a05_vibracao.py": 723,
-        "interface/pacotes/a06_navegacao.py": 423,
+        "interface/pacotes/a06_navegacao.py": 435,
         "interface/pacotes/a07_lancadores.py": 752,
         "interface/pacotes/a08_conexoes.py": 932,
         "interface/pacotes/a09_sistema.py": 1061,
         "interface/pacotes/a10_perfis.py": 865,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
         "interface/pacotes/a12_mapa_das_portas.py": 64,
-        "interface/pacotes/a13_mapa_do_controle.py": 160,
+        "interface/pacotes/a13_mapa_do_controle.py": 168,
         "interface/pacotes/atualizacoes.py": 40,
         "interface/pacotes/perfil.py": 350,
         "interface/pacotes/ponte.py": 131,
@@ -230,7 +229,7 @@
         "profiles/curva_propria.py": 48,
         "profiles/efeitos_de_imersao.py": 44,
         "profiles/efeitos_de_luz.py": 196,
-        "profiles/estilos_de_jogo.py": 126,
+        "profiles/estilos_de_jogo.py": 134,
         "profiles/formas_de_haptica.py": 90,
         "profiles/loader.py": 374,
         "profiles/manager.py": 659,
@@ -246,7 +245,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o piso de 28/11 foi medido na árvore do peso-2811, sem o texto que os conjuntos tato, cursor e mudo já tinham costurado antes; 53101 é a integração de hoje",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -637,6 +636,12 @@
           "de": 55728,
           "para": 55748,
           "razao": "texto-em-src: +20 linhas (55728 -> 55748), pagas por Origem: D-2309-O-REPO-QUE-SE-LE, D-2609-O-DESENHO-DA-08-EM-CARTOES-APROVADO, D-2809-A-RAIZ-DO-HIDRAW-DO-BACKEND-SE-DESVIA, D-MAPA-2D-DAS-PORTAS, plataforma.udev_autosuspend; registrado no fecho, topo 686d395e4518"
+        },
+        {
+          "data": "2026-11-29",
+          "de": 53062,
+          "para": 53101,
+          "razao": "o piso de 28/11 foi medido na árvore do peso-2811, sem o texto que os conjuntos tato, cursor e mudo já tinham costurado antes; 53101 é a integração de hoje"
         }
       ],
       "unidade": "linhas",
