@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -171,3 +172,29 @@ def test_a_regua_da_chamada_acha_a_copia_que_voltou(tmp_path: Path) -> None:
     (tmp_path / "cmd_novo.py").write_text(corpo, encoding="utf-8")
 
     assert "cli/cmd_novo.py::_call_sync" in _copias_da_chamada(tmp_path)
+
+
+def _entradas_do_portao() -> dict[str, tuple[str, set[str]]]:
+    """``{id: (runner, entrada)}`` de cada portão, lido da tabela crua do `portoes.sh --listar`."""
+    saida = subprocess.run(
+        ["bash", str(RAIZ / "scripts" / "portoes.sh"), "--listar"],
+        capture_output=True, text=True, check=True, cwd=RAIZ,
+    ).stdout
+    tabela: dict[str, tuple[str, set[str]]] = {}
+    for linha in saida.splitlines():
+        campos = linha.split("|")
+        if campos[0] == "PORTAO" and len(campos) >= 6:
+            tabela[campos[2]] = (campos[3], set(campos[5].split()))
+    return tabela
+
+
+def test_a_mordida_so_relê_pelo_que_lê_e_a_asserção_da_árvore_tem_portão_de_src() -> None:
+    """Nenhuma asserção sai da mordida sem portão que a carregue: a mordida não lê `src/**`, e o
+    portão `numeros-da-sony-na-arvore` (pytest, entrada `src/**`) roda o que lê a árvore."""
+    tabela = _entradas_do_portao()
+    _, mordida = tabela["numeros-da-sony-morde"]
+    assert "src/**" not in mordida and "scripts/**" not in mordida, mordida
+    assert "scripts/check_numeros_da_sony.py" in mordida
+    runner, na_arvore = tabela["numeros-da-sony-na-arvore"]
+    assert runner == "pytest" and "src/**" in na_arvore, (runner, na_arvore)
+    assert "numeros-da-sony" in tabela, "o veredito da catraca na árvore é do portão irmão"
