@@ -147,8 +147,10 @@ som dentro do mesmo perfil:
 A chave é o endereço do controle, com ou sem os dois-pontos
 (`AA:BB:CC:00:00:02` vira `aabbcc000002`). O que não estiver ali vem do perfil,
 campo a campo. Aceita `leds`, `triggers`, `rumble`, `speaker`, `mic`,
-`sensores`, `mascara`, `movimento`, `ativacao` e `analogicos`. O `rumble` daqui só aceita `policy` (sem
-`auto`) e `custom_mult`.
+`sensores`, `movimento`, `ativacao` e `analogicos`. O `rumble` daqui só aceita `policy` (sem
+`auto`) e `custom_mult`. O modo não é por controle: é um só, o `mode` do perfil, e vale para todos
+os controles. Um perfil antigo que traz a chave `mascara` num controle carrega, e a máscara passa a
+valer como o modo de todos os controles.
 
 ## A acessibilidade do controle
 

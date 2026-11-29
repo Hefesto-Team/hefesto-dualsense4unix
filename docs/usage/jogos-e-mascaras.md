@@ -1,7 +1,7 @@
-# Que modo e que máscara usar em cada jogo
+# Que modo usar em cada jogo
 
 A pergunta do dia a dia: abri um jogo, o que escolho na aba **Jogar**? Os modos
-e as máscaras estão explicados em [modos.md](modos.md).
+estão explicados em [modos.md](modos.md).
 
 ## Como decidir
 
@@ -9,10 +9,9 @@ O Hefesto tenta os modos na ordem e guarda no perfil do jogo o que funcionou.
 Na maioria dos jogos não é preciso escolher nada. Quando precisar:
 
 - o controle funciona na Steam e **fica morto dentro do jogo**: o jogo aceita
-  só controle de Xbox. Use a máscara Xbox 360, ou aperte PS + R3 até o modo
-  Xbox;
-- o jogo desenha os botões errados: troque a máscara (PS + L3, ou no cartão do
-  controle na aba Jogar);
+  só controle de Xbox. Use o modo Xbox, ou aperte PS + R3 até ele;
+- o jogo desenha os botões errados: troque o modo de gamepad (PS + L3, ou na aba
+  Jogar): o modo vale para todos os controles;
 - o jogo já trata o DualSense sozinho e você prefere que ele fale direto com o
   controle: use o Modo Nativo.
 
@@ -69,12 +68,11 @@ barra e a força dos gatilhos que o jogo pede vencem as suas enquanto ele está
 aberto, e voltam quando ele fecha. A vibração é a exceção: a força que você
 escolheu na aba Vibração continua valendo.
 
-Testou outro jogo? Abra uma issue dizendo o que funcionou, em quais máscaras e
-modos, e se ele precisou do Steam Input ligado.
+Testou outro jogo? Abra uma issue dizendo o que funcionou, em quais modos e se ele precisou do Steam Input ligado.
 
 ## Não escolher toda vez
 
-Salve um perfil (aba **Perfis**) com o modo e a máscara certos e diga como
+Salve um perfil (aba **Perfis**) com o modo certo e diga como
 reconhecer o jogo. Ele entra sozinho quando o jogo abre.
 
 No editor da aba Perfis, **Nome do jogo** lista os jogos desta máquina, e o

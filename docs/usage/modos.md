@@ -1,8 +1,9 @@
 # Como o controle chega ao jogo
 
-A aba **Jogar** decide como o jogo enxerga os controles. São três escolhas: o
-Status, o Modo e a máscara de cada controle. Para o que funciona em cada jogo,
-veja [jogos-e-mascaras.md](jogos-e-mascaras.md).
+A aba **Jogar** decide como o jogo enxerga os controles. São duas escolhas: o
+Status e o Modo. O modo vale para todos os controles de uma vez, no cabo e no
+rádio, do jogador 1 ao 4. Para o que funciona em cada jogo, veja
+[jogos-e-mascaras.md](jogos-e-mascaras.md).
 
 ## Status
 
@@ -25,8 +26,10 @@ Desligar não para o serviço; para isso, use a aba Sistema.
 | **Navegação** | nenhum gamepad: o controle vira mouse e teclado do computador |
 
 O Hefesto tenta os modos na ordem da lista e fica no primeiro que funciona
-naquele jogo, e o perfil do jogo guarda o que deu certo. O **PS + R3** pula
-para o próximo sem sair do jogo (ver [hotkeys.md](hotkeys.md)).
+naquele jogo, e o perfil do jogo guarda o que deu certo. O **PS + R3** passa
+ao próximo do ciclo (Sony DualSense, Xbox, Navegação e de volta ao Sony DualSense) e o
+**PS + L3** anda pelos modos de gamepad (Sony DualSense, Xbox, Nintendo Pro e de volta ao
+Sony DualSense), sem sair do jogo, nos controles todos (ver [hotkeys.md](hotkeys.md)).
 
 O jogo lê como o controle chega uma vez, quando abre. A troca de modo com o jogo
 aberto recria o controle virtual, e alguns jogos só o reconhecem reabrindo. Cor,
@@ -38,21 +41,20 @@ volta ao modo escolhido para ele, e o jogo seguinte nasce nesse modo.
 No Modo Nativo, o jogo fala direto com o DualSense. É para jogos que já tratam o
 controle sozinhos.
 
-## A máscara
+## O que o jogo vê em cada modo de gamepad
 
-A máscara é de cada controle e diz que controle o jogo vê:
+O modo diz que controle o jogo vê, e vale para todos os controles:
 
-- **DualSense**: △ ○ ✕ ▢;
-- **Xbox 360**: Y B A X;
+- **Sony DualSense**: △ ○ ✕ ▢;
+- **Xbox**: Y B A X;
 - **Nintendo Pro**: X A B Y, com ZL, ZR, menos e mais.
 
-A máscara muda o desenho dos botões que o jogo mostra; o controle na sua mão continua
-o mesmo. O **PS + L3** troca a máscara do controle de quem faz o gesto. A
-máscara escolhida fica guardada no controle e passa a valer quando o Hefesto
-volta a entregá-lo ao jogo.
+O modo muda o desenho dos botões que o jogo mostra; o controle na sua mão continua
+o mesmo. Não há modo por controle: trocar o modo, na aba Jogar ou pelo **PS + L3**,
+troca o dos quatro, e o perfil ativo guarda o modo escolhido.
 
 No DualSense Edge, os dois botões traseiros e os dois Fn entram na troca de
-botões e chegam ao jogo em toda máscara, como botões extras ou atalhos.
+botões e chegam ao jogo em todo modo de gamepad, como botões extras ou atalhos.
 
 Fora do Modo Nativo, o jogo vê só o controle virtual: o físico fica escondido
 dele, para não aparecer duas vezes. Na Navegação, o jogo não vê gamepad nenhum
