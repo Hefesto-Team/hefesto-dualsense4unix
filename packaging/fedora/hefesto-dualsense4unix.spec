@@ -315,7 +315,11 @@ install -Dm755 -t %{buildroot}%{_datadir}/%{app_id}/scripts/ \
     scripts/bluez_config.sh \
     scripts/disable_steam_input.sh \
     scripts/fix_wireplumber_default_source.sh \
-    scripts/install_snd_quirk.sh
+    scripts/install_snd_quirk.sh \
+    scripts/install_ucm_dualsense.sh
+install -Dm644 -t %{buildroot}%{_datadir}/%{app_id}/ucm/ \
+    assets/ucm/DualSense-gancho.conf \
+    assets/ucm/DualSense-HiFi.conf
 
 # O PROTOCOLO DO BASICO (O-BASICO-MEDIDO-01, 28/09/2026): o comando do basico
 # acha o scripts/o_basico.py pelas mesmas bases do doctor, e ele roda os
@@ -610,6 +614,9 @@ fi
 %{_datadir}/%{app_id}/scripts/disable_steam_input.sh
 %{_datadir}/%{app_id}/scripts/fix_wireplumber_default_source.sh
 %{_datadir}/%{app_id}/scripts/install_snd_quirk.sh
+%{_datadir}/%{app_id}/scripts/install_ucm_dualsense.sh
+%{_datadir}/%{app_id}/ucm/DualSense-gancho.conf
+%{_datadir}/%{app_id}/ucm/DualSense-HiFi.conf
 # O protocolo do basico (O-BASICO-MEDIDO-01) — ver o bloco no %install.
 %{_datadir}/%{app_id}/scripts/o_basico.py
 %{_datadir}/%{app_id}/scripts/identidade_do_vpad.py

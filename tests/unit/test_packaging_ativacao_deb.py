@@ -184,26 +184,9 @@ def test_spec_tem_epoch_e_changelog_coerente() -> None:
     )
 
 
-def test_prerm_usa_o_nome_real_do_modulo_da_gui() -> None:
-    """O prerm mata padrão que casa processo VIVO — e quem diz quais são é o dono."""
-    from hefesto_dualsense4unix.utils import identidade
-
+def test_prerm_encerra_pelo_pid_que_o_produto_gravou_e_nao_por_padrao() -> None:
+    """O prerm sinaliza só o PID gravado pelo serviço, pela janela e pela bandeja."""
     prerm = _ler(DEB_PRERM)
-    casa = identidade.atual()
-    permitidos = {p.replace("\\", "") for p in casa.padroes_de_matanca}
-    permitidos.add(casa.padrao_do_daemon)
-
-    padroes_pkill = re.findall(r"pkill\s+-TERM\s+-f\s+'([^']+)'", prerm)
-    assert padroes_pkill, "nenhum pkill -TERM -f no prerm"
-    for padrao_pkill in padroes_pkill:
-        alvo = padrao_pkill.replace("\\", "")
-        assert alvo in permitidos, (
-            f"prerm mata padrão que não casa processo nenhum: {padrao_pkill}.\n"
-            f"Os que a casa reconhece hoje: {sorted(permitidos)}.\n"
-            "Se a boca mudou de arquivo, mude nos DOIS lugares no mesmo commit."
-        )
-    assert any("abrir_interface" in p for p in padroes_pkill), (
-        "o prerm não mata a TELA: sem um padrão que case o lançador de hoje, "
-        "o processo sobrevive ao `apt remove` segurando arquivos já apagados — que é "
-        "o PACKAGING-PRERM-PKILL-MODULO-ERRADO-01 de novo."
-    )
+    assert "pkill" not in prerm, "o prerm voltou a matar por padrão na linha de comando"
+    for gravado in ("daemon.pid", "gui-*.pid", "bandeja.vez", "/proc/locks"):
+        assert gravado in prerm, f"o prerm não lê {gravado}"

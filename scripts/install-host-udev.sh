@@ -283,6 +283,37 @@ RULES=(
     "85-hefesto-o-cabo-assume.rules"
 )
 
+UCM_SH=""
+for candidate in \
+    "${SCRIPT_DIR}" \
+    "${SCRIPT_DIR}/../share/hefesto-dualsense4unix/scripts" \
+    "/app/share/hefesto-dualsense4unix/scripts" \
+    "/usr/share/hefesto-dualsense4unix/scripts" \
+; do
+    if [[ -f "${candidate}/install_ucm_dualsense.sh" ]]; then
+        UCM_SH="${candidate}/install_ucm_dualsense.sh"
+        break
+    fi
+done
+
+_perfil_ucm() {
+    local acao="$1"
+    local -a args=()
+    [[ "${acao}" == "remover" ]] && args+=("--remover")
+    [[ -n "${HEFESTO_UCM_RAIZ:-}" ]] && args+=("--raiz-ucm" "${HEFESTO_UCM_RAIZ}")
+    [[ -n "${HEFESTO_UCM_SYSFS:-}" ]] && args+=("--sysfs" "${HEFESTO_UCM_SYSFS}")
+    echo ""
+    if [[ -z "${UCM_SH}" ]]; then
+        echo "AVISO: o perfil UCM do DualSense não veio neste formato — sem ele a vibração dos"
+        echo "       jogos da Sony não chega pelo cabo."
+        return 0
+    fi
+    echo "Perfil UCM do DualSense (a vibração dos jogos da Sony pelo cabo) ..."
+    if ! bash "${UCM_SH}" ${args[@]+"${args[@]}"}; then
+        echo "AVISO: o perfil UCM do DualSense não foi gravado. Rode: bash ${UCM_SH} ${args[*]}"
+    fi
+}
+
 if [[ "${MODO}" == "remover" ]]; then
     REGRA_DO_NO_VELHA="70-ps5-controller.rules"
     LIB_DEST="/usr/local/lib/hefesto-dualsense4unix"
@@ -390,6 +421,8 @@ if [[ "${MODO}" == "remover" ]]; then
         _dkms_da_volta
         dkms_flush_initramfs
     fi
+
+    _perfil_ucm remover
 
     echo ""
     echo "Feito. O grupo 'hefesto' e as cópias dos pareamentos em /var/lib/hefesto-dualsense4unix/bt-bonds/ ficam."
@@ -748,6 +781,8 @@ if [[ -n "${DKMS_LIB_SH}" ]]; then
     dkms_fontes_so_do_root || true
     dkms_flush_initramfs
 fi
+
+_perfil_ucm aplicar
 
 echo ""
 echo "Desconecte e reconecte o controle DualSense para aplicar as permissões."

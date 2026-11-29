@@ -294,7 +294,11 @@ package() {
         scripts/bluez_config.sh \
         scripts/disable_steam_input.sh \
         scripts/fix_wireplumber_default_source.sh \
-        scripts/install_snd_quirk.sh
+        scripts/install_snd_quirk.sh \
+        scripts/install_ucm_dualsense.sh
+    install -Dm644 -t "$pkgdir/usr/share/hefesto-dualsense4unix/ucm/" \
+        assets/ucm/DualSense-gancho.conf \
+        assets/ucm/DualSense-HiFi.conf
 
     # O PROTOCOLO DO BASICO (O-BASICO-MEDIDO-01, 28/09/2026): o
     # `hefesto-dualsense4unix basico` acha o scripts/o_basico.py pelas mesmas
