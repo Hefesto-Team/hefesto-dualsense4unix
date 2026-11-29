@@ -1,14 +1,19 @@
 """A-MIRA-DO-GIRO-SUAVIZA-O-TREMOR-EM-VEZ-DE-CORTAR-01 (29/11/2026).
 
-Abaixo da zona a mira não zera: o filtro de dois limiares alisa o tremor (média por controle,
-andando por tempo), mistura entre os limiares e deixa o gesto rápido passar cru; o ganho cresce
-com a velocidade entre `ganho_minimo` e `ganho_maximo`, e o padrão é o ganho de antes.
+Dentro da zona a mira não zera: a média de cada controle (por tempo, nascendo do repouso)
+decide, e passada a metade da zona o jogo anda devagar, no piso, que é onde o jogo começa a ler
+o analógico. Abaixo do piso o jogo não lê nada, e por isso a régua daqui conta o que chega ao
+jogo, nunca contagem abaixo dele. O tremor de 4 a 12 Hz abaixo da zona some na média; o gesto
+rápido passa cru; o ganho cresce com a velocidade entre `ganho_minimo` e `ganho_maximo`, e o
+padrão é o ganho de antes.
 
-MORDIDAS: o corte seco de volta em `_saida_do_eixo` reprova a rampa e o tremor; sem a média em
-`_velocidade_efetiva` o tremor reprova; `_ganho_da_velocidade` fixo em 1 reprova o ganho.
+MORDIDAS: o corte seco de volta dentro da zona reprova o movimento lento; a média arrancada de
+`_velocidade_efetiva` (o cru no lugar da média) reprova o tremor; `_ganho_da_velocidade` fixo em 1
+reprova o ganho.
 """
 from __future__ import annotations
 
+import math
 import random
 from types import SimpleNamespace
 
@@ -31,42 +36,73 @@ def _giro(velocidade: float) -> tuple[float, float, float]:
     return (0.0, velocidade, 0.0)
 
 
+def _o_jogo_le(contagem: int, arranjo: rot.ArranjoDeMovimento) -> bool:
+    return abs(contagem) >= round(arranjo.piso * rot.DEFLEXAO_MAXIMA)
+
+
 def _corte_de_antes(velocidade: float, arranjo: rot.ArranjoDeMovimento) -> float:
     zona = max(rot.RUIDO_DO_GIRO_GRAUS_S, arranjo.zona_morta_graus_s)
     return 0.0 if abs(velocidade) <= zona else arranjo.piso * rot.DEFLEXAO_MAXIMA
 
 
-def _tremor(arranjo: rot.ArranjoDeMovimento, dono: object, uniq: str = P1) -> list[int]:
-    """Um movimento lento de 4 °/s com ruído de 2 °/s, durante um segundo, a 250 Hz."""
+def _serie(
+    arranjo: rot.ArranjoDeMovimento, velocidades: list[float], dono: object, uniq: str = P1
+) -> list[int]:
+    return [
+        rot.deflexao_do_tique(dono, uniq, _giro(v), arranjo, agora=passo * TIQUE_S)[0]
+        for passo, v in enumerate(velocidades)
+    ]
+
+
+def _lento_com_ruido() -> list[float]:
+    """Um movimento lento de 10 °/s com ruído de 2 °/s, durante um segundo, a 250 Hz."""
     acaso = random.Random(7)
-    saida: list[int] = []
-    for passo in range(250):
-        giro = _giro(4.0 + 2.0 * acaso.uniform(-1.0, 1.0))
-        saida.append(rot.deflexao_do_tique(dono, uniq, giro, arranjo, agora=passo * TIQUE_S)[0])
-    return saida
+    return [10.0 + 2.0 * acaso.uniform(-1.0, 1.0) for _ in range(250)]
 
 
-def test_o_movimento_lento_com_tremor_move_a_mira_sem_serrilhar() -> None:
+def _tremor(hz: float, amplitude: float, fase: float, segundos: float = 2.0) -> list[float]:
+    return [
+        amplitude * math.sin(2.0 * math.pi * hz * passo * TIQUE_S + fase)
+        for passo in range(int(segundos / TIQUE_S))
+    ]
+
+
+def test_o_movimento_lento_dentro_da_zona_chega_ao_jogo_sem_serrilhar() -> None:
     arranjo = _arranjo(zona_morta_graus_s=15.0)
-    acaso = random.Random(7)
-    antes = sum(
-        _corte_de_antes(4.0 + 2.0 * acaso.uniform(-1.0, 1.0), arranjo) for _ in range(250)
-    )
-    assert antes == 0.0
-    saida = _tremor(arranjo, SimpleNamespace())
-    assert sum(saida) < -1000
-    assert max(saida) < 0
-    assert max(saida) - min(saida) <= 4
+    velocidades = _lento_com_ruido()
+    assert not any(_corte_de_antes(v, arranjo) for v in velocidades)
+    saida = _serie(arranjo, velocidades, SimpleNamespace())[100:]
+    assert all(_o_jogo_le(x, arranjo) for x in saida)
+    assert len({x > 0 for x in saida}) == 1
+    assert max(saida) - min(saida) <= 1
 
 
-def test_o_tremor_acima_do_primeiro_limiar_e_alisado_nao_passa_inteiro() -> None:
-    arranjo = _arranjo(zona_morta_graus_s=15.0)
-    dono = SimpleNamespace()
-    saidas = []
-    for passo in range(250):
-        giro = _giro(5.0 if passo % 2 else -5.0)
-        saidas.append(rot.deflexao_do_tique(dono, P1, giro, arranjo, agora=passo * TIQUE_S)[0])
-    assert max(abs(x) for x in saidas[100:]) <= 2
+@pytest.mark.parametrize("fase", [0.0, math.pi / 2.0])
+@pytest.mark.parametrize("hz", [4.0, 6.0, 8.0, 12.0])
+def test_o_tremor_abaixo_da_zona_some_na_media(hz: float, fase: float) -> None:
+    arranjo = _arranjo(zona_morta_graus_s=15.0, sensibilidade_h=10)
+    saida = _serie(arranjo, _tremor(hz, 14.5, fase), SimpleNamespace())
+    assert saida == [0] * len(saida)
+
+
+def test_a_metade_da_zona_e_o_primeiro_limiar() -> None:
+    arranjo = _arranjo(zona_morta_graus_s=20.0)
+    abaixo = _serie(arranjo, [9.5] * 250, SimpleNamespace())
+    acima = _serie(arranjo, [11.0] * 250, SimpleNamespace())
+    assert abaixo == [0] * 250
+    assert all(_o_jogo_le(x, arranjo) for x in acima[150:])
+
+
+def test_sem_media_ainda_dentro_da_zona_vale_o_corte_de_antes() -> None:
+    arranjo = _arranjo()
+    assert rot.deflexao_do_tique(SimpleNamespace(), P1, _giro(2.99), arranjo) == (0, 0)
+
+
+def test_com_o_piso_em_zero_o_movimento_lento_ainda_anda() -> None:
+    arranjo = _arranjo(zona_morta_graus_s=15.0, piso=0.0)
+    saida = _serie(arranjo, _lento_com_ruido(), SimpleNamespace())[100:]
+    assert abs(sum(saida)) >= len(saida)
+    assert len({x > 0 for x in saida}) == 1
 
 
 def test_o_gesto_rapido_passa_sem_atraso() -> None:
@@ -78,26 +114,6 @@ def test_o_gesto_rapido_passa_sem_atraso() -> None:
     sem_estado = rot.deflexao_do_tique(SimpleNamespace(), P1, _giro(60.0), arranjo)[0]
     assert rapido == sem_estado
     assert abs(rapido) == pytest.approx(FRACAO_A_60_GRAUS_S * rot.DEFLEXAO_MAXIMA, abs=1)
-
-
-def test_a_zona_deixa_de_ser_um_degrau() -> None:
-    arranjo = _arranjo()
-    abaixo = abs(rot.deflexao_do_tique(SimpleNamespace(), P1, _giro(2.99), arranjo)[0])
-    acima = abs(rot.deflexao_do_tique(SimpleNamespace(), P1, _giro(3.01), arranjo)[0])
-    assert abs(acima - abaixo) <= 2
-    assert _corte_de_antes(2.99, arranjo) == 0.0
-    assert abaixo > 0
-
-
-def test_a_rampa_sobe_com_a_velocidade_abaixo_da_zona() -> None:
-    arranjo = _arranjo(zona_morta_graus_s=20.0)
-    valores = [
-        abs(rot.deflexao_do_tique(SimpleNamespace(), P1, _giro(v), arranjo)[0])
-        for v in (0.1, 2.0, 6.0, 12.0, 19.0)
-    ]
-    assert valores[0] == 0
-    assert valores == sorted(valores)
-    assert valores[-1] > valores[1] > 0
 
 
 def test_o_ruido_do_sensor_parado_continua_sem_mover() -> None:
@@ -130,14 +146,13 @@ def test_o_ganho_cresce_com_a_velocidade_entre_o_minimo_e_o_maximo() -> None:
 
 def test_cada_controle_alisa_com_a_propria_media() -> None:
     arranjo = _arranjo(zona_morta_graus_s=15.0)
+    velocidades = _lento_com_ruido()
+    sozinho = _serie(arranjo, velocidades, SimpleNamespace(), P1)
     dono = SimpleNamespace()
-    sozinho = _tremor(arranjo, SimpleNamespace(), P1)
-    acaso = random.Random(7)
     ao_lado = []
-    for passo in range(250):
-        giro = _giro(4.0 + 2.0 * acaso.uniform(-1.0, 1.0))
+    for passo, v in enumerate(velocidades):
         rot.deflexao_do_tique(dono, P2, _giro(-40.0), arranjo, agora=passo * TIQUE_S)
-        ao_lado.append(rot.deflexao_do_tique(dono, P1, giro, arranjo, agora=passo * TIQUE_S)[0])
+        ao_lado.append(rot.deflexao_do_tique(dono, P1, _giro(v), arranjo, agora=passo * TIQUE_S)[0])
     assert ao_lado == sozinho
 
 
