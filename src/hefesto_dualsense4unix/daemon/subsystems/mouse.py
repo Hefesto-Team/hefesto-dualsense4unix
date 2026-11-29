@@ -181,11 +181,15 @@ def _cursor_do_desktop(daemon: Any) -> Any:
 def dispatch_touchpad_no_desktop(daemon: Any) -> None:
     """Com o pad virtual de pé e fora do jogo, o touchpad do P1 move o cursor e clica.
 
-    Só age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso); do contrário o
-    sistema já move e clica. Botões e analógicos seguem no pad virtual. Nunca levanta.
+    Só age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso). Com o sistema dono,
+    o nó nem nasce: o hub solta o nó do touchpad (`toque_do_computador`) e o sistema move e
+    clica, de P1 a P4. Botões e analógicos seguem no pad virtual. Nunca levanta.
     """
     reader = getattr(daemon, "_touchpad_reader", None)
     if reader is None:
+        return
+    if getattr(reader, "ponteiro_do_sistema", False):
+        soltar_o_touchpad_do_desktop(daemon)
         return
     cursor = _cursor_do_desktop(daemon)
     if cursor is None:
@@ -203,8 +207,7 @@ def dispatch_touchpad_no_desktop(daemon: Any) -> None:
             velocidade = getattr(config, "mouse_speed", DEFAULT_MOUSE_SPEED)
             fator = TOUCHPAD_SENSITIVITY * (velocidade / DEFAULT_MOUSE_SPEED)
             cursor.mover(dx * fator, dy * fator, peca=PECA_DO_DESKTOP)
-        dono = not getattr(reader, "ponteiro_do_sistema", False)
-        cursor.clicar(PECA_DO_DESKTOP, dono and bool(reader.regions_pressed()))
+        cursor.clicar(PECA_DO_DESKTOP, bool(reader.regions_pressed()))
         cursor.conferir()
     except Exception as exc:
         logger.warning("touchpad_no_desktop_falhou", err=str(exc))
