@@ -100,6 +100,10 @@ ESPERAS_PARA_VOLTAR: tuple[float, ...] = (1.0, 2.0, 4.0)
 
 ESTAVEL_DEPOIS_DE_S = 60.0
 
+ESPERA_LONGA_S = 300.0
+
+TETO_DA_ESPERA_LONGA_S = 3600.0
+
 PRAZO_DA_APRESENTACAO_S = 20.0
 
 PRAZO_PARA_PARAR_S = 3.0
@@ -295,6 +299,8 @@ class _Vigiada:
     ficha: str = ""
     instalacao: tuple[str, str, str, bool] = ("", "", "", False)
     quer_parar: asyncio.Event = field(default_factory=asyncio.Event)
+    acordar: asyncio.Event = field(default_factory=asyncio.Event)
+    na_espera_longa: bool = False
     pontes: tuple[int, ...] = ()
     escritor: _EscritorDoDiario | None = None
     manifesto: Manifesto | None = None
@@ -1581,6 +1587,15 @@ def _instalacao(entrada: Entrada) -> tuple[str, str, str, bool]:
     return (entrada.commit, entrada.instalada_em, entrada.ligada_em, entrada.sem_caixa)
 
 
+def _registrar_o_termino_da_vigia(tarefa: asyncio.Task[None]) -> None:
+    """A vigia do registro só termina cancelada, por :meth:`Supervisor.parar`; qualquer outro fim
+    entra no diário: sem a vigia, ligar, desligar, instalar e atualizar deixam de valer."""
+    if tarefa.cancelled():
+        return
+    erro = tarefa.exception()
+    logger.error("mods_vigia_terminou", err=str(erro) if erro else "", exc_info=erro)
+
+
 class Supervisor:
     """Obedece ao registro: abre o que está ligado, para o que não está."""
 
@@ -1601,6 +1616,8 @@ class Supervisor:
         procurar_proxy_dbus: bool = True,
         esperas: tuple[float, ...] = ESPERAS_PARA_VOLTAR,
         estavel_s: float = ESTAVEL_DEPOIS_DE_S,
+        espera_longa_s: float = ESPERA_LONGA_S,
+        teto_da_espera_longa_s: float = TETO_DA_ESPERA_LONGA_S,
         prazo_da_apresentacao_s: float | None = PRAZO_DA_APRESENTACAO_S,
         prazo_para_parar_s: float = PRAZO_PARA_PARAR_S,
         intervalo_s: float = INTERVALO_DO_REGISTRO_S,
@@ -1628,6 +1645,8 @@ class Supervisor:
             shutil.which("xdg-dbus-proxy") if procurar_proxy_dbus else None)
         self.esperas = esperas
         self.estavel_s = estavel_s
+        self.espera_longa_s = espera_longa_s
+        self.teto_da_espera_longa_s = teto_da_espera_longa_s
         self.prazo_da_apresentacao_s = prazo_da_apresentacao_s
         self.prazo_para_parar_s = prazo_para_parar_s
         self.intervalo_s = intervalo_s
@@ -1723,6 +1742,7 @@ class Supervisor:
         fechar_as_pastas_do_produto()
         await self.reconciliar()
         self._laco = asyncio.create_task(self._vigiar_o_registro(), name="mods-registro")
+        self._laco.add_done_callback(_registrar_o_termino_da_vigia)
         self._ouvido = asyncio.create_task(self._ouvir_o_barramento(), name="mods-barramento")
         fila = self.bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         self._ouvinte_do_parar = asyncio.create_task(
@@ -1819,9 +1839,12 @@ class Supervisor:
     async def _vigiar_o_registro(self) -> None:
         while True:
             await asyncio.sleep(self.intervalo_s)
-            await self._conferir_o_registro()
-            await self._conferir_os_aparelhos()
-            self._talvez_atualizar()
+            try:
+                await self._conferir_o_registro()
+                await self._conferir_os_aparelhos()
+                self._talvez_atualizar()
+            except Exception as exc:
+                logger.error("mods_vigia_falhou", err=str(exc), exc_info=True)
 
     async def _ouvir_o_barramento(self) -> None:
         """Cada aparelho USB que entra e cada HID que entra ou sai acorda a vigia na hora
@@ -2037,7 +2060,11 @@ class Supervisor:
                     logger.warning("mods_registro_ilegivel", err=exc.frase)
                     self._registro_lido = {}
                     return
-        self._registro_lido = registro
+        antes, self._registro_lido = self._registro_lido, registro
+        for mod_id, entrada in registro.items():
+            parada = self._vigiadas.get(mod_id)
+            if parada is not None and parada.na_espera_longa and antes.get(mod_id) != entrada:
+                parada.acordar.set()
         em_troca = {k for k, v in registro.items() if v.ligada and troca_viva(v)}
         ligadas = {k: v for k, v in registro.items() if v.ligada and k not in em_troca}
         for mod_id in [m for m in self._vigiadas if m not in ligadas]:
@@ -2099,6 +2126,7 @@ class Supervisor:
     async def _cuidar(self, vigiada: _Vigiada, manifesto: Manifesto) -> None:
         mod_id = vigiada.mod_id
         quedas = 0
+        degrau = 0
         diario = diario_da_extensao(self.lugares, mod_id)
         caixa = "bwrap" if self.bwrap else ""
         sem_caixa = "" if self.bwrap else "Roda sem caixa: o bwrap não está instalado."
@@ -2113,7 +2141,10 @@ class Supervisor:
                 await self._soltar_o_proxy(vigiada)
                 self._marcar(mod_id, EstadoDaModificacao(
                     "parou", caixa=caixa, motivo=f"Não abriu: {exc}", quedas=quedas))
-                return
+                if not await self._esperar_o_degrau_longo(vigiada, self._o_degrau(degrau)):
+                    return
+                degrau = 0 if vigiada.acordar.is_set() else degrau + 1
+                continue
             if processo is None:
                 return
             apresentacao: asyncio.Task[None] | None = None
@@ -2144,6 +2175,7 @@ class Supervisor:
                 return
             if time.monotonic() - aberto_em >= self.estavel_s:
                 quedas = 0
+                degrau = 0
             quedas += 1
             ultima = ultima_linha_do_diario(diario, hora=True)
             logger.warning("mods_caiu", mod=mod_id, codigo=codigo, quedas=quedas)
@@ -2160,7 +2192,11 @@ class Supervisor:
                     ultima_linha=ultima,
                     quedas=quedas,
                 ))
-                return
+                if not await self._esperar_o_degrau_longo(vigiada, self._o_degrau(degrau)):
+                    return
+                quedas = 0
+                degrau = 0 if vigiada.acordar.is_set() else degrau + 1
+                continue
             self._marcar(mod_id, EstadoDaModificacao(
                 "voltando", caixa=caixa, motivo=f"Caiu (código {codigo}).",
                 ultima_linha=ultima, quedas=quedas))
@@ -2168,6 +2204,27 @@ class Supervisor:
                 await asyncio.wait_for(
                     vigiada.quer_parar.wait(), timeout=self.esperas[quedas - 1]
                 )
+
+    def _o_degrau(self, degrau: int) -> float:
+        """A espera do ``degrau`` (de 0): :attr:`espera_longa_s`, dobrando até o teto."""
+        return min(self.espera_longa_s * 2 ** degrau, self.teto_da_espera_longa_s)
+
+    async def _esperar_o_degrau_longo(self, vigiada: _Vigiada, espera_s: float) -> bool:
+        """Depois da rajada de quedas, espera ``espera_s`` para tentar de novo; ``False`` quando a
+        parada chegou. A mudança do registro desta extensão acorda a espera e zera a conta."""
+        vigiada.acordar.clear()
+        vigiada.na_espera_longa = True
+        parar = asyncio.create_task(vigiada.quer_parar.wait())
+        acordar = asyncio.create_task(vigiada.acordar.wait())
+        try:
+            await asyncio.wait({parar, acordar}, timeout=espera_s,
+                               return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            vigiada.na_espera_longa = False
+            parar.cancel()
+            acordar.cancel()
+            await asyncio.wait({parar, acordar})
+        return not vigiada.quer_parar.is_set()
 
     async def _conferir_a_apresentacao(self, vigiada: _Vigiada, pid: int, diario: Path,
                                        caixa: str, sem_caixa: str, quedas: int) -> None:
@@ -2601,6 +2658,7 @@ __all__ = [
     "ESPERA_DA_VIGIA_S",
     "ESPERA_DEPOIS_DO_SIGKILL_S",
     "ESPERA_DO_DIARIO_S",
+    "ESPERA_LONGA_S",
     "ESTAVEL_DEPOIS_DE_S",
     "FAIXAS_DA_CASA",
     "FALTA_O_BWRAP",
@@ -2617,6 +2675,7 @@ __all__ = [
     "PRAZO_PARA_PARAR_S",
     "TAMANHO_DO_TMP_BYTES",
     "TETO_DAS_TAREFAS",
+    "TETO_DA_ESPERA_LONGA_S",
     "TETO_DA_MEMORIA",
     "EstadoDaModificacao",
     "Supervisor",
