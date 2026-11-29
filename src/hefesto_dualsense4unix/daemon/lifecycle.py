@@ -473,6 +473,7 @@ SEGUIU_ESPERA = "espera"
 SEGUIU_IGUAL = "igual"
 SEGUIU_CALOU = "calou"
 SEGUIU_SOLTOU = "soltou"
+SEGUIU_SEM_LEITURA = "sem_leitura"
 
 
 def _a_mascara_do_usuario_sem_o_vazamento(do_disco: object) -> str | None:
@@ -2388,7 +2389,9 @@ class Daemon:
 
         Fora do jogo, depois de `FOLGA_FORA_DO_JOGO_SEC`, solta; o foco de volta cala. Só vira
         `_emulation_suppressed`: não toca o pad virtual. Segue o pedido de perfil de jogo ou do
-        lançamento; o gesto manual o zera até a próxima troca de perfil. Devolve `SEGUIU_*`.
+        lançamento; o gesto manual o zera até a próxima troca de perfil. Sem leitura útil do foco
+        (detector cego, `unknown`, nenhuma leitura ainda) nada muda: não saber não é estar fora do
+        jogo. Devolve `SEGUIU_*`.
         """
         pede = self._supressao_do_perfil_pede
         if not (pede or self._supressao_de_jogo_a_soltar):
@@ -2398,6 +2401,10 @@ class Daemon:
         if agora - self._foco_da_supressao_lido_em < LEITURA_DO_FOCO_DA_SUPRESSAO_SEC:
             return SEGUIU_ESPERA
         self._foco_da_supressao_lido_em = agora
+        classe = str(getattr(self.store, "window_detect_current_class", None) or "").strip()
+        if not classe or classe == "unknown":
+            self._foco_fora_desde = None
+            return SEGUIU_SEM_LEITURA
         if self._janela_de_jogo_em_foco():
             self._foco_fora_desde = None
             if pede and not self._emulation_suppressed:
