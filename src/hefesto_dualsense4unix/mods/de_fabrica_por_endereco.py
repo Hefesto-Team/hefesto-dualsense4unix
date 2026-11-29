@@ -22,11 +22,11 @@ from hefesto_dualsense4unix.mods.instalador import (
     InstalacaoRecusadaError,
     Lugares,
     anotar_o_gesto,
-    gravar_registro,
     instalar,
     ler_registro,
     ligar,
     manifesto_instalado,
+    mudar_o_registro,
 )
 from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
 
@@ -139,7 +139,8 @@ def _trazer_uma(item: DeFabrica, lg: Lugares, instalar_: Callable[..., Any],
                 _o_mesmo(entrada.endereco, antigo) for antigo in item.enderecos_antigos):
             entrada.endereco = item.endereco
             anotar_o_gesto(lg, VERBO, [item.id], tocados=[lg.registro])
-            gravar_registro(lg.registro, registro)
+            mudar_o_registro(lg, lambda lido: setattr(lido[item.id], "endereco", item.endereco)
+                             if item.id in lido else None)
             o_que = "endereco_novo"
         if not _nasceu_desligada(item, lg, entrada):
             return Feito(item.id, o_que)

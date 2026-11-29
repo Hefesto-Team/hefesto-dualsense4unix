@@ -18,6 +18,8 @@ pasta é «local».
 from __future__ import annotations
 
 import contextlib
+import copy
+import fcntl
 import json
 import os
 import re
@@ -25,12 +27,13 @@ import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, TypeVar
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -473,42 +476,168 @@ def _mudar_o_que_e_da_pessoa(lg: Lugares, mod_id: str, entrada: Entrada) -> bool
     return True
 
 
-def ler_registro(caminho: Path) -> dict[str, Entrada]:
-    """As modificações instaladas, por id. Sem arquivo, nenhuma."""
-    try:
-        bruto = json.loads(caminho.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise InstalacaoRecusadaError(f"O registro {caminho} não pôde ser lido.") from exc
+SUFIXO_DA_TRAVA = ".trava"
+SUFIXO_DA_COPIA = ".antes"
+
+_T = TypeVar("_T")
+_NA_TRAVA = threading.local()
+
+
+def _copia_do_registro(caminho: Path) -> Path:
+    return caminho.with_name(caminho.name + SUFIXO_DA_COPIA)
+
+
+def _linhas_de(caminho: Path) -> list[Any]:
+    bruto = json.loads(caminho.read_text(encoding="utf-8"))
     linhas = bruto.get("mods", []) if isinstance(bruto, dict) else []
-    registro: dict[str, Entrada] = {}
-    for linha in linhas if isinstance(linhas, list) else []:
-        with contextlib.suppress(ValidationError):
-            entrada = Entrada.model_validate(linha)
-            if _CHAVE_DE_LANCADOR.match(entrada.id):
-                registro[entrada.id] = entrada
-    return registro
+    return linhas if isinstance(linhas, list) else []
 
 
-def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
-    """Grava o registro inteiro de uma vez (arquivo novo e ``rename``), em ``0600``."""
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    corpo = {
-        "forma": 1,
-        "mods": [registro[k].model_dump() for k in sorted(registro)],
-    }
-    fd, nome = tempfile.mkstemp(prefix=".mods-", suffix=".json", dir=caminho.parent)
+def _ler_as_linhas(caminho: Path) -> tuple[list[Any], bool]:
+    """As linhas cruas do registro e se vieram da cópia ``.antes``.
+
+    Sem arquivo, nenhuma. O arquivo que não se lê (truncado, quebrado) cai para a cópia e avisa
+    no diário; sem cópia que se leia, é a recusa de sempre.
+    """
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as arquivo:
-            json.dump(corpo, arquivo, ensure_ascii=False, indent=2)
-            arquivo.write("\n")
+        return _linhas_de(caminho), False
+    except FileNotFoundError:
+        return [], False
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        copia = _copia_do_registro(caminho)
+        try:
+            linhas = _linhas_de(copia)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            raise InstalacaoRecusadaError(f"O registro {caminho} não pôde ser lido.") from exc
+        logger.warning("mods_registro_lido_da_copia", registro=str(caminho), copia=str(copia))
+        return linhas, True
+
+
+def _separar(linhas: Sequence[Any]) -> tuple[dict[str, Entrada], list[Any]]:
+    """As entradas que este Hefesto valida, por id, e as outras linhas como vieram."""
+    registro: dict[str, Entrada] = {}
+    estranhas: list[Any] = []
+    for linha in linhas:
+        try:
+            entrada = Entrada.model_validate(linha)
+        except ValidationError:
+            estranhas.append(linha)
+            continue
+        if _CHAVE_DE_LANCADOR.match(entrada.id):
+            registro[entrada.id] = entrada
+        else:
+            estranhas.append(linha)
+    return registro, estranhas
+
+
+def ler_registro(caminho: Path) -> dict[str, Entrada]:
+    """As modificações instaladas, por id. Sem arquivo, nenhuma; arquivo quebrado, a cópia."""
+    return _separar(_ler_as_linhas(caminho)[0])[0]
+
+
+@contextlib.contextmanager
+def _a_trava_do_registro(caminho: Path) -> Iterator[None]:
+    """O ``flock`` exclusivo do registro, num arquivo ao lado: vale entre processos e threads."""
+    if getattr(_NA_TRAVA, "dentro", False):
+        raise RuntimeError("A mudança do registro não pode abrir outra mudança do registro.")
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(caminho.with_name(caminho.name + SUFIXO_DA_TRAVA),
+                 os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        _NA_TRAVA.dentro = True
+        try:
+            yield
+        finally:
+            _NA_TRAVA.dentro = False
+    finally:
+        os.close(fd)
+
+
+def _sincronizar_a_pasta(pasta: Path) -> None:
+    with contextlib.suppress(OSError):
+        fd = os.open(pasta, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def _gravar_firme(destino: Path, dados: bytes) -> None:
+    """Arquivo novo, ``fsync`` dele, ``rename`` e ``fsync`` da pasta, em ``0600``."""
+    fd, nome = tempfile.mkstemp(prefix=".mods-", suffix=".json", dir=destino.parent)
+    try:
+        with os.fdopen(fd, "wb") as arquivo:
+            arquivo.write(dados)
+            arquivo.flush()
+            os.fsync(arquivo.fileno())
         os.chmod(nome, 0o600)
-        os.replace(nome, caminho)
+        os.replace(nome, destino)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
             os.unlink(nome)
         raise
+    _sincronizar_a_pasta(destino.parent)
+
+
+def _guardar_a_copia(caminho: Path) -> None:
+    """O registro de agora, se ele se lê, vira o ``.antes``: o quebrado nunca o substitui."""
+    try:
+        atual = caminho.read_bytes()
+        json.loads(atual.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return
+    try:
+        _gravar_firme(_copia_do_registro(caminho), atual)
+    except OSError as exc:
+        logger.warning("mods_registro_sem_copia", err=str(exc))
+
+
+def _escrever_o_registro(caminho: Path, registro: dict[str, Entrada],
+                         estranhas: Sequence[Any]) -> None:
+    """Grava o registro inteiro com as linhas estranhas como vieram, guardando o anterior."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    corpo = {
+        "forma": 1,
+        "mods": [*(registro[k].model_dump() for k in sorted(registro)), *estranhas],
+    }
+    dados = (json.dumps(corpo, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    _guardar_a_copia(caminho)
+    _gravar_firme(caminho, dados)
+
+
+def mudar_o_registro(lugares: Lugares, mudanca: Callable[[dict[str, Entrada]], _T]) -> _T:
+    """Muda o registro sob o ``flock``: relê, aplica ``mudanca`` e grava, só se algo mudou.
+
+    ``mudanca`` recebe o registro lido AGORA e o muda no lugar, só na entrada do gesto: o que
+    outro processo gravou desde que o gesto começou fica. O valor que ``mudanca`` devolve é
+    devolvido; se a mudança levanta, nada se grava. As linhas que este Hefesto não valida voltam ao
+    arquivo como vieram. O preparo e o resto que demora ficam FORA daqui, e ``mudanca`` não abre
+    outra mudança.
+    """
+    caminho = lugares.registro
+    with _a_trava_do_registro(caminho):
+        linhas, da_copia = _ler_as_linhas(caminho)
+        registro, estranhas = _separar(linhas)
+        antes = {k: v.model_dump() for k, v in registro.items()}
+        resultado = mudanca(registro)
+        if da_copia or {k: v.model_dump() for k, v in registro.items()} != antes:
+            _escrever_o_registro(caminho, registro, estranhas)
+    return resultado
+
+
+def gravar_registro(caminho: Path, registro: dict[str, Entrada]) -> None:
+    """Grava o registro inteiro que o chamador montou, sob o mesmo ``flock``, com ``fsync``.
+
+    Quem lê e muda uma entrada usa :func:`mudar_o_registro`: este grava o que recebe, e uma
+    leitura velha apagaria o que outro gravou no meio.
+    """
+    with _a_trava_do_registro(caminho):
+        try:
+            estranhas = _separar(_ler_as_linhas(caminho)[0])[1]
+        except InstalacaoRecusadaError:
+            estranhas = []
+        _escrever_o_registro(caminho, registro, estranhas)
 
 
 def anotar_o_gesto(lg: Lugares, verbo: str, ids: Sequence[str], *,
@@ -1078,9 +1207,7 @@ def instalar(
 
             opcoes.herdar(manifesto, a_substituir, lg, ligadas=antigas_ligadas)
             _levar_o_meu_css(lg, manifesto, a_substituir)
-        registro = ler_registro(lg.registro)
-        registro[manifesto.id] = entrada
-        gravar_registro(lg.registro, registro)
+        mudar_o_registro(lg, lambda registro: registro.__setitem__(manifesto.id, entrada))
         troca = None
         _mandar_embora(lg, manifesto, a_substituir)
         if entrada.motivo_do_preparo:
@@ -1225,32 +1352,35 @@ def _o_que_entrou(novas: Sequence[str]) -> list[str]:
 
 def _marcar_a_espera(lg: Lugares, manifesto: Manifesto, commit: str, motivo: str) -> Entrada:
     """Grava na linha da extensão a versão que espera o «Atualizar»; o código fica."""
-    registro = ler_registro(lg.registro)
-    entrada = registro[manifesto.id]
-    entrada.versao_esperando = manifesto.versao
-    entrada.commit_esperando = commit
-    entrada.motivo_da_espera = motivo
-    gravar_registro(lg.registro, registro)
-    return entrada
+    def _marca(registro: dict[str, Entrada]) -> Entrada:
+        entrada = registro[manifesto.id]
+        entrada.versao_esperando = manifesto.versao
+        entrada.commit_esperando = commit
+        entrada.motivo_da_espera = motivo
+        return entrada
+
+    return mudar_o_registro(lg, _marca)
 
 
 def _anotar_o_motivo(lg: Lugares, mod_id: str, motivo: str) -> None:
     """Grava na linha da extensão o motivo de não se atualizar; o código e a chave ficam."""
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(mod_id)
-    if entrada is not None and entrada.motivo_da_espera != motivo:
-        entrada.motivo_da_espera = motivo
-        gravar_registro(lg.registro, registro)
+    def _anota(registro: dict[str, Entrada]) -> None:
+        entrada = registro.get(mod_id)
+        if entrada is not None:
+            entrada.motivo_da_espera = motivo
+
+    mudar_o_registro(lg, _anota)
 
 
 def _religar_a_que_seguia(lg: Lugares, mod_id: str) -> None:
     """Desfaz o ``desligar`` (ou a marca da troca) do instalar que não chegou a trocar o código."""
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(mod_id)
-    if entrada is not None and (not entrada.ligada or entrada.em_troca):
-        entrada.ligada = True
-        entrada.em_troca = ""
-        gravar_registro(lg.registro, registro)
+    def _religa(registro: dict[str, Entrada]) -> None:
+        entrada = registro.get(mod_id)
+        if entrada is not None and (not entrada.ligada or entrada.em_troca):
+            entrada.ligada = True
+            entrada.em_troca = ""
+
+    mudar_o_registro(lg, _religa)
 
 
 def _inicio_do_processo(pid: int) -> str:
@@ -1277,22 +1407,24 @@ def troca_viva(entrada: Entrada) -> bool:
 def _marcar_a_troca(lg: Lugares, mod_id: str) -> str:
     """Pede ao serviço que pare a versão viva sem desligá-la: a marca é deste processo."""
     marca = f"{os.getpid()}:{_inicio_do_processo(os.getpid())}"
-    registro = ler_registro(lg.registro)
-    registro[mod_id].em_troca = marca
-    gravar_registro(lg.registro, registro)
+    def _marca(registro: dict[str, Entrada]) -> None:
+        registro[mod_id].em_troca = marca
+
+    mudar_o_registro(lg, _marca)
     return marca
 
 
 def _desfazer_a_troca(lg: Lugares, mod_id: str, marca: str, *, desligar: bool) -> None:
     """A troca que não chegou ao registro novo tira a marca; com o código já trocado, desliga."""
-    with contextlib.suppress(InstalacaoRecusadaError, OSError):
-        registro = ler_registro(lg.registro)
+    def _desfaz(registro: dict[str, Entrada]) -> None:
         entrada = registro.get(mod_id)
         if entrada is None or entrada.em_troca != marca:
             return
         entrada.em_troca = ""
         entrada.ligada = entrada.ligada and not desligar
-        gravar_registro(lg.registro, registro)
+
+    with contextlib.suppress(InstalacaoRecusadaError, OSError):
+        mudar_o_registro(lg, _desfaz)
 
 
 def _guarda_do_codigo(final: Path) -> Path:
@@ -1320,12 +1452,13 @@ def _trocar_o_codigo(nova: Path, final: Path) -> None:
 
 def dar_por_provada(lg: Lugares, mod_id: str, commit: str) -> None:
     """A versão de ``commit`` ficou estável: não volta mais para a guardada se cair depois."""
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(mod_id)
-    if entrada is not None and entrada.em_prova and entrada.commit == commit:
-        entrada.em_prova = False
-        entrada.aceite_anterior = None
-        gravar_registro(lg.registro, registro)
+    def _prova(registro: dict[str, Entrada]) -> None:
+        entrada = registro.get(mod_id)
+        if entrada is not None and entrada.em_prova and entrada.commit == commit:
+            entrada.em_prova = False
+            entrada.aceite_anterior = None
+
+    mudar_o_registro(lg, _prova)
 
 
 def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | None:
@@ -1337,38 +1470,39 @@ def voltar_para_a_anterior(lg: Lugares, mod_id: str, commit: str) -> Entrada | N
     não há o que devolver: outra versão no lugar, a que já ficou estável, a guarda que sumiu ou
     uma troca em curso.
     """
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(mod_id)
-    final = lg.codigo / mod_id
-    guarda = _guarda_do_codigo(final)
-    if (entrada is None or entrada.commit != commit or not entrada.em_prova
-            or entrada.em_troca or not entrada.versao_anterior or not guarda.is_dir()):
-        return None
-    anotar_o_gesto(lg, "voltar", [mod_id], tocados=[final, guarda, lg.registro])
-    caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
-    final.rename(caida)
-    try:
-        guarda.rename(final)
-    except OSError:
-        caida.rename(final)
-        raise
-    _apagar_a_pasta(caida)
-    entrada.versao_esperando = entrada.versao
-    entrada.commit_esperando = entrada.commit
-    entrada.motivo_da_espera = (
-        f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}.")
-    entrada.versao, entrada.commit = entrada.versao_anterior, entrada.commit_anterior
-    entrada.versao_anterior = entrada.commit_anterior = ""
-    if entrada.aceite_anterior is not None:
-        for campo, valor in entrada.aceite_anterior.model_dump().items():
-            setattr(entrada, campo, valor)
-        entrada.aceite_anterior = None
-    entrada.em_prova = False
-    entrada.instalada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-    with contextlib.suppress(ManifestoRecusadoError):
-        entrada.nome = ler_manifesto(final, exigir_api=False).nome
-    gravar_registro(lg.registro, registro)
-    return entrada
+    def _volta(registro: dict[str, Entrada]) -> Entrada | None:
+        entrada = registro.get(mod_id)
+        final = lg.codigo / mod_id
+        guarda = _guarda_do_codigo(final)
+        if (entrada is None or entrada.commit != commit or not entrada.em_prova
+                or entrada.em_troca or not entrada.versao_anterior or not guarda.is_dir()):
+            return None
+        anotar_o_gesto(lg, "voltar", [mod_id], tocados=[final, guarda, lg.registro])
+        caida = final.with_name(f".{final.name}.caiu-{os.getpid()}-{time.monotonic_ns()}")
+        final.rename(caida)
+        try:
+            guarda.rename(final)
+        except OSError:
+            caida.rename(final)
+            raise
+        _apagar_a_pasta(caida)
+        entrada.versao_esperando = entrada.versao
+        entrada.commit_esperando = entrada.commit
+        entrada.motivo_da_espera = (
+            f"A versão {entrada.versao} caiu ao abrir; voltou para a {entrada.versao_anterior}.")
+        entrada.versao, entrada.commit = entrada.versao_anterior, entrada.commit_anterior
+        entrada.versao_anterior = entrada.commit_anterior = ""
+        if entrada.aceite_anterior is not None:
+            for campo, valor in entrada.aceite_anterior.model_dump().items():
+                setattr(entrada, campo, valor)
+            entrada.aceite_anterior = None
+        entrada.em_prova = False
+        entrada.instalada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        with contextlib.suppress(ManifestoRecusadoError):
+            entrada.nome = ler_manifesto(final, exigir_api=False).nome
+        return entrada
+
+    return mudar_o_registro(lg, _volta)
 
 
 def atualizar(
@@ -1475,13 +1609,36 @@ def ligar(
     if manifesto.preparar and entrada.preparada_em != entrada.instalada_em:
         _rodar_o_preparo(lg, manifesto, entrada)
         if entrada.motivo_do_preparo:
-            gravar_registro(lg.registro, registro)
+            _gravar_o_ligar(lg, entrada)
             raise InstalacaoRecusadaError(entrada.motivo_do_preparo)
     entrada.ligada = True
     entrada.espera_o_sim = False
     entrada.ligada_em = datetime.now(timezone.utc).isoformat(timespec="microseconds")
-    gravar_registro(lg.registro, registro)
+    _gravar_o_ligar(lg, entrada)
     return entrada
+
+
+_CAMPOS_DO_LIGAR = (
+    "permissoes_aceitas", "aparelhos_aceitos", "alcances_aceitos", "aviso_aceito",
+    "preparo_aceito", "preparada_em", "motivo_do_preparo", "ligada", "espera_o_sim",
+    "ligada_em",
+)
+
+
+def _gravar_o_ligar(lg: Lugares, feita: Entrada) -> None:
+    """Leva ao registro de AGORA só os campos que o ``ligar`` mexe na linha da extensão.
+
+    O preparo demora até dez minutos: o que outro gesto gravou nas outras extensões nesse meio
+    (e o que a atualização gravou nesta) fica, em vez de voltar ao que o ``ligar`` leu antes.
+    """
+    def _leva(registro: dict[str, Entrada]) -> None:
+        atual = registro.get(feita.id)
+        if atual is None:
+            raise InstalacaoRecusadaError(f"«{feita.id}» não está instalada.")
+        for campo in _CAMPOS_DO_LIGAR:
+            setattr(atual, campo, copy.deepcopy(getattr(feita, campo)))
+
+    mudar_o_registro(lg, _leva)
 
 
 def _conferir_o_tema(manifesto: Manifesto, pasta: Path) -> None:
@@ -1499,29 +1656,36 @@ def _conferir_o_tema(manifesto: Manifesto, pasta: Path) -> None:
 
 def desligar(mod_id: str, *, lugares: Lugares | None = None) -> Entrada:
     lg = lugares or Lugares.do_xdg()
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(_conferir_id(mod_id))
-    if entrada is None:
-        raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
-    if entrada.ligada:
-        anotar_o_gesto(lg, "desligar", [mod_id])
-        entrada.ligada = False
-        gravar_registro(lg.registro, registro)
-    return entrada
+    _conferir_id(mod_id)
+
+    def _desliga(registro: dict[str, Entrada]) -> Entrada:
+        entrada = registro.get(mod_id)
+        if entrada is None:
+            raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
+        if entrada.ligada:
+            anotar_o_gesto(lg, "desligar", [mod_id])
+            entrada.ligada = False
+        return entrada
+
+    return mudar_o_registro(lg, _desliga)
 
 
 def rodar_sem_caixa(mod_id: str, sim: bool, *, lugares: Lugares | None = None) -> Entrada:
     """A chave «Rodar sem caixa» da extensão: sem o ``bwrap``, é o que abre a extensão solta."""
     lg = lugares or Lugares.do_xdg()
-    registro = ler_registro(lg.registro)
-    entrada = registro.get(_conferir_id(mod_id))
-    if entrada is None:
-        raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
-    if entrada.sem_caixa != sim:
-        anotar_o_gesto(lg, "sem-caixa" if sim else "com-caixa", [mod_id], tocados=[lg.registro])
-        entrada.sem_caixa = sim
-        gravar_registro(lg.registro, registro)
-    return entrada
+    _conferir_id(mod_id)
+
+    def _muda(registro: dict[str, Entrada]) -> Entrada:
+        entrada = registro.get(mod_id)
+        if entrada is None:
+            raise InstalacaoRecusadaError(f"«{mod_id}» não está instalada.")
+        if entrada.sem_caixa != sim:
+            anotar_o_gesto(lg, "sem-caixa" if sim else "com-caixa", [mod_id],
+                           tocados=[lg.registro])
+            entrada.sem_caixa = sim
+        return entrada
+
+    return mudar_o_registro(lg, _muda)
 
 
 def _pid_vivo(pid: int) -> bool:
@@ -1619,9 +1783,7 @@ def o_css_que_fica(mod_id: str, *, lugares: Lugares | None = None) -> Path | Non
 
 
 def _tirar_do_registro(lg: Lugares, mod_id: str) -> None:
-    registro = ler_registro(lg.registro)
-    if registro.pop(mod_id, None) is not None:
-        gravar_registro(lg.registro, registro)
+    mudar_o_registro(lg, lambda registro: registro.pop(mod_id, None))
 
 
 def _so_o_css_da_pessoa(pasta: Path) -> bool:
@@ -1706,6 +1868,7 @@ __all__ = [
     "mesma_origem",
     "migrar_os_alcances",
     "migrar_os_aparelhos",
+    "mudar_o_registro",
     "o_css_que_fica",
     "origem_da_tag",
     "perguntar_ao_remoto",
