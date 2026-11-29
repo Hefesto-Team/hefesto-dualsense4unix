@@ -423,6 +423,18 @@ _garantir_a_conta_no_grupo_hefesto() {
     return 0
 }
 
+_fechar_o_diario_do_root() {
+    local _pasta="${HEFESTO_VARLIB_DO_ROOT:-/var/lib/hefesto-dualsense4unix}" _diario
+    for _diario in "${_pasta}/radio-diario.jsonl" "${_pasta}/radio-diario.jsonl.1"; do
+        [[ -f "${_diario}" && ! -L "${_diario}" ]] || continue
+        sudo chmod 0640 "${_diario}" 2>/dev/null \
+            || warn "não consegui fechar ${_diario} — o diário do rádio segue legível a toda conta"
+        if getent group hefesto >/dev/null 2>&1; then
+            sudo chgrp hefesto "${_diario}" 2>/dev/null || true
+        fi
+    done
+}
+
 _gravar_regra_do_sudo() {
     local _rascunho="$1" _regra="$2"
     local _novo="${_regra%/*}/.${_regra##*/}.novo"
@@ -480,6 +492,7 @@ install_bt_ponte_privilegiada_host() {
         rm -f "${_ponte_tmp}"
         return 0
     fi
+    _fechar_o_diario_do_root
     if ! bash "${_ponte_alvo}" regra-sudo "%hefesto" "${_ponte_usuaria}" >"${_ponte_tmp}" 2>/dev/null; then
         warn "a ponte recusou gerar a regra para o grupo hefesto — nada gravado em ${_ponte_regra}"
         rm -f "${_ponte_tmp}"
