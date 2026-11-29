@@ -1624,12 +1624,14 @@ def leitura_das_chaves_de_janela(
 def _manter_os_atalhos(bloco: LancadorDaModificacao, biblioteca: BibliotecaDoLancador,
                        lar: Path | None) -> None:
     """Entrega a leitura que já se fez ao dono dos atalhos de menu; nunca levanta."""
-    try:
-        from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
+    from hefesto_dualsense4unix.integrations import atalhos_dos_lancadores
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
 
+    try:
         atalhos_dos_lancadores.manter(bloco, biblioteca, lar=lar)
-    except Exception:  # pragma: no cover
-        return
+    except Exception as exc:
+        get_logger(__name__).warning(
+            "atalhos_dos_jogos_nao_mantidos", mod=bloco.chave, err=str(exc))
 
 
 def chaves_de_janela_fora_do_disco(lar: Path | None = None) -> frozenset[str]:
