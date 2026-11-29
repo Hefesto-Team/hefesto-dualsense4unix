@@ -66,12 +66,30 @@ print("PASTA-SOME", not pasta.exists())
 """
 
 
-def _sob_xvfb(codigo: str, *argumentos: str) -> str:
-    lar = Path(tempfile.mkdtemp(prefix="vr-", dir="/tmp"))
+_PELO_MAIN = r"""
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import hefesto_vivo as hv
+def _piloto(_args):
+    primeira = os.environ["PATH"].split(os.pathsep)[0]
+    print("PATH-DE-MENTIRA", os.path.basename(primeira).startswith("hv-raiz-"))
+    print("AJUDANTE", os.environ.get("HEFESTO_AJUDANTE", "-"))
+    raise SystemExit(0)
+hv.Piloto = _piloto
+sys.argv = ["hefesto_vivo", "--sem-ondas", *sys.argv[2:]]
+hv.main()
+"""
+
+
+def _sob_xvfb(codigo: str, *argumentos: str, na_tela: str | None = None) -> str:
+    lar = Path(tempfile.mkdtemp(prefix="vr-"))
     try:
         ambiente = {**os.environ, "HOME": str(lar), "TMPDIR": str(lar),
                     "PYTHONPATH": str(RAIZ / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
         ambiente.pop("HEFESTO_AJUDANTE", None)
+        ambiente.pop("HEFESTO_NA_TELA", None)
+        if na_tela is not None:
+            ambiente["HEFESTO_NA_TELA"] = na_tela
         proc = subprocess.run(
             ["xvfb-run", "-a", sys.executable, "-c", codigo, *argumentos],
             env=ambiente, capture_output=True, text=True, timeout=180, check=False)
@@ -131,3 +149,23 @@ def test_o_piloto_relata_as_consultas_recusadas_e_some_com_a_pasta() -> None:
     esperado = "[raiz de mentira] 1 chamada(s) recusada(s): sudo -n /x/atualizador-raiz apt-lista"
     assert esperado in saida, saida[-1500:]
     assert "PASTA-SOME True" in saida, saida[-1500:]
+
+
+def test_a_janela_de_quem_usa_guarda_o_sudo_e_o_ajudante_do_install() -> None:
+    """A janela que `abrir.entrada` manda à tela (`HEFESTO_NA_TELA=1`, sem `--oculta`) passa pelo
+    mesmo `main()` e segue com o `sudo` do sistema e o ajudante do install; senão o Atualizar e o
+    install lançado pela janela herdariam o dublê que recusa. MORDIDA: declarar sem a pergunta de
+    `o_piloto_e_o_instrumento` — a janela de quem usa sobe com o `sudo` de mentira."""
+    saida = _sob_xvfb(_PELO_MAIN, str(INTERFACE), na_tela="1")
+    assert _linha(saida, "PATH-DE-MENTIRA") == "PATH-DE-MENTIRA False", saida[-1500:]
+    assert _linha(saida, "AJUDANTE") == "AJUDANTE -", saida[-1500:]
+
+
+def test_o_piloto_oculto_ou_fora_da_tela_declara_a_raiz_de_mentira_pelo_main() -> None:
+    """O instrumento (o `--oculta`, ou o piloto sem `HEFESTO_NA_TELA=1`, que a guarda leva à tela de
+    mentira) sobe pelo `main()` com o `sudo` e o ajudante de mentira. MORDIDA: devolver falso em
+    `o_piloto_e_o_instrumento` — o piloto oculto alcança o root de quem roda."""
+    for na_tela, extra in (("1", ("--oculta",)), (None, ())):
+        saida = _sob_xvfb(_PELO_MAIN, str(INTERFACE), *extra, na_tela=na_tela)
+        assert _linha(saida, "PATH-DE-MENTIRA") == "PATH-DE-MENTIRA True", (na_tela, saida[-1500:])
+        assert _linha(saida, "AJUDANTE").endswith("/atualizador-raiz"), (na_tela, saida[-1500:])

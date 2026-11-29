@@ -3919,9 +3919,10 @@ def main() -> None:
 
     ondas_de_som.ligar(not args.sem_ondas)
 
-    import atexit
+    if o_piloto_e_o_instrumento(args.oculta, sys.argv[1:]):
+        import atexit
 
-    atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
+        atexit.register(_relatar_a_raiz_recusada, declarar_a_raiz_de_mentira())
 
     piloto = Piloto(args)
 
@@ -4062,6 +4063,14 @@ _AJUDANTE_DE_MENTIRA = """#!/bin/sh
 echo "atualizador-raiz $*" >> "$HEFESTO_RAIZ_DE_MENTIRA_LOG"
 exit 1
 """
+
+
+def o_piloto_e_o_instrumento(oculta: bool, argv: list[str]) -> bool:
+    """Falso só na janela de quem usa (a que `abrir.a_janela_vai_para_a_tela` manda à tela), que
+    guarda o `sudo` e o ajudante do install; o piloto oculto ou rodado à mão é o instrumento."""
+    from hefesto_dualsense4unix.interface.abrir import a_janela_vai_para_a_tela
+
+    return oculta or not a_janela_vai_para_a_tela(argv)
 
 
 def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str | None] | None = None
