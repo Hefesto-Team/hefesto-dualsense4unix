@@ -101,13 +101,13 @@ def _unidade() -> str:
 def _status_do_daemon() -> str | None:
     """A matriz de três fontes, com as DUAS que este processo pode consultar.
 
-    O `_daemon_status` do produto cruza três: `is-active`, `is-enabled` e o
-    `is_alive(pid)` do arquivo de pid. As três estão aqui, e a matriz é a mesma
-    — mas a matriz vive em `daemon_actions.DaemonActionsMixin`, que é método de
-    classe GTK e não se importa sem a janela inteira. **Este é um segundo
-    leitor da mesma regra, e está declarado como tal:** o dia em que a
-    MIGRA-SISTEMA-01 enxertar o WebView no lugar do Glade, a regra passa a ter
-    um dono só de novo.
+    O `daemon_status` do produto cruza o `is-active` da unit com quem segura a
+    vez do daemon, e lê `activating`, `deactivating` e `reloading`. Desde
+    29/11/2026 ele é função do módulo `daemon_actions` e se importa sem janela;
+    esta cópia é anterior a isso. **Este é um segundo leitor da mesma regra, e
+    está declarado como tal:** não lê as transições da unit nem quem segura a
+    vez (lê o arquivo de pid), e até chamar o `daemon_status` a regra tem dois
+    donos.
     """
     ativo = _systemctl("is-active", _unidade())
     if ativo is None:

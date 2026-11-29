@@ -74,7 +74,7 @@ def _referencias(caminho: Path) -> frozenset[str]:
     propósito — e uma régua que conta prosa como tráfego pune quem escreve bem.
 
     O que conta como referência: um nome (``palavra_do_transporte(...)``), um
-    atributo (``_daemon.MIGRAR_NAO_DEU``, ``_matriz()._read_daemon_pid()``) e um
+    atributo (``_daemon.MIGRAR_NAO_DEU``, ``_daemon.read_daemon_pid()``) e um
     import. O que não conta: docstring, comentário e string.
     """
     if caminho not in _REFERENCIAS:
