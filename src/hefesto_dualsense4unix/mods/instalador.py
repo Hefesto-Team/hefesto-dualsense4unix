@@ -134,7 +134,7 @@ _PRAZO_DO_LS_REMOTE_S = 60.0
 INTERVALO_DA_ATUALIZACAO_S = 6 * 3600.0
 GESTO_DE_TROCAR_O_ENDERECO = "o comando `mod instalar --trocar-endereco`"
 
-_ESTADOS_VIVOS = frozenset({"ligando", "rodando", "voltando"})
+_ESTADOS_VIVOS = frozenset({"ligando", "rodando", "voltando", "sem_resposta"})
 
 PRAZO_DO_PREPARO_S = 600.0
 

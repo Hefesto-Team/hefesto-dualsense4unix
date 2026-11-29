@@ -114,6 +114,7 @@ def _supervisor(lar: Lugares, **mais: Any) -> Supervisor:
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}
 
+    mais.setdefault("prazo_da_apresentacao_s", None)
     supervisor = Supervisor(
         EventBus(),
         escritor=escritor,

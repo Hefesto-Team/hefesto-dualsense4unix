@@ -425,6 +425,18 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     ]
 
 
+PERMISSOES_FORA_DA_PORTA = (
+    "bluetooth", "tema", "jogos", "aparelhos", "rede:nenhuma", "rede:local", "rede:internet")
+
+
+def passa_pela_porta(manifesto: Manifesto) -> bool:
+    """A extensão com processo que declara permissão que só se exerce pela porta (ler, escrever,
+    publicar, pedir, lançador): a que fala com o BlueZ, a rede, o ``/sys`` ou as pastas dos jogos
+    por conta própria pode nunca se apresentar, e o manifesto a deixa de fora."""
+    return manifesto.processo is not None and any(
+        p not in PERMISSOES_FORA_DA_PORTA for p in manifesto.permissoes)
+
+
 def pedidos_do_sim(manifesto: Manifesto) -> list[str]:
     """O que o «sim» cobre: as permissões, com ``aparelhos`` cada aparelho declarado, e os
     alcances (:func:`alcances_do_sim`)."""
@@ -1408,6 +1420,7 @@ __all__ = [
     "NOME_DO_MANIFESTO",
     "NOME_DO_MOVIMENTO",
     "PERMISSOES_DO_ESTADO",
+    "PERMISSOES_FORA_DA_PORTA",
     "PERMISSOES_SIMPLES",
     "PORTAS_POR_LADO",
     "PREFIXO_DA_FONTE",
@@ -1450,6 +1463,7 @@ __all__ = [
     "ler_manifesto",
     "modos_pedidos",
     "o_que_a_permissao_deixa",
+    "passa_pela_porta",
     "pedidos_do_sim",
     "permissao_valida",
     "permissoes_novas",

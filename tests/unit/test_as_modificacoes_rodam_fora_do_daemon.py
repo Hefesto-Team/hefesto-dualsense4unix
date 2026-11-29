@@ -208,6 +208,7 @@ def _supervisor(
             escritas.append((metodo, pedido))
         return {"status": "ok"}
 
+    mais.setdefault("prazo_da_apresentacao_s", None)
     supervisor = Supervisor(
         bus or EventBus(),
         escritor=escritor,
