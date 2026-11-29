@@ -1333,7 +1333,7 @@ __BASE_COMUM_CSS__</style>
       : (tipoAgora ? "" : '<option value="" selected></option>') + TIPOS_DO_APARELHO.map(function (t) {
           return '<option value="' + t[0] + '"' + (t[0] === tipoAgora ? " selected" : "") + ">" + t[1] + "</option>";
         }).join("");
-    h += '<label class="campo"><span>Tipo</span><span class="sel"><i style="background:' + emAtributo(cor) + '"></i>'
+    if (!quem.controle) h += '<label class="campo"><span>Tipo</span><span class="sel"><i style="background:' + emAtributo(cor) + '"></i>'
       + '<select class="tipo-do-aparelho"' + (daMaquina ? "" : g("aparelho-tipo"))
       + (edita && !daMaquina ? "" : " disabled") + ' aria-label="Tipo do aparelho">' + opcoes + "</select></span></label>";
     return h + estadoDoAparelho(n, quem);

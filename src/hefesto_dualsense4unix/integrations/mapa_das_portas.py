@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import itertools
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from typing import Any
 
 from hefesto_dualsense4unix.integrations import arranjo_da_mesa as motor
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
@@ -798,6 +799,53 @@ def _serial_do_no(no: str) -> str:
         return ""
 
 
+def lugar_dos_controles(
+    uniqs: Sequence[str],
+    *,
+    usb_pai: Callable[[Sequence[str]], Mapping[str, str]] | None = None,
+    adaptador_de: Callable[[Sequence[str]], Mapping[str, str]] | None = None,
+    enderecos: Callable[[], Mapping[str, str] | None] | None = None,
+    adaptadores: Callable[[], Sequence[Any]] | None = None,
+) -> dict[str, str]:
+    """``{uniq: nome no kernel do aparelho em que o controle está}``, sem endereço na saída.
+
+    Pelo cabo é o nó USB do próprio controle; pelo rádio é o nó do adaptador que o carrega
+    (o ``HID_PHYS`` do controle diz o adaptador, o kernel diz em que ``hciN`` ele mora e o
+    ``/sys`` diz em que nó USB o ``hciN`` está). Quem não casa com nada fica de fora: o casamento
+    é pela posse do nó, nunca por rótulo nem por ordem.
+    """
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+    from hefesto_dualsense4unix.integrations import (
+        bluez_dbus,
+        mesa_de_radio,
+        radio_da_mesa,
+    )
+    from hefesto_dualsense4unix.integrations import usb_pai as _pai
+
+    pedidos = [u for u in uniqs if u]
+    pelo_cabo = (usb_pai or _pai.usb_pai_por_uniq)(pedidos)
+    pelo_radio = (adaptador_de or radio_da_mesa.adaptador_por_uniq)(pedidos)
+    hci_do_mac = {
+        norm_mac(mac) or "": hci
+        for hci, mac in ((enderecos or bluez_dbus.enderecos_pelo_kernel)() or {}).items()
+    }
+    caminho_do_hci = {
+        a.interface: a.caminho
+        for a in (adaptadores or mesa_de_radio.adaptadores_bluetooth)()
+    }
+    achados: dict[str, str] = {}
+    for uniq in pedidos:
+        no_usb = pelo_cabo.get(uniq, "")
+        if no_usb:
+            achados[uniq] = os.path.basename(no_usb.rstrip("/"))
+            continue
+        hci = hci_do_mac.get(norm_mac(pelo_radio.get(uniq, "")) or "\0", "")
+        caminho = caminho_do_hci.get(hci, "")
+        if caminho:
+            achados[uniq] = caminho
+    return achados
+
+
 def serial_do_no(no: str) -> str:
     """O ``serial`` de um nó USB, para a identidade do aparelho no mapa das conexões."""
     return _serial_do_no(no)
@@ -826,6 +874,7 @@ __all__ = [
     "filhas_de",
     "irmas_de",
     "leitura_da_maquina",
+    "lugar_dos_controles",
     "mesa_do_motor",
     "porta_de",
     "portas_livres",

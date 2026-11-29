@@ -62,13 +62,19 @@ def _a_entrada(o: dict[str, Any]) -> str:
     return numero
 
 
+def _a_mesa_de(ctx: Contexto | None) -> dict[str, Any]:
+    """Os controles da mesa viva, de onde o arranjo lê o nome e a cor do plástico de cada um."""
+    mesa = list(ctx.mesa) if ctx is not None else []
+    return {"os_controles": lambda: mesa}
+
+
 def _gravou(recibo: Any, ctx: Contexto | None = None) -> dict[str, Any]:
     """A gravação aconteceu, e a página recebe o arranjo RELIDO do disco."""
     if not getattr(recibo, "gravou", False):
         raise RuntimeError(f"não gravei no mapa desta máquina ({recibo.motivo})")
     _o_rascunho_da_08_caducou()
     try:
-        dado = arranjo_desta_maquina.depois_de_gravar()
+        dado = arranjo_desta_maquina.depois_de_gravar(**_a_mesa_de(ctx))
     except Exception as erro:
         return arranjo_desta_maquina.a_leitura_falhou(erro)
     return {} if dado is None else {arranjo_desta_maquina.CHAVE_DEPOIS_DE_GRAVAR: dado}
@@ -191,7 +197,7 @@ def entrada_ensinar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 def reexaminar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Examinar»: relê a máquina e devolve o arranjo novo para a página."""
     try:
-        dado = arranjo_desta_maquina.reexaminar()
+        dado = arranjo_desta_maquina.reexaminar(**_a_mesa_de(ctx))
     except Exception as erro:
         return arranjo_desta_maquina.a_leitura_falhou(erro)
     if dado is None:

@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
-from hefesto_dualsense4unix.integrations import diario_do_usb
+from hefesto_dualsense4unix.integrations import cor_do_plastico, diario_do_usb
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
     HubFisico,
     cadeia_de_hubs,
@@ -66,10 +66,13 @@ def arranjo(
     ler_o_serial: Callable[[str], str] | None = None,
     ler_o_diario: Callable[[], list[dict[str, Any]]] | None = None,
     boot_id: Callable[[], str | None] | None = None,
+    os_controles: Callable[[], Sequence[Mapping[str, Any]]] | None = None,
+    lugar_dos_controles: Callable[[Sequence[str]], Mapping[str, str]] | None = None,
 ) -> dict[str, Any] | None:
     """O arranjo desta máquina, ou ``None`` quando não há o que desenhar."""
     lido = _ler_a_maquina(agora, carregar, ler_o_barramento, antes=antes,
-                          ler_o_serial=ler_o_serial, ler_o_diario=ler_o_diario, boot_id=boot_id)
+                          ler_o_serial=ler_o_serial, ler_o_diario=ler_o_diario, boot_id=boot_id,
+                          os_controles=os_controles, lugar_dos_controles=lugar_dos_controles)
     return None if lido is None else lido[0]
 
 
@@ -82,6 +85,8 @@ def _ler_a_maquina(
     ler_o_serial: Callable[[str], str] | None = None,
     ler_o_diario: Callable[[], list[dict[str, Any]]] | None = None,
     boot_id: Callable[[], str | None] | None = None,
+    os_controles: Callable[[], Sequence[Mapping[str, Any]]] | None = None,
+    lugar_dos_controles: Callable[[Sequence[str]], Mapping[str, str]] | None = None,
 ) -> tuple[dict[str, Any], Lida] | None:
     """O :func:`arranjo` e a :data:`Lida` dele, que o reexame seguinte confere."""
     try:
@@ -138,6 +143,8 @@ def _ler_a_maquina(
     lida = {ids.get(a.id, a.id): (mesa.leitura.get(a.id, a.id), modelos.get(a.id, ""))
             for a in mesa.aparelhos}
     da_cadeia = _a_cadeia_usb(censo, {a.id: ids.get(a.id, a.id) for a in mesa.aparelhos})
+    dos_controles = _controles_por_lugar(
+        os_controles, lugar_dos_controles or mapa_das_portas.lugar_dos_controles)
     sumiram, registro = _o_diario_na_tela(
         ler_o_diario, boot_id, agora or _dt.datetime.now(), conectados,
         dict(mesa.mapa), _apelidos(documento), tipos,
@@ -147,7 +154,8 @@ def _ler_a_maquina(
         "aparelhos": [
             _aparelho(a, ids.get(a.id, a.id), pelo_caminho.get(a.id), tipos,
                       _apelidos(documento),
-                      da_cadeia.get(ids.get(a.id, a.id)))
+                      da_cadeia.get(ids.get(a.id, a.id)),
+                      dos_controles.get(a.id, ()))
             for a in mesa.aparelhos
         ],
         "faces": faces,
@@ -416,6 +424,7 @@ def _aparelho(
     tipos: Mapping[str, str] | None = None,
     apelidos: Mapping[str, str] | None = None,
     da_cadeia: Mapping[str, Any] | None = None,
+    dos_controles: Sequence[Mapping[str, str]] = (),
 ) -> dict[str, Any]:
     """Um aparelho do motor nos campos que a página LÊ.
 
@@ -448,7 +457,58 @@ def _aparelho(
     corpo.update(da_cadeia or {})
     if getattr(do_censo, "receptor", False):
         corpo["receptor"] = True
+    _com_os_controles(corpo, do_censo, dos_controles)
     return corpo
+
+
+def _controles_por_lugar(
+    os_controles: Callable[[], Sequence[Mapping[str, Any]]] | None,
+    lugar_dos_controles: Callable[[Sequence[str]], Mapping[str, str]],
+) -> dict[str, list[dict[str, str]]]:
+    """``{nome do kernel do aparelho: controles que estão nele}``, cada um com o nome e a cor do
+    plástico lidos da mesa do serviço; o casamento é pela posse do nó, e nada leva endereço."""
+    if os_controles is None:
+        return {}
+    try:
+        mesa = [c for c in os_controles() if c.get("uniq")]
+        lugares = lugar_dos_controles([str(c["uniq"]) for c in mesa]) if mesa else {}
+    except Exception:
+        return {}
+    achados: dict[str, list[dict[str, str]]] = {}
+    for controle in mesa:
+        lugar = lugares.get(str(controle["uniq"]), "")
+        nome = str(controle.get("nome") or "")
+        if lugar and nome:
+            achados.setdefault(lugar, []).append(
+                {"nome": nome, "cor": _tinta_do_plastico(str(controle.get("cor") or ""))})
+    return achados
+
+
+def _tinta_do_plastico(slug: str) -> str:
+    """A tinta do plástico daquele modelo para o chip, ou ``""`` quando ninguém leu a cor."""
+    cor = cor_do_plastico.cor_do_codigo_por_id(slug)
+    return cor_do_plastico.tom_para_a_borda(cor.tom) if cor is not None and cor.tom else ""
+
+
+def _com_os_controles(
+    corpo: dict[str, Any], do_censo: Any, dos_controles: Sequence[Mapping[str, str]]
+) -> None:
+    """O controle da Sony no cabo leva o nome e a cor do plástico no lugar de «Controle»; o
+    adaptador de rádio lista os controles que carrega. Sem o serviço dizer quem está no nó, o
+    aparelho fica como o censo o leu."""
+    if not dos_controles:
+        return
+    if corpo.get("classe") == "bt":
+        corpo["nome"] = " · ".join(c["nome"] for c in dos_controles)
+        return
+    if str(getattr(do_censo, "vid", "")).lower() != _VID_DA_SONY or len(dos_controles) != 1:
+        return
+    unico = dos_controles[0]
+    corpo["tipo"] = unico["nome"]
+    corpo["nome"] = _MODELO_DO_CONTROLE.get(str(do_censo.pid).lower(), _MODELO_GENERICO)
+    corpo["controle"] = True
+    if unico["cor"]:
+        corpo["cor"] = unico["cor"]
 
 
 def _apelidos(documento: Any) -> dict[str, str]:
@@ -458,6 +518,10 @@ def _apelidos(documento: Any) -> dict[str, str]:
 
 
 _VELOCIDADE_SUPERSPEED_MBPS = 5000
+
+_VID_DA_SONY = "054c"
+_MODELO_DO_CONTROLE = {f"{pid:04x}": nome for pid, nome in cor_do_plastico.MODELOS.items()}
+_MODELO_GENERICO = cor_do_plastico.MODELO_GENERICO
 
 
 SABE_SUPERSPEED = "Sabe 5 Gb/s"
