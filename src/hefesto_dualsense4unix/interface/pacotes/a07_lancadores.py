@@ -1281,6 +1281,25 @@ class _Registro:
 
 REGISTRO = _Registro()
 
+_VITRINES: dict[str, Any] = {}
+
+
+def _a_vitrine() -> Any:
+    """A vitrine do lar de agora: o catálogo guardado ao lado dos diários dos gestos."""
+    from hefesto_dualsense4unix.mods.vitrine import PASTA_DA_VITRINE, Vitrine
+
+    pasta = _lugares().dados.parent / PASTA_DA_VITRINE
+    achada = _VITRINES.get(str(pasta))
+    if achada is None:
+        achada = _VITRINES[str(pasta)] = Vitrine(pasta)
+    return achada
+
+
+def _vitrinado_de(entrada: Any) -> Any:
+    return exp.Vitrinado(
+        chave=entrada.id, nome=entrada.nome, versao=entrada.versao, toca=entrada.toca,
+        icone=entrada.icone, cor=entrada.cor, selo=exp.SELO_DA_ORIGEM[entrada.origem])
+
 
 @dataclasses.dataclass
 class _Mexida:
@@ -1659,7 +1678,9 @@ def _extensao_de(item: _Instalada) -> Any:
         porque=item.porque, pede=_o_que_pede(item), exige_o_sim=_exige_o_sim(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
         atualizacao=_o_que_a_atualizacao_espera(item), ajustavel=ajustavel,
-        abre_a_configuracao=configuracao)
+        abre_a_configuracao=configuracao,
+        icone=(item.manifesto.icone or "") if item.manifesto is not None else "",
+        cor=(item.manifesto.cor or "purple") if item.manifesto is not None else "purple")
 
 
 def _exige_o_sim(item: _Instalada) -> bool:
@@ -1765,6 +1786,12 @@ def _com_as_extensoes(carga: dict[str, Any], lancadores: list[desenho.Lancador],
     carga["mesa"][exp.CAMPO_DA_RESPOSTA] = ""
     blocos = carga["blocos"]
     blocos[".ext-lista"] = exp.extensoes_html([_extensao_de(i) for i in instaladas])
+    vitrine = _a_vitrine()
+    vitrine.pedir_a_busca()
+    na_vitrine = vitrine.para_instalar({i.entrada.id for i in instaladas})
+    carga["mesa"][exp.CAMPO_DA_CONTA_DA_VITRINE] = exp.conta_da_vitrine(len(na_vitrine))
+    blocos[f"#{exp.ID_DA_LISTA_DA_VITRINE}"] = exp.vitrine_html(
+        [_vitrinado_de(e) for e in na_vitrine])
     blocos[".lanc-fila"] = exp.fila_com_novo_html(_fila_de(lancadores, viraram, outros))
     blocos["#ext-instalar"] = exp.instalar_html(*_MEXIDA.recusa_do_instalar)
     _seguir_o_meu_css(instaladas)
@@ -2815,6 +2842,20 @@ def instalar_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, 
     return {**_a_pintura_agora(ctx), "recado": recado}
 
 
+@gesto("07-lancadores.html", exp.GESTO_DA_VITRINE, grava="_instalar_a_modificacao")
+def instalar_da_vitrine(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """«Instalar» de um cartão da vitrine: o instalador de sempre, do endereço da entrada.
+
+    Só entra o que o catálogo conferido lista; a entrada que sumiu entre o desenho e o clique
+    recusa sem mexer em nada. Não liga: ligar é a chave.
+    """
+    entrada = _a_vitrine().entrada(_id_do_clique(o, exp.GESTO_DA_VITRINE))
+    if entrada is None:
+        raise RuntimeError("Essa extensão não está mais na vitrine. Nada foi alterado.")
+    recado = _instalar_a_modificacao(entrada.endereco)
+    return {**_a_pintura_agora(ctx), "recado": recado}
+
+
 @gesto("07-lancadores.html", "escolher-arquivo-da-modificacao", grava="_instalar_a_modificacao")
 def escolher_arquivo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any
                                     ) -> dict[str, Any] | None:
@@ -3165,6 +3206,7 @@ SEM_ECO: tuple[str, ...] = (
            "ligar-modificacao", "configurar-modificacao", "guardar-opcao-da-modificacao",
            exp.GESTO_DA_CONFIGURACAO_DO_LANCADOR, exp.GESTO_DO_SIM,
            "mais-da-modificacao", "instalar-modificacao", "escolher-arquivo-da-modificacao",
+           exp.GESTO_DA_VITRINE,
            exp.GESTO_DE_IMPORTAR, exp.GESTO_DE_TIRAR, dtema.GESTO_DE_EXPORTAR,
            exp.GESTO_DO_PARAR, exp.GESTO_DA_CHAVE_DA_EXTENSAO,
            exp.GESTO_DE_ESCOLHER,

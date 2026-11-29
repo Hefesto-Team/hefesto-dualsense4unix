@@ -948,6 +948,11 @@ class AparelhoDeclarado(BaseModel):
         return valor.strip()
 
 
+ICONES_DA_EXTENSAO = ("pulso", "paleta", "controle", "portatil", "tomada")
+CORES_DA_EXTENSAO = ("pink", "purple", "cyan", "green", "orange", "yellow")
+IconeDaExtensao = Literal["pulso", "paleta", "controle", "portatil", "tomada"]
+CorDaExtensao = Literal["pink", "purple", "cyan", "green", "orange", "yellow"]
+
 LEVA_DADOS_MAXIMO = 16
 _NOME_DE_DADOS = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
@@ -965,6 +970,8 @@ class Manifesto(BaseModel):
     licenca: str
     descricao: Texto = Field(default="", max_length=400)
     aviso: Texto = Field(default="", max_length=400)
+    icone: IconeDaExtensao | None = None
+    cor: CorDaExtensao | None = None
     tipos: list[Literal["processo", "lancador", "tema"]] = Field(min_length=1)
     processo: Processo | None = None
     preparar: list[str] | None = None
@@ -1417,9 +1424,11 @@ __all__ = [
     "APARELHOS_DECLARADOS",
     "BOTOES_DO_POR_BOTAO",
     "CANAIS_DE_ESCRITA",
+    "CORES_DA_EXTENSAO",
     "COR_HEXA",
     "FUNCOES_POR_PEDIDO",
     "ICONES_DA_ACAO",
+    "ICONES_DA_EXTENSAO",
     "MODOS_DO_LIVRE",
     "NOME_DAS_ENTRADAS",
     "NOME_DA_FUNCAO",
