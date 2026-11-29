@@ -3800,6 +3800,7 @@ class FonteDeFora:
         self.corpo = PedidosDoCorpo(lambda: self.relogio())
         self.alto_falante = PedidosDoAltoFalante(lambda: self.relogio())
         self._no_alto_falante: dict[str, PedidoDoAltoFalante] = {}
+        self._longe_do_alto_falante: set[str] = set()
         self.contadores: dict[str, int] = {
             "pedidos": 0, "escritas": 0, "recusas_do_modo": 0, "recusas_do_teto": 0,
             "mais_fracos": 0, "pelo_motor": 0,
@@ -4063,7 +4064,8 @@ class FonteDeFora:
         return escritas + self._devolver_o_que_venceu() + self._acertar_o_alto_falante()
 
     def _acertar_o_alto_falante(self) -> int:
-        """O alto-falante segue o pedido vivo, e o que o perdeu volta ao que era."""
+        """O alto-falante segue o pedido vivo, e o que o perdeu volta ao que era; o controle que
+        saiu e voltou recebe o pedido de novo."""
         querido = self.alto_falante.valendo()
         partes = (("fonte", self.levar_a_fonte), ("volume", self.levar_o_volume))
         feitas = 0
@@ -4071,8 +4073,16 @@ class FonteDeFora:
             for _campo, levar in partes:
                 self._levar_ao_alto_falante(levar, uniq, None)
             del self._no_alto_falante[uniq]
+            self._longe_do_alto_falante.discard(uniq)
             feitas += 1
         for uniq, pedido in querido.items():
+            if self.modo_de(uniq) is None:
+                if uniq in self._no_alto_falante:
+                    self._longe_do_alto_falante.add(uniq)
+                continue
+            if uniq in self._longe_do_alto_falante:
+                self._longe_do_alto_falante.discard(uniq)
+                self._no_alto_falante[uniq] = PedidoDoAltoFalante()
             if self.desfecho_do_alto_falante(uniq) is not None and uniq not in (
                     self._no_alto_falante):
                 continue
@@ -4271,7 +4281,7 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
             FONTE_MIX if pedida == FONTE_TUDO else FONTE_SFX)))
 
     anterior: dict[str, dict[str, Any] | None] = {}
-    escrito: dict[str, int] = {}
+    escrito: dict[str, tuple[int, bool]] = {}
 
     def levar_o_volume(uniq: str, volume: float | None) -> bool:
         controle = getattr(daemon, "controller", None)
@@ -4287,19 +4297,19 @@ def ligar_a_fonte_de_fora(daemon: Any, fonte: FonteDeFora) -> FonteDeFora:
             nivel = round(255 * volume)
             if not escrever(nivel, uniq=uniq):
                 return False
-            escrito[chave] = nivel
+            escrito[chave] = (nivel, nivel == 0)
             return True
-        nivel_escrito = escrito.pop(chave, None)
+        feito = escrito.pop(chave, None)
         antes = anterior.pop(chave, None)
         atual = estado_de(uniq) if callable(estado_de) else None
-        if nivel_escrito is None or not isinstance(atual, dict) or (
-                atual.get("volume") != nivel_escrito or atual.get("muted")):
+        if feito is None or not isinstance(atual, dict) or (
+                (atual.get("volume"), bool(atual.get("muted"))) != feito):
             return True
         if antes is None:
             soltar = getattr(controle, "release_speaker_volume", None)
             return bool(callable(soltar) and soltar(uniq=uniq))
         return bool(escrever(
-            int(antes.get("volume", nivel_escrito)), muted=bool(antes.get("muted")), uniq=uniq))
+            int(antes.get("volume", feito[0])), muted=bool(antes.get("muted")), uniq=uniq))
 
     def desfecho_do_alto_falante(uniq: str) -> str | None:
         alvo = norm_mac(uniq)
@@ -4924,7 +4934,8 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
         with contextlib.suppress(RuntimeError):
             laco.call_soon_threadsafe(desperto.set)
 
-    motor.de_fora.acordar = motor.de_fora.corpo.acordar = acordar
+    de_fora = motor.de_fora
+    de_fora.acordar = de_fora.corpo.acordar = de_fora.alto_falante.acordar = acordar
     if barramento is not None:
         gestos = barramento.subscribe(EventTopic.ACESSORIOS_GESTO)
         estados = barramento.subscribe(EventTopic.ACESSORIOS_ESTADO)
@@ -4957,7 +4968,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
             repouso = seguro("do_repouso", passo.ocioso) is True
     finally:
         tirar_o_aviso()
-        motor.de_fora.acordar = motor.de_fora.corpo.acordar = None
+        de_fora.acordar = de_fora.corpo.acordar = de_fora.alto_falante.acordar = None
         diario.cancel()
         if barramento is not None:
             barramento.unsubscribe(EventTopic.ACESSORIOS_GESTO, gestos)
