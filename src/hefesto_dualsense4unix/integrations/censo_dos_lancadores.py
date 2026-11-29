@@ -855,6 +855,8 @@ PRAZO_MAXIMO_DO_LEITOR_S = 10.0
 
 SAIDA_MAXIMA_DO_LEITOR = 1 << 20
 JOGOS_MAXIMOS_DO_LEITOR = 5000
+ERRO_MAXIMO_DO_LEITOR = 4096
+FRASE_DO_CORTE_DE_BYTES = "o leitor devolveu mais do que cabe"
 PASTAS_MAXIMAS_DO_LEITOR = 64
 _TAMANHO_MAXIMO_DA_PASTA = 4096
 _PASTAS_DA_ULTIMA_LEITURA: dict[str, tuple[str, ...]] = {}
@@ -1276,33 +1278,113 @@ def _parar(processo: subprocess.Popen[bytes], prazo_s: float) -> None:
         processo.wait(timeout=prazo_s)
 
 
-def _saida_do_leitor(processo: subprocess.Popen[bytes], prazo_s: float
+def _ultima_linha_do_erro(cauda: bytes | bytearray) -> str:
+    """A última linha do stderr do leitor, de uma linha só, sem caminho da ``HOME`` e sem
+    caractere de controle; ``""`` quando ele não disse nada."""
+    linhas = [x.strip() for x in bytes(cauda).decode("utf-8", errors="replace").splitlines()
+              if x.strip()]
+    if not linhas:
+        return ""
+    linha = "".join(c if c.isprintable() else " " for c in linhas[-1])
+    for lar in {os.environ.get("HOME", ""), str(Path.home())}:
+        if lar.strip("/"):
+            linha = re.sub(re.escape(lar.rstrip("/")) + r"[^\s'\"]*", "~", linha)
+    return linha[:160]
+
+
+def _saida_do_leitor(processo: subprocess.Popen[bytes], prazo_s: float, *,
+                     aceita_o_corte: bool = False, cauda: bytearray | None = None
                      ) -> tuple[bytes | None, str]:
-    """``(saída, "")`` ou ``(None, motivo)``. Lê com teto e com prazo, nunca mais."""
+    """``(saída, "")`` ou ``(None, motivo)``. Lê com teto e com prazo, nunca mais.
+
+    Com ``aceita_o_corte``, a saída que passa do teto volta cortada no teto, com o motivo
+    (:data:`FRASE_DO_CORTE_DE_BYTES`), para quem chama salvar o que veio inteiro; sem ele, é
+    ``(None, motivo)``. A ``cauda`` recebe o fim do stderr (até :data:`ERRO_MAXIMO_DO_LEITOR`
+    bytes) e entra no motivo de um código de saída diferente de zero.
+    """
     assert processo.stdout is not None
     fim = time.monotonic() + prazo_s
     lido = bytearray()
+    ouve_o_erro = cauda is not None and processo.stderr is not None
+
+    def guardar_o_erro(bloco: bytes) -> None:
+        assert cauda is not None
+        cauda.extend(bloco)
+        del cauda[:-ERRO_MAXIMO_DO_LEITOR]
+
     with selectors.DefaultSelector() as seletor:
-        seletor.register(processo.stdout, selectors.EVENT_READ)
-        while True:
+        seletor.register(processo.stdout, selectors.EVENT_READ, "saida")
+        if ouve_o_erro:
+            assert processo.stderr is not None
+            seletor.register(processo.stderr, selectors.EVENT_READ, "erro")
+        saida_aberta = True
+        while saida_aberta:
             resta = fim - time.monotonic()
             if resta <= 0:
                 return None, f"o leitor passou de {prazo_s:g} s"
-            if not seletor.select(resta):
-                continue
-            bloco = os.read(processo.stdout.fileno(), 65536)
-            if not bloco:
-                break
-            lido += bloco
-            if len(lido) > SAIDA_MAXIMA_DO_LEITOR:
-                return None, "o leitor devolveu mais do que cabe"
+            for chave, _ in seletor.select(resta):
+                bloco = os.read(chave.fd, 65536)
+                if chave.data == "erro":
+                    if bloco:
+                        guardar_o_erro(bloco)
+                    else:
+                        seletor.unregister(chave.fileobj)
+                    continue
+                if not bloco:
+                    saida_aberta = False
+                    break
+                lido += bloco
+                if len(lido) > SAIDA_MAXIMA_DO_LEITOR:
+                    if aceita_o_corte:
+                        del lido[SAIDA_MAXIMA_DO_LEITOR:]
+                        return bytes(lido), FRASE_DO_CORTE_DE_BYTES
+                    return None, FRASE_DO_CORTE_DE_BYTES
+        while ouve_o_erro and seletor.get_map() and seletor.select(0):
+            for chave, _ in seletor.select(0):
+                bloco = os.read(chave.fd, 65536)
+                if chave.data == "erro" and bloco:
+                    guardar_o_erro(bloco)
+                else:
+                    seletor.unregister(chave.fileobj)
     try:
         processo.wait(timeout=max(0.05, fim - time.monotonic()))
     except subprocess.TimeoutExpired:
         return None, f"o leitor passou de {prazo_s:g} s"
     if processo.returncode != 0:
-        return None, f"o leitor saiu com o código {processo.returncode}"
+        dito = _ultima_linha_do_erro(cauda) if cauda is not None else ""
+        return None, " · ".join(
+            x for x in (f"o leitor saiu com o código {processo.returncode}", dito) if x)
     return bytes(lido), ""
+
+
+def _jogos_do_prefixo(dados: bytes) -> tuple[list[object], object]:
+    """Os jogos que vieram INTEIROS no começo de uma saída cortada, e as pastas (``()`` se o
+    corte as levou). A saída é a lista ou o objeto ``{"jogos": [...], ...}``; o último jogo, partido
+    no meio, sai."""
+    texto = dados.decode("utf-8", errors="ignore")
+    ponto = 0
+    if texto.lstrip().startswith("{"):
+        achada = re.search(r'"jogos"\s*:\s*\[', texto)
+        if achada is None:
+            return [], ()
+        ponto = achada.end()
+    else:
+        ponto = texto.find("[") + 1
+        if ponto == 0:
+            return [], ()
+    decodificador = json.JSONDecoder()
+    jogos: list[object] = []
+    while True:
+        while ponto < len(texto) and texto[ponto] in " \t\r\n,":
+            ponto += 1
+        if ponto >= len(texto) or texto[ponto] == "]":
+            break
+        try:
+            jogo, ponto = decodificador.raw_decode(texto, ponto)
+        except ValueError:
+            break
+        jogos.append(jogo)
+    return jogos, ()
 
 
 _JANELA_DO_JOGO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -1441,33 +1523,48 @@ def ler_por_processo(leitor: LeitorPorProcesso, *,
         processo = subprocess.Popen(
             linha_do_leitor(leitor, comando, caixa), cwd=str(leitor.pasta),
             env=_ambiente_do_leitor(leitor), stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             start_new_session=True)
     except OSError as erro:
         return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [], [str(erro)])
+    cauda = bytearray()
     try:
-        saida, motivo = _saida_do_leitor(processo, prazo_s)
+        saida, motivo = _saida_do_leitor(processo, prazo_s, aceita_o_corte=True, cauda=cauda)
     finally:
         _parar(processo, prazo_s)
-        if processo.stdout is not None:
-            processo.stdout.close()
+        for aberto in (processo.stdout, processo.stderr):
+            if aberto is not None:
+                aberto.close()
     if saida is None:
         if teto is not None and teto.resto() <= 0:
             teto.estourou = True
         return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [], [motivo])
-    try:
-        bruto = json.loads(saida.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [],
-                                    ["o leitor não devolveu JSON válido"])
+    cortada = ""
     pastas: object = ()
-    if isinstance(bruto, dict):
-        pastas = bruto.get("pastas", ())
-        bruto = bruto.get("jogos")
-    if not isinstance(bruto, list) or len(bruto) > JOGOS_MAXIMOS_DO_LEITOR:
+    bruto: object
+    if motivo:
+        bruto, pastas = _jogos_do_prefixo(saida)
+        if not bruto:
+            return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [], [motivo])
+        cortada = motivo
+    else:
+        try:
+            bruto = json.loads(saida.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [],
+                                        ["o leitor não devolveu JSON válido"])
+        if isinstance(bruto, dict):
+            pastas = bruto.get("pastas", ())
+            cortada = _a_frase_do_corte(bruto.get("cortada"))
+            bruto = bruto.get("jogos")
+    if not isinstance(bruto, list):
         return BibliotecaDoLancador(nome, ILEGIVEL, leitor.pasta, [],
                                     ["o leitor não devolveu uma lista de jogos"])
-    _PASTAS_DA_ULTIMA_LEITURA[leitor.modificacao] = _pastas_do_leitor(pastas)
+    if len(bruto) > JOGOS_MAXIMOS_DO_LEITOR:
+        bruto = bruto[:JOGOS_MAXIMOS_DO_LEITOR]
+        cortada = cortada or f"o leitor passou de {JOGOS_MAXIMOS_DO_LEITOR} jogos"
+    if not motivo:
+        _PASTAS_DA_ULTIMA_LEITURA[leitor.modificacao] = _pastas_do_leitor(pastas)
     jogos: dict[str, JogoDoLancador] = {}
     for linha in bruto:
         jogo = _jogo_do_leitor(linha, leitor.molde_do_titulo)
@@ -1475,8 +1572,16 @@ def ler_por_processo(leitor: LeitorPorProcesso, *,
             jogos[jogo.chave] = jogo
     fora = sorted(jogos.values(), key=lambda j: (j.nome.casefold(), j.chave))
     ignoradas = len(bruto) - len(fora)
-    erros = [f"{ignoradas} linhas do leitor não serviam"] if ignoradas else []
+    erros = [f"a lista veio cortada: {cortada}"] if cortada else []
+    erros += [f"{ignoradas} linhas do leitor não serviam"] if ignoradas else []
     return BibliotecaDoLancador(nome, LIDO, leitor.pasta, fora, erros)
+
+
+def _a_frase_do_corte(bruto: object) -> str:
+    """O que o leitor disse em ``cortada``: o motivo curto, ``True`` (sem motivo) ou nada."""
+    if bruto is True:
+        return "o leitor parou antes de listar tudo"
+    return _texto_curto(bruto, 120)
 
 
 PORQUE_O_FIXADOR_FALHOU = "a extensão tentou fixar o Proton e não conseguiu"
