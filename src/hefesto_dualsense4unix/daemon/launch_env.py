@@ -77,6 +77,7 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     roupa_normalizada,
 )
 from hefesto_dualsense4unix.integrations import ponte_escada, ponte_tentativa
+from hefesto_dualsense4unix.integrations.envs_do_lancamento import ENV_ALLOWLIST
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import (
     Assinatura,
@@ -90,19 +91,6 @@ if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
 
 logger = get_logger(__name__)
-
-ENV_ALLOWLIST = (
-    "SDL_GAMECONTROLLER_IGNORE_DEVICES",
-    "SDL_JOYSTICK_HIDAPI",
-    "SDL_GAMECONTROLLER_USE_BUTTON_LABELS",
-    "PROTON_DISABLE_HIDRAW",
-    "__GL_SHADER_DISK_CACHE",
-    "__GL_SHADER_DISK_CACHE_SKIP_CLEANUP",
-    "SDL_ACCELEROMETER_AS_JOYSTICK",
-    "PROTON_KEEP_SONY_AUDIO_ENDPOINT_VISIBLE",
-    "PROTON_ENABLE_MHWILDS_USB_AUDIO",
-)
-
 
 PAR_STEAM_INPUT_VIRTUAL = (0x28DE, 0x11FF)
 
