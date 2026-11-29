@@ -4094,6 +4094,14 @@ def _passo_da_linha(chave: str) -> str:
     return d.passo if d.chave == chave else ""
 
 
+def _o_fim_da_descoberta(chave: str) -> str:
+    """A frase da causa medida do «Descobrir» DESTE receptor, ou `""` quando não há causa dita."""
+    d = _DESCOBERTA
+    if d.chave != chave or d.causa not in receptor_sem_fio.FRASE_DA_CAUSA:
+        return ""
+    return receptor_sem_fio.frase_do_fim(d)
+
+
 def _o_botao_da_descoberta(linha: Any) -> tuple[str, str]:
     """`(texto, rótulo do botão)` da linha sem faixa de um receptor; `("", "")` se não é dele."""
     if linha.sem_faixa != faixas_do_ar.NAO_DESCOBERTA:
@@ -4102,7 +4110,9 @@ def _o_botao_da_descoberta(linha: Any) -> tuple[str, str]:
     if passo in (receptor_sem_fio.PASSO_TIRE, receptor_sem_fio.PASSO_PONHA,
                  receptor_sem_fio.PASSO_MEDINDO_SEM, receptor_sem_fio.PASSO_MEDINDO_COM):
         return receptor_sem_fio.FRASE_DO_PASSO[passo], ""
-    frase = FAIXA_NAO_ENCONTRADA if passo == receptor_sem_fio.PASSO_NADA else linha.sem_faixa
+    frase = (
+        _o_fim_da_descoberta(linha.id) or FAIXA_NAO_ENCONTRADA
+        if passo == receptor_sem_fio.PASSO_NADA else linha.sem_faixa)
     return frase, receptor_sem_fio.BOTAO_DE_COMECAR
 
 
@@ -4232,7 +4242,17 @@ FAIXA_NAO_ACHADA = (
     "tentar de novo.")
 DESCOBRIR_A_FAIXA = "Descobrir a faixa"
 LE_NAO_MEDIDO = f"{faixas_do_ar.CANAIS_LE} canais de baixa energia, não medidos"
-TENTAR_DE_NOVO = f"{FAIXA_NAO_ENCONTRADA} · Tentar de novo"
+TENTAR_DE_NOVO_SO = "Tentar de novo"
+TENTAR_DE_NOVO = f"{FAIXA_NAO_ENCONTRADA} · {TENTAR_DE_NOVO_SO}"
+MEDIR_DE_NOVO = "Clique para medir de novo."
+DICA_DO_FIM_DA_DESCOBERTA = {
+    receptor_sem_fio.CAUSA_SALTA: (
+        "Ele troca de canal o tempo todo, então não tem uma faixa só. " + MEDIR_DE_NOVO),
+    receptor_sem_fio.CAUSA_SEM_MUDANCA: (
+        f"{receptor_sem_fio.FRASE_DA_CAUSA[receptor_sem_fio.CAUSA_SEM_MUDANCA]}. "
+        + MEDIR_DE_NOVO),
+    receptor_sem_fio.CAUSA_SEM_MAPA: FAIXA_NAO_ACHADA,
+}
 
 
 def _o_ponto(linha: Any) -> str:
@@ -4283,8 +4303,11 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
     else:
         frase, descobrir = _o_botao_da_descoberta(linha)
         if descobrir:
-            dica = FAIXA_NAO_ACHADA if nada else FAIXA_NAO_DESCOBERTA
-            rotulo = TENTAR_DE_NOVO if nada else DESCOBRIR_A_FAIXA
+            causa = _DESCOBERTA.causa if _o_fim_da_descoberta(linha.id) else ""
+            dica = DICA_DO_FIM_DA_DESCOBERTA.get(causa, FAIXA_NAO_ACHADA) if nada else (
+                FAIXA_NAO_DESCOBERTA)
+            rotulo = (
+                f"{frase} · {TENTAR_DE_NOVO_SO}" if nada else DESCOBRIR_A_FAIXA)
             faixa = (f'<button class="ar-faixa sem descobrir" type="button" '
                      f'data-gesto="receptor-descobrir" data-alvo="{_x(linha.id)}" '
                      f'title="{_x(dica)}" aria-label="{_x(f"{rotulo} · {nomes[linha.id]}")}">'

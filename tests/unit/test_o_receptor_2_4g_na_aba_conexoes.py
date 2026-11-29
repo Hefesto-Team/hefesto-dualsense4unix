@@ -343,9 +343,11 @@ def test_nao_achar_a_faixa_nao_grava_nada_e_a_linha_oferece_de_novo(
     a08._andar_a_descoberta(_evitados(), a08._DESCOBERTA.desde + rx.ESPERA_DA_MEDIDA_S, True)
     assert a08._DESCOBERTA.passo == rx.PASSO_NADA and _descoberta_limpa == []
     linha = _linha(a08.html_dos_canais(cena), "aaaa:bbbb")
-    assert a08.FAIXA_NAO_ACHADA in linha and 'data-gesto="receptor-descobrir"' in linha
-    assert f"<span>{a08.TENTAR_DE_NOVO}</span>" in linha
-    assert f'aria-label="{a08.TENTAR_DE_NOVO} · ' in linha, "o nome perdeu o rótulo"
+    frase = rx.FRASE_DA_CAUSA[rx.CAUSA_SEM_MUDANCA]
+    assert a08.DICA_DO_FIM_DA_DESCOBERTA[rx.CAUSA_SEM_MUDANCA] in linha
+    assert 'data-gesto="receptor-descobrir"' in linha
+    assert f"<span>{frase} · {a08.TENTAR_DE_NOVO_SO}</span>" in linha
+    assert f'aria-label="{frase} · {a08.TENTAR_DE_NOVO_SO} · ' in linha, "o nome perdeu o rótulo"
 
 
 def test_a_faixa_medida_vai_ao_maquina_json_e_volta_pintada_na_linha_do_receptor(

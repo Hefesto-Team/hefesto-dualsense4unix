@@ -67,9 +67,9 @@ def kernel(monkeypatch: pytest.MonkeyPatch) -> Iterator[dict[str, Any]]:
     monkeypatch.setattr(UhidDualSense, "start", lambda self: True)
     monkeypatch.setattr(UhidDualSense, "stop", lambda self: None)
     monkeypatch.setattr(UhidDualSense, "wait_for_bind", esperar)
-    virtual_pad.reiniciar_a_paciencia_do_boot()
+    virtual_pad._paciencia_do_boot["gasta"] = False
     yield estado
-    virtual_pad.reiniciar_a_paciencia_do_boot()
+    virtual_pad._paciencia_do_boot["gasta"] = False
 
 
 def _subiu_ha(monkeypatch: pytest.MonkeyPatch, segundos: float | None) -> None:
@@ -146,9 +146,7 @@ def test_os_quatro_juntos_nascem_cada_um_no_seu_lugar(
         assert motivo_da_degradacao(pad) is None, (mesa, n)
 
 
-def test_o_prazo_antigo_reprova(
-    kernel: dict[str, Any], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_o_prazo_antigo_reprova(kernel: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
     """A mordida: com o prazo do boot igual ao velho, o bind de 1,2 s degrada."""
     _subiu_ha(monkeypatch, 40.0)
     monkeypatch.setattr(virtual_pad, "UHID_BIND_TIMEOUT_DO_BOOT_S", UHID_BIND_TIMEOUT_S)
