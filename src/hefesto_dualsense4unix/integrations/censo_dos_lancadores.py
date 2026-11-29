@@ -862,6 +862,8 @@ _TAMANHO_MAXIMO_DA_PASTA = 4096
 _PASTAS_DA_ULTIMA_LEITURA: dict[str, tuple[str, ...]] = {}
 
 _MAXIMO_DE_AGULHAS = 16
+FONTES_MAXIMAS_DO_LEITOR = 32
+FONTES_MAXIMAS_DO_FIXADOR = 16
 _CHAVE_DO_JOGO = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _CHAVE_DA_PORTA = re.compile(r"^(?=.*\S)[^\x00-\x1f\x7f]{1,120}$")
 
@@ -968,13 +970,15 @@ def fonte_que_executa(fonte: str) -> bool:
 
 
 def _fontes_do_leitor(bruto: object, campo: str = "leitor") -> tuple[str, ...]:
-    """As ``fontes`` do leitor: caminhos relativos à ``HOME``, sem ``..``, até 16, e nenhuma que
-    executa (:data:`FONTES_QUE_EXECUTAM`)."""
+    """As ``fontes`` do leitor (até :data:`FONTES_MAXIMAS_DO_LEITOR`) ou do fixador (até
+    :data:`FONTES_MAXIMAS_DO_FIXADOR`): caminhos relativos à ``HOME``, sem ``..``, e nenhuma que
+    executa (:data:`FONTES_QUE_EXECUTAM`); o teto não é o dos ``atalhos``."""
     if not isinstance(bruto, list) or not all(isinstance(x, str) for x in bruto):
         raise ValueError(f"«{campo}.fontes» precisa ser uma lista de textos")
     limpas = tuple(dict.fromkeys(x.strip() for x in bruto if x.strip()))
-    if len(limpas) > _MAXIMO_DE_AGULHAS:
-        raise ValueError(f"«{campo}.fontes» passa de {_MAXIMO_DE_AGULHAS} itens")
+    maximo = FONTES_MAXIMAS_DO_FIXADOR if campo == "fixador" else FONTES_MAXIMAS_DO_LEITOR
+    if len(limpas) > maximo:
+        raise ValueError(f"«{campo}.fontes» passa de {maximo} itens")
     for fonte in limpas:
         partes = Path(fonte).parts
         if (fonte.startswith(("/", "~")) or ".." in partes or len(fonte) > 200
