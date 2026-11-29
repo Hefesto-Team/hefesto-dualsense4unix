@@ -45,13 +45,13 @@ from hefesto_dualsense4unix.app.actions.atualizador import (
     ordem,
     passou_a_quarentena,
 )
+from hefesto_dualsense4unix.integrations.diario_do_radio import MARCA_DO_PADRAO_TROCADO
 from hefesto_dualsense4unix.utils import repo_files
 from hefesto_dualsense4unix.utils.repo_files import conselho_de_quem_recusou_o_sudo
 
 AJUDANTE_DO_INSTALL = Path("/usr/local/lib/hefesto-dualsense4unix/atualizador-raiz")
 AJUDANTE = Path(os.environ.get("HEFESTO_AJUDANTE") or AJUDANTE_DO_INSTALL)
 SEM_A_REGRA_FICA_DE_FORA = "as peças que pedem administrador não sobem por aqui"
-MARCA_DO_PADRAO_TROCADO = Path("/var/lib/hefesto-dualsense4unix/kernel-padrao-trocado")
 RAIZ_DO_REPOSITORIO = Path(__file__).resolve().parents[4]
 
 
