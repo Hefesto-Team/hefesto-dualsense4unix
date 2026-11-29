@@ -103,6 +103,7 @@ VALIDADE_NA_VARREDURA_S = 10.0
 VALIDADE_NO_TIQUE_S = 5.0
 PRAZO_DO_LOGINCTL_S = 1.0
 ESPERA_DA_SESSAO_S = 0.25
+VALIDADE_DA_RECUSA_S = 0.25
 ESPERA_DA_PRIMEIRA_SESSAO_S = 1.5
 MAX_CONEXOES_POR_UID = 16
 PRAZO_DA_CONEXAO_MUDA_S = 10.0
@@ -2403,6 +2404,21 @@ class BrokerState:
             self._sessao_lida_em = agora
             self._pergunta = None
 
+    def reperguntar_antes_de_recusar(self) -> int | None:
+        """O uid autorizado, com a resposta que justificaria uma recusa posta à prova.
+
+        A resposta guardada vale `VALIDADE_DA_SESSAO_S`, e uma sessão que assenta
+        dentro do prazo fazia o broker recusar quem já estava na frente, até o fim da
+        validade. Antes de recusar, a resposta com mais de `VALIDADE_DA_RECUSA_S`
+        é perguntada de novo ao logind; a recém-lida (ou a primeira, ainda em
+        voo) não é, e uma rajada de recusas não vira rajada de `loginctl`.
+        """
+        if self._quem_esta_na_frente is None:
+            return self.uid_autorizado()
+        if self._sessao_lida_em is None:
+            return self._sessao_lida or None
+        return self.uid_autorizado(VALIDADE_DA_RECUSA_S)
+
     def esquecer_a_sessao_lida(self) -> None:
         """Descarta a resposta guardada do logind (o próximo pedido pergunta de novo)."""
         self._sessao_lida_em = None
@@ -4055,6 +4071,8 @@ class Broker:
             sock.close()
             return None
         autorizado = self._state.uid_autorizado()
+        if autorizado is None or uid != autorizado:
+            autorizado = self._state.reperguntar_antes_de_recusar()
         if autorizado is None:
             self._recusar(sock, uid, pid, "sem_sessao_ativa")
             return None
