@@ -79,6 +79,7 @@ def _subiu_ha(monkeypatch: pytest.MonkeyPatch, segundos: float | None) -> None:
 def test_o_bind_de_1_2_s_no_boot_nasce_uhid_sem_degradar(
     kernel: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Prova da D-2911-O-BOOT-ESPERA-O-BIND-DO-UHID-NO-FIO."""
     _subiu_ha(monkeypatch, 40.0)
 
     pad = make_virtual_pad("dualsense", player=1, caminho="dualsense")
