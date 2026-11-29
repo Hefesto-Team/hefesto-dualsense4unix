@@ -32,6 +32,14 @@ absorver() {
 
 sudo_ok() { sudo -n true 2>/dev/null; }
 
+APT_ATUALIZADO=0
+apt_em_dia() {
+    [[ "${APT_ATUALIZADO}" == 1 ]] && return 0
+    sudo -n apt-get update >"${PASTA}/apt-update.log" 2>&1
+    reg apt_update_rc "$?"
+    APT_ATUALIZADO=1
+}
+
 carregar() {
     local m
     for m in "$@"; do sudo -n modprobe "${m}" >>"${PASTA}/modprobe.log" 2>&1 || true; done
@@ -58,6 +66,7 @@ fi
 
 carregar uhid uinput hid_playstation
 if [[ ! -d "${SYS}/module/uhid" && ! -e "${DEV}/uhid" ]] || [[ ! -d "${SYS}/module/hid_playstation" ]]; then
+    apt_em_dia
     reg extra_tentado "linux-modules-extra-$(uname -r)"
     sudo -n apt-get install -y "linux-modules-extra-$(uname -r)" >"${PASTA}/apt-extra.log" 2>&1
     reg extra_rc "$?"
@@ -156,6 +165,7 @@ CONFIGFS
     usbip="$(compgen -G "${FERRAMENTAS_DO_KERNEL}/*/usbip" | tail -n 1)"
     usbipd="$(compgen -G "${FERRAMENTAS_DO_KERNEL}/*/usbipd" | tail -n 1)"
     if [[ -z "${usbip}" || -z "${usbipd}" ]]; then
+        apt_em_dia
         sudo -n apt-get install -y linux-tools-generic hwdata >"${PASTA}/apt-usbip.log" 2>&1
         reg cabo_apt_usbip_rc "$?"
         usbip="$(compgen -G "${FERRAMENTAS_DO_KERNEL}/*/usbip" | tail -n 1)"
@@ -165,7 +175,7 @@ CONFIGFS
         reg cabo_veredito "não-mediu: sem o usbip/usbipd (linux-tools) neste runner"
         return 0
     fi
-    sudo -n "${usbipd}" >"${PASTA}/usbipd.log" 2>&1 &
+    sudo -n "${usbipd}" --device >"${PASTA}/usbipd.log" 2>&1 &
     USBIPD_PID="$!"
     sleep 1
     timeout 30 sudo -n "${usbip}" attach -r 127.0.0.1 -b "${udc}" >"${PASTA}/usbip-attach.log" 2>&1
@@ -199,6 +209,7 @@ limpar_o_hefesto() {
 }
 
 o_hefesto() {
+    apt_em_dia
     (cd "${RAIZ}" && timeout 1500 ./install.sh --yes --no-proton-pin) >"${PASTA}/install.log" 2>&1
     reg install_rc "$?"
     reg broker_socket "$(systemctl is-active hefesto-hidraw-broker.socket 2>&1 | head -n 1)"
