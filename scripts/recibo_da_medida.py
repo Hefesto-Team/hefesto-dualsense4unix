@@ -12,6 +12,7 @@ Dois assuntos, duas pastas do git comum:
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -186,7 +187,7 @@ def fechar(nome: str, rc: str, corrida: Path, raiz: Path, contagem: str,
 
 
 MEMORIA = "hefesto-memoria"
-_VERSAO_DA_CHAVE = "2"
+_VERSAO_DA_CHAVE = "3"
 _GUARDA = 3
 _VALIDADE = 30 * 86400
 _SINAIS = {"@sempre", "@dia", "@head"}
@@ -280,6 +281,48 @@ def _avisa(texto: str) -> None:
     print(f"memória: {texto}", file=sys.stderr, flush=True)
 
 
+def _candidatos_do_import(dono: str, nome: str, nivel: int) -> list[str]:
+    """Onde o módulo `nome`, importado por `dono`, pode estar no repositório: ao lado do dono
+    (ou subindo `nivel` pastas, no import relativo), em `scripts/` e na raiz."""
+    caminho = nome.replace(".", "/")
+    pasta = Path(dono).parent
+    for _ in range(max(nivel - 1, 0)):
+        pasta = pasta.parent
+    achados = [str(pasta / f"{caminho}.py"), str(pasta / caminho / "__init__.py")]
+    if nivel == 0:
+        achados += [f"scripts/{caminho}.py", f"scripts/{caminho}/__init__.py", f"{caminho}.py"]
+    return achados
+
+
+def importados_do_repositorio(ent: Entradas, inicio: str) -> set[str]:
+    """Os módulos do próprio repositório (ao lado do arquivo ou em `scripts/`) que `inicio` importa,
+    e os que esses importam: o que o script de um portão lê sem que a quinta coluna o diga."""
+    achados: set[str] = set()
+    fila = [inicio]
+    while fila:
+        rel = fila.pop()
+        try:
+            arvore = ast.parse((ent.raiz / rel).read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, ValueError):
+            continue
+        pedidos: list[tuple[str, int]] = []
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Import):
+                pedidos += [(a.name, 0) for a in no.names]
+            elif isinstance(no, ast.ImportFrom):
+                base = no.module or ""
+                pedidos.append((base, no.level))
+                pedidos += [(f"{base}.{a.name}" if base else a.name, no.level) for a in no.names]
+        for nome, nivel in pedidos:
+            if not nome:
+                continue
+            for candidato in _candidatos_do_import(rel, nome, nivel):
+                if (ent.raiz / candidato).is_file() and candidato not in achados:
+                    achados.add(candidato)
+                    fila.append(candidato)
+    return achados
+
+
 def chave_do_portao(ent: Entradas, ambiente: str, ficha: str, runner: str, argv: str,
                     entradas: list[str]) -> str | None:
     """A chave do portão, ou None quando ele não pode ser lembrado."""
@@ -302,11 +345,15 @@ def chave_do_portao(ent: Entradas, ambiente: str, ficha: str, runner: str, argv:
     else:
         arquivos = set(ent.base())
     palavras = argv.split()
+    da_linha: set[str] = set()
     for pedaco in palavras:
         if pedaco.startswith("-") or any(c in pedaco for c in "*?[=$"):
             continue
         if (ent.raiz / pedaco).is_file():
             arquivos.add(pedaco)
+            da_linha.add(pedaco)
+    for rel in sorted(p for p in da_linha if p.endswith(".py")):
+        arquivos |= importados_do_repositorio(ent, rel)
     h = hashlib.sha256()
     h.update(f"{ambiente}\n{ent.raiz}\n{ficha}|{runner}|{argv}\n".encode())
     if runner == "bin" and palavras:
