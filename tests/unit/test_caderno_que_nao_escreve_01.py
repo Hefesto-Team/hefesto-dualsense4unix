@@ -16,9 +16,9 @@ SCRIPT = RAIZ / "scripts" / "storm_watch.sh"
 PORQUE = RAIZ / "docs" / "research" / "o-porque-dos-modulos.md"
 
 LINHAS = [
-    "2026-08-08T00:24:39-03:00 Estacao-Teste kernel: nintendo 0005:057E:2009.000A: "
+    "2026-08-08T00:24:39-03:00 Estacao-T1 kernel: nintendo 0005:057E:2009.000A: "
     "joycon_enforce_subcmd_rate: exceeded max attempts",
-    "2026-08-08T00:24:40-03:00 Estacao-Teste kernel: usb 3-1: device descriptor "
+    "2026-08-08T00:24:40-03:00 Estacao-T1 kernel: usb 3-1: device descriptor "
     "read/64, error -71",
 ]
 

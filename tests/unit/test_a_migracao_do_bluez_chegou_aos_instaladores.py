@@ -135,7 +135,7 @@ class TestOUninstallAchaOAdaptadorSemAsVelhas:
     ) -> None:
         """O caso da distro que não tem `hciconfig`: a metade que dá para"""
         fakes, sysfs, home = ensaio
-        _busctl_fake(fakes, alias="Nintendo estacao-teste")
+        _busctl_fake(fakes, alias="Nintendo estacao-t1")
 
         r = _roda_reversao(fakes, sandbox_sem_velhas, sysfs=sysfs, home=home)
 
@@ -144,14 +144,14 @@ class TestOUninstallAchaOAdaptadorSemAsVelhas:
             "silêncio: o adaptador fica chamado 'Nintendo ...' para sempre "
             "depois de desinstalar o Hefesto.\n" + r.stdout + r.stderr
         )
-        assert "nome do adaptador revertido para 'estacao-teste'" in r.stdout
+        assert "nome do adaptador revertido para 'estacao-t1'" in r.stdout
 
     def test_sem_hciconfig_ele_diz_que_a_link_policy_ficou(
         self, ensaio: tuple[Path, Path, Path], sandbox_sem_velhas: Path
     ) -> None:
         """A link policy não tem sucessor vivo. Calar sobre isso seria mentir"""
         fakes, sysfs, home = ensaio
-        _busctl_fake(fakes, alias="Nintendo estacao-teste")
+        _busctl_fake(fakes, alias="Nintendo estacao-t1")
 
         r = _roda_reversao(fakes, sandbox_sem_velhas, sysfs=sysfs, home=home)
 
@@ -181,7 +181,7 @@ class TestOUninstallAchaOAdaptadorSemAsVelhas:
     ) -> None:
         """Plano B preservado: migrar não pode TIRAR leitura de quem a tinha."""
         fakes, sysfs, home = ensaio
-        _busctl_fake(fakes, alias="Nintendo estacao-teste")
+        _busctl_fake(fakes, alias="Nintendo estacao-t1")
         _fake(fakes, "hciconfig", 'printf "hci0:\\tType: Primary\\n"\nexit 0\n')
 
         r = _roda_reversao(fakes, "/usr/bin", "/bin", sysfs=sysfs, home=home)
@@ -199,11 +199,11 @@ class TestOUninstallAchaOAdaptadorSemAsVelhas:
         fakes, sysfs, home = ensaio
         (sysfs / "hci0:256").mkdir()
         (sysfs / "hci0").mkdir()
-        _busctl_fake(fakes, alias="Nintendo estacao-teste")
+        _busctl_fake(fakes, alias="Nintendo estacao-t1")
 
         r = _roda_reversao(fakes, sandbox_sem_velhas, sysfs=sysfs, home=home)
 
-        assert "nome do adaptador revertido para 'estacao-teste'" in r.stdout, r.stdout
+        assert "nome do adaptador revertido para 'estacao-t1'" in r.stdout, r.stdout
         assert "hci0:256" not in r.stdout, (
             "o filtro deixou passar a entrada de CONEXÃO como se fosse adaptador"
         )

@@ -17,16 +17,13 @@ import pytest
 RAIZ = Path(__file__).resolve().parents[2]
 REGUA = RAIZ / "scripts" / "check_autoria.py"
 NOME = socket.gethostname().split(".")[0]
-
-pytestmark = pytest.mark.skipif(
-    len(NOME) < 4, reason="nome de máquina curto demais para ser termo vedado sem falso positivo"
-)
+TERMO = re.escape(NOME) if len(NOME) >= 4 else rf"\b{re.escape(NOME)}\b"
 
 
 def _arvore(onde: Path) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "AUTORIA_"))}
     env.update(
-        AUTORIA_VEDADOS=f"1 re:(?i){re.escape(NOME)}",
+        AUTORIA_VEDADOS=f"1 re:(?i){TERMO}",
         GIT_CONFIG_GLOBAL=os.devnull,
         GIT_CONFIG_NOSYSTEM="1",
     )

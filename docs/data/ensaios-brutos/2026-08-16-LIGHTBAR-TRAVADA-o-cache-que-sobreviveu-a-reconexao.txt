@@ -813,60 +813,60 @@ tempo todo. MAC mascarados na convenção da casa.
 ==============================================================================
 (2) O JOURNAL DO DAEMON, sem o ruído periódico
 ==============================================================================
-ago 16 00:28:13.353188 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:13.353102 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:28:13.895096 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:13.895044 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:28:43.577222 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.577051 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:28:43.948547 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.948502 [warning  ] touchpad_reader_read_lost      err='[Errno 19] Dispositivo inexistente' path=/dev/input/event269
-ago 16 00:28:43.960591 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.960539 [warning  ] motion_sensors_read_lost       err='[Errno 19] Dispositivo inexistente' path=/dev/input/event268
-ago 16 00:28:43.988579 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.988530 [warning  ] evdev_read_lost                err='[Errno 19] Dispositivo inexistente' path=/dev/input/event267
-ago 16 00:28:44.121138 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.121093 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:28:44.256330 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.256246 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:28:44.262034 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.261989 [info     ] sysfs_led_cobertura            cobertos=['14:3a:9a:00:00:ab', 'a0:fa:9c:00:00:f0', 'd4:2f:4b:00:00:d8'] sem_no_sysfs=[]
-ago 16 00:28:45.040180 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.040130 [info     ] launch_env_rematerializado_no_sossego cobertura=True fisicos=3 vpads=4
-ago 16 00:28:45.049457 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.049404 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
-ago 16 00:28:45.571686 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.571636 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
-ago 16 00:28:45.571772 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.571696 [info     ] coop_player_removed            identity=444648000003 players=3
-ago 16 00:28:46.264183 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:28:46.264132 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:29:08.827191 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:08.827126 [info     ] bateria_na_queda               controle=44:46:48:00:00:03 faixa=70 fonte=kernel idade_s=30.0 motivo=sumiu_do_backend pct_handle=75 pct_kernel=75 status=Discharging
-ago 16 00:29:14.351160 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:14.351040 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:29:19.769837 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:19.769788 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
-ago 16 00:29:19.816215 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:19.816168 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
-ago 16 00:29:44.575819 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:44.575641 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:29:54.303754 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:29:54.303704 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:30:14.801702 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:14.801553 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:30:29.117066 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117018 [info     ] sysfs_led_cobertura            cobertos=['14:3a:9a:00:00:ab', '44:46:48:00:00:03', 'a0:fa:9c:00:00:f0', 'd4:2f:4b:00:00:d8'] sem_no_sysfs=[]
-ago 16 00:30:29.117368 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117276 [info     ] lightbar_reassert_skip_cache   node=/sys/class/leds/input803:rgb:indicator rgb=(255, 0, 0)
-ago 16 00:30:29.117978 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117928 [info     ] gatilho_armado                 atraso_s=1.5 evento=conexao_bt_nova na_sequencia=1 nome=lightbar quantos=1
-ago 16 00:30:29.370390 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.370264 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:30:29.955214 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.955091 [info     ] coop_player_grab_pending       evdev=/dev/input/event266 identity=444648000003 player=3
-ago 16 00:30:29.955469 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.955174 [info     ] evdev_started                  name='DualSense Wireless Controller' path=/dev/input/event266
-ago 16 00:30:29.956158 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.956133 [info     ] uhid_calibration_por_unidade   player=3
-ago 16 00:30:29.956219 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.956194 [info     ] uhid_device_created            mac=02:fe:00:00:00:03 name='DualSense Wireless Controller (Hefesto P3)' player=3
-ago 16 00:30:29.966372 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.966317 [info     ] uhid_bind_ok                   name='DualSense Wireless Controller (Hefesto P3)' player=3
-ago 16 00:30:30.017098 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017020 [info     ] vpad_uhid_ativo                mac=02:fe:00:00:00:03 name='DualSense Wireless Controller (Hefesto P3)' player=3
-ago 16 00:30:30.017400 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017360 [info     ] coop_player_added              evdev=/dev/input/event266 identity=444648000003 player=3 players=4
-ago 16 00:30:30.017959 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017914 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:30:30.032357 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.032283 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
-ago 16 00:30:30.033242 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.033197 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:30:30.751200 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.751149 [info     ] uhid_replica_ativa             categoria=player_leds player=3
-ago 16 00:30:30.752091 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.752059 [info     ] uhid_replica_ativa             categoria=lightbar player=3
-ago 16 00:30:30.797334 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797265 [info     ] gatilho_da_cor_escrito         cor=(0, 255, 0) enviado=True key=14:3a:9a:00:00:ab players=(True, False, True, False, True)
-ago 16 00:30:30.797449 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797370 [info     ] gatilho_da_cor_escrito         cor=(255, 0, 0) enviado=True key=44:46:48:00:00:03 players=(False, True, False, True, False)
-ago 16 00:30:30.797680 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797626 [info     ] gatilho_disparou               eventos_na_sequencia=1 nome=lightbar resultado={'14:3a:9a:00:00:ab': True, '44:46:48:00:00:03': True}
-ago 16 00:30:30.942979 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.942883 [info     ] sensor_hub_reader_iniciado     identity=444648000003 tipo=motion
-ago 16 00:30:30.943056 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.942944 [info     ] motion_sensors_started         name='DualSense Wireless Controller Motion Sensors' path=/dev/input/event267
-ago 16 00:30:30.943197 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943125 [info     ] sensor_hub_reader_iniciado     identity=444648000003 tipo=touchpad
-ago 16 00:30:30.943220 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943168 [info     ] touchpad_reader_started        name='DualSense Wireless Controller Touchpad' path=/dev/input/event268
-ago 16 00:30:30.943300 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943273 [info     ] touchpad_reader_dono_do_cursor path=/dev/input/event268 ponteiro_do_sistema=True
-ago 16 00:30:45.022277 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:30:45.022027 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:31:02.867184 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:31:02.867073 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:31:15.244227 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:31:15.244036 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:31:33.090165 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:31:33.090019 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:31:45.476767 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:31:45.465310 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:32:03.314275 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:32:03.314125 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:32:15.687288 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:32:15.687117 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:32:33.534191 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:32:33.534047 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:32:45.911693 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:32:45.911511 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
-ago 16 00:32:54.269272 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:32:54.269220 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
-ago 16 00:33:03.759654 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:33:03.759463 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
-ago 16 00:33:16.135893 Estacao-Teste hefesto-dualsense4unix[615228]: 2026-08-16T00:33:16.135706 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:28:13.353188 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:13.353102 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:28:13.895096 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:13.895044 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:28:43.577222 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.577051 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:28:43.948547 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.948502 [warning  ] touchpad_reader_read_lost      err='[Errno 19] Dispositivo inexistente' path=/dev/input/event269
+ago 16 00:28:43.960591 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.960539 [warning  ] motion_sensors_read_lost       err='[Errno 19] Dispositivo inexistente' path=/dev/input/event268
+ago 16 00:28:43.988579 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:43.988530 [warning  ] evdev_read_lost                err='[Errno 19] Dispositivo inexistente' path=/dev/input/event267
+ago 16 00:28:44.121138 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.121093 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:28:44.256330 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.256246 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:28:44.262034 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:44.261989 [info     ] sysfs_led_cobertura            cobertos=['14:3a:9a:00:00:ab', 'a0:fa:9c:00:00:f0', 'd4:2f:4b:00:00:d8'] sem_no_sysfs=[]
+ago 16 00:28:45.040180 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.040130 [info     ] launch_env_rematerializado_no_sossego cobertura=True fisicos=3 vpads=4
+ago 16 00:28:45.049457 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.049404 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
+ago 16 00:28:45.571686 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.571636 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
+ago 16 00:28:45.571772 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:45.571696 [info     ] coop_player_removed            identity=444648000003 players=3
+ago 16 00:28:46.264183 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:28:46.264132 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:29:08.827191 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:08.827126 [info     ] bateria_na_queda               controle=44:46:48:00:00:03 faixa=70 fonte=kernel idade_s=30.0 motivo=sumiu_do_backend pct_handle=75 pct_kernel=75 status=Discharging
+ago 16 00:29:14.351160 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:14.351040 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:29:19.769837 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:19.769788 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
+ago 16 00:29:19.816215 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:19.816168 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
+ago 16 00:29:44.575819 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:44.575641 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:29:54.303754 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:29:54.303704 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:30:14.801702 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:14.801553 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:30:29.117066 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117018 [info     ] sysfs_led_cobertura            cobertos=['14:3a:9a:00:00:ab', '44:46:48:00:00:03', 'a0:fa:9c:00:00:f0', 'd4:2f:4b:00:00:d8'] sem_no_sysfs=[]
+ago 16 00:30:29.117368 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117276 [info     ] lightbar_reassert_skip_cache   node=/sys/class/leds/input803:rgb:indicator rgb=(255, 0, 0)
+ago 16 00:30:29.117978 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.117928 [info     ] gatilho_armado                 atraso_s=1.5 evento=conexao_bt_nova na_sequencia=1 nome=lightbar quantos=1
+ago 16 00:30:29.370390 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.370264 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:30:29.955214 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.955091 [info     ] coop_player_grab_pending       evdev=/dev/input/event266 identity=444648000003 player=3
+ago 16 00:30:29.955469 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.955174 [info     ] evdev_started                  name='DualSense Wireless Controller' path=/dev/input/event266
+ago 16 00:30:29.956158 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.956133 [info     ] uhid_calibration_por_unidade   player=3
+ago 16 00:30:29.956219 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.956194 [info     ] uhid_device_created            mac=02:fe:00:00:00:03 name='DualSense Wireless Controller (Hefesto P3)' player=3
+ago 16 00:30:29.966372 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:29.966317 [info     ] uhid_bind_ok                   name='DualSense Wireless Controller (Hefesto P3)' player=3
+ago 16 00:30:30.017098 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017020 [info     ] vpad_uhid_ativo                mac=02:fe:00:00:00:03 name='DualSense Wireless Controller (Hefesto P3)' player=3
+ago 16 00:30:30.017400 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017360 [info     ] coop_player_added              evdev=/dev/input/event266 identity=444648000003 player=3 players=4
+ago 16 00:30:30.017959 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.017914 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:30:30.032357 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.032283 [info     ] launch_env_materializado       arquivos=9 backends=['uhid', 'uhid', 'uhid', 'uhid'] emulacao=True mascara=dualsense native=False
+ago 16 00:30:30.033242 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.033197 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:30:30.751200 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.751149 [info     ] uhid_replica_ativa             categoria=player_leds player=3
+ago 16 00:30:30.752091 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.752059 [info     ] uhid_replica_ativa             categoria=lightbar player=3
+ago 16 00:30:30.797334 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797265 [info     ] gatilho_da_cor_escrito         cor=(0, 255, 0) enviado=True key=14:3a:9a:00:00:ab players=(True, False, True, False, True)
+ago 16 00:30:30.797449 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797370 [info     ] gatilho_da_cor_escrito         cor=(255, 0, 0) enviado=True key=44:46:48:00:00:03 players=(False, True, False, True, False)
+ago 16 00:30:30.797680 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.797626 [info     ] gatilho_disparou               eventos_na_sequencia=1 nome=lightbar resultado={'14:3a:9a:00:00:ab': True, '44:46:48:00:00:03': True}
+ago 16 00:30:30.942979 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.942883 [info     ] sensor_hub_reader_iniciado     identity=444648000003 tipo=motion
+ago 16 00:30:30.943056 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.942944 [info     ] motion_sensors_started         name='DualSense Wireless Controller Motion Sensors' path=/dev/input/event267
+ago 16 00:30:30.943197 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943125 [info     ] sensor_hub_reader_iniciado     identity=444648000003 tipo=touchpad
+ago 16 00:30:30.943220 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943168 [info     ] touchpad_reader_started        name='DualSense Wireless Controller Touchpad' path=/dev/input/event268
+ago 16 00:30:30.943300 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:30.943273 [info     ] touchpad_reader_dono_do_cursor path=/dev/input/event268 ponteiro_do_sistema=True
+ago 16 00:30:45.022277 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:30:45.022027 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:31:02.867184 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:31:02.867073 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:31:15.244227 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:31:15.244036 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:31:33.090165 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:31:33.090019 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:31:45.476767 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:31:45.465310 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:32:03.314275 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:32:03.314125 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:32:15.687288 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:32:15.687117 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:32:33.534191 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:32:33.534047 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:32:45.911693 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:32:45.911511 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
+ago 16 00:32:54.269272 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:32:54.269220 [info     ] backend_hotplug_reconcile      trigger=input_dir_change
+ago 16 00:33:03.759654 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:33:03.759463 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw8 state=hidden
+ago 16 00:33:16.135893 Estacao-T1 hefesto-dualsense4unix[615228]: 2026-08-16T00:33:16.135706 [info     ] hidraw_broker_fd_recebido      node=/dev/hidraw10 state=hidden
