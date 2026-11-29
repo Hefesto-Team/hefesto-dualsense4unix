@@ -2812,9 +2812,13 @@ def aplicar_o_toque(
     """O touchpad da peça `uniq` vira botões (zonas) ou cursor. Nunca levanta.
 
     O cursor segue o ajuste do cursor dos analógicos (precisão, permanência, clique travado).
+    Fora do foco do jogo (`toque_do_computador`) a rota cede: o nó solta e o sistema move e clica.
     """
     try:
         if not uniq:
+            return botoes, l2
+        if getattr(daemon, "toque_do_computador", False) is True:
+            _largar_o_clique(daemon, uniq)
             return botoes, l2
         from hefesto_dualsense4unix.core import roteador_de_movimento as roteador
 

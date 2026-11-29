@@ -566,3 +566,47 @@ def test_no_nativo_o_toque_segue_do_jogo_fora_do_foco(
         assert mesa.segurados() == set(_UNIQS)
     finally:
         REGISTRO.limpar()
+
+
+class _HubDaZona:
+    """O hub que a rota de zonas pergunta: o dedo na zona de cima, contando cada pedido."""
+
+    def __init__(self) -> None:
+        self.pedidos = 0
+
+    def toque_da_peca(self, uniq: str) -> Any:
+        from hefesto_dualsense4unix.core.evdev_reader import PontoDeToque, TouchState
+
+        self.pedidos += 1
+        ponto = PontoDeToque(slot=0, x=640, y=60, identidade=10)
+        return TouchState(
+            touching=True, x=640, y=60, largura=1920, altura=1080, pontos=(ponto,)
+        ), False
+
+
+@pytest.mark.parametrize("uniq", _UNIQS, ids=[f"p{n + 1}" for n in range(4)])
+def test_fora_do_foco_do_jogo_a_rota_de_zonas_cede_o_touchpad(uniq: str) -> None:
+    """D-2911-FORA-DO-FOCO-DO-JOGO-O-TOUCHPAD-E-DO-COMPUTADOR na rota do perfil (modo Xbox).
+
+    A rota renova o agarre do nó a cada pedido; fora do foco do jogo a rota não pede o dedo, o
+    agarre vence e o sistema move e clica. Com o jogo em foco, a zona aperta como antes.
+    """
+    from hefesto_dualsense4unix.core import roteador_de_movimento as rot
+    from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
+    from hefesto_dualsense4unix.profiles.schema import ProfileMovimentoConfig
+
+    store = SimpleNamespace()
+    rot.definir_ativo(store, rot.montar(ProfileMovimentoConfig(toque="zonas")))
+    hub = _HubDaZona()
+    daemon = SimpleNamespace(
+        store=store, _garantir_sensor_hub=lambda: hub, _cursor_do_toque=None,
+        toque_do_computador=False,
+    )
+    no_jogo, _l2 = gp.aplicar_o_toque(
+        daemon, rot.ativo(store), uniq=uniq, botoes=frozenset(), l2=0
+    )
+    assert "dpad_up" in no_jogo and hub.pedidos == 1
+    daemon.toque_do_computador = True
+    fora, _l2 = gp.aplicar_o_toque(daemon, rot.ativo(store), uniq=uniq, botoes=frozenset(), l2=0)
+    assert fora == frozenset(), "fora do jogo o dedo virou botão do pad"
+    assert hub.pedidos == 1, "fora do jogo a rota renovou o agarre do touchpad"
