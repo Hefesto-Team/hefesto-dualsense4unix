@@ -351,7 +351,7 @@ def _reler_a_declaracao() -> Any:
 
 
 def _conferencias() -> list[Any]:
-    """As três conferências que não forkam processo: o tique leva a última, lida no fundo."""
+    """As três conferências, lidas no fundo; o `modinfo` do driver só roda quando o módulo muda."""
     return list(em_fundo.em_fundo("conferencias", _ler_as_conferencias, CONFERENCIAS_S) or [])
 
 
