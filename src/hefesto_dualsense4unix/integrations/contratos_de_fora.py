@@ -823,7 +823,7 @@ CONTRATOS: tuple[Contrato, ...] = (
         conferir=(
             "grep require_tool_appid "
             "~/.steam/steam/compatibilitytools.d/GE-Proton*/toolmanifest.vdf; "
-            "grep -r buildid ~/.steam/steam/steamapps/appmanifest_4183110.acf"
+            "grep ^depot ~/.steam/steam/steamapps/common/SteamLinuxRuntime_4/VERSIONS.txt"
         ),
         sonda=_sonda_runtime_do_proton,
         cobre=("cfg:toolmanifest.vdf",),
