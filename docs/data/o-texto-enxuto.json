@@ -3,18 +3,18 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-29",
-      "nota": "789 linhas de comentário e 52603 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "790 linhas de comentário e 52639 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53430,
+      "piso": 53429,
       "por_item": {
-        "app/actions/atualizador.py": 108,
-        "app/actions/carona_do_wrapper.py": 174,
+        "app/actions/atualizador.py": 110,
+        "app/actions/carona_do_wrapper.py": 173,
         "app/actions/config/secao_exame.py": 83,
         "app/actions/config/secao_mesa.py": 118,
         "app/actions/config/secao_orcamento.py": 85,
         "app/actions/daemon_actions.py": 158,
         "app/actions/external_controllers.py": 62,
-        "app/actions/home_actions.py": 271,
+        "app/actions/home_actions.py": 270,
         "app/actions/jogar/painel.py": 178,
         "app/actions/lightbar_actions.py": 49,
         "app/actions/mode_transition.py": 72,
@@ -32,7 +32,7 @@
         "app/mic_monitor.py": 74,
         "app/telas/vibracao.py": 211,
         "app/textos_de_aplicacao.py": 72,
-        "app/tray.py": 63,
+        "app/tray.py": 64,
         "broker/hidraw_broker.py": 608,
         "cli/app.py": 114,
         "cli/cmd_doctor.py": 101,
@@ -242,11 +242,11 @@
         "utils/maquina.py": 411,
         "utils/memoria_dos_controles.py": 80,
         "utils/repo_files.py": 55,
-        "utils/session.py": 194,
+        "utils/session.py": 196,
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "29/11/2026, jirau-2911: +19 linhas pagas pelo contrato novo de cinco sprints (a conta das recusas da porta, o «Steam padrão», a troca de endereço, o texto sem controle), já enxutas",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",

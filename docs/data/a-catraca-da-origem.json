@@ -51,10 +51,9 @@
       "data": "2026-11-29",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 944,
+      "piso": 943,
       "por_item": {
         "__init__.py": 1,
-        "app/actions/base.py": 1,
         "app/actions/config/secao_orcamento.py": 1,
         "app/actions/daemon_actions.py": 3,
         "app/actions/home_actions.py": 2,
@@ -252,7 +251,7 @@
         }
       ],
       "unidade": "remendos",
-      "universo": 451
+      "universo": 453
     }
   }
 }

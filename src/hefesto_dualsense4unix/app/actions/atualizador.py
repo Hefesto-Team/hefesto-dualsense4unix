@@ -1399,8 +1399,7 @@ def soltar_sozinha(ids: Sequence[str]) -> bool:
 
 def _conferir_e_soltar(soltar_: Callable[[Sequence[str]], bool],
                        agora: Callable[[], float]) -> bool:
-    """Encerra o andamento órfão, confere e, com «Atualização automática» no prazo e sem fila
-    rodando, solta a fila. Diz se conferiu."""
+    """Confere e, com «Atualização automática» no prazo, solta a fila. Diz se conferiu."""
     try:
         ler_o_andamento()
         conferencia = conferir(rede=True)
@@ -1436,10 +1435,7 @@ def conferir_ao_abrir(fio_do_dev: threading.Thread | None = None, *,
 def conferir_sem_a_janela(*, soltar_: Callable[[Sequence[str]], bool] = soltar_sozinha,
                           agora: Callable[[], float] = time.time,
                           jogo_aberto: Callable[[], bool] = _jogo_aberto) -> bool:
-    """O tique da bandeja, sem janela: vencido o prazo da escolha, sem fila rodando e sem jogo
-    aberto, confere pela mesma passada do vigia da abertura e, com «Atualização automática», solta
-    a fila. Uma conferência recente (da janela ou do tique anterior) dentro do prazo a dispensa.
-    Diz se conferiu."""
+    """O tique da bandeja: no prazo, sem fila e sem jogo aberto, confere como o vigia."""
     escolha = ler_a_escolha()
     momento = agora()
     if not prazo_vencido(escolha, momento) or em_curso():
