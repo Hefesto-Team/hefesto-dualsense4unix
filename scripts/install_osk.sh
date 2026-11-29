@@ -77,7 +77,8 @@ ambiente_do_teclado() {
     fi
     desktop=":${XDG_CURRENT_DESKTOP:-}:"
     desktop="${desktop,,}"
-    if [[ "${desktop}" == *gnome* ]]; then
+    if [[ "${desktop}" == *:gnome:* && "${desktop}" != *:budgie:* \
+          && "${desktop}" != *:gnome-flashback:* ]]; then
         printf 'gnome\n'
     elif [[ "${desktop}" == *:kde:* && "$(sessao_grafica)" == "wayland" ]]; then
         printf 'kde\n'
