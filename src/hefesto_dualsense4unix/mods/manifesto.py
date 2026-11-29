@@ -251,7 +251,7 @@ def endereco_valido(texto: str) -> tuple[str, int] | None:
 CHAVE_DE_JOGO = re.compile(r"^steam_app_[0-9]{1,12}\Z")
 
 _SPDX = re.compile(r"^[A-Za-z0-9.+-]+(?: (?:AND|OR|WITH) [A-Za-z0-9.+-]+)*\Z")
-_CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*(\d+)\Z")
+_CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
 
 
 class ManifestoRecusadoError(ValueError):
