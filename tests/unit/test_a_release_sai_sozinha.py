@@ -1784,3 +1784,40 @@ def test_a_triagem_rodada_duas_vezes_avisa_uma_vez_e_a_leitura_que_cai_nao_avisa
     comentarios.unlink()
     caiu = _rodar_a_triagem(tmp_path, LEITURA_CAI="1")
     assert caiu.returncode != 0 and not comentarios.exists(), "sem ler, não se avisa"
+
+
+def _secoes_do_changelog() -> set[str]:
+    texto = (RAIZ / "CHANGELOG.md").read_text(encoding="utf-8")
+    return set(re.findall(r"^## \[([0-9][0-9.]*)\]", texto, re.MULTILINE))
+
+
+def _versao_do_pacote() -> tuple[int, ...]:
+    texto = (RAIZ / "pyproject.toml").read_text(encoding="utf-8")
+    achado = re.search(r'^version\s*=\s*"([0-9.]+)"', texto, re.MULTILINE)
+    assert achado is not None
+    return tuple(int(p) for p in achado.group(1).split("."))
+
+
+def test_toda_versao_da_serie_tem_a_sua_secao_no_changelog() -> None:
+    """A 0.9.5.2 saiu e o CHANGELOG pulava da 0.9.5.3 para a 0.9.5.1."""
+    secoes = _secoes_do_changelog()
+    atual = _versao_do_pacote()
+    assert atual[:3] == (0, 9, 5), "a série mudou: este teste conta as versões da 0.9.5"
+    quarta = atual[3] if len(atual) > 3 else 0
+    esperadas = {"0.9.5", *(f"0.9.5.{n}" for n in range(1, quarta + 1))}
+    assert esperadas <= secoes, f"o CHANGELOG não tem seção para {sorted(esperadas - secoes)}"
+    pastas = subprocess.run(["git", "tag", "--list", "v0.9.5*"], cwd=RAIZ, capture_output=True,
+                            text=True, check=False)
+    tags = {t[1:] for t in pastas.stdout.split() if t.startswith("v0.9.5")}
+    assert tags <= secoes, f"tag da série sem seção no CHANGELOG: {sorted(tags - secoes)}"
+
+
+def test_o_changelog_explica_a_serie_anterior_das_tags_v1_a_v4() -> None:
+    """D-0610-SERIE-DA-VERSAO: as tags antigas ficam e o arquivo diz por que a v4.0.0 vale menos."""
+    texto = (RAIZ / "CHANGELOG.md").read_text(encoding="utf-8")
+    inicio = texto.index("## A série anterior")
+    secao = texto[inicio:]
+    assert "`v1.0.0`" in secao and "`v4.0.0`" in secao and "epoch" in secao
+    assert "sem renumerar nem apagar" in secao
+    assert "foram de desenvolvimento interno" not in texto
+    assert "A tag `v0.1.0` é de 20/04/2026" in texto

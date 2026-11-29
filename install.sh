@@ -254,7 +254,7 @@ SOBE na hora. Quem manda é a sua resposta ao passo 6 ("habilitar auto-start do
 daemon no boot?", default sim): responder "não" copia a unit e NÃO habilita
 nem sobe o daemon; --no-systemd pula os dois passos (6 e 7a) por inteiro.
 Hotplug-GUI continua opt-in (prompt com default NÃO).
-udev rules SÃO aplicadas (incondicional desde v3.3.1 — sem as regras o controle
+udev rules SÃO aplicadas (incondicional — sem as regras o controle
 não funciona em nenhum formato).
 
 Reexecutável (idempotente).
