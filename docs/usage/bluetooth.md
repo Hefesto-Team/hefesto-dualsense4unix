@@ -35,7 +35,7 @@ exit
 ```
 
 Em até cinco segundos o Hefesto encontra o controle; `hefesto-dualsense4unix
-status` mostra `transport = bt`.
+status` mostra a linha dele, «Controle N», com `BT — bateria` e a carga.
 
 ### Por que o PS + Create
 

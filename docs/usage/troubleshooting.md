@@ -13,7 +13,9 @@ Para o que não estiver aqui, abra uma
 
 ## O controle não aparece pelo cabo
 
-`hefesto-dualsense4unix status` mostra `connected: False` com o cabo ligado.
+Com o cabo ligado, `hefesto-dualsense4unix status` não lista o controle entre as
+linhas «Controle N» e, quando ele é o único no ar, mostra `nenhum conectado`. Com
+outros controles no ar (P2 a P4), falta só a linha dele, com `USB` no valor.
 
 ```bash
 lsusb | grep -i 054c                   # o DualSense é 054c:0ce6 (o Edge, 054c:0df2)
