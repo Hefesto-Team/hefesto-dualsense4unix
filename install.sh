@@ -9,7 +9,8 @@ Formatos (--format=FMT, ou prompt interativo; default: native):
   native     venv editável + atalho (instalação de desenvolvimento, atual).
   flatpak    build local + flatpak install --user (sandbox GNOME).
   deb        build do .deb + sudo apt install (venv bundlado).
-Atalhos equivalentes: --flatpak, --deb, --native.
+Atalhos equivalentes: --flatpak, --deb, --native. O --appimage saiu: o instalador o recusa
+sem instalar nada e indica o --flatpak.
 
 Flags:
   --dry-run, -n         ENSAIO. Imprime CADA mudança que este script faria —
@@ -1927,7 +1928,7 @@ elif command -v sudo >/dev/null 2>&1; then
                 if sudo rm -f /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf; then
                     printf '      tirei o modprobe.d do btusb que um install antigo pôs (vale no próximo probe do adaptador)\n'
                     if [[ -e /sys/module/btusb/parameters/enable_autosuspend ]]; then
-                        printf 'Y' | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
+                        _v="$(padrao_do_kernel_btusb_autosuspend)" && printf '%s' "${_v}" | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
                     fi
                 else
                     warn "não consegui tirar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
