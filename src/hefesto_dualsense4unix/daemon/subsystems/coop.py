@@ -2054,7 +2054,7 @@ class CoopManager:
             except Exception as exc:
                 logger.warning("coop_relogio_do_de_fora_nao_parou", identity=player.identity,
                                err=str(exc))
-        _o_de_fora_calou_ou_voltou(player, calou=False)
+        _o_de_fora_calou_ou_voltou(player, None)
 
     def _start_player_motion_reader(self, player: _SecondaryPlayer) -> None:
         """Espelho de motion por jogador (GYRO-01 co-op): hidraw dele → vpad dele.
@@ -2619,7 +2619,7 @@ class CoopManager:
                     leitor_do_mudo = player.motion_reader or getattr(
                         player, "relogio_do_mudo", None
                     )
-                    _o_de_fora_calou_ou_voltou(player, calou=a_peca_calou(leitor_do_mudo))
+                    _o_de_fora_calou_ou_voltou(player, leitor_do_mudo)
                     if o_pad_da_peca_muda_repousa(player.vpad, leitor_do_mudo):
                         continue
                     snap = self._com_os_apoios(player.identity, player.reader.snapshot())
@@ -3570,9 +3570,6 @@ from hefesto_dualsense4unix.core.curva_do_analogico import (  # noqa: E402
 from hefesto_dualsense4unix.core.filtro_de_botao import (  # noqa: E402
     alguma as alguma_filtro,
 )
-from hefesto_dualsense4unix.core.physical_report_reader import (  # noqa: E402
-    a_peca_calou,
-)
 from hefesto_dualsense4unix.core.remapeamento_de_botao import (  # noqa: E402
     da_peca as remapeamento_da_peca,
 )
@@ -3919,9 +3916,12 @@ __all__ = [
 ]
 
 
-def _o_de_fora_calou_ou_voltou(player: Any, *, calou: bool) -> None:
+def _o_de_fora_calou_ou_voltou(player: Any, leitor: Any) -> None:
     if not getattr(player, "externo", False):
         return
+    from hefesto_dualsense4unix.core.physical_report_reader import a_peca_calou
+
+    calou = a_peca_calou(leitor)
     if calou == getattr(player, "calou_pelo_relogio", False):
         return
     pad = getattr(player, "vpad", None)
