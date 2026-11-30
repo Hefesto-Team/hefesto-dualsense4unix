@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-11-29",
+      "data": "2026-11-30",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 27072,
+      "piso": 26988,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -182,7 +182,6 @@
         "interface/calibrar.py": 83,
         "interface/cartao_do_controle.py": 213,
         "interface/conexoes.py": 33,
-        "interface/controles_vivos.py": 84,
         "interface/desenho_dos_lancadores.py": 229,
         "interface/hefesto_vivo.py": 188,
         "interface/janela.py": 37,
@@ -232,7 +231,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 459
+      "universo": 458
     },
     "docstring-longa-scripts": {
       "data": "2026-11-29",
@@ -382,10 +381,10 @@
       "universo": 223
     },
     "docstring-longa-testes": {
-      "data": "2026-11-29",
+      "data": "2026-11-30",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35630,
+      "piso": 35577,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1013,7 +1012,6 @@
         "unit/test_o_botao_apagado_parece_desligado.py": 23,
         "unit/test_o_botao_chega_ao_jogo_como_ele_e.py": 36,
         "unit/test_o_botao_com_acao_de_teclado_cala_o_de_fabrica_do_mouse.py": 22,
-        "unit/test_o_botao_de_ligar_funciona_e_se_lembra.py": 53,
         "unit/test_o_botao_do_mic_chega_na_hora.py": 25,
         "unit/test_o_botao_do_mic_so_obedece_a_mao.py": 32,
         "unit/test_o_botao_do_microfone_nao_roda_o_pactl_no_laco.py": 13,
@@ -1676,9 +1674,9 @@
         "unit/test_z3_broadcast_proibido_ipc.py": 32,
         "unit/test_z4_conversor_de_gatilho.py": 20
       },
-      "razao": "piso inicial de tests/ e scripts/, medido em 29/11/2026 (A-DOCSTRING-FICA-NO-CONTRATO-EM-SRC-SCRIPTS-E-TESTES-01)",
+      "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2848
+      "universo": 2851
     }
   }
 }
