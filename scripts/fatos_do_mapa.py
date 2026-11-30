@@ -5623,6 +5623,25 @@ FATOS: Final[dict[str, dict[str, object]]] = {
             'por_que_nao_aciona': '',
         },
     },
+    'plataforma.porta.sistema_som@dualsense': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'não',
+            'ate_onde_foi': '',
+            'canal': 'alsa-pipewire',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': 'divida',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'não',
+            'ate_onde_foi': '',
+            'canal': 'alsa-pipewire',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': 'divida',
+        },
+    },
     'plataforma.probe.retry@dualsense': {
         'existe': 'tem',
         'cabo': {
