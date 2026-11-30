@@ -11,6 +11,7 @@ Pads de verdade (`UhidDualSense`, um uinput de ensaio no Xbox), o relógio de me
 from __future__ import annotations
 
 import contextlib
+import functools
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -431,6 +432,29 @@ def test_o_de_fora_que_some_do_lugar_para_o_relogio_junto_com_os_leitores() -> N
     assert "relogio:" + _MAC[2] in parados and jogador.a_espera is True
 
 
+def _nada(*_args: Any) -> None:
+    return None
+
+
+def test_o_de_fora_que_sai_da_mesa_para_o_relogio_junto() -> None:
+    """O `_teardown_player` para o relógio do de fora: o leitor do nó de movimento não sobra."""
+    parado: list[str] = []
+    jogador = _de_fora(2, None, SimpleNamespace(stop=lambda: parado.append("relogio")))
+    jogador.reader = SimpleNamespace(set_grab=_nada, stop=_nada)
+    gerente = SimpleNamespace(
+        _players={jogador.identity: jogador}, _relogio_tentado_em={_MAC[2]: 1.0},
+        _calib_prazo={}, _calib_sem_leitura=set(), _pronto_desde={}, _recusas_do_numero={},
+        _nascendo=None, _tirar_da_fila=_nada, _soltar_o_esconderijo=_nada, _levantar=_nada,
+        _revert_single_player_led=_nada, _materialize_launch_env=_nada, player_count=lambda: 0,
+    )
+    gerente._parar_o_relogio_do_de_fora = functools.partial(
+        coop_mod.CoopManager._parar_o_relogio_do_de_fora, gerente  # type: ignore[arg-type]
+    )
+    coop_mod.CoopManager._teardown_player(gerente, jogador.identity)  # type: ignore[arg-type]
+    assert parado == ["relogio"]
+    assert jogador.relogio_do_mudo is None and gerente._relogio_tentado_em == {}
+
+
 @pytest.mark.parametrize("segura", ["held", "pending"])
 def test_o_no_que_o_hub_segura_pelo_sensor_desligado_nao_vira_mudo(segura: str) -> None:
     """O sensor Desligado faz o hub segurar o nó de movimento: o silêncio é dele, não do rádio."""
@@ -448,6 +472,7 @@ def test_o_no_que_o_hub_segura_pelo_sensor_desligado_nao_vira_mudo(segura: str) 
     try:
         REGISTRO.definir(_MAC[2], giroscopio=False)
         manter(gerente)  # type: ignore[arg-type]
+        _pacote(jogador.relogio_do_mudo, relogio)
         relogio.agora += 1.0
         assert _laco(jogador) is False
         assert _eixos(pad) == _SEGURADO and pad.peca_muda is False
