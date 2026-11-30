@@ -135,18 +135,24 @@ FONTES_DOS_TOQUES = ("botoes", "gatilhos", "analogicos", "touchpad")
 CAMPO_DA_FONTE = "meus-toques-{}"
 TITULO_DOS_TOQUES = "Meus toques"
 FRASE_DOS_TOQUES_SEM_PERFIL = "Escolha um perfil antes: os meus toques ficam guardados nele."
-_ANTES_DOS_TOQUES: dict[str, dict[str, Any]] = {}
+_ANTES_DOS_TOQUES: dict[str, tuple[dict[str, Any], bool]] = {}
 
 
 def _toques_em_vigor(perfil: dict[str, Any], overrides: dict[str, Any], uniq: str) -> Any:
     """Os meus toques que valem NESTE controle: os dele, ou os do perfil quando não escolheu."""
     from hefesto_dualsense4unix.daemon.subsystems import meus_toques as _toques
 
+    seu = _seus_toques(overrides, uniq)
+    bloco = seu if seu is not None else perfil.get("meus_toques")
+    return _toques.ajuste_do_perfil({"meus_toques": bloco if isinstance(bloco, dict) else {}})
+
+
+def _seus_toques(overrides: dict[str, Any], uniq: str) -> dict[str, Any] | None:
+    """A seção `meus_toques` que o controle escolheu, crua; `None` quando ele segue o perfil."""
     dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
     vibra = dele.get("rumble") if isinstance(dele, dict) else None
     seu = vibra.get("meus_toques") if isinstance(vibra, dict) else None
-    bloco = seu if isinstance(seu, dict) else perfil.get("meus_toques")
-    return _toques.ajuste_do_perfil({"meus_toques": bloco if isinstance(bloco, dict) else {}})
+    return seu if isinstance(seu, dict) else None
 
 
 def _toques_como_pedido(ajuste: Any) -> dict[str, Any]:
@@ -1623,21 +1629,34 @@ def meus_toques_fonte(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         _gravar_os_toques(ctx, o, p, **{fonte: not getattr(ajuste, fonte)})
 
 
+def _controle_tem_toques_proprios(ctx: Contexto, o: dict[str, Any]) -> bool:
+    bloco = _perfil_ativo(ctx).get("controllers")
+    return _seus_toques(bloco if isinstance(bloco, dict) else {}, _uniq(o)) is not None
+
+
 @gesto("05-vibracao.html", GESTO_DOS_TOQUES_AJUSTAR)
 def meus_toques_ajustar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O «Ajustar» abre a janela: o que valia fica de lado, para o «Cancelar» devolver."""
-    _ANTES_DOS_TOQUES[_uniq(o)] = _toques_como_pedido(_toques_do_clique(ctx, o))
+    """O «Ajustar» abre a janela: o que valia, e se o controle seguia o perfil, fica de lado."""
+    _ANTES_DOS_TOQUES[_uniq(o)] = (
+        _toques_como_pedido(_toques_do_clique(ctx, o)), _controle_tem_toques_proprios(ctx, o))
 
 
 @gesto("05-vibracao.html", GESTO_DOS_TOQUES_CANCELAR, grava="perfil_meus_toques_set_detalhado")
 def meus_toques_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """O «Cancelar» devolve os meus toques deste controle ao que valia quando a janela abriu.
 
-    Sem mudança desde a abertura não grava nada: o controle que segue o perfil continua seguindo.
+    O controle que seguia o perfil volta a segui-lo (a seção que a janela criou sai); o que tinha
+    toques próprios os recebe como estavam. Sem mudança desde a abertura não grava nada.
     """
     antes = _ANTES_DOS_TOQUES.pop(_uniq(o), None)
-    if antes is not None and antes != _toques_como_pedido(_toques_do_clique(ctx, o)):
-        _gravar_os_toques(ctx, o, p, **antes)
+    if antes is None:
+        return
+    pedido, tinha = antes
+    if not tinha:
+        if _controle_tem_toques_proprios(ctx, o):
+            _gravar_os_toques(ctx, o, p, seguir_o_perfil=True)
+    elif pedido != _toques_como_pedido(_toques_do_clique(ctx, o)):
+        _gravar_os_toques(ctx, o, p, **pedido)
 
 
 @gesto("05-vibracao.html", GESTO_DOS_TOQUES_GUARDAR)

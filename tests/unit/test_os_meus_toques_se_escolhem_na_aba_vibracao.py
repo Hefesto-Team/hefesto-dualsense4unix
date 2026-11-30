@@ -289,6 +289,96 @@ def test_abrir_e_cancelar_sem_mudar_nada_deixa_o_controle_seguindo_o_perfil(
     assert ajustes_por_controle(_do_disco()) == {}, "o controle deixou de seguir o perfil"
 
 
+def test_cancelar_depois_de_mexer_devolve_o_controle_que_seguia_o_perfil_ao_perfil(
+    perfis: Path, tmp_path: Path
+) -> None:
+    """Prova da D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE. MORDIDA: o «Cancelar» que regrava os
+    valores do perfil na peça (o `**pedido` sempre) deixa a seção da peça e reprova aqui."""
+    servidor = _servidor(tmp_path)
+    ponte = _Ponte(servidor)
+    _chama(servidor, modo="jogo_e_meus_toques", forca=50)
+    _gesto("meus-toques-ajustar")(_ctx(), {"uniq": _P2}, ponte)
+    _gesto("meus-toques-fonte")(_ctx(), {"uniq": _P2, "v": "gatilhos"}, ponte)
+    _gesto("meus-toques-forca")(_ctx(), {"uniq": _P2, "valor": "90"}, ponte)
+    assert _da_peca(_P2) is not None, "a janela cria a seção da peça ao primeiro toque"
+    _gesto("meus-toques-cancelar")(_ctx(), {"uniq": _P2}, ponte)
+    assert _da_peca(_P2) is None
+    assert str(_CHAVE[_P2]) not in (_do_disco().controllers or {}), "a peça ficou sem nada"
+    _chama(servidor, forca=80)
+    assert ajustes_por_controle(_do_disco()) == {}, "o controle deixou de seguir o perfil"
+    assert ajuste_do_perfil(_do_disco()).forca == 80
+
+
+def test_cancelar_do_controle_que_tinha_toques_proprios_os_devolve_como_estavam(
+    perfis: Path, tmp_path: Path
+) -> None:
+    servidor = _servidor(tmp_path)
+    ponte = _Ponte(servidor)
+    _chama(servidor, modo="so_o_jogo", forca=50)
+    _gesto("meus-toques-modo")(_ctx(), {"uniq": _P2, "valor": "so_meus_toques"}, ponte)
+    _gesto("meus-toques-forca")(_ctx(), {"uniq": _P2, "valor": "30"}, ponte)
+    antes = ajustes_por_controle(_do_disco())[str(_CHAVE[_P2])]
+    _gesto("meus-toques-ajustar")(_ctx(), {"uniq": _P2}, ponte)
+    _gesto("meus-toques-modo")(_ctx(), {"uniq": _P2, "valor": "jogo_e_meus_toques"}, ponte)
+    _gesto("meus-toques-fonte")(_ctx(), {"uniq": _P2, "v": "botoes"}, ponte)
+    _gesto("meus-toques-cancelar")(_ctx(), {"uniq": _P2}, ponte)
+    assert ajustes_por_controle(_do_disco())[str(_CHAVE[_P2])] == antes
+    assert _da_peca(_P2) is not None, "quem tinha seção própria continua com a seção"
+
+
+def test_o_ipc_solta_a_secao_da_peca_e_guarda_o_resto_do_rumble(
+    perfis: Path, tmp_path: Path
+) -> None:
+    from hefesto_dualsense4unix.profiles.loader import save_profile
+
+    servidor = _servidor(tmp_path)
+    perfil = _do_disco()
+    save_profile(perfil.model_copy(update={"controllers": {
+        str(_CHAVE[_P1]): ControllerOverrides.model_validate({"rumble": {"policy": "max"}})}}))
+    _chama(servidor, uniq=_P1, modo="so_meus_toques")
+    _chama(servidor, uniq=_P2, modo="so_meus_toques")
+    assert set(ajustes_por_controle(_do_disco())) == {str(_CHAVE[_P1]), str(_CHAVE[_P2])}
+
+    corpo = _chama(servidor, uniq=_P1, seguir_o_perfil=True)
+    assert corpo["status"] == "ok" and corpo["gravado"] is True, corpo
+    corpo = _chama(servidor, uniq=_P2, seguir_o_perfil=True)
+    assert corpo["status"] == "ok" and corpo["gravado"] is True, corpo
+
+    controllers = _do_disco().controllers or {}
+    assert ajustes_por_controle(_do_disco()) == {}
+    resto = controllers[str(_CHAVE[_P1])].rumble
+    assert resto is not None and resto.policy == "max", "o resto do rumble da peça ficou"
+    assert resto.meus_toques is None
+    assert str(_CHAVE[_P2]) not in controllers, "a peça sem mais nada perde a entrada"
+
+
+def test_o_ipc_soltar_a_peca_que_ja_segue_o_perfil_nao_regrava(
+    perfis: Path, tmp_path: Path
+) -> None:
+    servidor = _servidor(tmp_path)
+    antes = (perfis / "ensaio.json").read_bytes()
+    corpo = _chama(servidor, uniq=_P2, seguir_o_perfil=True)
+    assert corpo["status"] == "ok" and corpo["gravado"] is False, corpo
+    assert (perfis / "ensaio.json").read_bytes() == antes
+
+
+def test_o_ipc_seguir_o_perfil_vem_sozinho_com_o_endereco_da_peca(
+    perfis: Path, tmp_path: Path
+) -> None:
+    servidor = _servidor(tmp_path)
+    _chama(servidor, uniq=_P2, modo="so_meus_toques")
+    antes = (perfis / "ensaio.json").read_bytes()
+    with pytest.raises(ValueError, match="sozinho"):
+        _chama(servidor, uniq=_P2, seguir_o_perfil=True, forca=10)
+    with pytest.raises(ValueError, match="só aceita true"):
+        _chama(servidor, uniq=_P2, seguir_o_perfil=False)
+    with pytest.raises(ValueError, match="exige o 'uniq'"):
+        _chama(servidor, seguir_o_perfil=True)
+    assert _chama(servidor, uniq="nao-e-um-endereco",
+                  seguir_o_perfil=True)["status"] == "sem_endereco"
+    assert (perfis / "ensaio.json").read_bytes() == antes
+
+
 def test_o_gesto_sem_controle_e_o_valor_fora_da_lista_sao_recusados(
     perfis: Path, tmp_path: Path
 ) -> None:
