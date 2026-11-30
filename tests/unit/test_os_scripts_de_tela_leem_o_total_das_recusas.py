@@ -14,6 +14,10 @@ import ast
 import pathlib
 import types
 
+from tests.conftest import exigir_gi_real
+
+exigir_gi_real("os scripts de tela que leem o total das recusas")
+
 from hefesto_dualsense4unix.interface.janela import ListaComTeto
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
