@@ -203,16 +203,24 @@ def test_todo_portao_da_casa_e_invocado_no_ci() -> None:
         )
 
 
+LANCADORES_DE_PORTAO: dict[str, str] = {
+    "scripts/ruff-da-arvore.sh": "ruff check",
+}
+
+
 def test_todo_gancho_do_pre_commit_e_portao_da_casa() -> None:
-    """O pre-commit só roda no CI; o que ele confere tem de rodar em casa também."""
+    """O pre-commit só roda no CI; o que ele confere tem de rodar em casa também. O script que só
+    acha o binário de um portão (:data:`LANCADORES_DE_PORTAO`) vale pelo comando que lança."""
     config = yaml.safe_load((RAIZ / ".pre-commit-config.yaml").read_text(encoding="utf-8"))
     casa = set(portoes_da_casa())
+    tabela = bloco_de_portoes()
     faltam = [
         f"{gancho['id']}: {script}"
         for repo in config["repos"]
         for gancho in repo["hooks"]
         for script in re.findall(r"scripts/[\w./-]+\.(?:sh|py)", gancho.get("entry", ""))
         if script not in casa
+        and not (script in LANCADORES_DE_PORTAO and f"|{LANCADORES_DE_PORTAO[script]} " in tabela)
     ]
     assert not faltam, (
         f"estes ganchos do pre-commit não são portão da casa: {faltam}. O "
