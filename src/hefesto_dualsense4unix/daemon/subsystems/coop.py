@@ -139,6 +139,7 @@ class _SecondaryPlayer:
     cedido_ao_primario: bool = False
     motion_reader: Any = None
     relogio_do_mudo: Any = None
+    relogio_surdo: bool = False
     calou_pelo_relogio: bool = False
     a_espera: bool = False
     externo: bool = False
@@ -2039,7 +2040,14 @@ class CoopManager:
     def _rearmar_os_relogios_dos_de_fora(self) -> None:
         agora = time.monotonic()
         for player in list(self._players.values()):
-            if not player.externo or player.relogio_do_mudo is not None or player.a_espera:
+            if not player.externo or player.a_espera:
+                continue
+            relogio = player.relogio_do_mudo
+            if relogio is not None:
+                surdo = _o_hub_segura_o_no_de_movimento(self._daemon, player.identity)
+                if surdo:
+                    relogio.esquecer_o_silencio()
+                player.relogio_surdo = surdo
                 continue
             tentado = self._relogio_tentado_em.get(player.identity)
             if tentado is None or agora - tentado >= _RELOGIO_DO_DE_FORA_TENTA_S:
@@ -2048,6 +2056,7 @@ class CoopManager:
     def _parar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
         self._relogio_tentado_em.pop(player.identity, None)
         leitor, player.relogio_do_mudo = player.relogio_do_mudo, None
+        player.relogio_surdo = False
         if leitor is not None:
             try:
                 leitor.stop()
@@ -2616,9 +2625,7 @@ class CoopManager:
                 if player.vpad is None or self._espera(player) or player.cedido_ao_primario:
                     continue
                 try:
-                    leitor_do_mudo = player.motion_reader or getattr(
-                        player, "relogio_do_mudo", None
-                    )
+                    leitor_do_mudo = player.motion_reader or _o_relogio_que_ouve(player)
                     _o_de_fora_calou_ou_voltou(player, leitor_do_mudo)
                     if o_pad_da_peca_muda_repousa(player.vpad, leitor_do_mudo):
                         continue
@@ -3914,6 +3921,29 @@ __all__ = [
     "player_led_pattern",
     "resolve_player_numbers",
 ]
+
+
+def _o_relogio_que_ouve(player: Any) -> Any:
+    if getattr(player, "relogio_surdo", False):
+        return None
+    return getattr(player, "relogio_do_mudo", None)
+
+
+def _o_hub_segura_o_no_de_movimento(daemon: Any, identity: str) -> bool:
+    from hefesto_dualsense4unix.core.virtual_motion import REGISTRO, chave_de_sensor
+
+    if chave_de_sensor(identity) in REGISTRO.desligados():
+        return True
+    garantir = getattr(daemon, "_garantir_sensor_hub", None)
+    if not callable(garantir):
+        return False
+    try:
+        grab = getattr(garantir(), "grab_do_movimento", None)
+        estado = grab(identity) if callable(grab) else "off"
+    except Exception as exc:
+        logger.debug("coop_grab_do_movimento_ilegivel", identity=identity, err=str(exc))
+        return False
+    return estado in ("held", "pending")
 
 
 def _o_de_fora_calou_ou_voltou(player: Any, leitor: Any) -> None:

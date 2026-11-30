@@ -21,6 +21,7 @@ import pytest
 from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
 from hefesto_dualsense4unix.core.physical_report_reader import REPOUSO_DO_MUDO_S
+from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import o_pad_da_peca_muda_repousa
 from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
@@ -149,7 +150,7 @@ def _de_fora(
 
 def _laco(jogador: Any) -> bool:
     """O par de chamadas do `forward_all` para quem fala ou cala; True = o pad ficou em repouso."""
-    leitor = jogador.motion_reader or getattr(jogador, "relogio_do_mudo", None)
+    leitor = jogador.motion_reader or coop_mod._o_relogio_que_ouve(jogador)
     coop_mod._o_de_fora_calou_ou_voltou(jogador, leitor)
     if o_pad_da_peca_muda_repousa(jogador.vpad, leitor):
         return True
@@ -377,7 +378,7 @@ def test_o_no_que_ainda_nao_existia_e_procurado_de_novo_a_cada_tanto(
 ) -> None:
     tentativas: list[str] = []
     sem_relogio = _de_fora(2, _PadDoXbox(), None)
-    com_relogio = _de_fora(3, _PadDoXbox(), object())
+    com_relogio = _de_fora(3, _PadDoXbox(), SimpleNamespace(esquecer_o_silencio=lambda: None))
     em_espera = _de_fora(4, _PadDoXbox(), None)
     em_espera.a_espera = True
     agora = [1000.0]
@@ -391,6 +392,7 @@ def test_o_no_que_ainda_nao_existia_e_procurado_de_novo_a_cada_tanto(
         _players={j.identity: j for j in (sem_relogio, com_relogio, em_espera)},
         _relogio_tentado_em={},
         _armar_o_relogio_do_de_fora=_armar,
+        _daemon=SimpleNamespace(),
     )
     procurar = coop_mod.CoopManager._rearmar_os_relogios_dos_de_fora
     procurar(gerente)  # type: ignore[arg-type]
@@ -427,3 +429,40 @@ def test_o_de_fora_que_some_do_lugar_para_o_relogio_junto_com_os_leitores() -> N
     )
     coop_mod.CoopManager._parar_no_lugar(gerente, jogador)  # type: ignore[arg-type]
     assert "relogio:" + _MAC[2] in parados and jogador.a_espera is True
+
+
+@pytest.mark.parametrize("segura", ["held", "pending"])
+def test_o_no_que_o_hub_segura_pelo_sensor_desligado_nao_vira_mudo(segura: str) -> None:
+    """O sensor Desligado faz o hub segurar o nó de movimento: o silêncio é dele, não do rádio."""
+    relogio = _Relogio()
+    pad = _pad_do_uhid(relogio, "uhid", 2)
+    hub = SimpleNamespace(estado="off")
+    hub.grab_do_movimento = lambda _uniq: hub.estado
+    jogador = _de_fora(2, pad, _no_aberto(relogio))
+    gerente = SimpleNamespace(
+        _players={jogador.identity: jogador},
+        _relogio_tentado_em={},
+        _daemon=SimpleNamespace(_garantir_sensor_hub=lambda: hub),
+    )
+    manter = coop_mod.CoopManager._rearmar_os_relogios_dos_de_fora
+    try:
+        REGISTRO.definir(_MAC[2], giroscopio=False)
+        manter(gerente)  # type: ignore[arg-type]
+        relogio.agora += 1.0
+        assert _laco(jogador) is False
+        assert _eixos(pad) == _SEGURADO and pad.peca_muda is False
+        REGISTRO.definir(_MAC[2], giroscopio=True)
+        hub.estado = segura
+        manter(gerente)  # type: ignore[arg-type]
+        relogio.agora += 1.0
+        assert _laco(jogador) is False and pad.peca_muda is False
+        hub.estado = "off"
+        manter(gerente)  # type: ignore[arg-type]
+        assert jogador.relogio_surdo is False
+        assert _laco(jogador) is False, "o silêncio de quando o hub segurava não vira mudo"
+        _pacote(jogador.relogio_do_mudo, relogio)
+        relogio.agora += 1.0
+        assert _laco(jogador) is True and pad.peca_muda is True
+    finally:
+        REGISTRO.definir(_MAC[2], giroscopio=True)
+        _fechar(pad)

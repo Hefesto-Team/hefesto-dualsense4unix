@@ -2519,3 +2519,8 @@ relógio mora no jogador (`relogio_do_mudo`), não no `motion_reader`, para o gi
 `_o_de_fora_calou_ou_voltou` chama uma vez por virada (e `voltar_do_mudo` na volta). O nó que ainda não existia quando o
 de fora sentou é procurado de novo a cada 10 s: o 8BitDo em X-input nunca o terá, e a pergunta custa uma leitura do
 sysfs a cada tanto, não a cada tique.
+
+O sensor Desligado faz o `SensorHub` segurar o nó de movimento (`EVIOCGRAB`), e o leitor que segura é o único que
+ouve: o relógio do de fora ouviria só silêncio e repousaria um controle vivo. Enquanto o `REGISTRO` diz Desligado ou o
+hub segura o nó (`grab_do_movimento`), o relógio fica surdo (`_o_hub_segura_o_no_de_movimento`): responde «não sei» e
+esquece o silêncio (`esquecer_o_silencio`), para a volta do sensor não virar mudo antes do primeiro pacote.
