@@ -383,7 +383,7 @@
       "data": "2026-11-30",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35577,
+      "piso": 35563,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1168,7 +1168,7 @@
         "unit/test_o_gesto_devolve_para_a_tela.py": 34,
         "unit/test_o_gesto_do_ps_removido_nao_vira_ps_sozinho.py": 19,
         "unit/test_o_gesto_novo_do_ps.py": 22,
-        "unit/test_o_gesto_pergunta_o_perfil_ao_dono_e_nao_ao_daemon_cru.py": 41,
+        "unit/test_o_gesto_pergunta_o_perfil_ao_dono_e_nao_ao_daemon_cru.py": 27,
         "unit/test_o_gesto_poe_o_microfone_no_ar.py": 19,
         "unit/test_o_gesto_que_pede_o_p1_responde_quando_ele_existe.py": 16,
         "unit/test_o_giro_chega_ao_jogo_com_toda_amostra_do_fisico.py": 12,
@@ -1675,7 +1675,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2851
+      "universo": 2870
     }
   }
 }
