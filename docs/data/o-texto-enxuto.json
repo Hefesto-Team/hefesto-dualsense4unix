@@ -5,7 +5,7 @@
       "data": "2026-11-30",
       "nota": "800 linhas de comentário e 52943 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53788,
+      "piso": 53809,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -236,11 +236,11 @@
         "profiles/efeitos_de_luz.py": 196,
         "profiles/estilos_de_jogo.py": 134,
         "profiles/formas_de_haptica.py": 90,
-        "profiles/loader.py": 374,
+        "profiles/loader.py": 385,
         "profiles/manager.py": 664,
         "profiles/o_padrao_do_computador.py": 122,
         "profiles/sanidade.py": 44,
-        "profiles/schema.py": 692,
+        "profiles/schema.py": 702,
         "profiles/simple_match.py": 174,
         "utils/logging_config.py": 66,
         "utils/maquina.py": 417,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto hortela-3011, medido na integração",
+      "razao": "o contrato das funções novas do conjunto graviola-3011, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -815,6 +815,12 @@
           "de": 53764,
           "para": 53788,
           "razao": "o contrato das funções novas do conjunto hortela-3011, medido na integração"
+        },
+        {
+          "data": "2026-11-30",
+          "de": 53788,
+          "para": 53809,
+          "razao": "o contrato das funções novas do conjunto graviola-3011, medido na integração"
         }
       ],
       "unidade": "linhas",
