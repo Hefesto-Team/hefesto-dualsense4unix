@@ -29,7 +29,7 @@ Sem `--latencia-do-gravador-ms` (instrumento que não declara o próprio atraso 
 falso); com jogo aberto no estado do daemon, pela Steam (`jogo_steam`) ou por outro lançador
 (`game_signal`); quando o estado não sabe dizer se há jogo (`jogo_steam` ainda sem leitura, sinal
 de jogo que não é `daemon`); com menos de dois controles ligados (um grava, outro toca); sem o
-estado (`--estado`, o JSON de `daemon.state_full` guardado por quem coordena). Nunca fala com o
+estado (`--estado`, o JSON de `daemon.state_full` guardado antes do ensaio). Nunca fala com o
 daemon, nunca escreve no aparelho: só lê arquivos.
 
 O QUE A MEDIDA NÃO É
@@ -261,7 +261,7 @@ def _json(caminho: str) -> Any:
 
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--estado", help="JSON de daemon.state_full, guardado por quem coordena")
+    ap.add_argument("--estado", help="JSON de daemon.state_full, guardado antes do ensaio")
     ap.add_argument("--carimbos", required=True, help="JSON: os time.time() de cada clique")
     ap.add_argument("--gravacao", required=True, help="WAV PCM 16 bits do microfone do outro controle")
     ap.add_argument("--inicio-da-gravacao", type=float, required=True, help="time.time() do início")
