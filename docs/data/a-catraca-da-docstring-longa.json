@@ -383,7 +383,7 @@
       "data": "2026-11-30",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35563,
+      "piso": 35550,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1199,7 +1199,6 @@
         "unit/test_o_jogo_abre_pronto_para_trocar_dentro_dele.py": 21,
         "unit/test_o_jogo_apaga_o_que_o_computador_diz.py": 19,
         "unit/test_o_jogo_de_fora_da_steam_recebe_o_atalho.py": 16,
-        "unit/test_o_jogo_dos_acessorios_chega_a_tela.py": 13,
         "unit/test_o_jogo_espera_a_carta_do_lugar_guardado.py": 76,
         "unit/test_o_jogo_haptica_diz_so_o_que_o_jogo_mandou.py": 23,
         "unit/test_o_jogo_iguala_a_fabrica_e_vale.py": 16,
@@ -1675,7 +1674,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2870
+      "universo": 2871
     }
   }
 }
