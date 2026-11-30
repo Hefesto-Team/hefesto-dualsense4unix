@@ -1,15 +1,18 @@
 """O logger dos módulos que rodam como script no Python do sistema, só com a biblioteca padrão.
 
-A unidade do vigia da Steam, o ``disable_steam_input.sh``, o ``doctor.sh``, o ``install.sh`` e
-``scripts/lib`` chamam módulos de ``integrations`` por ``python3``, sem ``structlog`` nem o pacote.
 ``get_logger(nome)`` tem a forma de chamada do dono do log (evento nomeado e campos) e escolhe pelo
-**modo**, nunca pela presença da biblioteca: dentro do pacote entrega o logger de
-``utils/logging_config``; no avulso entrega um adaptador do ``logging`` padrão, sem tentar o dono.
+**modo**, nunca pela presença da biblioteca: no produto entrega o logger de
+``utils/logging_config``; no avulso, um adaptador do ``logging`` padrão, sem tentar o dono.
+O modo é do processo, não da importação: o ponto de entrada (``__main__``) que é arquivo do pacote
+rodado como script, ou código sem arquivo (``python3 -c``, ``python3 -``), é avulso, e os módulos
+que ele carrega como pacote seguem avulsos; ``-m`` do pacote ou arquivo de fora dele é o produto.
 """
 
 from __future__ import annotations
 
 import logging
+import os
+import sys
 from typing import Any
 
 _NIVEIS = {
@@ -56,15 +59,28 @@ class LoggerDoAvulso:
         self._emitir(_NIVEIS["critical"], evento, campos)
 
 
-if __package__:
-    from ..utils.logging_config import get_logger as _do_dono
+_PASTA_DO_PACOTE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-    def get_logger(nome: str | None = None) -> Any:
-        """Dentro do pacote: o logger do dono do log."""
-        return _do_dono(nome)
+_NOME_DO_PACOTE = os.path.basename(_PASTA_DO_PACOTE)
 
-else:
 
-    def get_logger(nome: str | None = None) -> Any:
-        """No avulso: o adaptador do ``logging`` padrão."""
+def o_processo_e_avulso() -> bool:
+    """O ponto de entrada do processo é avulso: arquivo do pacote como script, ou sem arquivo."""
+    principal = sys.modules.get("__main__")
+    especificacao = getattr(principal, "__spec__", None)
+    if especificacao is not None and especificacao.name.partition(".")[0] == _NOME_DO_PACOTE:
+        return False
+    arquivo = getattr(principal, "__file__", None)
+    if not arquivo:
+        return True
+    caminho = os.path.abspath(arquivo)
+    return os.path.commonpath([caminho, _PASTA_DO_PACOTE]) == _PASTA_DO_PACOTE
+
+
+def get_logger(nome: str | None = None) -> Any:
+    """No produto, o logger do dono do log; no processo avulso, o adaptador do ``logging``."""
+    if not __package__ or o_processo_e_avulso():
         return LoggerDoAvulso(nome)
+    from ..utils.logging_config import get_logger as do_dono
+
+    return do_dono(nome)

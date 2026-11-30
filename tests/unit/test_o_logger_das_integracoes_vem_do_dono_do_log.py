@@ -131,4 +131,4 @@ def test_o_adaptador_importa_so_a_biblioteca_padrao_e_o_dono_so_dentro_do_pacote
         for no in arvore.body
         if isinstance(no, (ast.Import, ast.ImportFrom))
     }
-    assert do_topo <= {"__future__", "logging", "typing"}
+    assert do_topo <= {"__future__", "logging", "os", "sys", "typing"}
