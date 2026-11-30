@@ -77,19 +77,23 @@ def chaves_fora_do_disco() -> frozenset[str]:
         return frozenset()
 
 
-def a_steam_responde() -> bool:
-    """A biblioteca da Steam existe aqui; sem a biblioteca, nenhum jogo da Steam sai."""
+def appids_da_steam_lidos() -> frozenset[str] | None:
+    """Os appids com manifesto em TODA biblioteca; ``None`` se alguma não se alcançou.
+
+    A biblioteca de um disco desmontado, o `libraryfolders.vdf` ilegível e a pasta que não se
+    lista dizem ``None``: sem a biblioteca inteira lida, nenhum jogo da Steam sai.
+    """
     try:
-        from hefesto_dualsense4unix.integrations.jogos_locais import assinatura_da_biblioteca
+        from hefesto_dualsense4unix.integrations.jogos_locais import appids_instalados_na_steam
 
-        return any(mtime >= 0 for _pasta, mtime in assinatura_da_biblioteca())
+        return appids_instalados_na_steam()
     except Exception:
-        return False
+        return None
 
 
-def jogo_fora_do_disco(prof: Any, foto: FotoDoCatalogo, steam: bool,
+def jogo_fora_do_disco(prof: Any, foto: FotoDoCatalogo, instalados: frozenset[str] | None,
                        fora: frozenset[str]) -> bool:
-    """O perfil é de um jogo que o censo sabe desinstalado."""
+    """O perfil é de jogo que o censo sabe desinstalado; ``instalados`` ``None``: Steam não lida."""
     from hefesto_dualsense4unix.integrations.jogos_locais import jogo_da_janela
     from hefesto_dualsense4unix.profiles.simple_match import (
         detect_simple_preset,
@@ -104,7 +108,7 @@ def jogo_fora_do_disco(prof: Any, foto: FotoDoCatalogo, steam: bool,
     chave = simple_extra(match)
     if preset == "steam_game":
         appid = normalize_appid(chave)
-        if appid is None or not steam or appid in foto.nomes:
+        if appid is None or instalados is None or appid in foto.nomes or appid in instalados:
             return False
         return not any(normalize_appid(str(getattr(j, "chave", "") or "")) == appid
                        for j in foto.ofertas)
@@ -122,11 +126,11 @@ def casa_a_janela(prof: Any, janela: str) -> bool:
 
 
 def fora_do_disco(todos: list[Any], foto: FotoDoCatalogo, janela: str = "") -> list[Any]:
-    """Os perfis de jogo que o censo sabe desinstalado; sem a Steam legível, nenhum."""
-    steam = bool(foto.nomes) and a_steam_responde()
+    """Os perfis de jogo que o censo sabe desinstalado; sem a Steam lida inteira, nenhum."""
+    instalados = appids_da_steam_lidos() if foto.nomes else None
     fora = chaves_fora_do_disco()
     return [p for p in todos
-            if jogo_fora_do_disco(p, foto, steam, fora) and not casa_a_janela(p, janela)]
+            if jogo_fora_do_disco(p, foto, instalados, fora) and not casa_a_janela(p, janela)]
 
 
 def assinatura_das_bibliotecas() -> tuple[object, ...]:
