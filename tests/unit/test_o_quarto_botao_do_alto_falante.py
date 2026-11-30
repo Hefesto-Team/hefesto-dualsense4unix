@@ -334,27 +334,24 @@ def test_no_cabo_o_quarto_escolhe_a_placa_e_a_volta_pergunta_ao_dono() -> None:
         "escolheu pela lista")
 
 
-def test_a_prova_de_gesto_clica_cada_botao_da_fileira_publicada() -> None:
-    """O quarto só entra no `controles_vivos.ROTEIRO_DA_PROVA_DE_GESTO` junto"""
-    import ast
+def test_a_prova_de_gesto_alcanca_cada_botao_da_fileira_publicada() -> None:
+    """O quarto só entra na fileira junto com o dono: todo botão da página tem rota no gesto.
+
+    A prova botão a botão do `hefesto_vivo` clica o gesto `rota` (um nome para a fileira inteira,
+    que só a `--incluir-perigosos` deixa passar, porque a rota mexe no som do sistema); a régua
+    guarda o que a prova não vê, o botão que a página ganha e o dono recusa.
+    """
     import re
 
-    fonte = RAIZ / "src/hefesto_dualsense4unix/interface/controles_vivos.py"
-    publicado = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/01-jogar.html"
-    passos: tuple[tuple[Any, ...], ...] = ()
-    for no in ast.walk(ast.parse(fonte.read_text(encoding="utf-8"))):
-        if (isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name)
-                and no.target.id == "ROTEIRO_DA_PROVA_DE_GESTO" and no.value is not None):
-            passos = ast.literal_eval(no.value)
-    assert passos, "o roteiro da prova de gesto sumiu do fonte do piloto"
-    clicados = {str(p[1]) for p in passos if len(p) < 3 or p[2] != "so-existe"}
+    from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
 
+    publicado = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/01-jogar.html"
     na_tela = set(re.findall(r'data-gesto="rota" data-rota="([a-z]+)"',
                              publicado.read_text(encoding="utf-8")))
     assert na_tela, "a fileira do som sumiu da página publicada"
-    faltam = sorted(r for r in na_tela
-                    if f'.rota button[data-rota="{r}"]' not in clicados)
+    faltam = sorted(na_tela - set(a02.BOTOES_DA_FILEIRA_DO_SOM))
     assert not faltam, (
-        f"a página publicada tem os botões {faltam} na fileira do som e a "
-        f"prova de gesto não os clica — acrescente o passo ao roteiro no mesmo "
-        f"commit do `--publicar`")
+        f"a página publicada tem os botões {faltam} na fileira do som e o gesto `rota` não os "
+        f"conhece: acrescente a rota ao `BOTOES_DA_FILEIRA_DO_SOM` no mesmo commit do `--publicar`")
+    sobram = sorted(set(a02.BOTOES_DA_FILEIRA_DO_SOM) - na_tela)
+    assert not sobram, f"o gesto `rota` aceita {sobram}, que a página publicada não tem mais"

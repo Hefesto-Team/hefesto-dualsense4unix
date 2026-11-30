@@ -2499,3 +2499,7 @@ Chrome/Wayland em foco, o produto lia `wm_class="unknown"` e o
 
 ~~~~
 
+## Cortes de docstring
+
+A docstring de mais de dez linhas volta ao contrato (D-1310-A-DOCSTRING-ACIMA-DE-DEZ-LINHAS-SO-DESCE) e o texto cortado fica no git. Uma linha por arquivo, com a data do corte.
+- 29/11/2026, `tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`: 1 docstring(s), de 53 para 2 linhas; o texto anterior está em `git log -p -- tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`.

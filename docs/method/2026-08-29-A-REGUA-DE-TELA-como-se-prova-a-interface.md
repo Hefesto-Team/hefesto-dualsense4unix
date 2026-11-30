@@ -98,21 +98,21 @@ mudou"* — é a régua olhando para um endereço que não existe.
 
 ### O exemplo de dez linhas
 
-Este trecho **foi rodado hoje** e a saída abaixo é a dele. Copie e troque o
-seletor.
+Este trecho foi rodado em 29/08 com o piloto antigo da 02 e a saída abaixo é a dele; em 29/11/2026
+o piloto antigo se aposentou e o trecho passou ao `hefesto_vivo` (a saída nova se mede em 30/11).
+Copie e troque o seletor.
 
 ```python
 import sys
 sys.path.insert(0, "scripts")
-from regua_de_tela import Tela, achar_a_aba
+from regua_de_tela import Tela
+from hefesto_dualsense4unix.interface import hefesto_vivo, onde
 
-pagina = achar_a_aba("02")
-sys.path.insert(0, str(pagina.parent / "_ferramentas"))
-import controles_vivos                                  # o piloto, como biblioteca
+pagina = onde.pagina("01-jogar.html", publicado=True)
 
 with Tela(pagina, titulo_esperado="Hefesto") as tela:
-    tela.executar(controles_vivos.BOOTSTRAP)            # instala os ouvintes da página
-    recados = tela.clicar_e_ouvir('.ctl [data-mudo="microfone"]')
+    tela.executar(hefesto_vivo.BOOTSTRAP)               # instala os ouvintes da página
+    recados = tela.clicar_e_ouvir('.ctl [data-gesto="mic-retorno"]')
     print("recados:", [r.bruto for r in recados])
     tela.clicar_e_ouvir('.ctl [data-mudo="mic-liberar"]', esperados=0)
     print('o "Liberar" nasce travado e não responde — provado o silêncio')
@@ -129,18 +129,17 @@ o "Liberar" nasce travado e não responde — provado o silêncio
    `titulo_esperado="Controles"` **reprova**, porque a página se chama
    *"Hefesto — aba CONTROLES"*. Medido hoje: o instrumento
    levanta `CargaFalhou` dizendo o `readyState`, o URI e o título que achou.
-2. `tela.executar(controles_vivos.BOOTSTRAP)` — **o mockup sozinho não tem
+2. `tela.executar(hefesto_vivo.BOOTSTRAP)` — **o mockup sozinho não tem
    ouvinte**. Sem esta linha, todo `clicar_e_ouvir` reprova por silêncio, e
    estaria certo: sem o piloto não há produto do outro lado.
 3. `esperados=0` cumpre o **prazo inteiro** antes de concluir. Não se prova
    ausência olhando por um instante.
 
 Régua de verdade mora em `tests/unit/test_*.py`, e o modelo pronto é
-`tests/unit/test_regua_de_tela_a_aba_controles.py`: 17 casos, uma `ensaio` de
-módulo (abrir um `WebView` por teste custaria 1,5 s cada) e uma `CabecaDeMentira`
-que **herda o piloto** em vez de copiá-lo — `_remontar`, `_pintar`,
-`_pacote_do_card` e `_da_tela` rodam verbatim, então quem quebrar qualquer um
-dos quatro é pego ali e não na tela do usuário.
+`tests/unit/test_regua_de_tela_a_aba_controles.py`: uma `ensaio` de módulo (abrir um
+`WebView` por teste custaria 1,5 s cada) e uma `Cabeca` que **monta a carga pelo caminho de
+produção** (`hefesto_vivo._a_carga_na_hora`, a mesma função do tique) e a entrega à página, então
+quem quebrar o pacote da aba ou o pintor é pego ali e não na tela do usuário.
 
 ---
 

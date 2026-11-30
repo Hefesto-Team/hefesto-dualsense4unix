@@ -120,7 +120,6 @@ A_MOLDURA: dict[str, str] = {
 }
 
 O_ENSAIO: tuple[str, ...] = (
-    "interface/controles_vivos.py",
     "scripts/tela/jogar_vivo.py",
     "scripts/tela/conexoes_vivas.py",
     "scripts/tela/sistema_viva.py",

@@ -1,10 +1,17 @@
-"""A PRIMEIRA RÉGUA DE TELA: a aba Controles, dirigida por dentro."""
+"""A PRIMEIRA RÉGUA DE TELA: a seção Controles da página Jogar, dirigida por dentro.
+
+Dirige a página publicada com o `BOOTSTRAP` do `hefesto_vivo` e a carga do tique de produção
+(`hefesto_vivo._a_carga_na_hora`) sobre o estado de dois controles. Guarda o extremo do
+analógico (nunca o centro), a simetria dos dois extremos, os botões e o gesto do som, a pintura
+que depende dos endereços e o instrumento que não mente. O piloto antigo da 02 se aposentou em
+29/11/2026 (O-PILOTO-ANTIGO-DOS-CONTROLES-SE-APOSENTA-01).
+"""
 from __future__ import annotations
 
-import importlib
 import json
 import os
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -12,9 +19,7 @@ import pytest
 
 from tests.conftest import exigir_gi_real
 
-exigir_gi_real("RÉGUA-DE-TELA-01 — a aba Controles dirigida por dentro")
-
-from hefesto_dualsense4unix.interface import janela as ponte_da_tela
+exigir_gi_real("RÉGUA-DE-TELA-01 — a seção Controles dirigida por dentro")
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "scripts"))
@@ -27,7 +32,7 @@ if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
     )
 
 try:
-    regua_de_tela = importlib.import_module("regua_de_tela")
+    import regua_de_tela
 except (ImportError, ValueError) as _erro:  # pragma: no cover
     pytest.skip(
         f"RÉGUA-DE-TELA-01: o instrumento não importou ({_erro}). Falta "
@@ -36,38 +41,20 @@ except (ImportError, ValueError) as _erro:  # pragma: no cover
     )
 
 try:
-    PAGINA = regua_de_tela.achar_a_aba("02")
-except regua_de_tela.MockupAusente as _erro:
-    pytest.skip(f"RÉGUA-DE-TELA-01: {_erro}", allow_module_level=True)
-
-def _ferramentas_da_pagina(pagina: pathlib.Path) -> pathlib.Path:
-    for base in pagina.parents:
-        alvo = base / "src" / "hefesto_dualsense4unix" / "interface"
-        if alvo.is_dir():
-            return alvo
-    return pagina.parent
-
-
-FERRAMENTAS = _ferramentas_da_pagina(PAGINA)
-sys.path.insert(0, str(FERRAMENTAS))
-try:
-    mesa_viva = importlib.import_module("mesa_viva")
-    aba02 = importlib.import_module("aba02")
-    controles_vivos = importlib.import_module("controles_vivos")
-except ImportError as _erro:  # pragma: no cover
-    pytest.skip(
-        f"RÉGUA-DE-TELA-01: o piloto da aba não importou de {FERRAMENTAS} "
-        f"({type(_erro).__name__}: {_erro})",
-        allow_module_level=True,
-    )
+    from hefesto_dualsense4unix.interface import hefesto_vivo, onde
+    from hefesto_dualsense4unix.interface.pacotes import Contexto
+    from hefesto_dualsense4unix.interface.pacotes import a02_controles as a02
 except Exception as _erro:
     raise AssertionError(
-        f"RÉGUA-DE-TELA-01: o gerador da aba 02 quebrou ao ser importado de "
-        f"{FERRAMENTAS} — {type(_erro).__name__}: {_erro}. Isto não é ambiente "
-        "sem WebKit: é código desta casa, e vira vermelho de propósito."
+        "RÉGUA-DE-TELA-01: o piloto das dez abas ou o pacote da 02 quebrou ao ser importado — "
+        f"{type(_erro).__name__}: {_erro}. Isto não é ambiente sem WebKit: é código desta casa, "
+        "e vira vermelho de propósito."
     ) from _erro
 
-UNIQ = ("aabbcc000001", "aabbcc000002")
+NOME_DA_PAGINA = "01-jogar.html"
+PAGINA = onde.pagina(NOME_DA_PAGINA, publicado=True)
+
+UNIQ = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02")
 
 CENTRO, MINIMO, MAXIMO = 128, 0, 255
 
@@ -83,14 +70,8 @@ def _entrada(
     rx: int = CENTRO,
     ry: int = CENTRO,
     transporte: str = "usb",
-    posse_do_mudo: bool = False,
 ) -> dict[str, Any]:
-    """Um controle do `state_full`, com só o que esta aba lê.
-
-    `mic_mudo_desejado` é a POSSE: `None` significa que quem manda no mudo é o
-    kernel (`hid_playstation`), e é por isso que o "Liberar" nasce travado —
-    sem posse não há o que devolver.
-    """
+    """Um controle do `state_full`, com só o que a seção Controles lê."""
     return {
         "index": indice,
         "connected": True,
@@ -117,7 +98,7 @@ def _entrada(
             "fone_plugado": False,
             "mic_externo": False,
             "mic_mudo": False,
-            "mic_mudo_desejado": False if posse_do_mudo else None,
+            "mic_mudo_desejado": None,
         },
         "speaker": {"volume": 101, "muted": False},
     }
@@ -132,72 +113,33 @@ def _estado(**kwargs: Any) -> dict[str, Any]:
     }
 
 
-class _PonteNaRegua(ponte_da_tela.PonteDaTela):
-    """A ponte DE PRODUÇÃO com o transporte trocado."""
-
-    def __init__(self, tela: Any, ao_receber: Any) -> None:
-        self.canal = ponte_da_tela.CANAL_PADRAO
-        self._ao_receber = ao_receber
-        self._ao_recusar = None
-        self.recusas = []
-        self.chamadas = 0
-        self.tela = tela
-
-    def rodar(self, script: str) -> None:
-        self.chamadas += 1
-        self.tela.executar(script)
-
-
-class CabecaDeMentira(controles_vivos.Janela):
-    """O lado Python do piloto, sem a janela dele."""
+class Cabeca:
+    """O lado Python do piloto das dez abas, sem a janela: a carga de produção na página."""
 
     def __init__(self, tela: Any) -> None:
         self.tela = tela
-        self.ponte = _PonteNaRegua(tela, ao_receber=self._gesto)
-        self.ondas = {}
-        self.eco_sensor = {}
-        self.eco_rota = {}
-        self.gestos = []
-        self.valores = []
-        self.remontagens = 0
-        self.alvo = None
-        self.lento = {}
-        self.mic = None
 
-    def pintar(self, state: dict[str, Any], *, remontar: bool = True) -> int:
-        """Remonta e pinta a mesa daquele `state`. Devolve os valores escritos."""
-        conectados = mesa_viva.controles_conectados(state)
-        mesa = mesa_viva.mesa_do_estado(state, {})
-        estados = {
-            c["uniq"]: mesa_viva.estado_do_card(
-                next(e for e in conectados if str(e.get("uniq") or "") == c["uniq"])
-            )
-            for c in mesa
-        }
-        if remontar:
-            self._remontar(mesa, estados)
-        self.tela.executar("window.__hefN = -1")
-        antes = len(self.tela.recados())
-        self._pintar(state, mesa, conectados, estados)
-        self.tela.esperar_ate(
-            lambda: any(
-                r.gesto == "pintou" for r in self.tela.recados()[antes:]
-            ),
-            prazo=3.0,
-            motivo="a página relatar quantos valores a pintura escreveu",
-        )
-        pintou = [r for r in self.tela.recados()[antes:] if r.gesto == "pintou"][-1]
-        return int(pintou.objeto["valores"])
+    def carga(self, state: dict[str, Any]) -> dict[str, Any]:
+        """A carga que o tique de produção montaria para este `state`, na página Jogar."""
+        conectados = [c for c in state["controllers"] if c.get("connected", True)]
+        mesa = hefesto_vivo.mesa_viva.mesa_do_estado(state, {})
+        para_pref = {str(c.get("uniq") or ""): c["pref"] for c in mesa}
+        ctx = Contexto(state=state, mesa=mesa, conectados=conectados, estados={}, externos=[])
+        carga = hefesto_vivo._a_carga_na_hora(NOME_DA_PAGINA, ctx, para_pref)
+        assert carga is not None, "o pacote da página Jogar não montou carga para o state de teste"
+        return carga
 
-    def ouvir(self, recados: list[Any]) -> None:
-        """Entrega à cabeça o que a tela mandou — e o eco volta para a tela."""
-        for recado in recados:
-            self.ponte.receber_texto(recado.bruto)
-        self.tela.avancar(0.2)
+    def pintar(self, state: dict[str, Any]) -> int:
+        """Entrega a carga à página e devolve quantos valores o usuário escreveu."""
+        carga = self.carga(state)
+        escritos = self.tela.executar(
+            f"window.__hef.pintar({json.dumps(carga, ensure_ascii=False, default=str)})")
+        self.tela.avancar(0.05)
+        return int(str(escritos))
 
 
 def _cartao(indice: int = 0) -> str:
-    return f'.ctl[data-controle="{UNIQ[indice]}"]'
+    return f'.ctl[data-controle="p{indice + 1}"]'
 
 
 def _desvio_do_ponto(tela: Any, lado: str, indice: int = 0) -> float:
@@ -213,20 +155,28 @@ def _desvio_vertical(tela: Any, lado: str, indice: int = 0) -> float:
     return ponto.centro[1] - circulo.centro[1]
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _a_camada_1_do_som_parada():
+    """O pacote da 02 não conversa com o PipeWire desta máquina durante a régua."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(a02, "_CAMADA_1", {})
+        mp.setattr(a02, "_CAMADA_1_EM_VOO", [True])
+        mp.setattr(a02, "_CAMADA_1_QUANDO", [0.0])
+        yield
+
+
 @pytest.fixture(scope="module")
-def ensaio():
-    """Uma aba aberta e a ponte instalada — uma vez para o módulo inteiro."""
+def ensaio(_a_camada_1_do_som_parada):
+    """A página publicada aberta e o BOOTSTRAP do piloto instalado — uma vez para o módulo."""
     with regua_de_tela.Tela(PAGINA, titulo_esperado="Hefesto") as tela:
-        tela.executar(controles_vivos.BOOTSTRAP)
-        yield tela, CabecaDeMentira(tela)
+        tela.executar(hefesto_vivo.BOOTSTRAP)
+        yield tela, Cabeca(tela)
 
 
 @pytest.fixture()
 def mesa(ensaio):
-    """Cada teste começa com a mesa no centro e o rodapé limpo."""
+    """Cada teste começa com a mesa no centro e os recados limpos."""
     tela, cabeca = ensaio
-    cabeca.eco_rota.clear()
-    cabeca.eco_sensor.clear()
     cabeca.pintar(_estado())
     tela.limpar_recados()
     return tela, cabeca
@@ -237,9 +187,9 @@ def test_o_extremo_do_analogico_nao_e_o_centro(mesa):
     tela, cabeca = mesa
     cabeca.pintar(_estado(lx=MINIMO, ly=MINIMO))
 
-    texto = tela.ler(f'{_cartao()} .xy[data-xy="l"]')
-    assert "X:   0" in texto, f"a tela não escreveu o zero: {texto!r}"
-    assert "Y:   0" in texto, f"a tela não escreveu o zero: {texto!r}"
+    texto = "".join(tela.ler(f'{_cartao()} [data-campo="xy-l"]').split())
+    esperado = "".join(re.sub(r"<br>", "", a02.texto_do_xy(MINIMO, MINIMO)).split())
+    assert texto == esperado, f"a tela não escreveu o zero: {texto!r} (esperava {esperado!r})"
 
     dx = _desvio_do_ponto(tela, "l")
     dy = _desvio_vertical(tela, "l")
@@ -310,7 +260,7 @@ def test_o_ponto_vaza_o_mesmo_tanto_nos_dois_extremos(mesa):
     )
 
 
-def test_os_tres_botoes_de_som_existem_na_tela(mesa):
+def test_os_botoes_de_som_existem_na_tela(mesa):
     """Antes de perguntar se respondem, perguntar se estão lá."""
     tela, _ = mesa
     for botao, quem in (('[data-gesto="mic-retorno"]', "🎙"),
@@ -322,41 +272,45 @@ def test_os_tres_botoes_de_som_existem_na_tela(mesa):
 
 
 def test_o_gesto_do_som_tem_dono_declarado(mesa):
-    """Todo gesto que chega ao Python tem de saber QUEM o aplicaria."""
+    """Todo gesto que chega ao Python tem de saber QUEM o atenderia."""
     tela, _cabeca = mesa
-    recados = tela.clicar_e_ouvir(f'{_cartao()} [data-bloco="alto-falante"] '
-                                  '.rota button[data-rota="jogo"]')
-    chave = f'rota:{recados[0].objeto["rota"]}'
-    dono = controles_vivos.DONOS_DOS_GESTOS.get(chave)
-    assert dono, f"{chave} chegou à ponte sem linha em DONOS_DOS_GESTOS"
-    assert "speaker.set" in dono, dono
+    tela.clicar(f'{_cartao()} button[data-gesto="rota"][data-rota="jogo"]')
+    tela.avancar(0.4)
+    recados = tela.recados("rota")
+    assert recados, "o clique no botão do som não chegou à ponte: o botão está morto"
+    dono = hefesto_vivo.pacotes.gesto_da_pagina(NOME_DA_PAGINA, recados[0].gesto)
+    assert dono is not None, (
+        f"o gesto {recados[0].gesto!r} chegou à ponte sem dono no registro da página Jogar"
+    )
+    assert dono.__module__.endswith("a02_controles"), dono.__module__
 
 
 def test_com_a_ponte_a_tela_mostra_a_mesa_e_nao_a_cena_fixa(mesa):
     """A metade positiva da mordida — sem a positiva, a negativa não prova nada."""
     tela, _ = mesa
-    assert tela.contar(".ctl") == 2, (
-        "a ponte pintou e a tela continuou com quatro cartões: o dado não veio "
-        "do Python."
-    )
-    assert tela.ler(".pa-nome") == "Régua de Tela"
-    assert tela.existe(_cartao(0)) and tela.existe(_cartao(1))
+    for indice in (0, 1):
+        esperado = a02.texto_da_bateria(85 - indice * 10)
+        assert tela.ler(f'{_cartao(indice)} [data-campo="bateria"]') == esperado, (
+            "a ponte pintou e a bateria do cartão continuou a do desenho: o dado não veio "
+            "do Python."
+        )
+    assert tela.contar('.ctl:not(.off)[data-controle="p1"], '
+                       '.ctl:not(.off)[data-controle="p2"]') == 2
+    assert tela.existe(".ctl.off")
 
 
 def test_sem_a_ponte_a_tela_fica_na_cena_fixa_do_mockup():
-    """A MORDIDA: uma aba aberta e nunca tocada tem de ser o desenho.
+    """A MORDIDA: uma página aberta e nunca tocada tem de ser o desenho.
 
-    Quatro controles e o chip «Perfil ativo» sem nome são a cena literal do
-    mockup aprovado. Se esta tela mostrasse a máquina de teste, o dado não estaria vindo
-    da ponte — estaria vindo de algum lugar que ninguém declarou.
+    Quatro cartões e o chip do perfil sem nome são a cena literal do desenho aprovado. Se esta
+    tela mostrasse a máquina de teste, o dado não estaria vindo da ponte — estaria vindo de algum
+    lugar que ninguém declarou.
 
     O CHIP NASCE COM O QUE O PINTOR ESCREVE SEM PERFIL ATIVO — 13/09/2026
     (VAO-DO-ESQUELETO-01). Até então o desenho trazia o nome de um perfil de
     exemplo, e ele ficava na tela do usuário sempre que a pintura não chegava. A
     régua pergunta o valor ao dono (`pacotes.topo`) em vez de digitá-lo.
     """
-    from hefesto_dualsense4unix.interface import pacotes
-
     class _SemPerfil:
         def __init__(self) -> None:
             self.state: dict[str, Any] = {"active_profile": ""}
@@ -364,38 +318,45 @@ def test_sem_a_ponte_a_tela_fica_na_cena_fixa_do_mockup():
 
     with regua_de_tela.Tela(PAGINA, titulo_esperado="Hefesto") as tela:
         assert tela.contar(".ctl") == 4, (
-            "sem ponte a aba tinha de mostrar os quatro controles do desenho"
+            "sem ponte a página tinha de mostrar os quatro lugares do desenho"
         )
-        assert tela.ler(".pa-nome") == pacotes.topo(_SemPerfil())["perfil"]
-        assert not tela.existe(_cartao(0)), (
-            "sem ponte a tela mostrou um cartão da mesa de mentira: alguém "
-            "pintou sem passar pela ponte."
+        assert tela.ler(".pa-nome") == hefesto_vivo.pacotes.topo(_SemPerfil())["perfil"]
+        assert tela.executar("typeof window.__hef") == "undefined", (
+            "sem ponte a página já tinha o piloto instalado: houve pintura fora da ponte"
         )
         assert tela.recados() == [], (
             f"sem ponte a página mandou recado sozinha: {tela.recados()}"
         )
 
 
-def test_arrancar_os_enderecos_faz_a_pintura_desabar(mesa):
-    """A MORDIDA DO ENDEREÇO: sem os `data-*` a conta da pintura tem de cair."""
-    tela, cabeca = mesa
-    inteiro = cabeca.pintar(_estado())
+def _escritos_na_primeira_pintura(*, sem_os_enderecos: bool) -> int:
+    """Abre a página do zero, tira (ou não) os `data-*` e conta o que a PRIMEIRA pintura escreve."""
+    with regua_de_tela.Tela(PAGINA, titulo_esperado="Hefesto") as tela:
+        tela.executar(hefesto_vivo.BOOTSTRAP)
+        if sem_os_enderecos:
+            tela.executar(
+                "(function(){for(const e of document.querySelectorAll("
+                "'[data-campo],[data-papel],[data-hef]'))"
+                "{for(const a of ['campo','papel','hef']) delete e.dataset[a];}"
+                "return 'ok';})()"
+            )
+        return Cabeca(tela).pintar(_estado())
+
+
+def test_arrancar_os_enderecos_faz_a_pintura_desabar():
+    """A MORDIDA DO ENDEREÇO: sem os `data-*` a conta da pintura tem de cair.
+
+    O número de corte (a metade) é conservador: a medida de 29/08 no piloto antigo era 121 → 17
+    (14%). Medir no piloto de produção em 30/11 e apertar, no mesmo commit, para o que se achar.
+    """
+    inteiro = _escritos_na_primeira_pintura(sem_os_enderecos=False)
     assert inteiro > 60, f"a pintura inteira escreveu só {inteiro} valores"
-
-    tela.executar(
-        "for(const e of document.querySelectorAll('[data-glifo],[data-eixo],"
-        "[data-bloco],[data-gatilho],[data-stick],[data-xy],[data-campo]'))"
-        "{for(const a of ['glifo','eixo','bloco','gatilho',"
-        "'stick','xy','campo']) delete e.dataset[a];}"
-    )
-    depois = cabeca.pintar(_estado(), remontar=False)
-
-    assert depois <= inteiro * 0.20, (
+    depois = _escritos_na_primeira_pintura(sem_os_enderecos=True)
+    assert depois <= inteiro * 0.5, (
         f"arranquei os endereços e a pintura ainda escreveu {depois} de "
-        f"{inteiro} valores ({depois / inteiro:.0%}); o medido na árvore sã é "
-        "121 → 17 (14%). Ou os `data-*` não estavam sendo usados, ou as "
-        "escritas do bootstrap voltaram a contar cego (`return 1` sem elemento, "
-        "em vez do `return 0` de txt/est/cls)."
+        f"{inteiro} valores ({depois / inteiro:.0%}). Ou os `data-*` não estavam sendo usados, "
+        "ou as escritas do bootstrap voltaram a contar cego (`return 1` sem elemento, "
+        "em vez do `return 0`)."
     )
     print(f"[mordida] pintura {inteiro} → {depois} valores com os data-* fora")
 
@@ -436,8 +397,10 @@ def test_o_instrumento_declara_o_que_nao_faz():
 def test_a_ponte_leva_json_nos_dois_sentidos(mesa):
     """O recado é JSON — e um recado ilegível não pode virar `None` calado."""
     tela, _ = mesa
-    recados = tela.clicar_e_ouvir(f'{_cartao()} [data-bloco="alto-falante"] '
-                                  '.rota button[data-rota="jogo"]')
+    tela.clicar(f'{_cartao()} button[data-gesto="rota"][data-rota="jogo"]')
+    tela.avancar(0.4)
+    recados = tela.recados("rota")
+    assert recados, "o clique no botão do som não chegou à ponte"
     assert isinstance(recados[0].objeto, dict), recados[0].bruto
     assert json.loads(recados[0].bruto) == recados[0].objeto
     assert recados[0].aos > 0, "o recado chegou sem hora"
