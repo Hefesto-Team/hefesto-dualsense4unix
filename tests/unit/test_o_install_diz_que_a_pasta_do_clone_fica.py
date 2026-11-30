@@ -37,8 +37,10 @@ def test_o_fim_do_install_diz_que_a_pasta_fica_e_mostra_o_desinstalador() -> Non
 
 
 def test_nenhuma_linha_de_saida_do_install_manda_rodar_o_uninstall_relativo() -> None:
+    """O corpo do desinstalador fica fora: é a fala dele, de dentro do clone novo."""
+    corpo = INSTALL[INSTALL.index("cat <<'CORPO'\n"):INSTALL.index("\nCORPO\n")]
     relativas = [
-        linha.strip() for linha in INSTALL.splitlines()
+        linha.strip() for linha in INSTALL.replace(corpo, "").splitlines()
         if "printf" in linha and re.search(r"(?<![\w/}])\./uninstall\.sh", linha)
     ]
     assert relativas == []

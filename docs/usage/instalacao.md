@@ -37,8 +37,8 @@ git checkout -B dev "$(git for-each-ref --sort=-v:refname --format='%(if)%(conte
 Sem o `git checkout`, o clone nasce na ponta do `dev`, com as novidades do dia
 ainda sem publicação.
 
-A pasta do clone é o Hefesto instalado: o programa, a `.venv` e o desinstalador
-moram nessa pasta. Não a apague nem a mova depois do `./install.sh`.
+A pasta do clone é o Hefesto instalado: não a apague nem a mova depois do
+`./install.sh`. O programa, a `.venv` e o desinstalador moram nessa pasta.
 
 Sem opções, o instalador pergunta o formato (Enter escolhe o nativo), pede a
 senha de administrador uma vez e pergunta antes de cada passo opcional. Enter
