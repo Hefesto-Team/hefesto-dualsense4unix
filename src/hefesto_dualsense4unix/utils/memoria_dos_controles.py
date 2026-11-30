@@ -361,6 +361,15 @@ INVENTARIO: tuple[Lugar, ...] = (
         devolve=False,
     ),
     Lugar(
+        "padrao-do-carregador-trocado", "varlib", "kernel-padrao-trocado",
+        "integrations/diario_do_radio.py:MARCA_DO_PADRAO_TROCADO e "
+        "scripts/hefesto_atualizador_raiz.sh:_marca_do_padrao",
+        ROOT, CASA, COPIAR,
+        "a marca de que o ajudante do atualizador trocou o kernel padrão do carregador, que a "
+        "conferência do kernel lê; não identifica controle",
+        devolve=False,
+    ),
+    Lugar(
         "zeros-dos-sensores", "config", f"{_C}/zeros-dos-sensores.json",
         "utils/session.py:_ZEROS_DOS_SENSORES_FILE",
         USUARIO, CONTROLES, MOVER,
@@ -553,6 +562,14 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "mods-de-fabrica.json": (CASA, "as extensões de fábrica já trazidas uma vez: a removida "
                                    "não volta"),
     "opcoes.json": (CASA, "os valores das opções de uma modificação; não identifica controle"),
+    "por-jogo.json": (CASA, "os valores das opções de uma modificação em cada jogo; não "
+                            "identifica controle"),
+    "atalhos-dos-lancadores.json": (CASA, "os atalhos de jogo que cada extensão de lançador pôs "
+                                          "no menu; não identifica controle"),
+    "vitrine.json": (CASA, "o catálogo da vitrine das extensões, baixado e conferido pela "
+                           "assinatura; não identifica controle"),
+    "desfazer.log": (CASA, "a saída do último desfazer de cada modificação, na pasta do "
+                           "supervisor (.diarios/<id>)"),
     "diario.log": (CASA, "o diário de cada modificação, na pasta do supervisor (.diarios/<id>)"),
     "sonda-do-pasta.json": (CASA, "o que a sonda do supervisor mediu do pasta desta máquina; não "
                                   "identifica controle"),
@@ -575,6 +592,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
                                        "o porquê; não identifica controle"),
     "versao-baixada.json": (CASA, "o que a última baixada do clone conferiu: o commit, o ramo do "
                                   "remoto e o veredito; não identifica controle"),
+    "versao-anterior.json": (CASA, "o commit de onde o último avanço do clone saiu, para o "
+                                   "«Voltar»; não identifica controle"),
     "python-sem-roda.json": (CASA, "os pacotes Python cuja versão nova não montou roda, e o "
                                    "porquê; não identifica controle"),
     "python-provado.txt": (CASA, "as versões das bibliotecas Python que o atualizador provou, "
