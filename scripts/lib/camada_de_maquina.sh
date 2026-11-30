@@ -126,7 +126,7 @@ opcao_do_modprobe() {
 
 padrao_do_kernel_btusb_autosuspend() {
     local config
-    config="/boot/config-$(uname -r)"
+    config="${HEFESTO_KERNEL_CONFIG:-/boot/config-$(uname -r)}"
     [[ -r "${config}" ]] || return 1
     if grep -qx 'CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y' "${config}"; then
         printf 'Y'

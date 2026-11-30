@@ -43,8 +43,16 @@ def _o_passo() -> str:
 
 
 class Maquina:
-    def __init__(self, tmp: Path, *, bateria: bool) -> None:
+    def __init__(self, tmp: Path, *, bateria: bool, autosuspend_do_kernel: bool = True) -> None:
         self.tmp = tmp
+        self.config_do_kernel = tmp / "boot" / "config"
+        self.config_do_kernel.parent.mkdir(parents=True)
+        self.config_do_kernel.write_text(
+            "CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y\n"
+            if autosuspend_do_kernel
+            else "# CONFIG_BT_HCIBTUSB_AUTOSUSPEND is not set\n",
+            encoding="utf-8",
+        )
         self.sys = tmp / "sys"
         (self.sys / "class" / "power_supply").mkdir(parents=True)
         if bateria:
@@ -72,12 +80,14 @@ class Maquina:
             "set -euo pipefail\n"
             f"ROOT_DIR={self.raiz}\n"
             f"export HEFESTO_DESEMPENHO_SYS={self.sys}\n"
+            f"export HEFESTO_KERNEL_CONFIG={self.config_do_kernel}\n"
             "step() { :; }\n"
             "warn() { printf 'aviso: %s\\n' \"$*\"; }\n"
             '_faria_root() { echo "FARIA_ROOT $*"; }\n'
             'sudo() { if [[ "${1:-}" == -n ]]; then shift; fi; "$@"; }\n'
             f"{_funcao(CAMADA, '_desempenho_tem_bateria')}\n"
             f"{_funcao(CAMADA, 'opcao_do_modprobe')}\n"
+            f"{_funcao(CAMADA, 'padrao_do_kernel_btusb_autosuspend')}\n"
             f"DRY_RUN={1 if ensaio else 0}\n"
             "if true; then\n"
             f"{passo}\n"
@@ -133,6 +143,17 @@ class TestOInstall:
         assert not m.conf.exists()
         assert m.valor() == "Y"
         assert "tirei o modprobe.d do btusb" in feito.stdout
+
+    def test_com_bateria_o_parametro_volta_ao_que_o_kernel_declara(self, tmp_path: Path) -> None:
+        m = Maquina(tmp_path, bateria=True, autosuspend_do_kernel=False)
+        shutil.copy(CONF, m.conf)
+        m.param.write_text("0\n", encoding="utf-8")
+
+        feito = m.rodar()
+
+        assert feito.returncode == 0, feito.stderr + feito.stdout
+        assert not m.conf.exists()
+        assert m.valor() == "N"
 
     def test_conf_que_nao_e_o_do_produto_fica(self, tmp_path: Path) -> None:
         m = Maquina(tmp_path, bateria=True)
