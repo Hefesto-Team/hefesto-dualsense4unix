@@ -161,6 +161,7 @@ def _o_piloto_de_mentira(perguntas: list[str]) -> Any:
         _entregar = hefesto_vivo.Piloto._entregar
         _o_arranjo_relido = hefesto_vivo.Piloto._o_arranjo_relido
         _entregar_o_arranjo = hefesto_vivo.Piloto._entregar_o_arranjo
+        _leva_do_arranjo = hefesto_vivo.Piloto._leva_do_arranjo
 
         def __init__(self) -> None:
             self.pagina = arranjo_desta_maquina.PAGINA

@@ -325,6 +325,7 @@ def test_a_primeira_entrega_nao_le_no_fio_da_janela(monkeypatch: pytest.MonkeyPa
             perguntas.append(js)
 
     class _Piloto:
+        _leva_do_arranjo = hefesto_vivo.Piloto._leva_do_arranjo
         _arranjo_entregue = hefesto_vivo.Piloto._arranjo_entregue
         _entregar = hefesto_vivo.Piloto._entregar
 
