@@ -1,11 +1,11 @@
 """A porta leva o som do computador às extensões: o tópico ``sistema.som`` (``ler:sistema.som``).
 
-D-2911-A-SINTONIA-SEGUE-O-SOM-DO-COMPUTADOR-NA-LUZ-E-NOS-MOTORES: ``{t, nivel}`` é o volume do som
-da saída padrão (0 a 1, nunca o áudio); sem a permissão a assinatura volta ``-32010``. As tabelas
-``TOPICOS_DE_LEITURA`` e ``_O_QUE_DEIXA`` o conhecem e o manifesto da Sintonia vale. Dublê: o
-barramento recebe a carga de mentira. MORDIDAS (a rodar em 30/11): tirar o tópico do
-``TOPICOS_DE_LEITURA`` reprova a assinatura (``-32003``); tirar a frase do ``_O_QUE_DEIXA``
-reprova a da frase e a do manifesto.
+A-SINTONIA-LEVA-A-MUSICA-AO-CONTROLE-01, 29/11/2026;
+D-2911-A-SINTONIA-SEGUE-O-SOM-DO-COMPUTADOR-NA-LUZ-E-NOS-MOTORES: ``{t, nivel}`` chega pela porta de
+verdade, num socket, a quem tem a permissão; sem a permissão, ``-32010``. Dublê: só a carga que o
+barramento recebe. MORDIDAS (a rodar em 30/11): tirar o tópico do ``TOPICOS_DE_LEITURA`` reprova a
+da tabela, a da porta (``-32003``) e a das quatro extensões; tirar a frase do ``_O_QUE_DEIXA``
+reprova a da frase e a do manifesto (a permissão some do Hefesto).
 """
 from __future__ import annotations
 
@@ -69,6 +69,7 @@ def test_a_porta_entrega_o_sistema_som_a_quem_le_e_recusa_a_quem_nao_pediu() -> 
             porta.registrar("f-s", "sem", os.getpid(), ["ler:conexao"])  # (noqa-acento)
             com, sem = _Cliente(caminho), _Cliente(caminho)
             com.sock.settimeout(5.0)
+            sem.sock.settimeout(5.0)
             try:
                 await asyncio.to_thread(com.pedir, "mod.ola", {"ficha": "f-l"})
                 await asyncio.to_thread(sem.pedir, "mod.ola", {"ficha": "f-s"})

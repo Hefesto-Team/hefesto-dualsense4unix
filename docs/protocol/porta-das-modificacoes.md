@@ -287,8 +287,8 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
 - `sistema.som` (`ler:sistema.som`, ensaio) entrega `nome: "sistema.som"`: `{t, nivel}`, o volume do som que toca
   na saída padrão do computador, com `nivel` de 0 a 1 (o pico da janela, nunca o áudio). Ao contrário do
   `jogo.som`, não pede jogo em cena: é o som do computador inteiro. Quem assina deve tomar por silêncio o que
-  ficar mais de 1,5 s sem evento. A porta já o aceita e o entrega a quem tem a permissão; o medidor que o publica
-  só deve abrir a captura enquanto houver assinante, e nenhum nível vai para arquivo;
+  ficar mais de 1,5 s sem evento. A porta o aceita e o entrega a quem tem a permissão, mas hoje nada o publica:
+  sem o medidor, quem assina fica sem evento; ele abrirá a captura só com assinante, e nenhum nível vai a arquivo;
 - `modo.aba` (`ler:modo.aba`) entrega `nome: "modo.aba"`: `{uniq, jogador, secoes: {controles, gatilhos, luz,
   vibracao}}`, um por controle, só quando muda. Cada seção diz o modo que vale ali no perfil ativo:
   `automatico`, `personalizado` ou `extensao:<id>`; o controle que escreve o seu por cima leva o dele. O modo de
