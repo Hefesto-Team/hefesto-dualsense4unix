@@ -333,6 +333,8 @@ FORA_DA_AJUDA_DESDE_ANTES = {
     "scripts/portoes.sh": {"--aceite"},
 }
 
+SO_RECUSAM = {"install.sh": {"--appimage"}}
+
 
 @pytest.mark.parametrize("rel", _scripts_com_ajuda())
 def test_a_ajuda_que_era_cabecalho_cita_toda_opcao_que_o_script_aceita(rel: str) -> None:
@@ -343,5 +345,6 @@ def test_a_ajuda_que_era_cabecalho_cita_toda_opcao_que_o_script_aceita(rel: str)
     bracos = re.findall(r"^\s+((?:-\w\|)?--[\w-]+(?:\|-{1,2}[\w-]+)*)\)", texto, re.M)
     aceitas = {o for b in bracos for o in re.findall(r"--[\w-]+", b)} - {"--help"}
     aceitas -= FORA_DA_AJUDA_DESDE_ANTES.get(rel, set())
+    aceitas -= SO_RECUSAM.get(rel, set())
     faltam = sorted(o for o in aceitas if o not in ajuda.group(1))
     assert not faltam, f"{rel}: o --help não cita {faltam}"
