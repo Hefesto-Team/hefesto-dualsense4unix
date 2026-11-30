@@ -20,7 +20,7 @@ TELA = RAIZ / "scripts" / "tela"
 def _arquivo(nome: str) -> Path:
     return INTERFACE / nome if (INTERFACE / nome).is_file() else TELA / nome
 
-_COM_RAIZ = ("hefesto_vivo.py", "controles_vivos.py", "sistema_viva.py", "casamento.py")
+_COM_RAIZ = ("hefesto_vivo.py", "sistema_viva.py", "casamento.py")
 
 
 @pytest.mark.parametrize("nome", _COM_RAIZ)
@@ -43,7 +43,7 @@ def test_a_raiz_calculada_e_a_arvore_e_nao_o_src(nome: str) -> None:
     assert raiz == RAIZ, f"{nome}: a RAIZ calculada ({raiz}) não é a árvore"
 
 
-@pytest.mark.parametrize("nome", ("controles_vivos.py", "sistema_viva.py"))
+@pytest.mark.parametrize("nome", ("sistema_viva.py",))
 def test_a_pagina_que_o_instrumento_abre_existe_no_disco(nome: str) -> None:
     """E o efeito visível do erro: um HTML que não está lá."""
     fonte = _arquivo(nome).read_text(encoding="utf-8")

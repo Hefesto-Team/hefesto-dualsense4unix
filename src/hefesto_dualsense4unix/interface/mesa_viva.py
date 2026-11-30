@@ -605,7 +605,7 @@ def selo_do_mic(mudo: bool, sabemos: bool) -> str:
 
     UM DONO PARA OS DOIS PINTORES (auditoria de 02/09/2026). O mesmo ternário
     vivia escrito duas vezes — em `pacotes/a02_controles.py` e no
-    `Janela._pacote_do_card` de `interface/controles_vivos.py`. O commit da
+    `Janela._pacote_do_card` do piloto antigo da 02 (aposentado em 29/11/2026). O commit da
     MIC-DA-MESA-ELEICAO-01 diz com todas as letras que *"curar só um deixaria
     as duas versões vivas, que é o defeito que a regra da casa existe para
     matar"* — e curou os dois. O que ficou aberto é o outro lado da mesma
@@ -686,12 +686,12 @@ def estado_do_card(
     rota_nada: bool | None = None,
     onda_mic: list[int] | None = None,
 ) -> dict[str, Any]:
-    """O que o card LÊ de UM `entry` do IPC: o dono desses fatos, para as duas telas.
+    """O que o card LÊ de UM `entry` do IPC: o dono desses fatos.
 
     Bateria, botões, gatilhos, analógicos, giroscópio, acelerômetro e volume do
     alto-falante saem daqui e de mais lugar nenhum: `pacotes/a02_controles.pacote`
-    (a tela do produto) e o piloto antigo (`controles_vivos.py`) perguntam a esta
-    função, e a leitura de cada fato é a dos leitores do cartão
+    (a tela do produto) pergunta a esta função (o piloto antigo da 02, aposentado
+    em 29/11/2026, era a segunda tela que perguntava), e a leitura de cada fato é a dos leitores do cartão
     (`cartao_do_controle`), a mesma de antes de a tela virar página. O que o
     pacote compõe sozinho e não passa por aqui: o selo do microfone pelas quatro
     faces, os dois dedos do touchpad e a cor.

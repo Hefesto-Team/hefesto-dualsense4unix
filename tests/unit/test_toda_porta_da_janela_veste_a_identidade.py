@@ -81,7 +81,7 @@ _real = arranque.sanear_loaders_do_gdk_pixbuf
 def _espiao():
     com_gi = sorted(m for m in sys.modules if m.startswith("gi.repository"))
     pilotos = sorted(m for m in sys.modules if m.endswith(
-        ("hefesto_vivo", "controles_vivos", "piloto_de_registro")))
+        ("hefesto_vivo", "piloto_de_registro")))
     with open(registro + ".ordem", "w", encoding="utf-8") as f:
         json.dump({"gi": com_gi, "pilotos": pilotos}, f)
     return _real()
@@ -211,7 +211,7 @@ class TestOAlvoDoConsoleScriptPassaPelaIdentidade:
 
     def test_o_alvo_nao_e_o_piloto_nu(self) -> None:
         alvo = _alvo_do_console_script()
-        assert "hefesto_vivo" not in alvo and "controles_vivos" not in alvo, (
+        assert "hefesto_vivo" not in alvo, (
             f"o console script `{CONSOLE_SCRIPT}` aponta para o piloto nu ({alvo}): a janela "
             "se anuncia pelo argv[0] e nenhum `.desktop` casa"
         )

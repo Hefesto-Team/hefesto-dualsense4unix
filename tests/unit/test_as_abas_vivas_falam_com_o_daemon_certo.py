@@ -12,7 +12,6 @@ RAIZ = Path(__file__).resolve().parents[2]
 FERRAMENTAS = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
 
 ABAS_VIVAS = (
-    "controles_vivos.py",
     "jogar_vivo.py",
     "perfis_vivos.py",
     "conexoes_vivas.py",
@@ -122,17 +121,26 @@ def test_o_socket_e_funcao_e_nao_constante() -> None:
 
 
 def test_a_prova_de_gesto_nao_crava_o_indice_do_card() -> None:
-    """`--prova-gesto` clicava `.ctl[1]` — o SEGUNDO card, sempre."""
+    """A prova botão a botão do piloto das dez abas mira o card da MESA, nunca um índice.
+
+    O piloto antigo da 02 (aposentado em 29/11/2026) clicava `.ctl[1]`, o segundo card, sempre:
+    numa mesa de um controle a prova clicava em `null` e passava calada. O `hefesto_vivo` pede o
+    card pelo `pref` de quem está na mesa (`CLIQUE_COM_ALVO`), e a régua guarda as duas pontas.
+    """
     codigo = "\n".join(
-        linha for linha in _fonte("controles_vivos.py").splitlines()
+        linha for linha in _fonte("hefesto_vivo.py").splitlines()
         if not linha.lstrip().startswith("#")
     )
     assert "querySelectorAll('.ctl')[1]" not in codigo, (
         "a prova de gesto voltou a cravar o segundo card: numa mesa de um "
         "controle a prova clica em `null` e passa calada."
     )
-    assert "querySelectorAll('.ctl').length-1" in codigo, (
-        "a prova de gesto tem de mirar um card que EXISTA em qualquer mesa."
+    assert "querySelectorAll('[data-controle=\"' + p + '\"]')" in codigo, (
+        "a prova de gesto tem de mirar o card de quem está na mesa, pelo `pref`."
+    )
+    assert 'prefs = [c["pref"] for c in self._mesa_de_agora if c.get("pref")]' in codigo, (
+        "os `pref` da prova deixaram de sair da mesa de agora: o clique mira um card que "
+        "talvez não exista."
     )
 
 

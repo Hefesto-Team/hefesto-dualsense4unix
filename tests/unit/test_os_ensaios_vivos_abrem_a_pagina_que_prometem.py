@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Os cinco ensaios vivos abrem a página que prometem — e não saem verdes sem a página."""
+"""Os quatro ensaios vivos abrem a página que prometem — e não saem verdes sem a página."""
 from __future__ import annotations
 
 import pathlib
@@ -11,7 +11,6 @@ PILOTOS = RAIZ / "scripts" / "tela"
 
 ENSAIOS = (
     "jogar_vivo.py",
-    "controles_vivos.py",
     "conexoes_vivas.py",
     "sistema_viva.py",
     "perfis_vivos.py",
@@ -19,7 +18,7 @@ ENSAIOS = (
 
 
 def _casa(nome: str) -> pathlib.Path:
-    """A pasta do ensaio: a interface (a 02) ou a dos pilotos de uma aba só."""
+    """A pasta do ensaio: a interface ou a dos pilotos de uma aba só."""
     return INTERFACE if (INTERFACE / nome).is_file() else PILOTOS
 
 
@@ -37,7 +36,7 @@ def _caminho_da_pagina(fonte: str) -> pathlib.Path | None:
     return INTERFACE.parent / nome.group(1)
 
 
-def test_as_cinco_ensaios_apontam_para_uma_pagina_que_existe() -> None:
+def test_os_quatro_ensaios_apontam_para_uma_pagina_que_existe() -> None:
     faltam = []
     for nome in ENSAIOS:
         arq = _casa(nome) / nome
@@ -45,7 +44,7 @@ def test_as_cinco_ensaios_apontam_para_uma_pagina_que_existe() -> None:
         alvo = _caminho_da_pagina(arq.read_text(encoding="utf-8"))
         assert alvo is not None, (
             f"{nome} não declara `PAGINA = …` numa forma que esta régua leia — "
-            "declare-a como as outras quatro, ou ensine a régua a lê-la")
+            "declare-a como as outras três, ou ensine a régua a lê-la")
         if not alvo.exists():
             faltam.append(f"{nome} -> {alvo}")
     assert not faltam, (
@@ -79,7 +78,7 @@ def _recusa_a_pagina_ausente(fonte: str) -> bool:
     return False
 
 
-def test_as_cinco_ensaios_recusam_a_pagina_ausente_e_a_volta_zero() -> None:
+def test_os_quatro_ensaios_recusam_a_pagina_ausente_e_a_volta_zero() -> None:
     """A guarda que faz o `rc` contar. Sem a guarda, achar o defeito acima é sorte."""
     sem_guarda_da_pagina, sem_guarda_da_volta = [], []
     for nome in ENSAIOS:

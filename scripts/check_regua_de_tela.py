@@ -24,7 +24,7 @@ PREFIXOS_DE_REGUA = ("regua", "conferir", "olhar", "medir")
 
 PASTAS_DE_REGUA = ("src/hefesto_dualsense4unix/interface", "scripts", "scripts/tela")
 
-A_PONTE_JS = "src/hefesto_dualsense4unix/interface/controles_vivos.py"
+A_PONTE_JS = "src/hefesto_dualsense4unix/interface/hefesto_vivo.py"
 
 FERRAMENTAS = "src/hefesto_dualsense4unix/interface"
 

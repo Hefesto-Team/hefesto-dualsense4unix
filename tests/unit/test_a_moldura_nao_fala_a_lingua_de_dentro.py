@@ -22,7 +22,6 @@ O_QUE_ELE_LE = (
     "src/hefesto_dualsense4unix/utils/identidade.py",
     "packaging/hefesto-dualsense4unix.desktop",
     "assets/hefesto-dualsense4unix.service",
-    "src/hefesto_dualsense4unix/interface/controles_vivos.py",
     "scripts/tela/jogar_vivo.py",
     "scripts/tela/conexoes_vivas.py",
     "scripts/tela/sistema_viva.py",

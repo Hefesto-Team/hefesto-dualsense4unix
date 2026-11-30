@@ -37,7 +37,7 @@ UMA_ABA = "src/hefesto_dualsense4unix/interface/aba06.py"
 UMA_PAGINA = "src/hefesto_dualsense4unix/interface/paginas/06-navegacao.html"
 O_WIDGET = "src/hefesto_dualsense4unix/interface/cartao_do_controle.py"
 UMA_REGUA = "scripts/tela/regua_popup.py"
-A_PONTE = "src/hefesto_dualsense4unix/interface/controles_vivos.py"
+A_PONTE = "src/hefesto_dualsense4unix/interface/hefesto_vivo.py"
 UM_PYTEST = "tests/unit/test_o_gesto_chega.py"
 UMA_PROSA = "src/hefesto_dualsense4unix/interface/CORRECOES.md"
 

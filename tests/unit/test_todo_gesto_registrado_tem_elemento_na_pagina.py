@@ -124,7 +124,7 @@ SEM_ELEMENTO_ACHADO: dict[tuple[str, str], str] = {
 }
 
 
-PILOTOS = frozenset({"hefesto_vivo.py", "mesa_viva.py", "controles_vivos.py"})
+PILOTOS = frozenset({"hefesto_vivo.py", "mesa_viva.py"})
 
 
 def _arquivos_da_tela() -> list[tuple[Path, str]]:
