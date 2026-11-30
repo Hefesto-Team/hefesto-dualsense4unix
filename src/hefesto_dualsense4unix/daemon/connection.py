@@ -711,6 +711,7 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
 
         from hefesto_dualsense4unix.profiles.loader import o_perfil_de_fora_do_jogo
         from hefesto_dualsense4unix.profiles.manager import (
+            OutraAtivacaoEntrouError,
             ProfileManager,
             _canal_do_ps,
             ligar_o_freestyle,
@@ -736,9 +737,15 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
         if getattr(daemon, "_native_mode", False):
             logger.info("last_profile_restore_skipped_native_mode", name=name)
             return
-        ja_vale = getattr(store, "active_profile", None)
-        if isinstance(ja_vale, str) and ja_vale and not mesmo_slug(ja_vale, name):
-            logger.info("a_escolha_nao_entra_por_cima", name=name, ja_vale=ja_vale)
+
+        def a_escolha_pode_entrar() -> bool:
+            ja_vale = getattr(store, "active_profile", None)
+            if isinstance(ja_vale, str) and ja_vale and not mesmo_slug(ja_vale, name):
+                logger.info("a_escolha_nao_entra_por_cima", name=name, ja_vale=ja_vale)
+                return False
+            return True
+
+        if not a_escolha_pode_entrar():
             return
         manager = ProfileManager(
             controller=daemon.controller,
@@ -758,7 +765,11 @@ async def restore_last_profile(daemon: DaemonProtocol) -> None:
         )
 
         try:
-            await daemon._run_blocking(partial(manager.activate, name, origin="system"))
+            await daemon._run_blocking(
+                partial(manager.activate, name, origin="system", so_se=a_escolha_pode_entrar)
+            )
+        except OutraAtivacaoEntrouError:
+            return
         except Exception as exc:
             logger.warning("last_profile_restore_failed", name=name, err=str(exc))
             return
