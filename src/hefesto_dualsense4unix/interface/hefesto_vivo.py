@@ -4215,7 +4215,7 @@ def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str 
     achar = achar or shutil.which
     pasta = pathlib.Path(tempfile.mkdtemp(prefix="hv-raiz-")).resolve()
     ambiente[RAIZ_DE_MENTIRA_LOG] = str(pasta / "chamadas.log")
-    for nome, texto in (("sudo", _SUDO_DE_MENTIRA), ("atualizador-raiz", _AJUDANTE_DE_MENTIRA)):
+    for nome, texto in {"sudo": _SUDO_DE_MENTIRA, "atualizador-raiz": _AJUDANTE_DE_MENTIRA}.items():
         arquivo = pasta / nome
         arquivo.write_text(texto, encoding="utf-8")
         arquivo.chmod(arquivo.stat().st_mode | stat.S_IXUSR)
