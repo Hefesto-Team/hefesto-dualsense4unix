@@ -4212,7 +4212,6 @@ def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str 
     import tempfile
 
     ambiente = os.environ if ambiente is None else ambiente
-    achar = achar or shutil.which
     pasta = pathlib.Path(tempfile.mkdtemp(prefix="hv-raiz-")).resolve()
     ambiente[RAIZ_DE_MENTIRA_LOG] = str(pasta / "chamadas.log")
     for nome, texto in {"sudo": _SUDO_DE_MENTIRA, "atualizador-raiz": _AJUDANTE_DE_MENTIRA}.items():
@@ -4221,7 +4220,7 @@ def declarar_a_raiz_de_mentira(ambiente: Any = None, achar: Callable[[str], str 
         arquivo.chmod(arquivo.stat().st_mode | stat.S_IXUSR)
     ambiente["PATH"] = f"{pasta}{os.pathsep}{ambiente.get('PATH', '')}"
     ambiente[AJUDANTE_DO_ATUALIZADOR] = str(pasta / "atualizador-raiz")
-    achado = achar("sudo")
+    achado = achar("sudo") if achar else shutil.which("sudo", path=ambiente["PATH"])
     if achado is None or pathlib.Path(achado).resolve() != pasta / "sudo":
         shutil.rmtree(pasta, ignore_errors=True)
         raise SystemExit(f"GUARDA: o sudo é {achado}, não o de mentira: o piloto não sobe com o root ao alcance")
