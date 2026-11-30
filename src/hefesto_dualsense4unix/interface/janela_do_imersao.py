@@ -171,6 +171,11 @@ def pagina(aba: str = "", controles: int = 4) -> str:
         raise SystemExit("ERRO: a janela de exemplo não está uma vez na 07 do desenho; rode o "
                          "aba07.py antes")
     doc = base.replace(velha, exp.janela_da_extensao(miolo(aba, controles)), 1)
+    vitrine = exp.janela_da_vitrine() + "\n\n"
+    if doc.count(vitrine) != 1:
+        raise SystemExit("ERRO: a janela da Vitrine não está uma vez na 07 do desenho; rode o "
+                         "aba07.py antes")
+    doc = doc.replace(vitrine, "", 1)
     inicio = doc.index(f'<div class="tela-nova" id="{exp.JANELAS[0]}">')
     fim = doc.index('<div class="tela-nova" id="modificacao">')
     if any(f'id="{j}"' not in doc[inicio:fim] for j in exp.JANELAS[:-1]):
