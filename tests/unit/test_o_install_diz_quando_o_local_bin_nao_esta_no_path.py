@@ -36,7 +36,8 @@ def _linha_da_chave() -> str:
 def _rodar(tmp_path: Path, trecho: str, path: str) -> str:
     casa = tmp_path / "casa"
     casa.mkdir(exist_ok=True)
-    roteiro = (f'set -euo pipefail\nBIN_DIR="{casa}/.local/bin"\n{_funcoes()}\n{trecho}\n')
+    roteiro = (f'set -euo pipefail\nBIN_DIR="{casa}/.local/bin"\nROOT_DIR="{casa}/clone"\n'
+               f"{_funcoes()}\n{trecho}\n")
     feito = subprocess.run(
         ["bash", "-c", roteiro], capture_output=True, text=True, timeout=30, check=False,
         env={"PATH": path.replace("@CASA@", str(casa)), "HOME": str(casa)},
@@ -57,6 +58,7 @@ def test_com_a_pasta_no_path_o_nome_curto_basta(tmp_path: Path, path: str) -> No
     assert f" Abrir:       {GUI}\n" in saida, saida
     assert ".local/bin" not in saida
     assert "sair e entrar na sessão" not in saida
+    assert " Desinstalar: hefesto-desinstalar\n" in saida
 
 
 @pytest.mark.parametrize("path", SEM_A_PASTA)
@@ -68,7 +70,7 @@ def test_sem_a_pasta_no_path_o_fim_mostra_o_caminho_completo_e_o_login(
     assert f" Abrir:       {casa}/.local/bin/{GUI}\n" in saida, saida
     assert "sair e entrar na sessão" in saida
     assert "Arch" in saida
-    assert " Desinstalar: ./uninstall.sh\n" in saida
+    assert f" Desinstalar: {casa}/.local/bin/hefesto-desinstalar\n" in saida
 
 
 @pytest.mark.parametrize("path", ["/usr/bin:@CASA@/.local/bin", "/usr/bin:/bin"])
