@@ -4,7 +4,12 @@
  * um jogo faz, e diz em JSON, uma linha por prova, o que achou:
  *
  *   contagem  quantos HID Sony, quantas vagas XInput e quantos devices
- *             KSCATEGORY_AUDIO por ContainerId o jogo vê;
+ *             KSCATEGORY_AUDIO por ContainerId o jogo vê (o HID é aberto com
+ *             acesso 0 e fechado antes de contar as vagas: o jogo só XInput);
+ *   contagem-com-nativo
+ *             abre o HID Sony com leitura e escrita, lê um input report (o que
+ *             um jogo de HID nativo faz), conta as vagas XInput com o handle
+ *             ainda aberto e só então o fecha: o jogo que lê o nativo;
  *   haptica   acha o endpoint de saída pelo ContainerId do HID Sony (o caminho
  *             do setupapi que a RE Engine usa) e toca um pulso conhecido nos
  *             canais 3-4; a rodada o mede no monitor do nó;
@@ -39,6 +44,7 @@
 #define PULSO_MS 300
 #define TOM_HZ 440.0
 #define MAX_CONTAINERS 32
+#define LEITURA_MS 1500
 
 /* O efeito conhecido do gatilho: o report 0x02 do cabo, 48 bytes, com o
  * gatilho direito em modo rígido (0x01), início 0x40 e força 0xA0. */
@@ -64,6 +70,18 @@ static int container_do_device(HDEVINFO set, SP_DEVINFO_DATA *dev, GUID *saida)
     return SetupDiGetDevicePropertyW(set, dev, &DEVPKEY_Device_ContainerId, &tipo,
                                      (PBYTE)saida, sizeof(*saida), NULL, 0)
            && tipo == DEVPROP_TYPE_GUID;
+}
+
+static int contar_vagas(char *ordem)
+{
+    int vagas = 0;
+    for (DWORD v = 0; v < XUSER_MAX_COUNT; v++) {
+        XINPUT_STATE st;
+        int ligada = XInputGetState(v, &st) == ERROR_SUCCESS;
+        vagas += ligada;
+        ordem[v] = ligada ? '1' : '0';
+    }
+    return vagas;
 }
 
 static void contar_hid(void)
@@ -99,14 +117,8 @@ static void contar_hid(void)
     }
     SetupDiDestroyDeviceInfoList(set);
 
-    int vagas = 0;
     char ordem[16] = "";
-    for (DWORD v = 0; v < XUSER_MAX_COUNT; v++) {
-        XINPUT_STATE st;
-        int ligada = XInputGetState(v, &st) == ERROR_SUCCESS;
-        vagas += ligada;
-        ordem[v] = ligada ? '1' : '0';
-    }
+    int vagas = contar_vagas(ordem);
 
     GUID vistos[MAX_CONTAINERS];
     int contas[MAX_CONTAINERS], n = 0;
@@ -139,6 +151,39 @@ static void contar_hid(void)
         printf("%s\"%s\":%d", j ? "," : "", g, contas[j]);
     }
     printf("}}\n");
+}
+
+static void contar_com_o_nativo_aberto(void)
+{
+    int abriu = 0, leu = 0, vagas = 0;
+    DWORD lidos = 0;
+    char ordem[16] = "";
+    if (tem_container_sony) {
+        HANDLE h = CreateFileW(caminho_sony, GENERIC_READ | GENERIC_WRITE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+                               FILE_FLAG_OVERLAPPED, NULL);
+        if (h != INVALID_HANDLE_VALUE) {
+            unsigned char entrada[128];
+            OVERLAPPED ov;
+            memset(&ov, 0, sizeof(ov));
+            ov.hEvent = CreateEventW(NULL, TRUE, FALSE, NULL);
+            abriu = 1;
+            if (ReadFile(h, entrada, sizeof(entrada), NULL, &ov) || GetLastError() == ERROR_IO_PENDING) {
+                if (WaitForSingleObject(ov.hEvent, LEITURA_MS) == WAIT_OBJECT_0) {
+                    leu = GetOverlappedResult(h, &ov, &lidos, FALSE) && lidos > 0;
+                } else {
+                    CancelIo(h);
+                    GetOverlappedResult(h, &ov, &lidos, TRUE);
+                }
+            }
+            vagas = contar_vagas(ordem);
+            CloseHandle(ov.hEvent);
+            CloseHandle(h);
+        }
+    }
+    printf("{\"prova\":\"contagem-com-nativo\",\"abriu\":%s,\"leu\":%s,\"bytes_lidos\":%lu,"
+           "\"vagas_xinput\":%d,\"ordem_xinput\":\"%s\"}\n",
+           abriu ? "true" : "false", leu ? "true" : "false", (unsigned long)lidos, vagas, ordem);
 }
 
 static IMMDevice *endpoint_do_container(EDataFlow fluxo)
@@ -300,6 +345,7 @@ int main(void)
 {
     CoInitializeEx(NULL, COINIT_MULTITHREADED);
     contar_hid();
+    contar_com_o_nativo_aberto();
     provar_haptica();
     provar_gatilho();
     provar_microfone();

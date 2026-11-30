@@ -600,3 +600,130 @@ def test_o_plastico_do_cabo_grava_o_output_que_o_host_escreve_no_gadget(tmp_path
         os.close(fd)
     assert lidos == 1
     assert gravado.read_text(encoding="utf-8") == _OUTPUT_DO_GATILHO + "\n"
+
+
+SONDA_FONTE = RAIZ / "assets" / "sonda-proton" / "sonda.c"
+PROVA_COM_NATIVO = (
+    '{"prova":"contagem-com-nativo","abriu":true,"leu":true,"bytes_lidos":64,'
+    '"vagas_xinput":2,"ordem_xinput":"11"}'
+)
+
+
+def _sonda_com(prova: str) -> str:
+    return SONDA_QUE_PASSA + "\n" + prova if prova else SONDA_QUE_PASSA
+
+
+def _relato_da_perna(r: ModuleType, monkeypatch: pytest.MonkeyPatch, sonda: str) -> dict[str, Any]:
+    monkeypatch.setattr(r, "rodar_a_sonda", lambda *_a, **_k: sonda)
+    resultado = r.rodada(Path("/nada"), Path("/nada"), _Ensaio(r), _so_dualsense(r))
+    assert resultado.estado() == qp.VEREDITO_PASSOU
+    (caso,) = resultado.relato.values()
+    json.dumps(resultado.relato)
+    return caso
+
+
+def test_a_rodada_separa_as_vagas_de_antes_e_de_com_o_nativo_aberto(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: cada contagem sai da sua prova, e os
+    números diferem de propósito para a troca aparecer. Mordidas: ler a `contagem-com-nativo`
+    no lugar da `contagem` (ou o contrário) reprova as duas primeiras linhas; tirar a prova
+    nova do relato reprova as quatro últimas."""
+    caso = _relato_da_perna(r, monkeypatch, _sonda_com(PROVA_COM_NATIVO))
+    assert caso["vagas_xinput"] == 1 and caso["ordem_xinput"] == "0"
+    assert caso["b_so_xinput_ve_o_controle"] is True
+    assert caso["a_le_o_nativo"] == "medido"
+    assert caso["vagas_xinput_com_nativo"] == 2 and caso["ordem_xinput_com_nativo"] == "11"
+    assert caso["a_ve_o_controle_com_o_nativo"] is True
+
+
+@pytest.mark.parametrize(
+    ("prova", "motivo"),
+    [
+        ("", "não trouxe a prova contagem-com-nativo"),
+        (
+            '{"prova":"contagem-com-nativo","abriu":false,"leu":false,"bytes_lidos":0,'
+            '"vagas_xinput":0,"ordem_xinput":""}',
+            "não abriu o HID Sony nativo",
+        ),
+        (
+            '{"prova":"contagem-com-nativo","abriu":true,"leu":false,"bytes_lidos":0,'
+            '"vagas_xinput":0,"ordem_xinput":"0000"}',
+            "nenhum input report chegou",
+        ),
+    ],
+)
+def test_o_caso_a_sem_a_prova_boa_sai_nao_medido_e_nunca_zero_vagas(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, prova: str, motivo: str
+) -> None:
+    """Mordida: julgar a prova ausente (ou a que não abriu o HID) como «0 vagas» põe a chave
+    `vagas_xinput_com_nativo` no relato com zero e reprova aqui."""
+    caso = _relato_da_perna(r, monkeypatch, _sonda_com(prova))
+    assert str(caso["a_le_o_nativo"]).startswith("não medido"), caso
+    assert motivo in str(caso["a_le_o_nativo"]), caso
+    assert "vagas_xinput_com_nativo" not in caso and "a_ve_o_controle_com_o_nativo" not in caso
+    assert caso["vagas_xinput"] == 1 and caso["b_so_xinput_ve_o_controle"] is True
+
+
+def test_a_mascara_que_nao_e_dualsense_nao_tem_caso_a_nem_b(r: ModuleType) -> None:
+    sonda = r.ler_sonda(_sonda_com(PROVA_COM_NATIVO))
+    assert r.os_casos_da_mascara(r.Caso(1, "cabo", "xbox", False), sonda) == {}
+
+
+def test_a_prova_que_a_rodada_le_e_a_que_a_sonda_imprime(r: ModuleType) -> None:
+    fonte = SONDA_FONTE.read_text(encoding="utf-8")
+    assert f'\\"prova\\":\\"{r.PROVA_COM_NATIVO}\\"' in fonte
+    assert r.PROVA_COM_NATIVO in PROVA_COM_NATIVO
+
+
+def _corpo_da_prova_com_nativo(fonte: str) -> str:
+    inicio = fonte.index("static void contar_com_o_nativo_aberto(void)")
+    return fonte[inicio : fonte.index("\n}\n", inicio)]
+
+
+def _a_sonda_conta_com_o_handle_aberto(fonte: str) -> list[str]:
+    """As razões de a fonte NÃO contar as vagas com o HID nativo aberto; vazio é «conta»."""
+    corpo = _corpo_da_prova_com_nativo(fonte)
+    razoes = []
+    if "GENERIC_READ | GENERIC_WRITE" not in corpo.split("ReadFile")[0]:
+        razoes.append("o HID não abre com leitura e escrita")
+    ordem = ("ReadFile(", "contar_vagas(ordem)", "CloseHandle(h)")
+    ler, contar, fechar = (corpo.find(x) for x in ordem)
+    if min(ler, contar, fechar) < 0:
+        razoes.append("falta a leitura, a contagem ou o fechamento")
+    elif not ler < contar < fechar:
+        razoes.append("a contagem não fica entre a leitura e o fechamento do handle")
+    return razoes
+
+
+def test_a_sonda_conta_as_vagas_depois_de_ler_e_antes_de_fechar_o_hid_nativo() -> None:
+    """A fonte da sonda tem a ordem que o jogo de HID nativo faz. Mordida (a de baixo): fechar o
+    handle antes de contar, como a `contagem` faz, reprova."""
+    fonte = SONDA_FONTE.read_text(encoding="utf-8")
+    assert _a_sonda_conta_com_o_handle_aberto(fonte) == []
+
+
+def test_a_mordida_fechar_o_handle_antes_de_contar_e_a_contagem_de_antes() -> None:
+    fonte = SONDA_FONTE.read_text(encoding="utf-8")
+    corpo = _corpo_da_prova_com_nativo(fonte)
+    recuo = " " * 12
+    linhas = ("vagas = contar_vagas(ordem);", "CloseHandle(ov.hEvent);", "CloseHandle(h);")
+    velho = "".join(f"{recuo}{x}\n" for x in linhas)
+    assert velho in corpo, "a cura que a mordida arranca saiu da sonda"
+    mordida = fonte.replace(
+        corpo,
+        corpo.replace(
+            velho,
+            "            CloseHandle(ov.hEvent);\n            CloseHandle(h);\n"
+            "            vagas = contar_vagas(ordem);\n",
+        ),
+    )
+    assert _a_sonda_conta_com_o_handle_aberto(mordida) != []
+
+
+def test_o_pino_da_sonda_nomeia_a_mesma_etiqueta_da_url_e_a_prova_nova_pede_a_sonda_2() -> None:
+    pino = (RAIZ / "assets" / "sonda-proton" / "pino.txt").read_text(encoding="utf-8")
+    conf = dict(x.split("=", 1) for x in pino.splitlines() if "=" in x and not x.startswith("#"))
+    assert conf["url"].split("/")[-2] == conf["name"], "a etiqueta da url não é o nome do pino"
+    assert conf["name"] != "sonda-proton-1", "a fonte mudou e o pino ainda é o binário da sonda 1"
+    assert conf["sha256"] == "a-medir" or len(conf["sha256"]) == 64
