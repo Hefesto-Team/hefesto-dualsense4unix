@@ -1678,15 +1678,26 @@ FRASE_DA_COMUNIDADE_SEM_JOGO: Final = "O perfil da comunidade precisa ser de um 
 FRASE_DA_COMUNIDADE_ILEGIVEL: Final = "O perfil da comunidade não é um perfil que esta versão leia"
 
 _ENDERECO_COM_SEPARADOR: Final = re.compile(
-    r"(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])", re.I
+    r"(?<![0-9a-f])(?:[0-9a-f]{2}[:_.\-]){5}[0-9a-f]{2}(?![0-9a-f])", re.I
 )
 _ENDERECO_JUNTO: Final = re.compile(r'"([0-9a-f]{12})"', re.I)
 
 
 def _a_comunidade_traz_endereco(dados: Mapping[str, Any]) -> bool:
-    """O texto traz endereço de controle em chave ou valor; a chave do jogador não conta."""
+    """O texto traz endereço de controle em chave ou valor; a chave do jogador não conta.
+
+    A chave de `controllers` se lê como o esquema a lê (`norm_mac`, qualquer grafia).
+    """
     import json
 
+    from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+
+    controles = dados.get("controllers")
+    if isinstance(controles, Mapping):
+        for chave in controles:
+            mac = norm_mac(str(chave)) or ""
+            if len(mac) == 12 and jogador_da_chave(mac) is None:
+                return True
     texto = json.dumps(dados, ensure_ascii=False, default=str)
     if _ENDERECO_COM_SEPARADOR.search(texto):
         return True
