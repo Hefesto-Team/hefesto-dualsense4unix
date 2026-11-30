@@ -198,11 +198,14 @@ ambiente Python do pacote em `/opt/hefesto-dualsense4unix/venv`.
 
 ## Flatpak: o controle não aparece
 
-As regras udev precisam estar no sistema, fora do sandbox:
+As regras udev precisam estar no sistema, fora do sandbox. O ajudante que as grava
+roda num terminal do sistema, fora do Flatpak, e pede a senha de administrador:
 
 ```bash
-flatpak run --command=install-host-udev.sh io.github.hefesto_team.hefesto_dualsense4unix
+sudo bash "$(flatpak info --show-location io.github.hefesto_team.hefesto_dualsense4unix)/files/bin/install-host-udev.sh"
 ```
+
+Rodado de dentro do Flatpak, o ajudante não grava nada: só imprime esse comando.
 
 Depois, reconecte o controle e feche o Hefesto por inteiro antes de abrir de
 novo ([flatpak.md](flatpak.md)).
