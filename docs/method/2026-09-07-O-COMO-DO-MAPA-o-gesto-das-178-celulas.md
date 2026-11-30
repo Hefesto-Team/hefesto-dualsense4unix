@@ -38,6 +38,173 @@ Vinte e oito agentes, um por família de canal: cada um aprendeu a aba inteira
 antes de escrever, e conferiu no produto se o campo citado existe com aquele
 rótulo. Quatorze escreveram, quatorze conferiram.
 
+## A extensão de prova da porta
+
+Nasceu em 30/11/2026 com as 56 células da porta das extensões (`plataforma.porta.*`): o gesto destas células é
+uma extensão de verdade que mostra o tópico. A receita é uma só para as 56; cada célula diz só as
+`permissoes` da célula. A extensão assina cada `ler:<tópico>` do próprio manifesto, um por vez; a
+cada `escrever:<canal>`, escreve uma vez em cada controle da `controles.lista`, do P1 ao P4, com três
+segundos entre um e outro; e anota no diário cada evento e cada resposta. O diário se lê com
+`hefesto-dualsense4unix mod diario prova-porta`. O modo «Prova da porta» que a extensão traz às abas
+Controles, Gatilhos, Iluminação e Vibração é o das células `modo.aba` e `escrever:mira`.
+
+Para montar: `hefesto-dualsense4unix mod novo prova-porta --em ~/prova-porta` cria a pasta com o kit
+(`hefesto_mod.py`); troque o `hefesto-mod.json` e o `servidor.py` da pasta por estes dois, e ponha em <!-- ref-externa: arquivo da extensão de prova, fora desta árvore -->
+`permissoes` as da célula. Na célula de `jogo.memoria`, a receita do jogo (as `entradas` e a `faixa`)
+vai num `memoria.json` ao lado. Entre uma célula e outra, `hefesto-dualsense4unix mod remover
+prova-porta` tira a instalada, e a pasta fica para a próxima.
+
+O `hefesto-mod.json`:
+
+```json
+{
+  "id": "prova-porta",
+  "nome": "Prova da porta",
+  "versao": "0.1.0",
+  "api": ">=2,<3",
+  "licenca": "GPL-3.0-or-later",
+  "descricao": "Anota no diário o que a porta entrega e responde.",
+  "tipos": [
+    "processo"
+  ],
+  "processo": {
+    "executar": [
+      "python3",
+      "-I",
+      "servidor.py"
+    ]
+  },
+  "permissoes": [
+    "ler:botoes"
+  ],
+  "modos_de_aba": [
+    {
+      "id": "prova-porta",
+      "rotulo": "Prova da porta",
+      "dica": "O modo da extensão de prova da porta.",
+      "abas": [
+        "02",
+        "03",
+        "04",
+        "05"
+      ]
+    }
+  ]
+}
+```
+
+O `servidor.py`: <!-- ref-externa: arquivo da extensão de prova, fora desta árvore -->
+
+```python
+"""Prova da porta: lê o que o manifesto deixa ler e escreve, uma vez em cada controle, o que ele deixa escrever."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+if str(AQUI) not in sys.path:
+    sys.path.insert(0, str(AQUI))
+
+import hefesto_mod as kit  # noqa: E402
+
+PADRAO = {"golpes": [[0, 400, 160, 1.0]]}
+ESCRITAS = {
+    "escrever:luz": ("luz.set", {"rgb": [255, 255, 0], "ate_ms": 5000}),
+    "escrever:vibracao": ("vibracao.set", {"fraco": 200, "forte": 200, "ate_ms": 2000}),
+    "escrever:gatilho": ("gatilho.set", {"lado": "direito", "modo": "Feedback", "params": [2, 7],
+                                         "ate_ms": 10000}),
+    "escrever:haptica": ("haptica.tocar", {"id": "prova", "forca": 1.0, "lado": "esquerdo",
+                                           "ate_ms": 2000}),
+    "escrever:som": ("som.tocar", {"som": "prova", "volume": 0.6}),
+    "escrever:leds": ("leds.set", {"mascara": 17, "ate_ms": 5000}),
+    "escrever:corpo": ("corpo.ligar", {"gatilhos": {"tipo": "tranco", "forca": 1.0},
+                                       "ate_ms": 10000}),
+    "escrever:alto_falante": ("alto_falante.ligar", {"fonte": "tudo", "volume": 1.0,
+                                                     "ate_ms": 10000}),
+    "escrever:mira": ("mira.ligada", {"ligada": False}),
+}
+REGISTROS = {"escrever:haptica": "haptica.registrar", "escrever:som": "som.registrar"}
+ESTADO_COM_APARELHO = {"ligado": True, "nivel": 5, "aparelhos": [{"nome": "Aparelho de prova"}]}
+
+
+def extra(topico: str) -> dict:
+    if topico == "entradas":
+        return {"dedos": True}
+    receita = AQUI / "memoria.json"
+    if topico == "jogo.memoria" and receita.is_file():
+        return {"memoria": json.loads(receita.read_text(encoding="utf-8"))}
+    return {}
+
+
+def permissoes() -> list[str]:
+    manifesto = json.loads((AQUI / "hefesto-mod.json").read_text(encoding="utf-8"))
+    return [str(p) for p in manifesto.get("permissoes", [])]
+
+
+async def anotar(porta: kit.Porta, metodo: str, params: dict, quem: str = "") -> None:
+    try:
+        resposta = await porta.pedir(metodo, params)
+    except kit.RecusaDaPorta as recusa:
+        resposta = {"recusa": str(recusa), "codigo": recusa.codigo}
+    kit.diario(f"{quem}{metodo}: {json.dumps(resposta, ensure_ascii=False)}")
+
+
+async def escrever(porta: kit.Porta, pedidas: list[str], espera_s: float = 3.0) -> None:
+    for permissao in pedidas:
+        if permissao in REGISTROS:
+            await anotar(porta, REGISTROS[permissao], {"id": "prova", **PADRAO})
+    lista = await porta.pedir("controles.lista")
+    for controle in lista.get("controles", []):
+        quem = f"P{controle.get('jogador')} {controle.get('transporte')} "
+        for permissao in pedidas:
+            metodo, params = ESCRITAS[permissao]
+            await anotar(porta, metodo, {"uniq": controle.get("uniq"), **params}, quem)
+        await asyncio.sleep(espera_s)
+
+
+async def ouvir(porta: kit.Porta, fim: asyncio.Event) -> None:
+    while True:
+        evento = await porta.eventos.get()
+        if evento.get("method") == "porta.fechou":
+            fim.set()
+            return
+        kit.diario(json.dumps(evento.get("params"), ensure_ascii=False))
+
+
+async def principal(ambiente: kit.Ambiente) -> None:
+    fim = kit.fim_pelo_sinal()
+    porta = await kit.abrir_a_porta(ambiente)
+    pedidas = permissoes()
+    topicos = [p.split(":", 1)[1] for p in pedidas if p.startswith("ler:")]
+    if "ler:acessorios.gesto" in pedidas:
+        await anotar(porta, "acessorios.estado", ESTADO_COM_APARELHO)
+    for topico in topicos:
+        await anotar(porta, "eventos.assinar", {"topicos": [topico], **extra(topico)})
+    if "jogo.tela" in topicos:
+        await anotar(porta, "tela.ver", {})
+    tarefas = [asyncio.create_task(ouvir(porta, fim)),
+               asyncio.create_task(escrever(porta, [p for p in pedidas if p in ESCRITAS]))]
+    await fim.wait()
+    porta.fechar()
+    for tarefa in tarefas:
+        tarefa.cancel()
+    for tarefa in tarefas:
+        with contextlib.suppress(asyncio.CancelledError, ConnectionError):
+            await tarefa
+
+
+def main() -> int:
+    return kit.rodar(principal)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+```
+
 ---
 
 ---
@@ -7791,3 +7958,1977 @@ rótulo. Quatorze escreveram, quatorze conferiram.
 * **P2** — No CABO, testemunha: parado.
 
 **A armadilha.** Três. (1) NINGUÉM VIU AINDA a Steam navegar por este modo: o mapa diz «incerto». Anote a contagem que vir. (2) Dois passos por toque com «Steam» escolhido é o passo duplo: anote em qual cartão ele aconteceu. (3) Pelo rádio, um toque que a Steam não viu pode ser a seleção que demorou a chegar: espere um segundo antes de anotar «nenhuma», e se a demora se repetir, anote a demora, que é o achado próprio do rádio.
+
+---
+
+## mapa-entrada.troca-cabo — Troca de botões: um botão faz o papel de outro (por perfil e por controle) · cabo
+
+*Célula:* `entrada.troca @ cabo`
+
+**O que isto prova.** Prova que a troca de botões do perfil vale nos controles do cabo: com a Cruz trocada por Quadrado, o controle virtual recebe Quadrado quando a Cruz é apertada, só nos controles acesos em «Vale para».
+
+**Onde olhar.** Na aba Conexões, o botão «Mapa do controle» abre o mapa: no alto, «Perfil» e «Vale para», com um chip por controle (o nome do plástico e USB ou BT). Clicar num botão da lista abre «… vira», com as abas «Controle», «Mouse», «Teclado» e «Sequência»; embaixo, «Guardar». A resposta não está no Hefesto: a aba Controles mostra o botão físico, sem a troca. Quem responde é um testador de controle que leia o controle virtual (o `evtest` no terminal, ou uma página de teste de controle).
+
+**Os passos.**
+
+1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+2. Abra a aba Conexões e clique em «Mapa do controle».
+3. Em «Perfil», escolha o perfil que está ativo agora.
+4. Em «Vale para», deixe acesos só os chips que dizem USB.
+5. Clique na Cruz, escolha a aba «Controle» e clique em «Quadrado».
+6. Clique em «Guardar».
+7. Abra o testador de controle no controle virtual do Hefesto.
+8. Aperte a Cruz do P1 e anote o botão que o testador mostrou.
+9. Aperte a Cruz do P2 e anote o botão que o testador mostrou.
+10. Aperte a Cruz do P3 e anote o botão que o testador mostrou.
+11. Volte ao «Mapa do controle», clique na Cruz, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** A Cruz do P1 e a do P2 chegam ao controle virtual como Quadrado, e a do P3, fora de «Vale para», segue Cruz. Depois do «Sem mudança», a Cruz volta a ser Cruz.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P2** — No CABO, e é o segundo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada.
+
+---
+
+## mapa-entrada.sequencia-cabo — Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual) · cabo
+
+*Célula:* `entrada.sequencia @ cabo`
+
+**O que isto prova.** Prova que a sequência gravada num botão toca no controle virtual a partir dos controles do cabo: um aperto vira a lista de botões, na ordem e no ritmo gravados.
+
+**Onde olhar.** No «Mapa do controle» (aba Conexões), clicar num botão abre «… vira»; a aba «Sequência» tem «Gravar a sequência», os passos gravados, «Ao apertar» («Toca uma vez», «Repete enquanto eu segurar», «Liga e desliga»), «Ritmo» e «Tocar para ouvir». A resposta é o testador de controle no controle virtual (o `evtest` no terminal, ou uma página de teste de controle).
+
+**Os passos.**
+
+1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+2. Abra a aba Conexões e clique em «Mapa do controle».
+3. Em «Perfil», escolha o perfil ativo; em «Vale para», deixe acesos só os chips que dizem USB.
+4. Clique no R1, escolha a aba «Sequência» e clique em «Gravar a sequência».
+5. No P1, aperte Cruz, Círculo e Quadrado, nessa ordem, e clique de novo em «Gravar a sequência» para parar.
+6. Confira que os três passos apareceram, escolha «Toca uma vez» em «Ao apertar» e clique em «Guardar».
+7. Abra o testador de controle no controle virtual do Hefesto.
+8. Aperte o R1 do P1 uma vez e anote a ordem dos botões que o testador mostrou.
+9. Aperte o R1 do P2 uma vez e anote a ordem.
+10. Aperte o R1 do P3 e anote se ele chegou como R1.
+11. Volte ao «Mapa do controle», clique no R1, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** O R1 do P1 e o do P2 viram Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o R1 do P3, fora de «Vale para», segue R1.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P2** — No CABO, e é o segundo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle que você usar: grave pelo P1, que é do cabo. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca.
+
+---
+
+## mapa-entrada.acao_de_tecla-cabo — Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador · cabo
+
+*Célula:* `entrada.acao_de_tecla @ cabo`
+
+**O que isto prova.** Prova que um botão ligado a uma tecla digita no computador a partir dos controles do cabo, por um teclado virtual.
+
+**Onde olhar.** No «Mapa do controle» (aba Conexões), clicar num botão abre «… vira»; a aba «Teclado» tem «Gravar tecla» e as teclas prontas («Enter», «Esc», «Espaço»…). A tecla e o mouse valem para todos os controles, pelo perfil, e não pelos chips de «Vale para». A resposta é um editor de texto aberto na frente.
+
+**Os passos.**
+
+1. Abra a aba Conexões e clique em «Mapa do controle».
+2. Em «Perfil», escolha o perfil ativo.
+3. Clique no Triângulo, escolha a aba «Teclado» e clique em «Gravar tecla».
+4. Aperte a tecla A do teclado do computador e clique em «Guardar».
+5. Abra um editor de texto e deixe-o na frente.
+6. Aperte o Triângulo do P1 três vezes e confira que apareceram três letras a.
+7. Aperte o Triângulo do P2 três vezes e confira mais três letras a.
+8. Volte ao «Mapa do controle», clique no Triângulo, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** Cada aperto do Triângulo do P1 e do P2 digita uma letra a no editor, uma por aperto.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P2** — No CABO, e é o segundo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A tecla vale para os quatro pelo perfil, então ele também digita; a volta dele é a linha do rádio.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o editor de texto é a prova, e não é preciso jogo. (2) A tecla vale para os quatro controles: o P3 também digitaria, e a volta dele é a linha do rádio. (3) No Modo Nativo o tique congela e nada digita, de propósito.
+
+---
+
+## mapa-entrada.troca-radio — Troca de botões: um botão faz o papel de outro (por perfil e por controle) · rádio
+
+*Célula:* `entrada.troca @ rádio`
+
+**O que isto prova.** Prova que a troca de botões do perfil vale nos controles do rádio: com a Cruz trocada por Quadrado, o controle virtual recebe Quadrado quando a Cruz é apertada, só nos controles acesos em «Vale para».
+
+**Onde olhar.** Na aba Conexões, o botão «Mapa do controle» abre o mapa: no alto, «Perfil» e «Vale para», com um chip por controle (o nome do plástico e USB ou BT). Clicar num botão da lista abre «… vira», com as abas «Controle», «Mouse», «Teclado» e «Sequência»; embaixo, «Guardar». A resposta não está no Hefesto: a aba Controles mostra o botão físico, sem a troca. Quem responde é um testador de controle que leia o controle virtual (o `evtest` no terminal, ou uma página de teste de controle).
+
+**Os passos.**
+
+1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+2. Abra a aba Conexões e clique em «Mapa do controle».
+3. Em «Perfil», escolha o perfil que está ativo agora.
+4. Em «Vale para», deixe acesos só os chips que dizem BT.
+5. Clique na Cruz, escolha a aba «Controle» e clique em «Quadrado».
+6. Clique em «Guardar».
+7. Abra o testador de controle no controle virtual do Hefesto.
+8. Aperte a Cruz do P3 e anote o botão que o testador mostrou.
+9. Aperte a Cruz do P4 e anote o botão que o testador mostrou.
+10. Aperte a Cruz do P1 e anote o botão que o testador mostrou.
+11. Volte ao «Mapa do controle», clique na Cruz, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** A Cruz do P3 e a do P4 chegam ao controle virtual como Quadrado, e a do P1, fora de «Vale para», segue Cruz. Depois do «Sem mudança», a Cruz volta a ser Cruz.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada.
+
+---
+
+## mapa-entrada.sequencia-radio — Sequência: um botão toca uma lista de botões com tempos (grava no controle, toca no controle virtual) · rádio
+
+*Célula:* `entrada.sequencia @ rádio`
+
+**O que isto prova.** Prova que a sequência gravada num botão toca no controle virtual a partir dos controles do rádio: um aperto vira a lista de botões, na ordem e no ritmo gravados.
+
+**Onde olhar.** No «Mapa do controle» (aba Conexões), clicar num botão abre «… vira»; a aba «Sequência» tem «Gravar a sequência», os passos gravados, «Ao apertar» («Toca uma vez», «Repete enquanto eu segurar», «Liga e desliga»), «Ritmo» e «Tocar para ouvir». A resposta é o testador de controle no controle virtual (o `evtest` no terminal, ou uma página de teste de controle).
+
+**Os passos.**
+
+1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+2. Abra a aba Conexões e clique em «Mapa do controle».
+3. Em «Perfil», escolha o perfil ativo; em «Vale para», deixe acesos só os chips que dizem BT.
+4. Clique no R1, escolha a aba «Sequência» e clique em «Gravar a sequência».
+5. No P3, aperte Cruz, Círculo e Quadrado, nessa ordem, e clique de novo em «Gravar a sequência» para parar.
+6. Confira que os três passos apareceram, escolha «Toca uma vez» em «Ao apertar» e clique em «Guardar».
+7. Abra o testador de controle no controle virtual do Hefesto.
+8. Aperte o R1 do P3 uma vez e anote a ordem dos botões que o testador mostrou.
+9. Aperte o R1 do P4 uma vez e anote a ordem.
+10. Aperte o R1 do P1 e anote se ele chegou como R1.
+11. Volte ao «Mapa do controle», clique no R1, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** O R1 do P3 e o do P4 viram Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o R1 do P1, fora de «Vale para», segue R1.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle que você usar: grave pelo P3, que é do rádio. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca.
+
+---
+
+## mapa-entrada.acao_de_tecla-radio — Ação de teclado de um botão (tecla, combinação, «Abrir a Steam»): o botão digita no computador · rádio
+
+*Célula:* `entrada.acao_de_tecla @ rádio`
+
+**O que isto prova.** Prova que um botão ligado a uma tecla digita no computador a partir dos controles do rádio, por um teclado virtual.
+
+**Onde olhar.** No «Mapa do controle» (aba Conexões), clicar num botão abre «… vira»; a aba «Teclado» tem «Gravar tecla» e as teclas prontas («Enter», «Esc», «Espaço»…). A tecla e o mouse valem para todos os controles, pelo perfil, e não pelos chips de «Vale para». A resposta é um editor de texto aberto na frente.
+
+**Os passos.**
+
+1. Abra a aba Conexões e clique em «Mapa do controle».
+2. Em «Perfil», escolha o perfil ativo.
+3. Clique no Triângulo, escolha a aba «Teclado» e clique em «Gravar tecla».
+4. Aperte a tecla A do teclado do computador e clique em «Guardar».
+5. Abra um editor de texto e deixe-o na frente.
+6. Aperte o Triângulo do P3 três vezes e confira que apareceram três letras a.
+7. Aperte o Triângulo do P4 três vezes e confira mais três letras a.
+8. Volte ao «Mapa do controle», clique no Triângulo, clique em «Sem mudança» e em «Guardar».
+
+**Passa quando.** Cada aperto do Triângulo do P3 e do P4 digita uma letra a no editor, uma por aperto.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A tecla vale para os quatro pelo perfil, então ele também digita; a volta dele é a linha do cabo.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o editor de texto é a prova, e não é preciso jogo. (2) A tecla vale para os quatro controles: o P1 também digitaria, e a volta dele é a linha do cabo. (3) No Modo Nativo o tique congela e nada digita, de propósito.
+
+---
+
+## mapa-plataforma.porta.estado-cabo — Porta das extensões — ler o estado do controle (botões, eixos, gatilhos, bateria) (`estado`) · cabo
+
+*Célula:* `plataforma.porta.estado @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:estado` recebe, a cada tique, o estado do controle do posto (botões, eixos, gatilhos, bateria) quando esse controle está no cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:estado"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Confira na fita do topo que o P1 diz USB: ele é o controle do posto. Mexa o analógico esquerdo do controle do posto para os quatro lados, devagar.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira que as linhas trazem `"topico": "estado"` e que os eixos dos `dados` mudaram com o analógico.
+6. Mexa o analógico do P2 e confira, no diário, que o `uniq` das linhas não mudou.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** As linhas do `estado` chegam sem parar enquanto a extensão vale, todas com o mesmo `uniq`, o do controle do posto no cabo, e os eixos seguem o analógico dele.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o controle do posto nesta volta: as linhas trazem o `uniq` dele.
+* **P2** — No CABO, mexido só no passo dele: o tópico é do posto, e o P2 não muda o `uniq` das linhas.
+* **P3** — No RÁDIO: testemunha, parado: o tópico é do posto.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) O tópico é do controle do posto, não de todos: o P2 parado ou mexido não muda nada, e é o certo. (2) O controle do posto é o P1, no cabo: é ele que a linha do cabo mede.
+
+---
+
+## mapa-plataforma.porta.estado-radio — Porta das extensões — ler o estado do controle (botões, eixos, gatilhos, bateria) (`estado`) · rádio
+
+*Célula:* `plataforma.porta.estado @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:estado` recebe, a cada tique, o estado do controle do posto (botões, eixos, gatilhos, bateria) quando esse controle está no rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:estado"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Tire o cabo do P1 e do P2 e espere a fita do topo mostrar só o P3 e o P4: o primeiro que a fita mostra é o controle do posto. Mexa o analógico esquerdo do controle do posto para os quatro lados, devagar.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira que as linhas trazem `"topico": "estado"` e que os eixos dos `dados` mudaram com o analógico.
+6. Mexa o analógico do P4 e confira, no diário, que o `uniq` das linhas não mudou.
+7. Ponha o cabo do P1 e do P2 de volta.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** As linhas do `estado` chegam sem parar enquanto a extensão vale, todas com o mesmo `uniq`, o do controle do posto no rádio, e os eixos seguem o analógico dele.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o controle do posto nesta volta: as linhas trazem o `uniq` dele.
+* **P4** — No RÁDIO, mexido só no passo dele: o tópico é do posto, e o P4 não muda o `uniq` das linhas.
+* **P1** — No CABO: fora da mesa nesta volta, com o cabo tirado, para o posto passar ao rádio.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) O tópico é do controle do posto, não de todos: o P4 parado ou mexido não muda nada, e é o certo. (2) Com o P1 no cabo, o posto não está no rádio: é por isso que esta volta tira os dois do cabo. Se nenhuma linha chegar com eles fora, anote, porque é o achado.
+
+---
+
+## mapa-plataforma.porta.botoes-cabo — Porta das extensões — ler o botão apertado e solto (`botoes`) · cabo
+
+*Célula:* `plataforma.porta.botoes @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:botoes` recebe cada botão apertado e solto dos controles do cabo, com o `uniq` e o `jogador` de cada um. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:botoes"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Aperte e solte a Cruz do P1, uma vez.
+5. Aperte e solte o Círculo do P2, uma vez.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira um `button.down` e um `button.up` para cada aperto, com `"botao": "cross"` e `"jogador": 1` e com `"botao": "circle"` e `"jogador": 2`.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Cada aperto do P1 e do P2 vira duas linhas, a descida e a subida, com o nome do botão e o número de quem apertou, e nada chega dos controles parados.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O Hefesto lê os botões em todo modo, inclusive o Nativo: a linha tem de chegar mesmo com o Status da aba Jogar em «Desligado», o Modo Nativo. (2) Um aperto rápido demais pode sair como descida e subida no mesmo tique: conte os pares, não o tempo entre eles.
+
+---
+
+## mapa-plataforma.porta.botoes-radio — Porta das extensões — ler o botão apertado e solto (`botoes`) · rádio
+
+*Célula:* `plataforma.porta.botoes @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:botoes` recebe cada botão apertado e solto dos controles do rádio, com o `uniq` e o `jogador` de cada um. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:botoes"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Aperte e solte a Cruz do P3, uma vez.
+5. Aperte e solte o Círculo do P4, uma vez.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira um `button.down` e um `button.up` para cada aperto, com `"botao": "cross"` e `"jogador": 3` e com `"botao": "circle"` e `"jogador": 4`.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Cada aperto do P3 e do P4 vira duas linhas, a descida e a subida, com o nome do botão e o número de quem apertou, e nada chega dos controles parados.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O Hefesto lê os botões em todo modo, inclusive o Nativo: a linha tem de chegar mesmo com o Status da aba Jogar em «Desligado», o Modo Nativo. (2) Um aperto rápido demais pode sair como descida e subida no mesmo tique: conte os pares, não o tempo entre eles.
+
+---
+
+## mapa-plataforma.porta.entradas-cabo — Porta das extensões — ler os analógicos, os gatilhos e o touchpad de cada controle (`entradas`) · cabo
+
+*Célula:* `plataforma.porta.entradas @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:entradas` recebe os analógicos, os gatilhos e o touchpad dos controles do cabo, cada um com o `transporte` dele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:entradas"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Empurre o analógico esquerdo do P1 todo para a direita e solte.
+5. Aperte o R2 do P2 até o fundo e solte.
+6. Encoste um dedo no touchpad do P1, arraste e tire.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `controle.entradas` do P1 com o `lx` indo a 255 e voltando a 128, com `dedos` trazendo o dedo e voltando a `[]`, e do P2 com o `r2` indo a 255 e voltando a 0.
+8. Confira que essas linhas dizem `"transporte": "usb"`.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O analógico, o gatilho e o dedo de cada um dos dois controles do cabo chegam e voltam ao repouso no diário, com `transporte` `usb`, e o parado não manda linha.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) A linha só sai quando algo mudou além da faixa morta: o controle parado em cima da mesa não aparece, e é o certo. (2) O touchpad só entra porque a receita assina com `dedos: true`; sem isso `dedos` vem `[]` e não é defeito do cabo.
+
+---
+
+## mapa-plataforma.porta.entradas-radio — Porta das extensões — ler os analógicos, os gatilhos e o touchpad de cada controle (`entradas`) · rádio
+
+*Célula:* `plataforma.porta.entradas @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:entradas` recebe os analógicos, os gatilhos e o touchpad dos controles do rádio, cada um com o `transporte` dele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:entradas"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Empurre o analógico esquerdo do P3 todo para a direita e solte.
+5. Aperte o R2 do P4 até o fundo e solte.
+6. Encoste um dedo no touchpad do P3, arraste e tire.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `controle.entradas` do P3 com o `lx` indo a 255 e voltando a 128, com `dedos` trazendo o dedo e voltando a `[]`, e do P4 com o `r2` indo a 255 e voltando a 0.
+8. Confira que essas linhas dizem `"transporte": "bt"`.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O analógico, o gatilho e o dedo de cada um dos dois controles do rádio chegam e voltam ao repouso no diário, com `transporte` `bt`, e o parado não manda linha.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) A linha só sai quando algo mudou além da faixa morta: o controle parado em cima da mesa não aparece, e é o certo. (2) O touchpad só entra porque a receita assina com `dedos: true`; sem isso `dedos` vem `[]` e não é defeito do rádio.
+
+---
+
+## mapa-plataforma.porta.movimento-cabo — Porta das extensões — ler o giroscópio e o acelerômetro de cada controle (`movimento`) · cabo
+
+*Célula:* `plataforma.porta.movimento @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:movimento` recebe o giroscópio e o acelerômetro dos controles do cabo, com o `transporte` de cada um. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:movimento"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Deixe os quatro controles parados em cima da mesa por cinco segundos.
+5. Gire o P1 devagar para a esquerda e para a direita, e pare.
+6. Incline o P2 para a frente e volte.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `controle.movimento` do P1 com o `giro` saindo do zero e voltando, e do P2 com a `acel` mudando de eixo, todas com `"transporte": "usb"`.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O giro e a inclinação dos dois controles do cabo aparecem no diário enquanto mexem e param quando eles param; parado, o módulo da `acel` fica perto de 1.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) A `acel` toda em zero é «sem leitura», não um controle parado: anote se vier assim. (2) O sensor Desligado na aba Controles segura o nó de movimento, e nada chega: confira que o «Giroscópio» e o «Acelerômetro» do cartão estão ligados antes.
+
+---
+
+## mapa-plataforma.porta.movimento-radio — Porta das extensões — ler o giroscópio e o acelerômetro de cada controle (`movimento`) · rádio
+
+*Célula:* `plataforma.porta.movimento @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:movimento` recebe o giroscópio e o acelerômetro dos controles do rádio, com o `transporte` de cada um. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:movimento"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Deixe os quatro controles parados em cima da mesa por cinco segundos.
+5. Gire o P3 devagar para a esquerda e para a direita, e pare.
+6. Incline o P4 para a frente e volte.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `controle.movimento` do P3 com o `giro` saindo do zero e voltando, e do P4 com a `acel` mudando de eixo, todas com `"transporte": "bt"`.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O giro e a inclinação dos dois controles do rádio aparecem no diário enquanto mexem e param quando eles param; parado, o módulo da `acel` fica perto de 1.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) A `acel` toda em zero é «sem leitura», não um controle parado: anote se vier assim. (2) O sensor Desligado na aba Controles segura o nó de movimento, e nada chega: confira que o «Giroscópio» e o «Acelerômetro» do cartão estão ligados antes.
+
+---
+
+## mapa-plataforma.porta.bateria-cabo — Porta das extensões — ler a carga da bateria (`bateria`) · cabo
+
+*Célula:* `plataforma.porta.bateria @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:bateria` recebe a carga do controle do posto quando ele está no cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:bateria"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Confira na fita do topo que o P1 diz USB: ele é o controle do posto. Anote a carga que a fita do topo mostra para o controle do posto.
+5. Deixe o P1 no cabo por dez minutos, carregando.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha com `"topico": "bateria"` cuja carga bate com a da fita.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A carga do controle do posto no cabo chega à extensão e bate com a que a fita mostra; quando a carga muda, chega uma linha nova.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o controle do posto nesta volta: as linhas trazem o `uniq` dele.
+* **P2** — No CABO, mexido só no passo dele: o tópico é do posto, e o P2 não muda o `uniq` das linhas.
+* **P3** — No RÁDIO: testemunha, parado: o tópico é do posto.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) A carga muda devagar: se nenhuma linha chegar em dez minutos, anote a carga da fita no começo e no fim antes de concluir. (2) O controle do posto é o P1, no cabo: é ele que a linha do cabo mede.
+
+---
+
+## mapa-plataforma.porta.bateria-radio — Porta das extensões — ler a carga da bateria (`bateria`) · rádio
+
+*Célula:* `plataforma.porta.bateria @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:bateria` recebe a carga do controle do posto quando ele está no rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:bateria"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Tire o cabo do P1 e do P2 e espere a fita do topo mostrar só o P3 e o P4: o primeiro que a fita mostra é o controle do posto. Anote a carga que a fita do topo mostra para o controle do posto.
+5. Deixe o controle do posto usando o rádio por dez minutos.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha com `"topico": "bateria"` cuja carga bate com a da fita.
+7. Ponha o cabo do P1 e do P2 de volta.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A carga do controle do posto no rádio chega à extensão e bate com a que a fita mostra; quando a carga muda, chega uma linha nova.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o controle do posto nesta volta: as linhas trazem o `uniq` dele.
+* **P4** — No RÁDIO, mexido só no passo dele: o tópico é do posto, e o P4 não muda o `uniq` das linhas.
+* **P1** — No CABO: fora da mesa nesta volta, com o cabo tirado, para o posto passar ao rádio.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) A carga muda devagar: se nenhuma linha chegar em dez minutos, anote a carga da fita no começo e no fim antes de concluir. (2) Com o P1 no cabo, o posto não está no rádio: é por isso que esta volta tira os dois do cabo. Se nenhuma linha chegar com eles fora, anote, porque é o achado.
+
+---
+
+## mapa-plataforma.porta.conexao-cabo — Porta das extensões — ler o controle que entra ou sai (o tópico da conexão) · cabo
+
+*Célula:* `plataforma.porta.conexao @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:conexao` fica sabendo quando um controle do cabo entra ou sai, com o transporte dele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Tire o cabo do P1.
+5. Espere a fita do topo tirar o P1 e então ponha o cabo de volta.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha da saída e uma da volta do P1, e que a da volta diz o transporte `usb`.
+7. Repita os dois passos acima com o P2.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A saída e a volta de cada controle do cabo viram linhas no diário, e a volta diz que ele chegou pelo cabo.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O evento sai quando a conexão se firma: espere a fita mostrar o controle de volta antes de ler o diário. (2) Pelo cabo a volta é na hora: se a linha não vier, tire e ponha o cabo de novo antes de anotar.
+
+---
+
+## mapa-plataforma.porta.conexao-radio — Porta das extensões — ler o controle que entra ou sai (o tópico da conexão) · rádio
+
+*Célula:* `plataforma.porta.conexao @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:conexao` fica sabendo quando um controle do rádio entra ou sai, com o transporte dele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Segure o PS do P3 por dez segundos, até a luz apagar.
+5. Espere a fita do topo tirar o P3 e então aperte o PS do P3 para ele voltar pelo rádio.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha da saída e uma da volta do P3, e que a da volta diz o transporte `bt`.
+7. Repita os dois passos acima com o P4.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A saída e a volta de cada controle do rádio viram linhas no diário, e a volta diz que ele chegou pelo rádio.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O evento sai quando a conexão se firma: espere a fita mostrar o controle de volta antes de ler o diário. (2) Pelo rádio a volta demora alguns segundos: espere a fita antes de concluir.
+
+---
+
+## mapa-plataforma.porta.jogo_vibracao-cabo — Porta das extensões — ler a vibração que o jogo pede a cada controle (`jogo.vibracao`) · cabo
+
+*Célula:* `plataforma.porta.jogo_vibracao @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.vibracao` recebe a vibração que o jogo pede a cada controle do cabo: o `pedido` e o `efetivo`. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.vibracao"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+5. Abra um jogo que vibre e ponha o P1 e o P2 no jogo.
+6. Faça o jogo vibrar o P1 e depois o P2.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.vibracao` com o `jogador` de cada um e o `efetivo` acima de zero enquanto vibrava.
+8. Feche o jogo e confira a linha `jogo.fechou` no diário.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A vibração que o jogo pede ao P1 e ao P2 chega à extensão, cada uma com o `jogador` certo, e o zero chega quando a vibração para.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) No Modo Nativo o jogo fala direto com o controle e o Hefesto não vê a vibração: nenhuma linha, e é o certo. (2) O `efetivo` `[0, 0]` com o `pedido` acima de zero é a tela que fixou a vibração ou a escrita recusada, não a porta: anote a aba Vibração.
+
+---
+
+## mapa-plataforma.porta.jogo_vibracao-radio — Porta das extensões — ler a vibração que o jogo pede a cada controle (`jogo.vibracao`) · rádio
+
+*Célula:* `plataforma.porta.jogo_vibracao @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.vibracao` recebe a vibração que o jogo pede a cada controle do rádio: o `pedido` e o `efetivo`. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.vibracao"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
+5. Abra um jogo que vibre e ponha o P3 e o P4 no jogo.
+6. Faça o jogo vibrar o P3 e depois o P4.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.vibracao` com o `jogador` de cada um e o `efetivo` acima de zero enquanto vibrava.
+8. Feche o jogo e confira a linha `jogo.fechou` no diário.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A vibração que o jogo pede ao P3 e ao P4 chega à extensão, cada uma com o `jogador` certo, e o zero chega quando a vibração para.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) No Modo Nativo o jogo fala direto com o controle e o Hefesto não vê a vibração: nenhuma linha, e é o certo. (2) O `efetivo` `[0, 0]` com o `pedido` acima de zero é a tela que fixou a vibração ou a escrita recusada, não a porta: anote a aba Vibração.
+
+---
+
+## mapa-plataforma.porta.jogo_gatilho-cabo — Porta das extensões — ler o efeito de gatilho que o jogo pede a cada controle (`jogo.gatilho`) · cabo
+
+*Célula:* `plataforma.porta.jogo_gatilho @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.gatilho` recebe o efeito que o jogo escreve no gatilho de cada controle do cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.gatilho"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» do quadro «Modo» está aceso.
+5. Abra um jogo que use os gatilhos adaptativos e ponha o P1 e o P2 no jogo.
+6. Chegue a um momento em que o gatilho endurece (uma arma, um arco, um freio).
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.gatilho` do P1 e do P2, com o `lado` e um `modo` diferente de `desligado`.
+8. Feche o jogo e confira que chegou `desligado` para quem tinha efeito.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O efeito que o jogo escreve no gatilho do P1 e do P2 chega à extensão, por lado, e volta a `desligado` quando o jogo fecha.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O jogo só escreve efeito no gatilho com o controle como DualSense: no cartão «Xbox» não há efeito a ler. (2) Um jogo que não usa gatilho adaptativo não manda nada: anote o nome do jogo junto com o resultado.
+
+---
+
+## mapa-plataforma.porta.jogo_gatilho-radio — Porta das extensões — ler o efeito de gatilho que o jogo pede a cada controle (`jogo.gatilho`) · rádio
+
+*Célula:* `plataforma.porta.jogo_gatilho @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.gatilho` recebe o efeito que o jogo escreve no gatilho de cada controle do rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.gatilho"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» do quadro «Modo» está aceso.
+5. Abra um jogo que use os gatilhos adaptativos e ponha o P3 e o P4 no jogo.
+6. Chegue a um momento em que o gatilho endurece (uma arma, um arco, um freio).
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.gatilho` do P3 e do P4, com o `lado` e um `modo` diferente de `desligado`.
+8. Feche o jogo e confira que chegou `desligado` para quem tinha efeito.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O efeito que o jogo escreve no gatilho do P3 e do P4 chega à extensão, por lado, e volta a `desligado` quando o jogo fecha.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O jogo só escreve efeito no gatilho com o controle como DualSense: no cartão «Xbox» não há efeito a ler. (2) Um jogo que não usa gatilho adaptativo não manda nada: anote o nome do jogo junto com o resultado.
+
+---
+
+## mapa-plataforma.porta.jogo_haptica-cabo — Porta das extensões — ler a vibração fina que o jogo envia a cada controle (`jogo.haptica`) · cabo
+
+*Célula:* `plataforma.porta.jogo_haptica @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.haptica` recebe o envelope da vibração fina que o jogo envia a cada controle do cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.haptica"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» do quadro «Modo» está aceso.
+5. Abra um jogo com vibração fina (háptica) e ponha o P1 e o P2 no jogo.
+6. Faça o jogo tocar a vibração fina no P1 e depois no P2.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.haptica` com a `intensidade` acima de zero do lado que tocou, e o zero quando parou.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O envelope da vibração fina do P1 e do P2 chega à extensão enquanto o jogo toca, e volta a zero meio segundo depois que para.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O que o próprio Hefesto toca (o rumble convertido, o Som no corpo) é descontado e publica zero: só o som que vem do jogo conta. (2) Pelo cabo o envelope vem da placa de som do controle: a linha chega sem demora.
+
+---
+
+## mapa-plataforma.porta.jogo_haptica-radio — Porta das extensões — ler a vibração fina que o jogo envia a cada controle (`jogo.haptica`) · rádio
+
+*Célula:* `plataforma.porta.jogo_haptica @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.haptica` recebe o envelope da vibração fina que o jogo envia a cada controle do rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.haptica"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Na aba Jogar, confira que o cartão «Sony DualSense» do quadro «Modo» está aceso.
+5. Abra um jogo com vibração fina (háptica) e ponha o P3 e o P4 no jogo.
+6. Faça o jogo tocar a vibração fina no P3 e depois no P4.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `jogo.haptica` com a `intensidade` acima de zero do lado que tocou, e o zero quando parou.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O envelope da vibração fina do P3 e do P4 chega à extensão enquanto o jogo toca, e volta a zero meio segundo depois que para.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O que o próprio Hefesto toca (o rumble convertido, o Som no corpo) é descontado e publica zero: só o som que vem do jogo conta. (2) Pelo rádio o envelope vem da ponte do Hefesto: anote se as linhas atrasarem em relação ao cabo.
+
+---
+
+## mapa-plataforma.porta.perfil_jogo-cabo — Porta das extensões — ler o perfil, o jogo e o estilo em uso em cada controle (`perfil.jogo`) · cabo
+
+*Célula:* `plataforma.porta.perfil_jogo @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:perfil.jogo` recebe o perfil, o jogo e o estilo que valem, com um item por controle, e que os controles do cabo aparecem nele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:perfil.jogo"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Confira na fita do topo que os quatro controles estão ligados.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `perfil.trocou` que chega na assinatura, com `controles` trazendo o P1 e o P2.
+6. Abra um jogo que tenha perfil e espere a troca de perfil.
+7. Confira no diário uma linha `perfil.trocou` nova, com o `jogo` e `em_cena` verdadeiro.
+8. Feche o jogo e confira a linha que volta ao perfil de fora do jogo.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A linha chega na assinatura e a cada troca, e o item de cada controle do cabo diz o perfil e o jogo dele.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. O perfil sai do disco e da janela do jogo, não do aparelho: o cabo não muda a linha, e o que se confere aqui é que os controles dele estão em `controles`.
+
+---
+
+## mapa-plataforma.porta.perfil_jogo-radio — Porta das extensões — ler o perfil, o jogo e o estilo em uso em cada controle (`perfil.jogo`) · rádio
+
+*Célula:* `plataforma.porta.perfil_jogo @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:perfil.jogo` recebe o perfil, o jogo e o estilo que valem, com um item por controle, e que os controles do rádio aparecem nele. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:perfil.jogo"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Confira na fita do topo que os quatro controles estão ligados.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `perfil.trocou` que chega na assinatura, com `controles` trazendo o P3 e o P4.
+6. Abra um jogo que tenha perfil e espere a troca de perfil.
+7. Confira no diário uma linha `perfil.trocou` nova, com o `jogo` e `em_cena` verdadeiro.
+8. Feche o jogo e confira a linha que volta ao perfil de fora do jogo.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A linha chega na assinatura e a cada troca, e o item de cada controle do rádio diz o perfil e o jogo dele.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. O perfil sai do disco e da janela do jogo, não do aparelho: o rádio não muda a linha, e o que se confere aqui é que os controles dele estão em `controles`.
+
+---
+
+## mapa-plataforma.porta.jogo_acessorio-cabo — Porta das extensões — ler o que o jogo pede a um acessório, passado por outra extensão (`jogo.acessorio`) · cabo
+
+*Célula:* `plataforma.porta.jogo_acessorio @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.acessorio` recebe o que outra extensão publica para um acessório, sem o controle no meio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.acessorio"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Ligue uma extensão que publique `jogo.acessorio` (uma com `publicar:jogo.acessorio`) e abra o jogo que essa extensão acompanha.
+5. Faça o jogo pedir ao acessório (o momento que aquela extensão traduz).
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira linhas `jogo.acessorio` com `funcoes` e a `origem` da outra extensão.
+7. Desligue a outra extensão e confira a linha com cada função em 0.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O pedido que a outra extensão publica chega à de prova com a `origem` certa, e o zero chega quando a outra extensão sai.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. Sem uma extensão que publique, nada chega, e não é defeito do cabo: o tópico só existe publicado por extensão. Anote qual extensão publicou.
+
+---
+
+## mapa-plataforma.porta.jogo_acessorio-radio — Porta das extensões — ler o que o jogo pede a um acessório, passado por outra extensão (`jogo.acessorio`) · rádio
+
+*Célula:* `plataforma.porta.jogo_acessorio @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.acessorio` recebe o que outra extensão publica para um acessório, sem o controle no meio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.acessorio"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Ligue uma extensão que publique `jogo.acessorio` (uma com `publicar:jogo.acessorio`) e abra o jogo que essa extensão acompanha.
+5. Faça o jogo pedir ao acessório (o momento que aquela extensão traduz).
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira linhas `jogo.acessorio` com `funcoes` e a `origem` da outra extensão.
+7. Desligue a outra extensão e confira a linha com cada função em 0.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O pedido que a outra extensão publica chega à de prova com a `origem` certa, e o zero chega quando a outra extensão sai.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. Sem uma extensão que publique, nada chega, e não é defeito do rádio: o tópico só existe publicado por extensão. Anote qual extensão publicou.
+
+---
+
+## mapa-plataforma.porta.acessorios_gesto-cabo — Porta das extensões — ler os gestos do botão PS que comandam os acessórios (`acessorios.gesto`) · cabo
+
+*Célula:* `plataforma.porta.acessorios_gesto @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:acessorios.gesto` recebe os gestos do PS que comandam os acessórios, feitos nos controles do cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:acessorios.gesto"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Segure o PS do P1 e aperte o R2 até o fundo, uma vez, e solte os dois.
+5. Segure o PS do P1 e aperte e solte o L2 sem ir ao fundo.
+6. Segure o PS do P2 e aperte o R1.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira `acessorios.gesto` com `sobe` e `desce` do P1 e `perfil_seguinte` do P2, cada um com o `jogador` dele.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os três gestos chegam com o nome do gesto, nunca o botão cru, e com o número do controle do cabo que o fez.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O gesto só vale depois que a extensão devolve o estado com um aparelho: a receita manda `acessorios.estado` ao abrir, e sem essa linha no diário PS + R2 é o que sempre foi. (2) Enquanto o gesto vale, o R2, o L2 e o R1 não chegam ao jogo: faça esta volta com o jogo fechado.
+
+---
+
+## mapa-plataforma.porta.acessorios_gesto-radio — Porta das extensões — ler os gestos do botão PS que comandam os acessórios (`acessorios.gesto`) · rádio
+
+*Célula:* `plataforma.porta.acessorios_gesto @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:acessorios.gesto` recebe os gestos do PS que comandam os acessórios, feitos nos controles do rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:acessorios.gesto"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Segure o PS do P3 e aperte o R2 até o fundo, uma vez, e solte os dois.
+5. Segure o PS do P3 e aperte e solte o L2 sem ir ao fundo.
+6. Segure o PS do P4 e aperte o R1.
+7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira `acessorios.gesto` com `sobe` e `desce` do P3 e `perfil_seguinte` do P4, cada um com o `jogador` dele.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os três gestos chegam com o nome do gesto, nunca o botão cru, e com o número do controle do rádio que o fez.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) O gesto só vale depois que a extensão devolve o estado com um aparelho: a receita manda `acessorios.estado` ao abrir, e sem essa linha no diário PS + R2 é o que sempre foi. (2) Enquanto o gesto vale, o R2, o L2 e o R1 não chegam ao jogo: faça esta volta com o jogo fechado.
+
+---
+
+## mapa-plataforma.porta.jogo_som-cabo — Porta das extensões — ler o som do jogo (estalo, lado e timbre, sem o áudio) (`jogo.som`) · cabo
+
+*Célula:* `plataforma.porta.jogo_som @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.som` recebe os estalos do som do jogo (o lado, a energia e o timbre, nunca o áudio). Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.som"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra um jogo com tiros ou batidas no som.
+5. Faça o jogo estalar algumas vezes.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira linhas `jogo.som` com `"evento": "estalo"`, o `lado`, a `energia` e as 24 `bandas`.
+7. Feche o jogo e confira que as linhas param.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os estalos do jogo chegam com lado, energia e bandas, e nenhuma linha traz amostra de áudio.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. O som toca no computador e o envelope não leva `uniq`: o cabo não muda nada, e esta linha repete a do outro transporte. Sem jogo em cena, nada sai.
+
+---
+
+## mapa-plataforma.porta.jogo_som-radio — Porta das extensões — ler o som do jogo (estalo, lado e timbre, sem o áudio) (`jogo.som`) · rádio
+
+*Célula:* `plataforma.porta.jogo_som @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.som` recebe os estalos do som do jogo (o lado, a energia e o timbre, nunca o áudio). Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.som"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra um jogo com tiros ou batidas no som.
+5. Faça o jogo estalar algumas vezes.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira linhas `jogo.som` com `"evento": "estalo"`, o `lado`, a `energia` e as 24 `bandas`.
+7. Feche o jogo e confira que as linhas param.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os estalos do jogo chegam com lado, energia e bandas, e nenhuma linha traz amostra de áudio.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. O som toca no computador e o envelope não leva `uniq`: o rádio não muda nada, e esta linha repete a do outro transporte. Sem jogo em cena, nada sai.
+
+---
+
+## mapa-plataforma.porta.microfone_nivel-cabo — Porta das extensões — ler o volume do microfone de cada controle (`microfone.nivel`) · cabo
+
+*Célula:* `plataforma.porta.microfone_nivel @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:microfone.nivel` recebe o volume do microfone de cada controle do cabo, quatro vezes por segundo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:microfone.nivel"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Fale perto do microfone do P1 por três segundos.
+5. Aperte o botão do microfone do P2 para deixá-lo mudo.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `microfone.nivel` do P1 com o `nivel` subindo enquanto você falava, e do P2 com `"mudo": true` e o `nivel` 0.
+7. Aperte o botão do microfone do P2 de novo.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O nível da voz chega pelo P1, o mudo chega pelo P2, cada um com o `uniq` dele.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Duas. (1) No cabo o medidor lê a placa de som do próprio controle. (2) O medidor só abre o microfone enquanto alguém assina: se a primeira linha demorar um segundo, é o medidor abrindo.
+
+---
+
+## mapa-plataforma.porta.microfone_nivel-radio — Porta das extensões — ler o volume do microfone de cada controle (`microfone.nivel`) · rádio
+
+*Célula:* `plataforma.porta.microfone_nivel @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:microfone.nivel` recebe o volume do microfone de cada controle do rádio, quatro vezes por segundo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:microfone.nivel"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Fale perto do microfone do P3 por três segundos.
+5. Aperte o botão do microfone do P4 para deixá-lo mudo.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 40` e confira linhas `microfone.nivel` do P3 com o `nivel` subindo enquanto você falava, e do P4 com `"mudo": true` e o `nivel` 0.
+7. Aperte o botão do microfone do P4 de novo.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O nível da voz chega pelo P3, o mudo chega pelo P4, cada um com o `uniq` dele.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Duas. (1) No rádio o medidor lê o nó da ponte do Hefesto, que já traz o som digitalizado. (2) O medidor só abre o microfone enquanto alguém assina: se a primeira linha demorar um segundo, é o medidor abrindo.
+
+---
+
+## mapa-plataforma.porta.jogo_identidade-cabo — Porta das extensões — ler qual jogo está aberto, a versão e a loja (`jogo.identidade`) · cabo
+
+*Célula:* `plataforma.porta.jogo_identidade @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.identidade` recebe qual jogo está aberto, a versão e a loja, sem PID. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.identidade"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `jogo.identidade` da assinatura, com `chave` nula.
+5. Abra um jogo da Steam.
+6. Confira no diário a linha nova, com a `chave` `steam_app_` e o número, o `executavel` e o `buildid`.
+7. Feche o jogo e confira a volta da `chave` nula.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A identidade do jogo aberto chega com a chave da Steam, o executável e a versão, e nenhuma linha traz PID.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. A identidade sai do `/proc` e do `appmanifest`, sem tocar o controle: o cabo não muda nada, e esta linha repete a do outro transporte.
+
+---
+
+## mapa-plataforma.porta.jogo_identidade-radio — Porta das extensões — ler qual jogo está aberto, a versão e a loja (`jogo.identidade`) · rádio
+
+*Célula:* `plataforma.porta.jogo_identidade @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.identidade` recebe qual jogo está aberto, a versão e a loja, sem PID. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.identidade"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `jogo.identidade` da assinatura, com `chave` nula.
+5. Abra um jogo da Steam.
+6. Confira no diário a linha nova, com a `chave` `steam_app_` e o número, o `executavel` e o `buildid`.
+7. Feche o jogo e confira a volta da `chave` nula.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A identidade do jogo aberto chega com a chave da Steam, o executável e a versão, e nenhuma linha traz PID.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. A identidade sai do `/proc` e do `appmanifest`, sem tocar o controle: o rádio não muda nada, e esta linha repete a do outro transporte.
+
+---
+
+## mapa-plataforma.porta.modo_aba-cabo — Porta das extensões — ler em que seções de cada controle o modo da extensão está aceso (`modo.aba`) · cabo
+
+*Célula:* `plataforma.porta.modo_aba @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:modo.aba` recebe, por controle do cabo, o modo que vale em cada seção (Controles, Gatilhos, Luz, Vibração). Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:modo.aba"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `modo.aba` por controle, chegada na assinatura.
+5. Abra a aba Gatilhos e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+6. Confira no diário linhas novas do P1 e do P2 com `"gatilhos": "extensao:prova-porta"`.
+7. Devolva o modo da faixa do título ao que estava e confira a linha da volta.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Cada controle do cabo manda a linha dele quando a seção muda de modo, com o modo da extensão e depois o de antes.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: parado.
+
+**A armadilha.** Uma. O modo sai do perfil ativo, não do aparelho: o cabo não muda a resposta. O que se confere é que os dois do cabo aparecem com o `uniq` de cada um.
+
+---
+
+## mapa-plataforma.porta.modo_aba-radio — Porta das extensões — ler em que seções de cada controle o modo da extensão está aceso (`modo.aba`) · rádio
+
+*Célula:* `plataforma.porta.modo_aba @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:modo.aba` recebe, por controle do rádio, o modo que vale em cada seção (Controles, Gatilhos, Luz, Vibração). Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:modo.aba"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `modo.aba` por controle, chegada na assinatura.
+5. Abra a aba Gatilhos e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+6. Confira no diário linhas novas do P3 e do P4 com `"gatilhos": "extensao:prova-porta"`.
+7. Devolva o modo da faixa do título ao que estava e confira a linha da volta.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Cada controle do rádio manda a linha dele quando a seção muda de modo, com o modo da extensão e depois o de antes.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: parado.
+
+**A armadilha.** Uma. O modo sai do perfil ativo, não do aparelho: o rádio não muda a resposta. O que se confere é que os dois do rádio aparecem com o `uniq` de cada um.
+
+---
+
+## mapa-plataforma.porta.jogo_memoria-cabo — Porta das extensões — ler os valores do jogo que a receita declara (`jogo.memoria`) · cabo
+
+*Célula:* `plataforma.porta.jogo_memoria @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.memoria` assina os valores que a receita declara, lidos da memória do jogo, e que sem receita a assinatura recusa com frase. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.memoria"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Com a pasta `~/prova-porta` sem `memoria.json`, rode `hefesto-dualsense4unix mod diario prova-porta` e confira que a linha `eventos.assinar` traz `recusa` com a frase que pede as linhas.
+5. Se houver uma receita do jogo (as `entradas` e a `faixa`), ponha-a em `~/prova-porta/memoria.json`, remova e instale a extensão de novo.
+6. Na janela do jogo na aba Perfis, ligue a chave «Memória» dele e abra o jogo.
+7. Confira no diário linhas `jogo.memoria` com o nome de cada valor da receita.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Sem receita a assinatura recusa dizendo por quê; com a receita e a chave «Memória» ligada, os valores chegam pelo nome.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Sem uma receita que case o jogo, esta volta prova só a recusa: anote isso, não é defeito do cabo. (2) A leitura é da memória do jogo, o controle não participa.
+
+---
+
+## mapa-plataforma.porta.jogo_memoria-radio — Porta das extensões — ler os valores do jogo que a receita declara (`jogo.memoria`) · rádio
+
+*Célula:* `plataforma.porta.jogo_memoria @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.memoria` assina os valores que a receita declara, lidos da memória do jogo, e que sem receita a assinatura recusa com frase. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.memoria"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Com a pasta `~/prova-porta` sem `memoria.json`, rode `hefesto-dualsense4unix mod diario prova-porta` e confira que a linha `eventos.assinar` traz `recusa` com a frase que pede as linhas.
+5. Se houver uma receita do jogo (as `entradas` e a `faixa`), ponha-a em `~/prova-porta/memoria.json`, remova e instale a extensão de novo.
+6. Na janela do jogo na aba Perfis, ligue a chave «Memória» dele e abra o jogo.
+7. Confira no diário linhas `jogo.memoria` com o nome de cada valor da receita.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Sem receita a assinatura recusa dizendo por quê; com a receita e a chave «Memória» ligada, os valores chegam pelo nome.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Sem uma receita que case o jogo, esta volta prova só a recusa: anote isso, não é defeito do rádio. (2) A leitura é da memória do jogo, o controle não participa.
+
+---
+
+## mapa-plataforma.porta.jogo_tela-cabo — Porta das extensões — ler o dano, o clarão, o escuro e o tremor da tela do jogo (`jogo.tela`) · cabo
+
+*Célula:* `plataforma.porta.jogo_tela @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.tela` recebe o dano, o clarão, o escuro e o tremor da tela do jogo, sem nenhum pixel. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.tela"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra um jogo e deixe-o em cena.
+5. Quando o sistema pedir a escolha da tela, escolha a do jogo.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro` e `tremor` entre 0 e 1.
+7. Feche o jogo e confira que as linhas param.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os cinco números chegam até cinco vezes por segundo enquanto o jogo está em cena, e nenhuma linha traz imagem.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Cancelar a escolha da tela apaga o pedido: os cinco chegam `null` uma vez. (2) A captura é da sessão gráfica, o controle não participa: o cabo não muda nada.
+
+---
+
+## mapa-plataforma.porta.jogo_tela-radio — Porta das extensões — ler o dano, o clarão, o escuro e o tremor da tela do jogo (`jogo.tela`) · rádio
+
+*Célula:* `plataforma.porta.jogo_tela @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.tela` recebe o dano, o clarão, o escuro e o tremor da tela do jogo, sem nenhum pixel. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.tela"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra um jogo e deixe-o em cena.
+5. Quando o sistema pedir a escolha da tela, escolha a do jogo.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro` e `tremor` entre 0 e 1.
+7. Feche o jogo e confira que as linhas param.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** Os cinco números chegam até cinco vezes por segundo enquanto o jogo está em cena, e nenhuma linha traz imagem.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Cancelar a escolha da tela apaga o pedido: os cinco chegam `null` uma vez. (2) A captura é da sessão gráfica, o controle não participa: o rádio não muda nada.
+
+---
+
+## mapa-plataforma.porta.jogo_estilo-cabo — Porta das extensões — ler o estilo do jogo aberto (`jogo.estilo`) · cabo
+
+*Célula:* `plataforma.porta.jogo_estilo @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.estilo` recebe o estilo do jogo aberto, com o estilo de cada controle. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.estilo"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `jogo.estilo` da assinatura, com `estilo` nulo fora de jogo.
+5. Abra um jogo cujo perfil tenha um estilo (Terror, Corrida, Luta…).
+6. Confira no diário a linha nova com a chave do estilo e um item por controle em `controles`, o P1 e o P2 entre eles.
+7. Feche o jogo e confira a volta do `estilo` nulo.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O estilo do perfil do jogo chega quando o jogo entra em cena e sai quando ele fecha, e os controles do cabo aparecem na lista.
+
+**Por controle.**
+
+* **P1** — No CABO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P2** — No CABO, ligado, mesma leitura do P1.
+* **P3** — No RÁDIO, ligado: a linha do rádio repete esta com os quatro na mesa.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. O estilo sai do perfil do jogo, não do aparelho: o cabo não muda a resposta.
+
+---
+
+## mapa-plataforma.porta.jogo_estilo-radio — Porta das extensões — ler o estilo do jogo aberto (`jogo.estilo`) · rádio
+
+*Célula:* `plataforma.porta.jogo_estilo @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:jogo.estilo` recebe o estilo do jogo aberto, com o estilo de cada controle. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:jogo.estilo"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `jogo.estilo` da assinatura, com `estilo` nulo fora de jogo.
+5. Abra um jogo cujo perfil tenha um estilo (Terror, Corrida, Luta…).
+6. Confira no diário a linha nova com a chave do estilo e um item por controle em `controles`, o P3 e o P4 entre eles.
+7. Feche o jogo e confira a volta do `estilo` nulo.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O estilo do perfil do jogo chega quando o jogo entra em cena e sai quando ele fecha, e os controles do rádio aparecem na lista.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, ligado: o tópico não sai do controle, e o transporte não entra.
+* **P4** — No RÁDIO, ligado, mesma leitura do P3.
+* **P1** — No CABO, ligado: a linha do cabo repete esta com os quatro na mesa.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. O estilo sai do perfil do jogo, não do aparelho: o rádio não muda a resposta.
+
+---
+
+## mapa-plataforma.porta.escrever_luz-cabo — Porta das extensões — escrever a cor da luz de um controle (`escrever:luz`) · cabo
+
+*Célula:* `plataforma.porta.escrever_luz @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:luz` acende a barra de luz de cada controle do cabo, um por vez, e que a cor volta sozinha no fim do prazo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:luz"]` no `hefesto-mod.json` da extensão.
+2. Ponha os quatro controles virados para cima e anote a cor da barra de cada um.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Olhe as barras: cada controle fica amarelo por cinco segundos, um a cada três segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `luz.set` do P1 e do P2 sem recusa.
+6. Confira que as barras do P1 e do P2 voltaram à cor que você anotou.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A barra do P1 e a do P2 ficam amarelas, cada uma na sua vez, e voltam sozinhas à cor de antes, sem ninguém clicar.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) No Modo Nativo toda escrita recusa com `-32011`: confira antes que o Status da aba Jogar não está em «Desligado». (2) A cor volta ao valor de antes, por controle: se uma barra ficar amarela, anote qual.
+
+---
+
+## mapa-plataforma.porta.escrever_luz-radio — Porta das extensões — escrever a cor da luz de um controle (`escrever:luz`) · rádio
+
+*Célula:* `plataforma.porta.escrever_luz @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:luz` acende a barra de luz de cada controle do rádio, um por vez, e que a cor volta sozinha no fim do prazo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:luz"]` no `hefesto-mod.json` da extensão.
+2. Ponha os quatro controles virados para cima e anote a cor da barra de cada um.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Olhe as barras: cada controle fica amarelo por cinco segundos, um a cada três segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `luz.set` do P3 e do P4 sem recusa.
+6. Confira que as barras do P3 e do P4 voltaram à cor que você anotou.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A barra do P3 e a do P4 ficam amarelas, cada uma na sua vez, e voltam sozinhas à cor de antes, sem ninguém clicar.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) No Modo Nativo toda escrita recusa com `-32011`: confira antes que o Status da aba Jogar não está em «Desligado». (2) Uma conexão de rádio pode nascer com a barra travada: se nenhuma barra do rádio mudar, a linha que responde é a da cor da barra pelo rádio.
+
+---
+
+## mapa-plataforma.porta.escrever_vibracao-cabo — Porta das extensões — escrever a vibração de um controle (`escrever:vibracao`) · cabo
+
+*Célula:* `plataforma.porta.escrever_vibracao @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:vibracao` faz vibrar cada controle do cabo, um por vez, e que o motor para sozinho. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:vibracao"]` no `hefesto-mod.json` da extensão.
+2. Segure o P1 e o P2, um em cada mão.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote qual controle vibrou, em que ordem, e se parou em dois segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `vibracao.set` do P1 e do P2 sem recusa.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O P1 e o P2 vibram, um depois do outro, e param sozinhos no prazo; nenhum motor fica preso.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) No Modo Nativo a resposta traz `status: "recusado"`: confira que o Status da aba Jogar não está em «Desligado». (2) Com um jogo vibrando ao mesmo tempo, sai o pedido mais forte: faça a volta com o jogo fechado.
+
+---
+
+## mapa-plataforma.porta.escrever_vibracao-radio — Porta das extensões — escrever a vibração de um controle (`escrever:vibracao`) · rádio
+
+*Célula:* `plataforma.porta.escrever_vibracao @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:vibracao` faz vibrar cada controle do rádio, um por vez, e que o motor para sozinho. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:vibracao"]` no `hefesto-mod.json` da extensão.
+2. Segure o P3 e o P4, um em cada mão.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote qual controle vibrou, em que ordem, e se parou em dois segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `vibracao.set` do P3 e do P4 sem recusa.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O P3 e o P4 vibram, um depois do outro, e param sozinhos no prazo; nenhum motor fica preso.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) No Modo Nativo a resposta traz `status: "recusado"`: confira que o Status da aba Jogar não está em «Desligado». (2) Com um jogo vibrando ao mesmo tempo, sai o pedido mais forte: faça a volta com o jogo fechado.
+
+---
+
+## mapa-plataforma.porta.escrever_gatilho-cabo — Porta das extensões — escrever a resistência dos gatilhos (`escrever:gatilho`) · cabo
+
+*Célula:* `plataforma.porta.escrever_gatilho @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:gatilho` endurece o R2 de cada controle do cabo e que o gatilho volta sozinho. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:gatilho"]` no `hefesto-mod.json` da extensão.
+2. Aperte o R2 do P1 e do P2 e confira que estão leves.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Logo depois, aperte o R2 do P1 e depois o do P2: cada um endurece a partir de um quarto do curso.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `gatilho.set` do P1 e do P2 sem recusa.
+6. Espere dez segundos e confira que os dois R2 voltaram leves.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O R2 do P1 e o do P2 endurecem quando a extensão escreve e voltam ao de antes no fim do prazo, sem passar a ser escolha da aba Gatilhos.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Um gatilho já duro pelo perfil esconde a prova: comece com os dois leves. (2) No Modo Nativo a escrita recusa com `-32011`.
+
+---
+
+## mapa-plataforma.porta.escrever_gatilho-radio — Porta das extensões — escrever a resistência dos gatilhos (`escrever:gatilho`) · rádio
+
+*Célula:* `plataforma.porta.escrever_gatilho @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:gatilho` endurece o R2 de cada controle do rádio e que o gatilho volta sozinho. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:gatilho"]` no `hefesto-mod.json` da extensão.
+2. Aperte o R2 do P3 e do P4 e confira que estão leves.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Logo depois, aperte o R2 do P3 e depois o do P4: cada um endurece a partir de um quarto do curso.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `gatilho.set` do P3 e do P4 sem recusa.
+6. Espere dez segundos e confira que os dois R2 voltaram leves.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O R2 do P3 e o do P4 endurecem quando a extensão escreve e voltam ao de antes no fim do prazo, sem passar a ser escolha da aba Gatilhos.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Um gatilho já duro pelo perfil esconde a prova: comece com os dois leves. (2) No Modo Nativo a escrita recusa com `-32011`.
+
+---
+
+## mapa-plataforma.porta.escrever_haptica-cabo — Porta das extensões — escrever os padrões de vibração fina (`escrever:haptica`) · cabo
+
+*Célula:* `plataforma.porta.escrever_haptica @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:haptica` registra um padrão e o toca na vibração fina do lado esquerdo de cada controle do cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:haptica"]` no `hefesto-mod.json` da extensão.
+2. Segure o P1 e o P2, um em cada mão.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se o lado esquerdo de cada um deu um toque curto, um depois do outro.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira a linha `haptica.registrar` com `ok` e as linhas `haptica.tocar` do P1 e do P2, anotando o `pelo_motor` de cada uma.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O toque chega ao lado esquerdo do P1 e do P2; pelo cabo o `pelo_motor` vem `false`.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Pelo cabo o toque vai à vibração fina: `pelo_motor` `true` aqui é o achado desta linha. (2) A Força da vibração em 0 na aba Vibração cala o toque em qualquer caminho: confira antes.
+
+---
+
+## mapa-plataforma.porta.escrever_haptica-radio — Porta das extensões — escrever os padrões de vibração fina (`escrever:haptica`) · rádio
+
+*Célula:* `plataforma.porta.escrever_haptica @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:haptica` registra um padrão e o toca na vibração fina do lado esquerdo de cada controle do rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:haptica"]` no `hefesto-mod.json` da extensão.
+2. Segure o P3 e o P4, um em cada mão.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se o lado esquerdo de cada um deu um toque curto, um depois do outro.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira a linha `haptica.registrar` com `ok` e as linhas `haptica.tocar` do P3 e do P4, anotando o `pelo_motor` de cada uma.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O toque chega ao lado esquerdo do P3 e do P4; pelo rádio, sem vaga na ponte do controle, o `pelo_motor` `true` é o certo: o mesmo padrão sai em pulsos do motor.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Pelo rádio, sem vaga na ponte, o toque sai em pulsos do motor (`pelo_motor` `true`): sentir o motor em vez da vibração fina não é defeito. (2) A Força da vibração em 0 na aba Vibração cala o toque em qualquer caminho: confira antes.
+
+---
+
+## mapa-plataforma.porta.escrever_som-cabo — Porta das extensões — escrever um som curto no alto-falante do controle (`escrever:som`) · cabo
+
+*Célula:* `plataforma.porta.escrever_som @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:som` toca um som curto no alto-falante de cada controle do cabo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:som"]` no `hefesto-mod.json` da extensão.
+2. Ponha o P1 e o P2 perto do ouvido, um de cada vez quando chegar a vez dele.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se cada um tocou um som curto, um depois do outro.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira a linha `som.registrar` com `ok` e as linhas `som.tocar` do P1 e do P2.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O som curto sai no P1 e no P2, um depois do outro, e as respostas não são recusa.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Pelo cabo o som sai pela placa do controle: recusa aqui é defeito. (2) O alto-falante do controle com o volume em zero cala o som: confira o volume dele antes.
+
+---
+
+## mapa-plataforma.porta.escrever_som-radio — Porta das extensões — escrever um som curto no alto-falante do controle (`escrever:som`) · rádio
+
+*Célula:* `plataforma.porta.escrever_som @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:som` toca um som curto no alto-falante de cada controle do rádio. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:som"]` no `hefesto-mod.json` da extensão.
+2. Ponha o P3 e o P4 perto do ouvido, um de cada vez quando chegar a vez dele.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se cada um tocou um som curto, um depois do outro.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira a linha `som.registrar` com `ok` e as linhas `som.tocar` do P3 e do P4.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O som curto sai no P3 e no P4, ou a resposta é a recusa `-32015` do rádio sem vaga na ponte: anote qual das duas veio em cada um.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Pelo rádio, sem vaga na ponte do controle, o `som.tocar` recusa com `-32015`, e é o certo: anote a recusa, não a conte como defeito. (2) O alto-falante do controle com o volume em zero cala o som: confira o volume dele antes.
+
+---
+
+## mapa-plataforma.porta.escrever_leds-cabo — Porta das extensões — escrever as cinco luzes de jogador (`escrever:leds`) · cabo
+
+*Célula:* `plataforma.porta.escrever_leds @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:leds` acende as cinco luzes de jogador de cada controle do cabo e que as de antes voltam no fim do prazo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:leds"]` no `hefesto-mod.json` da extensão.
+2. Anote quais das cinco luzes de jogador estão acesas no P1 e no P2.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Confira que cada controle, um por vez, acende só a primeira e a última luz por cinco segundos.
+5. Confira que as luzes do P1 e do P2 voltaram às que você anotou.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** As luzes de jogador do P1 e do P2 mostram o desenho da extensão no prazo e voltam ao número de cada um sozinhas.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Uma. A luz da esquerda é o bit 0: o desenho pedido é a primeira e a última acesas, as três do meio apagadas. Se vier outro desenho, anote qual.
+
+---
+
+## mapa-plataforma.porta.escrever_leds-radio — Porta das extensões — escrever as cinco luzes de jogador (`escrever:leds`) · rádio
+
+*Célula:* `plataforma.porta.escrever_leds @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:leds` acende as cinco luzes de jogador de cada controle do rádio e que as de antes voltam no fim do prazo. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:leds"]` no `hefesto-mod.json` da extensão.
+2. Anote quais das cinco luzes de jogador estão acesas no P3 e no P4.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Confira que cada controle, um por vez, acende só a primeira e a última luz por cinco segundos.
+5. Confira que as luzes do P3 e do P4 voltaram às que você anotou.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** As luzes de jogador do P3 e do P4 mostram o desenho da extensão no prazo e voltam ao número de cada um sozinhas.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Uma. A luz da esquerda é o bit 0: o desenho pedido é a primeira e a última acesas, as três do meio apagadas. Se vier outro desenho, anote qual.
+
+---
+
+## mapa-plataforma.porta.escrever_corpo-cabo — Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`) · cabo
+
+*Célula:* `plataforma.porta.escrever_corpo @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:corpo` liga o padrão dos motores no L2 e no R2 de cada controle do cabo, com um jogo aberto. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:corpo"]` no `hefesto-mod.json` da extensão.
+2. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso, e abra um jogo.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Logo depois, aperte o L2 e o R2 do P1 e depois os do P2, e anote se os motores deram um tranco a cada aperto.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `corpo.ligar` do P1 e do P2, sem recusa.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O L2 e o R2 do P1 e do P2 dão o tranco enquanto o pedido vale, e param no fim do prazo.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Sem jogo aberto o corpo não toca, e a resposta não é defeito. (2) No Modo Nativo e no Steam Input o pedido recusa com `-32011` e o canal `corpo`.
+
+---
+
+## mapa-plataforma.porta.escrever_corpo-radio — Porta das extensões — escrever o som do jogo na vibração e a vibração ao apertar L2 e R2 (`escrever:corpo`) · rádio
+
+*Célula:* `plataforma.porta.escrever_corpo @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:corpo` liga o padrão dos motores no L2 e no R2 de cada controle do rádio, com um jogo aberto. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:corpo"]` no `hefesto-mod.json` da extensão.
+2. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso, e abra um jogo.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Logo depois, aperte o L2 e o R2 do P3 e depois os do P4, e anote se os motores deram um tranco a cada aperto.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `corpo.ligar` do P3 e do P4, sem recusa.
+6. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O L2 e o R2 do P3 e do P4 dão o tranco enquanto o pedido vale, e param no fim do prazo.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Sem jogo aberto o corpo não toca, e a resposta não é defeito. (2) No Modo Nativo e no Steam Input o pedido recusa com `-32011` e o canal `corpo`.
+
+---
+
+## mapa-plataforma.porta.escrever_alto_falante-cabo — Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`) · cabo
+
+*Célula:* `plataforma.porta.escrever_alto_falante @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:alto_falante` põe o som inteiro do computador no alto-falante de cada controle do cabo, e que a fonte de antes volta. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:alto_falante"]` no `hefesto-mod.json` da extensão.
+2. Toque uma música no computador e confira que o P1 e o P2 estão calados.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se a música passou a sair no alto-falante do P1 e do P2, cada um na vez dele, por dez segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `alto_falante.ligar` do P1 e do P2, com `alto_falante` `valendo` ou `cedeu` e o `motivo`.
+6. Confira que, no fim do prazo, os dois voltaram a ficar calados.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A música sai no P1 e no P2 enquanto o pedido vale e some no fim, com a fonte e o volume de antes de volta.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) No Modo Nativo e no Steam Input o pedido recusa com `-32011`. (2) O que a tela mexer no meio fica: não mexa no volume da aba durante a volta.
+
+---
+
+## mapa-plataforma.porta.escrever_alto_falante-radio — Porta das extensões — escrever a fonte e o volume do alto-falante (`escrever:alto_falante`) · rádio
+
+*Célula:* `plataforma.porta.escrever_alto_falante @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:alto_falante` põe o som inteiro do computador no alto-falante de cada controle do rádio, e que a fonte de antes volta. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:alto_falante"]` no `hefesto-mod.json` da extensão.
+2. Toque uma música no computador e confira que o P3 e o P4 estão calados.
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Anote se a música passou a sair no alto-falante do P3 e do P4, cada um na vez dele, por dez segundos.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `alto_falante.ligar` do P3 e do P4, com `alto_falante` `valendo` ou `cedeu` e o `motivo`.
+6. Confira que, no fim do prazo, os dois voltaram a ficar calados.
+7. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A música sai no P3 e no P4 enquanto o pedido vale e some no fim, com a fonte e o volume de antes de volta.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) No Modo Nativo e no Steam Input o pedido recusa com `-32011`. (2) O que a tela mexer no meio fica: não mexa no volume da aba durante a volta.
+
+---
+
+## mapa-plataforma.porta.escrever_mira-cabo — Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`) · cabo
+
+*Célula:* `plataforma.porta.escrever_mira @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `escrever:mira` desliga o giroscópio de cada controle do cabo cuja seção Controles está no modo da extensão, e que o giro volta quando a extensão sai. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:mira"]` no `hefesto-mod.json` da extensão.
+2. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P1 e do P2 com `"ligada": false`.
+5. Num jogo com mira pelo giroscópio, gire o P1 e confira que a mira não se mexe.
+6. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
+7. Na aba Controles, devolva o modo da faixa do título ao que estava.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O giro do P1 e do P2 para enquanto a extensão vale e volta quando a extensão sai.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P2** — No CABO, e é o segundo, três segundos depois. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do rádio, e aqui só se anota.
+* **P4** — No RÁDIO, mesma leitura do P3.
+
+**A armadilha.** Duas. (1) Sem a seção no modo da extensão o pedido recusa com `-32013`, e é o certo: anote se a recusa veio com a seção no modo. (2) Num jogo com anticheat o pedido recusa até a chave «Peso da mira» do jogo estar gravada.
+
+---
+
+## mapa-plataforma.porta.escrever_mira-radio — Porta das extensões — escrever o peso da mira e o giroscópio ligado ou não (`escrever:mira`) · rádio
+
+*Célula:* `plataforma.porta.escrever_mira @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `escrever:mira` desliga o giroscópio de cada controle do rádio cuja seção Controles está no modo da extensão, e que o giro volta quando a extensão sai. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na fita do topo, o chip de cada controle diz USB ou BT.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:mira"]` no `hefesto-mod.json` da extensão.
+2. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
+4. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P3 e do P4 com `"ligada": false`.
+5. Num jogo com mira pelo giroscópio, gire o P3 e confira que a mira não se mexe.
+6. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
+7. Na aba Controles, devolva o modo da faixa do título ao que estava.
+8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** O giro do P3 e do P4 para enquanto a extensão vale e volta quando a extensão sai.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: a escrita dele chega, e o diário diz a resposta.
+* **P4** — No RÁDIO, e é o segundo, três segundos depois. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO. A extensão escreve nos quatro, um por vez: a volta dele é a linha do cabo, e aqui só se anota.
+* **P2** — No CABO, mesma leitura do P1.
+
+**A armadilha.** Duas. (1) Sem a seção no modo da extensão o pedido recusa com `-32013`, e é o certo: anote se a recusa veio com a seção no modo. (2) Num jogo com anticheat o pedido recusa até a chave «Peso da mira» do jogo estar gravada.
