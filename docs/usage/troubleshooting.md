@@ -187,8 +187,14 @@ Nesses jogos (a pasta tem `player.exe` e `Resources/data/project.json`), o «Con
 
 `AttributeError: module 'pydantic' has no attribute 'ConfigDict'`, no Ubuntu e
 no Pop!_OS 22.04 e 24.04: o `python3-pydantic` do apt é o 1.x, e o Hefesto
-precisa do 2.x. O `./install.sh`, o Flatpak e o AppImage trazem a versão certa;
-para o `.deb`, rode antes `pip install --user 'pydantic>=2'`.
+precisa do 2.x. O erro só aparece quando o Hefesto roda sobre o Python do
+sistema, como num pacote Python posto pelo pip fora do `./install.sh`. O
+`./install.sh`, o `.deb`, o Flatpak e o AppImage levam o pydantic 2 dentro, e
+o `.deb` não pede nada antes.
+
+Com o `.deb`, o erro quer dizer que o comando que roda não é o do pacote:
+`command -v hefesto-dualsense4unix` tem de apontar para `/usr/bin`, que chama o
+ambiente Python do pacote em `/opt/hefesto-dualsense4unix/venv`.
 
 ## Flatpak: o controle não aparece
 
