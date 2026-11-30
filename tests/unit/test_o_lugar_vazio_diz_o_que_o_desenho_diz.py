@@ -256,22 +256,14 @@ def vazio_da_08(n: int) -> str:
     return f"P{n}{PONTO}{pacotes.SEM_NINGUEM_AQUI}"
 
 
-def _o_numero_do_lugar(texto: str, n: int) -> str:
-    """O texto do `gc-num` do lugar ``pN`` na página publicada."""
-    achado = re.search(
-        r'data-controle="p' + str(n) + r'".*?<label class="gc-num"[^>]*>([^<]*)</label>',
-        texto, re.S)
-    return achado.group(1).strip() if achado else ""
-
-
 def test_os_quatro_cartoes_da_08_dizem_o_lugar_desconectado() -> None:
     """«PN» no número, «PN • Desconectado» no nome e nenhuma barra acesa."""
     pagina = "08-conexoes.html"
     carga = _carga(pagina, [])
-    cravados, (vivos,), texto = _a_tela(pagina, [carga])
+    cravados, (vivos,), _texto = _a_tela(pagina, [carga])
     for n in range(1, 5):
         pref = f"p{n}"
-        assert _o_numero_do_lugar(texto, n) == f"P{n}", (
+        assert _o_que_diz(cravados, vivos, pref, "numero") == [f"P{n}"], (
             f"{pref}: o lugar vazio perdeu o número, a única coisa que ele diz")
         assert _o_que_diz(cravados, vivos, pref, "nome") == [
             vazio_da_08(n)], pref
@@ -467,11 +459,11 @@ def _tiques_do_piloto(pagina: str, mesas: list[list[dict[str, Any]]],
         trocas={}, tiques={}, pinturas={}, voltas=0, custos=[], custo_do_ipc=[],
         _contar_mutacoes=lambda: None)
     for metodo in ("_o_que_mandar", "_esperando_o_estado_novo", "_moldes_da_pagina",
-                   "_navegar"):
+                   "_navegar", "_a_mesa_chegou_ao_mapa", "_contar_a_pintura"):
         setattr(piloto, metodo, types.MethodType(getattr(hefesto_vivo.Piloto, metodo), piloto))
     vars(piloto).update(
         _escondida=False, _geracao_na_volta=None, _pintada=None, _ate_a_inteira=0,
-        _com_molduras=False,
+        _com_molduras=False, _arranjo_sem_a_mesa=False,
         _moldes={}, TIQUES_ENTRE_CARGAS_INTEIRAS=hefesto_vivo.Piloto.TIQUES_ENTRE_CARGAS_INTEIRAS)
     cargas = []
     for controles in mesas:
