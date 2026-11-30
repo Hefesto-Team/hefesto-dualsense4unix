@@ -921,7 +921,7 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
 > **O ensaio que resolve:** ler o *report descriptor* do DualSense por
 > Bluetooth e ver quais IDs de output existem e com que tamanho declarado — é
 > como o `0x32` de 142 bytes já foi estabelecido (`85 32 09 32 95 8d 91 02`,
-> registrado em `integrations/dualsense_bt_audio.py:196-200`). Se houver um
+> o tamanho que o código usa em `integrations/dualsense_bt_audio.py:61-62`). Se houver um
 > `0x39` no descritor, com tamanho compatível com dois blocos de 200 bytes, a
 > contradição fecha sem tocar no controle. É leitura pura, sem escrita, sem
 > risco.
