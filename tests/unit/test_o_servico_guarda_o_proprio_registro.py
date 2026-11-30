@@ -223,13 +223,14 @@ def test_o_fio_que_chama_o_logger_nunca_escreve_no_disco(
     assert escreveram
 
     comeco = time.perf_counter()
+    assert "linha_do_fio" not in lc.EVENTOS_AGREGADOS
     for numero in range(200):
-        logger.warning("laco_lento", ms=numero)
+        logger.warning("linha_do_fio", ms=numero)
     gasto = time.perf_counter() - comeco
 
     assert gasto < 1.0
     assert threading.get_ident() not in escreveram
-    assert _no_disco(arquivo).count("laco_lento") == 200
+    assert _no_disco(arquivo).count("linha_do_fio") == 200
 
 
 def test_a_fila_tem_teto_e_o_arquivo_conta_o_que_saiu(
