@@ -228,7 +228,7 @@ LER_O_SUGESTOES = r"""
     marcacao_na_dica: h4.some(h => /[<>]/.test(h.dataset.dica || '')),
     base: document.querySelectorAll('style#base-comum, script#base-comum').length,
     modos: Array.from(document.querySelectorAll('.modo'))
-      .map(b => [b.dataset.modo, b.dataset.dica]),
+      .map(b => [b.dataset.vista, b.dataset.dica]),
   });
 })()
 """
