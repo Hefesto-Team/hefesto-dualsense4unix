@@ -756,7 +756,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   Entra na mesma `api` 2; o Hefesto de antes dele recusa o manifesto pelo campo.
 - **`formato`**: só no `importar`, e o `importar` só com ele (sem `padrao`): `tema`, `logo` ou `json`. A pessoa escolhe o
   arquivo na janela, e o Hefesto o confere antes de gravar a cópia em `<config>/mods/<id>/<opção>.importado`: o `tema`
-  passa pela régua da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
+  passa pela conferência da folha de «A extensão de tema» (só em extensão de tema), a `logo` é PNG, JPEG ou WebP conferida pelos
   bytes, até 256 KB e de 16 a 1024 px de lado (nunca SVG), e o `json` vale a qualquer extensão, até 64 KB. O valor da
   opção é o nome do arquivo de origem, só para a tela; vazio é «nada importado».
 - **`herda`**: `{id de outra opção da antiga: {valor da antiga em JSON: valor daqui}}`, lido pelo `substitui` (ver «A
@@ -1134,11 +1134,11 @@ manifesto aceita só estas chaves:
 - `folhas_por_escolha` (`{escolha: arquivo}`) e `importados_por_escolha` (`{escolha: id de uma opção importar de
   formato tema}`): a cor vem da escolha de uma opção `escolha`, a que `cor_pela_opcao` aponta (a chave passa a ser
   obrigatória). Não andam com `folha` nem `arquivo`; a mesma escolha vem do pacote ou do importado, nunca dos dois; a
-  escolha que o mapa não traz deixa a cor da casa. Cada arquivo do pacote passa pela régua da folha ao instalar e ao
+  escolha que o mapa não traz deixa a cor da casa. Cada arquivo do pacote passa pela conferência da folha ao instalar e ao
   ligar;
 - `lados_por_escolha` (`{escolha: esquerda|direita}`): o lado vem da escolha da opção `escolha` que
   `botoes_pela_opcao` aponta, no lugar de `botoes`; os dois não andam juntos;
-- `destaque_pela_opcao`: o `id` de uma opção `cor`, cujo valor pinta o destaque (`--green`), pela régua do tema; `destaque_ligado_pela_opcao`, que só vale com ele, aponta uma opção `ligado` que acende e
+- `destaque_pela_opcao`: o `id` de uma opção `cor`, cujo valor pinta o destaque (`--green`), pela conferência do tema; `destaque_ligado_pela_opcao`, que só vale com ele, aponta uma opção `ligado` que acende e
   apaga o destaque;
 - `logo_pela_opcao`: o `id` de uma opção `importar` de formato `logo`, cuja imagem a janela põe na logo, pela
   extensão ligada por último que a traz.
