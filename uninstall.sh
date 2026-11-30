@@ -1963,6 +1963,16 @@ if [[ -L "${HOME}/.local/bin/hefesto-launch" || -e "${HOME}/.local/bin/hefesto-l
     log "removendo symlink ${HOME}/.local/bin/hefesto-launch"
     rm -f "${HOME}/.local/bin/hefesto-launch"
 fi
+readonly DESINSTALADOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-desinstalar"
+if [[ -L "${HOME}/.local/bin/hefesto-desinstalar" ]] \
+   && [[ "$(readlink "${HOME}/.local/bin/hefesto-desinstalar")" == "${DESINSTALADOR_TARGET}" ]]; then
+    log "removendo o link ${HOME}/.local/bin/hefesto-desinstalar"
+    rm -f "${HOME}/.local/bin/hefesto-desinstalar"
+fi
+if [[ -e "${DESINSTALADOR_TARGET}" ]]; then
+    log "removendo o desinstalador ${DESINSTALADOR_TARGET}"
+    rm -f "${DESINSTALADOR_TARGET}"
+fi
 rmdir "${HOME}/.local/share/hefesto-dualsense4unix/bin" 2>/dev/null || true
 readonly PECA_GDK_PASTA="${HOME}/.local/share/hefesto-dualsense4unix/wine"
 if [[ -d "${PECA_GDK_PASTA}" ]]; then

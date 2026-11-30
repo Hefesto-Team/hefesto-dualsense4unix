@@ -453,7 +453,7 @@ _ensaio_resumo() {
     printf ' %d mudanças planejadas, %d com root.\n' \
         "${_ENSAIO_MUDANCAS}" "${_ENSAIO_ROOT}"
     printf ' Para fazer de verdade, é a MESMA linha de comando sem o --dry-run.\n'
-    printf ' Para desfazer depois:  ./uninstall.sh\n'
+    printf ' Para desfazer depois:  %s/uninstall.sh\n' "${ROOT_DIR}"
     printf '═════════════════════════════════════════════════════════════════\n\n'
 }
 
@@ -1607,7 +1607,7 @@ if [[ "${FORMAT}" != "native" ]]; then
     printf ' Obs.: desligar do Steam Input, preparo dos jogos da Steam e os\n'
     printf ' passos de plataforma (Proton pinado, BT no máximo, cmdline) só\n'
     printf ' valem no formato "native" (padrão).\n'
-    printf ' Desinstalar: ./uninstall.sh\n'
+    printf ' Desinstalar: %s/uninstall.sh\n' "${ROOT_DIR}"
     printf '─────────────────────────────────────────\n'
     dizer_as_regras_do_sudo
     dizer_o_reinicio_pendente
@@ -3408,8 +3408,29 @@ fi
 step "4f" "teclado na tela do L3 (o do GNOME e do KDE; wvkbd em Wayland, onboard em X11)"
 install_osk_host
 
+readonly DESINSTALADOR_TARGET="${HOME}/.local/share/hefesto-dualsense4unix/bin/hefesto-desinstalar"
+
+gravar_o_desinstalador() {
+    mkdir -p "${DESINSTALADOR_TARGET%/*}"
+    {
+        printf '#!/usr/bin/env bash\n'
+        printf 'RAIZ=%q\n' "${ROOT_DIR}"
+        cat <<'CORPO'
+if [[ -x "${RAIZ}/uninstall.sh" ]]; then
+    exec "${RAIZ}/uninstall.sh" "$@"
+fi
+printf 'A pasta da instalação (%s) não existe mais, e é lá que o desinstalador mora.\n' "${RAIZ}" >&2
+printf 'Para desfazer: git clone https://github.com/Hefesto-Team/hefesto-dualsense4unix.git, e ./uninstall.sh de dentro da pasta nova.\n' >&2
+exit 3
+CORPO
+    } > "${DESINSTALADOR_TARGET}"
+    chmod 755 "${DESINSTALADOR_TARGET}"
+    ln -sf "${DESINSTALADOR_TARGET}" "${BIN_DIR}/hefesto-desinstalar"
+}
+
 step "5/11" "symlink ${BIN_DIR}/hefesto-dualsense4unix"
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
+    _faria "gravar o desinstalador ${DESINSTALADOR_TARGET} (aponta para ${ROOT_DIR}/uninstall.sh) e o link ${BIN_DIR}/hefesto-desinstalar"
     _faria "criar o link ${BIN_DIR}/hefesto-dualsense4unix -> ${VENV_DIR}/bin/hefesto-dualsense4unix"
     _faria "criar o link ${BIN_DIR}/hefesto-launch -> ${LAUNCH_WRAPPER_TARGET}"
     _faria "copiar a chave de desligar tudo para ${BIN_DIR}/hefesto-chave"
@@ -3422,6 +3443,7 @@ fi
 if [[ -f "${ROOT_DIR}/scripts/hefesto-chave.sh" ]]; then
     install -m 755 "${ROOT_DIR}/scripts/hefesto-chave.sh" "${BIN_DIR}/hefesto-chave"
 fi
+gravar_o_desinstalador
 fi
 ok
 
@@ -3788,7 +3810,7 @@ if [[ "${ENABLE_COSMIC_APPLET}" -eq 1 ]]; then
 fi
 if [[ -e "${APPLET_BIN}" ]]; then
     printf '      há um applet instalado de antes (%s)\n' "${APPLET_BIN}"
-    printf '      para removê-lo SEM tocar em mais nada: ./uninstall.sh --so-o-applet\n'
+    printf '      para removê-lo SEM tocar em mais nada: %s/uninstall.sh --so-o-applet\n' "${ROOT_DIR}"
 else
     printf '      nada a fazer\n'
 fi
@@ -4210,7 +4232,8 @@ printf ' Abrir:       %s\n' "$(_comando_a_digitar hefesto-dualsense4unix-gui)"
 if ! _o_bin_esta_no_path; then
     printf '              (o nome curto vale depois de sair e entrar na sessão; no Arch, depois de pôr %s no PATH)\n' "${BIN_DIR}"
 fi
-printf ' Desinstalar: ./uninstall.sh\n'
+printf ' A pasta %s é o Hefesto instalado: não a apague nem a mova.\n' "${ROOT_DIR}"
+printf ' Desinstalar: %s\n' "$(_comando_a_digitar hefesto-desinstalar)"
 printf '─────────────────────────────────────────\n'
 
 APP_ID_FLATPAK_ANTIGO="br.andrefarias.Hefesto"

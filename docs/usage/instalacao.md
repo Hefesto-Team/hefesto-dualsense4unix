@@ -37,6 +37,9 @@ git checkout -B dev "$(git for-each-ref --sort=-v:refname --format='%(if)%(conte
 Sem o `git checkout`, o clone nasce na ponta do `dev`, com as novidades do dia
 ainda sem publicação.
 
+A pasta do clone é o Hefesto instalado: o programa, a `.venv` e o desinstalador
+moram nessa pasta. Não a apague nem a mova depois do `./install.sh`.
+
 Sem opções, o instalador pergunta o formato (Enter escolhe o nativo), pede a
 senha de administrador uma vez e pergunta antes de cada passo opcional. Enter
 aceita a resposta padrão em todas. Não rode com `sudo` na frente: o `HOME`
@@ -249,6 +252,10 @@ confere isso é o `hefesto-dualsense4unix doctor`.
 ```bash
 ./uninstall.sh
 ```
+
+De qualquer pasta, `hefesto-desinstalar` faz o mesmo (o instalador o grava ao lado
+dos outros comandos). Se a pasta do clone foi apagada, ele diz isso e como
+desfazer: clone o Hefesto de novo em qualquer pasta e rode `./uninstall.sh` de lá.
 
 Desfaz o que o instalador fez: serviços, regras udev, arquivos de `modprobe.d` e
 do BlueZ, timers, módulos de kernel, os parâmetros de boot que o Hefesto pôs e
