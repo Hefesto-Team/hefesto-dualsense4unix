@@ -14,7 +14,7 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
 
 RAIZ = Path(__file__).resolve().parents[2]
-JOGAR = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/01-jogar.html"  # (noqa-acento)
+JOGAR = RAIZ / "src/hefesto_dualsense4unix/interface/paginas/01-jogar.html"
 NAVEGACAO = JOGAR.with_name("06-navegacao.html")
 MOUSE = RAIZ / "src/hefesto_dualsense4unix/daemon/subsystems/mouse.py"
 README = RAIZ / "README.md"

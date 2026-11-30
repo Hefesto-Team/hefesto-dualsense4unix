@@ -16,7 +16,7 @@ from hefesto_dualsense4unix.daemon import servidor_dsu
 RAIZ = Path(__file__).resolve().parents[2]
 SEGURANCA = RAIZ / ".github" / "SECURITY.md"
 GLOSSARIO = RAIZ / "docs" / "A-LINGUA-DESTA-CASA-o-glossario-que-a-tela-e-o-codigo-falam.md"
-PAGINAS = RAIZ / "src/hefesto_dualsense4unix/interface/paginas"  # (noqa-acento)
+PAGINAS = RAIZ / "src/hefesto_dualsense4unix/interface/paginas"
 XDG = RAIZ / "src" / "hefesto_dualsense4unix" / "utils" / "xdg_paths.py"
 CMD_MOD = RAIZ / "src" / "hefesto_dualsense4unix" / "cli" / "cmd_mod.py"
 

@@ -322,7 +322,7 @@ def test_o_jogo_sem_perfil_e_recusado_e_a_extensao_sem_opcao_por_jogo_nao_tem_pa
     with pytest.raises(RuntimeError, match="não tem perfil"):
         a07.opcao_por_jogo(ctx, {"valor": "steam_app_99"}, ponte)
     lista = {"id": "ids", "rotulo": "Jogos", "tipo": "jogos", "padrao": []}  # (noqa-acento)
-    instalar("sem", opcoes=[lista])  # (noqa-acento)
+    instalar("sem", opcoes=[lista])
     html = exp.janela_pintada(abrir(ponte, "sem")["blocos"])
     assert "opcao-por-jogo" not in html
 

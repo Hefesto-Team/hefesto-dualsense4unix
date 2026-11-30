@@ -241,7 +241,7 @@ def test_a_ficha_de_outra_execucao_nao_acende_a_desta(
     "permissoes",  # (noqa-acento)
     [["bluetooth"], ["rede:local"], ["tema", "jogos"]])
 def test_a_extensao_sem_porta_por_desenho_fica_rodando_sem_esperar(
-        lar: Lugares, monkeypatch: pytest.MonkeyPatch, permissoes: list[str],  # (noqa-acento)
+        lar: Lugares, monkeypatch: pytest.MonkeyPatch, permissoes: list[str],
 ) -> None:
     """D-2911-A-EXTENSAO-SO-FICA-VERDE-DEPOIS-DE-SE-APRESENTAR: o manifesto sem permissão que
     passe pela porta não espera apresentação."""
