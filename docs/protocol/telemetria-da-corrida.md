@@ -93,8 +93,10 @@ o mesmo pedido, cada um pelos tetos do tato (cabo e rádio iguais).
 - **Só `127.0.0.1`**, porta de partida **5300** (a pessoa digita a mesma no jogo). Nunca `0.0.0.0`: nenhum pacote da
   rede chega ao controle.
 - **Só abre com a Corrida ou a Simulação no perfil ativo**, e fecha quando o estilo sai. Porta ocupada: fica fechada e
-  tenta de novo na volta seguinte, sem erro.
-- O laço lê sem esperar, até 64 pacotes por volta, a 60 voltas por segundo.
+  tenta de novo a cada 5 s (`RECUO_DA_ABERTURA_S`), sem erro.
+- **O laço não tem relógio.** Sem a Corrida ou a Simulação ele dorme sem prazo, e acorda quando o perfil ou o estilo
+  muda (o caderno do tique avisa). Com a porta aberta, o pacote acorda o laço na chegada (`add_reader`), que lê, sem
+  esperar, até 64 pacotes por chamada. A porta ocupada vira um prazo de 5 s, e a volta que falha, de 1 s.
 
 ## 5 · O que falta conferir com um jogo
 
