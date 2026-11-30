@@ -15,6 +15,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "recibo_da_medida.py"
 PORTOES = RAIZ / "scripts" / "portoes.sh"
 SUITE = RAIZ / "scripts" / "rodar-a-suite.sh"
+CENSO_DOS_PULOS = RAIZ / "scripts" / "check_pulos_esperados.py"
 
 COMPARACAO_DA_ARVORE = 'agora.arvore != aberta["arvore"]'
 
@@ -367,10 +368,16 @@ def _casa_com_suite(repo: Path, testes: dict[str, str]) -> None:
                                                         encoding="utf-8")
     (repo / "scripts" / "recibo_da_medida.py").write_text(SCRIPT.read_text(encoding="utf-8"),
                                                           encoding="utf-8")
+    (repo / "scripts" / "check_pulos_esperados.py").write_text(
+        CENSO_DOS_PULOS.read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "docs" / "data").mkdir(parents=True, exist_ok=True)
+    (repo / "docs" / "data" / "pulos-esperados.csv").write_text(
+        "teste,razão,ambiente\ntests/unit/test_dois.py,sem o dado,ambiente-de-mentira\n",
+        encoding="utf-8")
     (repo / "tests" / "unit").mkdir(parents=True)
     for nome, corpo in testes.items():
         (repo / "tests" / "unit" / nome).write_text(corpo, encoding="utf-8")
-    _git(repo, "add", "--", "scripts", "tests")
+    _git(repo, "add", "--", "scripts", "tests", "docs")
 
 
 def _suite(repo: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
