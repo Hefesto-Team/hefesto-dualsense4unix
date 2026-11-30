@@ -344,6 +344,8 @@ case "$1 $2" in
         n="$(cat {contador} 2>/dev/null || echo 0)"
         echo $((n + 1)) > {contador}
         if [[ "${{n}}" -eq 0 ]]; then echo 'b true'; else echo 'b false'; fi
+    elif [[ "$5" == "Address" ]]; then
+        echo 's "AA:BB:CC:00:00:01"'
     else
         echo ''
     fi ;;

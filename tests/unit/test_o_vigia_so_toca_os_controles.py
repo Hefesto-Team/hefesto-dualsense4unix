@@ -140,6 +140,10 @@ def _ensaio(
         _prop(mentira, dispositivo, "Bonded", "b true" if bonded else "b false")
         _prop(mentira, dispositivo, "Trusted", "b false")
         _prop(mentira, dispositivo, "Class", classe)
+    for hci, endereco in (("hci0", "AA:BB:CC:00:00:A0"), ("hci1", "AA:BB:CC:00:00:A1")):
+        pasta = mentira / "props" / "org" / "bluez" / hci
+        pasta.mkdir(parents=True)
+        (pasta / "Address").write_text(f's "{endereco}"\n', encoding="utf-8")
     _executavel(
         bin_ / "busctl",
         f'''M="{mentira}"
@@ -223,6 +227,11 @@ def test_o_bond_temporario_so_e_promovido_no_controle(tmp_path: Path) -> None:
     mac_do_acessorio = ACESSORIO.replace("_", ":")
     assert f"btctl pair {mac_do_controle}" in chamadas, f"o controle ficou sem Pair(): {chamadas}"
     assert f"btctl trust {mac_do_controle}" in chamadas
+    for verbo in ("pair", "trust"):
+        antes = chamadas[chamadas.index(f"btctl {verbo} {mac_do_controle}") - 1]
+        assert antes == "btctl select AA:BB:CC:00:00:A0", (
+            f"o {verbo} saiu sem o select do adaptador do controle (hci0): {chamadas}"
+        )
     outros = [c for c in chamadas if mac_do_acessorio.lower() in c.lower()]
     assert not outros, f"o vigia tocou o aparelho que não é controle: {outros}"
     assert mac_do_acessorio.lower() not in _log(tmp_path).lower(), (
