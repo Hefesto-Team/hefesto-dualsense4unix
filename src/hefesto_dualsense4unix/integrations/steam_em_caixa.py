@@ -14,14 +14,18 @@ from __future__ import annotations
 import contextlib
 import errno
 import fnmatch
-import logging
 import os
 import secrets
 import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-_LOG = logging.getLogger(__name__)
+try:
+    from .logger_do_avulso import get_logger
+except ImportError:  # pragma: no cover
+    from logger_do_avulso import get_logger  # type: ignore[no-redef]
+
+_LOG = get_logger(__name__)
 
 FLATPAK_ID = "com.valvesoftware.Steam"
 
@@ -106,7 +110,7 @@ def _o_snap_deixa(perfis: Path | None = None) -> bool:
             if NOME_DO_PRODUTO in arquivo.read_text(encoding="utf-8", errors="replace"):
                 return True
         except OSError as erro:
-            _LOG.debug("perfil do Snap ilegível: %s (%s)", arquivo, erro)
+            _LOG.debug("perfil_do_snap_ilegivel", arquivo=str(arquivo), err=str(erro))
     return False
 
 
@@ -204,7 +208,7 @@ def _ler_sob(ancora: Path, relativo: Path) -> bytes | None:
                 return None
             return arquivo.read()
     except OSError as erro:
-        _LOG.debug("sem cópia legível na caixa: %s (%s)", relativo, erro)
+        _LOG.debug("caixa_sem_copia_legivel", relativo=str(relativo), err=str(erro))
         return None
 
 
@@ -440,7 +444,7 @@ def espelhar_o_ambiente(
                 try:
                     conteudo = (origem / nome).read_bytes()
                 except OSError as erro:
-                    _LOG.debug("ambiente sem origem: %s (%s)", nome, erro)
+                    _LOG.debug("caixa_ambiente_sem_origem", nome=nome, err=str(erro))
                     continue
                 relativo = Path(AMBIENTE_RELATIVO) / nome
                 if _ler_sob(caixa.casa, relativo) == conteudo:
