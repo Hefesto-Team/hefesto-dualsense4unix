@@ -84,9 +84,14 @@ sudo pacman -S --needed git base-devel dkms dmidecode alsa-utils \
 
 O `wvkbd` e o `wlrctl` moram no AUR (`paru -S wvkbd`); sem o `wvkbd`, o L3 avisa
 na tela em vez de abrir o teclado, e o install e o `doctor` dão o comando do
-AUR (o do `paru` ou do `yay` que estiver na máquina). O `~/.local/bin`
-não entra no `PATH` em todo shell do Arch: abra o Hefesto pelo menu de
-aplicativos, ou acrescente a pasta ao `PATH`.
+AUR (o do `paru` ou do `yay` que estiver na máquina).
+
+Os comandos do Hefesto (`hefesto-dualsense4unix-gui`, `hefesto-chave`) ficam em
+`~/.local/bin`. No Arch essa pasta não entra no `PATH` de fábrica: acrescente-a ao
+`PATH`, ou abra o Hefesto pelo menu de aplicativos. No Debian, no Ubuntu e
+derivados a pasta entra no login seguinte quando foi o instalador que a criou:
+saia e entre na sessão. Nos dois casos, quando a pasta não está no `PATH` o fim da
+instalação mostra o caminho completo do comando e diz isso.
 
 ## O que o instalador muda no sistema
 
