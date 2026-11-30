@@ -2,7 +2,7 @@
 
 A-ATIVACAO-DO-PERFIL-CORRE-UMA-DE-CADA-VEZ-01: uma `RLock` do processo cobre `_ativar`, e o
 `so_se` de `activate` é relido dentro da trava. Mordidas: sem o `with _TRAVA_DA_ATIVACAO` os casos
-1, 1b, 3, 3b e 4 reprovam; com `Lock` no lugar da `RLock` o caso 4 trava no prazo; sem o
+1, 2b, 3 e 3b reprovam; com `Lock` no lugar da `RLock` o caso 4 trava no prazo; sem o
 `so_se` do restore o caso 3 reprova; sem o `so_se` de `start_eventos_do_perfil` o caso 5.
 """
 from __future__ import annotations
@@ -204,6 +204,26 @@ def test_caso_3_o_restore_e_o_perfil_de_controle_conectado_terminam_com_um_so(
     daemon._run_blocking = run_blocking
     monkeypatch.setattr(connection, "_o_nome_que_o_boot_restaura", lambda *_a, **_k: "alfa")
     motor = EventosDoPerfil(daemon, lambda _n: None, lambda: [])  # type: ignore[arg-type,return-value]
+    pedidos: list[tuple[str, str, str]] = []
+    original = ProfileManager._ativar
+
+    def ativar_anotado(self: Any, name: str, **kw: Any) -> Any:
+        try:
+            feito = original(self, name, **kw)
+        except OutraAtivacaoEntrouError:
+            pedidos.append((name, kw["origin"], "barrada"))
+            raise
+        pedidos.append((name, kw["origin"], "entrou"))
+        return feito
+
+    monkeypatch.setattr(_GerenteDeMentira, "_ativar", ativar_anotado)
+    falhas: list[BaseException] = []
+
+    def restaurar() -> None:
+        try:
+            asyncio.run(connection.restore_last_profile(daemon))
+        except BaseException as erro:
+            falhas.append(erro)
 
     registro.prende = ("beta", "apply_keyboard")
     evento = pool.submit(
@@ -211,7 +231,7 @@ def test_caso_3_o_restore_e_o_perfil_de_controle_conectado_terminam_com_um_so(
         so_se=lambda: motor.pode_entrar("beta"),
     )
     assert registro.dentro.wait(PRAZO_S)
-    restore = _em_fio(lambda: asyncio.run(connection.restore_last_profile(daemon)))
+    restore = _em_fio(restaurar)
     restore.join(0.5)
     with registro.trava:
         do_restore_antes = [p for p in registro.passos if p[0] == "alfa"]
@@ -220,6 +240,10 @@ def test_caso_3_o_restore_e_o_perfil_de_controle_conectado_terminam_com_um_so(
     restore.join(PRAZO_S)
     pool.shutdown(wait=True)
     assert not restore.is_alive()
+    assert not falhas, falhas
+    assert pedidos == [("beta", "autoswitch", "entrou"), ("alfa", "system", "barrada")], (
+        "o restore não chegou à ativação, ou não saiu pela guarda dentro da vez"
+    )
     assert do_restore_antes == []
     assert registro.passos == [("beta", p) for p in PASSOS], "só o perfil do evento, inteiro"
     assert store.active_profile == "beta"
