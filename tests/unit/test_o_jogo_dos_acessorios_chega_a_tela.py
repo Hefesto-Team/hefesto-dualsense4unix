@@ -63,8 +63,8 @@ def test_os_meus_toques_voltam_a_05_por_controle_e_a_07_nao_os_tem() -> None:
     assert "Meus toques" not in _doc(M07)
 
 
-def test_a_regua_morde_os_meus_toques_que_voltam_a_05() -> None:
-    assert "Meus toques" in _doc(M05, M05.read_text(encoding="utf-8").replace(
+def test_a_regua_morde_os_meus_toques_que_chegam_a_07() -> None:
+    assert "Meus toques" in _doc(M07, M07.read_text(encoding="utf-8").replace(
         "</body>", "<div class=\"pc-sub\">Meus toques</div></body>"))
 
 
