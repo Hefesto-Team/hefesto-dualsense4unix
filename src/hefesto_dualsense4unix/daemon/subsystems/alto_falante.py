@@ -1752,9 +1752,9 @@ class AltoFalanteSubsystem:
         if callable(reaplicar):
             try:
                 reaplicar()
+                return
             except Exception as exc:
                 logger.debug("haptica_teste_devolver_o_rumble_falhou", err=str(exc))
-            return
         marca = self._aparelho_de.get(chave)
         tocador = self._tocadores.get(marca) if marca is not None else None
         if tocador is not None and any(tocador.nivel):

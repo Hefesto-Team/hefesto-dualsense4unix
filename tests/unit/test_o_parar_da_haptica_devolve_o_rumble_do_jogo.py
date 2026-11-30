@@ -20,6 +20,7 @@ import pytest
 from hefesto_dualsense4unix.daemon.subsystems import alto_falante as af_sub
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo
 from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
+from hefesto_dualsense4unix.integrations.uhid_gamepad import UhidDualSense
 from hefesto_dualsense4unix.profiles import formas_de_haptica as formas
 from tests.unit.test_a_aba_vibracao_tem_o_sensor_haptico_e_dois_testes import (
     _sem_teste_ligado,  # noqa: F401
@@ -236,3 +237,26 @@ def test_o_reaplicar_que_levanta_nao_derruba_o_parar(
     assert resposta["status"] == "ok" and resposta["ligado"] is False
     assert dict(com_toque.sub._teste_da_haptica) == {}
     assert com_toque.sub._teste_no_par == frozenset()
+    assert com_toque.tocador(uniq).nivel == (0, 0), "o par do teste ficou preso no tocador"
+
+
+@pytest.mark.parametrize("transporte", ["cabo", "radio"])
+def test_o_parar_com_o_pad_dualsense_deixa_o_rumble_do_jogo_onde_estava(
+    com_toque: _Mundo, transporte: str  # noqa: F811
+) -> None:
+    """O pad ``uhid`` com o caminho da háptica de pé converte como o Xbox: o «Parar» o deixa."""
+    uniq = _QUATRO[3]
+    controles = _a_mesa(com_toque, transporte)
+    _jogo_vibrando(com_toque, controles, uniq)
+    assert com_toque.backend.do(uniq)[-1] == (0, 0), "o caminho da háptica não abriu"
+    com_toque.rumble(uniq, 90, 90, vpad=UhidDualSense(player=4))
+    tocador = com_toque.tocador(uniq)
+    assert tocador.nivel == (90, 90), "o pad uhid não converteu: a prova não mede nada"
+    reaplicar = com_toque.sub._rumble_vivo[uniq][0]
+
+    com_toque.sub.testar_a_haptica(uniq, True)
+    assert tocador.tocando_em_laco
+    com_toque.sub.testar_a_haptica(uniq, False)
+
+    assert tocador.nivel == (90, 90), "o Parar calou o rumble do pad DualSense"
+    assert com_toque.sub._rumble_vivo[uniq][0] is reaplicar
