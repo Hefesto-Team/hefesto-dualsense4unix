@@ -470,13 +470,24 @@ class TestOCursorNaoAnda:
     def test_o_poll_loop_continua_descartando_o_movimento_com_vpad_de_pe(
         self,
     ) -> None:
+        """Com o pad virtual de pé e o toque do jogo, o laço solta o touchpad do desktop, e a
+        soltura descarta o movimento acumulado: o cursor não anda."""
+        from types import SimpleNamespace
+
+        from hefesto_dualsense4unix.daemon.subsystems import mouse
+
         fonte = (
             _RAIZ / "src/hefesto_dualsense4unix/daemon/lifecycle.py"
         ).read_text(encoding="utf-8")
-        alvo = "if grace_passed and self._gamepad_device is not None:"
+        alvo = "if gamepad_dispatched:"
         assert alvo in fonte
-        trecho = fonte.split(alvo, 1)[1][:600]
-        assert "discard_touchpad_motion" in trecho
+        trecho = fonte.split(alvo, 1)[1][:1200]
+        assert "soltar_o_touchpad_do_desktop(self)" in trecho
+        drenos: list[bool] = []
+        leitor = SimpleNamespace(consume_motion=lambda: drenos.append(True) or (5, 5))
+        mouse.soltar_o_touchpad_do_desktop(
+            SimpleNamespace(_cursor_do_desktop=None, _touchpad_reader=leitor))
+        assert drenos == [True]
 
     def test_a_regra_76_continua_tirando_o_no_do_vpad_do_libinput(self) -> None:
         regra = (
