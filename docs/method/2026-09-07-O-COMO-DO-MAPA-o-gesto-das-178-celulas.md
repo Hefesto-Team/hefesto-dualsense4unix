@@ -44,9 +44,10 @@ Nasceu em 30/11/2026 com as 56 células da porta das extensões (`plataforma.por
 uma extensão de verdade que mostra o tópico. A receita é uma só para as 56; cada célula diz só as
 `permissoes` da célula. A extensão assina cada `ler:<tópico>` do próprio manifesto, um por vez; a
 cada `escrever:<canal>`, escreve uma vez em cada controle da `controles.lista`, do P1 ao P4, com três
-segundos entre um e outro; e anota no diário cada evento e cada resposta. O diário se lê com
-`hefesto-dualsense4unix mod diario prova-porta`. O modo «Prova da porta» que a extensão traz às abas
-Controles, Gatilhos, Iluminação e Vibração é o das células `modo.aba` e `escrever:mira`.
+segundos antes de cada um (o primeiro espera o modo da seção chegar ao serviço); e anota no diário
+cada evento e cada resposta. O diário se lê com `hefesto-dualsense4unix mod diario prova-porta`. O
+modo «Prova da porta» que a extensão traz às abas Controles, Gatilhos, Iluminação e Vibração é o das
+células `modo.aba` e `escrever:mira`.
 
 Para montar: `hefesto-dualsense4unix mod novo prova-porta --em ~/prova-porta` cria a pasta com o kit
 (`hefesto_mod.py`); troque o `hefesto-mod.json` e o `servidor.py` da pasta por estes dois, e ponha em <!-- ref-externa: arquivo da extensão de prova, fora desta árvore -->
@@ -159,11 +160,11 @@ async def escrever(porta: kit.Porta, pedidas: list[str], espera_s: float = 3.0) 
             await anotar(porta, REGISTROS[permissao], {"id": "prova", **PADRAO})
     lista = await porta.pedir("controles.lista")
     for controle in lista.get("controles", []):
+        await asyncio.sleep(espera_s)
         quem = f"P{controle.get('jogador')} {controle.get('transporte')} "
         for permissao in pedidas:
             metodo, params = ESCRITAS[permissao]
             await anotar(porta, metodo, {"uniq": controle.get("uniq"), **params}, quem)
-        await asyncio.sleep(espera_s)
 
 
 async def ouvir(porta: kit.Porta, fim: asyncio.Event) -> None:
@@ -7974,25 +7975,24 @@ if __name__ == "__main__":
 1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
 2. Abra a aba Conexões e clique em «Mapa do controle».
 3. Em «Perfil», escolha o perfil que está ativo agora.
-4. Em «Vale para», deixe acesos só os chips que dizem USB.
+4. Em «Vale para», clique no chip do P1 (o que diz USB): só ele fica aceso.
 5. Clique na Cruz, escolha a aba «Controle» e clique em «Quadrado».
 6. Clique em «Guardar».
 7. Abra o testador de controle no controle virtual do Hefesto.
-8. Aperte a Cruz do P1 e anote o botão que o testador mostrou.
-9. Aperte a Cruz do P2 e anote o botão que o testador mostrou.
-10. Aperte a Cruz do P3 e anote o botão que o testador mostrou.
-11. Volte ao «Mapa do controle», clique na Cruz, clique em «Sem mudança» e em «Guardar».
+8. Aperte a Cruz do P1, a do P2 e a do P3, um de cada vez, e anote o botão que o testador mostrou para cada um.
+9. Volte ao «Mapa do controle», clique no chip do P2, repita os passos 5 e 6 e aperte a Cruz do P2, anotando o botão.
+10. Com o chip do P2 aceso, clique na Cruz, em «Sem mudança» e em «Guardar»; clique no chip do P1 e faça o mesmo.
 
-**Passa quando.** A Cruz do P1 e a do P2 chegam ao controle virtual como Quadrado, e a do P3, fora de «Vale para», segue Cruz. Depois do «Sem mudança», a Cruz volta a ser Cruz.
+**Passa quando.** Com o chip do P1 aceso, só a Cruz do P1 chega ao controle virtual como Quadrado: a do P2 e a do P3 seguem Cruz. Com o chip do P2, a Cruz dele vira Quadrado. Depois do «Sem mudança» nos dois, a Cruz volta a ser Cruz.
 
 **Por controle.**
 
-* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador.
-* **P2** — No CABO, e é o segundo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
-* **P3** — No RÁDIO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
+* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador, e só por ele.
+* **P2** — No CABO, testemunha da primeira volta e alvo da segunda. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo; se a Cruz do P2 virar Quadrado na primeira volta, a troca pegou o perfil inteiro em vez do controle aceso.
+* **P3** — No RÁDIO, testemunha: o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, mesma leitura do P3.
 
-**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada.
+**A armadilha.** Quatro. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada. (4) «Vale para» acende um controle só, ou os quatro: com os quatro acesos a troca é do perfil e vale para todos, de propósito. Guarde antes de trocar de chip: com troca por guardar, o chip recusa piscando.
 
 ---
 
@@ -8008,26 +8008,25 @@ if __name__ == "__main__":
 
 1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
 2. Abra a aba Conexões e clique em «Mapa do controle».
-3. Em «Perfil», escolha o perfil ativo; em «Vale para», deixe acesos só os chips que dizem USB.
+3. Em «Perfil», escolha o perfil ativo; em «Vale para», clique no chip do P1 (o que diz USB): só ele fica aceso.
 4. Clique no R1, escolha a aba «Sequência» e clique em «Gravar a sequência».
 5. No P1, aperte Cruz, Círculo e Quadrado, nessa ordem, e clique de novo em «Gravar a sequência» para parar.
 6. Confira que os três passos apareceram, escolha «Toca uma vez» em «Ao apertar» e clique em «Guardar».
 7. Abra o testador de controle no controle virtual do Hefesto.
-8. Aperte o R1 do P1 uma vez e anote a ordem dos botões que o testador mostrou.
-9. Aperte o R1 do P2 uma vez e anote a ordem.
-10. Aperte o R1 do P3 e anote se ele chegou como R1.
-11. Volte ao «Mapa do controle», clique no R1, clique em «Sem mudança» e em «Guardar».
+8. Aperte o R1 do P1 uma vez e anote a ordem dos botões que o testador mostrou; aperte o R1 do P2 e o do P3 e anote se chegaram como R1.
+9. Volte ao «Mapa do controle», clique no chip do P2, repita os passos 4 a 6 gravando pelo P2 e aperte o R1 dele uma vez, anotando a ordem.
+10. Com o chip do P2 aceso, clique no R1, em «Sem mudança» e em «Guardar»; clique no chip do P1 e faça o mesmo.
 
-**Passa quando.** O R1 do P1 e o do P2 viram Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o R1 do P3, fora de «Vale para», segue R1.
+**Passa quando.** Com o chip do P1 aceso, o R1 do P1 vira Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o do P2 e o do P3 seguem R1. Com o chip do P2, o R1 dele toca a sequência dele.
 
 **Por controle.**
 
-* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador.
-* **P2** — No CABO, e é o segundo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
-* **P3** — No RÁDIO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
+* **P1** — No CABO, e é o primeiro alvo: o que o mapa promete chega ao computador, e só por ele.
+* **P2** — No CABO, testemunha da primeira volta e alvo da segunda. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo; se o R1 do P2 tocar a sequência na primeira volta, a sequência pegou o perfil inteiro em vez do controle aceso.
+* **P3** — No RÁDIO, testemunha: o botão dele chega ao controle virtual como é. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, mesma leitura do P3.
 
-**A armadilha.** Três. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle que você usar: grave pelo P1, que é do cabo. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca.
+**A armadilha.** Quatro. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle aceso em «Vale para»: grave pelo P1 na primeira volta e pelo P2 na segunda. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca. (4) «Vale para» acende um controle só, ou os quatro: com os quatro acesos a troca é do perfil e vale para todos, de propósito. Guarde antes de trocar de chip: com troca por guardar, o chip recusa piscando.
 
 ---
 
@@ -8076,25 +8075,24 @@ if __name__ == "__main__":
 1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
 2. Abra a aba Conexões e clique em «Mapa do controle».
 3. Em «Perfil», escolha o perfil que está ativo agora.
-4. Em «Vale para», deixe acesos só os chips que dizem BT.
+4. Em «Vale para», clique no chip do P3 (o que diz BT): só ele fica aceso.
 5. Clique na Cruz, escolha a aba «Controle» e clique em «Quadrado».
 6. Clique em «Guardar».
 7. Abra o testador de controle no controle virtual do Hefesto.
-8. Aperte a Cruz do P3 e anote o botão que o testador mostrou.
-9. Aperte a Cruz do P4 e anote o botão que o testador mostrou.
-10. Aperte a Cruz do P1 e anote o botão que o testador mostrou.
-11. Volte ao «Mapa do controle», clique na Cruz, clique em «Sem mudança» e em «Guardar».
+8. Aperte a Cruz do P3, a do P4 e a do P1, um de cada vez, e anote o botão que o testador mostrou para cada um.
+9. Volte ao «Mapa do controle», clique no chip do P4, repita os passos 5 e 6 e aperte a Cruz do P4, anotando o botão.
+10. Com o chip do P4 aceso, clique na Cruz, em «Sem mudança» e em «Guardar»; clique no chip do P3 e faça o mesmo.
 
-**Passa quando.** A Cruz do P3 e a do P4 chegam ao controle virtual como Quadrado, e a do P1, fora de «Vale para», segue Cruz. Depois do «Sem mudança», a Cruz volta a ser Cruz.
+**Passa quando.** Com o chip do P3 aceso, só a Cruz do P3 chega ao controle virtual como Quadrado: a do P4 e a do P1 seguem Cruz. Com o chip do P4, a Cruz dele vira Quadrado. Depois do «Sem mudança» nos dois, a Cruz volta a ser Cruz.
 
 **Por controle.**
 
-* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador.
-* **P4** — No RÁDIO, e é o segundo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
-* **P1** — No CABO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
+* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador, e só por ele.
+* **P4** — No RÁDIO, testemunha da primeira volta e alvo da segunda. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio; se a Cruz do P4 virar Quadrado na primeira volta, a troca pegou o perfil inteiro em vez do controle aceso.
+* **P1** — No CABO, testemunha: o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
 * **P2** — No CABO, mesma leitura do P1.
 
-**A armadilha.** Três. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada.
+**A armadilha.** Quatro. (1) MONTOU é o degrau desta célula: o motor troca o nome do botão e ninguém viu o testador ainda; não é preciso jogo. (2) No Modo Nativo e no Steam Input não há controle virtual, e a troca não age, de propósito. (3) A aba Controles e a Navegação leem o botão como o controle o aperta: ver Cruz ali não reprova nada. (4) «Vale para» acende um controle só, ou os quatro: com os quatro acesos a troca é do perfil e vale para todos, de propósito. Guarde antes de trocar de chip: com troca por guardar, o chip recusa piscando.
 
 ---
 
@@ -8110,26 +8108,25 @@ if __name__ == "__main__":
 
 1. Na aba Jogar, confira que o cartão «Sony DualSense» ou «Xbox» do quadro «Modo» está aceso.
 2. Abra a aba Conexões e clique em «Mapa do controle».
-3. Em «Perfil», escolha o perfil ativo; em «Vale para», deixe acesos só os chips que dizem BT.
+3. Em «Perfil», escolha o perfil ativo; em «Vale para», clique no chip do P3 (o que diz BT): só ele fica aceso.
 4. Clique no R1, escolha a aba «Sequência» e clique em «Gravar a sequência».
 5. No P3, aperte Cruz, Círculo e Quadrado, nessa ordem, e clique de novo em «Gravar a sequência» para parar.
 6. Confira que os três passos apareceram, escolha «Toca uma vez» em «Ao apertar» e clique em «Guardar».
 7. Abra o testador de controle no controle virtual do Hefesto.
-8. Aperte o R1 do P3 uma vez e anote a ordem dos botões que o testador mostrou.
-9. Aperte o R1 do P4 uma vez e anote a ordem.
-10. Aperte o R1 do P1 e anote se ele chegou como R1.
-11. Volte ao «Mapa do controle», clique no R1, clique em «Sem mudança» e em «Guardar».
+8. Aperte o R1 do P3 uma vez e anote a ordem dos botões que o testador mostrou; aperte o R1 do P4 e o do P1 e anote se chegaram como R1.
+9. Volte ao «Mapa do controle», clique no chip do P4, repita os passos 4 a 6 gravando pelo P4 e aperte o R1 dele uma vez, anotando a ordem.
+10. Com o chip do P4 aceso, clique no R1, em «Sem mudança» e em «Guardar»; clique no chip do P3 e faça o mesmo.
 
-**Passa quando.** O R1 do P3 e o do P4 viram Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o R1 do P1, fora de «Vale para», segue R1.
+**Passa quando.** Com o chip do P3 aceso, o R1 do P3 vira Cruz, Círculo e Quadrado no controle virtual, na ordem gravada, e o do P4 e o do P1 seguem R1. Com o chip do P4, o R1 dele toca a sequência dele.
 
 **Por controle.**
 
-* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador.
-* **P4** — No RÁDIO, e é o segundo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
-* **P1** — No CABO, testemunha: fora de «Vale para», o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
+* **P3** — No RÁDIO, e é o primeiro alvo: o que o mapa promete chega ao computador, e só por ele.
+* **P4** — No RÁDIO, testemunha da primeira volta e alvo da segunda. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio; se o R1 do P4 tocar a sequência na primeira volta, a sequência pegou o perfil inteiro em vez do controle aceso.
+* **P1** — No CABO, testemunha: o botão dele chega ao controle virtual como é. A volta dele é a linha do cabo.
 * **P2** — No CABO, mesma leitura do P1.
 
-**A armadilha.** Três. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle que você usar: grave pelo P3, que é do rádio. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca.
+**A armadilha.** Quatro. (1) MONTOU é o degrau desta célula: não é preciso jogo, só o testador. (2) A gravação ouve o controle aceso em «Vale para»: grave pelo P3 na primeira volta e pelo P4 na segunda. (3) Sem controle virtual (Modo Nativo, Steam Input) a sequência não toca. (4) «Vale para» acende um controle só, ou os quatro: com os quatro acesos a troca é do perfil e vale para todos, de propósito. Guarde antes de trocar de chip: com troca por guardar, o chip recusa piscando.
 
 ---
 
@@ -8506,7 +8503,7 @@ if __name__ == "__main__":
 
 **Por controle.**
 
-* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `uniq` dele.
 * **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
 * **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, testemunha: parado.
@@ -8538,7 +8535,7 @@ if __name__ == "__main__":
 
 **Por controle.**
 
-* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `uniq` dele.
 * **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
 * **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
 * **P2** — No CABO, testemunha: parado.
@@ -9024,7 +9021,7 @@ if __name__ == "__main__":
 
 **Por controle.**
 
-* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `jogador` 1.
+* **P1** — No CABO, e é o primeiro alvo: as linhas dele trazem o `uniq` dele.
 * **P2** — No CABO, e é o segundo. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
 * **P3** — No RÁDIO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, testemunha: parado.
@@ -9056,7 +9053,7 @@ if __name__ == "__main__":
 
 **Por controle.**
 
-* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `jogador` 3.
+* **P3** — No RÁDIO, e é o primeiro alvo: as linhas dele trazem o `uniq` dele.
 * **P4** — No RÁDIO, e é o segundo. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
 * **P1** — No CABO, testemunha: parado, nenhuma linha dele. A volta dele é a linha do cabo.
 * **P2** — No CABO, testemunha: parado.
@@ -9272,7 +9269,7 @@ if __name__ == "__main__":
 3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
 4. Abra um jogo e deixe-o em cena.
 5. Quando o sistema pedir a escolha da tela, escolha a do jogo.
-6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro` e `tremor` entre 0 e 1.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro`, `tremor` e `saturacao` entre 0 e 1.
 7. Feche o jogo e confira que as linhas param.
 8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
 
@@ -9304,7 +9301,7 @@ if __name__ == "__main__":
 3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
 4. Abra um jogo e deixe-o em cena.
 5. Quando o sistema pedir a escolha da tela, escolha a do jogo.
-6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro` e `tremor` entre 0 e 1.
+6. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira a linha `tela.ver` sem recusa e linhas `jogo.tela` com `dano`, `flash`, `escuro`, `tremor` e `saturacao` entre 0 e 1.
 7. Feche o jogo e confira que as linhas param.
 8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
 
