@@ -173,4 +173,14 @@
     var r = b && b.closest('.mj-faixa') && b.closest('.mj-faixa').querySelector('.mj-trilho input[type=range]');
     if (r) aoSoltar(r.dataset.v, b.dataset.modo);
   });
+  function aVitrineNoLugar(){
+    var lista = document.getElementById('vitrine-lista');
+    var vazia = !lista.firstElementChild;
+    document.querySelectorAll('.vit-abre').forEach(function(b){ b.hidden = vazia; });
+    if (vazia && location.hash === '#vitrine') location.hash = '';
+  }
+  if (document.getElementById('vitrine-lista')) {
+    aVitrineNoLugar();
+    new MutationObserver(aVitrineNoLugar).observe(document.getElementById('vitrine-lista'), {childList:true});
+  }
 })();

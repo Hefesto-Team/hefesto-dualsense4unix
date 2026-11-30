@@ -203,6 +203,7 @@ ANCORAS_DAS_OUTRAS = (
     ("07-lancadores", "novo-lancador"), ("07-lancadores", "escolher-jogo"),
     ("07-lancadores", "impedimentos"), ("07-lancadores", "lanc-conf"),
     ("07-lancadores", "modificacao"), ("07-lancadores", "aceitar"),  # (noqa-acento)
+    ("07-lancadores", "vitrine"),
     ("janela-do-modo-imersao", "modificacao"))  # (noqa-acento)
 
 

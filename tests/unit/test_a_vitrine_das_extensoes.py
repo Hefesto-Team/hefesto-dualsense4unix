@@ -4,13 +4,13 @@ D-2911-A-VITRINE-SO-LISTA-O-QUE-O-CATALOGO-ASSINADO-CONFERE: o catálogo da vitr
 com o motor das receitas (minisign, Ed25519 sobre o BLAKE2b-512), e o produto o confere com a
 chave que carrega antes de listar uma só entrada; sem assinatura que feche, com a de outra
 chave, com o corpo trocado ou mais velho que o guardado, a vitrine fica como estava e, sem
-catálogo conferido, o quadro some. D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO: o
+catálogo conferido, o botão some. D-2911-O-ICONE-E-A-COR-DA-EXTENSAO-SAEM-DO-MANIFESTO: o
 manifesto e o catálogo escolhem o glifo e a cor numa lista fechada.
 
 MORDIDAS (com a cura arrancada e o md5 conferido): a conferência que aceita tudo, a aritmética
 do Ed25519 trocada (só a assinatura feita fora do produto a vê), a lista que não tira a já
-instalada, o texto do catálogo sem escapar, o quadro que não some vazio, a busca sem a trava de
-uma por vez.
+instalada, o texto do catálogo sem escapar, o botão da vitrine que não some vazio, a busca sem a
+trava de uma por vez.
 """
 from __future__ import annotations
 
@@ -325,16 +325,30 @@ def test_o_cartao_diz_o_que_e_e_escapa_o_que_o_catalogo_escreveu() -> None:
     assert exp.conta_da_vitrine(1) == "1 para instalar"
 
 
-def test_o_quadro_fica_entre_as_extensoes_e_os_lancadores_e_some_vazio() -> None:
+def test_a_vitrine_abre_numa_janela_do_topo_das_extensoes_e_o_botao_some_vazio() -> None:
+    """Prova da D-3011-A-VITRINE-VIRA-JANELA: o quadro «Vitrine» sai da página; o botão
+    «Vitrine · N para instalar» mora no topo de Extensões, abre a janela ``#vitrine`` com os
+    cartões e some quando a lista está vazia; o nome de cada cartão leva a dica inteira."""
     sys.path.insert(0, str(INTERFACE))
     import desenho_da_experimental as exp
 
     miolo = exp.miolo()
-    a, b, c = (miolo.index(f">{x}</label>") for x in ("Extensões", "Vitrine", "Lançadores"))
-    assert a < b < c
-    assert exp.vitrine_html() in miolo
-    assert ':has(#vitrine-lista:empty){display:none}' in exp.CSS
-    assert f'id="{exp.ID_DA_LISTA_DA_VITRINE}"' in miolo
+    a, c = (miolo.index(f">{x}</label>") for x in ("Extensões", "Lançadores"))
+    assert f">{exp.ROTULO_DA_VITRINE}</label>" not in miolo, "o quadro Vitrine voltou à página"
+    botao = miolo.index('<a class="btn vit-abre" href="#vitrine"')
+    corpo_das_extensoes = miolo.index('<div class="quadro-corpo">', a)
+    assert a < botao < corpo_das_extensoes < c
+    conta = f'data-campo="{exp.CAMPO_DA_CONTA_DA_VITRINE}"'
+    assert miolo.count(conta) == 1 and botao < miolo.index(conta) < corpo_das_extensoes
+    janela = miolo.index('<div class="tela-nova" id="vitrine">')
+    lista = miolo.index(f'id="{exp.ID_DA_LISTA_DA_VITRINE}"')
+    assert janela < miolo.index('class="tn-x" href="#"', janela) < lista
+    assert exp.vitrine_html() in miolo[lista:]
+    assert ".vit-abre[hidden]{display:none}" in exp.CSS
+    assert "aVitrineNoLugar" in exp.SCRIPT
+    assert ".quadro:has(#vitrine-lista:empty)" not in exp.CSS
+    v = exp.VITRINE[0]
+    assert f'<span class="ext-nome" data-dica="{v.nome}">' in exp.vitrinado_html(v)
 
 
 def _manifesto(tmp_path: pathlib.Path, **mais: Any) -> pathlib.Path:
@@ -498,3 +512,39 @@ def test_instalar_pela_vitrine_nao_fala_com_o_servico_nem_com_o_controle(lar, mo
     monkeypatch.setattr(socket.socket, "connect", sem_socket)
     a07.instalar_da_vitrine(_ctx(), {"v": "imersao"}, _Ponte())
     assert len(chamadas) == 1
+
+
+LER_O_BOTAO_DA_VITRINE = (
+    "(function(){const b=document.querySelector('a.vit-abre');"
+    "const j=document.getElementById('vitrine');"
+    "return JSON.stringify({botao: b ? getComputedStyle(b).display : null,"
+    " janela: j ? getComputedStyle(j).display : null, ancora: location.hash});})()")
+
+
+def test_no_webkit_a_vitrine_que_esvazia_tira_o_botao_e_fecha_a_janela() -> None:
+    """O pacote pinta a lista da vitrine por ``innerHTML``; no WebKitGTK, o
+    ``:has(#vitrine-lista:empty)`` casa e o estilo não se refaz (medido em 30/11 no piloto: o
+    botão seguia «Vitrine · 0 para instalar»). Com a lista vazia, o botão some e a janela
+    aberta fecha; com a lista de volta, o botão volta."""
+    from tests.conftest import exigir_gi_real
+    from tests.unit.test_a_conexoes_cabe_na_tela import _no_webkit
+
+    from hefesto_dualsense4unix.interface import onde
+
+    exigir_gi_real("abre a 07 num WebKit")
+    cheia = "(function(){location.hash='#vitrine';return 'aberta';})()"
+    esvaziar = ("(function(){const l=document.getElementById('vitrine-lista');"
+                "window.__cheia=l.innerHTML;l.innerHTML='';return 'vazia';})()")
+    encher = ("(function(){document.getElementById('vitrine-lista').innerHTML=window.__cheia;"
+              "return 'cheia';})()")
+    lido = _no_webkit(onde.ENSAIO / "07-lancadores.html", (1212, 809),
+                      [cheia, LER_O_BOTAO_DA_VITRINE, esvaziar, LER_O_BOTAO_DA_VITRINE,
+                       encher, LER_O_BOTAO_DA_VITRINE])
+    leituras = [x for x in lido if isinstance(x, dict)]
+    assert len(leituras) == 3, lido
+    antes, vazia, de_volta = leituras
+    assert antes == {"botao": "flex", "janela": "flex", "ancora": "#vitrine"}, antes
+    assert vazia["botao"] == "none", f"a vitrine vazia deixou o botão à vista: {vazia}"
+    assert vazia["janela"] == "none" and vazia["ancora"] != "#vitrine", (
+        f"a vitrine vazia deixou a janela aberta: {vazia}")
+    assert de_volta["botao"] == "flex", f"a vitrine de volta não trouxe o botão: {de_volta}"
