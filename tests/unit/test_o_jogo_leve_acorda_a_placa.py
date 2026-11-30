@@ -34,6 +34,7 @@ class Lar:
     def rodar(self, *args: str, pid: int | str | None = None) -> subprocess.CompletedProcess[str]:
         ambiente = {
             "PATH": "/usr/bin:/bin",
+            "HOME": str(self.base),
             "HEFESTO_PLACA_ESTADO": str(self.estado),
             "HEFESTO_PLACA_SYS": str(self.sys),
             "HEFESTO_PLACA_NVSMI": str(self.nvsmi),
