@@ -39,7 +39,7 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import CursorDoToque
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
 
-JOGO = "steam_app_2455140"
+JOGO = "steam_app_9902455"
 AREA_DE_TRABALHO = "cosmic-files"
 A_INTERFACE = "hefesto-dualsense4unix"
 PRAZO_S = 5.0
