@@ -28,7 +28,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mic …` | o microfone do controle |
 | `speaker …` | o alto-falante e o fone do controle |
 | `esquecer-controles` | esquece os controles, como numa máquina nova, e os devolve |
-| `mod instalar/de-fabrica/atualizar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz as que o instalador traz, e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
+| `mod instalar/de-fabrica/atualizar/voltar/listar/permissoes/ligar/desligar/sem-caixa/remover` | as extensões ([README](../../README.md#extensões)); `de-fabrica` traz as que o instalador traz, `voltar <id>` devolve a versão de antes da atualização, com as permissões e as opções de então, e `sem-caixa` deixa uma extensão rodar sem caixa quando falta o bwrap, por escolha de quem usa |
 | `mod novo/validar/diario` | o kit de quem faz extensão: `novo <id>` cria a pasta de uma extensão que já abre, `validar [pasta]` confere a pasta como o instalador a confere, e `diario <id>` mostra o que a extensão registrou ([o guia](sua-primeira-extensao.md)) |
 | `mod de-fabrica --de-novo <id>` | traz de novo a extensão de fábrica que foi removida; o boot não a traz sozinho |
 | `plugin list/reload/ligar/desligar` | os plugins (ligados só pela mão, valem na próxima subida do serviço); rodam dentro do serviço, leem só o primeiro controle e são desligados se atrasam 3 vezes em 20 chamadas; o que se instala de fora é extensão (`mod`) |
