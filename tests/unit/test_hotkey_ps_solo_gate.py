@@ -28,6 +28,7 @@ esquecer a outra.
 """
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -224,3 +225,69 @@ def test_env_ilegivel_cai_no_default_em_vez_de_desligar_o_teto(monkeypatch) -> N
     """Um valor ilegível não pode DESLIGAR o teto por acidente — desligar é `=0`."""
     monkeypatch.setenv(ENV_PS_TOQUE_CURTO_TETO_MS, "setecentos")
     assert _teto_do_toque_curto_do_ambiente() == DEFAULT_PS_TOQUE_CURTO_TETO_MS
+
+
+async def _esperar_as_tarefas(mgr: HotkeyManager) -> None:
+    for _ in range(20):
+        await asyncio.sleep(0)
+        if not mgr._tarefas:
+            return
+
+
+async def test_a_falha_da_corrotina_do_ps_solo_vai_ao_diario_com_a_pilha() -> None:
+    """A corrotina que levanta deixa `hotkey_callback_failed` com o combo e a pilha."""
+    async def quebra() -> None:
+        raise RuntimeError("o ato do PS falhou")
+
+    mgr = HotkeyManager(on_ps_solo=quebra)
+    with structlog.testing.capture_logs() as registros:
+        mgr._fire_ps_solo()
+        assert len(mgr._tarefas) == 1, "a tarefa do gesto não tem dono"
+        await _esperar_as_tarefas(mgr)
+    falhas = [r for r in registros if r.get("event") == "hotkey_callback_failed"]
+    assert len(falhas) == 1, [r.get("event") for r in registros]
+    assert falhas[0]["combo"] == "ps_solo"
+    assert "o ato do PS falhou" in falhas[0]["err"]
+    assert isinstance(falhas[0]["exc_info"][1], RuntimeError)
+    assert falhas[0]["exc_info"][2] is not None
+    assert mgr._tarefas == set()
+
+
+async def test_a_falha_da_corrotina_do_combo_diz_o_combo_e_quem_apertou() -> None:
+    async def quebra() -> None:
+        raise RuntimeError("o ciclo falhou")
+
+    mgr = HotkeyManager(on_next=quebra)
+    with structlog.testing.capture_logs() as registros:
+        mgr._fire("next", frozenset({"ps", "dpad_up"}), de="aa:bb:cc:00:00:01")
+        await _esperar_as_tarefas(mgr)
+    falhas = [r for r in registros if r.get("event") == "hotkey_callback_failed"]
+    assert len(falhas) == 1, [r.get("event") for r in registros]
+    assert falhas[0]["combo"] == "next"
+    assert falhas[0]["de"] == "aa:bb:cc:00:00:01"
+    assert mgr._tarefas == set()
+
+
+async def test_a_corrotina_que_termina_bem_nao_deixa_tarefa_no_conjunto() -> None:
+    feitas: list[str] = []
+
+    async def certo() -> None:
+        feitas.append("fez")
+
+    mgr = HotkeyManager(on_ps_solo=certo)
+    with structlog.testing.capture_logs() as registros:
+        mgr._fire_ps_solo()
+        await _esperar_as_tarefas(mgr)
+    assert feitas == ["fez"] and mgr._tarefas == set()
+    assert not [r for r in registros if r.get("event") == "hotkey_callback_failed"]
+
+
+def test_sem_laco_a_corrotina_do_gesto_e_fechada_e_o_diario_diz() -> None:
+    async def nunca() -> None:
+        raise AssertionError("não devia rodar")
+
+    mgr = HotkeyManager(on_ps_solo=nunca)
+    with structlog.testing.capture_logs() as registros:
+        mgr._fire_ps_solo()
+    assert [r.get("event") for r in registros if r.get("event") == "hotkey_callback_sem_laco"]
+    assert mgr._tarefas == set()
