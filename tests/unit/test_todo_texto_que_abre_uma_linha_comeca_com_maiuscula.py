@@ -60,7 +60,7 @@ ABAS = ("01-jogar", "02-controles", "03-gatilhos", "04-iluminacao", "05-vibracao
 
 LER = r"""(function(){
   // https: o endereço de rede não é frase
-  const _MARCAS = /^(iPhone|iPad|iPod|iOS|macOS|umu\b|dB|dBm|mA|ms|kHz|MHz|GHz|https?:\/\/)/;
+  const _MARCAS = /^(iPhone|iPad|iPod|iOS|macOS|mGBA|umu\b|dB|dBm|mA|ms|kHz|MHz|GHz|https?:\/\/)/;
   const FORA = new Set(['SCRIPT', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
   const visivel = e => {
     for (let x = e; x && x.nodeType === 1; x = x.parentElement) {
@@ -176,7 +176,7 @@ def test_a_08_pintada_pelo_pacote_abre_toda_linha_com_maiuscula(qual: str) -> No
 
 ANCORAS_DA_08 = ("mapear-entradas", "mapear-entrada-a-entrada", "mapear-entrada-a-entrada-em-pe",
                  "mapear-entrada-a-entrada-fim", "mapear-portas", "tipo-do-aparelho",
-                 "acionador")
+                 "acionador", "testar-controle")
 
 
 def _abrir_a_ancora(ancora: str) -> str:
@@ -196,7 +196,10 @@ def test_a_08_com_a_tela_aberta_por_ancora_abre_toda_linha_com_maiuscula(ancora:
 
 
 ANCORAS_DAS_OUTRAS = (
+    ("05-vibracao", "meus-toques-p1"), ("05-vibracao", "meus-toques-p2"),
+    ("05-vibracao", "meus-toques-p3"), ("05-vibracao", "meus-toques-p4"),
     ("06-navegacao", "acessibilidade"),
+    ("07-lancadores", "diario"),
     ("07-lancadores", "novo-lancador"), ("07-lancadores", "escolher-jogo"),
     ("07-lancadores", "impedimentos"), ("07-lancadores", "lanc-conf"),
     ("07-lancadores", "modificacao"), ("07-lancadores", "aceitar"),  # (noqa-acento)
