@@ -47,7 +47,12 @@ class Banca:
         _executavel(binarios / "busctl", f'''case "$1" in
     status) exit 0 ;;
     tree) cat "{self.arvore}" ;;
-    get-property) echo "b false" ;;
+    get-property)
+        case "$3:$4" in
+            /org/bluez/hci0:org.bluez.Adapter1) echo 's "{_ADAPTADORES[0]}"' ;;
+            /org/bluez/hci1:org.bluez.Adapter1) echo 's "{_ADAPTADORES[1]}"' ;;
+            *) echo "b false" ;;
+        esac ;;
 esac
 ''')
         self.ambiente = {
