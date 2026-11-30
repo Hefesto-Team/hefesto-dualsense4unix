@@ -31,7 +31,11 @@ _PASTA = pathlib.Path(__file__).with_name("experimental")
 
 ROTULO_DA_TIRA = "Experimental"
 
-CSS_DA_VITRINE = ".quadro:has(#vitrine-lista:empty){display:none}"
+CSS_DA_VITRINE = (
+    ".vit-abre[hidden]{display:none}\n"
+    ".vit-abre{height:24px;padding:0 10px;margin:-4px 0 -4px 10px;font-size:12px;text-decoration:none;white-space:pre}\n"
+    ".vit-cx{width:1040px}\n"
+    ".vit-cx .ext-lista{max-height:60vh}\n")
 CSS = (_PASTA / "experimental.css").read_text(encoding="utf-8") + cv.CSS + CSS_DA_VITRINE
 SCRIPT = (_PASTA / "comportamento.js").read_text(encoding="utf-8") + cv.JS
 _ICONES: dict[str, str] = json.loads((_PASTA / "icones.json").read_text(encoding="utf-8"))
@@ -503,6 +507,7 @@ DICA_DO_INSTALAR_DA_VITRINE = "Instala com um clique"
 ROTULO_DA_VITRINE = "Vitrine"
 CAMPO_DA_CONTA_DA_VITRINE = "vit-conta"
 ID_DA_LISTA_DA_VITRINE = "vitrine-lista"
+ANCORA_DA_VITRINE = "vitrine"
 FRASE_DO_QUE_TOCA = "Toca:"
 
 VITRINE = (
@@ -536,7 +541,8 @@ def vitrinado_html(v: Vitrinado) -> str:
             f'<span class="ext-ico" style="color:var(--{v.cor})">{_glifo(v.icone)}</span>'
             f'<span class="ext-foto" role="img" aria-label="Foto: {_a(v.nome)}" '
             f'style="{foto}">{_glifo(v.icone, 20)}</span>'
-            f'<div class="ext-quem"><span class="ext-sub"><span class="ext-nome">{_e(v.nome)}</span>'
+            f'<div class="ext-quem"><span class="ext-sub"><span class="ext-nome" '
+            f'data-dica="{_a(v.nome)}">{_e(v.nome)}</span>'
             f'{_selo_do_vitrinado(v)}<span class="ext-ver">{_e(v.versao)}</span></span>'
             f'<span class="ext-faz">{FRASE_DO_QUE_TOCA} {_e(v.toca)}</span></div>'
             f'<button class="btn roxo" data-gesto="{GESTO_DA_VITRINE}" data-v="{_a(v.chave)}" '
@@ -577,14 +583,30 @@ def instalar_html(endereco: str = "", recusa: str = "") -> str:
         '''
 
 
+def janela_da_vitrine() -> str:
+    """A janela ``#vitrine``: os cartões do catálogo, aberta pelo botão do topo de Extensões."""
+    return f'''    <div class="tela-nova" id="{ANCORA_DA_VITRINE}">
+      <div class="tn-cx vit-cx" role="dialog" aria-modal="true" aria-label="{ROTULO_DA_VITRINE}">
+        <div class="tn-topo">
+          <span class="tn-tit" data-dica="{DICA_DA_VITRINE}">{ROTULO_DA_VITRINE}</span>
+          <a class="tn-x" href="#" data-dica="Fechar">\u00d7</a>
+        </div>
+        <div class="tn-corpo">
+          <div class="ext-lista" id="{ID_DA_LISTA_DA_VITRINE}">{vitrine_html()}</div>
+        </div>
+      </div>
+    </div>'''
+
+
 def miolo() -> str:
-    """Os três quadros da aba: Extensões, Vitrine e Lançadores."""
+    """Os dois quadros da aba, Extensões e Lançadores, e a janela da Vitrine entre eles."""
     return f'''
     <div class="quadro">
       <input class="abre" type="checkbox" id="cx7-1" checked>
       <div class="quadro-topo">
         <label class="quadro-titulo" for="cx7-1">Extensões</label>
         <span class="conta" data-campo="mod-conta">{conta_das_extensoes(len(EXTENSOES))}</span>
+        <a class="btn vit-abre" href="#{ANCORA_DA_VITRINE}" data-dica="{DICA_DA_VITRINE}">{ROTULO_DA_VITRINE} · <span data-campo="{CAMPO_DA_CONTA_DA_VITRINE}">{conta_da_vitrine(len(VITRINE))}</span></a>
       </div>
       <div class="quadro-corpo">
         <div class="ext-lista">
@@ -594,16 +616,7 @@ def miolo() -> str:
       </div>
     </div>
 
-    <div class="quadro">
-      <input class="abre" type="checkbox" id="cx7-v" checked>
-      <div class="quadro-topo">
-        <label class="quadro-titulo" for="cx7-v" data-dica="{DICA_DA_VITRINE}">{ROTULO_DA_VITRINE}</label>
-        <span class="conta" data-campo="{CAMPO_DA_CONTA_DA_VITRINE}">{conta_da_vitrine(len(VITRINE))}</span>
-      </div>
-      <div class="quadro-corpo">
-        <div class="ext-lista" id="{ID_DA_LISTA_DA_VITRINE}">{vitrine_html()}</div>
-      </div>
-    </div>
+{janela_da_vitrine()}
 
     <div class="quadro estica">
       <input class="abre" type="checkbox" id="cx7-2" checked>
