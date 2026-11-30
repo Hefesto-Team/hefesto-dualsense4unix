@@ -47,7 +47,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 import hefesto_vivo as hv
 try:
-    hv.declarar_a_raiz_de_mentira(achar=lambda _nome: "/usr/bin/sudo")
+    hv.declarar_a_raiz_de_mentira(achar=lambda _nome: "/opt/da-maquina/sudo")
 except SystemExit as fim:
     print("SAIU", fim.code)
 else:
@@ -128,7 +128,7 @@ def test_o_piloto_recusa_subir_com_o_sudo_da_maquina_ao_alcance() -> None:
     piloto sobe com o `sudo` que o `PATH` achar."""
     saida = _sob_xvfb(_ALCANCADO, str(INTERFACE))
     assert "SUBIU" not in saida, saida[-1500:]
-    assert "SAIU GUARDA: o sudo é /usr/bin/sudo, não o de mentira" in saida, saida[-1500:]
+    assert "SAIU GUARDA: o sudo é /opt/da-maquina/sudo, não o de mentira" in saida, saida[-1500:]
 
 
 def test_o_main_declara_a_raiz_de_mentira_antes_de_criar_o_piloto() -> None:

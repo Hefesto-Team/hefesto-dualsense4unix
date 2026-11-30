@@ -118,6 +118,21 @@ def test_o_modo_de_registro_anota_o_teste_e_o_argv_sem_reprovar(tmp_path: Path) 
     ]
 
 
+_DENTRO_DA_IMAGEM = (
+    "o caminho é o do sudo dentro da imagem do ci-local, que o `docker run` e o `RUN` da imagem "
+    "alcançam no contêiner, nunca o da máquina"
+)
+
+CAMINHO_QUE_NAO_E_DA_MAQUINA: dict[str, str] = {
+    "scripts/ci-local.sh": _DENTRO_DA_IMAGEM,
+    "scripts/ci-local/Dockerfile": _DENTRO_DA_IMAGEM,
+    "scripts/ci-local/Dockerfile.ubuntu-22.04": _DENTRO_DA_IMAGEM,
+    "tests/unit/test_o_ci_local_roda_job_com_sudo.py": (
+        "lê a linha do `RUN` da imagem do ci-local, que firma o sudo do contêiner"
+    ),
+}
+
+
 def _o_que_a_suite_executa() -> list[Path]:
     """Todo arquivo que um teste pode executar: o pacote, os scripts, os testes, os assets,
     o empacotamento e os instaladores da raiz."""
@@ -129,13 +144,16 @@ def _o_que_a_suite_executa() -> list[Path]:
 
 def test_ninguem_chama_o_sudo_por_caminho_absoluto() -> None:
     """O limite do dublê: o `Popen` da sessão troca até `/usr/bin/sudo`, mas o shell, o neto
-    e o `exec` que levam o caminho absoluto escapam dele. Hoje nenhum arquivo o leva. O outro
+    e o `exec` que levam o caminho absoluto escapam dele. Só o leva o sudo de dentro da imagem
+    do ci-local (:data:`CAMINHO_QUE_NAO_E_DA_MAQUINA`). O outro
     limite, que esta régua não vê: o neto de um `env` sem `PATH` acha o `sudo` pelo `PATH`
     padrão do shell dele."""
     este = Path(__file__).resolve()
     achados = []
     for arquivo in _o_que_a_suite_executa():
         if arquivo.resolve() == este:
+            continue
+        if str(arquivo.relative_to(RAIZ)) in CAMINHO_QUE_NAO_E_DA_MAQUINA:
             continue
         try:
             texto = arquivo.read_text(encoding="utf-8")
@@ -147,3 +165,11 @@ def test_ninguem_chama_o_sudo_por_caminho_absoluto() -> None:
         f"{SIGLA}: estes arquivos chamam o `sudo` por caminho absoluto, e o dublê da "
         f"suíte não os alcança: {sorted(achados)}"
     )
+
+
+def test_o_caminho_que_nao_e_da_maquina_ainda_leva_o_sudo() -> None:
+    """Cada arquivo declarado ainda leva o caminho do `sudo`; o que deixou de levar sai da lista."""
+    padrao = re.compile(r"/(?:usr/)?(?:local/)?s?bin/sudo\b")
+    mortos = [nome for nome in CAMINHO_QUE_NAO_E_DA_MAQUINA
+              if not padrao.search((RAIZ / nome).read_text(encoding="utf-8"))]
+    assert not mortos, f"declarados que não levam mais o caminho do sudo: {mortos}"

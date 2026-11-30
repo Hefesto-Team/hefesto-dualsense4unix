@@ -63,7 +63,7 @@ def test_o_ajudante_ausente_tambem_diz_como_autorizar(
 def _a_ponte_recusada(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> list[str]:
     ponte = tmp_path / "ponte"
     ponte.write_text("", encoding="utf-8")
-    monkeypatch.setattr(cz.shutil, "which", lambda _nome: "/usr/bin/sudo")
+    monkeypatch.setattr(cz.shutil, "which", lambda _nome: "/opt/da-maquina/sudo")
     monkeypatch.setattr(cz.PontePrivilegiada, "_sudo_sem_senha", lambda _s, _p: False)
     return cz.PontePrivilegiada(caminho=str(ponte)).impedimentos()
 
