@@ -2534,6 +2534,18 @@ ESPERAR_A_TECLA = "Esperar a próxima tecla"
 ROTULO_DA_TECLA = "Tecla {n}"
 ESPERA_DA_TECLA_S = 10.0
 _BRILHO_DO_DESTINO = "{{filter:drop-shadow(0 0 1.2px #bd93f9) drop-shadow(0 0 2.4px #bd93f9)}}"
+PECAS_SO_DE_ALVO = frozenset({"ps"})
+
+
+def onde_a_peca_acende(raiz: str, prefixo: str, peca: str) -> list[str]:
+    """Os seletores que o brilho de uma peça acende: o grupo da peça e, quando o traço do grupo é
+    só o alvo do clique (o círculo `sem-tinta` do PS), o glifo, que é o que se vê no plástico."""
+    seletores = [f"{raiz} #{prefixo}{peca}"]
+    if peca in PECAS_SO_DE_ALVO:
+        seletores.append(f"{raiz} #{prefixo}glifo-{peca}")
+    return seletores
+
+
 _CODIGO_DE_TECLA = re.compile(r"^[0-9]{1,3}$")
 _CHAVE_DE_CONTROLE = re.compile(r"^[0-9a-f]{12}$")
 
@@ -2720,8 +2732,8 @@ def css_do_brilho(r: _Rascunho | None, modelos: tuple[str, ...] = (MODELO_DUALSE
         pecas = [] if r is None else list(dict.fromkeys(
             peca_do_botao(str(b), modelo) for _, _, b in r.teclas if b))
         if pecas:
-            regras.append(",".join(f"#acionador #{PREFIXO_DA_PECA[modelo]}{p}" for p in pecas)
-                          + _BRILHO_DO_DESTINO.format())
+            regras.append(",".join(s for p in pecas for s in onde_a_peca_acende(
+                "#acionador", PREFIXO_DA_PECA[modelo], p)) + _BRILHO_DO_DESTINO.format())
             regras.extend(",".join(f"#acionador #{PREFIXO_DA_PECA[modelo]}{p}>{filho}"
                                    for p in pecas) + "{" + cor + "}"
                           for filho, cor in MARCADA_DO_MODELO.get(modelo, ()))
@@ -6441,6 +6453,7 @@ DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
 PREFIXO_DO_TESTE = "tc-"
 CAMPOS_DO_TESTE = ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho")
 COR_DO_VISTO = "{fill:#bd93f9}"
+COR_DO_GLIFO_VISTO = "{color:#bd93f9}"
 DICA_DO_TESTAR = "Mede os analógicos, os botões, os motores e o firmware"
 LINHA_DO_TESTE_NO_CARTAO = (
     '<span class="gc-est"><span class="est">Teste<a class="btn roxo" href="#testar-controle" '
@@ -6727,15 +6740,21 @@ def html_da_ficha(ficha: FichaDoTeste) -> str:
 
 
 def css_dos_vistos(vistos: frozenset[str]) -> str:
-    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador."""
+    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador; o alvo
+    sem tinta nunca se pinta (o PS acende pelo glifo, como no mapa do cartão)."""
     from hefesto_dualsense4unix.core.curva_do_analogico import BOTOES_DO_TESTE
 
     pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
     if not pecas:
         return ""
-    seletores = [f"#testar-controle #{PREFIXO_DO_TESTE}{p}" for p in pecas]
-    return (",".join(seletores) + _BRILHO_DO_DESTINO.format()
-            + ",".join(f"{s} .peca" for s in seletores) + COR_DO_VISTO)
+    brilho = [s for p in pecas for s in onde_a_peca_acende("#testar-controle", PREFIXO_DO_TESTE, p)]
+    pintadas = [p for p in pecas if p not in PECAS_SO_DE_ALVO]
+    cor = (",".join(f"#testar-controle #{PREFIXO_DO_TESTE}{p} .peca" for p in pintadas)
+           + COR_DO_VISTO) if pintadas else ""
+    glifos = [f"#testar-controle #{PREFIXO_DO_TESTE}glifo-{p}" for p in pecas
+              if p in PECAS_SO_DE_ALVO]
+    cor += (",".join(glifos) + COR_DO_GLIFO_VISTO) if glifos else ""
+    return ",".join(brilho) + _BRILHO_DO_DESTINO.format() + cor
 
 
 def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:
