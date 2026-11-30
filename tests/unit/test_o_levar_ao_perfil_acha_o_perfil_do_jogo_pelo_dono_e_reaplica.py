@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import Profile
 from hefesto_dualsense4unix.profiles.slug import slugify
+from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 
 INTERFACE = pathlib.Path(__file__).resolve().parents[2] / "src/hefesto_dualsense4unix/interface"
 APPID = "4242"
@@ -42,7 +43,7 @@ def _do_jogo(nome: str, classes: list[str] | None = None, ponte: bool = False) -
 
 
 def _bytes(nome: str) -> bytes:
-    return (loader.profiles_dir() / f"{slugify(nome)}.json").read_bytes()
+    return (profiles_dir() / f"{slugify(nome)}.json").read_bytes()
 
 
 class TestOPerfilDoJogoVemDoDono:
@@ -86,7 +87,7 @@ class TestOPerfilDoJogoVemDoDono:
 
 
 @pytest.fixture
-def janela(monkeypatch: pytest.MonkeyPatch):
+def janela(monkeypatch: pytest.MonkeyPatch) -> Any:
     sys.path.insert(0, str(INTERFACE))
     import pacotes
     from hefesto_dualsense4unix.interface.pacotes import a07_lancadores as a07
