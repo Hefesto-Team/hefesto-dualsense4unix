@@ -205,7 +205,9 @@ def test_a_vibracao_publicada_nao_tem_data_gesto_e_a_regua_sabe():
     do_html = {g.nome for g in regua._gestos_cravados(texto)}
     assert not (do_html - {"aplicar", "salvar", "importar", "exportar",
                            "lado", "haptica", "modo-da-vibracao", "testar",
-                           "efeito-haptico", "efeito-imersao", "travar-navegacao"}), (
+                           "efeito-haptico", "efeito-imersao", "travar-navegacao",
+                           "meus-toques-ajustar", "meus-toques-cancelar", "meus-toques-fonte",
+                           "meus-toques-forca", "meus-toques-guardar", "meus-toques-modo"}), (
         f"a 05-vibracao passou a ter `data-gesto` próprio: {sorted(do_html)}. "
         f"Se isso é intencional, esta régua fica mais fácil — mas o teste tem "
         f"de saber, porque a união com os registrados existe por causa disto.")
