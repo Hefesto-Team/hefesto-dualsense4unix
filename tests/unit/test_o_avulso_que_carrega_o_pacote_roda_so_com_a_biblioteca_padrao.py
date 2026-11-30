@@ -32,6 +32,7 @@ _RECUSA = (
     "                or topo == 'hefesto_dualsense4unix'\n"
     "                or os.path.isfile(os.path.join(PASTA, topo + '.py'))):\n"
     "            return None\n"
+    "        sys.stderr.write(f'recusado: {{nome}}\\n')\n"
     "        raise ImportError(f'fora da biblioteca padrão: {{nome}}')\n"
     "sys.meta_path.insert(0, _Recusa())\n"
 )
@@ -85,12 +86,14 @@ def test_as_listas_saem_do_codigo() -> None:
             "a_roupa_do_jogo"} <= set(DO_ADAPTADOR)
 
 
+@pytest.mark.parametrize("por_atalho", [False, True], ids=["caminho-real", "por-atalho"])
 @pytest.mark.parametrize("avulso", AVULSOS)
 def test_o_avulso_sobe_como_script_so_com_a_biblioteca_padrao(
-    avulso: str, tmp_path: Path
+    avulso: str, por_atalho: bool, tmp_path: Path
 ) -> None:
-    """O arquivo rodado como script, com a recusa de tudo o que não é da biblioteca padrão."""
-    script = INTEGRACOES / f"{avulso}.py"
+    """Pelo caminho real ou por atalho até o ``src/``, o script nunca pede o ``structlog``."""
+    pasta = _atalho_ate_o_src(tmp_path) if por_atalho else INTEGRACOES
+    script = pasta / f"{avulso}.py"
     recusa = tmp_path / "recusa.py"
     recusa.write_text(
         _RECUSA.format(pasta=str(INTEGRACOES))
@@ -103,16 +106,50 @@ def test_o_avulso_sobe_como_script_so_com_a_biblioteca_padrao(
         [_python_do_sistema(), "-I", str(recusa), str(script)], env=_ambiente(tmp_path),
         capture_output=True, text=True, timeout=60, check=False, cwd=str(tmp_path))
     assert "Traceback" not in r.stderr, r.stderr
+    assert "recusado: structlog" not in r.stderr, r.stderr
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def _atalho_ate_o_src(tmp_path: Path) -> Path:
+    atalho = tmp_path / "atalho"
+    atalho.symlink_to(SRC, target_is_directory=True)
+    return atalho / INTEGRACOES.relative_to(SRC)
+
+
+def test_o_desfazer_por_atalho_nao_pede_o_structlog(tmp_path: Path) -> None:
+    """O ``--desfazer`` por atalho carrega o pacote pelo caminho real e segue sem ``structlog``."""
+    lar = tmp_path / "lar"
+    lar.mkdir()
+    recusa = tmp_path / "recusa.py"
+    recusa.write_text(
+        _RECUSA.format(pasta=str(INTEGRACOES))
+        + "sys.argv = sys.argv[1:]\n"
+        + "sys.path.insert(0, os.path.dirname(sys.argv[0]))\n"
+        + "runpy.run_path(sys.argv[0], run_name='__main__')\n",
+        encoding="utf-8",
+    )
+    script = _atalho_ate_o_src(tmp_path) / "cura_por_estrada.py"
+    r = subprocess.run(
+        [_python_do_sistema(), "-I", str(recusa), str(script), "--desfazer", "--lar", str(lar)],
+        env=_ambiente(tmp_path), capture_output=True, text=True, timeout=60, check=False,
+        cwd=str(tmp_path))
+    assert "recusado: structlog" not in r.stderr, r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("por_atalho", [False, True], ids=["sem-arquivo", "script-por-atalho"])
 @pytest.mark.parametrize("o_modulo", sorted({*AVULSOS, *DO_ADAPTADOR}))
 def test_o_modulo_carregado_como_pacote_num_processo_avulso_nao_pede_o_structlog(
-    o_modulo: str, tmp_path: Path
+    o_modulo: str, por_atalho: bool, tmp_path: Path
 ) -> None:
     """MORDIDA: o modo pelo ``__package__`` do módulo traz o ``structlog`` ao avulso e reprova."""
+    principal = ""
+    if por_atalho:
+        avulso = _atalho_ate_o_src(tmp_path) / "cura_por_estrada.py"
+        principal = f"sys.modules['__main__'].__file__ = {str(avulso)!r}\n"
     codigo = (
         _RECUSA.format(pasta="")
+        + principal
         + f"sys.path.insert(0, {str(SRC)!r})\n"
         + f"import hefesto_dualsense4unix.integrations.{o_modulo}\n"
         + "assert 'structlog' not in sys.modules\n"
