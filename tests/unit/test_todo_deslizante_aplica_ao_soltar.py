@@ -47,6 +47,11 @@ EXCECOES: dict[tuple[str, str, str], str] = {
 }
 
 
+PACOTE_DA_PAGINA: dict[str, str] = {
+    "janela-do-modo-imersao.html": "07-lancadores.html",
+}
+
+
 class _Campos(HTMLParser):
     """Os `<input type=range>` e os `<select>` não desabilitados, com a linha e os atributos."""
 
@@ -86,7 +91,8 @@ def _sem_quem_atenda() -> dict[tuple[str, str, str], str]:
         leitor.feed(arq.read_text(encoding="utf-8"))
         for linha, tag, a in leitor.campos:
             gestos = [a[k] for k in ATRIBUTOS_DE_GESTO if a.get(k)]
-            atendidos = [g for g in gestos if pacotes.gesto_da_pagina(arq.name, g) is not None]
+            dono = PACOTE_DA_PAGINA.get(arq.name, arq.name)
+            atendidos = [g for g in gestos if pacotes.gesto_da_pagina(dono, g) is not None]
             if atendidos:
                 continue
             falta = (f"{tag} sem gesto" if not gestos
