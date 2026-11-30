@@ -113,9 +113,17 @@ _dbus_device_prop() {
     busctl get-property org.bluez "$1" org.bluez.Device1 "$2" 2>/dev/null \
         | awk '{print $2}' || true
 }
+_endereco_do_adaptador() {
+    _bluez_de_pe || return 0
+    busctl get-property org.bluez "/org/bluez/$1" org.bluez.Adapter1 Address 2>/dev/null \
+        | awk '{print $2}' | tr -d '"' || true
+}
 _btctl_lento() {
     local espera="$1"; shift
-    { printf '%s\n' "$*"; sleep "${espera}"; printf 'quit\n'; } \
+    {
+        if [[ -n "${BTCTL_ADAPTADOR:-}" ]]; then printf 'select %s\n' "${BTCTL_ADAPTADOR}"; fi
+        printf '%s\n' "$*"; sleep "${espera}"; printf 'quit\n'
+    } \
         | command timeout "$((espera + 10))" bluetoothctl >/dev/null 2>&1
 }
 
@@ -150,9 +158,15 @@ _dizer_os_adaptadores_ausentes() {
 }
 
 vigia_sdp_cache() {
-    local UNIQS PATHS INFO DEVDIR MAC ADPDIR CACHE OBJ TENTATIVA AUSENTES=""
+    local UNIQS PATHS INFO DEVDIR MAC ADPDIR CACHE OBJ TENTATIVA AUSENTES="" HCI END
+    local -A HCI_DE=()
     UNIQS="$(_uniqs_hidraw)"
     PATHS="$(_dbus_device_paths)"
+    while IFS= read -r HCI; do
+        [[ -n "${HCI}" ]] || continue
+        END="$(_endereco_do_adaptador "${HCI}")"
+        if [[ -n "${END}" ]]; then HCI_DE["${END^^}"]="${HCI}"; fi
+    done < <(cut -d/ -f4 <<<"${PATHS}" | sort -u)
     while IFS= read -r INFO; do
         [[ -z "${INFO}" ]] && continue
         DEVDIR="$(dirname "${INFO}")"
@@ -162,7 +176,12 @@ vigia_sdp_cache() {
 
         grep -qi '^Services=.*00001124-0000-1000-8000-00805f9b34fb' "${INFO}" 2>/dev/null || continue
 
-        OBJ="$(grep -im1 "/dev_${MAC//:/_}\$" <<<"${PATHS}" || true)"
+        END="$(basename "${ADPDIR}")"
+        HCI="${HCI_DE["${END^^}"]:-}"
+        OBJ=""
+        if [[ -n "${HCI}" ]]; then
+            OBJ="$(grep -im1 "^/org/bluez/${HCI}/dev_${MAC//:/_}\$" <<<"${PATHS}" || true)"
+        fi
         if [[ -z "${OBJ}" ]]; then
             AUSENTES+="$(basename "${ADPDIR}")"$'\n'
             continue
@@ -352,10 +371,15 @@ while IFS= read -r OBJ; do
             log "bond temporário persiste em ${MAC} (Paired=${PAIRED}, Bonded=false) — promoção já tentada neste boot; re-pair manual necessário (bluetoothctl remove + pair)"
             continue
         fi
+        ENDERECO_DO_ADAPTADOR="$(_endereco_do_adaptador "$(cut -d/ -f4 <<<"${OBJ}")")"
+        if [[ -z "${ENDERECO_DO_ADAPTADOR}" ]]; then
+            log "device conectado com bond TEMPORÁRIO (${MAC}) mas sem o endereço do adaptador dele — não promovo (o pair iria ao adaptador padrão); tento no próximo tique"
+            continue
+        fi
         : > "${STAMP}"
         log "device conectado com bond TEMPORÁRIO (${MAC}: Paired=${PAIRED}, Bonded=false) — tentando promover via Pair() explícito"
-        _btctl_lento 25 pair "${MAC}" || true
-        _btctl_lento 5 trust "${MAC}" || true
+        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" _btctl_lento 25 pair "${MAC}" || true
+        BTCTL_ADAPTADOR="${ENDERECO_DO_ADAPTADOR}" _btctl_lento 5 trust "${MAC}" || true
         BONDED2="$(_dbus_device_prop "${OBJ}" Bonded)"
         _diario "promoveu o bond temporário" "conectado com Paired e sem Bonded: o bond evaporaria no desligar" \
             "{\"bonded\": false}" "{\"bonded\": $([[ "${BONDED2}" == "true" ]] && echo true || echo false)}" \

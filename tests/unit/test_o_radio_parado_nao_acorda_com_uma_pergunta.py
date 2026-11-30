@@ -360,7 +360,8 @@ def test_parado_no_meio_ninguem_pergunta_mais(
 
 
 def test_o_connect_do_vigia_nao_ativa(banca: Banca) -> None:
-    todos, _ = _o_radio_para_no_meio(banca, "nunca", {**_ARVORE, "Connected": "b true"})
+    respostas = {**_ARVORE, "Connected": "b true", "Adapter1 Address": f's "{_ENDERECO}"'}
+    todos, _ = _o_radio_para_no_meio(banca, "nunca", respostas)
     saida = banca.rodar(VIGIA, "--sdp-cache-only")
     assert saida.returncode == 0, saida.stderr
     chamadas = [linha for linha in _linhas(todos) if linha.startswith("call")]
