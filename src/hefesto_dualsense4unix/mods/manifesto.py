@@ -981,7 +981,7 @@ IconeDaExtensao = Literal["pulso", "paleta", "controle", "portatil", "tomada"]
 CorDaExtensao = Literal["pink", "purple", "cyan", "green", "orange", "yellow"]
 
 LEVA_DADOS_MAXIMO = 16
-_NOME_DE_DADOS = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_NOME_DE_DADOS = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
 
 
 class Manifesto(BaseModel):

@@ -39,6 +39,7 @@ FORMAS: dict[str, tuple[re.Pattern[str], str]] = {
     "_HEX4": (m._HEX4, "054c"),
     "_CHAVE_DE_LANCADOR": (m._CHAVE_DE_LANCADOR, "meu-mod"),
     "_VERSAO_DO_HEFESTO": (m._VERSAO_DO_HEFESTO, "0.9.6"),
+    "_NOME_DE_DADOS": (m._NOME_DE_DADOS, "dados.json"),
 }
 
 
