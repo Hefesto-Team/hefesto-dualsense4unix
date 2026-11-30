@@ -556,7 +556,8 @@ def test_a_secao_nova_entra_na_ativacao() -> None:
 
     from hefesto_dualsense4unix.profiles.manager import ProfileManager
 
-    fonte = inspect.getsource(ProfileManager._ativar)
+    assert "self._ativar_na_vez(" in inspect.getsource(ProfileManager._ativar)
+    fonte = inspect.getsource(ProfileManager._ativar_na_vez)
     assert "apply_movimento" in fonte, (
         "a cadeia da ativação não chama `apply_movimento` — o campo do perfil "
         "existe e nunca chega ao tique")
