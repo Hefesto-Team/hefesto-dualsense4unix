@@ -15,8 +15,12 @@ reprova `test_a_perna_nao_medida_nunca_vira_passou`; tirar a coluna `runtime` da
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
+import shlex
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -609,32 +613,68 @@ PROVA_COM_NATIVO = (
 )
 
 
-def _sonda_com(prova: str) -> str:
-    return SONDA_QUE_PASSA + "\n" + prova if prova else SONDA_QUE_PASSA
+CONTAGEM_DOS_QUATRO = (
+    '{"prova":"contagem","hid_sony":4,"vagas_xinput":4,"ordem_xinput":"1111",'
+    '"ks_por_container":{"c1":1}}'
+)
 
 
-def _relato_da_perna(r: ModuleType, monkeypatch: pytest.MonkeyPatch, sonda: str) -> dict[str, Any]:
+def _com_nativo(vagas: int, ordem: str) -> str:
+    return (
+        '{"prova":"contagem-com-nativo","abriu":true,"leu":true,"bytes_lidos":64,'
+        f'"vagas_xinput":{vagas},"ordem_xinput":"{ordem}"}}'
+    )
+
+
+def _sonda_com(*provas: str) -> str:
+    return "\n".join([SONDA_QUE_PASSA, *(p for p in provas if p)])
+
+
+def _relatos_das_pernas(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, sonda: str, vpads: int = 1
+) -> list[dict[str, Any]]:
     monkeypatch.setattr(r, "rodar_a_sonda", lambda *_a, **_k: sonda)
-    resultado = r.rodada(Path("/nada"), Path("/nada"), _Ensaio(r), _so_dualsense(r))
-    assert resultado.estado() == qp.VEREDITO_PASSOU
-    (caso,) = resultado.relato.values()
+    casos = [c for c in r.matriz() if c.mascara == "dualsense" and c.vpads == vpads]
+    resultado = r.rodada(Path("/nada"), Path("/nada"), _Ensaio(r), casos)
+    assert resultado.estado() == qp.VEREDITO_PASSOU, resultado.falhas
+    assert set(resultado.relato) == {c.nome() for c in casos}
+    assert {c.transporte for c in casos} == {"cabo", "radio"}
     json.dumps(resultado.relato)
-    return caso
+    return list(resultado.relato.values())
 
 
 def test_a_rodada_separa_as_vagas_de_antes_e_de_com_o_nativo_aberto(
     r: ModuleType, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: cada contagem sai da sua prova, e os
-    números diferem de propósito para a troca aparecer. Mordidas: ler a `contagem-com-nativo`
-    no lugar da `contagem` (ou o contrário) reprova as duas primeiras linhas; tirar a prova
-    nova do relato reprova as quatro últimas."""
-    caso = _relato_da_perna(r, monkeypatch, _sonda_com(PROVA_COM_NATIVO))
-    assert caso["vagas_xinput"] == 1 and caso["ordem_xinput"] == "0"
-    assert caso["b_so_xinput_ve_o_controle"] is True
-    assert caso["a_le_o_nativo"] == "medido"
-    assert caso["vagas_xinput_com_nativo"] == 2 and caso["ordem_xinput_com_nativo"] == "11"
-    assert caso["a_ve_o_controle_com_o_nativo"] is True
+    """D-0811-A-RODADA-DO-PROTON-RODA-NO-RUNNER-DO-GITHUB: cada contagem sai da sua prova, em toda
+    perna (cabo e rádio), e os números diferem de propósito para a troca aparecer. Mordidas: ler a
+    `contagem-com-nativo` no lugar da `contagem` (ou o contrário) reprova; tirar a prova nova do
+    relato reprova."""
+    for caso in _relatos_das_pernas(r, monkeypatch, _sonda_com(PROVA_COM_NATIVO)):
+        assert caso["vagas_xinput"] == 1 and caso["ordem_xinput"] == "0"
+        assert caso["b_so_xinput_ve_o_controle"] is True
+        assert caso["a_le_o_nativo"] == "medido"
+        assert caso["vagas_xinput_com_nativo"] == 2 and caso["ordem_xinput_com_nativo"] == "11"
+        assert caso["a_vaga_dupla_com_o_nativo"] is True
+
+
+@pytest.mark.parametrize(
+    ("com_nativo", "ordem", "dupla"),
+    [(0, "0000", False), (1, "1000", True), (4, "1111", True)],
+)
+def test_a_vaga_dupla_e_qualquer_vaga_xinput_com_o_nativo_aberto_nos_quatro(
+    r: ModuleType, monkeypatch: pytest.MonkeyPatch, com_nativo: int, ordem: str, dupla: bool
+) -> None:
+    """O caso (a) pergunta pela vaga dupla: o jogo que segura o HID nativo já vê o controle por
+    ele, e uma vaga XInput a mais é o mesmo controle duas vezes. Com quatro vpads, uma vaga só
+    já é dupla, e zero medido sai «medido» com zero, nunca «não medido». Mordida: julgar o caso
+    (a) como o (b) (`com_nativo >= caso.vpads`) reprova a linha de uma vaga."""
+    sonda = _sonda_com(CONTAGEM_DOS_QUATRO, _com_nativo(com_nativo, ordem))
+    for caso in _relatos_das_pernas(r, monkeypatch, sonda, vpads=4):
+        assert caso["b_so_xinput_ve_o_controle"] is True
+        assert caso["a_le_o_nativo"] == "medido"
+        assert caso["vagas_xinput_com_nativo"] == com_nativo
+        assert caso["a_vaga_dupla_com_o_nativo"] is dupla
 
 
 @pytest.mark.parametrize(
@@ -658,11 +698,11 @@ def test_o_caso_a_sem_a_prova_boa_sai_nao_medido_e_nunca_zero_vagas(
 ) -> None:
     """Mordida: julgar a prova ausente (ou a que não abriu o HID) como «0 vagas» põe a chave
     `vagas_xinput_com_nativo` no relato com zero e reprova aqui."""
-    caso = _relato_da_perna(r, monkeypatch, _sonda_com(prova))
-    assert str(caso["a_le_o_nativo"]).startswith("não medido"), caso
-    assert motivo in str(caso["a_le_o_nativo"]), caso
-    assert "vagas_xinput_com_nativo" not in caso and "a_ve_o_controle_com_o_nativo" not in caso
-    assert caso["vagas_xinput"] == 1 and caso["b_so_xinput_ve_o_controle"] is True
+    for caso in _relatos_das_pernas(r, monkeypatch, _sonda_com(prova)):
+        assert str(caso["a_le_o_nativo"]).startswith("não medido"), caso
+        assert motivo in str(caso["a_le_o_nativo"]), caso
+        assert "vagas_xinput_com_nativo" not in caso and "a_vaga_dupla_com_o_nativo" not in caso
+        assert caso["vagas_xinput"] == 1 and caso["b_so_xinput_ve_o_controle"] is True
 
 
 def test_a_mascara_que_nao_e_dualsense_nao_tem_caso_a_nem_b(r: ModuleType) -> None:
@@ -727,3 +767,26 @@ def test_o_pino_da_sonda_nomeia_a_mesma_etiqueta_da_url_e_a_prova_nova_pede_a_so
     assert conf["url"].split("/")[-2] == conf["name"], "a etiqueta da url não é o nome do pino"
     assert conf["name"] != "sonda-proton-1", "a fonte mudou e o pino ainda é o binário da sonda 1"
     assert conf["sha256"] == "a-medir" or len(conf["sha256"]) == 64
+
+
+_MINGW = "x86_64-w64-mingw32-gcc-posix"
+
+
+@pytest.mark.skipif(shutil.which(_MINGW) is None, reason="sem o mingw-w64 no PATH")
+def test_o_sha256_do_pino_e_o_da_sonda_de_agora(tmp_path: Path) -> None:
+    """A-SONDA-CONTA-AS-VAGAS-COM-O-HID-NATIVO-ABERTO-01: a linha `compilar` do pino, com o mingw
+    GCC 13-posix do ubuntu-24.04, dá da `sonda.c` de agora o sha256 do pino, byte a byte. Mordida:
+    mudar a `sonda.c` sem o pino (ou voltar o pino ao sha256 da sonda-proton-1) reprova aqui, e
+    não só no runner (rc 4)."""
+    versao = subprocess.run([_MINGW, "--version"], capture_output=True, text=True, check=True)
+    if "13-posix" not in versao.stdout.splitlines()[0]:
+        pytest.skip(f"o pino é do mingw GCC 13-posix, e este é {versao.stdout.splitlines()[0]}")
+    pino = (RAIZ / "assets" / "sonda-proton" / "pino.txt").read_text(encoding="utf-8")
+    conf = dict(x.split("=", 1) for x in pino.splitlines() if "=" in x and not x.startswith("#"))
+    assert conf["sha256"] != "a-medir", "a fonte já tem binário medido, e o pino diz «a-medir»"
+    shutil.copy2(SONDA_FONTE, tmp_path / "sonda.c")
+    feito = subprocess.run(
+        shlex.split(conf["compilar"]), cwd=tmp_path, capture_output=True, text=True, timeout=120
+    )
+    assert feito.returncode == 0, feito.stderr
+    assert hashlib.sha256((tmp_path / "sonda.exe").read_bytes()).hexdigest() == conf["sha256"]

@@ -209,8 +209,9 @@ def os_casos_da_mascara(caso: Caso, sonda: dict[str, dict[str, object]]) -> dict
     (b) é o jogo só XInput: a prova `contagem` abre o HID sem acesso, fecha e conta as vagas;
     o controle aparece se há uma vaga XInput por vpad. (a) é o jogo que lê o nativo: a prova
     `contagem-com-nativo` abre o HID com leitura e escrita, lê um input report e conta as vagas
-    com o handle aberto. Prova ausente, HID não aberto ou nenhum input lido deixam o caso (a)
-    «não medido», nunca «zero vagas».
+    com o handle aberto; o jogo já vê o controle pelo HID, e qualquer vaga XInput a mais é vaga
+    dupla. Prova ausente, HID não aberto ou nenhum input lido deixam o caso (a) «não medido»,
+    nunca «zero vagas».
     """
     if caso.mascara != "dualsense":
         return {}
@@ -234,7 +235,7 @@ def os_casos_da_mascara(caso: Caso, sonda: dict[str, dict[str, object]]) -> dict
             "a_le_o_nativo": "medido",
             "vagas_xinput_com_nativo": com_nativo,
             "ordem_xinput_com_nativo": n.get("ordem_xinput", ""),
-            "a_ve_o_controle_com_o_nativo": com_nativo >= caso.vpads,
+            "a_vaga_dupla_com_o_nativo": com_nativo > 0,
         })
     return medida
 
