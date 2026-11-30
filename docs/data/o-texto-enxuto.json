@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-30",
-      "nota": "800 linhas de comentário e 52943 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "798 linhas de comentário e 53009 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53809,
+      "piso": 53807,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -169,7 +169,7 @@
         "integrations/retrato_do_som.py": 132,
         "integrations/sentinela_do_wrapper.py": 157,
         "integrations/sinal_da_barra.py": 180,
-        "integrations/steam_em_caixa.py": 59,
+        "integrations/steam_em_caixa.py": 61,
         "integrations/steam_input_ponte.py": 195,
         "integrations/steam_launch_options.py": 470,
         "integrations/storm_doctor.py": 142,
@@ -196,7 +196,7 @@
         "interface/calibrar.py": 122,
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
-        "interface/desenho_da_experimental.py": 427,
+        "interface/desenho_da_experimental.py": 423,
         "interface/desenho_dos_lancadores.py": 363,
         "interface/hefesto_vivo.py": 399,
         "interface/janela.py": 212,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto graviola-3011, medido na integração",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
