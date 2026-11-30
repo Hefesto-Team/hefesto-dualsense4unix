@@ -257,8 +257,9 @@ def _dois_adaptadores_de_mentira(
     bonded_em_b: bool = True,
     endereco_de_b: bool = True,
     grava_o_cache_de_b: bool = False,
+    invertido: bool = False,
 ) -> tuple[dict[str, str], Path, Path]:
-    """O mesmo controle pareado em dois adaptadores de faixa forjada, com um ``busctl`` de"""
+    """O mesmo controle pareado em dois adaptadores forjados, sob um ``busctl`` de mentira."""
     src = tmp_path / "bluetooth"
     src.mkdir()
     adp_a = _arvore_bluez(src, {CONTROLE: CACHE_SAO})
@@ -287,9 +288,10 @@ def _dois_adaptadores_de_mentira(
         prop(obj, "Bonded", "b false" if (hci == "hci1" and not bonded_em_b) else "b true")
         prop(obj, "Trusted", "b true")
         prop(obj, "Class", CLASSE_DE_CONTROLE)
-    prop("/org/bluez/hci0", "Address", f's "{ADAPTER}"')
+    do_hci0, do_hci1 = (ADAPTER_B, ADAPTER) if invertido else (ADAPTER, ADAPTER_B)
+    prop("/org/bluez/hci0", "Address", f's "{do_hci0}"')
     if endereco_de_b:
-        prop("/org/bluez/hci1", "Address", f's "{ADAPTER_B}"')
+        prop("/org/bluez/hci1", "Address", f's "{do_hci1}"')
 
     alvo_do_cache = adp_b / "cache" / CONTROLE
     grava = (
@@ -371,7 +373,10 @@ def _log(env: dict[str, str]) -> str:
 
 
 class TestVigiaDoSdpOlhaOAdaptadorDoPareamento:
-    """A-VIGIA-DO-SDP-OLHA-O-CONTROLE-NO-ADAPTADOR-DO-PAREAMENTO-01: o objeto D-Bus que a"""
+    """A vigia cura e promove o controle no adaptador do pareamento, achado pelo endereço.
+
+    A-VIGIA-DO-SDP-OLHA-O-CONTROLE-NO-ADAPTADOR-DO-PAREAMENTO-01.
+    """
 
     def test_o_controle_preso_no_segundo_adaptador_e_curado_nele(
         self, tmp_path: Path
@@ -385,6 +390,21 @@ class TestVigiaDoSdpOlhaOAdaptadorDoPareamento:
         assert chamadas == [f"call {OBJ_B}"], (
             "o Connect tem de ir ao objeto do adaptador cujo pareamento está sem "
             f"registro SDP, e a nenhum outro: {chamadas}"
+        )
+        assert "resolvido na tentativa 1" in _log(env)
+
+    def test_o_indice_invertido_entre_boots_segue_o_endereco_do_adaptador(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(
+            tmp_path, conectado_em="hci0", grava_o_cache_de_b=True, invertido=True
+        )
+        _roda_a_vigia(env, "--sdp-cache-only")
+
+        chamadas = [c for c in _chamadas(mentira) if c.startswith("call ")]
+        assert chamadas == [f"call {OBJ_A}"], (
+            "o segundo adaptador em disco é o hci0 deste boot: o Connect vai ao hci0 dele, "
+            f"lido pelo endereço e não pela ordem das pastas: {chamadas}"
         )
         assert "resolvido na tentativa 1" in _log(env)
 
