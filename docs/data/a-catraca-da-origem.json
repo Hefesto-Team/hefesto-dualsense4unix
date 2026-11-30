@@ -48,10 +48,10 @@
       "universo": 416
     },
     "remendos-de-sintoma": {
-      "data": "2026-11-29",
+      "data": "2026-11-30",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 939,
+      "piso": 937,
       "por_item": {
         "__init__.py": 1,
         "app/actions/config/secao_orcamento.py": 1,
@@ -167,7 +167,6 @@
         "interface/aba09.py": 1,
         "interface/arranjo_desta_maquina.py": 2,
         "interface/cartao_do_controle.py": 5,
-        "interface/controles_vivos.py": 2,
         "interface/hefesto_vivo.py": 4,
         "interface/pacotes/__init__.py": 2,
         "interface/pacotes/a01_jogar.py": 3,
@@ -256,7 +255,7 @@
         }
       ],
       "unidade": "remendos",
-      "universo": 457
+      "universo": 458
     }
   }
 }
