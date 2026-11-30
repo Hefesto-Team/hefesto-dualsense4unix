@@ -399,29 +399,36 @@ def perfil_do_layout(layout: LayoutDeFora, nome: str) -> Any:
     return Profile.model_validate(layout.aplicar(base))
 
 
-def _perfil_que_casa_com_o_jogo(appid: str) -> str | None:
-    from hefesto_dualsense4unix.profiles import loader
-
-    classe = f"steam_app_{appid}".lower()
-    for perfil in loader.load_all_profiles():
-        casa = getattr(perfil.match, "window_class", None) or []
-        if any(str(c).lower() == classe for c in casa):
-            return str(perfil.name)
-    return None
+_DO_PROCESSO: Any = object()
 
 
-def levar_ao_perfil_do_jogo(appid: str, layout: LayoutDeFora, nome_do_jogo: str = "") -> str:
+def _perfil_que_casa_com_o_jogo(appid: str, incumbente: Any = _DO_PROCESSO) -> str | None:
+    """O nome do perfil que é a regra do jogo, perguntado ao dono (``perfil_do_appid``)."""
+    from hefesto_dualsense4unix.profiles import manager
+
+    if incumbente is _DO_PROCESSO:
+        eleito = manager.perfil_do_appid(appid)
+    else:
+        eleito = manager.perfil_do_appid(appid, incumbente=incumbente)
+    return None if eleito is None else str(eleito.name)
+
+
+def levar_ao_perfil_do_jogo(appid: str, layout: LayoutDeFora, nome_do_jogo: str = "",
+                            incumbente: Any = _DO_PROCESSO) -> str:
     """Leva o layout ao perfil do jogo ``appid`` e devolve o nome dele.
 
-    Sem perfil para o jogo, nasce um que casa só com ele. Só as seções que o layout traz mudam; o
-    resto do perfil fica como está. Layout vazio recusa, sem gravar.
+    O perfil do jogo é o que ``perfil_do_appid`` elege (a ponte confirmada e o desempate do
+    serviço); ``incumbente`` é o perfil que está valendo, para o empate eleger o mesmo que o
+    serviço elege, e fica ao dono quando não vem. Sem perfil para o jogo, nasce um que casa só
+    com ele. Só as seções que o layout traz mudam; o resto do perfil fica como está. Layout vazio
+    recusa, sem gravar.
     """
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import Profile
 
     if layout.vazio:
         raise ValueError("o layout da Steam não traz troca de botões nem mira que o perfil entenda")
-    nome = _perfil_que_casa_com_o_jogo(appid)
+    nome = _perfil_que_casa_com_o_jogo(appid, incumbente)
     if nome is None:
         nome = loader.nome_livre(nome_do_jogo or f"Jogo {appid}")
         novo = Profile.model_validate({
