@@ -1104,11 +1104,6 @@ def o_pedido_de_um_por_vez(pagina: str, nome: str, alvo: str) -> tuple[str, str,
 
 def a_recusa_volta(piloto: Any, pagina: str, nome: str, alvo: str,
                    erro: BaseException) -> bool:
-    """A recusa vai ao diário (`_recusou_dizendo`); a que aponta um `campo` leva o foco a ele.
-
-    A frase nunca chega à tela, nem como dica (D-1309-A-RECUSA-SO-PISCA-E-A-FRASE-VAI-AO-DIARIO);
-    o botão pisca no pouso.
-    """
     piloto._recusou_dizendo(pagina, nome, alvo, erro)
     campo = str(getattr(erro, "campo", "") or "")
     if campo:
@@ -2437,7 +2432,7 @@ class Piloto:
 
     def _recusou_dizendo(self, pagina: str, nome: str, uniq: str,
                          erro: BaseException) -> bool:
-        """A recusa do produto chegando ao DIÁRIO — e ao botão, pela piscada."""
+        """A recusa só ao diário (D-1309); o botão pisca, e `a_recusa_volta` foca o `campo` pedido."""
         print(f"[gesto falhou] {pagina} · {nome}: {erro}", file=sys.stderr)
         return False
 
