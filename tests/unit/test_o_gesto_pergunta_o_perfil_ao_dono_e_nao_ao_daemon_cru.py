@@ -125,7 +125,7 @@ def _no_disco() -> Any:
     return load_profile(PERFIL)
 
 
-def _desenhada(pac: Any, uniq: str, jogador: int, transporte: str) -> dict[str, Any]:
+def _desenhada(uniq: str, jogador: int, transporte: str) -> dict[str, Any]:
     return {"uniq": uniq, "index": jogador - 1, "transport": transporte, "connected": True,
             "player": jogador, "player_slot": jogador, "is_primary": jogador == 1,
             "lightbar_rgb": [0, 0, 255], "lightbar_on": True, "lightbar_source": "sysfs"}
@@ -138,7 +138,7 @@ def _ctx(pac: Any, **estado: Any) -> Any:
          "via": "USB", "transporte": "usb"},
         {"pref": "p4", "uniq": P4, "jogador": 4, "cor": "white", "nome": "White",
          "via": "BT", "transporte": "bt"}]
-    conectados = [_desenhada(pac, P1, 1, "usb"), _desenhada(pac, P4, 4, "bt")]
+    conectados = [_desenhada(P1, 1, "usb"), _desenhada(P4, 4, "bt")]
     return pac.Contexto(state={**DAEMON_CALADO, **estado}, mesa=mesa,
                         conectados=conectados, estados={})
 

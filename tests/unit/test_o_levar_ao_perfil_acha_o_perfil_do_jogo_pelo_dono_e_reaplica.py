@@ -1,13 +1,12 @@
 """O «Levar ao perfil» acha o perfil do jogo pelo dono e reaplica (30/11/2026).
 
-A sprint O-LEVAR-AO-PERFIL-ACHA-O-PERFIL-DO-JOGO-PELO-DONO-E-REAPLICA-01. A troca de botões que a
-Steam guardava vai ao perfil que ``perfil_do_appid`` elege (a ponte confirmada na frente, o perfil
-que está valendo no empate), e o gesto manda o ``profile.reaplicar`` quando o perfil gravado é o
-ativo e o ``launch_env.refresh`` sempre. Perfil de dois appids acha o jogo da segunda posição.
+A sprint O-LEVAR-AO-PERFIL-ACHA-O-PERFIL-DO-JOGO-PELO-DONO-E-REAPLICA-01. A troca de botões da
+Steam vai ao perfil que ``perfil_do_appid`` elege (a ponte na frente, o que vale no empate, com o
+serviço respondendo ou calado), e o gesto reaplica o perfil gravado quando ele é o ativo.
 
-MORDIDAS: devolver ``_perfil_que_casa_com_o_jogo`` à regra do primeiro da lista reprova os casos
-da ponte e do empate com o segundo ativo; tirar o ``incumbente`` que o gesto passa reprova o do
-empate pelo gesto; tirar o ``perfil.reaplicar`` do gesto reprova os de ordem das chamadas.
+MORDIDAS: a regra do primeiro da lista reprova a ponte e o empate; o ``incumbente`` tirado do gesto
+reprova o empate pelo gesto; a leitura crua do estado reprova o do serviço calado; tirar o
+``perfil.reaplicar`` reprova a ordem das chamadas.
 """
 from __future__ import annotations
 
@@ -142,6 +141,19 @@ class TestOGestoReaplicaOPerfilQueGravou:
         _gesto(janela, None)
         assert loader.load_profile("Jogo Um").remapeamento == A_POR_B
         assert janela.chamadas == [("chamar", "launch_env.refresh")]
+
+    def test_com_o_servico_calado_o_empate_grava_e_reaplica_a_escolha_do_disco(
+            self, janela: Any) -> None:
+        from hefesto_dualsense4unix.utils.session import gravar_a_escolha
+
+        loader.save_profile(_do_jogo("zz_a"), origem="régua")
+        loader.save_profile(_do_jogo("zz_b"), origem="régua")
+        gravar_a_escolha("zz_b")
+        _gesto(janela, None)
+        assert loader.load_profile("zz_b").remapeamento == A_POR_B
+        assert loader.load_profile("zz_a").remapeamento in (None, {})
+        assert janela.chamadas == [("profile_reaplicar", "zz_b"),
+                                   ("chamar", "launch_env.refresh")]
 
     @pytest.mark.parametrize("ativo", ["zz_a", "zz_b"])
     def test_no_empate_o_gesto_grava_no_perfil_que_esta_valendo_e_o_reaplica(
