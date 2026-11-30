@@ -425,7 +425,7 @@ _LER = r"""
                 dica: hub.getAttribute('title'), gesto: hub.dataset.gesto || ''} : null,
     apertados: botoes.filter(b => b.getAttribute('aria-pressed') === 'true').map(
       b => b.dataset.liga || b.dataset.usb),
-    modo: pressionado ? pressionado.dataset.modo : '',
+    modo: pressionado ? pressionado.dataset.vista : '',
     painel: painel ? painel.innerText.replace(/\s+/g, ' ').trim() : '',
     examinar: (document.querySelector('.topo #reexaminar') || {dataset: {}}).dataset.gesto || '',
     aviso: (document.querySelector('#painel .aviso-uma-linha') || {innerText: ''}).innerText
