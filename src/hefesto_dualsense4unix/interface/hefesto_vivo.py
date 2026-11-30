@@ -1184,15 +1184,12 @@ SELETOR = ("(function(p){const t=window.__hefTocar;const el=t.achar(document,p);
 
 @dataclasses.dataclass(frozen=True)
 class AlvoSemElemento:
-    """Um alvo que a página não tem: o pedido inteiro, a página e a forma pedida."""
-
     nome: str
     pagina: str
     forma: str
 
 
 def _forma_do_endereco(pedido: str) -> str:
-    """A forma do endereço pedido à `--prova-clique`: `gesto`, `gesto@linha` ou `gesto@linha=valor`."""
     if "@" not in pedido:
         return "gesto"
     return "gesto@linha=valor" if "=" in pedido.split("@", 1)[1] else "gesto@linha"
@@ -1201,10 +1198,7 @@ def _forma_do_endereco(pedido: str) -> str:
 def _registrar_o_alvo_sem_elemento(
     alvos: list[AlvoSemElemento], pagina: str, nome: str, resposta: Any
 ) -> bool:
-    """O funil único do alvo que a página não tem: `--prova-clique` e `--prova-no-aparelho`.
-
-    Devolve se a resposta foi `NAO ACHEI NA PAGINA` (e então o pedido inteiro entra no
-    registro, uma vez por página e nome)."""
+    """O funil dos dois modos: devolve se a resposta foi `NAO ACHEI NA PAGINA` e a registra."""
     if str(resposta).strip() != NAO_ACHEI:
         return False
     if not any(a.nome == nome and a.pagina == pagina for a in alvos):
@@ -1216,9 +1210,7 @@ def _a_resposta_do_clique(
     alvos: list[AlvoSemElemento], pendentes: list[str], pagina: str, nome: str,
     resposta: Any, erro: Any,
 ) -> None:
-    """Anota o que a página disse do clique pedido: achou, não achou, ou o script falhou.
-
-    O clique que falhou fica pendente: silêncio de resposta não é prova."""
+    """Anota a resposta do clique; o que falhou fica pendente, porque silêncio não é prova."""
     if erro is not None:
         print(f"[prova] o clique em «{nome}» falhou: {erro}", file=sys.stderr)
         return
@@ -1228,7 +1220,7 @@ def _a_resposta_do_clique(
 
 
 def _reprovas_dos_alvos(alvos: list[AlvoSemElemento], pendentes: list[str]) -> list[str]:
-    """As linhas `REPROVA:` do relato, uma por alvo sem elemento e uma por clique sem resposta."""
+    """As linhas `REPROVA:` do relato: uma por alvo sem elemento e uma por clique sem resposta."""
     linhas = [f"REPROVA: o alvo «{a.nome}» não existe em {a.pagina}" for a in alvos]
     linhas += [f"REPROVA: a prova fechou antes de a página responder o clique em «{n}»"
                for n in pendentes]
