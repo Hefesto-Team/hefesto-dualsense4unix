@@ -83,8 +83,8 @@ def test_mordida_o_gtk_real_de_volta_ao_ubuntu_latest() -> None:
 
 
 def test_mordida_classificador_sem_celula() -> None:
-    assert faltas(_jobs(), [*_classificadores(), "3.13"]) == [
-        "pyproject: o classificador 3.13 não tem célula que o rode"
+    assert faltas(_jobs(), [*_classificadores(), "3.9"]) == [
+        "pyproject: o classificador 3.9 não tem célula que o rode"
     ]
 
 
