@@ -284,7 +284,10 @@ def read_last_run_marker(base_dir: Path | None = None) -> tuple[int, int] | None
     rodou". Nunca levanta.
     """
     path = (base_dir if base_dir is not None else launch_env_dir()) / "last_run"
-    fields = _read_kv_int_fields(path)
+    return _o_marker_dos_campos(_read_kv_int_fields(path))
+
+
+def _o_marker_dos_campos(fields: Mapping[str, int]) -> tuple[int, int] | None:
     appid = fields.get("appid")
     epoch = fields.get("epoch")
     if appid is None or epoch is None or appid <= 0:
@@ -354,7 +357,7 @@ class EntregaDoAmbiente:
 def read_a_entrega(base_dir: Path | None = None) -> EntregaDoAmbiente | None:
     """O registro da última entrega do arme, gravado pelo serviço; None sem registro legível."""
     path = (base_dir if base_dir is not None else launch_env_dir()) / ARQUIVO_DA_ENTREGA
-    campos = _read_kv_int_fields_do_disco(path)
+    campos = _read_kv_int_fields(path)
     if not {"appid", "epoch", "cobertura", "vpads", "fisicos"} <= campos.keys():
         return None
     return EntregaDoAmbiente(
@@ -363,15 +366,34 @@ def read_a_entrega(base_dir: Path | None = None) -> EntregaDoAmbiente | None:
     )
 
 
+def _decodificar_a_fonte(path: Path) -> dict[str, str]:
+    try:
+        texto = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    return dict(linha.partition("=")[::2] for linha in texto.splitlines() if "=" in linha)
+
+
+_FONTE_PELA_ASSINATURA: LeituraPelaAssinatura[dict[str, str]] = LeituraPelaAssinatura(
+    _decodificar_a_fonte, copiar=dict
+)
+_ode.ao_desarmar(_FONTE_PELA_ASSINATURA.esquecer)
+
+
+def _ler_os_campos_da_fonte(path: Path) -> dict[str, str]:
+    """Os campos de `fonte_do_ambiente`; com o dono armado, relidos só quando o `stat` muda."""
+    try:
+        if _ode.armado():
+            return _FONTE_PELA_ASSINATURA.ler(path)
+        return _decodificar_a_fonte(path)
+    except OSError:
+        return {}
+
+
 def read_a_fonte(base_dir: Path | None = None) -> tuple[int, str, int] | None:
     """``(appid, fonte, epoch)`` que o wrapper gravou em `fonte_do_ambiente`, ou None."""
     path = (base_dir if base_dir is not None else launch_env_dir()) / ARQUIVO_DA_FONTE
-    texto = ""
-    with contextlib.suppress(OSError):
-        texto = path.read_text(encoding="utf-8")
-    campos = dict(
-        linha.partition("=")[::2] for linha in texto.splitlines() if "=" in linha
-    )
+    campos = _ler_os_campos_da_fonte(path)
     appid, fonte, epoch = (campos.get(k, "").strip() for k in ("appid", "fonte", "epoch"))
     if not (appid.isdigit() and epoch.isdigit() and fonte):
         return None
@@ -460,41 +482,39 @@ def steam_input_appids(path: Path | None = None) -> set[int]:
     formato: uma linha por appid, `#` comenta) e converte para int — appid é
     número; token não-numérico no arquivo é ignorado em vez de virar erro.
 
-    O caminho default sai de `steam_input_allowlist_path()` — a MESMA função
-    do escritor (o botão "Este jogo não funciona") e, desde 23/08, também do
-    `storm_doctor`.
-
-    **Substitui o que estava escrito aqui.** Esta docstring dizia que o
-    caminho vinha de `config_dir()` *"e não do `Path.home()` fixo do
-    `storm_doctor`"*. O `Path.home()` fixo do `storm_doctor` deixou de existir
-    na AMBIENTE-PRESUMIDO-01 (23/08): ele passou a delegar no escritor. A
-    justificativa caducou, e o que restava era um **sexto resolvedor
-    independente** do mesmo caminho — três linhas que ninguém precisava e que
-    voltariam a divergir na primeira vez que o `STEAM_INPUT_ALLOWLIST_RELPATH`
-    mudasse, em silêncio e sem erro, que é exatamente a forma do defeito que a
-    DUPLO-REGISTRO-01 mediu. Régua em
-    `tests/unit/test_t15_a_allowlist_tem_um_caminho_so.py` (T-15, 25/08/2026).
+    O caminho default sai de `steam_input_allowlist_path()`, a mesma função do escritor e do
+    `storm_doctor` (régua T-15, `test_t15_a_allowlist_tem_um_caminho_so.py`). Com o dono do evento
+    armado, o arquivo só se relê quando o `stat` muda.
     """
     try:
         from hefesto_dualsense4unix.integrations.steam_launch_options import (
             steam_input_allowlist_path,
         )
-        from hefesto_dualsense4unix.integrations.storm_doctor import (
-            steam_input_allowlist,
-        )
 
-        tokens = steam_input_allowlist(
-            path if path is not None else steam_input_allowlist_path()
-        )
+        caminho = path if path is not None else steam_input_allowlist_path()
+        if _ode.armado():
+            return _ALLOWLIST_PELA_ASSINATURA.ler(caminho)
+        return _decodificar_a_allowlist(caminho)
     except Exception:
         logger.debug("steam_input_allowlist_indisponivel", exc_info=True)
         return set()
+
+
+def _decodificar_a_allowlist(path: Path) -> set[int]:
+    from hefesto_dualsense4unix.integrations.storm_doctor import steam_input_allowlist
+
     out: set[int] = set()
-    for token in tokens:
+    for token in steam_input_allowlist(path):
         limpo = str(token).strip()
         if limpo.isdigit():
             out.add(int(limpo))
     return out
+
+
+_ALLOWLIST_PELA_ASSINATURA: LeituraPelaAssinatura[set[int]] = LeituraPelaAssinatura(
+    _decodificar_a_allowlist, copiar=set
+)
+_ode.ao_desarmar(_ALLOWLIST_PELA_ASSINATURA.esquecer)
 
 
 def launch_session_appid(
@@ -3333,16 +3353,50 @@ def a_folha_do_pedido(daemon: Any) -> FolhaDoLancamento:
 
 def ler_a_folha() -> FolhaDoLancamento:
     """Lê do disco a folha inteira. Espera o disco: nunca no fio do laço."""
+    base = launch_env_dir()
+    rodou = _read_kv_int_fields(base / "last_run")
+    saiu = _read_kv_int_fields(base / "last_exit")
     return FolhaDoLancamento(
-        marker=read_last_run_marker(),
-        marker_pid=read_last_run_pid(),
-        exit_marker=read_last_exit_marker(),
-        exit_pid=read_last_exit_pid(),
+        marker=_o_marker_dos_campos(rodou),
+        marker_pid=rodou.get("pid"),
+        exit_marker=saiu.get("epoch"),
+        exit_pid=saiu.get("pid"),
         allowlist=frozenset(steam_input_appids()),
         selo=selo_dos_perfis(),
         entrega=read_a_entrega(),
         fonte=read_a_fonte(),
     )
+
+
+REDE_DA_FOLHA_S = 60.0
+
+
+def _a_ficha_das_pastas() -> tuple[Any, ...] | None:
+    """A geração das pastas de onde a folha lê (perfis, `launch_env`, a allowlist), pelo dono do
+    evento; None = ele não olha alguma que existe, e a folha se relê toda volta."""
+    dono = _ode.dono_armado()
+    if dono is None:
+        return None
+    from hefesto_dualsense4unix.integrations.steam_launch_options import (
+        steam_input_allowlist_path,
+    )
+    from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
+
+    lista = steam_input_allowlist_path()
+    pedidos: list[tuple[str, str]] = []
+    ausentes: list[str] = []
+    for pasta, prefixo in (
+        (profiles_dir(), ""), (launch_env_dir(), ""), (lista.parent, lista.name),
+    ):
+        raiz = str(pasta)
+        if dono.olhar_a_pasta(raiz, prefixo):
+            pedidos.append((raiz, _ode.NOMES))
+        elif pasta.is_dir():
+            return None
+        else:
+            ausentes.append(raiz)
+    ficha = dono.ficha(*pedidos)
+    return None if ficha is None else (ficha, tuple(ausentes))
 
 
 class CadernoDoLancamento:
@@ -3360,7 +3414,11 @@ class CadernoDoLancamento:
         periodo_s: float,
         folha: FolhaDoLancamento | None = None,
         daemon: Any = None,
+        relogio: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._relogio = relogio
+        self._ficha: tuple[Any, ...] | None = None
+        self._lida_em = float("-inf")
         self._laco = laco
         self._daemon = daemon
         self._ao_mudar = ao_mudar
@@ -3386,10 +3444,29 @@ class CadernoDoLancamento:
         """O fio segue lendo? Fio morto faz o relógio abrir outro caderno."""
         return self._fio.is_alive()
 
+    def _a_folha_de_agora(self, anterior: FolhaDoLancamento | None) -> FolhaDoLancamento:
+        """A folha de antes se nenhuma pasta mudou, não há janela de arme e a rede de
+        `REDE_DA_FOLHA_S` não venceu; senão, a leitura do disco."""
+        try:
+            ficha = _a_ficha_das_pastas()
+        except Exception:
+            logger.debug("caderno_do_lancamento_ficha_falhou", exc_info=True)
+            ficha = None
+        agora = self._relogio()
+        if (
+            ficha is not None and ficha == self._ficha and anterior is not None
+            and anterior.arme is None and not _na_janela_do_arme(anterior.marker)
+            and agora - self._lida_em < REDE_DA_FOLHA_S
+        ):
+            return anterior
+        nova = a_folha_com_o_arme(self._daemon, anterior)
+        self._ficha, self._lida_em = ficha, agora
+        return nova
+
     def _ler_sempre(self) -> None:
         while not self._laco.is_closed():
             anterior = self._folha
-            nova = a_folha_com_o_arme(self._daemon, anterior)
+            nova = self._a_folha_de_agora(anterior)
             if nova != anterior or (anterior is not None and nova.arme is not anterior.arme):
                 self._folha = nova
                 with contextlib.suppress(RuntimeError):
