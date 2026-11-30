@@ -300,6 +300,10 @@ def janela(monkeypatch: pytest.MonkeyPatch):
     a07._MEXIDA.limpar()
 
 
+def _ponte_de_mentira() -> Any:
+    return SimpleNamespace(profile_reaplicar=lambda *_a, **_k: {}, chamar=lambda *_a, **_k: True)
+
+
 def _ctx() -> Any:
     sys.path.insert(0, str(INTERFACE))
     import pacotes
@@ -326,14 +330,14 @@ class TestAJanelaDosImpedimentosLevaOLayout:
 
         a07, ctx = janela.a07, _ctx()
         a07.resolver_impedimento(ctx, {"v": "entrada:4242"}, SimpleNamespace())
-        carga = a07.layout_da_steam_no_perfil(ctx, {"v": "entrada:4242"}, SimpleNamespace())
+        carga = a07.layout_da_steam_no_perfil(ctx, {"v": "entrada:4242"}, _ponte_de_mentira())
         assert "recado" not in carga
         assert "Levar ao perfil" not in carga["blocos"]["#imp-janela"]
         perfil = next(p for p in loader.load_all_profiles()
                       if "steam_app_4242" in (getattr(p.match, "window_class", None) or []))
         assert perfil.remapeamento == {"cross": "circle", "circle": "cross"}
         with pytest.raises(RuntimeError, match="já foi levado"):
-            a07.layout_da_steam_no_perfil(ctx, {"v": "entrada:4242"}, SimpleNamespace())
+            a07.layout_da_steam_no_perfil(ctx, {"v": "entrada:4242"}, _ponte_de_mentira())
 
     def test_sem_layout_o_jogo_sai_da_lista_como_sempre(self, janela, monkeypatch) -> None:
         a07, ctx = janela.a07, _ctx()
