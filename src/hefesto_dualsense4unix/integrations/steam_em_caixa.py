@@ -25,7 +25,6 @@ from typing import Any
 
 @functools.cache
 def _log() -> Any:
-    """O logger do módulo, pedido ao adaptador dos avulsos só no primeiro evento."""
     try:
         from .logger_do_avulso import get_logger
     except ImportError:  # pragma: no cover
