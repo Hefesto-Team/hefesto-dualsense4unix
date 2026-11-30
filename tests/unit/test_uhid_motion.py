@@ -6,7 +6,6 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.integrations import uhid_gamepad
 from hefesto_dualsense4unix.integrations.uhid_gamepad import (
     _MOTION_NEUTRAL,
     _MOTION_WINDOW,
@@ -14,6 +13,7 @@ from hefesto_dualsense4unix.integrations.uhid_gamepad import (
     UHID_INPUT2,
     UhidDualSense,
 )
+from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
 
 _FEATURE_09 = bytes([0x09]) + bytes.fromhex("010000ccbbaa") + bytes(13)
 _CANONICAL_05 = bytes([0x05]) + bytes(range(40))
@@ -39,21 +39,17 @@ class _FakeFd:
 @pytest.fixture()
 def fake_uhid(monkeypatch: pytest.MonkeyPatch) -> _FakeFd:
     fake = _FakeFd()
-    monkeypatch.setattr(uhid_gamepad.os, "open", lambda *_a, **_k: 4242)
-    monkeypatch.setattr(uhid_gamepad.os, "close", lambda _fd: None)
-    monkeypatch.setattr(uhid_gamepad.os, "set_blocking", lambda _fd, _b: None)
 
-    def _write(_fd: int, data: bytes) -> int:
+    def _write(data: bytes) -> int:
         fake.writes.append(data)
         return len(data)
 
-    def _read(_fd: int, _size: int) -> bytes:
+    def _read() -> bytes:
         if not fake.reads:
             raise BlockingIOError
         return fake.reads.pop(0)
 
-    monkeypatch.setattr(uhid_gamepad.os, "write", _write)
-    monkeypatch.setattr(uhid_gamepad.os, "read", _read)
+    trocar_o_os_do_uhid(monkeypatch, ao_escrever=_write, ao_ler=_read)
     return fake
 
 

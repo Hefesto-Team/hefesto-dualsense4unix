@@ -51,10 +51,8 @@ from tests.unit.test_uhid_replica import (
     _evento,
     _FakeFd,
     _output_event,
-    fake_uhid,
 )
-
-__all__ = ["fake_uhid"]
+from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(RAIZ / "src"))
@@ -116,6 +114,23 @@ def test_o_gesto_e_o_rotulo_falam_a_mesma_coisa() -> None:
     assert "Desligado" not in a03_gatilhos.DICA_DO_MODO["Off"]
     assert a03_gatilhos._rotulo_do_modo("Rigid") == "Rígido"
 
+
+
+@pytest.fixture()
+def fake_uhid(monkeypatch: pytest.MonkeyPatch) -> _FakeFd:
+    fake = _FakeFd()
+
+    def _write(data: bytes) -> int:
+        fake.writes.append(data)
+        return len(data)
+
+    def _read() -> bytes:
+        if not fake.reads:
+            raise BlockingIOError
+        return fake.reads.pop(0)
+
+    trocar_o_os_do_uhid(monkeypatch, ao_escrever=_write, ao_ler=_read)
+    return fake
 
 
 def _vpad_ligado_ao_fisico(

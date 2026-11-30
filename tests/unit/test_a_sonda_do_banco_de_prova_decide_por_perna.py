@@ -155,7 +155,11 @@ def test_o_verbo_radio_cria_o_aparelho_no_0005_e_o_destroi_no_fim(
     leitura, escrita = os.pipe()
     abertos: list[str] = []
 
-    def abrir(caminho: str, *_a: Any, **_k: Any) -> int:
+    abrir_de_verdade = os.open
+
+    def abrir(caminho: str, *args: Any, **kwargs: Any) -> int:
+        if caminho != "/dev/uhid":
+            return abrir_de_verdade(caminho, *args, **kwargs)
         abertos.append(caminho)
         return escrita
 
@@ -178,7 +182,11 @@ def test_o_verbo_radio_cria_o_aparelho_no_0005_e_o_destroi_no_fim(
 
 def test_sem_o_dev_uhid_o_verbo_radio_diz_que_nao_abriu_e_nao_que_registrou(
         sp: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def recusar(*_a: Any, **_k: Any) -> int:
+    abrir_de_verdade = os.open
+
+    def recusar(caminho: str, *args: Any, **kwargs: Any) -> int:
+        if caminho != "/dev/uhid":
+            return abrir_de_verdade(caminho, *args, **kwargs)
         raise PermissionError(13, "negado")
 
     monkeypatch.setattr(sp.os, "open", recusar)
