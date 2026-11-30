@@ -24,6 +24,7 @@ PERMISSOES = "permissões"
 _TIPOS: tuple[str, ...] = (NOMES, CRIACOES, PERMISSOES)
 
 IN_ATTRIB = 0x00000004
+IN_CLOSE_WRITE = 0x00000008
 IN_MOVED_FROM = 0x00000040
 IN_MOVED_TO = 0x00000080
 IN_CREATE = 0x00000100
@@ -40,6 +41,17 @@ MASCARA_DO_OLHAR = (
     | IN_MOVED_FROM
     | IN_MOVED_TO
     | IN_ATTRIB
+    | IN_DELETE_SELF
+    | IN_MOVE_SELF
+    | IN_ONLYDIR
+)
+
+MASCARA_DA_PASTA = (
+    IN_CLOSE_WRITE
+    | IN_CREATE
+    | IN_DELETE
+    | IN_MOVED_FROM
+    | IN_MOVED_TO
     | IN_DELETE_SELF
     | IN_MOVE_SELF
     | IN_ONLYDIR
@@ -95,7 +107,7 @@ class DonoDoEvento:
             raiz: dict.fromkeys(_TIPOS, 0) for raiz in self._prefixos
         }
         self._ouvintes: list[Callable[[], None]] = []
-
+        self._pastas: set[str] = set()
 
     @property
     def armado(self) -> bool:
@@ -120,6 +132,8 @@ class DonoDoEvento:
                 return False
             raiz_do_wd: dict[int, str] = {}
             for raiz in self._prefixos:
+                if raiz in self._pastas:
+                    continue
                 try:
                     wd = int(libc.inotify_add_watch(fd, os.fsencode(raiz), MASCARA_DO_OLHAR))
                 except Exception:
@@ -148,6 +162,10 @@ class DonoDoEvento:
             fd, self._fd = self._fd, -1
             self._raiz_do_wd = {}
             self._vivas = set()
+            for pasta in self._pastas:
+                self._prefixos.pop(pasta, None)
+                self._geracoes.pop(pasta, None)
+            self._pastas = set()
             with contextlib.suppress(OSError):
                 os.close(fd)
         _limpar_os_caches()
@@ -173,6 +191,29 @@ class DonoDoEvento:
         """Lê o que o kernel enfileirou agora, e os ouvintes ficam sabendo."""
         with self._trava:
             self._drenar()
+
+    def olhar_a_pasta(self, raiz: str, prefixo: str = "") -> bool:
+        """Põe a pasta ``raiz`` sob o olhar dos arquivos que fecham, entram, saem ou trocam de
+        nome, só os que começam por ``prefixo``. False = desarmado ou pasta ausente."""
+        chave = _normal(raiz)
+        with self._trava:
+            if self._armes == 0:
+                return False
+            if chave in self._vivas:
+                return True
+            libc = self._libc if self._libc is not None else _libc_do_processo()
+            try:
+                wd = int(libc.inotify_add_watch(self._fd, os.fsencode(chave), MASCARA_DA_PASTA))
+            except Exception:
+                return False
+            if wd < 0:
+                return False
+            self._pastas.add(chave)
+            self._prefixos[chave] = prefixo
+            self._geracoes.setdefault(chave, dict.fromkeys(_TIPOS, 0))
+            self._raiz_do_wd[wd] = chave
+            self._vivas.add(chave)
+            return True
 
     def olha(self, raiz: str) -> bool:
         """Esta raiz está sob o olhar agora? (armado, e o olhar da raiz vivo)."""
@@ -236,6 +277,8 @@ class DonoDoEvento:
             nome = bruto.split(b"\0", 1)[0].decode("utf-8", "replace")
             if not nome or not nome.startswith(self._prefixos[raiz]):
                 continue
+            if mascara & IN_CLOSE_WRITE:
+                self._subir(raiz, NOMES)
             if mascara & (IN_CREATE | IN_MOVED_TO):
                 self._subir(raiz, NOMES, CRIACOES)
             if mascara & (IN_DELETE | IN_MOVED_FROM):
@@ -246,6 +289,8 @@ class DonoDoEvento:
     def _subir(self, raiz: str, *tipos: str) -> None:
         for tipo in tipos:
             self._geracoes[raiz][tipo] += 1
+        if raiz in self._pastas:
+            return
         for ouvinte in self._ouvintes:
             try:
                 ouvinte()
@@ -321,10 +366,12 @@ def armado() -> bool:
 __all__ = [
     "CRIACOES",
     "IN_ATTRIB",
+    "IN_CLOSE_WRITE",
     "IN_CREATE",
     "IN_DELETE",
     "IN_IGNORED",
     "IN_Q_OVERFLOW",
+    "MASCARA_DA_PASTA",
     "MASCARA_DO_OLHAR",
     "NOMES",
     "PERMISSOES",
