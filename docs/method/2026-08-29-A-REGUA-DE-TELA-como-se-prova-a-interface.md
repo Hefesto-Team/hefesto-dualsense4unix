@@ -98,9 +98,9 @@ mudou"* — é a régua olhando para um endereço que não existe.
 
 ### O exemplo de dez linhas
 
-Este trecho foi rodado em 29/08 com o piloto antigo da 02 e a saída abaixo é a dele; em 29/11/2026
-o piloto antigo se aposentou e o trecho passou ao `hefesto_vivo` (a saída nova se mede em 30/11).
-Copie e troque o seletor.
+Este trecho foi rodado em 29/08 com o piloto antigo da 02; em 29/11/2026 o piloto antigo se
+aposentou e o trecho passou ao `hefesto_vivo` e à página Jogar publicada. A saída de 29/08 saiu
+daqui com ele: a nova se cola quando o trecho rodar de novo. Copie e troque o seletor.
 
 ```python
 import sys
@@ -114,13 +114,8 @@ with Tela(pagina, titulo_esperado="Hefesto") as tela:
     tela.executar(hefesto_vivo.BOOTSTRAP)               # instala os ouvintes da página
     recados = tela.clicar_e_ouvir('.ctl [data-gesto="mic-retorno"]')
     print("recados:", [r.bruto for r in recados])
-    tela.clicar_e_ouvir('.ctl [data-mudo="mic-liberar"]', esperados=0)
-    print('o "Liberar" nasce travado e não responde — provado o silêncio')
-```
-
-```
-recados: ['{"gesto":"mudo","bloco":"microfone","controle":"p1","estava":"off"}']
-o "Liberar" nasce travado e não responde — provado o silêncio
+    tela.clicar_e_ouvir('.ctl [data-campo="bateria"]', esperados=0)
+    print('a bateria é leitura e não responde — provado o silêncio')
 ```
 
 **Três coisas a notar, e as três são a lição:**
