@@ -18,6 +18,10 @@ from typing import Any
 
 import pytest
 
+from tests.conftest import exigir_gi_real
+
+exigir_gi_real("o serviço que confere a versão nova sem a janela")
+
 from hefesto_dualsense4unix.app import tray
 from hefesto_dualsense4unix.app.actions import atualizador as at
 
