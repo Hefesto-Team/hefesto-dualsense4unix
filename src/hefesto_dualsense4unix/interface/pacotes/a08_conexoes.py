@@ -4649,7 +4649,7 @@ def _quem_pede_para_parear(central: dict[str, Any], lugares: list[dict[str, Any]
     dá o nome do controle e o adaptador que o ouve. O nome de fábrica vira «Controle».
     """
     ids = {str(lug["id"]) for lug in lugares}
-    nomes = nome_do_jogador.nomes_por_endereco(aparelhos_bz)
+    nomes = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     saida = []
     for x in central.get("pedindo") or ():
         if not isinstance(x, dict):
@@ -5152,7 +5152,7 @@ def _os_desligados(aparelhos_bz: tuple[Any, ...], endereco_do_caminho: dict[str,
     vivos = {_so_hex(str(a["id"])) for a in ja if not a.get("nao_conectou")}
     falhas = {(_so_hex(str(a.get("aparelho") or "")), a["lugar"])
               for a in ja if a.get("nao_conectou")}
-    nomes = nome_do_jogador.nomes_por_endereco(aparelhos_bz)
+    nomes = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     vistos: set[tuple[str, str]] = set()
     fora: list[dict[str, Any]] = []
     for a in aparelhos_bz:
@@ -5265,7 +5265,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
     ordem_da_vaga = {_so_hex(str(p.get("uniq") or "")): i
                      for publicado in governador.values()
                      for i, p in enumerate(_dicionario(publicado).get("pontes") or ())}
-    alias = nome_do_jogador.nomes_por_endereco(aparelhos_bz)
+    alias = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     fora: list[dict[str, Any]] = []
     vistos: set[str] = set()
     for c in st.get("controllers") or ():
@@ -5389,7 +5389,7 @@ def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
     ligados = {_so_hex(a["id"]) for a in ja}
     adaptador_de = {str(getattr(a, "caminho", "")): nome_do_jogador.mac(a.endereco)
                     for a in adaptadores_bz}
-    nomes = nome_do_jogador.nomes_por_endereco(aparelhos_bz)
+    nomes = nome_do_jogador.nomes_dos_aparelhos(aparelhos_bz)
     vistos: dict[tuple[str, str], dict[str, Any]] = {}
     for a in aparelhos_bz:
         onde = adaptador_de.get(str(a.adaptador), "")
@@ -5615,9 +5615,26 @@ def _alias_do_aparelho(endereco: str, nome: str) -> Any:
     return next((e for e in escritas if getattr(e, "feita", False)), escritas[0])
 
 
+def _dar_o_nome_ao_controle(endereco: str, nome: str) -> None:
+    """O nome do jogador mora no `maquina.json`, por endereço; o `Alias` do BlueZ o espelha.
+
+    Vale no cabo e sem Bluetooth: o espelho só sai quando o BlueZ conhece o aparelho, e a recusa
+    dele não desfaz o nome gravado. Nome vazio esquece o nome e devolve o `Alias` de fábrica.
+    """
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_nome_do_controle
+
+    if not gravar_o_nome_do_controle(endereco, nome or None):
+        raise RuntimeError("o nome não foi gravado")
+    em_fundo.esquecer("maquina")
+    _reler_a_declaracao()
+    with contextlib.suppress(Exception):
+        _alias_do_aparelho(endereco, nome)
+
+
 @gesto("08-conexoes.html", "aparelho-renomear", grava="escrever_propriedade")
 def aparelho_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O nome de um aparelho — Sala, Caixa de som — no `Alias` do BlueZ."""
+    """O nome de um aparelho — Sala, Caixa de som — no `Alias`; o do controle, no `maquina.json`."""
     if _so_o_foco(o):
         return {"armou": True}
     ap = _aparelho_na_tela(str(o.get("alvo") or ""))
@@ -5633,6 +5650,9 @@ def aparelho_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any
     endereco = norm_mac(str(ap["id"])) or ""
     endereco = ":".join(endereco[i:i + 2] for i in range(0, 12, 2)).upper() \
         if len(endereco) == 12 and ":" not in endereco else endereco.upper()
+    if ap.get("tipo") == "controle":
+        _dar_o_nome_ao_controle(endereco, novo)
+        return None
     escrita = _alias_do_aparelho(endereco, novo)
     if not getattr(escrita, "feita", False):
         raise RuntimeError("o Bluetooth do sistema não gravou o nome novo")
@@ -6193,7 +6213,7 @@ _SO_O_NUMERO = re.compile(r"\s*p\s*\d+\s*", re.IGNORECASE)
 
 @gesto("08-conexoes.html", "dono-renomear", grava="escrever_propriedade")
 def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O nome do jogador dono do controle — pelo dono do nome (o `Alias`)."""
+    """O nome do jogador dono do controle: grava no ``maquina.json`` e espelha no `Alias`."""
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("dono-renomear: o clique não disse em qual controle")
@@ -6208,9 +6228,7 @@ def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     if len(endereco) != 12:
         raise RuntimeError(_sem_endereco())
     endereco = ":".join(endereco[i:i + 2] for i in range(0, 12, 2)).upper()
-    escrita = _alias_do_aparelho(endereco, novo)
-    if not getattr(escrita, "feita", False):
-        raise RuntimeError("o Bluetooth do sistema não gravou o nome novo")
+    _dar_o_nome_ao_controle(endereco, novo)
 
 
 def _o_primario_com_o_coop(ctx: Contexto, uniq: str) -> bool:

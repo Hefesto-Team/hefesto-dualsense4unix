@@ -1,11 +1,9 @@
 """O nome que o usuário deu ao controle, com UM leitor e o filtro dele junto.
 
-A-LINHA-MODELO-DIZ-O-NOME-DO-JOGADOR-01 (06/10/2026): em qualquer aba onde houver modelo
-aparece também o nome do jogador. O nome tem dono desde a 08: o ``Alias`` do BlueZ,
-que o usuário escreve no campo «dono» da Conexões. As abas que dizem o modelo (a 04 e a 05) o leem
-POR AQUI, e a 08 também: o filtro mora ao lado do leitor, porque sem ele o ``Alias`` de fábrica
-(«DualSense Wireless Controller») ou o que é o próprio endereço viraria «nome do jogador» e o
-endereço iria para a tela.
+O nome mora no ``maquina.json``, por endereço, e vale no cabo, no rádio e sem Bluetooth; o
+``Alias`` do BlueZ é o espelho e a herança (o nome que só existe lá continua valendo). A 04, a 05
+e a 08 o leem POR AQUI: o filtro mora ao lado do leitor, porque sem ele o ``Alias`` de fábrica
+(«DualSense Wireless Controller») ou o próprio endereço viraria «nome do jogador».
 
 A leitura em fundo do BlueZ (validade de 3 s) é do ``em_fundo``, que a divide com a seção do
 rádio e o sino; este módulo e a 08 o importam, e nenhum dos dois é importado por ele.
@@ -17,7 +15,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
-from . import em_fundo
+from . import em_fundo, perfil
 
 NOMES_DE_FABRICA = ("DualSense", "Wireless Controller")
 
@@ -64,12 +62,43 @@ def nomes_por_endereco(aparelhos_bz: tuple[Any, ...]) -> dict[str, str]:
     return nomes
 
 
-def nomes_dos_donos() -> dict[str, str]:
-    """``{endereço: nome}`` do ``Alias`` do BlueZ, lido em fundo; sem leitura, vazio."""
-    bluez = em_fundo.em_fundo("bluez", em_fundo.ler_o_bluez, 3.0)
-    if not bluez:
+_DA_MAQUINA: tuple[tuple[str, int | None, int | None], dict[str, str]] | None = None
+
+
+def nomes_da_maquina() -> dict[str, str]:
+    """``{endereço: nome}`` do ``maquina.json``, relido só quando o arquivo muda; nunca levanta."""
+    global _DA_MAQUINA
+    try:
+        perfil._com_o_src()
+        from hefesto_dualsense4unix.utils import maquina
+
+        caminho = maquina.caminho_da_maquina()
+        try:
+            estado = caminho.stat()
+            marca: tuple[str, int | None, int | None] = (
+                str(caminho), estado.st_mtime_ns, estado.st_size)
+        except FileNotFoundError:
+            marca = (str(caminho), None, None)
+        if _DA_MAQUINA is not None and _DA_MAQUINA[0] == marca:
+            return dict(_DA_MAQUINA[1])
+        nomes = {mac(chave): nome_dado(nome)
+                 for chave, nome in maquina.nomes_dos_controles(maquina.carregar_maquina()).items()
+                 if mac(chave) and nome_dado(nome)}
+        _DA_MAQUINA = (marca, nomes)
+        return dict(nomes)
+    except Exception:
         return {}
-    return nomes_por_endereco(bluez[1])
+
+
+def nomes_dos_aparelhos(aparelhos_bz: tuple[Any, ...]) -> dict[str, str]:
+    """O ``Alias`` herdado de cada controle do BlueZ, e por cima o nome do ``maquina.json``."""
+    return {**nomes_por_endereco(aparelhos_bz), **nomes_da_maquina()}
+
+
+def nomes_dos_donos() -> dict[str, str]:
+    """``{endereço: nome}``: o ``maquina.json`` primeiro e o ``Alias`` do BlueZ como herança."""
+    bluez = em_fundo.em_fundo("bluez", em_fundo.ler_o_bluez, 3.0)
+    return nomes_dos_aparelhos(bluez[1] if bluez else ())
 
 
 def o_nome_de(nomes: dict[str, str], uniq: object) -> str:
