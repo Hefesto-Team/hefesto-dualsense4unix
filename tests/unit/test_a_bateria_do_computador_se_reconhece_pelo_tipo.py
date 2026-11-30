@@ -115,7 +115,11 @@ def _bash_diz_bateria(sys_falso: Path) -> bool:
         text=True,
         timeout=30,
         check=False,
-        env={"PATH": "/usr/bin:/bin", "HEFESTO_DESEMPENHO_SYS": str(sys_falso)},
+        env={
+            "PATH": "/usr/bin:/bin",
+            "HOME": str(sys_falso.parent),
+            "HEFESTO_DESEMPENHO_SYS": str(sys_falso),
+        },
     )
     return r.returncode == 0
 

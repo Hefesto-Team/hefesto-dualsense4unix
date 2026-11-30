@@ -42,7 +42,7 @@ def _scan(linhas: list[str], min_timeouts: int | None = None) -> str:
         text=True,
         timeout=30,
         check=False,
-        env={"PATH": "/usr/bin:/bin", "DOCTOR_SH": str(DOCTOR)},
+        env={"PATH": "/usr/bin:/bin", "HOME": "/nonexistent", "DOCTOR_SH": str(DOCTOR)},
     )
     assert res.returncode == 0, res.stderr
     assert res.stderr == "", res.stderr
