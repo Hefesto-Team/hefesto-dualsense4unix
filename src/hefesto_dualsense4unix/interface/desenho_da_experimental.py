@@ -584,7 +584,6 @@ def instalar_html(endereco: str = "", recusa: str = "") -> str:
 
 
 def janela_da_vitrine() -> str:
-    """A janela ``#vitrine``: os cartões do catálogo, aberta pelo botão do topo de Extensões."""
     return f'''    <div class="tela-nova" id="{ANCORA_DA_VITRINE}">
       <div class="tn-cx vit-cx" role="dialog" aria-modal="true" aria-label="{ROTULO_DA_VITRINE}">
         <div class="tn-topo">
