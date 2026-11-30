@@ -2019,7 +2019,6 @@ class CoopManager:
             self._calib_sem_leitura.add(identity)
 
     def _armar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
-        """O de fora com MAC ganha o relógio do mudo pelo nó de movimento; sem o nó, fica sem."""
         if not player.externo or player.relogio_do_mudo is not None:
             return
         if player.identity.startswith("path:"):
@@ -2038,7 +2037,6 @@ class CoopManager:
         player.relogio_do_mudo = leitor
 
     def _rearmar_os_relogios_dos_de_fora(self) -> None:
-        """Procura de novo, a cada `_RELOGIO_DO_DE_FORA_TENTA_S`, o nó que faltava ao de fora."""
         agora = time.monotonic()
         for player in list(self._players.values()):
             if not player.externo or player.relogio_do_mudo is not None or player.a_espera:
@@ -3922,7 +3920,6 @@ __all__ = [
 
 
 def _o_de_fora_calou_ou_voltou(player: Any, *, calou: bool) -> None:
-    """A virada do relógio do de fora chama `soltar_por_mudo` ou `voltar_do_mudo` no pad dele."""
     if not getattr(player, "externo", False):
         return
     if calou == getattr(player, "calou_pelo_relogio", False):
