@@ -6266,7 +6266,7 @@ def apoio_de(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
                      if _so_hex(str(c.get("uniq") or "")) == _so_hex(escolha)), "")
         principal = _so_hex(alvo)
         if len(principal) != 12 or principal == dono:
-            raise ValueError(f"apoio-de: {escolha!r} não é outro controle desta mesa")
+            raise ValueError(f"apoio-de: {escolha!r} não é outro controle ligado aqui")
     if len(dono) != 12:
         raise RuntimeError(_sem_endereco())
     if principal and _o_primario_com_o_coop(ctx, uniq):
@@ -6534,8 +6534,8 @@ def campos_do_apoio(
     if principal is not None:
         campos["numero"] = NUMERO_DO_APOIO
         campos["numero-dica"] = dica_do_numero_do_apoio(f"P{principal}")
-    elif eu.get("jogador"):
-        campos["numero"] = f"P{eu['jogador']}"
+    else:
+        campos["numero"] = f"P{eu['jogador']}" if eu.get("jogador") else TRAVESSAO_DA_LINHA
         campos["numero-dica"] = ""
     return campos
 

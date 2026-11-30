@@ -64,9 +64,10 @@ def test_os_titulos_levam_a_dica_no_hover(arquivo: pathlib.Path) -> None:
     assert re.search(r'data-dica="[^"]+"[^>]*>Dispositivos conectados<', doc), (
         "«Dispositivos conectados» perdeu a dica do título")
     janelas = re.findall(r'<span class="tn-tit"( data-dica="[^"]+")?[^>]*>', doc)
-    esperadas = 7 if 'id="acionador"' in doc else 6
+    esperadas = 6 + ('id="acionador"' in doc) + ('id="testar-controle"' in doc)
     assert len(janelas) == esperadas, (
-        f"as cinco janelas de mapear, a grade de tipos e a do acionador: {len(janelas)}")
+        f"as cinco janelas de mapear, a grade de tipos, a do acionador e a do teste do "
+        f"controle: {len(janelas)}")
     assert sum(1 for j in janelas if j) == 5, "uma janela de mapear ficou sem a dica no título"
 
 
