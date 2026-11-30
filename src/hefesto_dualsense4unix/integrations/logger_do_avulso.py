@@ -57,7 +57,7 @@ class LoggerDoAvulso:
         self._emitir(_NIVEIS["critical"], evento, campos)
 
 
-_PASTA_DO_PACOTE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_PASTA_DO_PACOTE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 _NOME_DO_PACOTE = os.path.basename(_PASTA_DO_PACOTE)
 
@@ -71,7 +71,7 @@ def o_processo_e_avulso() -> bool:
     arquivo = getattr(principal, "__file__", None)
     if not arquivo:
         return True
-    caminho = os.path.abspath(arquivo)
+    caminho = os.path.realpath(arquivo)
     return os.path.commonpath([caminho, _PASTA_DO_PACOTE]) == _PASTA_DO_PACOTE
 
 
