@@ -2504,6 +2504,14 @@ Chrome/Wayland em foco, o produto lia `wm_class="unknown"` e o
 A docstring de mais de dez linhas volta ao contrato (D-1310-A-DOCSTRING-ACIMA-DE-DEZ-LINHAS-SO-DESCE) e o texto cortado fica no git. Uma linha por arquivo, com a data do corte.
 - 29/11/2026, `tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`: 1 docstring(s), de 53 para 2 linhas; o texto anterior está em `git log -p -- tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`.
 
+## A catraca da dívida do mapa (`tests/unit/test_o_mapa_separa_divida_de_decisao.py`), 30/11/2026
+
+`TETO_DA_DIVIDA` subiu de 20 para 22, e não por dívida nova: a linha `plataforma.porta.sistema_som@dualsense` entrou no
+mapa com os dois lados em `divida` (a porta das extensões oferece o tópico `sistema.som` e nada o publica). A dívida já
+existia no produto; o mapa passou a admiti-la. Quem a tira é a sprint
+O-HEFESTO-MEDE-O-SOM-DO-COMPUTADOR-E-O-PUBLICA-NO-SISTEMA-SOM-01, que devolve o teto a 20 no mesmo commit em que a
+célula deixa de ser `divida`.
+
 ## o relógio do mudo do controle de fora (`core/evdev_reader.py`, `daemon/subsystems/coop.py`)
 
 O DualSense calado repousa pelo `PhysicalReportReader` do hidraw. O Pro Controller e o 8BitDo não têm hidraw para ele:
@@ -2539,11 +2547,3 @@ não cabe: o campo é `data-linha`, entrada de quem digita, e a pintura só escr
 Em 30/11/2026 a frase da recusa saiu da dica do campo do nome
 (D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR); fica o foco.
 ~~~~
-
-## A catraca da dívida do mapa (`tests/unit/test_o_mapa_separa_divida_de_decisao.py`), 30/11/2026
-
-`TETO_DA_DIVIDA` subiu de 20 para 22, e não por dívida nova: a linha `plataforma.porta.sistema_som@dualsense` entrou no
-mapa com os dois lados em `divida` (a porta das extensões oferece o tópico `sistema.som` e nada o publica). A dívida já
-existia no produto; o mapa passou a admiti-la. Quem a tira é a sprint
-O-HEFESTO-MEDE-O-SOM-DO-COMPUTADOR-E-O-PUBLICA-NO-SISTEMA-SOM-01, que devolve o teto a 20 no mesmo commit em que a
-célula deixa de ser `divida`.
