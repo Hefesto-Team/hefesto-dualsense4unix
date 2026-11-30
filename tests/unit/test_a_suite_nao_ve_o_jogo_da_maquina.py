@@ -117,7 +117,7 @@ def test_o_teste_que_quer_um_jogo_monta_o_seu(
     """O jogo de mentira entra por uma raiz própria: a suíte não impede, só não o inventa."""
     proc = tmp_path / "proc"
     (proc / "4242").mkdir(parents=True)
-    (proc / "4242" / "environ").write_bytes(b"SteamGameId=480\0")
+    (proc / "4242" / "environ").write_bytes(b"SteamGameId=9900480\0")
     (proc / "4242" / "comm").write_text("jogo\n", encoding="utf-8")
     (proc / "4242" / "cmdline").write_bytes(b"jogo\0")
     (proc / "4242" / "stat").write_text("4242 (jogo) S 1 1 1 0 0\n", encoding="utf-8")
