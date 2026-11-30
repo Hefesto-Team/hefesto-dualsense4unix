@@ -48,10 +48,18 @@ _SELECT = re.compile(r"<select\b(?P<attrs>[^>]*)>(?P<dentro>.*?)</select>", re.S
 _OPCAO = re.compile(r"<option\b(?P<attrs>[^>]*)>(?P<texto>[^<]*)</option>")
 
 
+ESCOLHA_DE_MODO = 'data-gesto="meus-toques-modo"'
+
+
 def _listas(arquivo: str, classe: str) -> list[str]:
+    """As listas de efeito da aba; a escolha do modo dos meus toques não é lista de efeito.
+
+    Prova da D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE.
+    """
     doc = (MOCKUP / arquivo).read_text(encoding="utf-8")
     return [m.group("dentro") for m in _SELECT.finditer(doc)
-            if re.search(rf'class="[^"]*\b{classe}\b', m.group("attrs"))]
+            if re.search(rf'class="[^"]*\b{classe}\b', m.group("attrs"))
+            and ESCOLHA_DE_MODO not in m.group("attrs")]
 
 
 @pytest.mark.parametrize("arquivo,classe,quantas", LISTAS)
