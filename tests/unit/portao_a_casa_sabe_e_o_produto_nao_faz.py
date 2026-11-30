@@ -48,10 +48,10 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
     "integrations/sentinela_do_wrapper.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
-        "`install.sh:3949` (`SENTINELA_PY`) substitui __SENTINELA__ na unit, cujo ExecStart é "
+        "`install.sh:3991` (`SENTINELA_PY`) substitui __SENTINELA__ na unit, cujo ExecStart é "
         "`python3 __SENTINELA__ --reparar` "
         "(`__SENTINELA__` em `assets/hefesto-steam-input-guard.service:42`); o "
-        "`scripts/doctor.sh:1706` (`check_sentinela_wrapper`, --censo) também o roda",
+        "`scripts/doctor.sh:1715` (`check_sentinela_wrapper`, --censo) também o roda",
     ),
     "integrations/steam_input_ponte.py": (
         "scripts/disable_steam_input.sh",
@@ -61,26 +61,26 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "`scripts/disable_steam_input.sh:220` (`desligar`), e esse roteiro é "
         "o ExecStart "
         "de `assets/hefesto-steam-input-guard.service:27` (`__SCRIPT__`), que o "
-        "`install.sh:3944` (`__SCRIPT__`) troca pelo caminho dele",
+        "`install.sh:3986` (`__SCRIPT__`) troca pelo caminho dele",
     ),
     "integrations/steam_launch_options.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
-        "`install.sh:3981` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
-        "`uninstall.sh:1887` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
-        "`scripts/doctor.sh:1910` (`steam_launch_options`) o publica como cura",
+        "`install.sh:4023` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
+        "`uninstall.sh:1897` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
+        "`scripts/doctor.sh:1919` (`steam_launch_options`) o publica como cura",
     ),
     "integrations/proton_pin.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/proton_pin.py",
-        "`install.sh:3846` (`PROTON_PIN_PY`, com `--ensure`) e "
-        "`uninstall.sh:1815` (`PROTON_PIN_PY`) o rodam; "
-        "`scripts/doctor.sh:4007` (`check_proton_pin`, --report) também",
+        "`install.sh:3888` (`PROTON_PIN_PY`, com `--ensure`) e "
+        "`uninstall.sh:1825` (`PROTON_PIN_PY`) o rodam; "
+        "`scripts/doctor.sh:4016` (`check_proton_pin`, --report) também",
     ),
     "integrations/opcoes_por_jogo.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/opcoes_por_jogo.py",
-        "`install.sh:3938` (`OPCOES_POR_JOGO_PY`) substitui __OPCOES_POR_JOGO__ na unit, cujo "
+        "`install.sh:3980` (`OPCOES_POR_JOGO_PY`) substitui __OPCOES_POR_JOGO__ na unit, cujo "
         "ExecStart "
         "é `python3 __OPCOES_POR_JOGO__ --aplicar` "
         "(`__OPCOES_POR_JOGO__` em `assets/hefesto-steam-input-guard.service:68`) — o mesmo "
@@ -90,17 +90,17 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
     "integrations/audio_ks_dualsense.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/audio_ks_dualsense.py",
-        "`install.sh:3250` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
+        "`install.sh:3254` (`AUDIO_KS_TARGET`) o copia para ~/.local/share/hefesto-dualsense4unix/"
         "bin/hefesto-audio-ks, e o "
         "`assets/hefesto-launch.sh:596` (`curar_audio_ks`) o roda a cada jogo lançado; "
-        "`uninstall.sh:1925-1926` (`AUDIO_KS_PY`) o "
+        "`uninstall.sh:1935-1936` (`AUDIO_KS_PY`) o "
         "roda com --remover-de-todos",
     ),
     "integrations/exame_da_mesa.py": (
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
-        "`scripts/doctor.sh:3948` (`check_exame_da_mesa`) o roda — e o "
-        "`install.sh:4105` (`bash`) roda o doctor",
+        "`scripts/doctor.sh:3957` (`check_exame_da_mesa`) o roda — e o "
+        "`install.sh:4147` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
         "src/hefesto_dualsense4unix/mods/supervisor.py",
@@ -516,7 +516,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "13/10/2026, as regras do som no WirePlumber da distro — desvia as pastas de sistema "
         "que decidem a forma do drop-in (`wireplumber_forma` em "
         "`src/hefesto_dualsense4unix/utils/xdg_paths.py:143`; as "
-        "irmãs em shell são `_wp_forma` em `scripts/doctor.sh:1010` e "
+        "irmãs em shell são `_wp_forma` em `scripts/doctor.sh:1019` e "
         "`_wp_forma` em `scripts/fix_wireplumber_default_source.sh:6`). O comentário do dono "
         "escreve a "
         "razão: existe para o teste e para o ensaio, e o lar de mentira declara um "
@@ -649,7 +649,7 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
         "doctor. É "
         "escolha de quem usa por definição. REMEDIDO em 03/10/2026: a mão existe e não "
         "é a env — é a marca do gesto, que `install.sh --keep-dualsense-mic` "
-        "grava (`fix_wireplumber_default_source` em `install.sh:3762`). Ver "
+        "grava (`fix_wireplumber_default_source` em `install.sh:3804`). Ver "
         "`_MAO_FORA_DO_AMBIENTE`."
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
@@ -792,7 +792,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "REMEDIDO em 03/10/2026, e a lacuna de 12/08 já estava curada desde "
         "26/08 (DROPIN-AMBIGUO-01): `install.sh --keep-dualsense-mic` grava a "
         "MARCA DO GESTO (`fix_wireplumber_default_source.sh --marcar-gesto-do-mic`, "
-        "`fix_wireplumber_default_source` em `install.sh:3762`), e as duas perguntas leem o mesmo "
+        "`fix_wireplumber_default_source` em `install.sh:3804`), e as duas perguntas leem o mesmo "
         "dono em cinco "
         "degraus — `system_warnings` pelo "
         "`_dualsense_mic_intended` em `src/hefesto_dualsense4unix/core/system_check.py:137` "
@@ -1497,7 +1497,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`scripts/ensaios/o_travamento_fator_a_fator.py:884` (`quem_esta_varrendo`) pergunta quem "
         "varre "
         "com a classe, e `QUEDA_MINIMA_MEDIDA` e `QUEDA_MAXIMA_MEDIDA` são os que o "
-        "`scripts/doctor.sh:3056` (`Discovering`) cita (régua: "
+        "`scripts/doctor.sh:3065` (`Discovering`) cita (régua: "
         "`tests/unit/test_a_varredura_do_radio_se_le_e_custa.py`). A janela "
         "viva lê quem varre do dono do BlueZ, no próprio processo "
         "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:3139 (`varrendo`))."
@@ -1616,14 +1616,14 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "opt-out continua gravado. Sai com o piloto da aba Controles."
     ),
     "integrations/storm_doctor.py::classificar_o_historico": (
-        "30/10/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3271` "
+        "30/10/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3280` "
         "(`classificar_o_historico`), num heredoc Python, para resumir as famílias do rádio no "
         "kernel-watch (régua: `tests/unit/test_o_doctor_resume_as_familias_do_radio.py`). O "
         "leitor do produto era o sino da Conexões, que saiu com tudo o que só ele usava em "
         "114ffb079 (D-2910-A-CONEXOES-SEM-ONDE-FICA-SINO-E-TITULO-DOS-OUTROS)."
     ),
     "integrations/storm_doctor.py::laudo_dos_resets_do_diario": (
-        "21/11/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3350` "
+        "21/11/2026 — FERRAMENTA DE DIAGNÓSTICO. Quem chama é o `scripts/doctor.sh:3359` "
         "(`laudo_dos_resets_do_diario`), num heredoc Python, para contar por porta os resets do "
         "cabo lidos do diário do USB (régua: "
         "`tests/unit/test_o_reset_do_cabo_se_registra_por_porta.py`). Nenhuma tela lê a contagem."
@@ -3525,11 +3525,11 @@ class TestOPortaoMorde:
         embutido = "\n".join(trechos_python_embutidos(_RAIZ / "uninstall.sh"))
         assert "kc.plano_de_devolucao(tokens" in embutido, (
             "o extrator não achou a chamada dentro do heredoc de "
-            "`uninstall.sh:1565` (`_cmdline_plan`) — o delimitador ou a linha de abertura mudaram"
+            "`uninstall.sh:1567` (`_cmdline_plan`) — o delimitador ou a linha de abertura mudaram"
         )
         assert "CMDLINE_OWNERS_FILE=" not in embutido, (
             "o extrator engoliu o shell de "
-            "`uninstall.sh:1549-1549` (`CMDLINE_OWNERS_FILE`) junto com o "
+            "`uninstall.sh:1551-1551` (`CMDLINE_OWNERS_FILE`) junto com o "
             "heredoc — ele está pegando texto demais, e menção viraria prova"
         )
 

@@ -4,15 +4,24 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$HERE"
 
-if [[ ! -d .venv ]]; then
-    echo "erro: .venv/ não encontrado. Rode ./scripts/dev_bootstrap.sh primeiro."
-    exit 1
-fi
 # shellcheck source=scripts/lib/saude_da_venv.sh
 . scripts/lib/saude_da_venv.sh
-if motivo_da_venv="$(venv_doente .venv "$(python_do_sistema)")"; then
-    echo "erro: ${motivo_da_venv}. Rode ./install.sh para refazê-la."
+
+partida_que_falhou() {
+    local motivo="$1" python
+    python="$(python_do_sistema)"
+    if [[ -f scripts/partida_que_falhou.py ]]; then
+        "${python}" -I scripts/partida_que_falhou.py gravar "${motivo}" >/dev/null 2>&1 || true
+    fi
+    echo "erro: ${motivo}. Rode ./install.sh para refazê-la." >&2
     exit 1
+}
+
+if [[ ! -d .venv ]]; then
+    partida_que_falhou ".venv/ não encontrada"
+fi
+if motivo_da_venv="$(venv_doente .venv "$(python_do_sistema)")"; then
+    partida_que_falhou "${motivo_da_venv}"
 fi
 # shellcheck disable=SC1091
 . .venv/bin/activate
