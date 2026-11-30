@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-11-30",
-      "nota": "800 linhas de comentário e 52947 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "800 linhas de comentário e 52943 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53747,
+      "piso": 53743,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -68,7 +68,7 @@
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
         "daemon/ipc_handlers.py": 1217,
-        "daemon/launch_env.py": 687,
+        "daemon/launch_env.py": 681,
         "daemon/lifecycle.py": 1230,
         "daemon/protocols.py": 61,
         "daemon/sensor_hub.py": 218,
