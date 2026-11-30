@@ -152,7 +152,8 @@ def test_processo_que_nao_existe_e_recusado(lar: Lar) -> None:
 def test_fora_do_root_sem_o_lar_recusa(tmp_path: Path) -> None:
     if os.geteuid() == 0:
         pytest.skip("só faz sentido fora do root")
-    saida = subprocess.run(["bash", str(SCRIPT), "estado"], env={"PATH": "/usr/bin:/bin"},
+    saida = subprocess.run(["bash", str(SCRIPT), "estado"],
+                           env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
                            capture_output=True, text=True, timeout=30, check=False)
     assert saida.returncode == 1
     assert "requer root" in saida.stderr
