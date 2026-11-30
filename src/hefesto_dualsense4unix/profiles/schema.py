@@ -1669,6 +1669,77 @@ def controles_de_fora_nos_daqui(
     return levadas, len(controles) - saiu, saiu
 
 
+FRASE_DA_COMUNIDADE_SEM_OBJETO: Final = "O perfil da comunidade precisa ser um objeto"
+FRASE_DA_COMUNIDADE_COM_COMANDO: Final = "O perfil da comunidade não pode trazer comando para rodar"
+FRASE_DA_COMUNIDADE_COM_ENDERECO: Final = (
+    "O perfil da comunidade não pode trazer o endereço de um controle"
+)
+FRASE_DA_COMUNIDADE_SEM_JOGO: Final = "O perfil da comunidade precisa ser de um único jogo da Steam"
+FRASE_DA_COMUNIDADE_ILEGIVEL: Final = "O perfil da comunidade não é um perfil que esta versão leia"
+
+_ENDERECO_COM_SEPARADOR: Final = re.compile(
+    r"(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])", re.I
+)
+_ENDERECO_JUNTO: Final = re.compile(r'"([0-9a-f]{12})"', re.I)
+
+
+def _a_comunidade_traz_endereco(dados: Mapping[str, Any]) -> bool:
+    """O texto traz endereço de controle em chave ou valor; a chave do jogador não conta."""
+    import json
+
+    texto = json.dumps(dados, ensure_ascii=False, default=str)
+    if _ENDERECO_COM_SEPARADOR.search(texto):
+        return True
+    return any(jogador_da_chave(achado.lower()) is None
+               for achado in _ENDERECO_JUNTO.findall(texto))
+
+
+def appid_do_perfil_da_comunidade(dados: Mapping[str, Any]) -> str | None:
+    """O appid de um `match` que é UMA `window_class` `steam_app_<id>`, sem título nem processo."""
+    match = dados.get("match")
+    if not isinstance(match, Mapping) or match.get("type") != "criteria":
+        return None
+    if match.get("window_title_regex") or match.get("process_name"):
+        return None
+    classes = match.get("window_class")
+    if not isinstance(classes, list) or len(classes) != 1:
+        return None
+    appid = steam_appid_from_wm_class(classes[0])
+    return None if appid is None else str(appid)
+
+
+def recusa_do_perfil_da_comunidade(dados: object) -> str | None:
+    """Por que o perfil de fora não entra, em uma frase que não repete o recusado; `None` se entra.
+
+    D-3011-O-PERFIL-DE-FORA-NUNCA-LEVA-ENDERECO-NEM-COMANDO.
+    """
+    if not isinstance(dados, Mapping):
+        return FRASE_DA_COMUNIDADE_SEM_OBJETO
+    if CHAVE_DO_COMANDO_NO_ARQUIVO in dados:
+        return FRASE_DA_COMUNIDADE_COM_COMANDO
+    if _a_comunidade_traz_endereco(dados):
+        return FRASE_DA_COMUNIDADE_COM_ENDERECO
+    if appid_do_perfil_da_comunidade(dados) is None:
+        return FRASE_DA_COMUNIDADE_SEM_JOGO
+    try:
+        Profile.model_validate(dict(dados))
+    except ValueError:
+        return FRASE_DA_COMUNIDADE_ILEGIVEL
+    return None
+
+
+def ponte_da_comunidade(dados: Mapping[str, Any]) -> PonteConfirmada | None:
+    """A `ponte` do perfil de fora; `None` quando não traz ou não se lê."""
+    bruta = dados.get("ponte")
+    if not isinstance(bruta, Mapping):
+        return None
+    try:
+        return PonteConfirmada.model_validate(dict(bruta))
+    except ValueError as exc:
+        get_logger(__name__).debug("ponte_da_comunidade_ilegivel", err=str(exc)[:120])
+        return None
+
+
 FRASE_DO_NOME_VAZIO: Final = "O nome não pode ficar vazio"
 FRASE_DO_NOME_COM_BARRA: Final = "O nome não pode ter barra nem dois pontos seguidos"
 FRASE_DO_NOME_SEM_SLUG: Final = "O nome precisa de letra ou número"
@@ -3305,6 +3376,11 @@ __all__ = [
     "E_SECAO",
     "FATOR_DO_GATILHO_NA_ECONOMIA",
     "FORCAS_DO_GATILHO",
+    "FRASE_DA_COMUNIDADE_COM_COMANDO",
+    "FRASE_DA_COMUNIDADE_COM_ENDERECO",
+    "FRASE_DA_COMUNIDADE_ILEGIVEL",
+    "FRASE_DA_COMUNIDADE_SEM_JOGO",
+    "FRASE_DA_COMUNIDADE_SEM_OBJETO",
     "FRASE_DO_NOME_COM_BARRA",
     "FRASE_DO_NOME_SEM_SLUG",
     "FRASE_DO_NOME_VAZIO",
@@ -3342,6 +3418,7 @@ __all__ = [
     "RumbleConfig",
     "TriggerConfig",
     "TriggersConfig",
+    "appid_do_perfil_da_comunidade",
     "classes_de_jogo_conhecidas",
     "com_o_brilho_das_luzes_de",
     "controles_em_economia",
@@ -3362,7 +3439,9 @@ __all__ = [
     "perfil_e_de_jogo",
     "perfil_e_regra_de_jogo",
     "perfil_no_modo",
+    "ponte_da_comunidade",
     "recusa_do_nome_do_perfil",
+    "recusa_do_perfil_da_comunidade",
     "registrar_classes_de_jogo",
     "registrar_declaracao_da_mesa",
     "resolver_teclado_emulado",
