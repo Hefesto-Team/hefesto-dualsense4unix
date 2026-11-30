@@ -52,6 +52,7 @@ def test_o_manifesto_da_sintonia_vale_e_o_que_pede_outro_som_nao() -> None:
 
 
 def test_a_porta_entrega_o_sistema_som_a_quem_le_e_recusa_a_quem_nao_pediu() -> None:
+    """D-2911-A-SINTONIA-SEGUE-O-SOM-DO-COMPUTADOR-NA-LUZ-E-NOS-MOTORES."""
     async def corrida() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
         with tempfile.TemporaryDirectory(prefix="ss") as pasta:
             caminho = Path(pasta) / "m.sock"
