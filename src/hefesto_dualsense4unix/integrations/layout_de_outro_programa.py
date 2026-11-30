@@ -403,7 +403,6 @@ _DO_PROCESSO: Any = object()
 
 
 def _perfil_que_casa_com_o_jogo(appid: str, incumbente: Any = _DO_PROCESSO) -> str | None:
-    """O nome do perfil que é a regra do jogo, perguntado ao dono (``perfil_do_appid``)."""
     from hefesto_dualsense4unix.profiles import manager
 
     if incumbente is _DO_PROCESSO:
@@ -415,13 +414,10 @@ def _perfil_que_casa_com_o_jogo(appid: str, incumbente: Any = _DO_PROCESSO) -> s
 
 def levar_ao_perfil_do_jogo(appid: str, layout: LayoutDeFora, nome_do_jogo: str = "",
                             incumbente: Any = _DO_PROCESSO) -> str:
-    """Leva o layout ao perfil do jogo ``appid`` e devolve o nome dele.
+    """Leva o layout ao perfil do jogo ``appid``, o que ``perfil_do_appid`` elege, e devolve o nome.
 
-    O perfil do jogo é o que ``perfil_do_appid`` elege (a ponte confirmada e o desempate do
-    serviço); ``incumbente`` é o perfil que está valendo, para o empate eleger o mesmo que o
-    serviço elege, e fica ao dono quando não vem. Sem perfil para o jogo, nasce um que casa só
-    com ele. Só as seções que o layout traz mudam; o resto do perfil fica como está. Layout vazio
-    recusa, sem gravar.
+    Sem perfil para o jogo, nasce um que casa só com ele. ``incumbente`` é o perfil que vale agora
+    (o empate elege o mesmo que o serviço). Só as seções que o layout traz mudam; vazio recusa.
     """
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.schema import Profile
