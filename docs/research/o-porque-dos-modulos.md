@@ -2524,3 +2524,18 @@ O sensor Desligado faz o `SensorHub` segurar o nó de movimento (`EVIOCGRAB`), e
 ouve: o relógio do de fora ouviria só silêncio e repousaria um controle vivo. Enquanto o `REGISTRO` diz Desligado ou o
 hub segura o nó (`grab_do_movimento`), o relógio fica surdo (`_o_hub_segura_o_no_de_movimento`): responde «não sei» e
 esquece o silêncio (`esquecer_o_silencio`), para a volta do sensor não virar mudo antes do primeiro pacote.
+
+## test_o_seletor_do_lancador_so_abre_com_o_nome_dito
+
+`tests/unit/test_o_seletor_do_lancador_so_abre_com_o_nome_dito.py (docstring do módulo)`. A medida de 29/11/2026 e a
+metade da sprint que não coube.
+
+~~~~text
+MEDIDO EM 29/11/2026, antes da cura: `procurar_o_arquivo` abria o seletor do sistema e só
+depois `_guardar_onde_ele_esta` recusava «Diga como ele se chama…», e a escolha do arquivo
+se perdia. Pelo botão global `_PARA_QUEM` fica vazio: o seletor abria, e a recusa vinha
+depois. A segunda metade da sprint (devolver o caminho escolhido ao campo `lanc-novo-alvo`)
+não cabe: o campo é `data-linha`, entrada de quem digita, e a pintura só escreve `data-campo`.
+Em 30/11/2026 a frase da recusa saiu da dica do campo do nome
+(D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR); fica o foco.
+~~~~
