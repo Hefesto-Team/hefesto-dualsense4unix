@@ -140,6 +140,9 @@ ESCREVEM = {
     "_curar_o_impedimento",
     "_gravar_a_memoria_do_jogo",
     "mudar_a_escolha",
+    "perfil_meus_toques_set_detalhado",
+    "_levar_o_layout",
+    "_ao_padrao_da_opcao",
 
 }
 
