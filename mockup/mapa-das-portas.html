@@ -1758,10 +1758,10 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     var ctx = { modo: modo, plano: r.plano };
 
     document.getElementById("modos").innerHTML =
-        '<button class="modo" data-modo="mesa" data-dica="Onde cada aparelho está agora" aria-pressed="' + (modo === "mesa") + '">Atual</button>'
-      + '<button class="modo destaque" data-modo="ideal" data-dica="Onde cada aparelho funciona melhor" aria-pressed="' + (modo === "ideal") + '">Sugestões</button>'
-      + '<button class="modo" data-modo="mao" data-dica="A melhor entrada para um aparelho novo" aria-pressed="' + (modo === "mao") + '">Adicionar</button>'
-      + '<button class="modo" data-modo="registro" data-dica="O que entrou e saiu das entradas" aria-pressed="' + (modo === "registro") + '">Registro</button>';
+        '<button class="modo" data-vista="mesa" data-dica="Onde cada aparelho está agora" aria-pressed="' + (modo === "mesa") + '">Atual</button>'
+      + '<button class="modo destaque" data-vista="ideal" data-dica="Onde cada aparelho funciona melhor" aria-pressed="' + (modo === "ideal") + '">Sugestões</button>'
+      + '<button class="modo" data-vista="mao" data-dica="A melhor entrada para um aparelho novo" aria-pressed="' + (modo === "mao") + '">Adicionar</button>'
+      + '<button class="modo" data-vista="registro" data-dica="O que entrou e saiu das entradas" aria-pressed="' + (modo === "registro") + '">Registro</button>';
     var noRegistro = modo === "registro";
     document.getElementById("registro").hidden = !noRegistro;
     document.querySelector(".palco").hidden = noRegistro;
@@ -1919,7 +1919,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
   }
 
   document.addEventListener("click", function (ev) {
-    if (ev.target.closest(".modo[data-modo]")) { editando = null; editandoAp = null; segurando = null; }
+    if (ev.target.closest(".modo[data-vista]")) { editando = null; editandoAp = null; segurando = null; }
     if (ev.target.id === "edita-fecha") { editando = null; editandoAp = null; segurando = null; pintar(); return; }
     var lg = ev.target.closest("#edita [data-liga]");
     if (lg && lg.hasAttribute("data-gesto")) return;
@@ -1965,8 +1965,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
         && !ev.target.closest(".chip[data-ap]")) {
       editando = null; editandoAp = null; segurando = null; pintar();
     }
-    var m = ev.target.closest(".modo[data-modo]");
-    if (m) { modo = m.getAttribute("data-modo"); if (modo !== "mao") { naMao = null; segurando = null; } pintar(); return; }
+    var m = ev.target.closest(".modo[data-vista]");
+    if (m) { modo = m.getAttribute("data-vista"); if (modo !== "mao") { naMao = null; segurando = null; } pintar(); return; }
 
     var vb = ev.target.closest(".escolha[data-var]");
     if (vb) { variante = vb.getAttribute("data-var"); pintar(); return; }
@@ -2119,7 +2119,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
 })();
 </script>
 <script data-aba="registro">
-if (location.hash === '#registro') { document.addEventListener('DOMContentLoaded', function () { document.querySelector('.modo[data-modo="registro"]').click(); }); }
+if (location.hash === '#registro') { document.addEventListener('DOMContentLoaded', function () { document.querySelector('.modo[data-vista="registro"]').click(); }); }
 </script>
 <script id="base-comum">
 (() => {

@@ -232,8 +232,8 @@ def _medido(vista: str) -> dict[str, Any]:
         tamanho = VISTAS[vista]
         lidas = _no_webkit(arranjo_desta_maquina.PAGINA, tamanho, [
             arranjo_desta_maquina.js_da_entrega(_arranjo()), MEDIR,
-            _clicar('.modo[data-modo="ideal"]'), MEDIR, DICA,
-            _clicar('.modo[data-modo="mao"]'), MEDIR,
+            _clicar('.modo[data-vista="ideal"]'), MEDIR, DICA,
+            _clicar('.modo[data-vista="mao"]'), MEDIR,
         ])
         aba = _no_webkit("08-conexoes.html", tamanho, [
             "(function(){const r=document.querySelector('.janela').getBoundingClientRect();"
@@ -414,7 +414,7 @@ def _cadeia(vista: str, com: str) -> dict[str, Any]:
     """O Sugestões na vista dada: ``entregue`` (a fixture com o nome longo) ou ``exemplo`` (a
     página sem leitura, com o extensor «15a»)."""
     if (vista, com) not in _CADEIA:
-        passos = [_clicar('.modo[data-modo="ideal"]'), MEDIR_A_CADEIA]
+        passos = [_clicar('.modo[data-vista="ideal"]'), MEDIR_A_CADEIA]
         if com == "entregue":
             passos.insert(0, arranjo_desta_maquina.js_da_entrega(_arranjo_com_nome_longo()))
         lidas = _no_webkit(arranjo_desta_maquina.PAGINA, VISTAS[vista], passos)

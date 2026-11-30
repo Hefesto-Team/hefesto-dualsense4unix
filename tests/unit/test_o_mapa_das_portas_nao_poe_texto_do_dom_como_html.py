@@ -73,6 +73,32 @@ def test_o_titulo_da_face_vai_escapado_para_o_innerhtml(pagina: str) -> None:
     assert "<h3>' + emAtributo(f.titulo || f.nome) + '</h3>" in pagina
 
 
+def test_os_quatro_botoes_de_vista_nao_sao_endereco_de_gesto(pagina: str) -> None:
+    """O-BOTAO-DE-VISTA-DO-MAPA-NAO-E-GESTO-DO-PILOTO-01: a vista é estado da página, não gesto.
+
+    O piloto manda como gesto todo clique em `[data-modo]`; o mapa não tem dono para ele, e cada
+    troca de vista acendia a borda de recusa por 1,5 s. Os quatro botões levam `data-vista`.
+
+    MORDIDA: devolver `data-modo` a qualquer dos quatro botões no molde reprova os dois asserts.
+    """
+    botoes = re.findall(r'<button class="modo[^"]*" data-([a-z]+)="([a-z]+)"', pagina)
+    esperadas = ["mesa", "ideal", "mao", "registro"]  # (noqa-acento)
+    assert [valor for _atributo, valor in botoes] == esperadas, botoes
+    assert {atributo for atributo, _valor in botoes} == {"vista"}, botoes
+    assert "data-modo" not in pagina, "a página do mapa voltou a ter `data-modo`"
+
+
+def test_o_piloto_nao_trata_a_vista_como_gesto() -> None:
+    """O seletor de alvo do piloto continua sem `data-vista`: a vista nunca vira recado."""
+    from pathlib import Path
+
+    fonte = (Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"
+             / "hefesto_vivo.py").read_text(encoding="utf-8")
+    assert "data-vista" not in fonte, (
+        "o `hefesto_vivo` passou a nomear `data-vista`: o botão de vista voltaria a ser gesto"
+    )
+
+
 def test_a_cura_do_codeql_mora_no_molde() -> None:
     """O `emAtributo` e o parser da dica estão no molde: a página nasce com a cura."""
     molde = gerador.MOLDE.read_text(encoding="utf-8")
@@ -105,7 +131,7 @@ _JS_DO_NOME_COM_MARCA = r"""
   }
   /* a função da página, com o texto que a regex velha deixava passar */
   r.soTexto = (function () { SO_TEXTO; return soTexto(SUJO); })();
-  document.querySelector('.modo[data-modo="ideal"]').click();
+  document.querySelector('.modo[data-vista="ideal"]').click();
   r.dicas = Array.from(document.querySelectorAll('h4[data-dica]'))
     .map(h => h.getAttribute('data-dica'));
   return JSON.stringify(r);
@@ -213,7 +239,7 @@ _JS_DO_NOME_COM_ASPA = r"""
     return !!e && e.textContent === texto && e.children.length === 0;
   };
   window.hefestoArranjo(dado, false);
-  document.querySelector('.modo[data-modo="mesa"]').click();
+  document.querySelector('.modo[data-vista="mesa"]').click();
   r.mapa = estrago();
   const plug = document.querySelector('.plug[data-porta="9"]');
   r.titulo = plug.getAttribute('aria-label') === MAL + ' — ' + MAL;
@@ -221,7 +247,7 @@ _JS_DO_NOME_COM_ASPA = r"""
   r.cabo = so('.filho .cabo', '↳ ' + MAL);
   r.diverge = so('p.diverge', MAL);
   r.pendente = so('.chip.pend .txt b', MAL);
-  document.querySelector('.modo[data-modo="mao"]').click();
+  document.querySelector('.modo[data-vista="mao"]').click();
   document.querySelector('[data-mao="bt"]').click();
   r.porque = so('[data-soquete="10"] .porque', 'Colada no ' + MAL + ', na Entrada 9');
   r.naMao = estrago();

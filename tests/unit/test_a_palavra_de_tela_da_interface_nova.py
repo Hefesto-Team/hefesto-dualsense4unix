@@ -51,9 +51,9 @@ COLHER = """() => {
 
 CLIQUES: dict[str, tuple[str, ...]] = {
     "mapa-das-portas.html": (
-        '[data-modo="ideal"]',
-        '[data-modo="mao"]',
-        '[data-modo="mesa"]',
+        '[data-vista="ideal"]',
+        '[data-vista="mao"]',
+        '[data-vista="mesa"]',
         "#reexaminar",
         "#ver-antes",
     ),

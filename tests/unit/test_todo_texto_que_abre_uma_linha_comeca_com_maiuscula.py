@@ -129,7 +129,7 @@ def test_a_pagina_parada_abre_toda_linha_com_maiuscula(aba: str) -> None:
     """A página como o gerador a escreve. O Mapa também nos três modos e com o painel aberto."""
     passos = [LER]
     if aba == "mapa-das-portas":
-        passos += [_clicar('.modo[data-modo="ideal"]'), LER, _clicar('.modo[data-modo="mao"]'),
+        passos += [_clicar('.modo[data-vista="ideal"]'), LER, _clicar('.modo[data-vista="mao"]'),
                    LER, _clicar(".ap-btn[data-ap-abre]"), LER]
     achados = _achados(_no_webkit(onde.ENSAIO / f"{aba}.html", TAMANHO, passos))
     esperados = [PENDENTES[aba][0]] if aba in PENDENTES else []

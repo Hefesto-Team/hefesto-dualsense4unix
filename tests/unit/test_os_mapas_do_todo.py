@@ -242,7 +242,7 @@ def test_o_sugestoes_desenha_o_titulo_com_a_dica_e_nenhum_interrogacao(
     monkeypatch.setenv("HEFESTO_ENSAIO", str(tmp_path))
     lidas = _no_webkit_do_ensaio([
         arranjo_desta_maquina.js_da_entrega(vizinha._arranjo()),
-        vizinha._clicar('.modo[data-modo="ideal"]'), LER_O_SUGESTOES,
+        vizinha._clicar('.modo[data-vista="ideal"]'), LER_O_SUGESTOES,
     ], tmp_path)
     lido = lidas[2]
     assert isinstance(lido, dict), lido

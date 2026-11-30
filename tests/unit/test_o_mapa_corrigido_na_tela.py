@@ -575,7 +575,7 @@ def test_no_produto_o_chip_de_quem_esta_numa_entrada_abre_o_editor(disco: Path) 
         ".find(x => x.dataset.alocado === '1'); if(!c) return 'sem chip'; c.click();"
         " return c.dataset.ap;})()",
         _O_PAINEL,
-        "String(document.querySelector('.modo[data-modo=\"mao\"]')"  # (noqa-acento)
+        "String(document.querySelector('.modo[data-vista=\"mao\"]')"  # (noqa-acento)
         ".getAttribute('aria-pressed'))",
     ])
     assert lidas[1].startswith("ap-"), lidas[1]
