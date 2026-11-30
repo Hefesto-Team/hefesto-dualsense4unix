@@ -188,7 +188,7 @@ def test_a_flag_sai_antes_de_o_wipe_comecar() -> None:
     saida = texto.index('if [[ "${SO_O_APPLET}" -eq 1 ]]; then')
     for marco, porque in (
         ('log "parando daemon', "o daemon de quem usa seria parado"),
-        ('log "matando processos hefesto', "os processos seriam mortos"),
+        ('log "encerrando a janela, a bandeja e o serviço', "os processos seriam encerrados"),
         ("removendo ${path}", "os arquivos de quem usa sairiam do disco"),
     ):
         onde = texto.index(marco)
