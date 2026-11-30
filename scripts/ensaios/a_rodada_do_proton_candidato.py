@@ -3,8 +3,8 @@
 
 Lança `sonda.exe` (assets/sonda-proton/sonda.c) sob a candidata, num prefixo
 novo e sem a Steam, em cada caso da matriz, e julga as três provas (háptica,
-gatilho e microfone) e a contagem do que o jogo vê. Escreve a linha do recibo
-(`docs/data/proton-qualificacao.csv`). Na máquina de quem joga o ensaio RECUSA: o
+gatilho e microfone) e a contagem do que o jogo vê, com o HID nativo fechado e com ele aberto.
+Escreve a linha do recibo (`docs/data/proton-qualificacao.csv`). Na máquina de quem joga o ensaio RECUSA: o
 kernel é um só, e o vpad de prova apareceria para os jogos.
 """
 from __future__ import annotations
@@ -35,6 +35,7 @@ ECO_MINIMO_DA_HAPTICA = 0.5
 FRACAO_MINIMA_DO_TOM = 0.5
 
 MASCARAS = ("dualsense", "xbox", "nintendo")
+PROVA_COM_NATIVO = "contagem-com-nativo"
 
 
 @dataclass(frozen=True)
@@ -198,22 +199,44 @@ class Resultado:
         return qp.VEREDITO_PASSOU
 
 
+def _vagas(prova: dict[str, object]) -> int:
+    return int(str(prova.get("vagas_xinput", 0) or 0))
+
+
 def os_casos_da_mascara(caso: Caso, sonda: dict[str, dict[str, object]]) -> dict[str, object]:
     """Os casos (a) e (b) da máscara DualSense, como a sonda os viu nesta perna.
 
-    (b) é o jogo só XInput: o controle aparece se há uma vaga XInput por vpad. (a) é o jogo que
-    lê o nativo: a sonda de hoje conta as vagas antes de abrir o HID, e o caso fica sem medida.
+    (b) é o jogo só XInput: a prova `contagem` abre o HID sem acesso, fecha e conta as vagas;
+    o controle aparece se há uma vaga XInput por vpad. (a) é o jogo que lê o nativo: a prova
+    `contagem-com-nativo` abre o HID com leitura e escrita, lê um input report e conta as vagas
+    com o handle aberto. Prova ausente, HID não aberto ou nenhum input lido deixam o caso (a)
+    «não medido», nunca «zero vagas».
     """
     if caso.mascara != "dualsense":
         return {}
     c = sonda.get("contagem", {})
-    vagas = int(str(c.get("vagas_xinput", 0) or 0))
-    return {
+    vagas = _vagas(c)
+    medida: dict[str, object] = {
         "vagas_xinput": vagas,
         "ordem_xinput": c.get("ordem_xinput", ""),
         "b_so_xinput_ve_o_controle": vagas >= caso.vpads,
-        "a_le_o_nativo": "não medido: a sonda conta as vagas antes de abrir o HID",
     }
+    n = sonda.get(PROVA_COM_NATIVO)
+    if n is None:
+        medida["a_le_o_nativo"] = f"não medido: a sonda não trouxe a prova {PROVA_COM_NATIVO}"
+    elif not n.get("abriu"):
+        medida["a_le_o_nativo"] = "não medido: a sonda não abriu o HID Sony nativo"
+    elif not n.get("leu"):
+        medida["a_le_o_nativo"] = "não medido: o HID Sony abriu, mas nenhum input report chegou"
+    else:
+        com_nativo = _vagas(n)
+        medida.update({
+            "a_le_o_nativo": "medido",
+            "vagas_xinput_com_nativo": com_nativo,
+            "ordem_xinput_com_nativo": n.get("ordem_xinput", ""),
+            "a_ve_o_controle_com_o_nativo": com_nativo >= caso.vpads,
+        })
+    return medida
 
 
 def rodada(

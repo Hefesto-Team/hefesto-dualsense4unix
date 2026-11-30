@@ -6,8 +6,12 @@
 # rodada (scripts/ensaios/a_rodada_do_proton_candidato.py) só lança um sonda.exe
 # cujo sha256 bate com este. Enquanto o sha256 do primeiro binário não vem para
 # cá, ele é «a-medir» e a rodada só aceita o binário compilado ali, com --compilar.
+# A sonda-proton-2 traz a prova contagem-com-nativo (as vagas XInput contadas com o HID Sony
+# nativo aberto). O sha256 é o da compilação desta linha medida com o mingw GCC 13-posix numa
+# máquina Ubuntu 24.04, o mesmo compilador que reproduziu o binário da sonda-proton-1 byte a byte;
+# o workflow escreve o seu no runner.txt (sonda_sha256), e se divergir a rodada recusa o binário (rc 4).
 # Não vai à máquina de quem usa (nenhum instalador o leva): só a rodada o lê.
-name=sonda-proton-1
-url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/sonda-proton-1/sonda.exe
-sha256=5932b6797df939b92393dfe02a70a42523561dd622a04421dbf7278c62e51d43
+name=sonda-proton-2
+url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/sonda-proton-2/sonda.exe
+sha256=7a3e2efd47fd8e364ba74c4a1dab26c95061c15ca69186c0ac2af1bc7240176a
 compilar=x86_64-w64-mingw32-gcc-posix -O2 -s -Wall -Wl,--no-insert-timestamp -Wl,--disable-auto-image-base -fno-ident -o sonda.exe sonda.c -lsetupapi -lhid -lole32 -lxinput1_4 -luuid -lksguid
