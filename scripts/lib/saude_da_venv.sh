@@ -48,3 +48,16 @@ venv_doente() {
     fi
     return 1
 }
+
+venv_condicao_da_partida() {
+    local venv="$1" sistema="$2" partida="$3" ping="$4" motivo
+    if [[ ! -d "${venv}" ]]; then
+        motivo="a .venv não está em ${venv} (a pasta do clone mudou de lugar ou foi apagada)"
+    elif ! motivo="$(venv_doente "${venv}" "${sistema}")"; then
+        "${sistema}" -I "${partida}" limpar >/dev/null 2>&1 || true
+        return 0
+    fi
+    "${sistema}" -I "${partida}" gravar "${motivo}" >/dev/null 2>&1 || true
+    "${sistema}" -I "${ping}" >/dev/null 2>&1 || true
+    return 1
+}

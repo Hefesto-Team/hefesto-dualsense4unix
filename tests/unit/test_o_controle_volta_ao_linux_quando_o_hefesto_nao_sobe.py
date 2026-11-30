@@ -277,7 +277,9 @@ def test_o_install_copia_e_habilita_a_presenca() -> None:
     texto = _texto("install.sh")
     assert f"assets/{PRESENCA}" in texto
     assert 'enable --now "${PRESENCA_UNIT_NAME}"' in texto
-    assert '__PYTHON__|${VENV_DIR}/bin/python' in texto
+    assert "hidraw_broker_client --ping" in texto
+    assert "-I ${PING_TARGET}" in texto
+    assert '__PYTHON__|${VENV_DIR}/bin/python' not in texto
 
 
 @pytest.mark.parametrize("caminho", ["uninstall.sh", "scripts/purge.sh"])
@@ -399,13 +401,20 @@ def test_a_unit_do_broker_deixa_gravar_a_marca() -> None:
 
 def _bloco_da_presenca() -> str:
     texto = _texto("install.sh")
+    definicoes = texto.index("readonly PARTIDA_DIR=")
+    ate = texto.index("anotar_o_pedido_ao_servico() {", definicoes)
     corpo = texto.index("PRESENCA_UNIT_SRC=")
     fim = texto.index('\nif [[ "${SKIP_KERNEL_WATCH}" -eq 1 ]]; then', corpo)
-    return texto[corpo:fim]
+    return (
+        'DAEMON_UNIT_NAME="hefesto-dualsense4unix.service"\n'
+        + texto[definicoes:ate] + "\n" + texto[corpo:fim]
+    )
 
 
 @pytest.mark.parametrize("pular", [0, 1])
-def test_o_install_veste_o_python_da_venv_e_habilita(tmp_path: Path, pular: int) -> None:
+def test_o_install_poe_o_ping_pelo_python_do_sistema_e_habilita(
+    tmp_path: Path, pular: int
+) -> None:
     """MORDIDA: tirar o ``sed`` do ``__PYTHON__`` (a unit chegaria com o marcador cru)."""
     falsos = tmp_path / "bin"
     falsos.mkdir()
@@ -434,5 +443,10 @@ def test_o_install_veste_o_python_da_venv_e_habilita(tmp_path: Path, pular: int)
         return
     texto = unit.read_text(encoding="utf-8")
     assert "__PYTHON__" not in texto
-    assert "ExecStart=-/opt/venv-de-mentira/bin/python -m " in texto
+    ping = tmp_path / "casa/.local/share/hefesto-dualsense4unix/partida/ping_da_presenca.py"
+    (execucao,) = [x for x in texto.splitlines() if x.startswith("ExecStart=")]
+    assert execucao.startswith("ExecStart=-/"), execucao
+    assert execucao.endswith(f" -I {ping}"), execucao
+    assert "/opt/venv-de-mentira" not in texto
+    assert ping.is_file() and os.access(ping, os.X_OK)
     assert f"--user enable --now {PRESENCA}" in chamadas
