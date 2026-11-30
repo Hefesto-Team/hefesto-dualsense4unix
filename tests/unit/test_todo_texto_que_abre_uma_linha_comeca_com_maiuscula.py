@@ -35,6 +35,7 @@ from __future__ import annotations
 import copy
 import json
 import re
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -263,8 +264,9 @@ def test_o_nome_ganha_so_a_primeira_letra_maiuscula(digitado: str, gravado: str)
 
 
 def test_renomear_o_controle_grava_com_a_primeira_maiuscula(
-        monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """O campo do dono e o nome da linha: o `Alias` que vai ao BlueZ já sai «Vermelho»."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     escritos: list[tuple[str, str]] = []
     monkeypatch.setattr(a08, "_alias_do_aparelho", lambda end, nome: escritos.append(
         (end, nome)) or SimpleNamespace(feita=True))
