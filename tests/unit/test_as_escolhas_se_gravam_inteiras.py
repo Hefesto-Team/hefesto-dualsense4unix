@@ -50,7 +50,8 @@ def test_caso_1_o_interruptor_desligado_fica_desligado_sem_espaco_em_disco(
 ) -> None:
     from hefesto_dualsense4unix.interface.pacotes import a09_sistema as a09
 
-    alvo = tmp_path / "aplicar_a_cada_jogo_novo"
+    alvo = tmp_path / "config" / "aplicar_a_cada_jogo_novo"
+    alvo.parent.mkdir()
     alvo.write_bytes(f"{vigia.DESLIGADO}\n".encode())
     antes = alvo.read_bytes()
     monkeypatch.setattr(vigia, "caminho_do_interruptor", lambda config_home=None: alvo)
@@ -58,7 +59,7 @@ def test_caso_1_o_interruptor_desligado_fica_desligado_sem_espaco_em_disco(
         a09._guardar_o_interruptor(True)
     assert alvo.read_bytes() == antes, "o arquivo foi cortado antes de a escolha nova entrar"
     assert vigia.interruptor_ligado() is False
-    _a_pasta_so_tem(tmp_path, alvo.name)
+    _a_pasta_so_tem(alvo.parent, alvo.name)
 
 
 def test_caso_1b_o_interruptor_grava_inteiro_quando_ha_espaco(
@@ -184,8 +185,10 @@ def test_caso_4b_a_ficha_e_o_aviso_gravam_inteiros_quando_ha_espaco(tmp_path: Pa
 def estado_de_mentira(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     from hefesto_dualsense4unix.utils import xdg_paths
 
-    monkeypatch.setattr(xdg_paths, "state_dir", lambda ensure=False: tmp_path)
-    return tmp_path / bt._NOME_DA_CHAVE_GUARDADA
+    estado = tmp_path / "estado"
+    estado.mkdir()
+    monkeypatch.setattr(xdg_paths, "state_dir", lambda ensure=False: estado)
+    return estado / bt._NOME_DA_CHAVE_GUARDADA
 
 
 def test_caso_5_quem_perde_a_corrida_da_chave_fica_com_a_do_vencedor(
