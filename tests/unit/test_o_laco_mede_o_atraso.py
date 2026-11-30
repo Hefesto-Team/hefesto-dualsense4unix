@@ -97,6 +97,8 @@ class _Laco:
         self._last_state: Any = None
         self._gamepad_device: Any = _Pad()
         self._mouse_device: Any = None
+        self._cursor_do_desktop: Any = None
+        self._toque_do_computador = False
         self._keyboard_device: Any = None
         self._touchpad_reader: Any = None
         self._hotkey_manager: Any = None
@@ -142,6 +144,12 @@ class _Laco:
     def _reassert_rumble(self, _agora: float) -> None: ...
     def _jogo_no_controle_do_desktop(self) -> None:
         return None
+
+    def seguir_o_foco_no_toque(self) -> bool:
+        return False
+
+    def seguir_o_foco_na_supressao(self) -> str:
+        return lc.SEGUIU_SEM_OPINIAO
 
     def _calar_emulacao_de_desktop(self, *_a: Any) -> None: ...
     def _liberar_emulacao_de_desktop(self, *_a: Any) -> None: ...
