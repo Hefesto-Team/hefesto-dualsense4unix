@@ -151,6 +151,8 @@ class _LacoNaMesa(_LacoForaDaMesa):
         self._native_mode = False
         self._emulation_suppressed = False
         self._emu_calada_motivo: Any = None
+        self._toque_do_computador = False
+        self._cursor_do_desktop: Any = None
         self._evdev_buttons_once = MethodType(Daemon._evdev_buttons_once, self)
         self._dispatch_gamepad_emulation = MethodType(Daemon._dispatch_gamepad_emulation, self)
         self._dispatch_mouse_emulation = MethodType(Daemon._dispatch_mouse_emulation, self)
@@ -162,6 +164,12 @@ class _LacoNaMesa(_LacoForaDaMesa):
         return fn(*args)
 
     def _reassert_rumble(self, _agora: float) -> None: ...
+    def seguir_o_foco_na_supressao(self) -> str:
+        return ""
+
+    def seguir_o_foco_no_toque(self) -> bool:
+        return False
+
     def _jogo_no_controle_do_desktop(self) -> None:
         return None
 
