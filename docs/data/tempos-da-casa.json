@@ -41,23 +41,23 @@
       "universo": 1
     },
     "rapido-mediana-s": {
-      "data": "2026-11-16",
+      "data": "2026-11-30",
       "folga": 15,
       "nota": "mediana da parede das últimas 9 corridas do rápido",
       "o_que_conta": "mediana, em segundos, da parede do portão rápido",
-      "piso": 33,
+      "piso": 38,
       "por_item": {
-        "rapido-388e7d99a-1946.log": 43,
-        "rapido-4f324e0a7-1956.log": 33,
-        "rapido-603874a37-2013.log": 34,
-        "rapido-64237760f-1750.log": 33,
-        "rapido-6b93075f2-1754.log": 34,
-        "rapido-83c278546-1716.log": 33,
-        "rapido-d5aee6c3c-1931.log": 40,
-        "rapido-e81c52429-1805.log": 32,
-        "rapido-edb164a95-1759.log": 32
+        "rapido-2a7f984ae-0322.log": 41,
+        "rapido-408a3174e-0101.log": 36,
+        "rapido-50f879646-1913.log": 34,
+        "rapido-6afad7858-1458.log": 38,
+        "rapido-6c804b84d-1429.log": 43,
+        "rapido-c20f18fcf-1411.log": 35,
+        "rapido-c2176014c-0442.log": 45,
+        "rapido-cf5d868c2-1531.log": 37,
+        "rapido-ef830e194-0816.log": 38
       },
-      "razao": "a base da leva já media 33 s; a leva não acrescenta",
+      "razao": "a camada rápida ganhou dois portões desde o piso de 16/11 (numeros-da-sony-na-arvore e pulos-esperados), e as citações de linha que a camada confere passaram de três mil e quatrocentas",
       "subidas": [
         {
           "data": "2026-11-01",
@@ -70,6 +70,12 @@
           "de": 27,
           "para": 33,
           "razao": "a base da leva já media 33 s; a leva não acrescenta"
+        },
+        {
+          "data": "2026-11-30",
+          "de": 33,
+          "para": 38,
+          "razao": "a camada rápida ganhou dois portões desde o piso de 16/11 (numeros-da-sony-na-arvore e pulos-esperados), e as citações de linha que a camada confere passaram de três mil e quatrocentas"
         }
       ],
       "unidade": "s",
