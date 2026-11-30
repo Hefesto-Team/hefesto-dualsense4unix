@@ -87,9 +87,11 @@ def _arvore(html: str) -> _Arvore:
 
 
 def _celulas_da_coluna(html: str) -> list[dict[str, str]]:
-    """Os filhos DIRETOS do ``.ctrl`` de uma coluna: as faixas da grade."""
+    """Os filhos DIRETOS do ``.ctrl`` de uma coluna: as faixas da grade. A marca da camada e a
+    janela dos meus toques (``.tela-nova``, ``position:fixed``) ficam fora do fluxo."""
     return [dados for _tag, dados, pais in _arvore(html).elementos
-            if len(pais) == 1 and "camada" not in dados.get("class", "").split()]
+            if len(pais) == 1
+            and not {"camada", "tela-nova"} & set(dados.get("class", "").split())]
 
 
 def _faixas_da_grade() -> list[str]:
@@ -353,7 +355,8 @@ class TestOsDoisTestes:
 
     def test_o_desenho_tem_os_tres_botoes_numa_linha(self) -> None:
         """«Vibração», «Háptica» e «Parar», nesta ordem, na célula do «Testar agora»."""
-        bloco = aba05._coluna(aba05.MESA[0]).split('<div class="acoes-col">', 1)[1]
+        bloco = aba05._coluna(aba05.MESA[0]).split('<div class="acoes-col">', 1)[1].split(
+            '<div class="tela-nova"', 1)[0]
         papeis = [d.get("data-papel") for _t, d, _p in _arvore(bloco).elementos
                   if _t == "button"]
         assert papeis == ["testar", "testar-haptica", "parar"]
@@ -537,11 +540,10 @@ MEDIDA = r"""
 (function(){
   var m = document.querySelector('.janela > .miolo');
   var vib = document.querySelector('.vib');
-  // A última CÉLULA da coluna: um filho fora do fluxo (a marca da camada,
-  // `position:absolute`) não é célula da grade.
   var fundos = Array.prototype.map.call(vib.children, function(col){
     var celulas = Array.prototype.filter.call(col.children, function(e){
-      return getComputedStyle(e).position !== 'absolute';
+      var p = getComputedStyle(e).position;
+      return p !== 'absolute' && p !== 'fixed';
     });
     return Math.round(celulas[celulas.length - 1].getBoundingClientRect().bottom);
   });
