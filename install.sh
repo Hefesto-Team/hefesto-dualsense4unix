@@ -1760,7 +1760,7 @@ _pip_a_frase() {
         rede)       printf 'pip install do pacote falhou por falta de rede ou do índice de pacotes do Python — verifique a conexão e reexecute' ;;
         compilacao) printf 'pip install do pacote falhou ao compilar uma biblioteca — faltam o compilador ou os cabeçalhos do Python (build-essential e python3-dev, ou o equivalente da distribuição)' ;;
         conflito)   printf 'pip install do pacote falhou por versões em conflito entre as dependências' ;;
-        python)     printf 'pip install do pacote falhou: o Hefesto pede o Python %s ou mais novo, e o desta .venv é mais velho' "${PYTHON_MINIMO:-3.10}" ;;
+        python)     printf 'pip install do pacote falhou: o Hefesto ou uma dependência dele pede um Python mais novo que o desta .venv (o Hefesto pede o %s ou mais novo)' "${PYTHON_MINIMO:-3.10}" ;;
         *)          printf 'pip install do pacote falhou' ;;
     esac
 }
