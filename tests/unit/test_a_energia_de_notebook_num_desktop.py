@@ -214,7 +214,7 @@ class TestOMecanismo:
         alvo.chmod(0o755)
         r = subprocess.run(
             argv, capture_output=True, text=True, timeout=30, check=False,
-            env={"PATH": f"{falso}:/usr/bin:/bin"},
+            env={"PATH": f"{falso}:/usr/bin:/bin", "HOME": str(tmp_path / "casa")},
         )
         assert (r.returncode == 0) is deve_passar, (argv, r.returncode, r.stderr)
 
