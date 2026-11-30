@@ -27,7 +27,7 @@ from hefesto_dualsense4unix.utils import maquina
 
 CABO = "aa:bb:cc:00:00:01"
 RADIO = "aa:bb:cc:00:00:02"
-SINTETIZADO = "02:fe:cc:00:00:09"
+SINTETIZADO = "02:fe:00:00:00:09"
 
 
 @pytest.fixture(autouse=True)
