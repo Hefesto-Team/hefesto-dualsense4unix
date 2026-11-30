@@ -254,7 +254,9 @@ def test_toda_copia_do_codigo_no_install_nasce_de_uma_variavel_src() -> None:
 
 
 def test_toda_pasta_que_o_install_le_esta_classificada() -> None:
-    lidos_na_hora = {".venv", "dist", "run.sh", "src"}
+    """O ``uninstall.sh`` o install só nomeia: o ``hefesto-desinstalar`` o roda da pasta do clone,
+    na hora."""
+    lidos_na_hora = {".venv", "dist", "run.sh", "src", "uninstall.sh"}
     topos = {caminho.split("/")[0] for caminho in _o_que_o_install_le()}
     assert len(topos) >= 6
     assert {
