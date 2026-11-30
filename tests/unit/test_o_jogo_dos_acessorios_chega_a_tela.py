@@ -1,17 +1,11 @@
-"""A aba Vibração sem «Meus toques», e a janela genérica da extensão na 07, sem rolar.
+"""Os meus toques fora da 07, e a janela genérica da extensão na 07, sem rolar.
 
-No desenho do todo, aprovado em 12/10/2026 (`todo-05`, «Meus toques sai daqui; vai para a 07»), os
-toques do jogador deixaram a aba Vibração. A janela dos acessórios que os recebia saiu da 07 em
-19/10/2026, com o adulto: o que a janela fazia é da extensão `intiface`, que desenha a própria pelo
-manifesto, na janela genérica «Configurar · <extensão>».
-
-Só o desenho (`mockup/05-vibracao.html` e `mockup/07-lancadores.html`). Rótulos com só a primeira
-letra maiúscula (fora nomes próprios) e nem a 05 nem a janela da extensão rolam na vertical a
-1212x809, a 1918x840 e a 1212x740.
-
-MORDIDAS (executadas aqui): uma maiúscula no meio da janela e outra numa dica reprovam a régua; a
-05 com «Meus toques» de volta também.
-"""
+Os toques do jogador saíram da 05 em 12/10/2026 (`todo-05`) e voltaram por controle em 29/11/2026
+(D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE). A janela dos acessórios saiu da 07 em 19/10/2026: o
+que a janela fazia é da extensão `intiface`, na janela genérica «Configurar · <extensão>». Só o
+desenho: rótulos com só a primeira letra maiúscula, e nem a 05 nem a janela da extensão rolam na
+vertical a 1212x809, a 1918x840 e a 1212x740. MORDIDAS: uma maiúscula no meio da janela e outra
+numa dica reprovam a régua; a 07 com «Meus toques» também."""
 
 from __future__ import annotations
 
@@ -59,9 +53,13 @@ def _janela(doc: str, ident: str) -> str:
     return doc[inicio:] if fim < 0 else doc[inicio:fim]
 
 
-def test_a_aba_vibracao_nao_tem_mais_os_meus_toques() -> None:
-    """A seção saiu da 05 (todo-05, 12/10/2026), e a 07 também não a tem: é da extensão."""
-    assert "Meus toques" not in _doc(M05)
+def test_os_meus_toques_voltam_a_05_por_controle_e_a_07_nao_os_tem() -> None:
+    """A seção saiu da 05 em 12/10/2026 (todo-05) e voltou em 29/11/2026, por controle
+    (D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE): uma linha e uma janela em cada lugar. A 07 não a
+    tem."""
+    doc = M05.read_text(encoding="utf-8")
+    assert len(re.findall(r'data-gesto="meus-toques-modo"', doc)) == 4
+    assert len(re.findall(r'class="tela-nova" id="meus-toques-p[1-4]"', doc)) == 4
     assert "Meus toques" not in _doc(M07)
 
 
