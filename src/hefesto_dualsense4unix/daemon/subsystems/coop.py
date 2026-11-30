@@ -2019,15 +2019,7 @@ class CoopManager:
             self._calib_sem_leitura.add(identity)
 
     def _armar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
-        """O controle de fora ganha o relógio do mudo pelo nó de movimento dele.
-
-        O DualSense calado repousa pelo `PhysicalReportReader` do hidraw; o Pro Controller e o
-        8BitDo não têm hidraw para ele, e o rádio que emudece com o nó vivo deixava o pad no último
-        estado. O `MotionSensorReader` do nó « (IMU)» responde `mudo` com o mesmo piso, e o
-        `forward_all` o pergunta (`_o_de_fora_calou_ou_voltou`). Fica no jogador, não no pad: vale
-        para o pad próprio e para o do P1 emprestado. Sem MAC, ou sem nó de movimento, o relógio
-        fica ausente e o pad segue como sempre seguiu. Idempotente.
-        """
+        """O de fora com MAC ganha o relógio do mudo pelo nó de movimento; sem o nó, fica sem."""
         if not player.externo or player.relogio_do_mudo is not None:
             return
         if player.identity.startswith("path:"):
@@ -2046,12 +2038,7 @@ class CoopManager:
         player.relogio_do_mudo = leitor
 
     def _rearmar_os_relogios_dos_de_fora(self) -> None:
-        """O nó de movimento que ainda não existia quando o controle de fora sentou é achado depois.
-
-        Uma tentativa a cada ``_RELOGIO_DO_DE_FORA_TENTA_S`` por jogador sem relógio: o 8BitDo em
-        X-input nunca terá o nó, e a pergunta custa uma leitura do sysfs a cada tanto, não a
-        cada tique.
-        """
+        """Procura de novo, a cada `_RELOGIO_DO_DE_FORA_TENTA_S`, o nó que faltava ao de fora."""
         agora = time.monotonic()
         for player in list(self._players.values()):
             if not player.externo or player.relogio_do_mudo is not None or player.a_espera:
@@ -2061,12 +2048,14 @@ class CoopManager:
                 self._armar_o_relogio_do_de_fora(player)
 
     def _parar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
-        """Para o relógio do mudo do controle de fora; o repouso pendente se desfaz com ele."""
         self._relogio_tentado_em.pop(player.identity, None)
         leitor, player.relogio_do_mudo = player.relogio_do_mudo, None
         if leitor is not None:
-            with contextlib.suppress(Exception):
+            try:
                 leitor.stop()
+            except Exception as exc:
+                logger.warning("coop_relogio_do_de_fora_nao_parou", identity=player.identity,
+                               err=str(exc))
         _o_de_fora_calou_ou_voltou(player, calou=False)
 
     def _start_player_motion_reader(self, player: _SecondaryPlayer) -> None:
@@ -3933,13 +3922,7 @@ __all__ = [
 
 
 def _o_de_fora_calou_ou_voltou(player: Any, *, calou: bool) -> None:
-    """O relógio do mudo do controle de fora virou: o pad do uhid recebe o repouso, ou a volta.
-
-    O pad uinput se resolve em `o_pad_da_peca_muda_repousa`, que o leva ao centro a cada tique; o
-    do uhid e do gadget só repousa pelo próprio `soltar_por_mudo`, que o leitor do hidraw chama e
-    o do nó de movimento não tem pad para chamar. Uma vez por virada, no jogador que a viu: quem
-    não é de fora, ou não tem relógio, nunca passa por aqui. Nunca levanta.
-    """
+    """A virada do relógio do de fora chama `soltar_por_mudo` ou `voltar_do_mudo` no pad dele."""
     if not getattr(player, "externo", False):
         return
     if calou == getattr(player, "calou_pelo_relogio", False):
