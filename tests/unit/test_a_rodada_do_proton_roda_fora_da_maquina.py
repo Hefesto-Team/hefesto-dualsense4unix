@@ -779,8 +779,9 @@ def test_o_sha256_do_pino_e_o_da_sonda_de_agora(tmp_path: Path) -> None:
     mudar a `sonda.c` sem o pino (ou voltar o pino ao sha256 da sonda-proton-1) reprova aqui, e
     não só no runner (rc 4)."""
     versao = subprocess.run([_MINGW, "--version"], capture_output=True, text=True, check=True)
-    if "13-posix" not in versao.stdout.splitlines()[0]:
-        pytest.skip(f"o pino é do mingw GCC 13-posix, e este é {versao.stdout.splitlines()[0]}")
+    primeira = versao.stdout.splitlines()[0]
+    if "13-posix" not in primeira:
+        pytest.skip(f"o mingw 13-posix do pino não está nesta máquina: {primeira}")
     pino = (RAIZ / "assets" / "sonda-proton" / "pino.txt").read_text(encoding="utf-8")
     conf = dict(x.split("=", 1) for x in pino.splitlines() if "=" in x and not x.startswith("#"))
     assert conf["sha256"] != "a-medir", "a fonte já tem binário medido, e o pino diz «a-medir»"
