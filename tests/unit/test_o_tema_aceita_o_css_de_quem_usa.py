@@ -339,10 +339,10 @@ def test_a_janela_traz_o_botao_a_chave_e_a_nota_da_recusa(lar: Any, ctx: Any) ->
     assert "não foi aplicado" not in outra and "nada busca" not in outra, "a frase longa voltou"
 
 
-def test_a_recusa_e_curta_e_vermelha_na_tela_e_longa_so_no_log(
+def test_a_recusa_e_curta_e_laranja_na_tela_e_longa_so_no_log(
         lar: Any, ctx: Any, capsys: pytest.CaptureFixture[str]) -> None:
-    """A tela diz «Linha 2: url()» na cor de erro da casa (``--red``); a frase longa vai ao
-    stderr da janela, com o nome da extensão.
+    """A tela diz «Linha 2: url()» no laranja de aviso da casa (``--orange``), nunca no vermelho
+    do alarme; a frase longa vai ao stderr da janela, com o nome da extensão.
 
     Prova da D-2210-O-CSS-DE-QUEM-USA-ENTRA-POR-CIMA-DO-TEMA.
     """
@@ -355,7 +355,7 @@ def test_a_recusa_e_curta_e_vermelha_na_tela_e_longa_so_no_log(
     erro = capsys.readouterr().err
     assert "[tema] «Tema tema-x»: O seu CSS não foi aplicado: a linha 2 usa url()" in erro
     css = (INTERFACE / "experimental" / "experimental.css").read_text(encoding="utf-8")
-    assert ".ky-rot > span.ky-recusa { color:var(--red) }" in css
+    assert ".ky-rot > span.ky-recusa { color:var(--orange) }" in css
 
 
 def test_a_janela_aberta_segue_o_meu_css_salvo(lar: Any, ctx: Any) -> None:
