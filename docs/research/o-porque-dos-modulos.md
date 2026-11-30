@@ -2547,3 +2547,16 @@ não cabe: o campo é `data-linha`, entrada de quem digita, e a pintura só escr
 Em 30/11/2026 a frase da recusa saiu da dica do campo do nome
 (D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR); fica o foco.
 ~~~~
+
+## test_o_ps_acende_pelo_glifo_e_nunca_pelo_alvo
+
+`tests/unit/test_o_ps_acende_pelo_glifo_e_nunca_pelo_alvo.py (docstring do módulo)`. A medida de 30/11/2026.
+
+~~~~text
+MEDIDO EM 30/11/2026, antes da cura, no piloto oculto num lar de mentira: com nada apertado
+nada acende; apertar o PS na janela «Testar o controle» pintava o círculo `sem-tinta` do grupo
+do PS (33 × 32 px) de lilás, com o centro 1,7 px à esquerda e acima do glifo (36 × 29 px), e o
+disco ficava aceso depois de soltar (o visto). Com cor de plástico no desenho, a regra da cor
+vence o lilás do visto em toda peça com `fill`, e pula só o `fill="none"`: o PS era o único
+botão pintado. O brilho do acionador no PS caía no mesmo grupo, sem nada visível dentro.
+~~~~
