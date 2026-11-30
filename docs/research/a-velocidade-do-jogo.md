@@ -38,7 +38,7 @@ Medida: a-medir
   rede do jogo. Jogo com passo fixo de física e vsync reage de modo diferente de jogo com passo variável.
 - O que se quer saber: se o relógio falso, no Proton GE desta máquina, desacelera um jogo sem travar a abertura e
   sem tirar o som de sincronia.
-- Roteiro: com a biblioteca de relógio falso instalada por quem coordena, rodar um jogo de Proton pelo `umu-run`
+- Roteiro: com a biblioteca de relógio falso instalada à parte, rodar um jogo de Proton pelo `umu-run`
   com fator 0,5 e anotar abertura, som, física e entrada do controle. A Steam nunca abre do nosso shell: o jogo vai
   pelo `umu-run`, num lar de mentira.
 
