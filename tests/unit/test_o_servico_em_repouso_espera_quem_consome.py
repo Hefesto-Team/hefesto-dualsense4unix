@@ -558,7 +558,7 @@ def test_a_vista_do_perfil_que_muda_fora_da_receita_acorda_o_tato(
     class _Meus:
         ajuste = False
 
-        def ajustar(self, ajuste: bool) -> None:
+        def ajustar(self, ajuste: bool, _por_controle: Any = None) -> None:
             self.ajuste = ajuste
 
         def precisa_andar(self) -> bool:
