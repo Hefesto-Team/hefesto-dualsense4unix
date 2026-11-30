@@ -1,13 +1,10 @@
 """A telemetria do jogo só acorda pelo aviso do perfil, pelo pacote ou pelo prazo da porta.
 
-Prova da D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS e da
-D-2210-A-TELEMETRIA-SO-NO-LOCALHOST-E-SO-NA-CORRIDA.
-Laço asyncio de verdade, porta 0 no localhost, perfil num ``StateStore`` de verdade.
-MORDIDAS: o ``await asyncio.sleep(1/60)`` de volta ao ``telemetria_loop`` reprova
-``test_sem_a_corrida_o_laco_dorme_sem_prazo``; sem o ``add_reader`` do ``abrir``,
-``test_o_pacote_do_jogo_acorda_o_laco_sem_volta``; sem o ``remove_reader`` do ``fechar``,
-``test_a_porta_que_fecha_sai_do_laco``; sem o prazo do ``recuo_restante`` em ``_andar_sem_cair``,
-``test_a_porta_ocupada_vira_prazo_e_nao_laco``.
+A-TELEMETRIA-SO-ACORDA-COM-O-PACOTE-DO-JOGO-01, pela D-2111-O-LACO-EM-REPOUSO-TEM-O-PASSO-DE-250-MS.
+Laço asyncio de verdade, porta 0 no localhost, perfil num ``StateStore`` de verdade. MORDIDAS: o
+``asyncio.sleep(1/60)`` de volta reprova o laço que dorme; sem o ``add_reader``, o pacote; sem o
+``remove_reader``, a porta que fecha; sem o ``recuo_restante``, a porta ocupada; sem a assinatura
+do ``avisar_quem_espera``, ``test_o_estilo_da_vista_acorda_pelo_fio_do_caderno``.
 """
 from __future__ import annotations
 
@@ -32,7 +29,9 @@ ESTILO_DO_PERFIL = {"Corrida": "corrida", "Simulacao": "simulacao", "Tiro": "fps
 class _Mesa:
     """O daemon de mentira, a telemetria e o que a volta contou."""
 
-    def __init__(self, monkeypatch: pytest.MonkeyPatch, *, porta: int = 0) -> None:
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, *, porta: int = 0, estilo_de_verdade: bool = False,
+    ) -> None:
         self.parar = asyncio.Event()
         self.daemon = SimpleNamespace(_is_stopping=self.parar.is_set, store=StateStore())
         self.tel = tj.TelemetriaDoJogo(porta=porta)
@@ -44,9 +43,10 @@ class _Mesa:
             return andar(agora, estilo)
 
         monkeypatch.setattr(self.tel, "andar", contando)
-        monkeypatch.setattr(
-            tv, "estilo_ativo",
-            lambda d: ESTILO_DO_PERFIL.get(d.store.active_profile or ""))
+        if not estilo_de_verdade:
+            monkeypatch.setattr(
+                tv, "estilo_ativo",
+                lambda d: ESTILO_DO_PERFIL.get(d.store.active_profile or ""))
         self.tarefa: asyncio.Task[None] | None = None
 
     def trocar_o_perfil(self, nome: str) -> None:
@@ -243,3 +243,32 @@ def test_o_aviso_que_nao_muda_a_assinatura_nao_acorda_o_laco(
     acordadas, eco, voltas = asyncio.run(corrida())
     assert acordadas == 2, "o `set_active_profile` não acordou o laço na hora"
     assert eco == 0 and voltas == 2, "o aviso sem assinatura nova acordou o laço"
+
+
+def test_o_estilo_da_vista_acorda_pelo_fio_do_caderno(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", 0.05)
+    monkeypatch.setattr(tv, "_VISTA_LIDA", ("Corrida", {"estilo": "fps"}))
+
+    async def corrida() -> dict[str, bool]:
+        mesa = _Mesa(monkeypatch, estilo_de_verdade=True)
+        mesa.trocar_o_perfil("Corrida")
+        ct.no_caderno(mesa.daemon, "prova", None, lambda: None, periodo_s=60.0)
+        visto: dict[str, bool] = {}
+        try:
+            await mesa.subir()
+            visto["fechada"] = not mesa.tel.aberta
+            monkeypatch.setattr(tv, "_VISTA_LIDA", ("Corrida", {"estilo": "corrida"}))
+            visto["abriu"] = await _ate(lambda: mesa.tel.aberta)
+            mesa.trocar_o_perfil("Tiro")
+            visto["fechou"] = await _ate(lambda: not mesa.tel.aberta)
+            monkeypatch.setattr(tv, "_VISTA_LIDA", ("Tiro", {"estilo": "simulacao"}))
+            visto["reabriu"] = await _ate(lambda: mesa.tel.aberta)
+            return visto
+        finally:
+            await mesa.descer()
+
+    visto = asyncio.run(corrida())
+    assert visto["fechada"], "o estilo de tiro abriu a porta"
+    assert visto["abriu"], "o estilo trocado no mesmo perfil não acordou o laço pelo caderno"
+    assert visto["fechou"], "a troca de perfil não fechou a porta"
+    assert visto["reabriu"], "a vista do perfil novo, lida depois da troca, não abriu a porta"

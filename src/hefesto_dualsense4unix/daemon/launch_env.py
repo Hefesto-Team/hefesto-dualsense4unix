@@ -478,9 +478,9 @@ def steam_input_appids(path: Path | None = None) -> set[int]:
     e o broker o ignoravam por completo, então o Hefesto continuava escondendo
     o hidraw do controle físico e a exceção que o usuário configurou era inerte.
 
-    A leitura reusa `storm_doctor.steam_input_allowlist` (fonte única do
-    formato: uma linha por appid, `#` comenta) e converte para int — appid é
-    número; token não-numérico no arquivo é ignorado em vez de virar erro.
+    O formato é o do escritor, `parse_steam_input_allowlist` (uma linha por
+    appid, `#` comenta), convertido para int; token não-numérico se ignora. O
+    ilegível dá vazio e não se guarda: a volta seguinte lê de novo.
 
     O caminho default sai de `steam_input_allowlist_path()`, a mesma função do escritor e do
     `storm_doctor` (régua T-15, `test_t15_a_allowlist_tem_um_caminho_so.py`). Com o dono do evento
@@ -501,14 +501,14 @@ def steam_input_appids(path: Path | None = None) -> set[int]:
 
 
 def _decodificar_a_allowlist(path: Path) -> set[int]:
-    from hefesto_dualsense4unix.integrations.storm_doctor import steam_input_allowlist
-
-    out: set[int] = set()
-    for token in steam_input_allowlist(path):
-        limpo = str(token).strip()
-        if limpo.isdigit():
-            out.add(int(limpo))
-    return out
+    from hefesto_dualsense4unix.integrations.steam_launch_options import (
+        parse_steam_input_allowlist,
+    )
+    try:
+        texto = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    return {int(token) for token in parse_steam_input_allowlist(texto) if token.isdigit()}
 
 
 _ALLOWLIST_PELA_ASSINATURA: LeituraPelaAssinatura[set[int]] = LeituraPelaAssinatura(

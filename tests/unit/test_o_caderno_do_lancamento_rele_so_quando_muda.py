@@ -1,12 +1,11 @@
 """O caderno do lançamento relê o disco só quando ele muda (D-2909-O-REPOUSO-ESPERA-O-EVENTO).
 
-Dono do evento de verdade (``inotify``) sobre pastas temporárias, relógio falso na rede de 60 s.
-MORDIDAS: sem a guarda do ``_a_folha_de_agora``,
-``test_dez_voltas_sem_mudanca_leem_o_disco_uma_vez``; sem o ``IN_CLOSE_WRITE`` da
-``MASCARA_DA_PASTA``, o caso ``no_lugar`` de ``test_o_que_muda_no_disco_releia``; sem o prefixo
-do dono, ``test_arquivo_alheio_na_pasta_da_allowlist_nao_acorda``; sem o ``return`` das pastas em
-``_subir``, ``test_a_pasta_da_folha_nao_toca_o_sino_dos_dispositivos``; sem a janela do arme na
-guarda, ``test_na_janela_do_arme_a_folha_se_relê_toda_volta``.
+O-CADERNO-DO-LANCAMENTO-RELE-O-DISCO-SO-QUANDO-ELE-MUDA-01. Dono do evento de verdade (``inotify``)
+sobre pastas temporárias, relógio falso na rede de 60 s. MORDIDAS: sem a guarda do
+``_a_folha_de_agora``, as dez voltas; sem o ``IN_CLOSE_WRITE`` da ``MASCARA_DA_PASTA``, o caso
+``no_lugar``; sem o prefixo do dono, o arquivo alheio; sem o ``return`` das pastas em ``_subir``, o
+sino dos dispositivos; sem a janela do arme na guarda, a janela; com o decodificador da allowlist
+engolindo o ilegível, ``test_a_allowlist_ilegivel_nao_se_guarda``.
 """
 from __future__ import annotations
 
@@ -239,6 +238,19 @@ def test_o_fio_do_caderno_so_chama_o_laco_quando_a_folha_muda(casa: SimpleNamesp
     quieto, antes, depois = asyncio.run(corpo())
     assert quieto <= 2, f"o fio leu o disco {quieto} vezes em 0,4 s sem mudança"
     assert depois == antes + 1, "a folha nova não voltou ao laço uma vez só"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="o root lê o arquivo sem permissão")
+def test_a_allowlist_ilegivel_nao_se_guarda(casa: SimpleNamespace) -> None:
+    antigo = time.time() - 600
+    os.utime(casa.allowlist, (antigo, antigo))
+    casa.allowlist.chmod(0)
+    try:
+        cega = le.steam_input_appids()
+    finally:
+        casa.allowlist.chmod(0o644)
+    assert cega == set()
+    assert le.steam_input_appids() == {APPID}, "a allowlist ilegível ficou guardada como vazia"
 
 
 async def _ate(pronto: Callable[[], bool], prazo_s: float = 5.0) -> bool:
