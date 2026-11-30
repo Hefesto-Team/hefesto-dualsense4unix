@@ -43,6 +43,9 @@ DRIVER = REPO_ROOT / "assets" / "dkms" / "hid-nintendo" / "hid-nintendo.c"
 CONF = REPO_ROOT / "assets" / "modprobe.d" / "hefesto-hid-nintendo.conf"
 EVDEV = REPO_ROOT / "src" / "hefesto_dualsense4unix" / "core" / "evdev_reader.py"
 LAUNCH_ENV = REPO_ROOT / "src" / "hefesto_dualsense4unix" / "daemon" / "launch_env.py"
+ENVS_DO_LANCAMENTO = (
+    REPO_ROOT / "src" / "hefesto_dualsense4unix" / "integrations" / "envs_do_lancamento.py"
+)
 EXT_CTRL = (
     REPO_ROOT / "src" / "hefesto_dualsense4unix" / "app" / "actions" / "external_controllers.py"
 )
@@ -112,7 +115,7 @@ GATES: dict[str, tuple[Path, str]] = {
         'env["SDL_GAMECONTROLLER_USE_BUTTON_LABELS"] = "0"',
     ),
     "plataforma.mapeamento_posicao@pro::na-allowlist": (
-        LAUNCH_ENV,
+        ENVS_DO_LANCAMENTO,
         '"SDL_GAMECONTROLLER_USE_BUTTON_LABELS",',
     ),
     "plataforma.inventario@pro::o-pro-tem-nome-na-gui": (
