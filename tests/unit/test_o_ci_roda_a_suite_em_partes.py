@@ -254,7 +254,7 @@ def test_a_regua_le_as_24_partes_e_as_faixas() -> None:
     assert _partes_do_script() == 24
     assert len(_faixas(_jobs()["gtk-real"]["strategy"]["matrix"]["faixa"])) == 6
     pernas = _faixas_por_perna(_jobs()["lint-test"])
-    assert {p: len(f) for p, f in pernas.items()} == {"3.10": 4, "3.11": 4, "3.12": 6}
+    assert {p: len(f) for p, f in pernas.items()} == {"3.10": 4, "3.11": 4, "3.12": 6, "3.13": 4}
 
 
 def _copia() -> dict[str, Any]:

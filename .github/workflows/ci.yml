@@ -435,8 +435,8 @@ jobs:
     timeout-minutes: 50
     strategy:
       # GUARDA-GI-REAL-01: sem `fail-fast: false`, a primeira versão de Python
-      # a reprovar CANCELA as outras duas — e o relatório mostra dois jobs
-      # "cancelled" que ninguém sabe dizer se passariam. As três têm de
+      # a reprovar CANCELA as outras — e o relatório mostra jobs
+      # "cancelled" que ninguém sabe dizer se passariam. Todas têm de
       # responder sempre, como já acontece na matriz de acentuação.
       fail-fast: false
       matrix:
@@ -451,6 +451,10 @@ jobs:
           - {python: "3.10", faixa: "06-11"}
           - {python: "3.10", faixa: "12-17"}
           - {python: "3.10", faixa: "18-23"}
+          - {python: "3.13", faixa: "00-05"}
+          - {python: "3.13", faixa: "06-11"}
+          - {python: "3.13", faixa: "12-17"}
+          - {python: "3.13", faixa: "18-23"}
     steps:
       # Z6-07 (24/08/2026, P-11): histórico completo — este é o outro job que
       # a PAREAMENTO-01 nomeia como precisando dele (portões futuros que
@@ -629,7 +633,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.10", "3.11", "3.12"]
+        python: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
