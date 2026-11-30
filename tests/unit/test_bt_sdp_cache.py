@@ -317,6 +317,7 @@ esac
         f'''while IFS= read -r l; do printf 'btctl %s\\n' "$l" >>"{mentira}/chamadas"; done\n''',
     )
     _executavel(bin_ / "sleep", "exit 0\n")
+    _executavel(bin_ / "sdptool", "exit 1\n")
     _executavel(bin_ / "logger", "exit 0\n")
     _executavel(bin_ / "journalctl", "exit 0\n")
     _executavel(
