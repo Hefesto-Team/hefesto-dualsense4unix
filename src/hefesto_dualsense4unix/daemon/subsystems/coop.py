@@ -124,6 +124,9 @@ def calibration_cache(daemon: Any) -> dict[str, bytes]:
     return cache
 
 
+_RELOGIO_DO_DE_FORA_TENTA_S = 10.0
+
+
 @dataclass
 class _SecondaryPlayer:
     """Um jogador secundário: o evdev de um controle físico + seu gamepad virtual."""
@@ -135,6 +138,8 @@ class _SecondaryPlayer:
     vpad: VirtualPad | None = None
     cedido_ao_primario: bool = False
     motion_reader: Any = None
+    relogio_do_mudo: Any = None
+    calou_pelo_relogio: bool = False
     a_espera: bool = False
     externo: bool = False
     no_p1: bool = False
@@ -207,6 +212,7 @@ class CoopManager:
         self._p1_espera_o_jogo = False
         self._esconderijo: dict[str, bool | None] = {}
         self._hidraw_dos_externos: dict[str, str] = {}
+        self._relogio_tentado_em: dict[str, float] = {}
         self._pares_de_fora: dict[str, tuple[int, int] | None] = {}
         self._apoios = {}
         self._apoios_pedidos = {}
@@ -1493,6 +1499,7 @@ class CoopManager:
             no_p1=no_p1,
         )
         self._players[identity] = player
+        self._armar_o_relogio_do_de_fora(player)
         if not identity.startswith("path:") and not externo:
             from hefesto_dualsense4unix.integrations import pad_usb
 
@@ -1518,6 +1525,7 @@ class CoopManager:
 
     def _promote_pending(self) -> None:
         """Promove jogadores "aguardando grab": cria o vpad quando "held"."""
+        self._rearmar_os_relogios_dos_de_fora()
         pendentes = [
             i for i, p in self._players.items() if p.vpad is None and not self._na_fila(i)
         ]
@@ -2010,6 +2018,57 @@ class CoopManager:
         else:
             self._calib_sem_leitura.add(identity)
 
+    def _armar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
+        """O controle de fora ganha o relógio do mudo pelo nó de movimento dele.
+
+        O DualSense calado repousa pelo `PhysicalReportReader` do hidraw; o Pro Controller e o
+        8BitDo não têm hidraw para ele, e o rádio que emudece com o nó vivo deixava o pad no último
+        estado. O `MotionSensorReader` do nó « (IMU)» responde `mudo` com o mesmo piso, e o
+        `forward_all` o pergunta (`_o_de_fora_calou_ou_voltou`). Fica no jogador, não no pad: vale
+        para o pad próprio e para o do P1 emprestado. Sem MAC, ou sem nó de movimento, o relógio
+        fica ausente e o pad segue como sempre seguiu. Idempotente.
+        """
+        if not player.externo or player.relogio_do_mudo is not None:
+            return
+        if player.identity.startswith("path:"):
+            return
+        self._relogio_tentado_em[player.identity] = time.monotonic()
+        from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
+
+        try:
+            leitor = MotionSensorReader(target_uniq=player.identity)
+            if not leitor.start():
+                return
+        except Exception as exc:
+            logger.warning("coop_relogio_do_de_fora_nao_subiu", identity=player.identity,
+                           err=str(exc))
+            return
+        player.relogio_do_mudo = leitor
+
+    def _rearmar_os_relogios_dos_de_fora(self) -> None:
+        """O nó de movimento que ainda não existia quando o controle de fora sentou é achado depois.
+
+        Uma tentativa a cada ``_RELOGIO_DO_DE_FORA_TENTA_S`` por jogador sem relógio: o 8BitDo em
+        X-input nunca terá o nó, e a pergunta custa uma leitura do sysfs a cada tanto, não a
+        cada tique.
+        """
+        agora = time.monotonic()
+        for player in list(self._players.values()):
+            if not player.externo or player.relogio_do_mudo is not None or player.a_espera:
+                continue
+            tentado = self._relogio_tentado_em.get(player.identity)
+            if tentado is None or agora - tentado >= _RELOGIO_DO_DE_FORA_TENTA_S:
+                self._armar_o_relogio_do_de_fora(player)
+
+    def _parar_o_relogio_do_de_fora(self, player: _SecondaryPlayer) -> None:
+        """Para o relógio do mudo do controle de fora; o repouso pendente se desfaz com ele."""
+        self._relogio_tentado_em.pop(player.identity, None)
+        leitor, player.relogio_do_mudo = player.relogio_do_mudo, None
+        if leitor is not None:
+            with contextlib.suppress(Exception):
+                leitor.stop()
+        _o_de_fora_calou_ou_voltou(player, calou=False)
+
     def _start_player_motion_reader(self, player: _SecondaryPlayer) -> None:
         """Espelho de motion por jogador (GYRO-01 co-op): hidraw dele → vpad dele.
 
@@ -2182,6 +2241,7 @@ class CoopManager:
             with contextlib.suppress(Exception):
                 player.motion_reader.stop()
             player.motion_reader = None
+        self._parar_o_relogio_do_de_fora(player)
         calado = player.cedido_ao_primario
         if calado:
             logger.info("coop_cedido_recolhido_sem_parada", identity=identity)
@@ -2569,7 +2629,11 @@ class CoopManager:
                 if player.vpad is None or self._espera(player) or player.cedido_ao_primario:
                     continue
                 try:
-                    if o_pad_da_peca_muda_repousa(player.vpad, player.motion_reader):
+                    leitor_do_mudo = player.motion_reader or getattr(
+                        player, "relogio_do_mudo", None
+                    )
+                    _o_de_fora_calou_ou_voltou(player, calou=a_peca_calou(leitor_do_mudo))
+                    if o_pad_da_peca_muda_repousa(player.vpad, leitor_do_mudo):
                         continue
                     snap = self._com_os_apoios(player.identity, player.reader.snapshot())
                     botoes = snap.buttons_pressed
@@ -3055,6 +3119,7 @@ class CoopManager:
             except Exception as exc:
                 logger.warning("coop_leitor_nao_parou", identity=player.identity, err=str(exc))
         player.motion_reader = None
+        self._parar_o_relogio_do_de_fora(player)
         self._zerar_rumble_do_jogador(player.identity)
         vpad = player.vpad
         if vpad is not None:
@@ -3094,6 +3159,7 @@ class CoopManager:
         player.evdev_path = no
         player.a_espera = False
         self._start_player_motion_reader(player)
+        self._armar_o_relogio_do_de_fora(player)
         self._broker_hide_player(player)
         return True
 
@@ -3517,6 +3583,9 @@ from hefesto_dualsense4unix.core.curva_do_analogico import (  # noqa: E402
 from hefesto_dualsense4unix.core.filtro_de_botao import (  # noqa: E402
     alguma as alguma_filtro,
 )
+from hefesto_dualsense4unix.core.physical_report_reader import (  # noqa: E402
+    a_peca_calou,
+)
 from hefesto_dualsense4unix.core.remapeamento_de_botao import (  # noqa: E402
     da_peca as remapeamento_da_peca,
 )
@@ -3861,6 +3930,35 @@ __all__ = [
     "player_led_pattern",
     "resolve_player_numbers",
 ]
+
+
+def _o_de_fora_calou_ou_voltou(player: Any, *, calou: bool) -> None:
+    """O relógio do mudo do controle de fora virou: o pad do uhid recebe o repouso, ou a volta.
+
+    O pad uinput se resolve em `o_pad_da_peca_muda_repousa`, que o leva ao centro a cada tique; o
+    do uhid e do gadget só repousa pelo próprio `soltar_por_mudo`, que o leitor do hidraw chama e
+    o do nó de movimento não tem pad para chamar. Uma vez por virada, no jogador que a viu: quem
+    não é de fora, ou não tem relógio, nunca passa por aqui. Nunca levanta.
+    """
+    if not getattr(player, "externo", False):
+        return
+    if calou == getattr(player, "calou_pelo_relogio", False):
+        return
+    pad = getattr(player, "vpad", None)
+    if pad is None:
+        return
+    player.calou_pelo_relogio = calou
+    logger.info(
+        "coop_de_fora_calou" if calou else "coop_de_fora_voltou",
+        identity=getattr(player, "identity", "?"),
+    )
+    virar = getattr(pad, "soltar_por_mudo" if calou else "voltar_do_mudo", None)
+    if not callable(virar):
+        return
+    try:
+        virar()
+    except Exception as exc:
+        logger.warning("coop_de_fora_repouso_falhou", err=str(exc))
 
 
 def _soltar_o_pad(vpad: Any) -> None:
