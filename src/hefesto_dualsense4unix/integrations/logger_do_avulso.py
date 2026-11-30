@@ -1,11 +1,9 @@
 """O logger dos módulos que rodam como script no Python do sistema, só com a biblioteca padrão.
 
-``get_logger(nome)`` tem a forma de chamada do dono do log (evento nomeado e campos) e escolhe pelo
-**modo**, nunca pela presença da biblioteca: no produto entrega o logger de
-``utils/logging_config``; no avulso, um adaptador do ``logging`` padrão, sem tentar o dono.
-O modo é do processo, não da importação: o ponto de entrada (``__main__``) que é arquivo do pacote
-rodado como script, ou código sem arquivo (``python3 -c``, ``python3 -``), é avulso, e os módulos
-que ele carrega como pacote seguem avulsos; ``-m`` do pacote ou arquivo de fora dele é o produto.
+``get_logger(nome)`` tem a forma de chamada do dono do log e escolhe pelo modo do processo, nunca
+pela presença da biblioteca: no produto, o logger de ``utils/logging_config``; no avulso, um
+adaptador do ``logging`` padrão. Avulso é o ponto de entrada (``__main__``) que é arquivo do pacote
+rodado como script ou não tem arquivo (``python3 -c``, ``python3 -``), e o que carrega do pacote.
 """
 
 from __future__ import annotations
