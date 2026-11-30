@@ -17,6 +17,7 @@ from pydualsense.pydualsense import DSAudio, DSLight, DSTrigger
 
 from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.integrations import uhid_gamepad
+from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
 
 MAC_1 = "AA:BB:CC:00:00:01"
 UNIQ_1 = "aabbcc000001"
@@ -359,19 +360,15 @@ class _Relogio:
 
 
 def _uhid_falso(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
-    """`/dev/uhid` de mentira: os `os.*` do módulo dublados, nada abre de fato."""
+    """`/dev/uhid` de mentira: só o descritor falso é dublado, nada abre de fato."""
     leituras: list[bytes] = []
-    monkeypatch.setattr(uhid_gamepad.os, "open", lambda *_a, **_k: 4242)
-    monkeypatch.setattr(uhid_gamepad.os, "close", lambda _fd: None)
-    monkeypatch.setattr(uhid_gamepad.os, "set_blocking", lambda _fd, _b: None)
-    monkeypatch.setattr(uhid_gamepad.os, "write", lambda _fd, data: len(data))
 
-    def _read(_fd: int, _size: int) -> bytes:
+    def _read() -> bytes:
         if not leituras:
             raise BlockingIOError
         return leituras.pop(0)
 
-    monkeypatch.setattr(uhid_gamepad.os, "read", _read)
+    trocar_o_os_do_uhid(monkeypatch, ao_escrever=len, ao_ler=_read)
     return leituras
 
 
