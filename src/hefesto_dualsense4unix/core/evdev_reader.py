@@ -2574,6 +2574,10 @@ class MotionSensorReader(_EvdevReconnectLoop):
                 return False
             return float(self._relogio_da_taxa()) - ultimo >= self._piso_do_mudo
 
+    def esquecer_o_silencio(self) -> None:
+        with self._lock:
+            self._taxa_ultimo_mono = None
+
     def _contar_o_pacote(self, carimbo: float) -> None:
         """Um ``SYN_REPORT`` chegou com este carimbo do kernel."""
         janela = self._JANELA_DA_TAXA_S
