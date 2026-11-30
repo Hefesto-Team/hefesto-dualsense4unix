@@ -297,7 +297,7 @@ def test_a_tarefa_da_vigia_que_termina_deixa_linha_no_diario(
     async def corrida() -> None:
         quebrada = asyncio.create_task(morre())
         quebrada.add_done_callback(sup._registrar_o_termino_da_vigia)
-        parada = asyncio.create_task(asyncio.sleep(30))
+        parada = asyncio.create_task(asyncio.Event().wait())
         parada.add_done_callback(sup._registrar_o_termino_da_vigia)
         await asyncio.sleep(0.05)
         parada.cancel()
