@@ -19,6 +19,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from hefesto_dualsense4unix.daemon.caderno_do_tique import avisar_quem_espera
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as _tv
 from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import (
     CANAL_GATILHO,
@@ -53,8 +54,9 @@ ENDERECO = "127.0.0.1"
 PORTA_DE_PARTIDA = 5300
 VALIDADE_DO_PACOTE_S = 0.5
 PACOTES_POR_VOLTA = 64
-INTERVALO_DO_LACO_S = 1.0 / 60.0
 RECUO_DA_ABERTURA_S = 5.0
+RECUO_DA_FALHA_S = 1.0
+PORTA_DA_TELEMETRIA = "telemetria do jogo"
 
 VELOCIDADE_DE_PARADO_M_S = 0.1
 GIRO_DE_PARADO_RAD_S = 1.0
@@ -193,8 +195,7 @@ class LeitorDosToques:
 
 
 class LuzDaRotacao:
-    """O degrau da cor pela rotação: sobe no máximo três vezes por segundo e só desce depois de
-    segurar um terço de segundo (o limitador de giro no corte não vira pisca-pisca)."""
+    """O degrau da cor pela rotação: até três subidas por segundo, e desce após 1/3 s."""
 
     def __init__(self) -> None:
         self.degrau: int | None = None
@@ -249,6 +250,14 @@ class TelemetriaDoJogo:
         self.contadores: dict[str, int] = {"pacotes": 0, "ignorados": 0, "toques": 0}
         self._tamanhos_ditos: set[int] = set()
         self._formato_dito = False
+        self._laco: asyncio.AbstractEventLoop | None = None
+        self._aviso: _tv.AvisoPorMinuto | None = None
+
+    def ligar_ao_laco(
+        self, laco: asyncio.AbstractEventLoop | None, aviso: _tv.AvisoPorMinuto | None = None,
+    ) -> None:
+        """A porta que abrir daqui em diante lê no laço, na chegada do pacote."""
+        self._laco, self._aviso = laco, aviso
 
     @property
     def aberta(self) -> bool:
@@ -262,8 +271,7 @@ class TelemetriaDoJogo:
         return (str(nome[0]), int(nome[1]))
 
     def abrir(self, agora: float | None = None) -> bool:
-        """Abre a porta no localhost; ocupada, fica fechada e tenta de novo a cada
-        ``RECUO_DA_ABERTURA_S``, dizendo a borda uma vez."""
+        """Abre a porta no localhost; ocupada, fica fechada até o ``RECUO_DA_ABERTURA_S``."""
         if self._socket is not None:
             return True
         agora = time.monotonic() if agora is None else agora
@@ -274,7 +282,9 @@ class TelemetriaDoJogo:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setblocking(False)
             sock.bind((ENDERECO, self.porta))
-        except OSError as falha:
+            if self._laco is not None:
+                self._laco.add_reader(sock.fileno(), self._chegou)
+        except (OSError, RuntimeError) as falha:
             if sock is not None:
                 sock.close()
             if self.motivo is None:
@@ -292,6 +302,9 @@ class TelemetriaDoJogo:
         self._falhou_em, self.motivo = None, None
         if self._socket is None:
             return
+        if self._laco is not None:
+            with contextlib.suppress(OSError, RuntimeError, ValueError):
+                self._laco.remove_reader(self._socket.fileno())
         with contextlib.suppress(OSError):
             self._socket.close()
         self._socket = None
@@ -302,6 +315,21 @@ class TelemetriaDoJogo:
         self.luz.esquecer()
         self._formato_dito = False
         logger.info("telemetria_fechada")
+
+    def recuo_restante(self, agora: float) -> float | None:
+        """Quanto falta para a porta recusada poder abrir de novo; ``None`` sem recusa."""
+        if self._socket is not None or self._falhou_em is None:
+            return None
+        return max(0.0, RECUO_DA_ABERTURA_S - (agora - self._falhou_em))
+
+    def _chegou(self) -> None:
+        try:
+            self.receber(time.monotonic())
+        except Exception as falha:
+            if self._aviso is None:
+                logger.debug("telemetria_chegada_falhou", exc_info=True)
+            else:
+                self._aviso.dizer("telemetria_chegada_falhou", falha)
 
     def alimentar(self, dados: bytes, agora: float) -> bool:
         """Um pacote do jogo. ``False`` quando o tamanho não é de formato conhecido."""
@@ -563,22 +591,49 @@ class AtuadorDaTelemetria:
             self.devolver(uniq, agora)
 
 
-def _andar_sem_cair(daemon: Any, tel: TelemetriaDoJogo, aviso: _tv.AvisoPorMinuto) -> None:
-    """Uma volta da telemetria: a falha vai ao diário, uma linha por minuto, e o laço segue."""
+def _andar_sem_cair(
+    daemon: Any, tel: TelemetriaDoJogo, aviso: _tv.AvisoPorMinuto,
+) -> float | None:
+    agora = time.monotonic()
     try:
-        tel.andar(time.monotonic(), _tv.estilo_ativo(daemon))
+        tel.andar(agora, _tv.estilo_ativo(daemon))
     except Exception as falha:
         aviso.dizer("telemetria_laco_falhou", falha)
+        return RECUO_DA_FALHA_S
+    return tel.recuo_restante(agora)
 
 
 async def telemetria_loop(daemon: Any, tel: TelemetriaDoJogo) -> None:
+    """Dorme sem prazo; acorda pelo aviso do caderno, pelo pacote ou pelo recuo da porta."""
+    laco = asyncio.get_running_loop()
+    desperto = asyncio.Event()
     aviso = _tv.AvisoPorMinuto()
+    tel.ligar_ao_laco(laco, aviso)
+
+    def acordar() -> None:
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(desperto.set)
+
+    tirar_o_aviso = avisar_quem_espera(
+        daemon, PORTA_DA_TELEMETRIA, acordar,
+        lambda: _tv.estilo_ativo(daemon) in ESTILOS_DA_TELEMETRIA)
+    prazo: asyncio.TimerHandle | None = None
     try:
         while not daemon._is_stopping():
-            await asyncio.sleep(INTERVALO_DO_LACO_S)
-            _andar_sem_cair(daemon, tel, aviso)
+            desperto.clear()
+            if prazo is not None:
+                prazo.cancel()
+                prazo = None
+            espera = _andar_sem_cair(daemon, tel, aviso)
+            if espera is not None:
+                prazo = laco.call_later(espera, desperto.set)
+            await desperto.wait()
     finally:
+        if prazo is not None:
+            prazo.cancel()
+        tirar_o_aviso()
         tel.fechar()
+        tel.ligar_ao_laco(None)
 
 
 def start_telemetria_do_jogo(daemon: Any) -> None:
@@ -595,6 +650,7 @@ __all__ = [
     "CORES_DA_ROTACAO",
     "ENDERECO",
     "ESTILOS_DA_TELEMETRIA",
+    "PORTA_DA_TELEMETRIA",
     "PORTA_DE_PARTIDA",
     "PRIORIDADE",
     "AtuadorDaTelemetria",

@@ -245,6 +245,7 @@ def test_a_volta_da_telemetria_que_levanta_nao_termina_a_tarefa(
 
         monkeypatch.setattr(tel, "andar", andar)
         monkeypatch.setattr(tj._tv, "estilo_ativo", lambda _d: "corrida")
+        monkeypatch.setattr(tj, "RECUO_DA_FALHA_S", 0.02)
         parar = asyncio.Event()
         tarefa = asyncio.create_task(
             tj.telemetria_loop(SimpleNamespace(_is_stopping=parar.is_set), tel))
