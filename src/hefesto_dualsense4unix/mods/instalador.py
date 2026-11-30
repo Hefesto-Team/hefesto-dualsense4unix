@@ -1629,8 +1629,7 @@ def _copiar_a_arvore(origem: Path, alvo: Path, contas: list[int]) -> None:
         if visto.st_size > TETO_DE_UM_ARQUIVO_LEVADO:
             raise InstalacaoRecusadaError(f"«{origem.name}» é grande demais")
         modo = 0o700 if visto.st_mode & stat.S_IXUSR else 0o600
-        escrito = os.open(alvo, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, modo)
-        with os.fdopen(escrito, "wb") as novo:
+        with open(alvo, "xb", opener=abrir_sem_seguir) as novo:
             shutil.copyfileobj(lido, novo)
         os.chmod(alvo, modo)
 
