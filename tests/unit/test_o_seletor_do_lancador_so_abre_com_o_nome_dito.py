@@ -1,20 +1,13 @@
-"""O seletor do lançador só abre com o nome dito.
+"""O seletor do lançador só abre com o nome dito (O-SELETOR-DO-LANCADOR-SO-ABRE-COM-O-NOME-DITO-01).
 
-A sprint: O-SELETOR-DO-LANCADOR-SO-ABRE-COM-O-NOME-DITO-01.
-Decisão: D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR. Desenho escolhido: a opção A, a
-janela de sempre; a recusa leva o foco ao campo do nome, com a frase na dica, antes de abrir o
-seletor.
+D-2911-O-NOME-VEM-ANTES-DO-SELETOR-DO-LANCADOR: sem o nome, `procurar_o_arquivo` levanta
+`RecusaNoCampoError` antes do seletor, e `hefesto_vivo.a_recusa_volta` leva o foco ao campo
+`lanc-novo-rotulo` (`window.__hef.focoNoCampo`).
+D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR: a frase não vai à dica; o botão pisca e a
+frase vai ao diário (D-1309-A-RECUSA-SO-PISCA-E-A-FRASE-VAI-AO-DIARIO).
 
-MEDIDO EM 29/11/2026, antes da cura: `procurar_o_arquivo` abria o seletor do sistema e só
-depois `_guardar_onde_ele_esta` recusava «Diga como ele se chama…», e a escolha do arquivo
-se perdia. Pelo botão global `_PARA_QUEM` fica vazio: o seletor abria, e a recusa vinha
-depois. A cura confere o nome antes (`RecusaNoCampoError`, o campo `lanc-novo-rotulo`); o
-piloto leva o foco ao campo e põe a frase na dica (`window.__hef.recusaNoCampo`). A segunda
-metade da sprint (devolver o caminho escolhido ao campo `lanc-novo-alvo`) não cabe: o campo
-é `data-linha`, entrada de quem digita, e a pintura só escreve `data-campo`.
-
-MORDIDAS: tirar a conferência de `procurar_o_arquivo` reprova os testes do pacote; tirar o `_js` de
-`_recusou_dizendo` reprova o do piloto; tirar o `el.focus()` do `recusaNoCampo` reprova o da página.
+MORDIDAS: tirar a conferência de `procurar_o_arquivo`, tirar o `_js` de `a_recusa_volta` ou devolver
+a frase a ele, tirar o `el.focus()` do `focoNoCampo` ou devolver o `data-dica` reprova.
 """
 from __future__ import annotations
 
@@ -118,30 +111,32 @@ def _piloto() -> Any:
     return piloto
 
 
-def test_o_piloto_leva_o_foco_ao_campo_da_recusa_que_aponta_um() -> None:
+def test_o_piloto_leva_o_foco_ao_campo_da_recusa_que_aponta_um_e_cala_a_frase(
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """D-3011-A-RECUSA-SO-PISCA-TAMBEM-NO-NOME-DO-LANCADOR: foco no campo, frase no diário."""
     piloto = _piloto()
-    piloto._recusou_dizendo("07-lancadores.html", "procurar-o-arquivo", "",
-                            a07.RecusaNoCampoError(a07.NOME_ANTES_DO_ARQUIVO,
-                                                   desenho.NOVO_ROTULO))
+    hv.a_recusa_volta(piloto, "07-lancadores.html", "procurar-o-arquivo", "",
+                      a07.RecusaNoCampoError(a07.NOME_ANTES_DO_ARQUIVO, desenho.NOVO_ROTULO))
     (js,) = piloto.js_pedidos
-    assert "recusaNoCampo" in js and desenho.NOVO_ROTULO in js
-    assert a07.NOME_ANTES_DO_ARQUIVO in js
+    assert "focoNoCampo" in js and desenho.NOVO_ROTULO in js
+    assert a07.NOME_ANTES_DO_ARQUIVO not in js, f"a frase da recusa foi à tela: {js}"
+    assert a07.NOME_ANTES_DO_ARQUIVO in capsys.readouterr().err
 
 
 def test_a_recusa_comum_segue_so_pelo_botao() -> None:
     piloto = _piloto()
-    piloto._recusou_dizendo("07-lancadores.html", "adicionar-lancador", "",
-                            ValueError("Diga como ele se chama — é o nome."))
+    hv.a_recusa_volta(piloto, "07-lancadores.html", "adicionar-lancador", "",
+                      ValueError("Diga como ele se chama — é o nome."))
     assert piloto.js_pedidos == []
 
 
 def _a_funcao_da_pagina() -> str:
-    achou = re.search(r"window\.__hef\.recusaNoCampo = function.*?\n  \};", hv.BOOTSTRAP, re.S)
-    assert achou, "o bootstrap não tem `recusaNoCampo`"
+    achou = re.search(r"window\.__hef\.focoNoCampo = function.*?\n  \};", hv.BOOTSTRAP, re.S)
+    assert achou, "o bootstrap não tem `focoNoCampo`"
     return achou.group(0)
 
 
-def test_a_pagina_foca_o_campo_poe_a_frase_na_dica_e_a_tira_ao_digitar() -> None:
+def test_a_pagina_foca_o_campo_sem_frase_na_dica_e_o_solta_ao_digitar() -> None:
     from gi.repository import GLib, Gtk, WebKit2
 
     campo = (INTERFACE / "experimental" / "novo-lancador.html").read_text(encoding="utf-8")
@@ -177,17 +172,15 @@ def test_a_pagina_foca_o_campo_poe_a_frase_na_dica_e_a_tira_ao_digitar() -> None
         return saida[0]
 
     rodar("window.__hef = {};" + _a_funcao_da_pagina() + ";'pronto'")
-    achou = rodar(f"String(window.__hef.recusaNoCampo({desenho.NOVO_ROTULO!r}, "
-                  f"{a07.NOME_ANTES_DO_ARQUIVO!r}))")
+    achou = rodar(f"String(window.__hef.focoNoCampo({desenho.NOVO_ROTULO!r}))")
     assert achou == "1"
     leitura = rodar("JSON.stringify({foco: document.activeElement.dataset.linha,"
                     " invalido: document.activeElement.getAttribute('aria-invalid'),"
                     " dica: document.activeElement.getAttribute('data-dica')})")
-    esperado = (f'{{"foco":"{desenho.NOVO_ROTULO}","invalido":"true",'
-                f'"dica":"{a07.NOME_ANTES_DO_ARQUIVO}"}}')
+    esperado = f'{{"foco":"{desenho.NOVO_ROTULO}","invalido":"true","dica":null}}'
     assert leitura == esperado, leitura
     rodar("String(document.activeElement.dispatchEvent(new Event('input', {bubbles: true})))")
     leitura = rodar("JSON.stringify({invalido: document.activeElement.hasAttribute("
                     "'aria-invalid'), dica: document.activeElement.hasAttribute('data-dica')})")
     assert leitura == '{"invalido":false,"dica":false}', leitura
-    assert rodar("String(window.__hef.recusaNoCampo('nao-existe', 'x'))") == "0"
+    assert rodar("String(window.__hef.focoNoCampo('nao-existe'))") == "0"

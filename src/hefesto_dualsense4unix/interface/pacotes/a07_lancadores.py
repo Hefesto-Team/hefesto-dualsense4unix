@@ -1178,7 +1178,7 @@ NOME_ANTES_DO_ARQUIVO = "Diga como ele se chama antes de escolher o arquivo"
 
 class RecusaNoCampoError(ValueError):
     """A recusa que a tela conserta num campo: o piloto leva o foco ao `data-linha` de nome
-    `campo` e põe a frase na dica dele. `procurar_o_arquivo` a levanta antes do seletor."""
+    `campo`, e a frase vai só ao diário. `procurar_o_arquivo` a levanta antes do seletor."""
 
     def __init__(self, frase: str, campo: str) -> None:
         super().__init__(frase)
