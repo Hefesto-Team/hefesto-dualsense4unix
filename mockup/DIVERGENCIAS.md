@@ -23,6 +23,3 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
-
-## mapa-das-portas.html
-- **29/11/2026** — os quatro botões de vista do mapa (Atual, Sugestões, Adicionar, Registro) trocam o atributo `data-modo` por `data-vista` no desenho e nos leitores dele (O-BOTAO-DE-VISTA-DO-MAPA-NAO-E-GESTO-DO-PILOTO-01); nada muda no que se vê. Até publicar, o produto continua com o `data-modo` de hoje: cada troca de vista acende a borda de recusa por 1,5 s. Publica-se na costura com `--publicar mapa-das-portas.html`, que apaga esta seção.
