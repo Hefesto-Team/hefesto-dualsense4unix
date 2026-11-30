@@ -43,7 +43,7 @@ def _controle(posicao: int, transporte: str, bateria: int) -> dict[str, Any]:
     }
 
 
-_SERVICO = {
+_SERVICO: dict[str, dict[str, Any]] = {
     "sem_controle": {"active_profile": "viajante", "controllers": []},
     "cabo_e_radio": {
         "active_profile": "viajante",
