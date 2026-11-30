@@ -2568,15 +2568,7 @@ class MotionSensorReader(_EvdevReconnectLoop):
 
     @property
     def mudo(self) -> bool:
-        """O nó de movimento falava e calou por mais do piso do mudo: o rádio do controle parou.
-
-        É o relógio do mudo do controle de fora, que não tem hidraw para o `PhysicalReportReader`:
-        o nó « (IMU)» do `hid-nintendo` publica um pacote por relatório de estado, com o
-        ``MSC_TIMESTAMP`` mudando sempre, então o silêncio dele é o do enlace e não o de uma mão
-        parada. O piso é o mesmo do leitor do hidraw (`REPOUSO_DO_MUDO_S`). Só declara mudo quem já
-        falou desde que o nó abriu: nó fechado, ou aberto e nunca ouvido (sem IMU, ou ainda sem o
-        primeiro pacote), é «não sei», e o pad segue como sempre seguiu. O primeiro pacote desfaz.
-        """
+        """O nó falava e calou por `REPOUSO_DO_MUDO_S`; nunca ouvido, ou fechado, é falso."""
         with self._lock:
             ultimo = self._taxa_ultimo_mono
             if ultimo is None or self._active_dev is None:
