@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -309,4 +310,5 @@ def test_o_portao_roda_o_censo_e_o_pytest_dos_portoes_pede_o_motivo() -> None:
     assert "rapido|pulos-esperados|py|scripts/check_pulos_esperados.py" in fonte
     assert "-m pytest -q -rs -p no:cacheprovider" in fonte
     assert 'check_pulos_esperados.py" --corrida' in fonte
-    assert "-q -rs -p no:cacheprovider" in SUITE.read_text(encoding="utf-8")
+    assert re.search(r"-q -r[a-zA-Z]*s[a-zA-Z]* -p no:cacheprovider",
+                     SUITE.read_text(encoding="utf-8"))
