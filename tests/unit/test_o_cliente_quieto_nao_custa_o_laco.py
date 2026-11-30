@@ -20,6 +20,11 @@ from typing import Any
 
 import pytest
 import structlog
+
+from tests.conftest import exigir_gi_real
+
+exigir_gi_real("o cliente quieto que não custa o laço")
+
 from gi.repository import GLib as GLibDeVerdade
 
 from hefesto_dualsense4unix.app import ipc_bridge
