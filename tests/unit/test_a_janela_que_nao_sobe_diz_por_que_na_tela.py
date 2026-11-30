@@ -14,7 +14,6 @@ import os
 import shlex
 import socket
 import subprocess
-import sys
 import tempfile
 import threading
 from collections.abc import Iterator
@@ -31,8 +30,6 @@ SAUDE = RAIZ / "scripts/lib/saude_da_venv.sh"
 PING = RAIZ / "scripts/ping_da_presenca.py"
 PARTIDA = RAIZ / "scripts/partida_que_falhou.py"
 SISTEMA_PY = Path("/usr/bin/python3")
-
-pytestmark = pytest.mark.skipif(not SISTEMA_PY.exists(), reason="sem /usr/bin/python3")
 
 
 def _modulo(caminho: Path, nome: str) -> ModuleType:
@@ -104,7 +101,7 @@ def _venv(pasta: Path, *, doente: bool) -> Path:
     else:
         versao = f"{maior}.{menor}.0"
     (venv / "pyvenv.cfg").write_text(f"home = /usr/bin\nversion = {versao}\n", encoding="utf-8")
-    (venv / "bin/python").symlink_to(sys.executable)
+    (venv / "bin/python").symlink_to(SISTEMA_PY)
     return venv
 
 
