@@ -1314,6 +1314,27 @@ class AltoFalanteSubsystem:
         com o jogo tocando no endpoint: o PipeWire soma os dois. ``vivo`` é o pad que não converte
         (zero aqui) mas vibra: a volta o reaplica quando o caminho muda.
         """
+        return self._levar_ao_tocador(
+            uniq, fraco, forte, reaplicar=reaplicar, onda=onda, vivo=vivo, do_jogo=True
+        )
+
+    def _levar_ao_tocador(
+        self,
+        uniq: str,
+        fraco: int,
+        forte: int,
+        *,
+        reaplicar: Callable[[], object] | None,
+        onda: str | None,
+        vivo: bool,
+        do_jogo: bool,
+    ) -> bool:
+        """O nível ao tocador do aparelho; ``do_jogo`` falso (o par do teste) não toca no registro.
+
+        O registro do rumble vivo (``_rumble_vivo``) é do jogo: só quem leva o pedido DELE o
+        anota, troca ou esquece. O par de reserva do teste da háptica passa por aqui com
+        ``do_jogo`` falso e deixa o ``reaplicar`` que o jogo guardou como está.
+        """
         if not self._tocadores and not (fraco or forte) and not vivo:
             return False
         chave = self._chave_do_rumble(uniq)
@@ -1325,10 +1346,12 @@ class AltoFalanteSubsystem:
             ):
                 tocador.calar()
         if not quer or chave is None or marca is None:
-            self._esquecer_o_rumble(uniq)
+            if do_jogo:
+                self._esquecer_o_rumble(uniq)
             return False
         if not (fraco or forte) and not self._tocadores:
-            self._anotar_o_rumble_vivo(chave, reaplicar, vivo=vivo)
+            if do_jogo:
+                self._anotar_o_rumble_vivo(chave, reaplicar, vivo=vivo)
             return False
         endpoint = self._endpoints.get(marca)
         tocador = self._tocador_do_aparelho(marca)
@@ -1339,6 +1362,8 @@ class AltoFalanteSubsystem:
             fraco, forte, sink=str(getattr(endpoint, "nome", "") or ""), dono=chave,
             estilo=estilo, forma=forma, onda=onda,
         )
+        if not do_jogo:
+            return self._a_haptica_leva(chave)
         retrato = self._anotar_o_rumble_vivo(chave, reaplicar, vivo=vivo or bool(fraco or forte))
         return retrato[2]
 
@@ -1611,14 +1636,17 @@ class AltoFalanteSubsystem:
             if chave in self._teste_no_par:
                 with self._trava_do_rumble:
                     self._teste_no_par = self._teste_no_par - {chave}
-                self.levar_o_rumble(chave, 0, 0)
+                self._tirar_o_par_do_teste(chave, tinha_o_par=True)
             resposta["leva"] = self._a_haptica_leva(chave)
         else:
             if forma in formas_de_haptica.FORMAS_LONGAS and self._o_radio_cede(chave):
                 resposta["motivo_da_forma"] = "o rádio está sem fatia livre para a forma longa"
             with self._trava_do_rumble:
                 self._teste_no_par = self._teste_no_par | {chave}
-            resposta["leva"] = bool(self.levar_o_rumble(chave, *PAR_DO_TESTE_DA_HAPTICA))
+            resposta["leva"] = bool(self._levar_ao_tocador(
+                chave, *PAR_DO_TESTE_DA_HAPTICA, reaplicar=None, onda=None, vivo=False,
+                do_jogo=False,
+            ))
             resposta["par"] = list(PAR_DO_TESTE_DA_HAPTICA)
         self._acordar_a_volta()
         return resposta
@@ -1704,7 +1732,10 @@ class AltoFalanteSubsystem:
         return True
 
     def _soltar_o_teste_da_haptica(self, chave: str) -> None:
-        """O tocador deste controle cala, e o teste sai da lista."""
+        """Cala só o que o teste pôs (o laço e o par de reserva) e o tira da lista.
+
+        O rumble que o jogo mandava antes do teste volta (:meth:`_tirar_o_par_do_teste`).
+        """
         alvo = self._o_tocador_de(chave)
         if alvo is not None and self._forma_em_laco.get(chave):
             alvo[0].soltar_o_laco()
@@ -1715,8 +1746,35 @@ class AltoFalanteSubsystem:
             self._teste_da_haptica = MappingProxyType(
                 {u: t for u, t in self._teste_da_haptica.items() if u != chave}
             )
+            tinha_o_par = chave in self._teste_no_par
             self._teste_no_par = self._teste_no_par - {chave}
-        self.levar_o_rumble(chave, 0, 0)
+        self._tirar_o_par_do_teste(chave, tinha_o_par=tinha_o_par)
+
+    def _tirar_o_par_do_teste(self, chave: str, *, tinha_o_par: bool) -> None:
+        """O tocador deixa o que o teste pôs e volta ao rumble do jogo, se o jogo vibrava.
+
+        Com o rumble do jogo vivo, o laço da forma não mexeu no nível (nada a fazer) e o par de
+        reserva o trocou: o ``reaplicar`` do jogo, que o teste nunca apagou, devolve o pedido
+        de agora (sem ``reaplicar``, o par apenas cala e o registro fica). Sem rumble do jogo
+        vivo, o nível vai a zero.
+        """
+        jogo = self._rumble_vivo.get(chave)
+        if jogo is None:
+            self.levar_o_rumble(chave, 0, 0)
+            return
+        if not tinha_o_par:
+            return
+        reaplicar = jogo[0]
+        if callable(reaplicar):
+            try:
+                reaplicar()
+            except Exception as exc:
+                logger.debug("haptica_teste_devolver_o_rumble_falhou", err=str(exc))
+            return
+        marca = self._aparelho_de.get(chave)
+        tocador = self._tocadores.get(marca) if marca is not None else None
+        if tocador is not None and any(tocador.nivel):
+            tocador.calar()
 
     def _conferir_o_teste_da_haptica(self) -> None:
         """O teste que a janela deixou de rebater solta: o tocador não fica preso ligado."""
