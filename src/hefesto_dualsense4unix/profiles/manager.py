@@ -96,6 +96,10 @@ class OFreestyleDesligadoError(RuntimeError):
     """Um caminho que não é a mão do usuário pediu o Freestyle com o modo desligado."""
 
 
+class OutraAtivacaoEntrouError(RuntimeError):
+    """A guarda `so_se` de `activate` disse falso dentro da trava: outra ativação entrou antes."""
+
+
 def o_modo_do_jogo_sem_mode(
     profile: Any, mode: Any | None, mascara: Callable[[], str] | None = None
 ) -> Any | None:
@@ -347,6 +351,7 @@ class ProfileManager:
         origin: str = "manual",
         relatorio: dict[str, str] | None = None,
         ja_lido: tuple[Profile, Profile] | None = None,
+        so_se: Callable[[], bool] | None = None,
     ) -> Profile:
         """Carrega, aplica triggers + LEDs + teclado + emulação e marca como ativo.
 
@@ -386,7 +391,7 @@ class ProfileManager:
         """
         return self._ativar(
             name, origin=origin, relatorio=relatorio, e_a_escolha=origin == "manual",
-            ja_lido=ja_lido,
+            ja_lido=ja_lido, so_se=so_se,
         )
 
     def reaplicar(
@@ -453,11 +458,36 @@ class ProfileManager:
         apagando_o_freestyle: bool = False,
         prender: bool = False,
         ja_lido: tuple[Profile, Profile] | None = None,
+        so_se: Callable[[], bool] | None = None,
     ) -> Profile:
         """A cadeia única da ativação e do «Aplicar». Ver :meth:`activate`.
 
         `ja_lido` é o `(perfil, o que vale dele)` que o lançamento leu fora do laço.
+        Uma ativação por vez no processo: a trava cobre da recusa do Freestyle ao `bump`.
+        `so_se` é relido dentro da trava, antes do primeiro `apply`: falso levanta
+        :class:`OutraAtivacaoEntrouError` sem aplicar nada.
         """
+        with _TRAVA_DA_ATIVACAO:
+            if so_se is not None and not so_se():
+                logger.info("ativacao_barrada_outra_entrou", pedido=name, origin=origin)
+                raise OutraAtivacaoEntrouError(f"outra ativação entrou antes de {name!r}")
+            return self._ativar_na_vez(
+                name, origin=origin, relatorio=relatorio, e_a_escolha=e_a_escolha,
+                apagando_o_freestyle=apagando_o_freestyle, prender=prender, ja_lido=ja_lido,
+            )
+
+    def _ativar_na_vez(
+        self,
+        name: str,
+        *,
+        origin: str,
+        relatorio: dict[str, str] | None,
+        e_a_escolha: bool,
+        apagando_o_freestyle: bool,
+        prender: bool,
+        ja_lido: tuple[Profile, Profile] | None,
+    ) -> Profile:
+        """O corpo de :meth:`_ativar`, sempre sob a :data:`_TRAVA_DA_ATIVACAO`."""
         manda = o_freestyle_manda(self.store)
         if not e_a_escolha and manda and not apagando_o_freestyle and not e_o_freestyle(name):
             logger.info("perfil_recusado_o_freestyle_manda", pedido=name, origin=origin)
@@ -1823,6 +1853,7 @@ def _chave_do_appid(appid: object) -> int | None:
 
 
 _TRAVA_DA_MUDANCA_NO_PERFIL = threading.Lock()
+_TRAVA_DA_ATIVACAO = threading.RLock()
 FIO_DO_PERFIL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hefesto-perfil")
 GANHO_PEDIDO = "pedido"
 _GRAVACAO_DO_PEDIDO: contextvars.ContextVar[Future[Any] | None] = contextvars.ContextVar(
@@ -3170,6 +3201,7 @@ __all__ = [
     "MOTIVO_SEM_CANDIDATO",
     "SECAO_DO_APPLIER",
     "OFreestyleMandaError",
+    "OutraAtivacaoEntrouError",
     "PontesDoSom",
     "ProfileManager",
     "_controllers_to_led_scales",
