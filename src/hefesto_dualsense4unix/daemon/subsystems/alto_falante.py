@@ -1329,12 +1329,6 @@ class AltoFalanteSubsystem:
         vivo: bool,
         do_jogo: bool,
     ) -> bool:
-        """O nível ao tocador do aparelho; ``do_jogo`` falso (o par do teste) não toca no registro.
-
-        O registro do rumble vivo (``_rumble_vivo``) é do jogo: só quem leva o pedido DELE o
-        anota, troca ou esquece. O par de reserva do teste da háptica passa por aqui com
-        ``do_jogo`` falso e deixa o ``reaplicar`` que o jogo guardou como está.
-        """
         if not self._tocadores and not (fraco or forte) and not vivo:
             return False
         chave = self._chave_do_rumble(uniq)
@@ -1732,10 +1726,7 @@ class AltoFalanteSubsystem:
         return True
 
     def _soltar_o_teste_da_haptica(self, chave: str) -> None:
-        """Cala só o que o teste pôs (o laço e o par de reserva) e o tira da lista.
-
-        O rumble que o jogo mandava antes do teste volta (:meth:`_tirar_o_par_do_teste`).
-        """
+        """Cala só o que o teste pôs, devolve o rumble do jogo e tira o teste da lista."""
         alvo = self._o_tocador_de(chave)
         if alvo is not None and self._forma_em_laco.get(chave):
             alvo[0].soltar_o_laco()
@@ -1751,13 +1742,6 @@ class AltoFalanteSubsystem:
         self._tirar_o_par_do_teste(chave, tinha_o_par=tinha_o_par)
 
     def _tirar_o_par_do_teste(self, chave: str, *, tinha_o_par: bool) -> None:
-        """O tocador deixa o que o teste pôs e volta ao rumble do jogo, se o jogo vibrava.
-
-        Com o rumble do jogo vivo, o laço da forma não mexeu no nível (nada a fazer) e o par de
-        reserva o trocou: o ``reaplicar`` do jogo, que o teste nunca apagou, devolve o pedido
-        de agora (sem ``reaplicar``, o par apenas cala e o registro fica). Sem rumble do jogo
-        vivo, o nível vai a zero.
-        """
         jogo = self._rumble_vivo.get(chave)
         if jogo is None:
             self.levar_o_rumble(chave, 0, 0)
