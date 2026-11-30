@@ -44,7 +44,7 @@ FRASES = {
     "rede": "falta de rede",
     "compilacao": "ao compilar uma biblioteca",
     "conflito": "versões em conflito",
-    "python": "o Hefesto pede o Python 3.10 ou mais novo",
+    "python": "pede um Python mais novo que o desta .venv (o Hefesto pede o 3.10 ou mais novo)",
 }
 
 
