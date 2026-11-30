@@ -43,7 +43,7 @@ _LER_O_MAPA = r"""
 
 
 def _modo(modo: str) -> str:
-    return ("(function(){var b=document.querySelector('.modo[data-modo=" + json.dumps(modo)
+    return ("(function(){var b=document.querySelector('.modo[data-vista=" + json.dumps(modo)
             + "]');if(!b){return 'sem';}b.click();return 'ok';})()")
 
 

@@ -547,8 +547,8 @@ def _vistas(largura: int) -> dict[str, Any]:
             _medir()])
         mapa_pagina = onde.pagina(pagina_do_mapa.DESTINO.name, publicado=not MAPA_NO_ENSAIO)
         mapa = _no_webkit(mapa_pagina, tamanho, [
-            _medir(), _clicar('.modo[data-modo="ideal"]'), _medir(),
-            _clicar('.modo[data-modo="mao"]'), _medir()])
+            _medir(), _clicar('.modo[data-vista="ideal"]'), _medir(),
+            _clicar('.modo[data-vista="mao"]'), _medir()])
         _VISTAS[largura] = {"gestao": lidas[0], "porque": lidas[2], "certo": lidas[5],
                             "radio": lidas[7], "adaptador": lidas[9], "mapa": mapa[0],
                             "sugestoes": mapa[2], "adicionar": mapa[4]}
