@@ -545,6 +545,14 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "anotam cada consulta recusada; só o piloto o escreve e o lê. Nenhuma feature se "
         "liga pela chave."
     ),
+    "HEFESTO_RAIZ_PROC": (
+        "30/11/2026 — a raiz dos processos que a pergunta do jogo aberto da Steam varre "
+        "(`_raiz_dos_processos` em `integrations/steam_launch_options.py`; as irmãs em shell "
+        "são o `disparo_do_udev.sh` e a `camada_de_maquina.sh`). O `tests/conftest.py` a "
+        "desvia para uma pasta vazia e o teste do guarda para a do lar de mentira, para o jogo "
+        "aberto na máquina de quem roda não decidir o teste. Nenhuma unit, install ou "
+        "empacotamento a escreve, e ligá-la não abre feature nenhuma."
+    ),
 }
 
 _PROMESSA_DE_AMBIENTE: dict[str, str] = {
