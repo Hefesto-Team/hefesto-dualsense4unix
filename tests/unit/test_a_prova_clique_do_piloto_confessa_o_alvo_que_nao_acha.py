@@ -3,7 +3,7 @@
 Sprint A-PROVA-CLIQUE-DO-PILOTO-CONFESSA-O-ALVO-QUE-NAO-ACHA-01. Mede o relato do piloto e o script
 que a página roda, nunca o WebKit. A mordida de cada caso mora na docstring dele: o `if(el)` mudo
 de volta ao `SELETOR`, o `_js` de volta ao `clicar`, o `anotou` do `_um_botao` sem o registro e o
-`_relatar` sem as linhas `REPROVA` reprovam os casos que as citam.
+`_relatar` e o `_sair_se_o_alvo_faltou` sem o `SystemExit(1)` reprovam os casos que as citam.
 """
 
 from __future__ import annotations
@@ -100,9 +100,9 @@ def _relato(piloto: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]) -
 NODE = shutil.which("node")
 
 
-def _roda_no_node(pedido: str, elementos: list[dict[str, Any]]) -> dict[str, Any]:
-    """O `SELETOR` de verdade, sobre um documento de mentira que só casa por `data-gesto`."""
-    script = hv.TOCAR + hv.SELETOR % json.dumps(pedido)
+def _roda_no_node(pedido: str, elementos: list[dict[str, Any]], molde: str = "") -> dict[str, Any]:
+    """O script de verdade (o `SELETOR` ou o `molde`), num documento que casa por `data-gesto`."""
+    script = hv.TOCAR + (molde % json.dumps(pedido) if molde else hv.SELETOR % json.dumps(pedido))
     programa = f"""
     const toques = [];
     const ELEMENTOS = {json.dumps(elementos)}.map(e => ({{
@@ -135,6 +135,14 @@ def test_o_script_do_clique_confessa_o_alvo_que_a_pagina_nao_tem(pedido: str) ->
     fora = _roda_no_node(pedido, [{"gesto": "inocuo", "dataset": {"linha": "outra"}}])
     assert fora["resposta"] == hv.NAO_ACHEI, (
         f"o script não confessou o alvo ausente de {pedido!r}: {fora['resposta']!r}")
+    assert fora["toques"] == []
+
+
+@pytest.mark.skipif(NODE is None, reason="o script do clique roda no node")
+def test_o_clique_do_aparelho_responde_a_mesma_frase_ao_alvo_ausente() -> None:
+    molde = hv.CLIQUE_COM_ALVO.replace("%s, %s", "%s, []")
+    fora = _roda_no_node("fantasma", [{"gesto": "inocuo", "dataset": {}}], molde)
+    assert fora["resposta"] == hv.NAO_ACHEI
     assert fora["toques"] == []
 
 
@@ -271,8 +279,25 @@ def test_a_prova_no_aparelho_com_alvo_continua_como_estava(
     assert codigo is None
 
 
-def test_o_main_sai_com_um_quando_o_registro_nao_esta_vazio() -> None:
-    """A saída do processo mora no `main`: sem isto o relato que não rodou passaria em silêncio."""
-    fonte = inspect.getsource(hv.main)
-    assert "_reprovas_dos_alvos(piloto.alvos_sem_elemento, piloto._cliques_pendentes)" in fonte
-    assert "raise SystemExit(1)" in fonte.split("_reprovas_dos_alvos", 1)[1]
+@pytest.mark.parametrize("relatou", [False, True])
+def test_o_fim_do_processo_sai_com_um_quando_o_registro_nao_esta_vazio(
+        relatou: bool, capsys: pytest.CaptureFixture[str]) -> None:
+    """MORDIDA: sem o `raise SystemExit(1)` de `_sair_se_o_alvo_faltou`, o processo sai zero."""
+    piloto = types.SimpleNamespace(
+        relatou=relatou, _cliques_pendentes=[],
+        alvos_sem_elemento=[hv.AlvoSemElemento("fantasma", PAGINA, "gesto")])
+    with pytest.raises(SystemExit) as saiu:
+        hv._sair_se_o_alvo_faltou(piloto)
+    assert saiu.value.code == 1
+    erro = capsys.readouterr().err
+    assert ("REPROVA: o alvo «fantasma»" in erro) is not relatou
+
+
+def test_o_fim_do_processo_com_o_registro_vazio_segue() -> None:
+    piloto = types.SimpleNamespace(relatou=False, _cliques_pendentes=[], alvos_sem_elemento=[])
+    hv._sair_se_o_alvo_faltou(piloto)
+
+
+def test_o_main_passa_pelo_fim_do_processo() -> None:
+    """Prova texto, de propósito: o `main` sobe o GTK, e só a chamada se confere aqui."""
+    assert "_sair_se_o_alvo_faltou(piloto)" in inspect.getsource(hv.main)
