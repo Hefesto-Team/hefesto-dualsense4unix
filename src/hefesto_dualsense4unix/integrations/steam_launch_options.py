@@ -1342,16 +1342,26 @@ def invalidar_varredura_de_proc() -> None:
     _ultima_varredura = None
 
 
-def cmdline_de_pid(pid: str | int) -> str:
+def raiz_dos_processos() -> str:
+    """Onde a pergunta do jogo aberto lê os processos: ``HEFESTO_RAIZ_PROC`` ou ``/proc``."""
+    return os.environ.get("HEFESTO_RAIZ_PROC") or "/proc"
+
+
+def cmdline_de_pid(pid: str | int, raiz: str = "/proc") -> str:
     """Cmdline de um pid, com os NUL virando espaço. `""` se não der para ler."""
     try:
-        with open(f"/proc/{pid}/cmdline", "rb") as fh:
+        with open(f"{raiz}/{pid}/cmdline", "rb") as fh:
             return fh.read().decode("utf-8", "replace").replace("\0", " ")
     except OSError:
         return ""
 
 
-_cmdline_of = cmdline_de_pid
+def _cmdline_na_raiz(pid: str | int) -> str:
+    """A cmdline do pid na raiz que a pergunta do jogo aberto varre."""
+    return cmdline_de_pid(pid, raiz_dos_processos())
+
+
+_cmdline_of = _cmdline_na_raiz
 
 
 def _steam_launch_cmdline(
@@ -1490,7 +1500,7 @@ def _steam_launch_cmdline(
 
     marcador_antes = _assinatura_do_marcador() if armado else None
     try:
-        entries = os.listdir("/proc")
+        entries = os.listdir(raiz_dos_processos())
     except OSError:
         return None
     avaliador: tuple[int, str] | None = None

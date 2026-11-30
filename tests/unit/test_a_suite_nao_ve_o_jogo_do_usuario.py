@@ -39,6 +39,7 @@ def proc_com_o_jogo(monkeypatch: pytest.MonkeyPatch) -> Iterator[set[str]]:
             return io.BytesIO(REAPER)
         return open(caminho, *args, **kwargs)
 
+    monkeypatch.delenv("HEFESTO_RAIZ_PROC", raising=False)
     monkeypatch.setattr(os, "listdir", _listdir)
     monkeypatch.setattr(slo, "open", _open, raising=False)
     slo.invalidar_varredura_de_proc()
