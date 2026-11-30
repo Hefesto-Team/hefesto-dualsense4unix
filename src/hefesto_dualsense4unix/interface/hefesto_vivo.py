@@ -325,16 +325,14 @@ BOOTSTRAP = r"""
     }
     return n;
   }
-  window.__hef.recusaNoCampo = function(linha, frase){
+  window.__hef.focoNoCampo = function(linha){
     const el = document.querySelector('[data-linha="' + linha + '"]');
     if(!el) return 0;
     const limpar = function(){
       el.removeAttribute('aria-invalid');
-      el.removeAttribute('data-dica');
       el.removeEventListener('input', limpar);
     };
     el.setAttribute('aria-invalid', 'true');
-    el.setAttribute('data-dica', frase);
     el.addEventListener('input', limpar);
     el.focus();
     return 1;
@@ -1102,6 +1100,21 @@ def o_pedido_de_um_por_vez(pagina: str, nome: str, alvo: str) -> tuple[str, str,
     if (pagina, nome) not in pacotes.UM_POR_VEZ:
         return None
     return (pagina, nome, alvo)
+
+
+def a_recusa_volta(piloto: Any, pagina: str, nome: str, alvo: str,
+                   erro: BaseException) -> bool:
+    """A recusa vai ao diário (`_recusou_dizendo`); a que aponta um `campo` leva o foco a ele.
+
+    A frase nunca chega à tela, nem como dica (D-1309-A-RECUSA-SO-PISCA-E-A-FRASE-VAI-AO-DIARIO);
+    o botão pisca no pouso.
+    """
+    piloto._recusou_dizendo(pagina, nome, alvo, erro)
+    campo = str(getattr(erro, "campo", "") or "")
+    if campo:
+        _esquecer_a_pintura(piloto)
+        piloto._js(f"window.__hef && window.__hef.focoNoCampo({_json(campo, pagina=pagina)})")
+    return False
 
 
 def pousar_o_pedido(piloto: Any, pedido: tuple[str, str, str] | None, voo: str,
@@ -2328,7 +2341,7 @@ class Piloto:
                 desta_vez = ("recusou dizendo", f"{type(erro).__name__}: {erro}")
                 self.desfechos[f"{pagina}:{nome}"] = desta_vez
                 GLib.idle_add(
-                    lambda x=erro: self._recusou_dizendo(pagina, nome, alvo, x))
+                    lambda x=erro: a_recusa_volta(self, pagina, nome, alvo, x))
             else:
                 desta_vez = ("aplicou", "")
                 self.desfechos[f"{pagina}:{nome}"] = desta_vez
@@ -2426,12 +2439,6 @@ class Piloto:
                          erro: BaseException) -> bool:
         """A recusa do produto chegando ao DIÁRIO — e ao botão, pela piscada."""
         print(f"[gesto falhou] {pagina} · {nome}: {erro}", file=sys.stderr)
-        campo = str(getattr(erro, "campo", "") or "")
-        if campo:
-            _esquecer_a_pintura(self)
-            self._js(
-                f"window.__hef && window.__hef.recusaNoCampo("
-                f"{_json(campo, pagina=pagina)}, {_json(str(erro), pagina=pagina)})")
         return False
 
     def _deu_certo_dizendo(self, pagina: str, nome: str, uniq: str,

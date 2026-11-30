@@ -753,3 +753,5 @@ D-1510-O-LANCAMENTO-PODA-DO-PREFIXO-O-SOM-QUE-NAO-EXISTE-MAIS
 D-1510-A-LINHA-DE-BOTAO-GRAVA-NA-HORA
 # 20/10/2026: o desenho dos efeitos escolhido pelo usuário; a prova nasce com a OS-EFEITOS-APARECEM-POR-FAMILIA-NAS-ABAS-03-04-E-05-01, que sai daqui
 # 28/10/2026: duas decisões da extensão Lovense, a validar; a prova mora no repositório da extensão
+# 30/11/2026: o perfil por jogo de emulador, decidido no chat; a prova nasce com a sprint UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR-01, que o tira daqui
+D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR
