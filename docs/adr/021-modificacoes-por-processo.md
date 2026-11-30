@@ -43,7 +43,8 @@ permissões que a pessoa aceitou.
    - `ler:<tópico>`, um por tópico da porta: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
      `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`,
      `ler:jogo.som`, `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`,
-     `ler:jogo.estilo`, `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba` e `ler:acessorios.gesto`;
+     `ler:jogo.estilo`, `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e
+     `ler:sistema.som`;
    - `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`, `escrever:som`,
      `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
    - `rede:nenhuma`, `rede:local` e `rede:internet`;

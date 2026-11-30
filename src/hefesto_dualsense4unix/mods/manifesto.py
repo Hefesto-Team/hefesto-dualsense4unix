@@ -88,6 +88,7 @@ TOPICOS_DE_LEITURA: dict[str, tuple[str, ...]] = {
     "jogo.memoria": ("jogo.memoria",),
     "jogo.tela": ("jogo.tela",),
     "jogo.estilo": ("jogo.estilo",),
+    "sistema.som": ("sistema.som",),
 }
 
 TOPICOS_DE_PUBLICACAO: dict[str, str] = {
@@ -154,6 +155,9 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Saber em que seções de cada controle o modo que a extensão traz está aceso."
     ),
     "ler:jogo.estilo": "Saber o estilo do jogo aberto, como Terror, FPS ou Corrida.",
+    "ler:sistema.som": (
+        "Saber o volume do som que toca no computador, de 0 a 1, sem receber o áudio."
+    ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
     "escrever:luz": "Mudar a cor da luz de um controle.",
     "escrever:vibracao": "Fazer um controle vibrar e deixar a vibração dele mais fraca.",
