@@ -49,7 +49,7 @@ Sem hardware físico nesta sprint: manager consome payload genérico
 from __future__ import annotations
 
 import asyncio
-import contextlib
+import functools
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
@@ -97,6 +97,40 @@ def quem_faz_o_gesto() -> str | None:
 def _de(uniq: str | None) -> dict[str, str]:
     """O campo `de` do diário: o controle do gesto, quando se sabe qual."""
     return {"de": uniq} if uniq else {}
+
+
+def _o_gesto_acabou(
+    nome: str, de: str | None, tarefas: set[asyncio.Task[Any]], tarefa: asyncio.Task[Any]
+) -> None:
+    """O fim da corrotina de um gesto: sai do conjunto e a falha vai ao diário com a pilha."""
+    tarefas.discard(tarefa)
+    if tarefa.cancelled():
+        return
+    erro = tarefa.exception()
+    if erro is not None:
+        logger.warning(
+            "hotkey_callback_failed", combo=nome, err=str(erro),
+            exc_info=(type(erro), erro, erro.__traceback__), **_de(de),
+        )
+
+
+def lancar_a_corrotina_do_gesto(
+    nome: str, corrotina: Any, tarefas: set[asyncio.Task[Any]], *, de: str | None = None
+) -> asyncio.Task[Any] | None:
+    """Põe a corrotina do gesto no laço de agora, com dono: `tarefas` guarda a referência forte.
+
+    A falha sai como `hotkey_callback_failed` com o `combo`, o `de` e a pilha. Sem laço rodando,
+    a corrotina é fechada e o diário diz `hotkey_callback_sem_laco`.
+    """
+    try:
+        tarefa = asyncio.get_running_loop().create_task(corrotina)
+    except RuntimeError:
+        corrotina.close()
+        logger.warning("hotkey_callback_sem_laco", combo=nome, **_de(de))
+        return None
+    tarefas.add(tarefa)
+    tarefa.add_done_callback(functools.partial(_o_gesto_acabou, nome, de, tarefas))
+    return tarefa
 
 
 @dataclass
@@ -151,6 +185,8 @@ class HotkeyManager:
     _trava_dos_apertos: threading.Lock = field(
         default_factory=threading.Lock, init=False, repr=False, compare=False)
     _gestos: GestosDosAcessorios | None = field(default=None, init=False, repr=False)
+    _tarefas: set[asyncio.Task[Any]] = field(
+        default_factory=set, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if self.gestos_valem is not None and self.on_gesto is not None:
@@ -564,8 +600,7 @@ class HotkeyManager:
         try:
             result = cb()
             if asyncio.iscoroutine(result):
-                with contextlib.suppress(RuntimeError, Exception):
-                    asyncio.get_running_loop().create_task(result)
+                lancar_a_corrotina_do_gesto(name, result, self._tarefas, de=de)
         except Exception as exc:
             logger.warning("hotkey_callback_failed", combo=name, err=str(exc))
 
@@ -576,8 +611,7 @@ class HotkeyManager:
         try:
             result = cb()
             if asyncio.iscoroutine(result):
-                with contextlib.suppress(RuntimeError, Exception):
-                    asyncio.get_running_loop().create_task(result)
+                lancar_a_corrotina_do_gesto("ps_solo", result, self._tarefas)
         except Exception as exc:
             logger.warning("hotkey_ps_solo_callback_failed", err=str(exc))
 
@@ -592,5 +626,6 @@ __all__ = [
     "PS_BUTTON",
     "HotkeyConfig",
     "HotkeyManager",
+    "lancar_a_corrotina_do_gesto",
     "quem_faz_o_gesto",
 ]

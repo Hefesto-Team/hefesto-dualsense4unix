@@ -8,11 +8,13 @@ lógica de ciclo (próximo/anterior com wrap-around, skip com <2 perfis).
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any, ClassVar
 
 import pytest
 
 from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
+    _AtosDoGesto,
     build_profile_cycle_callback,
     start_hotkey_manager,
 )
@@ -264,3 +266,63 @@ def test_start_hotkey_manager_liga_combos_e_callbacks() -> None:
     assert mgr.config.prev_profile == DEFAULT_COMBO_PREV
     assert mgr.on_next is not None
     assert mgr.on_prev is not None
+
+
+class _DaemonLento(_FakeDaemon):
+    """O executor cede o laço antes de cada trabalho: sem trava, dois apertos se sobrepõem."""
+
+    async def _run_blocking(self, fn: Any, *args: Any) -> Any:
+        await asyncio.sleep(0.01)
+        return fn(*args)
+
+
+@pytest.mark.asyncio
+async def test_dois_apertos_dentro_da_troca_andam_dois_perfis(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O segundo aperto espera o primeiro e parte do perfil gravado: a, b, c e não a, b, b."""
+    _patch_manager(monkeypatch)
+    d = _DaemonLento(active="a")
+    ciclo = build_profile_cycle_callback(d, +1)
+    await asyncio.gather(ciclo(), ciclo())
+    ativados = [n for m in _FakeManager.instances for n in m.activated]
+    assert ativados == ["b", "c"], "os dois apertos partiram do mesmo perfil"
+    assert d.store.active_profile == "c"
+    assert d.controller.devolvidas == 2
+
+
+@pytest.mark.asyncio
+async def test_o_seguinte_e_o_anterior_dividem_a_trava_e_voltam_ao_de_partida(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pelo `_AtosDoGesto`, que liga os dois sentidos à mesma trava: b, c e de volta ao b."""
+    _patch_manager(monkeypatch)
+    d = _DaemonLento(active="b")
+    corrotinas = _AtosDoGesto(d)._corrotinas
+    await asyncio.gather(corrotinas["perfil_seguinte"](), corrotinas["perfil_anterior"]())
+    ativados = [n for m in _FakeManager.instances for n in m.activated]
+    assert ativados == ["c", "b"], "os dois sentidos partiram do mesmo perfil"
+    assert d.store.active_profile == "b"
+
+
+@pytest.mark.asyncio
+async def test_a_falha_do_primeiro_aperto_deixa_o_segundo_partir_do_perfil_de_antes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _patch_manager(monkeypatch)
+    chamadas: list[str] = []
+
+    def _primeira_falha(self: _FakeManager, name: str, *, origin: str = "manual") -> _FakeProfile:
+        chamadas.append(name)
+        if len(chamadas) == 1:
+            raise RuntimeError("o perfil não abriu")
+        self.store.active_profile = name
+        return _FakeProfile(name)
+
+    monkeypatch.setattr(_FakeManager, "activate", _primeira_falha)
+    d = _DaemonLento(active="a")
+    ciclo = build_profile_cycle_callback(d, +1)
+    resultados = await asyncio.gather(ciclo(), ciclo(), return_exceptions=True)
+    assert isinstance(resultados[0], RuntimeError) and resultados[1] is None
+    assert chamadas == ["b", "b"], "o segundo aperto não partiu do perfil de antes da falha"
+    assert d.store.active_profile == "b"
