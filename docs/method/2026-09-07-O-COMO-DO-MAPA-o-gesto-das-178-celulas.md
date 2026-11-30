@@ -9882,13 +9882,14 @@ if __name__ == "__main__":
 **Os passos.**
 
 1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:mira"]` no `hefesto-mod.json` da extensão.
-2. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
-3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
-4. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P1 e do P2 com `"ligada": false`.
-5. Num jogo com mira pelo giroscópio, gire o P1 e confira que a mira não se mexe.
-6. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
-7. Na aba Controles, devolva o modo da faixa do título ao que estava.
-8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro. Nesta primeira volta o `mira.ligada` recusa com `-32013`, porque nenhuma seção está no modo da extensão.
+3. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+4. Rode `hefesto-dualsense4unix mod desligar prova-porta` e `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão abre de novo e escreve outra vez, agora com a seção no modo da extensão.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P1 e do P2 com `"ligada": false`.
+6. Num jogo com mira pelo giroscópio, gire o P1 e confira que a mira não se mexe.
+7. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
+8. Na aba Controles, devolva o modo da faixa do título ao que estava.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
 
 **Passa quando.** O giro do P1 e do P2 para enquanto a extensão vale e volta quando a extensão sai.
 
@@ -9914,13 +9915,14 @@ if __name__ == "__main__":
 **Os passos.**
 
 1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:conexao", "escrever:mira"]` no `hefesto-mod.json` da extensão.
-2. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
-3. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro.
-4. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P3 e do P4 com `"ligada": false`.
-5. Num jogo com mira pelo giroscópio, gire o P3 e confira que a mira não se mexe.
-6. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
-7. Na aba Controles, devolva o modo da faixa do título ao que estava.
-8. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão escreve uma vez em cada controle, do P1 ao P4, três segundos entre um e outro. Nesta primeira volta o `mira.ligada` recusa com `-32013`, porque nenhuma seção está no modo da extensão.
+3. Abra a aba Controles e, na faixa do título, clique em «Prova da porta» ao lado do «Modo automático».
+4. Rode `hefesto-dualsense4unix mod desligar prova-porta` e `hefesto-dualsense4unix mod ligar prova-porta --sim`: a extensão abre de novo e escreve outra vez, agora com a seção no modo da extensão.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira as linhas `mira.ligada` do P3 e do P4 com `"ligada": false`.
+6. Num jogo com mira pelo giroscópio, gire o P3 e confira que a mira não se mexe.
+7. Rode `hefesto-dualsense4unix mod desligar prova-porta` e confira que a mira volta a seguir o giro.
+8. Na aba Controles, devolva o modo da faixa do título ao que estava.
+9. Rode `hefesto-dualsense4unix mod remover prova-porta`.
 
 **Passa quando.** O giro do P3 e do P4 para enquanto a extensão vale e volta quando a extensão sai.
 
