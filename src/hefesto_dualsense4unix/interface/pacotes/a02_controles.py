@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """O pacote da aba `02` Controles — a mais servida das dez, e o MOLDE.
 
-A aba já pintava antes deste despachante: o `controles_vivos.py` monta o pacote
-da aba desde 30/08, e é de lá que este arquivo tira o que sabe. O que muda é o
+A aba já pintava antes deste despachante: o piloto antigo da 02 (aposentado em
+29/11/2026) montava o pacote desde 30/08, e dele saiu o que este arquivo sabe. O que muda é o
 ENDEREÇO do conhecimento — ele sai do piloto e vira uma função com contrato, do
 mesmo formato das outras nove.
 

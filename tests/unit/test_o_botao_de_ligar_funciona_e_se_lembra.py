@@ -1,56 +1,4 @@
 """O BOTÃO DE LIGAR O HEFESTO NA TELA NOVA: ele funciona, e ele se lembra.
-
-Pedido de 31/08/2026: o botão de ativar não parecia funcionar na interface, nem
-se lembrar do estado, e o pedido é que **ele funcione na interface e se lembre**.
-
-O QUE FOI MEDIDO ANTES DE UMA LINHA SER ESCRITA
------------------------------------------------
-Com o ``./interface`` aberto (que é o piloto da aba Controles dentro de um
-``WebKit2.WebView``) e a tira navegada até a aba **Jogar**:
-
-* ``[data-modo="gamepad"]`` — "Jogar pelo Hefesto" — aparecia **ACESO**;
-* ``listeners=0`` nos QUATRO botões da fileira;
-* um clique sintético (``el.click()``) produziu **zero** gestos;
-* o ``gamepad_disabled.flag`` não se moveu;
-* e o ``mode_of_state`` do daemon dizia ``desktop``.
-
-Ou seja: a tela afirmava o estado do **desenho** enquanto o disco dizia o
-contrário — o F7 desta casa (*estado velho como padrão*) na pergunta em que ele
-mais dói, porque a resposta que quem usa precisa é justamente "segue desativado?".
-
-**O QUE FALTAVA NÃO ERA MÉTODO DE IPC.** ``gamepad.emulation.set`` existe
-(``daemon/ipc_server.py``), persiste (``utils/session.save_gamepad_emulation``
-grava e apaga o ``gamepad_disabled.flag``) e é respeitado depois de reiniciar
-(``gamepad_multiplos_controles_adiado estado=ignorado_gesto_do_usuario``). Faltava a
-metade **escritora** da tela nova: ``app/actions/jogar/painel`` dizia qual botão
-acende e nunca dizia quem aplica o clique.
-
-AS SEIS RÉGUAS, E ONDE CADA UMA MORDE
---------------------------------------
-1. :func:`test_todo_botao_do_desenho_tem_linha_na_fileira` — a fileira é LIDA do
-   ``src/hefesto_dualsense4unix/interface/paginas/01-jogar.html``, nunca digitada. **Morde**
-   trocando um
-   ``data-modo`` no mockup: o botão órfão aparece.
-2. :func:`test_quem_aplica_e_o_dono_e_nao_uma_copia` — o plano é DELEGADO.
-   **Morde** com a delegação arrancada (o teste troca o dono em tempo de
-   execução e exige que a resposta acompanhe).
-3. :func:`test_todo_passo_que_define_modo_declara_origem_manual` — sem
-   ``origin="manual"`` o daemon lê o clique do usuário como reconciliação e o portão
-   da allowlist do Steam Input o recusa (ORIGEM-QUE-MENTE-01). **Morde**
-   tirando o campo.
-4. :func:`test_o_desligado_nao_finge_ter_dono` — o quarto botão não tem
-   escritor, e a tela diz isso em vez de oferecê-lo.
-5. :func:`test_a_lembranca_tem_um_lugar_so_e_e_o_do_produto` — a memória vem do
-   ``session.load_gamepad_preference`` e de mais lugar nenhum. **Morde** trocando
-   o dono e exigindo que a resposta mude.
-6. :func:`test_o_disco_lembra_o_desligar_e_o_ligar` — o ciclo inteiro no disco
-   de mentira da suíte: desligou → o flag existe; ligou → o flag some.
-
-E duas de forma, sobre o piloto que se abre
-(:func:`test_o_piloto_nao_digita_o_dono_do_modo` e
-:func:`test_o_piloto_aplica_pelo_dono_e_nao_por_ipc_cru`), porque foi assim que
-onze réguas desta casa reprovaram a melhora em vez do defeito, em 26/08:
-**digitavam o que deviam LER**.
 """
 from __future__ import annotations
 
@@ -69,7 +17,9 @@ from hefesto_dualsense4unix.app.actions.jogar import painel
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 DESENHO = (RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
            / "paginas" / "01-jogar.html")  # (noqa-acento)
-PILOTO = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "controles_vivos.py"
+INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
+A_ABA = INTERFACE / "pacotes" / "a01_jogar.py"
+O_PILOTO = INTERFACE / "hefesto_vivo.py"
 
 _DATA_MODO = re.compile(r'data-modo="([a-z-]+)"')
 
@@ -281,33 +231,41 @@ def test_o_disco_lembra_o_desligar_e_o_ligar(tmp_path: pathlib.Path) -> None:
     assert painel.modo_lembrado().ligado is False
 
 
-def _fonte_do_piloto() -> str:
-    if not PILOTO.is_file():
-        pytest.skip(f"o piloto não está nesta árvore: {PILOTO}")
-    return PILOTO.read_text(encoding="utf-8")
+def _corpo(arquivo: pathlib.Path, nome: str) -> str:
+    """O texto da função `nome` do arquivo, lido da árvore — sem importar o módulo."""
+    import ast
+
+    fonte = arquivo.read_text(encoding="utf-8")
+    for no in ast.walk(ast.parse(fonte)):
+        if isinstance(no, ast.FunctionDef) and no.name == nome:
+            return ast.get_source_segment(fonte, no) or ""
+    raise AssertionError(f"{arquivo.name} não tem mais a função `{nome}`")
 
 
-def test_o_piloto_nao_digita_o_dono_do_modo() -> None:
-    """A tabela de donos do piloto é LIDA do ``painel``, nunca digitada."""
-    fonte = _fonte_do_piloto()
-    assert "painel.escritor_do_modo(modo.chave)" in fonte, (
-        "o DONOS_DOS_GESTOS do piloto deixou de derivar do painel"
+def test_a_aba_nao_digita_o_dono_do_modo() -> None:
+    """O plano do modo que a aba despacha é LIDO do ``painel``, nunca digitado."""
+    corpo = _corpo(A_ABA, "_plano")
+    assert "painel.plano_do_modo(" in corpo, (
+        "o `_plano` da aba Jogar deixou de delegar ao `painel.plano_do_modo`"
     )
-    assert "for modo in painel.MODOS_DA_TELA" in fonte
-
-
-def test_o_piloto_aplica_pelo_dono_e_nao_por_ipc_cru() -> None:
-    """O clique sai por ``mode_transition.apply_mode`` — nunca por IPC cru."""
-    fonte = _fonte_do_piloto()
-    assert "mode_transition.apply_mode(" in fonte, (
-        "o piloto deixou de aplicar pelo dono da sequência"
+    assert "painel.porque_nao_aplica(" in corpo, (
+        "o `_plano` deixou de dizer o porquê que o painel guarda quando o modo não se aplica"
     )
-    corpo = fonte.split('"""', 2)[-1]
-    for cru in ("gamepad.emulation.set", "native.mode.set", "mouse.emulation.restore"):
-        assert f'"{cru}"' not in corpo and f"'{cru}'" not in corpo, (
-            f"o piloto pronuncia {cru!r} cru — a sequência tem UM dono, e é o "
-            "mode_transition"
-        )
+
+
+def test_a_aba_aplica_o_plano_do_dono_e_nao_por_ipc_cru() -> None:
+    """O clique despacha o plano do dono, na ordem — nunca um IPC pronunciado à mão."""
+    corpo = _corpo(A_ABA, "_aplicar")
+    assert "p.chamar(metodo, **params)" in corpo, (  # (noqa-acento)
+        "a aba deixou de aplicar o plano passo a passo pela ponte"
+    )
+    for funcao in ("_plano", "_aplicar"):
+        texto = _corpo(A_ABA, funcao).split('"""', 2)[-1]
+        for cru in ("gamepad.emulation.set", "native.mode.set", "mouse.emulation.restore"):
+            assert f'"{cru}"' not in texto and f"'{cru}'" not in texto, (
+                f"`{funcao}` pronuncia {cru!r} cru — a sequência tem UM dono, e é o "
+                "mode_transition"
+            )
 
 
 _CLIQUE_POR_ENDERECO = re.compile(r"""querySelector\('\[data-(modo|degrau)=\\"([a-z-]+)\\"\]'\)""")
@@ -329,7 +287,7 @@ def test_o_roteiro_das_provas_clica_endereco_que_existe() -> None:
     assert do_desenho["degrau"], "o desenho não tem um único [data-degrau]"
 
     vistos = 0
-    for tool in (PILOTO, JOGAR_VIVO):
+    for tool in (JOGAR_VIVO,):
         if not tool.is_file():
             continue
         for tipo, alvo in _CLIQUE_POR_ENDERECO.findall(tool.read_text(encoding="utf-8")):
@@ -346,7 +304,7 @@ def test_o_roteiro_das_provas_clica_endereco_que_existe() -> None:
 
 
 def test_o_interruptor_da_tela_viva_segue_o_daemon_e_nao_o_clique() -> None:
-    """A cura de 31/08, nos dois pilotos — e a cura é LIDA, nunca digitada."""
+    """A cura de 31/08, na aba e no ensaio — e a cura é LIDA, nunca digitada."""
     if not DESENHO.is_file():
         pytest.skip(f"o desenho da aba Jogar não está nesta árvore: {DESENHO}")
     html = DESENHO.read_text(encoding="utf-8")
@@ -356,17 +314,16 @@ def test_o_interruptor_da_tela_viva_segue_o_daemon_e_nao_o_clique() -> None:
             "essa classe e o rádio sai do `for` dele"
         )
 
-    for tool in (PILOTO, JOGAR_VIVO):
+    for tool, exigido in ((A_ABA, ("hefesto_ligado(state)",)),
+                          (JOGAR_VIVO, ("painel.hefesto_ligado(state)", "htmlFor"))):
         if not tool.is_file():
             continue
         fonte = tool.read_text(encoding="utf-8")
-        assert "painel.hefesto_ligado(state)" in fonte, (
-            f"{tool.name} deixou de perguntar ao painel de que lado o "
-            "interruptor está — a regra 'gamepad OU desktop' não pode viver no JS"
-        )
-        assert "htmlFor" in fonte, (
-            f"{tool.name} deixou de derivar o rádio do `for` do rótulo"
-        )
+        for trecho in exigido:
+            assert trecho in fonte, (
+                f"{tool.name} deixou de derivar o lado do interruptor ({trecho!r}): a regra "
+                "'gamepad OU desktop' do painel não pode viver no JS nem ser digitada"
+            )
         for chumbado in ("hef-ligado", "hef-desligado"):
             assert chumbado not in fonte, (
                 f"{tool.name} DIGITA o id {chumbado!r} — é o que se pode LER, e "
@@ -388,7 +345,9 @@ def test_a_aba_jogar_viva_nao_injeta_folha_por_cima_do_desenho() -> None:
 
 def test_o_piloto_nao_manda_mais_ninguem_para_um_botao_que_nao_existe() -> None:
     """A frase do daemon calado apontava para "Ligar o Hefesto" na aba Sistema."""
-    assert 'aba Sistema e clique em "Ligar o Hefesto"' not in _fonte_do_piloto()
+    for fonte in (A_ABA, O_PILOTO, JOGAR_VIVO):
+        assert 'aba Sistema e clique em "Ligar o Hefesto"' not in fonte.read_text(
+            encoding="utf-8"), f"{fonte.name} voltou a mandar para o botão que não existe"
     if DESENHO.is_file():
         for html in sorted(DESENHO.parent.glob("*.html")):
             assert "Ligar o Hefesto" not in html.read_text(encoding="utf-8"), (

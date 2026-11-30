@@ -142,16 +142,16 @@ def test_o_dono_do_selo_nao_pergunta_pelo_sono() -> None:
 
 @skip_sem_gi_real
 def test_o_ensaio_vivo_nao_carrega_a_palavra_do_sono() -> None:
-    """O «Dormindo» do `controles_vivos.py` saiu, e o kwarg que o carregava."""
+    """O «Dormindo» saiu da tela viva, e o kwarg que o carregava."""
     import inspect
 
-    from hefesto_dualsense4unix.interface import aba02, controles_vivos
+    from hefesto_dualsense4unix.interface import aba02, hefesto_vivo
 
     assert "canal" not in inspect.signature(mesa_viva.estado_do_card).parameters
     assert "estado_alto" not in inspect.signature(aba02.bloco).parameters
     entrada = _entrada(CONTROLE_2, 2, "usb", calado=False)
     assert "estado_alto" not in mesa_viva.estado_do_card(entrada)
-    fonte = inspect.getsource(controles_vivos).lower()
+    fonte = inspect.getsource(hefesto_vivo).lower()
     assert '"dormindo"' not in fonte and '"acordado"' not in fonte
 
 

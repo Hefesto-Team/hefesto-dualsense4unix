@@ -1,7 +1,8 @@
 """O-DONO-DO-MODO-DIZ-OS-PASSOS-DO-PLANO-01 — a linha de dono de cada modo diz o plano de hoje.
 
-Medido em 20/10/2026: `painel.ESCRITOR_DOS_MODOS[desktop]`, a linha que o piloto mostra como dono
-do gesto `modo:desktop` (`controles_vivos.DONOS_DOS_GESTOS`), dizia que o terceiro IPC era
+Medido em 20/10/2026: `painel.ESCRITOR_DOS_MODOS[desktop]`, a linha que o piloto antigo da 02
+(aposentado em 29/11/2026) mostrava como dono do gesto `modo:desktop`, e que o
+`painel.escritor_do_modo` ainda entrega a quem a cita, dizia que o terceiro IPC era
 `mouse.emulation.restore`. Desde 17/09/2026 (POINT-AND-CLICK-01) é `desktop.arranjo.apply`. A régua
 compara os métodos de IPC que a linha cita com os do `plan_mode_transition` do mesmo modo.
 """
