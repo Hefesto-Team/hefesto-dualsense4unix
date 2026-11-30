@@ -304,14 +304,28 @@ def test_mordida_trocar_o_nome_do_job_reprova(copia_dos_workflows: Path) -> None
 
 def test_mordida_tirar_uma_versao_da_matriz_reprova(copia_dos_workflows: Path) -> None:
     wf = copia_dos_workflows / ".github" / "workflows"
+    assert checks_sem_job(_dados(), copia_dos_workflows) == []
+    exigidos = [
+        c for r in _dados()["rulesets"] for c in r.get("checks", []) if c.startswith("lint-test (")
+    ]
+    assert exigidos
+    alvo = exigidos[-1]
+    jobs = yaml.safe_load((wf / "ci.yml").read_text(encoding="utf-8"))["jobs"]
+    ident, job = next(
+        (i, j)
+        for i, j in jobs.items()
+        if alvo in [_nome_do_check(str(j.get("name", i)), v) for v in _combinacoes(j)]
+    )
+    versoes = job["strategy"]["matrix"]["python"]
+    versao = alvo.removeprefix("lint-test (").removesuffix(")")
     _trocar(
         wf / "ci.yml",
-        '["3.10", "3.11", "3.12"]',
-        '["3.10", "3.11"]',
-        a_partir_de="\n  lint-test:\n",
+        json.dumps(versoes),
+        json.dumps([v for v in versoes if v != versao]),
+        a_partir_de=f"\n  {ident}:\n",
     )
     achados = checks_sem_job(_dados(), copia_dos_workflows)
-    assert any(f.startswith("lint-test (3.12)") for f in achados)
+    assert any(f.startswith(alvo) for f in achados)
 
 
 def test_mordida_workflow_que_nao_roda_em_pr_nem_a_mao_reprova(copia_dos_workflows: Path) -> None:
