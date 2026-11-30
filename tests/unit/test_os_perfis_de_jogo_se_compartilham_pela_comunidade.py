@@ -49,6 +49,9 @@ def test_o_endereco_de_controle_nao_entra() -> None:
         _perfil_de_fora(controllers={"aa:bb:cc:00:00:0a": {"leds": {"lightbar": [1, 2, 3]}}}),
         _perfil_de_fora(nome_do_jogo="aa:bb:cc:00:00:0a"),
         _perfil_de_fora(nome_do_jogo=ENDERECO),
+        _perfil_de_fora(controllers={"aa_bb_cc_00_00_0a": {}}),
+        _perfil_de_fora(controllers={"aabb.cc00.000a": {}}),
+        _perfil_de_fora(nome_do_jogo="bluez_output.AA_BB_CC_00_00_0A.1"),
     ]
     for dados in casos:
         assert schema.recusa_do_perfil_da_comunidade(dados) == (
@@ -155,7 +158,9 @@ def test_toda_ponte_publicada_vira_o_modo_do_jogo(
     resultado = loader.aplicar_a_ponte_da_comunidade(_perfil_de_fora(ponte=ponte), tmp_path)
     assert resultado.desfecho == "criada"
     gravado = json.loads((tmp_path / resultado.arquivo).read_text(encoding="utf-8"))
-    assert gravado["mode"] == modo
+    lido = schema.Profile.model_validate(gravado)
+    assert lido.mode == schema.ProfileModeConfig.model_validate(modo)
+    assert {k: v for k, v in gravado["mode"].items() if v is not None} == modo
 
 
 def test_a_ponte_de_fora_nao_vira_carimbo_daqui(tmp_path: pathlib.Path) -> None:
@@ -233,3 +238,31 @@ def test_sem_ponte_nao_cria_perfil(tmp_path: pathlib.Path) -> None:
     resultado = loader.aplicar_a_ponte_da_comunidade(dados, tmp_path)
     assert resultado.desfecho == "sem_ponte"
     assert _perfis(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    "match",
+    [
+        {"type": "criteria", "window_class": [f"steam_app_{APPID}", "steam_app_7"]},
+        {"type": "criteria", "window_class": [f"steam_app_{APPID}"], "process_name": ["jogo"]},
+    ],
+)
+def test_a_regra_que_o_usuario_escreveu_nao_ganha_o_modo(
+    tmp_path: pathlib.Path, match: dict[str, Any]
+) -> None:
+    antes = _escrever(tmp_path, "regra.json", {"name": "Regra", "match": match, "priority": 80})
+    resultado = loader.aplicar_a_ponte_da_comunidade(_perfil_de_fora(), tmp_path)
+    assert resultado.desfecho == "ja_tem_perfil"
+    assert (tmp_path / "regra.json").read_bytes() == antes
+    assert _perfis(tmp_path) == ["regra.json"]
+
+
+def test_dois_perfis_do_mesmo_jogo_nao_se_tocam(tmp_path: pathlib.Path) -> None:
+    jogo = {"type": "criteria", "window_class": [f"steam_app_{APPID}"]}
+    antes = {
+        nome: _escrever(tmp_path, nome, {"name": nome, "match": jogo, "priority": 80})
+        for nome in ("a.json", "b.json")
+    }
+    resultado = loader.aplicar_a_ponte_da_comunidade(_perfil_de_fora(), tmp_path)
+    assert resultado.desfecho == "ja_tem_perfil"
+    assert {nome: (tmp_path / nome).read_bytes() for nome in antes} == antes

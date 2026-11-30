@@ -1939,10 +1939,24 @@ class PonteDaComunidade:
 
 
 def _o_perfil_so_tem_o_que_a_semeadura_escreveu(dados: dict[str, object]) -> bool:
-    """Só nome, janela, prioridade e datas, ou o molde inteiro da semeadura."""
+    """O `match` é UM jogo da Steam, e o resto é só nome, prioridade e datas, ou o molde inteiro."""
+    if _classes_de_jogo_do_match(dados) is None:
+        return False
     return all(k in CHAVES_DO_PERFIL_DE_JOGO or k in CHAVES_DAS_DATAS for k in dados) or (
         _e_perfil_de_jogo_intocado(dados)
     )
+
+
+def _perfis_do_jogo(directory: Path, appid: str) -> list[str]:
+    """Os arquivos da pasta cujo `match` cita a janela do jogo, em ordem."""
+    achados: list[str] = []
+    for path in sorted(directory.glob("*.json")):
+        dados = _dados_crus_do_perfil(path)
+        if dados is not None and any(
+            _identidade("", classe) == appid for classe in _classes_do_match(dados)
+        ):
+            achados.append(path.name)
+    return achados
 
 
 def _a_ponte_entra_no_perfil_do_jogo(
@@ -2005,7 +2019,10 @@ def aplicar_a_ponte_da_comunidade(
         kind=ponte.kind, gamepad_flavor=ponte.gamepad_flavor
     ).model_dump(mode="json")
     with _anota_a_escrita(directory), FileLock(str(_lock_path(_caminho_da_marca(directory)))):
-        dono = _donos_dos_jogos(directory).get(appid)
+        donos = _perfis_do_jogo(directory, appid)
+        if len(donos) > 1:
+            return PonteDaComunidade(appid, "ja_tem_perfil", donos[0], "mais de um perfil casa")
+        dono = donos[0] if donos else None
         if dono is not None:
             barrado = _a_ponte_entra_no_perfil_do_jogo(dono, appid, directory, modo)
             if barrado is not None:
