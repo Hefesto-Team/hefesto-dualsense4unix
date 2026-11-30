@@ -26,6 +26,7 @@ class _RecordingManager:
         *,
         origin: str = "manual",
         relatorio: dict[str, str] | None = None,
+        **_: Any,
     ) -> SimpleNamespace:
         _RecordingManager.activations.append((name, origin))
         if self.store is not None:

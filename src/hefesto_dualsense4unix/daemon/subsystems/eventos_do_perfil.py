@@ -118,7 +118,14 @@ class EventosDoPerfil:
             return "escolha_do_usuario_recente"
         return None
 
+    def pode_entrar(self, nome: str) -> bool:
+        """O perfil `nome` ainda pode entrar: não é o que já vale e nenhuma recusa o segura."""
+        ativo = getattr(getattr(self._daemon, "store", None), "active_profile", None)
+        return ativo != nome and self._recusa() is None
+
     async def _entrar(self, perfil: Any, momento: str) -> bool:
+        from hefesto_dualsense4unix.profiles.manager import OutraAtivacaoEntrouError
+
         ativo = getattr(getattr(self._daemon, "store", None), "active_profile", None)
         if ativo == perfil.name:
             return False
@@ -129,6 +136,10 @@ class EventosDoPerfil:
             return False
         try:
             await self._ativar(perfil.name)
+        except OutraAtivacaoEntrouError:
+            logger.info("perfil_de_evento_outra_ativacao_entrou", perfil=perfil.name,
+                        momento=momento)
+            return False
         except Exception as exc:
             logger.warning("perfil_de_evento_falhou", perfil=perfil.name, momento=momento,
                            err=str(exc))
@@ -209,7 +220,8 @@ def start_eventos_do_perfil(daemon: Any) -> None:
 
     async def ativar(nome: str) -> Any:
         return await daemon._run_blocking(
-            functools.partial(manager.activate, nome, origin="autoswitch"))
+            functools.partial(manager.activate, nome, origin="autoswitch",
+                              so_se=lambda: motor.pode_entrar(nome)))
 
     motor = EventosDoPerfil(daemon, ativar, perfis_para_consulta)
     daemon._eventos_do_perfil = motor
