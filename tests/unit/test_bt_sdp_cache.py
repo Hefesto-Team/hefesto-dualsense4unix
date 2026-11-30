@@ -234,3 +234,223 @@ class TestDoctorNomeiaACausa:
             "o check do sintoma deve apontar para a causa antes de sugerir "
             "destruir o bond"
         )
+
+
+ADAPTER_B = "AA:BB:CC:00:00:02"
+CONTROLE = "AA:BB:CC:00:00:0A"
+OBJ_A = f"/org/bluez/hci0/dev_{CONTROLE.replace(':', '_')}"
+OBJ_B = f"/org/bluez/hci1/dev_{CONTROLE.replace(':', '_')}"
+FRASE_DO_RESET = "reset de hardware"
+CLASSE_DE_CONTROLE = "u 9480"
+
+
+def _executavel(caminho: Path, corpo: str) -> None:
+    caminho.write_text("#!/usr/bin/env bash\n" + corpo, encoding="utf-8")
+    caminho.chmod(0o755)
+
+
+def _dois_adaptadores_de_mentira(
+    tmp_path: Path,
+    *,
+    conectado_em: str,
+    cache_b: str | None = None,
+    bonded_em_b: bool = True,
+    endereco_de_b: bool = True,
+    grava_o_cache_de_b: bool = False,
+) -> tuple[dict[str, str], Path, Path]:
+    """O mesmo controle pareado em dois adaptadores de faixa forjada, com um ``busctl`` de"""
+    src = tmp_path / "bluetooth"
+    src.mkdir()
+    adp_a = _arvore_bluez(src, {CONTROLE: CACHE_SAO})
+    assert adp_a.name == ADAPTER
+    adp_b = src / ADAPTER_B
+    (adp_b / "cache").mkdir(parents=True)
+    (adp_b / CONTROLE).mkdir()
+    (adp_b / CONTROLE / "info").write_text(INFO_HID, encoding="utf-8")
+    if cache_b is not None:
+        (adp_b / "cache" / CONTROLE).write_text(cache_b, encoding="utf-8")
+
+    mentira = tmp_path / "mentira"
+    bin_ = mentira / "bin"
+    bin_.mkdir(parents=True)
+    (mentira / "chamadas").write_text("", encoding="utf-8")
+    (mentira / "arvore").write_text(f"{OBJ_A}\n{OBJ_B}\n", encoding="utf-8")
+
+    def prop(caminho: str, nome: str, valor: str) -> None:
+        pasta = mentira / "props" / caminho.replace("/", "_")
+        pasta.mkdir(parents=True, exist_ok=True)
+        (pasta / nome).write_text(valor + "\n", encoding="utf-8")
+
+    for hci, obj in (("hci0", OBJ_A), ("hci1", OBJ_B)):
+        prop(obj, "Connected", "b true" if hci == conectado_em else "b false")
+        prop(obj, "Paired", "b true")
+        prop(obj, "Bonded", "b false" if (hci == "hci1" and not bonded_em_b) else "b true")
+        prop(obj, "Trusted", "b true")
+        prop(obj, "Class", CLASSE_DE_CONTROLE)
+    prop("/org/bluez/hci0", "Address", f's "{ADAPTER}"')
+    if endereco_de_b:
+        prop("/org/bluez/hci1", "Address", f's "{ADAPTER_B}"')
+
+    alvo_do_cache = adp_b / "cache" / CONTROLE
+    grava = (
+        f'cp "{mentira}/cache-novo" "{alvo_do_cache}"\n' if grava_o_cache_de_b else ""
+    )
+    (mentira / "cache-novo").write_text(CACHE_SAO, encoding="utf-8")
+    _executavel(
+        bin_ / "busctl",
+        f'''M="{mentira}"
+case "$1" in
+    status) exit 0 ;;
+    tree) cat "$M/arvore" ;;
+    get-property)
+        k="${{3//\\//_}}"
+        [[ -f "$M/props/$k/$5" ]] && cat "$M/props/$k/$5" || exit 1 ;;
+    call)
+        printf 'call %s\\n' "$3" >>"$M/chamadas"
+        {grava}exit 0 ;;
+    *) printf 'busctl %s\\n' "$*" >>"$M/chamadas" ;;
+esac
+''',
+    )
+    _executavel(
+        bin_ / "bluetoothctl",
+        f'''while IFS= read -r l; do printf 'btctl %s\\n' "$l" >>"{mentira}/chamadas"; done\n''',
+    )
+    _executavel(bin_ / "sleep", "exit 0\n")
+    _executavel(bin_ / "logger", "exit 0\n")
+    _executavel(bin_ / "journalctl", "exit 0\n")
+    _executavel(
+        bin_ / "systemctl",
+        'case "$1" in\n    is-active) exit 0 ;;\n    *) exit 0 ;;\nesac\n',
+    )
+    vazio = tmp_path / "vazio"
+    for nome in ("hid", "usb", "sys", "lib", "hdrv", "udrv", "rebind"):
+        (vazio / nome).mkdir(parents=True)
+    env = {
+        **os.environ,
+        "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}",
+        "HEFESTO_BT_SRC": str(src),
+        "HEFESTO_HIDRAW_ROOT": str(vazio / "hid"),
+        "HEFESTO_BT_STAMP_DIR": str(tmp_path / "stamps"),
+        "HEFESTO_BT_LOG_DEST": str(tmp_path / "log.txt"),
+        "HEFESTO_RADIO_TRAVA": str(tmp_path / "radio.lock"),
+        "HEFESTO_RADIO_DIARIO_ROOT": str(tmp_path / "diario.jsonl"),
+        "HEFESTO_SYS_BLUETOOTH": str(vazio / "sys"),
+        "HEFESTO_BT_LIB": str(vazio / "lib"),
+        "HEFESTO_HID_DEVICES_DIR": str(vazio / "hid"),
+        "HEFESTO_HID_DRIVERS_DIR": str(vazio / "hdrv"),
+        "HEFESTO_USB_DEVICES_DIR": str(vazio / "usb"),
+        "HEFESTO_USB_DRIVERS_DIR": str(vazio / "udrv"),
+        "HEFESTO_REBIND_STAMP_DIR": str(vazio / "rebind"),
+    }
+    env.pop("SUDO_UID", None)
+    env.pop("SUDO_USER", None)
+    return env, mentira, adp_b
+
+
+def _roda_a_vigia(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(
+        ["bash", str(WATCHDOG), *args],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+    assert proc.returncode == 0, proc.stderr
+    return proc
+
+
+def _chamadas(mentira: Path) -> list[str]:
+    return (mentira / "chamadas").read_text(encoding="utf-8").splitlines()
+
+
+def _log(env: dict[str, str]) -> str:
+    arquivo = Path(env["HEFESTO_BT_LOG_DEST"])
+    return arquivo.read_text(encoding="utf-8") if arquivo.exists() else ""
+
+
+class TestVigiaDoSdpOlhaOAdaptadorDoPareamento:
+    """A-VIGIA-DO-SDP-OLHA-O-CONTROLE-NO-ADAPTADOR-DO-PAREAMENTO-01: o objeto D-Bus que a"""
+
+    def test_o_controle_preso_no_segundo_adaptador_e_curado_nele(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(
+            tmp_path, conectado_em="hci1", grava_o_cache_de_b=True
+        )
+        _roda_a_vigia(env, "--sdp-cache-only")
+
+        chamadas = [c for c in _chamadas(mentira) if c.startswith("call ")]
+        assert chamadas == [f"call {OBJ_B}"], (
+            "o Connect tem de ir ao objeto do adaptador cujo pareamento está sem "
+            f"registro SDP, e a nenhum outro: {chamadas}"
+        )
+        assert "resolvido na tentativa 1" in _log(env)
+
+    def test_controle_ligado_no_primeiro_nao_acusa_o_segundo_de_travado(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(tmp_path, conectado_em="hci0")
+        proc = _roda_a_vigia(env, "--sdp-cache-only")
+
+        assert not [c for c in _chamadas(mentira) if c.startswith("call ")], (
+            "o pareamento de hci1 não tem objeto conectado: não há o que curar nele, "
+            "e o objeto de hci0 é de outro adaptador"
+        )
+        saida = proc.stdout + _log(env)
+        assert FRASE_DO_RESET not in saida, (
+            "a vigia acusou controle travado sobre um controle são, ligado em outro adaptador"
+        )
+        assert "ZUMBI" not in saida
+
+    def test_adaptador_sem_endereco_lido_nao_cai_no_objeto_de_outro(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(
+            tmp_path, conectado_em="hci1", endereco_de_b=False
+        )
+        proc = _roda_a_vigia(env, "--sdp-cache-only")
+
+        assert not [c for c in _chamadas(mentira) if c.startswith("call ")]
+        assert FRASE_DO_RESET not in proc.stdout + _log(env)
+        assert "sem objeto D-Bus" in proc.stdout, (
+            "sem o hciN do adaptador, o pareamento é o caso de adaptador ausente"
+        )
+
+    def test_a_promocao_do_bond_temporario_escolhe_o_adaptador_do_controle(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(
+            tmp_path, conectado_em="hci1", cache_b=CACHE_SAO, bonded_em_b=False
+        )
+        _roda_a_vigia(env)
+
+        chamadas = [c for c in _chamadas(mentira) if c.startswith("btctl ")]
+        alvo = f"btctl select {ADAPTER_B}"
+        assert alvo in chamadas, f"o pair ficou sem o select do adaptador do controle: {chamadas}"
+        for verbo in ("pair", "trust"):
+            quando = f"btctl {verbo} {CONTROLE}"
+            assert quando in chamadas, chamadas
+            assert chamadas[chamadas.index(quando) - 1] == alvo, (
+                f"o {verbo} tem de vir logo depois do select do adaptador: {chamadas}"
+            )
+        assert f"btctl select {ADAPTER}" not in chamadas
+
+    def test_sem_o_endereco_do_adaptador_a_promocao_espera_o_proximo_tique(
+        self, tmp_path: Path
+    ) -> None:
+        env, mentira, _ = _dois_adaptadores_de_mentira(
+            tmp_path,
+            conectado_em="hci1",
+            cache_b=CACHE_SAO,
+            bonded_em_b=False,
+            endereco_de_b=False,
+        )
+        _roda_a_vigia(env)
+
+        assert not [c for c in _chamadas(mentira) if c.startswith("btctl ")], (
+            "pair sem select cairia no adaptador padrão, que não conhece o aparelho"
+        )
+        assert not list(Path(env["HEFESTO_BT_STAMP_DIR"]).glob("promoted-*")), (
+            "a marca de «já tentei neste boot» não pode ser gravada sem a tentativa"
+        )
