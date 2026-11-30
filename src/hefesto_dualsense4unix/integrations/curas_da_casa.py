@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from hefesto_dualsense4unix.integrations.diario_do_radio import PASTA_DO_ROOT
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
@@ -449,9 +450,8 @@ def avisar_uma_vez_por_kernel(
     if not notificar(ROTULO, f"{total.frase}. {total.dica}"):
         return False
     with contextlib.suppress(OSError):
-        estado.parent.mkdir(parents=True, exist_ok=True)
-        estado.write_text(json.dumps({"kernel": kernel, "frase": total.frase},
-                                     ensure_ascii=False), encoding="utf-8")
+        escrever_inteiro(
+            estado, json.dumps({"kernel": kernel, "frase": total.frase}, ensure_ascii=False))
     return True
 
 

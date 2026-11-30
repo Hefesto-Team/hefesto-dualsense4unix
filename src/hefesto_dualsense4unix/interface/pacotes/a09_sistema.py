@@ -69,6 +69,7 @@ from hefesto_dualsense4unix.interface import sistema as _tela
 from hefesto_dualsense4unix.utils import area_de_transferencia as _area
 from hefesto_dualsense4unix.utils import maquina as _maquina
 from hefesto_dualsense4unix.utils import pedido_ao_servico
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.marca_do_parar import lembrar_o_parar
 
 from . import (
@@ -2718,9 +2719,7 @@ def _guardar_o_interruptor(ligado: bool) -> None:
     """Escreve a escolha no arquivo que o guarda do jogo novo e a tela leem."""
     caminho = _vigia.caminho_do_interruptor()
     try:
-        caminho.parent.mkdir(parents=True, exist_ok=True)
-        caminho.write_text(f"{_vigia.LIGADO if ligado else _vigia.DESLIGADO}\n",
-                           encoding="utf-8")
+        escrever_inteiro(caminho, f"{_vigia.LIGADO if ligado else _vigia.DESLIGADO}\n")
     except OSError as erro:
         raise RuntimeError(
             "Não consegui guardar a escolha na pasta de configuração: "

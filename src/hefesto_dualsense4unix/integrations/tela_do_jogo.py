@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from hefesto_dualsense4unix.integrations.barramento_do_sistema import sessao_ainda_nao_subiu
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 GRADE_X = 32
@@ -433,8 +434,7 @@ class FonteDoPortal:
     def _guardar(self, ficha: object) -> None:
         if isinstance(ficha, str) and ficha:
             with contextlib.suppress(OSError):
-                self.guarda.parent.mkdir(parents=True, exist_ok=True)
-                self.guarda.write_text(ficha, encoding="utf-8")
+                escrever_inteiro(self.guarda, ficha)
 
     def _esquecer(self) -> None:
         with contextlib.suppress(OSError):

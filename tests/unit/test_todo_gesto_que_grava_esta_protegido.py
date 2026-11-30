@@ -228,7 +228,7 @@ FORA_DA_ARVORE: dict[tuple[str, str], str] = {
         "pela mesma porta do «Sony DualSense», fora da vista da árvore",
     ("09-sistema.html", "correcoes-automaticas"):
         "escreve o arquivo do interruptor do guarda do jogo novo (`_guardar_o_interruptor`, "
-        "`Path.write_text` sobre o caminho de `vigia_do_jogo_novo`) e, no duplo clique, "
+        "`escrever_inteiro` sobre o caminho de `vigia_do_jogo_novo`) e, no duplo clique, "
         "reaplica o Steam Input, os lançadores, o Vulkan e o Proton fixado por ajudantes que "
         "a árvore não desce pelo nome; o perigo é o arquivo de configuração de quem usa",
     ("09-sistema.html", "tamanho-da-interface"):

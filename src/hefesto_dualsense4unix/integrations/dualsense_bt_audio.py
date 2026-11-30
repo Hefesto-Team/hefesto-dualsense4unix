@@ -18,6 +18,7 @@ import hmac
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -359,22 +360,71 @@ def _machine_id(arquivos: tuple[str, ...] = _ARQUIVOS_DO_MACHINE_ID) -> bytes | 
     return None
 
 
+def _a_chave_do_arquivo(arquivo: Path) -> bytes | None:
+    """Os 32 bytes da chave guardada, ou None se o arquivo falta ou não se lê inteiro."""
+    with contextlib.suppress(OSError, ValueError):
+        guardada = bytes.fromhex(arquivo.read_text(encoding="ascii").strip())
+        if len(guardada) == 32:
+            return guardada
+    return None
+
+
+def _criar_a_chave_sem_vencedor(arquivo: Path, chave: bytes) -> None:
+    """Põe a chave no nome só se o nome está livre: o primeiro processo vence.
+
+    O temporário nasce 0600 na mesma pasta, é escrito inteiro e vai a disco; o `os.link` o dá
+    ao nome ou levanta `FileExistsError`, e o arquivo nunca aparece pela metade.
+    """
+    fd, temporario = tempfile.mkstemp(prefix=f".{arquivo.name}.", suffix=".tmp", dir=arquivo.parent)
+    try:
+        try:
+            resto = memoryview((chave.hex() + "\n").encode("ascii"))
+            while resto:
+                resto = resto[os.write(fd, resto):]
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.link(temporario, arquivo)
+    finally:
+        Path(temporario).unlink(missing_ok=True)
+
+
 def _chave_guardada() -> bytes:
-    """A chave aleatória do estado do produto, para a máquina sem machine-id legível."""
+    """A chave aleatória do estado do produto, para a máquina sem machine-id legível.
+
+    O primeiro processo a criar o arquivo vence e os outros leem a chave dele. O arquivo
+    ilegível vai para o lado por `os.rename` e a criação roda de novo, em duas voltas no
+    máximo; sem disco, a chave fica só na memória do processo.
+    """
     import secrets
 
     from hefesto_dualsense4unix.utils.xdg_paths import state_dir
 
     arquivo = state_dir(ensure=True) / _NOME_DA_CHAVE_GUARDADA
-    with contextlib.suppress(OSError, ValueError):
-        guardada = bytes.fromhex(arquivo.read_text(encoding="ascii").strip())
-        if len(guardada) == 32:
+    chave = b""
+    for _volta in range(2):
+        guardada = _a_chave_do_arquivo(arquivo)
+        if guardada is not None:
             return guardada
-    chave = secrets.token_bytes(32)
-    with contextlib.suppress(OSError):
-        arquivo.write_text(chave.hex() + "\n", encoding="ascii")
-        arquivo.chmod(0o600)
-    return chave
+        chave = secrets.token_bytes(32)
+        try:
+            _criar_a_chave_sem_vencedor(arquivo, chave)
+            return chave
+        except FileExistsError:
+            vencedora = _a_chave_do_arquivo(arquivo)
+            if vencedora is not None:
+                return vencedora
+            lado = arquivo.with_name(f"{arquivo.name}.ilegivel.{os.getpid()}")
+            with contextlib.suppress(OSError):
+                os.rename(arquivo, lado)
+                achada = _a_chave_do_arquivo(lado)
+                if achada is not None:
+                    with contextlib.suppress(OSError):
+                        os.link(lado, arquivo)
+                    return achada
+        except OSError:
+            return chave
+    return chave or secrets.token_bytes(32)
 
 
 def chave_da_marca() -> bytes:

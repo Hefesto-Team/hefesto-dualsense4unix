@@ -26,6 +26,7 @@ from typing import Any
 from rich.console import Console
 
 from hefesto_dualsense4unix.utils import identidade, pedido_ao_servico
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
 from hefesto_dualsense4unix.utils.repo_files import como_atualizar_esta_instalacao
 from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 
@@ -309,15 +310,21 @@ def _o_autostart_de_fabrica() -> str:
     return fonte.read_text(encoding="utf-8").replace("@RAIZ@", str(raiz))
 
 
+def _autostart_inteiro(texto: str) -> bool:
+    """O texto é um autostart de verdade: tem a entrada e o `Exec=`; o cortado vale como ausente."""
+    return "[Desktop Entry]" in texto and re.search(r"^Exec=\S", texto, re.M) is not None
+
+
 def escolher_a_bandeja(ligada: bool) -> None:
     """O interruptor «Ícone na bandeja»: grava a escolha no autostart e faz valer agora."""
     alvo = caminho_do_autostart()
     try:
         texto = alvo.read_text(encoding="utf-8")
     except OSError:
+        texto = ""
+    if not _autostart_inteiro(texto):
         texto = _o_autostart_de_fabrica()
-    alvo.parent.mkdir(parents=True, exist_ok=True)
-    alvo.write_text(_escolha_no_texto(texto, ligada), encoding="utf-8")
+    escrever_inteiro(alvo, _escolha_no_texto(texto, ligada))
     if ligada:
         garantir_a_bandeja()
         return
