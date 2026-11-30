@@ -4401,15 +4401,22 @@ def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _a_vitrine_nao_busca_na_internet(monkeypatch: pytest.MonkeyPatch) -> None:
+def _a_vitrine_nao_busca_na_internet() -> Iterator[None]:
     """A-VITRINE-DAS-EXTENSOES-01 — nenhum caso baixa o catálogo da vitrine de verdade.
 
     A busca roda numa thread que a aba dispara a cada tique; o caso que quer rede de mentira passa
-    o próprio ``baixar`` à :class:`Vitrine`.
+    o próprio ``baixar`` à :class:`Vitrine`. Troca e devolve sem o ``monkeypatch``: o nome vem
+    antes do ``_hefesto_fake_env`` na ordem dos automáticos, e pedir o ``monkeypatch`` aqui o faria
+    desmontar depois do ``_o_runtime_do_caso``, que apaga o runtime com o ``os`` do caso trocado.
     """
     from hefesto_dualsense4unix.mods import vitrine
 
     def sem_rede(endereco: str, teto: int) -> bytes:
         raise OSError("sem rede nos testes")
 
-    monkeypatch.setattr(vitrine, "baixar_da_internet", sem_rede)
+    original = vitrine.baixar_da_internet
+    vitrine.baixar_da_internet = sem_rede
+    try:
+        yield
+    finally:
+        vitrine.baixar_da_internet = original
