@@ -156,7 +156,7 @@ _O_QUE_DEIXA: dict[str, str] = {
     ),
     "ler:jogo.estilo": "Saber o estilo do jogo aberto, como Terror, FPS ou Corrida.",
     "ler:sistema.som": (
-        "Saber o volume do som que toca no computador, de 0 a 1, sem receber o áudio."
+        "Saber o volume do som que toca no computador, sem receber o áudio."
     ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
     "escrever:luz": "Mudar a cor da luz de um controle.",
