@@ -155,7 +155,7 @@ def test_a_ida_e_a_volta_da_pagina_se_provam_pela_porta_de_verdade(
     (pasta / "estudio" / "pagina.html").write_text(HTML, encoding="utf-8")
     (pasta / "hefesto-mod.json").write_text(json.dumps({
         "id": "acessorios", "nome": "Acessórios", "versao": "0.1",  # (noqa-acento)
-        "api": ">=1,<3", "licenca": "MIT",  # (noqa-acento)
+        "api": ">=1,<3", "licenca": "MIT",
         "tipos": ["tema"], "tema": {}, "pagina": PAGINA}),  # (noqa-acento)
         encoding="utf-8")
     a07 = _a07()

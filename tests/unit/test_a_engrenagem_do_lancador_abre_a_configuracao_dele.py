@@ -369,7 +369,7 @@ def test_a_extensao_esperando_o_sim_fica_sem_a_engrenagem(
 
 @pytest.mark.parametrize("mudanca", [
     {"permissoes": ["lancador", "rede:local"]},  # (noqa-acento)
-    {"aviso": "Esta versão apaga a configuração do programa."},  # (noqa-acento)
+    {"aviso": "Esta versão apaga a configuração do programa."},
 ])
 def test_o_sim_que_nao_esta_em_dia_nao_abre_e_fica_sem_a_engrenagem(
         mudanca, lar, ctx, tmp_path, monkeypatch) -> None:  # noqa: F811

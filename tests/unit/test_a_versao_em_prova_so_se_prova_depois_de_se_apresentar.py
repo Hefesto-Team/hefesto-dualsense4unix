@@ -68,7 +68,7 @@ def test_a_versao_em_prova_que_nao_se_apresentou_segue_em_prova(
 
 @pytest.mark.parametrize("permissoes", [["bluetooth"], ["rede:local"]])  # (noqa-acento)
 def test_a_versao_em_prova_sem_porta_se_prova_pelo_tempo(
-        lar: Lugares, monkeypatch: pytest.MonkeyPatch, permissoes: list[str],  # (noqa-acento)
+        lar: Lugares, monkeypatch: pytest.MonkeyPatch, permissoes: list[str],
 ) -> None:
     """D-2911-A-VERSAO-EM-PROVA-SO-SE-PROVA-DEPOIS-DE-SE-APRESENTAR: sem porta por desenho, o
     tempo de estável basta, como antes."""
