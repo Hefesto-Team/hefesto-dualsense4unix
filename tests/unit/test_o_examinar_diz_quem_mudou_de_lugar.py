@@ -579,7 +579,7 @@ def test_o_ja_movi_das_sugestoes_tambem_rele(disco: Path) -> None:
     aberta = _ler(_teclado("9-1"), _dongle("9-5"), _webcam("9-4"))
     lidas, mensagens = _na_pagina([
         _js(aberta),
-        _clicar('.modo[data-modo="ideal"]'),
+        _clicar('.modo[data-vista="ideal"]'),
         _LER_O_JA_MOVI,
         _clicar(_O_JA_MOVI),
         _LER,
@@ -748,7 +748,7 @@ def test_a_sugestao_nunca_manda_para_dentro_do_hub_desenhado(disco: Path) -> Non
     assert hub in {f["nome"] for f in aberta["faces"]}
     lidas, _ = _na_pagina([
         _js(aberta),
-        _clicar('.modo[data-modo="ideal"]'),
+        _clicar('.modo[data-vista="ideal"]'),
         _LER,
     ])
     sugestoes = lidas[2]["painel"]

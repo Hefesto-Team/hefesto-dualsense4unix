@@ -310,7 +310,7 @@ def test_o_hub_que_sai_e_uma_linha_so(
 
 def test_a_pagina_do_ensaio_tem_a_cadeia_e_a_quarta_aba() -> None:
     texto = pagina_do_mapa.pagina()
-    assert 'data-modo="registro"' in texto and 'id="registro"' in texto
+    assert 'data-vista="registro"' in texto and 'id="registro"' in texto
     assert "Conectado agora</h3>" not in texto, "a lista é a cadeia"
     assert ">A cadeia</h3>" in texto
     assert 'id="registro-copiar"' in texto and ">Copiar</button>" in texto
@@ -323,7 +323,7 @@ def test_a_cadeia_e_o_registro_entraram_na_copia_do_produto() -> None:
     e a lista velha não volta, nem no que o gerador escreve nem no arquivo que o produto serve."""
     servida = (onde.PUBLICADO / "mapa-das-portas.html").read_text(encoding="utf-8")
     for texto in (pagina_do_mapa.pagina(), servida):
-        assert 'data-modo="registro"' in texto and 'id="registro"' in texto
+        assert 'data-vista="registro"' in texto and 'id="registro"' in texto
         assert ">A cadeia</h3>" in texto
         assert "Conectado agora</h3>" not in texto, "a lista é a cadeia"
 
