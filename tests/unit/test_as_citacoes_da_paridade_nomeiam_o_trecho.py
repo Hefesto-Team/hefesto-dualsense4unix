@@ -44,7 +44,8 @@ NOMEADAS = (
     ("porque", "A frase da PAUSA", "`texto_da_pausa` em app/actions/jogar/painel.py:527"),
     ("porque", "A palavra do transporte",
      "`palavra_do_transporte` em app/actions/home_actions.py:653"),
-    ("porque", "Microfone — o medidor", f"{INTERFACE}controles_vivos.py:780 (`MicMonitor`)"),
+    ("porque", "Microfone — o medidor",
+     "src/hefesto_dualsense4unix/app/mic_monitor.py:135 (`MicMonitor`)"),
     ("porque", "A linha do teto", "app/telas/vibracao.py:52-60 (`_escada`)"),
     ("porque", "\"Ver detalhes\"", "`SEM_FONTE` em interface/sistema.py:92"),
 )
