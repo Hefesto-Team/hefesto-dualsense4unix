@@ -135,7 +135,7 @@ check_daemon_installed() {
 
 check_venv_da_arvore() {
     esta_instalacao_e_um_checkout || return 0
-    [[ -d "${ROOT_DIR}/.venv" ]] || return 0
+    [[ -d "${ROOT_DIR}/.venv" ]] || { _avisa_a_partida_que_falhou; return 0; }
     # shellcheck source=scripts/lib/saude_da_venv.sh
     source "${ROOT_DIR}/scripts/lib/saude_da_venv.sh"
     local motivo

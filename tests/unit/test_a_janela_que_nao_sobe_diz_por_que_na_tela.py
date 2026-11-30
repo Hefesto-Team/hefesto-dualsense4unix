@@ -50,9 +50,18 @@ def _versao_do_sistema() -> tuple[int, int]:
 
 
 @contextmanager
-def _broker_de_mentira(pasta: Path) -> Iterator[tuple[str, list[str]]]:
-    """Um soquete UNIX que responde `ok` a cada linha e guarda as linhas recebidas."""
-    caminho = str(pasta / "b.sock")
+def _broker_de_mentira() -> Iterator[tuple[str, list[str]]]:
+    """Um soquete UNIX que responde `ok` a cada linha e guarda as linhas recebidas.
+
+    Mora numa pasta curta própria (o `tmp_path` passa do limite do AF_UNIX), apagada no fim.
+    """
+    with tempfile.TemporaryDirectory() as curta, _servir(Path(curta) / "b.sock") as servido:
+        yield servido
+
+
+@contextmanager
+def _servir(soquete: Path) -> Iterator[tuple[str, list[str]]]:
+    caminho = str(soquete)
     recebidas: list[str] = []
     servidor = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     servidor.bind(caminho)
@@ -166,8 +175,7 @@ def test_o_ping_da_unit_gerada_chega_ao_broker_sem_a_venv(tmp_path: Path) -> Non
     assert argv[1] == "-I" and "-m" not in argv, argv
     assert str(venv) not in exec_start
     assert Path(argv[2]).is_file() and Path(argv[2]).parent.parent.name == "hefesto-dualsense4unix"
-    pasta = Path(tempfile.mkdtemp())
-    with _broker_de_mentira(pasta) as (soquete, recebidas):
+    with _broker_de_mentira() as (soquete, recebidas):
         saida = subprocess.run(
             argv, capture_output=True, timeout=30, check=False,
             env={"PATH": "/usr/bin:/bin", "HEFESTO_BROKER_SOCKET": soquete},
@@ -191,8 +199,7 @@ def test_o_ping_avulso_e_o_do_pacote_falam_a_mesma_linha_no_mesmo_soquete() -> N
     avulso = _modulo(PING, "ping_da_presenca_avulso")
     assert avulso.DEFAULT_SOCKET_PATH == pacote.DEFAULT_SOCKET_PATH
     assert avulso.SOCKET_PATH_ENV == pacote.SOCKET_PATH_ENV
-    pasta = Path(tempfile.mkdtemp())
-    with _broker_de_mentira(pasta) as (soquete, recebidas):
+    with _broker_de_mentira() as (soquete, recebidas):
         cliente = pacote.HidrawBrokerClient(soquete)
         try:
             assert cliente.ping() is True
@@ -206,8 +213,9 @@ def test_o_ping_avulso_e_o_do_pacote_falam_a_mesma_linha_no_mesmo_soquete() -> N
 def _condicao_do_drop_in(pasta: Path, venv: Path) -> tuple[Path, list[str]]:
     casa, _ = _rodar_o_install_de_mentira(pasta, venv, com_presenca=False)
     drop_in = casa / ".config/systemd/user/hefesto-dualsense4unix.service.d/10-a-venv-sa.conf"
-    texto = drop_in.read_text(encoding="utf-8")
-    return casa, shlex.split(_diretiva(texto, "ExecCondition"))
+    linha = _diretiva(drop_in.read_text(encoding="utf-8"), "ExecCondition")
+    assert "$" not in linha and "%" not in linha, linha
+    return casa, shlex.split(linha)
 
 
 def _estado(casa: Path) -> Path:
@@ -219,8 +227,7 @@ def test_a_condicao_da_venv_doente_pula_grava_e_avisa_o_broker(tmp_path: Path) -
     arvore.mkdir()
     venv = _venv(arvore, doente=True)
     casa, argv = _condicao_do_drop_in(tmp_path / "install", venv)
-    pasta = Path(tempfile.mkdtemp())
-    with _broker_de_mentira(pasta) as (soquete, recebidas):
+    with _broker_de_mentira() as (soquete, recebidas):
         saida = subprocess.run(
             argv, capture_output=True, text=True, timeout=60, check=False,
             env={"PATH": "/usr/bin:/bin", "HOME": str(casa), "XDG_STATE_HOME": str(casa / "estado"),
@@ -240,8 +247,7 @@ def test_a_condicao_da_venv_sa_deixa_subir_e_apaga_o_motivo_antigo(tmp_path: Pat
     casa, argv = _condicao_do_drop_in(tmp_path / "install", venv)
     _estado(casa).parent.mkdir(parents=True)
     _estado(casa).write_text("a .venv era velha\n", encoding="utf-8")
-    pasta = Path(tempfile.mkdtemp())
-    with _broker_de_mentira(pasta) as (soquete, recebidas):
+    with _broker_de_mentira() as (soquete, recebidas):
         saida = subprocess.run(
             argv, capture_output=True, text=True, timeout=60, check=False,
             env={"PATH": "/usr/bin:/bin", "HOME": str(casa), "XDG_STATE_HOME": str(casa / "estado"),
@@ -326,25 +332,41 @@ def _funcao_do_doctor(nome: str) -> str:
     return texto[inicio:texto.index("\n}\n", inicio) + 3]
 
 
-def test_o_doctor_avisa_a_partida_que_falhou_e_cala_quando_nao_ha(tmp_path: Path) -> None:
-    roteiro = (
-        'warn() { printf "[WARN] %s\\n" "$*"; }\n'
-        "conselho_de_instalacao() { printf 'rode ./install.sh'; }\n"
-        + _funcao_do_doctor("_avisa_a_partida_que_falhou")
-        + "\n_avisa_a_partida_que_falhou\n"
-    )
+@pytest.mark.parametrize("venv", ["sa", "ausente"])
+def test_o_doctor_avisa_a_partida_que_falhou_e_cala_quando_nao_ha(
+    tmp_path: Path, venv: str
+) -> None:
+    """O `check_venv_da_arvore` de verdade, com a venv sã ou sem a pasta da venv."""
+    arvore = tmp_path / "arvore"
+    (arvore / "scripts/lib").mkdir(parents=True)
+    (arvore / "scripts/lib/saude_da_venv.sh").write_text(
+        SAUDE.read_text(encoding="utf-8"), encoding="utf-8")
+    if venv == "sa":
+        _venv(arvore, doente=False)
+    roteiro = "\n".join([
+        'pass() { printf "[ OK ] %s\\n" "$*"; }',
+        'warn() { printf "[WARN] %s\\n" "$*"; }',
+        'fail() { printf "[FAIL] %s\\n" "$*"; }',
+        "esta_instalacao_e_um_checkout() { return 0; }",
+        "conselho_de_instalacao() { printf 'rode ./install.sh'; }",
+        _funcao_do_doctor("check_venv_da_arvore"),
+        _funcao_do_doctor("_avisa_a_partida_que_falhou"),
+        "check_venv_da_arvore",
+    ])
 
     def doctor(estado: Path) -> str:
         return subprocess.run(
             ["bash", "-c", roteiro], capture_output=True, text=True, timeout=30, check=False,
-            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_STATE_HOME": str(estado)},
+            env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "ROOT_DIR": str(arvore),
+                 "XDG_STATE_HOME": str(estado)},
         ).stdout
 
-    assert doctor(tmp_path / "vazio") == ""
+    assert "[WARN]" not in doctor(tmp_path / "vazio")
     gravado = tmp_path / "estado" / "hefesto-dualsense4unix"
     gravado.mkdir(parents=True)
     (gravado / "partida-que-falhou").write_text("o python da .venv não roda\n", encoding="utf-8")
     dito = doctor(tmp_path / "estado")
+    assert "[FAIL]" not in dito, dito
     assert "[WARN]" in dito and "o python da .venv não roda" in dito and "./install.sh" in dito
 
 
@@ -367,8 +389,39 @@ def test_o_install_apaga_o_motivo_quando_a_venv_volta_sa(tmp_path: Path) -> None
     assert not (estado / "partida-que-falhou").exists()
 
 
-def test_o_uninstall_tira_o_ping_o_drop_in_e_o_motivo() -> None:
+def _trechos_do_uninstall() -> str:
     texto = (RAIZ / "uninstall.sh").read_text(encoding="utf-8")
-    assert "hefesto-dualsense4unix.service.d/10-a-venv-sa.conf" in texto
-    assert "hefesto-dualsense4unix/partida" in texto
-    assert "partida-que-falhou" in texto
+    estados = texto[texto.index("readonly ESTADO_DO_XDG="):]
+    estados = estados[:estados.index("\nfi\n") + 4]
+    linhas = [x for x in texto.splitlines()
+              if "hefesto-dualsense4unix.service.d" in x and x.startswith(("rm ", "rmdir "))]
+    assert len(linhas) == 2, linhas
+    marca = 'if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix/partida" ]]'
+    partida = texto[texto.index(marca):]
+    partida = partida[:partida.index("\ndone\n") + 6]
+    return estados + "\n".join(linhas) + "\n" + partida
+
+
+def test_o_uninstall_tira_o_ping_o_drop_in_e_o_motivo(tmp_path: Path) -> None:
+    """O que o install pôs na partida sai pelos trechos de verdade do `uninstall.sh`."""
+    arvore = tmp_path / "arvore"
+    arvore.mkdir()
+    venv = _venv(arvore, doente=True)
+    casa, _ = _rodar_o_install_de_mentira(tmp_path / "install", venv, com_presenca=False)
+    drop_in = casa / ".config/systemd/user/hefesto-dualsense4unix.service.d/10-a-venv-sa.conf"
+    partida = casa / ".local/share/hefesto-dualsense4unix/partida"
+    assert drop_in.is_file() and (partida / "ping_da_presenca.py").is_file()
+    estado = casa / ".local/state/hefesto-dualsense4unix"
+    estado.mkdir(parents=True)
+    (estado / "partida-que-falhou").write_text("velha\n", encoding="utf-8")
+    roteiro = (
+        "set -u\n"
+        f'case "${{HOME}}" in "{casa}") ;; *) echo "HOME de verdade" >&2; exit 90 ;; esac\n'
+        "log() { :; }\nAPP_ID=hefesto-dualsense4unix\n" + _trechos_do_uninstall() + "\n"
+    )
+    feito = subprocess.run(["bash", "-c", roteiro], capture_output=True, text=True, timeout=30,
+                           check=False, env={"HOME": str(casa), "PATH": "/usr/bin:/bin"})
+    assert feito.returncode == 0, feito.stderr
+    assert not drop_in.exists() and not drop_in.parent.exists()
+    assert not partida.exists()
+    assert not (estado / "partida-que-falhou").exists()
