@@ -719,12 +719,13 @@ class AparelhoRetransmitido:
 
     def _puxar(self) -> None:
         import errno
-        import select
         import struct
         from types import SimpleNamespace
 
+        from hefesto_dualsense4unix.utils.espera import prontos_para_ler
+
         quadro = struct.Struct("llHHi")
-        if not select.select([self._sock], [], [], 0)[0]:
+        if not prontos_para_ler([self._sock], 0):
             return
         dado = self._sock.recv(quadro.size * 128)
         if not dado:
