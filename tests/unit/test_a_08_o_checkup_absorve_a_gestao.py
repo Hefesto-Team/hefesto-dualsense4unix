@@ -152,8 +152,10 @@ def test_o_dono_mostra_o_nome_ou_p_n() -> None:
 
 @pytest.mark.parametrize("digitado, gravado", [("Ana", "Ana"), ("", ""), ("P2", ""), (" p 2 ", "")])
 def test_escrever_o_dono_grava_no_alias_e_apagar_volta_ao_p_n(
-        digitado: str, gravado: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        digitado: str, gravado: str, monkeypatch: pytest.MonkeyPatch,
+        tmp_path: pathlib.Path) -> None:
     """MORDIDA: tire o `_SO_O_NUMERO` → «P2» vira nome gravado e reprova."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     from hefesto_dualsense4unix.interface.pacotes import nome_do_jogador
     pac = _pac()
     chamadas: list[tuple[str, str]] = []

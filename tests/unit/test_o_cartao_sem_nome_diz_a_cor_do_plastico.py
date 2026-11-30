@@ -86,7 +86,9 @@ def test_a_linha_que_ja_diz_a_cor_segue_com_o_numero() -> None:
 @pytest.mark.parametrize("digitado, gravado", [
     ("Cosmic Red", ""), ("DualSense", "DualSense"), ("P1", ""), ("Ana", "Ana")])
 def test_a_cor_no_campo_do_dono_nao_vira_nome_gravado(
-        digitado: str, gravado: str, monkeypatch: pytest.MonkeyPatch) -> None:
+        digitado: str, gravado: str, monkeypatch: pytest.MonkeyPatch,
+        tmp_path: pathlib.Path) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chamadas: list[tuple[str, str]] = []
 
     class _Escrita:
@@ -121,7 +123,9 @@ def test_o_controle_sem_linha_na_mesa_nao_ganha_o_modelo(
     assert colunas[UNIQS[0]]["dono"] == MODELO_GENERICO
 
 
-def test_sem_linha_na_mesa_o_modelo_digitado_e_nome(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_sem_linha_na_mesa_o_modelo_digitado_e_nome(
+        monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     chamadas: list[tuple[str, str]] = []
 
     class _Escrita:
