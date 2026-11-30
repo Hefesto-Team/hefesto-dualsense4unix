@@ -1,10 +1,11 @@
-"""O manual cita só o que o `status` imprime.
+"""O manual cita só o que o `status` imprime (30/11/2026).
 
-A régua roda o comando pelo `CliRunner` com o serviço de mentira (nenhum controle; um no cabo e
-um no rádio, P1 e P2) e guarda a saída. Cada trecho entre crases que uma página de `docs/usage/`
-põe na mesma frase depois de «`hefesto-dualsense4unix status`» com «mostra» tem de estar na saída
-do caso que a página descreve; a frase sem trecho entre crases reprova (a régua não passa vazia).
-A fonte viva é a saída do comando, nunca outra página.
+A sprint O-STATUS-DO-MANUAL-E-O-QUE-O-COMANDO-IMPRIME-01. A régua roda o comando pelo `CliRunner`
+com o serviço de mentira (nenhum controle; um no cabo e um no rádio, P1 e P2) e guarda a saída.
+Cada trecho entre crases que uma página de `docs/usage/` põe na mesma frase depois de
+«`hefesto-dualsense4unix status`» com «mostra» tem de estar na saída do caso que a página descreve;
+a frase sem trecho entre crases reprova (a régua não passa vazia). A fonte viva é a saída do
+comando, nunca outra página.
 """
 from __future__ import annotations
 

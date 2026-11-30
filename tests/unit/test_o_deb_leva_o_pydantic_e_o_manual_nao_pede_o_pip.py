@@ -1,9 +1,9 @@
-"""O `.deb` leva o pydantic 2 na venv dele, e o manual não manda instalá-lo à mão.
+"""O `.deb` leva o pydantic 2 na venv dele, e o manual não manda instalá-lo à mão (30/11/2026).
 
-A fonte viva é o `scripts/build_deb.sh`: enquanto ele cria a venv (`-m venv`) e instala o
-produto na venv com o pip da venv, nenhuma folha de `docs/usage/` nem o `README.md` pode mandar
-`pip install` do pydantic. O trecho do manual que explica o erro cita o caminho da venv e o
-`/usr/bin` que o script grava.
+A sprint O-DEB-LEVA-O-PYDANTIC-E-O-MANUAL-PARA-DE-PEDIR-O-PIP-01. A fonte viva é o
+`scripts/build_deb.sh`: enquanto ele cria a venv (`-m venv`) e instala o produto na venv com o pip
+da venv, nenhuma folha de `docs/usage/` nem o `README.md` pode mandar `pip install` do pydantic. O
+trecho do manual que explica o erro cita o caminho da venv e o `/usr/bin` que o script grava.
 """
 from __future__ import annotations
 

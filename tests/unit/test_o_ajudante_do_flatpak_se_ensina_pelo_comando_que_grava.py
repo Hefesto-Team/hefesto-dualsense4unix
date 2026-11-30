@@ -1,10 +1,11 @@
 """O ajudante do Flatpak se ensina pelo comando que grava, em todo texto que o menciona.
 
-A fonte viva é o ramo do sandbox do `scripts/install-host-udev.sh`, que imprime o comando que
-grava (`sudo bash "$(flatpak info --show-location <id>)/files/bin/install-host-udev.sh"`).
-Toda linha de `docs/usage/*.md`, do `README.md` e do `scripts/build_flatpak.sh` que mostra o
-ajudante do Flatpak tem de trazer esse comando, e nenhuma usa `flatpak run --command=`, que
-roda o ajudante dentro do sandbox, onde ele não grava.
+A sprint O-AJUDANTE-DO-FLATPAK-SE-ENSINA-PELO-COMANDO-QUE-GRAVA-01, 30/11/2026. A fonte viva é o
+ramo do sandbox do `scripts/install-host-udev.sh`, que imprime o comando que grava (`sudo bash
+"$(flatpak info --show-location <id>)/files/bin/install-host-udev.sh"`). Toda linha de
+`docs/usage/*.md`, do `README.md` e do `scripts/build_flatpak.sh` que mostra o ajudante do Flatpak
+tem de trazer esse comando, e nenhuma usa `flatpak run --command=`, que roda o ajudante dentro do
+sandbox, onde ele não grava.
 """
 from __future__ import annotations
 
