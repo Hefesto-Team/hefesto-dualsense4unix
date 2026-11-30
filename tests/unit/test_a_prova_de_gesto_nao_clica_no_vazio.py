@@ -35,53 +35,61 @@ def _pacotes() -> Any:
     return pacotes
 
 
-def _o_que_a_prova_clica(alvo: Path, *, incluir_perigosos: bool) -> tuple[list[str], list[str]]:
-    """O que `Piloto._provar_no_aparelho` clicaria e pularia nesta página."""
+def _o_que_a_prova_clica(
+        alvo: Path, *, incluir_perigosos: bool) -> tuple[list[str], list[str], set[str], set[str]]:
+    """O que `Piloto._provar_no_aparelho` clicaria e pularia, e os dois lados que ele junta."""
     from hefesto_dualsense4unix.interface import regua_do_mockup
 
     pacotes = _pacotes()
     registrados = {n for (p, n) in pacotes.GESTOS if p in (PAGINA, "*")}
     da_pagina = regua_do_mockup._gestos_cravados(alvo.read_text(encoding="utf-8"))
     perigosos = set() if incluir_perigosos else pacotes.perigosos()
-    return regua_do_mockup._alvos_a_clicar(da_pagina, registrados, PAGINA, perigosos)
+    clicados, pulados = regua_do_mockup._alvos_a_clicar(
+        da_pagina, registrados, PAGINA, perigosos)
+    return clicados, pulados, {g.nome for g in da_pagina}, registrados
 
 
 GESTOS_DO_SOM = ("mic-retorno", "volume-padrao", "volume", "rota")
 
+GESTOS_QUE_MEXEM_NO_SOM = ("volume-padrao", "volume", "rota")
+
 
 @pytest.mark.parametrize("alvo", [PUBLICADO, ENSAIO], ids=["publicado", "mockup"])
 def test_a_prova_clica_todo_botao_da_coluna_do_som(alvo: Path) -> None:
-    """MORDIDA 1: com `--incluir-perigosos` os quatro gestos do som entram na fila, nos dois.
+    """MORDIDA 1: os quatro gestos do som entram na fila com botão na página e dono no registro.
 
-    É o defeito de 29/08 voltando: a prova deu verde sobre dois botões que nunca clicava. Tire o
-    `@gesto(..., "mic-retorno")` ou o `data-gesto="volume-padrao"` da página e o botão sai da fila
-    sem que nada o diga.
+    É o defeito de 29/08 voltando: a prova deu verde sobre dois botões que nunca clicava. A fila
+    junta a página e o registro, então o gesto de um lado só ainda entra na fila e cai no vazio (sem
+    dono, ou sem botão): a régua cobra os dois lados de cada gesto, além da fila.
     """
-    clicados, pulados = _o_que_a_prova_clica(alvo, incluir_perigosos=True)
+    clicados, pulados, na_pagina, registrados = _o_que_a_prova_clica(alvo, incluir_perigosos=True)
     assert not pulados, f"sem perigosos a prova não devia pular nada: {pulados}"
     for gesto in GESTOS_DO_SOM:
         assert gesto in clicados, (
             f"a prova botão a botão deixou de clicar `{gesto}` em {alvo.name}: fila {clicados}"
         )
+        assert gesto in na_pagina, f"`{gesto}` está na fila e {alvo.name} não tem o botão dele"
+        assert gesto in registrados, f"`{gesto}` está na fila e nenhum `@gesto` o atende"
 
 
 @pytest.mark.parametrize("alvo", [PUBLICADO, ENSAIO], ids=["publicado", "mockup"])
-def test_o_botao_do_som_que_a_prova_nao_clica_esta_declarado_perigoso(alvo: Path) -> None:
-    """MORDIDA 2: o que mexe na máquina fica de fora DECLARADO, nunca sumido.
+def test_a_prova_sozinha_nao_mexe_no_som_de_quem_usa(alvo: Path) -> None:
+    """MORDIDA 2: sem `--incluir-perigosos`, a rota e os dois volumes ficam de fora, declarados.
 
-    Sem `--incluir-perigosos` cada gesto do som ou entra na fila ou vem nos `pulados`, e todo
-    pulado está na lista derivada do registro (`grava=`), que a prova imprime.
+    Os três mudam o som do aparelho de quem usa; o registro os declara pelo `grava=` e a prova os
+    imprime como pulados. Tire o `grava=` do `@gesto(..., "rota", ...)` e a rota entra na fila.
     """
     pacotes = _pacotes()
-    clicados, pulados = _o_que_a_prova_clica(alvo, incluir_perigosos=False)
-    for gesto in GESTOS_DO_SOM:
-        assert gesto in clicados or gesto in pulados, (
-            f"`{gesto}` não está nem na fila nem nos pulados de {alvo.name}: a prova o perdeu"
+    clicados, pulados, _na_pagina, _registrados = _o_que_a_prova_clica(
+        alvo, incluir_perigosos=False)
+    for gesto in GESTOS_QUE_MEXEM_NO_SOM:
+        assert gesto in pulados and gesto not in clicados, (
+            f"`{gesto}` entrou na fila da prova sem `--incluir-perigosos` em {alvo.name}: a prova "
+            f"mexeria no som de quem usa. Fila {clicados}"
         )
-    declarados = {nome for (_pagina, nome) in pacotes.perigosos()}
-    assert set(pulados) <= declarados, (
-        f"a prova pulou {sorted(set(pulados) - declarados)} sem o registro declarar o perigo"
-    )
+        assert pacotes.GESTOS_QUE_MEXEM.get((PAGINA, gesto), "").strip(), (
+            f"`{gesto}` ficou de fora sem a razão declarada no registro"
+        )
 
 
 def test_todo_botao_de_rota_tem_dono_na_fileira() -> None:
