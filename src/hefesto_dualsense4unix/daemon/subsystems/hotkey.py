@@ -670,7 +670,9 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
     return _ciclar_ponte
 
 
-def build_profile_cycle_callback(daemon: DaemonProtocol, direction: int) -> Any:
+def build_profile_cycle_callback(
+    daemon: DaemonProtocol, direction: int, trava: asyncio.Lock | None = None
+) -> Any:
     """Cria o callback on_next (+1) / on_prev (-1): cicla para o perfil
     seguinte/anterior e o ativa — triggers + LEDs + key_bindings + marca ativo +
     notifica — reusando ProfileManager.activate, o MESMO caminho do profile.switch
@@ -688,6 +690,7 @@ def build_profile_cycle_callback(daemon: DaemonProtocol, direction: int) -> Any:
     a ativação levanta. Backend sem a rota: sem pisca. O sleep roda em task
     própria (não bloqueia o poll loop).
     """
+    trava_do_ciclo = trava if trava is not None else asyncio.Lock()
 
     async def _cycle() -> None:
         import functools
@@ -701,40 +704,41 @@ def build_profile_cycle_callback(daemon: DaemonProtocol, direction: int) -> Any:
             logger.info("profile_cycle_skip_native_mode")
             return
 
-        manager = gerente_do_daemon(daemon, store=daemon.store)
-        profiles = os_perfis_de_escolher(await daemon._run_blocking(manager.list_profiles))
-        if len(profiles) < 2:
-            logger.info("profile_cycle_skip", n=len(profiles))
-            return
-        names = [p.name for p in profiles]
-        active = daemon.store.active_profile
-        idx = names.index(active) if active in names else 0
-        target = names[(idx + direction) % len(names)]
+        async with trava_do_ciclo:
+            manager = gerente_do_daemon(daemon, store=daemon.store)
+            profiles = os_perfis_de_escolher(await daemon._run_blocking(manager.list_profiles))
+            if len(profiles) < 2:
+                logger.info("profile_cycle_skip", n=len(profiles))
+                return
+            names = [p.name for p in profiles]
+            active = daemon.store.active_profile
+            idx = names.index(active) if active in names else 0
+            target = names[(idx + direction) % len(names)]
 
-        pintar = getattr(daemon.controller, "pintar_lightbar_sem_lembrar", None)
-        devolver = getattr(daemon.controller, "restaurar_lightbar_do_perfil", None)
-        if pintar is not None:
-            with contextlib.suppress(Exception):
-                await daemon._run_blocking(pintar, (255, 255, 255))
-        try:
+            pintar = getattr(daemon.controller, "pintar_lightbar_sem_lembrar", None)
+            devolver = getattr(daemon.controller, "restaurar_lightbar_do_perfil", None)
             if pintar is not None:
-                await asyncio.sleep(0.12)
-            lock_antes = getattr(daemon.store, "_manual_profile_lock_until", 0.0)
-            daemon.store.mark_manual_profile_lock(
-                _time.monotonic() + MANUAL_PROFILE_LOCK_SEC
-            )
-            try:
-                profile = await daemon._run_blocking(
-                    functools.partial(manager.activate, target, origin="manual")
-                )
-            except Exception:
-                daemon.store.mark_manual_profile_lock(lock_antes)
-                raise
-        finally:
-            if pintar is not None and devolver is not None:
                 with contextlib.suppress(Exception):
-                    await daemon._run_blocking(devolver)
-        logger.info("profile_cycled", direction=direction, to=profile.name)
+                    await daemon._run_blocking(pintar, (255, 255, 255))
+            try:
+                if pintar is not None:
+                    await asyncio.sleep(0.12)
+                lock_antes = getattr(daemon.store, "_manual_profile_lock_until", 0.0)
+                daemon.store.mark_manual_profile_lock(
+                    _time.monotonic() + MANUAL_PROFILE_LOCK_SEC
+                )
+                try:
+                    profile = await daemon._run_blocking(
+                        functools.partial(manager.activate, target, origin="manual")
+                    )
+                except Exception:
+                    daemon.store.mark_manual_profile_lock(lock_antes)
+                    raise
+            finally:
+                if pintar is not None and devolver is not None:
+                    with contextlib.suppress(Exception):
+                        await daemon._run_blocking(devolver)
+            logger.info("profile_cycled", direction=direction, to=profile.name)
 
     return _cycle
 
@@ -2482,9 +2486,11 @@ class _AtosDoGesto:
 
     def __init__(self, daemon: Any) -> None:
         self.daemon = daemon
+        self._tarefas: set[asyncio.Task[Any]] = set()
+        trava_do_ciclo = asyncio.Lock()
         self._corrotinas: dict[str, Any] = {
-            "perfil_seguinte": build_profile_cycle_callback(daemon, +1),
-            "perfil_anterior": build_profile_cycle_callback(daemon, -1),
+            "perfil_seguinte": build_profile_cycle_callback(daemon, +1, trava_do_ciclo),
+            "perfil_anterior": build_profile_cycle_callback(daemon, -1, trava_do_ciclo),
             "modo_seguinte": build_next_bridge_callback(daemon),
             "mascara_seguinte": build_next_mask_callback(daemon),
         }
@@ -2580,7 +2586,11 @@ class _AtosDoGesto:
         def _no_laco() -> None:
             resultado = self.fazer(ag.GESTO_DO_PS, escolha, quem)
             if asyncio.iscoroutine(resultado):
-                asyncio.get_running_loop().create_task(resultado)
+                from hefesto_dualsense4unix.integrations.hotkey_daemon import (
+                    lancar_a_corrotina_do_gesto,
+                )
+
+                lancar_a_corrotina_do_gesto(ag.GESTO_DO_PS, resultado, self._tarefas, de=quem)
 
         if laco is not None and not laco.is_closed():
             laco.call_soon_threadsafe(_no_laco, context=ctx)
