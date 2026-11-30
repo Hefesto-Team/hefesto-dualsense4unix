@@ -206,9 +206,10 @@ def test_o_codeql_le_as_tres_linguagens_com_o_config_e_na_tag() -> None:
 
 
 def test_o_config_ignora_as_copias_congeladas() -> None:
+    """O config ignora só as cópias congeladas que existem; a pasta que sai do mockup sai dali."""
     ignorados = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))["paths-ignore"]
-    assert "docs/research/**" in ignorados and "mockup/congelados/**" in ignorados
-    assert (RAIZ / "mockup" / "congelados").is_dir()
+    assert "docs/research/**" in ignorados
+    assert ("mockup/congelados/**" in ignorados) == (RAIZ / "mockup" / "congelados").is_dir()
 
 
 def test_a_regua_de_prosa_fecha_o_script_que_tem_atributo_na_tag_de_fechamento() -> None:
