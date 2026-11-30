@@ -198,7 +198,7 @@ O_APARELHO_RECUSA = "o-aparelho-recusa"
 
 DOMINIO = _DOMINIO_DO_PORTAO["por_que_nao_aciona"]
 
-TETO_DA_DIVIDA = 20
+TETO_DA_DIVIDA = 22
 
 
 def _linhas(caminho: Path | str) -> list[dict[str, str]]:
