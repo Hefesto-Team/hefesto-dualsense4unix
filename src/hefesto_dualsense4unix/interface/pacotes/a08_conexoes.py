@@ -2538,8 +2538,6 @@ PECAS_SO_DE_ALVO = frozenset({"ps"})
 
 
 def onde_a_peca_acende(raiz: str, prefixo: str, peca: str) -> list[str]:
-    """Os seletores que o brilho de uma peça acende: o grupo da peça e, quando o traço do grupo é
-    só o alvo do clique (o círculo `sem-tinta` do PS), o glifo, que é o que se vê no plástico."""
     seletores = [f"{raiz} #{prefixo}{peca}"]
     if peca in PECAS_SO_DE_ALVO:
         seletores.append(f"{raiz} #{prefixo}glifo-{peca}")
@@ -6740,8 +6738,7 @@ def html_da_ficha(ficha: FichaDoTeste) -> str:
 
 
 def css_dos_vistos(vistos: frozenset[str]) -> str:
-    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador; o alvo
-    sem tinta nunca se pinta (o PS acende pelo glifo, como no mapa do cartão)."""
+    """Os botões já apertados acendem no desenho da janela, com o brilho do acionador."""
     from hefesto_dualsense4unix.core.curva_do_analogico import BOTOES_DO_TESTE
 
     pecas = [PECA_DO_BOTAO_DO_TESTE.get(b, b) for b in BOTOES_DO_TESTE if b in vistos]
