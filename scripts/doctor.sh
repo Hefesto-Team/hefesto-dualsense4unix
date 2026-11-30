@@ -143,7 +143,16 @@ check_venv_da_arvore() {
         fail "${motivo} — o Hefesto desta árvore não abre; $(conselho_de_instalacao), que a refaz"
     else
         pass "a .venv da árvore roda no Python do sistema"
+        _avisa_a_partida_que_falhou
     fi
+}
+
+_avisa_a_partida_que_falhou() {
+    local arquivo motivo
+    arquivo="${XDG_STATE_HOME:-${HOME}/.local/state}/hefesto-dualsense4unix/partida-que-falhou"
+    [[ -s "${arquivo}" ]] || return 0
+    motivo="$(head -n 1 "${arquivo}")"
+    warn "a última partida do Hefesto não subiu: ${motivo} — $(conselho_de_instalacao), que apaga esta marca"
 }
 
 _python_do_produto() {

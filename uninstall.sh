@@ -330,6 +330,8 @@ systemctl --user disable hefesto-dualsense4unix.service >/dev/null 2>&1 || true
 rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service"
 systemctl --user disable --now hefesto-dualsense4unix-presenca.service >/dev/null 2>&1 || true
 rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix-presenca.service"
+rm -f "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service.d/10-a-venv-sa.conf"
+rmdir "${HOME}/.config/systemd/user/hefesto-dualsense4unix.service.d" 2>/dev/null || true
 systemctl --user daemon-reload >/dev/null 2>&1 || true
 
 _PY_DOS_PROCESSOS_DO_PRODUTO='
@@ -1631,6 +1633,14 @@ find "${ROOT_DIR}" -type d -name "__pycache__" \
 find "${ROOT_DIR}" -type f -name "*.pyc" \
     -not -path "*/\.git/*" \
     -delete 2>/dev/null || true
+
+if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix/partida" ]]; then
+    log "removendo o ping da presença e o motivo da partida (~/.local/share/hefesto-dualsense4unix/partida)"
+    rm -rf "${HOME}/.local/share/hefesto-dualsense4unix/partida"
+fi
+for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
+    rm -f "${_estado}/partida-que-falhou" "${_estado}/partida-que-falhou.novo"
+done
 
 if [[ -d "${HOME}/.local/share/hefesto-dualsense4unix/glyphs" ]]; then
     log "removendo glyphs do user"

@@ -1638,6 +1638,10 @@ elif [[ ! -d "${VENV_DIR}" ]]; then
     fi
 fi
 
+if [[ "${DRY_RUN:-0}" -ne 1 && -f "${ROOT_DIR}/scripts/partida_que_falhou.py" ]]; then
+    "${_VENV_PYTHON}" -I "${ROOT_DIR}/scripts/partida_que_falhou.py" limpar >/dev/null 2>&1 || true
+fi
+
 _PY_DO_GTK="${VENV_DIR}/bin/python"
 [[ -x "${_PY_DO_GTK}" ]] || _PY_DO_GTK="${_VENV_PYTHON}"
 if ! "${_PY_DO_GTK}" -c \
@@ -3477,6 +3481,37 @@ DAEMON_UNIT_TARGET="${DAEMON_USER_UNIT_DIR}/hefesto-dualsense4unix.service"
 DAEMON_UNIT_NAME="hefesto-dualsense4unix.service"
 PRAZO_DO_DAEMON_NO_AR_S=90
 
+readonly PARTIDA_DIR="${HOME}/.local/share/hefesto-dualsense4unix/partida"
+readonly PING_TARGET="${PARTIDA_DIR}/ping_da_presenca.py"
+readonly PARTIDA_TARGET="${PARTIDA_DIR}/partida_que_falhou.py"
+readonly SAUDE_TARGET="${PARTIDA_DIR}/saude_da_venv.sh"
+readonly DAEMON_DROPIN_DIR="${DAEMON_USER_UNIT_DIR}/${DAEMON_UNIT_NAME}.d"
+readonly DAEMON_DROPIN="${DAEMON_DROPIN_DIR}/10-a-venv-sa.conf"
+
+_python_absoluto_do_sistema() {
+    if [[ -x /usr/bin/python3 ]]; then
+        printf '/usr/bin/python3\n'
+    else
+        command -v python3 2>/dev/null || printf 'python3\n'
+    fi
+}
+
+instalar_a_partida() {
+    local py
+    install -Dm755 "${ROOT_DIR}/scripts/ping_da_presenca.py" "${PING_TARGET}"
+    install -Dm755 "${ROOT_DIR}/scripts/partida_que_falhou.py" "${PARTIDA_TARGET}"
+    install -Dm644 "${ROOT_DIR}/scripts/lib/saude_da_venv.sh" "${SAUDE_TARGET}"
+    py="$(_python_absoluto_do_sistema)"
+    mkdir -p "${DAEMON_DROPIN_DIR}"
+    cat > "${DAEMON_DROPIN}" <<DROPIN
+# A-JANELA-QUE-NAO-SOBE-DIZ-POR-QUE-NA-TELA-01: com a .venv doente (o Python da distribuição
+# subiu, o link quebrou) o serviço não sobe nem queima as tentativas: a condição grava o motivo
+# na pasta de estado do produto, avisa o broker e pula a partida.
+[Service]
+ExecCondition=/bin/bash -c '[ -r ${SAUDE_TARGET} ] || exit 0; . ${SAUDE_TARGET}; venv_condicao_da_partida ${VENV_DIR:-${ROOT_DIR}/.venv} ${py} ${PARTIDA_TARGET} ${PING_TARGET}'
+DROPIN
+}
+
 anotar_o_pedido_ao_servico() {
     local verbo="$1" quem="$2" motivo="${3:-}" pasta arquivo
     pasta="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/${APP_ID}"
@@ -3509,6 +3544,7 @@ elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
         _faria "tirar a MÁSCARA da unit do daemon (a unit está mascarada por 'hefesto-chave off') antes de gravá-la — sem isto o cp escreveria dentro de /dev/null e a unit sumiria no próximo 'hefesto-chave on'"
     fi
     _faria "copiar ${DAEMON_UNIT_TARGET} e recarregar o systemd do usuário"
+    _faria "pôr em ${PARTIDA_DIR} o ping e o motivo da partida, e em ${DAEMON_DROPIN} a condição que pula o serviço com a .venv doente"
     _CHAVE_POSTA="${XDG_CONFIG_HOME:-${HOME}/.config}/${APP_ID}/DESLIGADO-pela-chave.flag"
     if [[ -f "${_CHAVE_POSTA}" ]]; then
         _nao_faria "subir o daemon: o Hefesto está DESLIGADO pela chave (${_CHAVE_POSTA}); a decisão é sua e o ensaio não a desfaz"
@@ -3531,6 +3567,7 @@ else
     fi
 
     cp -f "${DAEMON_UNIT_SRC}" "${DAEMON_UNIT_TARGET}"
+    instalar_a_partida
     systemctl --user daemon-reload >/dev/null 2>&1 || true
 
     _CHAVE_POSTA="${XDG_CONFIG_HOME:-${HOME}/.config}/${APP_ID}/DESLIGADO-pela-chave.flag"
@@ -3601,10 +3638,15 @@ if [[ "${SKIP_SYSTEMD}" -eq 1 ]] || ! command -v systemctl >/dev/null 2>&1; then
 elif [[ ! -f "${PRESENCA_UNIT_SRC}" ]]; then
     warn "unit de presença ausente em assets/ — reinstale o repo"
 elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-    _faria "copiar ${PRESENCA_UNIT_TARGET} e habilitá-la (com o daemon desligado, o controle volta ao sistema depois do login)"
+    _faria "copiar ${PRESENCA_UNIT_TARGET} (o ping pelo Python do sistema, sem a .venv) e habilitá-la (com o daemon desligado, o controle volta ao sistema depois do login)"
 else
     mkdir -p "${DAEMON_USER_UNIT_DIR}"
-    sed "s|__PYTHON__|${VENV_DIR}/bin/python|g" "${PRESENCA_UNIT_SRC}" > "${PRESENCA_UNIT_TARGET}"
+    instalar_a_partida
+    sed "s|^ExecStart=-__PYTHON__ -m hefesto_dualsense4unix.integrations.hidraw_broker_client --ping\$|ExecStart=-$(_python_absoluto_do_sistema) -I ${PING_TARGET}|" \
+        "${PRESENCA_UNIT_SRC}" > "${PRESENCA_UNIT_TARGET}"
+    if grep -q '__PYTHON__' "${PRESENCA_UNIT_TARGET}"; then
+        warn "a unit de presença ficou com o marcador do Python — o controle não volta ao sistema se o Hefesto não subir"
+    fi
     systemctl --user daemon-reload >/dev/null 2>&1 || true
     if systemctl --user enable --now "${PRESENCA_UNIT_NAME}" >/dev/null 2>&1; then
         printf '      presença habilitada (com o daemon desligado, o controle volta ao sistema)\n'
