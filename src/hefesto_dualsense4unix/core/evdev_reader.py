@@ -2568,7 +2568,6 @@ class MotionSensorReader(_EvdevReconnectLoop):
 
     @property
     def mudo(self) -> bool:
-        """O nó falava e calou por `REPOUSO_DO_MUDO_S`; nunca ouvido, ou fechado, é falso."""
         with self._lock:
             ultimo = self._taxa_ultimo_mono
             if ultimo is None or self._active_dev is None:

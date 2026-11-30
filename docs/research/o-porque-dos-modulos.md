@@ -2503,3 +2503,19 @@ Chrome/Wayland em foco, o produto lia `wm_class="unknown"` e o
 
 A docstring de mais de dez linhas volta ao contrato (D-1310-A-DOCSTRING-ACIMA-DE-DEZ-LINHAS-SO-DESCE) e o texto cortado fica no git. Uma linha por arquivo, com a data do corte.
 - 29/11/2026, `tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`: 1 docstring(s), de 53 para 2 linhas; o texto anterior está em `git log -p -- tests/unit/test_o_botao_de_ligar_funciona_e_se_lembra.py`.
+
+## o relógio do mudo do controle de fora (`core/evdev_reader.py`, `daemon/subsystems/coop.py`)
+
+O DualSense calado repousa pelo `PhysicalReportReader` do hidraw. O Pro Controller e o 8BitDo não têm hidraw para ele:
+com o rádio mudo e o nó vivo, o pad ficava no último estado e o analógico inclinado seguia andando. O relógio deles é o
+nó de movimento (« (IMU)» do `hid-nintendo`), que publica um pacote por relatório de estado, com o `MSC_TIMESTAMP`
+mudando sempre: o silêncio dele é o do enlace, não o de uma mão parada.
+
+`MotionSensorReader.mudo` usa o mesmo piso do leitor do hidraw (`REPOUSO_DO_MUDO_S`). Só declara mudo quem já falou
+desde que o nó abriu: nó fechado, sem IMU ou sem o primeiro pacote é «não sei», e o pad segue como sempre seguiu. O
+relógio mora no jogador (`relogio_do_mudo`), não no `motion_reader`, para o giro do de fora não alimentar o que lê o
+`motion_reader`; vale para o pad próprio e para o do P1 emprestado. O pad uinput vai ao centro pelo
+`o_pad_da_peca_muda_repousa`; o do uhid e do gadget só repousa pelo próprio `soltar_por_mudo`, que
+`_o_de_fora_calou_ou_voltou` chama uma vez por virada (e `voltar_do_mudo` na volta). O nó que ainda não existia quando o
+de fora sentou é procurado de novo a cada 10 s: o 8BitDo em X-input nunca o terá, e a pergunta custa uma leitura do
+sysfs a cada tanto, não a cada tique.
