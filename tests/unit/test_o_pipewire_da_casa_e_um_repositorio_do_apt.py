@@ -389,7 +389,7 @@ def _confere(b: Cenario, arquivo: str) -> subprocess.CompletedProcess[str]:
     alvo = b.repo / arquivo
     args = ["gpgv", "--keyring", str(b.chave)]
     args += [str(alvo), str(b.repo / "Release")] if arquivo == "Release.gpg" else [str(alvo)]
-    ambiente = {"LC_ALL": "C", "PATH": "/usr/bin:/bin"}
+    ambiente = {"LC_ALL": "C", "PATH": "/usr/bin:/bin", "HOME": b.env["HOME"]}
     return subprocess.run(args, capture_output=True, text=True, check=False, env=ambiente)
 
 
@@ -428,7 +428,7 @@ def test_publicar_de_novo_troca_a_chave_e_o_apt_segue_lendo(tmp_path: Path) -> N
         capture_output=True,
         text=True,
         check=False,
-        env={"LC_ALL": "C", "PATH": "/usr/bin:/bin"},
+        env={"LC_ALL": "C", "PATH": "/usr/bin:/bin", "HOME": b.env["HOME"]},
     )
     assert r.returncode != 0, r.stderr
     assert _linhas_do_apt_sobre_a_fonte(b) == []
