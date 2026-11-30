@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "texto-em-src": {
-      "data": "2026-11-29",
-      "nota": "809 linhas de comentário e 53052 de docstring, em src/hefesto_dualsense4unix/",
+      "data": "2026-11-30",
+      "nota": "800 linhas de comentário e 52947 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53884,
+      "piso": 53747,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -196,7 +196,6 @@
         "interface/calibrar.py": 122,
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 62,
-        "interface/controles_vivos.py": 137,
         "interface/desenho_da_experimental.py": 427,
         "interface/desenho_dos_lancadores.py": 363,
         "interface/hefesto_vivo.py": 399,
@@ -251,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o contrato das funções novas do conjunto embu-2911, medido na integração",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -807,7 +806,7 @@
         }
       ],
       "unidade": "linhas",
-      "universo": 459
+      "universo": 458
     }
   }
 }
