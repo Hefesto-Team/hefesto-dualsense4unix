@@ -88,11 +88,11 @@ def _piloto(monkeypatch: pytest.MonkeyPatch, pacote: _PacoteQueDorme) -> Any:
         trocas={}, tiques={}, pinturas={}, voltas=0, custos=[], custo_do_ipc=[],
         _contar_mutacoes=lambda: None)
     for metodo in ("_o_que_mandar", "_esperando_o_estado_novo", "_moldes_da_pagina",
-                   "_navegar"):
+                   "_navegar", "_a_mesa_chegou_ao_mapa", "_contar_a_pintura"):
         setattr(piloto, metodo, types.MethodType(getattr(hefesto_vivo.Piloto, metodo), piloto))
     vars(piloto).update(
         _escondida=False, _geracao_na_volta=None, _pintada=None, _ate_a_inteira=0,
-        _com_molduras=False, _moldes={},
+        _com_molduras=False, _moldes={}, _arranjo_sem_a_mesa=False,
         TIQUES_ENTRE_CARGAS_INTEIRAS=hefesto_vivo.Piloto.TIQUES_ENTRE_CARGAS_INTEIRAS)
     return piloto
 
