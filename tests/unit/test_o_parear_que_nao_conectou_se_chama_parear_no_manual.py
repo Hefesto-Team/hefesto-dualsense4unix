@@ -1,10 +1,11 @@
 """O passo a passo do parear nomeia só os botões e as frases que a aba Conexões desenha.
 
-A fonte viva são os rótulos da aba: os textos dos `<button>` da página publicada
-`08-conexoes.html` e as constantes de `a08_conexoes.py` que o código põe dentro de um
-`<button>`. Todo nome em negrito do passo a passo «Parear pela aba Conexões» do
-`docs/usage/bluetooth.md` tem de ser um deles, fora o nome da aba (lido da lista de abas) e os
-botões do controle; toda frase entre «» tem de ser uma constante da aba.
+A sprint O-PAREAR-QUE-NAO-CONECTOU-SE-CHAMA-PAREAR-NO-MANUAL-01, 30/11/2026. A fonte viva são os
+rótulos da aba: os textos dos `<button>` da página publicada `08-conexoes.html` e as constantes de
+`a08_conexoes.py` que o código põe dentro de um `<button>`. Todo nome em negrito do passo a passo
+«Parear pela aba Conexões» do `docs/usage/bluetooth.md` tem de ser um deles, fora o nome da aba
+(lido da lista de abas) e os botões do controle; toda frase entre «» tem de ser uma constante da
+aba.
 """
 from __future__ import annotations
 
@@ -27,6 +28,9 @@ _TAG = re.compile(r"<[^>]+>")
 _CONSTANTE_NO_BOTAO = re.compile(r"<button\b[^>]*>\{([A-Z_][A-Z0-9_]*)\}</button>")
 _NEGRITO = re.compile(r"\*\*([^*]+)\*\*")
 _ENTRE_ASPAS = re.compile(r"«([^»]+)»")
+_BOTAO_DA_LINHA_QUE_NAO_CONECTOU = re.compile(
+    r'<button\b[^>]*\bdata-linha="nao-conectou-[^"]*"[^>]*>(.*?)</button>', re.DOTALL
+)
 
 
 def _junta(texto: str) -> str:
@@ -138,3 +142,36 @@ def test_a_regua_le_o_codigo_e_a_pagina_e_nao_o_manual() -> None:
     assert not as_falhas(manual, sem_parear_no_codigo, pagina, abas)
     falhas = as_falhas(manual, sem_parear_no_codigo, sem_parear_na_pagina, abas)
     assert any("**Parear**" in f for f in falhas), falhas
+
+
+def os_rotulos_da_linha_que_nao_conectou(pagina: str) -> set[str]:
+    """Os textos dos botões das linhas «nao-conectou-…» da página publicada."""
+    return {_junta(_TAG.sub("", t)) for t in _BOTAO_DA_LINHA_QUE_NAO_CONECTOU.findall(pagina)}
+
+
+def o_botao_que_o_manual_da_a_linha_que_nao_conectou(manual: str, codigo: str) -> str | None:
+    """O primeiro negrito do passo a passo depois do selo «Não conectou» (lido do código)."""
+    selo = as_constantes_de_texto(codigo)["NAO_CONECTOU"]
+    secao = _junta(o_passo_a_passo(manual))
+    if f"«{selo}»" not in secao:
+        return None
+    achado = _NEGRITO.search(secao.split(f"«{selo}»", 1)[1])
+    return achado.group(1) if achado else None
+
+
+def test_o_botao_da_linha_que_nao_conectou_e_o_que_o_manual_nomeia() -> None:
+    manual, codigo, pagina, _ = _vivos()
+    rotulos = os_rotulos_da_linha_que_nao_conectou(pagina)
+    assert rotulos, "08-conexoes.html perdeu a linha que não conectou: a régua passaria vazia"
+    assert rotulos == {o_botao_que_o_manual_da_a_linha_que_nao_conectou(manual, codigo)}, rotulos
+
+
+def test_o_rotulo_trocado_so_na_linha_que_nao_conectou_reprova() -> None:
+    manual, codigo, pagina, _ = _vivos()
+    de_mentira = re.sub(
+        r'(data-linha="nao-conectou-[^"]*"[^>]*>)Parear(</button>)', r"\1Tentar\2", pagina
+    )
+    assert de_mentira != pagina
+    assert os_rotulos_da_linha_que_nao_conectou(de_mentira) == {"Tentar"}
+    assert o_botao_que_o_manual_da_a_linha_que_nao_conectou(manual, codigo) == "Parear"
+    assert "Parear" in os_rotulos_de_botao(codigo, de_mentira)

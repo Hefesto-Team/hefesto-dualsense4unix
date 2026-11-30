@@ -14,8 +14,9 @@ Para o que não estiver aqui, abra uma
 ## O controle não aparece pelo cabo
 
 Com o cabo ligado, `hefesto-dualsense4unix status` não lista o controle entre as
-linhas «Controle N» e, quando ele é o único no ar, mostra `nenhum conectado`. Com
-outros controles no ar (P2 a P4), falta só a linha dele, com `USB` no valor.
+linhas «Controle N» e, sem outro controle conectado, mostra `nenhum conectado`.
+Com outros conectados, pelo cabo ou pelo Bluetooth, a tabela traz a linha de cada
+um e falta só a do controle do cabo.
 
 ```bash
 lsusb | grep -i 054c                   # o DualSense é 054c:0ce6 (o Edge, 054c:0df2)
@@ -188,13 +189,13 @@ Nesses jogos (a pasta tem `player.exe` e `Resources/data/project.json`), o «Con
 `AttributeError: module 'pydantic' has no attribute 'ConfigDict'`, no Ubuntu e
 no Pop!_OS 22.04 e 24.04: o `python3-pydantic` do apt é o 1.x, e o Hefesto
 precisa do 2.x. O erro só aparece quando o Hefesto roda sobre o Python do
-sistema, como num pacote Python posto pelo pip fora do `./install.sh`. O
+sistema, fora do ambiente Python que o `./install.sh` e os pacotes criam. O
 `./install.sh`, o `.deb`, o Flatpak e o AppImage levam o pydantic 2 dentro, e
 o `.deb` não pede nada antes.
 
 Com o `.deb`, o erro quer dizer que o comando que roda não é o do pacote:
-`command -v hefesto-dualsense4unix` tem de apontar para `/usr/bin`, que chama o
-ambiente Python do pacote em `/opt/hefesto-dualsense4unix/venv`.
+`command -v hefesto-dualsense4unix` tem de responder `/usr/bin/hefesto-dualsense4unix`,
+que chama o ambiente Python do pacote em `/opt/hefesto-dualsense4unix/venv`.
 
 ## Flatpak: o controle não aparece
 
