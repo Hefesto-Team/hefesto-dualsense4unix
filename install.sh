@@ -9,8 +9,7 @@ Formatos (--format=FMT, ou prompt interativo; default: native):
   native     venv editável + atalho (instalação de desenvolvimento, atual).
   flatpak    build local + flatpak install --user (sandbox GNOME).
   deb        build do .deb + sudo apt install (venv bundlado).
-Atalhos equivalentes: --flatpak, --deb, --native. O --appimage saiu: o instalador o recusa
-sem instalar nada e indica o --flatpak.
+Atalhos equivalentes: --flatpak, --deb, --native.
 
 Flags:
   --dry-run, -n         ENSAIO. Imprime CADA mudança que este script faria —
