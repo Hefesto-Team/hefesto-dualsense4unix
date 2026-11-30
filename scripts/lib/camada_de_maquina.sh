@@ -124,6 +124,17 @@ opcao_do_modprobe() {
     ' "$1" 2>/dev/null
 }
 
+padrao_do_kernel_btusb_autosuspend() {
+    local config
+    config="/boot/config-$(uname -r)"
+    [[ -r "${config}" ]] || return 1
+    if grep -qx 'CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y' "${config}"; then
+        printf 'Y'
+    else
+        printf 'N'
+    fi
+}
+
 install_udev_host() {
     local _udev_args=()
     if [[ "${ABRIR_O_NO:-0}" -eq 1 ]]; then
