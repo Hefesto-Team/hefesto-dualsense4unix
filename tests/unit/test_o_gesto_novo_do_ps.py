@@ -81,7 +81,7 @@ def chamou(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
     """O ato «Próximo perfil» trocado por um anotador de QUEM o pediu."""
     feitos: list[tuple[str, Any]] = []
 
-    def _ciclo(_d: Any, sentido: int) -> Any:
+    def _ciclo(_d: Any, sentido: int, _trava: Any = None) -> Any:
         async def _feito() -> None:
             feitos.append(("perfil+" if sentido > 0 else "perfil-",
                            hotkey_daemon.quem_faz_o_gesto()))
