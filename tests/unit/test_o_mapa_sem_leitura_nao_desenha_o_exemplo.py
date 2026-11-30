@@ -103,6 +103,7 @@ def test_o_piloto_sem_leitura_diz_o_porque_a_pagina(monkeypatch: pytest.MonkeyPa
             perguntas.append(js)
 
     class _Piloto:
+        _leva_do_arranjo = hefesto_vivo.Piloto._leva_do_arranjo
         _arranjo_entregue = hefesto_vivo.Piloto._arranjo_entregue
         _entregar = hefesto_vivo.Piloto._entregar
 
