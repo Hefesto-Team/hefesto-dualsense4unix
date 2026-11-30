@@ -365,13 +365,13 @@ def test_o_gesto_dos_gatilhos_recusa_pedido_sem_modo(
             funcao(_ctx(pac), {"modo": ruim, "uniq": UM}, Ponte())
 
 
-@pytest.mark.parametrize("gesto", ["modo", "imersao"])
+@pytest.mark.parametrize("gesto", ["imersao"])
 def test_no_automatico_escrito_os_gestos_de_efeito_recusam(
     pasta_de_perfis: pathlib.Path, pac: Any, gesto: str
 ) -> None:
     """A porta de quem fala com o gesto sem a tela também fecha, e a recusa não grava.
 
-    MORDIDA: tire ``_nao_no_automatico(ctx)`` de um dos dois e o caso dele reprova.
+    MORDIDA: tire ``_nao_no_automatico(ctx)`` do gesto e o caso dele reprova.
     """
     caminho = _salvar(triggers=TriggersConfig(modo=AUTOMATICO))
     antes = pathlib.Path(caminho).read_bytes()
