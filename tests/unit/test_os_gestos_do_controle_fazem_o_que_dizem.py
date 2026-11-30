@@ -103,7 +103,8 @@ def atendentes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
         return _feita
 
     monkeypatch.setattr(hotkey, "build_profile_cycle_callback",
-                        lambda _d, sentido: _corrotina("perfil+" if sentido > 0 else "perfil-"))
+                        lambda _d, sentido, _trava=None: _corrotina(
+                            "perfil+" if sentido > 0 else "perfil-"))
     monkeypatch.setattr(hotkey, "build_next_bridge_callback", lambda _d: _corrotina("modo"))
     monkeypatch.setattr(hotkey, "build_next_mask_callback", lambda _d: _corrotina("mascara"))
     monkeypatch.setattr(steam_launcher, "open_or_focus_steam",
