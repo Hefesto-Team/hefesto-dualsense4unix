@@ -284,6 +284,11 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `jogo` a mesma chave do `perfil.jogo` (`null` no jogo sem appid, com o estilo dele). Sai do
   `perfil.trocou` só quando o estilo, o jogo ou o estilo de um controle muda: ao abrir e ao trocar de jogo. É <!-- ref-externa: tópico do barramento, não método do daemon -->
   estado: quem assina depois recebe o de agora logo na assinatura.
+- `sistema.som` (`ler:sistema.som`, ensaio) entrega `nome: "sistema.som"`: `{t, nivel}`, o volume do som que toca
+  na saída padrão do computador, com `nivel` de 0 a 1 (o pico da janela, nunca o áudio). Ao contrário do
+  `jogo.som`, não pede jogo em cena: é o som do computador inteiro. Quem assina deve tomar por silêncio o que
+  ficar mais de 1,5 s sem evento. A porta já o aceita e o entrega a quem tem a permissão; o medidor que o publica
+  só deve abrir a captura enquanto houver assinante, e nenhum nível vai para arquivo;
 - `modo.aba` (`ler:modo.aba`) entrega `nome: "modo.aba"`: `{uniq, jogador, secoes: {controles, gatilhos, luz,
   vibracao}}`, um por controle, só quando muda. Cada seção diz o modo que vale ali no perfil ativo:
   `automatico`, `personalizado` ou `extensao:<id>`; o controle que escreve o seu por cima leva o dele. O modo de
@@ -1227,7 +1232,7 @@ Cada uma abre só o que a frase de produto diz:
 - **Ler**, uma por tópico de `eventos.assinar`: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
   `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`, `ler:jogo.som`,
   `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`, `ler:jogo.estilo`,
-  `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba` e `ler:acessorios.gesto`;
+  `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e `ler:sistema.som`;
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
   `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
 - **Rede**, uma só por extensão: `rede:nenhuma`, `rede:local` ou `rede:internet`;
