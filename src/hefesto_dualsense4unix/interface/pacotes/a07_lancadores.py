@@ -2944,13 +2944,18 @@ def _layouts_dos_que_saem_do_steam_input(
     return achados
 
 
-def _levar_o_layout(appid: str) -> None:
-    """Leva o layout guardado do jogo ao perfil dele e tira a linha da janela."""
+def _levar_o_layout(appid: str, incumbente: str | None = None) -> str:
+    """Leva o layout guardado do jogo ao perfil dele, tira a linha da janela e devolve o nome.
+
+    ``incumbente`` é o perfil que está valendo: no empate entre perfis do mesmo jogo, elege o
+    mesmo que o serviço elege.
+    """
     from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
 
     jogo, layout = _MEXIDA.layouts[appid]
-    lop.levar_ao_perfil_do_jogo(appid, layout, jogo)
+    nome = lop.levar_ao_perfil_do_jogo(appid, layout, jogo, incumbente)
     del _MEXIDA.layouts[appid]
+    return nome
 
 
 @gesto("07-lancadores.html", exp.GESTO_DO_LAYOUT, grava="_levar_o_layout")
@@ -2960,10 +2965,14 @@ def layout_da_steam_no_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[
     appid = chave.partition(":")[2]
     if appid not in _MEXIDA.layouts:
         raise RuntimeError("Esse layout já foi levado ao perfil.")
+    from hefesto_dualsense4unix.app.actions.profiles_actions import perfil_que_esta_valendo
+
+    valendo = perfil_que_esta_valendo(getattr(ctx, "state", None)).nome or None
     try:
-        _levar_o_layout(appid)
+        nome = _levar_o_layout(appid, valendo)
     except ValueError as erro:
         raise RuntimeError("O perfil do jogo não aceitou o layout.") from erro
+    perfil.reaplicar(nome, ctx, p)
     _montar_os_impedimentos(desenho.STEAM)
     _montar_a_conf(desenho.STEAM, ctx.state)
     return _a_pintura_agora(ctx)
@@ -3192,7 +3201,8 @@ def _nome_da_escolha() -> str:
 
 METODO_DA_RECARGA = "launch_env.refresh"
 
-PONTE: set[str] = {"chamar", "chamar_detalhado", "resultado", "machine_declare", "escolher_arquivo"}
+PONTE: set[str] = {"chamar", "chamar_detalhado", "resultado", "machine_declare", "escolher_arquivo",
+                   "profile_reaplicar"}
 METODOS: set[str] = {"machine.declare", METODO_DO_AGORA, METODO_DO_PARAR}
 
 
