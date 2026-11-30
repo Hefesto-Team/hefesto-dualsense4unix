@@ -4085,6 +4085,10 @@ def main() -> None:
         print("\nREPROVA: `--prova-de-mockup` não visitou aba nenhuma.",
               file=sys.stderr)
         raise SystemExit(1)
+    _sair_se_o_alvo_faltou(piloto)
+
+
+def _sair_se_o_alvo_faltou(piloto: Any) -> None:
     reprovas = _reprovas_dos_alvos(piloto.alvos_sem_elemento, piloto._cliques_pendentes)
     if reprovas:
         if not piloto.relatou:
