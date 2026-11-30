@@ -33,6 +33,7 @@ _GERADOR = (
 
 _FORA_DO_PRODUTO: dict[str, str] = {
     "interface.aba01": _GERADOR,
+    "interface.aba02": _GERADOR,
     "interface.aba03": _GERADOR,
     "interface.aba04": _GERADOR,
     "interface.aba05": _GERADOR,
@@ -45,6 +46,14 @@ _FORA_DO_PRODUTO: dict[str, str] = {
         "gerador do desenho `mockup/janela-do-modo-imersao.html`, com o mesmo miolo da janela "
         "de extensão do produto; quem edita o desenho o roda à mão, e a prova do controle vivo "
         "o importa para conferir que o mockup sai dele. O produto monta a janela pela 07"
+    ),
+    "interface.pagina_do_mapa": (
+        "gerador do `mockup/mapa-das-portas.html` a partir do molde; quem edita o desenho o roda "
+        "à mão (`python3 -m`), e o `--publicar` leva ao produto. O produto lê `dados_do_mapa`"
+    ),
+    "mods.kit.hefesto_mod": (
+        "o kit de quem faz extensão: o `mod novo` o copia byte a byte para a pasta da extensão "
+        "pelo `ARQUIVO_DO_KIT` de `mods/kit/__init__.py`, e o Hefesto nunca o importa"
     ),
     "interface.olhar": (
         "o retratista das dez páginas (Chrome headless), a rotina de toda mudança de tela: a "
