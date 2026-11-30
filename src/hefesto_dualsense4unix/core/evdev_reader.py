@@ -2492,6 +2492,9 @@ class MotionSensorReader(_EvdevReconnectLoop):
         self._taxa_aberto_em: float | None = None
         self._taxa_perdeu = False
         self._relogio_da_taxa: Any = time.monotonic
+        from hefesto_dualsense4unix.core.physical_report_reader import REPOUSO_DO_MUDO_S
+
+        self._piso_do_mudo = REPOUSO_DO_MUDO_S
         self._device_path = device_path or self._locate()
         self._lock = threading.RLock()
         self._thread: threading.Thread | None = None
@@ -2562,6 +2565,23 @@ class MotionSensorReader(_EvdevReconnectLoop):
         if pacotes == 0 or tempo <= 0.0:
             return None
         return round(pacotes / tempo, 1)
+
+    @property
+    def mudo(self) -> bool:
+        """O nó de movimento falava e calou por mais do piso do mudo: o rádio do controle parou.
+
+        É o relógio do mudo do controle de fora, que não tem hidraw para o `PhysicalReportReader`:
+        o nó « (IMU)» do `hid-nintendo` publica um pacote por relatório de estado, com o
+        ``MSC_TIMESTAMP`` mudando sempre, então o silêncio dele é o do enlace e não o de uma mão
+        parada. O piso é o mesmo do leitor do hidraw (`REPOUSO_DO_MUDO_S`). Só declara mudo quem já
+        falou desde que o nó abriu: nó fechado, ou aberto e nunca ouvido (sem IMU, ou ainda sem o
+        primeiro pacote), é «não sei», e o pad segue como sempre seguiu. O primeiro pacote desfaz.
+        """
+        with self._lock:
+            ultimo = self._taxa_ultimo_mono
+            if ultimo is None or self._active_dev is None:
+                return False
+            return float(self._relogio_da_taxa()) - ultimo >= self._piso_do_mudo
 
     def _contar_o_pacote(self, carimbo: float) -> None:
         """Um ``SYN_REPORT`` chegou com este carimbo do kernel."""
