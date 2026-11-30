@@ -20,7 +20,7 @@ import pytest
 
 from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.core.evdev_reader import MotionSensorReader
-from hefesto_dualsense4unix.core.physical_report_reader import REPOUSO_DO_MUDO_S, a_peca_calou
+from hefesto_dualsense4unix.core.physical_report_reader import REPOUSO_DO_MUDO_S
 from hefesto_dualsense4unix.daemon.subsystems import coop as coop_mod
 from hefesto_dualsense4unix.daemon.subsystems.gamepad import o_pad_da_peca_muda_repousa
 from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
@@ -150,7 +150,7 @@ def _de_fora(
 def _laco(jogador: Any) -> bool:
     """O par de chamadas do `forward_all` para quem fala ou cala; True = o pad ficou em repouso."""
     leitor = jogador.motion_reader or getattr(jogador, "relogio_do_mudo", None)
-    coop_mod._o_de_fora_calou_ou_voltou(jogador, calou=a_peca_calou(leitor))
+    coop_mod._o_de_fora_calou_ou_voltou(jogador, leitor)
     if o_pad_da_peca_muda_repousa(jogador.vpad, leitor):
         return True
     _segura(jogador.vpad)
