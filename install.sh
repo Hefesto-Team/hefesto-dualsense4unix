@@ -271,6 +271,25 @@ readonly ICON_TARGET="${ICON_TARGET_DIR}/${APP_ID}.png"
 readonly BIN_DIR="${HOME}/.local/bin"
 readonly LAUNCHER="${BIN_DIR}/hefesto-dualsense4unix-gui"
 
+_o_bin_esta_no_path() {
+    local alvo="${BIN_DIR%/}" parte
+    local -a partes
+    IFS=: read -ra partes <<<"${PATH}"
+    for parte in ${partes[@]+"${partes[@]}"}; do
+        parte="${parte/#\~/${HOME}}"
+        [[ "${parte%/}" == "${alvo}" ]] && return 0
+    done
+    return 1
+}
+
+_comando_a_digitar() {
+    if _o_bin_esta_no_path; then
+        printf '%s' "$1"
+    else
+        printf '%s/%s' "${BIN_DIR}" "$1"
+    fi
+}
+
 SKIP_UDEV=0
 SKIP_SYSTEMD=0
 SKIP_HOTPLUG_GUI=0
@@ -3591,7 +3610,7 @@ else
     if [[ -f "${_CHAVE_POSTA}" ]]; then
         warn "o Hefesto está DESLIGADO pela chave — o daemon vai recusar subir"
         printf '      a chave está em %s\n' "${_CHAVE_POSTA}"
-        printf '      para religar tudo como estava:  hefesto-chave on\n'
+        printf '      para religar tudo como estava:  %s on\n' "$(_comando_a_digitar hefesto-chave)"
         enable_daemon=0
     fi
     _TROCA_ADIADA=0
@@ -4187,7 +4206,10 @@ printf '\n'
 printf '─────────────────────────────────────────\n'
 printf ' Hefesto - DualSense4Unix instalado\n'
 printf '─────────────────────────────────────────\n'
-printf ' Abrir:       hefesto-dualsense4unix-gui\n'
+printf ' Abrir:       %s\n' "$(_comando_a_digitar hefesto-dualsense4unix-gui)"
+if ! _o_bin_esta_no_path; then
+    printf '              (o nome curto vale depois de sair e entrar na sessão; no Arch, depois de pôr %s no PATH)\n' "${BIN_DIR}"
+fi
 printf ' Desinstalar: ./uninstall.sh\n'
 printf '─────────────────────────────────────────\n'
 
