@@ -5,7 +5,8 @@ do BlueZ é o espelho (escrito junto quando o BlueZ conhece o aparelho) e a hera
 D-3011-O-NOME-DE-QUEM-JOGA-MORA-NO-MAQUINA-JSON, que mantém a D-0810-O-NOME-DO-JOGADOR-TEM-UM-DONO.
 MORDIDAS: `nomes_dos_donos` só com o BlueZ reprova o do cabo e o do `maquina.json` primeiro; a
 escrita só no `Alias` (com a recusa do BlueZ) no `dono_renomear` reprova o do cabo; sem o `if` do
-controle no `aparelho_renomear`, reprova o da lista do rádio.
+controle no `aparelho_renomear`, reprova o da lista do rádio; o apagar que esquece antes do
+espelho reprova o da recusa do BlueZ.
 """
 from __future__ import annotations
 
@@ -37,6 +38,8 @@ def _lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(em_fundo, "_FUNDO", {})
     monkeypatch.setattr(em_fundo, "_FUNDO_EM_VOO", set())
     monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
+    monkeypatch.setattr(a08_conexoes, "_DECLARACAO", None)
+    monkeypatch.setattr(a08_conexoes, "_SELO_DA_DECLARACAO", None)
 
 
 def _sem_bluetooth() -> None:
@@ -149,6 +152,55 @@ def test_apagar_o_nome_esquece_no_maquina_json_e_devolve_o_alias_de_fabrica(
     assert nome_do_jogador.nomes_dos_donos() == {}
 
 
+def test_apagar_com_o_bluez_que_conhece_e_recusa_guarda_o_nome_e_diz_a_recusa(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """O `Alias` herdado voltaria a ser o nome: o gesto recusa e nada muda no `maquina.json`."""
+    assert maquina.gravar_o_nome_do_controle(RADIO, "Ana")
+    _bluez_com({RADIO: "Ana"})
+    chamadas: list[tuple[str, str]] = []
+
+    def recusa(endereco: str, nome: str) -> Any:
+        chamadas.append((endereco, nome))
+        return types.SimpleNamespace(feita=False)
+
+    monkeypatch.setattr(a08_conexoes, "_alias_do_aparelho", recusa)
+
+    with pytest.raises(RuntimeError, match="não gravou o nome novo"):
+        _renomear(RADIO, "")
+
+    assert chamadas == [(RADIO.upper(), "")]
+    assert _guardados() == {"aabbcc000002": "Ana"}
+
+
+def test_apagar_sem_bluetooth_esquece_no_maquina_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert maquina.gravar_o_nome_do_controle(CABO, "Lia")
+    _sem_bluetooth()
+    _o_bluez_nao_conhece(monkeypatch)
+
+    _renomear(CABO, "")
+
+    assert _guardados() == {}
+    assert nome_do_jogador.nomes_dos_donos() == {}
+
+
+def test_os_quatro_controles_misturados_tem_cada_um_o_seu_nome(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """P1 a P4, cabo e rádio na mesma mesa: dar nome a um não mexe no dos outros."""
+    p1, p2, p3, p4 = (f"aa:bb:cc:00:00:1{n}" for n in range(1, 5))
+    _bluez_com({p2: "Bia", p3: "Antigo"})
+    assert maquina.gravar_o_nome_do_controle(p3, "Caio")
+    chamadas = _o_bluez_conhece(monkeypatch)
+
+    _renomear(p1, "ana")
+    _renomear(p4, "Duda")
+
+    assert chamadas == [(p1.upper(), "Ana"), (p4.upper(), "Duda")]
+    assert nome_do_jogador.nomes_dos_donos() == {
+        nome_do_jogador.mac(p1): "Ana", nome_do_jogador.mac(p2): "Bia",
+        nome_do_jogador.mac(p3): "Caio", nome_do_jogador.mac(p4): "Duda"}
+    assert _guardados() == {"aabbcc000011": "Ana", "aabbcc000013": "Caio", "aabbcc000014": "Duda"}
+
+
 def test_o_mesmo_nome_nao_grava_de_novo(monkeypatch: pytest.MonkeyPatch) -> None:
     _sem_bluetooth()
     chamadas = _o_bluez_nao_conhece(monkeypatch)
@@ -196,3 +248,16 @@ def test_o_leitor_do_maquina_json_relê_quando_o_arquivo_muda() -> None:
     assert nome_do_jogador.nomes_da_maquina() == {nome_do_jogador.mac(CABO): "Lia"}
     assert maquina.gravar_o_nome_do_controle(CABO, "Bia")
     assert nome_do_jogador.nomes_da_maquina() == {nome_do_jogador.mac(CABO): "Bia"}
+
+
+def test_o_controle_desligado_do_adaptador_diz_o_nome_do_maquina_json() -> None:
+    """A lista «desligados» da Conexões: o nome que só mora no `maquina.json` chega à linha."""
+    assert maquina.gravar_o_nome_do_controle(RADIO, "Lia")
+    aparelho = types.SimpleNamespace(
+        nome="DualSense Wireless Controller", endereco=RADIO.upper(), conectado=False,
+        pareado=True, adaptador="/org/bluez/hci0", icone="input-gaming", classe=None,
+        modalias="")
+
+    linhas = a08_conexoes._os_desligados((aparelho,), {"/org/bluez/hci0": "lugar-1"}, [])
+
+    assert [(linha["tipo"], linha["nome"]) for linha in linhas] == [("controle", "Lia")]

@@ -5619,17 +5619,27 @@ def _dar_o_nome_ao_controle(endereco: str, nome: str) -> None:
     """O nome do jogador mora no `maquina.json`, por endereço; o `Alias` do BlueZ o espelha.
 
     Vale no cabo e sem Bluetooth: o espelho só sai quando o BlueZ conhece o aparelho, e a recusa
-    dele não desfaz o nome gravado. Nome vazio esquece o nome e devolve o `Alias` de fábrica.
+    dele não desfaz o nome gravado. Nome vazio devolve antes o `Alias` de fábrica e só então
+    esquece o nome: o BlueZ que conhece o aparelho e recusa recusa o gesto, porque o `Alias`
+    herdado voltaria a ser o nome.
     """
     perfil._com_o_src()
     from hefesto_dualsense4unix.utils.maquina import gravar_o_nome_do_controle
 
+    if not nome:
+        try:
+            espelho = _alias_do_aparelho(endereco, "")
+        except Exception:
+            espelho = None
+        if espelho is not None and not getattr(espelho, "feita", False):
+            raise RuntimeError("o Bluetooth do sistema não gravou o nome novo")
     if not gravar_o_nome_do_controle(endereco, nome or None):
         raise RuntimeError("o nome não foi gravado")
     em_fundo.esquecer("maquina")
     _reler_a_declaracao()
-    with contextlib.suppress(Exception):
-        _alias_do_aparelho(endereco, nome)
+    if nome:
+        with contextlib.suppress(Exception):
+            _alias_do_aparelho(endereco, nome)
 
 
 @gesto("08-conexoes.html", "aparelho-renomear", grava="escrever_propriedade")
