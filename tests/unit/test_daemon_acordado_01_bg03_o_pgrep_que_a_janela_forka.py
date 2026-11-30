@@ -335,6 +335,7 @@ def proc_contado(monkeypatch):
 
     def _instalar(mapa: dict[str, str]) -> _ProcContado:
         contador = _ProcContado(mapa)
+        monkeypatch.delenv("HEFESTO_RAIZ_PROC", raising=False)
         monkeypatch.setattr(slo, "_cmdline_of", contador.cmdline_of)
         monkeypatch.setattr(slo.os, "listdir", contador.listdir)
         monkeypatch.setitem(
@@ -411,6 +412,7 @@ def test_proc_ilegivel_nao_vira_cinco_segundos_de_negativo(monkeypatch) -> None:
         tentativas.append(str(path))
         raise OSError("sem /proc")
 
+    monkeypatch.delenv("HEFESTO_RAIZ_PROC", raising=False)
     monkeypatch.setattr(slo.os, "listdir", _boom)
     monkeypatch.setitem(
         sys.modules, "hefesto_dualsense4unix.daemon.launch_env", _SemMarker()
