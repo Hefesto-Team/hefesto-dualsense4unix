@@ -51,7 +51,7 @@
       "data": "2026-11-30",
       "nota": "remendos de sintoma por arquivo",
       "o_que_conta": "remendos de sintoma acima do teto de cada arquivo",
-      "piso": 937,
+      "piso": 939,
       "por_item": {
         "__init__.py": 1,
         "app/actions/config/secao_orcamento.py": 1,
@@ -176,7 +176,7 @@
         "interface/pacotes/a05_vibracao.py": 5,
         "interface/pacotes/a06_navegacao.py": 3,
         "interface/pacotes/a07_lancadores.py": 8,
-        "interface/pacotes/a08_conexoes.py": 20,
+        "interface/pacotes/a08_conexoes.py": 21,
         "interface/pacotes/a09_sistema.py": 16,
         "interface/pacotes/a10_perfis.py": 2,
         "interface/pacotes/perfil.py": 3,
@@ -184,6 +184,7 @@
         "interface/regua_do_mockup.py": 4,
         "mods/porta.py": 3,
         "mods/supervisor.py": 1,
+        "profiles/jogo_desinstalado.py": 1,
         "profiles/loader.py": 38,
         "profiles/manager.py": 2,
         "profiles/o_padrao_do_computador.py": 4,
@@ -197,7 +198,7 @@
         "utils/single_instance.py": 9,
         "utils/tela_de_mentira.py": 3
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "oiti-3011: o espelho opcional do nome no BlueZ (a08_conexoes) e o catálogo que nunca levanta (jogo_desinstalado); a cura é o _alias_do_aparelho dizer «não conheço» sem exceção, sprint aberta no próximo bloco",
       "subidas": [
         {
           "data": "2026-10-10",
@@ -252,6 +253,12 @@
           "de": 940,
           "para": 941,
           "razao": "a vigia das extensões ganha o try que registra a falha e segue (sprint A-VIGIA-DAS-EXTENSOES-NAO-DESISTE-NEM-MORRE-CALADA-01, conjunto lima-2911)"
+        },
+        {
+          "data": "2026-11-30",
+          "de": 937,
+          "para": 939,
+          "razao": "oiti-3011: o espelho opcional do nome no BlueZ (a08_conexoes) e o catálogo que nunca levanta (jogo_desinstalado); a cura é o _alias_do_aparelho dizer «não conheço» sem exceção, sprint aberta no próximo bloco"
         }
       ],
       "unidade": "remendos",
