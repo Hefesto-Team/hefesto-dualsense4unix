@@ -1176,8 +1176,63 @@ def _fita(mesa: list[dict[str, Any]], pagina: str) -> str:
         return ""
 
 
+NAO_ACHEI = "NAO ACHEI NA PAGINA"
+
 SELETOR = ("(function(p){const t=window.__hefTocar;const el=t.achar(document,p);"
-           "if(el)t.tocar(el,p);})(%s)")
+           "if(!el) return 'NAO ACHEI NA PAGINA';t.tocar(el,p);return 'achou';})(%s)")
+
+
+@dataclasses.dataclass(frozen=True)
+class AlvoSemElemento:
+    """Um alvo que a página não tem: o pedido inteiro, a página e a forma pedida."""
+
+    nome: str
+    pagina: str
+    forma: str
+
+
+def _forma_do_endereco(pedido: str) -> str:
+    """A forma do endereço pedido à `--prova-clique`: `gesto`, `gesto@linha` ou `gesto@linha=valor`."""
+    if "@" not in pedido:
+        return "gesto"
+    return "gesto@linha=valor" if "=" in pedido.split("@", 1)[1] else "gesto@linha"
+
+
+def _registrar_o_alvo_sem_elemento(
+    alvos: list[AlvoSemElemento], pagina: str, nome: str, resposta: Any
+) -> bool:
+    """O funil único do alvo que a página não tem: `--prova-clique` e `--prova-no-aparelho`.
+
+    Devolve se a resposta foi `NAO ACHEI NA PAGINA` (e então o pedido inteiro entra no
+    registro, uma vez por página e nome)."""
+    if str(resposta).strip() != NAO_ACHEI:
+        return False
+    if not any(a.nome == nome and a.pagina == pagina for a in alvos):
+        alvos.append(AlvoSemElemento(nome, pagina, _forma_do_endereco(nome)))
+    return True
+
+
+def _a_resposta_do_clique(
+    alvos: list[AlvoSemElemento], pendentes: list[str], pagina: str, nome: str,
+    resposta: Any, erro: Any,
+) -> None:
+    """Anota o que a página disse do clique pedido: achou, não achou, ou o script falhou.
+
+    O clique que falhou fica pendente: silêncio de resposta não é prova."""
+    if erro is not None:
+        print(f"[prova] o clique em «{nome}» falhou: {erro}", file=sys.stderr)
+        return
+    if nome in pendentes:
+        pendentes.remove(nome)
+    _registrar_o_alvo_sem_elemento(alvos, pagina, nome, resposta)
+
+
+def _reprovas_dos_alvos(alvos: list[AlvoSemElemento], pendentes: list[str]) -> list[str]:
+    """As linhas `REPROVA:` do relato, uma por alvo sem elemento e uma por clique sem resposta."""
+    linhas = [f"REPROVA: o alvo «{a.nome}» não existe em {a.pagina}" for a in alvos]
+    linhas += [f"REPROVA: a prova fechou antes de a página responder o clique em «{n}»"
+               for n in pendentes]
+    return linhas
 
 CLIQUE_COM_ALVO = r"""
 (function(g, prefs){
@@ -2044,6 +2099,9 @@ class Piloto:
         self.provas: list[dict[str, Any]] = []
         self.desfechos: dict[str, tuple[str, str]] = {}
         self._onde_clicou: dict[str, str] = {}
+        self.alvos_sem_elemento: list[AlvoSemElemento] = []
+        self._cliques_pendentes: list[str] = [
+            g.strip() for g in (getattr(args, "prova_clique", "") or "").split(",") if g.strip()]
         self._vivos: dict[str, str] = {}
         self.vivos_descartados = 0
         self._fila: list[str] = []
@@ -3303,7 +3361,13 @@ class Piloto:
         def clicar(g: str) -> bool:
             if not self.pronto:
                 return True
-            self._js(TOCAR + SELETOR % _json(g.strip(), pagina=self.pagina))
+            nome, pagina = g.strip(), self.pagina
+
+            def respondeu(valor: Any, erro: Any) -> None:
+                _a_resposta_do_clique(
+                    self.alvos_sem_elemento, self._cliques_pendentes, pagina, nome, valor, erro)
+
+            self.ponte.perguntar(TOCAR + SELETOR % _json(nome, pagina=pagina), respondeu)
             return False
 
         for i, gesto in enumerate(self.args.prova_clique.split(",")):
@@ -3370,9 +3434,13 @@ class Piloto:
         self.desfechos.pop(f"{self.pagina}:{nome}", None)
         prefs = [c["pref"] for c in self._mesa_de_agora if c.get("pref")]
 
+        pagina = self.pagina
+
         def anotou(valor: Any, erro: Any) -> None:
             self._onde_clicou[nome] = (
                 f"o clique falhou: {erro}" if erro is not None else str(valor))
+            if erro is None:
+                _registrar_o_alvo_sem_elemento(self.alvos_sem_elemento, pagina, nome, valor)
 
         self.ponte.perguntar(TOCAR + CLIQUE_COM_ALVO % (_json(nome, pagina=self.pagina),
                                                 _json(prefs, pagina=self.pagina)), anotou)
@@ -3398,12 +3466,17 @@ class Piloto:
         sem_eco = nome in self._sem_eco_da_pagina()
         desfecho, frase = self.desfechos.get(f"{self.pagina}:{nome}", ("aplicou", ""))
         onde_ = self._onde_clicou.get(nome, "")
+        sem_alvo = any(a.nome == nome and a.pagina == self.pagina
+                       for a in self.alvos_sem_elemento)
         self.provas.append({"gesto": nome, "mudou": mudou, "sem_eco": sem_eco,
-                            "desfecho": desfecho, "frase": frase, "onde": onde_})
+                            "desfecho": desfecho, "frase": frase, "onde": onde_,
+                            "sem_alvo": sem_alvo})
         cabeca = f"[PROVA] {self.pagina} · {nome}"
         if onde_:
             cabeca += f" ({onde_})"
-        if desfecho == "sem dono":
+        if sem_alvo:
+            print(f"{cabeca} → ALVO SEM ELEMENTO: a página não tem este endereço")
+        elif desfecho == "sem dono":
             print(f"{cabeca} → SEM DONO: nenhum pacote registra este gesto")
         elif desfecho == "recusou dizendo":
             print(f"{cabeca} → RECUSOU DIZENDO: {frase}")
@@ -3559,6 +3632,8 @@ class Piloto:
                 f"{p} {n}" for p, n in sorted(self.trocas.items())))
         if self.provas:
             def classe(p: dict[str, Any]) -> str:
+                if p.get("sem_alvo"):
+                    return "alvo sem elemento"
                 if p.get("desfecho") == "sem dono":
                     return "sem dono"
                 if p.get("desfecho") == "recusou dizendo":
@@ -3571,7 +3646,7 @@ class Piloto:
 
             marcas = {"mudou o daemon": "✓", "aceito sem eco": "·",
                       "recusou dizendo": "!", "sem dono": "?",
-                      "disse aplicado e nada mudou": "—"}
+                      "disse aplicado e nada mudou": "—", "alvo sem elemento": "✗"}
             contas: dict[str, int] = {}
             for p in self.provas:
                 contas[classe(p)] = contas.get(classe(p), 0) + 1
@@ -3607,8 +3682,12 @@ class Piloto:
         if self._pulados_por_voo or self._pulados_por_custo:
             print(f"tiques pulados: {self._pulados_por_voo} com pintura no ar · "
                   f"{self._pulados_por_custo} pelo custo do anterior")
+        reprovas = _reprovas_dos_alvos(self.alvos_sem_elemento, self._cliques_pendentes)
+        for linha in reprovas:
+            print(linha)
         if mudas:
             print(f"\nABAS MUDAS (pacote sem endereço que case): {', '.join(mudas)}")
+        if mudas or reprovas:
             raise SystemExit(1)
         return False
 
@@ -4016,6 +4095,11 @@ def main() -> None:
     if args.prova_de_mockup and not piloto.visitadas:
         print("\nREPROVA: `--prova-de-mockup` não visitou aba nenhuma.",
               file=sys.stderr)
+        raise SystemExit(1)
+    reprovas = _reprovas_dos_alvos(piloto.alvos_sem_elemento, piloto._cliques_pendentes)
+    if reprovas:
+        if not piloto.relatou:
+            print("\n" + "\n".join(reprovas), file=sys.stderr)
         raise SystemExit(1)
 
 
