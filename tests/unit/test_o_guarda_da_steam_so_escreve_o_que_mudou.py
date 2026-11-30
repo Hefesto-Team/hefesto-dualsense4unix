@@ -6,8 +6,8 @@ nada_a_fazer». O diário do guarda virava cem vezes o do serviço em repouso e 
 importa. O ``--apply-quiet`` do roteiro e o ``--reparar`` quando a saída é o diário dizem só o que
 fizeram, adiaram ou falharam; o relatório de quem roda à mão segue inteiro.
 
-TUDO É DE MENTIRA: ``HOME`` e XDG num lar em ``tmp_path``, ``pgrep``/``steam``/``sleep`` dublês; o
-vdf é sempre o de mentira.
+TUDO É DE MENTIRA: ``HOME``, XDG e os processos (``HEFESTO_RAIZ_PROC``) num lar em ``tmp_path``,
+``pgrep``/``steam``/``sleep`` dublês; o vdf é sempre o de mentira.
 
 A MORDIDA: com a linha por jogo (``_o_que_se_diz`` devolvendo o detalhe inteiro), o ``nada_a_fazer``
 dito, o censo contado ou o ``nada a avisar`` de volta, a segunda rodada passa de uma linha e a
@@ -68,6 +68,7 @@ def lar(tmp_path: Path) -> dict[str, Any]:
     for appid in JOGOS:
         (configs / appid).mkdir(parents=True)
     (casa / ".config").mkdir()
+    (tmp_path / "proc").mkdir()
     stubs = tmp_path / "stubs"
     stubs.mkdir()
     for nome, corpo in (("pgrep", "exit 1"), ("steam", "exit 0"), ("sleep", "exit 0")):
@@ -88,6 +89,7 @@ def _ambiente(lar: dict[str, Any], **extra: str) -> dict[str, str]:
         "PATH": f"{lar['stubs']}:/usr/bin:/bin",
         "LC_ALL": "C.UTF-8",
         "PYTHONPATH": str(RAIZ / "src"),
+        "HEFESTO_RAIZ_PROC": str(lar["tmp"] / "proc"),
         **extra,
     }
 
@@ -134,6 +136,18 @@ def test_o_que_mudou_continua_dito_no_modo_silencioso(lar: dict[str, Any]) -> No
     assert proc.returncode == 0, _linhas(proc)
     assert "[steam-input-fora-da-lista] resultado=desligado" in proc.stdout
     assert "ja_desligado" not in proc.stdout
+
+
+def test_o_jogo_aberto_que_o_guarda_ve_e_o_do_lar_de_mentira(lar: dict[str, Any]) -> None:
+    lar["vdf"].write_text(_vdf().replace('"UseSteamControllerConfig"\t\t"0"',
+                                         '"UseSteamControllerConfig"\t\t"2"', 1),
+                          encoding="utf-8")
+    reaper = lar["tmp"] / "proc" / "4242" / "cmdline"
+    reaper.parent.mkdir()
+    reaper.write_bytes(b"reaper\0SteamLaunch\0AppId=9906335\0--\0jogo.exe\0")
+    proc = _guarda(lar, "--apply-quiet")
+    assert proc.returncode == 0, _linhas(proc)
+    assert "[steam-input-fora-da-lista] resultado=adiado_jogo_aberto" in proc.stdout
 
 
 def _reparar(lar: dict[str, Any], *args: str, diario: bool) -> str:

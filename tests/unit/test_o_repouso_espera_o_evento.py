@@ -939,6 +939,7 @@ class _ProcDeMentira:
                 return [*self.mapa, "self", "cpuinfo"]
             return listar_de_verdade(caminho)
 
+        monkeypatch.delenv("HEFESTO_RAIZ_PROC", raising=False)
         monkeypatch.setattr(os, "listdir", listar)
         monkeypatch.setattr(slo, "_cmdline_of", lambda pid: self.mapa.get(str(pid), ""))
         monkeypatch.setattr(launch_env, "launch_env_dir", lambda: self.lancamento)
