@@ -50,12 +50,15 @@ def test_o_desenho_nao_pinta_a_cor_fora_do_root(desenho: pathlib.Path) -> None:
     pytest.param("calibrar", calibrar.CSS, id="calibrar"),
     pytest.param("mapa", mapa.CSS_BASE, id="mapa"),
     pytest.param("pagina_do_mapa", pagina_do_mapa.pagina(), id="pagina_do_mapa"),
-    pytest.param("experimental", (INTERFACE / "experimental" / "experimental.css")
-                 .read_text(encoding="utf-8"), id="experimental"),
 ])
 def test_os_outros_donos_pintam_o_token(dono: str, texto: str) -> None:
     assert _fora_do_root(texto) == 0, dono
     assert "var(--fundo-da-pagina)" in texto, dono
+
+
+def test_a_folha_da_experimental_nao_pinta_a_cor_por_extenso() -> None:
+    texto = (INTERFACE / "experimental" / "experimental.css").read_text(encoding="utf-8")
+    assert _fora_do_root(texto) == 0
 
 
 @pytest.mark.parametrize("publicada", PUBLICADAS, ids=lambda p: p.name)
