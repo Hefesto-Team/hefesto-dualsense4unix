@@ -25,6 +25,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -57,12 +58,19 @@ print(json.dumps(sorted(sys.modules)))
 
 
 def _carregados(antes: str = "", depois: str = "") -> set[str]:
-    """Os módulos de um processo limpo depois do import (e do `depois`, se houver)."""
+    """Os módulos de um processo limpo depois do import (e do `depois`, se houver).
+
+    A sonda é um arquivo fora do pacote, como o ponto de entrada instalado; o ``-c`` seria um
+    processo avulso para o adaptador dos avulsos, e a régua mediria o modo que o produto não usa.
+    """
     ambiente = {**os.environ, "PYTHONPATH": str(RAIZ / "src")}
-    saida = subprocess.run(
-        [sys.executable, "-c", _SONDA.format(antes=antes, depois=depois)],
-        cwd=RAIZ, env=ambiente, check=True, capture_output=True, text=True, timeout=60,
-    ).stdout
+    with tempfile.TemporaryDirectory() as pasta:
+        sonda = Path(pasta) / "sonda_da_linha_de_comando.py"
+        sonda.write_text(_SONDA.format(antes=antes, depois=depois), encoding="utf-8")
+        saida = subprocess.run(
+            [sys.executable, str(sonda)],
+            cwd=RAIZ, env=ambiente, check=True, capture_output=True, text=True, timeout=60,
+        ).stdout
     return set(json.loads(saida.strip().splitlines()[-1]))
 
 
