@@ -2945,11 +2945,7 @@ def _layouts_dos_que_saem_do_steam_input(
 
 
 def _levar_o_layout(appid: str, incumbente: str | None = None) -> str:
-    """Leva o layout guardado do jogo ao perfil dele, tira a linha da janela e devolve o nome.
-
-    ``incumbente`` é o perfil que está valendo: no empate entre perfis do mesmo jogo, elege o
-    mesmo que o serviço elege.
-    """
+    """Leva o layout guardado ao perfil do jogo (o eleito com o ``incumbente``) e devolve o nome."""
     from hefesto_dualsense4unix.integrations import layout_de_outro_programa as lop
 
     jogo, layout = _MEXIDA.layouts[appid]
