@@ -1,9 +1,10 @@
 """O-DOCTOR-COMPARA-TODA-PECA-QUE-O-INSTALL-POE-NO-BIN-01: o doctor vê a cópia velha de cada peça.
 
 O install declara cada peça do ``~/.local/share/hefesto-dualsense4unix/bin/`` num alvo nomeado
-(``*_TARGET``), com a fonte no ``*_SRC`` de mesmo prefixo. O ``check_copias_do_wrapper`` do doctor
-compara todas com o checkout; a lista do doctor é lida do ``doctor.sh`` e cotejada com a do
-install, nunca escrita aqui.
+(``*_TARGET``), com a fonte no ``*_SRC`` de mesmo prefixo; a única sem fonte é o
+``hefesto-desinstalar``, que o install escreve com a raiz do clone dentro (30/11). O
+``check_copias_do_wrapper`` do doctor compara todas as cópias com o checkout; a lista do doctor
+é lida do ``doctor.sh`` e cotejada com a do install, nunca escrita aqui.
 
 A MORDIDA: a lista do doctor sem uma peça do install (ou sem o ``cmp``) deixa a cópia velha dessa
 peça passar sem aviso, e os testes reprovam nomeando a peça.
@@ -25,10 +26,24 @@ ALVO = re.compile(
 FONTE = re.compile(r'^readonly (\w+)_SRC="\$\{ROOT_DIR\}/([\w./-]+)"$', re.MULTILINE)
 
 
+GERADAS = {"hefesto-desinstalar"}
+
+
 def _o_que_o_install_poe_no_bin() -> dict[str, str]:
+    """As peças copiadas do checkout, de nome para fonte; as de ``GERADAS`` ficam fora."""
     texto = INSTALL.read_text(encoding="utf-8")
     fontes = dict(FONTE.findall(texto))
-    return {nome: fontes[prefixo] for prefixo, nome in ALVO.findall(texto)}
+    return {nome: fontes[prefixo] for prefixo, nome in ALVO.findall(texto) if nome not in GERADAS}
+
+
+def test_so_o_desinstalador_e_escrito_pelo_install_sem_fonte_no_checkout() -> None:
+    """O ``hefesto-desinstalar`` nasce do ``gravar_o_desinstalador`` com a raiz do clone dentro:
+    não há cópia a comparar. Toda outra peça do bin/ tem o ``*_SRC`` de mesmo prefixo."""
+    texto = INSTALL.read_text(encoding="utf-8")
+    fontes = dict(FONTE.findall(texto))
+    sem_fonte = {nome for prefixo, nome in ALVO.findall(texto) if prefixo not in fontes}
+    assert sem_fonte == GERADAS
+    assert "gravar_o_desinstalador() {" in texto
 
 
 def _o_que_o_doctor_compara() -> dict[str, str]:
