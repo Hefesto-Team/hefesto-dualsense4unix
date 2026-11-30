@@ -364,9 +364,9 @@ def diario_miolo_html(nome: str, linhas: Sequence[tuple[str, str]]) -> str:
 
 
 SELO_DA_ORIGEM = {"oficial": "Oficial", "comunidade": "Comunidade", "local": "Local"}
-ROTULO_DO_DIARIO = "Diário"  # (noqa-acento)
+ROTULO_DO_DIARIO = "Diário"
 ACOES_DO_MENU = (("atualizar", "Atualizar"), ("permissoes", "Ver permissões"),  # (noqa-acento)
-                 ("diario", ROTULO_DO_DIARIO), ("remover", "Remover"))  # (noqa-acento)
+                 ("diario", ROTULO_DO_DIARIO), ("remover", "Remover"))
 JANELA_DO_DIARIO = "#diario"
 ID_DA_JANELA_DO_DIARIO = "dia-janela"
 
@@ -2555,7 +2555,7 @@ def janela_do_diario(miolo: str) -> str:
     """A janela do diário de uma extensão, com ``miolo`` dentro (o :func:`diario_miolo_html`)."""
     return (f'<div class="tela-nova" id="{JANELA_DO_DIARIO[1:]}">\n'
             f'  <div class="tn-cx" id="{ID_DA_JANELA_DO_DIARIO}" role="dialog" aria-modal="true" '
-            f'aria-label="Diário da extensão">\n{miolo}\n  </div>\n</div>')  # (noqa-acento)
+            f'aria-label="Diário da extensão">\n{miolo}\n  </div>\n</div>')
 
 
 def janela_da_extensao(miolo: str) -> str:
@@ -2597,7 +2597,7 @@ def telas() -> str:
         texto = texto.replace("{{ESCOLHA}}", escolha_miolo_html("Steam", JOGOS_DA_STEAM, desenho=True))
         texto = texto.replace("{{CONF}}", lanc_conf_miolo_html(CONF_DE_EXEMPLO))
         texto = texto.replace("{{SIM}}", sim_miolo_html(
-            "Modo imersão", AVISO_DO_SIM_DO_DESENHO,  # (noqa-acento)
+            "Modo imersão", AVISO_DO_SIM_DO_DESENHO,
             [(x, o_que_a_permissao_deixa(x)) for x in PEDIDOS_DO_SIM_DO_DESENHO], "imersao"))
         texto = texto.replace("{{IMPEDIMENTOS}}", impedimentos_miolo_html("Steam", IMPEDIMENTOS_DE_EXEMPLO))
         partes.append(texto.strip())
