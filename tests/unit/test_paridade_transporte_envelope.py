@@ -145,13 +145,17 @@ class TestOQueSoOBluetoothTem:
 
 
 class TestOEnsaioNaoPodeMedirAPyDualSense:
-    """O `except Exception` do `prepareReport` cai no report do UPSTREAM."""
+    """O quadro que não monta para a volta; ele nunca cai no report do UPSTREAM."""
 
-    def test_o_fallback_do_upstream_explode_em_vez_de_mentir(
+    def test_o_quadro_que_nao_monta_para_a_volta_e_nunca_cai_no_upstream(
         self, ds5_de_ensaio: Any, transporte: EnvelopeDeTransporte
     ) -> None:
+        from hefesto_dualsense4unix.core.backend_pydualsense import (
+            _QuadroNaoMontadoError,
+        )
+
         del ds5_de_ensaio.light
-        with pytest.raises(AssertionError, match="fallback do upstream"):
+        with pytest.raises(_QuadroNaoMontadoError):
             ds5_de_ensaio.prepareReport()
 
     def test_o_ensaio_inteiro_monta_o_envelope_do_seu_transporte(
