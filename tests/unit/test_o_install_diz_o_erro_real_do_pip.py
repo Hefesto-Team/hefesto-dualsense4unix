@@ -1,7 +1,7 @@
 """O INSTALL DIZ O ERRO REAL DO PIP (O-INSTALL-DIZ-O-ERRO-REAL-DO-PIP-01).
 
 O `pip install` do pacote mandava o stderr para `/dev/null` e toda falha virava «verifique a
-conexão». O trecho do `install.sh` roda aqui de verdade, com um `pip` de mentira que falha de três
+conexão». O trecho do `install.sh` roda aqui de verdade, com um `pip` de mentira que falha de quatro
 jeitos, e exige uma frase diferente para cada, o código de saída diferente de zero, o caminho do
 registro na tela, as últimas linhas do pip e o registro inteiro em arquivo. A atualização do pip
 e do `packaging` é melhor esforço: falhou, avisa e segue.
@@ -36,11 +36,15 @@ SAIDAS = {
         "ERROR: Cannot install hefesto and numpy==1.0 because these package versions have "
         "conflicting dependencies.\n"
         "ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/\n"),
+    "python": (
+        "ERROR: Package 'hefesto-dualsense4unix' requires a different Python: "
+        "3.9.18 not in '>=3.10'\n"),
 }
 FRASES = {
     "rede": "falta de rede",
     "compilacao": "ao compilar uma biblioteca",
     "conflito": "versões em conflito",
+    "python": "o Hefesto pede o Python 3.10 ou mais novo",
 }
 
 
@@ -108,6 +112,14 @@ def test_cada_falha_do_pip_diz_a_sua_causa(tmp_path: pathlib.Path, causa: str, d
     ultima = SAIDAS[causa].strip().splitlines()[-1]
     assert ultima in tela, "as últimas linhas do pip não chegaram à tela"
     assert _registro(tmp_path).read_text(encoding="utf-8") == SAIDAS[causa]
+
+
+def test_a_frase_antiga_do_pip_sobre_outro_python_tambem_diz_a_versao(
+        tmp_path: pathlib.Path) -> None:
+    antiga = "ERROR: Ignored the following versions that require a different python version\n"
+    feito = _rodar(tmp_path, saida_do_pip=antiga, pip_falha=True)
+    assert feito.returncode != 0
+    assert FRASES["python"] in feito.stdout + feito.stderr
 
 
 def test_a_falha_sem_causa_conhecida_diz_so_o_registro(tmp_path: pathlib.Path) -> None:

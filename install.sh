@@ -1088,13 +1088,29 @@ _NEEDS_SUDO=1
 if [[ "${SKIP_UDEV}" -eq 1 && "${FORMAT}" != "deb" && "${NO_DKMS}" -eq 1 ]]; then
     _NEEDS_SUDO=0
 fi
+# shellcheck source=scripts/lib/saude_da_venv.sh
+source "${ROOT_DIR}/scripts/lib/saude_da_venv.sh"
+
+readonly PYTHON_MINIMO="3.10"
+conferir_o_python_do_sistema() {
+    local py lida maior menor
+    py="$(python_do_sistema)"
+    if ! lida="$("${py}" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"; then
+        die "o Python do sistema (${py}) não roda, e o Hefesto pede o ${PYTHON_MINIMO} ou mais novo. Nada foi instalado e nenhuma senha foi pedida; instale o python3 da distribuição e rode ./install.sh de novo"
+    fi
+    maior="${lida%%.*}"
+    menor="${lida#*.}"
+    if (( maior < 3 || (maior == 3 && menor < 10) )); then
+        die "este sistema traz o Python ${lida} em ${py}, e o Hefesto pede o ${PYTHON_MINIMO} ou mais novo. Nada foi instalado e nenhuma senha foi pedida; use uma distribuição com o Python ${PYTHON_MINIMO} ou mais novo"
+    fi
+}
+[[ "${FORMAT}" == "flatpak" ]] || conferir_o_python_do_sistema
+
 [[ "${DRY_RUN:-0}" -eq 1 ]] || { mkdir -p "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix" && printf '%s\n' "$$" > "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hefesto-dualsense4unix/install-em-curso"; } 2>/dev/null || true
 acquire_sudo
 
 # shellcheck source=scripts/lib/camada_de_maquina.sh
 source "${ROOT_DIR}/scripts/lib/camada_de_maquina.sh"
-# shellcheck source=scripts/lib/saude_da_venv.sh
-source "${ROOT_DIR}/scripts/lib/saude_da_venv.sh"
 # shellcheck source=scripts/lib/som_da_sessao.sh
 source "${ROOT_DIR}/scripts/lib/som_da_sessao.sh"
 # shellcheck source=scripts/lib/a_steam_fechada_uma_vez.sh
@@ -1711,8 +1727,8 @@ _pip_a_causa() {
         printf 'conflito\n'
     elif grep -qiE 'fatal error:|Failed building wheel|Failed to build|\bgcc\b|g\+\+|cc1|Python\.h|cannot find -l|error: command' "${registro}" 2>/dev/null; then
         printf 'compilacao\n'
-    elif grep -qiE 'require a different python|Requires-Python' "${registro}" 2>/dev/null; then
-        printf 'outra\n'
+    elif grep -qiE 'requires? a different python|Requires-Python' "${registro}" 2>/dev/null; then
+        printf 'python\n'
     elif grep -qiE 'Failed to establish a new connection|Temporary failure in name resolution|Name or service not known|Network is unreachable|Connection (refused|reset|timed out|aborted)|ConnectTimeout|ReadTimeout|Max retries exceeded|SSLError|No matching distribution|Could not find a version that satisfies' "${registro}" 2>/dev/null; then
         printf 'rede\n'
     else
@@ -1725,6 +1741,7 @@ _pip_a_frase() {
         rede)       printf 'pip install do pacote falhou por falta de rede ou do índice de pacotes do Python — verifique a conexão e reexecute' ;;
         compilacao) printf 'pip install do pacote falhou ao compilar uma biblioteca — faltam o compilador ou os cabeçalhos do Python (build-essential e python3-dev, ou o equivalente da distribuição)' ;;
         conflito)   printf 'pip install do pacote falhou por versões em conflito entre as dependências' ;;
+        python)     printf 'pip install do pacote falhou: o Hefesto pede o Python %s ou mais novo, e o desta .venv é mais velho' "${PYTHON_MINIMO:-3.10}" ;;
         *)          printf 'pip install do pacote falhou' ;;
     esac
 }
