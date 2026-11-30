@@ -36,7 +36,7 @@ from hefesto_dualsense4unix.profiles.schema import (
 from hefesto_dualsense4unix.integrations import jogos_locais
 from hefesto_dualsense4unix.testing import FakeController
 
-JOGO = "steam_app_2455140"
+JOGO = "steam_app_9902455"
 AREA_DE_TRABALHO = "cosmic-files"
 A_INTERFACE = "hefesto-dualsense4unix"
 JOGO_DE_LANCADOR = "jogo-de-lancador.x86_64"
