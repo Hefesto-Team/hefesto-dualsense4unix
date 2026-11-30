@@ -10,7 +10,9 @@ que muda é o pareamento, e que o rádio tem um limite de controles por adaptado
    **Procurar**.
 2. No controle, segure **PS + Create** até a barra de luz piscar rápido.
 3. O controle aparece na lista. Clique em **Parear** na linha dele. Se não
-   conectar, a linha diz «Não Conectou», e **Tentar de Novo** reabre a espera.
+   conectar, a linha ganha o selo «Não conectou», e o **Parear** dessa linha
+   tenta de novo no mesmo adaptador (se o controle já era pareado ali, esquece
+   o pareamento antigo antes).
 
 Nas próximas vezes, um toque no PS liga o controle e ele volta sozinho.
 
