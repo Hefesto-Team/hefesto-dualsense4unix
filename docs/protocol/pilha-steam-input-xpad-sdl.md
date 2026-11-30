@@ -684,7 +684,7 @@ por appid, `#` comenta. Três leitores, e cada um faz uma coisa diferente:
 |---|---|
 | o guard do Steam Input | **não** reverte o `UseSteamControllerConfig` daquele appid no `localconfig.vdf` — ou seja, o degrau 3 fica ligado para aquele jogo |
 | `integrations/storm_doctor.py:270` e `:298` | o diagnóstico deixa de acusar aquele appid como conflito |
-| `daemon/launch_env.py:274-305` | decide a **sessão da exceção** e **pula o arming** da máscara para aquele appid |
+| `daemon/launch_env.py:579-613` | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
 
 **O que a máscara NÃO muda mais, e isto é decisão de produto, datada.** Até 09/08 a marca
 tinha um ramo próprio no arquivo de envs: o jogo marcado recebia um ambiente
@@ -1413,7 +1413,8 @@ Escrito como lista de portas, não como hipótese preferida. Nenhuma foi medida.
 3. **Escreve pelo caminho errado.** Sob Proton, o pedido do jogo Windows pode
    sair pelo `winebus` no `hidraw` do **físico** em vez do vpad — e o físico é
    quem o daemon controla. `PROTON_DISABLE_HIDRAW` existe para fechar essa
-   porta, e ele só sai com `cobertura_total` (`daemon/launch_env.py:530-541`).
+   porta, e ele sai sempre que a emulação está ligada com um vpad vivo; só o
+   `SDL_GAMECONTROLLER_IGNORE_DEVICES` espera a `cobertura_total` (`daemon/launch_env.py:1567-1579`).
 4. **A quantidade de bits de autorização.** Sabe-se que o **conjunto**
    funciona; **nunca** se ensaiou de quantos o firmware precisa, um a um. São
    quatro na mesa: `COMPATIBLE_VIBRATION`, `HAPTICS_SELECT`, `MOTOR_POWER` e
