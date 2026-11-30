@@ -1,4 +1,4 @@
-"""O-ADAPTADOR-NAO-TRAVA-AO-CANCELAR-A-BUSCA-01 — a busca da ponte root fecha pelo stdin."""
+"""O-ADAPTADOR-NAO-TRAVA-AO-CANCELAR-A-BUSCA-01 — a busca fecha pelo stdin e para uma vez."""
 
 from __future__ import annotations
 
@@ -154,7 +154,7 @@ def test_a_busca_do_dono_so_para_ao_fim_do_tempo_da_janela_e_uma_vez(
 def test_fechar_antes_do_fim_cancela_uma_vez_e_apaga_o_relogio(
     relogios: list[_RelogioDeMentira],
 ) -> None:
-    """O gesto que acabou cedo para a busca uma vez, e o relógio não a cancela de novo depois."""
+    """O-ADAPTADOR-NAO-TRAVA-AO-CANCELAR-A-BUSCA-01: o fechar cedo para uma vez, sem relógio."""
     dono = _DonoDeMentira()
     janela = _janela_do_dono(dono, 30)
 
@@ -169,7 +169,7 @@ def test_fechar_antes_do_fim_cancela_uma_vez_e_apaga_o_relogio(
 def test_a_janela_que_nao_abriu_nao_cancela_a_busca_de_ninguem(
     relogios: list[_RelogioDeMentira],
 ) -> None:
-    """Sem ``StartDiscovery`` nosso não há ``StopDiscovery`` nosso (a busca é por cliente)."""
+    """O-ADAPTADOR-NAO-TRAVA-AO-CANCELAR-A-BUSCA-01: sem ``StartDiscovery``, nenhum ``Stop``."""
     dono = _DonoDeMentira()
     janela = gp.JanelaDeBusca(ADAPTADOR, 30, dono=dono)  # type: ignore[arg-type]
 
