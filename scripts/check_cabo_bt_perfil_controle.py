@@ -110,6 +110,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                      "(`D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES`)",
     "modo-nativo": "idem: o Nativo tira o Hefesto do meio para todos, e a Steam do jogo da vez",
     "configurar-lancador": "abre a janela do lançador — é da tela",
+    "diagnostico": "abre a janela do diagnóstico daquele controle — é da tela",
     "identificar-lancador": "procura o lançador de novo no disco — é leitura da máquina",
     "criar-perfil-do-jogo": "cria o perfil do jogo escolhido na janela dos lançadores — é do perfil",
     "ligar-modificacao": "liga ou desliga uma extensão — é do supervisor da máquina",
