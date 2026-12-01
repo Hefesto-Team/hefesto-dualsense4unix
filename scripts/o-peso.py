@@ -6,7 +6,9 @@ raiz), em tokens (bytes ÷ 4), por área. O piso e o orçamento da leva moram em
 ``docs/data/o-peso.json`` e o motor é o de ``scripts/catraca.py``: acima do piso, passa o que cabe
 no orçamento da leva (mais a folga); acima disso reprova e nomeia a área que subiu. O piso só sobe
 por ``--forcar-piso peso «razão»``, com o id de uma decisão ``D-AAAA-…-ORCAMENTO`` do registro na
-razão. ``--tag NOME`` grava o peso por área daquela versão na série do caderno.
+razão. O orçamento é por leva porque a abertura de cada uma sobe o piso ao número do dia por esse
+gesto (``«abertura da leva NOME, D-…-ORCAMENTO»``); sem ele, o orçamento de uma leva vale por todas
+as seguintes. ``--tag NOME`` grava o peso por área daquela versão na série do caderno.
 """
 
 from __future__ import annotations
