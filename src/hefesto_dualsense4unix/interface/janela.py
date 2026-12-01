@@ -24,6 +24,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
 from hefesto_dualsense4unix.interface import tema_da_sessao as tema  # noqa: E402
 from hefesto_dualsense4unix.interface.folha_da_casa import (  # noqa: E402
     CLASSE_DA_ESPERA,
+    CLASSE_DO_MOVIMENTO,
     CLASSE_SEM_RESPOSTA,
     FOLHA_DA_CASA,
     MENOR_QUE_CEDE,
@@ -32,7 +33,6 @@ from hefesto_dualsense4unix.interface.folha_da_casa import (  # noqa: E402
     tamanho_guardado,
     tamanho_que_cabe,
 )
-from hefesto_dualsense4unix.interface.movimento_da_casa import CLASSE_DO_MOVIMENTO  # noqa: E402
 from hefesto_dualsense4unix.mods import meu_css as _meu_css  # noqa: E402
 from hefesto_dualsense4unix.mods import tema as _tema_das_mods  # noqa: E402
 from hefesto_dualsense4unix.utils import area_de_transferencia as _area  # noqa: E402
