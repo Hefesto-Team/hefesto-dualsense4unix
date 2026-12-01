@@ -2718,8 +2718,8 @@ ponto. O espelho do lar de sessão só reservava as quatro pastas de nome padrã
 (`.config/hefesto-dualsense4unix`…), e `config`, `state` entravam por link para as da faixa: o
 `XDG_CONFIG_HOME` da sessão virava `<lar de sessão>/config`, que o disco resolve para
 `$lar/config`, e a guarda do real (que protege o `XDG_*` de quem roda) recusava toda escrita
-feita fora de um caso: fixture de módulo, coleta, teardown depois do `monkeypatch`. Foram 144
-ERROR em seis arquivos de tela e o portão CANARIO-FS-01 vermelho em sete partes. Fora da faixa
+feita fora de um caso: fixture de módulo, coleta, teardown depois do `monkeypatch`. Foram 137
+ERROR em seis arquivos de tela e o portão CANARIO-FS-01 vermelho em nove partes. Fora da faixa
 o defeito não aparecia porque o `XDG_*` de quem roda tem o nome padrão. A cura: o espelho
 reserva, além das quatro, cada pasta do produto sob o caminho que um `XDG_*` aponta dentro do
 HOME, e o link entra só no que não é do produto.
