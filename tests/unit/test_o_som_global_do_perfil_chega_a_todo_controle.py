@@ -195,3 +195,92 @@ def test_sem_a_lista_da_mesa_o_global_segue_sem_endereco(
     )
     gerente.apply_speaker(_perfil("Jogo", 80))
     assert chamadas == [None]
+
+
+SEM_ENDERECO = "/dev/hidraw97"
+
+
+def _mesa_com_um_sem_endereco(
+    primeiro: str, escolhido: str | None
+) -> tuple[bp.PyDualSenseController, SimpleNamespace, SimpleNamespace]:
+    com, sem = _handle("bt", False), _handle("usb", True)
+    ctl = bp.PyDualSenseController()
+    pares = [(MACS[0], com), (SEM_ENDERECO, sem)]
+    if primeiro == "sem":
+        pares.reverse()
+    ctl._handles = dict(pares)
+    ctl._sysfs = {}
+    ctl._primary_key = pares[0][0]
+    ctl._output_target_key = {None: None, "com": MACS[0], "sem": SEM_ENDERECO}[escolhido]
+    return ctl, com, sem
+
+
+def _o_sem_endereco_e_o_alvo(primeiro: str, escolhido: str | None) -> bool:
+    return (escolhido or primeiro) == "sem"
+
+
+def _sem_os_pedidos_do_mic(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    ganhos: dict[str, int] = {}
+    monkeypatch.setattr(mg.PEDIDOS_DO_VOLUME_DO_MIC, "pedir", lambda chave, pedido: None)
+    monkeypatch.setattr(
+        mg.PEDIDOS_DO_GANHO, "pedir", lambda chave, pedido: ganhos.__setitem__(chave, pedido))
+    return ganhos
+
+
+def _jogo_com_a_peca() -> Profile:
+    return _perfil(
+        "Jogo", 120,
+        mic=ProfileMicConfig(button_toggles_system=False, volume=70, gain=50),
+        controllers={UNIQS[0]: ControllerOverrides(
+            speaker=ProfileSpeakerConfig(volume=40), mic=ControllerMicOverride(gain=20))},
+    )
+
+
+@pytest.mark.parametrize("primeiro", ["com", "sem"])
+@pytest.mark.parametrize("escolhido", [None, "com", "sem"])
+def test_o_controle_sem_endereco_nao_perde_o_som_que_tinha(
+    primeiro: str, escolhido: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _sem_os_pedidos_do_mic(monkeypatch)
+    ctl, com, sem = _mesa_com_um_sem_endereco(primeiro, escolhido)
+    gerente = _gerente(ctl, {"Jogo": _jogo_com_a_peca()}, monkeypatch)
+
+    gerente.activate("Jogo", origin="autoswitch")
+
+    assert com._speaker_volume_pref == 40
+    if _o_sem_endereco_e_o_alvo(primeiro, escolhido):
+        assert sem._speaker_volume_pref == 120, "o controle sem endereço perdeu o volume do perfil"
+
+
+@pytest.mark.parametrize("primeiro", ["com", "sem"])
+@pytest.mark.parametrize("escolhido", [None, "com", "sem"])
+def test_a_volta_da_mesa_com_um_sem_endereco_nao_pisa_a_peca(
+    primeiro: str, escolhido: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from hefesto_dualsense4unix.daemon import connection as cx
+
+    ganhos = _sem_os_pedidos_do_mic(monkeypatch)
+    monkeypatch.setattr(cx, "nascer_o_microfone_ao_conectar", lambda *_a, **_k: None)
+    ctl, com, sem = _mesa_com_um_sem_endereco(primeiro, escolhido)
+    perfil = _jogo_com_a_peca()
+    monkeypatch.setattr(mg, "load_profile", lambda _nome: perfil)
+    gerente = _gerente(ctl, {"Jogo": perfil}, monkeypatch)
+    monkeypatch.setattr(mg.ProfileManager, "_mudo_do_controle", lambda _self, _uniq: None)
+    gerente.store.set_active_profile("Jogo")
+    daemon = SimpleNamespace(controller=ctl, store=gerente.store)
+    daemon.apply_profile_speaker = lambda *a, **k: Daemon.apply_profile_speaker(daemon, *a, **k)
+    daemon.apply_profile_mic = lambda *a, **k: Daemon.apply_profile_mic(daemon, *a, **k)
+
+    async def _na_hora(funcao: Any) -> Any:
+        return funcao()
+
+    daemon._run_blocking = _na_hora
+
+    asyncio.run(cx.reaplicar_som_em_todos_os_alvos(daemon))
+
+    assert com._speaker_volume_pref == 40, "a volta da mesa pisou o volume da peça"
+    assert ganhos[UNIQS[0]] == 20, "a volta da mesa pisou o ganho da peça"
+    if _o_sem_endereco_e_o_alvo(primeiro, escolhido):
+        assert sem._speaker_volume_pref == 120
