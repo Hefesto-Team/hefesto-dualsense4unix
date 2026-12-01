@@ -542,6 +542,10 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "opcoes-escritas.json": ("install", "o registro das opções por jogo que o aplicar escreveu"),
     "correcoes-de-video.json": (
         "install", "o registro das correções de vídeo que o Hefesto pôs sozinho, e as lápides"),
+    "instalacao.json": ("install", "o registro da instalação: o que o install deixou pronto, o que "
+                                   "espera o reinício e o que pulou; não identifica controle"),
+    "primeiros-passos.json": (CASA, "o que quem usa já viu nos primeiros passos: as regras, os "
+                                    "reinícios, a faixa e as entradas; não identifica controle"),
     "launch_env": ("install", "o ambiente que o daemon materializa a cada transição"),
     "teclado-na-tela.json": ("install", "a sessão do teclado na tela (pasta de execução)"),
     "daemon.pid": ("install", "o pid do daemon (pasta de execução)"),
