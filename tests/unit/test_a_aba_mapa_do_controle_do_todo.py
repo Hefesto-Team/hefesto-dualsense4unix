@@ -167,18 +167,30 @@ def mapa() -> Any:
     a13._largar()
 
 
-def test_o_molde_mais_guardar_cria_o_perfil_em_meus_perfis_e_nao_toca_o_ativo(mapa: Any) -> None:
-    """Prova da D-1510-O-MOLDE-MAIS-GUARDAR-CRIA-UMA-COPIA, fora do jogo (com jogo ativo vale a
-    D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO)."""
+def test_o_molde_mais_guardar_fora_do_jogo_nao_cria_perfil(mapa: Any) -> None:
+    """D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL (revoga em parte a D-1510 e a D-2811): fora do
+    jogo, o molde mais Guardar não cria cópia; com jogo ativo vale a
+    D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO."""
     ctx = _ctx()
     ctx.state["active_profile"] = loader.NOME_DO_PADRAO
     mapa.mapa_perfil(ctx, {"valor": "molde:visual_novel"}, None)
-    resposta = mapa.mapa_guardar(ctx, {}, MagicMock())
-    gravado = loader.load_profile("Visual novel")
-    assert gravado.button_actions["square"] == "KEY_LEFTCTRL"
+    with pytest.raises(RuntimeError, match="não vira perfil"):
+        mapa.mapa_guardar(ctx, {}, MagicMock())
+    assert "Visual novel" not in {p.name for p in loader.load_all_profiles()}
+
+
+def test_o_novo_perfil_com_botao_de_mouse_liga_o_mouse(mapa: Any) -> None:
+    """«+ Novo perfil…» com um botão que vira clique nasce com o mouse ligado."""
+    ctx = _ctx()
+    ctx.state["active_profile"] = loader.NOME_DO_PADRAO
+    mapa.mapa_perfil(ctx, {"valor": mapa.NOVO}, None)
+    mapa.mapa_nome(ctx, {"valor": "Clique novo"}, None)
+    mapa.mapa_botao(ctx, {"b": "r2"}, None)
+    mapa.mapa_escolher(ctx, {"v": f"{mapa.ACAO}:BTN_LEFT"}, None)
+    mapa.mapa_guardar(ctx, {}, MagicMock())
+    gravado = loader.load_profile("Clique novo")
+    assert gravado.button_actions["r2"] == "BTN_LEFT"
     assert gravado.mouse is not None and gravado.mouse.enabled
-    assert 'optgroup label="Meus perfis"' in mapa._opcoes_do_perfil(ctx)
-    assert resposta["mesa"]["perfil"] == "perfil:Visual novel"
 
 
 def test_voltar_ao_padrao_de_um_molde_devolve_o_molde_e_nao_o_esvazia(mapa: Any) -> None:

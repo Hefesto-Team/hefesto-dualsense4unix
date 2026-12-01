@@ -2,18 +2,13 @@
 
 O botão sem função chega ao seletor com o travessão no `.b2-atual` (o piloto escreve `—` onde o
 Python manda vazio): o seletor o trata como vazio e, no editor de troca, abre na aba Controle (fora
-dele, no Mouse). Fora do jogo (nenhum perfil, ou o Freestyle), o «Guardar» sobre o molde que o
-«Perfil jogo - navegação» escolheu grava o perfil novo E passa a escolha do computador para
-`perfil:<nome>`; o editor reaberto edita esse perfil e o segundo «Guardar» não cria cópia.
-
-D-2811-O-GUARDAR-DO-MOLDE-ESCOLHIDO-LEVA-A-ESCOLHA-AO-PERFIL-NOVO (por delegação, a validar), sobre
-a D-2010-O-POINT-AND-CLICK-APLICA-O-PERFIL-ESCOLHIDO. Com jogo ativo vale a
-D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO: `test_o_point_and_click_do_jogo_mora_no_jogo.py`.
+dele, no Mouse). Fora do jogo (nenhum perfil, ou o Freestyle), o «Guardar» sobre um molde não cria
+perfil nem grava (D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL, que revoga em parte a D-2811); o
+perfil novo nasce só do «+ Novo perfil…», e o segundo «Guardar» não cria cópia. Com jogo ativo vale
+a D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO: `test_o_point_and_click_do_jogo_mora_no_jogo.py`.
 
 MORDIDAS: devolver o `—` como texto no seletor (nas duas páginas) reprova os casos da aba; tirar a
-troca da escolha em `mapa_guardar` reprova os casos do Guardar e o do segundo Guardar; gravar a
-escolha do computador pelo cartão do mouse (com a seção nascendo do estado vivo) reprova o caso das
-velocidades.
+recusa do molde em `mapa_guardar` reprova os oito casos do molde fora do jogo.
 """
 
 from __future__ import annotations
@@ -172,74 +167,58 @@ def _nomes_dos_perfis() -> list[str]:
     return sorted(p.name for p in loader.load_all_profiles())
 
 
-def test_guardar_o_molde_da_escolha_do_computador_leva_a_escolha_ao_computador() -> None:
+@pytest.mark.parametrize("molde", [MOLDE, "visual_novel", "mouse", "mouse_e_teclado"])
+@pytest.mark.parametrize("ativo", [FORA, ""], ids=["freestyle", "sem-perfil"])
+def test_fora_do_jogo_o_guardar_do_molde_nao_cria_perfil_nem_grava(molde: str, ativo: str) -> None:
+    """D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL: o Guardar do molde fora do jogo não cria perfil,
+    não troca a escolha do computador e não toca o jogo; a edição fica na tela.
+
+    MORDIDA: tirar a recusa do molde em `mapa_guardar` e nasce o «Point and click» solto.
+    """
     _o_jogo()
     _no_computador(f"molde:{MOLDE}")
-    antes = _md5_do_jogo()
-    ctx, ponte = _ctx(FORA), _a_ponte()
-    _guarda_o_molde(ctx, ponte, {"r2": "BTN_LEFT", "l2": "BTN_RIGHT"})
-    assert _o_computador() == f"perfil:{NOME_DO_NOVO}"
-    assert _md5_do_jogo() == antes, "fora do jogo, o perfil do jogo fica como estava"
-    assert a06._o_point_and_click_de_hoje(JOGO) == f"perfil:{NOME_DO_NOVO}"
-    acoes = loader.load_profile(NOME_DO_NOVO).button_actions or {}
-    assert acoes["r2"] == "BTN_LEFT" and acoes["l2"] == "BTN_RIGHT"
-    assert any(c.args and c.args[0] == a06.REPOR_O_POINT_AND_CLICK
-               for c in ponte.resultado.call_args_list), "o serviço não foi avisado"
-
-
-def test_a_escolha_do_padrao_vai_ao_computador_sem_as_velocidades_do_jogo() -> None:
-    """Computador sem escolha (o padrão vale) e velocidades vivas de um jogo que já saiu: o
-    computador recebe só a escolha, e não as velocidades que ficaram no estado vivo."""
-    loader.save_profile(Profile.model_validate({
-        "name": JOGO, "match": {"type": "manual"},
-        "mouse": {"enabled": True, "speed": 11, "scroll_speed": 4}}))
-    antes = _md5_do_jogo()
-    ctx = _ctx(FORA)
-    ctx.state["mouse_emulation"] = {"enabled": True, "speed": 11, "scroll_speed": 4}
-    _guarda_o_molde(ctx, _a_ponte(), {"r2": "BTN_LEFT"})
-    mouse = maquina.carregar_maquina().computador.global_.mouse
-    assert mouse is not None and mouse.point_and_click == f"perfil:{NOME_DO_NOVO}"
-    assert (mouse.speed, mouse.scroll_speed) == (None, None), mouse
+    antes, perfis = _md5_do_jogo(), _nomes_dos_perfis()
+    ctx, ponte = _ctx(ativo), _a_ponte()
+    a13.mapa_perfil(ctx, {"valor": f"molde:{molde}"}, ponte)
+    a13.mapa_botao(ctx, {"b": "r2"}, ponte)
+    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, ponte)
+    with pytest.raises(RuntimeError, match="não vira perfil"):
+        a13.mapa_guardar(ctx, {}, ponte)
+    assert _nomes_dos_perfis() == perfis, "nasceu um perfil do molde"
+    assert _o_computador() == f"molde:{MOLDE}"
     assert _md5_do_jogo() == antes
-    assert a06._o_point_and_click_de_hoje(JOGO) == f"perfil:{NOME_DO_NOVO}"
+    assert a13._estado()["edicoes"], "a edição saiu da tela"
+    assert not any(c.args and c.args[0] == a06.REPOR_O_POINT_AND_CLICK
+                   for c in ponte.resultado.call_args_list)
 
 
-def test_reabrir_o_editor_edita_o_perfil_e_o_segundo_guardar_nao_cria_copia() -> None:
-    """D-2811-O-GUARDAR-DO-MOLDE-ESCOLHIDO-LEVA-A-ESCOLHA-AO-PERFIL-NOVO, fora do jogo."""
+def test_o_novo_perfil_nasce_so_do_novo_e_o_segundo_guardar_nao_cria_copia() -> None:
+    """Fora do jogo, «+ Novo perfil…» e Guardar criam o perfil; reaberto, o Guardar o edita."""
     _o_jogo()
     _no_computador(f"molde:{MOLDE}")
     ctx, ponte = _ctx(FORA), _a_ponte()
-    _guarda_o_molde(ctx, ponte, {"r2": "BTN_LEFT"})
-    a13._largar()
-    assert a13._chave_do_point_and_click(ctx) == f"perfil:{NOME_DO_NOVO}", (
-        "o editor reaberto tem de abrir no perfil que o jogo usa")
-    a13.mapa_perfil(ctx, {"valor": a13._chave_do_point_and_click(ctx)}, ponte)
+    a13.mapa_perfil(ctx, {"valor": a13.NOVO}, ponte)
+    a13.mapa_nome(ctx, {"valor": "Meu clique"}, ponte)
+    a13.mapa_botao(ctx, {"b": "r2"}, ponte)
+    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, ponte)
+    a13.mapa_guardar(ctx, {}, ponte)
+    assert "Meu clique" in _nomes_dos_perfis()
+    assert _o_computador() == f"molde:{MOLDE}", "o perfil novo levou a escolha sozinho"
     a13.mapa_botao(ctx, {"b": "l2"}, ponte)
     a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_RIGHT"}, ponte)
     a13.mapa_guardar(ctx, {}, ponte)
-    assert [n for n in _nomes_dos_perfis() if n.startswith(NOME_DO_NOVO)] == [NOME_DO_NOVO]
-    acoes = loader.load_profile(NOME_DO_NOVO).button_actions or {}
+    assert [n for n in _nomes_dos_perfis() if n.startswith("Meu clique")] == ["Meu clique"]
+    acoes = loader.load_profile("Meu clique").button_actions or {}
     assert acoes["r2"] == "BTN_LEFT" and acoes["l2"] == "BTN_RIGHT"
-    assert _o_computador() == f"perfil:{NOME_DO_NOVO}"
 
 
-def test_guardar_outro_molde_nao_mexe_na_escolha() -> None:
-    _o_jogo()
-    _no_computador(f"molde:{MOLDE}")
-    ctx = _ctx(FORA)
-    a13.mapa_perfil(ctx, {"valor": "molde:mouse"}, _a_ponte())
-    a13.mapa_botao(ctx, {"b": "r2"}, _a_ponte())
-    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, _a_ponte())
-    a13.mapa_guardar(ctx, {}, _a_ponte())
-    assert _o_computador() == f"molde:{MOLDE}"
-
-
-def test_fora_do_jogo_o_point_and_click_aplica_a_tabela_do_perfil_que_o_editor_guardou() -> None:
+def test_fora_do_jogo_o_point_and_click_aplica_a_tabela_do_perfil_escolhido() -> None:
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 
-    _o_jogo()
-    _no_computador(f"molde:{MOLDE}")
-    _guarda_o_molde(_ctx(FORA), _a_ponte(), {"r2": "BTN_LEFT", "l2": "BTN_RIGHT"})
+    loader.save_profile(Profile.model_validate({
+        "name": NOME_DO_NOVO, "match": {"type": "manual"},
+        "button_actions": {"r2": "BTN_LEFT", "l2": "BTN_RIGHT"}}))
+    _no_computador(f"perfil:{NOME_DO_NOVO}")
     eu: Any = SimpleNamespace(_arranjo_lido_no_arme=None)
     eu._vista_do_point_and_click = lambda nome: Daemon._vista_do_point_and_click(eu, nome)
     tabelas = Daemon._tabelas_do_arranjo(eu, "point_and_click", None)

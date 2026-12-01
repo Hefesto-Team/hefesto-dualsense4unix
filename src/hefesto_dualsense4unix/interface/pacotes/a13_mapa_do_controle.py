@@ -1356,7 +1356,7 @@ def _com_a_troca_da_peca(prof: Any, mac: str, propria: dict[str, str] | None,
 
 
 def _perfil_novo(ctx: Contexto, estado: dict[str, Any]) -> Any:
-    """O perfil que o molde ou o «Novo perfil» vira: nome livre, prioridade acima dos catch-all."""
+    """O perfil que o «Novo perfil» vira: nome livre, prioridade acima dos catch-all."""
     from types import SimpleNamespace
 
     from hefesto_dualsense4unix.app.actions.profiles_actions import ProfilesActionsMixin
@@ -1364,17 +1364,13 @@ def _perfil_novo(ctx: Contexto, estado: dict[str, Any]) -> Any:
     from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
     from hefesto_dualsense4unix.profiles.simple_match import from_simple_choice
 
-    loader = perfil._com_o_src()
+    perfil._com_o_src()
     todos = list(load_all_profiles())
-    chave = estado["chave"]
     pedido = _nome_mostrado(ctx, estado).strip() or "Novo perfil"
     nome = a10._nome_livre(pedido, todos)
     so_o_cache: Any = SimpleNamespace(_profiles_cache=todos)
     prioridade = ProfilesActionsMixin._prioridade_acima_dos_catch_all(so_o_cache)
-    if chave.startswith(MOLDE):
-        prof = loader.perfil_do_molde(chave.removeprefix(MOLDE), nome, prioridade=prioridade)
-    else:
-        prof = Profile(name=nome, match=MatchManual(), priority=prioridade)
+    prof = Profile(name=nome, match=MatchManual(), priority=prioridade)
     if estado.get("usar_em"):
         prof = prof.model_copy(update={"match": from_simple_choice(
             estado.get("usar_em_forma") or "janela", str(estado["usar_em"]))})
@@ -1440,12 +1436,17 @@ def _escolha_de(prof: Any) -> str | None:
     return prof.mouse.point_and_click if prof.mouse is not None else None
 
 
+RECADO_DO_MOLDE_FORA_DO_JOGO = (
+    "Fora do jogo, o molde não vira perfil. Para guardar este arranjo, crie o perfil em "
+    "«+ Novo perfil…» ou guarde com o jogo aberto.")
+
+
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Guardar». Com jogo ativo, o topo e o molde gravam no jogo (troca na peça de «Vale para», a
     escolha do Point and click no próprio jogo), sem perfil novo nem troca do ativo. Fora do jogo,
-    o molde e o novo viram perfil novo, e o molde escolhido leva a escolha junto
-    (`a06.guardar_a_escolha_do_point_and_click`)."""
+    só o «+ Novo perfil…» vira perfil novo; o molde não grava nada e a edição fica na tela
+    (D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
@@ -1479,25 +1480,22 @@ def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
         else:
             estado["edicoes"] = {}
         return _repinta(ctx)
+    if chave.startswith(MOLDE):
+        raise RuntimeError(RECADO_DO_MOLDE_FORA_DO_JOGO)
     if not edicoes and chave == NOVO:
         raise RuntimeError("Nada a guardar: escolha o que ao menos um botão do perfil novo vira.")
     prof = _perfil_novo(ctx, estado)
     fabrica_do_molde: dict[str, str] = {}
     novo = _aplicar_as_edicoes(prof, edicoes, fabrica_do_molde)
     if novo.button_actions and any(t in FICHAS_DO_MOUSE for t in novo.button_actions.values()):
-        molde = _molde_da_chave(chave)
-        mouse = prof.mouse or loader.ProfileMouseConfig(
-            enabled=True, speed=getattr(molde, "velocidade", 8),
-            scroll_speed=getattr(molde, "rolagem", 1))
+        from hefesto_dualsense4unix.profiles.schema import ProfileMouseConfig
+
+        mouse = prof.mouse or ProfileMouseConfig(enabled=True, speed=8, scroll_speed=1)
         novo = novo.model_copy(update={"mouse": mouse})
-    escolhido = chave.startswith(MOLDE) and chave == _o_point_and_click_de_hoje(
-        ctx.state.get("active_profile"))
     perfil.gravar_e_reaplicar(_com_o_teclado_ligado(novo), ctx, p)
-    recado = (a06.guardar_a_escolha_do_point_and_click(
-        ctx, f"{PERFIL}{novo.name}", p, de_onde_veio=True) if escolhido else "")
     _largar()
     _estado()["chave"] = f"{PERFIL}{novo.name}"
-    return {**_repinta(ctx), "recado": recado} if recado else _repinta(ctx)
+    return _repinta(ctx)
 
 
 from . import a10_perfis as a10  # noqa: E402
