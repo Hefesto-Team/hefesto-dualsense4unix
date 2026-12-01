@@ -155,20 +155,13 @@ def test_sem_destino_o_cartao_nao_desenha_um_de_para_de_travessoes() -> None:
         "com destino o cartão TEM de mostrar para onde mandar")
 
 
-def test_sem_ordem_a_coluna_diz_a_frase_do_produto() -> None:
-    """Zero ordens tem texto próprio — nunca um quadro vazio.
-
-    A frase é a da sprint (`dicas_da_conexao.NADA_A_MUDAR`, «Nada a mudar agora.»), desde a
-    A-GESTAO-DOS-CONTROLES-NO-PRODUTO-01 de 26/09/2026.
-    """
-    from hefesto_dualsense4unix.integrations.dicas_da_conexao import NADA_A_MUDAR
-
+def test_sem_ordem_o_letreiro_some() -> None:
+    """Zero ordens, nenhum aviso: o letreiro dos avisos some inteiro (01/12/2026)."""
     p = _pacote()
     antes = p._ORDENS_NA_TELA
     try:
         p._ORDENS_NA_TELA = (None, None)
-        assert NADA_A_MUDAR in p._html_das_dicas(), (
-            "sem ordem, a coluna tem de dizer que não há o que mudar")
+        assert p._html_das_dicas() == "", "sem ordem, a linha dos avisos não sai"
     finally:
         p._ORDENS_NA_TELA = antes
 

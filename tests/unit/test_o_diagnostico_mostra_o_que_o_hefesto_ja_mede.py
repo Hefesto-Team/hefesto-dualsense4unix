@@ -317,7 +317,8 @@ def test_a_janela_desenhada_sai_do_mesmo_dono_que_pinta(a08: Any) -> None:
               / "08-conexoes.html").read_text(encoding="utf-8")
     m, _ = a08.medida_do_ensaio()
     ficha = a08.ficha_do_diagnostico(m, a08.entrada_do_ensaio_do_diagnostico(), "Cosmic Red",
-                                     a08.SEGUNDOS_DO_REPOUSO)
+                                     a08.SEGUNDOS_DO_REPOUSO,
+                                     do_cartao=a08.itens_do_cartao_do_ensaio())
     assert a08.html_do_diagnostico_da_ficha(ficha) in pagina
     for campo in a08.CAMPOS_DO_DIAGNOSTICO:
         assert pagina.count(f'data-campo="{campo}"') == 1, campo

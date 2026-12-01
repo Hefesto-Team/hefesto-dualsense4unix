@@ -59,8 +59,12 @@ def _mesa(vias: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 
 @pytest.mark.parametrize("vias", [["usb"], ["bt"], ["usb", "bt"], ["bt", "usb", "bt", "usb"]])
-def test_os_seis_selos_saem_para_cada_controle(vias: list[str]) -> None:
-    """MORDIDA: tire o `.update(estado_do_controle(...))` do `pacote()` → reprova."""
+def test_cada_controle_recebe_o_cartao_de_duas_linhas(vias: list[str]) -> None:
+    """O nome, o dono e a lista do Apoia saem para cada controle; as linhas do cartão, não.
+
+    Desde 01/12/2026 o microfone e o «Visto como» moram no Diagnóstico (`itens_do_cartao`).
+    MORDIDA: devolva o `.update(campos_do_apoio(...))` do `pacote()` → reprova.
+    """
     pac = _pac()
     mesa, conectados = _mesa(vias)
     for c in conectados:
@@ -79,9 +83,10 @@ def test_os_seis_selos_saem_para_cada_controle(vias: list[str]) -> None:
     assert len(saida["colunas"]) == len(vias)
     for n, u in enumerate(UNIQS[: len(vias)], start=1):
         col = saida["colunas"][u]
-        for campo in ("est-mic", "est-som", "est-modo", "est-visto", "dono"):
+        for campo in ("nome", "dono", "apoio-opcoes", "numero"):
             assert campo in col, f"o controle {n} ({vias[n - 1]}) não recebeu `{campo}`"
-        assert "Xbox 360" in col["est-visto"]
+        for campo in ("est-mic", "est-som", "est-modo", "est-visto"):
+            assert campo not in col, f"a linha `{campo}` voltou ao cartão do controle {n}"
         assert col["nome"].endswith(f"{50 + n}%</span>"), "a bateria mora no nome desde 26/09"
         assert f"bateria {50 + n}%" in col["nome"], "o nome diz a carga por extenso na dica"
         assert col["dono"] == "DualSense", "sem nome nem cor, o campo do dono diz o modelo"
@@ -92,26 +97,29 @@ def test_o_mic_desligado_por_escolha_tambem_e_certo() -> None:
     pac = _pac()
     u = UNIQS[0]
     dec = _Declaracao({_hex(u): _Controle(microfone=False)})
-    selo = pac.estado_do_controle({"uniq": u, "transport": "bt"}, {}, {}, dec)["est-mic"]
-    assert "Desligado" in selo and "certo" in selo
+    mic = pac.itens_do_cartao({"uniq": u, "transport": "bt"}, {}, {}, dec)[0]
+    assert mic.texto == pac.MIC_DESLIGADO and mic.estado == pac.CERTO_NO_DIAGNOSTICO
 
 
 def test_o_mic_pelo_radio_sem_ponte_nao_e_certo() -> None:
     """Pelo rádio, sem ponte confirmada e sem voz medida, o mic não chega."""
     pac = _pac()
     u = UNIQS[1]
-    selo = pac.estado_do_controle({"uniq": u, "transport": "bt"}, {}, {}, _Declaracao())["est-mic"]
-    assert "warn" in selo and "certo" not in selo
-    no_cabo = pac.estado_do_controle({"uniq": u, "transport": "usb"}, {}, {}, _Declaracao())
-    assert "certo" in no_cabo["est-mic"]
+    mic = pac.itens_do_cartao({"uniq": u, "transport": "bt"}, {}, {}, _Declaracao())[0]
+    assert mic.texto == pac.MIC_SEM_PONTE and mic.estado == pac.AVISO
+    no_cabo = pac.itens_do_cartao({"uniq": u, "transport": "usb"}, {}, {}, _Declaracao())[0]
+    assert no_cabo.texto == pac.MIC_CHEGA and no_cabo.estado == pac.CERTO_NO_DIAGNOSTICO
+    mudo = pac.itens_do_cartao({"uniq": u, "transport": "usb", "audio": {"mic_mudo": True}},
+                               {}, {}, _Declaracao())[0]
+    assert mudo.texto == pac.MIC_MUDO and mudo.estado == pac.A_CONFERIR
 
 
 def test_conexao_e_bateria_sairam_do_cartao() -> None:
     """26/09/2026, pedido para remover as linhas de conexão estável."""
     pac = _pac()
     c = {"uniq": UNIQS[0], "transport": "bt", "battery_pct": 40, "hz_movimento": 20}
-    assert set(pac.estado_do_controle(c, {}, {}, _Declaracao())) == {
-        "est-mic", "est-som", "est-modo", "est-visto"}
+    assert [i.titulo for i in pac.itens_do_cartao(c, {}, {}, _Declaracao())] == [
+        pac.TITULO_DO_MICROFONE, pac.TITULO_DO_VISTO]
     assert pac.nome_com_a_bateria("Cosmic Red", 40) == 'Cosmic Red <span class="pt">•</span> 40%'
     assert pac.nome_com_a_bateria("Cosmic Red", None) == "Cosmic Red"
 
@@ -141,7 +149,7 @@ def test_o_modo_de_conexao_e_o_chip_aceso_da_jogar(monkeypatch: pytest.MonkeyPat
     c = {"uniq": UNIQS[0], "transport": "usb"}
 
     def modo(st: dict[str, Any]) -> str:
-        return pac.estado_do_controle(c, {}, st, _Declaracao())["est-visto"]
+        return pac.itens_do_cartao(c, {}, st, _Declaracao())[1].texto
 
     assert pac.MODO_NATIVO in modo({"native_mode": True})
     monkeypatch.setattr(a01_jogar, "_estado_da_tela",
@@ -153,8 +161,8 @@ def test_o_modo_de_conexao_e_o_chip_aceso_da_jogar(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(a01_jogar, "_estado_da_tela",
                         lambda st: {"modo-aceso": "dualsense", "steam-input-aceso": ""})
     assert "Modo de conexão: Sony DualSense" in modo({"native_mode": False})
-    assert "Modo de conexão: Navegação" in pac.estado_do_controle(
-        c, {}, {"native_mode": False}, _Declaracao(), "Navegação")["est-visto"]
+    assert "Modo de conexão: Navegação" in pac.itens_do_cartao(
+        c, {}, {"native_mode": False}, _Declaracao(), "Navegação")[1].texto
 
 
 def test_o_dono_mostra_o_nome_ou_p_n() -> None:
@@ -230,8 +238,7 @@ def test_a_gestao_mora_dentro_do_check_up(arquivo: pathlib.Path) -> None:
     assert ">Check-up<" not in html, "o nome velho da seção voltou"
     checkup = html[html.index('id="cx8-2"'):html.index('id="rd-secao"')]
     assert 'class="gc"' in checkup and 'class="ferramentas"' in checkup
-    for campo in ("est-mic", "est-som", "est-modo", "est-visto", "dono",
-                  "mapear-diz", "mapear-porta", "mapear-conta"):
+    for campo in ("dono", "mapear-diz", "mapear-porta", "mapear-conta"):
         assert f'data-campo="{campo}"' in html, f"a página não tem onde pintar `{campo}`"
     for campo in ("est-conexao", "est-bateria"):
         assert f'data-campo="{campo}"' not in html, f"`{campo}` voltou ao cartão"
