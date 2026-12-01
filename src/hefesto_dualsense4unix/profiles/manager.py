@@ -2513,6 +2513,34 @@ def gravar_o_modo_no_perfil_ativo(
     return novo
 
 
+def gravar_o_modo_escolhido_no_computador(
+    nome: str | None,
+    *,
+    kind: str,
+    caminho: object = None,
+    mascara: object = None,
+    arranjo: object = None,
+) -> ProfileModeConfig | None:
+    """O modo que quem usa escolheu vai ao computador, e vence o de todo jogo. None = não gravou.
+
+    D-0112-QUEM-MANDA-NO-CONTROLE: o modo da aba Jogar (e o do PS + R3) prevalece sobre o do
+    perfil do jogo até quem usa escolher outro, e o jogo não o desfaz ao abrir
+    (`o_padrao_do_computador.o_modo_que_vale`). Com o Freestyle ligado (`nome` é ele), o modo
+    fica só no Freestyle, que sobrepõe tudo, e o escolhido de antes volta quando ele desliga.
+    """
+    if e_o_freestyle(nome):
+        return None
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    modo = secao_do_modo_com_o_caminho(
+        opc.o_computador().global_.mode, kind=kind, caminho=caminho, mascara=mascara,
+        arranjo=arranjo)
+    if opc.gravar_o_modo_escolhido(modo):
+        logger.info("modo_escolhido_gravado_no_computador", kind=modo.kind,
+                    caminho=modo.caminho, mascara=modo.gamepad_flavor)
+    return modo
+
+
 def _carimbo_da_escolha(
     profile: Profile,
     modo: ProfileModeConfig,
@@ -3275,6 +3303,7 @@ __all__ = [
     "_to_led_settings",
     "e_o_freestyle",
     "gerente_do_daemon",
+    "gravar_o_modo_escolhido_no_computador",
     "ligar_o_freestyle",
     "mudar_o_perfil",
     "o_carimbo_leva_o_modo",

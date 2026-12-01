@@ -72,7 +72,7 @@ SECOES: dict[str, Secao] = {
 }
 
 DO_JOGO: dict[str, str] = {
-    "mode": "o modo (Sony, Xbox, Navegação, Nativo) é de cada jogo",
+    "mode": "o modo escolhido na aba Jogar vale em todo jogo; sem escolha, vale o de cada jogo",
     "movimento": "a Mira é do jogo que mira",
     "triggers": "o efeito do gatilho e o modo valem no computador; o jogo que escolhe os sobrepõe",
     "remapeamento": "a troca de botões é do jogo",
@@ -337,9 +337,40 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
         valor = getattr(do_global, escalar)
         if valor is not None and getattr(perfil, escalar) is None:
             cru[escalar] = valor
+    modo = o_modo_que_vale(perfil, computador)
+    if modo is not perfil.mode:
+        cru["mode"] = modo.model_dump(mode="json")
     if computador.controles:
         cru["controllers"] = _controles_que_valem(perfil, cru.get("controllers"), computador)
     return Profile.model_validate(cru)
+
+
+def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
+    """O ``mode`` que o aparelho aplica com ``perfil`` ativo (D-0112-QUEM-MANDA-NO-CONTROLE).
+
+    O do Freestyle, que sobrepõe tudo; fora dele, o que a aba Jogar escolheu (o ``mode`` do
+    computador), que vence o do jogo até quem usa escolher outro; sem escolha, o do perfil.
+    """
+    escolhido = getattr(getattr(computador, "global_", None), "mode", None)
+    if escolhido is None or e_o_freestyle(getattr(perfil, "name", None)):
+        return getattr(perfil, "mode", None)
+    return escolhido
+
+
+def gravar_o_modo_escolhido(modo: Any) -> bool:
+    """O modo que quem usa escolheu (aba Jogar ou PS + R3) vai ao computador. Mudou?"""
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
+
+    novo = modo.model_dump(mode="json")
+    documento: dict[str, Any] = dict(o_computador().model_dump(mode="json"))
+    do_global = dict(documento.get("global") or {})
+    if do_global.get("mode") == novo:
+        return False
+    do_global["mode"] = novo
+    documento["global"] = do_global
+    if not gravar_o_computador(documento):
+        raise OSError("o maquina.json é de outra versão e não foi regravado")
+    return True
 
 
 def _secao_que_vale(
@@ -1278,9 +1309,11 @@ __all__ = [
     "escolhas_do_controle_do_jogo",
     "escolhas_globais_do_jogo",
     "gravar",
+    "gravar_o_modo_escolhido",
     "gravar_pelo_gesto",
     "migrar_uma_vez",
     "o_computador",
+    "o_modo_que_vale",
     "o_perfil_sem_perfil_ativo",
     "o_que_mudou",
     "o_que_vale",

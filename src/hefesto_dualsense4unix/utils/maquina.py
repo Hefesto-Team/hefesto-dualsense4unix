@@ -34,6 +34,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     ProfileAnalogicosConfig,
     ProfileAtivacaoConfig,
     ProfileCursorConfig,
+    ProfileModeConfig,
     ProfileMouseConfig,
     ProfileSpeakerConfig,
     RumbleConfig,
@@ -1232,6 +1233,7 @@ class ComputadorGlobal(BaseModel):
     cursor: ProfileCursorConfig | None = None
     triggers: TriggersConfig | None = None
     controles_modo: ModoDaAba | None = None
+    mode: ProfileModeConfig | None = None
 
     @field_validator("triggers")
     @classmethod

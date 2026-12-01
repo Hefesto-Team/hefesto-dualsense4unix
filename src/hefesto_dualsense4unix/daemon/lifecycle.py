@@ -5321,16 +5321,26 @@ def _acender_o_escritor(daemon: Any, porta: object) -> MarcaDoEscritor | None:
 def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> str | None:
     from hefesto_dualsense4unix.daemon import launch_env
     from hefesto_dualsense4unix.profiles.manager import (
+        gravar_o_modo_escolhido_no_computador,
         gravar_o_modo_no_perfil_ativo,
         nome_do_perfil_que_grava,
         sob_a_trava_do_perfil,
     )
 
+    nome = nome_do_perfil_que_grava(ativo)
+    try:
+        sob_a_trava_do_perfil(
+            gravar_o_modo_escolhido_no_computador, nome, kind=kind,
+            caminho=modo.get("caminho"), mascara=modo.get("mascara"), arranjo=modo.get("arranjo"))
+    except Exception as exc:
+        logger.warning(
+            "modo_escolhido_nao_foi_ao_computador", kind=kind, porta=modo.get("porta"),
+            err=str(exc))
     try:
         appid = launch_env.launch_session_appid()
         salvo = sob_a_trava_do_perfil(
             gravar_o_modo_no_perfil_ativo,
-            nome_do_perfil_que_grava(ativo),
+            nome,
             kind=kind,
             appid_do_jogo=appid,
             steam_input=appid is not None and appid in launch_env.steam_input_appids(),
