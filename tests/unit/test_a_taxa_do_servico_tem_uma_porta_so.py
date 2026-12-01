@@ -60,7 +60,7 @@ def test_sem_a_opcao_vale_o_padrao_mesmo_com_a_variavel_no_ambiente(
     resultado = CliRunner().invoke(app, ["daemon", "start"])
 
     assert resultado.exit_code == 0, resultado.output
-    assert chamadas == [{"poll_hz": DEFAULT_POLL_HZ}]
+    assert chamadas == [{"poll_hz": None}]
     assert montar_a_configuracao().poll_hz == DEFAULT_POLL_HZ
     assert montar_a_configuracao(None).poll_hz == DEFAULT_POLL_HZ
 
