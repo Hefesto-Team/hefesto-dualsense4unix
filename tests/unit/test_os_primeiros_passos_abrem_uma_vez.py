@@ -233,3 +233,19 @@ def test_o_mockup_da_pagina_e_o_que_o_gerador_escreve() -> None:
     gravado = onde.pagina(tela.PAGINA).read_text(encoding="utf-8")
     novo = "\n".join(linha.rstrip() for linha in tela.documento().split("\n"))
     assert gravado == novo, "rode python3 -m hefesto_dualsense4unix.interface.primeiros_passos"
+
+
+def test_a_lista_das_medidas_vem_do_disco_ate_o_mapear_ler(lar: Path,
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    pasta = lar / ".config" / "hefesto-dualsense4unix"
+    pasta.mkdir(parents=True, exist_ok=True)
+    (pasta / "maquina.json").write_text(
+        '{"version": 1, "mapa": {"faces": [{"nome": "Frente do gabinete", "portas": ["1"]}],'
+        ' "portas": {"1": {"nome": "Frente, a de cima"}}}}', encoding="utf-8")
+    monkeypatch.setattr(a08_conexoes, "campos_do_mapear", lambda foto=None: {
+        "mapear-estado": "porta", "mapear-porta": "<dl></dl>",
+        "mapear-lista": '<li class="vazio">Nenhuma ainda.</li>', "mapear-conta": ""})
+    pp.TELA["mapeando"] = True
+    entradas = pp._entradas()
+    assert entradas.estado == "porta" and "<b>Frente, a de cima</b>" in entradas.lista
+    assert entradas.conta == "1 entrada mapeada."
