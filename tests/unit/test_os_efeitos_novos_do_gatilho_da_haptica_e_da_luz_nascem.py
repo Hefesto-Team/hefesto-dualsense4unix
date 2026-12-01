@@ -233,17 +233,23 @@ def test_o_eco_tem_a_cauda_grave_e_o_impacto_nao() -> None:
     assert eco[-1] == 0.0
 
 
-def _onda_do_furtivo(eventos: list[tv.Evento]) -> list[tuple[float, int, int]]:
-    escritas: list[tuple[float, int, int]] = []
+def _onda_do_furtivo(eventos: list[tv.Evento]) -> list[tuple[float, str, bytes]]:
+    """O que o «Do estilo» do Furtivo escreve no gatilho, e a volta ao perfil (``"volta"``)."""
+    escritas: list[tuple[float, str, bytes]] = []
     relogio = [0.0]
 
-    def escrever(_u: str, fraco: int, forte: int) -> bool:
-        escritas.append((relogio[0], fraco, forte))
+    def escrever(_u: str, disco: str, bloco: bytes) -> bool:
+        escritas.append((relogio[0], disco, bloco))
         return True
 
-    atuador = tv.AtuadorDosMotores(
+    def devolver(_u: str) -> bool:
+        escritas.append((relogio[0], "volta", b""))
+        return True
+
+    atuador = tv.AtuadorDoPadraoNoGatilho(
         escrever,
-        lambda _u: pv.padrao_que_vale(pv.DO_ESTILO, "furtivo"),
+        devolver,
+        lambda _u: pv.padrao_no_gatilho(pv.DO_ESTILO, "furtivo"),
         lambda _u: 1.0,
         lambda: "furtivo",
     )
@@ -262,13 +268,16 @@ def _onda_do_furtivo(eventos: list[tv.Evento]) -> list[tuple[float, int, int]]:
 
 @pytest.mark.parametrize("uniq", QUATRO)
 def test_a_onda_do_furtivo_toca_ao_soltar_o_l2_segurado_e_nao_ao_apertar(uniq: str) -> None:
-    """A Onda sai quando o L2 solta depois de 2 s; apertar, ou soltar cedo, não toca.
+    """A Onda sai no gatilho L2 quando ele solta depois de 2 s; apertar, ou soltar cedo, não toca.
+
+    No gatilho, e não nos motores (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO).
 
     MORDIDA: `NA_SOLTURA_DO_ESTILO = {}` e a Onda volta a tocar no aperto: a primeira linha
     reprova.
     """
     apertou = tv.Evento(0.5, uniq, tv.TIPO_DEDO, tv.LADO_ESQUERDO, 1.0)
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "furtivo") == "onda"
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "furtivo") == "onda"
+    assert pv.padrao_que_vale(pv.DO_ESTILO, "furtivo") is None
     assert _onda_do_furtivo([apertou]) == [], "o aperto não toca a Onda"
 
     solta_cedo = tv.Evento(1.0, uniq, tv.TIPO_SOLTA, tv.LADO_ESQUERDO, 1.0, None, 1.9)
@@ -280,8 +289,9 @@ def test_a_onda_do_furtivo_toca_ao_soltar_o_l2_segurado_e_nao_ao_apertar(uniq: s
     solta = tv.Evento(2.6, uniq, tv.TIPO_SOLTA, tv.LADO_ESQUERDO, 1.0, None, 2.1)
     escritas = _onda_do_furtivo([apertou, solta])
     assert escritas, "soltou depois de 2 s: a Onda toca"
-    assert min(t for t, _f, _s in escritas) >= 2.6 - 1e-9, "e só depois de soltar"
-    assert escritas[-1][1:] == (0, 0), "a Onda termina em silêncio"
+    assert min(t for t, _d, _b in escritas) >= 2.6 - 1e-9, "e só depois de soltar"
+    assert {d for _t, d, _b in escritas[:-1]} == {"left"}, "no gatilho do L2"
+    assert escritas[-1][1] == "volta", "a Onda termina e o gatilho volta ao perfil"
 
 
 def test_a_regra_da_soltura_e_so_do_furtivo_e_so_da_onda() -> None:

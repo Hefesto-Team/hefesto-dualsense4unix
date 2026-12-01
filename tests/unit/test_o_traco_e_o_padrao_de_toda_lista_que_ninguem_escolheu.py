@@ -52,13 +52,15 @@ def test_o_controle_sem_escolha_nao_toca_forma_nem_padrao() -> None:
 
 def test_so_o_do_estilo_toca_o_que_o_estilo_pede() -> None:
     assert formas.forma_que_vale(formas.DO_ESTILO, "fps") == formas.TOQUE
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "fps") == "coice"
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "fps") == "coice"
+    assert pv.padrao_que_vale(pv.DO_ESTILO, "fps") is None
     assert formas.forma_que_vale(formas.ESTALO, "fps") == formas.ESTALO
     assert pv.padrao_que_vale("onda", "fps") == "onda"
 
 
 def test_do_estilo_sem_estilo_no_perfil_nao_toca_padrao() -> None:
     assert pv.padrao_que_vale(pv.DO_ESTILO, None) is None
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, None) is None
 
 
 def test_o_perfil_antigo_sem_as_chaves_e_sem_estilo_carrega_no_traco() -> None:
