@@ -5,7 +5,7 @@
       "data": "2026-12-01",
       "nota": "797 linhas de comentário e 52909 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53724,
+      "piso": 53910,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -106,7 +106,7 @@
         "integrations/apelido_do_dongle.py": 135,
         "integrations/api_de_entrada.py": 88,
         "integrations/ar_do_adaptador.py": 111,
-        "integrations/arranjo_da_mesa.py": 126,
+        "integrations/arranjo_da_mesa.py": 131,
         "integrations/atalhos_dos_lancadores.py": 44,
         "integrations/audio_control.py": 140,
         "integrations/audio_ks_dualsense.py": 224,
@@ -114,19 +114,20 @@
         "integrations/camadas_vulkan.py": 66,
         "integrations/canal_do_microfone.py": 136,
         "integrations/canal_sem_imu.py": 101,
-        "integrations/censo_do_barramento.py": 199,
+        "integrations/censo_do_barramento.py": 204,
         "integrations/censo_dos_lancadores.py": 335,
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
         "integrations/cor_do_plastico.py": 307,
+        "integrations/correcoes_de_video.py": 58,
         "integrations/cura_por_estrada.py": 303,
         "integrations/diario_do_usb.py": 72,
         "integrations/dicas_da_conexao.py": 45,
         "integrations/dualsense_bt_audio.py": 283,
         "integrations/eleicao_de_microfone.py": 285,
         "integrations/endpoint_de_haptica.py": 332,
-        "integrations/entrada_a_entrada.py": 394,
+        "integrations/entrada_a_entrada.py": 412,
         "integrations/entradas_do_gabinete.py": 92,
         "integrations/exame_da_mesa.py": 173,
         "integrations/faixa_do_wifi.py": 43,
@@ -149,7 +150,7 @@
         "integrations/no_do_vpad.py": 88,
         "integrations/o_cabo_em_espera.py": 45,
         "integrations/ondas_de_som.py": 116,
-        "integrations/opcoes_por_jogo.py": 161,
+        "integrations/opcoes_por_jogo.py": 168,
         "integrations/ordens_da_mesa.py": 165,
         "integrations/pad_usb.py": 209,
         "integrations/plano_de_radio.py": 95,
@@ -197,12 +198,12 @@
         "interface/conexoes.py": 62,
         "interface/desenho_da_experimental.py": 424,
         "interface/desenho_dos_lancadores.py": 363,
-        "interface/hefesto_vivo.py": 399,
+        "interface/hefesto_vivo.py": 400,
         "interface/janela.py": 212,
         "interface/mesa_viva.py": 235,
         "interface/monta.py": 269,
         "interface/navegacao_interna.py": 66,
-        "interface/pacotes/__init__.py": 264,
+        "interface/pacotes/__init__.py": 265,
         "interface/pacotes/a01_jogar.py": 592,
         "interface/pacotes/a02_controles.py": 904,
         "interface/pacotes/a03_gatilhos.py": 805,
@@ -249,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "a janela do Diagnóstico da 08 (D-3011-O-TESTE-VIRA-DIAGNOSTICO): o contrato de cada um dos sete gestos novos e das funções da procura",
+      "razao": "o contrato das funções novas do conjunto bv-3011, medido na integração",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -826,10 +827,16 @@
           "de": 53706,
           "para": 53724,
           "razao": "a janela do Diagnóstico da 08 (D-3011-O-TESTE-VIRA-DIAGNOSTICO): o contrato de cada um dos sete gestos novos e das funções da procura"
+        },
+        {
+          "data": "2026-12-01",
+          "de": 53724,
+          "para": 53910,
+          "razao": "o contrato das funções novas do conjunto bv-3011, medido na integração"
         }
       ],
       "unidade": "linhas",
-      "universo": 458
+      "universo": 463
     }
   }
 }
