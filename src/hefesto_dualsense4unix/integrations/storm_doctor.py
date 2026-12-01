@@ -29,6 +29,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.integrations.kernel_cmdline import (
+    HEFESTO_QUIRK_IDS,
+    HEFESTO_QUIRK_IDS_VELHOS,
+)
 from hefesto_dualsense4unix.utils.repo_files import (
     FRASE_DE_ATUALIZAR,
     esta_instalacao_e_um_checkout,
@@ -259,8 +263,10 @@ def gesto_de_instalar(
     return FRASE_DE_INSTALAR_GENERICA.format(biblioteca=NOME_DA_DEPENDENCIA[chave])
 
 
-_QUIRK_RE = re.compile(r"054c:0ce6")
-_QUIRK_DO_PAD_VIRTUAL_RE = re.compile(r"054c:0df2:[a-z]*n")
+_QUIRK_RE = re.compile("|".join(re.escape(i.rsplit(":", 1)[0]) for i in HEFESTO_QUIRK_IDS))
+_QUIRK_DO_PAD_VIRTUAL_RE = re.compile(
+    "|".join(re.escape(i.rsplit(":", 1)[0]) + ":[a-z]*n" for i in HEFESTO_QUIRK_IDS_VELHOS)
+)
 _SND_QUIRK_RE = re.compile(r"054c:0ce6:.*ignore_ctl_error")
 _CARD_HEADER_RE = re.compile(r"^\s*\d+\s*\[")
 _STEAM_INPUT_RE = re.compile(
