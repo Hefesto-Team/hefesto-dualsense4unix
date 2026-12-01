@@ -115,7 +115,7 @@ def _toq(**contas: int) -> dict[str, int]:
 
 
 PARADO = {"lx": 128, "ly": 128}
-INCLINADO = {"lx": 128 + navj.LIMIAR_DO_ANALOGICO + 20, "ly": 128}
+INCLINADO = {"lx": 128 + navj.LIMIAR_BRUTO_DO_ANALOGICO + 20, "ly": 128}
 DEDO = {"touchpad": {"touching": True, "x": 960, "y": 540, "width": 1920, "height": 1080}}
 
 
