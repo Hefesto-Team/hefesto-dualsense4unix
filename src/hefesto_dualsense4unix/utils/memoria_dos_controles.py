@@ -540,6 +540,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "proton-pin-lock.json": ("install", "o registro do pino: o install novo grava o dele"),
     "wrapper-visto.json": ("install", "o registro da sentinela do atalho"),
     "opcoes-escritas.json": ("install", "o registro das opções por jogo que o aplicar escreveu"),
+    "correcoes-de-video.json": (
+        "install", "o registro das correções de vídeo que o Hefesto pôs sozinho, e as lápides"),
     "launch_env": ("install", "o ambiente que o daemon materializa a cada transição"),
     "teclado-na-tela.json": ("install", "a sessão do teclado na tela (pasta de execução)"),
     "daemon.pid": ("install", "o pid do daemon (pasta de execução)"),

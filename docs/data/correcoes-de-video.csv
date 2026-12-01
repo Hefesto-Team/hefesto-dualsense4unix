@@ -1,0 +1,32 @@
+# AS CORREÇÕES DE VÍDEO QUE O MOTOR DO JOGO PEDE — 01/12/2026
+#
+# Dono: `src/hefesto_dualsense4unix/integrations/correcoes_de_video.py`.
+# Uma regra é a assinatura que o jogo traz no disco (o motor, a versão e o que o projeto grava
+# do renderizador) e os degraus de correção, na ordem em que se tenta: cada degrau é a linha que
+# a tabela `opcoes_por_jogo.txt` recebe. Sem appid: o que identifica o jogo é o que ele traz na
+# pasta. A pesquisa e as fontes numeradas: docs/research/2026-12-01-correcoes-de-video-pelo-motor.md.
+#
+# Colunas
+#   id              nome da regra; as linhas de uma regra são os degraus da própria regra, em ordem de `degrau`
+#   motor           `godot` é o único com assinatura legível e argumento estável (fonte 1)
+#   versao_minima   `maior.menor` do motor, lido do cabeçalho do `.pck` (`GDPC`)
+#   chaves          as condições sobre o bloco `ECFG` do `project.binary`, separadas por `;`; vazio nos
+#                   degraus seguintes quer dizer «as do degrau 1». Cada condição é
+#                   `chave[|outra][:padrão]=valor[/outro]`: `|` dá chaves que valem uma pelo mesmo
+#                   motivo (a primeira que o projeto grava), `:padrão` é o valor do motor quando o
+#                   projeto não grava a chave, `/` junta valores aceitos
+#   degrau          1 é o primeiro a se tentar; o seguinte só entra quando o anterior não bastou
+#   lugar           `depois` (argumento depois do `%command%`) ou `antes` (variável antes dele)
+#   texto           a linha exata que a tabela recebe
+#   placa           `todas`; `amd` (há placa AMD e nenhuma NVIDIA); `exceto-lista-angle` (nenhuma placa
+#                   da lista `placas-que-forcam-o-angle.csv`: nessas placas o degrau é pulado)
+#   fonte           os números das fontes da pesquisa
+#   confianca       `moderada-alta`, `moderada` ou `moderada-baixa`
+#
+# A linha vale só para jogo de Windows rodando por Proton (o `CompatToolMapping` da Steam) e só com
+# o `.pck` legível: `.pck` cifrado é «não sei», nunca regra. O que a pessoa escreveu na tabela ou no
+# campo da Steam vence sempre; este arquivo só preenche o que está vazio.
+id,motor,versao_minima,chaves,degrau,lugar,texto,placa,fonte,confianca
+godot4-angle,godot,4.0,rendering/renderer/rendering_method=gl_compatibility;rendering/gl_compatibility/driver.windows|rendering/gl_compatibility/driver=opengl3_angle,1,depois,%command% --rendering-driver opengl3,exceto-lista-angle,1 2 4 5 6 e o lançador do estúdio,moderada-alta
+godot4-angle,godot,4.0,,2,antes,PROTON_USE_WINED3D=1 %command%,todas,5 7,moderada
+godot4-d3d12-amd,godot,4.0,rendering/renderer/rendering_method:forward_plus=forward_plus/mobile;rendering/rendering_device/driver.windows=d3d12,1,depois,%command% --rendering-driver vulkan,amd,3 8,moderada

@@ -710,8 +710,11 @@ def aplicar(
     config_home: Path | None = None,
     estado_home: Path | None = None,
     dry_run: bool = False,
+    sem_o_atalho_em_tudo: bool = False,
 ) -> Relato:
     """Aplica a tabela aos ``localconfig.vdf`` da conta logada. NUNCA levanta.
+
+    ``sem_o_atalho_em_tudo`` compõe toda linha sem o atalho: é o desinstalar, depois de tirá-lo.
 
     ``aplicado`` só sai depois de reler o vdf do disco e achar, em cada jogo, a
     opção onde a Steam a lê; o que o arquivo não guarda vai para ``desfeitos``
@@ -735,7 +738,8 @@ def aplicar(
 
     sem_atalho = set(ler_jogos_sem_wrapper())
     desejadas = {
-        appid: linha_desejada(opcoes, com_atalho=appid not in sem_atalho)
+        appid: linha_desejada(
+            opcoes, com_atalho=appid not in sem_atalho and not sem_o_atalho_em_tudo)
         for appid, opcoes in tabela.items()
     }
     todos = list(vdfs) if vdfs is not None else discover_vdfs(home)
@@ -922,6 +926,24 @@ def _imprimir(relato: Relato, *, quieto: bool = False) -> int:
     return 1 if relato["status"] in (ERRO, DESFEITO) else 0
 
 
+def _correcoes_de_video(
+    *, dry_run: bool = False, manter: bool = True, concluir: bool = False
+) -> None:
+    """O passo das correções de vídeo na carona do ``--aplicar``: reconhece o jogo e escreve a
+    tabela antes (``manter``), fecha o desfazer depois (``concluir``). Nunca derruba o aplicar."""
+    try:
+        try:
+            from . import correcoes_de_video as video
+        except ImportError:  # pragma: no cover
+            import correcoes_de_video as video  # type: ignore[no-redef]
+        atos = video.manter(dry_run=dry_run)["atos"] if manter else []
+        if concluir:
+            atos = video.concluir()
+        video.imprimir(atos)
+    except (OSError, ValueError, KeyError, TabelaIlegivelError) as exc:
+        print(f"[correcao-de-video] erro: {exc}", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="opcoes_por_jogo",
@@ -976,7 +998,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(conferir(vdfs=args.vdf), ensure_ascii=False, indent=2, sort_keys=True))
         return 0
     if args.aplicar:
-        return _imprimir(aplicar(vdfs=args.vdf, dry_run=args.dry_run), quieto=escreve_no_diario())
+        _correcoes_de_video(dry_run=args.dry_run)
+        codigo = _imprimir(
+            aplicar(vdfs=args.vdf, dry_run=args.dry_run), quieto=escreve_no_diario())
+        _correcoes_de_video(concluir=not args.dry_run, manter=False)
+        return codigo
     tabela = ler()
     if args.json:
         print(json.dumps(tabela, ensure_ascii=False, indent=2, sort_keys=True))
