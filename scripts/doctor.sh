@@ -97,6 +97,14 @@ so_no_checkout() {
     printf ' %s' "${1:-}"
 }
 
+_comando_de_instalar_o_dkms() {
+    if [[ -r "${ROOT_DIR}/scripts/dkms_lib.sh" ]]; then
+        ( source "${ROOT_DIR}/scripts/dkms_lib.sh"; _dkms_como_instalar dkms )
+    else
+        printf 'instale o dkms pela sua distribuição'
+    fi
+}
+
 runtime_socket() {
     printf '%s/%s/%s.sock' "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" "${APP_ID}" "${APP_ID}"
 }
@@ -5663,7 +5671,7 @@ _check_hid_nintendo_exceeded_dense_signature() {
 
 check_hefesto_hid_nintendo_dkms() {
     if ! command -v dkms >/dev/null 2>&1; then
-        info "dkms ausente — patch DKMS do hid-nintendo (a cura do probe pelo Bluetooth) não instalado (opcional: sudo apt install dkms$(so_no_checkout "— ou ./install.sh, que o instala por default"))"
+        info "dkms ausente — patch DKMS do hid-nintendo (a cura do probe pelo Bluetooth) não instalado (opcional: $(_comando_de_instalar_o_dkms)$(so_no_checkout "— ou ./install.sh, que o instala por default"))"
         return
     fi
     local kver status
@@ -5709,7 +5717,7 @@ readonly HEFESTO_DKMS_RTW88_VER="1.0.0"
 
 check_hefesto_rtw88_usb_dkms() {
     if ! command -v dkms >/dev/null 2>&1; then
-        info "dkms ausente — patch DKMS do rtw88_usb (a cura do fantasma USB do dongle Wi-Fi) não instalado (opcional: sudo apt install dkms$(so_no_checkout "— ou ./install.sh, que o instala por default"))"
+        info "dkms ausente — patch DKMS do rtw88_usb (a cura do fantasma USB do dongle Wi-Fi) não instalado (opcional: $(_comando_de_instalar_o_dkms)$(so_no_checkout "— ou ./install.sh, que o instala por default"))"
         return
     fi
     local kver status

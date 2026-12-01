@@ -12,6 +12,7 @@ são de mentira, e o trecho do install roda de verdade.
 
 from __future__ import annotations
 
+import gzip
 import re
 import shutil
 import subprocess
@@ -87,6 +88,7 @@ class Maquina:
             'sudo() { if [[ "${1:-}" == -n ]]; then shift; fi; "$@"; }\n'
             f"{_funcao(CAMADA, '_desempenho_tem_bateria')}\n"
             f"{_funcao(CAMADA, 'opcao_do_modprobe')}\n"
+            f"{_funcao(CAMADA, 'config_do_kernel_rodando')}\n"
             f"{_funcao(CAMADA, 'padrao_do_kernel_btusb_autosuspend')}\n"
             f"DRY_RUN={1 if ensaio else 0}\n"
             "if true; then\n"
@@ -178,6 +180,63 @@ class TestOInstall:
         assert diz_gravar is grava, feito.stdout
         assert ("não gravar" in feito.stdout) is (not grava), feito.stdout
         assert not m.conf.exists()
+
+
+
+def _o_padrao_do_kernel(candidatos: str, tmp: Path) -> subprocess.CompletedProcess[str]:
+    roteiro = (
+        f"{_funcao(CAMADA, 'config_do_kernel_rodando')}\n"
+        f"{_funcao(CAMADA, 'padrao_do_kernel_btusb_autosuspend')}\n"
+        "padrao_do_kernel_btusb_autosuspend\n"
+    )
+    return subprocess.run(
+        [BASH, "-c", roteiro],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp), "HEFESTO_KERNEL_CONFIG": candidatos},
+    )
+
+
+class TestAConfigDoKernelEmTodaDistro:
+    """O Arch não traz ``/boot/config-*``: a config do kernel rodando vem do ``/proc/config.gz``."""
+
+    @pytest.mark.parametrize(("linha", "esperado"), [
+        ("CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y", "Y"),
+        ("# CONFIG_BT_HCIBTUSB_AUTOSUSPEND is not set", "N"),
+    ])
+    def test_sem_boot_config_le_o_proc_config_gz(
+        self, tmp_path: Path, linha: str, esperado: str
+    ) -> None:
+        gz = tmp_path / "proc" / "config.gz"
+        gz.parent.mkdir()
+        gz.write_bytes(gzip.compress(f"CONFIG_BT=m\n{linha}\n".encode()))
+
+        feito = _o_padrao_do_kernel(f"{tmp_path / 'boot' / 'nao-ha'}:{gz}", tmp_path)
+
+        assert (feito.returncode, feito.stdout) == (0, esperado), feito.stderr
+
+    def test_o_primeiro_que_existe_vence(self, tmp_path: Path) -> None:
+        boot = tmp_path / "config"
+        boot.write_text("# CONFIG_BT_HCIBTUSB_AUTOSUSPEND is not set\n", encoding="utf-8")
+        gz = tmp_path / "config.gz"
+        gz.write_bytes(gzip.compress(b"CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y\n"))
+
+        feito = _o_padrao_do_kernel(f"{boot}:{gz}", tmp_path)
+
+        assert (feito.returncode, feito.stdout) == (0, "N"), feito.stderr
+
+    def test_sem_config_nenhuma_nao_inventa_valor(self, tmp_path: Path) -> None:
+        feito = _o_padrao_do_kernel(f"{tmp_path / 'a'}:{tmp_path / 'b.gz'}", tmp_path)
+
+        assert (feito.returncode, feito.stdout) == (1, "")
+
+    def test_a_lista_de_fabrica_cobre_debian_fedora_e_arch(self) -> None:
+        corpo = _funcao(CAMADA, "config_do_kernel_rodando")
+
+        for caminho in ('"/boot/config-${k}"', '"/lib/modules/${k}/config"', "/proc/config.gz"):
+            assert caminho in corpo, caminho
 
 
 def _sys_com_bateria(tmp: Path) -> Path:
