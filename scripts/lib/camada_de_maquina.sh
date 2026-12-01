@@ -457,7 +457,7 @@ _estado_do_grupo_hefesto() {
 
 gravar_o_registro_da_instalacao() {
     [[ "${DRY_RUN:-0}" -eq 1 ]] && return 0
-    local _args=(gravar --grupo "$(_estado_do_grupo_hefesto)") _x
+    local _args=(gravar --grupo "$(_estado_do_grupo_hefesto)" --raiz "${HEFESTO_RAIZ_DO_SISTEMA:-/}") _x
     for _x in "${_REGRAS_DO_SUDO_GRAVADAS[@]}"; do _args+=(--regra "${_x}"); done
     for _x in "${_REINICIO_PENDENTE[@]}"; do _args+=(--reinicio "${_x}"); done
     [[ "${_PULOS_COMECARAM:-0}" -eq 1 && -s "${_PULOS_DE_ROOT:-}" ]] && _args+=(--pulos "${_PULOS_DE_ROOT}")

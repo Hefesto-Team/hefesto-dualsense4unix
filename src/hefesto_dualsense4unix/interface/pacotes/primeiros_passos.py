@@ -54,9 +54,13 @@ def caminho_da_marca() -> Path:
 
 def ler_a_marca() -> Marca | None:
     """A marca gravada, ou ``None``: quem usa nunca passou pelos primeiros passos."""
+    destino = caminho_da_marca()
+    if not destino.is_file():
+        return None
     try:
-        dado = json.loads(caminho_da_marca().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        dado = json.loads(destino.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as erro:
+        print(f"[primeiros passos] a marca não se lê: {erro}", file=sys.stderr)
         return None
     if not isinstance(dado, dict):
         return None

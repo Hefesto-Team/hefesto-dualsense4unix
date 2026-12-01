@@ -6,6 +6,7 @@ passos só o lê. Só a biblioteca padrão: o install o chama com ``python3 -I``
 
     python3 -I registro_da_instalacao.py gravar --grupo pronto|reiniciar|fora \
         [--regra /etc/sudoers.d/49-hefesto-<id>: …]… [--reinicio TEXTO]… [--pulos ARQUIVO]
+        [--raiz /]
 """
 
 from __future__ import annotations
@@ -49,14 +50,10 @@ def caminho() -> pathlib.Path:
     return pasta_de_estado() / ARQUIVO
 
 
-def _raiz() -> pathlib.Path:
-    return pathlib.Path(os.environ.get("HEFESTO_RAIZ_DO_SISTEMA") or "/")
-
-
 def boot_de_agora(raiz: pathlib.Path | None = None) -> str:
     """O ``boot_id`` do kernel: muda a cada boot, e é o que diz que o reinício aconteceu."""
     try:
-        return ((raiz or _raiz()) / BOOT_ID).read_text(encoding="ascii").strip()
+        return ((raiz or pathlib.Path("/")) / BOOT_ID).read_text(encoding="ascii").strip()
     except OSError:
         return ""
 
@@ -98,9 +95,13 @@ def _lista_de_textos(valor: object) -> list[str]:
 
 def ler(arquivo: pathlib.Path | None = None) -> Registro | None:
     """O registro gravado, ou ``None`` sem arquivo (instalação de antes dele, ou de pacote)."""
+    destino = arquivo or caminho()
+    if not destino.is_file():
+        return None
     try:
-        dado = json.loads((arquivo or caminho()).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        dado = json.loads(destino.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as erro:
+        print(f"o registro da instalação não se lê ({destino}): {erro}", file=sys.stderr)
         return None
     if not isinstance(dado, dict):
         return None
@@ -135,7 +136,7 @@ def montar(linhas_das_regras: Sequence[str], reinicio: Sequence[str], pulados: S
     """O registro desta instalação. A regra que esta instalação não gravou (pulada pela falta da
     senha, ou pela escolha de instalar sem as regras) fica como a anterior: o arquivo da regra segue
     em ``/etc/sudoers.d`` até o desinstalar, que apaga também este registro."""
-    base = raiz or _raiz()
+    base = raiz or pathlib.Path("/")
     gravadas = {r for r in (regra_da_linha(x) for x in linhas_das_regras) if r}
     antes = anterior.regras if anterior is not None else {}
     regras = {r: GRAVADA if r in gravadas else antes.get(r, FORA) for r in REGRAS}
@@ -187,6 +188,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     g.add_argument("--regra", action="append", default=[])
     g.add_argument("--reinicio", action="append", default=[])
     g.add_argument("--pulos", default="")
+    g.add_argument("--raiz", default="/")
     sub.add_parser("ler")
     args = leitor.parse_args(argv)
     if args.pedido == "ler":
@@ -194,7 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(json.dumps(registro.como_dicionario() if registro else None, ensure_ascii=False))
         return 0
     registro = montar(args.regra, args.reinicio, _pulos_do_arquivo(args.pulos), args.grupo,
-                      anterior=ler())
+                      anterior=ler(), raiz=pathlib.Path(args.raiz))
     try:
         print(gravar(registro))
     except OSError as erro:

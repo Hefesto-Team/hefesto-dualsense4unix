@@ -2,15 +2,13 @@
 """Os primeiros passos de quem acabou de instalar: a janela, a faixa e a página.
 
 Puro: recebe uma :class:`Vista` e devolve HTML. A janela passo a passo e a faixa nascem por cima da
-aba aberta (``JS_DA_CAIXA``); a página ``primeiros-passos.html`` nasce do mockup que ``main`` grava.
-Uso: ``python3 -m hefesto_dualsense4unix.interface.primeiros_passos``.
+aba aberta (``JS_DA_CAIXA``); a página ``primeiros-passos.html`` nasce do mockup que
+:mod:`pagina_dos_primeiros_passos` grava, e o produto troca o miolo da página.
 """
 from __future__ import annotations
 
 import html
 import json
-import re
-import sys
 from dataclasses import dataclass, field
 
 from hefesto_dualsense4unix.integrations.entrada_a_entrada import LUGARES_DA_PORTA
@@ -571,60 +569,3 @@ def js_da_caixa(caixa: str, miolo: str | None = None) -> str:
     """O JS que põe a caixa na aba aberta e, na página dos primeiros passos, o miolo."""
     return JS_DA_CAIXA % (json.dumps(CSS), json.dumps(caixa), json.dumps(miolo),
                           json.dumps(ID_DA_CAIXA), json.dumps(ID_DA_PAGINA))
-
-
-EXEMPLO = Vista(
-    prontas=(Linha("ok", "O controle pelo cabo e pelo Bluetooth", "Pronto", "Regras do sistema"),
-             Linha("ok", "O controle virtual que o jogo vê", "Pronto", "Um gamepad virtual"),
-             Linha("espera", "A sua conta no grupo do Hefesto", "Depois de reiniciar",
-                   "Vale na próxima sessão")),
-    sem_senha=tuple(Linha("ok", SEM_SENHA[r], "Sem senha", DICA_DA_REGRA) for r in REGRAS),
-    reinicio=("o grupo do Hefesto", "a economia de energia do Wi-Fi"),
-    sozinho=True, dias=7, canal="publicado", extensoes="Gerenciador de Tema · Ligada",
-    entradas=Entradas(
-        lista="".join(f"<li><b>{_e(n)}</b><span>{_e(lugar)}</span></li>" for n, lugar in (
-            ("Frente, a de cima", "Frente do gabinete"), ("Frente, a de baixo", "Frente do gabinete"),
-            ("Atrás, perto do teclado", "Atrás do gabinete"), ("Hub do monitor", "No monitor"))),
-        conta="4 entradas mapeadas."))
-
-
-def _raizes_da_casa(base: str) -> str:
-    """Os blocos `:root` da Jogar: a paleta e as medidas têm um dono só."""
-    estilo = "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", base, flags=re.S))
-    raizes = re.findall(r"(?<![\w-]):root\s*\{[^{}]*\}", estilo)
-    if not raizes or "--panel" not in "".join(raizes):
-        raise SystemExit(f"ERRO: {BASE} não traz a paleta da casa num `:root`")
-    return "\n".join(raizes)
-
-
-def documento(v: Vista = EXEMPLO) -> str:
-    """A página ``primeiros-passos.html``, com a vista de exemplo no miolo que o produto troca."""
-    from hefesto_dualsense4unix.interface import caixa_da_janela, onde
-
-    if str(onde.AQUI) not in sys.path:
-        sys.path.insert(0, str(onde.AQUI))
-    import monta
-
-    base = onde.pagina(BASE).read_text(encoding="utf-8")
-    corpo = (f'<div class="hp" id="{ID_DA_PAGINA}">'
-             f'{pagina_dos_primeiros_passos(v, caixa_da_janela.voltar(BASE))}</div>')
-    doc = (f'<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n'
-           f'<title>Hefesto — {TITULO.lower()}</title>\n<style>'
-           f'{caixa_da_janela.letra_da_casa()}\n{_raizes_da_casa(base)}\n'
-           '  html,body{height:100%;margin:0}\n'
-           '  body{background:var(--fundo-da-pagina);overflow:hidden;padding:0 16px}\n'
-           f'{CSS}</style>\n</head>\n<body>\n{corpo}\n</body>\n</html>\n')
-    return monta.com_a_base(doc)
-
-
-def main(argv: list[str] | None = None) -> int:
-    from hefesto_dualsense4unix.interface import onde
-
-    destino = onde.gravar(PAGINA, documento())
-    print(f"{destino.name}: escrito")
-    return 0
-
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
