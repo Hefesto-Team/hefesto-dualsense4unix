@@ -104,6 +104,7 @@ from __future__ import annotations
 import json
 import pathlib
 import sys
+import time
 
 import pytest
 
@@ -138,6 +139,8 @@ CHAVE_P1 = "aabbcc000001"
 MESA = {"estado": ESTADO}
 
 VENCE_EM_S = 8.0
+
+LEITURA_LENTA_S = 0.5
 
 RECUSA_DO_ATO = "o Hefesto não confirmou o volume do alto-falante"
 
@@ -210,7 +213,12 @@ def medido() -> dict:
     guardado = (hv.mesa_viva.estado_do_daemon, hv.ponte.speaker_set)
     fora_do_produto = hasattr(hv, "SEGUNDOS_DO_RECADO")
     MESA["estado"] = ESTADO
-    hv.mesa_viva.estado_do_daemon = lambda *a, **k: MESA["estado"]  # type: ignore[assignment]
+
+    def estado_devagar(*_a, **_k) -> dict:
+        time.sleep(LEITURA_LENTA_S)
+        return MESA["estado"]
+
+    hv.mesa_viva.estado_do_daemon = estado_devagar  # type: ignore[assignment]
     hv.ponte.speaker_set = lambda *a, **k: False  # type: ignore[assignment]
 
     args = argparse.Namespace(
@@ -264,6 +272,7 @@ def medido() -> dict:
         perguntar(LER_A_TELA, ler("sem-tique-depois-do-clique"))
         piloto.pronto = True
         MESA["estado"] = SEM_O_DO_CABO
+        roteiro.esperar_o_leitor(piloto._estado_vivo, SEM_O_DO_CABO)
         roteiro.esperar(2.3)
         perguntar(LER_A_TELA, ler("depois-de-um-sair"))
         roteiro.assentar()
@@ -271,6 +280,7 @@ def medido() -> dict:
                                  for c in piloto._mesa_de_agora]
         fora["chaves-do-deposito"] = sorted(getattr(piloto, "_recados", {}))
         MESA["estado"] = ESTADO
+        roteiro.esperar_o_leitor(piloto._estado_vivo, ESTADO)
         roteiro.esperar(1.3)
         perguntar(LER_A_TELA, ler("depois-de-o-controle-voltar"))
         roteiro.esperar(VENCE_EM_S)

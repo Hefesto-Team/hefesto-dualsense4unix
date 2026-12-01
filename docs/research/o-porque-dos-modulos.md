@@ -2583,3 +2583,17 @@ nos desenhos em que o glifo é o botão. Ao lado de propósito: as setas do dire
 rumo à ponta, o Create e o Options 30 px acima, o mudo 24,5 px abaixo. A tolerância de 8 px
 morde: o L1 da calibração 9 px ao lado reprova, 7 px passa.
 ~~~~
+
+## test_a_recusa_chega_ao_cartao e o leitor do estado
+
+`tests/unit/test_a_recusa_chega_ao_cartao.py` e `tests/unit/roteiro_no_relogio.py`. A medida de 01/12/2026.
+
+~~~~text
+MEDIDO EM 01/12/2026: o roteiro anda no relógio de mentira, e o `LeitorDoEstado` lê a mesa num
+fio próprio, na parede. Sob a carga do fecho (parte 17 de 30/11) o relógio andava os 2,3 s da
+saída do controle antes de o fio trazer a mesa nova, e a régua reprovava com «a mesa do piloto
+não trocou de dono»; sozinha, 12 passed. Com cada leitura atrasada em 0,5 s de parede, a
+reprovação vinha em 3 de 3 corridas. A cura está no instrumento: cada leitura da régua demora
+`LEITURA_LENTA_S` de propósito, e o roteiro espera o leitor (`esperar_o_leitor`) a cada troca
+de mesa; sem a espera, a régua reprova em toda corrida, e não só sob carga.
+~~~~
