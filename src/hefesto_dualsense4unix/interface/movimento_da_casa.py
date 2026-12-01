@@ -1,0 +1,202 @@
+"""O MOVIMENTO DA CASA — o giratório da espera e as transições curtas, em três direções.
+
+`folha_do_movimento(chave, classes_que_giram)` devolve o CSS de uma direção (`DIRECOES`). Só
+`transform`, `translate`, `scale` e `opacity` animam, de 120 a 250 ms, e só com
+`prefers-reduced-motion: no-preference`; com `reduce`, o giratório para e respira na opacidade.
+O giratório aparece no centro do miolo `ATRASO_DO_GIRO_MS` depois de o `<html>` ganhar uma das
+`classes_que_giram`, e some quando a classe sai.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from urllib.parse import quote
+
+ATRASO_DO_GIRO_MS = 400
+
+TAMANHO_DO_GIRO_PX = 52
+
+DESCIDA_DO_CENTRO_PX = 30
+
+JANELAS_SEMPRE_ABERTAS = ("modificacao",)  # (noqa-acento)
+
+_GRADIENTE_DA_MARCA = (
+    '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0" stop-color="#8be9fd"/><stop offset=".5" stop-color="#bd93f9"/>'
+    '<stop offset="1" stop-color="#ff79c6"/></linearGradient>'
+)
+
+GIRO_DO_ANEL = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+    f"<defs>{_GRADIENTE_DA_MARCA}</defs>"
+    '<circle cx="24" cy="24" r="19" fill="none" stroke="#44475a" stroke-width="3.5" '
+    'opacity=".6"/>'
+    '<circle cx="24" cy="24" r="19" fill="none" stroke="url(#g)" stroke-width="3.5" '
+    'stroke-linecap="round" stroke-dasharray="78 200"/></svg>'
+)
+
+GIRO_DOS_SIMBOLOS = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" '
+    'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+    '<path d="M24 4.6 29 13.2H19Z" stroke="#50fa7b"/>'
+    '<circle cx="38.6" cy="24" r="4.6" stroke="#ff79c6"/>'
+    '<path d="M20.2 35.2 27.8 42.8M27.8 35.2 20.2 42.8" stroke="#8be9fd"/>'
+    '<rect x="5" y="19.8" width="8.4" height="8.4" rx="1" stroke="#bd93f9"/></svg>'
+)
+
+GIRO_DO_ANALOGICO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
+    '<circle cx="24" cy="24" r="19" fill="none" stroke="#53576f" stroke-width="2"/>'
+    '<circle cx="24" cy="24" r="1.8" fill="#53576f"/>'
+    '<circle cx="14.3" cy="16.9" r="2.4" fill="#8be9fd" opacity=".45"/>'
+    '<circle cx="18.4" cy="13.4" r="3.2" fill="#bd93f9" opacity=".7"/>'
+    '<circle cx="24" cy="12" r="4.2" fill="#ff79c6"/></svg>'
+)
+
+
+@dataclass(frozen=True)
+class Movimento:
+    """Uma direção: o giratório e a forma de cada transição."""
+
+    chave: str
+    nome: str
+    giro: str
+    giro_ms: int
+    giro_passos: str
+    chegada_ms: int
+    chegada_de: str
+    degrau_ms: int
+    sublinha_de: str
+    sublinha_ms: int
+    acende_de: str
+    acende_ms: int
+    acende_curva: str
+    janela_de: str
+    janela_ms: int
+    janela_curva: str
+    fecha_ms: int
+
+
+_SUAVE = "cubic-bezier(.22,.61,.36,1)"
+_COM_SOBRA = "cubic-bezier(.34,1.56,.64,1)"
+_GIRO_LIVRE = "@keyframes hef-gira{to{transform:rotate(360deg)}}"
+_GIRO_EM_CATRACA = (
+    "@keyframes hef-gira{"
+    "0%{transform:rotate(0)}18%,25%{transform:rotate(90deg)}43%,50%{transform:rotate(180deg)}"
+    "68%,75%{transform:rotate(270deg)}93%,100%{transform:rotate(360deg)}}"
+)
+
+ANEL = Movimento(
+    chave="a", nome="O anel da forja", giro=GIRO_DO_ANEL, giro_ms=900, giro_passos=_GIRO_LIVRE,
+    chegada_ms=220, chegada_de="opacity:0;translate:0 -6px", degrau_ms=40,
+    sublinha_de="transform:scaleX(0)", sublinha_ms=220,
+    acende_de="scale:.96", acende_ms=180, acende_curva=_SUAVE,
+    janela_de="opacity:0;translate:0 8px;scale:.98", janela_ms=200, janela_curva=_SUAVE,
+    fecha_ms=140,
+)
+
+SIMBOLOS = Movimento(
+    chave="b", nome="Os quatro símbolos", giro=GIRO_DOS_SIMBOLOS, giro_ms=2400,
+    giro_passos=_GIRO_EM_CATRACA,
+    chegada_ms=240, chegada_de="opacity:0;translate:-14px 0", degrau_ms=50,
+    sublinha_de="transform:scaleX(0);transform-origin:left", sublinha_ms=240,
+    acende_de="scale:.9", acende_ms=240, acende_curva=_COM_SOBRA,
+    janela_de="opacity:0;scale:.94", janela_ms=240, janela_curva=_COM_SOBRA,
+    fecha_ms=160,
+)
+
+ANALOGICO = Movimento(
+    chave="c", nome="O analógico", giro=GIRO_DO_ANALOGICO, giro_ms=1200, giro_passos=_GIRO_LIVRE,
+    chegada_ms=160, chegada_de="opacity:0", degrau_ms=0,
+    sublinha_de="opacity:0", sublinha_ms=160,
+    acende_de="opacity:.55", acende_ms=160, acende_curva="ease-out",
+    janela_de="opacity:0", janela_ms=150, janela_curva="ease-out",
+    fecha_ms=120,
+)
+
+DIRECOES: dict[str, Movimento] = {m.chave: m for m in (ANEL, SIMBOLOS, ANALOGICO)}
+
+DIRECAO_DA_CASA = "a"
+
+ACESOS = 'button.on,button[aria-pressed="true"],label.chip.on,.degrau.on'
+
+PECAS_VIVAS_DA_FITA = (".fita", ".conectado", ".perfil-ativo")
+
+
+def svg_em_url(svg: str) -> str:
+    """O SVG como `url("data:…")` de CSS: a CSP das páginas aceita imagem só de `data:`."""
+    return 'url("data:image/svg+xml,' + quote(svg, safe=" =:/'.,-") + '")'
+
+
+def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
+                       classe_da_espera: str = "hef-esperando") -> str:
+    """O CSS da direção `chave`: o giratório sob `classes_que_giram`, a chegada da aba quando o
+    `<html>` perde a `classe_da_espera`, a sublinha da aba ativa, o botão que acende, a janela
+    (`.tela-nova`) que abre e fecha e o menu. Levanta `KeyError` para direção que não existe."""
+    m = DIRECOES[chave]
+    espera = ",".join(f".{c} body::after" for c in classes_que_giram)
+    lado = TAMANHO_DO_GIRO_PX
+    fechada = ".tela-nova:not(:target)" + "".join(
+        f":not(#{j})" for j in JANELAS_SEMPRE_ABERTAS)
+    degraus = "".join(
+        f".miolo>:nth-child({n}){{animation-delay:{(n - 1) * m.degrau_ms}ms}}"
+        for n in range(2, 6)) if m.degrau_ms else ""
+    vivas = ",".join(f"html:not(.{classe_da_espera}) {p}>*" for p in PECAS_VIVAS_DA_FITA)
+    giro_parado = (
+        f"{espera}{{content:\"\";position:fixed;left:50%;"
+        f"top:calc(50% + {DESCIDA_DO_CENTRO_PX}px);"
+        f"width:{lado}px;height:{lado}px;margin:-{lado // 2}px 0 0 -{lado // 2}px;"
+        f"background:{svg_em_url(m.giro)} center/contain no-repeat;pointer-events:none;"
+        f"z-index:2147480000;opacity:0;"
+        f"animation:hef-respira 1.6s ease-in-out {ATRASO_DO_GIRO_MS}ms infinite alternate}}"
+        "@keyframes hef-respira{from{opacity:.4}to{opacity:1}}"
+        if espera else ""
+    )
+    giro_vivo = (
+        f"{espera}{{animation:hef-surge .24s ease-out {ATRASO_DO_GIRO_MS}ms forwards,"
+        f"hef-gira {m.giro_ms}ms linear infinite}}"
+        "@keyframes hef-surge{to{opacity:1}}"
+        + m.giro_passos
+        if espera else ""
+    )
+    return (
+        giro_parado
+        + ".tira .aba.ativa{position:relative;border-bottom-color:transparent !important}"
+        + ".tira .aba.ativa::after{content:\"\";position:absolute;left:0;right:0;bottom:-2px;"
+        + "height:2px;background:var(--pink,#ff79c6)}"
+        + "@media (prefers-reduced-motion:no-preference){"
+        + giro_vivo
+        + f"html:not(.{classe_da_espera}) .miolo>*"
+        + f"{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} both}}"
+        + degraus
+        + f"@keyframes hef-chega{{from{{{m.chegada_de}}}}}"
+        + f"{vivas}{{animation:hef-clareia {m.chegada_ms}ms ease-out both}}"
+        + "@keyframes hef-clareia{from{opacity:0}}"
+        + f".tira .aba.ativa::after{{animation:hef-sublinha {m.sublinha_ms}ms {_SUAVE} both}}"
+        + f"@keyframes hef-sublinha{{from{{{m.sublinha_de}}}}}"
+        + f":is({ACESOS}){{animation:hef-acende {m.acende_ms}ms {m.acende_curva}}}"
+        + f"@keyframes hef-acende{{from{{{m.acende_de}}}}}"
+        + f".tela-nova{{transition:opacity {m.fecha_ms}ms ease-in,"
+        + f"display {m.fecha_ms}ms allow-discrete}}"
+        + f"{fechada}{{opacity:0;pointer-events:none}}"
+        + f".tela-nova:target{{animation:hef-clareia {m.janela_ms}ms ease-out}}"
+        + f".tela-nova:target>.tn-cx{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
+        + f"@keyframes hef-abre{{from{{{m.janela_de}}}}}"
+        + f".menu-hefesto{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
+        + "}"
+    )
+
+
+__all__ = [
+    "ACESOS",
+    "ANALOGICO",
+    "ANEL",
+    "ATRASO_DO_GIRO_MS",
+    "DIRECAO_DA_CASA",
+    "DIRECOES",
+    "JANELAS_SEMPRE_ABERTAS",
+    "SIMBOLOS",
+    "Movimento",
+    "folha_do_movimento",
+    "svg_em_url",
+]
