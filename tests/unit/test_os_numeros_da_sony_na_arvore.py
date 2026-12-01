@@ -61,6 +61,46 @@ def test_o_dono_concorda_com_as_constantes_que_ainda_nao_migraram() -> None:
     assert pad_usb.VPAD_HID_PHYS == dono.HID_PHYS_DO_PAD
 
 
+def test_o_dono_diz_as_formas_em_texto_e_os_pares_dos_outros_fabricantes() -> None:
+    assert dono.VID_SONY_TEXTO == "054c"
+    assert dono.PAR_DUALSENSE_TEXTO == "054c:0ce6"
+    assert dono.PAR_DUALSENSE_EDGE_TEXTO == "054c:0df2"
+    assert {"0ce6", "0df2", "05c4", "09cc"} == dono.PIDS_DE_CONTROLE_DA_SONY_TEXTO
+    assert dono.PAR_XBOX360 == (0x045E, 0x028E)
+    assert dono.PAR_XBOX360_TEXTO == "045e:028e"
+    assert dono.PAR_NINTENDO_PRO == (0x057E, 0x2009)
+    assert dono.PAR_NINTENDO_PRO_TEXTO == "057e:2009"
+    assert dono.PREFIXO_DO_UNIQ_DO_PAD == "02fe"
+
+
+def test_quem_copiava_a_identidade_passou_a_importar_o_dono() -> None:
+    from hefesto_dualsense4unix.broker import hidraw_broker
+    from hefesto_dualsense4unix.core import evdev_reader
+    from hefesto_dualsense4unix.daemon import launch_env
+    from hefesto_dualsense4unix.integrations import (
+        censo_do_barramento,
+        kernel_cmdline,
+        pad_usb,
+        uinput_gamepad,
+    )
+
+    assert launch_env.PAR_DA_MASCARA["xbox"] is dono.PAR_XBOX360
+    assert launch_env.PAR_DA_MASCARA["nintendo"] is dono.PAR_NINTENDO_PRO
+    assert (uinput_gamepad.XBOX360_VENDOR, uinput_gamepad.XBOX360_PRODUCT) == dono.PAR_XBOX360
+    nintendo = (uinput_gamepad.NINTENDO_VENDOR, uinput_gamepad.NINTENDO_PROCON_PRODUCT)
+    assert nintendo == dono.PAR_NINTENDO_PRO
+    prefixo = dono.PREFIXO_DO_UNIQ_DO_PAD
+    assert hidraw_broker.VPAD_UNIQ_PREFIX == pad_usb.VPAD_UNIQ_PREFIXO == prefixo
+    assert hidraw_broker.PHYS_VENDOR == dono.VENDOR_SONY
+    assert hidraw_broker.PHYS_PRODUCT == dono.PID_DUALSENSE
+    assert hidraw_broker.VPAD_PRODUCT == dono.PID_DUALSENSE_EDGE
+    assert hidraw_broker.VPAD_PHYS_PREFIX == dono.HID_PHYS_DO_PAD
+    assert set(evdev_reader.DUALSENSE_PIDS) == set(dono.PIDS_DUALSENSE)
+    assert censo_do_barramento.PIDS_DE_CONTROLE_DA_SONY == dono.PIDS_DE_CONTROLE_DA_SONY_TEXTO
+    assert (f"{dono.PAR_DUALSENSE_TEXTO}:gn",) == kernel_cmdline.HEFESTO_QUIRK_IDS
+    assert (f"{dono.PAR_DUALSENSE_EDGE_TEXTO}:gn",) == kernel_cmdline.HEFESTO_QUIRK_IDS_VELHOS
+
+
 def test_o_launch_env_monta_as_envs_com_o_par_do_dono(monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.daemon import launch_env
 

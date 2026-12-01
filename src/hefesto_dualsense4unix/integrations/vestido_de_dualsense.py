@@ -36,8 +36,10 @@ prove que os dois podem ser um só (a pergunta do §8 da sprint).
 
 from __future__ import annotations
 
-VID_SONY = "054c"
-PID_DUALSENSE = "0ce6"
+from hefesto_dualsense4unix.core.numeros_da_sony import PID_DUALSENSE_TEXTO, VID_SONY_TEXTO
+
+VID_SONY = VID_SONY_TEXTO
+PID_DUALSENSE = PID_DUALSENSE_TEXTO
 
 NOME_USB_DA_SONY = "DualSense Wireless Controller"
 FABRICANTE_USB = "Sony Interactive Entertainment"

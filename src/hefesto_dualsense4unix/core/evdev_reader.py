@@ -22,13 +22,14 @@ from typing import Any, ClassVar
 
 from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+from hefesto_dualsense4unix.core.numeros_da_sony import PIDS_DUALSENSE, VENDOR_SONY
 from hefesto_dualsense4unix.utils.espera import prontos_ou_acordado, prontos_para_ler
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-DUALSENSE_VENDOR = 0x054C
-DUALSENSE_PIDS = {0x0CE6, 0x0DF2}
+DUALSENSE_VENDOR = VENDOR_SONY
+DUALSENSE_PIDS = set(PIDS_DUALSENSE)
 
 FAMILIA_SONY = "sony"
 FAMILIA_PRO = "pro"

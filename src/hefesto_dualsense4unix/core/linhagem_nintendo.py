@@ -4,15 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from hefesto_dualsense4unix.core.numeros_da_sony import PAR_NINTENDO_PRO_TEXTO, VID_NINTENDO_TEXTO
+
 OUIS_CLONE = frozenset({"e417d8"})
 
 OUI_PRO_DESTE_ENSAIO = "e0f6b5"
 
 OUIS_NINTENDO_VISTAS = frozenset({OUI_PRO_DESTE_ENSAIO})
 
-VIDS_NINTENDO = frozenset({"057e"})
+VIDS_NINTENDO = frozenset({VID_NINTENDO_TEXTO})
 
-VIDPID_PRO = frozenset({"057e:2009"})
+VIDPID_PRO = frozenset({PAR_NINTENDO_PRO_TEXTO})
 
 NOMES_PRO = ("pro controller",)
 
