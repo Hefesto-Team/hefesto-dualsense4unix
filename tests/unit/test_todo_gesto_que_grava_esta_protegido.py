@@ -144,6 +144,7 @@ ESCREVEM = {
     "_ao_padrao_da_opcao",
     "gravar_a_marca",
     "mapear_gravar",
+    "anotar_sem_resposta",
 
 }
 

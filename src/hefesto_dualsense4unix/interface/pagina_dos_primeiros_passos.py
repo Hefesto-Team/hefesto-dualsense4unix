@@ -22,8 +22,23 @@ from hefesto_dualsense4unix.interface.primeiros_passos import (
     Entradas,
     Linha,
     Vista,
-    _e,
+    conta_das_medidas,
+    html_da_lista,
+    medidas_e_caladas,
     pagina_dos_primeiros_passos,
+)
+
+PORTAS_DE_EXEMPLO = (
+    {"numero": "1", "nome": "Frente, a de cima", "lugar_no_gabinete": "Frente do gabinete",
+     "usb": "3.0", "hub": "", "storm": 0},
+    {"numero": "2", "nome": "Frente, a de baixo", "lugar_no_gabinete": "Frente do gabinete",
+     "usb": "3.0", "hub": "", "storm": 0},
+    {"numero": "3", "nome": "Atrás, perto do teclado", "lugar_no_gabinete": "Atrás do gabinete",
+     "usb": "2.0", "hub": "", "storm": 0},
+    {"numero": "4", "nome": "Hub do monitor", "lugar_no_gabinete": "No monitor",
+     "usb": "2.0", "hub": "1-4", "hub_produto": "Hub do monitor", "storm": 0},
+    {"numero": "5", "nome": "Lateral, a do leitor", "lugar_no_gabinete": "Lateral do gabinete",
+     "sem_resposta": True},
 )
 
 EXEMPLO = Vista(
@@ -34,11 +49,9 @@ EXEMPLO = Vista(
     sem_senha=tuple(Linha("ok", SEM_SENHA[r], "Sem senha", DICA_DA_REGRA) for r in REGRAS),
     reinicio=("o grupo do Hefesto", "a economia de energia do Wi-Fi"),
     sozinho=True, dias=7, canal="publicado", extensoes="Gerenciador de Tema · Ligada",
-    entradas=Entradas(
-        lista="".join(f"<li><b>{_e(n)}</b><span>{_e(lugar)}</span></li>" for n, lugar in (
-            ("Frente, a de cima", "Frente do gabinete"), ("Frente, a de baixo", "Frente do gabinete"),
-            ("Atrás, perto do teclado", "Atrás do gabinete"), ("Hub do monitor", "No monitor"))),
-        conta="4 entradas mapeadas."))
+    entradas=Entradas(lista=html_da_lista(PORTAS_DE_EXEMPLO),
+                      conta=conta_das_medidas(PORTAS_DE_EXEMPLO),
+                      medidas=medidas_e_caladas(PORTAS_DE_EXEMPLO)[0]))
 
 
 def _raizes_da_casa(base: str) -> str:
