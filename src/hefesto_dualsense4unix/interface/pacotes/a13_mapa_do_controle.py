@@ -251,6 +251,62 @@ def _vale_a_navegacao(ctx: Contexto) -> bool:
     return not nome or opc.e_o_freestyle(nome)
 
 
+def _jogo_valendo(ctx: Contexto) -> str:
+    """O nome do perfil de jogo que vale agora, ou `""` fora do jogo (nenhum, ou o Freestyle)."""
+    return "" if _vale_a_navegacao(ctx) else _nome_do_ativo(ctx)
+
+
+def _e_o_jogo(ctx: Contexto, chave: str) -> bool:
+    """O Guardar desta chave grava no perfil que vale: o topo, ou um molde com jogo ativo."""
+    return chave == NAV or (chave.startswith(MOLDE) and bool(_jogo_valendo(ctx)))
+
+
+def _de_clicar(cru: dict[str, Any]) -> bool:
+    """O jogo pede o Point and click: o estilo de clicar, ou o modo `desktop` nesse arranjo."""
+    from hefesto_dualsense4unix.utils.session import ARRANJO_POINT_AND_CLICK
+
+    modo = cru.get("mode") or {}
+    return _estilo_de_clicar(cru) or (
+        modo.get("kind") == "desktop" and modo.get("arranjo") == ARRANJO_POINT_AND_CLICK)
+
+
+def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:
+    """`button_actions` e `key_bindings` da escolha do Point and click, como o serviço as lê.
+
+    `perfil:<nome>` dá as do perfil; perfil que não abre é `None` (o serviço fica no jogo).
+    Molde, ou escolha sem forma, dá as do molde (o padrão da aba Navegação quando a chave não
+    existe).
+    """
+    quem, _, resto = escolha.partition(":")
+    if quem == "perfil":
+        cru = perfil.ativo(resto.strip())
+        if not cru:
+            return None
+        return {"button_actions": cru.get("button_actions"),
+                "key_bindings": cru.get("key_bindings")}
+    molde = _molde_da_chave(escolha) or _molde_da_chave(a06.PADRAO_DO_POINT_AND_CLICK)
+    return {"button_actions": dict(molde.button_actions), "key_bindings": None}
+
+
+def _tabela_que_o_jogo_usa(cru: dict[str, Any]) -> dict[str, Any] | None:
+    """A tabela que o aparelho usa no Point and click do jogo, se vier de fora do jogo.
+
+    `None` quando o jogo não pede o Point and click ou quando a escolha já é o próprio jogo: aí a
+    tabela é a dele. A escolha é lida pela função da aba Navegação, a mesma ordem do serviço
+    (`Daemon._tabelas_do_arranjo`): a do jogo, a do computador, o molde.
+    """
+    from hefesto_dualsense4unix.profiles.slug import mesmo_slug
+
+    nome = str(cru.get("name") or "")
+    if not nome or not _de_clicar(cru):
+        return None
+    escolha = _o_point_and_click_de_hoje(nome)
+    quem, _, resto = escolha.partition(":")
+    if quem == "perfil" and mesmo_slug(resto.strip(), nome):
+        return None
+    return _tabela_da_escolha(escolha)
+
+
 def _nome_do_que_vale(ctx: Contexto) -> str:
     """O nome do perfil que o daemon diz ativo: o do jogo, ou a Navegação fora do jogo.
 
@@ -274,7 +330,7 @@ def _peca_do_vale_para(ctx: Contexto) -> str | None:
 def _peca_dos(ctx: Contexto, itens: list[dict[str, Any]]) -> str | None:
     """O dono da troca quando os controles escolhidos são `itens`: um só, entre dois ou mais."""
     chave = str(_estado()["chave"])
-    if len(ctx.mesa or ()) < 2 or not (chave == NAV or chave.startswith(PERFIL)):
+    if len(ctx.mesa or ()) < 2 or not (_e_o_jogo(ctx, chave) or chave.startswith(PERFIL)):
         return None
     if len(itens) != 1:
         return None
@@ -302,9 +358,18 @@ def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
 
 
 def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
-    """O perfil cru que a chave nomeia: o ativo, ou o do disco. `{}` para molde e novo."""
-    if chave == NAV:
-        return perfil.ativo(_nome_do_ativo(ctx))
+    """O perfil cru que a chave nomeia: o ativo, ou o do disco. `{}` para molde e novo.
+
+    Com jogo ativo, o topo e o molde são o perfil do jogo com a tabela que o Guardar vai gravar
+    nele: a do molde escolhido, ou a que o aparelho usa no Point and click do jogo.
+    """
+    if _e_o_jogo(ctx, chave):
+        cru = perfil.ativo(_nome_do_ativo(ctx))
+        if not _jogo_valendo(ctx):
+            return cru
+        tabela = (_tabela_da_escolha(chave) if chave.startswith(MOLDE)
+                  else _tabela_que_o_jogo_usa(cru))
+        return {**cru, **tabela} if tabela is not None else cru
     if chave.startswith(PERFIL):
         return perfil.ativo(chave.removeprefix(PERFIL))
     return {}
@@ -337,14 +402,14 @@ def _moldes_a_vista(ativo: str | None = None) -> tuple[Any, ...]:
 def _base(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
     """O que a tela mostra ANTES de qualquer edição: `{botão: (ficha, valor)}`."""
     base: dict[str, tuple[str, str]] = {}
-    if chave.startswith(MOLDE):
+    if chave.startswith(MOLDE) and not _e_o_jogo(ctx, chave):
         molde = _molde_da_chave(chave)
         escolhas = acoes.sem_o_que_ninguem_faz(molde.button_actions if molde else None)
         for motor, token in escolhas.items():
             base[motor] = (ACAO, token)
         return _por_botao(base)
     cru = _cru_da_chave(ctx, chave)
-    if chave == NAV:
+    if _e_o_jogo(ctx, chave):
         tabela = acoes.tabela_efetiva(cru.get("button_actions") or None,
                                       cru.get("key_bindings") or None)
     else:
@@ -367,7 +432,7 @@ def _por_botao(por_motor: dict[str, tuple[str, str]]) -> dict[str, tuple[str, st
 
 def _padrao_da_chave(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:
     """O que «Sem mudança» devolve a cada botão: o de fábrica da Navegação, ou nada."""
-    if chave != NAV:
+    if not _e_o_jogo(ctx, chave):
         return {}
     cru = _cru_da_chave(ctx, chave)
     tabela = acoes.tabela_efetiva(None, cru.get("key_bindings") or None)
@@ -486,7 +551,7 @@ def _chip_do_jogo(estado: dict[str, Any], texto: str) -> str:
 def _usar_em(ctx: Contexto, estado: dict[str, Any]) -> str:
     """Os chips de «Usar em»: onde o perfil vale, e o «+ Jogo» quando se pode mudar."""
     chave = estado["chave"]
-    if chave == NAV:
+    if _e_o_jogo(ctx, chave):
         quem = FORA_DO_JOGO if _vale_a_navegacao(ctx) else _nome_do_ativo(ctx)
         return f'<span class="jogo">{html.escape(quem)}</span>'
     texto = estado.get("usar_em")
@@ -535,10 +600,10 @@ def _opcoes_do_perfil(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = 
 
 def _nome_mostrado(ctx: Contexto, estado: dict[str, Any]) -> str:
     chave = estado["chave"]
+    if _e_o_jogo(ctx, chave):
+        return _nome_do_que_vale(ctx)
     if estado.get("nome") is not None:
         return str(estado["nome"])
-    if chave == NAV:
-        return _nome_do_que_vale(ctx)
     if chave == NOVO:
         return "Novo perfil"
     if chave.startswith(MOLDE):
@@ -582,9 +647,12 @@ def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
 def _chave_do_point_and_click(ctx: Contexto) -> str:
     """O perfil que a aba Navegação escolheu para o point and click, na chave do seletor.
 
-    A escolha é lida pela MESMA função da aba Navegação (`a06._o_point_and_click_de_hoje`): sem
+    Com jogo ativo, o Point and click do jogo mora no perfil do jogo: abre no topo. Fora do jogo,
+    a escolha é lida pela MESMA função da aba Navegação (`a06._o_point_and_click_de_hoje`): sem
     segunda leitura do campo. Escolha que não existe mais (perfil apagado) abre em Navegar.
     """
+    if _jogo_valendo(ctx):
+        return NAV
     escolha = _o_point_and_click_de_hoje(ctx.state.get("active_profile"))
     return _chave_no_seletor(ctx, escolha) if _chave_valida(ctx, escolha) else NAV
 
@@ -618,7 +686,8 @@ def _mesa_da_edicao(
     tipo = _tipo_de(ctx, estado, valores)
     mesa: dict[str, Any] = {
         "mc-tipo": tipo,
-        "mc-fixo": "" if chave in (NOVO,) or chave.startswith(MOLDE) else "sim",
+        "mc-fixo": "" if chave == NOVO or (
+            chave.startswith(MOLDE) and not _e_o_jogo(ctx, chave)) else "sim",
         "etiqueta": ROTULO_DO_TIPO[tipo],
         "perfil": chave,
         "nome": _nome_mostrado(ctx, estado),
@@ -788,7 +857,7 @@ def mapa_nome(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """O nome do perfil novo. Perfil que já existe se renomeia na aba Perfis."""
     estado = _estado()
     chave = estado["chave"]
-    if chave == NAV or chave.startswith(PERFIL):
+    if _e_o_jogo(ctx, chave) or chave.startswith(PERFIL):
         raise RuntimeError("o nome deste perfil se muda na aba Perfis.")
     estado["nome"] = str(o.get("valor") or "").strip()
     return _repinta(ctx)
@@ -798,6 +867,8 @@ def mapa_nome(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 def mapa_usar_em(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«+ Jogo»: o perfil passa a valer no jogo que está em foco agora."""
     estado = _estado()
+    if _jogo_valendo(ctx) and _e_o_jogo(ctx, estado["chave"]):
+        raise RuntimeError("este mapa já é do jogo que está valendo.")
     if estado["chave"] == NAV:
         raise RuntimeError(
             "a Navegação vale fora do jogo; para um jogo, escolha ou crie outro perfil.")
@@ -1356,35 +1427,74 @@ def _com_o_teclado_ligado(prof: Any) -> Any:
     return prof
 
 
+def _o_point_and_click_no_proprio(ctx: Contexto, prof: Any) -> Any:
+    """O perfil do jogo com `mouse.point_and_click` apontando para ele mesmo.
+
+    A seção que nasce aqui leva só `enabled` e a escolha: as velocidades seguem as do computador.
+    `enabled` é o estado vivo, e ligado no jogo de clicar, que entra no modo com o mouse.
+    """
+    from hefesto_dualsense4unix.profiles.schema import ProfileMouseConfig
+
+    proprio = f"{PERFIL}{prof.name}"
+    atual = prof.mouse
+    if atual is not None:
+        if atual.point_and_click == proprio:
+            return prof
+        secao = atual.model_copy()
+        secao.point_and_click = proprio
+        return prof.model_copy(update={"mouse": secao})
+    ligado = bool(a06._rato(ctx).get("enabled")) or _de_clicar(
+        prof.model_dump(mode="json", exclude_unset=True))
+    return prof.model_copy(update={"mouse": ProfileMouseConfig(
+        enabled=ligado, point_and_click=proprio)})
+
+
+def _escolha_de(prof: Any) -> str | None:
+    return prof.mouse.point_and_click if prof.mouse is not None else None
+
+
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar»: grava o perfil em edição. O molde e o novo viram perfil em «Meus perfis».
+    """«Guardar»: grava o perfil em edição; fora do jogo, o molde e o novo viram perfil novo.
 
-    O molde que é a escolha do «Perfil jogo - navegação» leva a escolha ao perfil novo, gravada no
-    lugar de onde a escolha veio (`a06.guardar_a_escolha_do_point_and_click`): o jogo e o editor
-    reaberto passam a usar o perfil guardado, e o Guardar seguinte o edita em vez de criar outra
-    cópia.
+    Com jogo ativo, o topo e o molde gravam no jogo, sem perfil novo nem troca do ativo: a tabela
+    que a tela mostra entra no jogo com as edições, a troca e a sequência vão à peça de «Vale
+    para», a escolha do Point and click do jogo passa a ser ele mesmo, e o reaplicar a repõe.
+    Fora do jogo, o molde que é a escolha do «Perfil jogo - navegação» leva a escolha ao perfil
+    novo, no lugar de onde a escolha veio (`a06.guardar_a_escolha_do_point_and_click`).
     """
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
     loader = perfil._com_o_src()
-    if chave == NAV or chave.startswith(PERFIL):
-        nome = _nome_do_ativo(ctx) if chave == NAV else chave.removeprefix(PERFIL)
+    if _e_o_jogo(ctx, chave) or chave.startswith(PERFIL):
+        nome = _nome_do_ativo(ctx) if _e_o_jogo(ctx, chave) else chave.removeprefix(PERFIL)
         if not nome:
             raise RuntimeError(
                 "não há perfil ativo agora, e o que cada botão faz é do perfil. "
                 "Escolha um perfil na aba Perfis e tente de novo.")
-        prof = loader.load_profile(nome)
+        antes = loader.load_profile(nome)
+        prof = antes
+        if _jogo_valendo(ctx) and _e_o_jogo(ctx, chave):
+            cru = _cru_da_chave(ctx, chave)
+            if chave.startswith(MOLDE) or _de_clicar(cru):
+                prof = _o_point_and_click_no_proprio(ctx, prof.model_copy(update={
+                    "button_actions": cru.get("button_actions") or None,
+                    "key_bindings": cru.get("key_bindings")}))
         fabrica = acoes.tabela_efetiva(None, getattr(prof, "key_bindings", None) or None) \
-            if chave == NAV else {}
+            if _e_o_jogo(ctx, chave) else {}
         _largar_se_outro_controle(ctx)
         edicoes = dict(_estado()["edicoes"])
         novo = _aplicar_as_edicoes(prof, edicoes, fabrica, _peca_do_vale_para(ctx))
-        if _o_que_se_guarda(novo) == _o_que_se_guarda(prof, lido=not edicoes):
+        if (_o_que_se_guarda(novo), novo.key_bindings, _escolha_de(novo)) == (
+                _o_que_se_guarda(antes, lido=not edicoes), antes.key_bindings,
+                _escolha_de(antes)):
             raise RuntimeError(f"não havia o que guardar: o perfil “{nome}” já faz isto.")
         perfil.gravar_e_reaplicar(_com_o_teclado_ligado(novo), ctx, p)
-        estado["edicoes"] = {}
+        if chave.startswith(MOLDE):
+            _largar()
+        else:
+            estado["edicoes"] = {}
         return _repinta(ctx)
     if not edicoes and chave == NOVO:
         raise RuntimeError("Nada a guardar: escolha o que ao menos um botão do perfil novo vira.")

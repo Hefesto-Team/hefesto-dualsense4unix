@@ -168,8 +168,10 @@ def mapa() -> Any:
 
 
 def test_o_molde_mais_guardar_cria_o_perfil_em_meus_perfis_e_nao_toca_o_ativo(mapa: Any) -> None:
-    """Prova da D-1510-O-MOLDE-MAIS-GUARDAR-CRIA-UMA-COPIA."""
+    """Prova da D-1510-O-MOLDE-MAIS-GUARDAR-CRIA-UMA-COPIA, fora do jogo (com jogo ativo vale a
+    D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO)."""
     ctx = _ctx()
+    ctx.state["active_profile"] = loader.NOME_DO_PADRAO
     mapa.mapa_perfil(ctx, {"valor": "molde:visual_novel"}, None)
     resposta = mapa.mapa_guardar(ctx, {}, MagicMock())
     gravado = loader.load_profile("Visual novel")
