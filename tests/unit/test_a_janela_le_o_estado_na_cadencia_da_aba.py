@@ -1,0 +1,138 @@
+"""A janela lê o estado na cadência da aba (A-JANELA-LE-O-ESTADO-NA-CADENCIA-DA-ABA-01).
+
+A aba que pinta o aparelho vivo lê o serviço e monta o pacote a cada tique; a outra, no tique
+lento, e o gesto que volta lê já. O piloto oculto de verdade corre a 05 e a 03 com dois
+controles. A mordida: sem o `definir_intervalo` do `_tique`, a 05 lê a cada tique e reprova. A
+história: docs/research/o-porque-dos-modulos.md.
+"""
+from __future__ import annotations
+
+import pathlib
+import threading
+import time
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from tests.unit.janela_aberta_comum import (
+    _correr,
+    _fase,
+    _sem_fome,
+    _teto_da_fase_s,
+    publicar_as_de_hoje,
+)
+
+TIQUES_DA_MEDIDA = 80
+
+TETO_SEM_O_APARELHO_VIVO = 0.35
+
+PISO_COM_O_APARELHO_VIVO = 0.6
+
+
+@pytest.fixture(scope="module")
+def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
+    return publicar_as_de_hoje(tmp_path_factory)
+
+
+def _medir(publicado: pathlib.Path, pagina: str) -> SimpleNamespace:
+    montagens = [0]
+
+    def ajuste(mp: pytest.MonkeyPatch, hv: Any) -> None:
+        original = hv._a_carga_na_hora
+
+        def contar(*a: Any, **k: Any) -> Any:
+            montagens[0] += 1
+            return original(*a, **k)
+
+        mp.setattr(hv, "_a_carga_na_hora", contar)
+
+    def roteiro(fora: Any, _piloto: Any, _t: float) -> bool:
+        if "de" not in fora.marcos:
+            fora.marcos["de"] = time.monotonic()
+            fora.marcos["montagens"] = montagens[0]
+        return not _fase(fora, "medida", fora.marcos["de"], TIQUES_DA_MEDIDA,
+                         _teto_da_fase_s(fora, TIQUES_DA_MEDIDA))
+
+    fora = _correr(publicado, pagina, 2, roteiro, ajuste=ajuste)
+    _sem_fome(fora, "medida")
+    dentro = [x for x in fora.ticks if x.t >= fora.marcos["de"]][:TIQUES_DA_MEDIDA]
+    tiques = len(dentro)
+    return SimpleNamespace(
+        tiques=tiques,
+        leituras=(dentro[-1].leituras - dentro[0].leituras) / tiques,
+        montagens=(montagens[0] - fora.marcos["montagens"]) / tiques)
+
+
+def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
+        publicado_de_hoje: pathlib.Path) -> None:
+    m = _medir(publicado_de_hoje, "05-vibracao.html")
+    assert m.leituras <= TETO_SEM_O_APARELHO_VIVO, (
+        f"a 05 leu o serviço {m.leituras:.2f} vez(es) por tique em {m.tiques} tiques: a aba "
+        f"sem o aparelho vivo lê no tique lento")
+    assert m.montagens <= TETO_SEM_O_APARELHO_VIVO, (
+        f"a 05 montou o pacote {m.montagens:.2f} vez(es) por tique em {m.tiques} tiques")
+
+
+def test_a_aba_com_o_aparelho_vivo_le_a_cada_tique(publicado_de_hoje: pathlib.Path) -> None:
+    m = _medir(publicado_de_hoje, "03-gatilhos.html")
+    assert m.leituras >= PISO_COM_O_APARELHO_VIVO, (
+        f"a 03 leu o serviço {m.leituras:.2f} vez(es) por tique: o medidor do gatilho é vivo")
+    assert m.montagens >= PISO_COM_O_APARELHO_VIVO, f"a 03 montou {m.montagens:.2f} por tique"
+
+
+def _leitor(hv: Any, intervalo: float) -> tuple[Any, list[float]]:
+    lidas: list[float] = []
+    primeira = threading.Event()
+
+    def ler() -> dict[str, Any]:
+        lidas.append(time.monotonic())
+        primeira.set()
+        return {}
+
+    leitor = hv.LeitorDoEstado(ler, intervalo=intervalo, declarar_foco=lambda _a: None)
+    leitor.comecar()
+    assert primeira.wait(5), "o fio não leu"
+    return leitor, lidas
+
+
+def _esperar(condicao: Any) -> bool:
+    fim = time.monotonic() + 5
+    while time.monotonic() < fim:
+        if condicao():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_a_cadencia_mais_curta_e_o_gesto_que_volta_leem_ja() -> None:
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    leitor, lidas = _leitor(hv, 30.0)
+    try:
+        leitor.ler_ja()
+        assert _esperar(lambda: len(lidas) >= 2), "o gesto que voltou não fez o fio ler já"
+        leitor.definir_intervalo(0.05)
+        assert _esperar(lambda: len(lidas) >= 6), "a cadência curta não valeu"
+        leitor.definir_intervalo(30.0)
+        assert leitor.intervalo() == 30.0
+        antes = len(lidas)
+        time.sleep(0.3)
+        assert len(lidas) - antes <= 2, "a cadência longa seguiu lendo depressa"
+    finally:
+        leitor.parar()
+
+
+def test_a_navegacao_interna_na_frente_anda_a_cada_tique() -> None:
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    piloto = object.__new__(hv.Piloto)
+    piloto.pagina = "05-vibracao.html"
+    piloto._estado_vivo = SimpleNamespace(ativa=lambda: True)
+    ligada = {"navegacao": {"interna_ligada": True}}
+    assert piloto._a_aba_mostra_o_aparelho_vivo(ligada)
+    assert not piloto._a_aba_mostra_o_aparelho_vivo({})
+    piloto._estado_vivo = SimpleNamespace(ativa=lambda: False)
+    assert not piloto._a_aba_mostra_o_aparelho_vivo(ligada)
+    piloto.pagina = "03-gatilhos.html"
+    assert piloto._a_aba_mostra_o_aparelho_vivo({})

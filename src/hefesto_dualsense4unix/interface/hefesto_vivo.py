@@ -62,6 +62,18 @@ PRIMEIRA = "01-jogar.html"
 
 TIQUE_MS = 100
 
+ABAS_COM_O_APARELHO_VIVO: frozenset[str] = frozenset({
+    "01-jogar.html", "03-gatilhos.html", "08-conexoes.html", "calibrar-sensores.html",
+    "mapa-do-controle.html", "janela-do-modo-imersao.html",
+})
+
+TIQUES_DO_TIQUE_LENTO = 10
+
+
+def _segundos_do_tique_lento() -> float:
+    """A cadência da aba sem o aparelho vivo: um tique lento a cada `TIQUES_DO_TIQUE_LENTO`."""
+    return TIQUE_MS * TIQUES_DO_TIQUE_LENTO / 1000.0
+
 
 MS_DA_PISCADA = 1500
 
@@ -1810,9 +1822,8 @@ class LeitorDoEstado:
     tique só mexe na folga quando a geração ANDA; entre duas respostas ele
     repinta o que já tinha.
 
-    O QUE ESTA CLASSE NÃO FAZ: pedir mais depressa. O `intervalo` é o mesmo
-    `TIQUE_MS`, então o daemon recebe o mesmo número de perguntas por segundo
-    que recebia — a mudança é quem espera pela resposta, não quantas são.
+    A CADÊNCIA É A DA ABA (`definir_intervalo`, 01/12/2026): o tique na aba que pinta o
+    aparelho vivo, o tique lento nas outras; nunca mais depressa que o tique.
     """
 
     SEGUNDOS_ENTRE_LEITURAS_ESCONDIDA = 1.0
@@ -1865,6 +1876,22 @@ class LeitorDoEstado:
         """A janela está na frente, pelo último `notify::is-active`."""
         with self._trava:
             return self._ativa
+
+    def definir_intervalo(self, intervalo: float) -> None:
+        """A cadência da leitura à vista; a mais curta que a de agora lê já."""
+        with self._trava:
+            mais_curta, self._intervalo = intervalo < self._intervalo, float(intervalo)
+        if mais_curta:
+            self._pulso.set()
+
+    def intervalo(self) -> float:
+        """A cadência da leitura à vista, em segundos."""
+        with self._trava:
+            return self._intervalo
+
+    def ler_ja(self) -> None:
+        """O fio lê já, fora da cadência: o gesto que voltou mostra o estado novo na hora."""
+        self._pulso.set()
 
     def toques(self) -> dict[str, dict[str, int]]:
         """Os contadores do último `navegacao.foco`, que só sobem."""
@@ -1941,7 +1968,7 @@ class LeitorDoEstado:
                 print(f"[estado] o aviso da primeira leitura falhou: {erro}", file=sys.stderr)
         while not self._parar.is_set():
             if self._a_vista.is_set():
-                self._pulso.wait(self._intervalo)
+                self._pulso.wait(self.intervalo())
                 self._pulso.clear()
             else:
                 self._acordar.wait(max(self._intervalo,
@@ -2038,9 +2065,9 @@ def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[s
     return carga
 
 
-def _a_carga_montada_no_fundo(piloto: Any, ctx: Any,
-                              para_pref: dict[str, str]) -> dict[str, Any] | None:
-    """A última carga pronta da aba do `piloto`, e a próxima pedida ao fio `hefesto-pacote`.
+def _a_carga_montada_no_fundo(piloto: Any, ctx: Any, para_pref: dict[str, str],
+                              pedir: bool = True) -> dict[str, Any] | None:
+    """A última carga pronta da aba do `piloto`, e, com `pedir`, a próxima ao fio `hefesto-pacote`.
 
     O tique nunca espera o pacote: o que ele pinta é o que o fio já montou com o contexto de
     um tique antes (O-PACOTE-DE-TODA-ABA-SE-MONTA-FORA-DO-FIO-DO-GTK-01).
@@ -2064,7 +2091,8 @@ def _a_carga_montada_no_fundo(piloto: Any, ctx: Any,
         return carga
 
     pronta = montagem.pegar(pagina)
-    montagem.pedir(pagina, montar)
+    if pedir:
+        montagem.pedir(pagina, montar)
     return pronta  # type: ignore[no-any-return]
 
 
@@ -2147,6 +2175,8 @@ class Piloto:
         self._externos: list[dict[str, Any]] = []
         self._externos_lidos_em = 0.0
         self._externos_no_ar = False
+        self._carga_pedida_em = 0.0
+        self._para_pref_de_agora: dict[str, str] | None = None
 
         self.tela = JanelaDaAba(
             arquivo=onde.pagina(PRIMEIRA, publicado=True),
@@ -2354,6 +2384,9 @@ class Piloto:
                     pagina, nome, alvo, self._o_arranjo_relido(pagina, r)))
             finally:
                 gesto_de_agora.reset(marca_do_gesto)
+                leitor = getattr(self, "_estado_vivo", None)
+                if leitor is not None:
+                    leitor.ler_ja()
                 certo: bool | None = (None if so_armou
                                       else desta_vez[0] == "aplicou")
                 GLib.idle_add(lambda v=voo, c=certo: pousar_o_pedido(self, pedido, v, c))
@@ -2828,6 +2861,22 @@ class Piloto:
         self._geracao_na_volta = None
         return False
 
+    def _a_aba_mostra_o_aparelho_vivo(self, st: dict[str, Any]) -> bool:
+        """A aba pinta o aparelho vivo, ou a Navegação Interna anda a janela na frente pelo controle."""
+        if self.pagina in ABAS_COM_O_APARELHO_VIVO:
+            return True
+        nav = st.get("navegacao") if isinstance(st, dict) else None
+        return bool(isinstance(nav, dict) and nav.get("interna_ligada")
+                    and self._estado_vivo.ativa())
+
+    def _a_carga_e_devida(self, viva: bool, estado_novo: bool) -> bool:
+        """O tique prepara o contexto e pede a carga: a cada tique na aba viva; nas outras, com
+        estado novo, com a pintura esquecida (gesto, troca de aba) ou no tique lento."""
+        if viva or estado_novo or self._pintada is None:
+            return True
+        pedida_em = getattr(self, "_carga_pedida_em", 0.0)
+        return _agora(self) - pedida_em >= _segundos_do_tique_lento()
+
     def _o_que_mandar(self, carga: dict[str, Any]) -> dict[str, Any]:
         """A carga que ESTE tique manda à página: inteira, só a diferença, ou nada."""
         agora = _achatar_a_carga(carga)
@@ -2869,13 +2918,21 @@ class Piloto:
 
                 self.ponte.perguntar(LER_CAMPOS, mediu)
         t0 = time.perf_counter()
+        geracao = self._geracao_vista
         st = self._estado_do_tique()
-
-        try:
-            ctx, para_pref = self._contexto(st)
-        except Exception as e:
-            print(f"[mesa] não montou: {e}", file=sys.stderr)
-            return True
+        viva = self._a_aba_mostra_o_aparelho_vivo(st)
+        self._estado_vivo.definir_intervalo(
+            TIQUE_MS / 1000.0 if viva else _segundos_do_tique_lento())
+        devida = self._a_carga_e_devida(viva, geracao != self._geracao_vista)
+        if devida or getattr(self, "_para_pref_de_agora", None) is None:
+            try:
+                ctx, para_pref = self._contexto(st)
+            except Exception as e:
+                print(f"[mesa] não montou: {e}", file=sys.stderr)
+                return True
+            self._para_pref_de_agora = para_pref
+        else:
+            ctx, para_pref = self._ctx_de_agora, self._para_pref_de_agora
         t_ipc = (time.perf_counter() - t0) * 1000
         self._mesa_de_agora, self._ctx_de_agora = ctx.mesa, ctx
         self._a_mesa_chegou_ao_mapa()
@@ -2884,10 +2941,12 @@ class Piloto:
         _pintar_os_primeiros_passos(self, ctx)
         self._navegar(st, ctx)
         t_pacote0 = time.perf_counter()
+        if devida:
+            self._carga_pedida_em = _agora(self)
         if pacotes.fios.no_fio_da_janela():
-            montada = _a_carga_montada_no_fundo(self, ctx, para_pref)
+            montada = _a_carga_montada_no_fundo(self, ctx, para_pref, pedir=devida)
         else:
-            montada = _a_carga_na_hora(self.pagina, ctx, para_pref)
+            montada = _a_carga_na_hora(self.pagina, ctx, para_pref) if devida else None
         t_pacote = (time.perf_counter() - t_pacote0) * 1000
         if montada is None:
             return True
