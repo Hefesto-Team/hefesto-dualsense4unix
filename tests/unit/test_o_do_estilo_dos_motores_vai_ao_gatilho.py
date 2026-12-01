@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as pv
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
+from tests.unit.test_o_efeito_de_acionamento_ganha_a_variante_de_cada_estilo import _armas
 from tests.unit.test_o_jogo_manda_e_na_ausencia_o_perfil_ganha import (
     EFEITO_DO_PERFIL,
     _handle_que_monta_o_report,
@@ -78,6 +79,7 @@ class _Mesa:
         self.daemon = SimpleNamespace(controller=self.ctl, _alto_falante_subsystem=None)
         self.motor = tv.TatoVivo(tv.atuadores_de_producao(self.daemon))
         self.motor.ligado = True
+        self.motor.armas_do_gatilho = _armas(estilo)
         self.daemon._tato_vivo = self.motor
         if escolha is not None:
             self.motor.escolhas_de_imersao = {
@@ -87,6 +89,11 @@ class _Mesa:
         self.perfil = {mac: self.no_fio(mac) for mac in conexoes}
         self.vistos: dict[str, list[tuple[tuple[int, int], bytes, bytes]]] = {
             mac: [] for mac in conexoes}
+
+    def ritmo_no_lado(self, mac: str, lado: str) -> bool:
+        """O ritmo do tiro escreve neste lado: o estilo de rajada com arma ali."""
+        return self.receita.gatilho_no_ritmo and self.motor.armas_do_gatilho.de(
+            mac, lado) is not None
 
     def no_fio(self, mac: str) -> tuple[tuple[int, int], bytes, bytes]:
         """O que o report montado leva: ``(motores, gatilho esquerdo, gatilho direito)``."""
@@ -152,6 +159,9 @@ def test_o_do_estilo_vai_ao_gatilho_e_os_motores_ficam_em_zero(
 
     MORDIDA: devolver ao ``padrao_que_vale`` o padrão do estilo e o report sai com os motores
     tocando o Tranco a cada aperto (o corpo vibra), nos dois transportes e nos dois modos.
+
+    O lado em que o ritmo do tiro de um estilo de rajada tem arma (o R2 da Ação e do Terror)
+    fica com o ritmo: ali o padrão cede, e o corpo segue quieto.
     """
     mac = P[0]
     mesa = _Mesa(monkeypatch, estilo, {mac: transporte}, modo, escolha)
@@ -163,6 +173,9 @@ def test_o_do_estilo_vai_ao_gatilho_e_os_motores_ficam_em_zero(
     assert all(visto[0] == (0, 0) for visto in mesa.vistos[mac]), "o corpo vibrou"
     assert not mesa.rumble, "o padrão foi aos motores"
     apertado = mesa.lado_no_fio(mac, lado)
+    if mesa.ritmo_no_lado(mac, lado):
+        assert not _vibrou(apertado), "o padrão passou por cima da arma do ritmo"
+        return
     assert _vibrou(apertado), "o gatilho que apertou não vibrou"
     assert set(mesa.lado_no_fio(mac, _outro(lado))) == {perfil}, "o outro gatilho mudou"
     assert apertado[-1] == perfil, "o gatilho não voltou ao perfil"
