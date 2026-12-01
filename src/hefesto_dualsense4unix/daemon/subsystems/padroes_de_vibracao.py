@@ -109,13 +109,9 @@ def _padrao_do_estilo(estilo: object) -> str | None:
 
 
 def padrao_que_vale(escolha: object, estilo: object) -> str | None:
-    """O padrão que os motores deste controle tocam, ou ``None`` quando eles não tocam nada.
+    """O padrão dos motores, ou ``None``: de «Do estilo» só o que nasce do som fica aqui.
 
-    A escolha vale por ``formas_de_haptica.escolha_que_vale``. O «—» cala; o padrão escolhido toca
-    nos motores. «Do estilo» só toca nos motores o padrão que nasce do som (a Pancada do lado): o
-    que o estilo pede no gesto do gatilho vai ao gatilho que apertou (:func:`padrao_no_gatilho`,
-    D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO). A Bateria longa não troca o padrão: só baixa a
-    força, e quem baixa é o chamador.
+    O do gesto do gatilho vai ao gatilho (:func:`padrao_no_gatilho`). A força é do chamador.
     """
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
 
@@ -129,11 +125,7 @@ def padrao_que_vale(escolha: object, estilo: object) -> str | None:
 
 
 def padrao_no_gatilho(escolha: object, estilo: object) -> str | None:
-    """O padrão que o estilo leva ao gatilho que aperta (ou solta), ou ``None``.
-
-    Só «Do estilo» (guardado ou valendo pela lista sem escolha) leva padrão ao gatilho, e só o que
-    toca no gesto do gatilho; o que nasce do som fica nos motores (:func:`padrao_que_vale`).
-    """
+    """O padrão que o «Do estilo» leva ao gatilho que aperta (ou solta), ou ``None``."""
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
 
     if escolha_que_vale(escolha, estilo, ESCOLHAS) != DO_ESTILO:
