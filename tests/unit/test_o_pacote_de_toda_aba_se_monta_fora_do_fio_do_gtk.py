@@ -194,6 +194,22 @@ def test_a_aba_nova_nao_espera_a_montagem_da_aba_que_saiu(
     assert not any("-10" in js for js in _marcas(piloto)), "a carga da 10 pintou a 08"
 
 
+def test_a_aba_sem_pintura_com_o_pacote_no_ar_ganha_o_carregando(
+        na_janela: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """O gancho do «carregando»: a classe entra uma vez, e a primeira pintura a tira."""
+    pacote = _PacoteQueDorme()
+    pacote.sono_s = 0.3
+    piloto = _piloto(monkeypatch, pacote)
+    _tique(piloto)
+    _tique(piloto)
+    marcas = [js for js in piloto.ponte.pinturas if js == hefesto_vivo.MARCAR_O_CARREGANDO]
+    assert len(marcas) == 1, piloto.ponte.pinturas
+    assert hefesto_vivo.CLASSE_DO_CARREGANDO in hefesto_vivo.MARCAR_O_CARREGANDO
+    assert (f"classList.remove('{hefesto_vivo.CLASSE_DO_CARREGANDO}')"
+            in hefesto_vivo.BOOTSTRAP), "a pintura não tira o «carregando»"
+    _esperar_a_montagem(piloto)
+
+
 def test_fora_da_janela_o_tique_monta_na_hora(monkeypatch: pytest.MonkeyPatch) -> None:
     """As réguas e o `olhar.py` (sem a chave da janela) seguem pintando no mesmo tique."""
     pacote = _PacoteQueDorme()
