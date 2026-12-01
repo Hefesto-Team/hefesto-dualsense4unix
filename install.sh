@@ -1962,7 +1962,11 @@ elif command -v sudo >/dev/null 2>&1; then
                 if sudo rm -f /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf; then
                     printf '      tirei o modprobe.d do btusb que um install antigo pôs (vale no próximo probe do adaptador)\n'
                     if [[ -e /sys/module/btusb/parameters/enable_autosuspend ]]; then
-                        _v="$(padrao_do_kernel_btusb_autosuspend)" && printf '%s' "${_v}" | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
+                        if _v="$(padrao_do_kernel_btusb_autosuspend)"; then
+                            printf '%s' "${_v}" | sudo tee /sys/module/btusb/parameters/enable_autosuspend >/dev/null 2>&1 || true
+                        else
+                            printf '      btusb: não li a configuração do kernel (/boot/config-*, /lib/modules/*/config ou /proc/config.gz); o parâmetro fica como está até o próximo probe do adaptador\n'
+                        fi
                     fi
                 else
                     warn "não consegui tirar /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf"
