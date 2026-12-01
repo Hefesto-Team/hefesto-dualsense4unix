@@ -549,8 +549,6 @@ def _o_solto_de_um_molde(perfil: Profile) -> bool:
 
 
 def _as_lembrancas_do_solto_vao_ao_jogo(solto: str, jogo: str) -> None:
-    """A escolha do boot, o último jogo e o «Meu comando» do solto passam ao jogo, como no
-    renomear; o «Meu comando» do jogo, se houver, fica."""
     from hefesto_dualsense4unix.profiles.manager import levar_o_perfil_renomeado
     from hefesto_dualsense4unix.utils import maquina
 
