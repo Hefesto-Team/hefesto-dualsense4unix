@@ -6257,7 +6257,7 @@ def estado_do_controle(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any]
     modo_da_linha = ""
     visto = selo_do_estado(
         "Visto como", apoia_o or str(eu.get("mascara") or TRAVESSAO_DA_LINHA), "",
-        f"O jogo vê este controle assim. Modo de conexão: {modo_lido}")
+        f"Modo de conexão: {modo_lido}")
 
     return {"est-mic": mic, "est-som": som, "est-modo": modo_da_linha, "est-visto": visto}
 
