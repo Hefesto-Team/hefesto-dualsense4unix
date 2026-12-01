@@ -328,7 +328,7 @@ def test_mordida_o_realce_vence_a_folha_das_zonas() -> None:
         "sem `!important` o `style` inline do desenho vence a folha")
 
 
-def test_a_folha_publicada_tem_os_vinte_e_oito_modelos() -> None:
+def test_a_folha_publicada_tem_os_trinta_e_um_modelos() -> None:
     """*Uma folha podada é uma escolha cravada*, e há portão que a conta como"""
     folha = monta.folha_das_cores()
     declarados = set(re.findall(r'svg\[data-colorway="([^"]+)"\]', folha))
@@ -339,7 +339,7 @@ def test_a_folha_publicada_tem_os_vinte_e_oito_modelos() -> None:
         if (linha.get("id") or "").strip()
     }
     assert declarados == do_csv, do_csv ^ declarados
-    assert len(do_csv) == 28, len(do_csv)
+    assert len(do_csv) == 31, len(do_csv)
 
 
 def test_o_desenho_de_cada_posto_nao_carrega_a_folha_podada() -> None:

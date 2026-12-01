@@ -213,12 +213,12 @@ def test_a_regua_nao_acusa_o_svg_ja_enderecado(envenenar) -> None:
 
 
 def test_o_chip_da_fita_nomeia_os_vinte_e_oito_modelos() -> None:
-    """O mapa tem 28; o desenho usa 4. O chip tem de servir aos 28."""
+    """O mapa tem 31; o desenho usa 4. O chip tem de servir aos 31."""
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
     nomes = sorted({(ln.get("nome") or "").strip() for ln in _mapa()} - {""})
-    assert len(nomes) == 28, (
-        f"o mapa de cores tem {len(nomes)} modelos e este caso esperava 28. Se o mapa "
+    assert len(nomes) == 31, (
+        f"o mapa de cores tem {len(nomes)} modelos e este caso esperava 31. Se o mapa "
         f"ganhou mais um, o número sobe — o que não pode é o chip parar nos "
         f"quatro do desenho.")
 

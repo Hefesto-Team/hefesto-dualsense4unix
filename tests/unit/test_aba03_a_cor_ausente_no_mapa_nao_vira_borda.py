@@ -67,7 +67,7 @@ def a03():
 
 @pytest.fixture(scope="module")
 def mapa_das_cores() -> list[tuple[str, str, str]]:
-    """`(slug, nome, tinta)` dos VINTE E OITO modelos do mapa."""
+    """`(slug, nome, tinta)` dos TRINTA E UM modelos do mapa."""
     import monta
 
     from hefesto_dualsense4unix.interface import mesa_viva
@@ -80,9 +80,9 @@ def test_o_mapa_tem_os_dois_casos(mapa_das_cores):
     """A régua abaixo tem o que morder — nos dois lados."""
     com_hex = [n for _s, n, t in mapa_das_cores if t.startswith("#")]
     sem_hex = [n for _s, n, t in mapa_das_cores if not t.startswith("#")]
-    assert len(mapa_das_cores) == 28, (
+    assert len(mapa_das_cores) == 31, (
         f"o mapa de cores tem {len(mapa_das_cores)} modelos, e esta régua foi "
-        f"escrita sobre 28. Se o mapa cresceu, o número aqui acompanha; se "
+        f"escrita sobre 31. Se o mapa cresceu, o número aqui acompanha; se "
         f"caiu, alguém apagou trabalho do mapa.")
     assert com_hex, "nenhum modelo tem hex — não há o que pintar, e a régua cega"
     assert sem_hex, (
