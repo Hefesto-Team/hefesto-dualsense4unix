@@ -37,7 +37,7 @@ sem DXVK. Duas armadilhas do código do motor:
    (Ironlake a Skylake, com Valleyview e Cherryview: HD 2000 a 530, Iris 540 a P580, HD 400 a 505) e as Radeon
    antigas pelo nome (HD 2000 a 8000, R5 a R9 das séries 200 e 300, as APU R2 a R8) (`main.cpp`, fonte 4). No Mesa,
    o nome das Intel contém o nome da lista («Mesa Intel(R) HD Graphics 530 (SKL GT2)»), e nessas placas o argumento
-   não muda nada. O aviso do recuo («switching to ANGLE») vai ao `godot.log` na hora, porque aviso descarrega o
+   não muda nada, **do 4.2 ao 4.5**: o 4.6 em diante não confere a lista sob o Wine (fonte 11; nota da tarde, abaixo). O aviso do recuo («switching to ANGLE») vai ao `godot.log` na hora, porque aviso descarrega o
    arquivo, mesmo quando a sessão termina à força.
 
 **`PROTON_USE_WINED3D=1`, antes do `%command%`, sem o argumento.** O Proton troca o DXVK pelo wined3d, que implementa o
@@ -54,13 +54,56 @@ deixa de ser o que a loja instalou).
 
 | regra | assinatura no disco | 1º degrau | 2º degrau | placa | confiança |
 | --- | --- | --- | --- | --- | --- |
-| Godot 4 sobre ANGLE | build Windows; `.pck` (ao lado ou embutido) com `GDPC` e motor 4.x; `rendering_method = gl_compatibility` e `gl_compatibility/driver.windows` (ou `driver`) `= opengl3_angle` | `%command% --rendering-driver opengl3` | `PROTON_USE_WINED3D=1 %command%` | todas; nas Intel da lista do motor, começa no 2º | 1º: média-alta; 2º: média; a causa: média-baixa |
+| Godot 4 sobre ANGLE | build Windows; `.pck` (ao lado ou embutido) com `GDPC` e motor 4.2 ou mais novo (o ANGLE chegou na 4.2); `rendering_method = gl_compatibility` e `gl_compatibility/driver.windows` (ou `driver`) `= opengl3_angle` | `%command% --rendering-driver opengl3` | `PROTON_USE_WINED3D=1 %command%` | todas; nas Intel da lista do motor, do 4.2 ao 4.5, e quando a Steam lança outro executável, começa no 2º | 1º: média-alta; 2º: média; a causa: média-baixa |
 | Godot 4 sobre Direct3D 12 | build Windows; motor 4.x; método `forward_plus` ou `mobile`; `rendering_device/driver.windows = d3d12` | `%command% --rendering-driver vulkan` | nenhum | só AMD | média |
+| Godot 4 do OpenGL nativo numa placa da lista (01/12, à tarde) | build Windows; motor 4.2 a 4.5; `rendering_method = gl_compatibility`; driver `opengl3` (gravado ou ausente); `fallback_to_angle` ligado | `PROTON_USE_WINED3D=1 %command%` | nenhum | só com placa da lista | média; a causa: média-baixa |
 
 A segunda regra: o Godot 4.6 passou a criar projetos novos com `d3d12` no Windows (fonte 3), e o Forward+ sobre o
 vkd3d-proton fecha ao abrir em placa AMD do Proton 6 ao 11.0-2, sem acontecer em NVIDIA nem Intel; trocar para Vulkan
 resolve, e o Proton Experimental de outubro de 2026 já não reproduz (issue 122830, fonte 8). O Vulkan é o padrão e o
 recuo do próprio motor.
+
+## O que mais se lê no disco antes de abrir o jogo (01/12, à tarde)
+
+A pergunta da tarde: o que, nos arquivos do jogo e da Steam, prediz o cinza e decide entre o primeiro e o segundo degrau,
+já que a tela cinza não deixa rastro no disco nem no diário. Lido no código do Godot de cada versão (4.0, 4.1, 4.2,
+4.3, 4.4.1, 4.5, 4.5.1, 4.6, 4.6.1, 4.6.2, 4.7 e master).
+
+1. **A versão do motor muda a lista de placas.** O PR 110268 (fonte 11; commit 252329ce40, de 17/09/2025) faz o Godot
+   detectar o Wine (`wine_get_version` no `ntdll`) e, sob ele, pular a conferência da lista e do OpenGL abaixo de 3.3:
+   `if (fallback && !is_wine && rendering_driver == "opengl3")`. Está no 4.6-stable e depois; não está no 4.5.1. No
+   Proton, então, do 4.6 em diante o `--rendering-driver opengl3` vale em toda placa, e a Intel da lista volta a
+   começar no primeiro degrau. A versão sai do cabeçalho do `.pck`.
+2. **O ANGLE só existe do 4.2 em diante.** O `main.cpp` do 4.0 e do 4.1 não tem `opengl3_angle`, nem a lista, nem o
+   `fallback_to_angle`. As regras do ANGLE passam a exigir 4.2.
+3. **O projeto do OpenGL nativo também cai no ANGLE, na placa da lista, do 4.2 ao 4.5.** Com `rendering_method =
+   gl_compatibility` e o driver `opengl3` (gravado ou ausente, que é o padrão), o motor confere a mesma lista e, se a
+   placa casa e o `fallback_to_angle` está ligado, troca o driver para `opengl3_angle` (`display_server_windows.cpp`,
+   fontes 5 e 11): o mesmo caminho ANGLE → Direct3D 11 → DXVK do caso medido. Ali o argumento não adianta (o motor o
+   troca de novo), e o degrau que sobra é o `PROTON_USE_WINED3D=1`. Vira a regra `godot4-angle-pela-placa`, com a
+   confiança do segundo degrau da regra irmã: o caminho é o mesmo, e a causa do cinza continua com confiança
+   média-baixa.
+4. **O executável que a Steam lança decide se o argumento chega.** O `%command%` é o executável da entrada
+   `config/launch` do `appinfo.vdf`; o argumento depois dele vai a esse processo, e o Godot só lê a própria linha de
+   comando (`main.cpp`, fonte 4). Um lançador do estúdio no meio recebe o argumento no lugar do jogo; o do caso medido
+   passa ao jogo o driver que ele mesmo escolhe. A variável antes do `%command%` está no ambiente do Proton e passa a
+   todo processo filho. Então: quando alguma entrada de Windows (sem `oslist` ou com `windows`, fora as de beta) não é
+   o executável do `.pck`, o degrau do argumento é pulado. Sem o cache legível, «não sei», e o argumento vale.
+5. **O `godot.log` depois de uma sessão** continua o único sinal posterior (já na regra): «switching to ANGLE» ou a
+   linha `OpenGL API … ANGLE`.
+
+O que se procurou e não virou regra, com o porquê:
+
+- **A lista de placas gravada pelo projeto.** O `force_angle_on_devices` é configurável e o projeto pode trocar a lista
+  do motor (até esvaziá-la). A lista vem no `ECFG` como `Array` de `Dictionary`, que o leitor não decodifica; na
+  biblioteca medida nenhum projeto a grava. Fica como nota: o projeto que grava a própria lista pede a leitura do
+  `Array` antes de virar regra.
+- **Godot 4 Forward+ ou Mobile com Vulkan que falha:** o recuo ao `opengl3` (4.3 em diante) depende da placa e do
+  driver na hora, não do disco.
+- **Unity, GameMaker e RPG Maker MV/MZ (NW.js):** as buscas de 01/12 à tarde (tela preta no Proton por motor, com
+  `-force-d3d11`, `PROTON_USE_WINED3D` e o NW.js) acham só relatos de jogo a jogo, no ProtonDB e em fóruns, em que o
+  mesmo gesto ora tira, ora não tira a tela preta (`PROTON_USE_WINED3D`, `PROTON_NO_D3D11`, troca de Proton, prefixo
+  novo). Nenhuma fonte liga um arquivo desses motores ao defeito; sem fonte, não é regra.
 
 ## O que não vira regra, e por quê
 
@@ -85,6 +128,12 @@ Ren'Py 2, Unreal 3, Godot 1 jogo (mais o editor do Godot, que não tem projeto),
 (o caso); a segunda, nenhum. Só um `.pck` na biblioteca inteira. A leitura do cabeçalho `GDPC` e do bloco `ECFG` é
 instantânea; a varredura das strings dos executáveis de todos os jogos levou 4,5 s com o disco em cache.
 
+**Na mesma máquina, à tarde (01/12):** 51 jogos, todos com a entrada de lançamento lida do `appinfo.vdf` (49 com
+executável de Windows, 4 com mais de um), uma placa NVIDIA. Só um projeto Godot 4 (o caso, motor 4.4.1, lançado
+direto pelo próprio executável): continua na `godot4-angle`, degrau 1. A `godot4-angle-pela-placa` e o pulo do
+argumento por lançador não pegam nenhum jogo aqui. Simulando uma Intel da lista, o caso começaria no degrau 2; numa
+AMD, no 1. A leitura do `appinfo.vdf` para os 51 leva 7 ms.
+
 ## Fontes
 
 1. Godot, a linha de comando: <https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html>
@@ -104,3 +153,5 @@ instantânea; a varredura das strings dos executáveis de todos os jogos levou 4
    <https://github.com/Open-Wine-Components/umu-protonfixes/blob/master/engine.py>
 10. Um jogo Godot 4 no Proton e no Steam Deck com a tela preta resolvida por `--rendering-driver opengl3` (o
     renderizador do jogo não foi lido): <https://steamcommunity.com/app/2868840/discussions/0/802341195824169699/>
+11. Godot, PR 110268, «[Windows] Try reading GPU IDs directly from registry», que pula a lista e o recuo ao ANGLE sob
+    o Wine (no 4.6-stable; ausente no 4.5.1-stable): <https://github.com/godotengine/godot/pull/110268>
