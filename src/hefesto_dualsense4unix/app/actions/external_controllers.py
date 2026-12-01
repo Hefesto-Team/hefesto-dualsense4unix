@@ -92,7 +92,7 @@ def friendly_type(entry: dict[str, Any]) -> str:
     vid = str(entry.get("vid") or "").lower()
     vendor = _VENDOR_BY_VID.get(vid)
     if vendor:
-        return vendor
+        return _MODELO_POR_VIDPID_DA_MARCA.get(_vidpid(entry), vendor)
     name = str(entry.get("name") or "").strip()
     return name or "Controle externo"
 
@@ -181,6 +181,8 @@ def chave_de_maquina(entry: dict[str, Any]) -> str | None:
 
 MARCA_SONY = "Sony"
 PIDS_DUALSHOCK_4 = frozenset({"05c4", "09cc"})
+MODELO_DUALSHOCK_4 = "DualShock 4"
+_MODELO_POR_VIDPID_DA_MARCA = {f"054c:{pid}": MODELO_DUALSHOCK_4 for pid in PIDS_DUALSHOCK_4}
 
 
 def ganha_controle_virtual(entry: dict[str, Any]) -> bool:
