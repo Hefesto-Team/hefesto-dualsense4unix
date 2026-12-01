@@ -4422,7 +4422,13 @@ def _a_vitrine_nao_busca_na_internet() -> Iterator[None]:
     antes do ``_hefesto_fake_env`` na ordem dos automáticos, e pedir o ``monkeypatch`` aqui o faria
     desmontar depois do ``_o_runtime_do_caso``, que apaga o runtime com o ``os`` do caso trocado.
     """
-    from hefesto_dualsense4unix.mods import vitrine
+    try:
+        from hefesto_dualsense4unix.mods import vitrine
+    except ModuleNotFoundError as erro:  # pragma: no cover
+        if not _o_produto_nao_roda_neste_ambiente(erro):
+            raise
+        yield
+        return
 
     def sem_rede(endereco: str, teto: int) -> bytes:
         raise OSError("sem rede nos testes")
