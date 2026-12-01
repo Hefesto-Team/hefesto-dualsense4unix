@@ -100,6 +100,12 @@ def sem_comentarios_de_css(doc: str) -> str:
     return _COMENTARIO_CSS.sub(" ", doc).replace(" ", "").replace("\n", "")
 
 
+def _a_pagina_diz_o_estilo() -> bool:
+    """A página publicada já tem o endereço do texto do «Do estilo»: até publicar, a lista segue
+    com o «Do estilo» seco."""
+    return f"{CAMPO_DO_DO_ESTILO}-e" in _enderecos_da_pagina()
+
+
 def _enderecos_da_pagina() -> frozenset[str]:
     """Todo `data-campo` que a página publicada tem. Vazio se não abrir."""
     global _ENDERECOS
@@ -722,7 +728,8 @@ def _com_maiuscula(texto: str) -> str:
     return texto[:1].upper() + texto[1:]
 
 
-def html_das_opcoes_de_imersao(estilo: str = "", disco: str = "", do_perfil: str = "") -> str:
+def html_das_opcoes_de_imersao(estilo: str = "", disco: str = "", do_perfil: str = "",
+                               diz_o_estilo: bool = False) -> str:
     """As opções do «Efeito do gatilho»: «—», Do estilo, as famílias e «Seus efeitos».
 
     O texto da opção é a variante e o grupo é a família; a frase de cada efeito mora SÓ no
@@ -730,10 +737,11 @@ def html_das_opcoes_de_imersao(estilo: str = "", disco: str = "", do_perfil: str
     a mesma opção de toda lista (`profiles/sem_efeito.py`), e o lugar sem controle o mostra.
     `disco` (`left`/`right`) põe em «Seus efeitos» o acionamento que o usuário guardou para
     aquele gatilho. `do_perfil` (`acionamento:<modo>`) abre o grupo «Do perfil» com
-    o acionamento de um perfil antigo que nenhum efeito da lista descreve.
+    o acionamento de um perfil antigo que nenhum efeito da lista descreve. `diz_o_estilo` põe no
+    «Do estilo» o efeito que o estilo dá ao gatilho (`opcao_do_do_estilo`).
     """
     partes = [_sem_efeito.opcao(DICA_DO_SEM_IMERSAO),
-              opcao_do_do_estilo(estilo, disco)]
+              opcao_do_do_estilo(estilo, disco, diz_o_estilo)]
     if do_perfil.startswith(PREFIXO_DO_ACIONAMENTO):
         modo_ = do_perfil[len(PREFIXO_DO_ACIONAMENTO):]
         partes.append(
@@ -1037,6 +1045,12 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
             do_estilo = _a_escolha_e_do_estilo(p, uniq, LADOS[sig])
             col[f"{CAMPO_DA_IMERSAO}-{sig}"] = DO_ESTILO if do_estilo else feita
             col[f"{PREFIXO_DA_DICA_DA_IMERSAO}{sig}"] = dica_da_imersao(feita)
+            if _a_pagina_diz_o_estilo():
+                rotulo = rotulo_do_do_estilo(estilo, LADOS[sig])
+                col[f"{CAMPO_DO_DO_ESTILO}-{sig}"] = rotulo
+                if do_estilo:
+                    col[f"{PREFIXO_DA_DICA_DA_IMERSAO}{sig}"] = (
+                        f"{rotulo}. {dica_da_imersao(feita).partition('. ')[2]}".rstrip(". "))
             col[f"{PREFIXO_DA_FAMILIA_DA_IMERSAO}{sig}"] = (
                 "" if do_estilo else familia_da_imersao(feita))
             col.update(_a_chegada.campos_da_coluna(
@@ -1100,7 +1114,8 @@ def _blocos_da_coluna(pref: str, deste: dict[str, dict[str, Any]],
         return fora
     for sig, lado in deste.items():
         fora[f'[data-controle="{pref}"] select.g2-imersao[data-lado="{sig}"]'] = (
-            html_das_opcoes_de_imersao(estilo, LADOS[sig], str(lado.get("feita") or "")))
+            html_das_opcoes_de_imersao(estilo, LADOS[sig], str(lado.get("feita") or ""),
+                                       _a_pagina_diz_o_estilo()))
     return fora
 
 
