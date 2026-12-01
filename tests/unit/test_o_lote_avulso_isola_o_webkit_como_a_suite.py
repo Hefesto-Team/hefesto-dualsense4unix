@@ -71,6 +71,8 @@ def _rodar(
         "PARTES_EM_PARALELO",
         "LISTAR_O_WEBKIT",
         "A_SECO",
+        "LOTES_DAS_PARTES",
+        "SUITE_TMP_DAS_FAIXAS",
     }
     env = {k: v for k, v in os.environ.items() if k not in fora and not k.startswith("COV_")}
     env.update(
