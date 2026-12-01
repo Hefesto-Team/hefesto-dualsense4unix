@@ -320,6 +320,20 @@ def test_o_resultado_copiado_nao_leva_o_endereco(a08: Any,
     assert "aa:bb:cc" not in copiado[0].lower() and "aabbcc" not in copiado[0].lower()
 
 
+def test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome(
+        a08: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.utils import area_de_transferencia
+
+    copiado: list[str] = []
+    monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
+    monkeypatch.setattr(a08, "_zona_morta_de_agora", lambda ctx, u: 0)
+    ctx = _examinado(a08, MESA[1], 135)
+    ctx.mesa[1]["nome"] = "Starlight Blue 02:fe:aa:12:34:56"
+    a08.diagnostico_copiar(ctx, {}, _Ponte())
+    assert copiado and "Starlight Blue" in copiado[0]
+    assert "12:34:56" not in copiado[0] and "02:fe:aa" not in copiado[0].lower()
+
+
 def test_a_janela_desenhada_sai_do_mesmo_dono_que_pinta(a08: Any) -> None:
     """D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA: o mockup traz a janela que o pacote pinta."""
     import pathlib
@@ -355,3 +369,5 @@ def test_a_janela_nao_e_de_cartao_nenhum_e_o_testar_a_mao_segue_o_examinado(a08:
     assert pagina.count('id="diagnostico" data-controle=""') == 1, (
         "sem o dono vazio, o clique dentro da janela leva o controle escolhido no topo, e o "
         "«Testar à mão» abre em outro controle")
+    assert 'id="diagnostico" data-controle=""' in a08.html_do_diagnostico({}), (
+        "o gerador da janela perdeu o dono vazio")
