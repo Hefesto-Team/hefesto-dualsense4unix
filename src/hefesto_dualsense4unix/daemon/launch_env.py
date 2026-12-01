@@ -641,6 +641,39 @@ def _jogo_na_autoridade(daemon: DaemonProtocol) -> bool:
     return getattr(daemon, "display_authority", "unknown") == "game"
 
 
+def _com_o_modo_que_vale(profile: Any, leitura: LeituraDoArme) -> Any:
+    """O perfil do arme com o modo que o aparelho aplica (D-0112-QUEM-MANDA-NO-CONTROLE).
+
+    O modo escolhido na aba Jogar mora no computador e vence o do jogo: o arme o lê aqui, e não
+    o ``mode`` cru do perfil, para o jogo não o desfazer ao abrir. Sem computador lido, o perfil
+    segue como veio.
+    """
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
+        o_computador,
+        o_modo_que_vale,
+    )
+
+    if profile is None:
+        return None
+    computador = leitura.computador
+    if computador is None:
+        try:
+            computador = o_computador()
+        except Exception as exc:
+            logger.warning("launch_arm_computador_nao_lido", err=str(exc))
+            return profile
+    modo = o_modo_que_vale(profile, computador)
+    if modo is getattr(profile, "mode", None):
+        return profile
+    logger.info(
+        "launch_arm_modo_escolhido_vence_o_do_jogo",
+        profile=getattr(profile, "name", None),
+        do_jogo=getattr(getattr(profile, "mode", None), "kind", None),
+        escolhido=getattr(modo, "kind", None),
+    )
+    return profile.model_copy(update={"mode": modo})
+
+
 def _mode_applier_so_a_mascara(daemon: DaemonProtocol) -> Callable[..., str]:
     """`apply_profile_mode` menos o `kind` — o applier do ramo da ALLOWLIST.
 
@@ -1306,7 +1339,7 @@ def _armar_o_jogo(
     roupa = leitura.roupa
     _guardar_a_roupa_do_arme(daemon, appid, roupa)
 
-    profile = leitura.perfil
+    profile = _com_o_modo_que_vale(leitura.perfil, leitura)
     if profile is None:
         logger.info(
             "launch_arm_pulado_allowlist_steam_input"
