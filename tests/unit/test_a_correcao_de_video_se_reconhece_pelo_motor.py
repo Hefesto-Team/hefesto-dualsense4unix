@@ -621,3 +621,18 @@ def test_o_dado_das_placas_cobre_as_familias_da_lista_do_motor() -> None:
     assert video.placa_serve("amd", [AMD], faixas)
     assert not video.placa_serve("amd", [AMD, NVIDIA], faixas)
     assert not video.placa_serve("amd", [], faixas)
+
+
+def test_a_adotada_que_o_aplicar_nunca_anotou_tambem_sai_do_vdf(casa: Casa) -> None:
+    """ARRANQUE o `lembrar_a_linha` do desfazer e o argumento fica no vdf: a linha posta à mão
+    nunca passou pelo `aplicar`, e sem o texto anotado o `aplicar` não sabe o que subtrair."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    casa.escreve_vdf({SISTER: slo.com_o_atalho(GRAU_1)})
+    casa.escreve_tabela(**{f"j{SISTER}": GRAU_1})
+    assert _acoes(casa.manter()) == [(SISTER, "adotada")]
+    assert opj.ler_registro(casa.estado) == {}
+    video.tirar(SISTER, casa.home, config_home=casa.config, estado_home=casa.estado)
+    assert casa.aplicar()["status"] == opj.APLICADO
+    assert casa.linha_no_vdf(SISTER) == [slo.WRAPPER_LAUNCH]
+    assert [a["feito"] for a in casa.concluir()] == ["fechada"]
+    assert casa.tabela() == {}
