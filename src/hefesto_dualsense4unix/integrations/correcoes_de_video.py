@@ -4,8 +4,7 @@
 O dado é `docs/data/correcoes-de-video.csv`; o jogo se reconhece pelo `.pck` (`GDPC` e `ECFG`); a
 linha entra por `opcoes_por_jogo.definir`, o único dono, e o registro `correcoes-de-video.json` a
 separa do que a pessoa escreveu, que vence sempre. Fontes:
-docs/research/2026-12-01-correcoes-de-video-pelo-motor.md.
-"""
+docs/research/2026-12-01-correcoes-de-video-pelo-motor.md."""
 
 from __future__ import annotations
 
@@ -303,8 +302,7 @@ def proximo_degrau(
     *,
     argumento_chega: bool = True,
 ) -> Degrau | None:
-    """O primeiro degrau depois de ``atual`` que vale nestas placas; o argumento depois do
-    ``%command%`` só vale quando chega ao motor (``argumento_chega``)."""
+    """O primeiro degrau depois de ``atual`` que vale nestas placas e chega ao motor."""
     for degrau in regra.degraus:
         if degrau.degrau <= atual or not placa_serve(degrau.placa, placas, faixas):
             continue
@@ -363,8 +361,7 @@ def _ecfg_do_mapa(mm: mmap.mmap, inicio: int) -> dict[str, str] | None:
 
 
 def projetos_do_pck(caminho: Path, *, embutido: bool = False) -> list[Projeto]:
-    """O ``.pck`` do Godot 4 (ao lado do exe ou embutido): lista vazia se não é; ``config`` é
-    ``None`` se está cifrado ou o ``ECFG`` não se lê («não sei», e a regra nunca casa)."""
+    """O ``.pck`` do Godot 4 (ao lado ou embutido); ``config`` ``None`` é «não sei» (cifrado)."""
     try:
         estado = caminho.stat()
         with caminho.open("rb") as arquivo:
@@ -466,11 +463,7 @@ def avaliar(
     faixas: Sequence[tuple[int, int, int]] | None = None,
     lancados: Sequence[str] | None = None,
 ) -> Casamento | None:
-    """A regra que casa com o jogo desta pasta e o degrau por onde começa nestas placas.
-
-    ``lancados`` são os executáveis de Windows que a Steam lança (``appinfo.vdf``); ``None`` ou
-    vazio é «não sei», e o degrau do argumento vale.
-    """
+    """A regra que casa com o jogo desta pasta e o degrau por onde começa (placas e lançamento)."""
     lista = regras_ if regras_ is not None else regras()
     for projeto in projetos_do_jogo(raiz):
         chega = o_argumento_chega(raiz, projeto, lancados)
@@ -489,9 +482,7 @@ def avaliar(
 def _faixas_do_projeto(
     projeto: Projeto, faixas: Sequence[tuple[int, int, int]] | None
 ) -> Sequence[tuple[int, int, int]] | None:
-    """As placas da lista que o motor deste projeto confere no Proton: nenhuma quando o projeto
-    grava ``fallback_to_angle = false``, e nenhuma do Godot 4.6 em diante, que sob o Wine não
-    confere a lista (PR 110268 do Godot)."""
+    """As placas que o motor confere no Wine: nenhuma sem recuo ao ANGLE e do 4.6 em diante."""
     if projeto.config is not None and projeto.config.get(CHAVE_DO_RECUO_AO_ANGLE) == "false":
         return ()
     if projeto.versao[:2] >= VERSAO_QUE_PULA_A_LISTA_NO_WINE:
@@ -507,9 +498,7 @@ def _sem_prefixo(caminho: str) -> str:
 
 
 def o_argumento_chega(raiz: Path, projeto: Projeto, lancados: Sequence[str] | None) -> bool:
-    """O argumento depois do ``%command%`` chega ao motor: a Steam lança o executável do projeto
-    em toda entrada de Windows. Um lançador no meio recebe o argumento no lugar do jogo; a
-    variável antes do ``%command%`` passa aos filhos. Sem o que a Steam lança: chega."""
+    """A Steam lança o executável do projeto em toda entrada de Windows (sem lançamento: sim)."""
     if not lancados:
         return True
     exe = projeto.pck if projeto.embutido else projeto.pck.with_suffix(".exe")
@@ -547,9 +536,7 @@ def _executaveis_do_windows(vdf: object) -> tuple[str, ...]:
 def lancamentos_do_windows(
     appids: Collection[str], home: Path | None = None
 ) -> dict[str, tuple[str, ...]]:
-    """Os executáveis de Windows que a Steam lança, por appid, do ``appinfo.vdf`` (só lê): as
-    entradas de ``config/launch`` sem ``oslist`` ou com ``windows``, fora as de beta. Cache
-    ausente ou ilegível: vazio."""
+    """Os executáveis de Windows que a Steam lança, por appid (``appinfo.vdf``; ilegível: vazio)."""
     procurados = [a for a in appids if a.isdigit()]
     appinfo = cache_de_apps_da_raiz(default_steam_root(home))
     if not procurados or not appinfo.is_file():
