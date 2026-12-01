@@ -4,6 +4,10 @@ Medido em 02/11/2026: `medir_no_mapa()` abria `layout/mapa-do-controle.html` (a 
 existe) e ninguém a chamava; o aviso do `main()` mandava rodar `python3 mapa.py` de dentro de
 `scripts/tela/`, e o `mapa.py` mora em `src/hefesto_dualsense4unix/interface/`; o
 `medir_subpaths.py` esperava a página por `goto` e 400 ms fixos, fora do dono da espera.
+
+Medido em 01/12/2026: o importar passou a carregar o `origem_do_svg`, vizinho dele em
+`scripts/tela/`, sem pôr a pasta no caminho; abria só quando outro teste do mesmo processo já a
+tinha posto. MORDIDA: tirar do importar o `append` da própria pasta reprova os três que o carregam.
 """
 
 from __future__ import annotations
@@ -23,11 +27,21 @@ SUBPATHS = RAIZ / "scripts" / "tela" / "medir_subpaths.py"
 
 
 def _importar() -> ModuleType:
+    """Carrega o importar como faria quem o importa de fora: sem `scripts/tela` no caminho e sem
+    os vizinhos dele já carregados por outro teste do mesmo processo."""
     spec = importlib.util.spec_from_file_location("importar_da_tela", IMPORTAR)
     assert spec is not None and spec.loader is not None
     modulo = importlib.util.module_from_spec(spec)
-    sys.modules["importar_da_tela"] = modulo
-    spec.loader.exec_module(modulo)
+    vizinhos = {p.stem for p in IMPORTAR.parent.glob("*.py")}
+    caminho = list(sys.path)
+    guardados = {n: sys.modules.pop(n) for n in vizinhos & set(sys.modules)}
+    sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != IMPORTAR.parent]
+    try:
+        sys.modules["importar_da_tela"] = modulo
+        spec.loader.exec_module(modulo)
+    finally:
+        sys.path[:] = caminho
+        sys.modules.update(guardados)
     return modulo
 
 
