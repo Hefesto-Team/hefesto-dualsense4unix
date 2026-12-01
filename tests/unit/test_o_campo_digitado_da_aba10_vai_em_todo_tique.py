@@ -5,8 +5,8 @@ A carga montada em fundo pode morrer na montagem; o campo que ia uma vez só por
 o valor do desenho («Jogo um»). O campo sob o dedo e o de gesto no ar não se repintam.
 
 MORDIDAS: a omissão por perfil de volta ao `pacote` da 10 reprova o segundo tique; sem o
-`hef-em-voo` na guarda do alvo `valor`, o gesto no ar volta atrás; sem o `&& !da_resposta` ou
-sem o `, true` do `_deu_certo`, a resposta não corrige o próprio campo (decisão [04] da 10).
+`hef-em-voo` na guarda do alvo `valor`, o gesto no ar volta atrás; sem o `daResposta` da guarda
+ou o `, true` do `_deu_certo`, a resposta não corrige o próprio campo (decisão [04] da 10).
 """
 from __future__ import annotations
 

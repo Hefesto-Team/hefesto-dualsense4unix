@@ -156,7 +156,6 @@ BOOTSTRAP = r"""
     if(!m) return null;
     return (m[1].indexOf(',') >= 0 ? String(valor).replace('.', ',') : String(valor)) + (m[2] || '');
   }
-  let da_resposta = false;
   function escrever(el, v){
     if(!el) return 0;
     const vazio = (v === null || v === undefined || v === '');
@@ -192,7 +191,7 @@ BOOTSTRAP = r"""
       return 0;
     }
     if(alvo === 'valor'){
-      if(sob_o_dedo(el) || (el.classList.contains('hef-em-voo') && !da_resposta)) return 0;
+      if(sob_o_dedo(el) || (el.classList.contains('hef-em-voo') && !window.__hef.daResposta)) return 0;
       if(el.tagName === 'SELECT'){
         const op = Array.prototype.find.call(el.options,
                                              function(o){ return o.value === t; })
@@ -421,8 +420,7 @@ BOOTSTRAP = r"""
     return 1;
   }
   window.__hef.pintar = function(p){
-    da_resposta = arguments[1] === true;
-    let n = 0;
+    let n = 0; window.__hef.daResposta = arguments[1] === true;
     if(window.__hefDica) window.__hefDica.varrer();
     if('alvo' in p){ window.__hef.alvoPadrao = p.alvo || ''; }
     if(p.fita){
