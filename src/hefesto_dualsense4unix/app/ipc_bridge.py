@@ -85,13 +85,8 @@ FRASE_DO_PRAZO_VENCIDO = (
 
 
 def teto(metodo: str) -> float:
-    """Quanto tempo esperar por aquele método.
-
-    A pergunta (``PERGUNTAS``) e o arrasto (``ARRASTOS``, em que o valor de agora vence o de antes)
-    têm ``TETO_PADRAO_S``; todo outro método do registro muda o aparelho ou a escolha e tem
-    ``PRAZO_DO_GESTO_S``, salvo o teto próprio em ``TETOS``. O ``mods.acao`` cobre o prazo em que a
-    porta espera a resposta da extensão (``PRAZO_DA_RESPOSTA_S``, lido da porta na hora) e a folga.
-    """
+    """Quanto esperar: ``TETO_PADRAO_S`` na pergunta e no arrasto, o teto de ``TETOS``, o prazo
+    da extensão mais a folga no ``mods.acao``, e ``PRAZO_DO_GESTO_S`` em todo outro método."""
     if metodo == METODO_QUE_ESPERA_A_EXTENSAO:
         from hefesto_dualsense4unix.mods.porta import PRAZO_DA_RESPOSTA_S
 
@@ -117,11 +112,7 @@ def no_laco_da_tela() -> bool:
 
 
 def _prazo(metodo: str, timeout: float | None) -> float:
-    """O prazo pedido, ou o teto do método quando ninguém pediu.
-
-    No laço da tela, nunca acima de ``TETO_PADRAO_S``: o fio do GTK que espera congela a janela,
-    e o gesto que vence ali sai como mudo (``servico_mudo``).
-    """
+    """O prazo pedido ou o teto; no laço da tela, nunca acima de ``TETO_PADRAO_S`` (sai mudo)."""
     prazo = teto(metodo) if timeout is None else timeout
     if prazo > TETO_PADRAO_S and no_laco_da_tela():
         logger.warning("ipc_bridge_gesto_no_laco_da_tela", method=metodo, prazo=prazo)
@@ -182,10 +173,7 @@ def _safe_call(
     (``ValueError``, ``TypeError``, ``RuntimeError``, bugs internos) **propagam**
     — o chamador precisa saber que há um defeito para reportar.
 
-    Loga em nível ``debug`` porque daemon offline é cenário esperado em
-    muitos pontos da GUI; ``warning`` causaria poluição de log.
-
-    AUDIT-FINDING-IPC-BRIDGE-BARE-EXCEPT-01.
+    Loga em ``debug``: daemon offline é cenário esperado na GUI.
     """
     try:
         result = _run_call(method, params, timeout=_prazo(method, timeout))
@@ -234,14 +222,12 @@ FRASE_DO_SERVICO_QUE_DEMOROU = "o Hefesto demorou a responder; o pedido segue"
 
 
 def desfecho_da_ultima_chamada() -> str:
-    """O desfecho da última chamada ao serviço NESTE fio: ``atendeu``, ``parado``, ``recusou`` ou
-    ``mudo``. É o que a função de ``bool`` ou de ``None`` não devolve."""
+    """O desfecho da última chamada ao serviço neste fio: atendeu, parado, recusou ou mudo."""
     return str(getattr(_O_DESFECHO_DO_FIO, "estado", ATENDEU))
 
 
 def frase_sem_resposta(parado: str | None = None) -> str:
-    """A frase do gesto sem resposta: no ``mudo``, a demora (o serviço está de pé e o pedido
-    segue); no resto, a de ``parado`` de quem chama, ou ``FRASE_DO_SERVICO_PARADO``."""
+    """A frase do gesto sem resposta: a demora no ``mudo``; no resto, ``parado`` ou a de parado."""
     if desfecho_da_ultima_chamada() == MUDO:
         return FRASE_DO_SERVICO_QUE_DEMOROU
     return parado or FRASE_DO_SERVICO_PARADO

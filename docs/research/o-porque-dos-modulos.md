@@ -2645,6 +2645,26 @@ saída (depois do laço) e o `_relatar` do instrumento. Mesmo assim, no laço da
 responde em 1,2 s, antes os seis eram recusados; depois, nenhum.
 ~~~~
 
+## LeitorDoEstado
+
+`src/hefesto_dualsense4unix/interface/hefesto_vivo.py (docstring de LeitorDoEstado)`. O número
+de 14/09 que a docstring guardava, movido em 01/12/2026 para o texto da classe caber no volume.
+
+~~~~text
+O NÚMERO, medido no diário da interface (`interface.log`, a sessão de 14/09):
+
+========  ======  ==========  ===========
+aba       lentos  IPC médio   IPC pior
+========  ======  ==========  ===========
+01-jogar     244      568 ms     6.016 ms
+02-controles  55      929 ms     2.665 ms
+09-sistema     7      678 ms     2.002 ms
+========  ======  ==========  ===========
+
+612 tiques lentos numa sessão, e em 457 deles o IPC é **80% ou mais** do
+custo. Seis segundos de janela morta é o que se chama de travar.
+~~~~
+
 ## test_a_janela_le_o_estado_na_cadencia_da_aba
 
 `tests/unit/test_a_janela_le_o_estado_na_cadencia_da_aba.py` e `interface/hefesto_vivo.py`

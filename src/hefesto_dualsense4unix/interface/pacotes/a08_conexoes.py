@@ -26,7 +26,6 @@ import time
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
-from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
@@ -6980,6 +6979,8 @@ def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _vibrar_os_dois(uniq: str, p: Any) -> None:
+    from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
+
     forca = FORCA_DO_TESTE_DOS_MOTORES
     try:
         for fraco, forte in ((0, forca), (forca, 0)):
