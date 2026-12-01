@@ -77,10 +77,11 @@
 #                           (#173, #181), ZC (#132, #177), conferidos pelo
 #                           mantenedor nas PRs #188 e #234
 #   relato-unico-30-11      um relato só (Z8, #237): entra com o nome, a validar
-# Os relatos confirmam também 13 (#180, #233), ZD (#240), ZF (#241, #248) e ZA (#193).
+# Os relatos batem também com 13 (#180, #233) e ZF (#241, #248), e, com um relato
+# cada, com ZD (#240) e ZA (#193).
 #
 # FATO ERRADO, SUBSTITUÍDO (30/11/2026). `ZC` era Ghost of Yōtei, copiado do
-# dualshock-tools, que o trocou em 16/08/2026 sem relato. Os dois seriais
+# dualshock-tools, que o incluiu em 16/08/2026 sem citar relato. Os seriais
 # publicados com `ZC` são do Astro Bot Joyful, e o nsfm/dualsense-ts e o
 # daidr/dualsense-tester dizem o mesmo. O Ghost of Yōtei tem dois códigos: `Z7`
 # Gold e `Z8` Black.
