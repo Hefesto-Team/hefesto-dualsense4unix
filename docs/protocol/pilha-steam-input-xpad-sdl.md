@@ -375,7 +375,7 @@ Leia a ordem: **para o par `28de:11ff`, a função retorna antes de consultar
 
 - com `SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD` **ausente ou 0**, o SDL
   já ignora os espelhos sozinho — e o par `0x28de/0x11ff` que este projeto
-  acrescentou ao `_IGNORE_VALUE` (`daemon/launch_env.py:95`, emitido em `:154-156`) é
+  acrescentou ao `_IGNORE_VALUE` (`daemon/launch_env.py:95`, emitido em `:156-158`) é
   **redundante**, não errado;
 - com a variável **em 1**, o SDL usa os espelhos — e aquele par **não os
   esconde**, porque a lista de ignorados nunca é consultada para ele.
@@ -491,7 +491,7 @@ formato documentado do hint, é o que o próprio Proton escreve na variável irm
 lado a lado; a diferença é só de nomes (`controllers` virou `gamepads`,
 `SDL_bool` virou `bool`). **GRAU: ALTA.**
 
-> Isto **promove** a nota de `daemon/launch_env.py:103-112`, que registrava
+> Isto **promove** a nota de `daemon/launch_env.py:105-114`, que registrava
 > honestamente "SUSPEITA COM MECANISMO (forte; nenhum parser do SDL foi
 > executado)". O parser continua não executado — mas o **caminho de decisão**
 > agora está lido linha a linha, nas duas gerações. O que falta para virar
@@ -555,7 +555,7 @@ afirmava por medição indireta; agora está lido no fonte.
 4. A variável é consultada **antes** da lista de registro e antes de
    `PROTON_ENABLE_HIDRAW` (`main.c:571-578`), então negar vence.
 
-**Isto CONFIRMA, por leitura de fonte, o que `daemon/launch_env.py:106-114`
+**Isto CONFIRMA, por leitura de fonte, o que `daemon/launch_env.py:108-116`
 (a docstring de `compor_lista_vidpid`) registrava como MEDIDO por `strings(1)`.** As mesmas cadeias estão no binário
 da máquina de teste: `strings -a -el` no
 `Proton 10.0/files/lib/wine/x86_64-windows/winebus.sys` devolve
@@ -593,7 +593,7 @@ Três leituras, e a terceira é a que importa:
    wrapper exportou.
 2. A lista inclui `0x054C/0x0DF2` — o PID do nosso vpad. Se disparar, o vpad
    perde `hidraw`, e com ele rumble, gatilhos e lightbar do jogo. É precisamente
-   o que o `_IGNORE_VALUE` em `daemon/launch_env.py:154` evita: ele leva só o
+   o que o `_IGNORE_VALUE` em `daemon/launch_env.py:156` evita: ele leva só o
    físico e o espelho do Steam Input, nunca o `0x0DF2` do vpad.
 3. **A variável não pode disparar nesta máquina**: exige `SteamDeck == "1"`, e este PC
    não é um Deck. **GRAU: ALTA** — a condição está no fonte, lida.
@@ -630,11 +630,11 @@ entrada, e a entrada é de Bluetooth**:
 
 enquanto o DualSense comum tem cinco (`030000004c050000e60c...` para USB e
 `050000004c050000e60c...` para BT). O vpad nasce `BUS_USB`
-(`integrations/uhid_gamepad.py:99`), então **não casa com entrada nenhuma do
+(`integrations/uhid_gamepad.py:106`), então **não casa com entrada nenhuma do
 banco**. Isso não é defeito enquanto o caminho for HIDAPI (o driver PS5
 sintetiza o mapeamento), mas passa a importar se algum dia o vpad DualSense for
 lido pelo caminho evdev — que é o que `SDL_JOYSTICK_HIDAPI=0` faz, e é o que
-este projeto já emite na máscara **Xbox** (`daemon/launch_env.py:1591`,
+este projeto já emite na máscara **Xbox** (`daemon/launch_env.py:1593`,
 declarado em `:1500`).
 **GRAU: MEDIDO AQUI** para o conteúdo do banco; **BAIXA** para a consequência,
 que não foi exercitada.
@@ -683,8 +683,8 @@ por appid, `#` comenta. Três leitores, e cada um faz uma coisa diferente:
 | leitor | o que a marca faz ali |
 |---|---|
 | o guard do Steam Input | **não** reverte o `UseSteamControllerConfig` daquele appid no `localconfig.vdf` — ou seja, o degrau 3 fica ligado para aquele jogo |
-| `integrations/storm_doctor.py:276` e `:304` | o diagnóstico deixa de acusar aquele appid como conflito |
-| `daemon/launch_env.py:579-613` | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
+| `integrations/storm_doctor.py:277` e `:305` | o diagnóstico deixa de acusar aquele appid como conflito |
+| `daemon/launch_env.py:581-615` | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
 
 **O que a máscara NÃO muda mais, e isto é decisão de produto, datada.** Até 09/08 a marca
 tinha um ramo próprio no arquivo de envs: o jogo marcado recebia um ambiente
@@ -1385,12 +1385,12 @@ que ele espera (`0x01`) nunca vem?*
     )
 ```
 
-`integrations/uhid_gamepad.py:458-487` (`_fala_de_vibracao`). O report do SDL
+`integrations/uhid_gamepad.py:465-494` (`_fala_de_vibracao`). O report do SDL
 Edge liga `0x02` no `valid_flag0` — passa pelo **primeiro** teste — e ainda
 ligaria `0x04` no `valid_flag2`, que é o segundo. **Passa duas vezes.**
 
 E a parada do SDL tem discriminador próprio, `_e_a_parada_do_sdl`
-(`integrations/uhid_gamepad.py:449-455`), que exige `valid_flag0 == 0`,
+(`integrations/uhid_gamepad.py:456-462`), que exige `valid_flag0 == 0`,
 `valid_flag1 == 0` e motores zerados — exatamente o report que 6.3 descreve.
 
 **Conclusão desta subseção: o formato que o SDL emite para um Edge atravessa o
@@ -1414,7 +1414,7 @@ Escrito como lista de portas, não como hipótese preferida. Nenhuma foi medida.
    sair pelo `winebus` no `hidraw` do **físico** em vez do vpad — e o físico é
    quem o daemon controla. `PROTON_DISABLE_HIDRAW` existe para fechar essa
    porta, e ele sai sempre que a emulação está ligada com um vpad vivo; só o
-   `SDL_GAMECONTROLLER_IGNORE_DEVICES` espera a `cobertura_total` (`daemon/launch_env.py:1595-1607`).
+   `SDL_GAMECONTROLLER_IGNORE_DEVICES` espera a `cobertura_total` (`daemon/launch_env.py:1597-1609`).
 4. **A quantidade de bits de autorização.** Sabe-se que o **conjunto**
    funciona; **nunca** se ensaiou de quantos o firmware precisa, um a um. São
    quatro na mesa: `COMPATIBLE_VIBRATION`, `HAPTICS_SELECT`, `MOTOR_POWER` e
@@ -1619,7 +1619,7 @@ do `winedevice`. Prova direta: `HIDIOCGFEATURE` por Python no hidraw de cada pad
   o master de 14/10) responde com `min(wLength, report_length, 64)` e
   `req->zero = 0`. Ele ignora o `length` que o Hefesto grava pelo
   `GADGET_HID_WRITE_GET_REPORT`
-  (`pacote_do_get_report` em `src/hefesto_dualsense4unix/integrations/pad_usb.py:302`). Toda resposta sai com 64 bytes, sem o pacote vazio, e
+  (`pacote_do_get_report` em `src/hefesto_dualsense4unix/integrations/pad_usb.py:305`). Toda resposta sai com 64 bytes, sem o pacote vazio, e
   todo pedido de 128 volta `-110` aos ~5,1 s. Com 4 pads e várias features por
   pad, o `winebus` estoura o prazo de 10 s do `services.exe` (`1053`) e o jogo sobe
   sem controle nenhum.

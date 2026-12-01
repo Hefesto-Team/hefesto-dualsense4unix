@@ -58,15 +58,18 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    HID_PHYS_DO_PAD,
+    PREFIXO_DO_UNIQ_DO_PAD,
+    VENDOR_SONY,
+)
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
-VENDOR_SONY = 0x054C
+VPAD_HID_PHYS = HID_PHYS_DO_PAD
 
-VPAD_HID_PHYS = "hefesto-vpad"
-
-VPAD_UNIQ_PREFIXO = "02fe"
+VPAD_UNIQ_PREFIXO = PREFIXO_DO_UNIQ_DO_PAD
 
 SERIAL_PREFIXO = "hefesto-pad-"
 
@@ -782,6 +785,7 @@ __all__ = [
     "MODULOS_DO_GADGET",
     "SEM_GADGET",
     "SERIAL_PREFIXO",
+    "VENDOR_SONY",
     "VPAD_HID_PHYS",
     "VPAD_UNIQ_PREFIXO",
     "a_ancora_ou_a_espera",

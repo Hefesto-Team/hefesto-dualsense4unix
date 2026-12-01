@@ -19,6 +19,8 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from hefesto_dualsense4unix.core.numeros_da_sony import HID_PHYS_DO_PAD
+
 ENV_DO_JOGO = "STEAM_COMPAT_DATA_PATH"
 
 _STEAM_LAUNCH_RE = re.compile(r"SteamLaunch AppId=\d")
@@ -27,7 +29,7 @@ _STEAM_LAUNCH_APPID_RE = re.compile(r"SteamLaunch AppId=\d+")
 
 _TOKEN_DO_INSTALL_SCRIPT = "Install=1"
 
-PHYS_DO_VPAD = "hefesto-vpad"
+PHYS_DO_VPAD = HID_PHYS_DO_PAD
 UNIQS_DO_VPAD: tuple[str, ...] = ("02:fe:", "hefesto-")
 MARCA_NO_NOME = "(Hefesto"
 

@@ -14,6 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import VID_SONY_TEXTO
 from hefesto_dualsense4unix.integrations import cor_do_plastico, diario_do_usb
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
     HubFisico,
@@ -520,7 +521,7 @@ def _apelidos(documento: Any) -> dict[str, str]:
 
 _VELOCIDADE_SUPERSPEED_MBPS = 5000
 
-_VID_DA_SONY = "054c"
+_VID_DA_SONY = VID_SONY_TEXTO
 _MODELO_DO_CONTROLE = {f"{pid:04x}": nome for pid, nome in cor_do_plastico.MODELOS.items()}
 _MODELO_GENERICO = cor_do_plastico.MODELO_GENERICO
 

@@ -29,6 +29,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import PAR_DUALSENSE_TEXTO
 from hefesto_dualsense4unix.integrations.kernel_cmdline import (
     HEFESTO_QUIRK_IDS,
     HEFESTO_QUIRK_IDS_VELHOS,
@@ -267,7 +268,7 @@ _QUIRK_RE = re.compile("|".join(re.escape(i.rsplit(":", 1)[0]) for i in HEFESTO_
 _QUIRK_DO_PAD_VIRTUAL_RE = re.compile(
     "|".join(re.escape(i.rsplit(":", 1)[0]) + ":[a-z]*n" for i in HEFESTO_QUIRK_IDS_VELHOS)
 )
-_SND_QUIRK_RE = re.compile(r"054c:0ce6:.*ignore_ctl_error")
+_SND_QUIRK_RE = re.compile(PAR_DUALSENSE_TEXTO + ":.*ignore_ctl_error")
 _CARD_HEADER_RE = re.compile(r"^\s*\d+\s*\[")
 _STEAM_INPUT_RE = re.compile(
     r'"(SteamController_PSSupport|UseSteamControllerConfig)"\s+"[12]"'

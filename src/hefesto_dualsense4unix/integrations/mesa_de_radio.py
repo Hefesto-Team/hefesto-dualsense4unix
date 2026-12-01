@@ -67,6 +67,11 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    VID_MICROSOFT_TEXTO,
+    VID_NINTENDO_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (
     LIGADO_COMO_BLUETOOTH,
     LIGADO_COMO_WIFI,
@@ -87,9 +92,9 @@ _VELOCIDADE_USB3 = 5000.0
 
 _VIDS_DE_CONTROLE = frozenset(
     {
-        "054c",
-        "057e",
-        "045e",
+        VID_SONY_TEXTO,
+        VID_NINTENDO_TEXTO,
+        VID_MICROSOFT_TEXTO,
         "2dc8",
         "0f0d",
         "20d6",

@@ -21,6 +21,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    PID_DUALSENSE_EDGE_TEXTO,
+    PID_DUALSENSE_TEXTO,
+    VENDOR_SONY,
+)
+
 try:
     from .api_de_entrada import Evidencia, escolher_executavel
     from .logger_do_avulso import get_logger
@@ -84,8 +92,11 @@ _SINAIS_SONY: tuple[tuple[str, tuple[bytes, ...]], ...] = (
     ("WinDualSense", _grafias("WinDualSense")),
     ("WinDualShock", _grafias("WinDualShock")),
 )
-_VID_SONY = b"\x4c\x05"
-_PIDS_SONY: dict[str, bytes] = {"0ce6": b"\xe6\x0c", "0df2": b"\xf2\x0d"}
+_VID_SONY = VENDOR_SONY.to_bytes(2, "little")
+_PIDS_SONY: dict[str, bytes] = {
+    PID_DUALSENSE_TEXTO: PID_DUALSENSE.to_bytes(2, "little"),
+    PID_DUALSENSE_EDGE_TEXTO: PID_DUALSENSE_EDGE.to_bytes(2, "little"),
+}
 _JANELA_DO_PID = 8
 
 _MANIFESTO_GDK = "MicrosoftGame.config"

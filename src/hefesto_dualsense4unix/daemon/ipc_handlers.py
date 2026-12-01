@@ -19,6 +19,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal, TypeVar, cast, get_args, get_type_hints
 
 from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
+from hefesto_dualsense4unix.core.numeros_da_sony import VID_SONY_TEXTO
 from hefesto_dualsense4unix.core.trigger_effects import build_from_name
 from hefesto_dualsense4unix.core.trigger_effects import off as trigger_off
 from hefesto_dualsense4unix.daemon.ipc_rumble_policy import (
@@ -324,7 +325,7 @@ _HID_DEVICES_DIR = "/sys/bus/hid/devices"
 
 _HID_ORFAO_BUS = "0005"
 
-_HID_ORFAO_VID = "054C"
+_HID_ORFAO_VID = VID_SONY_TEXTO.upper()
 
 _HID_ORFAOS_TTL_SEC = 2.0
 
