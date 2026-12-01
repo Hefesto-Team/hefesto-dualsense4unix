@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta id="csp-da-pagina" http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; script-src-attr 'unsafe-hashes' 'sha256-c+PYwWzxdQgUf6F7SJqWERL53BsWVojdSBRYDvmeEz8=' 'sha256-LwbOKmf1OQzy3KBFR+iHvDMNI0cPw+4dpaJb86gU6MA=' 'sha256-MM8ITFrwDBHLCRprNuQeXkWkFioVG8IOsNRmXm3MCAQ='; style-src 'unsafe-inline'; img-src data:; font-src data: file:; connect-src 'none'; frame-src about:; object-src 'none'; form-action 'none'; base-uri about:">
+<title>Hefesto — primeiros passos</title>
+<style>
+  @font-face{font-family:'Space Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url('../assets/fontes/SpaceGrotesk-wght.ttf') format('truetype')}
+  @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:400 500;font-display:swap;src:url('../assets/fontes/JetBrainsMono-wght.ttf') format('truetype')}
+:root{
+    --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
+    --border-sutil:#343746; --border-forte:#44475a;
+    --fundo-da-pagina:#11121a;
+    --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:#9a9eb8; --comment:#8896c4;
+    --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
+    --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
+    --sel-bg:rgba(189,147,249,0.16);
+    --logo-fundo:none; --logo-aro:transparent;
+    --rot-campo:var(--green);
+    --linha:#53576f;
+    --rot-linha:var(--linha);
+    --cosmic-red:#ae335a; --nova-pink:#e35b8c; --starlight-blue:#7eb8d4;
+    --galactic-purple:#74588e; --midnight-black:#606062;
+  }
+:root{
+    --h-escolha:36px;
+    --h-acao:34px;
+    --gap:14px;
+    --pad-quadro:14px;
+    --rot:92px;
+    --recuo-do-corpo:16px;
+    --piso-da-vista:777px;
+    --teto-da-vista:855px;
+    --alt-janela:clamp(var(--piso-da-vista),
+                       calc(100dvh - var(--recuo-do-corpo) * 2),
+                       var(--teto-da-vista));
+  }
+  html,body{height:100%;margin:0}
+  body{background:var(--fundo-da-pagina);overflow:hidden;padding:0 16px}
+
+.hp{font-family:'Space Grotesk',system-ui,sans-serif;color:var(--fg)}
+.hp *{box-sizing:border-box}
+.hp .bv-veu{position:fixed;inset:0;z-index:60;background:rgba(9,10,15,.72);display:flex;
+  align-items:center;justify-content:center}
+.hp .bv-cx{width:780px;max-width:94vw;background:var(--panel);border-radius:11px;
+  border:1px solid var(--border-forte);box-shadow:0 26px 70px rgba(0,0,0,.62);display:flex;
+  flex-direction:column;max-height:min(717px,calc(100vh - 40px))}
+.hp .bv-topo{display:flex;align-items:center;gap:9px;padding:14px 18px 0;flex:none}
+.hp .bv-tit{font-size:14.5px;font-weight:600;color:var(--purple)}
+.hp .bv-x{margin-left:auto;width:26px;height:26px;border-radius:6px;border:1px solid var(--border-forte);
+  color:var(--fg);font:inherit;font-size:14px;background:transparent;cursor:pointer;display:flex;
+  align-items:center;justify-content:center}
+.hp .bv-x:hover{border-color:var(--fg)}
+.hp .bv-corpo{padding:11px 18px 16px;display:flex;flex-direction:column;gap:12px;min-height:0;
+  flex:1 1 auto;overflow-y:auto}
+.hp .bv-trilha{display:flex;gap:6px;padding:12px 18px 0;flex:none}
+.hp .bv-trilha button{flex:1;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;
+  border-radius:7px;border:1px solid var(--border-sutil);background:transparent;
+  color:var(--texto-suave);font:inherit;font-size:12px;cursor:pointer;min-width:0;white-space:nowrap}
+.hp .bv-trilha button .n{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;
+  display:flex;align-items:center;justify-content:center;font-size:10.5px;flex:none}
+.hp .bv-trilha button.feito{color:var(--green)}
+.hp .bv-trilha button.agora{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);
+  font-weight:600}
+.hp .bv-parte{display:none;flex-direction:column;gap:10px;min-height:0}
+.hp .bv-cx[data-passo="1"] .bv-parte[data-parte="1"],.hp .bv-cx[data-passo="2"] .bv-parte[data-parte="2"],
+.hp .bv-cx[data-passo="3"] .bv-parte[data-parte="3"],.hp .bv-cx[data-passo="4"] .bv-parte[data-parte="4"]{display:flex}
+.hp .bv-diz{margin:0;font-size:13px;font-weight:600;color:var(--fg)}
+.hp .bv-sub{margin:0;font-size:11.5px;color:var(--texto-suave);line-height:1.5}
+.hp .bv-rot{font-size:12px;font-weight:600;color:var(--rot-campo)}
+.hp .bv-lista{list-style:none;margin:0;padding:0;border-top:1px solid var(--border-sutil)}
+.hp .bv-lista li{display:flex;align-items:center;gap:9px;min-height:28px;font-size:12px;
+  color:var(--fg);border-bottom:1px solid var(--border-sutil);min-width:0}
+.hp .bv-lista li .g{width:16px;flex:none;text-align:center;font-weight:700}
+.hp .bv-lista li .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp .bv-lista li .e{margin-left:auto;flex:none;font-weight:600;white-space:nowrap}
+.hp .bv-lista li[data-v="ok"] .g,.hp .bv-lista li[data-v="ok"] .e{color:var(--green)}
+.hp .bv-lista li[data-v="espera"] .g,.hp .bv-lista li[data-v="espera"] .e{color:var(--yellow)}
+.hp .bv-lista li[data-v="mudo"] .g,.hp .bv-lista li[data-v="mudo"] .e{color:var(--comment)}
+.hp .bv-nota{margin:0;font-size:11.5px;color:var(--fg);line-height:1.5;display:flex;gap:8px;
+  align-items:baseline}
+.hp .bv-nota .g{color:var(--yellow);font-weight:700}
+.hp .bv-linha{display:flex;align-items:center;gap:10px;min-height:34px;font-size:12px;
+  color:var(--fg);border-bottom:1px solid var(--border-sutil)}
+.hp .bv-linha > span:first-child{min-width:150px}
+.hp .bv-linha .fim{margin-left:auto;display:flex;align-items:center;gap:8px}
+.hp .bv-chave{width:34px;height:18px;border-radius:9px;background:var(--comment);position:relative;
+  flex:none;border:0;cursor:pointer}
+.hp .bv-chave.ligada{background:var(--green)}
+.hp .bv-chave::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;
+  border-radius:50%;background:var(--panel)}
+.hp .bv-chave.ligada::after{left:auto;right:2px}
+.hp .bv-pm{display:flex;align-items:center;gap:6px}
+.hp .bv-pm button{width:22px;height:22px;border-radius:5px;border:1px solid var(--border-forte);
+  background:transparent;color:var(--fg);font:inherit;cursor:pointer}
+.hp .bv-pm b{min-width:16px;text-align:center}
+.hp .bv-seg{display:flex;gap:6px}
+.hp .bv-seg button,.hp .bv-mini{height:26px;padding:0 12px;border-radius:6px;
+  border:1px solid var(--linha);background:transparent;color:var(--texto-suave);font:inherit;
+  font-size:11.5px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;
+  text-decoration:none}
+.hp .bv-seg button.on{border-color:var(--purple);background:var(--sel-bg);color:var(--fg);
+  font-weight:600}
+.hp .bv-ent{display:grid;grid-template-columns:minmax(0,1.45fr) 1px minmax(0,1fr);gap:0 16px;
+  min-height:0}
+.hp .bv-ent::before{content:"";grid-column:2;grid-row:1;background:var(--border-sutil)}
+.hp .bv-ent-esq{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:9px;min-width:0}
+.hp .bv-ent-dir{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+.hp .bv-agora{border:1px solid var(--border-sutil);border-radius:8px;background:var(--app-bg);
+  padding:10px 12px;display:flex;flex-direction:column;gap:9px;min-height:178px}
+.hp .bv-agora .cab{display:flex;align-items:center;gap:9px;font-size:12.5px;font-weight:600}
+.hp .bv-luz{width:9px;height:9px;border-radius:50%;flex:none;background:var(--comment)}
+.hp .bv-ent[data-entrada="esperando"] .bv-luz{background:var(--cyan);
+  box-shadow:0 0 0 4px rgba(139,233,253,.14)}
+.hp .bv-ent[data-entrada="porta"] .bv-luz{background:var(--green);box-shadow:0 0 6px var(--green)}
+.hp .bv-passos{margin:0;padding:0 0 0 18px;font-size:11.5px;color:var(--fg);line-height:1.65}
+.hp .bv-procura{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;
+  color:var(--texto-suave)}
+.hp .mp-fatos{display:grid;grid-template-columns:auto minmax(0,1fr);margin:0}
+.hp .mp-fatos dt,.hp .mp-fatos dd{margin:0;height:24px;display:flex;align-items:center;
+  font-size:12px;border-bottom:1px solid var(--border-sutil)}
+.hp .mp-fatos dt{color:var(--fg);padding-right:16px}
+.hp .mp-fatos dd{color:var(--fg);font-weight:600;min-width:0}
+.hp .bv-campos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.hp .bv-campos label{display:flex;flex-direction:column;gap:5px;min-width:0}
+.hp .bv-campos input,.hp .bv-campos select{width:100%;height:32px;padding:0 9px;border-radius:7px;
+  border:1px solid var(--border-forte);background:var(--panel);color:var(--fg);font:inherit;
+  font-size:12.5px}
+.hp .bv-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.hp .bv-mini.principal,.hp .bv-btn.principal{border-color:var(--green);color:var(--green)}
+.hp .bv-feitas{list-style:none;margin:0;padding:0;border-top:1px solid var(--border-sutil);
+  overflow-y:auto;max-height:196px}
+.hp .bv-feitas li{display:flex;align-items:center;gap:8px;min-height:28px;font-size:12px;
+  color:var(--fg);border-bottom:1px solid var(--border-sutil);min-width:0}
+.hp .bv-feitas li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap}
+.hp .bv-feitas li span{margin-left:auto;flex:none;font-size:11px;color:var(--texto-suave)}
+.hp .bv-feitas li.vazio{color:var(--texto-suave)}
+.hp .bv-conta{margin:0;font-size:11.5px;color:var(--fg)}
+.hp .bv-rod{display:flex;gap:14px;padding:0 18px 16px;flex:none;align-items:center}
+.hp .bv-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 13px;
+  border-radius:7px;height:34px;min-width:132px;background:transparent;border:1px solid var(--linha);
+  color:var(--texto-suave);font:inherit;font-size:12.5px;cursor:pointer;text-decoration:none}
+.hp .bv-btn:hover{border-color:var(--texto-suave);color:var(--fg)}
+.hp .bv-btn:disabled{opacity:.45;cursor:default}
+.hp .bv-rod .pular{margin-right:auto;color:var(--texto-suave);font-size:12px;background:transparent;
+  border:0;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.hp .bv-volta{margin:0;font-size:11px;color:var(--texto-suave)}
+#bv-faixa{position:fixed;left:50%;transform:translateX(-50%);top:33px;z-index:55;display:flex;
+  align-items:center;gap:12px;height:38px;padding:0 8px 0 14px;border-radius:9px;
+  background:var(--panel);border:1px solid var(--cyan);box-shadow:0 10px 30px rgba(0,0,0,.5);
+  font-size:12.5px;color:var(--fg);white-space:nowrap}
+#bv-faixa .g{color:var(--cyan);font-weight:700}
+#bv-faixa .bv-btn{min-width:0;height:26px;padding:0 12px;font-size:12px}
+#bv-faixa .bv-x{margin-left:0;width:24px;height:24px}
+.hp .bv-pag{width:min(100%,1180px);height:min(777px,calc(100vh - 32px));background:var(--app-bg);
+  border:1px solid var(--border-forte);border-radius:11px;display:flex;flex-direction:column;
+  overflow:hidden;margin:16px auto}
+.hp .bv-pag-topo{display:flex;align-items:center;gap:14px;padding:14px 20px;
+  border-bottom:1px solid var(--border-sutil)}
+.hp .bv-pag-topo .voltar{color:var(--texto-suave);text-decoration:none;font-size:12.5px;
+  border:1px solid var(--linha);border-radius:7px;padding:5px 11px}
+.hp .bv-pag-topo h1{margin:0;font-size:17px;font-weight:600;color:var(--purple)}
+.hp .bv-pag-topo .bv-volta{margin-left:auto}
+.hp .bv-tres{flex:1 1 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;
+  padding:16px 20px;min-height:0}
+.hp .bv-cartao{background:var(--panel);border:1px solid var(--border-sutil);border-radius:10px;
+  padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;
+  overflow:hidden}
+.hp .bv-cartao h2{margin:0;font-size:13.5px;font-weight:600;color:var(--fg);display:flex;
+  align-items:center;gap:8px}
+.hp .bv-cartao h2 .e{margin-left:auto;font-size:11px;font-weight:600}
+.hp .bv-cartao h2 .e.ok{color:var(--green)}
+.hp .bv-cartao h2 .e.espera{color:var(--yellow)}
+.hp .bv-cartao h2 .e.falta{color:var(--cyan)}
+.hp .bv-cartao .bv-linha > span:first-child{min-width:0}
+.hp .bv-cartao .bv-lista li{padding:4px 0}
+.hp .bv-cartao .bv-lista li .t{white-space:normal}
+.hp .bv-cartao .bv-linha{flex-wrap:wrap;padding:4px 0}
+.hp .bv-cartao .pe{margin-top:auto;display:flex;gap:8px}
+.hp .bv-cartao .pe .bv-btn{flex:1}
+.hp .bv-pag-rod{display:flex;align-items:center;gap:14px;padding:0 20px 16px}
+.hp .bv-pag-rod .bv-btn{margin-left:auto;min-width:172px}
+@media (max-width:1100px){.hp .bv-tres{gap:10px;padding:12px 14px}
+  .hp .bv-cartao{padding:12px 11px 10px}.hp .bv-cartao .bv-seg button{padding:0 9px}}
+</style>
+<style id="base-comum">
+[data-dica]{cursor:help}
+button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"][data-dica]{cursor:pointer}
+#hef-dica.da-base{position:fixed;z-index:2147483000;max-width:280px;padding:7px 11px;border-radius:8px;
+  background:#1b1c25;border:1px solid var(--border-forte,#44475a);color:var(--texto-suave,#c8ccda);
+  font:500 12.5px/1.45 'Space Grotesk',system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);pointer-events:none;
+  opacity:0;transform:translateY(3px);transition:opacity .12s,transform .12s}
+#hef-dica.da-base.visivel{opacity:1;transform:none}
+[data-dica][tabindex]:focus-visible{outline:2px solid var(--cyan,#8be9fd);outline-offset:2px}
+
+.modo-auto{display:inline-flex;align-items:center;gap:9px;height:34px;padding:0 16px 0 12px;border-radius:999px;
+  border:1px solid var(--border-forte,#44475a);background:transparent;color:var(--texto-suave,#c8ccda);
+  font:600 13.5px/1 'Space Grotesk',system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s}
+.modo-auto .p{width:11px;height:11px;border-radius:50%;border:2px solid var(--texto-mudo,#9a9eb8);background:transparent;
+  transition:all .15s}
+.modo-auto:hover{border-color:#5fd3e6;color:#fff}
+.modo-auto[aria-pressed="true"]{background:#0e7c8c;border-color:#5fd3e6;color:#fff;box-shadow:0 0 0 3px rgba(95,211,230,.18)}
+.modo-auto[aria-pressed="true"] .p{border-color:#fff;background:#fff;box-shadow:0 0 8px #fff}
+.modo-auto:focus-visible{outline:2px solid var(--cyan,#8be9fd);outline-offset:2px}
+.governado-pelo-jogo{opacity:.42;pointer-events:none;filter:saturate(.6)}
+
+.menu-hefesto{position:fixed;z-index:2147482000;min-width:190px;padding:6px;border-radius:12px;
+  background:#252733;border:1px solid var(--border-forte,#44475a);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+.menu-hefesto button{display:flex;width:100%;align-items:center;gap:10px;height:34px;padding:0 12px;border:0;
+  border-radius:8px;background:transparent;color:var(--fg,#f8f8f2);font:500 13.5px/1 'Space Grotesk',system-ui,sans-serif;text-align:left;cursor:pointer}
+.menu-hefesto button:hover{background:rgba(189,147,249,.14)}
+.menu-hefesto button[disabled]{color:var(--fg,#f8f8f2);opacity:.55;cursor:default;background:transparent}
+.menu-hefesto hr{border:0;border-top:1px solid var(--border-sutil,#343746);margin:5px 4px}
+</style>
+</head>
+<body>
+<div class="hp" id="hef-passos-pagina"><div class="bv-pag"><div class="bv-pag-topo"><a class="voltar" href="01-jogar.html" onclick="if (history.length > 1) { history.back(); return false }" title="Volta para a aba anterior.">← Voltar</a><h1>Primeiros passos</h1><p class="bv-volta">Esta página volta em Sistema › Primeiros passos.</p></div><div class="bv-tres"><section class="bv-cartao"><h2>Permissões<span class="e espera">Falta reiniciar</span></h2><ul class="bv-lista"><li data-v="ok" data-dica="Regras do sistema"><span class="g">✓</span><span class="t">O controle pelo cabo e pelo Bluetooth</span><span class="e">Pronto</span></li><li data-v="ok" data-dica="Um gamepad virtual"><span class="g">✓</span><span class="t">O controle virtual que o jogo vê</span><span class="e">Pronto</span></li><li data-v="espera" data-dica="Vale na próxima sessão"><span class="g">◆</span><span class="t">A sua conta no grupo do Hefesto</span><span class="e">Depois de reiniciar</span></li></ul><div class="bv-rot">O Hefesto faz sem pedir a sua senha</div><ul class="bv-lista"><li data-v="ok" data-dica="Regra de administrador gravada pela instalação; o desinstalar a remove"><span class="g">✓</span><span class="t">Mover um controle entre adaptadores Bluetooth</span><span class="e">Sem senha</span></li><li data-v="ok" data-dica="Regra de administrador gravada pela instalação; o desinstalar a remove"><span class="g">✓</span><span class="t">Manter a placa de vídeo acordada durante o jogo</span><span class="e">Sem senha</span></li><li data-v="ok" data-dica="Regra de administrador gravada pela instalação; o desinstalar a remove"><span class="g">✓</span><span class="t">Instalar as peças do sistema que uma atualização pede</span><span class="e">Sem senha</span></li></ul><p class="bv-nota"><span class="g">◆</span><span>Reinicie quando puder. Esperam o reinício: o grupo do Hefesto e a economia de energia do Wi-Fi.</span></p></section><section class="bv-cartao"><h2>Atualizações<span class="e ok">Automática</span></h2><div><div class="bv-linha" data-dica="Sem pergunta, só com o jogo fechado"><span>Atualização automática</span><span class="fim"><span>Ligada</span><button class="bv-chave ligada" data-gesto="atualizar-sozinho" aria-label="Atualização automática"></button></span></div><div class="bv-linha" data-dica="Prazo da conferência"><span>Conferir a cada</span><span class="fim bv-pm"><button data-gesto="prazo-da-atualizacao" data-v="-1" aria-label="Menos um dia">−</button><b>7</b><button data-gesto="prazo-da-atualizacao" data-v="1" aria-label="Mais um dia">+</button><span>dias</span></span></div><div class="bv-linha"><span>Versão</span><span class="fim bv-seg"><button class="on" data-gesto="bv-canal" data-v="publicado" data-dica="A versão assinada mais nova">Publicada</button><button class="" data-gesto="bv-canal" data-v="dev" data-dica="O que acabou de entrar, antes de ser publicado">Em teste</button></span></div><div class="bv-linha"><span>Peças do sistema</span><span class="fim"><button class="bv-mini" data-gesto="atualizacoes-abrir" data-dica="Proton, Bluetooth, som e kernel">Ver as atualizações</button></span></div><div class="bv-linha"><span>Extensões</span><span class="fim"><span>Gerenciador de Tema · Ligada</span></span></div></div><p class="bv-sub">A atualização entra só com o jogo fechado.</p></section><section class="bv-cartao"><h2>Entradas USB<span class="e ok">4 entradas mapeadas</span></h2><p class="bv-sub">Ligue o DualSense pelo cabo em cada entrada USB, uma de cada vez. O Hefesto mede cada uma e depois indica a melhor para cada controle.</p><ul class="bv-feitas"><li><b>Frente, a de cima</b><span>Frente do gabinete</span></li><li><b>Frente, a de baixo</b><span>Frente do gabinete</span></li><li><b>Atrás, perto do teclado</b><span>Atrás do gabinete</span></li><li><b>Hub do monitor</b><span>No monitor</span></li></ul><div class="pe"><button class="bv-btn principal" data-gesto="bv-medir">Medir as entradas</button></div></section></div><div class="bv-pag-rod"><a class="bv-btn principal" href="01-jogar.html">Começar a jogar</a></div></div></div>
+<script id="base-comum">
+(() => {
+  let dica = null, alvo = null;
+  const descrever = (el, liga) => {
+    const lista = (el.getAttribute('aria-describedby') || '').split(/\s+/).filter(t => t && t !== 'hef-dica');
+    if (liga && el.getAttribute('data-hef-nome') !== 'dica') lista.push('hef-dica');
+    if (lista.length) el.setAttribute('aria-describedby', lista.join(' ')); else el.removeAttribute('aria-describedby');
+  };
+  const mostrar = el => {
+    if (alvo && alvo !== el) descrever(alvo, false);
+    if (!dica) { dica = document.createElement('div'); dica.id = 'hef-dica'; dica.className = 'da-base'; dica.setAttribute('role', 'tooltip'); }
+    alvo = el; dica.textContent = el.dataset.dica;
+    descrever(el, true);
+    if (!dica.isConnected) document.body.append(dica);
+    const r = el.getBoundingClientRect(), d = dica.getBoundingClientRect();
+    let x = r.left + r.width / 2 - d.width / 2, y = r.bottom + 8;
+    if (y + d.height > innerHeight - 6) y = r.top - d.height - 8;
+    dica.style.left = Math.max(6, Math.min(x, innerWidth - d.width - 6)) + 'px'; dica.style.top = y + 'px';
+    dica.classList.add('visivel');
+  };
+  const esconder = () => { if (alvo) descrever(alvo, false); alvo = null; if (dica) dica.classList.remove('visivel'); };
+  document.addEventListener('mousemove', e => {
+    let el = e.target && e.target.nodeType === 1 ? e.target : null;
+    for (let n = 0; el && n < 4; el = el.parentElement, n++) {
+      if (getComputedStyle(el).textOverflow !== 'ellipsis') continue;
+      const daRegra = el.hasAttribute('data-dica-do-corte');
+      if (el.hasAttribute('data-dica') && !daRegra) return;
+      const texto = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (texto && el.scrollWidth > el.clientWidth + 1) {
+        el.setAttribute('data-dica', texto); el.setAttribute('data-dica-do-corte', '');
+      } else if (daRegra) {
+        el.removeAttribute('data-dica'); el.removeAttribute('data-dica-do-corte');
+      }
+      return;
+    }
+  }, true);
+  for (const [ev, f] of [['mouseover', 'in'], ['focusin', 'in'], ['mouseout', 'out'], ['focusout', 'out']])
+    document.addEventListener(ev, e => {
+      if (window.__hefDica || (f === 'in' && window.__hefFocoDoCodigo === e.target)) return;
+      const el = e.target.closest && e.target.closest('[data-dica]');
+      if (f === 'in' && el && el.dataset.dica && el !== alvo) mostrar(el);
+      if (f === 'out' && el && !el.contains(e.relatedTarget)) esconder();
+    });
+  const sincronizar = b => {
+    const on = b.getAttribute('aria-pressed') === 'true';
+    const pedido = on ? 'personalizado' : 'automatico';
+    if (b.dataset.modo !== pedido) b.dataset.modo = pedido;
+    if (b.dataset.governa)
+      document.querySelectorAll(b.dataset.governa).forEach(el => el.classList.toggle('governado-pelo-jogo', on));
+  };
+  const sincronizarTodos = () => document.querySelectorAll('.modo-auto').forEach(sincronizar);
+  sincronizarTodos();
+  new MutationObserver(ms => {
+    if (ms.some(m => m.type === 'childList' || (m.target.matches && m.target.matches('.modo-auto')))) sincronizarTodos();
+  }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['aria-pressed']});
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.modo-auto');
+    if (b) setTimeout(() => b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'), 0);
+  });
+  const fechar = () => {
+    document.querySelectorAll('.menu-hefesto.vivo').forEach(m => m.remove());
+    document.querySelectorAll('[aria-haspopup="menu"][aria-expanded]').forEach(b => b.removeAttribute('aria-expanded'));
+    if (alvo && !alvo.isConnected) esconder();
+  };
+  document.addEventListener('contextmenu', e => {
+    e.preventDefault(); fechar();
+    const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.setAttribute('role', 'menu');
+    const sel = String(getSelection()).trim() !== '';
+    const servico = (document.querySelector('[data-campo="servico"]') || {dataset: {}}).dataset.servico;
+    const ligar = servico === 'parado' || servico === 'pausado';
+    const item = ligar
+      ? '<button type="button" role="menuitem" data-gesto="menu-desligar" data-dica="O Hefesto volta a cuidar dos controles">Ligar</button>'
+      : '<button type="button" role="menuitem" data-gesto="menu-desligar" data-menu="desligar" data-dica="O Hefesto sai da frente e o jogo lê o controle direto">Desligar</button>';
+    m.innerHTML = `<button type="button" role="menuitem" data-menu="copiar" ${sel ? '' : 'disabled'}>Copiar</button><hr>
+      <button type="button" role="menuitem" data-gesto="menu-atualizar">Atualizar</button>
+      ${item}
+      <button type="button" role="menuitem" data-gesto="menu-reiniciar">Reiniciar</button>
+      <button type="button" role="menuitem" data-gesto="menu-reconectar" data-dica="Desliga e liga de novo todos os controles">Reconectar controles</button><hr>
+      <button type="button" role="menuitem" data-gesto="menu-fechar">Fechar</button>`;
+    document.body.append(m);
+    const r = m.getBoundingClientRect();
+    m.style.left = Math.min(e.clientX, innerWidth - r.width - 6) + 'px';
+    m.style.top = Math.min(e.clientY, innerHeight - r.height - 6) + 'px';
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.menu-hefesto button');
+    if (!b) { fechar(); return; }
+    if (b.disabled) return;
+    if (b.dataset.menu === 'copiar') document.execCommand('copy');
+    if (b.dataset.menu === 'desligar') {
+      if (b.textContent.trim() !== 'Confirma?') { setTimeout(() => { b.textContent = 'Confirma?'; }, 0); return; }
+    }
+    setTimeout(fechar, 0);
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.r-exportar[aria-haspopup="menu"]');
+    if (!b) return;
+    const m = document.createElement('div'); m.className = 'menu-hefesto vivo'; m.id = 'menu-exportar';
+    m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Exportar o perfil'); m.style.minWidth = '250px';
+    m.innerHTML = '<button type="button" role="menuitem" data-gesto="exportar" data-v="meu" data-dica="O arquivo inteiro, como está aqui">Para outro computador meu</button>'
+      + '<button type="button" role="menuitem" data-gesto="exportar" data-v="compartilhar" data-dica="Sai sem a identidade dos seus controles; os ajustes seguem o número do jogador">Para compartilhar</button>';
+    document.body.append(m);
+    const r = b.getBoundingClientRect();
+    m.style.right = (innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+    b.setAttribute('aria-expanded', 'true');
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+})();
+(() => {
+  const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[contenteditable=""],[contenteditable="true"]';
+  const GESTO = '[data-gesto],[data-hef-gesto]';
+  const SEM_PARADA = 'option,optgroup,html,body';
+  const aparece = el => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const jaTemParada = el => el.hasAttribute('tabindex') || el.matches(NATIVO)
+    || Array.from(el.querySelectorAll(NATIVO)).some(d => !d.disabled && aparece(d));
+  const PEDE_PARADA = GESTO + ',[data-dica]';
+  const marcar = raiz => {
+    const todos = raiz.matches && raiz.matches(PEDE_PARADA) ? [raiz] : [];
+    raiz.querySelectorAll && todos.push(...raiz.querySelectorAll(PEDE_PARADA));
+    for (const el of todos) if (!el.matches(SEM_PARADA) && !jaTemParada(el)) el.setAttribute('tabindex', '0');
+  };
+  marcar(document.body);
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      if (m.type === 'attributes') marcar(m.target);
+      else for (const n of m.addedNodes) if (n.nodeType === 1) marcar(n);
+    }
+  }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['data-dica']});
+  document.addEventListener('keydown', e => {
+    if ((e.key !== 'Enter' && e.key !== ' ') || e.defaultPrevented || e.repeat) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = e.target;
+    if (!el || !el.matches || !el.matches(GESTO) || el.matches(NATIVO)) return;
+    e.preventDefault();
+    el.click();
+  });
+  const caixaDe = tela => tela.querySelector('.tn-cx') || tela.firstElementChild;
+  const prepararTelas = () => document.querySelectorAll('.tela-nova').forEach(tela => {
+    const caixa = caixaDe(tela);
+    if (!caixa) return;
+    if (!caixa.hasAttribute('role')) caixa.setAttribute('role', 'dialog');
+    if (!caixa.hasAttribute('aria-modal')) caixa.setAttribute('aria-modal', 'true');
+    const tit = tela.querySelector('.tn-tit');
+    if (tit && !caixa.hasAttribute('aria-label') && !caixa.hasAttribute('aria-labelledby'))
+      caixa.setAttribute('aria-label', tit.textContent.replace(/\s+/g, ' ').trim());
+  });
+  prepararTelas();
+  const PARADAS = 'a[href],button:not([disabled]),input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  const paradasDe = caixa => Array.from(caixa.querySelectorAll(PARADAS)).filter(aparece);
+  const aberta = () => { const t = document.querySelector('.tela-nova:target'); return t && aparece(t) ? t : null; };
+  let quemAbriu = null, ultimo = null, estavaAberta = false;
+  document.addEventListener('focusin', e => { if (!e.target.closest || !e.target.closest('.tela-nova')) ultimo = e.target; });
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a && !a.closest('.tela-nova')) ultimo = a;
+  }, true);
+  const focarSemDica = window.__hefFocarSemDica = el => {
+    window.__hefFocoDoCodigo = el;
+    try { el.focus(); } finally { window.__hefFocoDoCodigo = null; }
+  };
+  const aoMudar = () => {
+    const tela = aberta();
+    if (tela && !estavaAberta) {
+      quemAbriu = ultimo;
+      const caixa = caixaDe(tela);
+      const alvo = caixa && (caixa.querySelector('[autofocus]') || paradasDe(caixa)[0]);
+      if (alvo) focarSemDica(alvo);
+      else if (caixa) { caixa.setAttribute('tabindex', '-1'); focarSemDica(caixa); }
+    } else if (!tela && estavaAberta && quemAbriu && quemAbriu.isConnected) {
+      focarSemDica(quemAbriu); quemAbriu = null;
+    }
+    estavaAberta = !!tela;
+  };
+  addEventListener('hashchange', aoMudar);
+  new MutationObserver(aoMudar).observe(document.body, {subtree: true, attributes: true, attributeFilter: ['data-hef-real']});
+  addEventListener('DOMContentLoaded', aoMudar);
+  addEventListener('load', aoMudar);
+  aoMudar();
+  document.addEventListener('keydown', e => {
+    const tela = aberta();
+    if (!tela || e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      const x = tela.querySelector('a.tn-x,.fechar,[data-fechar]');
+      if (x) x.click(); else location.hash = '';
+    } else if (e.key === 'Tab') {
+      const caixa = caixaDe(tela), lista = caixa ? paradasDe(caixa) : [];
+      if (!lista.length) { e.preventDefault(); return; }
+      const dentro = caixa.contains(document.activeElement);
+      const fim = e.shiftKey ? lista[0] : lista[lista.length - 1];
+      if (!dentro || document.activeElement === fim) { e.preventDefault(); (e.shiftKey ? lista[lista.length - 1] : lista[0]).focus(); }
+    }
+  });
+})();
+(() => {
+  const NATIVO = 'a[href],button,input:not([type=hidden]),select,textarea,summary';
+  const GESTO = '[data-gesto],[data-hef-gesto]';
+  const DONO_DO_PAPEL = 'tr,li,output,template,option,optgroup';
+  const REGIAO_VIVA = '.ressalva';
+  const texto = el => (el.textContent || '').replace(/\s+/g, ' ').trim();
+  const ajustar = (el, nome, valor) => {
+    if (valor === null) { if (el.hasAttribute(nome)) el.removeAttribute(nome); }
+    else if (el.getAttribute(nome) !== valor) el.setAttribute(nome, valor);
+  };
+  const rotuloDoLugar = el => {
+    for (let a = el.parentElement, n = 0; a && n < 3; a = a.parentElement, n++) {
+      const r = a.querySelector(':scope > [class$="-rot"], :scope > .rot');
+      if (r && texto(r)) return texto(r);
+    }
+    return '';
+  };
+  const semNome = el => !(el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby') || el.hasAttribute('title')
+    || el.getAttribute('placeholder') || texto(el) || (el.labels && el.labels.length));
+  const nomear = el => {
+    if (el.hasAttribute('data-hef-nome')) { el.removeAttribute('aria-label'); el.removeAttribute('data-hef-nome'); }
+    if (!semNome(el)) return;
+    const th = el.closest('th'), dica = el.getAttribute('data-dica');
+    const [de, nome] = dica ? ['dica', dica]
+      : th && texto(th) ? ['coluna', 'Ordenar por ' + texto(th)]
+      : ['lugar', rotuloDoLugar(el)];
+    if (!nome) return;
+    el.setAttribute('aria-label', nome);
+    el.setAttribute('data-hef-nome', de);
+  };
+  const alvoDoRotulo = el => {
+    const a = el.matches('label[for]') ? document.getElementById(el.getAttribute('for')) : null;
+    return a && (a.type === 'radio' || a.type === 'checkbox') ? a : null;
+  };
+  const proprioRotulo = el => el.matches('label') && (el.hasAttribute('for') || el.querySelector('input,select,textarea'));
+  const dar_o_papel = el => {
+    if (el.hasAttribute('role') || el.matches(NATIVO + ',' + DONO_DO_PAPEL)) return;
+    const a = alvoDoRotulo(el);
+    if (a) el.setAttribute('role', a.type);
+    else if (!proprioRotulo(el)) el.setAttribute('role', el.classList.contains('nj-tog') ? 'switch' : 'button');
+  };
+  const marcado = (el, a) => {
+    const pilotado = document.querySelector('.hef-pos.on');
+    return el.classList.contains('hef-pos') && pilotado ? el.classList.contains('on') : a.checked;
+  };
+  const LUZES = ['ligado', 'on', 'marcada'];
+  const acendem = new WeakSet();
+  const estado = el => {
+    const papel = el.getAttribute('role'), a = alvoDoRotulo(el);
+    if (a && (papel === 'radio' || papel === 'checkbox')) ajustar(el, 'aria-checked', String(marcado(el, a)));
+    else if (papel === 'switch') {
+      if (LUZES.some(c => el.classList.contains(c))) { acendem.add(el); ajustar(el, 'aria-checked', 'true'); }
+      else if (acendem.has(el) || !el.hasAttribute('aria-checked')) ajustar(el, 'aria-checked', 'false');
+    }
+    else if (papel === 'button' && !el.matches(NATIVO) && el.matches('.degrau,.chip'))
+      ajustar(el, 'aria-pressed', String(el.classList.contains('on')));
+    else if (el.matches('tr,li')) ajustar(el, 'aria-current', el.classList.contains('ativo') ? 'true' : null);
+  };
+  const preparar = el => {
+    if (el.matches(REGIAO_VIVA) && !el.hasAttribute('role')) el.setAttribute('role', 'status');
+    if (!el.matches(GESTO) || el.matches('template')) return;
+    dar_o_papel(el);
+    nomear(el);
+    estado(el);
+  };
+  const varrer = raiz => {
+    if (raiz.nodeType !== 1) return;
+    preparar(raiz);
+    raiz.querySelectorAll(GESTO + ',' + REGIAO_VIVA).forEach(preparar);
+  };
+  varrer(document.body);
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      if (m.type === 'childList') m.addedNodes.forEach(varrer);
+      else if (m.target.matches && m.target.matches(GESTO)) {
+        if (m.attributeName === 'data-dica') nomear(m.target); else estado(m.target);
+      }
+    }
+  }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'data-dica']});
+  document.addEventListener('change', e => {
+    if (e.target.matches && e.target.matches('input[type=radio],input[type=checkbox]'))
+      document.querySelectorAll('label[role=radio],label[role=checkbox]').forEach(estado);
+  });
+})();
+</script>
+</body>
+</html>

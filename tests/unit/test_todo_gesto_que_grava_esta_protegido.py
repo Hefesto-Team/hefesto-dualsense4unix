@@ -142,6 +142,8 @@ ESCREVEM = {
     "mudar_a_escolha",
     "_levar_o_layout",
     "_ao_padrao_da_opcao",
+    "gravar_a_marca",
+    "mapear_gravar",
 
 }
 

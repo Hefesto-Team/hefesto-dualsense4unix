@@ -1143,6 +1143,7 @@ from . import (  # noqa: E402
     a13_mapa_do_controle,  # noqa: F401
     atualizacoes,  # noqa: F401
     camada,  # noqa: F401
+    primeiros_passos,  # noqa: F401
     rodape,  # noqa: F401
 )
 
@@ -1156,6 +1157,7 @@ def _carregar_tudo() -> None:
     importlib.import_module(f"{__name__}.rodape")
     importlib.import_module(f"{__name__}.atualizacoes")
     importlib.import_module(f"{__name__}.camada")
+    importlib.import_module(f"{__name__}.primeiros_passos")
 
 
 _carregar_tudo()
