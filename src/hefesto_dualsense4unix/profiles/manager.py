@@ -1164,12 +1164,7 @@ class ProfileManager:
         origin: str = "manual",
         relatorio: dict[str, str] | None = None,
     ) -> dict[str, str]:
-        """Põe o giroscópio, o acelerômetro e o touchpad de cada peça no que o perfil diz.
-
-        D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o perfil que não fala de um sensor, ou de uma peça, leva
-        o sensor ao padrão do produto (ligado), nunca ao que o perfil anterior deixou. A troca é
-        por peça: o que o registro guardava de uma peça que o perfil novo não cita volta a ligar.
-        """
+        """O giro, o acelerômetro e o toque de cada peça seguem o perfil; sem seção, o padrão."""
         from hefesto_dualsense4unix.core.virtual_motion import REGISTRO, chave_de_sensor
 
         resultado: dict[str, str] = relatorio if relatorio is not None else {}

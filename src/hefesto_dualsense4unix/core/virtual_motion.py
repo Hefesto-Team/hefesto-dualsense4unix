@@ -77,9 +77,8 @@ peça de plástico; o vpad nasce e morre por baixo dele.
 O CUSTO NO CAMINHO QUENTE, medido pelo desenho e não pela esperança
 --------------------------------------------------------------------
 :func:`janela_com_sensores` roda a cada janela entregue (~250 Hz no cabo).
-Com os dois sensores ligados — o caso normal, e o de sempre — a função devolve **o
-mesmo objeto**, sem copiar um byte: um `and` e um retorno. Só quando há
-sensor desligado se paga o `bytearray` de 25 bytes.
+Com os dois sensores ligados (o caso normal) a função devolve **o mesmo objeto**, sem copiar
+um byte: um `and` e um retorno. Só com sensor desligado se paga o `bytearray` de 25 bytes.
 """
 from __future__ import annotations
 
@@ -240,12 +239,7 @@ class RegistroDeSensores:
     def trocar_os_sensores(
         self, por_peca: Mapping[str, tuple[bool, bool, bool]]
     ) -> frozenset[str]:
-        """Põe o giro, o acelerômetro e o touchpad de CADA peça no que o perfil novo diz.
-
-        ``por_peca`` mapeia o endereço a ``(giroscopio, acelerometro, touchpad)``, ``True`` é
-        ligado. O que o registro tinha e o mapa não cita volta ao padrão (tudo ligado): o estado
-        do perfil anterior não sobrevive à troca. Devolve as chaves que estavam fora do padrão.
-        """
+        """Troca o estado de TODAS as peças pelo do perfil novo; devolve as que estavam fora."""
         estados: dict[str, EstadoDosSensores] = {}
         sem_toque: set[str] = set()
         for uniq, (giro, accel, toque) in por_peca.items():
