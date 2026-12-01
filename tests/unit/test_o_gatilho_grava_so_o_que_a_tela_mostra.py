@@ -198,7 +198,9 @@ def test_o_gesto_grava_onde_a_coluna_mostra_e_o_controle_faz_o_que_a_coluna_most
     a03: Any, disco: dict[str, Any], quantos: int, clicado: int, peca: str,
     transportes: str, sig: str,
 ) -> None:
-    """MORDIDA: devolver ao `_guardar_no_perfil` a peça em todo clique e a coluna que mostrava
+    """D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA, de P1 a P4, cabo e rádio.
+
+    MORDIDA: devolver ao `_guardar_no_perfil` a peça em todo clique e a coluna que mostrava
     o perfil ganha uma peça; tirar o `_levar_aos_que_seguem` e o vizinho que mostra o perfil
     novo segue com o efeito velho no aparelho."""
     disco_ = LADOS[sig]

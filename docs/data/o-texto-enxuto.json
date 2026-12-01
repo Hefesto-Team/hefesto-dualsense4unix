@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-01",
-      "nota": "816 linhas de comentário e 53083 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "816 linhas de comentário e 53081 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53899,
+      "piso": 53897,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -97,7 +97,7 @@
         "daemon/subsystems/poll.py": 94,
         "daemon/subsystems/recado_do_microfone.py": 137,
         "daemon/subsystems/rumble.py": 192,
-        "daemon/subsystems/tato_vivo.py": 416,
+        "daemon/subsystems/tato_vivo.py": 417,
         "daemon/subsystems/telemetria_do_jogo.py": 45,
         "daemon/subsystems/vibracao_do_jogo.py": 46,
         "daemon/udp_server.py": 67,
@@ -206,7 +206,7 @@
         "interface/pacotes/__init__.py": 265,
         "interface/pacotes/a01_jogar.py": 592,
         "interface/pacotes/a02_controles.py": 904,
-        "interface/pacotes/a03_gatilhos.py": 805,
+        "interface/pacotes/a03_gatilhos.py": 804,
         "interface/pacotes/a04_iluminacao.py": 1061,
         "interface/pacotes/a05_vibracao.py": 724,
         "interface/pacotes/a06_navegacao.py": 437,

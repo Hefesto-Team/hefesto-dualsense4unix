@@ -429,9 +429,8 @@ def _o_que_o_perfil_da(p: dict[str, Any] | None, disco: str) -> dict[str, Any]:
 
 
 def _a_escolha_e_do_estilo(p: dict[str, Any] | None, uniq: str, disco: str) -> bool:
-    """O lado daquele controle segue o estilo: há estilo (`_formas.tem_estilo`), nem o controle
-    nem a sessão o escrevem, e o lado do perfil não está escrito ou é a receita do estilo. No modo
-    automático ESCRITO a tela segue no «—» (`_o_que_o_controle_recebe`)."""
+    """O lado segue o estilo: há estilo, nem a peça nem a sessão o escrevem, e o lado do perfil não
+    está escrito ou é a receita; no automático ESCRITO, «—» (`_o_que_o_controle_recebe`)."""
     if not p or not _formas.tem_estilo(_estilo_do_perfil(p)) or _o_modo_escrito_e_automatico(p):
         return False
     if _do_rascunho(uniq, disco) or _o_lado_da_peca(p, uniq, disco):
@@ -1350,19 +1349,13 @@ def _aplicar(p: Any, lado: str, modo_: str, params: list[int],
 
 def _mandar(p: Any, disco: str, modo_: str, params: list[int],
             uniq: str) -> tuple[bool, str, dict[str, Any] | None]:
-    """O efeito a UM controle: «—» é o `trigger.reset` (a R-19), o resto o `trigger.set`."""
     if modo_ == "Off":
         return _desfecho(p.trigger_reset_detalhado(disco, uniq=uniq))
     return _desfecho(p.trigger_set_detalhado(disco, modo_, params, uniq=uniq))
 
 
 def _os_que_seguem_o_perfil(ctx: Contexto | None, uniq: str, disco: str) -> list[str]:
-    """Os outros controles da mesa cujo lado mostra o perfil, quando o do clique também mostra.
-
-    D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA: o lado sem peça mostra o perfil, e o gesto nele
-    grava o perfil; os vizinhos que mostram o mesmo lado recebem o mesmo efeito. Sem perfil
-    nomeado (o computador e o Freestyle guardam por controle), ninguém mais.
-    """
+    """Os vizinhos cujo lado mostra o perfil, quando o do clique também (sem perfil, nenhum)."""
     nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip() if ctx else ""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
 
@@ -1379,7 +1372,6 @@ def _os_que_seguem_o_perfil(ctx: Contexto | None, uniq: str, disco: str) -> list
 
 def _levar_aos_que_seguem(p: Any, nome: str, seguem: list[str], disco: str,
                           cfg: dict[str, Any]) -> None:
-    """O lado do perfil que mudou vai a cada vizinho que o mostra, e a coluna dele o lembra."""
     modo_, params = str(cfg.get("mode") or "Off"), _params_inteiros(cfg)
     for outro in seguem:
         ok, _motivo, corpo = _mandar(p, disco, modo_, params, outro)
@@ -1465,7 +1457,6 @@ def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
 
 
 def _a_peca_escreve(prof: Any, uniq: str, disco: str) -> bool:
-    """A peça daquele controle escreve o lado: a coluna mostra a peça, e o gesto grava na peça."""
     alvo = _chave_no_perfil(uniq)
     for chave, dele in (prof.controllers or {}).items():
         seus = getattr(dele, "triggers", None)
@@ -1475,11 +1466,7 @@ def _a_peca_escreve(prof: Any, uniq: str, disco: str) -> bool:
 
 
 def _com_o_lado_do_perfil(prof: Any, disco: str, cfg: dict[str, Any]) -> Any:
-    """O perfil com o lado `disco` da seção global trocado, ou `None` se nada mudou.
-
-    D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA: a coluna sem peça mostra o perfil, e o gesto grava
-    o perfil; a peça por controle não nasce do clique.
-    """
+    """O perfil com o lado `disco` global trocado, ou `None` se nada mudou."""
     from hefesto_dualsense4unix.profiles.schema import TriggerConfig
 
     novo = TriggerConfig(**cfg)
@@ -2052,13 +2039,8 @@ def _com_os_gatilhos(prof: Any, uniq: str, dos_lados: dict[str, Any]) -> Any:
 
 
 def _seguir_o_estilo(ctx: Contexto, p: Any, uniq: str, disco: str) -> dict[str, Any]:
-    """«Do estilo»: o gatilho recebe a receita do estilo, no lugar que a coluna mostra.
-
-    Com a peça escrevendo o lado, o aparelho recebe o lado global do perfil e, só depois que o
-    byte saiu, o lado sai da peça e do rascunho. Sem peça, a coluna mostra o perfil: o lado do
-    perfil volta à receita do estilo (`_receita_do_lado`), e a receita vai a todo controle que o
-    mostra (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA).
-    """
+    """«Do estilo» no lugar que a coluna mostra: a peça perde o lado (depois do byte), ou o
+    perfil volta à receita, levada a quem o segue (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA)."""
     cru = perfil.ativo(ctx.state.get("active_profile"))
     seguem = _os_que_seguem_o_perfil(ctx, uniq, disco)
     receita = (_receita_do_lado(_estilo_do_perfil(cru), disco)

@@ -2335,10 +2335,7 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O «Do estilo» dos motores no gatilho que apertou, e a Pancada no gatilho do lado do som.
-
-    Cede à imersão, ao ritmo e à corrida.
-    """
+    """O «Do estilo» no gatilho do gesto (ou do som); cede à imersão, ao ritmo e à corrida."""
 
     canal = CANAL_GATILHO
     cede_ao_radio = True
@@ -2378,10 +2375,6 @@ class AtuadorDoPadraoNoGatilho:
         return (uniq, lado) in self._em_curso
 
     def _lados(self, evento: Evento, receita: Receita) -> list[str]:
-        """Os gatilhos em que o padrão toca: o do lado do evento; o som do centro, os dois.
-
-        Fora os que já tocam, os do ritmo do tiro e os que têm outro dono.
-        """
         if evento.lado in _LADO_DO_BACKEND:
             lados = [evento.lado]
         elif evento.tipo == TIPO_SOM:
@@ -3500,7 +3493,6 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
             escolha_dos_motores(uniq), estilo_ativo(daemon))
 
     def a_arma_manda_no_corpo(evento: Evento, receita: Receita) -> bool:
-        """No controle sem gatilho adaptativo, o lado da arma do ritmo não toca o do estilo."""
         return (
             receita.gatilho_no_ritmo
             and evento.lado in _lados_do_ritmo(arma_de, evento.uniq)

@@ -111,12 +111,8 @@ def _padrao_do_estilo(estilo: object) -> str | None:
 def padrao_que_vale(
     escolha: object, estilo: object, *, sem_gatilho_adaptativo: bool = False
 ) -> str | None:
-    """O padrão dos motores, ou ``None``: o escolhido na lista.
-
-    «Do estilo» vai ao gatilho (:func:`padrao_no_gatilho`), o do gesto e a Pancada do lado, que
-    nasce do som; no controle sem gatilho adaptativo (Pro, 8BitDo), ao corpo, pelos motores. A
-    força é do chamador.
-    """
+    """O padrão dos motores, ou ``None``: o escolhido; «Do estilo» só sem gatilho adaptativo (Pro,
+    8BitDo), e no resto vai ao gatilho (:func:`padrao_no_gatilho`). A força é do chamador."""
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
 
     escolhido = escolha_que_vale(escolha, estilo, ESCOLHAS)

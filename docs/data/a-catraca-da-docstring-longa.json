@@ -383,7 +383,7 @@
       "data": "2026-12-01",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35466,
+      "piso": 35407,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1115,7 +1115,7 @@
         "unit/test_o_eco_da_propria_escrita_nao_e_gesto_do_usuario.py": 36,
         "unit/test_o_eco_do_ato_sem_objeto.py": 18,
         "unit/test_o_editor_da_aba_perfis_so_grava_no_perfil_que_mostra.py": 20,
-        "unit/test_o_editor_do_point_and_click_guarda_no_que_o_jogo_usa.py": 16,
+        "unit/test_o_editor_do_point_and_click_guarda_no_que_o_jogo_usa.py": 11,
         "unit/test_o_efeito_de_acionamento_ganha_a_variante_de_cada_estilo.py": 13,
         "unit/test_o_efeito_direto_e_suave_tem_o_desenho_da_onda.py": 14,
         "unit/test_o_efeito_escolhido_mostra_que_chegou_ao_controle.py": 18,
@@ -1151,7 +1151,7 @@
         "unit/test_o_ganho_da_haptica_no_cabo_se_aplica_e_se_confirma.py": 18,
         "unit/test_o_ganho_do_mic_tem_dono.py": 35,
         "unit/test_o_ganho_do_mic_tem_onde_pegar.py": 12,
-        "unit/test_o_gatilho_aplicado_vai_para_o_perfil.py": 90,
+        "unit/test_o_gatilho_aplicado_vai_para_o_perfil.py": 36,
         "unit/test_o_gatilho_diz_quando_disparou.py": 11,
         "unit/test_o_gatilho_do_computador_volta_no_boot_sem_perfil.py": 16,
         "unit/test_o_gatilho_e_a_haptica_do_jogo_viram_eventos.py": 34,
@@ -1669,7 +1669,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2896
+      "universo": 2905
     }
   }
 }
