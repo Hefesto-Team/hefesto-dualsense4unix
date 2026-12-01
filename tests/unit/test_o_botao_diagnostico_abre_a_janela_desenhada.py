@@ -47,9 +47,9 @@ def test_a_janela_tem_o_que_foi_desenhado() -> None:
     janela = doc[doc.index('id="diagnostico"'):]
     janela = janela[:janela.index('<div class="ferramentas">')]
     assert 'data-gesto="diagnostico-quem"' in janela
-    assert "coisas pedem atenção" in janela
+    assert re.search(r"\d coisas? (?:pedem|pede) atenção", janela)
     assert "Tudo certo" in janela
-    for botao in ("Como atualizar", "Corrigir", "Testar à mão", "Procurar de novo",
+    for botao in ("Corrigir", "Testar à mão", "Procurar de novo",
                   "Copiar o resultado"):
         assert f">{botao}<" in janela, botao
     assert 'href="#testar-controle"' in janela, "o «Testar à mão» abre o teste de hoje"

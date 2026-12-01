@@ -2,8 +2,8 @@
 
 D-2409-O-HEFESTO-NUNCA-GRAVA-A-CALIBRACAO: o desvio do analógico se corrige no computador, pela
 zona morta do perfil, nunca no controle. Aqui moram as medidas (o repouso do analógico e a zona
-morta que o cobre, o curso do gatilho, os botões vistos) e o conselho do firmware, que o doctor e
-o teste dizem pela mesma regra, de um dono só.
+morta que o cobre, o curso do gatilho, os botões vistos) e o conselho do firmware, que só o
+doctor diz: a janela mostra a versão lida e nada mais.
 
 A janela «Testar o controle» (desenho A de 19/11/2026) acumula o `inputs` do controle escolhido
 a cada tique: o repouso dos 3 primeiros segundos, o curso dos gatilhos, os botões e os dedos.
@@ -228,11 +228,14 @@ def test_a_zona_que_ja_cobre_o_desvio_nao_se_propoe_de_novo(a08: Any) -> None:
     assert "teste-zona-morta" not in _valores(ficha)
 
 
-def test_o_firmware_da_janela_segue_a_regra_do_doctor(a08: Any) -> None:
-    antigo = _valores(a08.ficha_do_teste(None, {"firmware": LIMITE_DA_VIBRACAO_V2 - 1}, "x", 0))
+def test_o_firmware_da_janela_so_mostra_a_versao(a08: Any) -> None:
+    ficha = a08.ficha_do_teste(None, {"firmware": LIMITE_DA_VIBRACAO_V2 - 1}, "x", 0)
+    antigo = _valores(ficha)
     novo = _valores(a08.ficha_do_teste(None, {"firmware": LIMITE_DA_VIBRACAO_V2}, "x", 0))
     edge = _valores(a08.ficha_do_teste(None, {"firmware": 1, "edge": True}, "x", 0))
-    assert antigo["Firmware"] == f"Antigo · 0x{LIMITE_DA_VIBRACAO_V2 - 1:04x}"
+    linha = next(ln for ln in ficha.linhas if ln.rotulo == "Firmware")
+    assert not linha.aviso and not linha.dica
+    assert antigo["Firmware"] == f"0x{LIMITE_DA_VIBRACAO_V2 - 1:04x}"
     assert novo["Firmware"] == f"0x{LIMITE_DA_VIBRACAO_V2:04x}"
     assert edge["Firmware"] == "0x0001"
 

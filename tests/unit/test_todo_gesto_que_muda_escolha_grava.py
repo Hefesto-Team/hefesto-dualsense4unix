@@ -259,8 +259,6 @@ ATOS: dict[Chave, str] = {
         "tela: o controle examinado na janela do Diagnóstico; nada se grava",
     ("08-conexoes.html", "diagnostico-de-novo"):
         "tela: zera a procura da janela do Diagnóstico; nada se grava",
-    ("08-conexoes.html", "diagnostico-firmware"):
-        "tela: a linha do firmware passa a dizer onde a atualização se faz; nada se grava",
     ("08-conexoes.html", "diagnostico-motores"):
         "ato: o motor esquerdo e depois o direito, e a vibração volta ao jogo; nada se grava",
     ("08-conexoes.html", "testar-controle"):
