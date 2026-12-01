@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
-from typing import Any
+from typing import Any, cast
 
 import argparse
 import contextlib
@@ -2932,7 +2932,7 @@ class Piloto:
                 return True
             self._para_pref_de_agora = para_pref
         else:
-            ctx, para_pref = self._ctx_de_agora, self._para_pref_de_agora
+            ctx, para_pref = self._ctx_de_agora, cast("dict[str, str]", self._para_pref_de_agora)
         t_ipc = (time.perf_counter() - t0) * 1000
         self._mesa_de_agora, self._ctx_de_agora = ctx.mesa, ctx
         self._a_mesa_chegou_ao_mapa()
