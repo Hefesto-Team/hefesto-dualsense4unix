@@ -3986,6 +3986,9 @@ _TEXTOS_LIDOS_PELO_FUNIL: dict[str, tuple[str, ...]] = {}
 SEGUNDOS_DA_LARGADA_NA_SAIDA = 2.0
 
 
+INTERVALO_DO_GIL_DA_JANELA_S = 0.001
+
+
 @contextlib.contextmanager
 def _o_processo_da_janela() -> Iterator[None]:
     """O que o processo da janela liga ao subir e desliga ao sair.
@@ -4004,9 +4007,12 @@ def _o_processo_da_janela() -> Iterator[None]:
     loader.ligar_a_leitura_pela_assinatura()
     loader.semear_os_jogos_em_fundo()
     pacotes.fios.ligar_a_janela()
+    intervalo_de_antes = sys.getswitchinterval()
+    sys.setswitchinterval(min(intervalo_de_antes, INTERVALO_DO_GIL_DA_JANELA_S))
     try:
         yield
     finally:
+        sys.setswitchinterval(intervalo_de_antes)
         pacotes.fios.ligar_a_janela(False)
         loader.semear_os_jogos_em_fundo(False)
         from hefesto_dualsense4unix.app.actions.recarga_do_install import arquivo_da_aba
