@@ -713,3 +713,20 @@ def test_o_ci_instala_o_produto_com_o_piso_medido() -> None:
         "a régua deixou de ver o wheel do smoke-multi-distro e leria só metade do CI"
     )
     assert sem_piso == [], f"instalam o produto sem o piso medido: {sem_piso}"
+
+
+@pytest.mark.parametrize(
+    ("familia", "esperado"),
+    [
+        ("apt", "sudo apt install imagemagick"),
+        ("dnf", "sudo dnf install ImageMagick"),
+        ("pacman", "sudo pacman -S imagemagick"),
+    ],
+)
+def test_sem_o_imagemagick_o_icone_diz_o_gerenciador_da_distro(familia: str, esperado: str) -> None:
+    """Sem o ``convert``, o passo do ícone diz o comando do gerenciador de quem usa."""
+    texto = INSTALL_PATH.read_text(encoding="utf-8").splitlines()
+    indice = next(i for i, linha in enumerate(texto) if "ImageMagick (convert) ausente" in linha)
+    conselho = texto[indice + 1]
+    feito = _roda(conselho, env={"HEFESTO_FAMILIA_PACOTES": familia})
+    assert esperado in feito.stdout, feito.stdout + feito.stderr
