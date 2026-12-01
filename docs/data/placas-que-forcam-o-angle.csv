@@ -1,20 +1,80 @@
 # AS PLACAS EM QUE O GODOT VOLTA AO ANGLE MESMO COM `--rendering-driver opengl3` — 01/12/2026
 #
 # Dono: `src/hefesto_dualsense4unix/integrations/correcoes_de_video.py`.
-# O Godot 4.x no Windows confere a placa contra a lista `force_angle_on_devices` (nome e PCI id) e,
-# se casar, abre o ANGLE no lugar do OpenGL nativo (main.cpp e display_server_windows.cpp da 4.4.1;
-# issue 124592 do Godot). A lista padrão são as Intel das gerações 6 a 9, Sandy Bridge a Skylake.
-# Nessas placas a regra `godot4-angle` pula o degrau do argumento e começa no seguinte.
+# O Godot 4.x no Windows confere a placa contra a lista `force_angle_on_devices` (PCI id, ou o fabricante
+# e o nome que o OpenGL dá) e, se casar, abre o ANGLE no lugar do OpenGL nativo (main.cpp e
+# display_server_windows.cpp da 4.4.1; issue 124592 do Godot). Isso só vale com
+# `rendering/gl_compatibility/fallback_to_angle` ligado, o padrão; o projeto que o desliga não volta ao
+# ANGLE. Nessas placas a regra `godot4-angle` pula o degrau do argumento e começa no seguinte.
+#
+# A lista do motor tem as Intel das gerações 5 a 9 (Ironlake a Skylake, com Valleyview e Cherryview)
+# e as Radeon antigas (HD 2000 a 8000, R5 a R9 das séries 200 e 300, as APU R2 a R8), essas só pelo
+# nome. Aqui estão os PCI id Intel da lista, um por linha, e as Apollo Lake que a lista traz só pelo
+# nome (o nome que o Mesa dá às Apollo Lake contém o da lista). As Radeon ficam de fora: o nome que o
+# OpenGL do Mesa dá às Radeon depende do driver do kernel, e o PCI id não diz se casa. Nessas placas,
+# e em toda placa que a lista pegar e esta tabela não, o motor grava no `godot.log` o aviso
+# «switching to ANGLE» (aviso descarrega o arquivo na hora), e o degrau seguinte entra por ele.
 #
 # Colunas
 #   vendor      o PCI vendor, de `/sys/class/drm/card*/device/vendor`
-#   de, ate     a faixa de PCI device id (hexadecimal, inclusiva) da família
+#   de, ate     a faixa de PCI device id (hexadecimal, inclusiva)
 #   familia     o nome da família Intel
-# As faixas são por família e vêm da leitura da lista do motor; conferir contra o i915_pciids.h do
-# Mesa quando a fonte estiver à mão.
 vendor,de,ate,familia
-0x8086,0x0102,0x0126,Sandy Bridge
-0x8086,0x0152,0x016A,Ivy Bridge
-0x8086,0x0402,0x0D2E,Haswell
-0x8086,0x1602,0x163E,Broadwell
-0x8086,0x1902,0x193D,Skylake
+0x8086,0x0042,0x0042,Ironlake (geração 5)
+0x8086,0x0046,0x0046,Ironlake (geração 5)
+0x8086,0x010A,0x010A,Sandy Bridge (geração 6)
+0x8086,0x0102,0x0102,Sandy Bridge (geração 6)
+0x8086,0x0116,0x0116,Sandy Bridge (geração 6)
+0x8086,0x0126,0x0126,Sandy Bridge (geração 6)
+0x8086,0x0112,0x0112,Sandy Bridge (geração 6)
+0x8086,0x0122,0x0122,Sandy Bridge (geração 6)
+0x8086,0x015A,0x015A,Ivy Bridge (geração 7)
+0x8086,0x0152,0x0152,Ivy Bridge (geração 7)
+0x8086,0x0162,0x0162,Ivy Bridge (geração 7)
+0x8086,0x0166,0x0166,Ivy Bridge (geração 7)
+0x8086,0x016A,0x016A,Ivy Bridge (geração 7)
+0x8086,0x0F30,0x0F30,Valleyview (geração 7)
+0x8086,0x0F31,0x0F31,Valleyview (geração 7)
+0x8086,0x0A1E,0x0A1E,Haswell (geração 7.5)
+0x8086,0x0A16,0x0A16,Haswell (geração 7.5)
+0x8086,0x0412,0x0412,Haswell (geração 7.5)
+0x8086,0x0416,0x0416,Haswell (geração 7.5)
+0x8086,0x0426,0x0426,Haswell (geração 7.5)
+0x8086,0x0D12,0x0D12,Haswell (geração 7.5)
+0x8086,0x0D16,0x0D16,Haswell (geração 7.5)
+0x8086,0x041A,0x041A,Haswell (geração 7.5)
+0x8086,0x0422,0x0422,Haswell (geração 7.5)
+0x8086,0x042A,0x042A,Haswell (geração 7.5)
+0x8086,0x0A26,0x0A26,Haswell (geração 7.5)
+0x8086,0x0A22,0x0A22,Haswell (geração 7.5)
+0x8086,0x0A2A,0x0A2A,Haswell (geração 7.5)
+0x8086,0x0A2B,0x0A2B,Haswell (geração 7.5)
+0x8086,0x0A2E,0x0A2E,Haswell (geração 7.5)
+0x8086,0x0D22,0x0D22,Haswell (geração 7.5)
+0x8086,0x0D26,0x0D26,Haswell (geração 7.5)
+0x8086,0x0D2A,0x0D2A,Haswell (geração 7.5)
+0x8086,0x0D2B,0x0D2B,Haswell (geração 7.5)
+0x8086,0x0D2E,0x0D2E,Haswell (geração 7.5)
+0x8086,0x22B0,0x22B0,Cherryview e Braswell (geração 8)
+0x8086,0x22B1,0x22B1,Cherryview e Braswell (geração 8)
+0x8086,0x22B2,0x22B2,Cherryview e Braswell (geração 8)
+0x8086,0x22B3,0x22B3,Cherryview e Braswell (geração 8)
+0x8086,0x161E,0x161E,Broadwell (geração 8)
+0x8086,0x1616,0x1616,Broadwell (geração 8)
+0x8086,0x1612,0x1612,Broadwell (geração 8)
+0x8086,0x1626,0x1626,Broadwell (geração 8)
+0x8086,0x162B,0x162B,Broadwell (geração 8)
+0x8086,0x1622,0x1622,Broadwell (geração 8)
+0x8086,0x162A,0x162A,Broadwell (geração 8)
+0x8086,0x1902,0x1902,Skylake (geração 9)
+0x8086,0x1906,0x1906,Skylake (geração 9)
+0x8086,0x1916,0x1916,Skylake (geração 9)
+0x8086,0x1912,0x1912,Skylake (geração 9)
+0x8086,0x191B,0x191B,Skylake (geração 9)
+0x8086,0x191D,0x191D,Skylake (geração 9)
+0x8086,0x191E,0x191E,Skylake (geração 9)
+0x8086,0x1926,0x1926,Skylake (geração 9)
+0x8086,0x1927,0x1927,Skylake (geração 9)
+0x8086,0x193B,0x193B,Skylake (geração 9)
+0x8086,0x193D,0x193D,Skylake (geração 9)
+0x8086,0x5A84,0x5A85,Apollo Lake (geração 9; o motor a lista pelo nome, HD Graphics 500 e 505)

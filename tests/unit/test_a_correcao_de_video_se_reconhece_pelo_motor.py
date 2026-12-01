@@ -612,10 +612,25 @@ def test_o_interruptor_se_liga_e_desliga_pela_linha_de_comando(
     capsys.readouterr()
 
 
+IDS_INTEL_DA_LISTA_DO_MOTOR = (
+    0x0042, 0x0046, 0x010A, 0x0102, 0x0116, 0x0126, 0x0112, 0x0122, 0x015A, 0x0152,
+    0x0162, 0x0166, 0x016A, 0x0F30, 0x0F31, 0x0A1E, 0x0A16, 0x0412, 0x0416, 0x0426,
+    0x0D12, 0x0D16, 0x041A, 0x0422, 0x042A, 0x0A26, 0x0A22, 0x0A2A, 0x0A2B, 0x0A2E,
+    0x0D22, 0x0D26, 0x0D2A, 0x0D2B, 0x0D2E, 0x22B0, 0x22B1, 0x22B2, 0x22B3, 0x161E,
+    0x1616, 0x1612, 0x1626, 0x162B, 0x1622, 0x162A, 0x1902, 0x1906, 0x1916, 0x1912,
+    0x191B, 0x191D, 0x191E, 0x1926, 0x1927, 0x193B, 0x193D,
+)
+
+
 def test_o_dado_das_placas_cobre_as_familias_da_lista_do_motor() -> None:
+    """Os PCI id Intel do `force_angle_on_devices` da 4.4.1 (`main.cpp`) estão todos no dado, e o
+    vizinho que a lista não traz (Haswell GT1, Kaby Lake) fica fora: começa no primeiro degrau."""
     faixas = video.faixas_do_angle()
-    assert len(faixas) == 5
     assert all(v == 0x8086 and de <= ate for v, de, ate in faixas)
+    for pci in IDS_INTEL_DA_LISTA_DO_MOTOR:
+        assert not video.placa_serve("exceto-lista-angle", [(0x8086, pci)], faixas), hex(pci)
+    assert not video.placa_serve("exceto-lista-angle", [(0x8086, 0x5A85)], faixas)
+    assert video.placa_serve("exceto-lista-angle", [(0x8086, 0x0402)], faixas)
     assert not video.placa_serve("exceto-lista-angle", [(0x8086, 0x0126)], faixas)
     assert video.placa_serve("exceto-lista-angle", [(0x8086, 0x3E92)], faixas)
     assert video.placa_serve("amd", [AMD], faixas)
@@ -636,3 +651,65 @@ def test_a_adotada_que_o_aplicar_nunca_anotou_tambem_sai_do_vdf(casa: Casa) -> N
     assert casa.linha_no_vdf(SISTER) == [slo.WRAPPER_LAUNCH]
     assert [a["feito"] for a in casa.concluir()] == ["fechada"]
     assert casa.tabela() == {}
+
+
+def test_o_projeto_que_desliga_o_recuo_ao_angle_comeca_no_primeiro_degrau_em_toda_placa(
+    casa: Casa,
+) -> None:
+    """ARRANQUE o `_faixas_do_projeto` e a Intel da lista pula o argumento que, neste projeto, o
+    motor obedece: sem `fallback_to_angle`, o Godot nem confere a lista de placas."""
+    casa.instala(
+        SISTER, "SisterFall", {**ANGLE, "rendering/gl_compatibility/fallback_to_angle": False}
+    )
+    casa.placas(INTEL_SKYLAKE)
+    casa.manter()
+    assert casa.tabela() == {SISTER: GRAU_1}
+    assert casa.registro()["jogos"][SISTER]["degrau"] == 1
+
+
+def test_o_renderizador_escolhido_no_campo_da_steam_tambem_vence(casa: Casa) -> None:
+    """ARRANQUE o `--rendering-method` da busca e o argumento do driver entra por cima do método
+    que a pessoa escolheu no campo da Steam."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    casa.escreve_vdf({SISTER: slo.com_o_atalho("%command% --rendering-method forward_plus")})
+    assert _acoes(casa.manter()) == [(SISTER, "ja_tem_video")]
+    assert casa.tabela() == {}
+
+
+def test_o_desfazer_tudo_do_desinstalar_deixa_a_linha_adotada(casa: Casa) -> None:
+    """ARRANQUE o filtro da origem no `desfazer_tudo` e o desinstalar leva a linha que já estava na
+    tabela antes da regra: a adotada é da pessoa, e fica na tabela e no vdf."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    casa.instala(OUTRO, "Outro", ANGLE)
+    casa.escreve_tabela(**{f"j{OUTRO}": GRAU_1})
+    casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH, OUTRO: slo.WRAPPER_LAUNCH})
+    casa.manter()
+    assert casa.aplicar()["status"] == opj.APLICADO
+    atos = video.desfazer_tudo(casa.home, config_home=casa.config, estado_home=casa.estado)
+    assert [(a["appid"], a["feito"]) for a in atos] == [(SISTER, "desfeita")]
+    casa.aplicar()
+    casa.concluir()
+    assert casa.tabela() == {OUTRO: GRAU_1}
+    assert casa.linha_no_vdf(OUTRO) == [slo.com_o_atalho(GRAU_1)]
+    assert casa.linha_no_vdf(SISTER) == [slo.WRAPPER_LAUNCH]
+
+
+def test_o_desfazer_com_a_steam_aberta_so_fecha_depois_que_o_vdf_perde_a_linha(
+    casa: Casa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ARRANQUE a conferência do vdf no `concluir` e a tabela solta o jogo com a Steam aberta: o
+    `aplicar` seguinte não sabe mais do jogo, e o argumento fica no vdf para sempre."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH})
+    casa.manter()
+    assert casa.aplicar()["status"] == opj.APLICADO
+    monkeypatch.setattr(opj, "steam_running", lambda: True)
+    video.desfazer_tudo(casa.home, config_home=casa.config, estado_home=casa.estado)
+    assert casa.aplicar()["status"] == opj.ADIADO_STEAM
+    assert casa.concluir() == []
+    assert casa.tabela() == {SISTER: "%command%"}
+    monkeypatch.setattr(opj, "steam_running", lambda: False)
+    assert casa.aplicar()["status"] == opj.APLICADO
+    assert [a["feito"] for a in casa.concluir()] == ["fechada"]
+    assert casa.tabela() == {}
+    assert casa.linha_no_vdf(SISTER) == [slo.WRAPPER_LAUNCH]

@@ -89,7 +89,7 @@ TIPO_TEXTO = 4
 VENDOR_AMD = 0x1002
 VENDOR_NVIDIA = 0x10DE
 
-_VIDEO_NA_LINHA = re.compile(r"--rendering-driver|PROTON_USE_WINED3D")
+_VIDEO_NA_LINHA = re.compile(r"--rendering-(?:driver|method)|PROTON_USE_WINED3D|PROTON_NO_D3D1[01]")
 _LOG_DIZ_ANGLE = re.compile(r"switching to ANGLE|OpenGL API.*ANGLE", re.IGNORECASE)
 _PLACA = re.compile(r"^card[0-9]+$")
 
@@ -98,6 +98,7 @@ ATOS_QUIETOS = frozenset({"lapide_antiga", "linha_sua", "ja_tem_video"})
 PLACA_TODAS = "todas"
 PLACA_AMD = "amd"
 PLACA_FORA_DA_LISTA = "exceto-lista-angle"
+CHAVE_DO_RECUO_AO_ANGLE = "rendering/gl_compatibility/fallback_to_angle"
 
 
 @dataclass(frozen=True)
@@ -447,10 +448,19 @@ def avaliar(
             motivos = casa(regra, projeto)
             if motivos is None:
                 continue
-            primeiro = degrau_inicial(regra, placas, faixas)
+            primeiro = degrau_inicial(regra, placas, _faixas_do_projeto(projeto, faixas))
             if primeiro is not None:
                 return Casamento(regra, primeiro, projeto, motivos)
     return None
+
+
+def _faixas_do_projeto(
+    projeto: Projeto, faixas: Sequence[tuple[int, int, int]] | None
+) -> Sequence[tuple[int, int, int]] | None:
+    """O projeto que grava ``fallback_to_angle = false`` não volta ao ANGLE em placa nenhuma."""
+    if projeto.config is not None and projeto.config.get(CHAVE_DO_RECUO_AO_ANGLE) == "false":
+        return ()
+    return faixas
 
 
 def usa_proton(appid: str, home: Path | None = None) -> bool:
