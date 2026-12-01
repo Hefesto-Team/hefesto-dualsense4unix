@@ -1,23 +1,11 @@
 """A fileira da Jogar: três chips no Ligado, três no Desligado, e o Point and click fora da fileira.
 
-A-ABA-JOGAR-DO-TODO-01 (15/10/2026) pôs o «Point and click» no Ligado e a «Navegação» no
-Desligado, os dois no MESMO modo `desktop` do daemon com tabelas de botões diferentes. Desde
-O-POINT-AND-CLICK-E-ESTILO-DE-JOGO-E-NAO-MODO-01 o Point and click é estilo de jogo, e o desenho
-de 27/10/2026 (publicado em 28/10) põe o «Nintendo Pro» no terceiro lugar do Ligado. O `desktop`
-vivo, em qualquer arranjo, acende a «Navegação» no Desligado (decisão de 28/10/2026, a
-validar pelo usuário): o arranjo é do estilo de jogo, e o chip diz o modo.
-
-Esta régua mede cinco coisas, cada uma com a sua mordida:
-
-1. os rótulos de cada fileira, nos dois lados, no gerador e na página;
-2. o modo de cada chip (`o_que_o_chip_faz`) e o `data-modo` que a página emite;
-3. o lado da tela por `_estado_da_tela` com o daemon em `desktop`, nos dois arranjos;
-4. as cores do Desligado, que são as da barra de luz (`hotkey.CORES_DO_MODO`), e o alvo de 24 px;
-5. o quadro Status sem «?» e sem `title`: toda frase é `data-dica` curta.
-
-A MORDIDA: devolva o ramo que acendia o Point and click no `desktop` sem o arranjo da
-Navegação em `_estado_da_tela` e o caso 3 reprova; ponha o Point and click de volta em
-`aba01.MODOS` e o caso 1 reprova.
+Ligado: Sony DualSense, Xbox e Navegação; Desligado: Nativo, Steam Input e Nintendo Pro (desenho
+de 01/12/2026; FATO SUBSTITUÍDO: de 28/10 a 01/12 a Navegação morava no Desligado). O `desktop`
+vivo, em qualquer arranjo, acende a «Navegação» no Ligado; o Point and click é estilo de jogo
+(O-POINT-AND-CLICK-E-ESTILO-DE-JOGO-E-NAO-MODO-01). Mede os rótulos de cada lado (gerador e página),
+o modo de cada chip, o lado na tela com o daemon em `desktop`, as cores da barra de luz e o alvo de
+24 px, e o Status sem «?» nem `title`.
 """
 from __future__ import annotations
 
@@ -41,8 +29,8 @@ from hefesto_dualsense4unix.interface import aba01, onde
 from pacotes import Contexto
 from pacotes import a01_jogar as aba
 
-LIGADO = ["Sony DualSense", "Xbox", "Nintendo Pro"]
-DESLIGADO = ["Nativo", "Steam Input", "Navegação"]
+LIGADO = ["Sony DualSense", "Xbox", "Navegação"]
+DESLIGADO = ["Nativo", "Steam Input", "Nintendo Pro"]
 
 VIVO_DESKTOP: dict[str, Any] = {
     "connected": True,
@@ -86,9 +74,9 @@ def test_a_pagina_poe_cada_rotulo_no_seu_lado() -> None:
     assert [r for r, _ in _fileira(corpo, "so-desligado")] == DESLIGADO
 
 
-def test_a_navegacao_nao_mora_no_ligado_e_o_point_and_click_nao_e_chip() -> None:
+def test_a_navegacao_nao_mora_no_desligado_e_o_point_and_click_nao_e_chip() -> None:
     corpo = _pagina()
-    assert "Navegação" not in [r for r, _ in _fileira(corpo, "so-ligado")]
+    assert "Navegação" not in [r for r, _ in _fileira(corpo, "so-desligado")]
     chips = [r for lado in ("so-ligado", "so-desligado") for r, _ in _fileira(corpo, lado)]
     assert "Point and click" not in chips
 
@@ -115,9 +103,9 @@ def test_a_pagina_emite_o_gesto_e_o_modo_de_cada_chip() -> None:
     corpo = _pagina()
     ligado = dict(_fileira(corpo, "so-ligado"))
     desligado = dict(_fileira(corpo, "so-desligado"))
-    assert 'data-gesto="modo-navegacao"' in desligado["Navegação"]
-    assert 'data-modo="desktop"' in desligado["Navegação"]
-    assert 'data-gesto="modo-navegacao"' not in "".join(ligado.values())
+    assert 'data-gesto="modo-navegacao"' in ligado["Navegação"]
+    assert 'data-modo="desktop"' in ligado["Navegação"]
+    assert 'data-gesto="modo-navegacao"' not in "".join(desligado.values())
     assert 'data-gesto="modo-point-and-click"' not in corpo
 
 
@@ -133,20 +121,20 @@ def _tela(state: dict[str, Any]) -> dict[str, str]:
     return aba._estado_da_tela(state)
 
 
-def test_sem_o_arranjo_o_desktop_acende_a_navegacao_no_desligado() -> None:
+def test_sem_o_arranjo_o_desktop_acende_a_navegacao_no_ligado() -> None:
     tela = _tela(VIVO_DESKTOP)
-    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("desligado", "navegacao")
+    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("ligado", "navegacao")
 
 
-def test_no_arranjo_point_and_click_o_desktop_acende_a_navegacao_no_desligado() -> None:
+def test_no_arranjo_point_and_click_o_desktop_acende_a_navegacao_no_ligado() -> None:
     """O estilo de jogo Point and click abre no arranjo dele; a fileira diz o modo."""
     tela = _tela({**VIVO_DESKTOP, "desktop_arranjo": "point_and_click"})
-    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("desligado", "navegacao")
+    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("ligado", "navegacao")
 
 
-def test_no_arranjo_da_navegacao_o_desktop_acende_a_navegacao_no_desligado() -> None:
+def test_no_arranjo_da_navegacao_o_desktop_acende_a_navegacao_no_ligado() -> None:
     tela = _tela({**VIVO_DESKTOP, "desktop_arranjo": "navegacao"})
-    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("desligado", "navegacao")
+    assert (tela["hef-posicao"], tela["modo-aceso"]) == ("ligado", "navegacao")
     assert tela["steam-input-aceso"] == ""
 
 
@@ -192,13 +180,13 @@ def _hex(rgb: tuple[int, int, int]) -> str:
 @pytest.mark.parametrize(("chip", "modo"), [
     ("nativo", "nativo"), ("steam", "steam_input"), ("navegacao", "mouse_teclado"),
 ])
-def test_a_cor_do_chip_do_desligado_e_a_da_barra(chip: str, modo: str) -> None:
+def test_a_cor_do_chip_e_a_da_barra(chip: str, modo: str) -> None:
     cor = _hex(hotkey.CORES_DO_MODO[modo])
     regra = re.search(
-        rf'\.so-desligado \.degrau\.on\[data-hef-quando="{chip}"\]\{{\s*'
+        rf'\.(?:so-desligado|hef-modo) \.degrau\.on\[data-hef-quando="{chip}"\]\{{\s*'
         r"border-color:(#[0-9a-f]{6})",
         aba01.CSS)
-    assert regra, f"o chip {chip!r} perdeu a cor própria no Desligado"
+    assert regra, f"o chip {chip!r} perdeu a cor própria"
     assert regra.group(1) == cor, f"{chip}: a tela pinta {regra.group(1)} e a barra {cor}"
 
 

@@ -52,11 +52,11 @@ def _secao(corpo: str, classe: str) -> str:
 
 @pytest.mark.parametrize("publicado", [True, False], ids=["publicada", "desenho"])
 def test_os_botoes_de_cada_lado_do_interruptor(publicado: bool) -> None:
-    """Ligado: DualSense, Xbox e Nintendo. Desligado: Nativo, Steam Input e Navegação.
+    """Ligado: DualSense, Xbox e Navegação. Desligado: Nativo, Steam Input e Nintendo Pro.
 
-    A Navegação mudou de lado no todo de 15/10/2026 (A-ABA-JOGAR-DO-TODO-01, opção A). Desde o
-    desenho de 27/10, publicado em 28/10, o terceiro do Ligado é o Nintendo; o Point and click
-    vai ao estilo do jogo.
+    FATO SUBSTITUÍDO (01/12/2026): de 28/10 a 01/12 o terceiro do Ligado era o Nintendo e a
+    Navegação morava no Desligado; o desenho de 01/12 troca os dois de lugar. O Point and click
+    segue no estilo do jogo.
 
     A MORDIDA: devolva o «Steam Input» ao `aba01.MODOS` (ou a faixa fixa do
     «Modo Nativo» ao Desligado) e a régua reprova.
@@ -64,9 +64,9 @@ def test_os_botoes_de_cada_lado_do_interruptor(publicado: bool) -> None:
     corpo = onde.pagina("01-jogar.html", publicado=publicado).read_text(encoding="utf-8")
     ligado = re.findall(r'data-gesto="(modo-[a-z-]+)"', _secao(corpo, "so-ligado"))
     desligado = _secao(corpo, "so-desligado")
-    assert ligado == ["modo-dualsense", "modo-xbox", "modo-nintendo"], ligado
+    assert ligado == ["modo-dualsense", "modo-xbox", "modo-navegacao"], ligado
     assert re.findall(r'data-gesto="(modo-[a-z-]+)"', desligado) == [
-        "modo-nativo", "modo-steam", "modo-navegacao"]
+        "modo-nativo", "modo-steam", "modo-nintendo"]
     classes = re.findall(r'<span class="([^"]+)"[^>]*data-gesto="modo-', desligado)
     assert [c.replace(" on", "") for c in classes] == ["degrau"] * 3, (
         f"os botões do Desligado não têm o estilo dos do Ligado: {classes}")

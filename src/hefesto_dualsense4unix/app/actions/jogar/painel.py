@@ -137,6 +137,8 @@ MODOS_DA_TELA: tuple[Modo, ...] = (
 
 MODOS_LIGADOS: tuple[str, ...] = (MODE_GAMEPAD, MODE_DESKTOP)
 
+NO_DESLIGADO: frozenset[str] = frozenset({MODO_NINTENDO})
+
 
 def modo_vivo(state: dict[str, Any] | None) -> str | None:
     """Qual botão da fileira está aceso — ``None`` com o daemon calado."""
@@ -151,8 +153,15 @@ def ligado_por_modo(chave: str | None) -> bool | None:
 
 
 def hefesto_ligado(state: dict[str, Any] | None) -> bool | None:
-    """A POSIÇÃO DO INTERRUPTOR agora: ``True`` Ligado · ``False`` Desligado ·"""
-    return ligado_por_modo(modo_vivo(state))
+    """A POSIÇÃO DO INTERRUPTOR agora: ``True`` Ligado · ``False`` Desligado · ``None`` sem leitura.
+
+    O lado é o da barra da Jogar: a Navegação (`desktop`) mora no Ligado, e o modo único que mora
+    no Desligado (:data:`NO_DESLIGADO`, o Nintendo Pro) deixa o interruptor em Desligado.
+    """
+    modo = modo_vivo(state)
+    if modo == MODE_GAMEPAD and modo_unico_vivo(state) in NO_DESLIGADO:
+        return False
+    return ligado_por_modo(modo)
 
 
 def caminho_vivo(state: dict[str, Any] | None) -> str | None:
@@ -253,6 +262,30 @@ def plano_do_modo(
     if chave not in ESCRITOR_DOS_MODOS:
         return None
     return plan_mode_transition(chave, mascara, caminho)
+
+
+def plano_do_interruptor(
+    ligado: bool, state: dict[str, Any] | None
+) -> list[tuple[str, dict[str, Any]]] | None:
+    """O plano do clique no «Ligado» (``True``) ou no «Desligado», do jeito da barra da Jogar.
+
+    O clique na posição já acesa mantém o botão aceso (a Navegação no Ligado, o modo de
+    :data:`NO_DESLIGADO` no Desligado). O «Ligado» que voltaria a um modo do Desligado acende o
+    Sony DualSense. O resto é o modo da posição: o pad com o caminho que o serviço guarda, ou o
+    Nativo.
+    """
+    agora = hefesto_ligado(state)
+    modo = modo_vivo(state)
+    unico = modo_unico_vivo(state)
+    if ligado:
+        if agora and modo == MODE_DESKTOP:
+            return plano_do_modo(MODE_DESKTOP)
+        if unico in NO_DESLIGADO:
+            return plano_do_modo(MODE_GAMEPAD, caminho=CAMINHO_DUALSENSE)
+        return plano_do_modo(MODE_GAMEPAD)
+    if agora is False and modo == MODE_GAMEPAD and unico in NO_DESLIGADO:
+        return plano_do_modo(MODE_GAMEPAD, unico)
+    return plano_do_modo(MODE_NATIVE)
 
 
 class Lembranca(NamedTuple):
@@ -570,6 +603,7 @@ __all__ = [
     "MODOS_DA_TELA",
     "MODOS_LIGADOS",
     "MODO_DA_SECAO_CONTROLES",
+    "NO_DESLIGADO",
     "RECONECTAR_SEM_SERVICO",
     "SELO_DO_MODO",
     "SEM_ALGARISMO",
@@ -589,6 +623,7 @@ __all__ = [
     "ligado_por_modo",
     "modo_lembrado",
     "modo_vivo",
+    "plano_do_interruptor",
     "plano_do_modo",
     "porque_nao_aplica",
     "recibo_do_reconectar",

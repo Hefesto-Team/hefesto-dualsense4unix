@@ -2093,7 +2093,7 @@ tests/unit/test_o_point_and_click_ativa_o_que_a_navegacao_gravou.py,488,medido
 tests/unit/test_o_point_and_click_do_jogo_mora_no_jogo.py,704,medido
 tests/unit/test_o_point_and_click_e_a_acessibilidade_na_navegacao.py,476,medido
 tests/unit/test_o_point_and_click_e_estilo_e_abre_na_navegacao_do_jogo.py,556,medido
-tests/unit/test_o_point_and_click_no_ligado_e_a_navegacao_no_desligado.py,471,medido
+tests/unit/test_o_point_and_click_fora_da_fileira_e_a_navegacao_no_ligado.py,471,medido
 tests/unit/test_o_point_and_click_se_repoe_em_todo_caminho.py,560,medido
 tests/unit/test_o_point_and_click_serve_a_visual_novel.py,591,medido
 tests/unit/test_o_ponteiro_do_opus_atravessa_a_thread.py,658,medido
