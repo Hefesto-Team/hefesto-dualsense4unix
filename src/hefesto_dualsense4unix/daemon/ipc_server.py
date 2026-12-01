@@ -58,7 +58,7 @@ TETO_DO_RESTO_DA_LINHA = 16 * 1024 * 1024
 _ESPERA_DO_RESTO_S = 1.0
 _TETO_DA_ESPERA_DO_FECHAMENTO_S = 1.0
 
-PERGUNTAS_QUE_LEEM_SO_DO_GUARDADO = frozenset({"daemon.state_full"})
+PERGUNTAS_QUE_LEEM_SO_DO_GUARDADO = frozenset({"daemon.state_full", "controller.list"})
 
 PASTA_DA_CAIXA = "caixa"
 
