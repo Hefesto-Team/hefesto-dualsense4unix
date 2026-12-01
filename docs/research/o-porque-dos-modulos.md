@@ -2644,3 +2644,44 @@ saída (depois do laço) e o `_relatar` do instrumento. Mesmo assim, no laço da
 (`no_laco_da_tela`) o prazo volta a `TETO_PADRAO_S` e o desfecho é mudo. Com o serviço que
 responde em 1,2 s, antes os seis eram recusados; depois, nenhum.
 ~~~~
+
+## test_a_janela_le_o_estado_na_cadencia_da_aba
+
+`tests/unit/test_a_janela_le_o_estado_na_cadencia_da_aba.py` e `interface/hefesto_vivo.py`
+(`ABAS_COM_O_APARELHO_VIVO`, `LeitorDoEstado.definir_intervalo`, `Piloto._a_carga_e_devida`).
+A-JANELA-LE-O-ESTADO-NA-CADENCIA-DA-ABA-01.
+
+~~~~text
+MEDIDO EM 01/12/2026 (piloto oculto num lar de mentira, 60 s por aba, mesa
+p1-usb,p2-bt,p3-usb,p4-bt, `mesa_viva.estado_do_daemon` contado e CPU do processo da janela pelo
+getrusage, com a abertura dentro): toda aba lia o serviço a ~580 vezes por minuto e montava o
+pacote a cada tique. A cadência agora segue a aba: a que pinta o aparelho vivo (a Jogar com os
+controles, Gatilhos, Conexões, a Calibrar, o Mapa do controle, a janela do Modo Imersão), e
+qualquer aba com a Navegação Interna ligada e a janela na frente, lê e monta a cada tique; as
+outras leem no tique lento (`TIQUES_DO_TIQUE_LENTO`, 1 s) e preparam o contexto e o pacote só
+com estado novo, com a pintura esquecida (gesto, troca de aba) ou no tique lento; o gesto que
+volta pede leitura já (`ler_ja`). Antes/depois, CPU em 60 s: 04 5,07/3,19 s; 05 4,61/3,24;
+06 5,00/3,29; 07 4,24/3,70; 09 7,97/4,39; 10 5,40/3,37; as vivas sem mudança (01 8,10/8,63,
+03 5,73/5,54, 08 6,31/6,03); leituras por minuto nas outras, ~580 para ~69; tique mediano dessas,
+~1 ms para 0,1 a 0,5 ms. Total das nove abas: 52,4 s para 41,4 s. A janela escondida segue
+lendo de segundo em segundo, como antes: a régua do controle que sai escondido depende disso.
+~~~~
+
+## test_o_prazo_vencido_nao_diz_desligado
+
+`tests/unit/test_o_prazo_vencido_nao_diz_desligado.py` e `app/ipc_bridge.py`
+(`desfecho_da_ultima_chamada`, `frase_sem_resposta`). A-TELA-DIZ-DEMOROU-E-NAO-DESLIGADO-01.
+
+~~~~text
+MEDIDO EM 01/12/2026: `_corpo_do_daemon` e `_safe_call` devolvem `None`/`False` tanto para o
+serviço parado quanto para o que não respondeu no prazo, e a 05 (nove lugares), a 08 (um) e a 04
+(a cor) traduziam os dois em «o Hefesto não está rodando — ligue na aba Sistema» ou «pode estar
+desligado». No diário do serviço, 01/12 03:39:31, a vibração gravou em 744 ms e a janela disse
+«não está rodando» no mesmo segundo; às 03:40:40 o serviço foi reiniciado. A cura: o `_run_call`
+guarda, por fio, o desfecho da última chamada (`atendeu`, `parado`, `recusou`, `mudo`, pelo mesmo
+`_estado_do_erro` do `pedir_ao_servico`), e a `frase_sem_resposta` dá «o Hefesto demorou a
+responder; o pedido segue» no mudo e a frase de parado de quem chama no resto. Mudou só o
+texto: nenhum botão, nenhuma cor, e a gravação do cartão da Vibração é a mesma. A frase é a
+validar no desenho das abas. A régua chama os gestos contra um serviço de mentira que aceita e
+não responde (todos dizem a demora) e sem serviço (todos dizem desligado).
+~~~~
