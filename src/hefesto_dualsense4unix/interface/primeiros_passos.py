@@ -14,16 +14,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hefesto_dualsense4unix.integrations.arranjo_da_mesa import julgar_o_controle_no_cabo
-from hefesto_dualsense4unix.integrations.entrada_a_entrada import (
-    LUGARES_DA_PORTA,
-    rotulo_do_numero,
-)
+from hefesto_dualsense4unix.integrations.entrada_a_entrada import LUGARES_DA_PORTA
 from hefesto_dualsense4unix.integrations.registro_da_instalacao import (
     GRAVADA,
     REGRAS,
     Registro,
 )
-from hefesto_dualsense4unix.utils.rotulo_da_entrada import MAXIMO_DO_NOME_DA_ENTRADA
+from hefesto_dualsense4unix.utils.rotulo_da_entrada import MAXIMO_DO_NOME_DA_ENTRADA, rotulo
 
 PAGINA = "primeiros-passos.html"
 BASE = "01-jogar.html"
@@ -376,8 +373,7 @@ def linhas_das_atualizacoes(v: Vista) -> str:
 
 
 def _titulo_da_entrada(porta: Mapping[str, Any]) -> str:
-    numero = str(porta.get("numero") or "")
-    return str(porta.get("nome") or "") or rotulo_do_numero(numero) or f"Entrada {numero}"
+    return rotulo(str(porta.get("numero") or ""), str(porta.get("nome") or ""))
 
 
 def _veredito_da_entrada(porta: Mapping[str, Any]) -> Any:
@@ -609,7 +605,6 @@ def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
     """A página inteira, com as três partes à vista."""
     estado_das_perm = (("espera", "Falta reiniciar") if v.reinicio else
                        ("ok", "Prontas") if permissoes_prontas(v) else ("falta", "Pedem a senha"))
-    tem_medidas = v.entradas.medidas > 0
     return (
         '<div class="bv-pag"><div class="bv-pag-topo">'
         f'{voltar or VOLTAR}'
@@ -621,8 +616,7 @@ def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
         f'{"Automática" if v.sozinho else "Manual"}</span></h2>'
         f'<div>{linhas_das_atualizacoes(v)}</div>'
         '<p class="bv-sub">A atualização entra só com o jogo fechado.</p></section>'
-        f'<section class="bv-cartao"><h2>Entradas USB<span class="e {"ok" if tem_medidas else "falta"}">'
-        f'{_e(_conta_curta(v))}</span></h2>'
+        f'<section class="bv-cartao"><h2>Entradas USB<span class="e falta">{_e(_conta_curta(v))}</span></h2>'
         '<p class="bv-sub">Ligue o controle pelo cabo em cada entrada USB, uma de cada vez. '
         'O Hefesto mede cada uma e depois indica a melhor para cada controle.</p>'
         f'<ul class="bv-feitas">{v.entradas.lista or NENHUMA}</ul>'

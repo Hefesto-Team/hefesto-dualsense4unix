@@ -288,6 +288,18 @@ def test_a_lista_das_medidas_vem_do_disco_ate_o_mapear_ler(lar: Path, mapear: li
     assert "Para o controle" in entradas.porta and 'class="serve"' in entradas.porta
 
 
+def test_a_entrada_sem_nome_e_a_conta_da_pagina_seguem_o_dono_e_o_desenho(
+        tmp_path: Path, lar: Path, mapear: list[str]) -> None:
+    lista = tela.html_da_lista([{"numero": "4", "nome": "", "usb": "2.0"},
+                                {"numero": "5", "nome": "Entrada 5", "sem_resposta": True}])
+    assert "<b>Entrada 4</b>" in lista and "<b>Entrada 5</b>" in lista
+    _maquina_com_duas_entradas(lar)
+    _instalar([PONTE], [], tmp_path)
+    _caixa, miolo = pp.conteudo(tela.PAGINA)
+    assert miolo is not None
+    assert '<h2>Entradas USB<span class="e falta">1 medida · 1 sem resposta</span>' in miolo
+
+
 def test_a_entrada_num_hub_ou_com_queda_vale_evitar(lar: Path, mapear: list[str]) -> None:
     pp.TELA["mapeando"] = True
     pp.MAPA_DE_MENTIRA.foto = {
