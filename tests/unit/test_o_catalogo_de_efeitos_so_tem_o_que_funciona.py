@@ -48,7 +48,6 @@ DESENHO = RAIZ / "mockup" / "03-gatilhos.html"
 UNIQ = "aa:bb:cc:00:00:01"
 CHAVE = "aabbcc000001"
 PERFIL = "Régua do estilo"
-RECEITA = {"mode": "Machine", "params": [1, 9, 6, 20]}
 DO_USUARIO = {"mode": "Rigid", "params": [2, 200]}
 
 
@@ -240,7 +239,7 @@ def disco(monkeypatch: pytest.MonkeyPatch, a03: Any) -> tuple[dict[str, Any], li
 
     prof = Profile.model_validate({
         "name": PERFIL, "match": {"type": "any"}, "estilo": "fps",
-        "triggers": {"left": RECEITA, "right": RECEITA},
+        "triggers": {d: a03._receita_do_lado("fps", d) for d in ("left", "right")},
         "controllers": {CHAVE: {"triggers": {"left": DO_USUARIO, "right": DO_USUARIO}}},
     })
     estado = {PERFIL: prof}
@@ -285,7 +284,8 @@ def test_do_estilo_manda_a_receita_e_apaga_a_escolha_daquele_lado(a03: Any, disc
     ponte = _Ponte()
     _clicar(a03.DO_ESTILO, "e", ponte)
 
-    assert ponte.enviados == [("left", RECEITA["mode"], RECEITA["params"])], (
+    receita = a03._receita_do_lado("fps", "left")
+    assert ponte.enviados == [("left", receita["mode"], receita["params"])], (
         f"o gatilho não recebeu a receita do estilo: {ponte.enviados}")
     assert len(gravados) == 1, "a escolha do controle não saiu do perfil"
     seus = estado[PERFIL].controllers[CHAVE].triggers

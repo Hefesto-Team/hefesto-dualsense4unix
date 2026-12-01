@@ -2724,3 +2724,67 @@ o defeito não aparecia porque o `XDG_*` de quem roda tem o nome padrão. A cura
 reserva, além das quatro, cada pasta do produto sob o caminho que um `XDG_*` aponta dentro do
 HOME, e o link entra só no que não é do produto.
 ~~~~
+
+## test_o_gatilho_aplicado_vai_para_o_perfil
+
+`tests/unit/test_o_gatilho_aplicado_vai_para_o_perfil.py` e `interface/pacotes/a03_gatilhos.py`
+(`_aplicar`, `_guardar_no_perfil`). A docstring do módulo, como estava até 01/12/2026, quando o
+lugar da gravação passou a ser o que a coluna mostra (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA).
+
+~~~~text
+A RÉGUA DA D2 NOS GATILHOS: o que se aplicou no clique VAI PARA O DISCO.
+
+O usuário pediu, com estas palavras, em 05/09/2026:
+
+    *"ao pular e sair configurando de aba em aba o perfil vai se lembrando de
+    cada config de cada aba pra cada controle. aí aplicar aplica todas as
+    configs naquele perfil e salvar se lembra disso quando eu for jogar o jogo e
+    no dia seguinte e por diante."*
+
+A decisão que a atende é a **D2** —
+o registro «AS-TRES-DECISOES-DO-PERFIL-medidas-e-decididas» de 05/09/2026:
+*"persistência no clique em toda parte, com o rodapé como rede de segurança"*.
+
+O DEFEITO, MEDIDO ANTES DA CURA
+--------------------------------
+`controllers[uniq].triggers` não persistia por clique nenhum. O `_RASCUNHO`
+desta aba guardava o gatilho aplicado NESTA SESSÃO e o rodapé não o alcançava —
+`pacotes/rodape.py` não importa `a03_gatilhos`. Clicar `Rígido` no L2 e depois
+"Salvar Perfil" gravava o gatilho DE ONTEM, porque o rodapé monta o rascunho a
+partir do PERFIL NO DISCO. A própria aba já dizia isso pela outra ponta, na
+docstring do `reenviar`: *"o Aplicar do rodapé não é substituto — ele manda o
+rascunho montado a partir do PERFIL NO DISCO"*.
+
+AS SETE COISAS QUE ESTA RÉGUA COBRA
+------------------------------------
+1. **O clique grava onde a coluna mostra.** Sem peça daquele controle, a coluna
+   mostra o perfil, e `modo` e `imersao` põem o gatilho na seção global do perfil
+   ativo; a peça por controle não nasce do clique
+   (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA). Com a peça, muda a peça.
+2. **SÓ O LADO TOCADO.** Clicar no L2 não pode escrever opinião sobre o
+   R2: `profiles/manager._controllers_to_specs` lê `model_fields_set` lado a
+   lado, e um `Off` implícito virado explícito SILENCIA o gatilho direito.
+3. **O `reenviar` NÃO grava.** Ele reenvia o que está na tela, e a tela pode
+   estar mostrando o global — persistir criaria uma opinião por-controle que
+   quem usa nunca deu.
+4. **Nada mudou, nada grava.** Regravar o perfil idêntico troca a data do
+   arquivo e faz o daemon reaplicá-lo.
+5. **O aparelho recusou, o disco não guarda.** A guarda é a mesma do rascunho.
+6. **Sem perfil ativo não grava e NÃO levanta** — o efeito foi para o aparelho e
+   o rascunho o segura; dizer "não deu" sobre um efeito que se sente na mão
+   seria a tela mentindo do lado caro.
+7. **QUANDO MEIO ATO DEU CERTO, A FRASE DIZ AS DUAS METADES** — 06/09/2026, a
+   decisão **D-17** (*"as duas abas falam"*),
+   a sprint `AS-DUAS-ABAS-FALAM-01`. Perfil NOMEADO
+   que não abre não cala mais: o recibo sai *«… aplicado · o efeito FOI para o
+   aparelho, mas não consegui ABRIR o perfil …»*, pelo canal do `recado` verde
+   e nunca pelo `RuntimeError` laranja — um gesto que fez o que prometeu no
+   aparelho não é recusa.
+
+A MORDIDA: apague o `_guardar_no_perfil(...)` de `_aplicar` (ou troque o
+`guardar` para `False`) — o caso 1 reprova dizendo que o clique não chegou ao
+disco. Densifique os dois lados em `_com_os_gatilhos` (o que o código fazia até
+05/09) — o caso 2 reprova dizendo que o R2 ganhou dono sem ninguém pedir. Devolva o
+`except Exception: return` de `_guardar_no_perfil` (o que o código fazia até
+06/09) — o caso 7 reprova nos QUATRO lugares em que ele fala.
+~~~~

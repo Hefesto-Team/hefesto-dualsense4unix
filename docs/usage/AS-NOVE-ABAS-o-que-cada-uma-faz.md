@@ -84,7 +84,10 @@ Uma coluna por controle, com o L2 e o R2; a fita fica esmaecida. No alto, a
   efeitos**.
 
 Escolher um efeito já o manda ao controle, e quem está com o controle sente na
-hora: o DualSense não informa o efeito em que está, e a confirmação é a mão.
+hora: o DualSense não informa o efeito em que está, e a confirmação é a mão. A
+escolha fica onde a coluna mostra: a coluna que segue o perfil grava o perfil e
+leva o efeito a todo controle que o segue; a coluna do controle com gatilho
+próprio grava só aquele controle.
 
 ## 3. Iluminação
 

@@ -1,58 +1,10 @@
 #!/usr/bin/env python3
-"""A RÉGUA DA D2 NOS GATILHOS: o que se aplicou no clique VAI PARA O DISCO.
+"""A régua da D2 nos gatilhos: o que se aplicou no clique vai para o disco.
 
-O usuário pediu, com estas palavras, em 05/09/2026:
-
-    *"ao pular e sair configurando de aba em aba o perfil vai se lembrando de
-    cada config de cada aba pra cada controle. aí aplicar aplica todas as
-    configs naquele perfil e salvar se lembra disso quando eu for jogar o jogo e
-    no dia seguinte e por diante."*
-
-A decisão que a atende é a **D2** —
-o registro «AS-TRES-DECISOES-DO-PERFIL-medidas-e-decididas» de 05/09/2026:
-*"persistência no clique em toda parte, com o rodapé como rede de segurança"*.
-
-O DEFEITO, MEDIDO ANTES DA CURA
---------------------------------
-`controllers[uniq].triggers` não persistia por clique nenhum. O `_RASCUNHO`
-desta aba guardava o gatilho aplicado NESTA SESSÃO e o rodapé não o alcançava —
-`pacotes/rodape.py` não importa `a03_gatilhos`. Clicar `Rígido` no L2 e depois
-"Salvar Perfil" gravava o gatilho DE ONTEM, porque o rodapé monta o rascunho a
-partir do PERFIL NO DISCO. A própria aba já dizia isso pela outra ponta, na
-docstring do `reenviar`: *"o Aplicar do rodapé não é substituto — ele manda o
-rascunho montado a partir do PERFIL NO DISCO"*.
-
-AS SETE COISAS QUE ESTA RÉGUA COBRA
-------------------------------------
-1. **O clique grava.** `modo` e `imersao` põem o gatilho no override daquele
-   controle, no perfil ativo.
-2. **SÓ O LADO TOCADO.** Clicar no L2 não pode escrever opinião sobre o
-   R2: `profiles/manager._controllers_to_specs` lê `model_fields_set` lado a
-   lado, e um `Off` implícito virado explícito SILENCIA o gatilho direito que a
-   seção global do perfil dava àquele controle.
-3. **O `reenviar` NÃO grava.** Ele reenvia o que está na tela, e a tela pode
-   estar mostrando o global — persistir criaria uma opinião por-controle que
-   quem usa nunca deu.
-4. **Nada mudou, nada grava.** Regravar o perfil idêntico troca a data do
-   arquivo e faz o daemon reaplicá-lo.
-5. **O aparelho recusou, o disco não guarda.** A guarda é a mesma do rascunho.
-6. **Sem perfil ativo não grava e NÃO levanta** — o efeito foi para o aparelho e
-   o rascunho o segura; dizer "não deu" sobre um efeito que se sente na mão
-   seria a tela mentindo do lado caro.
-7. **QUANDO MEIO ATO DEU CERTO, A FRASE DIZ AS DUAS METADES** — 06/09/2026, a
-   decisão **D-17** (*"as duas abas falam"*),
-   a sprint `AS-DUAS-ABAS-FALAM-01`. Perfil NOMEADO
-   que não abre não cala mais: o recibo sai *«… aplicado · o efeito FOI para o
-   aparelho, mas não consegui ABRIR o perfil …»*, pelo canal do `recado` verde
-   e nunca pelo `RuntimeError` laranja — um gesto que fez o que prometeu no
-   aparelho não é recusa.
-
-A MORDIDA: apague o `_guardar_no_perfil(...)` de `_aplicar` (ou troque o
-`guardar` para `False`) — o caso 1 reprova dizendo que o clique não chegou ao
-disco. Densifique os dois lados em `_com_os_gatilhos` (o que o código fazia até
-05/09) — o caso 2 reprova dizendo que o R2 ganhou dono sem ninguém pedir. Devolva o
-`except Exception: return` de `_guardar_no_perfil` (o que o código fazia até
-06/09) — o caso 7 reprova nos QUATRO lugares em que ele fala.
+O clique grava onde a coluna mostra (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA): sem peça, a
+seção global do perfil; com a peça, a peça. Só o lado tocado; nada mudou, nada grava; o aparelho
+recusou, o disco não guarda; sem perfil ativo aplica e não levanta; o meio ato diz as duas
+metades (D-17). A história e as mordidas: docs/research/o-porque-dos-modulos.md.
 """
 from __future__ import annotations
 
@@ -171,11 +123,12 @@ def _pela_imersao(o: dict) -> dict:
 
 
 def _triggers_gravados(prof: Any) -> Any:
-    override = (prof.controllers or {}).get(CHAVE)
-    assert override is not None, (
-        f"o clique não criou o override deste controle; "
+    """A seção global do perfil, que é o que a coluna sem peça mostra."""
+    assert not prof.controllers, (
+        f"o clique criou uma peça por controle que a coluna não mostrava; "
         f"controllers={prof.controllers!r}")
-    return override.triggers
+    assert "triggers" in prof.model_fields_set, "o clique não chegou ao gatilho do perfil"
+    return prof.triggers
 
 
 def test_escolher_um_modo_grava_no_perfil(pac, disco) -> None:
@@ -219,11 +172,12 @@ def test_o_clique_num_lado_nao_da_dono_ao_outro(pac, disco) -> None:
                         {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
 
-    lados = _triggers_gravados(gravados[0]).model_fields_set
-    assert lados == {"left"}, (
-        f"o clique no L2 escreveu {sorted(lados)} no override. O lado que não "
-        f"foi tocado tem de continuar SEM OPINIÃO — escrito, ele vence a seção "
-        f"global do perfil e silencia o gatilho direito só neste controle.")
+    from hefesto_dualsense4unix.profiles.schema import TriggersConfig
+
+    gravado = _triggers_gravados(gravados[0])
+    assert gravado.left.mode == "Rigid"
+    assert gravado.right == TriggersConfig().right, (
+        "o clique no L2 mexeu no R2 do perfil")
 
 
 def test_o_segundo_lado_soma_e_nao_substitui(pac, disco) -> None:
@@ -236,24 +190,31 @@ def test_o_segundo_lado_soma_e_nao_substitui(pac, disco) -> None:
                         PonteDeMentira())
 
     trig = _triggers_gravados(gravados[-1])
-    assert trig.model_fields_set == {"left", "right"}, (
-        f"depois dos dois cliques o override tem {sorted(trig.model_fields_set)}")
     assert (trig.left.mode, trig.right.mode) == ("Rigid", "Off"), (
         "o segundo clique apagou a escolha do primeiro lado")
 
 
-def test_a_secao_global_do_perfil_fica_intacta(pac, disco) -> None:
-    """A aba tem uma coluna POR CONTROLE: gravar no global mudaria o vizinho."""
-    from hefesto_dualsense4unix.profiles.schema import TriggersConfig
+def test_com_a_peca_o_clique_muda_a_peca_e_o_perfil_fica(pac, disco) -> None:
+    """A coluna que mostra a peça grava na peça: a seção global do perfil fica intacta."""
+    from hefesto_dualsense4unix.profiles.schema import (
+        ControllerOverrides,
+        TriggerConfig,
+        TriggersConfig,
+    )
 
-    _, gravados = disco
+    estado, gravados = disco
+    peca = TriggersConfig(left=TriggerConfig(mode="Bow", params=[]))
+    estado[PERFIL] = estado[PERFIL].model_copy(
+        update={"controllers": {CHAVE: ControllerOverrides(triggers=peca)}})
     _gesto_modo(pac)(_ctx(pac),
-                        {"uniq": UNIQ, "lado": "e", "valor": "Pulse"},
+                        {"uniq": UNIQ, "lado": "e", "valor": "Rigid"},
                         PonteDeMentira())
 
     assert gravados[0].triggers.left == TriggersConfig().left, (
-        "o clique mexeu na seção GLOBAL do perfil — o gatilho do P1 mudaria "
-        "com um clique na coluna do P2")
+        "o clique na coluna que mostra a peça mexeu na seção GLOBAL do perfil")
+    peca = gravados[0].controllers[CHAVE].triggers
+    assert peca.left.mode == "Rigid"
+    assert peca.model_fields_set == {"left"}
 
 
 def test_nada_mudou_nada_grava(pac, disco) -> None:
