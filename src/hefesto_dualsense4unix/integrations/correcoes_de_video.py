@@ -168,6 +168,7 @@ class Casamento:
     degrau: Degrau
     projeto: Projeto
     motivos: tuple[str, ...]
+    argumento_chega: bool = True
 
 
 def _condicao(texto: str) -> Condicao | None:
@@ -475,7 +476,7 @@ def avaliar(
                 regra, placas, _faixas_do_projeto(projeto, faixas), argumento_chega=chega
             )
             if primeiro is not None:
-                return Casamento(regra, primeiro, projeto, motivos)
+                return Casamento(regra, primeiro, projeto, motivos, chega)
     return None
 
 
@@ -868,7 +869,13 @@ def _talvez_avancar(
     desde = _quando_a_steam_guardou(appid, entrada["linha"], pedido.estado_home)
     if not o_log_diz_angle(appid, desde, pedido.home):
         return
-    seguinte = proximo_degrau(achado.regra, int(entrada["degrau"]), pedido.placas, pedido.faixas)
+    seguinte = proximo_degrau(
+        achado.regra,
+        int(entrada["degrau"]),
+        pedido.placas,
+        _faixas_do_projeto(achado.projeto, pedido.faixas),
+        argumento_chega=achado.argumento_chega,
+    )
     if seguinte is None:
         return
     _trocar_de_degrau(pedido, appid, nome, entrada, seguinte, "o godot.log diz ANGLE")
