@@ -1795,18 +1795,7 @@ class LeitorDoEstado:
     `estado_do_daemon()` não volta, o laço do GTK não roda, e a janela inteira
     — rolagem, clique, `:hover`, o cursor de texto — fica parada.
 
-    O NÚMERO, medido no diário da interface (`interface.log`, a sessão de 14/09):
-
-    ========  ======  ==========  ===========
-    aba       lentos  IPC médio   IPC pior
-    ========  ======  ==========  ===========
-    01-jogar     244      568 ms     6.016 ms
-    02-controles  55      929 ms     2.665 ms
-    09-sistema     7      678 ms     2.002 ms
-    ========  ======  ==========  ===========
-
-    612 tiques lentos numa sessão, e em 457 deles o IPC é **80% ou mais** do
-    custo. Seis segundos de janela morta é o que se chama de travar.
+    O número medido (14/09) mora em docs/research/o-porque-dos-modulos.md.
 
     A CURA É DE FORMA, e não de velocidade: a leitura passa a um fio próprio,
     que lê na mesma cadência de antes (uma por tique) e deixa a resposta num
