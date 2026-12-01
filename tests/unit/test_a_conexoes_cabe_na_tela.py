@@ -59,8 +59,7 @@ def test_quatro_cartoes_numa_fileira_sem_mais_n_e_sem_a_linha_dos_certos() -> No
     assert html.count('<section class="cartao-dica') == 4 == dicas.CARTOES_VISIVEIS
     assert "mais-dicas" not in html and "Mais " not in html, "voltou o «Mais N»"
     assert "dicas-certas" not in html and "✓ Energia" not in html, "voltou a linha dos ✓"
-    vazio = html_das_dicas(dicas.montar([]))
-    assert re.search(r'class="nada-a-mudar"><i aria-hidden="true"></i>Tudo certo</p>', vazio)
+    assert html_das_dicas(dicas.montar([])) == "", "sem aviso, o letreiro some"
 
 
 def test_o_gesto_do_cartao_tem_ate_duas_palavras() -> None:

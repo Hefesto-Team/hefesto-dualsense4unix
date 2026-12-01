@@ -244,12 +244,11 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .renomeia:focus{outline:none;border-bottom-style:solid;border-bottom-color:var(--cyan)}
 
   .gc-item.off .gc-nome{color:var(--fg)}
-  .gc-item.off{cursor:default;border-style:dashed;justify-content:center;padding-bottom:3px}
+  .gc-item.off{cursor:default;border-style:dashed}
   .gc-item.off .gc-cabeca{justify-content:center}
   .gc-item.off .gc-abre{display:none}
   .gc-item.off .gc-quem{flex:0 1 auto;justify-content:center}
   .gc-item.off .gc-cabeca{border-bottom:0}
-  .gc-item.off .gc-resumo{display:none}
   .gc-item.off .gc-dono,
   .gc-item.off .gc-num{display:none}
   .gc-item.off .gc-nome b{color:var(--texto-suave);font-weight:600}
@@ -266,47 +265,40 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
-  .dicas-fileira{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  @media (max-width:1180px){.dicas-fileira{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .cartao-dica{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;
-        height:96px;box-sizing:border-box;padding:9px 11px;
-        border:1px solid var(--border-forte);border-left-width:3px;border-radius:7px;
-        background:var(--app-bg)}
-  .cartao-dica.nivel-grave{border-left-color:var(--red)}
-  .cartao-dica.nivel-ajuste{border-left-color:var(--orange)}
-  .cartao-dica.nivel-nota{border-left-color:var(--yellow)}
-  .cd-cab{display:flex;align-items:center;gap:8px}
-  .cd-ic{flex:0 0 auto;display:inline-flex;color:var(--texto-suave)}
+  .dicas{margin-bottom:12px}
+  .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
+        overflow:hidden;border:1px solid var(--orange);border-radius:9px;
+        background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
+  .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
+        animation:lt-corre var(--lt-dur,30s) linear infinite}
+  .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho{animation-play-state:paused}
+  @keyframes lt-corre{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
+  .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
+        border-radius:50%;background:var(--orange)}
+  .cd-cab{display:contents}
+  .cd-ic{flex:0 0 auto;display:inline-flex;color:var(--orange)}
+  .cartao-dica.nivel-nota .cd-ic{color:var(--yellow)}
+  .cartao-dica.nivel-grave h4{color:var(--orange)}
   .cartao-dica .cd-ic svg.i{width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .cartao-dica h4{flex:1;min-width:0;margin:0;font-size:12.5px;font-weight:600;color:var(--fg);
-           line-height:1.3}
-  .cartao-dica .cd-x{flex:0 0 24px;width:24px;height:24px;margin:-4px 0 -4px 0;padding:0;
+  .cartao-dica h4{margin:0;font-size:13px;font-weight:600;color:var(--fg);line-height:1.3}
+  .cartao-dica .cd-x{order:9;flex:0 0 24px;width:24px;height:24px;padding:0;
               border:0;border-radius:5px;background:none;color:var(--fg);font-size:16px;
               line-height:1;display:inline-flex;align-items:center;justify-content:center;
               cursor:pointer}
   .cartao-dica .cd-x:hover{background:var(--sel-bg);color:var(--fg)}
-  .cd-detalhe{margin:0;font-size:11px;font-family:'JetBrains Mono',monospace;
-              color:var(--fg)}
-  .cartao-dica .cd-pic{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;
-             font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--fg)}
+  .cd-detalhe{margin:0;font-size:11.5px;font-family:'JetBrains Mono',monospace;
+              color:var(--texto-suave)}
+  .cartao-dica .cd-pic{display:flex;align-items:center;gap:6px;margin:0;
+             font-size:11.5px;font-family:'JetBrains Mono',monospace;color:var(--texto-suave)}
   .cartao-dica .cd-pic i{font-style:normal;color:var(--green)}
-  .cd-acao{margin-top:auto;display:flex;justify-content:flex-end}
+  .cd-acao{display:flex}
   .cartao-dica .cd-botao{display:flex;align-items:center;justify-content:center;width:auto;
-              box-sizing:border-box;min-height:28px;padding:0 12px;text-align:center;
+              box-sizing:border-box;height:28px;min-height:28px;padding:0 12px;text-align:center;
               text-decoration:none;border-color:var(--green);color:var(--green)}
   .cartao-dica .cd-botao:hover{background:rgba(80,250,123,.09)}
-  .cartao-dica.calada .cd-cab,.cartao-dica.calada .cd-pic,.cartao-dica.calada .cd-detalhe{opacity:.45}
-  .cartao-certo,.cartao-vago{display:flex;align-items:center;justify-content:center;gap:8px;
-        min-width:0;height:96px;box-sizing:border-box;padding:9px 11px;border-radius:7px}
-  .cartao-certo{border:1px solid var(--border-forte);border-left:3px solid var(--green);
-        background:var(--app-bg)}
-  .cartao-certo .cc-ic{flex:0 0 auto;font-size:14px;font-weight:700;line-height:1;color:var(--green)}
-  .cartao-certo h4{min-width:0;margin:0;font-size:12.5px;font-weight:600;color:var(--fg);
-        line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cartao-vago{border:1px dashed var(--border-forte)}
-  .nada-a-mudar{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--green)}
-  .nada-a-mudar i{width:9px;height:9px;border-radius:50%;background:currentColor}
+  .cartao-dica.calada .cd-ic,.cartao-dica.calada h4,.cartao-dica.calada .cd-pic,
+  .cartao-dica.calada .cd-detalhe{opacity:.45}
 
   .gc .ext-vaga{display:contents}
   .gc .ext-linha{grid-column:span 2;border:1px solid var(--border-sutil);
@@ -391,24 +383,12 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-abre .ds-mini{flex:0 0 76px;width:76px;height:auto}
   .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .gc-resumo{display:flex;flex-direction:column;border-top:1px solid var(--border-sutil)}
-  .gc-est{display:block;border-bottom:1px solid var(--border-sutil)}
-  .gc-est .est{display:flex;align-items:center;gap:6px;height:25.5px;min-width:0;
-               font-size:12px;color:var(--fg);white-space:nowrap}
-  .gc-est .est > b{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-                   color:var(--fg);font-weight:600}
-  .gc-est .est > .certo{margin-left:auto;font-style:normal;font-weight:700;color:var(--texto-suave)}
-  .gc-est .est > b + .certo{margin-left:0}
-  .gc-est .est.warn > b{color:var(--orange)}
   .btn.apagado{cursor:help}
   .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
   .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
 
   .gc-cabeca{border-bottom:0}
-  .gc-resumo{border-top:0}
-  .gc-est{border-bottom:0}
-  .gc-est[data-campo="est-modo"]{display:none}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
@@ -416,10 +396,24 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gn-tudo .gi{width:13px;height:13px}
   .gn-tudo .gi.emo{width:auto;height:auto;font-size:12px}
   .gc-nome .pt{display:none}
-  .gc-pe{display:flex;padding-top:6px}
-  .gc-diag{flex:1;height:28px;gap:7px;justify-content:center;text-decoration:none;font-size:12px}
-  .gc-diag .gi{color:currentColor}
-  .gc-item.off .gc-pe{display:none}
+  .gc-pe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:6px}
+  .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
+  .gc-diag{gap:7px;justify-content:center;text-decoration:none}
+  .gc-diag .gi,.gc-apoio .gi{color:currentColor}
+  .gc-apoio{position:relative;display:flex;align-items:center;padding:0;cursor:pointer}
+  .gc-apoio .gi{position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .gc-apoio::after{content:"";position:absolute;right:10px;top:50%;width:5px;height:5px;
+    border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);
+    pointer-events:none}
+  .gc-apoio select{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;
+    height:100%;min-width:0;margin:0;padding:0 19px 0 27px;border:0;border-radius:inherit;
+    background:transparent;color:inherit;font:inherit;font-size:12px;text-align:center;
+    text-align-last:center;text-overflow:ellipsis;cursor:pointer}
+  .gc-apoio select:focus{outline:none}
+  .gc-apoio:focus-within{border-color:var(--purple)}
+  .gc-apoio select option{background:var(--app-bg);color:var(--fg)}
+  .gc-item.off .gc-pe{visibility:hidden}
+  .gc-item.off .gc-quem{position:absolute;inset:0}
   .dg-cx{width:600px}
   .dg-corpo{gap:6px;overflow-y:auto}
   .dg-resumo{font-size:12.5px;color:var(--orange);font-weight:600;margin-bottom:2px}
@@ -441,8 +435,6 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .dg-l.ok{min-height:36px}
   .dg-rod{padding-top:4px}
 
-  .gc-resumo{padding-top:2px}
-  .gc-est .est{height:27px;gap:8px}
   .ferramentas .btn{width:100%;height:28px;display:flex;align-items:center;justify-content:center;
                     gap:7px;padding:0 10px;white-space:nowrap}
   .ferramentas .i.ds{width:21px}
@@ -603,6 +595,25 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
 """
 
 
+CSS += f"""
+  @keyframes lt-vez-2{{0%{{visibility:visible}}50%,100%{{visibility:hidden}}}}
+  @keyframes lt-vez-3{{0%{{visibility:visible}}33.334%,100%{{visibility:hidden}}}}
+  @keyframes lt-vez-4{{0%{{visibility:visible}}25%,100%{{visibility:hidden}}}}
+  @media (prefers-reduced-motion:reduce){{
+    .lt-trilho{{display:grid;flex:1;min-width:0;padding:0 10px 0 16px;animation:none;will-change:auto}}
+    .lt-trilho > .cartao-dica{{grid-area:1/1;min-width:0}}
+    .cartao-dica + .cartao-dica::before{{display:none}}
+    .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{{visibility:hidden;
+      animation:lt-vez-2 calc(var(--lt-n)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s) step-end infinite;
+      animation-delay:calc(var(--lt-i)*{_aba_conexoes.SEGUNDOS_DE_CADA_AVISO_PARADO}s)}}
+    .letreiro.lt-n3 .lt-trilho > .cartao-dica{{animation-name:lt-vez-3}}
+    .letreiro.lt-n4 .lt-trilho > .cartao-dica{{animation-name:lt-vez-4}}
+    .letreiro:hover .lt-trilho > .cartao-dica,
+    .letreiro:focus-within .lt-trilho > .cartao-dica{{animation-play-state:paused}}
+  }}
+"""
+
+
 LARG_NOME = 220
 CSS += (f"\n  .gc-cabeca,\n"
         f"  .gc .ext-linha{{--larg-nome:{LARG_NOME}px}}\n")
@@ -705,12 +716,10 @@ def nome_do_lugar_vazio(c):
             f'{_pacote_base.SEM_NINGUEM_AQUI}')
 
 
-ESTADOS_DA_LINHA = ("est-mic", "est-som", "est-modo", "est-visto")
 DONO_DICA = ("Escreva o nome de quem joga com este controle. O nome fica no controle: "
              "vale em qualquer entrada e adaptador. Apague para voltar a «P N».")
 from types import SimpleNamespace  # noqa: E402
 
-_DECLARACAO_DO_ENSAIO = SimpleNamespace(controles={}, orcamento=SimpleNamespace(teto=None))
 DICAS_DA_CENA = _dicas_da_cena()
 
 
@@ -732,27 +741,6 @@ def _opcoes_do_apoio_da_cena(c):
             apoia=_pacote08._so_hex(ENDERECO_DA_CENA.format(v)))
         for k, v in APOIO_NA_CENA.items()})
     return _pacote08.opcoes_do_apoio(ENDERECO_DA_CENA.format(c["jogador"]), mesa, declarado)
-
-
-def _estado_do_ensaio(c):
-    """Os quatro selos da cena, pelo MESMO dono que o produto chama a cada tique."""
-    radio = e_radio(c)
-    vivo = {"uniq": "", "transport": "bt" if radio else "usb",
-            "battery_pct": DA_CONTROLES[c["pref"]]["bat"], "hz_movimento": 480,
-            "hz_voz": 1 if radio else None, "speaker": {"volume": 100, "muted": False}}
-    principal = _o_apoio_da_cena(c)
-    return _pacote08.estado_do_controle(
-        vivo, {"mascara": c["mascara"]}, {"native_mode": False}, _DECLARACAO_DO_ENSAIO,
-        _MODO_DA_CENA, f"P{principal}" if principal is not None else "")
-
-
-def _modo_da_cena():
-    from hefesto_dualsense4unix.app.actions.jogar import painel as _painel
-
-    return next(ch.rotulo for ch in _painel.CHIPS_DA_ESCADA if ch.chave == "dualsense")
-
-
-_MODO_DA_CENA = _modo_da_cena()
 
 
 def linha_do_controle(c):
@@ -802,7 +790,6 @@ def linha_do_controle(c):
     tinta = ("" if (no_radio or not conectado)
              else f' style="color:{cor_da_zona(c["cor"])}"')
     barra = f'<i class="gc-cor" data-campo="plastico" data-hef-alvo="cor"{tinta}></i>'
-    estado = _estado_do_ensaio(c) if conectado else {}
     marca = "" if conectado else ' off'
     diz = "" if conectado else ' data-conectado="nao"'
 
@@ -826,10 +813,7 @@ def linha_do_controle(c):
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html">{vale(_pacote08.nome_com_a_bateria(_pacote08.rotulo_curto_do_controle(c), DA_CONTROLES[c["pref"]]["bat"]), nome_do_lugar_vazio(c))}</span>
               </div>
             </div>
-            <div class="gc-resumo">
-{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.linha_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}
-            </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a>{_pacote08.caixa_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}</div>
           </div>'''
 
 
@@ -2752,6 +2736,16 @@ if __name__ == "__main__":
     _exigir(_CARTOES <= _dicas.CARTOES_VISIVEIS,
             f"o desenho tem {_CARTOES} cartões de dica; a fileira mostra {_dicas.CARTOES_VISIVEIS}, "
             "sem «mais N»")
+    _VEZES = set(re.findall(r"@keyframes lt-vez-(\d+)", _HTML))
+    _exigir({str(n) for n in range(2, _dicas.CARTOES_VISIVEIS + 1)} == _VEZES,
+            f"o letreiro com o movimento reduzido tem a vez de {sorted(_VEZES)} avisos, e o "
+            f"exame mostra até {_dicas.CARTOES_VISIVEIS}: o aviso sem vez nunca aparece")
+    _CORRE = re.search(r"@keyframes lt-corre\{([^}]*\}[^}]*\})\}", _HTML)
+    _exigir(_CORRE is not None and re.findall(r"\{(\w+):", _CORRE.group(1)) == ["transform"] * 2,
+            "o letreiro corre por outra propriedade que não o `transform`: a janela repinta "
+            "a cada quadro")
+    _exigir(".letreiro{" in _HTML and "var(--red)" not in _HTML.split(".letreiro{", 1)[1].split(
+        "@keyframes lt-corre", 1)[0], "o letreiro dos avisos ficou vermelho")
 
     _MARCADOS = _HTML.count('data-campo="alvo-aberto" data-hef-alvo="marcado"')
     _exigir(len(MESA) + 1 == _MARCADOS,

@@ -31,7 +31,7 @@ from hefesto_dualsense4unix.interface import hefesto_vivo, onde
 
 ABA = "08-conexoes.html"
 
-POR_CONTROLE = ("nome", "est-mic")
+POR_CONTROLE = ("nome", "apoio-opcoes")
 DA_PAGINA = ("confissao-nada", "confissao-conta")
 
 ROTEIRO = r"""

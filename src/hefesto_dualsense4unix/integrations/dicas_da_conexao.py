@@ -61,7 +61,6 @@ ROTULO_MOVER = "Mover"
 ROTULO_VOLTAR_A_MOSTRAR = "Mostrar"
 ROTULO_PAREAR = "Parear"
 
-NADA_A_MUDAR = "Tudo certo"
 SEM_CAUSA_DA_QUEDA = "A placa saiu do barramento e voltou; o diário do kernel não diz a causa."
 
 DA_ORDEM: dict[str, tuple[str, str, str]] = {
@@ -371,7 +370,6 @@ __all__ = [
     "GRAVE",
     "MAPA",
     "MOVER",
-    "NADA_A_MUDAR",
     "NOTA",
     "PALAVRAS_NO_TITULO",
     "Acao",  # (noqa-acento)

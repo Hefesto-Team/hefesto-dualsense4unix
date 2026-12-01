@@ -530,10 +530,10 @@ def test_o_cartao_do_apoio_diz_apoio_e_o_jogo_o_ve_como_o_principal() -> None:
     campos = a08.campos_do_apoio(UNIQ_P2, eu, _mesa_da_tela(), _declaracao(), {CHAVE_P2: 1})
     assert campos["numero"] == "Apoio"
     assert campos["numero-dica"] == "Apoia o P1: não ganha número nem controle no jogo"
-    visto = a08.estado_do_controle(
+    visto = a08.itens_do_cartao(
         {"uniq": UNIQ_P2, "transport": "bt"}, eu, {"native_mode": True}, _declaracao(),
         "Nativo", "P1",
-    )["est-visto"]
+    )[1].texto
     assert "P1" in visto and "Xbox" not in visto
 
 
@@ -542,10 +542,10 @@ def test_o_cartao_de_quem_nao_apoia_ninguem_segue_o_numero_de_sempre() -> None:
     campos = a08.campos_do_apoio(UNIQ_P2, eu, _mesa_da_tela(), _declaracao(), {})
     assert campos["numero"] == "P2"
     assert campos["numero-dica"] == ""
-    visto = a08.estado_do_controle(
+    visto = a08.itens_do_cartao(
         {"uniq": UNIQ_P2, "transport": "bt"}, eu, {"native_mode": True}, _declaracao(),
         "Nativo",
-    )["est-visto"]
+    )[1].texto
     assert "Xbox 360" in visto
 
 
@@ -603,15 +603,14 @@ def test_o_gesto_diz_a_recusa_do_daemon_em_vez_de_calar() -> None:
         _gesto()(_ctx(), _clique(UNIQ_P1), _Ponte((False, "não deu")))
 
 
-def test_o_cartao_do_desenho_tem_a_linha_apoia_e_o_apoio_no_lugar_do_numero() -> None:
-    linha = a08.linha_do_apoio_no_cartao("<option>Ninguém</option>")
-    assert 'data-gesto="apoio-de"' in linha and 'data-dica="Apoia"' in linha
-    assert a08.ICONES_DO_SELO["Apoia"] in linha and ">Apoia<" not in linha
+def test_o_cartao_do_desenho_tem_a_caixa_apoia_e_o_apoio_no_lugar_do_numero() -> None:
+    caixa = a08.caixa_do_apoio_no_cartao("<option>Ninguém</option>")
+    assert 'data-gesto="apoio-de"' in caixa and f'data-dica="{a08.DICA_DO_APOIO}"' in caixa
+    assert a08.ICONES_DO_SELO["Apoia"] in caixa and ">Apoia<" not in caixa
     pagina = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
     assert pagina.count('data-gesto="apoio-de"') == 4
     assert pagina.count(">Apoio</span></label>") == 1
     assert "Apoia o P1: não ganha número nem controle no jogo" in pagina
-    assert '<b>P1</b></span></span>' in pagina
 
 
 class _PonteComNumero(_Ponte):

@@ -79,16 +79,14 @@ def test_cada_ajuste_do_exame_vira_um_cartao_e_o_certo_vira_a_linha_do_fim() -> 
     assert 'class="cd-pic"' not in html, "sem destino não há de→para"
 
 
-def test_sem_ajuste_o_painel_diz_que_nao_ha_o_que_mudar() -> None:
-    from hefesto_dualsense4unix.integrations.dicas_da_conexao import NADA_A_MUDAR
+def test_sem_ajuste_o_letreiro_some() -> None:
     from hefesto_dualsense4unix.integrations.exame_da_mesa import ESTADO_CERTO
 
     a08 = _a08()
     for vivos in ([], [_item("energia_do_radio", ESTADO_CERTO)]):
         painel = a08._o_painel_das_dicas(vivos, None)
         assert painel.vazio
-        assert NADA_A_MUDAR in a08._html_das_dicas(vivos, None)
-    assert NADA_A_MUDAR == "Tudo certo"
+        assert a08._html_das_dicas(vivos, None) == ""
 
 
 def test_a_ordem_com_destino_traz_o_de_para_e_a_calada_vai_para_o_fim(

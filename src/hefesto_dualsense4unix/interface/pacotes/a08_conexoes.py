@@ -1499,13 +1499,11 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
 
     nomes = nome_do_jogador.nomes_dos_donos()
     apoios = apoios_da_mesa(st)
-    modo_da_mesa: str | None = None
     colunas = {}
     comeco_da_gestao = time.perf_counter()
     for c in ctx.conectados:
         uniq = str(c.get("uniq") or "")
         eu = da_mesa.get(uniq) or {}
-        principal = apoios.get(_so_hex(uniq))
         colunas[uniq] = {
             "via": (c.get("transport") or "").upper(),
             "bateria": _texto_da_bateria(c.get("battery_pct")),
@@ -1516,11 +1514,6 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
             "ponte": bool(c.get("uniq") in (st.get("pontes_confirmadas") or {})),
             "fragil": bool(c.get("uniq") in (st.get("native_bt_fragil_controles") or [])),
         }
-        if modo_da_mesa is None:
-            modo_da_mesa = modo_da_fileira(st)
-        colunas[uniq].update(estado_do_controle(
-            c, eu, st, declaracao, modo_da_mesa,
-            f"P{principal}" if principal is not None else ""))
         colunas[uniq].update(campos_do_apoio(uniq, eu, ctx.mesa, declaracao, apoios))
         colunas[uniq]["dono"] = dono_na_linha(nomes, uniq, eu.get("jogador"), eu.get("nome"))
     medida.somar("gestão", comeco_da_gestao)
@@ -6171,27 +6164,13 @@ _TRACOS_DO_SELO = {
 }
 ICONES_DO_SELO = {nome: _SVG_DO_SELO.format(tracos) for nome, tracos in _TRACOS_DO_SELO.items()}
 MODO_NATIVO = "Nativo"
+TITULO_DO_MICROFONE = "Microfone"
+TITULO_DO_VISTO = "Visto como"
+MIC_DESLIGADO = "Desligado por escolha"
+MIC_MUDO = "Mudo no controle"
+MIC_SEM_PONTE = "Bluetooth sem ponte: a voz não chega"
+MIC_CHEGA = "Chega ao computador"
 MODO_PELO_HEFESTO = "Pelo Hefesto"
-
-
-def selo_do_estado(rotulo: str, valor: str = "", estado: str = "ok", dica: str = "") -> str:
-    """Um selo da linha: «Mic ✓», «Bateria 64% · carregando», «Visto como Xbox 360».
-
-    `dica` é o `title` do selo inteiro, para o que a linha não cabe dizer (a Mira diz os números).
-    O valor ganha a primeira letra maiúscula aqui, o dono único («Mudo», «Sem ponte»): ele fica
-    sozinho à direita da linha, e a tela abre todo texto com maiúscula (19/10/2026).
-    """
-    icone = ICONES_DO_SELO.get(rotulo, "")
-    miolo = icone or html.escape(rotulo)
-    if icone:
-        dica = f"{rotulo}. {dica}" if dica else rotulo
-    if valor:
-        miolo += f" <b>{html.escape(valor[:1].upper() + valor[1:])}</b>"
-    if estado == "ok":
-        miolo += f' <i class="certo">{CERTO}</i>'
-    classe = f"est {estado}" if estado else "est"
-    titulo = f' data-dica="{html.escape(dica, quote=True)}"' if dica else ""
-    return f'<span class="{classe}"{titulo}>{miolo}</span>'
 
 
 def modo_da_fileira(st: dict[str, Any]) -> str:
@@ -6220,15 +6199,16 @@ def modo_da_fileira(st: dict[str, Any]) -> str:
     return MODO_PELO_HEFESTO
 
 
-def estado_do_controle(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
-                       declaracao: Any, modo: str | None = None,
-                       apoia_o: str = "") -> dict[str, str]:
-    """Os selos de UM controle, lidos do daemon vivo e da declaração.
+def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
+                    declaracao: Any, modo: str | None = None,
+                    apoia_o: str = "") -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
+    """O microfone e o «Visto como» de UM controle, como linhas do Diagnóstico.
 
-    `c` é a entrada do `state_full` (o `ctx.conectados`), `eu` a da mesa (número e máscara por
+    Eram as linhas do cartão até 01/12/2026, quando o cartão ficou com o desenho e os dois botões.
+    `c` é a entrada do daemon (o `ctx.conectados`), `eu` a da mesa (número e máscara por
     aparelho), `st` o estado inteiro. Vale para todo transporte e todo modo: nenhum ramo pergunta
-    qual é o controle nem quantos há. Do microfone, só o selo (D-O-ESCOPO-DO-MIC-SAIU-DA-08).
-    `apoia_o` é o número do jogador que este controle apoia («P1»): o jogo o vê como ele.
+    qual é o controle nem quantos há. `apoia_o` é o número do jogador que este controle apoia
+    («P1»): o jogo o vê como ele.
     """
     uniq = str(c.get("uniq") or "")
     via = str(c.get("transport") or "").lower()
@@ -6236,30 +6216,21 @@ def estado_do_controle(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any]
     audio: dict[str, Any] = audio_lido if isinstance(audio_lido, dict) else {}
 
     if not _mic_declarado(declaracao, uniq):
-        mic = selo_do_estado("Mic", "desligado")
+        mic = ItemDoDiagnostico(TITULO_DO_MICROFONE, MIC_DESLIGADO, CERTO_NO_DIAGNOSTICO)
     elif audio.get("mic_mudo") is True:
-        mic = selo_do_estado("Mic", "mudo")
+        mic = ItemDoDiagnostico(TITULO_DO_MICROFONE, MIC_MUDO, A_CONFERIR)
     elif via == "bt" and uniq not in (st.get("pontes_confirmadas") or {}) \
             and not c.get("hz_voz"):
-        mic = selo_do_estado("Mic", "sem ponte", "warn")
+        mic = ItemDoDiagnostico(TITULO_DO_MICROFONE, MIC_SEM_PONTE, AVISO)
     else:
-        mic = selo_do_estado("Mic")
-
-    fala = c.get("speaker") if isinstance(c.get("speaker"), dict) else None
-    if fala is None:
-        som = selo_do_estado("Som", TRAVESSAO_DA_LINHA, "")
-    elif fala.get("muted"):
-        som = selo_do_estado("Som", "mudo")
-    else:
-        som = selo_do_estado("Som")
+        mic = ItemDoDiagnostico(TITULO_DO_MICROFONE, MIC_CHEGA, CERTO_NO_DIAGNOSTICO)
 
     modo_lido = modo if modo is not None else modo_da_fileira(st)
-    modo_da_linha = ""
-    visto = selo_do_estado(
-        "Visto como", apoia_o or str(eu.get("mascara") or TRAVESSAO_DA_LINHA), "",
-        f"Modo de conexão: {modo_lido}")
-
-    return {"est-mic": mic, "est-som": som, "est-modo": modo_da_linha, "est-visto": visto}
+    quem = f"Como o {apoia_o}" if apoia_o else str(eu.get("mascara") or "")
+    modo_da_linha = f"Modo de conexão: {modo_lido}"
+    visto = (ItemDoDiagnostico(TITULO_DO_VISTO, f"{quem} · {modo_da_linha}", CERTO_NO_DIAGNOSTICO)
+             if quem else ItemDoDiagnostico(TITULO_DO_VISTO, modo_da_linha, A_CONFERIR))
+    return mic, visto
 
 
 def nome_com_a_bateria(rotulo: str, pct: object) -> str:
@@ -6510,7 +6481,6 @@ TITULO_DO_APOIO = "Apoia"
 NINGUEM_APOIA = "Ninguém"
 NUMERO_DO_APOIO = "Apoio"
 DICA_DO_APOIO = "Os dois comandam o mesmo jogador; a vibração fica no principal"
-LARGURA_DA_LISTA_DO_APOIO = 132
 
 
 def dica_do_numero_do_apoio(principal: str) -> str:
@@ -6518,15 +6488,13 @@ def dica_do_numero_do_apoio(principal: str) -> str:
     return f"Apoia o {principal}: não ganha número nem controle no jogo"
 
 
-def linha_do_apoio_no_cartao(opcoes: str = "") -> str:
-    """A linha «Apoia» do cartão: a lista dos outros controles, para escolher quem este ajuda."""
+def caixa_do_apoio_no_cartao(opcoes: str = "") -> str:
+    """A caixa «Apoia» do cartão, ao lado do «Diagnóstico»: a lista dos outros controles."""
     return (
-        f'<span class="gc-est"><span class="est" data-dica="{TITULO_DO_APOIO}">'
+        f'<label class="btn gc-apoio" data-dica="{DICA_DO_APOIO}">'
         f'{ICONES_DO_SELO[TITULO_DO_APOIO]}'
-        '<select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" '
-        'data-hef-alvo="html" aria-label="Apoia o controle de" '
-        f'data-dica="{DICA_DO_APOIO}" style="margin-left:auto;height:24px;line-height:1.2;'
-        f'width:{LARGURA_DA_LISTA_DO_APOIO}px">{opcoes}</select></span></span>')
+        '<select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" '
+        f'aria-label="Apoia o controle de">{opcoes}</select></label>')
 
 
 def _o_nome_na_lista(eu: dict[str, Any]) -> str:
@@ -7178,11 +7146,17 @@ def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
 
 
 def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
-                         zona_atual: int = 0) -> FichaDoDiagnostico:
-    """O que o Hefesto já mede de um controle, em todo modo; o não lido fica «Para conferir»."""
+                         zona_atual: int = 0,
+                         do_cartao: tuple[ItemDoDiagnostico, ...] = ()) -> FichaDoDiagnostico:
+    """O que o Hefesto já mede de um controle, em todo modo; o não lido fica «Para conferir».
+
+    `do_cartao` são as linhas que saíram do cartão (o `itens_do_cartao`): o microfone e o «Visto
+    como».
+    """
     analogicos, zona, procurando = _itens_dos_analogicos(m, agora, zona_atual)
     itens = [_item_do_firmware(entrada), *analogicos,
-             _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada)]
+             _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada),
+             *do_cartao]
     ordem = {AVISO: 0, CERTO_NO_DIAGNOSTICO: 1, A_CONFERIR: 2}
     itens.sort(key=lambda i: ordem[i.estado])
     return FichaDoDiagnostico(nome=nome, itens=tuple(itens), zona_morta=zona,
@@ -7246,7 +7220,18 @@ def _ficha_de_agora(ctx: Contexto, agora: float) -> FichaDoDiagnostico | None:
         return None
     uniq = str(examinado[2].get("uniq") or "")
     return ficha_do_diagnostico(
-        _DIAGNOSTICO, examinado[2], examinado[1], agora, _zona_morta_de_agora(ctx, uniq))
+        _DIAGNOSTICO, examinado[2], examinado[1], agora, _zona_morta_de_agora(ctx, uniq),
+        do_cartao=_o_cartao_de_agora(ctx, examinado[2]))
+
+
+def _o_cartao_de_agora(ctx: Contexto, entrada: dict[str, Any]) -> tuple[ItemDoDiagnostico, ...]:
+    """O microfone e o «Visto como» do controle examinado, do daemon, da mesa e da declaração."""
+    uniq = str(entrada.get("uniq") or "")
+    eu = next((m for m in ctx.mesa if str(m.get("uniq") or "") == uniq), {})
+    st = ctx.state if isinstance(ctx.state, dict) else {}
+    principal = apoios_da_mesa(st).get(_so_hex(uniq))
+    return itens_do_cartao(entrada, eu, st, _declaracao(), None,
+                           f"P{principal}" if principal is not None else "")
 
 
 def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
@@ -7269,12 +7254,22 @@ def entrada_do_ensaio_do_diagnostico() -> dict[str, Any]:
             "lightbar_rgb": [255, 0, 0], "speaker": {"muted": False}}
 
 
+def itens_do_cartao_do_ensaio() -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
+    """O microfone e o «Visto como» do controle que o desenho mostra, no modo DualSense aceso."""
+    from hefesto_dualsense4unix.app.actions.jogar import painel
+
+    modo = next(str(ch.rotulo) for ch in painel.CHIPS_DA_ESCADA if ch.chave == "dualsense")
+    return itens_do_cartao(entrada_do_ensaio_do_diagnostico(), {"mascara": "DualSense"}, {}, None,
+                           modo)
+
+
 def html_do_diagnostico(cena: dict[str, Any]) -> str:
     """A janela «Diagnóstico» (D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA), numa linha só."""
     opcoes = _quem_recebe(cena)
     m, _ = medida_do_ensaio()
     ficha = ficha_do_diagnostico(m, entrada_do_ensaio_do_diagnostico(),
-                                 opcoes[0][1] if opcoes else "", SEGUNDOS_DO_REPOUSO)
+                                 opcoes[0][1] if opcoes else "", SEGUNDOS_DO_REPOUSO,
+                                 do_cartao=itens_do_cartao_do_ensaio())
     quem = "".join(f'<option value="{_x(k)}"{" selected" if i == 0 else ""}>{_x(n)}</option>'
                    for i, (k, n) in enumerate(opcoes))
     return (
