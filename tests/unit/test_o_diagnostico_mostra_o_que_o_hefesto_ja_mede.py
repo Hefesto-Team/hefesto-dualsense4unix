@@ -328,10 +328,10 @@ def test_o_resultado_copiado_passa_pela_mascara_mesmo_com_endereco_no_nome(
     monkeypatch.setattr(area_de_transferencia, "por", lambda t: copiado.append(t) or True)
     monkeypatch.setattr(a08, "_zona_morta_de_agora", lambda ctx, u: 0)
     ctx = _examinado(a08, MESA[1], 135)
-    ctx.mesa[1]["nome"] = "Starlight Blue 02:fe:aa:12:34:56"
+    ctx.mesa[1]["nome"] = "Starlight Blue 02:fe:00:12:34:56"
     a08.diagnostico_copiar(ctx, {}, _Ponte())
     assert copiado and "Starlight Blue" in copiado[0]
-    assert "12:34:56" not in copiado[0] and "02:fe:aa" not in copiado[0].lower()
+    assert "12:34:56" not in copiado[0] and "02:fe:00:12" not in copiado[0].lower()
 
 
 def test_a_janela_desenhada_sai_do_mesmo_dono_que_pinta(a08: Any) -> None:
