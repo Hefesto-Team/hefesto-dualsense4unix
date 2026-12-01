@@ -772,17 +772,19 @@
   .hef-modo .degrau.on[data-hef-quando="navegacao"]{
     border-color:#ffb86c;background:rgba(255,184,108,.13);color:#ffd9b0}
   .hef [data-gesto]{min-height:24px}
-  .hef .pp-linha{display:flex;align-items:center;gap:9px;min-height:26px;margin-top:8px;padding-top:8px;
-    border-top:1px solid var(--border-sutil);font-size:12px;color:var(--texto-suave);
-    text-decoration:none;cursor:pointer}
-  .hef .pp-linha:hover{color:var(--fg)}
-  .pp-linha .selo{flex:0 0 84px;box-sizing:border-box;text-align:center;font:600 12px 'JetBrains Mono',monospace;
-    padding:2px 7px;border-radius:4px}
-  .pp-linha .selo .sg{margin-right:4px;font-weight:700}
-  .pp-linha .selo.nt{background:var(--comment);color:var(--app-bg)}
-  .pp-linha .selo.ok{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
-  .pp-linha:not(.pronto) .selo.ok,.pp-linha.pronto .selo.nt{display:none}
-  .pp-linha .txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .miolo > .pp-intro{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:46px;
+    box-sizing:border-box;padding:0 10px 0 16px;border:1px solid var(--cyan);border-radius:9px;
+    background:rgba(139,233,253,.10);color:var(--fg);font-size:13px;text-decoration:none;cursor:pointer}
+  .miolo > .pp-intro:hover{background:rgba(139,233,253,.16)}
+  .pp-intro .pp-g{color:var(--cyan);font-weight:700}
+  .pp-intro .pp-tit{color:var(--cyan);font-weight:600;font-size:13.5px;white-space:nowrap}
+  .pp-intro .pp-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pp-intro .pp-seguir{margin-left:auto;flex:none;display:inline-flex;align-items:center;height:28px;
+    padding:0 14px;border-radius:7px;border:1px solid var(--cyan);color:var(--cyan);font-size:12.5px;
+    font-weight:600}
+  .miolo > .pp-intro.pronto{display:none}
+  .miolo:has(> .pp-intro:not(.pronto)) > .quadro{opacity:.38;filter:grayscale(1);pointer-events:none;
+    user-select:none}
   .degrau.sem-dono{border-style:dashed;color:var(--fg);cursor:not-allowed}
   .degrau.sem-dono:hover{border-color:var(--linha);color:var(--fg)}
   .degrau.sem-dono i{border-style:dashed}
@@ -1095,6 +1097,9 @@ body.por-controle .rot-linha{height:24px !important;min-height:24px !important;m
   </div>
   <div class="miolo">
 
+    <a class="pp-intro" href="primeiros-passos.html" data-campo="primeiros-passos" data-hef-alvo="classe" data-hef-classe="pronto" data-hef-quando="PRONTO"
+       data-dica="Abre os Primeiros passos; os controles aparecem quando acabar"><span class="pp-g">○</span><span class="pp-tit">Primeiros passos</span><span class="pp-txt" data-campo="primeiros-passos-texto" data-hef-alvo="texto">Falta medir as entradas USB</span><span class="pp-seguir">Continuar</span></a>
+
     <div class="quadro hef-q">
       <input type="radio" name="hefesto" id="hef-ligado" class="hef-rd" checked>
       <input type="radio" name="hefesto" id="hef-desligado" class="hef-rd">
@@ -1140,9 +1145,6 @@ body.por-controle .rot-linha{height:24px !important;min-height:24px !important;m
         </div>
 
         <div class="ressalva" data-campo="cadeado-cego" data-hef-alvo="html"><i class="nada"></i></div>
-
-        <a class="saude pp-linha" href="primeiros-passos.html" data-campo="primeiros-passos" data-hef-alvo="classe" data-hef-classe="pronto" data-hef-quando="PRONTO"
-           data-dica="Abre a página dos Primeiros passos"><span class="selo nt"><span class="sg">◆</span>NOTA</span><span class="selo ok"><span class="sg">✓</span>OK</span><span class="txt" data-campo="primeiros-passos-texto" data-hef-alvo="texto">Primeiros passos: falta medir as entradas</span></a>
 
       </div>
     </div>
