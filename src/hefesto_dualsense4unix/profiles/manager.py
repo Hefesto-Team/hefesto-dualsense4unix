@@ -1413,11 +1413,7 @@ class ProfileManager:
         return estado
 
     def _alvos_da_secao(self, uniq: str | None) -> list[str | None]:
-        """O `uniq` pedido; sem ele, cada controle conectado, ou `[None]` sem a lista da mesa.
-
-        O controle sem endereço só se alcança por `None` (o da fita ou o primário), que vem à
-        frente para os de endereço escreverem por cima.
-        """
+        """O `uniq` pedido; sem ele, os conectados, com `None` à frente se falta um endereço."""
         if uniq:
             return [uniq]
         listar = getattr(getattr(self, "controller", None), "alvos_conectados", None)
@@ -1542,7 +1538,6 @@ class ProfileManager:
     def _cada_um_por_cima(
         self, uniq: str | None, reaplicar: Callable[[str | None], str | None]
     ) -> str | None:
-        """`reaplicar(uniq)`; sem `uniq`, depois `reaplicar` de cada controle de endereço."""
         estado = reaplicar(uniq)
         if uniq:
             return estado
