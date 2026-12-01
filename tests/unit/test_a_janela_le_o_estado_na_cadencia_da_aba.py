@@ -130,9 +130,9 @@ def test_a_navegacao_interna_na_frente_anda_a_cada_tique() -> None:
     piloto.pagina = "05-vibracao.html"
     piloto._estado_vivo = SimpleNamespace(ativa=lambda: True)
     ligada = {"navegacao": {"interna_ligada": True}}
-    assert piloto._a_aba_mostra_o_aparelho_vivo(ligada)
-    assert not piloto._a_aba_mostra_o_aparelho_vivo({})
+    assert hv.a_aba_mostra_o_aparelho_vivo(piloto, ligada)
+    assert not hv.a_aba_mostra_o_aparelho_vivo(piloto, {})
     piloto._estado_vivo = SimpleNamespace(ativa=lambda: False)
-    assert not piloto._a_aba_mostra_o_aparelho_vivo(ligada)
+    assert not hv.a_aba_mostra_o_aparelho_vivo(piloto, ligada)
     piloto.pagina = "03-gatilhos.html"
-    assert piloto._a_aba_mostra_o_aparelho_vivo({})
+    assert hv.a_aba_mostra_o_aparelho_vivo(piloto, {})

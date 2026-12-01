@@ -2065,6 +2065,25 @@ def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[s
     return carga
 
 
+def a_aba_mostra_o_aparelho_vivo(piloto: Any, st: dict[str, Any]) -> bool:
+    """A aba pinta o aparelho vivo, ou a Navegação Interna anda a janela na frente pelo controle."""
+    if piloto.pagina in ABAS_COM_O_APARELHO_VIVO:
+        return True
+    nav = st.get("navegacao") if isinstance(st, dict) else None
+    leitor = getattr(piloto, "_estado_vivo", None)
+    return bool(isinstance(nav, dict) and nav.get("interna_ligada")
+                and leitor is not None and leitor.ativa())
+
+
+def a_carga_e_devida(piloto: Any, viva: bool, estado_novo: bool) -> bool:
+    """O tique prepara o contexto e pede a carga: a cada tique na aba viva; nas outras, com
+    estado novo, com a pintura esquecida (gesto, troca de aba) ou no tique lento."""
+    if viva or estado_novo or getattr(piloto, "_pintada", None) is None:
+        return True
+    pedida_em = getattr(piloto, "_carga_pedida_em", 0.0)
+    return _agora(piloto) - pedida_em >= _segundos_do_tique_lento()
+
+
 def _a_carga_montada_no_fundo(piloto: Any, ctx: Any, para_pref: dict[str, str],
                               pedir: bool = True) -> dict[str, Any] | None:
     """A última carga pronta da aba do `piloto`, e, com `pedir`, a próxima ao fio `hefesto-pacote`.
@@ -2861,22 +2880,6 @@ class Piloto:
         self._geracao_na_volta = None
         return False
 
-    def _a_aba_mostra_o_aparelho_vivo(self, st: dict[str, Any]) -> bool:
-        """A aba pinta o aparelho vivo, ou a Navegação Interna anda a janela na frente pelo controle."""
-        if self.pagina in ABAS_COM_O_APARELHO_VIVO:
-            return True
-        nav = st.get("navegacao") if isinstance(st, dict) else None
-        return bool(isinstance(nav, dict) and nav.get("interna_ligada")
-                    and self._estado_vivo.ativa())
-
-    def _a_carga_e_devida(self, viva: bool, estado_novo: bool) -> bool:
-        """O tique prepara o contexto e pede a carga: a cada tique na aba viva; nas outras, com
-        estado novo, com a pintura esquecida (gesto, troca de aba) ou no tique lento."""
-        if viva or estado_novo or self._pintada is None:
-            return True
-        pedida_em = getattr(self, "_carga_pedida_em", 0.0)
-        return _agora(self) - pedida_em >= _segundos_do_tique_lento()
-
     def _o_que_mandar(self, carga: dict[str, Any]) -> dict[str, Any]:
         """A carga que ESTE tique manda à página: inteira, só a diferença, ou nada."""
         agora = _achatar_a_carga(carga)
@@ -2918,12 +2921,13 @@ class Piloto:
 
                 self.ponte.perguntar(LER_CAMPOS, mediu)
         t0 = time.perf_counter()
-        geracao = self._geracao_vista
+        geracao = getattr(self, "_geracao_vista", 0)
         st = self._estado_do_tique()
-        viva = self._a_aba_mostra_o_aparelho_vivo(st)
-        self._estado_vivo.definir_intervalo(
-            TIQUE_MS / 1000.0 if viva else _segundos_do_tique_lento())
-        devida = self._a_carga_e_devida(viva, geracao != self._geracao_vista)
+        viva = a_aba_mostra_o_aparelho_vivo(self, st)
+        leitor = getattr(self, "_estado_vivo", None)
+        if leitor is not None:
+            leitor.definir_intervalo(TIQUE_MS / 1000.0 if viva else _segundos_do_tique_lento())
+        devida = a_carga_e_devida(self, viva, geracao != getattr(self, "_geracao_vista", 0))
         if devida or getattr(self, "_para_pref_de_agora", None) is None:
             try:
                 ctx, para_pref = self._contexto(st)
