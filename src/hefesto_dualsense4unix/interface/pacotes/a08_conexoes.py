@@ -7177,9 +7177,7 @@ def _item_da_bateria(entrada: dict[str, Any]) -> ItemDoDiagnostico:
     estado = entrada.get("battery_state")
     if bateria_acabando(pct, estado):
         return ItemDoDiagnostico("Bateria", f"{pct}%: carregue logo", AVISO)
-    pelo_cabo = str(entrada.get("transport") or "").lower() == "usb"
-    carga = {"carregando": ", carregando pelo cabo" if pelo_cabo else ", carregando",
-             "cheio": ", cheia"}.get(str(estado or ""), "")
+    carga = {"carregando": ", carregando", "cheio": ", cheia"}.get(str(estado or ""), "")
     return ItemDoDiagnostico("Bateria", f"{pct}%{carga}", CERTO_NO_DIAGNOSTICO)
 
 
@@ -7207,7 +7205,7 @@ def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
     alcanca = entrada.get("haptica_alcanca")
     if alcanca is False:
         itens.append(ItemDoDiagnostico(
-            "Háptica", "Pelo rádio, no modo nativo e sem ponte, a háptica não chega", AVISO))
+            "Háptica", "Bluetooth sem ponte, no modo nativo: a háptica não chega", AVISO))
     elif alcanca is True:
         chegam.append("háptica")
     if entrada.get("lightbar_disputada") is True:
@@ -7271,8 +7269,8 @@ def _html_do_item(i: ItemDoDiagnostico) -> str:
         botao = (f'<button type="button" class="btn{verde}" data-gesto="{_x(i.gesto)}"{dica}>'
                  f"{_x(i.botao)}</button>")
     return (f'<div class="dg-l {classe}"><span class="dg-st">{ICONES_DO_DIAGNOSTICO[i.estado]}'
-            f'</span><span class="dg-o"><b>{_x(i.titulo)}</b><small>{_x(i.texto)}</small></span>'
-            f"{botao}</div>")
+            f'</span><span class="dg-o"><b>{_x(i.titulo)}</b>'
+            f'<span class="dg-t">{_x(i.texto)}</span></span>{botao}</div>')
 
 
 def html_do_diagnostico_da_ficha(ficha: FichaDoDiagnostico | None) -> str:
@@ -7322,7 +7320,7 @@ def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str
 
 
 def entrada_do_ensaio_do_diagnostico() -> dict[str, Any]:
-    """O controle que o desenho mostra: firmware antigo, cabo, carregando e o esquerdo a 6 %."""
+    """O controle que o desenho mostra: firmware antigo, USB, carregando e o esquerdo a 6 %."""
     from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
 
     return {"firmware": LIMITE_DA_VIBRACAO_V2 - 1, "transport": "usb", "battery_pct": 100,

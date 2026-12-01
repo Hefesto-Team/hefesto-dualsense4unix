@@ -180,14 +180,14 @@ def test_o_firmware_mais_velho_que_o_da_tabela_avisa_e_o_igual_fica_certo(a08: A
     assert _por_titulo(edge)["Firmware 0x0001"].estado == a08.CERTO_NO_DIAGNOSTICO
 
 
-def test_a_bateria_acabando_avisa_e_a_no_cabo_diz_que_carrega(a08: Any) -> None:
+def test_a_bateria_acabando_avisa_e_a_que_carrega_nao(a08: Any) -> None:
     acabando = a08.ficha_do_diagnostico(
         None, {"battery_pct": 20, "battery_state": "descarregando", "transport": "bt"}, "x", 0)
     no_cabo = a08.ficha_do_diagnostico(
         None, {"battery_pct": 20, "battery_state": "carregando", "transport": "usb"}, "x", 0)
     assert _por_titulo(acabando)["Bateria"].estado == a08.AVISO
     assert _por_titulo(no_cabo)["Bateria"].estado == a08.CERTO_NO_DIAGNOSTICO
-    assert _por_titulo(no_cabo)["Bateria"].texto == "20%, carregando pelo cabo"
+    assert _por_titulo(no_cabo)["Bateria"].texto == "20%, carregando"
 
 
 def test_o_radio_que_engasga_e_a_haptica_que_nao_chega_avisam(a08: Any) -> None:
