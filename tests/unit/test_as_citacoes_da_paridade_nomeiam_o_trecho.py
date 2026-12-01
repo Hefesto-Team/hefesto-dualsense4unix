@@ -36,9 +36,9 @@ TETO_DA_CRUA_POR_COLUNA = {"html_onde": 211, "html_faz": 7, "porque": 73}
 NOMEADAS = (
     ("html_onde", "Salvar este perfil", f"{INTERFACE}pacotes/rodape.py:171 (`salvar`)"),
     ("html_onde", "Salvar este perfil", f"{INTERFACE}paginas/10-perfis.html:1457 (`r-salvar`)"),
-    ("html_onde", "Exportar o perfil", f"{INTERFACE}pacotes/rodape.py:326 (`exportar`)"),
+    ("html_onde", "Exportar o perfil", f"{INTERFACE}pacotes/rodape.py:327 (`exportar`)"),
     ("html_onde", "Exportar o perfil", f"{INTERFACE}paginas/10-perfis.html:1461 (`r-exportar`)"),
-    ("html_onde", "Importar um perfil", f"{INTERFACE}pacotes/rodape.py:392 (`importar`)"),
+    ("html_onde", "Importar um perfil", f"{INTERFACE}pacotes/rodape.py:393 (`importar`)"),
     ("html_onde", "Importar um perfil", f"{INTERFACE}paginas/10-perfis.html:1460 (`r-importar`)"),
     ("porque", "Os três modos do produto", "`MODOS_DA_TELA` em app/actions/jogar/painel.py:131"),
     ("porque", "A frase da PAUSA", "`texto_da_pausa` em app/actions/jogar/painel.py:527"),
@@ -109,7 +109,7 @@ def test_a_crua_da_paridade_so_desce() -> None:
 
 def test_a_mordida_o_endereco_sem_nome_reprova_as_duas_conferencias() -> None:
     texto = PLANILHA.read_text(encoding="utf-8")
-    velho = f"{INTERFACE}pacotes/rodape.py:326 (`exportar`)"
+    velho = f"{INTERFACE}pacotes/rodape.py:327 (`exportar`)"
     assert velho in texto
     hoje = _crua_por_coluna(_linhas(texto))
     linhas = _linhas(texto.replace(velho, f"{INTERFACE}pacotes/rodape.py:197"))
