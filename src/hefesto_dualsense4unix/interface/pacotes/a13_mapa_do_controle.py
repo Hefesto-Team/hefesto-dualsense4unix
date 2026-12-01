@@ -260,11 +260,23 @@ def _e_o_jogo(ctx: Contexto, chave: str) -> bool:
 
 
 def _de_clicar(cru: dict[str, Any]) -> bool:
-    from hefesto_dualsense4unix.utils.session import ARRANJO_POINT_AND_CLICK
+    """O aparelho usa a tabela do Point and click com este perfil: o modo que vale
+    (`manager.o_modo_do_jogo_sem_mode`) é o `desktop` no arranjo dele, ou no da sessão."""
+    from hefesto_dualsense4unix.profiles.manager import o_modo_do_jogo_sem_mode
+    from hefesto_dualsense4unix.profiles.schema import Profile
+    from hefesto_dualsense4unix.utils.session import (
+        ARRANJO_POINT_AND_CLICK,
+        load_arranjo_do_desktop,
+    )
 
-    modo = cru.get("mode") or {}
-    return _estilo_de_clicar(cru) or (
-        modo.get("kind") == "desktop" and modo.get("arranjo") == ARRANJO_POINT_AND_CLICK)
+    try:
+        prof = Profile.model_validate(cru)
+    except ValueError:
+        return False
+    modo = o_modo_do_jogo_sem_mode(prof, prof.mode)
+    if getattr(modo, "kind", None) != "desktop":
+        return False
+    return (modo.arranjo or load_arranjo_do_desktop()) == ARRANJO_POINT_AND_CLICK
 
 
 def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:

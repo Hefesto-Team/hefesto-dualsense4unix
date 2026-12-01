@@ -215,3 +215,31 @@ def test_o_jogo_que_nao_e_de_clicar_guarda_as_linhas_dele_sem_mexer_na_escolha()
     jogo = loader.load_profile(JOGO)
     assert (jogo.button_actions or {}) == {"cross": "KEY_ENTER", "l2": "KEY_SPACE"}
     assert jogo.mouse is None
+
+
+def test_o_jogo_de_navegacao_mostra_e_guarda_as_linhas_dele() -> None:
+    """O Visual novel é `desktop` no arranjo da Navegação: o aparelho usa as linhas do jogo."""
+    loader.save_profile(Profile.model_validate({
+        "name": JOGO, "match": {"type": "criteria", "window_class": ["steam_app_1"]},
+        "priority": 80, "estilo": "visual_novel", "button_actions": {"cross": "KEY_ENTER"}}))
+    _o_solto_no_computador()
+    ctx, ponte = _ctx(), _ponte()
+    mesa = a13.pacote(ctx)["mesa"]
+    assert mesa["atual-cross"] == f"{a13.ACAO}:KEY_ENTER"
+    assert mesa.get("atual-r2") != f"{a13.ACAO}:KEY_J"
+    _escolhe(ctx, ponte, {"l2": f"{a13.ACAO}:KEY_SPACE"})
+    a13.mapa_guardar(ctx, {}, ponte)
+    jogo = loader.load_profile(JOGO)
+    assert (jogo.button_actions or {}) == {"cross": "KEY_ENTER", "l2": "KEY_SPACE"}
+    assert jogo.mouse is None
+
+
+def test_o_jogo_desktop_sem_arranjo_segue_o_da_sessao() -> None:
+    from hefesto_dualsense4unix.utils.session import save_arranjo_do_desktop
+
+    _o_jogo(estilo=None, mode={"kind": "desktop"})
+    _o_solto_no_computador()
+    assert save_arranjo_do_desktop("point_and_click")
+    assert a13.pacote(_ctx())["mesa"]["atual-r2"] == f"{a13.ACAO}:KEY_J"
+    assert save_arranjo_do_desktop("navegacao")
+    assert a13.pacote(_ctx())["mesa"].get("atual-r2") != f"{a13.ACAO}:KEY_J"
