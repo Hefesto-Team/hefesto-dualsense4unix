@@ -11,7 +11,7 @@ from monta import CONECTADOS, DADOS_DO_REPO
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from monta import (
-    CSS_POPUP, MESA, cor_da_zona, glifo, monta, svg,
+    MESA, cor_da_zona, glifo, monta, svg,
 )
 
 from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as padroes
@@ -26,18 +26,6 @@ from hefesto_dualsense4unix.interface.pacotes.a05_vibracao import (
     GESTO_DO_EFEITO_HAPTICO,
     GESTO_DO_EFEITO_IMERSAO,
     GESTO_DO_MODO,
-    CAMPO_DA_FONTE,
-    CAMPO_DA_FORCA_DOS_TOQUES,
-    CAMPO_DO_MODO_DOS_TOQUES,
-    CAMPO_DO_NUMERO_DOS_TOQUES,
-    CAMPO_DO_TITULO_DOS_TOQUES,
-    GESTO_DOS_TOQUES_AJUSTAR,
-    GESTO_DOS_TOQUES_CANCELAR,
-    GESTO_DOS_TOQUES_FONTE,
-    GESTO_DOS_TOQUES_FORCA,
-    GESTO_DOS_TOQUES_GUARDAR,
-    GESTO_DOS_TOQUES_MODO,
-    TITULO_DOS_TOQUES,
 )
 from hefesto_dualsense4unix.interface.mapa import glifo_do_controle
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
@@ -126,24 +114,6 @@ ESTADO = {
            "hap": (False, 0)},
 }
 
-TOQUES_DE_FABRICA = {"modo": "so_o_jogo", "forca": 30, "botoes": True, "gatilhos": True,
-                     "analogicos": True, "touchpad": False}
-TOQUES_DA_CENA = {"p1": {**TOQUES_DE_FABRICA, "modo": "jogo_e_meus_toques", "forca": 60,
-                         "analogicos": False, "touchpad": True},
-                  "p2": dict(TOQUES_DE_FABRICA)}
-OPCOES_DOS_TOQUES = (("so_o_jogo", "Só o jogo"), ("jogo_e_meus_toques", "Jogo e meus toques"),
-                     ("so_meus_toques", "Só meus toques"))
-DICA_DOS_TOQUES = ("Só o jogo: como hoje. Jogo e meus toques: o controle vibra também a cada "
-                   "botão. Só meus toques: só os seus toques")
-DICA_DO_AJUSTAR = "A força e de onde vem o toque"
-DICA_DA_FORCA_DO_TOQUE = ("Abaixo de 100% a vibração fica mais fraca; acima, a fraca é reforçada, "
-                          "até o máximo do motor")
-DICA_DOS_TOQUES_NO_ROTULO = ("Faz o controle vibrar a cada botão que você aperta, mesmo quando "
-                             "o jogo não vibra")
-FONTES_DA_JANELA = (("botoes", "Botões"), ("gatilhos", "Gatilhos"),
-                    ("analogicos", "Analógicos"), ("touchpad", "Touchpad"))
-DICA_DAS_FONTES = "O touchpad vibra o lado que você toca"
-
 GOVERNA = ".vib .ctrl > :is(.forca,.motor)"
 DICA_DO_AUTOMATICO = "O jogo decide a força; o estilo do perfil ajusta"
 
@@ -153,7 +123,7 @@ DICA_DA_FORCA = ("Abaixo de 100% a vibração fica mais fraca; acima, a fraca é
 BOTAO_DA_FORCA = ('<span class="lado glifo-forca on" role="img" aria-label="O controle inteiro" '
                   'data-dica="Os dois motores e a háptica: tudo o que vibra">' + GLIFO_DO_CONTROLE + '</span>')
 
-CSS = CSS_POPUP + """  .vib{
+CSS = """  .vib{
     display:grid;
     grid-template-columns:calc(var(--larg-rot) + var(--gap-col)) repeat(4,minmax(0,1fr));
     column-gap:0;margin-right:-14px;
@@ -178,23 +148,6 @@ CSS = CSS_POPUP + """  .vib{
     font:500 12.5px 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
   .vib-efeito:hover{border-color:var(--comment)}
   .vib-efeito-dica{display:contents}
-  .vib > div > .tela-nova{position:fixed}
-  .vib > div > .tela-nova::before{display:none}
-  .motor .trilho.toque{height:5px}
-  .toques-linha{flex-direction:row;gap:8px;align-items:center}
-  .toques-linha > .vib-efeito-dica{display:block;flex:1;min-width:0}
-  .toques-ajustar{flex:none;height:28px;padding:0 12px;display:inline-flex;align-items:center;
-    text-decoration:none}
-  .tn-cx{width:560px}
-  .tn-rod{padding:6px 18px 16px}
-  .ac2{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;
-    height:44px;border-bottom:1px solid var(--border-sutil)}
-  .ac2:last-child{border-bottom:0}
-  .ac2-rot{font-size:12px;color:var(--texto-suave)}
-  .ac2-ctl{display:flex;align-items:center;gap:8px;min-width:0}
-  .ac2-ctl .ac-chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;width:100%}
-  .ac2-ctl .ac-chips .chip{justify-content:center;text-align:center;cursor:pointer;
-    font-family:inherit}
   .vib .acoes-col{align-content:center}
   .vib .acoes-col{align-items:center}
   .quadro-topo .modo-auto{margin-left:auto}
@@ -518,65 +471,6 @@ def _lista_do_efeito(gesto, campo, campo_dica, nome, escolhas, rotulos, dicas, c
             f'<select class="vib-efeito" data-gesto="{gesto}" aria-label="{nome}" '
             f'data-campo="{campo}" data-hef-alvo="valor">'
             f'{opcoes}</select></span>{_a_chegada.marca(chegada)}</div>')
-
-
-def _linha_dos_toques(c, toques):
-    """A linha «Meus toques» da coluna: a lista do modo e o «Ajustar» que abre a janela do controle.
-
-    O `<select>` tem o gesto e o campo de nomes distintos, como as outras listas: o clique chega
-    pelo `data-gesto`, e a pintura acha o valor pelo `data-campo`.
-    """
-    opcoes = "".join(
-        f'<option value="{chave}"{" selected" if chave == toques["modo"] else ""}>{rotulo}</option>'
-        for chave, rotulo in OPCOES_DOS_TOQUES)
-    return (
-        '<div class="efeito-lista toques-linha">'
-        f'<span class="vib-efeito-dica" data-dica="{DICA_DOS_TOQUES}">'
-        f'<select class="vib-efeito" data-gesto="{GESTO_DOS_TOQUES_MODO}" aria-label="Meus toques" '
-        f'data-campo="{CAMPO_DO_MODO_DOS_TOQUES}" data-hef-alvo="valor">{opcoes}</select></span>'
-        f'<a class="btn toques-ajustar" href="#meus-toques-{c["pref"]}" '
-        f'data-gesto="{GESTO_DOS_TOQUES_AJUSTAR}" data-dica="{DICA_DO_AJUSTAR}">Ajustar</a></div>')
-
-
-def _chip_da_fonte(chave, rotulo, ligada):
-    estado = "true" if ligada else "false"
-    return (f'<button type="button" class="chip{" on" if ligada else ""}" aria-pressed="{estado}" '
-            f'data-gesto="{GESTO_DOS_TOQUES_FONTE}" data-v="{chave}" '
-            f'data-campo="{CAMPO_DA_FONTE.format(chave)}" data-hef-alvo="classe" '
-            f'data-hef-atributo="aria-pressed">{rotulo}</button>')
-
-
-def _janela_dos_toques(c, toques):
-    """A janela «Meus toques» DE UM controle: a força e de onde vem o toque.
-
-    Mora dentro da coluna do controle, fora do fluxo (`position:fixed`): o gesto de dentro chega
-    com o assento do controle, e a pintura da coluna a alcança. Abre pelo `#meus-toques-pN`
-    (`:target`). Cada toque já fica no perfil ao ser tocado; o «Cancelar» devolve o que valia ao
-    abrir e o «Guardar» fecha.
-    """
-    chips = "".join(_chip_da_fonte(k, r, toques[k]) for k, r in FONTES_DA_JANELA)
-    quem = f' · {c["nome"]}' if c.get("conectado", True) else ""
-    trilho = (f'<input class="trilho arrasta toque" type="range" min="0" max="100" step="5" '
-              f'value="{toques["forca"]}" data-gesto="{GESTO_DOS_TOQUES_FORCA}" '
-              f'data-campo="{CAMPO_DA_FORCA_DOS_TOQUES}" data-hef-alvo="valor" '
-              f'aria-label="Força do toque" title="{DICA_DA_FORCA_DO_TOQUE}">')
-    return (
-        f'<div class="tela-nova" id="meus-toques-{c["pref"]}">'
-        '<div class="tn-cx" role="dialog" aria-modal="true" aria-label="Meus toques">'
-        f'<div class="tn-topo"><span class="tn-tit" data-campo="{CAMPO_DO_TITULO_DOS_TOQUES}" '
-        f'data-hef-alvo="texto">{TITULO_DOS_TOQUES}{quem}</span>'
-        '<a class="tn-x" href="#" aria-label="Fechar">×</a></div>'
-        '<div class="tn-corpo">'
-        '<div class="ac2"><span class="ac2-rot">Força do toque</span>'
-        f'<span class="ac2-ctl" style="display:block"><div class="motor mult">{BOTAO_DA_FORCA}'
-        f'{trilho}<span class="num" data-campo="{CAMPO_DO_NUMERO_DOS_TOQUES}">{toques["forca"]}'
-        '</span><span class="teto">%</span></div></span></div>'
-        f'<div class="ac2"><span class="ac2-rot" data-dica="{DICA_DAS_FONTES}">Toque vem de</span>'
-        f'<span class="ac2-ctl"><div class="ac-chips">{chips}</div></span></div></div>'
-        '<div class="tn-rod">'
-        f'<a class="btn" href="#" data-gesto="{GESTO_DOS_TOQUES_CANCELAR}">Cancelar</a>'
-        f'<a class="btn roxo" href="#" data-gesto="{GESTO_DOS_TOQUES_GUARDAR}">Guardar</a>'
-        '</div></div></div>')
 
 
 LADOS = (("e", ESQ, "esq"), ("d", DIR, "dir"))
@@ -942,7 +836,6 @@ def _conferir(doc):
                f'a coluna do {c["pref"]} não tem data-controle')
     exigir(corpo.count('data-controle="p') == len(MESA),
            f'as colunas endereçadas não são {len(MESA)}')
-    exigir('id="meus-toques-' not in corpo, 'a janela «Meus toques» voltou à aba')
     exigir('id="vib-estado"' in corpo, "a faixa de estado sumiu da aba")
     cena = textos_do_estado(CENA_DO_ESTADO)
     exigir(cena == [],

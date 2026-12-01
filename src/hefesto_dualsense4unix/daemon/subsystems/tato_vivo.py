@@ -52,6 +52,7 @@ from hefesto_dualsense4unix.daemon.subsystems.diario_do_corpo import (
     DesfechoDoCorpo,
     DiarioDoCorpo,
 )
+from hefesto_dualsense4unix.daemon.subsystems.entradas_do_controle import entradas_do_daemon
 from hefesto_dualsense4unix.daemon.subsystems.intensidade_da_cena import IntensidadeDaCena
 from hefesto_dualsense4unix.integrations.classe_do_rumble import calado
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (
@@ -524,7 +525,6 @@ class TatoVivo:
         self.acordados_pelo_som: frozenset[str] = frozenset()
         self.disparo: dict[tuple[str, str], int] = {}
         self.volta: Any = None
-        self.meus_toques: Any = None
         self.queda: Any = None
         self.cena = IntensidadeDaCena()
         self.radio_cede: Callable[[str], bool] = _o_radio_nunca_cede
@@ -2857,36 +2857,6 @@ def armas_do_gatilho_ativas(daemon: Any) -> ArmasDoGatilho:
         return SEM_ARMAS
 
 
-def meus_toques_ativos(daemon: Any) -> Any:
-    """O ajuste dos meus toques do perfil ativo, da vista que :func:`receita_ativa` leu."""
-    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import SEM_TOQUES, ajuste_do_perfil
-
-    nome = _nome_do_perfil_ativo(daemon)
-    lida = _VISTA_LIDA
-    if lida is None or lida[0] != nome:
-        return SEM_TOQUES
-    try:
-        return ajuste_do_perfil(lida[1])
-    except Exception:
-        logger.debug("tato_vivo_meus_toques_ilegiveis", exc_info=True)
-        return SEM_TOQUES
-
-
-def meus_toques_por_controle(daemon: Any) -> dict[str, Any]:
-    """O ajuste dos meus toques de cada controle que escolheu o seu, pela vista lida."""
-    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import ajustes_por_controle
-
-    nome = _nome_do_perfil_ativo(daemon)
-    lida = _VISTA_LIDA
-    if lida is None or lida[0] != nome:
-        return {}
-    try:
-        return ajustes_por_controle(lida[1])
-    except Exception:
-        logger.debug("tato_vivo_meus_toques_por_controle_ilegiveis", exc_info=True)
-        return {}
-
-
 def estilo_ativo(daemon: Any) -> str | None:
     """A chave do estilo do perfil ativo, da vista que :func:`receita_ativa` leu."""
     nome = _nome_do_perfil_ativo(daemon)
@@ -4467,9 +4437,6 @@ class Passo:
             self.motor.escolhas_de_imersao = escolhas_de_imersao_ativas(self.daemon)
             self.motor.vibra_o_gatilho = vibracao_do_gatilho_ativa(self.daemon)
             self.motor.armas_do_gatilho = armas_do_gatilho_ativas(self.daemon)
-            if self.motor.meus_toques is not None:
-                self.motor.meus_toques.ajustar(
-                    meus_toques_ativos(self.daemon), meus_toques_por_controle(self.daemon))
         return self.receita_vigente
 
     def _com_os_pedidos(self, receita: Receita) -> Receita:
@@ -4624,8 +4591,6 @@ class Passo:
         if not receita.som_quando_o_jogo_cala:
             self.motor.acordados_pelo_som = self._corpo_discreto = frozenset()
             return
-        from hefesto_dualsense4unix.daemon.subsystems.meus_toques import entradas_do_daemon
-
         entradas = {e.uniq: e for e in entradas_do_daemon(self.daemon)}
         estilo = estilo_ativo(self.daemon)
         acordados = set()
@@ -4723,20 +4688,11 @@ class Passo:
                 uniq, gerador.gerar(n, nivel), formas_de_haptica.MOTOR_DE_EPOCA)
 
     def __call__(self, agora: float) -> int:
-        """A volta dos acessórios e os meus toques andam a cada tique; o resto é da receita."""
+        """A volta dos acessórios anda a cada tique; o resto é da receita."""
         volta = self.motor.volta
         da_volta = volta.tique(agora) if volta is not None else 0
         da_receita = self._da_receita(agora)
-        return da_receita + da_volta + self._meus_toques(agora)
-
-    def _meus_toques(self, agora: float) -> int:
-        """Os meus toques de cada controle da mesa; sem o bloco no perfil, nada se monta."""
-        meus = self.motor.meus_toques
-        if meus is None or not meus.precisa_andar():
-            return 0
-        from hefesto_dualsense4unix.daemon.subsystems.meus_toques import entradas_do_daemon
-
-        return int(meus.tique(entradas_do_daemon(self.daemon), agora))
+        return da_receita + da_volta
 
     def _da_receita(self, agora: float) -> int:
         receita = self._com_os_pedidos(self.receita_de_agora(agora))
@@ -4800,7 +4756,7 @@ class Passo:
     def assinatura_do_repouso(self) -> tuple[object, ...]:
         """O que, mudando, tira o laço do repouso sem passar por pedido nem gesto: a sessão nova
         da extensão, o som do jogo assinado, o perfil ativo, os controles da mesa e a vista lida do
-        perfil (os meus toques e o modo de cada seção, que a receita não carrega)."""
+        perfil (o modo de cada seção, que a receita não carrega)."""
         return (
             extensoes_vivas_do(self.daemon), self.som_assinado(),
             _nome_do_perfil_ativo(self.daemon), quem_esta_na_mesa(self.daemon), _VISTA_LIDA)
@@ -4811,13 +4767,11 @@ class Passo:
 
     def ocioso(self) -> bool:
         """Nenhum consumidor com algo a tocar: a receita desligada, nenhum som assinado, a fonte
-        de fora, a volta dos acessórios e os meus toques sem trabalho. O laço repousa."""
-        meus = self.motor.meus_toques
+        de fora e a volta dos acessórios sem trabalho. O laço repousa."""
         return (
             not self.motor.ligado
             and not self.som_assinado()
             and self.motor.de_fora.ociosa()
-            and not (meus is not None and meus.precisa_andar())
             and not _volta_em_curso(self.motor.volta)
         )
 
@@ -4990,12 +4944,11 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
         if barramento is not None:
             barramento.unsubscribe(EventTopic.ACESSORIOS_GESTO, gestos)
             barramento.unsubscribe(EventTopic.ACESSORIOS_ESTADO, estados)
-        for quem in (volta, motor.meus_toques):
-            try:
-                if quem is not None:
-                    quem.soltar_tudo(time.monotonic())
-            except Exception:
-                logger.warning("tato_vivo_toque_nao_soltou", exc_info=True)
+        try:
+            if volta is not None:
+                volta.soltar_tudo(time.monotonic())
+        except Exception:
+            logger.warning("tato_vivo_toque_nao_soltou", exc_info=True)
         motor.parar()
         with contextlib.suppress(Exception):
             await asyncio.to_thread(motor.ouvido.parar)
@@ -5003,7 +4956,6 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
 
 def start_tato_vivo(daemon: DaemonProtocol) -> None:
     """Sobe o motor do tato vivo. Desligado pela receita, o laço só lê o perfil."""
-    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import meus_toques_de_producao
     from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
 
     motor = TatoVivo(atuadores_de_producao(daemon))
@@ -5013,8 +4965,6 @@ def start_tato_vivo(daemon: DaemonProtocol) -> None:
         motor.volta = volta_de_producao(daemon)
     except Exception:
         logger.warning("tato_vivo_sem_a_volta_dos_acessorios", exc_info=True)
-    motor.meus_toques = meus_toques_de_producao(daemon)
-    daemon._meus_toques = motor.meus_toques  # type: ignore[attr-defined]
     daemon._tato_vivo = motor  # type: ignore[attr-defined]
     task = asyncio.create_task(tato_vivo_loop(daemon, motor), name="tato_vivo_loop")
     daemon._tasks.append(task)
@@ -5120,8 +5070,6 @@ __all__ = [
     "fica_no_degrau",
     "forca_do_bloco",
     "ligar_a_fonte_de_fora",
-    "meus_toques_ativos",
-    "meus_toques_por_controle",
     "modo_do_pad",
     "momentos_ativos",
     "momentos_em_efeito",

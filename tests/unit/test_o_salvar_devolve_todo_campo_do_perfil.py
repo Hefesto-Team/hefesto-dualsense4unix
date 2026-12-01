@@ -1,11 +1,10 @@
 """O Salvar devolve todo campo do perfil que o rascunho não edita.
 
 Medido em 17/10/2026 (item 66 das pendências de 16/10): `DraftConfig.to_profile` não emitia
-`meus_toques`, `estilo`, `receita_do_tato`, `alvo`, `evento` nem `evento_comando` (e, desde
-20/10/2026, o `nome_do_jogo` que a aba Lançadores grava), e
-os três Salvar que passam por ele (o do rodapé, o da Vibração e o da Controles) os apagavam do
-disco: um perfil com «Meus toques» ligado, ou com o estilo de jogo escolhido, saía do Salvar sem
-eles. O draft agora os leva da origem (`CAMPOS_QUE_O_RASCUNHO_SO_DEVOLVE`) e os devolve.
+`estilo`, `receita_do_tato`, `alvo`, `evento` nem `evento_comando` (e, desde
+20/10/2026, o `nome_do_jogo` que a aba Lançadores grava), e os três Salvar que passam por ele
+(o do rodapé, o da Vibração e o da Controles) os apagavam do disco: um perfil com o estilo de jogo
+escolhido saía do Salvar sem ele. O draft os leva da origem (`CAMPOS_QUE_O_RASCUNHO_SO_DEVOLVE`).
 
 A MORDIDA: tire o `**self.source_so_devolve` do `to_profile` e
 :func:`test_os_campos_que_o_rascunho_nao_edita_voltam_do_salvar` reprova; acrescente um campo ao
@@ -44,7 +43,6 @@ DO_CARREGADOR = {"version", "criado_em", "modificado_em"}
 PERFIL = {
     "name": "Do jogo",
     "match": {"type": "any"},
-    "meus_toques": {"modo": "jogo_e_meus_toques", "forca": 55},
     "estilo": "terror",
     "receita_do_tato": {"chuva": 3},
     "alvo": "eventos",

@@ -2308,7 +2308,6 @@ tests/unit/test_o_toque_ligado_e_o_cursor_com_jogo_aberto_fora_da_dualsense.py,4
 tests/unit/test_o_toque_ligado_ou_desligado_por_controle.py,467,medido
 tests/unit/test_o_toque_no_nativo_e_do_jogo.py,474,medido
 tests/unit/test_o_touchpad_liga_e_desliga_na_aba_controles.py,474,medido
-tests/unit/test_o_touchpad_vira_fonte_de_vibracao.py,442,medido
 tests/unit/test_o_traco_e_o_padrao_de_toda_lista_que_ninguem_escolheu.py,430,medido
 tests/unit/test_o_transporte_do_mapa_bate_com_o_que_aciona.py,9010,medido
 tests/unit/test_o_travamento_fator_a_fator.py,732,medido
@@ -2428,8 +2427,6 @@ tests/unit/test_os_lancadores_viram_modificacoes.py,734,medido
 tests/unit/test_os_leitores_do_glade_tem_dono.py,1932,medido
 tests/unit/test_os_leitores_do_par_perguntam_ao_dono.py,511,medido
 tests/unit/test_os_mapas_do_todo.py,2750,medido
-tests/unit/test_os_meus_toques_se_escolhem_na_aba_vibracao.py,567,medido
-tests/unit/test_os_meus_toques_vibram_o_controle.py,509,medido
 tests/unit/test_os_modos_do_ao_vivo_sao_glifos_com_dica.py,4760,medido
 tests/unit/test_os_modos_do_desligado_tem_o_desenho_deles.py,474,medido
 tests/unit/test_os_momentos_da_imersao_tocam_no_gatilho.py,742,medido

@@ -212,14 +212,13 @@ _ACESSIBILIDADE = (
     ("perfil.ativacao.set", {"uniq": _P1, "alternar": ["cross"]}),
     ("perfil.analogicos.set", {"uniq": _P1, "zona_morta": 12}),
     ("perfil.cursor.set", {"precisao": 55}),  # (noqa-acento)
-    ("perfil.meus_toques.set", {"uniq": _P1, "modo": "jogo_e_meus_toques"}),
 )
 
 
 @pytest.mark.parametrize(
     ("pedido", "params"),
     [("mira.set", {"uniq": _P1, "sensibilidade": 7}), *_ACESSIBILIDADE],
-    ids=["mira", "alternar", "zona-morta", "cursor", "meus-toques"],
+    ids=["mira", "alternar", "zona-morta", "cursor"],
 )
 def test_o_handler_que_grava_deixa_o_laco_atender_outro_ipc(
     tmp_path: Path, gravacao_lenta: _GravacaoLenta, pedido: str, params: dict[str, Any]
