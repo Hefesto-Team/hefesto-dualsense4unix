@@ -642,12 +642,7 @@ def _jogo_na_autoridade(daemon: DaemonProtocol) -> bool:
 
 
 def _com_o_modo_que_vale(profile: Any, leitura: LeituraDoArme) -> Any:
-    """O perfil do arme com o modo que o aparelho aplica (D-0112-QUEM-MANDA-NO-CONTROLE).
-
-    O modo escolhido na aba Jogar mora no computador e vence o do jogo: o arme o lê aqui, e não
-    o ``mode`` cru do perfil, para o jogo não o desfazer ao abrir. Sem computador lido, o perfil
-    segue como veio.
-    """
+    """O perfil do arme com o modo que vale (``o_modo_que_vale``), não o ``mode`` cru do jogo."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
         o_computador,
         o_modo_que_vale,

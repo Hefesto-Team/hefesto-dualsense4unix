@@ -585,11 +585,7 @@ ROTULO_DO_ARRANJO_DO_COMPUTADOR = "Do computador"
 
 
 def _opcoes_dos_meus_perfis(ctx: Contexto, escolha: str = "") -> str:
-    """«Meus perfis» do seletor de point and click: os do disco que configuram botão.
-
-    Quando a escolha é o arranjo do próprio computador (`ESCOLHA_DO_COMPUTADOR`), ele vem
-    primeiro, para a lista mostrar o que vale.
-    """
+    """«Meus perfis» do seletor: os do disco que configuram botão, e o do computador escolhido."""
     from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
 
     from . import a13_mapa_do_controle as mapa
@@ -942,14 +938,8 @@ def _big_picture(p: Any, ligado: bool, na_steam: str | None = None) -> None:
 
 @gesto("06-navegacao.html", "point-and-click-perfil", grava="gravar_pelo_gesto")
 def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """O «Perfil jogo - navegação»: um molde ou um dos meus perfis, do computador.
-
-    O valor é `molde:<chave>` (um dos moldes de `profiles.loader`) ou `perfil:<nome>`; guarda
-    em `mouse.point_and_click`, onde moram as velocidades. O modo Point and click aplica a tabela
-    de botões dele (`Daemon._tabelas_do_arranjo`); o mapa dos botões mostra o perfil ativo.
-    Depois de gravar, pede ao serviço que a reponha na hora se o Point and click está de pé
-    (`desktop.arranjo.repor`: quem decide é o serviço).
-    """
+    """O «Perfil jogo - navegação» (`molde:<chave>`, `perfil:<nome>` ou o do computador) vai a
+    `mouse.point_and_click`; o serviço repõe a tabela na hora (`desktop.arranjo.repor`)."""
     from hefesto_dualsense4unix.profiles import loader
 
     valor = str(o.get("valor") or o.get("rotulo") or "").strip()
@@ -969,10 +959,7 @@ def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
 
 
 def escolha_do_point_and_click_mora_no_perfil(ctx: Contexto) -> bool:
-    """O perfil ativo (o do jogo, ou o Freestyle ligado) tem a escolha do Point and click nele.
-
-    Falso: a escolha que vale vem do computador (ou do padrão), e é lá que se grava de volta.
-    """
+    """O perfil ativo tem a escolha do Point and click; falso: a escolha é do computador."""
     nome = perfil.nome_do_ativo(ctx.state).strip()
     if not nome:
         return False
