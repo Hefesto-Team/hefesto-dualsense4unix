@@ -1614,8 +1614,7 @@ check_launch_wrapper() {
     fi
     info "controle DOBRANDO no jogo? use o botão 'Copiar opções p/ jogos' da GUI (string constante do wrapper) ou 'Aplicar aos jogos da Steam' (aplica o wrapper aos jogos, preservando as opções existentes)."
     check_sentinela_wrapper
-    check_opcoes_por_jogo
-    check_correcoes_de_video
+    check_opcoes_por_jogo; check_correcoes_de_video
 }
 
 check_copias_do_wrapper() {
@@ -1821,21 +1820,6 @@ for x in d.get("defeitos") or []:
         [[ "${appid}" =~ ^[0-9]+$ ]] && nome="$(_rotulo_do_appid "${appid}")"
         warn "contrato steam-localconfig: opção por jogo de ${nome}: ${aviso} (confira: python3 ${py} --conferir)"
     done <<<"${defeitos}"
-    return 0
-}
-
-check_correcoes_de_video() {
-    local py="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/correcoes_de_video.py"
-    if [[ ! -f "${py}" ]] || ! command -v python3 >/dev/null 2>&1; then
-        return 0
-    fi
-    local frases frase
-    frases="$(python3 "${py}" --relatar 2>/dev/null)"
-    [[ -z "${frases}" ]] && return 0
-    while IFS= read -r frase; do
-        [[ -z "${frase}" ]] && continue
-        info "correção de vídeo: ${frase}"
-    done <<<"${frases}"
     return 0
 }
 
@@ -6884,6 +6868,21 @@ _osk_o_install_nao_conseguiu() {
     else
         fail "teclado na tela: o install TENTOU instalar ${pacote} e não conseguiu (motivo: ${motivo:-não registrado}, em ${data:-data não registrada})"
     fi
+}
+
+check_correcoes_de_video() {
+    local py="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/correcoes_de_video.py"
+    if [[ ! -f "${py}" ]] || ! command -v python3 >/dev/null 2>&1; then
+        return 0
+    fi
+    local frases frase
+    frases="$(python3 "${py}" --relatar 2>/dev/null)"
+    [[ -z "${frases}" ]] && return 0
+    while IFS= read -r frase; do
+        [[ -z "${frase}" ]] && continue
+        info "correção de vídeo: ${frase}"
+    done <<<"${frases}"
+    return 0
 }
 
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
