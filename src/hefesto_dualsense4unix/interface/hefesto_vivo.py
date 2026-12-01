@@ -2081,12 +2081,7 @@ def _contar_os_instrumentos(piloto: Any) -> None:
 
 
 def _marcar_o_carregando(piloto: Any) -> None:
-    """A aba ainda sem a primeira pintura, com o próprio pacote no ar: a página ganha a classe
-    `hef-carregando` (uma vez por carga da página), e a primeira pintura a tira.
-
-    É o gancho do estado «carregando»: distingue a espera pelo pacote da janela da espera pelo
-    serviço (`hef-sem-resposta`). A classe não desenha nada sozinha.
-    """
+    """A aba sem a primeira pintura e com o pacote no ar ganha `hef-carregando` (o gancho, sem desenho)."""
     montagem = vars(piloto).get("_montagem")
     if (montagem is None or vars(piloto).get("_carregando_marcado")
             or getattr(piloto, "_pintada", None) is not None
