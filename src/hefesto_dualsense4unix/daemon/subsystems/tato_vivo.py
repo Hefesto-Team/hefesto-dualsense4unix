@@ -2350,7 +2350,10 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O «Do estilo» no gatilho do gesto (ou do som); cede à imersão, ao ritmo e à corrida."""
+    """O «Do estilo» no gatilho do gesto (ou do som); cede ao ritmo da arma e à corrida.
+
+    O momento do efeito do gatilho não o cala: o padrão toca por cima e o momento volta no fim.
+    """
 
     canal = CANAL_GATILHO
     cede_ao_radio = True
@@ -3523,9 +3526,6 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         forca = min(degrau, FORCA_NA_ECONOMIA) if na_economia(uniq) else degrau
         return forca * fator_da_cena(daemon)
 
-    def o_gatilho_tem_outro_dono(uniq: str, lado: str, agora: float) -> bool:
-        return do_momento(uniq, lado) or a_corrida_quer(uniq, lado, agora)
-
     padrao_no_gatilho = AtuadorDoPadraoNoGatilho(
         padrao_do_gatilho,
         lambda uniq: sessao.soltar(uniq, CANAL_DO_PADRAO_NO_GATILHO),
@@ -3533,10 +3533,14 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         forca_do_estilo,
         lambda: estilo_ativo(daemon),
         lambda uniq: sessao.largar(uniq, CANAL_DO_PADRAO_NO_GATILHO),
-        o_gatilho_tem_outro_dono,
+        a_corrida_quer,
         soltar_lado,
         arma_de,
     )
+
+    def o_momento_espera(uniq: str, lado: str, agora: float) -> bool:
+        """O momento do gatilho espera a corrida e o padrão do estilo que toca naquele lado."""
+        return a_corrida_quer(uniq, lado, agora) or padrao_no_gatilho.toca(uniq, lado)
 
     def o_lado_tem_dono(uniq: str, lado: str) -> bool:
         return (do_momento(uniq, lado) or gatilho_vibra(uniq) or na_economia(uniq)
@@ -3578,7 +3582,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
             lambda uniq: sessao.largar(uniq, CANAL_DO_MOMENTO),
             na_economia,
             disparo,
-            a_corrida_quer,
+            o_momento_espera,
         ),
         AtuadorDoDedo(
             dedo,
