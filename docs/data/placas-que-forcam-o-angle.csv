@@ -1,11 +1,14 @@
 # AS PLACAS EM QUE O GODOT VOLTA AO ANGLE MESMO COM `--rendering-driver opengl3` — 01/12/2026
 #
 # Dono: `src/hefesto_dualsense4unix/integrations/correcoes_de_video.py`.
-# O Godot 4.x no Windows confere a placa contra a lista `force_angle_on_devices` (PCI id, ou o fabricante
+# O Godot 4 (da 4.2, que trouxe o ANGLE) no Windows confere a placa contra a lista `force_angle_on_devices` (PCI id, ou o fabricante
 # e o nome que o OpenGL dá) e, se casar, abre o ANGLE no lugar do OpenGL nativo (main.cpp e
 # display_server_windows.cpp da 4.4.1; issue 124592 do Godot). Isso só vale com
 # `rendering/gl_compatibility/fallback_to_angle` ligado, o padrão; o projeto que o desliga não volta ao
-# ANGLE. Nessas placas a regra `godot4-angle` pula o degrau do argumento e começa no seguinte.
+# ANGLE. Nessas placas a regra `godot4-angle` pula o degrau do argumento e começa no seguinte, e o
+# projeto do OpenGL nativo cai no mesmo ANGLE (a regra `godot4-angle-pela-placa`).
+# Só do Godot 4.2 ao 4.5: o 4.6 em diante não confere a lista sob o Wine (PR 110268 do Godot,
+# commit 252329ce40), e ali o argumento vale em toda placa.
 #
 # A lista do motor tem as Intel das gerações 5 a 9 (Ironlake a Skylake, com Valleyview e Cherryview)
 # e as Radeon antigas (HD 2000 a 8000, R5 a R9 das séries 200 e 300, as APU R2 a R8), essas só pelo

@@ -219,7 +219,7 @@ def test_o_pck_embutido_no_fim_do_exe_tambem_se_le(tmp_path: Path) -> None:
 def test_o_dado_traz_as_regras_com_fonte_e_o_texto_bate_com_o_lugar() -> None:
     """O dado é a regra: cada degrau tem fonte e confiança, e `lugar` diz onde a opção entra."""
     lista = video.regras()
-    assert {r.id for r in lista} == {"godot4-angle", "godot4-d3d12-amd"}
+    assert {r.id for r in lista} == {"godot4-angle", "godot4-d3d12-amd", "godot4-angle-pela-placa"}
     angle = next(r for r in lista if r.id == "godot4-angle")
     assert [(d.degrau, d.texto) for d in angle.degraus] == [(1, GRAU_1), (2, GRAU_2)]
     for regra in lista:
@@ -713,3 +713,127 @@ def test_o_desfazer_com_a_steam_aberta_so_fecha_depois_que_o_vdf_perde_a_linha(
     assert [a["feito"] for a in casa.concluir()] == ["fechada"]
     assert casa.tabela() == {}
     assert casa.linha_no_vdf(SISTER) == [slo.WRAPPER_LAUNCH]
+
+
+NATIVO = {"rendering/renderer/rendering_method": "gl_compatibility"}
+
+Lancamento = tuple[str, str | None, str | None]
+
+
+def appinfo_de_mentira(apps: dict[str, list[Lancamento]]) -> bytes:
+    """Um `appcache/appinfo.vdf` v29 com `config/launch`: `(executável, oslist, betakey)`."""
+    tabela: list[str] = []
+
+    def chave(nome: str) -> bytes:
+        if nome not in tabela:
+            tabela.append(nome)
+        return struct.pack("<I", tabela.index(nome))
+
+    def texto(nome: str, valor: str) -> bytes:
+        return b"\x01" + chave(nome) + valor.encode() + b"\0"
+
+    corpo = b""
+    for appid, lancamentos in apps.items():
+        entradas = b""
+        for i, (executavel, so, beta) in enumerate(lancamentos):
+            config = (texto("oslist", so) if so is not None else b"") + (
+                texto("betakey", beta) if beta is not None else b""
+            )
+            entrada = texto("executable", executavel)
+            if config:
+                entrada += b"\x00" + chave("config") + config + b"\x08"
+            entradas += b"\x00" + chave(str(i)) + entrada + b"\x08"
+        vdf = (
+            b"\x00" + chave("appinfo")
+            + b"\x02" + chave("appid") + struct.pack("<i", int(appid))
+            + b"\x00" + chave("config") + b"\x00" + chave("launch") + entradas + b"\x08\x08"
+            + b"\x08\x08"
+        )
+        cabecalho = struct.pack("<IIQ", 2, 0, 0) + b"\0" * 20 + struct.pack("<I", 1) + b"\0" * 20
+        entrada_do_app = cabecalho + vdf
+        corpo += struct.pack("<II", int(appid), len(entrada_do_app)) + entrada_do_app
+    corpo += struct.pack("<I", 0)
+    strings = struct.pack("<I", len(tabela)) + b"".join(s.encode() + b"\0" for s in tabela)
+    return struct.pack("<IIq", 0x07564429, 1, 16 + len(corpo)) + corpo + strings
+
+
+def _lanca(casa: Casa, apps: dict[str, list[Lancamento]]) -> None:
+    destino = casa.steam / "appcache" / "appinfo.vdf"
+    destino.parent.mkdir(exist_ok=True)
+    destino.write_bytes(appinfo_de_mentira(apps))
+
+
+def test_o_godot_4_6_nao_confere_a_lista_no_wine_e_o_argumento_vale_em_toda_placa(
+    casa: Casa,
+) -> None:
+    """ARRANQUE o corte da versão no `_faixas_do_projeto` e a Intel da lista pula o argumento que
+    o Godot 4.6 obedece: sob o Wine ele não confere a lista (PR 110268), e o 4.5 ainda confere."""
+    casa.instala(SISTER, "SisterFall", ANGLE, menor=6, remendo=0)
+    casa.instala(OUTRO, "Antigo", ANGLE, menor=5, remendo=1)
+    casa.placas(INTEL_SKYLAKE)
+    casa.manter()
+    assert casa.tabela() == {SISTER: GRAU_1, OUTRO: GRAU_2}
+
+
+def test_o_projeto_do_opengl_nativo_numa_placa_da_lista_cai_no_angle_e_recebe_o_wined3d(
+    casa: Casa,
+) -> None:
+    """ARRANQUE a regra `godot4-angle-pela-placa` (ou o `lista-angle` do `placa_serve`) e o
+    projeto do OpenGL nativo segue no ANGLE sobre o DXVK na Intel da lista. Só de 4.2 a 4.5, só
+    com o recuo ao ANGLE ligado e só na placa da lista; o driver ausente é o `opengl3` do motor."""
+    casa.instala("11", "SemDriver", NATIVO)
+    casa.instala(
+        "12", "ComDriver", {**NATIVO, "rendering/gl_compatibility/driver.windows": "opengl3"}
+    )
+    casa.instala("13", "Novo", NATIVO, menor=6, remendo=0)
+    casa.instala(
+        "14", "SemRecuo", {**NATIVO, "rendering/gl_compatibility/fallback_to_angle": False}
+    )
+    casa.instala("15", "SemAngle", NATIVO, menor=1, remendo=0)
+    assert casa.manter()["atos"] == []
+    casa.placas(INTEL_SKYLAKE)
+    casa.manter()
+    assert casa.tabela() == {"11": GRAU_2, "12": GRAU_2}
+    assert casa.registro()["jogos"]["11"]["regra"] == "godot4-angle-pela-placa"
+    assert video.placa_serve("lista-angle", [NVIDIA, INTEL_SKYLAKE])
+    assert not video.placa_serve("lista-angle", [NVIDIA])
+    assert not video.placa_serve("lista-angle", [])
+
+
+def test_o_lancador_no_meio_pula_o_argumento_e_a_variavel_passa_aos_filhos(casa: Casa) -> None:
+    """ARRANQUE o `o_argumento_chega` (ou a leitura do `appinfo.vdf`) e o argumento vai ao
+    lançador do estúdio, que não o repassa ao jogo. Entrada de Linux e de beta não contam, a
+    barra invertida e a caixa do nome não enganam, e sem o cache o argumento vale."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    casa.instala(OUTRO, "Direto", ANGLE)
+    casa.instala("21", "Misto", ANGLE)
+    casa.instala("22", "SemCache", ANGLE)
+    _lanca(
+        casa,
+        {
+            SISTER: [("SisterFall_Launcher.exe", "windows", None), ("SisterFall", "linux", None)],
+            OUTRO: [(".\\DIRETO.exe", None, None), ("Lancador.exe", None, "teste")],
+            "21": [("Misto.exe", None, None), ("Misto_Launcher.exe", None, None)],
+        },
+    )
+    casa.manter()
+    assert casa.tabela() == {SISTER: GRAU_2, OUTRO: GRAU_1, "21": GRAU_2, "22": GRAU_1}
+    casa.instala("23", "Vulkan", D3D12)
+    _lanca(casa, {"23": [("Vulkan_Launcher.exe", None, None)]})
+    casa.placas(AMD)
+    assert "23" not in {a["appid"] for a in casa.manter()["atos"]}
+
+
+def test_a_linha_do_argumento_avanca_quando_a_steam_passa_a_lancar_o_lancador(
+    casa: Casa,
+) -> None:
+    """ARRANQUE o avanço do registrado no `_passo_de_um_registrado` e o argumento fica preso no
+    lançador que a atualização da Steam pôs na frente do jogo."""
+    casa.instala(SISTER, "SisterFall", ANGLE)
+    _lanca(casa, {SISTER: [("SisterFall.exe", None, None)]})
+    assert _acoes(casa.manter()) == [(SISTER, "posta")]
+    assert casa.tabela() == {SISTER: GRAU_1}
+    _lanca(casa, {SISTER: [("SisterFall_Launcher.exe", None, None)]})
+    assert _acoes(casa.manter()) == [(SISTER, "avancou")]
+    assert casa.tabela() == {SISTER: GRAU_2}
+    assert casa.registro()["jogos"][SISTER]["degrau"] == 2
