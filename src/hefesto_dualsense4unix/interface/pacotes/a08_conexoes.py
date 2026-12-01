@@ -6937,9 +6937,7 @@ def _o_controle_escolhido(ctx: Contexto, chave: str) -> str:
 
 @gesto("08-conexoes.html", "testar-controle")
 def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Testar à mão» do Diagnóstico: a janela abre medindo o controle que ele examina, do zero.
-
-    O clique sem controle (nem o do cartão, nem o do Diagnóstico aberto) recusa."""
+    """«Testar à mão»: o teste abre no controle do Diagnóstico, do zero; sem controle, recusa."""
     m = _DIAGNOSTICO
     uniq = _uniq(o) or (m.uniq if m is not None and ctx.por_uniq(m.uniq) else "")
     if not uniq:
@@ -7077,10 +7075,8 @@ def acumular_o_diagnostico(entrada: dict[str, Any], agora: float) -> None:
 
 
 def _versao_da_celula(celula: str) -> int | None:
-    try:
-        return int(celula, 16) if celula.strip() else None
-    except ValueError:
-        return None
+    limpa = celula.strip().lower().removeprefix("0x")
+    return int(limpa, 16) if re.fullmatch(r"[0-9a-f]{1,4}", limpa) else None
 
 
 def firmware_mais_novo_conhecido(edge: bool, texto: str | None = None) -> int | None:
@@ -7230,12 +7226,7 @@ def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
 def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
                          zona_atual: int = 0, como_atualizar: bool = False,
                          mais_nova: int | None = None) -> FichaDoDiagnostico:
-    """O Diagnóstico de um controle: o que pede atenção, o que está certo e o que se confere.
-
-    Lê só o que o Hefesto já mede, igual em todo modo, cabo e rádio, de P1 a P4: o firmware
-    contra o limite da vibração e a tabela com fonte, o repouso dos analógicos e o curso dos
-    gatilhos da medida, a bateria, as leituras por segundo, a háptica, a luz e o som. O que não
-    se leu vai para «Para conferir», nunca para «Tudo certo»."""
+    """O que o Hefesto já mede de um controle, em todo modo; o não lido fica «Para conferir»."""
     analogicos, zona, procurando = _itens_dos_analogicos(m, agora, zona_atual)
     itens = [_item_do_firmware(entrada, como_atualizar, mais_nova), *analogicos,
              _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada)]

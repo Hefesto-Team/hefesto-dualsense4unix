@@ -5,7 +5,7 @@
       "data": "2026-12-01",
       "nota": "797 linhas de comentário e 52909 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53706,
+      "piso": 53724,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -210,7 +210,7 @@
         "interface/pacotes/a05_vibracao.py": 723,
         "interface/pacotes/a06_navegacao.py": 437,
         "interface/pacotes/a07_lancadores.py": 816,
-        "interface/pacotes/a08_conexoes.py": 969,
+        "interface/pacotes/a08_conexoes.py": 987,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 865,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
@@ -249,7 +249,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "a janela do Diagnóstico da 08 (D-3011-O-TESTE-VIRA-DIAGNOSTICO): o contrato de cada um dos sete gestos novos e das funções da procura",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -820,6 +820,12 @@
           "de": 53788,
           "para": 53809,
           "razao": "o contrato das funções novas do conjunto graviola-3011, medido na integração"
+        },
+        {
+          "data": "2026-12-01",
+          "de": 53706,
+          "para": 53724,
+          "razao": "a janela do Diagnóstico da 08 (D-3011-O-TESTE-VIRA-DIAGNOSTICO): o contrato de cada um dos sete gestos novos e das funções da procura"
         }
       ],
       "unidade": "linhas",
