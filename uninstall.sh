@@ -706,6 +706,7 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
         fi
         if bash "${DISPARO_DO_UDEV}" --pode-reenumerar; then
             sudo bash "${DISPARO_DO_UDEV}" || true
+            [[ "${_udevd_calado}" -eq 0 ]] || _pendencias_do_udev+=("sudo bash ${DISPARO_DO_UDEV}")
         else
             _pendencias_do_udev+=("sudo bash ${DISPARO_DO_UDEV}")
         fi
