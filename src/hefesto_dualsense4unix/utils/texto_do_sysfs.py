@@ -24,12 +24,8 @@ def ler_texto(caminho: str) -> str:
 
 
 class LidoForaDoLaco:
-    """O que se lê do kernel (o ``/sys``, o HCI), guardado com um selo.
-
-    Fora do fio do laço a leitura é de agora e entra no guardado. No fio do laço sai o guardado,
-    e o selo novo ou a validade vencida pedem a leitura nova num fio, uma por vez: o laço nunca
-    abre o ``/sys`` nem o HCI. Sem guardado ainda, o laço recebe ``vazio``.
-    """
+    """O lido do kernel com selo: fora do laço, de agora; no laço, o guardado (ou ``vazio``),
+    e o selo novo ou a validade vencida pedem a leitura num fio, uma por vez."""
 
     def __init__(
         self,

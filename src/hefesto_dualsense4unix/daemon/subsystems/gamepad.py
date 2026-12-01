@@ -1032,12 +1032,7 @@ _TRAVA_DA_PERGUNTA_AO_BROKER = threading.Lock()
 
 
 def _o_broker_atende(daemon: Any) -> bool:
-    """O broker esconde o físico agora (`HidrawBrokerClient.is_available`)?
-
-    A resposta vale `BROKER_ATENDE_VALE_S`. No fio do laço a vencida segue valendo e a pergunta
-    nova vai a um fio, uma por vez: o laço não lê o socket do broker. Só a primeira pergunta, sem
-    resposta guardada, sai na hora.
-    """
+    """O broker esconde o físico agora? No fio do laço, a última resposta, e a nova num fio."""
     from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
 
     visto = getattr(daemon, "_broker_atende_visto", None)
@@ -1068,7 +1063,6 @@ def _perguntar_ao_broker_num_fio(daemon: Any) -> None:
 
 
 def _perguntar_ao_broker(daemon: Any) -> bool:
-    """O ping de agora ao broker, guardado no daemon."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import broker_client_for
 
     agora = time.monotonic()

@@ -102,10 +102,7 @@ def _onde(quadro: FrameType | None) -> str:
 
 
 def pilha_do_fio(fio: int, linhas: int = LINHAS_DA_PILHA) -> list[str]:
-    """As ``linhas`` de cima da pilha do produto no fio ``fio`` agora, da mais funda para fora.
-
-    Sem quadro do produto na pilha, as ``linhas`` de cima da pilha inteira.
-    """
+    """As ``linhas`` de cima da pilha do produto no fio ``fio`` (sem produto, da pilha toda)."""
     quadro = sys._current_frames().get(fio)
     do_produto: list[str] = []
     todas: list[str] = []
@@ -189,11 +186,7 @@ class PoolQueDizQuem(ThreadPoolExecutor):
 
 
 class VigiaDoLaco:
-    """A batida no laço, o olho num fio, e o relógio de C do ``faulthandler``.
-
-    O olho nunca pede nada ao laço: a amostra de quem prende sai de fora, com o laço preso, e o
-    diário e o arquivo dos números saem do fio dele, nunca do fio do laço.
-    """
+    """A batida no laço, o olho num fio que nunca pede nada ao laço, e o ``faulthandler``."""
 
     def __init__(
         self,
@@ -297,11 +290,7 @@ class VigiaDoLaco:
 
 
     def _dizer_a_parada(self, idade: float) -> None:
-        """A parada vai ao diário com a hora, quem prende, onde e a pilha do fio do laço.
-
-        O arquivo das pilhas ganha a mesma hora ao lado da pilha que o relógio de C escreve:
-        cada parada do diário se casa com a sua pilha, por mais que a rotação guarde.
-        """
+        """A parada vai ao diário e ao arquivo das pilhas com a hora, quem prende e a pilha."""
         hora = datetime.now().astimezone().isoformat(timespec="milliseconds")
         tarefa, onde, pilha = SEM_AMOSTRA, "", []
         if self._laco is not None and self._fio_do_laco is not None:
@@ -381,11 +370,8 @@ class VigiaDoLaco:
 
 
     def alimentar_o_watchdog(self, agora: float) -> None:
-        """``WATCHDOG=1`` a cada meio prazo, só com a batida do laço e o tique novos.
-
-        Laço preso ou ``_poll_loop`` morto calam o aviso, e o systemd reinicia o serviço no prazo
-        do ``WatchdogSec``. Sem watchdog na unit, não faz nada.
-        """
+        """``WATCHDOG=1`` a cada meio prazo, só com a batida do laço e o tique novos (laço preso
+        ou ``_poll_loop`` morto calam o aviso); sem watchdog na unit, nada."""
         prazo = sd_notify.prazo_do_watchdog()
         if prazo is None:
             return
