@@ -396,13 +396,12 @@ def test_com_um_movimento_em_curso_o_religador_espera(
     mundo.pareado(SALA, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
     central.pedir_o_religador()
-    monkeypatch.setattr(central, "_ocupada", lambda: True)
+    with monkeypatch.context() as ocupada:
+        ocupada.setattr(central, "_ocupada", lambda: True)
 
-    assert _andar(central, relogio, 6) == []
-    assert mundo.connects() == []
-    assert central._chamadas[VERMELHO].passo == 0
-
-    monkeypatch.undo()
+        assert _andar(central, relogio, 6) == []
+        assert mundo.connects() == []
+        assert central._chamadas[VERMELHO].passo == 0
 
     assert central.religar() == VERMELHO
 
