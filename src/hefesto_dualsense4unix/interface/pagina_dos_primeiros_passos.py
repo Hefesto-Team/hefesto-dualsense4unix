@@ -80,7 +80,7 @@ def documento(v: Vista = EXEMPLO) -> str:
            '  html,body{height:100%;margin:0}\n'
            '  body{background:var(--fundo-da-pagina);overflow:hidden;padding:0 16px}\n'
            f'{CSS}</style>\n</head>\n<body>\n{corpo}\n</body>\n</html>\n')
-    return monta.com_a_base(doc)
+    return str(monta.com_a_base(doc))
 
 
 def main(argv: list[str] | None = None) -> int:
