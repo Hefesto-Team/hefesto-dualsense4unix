@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.interface.folha_da_casa import (  # noqa: E402
     tamanho_guardado,
     tamanho_que_cabe,
 )
+from hefesto_dualsense4unix.interface.movimento_da_casa import CLASSE_DO_MOVIMENTO  # noqa: E402
 from hefesto_dualsense4unix.mods import meu_css as _meu_css  # noqa: E402
 from hefesto_dualsense4unix.mods import tema as _tema_das_mods  # noqa: E402
 from hefesto_dualsense4unix.utils import area_de_transferencia as _area  # noqa: E402
@@ -211,7 +212,7 @@ PRAZO_DA_ESPERA_MS = 3000
 
 ROTEIRO_DA_ESPERA = (
     "(function(){var h=document.documentElement;if(!h)return;"
-    f"h.classList.add('{CLASSE_DA_ESPERA}');"
+    f"h.classList.add('{CLASSE_DA_ESPERA}');h.classList.add('{CLASSE_DO_MOVIMENTO}');"
     "function armar(){"
     f"setTimeout(function(){{if(h.classList.contains('{CLASSE_DA_ESPERA}'))"
     f"h.classList.add('{CLASSE_SEM_RESPOSTA}');}},{PRAZO_DA_ESPERA_MS});}}"

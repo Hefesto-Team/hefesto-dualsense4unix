@@ -176,9 +176,9 @@ vem no pacote.
 
 A medida dura 5 segundos e guarda o zero se o controle ficou parado por 3 deles. Apoie o controle numa mesa e clique em **Começar**: na mão, o tremor passa do limite e nada se guarda. Com vibração tocando, pare o som antes.
 
-## A tela diz «Esperando o Hefesto responder»
+## A tela mostra um anel girando no lugar da aba
 
-A aba só aparece com os dados reais. O aviso surge quando o serviço leva mais de 3 segundos para responder: ele some sozinho com a resposta. Se ficar, veja [O serviço não sobe](#o-serviço-não-sobe).
+A aba só aparece com os dados reais. O anel gira enquanto eles não chegam e some sozinho com a resposta. Se não sumir, veja [O serviço não sobe](#o-serviço-não-sobe).
 
 ## O direcional não responde em jogo do Pixel Game Maker MV
 

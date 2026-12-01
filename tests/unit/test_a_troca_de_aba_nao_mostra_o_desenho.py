@@ -65,13 +65,11 @@ def test_o_roteiro_acende_e_tem_prazo() -> None:
     assert str(pt.PRAZO_DA_ESPERA_MS) in pt.ROTEIRO_DA_ESPERA
 
 
-def test_o_aviso_diz_que_espera_e_a_pintura_o_apaga() -> None:
-    from hefesto_dualsense4unix.interface.folha_da_casa import (
-        AVISO_SEM_RESPOSTA,
-        CLASSE_SEM_RESPOSTA,
-    )
+def test_a_espera_gira_e_a_pintura_a_apaga() -> None:
+    """A espera mostra o giratório (`test_a_espera_gira_e_a_tela_transita_leve`), sem frase."""
+    from hefesto_dualsense4unix.interface.folha_da_casa import CLASSE_SEM_RESPOSTA
 
-    assert f'.{CLASSE_SEM_RESPOSTA} body::after{{content:"{AVISO_SEM_RESPOSTA}"' in FOLHA_DA_CASA
+    assert re.search(rf'\.{CLASSE_DA_ESPERA} body::after[^{{}}]*\{{content:""', FOLHA_DA_CASA)
     assert f"remove('{CLASSE_DA_ESPERA}', '{CLASSE_SEM_RESPOSTA}')" in _corpo_do_pintar()
 
 
