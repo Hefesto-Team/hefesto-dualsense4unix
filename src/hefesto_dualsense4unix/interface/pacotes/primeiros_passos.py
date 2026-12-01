@@ -130,7 +130,7 @@ def _entradas() -> tela.Entradas:
     if TELA["calada"] and estado == "esperando":
         estado = "calada"
     lista, conta = campos.get("mapear-lista", ""), campos.get("mapear-conta", "")
-    if not TELA["mapeando"]:
+    if not TELA["mapeando"] or "<li><b>" not in lista:
         portas = _portas_do_disco()
         lista, conta = a08.html_das_entradas_mapeadas(portas), a08.conta_das_mapeadas(portas)
     porta = campos.get("mapear-porta", "") if estado == "porta" else ""
