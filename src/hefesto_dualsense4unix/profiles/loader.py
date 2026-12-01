@@ -548,6 +548,17 @@ def _o_solto_de_um_molde(perfil: Profile) -> bool:
     return any(re.fullmatch(re.escape(m.nome) + r"( \d+)?", perfil.name) for m in MOLDES_DE_PERFIL)
 
 
+def _as_lembrancas_do_solto_vao_ao_jogo(solto: str, jogo: str) -> None:
+    """A escolha do boot, o último jogo e o «Meu comando» do solto passam ao jogo, como no
+    renomear; o «Meu comando» do jogo, se houver, fica."""
+    from hefesto_dualsense4unix.profiles.manager import levar_o_perfil_renomeado
+    from hefesto_dualsense4unix.utils import maquina
+
+    if maquina.comando_do_evento(jogo) and maquina.comando_do_evento(solto):
+        maquina.gravar_os_comandos_dos_eventos({solto: None})
+    levar_o_perfil_renomeado(solto, jogo)
+
+
 def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
     """O solto de um molde que só um jogo aponta vira o arranjo do jogo e sai, com a cópia."""
     from hefesto_dualsense4unix.utils import maquina
@@ -567,9 +578,12 @@ def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
             continue
         jogo = jogo.model_copy(update={
             "button_actions": {**(jogo.button_actions or {}), **(solto.button_actions or {})},
+            "key_bindings": (solto.key_bindings if solto.key_bindings is not None
+                             else jogo.key_bindings),
             "mouse": jogo.mouse.model_copy(update={"point_and_click": f"perfil:{jogo.name}"})})
         save_profile(jogo, origem="o_point_and_click_solto_vai_ao_jogo")
         delete_profile(solto.name)
+        _as_lembrancas_do_solto_vao_ao_jogo(solto.name, jogo.name)
         levados.append(solto.name)
         logger.info("point_and_click_solto_foi_ao_jogo", solto=solto.name, jogo=jogo.name)
     return levados
