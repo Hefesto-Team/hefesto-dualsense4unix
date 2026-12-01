@@ -3147,7 +3147,7 @@ if command -v convert >/dev/null 2>&1; then
     rm -f "${ICON_HICOLOR_BASE}/scalable/apps/${APP_ID}.svg"
 else
     printf '      aviso: ImageMagick (convert) ausente — so 256x256 PNG\n'
-    printf '             instale: sudo apt install imagemagick\n'
+    printf '             instale: %s\n' "$(comando_manual_pkg imagemagick)"
 fi
 fi
 
