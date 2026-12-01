@@ -252,17 +252,14 @@ def _vale_a_navegacao(ctx: Contexto) -> bool:
 
 
 def _jogo_valendo(ctx: Contexto) -> str:
-    """O nome do perfil de jogo que vale agora, ou `""` fora do jogo (nenhum, ou o Freestyle)."""
     return "" if _vale_a_navegacao(ctx) else _nome_do_ativo(ctx)
 
 
 def _e_o_jogo(ctx: Contexto, chave: str) -> bool:
-    """O Guardar desta chave grava no perfil que vale: o topo, ou um molde com jogo ativo."""
     return chave == NAV or (chave.startswith(MOLDE) and bool(_jogo_valendo(ctx)))
 
 
 def _de_clicar(cru: dict[str, Any]) -> bool:
-    """O jogo pede o Point and click: o estilo de clicar, ou o modo `desktop` nesse arranjo."""
     from hefesto_dualsense4unix.utils.session import ARRANJO_POINT_AND_CLICK
 
     modo = cru.get("mode") or {}
@@ -271,12 +268,6 @@ def _de_clicar(cru: dict[str, Any]) -> bool:
 
 
 def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:
-    """`button_actions` e `key_bindings` da escolha do Point and click, como o serviço as lê.
-
-    `perfil:<nome>` dá as do perfil; perfil que não abre é `None` (o serviço fica no jogo).
-    Molde, ou escolha sem forma, dá as do molde (o padrão da aba Navegação quando a chave não
-    existe).
-    """
     quem, _, resto = escolha.partition(":")
     if quem == "perfil":
         cru = perfil.ativo(resto.strip())
@@ -289,12 +280,7 @@ def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:
 
 
 def _tabela_que_o_jogo_usa(cru: dict[str, Any]) -> dict[str, Any] | None:
-    """A tabela que o aparelho usa no Point and click do jogo, se vier de fora do jogo.
-
-    `None` quando o jogo não pede o Point and click ou quando a escolha já é o próprio jogo: aí a
-    tabela é a dele. A escolha é lida pela função da aba Navegação, a mesma ordem do serviço
-    (`Daemon._tabelas_do_arranjo`): a do jogo, a do computador, o molde.
-    """
+    """A tabela do Point and click do jogo de clicar que vem de fora dele, ou `None`."""
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
     nome = str(cru.get("name") or "")
@@ -320,8 +306,8 @@ def _peca_do_vale_para(ctx: Contexto) -> str | None:
     """O controle (MAC de 12 hex) que o «Vale para» escolheu, ou `None` quando o perfil é o dono.
 
     Com um controle só ninguém escolhe: a troca é do perfil. Com dois ou mais, o chip aceso é o
-    dono; com todos acesos (a fita em «Todos»), o dono é o perfil. O molde e o perfil novo ainda
-    não têm controle: o chamador só pergunta nos outros.
+    dono; com todos acesos (a fita em «Todos»), o dono é o perfil. Fora do jogo, o molde e o
+    perfil novo ainda não têm controle.
     """
     _, itens = _escolhidos(ctx)
     return _peca_dos(ctx, itens)
@@ -358,11 +344,7 @@ def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
 
 
 def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
-    """O perfil cru que a chave nomeia: o ativo, ou o do disco. `{}` para molde e novo.
-
-    Com jogo ativo, o topo e o molde são o perfil do jogo com a tabela que o Guardar vai gravar
-    nele: a do molde escolhido, ou a que o aparelho usa no Point and click do jogo.
-    """
+    """O perfil cru da chave (com jogo, com a tabela que o Guardar grava), ou `{}`."""
     if _e_o_jogo(ctx, chave):
         cru = perfil.ativo(_nome_do_ativo(ctx))
         if not _jogo_valendo(ctx):
@@ -647,9 +629,8 @@ def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
 def _chave_do_point_and_click(ctx: Contexto) -> str:
     """O perfil que a aba Navegação escolheu para o point and click, na chave do seletor.
 
-    Com jogo ativo, o Point and click do jogo mora no perfil do jogo: abre no topo. Fora do jogo,
-    a escolha é lida pela MESMA função da aba Navegação (`a06._o_point_and_click_de_hoje`): sem
-    segunda leitura do campo. Escolha que não existe mais (perfil apagado) abre em Navegar.
+    Com jogo ativo, abre no topo (o jogo). Fora dele, a escolha vem da função da aba Navegação
+    (`a06._o_point_and_click_de_hoje`); escolha que não existe mais abre em Navegar.
     """
     if _jogo_valendo(ctx):
         return NAV
@@ -1428,11 +1409,7 @@ def _com_o_teclado_ligado(prof: Any) -> Any:
 
 
 def _o_point_and_click_no_proprio(ctx: Contexto, prof: Any) -> Any:
-    """O perfil do jogo com `mouse.point_and_click` apontando para ele mesmo.
-
-    A seção que nasce aqui leva só `enabled` e a escolha: as velocidades seguem as do computador.
-    `enabled` é o estado vivo, e ligado no jogo de clicar, que entra no modo com o mouse.
-    """
+    """O jogo com a escolha do Point and click nele mesmo; a seção nova não leva velocidade."""
     from hefesto_dualsense4unix.profiles.schema import ProfileMouseConfig
 
     proprio = f"{PERFIL}{prof.name}"
@@ -1455,14 +1432,10 @@ def _escolha_de(prof: Any) -> str | None:
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar»: grava o perfil em edição; fora do jogo, o molde e o novo viram perfil novo.
-
-    Com jogo ativo, o topo e o molde gravam no jogo, sem perfil novo nem troca do ativo: a tabela
-    que a tela mostra entra no jogo com as edições, a troca e a sequência vão à peça de «Vale
-    para», a escolha do Point and click do jogo passa a ser ele mesmo, e o reaplicar a repõe.
-    Fora do jogo, o molde que é a escolha do «Perfil jogo - navegação» leva a escolha ao perfil
-    novo, no lugar de onde a escolha veio (`a06.guardar_a_escolha_do_point_and_click`).
-    """
+    """«Guardar». Com jogo ativo, o topo e o molde gravam no jogo (troca na peça de «Vale para», a
+    escolha do Point and click no próprio jogo), sem perfil novo nem troca do ativo. Fora do jogo,
+    o molde e o novo viram perfil novo, e o molde escolhido leva a escolha junto
+    (`a06.guardar_a_escolha_do_point_and_click`)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
