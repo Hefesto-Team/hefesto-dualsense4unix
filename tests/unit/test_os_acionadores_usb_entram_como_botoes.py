@@ -479,7 +479,21 @@ def test_a_janela_diz_as_teclas_o_plastico_e_acende_os_botoes_escolhidos(
         assert f'data-campo="{campo}"' in janela
 
 
+def _assar_a_origem(svg: str) -> str:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "origem_do_svg_da_regua", RAIZ / "scripts" / "tela" / "origem_do_svg.py")
+    assert spec is not None and spec.loader is not None
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return cast(str, modulo.assar_a_origem(svg))
+
+
 def test_o_desenho_da_janela_e_o_dualsense_real_e_cada_botao_que_troca_e_um_gesto(a08: Any) -> None:
+    """A janela é o desenho r3-08-14 byte a byte, com a origem dos glifos assada na matriz como
+    no ``ds_limpo.svg`` desde 01/12/2026 (o desenho guardado em ``docs/research`` é de antes).
+    MORDIDA: devolva um ``transform-origin`` em px a um glifo do ``ac-svg`` da 08 e reprova."""
     import re
 
     janela = ENSAIO.read_text().split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
@@ -494,8 +508,8 @@ def test_o_desenho_da_janela_e_o_dualsense_real_e_cada_botao_que_troca_e_um_gest
     endereco = (' data-campo="acionador-desenho" data-hef-alvo="atributo" '
                 'data-hef-atributo="data-colorway"')
     assert endereco in svg.group(0) and "cores-do-dualsense" not in svg.group(0)
-    do_desenho = re.sub(r'<defs id="ac-cores-do-dualsense">.*?</defs>', "", desenho.group(0),
-                        flags=re.S)
+    do_desenho = re.sub(r'<defs id="ac-cores-do-dualsense">.*?</defs>', "",
+                        _assar_a_origem(desenho.group(0)), flags=re.S)
     do_desenho = re.sub(r"#ac-(hachura-sem-hex|casca-[a-z0-9-]+)\b", r"#\1", do_desenho)
     sem_estilo = [re.sub(r"\s+", "", re.sub(r"<style.*?</style>", "", s, flags=re.S))
                   for s in (svg.group(0).replace(' data-gesto="acionador-botao" '
