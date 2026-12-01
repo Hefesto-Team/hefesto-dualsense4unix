@@ -62,6 +62,12 @@ DO_DESLIGADO = [
 ]
 NATIVO_ACESO = CHIP_DO_NATIVO
 
+CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
+CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS = "primeiros-passos-texto"
+PAGINA_DOS_PRIMEIROS_PASSOS = "primeiros-passos.html"
+DICA_DOS_PRIMEIROS_PASSOS = "Abre a página dos Primeiros passos"
+TEXTO_DOS_PRIMEIROS_PASSOS = "Primeiros passos: falta medir as entradas"
+
 PENDENTE = next(m["rot"] for m in MODOS if m["chave"] == MODO_ACESO)
 
 
@@ -117,6 +123,17 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .hef-modo .degrau.on[data-hef-quando="navegacao"]{
     border-color:#ffb86c;background:rgba(255,184,108,.13);color:#ffd9b0}
   .hef [data-gesto]{min-height:24px}
+  .hef .pp-linha{display:flex;align-items:center;gap:9px;min-height:26px;margin-top:8px;padding-top:8px;
+    border-top:1px solid var(--border-sutil);font-size:12px;color:var(--texto-suave);
+    text-decoration:none;cursor:pointer}
+  .hef .pp-linha:hover{color:var(--fg)}
+  .pp-linha .selo{flex:0 0 84px;box-sizing:border-box;text-align:center;font:600 12px 'JetBrains Mono',monospace;
+    padding:2px 7px;border-radius:4px}
+  .pp-linha .selo .sg{margin-right:4px;font-weight:700}
+  .pp-linha .selo.nt{background:var(--comment);color:var(--app-bg)}
+  .pp-linha .selo.ok{background:transparent;color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+  .pp-linha:not(.pronto) .selo.ok,.pp-linha.pronto .selo.nt{display:none}
+  .pp-linha .txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .degrau.sem-dono{border-style:dashed;color:var(--fg);cursor:not-allowed}
   .degrau.sem-dono:hover{border-color:var(--linha);color:var(--fg)}
   .degrau.sem-dono i{border-style:dashed}
@@ -526,6 +543,16 @@ _MODOS = "\n".join(_chip_do_modo(m) for m in MODOS)
 _MODOS_DO_DESLIGADO = "\n".join(_chip_do_modo(m, NATIVO_ACESO) for m in DO_DESLIGADO)
 
 
+_LINHA_DOS_PRIMEIROS_PASSOS = (
+    f'<a class="saude pp-linha" href="{PAGINA_DOS_PRIMEIROS_PASSOS}"'
+    f' data-campo="{CAMPO_DOS_PRIMEIROS_PASSOS}" data-hef-alvo="classe"'
+    f' data-hef-classe="pronto" data-hef-quando="PRONTO"\n'
+    f'           data-dica="{DICA_DOS_PRIMEIROS_PASSOS}">'
+    '<span class="selo nt"><span class="sg">◆</span>NOTA</span>'
+    '<span class="selo ok"><span class="sg">✓</span>OK</span>'
+    f'<span class="txt" data-campo="{CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS}"'
+    f' data-hef-alvo="texto">{TEXTO_DOS_PRIMEIROS_PASSOS}</span></a>')
+
 MIOLO = f'''
     <div class="quadro hef-q">
       <input type="radio" name="hefesto" id="hef-ligado" class="hef-rd"{" checked" if HEFESTO_LIGADO else ""}>
@@ -551,6 +578,8 @@ MIOLO = f'''
         </div>
 
         {monta.ressalva(CADEADO_CEGO)}
+
+        {_LINHA_DOS_PRIMEIROS_PASSOS}
 
       </div>
     </div>
@@ -794,6 +823,17 @@ def _conferir(doc):
            "Modo automático")
     exigir(corpo.count('href="calibrar-sensores.html"') == 1, "o Calibrar giroscópio dobrou ou sumiu")
     exigir(corpo.count('data-gesto="reconectar"') == 1, "o Reconectar sumiu ou dobrou")
+    linha_pp = re.findall(r'<a class="saude pp-linha"[^>]*>.*?</a>', status, re.S)
+    exigir(len(linha_pp) == 1 and f'href="{PAGINA_DOS_PRIMEIROS_PASSOS}"' in linha_pp[0],
+           "a linha dos Primeiros passos não está uma vez só no Status, com o clique que abre a página")
+    exigir(len(linha_pp) == 1 and "<button" not in linha_pp[0] and "×" not in linha_pp[0],
+           "a linha dos Primeiros passos ganhou um jeito de esconder: a linha fica até os passos acabarem")
+    exigir(len(linha_pp) == 1 and "NOTA" in linha_pp[0] and "OK" in linha_pp[0]
+           and f'data-campo="{CAMPO_DOS_PRIMEIROS_PASSOS}" data-hef-alvo="classe"' in linha_pp[0],
+           "a linha dos Primeiros passos perdeu o NOTA, o OK ou o endereço que os troca")
+    exigir("Primeiros passos" not in doc.split('<div class="quadro hef-q">', 1)[0]
+           and "bv-faixa" not in doc,
+           "os Primeiros passos aparecem fora da linha do Status (a faixa do topo saiu)")
     folha = "".join(re.findall(r"<style[^>]*>(.*?)</style>", doc, re.S))
     exigir(".hef-pos{\n    height:var(--h-acao)" in folha
            and "width:var(--w-canto);height:var(--h-acao)" in folha,
