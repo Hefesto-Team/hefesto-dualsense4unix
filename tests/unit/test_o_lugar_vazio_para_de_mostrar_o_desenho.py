@@ -39,11 +39,9 @@ def test_o_molde_nao_roda_a_pintura_de_quem_nao_tem_lugar(pacotes_mod):
     from pacotes import a10_perfis
 
     ctx = pacotes_mod.Contexto(state=ESTADO, mesa=[], conectados=[], estados={})
-    antes = (a10_perfis._PINTADO_PARA, a10_perfis._ULTIMO_TIQUE,
-             a10_perfis._ESCOLHIDO)
+    antes = (a10_perfis._ESCOLHIDO, a10_perfis._VISTO)
     assert pacotes_mod.molde_do_lugar("10-perfis.html", ctx, {}) == {}
-    depois = (a10_perfis._PINTADO_PARA, a10_perfis._ULTIMO_TIQUE,
-              a10_perfis._ESCOLHIDO)
+    depois = (a10_perfis._ESCOLHIDO, a10_perfis._VISTO)
     assert antes == depois, (
         "o molde rodou a pintura da 10-perfis e mexeu na memória da página — no "
         f"tique seguinte o produto repinta o que quem usa digita. antes={antes} "
