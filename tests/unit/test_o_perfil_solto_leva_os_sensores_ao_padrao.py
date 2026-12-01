@@ -102,3 +102,17 @@ def test_o_freestyle_apagado_com_o_perfil_de_volta_ausente_leva_ao_padrao(perfis
     assert volta is None
     for nome, uniq in MESA.items():
         assert _estado(uniq) == (True, True, True), nome
+
+
+def test_o_perfil_de_jogo_desinstalado_sem_volta_leva_ao_padrao(perfis: Path) -> None:
+    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o autoswitch que solta o perfil sem volta também."""
+    from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher, _ODesinstaladoSai
+
+    _desligar_o_que_o_perfil_deixou()
+    gerente = _gerente()
+    sw = AutoSwitcher(manager=gerente, window_reader=lambda: {})
+
+    sw._o_desinstalado_sai(_ODesinstaladoSai("Ativo fora", None))
+
+    for nome, uniq in MESA.items():
+        assert _estado(uniq) == (True, True, True), nome
