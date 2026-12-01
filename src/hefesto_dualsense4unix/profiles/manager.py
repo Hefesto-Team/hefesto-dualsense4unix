@@ -1164,39 +1164,51 @@ class ProfileManager:
         origin: str = "manual",
         relatorio: dict[str, str] | None = None,
     ) -> dict[str, str]:
-        """Aplica o giroscópio/acelerômetro das UNIDADES que têm opinião."""
-        from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
+        """Põe o giroscópio, o acelerômetro e o touchpad de cada peça no que o perfil diz.
+
+        D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: o perfil que não fala de um sensor, ou de uma peça, leva
+        o sensor ao padrão do produto (ligado), nunca ao que o perfil anterior deixou. A troca é
+        por peça: o que o registro guardava de uma peça que o perfil novo não cita volta a ligar.
+        """
+        from hefesto_dualsense4unix.core.virtual_motion import REGISTRO, chave_de_sensor
 
         resultado: dict[str, str] = relatorio if relatorio is not None else {}
-        controllers = getattr(profile, "controllers", None)
-        if not controllers:
-            return resultado
+        controllers = getattr(profile, "controllers", None) or {}
+        alvo: dict[str, tuple[bool, bool, bool]] = {}
+        falaram: dict[str, Any] = {}
         for uniq, cfg in controllers.items():
             secao = getattr(cfg, "sensores", None)
-            if secao is None:
-                continue
-            estado = REGISTRO.definir(
-                str(uniq),
-                giroscopio=getattr(secao, "giroscopio", None),
-                acelerometro=getattr(secao, "acelerometro", None),
+            alvo[str(uniq)] = (
+                getattr(secao, "giroscopio", None) is not False,
+                getattr(secao, "acelerometro", None) is not False,
+                getattr(secao, "touchpad", "ligado") != "desligado",
             )
+            if secao is not None:
+                falaram[str(uniq)] = secao
+        estavam_fora = REGISTRO.trocar_os_sensores(alvo)
+        for uniq, secao in falaram.items():
+            estado = REGISTRO.estado(uniq)
             resultado[f"sensores:{uniq}"] = (
                 f"giro={'on' if estado.giroscopio else 'off'} "
                 f"accel={'on' if estado.acelerometro else 'off'}"
             )
             if "touchpad" in getattr(secao, "model_fields_set", ()):
-                ligado = REGISTRO.definir_touchpad(
-                    str(uniq), ligado=getattr(secao, "touchpad", "ligado") != "desligado"
+                resultado[f"sensores:{uniq}"] += (
+                    f" touchpad={'on' if REGISTRO.touchpad_ligado(uniq) else 'off'}"
                 )
-                resultado[f"sensores:{uniq}"] += f" touchpad={'on' if ligado else 'off'}"
+        citadas = {chave_de_sensor(uniq) for uniq in falaram}
+        for chave in sorted(estavam_fora - citadas):
+            resultado[f"sensores:{chave}"] = "giro=on accel=on"
+        for uniq in sorted({*falaram, *(estavam_fora - citadas)}):
+            estado = REGISTRO.estado(uniq)
             logger.info(
                 "profile_sensores_por_peca",
                 profile=getattr(profile, "name", None),
-                uniq=str(uniq),
+                uniq=uniq,
                 origin=origin,
                 giroscopio=estado.giroscopio,
                 acelerometro=estado.acelerometro,
-                touchpad=REGISTRO.touchpad_ligado(str(uniq)),
+                touchpad=REGISTRO.touchpad_ligado(uniq),
             )
         return resultado
 

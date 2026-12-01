@@ -393,7 +393,7 @@ class TestOPerfil:
         assert "touchpad=off" in relato[f"sensores:{chave1}"]
         assert "touchpad" not in relato[f"sensores:{chave2}"]
 
-    def test_o_perfil_que_so_fala_do_giro_nao_religa_o_toque(self) -> None:
+    def test_o_perfil_que_so_fala_do_giro_leva_o_toque_ao_padrao(self) -> None:
         gerente = ProfileManager(controller=object(), store=SimpleNamespace())  # type: ignore[arg-type]
         REGISTRO.definir_touchpad(_P1, ligado=False)
         perfil = Profile(
@@ -404,7 +404,7 @@ class TestOPerfil:
             },
         )
         gerente.apply_controller_sensores(perfil)
-        assert REGISTRO.touchpad_ligado(_P1) is False
+        assert REGISTRO.touchpad_ligado(_P1) is True
 
     def test_a_chave_do_registro_ignora_maiuscula_e_dois_pontos(self) -> None:
         REGISTRO.definir_touchpad(_P1.upper(), ligado=False)
