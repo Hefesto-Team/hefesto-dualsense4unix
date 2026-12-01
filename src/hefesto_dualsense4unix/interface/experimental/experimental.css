@@ -676,3 +676,8 @@
 #aceitar .sim-lista { margin:0;padding:0 0 0 16px;display:flex;flex-direction:column;gap:5px;font-size:12px;line-height:1.4;color:var(--texto-suave) }
 #aceitar .tn-rod { padding-top:4px }
 a.nj-tog { text-decoration:none }
+
+.lf-botoes .btn.mini[data-icone] { width:30px;padding:0;justify-content:center }
+.lf-botoes [data-icone] svg { flex:none }
+.lf > .lf-botoes { margin-left:auto }
+@media (max-width:1199px) { .lanc-fila { grid-template-columns:minmax(0,1fr) } }

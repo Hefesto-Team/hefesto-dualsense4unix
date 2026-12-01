@@ -170,7 +170,7 @@ CSS = CSS_POPUP + """  .vib{
     grid-template-rows:minmax(var(--r-des),3fr) var(--r-nome) minmax(var(--r-forca),1fr)
                        minmax(var(--r-motor),1fr) minmax(var(--r-efeito),1fr)
                        minmax(var(--r-motor),1fr) minmax(var(--r-motor),1fr)
-                       minmax(var(--r-efeito),1fr) minmax(var(--r-efeito),1fr) minmax(var(--r-acoes),1fr);
+                       minmax(var(--r-efeito),1fr) minmax(var(--r-acoes),1fr);
   }
   .efeito-lista{position:relative;display:flex;flex-direction:column;justify-content:center;gap:0;min-width:0}
   .vib-efeito{flex:0 0 26px;width:100%;min-width:0;height:26px;padding:0 9px;border-radius:7px;
@@ -330,6 +330,10 @@ CSS = CSS_POPUP + """  .vib{
   .vib-estado .est.info .sinal{color:var(--cyan)}
   .vib-estado .est.recibo{color:var(--green)}
   .vib-estado .est.recibo .sinal{color:var(--green)}
+
+  .motor{grid-template-columns:36px minmax(0,1fr) 3ch 10px;column-gap:6px}
+  .vib .forca ~ .motor:has(> .lado:not(.on)),.vib .forca.padrao ~ .motor{
+    grid-template-columns:36px minmax(0,1fr) 58px 0}
 """
 
 PAPEIS_QUE_SAO_GESTO = ("testar", "parar",
@@ -721,7 +725,6 @@ def _coluna(c, e=None, conectado=None):
     if conectado is None:
         conectado = c.get("conectado", True)
     e = e or (ESTADO[c["pref"]] if conectado else ESTADO_DO_LUGAR_VAZIO)
-    toques = e.get("toques") or TOQUES_DA_CENA.get(c["pref"], TOQUES_DE_FABRICA)
     plastico = cor_da_zona(c["cor"])
     acesos = tuple(m["id"] for m, k in ((ESQ, "esq"), (DIR, "dir")) if e[k][0])
     desenho = _endereca_a_cor(
@@ -769,7 +772,6 @@ def _coluna(c, e=None, conectado=None):
             {_lista_do_efeito(GESTO_DO_EFEITO_IMERSAO, CAMPO_DO_EFEITO_IMERSAO,
                               CAMPO_DA_DICA_DA_IMERSAO, "Padrão dos motores", padroes.ESCOLHAS,
                               _ROTULOS_DA_IMERSAO, padroes.DICAS, "motores")}
-            {_linha_dos_toques(c, toques)}
             <div class="acoes-col">
               <button class="btn" data-papel="testar" data-campo="em-teste"
                       data-hef-alvo="classe" data-hef-atributo="aria-pressed"
@@ -780,7 +782,6 @@ def _coluna(c, e=None, conectado=None):
               <button class="btn vermelho" data-papel="parar"
                       data-hef-rotulo="o texto do botão">Parar</button>
             </div>
-            {_janela_dos_toques(c, toques)}
           </div>'''
 
 
@@ -806,7 +807,6 @@ MIOLO = f'''
             <div><span class="sec-rot" data-dica="Motor do punho esquerdo: contrapeso maior, som grosso. Desligue um lado e aquele punho para de tremer">{ESQ["rot"]}</span></div>
             <div><span class="sec-rot" data-dica="Motor do punho direito: contrapeso menor, som fino">{DIR["rot"]}</span></div>
             <div><span class="sec-rot" data-dica="O padrão dos motores deste controle. Do estilo segue o estilo e o «—» cala os motores; o Testar toca o padrão escolhido">Padrão dos motores</span></div>
-            <div><span class="sec-rot" data-dica="{DICA_DOS_TOQUES_NO_ROTULO}">Meus toques</span></div>
             <div><span class="sec-rot" data-dica="Vibração treme os motores deste controle até o Parar, seguindo ao vivo as barras da coluna. Háptica toca a vibração fina pelo som, com a força do Sensor háptico. No mesmo controle ligar um desliga o outro, e cada controle tem o seu teste. Parar corta os dois deste controle e devolve a vibração dele ao jogo. {DICA_DOS_VALORES_QUE_PASSAM}">Testar agora</span></div>
           </div>
 {"".join(_coluna(c) for c in MESA)}
@@ -942,8 +942,7 @@ def _conferir(doc):
                f'a coluna do {c["pref"]} não tem data-controle')
     exigir(corpo.count('data-controle="p') == len(MESA),
            f'as colunas endereçadas não são {len(MESA)}')
-    exigir(corpo.count('class="tela-nova" id="meus-toques-') == len(MESA),
-           f'a janela «Meus toques» não está nos {len(MESA)} lugares')
+    exigir('id="meus-toques-' not in corpo, 'a janela «Meus toques» voltou à aba')
     exigir('id="vib-estado"' in corpo, "a faixa de estado sumiu da aba")
     cena = textos_do_estado(CENA_DO_ESTADO)
     exigir(cena == [],
@@ -1064,7 +1063,7 @@ def _conferir(doc):
     _ordem = _re.findall(r'<span class="sec-rot"[^>]*>([^<]+)</span>',
                          corpo.split('<div class="rotulos">', 1)[-1].split('<div class="ctrl', 1)[0])
     exigir(_ordem == ["Controle", "Modelo", "Força da vibração", "Sensor háptico", "Efeito háptico",
-                      ESQ["rot"], DIR["rot"], "Padrão dos motores", "Meus toques",
+                      ESQ["rot"], DIR["rot"], "Padrão dos motores",
                       "Testar agora"],
            f"as faixas da aba 05 saíram da ordem do desenho A: {_ordem}")
     for gesto, rotulos, escolhas in (

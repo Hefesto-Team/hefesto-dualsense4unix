@@ -71,15 +71,12 @@ def test_tocar_percorre_os_passos_na_ordem_com_o_tempo_de_cada_um_e_reduz_pela_b
 
 
 def test_a_tela_nao_tem_interrogacao_nem_meus_efeitos_nem_texto_de_dica_na_linha() -> None:
-    """Os meus toques se escolhem por controle, uma linha em cada um dos quatro.
-
-    Prova da D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE.
-    """
+    """A seção «Meus toques» saiu da aba (D-3011-MEUS-TOQUES-SAI-DO-PRODUTO)."""
     doc = _doc()
     assert 'class="ajuda' not in doc, "o `?` voltou: a dica mora no `data-dica`"
     for fora in ("Meus efeitos", "mesa", "Criar efeitos novos", "Sentir"):
         assert fora not in doc, f"o desenho trouxe «{fora}»"
-    assert doc.count('data-gesto="meus-toques-modo"') == 4, "os meus toques são um por controle"
+    assert "meus-toques" not in doc and "Meus toques" not in doc, "os meus toques voltaram à aba"
     for dito in ("Modo automático", "Força da vibração", "Sensor háptico",
                  "Motor esquerdo", "Motor direito", "Testar agora", "Batida", "Onda", "Tranco"):
         assert dito in doc, f"o desenho perdeu «{dito}»"

@@ -605,7 +605,8 @@ def test_o_gesto_diz_a_recusa_do_daemon_em_vez_de_calar() -> None:
 
 def test_o_cartao_do_desenho_tem_a_linha_apoia_e_o_apoio_no_lugar_do_numero() -> None:
     linha = a08.linha_do_apoio_no_cartao("<option>Ninguém</option>")
-    assert 'data-gesto="apoio-de"' in linha and ">Apoia<" in linha
+    assert 'data-gesto="apoio-de"' in linha and 'data-dica="Apoia"' in linha
+    assert a08.ICONES_DO_SELO["Apoia"] in linha and ">Apoia<" not in linha
     pagina = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
     assert pagina.count('data-gesto="apoio-de"') == 4
     assert pagina.count(">Apoio</span></label>") == 1
