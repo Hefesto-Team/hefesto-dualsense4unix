@@ -72,7 +72,6 @@ from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_PADRAO, roupa_norm
 from hefesto_dualsense4unix.daemon.passos_do_laco import LACO_DO_POLL, passos_do_daemon
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import PRAZO_DO_P1_QUE_NASCE_S
 from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import (
-    _uniq_do_pedido,
     bater_a_vibracao,
     dizer_a_vibracao,
     esquecer_a_vibracao,
@@ -680,36 +679,13 @@ def apply_game_rumble(
     )
     if pelo_audio:
         motores = (0, 0)
-    do_jogo = (weak_eff, strong_eff)
-    chegou = do_jogo
-    mistura = _juntar_os_meus_toques(daemon, target_uniq, do_jogo, pelo_audio)
-    if mistura is not None:
-        motores = chegou = mistura.motores
+    chegou = (weak_eff, strong_eff)
 
     efetivo = _entregar_o_rumble(controller, target_uniq, motores, chegou)
     dizer_a_vibracao(
         daemon, target_uniq, (weak, strong), efetivo, motores=motores if target_uniq else efetivo,
-        jogo=None if mistura is None else mistura.jogo,
-        toques=None if mistura is None else mistura.toques,
     )
     return efetivo
-
-
-def _juntar_os_meus_toques(
-    daemon: DaemonProtocol, target_uniq: str | None, jogo: tuple[int, int], pelo_audio: bool
-) -> Any:
-    """O pedido do jogo junto aos meus toques do perfil; ``None`` = o jogo manda sozinho."""
-    from hefesto_dualsense4unix.daemon.subsystems.meus_toques import MeusToques
-
-    meus = getattr(daemon, "_meus_toques", None)
-    uniq = _uniq_do_pedido(daemon, target_uniq)
-    if not isinstance(meus, MeusToques) or uniq is None:
-        return None
-    try:
-        return meus.misturar_o_jogo(uniq, jogo, pelo_audio=pelo_audio)
-    except Exception:
-        logger.debug("meus_toques_mistura_falhou", exc_info=True)
-        return None
 
 
 def _entregar_o_rumble(

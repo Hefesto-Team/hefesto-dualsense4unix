@@ -67,7 +67,6 @@ rumble_passthrough = _b.rumble_passthrough
 rumble_policy_set_checked = _b.rumble_policy_set_checked
 rumble_policy_custom = _b.rumble_policy_custom
 rumble_motores_set = _b.rumble_motores_set
-perfil_meus_toques_set_detalhado = _b.perfil_meus_toques_set_detalhado
 
 mic_set = _b.mic_set
 mic_set_detalhado = _b.mic_set_detalhado

@@ -685,46 +685,6 @@ class ProfileCursorConfig(BaseModel):
         return self
 
 
-class ProfileMeusToquesTouchpadConfig(BaseModel):
-    """O touchpad como fonte dos meus toques (O-TOUCHPAD-VIRA-FONTE-DE-VIBRACAO-01).
-
-    ``leitura`` «desligado» é o de fábrica; «pelos_lados» vibra o motor do lado tocado, e «mistura»
-    faz o balanço seguir o dedo. ``altura`` diz o que a altura do dedo faz (força, o contrário, ou
-    nada), ``dedo_parado`` se o dedo parado segue vibrando.
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    leitura: Literal["desligado", "pelos_lados", "mistura"] = "desligado"
-    altura: Literal["forca", "invertida", "fixa"] = "forca"
-    dedo_parado: Literal["vibra", "so_o_toque"] = "vibra"
-    deslize_rapido: bool = True
-    clique: bool = True
-
-
-class ProfileMeusToquesConfig(BaseModel):
-    """Os meus toques: o controle vibra a cada entrada de quem joga, além do que o jogo manda.
-
-    Aditiva ao schema v1 (OS-MEUS-TOQUES-VIBRAM-O-CONTROLE-A-CADA-ENTRADA-01): perfil sem a
-    seção, ou com ``modo`` «so_o_jogo», vibra só pelo que o jogo pede, como sempre. ``mistura``
-    diz como o toque se junta ao jogo (o maior dos dois, ou a soma limitada), ``forca`` é o teto do
-    toque em ``%`` e ``analogicos`` diz quando os analógicos vibram (parado inclinado, só
-    «posicao» vibra).
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    modo: Literal["so_o_jogo", "jogo_e_meus_toques", "so_meus_toques"] = "so_o_jogo"
-    mistura: Literal["maior", "somar"] = "maior"
-    forca: int = Field(default=30, ge=0, le=100)
-    analogicos: Literal["desligado", "movimento", "posicao"] = "movimento"
-    botoes: bool = True
-    gatilhos: bool = True
-    chacoalhar: bool = True
-    touchpad: ProfileMeusToquesTouchpadConfig = Field(
-        default_factory=ProfileMeusToquesTouchpadConfig)
-
-
 class ProfileMouseConfig(BaseModel):
     """Seção opcional de emulação de mouse por perfil (FEAT-POINT-AND-CLICK-01)."""
 
@@ -1190,18 +1150,24 @@ class ControllerRumbleOverride(BaseModel):
     def _efeito_imersao_legivel(cls, value: str | None) -> str | None:
         return value if isinstance(value, str) and value in ESCOLHAS_DE_IMERSAO else None
 
-    meus_toques: ProfileMeusToquesConfig | None = None
+    @model_validator(mode="before")
+    @classmethod
+    def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
+        """A chave ``meus_toques`` que um perfil antigo guardou na peça carrega calada."""
+        if isinstance(data, dict) and "meus_toques" in data:
+            return {k: v for k, v in data.items() if k != "meus_toques"}
+        return data
 
     @model_serializer(mode="wrap")
     def _o_que_ninguem_escreveu_nao_vai_ao_disco(
         self, handler: SerializerFunctionWrapHandler
     ) -> Any:
-        """O que ninguém escreveu (``haptica``, os dois efeitos e os toques) não vai ao arquivo."""
+        """O que ninguém escreveu (``haptica`` e os dois efeitos) não vai ao arquivo."""
         dados = handler(self)
         if isinstance(dados, dict):
             if "haptica" not in self.model_fields_set:
                 dados.pop("haptica", None)
-            for campo in ("efeito_haptico", "efeito_imersao", "meus_toques"):
+            for campo in ("efeito_haptico", "efeito_imersao"):
                 if getattr(self, campo) is None:
                     dados.pop(campo, None)
         return dados
@@ -1802,7 +1768,6 @@ class Profile(BaseModel):
     mic: ProfileMicConfig | None = None
     speaker: ProfileSpeakerConfig | None = None
     mode: ProfileModeConfig | None = None
-    meus_toques: ProfileMeusToquesConfig | None = None
     suppress_desktop_emulation: bool = False
     controllers: dict[str, ControllerOverrides] | None = None
     ponte: PonteConfirmada | None = None
@@ -1827,13 +1792,25 @@ class Profile(BaseModel):
                 "ponte", "remapeamento", "movimento", "estilo", "receita_do_tato",
                 "ativacao",  # (noqa-acento)
                 "analogicos",
-                "cursor", "meus_toques",
+                "cursor",
                 "controles_modo", "criado_em", "modificado_em",
                 "alvo", "evento", "nome_do_jogo", "escolhas_de_fabrica",
             ):
                 if dados.get(opcional) is None:
                     dados.pop(opcional, None)
         return dados
+
+    @model_validator(mode="before")
+    @classmethod
+    def _a_secao_dos_meus_toques_saiu_e_se_ignora(cls, data: Any) -> Any:
+        """A seção ``meus_toques`` que um perfil antigo guardou carrega calada, sem efeito.
+
+        D-3011-MEUS-TOQUES-SAI-DO-PRODUTO: a função saiu; o arquivo gravado antes da saída segue
+        carregando, e a chave não volta na próxima gravação.
+        """
+        if isinstance(data, dict) and "meus_toques" in data:
+            return {k: v for k, v in data.items() if k != "meus_toques"}
+        return data
 
     @model_validator(mode="before")
     @classmethod
@@ -2887,12 +2864,6 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "(`formas_de_haptica.escolha_que_vale`). «—» e «Do estilo» guardados valem como escolhas.",
         dono="hefesto_dualsense4unix.daemon.subsystems.padroes_de_vibracao:padrao_que_vale",
     ),
-    "ControllerRumbleOverride.meus_toques": Nascimento(
-        NASCE_NO_LEITOR,
-        "`None` = este controle segue os meus toques do perfil (`Profile.meus_toques`), e o do "
-        "perfil sem seção vibra só pelo que o jogo pede. A seção da peça vale inteira para a peça.",
-        dono="hefesto_dualsense4unix.daemon.subsystems.meus_toques:ajustes_por_controle",
-    ),
     "ControllerMicOverride.muted": Nascimento(
         E_CONTRATO,
         "Override por peça. O nascimento do microfone é global e já é NO AR — "
@@ -3153,54 +3124,6 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
         "`None` = vale o par `teclado_emulado`/`teclado_so_no_jogo`, como antes do «Sempre». "
         "«Sempre» é escolha do usuário na Função do teclado, e nada nasce nele.",
         dono="hefesto_dualsense4unix.daemon.subsystems.mouse:trocar_a_tabela_no_jogo",
-    ),
-    "Profile.meus_toques": Nascimento(
-        NASCE_NO_LEITOR,
-        "`None` = o controle vibra só pelo que o jogo pede, como sempre. Toque a cada entrada de "
-        "quem joga é escolha do usuário, por perfil: ligado sem pedido, todo jogo vibraria a mais.",
-        dono="hefesto_dualsense4unix.daemon.subsystems.meus_toques:ajuste_do_perfil",
-    ),
-    "ProfileMeusToquesConfig.modo": Nascimento(
-        E_CONTRATO,
-        "«so_o_jogo» é o que o controle sempre fez; os toques só entram por escolha de quem joga.",
-    ),
-    "ProfileMeusToquesConfig.mistura": Nascimento(
-        E_CONTRATO,
-        "«maior» (o mais forte dos dois) é a mistura que nunca deixa o jogo mais fraco.",
-    ),
-    "ProfileMeusToquesConfig.forca": Nascimento(
-        E_CONTRATO, "30 % é uma vibração fina, abaixo do que um jogo pede por um golpe."
-    ),
-    "ProfileMeusToquesConfig.analogicos": Nascimento(
-        E_CONTRATO,
-        "«movimento» vibra só enquanto o analógico se mexe: parado inclinado, silencia.",
-    ),
-    "ProfileMeusToquesConfig.botoes": Nascimento(
-        E_CONTRATO, "Vale com o modo ligado: o toque do botão é a razão de ligar os meus toques."
-    ),
-    "ProfileMeusToquesConfig.gatilhos": Nascimento(
-        E_CONTRATO, "Vale com o modo ligado; o gatilho com efeito do jogo continua calado."
-    ),
-    "ProfileMeusToquesConfig.chacoalhar": Nascimento(
-        E_CONTRATO, "Vale com o modo ligado e só passa de um limiar de giro."
-    ),
-    "ProfileMeusToquesConfig.touchpad": Nascimento(
-        E_CONTRATO, "O touchpad nasce desligado: o dedo continua só movendo o cursor e o jogo."
-    ),
-    "ProfileMeusToquesTouchpadConfig.leitura": Nascimento(
-        E_CONTRATO, "«desligado»: o touchpad só faz o que sempre fez, nenhum dedo vibra o controle."
-    ),
-    "ProfileMeusToquesTouchpadConfig.altura": Nascimento(
-        E_CONTRATO, "Em cima é forte, como no desenho; vale só com a leitura ligada."
-    ),
-    "ProfileMeusToquesTouchpadConfig.dedo_parado": Nascimento(
-        E_CONTRATO, "O dedo parado segue vibrando; vale só com a leitura ligada."
-    ),
-    "ProfileMeusToquesTouchpadConfig.deslize_rapido": Nascimento(
-        E_CONTRATO, "Um deslize rápido dá um surto curto; vale só com a leitura ligada."
-    ),
-    "ProfileMeusToquesTouchpadConfig.clique": Nascimento(
-        E_CONTRATO, "O clique do touchpad dá um acento nos dois lados; vale com a leitura ligada."
     ),
     "Profile.tabela_no_jogo": Nascimento(
         NASCE_NO_LEITOR,

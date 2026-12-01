@@ -87,11 +87,11 @@ def _arvore(html: str) -> _Arvore:
 
 
 def _celulas_da_coluna(html: str) -> list[dict[str, str]]:
-    """Os filhos DIRETOS do ``.ctrl`` de uma coluna: as faixas da grade. A marca da camada e a
-    janela dos meus toques (``.tela-nova``, ``position:fixed``) ficam fora do fluxo."""
+    """Os filhos DIRETOS do ``.ctrl`` de uma coluna: as faixas da grade. A marca da camada
+    fica fora do fluxo."""
     return [dados for _tag, dados, pais in _arvore(html).elementos
             if len(pais) == 1
-            and not {"camada", "tela-nova"} & set(dados.get("class", "").split())]
+            and "camada" not in set(dados.get("class", "").split())]
 
 
 def _faixas_da_grade() -> list[str]:

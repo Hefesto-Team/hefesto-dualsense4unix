@@ -166,12 +166,6 @@ ATOS: dict[Chave, str] = {
     ("07-lancadores.html", "opcao-por-jogo"):
         "tela: o «Para» do topo da janela da extensão troca o jogo cujo valor a janela mostra; "
         "quem grava é o gesto de cada opção (`guardar-opcao-da-modificacao`), que declara `grava=`",
-    ("05-vibracao.html", "meus-toques-ajustar"):
-        "tela: o «Ajustar» abre a janela dos meus toques e guarda na memória da janela o que "
-        "valia, para o «Cancelar»; quem grava é cada escolha da janela, que declara `grava=`",
-    ("05-vibracao.html", "meus-toques-guardar"):
-        "tela: o «Guardar» só fecha a janela dos meus toques; cada escolha já gravou no seu "
-        "gesto, que declara `grava=`",
     ("07-lancadores.html", "identificar-lancador"):
         "leitura: esquece o cache, procura o lançador no disco de novo e diz onde ele está",
     ("07-lancadores.html", "controle-vivo-da-modificacao"):

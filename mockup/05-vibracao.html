@@ -339,32 +339,6 @@
 
   .fita:not(.inerte) label.chip{cursor:pointer}
 
-  .tela-nova{display:none;position:fixed;inset:0;z-index:60;
-             background:rgba(9,10,15,.72);align-items:center;justify-content:center}
-  .tela-nova:target{display:flex}
-  .tn-cx{width:660px;max-width:94vw;background:var(--panel);border-radius:11px;
-         border:1px solid var(--border-forte);box-shadow:0 26px 70px rgba(0,0,0,.62);
-         display:flex;flex-direction:column;max-height:min(717px,calc(100vh - 40px))}
-  .tn-topo{display:flex;align-items:center;gap:9px;padding:14px 18px 0;flex:none}
-  .tn-tit{font-size:14.5px;font-weight:600;color:var(--purple)}
-  .tn-x{margin-left:auto;width:26px;height:26px;border-radius:6px;text-decoration:none;
-        border:1px solid var(--border-forte);color:var(--fg);font-size:14px;
-        display:flex;align-items:center;justify-content:center}
-  .tn-x:hover{border-color:var(--red);color:var(--red)}
-  .tn-corpo{padding:11px 18px 16px;display:flex;flex-direction:column;min-height:0}
-  .tn-corpo > .moldura{overflow-y:auto;min-height:0;scrollbar-gutter:stable}
-  .tn-corpo > .moldura{scrollbar-width:thin;
-                       scrollbar-color:var(--border-forte) var(--panel-2, #21222c)}
-  .moldura::-webkit-scrollbar{width:9px}
-  .moldura::-webkit-scrollbar-track{background:var(--panel-2, #21222c);border-radius:5px}
-  .moldura::-webkit-scrollbar-thumb{background:var(--border-forte);border-radius:5px}
-  .tn-frase{font-size:11.5px;color:var(--fg);line-height:1.55;margin-bottom:11px}
-  .tn-rod{display:flex;gap:var(--gap);padding:0 18px 16px;flex:none}
-  .tn-rod .btn{flex:1;text-decoration:none}
-  .tn-rod .confirma{left:18px;right:18px}
-  .tn-cx .tab td{height:23px}
-  .tn-cx .campo-linha{height:22px}
-  .tn-cx .dica{left:auto;right:22px}
   .vib{
     display:grid;
     grid-template-columns:calc(var(--larg-rot) + var(--gap-col)) repeat(4,minmax(0,1fr));
@@ -390,23 +364,6 @@
     font:500 12.5px 'Space Grotesk',system-ui,sans-serif;cursor:pointer}
   .vib-efeito:hover{border-color:var(--comment)}
   .vib-efeito-dica{display:contents}
-  .vib > div > .tela-nova{position:fixed}
-  .vib > div > .tela-nova::before{display:none}
-  .motor .trilho.toque{height:5px}
-  .toques-linha{flex-direction:row;gap:8px;align-items:center}
-  .toques-linha > .vib-efeito-dica{display:block;flex:1;min-width:0}
-  .toques-ajustar{flex:none;height:28px;padding:0 12px;display:inline-flex;align-items:center;
-    text-decoration:none}
-  .tn-cx{width:560px}
-  .tn-rod{padding:6px 18px 16px}
-  .ac2{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:12px;
-    height:44px;border-bottom:1px solid var(--border-sutil)}
-  .ac2:last-child{border-bottom:0}
-  .ac2-rot{font-size:12px;color:var(--texto-suave)}
-  .ac2-ctl{display:flex;align-items:center;gap:8px;min-width:0}
-  .ac2-ctl .ac-chips{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;width:100%}
-  .ac2-ctl .ac-chips .chip{justify-content:center;text-align:center;cursor:pointer;
-    font-family:inherit}
   .vib .acoes-col{align-content:center}
   .vib .acoes-col{align-items:center}
   .quadro-topo .modo-auto{margin-left:auto}

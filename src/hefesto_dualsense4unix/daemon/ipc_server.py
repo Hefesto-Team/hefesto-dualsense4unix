@@ -163,7 +163,6 @@ class IpcServer(IpcHandlersMixin):
             "perfil.ativacao.set": self._handle_perfil_ativacao_set,
             "perfil.analogicos.set": self._handle_perfil_analogicos_set,
             "perfil.cursor.set": self._handle_perfil_cursor_set,
-            "perfil.meus_toques.set": self._handle_perfil_meus_toques_set,
             "sequencia.gravar": self._handle_sequencia_gravar,
             "sequencia.tocar": self._handle_sequencia_tocar,
             "motion.sinal": self._handle_motion_sinal,

@@ -1492,8 +1492,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/plano_de_radio.py::microfone_nasce_ligado": (
         "03/10/2026, O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01 — é o DONO declarado do "
         "padrão «o microfone nasce ligado», não promessa ao produto: "
-        "`src/hefesto_dualsense4unix/profiles/schema.py:2790` (`microfone_nasce_ligado`) e "
-        "`src/hefesto_dualsense4unix/profiles/schema.py:3216` (`microfone_nasce_ligado`) o citam "
+        "`src/hefesto_dualsense4unix/profiles/schema.py:2767` (`microfone_nasce_ligado`) e "
+        "`src/hefesto_dualsense4unix/profiles/schema.py:3139` (`microfone_nasce_ligado`) o citam "
         "em `dono=` por nome, e "
         "`tests/unit/test_nasce_ligado_01_nenhuma_feature_nasce_muda.py` "
         "(`test_o_dono_declarado_resolve`) importa o endereço e reprova se ele "
@@ -1587,9 +1587,9 @@ _NAO_E_PROMESSA: dict[str, str] = {
     ),
     "app/telas/vibracao.py::degraus_da_forca": (
         "21/10/2026 — é do gerador do desenho, não do produto: o `interface/aba05.py` (o import "
-        "de `src/hefesto_dualsense4unix/interface/aba05.py:56` (`degraus_da_forca`) e a "
+        "de `src/hefesto_dualsense4unix/interface/aba05.py:44` (`degraus_da_forca`) e a "
         "conferência de "
-        "`src/hefesto_dualsense4unix/interface/aba05.py:90` (`degraus_da_forca`)) confere "
+        "`src/hefesto_dualsense4unix/interface/aba05.py:78` (`degraus_da_forca`)) confere "
         "com a função "
         "que os degraus do "
         "desenho são os do "
@@ -3117,7 +3117,7 @@ class TestOPortaoMorde:
         ), (
             "a varredura não vê chamada direta "
             "(`sync_steam_input_exception` em "
-            "`src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py:1250`) — e é a chamada que "
+            "`src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py:1226`) — e é a chamada que "
             "prova que a exceção do Steam Input continua viva"
         )
         assert (

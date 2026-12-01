@@ -52,7 +52,6 @@ class _Linha:
     enviado_em: float
     pendente: bool
     jogo: Par = (0, 0)
-    toques: Par = (0, 0)
     motores: Par = (0, 0)
 
 
@@ -132,7 +131,6 @@ def _publicar(daemon: Any, uniq: str | None, linha: _Linha, agora: float) -> Non
                 "pedido": list(linha.pedido),
                 "efetivo": list(linha.efetivo),
                 "jogo": list(linha.jogo),
-                "toques": list(linha.toques),
                 "t": agora,
             },
         )
@@ -147,20 +145,17 @@ def dizer_a_vibracao(
     efetivo: Par | None,
     *,
     agora: float | None = None,
-    jogo: Par | None = None,
-    toques: Par | None = None,
     motores: Par | None = None,
 ) -> None:
     """Diz no barramento o que o jogo pediu a um controle e o que chegou aos motores.
 
     ``efetivo`` ``None`` é «nada foi escrito» (o par fixado venceu, a escrita foi
-    recusada) e sai como ``[0, 0]``. ``jogo`` e ``toques`` são ``(esquerdo, direito)``: o que o
-    jogo pôs nos motores e o que os meus toques puseram (sem ``jogo``, é o ``efetivo``).
+    recusada) e sai como ``[0, 0]``. ``jogo`` sai como ``(esquerdo, direito)``: o ``efetivo``.
     ``motores`` é o ``(fraco, forte)`` que ficou nos motores do HID (sem ele, o ``efetivo``).
     Nunca levanta: o rumble do jogo não espera por quem escuta.
     """
     try:
-        _dizer(daemon, target_uniq, _par(pedido), _par(efetivo), agora, jogo, toques, motores)
+        _dizer(daemon, target_uniq, _par(pedido), _par(efetivo), agora, motores)
     except Exception as exc:
         logger.debug("jogo_vibracao_nao_dita", err=str(exc))
 
@@ -171,8 +166,6 @@ def _dizer(
     pedido: Par,
     efetivo: Par,
     agora: float | None,
-    jogo: Par | None = None,
-    toques: Par | None = None,
     motores: Par | None = None,
 ) -> None:
     uniq = _uniq_do_pedido(daemon, target_uniq)
@@ -182,8 +175,7 @@ def _dizer(
     if vista is None:
         return
     jogador = _jogador_de(daemon, uniq)
-    lados = _par(jogo) if jogo is not None else (efetivo[1], efetivo[0])
-    dos_toques = _par(toques) if toques is not None else (0, 0)
+    lados = (efetivo[1], efetivo[0])
     nos_motores = _par(motores) if motores is not None and efetivo != (0, 0) else efetivo
     with vista.trava:
         linha = vista.linhas.get(chave)
@@ -192,13 +184,13 @@ def _dizer(
         if linha is None:
             linha = vista.linhas[chave] = _Linha(
                 jogador, pedido, efetivo, enviado_em=agora - 1.0, pendente=True,
-                jogo=lados, toques=dos_toques, motores=nos_motores,
+                jogo=lados, motores=nos_motores,
             )
         else:
             linha.jogador, linha.pedido, linha.efetivo, linha.pendente = (
                 jogador, pedido, efetivo, True,
             )
-            linha.jogo, linha.toques, linha.motores = lados, dos_toques, nos_motores
+            linha.jogo, linha.motores = lados, nos_motores
         if agora - linha.enviado_em < INTERVALO_MINIMO_S:
             return
         linha.enviado_em, linha.pendente = agora, False
