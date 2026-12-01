@@ -91,6 +91,7 @@ def test_padrao_que_vale_segue_a_escolha_e_o_estilo_que_nao_pede_nenhum_fica_mud
     assert pv.padrao_que_vale("onda", "retro") == "onda"
     assert pv.padrao_que_vale(pv.SEM_EFEITO, "retro") is None
 
+
 class Motores:
     """Os dois motores de cada controle: lembra o que o atuador escreveu e quando."""
 
