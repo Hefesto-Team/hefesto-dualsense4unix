@@ -66,6 +66,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import system_check
+from hefesto_dualsense4unix.core.ds_output_report import USB_REPORT_ID
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     BOTOES2_DA_ROUPA,
     HID_PHYS_DO_PAD,
@@ -73,6 +74,18 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE_EDGE,
     VENDOR_SONY,
     roupa_normalizada,
+)
+from hefesto_dualsense4unix.core.physical_report_reader import (
+    BATTERY_STATUS_OFFSET,
+    BUTTONS2_OFFSET,
+    CALIBRATION_FEATURE_ID,
+    CALIBRATION_FEATURE_SIZE,
+    FIRMWARE_FEATURE_ID,
+    FIRMWARE_FEATURE_SIZE,
+    INPUT_PAYLOAD_USB_SIZE,
+    INPUT_REPORT_USB,
+    MAC_FEATURE_ID,
+    MAC_FEATURE_SIZE,
 )
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import o_cabo_em_espera, pad_usb, usb_pai
@@ -110,9 +123,13 @@ DUALSENSE_PRODUCT = PID_DUALSENSE
 
 VPAD_PRODUCT = PID_DUALSENSE_EDGE
 
-_FEATURE_SIZES: tuple[tuple[int, int], ...] = ((0x05, 41), (0x09, 20), (0x20, 64))
+_FEATURE_SIZES: tuple[tuple[int, int], ...] = (
+    (CALIBRATION_FEATURE_ID, CALIBRATION_FEATURE_SIZE),
+    (MAC_FEATURE_ID, MAC_FEATURE_SIZE),
+    (FIRMWARE_FEATURE_ID, FIRMWARE_FEATURE_SIZE),
+)
 
-_OUTPUT_REPORT_USB = 0x02
+_OUTPUT_REPORT_USB = USB_REPORT_ID
 
 _VALID_FLAG0_OFFSET = 0
 _RUMBLE_WEAK_OFFSET = 2
@@ -186,14 +203,14 @@ _GUARDADAS_NA_GRACA = frozenset({"trigger_right", "trigger_left"})
 _REPLICADAS_EM_SEQUENCIA = frozenset({"trigger_right", "trigger_left"})
 _SEQUENCIA_MAX = 8
 
-_INPUT_REPORT_USB = 0x01
+_INPUT_REPORT_USB = INPUT_REPORT_USB
 
-_INPUT_PAYLOAD_SIZE = 63
+_INPUT_PAYLOAD_SIZE = INPUT_PAYLOAD_USB_SIZE
 
 _SEQ_OFFSET = 6
 _BUTTONS0_OFFSET = 7
 _BUTTONS1_OFFSET = 8
-_BUTTONS2_OFFSET = 9
+_BUTTONS2_OFFSET = BUTTONS2_OFFSET
 
 _STICK_CENTER = 0x80
 _AXES_NEUTRAL = (_STICK_CENTER, _STICK_CENTER, _STICK_CENTER, _STICK_CENTER, 0, 0)
@@ -255,10 +272,10 @@ def janela_em_repouso(janela: bytes) -> bytes:
     return bytes(repouso)
 
 
-_CALIBRATION_FEATURE_ID = 0x05
-_CALIBRATION_FEATURE_SIZE = 41
+_CALIBRATION_FEATURE_ID = CALIBRATION_FEATURE_ID
+_CALIBRATION_FEATURE_SIZE = CALIBRATION_FEATURE_SIZE
 
-_STATUS_OFFSET = 52
+_STATUS_OFFSET = BATTERY_STATUS_OFFSET
 _STATUS_DESCONHECIDO = 0x1F
 
 _STATUS1_OFFSET = 53
@@ -441,7 +458,7 @@ def capture_dualsense_blueprint(hidraw_path: str) -> dict[str, Any] | None:
     finally:
         aberto.fechar()
 
-    mac_report = features.get(0x09, b"")
+    mac_report = features.get(MAC_FEATURE_ID, b"")
     if len(mac_report) < 7:
         logger.warning("uhid_blueprint_sem_mac", path=hidraw_path,
                        tamanho=len(mac_report))
@@ -958,12 +975,12 @@ class UhidDualSense:
         """Copia os features do blueprint carimbando o MAC do jogador no 0x09."""
         assert self.blueprint is not None
         features = dict(self.blueprint["features"])
-        report09 = bytearray(features[0x09])
+        report09 = bytearray(features[MAC_FEATURE_ID])
         if len(report09) < 7:
             raise ValueError(f"feature 0x09 curto demais: {len(report09)} bytes")
         report09[1:7] = _mac_to_report_bytes(self.mac)
-        assert len(report09) == len(features[0x09])
-        features[0x09] = bytes(report09)
+        assert len(report09) == len(features[MAC_FEATURE_ID])
+        features[MAC_FEATURE_ID] = bytes(report09)
         calib = self.calibration_0x05
         if calib is not None:
             if (
@@ -2419,7 +2436,7 @@ _GADGET_SEM_DONO_S = 3.0
 _FILA_DA_ENUMERACAO: set[str] = set()
 _TRAVA_DA_FILA = threading.Lock()
 _TRAVA_DA_ANCORA = threading.Lock()
-_FEATURES_DO_PROBE = (0x05, 0x09, 0x20)
+_FEATURES_DO_PROBE = (CALIBRATION_FEATURE_ID, MAC_FEATURE_ID, FIRMWARE_FEATURE_ID)
 
 
 @dataclass

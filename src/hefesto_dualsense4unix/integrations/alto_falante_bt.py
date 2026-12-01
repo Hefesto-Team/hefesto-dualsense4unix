@@ -112,7 +112,11 @@ from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core.ds_output_report import (
+    AUDIO_OUTPUT_REPORT_ID,
+    AUDIO_OUTPUT_REPORT_LEN,
     BT_CRC_SEED,
+    BT_REPORT_ID,
+    BT_REPORT_LEN,
     BT_TAG,
     COMMON_LEN,
     bt_crc32,
@@ -142,8 +146,8 @@ logger = get_logger(__name__)
 
 
 TAMANHO_DO_DEGRAU: dict[int, int] = {
-    0x31: 78,
-    0x32: 142,
+    BT_REPORT_ID: BT_REPORT_LEN,
+    AUDIO_OUTPUT_REPORT_ID: AUDIO_OUTPUT_REPORT_LEN,
     0x33: 206,
     0x34: 270,
     0x35: 334,
@@ -153,7 +157,7 @@ TAMANHO_DO_DEGRAU: dict[int, int] = {
     0x39: 547,
 }
 
-DEGRAU_DO_KERNEL = 0x31
+DEGRAU_DO_KERNEL = BT_REPORT_ID
 
 ENVELOPE_BYTES = 3
 

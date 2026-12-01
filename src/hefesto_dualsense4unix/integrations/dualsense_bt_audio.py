@@ -27,6 +27,8 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core.ds_output_report import (
+    AUDIO_OUTPUT_REPORT_ID,
+    AUDIO_OUTPUT_REPORT_LEN,
     BT_CRC_SEED,
     BT_INPUT_CRC_SEED,
     bt_crc32,
@@ -36,6 +38,11 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE,
     PID_DUALSENSE_EDGE,
     VENDOR_SONY,
+)
+from hefesto_dualsense4unix.core.physical_report_reader import (
+    INPUT_FLAG_AUDIO,
+    INPUT_REPORT_BT,
+    INPUT_REPORT_BT_SIZE,
 )
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
@@ -48,11 +55,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-INPUT_REPORT_BT = 0x31
-INPUT_REPORT_BT_SIZE = 78
-
 INPUT_FLAG_HID = 0x01
-INPUT_FLAG_AUDIO = 0x02
 
 MIC_OPUS_OFFSET = 3
 MIC_OPUS_LEN = 71
@@ -63,9 +66,6 @@ MIC_AMOSTRAS_POR_QUADRO = 480
 MIC_BYTES_POR_AMOSTRA = 2
 MIC_BYTES_POR_QUADRO = MIC_AMOSTRAS_POR_QUADRO * MIC_CANAIS * MIC_BYTES_POR_AMOSTRA
 
-
-AUDIO_OUTPUT_REPORT_ID = 0x32
-AUDIO_OUTPUT_REPORT_LEN = 142
 
 BLOCO_SET_STATE = 0x10
 BLOCO_AUDIO_CONTROL = 0x11
