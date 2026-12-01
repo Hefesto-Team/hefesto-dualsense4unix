@@ -226,11 +226,19 @@ def desfecho_da_ultima_chamada() -> str:
     return str(getattr(_O_DESFECHO_DO_FIO, "estado", ATENDEU))
 
 
-def frase_sem_resposta(parado: str | None = None) -> str:
-    """A frase do gesto sem resposta: a demora no ``mudo``; no resto, ``parado`` ou a de parado."""
+class ServicoDemorouError(RuntimeError):
+    """O serviço de pé que não respondeu no prazo: o pedido segue, e só o diário sabe."""
+
+
+def erro_sem_resposta(motivo: str | None = None, parado: str | None = None) -> RuntimeError:
+    """O erro do gesto sem resposta: ``motivo`` quando o serviço o deu; no ``mudo``, o
+    :class:`ServicoDemorouError` (a tela não pisca nem fala); no resto, ``parado`` ou a de
+    parado."""
+    if motivo:
+        return RuntimeError(motivo)
     if desfecho_da_ultima_chamada() == MUDO:
-        return FRASE_DO_SERVICO_QUE_DEMOROU
-    return parado or FRASE_DO_SERVICO_PARADO
+        return ServicoDemorouError(FRASE_DO_SERVICO_QUE_DEMOROU)
+    return RuntimeError(parado or FRASE_DO_SERVICO_PARADO)
 
 
 class Desfecho(NamedTuple):
@@ -1346,15 +1354,16 @@ def rumble_padrao_provar(uniq: str) -> tuple[bool, dict[str, Any] | None]:
 
 __all__ = [
     "PROFILE_SWITCH_TIMEOUT_S",
+    "ServicoDemorouError",
     "alvo_honrado",
     "call_async",
     "daemon_state_full",
     "daemon_status_basic",
     "desfecho_da_ultima_chamada",
     "destinos_da_aplicacao",
+    "erro_sem_resposta",
     "frase_do_ato_do_microfone",
     "frase_do_interruptor_de_sensor",
-    "frase_sem_resposta",
     "freestyle_set",
     "haptica_testar",
     "identity_number_set",
