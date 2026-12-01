@@ -2705,3 +2705,22 @@ texto: nenhum botão, nenhuma cor, e a gravação do cartão da Vibração é a 
 validar no desenho das abas. A régua chama os gestos contra um serviço de mentira que aceita e
 não responde (todos dizem a demora) e sem serviço (todos dizem desligado).
 ~~~~
+
+## test_o_lar_de_sessao_reserva_o_xdg_que_aponta_dentro_do_home
+
+`tests/unit/test_o_lar_de_sessao_reserva_o_xdg_que_aponta_dentro_do_home.py` e `tests/conftest.py`
+(`_folhas_do_produto`, `_espelhar_o_lar`). LAR-DE-SESSAO-XDG-01.
+
+~~~~text
+MEDIDO EM 01/12/2026 (fecho 10, FECHO_SUITE_FAIXAS=3): a faixa leve do `rodar-a-suite.sh` roda
+cada parte com `HOME=$lar` e `XDG_CONFIG_HOME=$lar/config`, `XDG_STATE_HOME=$lar/state`, sem o
+ponto. O espelho do lar de sessão só reservava as quatro pastas de nome padrão
+(`.config/hefesto-dualsense4unix`…), e `config`, `state` entravam por link para as da faixa: o
+`XDG_CONFIG_HOME` da sessão virava `<lar de sessão>/config`, que o disco resolve para
+`$lar/config`, e a guarda do real (que protege o `XDG_*` de quem roda) recusava toda escrita
+feita fora de um caso: fixture de módulo, coleta, teardown depois do `monkeypatch`. Foram 144
+ERROR em seis arquivos de tela e o portão CANARIO-FS-01 vermelho em sete partes. Fora da faixa
+o defeito não aparecia porque o `XDG_*` de quem roda tem o nome padrão. A cura: o espelho
+reserva, além das quatro, cada pasta do produto sob o caminho que um `XDG_*` aponta dentro do
+HOME, e o link entra só no que não é do produto.
+~~~~
