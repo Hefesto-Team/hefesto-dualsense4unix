@@ -251,6 +251,7 @@ def medido() -> dict:
     try:
         piloto._ir(args.abre)
         assert roteiro.drenar_ate(lambda: piloto.pronto), "a página não assentou"
+        roteiro.esperar_o_leitor(piloto._estado_vivo, ESTADO)
         roteiro.esperar(0.6)
         perguntar(LER_A_TELA, ler("antes"))
         perguntar(CLICAR_NO_PADRAO, anotar("clique"))
