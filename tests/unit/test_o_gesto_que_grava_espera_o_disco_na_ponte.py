@@ -1,15 +1,18 @@
-"""O gesto que grava o perfil antes de responder tem, na ponte, o prazo de quem grava.
+"""O gesto que grava o perfil responde sem esperar o `fsync`; a ponte lhe dá o prazo de quem grava.
 
-Cada método roda no `_dispatch` REAL da mesa de quatro controles, com o `os.fsync`
-contado: quem chamou `fsync` antes de responder está em `METODOS_QUE_GRAVAM_O_PERFIL`
-e tem `teto` de `PRAZO_DE_QUEM_GRAVA_S`, e quem está na lista grava de fato. Com
-`MEDIDA_DO_GESTO=<arquivo>`, a tabela (ms do `_dispatch` em tmpfs, `fsync`, teto) vai
-ao arquivo. A história (FLUIDEZ-0112, 01/12/2026): docs/research/o-porque-dos-modulos.md.
+Cada método roda no `_dispatch` REAL da mesa de quatro controles, com o `os.fsync` contado
+fora do fio da durabilidade (o caminho da resposta) e as trocas de `.json` contadas: nenhum
+gesto chama `fsync` antes de responder; quem troca arquivo está em
+`METODOS_QUE_GRAVAM_O_PERFIL` e tem `teto` de `PRAZO_DE_QUEM_GRAVA_S`, e quem está na lista
+grava de fato. Com `MEDIDA_DO_GESTO=<arquivo>`, a tabela (ms do `_dispatch` em tmpfs,
+`fsync`, trocas, teto) vai ao arquivo. A história (FLUIDEZ-0112, 01/12/2026):
+docs/research/o-porque-dos-modulos.md.
 """
 from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from typing import Any
 
@@ -50,22 +53,36 @@ def mesa(tmp_path):
 
 
 def _rodar_o_gesto(mesa: Any, metodo: str, params: dict[str, Any],
-                   monkeypatch: pytest.MonkeyPatch) -> tuple[float, int, Any]:
-    chamadas = {"fsync": 0}
-    original = os.fsync
+                   monkeypatch: pytest.MonkeyPatch) -> tuple[float, int, Any, int]:
+    """``(ms, fsync no caminho da resposta, corpo, trocas de arquivo)``."""
+    from hefesto_dualsense4unix.utils import escrita_inteira
+
+    escrita_inteira.esperar_a_fila(10.0)
+    chamadas = {"fsync": 0, "replace": 0}
+    fsync_original, replace_original = os.fsync, os.replace
 
     def contar(fd: int) -> None:
-        chamadas["fsync"] += 1
-        original(fd)
+        if threading.current_thread().name != escrita_inteira.FIO_DA_DURABILIDADE:
+            chamadas["fsync"] += 1
+        fsync_original(fd)
+
+    def trocar(origem: Any, destino: Any) -> None:
+        if str(destino).endswith(".json"):
+            chamadas["replace"] += 1
+        replace_original(origem, destino)
 
     monkeypatch.setattr(os, "fsync", contar)
+    monkeypatch.setattr(os, "replace", trocar)
     bruto = json.dumps({"jsonrpc": "2.0", "id": 1, "method": metodo,
                         "params": params}).encode() + b"\n"
     t0 = time.perf_counter()
     resposta = mesa.rodar(mesa.server._dispatch(bruto))
     ms = (time.perf_counter() - t0) * 1000
-    monkeypatch.setattr(os, "fsync", original)
-    return ms, chamadas["fsync"], json.loads(resposta) if resposta else None
+    escrita_inteira.esperar_a_fila(10.0)
+    monkeypatch.setattr(os, "fsync", fsync_original)
+    monkeypatch.setattr(os, "replace", replace_original)
+    corpo = json.loads(resposta) if resposta else None
+    return ms, chamadas["fsync"], corpo, chamadas["replace"]
 
 
 def _desfecho(corpo: Any) -> str:
@@ -85,15 +102,15 @@ def test_o_gesto_que_grava_tem_o_prazo_de_quem_grava(
 
     linhas, curtos, gravaram = [], [], set()
     for metodo, params in GESTOS:
-        ms, fsyncs, corpo = _rodar_o_gesto(mesa, metodo, params, monkeypatch)
+        ms, fsyncs, corpo, trocas = _rodar_o_gesto(mesa, metodo, params, monkeypatch)
         prazo = ipc_bridge.teto(metodo)
-        linhas.append(f"{metodo:28s} {ms:8.1f} ms  fsync={fsyncs:2d}  teto={prazo:5.2f} s"
-                      f"  {_desfecho(corpo)}")
+        linhas.append(f"{metodo:28s} {ms:8.1f} ms  fsync={fsyncs:2d}  trocas={trocas:2d}"
+                      f"  teto={prazo:5.2f} s  {_desfecho(corpo)}")
         assert not (corpo or {}).get("error"), f"{metodo}: {_desfecho(corpo)}"
-        if fsyncs:
+        if trocas:
             gravaram.add(metodo)
-        if fsyncs and prazo < ipc_bridge.PRAZO_DE_QUEM_GRAVA_S:
-            curtos.append(f"{metodo} (fsync={fsyncs}, teto {prazo} s)")
+        if trocas and prazo < ipc_bridge.PRAZO_DE_QUEM_GRAVA_S:
+            curtos.append(f"{metodo} (trocas={trocas}, teto {prazo} s)")
     destino = os.environ.get("MEDIDA_DO_GESTO")
     if destino:
         with open(destino, "a", encoding="utf-8") as f:
@@ -104,3 +121,17 @@ def test_o_gesto_que_grava_tem_o_prazo_de_quem_grava(
     sobram = ipc_bridge.METODOS_QUE_GRAVAM_O_PERFIL - gravaram
     assert not sobram, f"na lista dos que gravam, sem gravar na mesa: {sorted(sobram)}"
     assert gravaram - COM_PRAZO_PROPRIO <= ipc_bridge.METODOS_QUE_GRAVAM_O_PERFIL
+
+
+def test_nenhum_gesto_espera_o_fsync_para_responder(
+    mesa: Any, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    esperaram = []
+    for metodo, params in GESTOS:
+        _ms, fsyncs, corpo, trocas = _rodar_o_gesto(mesa, metodo, params, monkeypatch)
+        assert not (corpo or {}).get("error"), f"{metodo}: {_desfecho(corpo)}"
+        if fsyncs:
+            esperaram.append(f"{metodo} (fsync={fsyncs}, trocas={trocas})")
+    assert not esperaram, (
+        "estes gestos esperam o disco girar antes de responder (o fsync de 224 ms na "
+        f"mediana medida): {esperaram}")

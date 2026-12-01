@@ -2781,4 +2781,5 @@ def _escrever(documento: dict[str, Any]) -> None:
     escrever_inteiro(
         caminho_da_maquina(),
         json.dumps(documento, ensure_ascii=False, indent=2, sort_keys=True),
+        no_disco_depois=True,
     )

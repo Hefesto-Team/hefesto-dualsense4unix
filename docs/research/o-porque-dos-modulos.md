@@ -2606,7 +2606,7 @@ de mesa; sem a espera, a régua reprova em toda corrida, e não só sob carga.
 ~~~~text
 MEDIDO EM 01/12/2026: o `IpcServer._dispatch` só responde depois que a gravação do pedido chega
 ao disco (`_o_perfil_em_dia`), e a ponte da janela esperava 250 ms (`TETO_PADRAO_S`, o prazo de
-uma leitura) por todo método fora de `TETOS`. Na mesa de quatro controles, seis gestos da
+uma leitura) por todo método fora de `TETOS`. Na mesa de quatro controles, cinco gestos da
 janela chamam `fsync` duas vezes antes de responder (`rumble.motores.set`, `sensor.set`,
 `mira.set`, `perfil.analogicos.set`, `perfil.ativacao.set`; o `profile.switch` já tinha prazo
 próprio). Na máquina medida, um `fsync` de 4 KB no disco da pasta pessoal custa 224 ms na
@@ -2615,4 +2615,18 @@ e a janela, com o prazo vencido no mesmo segundo, recusou o gesto com «o Hefest
 rodando»; o gesto tinha valido. O prazo de quem grava é o da troca de perfil, que grava o mesmo
 arquivo. A régua roda cada gesto no `_dispatch` real e conta os `fsync`: quem grava tem o
 prazo, e quem está na lista grava de fato.
+~~~~
+
+~~~~text
+NOTA DE 01/12/2026, A CURA NA ORIGEM: o prazo maior é contorno (a janela ainda esperava o disco
+girar a cada gesto). O `escrever_inteiro` com gesto em curso (`gesto_de_agora`, que o IPC, a
+janela e a porta dos mods marcam) troca o arquivo na hora e entrega o `fsync` ao fio da
+durabilidade (`FIO_DA_DURABILIDADE`), um só, na ordem das trocas, drenado por `esperar_a_fila`
+(a parada do serviço e o `atexit`). O arquivo novo já é o que todo processo lê e sobrevive à
+queda do serviço; só a queda da máquina no intervalo até o `fsync` o expõe. O perfil, o
+histórico dele e o `maquina.json` adiam sempre (o fio do perfil não herda o contexto do
+gesto). No disco medido (ext4, `--basetemp` nele, 5 voltas), os cinco gestos: antes p50 19 a
+97 ms e máx. 173 a 862 ms com 2 `fsync` na resposta; depois p50 4 a 34 ms e máx. 5 a 38 ms,
+0 `fsync` na resposta. A régua conta o `fsync` fora do fio da durabilidade e as trocas de
+`.json`; a mordida (o adiamento desligado) reprova os cinco e o `profile.switch`.
 ~~~~
