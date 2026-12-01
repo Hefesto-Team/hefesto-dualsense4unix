@@ -43,9 +43,9 @@ MODOS = [
     {"chave": "xbox", "rot": "Xbox", "modo": "",
      "sem_dono": False,
      "dica": "Pelo canal comum, igual ao controle de Xbox"},
-    {"chave": "nintendo", "rot": "Nintendo Pro", "modo": "",
+    {"chave": "navegacao", "rot": "Navegação", "modo": "desktop",
      "sem_dono": False,
-     "dica": "Pelo canal do Pro Controller"},
+     "dica": "Navegação"},
 ]
 MODO_ACESO = "dualsense"
 
@@ -56,9 +56,9 @@ DO_DESLIGADO = [
     {"chave": "steam", "rot": "Steam Input", "modo": "",
      "sem_dono": False,
      "dica": "Steam Input"},
-    {"chave": "navegacao", "rot": "Navegação", "modo": "desktop",
+    {"chave": "nintendo", "rot": "Nintendo Pro", "modo": "",
      "sem_dono": False,
-     "dica": "Navegação"},
+     "dica": "Pelo canal do Pro Controller"},
 ]
 NATIVO_ACESO = CHIP_DO_NATIVO
 
@@ -114,7 +114,7 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
     border-color:#f8f8f2;background:rgba(248,248,242,.12);color:#fff}
   .so-desligado .degrau.on[data-hef-quando="steam"]{
     border-color:#8be9fd;background:rgba(139,233,253,.13);color:#d4f6fe}
-  .so-desligado .degrau.on[data-hef-quando="navegacao"]{
+  .hef-modo .degrau.on[data-hef-quando="navegacao"]{
     border-color:#ffb86c;background:rgba(255,184,108,.13);color:#ffd9b0}
   .hef [data-gesto]{min-height:24px}
   .degrau.sem-dono{border-style:dashed;color:var(--fg);cursor:not-allowed}
@@ -714,8 +714,10 @@ def _conferir(doc):
                f"a fileira do {lado} saiu diferente do desenho: esperava {esperados}, achei {achados}")
         for rotulo in re.findall(r'<span class="degrau[^"]*"([^>]*)>', secao):
             exigir('data-dica="' in rotulo, f"um chip do {lado} ficou sem a dica curta")
-    exigir([m["rot"] for m in MODOS] == ["Sony DualSense", "Xbox", "Nintendo Pro"],
-           "os modos do Ligado não são Sony DualSense · Xbox · Nintendo Pro")
+    exigir([m["rot"] for m in MODOS] == ["Sony DualSense", "Xbox", "Navegação"],
+           "os modos do Ligado não são Sony DualSense · Xbox · Navegação")
+    exigir([m["rot"] for m in DO_DESLIGADO] == [ROTULO_DO_NATIVO, "Steam Input", "Nintendo Pro"],
+           f"os modos do Desligado não são {ROTULO_DO_NATIVO} · Steam Input · Nintendo Pro")
     ligado = status.split('class="hef-modo so-ligado"', 1)[-1].split('class="hef-modo so-desligado"', 1)[0]
     exigir(ligado.count('<svg class="silhueta') == len(MODOS),
            "um modo do Ligado ficou sem o desenho do controle dentro do botão")
