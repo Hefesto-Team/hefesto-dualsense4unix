@@ -306,3 +306,73 @@ def test_o_controle_sem_gatilho_adaptativo_nao_ganha_o_corpo(
         t += tv.INTERVALO_S
     assert not mesa.rumble
     assert mesa.no_fio(mac) == mesa.perfil[mac]
+
+
+LADOS_DO_SOM = (tv.LADO_ESQUERDO, tv.LADO_DIREITO, tv.LADO_CENTRO)
+
+
+@pytest.mark.parametrize("escolha", ESCOLHAS_DO_ESTILO, ids=["sem-escolha", "do-estilo"])
+@pytest.mark.parametrize("lado", LADOS_DO_SOM)
+@pytest.mark.parametrize("modo", MODOS)
+@pytest.mark.parametrize("transporte", [CABO, RADIO])
+def test_a_pancada_da_luta_vai_ao_gatilho_do_lado_do_som(
+    transporte: str, modo: str, lado: str, escolha: str | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Pancada do lado da Luta, que nasce do som, vibra o gatilho do lado do som (o do centro,
+    os dois), os motores em zero o tempo todo, e o lado volta ao perfil no fim.
+
+    MORDIDA: devolver a Pancada ao ``padrao_que_vale`` (e tirá-la do ``padrao_no_gatilho``) e o
+    report sai com os motores tocando a cada estalo, e o gatilho parado.
+    """
+    mac = P[0]
+    mesa = _Mesa(monkeypatch, "luta", {mac: transporte}, modo, escolha)
+    perfil = mesa.perfil[mac][1]
+    mesa.evento(mac, lado, 0.0, tv.TIPO_SOM)
+    mesa.correr(0.0, 1.0)
+    assert all(visto[0] == (0, 0) for visto in mesa.vistos[mac]), "o corpo vibrou"
+    assert not mesa.rumble, "a Pancada foi aos motores"
+    lados = (tv.LADO_ESQUERDO, tv.LADO_DIREITO) if lado == tv.LADO_CENTRO else (lado,)
+    for um in lados:
+        assert _vibrou(mesa.lado_no_fio(mac, um)), f"o gatilho {um} não vibrou"
+        assert mesa.lado_no_fio(mac, um)[-1] == perfil, f"o gatilho {um} não voltou ao perfil"
+    for outro in {tv.LADO_ESQUERDO, tv.LADO_DIREITO} - set(lados):
+        assert set(mesa.lado_no_fio(mac, outro)) == {perfil}, "o outro gatilho mudou"
+    assert not mesa.motor.pendentes
+
+
+def test_a_pancada_nao_toca_no_aperto(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A Pancada é do som: o aperto do gatilho na Luta não a toca, nem no gatilho nem no corpo."""
+    mac = P[0]
+    mesa = _Mesa(monkeypatch, "luta", {mac: CABO})
+    mesa.evento(mac, tv.LADO_DIREITO, 0.0)
+    mesa.correr(0.0, 1.0)
+    assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}
+    assert not mesa.rumble
+
+
+@pytest.mark.parametrize("modo", MODOS)
+@pytest.mark.parametrize("transportes", [
+    (CABO, CABO, CABO, CABO),
+    (RADIO, RADIO, RADIO, RADIO),
+    (CABO, RADIO, CABO, RADIO),
+], ids=["4-cabos", "4-radios", "misturada"])
+def test_a_pancada_de_cada_controle_fica_no_gatilho_dele(
+    modo: str, transportes: tuple[str, ...], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """P1 a P4: o estalo de um controle vibra só o gatilho dele, e o corpo de ninguém."""
+    ligados = {P[i]: transportes[i] for i in (3, 1, 0, 2)}
+    mesa = _Mesa(monkeypatch, "luta", ligados, modo)
+    lados = {P[i]: (tv.LADO_ESQUERDO if i % 2 else tv.LADO_DIREITO) for i in range(4)}
+    ouvem = [P[0], P[2], P[3]]
+    for n, mac in enumerate(ouvem):
+        mesa.evento(mac, lados[mac], n * 0.05, tv.TIPO_SOM)
+    mesa.correr(0.0, 1.0)
+    for mac in ligados:
+        assert all(visto[0] == (0, 0) for visto in mesa.vistos[mac]), mac
+        if mac in ouvem:
+            assert _vibrou(mesa.lado_no_fio(mac, lados[mac])), mac
+        else:
+            assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}, mac
+        assert mesa.vistos[mac][-1] == mesa.perfil[mac], mac
+    assert not mesa.rumble
