@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.core.ds_output_report import (
 )
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_PADRAO, roupa_normalizada
+from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ, orcamento_do_tique_s
 from hefesto_dualsense4unix.daemon import passos_do_laco as _passos_do_laco
 from hefesto_dualsense4unix.daemon.battery_journal import (
     INTERVALO_SONDA_S,
@@ -80,8 +81,6 @@ if TYPE_CHECKING:
     from hefesto_dualsense4unix.daemon.launch_env import MarcaDoEscritor
 
 logger = get_logger(__name__)
-
-DEFAULT_POLL_HZ = 60
 
 INPUT_GRACE_SEC: float = 0.3
 
@@ -4465,7 +4464,8 @@ class Daemon:
         evdev_watchdog_next_at: float = 0.0
         grab_reconcile_next_at: float = 0.0
         relogios = _RelogiosLentos(loop.time())
-        medidor = _MedidorDoTique(self.store, pool=getattr(self, "_executor", None))
+        medidor = _MedidorDoTique(
+            self.store, pool=getattr(self, "_executor", None), poll_hz=self.config.poll_hz)
         aperto = _o_aperto_do_laco(self)
         passos = _PassosDoLaco(self.store)
         from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
@@ -5146,8 +5146,6 @@ HUB_AUSENTE = _HubAusente()
 INTERVALO_MINIMO_DA_VOLTA_S = 0.004
 
 
-ORCAMENTO_DO_TIQUE_S: Final[float] = 0.0167
-
 JANELA_DO_MEDIDOR_DO_TIQUE: Final[int] = 512
 
 RELOGIOS_LENTOS: Final[tuple[tuple[str, float, float], ...]] = (
@@ -5364,22 +5362,24 @@ def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> 
 class _MedidorDoTique:
     """Mede cada tique do `_poll_loop` e o publica nos contadores, só ao fechar a janela.
 
-    ``poll.tique.medidos`` e ``estouros`` (acima de 16,7 ms) somam a cada tique; ``p99_us``,
-    ``pior_us`` e ``relogio.<nome>`` valem a última janela. O corpo não vê o laço parado: quem
-    vê é o atraso (``atraso_p99_us`` e ``atraso_pior_us``, o acordar real contra o previsto),
-    o maior intervalo entre tiques (``intervalo_pior_us``) e a maior fila do pool das
-    varreduras (``espera_pool_pior_us``; a leitura do tique corre fora dessa fila, no fio
-    ``hefesto-tique``). A janela esquece; o que vale desde
-    a subida é ``poll.laco.*`` e ``poll.pool.*``.
+    ``poll.tique.medidos`` e ``estouros`` (acima do período do poll, 16,7 ms a 60 Hz) somam a
+    cada tique; ``p99_us``, ``pior_us`` e ``relogio.<nome>`` valem a última janela. O corpo
+    não vê o laço parado: quem vê é o atraso (``atraso_p99_us`` e ``atraso_pior_us``, o acordar
+    real contra o previsto), o maior intervalo entre tiques (``intervalo_pior_us``) e a maior
+    fila do pool das varreduras (``espera_pool_pior_us``; a leitura do tique corre fora do
+    pool, no fio ``hefesto-tique``). A janela esquece; o que vale desde a subida é
+    ``poll.laco.*`` e ``poll.pool.*``.
     """
 
     __slots__ = (
-        "_atrasos", "_duracoes", "_maior_intervalo", "_pior_por_relogio", "_pool", "_store",
+        "_atrasos", "_duracoes", "_maior_intervalo", "_orcamento_s", "_pior_por_relogio", "_pool",
+        "_store",
         "_tique_anterior",
     )
 
-    def __init__(self, store: Any, pool: Any = None) -> None:
+    def __init__(self, store: Any, pool: Any = None, poll_hz: int = DEFAULT_POLL_HZ) -> None:
         self._store = store
+        self._orcamento_s = orcamento_do_tique_s(poll_hz)
         self._pool = pool if isinstance(pool, PoolQueDizQuem) else None
         self._duracoes: list[float] = []
         self._pior_por_relogio: dict[str, float] = {}
@@ -5397,7 +5397,7 @@ class _MedidorDoTique:
 
     def registrar(self, duracao_s: float, relogios: list[str]) -> None:
         self._store.bump("poll.tique.medidos")
-        if duracao_s > ORCAMENTO_DO_TIQUE_S:
+        if duracao_s > self._orcamento_s:
             self._store.bump("poll.tique.estouros")
         self._duracoes.append(duracao_s)
         for nome in relogios or ["entrada"]:
