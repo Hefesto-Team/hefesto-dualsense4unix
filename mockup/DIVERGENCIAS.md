@@ -23,3 +23,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+
+## 01-jogar.html
+- **01/12/2026** — a barra de modos troca de lugar o «Nintendo Pro» e a «Navegação»: o Ligado fica com Sony DualSense · Xbox · Navegação e o Desligado com Nativo · Steam Input · Nintendo Pro. Até publicar, o produto continua com a ordem de hoje: Sony DualSense · Xbox · Nintendo Pro no Ligado e Nativo · Steam Input · Navegação no Desligado.
