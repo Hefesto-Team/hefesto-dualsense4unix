@@ -73,7 +73,8 @@ def test_a_ponte_da_janela_reexporta_a_tabela_sem_copia() -> None:
     assert ponte.TETOS is ipc_bridge.TETOS
     assert ponte.teto is ipc_bridge.teto
     assert ipc_bridge.teto("profile.switch") == ipc_bridge.PROFILE_SWITCH_TIMEOUT_S
-    assert ipc_bridge.teto("metodo.que.nao.existe") == ipc_bridge.TETO_PADRAO_S
+    assert ipc_bridge.teto("metodo.que.nao.existe") == ipc_bridge.PRAZO_DO_GESTO_S
+    assert ipc_bridge.teto("daemon.state_full") == ipc_bridge.TETO_PADRAO_S
     assert ipc_bridge.teto_da_linha_de_comando("daemon.state_full") == (
         ipc_bridge.PISO_DA_LINHA_DE_COMANDO_S)
 

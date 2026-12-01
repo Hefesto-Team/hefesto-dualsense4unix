@@ -2630,3 +2630,17 @@ gesto). No disco medido (ext4, `--basetemp` nele, 5 voltas), os cinco gestos: an
 0 `fsync` na resposta. A régua conta o `fsync` fora do fio da durabilidade e as trocas de
 `.json`; a mordida (o adiamento desligado) reprova os cinco e o `profile.switch`.
 ~~~~
+
+~~~~text
+NOTA DE 01/12/2026, O GESTO SEM DISCO (O-GESTO-SEM-DISCO-TEM-PRAZO-DE-GESTO-01): `led.set`,
+`trigger.set`, `trigger.reset`, `led.player_set`, `led.player_brightness_set` e `rumble.set`
+não gravam e seguiam com 0,25 s; com o laço do serviço parado (p50 1,2 s no diário), a janela
+recusava o que o serviço aplicava depois. A lista sai do registro do serviço: só a pergunta
+(`PERGUNTAS`) e o arrasto (`ARRASTOS`) têm `TETO_PADRAO_S`; todo outro método tem
+`PRAZO_DO_GESTO_S` (3,0 s) ou o teto próprio. Antes, 40 dos 73 métodos do registro tinham
+0,25 s; depois, 10. O censo do fio do GTK: o gesto, o coração e a largada da troca de aba
+andam na fila do controle, o vivo e os externos num fio próprio; no fio do GTK só a largada da
+saída (depois do laço) e o `_relatar` do instrumento. Mesmo assim, no laço da tela
+(`no_laco_da_tela`) o prazo volta a `TETO_PADRAO_S` e o desfecho é mudo. Com o serviço que
+responde em 1,2 s, antes os seis eram recusados; depois, nenhum.
+~~~~
