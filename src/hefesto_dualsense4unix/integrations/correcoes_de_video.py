@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """As correções de vídeo que o motor do jogo pede: reconhecidas pelo disco, postas pela tabela.
 
-Lê as regras de `docs/data/correcoes-de-video.csv` (dado com fonte e confiança), reconhece o jogo
-pelo `.pck` (cabeçalho `GDPC` e bloco `ECFG`) e põe a linha do degrau na tabela
-`opcoes_por_jogo.txt`, por `opcoes_por_jogo.definir`, o único dono da linha; o `aplicar` dele leva
-ao vdf. O que foi posto sozinho fica em `correcoes-de-video.json`. O que a pessoa escreveu vence
-sempre; desfaz-se por jogo, em geral e quando o jogo deixa de casar. A causa e as fontes:
+O dado é `docs/data/correcoes-de-video.csv`; o jogo se reconhece pelo `.pck` (`GDPC` e `ECFG`); a
+linha entra por `opcoes_por_jogo.definir`, o único dono, e o registro `correcoes-de-video.json` a
+separa do que a pessoa escreveu, que vence sempre. Fontes:
 docs/research/2026-12-01-correcoes-de-video-pelo-motor.md.
-100% stdlib: o guarda roda no python3 do sistema.
 """
 
 from __future__ import annotations
@@ -16,6 +13,7 @@ import argparse
 import contextlib
 import csv
 import json
+import math
 import mmap
 import os
 import re
@@ -218,33 +216,36 @@ def regras(tabela: Path | None = None) -> tuple[Regra, ...]:
     return tuple(achadas)
 
 
-def faixas_do_angle(tabela: Path | None = None) -> tuple[tuple[int, int, int], ...]:
+def faixas_do_angle(tabela: Path | None = None) -> tuple[tuple[int, ...], ...]:
     """``(vendor, de, ate)`` de cada família Intel que o Godot força ao ANGLE."""
-    faixas: list[tuple[int, int, int]] = []
-    for linha in _linhas_do_dado(tabela if tabela is not None else TABELA_DE_PLACAS):
-        try:
-            faixas.append((int(linha["vendor"], 16), int(linha["de"], 16), int(linha["ate"], 16)))
-        except (KeyError, ValueError):
-            continue
-    return tuple(faixas)
+    linhas = _linhas_do_dado(tabela if tabela is not None else TABELA_DE_PLACAS)
+    return tuple(faixa for faixa in map(_faixa, linhas) if faixa)
 
 
-def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, int]]:
+def _faixa(linha: dict[str, str]) -> tuple[int, ...]:
+    try:
+        return (int(linha["vendor"], 16), int(linha["de"], 16), int(linha["ate"], 16))
+    except (KeyError, ValueError):
+        return ()
+
+
+def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, ...]]:
     """``(vendor, device)`` de cada placa de vídeo, do sysfs (só lê). Ilegível: vazio."""
     base = drm if drm is not None else PASTA_DO_DRM
-    achadas: list[tuple[int, int]] = []
     try:
         pastas = sorted(p for p in base.iterdir() if _PLACA.match(p.name))
     except OSError:
         return []
-    for pasta in pastas:
-        try:
-            vendor = int((pasta / "device" / "vendor").read_text().strip(), 16)
-            device = int((pasta / "device" / "device").read_text().strip(), 16)
-        except (OSError, ValueError):
-            continue
-        achadas.append((vendor, device))
-    return achadas
+    return [placa for placa in map(_placa, pastas) if placa]
+
+
+def _placa(pasta: Path) -> tuple[int, ...]:
+    try:
+        vendor = int((pasta / "device" / "vendor").read_text().strip(), 16)
+        device = int((pasta / "device" / "device").read_text().strip(), 16)
+    except (OSError, ValueError):
+        return ()
+    return (vendor, device)
 
 
 def placa_serve(
@@ -288,38 +289,38 @@ def proximo_degrau(
     return None
 
 
-def _ler_ecfg(mm: mmap.mmap, inicio: int, com_enchimento: bool) -> dict[str, str] | None:
+def _ler_ecfg(mm: mmap.mmap, inicio: int, com_enchimento: bool) -> dict[str, str]:
     """O bloco ``ECFG`` que começa em ``inicio``: ``{chave: valor}`` de texto e booleano."""
     tamanho = len(mm)
     try:
         (quantas,) = struct.unpack_from("<I", mm, inicio + 4)
         if not 0 < quantas < TETO_DE_CHAVES:
-            return None
+            return {}
         cursor = inicio + 8
         achadas: dict[str, str] = {}
         for _ in range(quantas):
             (do_nome,) = struct.unpack_from("<I", mm, cursor)
             if not 0 < do_nome < 512 or cursor + 4 + do_nome > tamanho:
-                return None
+                return {}
             nome = bytes(mm[cursor + 4 : cursor + 4 + do_nome]).decode("utf-8")
             cursor += 4 + do_nome + ((-do_nome) % 4 if com_enchimento else 0)
             (da_variante,) = struct.unpack_from("<I", mm, cursor)
             corpo = cursor + 4
             if da_variante < 4 or corpo + da_variante > tamanho:
-                return None
+                return {}
             (tipo,) = struct.unpack_from("<I", mm, corpo)
             tipo &= 0xFFFF
             if tipo == TIPO_TEXTO and da_variante >= 8:
                 (do_texto,) = struct.unpack_from("<I", mm, corpo + 4)
                 if do_texto > da_variante - 8:
-                    return None
+                    return {}
                 achadas[nome] = bytes(mm[corpo + 8 : corpo + 8 + do_texto]).decode("utf-8")
             elif tipo == TIPO_BOOL and da_variante >= 8:
                 (valor,) = struct.unpack_from("<I", mm, corpo + 4)
                 achadas[nome] = "true" if valor else "false"
             cursor = corpo + da_variante
     except (struct.error, UnicodeDecodeError):
-        return None
+        return {}
     return achadas
 
 
@@ -330,18 +331,15 @@ def _ecfg_do_mapa(mm: mmap.mmap, inicio: int) -> dict[str, str] | None:
             return None
         for com_enchimento in (False, True):
             lido = _ler_ecfg(mm, posicao, com_enchimento)
-            if lido is not None and any("/" in chave for chave in lido):
+            if any("/" in chave for chave in lido):
                 return lido
         posicao = mm.find(MAGIA_DO_PROJETO, posicao + 1)
     return None
 
 
-def ler_pck(caminho: Path, *, embutido: bool = False) -> Projeto | None:
-    """O ``.pck`` (ao lado do exe, ou embutido no fim dele): a versão e o ``ECFG``.
-
-    ``None`` quando não é um ``.pck`` do Godot 4. ``config`` é ``None`` quando o diretório está
-    cifrado ou o ``project.binary`` não se lê: «não sei», e a regra nunca casa.
-    """
+def projetos_do_pck(caminho: Path, *, embutido: bool = False) -> list[Projeto]:
+    """O ``.pck`` do Godot 4 (ao lado do exe ou embutido): lista vazia se não é; ``config`` é
+    ``None`` se está cifrado ou o ``ECFG`` não se lê («não sei», e a regra nunca casa)."""
     try:
         estado = caminho.stat()
         with caminho.open("rb") as arquivo:
@@ -351,14 +349,14 @@ def ler_pck(caminho: Path, *, embutido: bool = False) -> Projeto | None:
                 do_pacote = struct.unpack("<Q", arquivo.read(8))[0]
                 inicio = estado.st_size - 12 - do_pacote
                 if inicio < 0:
-                    return None
+                    return []
             arquivo.seek(inicio)
             cabeca = arquivo.read(24)
             if len(cabeca) < 20 or cabeca[:4] != MAGIA_DO_PCK:
-                return None
+                return []
             formato, maior, menor, remendo = struct.unpack_from("<IIII", cabeca, 4)
             if maior < 4:
-                return None
+                return []
             cifrado = (
                 formato >= 2 and len(cabeca) >= 24 and struct.unpack_from("<I", cabeca, 20)[0] & 1
             )
@@ -367,10 +365,12 @@ def ler_pck(caminho: Path, *, embutido: bool = False) -> Projeto | None:
                 with mmap.mmap(arquivo.fileno(), 0, access=mmap.ACCESS_READ) as mm:
                     config = _ecfg_do_mapa(mm, inicio)
     except (OSError, ValueError, struct.error):
-        return None
-    return Projeto(
-        caminho, embutido, (maior, menor, remendo), estado.st_size, estado.st_mtime_ns, config
-    )
+        return []
+    return [
+        Projeto(
+            caminho, embutido, (maior, menor, remendo), estado.st_size, estado.st_mtime_ns, config
+        )
+    ]
 
 
 def _termina_em_pck(exe: Path) -> bool:
@@ -383,9 +383,7 @@ def _termina_em_pck(exe: Path) -> bool:
 
 
 def projetos_do_jogo(raiz: Path) -> list[Projeto]:
-    """Cada projeto Godot 4 de Windows que a pasta traz: ``<nome>.pck`` ao lado de ``<nome>.exe``,
-    ou o ``.pck`` embutido no fim do ``.exe``. Pasta com ``override.cfg`` que mexe no renderizador
-    não entra (a regra venceria uma escolha que não é do projeto)."""
+    """Cada projeto Godot 4 de Windows da pasta; ``override.cfg`` que mexe no vídeo a exclui."""
     achados: list[Projeto] = []
     for pasta, subpastas, nomes in os.walk(raiz):
         if pasta[len(str(raiz)) :].count(os.sep) >= PROFUNDIDADE_DA_BUSCA:
@@ -397,17 +395,13 @@ def projetos_do_jogo(raiz: Path) -> list[Projeto]:
         for nome in sorted(nomes):
             minusculo = nome.lower()
             if minusculo.endswith(".pck") and f"{minusculo[:-4]}.exe" in por_nome:
-                projeto = ler_pck(dir_ / nome)
+                achados += projetos_do_pck(dir_ / nome)
             elif (
                 minusculo.endswith(".exe")
                 and f"{minusculo[:-4]}.pck" not in por_nome
                 and _termina_em_pck(dir_ / nome)
             ):
-                projeto = ler_pck(dir_ / nome, embutido=True)
-            else:
-                continue
-            if projeto is not None:
-                achados.append(projeto)
+                achados += projetos_do_pck(dir_ / nome, embutido=True)
     return achados
 
 
@@ -474,7 +468,7 @@ def caminho_do_registro(estado_home: Path | None = None) -> Path:
     return opj.registro_path(estado_home).with_name(REGISTRO_BASENAME)
 
 
-def ler_registro(estado_home: Path | None = None) -> dict[str, Any]:
+def ler_o_registro(estado_home: Path | None = None) -> dict[str, Any]:
     """``{"jogos": {appid: entrada}, "lapides": {appid: {regra: {...}}}}``. Nunca levanta."""
     vazio: dict[str, Any] = {"jogos": {}, "lapides": {}}
     try:
@@ -497,7 +491,7 @@ def ler_registro(estado_home: Path | None = None) -> dict[str, Any]:
     }
 
 
-def gravar_registro(registro: dict[str, Any], estado_home: Path | None = None) -> bool:
+def gravar_o_registro(registro: dict[str, Any], estado_home: Path | None = None) -> bool:
     """Grava o registro inteiro, por arquivo temporário. Best-effort: ``False`` se falhar."""
     destino = caminho_do_registro(estado_home)
     try:
@@ -536,47 +530,49 @@ def _o_vivo_ja_tem_video(appid: str, home: Path | None) -> bool:
     """A linha viva do jogo, em alguma conta logada, já traz opção de vídeo escrita à mão."""
     alvos, _ = opj.so_a_conta_logada(discover_vdfs(home))
     for vdf in alvos:
-        try:
-            texto = vdf.read_text(encoding="utf-8", errors="surrogateescape")
-        except OSError:
-            continue
-        for bruto in opj.opcoes_lidas_do_jogo(texto, appid):
+        for bruto in opj.opcoes_lidas_do_jogo(_texto_de(vdf), appid):
             if _VIDEO_NA_LINHA.search(sem_o_atalho(_vdf_unescape(bruto))):
                 return True
     return False
 
 
-def _quando_a_steam_guardou(appid: str, linha: str, estado_home: Path | None) -> float | None:
+def _texto_de(caminho: Path, teto: int = -1) -> str:
+    try:
+        with caminho.open("rb") as arquivo:
+            return arquivo.read(teto).decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _quando_a_steam_guardou(appid: str, linha: str, estado_home: Path | None) -> float:
+    """Quando o ``aplicar`` conferiu a linha; ``inf`` sem registro (nenhum log é novo)."""
     anotado = opj.ler_registro(estado_home).get(appid)
     if not anotado or anotado.get("resultado") != opj.ESCRITO_E_CONFERIDO:
-        return None
+        return math.inf
     if sem_o_atalho(anotado.get("valor", "")).strip() != linha:
-        return None
+        return math.inf
     try:
         return time.mktime(time.strptime(anotado.get("quando", ""), "%Y-%m-%dT%H:%M:%S"))
     except ValueError:
-        return None
+        return math.inf
 
 
 def o_log_diz_angle(appid: str, desde: float, home: Path | None = None) -> bool:
-    """Um ``godot.log`` do prefixo, escrito depois de ``desde``, diz que o jogo abriu pelo ANGLE.
-
-    Log vazio ou mais velho que ``desde`` não diz nada. Só lê.
-    """
+    """Um ``godot.log`` do prefixo, mais novo que ``desde``, diz ANGLE (log vazio não diz nada)."""
     padrao = "pfx/drive_c/users/steamuser/AppData/Roaming/Godot/app_userdata/*/logs/godot.log"
     for pasta in pastas_steamapps(home):
         for log in (pasta / "compatdata" / appid).glob(padrao):
-            try:
-                estado = log.stat()
-                if estado.st_size == 0 or estado.st_mtime <= desde:
-                    continue
-                with log.open("rb") as arquivo:
-                    texto = arquivo.read(TETO_DO_LOG).decode("utf-8", errors="replace")
-            except OSError:
-                continue
-            if _LOG_DIZ_ANGLE.search(texto):
+            if _mais_novo_que(log, desde) and _LOG_DIZ_ANGLE.search(_texto_de(log, TETO_DO_LOG)):
                 return True
     return False
+
+
+def _mais_novo_que(caminho: Path, instante: float) -> bool:
+    try:
+        estado = caminho.stat()
+    except OSError:
+        return False
+    return estado.st_size > 0 and estado.st_mtime > instante
 
 
 def _assinatura(projeto: Projeto) -> dict[str, Any]:
@@ -616,7 +612,7 @@ class _Pedido:
         self.home, self.config_home, self.estado_home = home, config_home, estado_home
         self.dry_run, self.placas, self.lista, self.faixas = dry_run, placas, lista, faixas
         self.atos: list[dict[str, Any]] = []
-        self.registro = ler_registro(estado_home)
+        self.registro = ler_o_registro(estado_home)
         self.tabela = opj.ler(config_home)
         self.mudou = False
 
@@ -642,23 +638,16 @@ class _Pedido:
 
 def _dica_do_que_tirar(pedido: _Pedido, appid: str, linha: str) -> None:
     """Garante no registro do ``aplicar`` o texto que o desfazer vai subtrair da linha viva."""
-    anotados = opj.ler_registro(pedido.estado_home)
-    anotado = anotados.get(appid)
+    anotado = opj.ler_registro(pedido.estado_home).get(appid)
     if anotado and sem_o_atalho(anotado.get("valor", "")).strip() == linha:
         return
     sem_atalho = set(ler_jogos_sem_wrapper())
-    anotados[appid] = {
-        "valor": opj.linha_desejada(linha, com_atalho=appid not in sem_atalho),
-        "conta": "",
-        "quando": _agora(),
-        "resultado": opj.ESCRITO_E_DESFEITO,
-    }
-    opj.gravar_registro(anotados, pedido.estado_home)
+    valor = opj.linha_desejada(linha, com_atalho=appid not in sem_atalho)
+    opj.lembrar_a_linha(appid, valor, pedido.estado_home)
 
 
 def _desfazer(pedido: _Pedido, appid: str, nome: str, entrada: dict[str, Any], motivo: str) -> None:
-    """Põe ``%command%`` na tabela no lugar da linha automática; o ``aplicar`` leva ao vdf e o
-    ``concluir`` tira a linha da tabela e o jogo do registro."""
+    """Põe ``%command%`` no lugar da linha automática; ``aplicar`` e ``concluir`` fecham o resto."""
     if not pedido.dry_run:
         _dica_do_que_tirar(pedido, appid, entrada["linha"])
         opj.definir(appid, SEM_OPCOES, pedido.config_home)
@@ -780,7 +769,7 @@ def _talvez_avancar(
     pedido: _Pedido, appid: str, nome: str, entrada: dict[str, Any], achado: Casamento
 ) -> None:
     desde = _quando_a_steam_guardou(appid, entrada["linha"], pedido.estado_home)
-    if desde is None or not o_log_diz_angle(appid, desde, pedido.home):
+    if not o_log_diz_angle(appid, desde, pedido.home):
         return
     seguinte = proximo_degrau(achado.regra, int(entrada["degrau"]), pedido.placas, pedido.faixas)
     if seguinte is None:
@@ -822,12 +811,7 @@ def manter(
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> dict[str, Any]:
-    """Reconhece cada jogo instalado e põe, na tabela, a linha que a regra manda. NUNCA levanta.
-
-    Jogo novo e jogo já instalado entram pelo mesmo laço. Devolve
-    ``{"status", "atos": [{appid, nome, feito, …}]}``; ``status`` é ``ok``, ``tabela_ilegivel`` ou
-    ``erro``. Só escreve a tabela (por ``definir``) e o registro; o vdf é do ``aplicar``.
-    """
+    """Reconhece cada jogo instalado e põe na tabela a linha da regra (e no registro)."""
     try:
         opj._texto_para_escrever(config_home)
     except opj.TabelaIlegivelError:
@@ -846,18 +830,25 @@ def manter(
             if raiz is not None and appid.isdigit():
                 _passo_de_um_jogo(pedido, appid, nome, raiz, ligado)
         if pedido.mudou and not dry_run:
-            gravar_registro(pedido.registro, estado_home)
+            gravar_o_registro(pedido.registro, estado_home)
     except (OSError, opj.TabelaIlegivelError):
         return {"status": "erro", "atos": pedido.atos}
     return {"status": "ok", "atos": pedido.atos}
 
 
+def _tirou_da_tabela(appid: str, config_home: Path | None, estado_home: Path | None) -> bool:
+    try:
+        opj.tirar(appid, config_home, estado_home)
+    except (OSError, opj.TabelaIlegivelError):
+        return False
+    return True
+
+
 def concluir(
     *, config_home: Path | None = None, estado_home: Path | None = None
 ) -> list[dict[str, Any]]:
-    """Fecha o que ``desfazer`` começou: com o vdf já sem a linha automática (o ``aplicar`` releu e
-    conferiu ``%command%``), a linha sai da tabela e o jogo do registro. Nunca levanta."""
-    registro = ler_registro(estado_home)
+    """Fecha o desfazer: com o vdf já sem a linha, a tabela e o registro soltam o jogo."""
+    registro = ler_o_registro(estado_home)
     tabela = opj.ler(config_home)
     anotados = opj.ler_registro(estado_home)
     atos: list[dict[str, Any]] = []
@@ -873,14 +864,12 @@ def concluir(
             anotado.get("resultado") == opj.ESCRITO_E_CONFERIDO
             and sem_o_atalho(anotado.get("valor", "")).strip() == SEM_OPCOES
         ):
-            try:
-                opj.tirar(appid, config_home, estado_home)
-            except (OSError, opj.TabelaIlegivelError):
+            if not _tirou_da_tabela(appid, config_home, estado_home):
                 continue
             registro["jogos"].pop(appid)
             atos.append({"appid": appid, "feito": "fechada", "regra": entrada.get("regra", "")})
     if atos:
-        gravar_registro(registro, estado_home)
+        gravar_o_registro(registro, estado_home)
     return atos
 
 
@@ -892,7 +881,7 @@ def tirar(
     estado_home: Path | None = None,
 ) -> str:
     """Desfaz a correção de UM jogo e deixa a lápide. ``sem_registro``: não há linha nossa."""
-    registro = ler_registro(estado_home)
+    registro = ler_o_registro(estado_home)
     entrada = registro["jogos"].get(appid)
     if not entrada:
         return "sem_registro"
@@ -903,16 +892,16 @@ def tirar(
         _desfazer(pedido, appid, appid, entrada, "tirada pela pessoa")
     else:
         pedido.soltar(appid)
-    gravar_registro(registro, estado_home)
+    gravar_o_registro(registro, estado_home)
     return "desfeita"
 
 
 def liberar(appid: str, *, estado_home: Path | None = None) -> bool:
     """Tira a lápide do jogo: a regra volta a valer nele."""
-    registro = ler_registro(estado_home)
+    registro = ler_o_registro(estado_home)
     if registro["lapides"].pop(appid, None) is None:
         return False
-    return gravar_registro(registro, estado_home)
+    return gravar_o_registro(registro, estado_home)
 
 
 def proxima(
@@ -926,7 +915,7 @@ def proxima(
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> str:
     """Passa o jogo ao degrau seguinte da regra, pela mão. ``ultimo_degrau`` se não há outro."""
-    registro = ler_registro(estado_home)
+    registro = ler_o_registro(estado_home)
     entrada = registro["jogos"].get(appid)
     if not entrada or entrada.get("desfazendo"):
         return "sem_registro"
@@ -942,7 +931,7 @@ def proxima(
     pedido = _Pedido(home, config_home, estado_home, False, [], lista, faixas)
     pedido.registro = registro
     _trocar_de_degrau(pedido, appid, appid, entrada, seguinte, "pela mão")
-    gravar_registro(registro, estado_home)
+    gravar_o_registro(registro, estado_home)
     return "avancou"
 
 
@@ -953,7 +942,7 @@ def desfazer_tudo(
     estado_home: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Desfaz toda linha ``origem: regra`` cujo texto ainda é o do registro (a adotada fica)."""
-    registro = ler_registro(estado_home)
+    registro = ler_o_registro(estado_home)
     pedido = _Pedido(home, config_home, estado_home, False, [], [], None)
     pedido.registro = registro
     for appid, entrada in registro["jogos"].items():
@@ -961,7 +950,7 @@ def desfazer_tudo(
             continue
         if pedido.tabela.get(appid) == entrada.get("linha"):
             _desfazer(pedido, appid, appid, entrada, "desfeito em bloco")
-    gravar_registro(registro, estado_home)
+    gravar_o_registro(registro, estado_home)
     return pedido.atos
 
 
@@ -974,16 +963,13 @@ def relatar(
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> list[str]:
-    """As frases do doctor: o que foi posto sozinho e por quê, e o que a regra deixou para a pessoa.
-
-    Só lê: não escreve a tabela nem o registro.
-    """
+    """As frases do doctor: o que foi posto sozinho, por quê, e o que ficou para a pessoa."""
     try:
         from .prontuario_dos_jogos import jogos_instalados
     except ImportError:  # pragma: no cover
         from prontuario_dos_jogos import jogos_instalados  # type: ignore[no-redef]
     lista = regras_ if regras_ is not None else regras()
-    registro = ler_registro(estado_home)
+    registro = ler_o_registro(estado_home)
     tabela = opj.ler(config_home)
     placas = placas_da_maquina(drm)
     frases: list[str] = []

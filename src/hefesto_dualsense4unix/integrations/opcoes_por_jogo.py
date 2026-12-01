@@ -831,6 +831,16 @@ def _anotar_no_registro(
     gravar_registro(registro, estado_home)
 
 
+def lembrar_a_linha(appid: str, valor: str, estado_home: Path | None = None) -> None:
+    """Anota no registro o texto que o ``aplicar`` vai subtrair da linha viva (quem o pôs sabe)."""
+    registro = ler_registro(estado_home)
+    registro[appid] = {
+        "valor": valor, "conta": "", "quando": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "resultado": ESCRITO_E_DESFEITO,
+    }
+    gravar_registro(registro, estado_home)
+
+
 def conferir(
     home: Path | None = None,
     vdfs: list[Path] | None = None,
