@@ -260,8 +260,6 @@ def _e_o_jogo(ctx: Contexto, chave: str) -> bool:
 
 
 def _de_clicar(cru: dict[str, Any]) -> bool:
-    """O aparelho usa a tabela do Point and click com este perfil: o modo que vale
-    (`manager.o_modo_do_jogo_sem_mode`) é o `desktop` no arranjo dele, ou no da sessão."""
     from hefesto_dualsense4unix.profiles.manager import o_modo_do_jogo_sem_mode
     from hefesto_dualsense4unix.profiles.schema import Profile
     from hefesto_dualsense4unix.utils.session import (
