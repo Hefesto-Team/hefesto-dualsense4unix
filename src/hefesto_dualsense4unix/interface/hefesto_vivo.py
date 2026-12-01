@@ -1960,6 +1960,14 @@ def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
         print(f"[atualizações] a caixa não pintou: {erro}", file=sys.stderr)
 
 
+def _pintar_os_primeiros_passos(piloto: Any, ctx: Any) -> None:
+    """A janela, a faixa e a página dos primeiros passos, por cima da aba aberta."""
+    try:
+        pacotes.primeiros_passos.pintar(piloto.ponte, piloto.pagina, ctx)
+    except (AttributeError, RuntimeError) as erro:
+        print(f"[primeiros passos] a caixa não pintou: {erro}", file=sys.stderr)
+
+
 MARCOS_DA_ABERTURA = ("committed", "abas", "carga", "bootstrap", "estado", "pintura")
 
 PERGUNTA_DE_DENTRO = (
@@ -2873,6 +2881,7 @@ class Piloto:
         self._a_mesa_chegou_ao_mapa()
         pacotes.bater_os_coracoes(ctx, ponte)
         _pintar_a_atualizacao(self, ctx)
+        _pintar_os_primeiros_passos(self, ctx)
         self._navegar(st, ctx)
         t_pacote0 = time.perf_counter()
         if pacotes.fios.no_fio_da_janela():
