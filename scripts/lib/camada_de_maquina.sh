@@ -104,6 +104,7 @@ dizer_o_reinicio_pendente() {
     if grupo_pede_novo_login; then
         anotar_reinicio_pendente "o grupo hefesto (o acesso ao controle virtual)"
     fi
+    gravar_o_registro_da_instalacao
     [[ "${#_REINICIO_PENDENTE[@]}" -gt 0 ]] || return 0
     printf '\n'
     printf ' Reinicie o computador para terminar a instalação. Esperam o reinício:\n'
@@ -441,6 +442,28 @@ dizer_as_regras_do_sudo() {
     printf ' --sem-sudo-sem-senha instala sem as regras):\n'
     printf '   - %s\n' "${_REGRAS_DO_SUDO_GRAVADAS[@]}"
     printf '─────────────────────────────────────────\n'
+    return 0
+}
+
+_estado_do_grupo_hefesto() {
+    if grupo_pede_novo_login; then
+        printf 'reiniciar\n'
+    elif [[ " $(id -nG 2>/dev/null) " == *" hefesto "* ]]; then
+        printf 'pronto\n'
+    else
+        printf 'fora\n'
+    fi
+}
+
+gravar_o_registro_da_instalacao() {
+    [[ "${DRY_RUN:-0}" -eq 1 ]] && return 0
+    local _args=(gravar --grupo "$(_estado_do_grupo_hefesto)") _x
+    for _x in "${_REGRAS_DO_SUDO_GRAVADAS[@]}"; do _args+=(--regra "${_x}"); done
+    for _x in "${_REINICIO_PENDENTE[@]}"; do _args+=(--reinicio "${_x}"); done
+    [[ "${_PULOS_COMECARAM:-0}" -eq 1 && -s "${_PULOS_DE_ROOT:-}" ]] && _args+=(--pulos "${_PULOS_DE_ROOT}")
+    python3 -I "${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/registro_da_instalacao.py" \
+        "${_args[@]}" >/dev/null \
+        || warn "o registro da instalação não gravou: a tela dos primeiros passos fica sem ele"
     return 0
 }
 

@@ -44,6 +44,20 @@ _PERGUNTA_DO_RADIO = (
     "que declara `grava=`")
 
 ATOS: dict[Chave, str] = {
+    ("*", "bv-ir"):
+        "tela: um número da trilha dos primeiros passos leva àquele passo; o das entradas abre o "
+        "Mapear da Conexões, que só olha as entradas",
+    ("*", "bv-voltar"):
+        "tela: o passo anterior dos primeiros passos; nada se grava",
+    ("*", "bv-calada"):
+        "tela: o porquê da entrada que não responde, na mesma janela; nada se grava",
+    ("*", "bv-tentar"):
+        "tela: de volta a esperar o controle na entrada; nada se grava",
+    ("*", "bv-medir"):
+        "tela: abre por cima da página dos primeiros passos a janela que mede as entradas; "
+        "o Mapear só olha, e gravar é o «Salvar», que declara",
+    ("*", "bv-fechar-entradas"):
+        "tela: fecha a janela das entradas e para o Mapear; nada se grava",
     ("*", "atualizacoes-abrir"):
         "tela: abre a pergunta das atualizações e refaz a conferência velha em fundo; "
         "nenhuma escolha muda",

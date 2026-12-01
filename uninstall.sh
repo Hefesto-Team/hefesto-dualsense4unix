@@ -2018,6 +2018,14 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     fi
 done
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
+    for _registro in instalacao.json primeiros-passos.json; do
+        if [[ -f "${_estado}/${_registro}" ]]; then
+            log "removendo o registro da instalação (${_estado}/${_registro})"
+            rm -f "${_estado}/${_registro}"
+        fi
+    done
+done
+for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     if [[ -f "${_estado}/wrapper-visto.json" ]]; then
         log "removendo o registro do wrapper (${_estado}/wrapper-visto.json)"
         rm -f "${_estado}/wrapper-visto.json"
