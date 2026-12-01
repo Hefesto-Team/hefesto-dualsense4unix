@@ -1027,14 +1027,51 @@ def controller_allows_uhid(daemon: DaemonProtocol) -> bool:
 BROKER_ATENDE_VALE_S = 2.0
 
 
+_PERGUNTANDO_AO_BROKER: set[int] = set()
+_TRAVA_DA_PERGUNTA_AO_BROKER = threading.Lock()
+
+
 def _o_broker_atende(daemon: Any) -> bool:
-    """O broker esconde o físico agora (`HidrawBrokerClient.is_available`)?"""
+    """O broker esconde o físico agora (`HidrawBrokerClient.is_available`)?
+
+    A resposta vale `BROKER_ATENDE_VALE_S`. No fio do laço a vencida segue valendo e a pergunta
+    nova vai a um fio, uma por vez: o laço não lê o socket do broker. Só a primeira pergunta, sem
+    resposta guardada, sai na hora.
+    """
+    from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
+
+    visto = getattr(daemon, "_broker_atende_visto", None)
+    if isinstance(visto, tuple) and len(visto) == 2:
+        if time.monotonic() - visto[0] < BROKER_ATENDE_VALE_S:
+            return bool(visto[1])
+        if no_fio_do_laco():
+            _perguntar_ao_broker_num_fio(daemon)
+            return bool(visto[1])
+    return _perguntar_ao_broker(daemon)
+
+
+def _perguntar_ao_broker_num_fio(daemon: Any) -> None:
+    chave = id(daemon)
+    with _TRAVA_DA_PERGUNTA_AO_BROKER:
+        if chave in _PERGUNTANDO_AO_BROKER:
+            return
+        _PERGUNTANDO_AO_BROKER.add(chave)
+
+    def perguntar() -> None:
+        try:
+            _perguntar_ao_broker(daemon)
+        finally:
+            with _TRAVA_DA_PERGUNTA_AO_BROKER:
+                _PERGUNTANDO_AO_BROKER.discard(chave)
+
+    threading.Thread(target=perguntar, name="hefesto-broker-atende", daemon=True).start()
+
+
+def _perguntar_ao_broker(daemon: Any) -> bool:
+    """O ping de agora ao broker, guardado no daemon."""
     from hefesto_dualsense4unix.integrations.hidraw_broker_client import broker_client_for
 
     agora = time.monotonic()
-    visto = getattr(daemon, "_broker_atende_visto", None)
-    if isinstance(visto, tuple) and len(visto) == 2 and agora - visto[0] < BROKER_ATENDE_VALE_S:
-        return bool(visto[1])
     try:
         atende = bool(broker_client_for(daemon).is_available())
     except Exception as exc:

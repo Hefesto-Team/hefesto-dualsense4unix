@@ -127,6 +127,8 @@ from hefesto_dualsense4unix.integrations.mesa_de_radio import (
     adaptadores_bluetooth,
 )
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
+from hefesto_dualsense4unix.utils import texto_do_sysfs
+from hefesto_dualsense4unix.utils.escrita_inteira import no_fio_do_laco
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
 
@@ -217,6 +219,11 @@ def _mapa_do_hidraw(
         phys = _valor_do_uevent(texto, _MARCA_PHYS).lower()
         mapa[hex_uniq] = phys if _MAC_RE.match(phys) else ""
     return mapa, completo
+
+
+_MAPA_LIDO_FORA_DO_LACO = texto_do_sysfs.LidoForaDoLaco(
+    lambda: _mapa_do_hidraw(RAIZ_DO_HIDRAW, os.listdir)[0], {}
+)
 
 
 @dataclass(frozen=True)
@@ -316,6 +323,14 @@ def adaptador_por_uniq(
         and (dono is not None or raiz == RAIZ_DO_HIDRAW)
         else None
     )
+    if (
+        dono is None and ler is None and raiz == RAIZ_DO_HIDRAW and listar is os.listdir
+        and no_fio_do_laco()
+    ):
+        mapa = _MAPA_LIDO_FORA_DO_LACO.valor(ficha)
+        for hex_procurado, como_veio in procurados.items():
+            saida[como_veio] = mapa.get(hex_procurado, "")
+        return saida
     if ficha is not None:
         with _MAPA_TRAVA:
             guardado = _MAPA_DO_HIDRAW
