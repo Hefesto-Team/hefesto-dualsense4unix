@@ -554,7 +554,7 @@ def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
 
     perfis = [p for p in _ler_todos_os_perfis(copiar=True) if p.name != NOME_DO_PADRAO]
     computador = ""
-    with contextlib.suppress(Exception):
+    with contextlib.suppress(OSError, ValueError):
         mouse = maquina.carregar_maquina().computador.global_.mouse
         computador = (mouse.point_and_click if mouse is not None else None) or ""
     levados: list[str] = []
@@ -1368,7 +1368,7 @@ def _maybe_seed_presets() -> None:
             migrar_generos_para_estilos_de_jogo()
         with contextlib.suppress(Exception):
             enxugar_perfis_de_jogo()
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(OSError, ValueError):
             o_point_and_click_solto_vai_ao_jogo()
         with contextlib.suppress(Exception):
             o_mudo_do_microfone_vai_para_o_controle()
