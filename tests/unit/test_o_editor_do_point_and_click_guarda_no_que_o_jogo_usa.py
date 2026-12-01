@@ -193,7 +193,8 @@ def test_fora_do_jogo_o_guardar_do_molde_nao_cria_perfil_nem_grava(molde: str, a
 
 
 def test_o_novo_perfil_nasce_so_do_novo_e_o_segundo_guardar_nao_cria_copia() -> None:
-    """Fora do jogo, «+ Novo perfil…» e Guardar criam o perfil; reaberto, o Guardar o edita."""
+    """D-2811-O-GUARDAR-DO-MOLDE-ESCOLHIDO-LEVA-A-ESCOLHA-AO-PERFIL-NOVO, no que ficou: fora do
+    jogo, «+ Novo perfil…» e Guardar criam o perfil; reaberto, o Guardar o edita sem cópia."""
     _o_jogo()
     _no_computador(f"molde:{MOLDE}")
     ctx, ponte = _ctx(FORA), _a_ponte()
