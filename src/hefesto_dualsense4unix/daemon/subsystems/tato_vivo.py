@@ -2160,10 +2160,6 @@ _MOTOR_DO_LADO = {
 def o_padrao_toca(
     padrao: str, estilo: Any, evento: Evento, cabe_o_coice: Callable[[str, float], bool]
 ) -> bool:
-    """O evento é a vez do padrão: o aperto, a soltura (o Coice e a regra do estilo) ou o som.
-
-    O dono único da vez, nos motores e no gatilho.
-    """
     regra = padroes_de_vibracao.na_soltura_do_estilo(padrao, estilo)
     if padrao in padroes_de_vibracao.NA_SOLTURA or regra is not None:
         if evento.tipo != TIPO_SOLTA:
@@ -2329,10 +2325,6 @@ FREQUENCIA_DO_PADRAO_NO_GATILHO_HZ = FREQUENCIA_DO_DEDO_HZ
 
 
 def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
-    """O bloco cru de um passo do padrão no gatilho: a vibração no curso inteiro.
-
-    O passo de 0 a 255, já na força, vira a amplitude de 1 a 8; o passo em zero apaga o gatilho.
-    """
     from hefesto_dualsense4unix.core.trigger_effects import vibration
 
     nivel = _valor(valor, forca)
@@ -2341,13 +2333,7 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O padrão que o estilo pede, no gatilho do lado que apertou, e os motores quietos.
-
-    «Do estilo» no Padrão dos motores (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO): a vez é a
-    dos motores (:func:`o_padrao_toca`), e cada passo vira a vibração do gatilho daquele lado, no
-    relógio do motor; no fim, o lado volta ao efeito do perfil. Cede o lado à imersão, à arma do
-    ritmo e à corrida; o jogo que escreve o gatilho manda, e o modo que cala devolve.
-    """
+    """O «Do estilo» dos motores no gatilho que apertou; cede à imersão, ao ritmo e à corrida."""
 
     canal = CANAL_GATILHO
     cede_ao_radio = True
@@ -2384,7 +2370,6 @@ class AtuadorDoPadraoNoGatilho:
         return len(fila) < COICES_POR_S
 
     def toca(self, uniq: str, lado: str) -> bool:
-        """O padrão está no gatilho deste lado agora."""
         return (uniq, lado) in self._em_curso
 
     def responde_a(self, evento: Evento, receita: Receita) -> bool:
@@ -2412,7 +2397,6 @@ class AtuadorDoPadraoNoGatilho:
         return None
 
     def _andar(self, chave: tuple[str, str], agora: float) -> bool:
-        """Escreve o passo em que o relógio está; no fim, o lado volta ao perfil."""
         curso = self._em_curso.get(chave)
         if curso is None:
             return False
@@ -2435,7 +2419,6 @@ class AtuadorDoPadraoNoGatilho:
         return True
 
     def _voltar(self, uniq: str, lados: Sequence[str]) -> None:
-        """O lado volta ao efeito do perfil: pela sessão, ou à mão se outro canal a segura."""
         blocos: dict[str, bytes] = {}
         for lado in lados:
             self._em_curso.pop((uniq, lado), None)
@@ -2479,7 +2462,6 @@ class AtuadorDoPadraoNoGatilho:
         return escritas
 
     def soltar(self, uniq: str) -> None:
-        """O jogo tomou o gatilho, ou o controle saiu: o que o padrão escreveu deixou de valer."""
         for lado in _LADO_DO_BACKEND:
             self._em_curso.pop((uniq, lado), None)
             self._bloco.pop((uniq, lado), None)
@@ -2487,9 +2469,7 @@ class AtuadorDoPadraoNoGatilho:
             self._largar(uniq)
 
     def devolver(self, uniq: str, agora: float) -> None:
-        """O controle volta ao efeito do perfil nos lados em que o padrão tocava."""
-        lados = self._cursos_de(uniq) or [
-            lado for u, lado in self._bloco if u == uniq]
+        lados = self._cursos_de(uniq) or [lado for u, lado in self._bloco if u == uniq]
         if lados:
             self._voltar(uniq, lados)
 
