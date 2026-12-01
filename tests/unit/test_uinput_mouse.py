@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
 from hefesto_dualsense4unix.integrations.uinput_mouse import (
     BUTTON_TO_UINPUT,
     DEFAULT_MOUSE_SPEED,
@@ -24,7 +25,6 @@ from hefesto_dualsense4unix.integrations.uinput_mouse import (
     SCROLL_DEADZONE,
     SCROLL_RATE_LIMIT_SEC,
     TOUCHPAD_SENSITIVITY,
-    TRIGGER_PRESS_THRESHOLD,
     UinputMouseDevice,
     _compute_move_px_per_sec,
     _compute_scroll_step,
@@ -81,7 +81,7 @@ def test_constantes_default_coerentes():
     assert MOVE_DEADZONE == 20
     assert SCROLL_DEADZONE == 40
     assert SCROLL_RATE_LIMIT_SEC == 0.050
-    assert TRIGGER_PRESS_THRESHOLD == 90
+    assert LIMIAR_DO_GATILHO == 30
     assert MOUSE_EXPO == 1.6
     assert MOUSE_PX_PER_SEC_STEP == 125.0
     assert DEFAULT_POLL_HZ == 60
@@ -266,7 +266,7 @@ def test_l2_analogico_acima_do_threshold_dispara_botao_esquerdo(monkeypatch: pyt
     dev, fake_mod, fake_device = _started_device(monkeypatch)
 
     dev.dispatch(
-        lx=128, ly=128, rx=128, ry=128, l2=40, r2=0,
+        lx=128, ly=128, rx=128, ry=128, l2=LIMIAR_DO_GATILHO - 1, r2=0,
         buttons=frozenset(), now=0.0,
     )
     assert not any(

@@ -129,9 +129,6 @@ GRID_BOTOES: Final[list[list[str]]] = [
 
 ALL_BUTTONS: Final[list[str]] = [b for linha in GRID_BOTOES for b in linha]
 
-L2_R2_THRESHOLD: Final[int] = 30
-
-
 TEXTO_BOTAO_MIC_ATIVAR: Final[str] = "Ativar"
 TEXTO_BOTAO_MIC_SILENCIAR: Final[str] = "Silenciar"
 TEXTO_BOTAO_MIC_DEVOLVER: Final[str] = "Liberar"
@@ -562,7 +559,6 @@ __all__ = [
     "DICA_MIC_SEM_LEITURA",
     "DICA_TITULO_SEM_VPAD",
     "GRID_BOTOES",
-    "L2_R2_THRESHOLD",
     "ROTULO_LIGHTBAR_SEGURADA",
     "TEXTO_BOTAO_MIC_ATIVAR",
     "TEXTO_BOTAO_MIC_DEVOLVER",

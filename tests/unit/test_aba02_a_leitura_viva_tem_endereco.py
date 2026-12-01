@@ -147,11 +147,11 @@ def test_os_glifos_acendem_os_apertados_e_apagam_o_resto(a02):
 
 def test_o_limiar_de_l2_e_o_do_produto_e_nao_um_maior_que_zero(a02):
     """`> 0` acenderia o glifo com o dedo apenas encostado no gatilho."""
-    from hefesto_dualsense4unix.interface.cartao_do_controle import L2_R2_THRESHOLD
+    from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
 
-    entrada = {"inputs": {"buttons": [], "l2_raw": L2_R2_THRESHOLD}}
+    entrada = {"inputs": {"buttons": [], "l2_raw": LIMIAR_DO_GATILHO - 1}}
     assert a02.leitura_viva(entrada)["glifo-l2"] == ""
-    entrada["inputs"]["l2_raw"] = L2_R2_THRESHOLD + 1
+    entrada["inputs"]["l2_raw"] = LIMIAR_DO_GATILHO
     assert a02.leitura_viva(entrada)["glifo-l2"]
 
 

@@ -162,10 +162,11 @@ def test_a_peca_sobrepoe_campo_a_campo() -> None:
 
 
 def test_os_numeros_do_motor_sao_os_do_cursor_e_os_do_perfil() -> None:
-    from hefesto_dualsense4unix.integrations.uinput_mouse import TRIGGER_PRESS_THRESHOLD
+    from hefesto_dualsense4unix.integrations import uinput_mouse
     from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig as C
 
-    assert ab.LIMIAR_DO_GATILHO == TRIGGER_PRESS_THRESHOLD
+    assert ab.LIMIAR_DO_GATILHO == 30
+    assert uinput_mouse.LIMIAR_DO_GATILHO is ab.LIMIAR_DO_GATILHO
     f = C.model_fields
     assert f["longo_ms"].default == int(ab.LONGO_S * 1000)
     assert f["duplo_ms"].default == int(ab.DUPLO_S * 1000)

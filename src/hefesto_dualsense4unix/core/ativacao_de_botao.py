@@ -26,7 +26,7 @@ ATIVAVEIS: Final[tuple[str, ...]] = REMAPEAVEIS
 NOME_DO_GATILHO: Final[Mapping[str, str]] = MappingProxyType(
     {botao: nome for nome, botao in GATILHOS.items()})
 
-LIMIAR_DO_GATILHO: Final = 90
+LIMIAR_DO_GATILHO: Final = 30
 
 PULSO_S: Final = 0.06
 
