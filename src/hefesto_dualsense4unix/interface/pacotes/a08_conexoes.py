@@ -6979,14 +6979,14 @@ def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _vibrar_os_dois(uniq: str, p: Any) -> None:
-    from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
+    from hefesto_dualsense4unix.app.ipc_bridge import erro_sem_resposta
 
     forca = FORCA_DO_TESTE_DOS_MOTORES
     try:
         for fraco, forte in ((0, forca), (forca, 0)):
             ok, motivo = _resposta(p.rumble_set_checked(fraco, forte, uniq=uniq))
             if not ok:
-                raise RuntimeError(motivo or frase_sem_resposta())
+                raise erro_sem_resposta(motivo)
             _dormir_no_teste(SEGUNDOS_DE_CADA_MOTOR)
     finally:
         p.rumble_stop_checked(uniq=uniq)

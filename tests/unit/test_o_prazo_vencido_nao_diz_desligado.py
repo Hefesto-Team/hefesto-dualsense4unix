@@ -1,9 +1,9 @@
 """O prazo vencido diz que o serviço demorou, e não que está desligado.
 
 A-TELA-DIZ-DEMOROU-E-NAO-DESLIGADO-01: a ponte guarda, por fio, o desfecho da última chamada, e
-os gestos da 04, da 05 e da 08 o leem pela `frase_sem_resposta`. Contra um serviço de mentira
+os gestos da 04, da 05 e da 08 o leem pelo `erro_sem_resposta`. Contra um serviço de mentira
 que aceita e não responde, cada gesto diz a demora e nenhum diz «não está rodando»; sem o
-serviço, a de desligado. A mordida: a `frase_sem_resposta` que ignora o desfecho reprova o
+serviço, a de desligado. A mordida: o `erro_sem_resposta` que ignora o desfecho reprova o
 mudo. A história: docs/research/o-porque-dos-modulos.md.
 """
 from __future__ import annotations
@@ -31,7 +31,7 @@ DESLIGADO = ("não está rodando", "pode estar desligado")
 
 def _cor() -> None:
     if ponte.led_set_detalhado((1, 2, 3), uniq=U) is None:
-        raise RuntimeError(a04.sem_resposta_do_daemon())
+        raise a04.sem_resposta_do_daemon()
 
 
 GESTOS: dict[str, Callable[[], Any]] = {
@@ -42,6 +42,11 @@ GESTOS: dict[str, Callable[[], Any]] = {
     "08 teste-motores": lambda: a08._vibrar_os_dois(U, ponte),
     "04 cor": _cor,
 }
+
+
+@pytest.fixture(autouse=True)
+def sem_desfecho_de_outro_teste(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ipc_bridge._O_DESFECHO_DO_FIO, "estado", ipc_bridge.ATENDEU, raising=False)
 
 
 @pytest.fixture

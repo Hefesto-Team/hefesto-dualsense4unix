@@ -1608,8 +1608,8 @@ def _uniq(o: dict[str, Any]) -> str:
     return str(o.get("uniq") or "")
 
 
-def sem_resposta_do_daemon() -> str:
-    """A frase de "o Hefesto não respondeu" — e é do MOTOR, não daqui.
+def sem_resposta_do_daemon() -> RuntimeError:
+    """O erro de "o Hefesto não respondeu" — e a frase é do MOTOR, não daqui.
 
     Até 02/09/2026 os botões `cor`, `apagar` e `auto` jogavam fora o booleano de
     `p.led_set(...)`/`p.chamar(...)`. `ipc_bridge._safe_call` devolve `(False, None)` para daemon
@@ -1624,9 +1624,9 @@ def sem_resposta_do_daemon() -> str:
     uma seria inventar diagnóstico.
     """
     from hefesto_dualsense4unix.app.actions import lightbar_actions
-    from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
+    from hefesto_dualsense4unix.app.ipc_bridge import erro_sem_resposta
 
-    return frase_sem_resposta(str(lightbar_actions._AVISO_HEFESTO_DESLIGADO))
+    return erro_sem_resposta(parado=str(lightbar_actions._AVISO_HEFESTO_DESLIGADO))
 
 
 def _so_abriu_o_seletor(o: dict[str, Any]) -> bool:
@@ -1792,7 +1792,7 @@ def _escrever_a_cor(ctx: Contexto, p: Any, uniq: str,
             uniq)
     corpo = p.led_set_detalhado(rgb, brightness=brilho, uniq=uniq)
     if corpo is None:
-        raise RuntimeError(sem_resposta_do_daemon())
+        raise sem_resposta_do_daemon()
     assunto, enviado = _textos_do_desfecho(brilho)
     frase = frase_do_envio(assunto, enviado, corpo,
                            _janela_do_desfecho(ctx, uniq, _nome_da_coluna(ctx, uniq)))
@@ -2276,7 +2276,7 @@ def brilho_luzes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | N
         "luz", nome, lambda prof: _com_o_brilho_das_luzes_gravado(prof, uniq, palavra),
         uniq=uniq, origem="interface-nova")
     if p.player_led_brightness_set_detalhado(palavra, uniq=uniq) is None:
-        raise RuntimeError(sem_resposta_do_daemon())
+        raise sem_resposta_do_daemon()
     return None
 
 
@@ -2644,7 +2644,7 @@ def _acender_o_numero(ctx: Contexto, p: Any, uniq: str, n: int) -> str:
         bits = tuple(player_led_pattern(numero))
         corpo = p.player_leds_set_detalhado(bits, uniq=alvo)
         if corpo is None:
-            raise RuntimeError(sem_resposta_do_daemon())
+            raise sem_resposta_do_daemon()
         recado = _cobrar_a_frase_do_desenho(ctx, alvo, bits, corpo) or recado
     return recado
 

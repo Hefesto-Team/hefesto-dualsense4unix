@@ -31,7 +31,7 @@ from time import monotonic as _monotonic
 from time import sleep as _dormir
 from typing import Any
 
-from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
+from hefesto_dualsense4unix.app.ipc_bridge import erro_sem_resposta
 from hefesto_dualsense4unix.app.telas import vibracao as _tela
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.core.rumble import vale_o_padrao
@@ -686,7 +686,7 @@ def _repetir_o_padrao(ctx: Contexto, p: Any, uniq: str, padrao: str, motores: st
             return
         ok, motivo = _resposta(p.rumble_set_checked(dir_, esq, uniq=uniq))
         if not ok:
-            raise RuntimeError(motivo or frase_sem_resposta())
+            raise erro_sem_resposta(motivo)
 
     def esperar(segundos: float) -> None:
         fim.wait(segundos)
@@ -1339,7 +1339,7 @@ def motor(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     campo = _tela.MOTOR_PARA_BARRA[motor_do_lado]
     ok, corpo = p.rumble_motores_set(**{campo: pontos}, uniq=uniq)
     if not ok:
-        raise RuntimeError(frase_sem_resposta())
+        raise erro_sem_resposta()
     resposta = corpo if isinstance(corpo, dict) else {}
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(
@@ -1452,7 +1452,7 @@ def lado(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     pontos = 0 if barras.get(sigla, 0) > 0 else BARRA_CHEIA
     ok, corpo = p.rumble_motores_set(**{campo: pontos}, uniq=uniq)
     if not ok:
-        raise RuntimeError(frase_sem_resposta())
+        raise erro_sem_resposta()
     resposta = corpo if isinstance(corpo, dict) else {}
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(
@@ -1497,7 +1497,7 @@ def haptica(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         pontos = 0 if atual > 0 else int(padrao)
     ok, corpo = p.rumble_motores_set(**{CAMPO_DA_HAPTICA: pontos}, uniq=uniq)
     if not ok:
-        raise RuntimeError(frase_sem_resposta())
+        raise erro_sem_resposta()
     resposta = corpo if isinstance(corpo, dict) else {}
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(
@@ -1523,7 +1523,7 @@ def _gravar_a_escolha(o: dict[str, Any], p: Any, campo: str, lista: tuple[str, .
         raise RuntimeError("Escolha uma das opções da lista.")
     ok, corpo = p.rumble_motores_set(**{campo: valor}, uniq=uniq)
     if not ok:
-        raise RuntimeError(frase_sem_resposta())
+        raise erro_sem_resposta()
     resposta = corpo if isinstance(corpo, dict) else {}
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(
@@ -1632,7 +1632,7 @@ def testar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     weak, strong = _par_das_barras(ctx, uniq)
     ok, motivo = _resposta(p.rumble_set_checked(weak, strong, uniq=uniq))
     if not ok:
-        raise RuntimeError(motivo or frase_sem_resposta())
+        raise erro_sem_resposta(motivo)
     _EM_TESTE.add(uniq)
 
 
@@ -1662,7 +1662,7 @@ def _padrao_neste_controle(
     def enviar(esq: int, dir_: int) -> None:
         ok, motivo = _resposta(p.rumble_set_checked(dir_, esq, uniq=uniq))
         if not ok:
-            raise RuntimeError(motivo or frase_sem_resposta())
+            raise erro_sem_resposta(motivo)
 
     try:
         _padroes.tocar(padrao, motores, enviar, _segurar,
@@ -1698,7 +1698,7 @@ def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _calar_o_teste_da_haptica(p, uniq)
     ok, motivo = _resposta(p.rumble_stop_checked(uniq=uniq))
     if not ok:
-        raise RuntimeError(motivo or frase_sem_resposta())
+        raise erro_sem_resposta(motivo)
     p.rumble_passthrough(True, uniq=uniq)
     parar_o_teste(uniq)
     if motivo:
@@ -1722,7 +1722,7 @@ def testar_haptica(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         _devolver_ao_jogo(p, uniq)
     ok, corpo = p.haptica_testar(uniq, True)
     if not ok:
-        raise RuntimeError(frase_sem_resposta())
+        raise erro_sem_resposta()
     resposta = corpo if isinstance(corpo, dict) else {}
     if str(resposta.get("status") or "") != "ok":
         raise RuntimeError(str(resposta.get("motivo") or FRASE_SEM_HAPTICA_NESTE_CONTROLE))

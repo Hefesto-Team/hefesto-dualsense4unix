@@ -50,6 +50,7 @@ if __name__ != "__main__":
     from hefesto_dualsense4unix.interface import mesa_viva, pacotes
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
+from hefesto_dualsense4unix.app.ipc_bridge import ServicoDemorouError  # noqa: E402
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
 from hefesto_dualsense4unix.interface.janela import (  # noqa: E402
     TETO_DO_RELATO,
@@ -1700,6 +1701,8 @@ def _anotar_a_aba(pagina: str) -> None:
 
 MUDOS_SEGUIDOS_QUE_VOLTARAM = 3
 
+DESFECHO_DA_DEMORA = "demorou"
+
 
 def _o_servico_so_demorou(erro: BaseException) -> bool:
     """O tique mudo foi DEMORA (o prazo vencido), e não serviço fora do ar?"""
@@ -2401,9 +2404,15 @@ class Piloto:
         def trabalhar() -> None:
             desta_vez: tuple[str, str] = ("", "")
             so_armou = False
+            demorou = False
             marca_do_gesto = gesto_de_agora.set(f"{pagina} · {nome}")
             try:
                 resposta = acao(self._ctx_de_agora, o, ponte)
+            except ServicoDemorouError as erro:
+                demorou = True
+                desta_vez = (DESFECHO_DA_DEMORA, str(erro))
+                self.desfechos[f"{pagina}:{nome}"] = desta_vez
+                print(f"[gesto demorou] {pagina} · {nome}: {erro}", file=sys.stderr)
             except Exception as erro:
                 desta_vez = ("recusou dizendo", f"{type(erro).__name__}: {erro}")
                 self.desfechos[f"{pagina}:{nome}"] = desta_vez
@@ -2421,7 +2430,7 @@ class Piloto:
                 leitor = getattr(self, "_estado_vivo", None)
                 if leitor is not None:
                     leitor.ler_ja()
-                certo: bool | None = (None if so_armou
+                certo: bool | None = (None if so_armou or demorou
                                       else desta_vez[0] == "aplicou")
                 GLib.idle_add(lambda v=voo, c=certo: pousar_o_pedido(self, pedido, v, c))
 
@@ -3558,6 +3567,8 @@ class Piloto:
             print(f"{cabeca} → SEM DONO: nenhum pacote registra este gesto")
         elif desfecho == "recusou dizendo":
             print(f"{cabeca} → RECUSOU DIZENDO: {frase}")
+        elif desfecho == DESFECHO_DA_DEMORA:
+            print(f"{cabeca} → DEMOROU, e o pedido segue: {frase}")
         elif mudou:
             print(f"{cabeca} → MUDOU {len(mudou)} campo(s):")
             for k, (a, d) in sorted(mudou.items())[:6]:
@@ -3716,6 +3727,8 @@ class Piloto:
                     return "sem dono"
                 if p.get("desfecho") == "recusou dizendo":
                     return "recusou dizendo"
+                if p.get("desfecho") == DESFECHO_DA_DEMORA:
+                    return DESFECHO_DA_DEMORA
                 if p["mudou"]:
                     return "mudou o daemon"
                 if p["sem_eco"]:
@@ -3723,7 +3736,7 @@ class Piloto:
                 return "disse aplicado e nada mudou"
 
             marcas = {"mudou o daemon": "✓", "aceito sem eco": "·",
-                      "recusou dizendo": "!", "sem dono": "?",
+                      "recusou dizendo": "!", "sem dono": "?", DESFECHO_DA_DEMORA: "…",
                       "disse aplicado e nada mudou": "—", "alvo sem elemento": "✗"}
             contas: dict[str, int] = {}
             for p in self.provas:

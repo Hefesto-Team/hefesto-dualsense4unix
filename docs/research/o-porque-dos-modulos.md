@@ -2710,7 +2710,7 @@ lendo de segundo em segundo, como antes: a régua do controle que sai escondido 
 ## test_o_prazo_vencido_nao_diz_desligado
 
 `tests/unit/test_o_prazo_vencido_nao_diz_desligado.py` e `app/ipc_bridge.py`
-(`desfecho_da_ultima_chamada`, `frase_sem_resposta`). A-TELA-DIZ-DEMOROU-E-NAO-DESLIGADO-01.
+(`desfecho_da_ultima_chamada`, `erro_sem_resposta`). A-TELA-DIZ-DEMOROU-E-NAO-DESLIGADO-01.
 
 ~~~~text
 MEDIDO EM 01/12/2026: `_corpo_do_daemon` e `_safe_call` devolvem `None`/`False` tanto para o
@@ -2719,11 +2719,15 @@ serviço parado quanto para o que não respondeu no prazo, e a 05 (nove lugares)
 desligado». No diário do serviço, 01/12 03:39:31, a vibração gravou em 744 ms e a janela disse
 «não está rodando» no mesmo segundo; às 03:40:40 o serviço foi reiniciado. A cura: o `_run_call`
 guarda, por fio, o desfecho da última chamada (`atendeu`, `parado`, `recusou`, `mudo`, pelo mesmo
-`_estado_do_erro` do `pedir_ao_servico`), e a `frase_sem_resposta` dá «o Hefesto demorou a
-responder; o pedido segue» no mudo e a frase de parado de quem chama no resto. Mudou só o
-texto: nenhum botão, nenhuma cor, e a gravação do cartão da Vibração é a mesma. A frase é a
-validar no desenho das abas. A régua chama os gestos contra um serviço de mentira que aceita e
+`_estado_do_erro` do `pedir_ao_servico`), e o `erro_sem_resposta` dá, no mudo, o
+`ServicoDemorouError` («o Hefesto demorou a responder; o pedido segue») e, no resto, o erro com a
+frase de parado de quem chama. Mudou só o texto: nenhum botão, nenhuma cor, e a gravação do
+cartão da Vibração é a mesma. A régua chama os gestos contra um serviço de mentira que aceita e
 não responde (todos dizem a demora) e sem serviço (todos dizem desligado).
+NOTA DATADA (01/12/2026, depois do desenho): a frase do mudo não vai à tela, só ao diário
+(`[gesto demorou]`), e o botão também não pisca a recusa: o pedido segue, e a tela está em
+limpeza, sem recado do serviço. A recusa dos outros casos segue como era (o botão pisca, a frase
+vai ao diário). A régua é `tests/unit/test_o_servico_que_demorou_nao_pisca_nem_fala.py`.
 ~~~~
 
 ## test_o_lar_de_sessao_reserva_o_xdg_que_aponta_dentro_do_home
