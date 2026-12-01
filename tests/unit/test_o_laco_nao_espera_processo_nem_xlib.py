@@ -31,8 +31,10 @@ from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import VigiaDoLaco
 from hefesto_dualsense4unix.integrations import canal_do_microfone, virtual_pad, window_detect
 from hefesto_dualsense4unix.integrations import dualsense_bt_audio as entrada
 from hefesto_dualsense4unix.profiles import loader
+from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
+from hefesto_dualsense4unix.utils import escrita_inteira
 from hefesto_dualsense4unix.utils.xdg_paths import ipc_socket_path
 from tests.unit.test_o_jogo_seguinte_veste_a_propria_roupa import _Pad
 
@@ -40,6 +42,8 @@ BATIDA_S = 0.010
 DEMORA_S = 0.5
 TETO_DO_VAO_S = 0.10
 TETO_DO_LACO_REAL_S = 0.15
+PRAZO_DA_SUBIDA_S = 15.0
+PRAZO_DA_FILA_S = 30.0
 FSYNC_S = 0.3
 UNIQ = "aabbcc0000a4"
 _FSYNC = os.fsync
@@ -267,6 +271,9 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
     async def _subir_trocar_e_parar() -> None:
         servico = asyncio.create_task(daemon.run())
         await asyncio.sleep(1.5)
+        prazo = time.monotonic() + PRAZO_DA_SUBIDA_S
+        while not ipc_socket_path().exists() and time.monotonic() < prazo:
+            await asyncio.sleep(BATIDA_S)
         for vez in range(6):
             respostas.append(await _pedir("profile.switch", {"name": f"Perfil {'AB'[vez % 2]}"}))
             respostas.append(await _pedir("gamepad.emulation.set", {
@@ -282,7 +289,10 @@ async def test_o_laco_real_nao_para_na_subida_nas_trocas_e_na_parada(
         vao, _ = await _maior_vao(_subir_trocar_e_parar())
     finally:
         vigia.desligar()
+        drenou = await asyncio.to_thread(escrita_inteira.esperar_a_fila, PRAZO_DA_FILA_S)
+        await asyncio.wrap_future(FIO_DO_PERFIL.submit(lambda: None))
 
+    assert drenou, "as gravações do serviço seguiram depois do caso"
     assert vao < TETO_DO_LACO_REAL_S, f"o laço parou {vao * 1000:.0f} ms: {paradas}"
     assert leitor.fios and threading.main_thread().name not in leitor.fios
     assert [r for r in respostas if "error" in r] == []
