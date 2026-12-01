@@ -35,6 +35,8 @@ RECONCILIA_S = 5.0
 
 ESPERA_DA_VOLTA_S = 2.0
 
+PRAZO_DA_PARADA_S = 10.0
+
 _UNIQ_HEX = 12
 
 
@@ -822,30 +824,47 @@ class BtMicSubsystem:
         self._ouvinte_anterior = registrar_ouvinte_do_microfone(self.microfone_no_ar)
 
     async def stop(self) -> None:
-        """Derruba as pontes (o que DESLIGA o mic em cada controle). Idempotente."""
+        """Derruba as pontes (o que DESLIGA o mic em cada controle). Idempotente.
+
+        O ``pactl`` de cada ponte e de cada canal do cabo corre num fio: a parada espera até
+        ``PRAZO_DA_PARADA_S``, e o laço segue batendo enquanto o servidor de som responde.
+        """
         self._parar.set()
         self._registro.novidade.set()
         gerenciador = self._gerenciador
-        if gerenciador is not None:
-            with contextlib.suppress(Exception):
-                gerenciador.parar()
         thread = self._thread
         self._thread = None
-        if thread is not None:
-            with contextlib.suppress(Exception):
-                await asyncio.to_thread(thread.join, ESPERA_DA_VOLTA_S)
+        canais = list(self._canais_do_cabo)
+        try:
+            await asyncio.wait_for(
+                asyncio.to_thread(self._derrubar, gerenciador, thread, canais),
+                PRAZO_DA_PARADA_S,
+            )
+        except (TimeoutError, asyncio.TimeoutError):
+            logger.warning("bt_mic_parada_passou_do_prazo", prazo_s=PRAZO_DA_PARADA_S)
         self._gerenciador = None
         self._backend = None
         self._laco = None
         self._varredor = self._varredor_injetado
-        for uniq in list(self._canais_do_cabo):
-            self._fechar_o_canal_do_cabo(uniq)
         with contextlib.suppress(Exception):
             self._desinstalar_o_gancho_da_procura()
         self._registro.limpar()
         self._declarados_antes = frozenset()
         self._negados_antes = frozenset()
         logger.info("bt_mic_subsystem_parado")
+
+    def _derrubar(
+        self, gerenciador: Any, thread: threading.Thread | None, canais: list[str]
+    ) -> None:
+        """As pontes do rádio, a volta do fio e os canais do cabo, na ordem; fora do laço."""
+        if gerenciador is not None:
+            with contextlib.suppress(Exception):
+                gerenciador.parar()
+        if thread is not None:
+            with contextlib.suppress(Exception):
+                thread.join(ESPERA_DA_VOLTA_S)
+        for uniq in canais:
+            self._fechar_o_canal_do_cabo(uniq)
 
     def _desinstalar_o_gancho_da_procura(self) -> None:
         """Devolve o pedidor anterior — o subsystem parado não atende ninguém."""
