@@ -3,8 +3,8 @@
 Em cada desenho e cada peça (PS, mudo, touchpad, Create, Options, direções, símbolos, L1, R1,
 L2, R2, os analógicos, que são o L3 e o R3, e a barra de luz): em repouso nada aceso e nenhum
 alvo de clique pintado; cada glifo no centro do furo (ou do alvo, quando o glifo é o botão),
-dentro da `TOLERANCIA_PX` no desenho de 1160 px; no gesto da página acende o que se vê da peça,
-nenhuma outra e nunca o alvo; ao apagar, volta ao repouso.
+dentro da `TOLERANCIA_PX`, medido com o desenho aberto em 1160 px; no gesto da página acende o
+que se vê da peça, nenhuma outra e nunca o alvo; ao apagar, volta ao repouso.
 A MORDIDA: pintar o `.peca` do PS em `a08_conexoes.css_dos_vistos` reprova o gesto na 08.
 """
 from __future__ import annotations
@@ -134,20 +134,30 @@ MEDIDOR = r"""
         const gl = svg.querySelector('#' + CSS.escape(d.pref + 'glifo-' + p));
         if (!g) { linha.pecas[p] = null; continue; }
         const a = alvos(svg, g, p);
-        const m = {acesa: [...acesa(g, p), ...(gl ? acesa(gl, p) : [])],
-                   alvo_pintado: a.filter(visivel).map(f => (f.id || f.getAttribute('class'))
-                                                         + ' ' + getComputedStyle(f).fill),
-                   assinatura: [assinatura(g), gl ? assinatura(gl) : 0]};
-        if (comCentro) {
-          const furo = [...g.querySelectorAll(FORMAS)]
-            .filter(f => !f.classList.contains('sem-tinta') && visivel(f));
-          const glifo = gl ? [...gl.querySelectorAll(FORMAS)].filter(visivel) : [];
-          m.furo_e_o_alvo = !furo.length;
-          m.furo = caixa(furo.length ? furo : a, svg);
-          m.glifo = glifo.length ? caixa(glifo, svg) : null;
-        }
-        linha.pecas[p] = m;
+        linha.pecas[p] = {acesa: [...acesa(g, p), ...(gl ? acesa(gl, p) : [])],
+                          alvo_pintado: a.filter(visivel).map(f => (f.id
+                            || f.getAttribute('class')) + ' ' + getComputedStyle(f).fill),
+                          assinatura: [assinatura(g), gl ? assinatura(gl) : 0]};
       }
+      if (!comCentro || !linha.a_vista) return linha;
+      const estilo = svg.getAttribute('style');
+      for (const [k, v] of [['width', LARGURA + 'px'], ['height', 'auto'], ['max-width', 'none'],
+                           ['flex', 'none']])
+        svg.style.setProperty(k, v, 'important');
+      for (const p of PECAS) {
+        const g = svg.querySelector('#' + CSS.escape(d.pref + p));
+        const gl = svg.querySelector('#' + CSS.escape(d.pref + 'glifo-' + p));
+        if (!g) continue;
+        const m = linha.pecas[p];
+        const furo = [...g.querySelectorAll(FORMAS)]
+          .filter(f => !f.classList.contains('sem-tinta') && visivel(f));
+        const glifo = gl ? [...gl.querySelectorAll(FORMAS)].filter(visivel) : [];
+        m.tem_glifo = !!gl;
+        m.furo_e_o_alvo = !furo.length;
+        m.furo = caixa(furo.length ? furo : alvos(svg, g, p), svg);
+        m.glifo = glifo.length ? caixa(glifo, svg) : null;
+      }
+      if (estilo === null) svg.removeAttribute('style'); else svg.setAttribute('style', estilo);
       return linha;
     });
   };
@@ -236,9 +246,11 @@ def _gestos() -> tuple[dict[str, Any], dict[str, list[dict[str, Any]]]]:
                                      "acende": {"f": "vivo", "a": [aceso]},
                                      "apaga": {"f": "vivo", "a": [repouso_vivo]}})
     for peca in PECAS:
-        familias["mapa"].append({"nome": f"mapa {peca}", "pecas": [peca], "item": peca,
-                                 "acende": {"f": "estado", "a": [peca, "pisca", True]},
-                                 "apaga": {"f": "estado", "a": [peca, "pisca", False]}})
+        for palavra in ("on", "pisca"):
+            familias["mapa"].append({"nome": f"mapa {peca} {palavra}", "pecas": [peca],
+                                     "item": peca,
+                                     "acende": {"f": "estado", "a": [peca, palavra, True]},
+                                     "apaga": {"f": "estado", "a": [peca, palavra, False]}})
     return {"estilos": vazio, "vivo": repouso_vivo}, familias
 
 
@@ -388,6 +400,8 @@ def test_cada_simbolo_no_lugar_do_furo(medidas: dict[str, dict[str, Any]]) -> No
     for pagina, m in medidas.items():
         for d in _a_vista(m["repouso"]):
             for p, v in d["pecas"].items():
+                if v and v["tem_glifo"] and not (v["glifo"] and v["furo"]):
+                    tortos.append(f"{_rotulo(pagina, d)} {p}: o glifo não se desenha")
                 if not v or not v["glifo"] or not v["furo"]:
                     continue
                 medidos += 1
