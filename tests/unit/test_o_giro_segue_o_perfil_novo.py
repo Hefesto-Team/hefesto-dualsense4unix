@@ -1,6 +1,8 @@
 """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: na troca, os sensores seguem o perfil novo."""
 from __future__ import annotations
 
+import asyncio
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -160,3 +162,69 @@ def test_o_registro_troca_tudo_e_devolve_quem_estava_fora_do_padrao() -> None:
     assert fora == frozenset({chave_de_sensor(P1), chave_de_sensor(P2)})
     assert reg.desligados() == {chave_de_sensor(P3): EstadoDosSensores(True, False)}
     assert reg.touchpad_desligados() == frozenset()
+
+
+@pytest.fixture
+def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    from hefesto_dualsense4unix.profiles import loader as loader_module
+
+    alvo = tmp_path / "profiles"
+    alvo.mkdir()
+    monkeypatch.setattr(loader_module, "profiles_dir", lambda ensure=False: alvo)
+    return alvo
+
+
+def _sensor_set(ativo: str, **params: Any) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+
+    class _H(IpcHandlersMixin):
+        def __init__(self) -> None:
+            self.store = SimpleNamespace(active_profile=ativo)
+            self.controller = SimpleNamespace(
+                describe_controllers=lambda: [
+                    {"connected": True, "uniq": u} for u in (P1, P2, P3)
+                ]
+            )
+            self.daemon = SimpleNamespace(
+                is_native_mode=lambda: False, _steam_input_excecao=False
+            )
+            self._sensor_hub = SimpleNamespace(
+                reconciliar=lambda: None,
+                grab_do_movimento=lambda u: "off",
+                grab_do_toque=lambda u: "held",
+            )
+
+    return asyncio.run(_H()._handle_sensor_set(params))
+
+
+def test_o_gesto_da_tela_fica_no_perfil_dele_e_volta_com_ele(perfis: Path) -> None:
+    from hefesto_dualsense4unix.profiles.loader import save_profile
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import carregar_o_que_vale
+
+    save_profile(Profile(name="Jogo", match=MatchAny()))
+    save_profile(Profile(name="Outro", match=MatchAny()))
+    gerente = _gerente()
+    assert _sensor_set("Jogo", uniq=P3, giroscopio=False, touchpad="desligado")["gravado"]
+
+    gerente.apply_controller_sensores(carregar_o_que_vale("Outro"))
+    assert _estado(P3) == (True, True, True), "o gesto do Jogo vazou para o Outro"
+
+    gerente.apply_controller_sensores(carregar_o_que_vale("Jogo"))
+    assert _estado(P3) == (False, True, False), "a troca apagou o gesto gravado no Jogo"
+
+
+def test_o_padrao_do_computador_fica_por_baixo_do_perfil_sem_a_secao(perfis: Path) -> None:
+    from hefesto_dualsense4unix.profiles.loader import save_profile
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import carregar_o_que_vale
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
+
+    gravar_o_computador(
+        {"controles": {chave_de_sensor(P2): {"sensores": {"giroscopio": False}}}}
+    )
+    save_profile(Profile(name="Outro", match=MatchAny()))
+    REGISTRO.definir(P1, acelerometro=False)
+
+    _gerente().apply_controller_sensores(carregar_o_que_vale("Outro"))
+
+    assert _estado(P1) == (True, True, True)
+    assert _estado(P2) == (False, True, True), "o padrão do computador sumiu na troca"
