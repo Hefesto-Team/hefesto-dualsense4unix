@@ -425,7 +425,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .dg-st .gi{width:18px;height:18px}
   .dg-o{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .dg-o b{font-size:12.5px;color:var(--fg)}
-  .dg-o small{font-size:11.5px;color:var(--texto-suave);line-height:1.35}
+  .dg-o .dg-t{font-size:11.5px;color:var(--texto-suave);line-height:1.35}
   .dg-l .btn{flex:none;height:28px;text-decoration:none}
   .dg-l.ok{min-height:36px}
   .dg-rod{padding-top:4px}
