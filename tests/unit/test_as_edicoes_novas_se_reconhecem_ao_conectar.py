@@ -131,9 +131,9 @@ def test_o_clone_em_modo_ds4_continua_pela_marca_do_endereco(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """O nome do modelo vem depois do OUI: o 8BitDo que repete ``054c:05c4`` não vira DS4."""
-    monkeypatch.setitem(ec._BRAND_BY_OUI, "02fe01", ec.MARCA_8BITDO)
+    monkeypatch.setitem(ec._BRAND_BY_OUI, "02fe00", ec.MARCA_8BITDO)
     clone = {"name": "Wireless Controller", "vid": "054c", "pid": "05c4",
-             "bus": "bluetooth", "uniq": "02:fe:01:00:00:07"}
+             "bus": "bluetooth", "uniq": "02:fe:00:00:00:07"}
     assert ec.friendly_type(clone) == ec.MARCA_8BITDO
 
 
