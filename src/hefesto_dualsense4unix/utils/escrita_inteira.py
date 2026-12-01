@@ -25,10 +25,8 @@ def escrever_inteiro(
 ) -> None:
     """Grava ``dados`` em ``alvo`` por troca atômica (UTF-8): o velho ou o novo, nunca a metade.
 
-    Temporário na mesma pasta, ``fsync`` e ``os.replace``; a falha levanta ``OSError`` com o
-    ``alvo`` intacto e sem temporário. ``no_disco_depois`` (``None``: há :data:`gesto_de_agora`
-    ou o fio é de um laço) troca na hora e entrega o ``fsync`` ao fio da durabilidade, na
-    ordem, drenado por :func:`esperar_a_fila`: nem o gesto nem o laço esperam o disco girar.
+    Temporário, ``fsync`` e ``os.replace``; a falha levanta ``OSError`` com o ``alvo`` intacto.
+    ``no_disco_depois`` (``None``: há gesto ou laço) adia o ``fsync`` ao fio da durabilidade.
     """
     if no_disco_depois is None:
         no_disco_depois = bool(gesto_de_agora.get()) or no_fio_do_laco()
@@ -58,7 +56,7 @@ FIO_DA_DURABILIDADE = "durabilidade-do-estado"
 
 
 class _Durabilidade:
-    """O ``fsync`` que saiu do caminho da resposta: um fio só, na ordem das trocas."""
+    """O ``fsync`` fora do caminho da resposta, num fio só; com a fila cheia, ``pedir`` o faz."""
 
     TETO_DA_FILA = 64
 
@@ -69,7 +67,6 @@ class _Durabilidade:
         self._fio: threading.Thread | None = None
 
     def pedir(self, fd: int, alvo: Path) -> bool:
-        """Entrega ``fd``, que o fio fecha; ``False`` com a fila cheia: o ``fsync`` foi aqui."""
         with self._trava:
             if len(self._fila) >= self.TETO_DA_FILA:
                 os.fsync(fd)
@@ -211,10 +208,7 @@ def gravar_sem_parar_o_laco(
 
 
 def esperar_a_fila(prazo_s: float = 10.0) -> bool:
-    """Espera o gravador e o fio da durabilidade esvaziarem (a parada do serviço).
-
-    ``False`` se o prazo estourou.
-    """
+    """Espera o gravador e o fio da durabilidade esvaziarem; ``False`` se o prazo estourou."""
     fim = time.monotonic() + prazo_s
     gravou = _GRAVADOR.esperar(prazo_s)
     return _DURABILIDADE.esperar(max(0.0, fim - time.monotonic())) and gravou
