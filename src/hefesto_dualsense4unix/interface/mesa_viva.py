@@ -541,8 +541,8 @@ def frase_dos_transportes(usb: int, bt: int) -> str:
     return " · ".join(pedacos)
 
 
-from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO  # noqa: E402
 from hefesto_dualsense4unix.interface.cartao_do_controle import (  # noqa: E402
+    LIMIAR_DO_GATILHO,
     accel_do_inputs,
     gyro_do_inputs,
     speaker_do_entry,

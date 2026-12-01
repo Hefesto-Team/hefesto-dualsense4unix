@@ -1008,7 +1008,6 @@ def _modulo_de_integracao(nome: str) -> ModuleType | None:
 
 
 def _quirks_do_usbcore() -> tuple[str, ...]:
-    """As entradas ``usbcore.quirks`` do Hefesto, de hoje e velhas, do dono (``kernel_cmdline``)."""
     modulo = _modulo_de_integracao("kernel_cmdline")
     if modulo is None:
         return ()

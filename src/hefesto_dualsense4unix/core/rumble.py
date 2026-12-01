@@ -124,11 +124,9 @@ def _effective_mult(
     default 0.7 — ao vivo, policy=max reportava `rumble_mult_applied=0.7` e
     parecia atenuação real do rumble do jogo (o hardware recebia 1.0).
 
-    Modo "auto" — a escada dele é PRÓPRIA, e nunca amplifica:
-      - bateria >50% -> mult 1.0 (o que o jogo pediu, sem aumentar)
-      - bateria 20-50% -> mult 0.7
-      - bateria <20% -> mult 0.3
-      Com debounce de `auto_debounce_sec` para evitar oscilação.
+    Modo "auto" — a escada dele é PRÓPRIA, e nunca amplifica: acima de `NIVEL_PLENO_DO_AUTO_PCT`
+    o mult é 1.0 (o que o jogo pediu), de `NIVEL_POUPADOR_DO_AUTO_PCT` até ele 0.7, abaixo 0.3.
+    Com debounce de `auto_debounce_sec` para evitar oscilação.
 
     **Por que o teto do auto é 1.0 e não o do "Máximo"** (11/08/2026): o auto
     existe para POUPAR bateria — amplificar seria fazer o oposto do que ele

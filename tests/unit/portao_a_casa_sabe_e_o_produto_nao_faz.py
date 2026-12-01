@@ -387,7 +387,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT": (
         "Desliga a detecção de janela em foco (`HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT` em "
-        "`src/hefesto_dualsense4unix/cli/app.py:375`, "
+        "`src/hefesto_dualsense4unix/cli/app.py:373`, "
         "`HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT` em "
         "`src/hefesto_dualsense4unix/profiles/autoswitch.py:212`). Existe para o teste do "
         "autoswitch "

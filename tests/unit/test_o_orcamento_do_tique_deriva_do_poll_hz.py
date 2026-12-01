@@ -78,14 +78,16 @@ def test_a_taxa_padrao_tem_um_dono() -> None:
     assert fora == [], fora
 
 
-def test_a_opcao_poll_hz_nasce_do_dono() -> None:
+def test_a_opcao_poll_hz_nasce_sem_numero_e_o_servico_vale_o_padrao() -> None:
     import typer.main
 
     from hefesto_dualsense4unix.cli.app import app
     from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
+    from hefesto_dualsense4unix.daemon.main import montar_a_configuracao
 
     comando = typer.main.get_command(app)
     daemon = comando.commands["daemon"].commands["start"]
     opcao = next(p for p in daemon.params if p.name == "poll_hz")
-    assert opcao.default == DEFAULT_POLL_HZ
+    assert opcao.default is None
+    assert montar_a_configuracao(None).poll_hz == DEFAULT_POLL_HZ
     assert "Option(60," not in (SRC / "cli" / "app.py").read_text(encoding="utf-8")
