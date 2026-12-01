@@ -8,6 +8,9 @@ from pathlib import Path
 
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as _vigia
 from hefesto_dualsense4unix.interface.movimento_da_casa import (
+    CLASSE_DO_MOVIMENTO as CLASSE_DO_MOVIMENTO,
+)
+from hefesto_dualsense4unix.interface.movimento_da_casa import (
     DIRECAO_DA_CASA,
     folha_do_movimento,
 )
