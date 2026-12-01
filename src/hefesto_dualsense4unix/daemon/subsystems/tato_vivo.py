@@ -121,6 +121,7 @@ TIPO_RUMBLE = "rumble_tiro"
 TIPO_SOM = "som_tiro"
 TIPO_SOLTA = "solta_tiro"
 TIPO_BATIDA = "batida_do_som"
+TIPO_PROVA = "prova_do_padrao"
 
 LADO_ESQUERDO = "esquerdo"
 LADO_DIREITO = "direito"
@@ -528,6 +529,15 @@ class TatoVivo:
         self.queda: Any = None
         self.cena = IntensidadeDaCena()
         self.radio_cede: Callable[[str], bool] = _o_radio_nunca_cede
+        self.provas: dict[str, float] = {}
+        self.acordar: Callable[[], object] | None = None
+
+    def prova_no_ar(self, agora: float) -> bool:
+        """Há prova do padrão do estilo tocando: o motor fica ligado até o fim da prova."""
+        for uniq, ate in list(self.provas.items()):
+            if agora >= ate:
+                self.provas.pop(uniq, None)
+        return bool(self.provas)
 
     def _o_radio_cede(self, uniq: str) -> bool:
         try:
@@ -2175,6 +2185,8 @@ _MOTOR_DO_LADO = {
 def o_padrao_toca(
     padrao: str, estilo: Any, evento: Evento, cabe_o_coice: Callable[[str, float], bool]
 ) -> bool:
+    if evento.tipo == TIPO_PROVA:
+        return True
     regra = padroes_de_vibracao.na_soltura_do_estilo(padrao, estilo)
     if padrao in padroes_de_vibracao.NA_SOLTURA or regra is not None:
         if evento.tipo != TIPO_SOLTA:
@@ -2391,7 +2403,10 @@ class AtuadorDoPadraoNoGatilho:
         return (uniq, lado) in self._em_curso
 
     def _lados(self, evento: Evento, receita: Receita) -> list[str]:
-        if evento.lado in _LADO_DO_BACKEND:
+        if evento.tipo == TIPO_PROVA:
+            lados = list(padroes_de_vibracao.lados_do_padrao(
+                self._padrao_de(evento.uniq), self._estilo_de()))
+        elif evento.lado in _LADO_DO_BACKEND:
             lados = [evento.lado]
         elif evento.tipo == TIPO_SOM:
             lados = list(_LADO_DO_BACKEND)
@@ -2417,7 +2432,7 @@ class AtuadorDoPadraoNoGatilho:
         padrao = self._padrao_de(uniq)
         if padrao is None:
             return None
-        if padrao in padroes_de_vibracao.NA_SOLTURA:
+        if padrao in padroes_de_vibracao.NA_SOLTURA and evento.tipo != TIPO_PROVA:
             self._coices.setdefault(uniq, deque()).append(evento.instante)
         for lado in self._lados(evento, receita):
             passos = padroes_de_vibracao.sequencia(padrao, _MOTOR_DO_LADO[lado])
@@ -4687,8 +4702,13 @@ class Passo:
             self.motor.armas_do_gatilho = armas_do_gatilho_ativas(self.daemon)
         return self.receita_vigente
 
-    def _com_os_pedidos(self, receita: Receita) -> Receita:
-        """A receita com o que as extensões pediram pela porta por cima: o perfil segue valendo."""
+    def _com_os_pedidos(self, receita: Receita, agora: float | None = None) -> Receita:
+        """A receita com o que as extensões pediram pela porta por cima: o perfil segue valendo.
+
+        A prova do padrão do estilo (`rumble.padrao.provar`) liga o motor enquanto toca.
+        """
+        if agora is not None and self.motor.prova_no_ar(agora):
+            receita = replace(receita, padroes_escolhidos=True)
         corpo, motores = self.motor.de_fora.corpo.pedem()
         self._ha_corpo_pedido = corpo
         if not (corpo or motores):
@@ -4943,7 +4963,7 @@ class Passo:
         return da_receita + da_volta
 
     def _da_receita(self, agora: float) -> int:
-        receita = self._com_os_pedidos(self.receita_de_agora(agora))
+        receita = self._com_os_pedidos(self.receita_de_agora(agora), agora)
         ligado = receita.ligada
         if not ligado:
             if self.motor.ligado:
@@ -5155,6 +5175,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
 
     de_fora = motor.de_fora
     de_fora.acordar = de_fora.corpo.acordar = de_fora.alto_falante.acordar = acordar
+    motor.acordar = acordar
     if barramento is not None:
         gestos = barramento.subscribe(EventTopic.ACESSORIOS_GESTO)
         estados = barramento.subscribe(EventTopic.ACESSORIOS_ESTADO)
@@ -5188,6 +5209,7 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
     finally:
         tirar_o_aviso()
         de_fora.acordar = de_fora.corpo.acordar = de_fora.alto_falante.acordar = None
+        motor.acordar = None
         diario.cancel()
         if barramento is not None:
             barramento.unsubscribe(EventTopic.ACESSORIOS_GESTO, gestos)
@@ -5200,6 +5222,50 @@ async def tato_vivo_loop(daemon: DaemonProtocol, motor: TatoVivo) -> None:
         motor.parar()
         with contextlib.suppress(Exception):
             await asyncio.to_thread(motor.ouvido.parar)
+
+
+FOLGA_DA_PROVA_S = 0.5
+
+
+def provar_o_padrao(daemon: Any, uniq: str, agora: float | None = None) -> dict[str, Any]:
+    """O pedido `rumble.padrao.provar`: o padrão do «Do estilo» toca uma vez no gatilho do controle.
+
+    O evento de prova vai ao mesmo ``AtuadorDoPadraoNoGatilho`` do jogo, pelo tique do motor: os
+    lados de ``padroes_de_vibracao.lados_do_padrao`` menos a arma do ritmo e a corrida, o jogo que
+    escreve o gatilho e o Nativo calam, o rádio sem cota cede, e o lado volta ao perfil no fim. A
+    escolha e o estilo são os do perfil ativo lido agora. Responde o status, o padrão e os lados;
+    os status que não tocam: sem motor, sem controle, sem gatilho (Pro, 8BitDo) e sem padrão.
+    """
+    motor = motor_do(daemon)
+    if motor is None:
+        return {"status": "sem_motor", "uniq": uniq}
+    alvo = norm_mac(uniq) or uniq
+    controle = next((c for c in controles_do_daemon(daemon)
+                     if (norm_mac(c.uniq) or c.uniq) == alvo), None)
+    if controle is None:
+        return {"status": "sem_controle", "uniq": uniq}
+    if controle.externo or sem_gatilho_adaptativo(daemon, controle.uniq):
+        return {"status": "sem_gatilho", "uniq": uniq}
+    with contextlib.suppress(Exception):
+        _ler_a_receita(_nome_do_perfil_ativo(daemon))
+    motor.escolhas_de_imersao = escolhas_de_imersao_ativas(daemon)
+    motor.armas_do_gatilho = armas_do_gatilho_ativas(daemon)
+    estilo = estilo_ativo(daemon)
+    padrao = padroes_de_vibracao.padrao_no_gatilho(motor.escolhas_de_imersao.get(alvo), estilo)
+    if padrao is None:
+        return {"status": "sem_padrao", "uniq": uniq}
+    instante = time.monotonic() if agora is None else agora
+    motor.provas[controle.uniq] = (
+        instante + padroes_de_vibracao.duracao_ms(padrao) / 1000.0 + FOLGA_DA_PROVA_S)
+    motor.anotar(Evento(instante, controle.uniq, TIPO_PROVA))
+    if motor.acordar is not None:
+        motor.acordar()
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
+
+    do_ritmo = _lados_do_ritmo(motor.armas_do_gatilho.de, controle.uniq) if (
+        isinstance(estilo, str) and chave_do_catalogo(estilo) in ESTILOS_DE_RAJADA) else ()
+    lados = padroes_de_vibracao.lados_do_padrao(padrao, estilo, do_ritmo)
+    return {"status": "ok", "uniq": uniq, "padrao": padrao, "lados": list(lados)}  # (noqa-acento)
 
 
 def start_tato_vivo(daemon: DaemonProtocol) -> None:
@@ -5328,6 +5394,7 @@ __all__ = [
     "pede_o_ouvido",
     "pico_do_pulso",
     "planos_do_perfil",
+    "provar_o_padrao",
     "receita_do_estilo",
     "receita_do_perfil",
     "sem_gatilho_adaptativo",

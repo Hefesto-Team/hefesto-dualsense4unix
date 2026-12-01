@@ -1338,6 +1338,12 @@ def haptica_testar(uniq: str, ligado: bool) -> tuple[bool, dict[str, Any] | None
     return corpo is not None, corpo
 
 
+def rumble_padrao_provar(uniq: str) -> tuple[bool, dict[str, Any] | None]:
+    """``rumble.padrao.provar`` — o padrão do «Do estilo» toca uma vez no gatilho do controle."""
+    corpo = _corpo_do_daemon("rumble.padrao.provar", {"uniq": uniq})
+    return corpo is not None, corpo
+
+
 __all__ = [
     "PROFILE_SWITCH_TIMEOUT_S",
     "alvo_honrado",
@@ -1367,6 +1373,7 @@ __all__ = [
     "profile_list",
     "profile_switch",
     "rumble_motores_set",
+    "rumble_padrao_provar",
     "rumble_passthrough",
     "rumble_policy_custom",
     "rumble_policy_set_checked",

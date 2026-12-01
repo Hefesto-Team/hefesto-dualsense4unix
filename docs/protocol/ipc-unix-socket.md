@@ -41,7 +41,7 @@ aparece contada.
 
 <!-- BLOCO GERADO por scripts/gerar-contrato-ipc.py — não edite à mão -->
 
-**73 métodos** estão registrados no dicionário `_handlers` de `daemon/ipc_server.py`. Destes, **23** ainda não são citados em nenhuma outra parte deste documento, e **4** têm handler sem docstring.
+**74 métodos** estão registrados no dicionário `_handlers` de `daemon/ipc_server.py`. Destes, **24** ainda não são citados em nenhuma outra parte deste documento, e **4** têm handler sem docstring.
 
 Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e é por isso que ele está aqui: escrito à mão, ele já saiu 15, 17, 18 e 14 em levantamentos do mesmo dia.
 
@@ -110,6 +110,7 @@ Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e
 | `radio.mover` | `daemon/ipc_handlers.py:5844` (`_handle_radio_mover`) | «Mover» um aparelho para um adaptador, ou o «Conectar» (D8). | sim |
 | `mira.set` | `daemon/ipc_handlers.py:5963` (`_handle_mira_set`) | `mira.set` — o chip «Analógico Virtual» e os ajustes da Calibrar, POR CONTROLE. | sim |
 | `haptica.testar` | `daemon/ipc_handlers.py:6204` (`_handle_haptica_testar`) | `haptica.testar` — o botão «Háptica» da aba Vibração, num controle. | sim |
+| `rumble.padrao.provar` | `daemon/ipc_handlers.py:6840` (`_handle_rumble_padrao_provar`) | `rumble.padrao.provar` — a prévia do «Do estilo» do «Padrão dos motores», num controle. | **não** |
 | `radio.busca.set` | `daemon/ipc_handlers.py:6235` (`_handle_radio_busca_set`) | O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto. | sim |
 | `radio.dispensar` | `daemon/ipc_handlers.py:6250` (`_handle_radio_dispensar`) | O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação. | **não** |
 | `motion.calibrate` | `daemon/ipc_handlers.py:6331` (`_handle_motion_calibrate`) | `motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele. | sim |
