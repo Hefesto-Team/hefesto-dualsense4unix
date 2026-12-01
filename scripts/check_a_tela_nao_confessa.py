@@ -82,9 +82,6 @@ FATOS: dict[str, str] = {
         "*o Hefesto não está entregando o controle ao jogo agora* — cinco "
         "gestos da Navegação e da Iluminação, inclusive o das lâmpadas com o "
         "co-op ligado, em que a frase ainda nomeia o dono — 11/09/2026",
-    "o Hefesto não está rodando — ligue na aba Sistema":
-        "ESTADO DE AGORA, e a frase diz onde ligar. O serviço parado é fato "
-        "presente, não capacidade por entregar — 11/09/2026",
     "o Hefesto não conseguiu mirar este":
         "ESTADO DO ATO, e diz AS DUAS METADES: para onde o volume foi e que o "
         "perfil deste controle não mudou — 11/09/2026",

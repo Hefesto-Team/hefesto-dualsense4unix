@@ -231,9 +231,7 @@ class ServicoDemorouError(RuntimeError):
 
 
 def erro_sem_resposta(motivo: str | None = None, parado: str | None = None) -> RuntimeError:
-    """O erro do gesto sem resposta: ``motivo`` quando o serviço o deu; no ``mudo``, o
-    :class:`ServicoDemorouError` (a tela não pisca nem fala); no resto, ``parado`` ou a de
-    parado."""
+    """O erro sem resposta: o ``motivo``, o ``ServicoDemorouError`` no mudo, ou o de parado."""
     if motivo:
         return RuntimeError(motivo)
     if desfecho_da_ultima_chamada() == MUDO:
