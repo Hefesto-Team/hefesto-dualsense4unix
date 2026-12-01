@@ -47,7 +47,7 @@ def _rodar(tmp: Path, *, instaladas: list[str], ligadas: list[str], familia: str
             '_faria() { echo "FARIA $*"; }',
             "DRY_RUN=0",
             _o_passo(),
-            f'cat {log} 2>/dev/null | sed "s/^/LIGOU /"',
+            f'if [[ -f {log} ]]; then sed "s/^/LIGOU /" {log}; fi',
         ]
     )
     feito = _roda(
