@@ -16,6 +16,7 @@ from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from hefesto_dualsense4unix.core.roteador_de_movimento import GRAVIDADE_MINIMA_G
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import DISTANCIA_MINIMA
 from hefesto_dualsense4unix.profiles.schema import (
     BASES_DA_MAO_DA_LUZ,
@@ -76,7 +77,6 @@ PISO_DO_REAGE = PISO_DO_ACENDE
 SUBIDA_DO_REAGE_S = 0.12
 SUBIDAS_DO_REAGE_POR_S = 3
 VOLTAS_DO_MATIZ_POR_S = 1.0
-GRAVIDADE_MINIMA_G = 0.3
 INCLINACAO_MINIMA_G = 0.17
 VOLTA_DO_TOQUE = 300.0 / 360.0
 
