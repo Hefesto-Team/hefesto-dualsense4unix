@@ -377,12 +377,11 @@
   .renomeia:focus{outline:none;border-bottom-style:solid;border-bottom-color:var(--cyan)}
 
   .gc-item.off .gc-nome{color:var(--fg)}
-  .gc-item.off{cursor:default;border-style:dashed;justify-content:center;padding-bottom:3px}
+  .gc-item.off{cursor:default;border-style:dashed}
   .gc-item.off .gc-cabeca{justify-content:center}
   .gc-item.off .gc-abre{display:none}
   .gc-item.off .gc-quem{flex:0 1 auto;justify-content:center}
   .gc-item.off .gc-cabeca{border-bottom:0}
-  .gc-item.off .gc-resumo{display:none}
   .gc-item.off .gc-dono,
   .gc-item.off .gc-num{display:none}
   .gc-item.off .gc-nome b{color:var(--texto-suave);font-weight:600}
@@ -399,47 +398,40 @@
   .lado-d{padding-left:16px;border-left:1px solid var(--border-sutil)}
   .pilha{display:flex;flex-direction:column;gap:8px}
 
-  .dicas{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
-  .dicas-fileira{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  @media (max-width:1180px){.dicas-fileira{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  .cartao-dica{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;
-        height:96px;box-sizing:border-box;padding:9px 11px;
-        border:1px solid var(--border-forte);border-left-width:3px;border-radius:7px;
-        background:var(--app-bg)}
-  .cartao-dica.nivel-grave{border-left-color:var(--red)}
-  .cartao-dica.nivel-ajuste{border-left-color:var(--orange)}
-  .cartao-dica.nivel-nota{border-left-color:var(--yellow)}
-  .cd-cab{display:flex;align-items:center;gap:8px}
-  .cd-ic{flex:0 0 auto;display:inline-flex;color:var(--texto-suave)}
+  .dicas{margin-bottom:12px}
+  .letreiro{position:relative;display:flex;align-items:center;min-height:46px;box-sizing:border-box;
+        overflow:hidden;border:1px solid var(--orange);border-radius:9px;
+        background:rgba(255,184,108,.08);color:var(--fg);font-size:13px}
+  .lt-trilho{display:flex;align-items:center;flex:none;padding-left:100%;will-change:transform;
+        animation:lt-corre var(--lt-dur,30s) linear infinite}
+  .letreiro:hover .lt-trilho,.letreiro:focus-within .lt-trilho{animation-play-state:paused}
+  @keyframes lt-corre{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  .cartao-dica{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap}
+  .cartao-dica + .cartao-dica::before{content:"";flex:none;width:5px;height:5px;margin:0 22px 0 26px;
+        border-radius:50%;background:var(--orange)}
+  .cd-cab{display:contents}
+  .cd-ic{flex:0 0 auto;display:inline-flex;color:var(--orange)}
+  .cartao-dica.nivel-nota .cd-ic{color:var(--yellow)}
+  .cartao-dica.nivel-grave h4{color:var(--orange)}
   .cartao-dica .cd-ic svg.i{width:16px;height:16px;flex:0 0 16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-  .cartao-dica h4{flex:1;min-width:0;margin:0;font-size:12.5px;font-weight:600;color:var(--fg);
-           line-height:1.3}
-  .cartao-dica .cd-x{flex:0 0 24px;width:24px;height:24px;margin:-4px 0 -4px 0;padding:0;
+  .cartao-dica h4{margin:0;font-size:13px;font-weight:600;color:var(--fg);line-height:1.3}
+  .cartao-dica .cd-x{order:9;flex:0 0 24px;width:24px;height:24px;padding:0;
               border:0;border-radius:5px;background:none;color:var(--fg);font-size:16px;
               line-height:1;display:inline-flex;align-items:center;justify-content:center;
               cursor:pointer}
   .cartao-dica .cd-x:hover{background:var(--sel-bg);color:var(--fg)}
-  .cd-detalhe{margin:0;font-size:11px;font-family:'JetBrains Mono',monospace;
-              color:var(--fg)}
-  .cartao-dica .cd-pic{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0;
-             font-size:10.5px;font-family:'JetBrains Mono',monospace;color:var(--fg)}
+  .cd-detalhe{margin:0;font-size:11.5px;font-family:'JetBrains Mono',monospace;
+              color:var(--texto-suave)}
+  .cartao-dica .cd-pic{display:flex;align-items:center;gap:6px;margin:0;
+             font-size:11.5px;font-family:'JetBrains Mono',monospace;color:var(--texto-suave)}
   .cartao-dica .cd-pic i{font-style:normal;color:var(--green)}
-  .cd-acao{margin-top:auto;display:flex;justify-content:flex-end}
+  .cd-acao{display:flex}
   .cartao-dica .cd-botao{display:flex;align-items:center;justify-content:center;width:auto;
-              box-sizing:border-box;min-height:28px;padding:0 12px;text-align:center;
+              box-sizing:border-box;height:28px;min-height:28px;padding:0 12px;text-align:center;
               text-decoration:none;border-color:var(--green);color:var(--green)}
   .cartao-dica .cd-botao:hover{background:rgba(80,250,123,.09)}
-  .cartao-dica.calada .cd-cab,.cartao-dica.calada .cd-pic,.cartao-dica.calada .cd-detalhe{opacity:.45}
-  .cartao-certo,.cartao-vago{display:flex;align-items:center;justify-content:center;gap:8px;
-        min-width:0;height:96px;box-sizing:border-box;padding:9px 11px;border-radius:7px}
-  .cartao-certo{border:1px solid var(--border-forte);border-left:3px solid var(--green);
-        background:var(--app-bg)}
-  .cartao-certo .cc-ic{flex:0 0 auto;font-size:14px;font-weight:700;line-height:1;color:var(--green)}
-  .cartao-certo h4{min-width:0;margin:0;font-size:12.5px;font-weight:600;color:var(--fg);
-        line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .cartao-vago{border:1px dashed var(--border-forte)}
-  .nada-a-mudar{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--green)}
-  .nada-a-mudar i{width:9px;height:9px;border-radius:50%;background:currentColor}
+  .cartao-dica.calada .cd-ic,.cartao-dica.calada h4,.cartao-dica.calada .cd-pic,
+  .cartao-dica.calada .cd-detalhe{opacity:.45}
 
   .gc .ext-vaga{display:contents}
   .gc .ext-linha{grid-column:span 2;border:1px solid var(--border-sutil);
@@ -524,24 +516,12 @@
   .gc-abre .ds-mini{flex:0 0 76px;width:76px;height:auto}
   .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .gc-resumo{display:flex;flex-direction:column;border-top:1px solid var(--border-sutil)}
-  .gc-est{display:block;border-bottom:1px solid var(--border-sutil)}
-  .gc-est .est{display:flex;align-items:center;gap:6px;height:25.5px;min-width:0;
-               font-size:12px;color:var(--fg);white-space:nowrap}
-  .gc-est .est > b{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-                   color:var(--fg);font-weight:600}
-  .gc-est .est > .certo{margin-left:auto;font-style:normal;font-weight:700;color:var(--texto-suave)}
-  .gc-est .est > b + .certo{margin-left:0}
-  .gc-est .est.warn > b{color:var(--orange)}
   .btn.apagado{cursor:help}
   .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
   .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
 
   .gc-cabeca{border-bottom:0}
-  .gc-resumo{border-top:0}
-  .gc-est{border-bottom:0}
-  .gc-est[data-campo="est-modo"]{display:none}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
@@ -549,10 +529,24 @@
   .gn-tudo .gi{width:13px;height:13px}
   .gn-tudo .gi.emo{width:auto;height:auto;font-size:12px}
   .gc-nome .pt{display:none}
-  .gc-pe{display:flex;padding-top:6px}
-  .gc-diag{flex:1;height:28px;gap:7px;justify-content:center;text-decoration:none;font-size:12px}
-  .gc-diag .gi{color:currentColor}
-  .gc-item.off .gc-pe{display:none}
+  .gc-pe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:6px}
+  .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
+  .gc-diag{gap:7px;justify-content:center;text-decoration:none}
+  .gc-diag .gi,.gc-apoio .gi{color:currentColor}
+  .gc-apoio{position:relative;display:flex;align-items:center;padding:0;cursor:pointer}
+  .gc-apoio .gi{position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none}
+  .gc-apoio::after{content:"";position:absolute;right:10px;top:50%;width:5px;height:5px;
+    border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);
+    pointer-events:none}
+  .gc-apoio select{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;
+    height:100%;min-width:0;margin:0;padding:0 19px 0 27px;border:0;border-radius:inherit;
+    background:transparent;color:inherit;font:inherit;font-size:12px;text-align:center;
+    text-align-last:center;text-overflow:ellipsis;cursor:pointer}
+  .gc-apoio select:focus{outline:none}
+  .gc-apoio:focus-within{border-color:var(--purple)}
+  .gc-apoio select option{background:var(--app-bg);color:var(--fg)}
+  .gc-item.off .gc-pe{visibility:hidden}
+  .gc-item.off .gc-quem{position:absolute;inset:0}
   .dg-cx{width:600px}
   .dg-corpo{gap:6px;overflow-y:auto}
   .dg-resumo{font-size:12.5px;color:var(--orange);font-weight:600;margin-bottom:2px}
@@ -574,8 +568,6 @@
   .dg-l.ok{min-height:36px}
   .dg-rod{padding-top:4px}
 
-  .gc-resumo{padding-top:2px}
-  .gc-est .est{height:27px;gap:8px}
   .ferramentas .btn{width:100%;height:28px;display:flex;align-items:center;justify-content:center;
                     gap:7px;padding:0 10px;white-space:nowrap}
   .ferramentas .i.ds{width:21px}
@@ -733,6 +725,22 @@
   .tn-cx .ce-botoes .btn{width:100%;text-decoration:none;justify-content:center;
                          padding:0 6px;min-width:0}
   .btn.foco{outline:2px solid var(--purple);outline-offset:2px}
+
+  @keyframes lt-vez-2{0%{visibility:visible}50%,100%{visibility:hidden}}
+  @keyframes lt-vez-3{0%{visibility:visible}33.334%,100%{visibility:hidden}}
+  @keyframes lt-vez-4{0%{visibility:visible}25%,100%{visibility:hidden}}
+  @media (prefers-reduced-motion:reduce){
+    .lt-trilho{display:grid;flex:1;min-width:0;padding:0 10px 0 16px;animation:none;will-change:auto}
+    .lt-trilho > .cartao-dica{grid-area:1/1;min-width:0}
+    .cartao-dica + .cartao-dica::before{display:none}
+    .letreiro:not(.lt-n1) .lt-trilho > .cartao-dica{visibility:hidden;
+      animation:lt-vez-2 calc(var(--lt-n)*6s) step-end infinite;
+      animation-delay:calc(var(--lt-i)*6s)}
+    .letreiro.lt-n3 .lt-trilho > .cartao-dica{animation-name:lt-vez-3}
+    .letreiro.lt-n4 .lt-trilho > .cartao-dica{animation-name:lt-vez-4}
+    .letreiro:hover .lt-trilho > .cartao-dica,
+    .letreiro:focus-within .lt-trilho > .cartao-dica{animation-play-state:paused}
+  }
 
   .gc-cabeca,
   .gc .ext-linha{--larg-nome:220px}
@@ -1734,7 +1742,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
         <label class="quadro-titulo" for="cx8-2" data-dica="Dicas em cima, um cartão por controle embaixo">Gestão de controles</label>
       </div>
       <div class="quadro-corpo">
-        <div class="dicas-da-conexao" data-campo="dicas" data-hef-alvo="html"><div class="dicas"><div class="dicas-fileira"><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Galactic Purple quer conectar" data-dica-id="pedido:AABBCC0000F7"><div class="cd-cab"><span class="cd-ic"><span class="cd-pulso" aria-hidden="true"></span></span><h4 id="dica-0-t"><span class="t">Galactic Purple quer conectar</span></h4></div><p class="cd-detalhe">Perto da Entrada 4</p><div class="cd-acao"><button class="btn cd-botao" type="button" data-gesto="parear-o-pedido" data-alvo="AABBCC0000F7" data-destino="L1" title="Esquece o par velho e pareia de novo neste adaptador">Parear</button></div></section><section class="cartao-dica nivel-grave" role="region" aria-label="Urgente: Meio sufocado" data-dica-id="mover:p2"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-radio"/></svg></span><h4 id="dica-1-t" data-dica="Ele usa só 20 dos 79 canais: está colado no Wi-Fi e nos receptores."><span class="t">Meio sufocado</span></h4></div><p class="cd-pic" aria-label="De Starlight Blue · Meio para Direita"><span>Starlight Blue · Meio</span><i aria-hidden="true">→</i><span>Direita</span></p><div class="cd-acao"><button class="btn cd-botao" type="button" data-gesto="aceitar-sugestao" data-alvo="p2" data-destino="direita">Mover</button></div></section><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Wi-Fi colado nos rádios" data-dica-id="radio_largo_no_mesmo_hub"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-wifi"/></svg></span><h4 id="dica-2-t" data-dica="Ele emite ruído em cima da faixa dos controles."><span class="t">Wi-Fi colado nos rádios</span></h4><button class="cd-x" type="button" data-gesto="ignorar" data-v="0" aria-label="Ignorar" data-dica="Ignora este conselho. Ele fica em cinza na lista e volta sozinho se você mudar os cabos.">×</button></div><div class="cd-acao"><a class="btn cd-botao" href="mapa-das-portas.html">Ver no mapa</a></div></section><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Teclado só no hub" data-dica-id="teclado_so_no_hub"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-teclado"/></svg></span><h4 id="dica-3-t" data-dica="O receptor atrás de um hub perde sinal; direto no gabinete ele fala melhor."><span class="t">Teclado só no hub</span></h4><button class="cd-x" type="button" data-gesto="ignorar" data-v="1" aria-label="Ignorar" data-dica="Ignora este conselho. Ele fica em cinza na lista e volta sozinho se você mudar os cabos.">×</button></div><p class="cd-pic" aria-label="De Entrada 4 para Entrada 9"><span>Entrada 4</span><i aria-hidden="true">→</i><span>Entrada 9</span></p><div class="cd-acao"><a class="btn cd-botao" href="mapa-das-portas.html">Ver no mapa</a></div></section></div></div></div>
+        <div class="dicas-da-conexao" data-campo="dicas" data-hef-alvo="html"><div class="dicas"><div class="letreiro lt-n4" role="marquee" aria-label="Avisos" style="--lt-dur:43s;--lt-n:4"><div class="lt-trilho"><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Galactic Purple quer conectar" data-dica-id="pedido:AABBCC0000F7" style="--lt-i:0"><div class="cd-cab"><span class="cd-ic"><span class="cd-pulso" aria-hidden="true"></span></span><h4 id="dica-0-t"><span class="t">Galactic Purple quer conectar</span></h4></div><p class="cd-detalhe">Perto da Entrada 4</p><div class="cd-acao"><button class="btn cd-botao" type="button" data-gesto="parear-o-pedido" data-alvo="AABBCC0000F7" data-destino="L1" title="Esquece o par velho e pareia de novo neste adaptador">Parear</button></div></section><section class="cartao-dica nivel-grave" role="region" aria-label="Urgente: Meio sufocado" data-dica-id="mover:p2" style="--lt-i:1"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-radio"/></svg></span><h4 id="dica-1-t" data-dica="Ele usa só 20 dos 79 canais: está colado no Wi-Fi e nos receptores."><span class="t">Meio sufocado</span></h4></div><p class="cd-pic" aria-label="De Starlight Blue · Meio para Direita"><span>Starlight Blue · Meio</span><i aria-hidden="true">→</i><span>Direita</span></p><div class="cd-acao"><button class="btn cd-botao" type="button" data-gesto="aceitar-sugestao" data-alvo="p2" data-destino="direita">Mover</button></div></section><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Wi-Fi colado nos rádios" data-dica-id="radio_largo_no_mesmo_hub" style="--lt-i:2"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-wifi"/></svg></span><h4 id="dica-2-t" data-dica="Ele emite ruído em cima da faixa dos controles."><span class="t">Wi-Fi colado nos rádios</span></h4><button class="cd-x" type="button" data-gesto="ignorar" data-v="0" aria-label="Ignorar" data-dica="Ignora este conselho. Ele fica em cinza na lista e volta sozinho se você mudar os cabos.">×</button></div><div class="cd-acao"><a class="btn cd-botao" href="mapa-das-portas.html">Ver no mapa</a></div></section><section class="cartao-dica nivel-ajuste" role="region" aria-label="Ajuste: Teclado só no hub" data-dica-id="teclado_so_no_hub" style="--lt-i:3"><div class="cd-cab"><span class="cd-ic"><svg class="i" aria-hidden="true"><use href="#rd-teclado"/></svg></span><h4 id="dica-3-t" data-dica="O receptor atrás de um hub perde sinal; direto no gabinete ele fala melhor."><span class="t">Teclado só no hub</span></h4><button class="cd-x" type="button" data-gesto="ignorar" data-v="1" aria-label="Ignorar" data-dica="Ignora este conselho. Ele fica em cinza na lista e volta sozinho se você mudar os cabos.">×</button></div><p class="cd-pic" aria-label="De Entrada 4 para Entrada 9"><span>Entrada 4</span><i aria-hidden="true">→</i><span>Entrada 9</span></p><div class="cd-acao"><a class="btn cd-botao" href="mapa-das-portas.html">Ver no mapa</a></div></section></div></div></div></div>
 
         <input type="radio" name="gc" id="gc-todos" class="gc-r"
                data-campo="alvo-aberto" data-hef-alvo="marcado">
@@ -2049,13 +2057,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html"><span class="gn-tudo" data-dica="Cosmic Red · pelo cabo (USB) · bateria 100%">Cosmic Red <svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/><path d="M12 16.5V21"/></svg><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><path d="M5.5 10v4M8.5 10v4M11.5 10v4"/></svg>100%</span></span>
               </div>
             </div>
-            <div class="gc-resumo">
-              <span class="gc-est" data-campo="est-mic" data-hef-alvo="html"><span class="est ok" data-dica="Mic"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18.2v3.2"/></svg> <i class="certo">✓</i></span></span>
-              <span class="gc-est" data-campo="est-som" data-hef-alvo="html"><span class="est ok" data-dica="Som"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4z"/><path d="M16.6 9.4a3.6 3.6 0 0 1 0 5.2M19.4 6.8a7.4 7.4 0 0 1 0 10.4"/></svg> <i class="certo">✓</i></span></span>
-              <span class="gc-est" data-campo="est-modo" data-hef-alvo="html"></span>
-              <span class="gc-est" data-campo="est-visto" data-hef-alvo="html"><span class="est" data-dica="Visto como. Modo de conexão: Sony DualSense"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L16 16H8l-1.7 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7 7.5z"/><path d="M7.5 10.5v3M6 12h3"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/></svg> <b>DualSense</b></span></span><span class="gc-est"><span class="est" data-dica="Apoia"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal" style="margin-left:auto;height:24px;line-height:1.2;width:132px"><option value="" selected>Ninguém</option></select></span></span>
-            </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a><label class="btn gc-apoio" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de"><option value="" selected>Ninguém</option></select></label></div>
           </div>
           <div class="gc-item gc-p2" data-controle="p2">
             <i class="gc-cor" data-campo="plastico" data-hef-alvo="cor"></i>
@@ -2357,13 +2359,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html"><span class="gn-tudo" data-dica="Starlight Blue · pelo rádio (BT) · bateria 64%">Starlight Blue <svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-8"/><circle cx="12" cy="10.5" r="2"/><path d="M7.4 5.6a8 8 0 0 0 0 9.8M16.6 5.6a8 8 0 0 1 0 9.8"/></svg><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="17" height="10" rx="2"/><path d="M22 10.5v3"/><path d="M5.5 10v4M8.5 10v4M11.5 10v4"/></svg>64%</span></span>
               </div>
             </div>
-            <div class="gc-resumo">
-              <span class="gc-est" data-campo="est-mic" data-hef-alvo="html"><span class="est ok" data-dica="Mic"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18.2v3.2"/></svg> <i class="certo">✓</i></span></span>
-              <span class="gc-est" data-campo="est-som" data-hef-alvo="html"><span class="est ok" data-dica="Som"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4z"/><path d="M16.6 9.4a3.6 3.6 0 0 1 0 5.2M19.4 6.8a7.4 7.4 0 0 1 0 10.4"/></svg> <i class="certo">✓</i></span></span>
-              <span class="gc-est" data-campo="est-modo" data-hef-alvo="html"></span>
-              <span class="gc-est" data-campo="est-visto" data-hef-alvo="html"><span class="est" data-dica="Visto como. Modo de conexão: Sony DualSense"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1L16 16H8l-1.7 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7 7.5z"/><path d="M7.5 10.5v3M6 12h3"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/></svg> <b>P1</b></span></span><span class="gc-est"><span class="est" data-dica="Apoia"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal" style="margin-left:auto;height:24px;line-height:1.2;width:132px"><option value="">Ninguém</option><option value="aa:bb:cc:00:00:01" selected>Cosmic Red</option></select></span></span>
-            </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a><label class="btn gc-apoio" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de"><option value="">Ninguém</option><option value="aa:bb:cc:00:00:01" selected>Cosmic Red</option></select></label></div>
           </div>
           <div class="gc-item gc-p3 off" data-controle="p3" data-conectado="nao">
             <i class="gc-cor" data-campo="plastico" data-hef-alvo="cor"></i>
@@ -2665,13 +2661,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html"><b>P3</b><span class="sep">•</span>Desconectado</span>
               </div>
             </div>
-            <div class="gc-resumo">
-              <span class="gc-est" data-campo="est-mic" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-som" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-modo" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-visto" data-hef-alvo="html">—</span><span class="gc-est"><span class="est" data-dica="Apoia"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal" style="margin-left:auto;height:24px;line-height:1.2;width:132px"><option value="" selected>Ninguém</option><option value="aa:bb:cc:00:00:01">Cosmic Red</option></select></span></span>
-            </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a><label class="btn gc-apoio" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de"><option value="" selected>Ninguém</option><option value="aa:bb:cc:00:00:01">Cosmic Red</option></select></label></div>
           </div>
           <div class="gc-item gc-p4 off" data-controle="p4" data-conectado="nao">
             <i class="gc-cor" data-campo="plastico" data-hef-alvo="cor"></i>
@@ -2973,18 +2963,12 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html"><b>P4</b><span class="sep">•</span>Desconectado</span>
               </div>
             </div>
-            <div class="gc-resumo">
-              <span class="gc-est" data-campo="est-mic" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-som" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-modo" data-hef-alvo="html">—</span>
-              <span class="gc-est" data-campo="est-visto" data-hef-alvo="html">—</span><span class="gc-est"><span class="est" data-dica="Apoia"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal" style="margin-left:auto;height:24px;line-height:1.2;width:132px"><option value="" selected>Ninguém</option><option value="aa:bb:cc:00:00:01">Cosmic Red</option></select></span></span>
-            </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a><label class="btn gc-apoio" data-dica="Os dois comandam o mesmo jogador; a vibração fica no principal"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" aria-label="Apoia o controle de"><option value="" selected>Ninguém</option><option value="aa:bb:cc:00:00:01">Cosmic Red</option></select></label></div>
           </div>
           <div class="ext-vaga" data-campo="externos-lista" data-hef-alvo="html"><i class="nada"></i></div>
           <div class="ext-vaga" data-campo="extensoes-lista" data-hef-alvo="html"><i class="nada"></i></div>
         </div>
-        <div class="tela-nova" id="diagnostico" data-controle=""><div class="tn-cx dg-cx" role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="tn-topo"><span class="tn-tit">Diagnóstico</span><select class="ac-quem" aria-label="Qual controle" data-gesto="diagnostico-quem" data-campo="diagnostico-quem" data-hef-alvo="html"><option value="aabbcc0000c1" selected>Cosmic Red</option><option value="aabbcc0000c2">Starlight Blue</option><option value="aabbcc0000c3">White</option><option value="aabbcc0000c4">Galactic Purple</option><option value="aabbcc0000e1">Pro Controller</option></select><a class="tn-x" href="#" data-dica="Fechar">×</a></div><div class="tn-corpo dg-corpo" data-campo="diagnostico-lista" data-hef-alvo="html"><div class="dg-resumo">1 coisa pede atenção</div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Analógico esquerdo</b><span class="dg-t">Parado, marca 6% de desvio: o personagem anda sozinho em alguns jogos</span></span><button type="button" class="btn verde" data-gesto="diagnostico-corrigir" data-dica="Grava a zona morta que cobre o desvio, só neste controle">Corrigir</button></div><div class="dg-sep">Tudo certo</div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Firmware</b><span class="dg-t">0x0356</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Analógico direito e gatilhos</b><span class="dg-t">Desvio de 1%; L2 e R2 vão até o fim</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Bateria</b><span class="dg-t">100%, carregando</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Conexão</b><span class="dg-t">USB, 250 leituras por segundo</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Háptica, luz e som</b><span class="dg-t">Chegam ao controle</span></span></div><div class="dg-sep">Para conferir</div><div class="dg-l sem"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5M12 16v.01"/></svg></span><span class="dg-o"><b>Motores</b><span class="dg-t">Vibra o esquerdo e depois o direito</span></span><button type="button" class="btn" data-gesto="diagnostico-motores">Vibrar</button></div></div><div class="tn-rod dg-rod"><a class="btn" href="#testar-controle" data-gesto="testar-controle" data-dica="Aperte cada botão e mexa cada analógico, com o desenho acendendo">Testar à mão</a><button type="button" class="btn" data-gesto="diagnostico-de-novo">Procurar de novo</button><button type="button" class="btn" data-gesto="diagnostico-copiar" data-dica="Copia o resultado, sem a identidade do controle">Copiar o resultado</button></div></div></div>
+        <div class="tela-nova" id="diagnostico" data-controle=""><div class="tn-cx dg-cx" role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="tn-topo"><span class="tn-tit">Diagnóstico</span><select class="ac-quem" aria-label="Qual controle" data-gesto="diagnostico-quem" data-campo="diagnostico-quem" data-hef-alvo="html"><option value="aabbcc0000c1" selected>Cosmic Red</option><option value="aabbcc0000c2">Starlight Blue</option><option value="aabbcc0000c3">White</option><option value="aabbcc0000c4">Galactic Purple</option><option value="aabbcc0000e1">Pro Controller</option></select><a class="tn-x" href="#" data-dica="Fechar">×</a></div><div class="tn-corpo dg-corpo" data-campo="diagnostico-lista" data-hef-alvo="html"><div class="dg-resumo">1 coisa pede atenção</div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Analógico esquerdo</b><span class="dg-t">Parado, marca 6% de desvio: o personagem anda sozinho em alguns jogos</span></span><button type="button" class="btn verde" data-gesto="diagnostico-corrigir" data-dica="Grava a zona morta que cobre o desvio, só neste controle">Corrigir</button></div><div class="dg-sep">Tudo certo</div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Firmware</b><span class="dg-t">0x0356</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Analógico direito e gatilhos</b><span class="dg-t">Desvio de 1%; L2 e R2 vão até o fim</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Bateria</b><span class="dg-t">100%, carregando</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Conexão</b><span class="dg-t">USB, 250 leituras por segundo</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Háptica, luz e som</b><span class="dg-t">Chegam ao controle</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Microfone</b><span class="dg-t">Chega ao computador</span></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Visto como</b><span class="dg-t">DualSense · Modo de conexão: Sony DualSense</span></span></div><div class="dg-sep">Para conferir</div><div class="dg-l sem"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5M12 16v.01"/></svg></span><span class="dg-o"><b>Motores</b><span class="dg-t">Vibra o esquerdo e depois o direito</span></span><button type="button" class="btn" data-gesto="diagnostico-motores">Vibrar</button></div></div><div class="tn-rod dg-rod"><a class="btn" href="#testar-controle" data-gesto="testar-controle" data-dica="Aperte cada botão e mexa cada analógico, com o desenho acendendo">Testar à mão</a><button type="button" class="btn" data-gesto="diagnostico-de-novo">Procurar de novo</button><button type="button" class="btn" data-gesto="diagnostico-copiar" data-dica="Copia o resultado, sem a identidade do controle">Copiar o resultado</button></div></div></div>
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="Mapear entradas — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> Mapear entradas</a>

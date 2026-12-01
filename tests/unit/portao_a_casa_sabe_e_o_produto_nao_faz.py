@@ -1508,7 +1508,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`scripts/doctor.sh:3073` (`Discovering`) cita (régua: "
         "`tests/unit/test_a_varredura_do_radio_se_le_e_custa.py`). A janela "
         "viva lê quem varre do dono do BlueZ, no próprio processo "
-        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:3149 (`varrendo`))."
+        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:3142 (`varrendo`))."
     ),
     "integrations/varredura_do_radio.py::quem_esta_varrendo": (
         "03/10/2026, O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01 — é o instrumento da "
@@ -1613,9 +1613,9 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "no mockup, e o produto a mostra pela página publicada; o miolo vivo é o "
         "`campos_do_diagnostico`."
     ),
-    "interface/pacotes/a08_conexoes.py::linha_do_apoio_no_cartao": (
-        "29/11/2026 — é do gerador do desenho, como o `html_do_teste`: o `interface/aba08.py` "
-        "(a chamada `_pacote08.linha_do_apoio_no_cartao`) escreve com a função a linha «Apoia» "
+    "interface/pacotes/a08_conexoes.py::caixa_do_apoio_no_cartao": (
+        "01/12/2026 — é do gerador do desenho, como o `html_do_teste`: o `interface/aba08.py` "
+        "(a chamada `_pacote08.caixa_do_apoio_no_cartao`) escreve com a função a caixa «Apoia» "
         "do cartão no mockup, e o produto a mostra pela página publicada; o miolo vivo é o "
         "`campos_do_apoio`."
     ),

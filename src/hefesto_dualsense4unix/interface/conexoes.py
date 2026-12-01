@@ -6,11 +6,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from hefesto_dualsense4unix.integrations.dicas_da_conexao import (
-    CARTOES_VISIVEIS,
-    NADA_A_MUDAR,
-    PALAVRA_DO_NIVEL,
-)
+from hefesto_dualsense4unix.integrations.dicas_da_conexao import PALAVRA_DO_NIVEL
 
 TRACO = "—"
 
@@ -201,7 +197,7 @@ def _o_x_da_dica(acao: Any) -> str:
 
 
 def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
-    """Um cartão: título (o porquê no hover), o de→para, UM botão e o X que ignora no canto."""
+    """Um aviso: título (o porquê no hover), o de→para, UM botão e o X que ignora; ``n`` é a vez."""
     nome = ", ".join(t for t in (dica.titulo, dica.assunto) if t)
     detalhe = f'<p class="cd-detalhe">{_e(dica.detalhe)}</p>' if dica.detalhe else ""
     desenho = (
@@ -214,37 +210,46 @@ def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
     return (
         f'<section class="cartao-dica nivel-{_e(dica.nivel)}{" calada" if dica.calada else ""}" '
         f'role="region" aria-label="{_e(PALAVRA_DO_NIVEL[dica.nivel])}: {_e(nome)}" '
-        f'data-dica-id="{_e(dica.chave)}"><div class="cd-cab"><span class="cd-ic">'
-        f'{icone(dica.icone)}</span><h4 id="dica-{n}-t"{no_titulo}><span class="t">'
-        f'{_e(dica.titulo)}</span></h4>{x}</div>'
+        f'data-dica-id="{_e(dica.chave)}" style="--lt-i:{n}"><div class="cd-cab">'
+        f'<span class="cd-ic">{icone(dica.icone)}</span><h4 id="dica-{n}-t"{no_titulo}>'
+        f'<span class="t">{_e(dica.titulo)}</span></h4>{x}</div>'
         f"{detalhe}{desenho}"
         f'<div class="cd-acao">{_o_botao_da_dica(dica.acao, "cd-botao")}</div></section>')
 
 
-LUGAR_VAGO_DA_FILEIRA = '<div class="cartao-vago" aria-hidden="true"></div>'
+PIXELS_POR_SEGUNDO_DO_LETREIRO = 70
+LARGURA_DE_REFERENCIA_DO_LETREIRO = 1150
+SEGUNDOS_DE_CADA_AVISO_PARADO = 6
 
 
-def _os_lugares_livres(painel: Any) -> list[str]:
-    """Os lugares que sobram até ``CARTOES_VISIVEIS``: cada certo (✓ e a palavra), depois o vago."""
-    livres = max(0, CARTOES_VISIVEIS - len(painel.visiveis))
-    certos = [f'<div class="cartao-certo" role="note" aria-label="{_e(c)}"><span class="cc-ic" '
-              f'aria-hidden="true">\u2713</span><h4>{_e(c)}</h4></div>'
-              for c in painel.certos[:livres]]
-    return certos + [LUGAR_VAGO_DA_FILEIRA] * (livres - len(certos))
+def _largura_do_aviso(dica: Any) -> int:
+    """A largura que um aviso ocupa no letreiro, em pixels, pela conta das letras e das peças."""
+    letras = len(dica.titulo) + len(dica.detalhe or "") + len(dica.de) + len(dica.para)
+    return 7 * letras + 7 * len(dica.acao.rotulo) + 150
+
+
+def segundos_do_letreiro(visiveis: Sequence[Any]) -> int:
+    """O tempo de uma volta: a largura da faixa mais a dos avisos, na velocidade de leitura."""
+    trilho = LARGURA_DE_REFERENCIA_DO_LETREIRO + sum(_largura_do_aviso(d) for d in visiveis)
+    return max(10, round(trilho / PIXELS_POR_SEGUNDO_DO_LETREIRO))
 
 
 def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") -> str:
-    """As dicas da Conexões nos quatro lugares da grade dos jogadores; sem dica, «Tudo certo».
+    """Os avisos da Conexões num letreiro: uma linha só, correndo da direita para a esquerda.
 
-    Sem «mais N» (05/10/2026). ``icone`` desenha o símbolo de um cartão (o sprite é da página).
+    Cada aviso é o cartão de sempre (ícone, título, detalhe, o botão e o X que ignora), deitado na
+    linha. Sem aviso, nada sai: a linha some. ``icone`` desenha o símbolo de um aviso (o sprite é
+    da página). A volta dura ``segundos_do_letreiro``; com o movimento reduzido, os avisos trocam
+    um a um, ``SEGUNDOS_DE_CADA_AVISO_PARADO`` cada.
     """
     if not painel.visiveis:
-        corpo = f'<p class="nada-a-mudar"><i aria-hidden="true"></i>{_e(NADA_A_MUDAR)}</p>'
-    else:
-        corpo = '<div class="dicas-fileira">' + "".join(
-            [_o_cartao_da_dica(d, n, icone) for n, d in enumerate(painel.visiveis)]
-            + _os_lugares_livres(painel)) + "</div>"
-    return f'<div class="dicas">{corpo}</div>'
+        return ""
+    n = len(painel.visiveis)
+    avisos = "".join(
+        _o_cartao_da_dica(d, i, icone) for i, d in enumerate(painel.visiveis))
+    return (f'<div class="dicas"><div class="letreiro lt-n{n}" role="marquee" '
+            f'aria-label="Avisos" style="--lt-dur:{segundos_do_letreiro(painel.visiveis)}s;'
+            f'--lt-n:{n}"><div class="lt-trilho">{avisos}</div></div></div>')
 
 
 RESPOSTAS_DO_VIZINHO = (
