@@ -7,6 +7,10 @@ import re
 from pathlib import Path
 
 from hefesto_dualsense4unix.integrations import vigia_do_jogo_novo as _vigia
+from hefesto_dualsense4unix.interface.movimento_da_casa import (
+    DIRECAO_DA_CASA,
+    folha_do_movimento,
+)
 
 PERCENTUAIS_DO_TAMANHO = (100, 125, 150)
 ARQUIVO_DO_TAMANHO = "interface_escala"
@@ -59,7 +63,9 @@ CLASSE_DA_ESPERA = "hef-esperando"
 
 CLASSE_SEM_RESPOSTA = "hef-sem-resposta"
 
-AVISO_SEM_RESPOSTA = "Esperando o Hefesto responder"
+CLASSE_DO_CARREGANDO = "hef-carregando"
+
+CLASSES_QUE_GIRAM = (CLASSE_DA_ESPERA, CLASSE_SEM_RESPOSTA, CLASSE_DO_CARREGANDO)
 
 SEM_OS_DADOS = "html:not(.hef-dados-na-tela)"
 
@@ -79,10 +85,7 @@ FOLHA_DA_CASA = (
     f"{SEM_OS_DADOS} ol[data-hef=\"editor.ordem\"] li{{visibility:hidden !important}}"
     ".tela-nova:has(> .tn-cx[id]:not([data-hef-real])),"
     ".tela-nova:has(> .tn-cx[id]:not([data-hef-real])) *{visibility:hidden !important}"
-    f".{CLASSE_SEM_RESPOSTA} body::after{{content:\"{AVISO_SEM_RESPOSTA}\";position:fixed;inset:0;"
-    "display:flex;align-items:center;justify-content:center;pointer-events:none;"
-    "color:var(--fg,#f8f8f2)}"
-)
+) + folha_do_movimento(DIRECAO_DA_CASA, CLASSES_QUE_GIRAM, CLASSE_DA_ESPERA)
 
 
 _REGRA = re.compile(r"([^{}]+)\{([^{}]*)\}")

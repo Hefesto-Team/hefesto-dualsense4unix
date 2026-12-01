@@ -4,15 +4,19 @@
 `transform`, `translate`, `scale` e `opacity` animam, de 120 a 250 ms, e só com
 `prefers-reduced-motion: no-preference`; com `reduce`, o giratório para e respira na opacidade.
 O giratório aparece no centro do miolo `ATRASO_DO_GIRO_MS` depois de o `<html>` ganhar uma das
-`classes_que_giram`, e some quando a classe sai.
+`classes_que_giram`, e some quando a classe sai. O resto se move só no `<html>` com a
+`CLASSE_DO_MOVIMENTO` (a janela que espera a pintura): as réguas de layout medem a página parada.
+Escolha de 01/12/2026 (`DA_CASA`): o giratório de C com o movimento de A; nada em catraca.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from urllib.parse import quote
 
 ATRASO_DO_GIRO_MS = 400
+
+CLASSE_DO_MOVIMENTO = "hef-com-movimento"
 
 TAMANHO_DO_GIRO_PX = 52
 
@@ -114,9 +118,13 @@ ANALOGICO = Movimento(
     fecha_ms=120,
 )
 
-DIRECOES: dict[str, Movimento] = {m.chave: m for m in (ANEL, SIMBOLOS, ANALOGICO)}
+DA_CASA = replace(ANEL, chave="casa", nome="O analógico girando, com o movimento do anel",
+                  giro=ANALOGICO.giro, giro_ms=ANALOGICO.giro_ms,
+                  giro_passos=ANALOGICO.giro_passos)
 
-DIRECAO_DA_CASA = "a"
+DIRECOES: dict[str, Movimento] = {m.chave: m for m in (ANEL, SIMBOLOS, ANALOGICO, DA_CASA)}
+
+DIRECAO_DA_CASA = "casa"
 
 ACESOS = 'button.on,button[aria-pressed="true"],label.chip.on,.degrau.on'
 
@@ -130,18 +138,21 @@ def svg_em_url(svg: str) -> str:
 
 def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
                        classe_da_espera: str = "hef-esperando") -> str:
-    """O CSS da direção `chave`: o giratório sob `classes_que_giram`, a chegada da aba quando o
-    `<html>` perde a `classe_da_espera`, a sublinha da aba ativa, o botão que acende, a janela
-    (`.tela-nova`) que abre e fecha e o menu. Levanta `KeyError` para direção que não existe."""
+    """O CSS da direção `chave`: o giratório sob `classes_que_giram`; com a `CLASSE_DO_MOVIMENTO`
+    no `<html>`, a chegada da aba quando ele perde a `classe_da_espera`, a sublinha da aba ativa,
+    o botão que acende, a janela (`.tela-nova`) que abre e fecha e o menu. Levanta `KeyError`
+    para direção que não existe."""
     m = DIRECOES[chave]
+    h = f"html.{CLASSE_DO_MOVIMENTO}"
+    chegou = f"{h}:not(.{classe_da_espera})"
     espera = ",".join(f".{c} body::after" for c in classes_que_giram)
     lado = TAMANHO_DO_GIRO_PX
     fechada = ".tela-nova:not(:target)" + "".join(
         f":not(#{j})" for j in JANELAS_SEMPRE_ABERTAS)
     degraus = "".join(
-        f".miolo>:nth-child({n}){{animation-delay:{(n - 1) * m.degrau_ms}ms}}"
+        f"{chegou} .miolo>:nth-child({n}){{animation-delay:{(n - 1) * m.degrau_ms}ms}}"
         for n in range(2, 6)) if m.degrau_ms else ""
-    vivas = ",".join(f"html:not(.{classe_da_espera}) {p}>*" for p in PECAS_VIVAS_DA_FITA)
+    vivas = ",".join(f"{chegou} {p}>*" for p in PECAS_VIVAS_DA_FITA)
     giro_parado = (
         f"{espera}{{content:\"\";position:fixed;left:50%;"
         f"top:calc(50% + {DESCIDA_DO_CENTRO_PX}px);"
@@ -166,23 +177,22 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
         + "height:2px;background:var(--pink,#ff79c6)}"
         + "@media (prefers-reduced-motion:no-preference){"
         + giro_vivo
-        + f"html:not(.{classe_da_espera}) .miolo>*"
-        + f"{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} both}}"
+        + f"{chegou} .miolo>*{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} both}}"
         + degraus
         + f"@keyframes hef-chega{{from{{{m.chegada_de}}}}}"
         + f"{vivas}{{animation:hef-clareia {m.chegada_ms}ms ease-out both}}"
         + "@keyframes hef-clareia{from{opacity:0}}"
-        + f".tira .aba.ativa::after{{animation:hef-sublinha {m.sublinha_ms}ms {_SUAVE} both}}"
+        + f"{h} .tira .aba.ativa::after{{animation:hef-sublinha {m.sublinha_ms}ms {_SUAVE} both}}"
         + f"@keyframes hef-sublinha{{from{{{m.sublinha_de}}}}}"
-        + f":is({ACESOS}){{animation:hef-acende {m.acende_ms}ms {m.acende_curva}}}"
+        + f"{h} :is({ACESOS}){{animation:hef-acende {m.acende_ms}ms {m.acende_curva}}}"
         + f"@keyframes hef-acende{{from{{{m.acende_de}}}}}"
-        + f".tela-nova{{transition:opacity {m.fecha_ms}ms ease-in,"
+        + f"{h} .tela-nova{{transition:opacity {m.fecha_ms}ms ease-in,"
         + f"display {m.fecha_ms}ms allow-discrete}}"
-        + f"{fechada}{{opacity:0;pointer-events:none}}"
-        + f".tela-nova:target{{animation:hef-clareia {m.janela_ms}ms ease-out}}"
-        + f".tela-nova:target>.tn-cx{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
+        + f"{h} {fechada}{{opacity:0;pointer-events:none}}"
+        + f"{h} .tela-nova:target{{animation:hef-clareia {m.janela_ms}ms ease-out}}"
+        + f"{h} .tela-nova:target>.tn-cx{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
         + f"@keyframes hef-abre{{from{{{m.janela_de}}}}}"
-        + f".menu-hefesto{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
+        + f"{h} .menu-hefesto{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
         + "}"
     )
 
@@ -192,6 +202,8 @@ __all__ = [
     "ANALOGICO",
     "ANEL",
     "ATRASO_DO_GIRO_MS",
+    "CLASSE_DO_MOVIMENTO",
+    "DA_CASA",
     "DIRECAO_DA_CASA",
     "DIRECOES",
     "JANELAS_SEMPRE_ABERTAS",
