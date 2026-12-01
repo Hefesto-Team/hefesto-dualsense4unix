@@ -883,7 +883,7 @@ check_bandeja() {
     if [[ -n "${dono_do_watcher}" ]]; then
         pass "hospedeiro da bandeja de pé (org.kde.StatusNotifierWatcher: ${dono_do_watcher})"
     else
-        warn "nenhum org.kde.StatusNotifierWatcher no barramento — o ícone do tray não tem onde aparecer. No COSMIC, acrescente «Área de status» em Config. > Paineis > Miniaplicativos"
+        warn "nenhum org.kde.StatusNotifierWatcher no barramento — o ícone do tray não tem onde aparecer. $(_cura_do_hospedeiro_da_bandeja)"
     fi
 
     if pgrep -f 'cli.app tray|hefesto-dualsense4unix tray' >/dev/null 2>&1; then
@@ -6632,6 +6632,25 @@ check_emulacao_de_mouse_e_teclado() {
     else
         warn "emulação de mouse e teclado: módulo uinput ausente nesta instalação — o mouse, o cursor pelo touchpad e o teclado emulado não funcionam; $(conselho_de_instalacao)"
     fi
+}
+
+_pacote_do_xapp_sn_watcher() {
+    if command -v apt-get >/dev/null 2>&1; then printf 'sudo apt install xapp-sn-watcher'
+    elif command -v dnf >/dev/null 2>&1; then printf 'sudo dnf install xapps'
+    elif command -v pacman >/dev/null 2>&1; then printf 'sudo pacman -S --needed xapp'
+    else printf 'instale o xapp-sn-watcher pela sua distribuição'
+    fi
+}
+
+_cura_do_hospedeiro_da_bandeja() {
+    local ambiente="${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}"
+    case "${ambiente,,}" in
+        *cosmic*) printf 'No COSMIC, acrescente «Área de status» em Config. > Paineis > Miniaplicativos' ;;
+        *cinnamon*) printf 'No Cinnamon, quem hospeda a bandeja é o xapp-sn-watcher: ligue-o em Aplicativos de inicialização (%s, se faltar) e saia e entre na sessão' "$(_pacote_do_xapp_sn_watcher)" ;;
+        *gnome*) printf 'No GNOME, ligue a extensão de indicadores (ubuntu-appindicators@ubuntu.com ou appindicatorsupport@rgcjonas.gmail.com) e saia e entre na sessão' ;;
+        *kde*) printf 'No KDE, acrescente a «Bandeja do sistema» ao painel' ;;
+        *) printf 'Acrescente a área de notificação (bandeja) ao painel do seu ambiente' ;;
+    esac
 }
 
 main() {
