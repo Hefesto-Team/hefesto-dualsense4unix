@@ -52,6 +52,12 @@ case " ${ID} ${ID_LIKE:-} " in
   *" fedora "*) dnf install -y -q python3 git sudo >/dev/null ;;
   *" arch "*) pacman -Sy --noconfirm --needed python git sudo >/dev/null ;;
 esac
+identidade="$(apt-cache madison base-files 2>/dev/null | awk -F'|' '$2 ~ /mint/ { gsub(/ /, "", $2); print $2; exit }')"
+if [ -n "${identidade}" ]; then
+  apt-get install -y -qq --allow-downgrades "base-files=${identidade}" >/dev/null
+  . /etc/os-release
+fi
+echo "distro=${ID} ${VERSION_ID:-} (${ID_LIKE:-})"
 id -u jogadora >/dev/null 2>&1 || useradd --create-home --shell /bin/bash jogadora
 printf 'jogadora ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/99-jogadora-ci
 chmod 0440 /etc/sudoers.d/99-jogadora-ci
@@ -71,6 +77,17 @@ su - jogadora -c '/opt/hefesto/.venv/bin/python -m pip list 2>/dev/null' \
 echo "--- doctor sem aparelho:"
 su - jogadora -c 'bash /opt/hefesto/scripts/doctor.sh' > /tmp/doctor.txt 2>&1
 grep -E '^\[(FAIL|WARN)\]' /tmp/doctor.txt || true
+case "${ID}" in
+  linuxmint) ambiente=X-Cinnamon ;;
+  pop) ambiente=COSMIC ;;
+  *) ambiente=GNOME ;;
+esac
+echo "--- o doctor na sessão ${ambiente}, a área de trabalho de fábrica desta distro:"
+su - jogadora -c "XDG_CURRENT_DESKTOP=${ambiente} bash /opt/hefesto/scripts/doctor.sh" > /tmp/doctor-ambiente.txt 2>&1
+outro_ambiente=""
+[ "${ambiente}" = COSMIC ] || outro_ambiente="$(grep -E '^\[(FAIL|WARN)\]' /tmp/doctor-ambiente.txt | grep 'COSMIC' || true)"
+printf '%s\n' "${outro_ambiente}" | sed '/^$/d;s/^/conselho_de_outro_ambiente: /'
+echo "conselhos_de_outro_ambiente=$(printf '%s' "${outro_ambiente}" | grep -c .)"
 find / -xdev -newer /arvore.tgz -not -path '/proc/*' 2>/dev/null | sort > /tmp/pos-install.txt
 if [ "${COM_DKMS}" = 1 ]; then
   echo "--- cada módulo contra os headers desta distro, o mesmo passo do CI:"
@@ -133,8 +150,8 @@ for img in "${IMAGENS[@]}"; do
     printf 'P3 %s …\n' "${img}"
     docker run --rm "${montagens[@]}" "${img}" bash /p3.sh "${COM_DKMS}" "${bluez}" "${fontes}" \
         > "${SAIDA}/p3-${nome}.txt" 2>&1 || rc_geral=1
-    printf '   %s\n' "$(grep -E '^(rc_(ensaio|install|uninstall)|nomes_inexistentes|conselhos_de_outra_familia)=' "${SAIDA}/p3-${nome}.txt" | tr '\n' ' ')"
-    for marca in rc_ensaio=0 fim_do_ensaio=1 rc_install=0 nomes_inexistentes=0 conselhos_de_outra_familia=0; do
+    printf '   %s\n' "$(grep -E '^(distro|rc_(ensaio|install|uninstall)|nomes_inexistentes|conselhos_de_outra_familia|conselhos_de_outro_ambiente)=' "${SAIDA}/p3-${nome}.txt" | tr '\n' ' ')"
+    for marca in rc_ensaio=0 fim_do_ensaio=1 rc_install=0 nomes_inexistentes=0 conselhos_de_outra_familia=0 conselhos_de_outro_ambiente=0; do
         grep -qx "${marca}" "${SAIDA}/p3-${nome}.txt" || rc_geral=1
     done
 done
