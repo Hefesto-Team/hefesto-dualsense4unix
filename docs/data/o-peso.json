@@ -2,21 +2,21 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "peso": {
-      "data": "2026-11-29",
+      "data": "2026-11-30",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19408332,
+      "piso": 19589441,
       "por_item": {
-        "assets": 643920,
-        "docs": 3636205,
-        "mockup": 1107412,
-        "outros": 105168,
-        "raiz": 135333,
-        "scripts": 1291645,
-        "src": 4100051,
-        "tests": 8388595
+        "assets": 644497,
+        "docs": 3710058,
+        "mockup": 1105792,
+        "outros": 105179,
+        "raiz": 136986,
+        "scripts": 1298538,
+        "src": 4115902,
+        "tests": 8472486
       },
-      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de hissopo-2911 (+201.231, de bromo, wok, erva, quiri, ipe e hissopo: provas e réguas novas em tests, src e mockup); o piso sobe ao número da integração para os conjuntos que seguem",
+      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo nos blocos de 30/11 à noite (+181.109 na integração; cores-3011 soma ~11 mil da folha de cores gerada nas páginas, distros-3011 ~5 mil da régua do contêiner, pecas-3011 ~5 mil da régua das peças, perfil2-3011 ~1 mil da mordida da regressão): provas e réguas novas, nada cortável sem arrancar régua; o piso sobe ao peso de hoje",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -41,10 +41,16 @@
           "de": 19207101,
           "para": 19408332,
           "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo na costura de hissopo-2911 (+201.231, de bromo, wok, erva, quiri, ipe e hissopo: provas e réguas novas em tests, src e mockup); o piso sobe ao número da integração para os conjuntos que seguem"
+        },
+        {
+          "data": "2026-11-30",
+          "de": 19408332,
+          "para": 19589441,
+          "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo nos blocos de 30/11 à noite (+181.109 na integração; cores-3011 soma ~11 mil da folha de cores gerada nas páginas, distros-3011 ~5 mil da régua do contêiner, pecas-3011 ~5 mil da régua das peças, perfil2-3011 ~1 mil da mordida da regressão): provas e réguas novas, nada cortável sem arrancar régua; o piso sobe ao peso de hoje"
         }
       ],
       "unidade": "tokens",
-      "universo": 4377
+      "universo": 4410
     }
   },
   "orcamento": {
