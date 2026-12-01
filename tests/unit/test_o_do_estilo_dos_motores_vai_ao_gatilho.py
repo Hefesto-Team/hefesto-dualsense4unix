@@ -375,32 +375,36 @@ def test_o_controle_sem_gatilho_adaptativo_vibra_o_corpo_com_o_do_estilo(
 
 
 @pytest.mark.parametrize("escolha", ESCOLHAS_DO_ESTILO, ids=["sem-escolha", "do-estilo"])
-@pytest.mark.parametrize("estilo", ["acao", "terror"])  # (noqa-acento)
+@pytest.mark.parametrize("estilo", sorted(tv.ESTILOS_DE_RAJADA))
+@pytest.mark.parametrize("posicao", [0, 1, 2, 3], ids=["p1", "p2", "p3", "p4"])
 @pytest.mark.parametrize("modo", MODOS)
-def test_na_acao_e_no_terror_a_arma_manda_no_r2_e_o_estilo_nao_entra(
-    modo: str, estilo: str, escolha: str | None, monkeypatch: pytest.MonkeyPatch,
+def test_no_r2_da_arma_o_dualsense_segue_a_arma_e_o_corpo_de_fora_recebe_o_estilo(
+    modo: str, posicao: int, estilo: str, escolha: str | None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No R2 com a arma do ritmo, o padrão do estilo não toca: nem no gatilho do DualSense, nem
-    no corpo do controle de fora; o L2 toca (o gatilho num, o corpo no outro).
+    """No R2 com a arma do ritmo (Ação, Terror, FPS), o gatilho do DualSense segue a arma e o
+    padrão do estilo não entra nele; o corpo do Pro e do 8BitDo recebe o padrão mesmo com arma
+    (nota de 01/12, noite, na D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO), em P1 a P4.
 
-    MORDIDA: tirar o ``a_arma_manda_no_corpo`` do ``AtuadorDosMotores`` de produção e o R2 do
-    controle de fora vibra o corpo com o estilo.
+    MORDIDA: devolver ao ``AtuadorDosMotores`` de produção o ``cede`` que cala o lado da arma no
+    controle sem gatilho adaptativo e o corpo do controle de fora fica parado no R2.
     """
-    ds, de_fora = P[0], P[1]
+    de_fora = P[posicao]
+    ds = next(mac for mac in P if mac != de_fora)
     mesa = _MesaComDeFora(monkeypatch, estilo, {ds: CABO}, (de_fora,), modo, escolha)
     assert mesa.ritmo_no_lado(ds, tv.LADO_DIREITO)
-    mesa.evento(ds, tv.LADO_DIREITO, 0.0)
-    mesa.evento(de_fora, tv.LADO_DIREITO, 0.0)
-    mesa.correr(0.0, 2.0)
-    assert not _vibrou(mesa.lado_no_fio(ds, tv.LADO_DIREITO)), "o estilo passou por cima da arma"
-    assert not any(f or F for f, F in mesa.corpo(de_fora)), "o R2 da arma vibrou o corpo"
-    assert not mesa.rumble
-    mesa.evento(ds, tv.LADO_ESQUERDO, 2.1)
-    mesa.evento(de_fora, tv.LADO_ESQUERDO, 2.1)
-    mesa.correr(2.1, 4.5)
-    assert _vibrou(mesa.lado_no_fio(ds, tv.LADO_ESQUERDO))
-    assert any(f or F for f, F in mesa.corpo(de_fora))
-    assert not mesa.rumble
+    _o_gesto_do_estilo(mesa, ds, estilo, tv.LADO_DIREITO)
+    _o_gesto_do_estilo(mesa, de_fora, estilo, tv.LADO_DIREITO)
+    mesa.correr(0.0, 5.0)
+    forca = tv.FORCA_DO_DEGRAU[_estilo(estilo).vibracao]
+    do_padrao = {tv.bloco_do_passo_no_gatilho(max(e, d), forca)
+                 for _ms, e, d in pv.PADROES[pv.POR_ESTILO[estilo]] if max(e, d)}
+    assert not do_padrao & set(mesa.lado_no_fio(ds, tv.LADO_DIREITO)), (
+        "o estilo passou por cima da arma")
+    corpo = mesa.corpo(de_fora)
+    assert any(f or F for f, F in corpo), "a arma calou o estilo no corpo do controle de fora"
+    assert corpo[-1] == (0, 0), "o corpo não voltou a zero"
+    assert not mesa.rumble, "o DualSense ganhou corpo"
 
 
 @pytest.mark.parametrize("modo", MODOS)
