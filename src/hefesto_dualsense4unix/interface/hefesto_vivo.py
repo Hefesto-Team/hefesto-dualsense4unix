@@ -50,7 +50,6 @@ if __name__ != "__main__":
     from hefesto_dualsense4unix.interface import mesa_viva, pacotes
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
-from hefesto_dualsense4unix.app.ipc_bridge import ServicoDemorouError  # noqa: E402
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
 from hefesto_dualsense4unix.interface.janela import (  # noqa: E402
     TETO_DO_RELATO,
@@ -2389,6 +2388,8 @@ class Piloto:
             print(f"[gesto sem dono] {pagina} · {nome} · {o.get('texto', '')!r}")
             self._pousou(voo, False)
             return
+        from hefesto_dualsense4unix.app.ipc_bridge import ServicoDemorouError
+
         o = self._com_uniq(o)
         alvo = norm_mac(str(o.get("uniq") or "")) or ""
         pedido = o_pedido_de_um_por_vez(pagina, nome, alvo)
