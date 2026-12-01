@@ -334,7 +334,7 @@ def nome_do_aparelho(cor: CorDoPlastico | None, modelo: str | None = None) -> st
     """O nome que a tela escreve para um controle: o do mapa, ou o do modelo.
 
     O-CONTROLE-NUNCA-VISTO-TEM-NOME-E-COR-01, 25/09/2026. Com a cor achada no
-    mapa, o nome é o do mapa (``Cosmic Red``, ``Ghost of Yōtei Limited Edition``) —
+    mapa, o nome é o do mapa (``Cosmic Red``, ``Ghost of Yōtei Gold Limited Edition``) —
     no DualSense e no Edge, que tem a cor perguntada do mesmo jeito. Sem a cor
     (código fora do mapa, pergunta que ainda não voltou, aparelho que não pode
     responder), o nome é o do MODELO pelo PID, e sem PID o da família.
