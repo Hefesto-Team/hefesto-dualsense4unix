@@ -103,11 +103,11 @@ def _cor_da_coluna(a03, slug: str, nome: str) -> str:
     return str((r["colunas"][NO_CABO["uniq"]])[a03.CAMPO_DO_PLASTICO])
 
 
-def test_o_mapa_do_usuario_continua_com_os_28(mapa):
+def test_o_mapa_do_usuario_continua_com_os_31(mapa):
     """A régua declara o tamanho do mapa em vez de presumi-lo."""
-    assert len(mapa) == 28, (
+    assert len(mapa) == 31, (
         f"o mapa de cores tem {len(mapa)} modelos, e esta régua foi escrita sobre "
-        f"28. Se o mapa cresceu, o número acompanha; se caiu, alguém apagou "
+        f"31. Se o mapa cresceu, o número acompanha; se caiu, alguém apagou "
         f"trabalho do mapa.")
     ids = {slug for slug, _n, _t in mapa}
     for slug in DE_FORA + DO_DESENHO:

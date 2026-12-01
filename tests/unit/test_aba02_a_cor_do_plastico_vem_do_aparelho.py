@@ -270,9 +270,9 @@ def _casca_do_mapa() -> dict[str, str]:
     return fora
 
 
-def test_o_mapa_do_usuario_tem_vinte_e_oito_modelos():
+def test_o_mapa_do_usuario_tem_trinta_e_um_modelos():
     """O número da lei de produto. Se ele mudar, tudo abaixo tem de ser relido."""
-    assert len(_modelos_do_mapa()) == 28
+    assert len(_modelos_do_mapa()) == 31
 
 
 @pytest.mark.parametrize("slug", sorted(_casca_do_mapa()))
@@ -328,7 +328,7 @@ def test_o_produto_escreve_cada_modelo_como_o_mapa_do_usuario():
 
 
 def test_nenhum_modelo_do_mapa_do_usuario_falta_no_produto():
-    """A régua não acha zero por cegueira: exige os 28 do lado do produto."""
+    """A régua não acha zero por cegueira: exige os 31 do lado do produto."""
     from hefesto_dualsense4unix.integrations.cor_do_plastico import NOMES_DE_FABRICA
 
     faltam = {c: n for c, n in _modelos_do_mapa().items() if c not in NOMES_DE_FABRICA}
@@ -336,4 +336,4 @@ def test_nenhum_modelo_do_mapa_do_usuario_falta_no_produto():
         "o mapa de cores tem modelos que `cor_do_plastico.NOMES_DE_FABRICA` não "
         f"sabe nomear: {sorted(faltam)}")
     assert set(NOMES_DE_FABRICA) == set(_modelos_do_mapa())
-    assert len(NOMES_DE_FABRICA) == 28
+    assert len(NOMES_DE_FABRICA) == 31
