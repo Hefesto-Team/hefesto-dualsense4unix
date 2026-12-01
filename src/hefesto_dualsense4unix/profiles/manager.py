@@ -1413,7 +1413,11 @@ class ProfileManager:
         return estado
 
     def _alvos_da_secao(self, uniq: str | None) -> list[str | None]:
-        """O `uniq` pedido; sem ele, cada controle conectado, ou `[None]` sem a lista da mesa."""
+        """O `uniq` pedido; sem ele, cada controle conectado, ou `[None]` sem a lista da mesa.
+
+        O controle sem endereço só se alcança por `None` (o da fita ou o primário), que vem à
+        frente para os de endereço escreverem por cima.
+        """
         if uniq:
             return [uniq]
         listar = getattr(getattr(self, "controller", None), "alvos_conectados", None)
@@ -1427,7 +1431,9 @@ class ProfileManager:
         if not isinstance(vistos, dict):
             return [None]
         uniqs: list[str | None] = list(dict.fromkeys(str(u) for u in vistos.values() if u))
-        return uniqs or [None]
+        if not uniqs or not all(vistos.values()):
+            return [None, *uniqs]
+        return uniqs
 
     def apply_mic(
         self,
@@ -1529,8 +1535,23 @@ class ProfileManager:
 
         `origin="system"` de propósito: reconexão é o sistema reaplicando o
         que já estava configurado, nunca um gesto novo do usuário (mesma leitura do
-        restore de boot).
+        restore de boot). Sem `uniq`, vale para a mesa (:meth:`_cada_um_por_cima`).
         """
+        return self._cada_um_por_cima(uniq, self._reaplicar_o_som)
+
+    def _cada_um_por_cima(
+        self, uniq: str | None, reaplicar: Callable[[str | None], str | None]
+    ) -> str | None:
+        """`reaplicar(uniq)`; sem `uniq`, depois `reaplicar` de cada controle de endereço."""
+        estado = reaplicar(uniq)
+        if uniq:
+            return estado
+        for alvo in self._alvos_da_secao(None):
+            if alvo:
+                estado = reaplicar(alvo) or estado
+        return estado
+
+    def _reaplicar_o_som(self, uniq: str | None) -> str | None:
         nome = getattr(getattr(self, "store", None), "active_profile", None)
         if not nome:
             return None
@@ -1564,7 +1585,10 @@ class ProfileManager:
         return estado
 
     def reapply_mic_on_connect(self, uniq: str | None = None) -> str | None:
-        """Devolve o MICROFONE daquela peça quando o controle (re)conecta."""
+        """Devolve o MICROFONE daquela peça quando o controle (re)conecta; sem `uniq`, da mesa."""
+        return self._cada_um_por_cima(uniq, self._reaplicar_o_microfone)
+
+    def _reaplicar_o_microfone(self, uniq: str | None) -> str | None:
         mudo = self._mudo_do_controle(uniq)
         lido = self._mic_do_perfil_ativo(uniq)
         if lido is None:
