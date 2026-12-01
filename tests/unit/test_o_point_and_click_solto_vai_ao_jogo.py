@@ -78,3 +78,50 @@ def test_a_primeira_carga_dos_perfis_leva_o_solto_ao_jogo(monkeypatch: pytest.Mo
     monkeypatch.setattr(loader, "seed_default_presets", lambda *_a, **_kw: [])
     monkeypatch.setattr(loader, "_talvez_semear_jogos", lambda: None)
     assert SOLTO not in {p.name for p in loader.load_all_profiles()}
+
+
+def test_a_tabela_de_teclas_do_solto_vai_ao_jogo() -> None:
+    """O Point and click que o jogo apontava lia os botões E as teclas do solto.
+
+    MORDIDA: sem levar o `key_bindings`, o jogo segue com a tabela dele e o arranjo muda."""
+    _o_jogo(key_bindings={"cross": ["KEY_A"]})
+    _grava({"name": SOLTO, "match": {"type": "manual"}, "priority": 10,
+            "button_actions": ARRANJO, "key_bindings": {"cross": ["KEY_ENTER"]}})
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == [SOLTO]
+    assert loader.load_profile(JOGO).key_bindings == {"cross": ["KEY_ENTER"]}
+
+
+def test_o_jogo_sem_teclas_no_solto_fica_com_as_dele() -> None:
+    _o_jogo(key_bindings={"cross": ["KEY_A"]})
+    _o_solto()
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == [SOLTO]
+    assert loader.load_profile(JOGO).key_bindings == {"cross": ["KEY_A"]}
+
+
+def test_as_lembrancas_do_solto_vao_ao_jogo() -> None:
+    """A escolha do boot, o último jogo e o «Meu comando» que diziam o solto passam a dizer o
+    jogo; sem isso o boot procuraria um perfil que saiu.
+
+    MORDIDA: sem `_as_lembrancas_do_solto_vao_ao_jogo`, as três seguem no solto apagado."""
+    from hefesto_dualsense4unix.utils import session
+
+    _o_jogo()
+    _o_solto()
+    assert session.save_last_profile(SOLTO)
+    session.lembrar_o_ultimo_jogo(SOLTO)
+    assert maquina.gravar_os_comandos_dos_eventos({SOLTO: "/usr/bin/true"})
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == [SOLTO]
+    assert session.load_last_profile() == JOGO
+    assert session._ultimo_jogo_cru() == JOGO
+    assert maquina.comando_do_evento(JOGO) == "/usr/bin/true"
+    assert not maquina.comando_do_evento(SOLTO)
+
+
+def test_o_meu_comando_do_jogo_fica() -> None:
+    _o_jogo()
+    _o_solto()
+    assert maquina.gravar_os_comandos_dos_eventos(
+        {SOLTO: "/usr/bin/true", JOGO: "/usr/bin/false"})
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == [SOLTO]
+    assert maquina.comando_do_evento(JOGO) == "/usr/bin/false"
+    assert not maquina.comando_do_evento(SOLTO)
