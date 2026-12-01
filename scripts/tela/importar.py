@@ -7,6 +7,7 @@ from typing import Any
 import sys as _sys, pathlib as _pathlib
 _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix" / "interface"))
 from onde import RAIZ as R  # noqa: E402
+from origem_do_svg import assar_a_origem  # noqa: E402
 
 DADOS_DO_REPO = R / "docs/data"
 LIMPO = R / "src/hefesto_dualsense4unix/interface/ds_limpo.svg"
@@ -181,7 +182,7 @@ def main():
                 if prof == 0:
                     break
             s = s[:ini] + bloco + s[j:]
-        alvo.write_text(s)
+        alvo.write_text(assar_a_origem(s))
         print(f"  ok  {alvo.name}")
     subprocess.run(["cp", str(LIMPO), "/tmp/ds_limpo.svg"], check=True)
 
