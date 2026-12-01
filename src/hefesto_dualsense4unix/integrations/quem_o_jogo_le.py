@@ -50,6 +50,7 @@ __all__ = [
     "pids_de_jogo",
     "pids_dos_compositores",
     "por_que_conta",
+    "raiz_dos_processos",
     "seguradores",
 ]
 
@@ -93,7 +94,7 @@ FUNCAO_DO_LEITOR: dict[str, str] = {
 
 ORCAMENTO_DA_VARREDURA_S: float = 0.5
 
-RAIZ_PROC = "/proc"
+RAIZ_PROC: str | None = None
 RAIZ_SYS = "/sys"
 RAIZ_DEV = "/dev"
 RAIZ_RUNTIME: str | None = None
@@ -148,14 +149,14 @@ _MARCA_DO_JOGO = f"{ENV_DO_JOGO}=".encode()
 _LIDOS_POR_PROGRAMA: dict[str, dict[int, tuple[str, bool]]] = {}
 
 
-def pids_de_jogo(raiz_proc: pathlib.Path | str = "/proc") -> set[int]:
+def pids_de_jogo(raiz_proc: pathlib.Path | str | None = None) -> set[int]:
     """Os processos que são JOGO, pelo ambiente e não pelo nome.
 
     O ambiente de um processo só muda no ``exec``: cada pid se lê uma vez por programa (o alvo
     do ``exe``), e a varredura seguinte só abre o ambiente do processo novo ou do que trocou de
     programa. Guarda só os pids da última varredura da mesma raiz.
     """
-    raiz = os.fspath(raiz_proc)
+    raiz = raiz_dos_processos() if raiz_proc is None else os.fspath(raiz_proc)
     antes = _LIDOS_POR_PROGRAMA.get(raiz, {})
     agora: dict[int, tuple[str, bool]] = {}
     for nome in _entradas(raiz):
@@ -297,7 +298,7 @@ def por_que_conta(
     compositores: Callable[[], set[int]] = pids_dos_compositores,
 ) -> tuple[bool, str]:
     """``(é jogo, por quê)`` do processo que segura o nó de um pad virtual."""
-    raiz = RAIZ_PROC if raiz_proc is None else raiz_proc
+    raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     if pid == meu_pid or any(agulha in cmdline for agulha in AGULHAS_DO_HEFESTO):
         return False, "o Hefesto"
     if nome in ARVORE_DA_STEAM:
@@ -374,7 +375,7 @@ def seguradores(
     """
     if not alvos:
         return []
-    return _varrer(alvos, RAIZ_PROC if raiz_proc is None else raiz_proc, todos_os_nos)[0]
+    return _varrer(alvos, raiz_dos_processos() if raiz_proc is None else raiz_proc, todos_os_nos)[0]
 
 
 def _e_do_hefesto(phys: str, uniq: str, nome: str) -> bool:
@@ -412,6 +413,15 @@ def nos_dos_pads_virtuais(
     return {ino: no for no in nos if (ino := _inode(no))}
 
 
+def raiz_dos_processos() -> str:
+    """A raiz dos processos que a pergunta do jogo varre.
+
+    `RAIZ_PROC` posta à mão (a suíte a aponta para uma pasta vazia) vale primeiro; depois
+    `HEFESTO_RAIZ_PROC`; sem nenhuma, o `/proc` da máquina.
+    """
+    return RAIZ_PROC or os.environ.get("HEFESTO_RAIZ_PROC") or "/proc"
+
+
 class NaoSeiError(Exception):
     """A pergunta do jogo ficou sem resposta: «não sei» é jogo para quem pergunta."""
 
@@ -438,7 +448,7 @@ def ha_jogo_aberto(
     «Não sei» é jogo: a raiz do ``/proc`` que não se lê e a varredura que estoura o orçamento.
     Com ``levanta_na_duvida``, o «não sei» levanta ``NaoSeiError``.
     """
-    raiz = RAIZ_PROC if raiz_proc is None else raiz_proc
+    raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     eu = os.getpid() if meu_pid is None else meu_pid
     try:
         pids = _pids_da_raiz(raiz)
@@ -467,7 +477,7 @@ def ha_jogo_aberto(
 
 def descendentes(pids: Iterable[int], raiz_proc: str | None = None) -> list[int]:
     """Os processos abaixo de ``pids`` pela cadeia de ``PPid``, sem os próprios ``pids``."""
-    raiz = RAIZ_PROC if raiz_proc is None else raiz_proc
+    raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     filhos: dict[int, list[int]] = {}
     for entrada in _entradas(raiz):
         if entrada.isdigit():
