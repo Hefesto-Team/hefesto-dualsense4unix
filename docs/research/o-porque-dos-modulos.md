@@ -2597,3 +2597,22 @@ reprovação vinha em 3 de 3 corridas. A cura está no instrumento: cada leitura
 `LEITURA_LENTA_S` de propósito, e o roteiro espera o leitor (`esperar_o_leitor`) a cada troca
 de mesa; sem a espera, a régua reprova em toda corrida, e não só sob carga.
 ~~~~
+
+## test_o_gesto_que_grava_espera_o_disco_na_ponte
+
+`tests/unit/test_o_gesto_que_grava_espera_o_disco_na_ponte.py` e `app/ipc_bridge.py`
+(`METODOS_QUE_GRAVAM_O_PERFIL`, `PRAZO_DE_QUEM_GRAVA_S`). A medida de 01/12/2026.
+
+~~~~text
+MEDIDO EM 01/12/2026: o `IpcServer._dispatch` só responde depois que a gravação do pedido chega
+ao disco (`_o_perfil_em_dia`), e a ponte da janela esperava 250 ms (`TETO_PADRAO_S`, o prazo de
+uma leitura) por todo método fora de `TETOS`. Na mesa de quatro controles, seis gestos da
+janela chamam `fsync` duas vezes antes de responder (`rumble.motores.set`, `sensor.set`,
+`mira.set`, `perfil.analogicos.set`, `perfil.ativacao.set`; o `profile.switch` já tinha prazo
+próprio). Na máquina medida, um `fsync` de 4 KB no disco da pasta pessoal custa 224 ms na
+mediana e 2,9 s no pior (n=15). No diário do serviço, o `rumble.motores.set` gravou em 744 ms
+e a janela, com o prazo vencido no mesmo segundo, recusou o gesto com «o Hefesto não está
+rodando»; o gesto tinha valido. O prazo de quem grava é o da troca de perfil, que grava o mesmo
+arquivo. A régua roda cada gesto no `_dispatch` real e conta os `fsync`: quem grava tem o
+prazo, e quem está na lista grava de fato.
+~~~~

@@ -31,7 +31,15 @@ PROFILE_SWITCH_TIMEOUT_S: float = 3.0
 
 _TETO_DO_ATO_DE_AUDIO = 6.0
 
+PRAZO_DE_QUEM_GRAVA_S: float = 3.0
+
+METODOS_QUE_GRAVAM_O_PERFIL: frozenset[str] = frozenset({
+    "rumble.motores.set", "sensor.set", "mira.set",
+    "perfil.analogicos.set", "perfil.ativacao.set",
+})
+
 TETOS: dict[str, float] = {
+    **dict.fromkeys(METODOS_QUE_GRAVAM_O_PERFIL, PRAZO_DE_QUEM_GRAVA_S),
     "gamepad.emulation.set": TETO_DO_GESTO_QUE_PEDE_O_P1_S, "native.mode.set": 2.0,
     "mouse.emulation.set": 2.0, "keyboard.emulation.set": 2.0,
     "desktop.status.set": 2.0,
