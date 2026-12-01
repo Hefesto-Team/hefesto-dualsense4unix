@@ -160,6 +160,14 @@ class _Aba:
     def depois(self, segundos: float) -> None:
         _bombear(lambda: False, segundos)
 
+    def ate(self, js: str, prazo: float = 5.0) -> bool:
+        fim = time.monotonic() + prazo
+        while time.monotonic() < fim:
+            if self.ler(f"String(Boolean({js}))") == "true":
+                return True
+            _bombear(lambda: False, 0.02)
+        return False
+
 
 _GIRO = """JSON.stringify((() => { const s = getComputedStyle(document.body, '::after');
   return {content: s.content, fundo: s.backgroundImage.slice(0, 26), nome: s.animationName,
@@ -263,12 +271,15 @@ def test_no_webkit_a_janela_dentro_do_quadro_cobre_a_tela_depois_da_chegada() ->
     try:
         aba.ler(hefesto_vivo.BOOTSTRAP)
         aba.ler("String(window.__hef.pintar({}))")
-        aba.depois(1.0)
+        assert aba.ate("document.getAnimations().some(a => a.animationName === 'hef-chega')"), (
+            "a chegada não começou: a régua mediria a tela parada")
+        assert aba.ate("[...document.querySelectorAll('.miolo>*')].every(e =>"
+                       " e.getAnimations().every(a => a.playState !== 'running'))"), (
+            "a chegada não assentou")
         aba.ler("location.hash = '#diagnostico'")
-        aba.depois(0.5)
-        x, y, largura, altura, vista_l, vista_a = json.loads(aba.ler(_VEU))
-        assert (x, y, largura, altura) == (0, 0, vista_l, vista_a), (
-            f"o véu do Diagnóstico ficou preso no quadro: {(x, y, largura, altura)}")
+        cobre = aba.ate(f"(([x, y, l, a, vl, va]) => !x && !y && l === vl && a === va)"
+                        f"(JSON.parse({_VEU}))", prazo=3.0)
+        assert cobre, f"o véu do Diagnóstico ficou preso no quadro: {aba.ler(_VEU)}"
     finally:
         aba.janela.janela.destroy()
         ajustes.set_property("gtk-enable-animations", antes)
