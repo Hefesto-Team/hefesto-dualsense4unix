@@ -3,7 +3,6 @@
 # interface/paginas/ é a mesma página. Quem regrava: scripts/check_o_desenho_aprovado.py
 # (--publicar e --ignore). Os portões abrem esses arquivos pelo caminho e não mudam.
 docs/specs.html
-mockup/03-gatilhos.html
 mockup/04-iluminacao.html
 mockup/05-vibracao.html
 mockup/06-navegacao.html

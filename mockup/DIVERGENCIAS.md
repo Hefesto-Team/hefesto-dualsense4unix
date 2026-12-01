@@ -26,3 +26,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 01-jogar.html
 - **01/12/2026** — a barra de modos troca de lugar o «Nintendo Pro» e a «Navegação»: o Ligado fica com Sony DualSense · Xbox · Navegação e o Desligado com Nativo · Steam Input · Nintendo Pro. Até publicar, o produto continua com a ordem de hoje: Sony DualSense · Xbox · Nintendo Pro no Ligado e Nativo · Steam Input · Navegação no Desligado.
+
+## 03-gatilhos.html
+- **01/12/2026** — a linha «Intensidade do gatilho» copia o deslizante da Vibração 05-a: o número encosta no deslizante (o vão entre os dois cai de 8 para 6 px) e o deslizante cresce de 103 para 121 px no tamanho do desenho, de 35 para 53 px na janela estreita. Até publicar, o produto continua com o deslizante curto e o vão de 8 px.
