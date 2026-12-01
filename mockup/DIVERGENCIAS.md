@@ -23,3 +23,9 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+
+## 03-gatilhos.html
+- **01/12/2026** — a opção «Do estilo» do «Efeito do gatilho» diz o efeito que o estilo do perfil dá àquele gatilho («Do estilo · Peso leve» no L2 e «Do estilo · Metralhadora» no R2 do FPS da cena). Até publicar, o produto continua mostrando só «Do estilo».
+
+## 05-vibracao.html
+- **01/12/2026** — a opção «Do estilo» das duas listas da coluna diz o que é: no «Efeito háptico», a forma do estilo («Do estilo · Toque»); no «Padrão dos motores», o padrão e o gatilho em que ele cai («Do estilo · Coice no L2» no FPS da cena, que a arma deixa fora do R2). O texto da opção tem endereço próprio para o pintor. Até publicar, o produto continua mostrando só «Do estilo».
