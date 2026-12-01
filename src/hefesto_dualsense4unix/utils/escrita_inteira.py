@@ -9,33 +9,110 @@ import threading
 import time
 from collections.abc import Callable
 from concurrent.futures import Future
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from hefesto_dualsense4unix.utils.logging_config import get_logger
 
-def escrever_inteiro(alvo: Path | str, dados: bytes | str) -> None:
-    """Grava ``dados`` em ``alvo`` por troca atômica (o texto vai em UTF-8).
+logger = get_logger(__name__)
 
-    Temporário na mesma pasta, escrita repetida até o último byte, ``fsync`` e
-    ``os.replace``. Falha levanta ``OSError`` com o ``alvo`` de antes byte a byte
-    igual e sem temporário na pasta; quem lê vê o arquivo velho ou o novo, nunca a metade.
+gesto_de_agora: ContextVar[str | None] = ContextVar("hefesto_gesto_de_agora", default=None)
+
+
+def escrever_inteiro(
+    alvo: Path | str, dados: bytes | str, *, no_disco_depois: bool | None = None
+) -> None:
+    """Grava ``dados`` em ``alvo`` por troca atômica (UTF-8): o velho ou o novo, nunca a metade.
+
+    Temporário na mesma pasta, ``fsync`` e ``os.replace``; a falha levanta ``OSError`` com o
+    ``alvo`` intacto e sem temporário. ``no_disco_depois`` (``None``: há :data:`gesto_de_agora`
+    ou o fio é de um laço) troca na hora e entrega o ``fsync`` ao fio da durabilidade, na
+    ordem, drenado por :func:`esperar_a_fila`: nem o gesto nem o laço esperam o disco girar.
     """
+    if no_disco_depois is None:
+        no_disco_depois = bool(gesto_de_agora.get()) or no_fio_do_laco()
     alvo = Path(alvo)
     bruto = dados.encode("utf-8") if isinstance(dados, str) else dados
     alvo.parent.mkdir(parents=True, exist_ok=True)
     fd, temporario = tempfile.mkstemp(prefix=f".{alvo.name}.", suffix=".tmp", dir=alvo.parent)
+    entregue = False
     try:
-        try:
-            resto = memoryview(bruto)
-            while resto:
-                resto = resto[os.write(fd, resto):]
+        resto = memoryview(bruto)
+        while resto:
+            resto = resto[os.write(fd, resto):]
+        if not no_disco_depois:
             os.fsync(fd)
-        finally:
-            os.close(fd)
         os.replace(temporario, alvo)
+        if no_disco_depois:
+            entregue = _DURABILIDADE.pedir(fd, alvo)
     except BaseException:
         Path(temporario).unlink(missing_ok=True)
         raise
+    finally:
+        if not entregue:
+            os.close(fd)
+
+
+FIO_DA_DURABILIDADE = "durabilidade-do-estado"
+
+
+class _Durabilidade:
+    """O ``fsync`` que saiu do caminho da resposta: um fio só, na ordem das trocas."""
+
+    TETO_DA_FILA = 64
+
+    def __init__(self) -> None:
+        self._trava = threading.Condition()
+        self._fila: list[tuple[int, Path]] = []
+        self._em_curso = 0
+        self._fio: threading.Thread | None = None
+
+    def pedir(self, fd: int, alvo: Path) -> bool:
+        """Entrega ``fd``, que o fio fecha; ``False`` com a fila cheia: o ``fsync`` foi aqui."""
+        with self._trava:
+            if len(self._fila) >= self.TETO_DA_FILA:
+                os.fsync(fd)
+                return False
+            self._fila.append((fd, alvo))
+            if self._fio is None or not self._fio.is_alive():
+                self._fio = threading.Thread(
+                    target=self._servir, name=FIO_DA_DURABILIDADE, daemon=True
+                )
+                self._fio.start()
+        return True
+
+    def _servir(self) -> None:
+        while True:
+            with self._trava:
+                if not self._fila:
+                    self._fio = None
+                    self._trava.notify_all()
+                    return
+                fd, alvo = self._fila.pop(0)
+                self._em_curso += 1
+            try:
+                os.fsync(fd)
+            except OSError as exc:
+                logger.warning("durabilidade_falhou", alvo=str(alvo), err=str(exc))
+            finally:
+                os.close(fd)
+                with self._trava:
+                    self._em_curso -= 1
+                    self._trava.notify_all()
+
+    def esperar(self, prazo_s: float) -> bool:
+        fim = time.monotonic() + prazo_s
+        with self._trava:
+            while self._fila or self._em_curso:
+                restante = fim - time.monotonic()
+                if restante <= 0:
+                    return False
+                self._trava.wait(restante)
+        return True
+
+
+_DURABILIDADE = _Durabilidade()
 
 
 def no_fio_do_laco() -> bool:
@@ -134,8 +211,13 @@ def gravar_sem_parar_o_laco(
 
 
 def esperar_a_fila(prazo_s: float = 10.0) -> bool:
-    """Espera o gravador esvaziar a fila (a parada do serviço); ``False`` se o prazo estourou."""
-    return _GRAVADOR.esperar(prazo_s)
+    """Espera o gravador e o fio da durabilidade esvaziarem (a parada do serviço).
+
+    ``False`` se o prazo estourou.
+    """
+    fim = time.monotonic() + prazo_s
+    gravou = _GRAVADOR.esperar(prazo_s)
+    return _DURABILIDADE.esperar(max(0.0, fim - time.monotonic())) and gravou
 
 
 atexit.register(esperar_a_fila)
