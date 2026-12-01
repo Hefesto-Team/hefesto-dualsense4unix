@@ -539,6 +539,9 @@ _pkg_nome() {
         gtk3)
             _apt="gir1.2-gtk-3.0";    _dnf="gtk3"
             _pacman="gtk3" ;;
+        gnome-appindicator)
+            _apt="gnome-shell-extension-appindicator"; _dnf="gnome-shell-extension-appindicator"
+            _pacman="gnome-shell-extension-appindicator" ;;
         appindicator)
             _apt="gir1.2-ayatanaappindicator3-0.1"
             _dnf="libayatana-appindicator-gtk3"
@@ -574,7 +577,7 @@ _pkg_nome() {
             _pacman="bluez-tools" ;;
         wlrctl)
             _apt="wlrctl";            _dnf="wlrctl"
-            _pacman="wlrctl" ;;
+            _pacman="" ;;
         gst-pipewire)
             _apt="gstreamer1.0-pipewire gir1.2-gstreamer-1.0"
             _dnf="pipewire-gstreamer gstreamer1"
@@ -652,6 +655,23 @@ _pedir_o_que_o_dkms_compila() {
         fi
     fi
     printf '      pronto para compilar os módulos\n'
+}
+
+_pkg_do_aur() {
+    case "$1" in
+        wlrctl) printf 'wlrctl\n' ;;
+    esac
+}
+
+_comando_do_aur() {
+    local _ajudante
+    for _ajudante in paru yay; do
+        if command -v "${_ajudante}" >/dev/null 2>&1; then
+            printf '%s -S %s\n' "${_ajudante}" "$1"
+            return 0
+        fi
+    done
+    printf 'paru -S %s (ou yay -S %s), pelo AUR: https://aur.archlinux.org/packages/%s\n' "$1" "$1" "${1%% *}"
 }
 
 _run_pkg_quieto() {
@@ -777,6 +797,10 @@ run_pkg() {
     fi
     for _canon in "$@"; do
         _nome="$(_pkg_nome "${_canon}" "${_familia}")"
+        if [[ -z "${_nome}" && "${_familia}" == pacman && -n "$(_pkg_do_aur "${_canon}")" ]]; then
+            warn "${_canon} não está nos repositórios oficiais do pacman: mora no AUR, que o Hefesto não compila por você — rode: $(_comando_do_aur "$(_pkg_do_aur "${_canon}")")"
+            return 1
+        fi
         if [[ -z "${_nome}" ]]; then
             warn "não tenho nome de pacote para '${_canon}' em ${_familia} — instale o equivalente pela sua distro"
             return 1
@@ -820,10 +844,14 @@ run_pkg() {
 }
 
 comando_manual_pkg() {
-    local _familia _canon _nome _lista=""
+    local _familia _canon _nome _lista="" _aur=""
     _familia="$(_familia_pacotes)"
     for _canon in "$@"; do
         _nome="$(_pkg_nome "${_canon}" "${_familia}")"
+        if [[ -z "${_nome}" && "${_familia}" == pacman && -n "$(_pkg_do_aur "${_canon}")" ]]; then
+            _aur="${_aur}${_aur:+ }$(_pkg_do_aur "${_canon}")"
+            continue
+        fi
         [[ -z "${_nome}" ]] && _nome="$(_pkg_nome "${_canon}" apt)"
         [[ -z "${_nome}" ]] && _nome="${_canon}"
         _lista="${_lista}${_lista:+ }${_nome}"
@@ -831,7 +859,14 @@ comando_manual_pkg() {
     case "${_familia}" in
         apt)    printf 'sudo apt install %s\n' "${_lista}" ;;
         dnf)    printf 'sudo dnf install %s\n' "${_lista}" ;;
-        pacman) printf 'sudo pacman -S %s\n' "${_lista}" ;;
+        pacman)
+            if [[ -n "${_lista}" && -n "${_aur}" ]]; then
+                printf 'sudo pacman -S %s; %s\n' "${_lista}" "$(_comando_do_aur "${_aur}")"
+            elif [[ -n "${_aur}" ]]; then
+                _comando_do_aur "${_aur}"
+            else
+                printf 'sudo pacman -S %s\n' "${_lista}"
+            fi ;;
         imutavel) printf 'peça à imagem do sistema o equivalente a: %s\n' "${_lista}" ;;
         *)      printf 'instale pela sua distro o equivalente a: %s\n' "${_lista}" ;;
     esac
@@ -3145,7 +3180,7 @@ if [[ "${DESKTOP_IS_WLROOTS}" -eq 1 ]]; then
                 elif (( _rc_pkg == _RC_PACOTE_A_MEIO )); then
                     :
                 else
-                    warn "wlrctl não esta nos repos deste sistema (Ubuntu <24.04?)"
+                    warn "wlrctl não esta nos repos deste sistema"
                     printf '      alternativas:\n'
                     printf '        - pelo gerenciador: %s\n' "$(comando_manual_pkg wlrctl)"
                     printf '        - fonte:  https://git.sr.ht/~brocellous/wlrctl\n'
@@ -3778,13 +3813,22 @@ elif [[ "${_desktop,,}" != *gnome* ]]; then
 elif ! command -v gnome-extensions >/dev/null 2>&1; then
     warn "gnome-extensions CLI ausente — habilite manualmente a extension AppIndicator depois"
 else
-    _ext_id="ubuntu-appindicators@ubuntu.com"
     _ext_habilitadas=$'\n'"$(gnome-extensions list --enabled 2>/dev/null || true)"$'\n'
     _ext_todas=$'\n'"$(gnome-extensions list 2>/dev/null || true)"$'\n'
-    if [[ "${_ext_habilitadas}" == *$'\n'"${_ext_id}"$'\n'* ]]; then
-        printf '      já habilitada\n'
-    elif [[ "${_ext_todas}" != *$'\n'"${_ext_id}"$'\n'* ]]; then
-        warn "extension ${_ext_id} não instalada — instale via GNOME Extensions (https://extensions.gnome.org)"
+    _ext_id=""
+    _ext_ligada=""
+    for _ext_candidata in ubuntu-appindicators@ubuntu.com appindicatorsupport@rgcjonas.gmail.com; do
+        if [[ "${_ext_habilitadas}" == *$'\n'"${_ext_candidata}"$'\n'* ]]; then
+            _ext_ligada="${_ext_candidata}"
+        fi
+        if [[ -z "${_ext_id}" && "${_ext_todas}" == *$'\n'"${_ext_candidata}"$'\n'* ]]; then
+            _ext_id="${_ext_candidata}"
+        fi
+    done
+    if [[ -n "${_ext_ligada}" ]]; then
+        printf '      já habilitada (%s)\n' "${_ext_ligada}"
+    elif [[ -z "${_ext_id}" ]]; then
+        warn "extensão de indicadores do GNOME não instalada — instale com: $(comando_manual_pkg gnome-appindicator), saia e entre na sessão e rode ./install.sh de novo"
     else
         printf '      extension %s está instalada mas desabilitada\n' "${_ext_id}"
         printf '      sem a extensão o ícone do Hefesto não aparece na barra superior do GNOME\n'

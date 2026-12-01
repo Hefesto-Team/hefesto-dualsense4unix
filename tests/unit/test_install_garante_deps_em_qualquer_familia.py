@@ -21,6 +21,7 @@ FAMILIAS = ("apt", "dnf", "pacman")
 
 VAZIOS_ACEITOS = {
     ("bt-agent", "dnf"),
+    ("wlrctl", "pacman"),
 }
 
 
@@ -87,6 +88,8 @@ PRELUDO = "\n".join(
         _extrai_linha(r"^_OS_RELEASE=.*$"),
         _extrai_funcao("_familia_pacotes"),
         _extrai_funcao("_pkg_nome"),
+        _extrai_funcao("_pkg_do_aur"),
+        _extrai_funcao("_comando_do_aur"),
         _extrai_funcao("_pacotes_a_meio"),
         _extrai_funcao("_avisa_pacote_a_meio"),
         _extrai_funcao("_pids_da_trava"),
@@ -273,6 +276,35 @@ def test_run_pkg_sem_nome_recusa_e_nao_instala_outra_coisa(tmp_path: Path) -> No
     assert "RECUSOU" in proc.stdout
     assert "bt-agent" in proc.stdout
     assert not log.exists(), "instalou alguma coisa sem saber o nome"
+
+
+def test_o_que_mora_no_aur_diz_o_aur_e_nao_chama_o_pacman(tmp_path: Path) -> None:
+    """O ``wlrctl`` não está no repositório oficial do Arch (medido no ``archlinux:latest`` em
+    30/11/2026, ``pacman -Si wlrctl``): o ``pacman -S`` dele falharia com «target not found».
+    """
+    log = tmp_path / "log"
+    binario = _bin_falso(tmp_path)
+    env = {
+        "HEFESTO_FAMILIA_PACOTES": "pacman",
+        "LOG_PKG": str(log),
+        "PATH": f"{binario}:{os.environ['PATH']}",
+    }
+    proc = _roda("run_pkg wlrctl || printf 'RECUSOU\\n'", env=env)
+    assert "RECUSOU" in proc.stdout, proc.stdout + proc.stderr
+    assert "mora no AUR" in proc.stdout and "-S wlrctl" in proc.stdout, proc.stdout
+    assert not log.exists(), "chamou o pacman com um pacote que só existe no AUR"
+    manual = _roda("comando_manual_pkg wlrctl", env=env).stdout
+    assert "-S wlrctl" in manual and "pacman" not in manual, manual
+    junto = _roda("comando_manual_pkg hidapi wlrctl", env=env).stdout
+    assert "sudo pacman -S hidapi;" in junto and "-S wlrctl" in junto, junto
+
+
+def test_todo_vazio_do_pacman_tem_o_caminho_do_aur() -> None:
+    """Sem nome oficial no Arch, o canônico diz onde mora no AUR; o vazio calado não passa."""
+    for canonico, familia in sorted(VAZIOS_ACEITOS):
+        if familia != "pacman":
+            continue
+        assert _roda(f"_pkg_do_aur {canonico}").stdout.strip(), canonico
 
 
 def test_run_apt_continua_sendo_o_braco_apt(tmp_path: Path) -> None:

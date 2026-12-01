@@ -124,11 +124,31 @@ opcao_do_modprobe() {
     ' "$1" 2>/dev/null
 }
 
+config_do_kernel_rodando() {
+    local k config texto candidatos=()
+    k="$(uname -r)"
+    if [[ -n "${HEFESTO_KERNEL_CONFIG:-}" ]]; then
+        IFS=: read -r -a candidatos <<< "${HEFESTO_KERNEL_CONFIG}"
+    else
+        candidatos=("/boot/config-${k}" "/lib/modules/${k}/config" "/usr/lib/modules/${k}/config" /proc/config.gz)
+    fi
+    for config in "${candidatos[@]}"; do
+        [[ -n "${config}" && -r "${config}" ]] || continue
+        if [[ "${config}" == *.gz ]]; then
+            texto="$(gzip -dc "${config}" 2>/dev/null)" || continue
+        else
+            texto="$(< "${config}")"
+        fi
+        printf '%s\n' "${texto}"
+        return 0
+    done
+    return 1
+}
+
 padrao_do_kernel_btusb_autosuspend() {
-    local config
-    config="${HEFESTO_KERNEL_CONFIG:-/boot/config-$(uname -r)}"
-    [[ -r "${config}" ]] || return 1
-    if grep -qx 'CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y' "${config}"; then
+    local texto
+    texto="$(config_do_kernel_rodando)" || return 1
+    if grep -qx 'CONFIG_BT_HCIBTUSB_AUTOSUSPEND=y' <<< "${texto}"; then
         printf 'Y'
     else
         printf 'N'
