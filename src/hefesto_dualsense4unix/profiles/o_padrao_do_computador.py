@@ -357,6 +357,74 @@ def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
     return escolhido
 
 
+def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
+    """As tabelas do Point and click do próprio computador (``ESCOLHA_DO_COMPUTADOR``).
+
+    Sem arranjo guardado, as do molde Point and click, o padrão de uma instalação limpa.
+    """
+    from hefesto_dualsense4unix.profiles import loader
+
+    if computador is None:
+        computador = o_computador()
+    arranjo = getattr(getattr(computador, "global_", None), "arranjo_do_point_and_click", None)
+    if arranjo is None:
+        return loader.perfil_do_molde("point_and_click",
+                                      loader.MOLDE_POR_CHAVE["point_and_click"].nome)
+    return Profile.model_validate({
+        "name": "computador", "match": {"type": "manual"},
+        "button_actions": arranjo.button_actions, "key_bindings": arranjo.key_bindings})
+
+
+def o_point_and_click_solto_vai_ao_computador() -> str | None:
+    """O solto de um molde que só o computador aponta vira o arranjo do próprio computador.
+
+    D-0112-QUEM-MANDA-NO-CONTROLE (item do ponteiro): o computador guarda os botões e as teclas
+    do solto, passa a apontar o próprio arranjo, e o solto sai com a cópia no histórico, junto
+    com as lembranças dele; antes, uma cópia do ``maquina.json``. O solto que um perfil também
+    aponta fica. Devolve o nome do solto que saiu, ou ``None``.
+    """
+    import shutil
+
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.profiles.manager import esquecer_o_perfil_apagado
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+    from hefesto_dualsense4unix.profiles.slug import mesmo_slug
+    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina, gravar_o_computador
+
+    computador = o_computador()
+    mouse = computador.global_.mouse
+    quem, _, nome = str(getattr(mouse, "point_and_click", None) or "").partition(":")
+    if quem != "perfil" or not nome.strip():
+        return None
+    perfis = loader.load_all_profiles()
+    solto = next((p for p in perfis if mesmo_slug(p.name, nome.strip())), None)
+    if solto is None or not loader._o_solto_de_um_molde(solto):
+        return None
+    if any(p.mouse is not None and p.mouse.point_and_click
+           and p.mouse.point_and_click.partition(":")[0] == "perfil"
+           and mesmo_slug(p.mouse.point_and_click.partition(":")[2].strip(), solto.name)
+           and p.name != solto.name for p in perfis):
+        return None
+    maquina = caminho_da_maquina()
+    copia = maquina.with_name(maquina.name + ".antes-do-point-and-click-solto")
+    if maquina.is_file() and not copia.exists():
+        shutil.copy2(maquina, copia)
+    documento: dict[str, Any] = dict(computador.model_dump(mode="json"))
+    do_global = dict(documento.get("global") or {})
+    do_global["arranjo_do_point_and_click"] = {
+        "button_actions": dict(solto.button_actions or {}),
+        "key_bindings": solto.key_bindings}
+    do_global["mouse"] = {**dict(do_global.get("mouse") or {}),
+                          "point_and_click": ESCOLHA_DO_COMPUTADOR}
+    documento["global"] = do_global
+    if not gravar_o_computador(documento):
+        raise OSError("o maquina.json é de outra versão e não foi regravado")
+    loader.delete_profile(solto.name)
+    esquecer_o_perfil_apagado(solto.name)
+    logger.info("point_and_click_solto_foi_ao_computador", solto=solto.name)
+    return solto.name
+
+
 def gravar_o_modo_escolhido(modo: Any) -> bool:
     """O modo que quem usa escolheu (aba Jogar ou PS + R3) vai ao computador. Mudou?"""
     from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
@@ -1151,6 +1219,10 @@ def migrar_uma_vez() -> dict[str, int] | None:
         passar_uma_vez()
     except Exception as exc:
         logger.warning("jogo_nao_passou_ao_modo_da_extensao", err=str(exc)[:200])
+    try:
+        o_point_and_click_solto_vai_ao_computador()
+    except Exception as exc:
+        logger.warning("point_and_click_solto_nao_foi_ao_computador", err=str(exc)[:200])
     computador = o_computador()
     if computador.migrado:
         return None
@@ -1312,9 +1384,11 @@ __all__ = [
     "gravar_o_modo_escolhido",
     "gravar_pelo_gesto",
     "migrar_uma_vez",
+    "o_arranjo_do_point_and_click",
     "o_computador",
     "o_modo_que_vale",
     "o_perfil_sem_perfil_ativo",
+    "o_point_and_click_solto_vai_ao_computador",
     "o_que_mudou",
     "o_que_vale",
     "onde_grava",

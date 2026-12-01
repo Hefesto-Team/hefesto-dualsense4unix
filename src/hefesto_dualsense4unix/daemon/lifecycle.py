@@ -4989,7 +4989,13 @@ class Daemon:
             escolha = getattr(mouse_do_computador, "point_and_click", None)
         quem, _, resto = str(escolha or "molde:point_and_click").partition(":")
         try:
-            if quem == "perfil":
+            if quem == "computador":
+                from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
+                    o_arranjo_do_point_and_click,
+                )
+
+                fonte = o_arranjo_do_point_and_click()
+            elif quem == "perfil":
                 fonte = self._vista_do_point_and_click(resto.strip())
             else:
                 chave = resto if resto in loader.MOLDE_POR_CHAVE else "point_and_click"
