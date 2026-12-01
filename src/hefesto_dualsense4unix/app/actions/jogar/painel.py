@@ -153,11 +153,7 @@ def ligado_por_modo(chave: str | None) -> bool | None:
 
 
 def hefesto_ligado(state: dict[str, Any] | None) -> bool | None:
-    """A POSIÇÃO DO INTERRUPTOR agora: ``True`` Ligado · ``False`` Desligado · ``None`` sem leitura.
-
-    O lado é o da barra da Jogar: a Navegação (`desktop`) mora no Ligado, e o modo único que mora
-    no Desligado (:data:`NO_DESLIGADO`, o Nintendo Pro) deixa o interruptor em Desligado.
-    """
+    """A POSIÇÃO DO INTERRUPTOR (``True``/``False``/``None``); :data:`NO_DESLIGADO` é Desligado."""
     modo = modo_vivo(state)
     if modo == MODE_GAMEPAD and modo_unico_vivo(state) in NO_DESLIGADO:
         return False
@@ -267,13 +263,7 @@ def plano_do_modo(
 def plano_do_interruptor(
     ligado: bool, state: dict[str, Any] | None
 ) -> list[tuple[str, dict[str, Any]]] | None:
-    """O plano do clique no «Ligado» (``True``) ou no «Desligado», do jeito da barra da Jogar.
-
-    O clique na posição já acesa mantém o botão aceso (a Navegação no Ligado, o modo de
-    :data:`NO_DESLIGADO` no Desligado). O «Ligado» que voltaria a um modo do Desligado acende o
-    Sony DualSense. O resto é o modo da posição: o pad com o caminho que o serviço guarda, ou o
-    Nativo.
-    """
+    """O plano do clique no interruptor: a posição acesa mantém o botão, e o Ligado não volta."""
     agora = hefesto_ligado(state)
     modo = modo_vivo(state)
     unico = modo_unico_vivo(state)
