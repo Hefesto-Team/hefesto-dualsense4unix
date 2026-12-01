@@ -31,9 +31,9 @@ from hefesto_dualsense4unix.profiles import loader, schema
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 from tests.unit.janela_aberta_comum import _correr, publicar_as_de_hoje
+from tests.unit.marco_do_roteiro import Marcos, esquecer_o_gesto, o_gesto_voltou
 
 LISTA = 'tbody[data-hef="perfis.lista"]'
-ESPERA_S = 2.0
 FOTOGRAFAR: Callable[[Any, str], None] | None = None
 
 DUPLO_CLIQUE = """
@@ -174,61 +174,58 @@ def test_o_jogo_com_barra_no_nome_vira_perfil_com_espaco_no_lugar() -> None:
 def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
     publicado = publicar_as_de_hoje(tmp_path_factory)
     raiz = tmp_path_factory.mktemp("lar-do-nome")
-    marcos: dict[str, Any] = {"lido": {}, "no_ar": set()}
+    marcos = Marcos(_js(LE_A_TELA))
+    gesto = "perfis.renomear"
 
-    def le(piloto: Any, chave: str) -> bool:
-        if chave in marcos["lido"]:
-            return True
-        if chave not in marcos["no_ar"]:
-            marcos["no_ar"].add(chave)
-
-            def volta(valor: Any, erro: Any) -> None:
-                marcos["lido"][chave] = None if erro else json.loads(valor)
-
-            piloto.ponte.perguntar(_js(LE_A_TELA), volta)
-        return False
+    def recusado(valor: str) -> Callable[[Any], bool]:
+        return lambda v: v["aberto"] and v["foco"] and v["recusado"] and v["valor"] == valor
 
     def foto(piloto: Any, nome: str) -> None:
         if FOTOGRAFAR is not None:
             FOTOGRAFAR(piloto, nome)
 
     def digita(piloto: Any, valor: str, etapa: str) -> None:
+        esquecer_o_gesto(piloto, gesto)
         marcos[etapa] = time.monotonic()
         piloto.ponte.rodar(_js(DIGITA_E_APERTA_ENTER, valor))
 
+    def voltou(piloto: Any, etapa: str) -> bool:
+        return o_gesto_voltou(piloto, gesto) or marcos.passou(f"gesto-{etapa}")
+
     def roteiro(fora: Any, piloto: Any, _t: float) -> bool:
-        agora = time.monotonic()
         if "abriu" not in marcos:
-            if not le(piloto, "inicio") or not marcos["lido"]["inicio"]["real"]:
-                marcos["lido"].pop("inicio", None)
+            if not marcos.le_ate(piloto, "inicio", lambda v: v["real"], teto_s=float("inf")):
                 return True
-            marcos["abriu"] = agora
+            marcos["abriu"] = time.monotonic()
             foto(piloto, "antes")
             piloto.ponte.rodar(_js(DUPLO_CLIQUE))
             return True
         if "ruim" not in marcos:
-            if agora - marcos["abriu"] < ESPERA_S:
+            if not marcos.le_ate(piloto, "aberto", lambda v: v["aberto"]):
                 return True
             digita(piloto, "Jogo 1/2", "ruim")
             return True
-        if agora - marcos["ruim"] < ESPERA_S or not le(piloto, "recusado"):
+        if not voltou(piloto, "ruim") or not marcos.le_ate(
+                piloto, "recusado", lambda v: recusado("Jogo 1/2")(v) and v["faixa_acesa"]):
             return True
         if "ruim_de_novo" not in marcos:
             digita(piloto, "Meu..jogo", "ruim_de_novo")
             return True
-        if agora - marcos["ruim_de_novo"] < ESPERA_S or not le(piloto, "recusado_de_novo"):
+        if not voltou(piloto, "ruim_de_novo") or not marcos.le_ate(
+                piloto, "recusado_de_novo", recusado("Meu..jogo")):
             return True
         if "bom" not in marcos:
             if "rolou" not in marcos:
-                marcos["rolou"] = agora
+                marcos["rolou"] = time.monotonic()
                 piloto.ponte.rodar(_js(ROLA_ATE_O_CAMPO))
                 return True
-            if agora - marcos["rolou"] < 0.5:
+            if time.monotonic() - marcos["rolou"] < 0.5:
                 return True
             foto(piloto, "recusado")
             digita(piloto, "Sackboy 2", "bom")
             return True
-        if agora - marcos["bom"] < ESPERA_S or not le(piloto, "corrigido"):
+        if not voltou(piloto, "bom") or not marcos.le_ate(
+                piloto, "corrigido", lambda v: not v["aberto"] and "Sackboy 2" in v["nomes"]):
             return True
         foto(piloto, "corrigido")
         return False

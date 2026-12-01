@@ -16,8 +16,6 @@ reprova o segundo e o terceiro; tirar o campo da pergunta do `pacote` reprova o 
 """
 from __future__ import annotations
 
-import json
-import time
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
@@ -32,10 +30,10 @@ from hefesto_dualsense4unix.app.actions import profiles_actions
 from hefesto_dualsense4unix.interface.pacotes import Contexto, a10_perfis
 from hefesto_dualsense4unix.profiles import loader
 from tests.unit.janela_aberta_comum import _correr, publicar_as_de_hoje
+from tests.unit.marco_do_roteiro import Marcos, esquecer_o_gesto, o_gesto_voltou
 
 BOTAO = '[data-hef-gesto="remover"]'
 LISTA = 'tbody[data-hef="perfis.lista"]'
-ESPERA_S = 2.0
 FOTOGRAFAR: Callable[[Any, str], None] | None = None
 
 CLICA_NA_LINHA = """
@@ -178,33 +176,23 @@ def test_outro_perfil_continua_sem_troca_nem_dica_de_quem_vale() -> None:
 def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
     publicado = publicar_as_de_hoje(tmp_path_factory)
     raiz = tmp_path_factory.mktemp("lar-do-remover")
-    marcos: dict[str, Any] = {"lido": {}, "no_ar": set()}
+    marcos = Marcos(_js(LE_O_BOTAO))
 
-    def le(piloto: Any, chave: str) -> bool:
-        if chave in marcos["lido"]:
-            return True
-        if chave not in marcos["no_ar"]:
-            marcos["no_ar"].add(chave)
-
-            def volta(valor: Any, erro: Any) -> None:
-                marcos["lido"][chave] = None if erro else json.loads(valor)
-
-            piloto.ponte.perguntar(_js(LE_O_BOTAO), volta)
-        return False
-
-    def clicar(piloto: Any, js: str, etapa: str) -> None:
-        marcos[etapa] = time.monotonic()
+    def clicar(piloto: Any, js: str, etapa: str, gesto: str) -> None:
+        esquecer_o_gesto(piloto, gesto)
+        marcos[etapa] = gesto
         piloto.ponte.rodar(_js(js))
+
+    def voltou(piloto: Any, etapa: str) -> bool:
+        return o_gesto_voltou(piloto, marcos[etapa]) or marcos.passou(f"gesto-{etapa}")
 
     def fotografar(piloto: Any, nome: str) -> None:
         if FOTOGRAFAR is not None:
             FOTOGRAFAR(piloto, nome)
 
     def roteiro(fora: Any, piloto: Any, _t: float) -> bool:
-        agora = time.monotonic()
         if "pronto" not in marcos:
-            if not le(piloto, "inicio") or not marcos["lido"]["inicio"]["real"]:
-                marcos["lido"].pop("inicio", None)
+            if not marcos.le_ate(piloto, "inicio", lambda v: v["real"], teto_s=float("inf")):
                 return True
             marcos["pronto"] = True
             marcos["trocas"] = []
@@ -220,28 +208,24 @@ def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
 
             fora.ponte.resultado = resultado
             fora.estado.base["active_profile"] = "Sackboy"
-            clicar(piloto, CLICA_NA_LINHA, "linha")
+            clicar(piloto, CLICA_NA_LINHA, "linha", "selecionar")
             return True
-        if "antes" not in marcos["lido"] and agora - marcos["linha"] < ESPERA_S:
-            return True
-        if not le(piloto, "antes"):
+        if not voltou(piloto, "linha") or not marcos.le_ate(piloto, "antes"):
             return True
         if "primeiro" not in marcos:
             fotografar(piloto, "antes")
-            clicar(piloto, CLICA_NO_REMOVER, "primeiro")
+            clicar(piloto, CLICA_NO_REMOVER, "primeiro", "remover")
             return True
-        if agora - marcos["primeiro"] < ESPERA_S:
-            return True
-        if not le(piloto, "pergunta"):
+        if not voltou(piloto, "primeiro") or not marcos.le_ate(
+                piloto, "pergunta", lambda v: v["pergunta"] and v["borda_vermelha"]):
             return True
         if "segundo" not in marcos:
             fotografar(piloto, "pergunta")
             marcos["trocas_na_pergunta"] = len(marcos["trocas"])
-            clicar(piloto, CLICA_NO_REMOVER, "segundo")
+            clicar(piloto, CLICA_NO_REMOVER, "segundo", "remover")
             return True
-        if agora - marcos["segundo"] < ESPERA_S:
-            return True
-        if not le(piloto, "depois"):
+        if not voltou(piloto, "segundo") or not marcos.le_ate(
+                piloto, "depois", lambda v: "Sackboy" not in v["nomes"]):
             return True
         fotografar(piloto, "depois")
         marcos["trocas_depois"] = len(marcos["trocas"])

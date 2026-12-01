@@ -1,4 +1,7 @@
-"""O «← Voltar» do mapa do controle volta para a aba de onde se veio."""
+"""O «← Voltar» do mapa do controle volta para a aba de onde se veio.
+
+Cada viagem acaba no marco (o clique do «Voltar» registrado e a página seguinte carregada), com
+teto, nunca num tique fixo: com a máquina cheia o clique chegava depois de 1,5 s (01/12/2026)."""
 from __future__ import annotations
 
 import importlib.util
@@ -6,6 +9,7 @@ import json
 import pathlib
 import re
 import sys
+import time
 
 import pytest
 
@@ -14,6 +18,7 @@ from hefesto_dualsense4unix.interface import onde
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MAPA = "mapa-do-controle.html"
 LINK = f'href="{MAPA}"'
+TETO_DA_VOLTA_S = 20.0
 
 
 def _declaradas() -> set[str]:
@@ -110,6 +115,18 @@ def viagens() -> dict[str, dict]:
         GLib.idle_add(proximo)
         return False
 
+    def vigiar_a_volta(i: int, desde: float) -> bool:
+        """A viagem acaba no marco (o clique voltou e a página nova carregou), com teto."""
+        if vez["i"] != i:
+            return False
+        view, reg = vez["view"], vez["reg"]
+        saiu = (view.get_uri() or "").rsplit("/", 1)[-1] != MAPA
+        if ("voltar" in reg and saiu and not view.is_loading()) or (
+                time.monotonic() - desde > TETO_DA_VOLTA_S):
+            terminou()
+            return False
+        return True
+
     def carregou(view, evento) -> None:
         if evento != WebKit2.LoadEvent.FINISHED or view is not vez["view"]:
             return
@@ -121,10 +138,10 @@ def viagens() -> dict[str, dict]:
         elif vez["fase"] == "mapa":
             vez["fase"] = "voltou"
             GLib.timeout_add(200, lambda: (rodar(CLICAR_O_VOLTAR, "voltar"), False)[1])
-            GLib.timeout_add(1500, terminou)
+            GLib.timeout_add(100, vigiar_a_volta, vez["i"], time.monotonic())
 
     GLib.idle_add(proximo)
-    guarda = GLib.timeout_add(20000 + 4000 * len(casos), Gtk.main_quit)
+    guarda = GLib.timeout_add(int((20 + (TETO_DA_VOLTA_S + 4) * len(casos)) * 1000), Gtk.main_quit)
     try:
         Gtk.main()
     finally:

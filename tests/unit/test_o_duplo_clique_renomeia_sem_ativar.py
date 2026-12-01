@@ -35,6 +35,7 @@ from tests.unit.janela_aberta_comum import (
     _gtk,
     publicar_as_de_hoje,
 )
+from tests.unit.marco_do_roteiro import Marcos, esquecer_o_gesto, o_gesto_voltou, pintou_depois
 
 PAGINA = "10-perfis.html"
 LISTA = 'tbody[data-hef="perfis.lista"]'
@@ -120,28 +121,12 @@ def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
 def corrida(publicado_de_hoje: pathlib.Path,
             tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
     raiz = tmp_path_factory.mktemp("lar-dos-perfis")
-    marcos: dict[str, Any] = {"lido": {}}
-
-    def pergunta(piloto: Any, chave: str, js: str) -> None:
-        marcos.setdefault("no_ar", set())
-        if chave in marcos["no_ar"]:
-            return
-        marcos["no_ar"].add(chave)
-
-        def volta(valor: Any, erro: Any) -> None:
-            marcos["no_ar"].discard(chave)
-            marcos["lido"][chave] = None if erro else valor
-
-        piloto.ponte.perguntar(js, volta)
+    marcos = Marcos(_js(LE_O_CAMPO))
 
     def roteiro(fora: Any, piloto: Any, _t: float) -> bool:
         agora = time.monotonic()
-        lido = marcos["lido"]
         if "abriu" not in marcos:
-            pergunta(piloto, "linhas", _js(LE_O_CAMPO))
-            visto = lido.get("linhas")
-            if not visto or not json.loads(visto)["real"]:
-                lido.pop("linhas", None)
+            if not marcos.le_ate(piloto, "linhas", lambda v: v["real"], teto_s=float("inf")):
                 return True
             marcos["abriu"] = agora
             marcos["resultados_antes"] = fora.ponte.chamadas.count("resultado")
@@ -150,44 +135,50 @@ def corrida(publicado_de_hoje: pathlib.Path,
         if "daemon_trocou" not in marcos:
             if agora - marcos["abriu"] < ESPERA_S:
                 return True
+            if not marcos.le_ate(piloto, "campo_aberto", lambda v: v["aberto"] and v["foco"]):
+                return True
             marcos["gestos_do_duplo"] = [g.get("gesto") for g in piloto.gestos]
             marcos["resultados_do_duplo"] = (
                 fora.ponte.chamadas.count("resultado") - marcos["resultados_antes"])
-            pergunta(piloto, "campo_aberto", _js(LE_O_CAMPO))
-            if "campo_aberto" not in lido:
-                return True
             fora.estado.base["active_profile"] = "Sackboy"
             marcos["daemon_trocou"] = agora
+            marcos["leituras_antes"] = fora.estado.leituras
             return True
         if "digitou" not in marcos:
-            if agora - marcos["daemon_trocou"] < ESPERA_S:
+            if "leu_o_daemon" not in marcos:
+                if fora.estado.leituras <= marcos["leituras_antes"] and not marcos.passou("leu"):
+                    return True
+                marcos["leu_o_daemon"] = agora
+            if not pintou_depois(fora, marcos["leu_o_daemon"]) and not marcos.passou("pintou"):
                 return True
-            pergunta(piloto, "campo_depois_do_tique", _js(LE_O_CAMPO))
-            if "campo_depois_do_tique" not in lido:
+            if not marcos.le_ate(piloto, "campo_depois_do_tique"):
                 return True
+            esquecer_o_gesto(piloto, "perfis.renomear")
             piloto.ponte.rodar(_js(DIGITA_E_APERTA_ENTER))
             marcos["digitou"] = agora
             return True
         if "renomeou" not in marcos:
-            if agora - marcos["digitou"] < ESPERA_S:
+            if not o_gesto_voltou(piloto, "perfis.renomear") and not marcos.passou("renomear"):
+                return True
+            if not marcos.le_ate(piloto, "lista_depois",
+                                 lambda v: "Sackboy remasterizado" in v["nomes"]):
                 return True
             marcos["gestos_do_enter"] = [
                 (g.get("gesto"), g.get("valor")) for g in piloto.gestos]
-            pergunta(piloto, "lista_depois", _js(LE_O_CAMPO))
-            if "lista_depois" not in lido:
-                return True
             marcos["renomeou"] = agora
             fora.estado.base["active_profile"] = "Pragmata"
             piloto.gestos.clear()
             piloto.ponte.rodar(o_clique_no_nome("Sackboy remasterizado"))
             return True
         if "clicou" not in marcos:
+            gestos = [g.get("gesto") for g in piloto.gestos]
             if agora - marcos["renomeou"] < AINDA_NO_INTERVALO_S:
-                marcos["antes_do_intervalo"] = [g.get("gesto") for g in piloto.gestos]
+                marcos["antes_do_intervalo"] = gestos
                 return True
-            if agora - marcos["renomeou"] < ESPERA_S:
+            if agora - marcos["renomeou"] < ESPERA_S or (
+                    "selecionar" not in gestos and not marcos.passou("selecionar")):
                 return True
-            marcos["depois_do_intervalo"] = [g.get("gesto") for g in piloto.gestos]
+            marcos["depois_do_intervalo"] = gestos
             marcos["clicou"] = agora
         return False
 
@@ -212,7 +203,7 @@ def test_o_duplo_clique_abre_o_campo_e_nao_ativa(corrida: SimpleNamespace) -> No
     """D-1911-O-DUPLO-CLIQUE-RENOMEIA-SEM-ATIVAR: o duplo clique abre o campo, sem ativar."""
     m = corrida.marcos
     assert "gestos_do_duplo" in m, "o roteiro nunca chegou ao duplo clique"
-    campo = json.loads(m["lido"]["campo_aberto"])
+    campo = m["lido"]["campo_aberto"]
     assert campo["aberto"] and campo["foco"], f"o campo não abriu com o foco: {campo}"
     assert "selecionar" not in m["gestos_do_duplo"], (
         f"o duplo clique ativou o perfil antes de renomear: {m['gestos_do_duplo']}")
@@ -221,7 +212,7 @@ def test_o_duplo_clique_abre_o_campo_e_nao_ativa(corrida: SimpleNamespace) -> No
 
 def test_o_campo_fica_quando_o_daemon_ja_diz_o_perfil_novo(corrida: SimpleNamespace) -> None:
     """D-1911-O-DUPLO-CLIQUE-RENOMEIA-SEM-ATIVAR: o campo aberto sobrevive à reescrita da lista."""
-    campo = json.loads(corrida.marcos["lido"]["campo_depois_do_tique"])
+    campo = corrida.marcos["lido"]["campo_depois_do_tique"]
     assert campo["aberto"], "a reescrita do `<tbody>` levou o campo embora"
     assert campo["foco"], "o campo perdeu o foco"
     assert campo["valor"] == "Sackboy", f"o campo perdeu o texto: {campo['valor']!r}"
@@ -231,7 +222,7 @@ def test_enter_grava_o_nome_novo_na_lista_e_no_disco(corrida: SimpleNamespace) -
     """D-1911-O-DUPLO-CLIQUE-RENOMEIA-SEM-ATIVAR: Enter grava o nome novo, na lista e no disco."""
     gestos = corrida.marcos["gestos_do_enter"]
     assert ("perfis.renomear", "Sackboy remasterizado") in gestos, gestos
-    lista = json.loads(corrida.marcos["lido"]["lista_depois"])
+    lista = corrida.marcos["lido"]["lista_depois"]
     assert "Sackboy remasterizado" in lista["nomes"], f"a lista não trouxe o nome novo: {lista}"
     assert "Sackboy remasterizado" in corrida.no_disco and "Sackboy" not in corrida.no_disco
 
