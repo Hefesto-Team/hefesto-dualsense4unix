@@ -153,6 +153,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.backend_pydualsense import microfone_chega_sem_ponte
+from hefesto_dualsense4unix.core.bateria import e_baixa
 from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -228,8 +229,6 @@ _O_QUE_A_LUZ_LE: tuple[str, ...] = ("source-outputs", "sources")
 
 SEGURA_A_BORDA_S: float = 1.0
 
-LIMIAR_DE_BATERIA_PCT: int = 30
-
 SEM_RESPOSTA_ATE_SOLTAR_S: float = 3.0
 
 MODULO_DE_QUEM_OUVE: str = "hefesto_dualsense4unix.integrations.quem_ouve_o_microfone"
@@ -278,7 +277,7 @@ def decidir(
     if mudo is None:
         return None
     if captando is True:
-        if bateria_pct is not None and bateria_pct < LIMIAR_DE_BATERIA_PCT:
+        if bateria_pct is not None and e_baixa(bateria_pct):
             return PISCANDO_LENTO
         return PISCANDO
     return ACESA
@@ -958,7 +957,6 @@ __all__ = [
     "APAGADA",
     "INTERVALO_DE_QUEM_OUVE_S",
     "INTERVALO_S",
-    "LIMIAR_DE_BATERIA_PCT",
     "MODULO_DE_QUEM_OUVE",
     "MODULO_DO_NIVEL",
     "NOME_DE_QUEM_OUVE",

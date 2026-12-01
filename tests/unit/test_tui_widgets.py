@@ -55,8 +55,8 @@ class TestBatteryMeter:
         assert "[green]" in rendered
         assert "100%" in rendered
 
-    def test_15_pct_vermelho(self):
-        m = BatteryMeter(15)
+    def test_14_pct_vermelho(self):
+        m = BatteryMeter(14)
         rendered = m.render()
         assert "[red]" in rendered
 
@@ -158,10 +158,10 @@ def test_color_for_battery_faixas():
     from hefesto_dualsense4unix.tui.widgets import _color_for_battery
 
     assert _color_for_battery(100) == "green"
-    assert _color_for_battery(41) == "green"
-    assert _color_for_battery(40) == "yellow"
-    assert _color_for_battery(16) == "yellow"
-    assert _color_for_battery(15) == "red"
+    assert _color_for_battery(30) == "green"
+    assert _color_for_battery(29) == "yellow"
+    assert _color_for_battery(15) == "yellow"
+    assert _color_for_battery(14) == "red"
     assert _color_for_battery(0) == "red"
 
 

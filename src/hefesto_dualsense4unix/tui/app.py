@@ -25,6 +25,7 @@ from textual.widgets import DataTable, Footer, Header, Label, Static
 
 from hefesto_dualsense4unix import __version__
 from hefesto_dualsense4unix.cli.ipc_client import IpcClient, IpcError
+from hefesto_dualsense4unix.core.bateria import COR_NO_TERMINAL, faixa_da_bateria
 from hefesto_dualsense4unix.tui.widgets import BatteryMeter, StickPreview, TriggerBar
 from hefesto_dualsense4unix.utils import identidade
 
@@ -125,7 +126,7 @@ def _numero_do_controle(c: dict[str, Any]) -> int:
 
 def _resumo_do_controle(c: dict[str, Any]) -> str:
     pct = c.get("battery_pct")
-    cor = "green" if (pct or 0) > 40 else "yellow" if (pct or 0) > 15 else "red"
+    cor = COR_NO_TERMINAL[faixa_da_bateria(pct or 0)]
     bateria = f"{pct}%" if pct is not None else "?"
     return (
         f"Controle {_numero_do_controle(c)} [cyan]{str(c.get('transport') or '?').upper()}[/] "
@@ -150,13 +151,7 @@ class StatusBar(Static):
                 + [f"perfil [magenta]{s.active_profile or '[dim]nenhum[/]'}[/]"]
             )
         battery = f"{s.battery_pct}%" if s.battery_pct is not None else "?"
-        color = (
-            "green"
-            if (s.battery_pct or 0) > 40
-            else "yellow"
-            if (s.battery_pct or 0) > 15
-            else "red"
-        )
+        color = COR_NO_TERMINAL[faixa_da_bateria(s.battery_pct or 0)]
         profile = s.active_profile or "[dim]nenhum[/]"
         return (
             f"[{color}]bateria {battery}[/] | "
