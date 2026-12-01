@@ -2560,3 +2560,22 @@ disco ficava aceso depois de soltar (o visto). Com cor de plástico no desenho, 
 vence o lilás do visto em toda peça com `fill`, e pula só o `fill="none"`: o PS era o único
 botão pintado. O brilho do acionador no PS caía no mesmo grupo, sem nada visível dentro.
 ~~~~
+
+## test_as_pecas_do_controle_desenhado_em_toda_pagina
+
+`tests/unit/test_as_pecas_do_controle_desenhado_em_toda_pagina.py (docstring do módulo)`. A medida de 30/11/2026.
+
+~~~~text
+MEDIDO EM 30/11/2026, com a cura do PS (98ba4a932) já costurada, no WebKit fora da tela, nas
+sete páginas publicadas com o DualSense desenhado (04, 05, 07, 08, calibrar-sensores, a janela
+do modo imersão e o mapa do controle): 13 desenhos à vista, 20 peças cada. Em repouso nada
+acende e nenhum alvo de clique se pinta; nos 58 gestos (o visto do teste e o brilho do
+acionador da 08, o controle vivo da 07 e da imersão, a linha do mapa) acende só a peça do
+gesto e tudo volta ao apagar. Os desenhos do controle desligado (P3 e P4 da 04, 05 e 08) não
+aparecem; na 04 a regra do desligado pinta o alvo do PS de cinza, sem efeito na tela.
+Os glifos, no desenho de 1160 px: símbolos e analógicos a menos de 1 px do furo; o triângulo
+4,7 px acima (o centro ótico); as letras dos ombros até 6,9 px acima, que sobem de propósito
+e variam com o tamanho da letra; o PS a 3,6 e 3,4 px do alvo nos desenhos pequenos, em que o
+glifo é o botão. Ao lado de propósito: as setas do direcional 15 a 16 px rumo à ponta, o
+Create e o Options 30 px acima, o mudo 24,5 px abaixo.
+~~~~
