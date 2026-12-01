@@ -4,6 +4,8 @@ from __future__ import annotations
 from textual.reactive import reactive
 from textual.widgets import Static
 
+from hefesto_dualsense4unix.core.bateria import COR_NO_TERMINAL, faixa_da_bateria
+
 MAX_ANALOG = 255
 CENTER_STICK = 128
 
@@ -25,11 +27,7 @@ def _color_for_trigger(value: int) -> str:
 
 
 def _color_for_battery(value: int) -> str:
-    if value > 40:
-        return "green"
-    if value > 15:
-        return "yellow"
-    return "red"
+    return COR_NO_TERMINAL[faixa_da_bateria(value)]
 
 
 def _bar(value: int, max_value: int = MAX_ANALOG, width: int = 30) -> str:

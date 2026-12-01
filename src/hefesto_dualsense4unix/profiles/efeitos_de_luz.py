@@ -16,6 +16,7 @@ from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from hefesto_dualsense4unix.core.bateria import e_baixa
 from hefesto_dualsense4unix.core.roteador_de_movimento import GRAVIDADE_MINIMA_G
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import DISTANCIA_MINIMA
 from hefesto_dualsense4unix.profiles.schema import (
@@ -53,7 +54,6 @@ PISO_DO_ACENDE = 0.25
 VAIVENS_DO_ACENDE_POR_S = 3.0
 TETO_DO_ACENDE_POR_S = 2.0 * (1.0 - PISO_DO_ACENDE) * VAIVENS_DO_ACENDE_POR_S
 MEIO_VAIVEM_DO_ACENDE_S = 1.0 / (2.0 * VAIVENS_DO_ACENDE_POR_S)
-LIMIAR_DE_BATERIA_PCT = 30
 RITMO_DA_BATERIA = 2
 ESTADOS_DE_CARGA_EM_DIA = frozenset({"carregando", "cheio"})
 BASES_DO_RELOGIO_COMUM = frozenset(
@@ -947,7 +947,7 @@ def estado_da_mao(efeito: EfeitoDaLuz, semente: int = 0) -> EstadoDaMao | None:
 
 def bateria_acabando(pct: object, estado: object) -> bool:
     """A carga está abaixo do limiar e o controle não está no cabo?"""
-    return (isinstance(pct, int) and 0 < pct < LIMIAR_DE_BATERIA_PCT
+    return (isinstance(pct, int) and pct > 0 and e_baixa(pct)
             and estado not in ESTADOS_DE_CARGA_EM_DIA)
 
 
@@ -1051,7 +1051,6 @@ __all__ = [
     "LEDS_DA_ONDA",
     "LED_DO_MEIO_DA_ONDA",
     "LIMIAR_DA_LUZINHA_DA_ONDA",
-    "LIMIAR_DE_BATERIA_PCT",
     "MEIO_VAIVEM_DO_ACENDE_S",
     "PASSOS_DO_ENCHE",
     "PASSO_DO_RESPIRA_EM_CORES",
