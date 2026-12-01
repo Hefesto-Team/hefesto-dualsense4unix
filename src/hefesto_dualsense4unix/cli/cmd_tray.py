@@ -76,15 +76,12 @@ def _estado() -> dict[str, Any] | None:
 
 def _definir_o_modo(ligado: bool) -> bool:
     """O interruptor da aba Jogar, pelo mesmo plano de IPC que a aba despacha."""
-    from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_modo
-    from hefesto_dualsense4unix.app.actions.mode_transition import (
-        MODE_GAMEPAD,
-        MODE_NATIVE,
-    )
+    from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_interruptor
 
     if ligado:
         _servico("start")
-    plano = plano_do_modo(MODE_GAMEPAD if ligado else MODE_NATIVE)
+    estado = _chamar("daemon.state_full")
+    plano = plano_do_interruptor(ligado, estado if isinstance(estado, dict) else None)
     if plano is None:
         return False
     pegou = True
