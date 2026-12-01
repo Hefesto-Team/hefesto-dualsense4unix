@@ -1388,26 +1388,52 @@ class ProfileManager:
         secao = getattr(profile, "speaker", None)
         if self.speaker_applier is None or secao is None:
             return None
-        try:
-            estado = _estado_da_secao(
-                self.speaker_applier(
-                    VOLUME_DO_PADRAO if getattr(secao, "volume_padrao", None) is True
-                    else int(secao.volume),
-                    bool(secao.muted),
-                    uniq=uniq,
-                    origin=origin,
-                    rota=getattr(secao, "rota", None),
+        estados: list[str] = []
+        for alvo in self._alvos_da_secao(uniq):
+            try:
+                estados.append(_estado_da_secao(
+                    self.speaker_applier(
+                        VOLUME_DO_PADRAO if getattr(secao, "volume_padrao", None) is True
+                        else int(secao.volume),
+                        bool(secao.muted),
+                        uniq=alvo,
+                        origin=origin,
+                        rota=getattr(secao, "rota", None),
+                    )
+                ))
+            except Exception as exc:
+                estados.append("falhou")
+                logger.warning(
+                    "profile_speaker_apply_failed",
+                    profile=profile.name,
+                    uniq=alvo,
+                    err=str(exc),
                 )
-            )
-        except Exception as exc:
-            estado = "falhou"
-            logger.warning(
-                "profile_speaker_apply_failed",
-                profile=profile.name,
-                err=str(exc),
-            )
+        estado = _o_estado_da_mesa(estados)
         resultado["speaker"] = estado
         return estado
+
+    def _alvos_da_secao(self, uniq: str | None) -> list[str | None]:
+        """A quem vai uma seção de som: o `uniq` pedido ou, sem ele, cada controle conectado.
+
+        Sem endereço, o backend escolheria o controle da fita ou o primário; a seção global vale
+        para todos. Sem a lista da mesa (backend sem `alvos_conectados`, ou nenhum endereço), segue
+        o endereço vazio de antes.
+        """
+        if uniq:
+            return [uniq]
+        listar = getattr(getattr(self, "controller", None), "alvos_conectados", None)
+        if not callable(listar):
+            return [None]
+        try:
+            vistos = listar()
+        except Exception as exc:
+            logger.debug("alvos_da_secao_ilegiveis", err=str(exc))
+            return [None]
+        if not isinstance(vistos, dict):
+            return [None]
+        uniqs: list[str | None] = list(dict.fromkeys(str(u) for u in vistos.values() if u))
+        return uniqs or [None]
 
     def apply_mic(
         self,
@@ -1425,25 +1451,31 @@ class ProfileManager:
         volume = getattr(secao, "volume", None)
         muted = getattr(secao, "muted", None)
         muted = True if (origin == "replug" and muted is True) else None
-        estado_do_ganho = self._aplicar_ganho_do_mic(secao, uniq, resultado)
+        alvos = self._alvos_da_secao(uniq)
+        estados_do_ganho = [self._aplicar_ganho_do_mic(secao, alvo, resultado) for alvo in alvos]
         if volume is None and muted is None:
-            return estado_do_ganho
-        try:
-            estado = _estado_da_secao(
-                self.mic_applier(
-                    None if volume is None else int(volume),
-                    None if muted is None else bool(muted),
-                    uniq=uniq,
-                    origin=origin,
+            ganhos = [e for e in estados_do_ganho if e is not None]
+            return _o_estado_da_mesa(ganhos) if ganhos else None
+        estados: list[str] = []
+        for alvo in alvos:
+            try:
+                estados.append(_estado_da_secao(
+                    self.mic_applier(
+                        None if volume is None else int(volume),
+                        None if muted is None else bool(muted),
+                        uniq=alvo,
+                        origin=origin,
+                    )
+                ))
+            except Exception as exc:
+                estados.append("falhou")
+                logger.warning(
+                    "profile_mic_apply_failed",
+                    profile=profile.name,
+                    uniq=alvo,
+                    err=str(exc),
                 )
-            )
-        except Exception as exc:
-            estado = "falhou"
-            logger.warning(
-                "profile_mic_apply_failed",
-                profile=profile.name,
-                err=str(exc),
-            )
+        estado = _o_estado_da_mesa(estados)
         resultado["mic"] = estado
         return estado
 
@@ -1989,6 +2021,14 @@ def _o_perfil_lido(name: str) -> tuple[Profile, Profile]:
     """`(perfil do disco, o que vale dele)`."""
     carregado = load_profile(name)
     return carregado, o_que_vale(carregado)
+
+
+def _o_estado_da_mesa(estados: list[str]) -> str:
+    """Um estado para a seção que foi a vários controles: a falha, senão o aplicado, senão o 1º."""
+    for vence in ("falhou", "aplicado"):
+        if vence in estados:
+            return vence
+    return estados[0]
 
 
 def _lembrar_o_ultimo_jogo_fora_do_laco(nome: str) -> None:
