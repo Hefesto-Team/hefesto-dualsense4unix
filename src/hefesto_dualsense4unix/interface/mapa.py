@@ -471,8 +471,9 @@ def controle(pecas):
         dentro = re.sub(r";\s*;", ";", dentro).strip(" ;")
         return f' style="{dentro}"' if dentro else ""
 
-    for mm in re.finditer(r'<g\b[^>]*\bclass="[^"]*\bsobre s-([^"]+?)"', x):
-        pid = mm.group(1)
+    sobre = re.compile(r'<g\b[^>]*\bclass="[^"]*\bsobre s-([^"]+?)"')
+    depois = 0
+    while (mm := sobre.search(x, depois)) is not None:
         i0 = mm.start()
         prof, j0 = 0, i0
         while True:
@@ -483,8 +484,9 @@ def controle(pecas):
             prof += 1 if n.group(0) == "<g" else -1
             if prof == 0:
                 break
-        bloco = x[i0:j0]
-        x = x[:i0] + re.sub(r'\sstyle="([^"]*)"', _sem_cor, bloco) + x[j0:]
+        bloco = re.sub(r'\sstyle="([^"]*)"', _sem_cor, x[i0:j0])
+        x = x[:i0] + bloco + x[j0:]
+        depois = i0 + len(bloco)
 
     por_id = {p["id"]: p for p in pecas}
     x, centro_do_ps = ps_entre_os_analogicos(teclas_cheias(x), por_id)

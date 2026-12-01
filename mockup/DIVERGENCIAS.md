@@ -23,3 +23,21 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+
+## 04-iluminacao.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
+
+## 05-vibracao.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
+
+## 07-lancadores.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
+
+## 08-conexoes.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
+
+## janela-do-modo-imersao.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
+
+## mapa-do-controle.html
+- **01/12/2026** — o glifo do controle desenhado com a origem assada na matriz (`scripts/tela/origem_do_svg.py`): a 100 % a figura é a mesma, e abaixo de 100 % (janela estreita) as setas do D-pad, L1, R1, L2, R2 e Options voltam ao furo. Até publicar, o produto continua com os glifos fora do furo na janela estreita. Publicar junto: `--publicar 04 05 07 08 mapa-do-controle janela-do-modo-imersao`.
