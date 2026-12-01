@@ -113,6 +113,7 @@ from __future__ import annotations
 
 from typing import Any, Final, NamedTuple
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
 from hefesto_dualsense4unix.interface.sensores import (
     posicao_normalizada,
 )
@@ -559,6 +560,7 @@ __all__ = [
     "DICA_MIC_SEM_LEITURA",
     "DICA_TITULO_SEM_VPAD",
     "GRID_BOTOES",
+    "LIMIAR_DO_GATILHO",
     "ROTULO_LIGHTBAR_SEGURADA",
     "TEXTO_BOTAO_MIC_ATIVAR",
     "TEXTO_BOTAO_MIC_DEVOLVER",
