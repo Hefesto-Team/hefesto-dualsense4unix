@@ -76,6 +76,7 @@ def _por_titulo(ficha: Any) -> dict[str, Any]:
 @pytest.mark.parametrize("via", ["usb", "bt"])
 @pytest.mark.parametrize("uniq", MESA)
 def test_a_procura_e_a_mesma_em_todo_lugar_cabo_e_radio(a08: Any, uniq: str, via: str) -> None:
+    """D-3011-O-TESTE-VIRA-DIAGNOSTICO: a mesma procura de P1 a P4, no cabo e no rádio."""
     ficha = _procurar(a08, uniq, via, lx=135)
     itens = _por_titulo(ficha)
     assert a08.resumo_do_diagnostico(ficha) == "2 coisas pedem atenção"
@@ -320,6 +321,7 @@ def test_o_resultado_copiado_nao_leva_o_endereco(a08: Any,
 
 
 def test_a_janela_desenhada_sai_do_mesmo_dono_que_pinta(a08: Any) -> None:
+    """D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA: o mockup traz a janela que o pacote pinta."""
     import pathlib
 
     pagina = (pathlib.Path(__file__).resolve().parents[2] / "mockup"

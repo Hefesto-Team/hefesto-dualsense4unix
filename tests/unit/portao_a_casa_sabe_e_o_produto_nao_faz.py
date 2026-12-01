@@ -1607,6 +1607,12 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "no mockup, e o produto a mostra pela página publicada; o miolo vivo é o "
         "`campos_do_teste`."
     ),
+    "interface/pacotes/a08_conexoes.py::html_do_diagnostico": (
+        "01/12/2026 — é do gerador do desenho, como o `html_do_teste`: o `interface/aba08.py` "
+        "(a chamada `_pacote08.html_do_diagnostico`) escreve com a função a janela «Diagnóstico» "
+        "no mockup, e o produto a mostra pela página publicada; o miolo vivo é o "
+        "`campos_do_diagnostico`."
+    ),
     "interface/pacotes/a08_conexoes.py::linha_do_apoio_no_cartao": (
         "29/11/2026 — é do gerador do desenho, como o `html_do_teste`: o `interface/aba08.py` "
         "(a chamada `_pacote08.linha_do_apoio_no_cartao`) escreve com a função a linha «Apoia» "
