@@ -5,6 +5,8 @@ Os roteiros de `test_a_recusa_chega_ao_cartao` e dos arquivos irmãos esperavam 
 o relógio e o agendador do tique (`Piloto(relogio=, agendar=)`); aqui o tempo anda quando o roteiro
 manda, e entre um passo e o outro o laço do GTK roda até as respostas do WebKit chegarem: o que o
 roteiro vê é o que o piloto desenhou naquele instante, sem depender da carga da máquina.
+O `LeitorDoEstado` é a exceção: lê num fio próprio, na parede. Quem troca a mesa no meio do roteiro
+espera o leitor trazê-la (`esperar_o_leitor`) antes de andar o relógio.
 Sem prefixo `test_` (como `janela_aberta_comum.py`): quem o importa roda em processo próprio.
 """
 from __future__ import annotations
@@ -67,6 +69,11 @@ class Roteiro:
             ao_ler(valor, erro)
 
         ponte.perguntar(js, voltou)
+
+    def esperar_o_leitor(self, leitor: Any, estado: Any) -> None:
+        """Roda o laço até o `LeitorDoEstado` trazer `estado`: o fio anda na parede."""
+        assert self.drenar_ate(lambda: leitor.ultimo()[0] is estado), (
+            "o leitor do estado não trouxe a mesa nova dentro do teto real do roteiro")
 
     def esperar(self, segundos: float) -> None:
         """Anda `segundos` do relógio do piloto, tique a tique, sem pular nenhum."""
