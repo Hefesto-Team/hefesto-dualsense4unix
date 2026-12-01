@@ -197,3 +197,54 @@ def test_o_arranjo_do_computador_e_o_que_o_aparelho_e_as_telas_leem() -> None:
     opcoes = a06_navegacao._opcoes_dos_meus_perfis(ctx, ESCOLHA_DO_COMPUTADOR)
     assert f'value="{ESCOLHA_DO_COMPUTADOR}"' in opcoes
     assert a06_navegacao.ROTULO_DO_ARRANJO_DO_COMPUTADOR in opcoes
+
+
+def _a13() -> Any:
+    import sys
+
+    interface = Path(opc.__file__).resolve().parents[1] / "interface"
+    if str(interface) not in sys.path:
+        sys.path.insert(0, str(interface))
+    from pacotes import a13_mapa_do_controle
+
+    a13_mapa_do_controle._largar()
+    return a13_mapa_do_controle
+
+
+def _sem_perfil() -> Any:
+    from unittest.mock import MagicMock
+
+    from pacotes import Contexto
+
+    mesa = [{"pref": "p1", "uniq": "aa:bb:cc:00:00:01", "nome": "Cosmic Red", "via": "USB",
+             "jogador": 1, "cor": "cosmic-red"}]
+    ctx = Contexto(state={"active_profile": ""}, mesa=mesa,
+                   conectados=[{"uniq": "aa:bb:cc:00:00:01", "inputs": {"buttons": []}}])
+    ponte = MagicMock()
+    ponte.resultado.return_value = {"status": "ok"}
+    return ctx, ponte
+
+
+def test_sem_perfil_o_mapa_mostra_e_guarda_o_padrao_do_computador() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: sem perfil ativo, o topo do mapa é o padrão do computador.
+
+    A linha mostra o que o computador faz (e não o de fábrica), e o Guardar grava no computador,
+    sem recado e sem perfil novo. MORDIDAS: devolva ao `_cru_da_chave` o `perfil.ativo` cru e a
+    linha volta ao de fábrica; devolva a recusa do topo sem perfil e o Guardar levanta.
+    """
+    from hefesto_dualsense4unix.profiles import loader
+
+    a13 = _a13()
+    assert m.gravar_o_computador({"global": {"button_actions": {"square": "KEY_F5"}}})
+    ctx, ponte = _sem_perfil()
+    assert a13._base(ctx, a13.NAV)["square"] == (a13.ACAO, "KEY_F5")
+    perfis = sorted(p.name for p in loader.load_all_profiles())
+
+    a13.mapa_botao(ctx, {"b": "square"}, ponte)
+    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:KEY_F6"}, ponte)
+    resposta = a13.mapa_guardar(ctx, {}, ponte)
+
+    assert not resposta.get("recado")
+    assert opc.o_computador().global_.button_actions["square"] == "KEY_F6"
+    assert sorted(p.name for p in loader.load_all_profiles()) == perfis
+    a13._largar()
