@@ -136,3 +136,32 @@ def test_o_clone_em_modo_ds4_continua_pela_marca_do_endereco(
              "bus": "bluetooth", "uniq": "02:fe:01:00:00:07"}
     assert ec.friendly_type(clone) == ec.MARCA_8BITDO
 
+
+
+@pytest.mark.parametrize("bus", ["usb", "bluetooth"])
+def test_o_dualshock_4_ao_lado_do_dualsense_e_do_edge_sem_nome(
+    bus: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O modelo sem cor e o código sem nome na mesma mesa: cada um com o nome do seu modelo."""
+    from hefesto_dualsense4unix.interface import mesa_viva
+    from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
+
+    monkeypatch.setattr(mesa_viva, "_declaracao_do_disco", lambda: MaquinaConfig())
+    juntos = [("aa:bb:cc:00:00:01", "usb", "ds", "Z7"),
+              ("aa:bb:cc:00:00:02", "bt", "edge", SEM_NOME_AINDA)]
+    mesa = _mesa(Aparelhos(juntos))
+    assert [(m["nome"], m["cor"]) for m in mesa] == [
+        AS_EDICOES_NOVAS["Z7"], ("DualSense Edge", "")]
+    ds4 = {"name": "Wireless Controller", "vid": "054c", "pid": "09cc", "bus": bus,
+           "uniq": "aa:bb:cc:00:00:43", "driver": "playstation", "player_slot": 3}
+    estado = _estado(juntos)
+    ctx = pacotes.Contexto(state=estado, mesa=mesa, conectados=estado["controllers"],
+                           externos=[ds4])
+    para_pref = {str(m["uniq"]): m["pref"] for m in mesa}
+    carga = pacotes.normalizar(
+        pacotes.pacote_da_pagina("08-conexoes.html", ctx) or {}, para_pref)
+    texto = json.dumps(carga, ensure_ascii=False)
+    assert 'title=\\"DualShock 4\\"' in texto, "a linha do DS4 não diz o modelo"
+    for nome in ("DualSense Edge", AS_EDICOES_NOVAS["Z7"][0]):
+        assert nome in texto, f"{nome} sumiu da Conexões com o DS4 na mesa"
+    assert not [t for t in _strings(carga) if NAO_SEI in t]
