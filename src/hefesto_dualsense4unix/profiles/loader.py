@@ -1924,14 +1924,29 @@ def _relatar_semeadura(
             )
 
 
+_SEMEAR_EM_FUNDO = [False]
+
+_SEMEADURA_NO_AR = threading.Lock()
+
+
+def semear_os_jogos_em_fundo(ligado: bool = True) -> None:
+    """O processo da janela liga ao subir: a leitura dos perfis não espera a semeadura dos jogos.
+
+    A semeadura lê o censo dos lançadores (um processo por leitor de extensão) e corre num fio
+    `hefesto-semeadura`, um por vez; a leitura seguinte já vê o perfil semeado.
+    """
+    _SEMEAR_EM_FUNDO[0] = ligado
+
+
 def _talvez_semear_jogos() -> None:
     """O gatilho automático: barato quando nada mudou, best-effort sempre.
 
     No laço do serviço não semeia: quem anda a semeadura ali é o passo fora do laço da troca
     automática (`AutoSwitcher._ler_fora_do_laco`). Vale para toda leitura de perfil feita no laço,
-    a varredura e a carga do perfil que a troca ativa.
+    a varredura e a carga do perfil que a troca ativa. No processo da janela
+    (:func:`semear_os_jogos_em_fundo`) a semeadura vai a um fio e a leitura segue.
     """
-    global _ultima_varredura_de_jogos, _assinatura_da_biblioteca_vista
+    global _ultima_varredura_de_jogos
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
         return
     agora = time.monotonic()
@@ -1940,7 +1955,26 @@ def _talvez_semear_jogos() -> None:
         and agora - _ultima_varredura_de_jogos < INTERVALO_MINIMO_DA_VARREDURA_S
     ):
         return
+    if not _SEMEAR_EM_FUNDO[0]:
+        _ultima_varredura_de_jogos = agora
+        _semear_os_jogos_se_a_biblioteca_mudou()
+        return
+    if not _SEMEADURA_NO_AR.acquire(blocking=False):
+        return
     _ultima_varredura_de_jogos = agora
+
+    def semear() -> None:
+        try:
+            _semear_os_jogos_se_a_biblioteca_mudou()
+        finally:
+            _SEMEADURA_NO_AR.release()
+
+    threading.Thread(target=semear, name="hefesto-semeadura", daemon=True).start()
+
+
+def _semear_os_jogos_se_a_biblioteca_mudou() -> None:
+    """A assinatura das bibliotecas mudou: semeia e reaponta; best-effort sempre."""
+    global _assinatura_da_biblioteca_vista
     try:
         from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
             assinatura_das_bibliotecas,
