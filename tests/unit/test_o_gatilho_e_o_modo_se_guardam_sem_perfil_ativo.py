@@ -125,8 +125,8 @@ def test_o_efeito_guardado_pinta_na_coluna_sem_rascunho(a03) -> None:
     assert colunas[UNIQS[1]][f"{a03.CAMPO_DA_IMERSAO}-e"] != escolhida.chave
 
 
-def test_no_freestyle_o_efeito_tambem_fica_no_computador(a03) -> None:
-    """D-1911-O-MODO-E-O-GATILHO-TEM-PADRAO-DO-COMPUTADOR: o Freestyle não sobrepõe; grava aqui."""
+def test_no_freestyle_o_efeito_fica_no_freestyle(a03) -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o Freestyle ligado é o perfil ativo e sobrepõe tudo."""
     from hefesto_dualsense4unix.profiles import efeitos_de_imersao as imersao
     from hefesto_dualsense4unix.profiles import loader
 
@@ -136,7 +136,8 @@ def test_no_freestyle_o_efeito_tambem_fica_no_computador(a03) -> None:
     ctx.state["active_profile"] = "Freestyle"
     a03.imersao_escolhida(ctx, {"uniq": UNIQS[0], "lado": "e", "valor": escolhida.chave}, Ponte())
 
-    assert _computador().controles[CHAVES[0]].triggers.left.mode == "Machine"
+    assert CHAVES[0] not in _computador().controles
+    assert loader.load_profile("Freestyle").triggers.left.mode == "Machine"
 
 
 @pytest.mark.parametrize("aba,gesto", [
@@ -223,7 +224,7 @@ def test_o_perfil_do_jogo_sobrepoe_o_que_o_computador_guardou(a03) -> None:
      False),
     ("jogo", {"left": {"mode": "Off", "params": []}}, None, True),
     ("jogo", None, None, True),
-    ("Freestyle", {"left": {"mode": "Galloping", "params": [0, 9, 7, 7, 10]}}, None, True),
+    ("Freestyle", {"left": {"mode": "Galloping", "params": [0, 9, 7, 7, 10]}}, None, False),
 ])
 def test_o_efeito_escrito_no_jogo_nao_cala_pelo_modo_do_computador(
         nome: str, gatilhos: Any, controles: Any, vale_o_do_computador: bool, a03) -> None:

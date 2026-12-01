@@ -79,8 +79,8 @@ def test_o_modo_do_computador_por_controle_nao_cala_a_cor_do_jogo() -> None:
     assert sem_cor.controllers[CHAVE].leds.modo == MODO_AUTOMATICO
 
 
-def test_o_freestyle_nao_sobrepoe_o_modo_do_computador() -> None:
-    """D-2611-A-COR-DO-JOGO-VENCE-O-MODO-E-O-EFEITO-DO-COMPUTADOR: o Freestyle segue à parte."""
+def test_a_cor_do_freestyle_vence_o_modo_do_computador() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o Freestyle ligado sobrepõe tudo, a cor dele também."""
     vale = opc.perfil_que_vale(
         _jogo("Freestyle", leds={"lightbar": COR}), _computador(modo=MODO_AUTOMATICO))
-    assert vale.leds.modo == MODO_AUTOMATICO
+    assert vale.leds.modo is None

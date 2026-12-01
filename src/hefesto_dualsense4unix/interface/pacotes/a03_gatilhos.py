@@ -1412,9 +1412,7 @@ def _mandar(p: Any, disco: str, modo_: str, params: list[int],
 def _os_que_seguem_o_perfil(ctx: Contexto | None, uniq: str, disco: str) -> list[str]:
     """Os vizinhos cujo lado mostra o perfil, quando o do clique também (sem perfil, nenhum)."""
     nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip() if ctx else ""
-    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
-
-    if not nome or e_o_freestyle(nome):
+    if not nome:
         return []
     cru = perfil.ativo(nome)
     if not cru or _o_lado_da_peca(cru, uniq, disco):
@@ -1490,9 +1488,7 @@ def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
     """
     nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip()
     perfil._com_o_src()
-    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
-
-    if not nome or e_o_freestyle(nome):
+    if not nome:
         return _guardar_no_computador(nome, uniq, disco, cfg)
     try:
         prof = perfil._com_o_src().load_profile(nome)
@@ -1533,11 +1529,11 @@ def _com_o_lado_do_perfil(prof: Any, disco: str, cfg: dict[str, Any]) -> Any:
 
 
 def _guardar_no_computador(nome: str, uniq: str, disco: str, cfg: dict[str, Any]) -> str:
-    """Sem perfil de jogo, o efeito de UM lado de UM controle vai ao padrão do computador.
+    """Sem perfil ativo, o efeito de UM lado de UM controle vai ao padrão do computador.
 
     Mesmo caminho do cartão «gatilho» (`gravar_pelo_gesto`): o computador guarda o efeito pela
-    identidade do controle, e o perfil de um jogo que escolhe o gatilho o sobrepõe. O Freestyle
-    não sobrepõe nada e grava aqui também.
+    identidade do controle, e o perfil ativo que escolhe o gatilho (o do jogo, ou o Freestyle
+    ligado) o sobrepõe.
     """
     chave = _chave_no_perfil(uniq)
     if not chave:

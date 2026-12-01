@@ -172,7 +172,7 @@ def chave_no_perfil(perfil: Profile, uniq: object) -> str:
 
 
 def e_o_freestyle(nome: object) -> bool:
-    """O Freestyle é o perfil de fora do jogo: ele não sobrepõe nada."""
+    """O nome aponta o Freestyle, o perfil do botão «Modo Freestyle» (pelo slug)."""
     from hefesto_dualsense4unix.profiles.loader import SLUG_DO_PADRAO
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -198,7 +198,7 @@ def escolhas_globais_do_jogo(perfil: Profile, secao: str) -> dict[str, Any]:
     ``teclado_emulado``) a resposta é ``{secao: valor}`` quando o perfil tem
     opinião, e ``{}`` quando não tem.
     """
-    if secao not in perfil.model_fields_set or e_o_freestyle(perfil.name):
+    if secao not in perfil.model_fields_set:
         return {}
     valor = getattr(perfil, secao, None)
     if valor is None:
@@ -226,7 +226,7 @@ def escolhas_do_controle_do_jogo(
 ) -> dict[str, Any]:
     """Os campos da seção ``secao`` do controle ``uniq`` que o jogo escreveu."""
     identidade = chave(uniq)
-    if identidade is None or e_o_freestyle(perfil.name):
+    if identidade is None:
         return {}
     original = _entradas_por_chave(perfil.controllers).get(identidade)
     entrada = (perfil.controllers or {}).get(original) if original else None
@@ -266,10 +266,8 @@ def _o_jogo_escolheu_o_efeito_do_gatilho(perfil: Profile) -> bool:
     """O jogo escreveu um efeito de gatilho além do «—»: sem ``modo`` escrito, é Personalizado.
 
     É a regra do modo (``decidir_o_modo_dos_gatilhos``) lida no perfil do jogo: o efeito escrito
-    já escolhe o modo, e o modo do computador não o cala. O Freestyle não sobrepõe nada.
+    já escolhe o modo, e o modo do computador não o cala.
     """
-    if e_o_freestyle(perfil.name):
-        return False
     gatilhos = [perfil.triggers] if "triggers" in perfil.model_fields_set else []
     gatilhos += [c.triggers for c in (perfil.controllers or {}).values() if c.triggers is not None]
     return any(getattr(g, lado).mode != MODO_SEM_EFEITO_DO_GATILHO
@@ -284,10 +282,8 @@ def _o_jogo_escolheu_a_cor(perfil: Profile) -> bool:
     """O jogo escreveu a cor da barra (no perfil ou num controle): sem ``modo``, é Personalizado.
 
     É a regra do modo da luz (``decidir_o_modo_da_luz``) lida no perfil do jogo: a cor escrita já
-    escolhe o modo, e o modo e o efeito do computador não a calam. O Freestyle não sobrepõe nada.
+    escolhe o modo, e o modo e o efeito do computador não a calam.
     """
-    if e_o_freestyle(perfil.name):
-        return False
     if set(escolhas_globais_do_jogo(perfil, "leds")) & set(_CAMPOS_DA_COR):
         return True
     return any(
@@ -321,33 +317,25 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
             if campo not in escolhas:
                 atual[campo] = valor
         cru[secao] = atual
-    freestyle = e_o_freestyle(perfil.name)
     for secao in _GLOBAIS_DA_ACESSIBILIDADE:
         modelo = getattr(do_global, secao, None)
         if modelo is None:
             continue
         juntado = _secao_que_vale(
-            secao, modelo.model_dump(mode="json", exclude_unset=True),
-            cru.get(secao) or {}, freestyle)
+            secao, modelo.model_dump(mode="json", exclude_unset=True), cru.get(secao) or {})
         if juntado:
             cru[secao] = juntado
     if do_global.button_actions is not None:
-        acoes_do_jogo = perfil.button_actions or {}
-        cru["button_actions"] = (
-            {**acoes_do_jogo, **do_global.button_actions} if freestyle
-            else {**do_global.button_actions, **acoes_do_jogo})
-    if do_global.key_bindings is not None and (freestyle or perfil.key_bindings != {}):
-        teclas_do_jogo = perfil.key_bindings or {}
-        cru["key_bindings"] = (
-            {**teclas_do_jogo, **do_global.key_bindings} if freestyle
-            else {**do_global.key_bindings, **teclas_do_jogo})
-    if do_global.controles_modo is not None and (freestyle or perfil.controles_modo is None):
+        cru["button_actions"] = {**do_global.button_actions, **(perfil.button_actions or {})}
+    if do_global.key_bindings is not None and perfil.key_bindings != {}:
+        cru["key_bindings"] = {**do_global.key_bindings, **(perfil.key_bindings or {})}
+    if do_global.controles_modo is not None and perfil.controles_modo is None:
         cru["controles_modo"] = do_global.controles_modo
-    if do_global.teclado_emulado is not None and (freestyle or perfil.teclado_emulado is None):
+    if do_global.teclado_emulado is not None and perfil.teclado_emulado is None:
         cru["teclado_emulado"] = do_global.teclado_emulado
     for escalar in ("teclado_so_no_jogo", "teclado_sempre", "tabela_no_jogo"):
         valor = getattr(do_global, escalar)
-        if valor is not None and (freestyle or getattr(perfil, escalar) is None):
+        if valor is not None and getattr(perfil, escalar) is None:
             cru[escalar] = valor
     if computador.controles:
         cru["controllers"] = _controles_que_valem(perfil, cru.get("controllers"), computador)
@@ -355,19 +343,18 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
 
 
 def _secao_que_vale(
-    secao: str, do_computador: Mapping[str, Any], do_jogo: Mapping[str, Any], freestyle: bool
+    secao: str, do_computador: Mapping[str, Any], do_jogo: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """O computador por baixo, o jogo por cima; o conflito entre os dois fica com o jogo.
+    """O computador por baixo, o perfil por cima; o conflito entre os dois fica com o perfil.
 
     Um botão tem um modo só e a mão decide a troca: se a soma dos dois quebra isso, vale o que o
-    jogo escreveu (o Freestyle não sobrepõe nada: vale o computador).
+    perfil escreveu (o Freestyle também: ligado, ele sobrepõe tudo).
     """
-    ordem = (do_computador, do_jogo) if not freestyle else (do_jogo, do_computador)
-    juntado = {**ordem[0], **ordem[1]}
+    juntado = {**do_computador, **do_jogo}
     try:
         _MODELO_DA_ACESSIBILIDADE[secao].model_validate(juntado)
     except ValueError:
-        return dict(do_jogo) if not freestyle else dict(do_computador)
+        return dict(do_jogo)
     return juntado
 
 
@@ -376,7 +363,6 @@ def _controles_que_valem(
 ) -> dict[str, Any]:
     entradas: dict[str, Any] = {k: dict(v) for k, v in (do_jogo or {}).items()}
     originais = _entradas_por_chave(entradas)
-    freestyle = e_o_freestyle(perfil.name)
     globais = {
         secao: set(escolhas_globais_do_jogo(perfil, secao))
         for secao in ("leds", "rumble", "speaker", "mic")
@@ -395,8 +381,7 @@ def _controles_que_valem(
             campos = _o_que_o_computador_guarda(secao, campos)
             do_controle = dict(entrada.get(secao) or {})
             do_jogo_na_peca = dict(do_controle)
-            escritos = set() if freestyle else {
-                c for c, v in do_controle.items() if v is not None}
+            escritos = {c for c, v in do_controle.items() if v is not None}
             escolhidos = _expandir_pares(secao, escritos | globais.get(secao, set()))
             for campo, valor in campos.items():
                 if campo not in escolhidos:
@@ -405,7 +390,7 @@ def _controles_que_valem(
                 do_controle = _secao_que_vale(
                     secao,
                     {c: v for c, v in campos.items() if c not in escolhidos},
-                    {c: v for c, v in do_jogo_na_peca.items() if v is not None}, freestyle)
+                    {c: v for c, v in do_jogo_na_peca.items() if v is not None})
             if do_controle:
                 entrada[secao] = do_controle
         if entrada:
@@ -662,12 +647,12 @@ def onde_grava(cartao: str, perfil: Profile | None) -> str:
     """``"jogo"`` ou ``"computador"``: onde um clique neste cartão grava.
 
     O que se muda vale para o PERFIL ATIVO (D-0610-O-ESCOPO-SAI-DAS-ABAS): o do
-    jogo aberto; sem jogo (nenhum perfil, ou o Freestyle, que não sobrepõe
-    nada), o do computador. Não há mais escopo para escolher na tela.
+    jogo, ou o Freestyle ligado, que sobrepõe tudo; sem perfil ativo, o do computador
+    (D-0112-QUEM-MANDA-NO-CONTROLE). Não há mais escopo para escolher na tela.
     """
     if cartao not in SECOES:
         raise KeyError(f"{cartao!r} não é um cartão do computador")
-    if perfil is None or e_o_freestyle(perfil.name):
+    if perfil is None:
         return COMPUTADOR
     return JOGO
 
