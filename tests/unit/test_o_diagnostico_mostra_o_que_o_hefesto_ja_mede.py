@@ -1,12 +1,13 @@
 """O Diagnóstico da aba Conexões procura, por controle, o que o Hefesto já sabe medir.
 
-D-3011-O-TESTE-VIRA-DIAGNOSTICO: firmware (limite da vibração nova e tabela com fonte), repouso dos
-analógicos, curso dos gatilhos, bateria, leituras por segundo, háptica, luz e som, iguais em todo
-modo, cabo e rádio, de P1 a P4. «Corrigir» só onde há correção (a zona morta, D-2409).
+D-3011-O-TESTE-VIRA-DIAGNOSTICO: firmware (só a versão lida, sem aviso nem tabela de versão mais
+nova), repouso dos analógicos, curso dos gatilhos, bateria, leituras por segundo, háptica, luz e
+som, iguais em todo modo, cabo e rádio, de P1 a P4. «Corrigir» só onde há correção (a zona morta,
+D-2409).
 
-AS MORDIDAS: o não lido em «Tudo certo», a tabela sem fonte comparada, a zona do clique gravada,
-o endereço copiado, o «Testar à mão» que recusa com o Diagnóstico aberto ou a procura de um
-controle mandada a outro reprova uma destas réguas.
+AS MORDIDAS: o não lido em «Tudo certo», o firmware antigo que volta a avisar, a zona do clique
+gravada, o endereço copiado, o «Testar à mão» que recusa com o Diagnóstico aberto ou a procura de
+um controle mandada a outro reprova uma destas réguas.
 """
 from __future__ import annotations
 
@@ -29,11 +30,9 @@ def a08() -> Any:
 
     a08_conexoes._DIAGNOSTICO = None
     a08_conexoes._TESTE = None
-    a08_conexoes._COMO_ATUALIZAR_ABERTO = False
     yield a08_conexoes
     a08_conexoes._DIAGNOSTICO = None
     a08_conexoes._TESTE = None
-    a08_conexoes._COMO_ATUALIZAR_ABERTO = False
 
 
 def _entrada(uniq: str, via: str, *, lx: int = 128, rx: int = 128, l2: int = 0, r2: int = 0,
@@ -79,10 +78,10 @@ def test_a_procura_e_a_mesma_em_todo_lugar_cabo_e_radio(a08: Any, uniq: str, via
     """D-3011-O-TESTE-VIRA-DIAGNOSTICO: a mesma procura de P1 a P4, no cabo e no rádio."""
     ficha = _procurar(a08, uniq, via, lx=135)
     itens = _por_titulo(ficha)
-    assert a08.resumo_do_diagnostico(ficha) == "2 coisas pedem atenção"
-    firmware = itens[f"Firmware 0x{LIMITE_DA_VIBRACAO_V2 - 1:04x}"]
-    assert firmware.estado == a08.AVISO and firmware.botao == "Como atualizar"
-    assert f"0x{LIMITE_DA_VIBRACAO_V2:04x}" in firmware.texto
+    assert a08.resumo_do_diagnostico(ficha) == "1 coisa pede atenção"
+    firmware = itens["Firmware"]
+    assert firmware.estado == a08.CERTO_NO_DIAGNOSTICO and not firmware.botao
+    assert firmware.texto == f"0x{LIMITE_DA_VIBRACAO_V2 - 1:04x}"
     esquerdo = itens["Analógico esquerdo"]
     assert esquerdo.estado == a08.AVISO and esquerdo.botao == "Corrigir"
     assert "6% de desvio" in esquerdo.texto
@@ -139,46 +138,31 @@ def test_a_zona_que_ja_cobre_o_desvio_nao_pede_correcao(a08: Any) -> None:
     assert not [i for i in ficha.itens if i.gesto == "diagnostico-corrigir"]
 
 
-TABELA = """# comentário
-modelo,mais_nova_conhecida,conferida_em,fonte
-dualsense,0x0630,01/12/2026,lido de um controle atualizado pelo PS5
-dualsense-edge,0x0700,,
-"""
+@pytest.mark.parametrize(
+    "lida", [0x0100, LIMITE_DA_VIBRACAO_V2 - 1, LIMITE_DA_VIBRACAO_V2, 0x0630])
+@pytest.mark.parametrize("edge", [False, True])
+def test_o_firmware_so_se_mostra_nunca_avisa(a08: Any, lida: int, edge: bool) -> None:
+    """A versão lida, antiga ou nova, DualSense ou Edge: uma linha de «Tudo certo» sem botão."""
+    ficha = a08.ficha_do_diagnostico(None, {"firmware": lida, "edge": edge}, "x", 0)
+    item = _por_titulo(ficha)["Firmware"]
+    assert (item.texto, item.estado) == (f"0x{lida:04x}", a08.CERTO_NO_DIAGNOSTICO)
+    assert not item.botao and not item.gesto
+    assert not [i for i in ficha.avisos if "irmware" in i.titulo]
+    html = a08.html_do_diagnostico_da_ficha(ficha)
+    for frase in ("Anterior ao", "Há a 0x", "mais nova", "Como atualizar",
+                  "PlayStation Accessories"):
+        assert frase not in html, frase
 
 
-def test_a_tabela_so_vale_com_fonte(a08: Any) -> None:
-    assert a08.firmware_mais_novo_conhecido(False, TABELA) == 0x0630
-    assert a08.firmware_mais_novo_conhecido(True, TABELA) is None
-    assert a08.firmware_mais_novo_conhecido(False, "modelo,mais_nova_conhecida,conferida_em,"
-                                                   "fonte\ndualsense,,,\n") is None
-
-
-def test_toda_linha_preenchida_da_tabela_do_produto_tem_fonte(a08: Any) -> None:
-    import csv
+def test_a_tabela_da_versao_mais_nova_e_o_gesto_do_firmware_nao_existem_mais(a08: Any) -> None:
     import pathlib
 
-    caminho = pathlib.Path(__file__).resolve().parents[2] / a08.TABELA_DO_FIRMWARE
-    linhas = [ln for ln in caminho.read_text(encoding="utf-8").splitlines()
-              if ln.strip() and not ln.startswith("#")]
-    modelos = set()
-    for linha in csv.DictReader(linhas):
-        modelos.add(linha["modelo"])
-        if linha["mais_nova_conhecida"].strip():
-            assert linha["fonte"].strip() and linha["conferida_em"].strip(), linha
-            int(linha["mais_nova_conhecida"], 16)
-    assert modelos == {"dualsense", "dualsense-edge"}
+    from hefesto_dualsense4unix.interface import pacotes
 
-
-def test_o_firmware_mais_velho_que_o_da_tabela_avisa_e_o_igual_fica_certo(a08: Any) -> None:
-    velho = a08.ficha_do_diagnostico(None, {"firmware": 0x0620}, "x", 0, mais_nova=0x0630)
-    igual = a08.ficha_do_diagnostico(None, {"firmware": 0x0630}, "x", 0, mais_nova=0x0630)
-    sem_tabela = a08.ficha_do_diagnostico(None, {"firmware": 0x0630}, "x", 0)
-    edge = a08.ficha_do_diagnostico(None, {"firmware": 1, "edge": True}, "x", 0)
-    assert _por_titulo(velho)["Firmware 0x0620"].estado == a08.AVISO
-    assert "Há a 0x0630" in _por_titulo(velho)["Firmware 0x0620"].texto
-    assert _por_titulo(igual)["Firmware 0x0630"].estado == a08.CERTO_NO_DIAGNOSTICO
-    assert _por_titulo(sem_tabela)["Firmware 0x0630"].estado == a08.CERTO_NO_DIAGNOSTICO
-    assert _por_titulo(edge)["Firmware 0x0001"].estado == a08.CERTO_NO_DIAGNOSTICO
+    raiz = pathlib.Path(__file__).resolve().parents[2]
+    assert not (raiz / "docs" / "data" / "firmware-do-controle.csv").exists()
+    assert not hasattr(a08, "firmware_mais_novo_conhecido")
+    assert ("08-conexoes.html", "diagnostico-firmware") not in pacotes.GESTOS
 
 
 def test_a_bateria_acabando_avisa_e_a_que_carrega_nao(a08: Any) -> None:
@@ -280,15 +264,6 @@ def test_o_seletor_troca_o_examinado_e_a_procura_comeca_do_zero(a08: Any) -> Non
         "diagnostico-quem"]
     assert a08._DIAGNOSTICO.leu
     assert "aa:bb:cc" not in campos["diagnostico-lista"]
-
-
-def test_como_atualizar_diz_onde_a_atualizacao_se_faz(a08: Any) -> None:
-    ctx = _examinado(a08, MESA[0], 128)
-    antes = a08.campos_do_diagnostico(ctx)["diagnostico-lista"]
-    a08.diagnostico_firmware(ctx, {}, _Ponte())
-    depois = a08.campos_do_diagnostico(ctx)["diagnostico-lista"]
-    assert "não grava firmware" not in antes and "não grava firmware" in depois
-    assert "PlayStation Accessories" in depois
 
 
 def test_vibrar_do_diagnostico_toca_os_dois_motores_do_examinado(

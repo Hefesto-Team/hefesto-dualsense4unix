@@ -119,7 +119,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "diagnostico": "abre a janela do diagnóstico daquele controle — é da tela",
     "diagnostico-quem": "escolhe o controle examinado na janela do diagnóstico — é da tela",
     "diagnostico-de-novo": "zera a procura da janela do diagnóstico — é da tela",
-    "diagnostico-firmware": "mostra na linha do firmware onde a atualização se faz — é da tela",
     "diagnostico-corrigir": "grava `analogicos.zona_morta` na peça do controle examinado — é do "
                             "perfil e por controle; o ATO no aparelho é o do motor, o mesmo no "
                             "cabo e no rádio",

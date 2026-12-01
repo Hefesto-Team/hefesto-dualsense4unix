@@ -6496,9 +6496,9 @@ DICA_DO_TESTE = "Solte os analógicos e aperte cada botão"
 SEGUNDOS_DO_REPOUSO = 3.0
 SEGUNDOS_DE_CADA_MOTOR = 0.6
 FORCA_DO_TESTE_DOS_MOTORES = 200
+FIRMWARE_DO_ENSAIO = 0x0356
 DICA_DO_DESVIO = "Parado, ele deveria marcar perto de zero"
 DICA_DOS_BOTOES = "Os vistos acendem no desenho"
-DICA_DO_FIRMWARE_ANTIGO = "Atualize no PS5 ou no atualizador da Sony"
 DICA_DA_ZONA_MORTA = "Grava a zona morta só neste controle"
 DICA_DOS_MOTORES = "Vibra o esquerdo e depois o direito"
 DICA_DA_FICHA = "Copia o resultado, sem a identidade do controle"
@@ -6695,7 +6695,6 @@ def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora:
                    zona_atual: int = 0) -> FichaDoTeste:
     """A ficha do controle em teste. O que não se mediu ainda é travessão, nunca zero."""
     from hefesto_dualsense4unix.core import curva_do_analogico as curva
-    from hefesto_dualsense4unix.core.backend_pydualsense import conselho_do_firmware
 
     nada = TRAVESSAO_DA_LINHA
     leu = m is not None and m.leu
@@ -6740,10 +6739,7 @@ def ficha_do_teste(m: _Medida | None, entrada: dict[str, Any], nome: str, agora:
         and not isinstance(bateria, bool) else nada))
     versao = entrada.get("firmware")
     if isinstance(versao, int) and not isinstance(versao, bool):
-        antigo = conselho_do_firmware(versao, edge=bool(entrada.get("edge"))) is not None
-        linhas.append(LinhaDoTeste(
-            "Firmware", f"Antigo · 0x{versao:04x}" if antigo else f"0x{versao:04x}",
-            certo=not antigo, aviso=antigo, dica=DICA_DO_FIRMWARE_ANTIGO if antigo else ""))
+        linhas.append(LinhaDoTeste("Firmware", f"0x{versao:04x}"))
     else:
         linhas.append(LinhaDoTeste("Firmware", nada))
     return FichaDoTeste(nome=nome, linhas=tuple(linhas), zona_morta=zona, vistos=vistos)
@@ -6860,15 +6856,14 @@ def campos_do_teste(ctx: Contexto, agora: float | None = None) -> dict[str, str]
 
 
 def medida_do_ensaio() -> tuple[_Medida, dict[str, Any]]:
-    """A medida que o desenho mostra: o esquerdo a 6 %, doze botões e firmware antigo."""
+    """A medida que o desenho mostra: o esquerdo a 6 %, doze botões e o firmware lido."""
     from hefesto_dualsense4unix.core import curva_do_analogico as curva
-    from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
 
     apertos = [frozenset(curva.BOTOES_DO_TESTE[:12])]
     m = _Medida(uniq="", desde=0.0, repouso_e=[(curva.CENTRO + 7, curva.CENTRO)] * 30,
                 repouso_d=[(curva.CENTRO + 1, curva.CENTRO)] * 30, l2=[255], r2=[255],
                 apertos=apertos, dedos=2, leu=True)
-    return m, {"battery_pct": 64, "firmware": LIMITE_DA_VIBRACAO_V2 - 1}
+    return m, {"battery_pct": 64, "firmware": FIRMWARE_DO_ENSAIO}
 
 
 def desenho_do_teste(desenho_do_acionador: str) -> str:
@@ -7010,7 +7005,6 @@ def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 TITULO_DO_DIAGNOSTICO = "Diagnóstico"
 CAMPOS_DO_DIAGNOSTICO = ("diagnostico-quem", "diagnostico-lista")
-TABELA_DO_FIRMWARE = "docs/data/firmware-do-controle.csv"
 AVISO = "aviso"
 CERTO_NO_DIAGNOSTICO = "certo"
 A_CONFERIR = "conferir"
@@ -7018,9 +7012,6 @@ GRUPOS_DO_DIAGNOSTICO = ((CERTO_NO_DIAGNOSTICO, "Tudo certo"), (A_CONFERIR, "Par
 PROCURANDO = "Procurando: deixe os analógicos soltos"
 NADA_PEDE_ATENCAO = "Nada pede atenção"
 SEM_CONTROLE_NO_DIAGNOSTICO = "Escolha um controle ligado no topo"
-SAI_DA_SONY = "A atualização sai do PS5 ou do programa da Sony"
-COMO_ATUALIZAR = ("O Hefesto não grava firmware. No PS5: Configurações \u203a Acessórios "
-                  "\u203a Controles. No Windows: o PlayStation Accessories, da Sony")
 DESVIO_QUE_ANDA_SOZINHO = "o personagem anda sozinho em alguns jogos"
 DICA_DO_CORRIGIR = "Grava a zona morta que cobre o desvio, só neste controle"
 DICA_DO_COPIAR_O_DIAGNOSTICO = "Copia o resultado, sem a identidade do controle"
@@ -7059,15 +7050,13 @@ class FichaDoDiagnostico:
 
 
 _DIAGNOSTICO: _Medida | None = None
-_COMO_ATUALIZAR_ABERTO = False
 
 
 def comecar_o_diagnostico(uniq: str, agora: float | None = None) -> None:
     """O Diagnóstico do controle `uniq` procura do zero; o repouso conta a partir daqui."""
-    global _DIAGNOSTICO, _COMO_ATUALIZAR_ABERTO
+    global _DIAGNOSTICO
     with _TRAVA_DO_TESTE:
         _DIAGNOSTICO = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
-        _COMO_ATUALIZAR_ABERTO = False
 
 
 def acumular_o_diagnostico(entrada: dict[str, Any], agora: float) -> None:
@@ -7076,49 +7065,12 @@ def acumular_o_diagnostico(entrada: dict[str, Any], agora: float) -> None:
         _acumular(_DIAGNOSTICO, entrada, agora)
 
 
-def _versao_da_celula(celula: str) -> int | None:
-    limpa = celula.strip().lower().removeprefix("0x")
-    return int(limpa, 16) if re.fullmatch(r"[0-9a-f]{1,4}", limpa) else None
-
-
-def firmware_mais_novo_conhecido(edge: bool, texto: str | None = None) -> int | None:
-    """A versão mais nova conhecida do modelo, da tabela com fonte; `None` sem linha preenchida."""
-    import csv
-
-    if texto is None:
-        from hefesto_dualsense4unix.utils.repo_files import ler_arquivo_do_repo
-
-        texto = ler_arquivo_do_repo(TABELA_DO_FIRMWARE) or ""
-    linhas = [ln for ln in texto.splitlines() if ln.strip() and not ln.startswith("#")]
-    modelo = "dualsense-edge" if edge else MODELO_DUALSENSE
-    for linha in csv.DictReader(linhas):
-        if (linha.get("modelo") or "").strip() == modelo and (linha.get("fonte") or "").strip():
-            return _versao_da_celula(linha.get("mais_nova_conhecida") or "")
-    return None
-
-
-def _item_do_firmware(entrada: dict[str, Any], como_atualizar: bool,
-                      mais_nova: int | None) -> ItemDoDiagnostico:
-    from hefesto_dualsense4unix.core.backend_pydualsense import (
-        LIMITE_DA_VIBRACAO_V2,
-        conselho_do_firmware,
-    )
-
+def _item_do_firmware(entrada: dict[str, Any]) -> ItemDoDiagnostico:
+    """A versão que a conexão leu e mais nada: nenhum aviso, nenhuma comparação."""
     versao = entrada.get("firmware")
     if not isinstance(versao, int) or isinstance(versao, bool):
         return ItemDoDiagnostico("Firmware", "Não lido neste controle", A_CONFERIR)
-    titulo = f"Firmware 0x{versao:04x}"
-    if conselho_do_firmware(versao, edge=bool(entrada.get("edge"))) is not None:
-        achado = f"Anterior ao 0x{LIMITE_DA_VIBRACAO_V2:04x}: o controle vibra no modo antigo"
-    elif mais_nova is not None and versao < mais_nova:
-        achado = f"Há a 0x{mais_nova:04x}"
-    else:
-        return ItemDoDiagnostico(
-            titulo, "É a mais nova conhecida" if mais_nova is not None else "Vibra no modo novo",
-            CERTO_NO_DIAGNOSTICO)
-    como = COMO_ATUALIZAR if como_atualizar else SAI_DA_SONY
-    return ItemDoDiagnostico(titulo, f"{achado}. {como}", AVISO, gesto="diagnostico-firmware",
-                             botao="Como atualizar")
+    return ItemDoDiagnostico("Firmware", f"0x{versao:04x}", CERTO_NO_DIAGNOSTICO)
 
 
 def _itens_dos_analogicos(m: _Medida | None, agora: float,
@@ -7226,11 +7178,10 @@ def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
 
 
 def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
-                         zona_atual: int = 0, como_atualizar: bool = False,
-                         mais_nova: int | None = None) -> FichaDoDiagnostico:
+                         zona_atual: int = 0) -> FichaDoDiagnostico:
     """O que o Hefesto já mede de um controle, em todo modo; o não lido fica «Para conferir»."""
     analogicos, zona, procurando = _itens_dos_analogicos(m, agora, zona_atual)
-    itens = [_item_do_firmware(entrada, como_atualizar, mais_nova), *analogicos,
+    itens = [_item_do_firmware(entrada), *analogicos,
              _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada)]
     ordem = {AVISO: 0, CERTO_NO_DIAGNOSTICO: 1, A_CONFERIR: 2}
     itens.sort(key=lambda i: ordem[i.estado])
@@ -7295,8 +7246,7 @@ def _ficha_de_agora(ctx: Contexto, agora: float) -> FichaDoDiagnostico | None:
         return None
     uniq = str(examinado[2].get("uniq") or "")
     return ficha_do_diagnostico(
-        _DIAGNOSTICO, examinado[2], examinado[1], agora, _zona_morta_de_agora(ctx, uniq),
-        _COMO_ATUALIZAR_ABERTO, firmware_mais_novo_conhecido(bool(examinado[2].get("edge"))))
+        _DIAGNOSTICO, examinado[2], examinado[1], agora, _zona_morta_de_agora(ctx, uniq))
 
 
 def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
@@ -7313,10 +7263,8 @@ def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str
 
 
 def entrada_do_ensaio_do_diagnostico() -> dict[str, Any]:
-    """O controle que o desenho mostra: firmware antigo, USB, carregando e o esquerdo a 6 %."""
-    from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
-
-    return {"firmware": LIMITE_DA_VIBRACAO_V2 - 1, "transport": "usb", "battery_pct": 100,
+    """O controle que o desenho mostra: o firmware lido, USB, carregando e o esquerdo a 6 %."""
+    return {"firmware": FIRMWARE_DO_ENSAIO, "transport": "usb", "battery_pct": 100,
             "battery_state": "carregando", "hz_movimento": 250.0, "haptica_alcanca": True,
             "lightbar_rgb": [255, 0, 0], "speaker": {"muted": False}}
 
@@ -7374,14 +7322,6 @@ def diagnostico_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def diagnostico_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """«Procurar de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
     comecar_o_diagnostico(_uniq_do_diagnostico(ctx))
-
-
-@gesto("08-conexoes.html", "diagnostico-firmware")
-def diagnostico_firmware(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Como atualizar»: a linha do firmware passa a dizer onde a atualização se faz."""
-    global _COMO_ATUALIZAR_ABERTO
-    _uniq_do_diagnostico(ctx)
-    _COMO_ATUALIZAR_ABERTO = True
 
 
 @gesto("08-conexoes.html", "diagnostico-corrigir", grava="perfil.analogicos.set")

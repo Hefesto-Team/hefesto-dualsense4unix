@@ -30,3 +30,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 03-gatilhos.html
 - **01/12/2026** — a linha «Intensidade do gatilho» copia o deslizante da Vibração 05-a: o número encosta no deslizante (o vão entre os dois cai de 8 para 6 px) e o deslizante cresce de 103 para 121 px no tamanho do desenho, de 35 para 53 px na janela estreita. Até publicar, o produto continua com o deslizante curto e o vão de 8 px.
+
+## 08-conexoes.html
+- **01/12/2026** — o Diagnóstico só mostra a versão do firmware: a linha entra em «Tudo certo» com a versão lida, sem «Anterior ao 0x0224», sem «Há a 0x…», sem o botão «Como atualizar», e a dica do botão «Diagnóstico» deixa de dizer «e avisa do firmware». Até publicar, a janela viva já mostra só a versão (o conteúdo vem do produto), mas a página publicada ainda traz o exemplo antigo da janela com o aviso do firmware e a dica do botão com «e avisa do firmware».
