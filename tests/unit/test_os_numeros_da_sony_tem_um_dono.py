@@ -44,12 +44,12 @@ def _arvore(tmp_path: Path, **arquivos: str) -> Path:
 
 def test_o_literal_fora_do_dono_sobe_a_contagem_e_reprova_acima_do_piso(tmp_path: Path) -> None:
     limpa = _arvore(tmp_path / "a", modulo="X = 1\n")
-    assert catraca.main(["--raiz", str(limpa), "--piso", "0"]) == 0
+    assert catraca.main(["--raiz", str(limpa), "--piso", "0", "--piso-do-texto", "0"]) == 0
 
     suja = _arvore(tmp_path / "b", modulo="VID = 0x0CE6\nOUTRO = (0x054c, 0x0df2)\n")
     assert len(catraca.linhas_com_o_literal(suja)) == 2
-    assert catraca.main(["--raiz", str(suja), "--piso", "1"]) == 1
-    assert catraca.main(["--raiz", str(suja), "--piso", "2"]) == 0
+    assert catraca.main(["--raiz", str(suja), "--piso", "1", "--piso-do-texto", "0"]) == 1
+    assert catraca.main(["--raiz", str(suja), "--piso", "2", "--piso-do-texto", "0"]) == 0
 
 
 @pytest.mark.parametrize(
@@ -75,8 +75,48 @@ def test_piso_folgado_tambem_reprova_porque_a_catraca_so_desce(
 ) -> None:
     raiz = _arvore(tmp_path, modulo="VID = 0x0CE6\n")
 
-    assert catraca.main(["--raiz", str(raiz), "--piso", "5"]) == 1
+    assert catraca.main(["--raiz", str(raiz), "--piso", "5", "--piso-do-texto", "0"]) == 1
     assert "Baixe PISO para 1" in capsys.readouterr().out
+
+
+def test_a_forma_em_texto_conta_na_segunda_catraca_e_a_docstring_e_o_comentario_nao(
+    tmp_path: Path,
+) -> None:
+    raiz = _arvore(
+        tmp_path,
+        modulo=(
+            '"""O 054c:0ce6 da docstring não conta."""\n'
+            "# 057e no comentário também não\n"
+            'VID = "054c"\n'
+            'QUIRK = "054c:0ce6:gn"\n'
+            'PREFIXO = "02fe"\n'
+            'PHYS = "hefesto-vpad"\n'
+            "XBOX = (0x045E, 0x028E)\n"
+            "ANO = 2009\n"
+        ),
+    )
+
+    achados = catraca.linhas_com_a_forma_em_texto(raiz)
+    assert [numero for _, numero in achados] == [3, 4, 5, 6, 7]
+    assert catraca.main(["--raiz", str(raiz), "--piso", "0", "--piso-do-texto", "4"]) == 1
+    assert catraca.main(["--raiz", str(raiz), "--piso", "0", "--piso-do-texto", "5"]) == 0
+
+
+def test_o_inteiro_da_sony_fica_com_a_primeira_catraca_so(tmp_path: Path) -> None:
+    raiz = _arvore(tmp_path, modulo="VID = 0x054C\nPID = 0x2009\n")
+
+    assert len(catraca.linhas_com_o_literal(raiz)) == 1
+    arquivo = "src/hefesto_dualsense4unix/modulo.py"
+    assert catraca.linhas_com_a_forma_em_texto(raiz) == [(arquivo, 2)]
+
+
+def test_piso_folgado_do_texto_reprova_e_pede_para_baixar(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raiz = _arvore(tmp_path, modulo='VID = "054c"\n')
+
+    assert catraca.main(["--raiz", str(raiz), "--piso", "0", "--piso-do-texto", "3"]) == 1
+    assert "Baixe PISO_DO_TEXTO para 1" in capsys.readouterr().out
 
 
 def test_sem_src_a_catraca_diz_nao_medido(

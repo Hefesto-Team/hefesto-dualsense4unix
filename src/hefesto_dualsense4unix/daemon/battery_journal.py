@@ -84,6 +84,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core import formas_do_endereco as _formas
+from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -92,7 +93,7 @@ RAIZ_POWER_SUPPLY = Path("/sys/class/power_supply")
 
 PREFIXO_NO_KERNEL = "ps-controller-battery-"
 
-PREFIXO_DO_VPAD = "02fe"
+PREFIXO_DO_VPAD = PREFIXO_DO_UNIQ_DO_PAD
 
 INTERVALO_SONDA_S = 30.0
 

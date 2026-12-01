@@ -66,7 +66,14 @@ from typing import Any
 
 from hefesto_dualsense4unix.core import ds_output_report as rep
 from hefesto_dualsense4unix.core import system_check
-from hefesto_dualsense4unix.core.numeros_da_sony import BOTOES2_DA_ROUPA, roupa_normalizada
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    BOTOES2_DA_ROUPA,
+    HID_PHYS_DO_PAD,
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    VENDOR_SONY,
+    roupa_normalizada,
+)
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import o_cabo_em_espera, pad_usb, usb_pai
 from hefesto_dualsense4unix.utils import sd_notify
@@ -98,10 +105,10 @@ UHID_EVENT_SIZE = 4 + _CREATE2_HEAD + HID_MAX_DESCRIPTOR_SIZE
 
 BUS_USB = 0x03
 
-DUALSENSE_VENDOR = 0x054C
-DUALSENSE_PRODUCT = 0x0CE6
+DUALSENSE_VENDOR = VENDOR_SONY
+DUALSENSE_PRODUCT = PID_DUALSENSE
 
-VPAD_PRODUCT = 0x0DF2
+VPAD_PRODUCT = PID_DUALSENSE_EDGE
 
 _FEATURE_SIZES: tuple[tuple[int, int], ...] = ((0x05, 41), (0x09, 20), (0x20, 64))
 
@@ -277,7 +284,7 @@ _BIND_POLL_INTERVAL_S = 0.01
 
 _BIND_SETTLE_S = 0.05
 
-VPAD_HID_PHYS = "hefesto-vpad"
+VPAD_HID_PHYS = HID_PHYS_DO_PAD
 
 
 VPAD_MAC_PREFIXO = "02:fe"

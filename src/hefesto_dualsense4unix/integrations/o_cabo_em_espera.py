@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core import formas_do_endereco as _formas
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE_EDGE_TEXTO,
+    PID_DUALSENSE_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.integrations import pad_usb
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -24,7 +29,10 @@ REGRAS_QUE_RELIGAM: tuple[str, ...] = (
     f"/lib/udev/rules.d/{NOME_DA_REGRA}",
 )
 
-_FORMA_DO_CABO = re.compile(r"^0003:054C:(0CE6|0DF2)\.[0-9A-F]{4,}$")
+_FORMA_DO_CABO = re.compile(
+    rf"^0003:{VID_SONY_TEXTO.upper()}:({PID_DUALSENSE_TEXTO.upper()}|{PID_DUALSENSE_EDGE_TEXTO.upper()})"
+    r"\.[0-9A-F]{4,}$"
+)
 
 _RE_HID_UNIQ = re.compile(r"^HID_UNIQ=(.*)$", re.MULTILINE)
 

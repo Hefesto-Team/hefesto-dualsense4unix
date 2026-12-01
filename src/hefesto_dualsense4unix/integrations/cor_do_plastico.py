@@ -99,6 +99,11 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    VENDOR_SONY,
+)
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
@@ -140,11 +145,11 @@ TABELA_DAS_CORES = encontrar_arquivo_do_repo(CAMINHO_DA_TABELA) or (
 _ZONAS_DO_TOM = ("casca_esq", "casca_dir")
 
 MODELOS: dict[int, str] = {
-    0x0CE6: "DualSense",
-    0x0DF2: "DualSense Edge",
+    PID_DUALSENSE: "DualSense",
+    PID_DUALSENSE_EDGE: "DualSense Edge",
 }
 
-MODELO_GENERICO = MODELOS[0x0CE6]
+MODELO_GENERICO = MODELOS[PID_DUALSENSE]
 
 _GRAFIAS_DE_ANTES: dict[str, str] = {
     "spider-man 2": "Z2",
@@ -164,7 +169,7 @@ _BUS_BLUETOOTH = 0x0005
 CABO = "cabo"
 RADIO = "rádio"
 
-_VID_SONY = 0x054C
+_VID_SONY = VENDOR_SONY
 
 
 class PedidoRecusadoError(Exception):

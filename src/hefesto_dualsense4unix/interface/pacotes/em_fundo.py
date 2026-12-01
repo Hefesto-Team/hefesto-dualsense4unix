@@ -16,6 +16,8 @@ import time
 from collections.abc import Callable, Iterator
 from typing import Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import VID_SONY_TEXTO
+
 from . import fios, perfil
 
 _FUNDO: dict[str, tuple[float, Any]] = {}
@@ -189,4 +191,4 @@ def e_controle_do_bluez(a: Any) -> bool:
     icone = str(getattr(a, "icone", "") or "")
     if icone:
         return icone == "input-gaming"
-    return "V054C" in str(getattr(a, "modalias", "") or "").upper()
+    return f"V{VID_SONY_TEXTO.upper()}" in str(getattr(a, "modalias", "") or "").upper()

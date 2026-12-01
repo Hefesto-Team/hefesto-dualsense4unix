@@ -133,6 +133,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE_EDGE_TEXTO,
+    PID_DUALSENSE_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.integrations import bluez_dbus
 from hefesto_dualsense4unix.integrations.conexao_zumbi import (
     PONTE_INSTALADA,
@@ -203,7 +208,10 @@ ENTERROU_O_QUE_SAIU_POR_FORA = "gravou a lápide de um pareamento tirado por for
 
 ICONE_DE_CONTROLE = "input-gaming"
 
-_MODALIAS_QUE_O_DAEMON_MEDE = re.compile(r"v054Cp(0CE6|0DF2)", re.IGNORECASE)
+_MODALIAS_QUE_O_DAEMON_MEDE = re.compile(
+    rf"v{VID_SONY_TEXTO.upper()}p({PID_DUALSENSE_TEXTO.upper()}|{PID_DUALSENSE_EDGE_TEXTO.upper()})",
+    re.IGNORECASE,
+)
 
 
 PRAZO_DA_TRAVA_DO_GESTO_S = 5.0

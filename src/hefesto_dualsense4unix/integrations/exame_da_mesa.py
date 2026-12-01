@@ -47,6 +47,11 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    VID_MICROSOFT_TEXTO,
+    VID_NINTENDO_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.integrations import bateria_do_computador
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -246,7 +251,9 @@ def regra_que_o_kmod_le(nome: str, raiz: Path = Path("/")) -> Path | None:
     return None
 
 
-VENDORES_QUE_A_CASA_ACORDA = frozenset({"054c", "057e", "2dc8", "045e"})
+VENDORES_QUE_A_CASA_ACORDA = frozenset(
+    {VID_SONY_TEXTO, VID_NINTENDO_TEXTO, "2dc8", VID_MICROSOFT_TEXTO}
+)
 CLASSE_DO_ADAPTADOR = "e0"
 
 
@@ -647,9 +654,11 @@ RAIZ_USB = Path("/sys/bus/usb/devices")
 
 CLASSE_DE_HUB = "09"
 
-VID_DA_SONY = "054c"
+VID_DA_SONY = VID_SONY_TEXTO
 
-VIDS_DE_CONTROLE = frozenset({"054c", "057e", "045e", "2dc8", "0f0d", "20d6", "28de"})
+VIDS_DE_CONTROLE = frozenset(
+    {VID_SONY_TEXTO, VID_NINTENDO_TEXTO, VID_MICROSOFT_TEXTO, "2dc8", "0f0d", "20d6", "28de"}
+)
 
 TRIPLA_DO_ADAPTADOR = ("e0", "01", "01")
 

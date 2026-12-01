@@ -110,6 +110,10 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PIDS_DE_CONTROLE_DA_SONY_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.integrations import receptor_sem_fio as _receptor_sem_fio
 from hefesto_dualsense4unix.utils.texto_do_sysfs import ler_texto
 
@@ -202,9 +206,9 @@ _ESPECIE_POR_CLASSE: dict[str, str] = {
 }
 
 
-VID_DA_SONY = "054c"
+VID_DA_SONY = VID_SONY_TEXTO
 
-PIDS_DE_CONTROLE_DA_SONY = frozenset({"0ce6", "0df2", "05c4", "09cc"})
+PIDS_DE_CONTROLE_DA_SONY = PIDS_DE_CONTROLE_DA_SONY_TEXTO
 
 
 @dataclass(frozen=True)

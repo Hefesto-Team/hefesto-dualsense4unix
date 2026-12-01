@@ -121,10 +121,14 @@ from dataclasses import dataclass, replace
 
 from hefesto_dualsense4unix.core import banco_do_udev
 from hefesto_dualsense4unix.core import formas_do_endereco as _formas
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PAR_DUALSENSE_EDGE_TEXTO,
+    PAR_DUALSENSE_TEXTO,
+)
 from hefesto_dualsense4unix.integrations.usb_pai import RAIZ_HIDRAW
 
 RAIZ_UHID = "/sys/devices/virtual/misc/uhid"
-_IDS_DUALSENSE = ("054C:0CE6", "054C:0DF2")
+_IDS_DUALSENSE = (PAR_DUALSENSE_TEXTO.upper(), PAR_DUALSENSE_EDGE_TEXTO.upper())
 
 CONFIANCA_LIMPA = "limpa"
 CONFIANCA_SUSPEITA = "suspeita"

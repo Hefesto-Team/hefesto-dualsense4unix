@@ -53,6 +53,11 @@ from hefesto_dualsense4unix.core.led_control import (
     degrau_do_brilho_das_luzes,
     reescalar,
 )
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    HID_PHYS_DO_PAD,
+    PID_DUALSENSE_EDGE,
+    PREFIXO_DO_UNIQ_DO_PAD,
+)
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 from hefesto_dualsense4unix.core.trigger_effects import (
@@ -69,7 +74,7 @@ from hefesto_dualsense4unix.utils.numero_do_ambiente import numero_do_ambiente
 
 logger = get_logger(__name__)
 _SEQUENCIA_DO_LED = itertools.count()
-DUALSENSE_EDGE_PID = 0x0DF2
+DUALSENSE_EDGE_PID = PID_DUALSENSE_EDGE
 
 KERNEL_DEFAULT_BLUE: tuple[int, int, int] = (0, 0, 128)
 
@@ -563,8 +568,8 @@ def _opener_que_confere(
     return _abrir
 
 
-_VPAD_PHYS = "hefesto-vpad"
-_VPAD_UNIQ_PREFIX = "02fe"
+_VPAD_PHYS = HID_PHYS_DO_PAD
+_VPAD_UNIQ_PREFIX = PREFIXO_DO_UNIQ_DO_PAD
 
 
 def _hidraw_uevent(node: str) -> dict[str, str]:

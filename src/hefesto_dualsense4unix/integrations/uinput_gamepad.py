@@ -53,6 +53,15 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, NamedTuple, Protocol
 
 from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO, LIMIAR_DO_GATILHO_SOLTO
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    PID_NINTENDO_PRO,
+    PID_XBOX360,
+    VENDOR_MICROSOFT,
+    VENDOR_NINTENDO,
+    VENDOR_SONY,
+)
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import classe_do_rumble
 from hefesto_dualsense4unix.utils import sd_notify
@@ -61,21 +70,21 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-XBOX360_VENDOR = 0x045E
-XBOX360_PRODUCT = 0x028E
+XBOX360_VENDOR = VENDOR_MICROSOFT
+XBOX360_PRODUCT = PID_XBOX360
 XBOX360_NAME = "Microsoft X-Box 360 pad (Hefesto - Dualsense4Unix virtual)"
 
-DUALSENSE_VENDOR = 0x054C
-DUALSENSE_PRODUCT = 0x0CE6
+DUALSENSE_VENDOR = VENDOR_SONY
+DUALSENSE_PRODUCT = PID_DUALSENSE
 DUALSENSE_NAME = "Sony Interactive Entertainment DualSense Wireless Controller"
 
-DUALSENSE_EDGE_PRODUCT = 0x0DF2
+DUALSENSE_EDGE_PRODUCT = PID_DUALSENSE_EDGE
 DUALSENSE_EDGE_NAME = (
     "Sony Interactive Entertainment DualSense Edge Wireless Controller"
 )
 
-NINTENDO_VENDOR = 0x057E
-NINTENDO_PROCON_PRODUCT = 0x2009
+NINTENDO_VENDOR = VENDOR_NINTENDO
+NINTENDO_PROCON_PRODUCT = PID_NINTENDO_PRO
 NINTENDO_PROCON_NAME = (
     "Nintendo Co., Ltd. Pro Controller (Hefesto - Dualsense4Unix virtual)"
 )

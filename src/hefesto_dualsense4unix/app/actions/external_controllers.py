@@ -31,15 +31,23 @@ from __future__ import annotations
 from typing import Any
 
 from hefesto_dualsense4unix.core.linhagem_nintendo import OUIS_CLONE
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PAR_NINTENDO_PRO_TEXTO,
+    PAR_XBOX360_TEXTO,
+    PIDS_DUALSHOCK_4_TEXTO,
+    VID_MICROSOFT_TEXTO,
+    VID_NINTENDO_TEXTO,
+    VID_SONY_TEXTO,
+)
 
 _IDENTITY_FIELD = "identity"
 
 _TYPE_BY_VIDPID: dict[str, str] = {
-    "057e:2009": "Pro Controller (modo Switch)",
+    PAR_NINTENDO_PRO_TEXTO: "Pro Controller (modo Switch)",
     "057e:2017": "Pro Controller (modo Switch)",
     "057e:2006": "Joy-Con (E)",
     "057e:2007": "Joy-Con (D)",
-    "045e:028e": "Xbox 360",
+    PAR_XBOX360_TEXTO: "Xbox 360",
     "045e:02ea": "Xbox One",
     "045e:02fd": "Xbox One (Bluetooth)",
     "045e:0b12": "Xbox Series",
@@ -52,16 +60,16 @@ MARCA_XBOX = "Xbox"
 MARCA_8BITDO = "8BitDo"
 
 _VENDOR_BY_VID: dict[str, str] = {
-    "057e": MARCA_NINTENDO,
-    "045e": MARCA_XBOX,
+    VID_NINTENDO_TEXTO: MARCA_NINTENDO,
+    VID_MICROSOFT_TEXTO: MARCA_XBOX,
     "2dc8": MARCA_8BITDO,
     "0f0d": "HORI",
     "20d6": "PowerA",
     "28de": "Valve",
-    "054c": "Sony",
+    VID_SONY_TEXTO: "Sony",
 }
 
-_NINTENDO_MODE_VIDS = frozenset({"057e"})
+_NINTENDO_MODE_VIDS = frozenset({VID_NINTENDO_TEXTO})
 
 _BRAND_BY_OUI: dict[str, str] = dict.fromkeys(OUIS_CLONE, MARCA_8BITDO)
 
@@ -180,9 +188,11 @@ def chave_de_maquina(entry: dict[str, Any]) -> str | None:
 
 
 MARCA_SONY = "Sony"
-PIDS_DUALSHOCK_4 = frozenset({"05c4", "09cc"})
+PIDS_DUALSHOCK_4 = PIDS_DUALSHOCK_4_TEXTO
 MODELO_DUALSHOCK_4 = "DualShock 4"
-_MODELO_POR_VIDPID_DA_MARCA = {f"054c:{pid}": MODELO_DUALSHOCK_4 for pid in PIDS_DUALSHOCK_4}
+_MODELO_POR_VIDPID_DA_MARCA = {
+    f"{VID_SONY_TEXTO}:{pid}": MODELO_DUALSHOCK_4 for pid in PIDS_DUALSHOCK_4
+}
 
 
 def ganha_controle_virtual(entry: dict[str, Any]) -> bool:

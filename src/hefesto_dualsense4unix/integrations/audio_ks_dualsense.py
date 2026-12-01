@@ -111,15 +111,25 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    VENDOR_SONY,
+)
+
 KS = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
 
 CLASSE_USB = "{36FC9E60-C465-11CF-8056-444553540000}"
 
-VID_SONY = 0x054C
+VID_SONY = VENDOR_SONY
+
+ID_SONY_NO_REGISTRO = (
+    f"VID_{VID_SONY:04X}&PID_(?:{PID_DUALSENSE:04X}|{PID_DUALSENSE_EDGE:04X})"
+)
 
 MODELOS: dict[int, str] = {
-    0x0CE6: "DualSense Wireless Controller",
-    0x0DF2: "DualSense Edge Wireless Controller",
+    PID_DUALSENSE: "DualSense Wireless Controller",
+    PID_DUALSENSE_EDGE: "DualSense Edge Wireless Controller",
 }
 
 MARCADOR = "HEFESTOKS"
@@ -543,8 +553,9 @@ def _cabecalho(bloco: str) -> str:
 def _instancia_da_chave(cabecalho: str) -> str | None:
     """A última parte da instância, numa chave nossa ou legada — ou None."""
     m = re.match(
-        r"^\[System\\\\ControlSet001\\\\Enum\\\\USB\\\\VID_054C&PID_(?:0CE6|0DF2)"
-        r"\\\\([^\\\]]+)(?:\\\\[^\]]*)?\]$",
+        r"^\[System\\\\ControlSet001\\\\Enum\\\\USB\\\\"
+        + ID_SONY_NO_REGISTRO
+        + r"\\\\([^\\\]]+)(?:\\\\[^\]]*)?\]$",
         cabecalho,
         re.I,
     )
@@ -553,7 +564,9 @@ def _instancia_da_chave(cabecalho: str) -> str | None:
     m = re.match(
         r"^\[System\\\\ControlSet001\\\\Control\\\\DeviceClasses\\\\"
         + re.escape(KS)
-        + r"\\\\##\?#USB#VID_054C&PID_(?:0CE6|0DF2)#([^#]+)#",
+        + r"\\\\##\?#USB#"
+        + ID_SONY_NO_REGISTRO
+        + r"#([^#]+)#",
         cabecalho,
         re.I,
     )
@@ -607,8 +620,9 @@ def data4_do_dono(texto_sem_os_nossos: str, controle: Controle) -> list[bytes]:
 
 
 _ENUM_SONY = re.compile(
-    r"^\[System\\\\ControlSet001\\\\Enum\\\\USB\\\\VID_054C&PID_(?:0CE6|0DF2)"
-    r"\\\\[^\\\]]+\]$",
+    r"^\[System\\\\ControlSet001\\\\Enum\\\\USB\\\\"
+    + ID_SONY_NO_REGISTRO
+    + r"\\\\[^\\\]]+\]$",
     re.I,
 )
 _CONTAINER_DO_BLOCO = re.compile(r'^"ContainerId"="(\{[^}]+\})"$', re.I | re.M)
@@ -671,7 +685,7 @@ def _esc(valor: str) -> str:
 
 def blocos_do_controle(controle: Controle, data4s: list[bytes], carimbo: int) -> list[str]:
     """Os quatro blocos por variante, no formato do `system.reg`."""
-    base_id = f"USB\\VID_054C&PID_{controle.pid:04X}"
+    base_id = f"USB\\VID_{VID_SONY:04X}&PID_{controle.pid:04X}"
     saida: list[str] = []
     for n, d4 in enumerate(data4s):
         inst = f"{base_id}\\{MARCADOR}&{controle.bus:03d}&{controle.dev:03d}&{n}"

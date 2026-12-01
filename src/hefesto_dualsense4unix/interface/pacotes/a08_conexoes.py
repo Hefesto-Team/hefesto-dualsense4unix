@@ -26,6 +26,12 @@ import time
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE_EDGE_TEXTO,
+    PID_DUALSENSE_TEXTO,
+    PIDS_DUALSHOCK_4_TEXTO,
+    VID_SONY_TEXTO,
+)
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.interface import dados_do_mapa as _dados_do_mapa
 from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
@@ -1636,7 +1642,7 @@ def alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     É o `title` do número e do aparelho de cada cartão (*"Escolhe só este controle: a luz, os
     gatilhos e a vibração passam a mirar nele. A fita do topo passa a apontar para ele."*), e
     `controller.target.set` faz isso (`_handle_controller_target_set`,
-    `daemon/ipc_handlers.py:3702`: *"Define o ALVO das ações de output"*), o método do
+    `daemon/ipc_handlers.py:3703`: *"Define o ALVO das ações de output"*), o método do
     seletor da GUI estável (`app/actions/status_actions.py`). Sem função no `ipc_bridge` (degrau 3
     da ponte), passa pelo mesmo `_safe_call` e timeout.
 
@@ -2926,8 +2932,8 @@ def _o_rascunho() -> _Rascunho:
     return r
 
 
-BOTOES_DE_PAREAR = {"0ce6": "PS + Create", "0df2": "PS + Create",
-                    "05c4": "PS + Share", "09cc": "PS + Share"}
+BOTOES_DE_PAREAR = {PID_DUALSENSE_TEXTO: "PS + Create", PID_DUALSENSE_EDGE_TEXTO: "PS + Create",
+                    **dict.fromkeys(sorted(PIDS_DUALSHOCK_4_TEXTO), "PS + Share")}
 ICONE_DO_CUSTO = {"mic": "mic", "som": "som", "haptica": "vibra"}
 NOME_DO_CUSTO = {"mic": "microfone", "som": "som", "haptica": "vibração"}
 COR_DO_TIPO = {
@@ -3034,7 +3040,7 @@ def como_se_chama(ap: dict[str, Any]) -> str:
 
 def _produto_do_modalias(modalias: object) -> str:
     """``bluetooth:v054Cp0CE6d0100`` → ``0ce6``; ``""`` quando não é Sony."""
-    m = re.search(r"v054Cp([0-9A-F]{4})", str(modalias or ""), re.I)
+    m = re.search("v" + VID_SONY_TEXTO.upper() + r"p([0-9A-F]{4})", str(modalias or ""), re.I)
     return m.group(1).lower() if m else ""
 
 
@@ -5320,7 +5326,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
         endereco = nome_do_jogador.mac(a.endereco)
         adaptador = endereco_do_caminho.get(str(a.adaptador), "")
         if (not a.conectado or not adaptador or _so_hex(endereco) in vistos
-                or "V054C" in str(getattr(a, "modalias", "")).upper()):
+                or f"V{VID_SONY_TEXTO.upper()}" in str(getattr(a, "modalias", "")).upper()):
             continue
         a_declarada = _tipo_que_o_usuario_disse(endereco)
         fora.append({"id": endereco,

@@ -18,6 +18,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    PID_DUALSENSE_EDGE_TEXTO,
+    PID_DUALSENSE_TEXTO,
+)
+
 try:
     from .api_de_entrada import escolher_executavel
     from .ficha_declarada import (
@@ -57,8 +62,8 @@ except ImportError:  # pragma: no cover
 
 logger = get_logger(__name__)
 
-ROUPA_DO_EDGE = "0df2"
-ROUPA_DO_COMUM = "0ce6"
+ROUPA_DO_EDGE = PID_DUALSENSE_EDGE_TEXTO
+ROUPA_DO_COMUM = PID_DUALSENSE_TEXTO
 
 _NOMES_DO_PERFIL = (b"PlayStation5", b"DualSense")
 _LETRAS_DE_NOME = frozenset(

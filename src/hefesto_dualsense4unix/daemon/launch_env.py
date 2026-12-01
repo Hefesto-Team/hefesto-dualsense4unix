@@ -71,6 +71,8 @@ from typing import TYPE_CHECKING, Any
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PAR_DUALSENSE_FISICO,
+    PAR_NINTENDO_PRO,
+    PAR_XBOX360,
     ROUPA_COMUM,
     ROUPA_PADRAO,
     VENDOR_SONY,
@@ -173,8 +175,8 @@ def _listas_sem_a_roupa(roupa: int) -> tuple[str, str]:
 
 
 PAR_DA_MASCARA: dict[str, tuple[int, int]] = {
-    "xbox": (0x045E, 0x028E),
-    "nintendo": (0x057E, 0x2009),
+    "xbox": PAR_XBOX360,
+    "nintendo": PAR_NINTENDO_PRO,
 }
 
 

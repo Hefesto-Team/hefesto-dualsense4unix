@@ -20,6 +20,7 @@ from concurrent.futures import Future
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.utils.escrita_inteira import (
     escrever_inteiro,
     gravar_sem_parar_o_laco,
@@ -62,7 +63,7 @@ _MAC_RE = re.compile(
     r"^(?:[0-9a-fA-F]{12}|(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2})$"
 )
 
-_VPAD_MAC_PREFIX = "02fe"
+_VPAD_MAC_PREFIX = PREFIXO_DO_UNIQ_DO_PAD
 
 FRASE_SEM_CRACHA = (
     "Este controle não tem identificação estável: o Hefesto não vai "

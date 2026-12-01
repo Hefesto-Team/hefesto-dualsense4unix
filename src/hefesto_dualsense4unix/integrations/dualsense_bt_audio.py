@@ -31,6 +31,12 @@ from hefesto_dualsense4unix.core.ds_output_report import (
     BT_INPUT_CRC_SEED,
     bt_crc32,
 )
+from hefesto_dualsense4unix.core.numeros_da_sony import (
+    HID_PHYS_DO_PAD,
+    PID_DUALSENSE,
+    PID_DUALSENSE_EDGE,
+    VENDOR_SONY,
+)
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_PONTE_BT,
@@ -123,9 +129,9 @@ def status_de_audio(raw: bytes | bytearray) -> int | None:
 
 
 _BUS_BLUETOOTH = 0x05
-_VENDOR_SONY = 0x054C
-_PRODUTOS_DUALSENSE = (0x0CE6, 0x0DF2)
-_PHYS_VPAD = "hefesto-vpad"
+_VENDOR_SONY = VENDOR_SONY
+_PRODUTOS_DUALSENSE = (PID_DUALSENSE, PID_DUALSENSE_EDGE)
+_PHYS_VPAD = HID_PHYS_DO_PAD
 
 _SYSFS_HIDRAW = RAIZ_HIDRAW
 
