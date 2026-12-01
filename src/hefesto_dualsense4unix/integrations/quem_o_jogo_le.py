@@ -414,11 +414,6 @@ def nos_dos_pads_virtuais(
 
 
 def raiz_dos_processos() -> str:
-    """A raiz dos processos que a pergunta do jogo varre.
-
-    `RAIZ_PROC` posta à mão (a suíte a aponta para uma pasta vazia) vale primeiro; depois
-    `HEFESTO_RAIZ_PROC`; sem nenhuma, o `/proc` da máquina.
-    """
     return RAIZ_PROC or os.environ.get("HEFESTO_RAIZ_PROC") or "/proc"
 
 

@@ -434,11 +434,7 @@ class ProfileManager:
         return None
 
     def soltar_o_perfil(self) -> None:
-        """Nenhum perfil ativo: os ajustes do perfil saem, e o Modo Freestyle não muda.
-
-        O giro, o acelerômetro e o toque de cada controle voltam ao padrão do computador
-        (D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO), como em toda troca de perfil.
-        """
+        """Nenhum perfil ativo: os ajustes saem, os sensores voltam ao padrão, o Freestyle fica."""
         from hefesto_dualsense4unix.core import (
             ativacao_de_botao,
             curva_do_analogico,
