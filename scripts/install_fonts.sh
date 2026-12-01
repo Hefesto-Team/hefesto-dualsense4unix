@@ -176,7 +176,19 @@ remover() {
     fi
     if tem_familia "${FAMILIA_UI}" || tem_familia "${FAMILIA_MONO}"; then
         info "as famílias continuam disponíveis pelo pacote da distribuição —"
-        info "para tirá-las: sudo apt remove fonts-space-grotesk-ttf fonts-jetbrains-mono"
+        info "para tirá-las: $(comando_de_remover_o_pacote)"
+    fi
+}
+
+comando_de_remover_o_pacote() {
+    if command -v apt-get >/dev/null 2>&1; then
+        printf 'sudo apt remove fonts-space-grotesk-ttf fonts-jetbrains-mono\n'
+    elif command -v dnf >/dev/null 2>&1; then
+        printf 'sudo dnf remove jetbrains-mono-fonts\n'
+    elif command -v pacman >/dev/null 2>&1; then
+        printf 'sudo pacman -R ttf-jetbrains-mono\n'
+    else
+        printf 'remova pelo gerenciador de pacotes da sua distribuição\n'
     fi
 }
 

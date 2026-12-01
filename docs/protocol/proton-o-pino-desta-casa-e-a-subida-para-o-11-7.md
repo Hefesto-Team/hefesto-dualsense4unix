@@ -122,7 +122,7 @@ Steam fechada.
 
 ### O passo `[11c]` do install
 
-`install.sh:3882-3935` (`PROTON_PIN_PY`), o `--ensure` do passo `11a`, e `install.sh:4139-4164` (`PROTON_PIN_PY`), o `--lock` do passo `11c`, **ligado por default**, opt-out `--no-proton-pin`.
+`install.sh:3926-3979` (`PROTON_PIN_PY`), o `--ensure` do passo `11a`, e `install.sh:4183-4208` (`PROTON_PIN_PY`), o `--lock` do passo `11c`, **ligado por default**, opt-out `--no-proton-pin`.
 Roda `--ensure`, lê o `rc`, e só então `--lock`:
 
 | rc do `--ensure` | o que o install diz |
@@ -132,7 +132,7 @@ Roda `--ensure`, lê o `rc`, e só então `--lock`:
 | 3 (do `--lock`) | Steam aberta — trava ADIADA, com a instrução |
 | 8 | nenhum lançador de jogos instalado — nada baixado, e o vigia baixa quando um aparecer |
 
-E o doctor confere no fim (`check_proton_pin` em `scripts/doctor.sh:4016`), com
+E o doctor confere no fim (`check_proton_pin` em `scripts/doctor.sh:4024`), com
 `proton_pin_report` — read-only.
 
 ---
