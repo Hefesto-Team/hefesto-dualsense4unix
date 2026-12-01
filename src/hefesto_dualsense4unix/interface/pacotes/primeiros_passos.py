@@ -218,10 +218,7 @@ def _calcular(pagina: str, vez: int) -> None:
 
 
 def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
-    """Repinta só quando o conteúdo ou a aba muda; o disco se lê fora do fio da janela.
-
-    A aba nova nasce sem a caixa: o conteúdo vazio não vai à página.
-    """
+    """Repinta só com conteúdo ou aba nova (que nasce sem a caixa); o disco se lê fora do fio."""
     if pagina != TELA["aba"]:
         TELA["aba"], TELA["enviado"] = pagina, SEM_CAIXA
         TELA["lido_em"] = 0.0
