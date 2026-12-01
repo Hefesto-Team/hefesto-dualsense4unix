@@ -14,7 +14,9 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -91,6 +93,7 @@ def _rodar(
         "PARTES",
         "SAIDA",
         "PADRAO_QUE_TOCA",
+        "SUITE_TMP_DAS_FAIXAS",
     }
     amb = {k: v for k, v in os.environ.items() if k not in fora and not k.startswith("COV_")}
     marcas = tmp / "marcas"
@@ -414,3 +417,70 @@ def test_cada_filho_guarda_as_falhas_no_proprio_arquivo(tmp_path: Path) -> None:
         proprio = (saida / f"falhas-{n}.txt").read_text(encoding="utf-8").split()
         assert len([x for x in proprio if "::" in x]) == 1, (n, proprio)
     assert "testes vermelhos: 2" in feito.stdout, feito.stdout
+
+
+_SOCKET_NO_FUNDO = """\
+import os
+import socket
+from pathlib import Path
+
+
+def test_x():
+    tmp = os.environ["TMPDIR"]
+    (Path(os.environ["MARCAS"]) / "{nome}.tmp").write_text(tmp, encoding="utf-8")
+    resto = 107 - int(os.environ["TMP_DE_UMA_PARTE"]) - 1
+    caminho = str(Path(tmp) / ("s" * resto))
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.bind(caminho)
+    finally:
+        s.close()
+"""
+
+
+def _faixas_com_socket_no_fundo(tmp_path: Path, com_prefixo: bool) -> dict[str, Any]:
+    """Três faixas leves, cada uma liga um socket no caminho mais fundo que cabe numa parte só."""
+    raiz = tmp_path / "arvore"
+    _arvore(raiz, leves=3, tocam=0, com_semaforo=True)
+    for i in range(3):
+        nome = f"test_leve_{i:02d}"
+        (raiz / "tests" / "unit" / f"{nome}.py").write_text(
+            _SOCKET_NO_FUNDO.format(nome=nome), encoding="utf-8")
+    curto = Path(tempfile.mkdtemp(prefix="f", dir="/tmp"))
+    prefixo = f"{curto}/h"
+    env = {"SUITE_TMP_DAS_FAIXAS": prefixo} if com_prefixo else {}
+    try:
+        feito = _rodar(raiz, tmp_path, PARTES="3", PARTES_EM_PARALELO="3",
+                       VEZ_DO_PYTEST=_a_vez_da_casa(raiz),
+                       TMP_DE_UMA_PARTE=str(len(prefixo) + 1), **env)
+        tmps = sorted(p.read_text(encoding="utf-8")
+                      for p in (tmp_path / "marcas").glob("*.tmp"))
+        sobras = sorted(p.name for p in curto.iterdir())
+    finally:
+        shutil.rmtree(curto, ignore_errors=True)
+    return {"feito": feito, "tmps": tmps, "prefixo": prefixo, "sobras": sobras}
+
+
+def test_o_tmp_de_cada_faixa_tem_o_comprimento_do_de_uma_parte(tmp_path: Path) -> None:
+    """Com `SUITE_TMP_DAS_FAIXAS`, o TMPDIR da faixa é o prefixo e uma letra, e o socket cabe."""
+    r = _faixas_com_socket_no_fundo(tmp_path, com_prefixo=True)
+    feito, tmps = r["feito"], r["tmps"]
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    assert len(tmps) == 3 and len(set(tmps)) >= 2, tmps
+    assert all(t[:-1] == r["prefixo"] and t[-1] in "ABC" for t in tmps), tmps
+    assert r["sobras"] == [], f"o TMPDIR da faixa ficou para trás: {r['sobras']}"
+
+
+def test_sem_o_prefixo_o_tmp_aninhado_passa_do_socket(tmp_path: Path) -> None:
+    """A medida de antes, que fica: sem o prefixo, o mesmo socket não cabe no TMPDIR do lar."""
+    r = _faixas_com_socket_no_fundo(tmp_path, com_prefixo=False)
+    assert r["feito"].returncode == 1, r["feito"].stdout + r["feito"].stderr
+    assert r["tmps"] and all("/suite-lar-" in t for t in r["tmps"]), r["tmps"]
+
+
+def test_o_prefixo_fora_do_tmp_e_recusado(tmp_path: Path) -> None:
+    raiz = tmp_path / "arvore"
+    _arvore(raiz, leves=1, tocam=0, com_semaforo=True)
+    feito = _rodar(raiz, tmp_path, PARTES="1", PARTES_EM_PARALELO="3",
+                   VEZ_DO_PYTEST=_a_vez_da_casa(raiz), SUITE_TMP_DAS_FAIXAS="/var/tmp/h")
+    assert feito.returncode == 2 and "fica em /tmp" in feito.stdout, feito.stdout

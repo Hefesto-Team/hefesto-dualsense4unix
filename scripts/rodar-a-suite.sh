@@ -92,6 +92,10 @@ if [ -z "${PARTIDO:-}" ] && [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null; then
   [ -n "${VEZ_DO_PYTEST:-}" ] || { echo "ERRO: PARTES_EM_PARALELO pede VEZ_DO_PYTEST=<vez-do-pytest.sh> (ou «nenhum»): sem as vagas do semáforo, pytest solto chama o earlyoom."; exit 2; }
   xargs grep -lE "$PADRAO_QUE_TOCA" < "$SAIDA/todos.txt" > "$SAIDA/toca-a-maquina.txt" 2> /dev/null || true
 fi
+if [ -n "${SUITE_TMP_DAS_FAIXAS:-}" ]; then
+  case "$SUITE_TMP_DAS_FAIXAS" in /tmp/?*) ;; *) echo "ERRO: SUITE_TMP_DAS_FAIXAS fica em /tmp: $SUITE_TMP_DAS_FAIXAS"; exit 2 ;; esac
+  [ "$PARTES" -le 26 ] 2> /dev/null || { echo "ERRO: SUITE_TMP_DAS_FAIXAS dá uma letra por parte, até 26 partes (PARTES=$PARTES)."; exit 2; }
+fi
 
 partir_pelo_tempo() {
   local lista="$1" csv="$2" partes="$3" prefixo="$4" toca="$5" pesos="$6" k
@@ -501,7 +505,7 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
   em_voo=0
   toca_voando=0
   lancar_filho() {
-    local n="$1" toca="$2" lar prefixo=()
+    local n="$1" toca="$2" lar prefixo=() tmp_da_faixa="" letras=ABCDEFGHIJKLMNOPQRSTUVWXYZ
     (
       export PARTIDO=1 PARTES_EM_PARALELO=0 SAIDA PY
       comando=(bash "$0" "$n")
@@ -510,17 +514,24 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
         mkdir -p "$lar"/{config,data,cache,state,runtime,tmp}
         chmod 700 "$lar/runtime"
         servicos_sem_portal "$lar/data"
+        tmp_da_faixa="$lar/tmp"
+        if [ -n "${SUITE_TMP_DAS_FAIXAS:-}" ]; then
+          tmp_da_faixa="$SUITE_TMP_DAS_FAIXAS${letras:$((10#$n)):1}"
+          rm -rf "$tmp_da_faixa"
+          mkdir -m 700 "$tmp_da_faixa"
+        fi
         command -v xvfb-run > /dev/null 2>&1 && prefixo=(xvfb-run -a)
         command -v dbus-run-session > /dev/null 2>&1 && prefixo=(dbus-run-session -- ${prefixo[@]+"${prefixo[@]}"})
         comando=(env HOME="$lar" XDG_CONFIG_HOME="$lar/config" XDG_DATA_HOME="$lar/data"
           XDG_CACHE_HOME="$lar/cache" XDG_STATE_HOME="$lar/state" XDG_RUNTIME_DIR="$lar/runtime"
-          TMPDIR="$lar/tmp" XDG_CURRENT_DESKTOP= WAYLAND_DISPLAY= GIO_USE_VFS=local
+          TMPDIR="$tmp_da_faixa" XDG_CURRENT_DESKTOP= WAYLAND_DISPLAY= GIO_USE_VFS=local
           ${prefixo[@]+"${prefixo[@]}"} "${comando[@]}")
       fi
       if [ "$VEZ_DO_PYTEST" != nenhum ]; then comando=(bash "$VEZ_DO_PYTEST" "${comando[@]}"); fi
       "${comando[@]}" > "$SAIDA/paralelo-$n.saida" 2>&1
       echo $? > "$SAIDA/paralelo-$n.rc"
       [ -z "${lar:-}" ] || rm -rf "$lar"
+      [ -z "${SUITE_TMP_DAS_FAIXAS:-}" ] || [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
     ) &
     pid_de[$n]=$!
     toca_de[$n]=$toca
