@@ -581,11 +581,23 @@ def _opcoes_dos_moldes(escolha: str) -> str:
         f'{html.escape(m.nome)}</option>' for m in _moldes_a_vista(escolha))
 
 
-def _opcoes_dos_meus_perfis(ctx: Contexto) -> str:
-    """«Meus perfis» do seletor de point and click: os do disco que configuram botão."""
+ROTULO_DO_ARRANJO_DO_COMPUTADOR = "Do computador"
+
+
+def _opcoes_dos_meus_perfis(ctx: Contexto, escolha: str = "") -> str:
+    """«Meus perfis» do seletor de point and click: os do disco que configuram botão.
+
+    Quando a escolha é o arranjo do próprio computador (`ESCOLHA_DO_COMPUTADOR`), ele vem
+    primeiro, para a lista mostrar o que vale.
+    """
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+
     from . import a13_mapa_do_controle as mapa
 
-    return "".join(
+    do_computador = (f'<option value="{ESCOLHA_DO_COMPUTADOR}">'
+                     f'{ROTULO_DO_ARRANJO_DO_COMPUTADOR}</option>'
+                     if escolha == ESCOLHA_DO_COMPUTADOR else "")
+    return do_computador + "".join(
         f'<option value="{PREFIXO_DO_PERFIL}{html.escape(str(c.get("name") or ""), quote=True)}">'
         f'{html.escape(str(c.get("name") or ""))}</option>'
         for c in mapa._perfis_do_disco(ctx))
@@ -624,7 +636,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     blocos = {
         f'[data-bloco="{BLOCO_PARA_QUEM}"]': chips_de_quem_navega(
             _quem_navega(ctx), so_o_primeiro=True),
-        f'[data-bloco="{BLOCO_DOS_MEUS_PERFIS}"]': _opcoes_dos_meus_perfis(ctx),
+        f'[data-bloco="{BLOCO_DOS_MEUS_PERFIS}"]': _opcoes_dos_meus_perfis(
+            ctx, mesa["point-and-click-perfil"]),
         BLOCO_DOS_MOLDES: _opcoes_dos_moldes(mesa["point-and-click-perfil"]),
         **{f'[data-bloco="{PREFIXO_DO_ATALHO}{b}"]': f"<option>{html.escape(r)}</option>"
            for b, r in atalhos.items()},

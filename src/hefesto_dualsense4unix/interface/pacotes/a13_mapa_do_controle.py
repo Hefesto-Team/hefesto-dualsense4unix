@@ -279,6 +279,13 @@ def _de_clicar(cru: dict[str, Any]) -> bool:
 
 def _tabela_da_escolha(escolha: str) -> dict[str, Any] | None:
     quem, _, resto = escolha.partition(":")
+    if quem == "computador":
+        from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
+            o_arranjo_do_point_and_click,
+        )
+
+        arranjo = o_arranjo_do_point_and_click()
+        return {"button_actions": arranjo.button_actions, "key_bindings": arranjo.key_bindings}
     if quem == "perfil":
         cru = perfil.ativo(resto.strip())
         if not cru:
