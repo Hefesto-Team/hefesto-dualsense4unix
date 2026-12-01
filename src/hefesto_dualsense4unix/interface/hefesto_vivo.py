@@ -156,6 +156,7 @@ BOOTSTRAP = r"""
     if(!m) return null;
     return (m[1].indexOf(',') >= 0 ? String(valor).replace('.', ',') : String(valor)) + (m[2] || '');
   }
+  let da_resposta = false;
   function escrever(el, v){
     if(!el) return 0;
     const vazio = (v === null || v === undefined || v === '');
@@ -191,7 +192,7 @@ BOOTSTRAP = r"""
       return 0;
     }
     if(alvo === 'valor'){
-      if(sob_o_dedo(el) || el.classList.contains('hef-em-voo')) return 0;
+      if(sob_o_dedo(el) || (el.classList.contains('hef-em-voo') && !da_resposta)) return 0;
       if(el.tagName === 'SELECT'){
         const op = Array.prototype.find.call(el.options,
                                              function(o){ return o.value === t; })
@@ -420,6 +421,7 @@ BOOTSTRAP = r"""
     return 1;
   }
   window.__hef.pintar = function(p){
+    da_resposta = arguments[1] === true;
     let n = 0;
     if(window.__hefDica) window.__hefDica.varrer();
     if('alvo' in p){ window.__hef.alvoPadrao = p.alvo || ''; }
@@ -2432,7 +2434,7 @@ class Piloto:
         self.aplicados.append(f"{pagina}:{nome}")
         if isinstance(resposta, dict) and resposta:
             _esquecer_a_pintura(self)
-            self._js(f"window.__hef && window.__hef.pintar({_json(resposta, pagina=pagina)})")
+            self._js(f"window.__hef && window.__hef.pintar({_json(resposta, pagina=pagina)}, true)")
             print(f"[gesto] {pagina} · {nome} → aplicado, e a resposta foi para a tela")
             return False
         print(f"[gesto] {pagina} · {nome} → aplicado")
