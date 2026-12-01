@@ -221,30 +221,22 @@ def _o_cartao_da_dica(dica: Any, n: int, icone: Callable[[str], str]) -> str:
         f'<div class="cd-acao">{_o_botao_da_dica(dica.acao, "cd-botao")}</div></section>')
 
 
-def _o_cartao_do_certo(certo: str) -> str:
-    """Um lugar livre da fileira com uma conferência que deu certo: o ✓ e a palavra, sem botão."""
-    return (f'<div class="cartao-certo" role="note" aria-label="{_e(certo)}">'
-            f'<span class="cc-ic" aria-hidden="true">\u2713</span><h4>{_e(certo)}</h4></div>')
-
-
 LUGAR_VAGO_DA_FILEIRA = '<div class="cartao-vago" aria-hidden="true"></div>'
 
 
 def _os_lugares_livres(painel: Any) -> list[str]:
-    """O que completa a fileira até os ``CARTOES_VISIVEIS`` lugares: os certos, depois o vago."""
+    """Os lugares que sobram até ``CARTOES_VISIVEIS``: cada certo (✓ e a palavra), depois o vago."""
     livres = max(0, CARTOES_VISIVEIS - len(painel.visiveis))
-    certos = [_o_cartao_do_certo(c) for c in painel.certos[:livres]]
+    certos = [f'<div class="cartao-certo" role="note" aria-label="{_e(c)}"><span class="cc-ic" '
+              f'aria-hidden="true">\u2713</span><h4>{_e(c)}</h4></div>'
+              for c in painel.certos[:livres]]
     return certos + [LUGAR_VAGO_DA_FILEIRA] * (livres - len(certos))
 
 
 def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") -> str:
-    """As dicas da aba Conexões: uma fileira de quatro lugares; sem dica, «Tudo certo».
+    """As dicas da Conexões nos quatro lugares da grade dos jogadores; sem dica, «Tudo certo».
 
-    Sem «mais N» (desenho aprovado de 05/10/2026): o próximo cartão entra quando o usuário ignora
-    ou resolve um. Com menos dicas que lugares, a fileira se completa com o que a conferência
-    achou certo e, faltando, com o lugar vago tracejado, como o do jogador sem controle: as quatro
-    colunas da grade dos jogadores (01/12/2026). ``icone`` desenha o símbolo de um cartão (o
-    sprite é da página; este módulo não o conhece).
+    Sem «mais N» (05/10/2026). ``icone`` desenha o símbolo de um cartão (o sprite é da página).
     """
     if not painel.visiveis:
         corpo = f'<p class="nada-a-mudar"><i aria-hidden="true"></i>{_e(NADA_A_MUDAR)}</p>'

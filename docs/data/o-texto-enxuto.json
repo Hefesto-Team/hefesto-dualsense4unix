@@ -195,7 +195,7 @@
         "interface/calibracao_das_entradas.py": 97,
         "interface/calibrar.py": 122,
         "interface/cartao_do_controle.py": 239,
-        "interface/conexoes.py": 62,
+        "interface/conexoes.py": 61,
         "interface/desenho_da_experimental.py": 424,
         "interface/desenho_dos_lancadores.py": 363,
         "interface/hefesto_vivo.py": 396,
