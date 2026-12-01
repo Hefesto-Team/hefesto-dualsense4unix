@@ -508,7 +508,7 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
     local n="$1" toca="$2" lar prefixo=() tmp_da_faixa="" letras=ABCDEFGHIJKLMNOPQRSTUVWXYZ
     (
       export PARTIDO=1 PARTES_EM_PARALELO=0 SAIDA PY
-      comando=(bash "$0" "$n")
+      comando=(env -u SUITE_TMP_DAS_FAIXAS -u LOTES_DAS_PARTES bash "$0" "$n")
       if [ "$toca" = 0 ]; then
         lar=$(mktemp -d "${TMPDIR:-/tmp}/suite-lar-XXXXXX")
         mkdir -p "$lar"/{config,data,cache,state,runtime,tmp}
