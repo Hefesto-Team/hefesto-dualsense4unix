@@ -458,7 +458,7 @@ rodar_pytest() {
   fi
   ambiente=(PYTHONPATH="$RAIZ/src")
   [ -z "$pilha" ] || ambiente=(LD_PRELOAD="$pilha${LD_PRELOAD:+ $LD_PRELOAD}" "${ambiente[@]}")
-  ${limite[@]+"${limite[@]}"} env "${ambiente[@]}" \
+  ${limite[@]+"${limite[@]}"} env -u PARTIDO "${ambiente[@]}" \
     "$PY" -m pytest "$@" "${extra[@]}" -q -rfEs -p no:cacheprovider > "$log" 2>&1
   rc_do_processo=$?
   linha=$(grep -E '(passed|failed|errors?|skipped|deselected|no tests ran).* in [0-9.]+s' "$log" | tail -1)
