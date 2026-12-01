@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import atualizador as at
+from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
 from hefesto_dualsense4unix.interface import caixa_da_janela
 from hefesto_dualsense4unix.interface import primeiros_passos as tela
@@ -126,24 +127,28 @@ def marcar(*, faixa: bool | None = None, entradas: bool | None = None,
 
 
 def _entradas() -> tela.Entradas:
-    """O passo das entradas pelo dono do Mapear da aba Conexões; parado, as entradas do disco."""
-    from . import a08_conexoes as a08
-
-    campos = a08.campos_do_mapear()
-    estado = {"porta": "porta"}.get(campos.get("mapear-estado", ""), "esperando")
-    if TELA["calada"] and estado == "esperando":
+    """O passo das entradas pelo dono do Mapear; parado, as entradas do disco."""
+    foto: dict[str, Any] = {}
+    if TELA["mapeando"]:
+        try:
+            foto = ee.o_mapa().foto_sem_esperar()
+        except Exception as erro:
+            print(f"[primeiros passos] o Mapear não respondeu: {erro}", file=sys.stderr)
+    estado = "porta" if foto.get("estado") == ee.NA_PORTA and foto.get("porta") else "esperando"
+    if estado == "esperando" and (TELA["calada"] or foto.get("calada")):
         estado = "calada"
-    lista, conta = campos.get("mapear-lista", ""), campos.get("mapear-conta", "")
-    if not TELA["mapeando"] or "<li><b>" not in lista:
+    portas = foto.get("portas")
+    if portas is None or not TELA["mapeando"]:
         portas = _portas_do_disco()
-        lista, conta = a08.html_das_entradas_mapeadas(portas), a08.conta_das_mapeadas(portas)
-    porta = campos.get("mapear-porta", "") if estado == "porta" else ""
-    return tela.Entradas(estado=estado, porta=porta, lista=lista, conta=conta,
+    medidas, _ = tela.medidas_e_caladas(portas)
+    porta = tela.html_da_porta(foto.get("porta")) if estado == "porta" else ""
+    return tela.Entradas(estado=estado, porta=porta, lista=tela.html_da_lista(portas),
+                         conta=tela.conta_das_medidas(portas), medidas=medidas,
                          marca=str(zlib.crc32(porta.encode())) if porta else "")
 
 
 def _portas_do_disco() -> list[dict[str, Any]]:
-    """As entradas que o ``maquina.json`` já tem, na forma que a lista da Conexões lê."""
+    """As entradas que o ``maquina.json`` já tem, na forma que a lista dos primeiros passos lê."""
     try:
         from hefesto_dualsense4unix.utils.maquina import carregar_maquina
 
@@ -151,7 +156,9 @@ def _portas_do_disco() -> list[dict[str, Any]]:
     except Exception:
         return []
     faces = {n: f.nome for f in mapa.faces for n in f.portas}
-    return [{"numero": n, "nome": p.nome or "", "lugar_no_gabinete": faces.get(n, "")}
+    return [{"numero": n, "nome": p.nome or "", "lugar_no_gabinete": faces.get(n, ""),
+             "usb": f"{p.usb}.0" if p.usb else "", "hub": "hub" if p.liga == "hub" else "",
+             "sem_resposta": bool(p.sem_resposta)}
             for n, p in mapa.portas.items()]
 
 
@@ -335,9 +342,17 @@ def calada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-tentar")
 def tentar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Tentar de novo»: volta a esperar o controle."""
+    """«Tentar de novo»: volta a esperar o controle, com o meio minuto de novo."""
     TELA["calada"] = False
+    ee.o_mapa().esperar_de_novo()
     _repintar()
+
+
+def _forma_da_entrada(o: dict[str, Any]) -> tuple[str | None, str | None]:
+    forma = o.get("forma")
+    campos: dict[str, Any] = forma if isinstance(forma, dict) else {}
+    return (str(campos.get("nome") or "").strip() or None,
+            str(campos.get("lugar") or "").strip() or None)
 
 
 @gesto("*", "bv-gravar-entrada", grava="mapear_gravar")
@@ -346,6 +361,22 @@ def gravar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     from . import a08_conexoes
 
     a08_conexoes.mapear_gravar(ctx, o, p)
+    ultima = ee.o_mapa().foto_sem_esperar().get("ultima") or {}  # (noqa-acento)
+    if not ultima.get("gravou"):
+        raise RuntimeError("não consegui guardar esta entrada")
+    TELA["calada"] = False
+    ee.o_mapa().esperar_de_novo()
+    _repintar()
+
+
+@gesto("*", "bv-anotar-entrada", grava="anotar_sem_resposta")
+def anotar_entrada(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Anotar e seguir»: a entrada que não respondeu fica no mapa, com nome e lugar."""
+    nome, lugar = _forma_da_entrada(o)
+    gravacao = ee.o_mapa().anotar_sem_resposta(nome=nome, lugar=lugar)
+    if not gravacao.gravou:
+        raise RuntimeError("não consegui anotar esta entrada")
+    TELA["calada"] = False
     _repintar()
 
 

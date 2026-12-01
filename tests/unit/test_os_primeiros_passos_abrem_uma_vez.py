@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.app.actions import atualizador as at
+from hefesto_dualsense4unix.integrations import entrada_a_entrada as ee
 from hefesto_dualsense4unix.integrations import registro_da_instalacao as rdi
 from hefesto_dualsense4unix.interface import frases_banidas, onde, pacotes
 from hefesto_dualsense4unix.interface import primeiros_passos as tela
@@ -45,9 +46,33 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return casa
 
 
+class MapaDeMentira:
+    """O dono do Mapear dublado: guarda o que os gestos pediram e devolve a foto que se pôs."""
+
+    def __init__(self, chamados: list[str]) -> None:
+        self.chamados = chamados
+        self.foto: dict[str, Any] = {"estado": "esperando", "porta": None, "portas": None,
+                                     "calada": False,
+                                     "ultima": {"gravou": True}}  # (noqa-acento)
+        self.gravou_a_anotada = True
+
+    def foto_sem_esperar(self) -> dict[str, Any]:
+        return self.foto
+
+    def esperar_de_novo(self) -> None:
+        self.chamados.append("esperar-de-novo")
+
+    def anotar_sem_resposta(self, *, nome: str | None = None, lugar: str | None = None) -> Any:
+        self.chamados.append(f"anotar {nome!r} {lugar!r}")
+        return ee.Gravacao("", "7", lugar or "", self.gravou_a_anotada)
+
+
 @pytest.fixture
 def mapear(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     chamados: list[str] = []
+    mapa = MapaDeMentira(chamados)
+    monkeypatch.setattr(ee, "o_mapa", lambda: mapa)
+    monkeypatch.setattr(pp, "MAPA_DE_MENTIRA", mapa, raising=False)
     for nome in ("mapear-comecar", "mapear-parar"):
         monkeypatch.setitem(pacotes.GESTOS, ("08-conexoes.html", nome),
                             lambda ctx, o, p, n=nome: chamados.append(n))
@@ -162,7 +187,8 @@ def test_a_pagina_mostra_as_tres_partes_e_mede_por_cima(tmp_path: Path,
     assert "Medir as entradas USB" in pp.conteudo(tela.PAGINA)[0]
     _gesto("bv-gravar-entrada", forma={"nome": "Frente", "lugar": ""})
     _gesto("bv-medi-todas")
-    assert mapear == ["mapear-comecar", "gravar {'nome': 'Frente', 'lugar': ''}", "mapear-parar"]
+    assert mapear == ["mapear-comecar", "gravar {'nome': 'Frente', 'lugar': ''}",
+                      "esperar-de-novo", "mapear-parar"]
     assert pp.ler_a_marca().entradas and pp.conteudo(tela.PAGINA)[0] == ""
 
 
@@ -174,6 +200,7 @@ def test_a_entrada_que_nao_responde_volta_a_esperar(tmp_path: Path, mapear: list
     assert 'data-entrada="calada"' in pp.conteudo("01-jogar.html")[0]
     _gesto("bv-tentar")
     assert 'data-entrada="esperando"' in pp.conteudo("01-jogar.html")[0]
+    assert mapear[-1] == "esperar-de-novo"
 
 
 def test_sem_a_senha_as_partes_dizem_o_que_falta(tmp_path: Path) -> None:
@@ -238,17 +265,75 @@ def test_o_mockup_da_pagina_e_o_que_o_gerador_escreve() -> None:
                              "hefesto_dualsense4unix.interface.pagina_dos_primeiros_passos")
 
 
-def test_a_lista_das_medidas_vem_do_disco_ate_o_mapear_ler(lar: Path,
-                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+def _maquina_com_duas_entradas(lar: Path) -> None:
     pasta = lar / ".config" / "hefesto-dualsense4unix"
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / "maquina.json").write_text(
-        '{"version": 1, "mapa": {"faces": [{"nome": "Frente do gabinete", "portas": ["1"]}],'
-        ' "portas": {"1": {"nome": "Frente, a de cima"}}}}', encoding="utf-8")
-    monkeypatch.setattr(a08_conexoes, "campos_do_mapear", lambda foto=None: {
-        "mapear-estado": "porta", "mapear-porta": "<dl></dl>",
-        "mapear-lista": '<li class="vazio">Nenhuma ainda.</li>', "mapear-conta": ""})
+        '{"version": 1, "mapa": {"faces": [{"nome": "Frente do gabinete", "portas": ["1"]},'
+        ' {"nome": "Lateral do gabinete", "portas": ["2"]}],'
+        ' "portas": {"1": {"nome": "Frente, a de cima", "usb": 3},'
+        ' "2": {"nome": "Lateral, a do leitor", "sem_resposta": true}}}}', encoding="utf-8")
+
+
+def test_a_lista_das_medidas_vem_do_disco_ate_o_mapear_ler(lar: Path, mapear: list[str]) -> None:
+    _maquina_com_duas_entradas(lar)
     pp.TELA["mapeando"] = True
+    pp.MAPA_DE_MENTIRA.foto = {"estado": "porta", "calada": False,
+                               "porta": {"usb": "3.0", "hub": "", "storm": 0}, "portas": None}
     entradas = pp._entradas()
     assert entradas.estado == "porta" and "<b>Frente, a de cima</b>" in entradas.lista
-    assert entradas.conta == "1 entrada mapeada."
+    assert entradas.conta == "1 medida · 1 sem resposta." and entradas.medidas == 1
+    assert "USB 3.0" in entradas.lista and ">Serve</span>" in entradas.lista
+    assert '<li class="mudo"' in entradas.lista and "Sem resposta" in entradas.lista
+    assert "Para o controle" in entradas.porta and 'class="serve"' in entradas.porta
+
+
+def test_a_entrada_num_hub_ou_com_queda_vale_evitar(lar: Path, mapear: list[str]) -> None:
+    pp.TELA["mapeando"] = True
+    pp.MAPA_DE_MENTIRA.foto = {
+        "estado": "porta", "calada": False,
+        "porta": {"usb": "2.0", "hub": "1-4", "hub_produto": "Hub", "storm": 2},
+        "portas": [{"numero": "1", "nome": "Hub da mesa", "usb": "2.0", "hub": "1-4", "storm": 0},
+                   {"numero": "2", "nome": "Atrás", "usb": "3.0", "hub": "", "storm": 4},
+                   {"numero": "3", "nome": "Frente", "usb": "3.0", "hub": "", "storm": 0}]}
+    entradas = pp._entradas()
+    assert entradas.lista.count(">Vale evitar</span>") == 2
+    assert entradas.lista.count(">Serve</span>") == 1
+    assert 'class="evite"' in entradas.porta and "Num hub (Hub)" in entradas.porta
+
+
+def test_o_aviso_de_meio_minuto_leva_ao_passo_que_nao_responde(
+        lar: Path, mapear: list[str]) -> None:
+    pp.TELA["mapeando"] = True
+    pp.MAPA_DE_MENTIRA.foto = {"estado": "esperando", "porta": None, "portas": [],
+                               "calada": True}
+    entradas = pp._entradas()
+    assert entradas.estado == "calada"
+    pp.MAPA_DE_MENTIRA.foto["calada"] = False
+    assert pp._entradas().estado == "esperando"
+    miolo = tela.miolo_das_entradas(tela.Vista(prontas=(), sem_senha=(), entradas=entradas),
+                                    "Continuar")
+    assert 'id="bv-forma-calada"' in miolo and 'data-gesto="bv-anotar-entrada"' in miolo
+    assert f'maxlength="{tela.MAXIMO_DO_NOME_DA_ENTRADA}"' in miolo
+
+
+def test_anotar_e_seguir_guarda_a_entrada_sem_resposta(mapear: list[str]) -> None:
+    pp.TELA["calada"] = True
+    _gesto("bv-anotar-entrada",
+           forma={"nome": " Lateral, a do leitor ", "lugar": "Lateral do gabinete"})
+    assert mapear == ["anotar 'Lateral, a do leitor' 'Lateral do gabinete'"]
+    assert pp.TELA["calada"] is False
+
+
+def test_anotar_que_nao_gravou_e_recusa(mapear: list[str]) -> None:
+    pp.MAPA_DE_MENTIRA.gravou_a_anotada = False
+    with pytest.raises(RuntimeError):
+        _gesto("bv-anotar-entrada", forma={"nome": "Lateral", "lugar": ""})
+
+
+def test_salvar_que_nao_gravou_mantem_a_entrada_da_vez(mapear: list[str]) -> None:
+    pp.MAPA_DE_MENTIRA.foto = {"estado": "porta", "porta": {},
+                               "ultima": {"gravou": False}}  # (noqa-acento)
+    with pytest.raises(RuntimeError):
+        _gesto("bv-gravar-entrada", forma={"nome": "Frente", "lugar": ""})
+    assert "esperar-de-novo" not in mapear
