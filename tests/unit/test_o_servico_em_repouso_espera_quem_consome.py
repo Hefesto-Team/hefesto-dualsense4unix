@@ -2,7 +2,7 @@
 
 Repouso é «nenhum consumidor com algo a tocar ou desenhar», não «sem jogo»: o laço do tato vivo
 repousa quando a receita está desligada, nenhuma extensão assina o som do jogo, a fonte de fora
-não tem pedido nem toque, a volta dos acessórios e os meus toques não têm trabalho; o laço da luz
+não tem pedido nem toque, a volta dos acessórios não tem trabalho; o laço da luz
 repousa quando o plano de todos os controles está vazio. Em repouso o laço não tem prazo: o
 pedido de uma extensão, o gesto de um acessório e a saída de uma extensão acordam o laço do tato
 no mesmo instante, e o caderno do tique (o fio que já lê o disco) acorda o dono da porta quando a
@@ -127,15 +127,6 @@ def test_com_a_fonte_de_fora_viva_o_laco_anda_a_60_hz_e_depois_do_prazo_repousa(
     assert depois <= 6, f"vencido o prazo o laço seguiu a {depois} por segundo"
 
 
-def test_com_os_meus_toques_a_andar_o_laco_nao_repousa(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def roteiro(mesa: _Cena) -> int:
-        mesa.motor.meus_toques = SimpleNamespace(precisa_andar=lambda: True)
-        await asyncio.sleep(0.3)
-        return await mesa.contar(0.5)
-
-    assert _correr(roteiro, monkeypatch) >= 15
-
-
 @pytest.mark.parametrize("i", range(4))
 def test_o_pedido_de_qualquer_controle_acorda_o_laco_de_repouso(
     monkeypatch: pytest.MonkeyPatch, i: int,
@@ -204,9 +195,6 @@ def test_o_passo_diz_ocioso_so_sem_nenhum_consumidor() -> None:
     motor.ligado = True
     assert not passo.ocioso()
     motor.ligado = False
-    motor.meus_toques = SimpleNamespace(precisa_andar=lambda: True)
-    assert not passo.ocioso()
-    motor.meus_toques = None
     motor.volta = SimpleNamespace(_toques={UNIQS[0]: object()})
     assert not passo.ocioso()
     motor.volta = None
@@ -539,12 +527,12 @@ def test_a_bateria_que_acaba_acorda_a_luz_do_estilo_bateria(
 def test_a_vista_do_perfil_que_muda_fora_da_receita_acorda_o_tato(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Os meus toques ligados no perfil com a receita do tato desligada: a receita não muda, a
+    """A escolha de efeito do perfil muda com a receita do tato desligada: a receita não muda, a
     vista lida muda, e o laço em repouso acorda e relê na hora. A porta do tato relida a cada
     50 ms põe o aviso dentro do segundo da releitura do passo: só o acordar que relê o vê."""
     monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", 0.02)
     monkeypatch.setattr(tv, "_VISTA_LIDA", None)
-    vista = {"meus": False}
+    vista = {"efeito": ""}
 
     def ler(nome: str) -> tv.Receita:
         tv._VISTA_LIDA = (nome, dict(vista))
@@ -552,20 +540,9 @@ def test_a_vista_do_perfil_que_muda_fora_da_receita_acorda_o_tato(
 
     monkeypatch.setattr(tv, "_ler_a_receita", ler)
     monkeypatch.setattr(
-        tv, "meus_toques_ativos",
-        lambda _d: bool(tv._VISTA_LIDA is not None and tv._VISTA_LIDA[1].get("meus")))
-
-    class _Meus:
-        ajuste = False
-
-        def ajustar(self, ajuste: bool, _por_controle: Any = None) -> None:
-            self.ajuste = ajuste
-
-        def precisa_andar(self) -> bool:
-            return bool(self.ajuste)
-
-        def tique(self, _entradas: Any, _agora: float) -> int:
-            return 0
+        tv, "escolhas_ativas",
+        lambda _d: ({"p1": tv._VISTA_LIDA[1]["efeito"]}
+                    if tv._VISTA_LIDA is not None and tv._VISTA_LIDA[1].get("efeito") else {}))
 
     async def corrida() -> bool:
         parar = asyncio.Event()
@@ -573,26 +550,24 @@ def test_a_vista_do_perfil_que_muda_fora_da_receita_acorda_o_tato(
             _is_stopping=parar.is_set, bus=None, store=SimpleNamespace(active_profile="a"))
         motor = tv.TatoVivo([])
         motor.ouvido = SimpleNamespace(parar=lambda: None)
-        meus = _Meus()
-        motor.meus_toques = meus  # type: ignore[assignment]
         ct.no_caderno(
             daemon, tv.PORTA_DO_TATO, "a", lambda: tv._ler_a_receita("a"), periodo_s=0.05,
             vazio=tv.DESLIGADA)
         tarefa = asyncio.create_task(tv.tato_vivo_loop(daemon, motor))
         try:
             await asyncio.sleep(0.3)
-            assert not meus.ajuste
-            vista["meus"] = True
+            assert not motor.escolhas
+            vista["efeito"] = "toque"
             limite = time.monotonic() + 3.0
-            while not meus.ajuste and time.monotonic() < limite:
+            while not motor.escolhas and time.monotonic() < limite:
                 await asyncio.sleep(0.01)
-            return bool(meus.ajuste)
+            return bool(motor.escolhas)
         finally:
             tarefa.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await tarefa
 
-    assert asyncio.run(corrida()), "os meus toques ligados no perfil não acordaram o tato"
+    assert asyncio.run(corrida()), "a escolha de efeito do perfil não acordou o tato"
 
 
 ADAPTADOR = "aa:bb:cc:00:00:a1"

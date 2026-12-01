@@ -6556,13 +6556,11 @@ class IpcHandlersMixin:
     async def _grava_a_acessibilidade(
         self, metodo: str, secao: str, params: dict[str, Any], *, por_peca: bool
     ) -> dict[str, Any]:
-        """O miolo de `perfil.ativacao.set`, `perfil.analogicos.set`, `perfil.cursor.set` e
-        `perfil.meus_toques.set`.
+        """O miolo de `perfil.ativacao.set`, `perfil.analogicos.set` e `perfil.cursor.set`.
 
         Grava a seção no perfil que vale (campo omitido NÃO mexe no que já está), valida pelo
         mesmo modelo do arquivo e deposita o resultado no `store` ao vivo, sem reativar o perfil.
-        Com `uniq` (ativação, analógicos e meus toques), a escrita é a da peça; sem, a do perfil.
-        Os meus toques da peça moram no `rumble` da peça, em `meus_toques`, e partem do perfil.
+        Com `uniq` (só ativação e analógicos), a escrita é a da peça; sem, a do perfil.
         """
         from hefesto_dualsense4unix.profiles import schema
 
@@ -6570,7 +6568,6 @@ class IpcHandlersMixin:
             "ativacao": schema.ProfileAtivacaoConfig,  # (noqa-acento)
             "analogicos": schema.ProfileAnalogicosConfig,
             "cursor": schema.ProfileCursorConfig,
-            "meus_toques": schema.ProfileMeusToquesConfig,
         }[secao]
         campos_do_modelo = set(modelo.model_fields)
         desconhecidos = sorted(set(params) - {"uniq", *campos_do_modelo})
@@ -6604,19 +6601,11 @@ class IpcHandlersMixin:
 
         from hefesto_dualsense4unix.profiles.manager import mudar_o_perfil
 
-        nos_toques = secao == "meus_toques"
-
         def mudar(perfil: Any) -> tuple[Any, Any]:
             dele = (perfil.controllers or {}).get(chave) if chave else None
-            if chave and nos_toques:
-                antes = getattr(getattr(dele, "rumble", None), secao, None) or getattr(
-                    perfil, secao, None)
-            else:
-                antes = getattr(dele, secao, None) if chave else getattr(perfil, secao, None)
+            antes = getattr(dele, secao, None) if chave else getattr(perfil, secao, None)
             escritos = dict(antes.model_dump(exclude_unset=True)) if antes is not None else {}
             campos = {**escritos, **pedidos}
-            if nos_toques and isinstance(pedidos.get("touchpad"), dict):
-                campos["touchpad"] = {**(escritos.get("touchpad") or {}), **pedidos["touchpad"]}
             try:
                 nova = modelo.model_validate(campos)
             except ValueError as exc:
@@ -6627,11 +6616,6 @@ class IpcHandlersMixin:
                 return perfil.model_copy(update={secao: nova}), nova
             atuais = dict(perfil.controllers or {})
             da_peca = atuais.get(chave) or schema.ControllerOverrides()
-            if nos_toques:
-                vibra = da_peca.rumble or schema.ControllerRumbleOverride()
-                atuais[chave] = da_peca.model_copy(
-                    update={"rumble": vibra.model_copy(update={secao: nova})})
-                return perfil.model_copy(update={"controllers": atuais}), nova
             atuais[chave] = da_peca.model_copy(update={secao: nova})
             return perfil.model_copy(update={"controllers": atuais}), nova
 
@@ -6667,74 +6651,6 @@ class IpcHandlersMixin:
         """`perfil.cursor.set` — a precisão, a permanência e o clique travado do cursor."""
         return await self._grava_a_acessibilidade(
             "perfil.cursor.set", "cursor", params, por_peca=False)
-
-    async def _handle_perfil_meus_toques_set(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`perfil.meus_toques.set` — o modo, a força e as fontes, do perfil ou da peça.
-
-        ``seguir_o_perfil: true`` com ``uniq``, sozinho, solta a seção da peça, que volta a seguir
-        o ``meus_toques`` do perfil.
-        """
-        if "seguir_o_perfil" in params:
-            return await self._solta_os_toques_da_peca(params)
-        return await self._grava_a_acessibilidade(
-            "perfil.meus_toques.set", "meus_toques", params, por_peca=True)
-
-    async def _solta_os_toques_da_peca(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Tira a seção ``meus_toques`` da peça, que volta a seguir o perfil.
-
-        A peça sem mais nada no ``rumble`` perde o bloco, e a sem mais nada perde a entrada.
-        """
-        from hefesto_dualsense4unix.profiles import schema
-        from hefesto_dualsense4unix.profiles.manager import mudar_o_perfil
-
-        metodo = "perfil.meus_toques.set"
-        outros = sorted(set(params) - {"uniq", "seguir_o_perfil"})
-        if outros:
-            raise ValueError(f"{metodo}: 'seguir_o_perfil' vem sozinho, sem {outros}")
-        if params["seguir_o_perfil"] is not True:
-            raise ValueError(f"{metodo}: 'seguir_o_perfil' só aceita true")
-        uniq = params.get("uniq")
-        if not isinstance(uniq, str):
-            raise ValueError(f"{metodo}: 'seguir_o_perfil' exige o 'uniq' da peça")
-        nome = self._perfil_que_grava()
-        if not nome:
-            return {"status": "sem_perfil", "uniq": uniq,
-                    "motivo": "não há perfil valendo onde gravar a seção"}
-        chave = self._chave_de_peca_que_grava(uniq)
-        if not chave:
-            return {"status": "sem_endereco", "uniq": uniq,
-                    "motivo": f"{uniq!r} não é o endereço de rádio de uma peça de plástico"}
-
-        def mudar(perfil: Any) -> tuple[Any, Any]:
-            vale = perfil.meus_toques or schema.ProfileMeusToquesConfig()
-            atuais = dict(perfil.controllers or {})
-            da_peca: Any = atuais.get(chave)
-            vibra: Any = getattr(da_peca, "rumble", None)
-            if getattr(vibra, "meus_toques", None) is None:
-                return None, vale
-            vibra = vibra.model_copy(update={"meus_toques": None})
-            da_peca = da_peca.model_copy(
-                update={"rumble": vibra if vibra.model_dump(exclude_none=True) else None})
-            if da_peca.model_dump(exclude_none=True):
-                atuais[chave] = da_peca
-            else:
-                atuais.pop(chave)
-            return perfil.model_copy(update={"controllers": atuais}), vale
-
-        perfil, gravado, vale = await asyncio.to_thread(mudar_o_perfil, nome, mudar)
-        relatorio: dict[str, str] = {}
-        aplicar = getattr(self.profile_manager, "apply_acessibilidade", None)
-        if callable(aplicar):
-            aplicar(perfil, relatorio=relatorio)
-        logger.info("perfil_meus_toques_solta", perfil=nome, uniq=chave, gravado=gravado)
-        return {
-            "status": "ok",
-            "uniq": uniq,
-            "perfil": nome,
-            "gravado": gravado,
-            "meus_toques": vale.model_dump(),
-            "alcance": {"tique": relatorio.get("acessibilidade", "aplicado")},
-        }
 
     async def _handle_sequencia_gravar(self, params: dict[str, Any]) -> dict[str, Any]:
         """`sequencia.gravar` — ouve os botões de um controle e devolve os passos e os tempos."""

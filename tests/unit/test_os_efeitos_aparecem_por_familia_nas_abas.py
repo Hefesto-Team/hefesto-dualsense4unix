@@ -227,8 +227,7 @@ def test_a_04_tem_os_nomes_novos_da_luz_com_a_frase_na_dica() -> None:
 
 
 def test_o_05_chama_de_padrao_dos_motores_e_traz_a_haptica_nova() -> None:
-    """Prova da D-2010-O-EFEITO-IMERSAO-VIRA-PADRAO-DOS-MOTORES. O «Só o jogo» fica só na lista dos
-    meus toques de cada controle (D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE)."""
+    """Prova da D-2010-O-EFEITO-IMERSAO-VIRA-PADRAO-DOS-MOTORES; «Só o jogo» não aparece na aba."""
     doc = _doc("05-vibracao")
     texto = _sem_estilo(doc)
     assert "Efeito imersão" not in texto
@@ -243,9 +242,7 @@ def test_o_05_chama_de_padrao_dos_motores_e_traz_a_haptica_nova() -> None:
         assert all(t in opcoes for t in MOTORES_DA_05)
     for s in haptica:
         assert all(t in _opcoes(s) for t in HAPTICA_NOVA)
-    fora_dos_toques = re.sub(r'<div class="efeito-lista toques-linha">.*?</div>', "", texto,
-                             flags=re.S)
-    assert "Só o jogo" not in fora_dos_toques
+    assert "Só o jogo" not in texto
     assert 'class="vib-frase"' not in texto
 
 

@@ -43,10 +43,6 @@ ISENTOS: dict[str, str] = {
     "perfil.analogicos.set": (
         "o efeito mora no perfil (a seção `analogicos`), e `profile apply --file` o leva inteiro"
     ),
-    "perfil.meus_toques.set": (
-        "o efeito mora no perfil (a seção `meus_toques`, e a de cada controle em "
-        "`controllers[uniq].rumble.meus_toques`), e `profile apply --file` o leva inteiro"
-    ),
     "motion.calibrate": _GESTO_DA_TELA + " (calibrar pede o controle parado, olhando a tela)",
     "motion.sinal": _GESTO_DA_TELA + " (o gesto guiado pede a tela e devolve pelo estado)",
     "motion.rampa": _GESTO_DA_TELA + " (a rampa pede o jogo aberto e quem olha a câmera)",

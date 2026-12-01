@@ -3,7 +3,7 @@
 Cada passo do laço do tato (a volta dos acessórios, o tique do passo, a fonte de fora, a pergunta
 do repouso) roda sob o seu próprio ``try``: a falha que se repete diz uma linha de aviso por
 minuto, com a pilha e a conta das repetições, e o laço segue com os outros passos, para toda
-extensão e controle. Os meus toques dizem a falha do mesmo jeito. A telemetria abre a porta com o
+extensão e controle. A telemetria abre a porta com o
 ``socket()`` dentro do ``try``, tenta de novo a cada 5 s, diz a borda uma vez e põe o motivo no
 estado; a volta do laço da telemetria também não termina calada.
 
@@ -22,7 +22,6 @@ from typing import Any
 import pytest
 from structlog.testing import capture_logs
 
-from hefesto_dualsense4unix.daemon.subsystems import meus_toques as mt
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.daemon.subsystems import telemetria_do_jogo as tj
 
@@ -158,26 +157,6 @@ def test_o_laco_real_com_o_tique_que_levanta_sempre_segue_de_pe(
     assert vivo and chamadas >= 10, f"o laço rodou o tique {chamadas} vezes"
     linhas = _avisos(diario, "tato_vivo_tique_falhou")
     assert len(linhas) == 1, f"{len(linhas)} linhas: uma por tique, não uma por minuto"
-
-
-def test_os_meus_toques_que_falham_dizem_uma_linha_por_minuto(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    relogio = _Relogio()
-    monkeypatch.setattr(mt, "_AVISO", tv.AvisoPorMinuto(relogio))
-    meus = mt.meus_toques_de_producao(SimpleNamespace(bus=None))
-
-    def quebrar(_entrada: Any, _agora: float) -> None:
-        raise RuntimeError("o toque quebra")
-
-    monkeypatch.setattr(meus, "_andar", quebrar)
-    entradas = [SimpleNamespace(uniq=u) for u in UNIQS]
-    with capture_logs() as diario:
-        for _ in range(60):
-            relogio.agora += 1.0
-            meus.tique(entradas, relogio.agora)
-    linhas = _avisos(diario, "meus_toques_tique_falhou")
-    assert len(linhas) == 1, f"os meus toques disseram {len(linhas)} linhas em 60 s"
 
 
 @pytest.fixture
