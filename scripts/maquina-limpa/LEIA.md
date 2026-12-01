@@ -68,7 +68,7 @@ roda a receita do backport do BlueZ no Pop (a L2).
 **As travas:** a árvore nunca é montada (o roteiro do CI faz `chown -R` da
 raiz), entra por tarball só de leitura; nada de `--privileged` nem `--device`.
 
-**Espera-se:** o `--dry-run` limpo antes de tudo (`rc_ensaio=0`); `rc_install=0` nas quatro; cada nome de pacote da tabela do install no repositório da distro (`nomes_inexistentes=0`); nenhum comando de outro gerenciador no ensaio, no install, no doctor e no uninstall (`conselhos_de_outra_familia=0`); os avisos que uma pessoa nova lê
+**Espera-se:** o `--dry-run` limpo antes de tudo (`rc_ensaio=0`); `rc_install=0` nas quatro; cada nome de pacote da tabela do install no repositório da distro (`nomes_inexistentes=0`); nenhum comando de outro gerenciador no ensaio, no install, no doctor e no uninstall (`conselhos_de_outra_familia=0`); o doctor com a área de trabalho de fábrica da distro declarada (Cinnamon no Mint, COSMIC no Pop, GNOME nas outras) sem cura do COSMIC fora do COSMIC (`conselhos_de_outro_ambiente=0`); os avisos que uma pessoa nova lê
 (entre eles o «Reinicie» do fecho e o do microfone pelo rádio); no `pip list`, as
 versões iguais ou acima do piso do `constraints.txt` (o que o atualizador provou vale por
 cima); a lista de `[FAIL]`/`[WARN]` de uma máquina sem controle; e a sobra do uninstall,
@@ -82,6 +82,9 @@ o Arch seguem experimentais no job, e o `debian:12` é o portão duro.
 
 A régua `tests/unit/test_o_install_de_verdade_nas_distros_em_conteiner.py` roda o P3 por
 imagem e reprova com a marca que falhou; só com `HEFESTO_CONTEINER_DE_VERDADE=1`, fora da suíte comum.
+Roda o `archlinux:latest` e o `linuxmintd/mint22-amd64`. A imagem do Mint traz o os-release do
+Ubuntu; o P3 instala o `base-files` do repositório do Mint antes de medir, e a régua cobra a linha
+`distro=linuxmint 22`.
 
 ## P4 — `p4-vm.sh`
 
