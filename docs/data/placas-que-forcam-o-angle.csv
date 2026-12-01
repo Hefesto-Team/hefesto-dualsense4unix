@@ -1,0 +1,20 @@
+# AS PLACAS EM QUE O GODOT VOLTA AO ANGLE MESMO COM `--rendering-driver opengl3` — 01/12/2026
+#
+# Dono: `src/hefesto_dualsense4unix/integrations/correcoes_de_video.py`.
+# O Godot 4.x no Windows confere a placa contra a lista `force_angle_on_devices` (nome e PCI id) e,
+# se casar, abre o ANGLE no lugar do OpenGL nativo (main.cpp e display_server_windows.cpp da 4.4.1;
+# issue 124592 do Godot). A lista padrão são as Intel das gerações 6 a 9, Sandy Bridge a Skylake.
+# Nessas placas a regra `godot4-angle` pula o degrau do argumento e começa no seguinte.
+#
+# Colunas
+#   vendor      o PCI vendor, de `/sys/class/drm/card*/device/vendor`
+#   de, ate     a faixa de PCI device id (hexadecimal, inclusiva) da família
+#   familia     o nome da família Intel
+# As faixas são por família e vêm da leitura da lista do motor; conferir contra o i915_pciids.h do
+# Mesa quando a fonte estiver à mão.
+vendor,de,ate,familia
+0x8086,0x0102,0x0126,Sandy Bridge
+0x8086,0x0152,0x016A,Ivy Bridge
+0x8086,0x0402,0x0D2E,Haswell
+0x8086,0x1602,0x163E,Broadwell
+0x8086,0x1902,0x193D,Skylake

@@ -1911,6 +1911,18 @@ else
     log "steam_launch_options.py ausente ou sem python3 — pulei o strip das Launch Options"
     log "  (a string do wrapper degrada sozinha: o jogo continua abrindo sem ele)"
 fi
+CORRECOES_DE_VIDEO_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/correcoes_de_video.py"
+if [[ -f "${CORRECOES_DE_VIDEO_PY}" ]] && command -v python3 >/dev/null 2>&1; then
+    log "tirando as correções de vídeo que o Hefesto pôs sozinho (o que você escreveu fica)"
+    _cv_rc=0
+    python3 "${CORRECOES_DE_VIDEO_PY}" --desfazer-tudo --sem-o-atalho || _cv_rc=$?
+    if [[ "${_cv_rc}" -eq 3 ]]; then
+        log "  ADIADO: feche a Steam (e o jogo) e rode: python3 ${CORRECOES_DE_VIDEO_PY} --desfazer-tudo --sem-o-atalho"
+        _pendencias_da_steam+=("python3 ${CORRECOES_DE_VIDEO_PY} --desfazer-tudo --sem-o-atalho")
+    elif [[ "${_cv_rc}" -ne 0 ]]; then
+        log "  ERRO: as correções de vídeo não se desfizeram (rc=${_cv_rc}) — rode: python3 ${CORRECOES_DE_VIDEO_PY} --desfazer-tudo --sem-o-atalho"
+    fi
+fi
 reabrir_a_steam_se_fechei
 trap _cleanup_sudo_keepalive EXIT
 
@@ -2012,9 +2024,19 @@ for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
     fi
 done
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
-    if [[ -f "${_estado}/opcoes-escritas.json" ]]; then
+    if [[ "${_cv_rc:-0}" -eq 3 ]]; then
+        log "mantendo o registro das opções por jogo (${_estado}/opcoes-escritas.json) até as correções de vídeo se desfazerem"
+    elif [[ -f "${_estado}/opcoes-escritas.json" ]]; then
         log "removendo o registro das opções por jogo (${_estado}/opcoes-escritas.json)"
         rm -f "${_estado}/opcoes-escritas.json"
+    fi
+done
+for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
+    if [[ "${_cv_rc:-0}" -eq 3 ]]; then
+        log "mantendo o registro das correções de vídeo (${_estado}/correcoes-de-video.json) até as correções se desfazerem"
+    elif [[ -f "${_estado}/correcoes-de-video.json" ]]; then
+        log "removendo o registro das correções de vídeo (${_estado}/correcoes-de-video.json)"
+        rm -f "${_estado}/correcoes-de-video.json"
     fi
 done
 for _estado in "${ESTADOS_DO_HEFESTO[@]}"; do
