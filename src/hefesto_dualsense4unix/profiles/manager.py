@@ -1380,9 +1380,8 @@ class ProfileManager:
            é a segunda cerca, para um dublê ou um objeto parcial não
            conseguirem produzir a chamada vazia.
 
-        Best-effort como os irmãos: falha do applier loga warning e não aborta
-        a ativação. `relatorio` recebe `"speaker" → estado` para a GUI poder
-        contar a verdade.
+        Sem `uniq`, a seção vai a cada controle conectado (:meth:`_alvos_da_secao`). Best-effort:
+        a falha do applier loga e não aborta a ativação; `relatorio` recebe `"speaker" → estado`.
         """
         resultado: dict[str, str] = relatorio if relatorio is not None else {}
         secao = getattr(profile, "speaker", None)
@@ -1414,12 +1413,7 @@ class ProfileManager:
         return estado
 
     def _alvos_da_secao(self, uniq: str | None) -> list[str | None]:
-        """A quem vai uma seção de som: o `uniq` pedido ou, sem ele, cada controle conectado.
-
-        Sem endereço, o backend escolheria o controle da fita ou o primário; a seção global vale
-        para todos. Sem a lista da mesa (backend sem `alvos_conectados`, ou nenhum endereço), segue
-        o endereço vazio de antes.
-        """
+        """O `uniq` pedido; sem ele, cada controle conectado, ou `[None]` sem a lista da mesa."""
         if uniq:
             return [uniq]
         listar = getattr(getattr(self, "controller", None), "alvos_conectados", None)
@@ -2024,7 +2018,6 @@ def _o_perfil_lido(name: str) -> tuple[Profile, Profile]:
 
 
 def _o_estado_da_mesa(estados: list[str]) -> str:
-    """Um estado para a seção que foi a vários controles: a falha, senão o aplicado, senão o 1º."""
     for vence in ("falhou", "aplicado"):
         if vence in estados:
             return vence
