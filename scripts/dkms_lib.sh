@@ -168,18 +168,35 @@ _dkms_leitura_do_arquivo() {
     esac
 }
 
+_dkms_texto_do_config_do_kernel() {
+    local _k="$1" _c _texto
+    for _c in "$(_dkms_boot_root)/config-${_k}" "$(_dkms_modules_root)/${_k}/config"; do
+        [[ -r "${_c}" ]] || continue
+        cat "${_c}" 2>/dev/null && return 0
+    done
+    if [[ "${_k}" == "$(uname -r)" ]]; then
+        _c="${HEFESTO_DKMS_PROC_CONFIG:-/proc/config.gz}"
+        if [[ -r "${_c}" ]] && _texto="$(gzip -dc "${_c}" 2>/dev/null)" && [[ -n "${_texto}" ]]; then
+            printf '%s\n' "${_texto}"
+            return 0
+        fi
+    fi
+    return 1
+}
+
 dkms_kernel_assina_modulo() {
-    local _k="${1:-$(_dkms_kernel_alvo)}" _build _config _rc=0
+    local _k="${1:-$(_dkms_kernel_alvo)}" _build _config _texto _rc=0
     _build="$(_dkms_modules_root)/${_k}/build"
     if [[ -d "${_build}" ]]; then
         [[ -x "${_build}" ]] || return 2
         [[ -f "${_build}/.config" ]] || return 1
         _config="${_build}/.config"
+        [[ -r "${_config}" ]] || return 2
+        grep -q '^CONFIG_MODULE_SIG_HASH=' "${_config}" 2>/dev/null || _rc=$?
     else
-        _config="$(_dkms_boot_root)/config-${_k}"
+        _texto="$(_dkms_texto_do_config_do_kernel "${_k}")" || return 2
+        grep -q '^CONFIG_MODULE_SIG_HASH=' <<< "${_texto}" || _rc=$?
     fi
-    [[ -r "${_config}" ]] || return 2
-    grep -q '^CONFIG_MODULE_SIG_HASH=' "${_config}" 2>/dev/null || _rc=$?
     [[ "${_rc}" -le 1 ]] || return 2
     return "${_rc}"
 }

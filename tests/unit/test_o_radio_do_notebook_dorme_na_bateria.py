@@ -157,6 +157,27 @@ class TestOInstall:
         assert not m.conf.exists()
         assert m.valor() == "N"
 
+    def test_sem_config_do_kernel_o_install_diz_que_o_parametro_fica(self, tmp_path: Path) -> None:
+        """MORDIDA: devolva o ``&& ... || true`` mudo e o install cala o que não leu."""
+        m = Maquina(tmp_path, bateria=True)
+        shutil.copy(CONF, m.conf)
+        m.config_do_kernel.unlink()
+
+        feito = m.rodar()
+
+        assert feito.returncode == 0, feito.stderr + feito.stdout
+        assert m.valor() == "N"
+        assert "não li a configuração do kernel" in feito.stdout
+        assert "/proc/config.gz" in feito.stdout
+
+    def test_com_a_config_do_kernel_o_install_nao_reclama(self, tmp_path: Path) -> None:
+        m = Maquina(tmp_path, bateria=True)
+        shutil.copy(CONF, m.conf)
+
+        feito = m.rodar()
+
+        assert "não li a configuração do kernel" not in feito.stdout
+
     def test_conf_que_nao_e_o_do_produto_fica(self, tmp_path: Path) -> None:
         m = Maquina(tmp_path, bateria=True)
         m.conf.write_text("options btusb enable_autosuspend=0 reset=1\n", encoding="utf-8")
