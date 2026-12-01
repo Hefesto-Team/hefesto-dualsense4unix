@@ -57,7 +57,7 @@ from hefesto_dualsense4unix.profiles.steam_app import (
     e_janela_do_cliente_steam,
     steam_appid_from_wm_class,
 )
-from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro
+from hefesto_dualsense4unix.utils.escrita_inteira import escrever_inteiro, gesto_de_agora
 from hefesto_dualsense4unix.utils.leitura_pela_assinatura import LeituraPelaAssinatura
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import bases_de_instalacao
@@ -2682,9 +2682,6 @@ HISTORICO_SEMANA_DIAS = 7
 
 HISTORICO_TETO_POR_PERFIL = 500
 
-gesto_de_agora: ContextVar[str | None] = ContextVar("hefesto_gesto_de_agora", default=None)
-
-
 def historico_dir(slug: str, *, ensure: bool = False) -> Path:
     """Diretório do histórico de UM perfil: ``profiles/.historico/<slug>/``."""
     _reject_traversal(slug)
@@ -2811,7 +2808,7 @@ def _arquivar_versao(
         while alvo.exists():
             alvo = destino / f"{_carimbo_de_versao()}-{sufixo}.json"
             sufixo += 1
-        escrever_inteiro(alvo, bruto)
+        escrever_inteiro(alvo, bruto, no_disco_depois=True)
         _podar_historico(destino, HISTORICO_MAX_VERSOES)
         return alvo
     except OSError as exc:
@@ -3165,7 +3162,7 @@ def delete_profile(identifier: str) -> Path:
 
 
 def _atomic_write_json(target: Path, payload: object) -> None:
-    escrever_inteiro(target, _bytes_do_payload(payload))
+    escrever_inteiro(target, _bytes_do_payload(payload), no_disco_depois=True)
 
 
 
