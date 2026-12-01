@@ -6202,13 +6202,11 @@ def modo_da_fileira(st: dict[str, Any]) -> str:
 def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None,
                     apoia_o: str = "") -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
-    """O microfone e o «Visto como» de UM controle, como linhas do Diagnóstico.
+    """O microfone e o «Visto como» de UM controle, linhas do Diagnóstico desde 01/12/2026.
 
-    Eram as linhas do cartão até 01/12/2026, quando o cartão ficou com o desenho e os dois botões.
-    `c` é a entrada do daemon (o `ctx.conectados`), `eu` a da mesa (número e máscara por
-    aparelho), `st` o estado inteiro. Vale para todo transporte e todo modo: nenhum ramo pergunta
-    qual é o controle nem quantos há. `apoia_o` é o número do jogador que este controle apoia
-    («P1»): o jogo o vê como ele.
+    `c` é a entrada do daemon, `eu` a da mesa, `st` o estado inteiro; todo transporte e todo modo.
+    Do microfone, só o estado (D-O-ESCOPO-DO-MIC-SAIU-DA-08). `apoia_o` é o jogador que este
+    controle apoia («P1»): o jogo o vê como ele.
     """
     uniq = str(c.get("uniq") or "")
     via = str(c.get("transport") or "").lower()
