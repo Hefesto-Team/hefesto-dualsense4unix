@@ -578,6 +578,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
                 overrides, uniq, CHAVE_DO_PERFIL[campo], lista, perfil_ativo.get("estilo"))
             plano[campo] = escolha
             plano[dica] = textos[escolha]
+        if _a_pagina_diz_o_estilo():
+            plano.update(_o_do_estilo_da_coluna(perfil_ativo, uniq, plano))
         entrada = ctx.por_uniq(uniq)
         for sufixo in CHEGADAS:
             plano.update(_a_chegada.campos_da_coluna(
@@ -591,10 +593,17 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         linhas_do_estado.append((_tela.ALERTA, ressalva))
     estado = _tela.html_do_estado(linhas_do_estado)
     modo = _monta().modo_na_tela(modo_da_vibracao_do_perfil(perfil_ativo), ABA_DO_MODO)
+    vazio = _a_chegada.do_lugar_vazio(ctx.state, CHEGADAS)
+    if _a_pagina_diz_o_estilo():
+        estilo = perfil_ativo.get("estilo")
+        vazio.update({
+            CAMPO_DO_DO_ESTILO_IMERSAO: do_estilo_dos_motores(
+                estilo, _lados_do_ritmo(perfil_ativo, ""))[0],
+            CAMPO_DO_DO_ESTILO_HAPTICO: do_estilo_do_haptico(estilo)[0]})
     return {
         "colunas": colunas,
         "mesa": {},
-        LUGAR_VAZIO: _a_chegada.do_lugar_vazio(ctx.state, CHEGADAS),
+        LUGAR_VAZIO: vazio,
         "blocos": {"#vib-estado": estado},
         GESTO_DO_MODO: modo,
         f"{GESTO_DO_MODO}-automatico": "sim" if modo == MODO_AUTOMATICO else "",
@@ -1408,6 +1417,51 @@ def do_estilo_dos_motores(estilo: object, lados_do_ritmo: tuple[str, ...] = ()) 
             f"{nome} no gatilho {onde}, {quando}; os motores ficam quietos")
 
 
+_ENDERECOS_DA_PAGINA: frozenset[str] | None = None
+
+
+def _a_pagina_diz_o_estilo() -> bool:
+    """A página publicada já tem o endereço do texto do «Do estilo»: até publicar, a tela segue
+    com o «Do estilo» seco, e o pacote não pinta o texto nem a dica nova."""
+    global _ENDERECOS_DA_PAGINA
+    if _ENDERECOS_DA_PAGINA is None:
+        import re
+
+        from hefesto_dualsense4unix.interface import onde
+
+        try:
+            doc = onde.pagina("05-vibracao.html", publicado=True).read_text(encoding="utf-8")
+        except OSError:
+            doc = ""
+        _ENDERECOS_DA_PAGINA = frozenset(re.findall(r'data-campo="([^"]+)"', doc))
+    return CAMPO_DO_DO_ESTILO_IMERSAO in _ENDERECOS_DA_PAGINA
+
+
+def _lados_do_ritmo(perfil: dict[str, Any], uniq: str) -> tuple[str, ...]:
+    """Os gatilhos em que a arma do ritmo manda neste controle, pelo dono do motor."""
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import lados_do_ritmo_no_perfil
+
+    try:
+        return lados_do_ritmo_no_perfil(perfil, uniq)
+    except Exception:
+        return ()
+
+
+def _o_do_estilo_da_coluna(
+    perfil: dict[str, Any], uniq: str, plano: dict[str, Any]
+) -> dict[str, str]:
+    """O texto das duas opções «Do estilo» da coluna e, escolhidas, a dica que diz onde cai."""
+    estilo = perfil.get("estilo")
+    motores = do_estilo_dos_motores(estilo, _lados_do_ritmo(perfil, uniq))
+    haptico = do_estilo_do_haptico(estilo)
+    fora = {CAMPO_DO_DO_ESTILO_IMERSAO: motores[0], CAMPO_DO_DO_ESTILO_HAPTICO: haptico[0]}
+    if plano.get(CAMPO_DO_EFEITO_IMERSAO) == _padroes.DO_ESTILO:
+        fora[CAMPO_DA_DICA_DA_IMERSAO] = motores[1]
+    if plano.get(CAMPO_DO_EFEITO_HAPTICO) == _formas.DO_ESTILO:
+        fora[CAMPO_DA_DICA_DO_HAPTICO] = haptico[1]
+    return fora
+
+
 def do_estilo_do_haptico(estilo: object) -> tuple[str, str]:
     """O texto e a dica da opção «Do estilo» do «Efeito háptico»: a forma que o estilo pede."""
     if not _formas.tem_estilo(estilo):
@@ -1527,15 +1581,28 @@ def efeito_haptico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def efeito_imersao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """A lista «Padrão dos motores» da coluna: o padrão deste controle (ou Do estilo).
 
-    Gravado, o padrão escolhido toca uma vez nos motores e devolve ao jogo; o «Do estilo» vai ao
-    gatilho e não toca nos motores.
+    Gravado, o padrão escolhido toca uma vez nos motores e devolve ao jogo; o «Do estilo» toca a
+    prévia no gatilho (`rumble.padrao.provar`) quando a página publicada diz o que ele é.
     """
     _gravar_a_escolha(o, p, "efeito_imersao", _padroes.ESCOLHAS)
     uniq = _uniq(o)
-    padrao = _padroes.padrao_que_vale(
-        str(o.get("valor") or "").strip(), _perfil_ativo(ctx).get("estilo"))
+    valor = str(_sem_efeito.do_clique(str(o.get("valor") or "").strip()))
+    if valor == _padroes.DO_ESTILO and _a_pagina_diz_o_estilo():
+        _provar_o_do_estilo(p, uniq)
+        return
+    padrao = _padroes.padrao_que_vale(valor, _perfil_ativo(ctx).get("estilo"))
     if padrao in _padroes.PADROES:
         _padrao_neste_controle(ctx, p, uniq, padrao, _padroes.AMBOS)
+
+
+def _provar_o_do_estilo(p: Any, uniq: str) -> None:
+    """A prévia do «Do estilo»: o pedido `rumble.padrao.provar` toca o padrão uma vez no gatilho,
+    pelo atuador do jogo; o que estava em teste na coluna para antes."""
+    _calar_o_teste_da_haptica(p, uniq)
+    if uniq in _EM_TESTE:
+        parar_o_teste(uniq)
+        _devolver_ao_jogo(p, uniq)
+    p.rumble_padrao_provar(uniq)
 
 
 SEGUNDOS_DA_FORMA_UNICA = 1.0
@@ -1561,15 +1628,21 @@ def _tocar_a_forma_uma_vez(p: Any, uniq: str) -> None:
         p.haptica_testar(uniq, False)
 
 
+def _a_escolha_dos_motores(ctx: Contexto, uniq: str) -> str:
+    """O que o «Padrão dos motores» deste controle vale (a escolha guardada ou a do estilo)."""
+    ativo = _perfil_ativo(ctx)
+    perfil = ativo.get("controllers")
+    return _escolha_da_lista(perfil if isinstance(perfil, dict) else {}, uniq,
+                             "efeito_imersao", _padroes.ESCOLHAS, ativo.get("estilo"))
+
+
 def _padrao_escolhido(ctx: Contexto, uniq: str) -> str:
     """O padrão dos motores que este controle guarda, ou `""` quando não há um para tocar.
 
-    «Do estilo» e o «—» não são um padrão: o «Testar» faz o sustentado de sempre.
+    «Do estilo» e o «—» não são um padrão dos motores: o «Do estilo» vai à prévia no gatilho
+    (`_provar_o_do_estilo`), e o «—» faz o sustentado de sempre.
     """
-    ativo = _perfil_ativo(ctx)
-    perfil = ativo.get("controllers")
-    escolha = _escolha_da_lista(perfil if isinstance(perfil, dict) else {}, uniq,
-                                "efeito_imersao", _padroes.ESCOLHAS, ativo.get("estilo"))
+    escolha = _a_escolha_dos_motores(ctx, uniq)
     return escolha if escolha in _padroes.PADROES else ""
 
 
@@ -1579,13 +1652,16 @@ def testar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
     O pedido leva o `uniq` dele; a aba não mira o seletor global (`controller.target.set`).
     Com um padrão de `padroes_de_vibracao.PADROES` no Padrão dos motores da coluna, o padrão se
-    repete até o «Parar», com as barras ao vivo. O porquê está em
-    docs/research/o-porque-dos-modulos.md, «o Testar da aba Vibração».
+    repete até o «Parar», com as barras ao vivo; com o «Do estilo», toca a prévia no gatilho. O
+    porquê está em docs/research/o-porque-dos-modulos.md, «o Testar da aba Vibração».
     """
     uniq = _uniq(o)
     if not uniq:
         raise RuntimeError(
             "Clique o botão dentro da coluna do controle que você quer sentir.")
+    if _a_escolha_dos_motores(ctx, uniq) == _padroes.DO_ESTILO and _a_pagina_diz_o_estilo():
+        _provar_o_do_estilo(p, uniq)
+        return
     escolhido = _padrao_escolhido(ctx, uniq)
     if escolhido:
         _repetir_o_padrao(ctx, p, uniq, escolhido, _padroes.AMBOS)
