@@ -16,10 +16,15 @@
 #                   motivo (a primeira que o projeto grava), `:padrão` é o valor do motor quando o
 #                   projeto não grava a chave, `/` junta valores aceitos
 #   degrau          1 é o primeiro a se tentar; o seguinte só entra quando o anterior não bastou
-#   lugar           `depois` (argumento depois do `%command%`) ou `antes` (variável antes dele)
+#   lugar           `depois` (argumento depois do `%command%`) ou `antes` (variável antes dele); o
+#                   `depois` só vale quando toda entrada de Windows do `config/launch` do
+#                   `appinfo.vdf` lança o executável do projeto: com um lançador no meio, o argumento
+#                   fica nele, e o degrau é pulado (a variável passa aos filhos)
 #   texto           a linha exata que a tabela recebe
 #   placa           `todas`; `amd` (há placa AMD e nenhuma NVIDIA); `exceto-lista-angle` (nenhuma placa
-#                   da lista `placas-que-forcam-o-angle.csv`: nessas placas o degrau é pulado)
+#                   da lista `placas-que-forcam-o-angle.csv`: nessas placas o degrau é pulado);
+#                   `lista-angle` (alguma placa da lista). A lista só conta no motor de 4.2 a 4.5 e
+#                   com `fallback_to_angle` ligado: o Godot 4.6 em diante não a confere sob o Wine
 #   fonte           os números das fontes da pesquisa
 #   confianca       `moderada-alta`, `moderada` ou `moderada-baixa`
 #
@@ -27,6 +32,7 @@
 # o `.pck` legível: `.pck` cifrado é «não sei», nunca regra. O que a pessoa escreveu na tabela ou no
 # campo da Steam vence sempre; este arquivo só preenche o que está vazio.
 id,motor,versao_minima,chaves,degrau,lugar,texto,placa,fonte,confianca
-godot4-angle,godot,4.0,rendering/renderer/rendering_method=gl_compatibility;rendering/gl_compatibility/driver.windows|rendering/gl_compatibility/driver=opengl3_angle,1,depois,%command% --rendering-driver opengl3,exceto-lista-angle,1 2 4 5 6 e o lançador do estúdio,moderada-alta
-godot4-angle,godot,4.0,,2,antes,PROTON_USE_WINED3D=1 %command%,todas,5 7,moderada
+godot4-angle,godot,4.2,rendering/renderer/rendering_method=gl_compatibility;rendering/gl_compatibility/driver.windows|rendering/gl_compatibility/driver=opengl3_angle,1,depois,%command% --rendering-driver opengl3,exceto-lista-angle,1 2 4 5 6 e o lançador do estúdio,moderada-alta
+godot4-angle,godot,4.2,,2,antes,PROTON_USE_WINED3D=1 %command%,todas,5 7,moderada
 godot4-d3d12-amd,godot,4.0,rendering/renderer/rendering_method:forward_plus=forward_plus/mobile;rendering/rendering_device/driver.windows=d3d12,1,depois,%command% --rendering-driver vulkan,amd,3 8,moderada
+godot4-angle-pela-placa,godot,4.2,rendering/renderer/rendering_method=gl_compatibility;rendering/gl_compatibility/driver.windows|rendering/gl_compatibility/driver:opengl3=opengl3,1,antes,PROTON_USE_WINED3D=1 %command%,lista-angle,4 5 7 11,moderada
