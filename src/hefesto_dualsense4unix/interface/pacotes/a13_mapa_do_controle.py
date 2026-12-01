@@ -1443,10 +1443,9 @@ RECADO_DO_MOLDE_FORA_DO_JOGO = (
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar». Com jogo ativo, o topo e o molde gravam no jogo (troca na peça de «Vale para», a
-    escolha do Point and click no próprio jogo), sem perfil novo nem troca do ativo. Fora do jogo,
-    só o «+ Novo perfil…» vira perfil novo; o molde não grava nada e a edição fica na tela
-    (D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL)."""
+    """«Guardar». Com jogo ativo, topo e molde gravam no jogo (a troca na peça de «Vale para»), sem
+    perfil novo nem troca do ativo; fora do jogo, só o «+ Novo perfil…» vira perfil, e o molde
+    recusa (D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
