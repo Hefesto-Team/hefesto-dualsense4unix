@@ -41,6 +41,7 @@ _FORA_DO_PRODUTO: dict[str, str] = {
     "interface.aba07": _GERADOR,
     "interface.aba08": _GERADOR,
     "interface.aba09": _GERADOR,
+    "interface.pagina_dos_primeiros_passos": _GERADOR,
     "interface.aba10": _GERADOR,
     "interface.janela_do_imersao": (
         "gerador do desenho `mockup/janela-do-modo-imersao.html`, com o mesmo miolo da janela "
