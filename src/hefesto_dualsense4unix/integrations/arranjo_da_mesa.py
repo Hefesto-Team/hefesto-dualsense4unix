@@ -970,6 +970,22 @@ def julgar(
     return None
 
 
+def julgar_o_controle_no_cabo(*, em_hub: bool, quedas: int | None) -> Veredito:
+    """O que dizer de uma entrada onde o controle da Sony foi medido: serve ou vale evitar.
+
+    Só o que a medida da própria entrada diz: o hub no caminho ou as quedas dos últimos sete
+    dias. Quedas desconhecidas (``None``) não condenam a entrada.
+    """
+    if em_hub:
+        return Veredito(
+            "evite", "Vale evitar", "num hub: o controle pode cair quando o hub divide a energia"
+        )
+    if quedas:
+        vezes = "uma queda" if quedas == 1 else f"{quedas} quedas"
+        return Veredito("evite", "Vale evitar", f"{vezes} em 7 dias nesta entrada")
+    return Veredito("serve", "Serve", "direta no computador, sem quedas: boa para o controle")
+
+
 def _veredito_da_altura(altura: str | None) -> Veredito:
     """O dongle sem outro motivo serve, com a altura que a pessoa respondeu ou a entrada direta."""
     return Veredito("serve", "Serve", FRASE_DA_ALTURA.get(altura or "", FRASE_SEM_ALTURA))

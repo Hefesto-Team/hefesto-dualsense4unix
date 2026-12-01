@@ -322,6 +322,14 @@ class PortaDeclarada(BaseModel):
     extensor: bool | None = None
     usb: Literal[2, 3] | None = None
     nome: str | None = None
+    sem_resposta: Literal[True] | None = Field(
+        default=None,
+        description=(
+            "A entrada que quem usa anotou e que nunca respondeu: número, nome e face, "
+            "sem lugar nem nós. A ausência é «respondeu»; a primeira medida de verdade, com "
+            "o mesmo nome, adota o número e apaga o sinal."
+        ),
+    )
 
     @model_validator(mode="before")
     @classmethod
