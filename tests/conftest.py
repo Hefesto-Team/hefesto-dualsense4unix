@@ -915,10 +915,6 @@ _DIRS_DO_PRODUTO: tuple[tuple[str, ...], ...] = (
     (".cache", _NOME_DO_PRODUTO),
 )
 
-_RAMOS_DO_PRODUTO: frozenset[tuple[str, ...]] = frozenset(
-    folha[:n] for folha in _DIRS_DO_PRODUTO for n in range(1, len(folha))
-)
-
 _SESSAO_DO_LAR: list[int] = []
 
 
@@ -962,24 +958,41 @@ def _orfaos_por_pid(raiz: Path, prefixo: str) -> list[Path]:
     return orfaos
 
 
+def _folhas_do_produto(real: Path) -> tuple[tuple[str, ...], ...]:
+    """As pastas do produto: as quatro de nome padrão e as que um `XDG_*` aponta em `real`."""
+    folhas = dict.fromkeys(_DIRS_DO_PRODUTO)
+    for var, _padrao in _VARS_DO_LAR[1:]:
+        bruto = (os.environ.get(var) or "").strip()
+        if not bruto or not os.path.isabs(bruto):
+            continue
+        atual = Path(bruto)
+        if atual.is_relative_to(real):
+            folhas[(*atual.relative_to(real).parts, _NOME_DO_PRODUTO)] = None
+    return tuple(folhas)
+
+
 def _espelhar_o_lar(
-    real: Path, destino: Path, prefixo: tuple[str, ...] = ()
+    real: Path,
+    destino: Path,
+    folhas: tuple[tuple[str, ...], ...] = _DIRS_DO_PRODUTO,
+    prefixo: tuple[str, ...] = (),
 ) -> None:
-    """Espelha `real` em `destino`: symlink em tudo, menos nos quatro do produto."""
+    """Espelha `real` em `destino`: link em tudo, menos nas `folhas` e nos ramos de cada folha."""
+    ramos = {folha[:n] for folha in folhas for n in range(1, len(folha))}
     destino.mkdir(mode=0o700, parents=True, exist_ok=True)
     with contextlib.suppress(OSError):
         for entrada in sorted(real.iterdir()):
             caminho = (*prefixo, entrada.name)
-            if caminho in _DIRS_DO_PRODUTO:
+            if caminho in folhas:
                 continue
-            if caminho in _RAMOS_DO_PRODUTO:
-                _espelhar_o_lar(entrada, destino / entrada.name, caminho)
+            if caminho in ramos:
+                _espelhar_o_lar(entrada, destino / entrada.name, folhas, caminho)
                 continue
             with contextlib.suppress(OSError):
                 (destino / entrada.name).symlink_to(entrada)
     if prefixo:
         return
-    for folha in _DIRS_DO_PRODUTO:
+    for folha in folhas:
         with contextlib.suppress(OSError):
             destino.joinpath(*folha).mkdir(mode=0o700, parents=True, exist_ok=True)
 
@@ -1028,7 +1041,7 @@ def _armar_lar_de_sessao(session: Any) -> None:
     destino = raiz / f"{_LAR_PREFIXO}{os.getpid()}"
     shutil.rmtree(destino, ignore_errors=True)
     try:
-        _espelhar_o_lar(lar_real(), destino)
+        _espelhar_o_lar(lar_real(), destino, _folhas_do_produto(lar_real()))
     except OSError:  # pragma: no cover
         shutil.rmtree(destino, ignore_errors=True)
         return
