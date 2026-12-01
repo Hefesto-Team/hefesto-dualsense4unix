@@ -223,7 +223,6 @@ SEGUNDOS_DE_CADA_AVISO_PARADO = 6
 
 
 def _largura_do_aviso(dica: Any) -> int:
-    """A largura que um aviso ocupa no letreiro, em pixels, pela conta das letras e das peças."""
     letras = len(dica.titulo) + len(dica.detalhe or "") + len(dica.de) + len(dica.para)
     return 7 * letras + 7 * len(dica.acao.rotulo) + 150
 
@@ -235,12 +234,9 @@ def segundos_do_letreiro(visiveis: Sequence[Any]) -> int:
 
 
 def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") -> str:
-    """Os avisos da Conexões num letreiro: uma linha só, correndo da direita para a esquerda.
+    """Os avisos num letreiro que corre da direita para a esquerda; sem aviso, nada sai.
 
-    Cada aviso é o cartão de sempre (ícone, título, detalhe, o botão e o X que ignora), deitado na
-    linha. Sem aviso, nada sai: a linha some. ``icone`` desenha o símbolo de um aviso (o sprite é
-    da página). A volta dura ``segundos_do_letreiro``; com o movimento reduzido, os avisos trocam
-    um a um, ``SEGUNDOS_DE_CADA_AVISO_PARADO`` cada.
+    ``icone`` desenha o símbolo de um aviso (o sprite é da página).
     """
     if not painel.visiveis:
         return ""
