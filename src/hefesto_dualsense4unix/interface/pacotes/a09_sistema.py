@@ -1764,7 +1764,7 @@ def atualizar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     **O RETORNO SE LÊ — 06/09/2026, e é a `ONDA5-09-02`.** Até hoje a linha era
     `p.chamar("daemon.reload")`, e `chamar` devolve `bool` que ninguém lia.
     `_safe_call` devolve `False` para serviço desligado, socket ausente, timeout
-    e erro JSON-RPC (`app/ipc_bridge.py:142-170`); o gesto não levantava, o
+    e erro JSON-RPC (`app/ipc_bridge.py:130-158`); o gesto não levantava, o
     piloto executava o ramo do sucesso (`_deu_certo`,
     `interface/hefesto_vivo.py:2416`) e
     a tela dizia **"Pronto."** em verde. **A cena inteira, com o serviço
