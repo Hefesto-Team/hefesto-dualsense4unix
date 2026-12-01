@@ -99,11 +99,9 @@ def etapa(nome: str) -> Iterator[None]:
 class Montagem:
     """A carga da aba se monta num fio próprio, e o tique pega a última pronta.
 
-    Uma montagem por aba, e a aba pedida nunca espera a de outra: a troca de aba solta a da
-    aba nova na hora, e a da aba que saiu corre até o fim sem pintar. O selo anda a cada
-    gesto (`esquecer`): a carga que começou antes dele não pinta por cima do que o gesto
-    mudou, e só a carga da última aba pedida fica pronta. `avisar` roda no fio da montagem
-    quando uma carga fica pronta.
+    Uma montagem por aba: a aba nova nunca espera a da que saiu, que corre até o fim sem
+    pintar. O selo anda a cada gesto (`esquecer`): a carga de antes dele não pinta por cima
+    do gesto, e só a da última aba pedida fica pronta. `avisar` roda no fio da montagem.
     """
 
     def __init__(self, avisar: Callable[[], Any] | None = None) -> None:
