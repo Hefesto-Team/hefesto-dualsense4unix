@@ -135,11 +135,7 @@ def padrao_no_gatilho(escolha: object, estilo: object) -> str | None:
 def lados_do_padrao(
     padrao: str | None, estilo: object, lados_do_ritmo: Collection[str] = ()
 ) -> tuple[str, ...]:
-    """Os gatilhos em que o padrão do «Do estilo» toca: o L2 e o R2, menos os da arma do ritmo.
-
-    A regra de soltura do estilo (a Onda do Furtivo) prende o padrão ao lado da regra; a Pancada do
-    lado toca no gatilho do lado do som. ``()`` quando não há padrão.
-    """
+    """Os gatilhos do padrão do «Do estilo»: L2 e R2, ou o da soltura, menos os do ritmo."""
     if padrao is None:
         return ()
     regra = na_soltura_do_estilo(padrao, estilo)

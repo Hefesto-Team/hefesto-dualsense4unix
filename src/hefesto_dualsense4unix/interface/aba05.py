@@ -474,8 +474,7 @@ def _lista_do_efeito(gesto, campo, campo_dica, nome, escolhas, rotulos, dicas, c
 
     O gesto do `<select>` e o campo que a pintura escreve nele têm nomes distintos: o pintor
     acha o valor por `data-campo`, e o clique, por `data-gesto`. A frase da opção escolhida é a
-    dica da caixa em volta da lista (16/10/2026), escrita pelo campo da dica a cada tique. O texto
-    do «Do estilo» diz o que o estilo do perfil pede, e o pintor o escreve pelo campo dele.
+    dica da caixa em volta da lista (16/10/2026), escrita pelo campo da dica a cada tique.
     """
     def _do_estilo(chave):
         if chave != padroes.DO_ESTILO:
