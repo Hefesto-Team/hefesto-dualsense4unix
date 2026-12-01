@@ -2215,14 +2215,12 @@ class AtuadorDosMotores:
         forca_de: Callable[[str], float],
         estilo_de: Callable[[], Any] | None = None,
         largar: Callable[[str], object] = lambda _uniq: None,
-        cede: Callable[[Evento, Receita], bool] | None = None,
     ) -> None:
         self._escrever = escrever
         self._estilo_de = estilo_de or (lambda: None)
         self._padrao_de = padrao_de
         self._forca_de = forca_de
         self._largar = largar
-        self._cede = cede
         self._em_curso: dict[tuple[str, str], _PadraoEmCurso] = {}
         self._par: dict[str, tuple[int, int]] = {}
         self._coices: dict[str, deque[float]] = {}
@@ -2238,7 +2236,7 @@ class AtuadorDosMotores:
                 or (evento.uniq, _pista(evento)) in self._em_curso):
             return False
         padrao = self._padrao_de(evento.uniq)
-        if padrao is None or (self._cede is not None and self._cede(evento, receita)):
+        if padrao is None:
             return False
         return o_padrao_toca(padrao, self._estilo_de(), evento, self._cabe_o_coice)
 
@@ -3510,14 +3508,6 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         return padroes_de_vibracao.padrao_no_gatilho(
             escolha_dos_motores(uniq), estilo_ativo(daemon))
 
-    def a_arma_manda_no_corpo(evento: Evento, receita: Receita) -> bool:
-        return (
-            receita.gatilho_no_ritmo
-            and evento.lado in _lados_do_ritmo(arma_de, evento.uniq)
-            and sem_gatilho_adaptativo(daemon, evento.uniq)
-            and padroes_de_vibracao.padrao_no_gatilho(
-                escolha_dos_motores(evento.uniq), estilo_ativo(daemon)) is not None)
-
     def forca_do_estilo(uniq: str) -> float:
         from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
 
@@ -3603,8 +3593,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
             na_economia,
         ),
         AtuadorDosMotores(
-            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar,
-            a_arma_manda_no_corpo),
+            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar),
         padrao_no_gatilho,
     ]
 
