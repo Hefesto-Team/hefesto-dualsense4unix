@@ -1153,8 +1153,6 @@ def tirar_o_atalho_dos_jogos(
     return result
 
 
-PROC = Path("/proc")
-
 _PASTAS_DO_CLIENTE = frozenset({"ubuntu12_32", "steamrt64"})
 
 
@@ -1216,8 +1214,9 @@ def _lar_do_processo(pasta: Path) -> str:
         pasta, [a for a in _texto(pasta / "cmdline").split("\0") if a])
 
 
-def processos_da_steam(proc: Path = PROC) -> list[ProcessoDaSteam]:
+def processos_da_steam(proc: Path | None = None) -> list[ProcessoDaSteam]:
     """O cliente e os webhelpers da Steam DESTE usuário, com o `HOME` de cada um."""
+    proc = _pasta_dos_processos(proc)
     uid = os.getuid()
     achados: dict[int, ProcessoDaSteam] = {}
     referidos: set[int] = set()
@@ -1268,8 +1267,9 @@ def do_meu_lar(lar_do_processo: str, lar: Path | None = None) -> bool:
     return dele == meu or meu in dele.parents
 
 
-def e_deste_lar(pid: int, proc: Path = PROC, lar: Path | None = None) -> bool:
+def e_deste_lar(pid: int, proc: Path | None = None, lar: Path | None = None) -> bool:
     """Este processo é deste usuário e deste `HOME`? — a conferência antes do sinal."""
+    proc = _pasta_dos_processos(proc)
     pasta = proc / str(pid)
     if _uid_real(pasta) != os.getuid():
         return False
@@ -1278,12 +1278,12 @@ def e_deste_lar(pid: int, proc: Path = PROC, lar: Path | None = None) -> bool:
     return do_meu_lar(dele, lar) if dele else True
 
 
-def steam_deste_lar(proc: Path = PROC, lar: Path | None = None) -> list[ProcessoDaSteam]:
+def steam_deste_lar(proc: Path | None = None, lar: Path | None = None) -> list[ProcessoDaSteam]:
     """Os processos da Steam do `HOME` de quem pergunta — os que levam sinal."""
     return [x for x in processos_da_steam(proc) if do_meu_lar(x.lar, lar)]
 
 
-def steam_de_pe(proc: Path = PROC, lar: Path | None = None) -> bool:
+def steam_de_pe(proc: Path | None = None, lar: Path | None = None) -> bool:
     """Há Steam de pé para quem pergunta? A deste lar, ou uma cujo lar não se lê."""
     return any(not x.lar or do_meu_lar(x.lar, lar) for x in processos_da_steam(proc))
 
@@ -1344,6 +1344,10 @@ def invalidar_varredura_de_proc() -> None:
 
 def _raiz_dos_processos() -> str:
     return os.environ.get("HEFESTO_RAIZ_PROC") or "/proc"
+
+
+def _pasta_dos_processos(proc: Path | None) -> Path:
+    return Path(_raiz_dos_processos()) if proc is None else proc
 
 
 def cmdline_de_pid(pid: str | int, raiz: str = "/proc") -> str:
@@ -1545,7 +1549,7 @@ def stop_steam(
     sinalizar: Callable[[int, int], None] | None = None,
 ) -> bool:
     """Fecha a Steam DESTE lar. True = nenhum processo da Steam de pé."""
-    pasta = PROC if proc is None else proc
+    pasta = _pasta_dos_processos(proc)
     esperar = time.sleep if dormir is None else dormir
     tiro = os.kill if sinalizar is None else sinalizar
 
@@ -2425,7 +2429,7 @@ def appids_de_jogo_vivos(proc: Path | None = None) -> set[int]:
     do install script não é jogo (`e_avaliador_do_install_script`).
     """
     vivos: set[int] = set()
-    for pasta in (PROC if proc is None else proc).iterdir():
+    for pasta in _pasta_dos_processos(proc).iterdir():
         if not pasta.name.isdigit():
             continue
         cmd = _texto(pasta / "cmdline").replace("\0", " ")
