@@ -100,9 +100,15 @@ def _gestos_das_quatro() -> list[tuple[str, str]]:
 
 
 def test_ha_gestos_nas_quatro_abas() -> None:
-    """A régua não pode passar por não ter o que medir."""
+    """A régua não pode passar por não ter o que medir: cada uma das quatro tem gesto.
+
+    O piso caiu de 40 para 38 com a D-3011-MEUS-TOQUES-SAI-DO-PRODUTO (os seis gestos da 05
+    saíram com a seção).
+    """
     achados = _gestos_das_quatro()
-    assert len(achados) >= 40, (
+    sem_gesto = sorted(set(AS_QUATRO) - {p for p, _ in achados})
+    assert not sem_gesto, f"o registro não carregou os gestos de {sem_gesto}"
+    assert len(achados) >= 38, (
         f"só {len(achados)} gestos nas quatro abas — o registro não carregou?")
 
 

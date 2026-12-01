@@ -891,7 +891,24 @@ def _fileira_publicada(chave: str) -> tuple[str, ...]:
     achou = re.search(rf'data-lancador="{chave}".*?<span class="lf-botoes">(.*?)</span>\s*</div>',
                       doc, flags=re.S)
     assert achou, f"o cartão {chave!r} não está na 07 publicada — a régua mediria o vazio"
-    return tuple(re.findall(r'<(?:a|button) class="btn mini"[^>]*>([^<]+)</', achou.group(1)))
+    return _nomes_dos_acesos(achou.group(1))
+
+
+def _nomes_dos_acesos(fileira: str) -> tuple[str, ...]:
+    """O nome de cada botão aceso: o texto, ou o `aria-label` que a dica repete na engrenagem.
+
+    A engrenagem é a D-3011-A-ENGRENAGEM-NO-LUGAR-DE-AJUSTAR: o «Configurar» não tem texto à vista.
+    """
+    nomes = []
+    for _, atributos, miolo in re.findall(r'<(a|button) class="btn mini"([^>]*)>(.*?)</\1>',
+                                          fileira, flags=re.S):
+        rotulo = re.search(r'aria-label="([^"]+)"', atributos)
+        if "data-icone" in atributos and rotulo:
+            assert f'data-dica="{rotulo.group(1)}' in atributos, atributos
+            nomes.append(rotulo.group(1))
+        else:
+            nomes.append(miolo.strip())
+    return tuple(nomes)
 
 
 class _PonteQueAnota:

@@ -99,21 +99,22 @@ def test_o_nome_do_desenho_que_ninguem_escreve_reprova(monkeypatch: pytest.Monke
 
 
 def test_o_valor_do_selo_da_08_e_peca_propria(monkeypatch: pytest.MonkeyPatch) -> None:
-    """«Visto como <b>DualSense</b>»: o `<b>` do `.est` abre bloco (flex), e a régua irmã
-    (`test_todo_texto_que_abre_uma_linha_comeca_com_maiuscula`) exige a maiúscula.
+    """«Analógico esquerdo <b>Desvio de 6%</b>»: o `<b>` do `.est` abre bloco (flex), e a
+    régua irmã (`test_todo_texto_que_abre_uma_linha_comeca_com_maiuscula`) exige a maiúscula.
 
-    O alvo é um selo que a página publicada tem hoje (o chip «Analógico virtual» saiu da 08).
+    O alvo é um selo de texto que a página publicada tem hoje: o «Visto como» da 08 virou ícone
+    (D-3011-A-08-VAI-COM-A-08-B), e os selos de texto ficaram na janela do Diagnóstico.
     MORDIDA: esvazie `_VALOR_DO_SELO` (`re.compile(r"(?!)")`) — o valor deixa de ser peça
-    própria, vira «Visto como DualSense» numa frase só, e este caso reprova.
+    própria, vira «Analógico esquerdo Desvio de 6%» numa frase só, e este caso reprova.
     """
     pagina = (regua.PUBLICADO / "08-conexoes.html").read_text(encoding="utf-8")
-    assert "Visto como <b>DualSense</b>" in pagina
+    assert "Analógico esquerdo <b>Desvio de 6%</b>" in pagina
     lidas = [f for _, f in regua.frases(pagina)]
-    assert "DualSense" in lidas, [f for f in lidas if "DualSense" in f]
+    assert "Desvio de 6%" in lidas, [f for f in lidas if "Desvio de 6%" in f]
 
     monkeypatch.setattr(regua, "_VALOR_DO_SELO", re.compile(r"(?!)"))
     juntas = [f for _, f in regua.frases(pagina)]
-    assert juntas.count("DualSense") < lidas.count("DualSense"), (
+    assert juntas.count("Desvio de 6%") < lidas.count("Desvio de 6%"), (
         "o corte do selo não é o que separa o valor")
 
 
@@ -121,12 +122,13 @@ def test_o_valor_do_selo_com_maiuscula_propria_nao_e_acusado(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """O que o corte protege: um valor de selo que não é marca («Desligado») abre o bloco dele.
 
-    Os selos de hoje são marcas (`DualSense`, `Xbox 360`), que a régua já aceita no meio; o corte
-    só decide quando o valor é palavra comum, como o «Apagado» de antes. MORDIDA: sem o
-    `_VALOR_DO_SELO` a cópia da página com «Visto como <b>Desligado</b>» acusa «Desligado».
+    O corte decide quando o valor é palavra comum, como o «Apagado» de antes. MORDIDA: sem o
+    `_VALOR_DO_SELO` a cópia da página com «Analógico esquerdo <b>Desligado</b>» acusa
+    «Desligado».
     """
     pagina = (regua.PUBLICADO / "08-conexoes.html").read_text(encoding="utf-8")
-    copia = pagina.replace("Visto como <b>DualSense</b>", "Visto como <b>Desligado</b>")
+    copia = pagina.replace("Analógico esquerdo <b>Desvio de 6%</b>",
+                           "Analógico esquerdo <b>Desligado</b>")
     assert copia != pagina
 
     def acusadas() -> list[str]:
