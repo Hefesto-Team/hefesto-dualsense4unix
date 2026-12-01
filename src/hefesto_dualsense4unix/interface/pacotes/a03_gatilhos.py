@@ -580,6 +580,46 @@ ROTULO_DO_ESTILO = "Do estilo"
 SELETOR_DOS_SEUS = "#criar-gatilhos .meus"
 
 
+def rotulo_do_do_estilo(estilo: str, disco: str) -> str:
+    """O texto da opção «Do estilo» de um gatilho: «Do estilo · <o efeito que o estilo dá a ele>».
+
+    O efeito é o do ``Lado`` do estilo (`estilos_de_jogo`): a imersão como «Família variante», o
+    acionamento sem imersão pelo nome dele, e o gatilho solto como «livre». Sem estilo, «Do estilo».
+    """
+    estilos = _modulo_do_src("profiles.estilos_de_jogo") if estilo and disco else None
+    dele = estilos.POR_CHAVE.get(str(estilos.chave_do_catalogo(estilo))) if estilos else None
+    lado = (getattr(dele, "l2" if disco == "left" else "r2", None)
+            if dele is not None and getattr(dele, "gatilho", None) else None)
+    if lado is None:
+        return ROTULO_DO_ESTILO
+    imer = _imersoes()
+    feita = imer.POR_CHAVE.get(str(getattr(lado, "imersao", None) or "")) if imer else None
+    modo = str(getattr(lado, "modo", "") or "Off")
+    if feita is not None:
+        nome = " ".join(p for p in (imer.familia_da_pagina(feita),
+                                    imer.variante_da_pagina(feita)) if p)
+    elif modo == "Off":
+        nome = "livre"
+    else:
+        nome = _rotulo_do_modo(modo)
+    return f"{ROTULO_DO_ESTILO} · {nome}"
+
+
+CAMPO_DO_DO_ESTILO = "imersao-do-estilo"
+SIGLA_DO_DISCO = {"left": "e", "right": "d"}
+
+
+def opcao_do_do_estilo(estilo: str, disco: str, diz_o_que_e: bool = False) -> str:
+    """A opção «Do estilo» da lista de um gatilho; com `diz_o_que_e`, o texto diz o efeito do estilo
+    (`rotulo_do_do_estilo`) e a opção ganha o endereço do pintor, um por lado."""
+    if not diz_o_que_e or disco not in SIGLA_DO_DISCO:
+        return f'<option value="{DO_ESTILO}">{ROTULO_DO_ESTILO}</option>'
+    campo = f"{CAMPO_DO_DO_ESTILO}-{SIGLA_DO_DISCO[disco]}"
+    texto = _escapar(rotulo_do_do_estilo(estilo, disco))
+    return (f'<option value="{DO_ESTILO}" data-campo="{campo}" '
+            f'data-hef-alvo="texto">{texto}</option>')
+
+
 def _params_inteiros(cfg: dict[str, Any]) -> list[int]:
     """Os ajustes de um lado como inteiros, ou `[]` quando algum não é número simples."""
     fora: list[int] = []
@@ -693,7 +733,7 @@ def html_das_opcoes_de_imersao(estilo: str = "", disco: str = "", do_perfil: str
     o acionamento de um perfil antigo que nenhum efeito da lista descreve.
     """
     partes = [_sem_efeito.opcao(DICA_DO_SEM_IMERSAO),
-              f'<option value="{DO_ESTILO}">{ROTULO_DO_ESTILO}</option>']
+              opcao_do_do_estilo(estilo, disco)]
     if do_perfil.startswith(PREFIXO_DO_ACIONAMENTO):
         modo_ = do_perfil[len(PREFIXO_DO_ACIONAMENTO):]
         partes.append(

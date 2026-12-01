@@ -1381,6 +1381,39 @@ CHAVE_DO_PERFIL = {
     CAMPO_DO_EFEITO_HAPTICO: "efeito_haptico",
     CAMPO_DO_EFEITO_IMERSAO: "efeito_imersao",
 }
+CAMPO_DO_DO_ESTILO_HAPTICO = "haptico-do-estilo"
+CAMPO_DO_DO_ESTILO_IMERSAO = "imersao-do-estilo"
+ROTULO_DO_DO_ESTILO = "Do estilo"
+NOME_DO_GATILHO = {_padroes.ESQUERDO: "L2", _padroes.DIREITO: "R2"}
+
+
+def do_estilo_dos_motores(estilo: object, lados_do_ritmo: tuple[str, ...] = ()) -> tuple[str, str]:
+    """O texto da opção «Do estilo» do «Padrão dos motores» e a dica da opção: o padrão e onde cai.
+
+    O padrão vai ao gatilho (`padroes.lados_do_padrao`), menos o lado em que a arma do ritmo manda.
+    """
+    if not _formas.tem_estilo(estilo):
+        return ROTULO_DO_DO_ESTILO, _padroes.DICAS[_padroes.DO_ESTILO]
+    padrao = _padroes.padrao_no_gatilho(_padroes.DO_ESTILO, estilo)
+    lados = _padroes.lados_do_padrao(padrao, estilo, lados_do_ritmo)
+    if padrao is None or not lados:
+        return f"{ROTULO_DO_DO_ESTILO} · nenhum", "Este estilo não pede padrão"
+    nome = _padroes.ROTULOS[padrao]
+    if padrao in _padroes.DO_LADO_DO_SOM:
+        return (f"{ROTULO_DO_DO_ESTILO} · {nome}",
+                f"{nome} no gatilho do lado do golpe; os motores ficam quietos")
+    onde = " e ".join(NOME_DO_GATILHO[lado] for lado in lados)
+    quando = "ao soltar" if _padroes.toca_na_soltura(padrao, estilo) else "ao apertar"
+    return (f"{ROTULO_DO_DO_ESTILO} · {nome} no {onde}",
+            f"{nome} no gatilho {onde}, {quando}; os motores ficam quietos")
+
+
+def do_estilo_do_haptico(estilo: object) -> tuple[str, str]:
+    """O texto e a dica da opção «Do estilo» do «Efeito háptico»: a forma que o estilo pede."""
+    if not _formas.tem_estilo(estilo):
+        return ROTULO_DO_DO_ESTILO, _formas.DICAS[_formas.DO_ESTILO]
+    nome = _formas.ROTULOS[_formas.forma_do_estilo(estilo)]
+    return f"{ROTULO_DO_DO_ESTILO} · {nome}", f"A forma {nome} do toque háptico"
 
 
 @gesto("05-vibracao.html", "lado", grava="rumble_motores_set")

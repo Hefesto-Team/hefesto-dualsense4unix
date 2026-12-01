@@ -18,14 +18,20 @@ from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as padr
 from hefesto_dualsense4unix.daemon.subsystems.rumble import (
     RUMBLE_POLICY_MULT,
 )
+from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import lados_do_ritmo_no_perfil
 from hefesto_dualsense4unix.interface.pacotes.a05_vibracao import (
     CAMPO_DA_DICA_DA_IMERSAO,
     CAMPO_DA_DICA_DO_HAPTICO,
+    CAMPO_DO_DO_ESTILO_HAPTICO,
+    CAMPO_DO_DO_ESTILO_IMERSAO,
     CAMPO_DO_EFEITO_HAPTICO,
     CAMPO_DO_EFEITO_IMERSAO,
     GESTO_DO_EFEITO_HAPTICO,
     GESTO_DO_EFEITO_IMERSAO,
     GESTO_DO_MODO,
+    ROTULO_DO_DO_ESTILO,
+    do_estilo_do_haptico,
+    do_estilo_dos_motores,
 )
 from hefesto_dualsense4unix.interface.mapa import glifo_do_controle
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
@@ -450,8 +456,17 @@ def _linha_da_haptica(valor, ligado, vazio=False):
             f' title="Aceso: há háptica chegando a este controle agora.">%</span></div>')
 
 
+ESTILO_DA_CENA = "fps"
+
 _ROTULOS_DA_IMERSAO = {
-    padroes.DO_ESTILO: "Do estilo", padroes.SEM_EFEITO: _sem_efeito.ROTULO, **padroes.ROTULOS}
+    padroes.SEM_EFEITO: _sem_efeito.ROTULO, **padroes.ROTULOS,
+    padroes.DO_ESTILO: do_estilo_dos_motores(
+        ESTILO_DA_CENA, lados_do_ritmo_no_perfil({"estilo": ESTILO_DA_CENA}))[0]}
+
+_ROTULOS_DO_HAPTICO = {**formas.ROTULOS, formas.DO_ESTILO: do_estilo_do_haptico(ESTILO_DA_CENA)[0]}
+
+_CAMPO_DO_DO_ESTILO = {GESTO_DO_EFEITO_HAPTICO: CAMPO_DO_DO_ESTILO_HAPTICO,
+                       GESTO_DO_EFEITO_IMERSAO: CAMPO_DO_DO_ESTILO_IMERSAO}
 
 
 def _lista_do_efeito(gesto, campo, campo_dica, nome, escolhas, rotulos, dicas, chegada):
@@ -459,11 +474,18 @@ def _lista_do_efeito(gesto, campo, campo_dica, nome, escolhas, rotulos, dicas, c
 
     O gesto do `<select>` e o campo que a pintura escreve nele têm nomes distintos: o pintor
     acha o valor por `data-campo`, e o clique, por `data-gesto`. A frase da opção escolhida é a
-    dica da caixa em volta da lista (16/10/2026), escrita pelo campo da dica a cada tique.
+    dica da caixa em volta da lista (16/10/2026), escrita pelo campo da dica a cada tique. O texto
+    do «Do estilo» diz o que o estilo do perfil pede, e o pintor o escreve pelo campo dele.
     """
+    def _do_estilo(chave):
+        if chave != padroes.DO_ESTILO:
+            return ""
+        return f' data-campo="{_CAMPO_DO_DO_ESTILO[gesto]}" data-hef-alvo="texto"'
+
     opcoes = "".join(
         _sem_efeito.opcao(dicas[chave], escolhida=i == 0) if chave == _sem_efeito.VALOR
-        else f'<option value="{chave}"{" selected" if i == 0 else ""}>{rotulos[chave]}</option>'
+        else (f'<option value="{chave}"{" selected" if i == 0 else ""}{_do_estilo(chave)}>'
+              f'{rotulos[chave]}</option>')
         for i, chave in enumerate(escolhas))
     return (f'<div class="efeito-lista"{_a_chegada.dica(chegada)}>'
             f'<span class="vib-efeito-dica" data-campo="{campo_dica}" data-hef-alvo="atributo" '
@@ -660,7 +682,7 @@ def _coluna(c, e=None, conectado=None):
             {_linha_da_haptica(e["hap"][1], e["hap"][0], vazio=not conectado)}
             {_lista_do_efeito(GESTO_DO_EFEITO_HAPTICO, CAMPO_DO_EFEITO_HAPTICO,
                               CAMPO_DA_DICA_DO_HAPTICO, "Efeito háptico", formas.ESCOLHAS,
-                              formas.ROTULOS, formas.DICAS, "haptica")}
+                              _ROTULOS_DO_HAPTICO, formas.DICAS, "haptica")}
             {linhas[0]}
             {linhas[1]}
             {_lista_do_efeito(GESTO_DO_EFEITO_IMERSAO, CAMPO_DO_EFEITO_IMERSAO,
@@ -960,7 +982,7 @@ def _conferir(doc):
                       "Testar agora"],
            f"as faixas da aba 05 saíram da ordem do desenho A: {_ordem}")
     for gesto, rotulos, escolhas in (
-            (GESTO_DO_EFEITO_HAPTICO, formas.ROTULOS, formas.ESCOLHAS),
+            (GESTO_DO_EFEITO_HAPTICO, _ROTULOS_DO_HAPTICO, formas.ESCOLHAS),
             (GESTO_DO_EFEITO_IMERSAO, _ROTULOS_DA_IMERSAO, padroes.ESCOLHAS)):
         _listas = _re.findall(
             r'<select class="vib-efeito" data-gesto="' + gesto + r'"[^>]*>(.*?)</select>',
@@ -972,9 +994,12 @@ def _conferir(doc):
             exigir(tuple(v for v, _r in _valores) == tuple(escolhas)
                    and [r for _v, r in _valores] == [rotulos[c] for c in escolhas],
                    f"as opções de {gesto!r} não são as da lista do produto, na ordem da lista")
-            exigir(_valores[:2] == [(_sem_efeito.VALOR, _sem_efeito.ROTULO),
-                                    ("do_estilo", "Do estilo")],
-                   f"a lista {gesto!r} não abre com o «—» e «Do estilo»")
+            exigir(_valores[:1] == [(_sem_efeito.VALOR, _sem_efeito.ROTULO)]
+                   and _valores[1][0] == "do_estilo"
+                   and _valores[1][1].startswith(f"{ROTULO_DO_DO_ESTILO} · "),
+                   f"a lista {gesto!r} não abre com o «—» e o «Do estilo» que diz o que é")
+            exigir(f'value="do_estilo" data-campo="{_CAMPO_DO_DO_ESTILO[gesto]}"' in opcoes,
+                   f"o «Do estilo» da lista {gesto!r} perdeu o endereço do texto dele")
             exigir(_re.findall(r'<option value="([^"]+)"[^>]*selected', opcoes) == [_sem_efeito.VALOR],
                    f"a lista {gesto!r} não nasce com o «—» escolhido")
     exigir("grid-template-rows:minmax(var(--r-des),3fr) var(--r-nome) minmax(var(--r-forca),1fr)" in doc

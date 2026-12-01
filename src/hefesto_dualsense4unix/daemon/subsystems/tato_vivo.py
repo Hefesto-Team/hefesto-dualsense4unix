@@ -1678,6 +1678,21 @@ def armas_do_gatilho_do_perfil(
     return ArmasDoGatilho(geral, por_controle)
 
 
+def lados_do_ritmo_no_perfil(perfil: Any, uniq: str = "") -> tuple[str, ...]:
+    """Os gatilhos deste controle em que a arma do ritmo do tiro manda, pelo perfil.
+
+    O mesmo par que o motor lê (o estilo de rajada e as armas do perfil); a tela diz por aqui
+    onde o «Do estilo» dos motores não entra.
+    """
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
+
+    estilo = _ler(perfil, "estilo") if perfil is not None else None
+    if not isinstance(estilo, str) or chave_do_catalogo(estilo) not in ESTILOS_DE_RAJADA:
+        return ()
+    armas = armas_do_gatilho_do_perfil(perfil)
+    return tuple(lado for lado in _LADO_DO_BACKEND if armas.de(uniq, lado) is not None)
+
+
 def momentos_em_efeito(
     momentos: Sequence[Momento],
     desde_o_aperto: float | None,
@@ -5310,6 +5325,7 @@ __all__ = [
     "fator_da_cena",
     "fica_no_degrau",
     "forca_do_bloco",
+    "lados_do_ritmo_no_perfil",
     "ligar_a_fonte_de_fora",
     "modo_do_pad",
     "momentos_ativos",

@@ -8,7 +8,7 @@ régua o toca sem aparelho e sem relógio.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import NamedTuple
 
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
@@ -130,6 +130,26 @@ def padrao_no_gatilho(escolha: object, estilo: object) -> str | None:
     if escolha_que_vale(escolha, estilo, ESCOLHAS) != DO_ESTILO:
         return None
     return _padrao_do_estilo(estilo)
+
+
+def lados_do_padrao(
+    padrao: str | None, estilo: object, lados_do_ritmo: Collection[str] = ()
+) -> tuple[str, ...]:
+    """Os gatilhos em que o padrão do «Do estilo» toca: o L2 e o R2, menos os da arma do ritmo.
+
+    A regra de soltura do estilo (a Onda do Furtivo) prende o padrão ao lado da regra; a Pancada do
+    lado toca no gatilho do lado do som. ``()`` quando não há padrão.
+    """
+    if padrao is None:
+        return ()
+    regra = na_soltura_do_estilo(padrao, estilo)
+    base = (regra.lado,) if regra is not None and regra.lado else (ESQUERDO, DIREITO)
+    return tuple(lado for lado in base if lado not in lados_do_ritmo)
+
+
+def toca_na_soltura(padrao: str, estilo: object) -> bool:
+    """O padrão toca ao soltar o gatilho (o Coice, a Onda do Furtivo), e não no aperto."""
+    return padrao in NA_SOLTURA or na_soltura_do_estilo(padrao, estilo) is not None
 
 
 def duracao_ms(padrao: str) -> int:

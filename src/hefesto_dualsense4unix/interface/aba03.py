@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.interface.pacotes.a03_gatilhos import (
     familia_da_imersao,
     html_das_opcoes_de_imersao,
     nivel_da_forca,
+    opcao_do_do_estilo,
     sem_comentarios_de_css,
 )
 from hefesto_dualsense4unix.profiles.efeitos_de_imersao import FAMILIAS_DA_PAGINA
@@ -75,6 +76,8 @@ CENA = {
     "p4": {"e": None, "d": None},
 }
 ESTILO_DA_CENA = "FPS"
+CHAVE_DO_ESTILO_DA_CENA = "fps"
+DISCO_DO_LADO = {"e": "left", "d": "right"}
 MEU_ACIONAMENTO = "Freio tardio"
 MEU_IMERSAO = "Recuo do MK"
 
@@ -252,14 +255,19 @@ def _grupo_dos_seus(itens):
     return f'<optgroup label="{SEUS_EFEITOS}">{dentro}</optgroup>'
 
 
-def opcoes_imersao(escolhida):
+def opcoes_imersao(escolhida, sig=""):
     """As opções do efeito do gatilho: as mesmas que o pacote monta, com a escolhida marcada.
+
+    Com o lado (`sig`), o «Do estilo» diz o efeito que o estilo da cena dá àquele gatilho.
 
     «Seus efeitos» é o do desenho, não o do disco de quem gera a página. O grupo leva os dois que
     o desenho guarda: o acionamento de antes e a imersão nova, na mesma lista. O «—» é o nenhum
     efeito de toda lista, e o lugar sem controle o mostra: o piloto escreve «—» nele.
     """
     cru = html_das_opcoes_de_imersao()
+    if sig:
+        cru = cru.replace(opcao_do_do_estilo("", ""),
+                          opcao_do_do_estilo(CHAVE_DO_ESTILO_DA_CENA, DISCO_DO_LADO[sig], True), 1)
     cru = re.sub(r'<optgroup label="' + SEUS_EFEITOS + r'">.*?</optgroup>', "", cru)
     alvo = f'<option value="{_escapar(escolhida)}"'
     if alvo in cru:
@@ -287,7 +295,7 @@ def _celula_da_imersao(pref, sig, vazio):
             f'data-hef-alvo="atributo" data-hef-atributo="data-fam"{atr_fam}></i>'
             f'<select class="g2-imersao" data-gesto="imersao" data-campo="imersao-{sig}" '
             f'data-hef-alvo="valor" data-lado="{sig}" '
-            f'aria-label="Efeito do gatilho">{opcoes_imersao(imersao)}</select></span>'
+            f'aria-label="Efeito do gatilho">{opcoes_imersao(imersao, sig)}</select></span>'
             f'{_a_chegada.marca(f"gatilho_{sig}")}</span></div>')
 
 
@@ -601,6 +609,11 @@ def _conferir(doc):
                          rf'<option value="{SEM_IMERSAO}"[^>]*>{TRAVESSAO}</option>'
                          rf'<option value="{DO_ESTILO}"', _lista) is not None,
                "a lista do efeito do gatilho não abre com o «—» e «Do estilo»")
+        _lado = re.search(r'data-lado="([ed])"', _lista)
+        exigir(_lado is not None and re.search(
+            rf'<option value="{DO_ESTILO}" data-campo="imersao-do-estilo-{_lado.group(1)}" '
+            r'data-hef-alvo="texto">Do estilo · [^<]+</option>', _lista) is not None,
+               "o «Do estilo» do gatilho não diz o efeito do estilo, ou perdeu o endereço dele")
         _sos = [g for g, d in re.findall(r'<optgroup label="([^"]+)">(.*?)</optgroup>', _lista, re.S)
                 if g != SEUS_EFEITOS and d.count("<option") == 1]
         exigir(not _sos, f"grupo de um efeito só na lista do efeito do gatilho: {_sos}")
