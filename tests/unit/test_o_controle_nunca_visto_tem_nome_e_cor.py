@@ -285,7 +285,7 @@ def test_quem_ainda_nao_foi_lido_ja_tem_nome(transporte: str) -> None:
 
 def test_o_produto_conhece_todo_codigo_do_mapa() -> None:
     do_mapa = {linha["codigo_da_cor"].strip().upper() for linha in _linhas_do_mapa()}
-    assert len(do_mapa) == 28
+    assert len(do_mapa) == 31
     assert set(cp.NOMES_DE_FABRICA) == do_mapa
     for codigo in do_mapa:
         cor = cp.cor_do_codigo(codigo)
@@ -524,7 +524,7 @@ def test_o_edge_se_chama_edge_em_toda_forma_de_falha(forma: str, transporte: str
         ("God of War Ragnarok", "Z1"),
         ("Icon Blue Limited Edition", "ZB"),
         ("GOD OF WAR RAGNARÖK", "Z1"),
-        ("Ghost of Yotei Limited Edition", "ZC"),
+        ("Ghost of Yotei Limited Edition", "Z7"),
     ],
 )
 def test_a_declaracao_gravada_com_a_grafia_de_antes_acha_a_cor(

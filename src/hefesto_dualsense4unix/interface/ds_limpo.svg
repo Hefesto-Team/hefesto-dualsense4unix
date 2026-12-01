@@ -235,6 +235,15 @@
     svg[data-colorway="fortnite"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="fortnite"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="fortnite"] .z-simbolos{color:var(--z-simbolos) !important}
+    svg[data-colorway="monster-hunter-wilds"]{--z-casca-crua:#8B1A1A;--z-casca:#a24848;--z-casca-solida-crua:#8B1A1A;--z-casca-solida:#a24848;--z-painel-crua:#4A4A52;--z-painel:#65656c;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#4A4A52;--z-analogicos:#65656c;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
+    svg[data-colorway="monster-hunter-wilds"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-gatilhos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-gatilhos) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-dpad :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-dpad) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
+    svg[data-colorway="monster-hunter-wilds"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="the-last-of-us"]{--z-casca-crua:#1A1A1C;--z-casca:#5f5f60;--z-casca-solida-crua:#1A1A1C;--z-casca-solida:#5f5f60;--z-painel-crua:#E4E0D8;--z-painel:#e4e0d8;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#E4E0D8;--z-gatilhos:#e4e0d8;--z-dpad-crua:#1A1A1C;--z-dpad:#5f5f60;--z-analogicos-crua:#E4E0D8;--z-analogicos:#e4e0d8;--z-botoes_face-crua:#1A1A1C;--z-botoes_face:#5f5f60;--z-simbolos-crua:#E4E0D8;--z-simbolos:#e4e0d8}
     svg[data-colorway="the-last-of-us"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="the-last-of-us"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -244,6 +253,24 @@
     svg[data-colorway="the-last-of-us"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="the-last-of-us"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="the-last-of-us"] .z-simbolos{color:var(--z-simbolos) !important}
+    svg[data-colorway="ghost-of-yotei-gold"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#4A4A52;--z-painel:#65656c;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#4A4A52;--z-analogicos:#65656c;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-gatilhos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-gatilhos) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-dpad :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-dpad) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
+    svg[data-colorway="ghost-of-yotei-gold"] .z-simbolos{color:var(--z-simbolos) !important}
+    svg[data-colorway="ghost-of-yotei-black"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#4A4A52;--z-painel:#65656c;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#4A4A52;--z-analogicos:#65656c;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
+    svg[data-colorway="ghost-of-yotei-black"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-gatilhos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-gatilhos) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-dpad :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-dpad) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
+    svg[data-colorway="ghost-of-yotei-black"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="god-of-war-20th"]{--z-casca-crua:url(#casca-god-of-war-20th);--z-casca:url(#casca-god-of-war-20th);--z-casca-solida-crua:#E4E0D8;--z-casca-solida:#e4e0d8;--z-painel-crua:#E4E0D8;--z-painel:#e4e0d8;--z-touch-crua:#E4E0D8;--z-touch:#e4e0d8;--z-gatilhos-crua:#E4E0D8;--z-gatilhos:#e4e0d8;--z-dpad-crua:#E4E0D8;--z-dpad:#e4e0d8;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#E4E0D8;--z-botoes_face:#e4e0d8;--z-simbolos-crua:#C41E3A;--z-simbolos:#c41e3a}
     svg[data-colorway="god-of-war-20th"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="god-of-war-20th"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
@@ -262,15 +289,15 @@
     svg[data-colorway="icon-blue"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="icon-blue"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="icon-blue"] .z-simbolos{color:var(--z-simbolos) !important}
-    svg[data-colorway="ghost-of-yotei"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
-    svg[data-colorway="ghost-of-yotei"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-gatilhos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-gatilhos) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-dpad :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-dpad) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
-    svg[data-colorway="ghost-of-yotei"] .z-simbolos{color:var(--z-simbolos) !important}
+    svg[data-colorway="astro-bot-joyful"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#4A4A52;--z-painel:#65656c;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#4A4A52;--z-analogicos:#65656c;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
+    svg[data-colorway="astro-bot-joyful"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-gatilhos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-gatilhos) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-dpad :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-dpad) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
+    svg[data-colorway="astro-bot-joyful"] .z-simbolos{color:var(--z-simbolos) !important}
     svg[data-colorway="marathon"]{--z-casca-crua:url(#hachura-sem-hex);--z-casca:url(#hachura-sem-hex);--z-casca-solida-crua:url(#hachura-sem-hex);--z-casca-solida:url(#hachura-sem-hex);--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#4A4A52;--z-touch:#65656c;--z-gatilhos-crua:#4A4A52;--z-gatilhos:#65656c;--z-dpad-crua:#4A4A52;--z-dpad:#65656c;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#4A4A52;--z-botoes_face:#65656c;--z-simbolos-crua:#4A4A52;--z-simbolos:#65656c}
     svg[data-colorway="marathon"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="marathon"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}

@@ -60,7 +60,7 @@ UMA TABELA SÓ, QUE É O MAPA DO USUÁRIO
 ----------------------------------
 
 O-CONTROLE-NUNCA-VISTO-TEM-NOME-E-COR-01, 25/09/2026. A tradução código → nome
-→ cor sai de ``docs/data/cores-do-dualsense.csv`` (os 28 modelos e as 10 zonas),
+→ cor sai de ``docs/data/cores-do-dualsense.csv`` (um modelo por código, e as 10 zonas),
 lida por :func:`ler_a_tabela`. ``NOMES_DE_FABRICA`` e ``TONS`` continuam
 existindo com o mesmo nome e passam a ser LIDOS dali.
 
@@ -149,6 +149,7 @@ MODELO_GENERICO = MODELOS[0x0CE6]
 _GRAFIAS_DE_ANTES: dict[str, str] = {
     "spider-man 2": "Z2",
     "icon blue limited edition": "ZB",
+    "ghost of yotei limited edition": "Z7",
 }
 
 FUNDO_DO_CARD = (0x28, 0x2A, 0x36)
@@ -298,8 +299,8 @@ TONS: dict[str, str] = {codigo: cor.tom for codigo, cor in TABELA.items() if cor
 def cor_do_codigo(codigo: str) -> CorDoPlastico | None:
     """A cor de um código de dois caracteres, ou ``None`` para código estranho.
 
-    ``None`` é resposta legítima: o mapa tem 28 modelos e a Sony fabrica edições
-    novas sem avisar ninguém. Inventar uma COR aqui poria na tela uma cor que
+    ``None`` é resposta legítima: o mapa tem os modelos publicados e a Sony fabrica
+    edições novas sem avisar ninguém. Inventar uma COR aqui poria na tela uma cor que
     ninguém mediu — o NOME, quem dá é :func:`nome_do_aparelho`, pelo modelo.
     """
     return TABELA.get((codigo or "").strip().upper())

@@ -23,7 +23,7 @@
 # COMO A COR CHEGA AO DESENHO, a partir daqui: este CSV manda, e
 # `scripts/gerar_cores_do_dualsense.py` escreve. Ele põe `class="z-<zona>"` em
 # cada peça (a zona vem da coluna `zona` do `pecas-do-dualsense.csv`) e um
-# `<style>` com os 28 modelos dentro do próprio SVG. O portão que reprova a
+# `<style>` com todos os modelos dentro do próprio SVG. O portão que reprova a
 # divergência é `scripts/check_cores_do_dualsense.py`, com duas réguas
 # independentes: a leitura dos CSV, e a PINTURA medida no Chrome.
 #
@@ -66,6 +66,38 @@
 # (27/08) e DIVERGEM dos cinco que o SVG usava. Os quatro controles desta casa
 # são White, Cosmic Red, Starlight Blue e Galactic Purple — esses quatro podem
 # virar MEDIDO com uma foto sob luz constante, e é o primeiro trabalho a fazer.
+#
+# DE ONDE VEM O CÓDIGO (30/11/2026). A coluna `fonte` diz a procedência do
+# CÓDIGO; o `grau` continua sendo o do hex. Três valores:
+#   pesquisa-externa-27-08  o código está no mapa do dualshock-tools (js/controllers/
+#                           ds5-controller.js) e do nsfm/dualsense-ts (src/hid/factory_info.ts)
+#   relatos-de-serial-30-11 dois ou mais donos independentes publicaram o serial
+#                           e a edição nas issues «Incorrect Color Detection» do
+#                           daidr/dualsense-tester: Z5 (#174, #213, #235), Z7
+#                           (#173, #181), ZC (#132, #177), conferidos pelo
+#                           mantenedor nas PRs #188 e #234
+#   relato-unico-30-11      um relato só (Z8, #237): entra com o nome, a validar
+# Os relatos confirmam também 13 (#180, #233), ZD (#240), ZF (#241, #248) e ZA (#193).
+#
+# FATO ERRADO, SUBSTITUÍDO (30/11/2026). `ZC` era Ghost of Yōtei, copiado do
+# dualshock-tools, que o trocou em 16/08/2026 sem relato. Os dois seriais
+# publicados com `ZC` são do Astro Bot Joyful, e o nsfm/dualsense-ts e o
+# daidr/dualsense-tester dizem o mesmo. O Ghost of Yōtei tem dois códigos: `Z7`
+# Gold e `Z8` Black.
+#
+# O QUE O CÓDIGO NÃO DIZ. Há edições que respondem o código da cor de base: os
+# relatos dão `01` para Helldivers 2, Death Stranding 2 e Final Fantasy XVI, e
+# `00` para controles vendidos como Spider-Man. Nesses, a tela diz a cor de base,
+# que é o que o aparelho responde. `ZJ` apareceu num relato de 28/11/2026
+# («yellow», #254) sem a edição: fica fora até ter nome, e cai no nome do modelo.
+# O GTA VI (Black e White, 19/11/2026) ainda não tem código publicado.
+#
+# OUTROS MODELOS. O DualSense Edge recebe a mesma pergunta e usa esta tabela (a
+# Sony o vende em White e Midnight Black); nenhum serial de Edge confiável foi
+# publicado. O DualShock 4 não guarda cor: o serial que ele devolve é o endereço
+# de rádio (dualshock-tools, js/controllers/ds4-controller.js), e a tela o
+# desenha com o contorno neutro dos controles de fora, com a cor que a pessoa
+# declarar.
 #
 codigo_da_cor,id,nome,zona,hex,grau,acabamento,fonte,nota
 00,white,White,casca_esq,#E4E0D8,FOTO,fosco,pesquisa-externa-27-08,off-white quente; não é #FFFFFF
@@ -261,6 +293,9 @@ Z4,fortnite,Fortnite,simbolos,#F2C200,FOTO,arte,pesquisa-externa-27-08,amarelo F
 Z4,fortnite,Fortnite,dpad,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
 Z4,fortnite,Fortnite,analogicos,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
 Z4,fortnite,Fortnite,gatilhos,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
+Z5,monster-hunter-wilds,Monster Hunter Wilds Limited Edition,casca_esq,#8B1A1A,FOTO,arte,relatos-de-serial-30-11,"o hex é o do 07: a Sony descreve este controle como um Volcanic Red com o padrão da primeira armadura impresso nos dois punhos"
+Z5,monster-hunter-wilds,Monster Hunter Wilds Limited Edition,casca_dir,#8B1A1A,FOTO,arte,relatos-de-serial-30-11,
+Z5,monster-hunter-wilds,Monster Hunter Wilds Limited Edition,detalhe,,SEM-HEX,arte,relatos-de-serial-30-11,o padrão da armadura e o emblema da Comissão de Pesquisa no touchpad
 Z6,the-last-of-us,The Last of Us,casca_esq,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,invertido: punhos pretos e miolo branco; sem isso some no Midnight Black
 Z6,the-last-of-us,The Last of Us,casca_dir,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
 Z6,the-last-of-us,The Last of Us,painel,#E4E0D8,FOTO,arte,pesquisa-externa-27-08,miolo BRANCO
@@ -271,6 +306,10 @@ Z6,the-last-of-us,The Last of Us,dpad,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
 Z6,the-last-of-us,The Last of Us,analogicos,#E4E0D8,FOTO,arte,pesquisa-externa-27-08,sticks BRANCOS
 Z6,the-last-of-us,The Last of Us,gatilhos,#E4E0D8,FOTO,arte,pesquisa-externa-27-08,
 Z6,the-last-of-us,The Last of Us,detalhe,#C4A36A,FOTO,arte,pesquisa-externa-27-08,firefly no touch e ícones nos punhos
+Z7,ghost-of-yotei-gold,Ghost of Yōtei Gold Limited Edition,casca_esq,,SEM-HEX,metalico,relatos-de-serial-30-11,dourado com a arte do jogo; sem amostragem
+Z7,ghost-of-yotei-gold,Ghost of Yōtei Gold Limited Edition,detalhe,,SEM-HEX,arte,relatos-de-serial-30-11,
+Z8,ghost-of-yotei-black,Ghost of Yōtei Black Limited Edition,casca_esq,,SEM-HEX,arte,relato-unico-30-11,"preto com a arte do jogo; sem amostragem. O código vem de UM relato só, a validar"
+Z8,ghost-of-yotei-black,Ghost of Yōtei Black Limited Edition,detalhe,,SEM-HEX,arte,relato-unico-30-11,
 ZA,god-of-war-20th,God of War 20th Anniversary,casca_esq,#E4E0D8,FOTO,arte,pesquisa-externa-27-08,SPLIT: branco à esquerda
 ZA,god-of-war-20th,God of War 20th Anniversary,casca_dir,#C41E3A,FOTO,arte,pesquisa-externa-27-08,SPLIT: faixa vermelha à direita até o R1; sem a faixa é o White
 ZA,god-of-war-20th,God of War 20th Anniversary,painel,#E4E0D8,FOTO,arte,pesquisa-externa-27-08,
@@ -289,10 +328,8 @@ ZB,icon-blue,Icon Blue Special Edition,simbolos,#9EC0E8,FOTO,arte,pesquisa-exter
 ZB,icon-blue,Icon Blue Special Edition,dpad,#1E4A8C,FOTO,arte,pesquisa-externa-27-08,
 ZB,icon-blue,Icon Blue Special Edition,analogicos,#1E4A8C,FOTO,arte,pesquisa-externa-27-08,sticks AZUIS; é o que separa do Cobalt Blue
 ZB,icon-blue,Icon Blue Special Edition,gatilhos,#163A72,FOTO,arte,pesquisa-externa-27-08,
-ZC,ghost-of-yotei,Ghost of Yōtei Limited Edition,casca_esq,,SEM-HEX,arte,pesquisa-externa-27-08,existem Gold e Black; o mapa público traz UM código só e não diz qual
-ZC,ghost-of-yotei,Ghost of Yōtei Limited Edition,painel,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
-ZC,ghost-of-yotei,Ghost of Yōtei Limited Edition,analogicos,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
-ZC,ghost-of-yotei,Ghost of Yōtei Limited Edition,detalhe,,SEM-HEX,arte,pesquisa-externa-27-08,brasão japonês no touchpad
+ZC,astro-bot-joyful,Astro Bot Joyful Limited Edition,casca_esq,,SEM-HEX,arte,relatos-de-serial-30-11,"sem amostragem; desenho Dual Speeder com os acentos azuis do ASTRO nos punhos e nos botões (PlayStation Direct). Até 30/11 esta linha dizia Ghost of Yōtei, como o dualshock-tools"
+ZC,astro-bot-joyful,Astro Bot Joyful Limited Edition,detalhe,,SEM-HEX,arte,relatos-de-serial-30-11,um par de olhos sorrindo no touchpad
 ZD,marathon,Marathon Limited Edition,casca_esq,,SEM-HEX,arte,pesquisa-externa-27-08,sem amostragem estável nesta pesquisa
 ZD,marathon,Marathon Limited Edition,painel,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
 ZD,marathon,Marathon Limited Edition,analogicos,#1A1A1C,FOTO,arte,pesquisa-externa-27-08,
