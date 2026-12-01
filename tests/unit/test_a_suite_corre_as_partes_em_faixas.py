@@ -536,3 +536,49 @@ def test_o_comando_da_faixa_tira_toda_variavel_que_so_o_pai_le() -> None:
     assert comando, "o comando da faixa não passa por env -u"
     tiradas = set(re.findall(r"-u (\w+)", comando.group(1)))
     assert do_pai <= tiradas, f"descem à faixa: {sorted(do_pai - tiradas)}"
+
+
+def test_uma_parte_so_com_faixas_corre_numa_faixa_e_deixa_o_que_o_fecho_le(tmp_path: Path) -> None:
+    """Com `PARTES_EM_PARALELO=N` dito por quem chama, UMA parte pedida também corre numa faixa: o
+    fecho lê `paralelo-NN.saida` e `.rc`, e a parte corre no lar da faixa, como na corrida inteira.
+    Só o `auto` deixa a parte avulsa na mão de quem chama (a triagem)."""
+    raiz = tmp_path / "arvore"
+    _arvore(raiz, leves=2, tocam=0, com_semaforo=True)
+    feito = _rodar(raiz, tmp_path, "01", PARTES="2", PARTES_EM_PARALELO="3",
+                   VEZ_DO_PYTEST=_a_vez_da_casa(raiz),
+                   HOME=str(tmp_path / "casa-de-quem-chama"))
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    saida = tmp_path / "saida"
+    assert (saida / "paralelo-01.rc").read_text(encoding="utf-8").strip() == "0", (
+        sorted(p.name for p in saida.iterdir()))
+    assert "parte-01" in (saida / "paralelo-01.saida").read_text(encoding="utf-8")
+    homes = {h for _, _, h in _marcas(tmp_path).values()}
+    assert len(homes) == 1 and "suite-lar-" in next(iter(homes)), homes
+    assert "partes verdes: 1 · partes com vermelho: 0" in feito.stdout, feito.stdout
+
+
+@pytest.mark.parametrize("faixas", ["", "3"], ids=["sem-faixas", "com-faixas"])
+def test_a_parte_avulsa_nao_deixa_descer_ao_pytest_as_variaveis_do_pai(
+        tmp_path: Path, faixas: str) -> None:
+    """Uma parte só, com e sem faixas: `LOTES_DAS_PARTES` e `SUITE_TMP_DAS_FAIXAS` se consomem
+    antes do pytest em todo caminho (01/12/2026: a relançada de uma parte deu o lote do fecho a
+    cada teste que roda a suíte de mentira com `--lote`, e todos reprovaram)."""
+    raiz = tmp_path / "arvore"
+    _arvore(raiz, leves=2, tocam=0, com_semaforo=True)
+    for nome in ("test_leve_00", "test_leve_01"):
+        (raiz / "tests" / "unit" / f"{nome}.py").write_text(
+            _VE_AS_VARIAVEIS_DO_PAI.format(nome=nome), encoding="utf-8")
+    lotes = tmp_path / "lotes"
+    lotes.mkdir()
+    curto = Path(tempfile.mkdtemp(prefix="f", dir="/tmp"))
+    env = {"PARTES_EM_PARALELO": faixas, "VEZ_DO_PYTEST": _a_vez_da_casa(raiz)} if faixas else {}
+    try:
+        feito = _rodar(raiz, tmp_path, "01", PARTES="2", SUITE_TMP_DAS_FAIXAS=f"{curto}/h",
+                       LOTES_DAS_PARTES=str(lotes), **env)
+        vistos = {p.stem: p.read_text(encoding="utf-8")
+                  for p in sorted((tmp_path / "marcas").glob("*.visto"))}
+    finally:
+        shutil.rmtree(curto, ignore_errors=True)
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    assert len(vistos) == 1, vistos
+    assert all(v == "" for v in vistos.values()), vistos
