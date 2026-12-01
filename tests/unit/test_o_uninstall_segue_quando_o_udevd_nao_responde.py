@@ -3,7 +3,7 @@
 O-UNINSTALL-SEGUE-QUANDO-O-UDEVD-NAO-RESPONDE-01: com `set -e`, o `udevadm control --reload-rules`
 que falha (o udevd parado, a máquina sem systemd-udevd) matava o uninstall no meio da remoção das
 regras e deixava a máquina meio desinstalada, sem o resumo. Agora o uninstall registra a recarga
-nas pendências, segue até o fim e o resumo diz o comando.
+e o disparo que reaplica as regras nas pendências, segue até o fim e o resumo diz os comandos.
 
 A MORDIDA: devolva o `sudo udevadm control --reload-rules` solto ao uninstall e o roteiro morre
 antes do resumo.
@@ -75,7 +75,9 @@ def test_o_udevd_que_nao_responde_nao_mata_o_uninstall(tmp_path: Path) -> None:
     assert "SEGUIU" in feito.stdout
     assert "com pendência nas regras do controle" in feito.stdout
     assert "o udev não respondeu" in feito.stdout
-    assert "sudo udevadm control --reload-rules" in feito.stdout.split("rode:")[-1]
+    pendencias = feito.stdout.split("rode:")[-1]
+    assert "sudo udevadm control --reload-rules" in pendencias
+    assert pendencias.index("--reload-rules") < pendencias.index("disparo_do_udev.sh")
 
 
 def test_o_udevd_que_responde_nao_deixa_pendencia(tmp_path: Path) -> None:
