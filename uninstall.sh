@@ -669,6 +669,7 @@ _abrir_a_regra_do_no_que_fica() {
 
 DISPARO_DO_UDEV="${ROOT_DIR}/scripts/disparo_do_udev.sh"
 _pendencias_do_udev=()
+_udevd_calado=0
 if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
     log "removendo udev rules + modules-load uinput (sudo)"
     if ! sudo -n true 2>/dev/null; then
@@ -698,7 +699,11 @@ if [[ "${REMOVE_UDEV}" -eq 1 ]]; then
                    /etc/udev/rules.d/85-hefesto-o-cabo-assume.rules \
                    /etc/modules-load.d/hefesto-dualsense4unix.conf \
                    /etc/modprobe.d/hefesto-btusb-no-autosuspend.conf
-        sudo udevadm control --reload-rules
+        if ! sudo udevadm control --reload-rules; then
+            _udevd_calado=1
+            _pendencias_do_udev+=("sudo udevadm control --reload-rules")
+            log "o udev não respondeu à recarga; as regras já saíram do disco e a recarga fica nas pendências do resumo"
+        fi
         if bash "${DISPARO_DO_UDEV}" --pode-reenumerar; then
             sudo bash "${DISPARO_DO_UDEV}" || true
         else
@@ -2130,7 +2135,11 @@ if [[ "${DRY_RUN}" -ne 1 && "${#_pendencias_da_steam[@]}" -gt 0 ]]; then
     printf '\n'
 fi
 if [[ "${DRY_RUN}" -ne 1 && "${#_pendencias_do_udev[@]}" -gt 0 ]]; then
-    printf ' Falta reaplicar as regras do controle, que o jogo aberto adiou. Feche o jogo e rode:\n'
+    if [[ "${_udevd_calado:-0}" -eq 1 ]]; then
+        printf ' Falta reaplicar as regras do controle: o udev não respondeu. Quando ele responder (e com o jogo fechado), rode:\n'
+    else
+        printf ' Falta reaplicar as regras do controle, que o jogo aberto adiou. Feche o jogo e rode:\n'
+    fi
     printf '   %s\n' "${_pendencias_do_udev[@]}"
     printf '\n'
 fi
