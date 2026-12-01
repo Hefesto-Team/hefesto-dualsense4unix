@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import sys
+import threading
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
@@ -31,7 +33,9 @@ PROFILE_SWITCH_TIMEOUT_S: float = 3.0
 
 _TETO_DO_ATO_DE_AUDIO = 6.0
 
-PRAZO_DE_QUEM_GRAVA_S: float = 3.0
+PRAZO_DO_GESTO_S: float = 3.0
+
+PRAZO_DE_QUEM_GRAVA_S: float = PRAZO_DO_GESTO_S
 
 METODOS_QUE_GRAVAM_O_PERFIL: frozenset[str] = frozenset({
     "rumble.motores.set", "sensor.set", "mira.set",
@@ -63,6 +67,13 @@ TETOS: dict[str, float] = {
 
 TETO_PADRAO_S: float = 0.25
 
+PERGUNTAS: frozenset[str] = frozenset({
+    "daemon.status", "daemon.state_full", "controller.list", "profile.list",
+    "plugin.list", "mods.agora", "mods.jogos", "motion.sinal",
+})
+
+ARRASTOS: frozenset[str] = frozenset({"mods.livre", "mods.opcao"})
+
 METODO_QUE_ESPERA_A_EXTENSAO = "mods.acao"
 FOLGA_DA_RESPOSTA_DA_EXTENSAO_S: float = 0.5
 
@@ -74,13 +85,22 @@ FRASE_DO_PRAZO_VENCIDO = (
 
 
 def teto(metodo: str) -> float:
-    """Quanto tempo esperar por aquele método. O ``mods.acao`` cobre o prazo em que a porta espera
-    a resposta da extensão (``PRAZO_DA_RESPOSTA_S``, lido da porta na hora) e a folga."""
+    """Quanto tempo esperar por aquele método.
+
+    A pergunta (``PERGUNTAS``) e o arrasto (``ARRASTOS``, em que o valor de agora vence o de antes)
+    têm ``TETO_PADRAO_S``; todo outro método do registro muda o aparelho ou a escolha e tem
+    ``PRAZO_DO_GESTO_S``, salvo o teto próprio em ``TETOS``. O ``mods.acao`` cobre o prazo em que a
+    porta espera a resposta da extensão (``PRAZO_DA_RESPOSTA_S``, lido da porta na hora) e a folga.
+    """
     if metodo == METODO_QUE_ESPERA_A_EXTENSAO:
         from hefesto_dualsense4unix.mods.porta import PRAZO_DA_RESPOSTA_S
 
         return PRAZO_DA_RESPOSTA_S + FOLGA_DA_RESPOSTA_DA_EXTENSAO_S
-    return TETOS.get(metodo, TETO_PADRAO_S)
+    if metodo in TETOS:
+        return TETOS[metodo]
+    if metodo in PERGUNTAS or metodo in ARRASTOS:
+        return TETO_PADRAO_S
+    return PRAZO_DO_GESTO_S
 
 
 def teto_da_linha_de_comando(metodo: str) -> float:
@@ -88,9 +108,25 @@ def teto_da_linha_de_comando(metodo: str) -> float:
     return max(teto(metodo), PISO_DA_LINHA_DE_COMANDO_S)
 
 
+def no_laco_da_tela() -> bool:
+    """Quem chama é o fio principal com o laço do GLib rodando (o fio do GTK de uma janela)."""
+    glib = sys.modules.get("gi.repository.GLib")
+    if glib is None or threading.current_thread() is not threading.main_thread():
+        return False
+    return bool(glib.main_depth() > 0)
+
+
 def _prazo(metodo: str, timeout: float | None) -> float:
-    """O prazo pedido, ou o teto do método quando ninguém pediu."""
-    return teto(metodo) if timeout is None else timeout
+    """O prazo pedido, ou o teto do método quando ninguém pediu.
+
+    No laço da tela, nunca acima de ``TETO_PADRAO_S``: o fio do GTK que espera congela a janela,
+    e o gesto que vence ali sai como mudo (``servico_mudo``).
+    """
+    prazo = teto(metodo) if timeout is None else timeout
+    if prazo > TETO_PADRAO_S and no_laco_da_tela():
+        logger.warning("ipc_bridge_gesto_no_laco_da_tela", method=metodo, prazo=prazo)
+        return TETO_PADRAO_S
+    return prazo
 
 
 PRAZO_VENCIDO = (TimeoutError, asyncio.TimeoutError)
