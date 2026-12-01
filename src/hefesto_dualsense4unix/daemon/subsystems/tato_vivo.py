@@ -2333,7 +2333,10 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O «Do estilo» dos motores no gatilho que apertou; cede à imersão, ao ritmo e à corrida."""
+    """O «Do estilo» dos motores no gatilho que apertou, e a Pancada no gatilho do lado do som.
+
+    Cede à imersão, ao ritmo e à corrida.
+    """
 
     canal = CANAL_GATILHO
     cede_ao_radio = True
@@ -2372,28 +2375,43 @@ class AtuadorDoPadraoNoGatilho:
     def toca(self, uniq: str, lado: str) -> bool:
         return (uniq, lado) in self._em_curso
 
+    def _lados(self, evento: Evento, receita: Receita) -> list[str]:
+        """Os gatilhos em que o padrão toca: o do lado do evento; o som do centro, os dois.
+
+        Fora os que já tocam, os do ritmo do tiro e os que têm outro dono.
+        """
+        if evento.lado in _LADO_DO_BACKEND:
+            lados = [evento.lado]
+        elif evento.tipo == TIPO_SOM:
+            lados = list(_LADO_DO_BACKEND)
+        else:
+            return []
+        do_ritmo = (_lados_do_ritmo(self._arma_de, evento.uniq)
+                    if receita.gatilho_no_ritmo else ())
+        return [
+            lado for lado in lados
+            if not self.toca(evento.uniq, lado) and lado not in do_ritmo
+            and not (self._cede is not None and self._cede(evento.uniq, lado, evento.instante))
+        ]
+
     def responde_a(self, evento: Evento, receita: Receita) -> bool:
-        lado = evento.lado
-        if lado not in _LADO_DO_BACKEND or self.toca(evento.uniq, lado):
-            return False
         padrao = self._padrao_de(evento.uniq)
         if padrao is None or not o_padrao_toca(
                 padrao, self._estilo_de(), evento, self._cabe_o_coice):
             return False
-        if receita.gatilho_no_ritmo and lado in _lados_do_ritmo(self._arma_de, evento.uniq):
-            return False
-        return not (self._cede is not None and self._cede(evento.uniq, lado, evento.instante))
+        return bool(self._lados(evento, receita))
 
     def escrever(self, evento: Evento, receita: Receita, agora: float) -> float | None:
-        uniq, lado = evento.uniq, evento.lado
+        uniq = evento.uniq
         padrao = self._padrao_de(uniq)
         if padrao is None:
             return None
         if padrao in padroes_de_vibracao.NA_SOLTURA:
             self._coices.setdefault(uniq, deque()).append(evento.instante)
-        passos = padroes_de_vibracao.sequencia(padrao, _MOTOR_DO_LADO[lado])
-        self._em_curso[(uniq, lado)] = _PadraoEmCurso(passos, agora, self._forca_de(uniq))
-        self._andar((uniq, lado), agora)
+        for lado in self._lados(evento, receita):
+            passos = padroes_de_vibracao.sequencia(padrao, _MOTOR_DO_LADO[lado])
+            self._em_curso[(uniq, lado)] = _PadraoEmCurso(passos, agora, self._forca_de(uniq))
+            self._andar((uniq, lado), agora)
         return None
 
     def _andar(self, chave: tuple[str, str], agora: float) -> bool:
