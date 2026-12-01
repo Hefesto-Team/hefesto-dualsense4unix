@@ -202,6 +202,11 @@ _ESPECIE_POR_CLASSE: dict[str, str] = {
 }
 
 
+VID_DA_SONY = "054c"
+
+PIDS_DE_CONTROLE_DA_SONY = frozenset({"0ce6", "0df2", "05c4", "09cc"})
+
+
 @dataclass(frozen=True)
 class Energia:
     """O que o ``/sys`` diz sobre energia sem root — e só isso."""
@@ -268,6 +273,17 @@ class Aparelho:
         Campo ilegível ou ``unknown`` não é soldado: a porta de um hub externo nunca diz o encaixe.
         """
         return self.encaixe == _ENCAIXE_SOLDADO or self.removivel == _REMOVIVEL_FIXO
+
+    @property
+    def e_controle_da_sony(self) -> bool:
+        """DualSense, DualSense Edge ou DualShock 4 (``054c`` com um dos quatro PIDs de controle).
+
+        Outro aparelho da Sony (a câmera, o fone, o adaptador sem fio do DualShock 4) não é
+        controle: não marca entrada.
+        """
+        return (
+            self.vid.lower() == VID_DA_SONY and self.pid.lower() in PIDS_DE_CONTROLE_DA_SONY
+        )
 
 
 @dataclass(frozen=True)
@@ -1080,6 +1096,8 @@ __all__ = [
     "LIGADO_COMO_CONTROLE",
     "LIGADO_COMO_REDE",
     "LIGADO_COMO_WIFI",
+    "PIDS_DE_CONTROLE_DA_SONY",
+    "VID_DA_SONY",
     "Aparelho",
     "Barramento",
     "Censo",

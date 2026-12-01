@@ -743,7 +743,7 @@ def fatos_do_buraco(
         aparelho=dentro,
         especie="" if aparelho is None else aparelho.especie,
         produto="" if aparelho is None else aparelho.produto.strip(),
-        e_dualsense=aparelho is not None and aparelho.vid.lower() == "054c",
+        e_dualsense=aparelho is not None and aparelho.e_controle_da_sony,
         e_bluetooth=e_bluetooth,
         bluetooth=bluetooth,
         storm=medido,
