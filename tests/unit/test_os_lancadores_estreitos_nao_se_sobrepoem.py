@@ -127,10 +127,7 @@ def defeitos_da_vista(m: dict) -> list[str]:
 
 
 def _caso(largura: int, altura: int) -> object:
-    marca = pytest.mark.xfail(
-        largura == 940, strict=True,
-        reason=f"a linha do Lutris não cabe a 940 px; espera o desenho escolhido ({DECISAO})")
-    return pytest.param(largura, altura, marks=marca, id=f"{largura}x{altura}")
+    return pytest.param(largura, altura, id=f"{largura}x{altura}")
 
 
 @pytest.mark.parametrize(("largura", "altura"), [_caso(w, h) for w, h in VISTAS])

@@ -53,13 +53,11 @@ def _janela(doc: str, ident: str) -> str:
     return doc[inicio:] if fim < 0 else doc[inicio:fim]
 
 
-def test_os_meus_toques_voltam_a_05_por_controle_e_a_07_nao_os_tem() -> None:
-    """A seção saiu da 05 em 12/10/2026 (todo-05) e voltou em 29/11/2026, por controle
-    (D-2911-OS-MEUS-TOQUES-VALEM-POR-CONTROLE): uma linha e uma janela em cada lugar. A 07 não a
-    tem."""
+def test_os_meus_toques_nao_estao_na_05_nem_na_07() -> None:
+    """A seção saiu do produto (D-3011-MEUS-TOQUES-SAI-DO-PRODUTO): nem linha nem janela na 05, e
+    a 07 nunca a teve."""
     doc = M05.read_text(encoding="utf-8")
-    assert len(re.findall(r'data-gesto="meus-toques-modo"', doc)) == 4
-    assert len(re.findall(r'class="tela-nova" id="meus-toques-p[1-4]"', doc)) == 4
+    assert "meus-toques" not in doc and "Meus toques" not in doc
     assert "Meus toques" not in _doc(M07)
 
 

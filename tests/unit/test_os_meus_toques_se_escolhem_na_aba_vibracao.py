@@ -407,17 +407,13 @@ def test_a_tela_pinta_o_que_o_perfil_diz_de_cada_controle(perfis: Path, tmp_path
     assert coluna["meus-toques-titulo"] == "Meus toques · Prova"
 
 
-def test_cada_gesto_tem_elemento_na_pagina_e_a_pagina_tem_uma_janela_por_controle() -> None:
+def test_a_pagina_nao_tem_elemento_de_gesto_dos_meus_toques_nem_janela_por_controle() -> None:
     html = _MOCKUP.read_text(encoding="utf-8")
     for nome in _GESTOS:
         assert pacotes.gesto_da_pagina(_PAGINA, nome) is not None, f"{nome}: sem quem atenda"
-        assert f'data-gesto="{nome}"' in html, f"{nome}: sem elemento na página"
-    assert html.count('class="tela-nova" id="meus-toques-p') == 4
-    for pref in ("p1", "p2", "p3", "p4"):
-        assert f'href="#meus-toques-{pref}"' in html, f"o «Ajustar» do {pref} não abre a janela"
-    rotulos = [r for r in html.split('<div class="rotulos">', 1)[1]
-               .split('<div class="ctrl', 1)[0].split('class="sec-rot"')]
-    assert any(">Meus toques<" in r for r in rotulos), "a faixa «Meus toques» saiu dos rótulos"
+        assert f'data-gesto="{nome}"' not in html, f"{nome}: o elemento voltou à página"
+    assert 'class="tela-nova" id="meus-toques-p' not in html
+    assert "#meus-toques-" not in html and "Meus toques" not in html
 
 
 def test_a_ponte_do_app_tem_o_metodo_e_a_aba_o_pede() -> None:
