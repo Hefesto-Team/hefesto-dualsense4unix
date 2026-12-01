@@ -2734,14 +2734,10 @@ lugar da gravação passou a ser o que a coluna mostra (D-0112-O-GATILHO-GRAVA-O
 ~~~~text
 A RÉGUA DA D2 NOS GATILHOS: o que se aplicou no clique VAI PARA O DISCO.
 
-O usuário pediu, com estas palavras, em 05/09/2026:
+O pedido de 05/09/2026: cada ajuste de cada aba fica no perfil, para cada
+controle, e o perfil salvo o devolve no jogo e nos dias seguintes.
 
-    *"ao pular e sair configurando de aba em aba o perfil vai se lembrando de
-    cada config de cada aba pra cada controle. aí aplicar aplica todas as
-    configs naquele perfil e salvar se lembra disso quando eu for jogar o jogo e
-    no dia seguinte e por diante."*
-
-A decisão que a atende é a **D2** —
+A decisão que o atende é a **D2** —
 o registro «AS-TRES-DECISOES-DO-PERFIL-medidas-e-decididas» de 05/09/2026:
 *"persistência no clique em toda parte, com o rodapé como rede de segurança"*.
 
