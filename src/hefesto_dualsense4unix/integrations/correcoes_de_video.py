@@ -20,14 +20,21 @@ import re
 import struct
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 try:
     from . import opcoes_por_jogo as opj
-    from .proton_pin import default_config_vdf, extract_compat_tool_mapping
+    from .proton_pin import (
+        _chave,
+        _lido_do_appinfo,
+        cache_de_apps_da_raiz,
+        default_config_vdf,
+        default_steam_root,
+        extract_compat_tool_mapping,
+    )
     from .steam_launch_options import (
         _vdf_unescape,
         discover_vdfs,
@@ -39,7 +46,11 @@ try:
 except ImportError:  # pragma: no cover
     import opcoes_por_jogo as opj  # type: ignore[no-redef]
     from proton_pin import (  # type: ignore[no-redef]
+        _chave,
+        _lido_do_appinfo,
+        cache_de_apps_da_raiz,
         default_config_vdf,
+        default_steam_root,
         extract_compat_tool_mapping,
     )
     from steam_launch_options import (  # type: ignore[no-redef]
@@ -98,7 +109,11 @@ ATOS_QUIETOS = frozenset({"lapide_antiga", "linha_sua", "ja_tem_video"})
 PLACA_TODAS = "todas"
 PLACA_AMD = "amd"
 PLACA_FORA_DA_LISTA = "exceto-lista-angle"
+PLACA_DA_LISTA = "lista-angle"
 CHAVE_DO_RECUO_AO_ANGLE = "rendering/gl_compatibility/fallback_to_angle"
+VERSAO_QUE_PULA_A_LISTA_NO_WINE = (4, 6)
+LUGAR_DO_ARGUMENTO = "depois"
+_EXECUTAVEL_DO_WINDOWS = (".exe", ".bat", ".cmd")
 
 
 @dataclass(frozen=True)
@@ -254,17 +269,18 @@ def placa_serve(
     placas: Sequence[tuple[int, int]],
     faixas: Sequence[tuple[int, int, int]] | None = None,
 ) -> bool:
-    """O degrau vale nestas placas? Sem placa legível, só ``amd`` recusa."""
+    """O degrau vale nestas placas? Sem placa legível, só ``amd`` e ``lista-angle`` recusam."""
     if exigencia == PLACA_TODAS:
         return True
     if exigencia == PLACA_AMD:
         vendors = {v for v, _ in placas}
         return VENDOR_AMD in vendors and VENDOR_NVIDIA not in vendors
-    if exigencia == PLACA_FORA_DA_LISTA:
+    if exigencia in (PLACA_FORA_DA_LISTA, PLACA_DA_LISTA):
         lista = faixas if faixas is not None else faixas_do_angle()
-        return not any(
+        na_lista = any(
             v == vendor and de <= d <= ate for v, d in placas for vendor, de, ate in lista
         )
+        return na_lista == (exigencia == PLACA_DA_LISTA)
     return False
 
 
@@ -272,9 +288,11 @@ def degrau_inicial(
     regra: Regra,
     placas: Sequence[tuple[int, int]],
     faixas: Sequence[tuple[int, int, int]] | None = None,
+    *,
+    argumento_chega: bool = True,
 ) -> Degrau | None:
     """O primeiro degrau que vale nestas placas, ou ``None`` se nenhum vale."""
-    return proximo_degrau(regra, 0, placas, faixas)
+    return proximo_degrau(regra, 0, placas, faixas, argumento_chega=argumento_chega)
 
 
 def proximo_degrau(
@@ -282,11 +300,17 @@ def proximo_degrau(
     atual: int,
     placas: Sequence[tuple[int, int]],
     faixas: Sequence[tuple[int, int, int]] | None = None,
+    *,
+    argumento_chega: bool = True,
 ) -> Degrau | None:
-    """O primeiro degrau depois de ``atual`` que vale nestas placas."""
+    """O primeiro degrau depois de ``atual`` que vale nestas placas; o argumento depois do
+    ``%command%`` só vale quando chega ao motor (``argumento_chega``)."""
     for degrau in regra.degraus:
-        if degrau.degrau > atual and placa_serve(degrau.placa, placas, faixas):
-            return degrau
+        if degrau.degrau <= atual or not placa_serve(degrau.placa, placas, faixas):
+            continue
+        if degrau.lugar == LUGAR_DO_ARGUMENTO and not argumento_chega:
+            continue
+        return degrau
     return None
 
 
@@ -440,15 +464,23 @@ def avaliar(
     placas: Sequence[tuple[int, int]],
     regras_: Sequence[Regra] | None = None,
     faixas: Sequence[tuple[int, int, int]] | None = None,
+    lancados: Sequence[str] | None = None,
 ) -> Casamento | None:
-    """A regra que casa com o jogo desta pasta e o degrau por onde começa nestas placas."""
+    """A regra que casa com o jogo desta pasta e o degrau por onde começa nestas placas.
+
+    ``lancados`` são os executáveis de Windows que a Steam lança (``appinfo.vdf``); ``None`` ou
+    vazio é «não sei», e o degrau do argumento vale.
+    """
     lista = regras_ if regras_ is not None else regras()
     for projeto in projetos_do_jogo(raiz):
+        chega = o_argumento_chega(raiz, projeto, lancados)
         for regra in lista:
             motivos = casa(regra, projeto)
             if motivos is None:
                 continue
-            primeiro = degrau_inicial(regra, placas, _faixas_do_projeto(projeto, faixas))
+            primeiro = degrau_inicial(
+                regra, placas, _faixas_do_projeto(projeto, faixas), argumento_chega=chega
+            )
             if primeiro is not None:
                 return Casamento(regra, primeiro, projeto, motivos)
     return None
@@ -457,10 +489,72 @@ def avaliar(
 def _faixas_do_projeto(
     projeto: Projeto, faixas: Sequence[tuple[int, int, int]] | None
 ) -> Sequence[tuple[int, int, int]] | None:
-    """O projeto que grava ``fallback_to_angle = false`` não volta ao ANGLE em placa nenhuma."""
+    """As placas da lista que o motor deste projeto confere no Proton: nenhuma quando o projeto
+    grava ``fallback_to_angle = false``, e nenhuma do Godot 4.6 em diante, que sob o Wine não
+    confere a lista (PR 110268 do Godot)."""
     if projeto.config is not None and projeto.config.get(CHAVE_DO_RECUO_AO_ANGLE) == "false":
         return ()
+    if projeto.versao[:2] >= VERSAO_QUE_PULA_A_LISTA_NO_WINE:
+        return ()
     return faixas
+
+
+def _sem_prefixo(caminho: str) -> str:
+    texto = caminho.strip().replace("\\", "/")
+    while texto.startswith("./"):
+        texto = texto[2:]
+    return texto.lower()
+
+
+def o_argumento_chega(raiz: Path, projeto: Projeto, lancados: Sequence[str] | None) -> bool:
+    """O argumento depois do ``%command%`` chega ao motor: a Steam lança o executável do projeto
+    em toda entrada de Windows. Um lançador no meio recebe o argumento no lugar do jogo; a
+    variável antes do ``%command%`` passa aos filhos. Sem o que a Steam lança: chega."""
+    if not lancados:
+        return True
+    exe = projeto.pck if projeto.embutido else projeto.pck.with_suffix(".exe")
+    try:
+        alvo = exe.relative_to(raiz).as_posix().lower()
+    except ValueError:
+        return True
+    return all(_sem_prefixo(lancado) == alvo for lancado in lancados)
+
+
+def _executaveis_do_windows(vdf: object) -> tuple[str, ...]:
+    lancamentos = _chave(_chave(_chave(vdf, "appinfo"), "config"), "launch")
+    if not isinstance(lancamentos, dict):
+        return ()
+    achados: list[str] = []
+    for entrada in lancamentos.values():
+        executavel = _chave(entrada, "executable")
+        if not isinstance(executavel, str) or not executavel.strip().lower().endswith(
+            _EXECUTAVEL_DO_WINDOWS
+        ):
+            continue
+        config = _chave(entrada, "config")
+        if _chave(config, "betakey"):
+            continue
+        oslist = _chave(config, "oslist")
+        sistemas = (
+            {p.strip().lower() for p in oslist.split(",")} if isinstance(oslist, str) else set()
+        )
+        if sistemas - {""} and "windows" not in sistemas:
+            continue
+        achados.append(executavel.strip())
+    return tuple(achados)
+
+
+def lancamentos_do_windows(
+    appids: Collection[str], home: Path | None = None
+) -> dict[str, tuple[str, ...]]:
+    """Os executáveis de Windows que a Steam lança, por appid, do ``appinfo.vdf`` (só lê): as
+    entradas de ``config/launch`` sem ``oslist`` ou com ``windows``, fora as de beta. Cache
+    ausente ou ilegível: vazio."""
+    procurados = [a for a in appids if a.isdigit()]
+    appinfo = cache_de_apps_da_raiz(default_steam_root(home))
+    if not procurados or not appinfo.is_file():
+        return {}
+    return _lido_do_appinfo(appinfo, procurados, _executaveis_do_windows) or {}
 
 
 def usa_proton(appid: str, home: Path | None = None) -> bool:
@@ -624,6 +718,7 @@ class _Pedido:
         self.atos: list[dict[str, Any]] = []
         self.registro = ler_o_registro(estado_home)
         self.tabela = opj.ler(config_home)
+        self.lancados: dict[str, tuple[str, ...]] = {}
         self.mudou = False
 
     def ato(self, appid: str, nome: str, feito: str, **extra: Any) -> None:
@@ -673,7 +768,7 @@ def _passo_de_um_jogo(pedido: _Pedido, appid: str, nome: str, raiz: Path, ligado
     if entrada and entrada.get("desfazendo"):
         return
     achado = (
-        avaliar(raiz, pedido.placas, pedido.lista, pedido.faixas)
+        avaliar(raiz, pedido.placas, pedido.lista, pedido.faixas, pedido.lancados.get(appid))
         if usa_proton(appid, pedido.home)
         else None
     )
@@ -772,6 +867,11 @@ def _passo_de_um_registrado(
         pedido.mudou = True
     if not ligado:
         return
+    if achado.degrau.degrau > int(entrada["degrau"]):
+        _trocar_de_degrau(
+            pedido, appid, nome, entrada, achado.degrau, "o degrau anterior não chega ao motor"
+        )
+        return
     _talvez_avancar(pedido, appid, nome, entrada, achado)
 
 
@@ -836,9 +936,12 @@ def manter(
     pedido = _Pedido(home, config_home, estado_home, dry_run, placas_da_maquina(drm), lista, faixas)
     ligado = interruptor_ligado(config_home)
     try:
-        for appid, nome, raiz in jogos_instalados(home):
-            if raiz is not None and appid.isdigit():
-                _passo_de_um_jogo(pedido, appid, nome, raiz, ligado)
+        instalados = [
+            (a, n, r) for a, n, r in jogos_instalados(home) if r is not None and a.isdigit()
+        ]
+        pedido.lancados = lancamentos_do_windows([a for a, _, _ in instalados], home)
+        for appid, nome, raiz in instalados:
+            _passo_de_um_jogo(pedido, appid, nome, raiz, ligado)
         if pedido.mudou and not dry_run:
             gravar_o_registro(pedido.registro, estado_home)
     except (OSError, opj.TabelaIlegivelError):
@@ -983,11 +1086,15 @@ def relatar(
     tabela = opj.ler(config_home)
     placas = placas_da_maquina(drm)
     frases: list[str] = []
-    for appid, nome, raiz in jogos_instalados(home):
-        if raiz is None or not appid.isdigit():
-            continue
+    instalados = [(a, n, r) for a, n, r in jogos_instalados(home) if r is not None and a.isdigit()]
+    lancados = lancamentos_do_windows([a for a, _, _ in instalados], home)
+    for appid, nome, raiz in instalados:
         entrada = registro["jogos"].get(appid)
-        achado = avaliar(raiz, placas, lista, faixas) if usa_proton(appid, home) else None
+        achado = (
+            avaliar(raiz, placas, lista, faixas, lancados.get(appid))
+            if usa_proton(appid, home)
+            else None
+        )
         quem = f"{nome} ({appid})"
         if entrada:
             frases.append(_frase_do_registrado(quem, entrada, achado, lista))
