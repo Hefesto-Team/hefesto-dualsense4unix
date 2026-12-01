@@ -191,7 +191,7 @@ BOOTSTRAP = r"""
       return 0;
     }
     if(alvo === 'valor'){
-      if(sob_o_dedo(el)) return 0;
+      if(sob_o_dedo(el) || el.classList.contains('hef-em-voo')) return 0;
       if(el.tagName === 'SELECT'){
         const op = Array.prototype.find.call(el.options,
                                              function(o){ return o.value === t; })

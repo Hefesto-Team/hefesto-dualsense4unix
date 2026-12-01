@@ -43,7 +43,6 @@ class PonteDeMentira:
 @pytest.fixture(autouse=True)
 def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
     for nome, valor in (("_ESCOLHIDO", ""), ("_ARMADO", None), ("_PROCURA", ""),
-                        ("_PINTADO_PARA", ""), ("_ULTIMO_TIQUE", 0.0),
                         ("_RECUSA_DO_JOGO", ("", ""))):
         monkeypatch.setattr(a10_perfis, nome, valor, raising=False)
 
@@ -82,11 +81,11 @@ def test_cada_perfil_mostra_o_proprio_estilo() -> None:
     assert _pintado(_abrir(PRAGMATA), "editor.estilo") == _adulto().rotulo
 
 
-def test_o_tique_sobre_o_mesmo_perfil_nao_repinta_o_estilo() -> None:
-    """Pintar a cada tique apagaria a escolha feita agora (e o select reaplicaria a receita)."""
+def test_o_tique_sobre_o_mesmo_perfil_traz_o_estilo_guardado() -> None:
+    """O tique traz o estilo do disco; quem guarda a escolha sob o dedo é o pintor."""
     _o_disco()
     _abrir(PRAGMATA)
-    assert "editor.estilo" not in (a10_perfis.pacote(_ctx()).get("mesa") or {})
+    assert _pintado(a10_perfis.pacote(_ctx()), "editor.estilo") == _adulto().rotulo
 
 
 @pytest.mark.parametrize("digitado", ["Freestyle", "freestyle ", "FREESTYLE"])

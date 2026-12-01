@@ -85,8 +85,6 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_ARMADO", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_ARMADO_REBAIXAR", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_DESFECHO", None, raising=False)
-    monkeypatch.setattr(a10_perfis, "_PINTADO_PARA", "", raising=False)
-    monkeypatch.setattr(a10_perfis, "_ULTIMO_TIQUE", 0.0, raising=False)
 
 
 @pytest.fixture(autouse=True)
