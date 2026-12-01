@@ -665,12 +665,11 @@ def _estado_da_tela(state: dict[str, Any]) -> dict[str, str]:
     gerador cravou em 31/08.
 
     Os dois leitores são do produto: `painel.hefesto_ligado` (``True`` Ligado, ``False`` Desligado,
-    ``None`` não se sabe; DERIVADO de propósito, Ligado é ``gamepad`` **ou** ``desktop``, menos o
-    modo único de `painel.NO_DESLIGADO`, o Nintendo Pro, que mora no Desligado desde 01/12/2026) e
-    `painel.caminho_vivo` (o `gamepad_emulation.caminho`, ``None`` sem saber). O chip aceso é o
-    inverso do `_plano_do_chip`, da MESMA tabela (`painel.CHIPS_DA_ESCADA`): chip com ``modo`` é
-    modo do produto (a **Navegação**), os outros são CAMINHOS do modo ``gamepad``; um ``if chave ==
-    "dualsense"`` seria a segunda cópia da tradução do gesto.
+    ``None`` não se sabe; Ligado é ``gamepad`` ou ``desktop``, menos `painel.NO_DESLIGADO`, o
+    Nintendo Pro, no Desligado desde 01/12/2026) e `painel.caminho_vivo` (``None`` sem saber). O
+    chip aceso é o inverso do `_plano_do_chip`, da MESMA tabela (`painel.CHIPS_DA_ESCADA`): chip com
+    ``modo`` é modo do produto (a **Navegação**), os outros são CAMINHOS do modo ``gamepad``; um
+    ``if chave == "dualsense"`` seria a segunda cópia da tradução do gesto.
 
     Fato substituído (MODO-DE-CONEXAO-01, 13/09/2026): o chip acendia pela MÁSCARA
     (`home_actions.mascara_do_aparelho`), que mentia com máscara no cartão (no `uinput` cai no
@@ -1020,9 +1019,7 @@ def _hefesto_o_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     painel = _painel()
     plano = (painel.plano_do_interruptor(chave in painel.MODOS_LIGADOS, ctx.state)
              if chave in painel.ESCRITOR_DOS_MODOS else None)
-    if plano is None:
-        raise RuntimeError(painel.porque_nao_aplica(chave))
-    confirmou = _aplicar(p, plano)
+    confirmou = _aplicar(p, plano or _plano(chave))
     _lembrar("modo", chave, str(o.get("texto") or ""))
     _dizer_se_nao_confirmou(confirmou)
 
