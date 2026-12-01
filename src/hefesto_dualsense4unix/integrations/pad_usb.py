@@ -58,6 +58,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 
+from hefesto_dualsense4unix.core.ds_output_report import USB_REPORT_LEN
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     HID_PHYS_DO_PAD,
     PREFIXO_DO_UNIQ_DO_PAD,
@@ -299,7 +300,7 @@ def aparelho_presente(
 GADGET_HID_READ_GET_REPORT_ID = 0x80016741
 GADGET_HID_WRITE_GET_REPORT = 0x40486742
 _USB_HIDG_REPORT = struct.Struct("<BBH64s4x")
-_MAX_REPORT_LENGTH = 64
+_MAX_REPORT_LENGTH = USB_REPORT_LEN
 
 
 def pacote_do_get_report(report_id: int, dados: bytes) -> bytes:
