@@ -2106,11 +2106,14 @@ Mais os códigos `Z1` a `ZB`, que são edições especiais.
 
 **ESTA TABELA ESTÁ INCOMPLETA, e a contagem é de 29/08/2026:** a tabela cobre 21
 códigos, e a fonte da verdade das cores do Hefesto — `docs/data/cores-do-dualsense.csv`
-— conhece **28**. Faltam aqui `13` HyperPop Techno Red, `14` HyperPop Remix
-Green, `15` HyperPop Rhythm Blue, `ZC` Ghost of Yōtei, `ZD` Marathon, `ZE`
-Genshin Impact e `ZF` 007 First Light — os sete mais novos. O PRODUTO NÃO
-TEM MAIS ESSA LACUNA desde 25/09/2026:
-`integrations/cor_do_plastico.TABELA` é LIDA do CSV, com os 28, e um código que
+— conhece **31** (30/11/2026). Faltam aqui `13` HyperPop Techno Red, `14`
+HyperPop Remix Green, `15` HyperPop Rhythm Blue, `Z5` Monster Hunter Wilds, `Z7`
+Ghost of Yōtei Gold, `Z8` Ghost of Yōtei Black, `ZC` Astro Bot Joyful, `ZD`
+Marathon, `ZE` Genshin Impact e `ZF` 007 First Light. **`ZC` não é Ghost of
+Yōtei**, como o dualshock-tools diz: os seriais publicados com `ZC` são do Astro
+Bot Joyful (a procedência de cada código está no cabeçalho do CSV). O PRODUTO
+NÃO TEM MAIS ESSA LACUNA desde 25/09/2026:
+`integrations/cor_do_plastico.TABELA` é LIDA do CSV, com todos, e um código que
 nem o CSV conhece sai com o nome do modelo pelo PID («DualSense» ou «DualSense
 Edge»). **Não copie esta tabela para lugar nenhum:** o dono do dado é o CSV.
 
