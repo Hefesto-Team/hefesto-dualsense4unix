@@ -2521,13 +2521,7 @@ def gravar_o_modo_escolhido_no_computador(
     mascara: object = None,
     arranjo: object = None,
 ) -> ProfileModeConfig | None:
-    """O modo que quem usa escolheu vai ao computador, e vence o de todo jogo. None = não gravou.
-
-    D-0112-QUEM-MANDA-NO-CONTROLE: o modo da aba Jogar (e o do PS + R3) prevalece sobre o do
-    perfil do jogo até quem usa escolher outro, e o jogo não o desfaz ao abrir
-    (`o_padrao_do_computador.o_modo_que_vale`). Com o Freestyle ligado (`nome` é ele), o modo
-    fica só no Freestyle, que sobrepõe tudo, e o escolhido de antes volta quando ele desliga.
-    """
+    """O modo escolhido vai ao computador (com o Freestyle, só a ele: None = não gravou)."""
     if e_o_freestyle(nome):
         return None
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
