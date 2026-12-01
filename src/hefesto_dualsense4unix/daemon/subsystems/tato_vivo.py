@@ -533,7 +533,6 @@ class TatoVivo:
         self.acordar: Callable[[], object] | None = None
 
     def prova_no_ar(self, agora: float) -> bool:
-        """Há prova do padrão do estilo tocando: o motor fica ligado até o fim da prova."""
         for uniq, ate in list(self.provas.items()):
             if agora >= ate:
                 self.provas.pop(uniq, None)
@@ -1689,11 +1688,7 @@ def armas_do_gatilho_do_perfil(
 
 
 def lados_do_ritmo_no_perfil(perfil: Any, uniq: str = "") -> tuple[str, ...]:
-    """Os gatilhos deste controle em que a arma do ritmo do tiro manda, pelo perfil.
-
-    O mesmo par que o motor lê (o estilo de rajada e as armas do perfil); a tela diz por aqui
-    onde o «Do estilo» dos motores não entra.
-    """
+    """Os gatilhos deste controle em que a arma do ritmo manda, lidos do perfil como o motor."""
     from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
 
     estilo = _ler(perfil, "estilo") if perfil is not None else None
@@ -2360,10 +2355,7 @@ def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
 
 
 class AtuadorDoPadraoNoGatilho:
-    """O «Do estilo» no gatilho do gesto (ou do som); cede ao ritmo da arma e à corrida.
-
-    O momento do efeito do gatilho não o cala: o padrão toca por cima e o momento volta no fim.
-    """
+    """O «Do estilo» no gatilho do gesto (ou do som); cede à arma e à corrida, não ao momento."""
 
     canal = CANAL_GATILHO
     cede_ao_radio = True
@@ -3544,7 +3536,6 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
     )
 
     def o_momento_espera(uniq: str, lado: str, agora: float) -> bool:
-        """O momento do gatilho espera a corrida e o padrão do estilo que toca naquele lado."""
         return a_corrida_quer(uniq, lado, agora) or padrao_no_gatilho.toca(uniq, lado)
 
     def o_lado_tem_dono(uniq: str, lado: str) -> bool:
@@ -4703,10 +4694,7 @@ class Passo:
         return self.receita_vigente
 
     def _com_os_pedidos(self, receita: Receita, agora: float | None = None) -> Receita:
-        """A receita com o que as extensões pediram pela porta por cima: o perfil segue valendo.
-
-        A prova do padrão do estilo (`rumble.padrao.provar`) liga o motor enquanto toca.
-        """
+        """A receita com os pedidos das extensões e da prova do padrão por cima do perfil."""
         if agora is not None and self.motor.prova_no_ar(agora):
             receita = replace(receita, padroes_escolhidos=True)
         corpo, motores = self.motor.de_fora.corpo.pedem()
@@ -5228,14 +5216,7 @@ FOLGA_DA_PROVA_S = 0.5
 
 
 def provar_o_padrao(daemon: Any, uniq: str, agora: float | None = None) -> dict[str, Any]:
-    """O pedido `rumble.padrao.provar`: o padrão do «Do estilo» toca uma vez no gatilho do controle.
-
-    O evento de prova vai ao mesmo ``AtuadorDoPadraoNoGatilho`` do jogo, pelo tique do motor: os
-    lados de ``padroes_de_vibracao.lados_do_padrao`` menos a arma do ritmo e a corrida, o jogo que
-    escreve o gatilho e o Nativo calam, o rádio sem cota cede, e o lado volta ao perfil no fim. A
-    escolha e o estilo são os do perfil ativo lido agora. Responde o status, o padrão e os lados;
-    os status que não tocam: sem motor, sem controle, sem gatilho (Pro, 8BitDo) e sem padrão.
-    """
+    """`rumble.padrao.provar`: o «Do estilo» toca uma vez no gatilho, pelo atuador do jogo."""
     motor = motor_do(daemon)
     if motor is None:
         return {"status": "sem_motor", "uniq": uniq}
@@ -5246,8 +5227,7 @@ def provar_o_padrao(daemon: Any, uniq: str, agora: float | None = None) -> dict[
         return {"status": "sem_controle", "uniq": uniq}
     if controle.externo or sem_gatilho_adaptativo(daemon, controle.uniq):
         return {"status": "sem_gatilho", "uniq": uniq}
-    with contextlib.suppress(Exception):
-        _ler_a_receita(_nome_do_perfil_ativo(daemon))
+    _ler_a_receita(_nome_do_perfil_ativo(daemon))
     motor.escolhas_de_imersao = escolhas_de_imersao_ativas(daemon)
     motor.armas_do_gatilho = armas_do_gatilho_ativas(daemon)
     estilo = estilo_ativo(daemon)

@@ -258,7 +258,6 @@ def _grupo_dos_seus(itens):
 def opcoes_imersao(escolhida, sig=""):
     """As opções do efeito do gatilho: as mesmas que o pacote monta, com a escolhida marcada.
 
-    Com o lado (`sig`), o «Do estilo» diz o efeito que o estilo da cena dá àquele gatilho.
 
     «Seus efeitos» é o do desenho, não o do disco de quem gera a página. O grupo leva os dois que
     o desenho guarda: o acionamento de antes e a imersão nova, na mesma lista. O «—» é o nenhum

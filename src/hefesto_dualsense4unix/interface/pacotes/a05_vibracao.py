@@ -477,19 +477,8 @@ CHEGADAS = ("haptica", "motores")
 def pacote(ctx: Contexto) -> dict[str, Any]:
     """DELEGA para `app/telas/vibracao.pacote_da_mesa` — a camada do PRODUTO.
 
-    A FUNÇÃO JÁ EXISTIA E NUNCA TINHA SIDO LIGADA, e é o `casa-sabe` que a denunciou:
-    `app/telas/vibracao.py` tinha funções públicas — `pacote_da_mesa`,
-    `pacote_da_coluna`, `degraus_da_forca`, `motores_do_controle`,
-    `teto_da_barra` — e **nenhuma tinha chamador em produção**. O portão as
-    listava como promessa sem caminho desde 31/08/2026. As duas que só serviam
-    à remontagem e ao eco do clique (`estado_da_coluna`, `gesto_do_clique`)
-    saíram em 28/09/2026 (A-TELA-PERGUNTA-AO-DONO-01).
-
-    É MAIS COMPLETA que o que este pacote tinha: devolve a largura da barra
-    já em `%` (`pct.w`), o número formatado, o `sabe` que distingue "zero" de
-    "não sei", a cor do plástico e o `treme` por motor. Reescrever isso era a
-    duplicação que a pergunta de 01/09 pegou — *"não estamos refazendo do
-    zero né?"*
+    O produto devolve a barra em `%`, o número, o `sabe`, o plástico e o `treme` por motor; a
+    história da delegação está em docs/research/o-porque-dos-modulos.md, «o pacote da aba Vibração».
 
     O QUE SOBRA AQUI é o ACHATAMENTO: o produto devolve `{"pct": {"w": "66.7%"}}`
     e a tela endereça `data-campo="forca-pct"`. Traduzir a forma é da interface;
@@ -499,25 +488,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     vem de outra função do MESMO módulo do produto — ver
     :func:`_pct_da_coluna`, com as quatro medições que a decidiram.
 
-    O NOME `forca` NÃO SAI MAIS DAQUI — 02/09/2026, e a razão está fotografada.
-    O pintor procura um valor por `[data-campo=X],[data-papel=X],[data-hef=X]`
-    (`hefesto_vivo.py:74`), e nesta página `forca` é **as duas coisas**: o
-    `data-campo` do número do multiplicador E o `data-papel` dos quatro degraus
-    mais o da linha inteira do "Personalizado". Emitir a chave `forca` escrevia
-    `"balanceado"` em DEZ elementos por tique:
-
-    * os quatro botões perdiam o rótulo — "Economia", "Balanceado", "Máximo" e
-      "Auto" viraram os quatro a mesma palavra, e o usuário deixa de poder escolher;
-    * a linha do "Personalizado" é um `<div>` com filhos, e `textContent`
-      **apaga os filhos**: o trilho, o número e o "Máx" sumiam da tela — junto
-      com os endereços `forca-pct` e `mult`, que a pintura seguinte já não
-      achava.
-
-    Medido em 02/09/2026 na foto `/tmp/antes-05.png`, com o daemon do usuário vivo.
-    O NÚMERO passou a se endereçar por `mult` (`aba05._barra`, `campo_num`);
-    o trilho continua `forca-pct`, que nunca esteve em colisão. A régua
-    `test_a_vibracao_nao_escreve_no_botao.py` reprova qualquer nome que volte a
-    ser valor e clique ao mesmo tempo.
+    O nome `forca` não sai daqui (o número é `mult`): o porquê está em
+    docs/research/o-porque-dos-modulos.md, «o pacote da aba Vibração».
     """
     import mesa_viva
 
@@ -1397,10 +1369,7 @@ NOME_DO_GATILHO = {_padroes.ESQUERDO: "L2", _padroes.DIREITO: "R2"}
 
 
 def do_estilo_dos_motores(estilo: object, lados_do_ritmo: tuple[str, ...] = ()) -> tuple[str, str]:
-    """O texto da opção «Do estilo» do «Padrão dos motores» e a dica da opção: o padrão e onde cai.
-
-    O padrão vai ao gatilho (`padroes.lados_do_padrao`), menos o lado em que a arma do ritmo manda.
-    """
+    """O texto e a dica da opção «Do estilo» do «Padrão dos motores»: o padrão e o gatilho dele."""
     if not _formas.tem_estilo(estilo):
         return ROTULO_DO_DO_ESTILO, _padroes.DICAS[_padroes.DO_ESTILO]
     padrao = _padroes.padrao_no_gatilho(_padroes.DO_ESTILO, estilo)
@@ -1421,8 +1390,6 @@ _ENDERECOS_DA_PAGINA: frozenset[str] | None = None
 
 
 def _a_pagina_diz_o_estilo() -> bool:
-    """A página publicada já tem o endereço do texto do «Do estilo»: até publicar, a tela segue
-    com o «Do estilo» seco, e o pacote não pinta o texto nem a dica nova."""
     global _ENDERECOS_DA_PAGINA
     if _ENDERECOS_DA_PAGINA is None:
         import re
@@ -1438,7 +1405,6 @@ def _a_pagina_diz_o_estilo() -> bool:
 
 
 def _lados_do_ritmo(perfil: dict[str, Any], uniq: str) -> tuple[str, ...]:
-    """Os gatilhos em que a arma do ritmo manda neste controle, pelo dono do motor."""
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import lados_do_ritmo_no_perfil
 
     try:
@@ -1450,7 +1416,6 @@ def _lados_do_ritmo(perfil: dict[str, Any], uniq: str) -> tuple[str, ...]:
 def _o_do_estilo_da_coluna(
     perfil: dict[str, Any], uniq: str, plano: dict[str, Any]
 ) -> dict[str, str]:
-    """O texto das duas opções «Do estilo» da coluna e, escolhidas, a dica que diz onde cai."""
     estilo = perfil.get("estilo")
     motores = do_estilo_dos_motores(estilo, _lados_do_ritmo(perfil, uniq))
     haptico = do_estilo_do_haptico(estilo)
@@ -1596,8 +1561,6 @@ def efeito_imersao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _provar_o_do_estilo(p: Any, uniq: str) -> None:
-    """A prévia do «Do estilo»: o pedido `rumble.padrao.provar` toca o padrão uma vez no gatilho,
-    pelo atuador do jogo; o que estava em teste na coluna para antes."""
     _calar_o_teste_da_haptica(p, uniq)
     if uniq in _EM_TESTE:
         parar_o_teste(uniq)
@@ -1629,7 +1592,6 @@ def _tocar_a_forma_uma_vez(p: Any, uniq: str) -> None:
 
 
 def _a_escolha_dos_motores(ctx: Contexto, uniq: str) -> str:
-    """O que o «Padrão dos motores» deste controle vale (a escolha guardada ou a do estilo)."""
     ativo = _perfil_ativo(ctx)
     perfil = ativo.get("controllers")
     return _escolha_da_lista(perfil if isinstance(perfil, dict) else {}, uniq,
@@ -1639,8 +1601,7 @@ def _a_escolha_dos_motores(ctx: Contexto, uniq: str) -> str:
 def _padrao_escolhido(ctx: Contexto, uniq: str) -> str:
     """O padrão dos motores que este controle guarda, ou `""` quando não há um para tocar.
 
-    «Do estilo» e o «—» não são um padrão dos motores: o «Do estilo» vai à prévia no gatilho
-    (`_provar_o_do_estilo`), e o «—» faz o sustentado de sempre.
+    «Do estilo» e o «—» não são um padrão dos motores: o «Testar» os trata à parte.
     """
     escolha = _a_escolha_dos_motores(ctx, uniq)
     return escolha if escolha in _padroes.PADROES else ""

@@ -6838,12 +6838,7 @@ class IpcHandlersMixin:
                     "recusa": recusa.frase}
 
     async def _handle_rumble_padrao_provar(self, params: dict[str, Any]) -> dict[str, Any]:
-        """`rumble.padrao.provar` — a prévia do «Do estilo» do «Padrão dos motores», num controle.
-
-        Params: ``{uniq: str}``. O padrão que o estilo pede toca uma vez no gatilho daquele
-        DualSense, pelo mesmo atuador do jogo (``tato_vivo.provar_o_padrao``), e o lado volta ao
-        perfil no fim. Responde o status, o padrão e os lados, ou o status que não toca.
-        """
+        """`rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`)."""
         uniq = _uniq_do_rumble(params, "rumble.padrao.provar")
         if uniq is None:
             raise ValueError("rumble.padrao.provar exige 'uniq': a prévia é de um controle")
