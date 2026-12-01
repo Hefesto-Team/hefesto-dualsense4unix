@@ -1930,11 +1930,7 @@ _SEMEADURA_NO_AR = threading.Lock()
 
 
 def semear_os_jogos_em_fundo(ligado: bool = True) -> None:
-    """O processo da janela liga ao subir: a leitura dos perfis não espera a semeadura dos jogos.
-
-    A semeadura lê o censo dos lançadores (um processo por leitor de extensão) e corre num fio
-    `hefesto-semeadura`, um por vez; a leitura seguinte já vê o perfil semeado.
-    """
+    """Na janela, a semeadura dos jogos corre num fio próprio e a leitura não a espera."""
     _SEMEAR_EM_FUNDO[0] = ligado
 
 
@@ -1943,8 +1939,7 @@ def _talvez_semear_jogos() -> None:
 
     No laço do serviço não semeia: quem anda a semeadura ali é o passo fora do laço da troca
     automática (`AutoSwitcher._ler_fora_do_laco`). Vale para toda leitura de perfil feita no laço,
-    a varredura e a carga do perfil que a troca ativa. No processo da janela
-    (:func:`semear_os_jogos_em_fundo`) a semeadura vai a um fio e a leitura segue.
+    a varredura e a carga do perfil que a troca ativa.
     """
     global _ultima_varredura_de_jogos
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
