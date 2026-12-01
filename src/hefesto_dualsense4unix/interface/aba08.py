@@ -244,7 +244,10 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .renomeia:focus{outline:none;border-bottom-style:solid;border-bottom-color:var(--cyan)}
 
   .gc-item.off .gc-nome{color:var(--fg)}
-  .gc-item.off{cursor:default;border-style:dashed}
+  .gc-item.off{cursor:default;border-style:dashed;justify-content:center;padding-bottom:3px}
+  .gc-item.off .gc-cabeca{justify-content:center}
+  .gc-item.off .gc-abre{display:none}
+  .gc-item.off .gc-quem{flex:0 1 auto;justify-content:center}
   .gc-item.off .gc-cabeca{border-bottom:0}
   .gc-item.off .gc-resumo{display:none}
   .gc-item.off .gc-dono,
@@ -294,6 +297,14 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
               text-decoration:none;border-color:var(--green);color:var(--green)}
   .cartao-dica .cd-botao:hover{background:rgba(80,250,123,.09)}
   .cartao-dica.calada .cd-cab,.cartao-dica.calada .cd-pic,.cartao-dica.calada .cd-detalhe{opacity:.45}
+  .cartao-certo,.cartao-vago{display:flex;align-items:center;justify-content:center;gap:8px;
+        min-width:0;height:96px;box-sizing:border-box;padding:9px 11px;border-radius:7px}
+  .cartao-certo{border:1px solid var(--border-forte);border-left:3px solid var(--green);
+        background:var(--app-bg)}
+  .cartao-certo .cc-ic{flex:0 0 auto;font-size:14px;font-weight:700;line-height:1;color:var(--green)}
+  .cartao-certo h4{min-width:0;margin:0;font-size:12.5px;font-weight:600;color:var(--fg);
+        line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cartao-vago{border:1px dashed var(--border-forte)}
   .nada-a-mudar{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;color:var(--green)}
   .nada-a-mudar i{width:9px;height:9px;border-radius:50%;background:currentColor}
 
