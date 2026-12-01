@@ -683,7 +683,7 @@ por appid, `#` comenta. Três leitores, e cada um faz uma coisa diferente:
 | leitor | o que a marca faz ali |
 |---|---|
 | o guard do Steam Input | **não** reverte o `UseSteamControllerConfig` daquele appid no `localconfig.vdf` — ou seja, o degrau 3 fica ligado para aquele jogo |
-| `integrations/storm_doctor.py:270` e `:298` | o diagnóstico deixa de acusar aquele appid como conflito |
+| `integrations/storm_doctor.py:276` e `:304` | o diagnóstico deixa de acusar aquele appid como conflito |
 | `daemon/launch_env.py:579-613` | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
 
 **O que a máscara NÃO muda mais, e isto é decisão de produto, datada.** Até 09/08 a marca
