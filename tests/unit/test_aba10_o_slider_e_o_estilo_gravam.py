@@ -50,8 +50,6 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "", raising=False)
     monkeypatch.setattr(a10_perfis, "_ARMADO", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_ARMADO_REBAIXAR", None, raising=False)
-    monkeypatch.setattr(a10_perfis, "_PINTADO_PARA", "", raising=False)
-    monkeypatch.setattr(a10_perfis, "_ULTIMO_TIQUE", 0.0, raising=False)
     monkeypatch.setattr("hefesto_dualsense4unix.mods.manifesto.estilos_pedidos",
                         lambda *a, **kw: estilos_de_jogo.PEDIVEIS)
 
@@ -102,17 +100,6 @@ def test_a_prioridade_saiu_da_pagina_e_a_faixa_segue_do_esquema() -> None:
     assert 'type="range"' not in html and "editor.prioridade" not in html, (
         "a Prioridade voltou à página: quem manda é a ordem arrastada (`editor.ordem`)")
     assert (PRIORIDADE_MINIMA, PRIORIDADE_MAXIMA) == (0, 200)
-
-
-def test_so_os_campos_de_texto_ficam_fora_do_tique() -> None:
-    """O texto DIGITADO não se repinta a cada 500 ms (apagaria a frase no meio da escrita).
-
-    Com o trilho da Prioridade fora da página restam os dois campos de texto e o select do estilo,
-    que se pinta só quando outro perfil abre (pintar a cada tique reaplicaria a receita).
-    MORDIDA: tire ``editor.jogo`` de ``CAMPOS_QUE_O_USUARIO_DIGITA`` e isto reprova.
-    """
-    assert set(a10_perfis.CAMPOS_QUE_O_USUARIO_DIGITA) == {
-        "editor.jogo", "editor.evento.comando", "editor.estilo"}
 
 
 def test_o_select_oferece_o_que_o_motor_sabe_aplicar() -> None:

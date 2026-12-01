@@ -23,8 +23,6 @@ TODOS = [{"nome": "Klaroro"}, {"nome": "Future Fragments"}, {"nome": "Faith"}]
 def limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10, "_ESCOLHIDO", "")
     monkeypatch.setattr(a10, "_VISTO", ("", ""))
-    monkeypatch.setattr(a10, "_PINTADO_PARA", "")
-    monkeypatch.setattr(a10, "_ULTIMO_TIQUE", 0.0)
 
 
 def test_a_linha_acompanha_o_perfil_que_o_jogo_ativou() -> None:
@@ -54,13 +52,6 @@ def test_reabrir_a_aba_volta_ao_perfil_ativo() -> None:
     a10._ESCOLHIDO = "Faith"
     pacotes.a_aba_abriu(PAGINA)
     assert a10._escolhido(TODOS, "Klaroro") == "Klaroro"
-
-
-def test_reabrir_em_menos_de_dois_segundos_repinta_o_campo_do_jogo() -> None:
-    assert a10._uma_vez_so("Klaroro") == ()
-    assert a10._uma_vez_so("Klaroro") == a10.CAMPOS_QUE_O_USUARIO_DIGITA
-    pacotes.a_aba_abriu(PAGINA)
-    assert a10._uma_vez_so("Klaroro") == ()
 
 
 def test_a_janela_avisa_a_aba_antes_da_primeira_pintura() -> None:
