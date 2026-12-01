@@ -237,15 +237,15 @@ def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, int]]:
         pastas = sorted(p for p in base.iterdir() if _PLACA.match(p.name))
     except OSError:
         return []
-    return [placa for placa in map(_placa, pastas) if placa is not None]
+    return [(placa[0], placa[1]) for placa in map(_placa, pastas) if len(placa) == 2]
 
 
-def _placa(pasta: Path) -> tuple[int, int] | None:
+def _placa(pasta: Path) -> tuple[int, ...]:
     try:
         vendor = int((pasta / "device" / "vendor").read_text().strip(), 16)
         device = int((pasta / "device" / "device").read_text().strip(), 16)
     except (OSError, ValueError):
-        return None
+        return ()
     return (vendor, device)
 
 
