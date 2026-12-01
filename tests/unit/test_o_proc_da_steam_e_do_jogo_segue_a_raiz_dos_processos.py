@@ -5,8 +5,14 @@ de verdade, onde está a Steam e o jogo de quem roda a suíte.
 """
 from __future__ import annotations
 
+import builtins
+import io
 import os
+import shutil
+import signal
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -69,12 +75,60 @@ def test_a_steam_da_raiz_de_mentira_e_a_que_as_perguntas_veem(raiz: Path) -> Non
     assert slo.e_deste_lar(int(PID_STEAM)) is True
 
 
-def test_a_raiz_vazia_nao_ve_a_steam_nem_o_jogo_de_quem_roda(raiz: Path) -> None:
-    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: sob raiz vazia, nada de pé."""
+def test_o_fechar_da_steam_sinaliza_a_steam_da_raiz(
+    raiz: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: o sinal vai a quem a raiz mostra."""
+    _com_a_steam(raiz)
+    monkeypatch.setattr(shutil, "which", lambda *_a, **_k: None)
+    tiros: list[tuple[int, int]] = []
+
+    fechou = slo.stop_steam(dormir=lambda _s: None, sinalizar=lambda p, s: tiros.append((p, s)))
+
+    assert fechou is False
+    assert tiros == [(int(PID_STEAM), signal.SIGTERM), (int(PID_STEAM), signal.SIGKILL)]
+
+
+def _espiar_o_proc_da_maquina(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    lidos: list[str] = []
+
+    def anotando(original: Callable[..., Any]) -> Callable[..., Any]:
+        def espiado(caminho: Any = ".", *args: Any, **kwargs: Any) -> Any:
+            if isinstance(caminho, (str, os.PathLike)):
+                texto = os.fspath(caminho)
+                if isinstance(texto, str) and (texto == "/proc" or texto.startswith("/proc/")):
+                    lidos.append(texto)
+            return original(caminho, *args, **kwargs)
+
+        return espiado
+
+    monkeypatch.setattr(os, "listdir", anotando(os.listdir))
+    monkeypatch.setattr(os, "scandir", anotando(os.scandir))
+    monkeypatch.setattr(io, "open", anotando(io.open))
+    monkeypatch.setattr(builtins, "open", anotando(builtins.open))
+    return lidos
+
+
+def test_a_raiz_vazia_nao_ve_a_steam_nem_o_jogo_de_quem_roda(
+    raiz: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O-PROC-DA-STEAM-E-DO-JOGO-SEGUE-A-RAIZ-DOS-PROCESSOS-01: nenhuma pergunta lê o /proc."""
+    lidos = _espiar_o_proc_da_maquina(monkeypatch)
+
+    assert slo.processos_da_steam() == []
     assert slo.steam_de_pe() is False
+    assert slo.steam_deste_lar() == []
+    assert slo.e_deste_lar(os.getpid()) is False
     assert slo.appids_de_jogo_vivos() == set()
+    assert slo.stop_steam(dormir=lambda _s: None, sinalizar=lambda _p, _s: None) is True
     assert qjl.pids_de_jogo() == set()
+    assert qjl.descendentes([1]) == []
+    assert qjl.seguradores({1: str(raiz / "event0")}) == []
+    assert qjl.por_que_conta(
+        "jogo", "jogo", pid=os.getpid(), meu_pid=0, compositores=set
+    ) == (True, "aplicativo aberto que lê o controle")
     assert qjl.ha_jogo_aberto(raiz_sys=str(raiz), raiz_dev=str(raiz)) is False
+    assert lidos == [], sorted(set(lidos))
 
 
 def test_o_jogo_da_raiz_de_mentira_e_o_que_a_pergunta_ve(raiz: Path) -> None:
