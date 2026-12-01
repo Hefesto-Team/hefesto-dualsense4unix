@@ -114,7 +114,7 @@ def _com_mesa(state: dict[str, Any], por_aparelho: dict[str, str] | None = None,
 @pytest.mark.parametrize(
     ("state", "posicao", "chip"),
     [
-        (VIVO_NAVEGACAO, "desligado", "navegacao"),
+        (VIVO_NAVEGACAO, "ligado", "navegacao"),
         (VIVO_GAMEPAD_XBOX, "ligado", "xbox"),
         (VIVO_NATIVO, "desligado", "nativo"),
     ],

@@ -364,9 +364,9 @@ def test_o_modo_desconhecido_nao_mexe_nos_radios(gtk_de_mentira: Any) -> None:
 
 def test_o_interruptor_despacha_o_plano_do_dono_na_ordem_dele(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """O plano é de `painel.plano_do_modo`, e a ORDEM é a entrega."""
-    from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_modo
-    from hefesto_dualsense4unix.app.actions.mode_transition import MODE_GAMEPAD
+    """O plano é o do interruptor da Jogar (`painel.plano_do_interruptor`, lido o estado), na
+    ORDEM dele."""
+    from hefesto_dualsense4unix.app.actions.jogar.painel import plano_do_interruptor
     from hefesto_dualsense4unix.cli import cmd_tray
 
     chamadas: list[tuple[str, dict[str, Any] | None]] = []
@@ -376,7 +376,7 @@ def test_o_interruptor_despacha_o_plano_do_dono_na_ordem_dele(
 
     cmd_tray._definir_o_modo(True)
 
-    assert chamadas == list(plano_do_modo(MODE_GAMEPAD))
+    assert chamadas == [("daemon.state_full", None), *plano_do_interruptor(True, {})]
 
 
 def test_ligar_sobe_o_servico_antes_de_falar_com_o_daemon(

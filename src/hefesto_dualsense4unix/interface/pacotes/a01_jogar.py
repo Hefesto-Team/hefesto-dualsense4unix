@@ -411,7 +411,7 @@ CHIP_DO_STEAM_INPUT = "steam"
 CHIP_DO_NATIVO = "nativo"
 ROTULO_DO_NATIVO = "Nativo"
 
-CHIPS_DO_DESLIGADO: tuple[str, ...] = (CHIP_DO_NATIVO, CHIP_DO_STEAM_INPUT, "navegacao")
+CHIPS_DO_DESLIGADO: tuple[str, ...] = (CHIP_DO_NATIVO, CHIP_DO_STEAM_INPUT, "nintendo")
 
 CHIP_DA_NAVEGACAO = "navegacao"
 
@@ -665,8 +665,8 @@ def _estado_da_tela(state: dict[str, Any]) -> dict[str, str]:
     gerador cravou em 31/08.
 
     Os dois leitores são do produto: `painel.hefesto_ligado` (``True`` Ligado, ``False`` Desligado,
-    ``None`` não se sabe; DERIVADO de propósito, Ligado é ``gamepad`` **ou** ``desktop``, pois
-    comparar um botão só deixaria a tela muda na Navegação, e mudo é pior que errado) e
+    ``None`` não se sabe; DERIVADO de propósito, Ligado é ``gamepad`` **ou** ``desktop``, menos o
+    modo único de `painel.NO_DESLIGADO`, o Nintendo Pro, que mora no Desligado desde 01/12/2026) e
     `painel.caminho_vivo` (o `gamepad_emulation.caminho`, ``None`` sem saber). O chip aceso é o
     inverso do `_plano_do_chip`, da MESMA tabela (`painel.CHIPS_DA_ESCADA`): chip com ``modo`` é
     modo do produto (a **Navegação**), os outros são CAMINHOS do modo ``gamepad``; um ``if chave ==
@@ -691,15 +691,14 @@ def _estado_da_tela(state: dict[str, Any]) -> dict[str, str]:
         return {"hef-posicao": POSICAO_COM_O_SERVICO_PARADO, "modo-aceso": "",
                 "steam-input-aceso": ""}
 
-    ligado = _painel().hefesto_ligado(state)
+    painel = _painel()
+    ligado = painel.hefesto_ligado(state)
     aceso = _chip_do_caminho(state)
 
     steam = ""
-    if ligado is False:
+    if ligado is False and aceso not in painel.NO_DESLIGADO:
         steam = _steam_input_da_tela(state)
         aceso = "" if steam else CHIP_DO_NATIVO
-    elif aceso == CHIP_DA_NAVEGACAO:
-        ligado = False
     return {
         "hef-posicao": "" if ligado is None else ("ligado" if ligado else "desligado"),
         "modo-aceso": aceso,
@@ -1012,13 +1011,18 @@ def hefesto(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def _hefesto_o_modo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O interruptor propriamente dito: o plano do modo, e a anotação da faixa."""
+    """O interruptor propriamente dito: o plano de `painel.plano_do_interruptor`, e a anotação."""
     chave = str(o.get("modo") or "")
     if not chave:
         raise ValueError(
             "hefesto: o clique não disse qual posição do interruptor — o "
             "`data-modo` do rótulo não chegou")
-    confirmou = _aplicar(p, _plano(chave))
+    painel = _painel()
+    plano = (painel.plano_do_interruptor(chave in painel.MODOS_LIGADOS, ctx.state)
+             if chave in painel.ESCRITOR_DOS_MODOS else None)
+    if plano is None:
+        raise RuntimeError(painel.porque_nao_aplica(chave))
+    confirmou = _aplicar(p, plano)
     _lembrar("modo", chave, str(o.get("texto") or ""))
     _dizer_se_nao_confirmou(confirmou)
 
