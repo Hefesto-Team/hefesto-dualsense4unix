@@ -272,7 +272,7 @@ def _de_clicar(cru: dict[str, Any]) -> bool:
     except ValueError:
         return False
     modo = o_modo_do_jogo_sem_mode(prof, prof.mode)
-    if getattr(modo, "kind", None) != "desktop":
+    if modo is None or getattr(modo, "kind", None) != "desktop":
         return False
     return (modo.arranjo or load_arranjo_do_desktop()) == ARRANJO_POINT_AND_CLICK
 
