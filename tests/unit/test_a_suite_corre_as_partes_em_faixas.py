@@ -484,3 +484,41 @@ def test_o_prefixo_fora_do_tmp_e_recusado(tmp_path: Path) -> None:
     feito = _rodar(raiz, tmp_path, PARTES="1", PARTES_EM_PARALELO="3",
                    VEZ_DO_PYTEST=_a_vez_da_casa(raiz), SUITE_TMP_DAS_FAIXAS="/var/tmp/h")
     assert feito.returncode == 2 and "fica em /tmp" in feito.stdout, feito.stdout
+
+
+_VE_AS_VARIAVEIS_DO_PAI = """\
+import os
+from pathlib import Path
+
+
+def test_x():
+    pai = ("SUITE_TMP_DAS_FAIXAS", "LOTES_DAS_PARTES")
+    visto = [f"{{k}}={{os.environ[k]}}" for k in pai if k in os.environ]
+    (Path(os.environ["MARCAS"]) / "{nome}.visto").write_text("\\n".join(visto), encoding="utf-8")
+"""
+
+
+def test_a_faixa_nao_herda_as_variaveis_que_so_o_pai_le(tmp_path: Path) -> None:
+    """`SUITE_TMP_DAS_FAIXAS` e `LOTES_DAS_PARTES` são do pai: se descerem ao pytest da faixa,
+    a suíte que um teste roda por dentro as lê (apaga o TMPDIR de outra faixa, recusa o lote)."""
+    raiz = tmp_path / "arvore"
+    _arvore(raiz, leves=2, tocam=1, com_semaforo=True)
+    for nome in ("test_leve_00", "test_leve_01", "test_toca_00"):
+        corpo = _VE_AS_VARIAVEIS_DO_PAI.format(nome=nome)
+        if nome.startswith("test_toca"):
+            corpo = "# chama o systemctl\n" + corpo
+        (raiz / "tests" / "unit" / f"{nome}.py").write_text(corpo, encoding="utf-8")
+    lotes = tmp_path / "lotes"
+    lotes.mkdir()
+    curto = Path(tempfile.mkdtemp(prefix="f", dir="/tmp"))
+    try:
+        feito = _rodar(raiz, tmp_path, PARTES="3", PARTES_EM_PARALELO="3",
+                       VEZ_DO_PYTEST=_a_vez_da_casa(raiz),
+                       SUITE_TMP_DAS_FAIXAS=f"{curto}/h", LOTES_DAS_PARTES=str(lotes))
+        vistos = {p.stem: p.read_text(encoding="utf-8")
+                  for p in sorted((tmp_path / "marcas").glob("*.visto"))}
+    finally:
+        shutil.rmtree(curto, ignore_errors=True)
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    assert sorted(vistos) == ["test_leve_00", "test_leve_01", "test_toca_00"], vistos
+    assert all(v == "" for v in vistos.values()), vistos
