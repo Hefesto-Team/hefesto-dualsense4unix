@@ -83,6 +83,13 @@ PINTAVEL = ':is(path,rect,circle,ellipse,polygon):not([fill="none"])'
 
 BANG = " !important"
 
+TRACO_DA_BORDA = ".42"
+NEUTRO_DA_BORDA = "#3a3f4b"
+BORDA_DO_PLASTICO = (
+    "    :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, "
+    f"{NEUTRO_DA_BORDA}));stroke-width:{TRACO_DA_BORDA};stroke-linejoin:round;stroke-linecap:round}}")
+CAMADAS_APAGADAS = "    :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}"
+
 
 def _le(caminho: pathlib.Path) -> list[dict[str, str]]:
     linhas = [x for x in caminho.read_text().splitlines() if x and not x.startswith("#")]
@@ -237,7 +244,8 @@ def gerar_style(
     `fill` — o traço que arredonda o bico do punho, a borda que diz a identidade
     da peça, o chip da fita — teria de reescrever a tabela inteira, e voltaríamos
     à duplicata que este gerador existe para matar. Com a variável, todo consumidor lê
-    `var(--z-casca-solida)` e a fonte continua sendo o CSV.
+    `var(--z-casca-solida)` e a fonte continua sendo o CSV. Fecha com `BORDA_DO_PLASTICO` e
+    `CAMADAS_APAGADAS`, em `:is(` para a poda de um modelo só (`monta._so_o_colorway`) as manter.
     """
     linhas = ['  <style id="cores-do-dualsense-folha">']
     incompletos = []
@@ -255,6 +263,8 @@ def gerar_style(
         linhas.append(f'    svg[data-colorway="{mid}"]{{{decl}}}')
         for zona in zonas_com_alvo:
             linhas.append(_regra(mid, zona))
+    linhas.append(BORDA_DO_PLASTICO)
+    linhas.append(CAMADAS_APAGADAS)
     linhas.append("  </style>")
     return "\n".join(linhas), incompletos
 
