@@ -404,13 +404,13 @@ def test_na_acao_e_no_terror_a_arma_manda_no_r2_e_o_estilo_nao_entra(
 
 
 @pytest.mark.parametrize("modo", MODOS)
-@pytest.mark.parametrize("posicao", [1, 2, 3], ids=["p2", "p3", "p4"])
+@pytest.mark.parametrize("posicao", [0, 1, 2, 3], ids=["p1", "p2", "p3", "p4"])
 @pytest.mark.parametrize("transportes", [(CABO, RADIO, CABO), (RADIO, RADIO, RADIO)],
                          ids=["misturada", "radios"])
 def test_na_mesa_misturada_cada_um_toca_onde_tem(
     modo: str, posicao: int, transportes: tuple[str, ...], monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Um controle de fora em P2, P3 ou P4 e DualSense no resto: o aperto do DualSense vibra o
+    """Um controle de fora em P1, P2, P3 ou P4 e DualSense no resto: o aperto do DualSense vibra o
     gatilho dele, o do controle de fora vibra o corpo dele, e um nunca toca o outro."""
     de_fora = P[posicao]
     duais = [mac for mac in P if mac != de_fora]
