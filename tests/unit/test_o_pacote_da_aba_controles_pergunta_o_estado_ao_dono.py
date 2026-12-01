@@ -124,8 +124,8 @@ def test_o_dono_sem_leitor_devolve_repouso_nos_dois_transportes() -> None:
 def test_o_dono_le_com_os_leitores_do_cartao() -> None:
     """Giro com a grafia do produto, gatilho por curso, alto-falante nas duas posições."""
     import mesa_viva
+    from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
     from hefesto_dualsense4unix.interface.cartao_do_controle import (
-        L2_R2_THRESHOLD,
         speaker_do_entry,
     )
     from hefesto_dualsense4unix.interface.sensores import texto_eixo
@@ -137,7 +137,7 @@ def test_o_dono_le_com_os_leitores_do_cartao() -> None:
     assert est["giro_lido"] == (-0.24, -412.0, 22.8)
     por_nome = {**CABO, "inputs": {**CABO["inputs"], "buttons": ["l2", "r2"], "l2_raw": 0}}
     assert not {"l2", "r2"} & mesa_viva.estado_do_card(por_nome)["glifos_on"]
-    por_curso = {**CABO, "inputs": {**CABO["inputs"], "buttons": [], "l2_raw": L2_R2_THRESHOLD + 1}}
+    por_curso = {**CABO, "inputs": {**CABO["inputs"], "buttons": [], "l2_raw": LIMIAR_DO_GATILHO}}
     assert "l2" in mesa_viva.estado_do_card(por_curso)["glifos_on"]
     assert "share" in est["glifos_on"] and "create" not in est["glifos_on"]
     dentro = {"uniq": UNIQ_CABO, "transport": "usb", "inputs": {"speaker": {"volume": 102}}}

@@ -541,8 +541,8 @@ def frase_dos_transportes(usb: int, bt: int) -> str:
     return " · ".join(pedacos)
 
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO  # noqa: E402
 from hefesto_dualsense4unix.interface.cartao_do_controle import (  # noqa: E402
-    L2_R2_THRESHOLD,
     accel_do_inputs,
     gyro_do_inputs,
     speaker_do_entry,
@@ -707,9 +707,9 @@ def estado_do_card(
     l2 = int(inputs.get("l2_raw") or 0)
     r2 = int(inputs.get("r2_raw") or 0)
     apertados -= {"l2", "r2"}
-    if l2 > L2_R2_THRESHOLD:
+    if l2 >= LIMIAR_DO_GATILHO:
         apertados.add("l2")
-    if r2 > L2_R2_THRESHOLD:
+    if r2 >= LIMIAR_DO_GATILHO:
         apertados.add("r2")
 
     toque = inputs.get("touchpad") or {}

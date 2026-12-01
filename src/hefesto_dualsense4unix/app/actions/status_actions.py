@@ -21,7 +21,6 @@ from hefesto_dualsense4unix.app.alvo_de_edicao import (
 from hefesto_dualsense4unix.interface.cartao_do_controle import (
     ALL_BUTTONS,
     GRID_BOTOES,
-    L2_R2_THRESHOLD,
 )
 from hefesto_dualsense4unix.utils.i18n import _
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -236,7 +235,6 @@ class StatusActionsMixin(WidgetAccessMixin):
 __all__ = [
     "ALL_BUTTONS",
     "GRID_BOTOES",
-    "L2_R2_THRESHOLD",
     "MINUTOS_ENTRE_TENTATIVAS",
     "StatusActionsMixin",
     "texto_de_controle_nao_adotado",

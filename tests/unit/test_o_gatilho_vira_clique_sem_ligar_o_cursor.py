@@ -25,6 +25,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.subsystems import mouse as sub_mouse
@@ -34,8 +35,8 @@ from hefesto_dualsense4unix.testing import FakeController
 
 CENTRO = dict(lx=128, ly=128, rx=128, ry=128)
 
-ENCOSTADO = 80
-APERTADO = 100
+ENCOSTADO = LIMIAR_DO_GATILHO - 1
+APERTADO = LIMIAR_DO_GATILHO
 
 
 class _Ev:
@@ -150,8 +151,8 @@ def test_o_gatilho_sem_escolha_clica_como_antes(uinput: _UinputGravador) -> None
     assert ("BTN_LEFT", 1) in uinput.saiu and ("BTN_RIGHT", 1) in uinput.saiu
 
 
-def test_o_gatilho_so_clica_a_partir_de_035_do_curso(uinput: _UinputGravador) -> None:
-    """MORDIDA: devolver o limiar de 64 faz o encostado (80) clicar."""
+def test_o_gatilho_so_clica_a_partir_do_limiar_do_dono(uinput: _UinputGravador) -> None:
+    """MORDIDA: baixar o limiar do dono faz o encostado clicar; subi-lo, o apertado não clicar."""
     dev = _mouse(uinput, None)
     _dispatch(dev, l2=ENCOSTADO)
     assert "BTN_LEFT" not in _nomes(uinput), "o dedo encostado clicou"
