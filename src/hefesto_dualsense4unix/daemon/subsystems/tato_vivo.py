@@ -2200,12 +2200,14 @@ class AtuadorDosMotores:
         forca_de: Callable[[str], float],
         estilo_de: Callable[[], Any] | None = None,
         largar: Callable[[str], object] = lambda _uniq: None,
+        cede: Callable[[Evento, Receita], bool] | None = None,
     ) -> None:
         self._escrever = escrever
         self._estilo_de = estilo_de or (lambda: None)
         self._padrao_de = padrao_de
         self._forca_de = forca_de
         self._largar = largar
+        self._cede = cede
         self._em_curso: dict[tuple[str, str], _PadraoEmCurso] = {}
         self._par: dict[str, tuple[int, int]] = {}
         self._coices: dict[str, deque[float]] = {}
@@ -2221,7 +2223,7 @@ class AtuadorDosMotores:
                 or (evento.uniq, _pista(evento)) in self._em_curso):
             return False
         padrao = self._padrao_de(evento.uniq)
-        if padrao is None:
+        if padrao is None or (self._cede is not None and self._cede(evento, receita)):
             return False
         return o_padrao_toca(padrao, self._estilo_de(), evento, self._cabe_o_coice)
 
@@ -2671,6 +2673,18 @@ def _status_do_disparo(leitor: Any) -> tuple[int, int] | None:
     if isinstance(estado, tuple) and len(estado) == 2:
         return (_inteiro(estado[0]), _inteiro(estado[1]))
     return None
+
+
+def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
+    """O controle de fora (Pro, 8BitDo): sem gatilho adaptativo, o «Do estilo» vibra o corpo."""
+    jogadores = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
+    if not isinstance(jogadores, dict):
+        return False
+    alvo = norm_mac(uniq) or uniq
+    return any(
+        getattr(jogador, "externo", False)
+        for mac, jogador in list(jogadores.items())
+        if isinstance(mac, str) and (norm_mac(mac) or mac) == alvo)
 
 
 def controles_do_daemon(daemon: Any) -> list[Controle]:
@@ -3387,10 +3401,14 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
 
     na_economia = _controle_na_economia
 
-    def do_perfil(uniq: str) -> str | None:
+    def escolha_dos_motores(uniq: str) -> Any:
         motor = motor_do(daemon)
-        escolha = None if motor is None else motor.escolhas_de_imersao.get(norm_mac(uniq) or "")
-        return padroes_de_vibracao.padrao_que_vale(escolha, estilo_ativo(daemon))
+        return None if motor is None else motor.escolhas_de_imersao.get(norm_mac(uniq) or "")
+
+    def do_perfil(uniq: str) -> str | None:
+        return padroes_de_vibracao.padrao_que_vale(
+            escolha_dos_motores(uniq), estilo_ativo(daemon),
+            sem_gatilho_adaptativo=sem_gatilho_adaptativo(daemon, uniq))
 
     def pedido_de(uniq: str) -> PedidoDoCorpo | None:
         motor = motor_do(daemon)
@@ -3476,9 +3494,19 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         return escrever(uniq, lado, bloco)
 
     def padrao_no_gatilho_de(uniq: str) -> str | None:
-        motor = motor_do(daemon)
-        escolha = None if motor is None else motor.escolhas_de_imersao.get(norm_mac(uniq) or "")
-        return padroes_de_vibracao.padrao_no_gatilho(escolha, estilo_ativo(daemon))
+        if sem_gatilho_adaptativo(daemon, uniq):
+            return None
+        return padroes_de_vibracao.padrao_no_gatilho(
+            escolha_dos_motores(uniq), estilo_ativo(daemon))
+
+    def a_arma_manda_no_corpo(evento: Evento, receita: Receita) -> bool:
+        """No controle sem gatilho adaptativo, o lado da arma do ritmo não toca o do estilo."""
+        return (
+            receita.gatilho_no_ritmo
+            and evento.lado in _lados_do_ritmo(arma_de, evento.uniq)
+            and sem_gatilho_adaptativo(daemon, evento.uniq)
+            and padroes_de_vibracao.padrao_no_gatilho(
+                escolha_dos_motores(evento.uniq), estilo_ativo(daemon)) is not None)
 
     def forca_do_estilo(uniq: str) -> float:
         from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
@@ -3564,7 +3592,8 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
             na_economia,
         ),
         AtuadorDosMotores(
-            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar),
+            motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar,
+            a_arma_manda_no_corpo),
         padrao_no_gatilho,
     ]
 
@@ -5300,6 +5329,7 @@ __all__ = [
     "planos_do_perfil",
     "receita_do_estilo",
     "receita_do_perfil",
+    "sem_gatilho_adaptativo",
     "start_tato_vivo",
     "vibracao_do_gatilho_do_perfil",
 ]

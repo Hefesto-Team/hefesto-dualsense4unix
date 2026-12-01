@@ -291,22 +291,159 @@ def test_no_nativo_nada_toca(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not mesa.rumble
 
 
-def test_o_controle_sem_gatilho_adaptativo_nao_ganha_o_corpo(
+class _MesaComDeFora(_Mesa):
+    """A mesa com controles sem gatilho adaptativo (Pro, 8BitDo) no co-op: o motor é o do nó."""
+
+    def __init__(
+        self, monkeypatch: pytest.MonkeyPatch, estilo: str, conexoes: dict[str, str],
+        de_fora: tuple[str, ...], modo: str = tv.MODO_DUALSENSE, escolha: str | None = None,
+    ) -> None:
+        super().__init__(monkeypatch, estilo, conexoes, modo, escolha)
+        self.de_fora = de_fora
+        self.no: list[tuple[str, int, int]] = []
+        self.daemon._coop_manager = SimpleNamespace(_players={
+            mac: SimpleNamespace(externo=True, reader=SimpleNamespace(), vpad=None,
+                                 motion_reader=None)
+            for mac in de_fora})
+        monkeypatch.setattr(
+            "hefesto_dualsense4unix.daemon.subsystems.gamepad.vibrar_o_externo",
+            lambda _d, _m, u, fraco, forte: self.no.append((u, fraco, forte)) or (fraco, forte))
+        for mac in de_fora:
+            self.estado[mac] = tv.EstadoDoCanal(modo, ha_jogo=True)
+            if escolha is not None:
+                self.motor.escolhas_de_imersao[norm_mac(mac) or mac] = escolha
+
+    def correr(self, desde: float, ate: float) -> None:
+        uniqs = (*self.conexoes, *self.de_fora)
+        t = desde
+        while t <= ate + 1e-9:
+            self.motor.tique(t, self.estado.get, self.receita, uniqs)
+            for mac in self.conexoes:
+                self.vistos[mac].append(self.no_fio(mac))
+            t += tv.INTERVALO_S
+
+    def corpo(self, mac: str) -> list[tuple[int, int]]:
+        return [(fraco, forte) for u, fraco, forte in self.no if u == mac]
+
+
+def _o_gesto_do_estilo(mesa: _Mesa, mac: str, estilo: str, lado: str) -> None:
+    """O gesto em que o padrão do estilo toca: o aperto, a soltura ou o estalo do som."""
+    padrao = pv.POR_ESTILO[estilo]
+    if padrao in pv.DO_LADO_DO_SOM:
+        mesa.evento(mac, lado, 0.0, tv.TIPO_SOM)
+    elif padrao in pv.NA_SOLTURA or pv.na_soltura_do_estilo(padrao, estilo) is not None:
+        mesa.evento(mac, lado, 0.0)
+        mesa.evento(mac, lado, 2.5, tv.TIPO_SOLTA, segurou=2.5)
+    else:
+        mesa.evento(mac, lado, 0.0)
+
+
+def _lado_sem_arma(estilo: str) -> str:
+    """O lado em que o estilo toca o padrão sem a arma do ritmo por cima (o L2 da rajada)."""
+    regra = pv.na_soltura_do_estilo(pv.POR_ESTILO[estilo], estilo)
+    if regra is not None and regra.lado is not None:
+        return regra.lado
+    if estilo in tv.ESTILOS_DE_RAJADA:
+        return tv.LADO_ESQUERDO
+    return tv.LADO_DIREITO
+
+
+@pytest.mark.parametrize("escolha", ESCOLHAS_DO_ESTILO, ids=["sem-escolha", "do-estilo"])
+@pytest.mark.parametrize("estilo", sorted(pv.POR_ESTILO))
+@pytest.mark.parametrize("modo", MODOS)
+@pytest.mark.parametrize("transporte", [CABO, RADIO])
+def test_o_controle_sem_gatilho_adaptativo_vibra_o_corpo_com_o_do_estilo(
+    transporte: str, modo: str, estilo: str, escolha: str | None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Sem gatilho adaptativo (Pro, 8BitDo), o «Do estilo» no aperto não vira vibração do corpo."""
-    mac = P[0]
-    de_fora = P[1]
-    mesa = _Mesa(monkeypatch, "souls", {mac: CABO})
-    mesa.estado[de_fora] = tv.EstadoDoCanal(tv.MODO_XBOX, ha_jogo=True)
-    mesa.evento(de_fora, tv.LADO_DIREITO, 0.0)
-    t = 0.0
-    while t <= 1.0:
-        mesa.motor.tique(t, mesa.estado.get, mesa.receita, (mac, de_fora))
-        t += tv.INTERVALO_S
-    assert not mesa.rumble
-    assert mesa.no_fio(mac) == mesa.perfil[mac]
+    """Pro e 8BitDo: o «Do estilo» vibra o corpo pelo motor do nó, e termina em zero; o
+    DualSense da mesma mesa segue no gatilho, sem corpo.
 
+    MORDIDA: tirar o ``sem_gatilho_adaptativo`` do ``padrao_que_vale`` de produção e o corpo do
+    controle de fora fica parado em todo estilo.
+    """
+    ds, de_fora = P[0], P[1]
+    mesa = _MesaComDeFora(monkeypatch, estilo, {ds: transporte}, (de_fora,), modo, escolha)
+    lado = _lado_sem_arma(estilo)
+    _o_gesto_do_estilo(mesa, de_fora, estilo, lado)
+    mesa.correr(0.0, 5.0)
+    corpo = mesa.corpo(de_fora)
+    assert any(f or F for f, F in corpo), "o corpo do controle de fora não vibrou"
+    assert corpo[-1] == (0, 0), "o corpo não voltou a zero"
+    assert not mesa.rumble, "o DualSense ganhou corpo"
+    assert set(mesa.vistos[ds]) == {mesa.perfil[ds]}, "o DualSense mudou sem gesto"
+
+
+@pytest.mark.parametrize("escolha", ESCOLHAS_DO_ESTILO, ids=["sem-escolha", "do-estilo"])
+@pytest.mark.parametrize("estilo", ["acao", "terror"])  # (noqa-acento)
+@pytest.mark.parametrize("modo", MODOS)
+def test_na_acao_e_no_terror_a_arma_manda_no_r2_e_o_estilo_nao_entra(
+    modo: str, estilo: str, escolha: str | None, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No R2 com a arma do ritmo, o padrão do estilo não toca: nem no gatilho do DualSense, nem
+    no corpo do controle de fora; o L2 toca (o gatilho num, o corpo no outro).
+
+    MORDIDA: tirar o ``a_arma_manda_no_corpo`` do ``AtuadorDosMotores`` de produção e o R2 do
+    controle de fora vibra o corpo com o estilo.
+    """
+    ds, de_fora = P[0], P[1]
+    mesa = _MesaComDeFora(monkeypatch, estilo, {ds: CABO}, (de_fora,), modo, escolha)
+    assert mesa.ritmo_no_lado(ds, tv.LADO_DIREITO)
+    mesa.evento(ds, tv.LADO_DIREITO, 0.0)
+    mesa.evento(de_fora, tv.LADO_DIREITO, 0.0)
+    mesa.correr(0.0, 2.0)
+    assert not _vibrou(mesa.lado_no_fio(ds, tv.LADO_DIREITO)), "o estilo passou por cima da arma"
+    assert not any(f or F for f, F in mesa.corpo(de_fora)), "o R2 da arma vibrou o corpo"
+    assert not mesa.rumble
+    mesa.evento(ds, tv.LADO_ESQUERDO, 2.1)
+    mesa.evento(de_fora, tv.LADO_ESQUERDO, 2.1)
+    mesa.correr(2.1, 4.5)
+    assert _vibrou(mesa.lado_no_fio(ds, tv.LADO_ESQUERDO))
+    assert any(f or F for f, F in mesa.corpo(de_fora))
+    assert not mesa.rumble
+
+
+@pytest.mark.parametrize("modo", MODOS)
+@pytest.mark.parametrize("posicao", [1, 2, 3], ids=["p2", "p3", "p4"])
+@pytest.mark.parametrize("transportes", [(CABO, RADIO, CABO), (RADIO, RADIO, RADIO)],
+                         ids=["misturada", "radios"])
+def test_na_mesa_misturada_cada_um_toca_onde_tem(
+    modo: str, posicao: int, transportes: tuple[str, ...], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Um controle de fora em P2, P3 ou P4 e DualSense no resto: o aperto do DualSense vibra o
+    gatilho dele, o do controle de fora vibra o corpo dele, e um nunca toca o outro."""
+    de_fora = P[posicao]
+    duais = [mac for mac in P if mac != de_fora]
+    mesa = _MesaComDeFora(
+        monkeypatch, "souls", dict(zip(duais, transportes, strict=True)), (de_fora,), modo)
+    mesa.evento(duais[0], tv.LADO_DIREITO, 0.0)
+    mesa.evento(de_fora, tv.LADO_DIREITO, 0.02)
+    mesa.correr(0.0, 2.5)
+    assert _vibrou(mesa.lado_no_fio(duais[0], tv.LADO_DIREITO))
+    assert any(f or F for f, F in mesa.corpo(de_fora))
+    assert mesa.corpo(de_fora)[-1] == (0, 0)
+    assert not mesa.rumble, "um DualSense ganhou corpo"
+    for mac in duais[1:]:
+        assert set(mesa.vistos[mac]) == {mesa.perfil[mac]}, mac
+
+
+def test_o_padrao_escolhido_no_controle_de_fora_segue_no_corpo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O Tranco escolhido na lista toca no corpo do controle de fora, como em todo controle."""
+    ds, de_fora = P[0], P[1]
+    mesa = _MesaComDeFora(monkeypatch, "souls", {ds: CABO}, (de_fora,), escolha="tranco")
+    mesa.evento(de_fora, tv.LADO_DIREITO, 0.0)
+    mesa.correr(0.0, 1.0)
+    assert any(f or F for f, F in mesa.corpo(de_fora))
+
+
+def test_o_traco_no_controle_de_fora_nao_toca_o_corpo(monkeypatch: pytest.MonkeyPatch) -> None:
+    ds, de_fora = P[0], P[1]
+    mesa = _MesaComDeFora(monkeypatch, "souls", {ds: CABO}, (de_fora,), escolha=pv.SEM_EFEITO)
+    mesa.evento(de_fora, tv.LADO_DIREITO, 0.0)
+    mesa.correr(0.0, 1.0)
+    assert not mesa.corpo(de_fora)
 
 LADOS_DO_SOM = (tv.LADO_ESQUERDO, tv.LADO_DIREITO, tv.LADO_CENTRO)
 
