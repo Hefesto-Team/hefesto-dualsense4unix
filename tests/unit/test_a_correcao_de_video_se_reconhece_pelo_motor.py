@@ -161,7 +161,7 @@ class Casa:
         return video.concluir(config_home=self.config, estado_home=self.estado)
 
     def registro(self) -> dict:
-        return video.ler_registro(self.estado)
+        return video.ler_o_registro(self.estado)
 
     def linha_no_vdf(self, appid: str) -> list[str]:
         lidas = opj.opcoes_lidas_do_jogo(self.vdf.read_text(encoding="utf-8"), appid)
@@ -191,18 +191,18 @@ def test_o_pck_se_le_com_e_sem_enchimento_na_chave_e_o_cifrado_e_nao_sei(tmp_pat
     for enchimento in (False, True):
         arquivo = tmp_path / f"a{enchimento}.pck"
         arquivo.write_bytes(pck_de_mentira({**ANGLE, "debug/x": True}, com_enchimento=enchimento))
-        projeto = video.ler_pck(arquivo)
-        assert projeto is not None and projeto.versao == (4, 4, 1)
+        (projeto,) = video.projetos_do_pck(arquivo)
+        assert projeto.versao == (4, 4, 1)
         assert projeto.config == {**ANGLE, "debug/x": "true"}
     cifrado = tmp_path / "c.pck"
     cifrado.write_bytes(pck_de_mentira(ANGLE, cifrado=True))
-    lido = video.ler_pck(cifrado)
-    assert lido is not None and lido.config is None
+    (lido,) = video.projetos_do_pck(cifrado)
+    assert lido.config is None
     antigo = tmp_path / "g3.pck"
     antigo.write_bytes(pck_de_mentira(ANGLE, maior=3, menor=5, remendo=0))
-    assert video.ler_pck(antigo) is None
+    assert video.projetos_do_pck(antigo) == []
     (tmp_path / "x.pck").write_bytes(("isto não é pck" * 20).encode())
-    assert video.ler_pck(tmp_path / "x.pck") is None
+    assert video.projetos_do_pck(tmp_path / "x.pck") == []
 
 
 def test_o_pck_embutido_no_fim_do_exe_tambem_se_le(tmp_path: Path) -> None:
@@ -211,8 +211,8 @@ def test_o_pck_embutido_no_fim_do_exe_tambem_se_le(tmp_path: Path) -> None:
     exe.write_bytes(
         b"MZ" + b"ECFG" * 8 + b"\0" * 100 + pacote + struct.pack("<Q", len(pacote)) + b"GDPC"
     )
-    projeto = video.ler_pck(exe, embutido=True)
-    assert projeto is not None and projeto.config == {k: v for k, v in ANGLE.items()}
+    (projeto,) = video.projetos_do_pck(exe, embutido=True)
+    assert projeto.config == ANGLE
     assert [p.pck for p in video.projetos_do_jogo(tmp_path)] == [exe]
 
 
