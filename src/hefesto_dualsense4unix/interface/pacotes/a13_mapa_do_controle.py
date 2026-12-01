@@ -361,11 +361,7 @@ def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
 
 
 def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
-    """O perfil cru da chave (com jogo, com a tabela que o Guardar grava), ou `{}`.
-
-    Fora do jogo, o topo é o que vale ali (`perfil.ativo_que_vale`): sem perfil ativo, o padrão
-    do computador; com o Freestyle, ele por cima do computador (D-0112-QUEM-MANDA-NO-CONTROLE).
-    """
+    """O perfil cru da chave (com jogo, a tabela que o Guardar grava; fora, o que vale), ou `{}`."""
     if _e_o_jogo(ctx, chave):
         if not _jogo_valendo(ctx):
             return perfil.ativo_que_vale(_nome_do_ativo(ctx))
@@ -1463,13 +1459,8 @@ def _repor_o_point_and_click(p: Any) -> str:
 
 
 def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
-    """O «Guardar» sem perfil ativo: grava no padrão do computador, e nenhum perfil nasce.
-
-    D-0112-QUEM-MANDA-NO-CONTROLE: fora do jogo é não ter perfil ativo. O topo grava a tabela da
-    Navegação do computador (os cartões do mouse, do teclado e da acessibilidade, pelo escritor
-    das abas, `gravar_pelo_gesto`); o molde grava o arranjo do Point and click do próprio
-    computador e o aponta. A troca de botão é do perfil, e sem perfil ativo não tem onde morar.
-    """
+    """O «Guardar» sem perfil ativo grava no computador: o topo pelos cartões, o molde no arranjo
+    do Point and click dele; a troca de botão recusa (é do perfil). Nenhum perfil nasce."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
     _largar_se_outro_controle(ctx)
@@ -1509,10 +1500,9 @@ def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar» grava no perfil ativo: com jogo, topo e molde gravam no jogo (a troca na peça de
-    «Vale para»); com o Freestyle ligado, nele; sem perfil ativo, no padrão do computador
-    (`_guardar_no_computador`). Nenhum perfil nasce: só o «+ Novo perfil…» vira perfil
-    (D-0112-QUEM-MANDA-NO-CONTROLE)."""
+    """«Guardar» grava no perfil ativo (o jogo ou o Freestyle) ou, sem ele, no computador
+    (`_guardar_no_computador`);
+    só o «+ Novo perfil…» cria perfil (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])

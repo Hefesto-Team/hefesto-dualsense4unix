@@ -346,11 +346,7 @@ def perfil_que_vale(perfil: Profile, computador: Any) -> Profile:
 
 
 def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
-    """O ``mode`` que o aparelho aplica com ``perfil`` ativo (D-0112-QUEM-MANDA-NO-CONTROLE).
-
-    O do Freestyle, que sobrepõe tudo; fora dele, o que a aba Jogar escolheu (o ``mode`` do
-    computador), que vence o do jogo até quem usa escolher outro; sem escolha, o do perfil.
-    """
+    """O ``mode`` que vale: o do Freestyle; fora dele, o do computador; senão, o do perfil."""
     escolhido = getattr(getattr(computador, "global_", None), "mode", None)
     if escolhido is None or e_o_freestyle(getattr(perfil, "name", None)):
         return getattr(perfil, "mode", None)
@@ -358,10 +354,7 @@ def o_modo_que_vale(perfil: Profile, computador: Any) -> Any:
 
 
 def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
-    """As tabelas do Point and click do próprio computador (``ESCOLHA_DO_COMPUTADOR``).
-
-    Sem arranjo guardado, as do molde Point and click, o padrão de uma instalação limpa.
-    """
+    """As tabelas do Point and click do computador; sem arranjo guardado, as do molde."""
     from hefesto_dualsense4unix.profiles import loader
 
     if computador is None:
@@ -376,13 +369,8 @@ def o_arranjo_do_point_and_click(computador: Any = None) -> Profile:
 
 
 def o_point_and_click_solto_vai_ao_computador() -> str | None:
-    """O solto de um molde que só o computador aponta vira o arranjo do próprio computador.
-
-    D-0112-QUEM-MANDA-NO-CONTROLE (item do ponteiro): o computador guarda os botões e as teclas
-    do solto, passa a apontar o próprio arranjo, e o solto sai com a cópia no histórico, junto
-    com as lembranças dele; antes, uma cópia do ``maquina.json``. O solto que um perfil também
-    aponta fica. Devolve o nome do solto que saiu, ou ``None``.
-    """
+    """O solto que só o computador aponta vira o arranjo dele (cópia do ``maquina.json`` antes, o
+    solto ao histórico); o que um perfil também aponta fica. Devolve o nome do que saiu, ou None."""
     import shutil
 
     from hefesto_dualsense4unix.profiles import loader
@@ -453,11 +441,7 @@ def gravar_o_modo_escolhido(modo: Any) -> bool:
 def _secao_que_vale(
     secao: str, do_computador: Mapping[str, Any], do_jogo: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """O computador por baixo, o perfil por cima; o conflito entre os dois fica com o perfil.
-
-    Um botão tem um modo só e a mão decide a troca: se a soma dos dois quebra isso, vale o que o
-    perfil escreveu (o Freestyle também: ligado, ele sobrepõe tudo).
-    """
+    """O computador por baixo, o perfil por cima; se a soma quebra o modelo, vale o perfil."""
     juntado = {**do_computador, **do_jogo}
     try:
         _MODELO_DA_ACESSIBILIDADE[secao].model_validate(juntado)
@@ -752,12 +736,8 @@ def _carregar_cru(nome: str | None) -> Profile | None:
 
 
 def onde_grava(cartao: str, perfil: Profile | None) -> str:
-    """``"jogo"`` ou ``"computador"``: onde um clique neste cartão grava.
-
-    O que se muda vale para o PERFIL ATIVO (D-0610-O-ESCOPO-SAI-DAS-ABAS): o do
-    jogo, ou o Freestyle ligado, que sobrepõe tudo; sem perfil ativo, o do computador
-    (D-0112-QUEM-MANDA-NO-CONTROLE). Não há mais escopo para escolher na tela.
-    """
+    """``"jogo"`` com perfil ativo (o do jogo ou o Freestyle), ``"computador"`` sem ele
+    (D-0610-O-ESCOPO-SAI-DAS-ABAS, D-0112-QUEM-MANDA-NO-CONTROLE)."""
     if cartao not in SECOES:
         raise KeyError(f"{cartao!r} não é um cartão do computador")
     if perfil is None:
