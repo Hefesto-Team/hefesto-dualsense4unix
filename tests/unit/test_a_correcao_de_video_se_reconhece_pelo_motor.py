@@ -837,3 +837,41 @@ def test_a_linha_do_argumento_avanca_quando_a_steam_passa_a_lancar_o_lancador(
     assert _acoes(casa.manter()) == [(SISTER, "avancou")]
     assert casa.tabela() == {SISTER: GRAU_2}
     assert casa.registro()["jogos"][SISTER]["degrau"] == 2
+
+
+def test_o_avanco_pelo_log_tambem_pesa_a_versao_e_o_lancador(casa: Casa, tmp_path: Path) -> None:
+    """ARRANQUE o `_faixas_do_projeto` ou o `argumento_chega` do `_talvez_avancar` e o avanço pelo
+    `godot.log` erra o degrau que o primeiro já acertou: no 4.6 a Intel da lista não pula o
+    argumento, e com o lançador no meio o argumento é pulado também no avanço."""
+    dado = tmp_path / "regras.csv"
+    dado.write_text(
+        "id,motor,versao_minima,chaves,degrau,lugar,texto,placa,fonte,confianca\n"
+        "escada,godot,4.2,rendering/renderer/rendering_method=gl_compatibility,1,antes,"
+        "UM=1 %command%,todas,1,moderada\n"
+        "escada,godot,4.2,,2,depois,%command% --dois,exceto-lista-angle,1,moderada\n"
+        "escada,godot,4.2,,3,antes,TRES=1 %command%,todas,1,moderada\n",
+        encoding="utf-8",
+    )
+    escada = video.regras(dado)
+    casa.instala(SISTER, "SisterFall", ANGLE, menor=6, remendo=0)
+    casa.instala(OUTRO, "Direto", ANGLE, menor=6, remendo=0)
+    _lanca(
+        casa,
+        {SISTER: [("SisterFall_Launcher.exe", None, None)], OUTRO: [("Direto.exe", None, None)]},
+    )
+    casa.placas(INTEL_SKYLAKE)
+    casa.escreve_vdf({SISTER: slo.WRAPPER_LAUNCH, OUTRO: slo.WRAPPER_LAUNCH})
+    casa.manter(regras_=escada)
+    casa.aplicar()
+    assert casa.tabela() == {SISTER: "UM=1 %command%", OUTRO: "UM=1 %command%"}
+    futuro = time.time() + 60
+    for appid, nome in ((SISTER, "SisterFall"), (OUTRO, "Direto")):
+        log = (
+            casa.steamapps / "compatdata" / appid / "pfx/drive_c/users/steamuser/AppData/Roaming"
+            / f"Godot/app_userdata/{nome}/logs/godot.log"
+        )
+        log.parent.mkdir(parents=True)
+        log.write_text("OpenGL API OpenGL ES 3.0.0 (ANGLE 2.1)\n", encoding="utf-8")
+        os.utime(log, (futuro, futuro))
+    assert sorted(_acoes(casa.manter(regras_=escada))) == [(SISTER, "avancou"), (OUTRO, "avancou")]
+    assert casa.tabela() == {SISTER: "TRES=1 %command%", OUTRO: "%command% --dois"}
