@@ -1494,8 +1494,8 @@ def efeito_haptico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def efeito_imersao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """A lista «Padrão dos motores» da coluna: o padrão deste controle (ou Do estilo).
 
-    Gravado, o padrão que vale nos motores (o escolhido, ou o do estilo que nasce do som) toca uma
-    vez e devolve ao jogo; o que o estilo leva ao gatilho não toca nos motores.
+    Gravado, o padrão escolhido toca uma vez nos motores e devolve ao jogo; o «Do estilo» vai ao
+    gatilho e não toca nos motores.
     """
     _gravar_a_escolha(o, p, "efeito_imersao", _padroes.ESCOLHAS)
     uniq = _uniq(o)

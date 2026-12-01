@@ -100,19 +100,15 @@ class TestOPadraoDosMotores:
         _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "sem_efeito", ponte)
         assert ponte.nomes() == ["rumble_motores_set"]
 
-    def test_do_estilo_toca_nos_motores_so_o_que_o_estilo_poe_no_corpo(
+    def test_do_estilo_nao_toca_nos_motores_ao_escolher(
             self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """O que o estilo leva ao gatilho não toca nos motores ao escolher
-        (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO); a Pancada do lado da Luta toca."""
-        monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx: {"estilo": "souls"})
-        no_gatilho = _Ponte()
-        _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", no_gatilho)
-        assert no_gatilho.nomes() == ["rumble_motores_set"]
-        monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx: {"estilo": "luta"})
-        ponte = _Ponte()
-        _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", ponte)
-        padrao = padroes.POR_ESTILO["luta"]
-        assert len(ponte.de("rumble_set_checked")) == len(padroes.sequencia(padrao)), padrao
+        """O que o estilo pede vai ao gatilho (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO),
+        a Pancada do lado da Luta também: escolher «Do estilo» não toca nos motores."""
+        for estilo in ("souls", "luta"):
+            monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx, e=estilo: {"estilo": e})
+            ponte = _Ponte()
+            _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", ponte)
+            assert ponte.nomes() == ["rumble_motores_set"], estilo
         monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx: {})
         sem = _Ponte()
         _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", sem)

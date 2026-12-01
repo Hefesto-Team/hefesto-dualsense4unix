@@ -76,8 +76,8 @@ def test_padrao_que_vale_segue_a_escolha_e_o_estilo_que_nao_pede_nenhum_fica_mud
     assert pv.padrao_no_gatilho(None, "fps") == "coice"
     assert pv.padrao_que_vale(pv.DO_ESTILO, "fps") is None
     assert pv.padrao_que_vale(None, "fps") is None
-    assert pv.padrao_que_vale(None, "luta") == "pancada_do_lado"
-    assert pv.padrao_no_gatilho(None, "luta") is None
+    assert pv.padrao_que_vale(None, "luta") is None
+    assert pv.padrao_no_gatilho(None, "luta") == "pancada_do_lado"
     assert pv.padrao_que_vale(None, None) is None
     assert pv.padrao_no_gatilho(pv.DO_ESTILO, "retro") is None
     assert pv.padrao_no_gatilho(pv.DO_ESTILO, "corrida") is None

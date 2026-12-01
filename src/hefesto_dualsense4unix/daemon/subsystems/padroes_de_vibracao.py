@@ -109,29 +109,26 @@ def _padrao_do_estilo(estilo: object) -> str | None:
 
 
 def padrao_que_vale(escolha: object, estilo: object) -> str | None:
-    """O padrão dos motores, ou ``None``: de «Do estilo» só o que nasce do som fica aqui.
+    """O padrão dos motores, ou ``None``: o escolhido na lista; «Do estilo» nunca fica aqui.
 
-    O do gesto do gatilho vai ao gatilho (:func:`padrao_no_gatilho`). A força é do chamador.
+    O do estilo vai ao gatilho (:func:`padrao_no_gatilho`), o do gesto e a Pancada do lado, que
+    nasce do som. A força é do chamador.
     """
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
 
     escolhido = escolha_que_vale(escolha, estilo, ESCOLHAS)
-    if escolhido == SEM_EFEITO:
+    if escolhido in (SEM_EFEITO, DO_ESTILO):
         return None
-    if escolhido != DO_ESTILO:
-        return escolhido
-    padrao = _padrao_do_estilo(estilo)
-    return padrao if padrao in DO_LADO_DO_SOM else None
+    return escolhido
 
 
 def padrao_no_gatilho(escolha: object, estilo: object) -> str | None:
-    """O padrão que o «Do estilo» leva ao gatilho que aperta (ou solta), ou ``None``."""
+    """O padrão que o «Do estilo» leva ao gatilho (o do gesto e o do som), ou ``None``."""
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
 
     if escolha_que_vale(escolha, estilo, ESCOLHAS) != DO_ESTILO:
         return None
-    padrao = _padrao_do_estilo(estilo)
-    return None if padrao is None or padrao in DO_LADO_DO_SOM else padrao
+    return _padrao_do_estilo(estilo)
 
 
 def duracao_ms(padrao: str) -> int:

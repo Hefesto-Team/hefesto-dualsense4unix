@@ -124,8 +124,8 @@ desligado.
   continua. **Padrão dos motores** escolhe o efeito dos motores.
 - As listas de efeito abrem no «—», que cala o efeito do Hefesto e deixa passar
   o do jogo; num perfil com estilo, **Do estilo** segue o estilo. No Padrão dos
-  motores, o que o estilo pede ao apertar o gatilho vibra aquele gatilho, e os
-  motores ficam quietos.
+  motores, o que o estilo pede ao apertar o gatilho vibra aquele gatilho, a
+  Pancada do lado vibra o gatilho do lado do som, e os motores ficam quietos.
 - **Vibração** e **Háptica** testam os motores e a háptica daquele controle até
   o **Parar**, que devolve a vibração ao jogo. No mesmo controle, ligar um
   desliga o outro.
