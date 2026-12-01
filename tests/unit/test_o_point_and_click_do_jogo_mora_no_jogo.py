@@ -118,6 +118,7 @@ def test_a_tela_mostra_a_tabela_que_o_aparelho_usa_no_jogo() -> None:
 
 
 def test_guardar_grava_no_jogo_sem_perfil_novo_e_sem_trocar_o_ativo() -> None:
+    """Prova da D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO."""
     _o_jogo()
     _o_solto_no_computador()
     antes, solto = _nomes(), _md5(SOLTO)
