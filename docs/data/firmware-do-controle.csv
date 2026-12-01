@@ -1,0 +1,23 @@
+# A VERSÃO MAIS NOVA CONHECIDA DO FIRMWARE DE CADA MODELO — 01/12/2026
+#
+# Quem lê: o Diagnóstico da aba Conexões (`interface/pacotes/a08_conexoes.py`,
+# `firmware_mais_novo_conhecido`). Ele compara o `update_version` que a conexão lê
+# (bytes 44-45 do report 0x20, `docs/protocol/dualsense-referencia-canonica.md`)
+# com a coluna `mais_nova_conhecida`, e com versão menor diz «Há a 0x....».
+# O limite da vibração nova (0x0224) não mora aqui: o dono é
+# `core/backend_pydualsense.py` (`LIMITE_DA_VIBRACAO_V2`).
+#
+# A REGRA: uma linha só vale com `fonte` preenchida. Sem fonte, o Diagnóstico não
+# compara e não inventa número. Em 01/12/2026 nenhuma fonte pública dava a versão
+# mais nova no formato do `update_version`: a Sony mostra outra numeração
+# («0297», no programa do Windows de 2022), e a conversão entre as duas não foi
+# medida.
+#
+# COMO SE PREENCHE: atualizar um controle pelo PS5 (Configurações › Acessórios ›
+# Controles) ou pelo PlayStation Accessories da Sony no Windows; ligá-lo ao
+# Hefesto e ler o firmware que o Diagnóstico mostra (ou `hefesto doctor`). Esse
+# número vai em `mais_nova_conhecida`, com a data e a fonte («lido de um DualSense
+# atualizado pelo PS5 em DD/MM/AAAA, sistema X»). O Edge tem a sua linha.
+modelo,mais_nova_conhecida,conferida_em,fonte
+dualsense,,,
+dualsense-edge,,,

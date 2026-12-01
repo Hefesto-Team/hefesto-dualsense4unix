@@ -111,6 +111,14 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "modo-nativo": "idem: o Nativo tira o Hefesto do meio para todos, e a Steam do jogo da vez",
     "configurar-lancador": "abre a janela do lançador — é da tela",
     "diagnostico": "abre a janela do diagnóstico daquele controle — é da tela",
+    "diagnostico-quem": "escolhe o controle examinado na janela do diagnóstico — é da tela",
+    "diagnostico-de-novo": "zera a procura da janela do diagnóstico — é da tela",
+    "diagnostico-firmware": "mostra na linha do firmware onde a atualização se faz — é da tela",
+    "diagnostico-corrigir": "grava `analogicos.zona_morta` na peça do controle examinado — é do "
+                            "perfil e por controle; o ATO no aparelho é o do motor, o mesmo no "
+                            "cabo e no rádio",
+    "diagnostico-copiar": "põe o resultado do diagnóstico na área de transferência, sem "
+                          "endereço — é da máquina",
     "identificar-lancador": "procura o lançador de novo no disco — é leitura da máquina",
     "criar-perfil-do-jogo": "cria o perfil do jogo escolhido na janela dos lançadores — é do perfil",
     "ligar-modificacao": "liga ou desliga uma extensão — é do supervisor da máquina",
@@ -362,6 +370,7 @@ DO_APARELHO: dict[str, tuple[str, ...]] = {
     "motor": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "testar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "teste-motores": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
+    "diagnostico-motores": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "parar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "mira-sensibilidade": ("movimento.giroscopio",),
     "mira-tremor": ("movimento.giroscopio",),
@@ -403,6 +412,7 @@ NO_PERFIL: dict[str, tuple[str | None, str | None]] = {
     "motor": ("rumble", "rumble"),
     "testar": (None, "rumble"),
     "teste-motores": (None, "rumble"),
+    "diagnostico-motores": (None, "rumble"),
     "parar": (None, "rumble"),
     "mira-sensibilidade": ("movimento", "movimento"),
     "mira-tremor": ("movimento", "movimento"),

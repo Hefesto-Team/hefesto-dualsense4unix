@@ -71,7 +71,7 @@ def tela() -> Any:
     sys.path.insert(0, str(RAIZ / "scripts"))
     import regua_de_tela
 
-    t = regua_de_tela.Tela(MOCKUP, largura=1212, altura=809)
+    t = regua_de_tela.Tela(MOCKUP, titulo_esperado="Hefesto", largura=1212, altura=809)
     t.avancar(1.0)
     yield t
     t.fechar()
