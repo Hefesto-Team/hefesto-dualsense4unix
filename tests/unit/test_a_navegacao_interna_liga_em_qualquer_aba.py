@@ -288,7 +288,7 @@ def test_11_o_analogico_anda_e_repete_so_depois_da_repeticao() -> None:
     relogio = _Relogio()
     n = nav.Navegador(relogio=relogio)
     n.atos(pagina="04-iluminacao.html", dez=DEZ, toques={P2: {}}, ativa=True)
-    inclinado = {P2: {"lx": 128 + nav.LIMIAR_DO_ANALOGICO + 10, "ly": 128}}
+    inclinado = {P2: {"lx": 128 + nav.LIMIAR_BRUTO_DO_ANALOGICO + 10, "ly": 128}}
     passo = nav.Ato("passo", uniq=P2, direcao="direita")
 
     def atos() -> list[nav.Ato]:

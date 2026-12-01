@@ -22,9 +22,11 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from hefesto_dualsense4unix.core.acoes_de_botao import CENTRO_DO_ANALOGICO, LIMIAR_DO_ANALOGICO
+
 PREFIXOS_DA_VOLTA = ("01", "02", "03", "04", "05")
 
-LIMIAR_DO_ANALOGICO = 64
+LIMIAR_BRUTO_DO_ANALOGICO = round(LIMIAR_DO_ANALOGICO * CENTRO_DO_ANALOGICO)
 REPETICAO_DO_ANALOGICO_S = 0.25
 
 DIRECOES = ("cima", "baixo", "esquerda", "direita")
@@ -156,9 +158,9 @@ def direcao_do_analogico(inputs: Mapping[str, Any] | None) -> str:
     """Para onde o analógico esquerdo aponta além do limiar, ou vazio."""
     inputs = inputs or {}
     lx, ly = inputs.get("lx"), inputs.get("ly")
-    dx = 0 if lx is None else int(lx) - 128
-    dy = 0 if ly is None else int(ly) - 128
-    if max(abs(dx), abs(dy)) < LIMIAR_DO_ANALOGICO:
+    dx = 0 if lx is None else int(lx) - CENTRO_DO_ANALOGICO
+    dy = 0 if ly is None else int(ly) - CENTRO_DO_ANALOGICO
+    if max(abs(dx), abs(dy)) < LIMIAR_BRUTO_DO_ANALOGICO:
         return ""
     if abs(dx) >= abs(dy):
         return "direita" if dx > 0 else "esquerda"
