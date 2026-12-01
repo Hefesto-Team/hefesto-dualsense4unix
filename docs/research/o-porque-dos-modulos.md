@@ -2570,12 +2570,16 @@ MEDIDO EM 30/11/2026, com a cura do PS (98ba4a932) já costurada, no WebKit fora
 sete páginas publicadas com o DualSense desenhado (04, 05, 07, 08, calibrar-sensores, a janela
 do modo imersão e o mapa do controle): 13 desenhos à vista, 20 peças cada. Em repouso nada
 acende e nenhum alvo de clique se pinta; nos 58 gestos (o visto do teste e o brilho do
-acionador da 08, o controle vivo da 07 e da imersão, a linha do mapa) acende só a peça do
-gesto e tudo volta ao apagar. Os desenhos do controle desligado (P3 e P4 da 04, 05 e 08) não
-aparecem; na 04 a regra do desligado pinta o alvo do PS de cinza, sem efeito na tela.
-Os glifos, no desenho de 1160 px: símbolos e analógicos a menos de 1 px do furo; o triângulo
-4,7 px acima (o centro ótico); as letras dos ombros até 6,9 px acima, que sobem de propósito
-e variam com o tamanho da letra; o PS a 3,6 e 3,4 px do alvo nos desenhos pequenos, em que o
-glifo é o botão. Ao lado de propósito: as setas do direcional 15 a 16 px rumo à ponta, o
-Create e o Options 30 px acima, o mudo 24,5 px abaixo.
+acionador da 08, o controle vivo da 07 e da imersão, a linha do mapa, no «on» e no «pisca»)
+acende só a peça do gesto e tudo volta ao apagar. Os desenhos do controle desligado (P3 e P4
+da 04, 05 e 08) não aparecem; na 04 a regra do desligado pinta o alvo do PS de cinza, sem
+efeito na tela.
+Os glifos, medidos com cada desenho aberto em 1160 px (no tamanho da página o texto do desenho
+de 60 px da calibração se arredonda: o L1 e o L2 davam caixa vazia e a régua os pulava, e os
+analógicos variavam 7 px de um desenho para outro): símbolos a menos de 1 px do furo; os
+analógicos 1,6 a 1,8 px acima; o triângulo 4,7 px acima (o centro ótico); as letras dos
+ombros até 6,7 px acima, no desenho do controle vivo e do mapa; o PS a 3,6 e 3,4 px do alvo
+nos desenhos em que o glifo é o botão. Ao lado de propósito: as setas do direcional 15 a 16 px
+rumo à ponta, o Create e o Options 30 px acima, o mudo 24,5 px abaixo. A tolerância de 8 px
+morde: o L1 da calibração 9 px ao lado reprova, 7 px passa.
 ~~~~
