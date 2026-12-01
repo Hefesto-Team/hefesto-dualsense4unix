@@ -3976,11 +3976,13 @@ def _o_processo_da_janela() -> Iterator[None]:
     from hefesto_dualsense4unix.profiles import loader
 
     loader.ligar_a_leitura_pela_assinatura()
+    loader.semear_os_jogos_em_fundo()
     pacotes.fios.ligar_a_janela()
     try:
         yield
     finally:
         pacotes.fios.ligar_a_janela(False)
+        loader.semear_os_jogos_em_fundo(False)
         from hefesto_dualsense4unix.app.actions.recarga_do_install import arquivo_da_aba
 
         arquivo_da_aba(os.getpid()).unlink(missing_ok=True)
