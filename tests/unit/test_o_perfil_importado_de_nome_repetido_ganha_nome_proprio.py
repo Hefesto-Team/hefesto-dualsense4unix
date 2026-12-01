@@ -31,8 +31,8 @@ from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.utils.xdg_paths import profiles_dir
 from tests.unit.janela_aberta_comum import _correr, publicar_as_de_hoje
+from tests.unit.marco_do_roteiro import Marcos
 
-ESPERA_S = 2.0
 FOTOGRAFAR: Callable[[Any, str], None] | None = None
 LISTA = 'tbody[data-hef="perfis.lista"]'
 
@@ -149,34 +149,21 @@ def test_o_gemeo_que_ja_esta_no_disco_ganha_nome_proprio_uma_vez(
 def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
     publicado = publicar_as_de_hoje(tmp_path_factory)
     raiz = tmp_path_factory.mktemp("lar-do-importar")
-    marcos: dict[str, Any] = {"lido": {}, "no_ar": set()}
-
-    def le(piloto: Any, chave: str) -> bool:
-        if chave in marcos["lido"]:
-            return True
-        if chave not in marcos["no_ar"]:
-            marcos["no_ar"].add(chave)
-
-            def volta(valor: Any, erro: Any) -> None:
-                marcos["lido"][chave] = None if erro else json.loads(valor)
-
-            piloto.ponte.perguntar(LE_A_LISTA.replace("@LISTA@", LISTA), volta)
-        return False
+    marcos = Marcos(LE_A_LISTA.replace("@LISTA@", LISTA))
 
     def roteiro(fora: Any, piloto: Any, _t: float) -> bool:
-        agora = time.monotonic()
         if "pronto" not in marcos:
-            if not le(piloto, "antes") or not marcos["lido"]["antes"]["real"]:
-                marcos["lido"].pop("antes", None)
+            if not marcos.le_ate(piloto, "antes", lambda v: v["real"], teto_s=float("inf")):
                 return True
             marcos["pronto"] = True
             if FOTOGRAFAR is not None:
                 FOTOGRAFAR(piloto, "antes")
             fora.ponte.escolher_arquivo = lambda *_a, **_k: marcos["arquivo"]
-            marcos["clicou"] = agora
+            marcos["clicou"] = time.monotonic()
             piloto.ponte.rodar(CLICA_NO_IMPORTAR)
             return True
-        if agora - marcos["clicou"] < ESPERA_S or not le(piloto, "depois"):
+        if not marcos.le_ate(piloto, "depois", lambda v: "Corrida 2" in v["nomes"]
+                             and v["abertos"] == ["Corrida 2"]):
             return True
         if FOTOGRAFAR is not None:
             FOTOGRAFAR(piloto, "depois")
