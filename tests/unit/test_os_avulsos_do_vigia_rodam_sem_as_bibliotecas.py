@@ -5,8 +5,8 @@ A unidade do vigia, o ``disable_steam_input.sh``, o ``doctor.sh``, o ``install.s
 ``structlog``, ``pydantic`` nem o pacote. Cada chamada que esses arquivos fazem sai deles
 (nenhuma lista digitada) e roda aqui com ``-S -E`` num lar de mentira com uma biblioteca da Steam
 de mentira, um jogo sem a linha e uma linha na tabela de opções por jogo. Nada que feche ou abra
-a Steam roda: ``--fechar-steam`` e ``--reabrir-steam`` só com ``--help``, ``--stop-steam`` cai
-fora da linha e o que escreve vai com ``--dry-run``.
+a Steam roda: ``--fechar-steam``, ``--reabrir-steam`` e a lista do shell (``"${_args[@]}"``) só
+com ``--help``, ``--stop-steam`` cai fora da linha e o que escreve vai com ``--dry-run``.
 """
 
 from __future__ import annotations
@@ -53,6 +53,7 @@ _PREFIXOS_DE_COMANDO = (
     "$(", "if", "if !", "elif", "elif !", "!", "|", "||", "&&", ";", "then", "do", "{",
 )
 _CORTE = re.compile(r";|&&|\|\||\||\s\d?>|\s<|\)")
+_LISTA = re.compile(r"\$\{\w+\[@\]\}")
 _UNIDADE = re.compile(
     r"^ExecStart\w*=.*?/usr/bin/env\s+python3\s+(?P<alvo>__\w+__)(?P<resto>.*)$"
 )
@@ -108,7 +109,9 @@ def _argumentos(resto: str, onde: str) -> tuple[str, ...]:
         pedacos = shlex.split(cortado)
     except ValueError as erro:
         pytest.fail(f"{onde}: argumentos que a régua não lê ({erro}): {resto!r}")
-    return tuple("@NADA@" if "$" in p else p for p in pedacos)
+    return tuple(
+        "@LISTA@" if _LISTA.fullmatch(p) else "@NADA@" if "$" in p else p for p in pedacos
+    )
 
 
 def _chamadas_da_unidade() -> list[Chamada]:
@@ -180,7 +183,7 @@ def os_avulsos() -> list[Chamada]:
 
 def _como_roda(chamada: Chamada, lar: Path) -> list[str]:
     argumentos = [a for a in chamada.argumentos if a not in SAI_DA_LINHA]
-    if SO_COM_HELP & set(argumentos):
+    if SO_COM_HELP & set(argumentos) or "@LISTA@" in argumentos:
         return ["--help"]
     argumentos = [str(lar / "nada") if a == "@NADA@" else a for a in argumentos]
     fonte = chamada.modulo.read_text(encoding="utf-8")
