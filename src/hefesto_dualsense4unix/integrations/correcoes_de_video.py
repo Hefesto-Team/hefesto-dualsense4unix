@@ -230,22 +230,22 @@ def _faixa(linha: dict[str, str]) -> tuple[int, ...]:
         return ()
 
 
-def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, ...]]:
+def placas_da_maquina(drm: Path | None = None) -> list[tuple[int, int]]:
     """``(vendor, device)`` de cada placa de vídeo, do sysfs (só lê). Ilegível: vazio."""
     base = drm if drm is not None else PASTA_DO_DRM
     try:
         pastas = sorted(p for p in base.iterdir() if _PLACA.match(p.name))
     except OSError:
         return []
-    return [placa for placa in map(_placa, pastas) if placa]
+    return [placa for placa in map(_placa, pastas) if placa is not None]
 
 
-def _placa(pasta: Path) -> tuple[int, ...]:
+def _placa(pasta: Path) -> tuple[int, int] | None:
     try:
         vendor = int((pasta / "device" / "vendor").read_text().strip(), 16)
         device = int((pasta / "device" / "device").read_text().strip(), 16)
     except (OSError, ValueError):
-        return ()
+        return None
     return (vendor, device)
 
 
@@ -1115,9 +1115,9 @@ def main(argv: list[str] | None = None) -> int:
         imprimir(concluir())
         return 3 if relato["status"] in (opj.ADIADO_JOGO, opj.ADIADO_STEAM) else 0
     if args.manter:
-        resultado = manter(dry_run=args.dry_run)
-        imprimir(resultado["atos"])
-        return 0 if resultado["status"] == "ok" else 1
+        mantido = manter(dry_run=args.dry_run)
+        imprimir(mantido["atos"])
+        return 0 if mantido["status"] == "ok" else 1
     frases = relatar()
     if args.json:
         print(json.dumps(frases, ensure_ascii=False, indent=2))
