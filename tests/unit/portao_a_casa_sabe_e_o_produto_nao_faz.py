@@ -1661,7 +1661,7 @@ _SEM_CAMINHO_HOJE: dict[str, str] = {
         "abre, e a tela que o importaria espera desenho escolhido. Fecha quando o jogo que abre "
         "sem perfil pedir a ponte e chamar esta função."
     ),
-    # sai com: O-DEGRAU-DO-MEIO-E-A-FRASE-DA-FAIXA-SE-LIGAM-DEPOIS-DA-B9-01
+    # sai com: O-DEGRAU-DO-MEIO-E-A-FRASE-DA-FAIXA-SE-LIGAM-DEPOIS-DA-B9-02
     "integrations/radio_da_mesa.py::ordem_de_ceder": (
         "09/10/2026 — o degrau do meio antes do corte inteiro "
         "(A-PONTE-SE-OTIMIZA-ATE-QUATRO-NO-ULTRA-NUM-ADAPTADOR-01). "
@@ -1672,7 +1672,7 @@ _SEM_CAMINHO_HOJE: dict[str, str] = {
         "máquina de teste de quatro com ponte. Fecha quando a medida ligar o degrau e o "
         "governador chamar esta ordem."
     ),
-    # sai com: O-CARREGADOR-DE-MOD-SO-COM-A-CHAVE-MEMORIA-01
+    # sai com: O-CARREGADOR-DE-MOD-SO-COM-A-CHAVE-MEMORIA-02
     "integrations/receitas_de_ambiente.py::override_do_carregador": (
         "02/11/2026 — o override do carregador de mod (o UE4SS) só com a chave «Memória» ligada "
         "(A-PORTA-LE-O-ESTADO-QUE-A-RECEITA-DECLARA-01). O caminho se perde no ambiente que o "
