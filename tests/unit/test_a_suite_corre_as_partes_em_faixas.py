@@ -10,6 +10,7 @@ e o HOME que viu, para a régua enxergar o que o script fez e não o que ele diz
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -522,3 +523,15 @@ def test_a_faixa_nao_herda_as_variaveis_que_so_o_pai_le(tmp_path: Path) -> None:
     assert feito.returncode == 0, feito.stdout + feito.stderr
     assert sorted(vistos) == ["test_leve_00", "test_leve_01", "test_toca_00"], vistos
     assert all(v == "" for v in vistos.values()), vistos
+
+
+def test_o_comando_da_faixa_tira_toda_variavel_que_so_o_pai_le() -> None:
+    """Estático: a variável que o script lê só fora de uma faixa (`PARTIDO` vazio) e as do prefixo
+    das faixas saem do ambiente do filho. Variável nova do pai sem o `-u` aqui reprova."""
+    texto = SUITE.read_text(encoding="utf-8")
+    do_pai = set(re.findall(r'-z "\$\{PARTIDO:-\}" \] && \[ -n "\$\{(\w+):-\}"', texto))
+    do_pai.add("SUITE_TMP_DAS_FAIXAS")
+    comando = re.search(r"comando=\(env((?: -u \w+)+) bash", texto)
+    assert comando, "o comando da faixa não passa por env -u"
+    tiradas = set(re.findall(r"-u (\w+)", comando.group(1)))
+    assert do_pai <= tiradas, f"descem à faixa: {sorted(do_pai - tiradas)}"
