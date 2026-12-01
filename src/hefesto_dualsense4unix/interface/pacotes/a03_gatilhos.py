@@ -375,8 +375,13 @@ def _o_que_o_controle_recebe(p: dict[str, Any] | None, uniq: str,
         return seu
     if not p:
         return {}
+    return _o_lado_da_peca(p, uniq, disco) or _o_que_o_perfil_da(p, disco)
+
+
+def _o_lado_da_peca(p: dict[str, Any] | None, uniq: str, disco: str) -> dict[str, Any] | None:
+    """O lado que a peça daquele controle escreve no perfil CRU, ou `None` (ele segue o perfil)."""
     alvo = _chave_no_perfil(uniq)
-    controles = p.get("controllers")
+    controles = (p or {}).get("controllers")
     for chave, dele in (controles.items() if isinstance(controles, dict) else ()):
         if not alvo or _chave_no_perfil(str(chave)) != alvo or not isinstance(dele, dict):
             continue
@@ -384,7 +389,30 @@ def _o_que_o_controle_recebe(p: dict[str, Any] | None, uniq: str,
         escrito = seus.get(disco) if isinstance(seus, dict) else None
         if isinstance(escrito, dict) and escrito:
             return escrito
-    return _o_que_o_perfil_da(p, disco)
+    return None
+
+
+def _receita_do_lado(estilo: str, disco: str) -> dict[str, Any] | None:
+    """O gatilho que o estilo põe no lado do perfil (o que a aba Perfis grava), ou `None`."""
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
+        POR_CHAVE,
+        chave_do_catalogo,
+        numeros_do_lado,
+    )
+
+    dele = POR_CHAVE.get(str(chave_do_catalogo(estilo))) if estilo else None
+    lado = getattr(dele, "l2" if disco == "left" else "r2", None)
+    specs = _specs()
+    spec = specs.get_spec(lado.modo) if specs is not None and lado is not None else None
+    if dele is None or not getattr(dele, "gatilho", None) or spec is None:
+        return None
+    return {"mode": str(lado.modo),
+            "params": list(specs.preset_to_positional_params(spec, numeros_do_lado(dele, lado)))}
+
+
+def _o_mesmo_gatilho(um: dict[str, Any] | None, outro: dict[str, Any] | None) -> bool:
+    return (str((um or {}).get("mode") or "Off") == str((outro or {}).get("mode") or "Off")
+            and _params_inteiros(um or {}) == _params_inteiros(outro or {}))
 
 
 def _o_que_o_perfil_da(p: dict[str, Any] | None, disco: str) -> dict[str, Any]:
@@ -401,23 +429,17 @@ def _o_que_o_perfil_da(p: dict[str, Any] | None, disco: str) -> dict[str, Any]:
 
 
 def _a_escolha_e_do_estilo(p: dict[str, Any] | None, uniq: str, disco: str) -> bool:
-    """O lado daquele controle segue o estilo: há estilo (`_formas.tem_estilo`), e nem o controle
-    nem a sessão o escrevem. No modo automático ESCRITO a tela segue no «—»
-    (`_o_que_o_controle_recebe`)."""
+    """O lado daquele controle segue o estilo: há estilo (`_formas.tem_estilo`), nem o controle
+    nem a sessão o escrevem, e o lado do perfil não está escrito ou é a receita do estilo. No modo
+    automático ESCRITO a tela segue no «—» (`_o_que_o_controle_recebe`)."""
     if not p or not _formas.tem_estilo(_estilo_do_perfil(p)) or _o_modo_escrito_e_automatico(p):
         return False
-    if _do_rascunho(uniq, disco):
+    if _do_rascunho(uniq, disco) or _o_lado_da_peca(p, uniq, disco):
         return False
-    alvo = _chave_no_perfil(uniq)
-    controles = p.get("controllers")
-    for chave, dele in (controles.items() if isinstance(controles, dict) else ()):
-        if not alvo or _chave_no_perfil(str(chave)) != alvo or not isinstance(dele, dict):
-            continue
-        seus = dele.get("triggers")
-        escrito = seus.get(disco) if isinstance(seus, dict) else None
-        if isinstance(escrito, dict) and escrito:
-            return False
-    return True
+    globais = p.get("triggers")
+    escrito = globais.get(disco) if isinstance(globais, dict) else None
+    receita = _receita_do_lado(_estilo_do_perfil(p), disco)
+    return not escrito or receita is None or _o_mesmo_gatilho(escrito, receita)
 
 
 def meus_efeitos() -> dict[str, Any]:
@@ -1307,18 +1329,16 @@ def _aplicar(p: Any, lado: str, modo_: str, params: list[int],
     amanhã o que não fez hoje.
     """
     if modo_ == "Off":
-        ok, motivo, corpo = _desfecho(p.trigger_reset_detalhado(lado, uniq=uniq))
         params = []
-    else:
-        ok, motivo, corpo = _desfecho(
-            p.trigger_set_detalhado(lado, modo_, params, uniq=uniq))
+    seguem = _os_que_seguem_o_perfil(ctx, uniq, lado)
+    ok, motivo, corpo = _mandar(p, lado, modo_, params, uniq)
     nao_guardou = ""
     if ok and _chegou_ao_aparelho(corpo):
-        _lembrar_o_aplicado(
-            perfil.nome_do_ativo(ctx.state if ctx else None),
-            uniq, lado, {"mode": modo_, "params": params})
+        nome = perfil.nome_do_ativo(ctx.state if ctx else None)
+        _lembrar_o_aplicado(nome, uniq, lado, {"mode": modo_, "params": params})
         nao_guardou = _guardar_no_perfil(ctx, p, uniq, lado,
                                          {"mode": modo_, "params": params})
+        _levar_aos_que_seguem(p, nome, seguem, lado, {"mode": modo_, "params": params})
     ok, motivo = _conferir_o_desfecho(lado, modo_, ok, motivo, corpo, ctx, uniq)
     recibo = ""
     if nao_guardou:
@@ -1326,6 +1346,45 @@ def _aplicar(p: Any, lado: str, modo_: str, params: list[int],
     if nao_guardou:
         recibo = _E_TAMBEM.join((recibo, nao_guardou))
     return ok, motivo, recibo
+
+
+def _mandar(p: Any, disco: str, modo_: str, params: list[int],
+            uniq: str) -> tuple[bool, str, dict[str, Any] | None]:
+    """O efeito a UM controle: «—» é o `trigger.reset` (a R-19), o resto o `trigger.set`."""
+    if modo_ == "Off":
+        return _desfecho(p.trigger_reset_detalhado(disco, uniq=uniq))
+    return _desfecho(p.trigger_set_detalhado(disco, modo_, params, uniq=uniq))
+
+
+def _os_que_seguem_o_perfil(ctx: Contexto | None, uniq: str, disco: str) -> list[str]:
+    """Os outros controles da mesa cujo lado mostra o perfil, quando o do clique também mostra.
+
+    D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA: o lado sem peça mostra o perfil, e o gesto nele
+    grava o perfil; os vizinhos que mostram o mesmo lado recebem o mesmo efeito. Sem perfil
+    nomeado (o computador e o Freestyle guardam por controle), ninguém mais.
+    """
+    nome = perfil.nome_do_ativo(getattr(ctx, "state", None)).strip() if ctx else ""
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
+
+    if not nome or e_o_freestyle(nome):
+        return []
+    cru = perfil.ativo(nome)
+    if not cru or _o_lado_da_peca(cru, uniq, disco):
+        return []
+    alvo = _chave_no_perfil(uniq)
+    outros = [str(c.get("uniq") or "") for c in (ctx.conectados if ctx else [])]
+    return [o for o in dict.fromkeys(outros)
+            if o and _chave_no_perfil(o) != alvo and not _o_lado_da_peca(cru, o, disco)]
+
+
+def _levar_aos_que_seguem(p: Any, nome: str, seguem: list[str], disco: str,
+                          cfg: dict[str, Any]) -> None:
+    """O lado do perfil que mudou vai a cada vizinho que o mostra, e a coluna dele o lembra."""
+    modo_, params = str(cfg.get("mode") or "Off"), _params_inteiros(cfg)
+    for outro in seguem:
+        ok, _motivo, corpo = _mandar(p, disco, modo_, params, outro)
+        if ok and _chegou_ao_aparelho(corpo):
+            _lembrar_o_aplicado(nome, outro, disco, {"mode": modo_, "params": params})
 
 
 def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
@@ -1394,7 +1453,8 @@ def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
         return (f"o efeito foi para o aparelho, mas não entrou no perfil "
                 f"{nome}. Ele vale até você trocar de perfil.")
     try:
-        novo = _com_os_gatilhos(prof, uniq, {disco: cfg})
+        novo = (_com_os_gatilhos(prof, uniq, {disco: cfg}) if _a_peca_escreve(prof, uniq, disco)
+                else _com_o_lado_do_perfil(prof, disco, cfg))
         if novo is not None:
             _gravar_so_o_gatilho(novo, p)
     except Exception as erro:
@@ -1402,6 +1462,32 @@ def _guardar_no_perfil(ctx: Contexto | None, p: Any, uniq: str, disco: str,
             f"o efeito foi para o aparelho, mas não entrou no perfil "
             f"{nome}. Ele vale até você trocar de perfil.") from erro
     return ""
+
+
+def _a_peca_escreve(prof: Any, uniq: str, disco: str) -> bool:
+    """A peça daquele controle escreve o lado: a coluna mostra a peça, e o gesto grava na peça."""
+    alvo = _chave_no_perfil(uniq)
+    for chave, dele in (prof.controllers or {}).items():
+        seus = getattr(dele, "triggers", None)
+        if seus is not None and _chave_no_perfil(chave) == alvo and disco in seus.model_fields_set:
+            return True
+    return False
+
+
+def _com_o_lado_do_perfil(prof: Any, disco: str, cfg: dict[str, Any]) -> Any:
+    """O perfil com o lado `disco` da seção global trocado, ou `None` se nada mudou.
+
+    D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA: a coluna sem peça mostra o perfil, e o gesto grava
+    o perfil; a peça por controle não nasce do clique.
+    """
+    from hefesto_dualsense4unix.profiles.schema import TriggerConfig
+
+    novo = TriggerConfig(**cfg)
+    antes = prof.triggers
+    if "triggers" in prof.model_fields_set and disco in antes.model_fields_set and (
+            getattr(antes, disco) == novo):
+        return None
+    return prof.model_copy(update={"triggers": antes.model_copy(update={disco: novo})})
 
 
 def _guardar_no_computador(nome: str, uniq: str, disco: str, cfg: dict[str, Any]) -> str:
@@ -1966,25 +2052,34 @@ def _com_os_gatilhos(prof: Any, uniq: str, dos_lados: dict[str, Any]) -> Any:
 
 
 def _seguir_o_estilo(ctx: Contexto, p: Any, uniq: str, disco: str) -> dict[str, Any]:
-    """«Do estilo»: o gatilho recebe o que o perfil dá a todos, e a escolha do controle sai.
+    """«Do estilo»: o gatilho recebe a receita do estilo, no lugar que a coluna mostra.
 
-    O aparelho recebe o lado global do perfil (`_o_que_o_perfil_da`), que é a receita do estilo;
-    só depois que o byte saiu o lado sai do `controllers[uniq].triggers` e do rascunho, como a
-    Vibração faz com a própria chave. É o mesmo gatilho que o perfil daria na próxima ativação.
+    Com a peça escrevendo o lado, o aparelho recebe o lado global do perfil e, só depois que o
+    byte saiu, o lado sai da peça e do rascunho. Sem peça, a coluna mostra o perfil: o lado do
+    perfil volta à receita do estilo (`_receita_do_lado`), e a receita vai a todo controle que o
+    mostra (D-0112-O-GATILHO-GRAVA-ONDE-A-ABA-MOSTRA).
     """
-    cfg = _o_que_o_perfil_da(perfil.ativo(ctx.state.get("active_profile")), disco)
+    cru = perfil.ativo(ctx.state.get("active_profile"))
+    seguem = _os_que_seguem_o_perfil(ctx, uniq, disco)
+    receita = (_receita_do_lado(_estilo_do_perfil(cru), disco)
+               if cru and not _o_lado_da_peca(cru, uniq, disco) else None)
+    cfg = receita or _o_que_o_perfil_da(cru, disco)
     modo_, params = str(cfg.get("mode") or "Off"), _params_inteiros(cfg)
-    if modo_ == "Off":
-        ok, motivo, corpo = _desfecho(p.trigger_reset_detalhado(disco, uniq=uniq))
-    else:
-        ok, motivo, corpo = _desfecho(p.trigger_set_detalhado(disco, modo_, params, uniq=uniq))
+    ok, motivo, corpo = _mandar(p, disco, modo_, params, uniq)
     if not ok:
         raise RuntimeError(_na_lingua_da_tela(motivo, modo_)
                            or f"o Hefesto não aplicou «{ROTULO_DO_ESTILO}»")
     nao_guardou = ""
     if _chegou_ao_aparelho(corpo):
+        nome = perfil.nome_do_ativo(ctx.state)
         _RASCUNHO.pop(_chave_do_rascunho(uniq, disco), None)
-        nao_guardou = _tirar_do_perfil(ctx, p, uniq, disco)
+        if receita is None:
+            nao_guardou = _tirar_do_perfil(ctx, p, uniq, disco)
+        else:
+            nao_guardou = _guardar_no_perfil(ctx, p, uniq, disco, receita)
+            _levar_aos_que_seguem(p, nome, seguem, disco, receita)
+            for outro in seguem:
+                _RASCUNHO.pop(_chave_do_rascunho(outro, disco), None)
     _conferir_o_desfecho(disco, modo_, ok, motivo, corpo, ctx, uniq)
     if not nao_guardou:
         return {"recado": ""}
