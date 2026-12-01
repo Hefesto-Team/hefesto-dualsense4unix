@@ -9,14 +9,21 @@ from __future__ import annotations
 
 import html
 import json
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
-from hefesto_dualsense4unix.integrations.entrada_a_entrada import LUGARES_DA_PORTA
+from hefesto_dualsense4unix.integrations.arranjo_da_mesa import julgar_o_controle_no_cabo
+from hefesto_dualsense4unix.integrations.entrada_a_entrada import (
+    LUGARES_DA_PORTA,
+    rotulo_do_numero,
+)
 from hefesto_dualsense4unix.integrations.registro_da_instalacao import (
     GRAVADA,
     REGRAS,
     Registro,
 )
+from hefesto_dualsense4unix.utils.rotulo_da_entrada import MAXIMO_DO_NOME_DA_ENTRADA
 
 PAGINA = "primeiros-passos.html"
 BASE = "01-jogar.html"
@@ -56,7 +63,7 @@ ESTADOS_DAS_ENTRADAS = ("esperando", "porta", "calada")
 NENHUMA = '<li class="vazio">Nenhuma ainda.</li>'
 VOLTAR = f'<a class="voltar" href="{BASE}">← Voltar</a>'
 DIZ_DAS_ENTRADAS = {
-    "esperando": "Encaixe o DualSense numa entrada que ainda não foi medida.",
+    "esperando": "Encaixe o controle numa entrada que ainda não foi medida.",
     "porta": "Entrada medida. Dê um nome e diga onde fica.",
     "calada": "Nada chegou desta entrada.",
 }
@@ -81,6 +88,7 @@ class Entradas:
     lista: str = ""
     conta: str = ""
     marca: str = ""
+    medidas: int = 0
 
 
 @dataclass(frozen=True)
@@ -242,7 +250,15 @@ CSS = """
 .hp .bv-feitas li b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap}
 .hp .bv-feitas li span{margin-left:auto;flex:none;font-size:11px;color:var(--texto-suave)}
+.hp .bv-feitas li .usb{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:10.5px}
+.hp .bv-feitas li .v{margin-left:0;min-width:76px;text-align:right;font-weight:600;
+  white-space:nowrap}
+.hp .bv-feitas li .v.serve{color:var(--green)}
+.hp .bv-feitas li .v.evite{color:var(--yellow)}
+.hp .bv-feitas li.mudo b,.hp .bv-feitas li.mudo span{color:var(--comment)}
 .hp .bv-feitas li.vazio{color:var(--texto-suave)}
+.hp .mp-fatos dd.serve{color:var(--green)}
+.hp .mp-fatos dd.evite{color:var(--yellow)}
 .hp .bv-conta{margin:0;font-size:11.5px;color:var(--fg)}
 .hp .bv-rod{display:flex;gap:14px;padding:0 18px 16px;flex:none;align-items:center}
 .hp .bv-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 13px;
@@ -359,6 +375,85 @@ def linhas_das_atualizacoes(v: Vista) -> str:
     )
 
 
+def _titulo_da_entrada(porta: Mapping[str, Any]) -> str:
+    numero = str(porta.get("numero") or "")
+    return str(porta.get("nome") or "") or rotulo_do_numero(numero) or f"Entrada {numero}"
+
+
+def _veredito_da_entrada(porta: Mapping[str, Any]) -> Any:
+    storm = porta.get("storm")
+    return julgar_o_controle_no_cabo(
+        em_hub=bool(porta.get("hub")),
+        quedas=storm if isinstance(storm, int) and not isinstance(storm, bool) else None,
+    )
+
+
+def _com_a_inicial_grande(frase: str) -> str:
+    return frase[:1].upper() + frase[1:]
+
+
+def entradas_numeradas(portas: Iterable[Mapping[str, Any]] | None) -> list[Mapping[str, Any]]:
+    """As entradas do mapa que já têm número: as medidas e as que não responderam."""
+    return [p for p in (portas or []) if isinstance(p, Mapping) and p.get("numero")]
+
+
+def html_da_lista(portas: Iterable[Mapping[str, Any]] | None) -> str:
+    """«Já medidas»: o nome, a velocidade e Serve ou Vale evitar; a que não respondeu, sem medida."""
+    linhas = []
+    for porta in entradas_numeradas(portas):
+        face = _e(str(porta.get("lugar_no_gabinete") or ""))
+        titulo = _e(_titulo_da_entrada(porta))
+        if porta.get("sem_resposta"):
+            linhas.append(f'<li class="mudo" data-dica="{face}"><b>{titulo}</b>'
+                          '<span class="usb">–</span><span class="v">Sem resposta</span></li>')
+            continue
+        veredito = _veredito_da_entrada(porta)
+        usb = f"USB {_e(str(porta['usb']))}" if porta.get("usb") else "–"
+        linhas.append(
+            f'<li data-dica="{face}"><b>{titulo}</b><span class="usb">{usb}</span>'
+            f'<span class="v {veredito.v}" data-dica="{_e(_com_a_inicial_grande(veredito.porque))}">'
+            f'{_e(veredito.texto)}</span></li>')
+    return "".join(linhas)
+
+
+def medidas_e_caladas(portas: Iterable[Mapping[str, Any]] | None) -> tuple[int, int]:
+    numeradas = entradas_numeradas(portas)
+    caladas = sum(1 for p in numeradas if p.get("sem_resposta"))
+    return len(numeradas) - caladas, caladas
+
+
+def conta_das_medidas(portas: Iterable[Mapping[str, Any]] | None) -> str:
+    """«4 medidas · 1 sem resposta.», ou ``""`` sem nenhuma entrada."""
+    medidas, caladas = medidas_e_caladas(portas)
+    partes = []
+    if medidas:
+        partes.append(f"{medidas} {'medida' if medidas == 1 else 'medidas'}")
+    if caladas:
+        partes.append(f"{caladas} sem resposta")
+    return " · ".join(partes) + "." if partes else ""
+
+
+def html_da_porta(porta: Mapping[str, Any] | None) -> str:
+    """O que o Hefesto mediu da entrada da vez, em pares «o quê · valor», e se serve."""
+    if not porta:
+        return '<i class="nada"></i>'
+    veredito = _veredito_da_entrada(porta)
+    fatos = []
+    if porta.get("usb"):
+        fatos.append(("Velocidade", f"USB {porta['usb']}"))
+    fatos.append(("Ligação", f"Num hub ({porta.get('hub_produto') or 'hub'})"
+                  if porta.get("hub") else "Direto no computador"))
+    storm = porta.get("storm")
+    if isinstance(storm, int) and not isinstance(storm, bool):
+        fatos.append(("Quedas", "Nenhuma em 7 dias" if storm == 0
+                      else f"{storm} {'queda' if storm == 1 else 'quedas'} em 7 dias"))
+    pares = "".join(f"<dt>{_e(k)}</dt><dd>{_e(v)}</dd>" for k, v in fatos)
+    dica = _e(_com_a_inicial_grande(veredito.porque))
+    pares += (f'<dt>Para o controle</dt><dd class="{veredito.v}" data-dica="{dica}">'
+              f'{_e(veredito.texto)}</dd>')
+    return f'<dl class="mp-fatos">{pares}</dl>'
+
+
 def parte_das_atualizacoes(v: Vista) -> str:
     return ('<div class="bv-parte" data-parte="2"><p class="bv-diz">Como o Hefesto se atualiza</p>'
             '<p class="bv-sub">A atualização entra só com o jogo fechado. Se uma versão nova der '
@@ -376,7 +471,7 @@ def miolo_das_entradas(v: Vista, fim: str) -> str:
     ent = v.entradas
     estado = ent.estado if ent.estado in ESTADOS_DAS_ENTRADAS else "esperando"
     if estado == "esperando":
-        vez = ('<ol class="bv-passos"><li>Tire o DualSense da entrada em que está.</li>'
+        vez = ('<ol class="bv-passos"><li>Tire o controle da entrada em que está.</li>'
                '<li>Encaixe-o numa entrada que falta medir.</li>'
                '<li>Espere a luz do controle acender.</li></ol>'
                '<span class="bv-procura">Procurando…</span>'
@@ -385,7 +480,8 @@ def miolo_das_entradas(v: Vista, fim: str) -> str:
     elif estado == "porta":
         vez = (f'{ent.porta}<div class="bv-campos" id="bv-forma" data-bv-marca="{_e(ent.marca)}">'
                '<label><span class="bv-rot">Nome da entrada</span><input type="text" '
-               'maxlength="32" data-linha="nome" placeholder="Ex.: Frente, a de cima"></label>'
+               f'maxlength="{MAXIMO_DO_NOME_DA_ENTRADA}" data-linha="nome" '
+               'placeholder="Ex.: Frente, a de cima"></label>'
                '<label><span class="bv-rot">Lugar</span><select data-linha="lugar">'
                f'{_opcoes_do_lugar()}</select></label></div>'
                '<div class="bv-acoes"><button class="bv-mini principal" '
@@ -394,12 +490,22 @@ def miolo_das_entradas(v: Vista, fim: str) -> str:
     else:
         vez = ('<p class="bv-sub">A entrada pode estar sem energia ou ser só de carga, ou o cabo '
                'pode ser só de carga. Teste o mesmo cabo numa entrada que já respondeu.</p>'
-               '<div class="bv-acoes"><button class="bv-mini principal" data-gesto="bv-tentar">'
-               'Tentar de novo</button></div>')
+               '<div class="bv-campos" id="bv-forma-calada" data-bv-marca="calada">'
+               '<label><span class="bv-rot">Qual entrada</span><input type="text" '
+               f'maxlength="{MAXIMO_DO_NOME_DA_ENTRADA}" data-linha="nome" '
+               'placeholder="Ex.: Lateral, a do leitor"></label>'
+               '<label><span class="bv-rot">Lugar</span><select data-linha="lugar">'
+               f'{_opcoes_do_lugar()}</select></label></div>'
+               '<div class="bv-acoes"><button class="bv-mini" data-gesto="bv-tentar">'
+               'Tentar de novo</button><button class="bv-mini principal" '
+               'data-gesto="bv-anotar-entrada" data-hef-forma="bv-forma-calada" '
+               'data-dica="Fica no mapa como sem resposta; dá para medir de novo">'
+               'Anotar e seguir</button></div>')
     return (
         f'<div class="bv-ent" data-entrada="{estado}"><div class="bv-ent-esq">'
-        '<p class="bv-sub">Ligue o DualSense pelo cabo em cada entrada USB do computador, uma de '
-        'cada vez. O Hefesto mede cada uma e depois indica a melhor para cada controle.</p>'
+        '<p class="bv-sub">Ligue o controle (DualSense, Edge ou DualShock 4) pelo cabo em cada '
+        'entrada USB do computador, uma de cada vez. O Hefesto mede cada uma e depois indica a '
+        'melhor para cada controle.</p>'
         f'<div class="bv-agora"><div class="cab"><i class="bv-luz"></i>'
         f'<span>{_e(DIZ_DAS_ENTRADAS[estado])}</span></div>{vez}</div></div>'
         '<div class="bv-ent-dir"><div class="bv-rot">Já medidas</div>'
@@ -503,7 +609,7 @@ def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
     """A página inteira, com as três partes à vista."""
     estado_das_perm = (("espera", "Falta reiniciar") if v.reinicio else
                        ("ok", "Prontas") if permissoes_prontas(v) else ("falta", "Pedem a senha"))
-    tem_medidas = bool(v.entradas.conta)
+    tem_medidas = v.entradas.medidas > 0
     return (
         '<div class="bv-pag"><div class="bv-pag-topo">'
         f'{voltar or VOLTAR}'
@@ -517,7 +623,7 @@ def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
         '<p class="bv-sub">A atualização entra só com o jogo fechado.</p></section>'
         f'<section class="bv-cartao"><h2>Entradas USB<span class="e {"ok" if tem_medidas else "falta"}">'
         f'{_e(_conta_curta(v))}</span></h2>'
-        '<p class="bv-sub">Ligue o DualSense pelo cabo em cada entrada USB, uma de cada vez. '
+        '<p class="bv-sub">Ligue o controle pelo cabo em cada entrada USB, uma de cada vez. '
         'O Hefesto mede cada uma e depois indica a melhor para cada controle.</p>'
         f'<ul class="bv-feitas">{v.entradas.lista or NENHUMA}</ul>'
         '<div class="pe"><button class="bv-btn principal" data-gesto="bv-medir">Medir as entradas'
