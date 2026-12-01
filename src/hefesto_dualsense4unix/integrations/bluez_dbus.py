@@ -1898,7 +1898,6 @@ class DonoVivo(LeitorDoBluez):
         return lido
 
     def _selo_dos_adaptadores(self) -> tuple[str, ...]:
-        """Os adaptadores da foto: o que muda quando um adaptador chega ou sai."""
         with self._tranca:
             return tuple(sorted(c for c, ifs in self._objetos.items() if ADAPTADOR in ifs))
 

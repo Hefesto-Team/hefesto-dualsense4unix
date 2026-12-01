@@ -333,11 +333,7 @@ def _build_diag_window_reader(store: StateStore) -> Callable[[], dict[str, Any]]
 
 
 async def start_autoswitch(daemon: DaemonProtocol) -> None:
-    """Inicia o AutoSwitcher do daemon; a primeira conexão do leitor de janela corre num fio.
-
-    O ``import`` frio do Xlib roda ``platform.processor()``, um processo filho: o ``healthy``
-    inicial chega quando a prova volta, e o laço segue batendo enquanto a prova corre.
-    """
+    """Inicia o AutoSwitcher; a prova da primeira conexão da janela (o Xlib frio) corre num fio."""
     from hefesto_dualsense4unix.integrations import lista_de_exclusao
     from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
     from hefesto_dualsense4unix.profiles.manager import gerente_do_daemon

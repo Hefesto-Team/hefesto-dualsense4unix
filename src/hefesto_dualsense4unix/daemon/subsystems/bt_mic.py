@@ -824,11 +824,7 @@ class BtMicSubsystem:
         self._ouvinte_anterior = registrar_ouvinte_do_microfone(self.microfone_no_ar)
 
     async def stop(self) -> None:
-        """Derruba as pontes (o que DESLIGA o mic em cada controle). Idempotente.
-
-        O ``pactl`` de cada ponte e de cada canal do cabo corre num fio: a parada espera até
-        ``PRAZO_DA_PARADA_S``, e o laço segue batendo enquanto o servidor de som responde.
-        """
+        """Derruba as pontes num fio, com prazo (DESLIGA o mic em cada controle). Idempotente."""
         self._parar.set()
         self._registro.novidade.set()
         gerenciador = self._gerenciador
@@ -856,7 +852,6 @@ class BtMicSubsystem:
     def _derrubar(
         self, gerenciador: Any, thread: threading.Thread | None, canais: list[str]
     ) -> None:
-        """As pontes do rádio, a volta do fio e os canais do cabo, na ordem; fora do laço."""
         if gerenciador is not None:
             with contextlib.suppress(Exception):
                 gerenciador.parar()
