@@ -230,9 +230,12 @@ def test_as_telas_sem_vermelho_sem_nome_tecnico_e_sem_frase_banida(tmp_path: Pat
 
 
 def test_o_mockup_da_pagina_e_o_que_o_gerador_escreve() -> None:
+    from hefesto_dualsense4unix.interface import pagina_dos_primeiros_passos as gerador
+
     gravado = onde.pagina(tela.PAGINA).read_text(encoding="utf-8")
-    novo = "\n".join(linha.rstrip() for linha in tela.documento().split("\n"))
-    assert gravado == novo, "rode python3 -m hefesto_dualsense4unix.interface.primeiros_passos"
+    novo = "\n".join(linha.rstrip() for linha in gerador.documento().split("\n"))
+    assert gravado == novo, ("rode python3 -m "
+                             "hefesto_dualsense4unix.interface.pagina_dos_primeiros_passos")
 
 
 def test_a_lista_das_medidas_vem_do_disco_ate_o_mapear_ler(lar: Path,
