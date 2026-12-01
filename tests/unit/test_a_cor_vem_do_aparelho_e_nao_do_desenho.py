@@ -176,12 +176,12 @@ def test_a_mordida_da_folha_completa(portao: object,
         "completude da tabela")
 
 
-def test_os_vinte_e_oito_modelos_vem_do_csv(portao: object,
-                                            colorways: set[str]) -> None:
+def test_os_trinta_e_um_modelos_vem_do_csv(portao: object,
+                                           colorways: set[str]) -> None:
     """A lista de modelos é LIDA, nunca digitada."""
-    assert len(colorways) == 28, (
-        f"o mapa tem 28 modelos e a régua leu {len(colorways)}")
-    assert {"white", "cosmic-red", "nova-pink", "ghost-of-yotei"} <= colorways
+    assert len(colorways) == 31, (
+        f"o mapa tem 31 modelos e a régua leu {len(colorways)}")
+    assert {"white", "cosmic-red", "nova-pink", "ghost-of-yotei-gold"} <= colorways
     fonte = PORTAO.read_text(encoding="utf-8")
     assert "nova-pink" not in fonte, (
         "um nome de colorway foi DIGITADO no portão — a fonte é o CSV")
