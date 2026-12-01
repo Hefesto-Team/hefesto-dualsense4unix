@@ -137,17 +137,27 @@ def _cartoes_da_gestao() -> list[tuple[str, str]]:
     return fora
 
 
-def _palavra_do_cartao(nome: str) -> str | None:
-    """A palavra de transporte que o nome mostra, se mostrar."""
-    pedacos = [pedaco.strip() for pedaco in nome.split("•")]
-    return next((p for p in pedacos if p in {palavra("usb"), palavra("bt")}), None)
+def _palavra_do_cartao(bloco: str) -> str | None:
+    """A palavra de transporte do dono que o nome traz: o ícone à vista e a palavra na dica.
+
+    D-3011-A-08-VAI-COM-A-08-B: a via é o ícone do cabo ou do rádio, e a dica do nome diz
+    «pelo cabo (USB)» com a palavra do dono entre parênteses.
+    """
+    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import ICONES_DO_SELO
+
+    nome = re.search(r'<span class="gn-tudo" data-dica="([^"]*)">(.*?)</span>', bloco, re.S)
+    if not nome:
+        return None
+    dica, miolo = html.unescape(nome.group(1)), nome.group(2)
+    return next((p for p in (palavra("usb"), palavra("bt"))
+                 if f"({p})" in dica and ICONES_DO_SELO.get(p, "\0") in miolo), None)
 
 
 def test_o_canto_da_gestao_nao_conta_mais() -> None:
     """A contagem saiu do canto da Gestão em 26/09/2026, a pedido; o dono
     (`interface.conexoes.texto_da_contagem`) segue medido logo abaixo."""
     assert 'data-campo="conta-gestao"' not in _pagina("08-conexoes.html")
-    palavras = [_palavra_do_cartao(n) for n, _ in _cartoes_da_gestao()]
+    palavras = [_palavra_do_cartao(bloco) for _, bloco in _cartoes_da_gestao()]
     assert any(palavras), "nenhum nome da Gestão traz a palavra de transporte do dono"
 
 

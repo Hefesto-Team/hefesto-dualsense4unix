@@ -298,6 +298,10 @@ def test_a_03_e_a_05_nao_rolam_na_vertical_nas_quatro_vistas() -> None:
 def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> None:
     """O pedido é «no mesmo formato, altura e colunas» do trilho da 05: mede-se a geometria.
 
+    Desde a D-3011-A-05-VAI-COM-A-05-A o número da 05 encosta no deslizante (coluna de 3ch, vão
+    de 6px); a 03 não teve desenho novo e guarda o número de 44px e o vão de 8px. A linha das
+    duas segue com a mesma altura, o mesmo botão do lado e o mesmo trilho.
+
     MORDIDA: troque, no `aba03.CSS`, o `grid-template-columns` da `.g2-int` (o 44px do número
     por 60px) ou a altura de 36 por 30, regere o desenho, e esta régua reprova.
     """
@@ -321,8 +325,11 @@ def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> No
             pg.close()
         nav.close()
     m03, m05 = medidas["03-gatilhos.html"], medidas["05-vibracao.html"]
-    assert m03 == m05, f"a linha da 03 não tem o formato da Força da 05: {m03} ≠ {m05}"
+    comum = (m03["altura"], m03["fixas"][0], m03["trilho"])
+    assert comum == (m05["altura"], m05["fixas"][0], m05["trilho"]), (
+        f"a linha da 03 não tem a altura, o lado e o trilho da Força da 05: {m03} ≠ {m05}")
     assert m03["altura"] == 36 and m03["fixas"] == ["36px", "44px", "8px"], m03
+    assert m03["vao"] == "8px", m03
 
 
 _MAC = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")

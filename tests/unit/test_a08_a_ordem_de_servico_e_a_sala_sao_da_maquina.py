@@ -389,8 +389,11 @@ def test_o_pacote_liga_os_cinco_enderecos() -> None:
         "`null` onde ele promete o travessão")
 
     nomes = [c.get("nome") for c in saiu["colunas"].values()]
-    assert nomes[0].endswith('<span class="pt">•</span> 100%'), nomes
-    assert "%" not in nomes[1] and TRACO not in nomes[1], nomes
+    bateria = p.ICONES_DO_SELO["bateria"]
+    assert nomes[0].endswith(f"{bateria}100%</span>") and "bateria 100%" in nomes[0], (
+        "D-3011-A-08-VAI-COM-A-08-B: a carga é o ícone da bateria com o número, e a dica a diz "
+        f"por extenso: {nomes}")
+    assert bateria not in nomes[1] and "%" not in nomes[1] and TRACO not in nomes[1], nomes
 
 
 def test_o_desenho_tem_endereco_para_os_cinco() -> None:
