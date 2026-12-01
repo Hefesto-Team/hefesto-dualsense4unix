@@ -1464,6 +1464,26 @@ anunciou «vibração travada» com o motor parado (NATIVO-RUMBLE-01). O par sai
 Com `padrao` (15/10/2026, A-ABA-VIBRACAO-DO-TODO-01): Batida, Onda e Tranco tocam uma vez pela fila do controle
 (`padroes_de_vibracao.tocar`), e a mão volta ao jogo sozinha no fim.
 
+## o pacote da aba Vibração (`interface/pacotes/a05_vibracao.py`, `pacote`)
+
+O pacote delega a `app/telas/vibracao.pacote_da_mesa`. Essa função já existia e nunca tinha sido ligada: o
+`casa-sabe` denunciou que `app/telas/vibracao.py` tinha funções públicas (`pacote_da_mesa`, `pacote_da_coluna`,
+`degraus_da_forca`, `motores_do_controle`, `teto_da_barra`) sem chamador em produção, listadas como promessa sem
+caminho desde 31/08/2026; as duas que só serviam à remontagem e ao eco do clique (`estado_da_coluna`,
+`gesto_do_clique`) saíram em 28/09/2026 (A-TELA-PERGUNTA-AO-DONO-01). A função é mais completa que o pacote de antes
+(a largura da barra já em `%`, o número formatado, o `sabe` que distingue zero de não sei, a cor do plástico e o
+`treme` por motor), e reescrevê-la seria duplicação.
+
+O nome `forca` não sai do pacote desde 02/09/2026. O pintor procura um valor por
+`[data-campo=X],[data-papel=X],[data-hef=X]` (`interface/hefesto_vivo.py`), e nesta página `forca` é as duas
+coisas: o `data-campo` do número do multiplicador e o `data-papel` dos quatro degraus mais o da linha inteira do
+«Personalizado». Emitir a chave `forca` escrevia `"balanceado"` em dez elementos por tique: os quatro botões
+perdiam o rótulo (os quatro viravam a mesma palavra) e a linha do «Personalizado», um `<div>` com filhos, perdia
+os filhos pelo `textContent` (o trilho, o número e o «Máx», com os endereços `forca-pct` e `mult`). Medido em
+02/09/2026 numa foto da aba com o daemon vivo. O número passou a se endereçar por `mult` (`aba05._barra`,
+`campo_num`); o trilho segue `forca-pct`. A régua `test_a_vibracao_nao_escreve_no_botao.py` reprova o nome que
+volte a ser valor e clique ao mesmo tempo.
+
 ## luz_animada (`daemon/subsystems/luz_animada.py`)
 
 O efeito vive no perfil como texto (`base;cores;ritmo`), e não como nome da biblioteca da interface: o perfil
