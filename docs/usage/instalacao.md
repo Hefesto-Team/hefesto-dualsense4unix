@@ -89,6 +89,10 @@ O `wvkbd` e o `wlrctl` moram no AUR (`paru -S wvkbd`); sem o `wvkbd`, o L3 avisa
 na tela em vez de abrir o teclado, e o install e o `doctor` dão o comando do
 AUR (o do `paru` ou do `yay` que estiver na máquina).
 
+No GNOME do Arch, o ícone da bandeja pede o pacote `gnome-shell-extension-appindicator`
+(a extensão `appindicatorsupport@rgcjonas.gmail.com`); o install liga a extensão já
+instalada e, quando falta, dá o comando do pacman. No KDE a bandeja funciona sem extensão.
+
 Os comandos do Hefesto (`hefesto-dualsense4unix-gui`, `hefesto-chave`) ficam em
 `~/.local/bin`. No Arch essa pasta não entra no `PATH` de fábrica: acrescente-a ao
 `PATH`, ou abra o Hefesto pelo menu de aplicativos. No Debian, no Ubuntu e
@@ -287,5 +291,5 @@ bash scripts/purge.sh --yes
 | Pop!\_OS 24.04 | COSMIC | testado com controles |
 | Ubuntu 22.04 e 24.04 | GNOME | integração contínua, sem controle |
 | Debian 12 | qualquer | sem controle; no kernel 6.1 o `hid-playstation`, o `hid-nintendo` e o `usb_f_hid` ficam nos de fábrica, e o `doctor` diz o motivo |
-| Arch e CachyOS | contêiner | o install termina, sem controle; no CachyOS o `hid-playstation` e o `hid-nintendo` ficam nos de fábrica (o kernel dele muda o `hid-ids.h`), e o `usb_f_hid` compila |
+| Arch e CachyOS | contêiner | o ensaio e o install terminam, sem controle, e todo pacote que o install pede existe no repositório oficial (medido em 30/11/2026); no CachyOS o `hid-playstation` e o `hid-nintendo` ficam nos de fábrica (o kernel dele muda o `hid-ids.h`), e o `usb_f_hid` compila |
 | Fedora, Debian 13, Mint | qualquer | não testado; relatos são bem-vindos |
