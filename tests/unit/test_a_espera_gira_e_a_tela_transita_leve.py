@@ -4,7 +4,8 @@ O giratório SVG de `movimento_da_casa` substitui a frase da espera da primeira 
 MORDIDAS (medidas): sem o `folha_do_movimento(...)` na folha, seis réguas reprovam; o giro em
 catraca, a de C sem catraca; sem a janela do Modo imersão na lista, as da janela que nasce
 aberta; o degrau sem o prefixo ou o roteiro sem a classe do movimento, a do WebKit dos quadros;
-`color` num quadro, a do compositor.
+`color` num quadro, a do compositor; a chegada com `both` no lugar de `backwards`, a do Diagnóstico
+da 08 (o véu preso no quadro, 1140x416 em vez da tela).
 """
 
 from __future__ import annotations
@@ -241,3 +242,33 @@ def test_a_janela_do_modo_imersao_continua_na_tela() -> None:
         assert caixa == {"display": "flex", "opacidade": "1", "toque": "auto"}, caixa
     finally:
         aba.janela.janela.destroy()
+
+
+_VEU = """JSON.stringify((() => {
+  const r = document.getElementById('diagnostico').getBoundingClientRect();
+  return [r.x, r.y, r.width, r.height, innerWidth, innerHeight].map(Math.round); })())"""
+
+
+@pytest.mark.usefixtures("_webkit")
+def test_no_webkit_a_janela_dentro_do_quadro_cobre_a_tela_depois_da_chegada() -> None:
+    """O quadro que chegou não prende a `.tela-nova` fixa que mora nele (o Diagnóstico da 08)."""
+    from gi.repository import Gtk
+
+    from hefesto_dualsense4unix.interface import hefesto_vivo
+
+    ajustes = Gtk.Settings.get_default()
+    antes = ajustes.get_property("gtk-enable-animations")
+    ajustes.set_property("gtk-enable-animations", True)
+    aba = _Aba("08-conexoes.html", esperar=True)
+    try:
+        aba.ler(hefesto_vivo.BOOTSTRAP)
+        aba.ler("String(window.__hef.pintar({}))")
+        aba.depois(1.0)
+        aba.ler("location.hash = '#diagnostico'")
+        aba.depois(0.5)
+        x, y, largura, altura, vista_l, vista_a = json.loads(aba.ler(_VEU))
+        assert (x, y, largura, altura) == (0, 0, vista_l, vista_a), (
+            f"o véu do Diagnóstico ficou preso no quadro: {(x, y, largura, altura)}")
+    finally:
+        aba.janela.janela.destroy()
+        ajustes.set_property("gtk-enable-animations", antes)

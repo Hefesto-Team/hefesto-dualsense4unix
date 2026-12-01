@@ -165,7 +165,7 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
     )
     giro_vivo = (
         f"{espera}{{animation:hef-surge .24s ease-out {ATRASO_DO_GIRO_MS}ms forwards,"
-        f"hef-gira {m.giro_ms}ms linear infinite}}"
+        f"hef-gira {m.giro_ms}ms linear {ATRASO_DO_GIRO_MS}ms infinite}}"
         "@keyframes hef-surge{to{opacity:1}}"
         + m.giro_passos
         if espera else ""
@@ -177,12 +177,12 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
         + "height:2px;background:var(--pink,#ff79c6)}"
         + "@media (prefers-reduced-motion:no-preference){"
         + giro_vivo
-        + f"{chegou} .miolo>*{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} both}}"
+        + f"{chegou} .miolo>*{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} backwards}}"
         + degraus
         + f"@keyframes hef-chega{{from{{{m.chegada_de}}}}}"
-        + f"{vivas}{{animation:hef-clareia {m.chegada_ms}ms ease-out both}}"
+        + f"{vivas}{{animation:hef-clareia {m.chegada_ms}ms ease-out backwards}}"
         + "@keyframes hef-clareia{from{opacity:0}}"
-        + f"{h} .tira .aba.ativa::after{{animation:hef-sublinha {m.sublinha_ms}ms {_SUAVE} both}}"
+        + f"{h} .tira .aba.ativa::after{{animation:hef-sublinha {m.sublinha_ms}ms {_SUAVE}}}"
         + f"@keyframes hef-sublinha{{from{{{m.sublinha_de}}}}}"
         + f"{h} :is({ACESOS}){{animation:hef-acende {m.acende_ms}ms {m.acende_curva}}}"
         + f"@keyframes hef-acende{{from{{{m.acende_de}}}}}"
