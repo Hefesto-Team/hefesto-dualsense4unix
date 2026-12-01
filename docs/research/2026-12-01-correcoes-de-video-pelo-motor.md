@@ -30,11 +30,15 @@ sem DXVK. Duas armadilhas do código do motor:
 
 1. Só vale para o método `gl_compatibility`. Num projeto Forward+ ou Mobile, o argumento troca o renderizador inteiro
    e muda a imagem do jogo; a regra não se aplica a eles.
-2. Antes de abrir o OpenGL nativo, o Godot no Windows confere o nome da placa contra a lista
-   `rendering/gl_compatibility/force_angle_on_devices` e, se casar, volta ao ANGLE mesmo com o argumento
-   (`display_server_windows.cpp`, fonte 5; o mesmo relato na issue 124592, fonte 6). A lista padrão é de Intel das
-   gerações 6 a 9 (Sandy Bridge a Skylake: HD 2000 a 530, Iris 540 a P580). No Mesa, o nome dessas placas contém o
-   nome da lista («Mesa Intel(R) HD Graphics 530 (SKL GT2)»), e nessas placas o argumento não muda nada.
+2. Antes de abrir o OpenGL nativo, o Godot no Windows confere a placa contra a lista
+   `rendering/gl_compatibility/force_angle_on_devices` (o PCI id, ou o fabricante e o nome que o OpenGL dá) e, se
+   casar, volta ao ANGLE mesmo com o argumento (`display_server_windows.cpp`, fonte 5; o mesmo relato na issue
+   124592, fonte 6). Só com `fallback_to_angle` ligado, o padrão. A lista padrão tem as Intel das gerações 5 a 9
+   (Ironlake a Skylake, com Valleyview e Cherryview: HD 2000 a 530, Iris 540 a P580, HD 400 a 505) e as Radeon
+   antigas pelo nome (HD 2000 a 8000, R5 a R9 das séries 200 e 300, as APU R2 a R8) (`main.cpp`, fonte 4). No Mesa,
+   o nome das Intel contém o nome da lista («Mesa Intel(R) HD Graphics 530 (SKL GT2)»), e nessas placas o argumento
+   não muda nada. O aviso do recuo («switching to ANGLE») vai ao `godot.log` na hora, porque aviso descarrega o
+   arquivo, mesmo quando a sessão termina à força.
 
 **`PROTON_USE_WINED3D=1`, antes do `%command%`, sem o argumento.** O Proton troca o DXVK pelo wined3d, que implementa o
 Direct3D 9, 10 e 11 sobre OpenGL (README do Proton, fonte 7; no `proton` do GE-Proton11-15, a variável liga o
