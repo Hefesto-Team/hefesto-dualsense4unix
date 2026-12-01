@@ -40,14 +40,14 @@ mudam, e cada fase abaixo diz qual tela pinta (:data:`TELAS`):
 «Já chega por hoje» fecha em qualquer fase, e nada se perde: cada resposta já
 foi ao disco.
 
-SÓ O DUALSENSE MARCA UMA PORTA
-------------------------------
+SÓ UM CONTROLE DA SONY MARCA UMA PORTA
+--------------------------------------
 
-A R9 do produto: usar um DualSense no USB para ir de porta em
-porta. Aceitar qualquer aparelho deixava uma re-enumeração espontânea — o
-``-71``, o reset de porta da ponte root — virar «a porta plugada». Na
-fase em pé só um aparelho ``054c`` (:data:`_VID_DA_SONY`) confirma a entrada;
-o dongle que re-enumera numa vaga não marca nada.
+A R9 do produto: usar um controle no USB para ir de porta em porta. Aceitar
+qualquer aparelho deixava uma re-enumeração (o ``-71``, o reset de porta da
+ponte root) virar «a porta plugada». Marcam a entrada o DualSense, o Edge e o
+DualShock 4 (``Aparelho.e_controle_da_sony``, D-3011-AS-ENTRADAS-SE-MEDEM-COM-
+QUALQUER-CONTROLE-DA-SONY); o dongle e todo outro aparelho da Sony não marcam.
 
 O VEREDITO SAI DO ``/sys``, NUNCA DA MÃO
 ----------------------------------------
@@ -239,7 +239,7 @@ TELAS: Mapping[str, str] = {
 
 MOTIVO_SEM_LUGAR = "sem_lugar"
 
-_VID_DA_SONY = "054c"
+ESPERA_SEM_CONTROLE_S = 30.0
 
 _ENCAIXE_DE_FORA = "hotplug"
 
@@ -766,9 +766,10 @@ def _o_lado_20(membros: Sequence[Aparelho]) -> Aparelho:
 
 
 def _o_dualsense_no_furo(furo: Furo, censo: Censo) -> Aparelho | None:
-    """O DualSense encaixado neste buraco — ``None`` para qualquer outro aparelho.
+    """O controle da Sony encaixado neste buraco — ``None`` para qualquer outro aparelho.
 
-    SÓ O DUALSENSE MARCA UMA PORTA (ENTRADA-A-ENTRADA-02): o dongle que
+    SÓ UM CONTROLE DA SONY MARCA UMA PORTA (ENTRADA-A-ENTRADA-02, e a
+    D-3011-AS-ENTRADAS-SE-MEDEM-COM-QUALQUER-CONTROLE-DA-SONY): o dongle que
     re-enumera numa vaga (o ``-71``, o reset de porta da ponte root) não é «a
     porta plugada».
     """
@@ -776,7 +777,7 @@ def _o_dualsense_no_furo(furo: Furo, censo: Censo) -> Aparelho | None:
     for aparelho in censo.conectados():
         if (
             aparelho.nome_do_kernel in nomes
-            and aparelho.vid.lower() == _VID_DA_SONY
+            and aparelho.e_controle_da_sony
             and aparelho.controlador_pci
             and aparelho.devpath
         ):
@@ -845,7 +846,7 @@ def _porta_vista(
         pid=aparelho.pid,
         especie=aparelho.especie,
         produto=aparelho.produto,
-        e_dualsense=aparelho.vid.lower() == _VID_DA_SONY,
+        e_dualsense=aparelho.e_controle_da_sony,
         e_bluetooth=(aparelho.classe, aparelho.subclasse, aparelho.protocolo)
         == ("e0", "01", "01"),
         e_hub=aparelho.e_hub if e_hub is None else e_hub,
@@ -883,6 +884,7 @@ def _gravar_as_portas(
     gravar: Callable[[Mapping[str, Any]], Recibo] = declarar_a_maquina,
     controladores: Mapping[int, str],
     nome: str | None = None,
+    adotar: str | None = None,
 ) -> Gravacao:
     """A resposta de produto vira a entrada — numa gravação só, o hub e o que pende"""
     if face is not None and not _face_aceita(face, maquina):
@@ -905,6 +907,9 @@ def _gravar_as_portas(
     face_final = face or ""
     for indice, (porta, nos) in enumerate(validas):
         numero = _numero_conhecido(maquina, porta.lugar, porta.caminho, controladores)
+        adotada = False
+        if numero is None and indice == 0 and adotar is not None and adotar not in numeros:
+            numero, adotada = adotar, True
         if numero is None or numero in numeros:
             numero = _menor_livre(usados | set(numeros))
         numeros.append(numero)
@@ -921,6 +926,8 @@ def _gravar_as_portas(
         no_do_aparelho = no_do_caminho(porta.caminho)
         buraco = list(nos) or ([no_do_aparelho] if no_do_aparelho else [])
         declaracao_das_portas[numero] = {"lugar": porta.lugar, "nos": buraco}
+        if adotada or (declarada is not None and declarada.sem_resposta):
+            declaracao_das_portas[numero]["sem_resposta"] = None
         for outro, vizinha in mapa.portas.items():
             if outro in numeros:
                 continue
@@ -1689,6 +1696,7 @@ class PortaDoMapa:
     e_bluetooth: bool = False
     bluetooth: str = ""
     storm: int | None = None
+    sem_resposta: bool = False
 
     def como_dicionario(self) -> dict[str, Any]:
         from dataclasses import asdict
@@ -1791,6 +1799,7 @@ def ler_o_mapa(
                 fora=bool(lugar) and lugar in fora_de_alcance,
                 medido=medido,
                 usb=_usb_da_porta(medido, declarada.usb if declarada else None, lido, nos),
+                sem_resposta=bool(declarada and declarada.sem_resposta),
             )
         )
 
@@ -1874,7 +1883,7 @@ class MapearAsPortas:
     Sem GTK e sem IPC, como o laço: tudo o que lê entra por argumento, com o
     default do sistema, e a gravação é :func:`_gravar_no_mapa`.
 
-    O GESTO DO USUÁRIO: ``abrir`` → quem usa encaixa o DualSense numa porta → o tique
+    O GESTO DO USUÁRIO: ``abrir`` → quem usa encaixa o controle numa porta → o tique
     (``foto_sem_esperar``, que pede o ``olhar`` num fio próprio) acha a porta
     que ele acabou de mostrar e essa porta vira a PORTA DA VEZ, com o medido e o que
     já se sabe da porta → ``gravar(nome=…, lugar=…)`` → quem usa leva o controle para
@@ -1882,7 +1891,7 @@ class MapearAsPortas:
     (renomear e reposicionar sem encaixar nada). ``comecar`` é o ``abrir`` com
     a primeira leitura na hora, para quem pode esperar o ``/sys``.
 
-    SÓ O DUALSENSE MOSTRA UMA PORTA, pela mesma razão do laço: um dongle que
+    SÓ UM CONTROLE DA SONY MOSTRA UMA PORTA, pela mesma razão do laço: um dongle que
     re-enumera (o -71) não é «a porta plugada». E a porta da vez é a
     que APARECEU: com dois controles já no cabo (a mesa de quatro), o que
     estava encaixado antes de o fluxo começar não conta — só se for o único.
@@ -1906,7 +1915,10 @@ class MapearAsPortas:
         storm: Mapping[str, int] | None = None,
         adaptadores: Callable[[], Sequence[Any]] | None = None,
         fio: Callable[[Callable[[], None], str], None] | None = None,
+        relogio: Callable[[], float] | None = None,
     ) -> None:
+        self._relogio = relogio or time.monotonic
+        self._espera_desde: float | None = None
         self._ler = ler or _ler_o_barramento
         self._entradas = entradas or _listar_as_entradas
         self._carregar = carregar or carregar_maquina
@@ -1940,6 +1952,7 @@ class MapearAsPortas:
             self._primeira = True
             self._sessao += 1
             self._pintada = None
+            self._espera_desde = self._relogio()
 
     def comecar(self) -> dict[str, Any]:
         """Abre o fluxo e lê na hora. Se UM DualSense já está numa porta, essa é
@@ -1967,7 +1980,7 @@ class MapearAsPortas:
                 self._storm, self._storm_lido = storm, True
             self._andar(censo, lidas)
             self._pintada = self._foto(censo, lidas, adaptadores)
-            return self._pintada
+            return self._com_a_espera(self._pintada)
 
     def gravar(
         self,
@@ -2040,6 +2053,7 @@ class MapearAsPortas:
                 gravar=self._gravar,
                 controladores=_controladores(censo),
                 da_vez=chave is None,
+                adotar=_a_sem_resposta_de(maquina, nome) if chave is None else None,
             )
             self._ultima = gravacao
             if gravacao.gravou:
@@ -2068,7 +2082,7 @@ class MapearAsPortas:
         with self._trava:
             if self._sessao != sessao or self._fase == PARADO:
                 return self._foto_de_agora()
-            return self._foto(censo, lidas, adaptadores)
+            return self._com_a_espera(self._foto(censo, lidas, adaptadores))
 
     def foto_sem_esperar(self) -> dict[str, Any]:
         """O que o TIQUE pinta — não lê o ``/sys`` e não toma a trava."""
@@ -2076,6 +2090,35 @@ class MapearAsPortas:
             return self._foto_parada()
         self._voo.disparar()
         return self._foto_de_agora()
+
+    def esperar_de_novo(self) -> None:
+        """Volta a esperar um controle novo, do zero: o gesto «Salvar e ir para a próxima» e o
+        «Tentar de novo». A porta da vez sai da tela e a contagem do meio minuto recomeça."""
+        with self._trava:
+            self._esperar_de_novo()
+
+    def anotar_sem_resposta(
+        self, *, nome: str | None = None, lugar: str | None = None
+    ) -> Gravacao:
+        """Guarda a entrada que não respondeu: o número, o nome e a face, sem endereço do sistema.
+
+        Quem usa encaixou o controle, esperou, e nada chegou: não há ``lugar`` nem ``nos`` a
+        gravar, e a entrada fica marcada ``sem_resposta`` até a primeira medida de verdade, que
+        adota o número pelo mesmo nome. O mesmo nome anotado de novo atualiza a mesma entrada.
+        Levanta ``ValueError`` para um lugar que o produto não conhece.
+        """
+        with self._trava:
+            maquina = self._carregar()
+            if lugar is not None and not _face_aceita(lugar, maquina):
+                raise ValueError(f"{lugar!r} não é um lugar do gabinete que o produto conhece")
+            gravacao = _gravar_a_sem_resposta(
+                nome, lugar, maquina=maquina, gravar=self._gravar
+            )
+            self._ultima = gravacao
+            if gravacao.gravou:
+                self._feitas += 1
+            self._esperar_de_novo()
+            return gravacao
 
 
     def _andar(self, censo: Censo, lidas: Sequence[NoDeEntrada]) -> None:
@@ -2095,13 +2138,35 @@ class MapearAsPortas:
                 self._fase = NA_PORTA
         self._antes = frozenset(agora)
 
+    def _esperar_de_novo(self) -> None:
+        """Chamada sob a trava."""
+        if self._fase == PARADO:
+            return
+        self._fase = ESPERANDO
+        self._da_vez = ()
+        self._espera_desde = self._relogio()
+        if self._pintada is not None:
+            self._pintada = {**self._pintada, "estado": ESPERANDO, "porta": None}
+
+    def _calada_agora(self) -> bool:
+        """Meio minuto esperando um controle novo, sem nenhum chegar."""
+        desde = self._espera_desde
+        return (
+            self._fase == ESPERANDO
+            and desde is not None
+            and self._relogio() - desde >= ESPERA_SEM_CONTROLE_S
+        )
+
+    def _com_a_espera(self, foto: dict[str, Any]) -> dict[str, Any]:
+        return {**foto, "calada": self._calada_agora()}
+
     def _foto_de_agora(self) -> dict[str, Any]:
         """A foto sem leitura nenhuma: a parada, a última, ou a que procura."""
         if self._fase == PARADO:
             return self._foto_parada()
         foto = self._pintada
         if foto is not None and not self._voo.demorando():
-            return foto
+            return self._com_a_espera(foto)
         base = foto if foto is not None else {
             "estado": self._fase,
             "portas": None,
@@ -2110,7 +2175,7 @@ class MapearAsPortas:
             "feitas": self._feitas,
             _CHAVE_DA_ULTIMA: self._ultima_gravada(),
         }
-        return {**base, "porta": None, "procurando": True}
+        return self._com_a_espera({**base, "porta": None, "procurando": True})
 
     def _ler_o_storm(self) -> Mapping[str, int] | None:
         return self._storm_dado if self._storm_dado is not None else _storm_do_log()
@@ -2149,6 +2214,7 @@ class MapearAsPortas:
             "lugares": list(LUGARES_DA_PORTA),
             "bluetooth_sem_porta": 0,
             "feitas": self._feitas,
+            "calada": False,
             _CHAVE_DA_ULTIMA: self._ultima_gravada(),
         }
 
@@ -2191,6 +2257,7 @@ def _gravar_a_porta(
     gravar: Callable[[Mapping[str, Any]], Recibo],
     controladores: Mapping[int, str],
     da_vez: bool = False,
+    adotar: str | None = None,
 ) -> Gravacao:
     """A gravação da porta do fluxo único — pelo mesmo compositor do laço.
 
@@ -2227,6 +2294,7 @@ def _gravar_a_porta(
             gravar=gravar,
             controladores=controladores,
             nome=nome,
+            adotar=adotar,
         )
     numero = porta.numero
     if face is None and nome is None:
@@ -2255,6 +2323,48 @@ def _gravar_a_porta(
     return Gravacao(porta.lugar, numero, face_final, recibo.gravou, recibo.motivo, (numero,))
 
 
+def _a_sem_resposta_de(maquina: MaquinaConfig, nome: str | None) -> str | None:
+    """O número da entrada «sem resposta» que já tem este nome — ``None`` se nenhuma."""
+    limpo = " ".join((nome or "").split()).casefold()
+    if not limpo:
+        return None
+    for numero, declarada in sorted(maquina.mapa.portas.items()):
+        if declarada.sem_resposta and " ".join((declarada.nome or "").split()).casefold() == limpo:
+            return numero
+    return None
+
+
+def _gravar_a_sem_resposta(
+    nome: str | None,
+    face: str | None,
+    *,
+    maquina: MaquinaConfig,
+    gravar: Callable[[Mapping[str, Any]], Recibo],
+) -> Gravacao:
+    """A entrada que não respondeu: número, nome e face, e o sinal ``sem_resposta``.
+
+    Sem ``lugar`` e sem ``nos``: o sistema não deu endereço. O mesmo nome já anotado como
+    «sem resposta» é a mesma entrada, e a gravação a atualiza.
+    """
+    limpo = " ".join((nome or "").split())
+    numero = _a_sem_resposta_de(maquina, limpo) or _menor_livre(
+        set(entradas_do_mapa(maquina.mapa))
+    )
+    porta: dict[str, Any] = {"sem_resposta": True}
+    if limpo:
+        porta["nome"] = _o_nome_que_grava(numero, limpo)
+    declaracao_do_mapa: dict[str, Any] = {"portas": {numero: porta}}
+    face_final = face or _face_da_entrada(maquina.mapa, numero) or ""
+    if face is not None:
+        faces = [face_.model_dump(mode="json") for face_ in maquina.mapa.faces]
+        _por_na_face(faces, face, numero)
+        declaracao_do_mapa["faces"] = faces
+    recibo = _gravar_no_mapa(gravar, {"mapa": declaracao_do_mapa})
+    if not recibo.gravou:
+        logger.warning("entrada_sem_resposta_nao_gravou", motivo=recibo.motivo)
+    return Gravacao("", numero, face_final, recibo.gravou, recibo.motivo, (numero,))
+
+
 def _o_nome_que_grava(numero: str, nome: str) -> str | None:
     """O nome que vai para ``portas[numero].nome`` — ``None`` apaga."""
     limpo = " ".join(nome.split())
@@ -2281,6 +2391,7 @@ def _porta_do_mapa(
     fora: bool,
     medido: Any,
     usb: tuple[str, str] | None = None,
+    sem_resposta: bool = False,
 ) -> PortaDoMapa:
     """``usb`` é ``(velocidade, de onde)`` quando a porta tem declaração — ver"""
     velocidade, de_onde = usb if usb is not None else _usb_da_porta(medido, None, None)
@@ -2308,6 +2419,7 @@ def _porta_do_mapa(
         e_bluetooth=medido.e_bluetooth,
         bluetooth=medido.bluetooth,
         storm=medido.storm,
+        sem_resposta=sem_resposta,
     )
 
 
