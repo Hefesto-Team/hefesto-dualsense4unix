@@ -254,12 +254,16 @@ def test_o_molde_da_navegacao_so_aparece_com_a_extensao_ou_escolhido(
 def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_sem_a_extensao(
         lg: instalador.Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
     """D-3010-O-PERFIL-QUE-GUARDA-O-ESTILO-PEDIDO-O-MANTEM: o molde escolhido na Navegação segue
-    na lista do Mapa, que é a página que o «Point and click» da Navegação abre."""
+    na lista do Mapa, que é a página que o «Point and click» da Navegação abre (fora do jogo, nele;
+    com jogo ativo, no jogo, pela D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO)."""
     molde = f"{a13.MOLDE}{ADULTO}"
     monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",
                         lambda ativo=None: molde)
     ctx = _ctx()
-    assert a13._chave_do_point_and_click(ctx) == molde, "o Mapa abriu em outro perfil"
+    fora = Contexto(state={"active_profile": loader.NOME_DO_PADRAO}, mesa=[], conectados=[],
+                    estados={})
+    assert a13._chave_do_point_and_click(fora) == molde, "o Mapa abriu em outro perfil"
+    assert a13._chave_do_point_and_click(ctx) == a13.NAV, "com jogo ativo, o Mapa abre no jogo"
     assert ROTULO in _moldes(a13._opcoes_do_perfil(ctx))
     a13.mapa_perfil(ctx, {"valor": molde}, PonteDeMentira())
     monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",

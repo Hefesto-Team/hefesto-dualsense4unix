@@ -1,11 +1,9 @@
 """O mapa do controle abre no perfil que a âncora pede e lê a escolha do point and click.
 
-A aba Navegação aponta para o mapa com `#point-and-click` e `#trocar`. A página lê a âncora e o
-Python diz a chave que cada uma pede: `ancora-pac` é a escolha do point and click da aba Navegação
-(lida pela função da âncora, sem segunda leitura) e `ancora-trocar` é o perfil ativo, quando ele tem
-lugar no seletor. Sem âncora, ou com outra, abre em Navegar. O perfil de um estilo de clicar
-(Point and click, Visual novel) é do tipo `pac` pela receita do catálogo de estilos, não por uma
-chave escrita no mapa.
+`ancora-pac` é o jogo ativo (D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO) e, fora dele, a
+escolha da aba Navegação, lida pela função da aba; `ancora-trocar` é o perfil ativo, quando o perfil
+tem lugar no seletor. Sem âncora, ou com outra, abre em Navegar. O perfil de um estilo de clicar é
+do tipo `pac` pela receita do catálogo de estilos, não por uma chave escrita no mapa.
 
 MORDIDAS: ignorar o fragmento reprova as duas âncoras no WebKit; ler a escolha do point and click
 por conta própria reprova o teste da função única; voltar a reconhecer só `point_and_click` reprova
@@ -82,7 +80,7 @@ def test_o_point_and_click_abre_o_molde_que_a_06_escolheu(
         monkeypatch: pytest.MonkeyPatch, molde: Any) -> None:
     _o_disco(monkeypatch, {})
     _a_escolha_da_06(monkeypatch, f"molde:{molde.chave}")
-    ctx = _ctx()
+    ctx = _ctx(FREESTYLE)
     assert _mesa(ctx)["ancora-pac"] == f"molde:{molde.chave}"
     a13.mapa_perfil(ctx, {"valor": _mesa(ctx)["ancora-pac"]}, None)
     aberto = _mesa(ctx)
@@ -95,7 +93,7 @@ def test_o_point_and_click_abre_o_perfil_do_disco_que_a_06_escolheu(
     _o_disco(monkeypatch, {"Meu mouse": {"name": "Meu mouse", "estilo": "point_and_click",
                                          "button_actions": {"cross": "mouse_left"}}})
     _a_escolha_da_06(monkeypatch, "perfil:Meu mouse")
-    ctx = _ctx()
+    ctx = _ctx(FREESTYLE)
     assert _mesa(ctx)["ancora-pac"] == "perfil:Meu mouse"
     a13.mapa_perfil(ctx, {"valor": "perfil:Meu mouse"}, None)
     assert _mesa(ctx)["mc-tipo"] == "pac"
@@ -105,11 +103,12 @@ def test_sem_escolha_na_06_vale_o_padrao_do_usuario_e_escolha_que_sumiu_cai_em_n
         monkeypatch: pytest.MonkeyPatch) -> None:
     _o_disco(monkeypatch, {})
     _a_escolha_da_06(monkeypatch, None)
-    assert _mesa(_ctx())["ancora-pac"] == a06.PADRAO_DO_POINT_AND_CLICK
+    assert _mesa(_ctx(FREESTYLE))["ancora-pac"] == a06.PADRAO_DO_POINT_AND_CLICK
     _a_escolha_da_06(monkeypatch, "perfil:Apagado")
-    assert _mesa(_ctx())["ancora-pac"] == a13.NAV, "perfil que não existe mais abre em Navegar"
+    assert _mesa(_ctx(FREESTYLE))["ancora-pac"] == a13.NAV, (
+        "perfil que não existe mais abre em Navegar")
     _a_escolha_da_06(monkeypatch, "molde:que_nao_existe")
-    assert _mesa(_ctx())["ancora-pac"] == a13.NAV
+    assert _mesa(_ctx(FREESTYLE))["ancora-pac"] == a13.NAV
 
 
 def test_o_mapa_le_a_escolha_pela_funcao_da_06_e_nao_pelo_campo(
@@ -124,7 +123,7 @@ def test_o_mapa_le_a_escolha_pela_funcao_da_06_e_nao_pelo_campo(
         return "molde:visual_novel"
 
     monkeypatch.setattr(a06, "_o_point_and_click_de_hoje", so_o_usuario)
-    assert _mesa(_ctx())["ancora-pac"] == "molde:visual_novel"
+    assert _mesa(_ctx(FREESTYLE))["ancora-pac"] == "molde:visual_novel"
     assert visto, "a função da 06 não foi chamada"
 
 
@@ -336,7 +335,8 @@ def _preparar(monkeypatch: pytest.MonkeyPatch, escolha: str = "molde:visual_nove
 
 
 @pytest.mark.parametrize("fragmento,esperado,ativo", [
-    ("#point-and-click", "molde:visual_novel", ATIVO),
+    ("#point-and-click", "molde:visual_novel", FREESTYLE),
+    ("#point-and-click", "nav", ATIVO),
     ("#trocar", f"perfil:{FREESTYLE}", FREESTYLE),
     ("#trocar", "nav", ATIVO),
     ("", "nav", ATIVO),
@@ -345,7 +345,8 @@ def _preparar(monkeypatch: pytest.MonkeyPatch, escolha: str = "molde:visual_nove
 ])
 def test_a_pagina_abre_no_perfil_que_a_ancora_pede(
         monkeypatch: pytest.MonkeyPatch, fragmento: str, esperado: str, ativo: str) -> None:
-    """MORDIDA: ignorar o fragmento reprova `#point-and-click` e o `#trocar` fora do jogo."""
+    """MORDIDA: ignorar o fragmento reprova `#point-and-click` e o `#trocar` fora do jogo; com
+    jogo ativo, o `#point-and-click` fica no topo, que é o jogo."""
     ctx = _preparar(monkeypatch, ativo=ativo)
     lido = _no_webkit(fragmento, [OUVIR, _pintar(ctx), LER])[-1]
     assert lido["valor"] == esperado, lido
@@ -362,7 +363,7 @@ def test_a_ancora_segue_a_escolha_da_06_no_tempo(monkeypatch: pytest.MonkeyPatch
 
     MORDIDA: tirar o `hashchange` da página reprova a segunda e a terceira leitura.
     """
-    ctx = _preparar(monkeypatch, "molde:visual_novel")
+    ctx = _preparar(monkeypatch, "molde:visual_novel", ativo=FREESTYLE)
     primeira = _pintar(ctx)
 
     def vai(frag: str) -> str:
@@ -378,7 +379,7 @@ def test_a_ancora_segue_a_escolha_da_06_no_tempo(monkeypatch: pytest.MonkeyPatch
     ])
     assert lidas[2]["valor"] == "nav" and lidas[2]["mudou"] == []
     assert lidas[4]["valor"] == "molde:visual_novel", lidas[4]
-    assert lidas[6]["valor"] == "nav", lidas[6]
+    assert lidas[6]["valor"] == f"perfil:{FREESTYLE}", lidas[6]
     assert lidas[9]["valor"] == "molde:mouse", lidas[9]
 
 
