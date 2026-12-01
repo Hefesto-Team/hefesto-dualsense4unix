@@ -99,14 +99,17 @@ def etapa(nome: str) -> Iterator[None]:
 class Montagem:
     """A carga da aba se monta num fio próprio, e o tique pega a última pronta.
 
-    Uma montagem por vez, sempre da aba pedida. O selo anda a cada gesto (`esquecer`): a carga
-    que começou antes dele não pinta por cima do que o gesto mudou, e a aba trocada também
-    descarta a da aba que saiu. `avisar` roda no fio da montagem quando uma carga fica pronta.
+    Uma montagem por aba, e a aba pedida nunca espera a de outra: a troca de aba solta a da
+    aba nova na hora, e a da aba que saiu corre até o fim sem pintar. O selo anda a cada
+    gesto (`esquecer`): a carga que começou antes dele não pinta por cima do que o gesto
+    mudou, e só a carga da última aba pedida fica pronta. `avisar` roda no fio da montagem
+    quando uma carga fica pronta.
     """
 
     def __init__(self, avisar: Callable[[], Any] | None = None) -> None:
         self._trava = threading.Lock()
-        self._no_ar = False
+        self._no_ar: set[str] = set()
+        self._pedida = ""
         self._selo = 0
         self._pronta: tuple[str, int, Any] | None = None
         self._avisar = avisar
@@ -118,10 +121,10 @@ class Montagem:
             self._selo += 1
             self._pronta = None
 
-    def no_ar(self) -> bool:
-        """Uma montagem corre agora?"""
+    def no_ar(self, pagina: str | None = None) -> bool:
+        """Uma montagem corre agora (a da aba dada, quando dita)?"""
         with self._trava:
-            return self._no_ar
+            return bool(self._no_ar) if pagina is None else pagina in self._no_ar
 
     def pegar(self, pagina: str) -> Any:
         """A carga pronta da aba pedida, uma vez só; `None` se não há."""
@@ -133,11 +136,12 @@ class Montagem:
         return pronta[2]
 
     def pedir(self, pagina: str, montar: Callable[[], Any]) -> bool:
-        """Solta `montar` num fio se nenhuma montagem corre; `True` se soltou."""
+        """Solta `montar` num fio se a montagem da aba não corre; `True` se soltou."""
         with self._trava:
-            if self._no_ar:
+            self._pedida = pagina
+            if pagina in self._no_ar:
                 return False
-            self._no_ar = True
+            self._no_ar.add(pagina)
             selo = self._selo
 
         def trabalhar() -> None:
@@ -148,9 +152,10 @@ class Montagem:
             finally:
                 ms = (time.perf_counter() - t0) * 1000
                 with self._trava:
-                    self._no_ar = False
+                    self._no_ar.discard(pagina)
                     self.ultima_ms = ms
-                    fresca = valor is not None and selo == self._selo
+                    fresca = (valor is not None and selo == self._selo
+                              and pagina == self._pedida)
                     if fresca:
                         self._pronta = (pagina, selo, valor)
             if fresca and self._avisar is not None:
