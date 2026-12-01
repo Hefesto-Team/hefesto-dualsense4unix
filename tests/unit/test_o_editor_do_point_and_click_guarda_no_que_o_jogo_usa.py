@@ -168,28 +168,53 @@ def _nomes_dos_perfis() -> list[str]:
 
 
 @pytest.mark.parametrize("molde", [MOLDE, "visual_novel", "mouse", "mouse_e_teclado"])
-@pytest.mark.parametrize("ativo", [FORA, ""], ids=["freestyle", "sem-perfil"])
-def test_fora_do_jogo_o_guardar_do_molde_nao_cria_perfil_nem_grava(molde: str, ativo: str) -> None:
-    """D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL: o Guardar do molde fora do jogo não cria perfil,
-    não troca a escolha do computador e não toca o jogo; a edição fica na tela.
+def test_sem_perfil_o_guardar_do_molde_grava_o_arranjo_do_computador(molde: str) -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: sem perfil ativo, o Guardar do molde grava no computador
+    (e, da D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL, segue: nenhum perfil nasce).
 
-    MORDIDA: tirar a recusa do molde em `mapa_guardar` e nasce o «Point and click» solto.
+    O arranjo do Point and click do próprio computador ganha a tabela do molde com a edição, e a
+    escolha do computador passa a apontá-lo; nenhum perfil nasce, o jogo fica, e sem recado.
+    MORDIDA: devolva a recusa do molde fora do jogo em `mapa_guardar` e o computador fica.
     """
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+
     _o_jogo()
     _no_computador(f"molde:{MOLDE}")
     antes, perfis = _md5_do_jogo(), _nomes_dos_perfis()
-    ctx, ponte = _ctx(ativo), _a_ponte()
+    ctx, ponte = _ctx(""), _a_ponte()
     a13.mapa_perfil(ctx, {"valor": f"molde:{molde}"}, ponte)
     a13.mapa_botao(ctx, {"b": "r2"}, ponte)
     a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, ponte)
-    with pytest.raises(RuntimeError, match="não vira perfil"):
-        a13.mapa_guardar(ctx, {}, ponte)
+    resposta = a13.mapa_guardar(ctx, {}, ponte)
+    assert not resposta.get("recado")
     assert _nomes_dos_perfis() == perfis, "nasceu um perfil do molde"
-    assert _o_computador() == f"molde:{MOLDE}"
+    assert _o_computador() == ESCOLHA_DO_COMPUTADOR
+    arranjo = maquina.carregar_maquina().computador.global_.arranjo_do_point_and_click
+    esperado = {**loader.MOLDE_POR_CHAVE[molde].button_actions, "r2": "BTN_LEFT"}
+    assert arranjo.button_actions == esperado
     assert _md5_do_jogo() == antes
-    assert a13._estado()["edicoes"], "a edição saiu da tela"
-    assert not any(c.args and c.args[0] == a06.REPOR_O_POINT_AND_CLICK
-                   for c in ponte.resultado.call_args_list)
+    assert not a13._estado()["edicoes"]
+    assert any(c.args and c.args[0] == a06.REPOR_O_POINT_AND_CLICK
+               for c in ponte.resultado.call_args_list)
+
+
+def test_com_o_freestyle_o_guardar_do_molde_grava_no_freestyle() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: com o Freestyle ligado, o molde grava nele, como num jogo."""
+    loader.seed_default_presets()
+    _o_jogo()
+    _no_computador(f"molde:{MOLDE}")
+    antes, perfis = _md5_do_jogo(), _nomes_dos_perfis()
+    ctx, ponte = _ctx(FORA), _a_ponte()
+    a13.mapa_perfil(ctx, {"valor": f"molde:{MOLDE}"}, ponte)
+    a13.mapa_botao(ctx, {"b": "r2"}, ponte)
+    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, ponte)
+    a13.mapa_guardar(ctx, {}, ponte)
+    assert _nomes_dos_perfis() == perfis
+    assert _o_computador() == f"molde:{MOLDE}"
+    freestyle = loader.load_profile(FORA)
+    assert freestyle.mouse is not None and freestyle.mouse.point_and_click == f"perfil:{FORA}"
+    assert (freestyle.button_actions or {}).get("r2") == "BTN_LEFT"
+    assert _md5_do_jogo() == antes
 
 
 def test_o_novo_perfil_nasce_so_do_novo_e_o_segundo_guardar_nao_cria_copia() -> None:

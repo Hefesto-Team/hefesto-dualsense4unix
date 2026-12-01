@@ -642,15 +642,15 @@ def test_o_salvar_sem_perfil_ativo_grava_no_freestyle(semeadura_ligada: None) ->
     assert "no perfil Freestyle" in topo(ctx)["rodape.salvar"]
 
 
-def test_sem_freestyle_no_disco_o_salvar_continua_recusando(semeadura_ligada: None) -> None:
-    """Sem o arquivo (quem usa o apagou), o gesto não inventa perfil: recusa dizendo."""
+def test_sem_freestyle_no_disco_o_salvar_nao_inventa_perfil(semeadura_ligada: None) -> None:
+    """Sem o arquivo (quem usa o apagou), o Salvar não inventa perfil: grava no computador
+    (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     from hefesto_dualsense4unix.interface.pacotes import rodape, topo
 
     loader.load_all_profiles()
     (profiles_dir() / loader.ARQUIVO_DO_PADRAO).unlink()
     ctx = _ctx_sem_perfil()
 
-    with pytest.raises(ValueError, match="não há perfil ativo"):
-        rodape.salvar(ctx, {}, _PonteDoRodape())
+    rodape.salvar(ctx, {}, _PonteDoRodape())
     assert "no perfil ativo" in topo(ctx)["rodape.salvar"]
     assert list(profiles_dir().glob("*.json")) == []

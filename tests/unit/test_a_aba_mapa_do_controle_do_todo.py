@@ -169,14 +169,17 @@ def mapa() -> Any:
 
 def test_o_molde_mais_guardar_fora_do_jogo_nao_cria_perfil(mapa: Any) -> None:
     """D-1510-O-MOLDE-MAIS-GUARDAR-CRIA-UMA-COPIA, revogada em parte pela
-    D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL: fora do jogo, o molde mais Guardar não cria
-    cópia; com jogo ativo vale a D-0112-O-POINT-AND-CLICK-DO-JOGO-MORA-NO-JOGO."""
+    D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL: o molde mais Guardar não cria cópia; com o
+    Freestyle ligado grava nele (D-0112-QUEM-MANDA-NO-CONTROLE)."""
+    loader.seed_default_presets()
     ctx = _ctx()
     ctx.state["active_profile"] = loader.NOME_DO_PADRAO
     mapa.mapa_perfil(ctx, {"valor": "molde:visual_novel"}, None)
-    with pytest.raises(RuntimeError, match="não vira perfil"):
-        mapa.mapa_guardar(ctx, {}, MagicMock())
+    mapa.mapa_guardar(ctx, {}, MagicMock())
     assert "Visual novel" not in {p.name for p in loader.load_all_profiles()}
+    freestyle = loader.load_profile(loader.NOME_DO_PADRAO)
+    assert freestyle.mouse is not None
+    assert freestyle.mouse.point_and_click == f"perfil:{loader.NOME_DO_PADRAO}"
 
 
 def test_o_novo_perfil_com_botao_de_mouse_liga_o_mouse(mapa: Any) -> None:

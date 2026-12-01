@@ -387,9 +387,8 @@ def o_point_and_click_solto_vai_ao_computador() -> str | None:
 
     from hefesto_dualsense4unix.profiles import loader
     from hefesto_dualsense4unix.profiles.manager import esquecer_o_perfil_apagado
-    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
-    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina, gravar_o_computador
+    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
     computador = o_computador()
     mouse = computador.global_.mouse
@@ -409,20 +408,30 @@ def o_point_and_click_solto_vai_ao_computador() -> str | None:
     copia = maquina.with_name(maquina.name + ".antes-do-point-and-click-solto")
     if maquina.is_file() and not copia.exists():
         shutil.copy2(maquina, copia)
-    documento: dict[str, Any] = dict(computador.model_dump(mode="json"))
+    gravar_o_arranjo_do_point_and_click(solto.button_actions, solto.key_bindings)
+    loader.delete_profile(solto.name)
+    esquecer_o_perfil_apagado(solto.name)
+    logger.info("point_and_click_solto_foi_ao_computador", solto=solto.name)
+    return solto.name
+
+
+def gravar_o_arranjo_do_point_and_click(
+    button_actions: Mapping[str, str] | None, key_bindings: Mapping[str, Any] | None
+) -> None:
+    """O arranjo do Point and click do próprio computador, e a escolha do computador apontando-o."""
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
+
+    documento: dict[str, Any] = dict(o_computador().model_dump(mode="json"))
     do_global = dict(documento.get("global") or {})
     do_global["arranjo_do_point_and_click"] = {
-        "button_actions": dict(solto.button_actions or {}),
-        "key_bindings": solto.key_bindings}
+        "button_actions": dict(button_actions or {}),
+        "key_bindings": dict(key_bindings) if key_bindings is not None else None}
     do_global["mouse"] = {**dict(do_global.get("mouse") or {}),
                           "point_and_click": ESCOLHA_DO_COMPUTADOR}
     documento["global"] = do_global
     if not gravar_o_computador(documento):
         raise OSError("o maquina.json é de outra versão e não foi regravado")
-    loader.delete_profile(solto.name)
-    esquecer_o_perfil_apagado(solto.name)
-    logger.info("point_and_click_solto_foi_ao_computador", solto=solto.name)
-    return solto.name
 
 
 def gravar_o_modo_escolhido(modo: Any) -> bool:
@@ -1381,6 +1390,7 @@ __all__ = [
     "escolhas_do_controle_do_jogo",
     "escolhas_globais_do_jogo",
     "gravar",
+    "gravar_o_arranjo_do_point_and_click",
     "gravar_o_modo_escolhido",
     "gravar_pelo_gesto",
     "migrar_uma_vez",

@@ -361,11 +361,15 @@ def _sequencias_do_cru(cru: dict[str, Any], mac: str | None) -> dict[str, Any]:
 
 
 def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
-    """O perfil cru da chave (com jogo, com a tabela que o Guardar grava), ou `{}`."""
+    """O perfil cru da chave (com jogo, com a tabela que o Guardar grava), ou `{}`.
+
+    Fora do jogo, o topo é o que vale ali (`perfil.ativo_que_vale`): sem perfil ativo, o padrão
+    do computador; com o Freestyle, ele por cima do computador (D-0112-QUEM-MANDA-NO-CONTROLE).
+    """
     if _e_o_jogo(ctx, chave):
-        cru = perfil.ativo(_nome_do_ativo(ctx))
         if not _jogo_valendo(ctx):
-            return cru
+            return perfil.ativo_que_vale(_nome_do_ativo(ctx))
+        cru = perfil.ativo(_nome_do_ativo(ctx))
         tabela = (_tabela_da_escolha(chave) if chave.startswith(MOLDE)
                   else _tabela_que_o_jogo_usa(cru))
         return {**cru, **tabela} if tabela is not None else cru
@@ -1443,36 +1447,94 @@ def _escolha_de(prof: Any) -> str | None:
     return prof.mouse.point_and_click if prof.mouse is not None else None
 
 
-RECADO_DO_MOLDE_FORA_DO_JOGO = (
-    "Fora do jogo, o molde não vira perfil. Para guardar este arranjo, crie o perfil em "
-    "«+ Novo perfil…» ou guarde com o jogo aberto.")
+SEM_PERFIL_ATIVO = ("não há perfil ativo agora, e a troca de botão é do perfil. "
+                    "Escolha um perfil na aba Perfis e tente de novo.")
+
+CARTOES_DO_MAPA = ("mouse", "teclado", "acessibilidade")
+
+
+def _repor_o_point_and_click(p: Any) -> str:
+    """Pede ao serviço a tabela do Point and click de novo; a frase do que não deu, ou `""`."""
+    try:
+        p.resultado(a06.REPOR_O_POINT_AND_CLICK)
+    except RuntimeError:
+        return "guardei, mas o Hefesto não respondeu: vale na próxima entrada no Point and click."
+    return ""
+
+
+def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
+    """O «Guardar» sem perfil ativo: grava no padrão do computador, e nenhum perfil nasce.
+
+    D-0112-QUEM-MANDA-NO-CONTROLE: fora do jogo é não ter perfil ativo. O topo grava a tabela da
+    Navegação do computador (os cartões do mouse, do teclado e da acessibilidade, pelo escritor
+    das abas, `gravar_pelo_gesto`); o molde grava o arranjo do Point and click do próprio
+    computador e o aponta. A troca de botão é do perfil, e sem perfil ativo não tem onde morar.
+    """
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
+    _largar_se_outro_controle(ctx)
+    estado = _estado()
+    edicoes = dict(estado["edicoes"])
+    vista = opc.o_perfil_sem_perfil_ativo()
+    if chave.startswith(MOLDE):
+        tabela = _tabela_da_escolha(chave) or {}
+        base = vista.model_copy(update={"button_actions": tabela.get("button_actions") or None,
+                                        "key_bindings": tabela.get("key_bindings"),
+                                        "remapeamento": None})
+        novo = _aplicar_as_edicoes(base, edicoes, {}, None)
+        if novo.remapeamento:
+            raise RuntimeError(SEM_PERFIL_ATIVO)
+        opc.gravar_o_arranjo_do_point_and_click(novo.button_actions, novo.key_bindings)
+        perfil.reaplicar("", ctx, p)
+        recado = _repor_o_point_and_click(p)
+        _largar()
+        return {**_repinta(ctx), "recado": recado} if recado else _repinta(ctx)
+    fabrica = acoes.tabela_efetiva(None, vista.key_bindings or None)
+
+    def monta(atual: Any) -> Any:
+        return _aplicar_as_edicoes(atual, edicoes, fabrica, None)
+
+    novo = monta(vista)
+    if (novo.remapeamento or None) != (vista.remapeamento or None):
+        raise RuntimeError(SEM_PERFIL_ATIVO)
+    cartoes = [c for c in CARTOES_DO_MAPA if opc.o_que_mudou(c, vista, novo) != ({}, {})]
+    if not cartoes:
+        raise RuntimeError("não havia o que guardar: o computador já faz isto.")
+    for cartao in cartoes:
+        opc.gravar_pelo_gesto(cartao, "", monta, origem="interface-nova")
+    perfil.reaplicar("", ctx, p)
+    estado["edicoes"] = {}
+    return _repinta(ctx)
 
 
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Guardar». Com jogo ativo, topo e molde gravam no jogo (a troca na peça de «Vale para»), sem
-    perfil novo nem troca do ativo; fora do jogo, só o «+ Novo perfil…» vira perfil, e o molde
-    recusa (D-0112-O-MOLDE-FORA-DO-JOGO-NAO-VIRA-PERFIL)."""
+    """«Guardar» grava no perfil ativo: com jogo, topo e molde gravam no jogo (a troca na peça de
+    «Vale para»); com o Freestyle ligado, nele; sem perfil ativo, no padrão do computador
+    (`_guardar_no_computador`). Nenhum perfil nasce: só o «+ Novo perfil…» vira perfil
+    (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
     loader = perfil._com_o_src()
-    if _e_o_jogo(ctx, chave) or chave.startswith(PERFIL):
-        nome = _nome_do_ativo(ctx) if _e_o_jogo(ctx, chave) else chave.removeprefix(PERFIL)
+    ativo = _nome_do_ativo(ctx)
+    if not ativo and (chave == NAV or chave.startswith(MOLDE)):
+        return _guardar_no_computador(ctx, chave, p)
+    if _e_o_jogo(ctx, chave) or chave.startswith(PERFIL) or chave.startswith(MOLDE):
+        nome = ativo if not chave.startswith(PERFIL) else chave.removeprefix(PERFIL)
         if not nome:
-            raise RuntimeError(
-                "não há perfil ativo agora, e o que cada botão faz é do perfil. "
-                "Escolha um perfil na aba Perfis e tente de novo.")
+            raise RuntimeError(SEM_PERFIL_ATIVO)
         antes = loader.load_profile(nome)
         prof = antes
-        if _jogo_valendo(ctx) and _e_o_jogo(ctx, chave):
-            cru = _cru_da_chave(ctx, chave)
+        if not chave.startswith(PERFIL) and (_jogo_valendo(ctx) or chave.startswith(MOLDE)):
+            cru = (_cru_da_chave(ctx, chave) if _jogo_valendo(ctx)
+                   else {**antes.model_dump(mode="json"), **(_tabela_da_escolha(chave) or {})})
             if chave.startswith(MOLDE) or _de_clicar(cru):
                 prof = _o_point_and_click_no_proprio(ctx, prof.model_copy(update={
                     "button_actions": cru.get("button_actions") or None,
                     "key_bindings": cru.get("key_bindings")}))
         fabrica = acoes.tabela_efetiva(None, getattr(prof, "key_bindings", None) or None) \
-            if _e_o_jogo(ctx, chave) else {}
+            if chave == NAV or (chave.startswith(MOLDE) and _jogo_valendo(ctx)) else {}
         _largar_se_outro_controle(ctx)
         edicoes = dict(_estado()["edicoes"])
         novo = _aplicar_as_edicoes(prof, edicoes, fabrica, _peca_do_vale_para(ctx))
@@ -1486,8 +1548,6 @@ def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
         else:
             estado["edicoes"] = {}
         return _repinta(ctx)
-    if chave.startswith(MOLDE):
-        raise RuntimeError(RECADO_DO_MOLDE_FORA_DO_JOGO)
     if not edicoes and chave == NOVO:
         raise RuntimeError("Nada a guardar: escolha o que ao menos um botão do perfil novo vira.")
     prof = _perfil_novo(ctx, estado)
