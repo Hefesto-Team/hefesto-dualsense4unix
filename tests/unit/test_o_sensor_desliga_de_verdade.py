@@ -375,8 +375,8 @@ def test_a_peneira_do_endereco_e_a_mesma_do_resto_da_casa() -> None:
         assert chave_de_sensor(endereco) == norm_mac(endereco)
 
 
-def test_perfil_sem_a_secao_nao_mexe_em_nada() -> None:
-    """Sem opinião é silêncio, não ordem — a mesma regra do alto-falante."""
+def test_perfil_sem_a_secao_leva_ao_padrao_e_nao_ao_que_o_anterior_deixou() -> None:
+    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: sem a seção, o sensor volta ao padrão do produto."""
     REGISTRO.definir(PECA, giroscopio=False)
     gerente = ProfileManager(
         controller=object(),  # type: ignore[arg-type]
@@ -389,7 +389,7 @@ def test_perfil_sem_a_secao_nao_mexe_em_nada() -> None:
     )
     gerente.apply_controller_sensores(perfil)
 
-    assert REGISTRO.estado(PECA).giroscopio is False, "o perfil religou por omissão"
+    assert REGISTRO.estado(PECA).giroscopio is True, "o giro ficou como o perfil anterior deixou"
 
 
 def test_o_esquema_recusa_campo_que_ele_nao_aplica() -> None:
