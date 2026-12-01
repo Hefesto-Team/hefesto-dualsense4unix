@@ -5,6 +5,9 @@ ninguém escolheu vale «Do estilo» nas três listas (Efeito do gatilho, Efeito
 motores), na tela e no daemon, de um a quatro controles, inclusive o que liga depois do clique; num
 perfil sem estilo (e no Nativo e no Personalizado) vale «—»; o «—» guardado vale. O gatilho de um
 perfil novo nasce `Off`, e a lista dele mostra «—».
+
+O padrão que o «Do estilo» dos motores pede no gesto do gatilho vai ao gatilho que apertou, e não
+aos motores (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO, que revoga essa parte).
 """
 from __future__ import annotations
 
@@ -75,8 +78,9 @@ def test_com_estilo_a_lista_sem_escolha_e_do_estilo_e_toca_o_do_estilo(
     for uniq in uniqs:
         assert _as_tres_listas(perfil, uniq) == ["do_estilo"] * 4, DECISAO
     assert formas.forma_que_vale(None, estilo) == formas.forma_do_estilo(estilo)
-    assert pv.padrao_que_vale(None, estilo) == pv.padrao_que_vale(pv.DO_ESTILO, estilo)
-    assert pv.padrao_que_vale(None, estilo) is not None
+    assert pv.padrao_no_gatilho(None, estilo) == pv.padrao_no_gatilho(pv.DO_ESTILO, estilo)
+    assert pv.padrao_no_gatilho(None, estilo) is not None
+    assert pv.padrao_que_vale(None, estilo) is None, "D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO"
     assert _toques(uniqs, {}, estilo) == sorted(uniqs)
 
 
@@ -91,6 +95,7 @@ def test_sem_estilo_a_lista_sem_escolha_e_o_traco_e_nada_toca(
         assert _as_tres_listas(perfil, uniq) == ["sem_efeito"] * 4, DECISAO
     assert formas.forma_que_vale(None, estilo) is None
     assert pv.padrao_que_vale(None, estilo) is None
+    assert pv.padrao_no_gatilho(None, estilo) is None
     assert _toques(uniqs, {}, estilo) == []
 
 
@@ -104,6 +109,7 @@ def test_o_traco_guardado_num_perfil_com_estilo_vale(jogadores: int) -> None:
         assert _as_tres_listas(perfil, uniq) == ["sem_efeito"] * 4
     assert formas.forma_que_vale(formas.SEM_EFEITO, "fps") is None
     assert pv.padrao_que_vale(pv.SEM_EFEITO, "fps") is None
+    assert pv.padrao_no_gatilho(pv.SEM_EFEITO, "fps") is None
     assert _toques(uniqs, dict.fromkeys(uniqs, formas.SEM_EFEITO), "fps") == []
 
 

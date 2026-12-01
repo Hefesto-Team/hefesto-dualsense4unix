@@ -72,20 +72,24 @@ def test_a_pancada_respeita_o_motor_escolhido(motores: str, esperado: tuple[int,
 def test_padrao_que_vale_segue_a_escolha_e_o_estilo_que_nao_pede_nenhum_fica_mudo(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "fps") == "coice"
-    assert pv.padrao_que_vale(None, "fps") == "coice"
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "fps") == "coice"
+    assert pv.padrao_no_gatilho(None, "fps") == "coice"
+    assert pv.padrao_que_vale(pv.DO_ESTILO, "fps") is None
+    assert pv.padrao_que_vale(None, "fps") is None
+    assert pv.padrao_que_vale(None, "luta") == "pancada_do_lado"
+    assert pv.padrao_no_gatilho(None, "luta") is None
     assert pv.padrao_que_vale(None, None) is None
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "retro") is None
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "corrida") is None
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "retro") is None
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "corrida") is None
     assert pv.padrao_que_vale(pv.SEM_EFEITO, "fps") is None
     assert pv.padrao_que_vale("onda", "fps") == "onda"
+    assert pv.padrao_no_gatilho("onda", "fps") is None
     assert pv.padrao_que_vale("trovao", "retro") is None
     monkeypatch.setitem(pv.POR_ESTILO, "retro", "tranco")
-    assert pv.padrao_que_vale(None, "retro") == "tranco"
-    assert pv.padrao_que_vale(pv.DO_ESTILO, "retro") == "tranco"
+    assert pv.padrao_no_gatilho(None, "retro") == "tranco"
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, "retro") == "tranco"
     assert pv.padrao_que_vale("onda", "retro") == "onda"
     assert pv.padrao_que_vale(pv.SEM_EFEITO, "retro") is None
-
 
 class Motores:
     """Os dois motores de cada controle: lembra o que o atuador escreveu e quando."""

@@ -245,4 +245,7 @@ def test_o_motor_do_tato_liga_o_que_a_receita_do_estilo_pede(chave: str) -> None
     assert vale == (None if forma == fh.SEM_EFEITO else forma), chave
     assert fh.forma_que_vale(None, chave) == vale, chave
     assert fh.forma_que_vale(fh.SEM_EFEITO, chave) is None, chave
-    assert pv.padrao_que_vale(pv.DO_ESTILO, chave) == motores, chave
+    no_corpo = motores if motores in pv.DO_LADO_DO_SOM else None
+    assert pv.padrao_que_vale(pv.DO_ESTILO, chave) == no_corpo, chave
+    no_gatilho = None if motores is None or motores in pv.DO_LADO_DO_SOM else motores
+    assert pv.padrao_no_gatilho(pv.DO_ESTILO, chave) == no_gatilho, chave
