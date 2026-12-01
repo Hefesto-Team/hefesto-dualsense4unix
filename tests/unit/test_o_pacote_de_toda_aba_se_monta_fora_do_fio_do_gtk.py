@@ -1,13 +1,12 @@
 """O-PACOTE-DE-TODA-ABA-SE-MONTA-FORA-DO-FIO-DO-GTK-01: o tique só pinta a carga pronta.
 
-O `Piloto._tique` de verdade, num piloto sem WebView, com a chave do processo da janela
-ligada e um pacote de mentira que dorme 2 s: o tique volta em menos de 100 ms, a carga
-se monta no fio `hefesto-pacote` e pinta num tique seguinte. O gesto que chega enquanto a
-carga se monta a descarta. Fora do processo da janela (as réguas e o `olhar.py`) o tique
-monta na hora, como sempre.
+O `Piloto._tique` de verdade, sem WebView, com um pacote de mentira que dorme: o tique volta
+em menos de 100 ms e a carga pinta num tique seguinte; o gesto no meio a descarta; fora do
+processo da janela o tique monta na hora. A aba nova não espera a montagem da aba que saiu
+(fluidez3, 01/12/2026), e a carga da aba que saiu não pinta a nova.
 
-Mordida: devolver a montagem ao tique (`_a_carga_na_hora` no lugar de
-`_a_carga_montada_no_fundo` em `Piloto._tique`) faz o primeiro tique durar 2 s.
+Mordidas: `_a_carga_na_hora` no lugar de `_a_carga_montada_no_fundo` faz o primeiro tique
+durar 2 s; a `Montagem` de uma montagem por vez deixa a 08 sem pintura até a 10 voltar.
 """
 from __future__ import annotations
 
@@ -54,11 +53,13 @@ class _PacoteQueDorme:
         self.vez = 0
         self.sono_s = SONO_S
 
+        self.sono_por_aba: dict[str, float] = {}
+
     def __call__(self, pagina: str, ctx: Any) -> dict[str, Any]:
         self.vez += 1
-        marca = f"v{self.vez}"
+        marca = f"v{self.vez}-{pagina.split('-')[0]}"
         self.fios.append(threading.current_thread().name)
-        time.sleep(self.sono_s)
+        time.sleep(self.sono_por_aba.get(pagina, self.sono_s))
         return {"mesa": {"hef-marca": marca}}
 
 
@@ -133,8 +134,8 @@ def test_o_tique_volta_na_hora_e_a_pintura_chega_depois(
     segundo = _tique(piloto)
     assert segundo < TETO_DO_TIQUE_S, f"o segundo tique esperou: {segundo * 1000:.0f} ms"
     pintadas = _marcas(piloto)
-    assert len(pintadas) == 1 and "v1" in pintadas[0], pintadas
-    assert piloto._carga_de_agora["mesa"]["hef-marca"] == "v1"
+    assert len(pintadas) == 1 and "v1-01" in pintadas[0], pintadas
+    assert piloto._carga_de_agora["mesa"]["hef-marca"] == "v1-01"
     _esperar_a_montagem(piloto)
 
 
@@ -152,7 +153,7 @@ def test_o_gesto_no_meio_descarta_a_carga_velha(
     _esperar_a_montagem(piloto)
     _tique(piloto)
     pintadas = _marcas(piloto)
-    assert len(pintadas) == 1 and "v2" in pintadas[0], pintadas
+    assert len(pintadas) == 1 and "v2-01" in pintadas[0], pintadas
 
 
 def test_a_carga_da_aba_que_saiu_nao_pinta_a_que_entrou(
@@ -167,6 +168,30 @@ def test_a_carga_da_aba_que_saiu_nao_pinta_a_que_entrou(
     _tique(piloto)
     assert not _marcas(piloto), "a carga da 01 pintou a 02"
     _esperar_a_montagem(piloto)
+
+
+def test_a_aba_nova_nao_espera_a_montagem_da_aba_que_saiu(
+        na_janela: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 10 monta por 2 s; a 08 pedida no meio pinta pela própria, e a da 10 não pinta a 08."""
+    pacote = _PacoteQueDorme()
+    pacote.sono_por_aba = {"10-perfis.html": SONO_S, "08-conexoes.html": 0.05}
+    piloto = _piloto(monkeypatch, pacote)
+    piloto.pagina = "10-perfis.html"
+    _tique(piloto)
+    piloto.pagina = "08-conexoes.html"
+    hefesto_vivo._esquecer_a_pintura(piloto)
+    t0 = time.monotonic()
+    _tique(piloto)
+    while not _marcas(piloto) and time.monotonic() - t0 < SONO_S / 2:
+        time.sleep(0.02)
+        _tique(piloto)
+    pintadas = _marcas(piloto)
+    assert pintadas, (
+        f"a 08 ficou sem pintura por {SONO_S / 2:.1f} s: a montagem da 08 esperou a da 10")
+    assert len(pintadas) == 1 and "-08" in pintadas[0], pintadas
+    _esperar_a_montagem(piloto)
+    _tique(piloto)
+    assert not any("-10" in js for js in _marcas(piloto)), "a carga da 10 pintou a 08"
 
 
 def test_fora_da_janela_o_tique_monta_na_hora(monkeypatch: pytest.MonkeyPatch) -> None:
