@@ -64,6 +64,16 @@ def test_o_acelerometro_sai_do_0x31_e_de_nenhum_outro() -> None:
     assert dois.acel_do_relatorio(_relatorio(10, -20, 8192)[:20]) is None
 
 
+def test_o_acelerometro_e_o_byte_23_do_0x31_e_nao_o_giroscopio() -> None:
+    """A referência canônica (seção 6): no corpo sem ID, o giroscópio em 15-20 e o acelerômetro em
+    21-26; o ``0x31`` do rádio põe o ID e a tag na frente, e o acelerômetro cai no byte 23."""
+    corpo = bytearray(78)
+    corpo[0], corpo[1] = 0x31, 0x40
+    struct.pack_into("<hhh", corpo, 2 + 15, 111, 222, 333)
+    struct.pack_into("<hhh", corpo, 23, -7, 8190, 12)
+    assert dois.acel_do_relatorio(bytes(corpo)) == (-7, 8190, 12)
+
+
 def test_a_gravidade_parada_nao_e_tremor() -> None:
     parado = [(0, 8192, 0)] * 50
     assert dois.tremor(parado) == 0.0
