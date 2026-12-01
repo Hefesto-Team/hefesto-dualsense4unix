@@ -23,6 +23,7 @@ import pytest
 
 from hefesto_dualsense4unix.app.actions import trigger_specs as specs
 from hefesto_dualsense4unix.core.trigger_effects import build_from_name, traduzir_chave_velha
+from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as pv
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.interface.pacotes import a10_perfis
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS, POR_CHAVE
@@ -216,7 +217,12 @@ def test_a_producao_le_o_estilo_do_perfil_ativo(monkeypatch: pytest.MonkeyPatch)
         motor.anotar(tv.Evento(t, P1, tv.TIPO_DEDO, ESQUERDO))
         motor.anotar(tv.Evento(t, P1, tv.TIPO_DEDO, DIREITO))
         motor.tique(t + 0.001, _xbox, receita, (P1,))
-    assert alvo.controller.gatilhos == [(P1, "right", _do_perfil("terror", DIREITO))]
+    por_lado = {lado: [b for _u, d, b in alvo.controller.gatilhos if d == lado]
+                for lado in ("left", "right")}
+    assert por_lado["right"] == [_do_perfil("terror", DIREITO)]
+    vibracao = tv.bloco_do_passo_no_gatilho(max(pv.PADROES["batida"][0][1:]), 1.0)[0]
+    assert por_lado["left"] and {b[0] for b in por_lado["left"]} <= {vibracao, 0}, (
+        "o L2 leva a Batida do estilo no gatilho (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO)")
 
 
 def test_a_producao_sem_estilo_ativo_nao_escreve(monkeypatch: pytest.MonkeyPatch) -> None:

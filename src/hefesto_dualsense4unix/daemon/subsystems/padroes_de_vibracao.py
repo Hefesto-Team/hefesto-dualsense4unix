@@ -100,11 +100,21 @@ POR_ESTILO: dict[str, str] = {
 }
 
 
-def padrao_que_vale(escolha: object, estilo: object) -> str | None:
-    """O padrão que toca de verdade, ou ``None`` quando os motores deste controle não tocam nada.
+def _padrao_do_estilo(estilo: object) -> str | None:
+    if not isinstance(estilo, str):
+        return None
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
 
-    A escolha vale por ``formas_de_haptica.escolha_que_vale``. O «—» cala; «Do estilo» toca o do
-    estilo, e nenhum quando o estilo não pede. A Bateria longa não troca o padrão: só baixa a
+    return POR_ESTILO.get(str(chave_do_catalogo(estilo)))
+
+
+def padrao_que_vale(escolha: object, estilo: object) -> str | None:
+    """O padrão que os motores deste controle tocam, ou ``None`` quando eles não tocam nada.
+
+    A escolha vale por ``formas_de_haptica.escolha_que_vale``. O «—» cala; o padrão escolhido toca
+    nos motores. «Do estilo» só toca nos motores o padrão que nasce do som (a Pancada do lado): o
+    que o estilo pede no gesto do gatilho vai ao gatilho que apertou (:func:`padrao_no_gatilho`,
+    D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO). A Bateria longa não troca o padrão: só baixa a
     força, e quem baixa é o chamador.
     """
     from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
@@ -114,11 +124,22 @@ def padrao_que_vale(escolha: object, estilo: object) -> str | None:
         return None
     if escolhido != DO_ESTILO:
         return escolhido
-    if not isinstance(estilo, str):
-        return None
-    from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
+    padrao = _padrao_do_estilo(estilo)
+    return padrao if padrao in DO_LADO_DO_SOM else None
 
-    return POR_ESTILO.get(str(chave_do_catalogo(estilo)))
+
+def padrao_no_gatilho(escolha: object, estilo: object) -> str | None:
+    """O padrão que o estilo leva ao gatilho que aperta (ou solta), ou ``None``.
+
+    Só «Do estilo» (guardado ou valendo pela lista sem escolha) leva padrão ao gatilho, e só o que
+    toca no gesto do gatilho; o que nasce do som fica nos motores (:func:`padrao_que_vale`).
+    """
+    from hefesto_dualsense4unix.profiles.formas_de_haptica import escolha_que_vale
+
+    if escolha_que_vale(escolha, estilo, ESCOLHAS) != DO_ESTILO:
+        return None
+    padrao = _padrao_do_estilo(estilo)
+    return None if padrao is None or padrao in DO_LADO_DO_SOM else padrao
 
 
 def duracao_ms(padrao: str) -> int:

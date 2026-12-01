@@ -296,9 +296,10 @@ def test_os_quatro_controles_graduam_cada_um_com_o_seu_toque(
             hoje.ultimo_toque(uniq) * ic.FATOR_DA_FAIXA[ic.CALMA], rel=1e-3)
 
 
-def test_o_padrao_dos_motores_segue_a_faixa(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_o_padrao_do_estilo_no_gatilho_segue_a_faixa(monkeypatch: pytest.MonkeyPatch) -> None:
     mesa = _Mesa(monkeypatch)
-    motores = next(a for a in mesa.motor.atuadores if isinstance(a, tv.AtuadorDosMotores))
+    motores = next(
+        a for a in mesa.motor.atuadores if isinstance(a, tv.AtuadorDoPadraoNoGatilho))
     degrau = tv.FORCA_DO_DEGRAU[POR_CHAVE[_ACAO].vibracao]
     mesa.na_faixa(ic.COMBATE)
     assert motores._forca_de(P1) == pytest.approx(degrau)

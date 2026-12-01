@@ -2157,6 +2157,28 @@ _MOTOR_DO_LADO = {
 }
 
 
+def o_padrao_toca(
+    padrao: str, estilo: Any, evento: Evento, cabe_o_coice: Callable[[str, float], bool]
+) -> bool:
+    """O evento é a vez do padrão: o aperto, a soltura (o Coice e a regra do estilo) ou o som.
+
+    O dono único da vez, nos motores e no gatilho.
+    """
+    regra = padroes_de_vibracao.na_soltura_do_estilo(padrao, estilo)
+    if padrao in padroes_de_vibracao.NA_SOLTURA or regra is not None:
+        if evento.tipo != TIPO_SOLTA:
+            return False
+        if regra is not None and (
+                evento.duracao_s < regra.segurado_s
+                or (regra.lado is not None and evento.lado != regra.lado)):
+            return False
+        return padrao not in padroes_de_vibracao.NA_SOLTURA or cabe_o_coice(
+            evento.uniq, evento.instante)
+    if padrao in padroes_de_vibracao.DO_LADO_DO_SOM:
+        return evento.tipo == TIPO_SOM
+    return evento.tipo == TIPO_DEDO
+
+
 @dataclass
 class _PadraoEmCurso:
     passos: tuple[padroes_de_vibracao.Passo, ...]
@@ -2205,19 +2227,7 @@ class AtuadorDosMotores:
         padrao = self._padrao_de(evento.uniq)
         if padrao is None:
             return False
-        regra = padroes_de_vibracao.na_soltura_do_estilo(padrao, self._estilo_de())
-        if padrao in padroes_de_vibracao.NA_SOLTURA or regra is not None:
-            if evento.tipo != TIPO_SOLTA:
-                return False
-            if regra is not None and (
-                    evento.duracao_s < regra.segurado_s
-                    or (regra.lado is not None and evento.lado != regra.lado)):
-                return False
-            return padrao not in padroes_de_vibracao.NA_SOLTURA or self._cabe_o_coice(
-                evento.uniq, evento.instante)
-        if padrao in padroes_de_vibracao.DO_LADO_DO_SOM:
-            return evento.tipo == TIPO_SOM
-        return evento.tipo == TIPO_DEDO
+        return o_padrao_toca(padrao, self._estilo_de(), evento, self._cabe_o_coice)
 
     def escrever(self, evento: Evento, receita: Receita, agora: float) -> float | None:
         uniq = evento.uniq
@@ -2312,6 +2322,180 @@ def _pista(evento: Evento) -> str:
 
 def _valor(passo: int, forca: float) -> int:
     return max(0, min(255, round(passo * forca)))
+
+
+CANAL_DO_PADRAO_NO_GATILHO = "padrao_no_gatilho"
+FREQUENCIA_DO_PADRAO_NO_GATILHO_HZ = FREQUENCIA_DO_DEDO_HZ
+
+
+def bloco_do_passo_no_gatilho(valor: int, forca: float) -> bytes:
+    """O bloco cru de um passo do padrão no gatilho: a vibração no curso inteiro.
+
+    O passo de 0 a 255, já na força, vira a amplitude de 1 a 8; o passo em zero apaga o gatilho.
+    """
+    from hefesto_dualsense4unix.core.trigger_effects import vibration
+
+    nivel = _valor(valor, forca)
+    amplitude = min(DEGRAUS_DO_DEDO, -(-nivel * DEGRAUS_DO_DEDO // 255))
+    return _bloco_do_efeito(vibration(0, amplitude, FREQUENCIA_DO_PADRAO_NO_GATILHO_HZ))
+
+
+class AtuadorDoPadraoNoGatilho:
+    """O padrão que o estilo pede, no gatilho do lado que apertou, e os motores quietos.
+
+    «Do estilo» no Padrão dos motores (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO): a vez é a
+    dos motores (:func:`o_padrao_toca`), e cada passo vira a vibração do gatilho daquele lado, no
+    relógio do motor; no fim, o lado volta ao efeito do perfil. Cede o lado à imersão, à arma do
+    ritmo e à corrida; o jogo que escreve o gatilho manda, e o modo que cala devolve.
+    """
+
+    canal = CANAL_GATILHO
+    cede_ao_radio = True
+
+    def __init__(
+        self,
+        escrever: Callable[[str, str, bytes], object],
+        devolver: Callable[[str], bool],
+        padrao_de: Callable[[str], str | None],
+        forca_de: Callable[[str], float],
+        estilo_de: Callable[[], Any] | None = None,
+        largar: Callable[[str], object] | None = None,
+        cede: Callable[[str, str, float], bool] | None = None,
+        soltar_lado: Callable[[str, str, bytes], object] | None = None,
+        arma_de: Callable[[str, str], bytes | None] | None = None,
+    ) -> None:
+        self._escrever = escrever
+        self._devolver = devolver
+        self._padrao_de = padrao_de
+        self._forca_de = forca_de
+        self._estilo_de = estilo_de or (lambda: None)
+        self._largar = largar
+        self._cede = cede
+        self._soltar_lado = soltar_lado
+        self._arma_de = arma_de
+        self._em_curso: dict[tuple[str, str], _PadraoEmCurso] = {}
+        self._bloco: dict[tuple[str, str], bytes] = {}
+        self._coices: dict[str, deque[float]] = {}
+
+    def _cabe_o_coice(self, uniq: str, instante: float) -> bool:
+        fila = self._coices.setdefault(uniq, deque())
+        while fila and instante - fila[0] >= JANELA_DO_COICE_S:
+            fila.popleft()
+        return len(fila) < COICES_POR_S
+
+    def toca(self, uniq: str, lado: str) -> bool:
+        """O padrão está no gatilho deste lado agora."""
+        return (uniq, lado) in self._em_curso
+
+    def responde_a(self, evento: Evento, receita: Receita) -> bool:
+        lado = evento.lado
+        if lado not in _LADO_DO_BACKEND or self.toca(evento.uniq, lado):
+            return False
+        padrao = self._padrao_de(evento.uniq)
+        if padrao is None or not o_padrao_toca(
+                padrao, self._estilo_de(), evento, self._cabe_o_coice):
+            return False
+        if receita.gatilho_no_ritmo and lado in _lados_do_ritmo(self._arma_de, evento.uniq):
+            return False
+        return not (self._cede is not None and self._cede(evento.uniq, lado, evento.instante))
+
+    def escrever(self, evento: Evento, receita: Receita, agora: float) -> float | None:
+        uniq, lado = evento.uniq, evento.lado
+        padrao = self._padrao_de(uniq)
+        if padrao is None:
+            return None
+        if padrao in padroes_de_vibracao.NA_SOLTURA:
+            self._coices.setdefault(uniq, deque()).append(evento.instante)
+        passos = padroes_de_vibracao.sequencia(padrao, _MOTOR_DO_LADO[lado])
+        self._em_curso[(uniq, lado)] = _PadraoEmCurso(passos, agora, self._forca_de(uniq))
+        self._andar((uniq, lado), agora)
+        return None
+
+    def _andar(self, chave: tuple[str, str], agora: float) -> bool:
+        """Escreve o passo em que o relógio está; no fim, o lado volta ao perfil."""
+        curso = self._em_curso.get(chave)
+        if curso is None:
+            return False
+        decorrido_ms = (agora - curso.inicio) * 1000.0
+        acumulado = 0
+        for indice, (ms, esquerdo, direito) in enumerate(curso.passos):
+            acumulado += ms
+            if decorrido_ms < acumulado:
+                if indice == curso.indice:
+                    return False
+                curso.indice = indice
+                bloco = bloco_do_passo_no_gatilho(max(esquerdo, direito), curso.forca)
+                if bloco == self._bloco.get(chave):
+                    return False
+                self._escrever(chave[0], _LADO_DO_BACKEND[chave[1]], bloco)
+                self._bloco[chave] = bloco
+                return True
+        del self._em_curso[chave]
+        self._voltar(chave[0], [chave[1]])
+        return True
+
+    def _voltar(self, uniq: str, lados: Sequence[str]) -> None:
+        """O lado volta ao efeito do perfil: pela sessão, ou à mão se outro canal a segura."""
+        blocos: dict[str, bytes] = {}
+        for lado in lados:
+            self._em_curso.pop((uniq, lado), None)
+            bloco = self._bloco.pop((uniq, lado), None)
+            if bloco is not None:
+                blocos[_LADO_DO_BACKEND[lado]] = bloco
+        if not self._cursos_de(uniq) and self._devolver(uniq):
+            return
+        if self._soltar_lado is not None:
+            for disco, bloco in blocos.items():
+                self._soltar_lado(uniq, disco, bloco)
+
+    def _cursos_de(self, uniq: str) -> list[str]:
+        return [lado for u, lado in self._em_curso if u == uniq]
+
+    def relogio(
+        self,
+        motor: TatoVivo,
+        agora: float,
+        uniqs: Sequence[str],
+        estado_de: Callable[[str], EstadoDoCanal | None],
+        receita: Receita,
+    ) -> int:
+        escritas = 0
+        for uniq in {u for u, _lado in self._em_curso}:
+            estado = estado_de(uniq) if uniq in uniqs else None
+            if estado is None:
+                self.soltar(uniq)
+                continue
+            if not decidir(CANAL_GATILHO, estado):
+                if _o_modo_cala_o_motor(estado):
+                    self.devolver(uniq, agora)
+                else:
+                    motor.contadores["soltos_ao_jogo"] += 1
+                    self.soltar(uniq)
+                continue
+            for lado in self._cursos_de(uniq):
+                if self._andar((uniq, lado), agora):
+                    escritas += 1
+                    motor.contadores["escritas"] += 1
+        return escritas
+
+    def soltar(self, uniq: str) -> None:
+        """O jogo tomou o gatilho, ou o controle saiu: o que o padrão escreveu deixou de valer."""
+        for lado in _LADO_DO_BACKEND:
+            self._em_curso.pop((uniq, lado), None)
+            self._bloco.pop((uniq, lado), None)
+        if self._largar is not None:
+            self._largar(uniq)
+
+    def devolver(self, uniq: str, agora: float) -> None:
+        """O controle volta ao efeito do perfil nos lados em que o padrão tocava."""
+        lados = self._cursos_de(uniq) or [
+            lado for u, lado in self._bloco if u == uniq]
+        if lados:
+            self._voltar(uniq, lados)
+
+    def devolver_tudo(self, agora: float) -> None:
+        for uniq in {u for u, _lado in self._em_curso} | {u for u, _lado in self._bloco}:
+            self.devolver(uniq, agora)
 
 
 REACAO_PULSA = "pulsa"
@@ -3280,14 +3464,50 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
     def a_corrida_quer(uniq: str, lado: str, agora: float) -> bool:
         return corrida.quer_o_lado(uniq, lado, agora)
 
-    def o_lado_tem_dono(uniq: str, lado: str) -> bool:
-        return do_momento(uniq, lado) or gatilho_vibra(uniq) or na_economia(uniq)
-
     radio_cede = radio_cede_do(daemon)
 
     def arma_de(uniq: str, lado: str) -> bytes | None:
         motor = motor_do(daemon)
         return None if motor is None else motor.armas_do_gatilho.de(uniq, lado)
+
+    def padrao_do_gatilho(uniq: str, lado: str, bloco: bytes) -> object:
+        escrever = getattr(controller, "set_game_trigger_for", None)
+        if not callable(escrever):
+            return False
+        sessao.tomar(uniq, CANAL_DO_PADRAO_NO_GATILHO)
+        return escrever(uniq, lado, bloco)
+
+    def padrao_no_gatilho_de(uniq: str) -> str | None:
+        motor = motor_do(daemon)
+        escolha = None if motor is None else motor.escolhas_de_imersao.get(norm_mac(uniq) or "")
+        return padroes_de_vibracao.padrao_no_gatilho(escolha, estilo_ativo(daemon))
+
+    def forca_do_estilo(uniq: str) -> float:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
+
+        chave = estilo_ativo(daemon)
+        degrau = FORCA_DO_DEGRAU.get(getattr(POR_CHAVE.get(chave or ""), "vibracao", ""), 1.0)
+        forca = min(degrau, FORCA_NA_ECONOMIA) if na_economia(uniq) else degrau
+        return forca * fator_da_cena(daemon)
+
+    def o_gatilho_tem_outro_dono(uniq: str, lado: str, agora: float) -> bool:
+        return do_momento(uniq, lado) or a_corrida_quer(uniq, lado, agora)
+
+    padrao_no_gatilho = AtuadorDoPadraoNoGatilho(
+        padrao_do_gatilho,
+        lambda uniq: sessao.soltar(uniq, CANAL_DO_PADRAO_NO_GATILHO),
+        padrao_no_gatilho_de,
+        forca_do_estilo,
+        lambda: estilo_ativo(daemon),
+        lambda uniq: sessao.largar(uniq, CANAL_DO_PADRAO_NO_GATILHO),
+        o_gatilho_tem_outro_dono,
+        soltar_lado,
+        arma_de,
+    )
+
+    def o_lado_tem_dono(uniq: str, lado: str) -> bool:
+        return (do_momento(uniq, lado) or gatilho_vibra(uniq) or na_economia(uniq)
+                or padrao_no_gatilho.toca(uniq, lado))
 
     def pintar(uniq: str, cor: tuple[int, int, int]) -> object:
         escrever = getattr(controller, "set_game_output_for", None)
@@ -3347,6 +3567,7 @@ def atuadores_de_producao(daemon: Any) -> list[Atuador]:
         ),
         AtuadorDosMotores(
             motores, padrao_de, forca_do_padrao, lambda: estilo_ativo(daemon), motores.largar),
+        padrao_no_gatilho,
     ]
 
 
@@ -5027,6 +5248,7 @@ __all__ = [
     "AtuadorDaLuz",
     "AtuadorDoDedo",
     "AtuadorDoGatilho",
+    "AtuadorDoPadraoNoGatilho",
     "AtuadorDoSom",
     "AtuadorDosMomentos",
     "AtuadorDosMotores",
