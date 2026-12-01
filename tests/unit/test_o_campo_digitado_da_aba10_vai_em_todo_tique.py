@@ -4,10 +4,9 @@
 A carga montada em fundo pode morrer na montagem; o campo que ia uma vez só por perfil ficava com
 o valor do desenho («Jogo um»). O campo sob o dedo e o de gesto no ar não se repintam.
 
-MORDIDAS:
-  * devolva a omissão por perfil ao `pacote` da 10: `test_o_segundo_tique_traz_o_jogo_e_o_estilo`;
-  * tire o `hef-em-voo` da guarda do alvo `valor` no `escrever`:
-    `test_o_campo_com_o_gesto_no_ar_nao_volta_atras`.
+MORDIDAS: a omissão por perfil de volta ao `pacote` da 10 reprova o segundo tique; sem o
+`hef-em-voo` na guarda do alvo `valor`, o gesto no ar volta atrás; sem o `&& !da_resposta` ou
+sem o `, true` do `_deu_certo`, a resposta não corrige o próprio campo (decisão [04] da 10).
 """
 from __future__ import annotations
 
@@ -107,6 +106,7 @@ PAGINA = """<html><body>
 <input type="text" id="livre" data-hef="editor.jogo" data-hef-alvo="valor" value="Jogo um">
 <input type="text" id="dedo" data-hef="editor.comando" data-hef-alvo="valor" value="digitado">
 <input type="text" id="voo" data-hef="editor.outro" data-hef-alvo="valor" value="escolhido">
+<input type="text" id="colado" data-hef="editor.colado" data-hef-alvo="valor" value="https://loja/app/9900010/">
 </body></html>"""
 
 ROTEIRO = """
@@ -121,6 +121,12 @@ ROTEIRO = """
   document.getElementById('voo').classList.remove('hef-em-voo');
   window.__hef.pintar({mesa: {'editor.outro': 'gravado'}});
   fora.pousou = document.getElementById('voo').value;
+  const colado = document.getElementById('colado');
+  colado.classList.add('hef-em-voo');
+  window.__hef.pintar({mesa: {'editor.colado': '9900010'}}, true);
+  fora.resposta = colado.value;
+  window.__hef.pintar({mesa: {'editor.colado': 'tique velho'}});
+  fora.tique_depois = colado.value;
   return JSON.stringify(fora);
 })()
 """
@@ -193,3 +199,28 @@ def test_o_campo_sob_o_dedo_guarda_o_que_se_digita(medido: dict) -> None:
 def test_o_campo_com_o_gesto_no_ar_nao_volta_atras(medido: dict) -> None:
     assert medido["voo"] == "escolhido", medido
     assert medido["pousou"] == "gravado", medido
+
+
+def test_a_resposta_do_gesto_corrige_o_proprio_campo_na_hora(medido: dict) -> None:
+    """A resposta do gesto pinta antes do pouso: o campo no ar recebe a forma canônica."""
+    assert medido["resposta"] == "9900010", medido
+    assert medido["tique_depois"] == "9900010", medido
+
+
+def test_o_piloto_marca_a_pintura_da_resposta() -> None:
+    import importlib
+
+    vivo = importlib.import_module("hefesto_dualsense4unix.interface.hefesto_vivo")
+    scripts: list[str] = []
+
+    class Piloto:
+        _deu_certo = vivo.Piloto._deu_certo
+
+        def __init__(self) -> None:
+            self.aplicados: list[str] = []
+
+        def _js(self, script: str) -> None:
+            scripts.append(script)
+
+    Piloto()._deu_certo("10-perfis.html", "editor.jogo", {"mesa": {"editor.jogo": "9900010"}})
+    assert scripts and scripts[-1].rstrip().endswith(", true)"), scripts
