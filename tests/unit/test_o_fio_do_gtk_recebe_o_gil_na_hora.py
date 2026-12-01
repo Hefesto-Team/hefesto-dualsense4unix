@@ -7,7 +7,7 @@ intervalo dentro do processo da janela, a volta dele na saída, e o fio principa
 pouco com dois fios ocupados.
 
 MORDIDA: sem o `sys.setswitchinterval` em `_o_processo_da_janela`, o intervalo lá dentro é o
-de fora e as duas primeiras réguas reprovam.
+de fora e as duas réguas reprovam.
 """
 from __future__ import annotations
 
