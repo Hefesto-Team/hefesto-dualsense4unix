@@ -18,6 +18,8 @@ from collections.abc import Sequence
 
 import typer
 
+from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
+
 _NIVEL_DO_TERMINAL = "WARNING"
 _VARIAVEL_DO_NIVEL = "HEFESTO_DUALSENSE4UNIX_LOG_LEVEL"
 
@@ -351,7 +353,7 @@ def version() -> None:
 
 @daemon_app.command("start")
 def daemon_start(
-    poll_hz: int = typer.Option(60, "--poll-hz", help="Frequência de poll HID em Hz."),
+    poll_hz: int = typer.Option(DEFAULT_POLL_HZ, "--poll-hz", help="Frequência de poll HID em Hz."),
     foreground: bool = typer.Option(
         True, "--foreground/--no-foreground", help="Rodar em primeiro plano."
     ),

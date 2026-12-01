@@ -387,7 +387,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT": (
         "Desliga a detecção de janela em foco (`HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT` em "
-        "`src/hefesto_dualsense4unix/cli/app.py:373`, "
+        "`src/hefesto_dualsense4unix/cli/app.py:375`, "
         "`HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT` em "
         "`src/hefesto_dualsense4unix/profiles/autoswitch.py:212`). Existe para o teste do "
         "autoswitch "
@@ -786,7 +786,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
         "(True) < "
         "esta env < `keyboard_emulation.flag`. Quem grava o flag é "
         "`save_keyboard_emulation`, e ele É chamado em produção "
-        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1815`, "
+        "(`save_keyboard_emulation` em `src/hefesto_dualsense4unix/daemon/lifecycle.py:1814`, "
         "dentro de "
         "`set_keyboard_emulation`, na "
         "borda que alterna o teclado em runtime — o endereço antigo, a linha 1300, caducou; "

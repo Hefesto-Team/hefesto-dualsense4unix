@@ -60,6 +60,7 @@ from dataclasses import dataclass, field
 from typing import Any, TypeVar, cast
 
 from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
+from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -102,7 +103,6 @@ TOKEN_DE_FABRICA_DO_EIXO: dict[str, str] = {
 
 MOUSE_EXPO = 1.6
 MOUSE_PX_PER_SEC_STEP = 125.0
-DEFAULT_POLL_HZ = 60
 
 TOUCHPAD_SENSITIVITY = 0.45
 
