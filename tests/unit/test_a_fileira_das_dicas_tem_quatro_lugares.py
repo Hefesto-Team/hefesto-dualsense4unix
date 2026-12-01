@@ -2,7 +2,8 @@
 
 Com menos dicas que ``CARTOES_VISIVEIS``, o ``html_das_dicas`` completa a fileira com as
 conferências certas e, faltando, com o lugar vago; o nome do lugar sem controle fica no centro.
-Tudo de mentira: a página num WebKit fora da tela, com o pintor do piloto.
+Tudo de mentira: a página num WebKit fora da tela, com o pintor do piloto, nas duas larguras
+(a fileira de quatro colunas e a de duas).
 
 MORDIDAS (01/12/2026, md5 conferido): sem o ``_os_lugares_livres``, reprovam a contagem e o
 alinhamento; sem o ``justify-content:center`` do ``.gc-item.off`` e da ``.gc-cabeca`` dele,
@@ -31,7 +32,7 @@ from tests.unit.test_a_conexoes_cabe_na_tela import (  # noqa: F401
 RAIZ = Path(__file__).resolve().parents[2]
 DESENHO = RAIZ / "mockup" / "08-conexoes.html"
 PUBLICADA = onde.pagina("08-conexoes.html", publicado=True)
-TAMANHO = (1280, 860)
+TAMANHOS = ((1280, 860), (940, 809))
 CERTOS = ("Suporte ao controle", "Pareamentos salvos")
 
 
@@ -73,8 +74,8 @@ return JSON.stringify({fileira, grade, vazios});
 })()"""
 
 
-def _medir(pagina: Path, certos: tuple[str, ...]) -> dict[str, Any]:
-    lidas = _no_webkit(pagina, TAMANHO, [
+def _medir(pagina: Path, certos: tuple[str, ...], tamanho: tuple[int, int]) -> dict[str, Any]:
+    lidas = _no_webkit(pagina, tamanho, [
         _pintar_as_dicas(html_das_dicas(_painel(3, certos), a08.icone_da_dica)), _LER])
     leitura = lidas[1]
     assert isinstance(leitura, dict), leitura
@@ -102,16 +103,19 @@ def _defeitos(leitura: dict[str, Any]) -> list[str]:
 
 
 @skip_sem_gi_real
+@pytest.mark.parametrize("tamanho", TAMANHOS)
 @pytest.mark.parametrize("certos", [CERTOS[:1], ()])
 def test_tres_dicas_ocupam_as_quatro_colunas_e_o_vazio_centra_no_desenho(
-        certos: tuple[str, ...]) -> None:
-    defeitos = _defeitos(_medir(DESENHO, certos))
-    assert defeitos == [], "\n".join(defeitos) + "\n" + json.dumps(certos)
+        certos: tuple[str, ...], tamanho: tuple[int, int]) -> None:
+    defeitos = _defeitos(_medir(DESENHO, certos, tamanho))
+    assert defeitos == [], "\n".join(defeitos) + "\n" + json.dumps([certos, tamanho])
 
 
 @skip_sem_gi_real
-def test_tres_dicas_ocupam_as_quatro_colunas_e_o_vazio_centra_na_pagina_publicada() -> None:
+@pytest.mark.parametrize("tamanho", TAMANHOS)
+def test_tres_dicas_ocupam_as_quatro_colunas_e_o_vazio_centra_na_pagina_publicada(
+        tamanho: tuple[int, int]) -> None:
     if ".cartao-vago" not in PUBLICADA.read_text(encoding="utf-8"):
         pytest.skip("o publicado da 08 ainda é o de antes; o `--publicar` é da costura")
-    defeitos = _defeitos(_medir(PUBLICADA, CERTOS[:1]))
+    defeitos = _defeitos(_medir(PUBLICADA, CERTOS[:1], tamanho))
     assert defeitos == [], "\n".join(defeitos)
