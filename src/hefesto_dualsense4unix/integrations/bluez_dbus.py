@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from hefesto_dualsense4unix.utils.lugar import lugar_de
+from hefesto_dualsense4unix.utils.texto_do_sysfs import LidoForaDoLaco
 
 SERVICO = "org.bluez"
 ADAPTADOR = "org.bluez.Adapter1"
@@ -1654,6 +1655,8 @@ class DonoVivo(LeitorDoBluez):
         self.toca_o_sistema = bool(getattr(barramento, "e_do_sistema", False))
         self._kernel = kernel
         self._lugares_de = lugares
+        self._enderecos_lidos = LidoForaDoLaco(self._ler_os_enderecos, None)
+        self._lugares_lidos = LidoForaDoLaco(self._ler_os_lugares, {})
         self._tranca = threading.Lock()
         self._tranca_da_foto = threading.Lock()
         self._objetos: dict[str, dict[str, dict[str, Any]]] = {}
@@ -1676,6 +1679,8 @@ class DonoVivo(LeitorDoBluez):
         self._fotografar()
         if self.toca_o_sistema:
             self._em_segundo_plano(self.conferir_os_lugares)
+        else:
+            self._em_segundo_plano(self._ler_o_kernel)
         return True
 
     def fechar(self) -> None:
@@ -1885,11 +1890,29 @@ class DonoVivo(LeitorDoBluez):
             return self._dono_do_bluez
 
     def _enderecos_do_kernel(self) -> Mapping[str, str] | None:
+        lido: Mapping[str, str] | None = self._enderecos_lidos.valor(self._selo_dos_adaptadores())
+        return lido
+
+    def _lugares(self) -> Mapping[str, str]:
+        lido: Mapping[str, str] = self._lugares_lidos.valor(self._selo_dos_adaptadores())
+        return lido
+
+    def _selo_dos_adaptadores(self) -> tuple[str, ...]:
+        """Os adaptadores da foto: o que muda quando um adaptador chega ou sai."""
+        with self._tranca:
+            return tuple(sorted(c for c, ifs in self._objetos.items() if ADAPTADOR in ifs))
+
+    def _ler_o_kernel(self) -> None:
+        selo = self._selo_dos_adaptadores()
+        self._enderecos_lidos.ler_agora(selo)
+        self._lugares_lidos.ler_agora(selo)
+
+    def _ler_os_enderecos(self) -> Mapping[str, str] | None:
         if self._kernel is not None:
             return self._kernel()
         return enderecos_pelo_kernel() if self.toca_o_sistema else None
 
-    def _lugares(self) -> Mapping[str, str]:
+    def _ler_os_lugares(self) -> Mapping[str, str]:
         if self._lugares_de is not None:
             return self._lugares_de()
         return lugares_dos_adaptadores() if self.toca_o_sistema else {}
