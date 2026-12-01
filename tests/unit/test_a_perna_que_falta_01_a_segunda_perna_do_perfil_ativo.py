@@ -340,7 +340,11 @@ def test_o_salvar_grava_com_o_daemon_calado(a_maquina_do_usuario: pathlib.Path) 
 def test_com_a_cura_arrancada_os_tres_do_rodape_recusam(
     a_maquina_do_usuario: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A MORDIDA 1, que vale para os TRÊS — porque a cura foi a mesma."""
+    """A MORDIDA 1, que vale para o Aplicar e o Exportar — porque a cura foi a mesma.
+
+    O Salvar sem perfil ativo grava no padrão do computador, sem recusa e sem tocar o perfil
+    (D-0112-QUEM-MANDA-NO-CONTROLE).
+    """
     monkeypatch.setattr(
         pac_perfil,
         "nome_do_ativo",
@@ -349,11 +353,12 @@ def test_com_a_cura_arrancada_os_tres_do_rodape_recusam(
     ctx = _ctx_do_daemon_calado()
     bytes_antes = a_maquina_do_usuario.read_bytes()
 
-    for gesto in (rodape.aplicar, rodape.salvar, rodape.exportar):
+    for gesto in (rodape.aplicar, rodape.exportar):
         with pytest.raises((ValueError, RuntimeError)) as erro:
             gesto(ctx, {}, _PonteDoRodape())
         assert "perfil" in str(erro.value).lower(), (
             f"{gesto.__name__} recusou por outra razão: {erro.value}")
+    rodape.salvar(ctx, {}, _PonteDoRodape())
 
     assert a_maquina_do_usuario.read_bytes() == bytes_antes, (
         "a recusa arrancada ainda assim escreveu — a régua não mede o que diz")

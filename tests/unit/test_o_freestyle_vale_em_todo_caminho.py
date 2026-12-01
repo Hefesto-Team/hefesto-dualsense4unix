@@ -370,7 +370,7 @@ def test_os_tres_gestos_sem_perfil_ativo_agem_no_freestyle(
     assert "o perfil Freestyle" in dicas["rodape.exportar"]
 
 
-@pytest.mark.parametrize("gesto", ["aplicar", "salvar", "exportar"])
+@pytest.mark.parametrize("gesto", ["aplicar", "exportar"])
 def test_sem_freestyle_no_disco_os_tres_recusam_dizendo(
     semeadura_ligada: None, tmp_path: Path, gesto: str,
 ) -> None:
@@ -388,6 +388,27 @@ def test_sem_freestyle_no_disco_os_tres_recusam_dizendo(
     assert ponte.enviados == [] and ponte.salvar_pedido == []
     assert not levado.exists()
     assert list(profiles_dir().glob("*.json")) == []
+
+
+def test_sem_perfil_ativo_o_salvar_grava_no_computador_e_nao_inventa_perfil(
+    semeadura_ligada: None, tmp_path: Path,
+) -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: sem perfil ativo o Salvar grava no computador, sem recado.
+
+    Nenhum perfil nasce, e o Freestyle apagado não volta.
+    MORDIDA: devolva a recusa do Salvar sem perfil e ele levanta.
+    """
+    from hefesto_dualsense4unix.interface.pacotes import rodape
+    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
+
+    loader.load_all_profiles()
+    (profiles_dir() / loader.ARQUIVO_DO_PADRAO).unlink()
+    ponte = _PonteDoRodape(salva=str(tmp_path / "levado.json"))
+
+    rodape.salvar(_ctx_sem_perfil(), {}, ponte)
+
+    assert list(profiles_dir().glob("*.json")) == []
+    assert caminho_da_maquina().is_file(), "o Salvar sem perfil não gravou o computador"
 
 
 def _gatilhos(dados: dict[str, Any]) -> dict[str, Any]:

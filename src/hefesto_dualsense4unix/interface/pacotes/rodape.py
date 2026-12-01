@@ -181,8 +181,8 @@ def salvar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     perguntar (a interface nova é de ação imediata, decisão de 01/09).
     Salvar com outro nome é o "Duplicar" da aba Perfis.
 
-    SEM PERFIL ATIVO E SEM ESCOLHA, RECUSA apontando a aba Perfis
-    (:func:`perfil_do_rodape`, sem a perna do Freestyle desde 01/10/2026).
+    SEM PERFIL ATIVO, REGRAVA O PADRÃO DO COMPUTADOR, sem recado
+    (D-0112-QUEM-MANDA-NO-CONTROLE, :func:`_salvar_o_computador`).
 
     PELO FUNIL DOS GESTOS DE CAMPO, desde 02/10/2026
     (O-APLICAR-E-O-SALVAR-JA-ATUALIZAM-01): :func:`perfil.gravar_e_reaplicar`
@@ -193,14 +193,29 @@ def salvar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """
     ctx = _esperar_o_servico_que_reinicia(ctx, p)
     nome = perfil_do_rodape(ctx.state)
+    if not nome:
+        _salvar_o_computador()
+        perfil.a_volta_do_perfil(ctx, p)
+        _recado(perfil.com_a_carona())
+        return None
     draft = _draft_do_ativo(nome)
     if draft is None:
-        raise ValueError("salvar: não há perfil ativo. Escolha um na aba Perfis.")
+        raise ValueError(f"salvar: o perfil {nome} não abre. Escolha outro na aba Perfis.")
     perfil.gravar_e_reaplicar(
         draft.to_profile(nome, priority=draft.source_priority), ctx, p)
     perfil.a_volta_do_perfil(ctx, p)
     _recado(perfil.com_a_carona())
     return None
+
+
+def _salvar_o_computador() -> None:
+    """O Salvar sem perfil ativo: o padrão do computador regravado como o disco o tem."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import o_computador
+    from hefesto_dualsense4unix.utils.maquina import gravar_o_computador
+
+    if not gravar_o_computador(o_computador().model_dump(mode="json")):
+        raise RuntimeError("salvar: o padrão do computador não foi regravado.")
 
 
 @gesto("*", "salvar-e-aplicar", grava="gravar_e_reaplicar")
