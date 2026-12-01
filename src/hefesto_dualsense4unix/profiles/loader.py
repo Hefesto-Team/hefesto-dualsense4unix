@@ -542,6 +542,39 @@ def o_personalizado_vira_freestyle(dest_dir: Path | None = None) -> Path | None:
     return copia
 
 
+def _o_solto_de_um_molde(perfil: Profile) -> bool:
+    if perfil.estilo or perfil.match.type != "manual" or not perfil.button_actions:
+        return False
+    return any(re.fullmatch(re.escape(m.nome) + r"( \d+)?", perfil.name) for m in MOLDES_DE_PERFIL)
+
+
+def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
+    """O solto de um molde que só um jogo aponta vira o arranjo do jogo e sai, com a cópia."""
+    from hefesto_dualsense4unix.utils import maquina
+
+    perfis = [p for p in _ler_todos_os_perfis(copiar=True) if p.name != NOME_DO_PADRAO]
+    computador = ""
+    with contextlib.suppress(Exception):
+        mouse = maquina.carregar_maquina().computador.global_.mouse
+        computador = (mouse.point_and_click if mouse is not None else None) or ""
+    levados: list[str] = []
+    for solto in (p for p in perfis if _o_solto_de_um_molde(p)):
+        alvo = f"perfil:{solto.name}"
+        quem = [p for p in perfis if p.mouse is not None and p.mouse.point_and_click == alvo
+                and p.name != solto.name]
+        jogo = quem[0] if len(quem) == 1 else None
+        if jogo is None or jogo.mouse is None or not jogo.estilo or computador == alvo:
+            continue
+        jogo = jogo.model_copy(update={
+            "button_actions": {**(jogo.button_actions or {}), **(solto.button_actions or {})},
+            "mouse": jogo.mouse.model_copy(update={"point_and_click": f"perfil:{jogo.name}"})})
+        save_profile(jogo, origem="o_point_and_click_solto_vai_ao_jogo")
+        delete_profile(solto.name)
+        levados.append(solto.name)
+        logger.info("point_and_click_solto_foi_ao_jogo", solto=solto.name, jogo=jogo.name)
+    return levados
+
+
 def o_perfil_de_fora_do_jogo() -> str | None:
     """O nome do «Freestyle» quando ele está no disco; `None` quando não."""
     _maybe_seed_presets()
@@ -1335,6 +1368,8 @@ def _maybe_seed_presets() -> None:
             migrar_generos_para_estilos_de_jogo()
         with contextlib.suppress(Exception):
             enxugar_perfis_de_jogo()
+        with contextlib.suppress(Exception):
+            o_point_and_click_solto_vai_ao_jogo()
         with contextlib.suppress(Exception):
             o_mudo_do_microfone_vai_para_o_controle()
         o_carimbo_da_escolha_ganha_o_nome_novo()
