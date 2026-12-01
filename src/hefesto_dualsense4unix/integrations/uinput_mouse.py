@@ -59,6 +59,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any, TypeVar, cast
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -88,9 +89,6 @@ DEFAULT_SCROLL_SPEED = 1
 
 MOUSE_SPEED_MIN, MOUSE_SPEED_MAX = 1, 12
 SCROLL_SPEED_MIN, SCROLL_SPEED_MAX = 1, 5
-
-LIMIAR_DO_GATILHO = 0.35
-TRIGGER_PRESS_THRESHOLD = math.ceil(LIMIAR_DO_GATILHO * 255)
 
 EIXO_ESQUERDO = "l3_direcao"
 EIXO_DIREITO = "r3_direcao"
@@ -131,7 +129,7 @@ EDGE_KEY_MAP: dict[str, str] = {
 
 def gatilho_apertado(bruto: int) -> bool:
     """O gatilho de curso `bruto` (0-255) conta como apertado? O DONO da pergunta."""
-    return bruto >= TRIGGER_PRESS_THRESHOLD
+    return bruto >= LIMIAR_DO_GATILHO
 
 
 PRECISAO_DO_GATILHO = 127
@@ -544,7 +542,7 @@ class UinputMouseDevice:
         Args:
             lx, ly, rx, ry: sticks esquerdo e direito (0-255); cada um faz o que a linha dele
                     diz (`__CURSOR__` move, `__ROLAGEM__` rola; os dois na mesma ação somam).
-            l2, r2: trigger analógico (0-255) — a partir de TRIGGER_PRESS_THRESHOLD
+            l2, r2: trigger analógico (0-255) — a partir do LIMIAR_DO_GATILHO
                     o botão `l2`/`r2` conta como apertado, e a LINHA dele
                     na tabela diz o que sai (cada gatilho tem a sua).
             buttons: conjunto canônico Hefesto - DualSense4Unix pressionado agora.
@@ -1021,7 +1019,6 @@ __all__ = [
     "EDGE_KEY_MAP",
     "EIXO_DIREITO",
     "EIXO_ESQUERDO",
-    "LIMIAR_DO_GATILHO",
     "MOUSE_EXPO",
     "MOUSE_PX_PER_SEC_STEP",
     "MOVE_DEADZONE",
@@ -1033,7 +1030,6 @@ __all__ = [
     "TOKEN_ROLAGEM",
     "TOUCHPAD_SENSITIVITY",
     "TRAVA_SEM_NOTICIA_S",
-    "TRIGGER_PRESS_THRESHOLD",
     "AjusteDoCursor",
     "CursorDoToque",
     "UinputMouseDevice",
