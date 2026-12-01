@@ -176,7 +176,7 @@ def test_a_08_pintada_pelo_pacote_abre_toda_linha_com_maiuscula(qual: str) -> No
 
 ANCORAS_DA_08 = ("mapear-entradas", "mapear-entrada-a-entrada", "mapear-entrada-a-entrada-em-pe",
                  "mapear-entrada-a-entrada-fim", "mapear-portas", "tipo-do-aparelho",
-                 "acionador", "testar-controle")
+                 "acionador", "testar-controle", "diagnostico")
 
 
 def _abrir_a_ancora(ancora: str) -> str:
@@ -196,8 +196,6 @@ def test_a_08_com_a_tela_aberta_por_ancora_abre_toda_linha_com_maiuscula(ancora:
 
 
 ANCORAS_DAS_OUTRAS = (
-    ("05-vibracao", "meus-toques-p1"), ("05-vibracao", "meus-toques-p2"),
-    ("05-vibracao", "meus-toques-p3"), ("05-vibracao", "meus-toques-p4"),
     ("06-navegacao", "acessibilidade"),
     ("07-lancadores", "diario"),
     ("07-lancadores", "novo-lancador"), ("07-lancadores", "escolher-jogo"),

@@ -6129,6 +6129,47 @@ SEM_ECO = tuple(RAZAO_DO_SEM_ECO)
 
 
 CERTO = "✓"
+_SVG_DO_SELO = (
+    '<svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" '
+    'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" '
+    'aria-hidden="true">{}</svg>')
+_TRACOS_DO_SELO = {
+    'Mic': (
+        '<rect x="9" y="2.2" width="6" height="11" rx="3"/>'
+        '<path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18.2v3.2"/>'
+    ),
+    'Som': (
+        '<path d="M4 9.2v5.6h3.6L13 19V5L7.6 9.2H4z"/>'
+        '<path d="M16.6 9.4a3.6 3.6 0 0 1 0 5.2M19.4 6.8a7.4 7.4 0 0 1 0 10.4"/>'
+    ),
+    'Visto como': (
+        '<path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1'
+        'L16 16H8l-1.7 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7 7.5z"/>'
+        '<path d="M7.5 10.5v3M6 12h3"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/>'
+    ),
+    'Apoia': (
+        '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/>'
+        '<path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
+    ),
+    'USB': (
+        '<path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/>'
+        '<path d="M12 16.5V21"/>'
+    ),
+    'BT': (
+        '<path d="M12 21v-8"/><circle cx="12" cy="10.5" r="2"/>'
+        '<path d="M7.4 5.6a8 8 0 0 0 0 9.8M16.6 5.6a8 8 0 0 1 0 9.8"/>'
+    ),
+    'bateria': (
+        '<rect x="2.5" y="7" width="17" height="10" rx="2"/>'
+        '<path d="M22 10.5v3"/><path d="M5.5 10v4M8.5 10v4M11.5 10v4"/>'
+    ),
+    'Diagnóstico': (
+        '<path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/>'
+        '<path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/>'
+        '<circle cx="19" cy="11" r="2"/>'
+    ),
+}
+ICONES_DO_SELO = {nome: _SVG_DO_SELO.format(tracos) for nome, tracos in _TRACOS_DO_SELO.items()}
 MODO_NATIVO = "Nativo"
 MODO_PELO_HEFESTO = "Pelo Hefesto"
 
@@ -6140,13 +6181,16 @@ def selo_do_estado(rotulo: str, valor: str = "", estado: str = "ok", dica: str =
     O valor ganha a primeira letra maiúscula aqui, o dono único («Mudo», «Sem ponte»): ele fica
     sozinho à direita da linha, e a tela abre todo texto com maiúscula (19/10/2026).
     """
-    miolo = html.escape(rotulo)
+    icone = ICONES_DO_SELO.get(rotulo, "")
+    miolo = icone or html.escape(rotulo)
+    if icone:
+        dica = f"{rotulo}. {dica}" if dica else rotulo
     if valor:
         miolo += f" <b>{html.escape(valor[:1].upper() + valor[1:])}</b>"
     if estado == "ok":
         miolo += f' <i class="certo">{CERTO}</i>'
     classe = f"est {estado}" if estado else "est"
-    titulo = f' title="{html.escape(dica, quote=True)}"' if dica else ""
+    titulo = f' data-dica="{html.escape(dica, quote=True)}"' if dica else ""
     return f'<span class="{classe}"{titulo}>{miolo}</span>'
 
 
@@ -6209,20 +6253,30 @@ def estado_do_controle(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any]
     else:
         som = selo_do_estado("Som")
 
-    modo_da_linha = selo_do_estado("Modo de conexão",
-                                   modo if modo is not None else modo_da_fileira(st), "")
+    modo_lido = modo if modo is not None else modo_da_fileira(st)
+    modo_da_linha = ""
     visto = selo_do_estado(
-        "Visto como", apoia_o or str(eu.get("mascara") or TRAVESSAO_DA_LINHA), "")
+        "Visto como", apoia_o or str(eu.get("mascara") or TRAVESSAO_DA_LINHA), "",
+        f"O jogo vê este controle assim. Modo de conexão: {modo_lido}")
 
     return {"est-mic": mic, "est-som": som, "est-modo": modo_da_linha, "est-visto": visto}
 
 
 def nome_com_a_bateria(rotulo: str, pct: object) -> str:
-    """«Cosmic Red • BT • 85%» — o rótulo curto e a carga, quando é lida."""
+    """O plástico, o ícone da via e o da bateria com a carga; a dica diz tudo por extenso."""
     bateria = _texto_da_bateria(pct)
-    if not rotulo or not bateria or bateria == TRAVESSAO_DA_LINHA:
-        return rotulo
-    return f"{rotulo}{_PONTO}{html.escape(bateria)}"
+    lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
+    cabeca, _, via = rotulo.rpartition(_PONTO.strip() + " ")
+    if via not in ICONES_DO_SELO:
+        return f"{rotulo}{_PONTO}{html.escape(bateria)}" if rotulo and lida else rotulo
+    fala = [re.sub(r"<[^>]+>", "", cabeca).strip(),
+            "pelo cabo (USB)" if via == "USB" else "pelo rádio (BT)"]
+    miolo = f"{cabeca}{ICONES_DO_SELO[via]}"
+    if lida:
+        miolo += f'{ICONES_DO_SELO["bateria"]}{html.escape(bateria)}'
+        fala.append(f"bateria {bateria}")
+    dica = html.escape(" · ".join(f for f in fala if f), quote=True)
+    return f'<span class="gn-tudo" data-dica="{dica}">{miolo}</span>'
 
 
 TRAVESSAO_DA_LINHA = "—"
@@ -6452,12 +6506,6 @@ PREFIXO_DO_TESTE = "tc-"
 CAMPOS_DO_TESTE = ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho")
 COR_DO_VISTO = "{fill:#bd93f9}"
 COR_DO_GLIFO_VISTO = "{color:#bd93f9}"
-DICA_DO_TESTAR = "Mede os analógicos, os botões, os motores e o firmware"
-LINHA_DO_TESTE_NO_CARTAO = (
-    '<span class="gc-est"><span class="est">Teste<a class="btn roxo" href="#testar-controle" '
-    f'data-gesto="testar-controle" data-dica="{DICA_DO_TESTAR}" style="margin-left:auto;'
-    'height:20px;padding:0 10px;font-size:11px;display:inline-flex;align-items:center;'
-    f'text-decoration:none">{TITULO_DO_TESTE}</a></span></span>')
 TITULO_DO_APOIO = "Apoia"
 NINGUEM_APOIA = "Ninguém"
 NUMERO_DO_APOIO = "Apoio"
@@ -6473,10 +6521,11 @@ def dica_do_numero_do_apoio(principal: str) -> str:
 def linha_do_apoio_no_cartao(opcoes: str = "") -> str:
     """A linha «Apoia» do cartão: a lista dos outros controles, para escolher quem este ajuda."""
     return (
-        f'<span class="gc-est"><span class="est">{TITULO_DO_APOIO}'
+        f'<span class="gc-est"><span class="est" data-dica="{TITULO_DO_APOIO}">'
+        f'{ICONES_DO_SELO[TITULO_DO_APOIO]}'
         '<select class="pronto" data-gesto="apoio-de" data-campo="apoio-opcoes" '
         'data-hef-alvo="html" aria-label="Apoia o controle de" '
-        f'data-dica="{DICA_DO_APOIO}" style="margin-left:auto;height:21px;line-height:1.2;'
+        f'data-dica="{DICA_DO_APOIO}" style="margin-left:auto;height:24px;line-height:1.2;'
         f'width:{LARGURA_DA_LISTA_DO_APOIO}px">{opcoes}</select></span></span>')
 
 
@@ -6890,6 +6939,13 @@ def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     if not uniq:
         raise ValueError("testar-controle: o clique não disse em qual controle")
     comecar_o_teste(uniq)
+
+
+@gesto("08-conexoes.html", "diagnostico")
+def diagnostico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Diagnóstico» no cartão: a janela abre para aquele controle."""
+    if not _uniq(o):
+        raise ValueError("diagnostico: o clique não disse em qual controle")
 
 
 @gesto("08-conexoes.html", "teste-quem")

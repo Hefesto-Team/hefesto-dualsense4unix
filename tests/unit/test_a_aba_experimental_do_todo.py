@@ -1,15 +1,11 @@
-"""A aba Experimental do todo (a 07, antes «Lançadores»): fila dos lançadores, três botões cada.
+"""A aba Experimental do todo (a 07): fila dos lançadores, três botões cada.
 
-O cartão por lançador saiu. Cada lançador é uma fila com o nome, os jogos achados e exatamente três
-botões: «Identificar», «Criar perfis» e «Configurar». Achado, só o «Identificar» fica apagado; não
-achado, só ele fica aceso. Nenhum «Abrir», nenhum «?», nenhum aviso fixo. A janela dos
-impedimentos só se alcança por «Configurar» da Steam, e a tira chama a aba de «Experimental».
-
-Só o desenho (`mockup/07-lancadores.html`); a segunda passagem liga o produto.
-
-MORDIDAS (executadas aqui): devolver o «Abrir» a uma fila, acender os três de um não achado, tirar
-um botão, devolver o gesto a um apagado ou devolver o `span.ajuda` reprova a régua; o clique que não
-abre a janela reprova no Chrome.
+Cada lançador é uma fila com o nome, os jogos achados e três botões: «Identificar», «Criar perfis»
+e a engrenagem de «Configurar» (ícone com o nome em `aria-label` e o que faz na dica). Achado, só o
+«Identificar» fica apagado; não achado, só ele fica aceso. Nenhum «Abrir», «?» nem aviso fixo.
+A janela dos impedimentos só se alcança por «Configurar» da Steam; a tira diz «Experimental».
+MORDIDAS: devolver o «Abrir», acender os três de um não achado, tirar um botão, devolver o gesto a
+um apagado, trocar a engrenagem pela palavra ou devolver o `span.ajuda` reprova a régua.
 """
 
 from __future__ import annotations
@@ -41,6 +37,11 @@ def _filas(doc: str) -> dict[str, str]:
     return {chave: (ausente + "|" + botoes) for ausente, chave, botoes in achadas}
 
 
+def _rotulo(atributos: str, miolo: str) -> str:
+    nome = re.search(r'aria-label="([^"]+)"', atributos)
+    return nome.group(1) if nome else re.sub(r"<[^>]+>", "", miolo).strip()
+
+
 def _problemas(doc: str) -> list[str]:
     falta: list[str] = []
     filas = _filas(doc)
@@ -48,10 +49,15 @@ def _problemas(doc: str) -> list[str]:
         falta.append(f"filas {sorted(filas)}, e o desenho tem {sorted(ACHADOS | NAO_ACHADOS)}")
     for chave, bloco in filas.items():
         ausente, botoes = bloco.split("|", 1)
-        pecas = re.findall(r'<(?:button|a|span) class="btn mini( apagado)?"([^>]*)>([^<]+)', botoes)
+        pecas = [(apagado, resto, _rotulo(resto, miolo)) for _, apagado, resto, miolo in re.findall(
+            r'<(button|a|span) class="btn mini( apagado)?"([^>]*)>(.*?)</\1>', botoes, flags=re.S)]
         if [r for _, _, r in pecas] != ROTULOS:
             falta.append(f"{chave}: os botões não são {ROTULOS}")
             continue
+        engrenagem = pecas[2][1]
+        if not ("data-icone" in engrenagem and 'data-dica="Configurar: ' in engrenagem
+                and "<svg" in botoes.split("data-icone", 1)[1]):
+            falta.append(f"{chave}: o «Configurar» não é a engrenagem com a dica")
         for (apagado, resto, _), gesto in zip(pecas, GESTOS, strict=True):
             deve_apagar = (gesto == "identificar-lancador") == (chave in ACHADOS)
             if bool(apagado) != deve_apagar:
@@ -89,18 +95,25 @@ def test_a_regua_morde_o_abrir_o_acender_o_botao_errado_e_o_ponto_de_interrogaca
     com_abrir = doc.replace('<span class="lf-botoes">', f'<span class="lf-botoes">{abrir}', 1)
     assert any("Abrir" in p for p in _problemas(com_abrir))
     heroic = doc.index('data-lancador="heroic"')
-    apagado = '<span class="btn mini apagado" aria-disabled="true">Configurar</span>'
-    pos = doc.index(apagado, heroic)
-    aceso = (doc[:pos] + '<a class="btn mini" href="#lanc-conf" data-gesto="configurar-lancador"'
-             ' data-v="heroic">Configurar</a>' + doc[pos + len(apagado):])
+    apagado = re.compile(r'<span class="btn mini apagado" aria-disabled="true" data-icone '
+                         r'aria-label="Configurar"[^>]*>.*?</span>', re.S)
+    achado = apagado.search(doc, heroic)
+    pos, fim = achado.start(), achado.end()
+    dica = re.search(r'data-dica="[^"]+"', achado.group(0)).group(0)
+    aceso = (doc[:pos] + '<a class="btn mini" href="#lanc-conf" data-gesto="configurar-lancador" '
+             f'data-v="heroic" data-icone aria-label="Configurar" {dica}><svg></svg></a>'
+             + doc[fim:])
     assert any("heroic: configurar-lancador aceso" in p for p in _problemas(aceso))
-    com_gesto = (doc[:pos] + '<a class="btn mini apagado" aria-disabled="true" href="#lanc-conf" '
-                 'data-gesto="configurar-lancador" data-v="heroic">Configurar</a>'
-                 + doc[pos + len(apagado):])
+    com_gesto = (doc[:pos] + f'<a class="btn mini apagado" aria-disabled="true" href="#lanc-conf" '
+                 f'data-gesto="configurar-lancador" data-v="heroic" data-icone '
+                 f'aria-label="Configurar" {dica}><svg></svg></a>' + doc[fim:])
     assert any("heroic: configurar-lancador apagado ainda dispara" in p
                for p in _problemas(com_gesto))
-    sem_botao = doc.replace('<a class="btn mini" href="#lanc-conf" data-gesto="configurar-lancador"'
-                            ' data-v="lutris">Configurar</a>', "")
+    palavra = '<span class="btn mini apagado" aria-disabled="true">Configurar</span>'
+    com_palavra = doc[:pos] + palavra + doc[fim:]
+    assert any("não é a engrenagem" in p for p in _problemas(com_palavra))
+    sem_botao = re.sub(r'<a class="btn mini" href="#lanc-conf" data-gesto="configurar-lancador" '
+                       r'data-v="lutris"[^>]*>.*?</a>', "", doc, count=1, flags=re.S)
     assert any(p.startswith("lutris: os botões") for p in _problemas(sem_botao))
     com_span = doc.replace('<div class="miolo">', '<div class="miolo"><span class="ajuda">?</span>')
     assert any("«?»" in p for p in _problemas(com_span))

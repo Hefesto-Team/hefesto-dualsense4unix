@@ -210,12 +210,27 @@ def _botao(gesto: str, rotulo: str, destino: str, chave: str, ativo: bool) -> st
 
     O ``pointer-events:none`` só barra o mouse: o Enter num botão focado e o ``click()`` da ponte
     ainda o disparavam. O que não tem gesto não tem o que disparar (o mesmo do ⋮ apagado).
+    O botão de ícone leva o nome em ``aria-label`` e o que faz na dica.
     """
+    icone = _ICONES_DOS_BOTOES.get(gesto)
+    if icone is None:
+        rosto, extra, classe = rotulo, "", "btn mini"
+    else:
+        rosto = icone()
+        extra = (f' data-icone aria-label="{_a(rotulo)}" '
+                 f'data-dica="{_a(_DICAS_DOS_BOTOES[gesto])}"')
+        classe = "btn mini"
     if not ativo:
-        return f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
+        return f'<span class="{classe} apagado" aria-disabled="true"{extra}>{rosto}</span>'
     if gesto == "identificar-lancador":
-        return f'<button class="btn mini" data-gesto="{gesto}" data-v="{_a(chave)}">{rotulo}</button>'
-    return f'<a class="btn mini" href="{destino}" data-gesto="{gesto}" data-v="{_a(chave)}">{rotulo}</a>'
+        return (f'<button class="{classe}" data-gesto="{gesto}" data-v="{_a(chave)}"{extra}>'
+                f'{rosto}</button>')
+    return (f'<a class="{classe}" href="{destino}" data-gesto="{gesto}" data-v="{_a(chave)}"{extra}>'
+            f'{rosto}</a>')
+
+
+_DICAS_DOS_BOTOES = {'identificar-lancador': 'Identificar: achar este lançador nesta máquina', 'criar-perfil-para-um-jogo': 'Criar perfis: um perfil para cada jogo escolhido', 'configurar-lancador': 'Configurar: onde ele está, as pastas dos jogos e os perfis'}
+_ICONES_DOS_BOTOES = {'configurar-lancador': lambda: _engrenagem()}
 
 
 def _fila_que_virou_html(fila: Fila) -> str:

@@ -393,6 +393,42 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
   .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
+
+  .gc-cabeca{border-bottom:0}
+  .gc-resumo{border-top:0}
+  .gc-est{border-bottom:0}
+  .gc-est[data-campo="est-modo"]{display:none}
+  .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
+  .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
+    font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+  .gn-tudo{display:inline-flex;align-items:center;gap:5px;min-height:24px;max-width:100%}
+  .gn-tudo .gi{width:13px;height:13px}
+  .gn-tudo .gi.emo{width:auto;height:auto;font-size:12px}
+  .gc-nome .pt{display:none}
+  .gc-pe{display:flex;padding-top:6px}
+  .gc-diag{flex:1;height:28px;gap:7px;justify-content:center;text-decoration:none;font-size:12px}
+  .gc-diag .gi{color:currentColor}
+  .gc-item.off .gc-pe{display:none}
+  .dg-cx{width:600px}
+  .dg-corpo{gap:6px;overflow-y:auto}
+  .dg-resumo{font-size:12.5px;color:var(--orange);font-weight:600;margin-bottom:2px}
+  .dg-sep{font-size:11.5px;color:var(--texto-suave);margin-top:8px}
+  .dg-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;
+    border:1px solid var(--border-sutil);border-radius:8px;background:var(--app-bg)}
+  .dg-l.warn{border-color:var(--orange)}
+  .dg-st{flex:none;display:flex}
+  .dg-l.warn .dg-st{color:var(--orange)}
+  .dg-l.ok .dg-st{color:var(--green)}
+  .dg-st .gi{width:18px;height:18px}
+  .dg-o{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .dg-o b{font-size:12.5px;color:var(--fg)}
+  .dg-o small{font-size:11.5px;color:var(--texto-suave);line-height:1.35}
+  .dg-l .btn{flex:none;height:28px;text-decoration:none}
+  .dg-l.ok{min-height:36px}
+  .dg-rod{padding-top:4px}
+
+  .gc-resumo{padding-top:2px}
+  .gc-est .est{height:27px;gap:8px}
   .ferramentas .btn{width:100%;height:28px;display:flex;align-items:center;justify-content:center;
                     gap:7px;padding:0 10px;white-space:nowrap}
   .ferramentas .i.ds{width:21px}
@@ -777,8 +813,9 @@ def linha_do_controle(c):
               </div>
             </div>
             <div class="gc-resumo">
-{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.linha_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}{_pacote08.LINHA_DO_TESTE_NO_CARTAO}
+{chr(10).join(f'              <span class="gc-est" data-campo="{k}" data-hef-alvo="html">{estado.get(k, TRAVESSAO)}</span>' for k in ESTADOS_DA_LINHA)}{_pacote08.linha_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}
             </div>
+            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle, e avisa do firmware"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a></div>
           </div>'''
 
 
@@ -2542,6 +2579,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
           <div class="ext-vaga" data-campo="externos-lista" data-hef-alvo="html"><i class="nada"></i></div>
           <div class="ext-vaga" data-campo="extensoes-lista" data-hef-alvo="html"><i class="nada"></i></div>
         </div>
+        <div class="tela-nova" id="diagnostico"><div class="tn-cx dg-cx" role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="tn-topo"><span class="tn-tit">Diagnóstico</span><select class="ac-quem" aria-label="Qual controle" data-gesto="diagnostico-quem"><option selected>Cosmic Red</option><option>Starlight Blue</option></select><a class="tn-x" href="#" data-dica="Fechar">×</a></div><div class="tn-corpo dg-corpo"><div class="dg-resumo">2 coisas pedem atenção</div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Firmware 0x0110</b><small>Há a 0x0118. A atualização sai do PlayStation ou do programa da Sony</small></span><a class="btn" href="#" data-gesto="diagnostico-firmware">Como atualizar</a></div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Analógico esquerdo</b><small>Parado, marca 6% de desvio: o personagem anda sozinho em alguns jogos</small></span><button class="btn verde" data-gesto="diagnostico-corrigir" data-v="zona-morta">Corrigir</button></div><div class="dg-sep">Tudo certo</div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Bateria</b><small>100%, carregando pelo cabo</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Conexão</b><small>USB, 1000 leituras por segundo</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Analógico direito e gatilhos</b><small>Desvio de 1%; L2 e R2 vão até o fim</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Motores, háptica, luz e som</b><small>Responderam ao último pedido</small></span></div></div><div class="tn-rod dg-rod"><a class="btn" href="#testar-controle" data-gesto="testar-controle" data-dica="Aperte cada botão e mexa cada analógico, com o desenho acendendo">Testar à mão</a><button class="btn" data-gesto="diagnostico-de-novo">Procurar de novo</button><button class="btn" data-gesto="diagnostico-copiar" data-dica="Copia o resultado, sem a identidade do controle">Copiar o resultado</button></div></div></div>
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>

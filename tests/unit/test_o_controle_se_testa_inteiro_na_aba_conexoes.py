@@ -326,9 +326,11 @@ def test_a_ficha_copiada_nao_leva_o_endereco(a08: Any, monkeypatch: pytest.Monke
     assert "aa:bb:cc" not in copiado[0].lower() and "aabbcc" not in copiado[0].lower()
 
 
-def test_o_desenho_tem_a_linha_teste_nos_quatro_cartoes_e_a_janela() -> None:
+def test_o_desenho_tem_o_diagnostico_nos_quatro_cartoes_e_a_janela_do_teste() -> None:
     pagina = MOCKUP.read_text(encoding="utf-8")
-    assert pagina.count('data-gesto="testar-controle"') == 4
+    assert pagina.count('data-gesto="testar-controle"') == 1, "só o «Testar à mão» do Diagnóstico"
+    assert pagina.count('data-gesto="diagnostico"') == 4, "o botão do pé do cartão, em cada um"
+    assert ">Testar o controle</a>" not in pagina, "a linha «Teste» do cartão saiu"
     assert pagina.count('id="testar-controle"') == 1
     for campo in ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho"):
         assert f'data-campo="{campo}"' in pagina, campo

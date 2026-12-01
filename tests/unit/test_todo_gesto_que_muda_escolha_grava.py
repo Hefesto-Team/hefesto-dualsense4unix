@@ -245,6 +245,8 @@ ATOS: dict[Chave, str] = {
         "quem grava é o «Guardar»",
     ("08-conexoes.html", "acionador-botao"):
         "tela: escolhe no desenho o botão da tecla, no rascunho; quem grava é o «Guardar»",
+    ("08-conexoes.html", "diagnostico"):
+        "tela: abre a janela do Diagnóstico no controle do cartão; nada se grava",
     ("08-conexoes.html", "testar-controle"):
         "tela: abre a janela do teste no controle do cartão e zera a medida; nada se grava",
     ("08-conexoes.html", "teste-quem"):

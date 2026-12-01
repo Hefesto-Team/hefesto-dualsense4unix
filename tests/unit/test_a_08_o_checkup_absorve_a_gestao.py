@@ -82,7 +82,8 @@ def test_os_seis_selos_saem_para_cada_controle(vias: list[str]) -> None:
         for campo in ("est-mic", "est-som", "est-modo", "est-visto", "dono"):
             assert campo in col, f"o controle {n} ({vias[n - 1]}) não recebeu `{campo}`"
         assert "Xbox 360" in col["est-visto"]
-        assert col["nome"].endswith(f"{50 + n}%"), "a bateria mora no nome desde 26/09"
+        assert col["nome"].endswith(f"{50 + n}%</span>"), "a bateria mora no nome desde 26/09"
+        assert f"bateria {50 + n}%" in col["nome"], "o nome diz a carga por extenso na dica"
         assert col["dono"] == "DualSense", "sem nome nem cor, o campo do dono diz o modelo"
 
 
@@ -115,6 +116,20 @@ def test_conexao_e_bateria_sairam_do_cartao() -> None:
     assert pac.nome_com_a_bateria("Cosmic Red", None) == "Cosmic Red"
 
 
+@pytest.mark.parametrize(("via", "fala"), [("USB", "pelo cabo (USB)"), ("BT", "pelo rádio (BT)")])
+def test_o_nome_do_cartao_troca_a_via_e_a_carga_por_icones_e_diz_tudo_na_dica(
+        via: str, fala: str) -> None:
+    """MORDIDA: devolva o ramo antigo de `nome_com_a_bateria` → o «•» e o texto voltam."""
+    pac = _pac()
+    nome = pac.nome_com_a_bateria(f"Cosmic Red{pac._PONTO}{via}", 100)
+    assert 'class="gn-tudo"' in nome
+    assert f'data-dica="Cosmic Red · {fala} · bateria 100%"' in nome
+    assert pac.ICONES_DO_SELO[via] in nome and pac.ICONES_DO_SELO["bateria"] in nome
+    assert f"{via}</" not in nome and "•" not in nome
+    sem_carga = pac.nome_com_a_bateria(f"Cosmic Red{pac._PONTO}{via}", None)
+    assert pac.ICONES_DO_SELO["bateria"] not in sem_carga and "bateria" not in sem_carga
+
+
 def test_o_modo_de_conexao_e_o_chip_aceso_da_jogar(monkeypatch: pytest.MonkeyPatch) -> None:
     """*«Modo de conexão (DualSense)»*: o nome do chip que a aba Jogar acende.
 
@@ -126,20 +141,20 @@ def test_o_modo_de_conexao_e_o_chip_aceso_da_jogar(monkeypatch: pytest.MonkeyPat
     c = {"uniq": UNIQS[0], "transport": "usb"}
 
     def modo(st: dict[str, Any]) -> str:
-        return pac.estado_do_controle(c, {}, st, _Declaracao())["est-modo"]
+        return pac.estado_do_controle(c, {}, st, _Declaracao())["est-visto"]
 
     assert pac.MODO_NATIVO in modo({"native_mode": True})
     monkeypatch.setattr(a01_jogar, "_estado_da_tela",
                         lambda st: {"modo-aceso": "xbox", "steam-input-aceso": ""})
-    assert "<b>Xbox</b>" in modo({"native_mode": False})
+    assert "Modo de conexão: Xbox" in modo({"native_mode": False})
     monkeypatch.setattr(a01_jogar, "_estado_da_tela",
                         lambda st: {"modo-aceso": "", "steam-input-aceso": "steam"})
-    assert "<b>Steam Input</b>" in modo({"native_mode": False})
+    assert "Modo de conexão: Steam Input" in modo({"native_mode": False})
     monkeypatch.setattr(a01_jogar, "_estado_da_tela",
                         lambda st: {"modo-aceso": "dualsense", "steam-input-aceso": ""})
-    assert "<b>Sony DualSense</b>" in modo({"native_mode": False})
-    assert "<b>Navegação</b>" in pac.estado_do_controle(
-        c, {}, {"native_mode": False}, _Declaracao(), "Navegação")["est-modo"]
+    assert "Modo de conexão: Sony DualSense" in modo({"native_mode": False})
+    assert "Modo de conexão: Navegação" in pac.estado_do_controle(
+        c, {}, {"native_mode": False}, _Declaracao(), "Navegação")["est-visto"]
 
 
 def test_o_dono_mostra_o_nome_ou_p_n() -> None:
