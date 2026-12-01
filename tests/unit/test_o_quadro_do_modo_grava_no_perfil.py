@@ -89,8 +89,6 @@ class PonteDeMentira:
 def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
     """Estado de MÓDULO herdado de outro teste não é prova de nada."""
     monkeypatch.setattr(a10_perfis, "_ESCOLHIDO", "", raising=False)
-    monkeypatch.setattr(a10_perfis, "_PINTADO_PARA", "", raising=False)
-    monkeypatch.setattr(a10_perfis, "_ULTIMO_TIQUE", 0.0, raising=False)
     monkeypatch.setattr(a10_perfis, "_DESFECHO", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_CARONA_PENDENTE", "", raising=False)
 

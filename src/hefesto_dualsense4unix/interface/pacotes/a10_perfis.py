@@ -47,8 +47,8 @@ ONDA2-10, decisões do PO (04/09/2026):
     [02] o FIM da frase da exigência escondida, reescrito para ESTA
     tela (`FIM_DA_EXIGENCIA_AQUI`): a do produto está certa na janela GTK e errada aqui. [04] o
     CAMPO DO JOGO SE CORRIGE: `editor_jogo` devolve `editor.jogo` na forma canônica
-    com o desfecho. É o único instante em que a tela pode fazê-lo: o campo está em
-    `CAMPOS_QUE_O_USUARIO_DIGITA` e o tique não o repinta.
+    com o desfecho, pintada na hora; os campos digitados vão em todo tique, e quem não apaga o
+    que se escreve é o pintor (`hefesto_vivo.escrever`: sob o dedo ou com o gesto no ar, não).
 
     [03] e [05] são de DESENHO e moram no `aba10.py`.
 
@@ -241,14 +241,12 @@ def _dizer(frase: str, **campos: Any) -> dict[str, Any]:
     recebe vazio (fim da função). Os `campos` seguem valendo.
 
     `campos` são os endereços que o gesto corrige NA HORA, no mesmo embrulho (04/09/2026, decisão
-    [04] do PO). Os campos DIGITADOS são omitidos do tique (`CAMPOS_QUE_O_USUARIO_DIGITA`, para
-    a pintura não apagar o que se escreve), então o único instante em que a tela devolve a forma
-    canônica do que foi colado (o endereço da loja, por exemplo) é a resposta do PRÓPRIO gesto. O
-    caminho já existia: gesto que devolve dicionário tem a carga pintada na hora
-    (`hefesto_vivo._deu_certo` → `window.__hef.pintar`), no vocabulário `endereço → valor` da
-    pintura, e o tique seguinte sobrescreve com o mesmo valor. Na hora e não no tique porque *"Meio
-    segundo entre o clique e a resposta basta para clicar de novo achando que o primeiro não
-    pegou"* (o tique desta aba).
+    [04] do PO): a forma canônica do que foi colado (o endereço da loja, por exemplo) volta na
+    resposta do PRÓPRIO gesto, sem esperar o tique. O caminho já existia: gesto que devolve
+    dicionário tem a carga pintada na hora (`hefesto_vivo._deu_certo` → `window.__hef.pintar`), no
+    vocabulário `endereço → valor` da pintura, e o tique seguinte sobrescreve com o mesmo valor. Na
+    hora e não no tique porque *"Meio segundo entre o clique e a resposta basta para clicar de novo
+    achando que o primeiro não pegou"* (o tique desta aba).
 
     **O `mesa:` não é enfeite.** O `_deu_certo` entrega a carga CRUA ao `window.__hef.pintar`, que
     lê `p.blocos`, `p.mesa`, `p.colunas` e `p.vazios` e mais nada; dicionário achatado
@@ -324,30 +322,11 @@ def _exigencia_para_esta_tela(match: Any) -> str:
 
 _ARMADO: tuple[str, float] | None = None
 
-_PINTADO_PARA: str = ""
-_ULTIMO_TIQUE: float = 0.0
-
-CAMPOS_QUE_O_USUARIO_DIGITA = ("editor.jogo", "editor.evento.comando", "editor.estilo")
-
-
-def _uma_vez_so(alvo: str) -> tuple[str, ...]:
-    """Os endereços a OMITIR deste tique. Vazio = pinte tudo."""
-    global _PINTADO_PARA, _ULTIMO_TIQUE
-    agora = time.monotonic()
-    voltou = (agora - _ULTIMO_TIQUE) > 2.0
-    _ULTIMO_TIQUE = agora
-    if voltou or alvo != _PINTADO_PARA:
-        _PINTADO_PARA = alvo
-        return ()
-    return CAMPOS_QUE_O_USUARIO_DIGITA
-
-
 @ao_abrir("10-perfis.html")
 def _a_aba_abriu() -> None:
-    """A página voltou do zero, com os valores do desenho: o editor abre no ativo e pinta tudo."""
-    global _ESCOLHIDO, _PINTADO_PARA
+    """A página voltou do zero, com os valores do desenho: o editor abre no ativo."""
+    global _ESCOLHIDO
     _ESCOLHIDO = ""
-    _PINTADO_PARA = ""
 
 
 SEPARADOR_EM_TEXTO = " • "
@@ -1021,9 +1000,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         _esquecer_a_recusa_do_jogo()
     fora["editor.jogo.exigencia"] = exigencia
     fora["editor.jogo.exige"] = "sim" if exigencia else ""
-
-    for chave in _uma_vez_so(str(getattr(alvo, "name", ""))):
-        fora.pop(chave, None)
 
     from hefesto_dualsense4unix.profiles.slug import mesmo_slug
 
@@ -1800,14 +1776,14 @@ def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     **grava**.
 
     O estilo é um **VERBO**: resolve gatilho, vibração e luz de uma vez e dali quem manda são esses
-    três, reajustáveis nas abas sem nada "voltar atrás". O `<select>` mostra o estilo GUARDADO
-    no perfil aberto (19/10/2026; antes ficava fora da pintura e mostrava o do perfil anterior), e
-    só quando outro perfil abre: `editor.estilo` está em `CAMPOS_QUE_O_USUARIO_DIGITA`, então pintar
-    nunca dispara este gesto nem reaplica a receita. O perfil guarda também a CHAVE
-    (`Profile.estilo`, desde 09/10/2026, O-ESTILO-DO-PERFIL-LIGA-O-MOTOR-DO-TATO-01), por onde o
-    motor do tato acha a receita invisível que nenhuma aba mostra; o pacote de `perfis_web` já traz
-    o rótulo do estilo, e pintá-lo é da tela
-    (O-POINT-AND-CLICK-E-A-ACESSIBILIDADE-SE-DEFINEM-NA-NAVEGACAO-01).
+    três, reajustáveis nas abas sem nada "voltar atrás". O `<select>` mostra o estilo GUARDADO no
+    perfil aberto (19/10/2026; antes ficava fora da pintura e mostrava o do perfil anterior), e em
+    todo tique; pintar o `<select>` não dispara `change`, então nunca dispara este gesto nem
+    reaplica a receita, e o pintor não o repinta sob o dedo nem com este gesto no ar. O perfil
+    guarda também a CHAVE (`Profile.estilo`, desde 09/10/2026,
+    O-ESTILO-DO-PERFIL-LIGA-O-MOTOR-DO-TATO-01), por onde o motor do tato acha a receita invisível
+    que nenhuma aba mostra; o pacote de `perfis_web` já traz o rótulo do estilo, e pintá-lo é da
+    tela (O-POINT-AND-CLICK-E-A-ACESSIBILIDADE-SE-DEFINEM-NA-NAVEGACAO-01).
 
     "Personalizado" não mexe nas abas e DESLIGA a receita: é o *"eu ajusto na mão"* (`as_quatro()`
     levanta de propósito se pedirem a cor). Grava só `estilo = "personalizado"`, sem receita
@@ -1906,9 +1882,8 @@ def editor_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
     **O campo se corrige (04/09/2026, decisão [04] do PO).** Colar o endereço da loja funciona
     (`normalize_appid` lê o número e a regra grava o número), mas a TELA seguia mostrando
     `https://store.steampowered.com/app/9900010/…` sobre regra que já guardava `9900010`. A correção
-    só cabe aqui: `editor.jogo` está em `CAMPOS_QUE_O_USUARIO_DIGITA`, o tique NÃO o repinta no
-    mesmo perfil (senão apagaria a segunda tecla) e a resposta deste gesto é o único instante em que
-    a tela devolve a forma canônica, pintada na hora. O valor sai de `jogo_do_perfil`, a mesma
+    volta na resposta deste gesto, pintada na hora; o tique seguinte traz o mesmo valor do disco. O
+    valor sai de `jogo_do_perfil`, a mesma
     função com que `perfis_web._pacote_do_editor` enche o campo a cada tique; um `if` local seria a
     segunda verdade.
     """
