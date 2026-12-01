@@ -1034,8 +1034,6 @@ def _de_fabrica(entrada: Entrada) -> bool:
 
 
 def _commit_da_pasta(pasta: Path) -> str:
-    """O commit de ``pasta`` quando é um repositório (tem ``.git``); a pasta comum não pergunta
-    ao git, que subiria até o repositório de cima e daria o commit de outro código."""
     if not (pasta / ".git").exists():
         return ""
     with contextlib.suppress(OSError, subprocess.SubprocessError):
