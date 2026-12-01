@@ -685,6 +685,9 @@ class ProfileCursorConfig(BaseModel):
         return self
 
 
+ESCOLHA_DO_COMPUTADOR = "computador:point_and_click"
+
+
 class ProfileMouseConfig(BaseModel):
     """Seção opcional de emulação de mouse por perfil (FEAT-POINT-AND-CLICK-01)."""
 
@@ -698,9 +701,9 @@ class ProfileMouseConfig(BaseModel):
     @field_validator("point_and_click")
     @classmethod
     def _a_escolha_tem_a_forma_da_lista(cls, valor: str | None) -> str | None:
-        """A escolha é `molde:<chave>` ou `perfil:<nome>`: a forma da lista da tela."""
-        if valor is None:
-            return None
+        """A escolha é `molde:<chave>`, `perfil:<nome>` ou o arranjo do próprio computador."""
+        if valor is None or valor == ESCOLHA_DO_COMPUTADOR:
+            return valor
         quem, _, resto = valor.partition(":")
         if quem not in ("molde", "perfil") or not resto.strip():
             raise ValueError(

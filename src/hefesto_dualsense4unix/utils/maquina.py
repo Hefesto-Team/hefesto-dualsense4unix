@@ -1213,6 +1213,22 @@ class MouseDoComputador(BaseModel):
         return self
 
 
+class ArranjoDoComputador(BaseModel):
+    """O arranjo do Point and click do próprio computador: botões e teclas, sem perfil."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    button_actions: dict[str, str] | None = None
+    key_bindings: dict[str, list[str]] | None = None
+
+    @model_validator(mode="after")
+    def _pelas_regras_do_perfil(self) -> ArranjoDoComputador:
+        Profile.model_validate({"name": "computador", "match": {"type": "any"},
+                                "button_actions": self.button_actions,
+                                "key_bindings": self.key_bindings})
+        return self
+
+
 class ComputadorGlobal(BaseModel):
     """O «todo controle» do computador: o que vale em todo controle, e no novo."""
 
@@ -1234,6 +1250,7 @@ class ComputadorGlobal(BaseModel):
     triggers: TriggersConfig | None = None
     controles_modo: ModoDaAba | None = None
     mode: ProfileModeConfig | None = None
+    arranjo_do_point_and_click: ArranjoDoComputador | None = None
 
     @field_validator("triggers")
     @classmethod

@@ -119,3 +119,81 @@ def test_o_jogo_nao_desfaz_ao_abrir_o_modo_escolhido(
     resultado = le.arm_launch_profile(daemon, base_dir=tmp_path, now=1001.0)
     assert resultado is not None and resultado["armado"] is True
     assert [getattr(modo, "gamepad_flavor", None) for modo in daemon.aplicados] == [esperado]
+
+
+SOLTO = {"cross": "BTN_LEFT", "circle": "BTN_RIGHT", "triangle": "KEY_ESC",
+         "l3_direcao": "__CURSOR__", "r3_direcao": "__ROLAGEM__", "r2": "BTN_LEFT",
+         "l2": "BTN_RIGHT"}
+
+
+def _solto_apontado_pelo_computador() -> Path:
+    caminho = Path(save_profile(Profile.model_validate({
+        "name": "Point and click 2", "match": {"type": "manual"}, "priority": 10,
+        "button_actions": SOLTO, "mouse": {"enabled": True, "speed": 8, "scroll_speed": 1}})))
+    assert m.gravar_o_computador({"global": {
+        "button_actions": {"l2": "BTN_RIGHT", "r2": "BTN_LEFT"},
+        "mouse": {"point_and_click": "perfil:Point and click 2", "speed": 12}}})
+    return caminho
+
+
+def test_o_solto_que_o_computador_aponta_vira_o_arranjo_do_computador() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o ponteiro do computador para um solto vira o próprio arranjo.
+
+    O solto sai (com a cópia no histórico e a do `maquina.json`), o computador guarda os botões
+    dele num arranjo próprio e passa a apontá-lo; a tabela da Navegação do computador fica.
+    MORDIDA: tire a chamada da `migrar_uma_vez` e o solto fica, com o computador apontando-o.
+    """
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+
+    caminho = _solto_apontado_pelo_computador()
+    opc.migrar_uma_vez()
+    computador = opc.o_computador()
+    assert not caminho.exists(), "o solto ficou no disco"
+    assert computador.global_.mouse.point_and_click == ESCOLHA_DO_COMPUTADOR
+    assert computador.global_.mouse.speed == 12
+    assert computador.global_.arranjo_do_point_and_click.button_actions == SOLTO
+    assert computador.global_.button_actions == {"l2": "BTN_RIGHT", "r2": "BTN_LEFT"}
+    maquina = m.caminho_da_maquina()
+    assert maquina.with_name(maquina.name + ".antes-do-point-and-click-solto").is_file()
+    assert opc.o_arranjo_do_point_and_click().button_actions == SOLTO
+    assert opc.o_point_and_click_solto_vai_ao_computador() is None, "a migração é uma vez só"
+
+
+def test_o_solto_que_um_perfil_tambem_aponta_fica() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o solto que um jogo também aponta não sai pelo computador."""
+    caminho = _solto_apontado_pelo_computador()
+    save_profile(Profile.model_validate({
+        "name": "Jogo de clicar", "match": {"type": "manual"},
+        "mouse": {"enabled": True, "point_and_click": "perfil:Point and click 2"}}))
+    assert opc.o_point_and_click_solto_vai_ao_computador() is None
+    assert caminho.exists()
+    assert opc.o_computador().global_.mouse.point_and_click == "perfil:Point and click 2"
+
+
+def test_o_arranjo_do_computador_e_o_que_o_aparelho_e_as_telas_leem() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o serviço, a 13 e a 06 leem o arranjo do computador.
+
+    MORDIDA: tire o ramo `computador` do `_tabelas_do_arranjo` e o serviço aplica o molde.
+    """
+    import sys
+
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon
+    from hefesto_dualsense4unix.profiles.schema import ESCOLHA_DO_COMPUTADOR
+
+    _solto_apontado_pelo_computador()
+    opc.o_point_and_click_solto_vai_ao_computador()
+    tabelas = Daemon._tabelas_do_arranjo(
+        SimpleNamespace(_arranjo_lido_no_arme=None), "point_and_click", None)
+    assert tabelas is not None and tabelas.button_actions == SOLTO
+
+    interface = Path(opc.__file__).resolve().parents[1] / "interface"
+    if str(interface) not in sys.path:
+        sys.path.insert(0, str(interface))
+    from pacotes import Contexto, a06_navegacao, a13_mapa_do_controle
+
+    assert a13_mapa_do_controle._tabela_da_escolha(ESCOLHA_DO_COMPUTADOR)["button_actions"] == (
+        SOLTO)
+    ctx = Contexto(state={"active_profile": ""}, mesa=[], conectados=[], estados={})
+    opcoes = a06_navegacao._opcoes_dos_meus_perfis(ctx, ESCOLHA_DO_COMPUTADOR)
+    assert f'value="{ESCOLHA_DO_COMPUTADOR}"' in opcoes
+    assert a06_navegacao.ROTULO_DO_ARRANJO_DO_COMPUTADOR in opcoes
