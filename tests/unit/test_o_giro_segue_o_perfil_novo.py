@@ -56,6 +56,7 @@ def _estado(uniq: str) -> tuple[bool, bool, bool]:
 
 
 def test_o_perfil_sem_controllers_religa_o_que_o_anterior_desligou() -> None:
+    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: O perfil sem a seção religa o que o anterior desligou."""
     gerente = _gerente()
     gerente.apply_controller_sensores(
         _perfil("Jogo", p1=ControllerSensoresOverride(giroscopio=False, touchpad="desligado"))
@@ -70,6 +71,7 @@ def test_o_perfil_sem_controllers_religa_o_que_o_anterior_desligou() -> None:
 
 
 def test_a_peca_que_o_perfil_novo_nao_cita_volta_ao_padrao() -> None:
+    """D-3011-O-GIRO-SEGUE-O-PERFIL-NOVO: A peça que o perfil novo não cita volta ao padrão."""
     gerente = _gerente()
     gerente.apply_controller_sensores(
         _perfil(
