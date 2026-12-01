@@ -400,8 +400,11 @@ def test_o_doctor_sh_repete_o_conferir_e_nao_reabre_o_vdf(lar: Lar, tmp_path: Pa
 
 
 def test_o_doctor_sh_chama_o_check_na_cadeia() -> None:
+    """Cada check é um comando da cadeia, uma vez só, sozinho na linha ou junto por `;`."""
     texto = (RAIZ / "scripts/doctor.sh").read_text(encoding="utf-8")
-    assert len(re.findall(r"^\s+check_opcoes_por_jogo$", texto, re.M)) == 1
+    for check in ("check_opcoes_por_jogo", "check_correcoes_de_video"):
+        chamadas = re.findall(rf"^\s+(?:\w+;\s*)*{check}(?:;\s*\w+)*;?\s*$", texto, re.M)
+        assert len(chamadas) == 1, (check, chamadas)
 
 
 def test_o_registro_e_estado_do_install_e_o_uninstall_o_tira() -> None:
