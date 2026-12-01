@@ -2064,9 +2064,16 @@ def a_aba_mostra_o_aparelho_vivo(piloto: Any, st: dict[str, Any]) -> bool:
                 and leitor is not None and leitor.ativa())
 
 
+def _contar_os_instrumentos(piloto: Any) -> None:
+    """Os contadores por tique (`--conta-mutacoes`, `--conta-tamanho`), com ou sem carga nova."""
+    for nome in ("_contar_mutacoes", "_contar_tamanho"):
+        contar = getattr(piloto, nome, None)
+        if contar is not None:
+            contar()
+
+
 def a_carga_e_devida(piloto: Any, viva: bool, estado_novo: bool) -> bool:
-    """O tique prepara o contexto e pede a carga: a cada tique na aba viva; nas outras, com
-    estado novo, com a pintura esquecida (gesto, troca de aba) ou no tique lento."""
+    """A carga se pede: na aba viva, com estado novo, pintura esquecida ou no tique lento."""
     if viva or estado_novo or getattr(piloto, "_pintada", None) is None:
         return True
     pedida_em = getattr(piloto, "_carga_pedida_em", 0.0)
@@ -2942,6 +2949,7 @@ class Piloto:
             montada = _a_carga_na_hora(self.pagina, ctx, para_pref) if devida else None
         t_pacote = (time.perf_counter() - t_pacote0) * 1000
         if montada is None:
+            _contar_os_instrumentos(self)
             return True
         carga = montada
 
@@ -2990,10 +2998,7 @@ class Piloto:
                   f"{getattr(getattr(self, 'tela', None), 'mudancas_de_tamanho', 0)} "
                   f"mudança(s) de tamanho",
                   file=sys.stderr)
-        self._contar_mutacoes()
-        contar_o_tamanho = getattr(self, "_contar_tamanho", None)
-        if contar_o_tamanho is not None:
-            contar_o_tamanho()
+        _contar_os_instrumentos(self)
         return True
 
     def _contar_a_abertura(self) -> None:
@@ -3090,10 +3095,10 @@ class Piloto:
         return False
 
     def _andar_o_cenario(self, volta: int, tiques: int) -> None:
-        """Um passo do cenário do `--conta-tamanho` (`parado` não faz nada)."""
+        """Um passo do `--conta-tamanho`; o `mudo` cala 3/5 dos tiques, que a folga vença no lento."""
         cenario = getattr(self.args, "cenario", "parado")
         if cenario == "mudo":
-            self._mudo_de_proposito = tiques // 3 <= volta < 2 * tiques // 3
+            self._mudo_de_proposito = tiques // 5 <= volta < 4 * tiques // 5
         elif cenario == "rajada" and volta == tiques // 4:
             for n in range(RAJADA_DE_ESTADOS):
                 GLib.timeout_add(1 + n * TIQUE_MS, self._simular_um_estado_da_janela, n)
