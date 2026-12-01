@@ -18,6 +18,7 @@ import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 from types import FrameType
 from typing import Any, TextIO, TypeVar
@@ -35,6 +36,7 @@ ESPERA_LENTA_S = 0.1
 RETRATO_S = 1.0
 TETO_DAS_PILHAS_BYTES = 256 * 1024
 TETO_DE_NOMES = 32
+LINHAS_DA_PILHA = 6
 ARQUIVO_DAS_PILHAS = "vigia-do-laco.pilhas"
 ARQUIVO_DOS_NUMEROS = "vigia-do-laco.json"
 SEM_AMOSTRA = "sem_amostra"
@@ -79,19 +81,43 @@ def _callback_em_curso(quadro: FrameType | None) -> str | None:
     return None
 
 
+def _linha(quadro: FrameType) -> str:
+    arquivo = quadro.f_code.co_filename
+    if arquivo.startswith(_RAIZ_DO_PACOTE):
+        arquivo = arquivo[len(_RAIZ_DO_PACOTE):]
+    else:
+        arquivo = os.path.basename(arquivo)
+    return f"{arquivo}:{quadro.f_lineno} {quadro.f_code.co_name}"
+
+
 def _onde(quadro: FrameType | None) -> str:
     """A linha do produto mais funda da pilha; sem nenhuma, o quadro de cima."""
     atual = quadro
     while atual is not None:
         arquivo = atual.f_code.co_filename
         if arquivo.startswith(_RAIZ_DO_PACOTE) and arquivo != __file__:
-            relativo = arquivo[len(_RAIZ_DO_PACOTE):]
-            return f"{relativo}:{atual.f_lineno} {atual.f_code.co_name}"
+            return _linha(atual)
         atual = atual.f_back
-    if quadro is None:
-        return ""
-    arquivo = os.path.basename(quadro.f_code.co_filename)
-    return f"{arquivo}:{quadro.f_lineno} {quadro.f_code.co_name}"
+    return "" if quadro is None else _linha(quadro)
+
+
+def pilha_do_fio(fio: int, linhas: int = LINHAS_DA_PILHA) -> list[str]:
+    """As ``linhas`` de cima da pilha do produto no fio ``fio`` agora, da mais funda para fora.
+
+    Sem quadro do produto na pilha, as ``linhas`` de cima da pilha inteira.
+    """
+    quadro = sys._current_frames().get(fio)
+    do_produto: list[str] = []
+    todas: list[str] = []
+    atual = quadro
+    while atual is not None and len(do_produto) < linhas:
+        arquivo = atual.f_code.co_filename
+        if arquivo.startswith(_RAIZ_DO_PACOTE) and arquivo != __file__:
+            do_produto.append(_linha(atual))
+        elif len(todas) < linhas:
+            todas.append(_linha(atual))
+        atual = atual.f_back
+    return do_produto or todas
 
 
 def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
@@ -262,12 +288,34 @@ class VigiaDoLaco:
         if idade > self.limite_s:
             if self._parado_desde is None:
                 self._parado_desde = self._batida
-                self._avisar("laco_parado", segundos=round(idade, 1))
+                self._dizer_a_parada(idade)
             return
         if self._parado_desde is not None:
             parado = self._batida - self._parado_desde
             self._parado_desde = None
             self._avisar("laco_voltou", parado_s=round(parado, 1))
+
+
+    def _dizer_a_parada(self, idade: float) -> None:
+        """A parada vai ao diário com a hora, quem prende, onde e a pilha do fio do laço.
+
+        O arquivo das pilhas ganha a mesma hora ao lado da pilha que o relógio de C escreve:
+        cada parada do diário se casa com a sua pilha, por mais que a rotação guarde.
+        """
+        hora = datetime.now().astimezone().isoformat(timespec="milliseconds")
+        tarefa, onde, pilha = SEM_AMOSTRA, "", []
+        if self._laco is not None and self._fio_do_laco is not None:
+            tarefa, onde = quem_prende(self._laco, self._fio_do_laco)
+            pilha = pilha_do_fio(self._fio_do_laco)
+        saida = self._saida
+        if saida is not None:
+            with contextlib.suppress(OSError, ValueError):
+                saida.write("".join(
+                    [f"# o laço parou às {hora} pid={os.getpid()} tarefa={tarefa}\n"]
+                    + [f"#   {linha}\n" for linha in pilha]))
+                saida.flush()
+        self._avisar("laco_parado", segundos=round(idade, 1), hora=hora, tarefa=tarefa,
+                     onde=onde, pilha=pilha)
 
 
     def _dizer_as_voltas(self) -> None:
@@ -425,6 +473,7 @@ __all__ = [
     "PoolQueDizQuem",
     "VigiaDoLaco",
     "nome_do_chamavel",
+    "pilha_do_fio",
     "quem_prende",
     "vigia_ativo",
     "vigiado",

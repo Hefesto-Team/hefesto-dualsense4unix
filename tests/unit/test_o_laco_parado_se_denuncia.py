@@ -170,4 +170,8 @@ def test_o_olho_diz_a_parada_uma_vez_pelo_relogio_dado(passo_s: float) -> None:
     vigia._batida = agora[0]
     vigia.olhar()
     vigia.olhar()
-    assert ditos == [("laco_parado", {"segundos": 11}), ("laco_voltou", {"parado_s": 33.0})]
+    assert [evento for evento, _ in ditos] == ["laco_parado", "laco_voltou"], ditos
+    parada = dict(ditos[0][1])
+    assert parada.pop("hora"), ditos
+    assert parada == {"segundos": 11, "tarefa": "sem_amostra", "onde": "", "pilha": []}
+    assert ditos[1] == ("laco_voltou", {"parado_s": 33.0})
