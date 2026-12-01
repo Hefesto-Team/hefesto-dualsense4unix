@@ -956,14 +956,12 @@ def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
 
 
 def escolha_do_point_and_click_mora_no_perfil(ctx: Contexto) -> bool:
-    """O perfil ativo (que não é o Freestyle) tem a escolha do Point and click escrita nele.
+    """O perfil ativo (o do jogo, ou o Freestyle ligado) tem a escolha do Point and click nele.
 
     Falso: a escolha que vale vem do computador (ou do padrão), e é lá que se grava de volta.
     """
-    from hefesto_dualsense4unix.profiles.o_padrao_do_computador import e_o_freestyle
-
     nome = perfil.nome_do_ativo(ctx.state).strip()
-    if not nome or e_o_freestyle(nome):
+    if not nome:
         return False
     return bool((perfil.ativo(nome).get("mouse") or {}).get("point_and_click"))
 
@@ -1227,7 +1225,7 @@ def padrao_da_aba(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
             cru = loader.load_profile(nome)
         except Exception:
             cru = None
-    no_jogo = cru is not None and not opc.e_o_freestyle(cru.name)
+    no_jogo = cru is not None
     for cartao in ("mouse", "teclado"):
         if cru is not None and no_jogo and opc.sobrepoe(cru, cartao):
             opc.voltar_ao_do_computador(cartao, None, cru.name)

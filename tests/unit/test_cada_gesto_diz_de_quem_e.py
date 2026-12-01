@@ -241,20 +241,44 @@ def test_o_gesto_vale_para_o_perfil_ativo_e_para_nenhum_outro(
 
 @pytest.mark.parametrize(("aba", "gesto", "carga"), CLIQUES,
                          ids=[f"{a[:2]}-{g}" for a, g, _c in CLIQUES])
-def test_sem_jogo_o_gesto_vale_para_o_computador(
+def test_sem_perfil_ativo_o_gesto_vale_para_o_computador(
     aba: str, gesto: str, carga: dict[str, Any]
 ) -> None:
-    """Com o Freestyle ativo o gesto grava no ``maquina.json`` e em perfil nenhum."""
+    """Sem perfil ativo o gesto grava no ``maquina.json`` e em perfil nenhum."""
     pac = _pacotes()
     caminhos = [save_profile(_perfil(n)) for n in ("Jogo X", "Freestyle", "Jogo Y")]
     antes = [c.read_bytes() for c in caminhos]
     maquina_antes = m.carregar_maquina().computador
     fn = pac.gesto_da_pagina(aba, gesto)
     assert fn is not None, f"{aba}·{gesto} sem dono"
-    fn(_contexto(pac, "Freestyle"), dict(carga), _Ponte())
+    fn(_contexto(pac, ""), dict(carga), _Ponte())
     assert [c.read_bytes() for c in caminhos] == antes, f"{aba}·{gesto} mudou um perfil"
     assert m.carregar_maquina().computador != maquina_antes, (
         f"{aba}·{gesto} não chegou ao maquina.json")
+
+
+@pytest.mark.parametrize(("aba", "gesto", "carga"), CLIQUES,
+                         ids=[f"{a[:2]}-{g}" for a, g, _c in CLIQUES])
+def test_com_o_freestyle_o_gesto_vale_para_o_freestyle(
+    aba: str, gesto: str, carga: dict[str, Any]
+) -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o Freestyle ligado é o perfil ativo; o gesto grava nele.
+
+    MORDIDA: devolver ao ``onde_grava`` o «Freestyle vai ao computador» reprova.
+    """
+    pac = _pacotes()
+    ativo = save_profile(_perfil("Freestyle"))
+    outros = [save_profile(_perfil(n)) for n in ("Jogo X", "Jogo Y")]
+    antes_ativo = ativo.read_bytes()
+    antes = [c.read_bytes() for c in outros]
+    maquina_antes = m.carregar_maquina().computador
+    fn = pac.gesto_da_pagina(aba, gesto)
+    assert fn is not None, f"{aba}·{gesto} sem dono"
+    fn(_contexto(pac, "Freestyle"), dict(carga), _Ponte())
+    assert [c.read_bytes() for c in outros] == antes, f"{aba}·{gesto} mudou outro perfil"
+    assert ativo.read_bytes() != antes_ativo, f"{aba}·{gesto} não chegou ao Freestyle"
+    assert m.carregar_maquina().computador == maquina_antes, (
+        f"{aba}·{gesto} mexeu no computador com o Freestyle ligado")
 
 
 def test_os_sem_dono_so_diminuem() -> None:

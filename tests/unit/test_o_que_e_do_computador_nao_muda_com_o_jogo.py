@@ -210,16 +210,18 @@ def test_o_clique_vai_ao_jogo_e_voltar_ao_do_computador_devolve_o_computador() -
         0, 255, 0)
 
 
-def test_o_freestyle_nao_sobrepoe_nada() -> None:
-    """Com o Freestyle, o clique grava no computador."""
+def test_com_o_freestyle_o_clique_grava_no_freestyle() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o Freestyle ligado é o perfil ativo; o clique grava nele."""
     save_profile(Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
                                          "leds": {"lightbar": [5, 5, 5]}}))
     assert opc.gravar("luz", {"leds": {"lightbar": [1, 2, 3]}},
-                      perfil_ativo="Freestyle") == opc.COMPUTADOR
+                      perfil_ativo="Freestyle") == opc.JOGO
+    assert tuple(load_profile("Freestyle").leds.lightbar) == (1, 2, 3)
+    assert opc.o_computador().global_.leds is None
 
 
-def test_na_vista_o_freestyle_fica_por_baixo_do_computador() -> None:
-    """O que o arquivo do Freestyle ainda guarda de um cartão do computador não vence."""
+def test_na_vista_o_freestyle_vence_o_computador() -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o que o Freestyle escreveu vence o computador, como o jogo."""
     _computador({"global": {"teclado_emulado": True, "button_actions": {"r1": "KEY_UP"}},
                  "controles": {P2: {"leds": {"lightbar": [0, 0, 255]},
                                     "rumble": {"motor_forte_pct": 40}}}})
@@ -229,13 +231,13 @@ def test_na_vista_o_freestyle_fica_por_baixo_do_computador() -> None:
         "controllers": {P2: {"leds": {"lightbar": [255, 0, 0]},
                              "rumble": {"motor_forte_pct": 100}}}}))
     freestyle = load_profile("Freestyle")
-    assert opc.onde_grava("luz", freestyle) == opc.COMPUTADOR
+    assert opc.onde_grava("luz", freestyle) == opc.JOGO
     vista = opc.o_que_vale(freestyle)
     entrada = vista.controllers[opc.chave_no_perfil(vista, P2)]
-    assert tuple(entrada.leds.lightbar) == (0, 0, 255)
-    assert entrada.rumble.motor_forte_pct == 40
-    assert vista.teclado_emulado is True
-    assert vista.button_actions == {"r1": "KEY_UP", "l1": "KEY_LEFT"}
+    assert tuple(entrada.leds.lightbar) == (255, 0, 0)
+    assert entrada.rumble.motor_forte_pct == 100
+    assert vista.teclado_emulado is False
+    assert vista.button_actions == {"r1": "KEY_DOWN", "l1": "KEY_LEFT"}
     save_profile(Profile.model_validate({
         **freestyle.model_dump(mode="json", exclude_unset=True),
         "name": "Jogo X", "match": {"type": "criteria", "window_class": ["jogox"]}}))
@@ -652,6 +654,8 @@ def test_a_migracao_nao_muda_nenhum_valor_efetivo() -> None:
             continue
         assert copia.exists(), f"{nome} foi reescrito sem a cópia de antes"
         de_antes = Profile.model_validate(json.loads(copia.read_text(encoding="utf-8")))
+        de_antes = de_antes.model_copy(update={
+            "button_actions": opc._sem_o_ps_da_tabela(de_antes.button_actions) or None})
         depois = load_profile(nome)
         valia = opc.efetivo(de_antes, vazio)
         vale = opc.efetivo(depois, computador)
@@ -664,8 +668,6 @@ def test_a_migracao_nao_muda_nenhum_valor_efetivo() -> None:
                 continue
             assert vale.get(k) == valia.get(k), (
                 f"{nome}: {k} valia {valia.get(k)!r}, vale {vale.get(k)!r}")
-        de_antes = de_antes.model_copy(update={
-            "button_actions": opc._sem_o_ps_da_tabela(de_antes.button_actions) or None})
         assert opc.efetivo(de_antes, computador) == vale, f"{nome} mudou com o mesmo computador"
     freestyle = load_profile("Freestyle")
     assert freestyle.controllers is None

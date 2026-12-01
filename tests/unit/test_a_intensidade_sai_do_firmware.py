@@ -713,9 +713,10 @@ def _o_gerente_publica(nome: str) -> list[object]:
     return fc.publicadas
 
 
-@pytest.mark.parametrize("ativo", ["Freestyle", ""])
+@pytest.mark.parametrize("ativo", [""])
 def test_sem_jogo_o_trilho_grava_no_computador_e_vale_em_todo_jogo(a03_no_disco, ativo) -> None:
-    """Sem jogo (o Freestyle, ou nenhum perfil), o arrasto vai ao `maquina.json` e a perfil nenhum.
+    """Sem perfil ativo, o arrasto vai ao `maquina.json` e a perfil nenhum (o Freestyle ligado é
+    perfil ativo: D-0112-QUEM-MANDA-NO-CONTROLE).
 
     O gerente aplica a escala lida dali num jogo sem escolha própria, e a coluna da 03 a pinta.
     Antes desta sprint o gesto recusava sem perfil, e o `maquina.json` recusava o gatilho.

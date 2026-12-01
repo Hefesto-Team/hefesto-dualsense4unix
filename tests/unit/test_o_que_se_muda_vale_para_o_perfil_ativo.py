@@ -84,22 +84,24 @@ def test_jogo_com_escolha_propria_num_controle_e_o_outro_controle_vao_ao_jogo(
     assert opc.computador_vazio(opc.o_computador())
 
 
-def test_freestyle_e_nenhum_perfil_vao_ao_computador() -> None:
-    """Linha 4: sem jogo aberto o que se muda vale para o PC.
+def test_sem_perfil_vai_ao_computador_e_o_freestyle_ao_freestyle() -> None:
+    """Linha 4: sem perfil ativo o que se muda vale para o PC; o Freestyle ligado grava nele.
 
-    Prova da D-0610-O-ESCOPO-SAI-DAS-ABAS.
+    Prova da D-0610-O-ESCOPO-SAI-DAS-ABAS, com a ordem da D-0112-QUEM-MANDA-NO-CONTROLE.
     """
     save_profile(Profile.model_validate({"name": "Freestyle", "match": {"type": "any"}}))
     freestyle = load_profile("Freestyle")
-    antes = Path(save_profile(freestyle)).read_bytes()
-    assert opc.onde_grava("luz", freestyle) == opc.COMPUTADOR
+    assert opc.onde_grava("luz", freestyle) == opc.JOGO
     assert opc.onde_grava("luz", None) == opc.COMPUTADOR
-    assert opc.gravar("luz", {"leds": {"lightbar": [1, 2, 3]}}, uniq=CONTROLES[1],
-                      perfil_ativo="Freestyle") == opc.COMPUTADOR
     assert opc.gravar("luz", {"leds": {"lightbar_brightness": 0.5}}, uniq=CONTROLES[1],
                       perfil_ativo=None) == opc.COMPUTADOR
-    assert Path(save_profile(freestyle)).read_bytes() == antes
-    assert opc.o_computador().controles[CONTROLES[1]].leds.lightbar == (1, 2, 3)
+    assert opc.o_computador().controles[CONTROLES[1]].leds.lightbar_brightness == 0.5
+    assert opc.gravar("luz", {"leds": {"lightbar": [1, 2, 3]}}, uniq=CONTROLES[1],
+                      perfil_ativo="Freestyle") == opc.JOGO
+    assert opc.o_computador().controles[CONTROLES[1]].leds.lightbar != (1, 2, 3)
+    freestyle = load_profile("Freestyle")
+    assert freestyle.controllers[opc.chave_no_perfil(freestyle, CONTROLES[1])].leds.lightbar == (
+        1, 2, 3)
 
 
 @pytest.mark.parametrize("cartao", CARTOES_GLOBAIS)

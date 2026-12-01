@@ -249,7 +249,8 @@ def test_o_salvar_do_jogo_grava_nada_no_lugar_do_programa_e_sem_salvar_o_arquivo
     assert acoes.TOKEN_PROGRAMA not in caminho.read_text(encoding="utf-8")
 
 
-def test_o_salvar_no_computador_grava_nada_no_maquina_json() -> None:
+def test_o_salvar_no_freestyle_grava_nada_no_freestyle() -> None:
+    """Com o Freestyle ligado a linha grava no arquivo dele (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     from pacotes import a06_navegacao
 
     from hefesto_dualsense4unix.profiles import loader
@@ -267,13 +268,9 @@ def test_o_salvar_no_computador_grava_nada_no_maquina_json() -> None:
     from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
 
     maquina = caminho_da_maquina()
-    guardado = _botoes_do_disco(maquina, "computador", "global", "button_actions")
-    assert guardado.get("triangle") == "BTN_MIDDLE", guardado
-    for linha in GRAVADOS:
-        assert guardado.get(linha) == acoes.TOKEN_NADA, (
-            f"{linha} segue {guardado.get(linha)!r} no maquina.json: {guardado}")
-    assert acoes.TOKEN_PROGRAMA not in maquina.read_text(encoding="utf-8")
+    assert not maquina.exists() or acoes.TOKEN_PROGRAMA not in maquina.read_text(encoding="utf-8")
     do_freestyle = _botoes_do_disco(caminho, "button_actions")
+    assert do_freestyle.get("triangle") == "BTN_MIDDLE", do_freestyle
     for linha in GRAVADOS:
         assert do_freestyle.get(linha) == acoes.TOKEN_NADA, (
             f"{linha} segue {do_freestyle.get(linha)!r} no arquivo do Freestyle: {do_freestyle}")
