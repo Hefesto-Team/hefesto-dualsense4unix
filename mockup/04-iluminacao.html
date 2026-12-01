@@ -1024,6 +1024,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     svg[data-colorway="007-first-light"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="007-first-light"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="007-first-light"] .z-simbolos{color:var(--z-simbolos) !important}
+    :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, #3a3f4b));stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}
+    :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}
   </style>
   </defs>
     </svg>

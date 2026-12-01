@@ -23,6 +23,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+- **01/12/2026** — a borda do corpo do controle desenhado tem a cor do plástico dele, grossa como no Mapa do controle (o anel cheio e o traço de 0,42 por cima, no `ds_limpo.svg`), e as camadas de recurso apagadas não cobrem mais o corpo; controle de cor não lida fica no neutro. Até publicar, o ícone de cada controle tem o anel fino e as camadas do giroscópio, do acelerômetro, da bateria e dos motores por cima.
 
 ## 01-jogar.html
 - **01/12/2026** — a barra de modos troca de lugar o «Nintendo Pro» e a «Navegação»: o Ligado fica com Sony DualSense · Xbox · Navegação e o Desligado com Nativo · Steam Input · Nintendo Pro. Até publicar, o produto continua com a ordem de hoje: Sony DualSense · Xbox · Nintendo Pro no Ligado e Nativo · Steam Input · Navegação no Desligado.
@@ -33,3 +34,13 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 08-conexoes.html
 - **01/12/2026** — o Diagnóstico só mostra a versão do firmware: a linha entra em «Tudo certo» com a versão lida, sem «Anterior ao 0x0224», sem «Há a 0x…», sem o botão «Como atualizar», e a dica do botão «Diagnóstico» deixa de dizer «e avisa do firmware». Até publicar, a janela viva já mostra só a versão (o conteúdo vem do produto), mas a página publicada ainda traz o exemplo antigo da janela com o aviso do firmware e a dica do botão com «e avisa do firmware».
+- **01/12/2026** — a borda do corpo do controle desenhado tem a cor do plástico dele, grossa como no Mapa do controle (o anel cheio e o traço de 0,42 por cima, no `ds_limpo.svg`), e as camadas de recurso apagadas não cobrem mais o corpo; controle de cor não lida fica no neutro. Na janela «Testar o controle» (e na «Acionador USB»), o desenho deixa de sair cinza: as camadas do giroscópio, do acelerômetro, da bateria e dos motores ficavam por cima do corpo. Na «Testar o controle», o botão já apertado fica com a cor dele (`#bd93f9`), que antes perdia para o plástico. Até publicar, as duas janelas mostram o corpo cinza e o já apertado só com o brilho; a linha de cada controle, o anel fino.
+
+## 04-iluminacao.html
+- **01/12/2026** — a borda do corpo do controle desenhado tem a cor do plástico dele, grossa como no Mapa do controle (o anel cheio e o traço de 0,42 por cima, no `ds_limpo.svg`), e as camadas de recurso apagadas não cobrem mais o corpo; controle de cor não lida fica no neutro. Até publicar, o anel do corpo é fino.
+
+## 05-vibracao.html
+- **01/12/2026** — a borda do corpo do controle desenhado tem a cor do plástico dele, grossa como no Mapa do controle (o anel cheio e o traço de 0,42 por cima, no `ds_limpo.svg`), e as camadas de recurso apagadas não cobrem mais o corpo; controle de cor não lida fica no neutro. Até publicar, o anel do corpo é fino.
+
+## mapa-do-controle.html
+- **01/12/2026** — a folha das cores do desenho ganhou as duas regras da borda do plástico e das camadas apagadas; no Mapa as duas repetem o que a folha do Mapa já fazia, e a tela não muda. Até publicar, a página publicada traz a folha de antes.
