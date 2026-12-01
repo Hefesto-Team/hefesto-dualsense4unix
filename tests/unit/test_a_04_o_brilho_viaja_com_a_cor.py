@@ -324,7 +324,7 @@ def test_o_daemon_mudo_continua_dizendo_a_frase_de_sempre(a04, ctx, monkeypatch)
     fn = pacotes.gesto_da_pagina("04-iluminacao.html", "cor")
     with pytest.raises(RuntimeError) as erro:
         fn(ctx, {"controle": "p1", "uniq": UNIQ, "hex": "#0000FF"}, p)
-    assert str(erro.value) == a04.sem_resposta_do_daemon()
+    assert str(erro.value) == str(a04.sem_resposta_do_daemon())
 
 
 def test_o_pacote_emite_a_cor_pedida_e_nao_a_escurecida(a04, monkeypatch):
