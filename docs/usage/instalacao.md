@@ -70,8 +70,15 @@ parado.
 
 Com o Secure Boot ligado, os módulos de kernel só carregam depois de você
 inscrever a chave do DKMS e reiniciar. O instalador diz qual chave inscrever:
-`/var/lib/shim-signed/mok/MOK.der` no Ubuntu e no Pop!_OS, e
+`/var/lib/shim-signed/mok/MOK.der` no Ubuntu, no Pop!_OS e no Linux Mint, e
 `/var/lib/dkms/mok.pub` nas outras distribuições.
+
+### Linux Mint
+
+O Mint usa o apt e os pacotes do Ubuntu em que se baseia: o `./install.sh` roda
+como no Ubuntu, sem passo a mais. No Cinnamon, quem mostra o ícone da bandeja é o
+`xapp-sn-watcher`, que vem de fábrica; se o ícone não aparecer, o `doctor` diz
+como ligá-lo. Na sessão X11, a de fábrica, o teclado na tela do L3 é o `onboard`.
 
 ### Arch e derivadas (CachyOS, EndeavourOS, Manjaro)
 
@@ -292,4 +299,5 @@ bash scripts/purge.sh --yes
 | Ubuntu 22.04 e 24.04 | GNOME | integração contínua, sem controle |
 | Debian 12 | qualquer | sem controle; no kernel 6.1 o `hid-playstation`, o `hid-nintendo` e o `usb_f_hid` ficam nos de fábrica, e o `doctor` diz o motivo |
 | Arch e CachyOS | contêiner | o ensaio e o install terminam, sem controle, e todo pacote que o install pede existe no repositório oficial (medido em 30/11/2026); no CachyOS o `hid-playstation` e o `hid-nintendo` ficam nos de fábrica (o kernel dele muda o `hid-ids.h`), e o `usb_f_hid` compila |
-| Fedora, Debian 13, Mint | qualquer | não testado; relatos são bem-vindos |
+| Linux Mint 22 | contêiner | o ensaio e o install terminam, sem controle, e todo pacote que o install pede existe no repositório do Mint (medido em 30/11/2026) |
+| Fedora, Debian 13 | qualquer | não testado; relatos são bem-vindos |
