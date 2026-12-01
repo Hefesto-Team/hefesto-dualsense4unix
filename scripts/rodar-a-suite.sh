@@ -75,8 +75,10 @@ total=$(wc -l < "$SAIDA/todos.txt")
 
 PADRAO_QUE_TOCA="${PADRAO_QUE_TOCA:-usbip|vudc|configfs|udevadm|systemctl|bluetoothctl|pactl|wpctl|pw-cli}"
 PARTES_EM_PARALELO="${PARTES_EM_PARALELO:-0}"
+faixas_do_auto=""
 if [ "$PARTES_EM_PARALELO" = auto ]; then
   PARTES_EM_PARALELO=0
+  faixas_do_auto=1
   _vez_da_casa="$RAIZ/docs/process/ferramentas-da-leva/vez-do-pytest.sh"
   _nucleos=$(nproc 2> /dev/null || echo 1)
   if [ -z "$LOTE" ] && [ -z "${SUITE_PYTEST_ARGS:-}" ] && [ -z "${PARTIDO:-}" ] \
@@ -96,6 +98,8 @@ if [ -n "${SUITE_TMP_DAS_FAIXAS:-}" ]; then
   case "$SUITE_TMP_DAS_FAIXAS" in /tmp/?*) ;; *) echo "ERRO: SUITE_TMP_DAS_FAIXAS fica em /tmp: $SUITE_TMP_DAS_FAIXAS"; exit 2 ;; esac
   [ "$PARTES" -le 26 ] 2> /dev/null || { echo "ERRO: SUITE_TMP_DAS_FAIXAS dá uma letra por parte, até 26 partes (PARTES=$PARTES)."; exit 2; }
 fi
+TMP_DAS_FAIXAS="${SUITE_TMP_DAS_FAIXAS:-}"
+unset SUITE_TMP_DAS_FAIXAS
 
 partir_pelo_tempo() {
   local lista="$1" csv="$2" partes="$3" prefixo="$4" toca="$5" pesos="$6" k
@@ -158,6 +162,7 @@ if [ -z "${PARTIDO:-}" ] && [ -n "${LOTES_DAS_PARTES:-}" ]; then
   done
   unset _l _p _fora
 fi
+unset LOTES_DAS_PARTES
 
 IFS= read -r -d '' FECHO_DO_WEBKIT << 'PY' || true
 import ast
@@ -490,7 +495,7 @@ rodar_pytest() {
 
 sozinhos=0
 feitas=" "
-if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
+if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && { [ -z "$so_esta" ] || [ -z "$faixas_do_auto" ]; }; then
   marca=$(mktemp "$SAIDA/marca.XXXXXX")
   fila_toca=()
   fila_leve=()
@@ -515,8 +520,8 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
         chmod 700 "$lar/runtime"
         servicos_sem_portal "$lar/data"
         tmp_da_faixa="$lar/tmp"
-        if [ -n "${SUITE_TMP_DAS_FAIXAS:-}" ]; then
-          tmp_da_faixa="$SUITE_TMP_DAS_FAIXAS${letras:$((10#$n)):1}"
+        if [ -n "$TMP_DAS_FAIXAS" ]; then
+          tmp_da_faixa="$TMP_DAS_FAIXAS${letras:$((10#$n)):1}"
           rm -rf "$tmp_da_faixa"
           mkdir -m 700 "$tmp_da_faixa"
         fi
@@ -531,7 +536,7 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && [ -z "$so_esta" ]; then
       "${comando[@]}" > "$SAIDA/paralelo-$n.saida" 2>&1
       echo $? > "$SAIDA/paralelo-$n.rc"
       [ -z "${lar:-}" ] || rm -rf "$lar"
-      [ -z "${SUITE_TMP_DAS_FAIXAS:-}" ] || [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
+      [ -z "$TMP_DAS_FAIXAS" ] || [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
     ) &
     pid_de[$n]=$!
     toca_de[$n]=$toca
