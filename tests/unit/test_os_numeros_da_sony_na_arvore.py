@@ -101,6 +101,47 @@ def test_quem_copiava_a_identidade_passou_a_importar_o_dono() -> None:
     assert (f"{dono.PAR_DUALSENSE_EDGE_TEXTO}:gn",) == kernel_cmdline.HEFESTO_QUIRK_IDS_VELHOS
 
 
+def test_os_reports_tem_dois_donos_e_quem_copiava_importa() -> None:
+    from hefesto_dualsense4unix.core import (
+        backend_pydualsense,
+        ds_output_report,
+        physical_report_reader,
+    )
+    from hefesto_dualsense4unix.core.backend_pydualsense import ConnectionType
+    from hefesto_dualsense4unix.integrations import (
+        alto_falante_bt,
+        dualsense_bt_audio,
+        uhid_gamepad,
+    )
+
+    leitor = physical_report_reader
+    saida = ds_output_report
+    entrada = (leitor.INPUT_REPORT_USB, leitor.INPUT_REPORT_BT, leitor.INPUT_REPORT_BT_SIZE)
+    assert entrada == (0x01, 0x31, 78)
+    assert (saida.USB_REPORT_ID, saida.BT_REPORT_ID) == (0x02, 0x31)
+    assert (saida.USB_REPORT_LEN, saida.BT_REPORT_LEN) == (64, 78)
+    assert (saida.AUDIO_OUTPUT_REPORT_ID, saida.AUDIO_OUTPUT_REPORT_LEN) == (0x32, 142)
+    assert dualsense_bt_audio.INPUT_REPORT_BT == leitor.INPUT_REPORT_BT
+    assert dualsense_bt_audio.INPUT_REPORT_BT_SIZE == leitor.INPUT_REPORT_BT_SIZE
+    assert dualsense_bt_audio.AUDIO_OUTPUT_REPORT_ID == saida.AUDIO_OUTPUT_REPORT_ID
+    assert dualsense_bt_audio.AUDIO_OUTPUT_REPORT_LEN == saida.AUDIO_OUTPUT_REPORT_LEN
+    assert backend_pydualsense.COMPRIMENTO_DO_REPORT == {
+        ConnectionType.USB: saida.USB_REPORT_LEN,
+        ConnectionType.BT: saida.BT_REPORT_LEN,
+    }
+    assert uhid_gamepad._FEATURE_SIZES == (
+        (leitor.CALIBRATION_FEATURE_ID, leitor.CALIBRATION_FEATURE_SIZE),
+        (leitor.MAC_FEATURE_ID, leitor.MAC_FEATURE_SIZE),
+        (leitor.FIRMWARE_FEATURE_ID, leitor.FIRMWARE_FEATURE_SIZE),
+    )
+    assert uhid_gamepad._STATUS_OFFSET == leitor.BATTERY_STATUS_OFFSET
+    assert uhid_gamepad._BUTTONS2_OFFSET == leitor.BUTTONS2_OFFSET
+    assert alto_falante_bt.TAMANHO_DO_DEGRAU[saida.BT_REPORT_ID] == saida.BT_REPORT_LEN
+    degraus = alto_falante_bt.TAMANHO_DO_DEGRAU
+    assert degraus[saida.AUDIO_OUTPUT_REPORT_ID] == saida.AUDIO_OUTPUT_REPORT_LEN
+    assert alto_falante_bt.DEGRAU_DO_KERNEL == saida.BT_REPORT_ID
+
+
 def test_o_launch_env_monta_as_envs_com_o_par_do_dono(monkeypatch: pytest.MonkeyPatch) -> None:
     from hefesto_dualsense4unix.daemon import launch_env
 

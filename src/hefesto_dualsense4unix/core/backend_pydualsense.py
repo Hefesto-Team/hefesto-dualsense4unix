@@ -34,6 +34,7 @@ from hefesto_dualsense4unix.core.controller import (
     Transport,
     TriggerEffect,
 )
+from hefesto_dualsense4unix.core.ds_output_report import BT_REPORT_ID, BT_REPORT_LEN, USB_REPORT_LEN
 from hefesto_dualsense4unix.core.evdev_reader import (
     BOTOES_DO_EDGE,
     DUALSENSE_PIDS,
@@ -57,6 +58,12 @@ from hefesto_dualsense4unix.core.numeros_da_sony import (
     HID_PHYS_DO_PAD,
     PID_DUALSENSE_EDGE,
     PREFIXO_DO_UNIQ_DO_PAD,
+)
+from hefesto_dualsense4unix.core.physical_report_reader import (
+    CALIBRATION_FEATURE_ID,
+    CALIBRATION_FEATURE_SIZE,
+    FIRMWARE_FEATURE_ID,
+    FIRMWARE_FEATURE_SIZE,
 )
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
@@ -87,11 +94,11 @@ GAME_TRIGGER_BLOCK_LEN = TAMANHO_DO_BLOCO_DO_GATILHO
 
 DEFEND_DISPLAY_MIN_INTERVAL_S = 30.0
 
-_CALIBRATION_FEATURE_ID = 0x05
-_CALIBRATION_FEATURE_SIZE = 41
+_CALIBRATION_FEATURE_ID = CALIBRATION_FEATURE_ID
+_CALIBRATION_FEATURE_SIZE = CALIBRATION_FEATURE_SIZE
 
-_FIRMWARE_FEATURE_ID = 0x20
-_FIRMWARE_FEATURE_SIZE = 64
+_FIRMWARE_FEATURE_ID = FIRMWARE_FEATURE_ID
+_FIRMWARE_FEATURE_SIZE = FIRMWARE_FEATURE_SIZE
 _FIRMWARE_UPDATE_VERSION_OFFSET = 44
 
 LIMITE_DA_VIBRACAO_V2 = 0x0224
@@ -682,8 +689,8 @@ REPORT_THREAD_THROTTLE_MAX_SEC: float = 0.032
 PISO_DE_ESCRITA_DO_CABO_SEC: float = 0.004
 
 COMPRIMENTO_DO_REPORT: dict[ConnectionType, int] = {
-    ConnectionType.USB: 64,
-    ConnectionType.BT: 78,
+    ConnectionType.USB: USB_REPORT_LEN,
+    ConnectionType.BT: BT_REPORT_LEN,
 }
 
 PRAZO_DA_LEITURA_DO_TRANSPORTE_SEC: float = 2.0
@@ -1890,7 +1897,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         with self._write_lock, self._no_c():
             if geracao is not None and geracao != self._geracao_da_saida:
                 return 0
-            if len(outReport) == 78 and outReport[0] == 0x31:
+            if len(outReport) == BT_REPORT_LEN and outReport[0] == BT_REPORT_ID:
                 from hefesto_dualsense4unix.core import ds_output_report as rep
 
                 stamped = list(outReport)
