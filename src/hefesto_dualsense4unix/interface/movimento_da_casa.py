@@ -1,12 +1,7 @@
-"""O MOVIMENTO DA CASA — o giratório da espera e as transições curtas, em três direções.
+"""O giratório da espera e as transições curtas da casa, por direção (`folha_do_movimento`).
 
-`folha_do_movimento(chave, classes_que_giram)` devolve o CSS de uma direção (`DIRECOES`). Só
-`transform`, `translate`, `scale` e `opacity` animam, de 120 a 250 ms, e só com
-`prefers-reduced-motion: no-preference`; com `reduce`, o giratório para e respira na opacidade.
-O giratório aparece no centro do miolo `ATRASO_DO_GIRO_MS` depois de o `<html>` ganhar uma das
-`classes_que_giram`, e some quando a classe sai. O resto se move só no `<html>` com a
-`CLASSE_DO_MOVIMENTO` (a janela que espera a pintura): as réguas de layout medem a página parada.
-Escolha de 01/12/2026 (`DA_CASA`): o giratório de C com o movimento de A; nada em catraca.
+Só `transform`, `translate`, `scale` e `opacity` animam, com `prefers-reduced-motion:
+no-preference` e a `CLASSE_DO_MOVIMENTO` no `<html>`. Escolha de 01/12/2026: `DA_CASA`.
 """
 
 from __future__ import annotations
@@ -135,16 +130,13 @@ PECAS_VIVAS_DA_FITA = (".fita", ".conectado", ".perfil-ativo")
 
 
 def svg_em_url(svg: str) -> str:
-    """O SVG como `url("data:…")` de CSS: a CSP das páginas aceita imagem só de `data:`."""
+    """O SVG como `url("data:…")` de CSS (a CSP aceita imagem só de `data:`)."""
     return 'url("data:image/svg+xml,' + quote(svg, safe=" =:/'.,-") + '")'
 
 
 def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
                        classe_da_espera: str = "hef-esperando") -> str:
-    """O CSS da direção `chave`: o giratório sob `classes_que_giram`; com a `CLASSE_DO_MOVIMENTO`
-    no `<html>`, a chegada da aba quando ele perde a `classe_da_espera`, a sublinha da aba ativa,
-    o botão que acende, a janela (`.tela-nova`) que abre e fecha e o menu. Levanta `KeyError`
-    para direção que não existe."""
+    """O CSS da direção `chave`, com o giratório sob `classes_que_giram`."""
     m = DIRECOES[chave]
     h = f"html.{CLASSE_DO_MOVIMENTO}"
     chegou = f"{h}:not(.{classe_da_espera})"

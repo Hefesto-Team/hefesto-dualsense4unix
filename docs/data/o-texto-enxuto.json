@@ -5,7 +5,7 @@
       "data": "2026-12-01",
       "nota": "817 linhas de comentário e 53071 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53888,
+      "piso": 53899,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -68,7 +68,7 @@
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
         "daemon/ipc_handlers.py": 1215,
-        "daemon/launch_env.py": 682,
+        "daemon/launch_env.py": 684,
         "daemon/lifecycle.py": 1230,
         "daemon/protocols.py": 61,
         "daemon/sensor_hub.py": 218,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "o módulo do movimento da casa (giratório e transições, escolha de 01/12) e as costuras da noite de 01/12",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -833,10 +833,22 @@
           "de": 53724,
           "para": 53910,
           "razao": "o contrato das funções novas do conjunto bv-3011, medido na integração"
+        },
+        {
+          "data": "2026-12-01",
+          "de": 53897,
+          "para": 53906,
+          "razao": "o contrato do módulo novo do movimento da casa (+8) e o +1 do loader que já vinha na integração"
+        },
+        {
+          "data": "2026-12-01",
+          "de": 53888,
+          "para": 53899,
+          "razao": "o módulo do movimento da casa (giratório e transições, escolha de 01/12) e as costuras da noite de 01/12"
         }
       ],
       "unidade": "linhas",
-      "universo": 463
+      "universo": 464
     }
   }
 }
