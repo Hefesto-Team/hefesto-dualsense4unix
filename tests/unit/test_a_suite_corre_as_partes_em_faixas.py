@@ -493,15 +493,16 @@ from pathlib import Path
 
 
 def test_x():
-    pai = ("SUITE_TMP_DAS_FAIXAS", "LOTES_DAS_PARTES")
+    pai = ("SUITE_TMP_DAS_FAIXAS", "LOTES_DAS_PARTES", "PARTIDO")
     visto = [f"{{k}}={{os.environ[k]}}" for k in pai if k in os.environ]
     (Path(os.environ["MARCAS"]) / "{nome}.visto").write_text("\\n".join(visto), encoding="utf-8")
 """
 
 
 def test_a_faixa_nao_herda_as_variaveis_que_so_o_pai_le(tmp_path: Path) -> None:
-    """`SUITE_TMP_DAS_FAIXAS` e `LOTES_DAS_PARTES` são do pai: se descerem ao pytest da faixa,
-    a suíte que um teste roda por dentro as lê (apaga o TMPDIR de outra faixa, recusa o lote)."""
+    """`SUITE_TMP_DAS_FAIXAS` e `LOTES_DAS_PARTES` são do pai, e o `PARTIDO` só da faixa: se
+    descerem ao pytest da faixa, a suíte que um teste roda por dentro as lê (apaga o TMPDIR de
+    outra faixa, recusa o lote, se acha uma faixa e não monta a lista dos arquivos)."""
     raiz = tmp_path / "arvore"
     _arvore(raiz, leves=2, tocam=1, com_semaforo=True)
     for nome in ("test_leve_00", "test_leve_01", "test_toca_00"):
