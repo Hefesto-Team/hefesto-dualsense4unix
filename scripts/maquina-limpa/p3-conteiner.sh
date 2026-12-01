@@ -52,6 +52,14 @@ case " ${ID} ${ID_LIKE:-} " in
   *" fedora "*) dnf install -y -q python3 git sudo >/dev/null ;;
   *" arch "*) pacman -Sy --noconfirm --needed python git sudo >/dev/null ;;
 esac
+id -u jogadora >/dev/null 2>&1 || useradd --create-home --shell /bin/bash jogadora
+printf 'jogadora ALL=(ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/99-jogadora-ci
+chmod 0440 /etc/sudoers.d/99-jogadora-ci
+chown -R jogadora:jogadora /opt/hefesto
+echo "--- o ensaio (--dry-run) numa máquina que nunca viu o Hefesto:"
+su - jogadora -c 'cd /opt/hefesto && ./install.sh --dry-run --yes' > /tmp/ensaio.txt 2>&1
+echo "rc_ensaio=$?"
+echo "fim_do_ensaio=$(grep -c 'FIM DO ENSAIO' /tmp/ensaio.txt)"
 find / -xdev -newer /arvore.tgz -not -path '/proc/*' 2>/dev/null | sort > /tmp/antes-do-install.txt
 HEFESTO_CI_FLAGS="--no-proton-pin" bash /opt/hefesto/scripts/ci/instalar_como_usuaria.sh
 echo "rc_install=$?"
@@ -61,7 +69,8 @@ echo "--- versões (o piso é o constraints.txt; o que o atualizador provou vale
 su - jogadora -c '/opt/hefesto/.venv/bin/python -m pip list 2>/dev/null' \
     | grep -iE '^(evdev|hidapi-usb|pydualsense|pydantic|PyGObject) ' || true
 echo "--- doctor sem aparelho:"
-su - jogadora -c 'bash /opt/hefesto/scripts/doctor.sh 2>&1' | grep -E '^\[(FAIL|WARN)\]' || true
+su - jogadora -c 'bash /opt/hefesto/scripts/doctor.sh' > /tmp/doctor.txt 2>&1
+grep -E '^\[(FAIL|WARN)\]' /tmp/doctor.txt || true
 find / -xdev -newer /arvore.tgz -not -path '/proc/*' 2>/dev/null | sort > /tmp/pos-install.txt
 if [ "${COM_DKMS}" = 1 ]; then
   echo "--- cada módulo contra os headers desta distro, o mesmo passo do CI:"
@@ -80,11 +89,39 @@ echo "rc_uninstall=$?"
 find / -xdev -newer /arvore.tgz -not -path '/proc/*' 2>/dev/null | sort > /tmp/pos-uninstall.txt
 comm -12 /tmp/pos-install.txt /tmp/pos-uninstall.txt | comm -23 - /tmp/antes-do-install.txt \
     | grep -vE '^/(tmp|var/(log|cache|lib/(apt|dpkg|dnf|pacman)))/|^/opt/hefesto' || true
+echo "--- os nomes de pacote da tabela do install contra o repositório desta distro:"
+_tabela="$(sed -n '/^_OS_RELEASE=/p;/^_familia_pacotes() {/,/^}/p;/^_pkg_nome() {/,/^}/p' /opt/hefesto/install.sh)"
+familia="$(bash -c "${_tabela}"$'\n''_familia_pacotes')"
+echo "familia=${familia}"
+inexistentes=0
+for canon in $(sed -n '/^_pkg_nome() {/,/^}/p' /opt/hefesto/install.sh | sed -n 's/^        \([a-z0-9|-]*\))$/\1/p' | tr '|' ' '); do
+  for nome in $(bash -c "${_tabela}"$'\n'"_pkg_nome ${canon} ${familia}"); do
+    [[ "${nome}" == *"$(uname -r)"* ]] && continue
+    case "${familia}" in
+      pacman) pacman -Si "${nome}" >/dev/null 2>&1 || pacman -Sg "${nome}" >/dev/null 2>&1 ;;
+      apt)    apt-cache show "${nome}" >/dev/null 2>&1 ;;
+      dnf)    dnf -q info "${nome}" >/dev/null 2>&1 ;;
+      *)      true ;;
+    esac || { echo "nome_inexistente: ${canon} -> ${nome}"; inexistentes=$((inexistentes + 1)); }
+  done
+done
+echo "nomes_inexistentes=${inexistentes}"
+echo "--- o comando de outro gerenciador dito a quem usa este:"
+case "${familia}" in
+  pacman) outra='sudo (apt|apt-get|dnf) ' ;;
+  dnf)    outra='sudo (apt|apt-get|pacman) ' ;;
+  apt)    outra='sudo (pacman|dnf) ' ;;
+  *)      outra='^$' ;;
+esac
+conselhos="$(grep -hE "${outra}" /tmp/ensaio.txt /tmp/install-como-usuaria.log /tmp/doctor.txt /tmp/uninstall.txt 2>/dev/null | sort -u)"
+printf '%s\n' "${conselhos}" | sed '/^$/d;s/^/conselho_de_outra_familia: /'
+echo "conselhos_de_outra_familia=$(printf '%s' "${conselhos}" | grep -c .)"
 EOF
 
 rc_geral=0
 for img in "${IMAGENS[@]}"; do
     nome="${img%%:*}"
+    nome="${nome//\//-}"
     montagens=(-v "${TARBALL}:/arvore.tgz:ro" -v "${DENTRO}:/p3.sh:ro")
     fontes=""
     if [[ "${img}" == ubuntu:24.04 ]]; then
@@ -96,8 +133,10 @@ for img in "${IMAGENS[@]}"; do
     printf 'P3 %s …\n' "${img}"
     docker run --rm "${montagens[@]}" "${img}" bash /p3.sh "${COM_DKMS}" "${bluez}" "${fontes}" \
         > "${SAIDA}/p3-${nome}.txt" 2>&1 || rc_geral=1
-    printf '   %s\n' "$(grep -E '^rc_(install|uninstall)=' "${SAIDA}/p3-${nome}.txt" | tr '\n' ' ')"
-    grep -q '^rc_install=0$' "${SAIDA}/p3-${nome}.txt" || rc_geral=1
+    printf '   %s\n' "$(grep -E '^(rc_(ensaio|install|uninstall)|nomes_inexistentes|conselhos_de_outra_familia)=' "${SAIDA}/p3-${nome}.txt" | tr '\n' ' ')"
+    for marca in rc_ensaio=0 fim_do_ensaio=1 rc_install=0 nomes_inexistentes=0 conselhos_de_outra_familia=0; do
+        grep -qx "${marca}" "${SAIDA}/p3-${nome}.txt" || rc_geral=1
+    done
 done
 printf 'relatos em %s\n' "${SAIDA}"
 exit "${rc_geral}"
