@@ -554,6 +554,7 @@ BOOTSTRAP = r"""
     n += window.__hef.abaQueVale();
     if(document.documentElement.classList.contains('hef-esperando'))
       document.documentElement.classList.remove('hef-esperando', 'hef-sem-resposta');
+    document.documentElement.classList.remove('hef-carregando');
     return n;
   };
   if(!window.__hef.ouvindo){
@@ -1464,6 +1465,13 @@ NAV_INSTALAR = r"""
 
 NAV_LER = "window.__hefNav.ler()"
 
+CLASSE_DO_CARREGANDO = "hef-carregando"
+
+MARCAR_O_CARREGANDO = (
+    "(function(){var h=document.documentElement;"
+    f"if(h&&h.classList.contains('hef-esperando'))h.classList.add('{CLASSE_DO_CARREGANDO}');}})()"
+)
+
 PEDIR_A_PINTURA = r"""
 (window.__hef && window.__hef.pintar) ? window.__hef.pintar(CARGA) : -1
 """
@@ -2070,6 +2078,22 @@ def _contar_os_instrumentos(piloto: Any) -> None:
         contar = getattr(piloto, nome, None)
         if contar is not None:
             contar()
+
+
+def _marcar_o_carregando(piloto: Any) -> None:
+    """A aba ainda sem a primeira pintura, com o próprio pacote no ar: a página ganha a classe
+    `hef-carregando` (uma vez por carga da página), e a primeira pintura a tira.
+
+    É o gancho do estado «carregando»: distingue a espera pelo pacote da janela da espera pelo
+    serviço (`hef-sem-resposta`). A classe não desenha nada sozinha.
+    """
+    montagem = vars(piloto).get("_montagem")
+    if (montagem is None or vars(piloto).get("_carregando_marcado")
+            or getattr(piloto, "_pintada", None) is not None
+            or not montagem.no_ar(piloto.pagina)):
+        return
+    piloto._carregando_marcado = True
+    piloto.ponte.rodar(MARCAR_O_CARREGANDO)
 
 
 def a_carga_e_devida(piloto: Any, viva: bool, estado_novo: bool) -> bool:
@@ -2759,6 +2783,7 @@ class Piloto:
         if self._trocando:
             return
         self.pronto = True
+        self._carregando_marcado = False
         _marcar_a_abertura(self, "bootstrap")
         self.ponte.perguntar(DICA_DA_CASA, self._dica_instalada)
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
@@ -2949,6 +2974,7 @@ class Piloto:
             montada = _a_carga_na_hora(self.pagina, ctx, para_pref) if devida else None
         t_pacote = (time.perf_counter() - t_pacote0) * 1000
         if montada is None:
+            _marcar_o_carregando(self)
             _contar_os_instrumentos(self)
             return True
         carga = montada
