@@ -1540,13 +1540,13 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         "externos-lista": _html_dos_externos(ctx),
         "extensoes-lista": _html_do_agora_das_extensoes(),
         "mic-escopo": escopo_do_botao_do_mic(st),
-        **radio, **campos_do_teste(ctx),
+        **radio, **campos_do_teste(ctx), **campos_do_diagnostico(ctx),
         "alvo-aberto": _alvo_de_saida(ctx),
         "sem-driver": _frase_do_sem_driver(st),
         "radio-fragil": _frase_do_radio_fragil(st),
         "sem_dono": {},
         "cobertura": {"pintados": 1 + 2 + 5 + len(confissao)
-                      + 1 + 13 + len(CAMPOS_DO_TESTE)
+                      + 1 + 13 + len(CAMPOS_DO_TESTE) + len(CAMPOS_DO_DIAGNOSTICO)
                       + sum(len(v) for v in colunas.values()),
                       "sem_dono": len(SEM_DONO)},
     }
@@ -6632,29 +6632,32 @@ def comecar_o_teste(uniq: str, agora: float | None = None) -> None:
 
 def acumular_o_teste(entrada: dict[str, Any], agora: float) -> None:
     """Uma leitura do `inputs` do controle em teste entra na medida (o repouso só nos 3 s)."""
+    with _TRAVA_DO_TESTE:
+        _acumular(_TESTE, entrada, agora)
+
+
+def _acumular(m: _Medida | None, entrada: dict[str, Any], agora: float) -> None:
     from hefesto_dualsense4unix.interface.cartao_do_controle import dedos_do_inputs
 
-    with _TRAVA_DO_TESTE:
-        m = _TESTE
-        if m is None or str(entrada.get("uniq") or "") != m.uniq:
-            return
-        lido = entrada.get("inputs")
-        if not isinstance(lido, dict):
-            return
-        eixos = [v for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")
-                 if isinstance(v := lido.get(k), int) and not isinstance(v, bool)]
-        if len(eixos) != 6:
-            return
-        m.leu = True
-        if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
-            m.repouso_e.append((eixos[0], eixos[1]))
-            m.repouso_d.append((eixos[2], eixos[3]))
-        m.l2.append(eixos[4])
-        m.r2.append(eixos[5])
-        m.apertos.append(frozenset(str(b) for b in lido.get("buttons") or ()))
-        dedos = dedos_do_inputs(lido)
-        if dedos is not None:
-            m.dedos = max(m.dedos or 0, len(dedos))
+    if m is None or str(entrada.get("uniq") or "") != m.uniq:
+        return
+    lido = entrada.get("inputs")
+    if not isinstance(lido, dict):
+        return
+    eixos = [v for k in ("lx", "ly", "rx", "ry", "l2_raw", "r2_raw")
+             if isinstance(v := lido.get(k), int) and not isinstance(v, bool)]
+    if len(eixos) != 6:
+        return
+    m.leu = True
+    if agora - m.desde <= SEGUNDOS_DO_REPOUSO:
+        m.repouso_e.append((eixos[0], eixos[1]))
+        m.repouso_d.append((eixos[2], eixos[3]))
+    m.l2.append(eixos[4])
+    m.r2.append(eixos[5])
+    m.apertos.append(frozenset(str(b) for b in lido.get("buttons") or ()))
+    dedos = dedos_do_inputs(lido)
+    if dedos is not None:
+        m.dedos = max(m.dedos or 0, len(dedos))
 
 
 @_dataclasses.dataclass(frozen=True)
@@ -6934,18 +6937,14 @@ def _o_controle_escolhido(ctx: Contexto, chave: str) -> str:
 
 @gesto("08-conexoes.html", "testar-controle")
 def testar_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Testar o controle» no cartão: a janela abre medindo aquele controle, do zero."""
-    uniq = _uniq(o)
+    """«Testar à mão» do Diagnóstico: a janela abre medindo o controle que ele examina, do zero.
+
+    O clique sem controle (nem o do cartão, nem o do Diagnóstico aberto) recusa."""
+    m = _DIAGNOSTICO
+    uniq = _uniq(o) or (m.uniq if m is not None and ctx.por_uniq(m.uniq) else "")
     if not uniq:
         raise ValueError("testar-controle: o clique não disse em qual controle")
     comecar_o_teste(uniq)
-
-
-@gesto("08-conexoes.html", "diagnostico")
-def diagnostico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Diagnóstico» no cartão: a janela abre para aquele controle."""
-    if not _uniq(o):
-        raise ValueError("diagnostico: o clique não disse em qual controle")
 
 
 @gesto("08-conexoes.html", "teste-quem")
@@ -6978,7 +6977,10 @@ def teste_zona_morta(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 @gesto("08-conexoes.html", "teste-motores")
 def teste_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """«Vibrar»: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
-    uniq = _uniq_do_teste(ctx)
+    _vibrar_os_dois(_uniq_do_teste(ctx), p)
+
+
+def _vibrar_os_dois(uniq: str, p: Any) -> None:
     forca = FORCA_DO_TESTE_DOS_MOTORES
     try:
         for fraco, forte in ((0, forca), (forca, 0)):
@@ -7004,6 +7006,429 @@ def teste_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     texto = _formas.mascarar(texto_da_ficha(ficha), [uniq])
     if not area_de_transferencia.por(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
+
+
+TITULO_DO_DIAGNOSTICO = "Diagnóstico"
+CAMPOS_DO_DIAGNOSTICO = ("diagnostico-quem", "diagnostico-lista")
+TABELA_DO_FIRMWARE = "docs/data/firmware-do-controle.csv"
+AVISO = "aviso"
+CERTO_NO_DIAGNOSTICO = "certo"
+A_CONFERIR = "conferir"
+GRUPOS_DO_DIAGNOSTICO = ((CERTO_NO_DIAGNOSTICO, "Tudo certo"), (A_CONFERIR, "Para conferir"))
+PROCURANDO = "Procurando: deixe os analógicos soltos"
+NADA_PEDE_ATENCAO = "Nada pede atenção"
+SEM_CONTROLE_NO_DIAGNOSTICO = "Escolha um controle ligado no topo"
+SAI_DA_SONY = "A atualização sai do PS5 ou do programa da Sony"
+COMO_ATUALIZAR = ("O Hefesto não grava firmware. No PS5: Configurações \u203a Acessórios "
+                  "\u203a Controles. No Windows: o PlayStation Accessories, da Sony")
+DESVIO_QUE_ANDA_SOZINHO = "o personagem anda sozinho em alguns jogos"
+DICA_DO_CORRIGIR = "Grava a zona morta que cobre o desvio, só neste controle"
+DICA_DO_COPIAR_O_DIAGNOSTICO = "Copia o resultado, sem a identidade do controle"
+_TRACOS_DO_DIAGNOSTICO = {
+    AVISO: '<path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/>',
+    CERTO_NO_DIAGNOSTICO: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    A_CONFERIR: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5M12 16v.01"/>',
+}
+ICONES_DO_DIAGNOSTICO = {k: _SVG_DO_SELO.format(v) for k, v in _TRACOS_DO_DIAGNOSTICO.items()}
+
+
+@_dataclasses.dataclass(frozen=True)
+class ItemDoDiagnostico:
+    """Uma linha da janela: o que se olhou, o que se achou, o estado e o botão que resolve."""
+
+    titulo: str
+    texto: str
+    estado: str
+    gesto: str = ""
+    botao: str = ""
+    dica: str = ""
+
+
+@_dataclasses.dataclass(frozen=True)
+class FichaDoDiagnostico:
+    """O que a janela mostra e o «Copiar o resultado» copia, de um dono só."""
+
+    nome: str
+    itens: tuple[ItemDoDiagnostico, ...]
+    zona_morta: int | None
+    procurando: bool
+
+    @property
+    def avisos(self) -> tuple[ItemDoDiagnostico, ...]:
+        return tuple(i for i in self.itens if i.estado == AVISO)
+
+
+_DIAGNOSTICO: _Medida | None = None
+_COMO_ATUALIZAR_ABERTO = False
+
+
+def comecar_o_diagnostico(uniq: str, agora: float | None = None) -> None:
+    """O Diagnóstico do controle `uniq` procura do zero; o repouso conta a partir daqui."""
+    global _DIAGNOSTICO, _COMO_ATUALIZAR_ABERTO
+    with _TRAVA_DO_TESTE:
+        _DIAGNOSTICO = _Medida(uniq=uniq, desde=time.monotonic() if agora is None else agora)
+        _COMO_ATUALIZAR_ABERTO = False
+
+
+def acumular_o_diagnostico(entrada: dict[str, Any], agora: float) -> None:
+    """Uma leitura do `inputs` do controle examinado entra na procura."""
+    with _TRAVA_DO_TESTE:
+        _acumular(_DIAGNOSTICO, entrada, agora)
+
+
+def _versao_da_celula(celula: str) -> int | None:
+    try:
+        return int(celula, 16) if celula.strip() else None
+    except ValueError:
+        return None
+
+
+def firmware_mais_novo_conhecido(edge: bool, texto: str | None = None) -> int | None:
+    """A versão mais nova conhecida do modelo, da tabela com fonte; `None` sem linha preenchida."""
+    import csv
+
+    if texto is None:
+        from hefesto_dualsense4unix.utils.repo_files import ler_arquivo_do_repo
+
+        texto = ler_arquivo_do_repo(TABELA_DO_FIRMWARE) or ""
+    linhas = [ln for ln in texto.splitlines() if ln.strip() and not ln.startswith("#")]
+    modelo = "dualsense-edge" if edge else MODELO_DUALSENSE
+    for linha in csv.DictReader(linhas):
+        if (linha.get("modelo") or "").strip() == modelo and (linha.get("fonte") or "").strip():
+            return _versao_da_celula(linha.get("mais_nova_conhecida") or "")
+    return None
+
+
+def _item_do_firmware(entrada: dict[str, Any], como_atualizar: bool,
+                      mais_nova: int | None) -> ItemDoDiagnostico:
+    from hefesto_dualsense4unix.core.backend_pydualsense import (
+        LIMITE_DA_VIBRACAO_V2,
+        conselho_do_firmware,
+    )
+
+    versao = entrada.get("firmware")
+    if not isinstance(versao, int) or isinstance(versao, bool):
+        return ItemDoDiagnostico("Firmware", "Não lido neste controle", A_CONFERIR)
+    titulo = f"Firmware 0x{versao:04x}"
+    if conselho_do_firmware(versao, edge=bool(entrada.get("edge"))) is not None:
+        achado = f"Anterior ao 0x{LIMITE_DA_VIBRACAO_V2:04x}: o controle vibra no modo antigo"
+    elif mais_nova is not None and versao < mais_nova:
+        achado = f"Há a 0x{mais_nova:04x}"
+    else:
+        return ItemDoDiagnostico(
+            titulo, "É a mais nova conhecida" if mais_nova is not None else "Vibra no modo novo",
+            CERTO_NO_DIAGNOSTICO)
+    como = COMO_ATUALIZAR if como_atualizar else SAI_DA_SONY
+    return ItemDoDiagnostico(titulo, f"{achado}. {como}", AVISO, gesto="diagnostico-firmware",
+                             botao="Como atualizar")
+
+
+def _itens_dos_analogicos(m: _Medida | None, agora: float,
+                          zona_atual: int) -> tuple[list[ItemDoDiagnostico], int | None, bool]:
+    from hefesto_dualsense4unix.core import curva_do_analogico as curva
+
+    if m is None or not m.leu:
+        return ([ItemDoDiagnostico("Analógicos e gatilhos", "Sem leitura deste controle",
+                                   A_CONFERIR)], None, m is not None)
+    procurando = agora - m.desde < SEGUNDOS_DO_REPOUSO
+    lados = (("Analógico esquerdo", m.repouso_e), ("Analógico direito", m.repouso_d))
+    itens: list[ItemDoDiagnostico] = []
+    certos: list[tuple[str, float]] = []
+    zonas: list[int] = []
+    for titulo, amostras in lados:
+        desvio = _desvio_da_medida(amostras, m, agora)
+        if desvio is None:
+            itens.append(ItemDoDiagnostico(titulo, PROCURANDO, A_CONFERIR))
+            continue
+        proposta = curva.proposta_de_zona_morta(desvio)
+        if proposta is not None and proposta > zona_atual:
+            zonas.append(proposta)
+            itens.append(ItemDoDiagnostico(
+                titulo, f"Parado, marca {round(desvio)}% de desvio: {DESVIO_QUE_ANDA_SOZINHO}",
+                AVISO, gesto="diagnostico-corrigir", botao="Corrigir", dica=DICA_DO_CORRIGIR))
+        else:
+            certos.append((titulo, desvio))
+    no_fim = (curva.curso_do_gatilho(m.l2) == curva.curso_do_gatilho(m.r2)
+              == curva.GATILHO_NO_FIM)
+    partes = [f"Desvio de {' e '.join(f'{round(d)}%' for _, d in certos)}"] if certos else []
+    if len(certos) == 2:
+        titulo = "Analógicos"
+    elif certos:
+        titulo = certos[0][0]
+    else:
+        titulo = ""
+    if no_fim:
+        titulo = f"{titulo} e gatilhos" if titulo else "Gatilhos"
+        partes.append("L2 e R2 vão até o fim")
+    else:
+        itens.append(ItemDoDiagnostico("Gatilhos", "Aperte L2 e R2 até o fim para medir",
+                                       A_CONFERIR))
+    if titulo:
+        itens.append(ItemDoDiagnostico(titulo, "; ".join(partes), CERTO_NO_DIAGNOSTICO))
+    return itens, max(zonas, default=None), procurando
+
+
+def _item_da_bateria(entrada: dict[str, Any]) -> ItemDoDiagnostico:
+    from hefesto_dualsense4unix.profiles.efeitos_de_luz import bateria_acabando
+
+    pct = entrada.get("battery_pct")
+    if not isinstance(pct, int) or isinstance(pct, bool):
+        return ItemDoDiagnostico("Bateria", "Sem leitura ainda", A_CONFERIR)
+    estado = entrada.get("battery_state")
+    if bateria_acabando(pct, estado):
+        return ItemDoDiagnostico("Bateria", f"{pct}%: carregue logo", AVISO)
+    pelo_cabo = str(entrada.get("transport") or "").lower() == "usb"
+    carga = {"carregando": ", carregando pelo cabo" if pelo_cabo else ", carregando",
+             "cheio": ", cheia"}.get(str(estado or ""), "")
+    return ItemDoDiagnostico("Bateria", f"{pct}%{carga}", CERTO_NO_DIAGNOSTICO)
+
+
+def _item_da_conexao(entrada: dict[str, Any]) -> ItemDoDiagnostico:
+    from hefesto_dualsense4unix.integrations.radio_da_mesa import (
+        NIVEL_ENGASGA,
+        nivel_do_movimento,
+    )
+
+    via = {"usb": "USB", "bt": "Bluetooth"}.get(str(entrada.get("transport") or "").lower())
+    if via is None:
+        return ItemDoDiagnostico("Conexão", "Sem leitura ainda", A_CONFERIR)
+    hz = entrada.get("hz_movimento")
+    if isinstance(hz, bool) or not isinstance(hz, int | float):
+        return ItemDoDiagnostico("Conexão", via, CERTO_NO_DIAGNOSTICO)
+    texto = f"{via}, {round(hz)} leituras por segundo"
+    if nivel_do_movimento(hz) == NIVEL_ENGASGA:
+        return ItemDoDiagnostico("Conexão", f"{texto}: o movimento engasga", AVISO)
+    return ItemDoDiagnostico("Conexão", texto, CERTO_NO_DIAGNOSTICO)
+
+
+def _itens_da_saida(entrada: dict[str, Any]) -> list[ItemDoDiagnostico]:
+    itens: list[ItemDoDiagnostico] = []
+    chegam: list[str] = []
+    alcanca = entrada.get("haptica_alcanca")
+    if alcanca is False:
+        itens.append(ItemDoDiagnostico(
+            "Háptica", "Pelo rádio, no modo nativo e sem ponte, a háptica não chega", AVISO))
+    elif alcanca is True:
+        chegam.append("háptica")
+    if entrada.get("lightbar_disputada") is True:
+        itens.append(ItemDoDiagnostico("Luz", "Outro programa também pinta a luz", AVISO))
+    elif isinstance(entrada.get("lightbar_rgb"), list | tuple):
+        chegam.append("luz")
+    fala = entrada.get("speaker")
+    if isinstance(fala, dict) and fala.get("muted"):
+        itens.append(ItemDoDiagnostico("Som", "Mudo no controle", A_CONFERIR))
+    elif isinstance(fala, dict):
+        chegam.append("som")
+    if chegam:
+        nomes = chegam[0] if len(chegam) == 1 else f"{', '.join(chegam[:-1])} e {chegam[-1]}"
+        itens.append(ItemDoDiagnostico(nomes[:1].upper() + nomes[1:],
+                                       "Chegam ao controle" if len(chegam) > 1
+                                       else "Chega ao controle", CERTO_NO_DIAGNOSTICO))
+    itens.append(ItemDoDiagnostico("Motores", DICA_DOS_MOTORES, A_CONFERIR,
+                                   gesto="diagnostico-motores", botao="Vibrar"))
+    return itens
+
+
+def ficha_do_diagnostico(m: _Medida | None, entrada: dict[str, Any], nome: str, agora: float,
+                         zona_atual: int = 0, como_atualizar: bool = False,
+                         mais_nova: int | None = None) -> FichaDoDiagnostico:
+    """O Diagnóstico de um controle: o que pede atenção, o que está certo e o que se confere.
+
+    Lê só o que o Hefesto já mede, igual em todo modo, cabo e rádio, de P1 a P4: o firmware
+    contra o limite da vibração e a tabela com fonte, o repouso dos analógicos e o curso dos
+    gatilhos da medida, a bateria, as leituras por segundo, a háptica, a luz e o som. O que não
+    se leu vai para «Para conferir», nunca para «Tudo certo»."""
+    analogicos, zona, procurando = _itens_dos_analogicos(m, agora, zona_atual)
+    itens = [_item_do_firmware(entrada, como_atualizar, mais_nova), *analogicos,
+             _item_da_bateria(entrada), _item_da_conexao(entrada), *_itens_da_saida(entrada)]
+    ordem = {AVISO: 0, CERTO_NO_DIAGNOSTICO: 1, A_CONFERIR: 2}
+    itens.sort(key=lambda i: ordem[i.estado])
+    return FichaDoDiagnostico(nome=nome, itens=tuple(itens), zona_morta=zona,
+                              procurando=procurando)
+
+
+def resumo_do_diagnostico(ficha: FichaDoDiagnostico) -> str:
+    """A frase do topo: quantas coisas pedem atenção, ou que ainda se procura."""
+    n = len(ficha.avisos)
+    if n:
+        return "1 coisa pede atenção" if n == 1 else f"{n} coisas pedem atenção"
+    return PROCURANDO if ficha.procurando else NADA_PEDE_ATENCAO
+
+
+def texto_do_diagnostico(ficha: FichaDoDiagnostico) -> str:
+    """O resultado copiável: o plástico e cada linha, sem endereço nem serial."""
+    corpo = [f"{i.titulo}: {i.texto}" for i in ficha.itens]
+    return "\n".join([f"{TITULO_DO_DIAGNOSTICO} · {ficha.nome}", resumo_do_diagnostico(ficha),
+                      *corpo])
+
+
+def _html_do_item(i: ItemDoDiagnostico) -> str:
+    classe = {AVISO: "warn", CERTO_NO_DIAGNOSTICO: "ok", A_CONFERIR: "sem"}[i.estado]
+    botao = ""
+    if i.botao:
+        verde = " verde" if i.gesto == "diagnostico-corrigir" else ""
+        dica = f' data-dica="{_x(i.dica)}"' if i.dica else ""
+        botao = (f'<button type="button" class="btn{verde}" data-gesto="{_x(i.gesto)}"{dica}>'
+                 f"{_x(i.botao)}</button>")
+    return (f'<div class="dg-l {classe}"><span class="dg-st">{ICONES_DO_DIAGNOSTICO[i.estado]}'
+            f'</span><span class="dg-o"><b>{_x(i.titulo)}</b><small>{_x(i.texto)}</small></span>'
+            f"{botao}</div>")
+
+
+def html_do_diagnostico_da_ficha(ficha: FichaDoDiagnostico | None) -> str:
+    """O corpo da janela: o resumo, o que pede atenção e os dois grupos de baixo."""
+    if ficha is None:
+        return f'<div class="dg-resumo sem">{SEM_CONTROLE_NO_DIAGNOSTICO}</div>'
+    classe = "" if ficha.avisos else (" sem" if ficha.procurando else " ok")
+    partes = [f'<div class="dg-resumo{classe}">{_x(resumo_do_diagnostico(ficha))}</div>',
+              *(_html_do_item(i) for i in ficha.avisos)]
+    for estado, rotulo in GRUPOS_DO_DIAGNOSTICO:
+        do_grupo = [i for i in ficha.itens if i.estado == estado]
+        if do_grupo:
+            partes.append(f'<div class="dg-sep">{rotulo}</div>')
+            partes.extend(_html_do_item(i) for i in do_grupo)
+    return "".join(partes)
+
+
+def _o_examinado(ctx: Contexto) -> tuple[str, str, dict[str, Any]] | None:
+    m = _DIAGNOSTICO
+    if m is None:
+        return None
+    return next(((k, n, e) for k, n, e in _quem_se_testa(ctx) if _so_hex(m.uniq).lower() == k),
+                None)
+
+
+def _ficha_de_agora(ctx: Contexto, agora: float) -> FichaDoDiagnostico | None:
+    examinado = _o_examinado(ctx)
+    if examinado is None:
+        return None
+    uniq = str(examinado[2].get("uniq") or "")
+    return ficha_do_diagnostico(
+        _DIAGNOSTICO, examinado[2], examinado[1], agora, _zona_morta_de_agora(ctx, uniq),
+        _COMO_ATUALIZAR_ABERTO, firmware_mais_novo_conhecido(bool(examinado[2].get("edge"))))
+
+
+def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str, str]:
+    """Os campos vivos da janela do Diagnóstico: o seletor e o corpo."""
+    agora = time.monotonic() if agora is None else agora
+    examinado = _o_examinado(ctx)
+    if examinado is not None:
+        acumular_o_diagnostico(examinado[2], agora)
+    opcoes = "".join(
+        f'<option value="{_x(k)}"{" selected" if examinado and k == examinado[0] else ""}>'
+        f"{_x(n)}</option>" for k, n, _ in _quem_se_testa(ctx))
+    return {"diagnostico-quem": opcoes,
+            "diagnostico-lista": html_do_diagnostico_da_ficha(_ficha_de_agora(ctx, agora))}
+
+
+def entrada_do_ensaio_do_diagnostico() -> dict[str, Any]:
+    """O controle que o desenho mostra: firmware antigo, cabo, carregando e o esquerdo a 6 %."""
+    from hefesto_dualsense4unix.core.backend_pydualsense import LIMITE_DA_VIBRACAO_V2
+
+    return {"firmware": LIMITE_DA_VIBRACAO_V2 - 1, "transport": "usb", "battery_pct": 100,
+            "battery_state": "carregando", "hz_movimento": 250.0, "haptica_alcanca": True,
+            "lightbar_rgb": [255, 0, 0], "speaker": {"muted": False}}
+
+
+def html_do_diagnostico(cena: dict[str, Any]) -> str:
+    """A janela «Diagnóstico» (D-3011-A-JANELA-DO-DIAGNOSTICO-COMO-DESENHADA), numa linha só."""
+    opcoes = _quem_recebe(cena)
+    m, _ = medida_do_ensaio()
+    ficha = ficha_do_diagnostico(m, entrada_do_ensaio_do_diagnostico(),
+                                 opcoes[0][1] if opcoes else "", SEGUNDOS_DO_REPOUSO)
+    quem = "".join(f'<option value="{_x(k)}"{" selected" if i == 0 else ""}>{_x(n)}</option>'
+                   for i, (k, n) in enumerate(opcoes))
+    return (
+        '<div class="tela-nova" id="diagnostico" data-controle=""><div class="tn-cx dg-cx" '
+        'role="dialog" '
+        f'aria-modal="true" aria-label="{TITULO_DO_DIAGNOSTICO}"><div class="tn-topo">'
+        f'<span class="tn-tit">{TITULO_DO_DIAGNOSTICO}</span>'
+        '<select class="ac-quem" aria-label="Qual controle" data-gesto="diagnostico-quem" '
+        f'data-campo="diagnostico-quem" data-hef-alvo="html">{quem}</select>'
+        '<a class="tn-x" href="#" data-dica="Fechar">\u00d7</a></div>'
+        '<div class="tn-corpo dg-corpo" data-campo="diagnostico-lista" data-hef-alvo="html">'
+        f"{html_do_diagnostico_da_ficha(ficha)}</div>"
+        '<div class="tn-rod dg-rod"><a class="btn" href="#testar-controle" '
+        'data-gesto="testar-controle" data-dica="Aperte cada botão e mexa cada analógico, com o '
+        'desenho acendendo">Testar à mão</a>'
+        '<button type="button" class="btn" data-gesto="diagnostico-de-novo">Procurar de novo'
+        '</button><button type="button" class="btn" data-gesto="diagnostico-copiar" '
+        f'data-dica="{DICA_DO_COPIAR_O_DIAGNOSTICO}">Copiar o resultado</button></div>'
+        "</div></div>")
+
+
+def _uniq_do_diagnostico(ctx: Contexto) -> str:
+    m = _DIAGNOSTICO
+    if m is None or not ctx.por_uniq(m.uniq):
+        raise RuntimeError("escolha um controle ligado no topo da janela")
+    return m.uniq
+
+
+@gesto("08-conexoes.html", "diagnostico")
+def diagnostico(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Diagnóstico» no cartão: a janela abre procurando naquele controle, do zero."""
+    uniq = _uniq(o)
+    if not uniq:
+        raise ValueError("diagnostico: o clique não disse em qual controle")
+    comecar_o_diagnostico(uniq)
+
+
+@gesto("08-conexoes.html", "diagnostico-quem")
+def diagnostico_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O seletor da janela: o controle escolhido passa a ser examinado, do zero."""
+    comecar_o_diagnostico(_o_controle_escolhido(ctx, str(o.get("valor") or "")))
+
+
+@gesto("08-conexoes.html", "diagnostico-de-novo")
+def diagnostico_de_novo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Procurar de novo»: o mesmo controle, com os 3 s de repouso e as contas do zero."""
+    comecar_o_diagnostico(_uniq_do_diagnostico(ctx))
+
+
+@gesto("08-conexoes.html", "diagnostico-firmware")
+def diagnostico_firmware(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Como atualizar»: a linha do firmware passa a dizer onde a atualização se faz."""
+    global _COMO_ATUALIZAR_ABERTO
+    _uniq_do_diagnostico(ctx)
+    _COMO_ATUALIZAR_ABERTO = True
+
+
+@gesto("08-conexoes.html", "diagnostico-corrigir", grava="perfil.analogicos.set")
+def diagnostico_corrigir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Corrigir»: a zona morta que cobre o desvio medido vai à peça do controle (D-2409)."""
+    uniq = _uniq_do_diagnostico(ctx)
+    ficha = ficha_do_diagnostico(_DIAGNOSTICO, ctx.por_uniq(uniq), "", time.monotonic(),
+                                 _zona_morta_de_agora(ctx, uniq))
+    if ficha.zona_morta is None:
+        raise RuntimeError("o desvio medido não pede zona morta")
+    corpo = p.resultado("perfil.analogicos.set", zona_morta=ficha.zona_morta, uniq=uniq)
+    if not isinstance(corpo, dict):
+        raise RuntimeError("o Hefesto não respondeu; nada foi guardado")
+    if corpo.get("status") != "ok":
+        raise RuntimeError(str(corpo.get("motivo") or f"o Hefesto recusou: {corpo.get('status')}"))
+
+
+@gesto("08-conexoes.html", "diagnostico-motores")
+def diagnostico_motores(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Vibrar» do Diagnóstico: o motor esquerdo, depois o direito, e a vibração volta ao jogo."""
+    _vibrar_os_dois(_uniq_do_diagnostico(ctx), p)
+
+
+@gesto("08-conexoes.html", "diagnostico-copiar",
+       grava="põe o resultado do diagnóstico na área de transferência")
+def diagnostico_copiar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """«Copiar o resultado»: cada linha, com o plástico e sem endereço nem serial."""
+    from hefesto_dualsense4unix.core import formas_do_endereco as _formas
+    from hefesto_dualsense4unix.utils import area_de_transferencia
+
+    uniq = _uniq_do_diagnostico(ctx)
+    ficha = _ficha_de_agora(ctx, time.monotonic())
+    if ficha is None:
+        raise RuntimeError("escolha um controle ligado no topo da janela")
+    texto = _formas.mascarar(texto_do_diagnostico(ficha), [uniq])
+    if not area_de_transferencia.por(texto):
+        raise RuntimeError("Não consegui usar a área de transferência.")
+
 
 
 PONTE |= {"rumble_set_checked", "rumble_stop_checked", "rumble_passthrough"}

@@ -412,6 +412,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .dg-cx{width:600px}
   .dg-corpo{gap:6px;overflow-y:auto}
   .dg-resumo{font-size:12.5px;color:var(--orange);font-weight:600;margin-bottom:2px}
+  .dg-resumo.ok{color:var(--green)}
+  .dg-resumo.sem{color:var(--texto-suave)}
   .dg-sep{font-size:11.5px;color:var(--texto-suave);margin-top:8px}
   .dg-l{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;
     border:1px solid var(--border-sutil);border-radius:8px;background:var(--app-bg)}
@@ -419,6 +421,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .dg-st{flex:none;display:flex}
   .dg-l.warn .dg-st{color:var(--orange)}
   .dg-l.ok .dg-st{color:var(--green)}
+  .dg-l.sem .dg-st{color:var(--texto-suave)}
   .dg-st .gi{width:18px;height:18px}
   .dg-o{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   .dg-o b{font-size:12.5px;color:var(--fg)}
@@ -2579,7 +2582,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
           <div class="ext-vaga" data-campo="externos-lista" data-hef-alvo="html"><i class="nada"></i></div>
           <div class="ext-vaga" data-campo="extensoes-lista" data-hef-alvo="html"><i class="nada"></i></div>
         </div>
-        <div class="tela-nova" id="diagnostico"><div class="tn-cx dg-cx" role="dialog" aria-modal="true" aria-label="Diagnóstico"><div class="tn-topo"><span class="tn-tit">Diagnóstico</span><select class="ac-quem" aria-label="Qual controle" data-gesto="diagnostico-quem"><option selected>Cosmic Red</option><option>Starlight Blue</option></select><a class="tn-x" href="#" data-dica="Fechar">×</a></div><div class="tn-corpo dg-corpo"><div class="dg-resumo">2 coisas pedem atenção</div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Firmware 0x0110</b><small>Há a 0x0118. A atualização sai do PlayStation ou do programa da Sony</small></span><a class="btn" href="#" data-gesto="diagnostico-firmware">Como atualizar</a></div><div class="dg-l warn"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 2.4 20.4h19.2L12 3.2z"/><path d="M12 10v4.6M12 18v.01"/></svg></span><span class="dg-o"><b>Analógico esquerdo</b><small>Parado, marca 6% de desvio: o personagem anda sozinho em alguns jogos</small></span><button class="btn verde" data-gesto="diagnostico-corrigir" data-v="zona-morta">Corrigir</button></div><div class="dg-sep">Tudo certo</div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Bateria</b><small>100%, carregando pelo cabo</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Conexão</b><small>USB, 1000 leituras por segundo</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Analógico direito e gatilhos</b><small>Desvio de 1%; L2 e R2 vão até o fim</small></span></div><div class="dg-l ok"><span class="dg-st"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span><span class="dg-o"><b>Motores, háptica, luz e som</b><small>Responderam ao último pedido</small></span></div></div><div class="tn-rod dg-rod"><a class="btn" href="#testar-controle" data-gesto="testar-controle" data-dica="Aperte cada botão e mexa cada analógico, com o desenho acendendo">Testar à mão</a><button class="btn" data-gesto="diagnostico-de-novo">Procurar de novo</button><button class="btn" data-gesto="diagnostico-copiar" data-dica="Copia o resultado, sem a identidade do controle">Copiar o resultado</button></div></div></div>
+        {_pacote08.html_do_diagnostico(CENA_DO_RADIO)}
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>

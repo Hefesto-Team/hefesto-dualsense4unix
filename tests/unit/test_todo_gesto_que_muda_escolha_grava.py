@@ -241,6 +241,14 @@ ATOS: dict[Chave, str] = {
         "tela: escolhe no desenho o botão da tecla, no rascunho; quem grava é o «Guardar»",
     ("08-conexoes.html", "diagnostico"):
         "tela: abre a janela do Diagnóstico no controle do cartão; nada se grava",
+    ("08-conexoes.html", "diagnostico-quem"):
+        "tela: o controle examinado na janela do Diagnóstico; nada se grava",
+    ("08-conexoes.html", "diagnostico-de-novo"):
+        "tela: zera a procura da janela do Diagnóstico; nada se grava",
+    ("08-conexoes.html", "diagnostico-firmware"):
+        "tela: a linha do firmware passa a dizer onde a atualização se faz; nada se grava",
+    ("08-conexoes.html", "diagnostico-motores"):
+        "ato: o motor esquerdo e depois o direito, e a vibração volta ao jogo; nada se grava",
     ("08-conexoes.html", "testar-controle"):
         "tela: abre a janela do teste no controle do cartão e zera a medida; nada se grava",
     ("08-conexoes.html", "teste-quem"):
