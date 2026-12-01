@@ -237,6 +237,33 @@ class RegistroDeSensores:
                 self._touchpad_desligado.add(chave)
             return ligado
 
+    def trocar_os_sensores(
+        self, por_peca: Mapping[str, tuple[bool, bool, bool]]
+    ) -> frozenset[str]:
+        """Põe o giro, o acelerômetro e o touchpad de CADA peça no que o perfil novo diz.
+
+        ``por_peca`` mapeia o endereço a ``(giroscopio, acelerometro, touchpad)``, ``True`` é
+        ligado. O que o registro tinha e o mapa não cita volta ao padrão (tudo ligado): o estado
+        do perfil anterior não sobrevive à troca. Devolve as chaves que estavam fora do padrão.
+        """
+        estados: dict[str, EstadoDosSensores] = {}
+        sem_toque: set[str] = set()
+        for uniq, (giro, accel, toque) in por_peca.items():
+            chave = chave_de_sensor(uniq)
+            if not chave:
+                continue
+            estado = EstadoDosSensores(giroscopio=bool(giro), acelerometro=bool(accel))
+            if not estado.tudo_ligado:
+                estados[chave] = estado
+            if not toque:
+                sem_toque.add(chave)
+        with self._lock:
+            fora_do_padrao = frozenset(self._estado) | frozenset(self._touchpad_desligado)
+            self._estado.clear()
+            self._estado.update(estados)
+            self._touchpad_desligado = sem_toque
+            return fora_do_padrao
+
     def touchpad_ligado(self, uniq: str | None) -> bool:
         """O touchpad desta peça está Ligado? Sem entrada, sim."""
         if not uniq:
