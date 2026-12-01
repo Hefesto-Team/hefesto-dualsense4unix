@@ -160,7 +160,13 @@ def _run_call(
         async with IpcClient.connect(timeout=prazo) as client:
             return await client.call(method, params or {}, timeout=prazo)
 
-    return asyncio.run(_do())
+    try:
+        resultado = asyncio.run(_do())
+    except BaseException as exc:
+        _O_DESFECHO_DO_FIO.estado = _estado_do_erro(exc)
+        raise
+    _O_DESFECHO_DO_FIO.estado = ATENDEU
+    return resultado
 
 
 def _safe_call(
@@ -209,6 +215,38 @@ def servico_mudo(exc: IpcError) -> bool:
     return prazo_vencido(exc) or exc.code == _CODIGO_DO_CLIENTE
 
 
+def _estado_do_erro(exc: BaseException) -> str:
+    """``mudo``, ``recusou`` ou ``parado``: o que o erro de uma chamada prova do serviço."""
+    if isinstance(exc, IpcError):
+        return MUDO if servico_mudo(exc) else RECUSOU
+    if isinstance(exc, _SERVICO_PARADO):
+        return PARADO
+    if isinstance(exc, _IPC_TRANSPORT_ERRORS):
+        return MUDO
+    return RECUSOU
+
+
+_O_DESFECHO_DO_FIO = threading.local()
+
+FRASE_DO_SERVICO_PARADO = "o Hefesto não está rodando — ligue na aba Sistema"
+
+FRASE_DO_SERVICO_QUE_DEMOROU = "o Hefesto demorou a responder; o pedido segue"
+
+
+def desfecho_da_ultima_chamada() -> str:
+    """O desfecho da última chamada ao serviço NESTE fio: ``atendeu``, ``parado``, ``recusou`` ou
+    ``mudo``. É o que a função de ``bool`` ou de ``None`` não devolve."""
+    return str(getattr(_O_DESFECHO_DO_FIO, "estado", ATENDEU))
+
+
+def frase_sem_resposta(parado: str | None = None) -> str:
+    """A frase do gesto sem resposta: no ``mudo``, a demora (o serviço está de pé e o pedido
+    segue); no resto, a de ``parado`` de quem chama, ou ``FRASE_DO_SERVICO_PARADO``."""
+    if desfecho_da_ultima_chamada() == MUDO:
+        return FRASE_DO_SERVICO_QUE_DEMOROU
+    return parado or FRASE_DO_SERVICO_PARADO
+
+
 class Desfecho(NamedTuple):
     """O que a chamada ao serviço provou: ``atendeu``, ``parado`` (socket ausente ou conexão
     recusada), ``recusou`` (com o ``motivo``) ou ``mudo`` (prazo vencido ou conexão caída)."""
@@ -231,14 +269,9 @@ def pedir_ao_servico(
     prazo = teto_da_linha_de_comando(method) if timeout is None else timeout
     try:
         corpo = _run_call(method, params, timeout=prazo)
-    except IpcError as exc:
-        if servico_mudo(exc):
-            return Desfecho(MUDO, motivo=exc.message)
-        return Desfecho(RECUSOU, motivo=exc.message)
-    except _SERVICO_PARADO as exc:
-        return Desfecho(PARADO, motivo=str(exc))
     except _IPC_TRANSPORT_ERRORS as exc:
-        return Desfecho(MUDO, motivo=str(exc))
+        motivo = exc.message if isinstance(exc, IpcError) else str(exc)
+        return Desfecho(_estado_do_erro(exc), motivo=motivo)
     if isinstance(corpo, dict) and corpo.get("status") == "recusado":
         return Desfecho(RECUSOU, corpo, _recusa_no_corpo(corpo))
     return Desfecho(ATENDEU, corpo)
@@ -1325,9 +1358,11 @@ __all__ = [
     "call_async",
     "daemon_state_full",
     "daemon_status_basic",
+    "desfecho_da_ultima_chamada",
     "destinos_da_aplicacao",
     "frase_do_ato_do_microfone",
     "frase_do_interruptor_de_sensor",
+    "frase_sem_resposta",
     "freestyle_set",
     "haptica_testar",
     "identity_number_set",

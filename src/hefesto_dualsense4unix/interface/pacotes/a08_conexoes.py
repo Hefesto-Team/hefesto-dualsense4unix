@@ -26,6 +26,7 @@ import time
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
+from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
@@ -6984,7 +6985,7 @@ def _vibrar_os_dois(uniq: str, p: Any) -> None:
         for fraco, forte in ((0, forca), (forca, 0)):
             ok, motivo = _resposta(p.rumble_set_checked(fraco, forte, uniq=uniq))
             if not ok:
-                raise RuntimeError(motivo or "o Hefesto não está rodando — ligue na aba Sistema")
+                raise RuntimeError(motivo or frase_sem_resposta())
             _dormir_no_teste(SEGUNDOS_DE_CADA_MOTOR)
     finally:
         p.rumble_stop_checked(uniq=uniq)

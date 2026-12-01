@@ -1624,8 +1624,9 @@ def sem_resposta_do_daemon() -> str:
     uma seria inventar diagnóstico.
     """
     from hefesto_dualsense4unix.app.actions import lightbar_actions
+    from hefesto_dualsense4unix.app.ipc_bridge import frase_sem_resposta
 
-    return str(lightbar_actions._AVISO_HEFESTO_DESLIGADO)
+    return frase_sem_resposta(str(lightbar_actions._AVISO_HEFESTO_DESLIGADO))
 
 
 def _so_abriu_o_seletor(o: dict[str, Any]) -> bool:
