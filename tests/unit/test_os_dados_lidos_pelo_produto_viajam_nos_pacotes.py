@@ -42,6 +42,8 @@ DO_PROPRIO_PACOTE: dict[tuple[str, str], str] = {
 
 DADOS_LIDOS_PELOS_TRES = (
     "docs/data/receitas-de-ambiente.csv",
+    "docs/data/correcoes-de-video.csv",
+    "docs/data/placas-que-forcam-o-angle.csv",
     "assets/gdk-runtime/pino.txt",
     "assets/bluez-backport/BASELINE",
     "assets/pipewire-backport/BASELINE",
