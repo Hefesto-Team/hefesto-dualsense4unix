@@ -15,6 +15,9 @@ _ORCAMENTO_COM_TETO = "economia"
 
 POLITICA_PADRAO = "balanceado"
 
+NIVEL_PLENO_DO_AUTO_PCT = 50
+NIVEL_POUPADOR_DO_AUTO_PCT = 20
+
 
 def vale_o_padrao(politica: str | None) -> bool:
     """``True`` quando o degrau que vale é o Padrão.
@@ -191,9 +194,9 @@ def _degrau_da_politica(
             return mult, mult, last_auto_change_at
 
     if policy == "auto":
-        if battery_pct > 50:
+        if battery_pct > NIVEL_PLENO_DO_AUTO_PCT:
             target = 1.0
-        elif battery_pct >= 20:
+        elif battery_pct >= NIVEL_POUPADOR_DO_AUTO_PCT:
             target = 0.7
         else:
             target = 0.3

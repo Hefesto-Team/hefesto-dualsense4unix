@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.table import Table
 
+from hefesto_dualsense4unix.core.bateria import COR_NO_TERMINAL, faixa_da_bateria
 from hefesto_dualsense4unix.utils import identidade
 
 console = Console()
@@ -128,7 +129,7 @@ def battery_cmd(como_json: bool = False) -> None:
         if bateria is None:
             console.print(f"{_o_rotulo(dados)}: [red]bateria desconhecida[/red]")
             continue
-        cor = "green" if bateria > 40 else "yellow" if bateria > 15 else "red"
+        cor = COR_NO_TERMINAL[faixa_da_bateria(bateria)]
         console.print(f"{_o_rotulo(dados)}: [{cor}]{bateria}%[/{cor}]")
     if all(dados["bateria"] is None for dados in controles):
         raise typer.Exit(code=1)
