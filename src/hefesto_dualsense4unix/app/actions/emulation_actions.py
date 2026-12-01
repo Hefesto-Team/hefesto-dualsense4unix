@@ -130,12 +130,6 @@ class EmulationActionsMixin(WidgetAccessMixin):
             return self.MIC_SEM_ALVO
         return self.MIC_LIGADO
 
-    _USB_QUIRK_MARKER = "054c:0ce6:gn"
-    _USB_QUIRK_PATHS: ClassVar[tuple[str, ...]] = (
-        "/proc/cmdline",
-        "/sys/module/usbcore/parameters/quirks",
-    )
-
 
     _MIC_ROTULOS: ClassVar[dict[str, tuple[str, str, str]]] = {
         MIC_LIGADO: (

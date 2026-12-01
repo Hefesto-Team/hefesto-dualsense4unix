@@ -1007,6 +1007,14 @@ def _modulo_de_integracao(nome: str) -> ModuleType | None:
         return None
 
 
+def _quirks_do_usbcore() -> tuple[str, ...]:
+    """As entradas ``usbcore.quirks`` do Hefesto, de hoje e velhas, do dono (``kernel_cmdline``)."""
+    modulo = _modulo_de_integracao("kernel_cmdline")
+    if modulo is None:
+        return ()
+    return tuple(modulo.HEFESTO_QUIRK_IDS) + tuple(modulo.HEFESTO_QUIRK_IDS_VELHOS)
+
+
 def _raiz_de(raizes: Raizes, nome: str) -> Path:
     valor = getattr(raizes, nome)
     if not isinstance(valor, Path):
@@ -1774,7 +1782,7 @@ def _rastros_do_sistema(raizes: Raizes, sistema: Sistema | None = None) -> list[
     for cmdline in (base / "etc/kernelstub/configuration", base / "etc/default/grub"):
         with contextlib.suppress(OSError):
             texto = cmdline.read_text(encoding="utf-8", errors="replace").lower()
-            if "054c:0ce6:gn" in texto or "054c:0df2:gn" in texto:
+            if any(quirk in texto for quirk in _quirks_do_usbcore()):
                 rastros.append(Rastro(
                     str(cmdline), "o quirk usbcore do DualSense na linha do kernel "
                     "(o uninstall o preserva sem --remove-usb-quirk)", de_proposito=True))
