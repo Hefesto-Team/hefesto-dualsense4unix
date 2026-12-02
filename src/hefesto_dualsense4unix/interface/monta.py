@@ -449,7 +449,7 @@ def a_fita_escolhe(pagina: str) -> bool:
 
 GESTO_DA_FITA = "escolher-na-fita"
 
-ABAS_SEM_A_FITA: frozenset[str] = frozenset({"01-jogar"})
+ABAS_SEM_A_FITA: frozenset[str] = frozenset(a for _, a in ABAS) | frozenset(FORA_DA_TIRA)
 
 
 def _endereco_do_chip(pref: str, inerte: bool) -> str:
@@ -941,14 +941,26 @@ def _tira_grupo(x: str, gid: str, quem: str) -> str:
         n, j = n - 1, f
 
 
+CSS_DA_BARRA_DE_LUZ = '[id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}'
+
+
+def css_do_desenho_em_contorno(escopo: str) -> str:
+    """A pintura do controle desenhado, a mesma dos cartões da Gestão, para a página sem o topo:
+    as regras `.ds-svg` do `topo.html` e a barra de luz na cor de `--luz`, sob `escopo`."""
+    regras = re.findall(r"^  (?:\[[^{]*\]\s*)?\.ds-svg[^{]*\{[^}]*\}", TOPO, flags=re.M)
+    if not regras:
+        raise SystemExit("ERRO em css_do_desenho_em_contorno: o topo.html perdeu as regras .ds-svg")
+    return "\n".join(regras) + f"\n  {escopo} {CSS_DA_BARRA_DE_LUZ}\n"
+
+
 @functools.lru_cache(maxsize=256)
 def svg(pref: str, colorway: str, classes: str = "ds-svg",
         acesos: tuple[str, ...] = (), jogador: int | None = None,
         luz: str | None = None, apertados: tuple[str, ...] = (),
-        lampadas: bool = True, folha: bool = True) -> str:
+        lampadas: bool = True, folha: bool = True, todos_os_modelos: bool = False) -> str:
     """O DualSense, na cor pedida.
 
-    `lampadas=False` arranca as cinco lâmpadas do jogador do desenho.
+    `lampadas=False` arranca as cinco lâmpadas do jogador; `todos_os_modelos=True` não poda a folha.
 
     `folha=False` arranca o `<style>` das cores do desenho, e é para quem já
     publicou :func:`folha_das_cores` uma vez na página — ver a docstring de lá.
@@ -976,7 +988,8 @@ def svg(pref: str, colorway: str, classes: str = "ds-svg",
     if jogador and not lampadas:
         raise SystemExit(f"ERRO em svg({pref!r}): jogador={jogador} acende as "
                          f"lâmpadas e lampadas=False as arranca — escolha um.")
-    x = _FOLHA.sub("", DS, count=1) if not folha else _so_o_colorway(DS, colorway)
+    x = (_FOLHA.sub("", DS, count=1) if not folha
+         else DS if todos_os_modelos else _so_o_colorway(DS, colorway))
     for i in sorted(set(re.findall(r'id="([^"]+)"', x)), key=len, reverse=True):
         x = x.replace(f'id="{i}"', f'id="{pref}-{i}"').replace(f'url(#{i})', f'url(#{pref}-{i})').replace(f'#{i} ', f'#{pref}-{i} ')
     x = re.sub(r'<svg ([^>]*?)data-colorway="[^"]*"', r'<svg \1', x, count=1)

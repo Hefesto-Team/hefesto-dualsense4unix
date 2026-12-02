@@ -42,7 +42,7 @@ def test_quatro_controles_com_ponte_num_adaptador_sao_4_de_2() -> None:
     orcamento = rm.orcamento_por_adaptador(controles, listar=_sem_sysfs)
     a = orcamento[ADAPTADOR_A]
     assert len(a.pontes) == 4
-    assert a.n_max == rm.N_MAX_PONTES == 2
+    assert a.n_max == rm.PONTES_POR_ADAPTADOR_MEDIDO == 4
     assert a.rotulo == rm.PALAVRA_CHEIA
     publicado = a.publicar()
     assert len(publicado["pontes"]) == 4 and publicado["n_max"] == 2

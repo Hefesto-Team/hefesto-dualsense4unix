@@ -61,6 +61,7 @@ def _governador(
     nomear: Any = None,
 ) -> gov.GovernadorDoRadio:
     return gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor,
         adaptador_de=lambda uniq: onde.get(uniq, ADAPTADOR_A),
         registrar=registro,
@@ -509,6 +510,7 @@ def test_o_arranque_fecha_as_pontes_que_o_daemon_morto_deixou(tmp_path: Path) ->
     )
 
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=functools.partial(diario.registrar, caminho=caminho),
         ler_o_diario=functools.partial(diario.ler, caminhos=[caminho]),
@@ -530,6 +532,7 @@ def test_o_arranque_nao_fecha_a_ponte_que_o_daemon_novo_tem(tmp_path: Path) -> N
     caminho = tmp_path / "diario.jsonl"
     _o_daemon_que_morreu(caminho)
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=functools.partial(diario.registrar, caminho=caminho),
         ler_o_diario=functools.partial(diario.ler, caminhos=[caminho]),
@@ -547,6 +550,7 @@ def test_quem_fecha_e_o_iniciar_do_governador_de_producao(tmp_path: Path) -> Non
 
     def novo(medidor: Any) -> gov.GovernadorDoRadio:
         return gov.GovernadorDoRadio(
+            n_max=2,
             medidor=medidor,
             adaptador_de=lambda _u: ADAPTADOR_A,
             registrar=functools.partial(diario.registrar, caminho=caminho),
@@ -574,6 +578,7 @@ def test_o_governador_de_regua_nao_le_o_diario_do_usuario(
     monkeypatch.setenv(diario.ENV_DIARIO, str(caminho))
     _o_daemon_que_morreu(caminho)
     registro = _Diario()
-    governador = gov.GovernadorDoRadio(adaptador_de=lambda _u: ADAPTADOR_A, registrar=registro)
+    governador = gov.GovernadorDoRadio(
+        n_max=2, adaptador_de=lambda _u: ADAPTADOR_A, registrar=registro)
     assert governador.fechar_as_pontes_fantasmas() == 0
     assert registro.entradas == []

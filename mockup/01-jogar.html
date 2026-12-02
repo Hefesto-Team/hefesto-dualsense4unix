@@ -26,26 +26,25 @@
   body{
     background:var(--fundo-da-pagina); color:var(--fg);
     font-family:'Space Grotesk',system-ui,sans-serif;
-    padding:var(--recuo-do-corpo); display:flex; flex-direction:column; align-items:center; gap:18px;
+    padding:var(--recuo-do-corpo); display:flex; flex-direction:column; align-items:center; gap:0;
   }
   .mono{font-family:'JetBrains Mono',ui-monospace,monospace}
 
   .janela{
-    width:min(100%,1600px); height:var(--alt-janela); max-width:100%; background:var(--app-bg);
+    width:100%; height:var(--alt-janela); max-width:100%; background:var(--app-bg);
     max-height:calc(100dvh - var(--recuo-do-corpo) * 2);
     display:flex; flex-direction:column;
-    border:1px solid var(--linha); border-radius:10px; overflow:hidden;
-    box-shadow:0 18px 50px rgba(0,0,0,.45);
+    overflow:hidden;
   }
 
   .logo{
-    width:46px;height:46px;border-radius:50%;flex:0 0 46px;
+    width:66px;height:66px;border-radius:50%;flex:0 0 66px;
     background:radial-gradient(circle at 35% 30%,#3b2d5c,#1a1b24 70%);
     border:1px solid var(--linha);
     display:flex;align-items:center;justify-content:center;font-size:12px;
   }
 
-  .fita-linha{display:flex;align-items:center;gap:8px;padding:10px 18px 12px}
+  .fita-linha{display:flex;align-items:center;gap:12px;padding:10px 18px 12px}
   .conectado{margin-left:auto;text-align:right;font-size:12.5px;color:var(--green);white-space:nowrap}
   .conectado .bolinha{color:var(--green)}
   .fita-linha:has(i[data-servico="parado"]) .conectado{display:none}
@@ -54,7 +53,7 @@
     display:flex;align-items:center;gap:6px;
     font-size:12px;color:var(--fg);
   }
-  .marca-nome{font-size:14px;line-height:1.15;font-weight:700;letter-spacing:-.01em;
+  .marca-nome{font-size:28px;line-height:33px;font-weight:700;letter-spacing:-.02em;
               white-space:nowrap;color:var(--fg);margin-right:2px}
   .marca-nome .m-hef{color:var(--pink)}
   .marca-nome .m-4{color:var(--green)}
@@ -274,7 +273,7 @@
   .marca{color:var(--orange)}
 
   .logo{background:var(--logo-fundo);border-color:var(--logo-aro);overflow:hidden}
-  .logo svg{width:44px;height:44px;display:block}
+  .logo svg{width:66px;height:66px;display:block}
   .ds-svg{width:100%;height:auto;display:block}
   .cartao .ds-svg{width:72px;flex:0 0 72px}
 
@@ -296,9 +295,9 @@
     --gap:14px;
     --pad-quadro:14px;
     --rot:92px;
-    --recuo-do-corpo:16px;
+    --recuo-do-corpo:0px;
     --piso-da-vista:777px;
-    --teto-da-vista:855px;
+    --teto-da-vista:100dvh;
     --alt-janela:clamp(var(--piso-da-vista),
                        calc(100dvh - var(--recuo-do-corpo) * 2),
                        var(--teto-da-vista));

@@ -205,7 +205,7 @@ def test_o_n_max_desligado_nao_le_a_porta(monkeypatch: pytest.MonkeyPatch) -> No
         raise AssertionError("o tique não varre /sys com o interruptor desligado")
 
     monkeypatch.setattr(rm, "atras_de_hub_no_sysfs", explode)
-    assert rm.n_max_do_adaptador(4, endereco=A) == rm.N_MAX_PONTES
+    assert rm.n_max_do_adaptador(4, endereco=A) == rm.PONTES_POR_ADAPTADOR_MEDIDO
 
 
 P = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(1, 5))
@@ -861,7 +861,7 @@ def test_quem_ainda_espera_nao_divide_o_ar() -> None:
 
 def test_o_n_max_da_tela_sai_do_dono_e_da_porta(monkeypatch: pytest.MonkeyPatch) -> None:
     cena = _sala(*(_linha(i, A, ponte="som" if i == 0 else None) for i in range(4)), hub=(A,))
-    assert a08.n_max_do_lugar(cena, A) == rm.N_MAX_PONTES
+    assert a08.n_max_do_lugar(cena, A) == rm.PONTES_POR_ADAPTADOR_MEDIDO
     monkeypatch.setattr(rm, "N_MAX_PELA_CAPACIDADE", True)
     assert a08.n_max_do_lugar(cena, A) == 1
     linha = a08.html_da_linha(cena["aparelhos"][0], cena)

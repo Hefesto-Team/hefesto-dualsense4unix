@@ -1,9 +1,9 @@
 """A-PONTE-SE-OTIMIZA-ATE-QUATRO-NO-ULTRA-NUM-ADAPTADOR-01: o limite de pontes sai da capacidade.
 
 O ``n_max`` de cada adaptador é ``piso((C_eff - 250 x n) / custo da ponte)``, nunca acima do teto
-que sobreviveu no ensaio (``N_MAX_PONTES``); o degrau do meio cede a TAXA da ponte de vibração
-antes de cortar qualquer ponte inteira; o chip do mapa do rádio diz N/M com a mesma conta. Régua
-pura, sobre a tabela sintética e a gravada da ``A-PONTE-SE-CONTA-EM-FATIAS-NO-AR-01``.
+que sobreviveu no ensaio (``PONTES_POR_ADAPTADOR_MEDIDO``); o degrau do meio cede a TAXA da ponte
+de vibração antes de cortar qualquer ponte inteira; o chip do mapa do rádio diz N/M com a mesma
+conta. Régua pura, sobre a tabela sintética e a gravada da ``A-PONTE-SE-CONTA-EM-FATIAS-NO-AR-01``.
 
 MORDIDAS (arrancar, ver reprovar, devolver):
 
@@ -32,6 +32,8 @@ from hefesto_dualsense4unix.daemon.subsystems import governador_do_radio as gov
 from hefesto_dualsense4unix.integrations import alto_falante_bt as af
 from hefesto_dualsense4unix.integrations import ar_do_adaptador as ar
 from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
+
+TETO = rm.PONTES_POR_ADAPTADOR_MEDIDO
 
 RAIZ = Path(__file__).resolve().parents[2]
 MAPA = RAIZ / "mockup" / "mapa-do-radio.html"
@@ -65,7 +67,7 @@ dois = _carregar("a_ponte_com_dois_quadros")
 
 
 def _pela_formula(controles: int, ar_: float, custo: float) -> int:
-    return max(0, min(rm.N_MAX_PONTES, math.floor((ar_ - 250 * controles) / custo)))
+    return max(0, min(rm.PONTES_POR_ADAPTADOR_MEDIDO, math.floor((ar_ - 250 * controles) / custo)))
 
 
 @pytest.mark.parametrize(
@@ -103,7 +105,7 @@ def test_1b_a_tabela_sintetica_e_a_gravada_dao_o_m_da_formula() -> None:
 
 def test_2_o_interruptor_desligado_devolve_o_teto(monkeypatch: pytest.MonkeyPatch) -> None:
     assert rm.N_MAX_PELA_CAPACIDADE is False, "liga só depois do ensaio medir o custo da ponte"
-    assert rm.n_max_do_adaptador(4, ar=rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB) == rm.N_MAX_PONTES
+    assert rm.n_max_do_adaptador(4, ar=rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB) == TETO
     assert rm.n_max_do_adaptador(4, ligado=True, ar=rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB) == 1
     monkeypatch.setattr(rm, "N_MAX_PELA_CAPACIDADE", True)
     monkeypatch.setattr(rm, "AR_DO_ADAPTADOR_PORTA_DIRETA", rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB)
@@ -265,12 +267,12 @@ def test_6_p1_a_p4_sao_iguais() -> None:
 def test_7_ninguem_cai_abaixo_de_125_enquanto_cabe(c_eff: float) -> None:
     for controles in range(1, 5):
         m = rm.n_max_pela_capacidade(controles, ar=c_eff)
-        assert m <= rm.N_MAX_PONTES
+        assert m <= rm.PONTES_POR_ADAPTADOR_MEDIDO
         if m:
             hz = rm.hz_por_controle_na_conta(c_eff, controles, cheias=m)
             assert hz >= rm.HZ_QUE_ENGASGA, f"{controles} controles, {m} pontes: {hz:.1f} Hz"
         acima = rm.hz_por_controle_na_conta(c_eff, controles, cheias=m + 1)
-        assert acima < rm.HZ_QUE_ENGASGA or m == rm.N_MAX_PONTES, "o M não é o maior que cabe"
+        assert acima < rm.HZ_QUE_ENGASGA or m == TETO, "o M não é o maior que cabe"
 
 
 def _const(html: str, nome: str) -> float:
@@ -281,7 +283,7 @@ def _const(html: str, nome: str) -> float:
 
 def test_8_o_chip_do_mapa_diz_n_sobre_m_com_a_mesma_conta() -> None:
     html = MAPA.read_text(encoding="utf-8")
-    assert _const(html, "PONTES_POR_ADAPTADOR") == rm.N_MAX_PONTES
+    assert _const(html, "PONTES_POR_ADAPTADOR") == rm.PONTES_POR_ADAPTADOR_MEDIDO
     assert _const(html, "MARGINAL_DA_PONTE") == rm.custo_da_ponte()
     assert _const(html, "HZ_QUE_ENGASGA") == rm.HZ_QUE_ENGASGA
     assert _const(html, "FATIAS_POR_RELATORIO_DE_ENTRADA") == rm.FATIAS_POR_RELATORIO_DE_ENTRADA
