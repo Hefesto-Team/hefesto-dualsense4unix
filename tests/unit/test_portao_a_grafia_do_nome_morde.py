@@ -112,14 +112,37 @@ def test_a_arvore_de_verdade_esta_verde() -> None:
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_a_cura_e_idempotente() -> None:
-    """Rodar a cura numa árvore já curada não muda byte nenhum."""
+def _copia_da_arvore(destino: Path) -> Path:
+    """O `HEAD` clonado, com o que a árvore mudou nos arquivos rastreados por cima."""
+    subprocess.run(["git", "clone", "-q", "--shared", str(RAIZ), str(destino)], check=True)
+    mudados = subprocess.run(
+        ["git", "diff", "--name-only", "-z", "HEAD"], cwd=RAIZ, capture_output=True, check=True
+    ).stdout.decode("utf-8").split("\0")
+    for rel in filter(None, mudados):
+        origem, alvo = RAIZ / rel, destino / rel
+        if origem.is_file():
+            alvo.parent.mkdir(parents=True, exist_ok=True)
+            alvo.write_bytes(origem.read_bytes())
+        elif alvo.exists():
+            alvo.unlink()
+    return destino
+
+
+def test_a_cura_e_idempotente(tmp_path: Path) -> None:
+    """Rodar a cura numa árvore já curada não muda byte nenhum.
+
+    A cura reescreve arquivos: roda numa cópia da árvore, nunca na que a suíte lê em paralelo.
+    """
     assert CURA.is_file(), f"{CURA} sumiu — a régua ficou sem cura a apontar"
+    copia = _copia_da_arvore(tmp_path / "arvore")
     antes = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=RAIZ, capture_output=True, text=True
+        ["git", "status", "--porcelain"], cwd=copia, capture_output=True, text=True
     ).stdout
-    subprocess.run(["bash", str(CURA)], cwd=RAIZ, capture_output=True, text=True, check=True)
+    subprocess.run(
+        ["bash", str(copia / CURA.relative_to(RAIZ))],
+        cwd=copia, capture_output=True, text=True, check=True,
+    )
     depois = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=RAIZ, capture_output=True, text=True
+        ["git", "status", "--porcelain"], cwd=copia, capture_output=True, text=True
     ).stdout
     assert antes == depois
