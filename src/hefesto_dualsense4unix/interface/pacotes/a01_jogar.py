@@ -167,7 +167,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
 
 
 def _a_frase_dos_primeiros_passos() -> str:
-    """O que falta dos primeiros passos, ou ``""``; o disco que não se lê não prende a Jogar."""
     from . import primeiros_passos
 
     try:
@@ -177,14 +176,7 @@ def _a_frase_dos_primeiros_passos() -> str:
         return ""
 
 
-def a_mesa_espera_os_primeiros_passos() -> bool:
-    """A mesa da Jogar fica sem controle enquanto a seção dos Primeiros passos está na tela."""
-    return bool(_a_frase_dos_primeiros_passos())
-
-
 def _os_primeiros_passos() -> dict[str, str]:
-    """A seção de abertura: ``FALTA`` e a frase enquanto os passos esperam, ``PRONTO`` (a seção
-    some) quando acabam."""
     frase = _a_frase_dos_primeiros_passos()
     if not frase:
         return {CAMPO_DOS_PRIMEIROS_PASSOS: PRIMEIROS_PASSOS_PRONTOS,
@@ -1670,7 +1662,7 @@ METODOS = METODOS_DA_TROCA_DE_MODO | {
 
 PAGINA = "01-jogar.html"
 PISO_DA_ABA = 7
-MESA_EM_ESPERA[PAGINA] = a_mesa_espera_os_primeiros_passos
+MESA_EM_ESPERA[PAGINA] = lambda: bool(_a_frase_dos_primeiros_passos())
 
 _MANUAL_ON = {"enabled": True, "origin": "manual"}
 _MANUAL_OFF = {"enabled": False, "origin": "manual"}
