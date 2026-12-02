@@ -634,7 +634,7 @@ enquanto o DualSense comum tem cinco (`030000004c050000e60c...` para USB e
 banco**. Isso não é defeito enquanto o caminho for HIDAPI (o driver PS5
 sintetiza o mapeamento), mas passa a importar se algum dia o vpad DualSense for
 lido pelo caminho evdev — que é o que `SDL_JOYSTICK_HIDAPI=0` faz, e é o que
-este projeto já emite na máscara **Xbox** (`daemon/launch_env.py:1593`,
+este projeto já emite na máscara **Xbox** (`daemon/launch_env.py:1604`,
 declarado em `:1500`).
 **GRAU: MEDIDO AQUI** para o conteúdo do banco; **BAIXA** para a consequência,
 que não foi exercitada.
@@ -1414,7 +1414,7 @@ Escrito como lista de portas, não como hipótese preferida. Nenhuma foi medida.
    sair pelo `winebus` no `hidraw` do **físico** em vez do vpad — e o físico é
    quem o daemon controla. `PROTON_DISABLE_HIDRAW` existe para fechar essa
    porta, e ele sai sempre que a emulação está ligada com um vpad vivo; só o
-   `SDL_GAMECONTROLLER_IGNORE_DEVICES` espera a `cobertura_total` (`daemon/launch_env.py:1597-1609`).
+   `SDL_GAMECONTROLLER_IGNORE_DEVICES` espera a `cobertura_total` (`daemon/launch_env.py:1608-1620`).
 4. **A quantidade de bits de autorização.** Sabe-se que o **conjunto**
    funciona; **nunca** se ensaiou de quantos o firmware precisa, um a um. São
    quatro na mesa: `COMPATIBLE_VIBRATION`, `HAPTICS_SELECT`, `MOTOR_POWER` e
