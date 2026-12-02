@@ -5000,9 +5000,7 @@ class IpcHandlersMixin:
 
         A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01. Params: ``ligada`` bool
         (opcional; o interruptor «Status da navegação» no tipo Interna), ``tipo``
-        "interna"|"computador" (opcional; só grava o tipo), ``interna`` e ``uso_geral`` bool
-        (opcionais; as pílulas Interna e Uso geral de «Permitir navegação», cada uma sozinha),
-        ``origin`` "manual"|"profile". Resposta:
+        "interna"|"computador", ``interna`` e ``uso_geral`` bool (as pílulas), ``origin``. Resposta:
         ``{"status": "ok", "navegacao": {interna_ligada, tipo, foco, interna, uso_geral}}``.
         """
         pedido = {k: params.get(k) for k in ("ligada", "interna", "uso_geral")}

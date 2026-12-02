@@ -975,8 +975,7 @@ def _tipo_do_perfil(nome: str) -> str:
 
 
 def _dica_do_salvar(ativo: str) -> str:
-    """A dica do botão que GRAVA, com o nome do perfil que vai receber; sem perfil ativo, o
-    Salvar grava no computador (`rodape._salvar_o_computador`) e a dica diz isso."""
+    """A dica do botão que GRAVA: o perfil que vai receber, ou o computador sem perfil ativo."""
     if not ativo:
         return DICA_DO_SALVAR_SEM_PERFIL
     onde = f"no perfil {ativo}"

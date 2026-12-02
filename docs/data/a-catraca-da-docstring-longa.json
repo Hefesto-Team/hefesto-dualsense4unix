@@ -76,7 +76,7 @@
         "daemon/connection.py": 125,
         "daemon/ipc_handlers.py": 533,
         "daemon/launch_env.py": 362,
-        "daemon/lifecycle.py": 773,
+        "daemon/lifecycle.py": 762,
         "daemon/main.py": 16,
         "daemon/protocols.py": 18,
         "daemon/sensor_hub.py": 127,
