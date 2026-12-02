@@ -531,7 +531,6 @@ def _a_entrada_na_frase(numero: str, *, em: bool = False, maiuscula: bool = Fals
 
 
 def _a_entrada_do_caminho(caminho: str) -> str:
-    """O número da entrada declarada no mapa para este caminho de barramento, ou `""`."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import mapa_das_portas
 
@@ -542,7 +541,6 @@ def _a_entrada_do_caminho(caminho: str) -> str:
 
 
 def _a_entrada_de_quem_ocupa(cena: dict[str, Any], quem: str) -> str:
-    """A entrada da porta que `quem` ocupa na cena, ou `""`."""
     caminho = next((str(p.get("caminho") or "") for p in cena.get("portas", ())
                     if p.get("ocupa") == quem), "")
     return _a_entrada_do_caminho(caminho)
@@ -2046,9 +2044,7 @@ def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "examinar-portas")
 def examinar_portas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O «Examinar entradas» da página publicada antes de 02/12/2026: refaz o exame inteiro e a
-    leitura do barramento, na thread do gesto. Sai do pacote quando a página nova for publicada
-    (o botão ficou só no Mapa das conexões)."""
+    """O «Examinar entradas» da página de antes de 02/12/2026; sai quando a nova for publicada."""
     global _LOGICA
     em_fundo.esquecer("bluez")
     _LOGICA = None
@@ -5973,8 +5969,7 @@ def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 @gesto("08-conexoes.html", "esquecer-aparelho")
 def esquecer_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O «Esquecer» do menu da página publicada antes de 02/12/2026: abre a pergunta, e nada sai
-    do rádio. Sai do pacote quando a página nova for publicada (o X já pergunta)."""
+    """O «Esquecer» do menu da página de antes de 02/12/2026; sai quando a nova for publicada."""
     ap = _linha_na_tela(o)
     if not _pode_esquecer(ap):
         raise ValueError("esta linha não tem o que esquecer")
