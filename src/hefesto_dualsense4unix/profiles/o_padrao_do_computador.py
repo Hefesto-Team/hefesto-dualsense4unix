@@ -1192,9 +1192,9 @@ def _o_ps_do_freestyle_vai_ao_sexto(freestyle: Profile | None) -> None:
 
 
 def migrar_uma_vez() -> dict[str, int] | None:
-    """Dois passos de uma vez só: o perfil do Dungeons II passa ao Modo imersão (a falha dele
-    não segura o seguinte), e o computador nasce do Freestyle, com cada perfil perdendo o que
-    já vale igual."""
+    """Os passos da subida do serviço, fora do laço (a falha de um não segura o seguinte): o perfil
+    do Dungeons II passa ao Modo imersão, o solto de Point and click vai ao jogo que o aponta ou ao
+    computador, e o computador nasce do Freestyle, com cada perfil perdendo o que já vale igual."""
     from pathlib import Path
 
     from hefesto_dualsense4unix.profiles import loader
@@ -1208,6 +1208,10 @@ def migrar_uma_vez() -> dict[str, int] | None:
         passar_uma_vez()
     except Exception as exc:
         logger.warning("jogo_nao_passou_ao_modo_da_extensao", err=str(exc)[:200])
+    try:
+        loader.o_point_and_click_solto_vai_ao_jogo()
+    except Exception as exc:
+        logger.warning("point_and_click_solto_nao_foi_ao_jogo", err=str(exc)[:200])
     try:
         o_point_and_click_solto_vai_ao_computador()
     except Exception as exc:
