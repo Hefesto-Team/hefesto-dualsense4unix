@@ -1,12 +1,12 @@
-"""O-MAPA-DO-CONTROLE-DIZ-DE-QUEM-E-CADA-TROCA-01: o «Vale para» e o «Usar em» dizem a verdade.
+"""O-MAPA-DO-CONTROLE-DIZ-DE-QUEM-E-CADA-TROCA-01: o «Vale para» diz a verdade.
 
 Com a fita em «Todos» os chips acendem todos e o dono da troca é o perfil; com um controle
 escolhido, acende ele e o dono é ele. A tecla e o mouse vão ao perfil, a troca ao controle. O
-clique que mudaria o dono com edição por guardar recusa dizendo, em vez de largar a edição. O jogo
-da Steam aparece pelo nome, com o número na dica.
+clique que mudaria o dono com edição por guardar recusa dizendo, em vez de largar a edição. O «Usar
+em» saiu do cabeçalho em 02/12/2026, e as réguas dele com ele.
 
 A mordida de cada cura: voltar a `ativo == pref` cru reprova os de chips; tirar o gesto da fita do
-mapa reprova os de recusa; voltar ao `simple_extra` cru reprova os do nome do jogo.
+mapa reprova os de recusa.
 """
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from hefesto_dualsense4unix.integrations import steam_launch_options
 from hefesto_dualsense4unix.interface.pacotes import GESTOS, Contexto
 from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
 
@@ -169,54 +168,6 @@ def test_escolher_o_mesmo_controle_ou_sem_edicao_segue_o_gesto_da_fita(
     GESTOS[(mapa.PAGINA, a13.GESTO_DA_FITA)](ctx, {"pref": "p1"}, None)
 
     assert fita_das_abas == ["p2", "p1"]
-
-
-def _perfil_de_jogo(appid: str) -> Any:
-    from hefesto_dualsense4unix.profiles import loader
-    from hefesto_dualsense4unix.profiles.schema import Profile
-    from hefesto_dualsense4unix.profiles.simple_match import from_simple_choice
-
-    loader.save_profile(Profile(name=NOME, match=from_simple_choice("steam_game", appid),
-                                button_actions={"cross": "KEY_ENTER"}))
-    return _ctx(2, "todos")
-
-
-def test_usar_em_mostra_o_nome_do_jogo_e_o_numero_na_dica(
-        mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(steam_launch_options, "nome_do_appid",
-                        lambda appid, home=None: {"2527500": "MiSide"}.get(appid))
-    ctx = _perfil_de_jogo("2527500")
-    mapa._estado()["chave"] = f"{mapa.PERFIL}{NOME}"
-
-    usar_em = mapa._usar_em(ctx, mapa._estado())
-
-    assert 'data-dica="Steam 2527500">MiSide</span>' in usar_em
-    assert ">2527500<" not in usar_em
-
-
-def test_usar_em_com_jogo_sem_nome_mostra_o_numero(
-        mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(steam_launch_options, "nome_do_appid", lambda appid, home=None: None)
-    ctx = _perfil_de_jogo("9900480")
-    mapa._estado()["chave"] = f"{mapa.PERFIL}{NOME}"
-
-    usar_em = mapa._usar_em(ctx, mapa._estado())
-
-    assert '<span class="jogo">9900480</span>' in usar_em
-
-
-def test_usar_em_nao_muda_o_que_se_grava_no_perfil(
-        mapa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    from hefesto_dualsense4unix.profiles import loader
-    from hefesto_dualsense4unix.profiles.simple_match import simple_extra
-
-    monkeypatch.setattr(steam_launch_options, "nome_do_appid",
-                        lambda appid, home=None: "MiSide")
-    ctx = _perfil_de_jogo("2527500")
-    mapa._estado()["chave"] = f"{mapa.PERFIL}{NOME}"
-    mapa._usar_em(ctx, mapa._estado())
-
-    assert simple_extra(loader.load_profile(NOME).match) == "2527500"
 
 
 def test_o_desenho_nao_afirma_que_cada_controle_guarda_o_seu() -> None:
