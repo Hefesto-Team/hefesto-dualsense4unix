@@ -1344,7 +1344,6 @@ GRUPOS_DA_LISTA = (
 
 
 def _exigir_o_catalogo_da_luz_inteiro() -> None:
-    """Cada tabela de base da tela cobre as bases do schema, nem uma a mais nem uma a menos."""
     donas = set(TODAS_AS_BASES_DA_LUZ)
     nos_grupos = [b for _, bases in GRUPOS_DA_LISTA for b in bases if b != SEM_EFEITO]
     tabelas = {"ROTULO_DA_BASE": set(ROTULO_DA_BASE), "RITMO_DA_BASE": set(RITMO_DA_BASE),
