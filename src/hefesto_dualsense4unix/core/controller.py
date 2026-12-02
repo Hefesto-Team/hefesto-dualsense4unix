@@ -18,6 +18,35 @@ if TYPE_CHECKING:
 Transport = Literal["usb", "bt"]
 Side = Literal["left", "right"]
 
+SINONIMOS_DO_TRANSPORTE: dict[str, Transport] = {
+    "usb": "usb",
+    "cabo": "usb",
+    "bt": "bt",
+    "bluetooth": "bt",
+    "radio": "bt",
+    "rádio": "bt",
+}
+PALAVRA_DO_TRANSPORTE: dict[Transport, str] = {"usb": "cabo", "bt": "rádio"}
+CHAVE_DA_CONEXAO_NO_IPC: dict[Transport, str] = {"usb": "cabo", "bt": "radio"}
+
+
+def transporte_canonico(valor: object) -> Transport | None:
+    """`cabo`, `USB`, `rádio`, `radio`, `Bluetooth` e `BT` viram `usb` ou `bt`; o resto, `None`."""
+    return SINONIMOS_DO_TRANSPORTE.get(str(valor or "").strip().lower())
+
+
+def palavra_do_transporte(valor: object) -> str | None:
+    """A palavra de prosa do transporte («cabo», «rádio»), ou `None` se ninguém o leu."""
+    canonico = transporte_canonico(valor)
+    return PALAVRA_DO_TRANSPORTE[canonico] if canonico else None
+
+
+def chave_da_conexao_no_ipc(valor: object) -> str | None:
+    """A chave de máquina da conexão que o IPC publica («cabo», «radio»)."""
+    canonico = transporte_canonico(valor)
+    return CHAVE_DA_CONEXAO_NO_IPC[canonico] if canonico else None
+
+
 ResultadoDeSaida = Literal[
     "escreveu", "registrado", "falhou", "sem_alvo", "nada_a_fazer"
 ]

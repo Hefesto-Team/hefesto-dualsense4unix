@@ -180,10 +180,12 @@ def test_a_contagem_omite_o_transporte_vazio(transportes: list[str], esperada: s
     assert frase == esperada.format(usb=palavra("usb"), bt=palavra("bt"))
 
 
-@pytest.mark.parametrize("cru", ["usb", "bt", "bluetooth"])
-def test_a_tabela_da_gestao_diz_o_que_o_dono_diz(cru: str) -> None:
-    """`NOME_DO_TRANSPORTE` é a segunda grafia da tabela do dono — e presa à tabela."""
-    assert gestao.NOME_DO_TRANSPORTE[cru] == palavra(cru)
+@pytest.mark.parametrize("cru", ["usb", "cabo", "bt", "bluetooth", "radio", "rádio"])
+def test_a_gestao_diz_o_que_o_dono_diz(cru: str) -> None:
+    """A linha de identidade da Gestão termina na palavra do dono, sem tabela própria."""
+    controle = gestao.Controle(uniq="c1", jogador=1, via=cru, bateria=None)
+    assert controle.nome.endswith(palavra(cru))
+    assert not hasattr(gestao, "NOME_DO_TRANSPORTE")
 
 
 @pytest.mark.parametrize("via", ["usb", "bt"])
