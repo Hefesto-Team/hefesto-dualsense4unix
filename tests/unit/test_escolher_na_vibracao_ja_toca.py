@@ -103,16 +103,17 @@ class TestOPadraoDosMotores:
     def test_do_estilo_nao_toca_nos_motores_ao_escolher(
             self, monkeypatch: pytest.MonkeyPatch) -> None:
         """O que o estilo pede vai ao gatilho (D-0112-O-DO-ESTILO-DOS-MOTORES-VAI-AO-GATILHO),
-        a Pancada do lado da Luta também: escolher «Do estilo» não toca nos motores."""
+        a Pancada do lado da Luta também: escolher «Do estilo» não toca nos motores. Desde a
+        publicação da 05 (53655a3b8, dc3506579), grava e pede a prévia no gatilho."""
         for estilo in ("souls", "luta"):
             monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx, e=estilo: {"estilo": e})
             ponte = _Ponte()
             _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", ponte)
-            assert ponte.nomes() == ["rumble_motores_set"], estilo
+            assert ponte.nomes() == ["rumble_motores_set", "rumble_padrao_provar"], estilo
         monkeypatch.setattr(a05, "_perfil_ativo", lambda _ctx: {})
         sem = _Ponte()
         _escolher(a05.GESTO_DO_EFEITO_IMERSAO, AZUL, "do_estilo", sem)
-        assert sem.nomes() == ["rumble_motores_set"]
+        assert sem.nomes() == ["rumble_motores_set", "rumble_padrao_provar"]
 
     def test_a_escolha_substitui_a_haptica_ligada_no_mesmo_controle(self) -> None:
         a05.testar_haptica(_ctx(), {"uniq": AZUL}, _Ponte())
