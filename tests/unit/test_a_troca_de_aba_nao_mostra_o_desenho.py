@@ -263,7 +263,7 @@ def test_a_pagina_nasce_sem_o_desenho_e_aparece_na_primeira_pintura() -> None:
     aba = _Aba(esperar=True)
     try:
         antes = aba.opacidades()
-        assert {"div.miolo", ".fita", *MOLDURA} <= set(antes), antes
+        assert {"div.miolo", ".perfil-ativo", *MOLDURA} <= set(antes), antes
         for s in ESCONDIDOS:
             assert antes.get(s, "0") == "0", f"{s} apareceu antes da pintura: {antes}"
         for s in MOLDURA:
