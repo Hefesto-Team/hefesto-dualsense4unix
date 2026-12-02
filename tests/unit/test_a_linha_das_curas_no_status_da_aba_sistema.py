@@ -131,7 +131,7 @@ def test_o_clique_na_linha_abre_as_atualizacoes(monkeypatch: pytest.MonkeyPatch)
     chamadas: list[str] = []
     monkeypatch.setattr(atualizacoes, "_conferir_em_fundo", lambda: chamadas.append("conferiu"))
     monkeypatch.setattr(atualizacoes, "_repintar", lambda: chamadas.append("repintou"))
-    atualizacoes.TELA["vista"] = "fechada"
+    monkeypatch.setattr(atualizacoes, "TELA", {**atualizacoes.TELA, "vista": "fechada"})
     atender = gesto_da_pagina("09-sistema.html", a09.GESTO_DAS_CURAS)
     assert atender is not None
     atender(None, {}, None)  # type: ignore[arg-type]

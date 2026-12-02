@@ -466,10 +466,18 @@ def test_a_gameinput_que_ja_bate_com_o_pino_nao_baixa(
     assert (casa / "x86_64-windows" / "xgameruntime.dll").read_bytes() == b"MZ peca"
 
 
-def test_o_andamento_de_um_processo_morto_nao_prende_a_tela() -> None:
+def test_o_andamento_de_um_processo_morto_nao_prende_a_tela(
+        monkeypatch: pytest.MonkeyPatch) -> None:
     """Medida 6: «espera o jogo» desde 04:52 com um PID que não existe: ao ler, o andamento se
-    encerra (parado, visto, o que estava em curso de volta à fila) e a tela não fica presa."""
+    encerra (parado, visto, o que estava em curso de volta à fila) e a tela não fica presa.
+
+    A caixa começa fechada, como a janela que acabou de abrir: o `TELA` do módulo é um só por
+    processo, e a vista que outro arquivo deixou aberta não é desta medida."""
     from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
+
+    monkeypatch.setattr(gestos, "TELA", {"vista": "", "perguntou": False, "escondida": 0.0,
+                                         "lido_em": 0.0, "enviado": "", "aba": "", "vez": 0,
+                                         "calculado": None, "calculando": False})
 
     orfao = {"fase": at.ESPERA_O_JOGO, "inicio": 1000.0, "pid": 2 ** 22 + 7, "pecas": [
         {"id": "hefesto", "nome": "Hefesto", "selo": at.FALHOU, "motivo": "x", "pct": 40,
