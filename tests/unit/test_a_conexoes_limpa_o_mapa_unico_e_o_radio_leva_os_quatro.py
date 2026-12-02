@@ -290,9 +290,11 @@ def test_c3_o_auto_nunca_tenta_o_silencio_e_a_saida_parada_invalida_a_janela() -
 def test_d2_d3_o_cabecalho_do_mapa_diz_onde_guarda_e_deixa_escolher_o_modelo() -> None:
     texto = _html("mapa-do-controle.html")
     corpo = texto.split("</head>", 1)[-1]
-    for saiu in ('id="perfil"', 'id="nome"', 'data-campo="usar-em"', 'data-campo="etiqueta"',
-                 "mapa-perfil", "mapa-nome", "mapa-usar-em"):
+    for saiu in ('<select id="perfil"', 'id="nome"', 'data-campo="usar-em"',
+                 'data-campo="etiqueta"', "mapa-nome", "mapa-usar-em"):
         assert saiu not in corpo, saiu
+    assert '<input type="hidden" id="perfil" data-gesto="mapa-perfil"' in corpo, (
+        "a porta segue a âncora sem caixa na tela")
     assert 'data-campo="guarda-em"' in corpo
     modelos = re.search(r'<select id="modelo"[^>]*>(.*?)</select>', corpo, re.S)
     assert modelos is not None
@@ -303,8 +305,9 @@ def test_d2_d3_o_cabecalho_do_mapa_diz_onde_guarda_e_deixa_escolher_o_modelo() -
     for modelo in valores:
         assert f'svg[data-colorway="{modelo}"]' in texto, modelo
     assert "modelo.addEventListener('change'" in texto
-    for gesto in ("mapa-perfil", "mapa-nome", "mapa-usar-em"):
+    for gesto in ("mapa-nome", "mapa-usar-em"):
         assert (a13.PAGINA, gesto) not in a13.GESTOS
+    assert (a13.PAGINA, "mapa-perfil") in a13.GESTOS
 
 
 def test_d2_o_guardar_diz_o_jogo_o_freestyle_ou_o_computador(

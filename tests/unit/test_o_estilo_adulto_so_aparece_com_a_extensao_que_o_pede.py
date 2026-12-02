@@ -223,12 +223,17 @@ def _moldes(html: str) -> list[str]:
     return re.findall(r">([^<]+)</option>", grupo.group(1) if grupo else html)
 
 
+def _moldes_do_mapa(ctx: Contexto) -> list[str]:
+    """Os moldes que a porta do Mapa aceita agora, pelo nome."""
+    return [m.nome for m in a13._moldes_a_vista(ctx.state.get("active_profile"))]
+
+
 def test_o_molde_do_mapa_so_aparece_com_a_extensao(lg: instalador.Lugares) -> None:
     ctx = _ctx()
-    assert ROTULO not in _moldes(a13._opcoes_do_perfil(ctx))
+    assert ROTULO not in _moldes_do_mapa(ctx)
     assert not a13._chave_valida(ctx, f"{a13.MOLDE}{ADULTO}")
     _instalada(lg)
-    assert ROTULO in _moldes(a13._opcoes_do_perfil(ctx))
+    assert ROTULO in _moldes_do_mapa(ctx)
     assert a13._chave_valida(ctx, f"{a13.MOLDE}{ADULTO}")
 
 
@@ -264,12 +269,12 @@ def test_o_mapa_abre_no_molde_que_a_navegacao_guarda_sem_a_extensao(
                     estados={})
     assert a13._chave_do_point_and_click(fora) == molde, "o Mapa abriu em outro perfil"
     assert a13._chave_do_point_and_click(ctx) == a13.NAV, "com jogo ativo, o Mapa abre no jogo"
-    assert ROTULO in _moldes(a13._opcoes_do_perfil(ctx))
+    assert ROTULO in _moldes_do_mapa(ctx)
     a13.mapa_perfil(ctx, {"valor": molde}, PonteDeMentira())
     monkeypatch.setattr(a06_navegacao, "_o_point_and_click_de_hoje",
                         lambda ativo=None: f"{a13.MOLDE}point_and_click")
     a13._EDITANDO.clear()
-    assert ROTULO not in _moldes(a13._opcoes_do_perfil(ctx))
+    assert ROTULO not in _moldes_do_mapa(ctx)
     with pytest.raises(RuntimeError, match="não conheço o perfil"):
         a13.mapa_perfil(ctx, {"valor": molde}, PonteDeMentira())
 
@@ -310,7 +315,7 @@ def test_dois_pedidos_do_mesmo_estilo_nao_duplicam(lg: instalador.Lugares) -> No
     _instalada(lg, mod_id="segunda")
     assert estilos_pedidos() == {ADULTO}
     assert _rotulos(_opcoes_do_estilo(TARDE)).count(ROTULO) == 1
-    assert _moldes(a13._opcoes_do_perfil(_ctx())).count(ROTULO) == 1
+    assert _moldes_do_mapa(_ctx()).count(ROTULO) == 1
     _instalada(lg, mod_id="pede", ligada=False)
     assert ROTULO in _rotulos(_opcoes_do_estilo(TARDE)), "a outra ligada ainda pede"
     _instalada(lg, mod_id="segunda", ligada=False)

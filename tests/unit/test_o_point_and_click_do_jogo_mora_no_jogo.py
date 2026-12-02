@@ -103,9 +103,7 @@ def test_com_jogo_ativo_a_ancora_do_point_and_click_abre_no_jogo() -> None:
     ctx = _ctx()
     assert a13._chave_do_point_and_click(ctx) == a13.NAV
     mesa = a13.pacote(ctx)["mesa"]
-    assert mesa["nome"] == JOGO
-    assert JOGO in mesa["usar-em"] and "+ Jogo" not in mesa["usar-em"]
-    assert mesa["mc-fixo"] == "sim"
+    assert mesa["guarda-em"] == JOGO
 
 
 def test_a_tela_mostra_a_tabela_que_o_aparelho_usa_no_jogo() -> None:
@@ -177,7 +175,7 @@ def test_o_molde_com_jogo_ativo_grava_no_jogo() -> None:
     ctx, ponte = _ctx(), _ponte()
     a13.mapa_perfil(ctx, {"valor": f"{a13.MOLDE}point_and_click"}, ponte)
     mesa = a13.pacote(ctx)["mesa"]
-    assert mesa["nome"] == JOGO and mesa["mc-fixo"] == "sim"
+    assert mesa["guarda-em"] == JOGO
     _escolhe(ctx, ponte, {"l2": f"{a13.ACAO}:KEY_SPACE"})
     a13.mapa_guardar(ctx, {}, ponte)
     assert _nomes() == antes
