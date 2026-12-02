@@ -1,18 +1,13 @@
 """A seção Rádio cabe o painel aberto — desenho de Conexões de 06/10/2026, item 2.
 
-O painel do «Conectar» é absoluto e seguia a altura da seção: com as entradas fechadas a seção tinha
-169 px, o painel pedia 488 com oito aparelhos perto, e a lista rolava por dentro com o miolo vazio
-embaixo (fotos 3 e 4 do relato). A régua abre o mockup no WebKit, na janela do piloto (1212 x 809),
-com as entradas fechadas e oito, três e vinte aparelhos perto, e mede o painel e a seção.
+A régua abre o mockup no WebKit a 1212 x 809 e mede o painel do «Conectar» e a seção com três,
+oito e vinte aparelhos perto: com as caixas fechadas, a seção cresce até caber a lista e para no
+fim do miolo; com as caixas abertas do desenho 2A (02/12/2026), a lista aparece inteira sem a
+página rolar. A linha do Wi-Fi em 5 GHz fica sem título e alcançável no miolo.
 
-MORDIDA: a MESMA página com a conta da seção desligada (`return` no topo de
-`aSecaoCabeOPainel`) volta a cortar a lista.
-
-Em 29/10/2026, a pedido, o título «Outros dispositivos sem fio» saiu, e com ele o selo do Wi-Fi
-em 5 GHz que subia para o título quando a seção não cabia. A régua mede, com as linhas da cena do
-desenho, que a linha do Wi-Fi fica à vista e o miolo não rola a 1212 por 809, 1212 por 790 e 1512
-por 860, sem título nenhum. MORDIDA: o título de volta antes dos outros rádios faz o miolo rolar a
-1212 por 790.
+MORDIDAS: a conta da seção desligada (`return` no topo de `aSecaoCabeOPainel`) volta a cortar a
+lista; o título de volta antes dos outros rádios aumenta o que o miolo rola a 1212 por 790.
+A história: docs/research/o-porque-dos-modulos.md, seção `test_a_secao_cabe_o_painel_aberto`.
 """
 
 from __future__ import annotations
@@ -35,6 +30,7 @@ PREPARA = r"""
   document.head.appendChild(t);
   const ar = document.querySelector('.radio .pistas');
   if (ar) { ar.innerHTML = ''; }
+  FECHA_AS_CAIXAS
   window.__natural = document.getElementById('rd-secao').getBoundingClientRect().height;
   document.getElementById('rd-b-conectar').click();
   const lista = document.querySelector('#rd-painel .achados');
@@ -71,6 +67,11 @@ MEDE = r"""
 """
 
 
+FECHA_AS_CAIXAS = ("document.querySelectorAll('.radio .sala .lugar.aberto .abre-lugar')"
+                   ".forEach(function(b){ b.click(); });")
+ABERTAS = PREPARA.replace("FECHA_AS_CAIXAS", "")
+FECHADAS = PREPARA.replace("FECHA_AS_CAIXAS", FECHA_AS_CAIXAS)
+
 PREPARA_O_AR = r"""
 (function(){
   const r = document.getElementById('cx8-3');
@@ -98,12 +99,14 @@ MEDE_O_AR = r"""
     linha_visivel: !!(linha && linha.offsetParent),
     titulo: p.textContent.includes('Outros dispositivos sem fio'),
     miolo_rola: m.scrollHeight - m.clientHeight,
+    pagina_rola: document.documentElement.scrollHeight - innerHeight,
+    no_miolo: !!(linha && m.contains(linha)) && getComputedStyle(m).overflowY !== 'visible',
   });
 })()
 """
 
 
-def _no_webkit(pagina: Path, achados: int, *, prepara: str = PREPARA, mede: str = MEDE,
+def _no_webkit(pagina: Path, achados: int, *, prepara: str = FECHADAS, mede: str = MEDE,
                tamanho: tuple[int, int] = (1212, 809)) -> dict[str, Any]:
     gi = pytest.importorskip("gi", reason="a GUI precisa do PyGObject do sistema")
     gi.require_version("Gtk", "3.0")
@@ -165,6 +168,16 @@ def test_com_o_painel_aberto_a_secao_cresce_e_a_lista_inteira_aparece(achados: i
     assert abs(f["fechado"] - f["natural"]) <= 1, "fechado, a seção não voltou à própria altura"
 
 
+@pytest.mark.parametrize("achados", [3, 8])
+def test_com_as_caixas_abertas_a_lista_do_painel_aparece_inteira(achados: int) -> None:
+    """O desenho 2A de 02/12/2026: as caixas nascem abertas e a seção já cabe o painel."""
+    f = _no_webkit(MOCKUP, achados, prepara=ABERTAS)
+    assert f["aberto"] is True
+    assert f["painel_rola"] <= 1 and f["ultimo_visivel"] is True, f
+    assert f["secao"] >= f["natural"] and f["pagina_rola"] <= 0, f
+    assert abs(f["fechado"] - f["natural"]) <= 1, "fechado, a seção não voltou à própria altura"
+
+
 def test_com_vinte_aparelhos_a_secao_para_no_fim_do_miolo_e_a_pagina_nao_rola() -> None:
     f = _no_webkit(MOCKUP, 20)
     assert f["secao_fim"] <= f["miolo_fim"] and f["pagina_rola"] <= 0 and f["miolo_rola"] <= 0, f
@@ -186,14 +199,15 @@ BAIXA = (1212, 790)
 
 @pytest.mark.parametrize("tamanho", [(1212, 809), BAIXA, (1512, 860)],
                          ids=lambda t: f"{t[0]}x{t[1]}")
-def test_a_linha_do_5ghz_fica_sem_titulo_e_o_miolo_nao_rola(tamanho: tuple[int, int]) -> None:
+def test_a_linha_do_5ghz_fica_sem_titulo_e_alcancavel_no_miolo(tamanho: tuple[int, int]) -> None:
     """D-2910-A-CONEXOES-SEM-ONDE-FICA-SINO-E-TITULO-DOS-OUTROS."""
     f = _no_webkit(MOCKUP, 0, prepara=PREPARA_O_AR, mede=MEDE_O_AR, tamanho=tamanho)
     assert f["linha_visivel"] is True and f["titulo"] is False, f
-    assert f["miolo_rola"] <= 0, f
+    assert f["no_miolo"] is True and f["pagina_rola"] <= 0, f
 
 
-def test_mordida_com_o_titulo_de_volta_o_miolo_rola_na_baixa() -> None:
+def test_mordida_com_o_titulo_de_volta_o_miolo_rola_mais_na_baixa() -> None:
+    sem = _no_webkit(MOCKUP, 0, prepara=PREPARA_O_AR, mede=MEDE_O_AR, tamanho=BAIXA)
     prepara = PREPARA_O_AR.replace("  return 'ok';", COM_O_TITULO, 1)
     f = _no_webkit(MOCKUP, 0, prepara=prepara, mede=MEDE_O_AR, tamanho=BAIXA)
-    assert f["titulo"] is True and f["miolo_rola"] > 0, f
+    assert f["titulo"] is True and f["miolo_rola"] > sem["miolo_rola"], (f, sem)

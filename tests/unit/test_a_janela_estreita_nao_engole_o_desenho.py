@@ -536,47 +536,45 @@ def test_a_mordida_da_afordancia_sem_o_title_o_corte_vira_sumico(tmp_path):
         f"{len(engolidos(mordida))}")
 
 
-QUATRO_NA_FITA = r"""
-(function(PLASTICOS, PERFIL){
-  const f = document.querySelector('.fita');
-  const modelo = f.querySelector('.chip.plastico');
-  f.querySelectorAll('.chip.plastico').forEach(c => c.remove());
-  const pt = ' <span class="pt">•</span> ';
-  PLASTICOS.forEach((p, i) => { const c = modelo.cloneNode(true);
-    c.innerHTML = 'P' + (i + 1) + pt + p + pt + (i % 2 ? 'BT' : 'USB'); f.appendChild(c); });
-  const nome = document.querySelector('.pa-nome');
+A_FITA_APERTADA = r"""
+(function(PERFIL){
+  const linha = document.querySelector('.fita-linha');
+  const pilula = linha.querySelector('.perfil-ativo');
+  const rot = pilula.querySelector('.pa-rot'), nome = pilula.querySelector('.pa-nome');
   nome.textContent = PERFIL;
-  const n = nome.getBoundingClientRect();
-  const p = document.querySelector('.perfil-ativo').getBoundingClientRect();
+  const larg = function(e){ return e.getBoundingClientRect().width; };
+  const rot_solto = Math.round(larg(rot));
+  const vizinho = document.createElement('span');
+  vizinho.style.cssText = 'flex:0 0 ' + Math.round(larg(linha)) + 'px;height:1px';
+  linha.insertBefore(vizinho, pilula);
+  const n = nome.getBoundingClientRect(), p = pilula.getBoundingClientRect();
   return JSON.stringify({larg: Math.round(n.width), dir: Math.round(n.right),
-                         dir_da_pilula: Math.round(p.right)});
-})(@@PLASTICOS@@, @@PERFIL@@)
+                         dir_da_pilula: Math.round(p.right), rot_solto: rot_solto,
+                         rot: Math.round(larg(rot)), pilula: Math.round(p.width)});
+})(@@PERFIL@@)
 """
 
 
 @pytest.mark.parametrize("largura", [940, LARGURA_DO_DESENHO])
 @pytest.mark.parametrize("perfil", ["—", "Freestyle"])
-def test_com_quatro_controles_o_nome_do_perfil_ativo_fica_a_vista(
+def test_com_a_fita_apertada_o_nome_do_perfil_ativo_fica_a_vista(
     largura: int, perfil: str
 ) -> None:
-    """O nome do perfil ativo nunca some da fita, nem com quatro controles de nome longo.
+    """O nome do perfil ativo nunca some da fita, por mais que o vizinho aperte a pílula.
 
-    Prova da D-1710-A-JANELA-ESTREITA-NAO-ENGOLE-O-DESENHO depois do cadeado da moldura
-    (O-BOTAO-QUE-TRAVA-A-NAVEGACAO-DOS-CONTROLES-01): quem cede primeiro é o rótulo «Perfil ativo»,
-    e o nome guarda um piso de 3em dentro da pílula.
+    Prova da D-1710-A-JANELA-ESTREITA-NAO-ENGOLE-O-DESENHO e da
+    D-2610-O-ROTULO-DO-PERFIL-ATIVO-CEDE-ANTES-DO-NOME: quem cede primeiro é o rótulo «Perfil
+    ativo», e o nome guarda um piso de 3em dentro da pílula. Sem a barra dos controles
+    (02/12/2026), quem aperta a pílula é um vizinho posto pela régua, da largura da fita.
 
-    MORDIDAS (26/10/2026): o ``topo.html`` de ``08a6ff5ac`` reprova com o nome em 0 px; tirar o
-    ``min-width:min-content`` da pílula reprova com o nome passando da borda da pílula.
-
-    Prova da D-2610-O-ROTULO-DO-PERFIL-ATIVO-CEDE-ANTES-DO-NOME.
+    MORDIDA: tirar o ``min-width:min-content`` da pílula reprova com o nome passando da borda.
     """
     from tests.unit.test_as_telas_de_16_10_no_webkit import _no_webkit
 
-    plasticos = ["Galactic Purple", "Starlight Blue"] * 2
-    passo = (QUATRO_NA_FITA.replace("@@PLASTICOS@@", json.dumps(plasticos))
-             .replace("@@PERFIL@@", json.dumps(perfil)))
+    passo = A_FITA_APERTADA.replace("@@PERFIL@@", json.dumps(perfil))
     uri = onde.pagina("03-gatilhos.html", publicado=False).as_uri()
     lido: dict[str, Any] = _no_webkit(uri, (largura, ALTURA_DO_DESENHO), [passo])[0]
+    assert lido["rot"] < lido["rot_solto"], f"o vizinho não apertou a pílula: {lido}"
     assert lido["larg"] >= 30, f"o nome do perfil ativo sumiu da fita: {lido}"
     assert lido["dir"] <= lido["dir_da_pilula"] + 1, (
         f"o nome do perfil ativo passa da borda da pílula, que o recorta: {lido}")
@@ -623,19 +621,19 @@ def test_com_a_letra_mais_larga_o_cabecalho_nao_engole_nada(
         + _contar(fora))
 
 
-CONTADOR_DE_VOLTA = r"""
+A_PECA_JUSTA_NO_TOPO = r"""
 (function(FOLHA, LARGA){
   var s = document.createElement('style'); s.textContent = FOLHA; document.head.appendChild(s);
+  var pa = document.querySelector('.perfil-ativo');
+  var d = document.createElement('span');
+  d.style.cssText = 'display:inline-block;overflow:hidden;white-space:nowrap;flex:0 0 auto';
+  d.innerHTML = '<span>Cosmic Red • USB</span>';
+  pa.parentNode.insertBefore(d, pa);
+  d.style.width = Math.ceil(d.firstChild.getBoundingClientRect().width) + 'px';
   if (LARGA) {
     var t = document.createElement('style'); t.textContent = LARGA; document.head.appendChild(t);
   }
-  var pa = document.querySelector('.perfil-ativo');
-  var d = document.createElement('div');
-  d.className = 'conectado';
-  d.innerHTML = '<span class="bolinha">●</span> <b>1 USB · 1 BT</b>';
-  pa.parentNode.insertBefore(d, pa);
-  var cortes = [].map.call(document.querySelectorAll('.fita .chip.plastico'),
-                           function(c){ return c.scrollWidth - c.clientWidth; });
+  var cortes = [d.scrollWidth - d.clientWidth];
   return JSON.stringify({cortes: cortes,
                          entreletra: getComputedStyle(document.body).letterSpacing});
 })(@@FOLHA@@, @@LARGA@@)
@@ -643,13 +641,13 @@ CONTADOR_DE_VOLTA = r"""
 
 
 def test_a_mordida_da_letra_larga_ve_o_corte_que_a_comum_nao_ve() -> None:
-    """A passada larga morde: com o contador de volta no topo, a régua larga acusa o chip cortado.
+    """A passada larga morde: uma peça justa no topo cabe com a letra comum e corta com a larga.
 
-    O contador «● N USB · N BT» saiu do topo com a
-    A-ABA-JOGAR-JUNTA-OS-CONTROLES-E-O-MODO-GERE-TUDO-01. Posto de volta pelo teste, a linha da 03
-    em 940 px cabe com a letra comum da mesa e corta os dois chips com meio pixel a mais por letra:
-    é a cegueira que deixava o vermelho só para o CI. A prova passa pela MEDIDA e pelo
-    ``engolidos`` da passada, e não por uma conta à parte: é a régua que tem de ver o corte.
+    O contador «● N USB · N BT» e a barra dos controles saíram do topo (a barra em 02/12/2026).
+    A régua põe no topo uma peça do tamanho exato do próprio texto: cabe com a letra comum e
+    corta com meio pixel a mais por letra, que é a cegueira que deixava o vermelho só para o CI.
+    A prova passa pela MEDIDA e pelo ``engolidos`` da passada, e não por uma conta à parte: é a
+    régua que tem de ver o corte.
     """
     from tests.unit.test_as_telas_de_16_10_no_webkit import _no_webkit
 
@@ -657,18 +655,18 @@ def test_a_mordida_da_letra_larga_ve_o_corte_que_a_comum_nao_ve() -> None:
     lidos = {}
     no_topo = {}
     for nome, larga in (("comum", ""), ("larga", LETRA_LARGA)):
-        passo = (CONTADOR_DE_VOLTA.replace("@@FOLHA@@", json.dumps(FOLHA_DA_CASA))
+        passo = (A_PECA_JUSTA_NO_TOPO.replace("@@FOLHA@@", json.dumps(FOLHA_DA_CASA))
                  .replace("@@LARGA@@", json.dumps(larga)))
         lidos[nome], medida = _no_webkit(uri, (940, ALTURA_DO_DESENHO), [passo, MEDIDA.strip()])
         no_topo[nome] = [c for c in engolidos(medida) if c["peca"].get("no_topo")]
     comum, larga_lida = lidos["comum"], lidos["larga"]
-    assert len(larga_lida["cortes"]) >= 2 and larga_lida["entreletra"] == "0.5px", (
+    assert len(larga_lida["cortes"]) == 1 and larga_lida["entreletra"] == "0.5px", (
         f"a mordida não mediu o que devia: {lidos}")
     assert sum(larga_lida["cortes"]) > 0 and sum(larga_lida["cortes"]) > sum(comum["cortes"]), (
-        f"com o contador de volta, a letra larga tinha de cortar o chip mais que a comum: {lidos}")
+        f"com a peça justa, a letra larga tinha de cortar mais que a comum: {lidos}")
     vistos = [c["peca"]["texto"] for c in no_topo["larga"]]
-    assert any("Cosmic Red" in t or "Starlight Blue" in t for t in vistos), (
-        f"a passada larga não acusou o chip que corta {larga_lida['cortes']} px: {vistos}")
+    assert any("Cosmic Red" in t for t in vistos), (
+        f"a passada larga não acusou a peça que corta {larga_lida['cortes']} px: {vistos}")
     assert (sum(c["sobra"] for c in no_topo["larga"])
             > sum(c["sobra"] for c in no_topo["comum"])), (
         f"a régua larga tinha de ver mais corte que a comum: {no_topo}")
