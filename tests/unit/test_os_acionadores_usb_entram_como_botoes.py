@@ -446,20 +446,22 @@ def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) 
     return cena
 
 
-def test_a_linha_do_aparelho_de_entrada_leva_o_usar_como_botoes_do_desenho(a08: Any) -> None:
-    """A linha A1 que o gerador pinta é a do desenho aprovado, byte a byte; o «⋮» e o arrastar
-    ficam de fora (o aparelho só ocupa a porta), como na webcam."""
-    def linha(texto: str) -> str:
-        i = texto.index('data-id="A1"')
-        return texto[texto.rfind("<div", 0, i):texto.index('</div><div class="linha', i) + 6]
+def test_o_usar_como_botoes_mora_na_fileira_da_gestao(a08: Any) -> None:
+    """O aparelho de entrada não vira linha no adaptador: o «Usar como botões» é um botão da
+    fileira da Gestão, aceso com aparelho de entrada ligado e apagado sem nenhum (02/12/2026)."""
+    from hefesto_dualsense4unix.interface import aba08
 
-    assert linha(ENSAIO.read_text()) == linha(DESENHO.read_text())
+    pagina = ENSAIO.read_text()
+    assert 'data-id="A1"' not in pagina, "o aparelho de entrada voltou a ser linha do adaptador"
+    assert a08.botao_do_usar_como(aba08.CENA_DO_RADIO) in pagina
     ap = {"id": CHAVE, "chave": CHAVE, "tipo": "entrada", "lugar": LUGAR, "nome": "",
           "rotulo": "Acionador USB", "fixo": True, "esperando": False}
-    html = a08.html_da_linha(ap, {"aparelhos": [ap], "lugares": [{"id": LUGAR}]})
-    assert 'data-r3="14"' in html and 'data-gesto="usar-como-botoes"' in html
-    assert 'href="#acionador"' in html and "Usar como botões de…" in html
-    assert "menu-da-linha" not in html and 'class="linha" draggable' not in html
+    com = a08.botao_do_usar_como({"aparelhos": [ap], "lugares": [{"id": LUGAR}]})
+    sem = a08.botao_do_usar_como({"aparelhos": [], "lugares": [{"id": LUGAR}]})
+    assert 'data-gesto="usar-como-botoes"' in com and 'href="#acionador"' in com
+    assert a08.USAR_COMO_BOTOES == "Usar como botões" and a08.USAR_COMO_BOTOES in com
+    assert 'class="btn usar-como"' in com and 'aria-disabled="false"' in com
+    assert 'class="btn usar-como apagado"' in sem and 'aria-disabled="true"' in sem
 
 
 def test_a_janela_diz_as_teclas_o_plastico_e_acende_os_botoes_escolhidos(
@@ -474,9 +476,11 @@ def test_a_janela_diz_as_teclas_o_plastico_e_acende_os_botoes_escolhidos(
     assert ">Tecla 2<" in campos["acionador-teclas"] and ">L2<" in campos["acionador-teclas"]
     assert campos["acionador-brilho"].startswith("#acionador #ac-cross,#acionador #ac-l2{")
     assert campos["acionador-desenho"] == "starlight-blue"
-    janela = ENSAIO.read_text().split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
+    pagina = ENSAIO.read_text()
+    janela = pagina.split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
     for campo in campos:
-        assert f'data-campo="{campo}"' in janela
+        onde = pagina if campo == "acionador-nenhum" else janela
+        assert f'data-campo="{campo}"' in onde, campo
 
 
 def _assar_a_origem(svg: str) -> str:
@@ -643,6 +647,7 @@ def test_o_tique_da_pagina_escreve_a_janela_do_acionador(
     from hefesto_dualsense4unix.interface import aba08
 
     monkeypatch.setattr(a08, "cena_do_radio", lambda _ctx: aba08.CENA_DO_RADIO)
+    monkeypatch.setattr(a08, "_CENA_NA_TELA", {})
     campos = a08.campos_do_radio(None)
     assert not set(campos) & {c for c in a08.campos_da_secao(aba08.CENA_DO_RADIO)
                               if c.startswith("acionador-")}

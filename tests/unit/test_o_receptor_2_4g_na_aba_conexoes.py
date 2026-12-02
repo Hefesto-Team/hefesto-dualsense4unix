@@ -70,11 +70,13 @@ def _descoberta_limpa() -> Any:
     a08._DESCOBERTA.cancelar()
     gravados: list[Any] = []
     antes = a08._GRAVAR_A_BANDA, a08._reler_a_declaracao
+    na_tela = a08._CENA_NA_TELA
     a08._GRAVAR_A_BANDA = gravados.append  # type: ignore[assignment]
     a08._reler_a_declaracao = lambda: None  # type: ignore[assignment]
     a08._gravados_da_banda = gravados  # type: ignore[attr-defined]
     yield gravados
     a08._GRAVAR_A_BANDA, a08._reler_a_declaracao = antes
+    a08._CENA_NA_TELA = na_tela
     a08._DESCOBERTA.cancelar()
 
 
@@ -116,9 +118,15 @@ def test_sem_leitura_do_evdev_a_linha_nao_inventa_selo() -> None:
         assert not re.search(r"ar-selo (boa|apertada|sofrendo)", _linha(html, ident)), ident
 
 
-def test_o_receptor_sem_tipo_declarado_tambem_ganha_o_descobrir() -> None:
-    html = a08.html_dos_canais(_cena([_receptor("aaaa:bbbb", "")]))
+def test_o_receptor_sem_tipo_declarado_ganha_o_descobrir_pelo_que_o_kernel_leu() -> None:
+    """Sem tipo declarado, a linha nasce da leitura do kernel; sem leitura nenhuma, o rádio sem
+    nome não vira linha (02/12/2026: a linha da interrogação saiu)."""
+    lido = {**_receptor("aaaa:bbbb", ""), "sugestao": "Mouse", "sugestao_tipo": "mouse",
+            "lido": "Mouse"}
+    html = a08.html_dos_canais(_cena([lido]))
     assert "receptor-descobrir" in _linha(html, "aaaa:bbbb")
+    sem_nome = a08.html_dos_canais(_cena([_receptor("aaaa:bbbb", "")]))
+    assert 'data-id="aaaa:bbbb"' not in sem_nome
 
 
 def _clicar(chave: str = "aaaa:bbbb") -> None:
@@ -128,8 +136,7 @@ def _clicar(chave: str = "aaaa:bbbb") -> None:
 def _na_tela(*receptores: dict[str, Any], tirado: dict[str, Any] | None = None) -> dict[str, Any]:
     cena = _cena(list(receptores))
     cena["descobrindo_ausente"] = tirado
-    a08._CENA_NA_TELA.clear()
-    a08._CENA_NA_TELA.update(cena)
+    a08._CENA_NA_TELA = cena
     return cena
 
 
@@ -235,6 +242,7 @@ def test_a_cena_inteira_anda_o_gesto_pelo_censo_e_guarda_a_linha_do_receptor_tir
     monkeypatch.setattr(a08, "_ler_a_maquina", lambda: (MaquinaConfig(), {}))
     monkeypatch.setattr(a08, "_ler_o_wifi", lambda: None)
     monkeypatch.setattr(a08, "_ler_os_zumbis", lambda: {})
+    monkeypatch.setattr(a08, "_lido_do_kernel", lambda no: "Mouse")
 
     def _cena_agora() -> dict[str, Any]:
         contexto = pacotes.Contexto(state={"controllers": []}, mesa=[], conectados=[])
@@ -280,6 +288,7 @@ def test_o_censo_da_porta_se_rele_so_enquanto_o_gesto_anda(
     monkeypatch.setattr(a08, "_ler_a_maquina", lambda: (MaquinaConfig(), {}))
     monkeypatch.setattr(a08, "_ler_o_wifi", lambda: None)
     monkeypatch.setattr(a08, "_ler_os_zumbis", lambda: {})
+    monkeypatch.setattr(a08, "_lido_do_kernel", lambda no: "Mouse")
 
     def _cena_agora() -> dict[str, Any]:
         contexto = pacotes.Contexto(state={"controllers": []}, mesa=[], conectados=[])
@@ -374,6 +383,7 @@ def test_a_faixa_medida_vai_ao_maquina_json_e_volta_pintada_na_linha_do_receptor
     monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
     monkeypatch.setattr(a08, "_ler_o_wifi", lambda: None)
     monkeypatch.setattr(a08, "_ler_os_zumbis", lambda: {})
+    monkeypatch.setattr(a08, "_lido_do_kernel", lambda no: "Mouse")
 
     def _a_linha_agora() -> str:
         contexto = pacotes.Contexto(state={"controllers": []}, mesa=[], conectados=[])
