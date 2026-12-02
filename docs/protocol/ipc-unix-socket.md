@@ -110,7 +110,6 @@ Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e
 | `radio.mover` | `daemon/ipc_handlers.py:5852` (`_handle_radio_mover`) | «Mover» um aparelho para um adaptador, ou o «Conectar» (D8). | sim |
 | `mira.set` | `daemon/ipc_handlers.py:5971` (`_handle_mira_set`) | `mira.set` — o chip «Analógico Virtual» e os ajustes da Calibrar, POR CONTROLE. | sim |
 | `haptica.testar` | `daemon/ipc_handlers.py:6212` (`_handle_haptica_testar`) | `haptica.testar` — o botão «Háptica» da aba Vibração, num controle. | sim |
-| `rumble.padrao.provar` | `daemon/ipc_handlers.py:6848` (`_handle_rumble_padrao_provar`) | `rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`). | **não** |
 | `radio.busca.set` | `daemon/ipc_handlers.py:6243` (`_handle_radio_busca_set`) | O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto. | sim |
 | `radio.dispensar` | `daemon/ipc_handlers.py:6258` (`_handle_radio_dispensar`) | O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação. | **não** |
 | `motion.calibrate` | `daemon/ipc_handlers.py:6339` (`_handle_motion_calibrate`) | `motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele. | sim |
@@ -121,6 +120,7 @@ Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e
 | `sequencia.tocar` | `daemon/ipc_handlers.py:6684` (`_handle_sequencia_tocar`) | `sequencia.tocar` — toca uma vez, no pad virtual, a sequência que a tela mostra. | **não** |
 | `motion.sinal` | `daemon/ipc_handlers.py:6450` (`_handle_motion_sinal`) | `motion.sinal {uniq}` — confere o gesto guiado de UM controle, sem gravar nada. | sim |
 | `motion.rampa` | `daemon/ipc_handlers.py:6506` (`_handle_motion_rampa`) | `motion.rampa {uniq, pedido}` — a rampa do «Início do analógico», num controle. | sim |
+| `rumble.padrao.provar` | `daemon/ipc_handlers.py:6848` (`_handle_rumble_padrao_provar`) | `rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`). | **não** |
 
 <!-- FIM DO BLOCO GERADO -->
 
