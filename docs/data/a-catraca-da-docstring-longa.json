@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26907,
+      "piso": 26769,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -75,7 +75,7 @@
         "daemon/connection.py": 125,
         "daemon/ipc_handlers.py": 533,
         "daemon/launch_env.py": 362,
-        "daemon/lifecycle.py": 773,
+        "daemon/lifecycle.py": 762,
         "daemon/main.py": 16,
         "daemon/protocols.py": 18,
         "daemon/sensor_hub.py": 127,
@@ -229,7 +229,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 465
+      "universo": 473
     },
     "docstring-longa-scripts": {
       "data": "2026-12-01",
@@ -378,10 +378,10 @@
       "universo": 227
     },
     "docstring-longa-testes": {
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35387,
+      "piso": 35371,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1665,7 +1665,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2917
+      "universo": 2951
     }
   }
 }
