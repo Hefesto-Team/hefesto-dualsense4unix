@@ -189,7 +189,7 @@
         "interface/monta.py": 144,
         "interface/navegacao_interna.py": 15,
         "interface/pacotes/__init__.py": 146,
-        "interface/pacotes/a01_jogar.py": 375,
+        "interface/pacotes/a01_jogar.py": 374,
         "interface/pacotes/a02_controles.py": 671,
         "interface/pacotes/a03_gatilhos.py": 567,
         "interface/pacotes/a04_iluminacao.py": 799,
@@ -382,7 +382,7 @@
       "data": "2026-12-01",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35407,
+      "piso": 35387,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
