@@ -41,8 +41,9 @@ CONJUNTO = "Conexões 3"
 MAPA_NO_ENSAIO = False
 _PUBLICADA_08 = onde.pagina("08-conexoes.html", publicado=True)
 A_08_NO_ENSAIO = any(marca not in _PUBLICADA_08.read_text(encoding="utf-8")
-                      for marca in ('class="ar-do"', "data-dica-id="))
+                      for marca in ('class="ar-do"', "data-dica-id=", 'class="lotacao'))
 LARGURAS = {1272: 860, 1512: 860, 1900: 1000}
+VISTAS_DO_RADIO = ("radio", "adaptador")
 
 
 def _dica(chave: str, nivel: str = dicas.AJUSTE) -> dicas.Dica:
@@ -556,14 +557,20 @@ def _vistas(largura: int) -> dict[str, Any]:
 
 @pytest.mark.parametrize("largura", sorted(LARGURAS))
 def test_nenhuma_vista_rola_na_vertical_nem_corta_texto(largura: int) -> None:
-    """As 21 vistas (sete por largura e o título pairado), sem rolagem nem corte.
+    """As 21 vistas (sete por largura e o título pairado), sem corte e sem rolagem da página.
 
     D-2111-A-FALA-DA-FALTA-DA-PONTE-CABE-EM-TODA-LARGURA: a frase da ponte cabe a 1272 px.
+    O desenho 2A de 02/12/2026 abre todas as caixas, uma embaixo da outra: com os três
+    adaptadores da cena, a seção do Rádio rola no miolo, e só nele; nenhuma outra vista rola.
     """
     vistas = _vistas(largura)
-    assert vistas["radio"]["aberta"] == 0, "uma caixa nasceu aberta: o desenho as quer fechadas"
-    assert vistas["adaptador"]["aberta"] == 1, "o clique não abriu a caixa do adaptador"
-    rolam = {nome: v["rola"] for nome, v in vistas.items() if v["rola"]}
+    caixas = vistas["radio"]["aberta"]
+    assert caixas >= 2, "as caixas não nasceram abertas: o desenho 2A as quer todas abertas"
+    assert vistas["adaptador"]["aberta"] == caixas - 1, "a seta não fechou só a própria caixa"
+    rolam = {nome: [r for r in v["rola"]
+                    if not (nome in VISTAS_DO_RADIO and r.startswith("miolo: "))]
+             for nome, v in vistas.items()}
+    rolam = {nome: r for nome, r in rolam.items() if r}
     assert not rolam, f"a {largura} px rolam: {rolam}"
     cortam = {nome: v["corta"] for nome, v in vistas.items() if v["corta"]}
     assert not cortam, f"a {largura} px cortam texto: {cortam}"
@@ -586,10 +593,18 @@ def _a_sala_com_o_apelido_longo() -> str:
     return a08.campos_da_secao(cena)["radio-sala"]
 
 
-_LER_AS_FRASES_DA_FALTA = r"""JSON.stringify([...document.querySelectorAll('.radio .ponte .falta')]
+_ABRIR_A_CAIXA_FECHADA = (
+    "(function(){const l=document.querySelector('.radio .sala .lugar');"
+    "if(!l){return 'sem caixa';} if(!l.classList.contains('aberto')){"
+    "l.querySelector('.abre-lugar').click();} return 'aberta';})()")
+
+_LER_AS_FRASES_DA_FALTA = r"""JSON.stringify([...document.querySelectorAll('.radio .linha .falta')]
   .filter(e => e.offsetParent).map(e => {
     const dono = e.closest('[data-dica],[data-hef-dica],[title]');
+    const cs = getComputedStyle(e);
     return {texto: e.textContent.trim(), corta: e.scrollWidth > e.clientWidth + 1,
+            reticencia: cs.textOverflow === 'ellipsis' && cs.overflowX === 'hidden'
+                        && cs.whiteSpace === 'nowrap',
             dica: dono ? (dono.getAttribute('data-dica') || dono.getAttribute('data-hef-dica')
                           || dono.getAttribute('title') || '') : ''};
   }))"""
@@ -600,19 +615,20 @@ def test_a_frase_da_ponte_cortada_traz_o_apelido_inteiro_na_dica(
     monkeypatch: pytest.MonkeyPatch, largura: int,
 ) -> None:
     """D-2111-A-FRASE-DA-PONTE-CORTADA-GUARDA-O-NOME-NA-DICA: no WebKit, a frase «Cabe em
-    <apelido de 38 letras>» corta com reticência a 1272 px, e em toda largura a dica da frase
-    abre com a frase inteira."""
+    <apelido de 38 letras>» só corta com reticência, e em toda largura a dica da frase abre com
+    a frase inteira. Na linha de cinco colunas de 02/12/2026 a frase cabe inteira a 1272 px."""
     monkeypatch.setattr(a08, "OPCAO_DA_FALTA", "a")
+    monkeypatch.setattr(a08, "PONTES_POR_ADAPTADOR", 2)
     sala = _a_sala_com_o_apelido_longo()
     lidas = _no_webkit(onde.pagina("08-conexoes.html"), (largura, LARGURAS[largura]), [
         f"String(window.__hef.pintar({json.dumps({'mesa': {'radio-sala': sala}})}))",
-        _clicar('label[for="cx8-3"]'), _clicar(".lugar .abre-lugar"), _LER_AS_FRASES_DA_FALTA])
-    assert lidas[1:3] == ["clicou", "clicou"], lidas[1:3]
+        _clicar('label[for="cx8-3"]'), _ABRIR_A_CAIXA_FECHADA, _LER_AS_FRASES_DA_FALTA])
+    assert lidas[1:3] == ["clicou", "aberta"], lidas[1:3]
     frases = [f for f in json.loads(lidas[3]) if f["texto"].endswith(APELIDO_DE_38_LETRAS)]
     assert len(frases) == 1, f"a {largura} px a frase do apelido não aparece: {lidas[3]}"
     [frase] = frases
-    if largura == min(LARGURAS):
-        assert frase["corta"], f"a {largura} px a frase cabe inteira e não prova a dica: {frase}"
+    assert frase["reticencia"], (
+        f"a {largura} px a frase que não couber some sem reticência: {frase}")
     assert frase["dica"].startswith(f"{frase['texto']}. "), (
         f"a {largura} px a frase cortada perde o nome do lugar: a dica é {frase['dica']!r}")
 
