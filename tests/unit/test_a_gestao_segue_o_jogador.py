@@ -160,26 +160,13 @@ ROTEIRO = r"""
     try { regras = folha.cssRules; } catch (e) { continue; }
     for (let i = regras.length - 1; i >= 0; i--) {
       const s = regras[i].selectorText || '';
-      if (s.indexOf('.fita') >= 0 && s.indexOf('#gc-') >= 0) { folha.deleteRule(i); }
+      if (s.indexOf('#gc-') >= 0) { folha.deleteRule(i); }
     }
   }
-  const velha = document.createElement('style');
-  velha.textContent = VELHAS_AQUI;
-  document.head.appendChild(velha);
   fora.mordida = rodar(MORDIDA_AQUI);
   return JSON.stringify(fora);
 })()
 """
-
-
-def _regras_por_posicao() -> str:
-    """As regras da fita como o gerador as escrevia ATÉ esta sprint."""
-    fora = []
-    for i, estado in enumerate(("todos", "p1", "p2")):
-        fora.append(f"body:has(#gc-{estado}:checked) .fita .chip:nth-child({2 + i})"
-                    "{background:var(--sel-bg);color:var(--fg);font-weight:600;"
-                    "border-color:var(--purple)}")
-    return "\n".join(fora)
 
 
 def _bootstrap() -> str:
@@ -200,11 +187,12 @@ def _marcados(lida: dict[str, Any]) -> list[str]:
 
 
 def _confere(cena: dict[str, Any], lida: dict[str, Any]) -> str | None:
-    """`None` se a tela acendeu e marcou o que a cena pede; senão, a queixa."""
-    acesos = [p for p, peso in lida["chips"] if int(float(peso or 0)) >= 600]
+    """`None` se a tela marcou o cartão que a cena pede; senão, a queixa.
+
+    Até 02/12/2026 a cena também acendia o chip da barra «Selecionar», que saiu de todas as abas:
+    a escolha se vê no próprio cartão.
+    """
     marcados = _marcados(lida)
-    if acesos != cena["acesos"]:
-        return f"{cena['nome']}: a fita acende {acesos}, e o aberto pede {cena['acesos']}"
     if marcados != _marcados_esperados(cena):
         return (f"{cena['nome']}: o cartão marcado é {marcados}, e o aberto pede "
                 f"{_marcados_esperados(cena)}")
@@ -229,8 +217,7 @@ def medido() -> dict[str, Any]:
         "mesa p2+p3, aberto 2", "mesa p1+p2+p4, aberto 4")]
     assert len(mordida) == 2, "as cenas da mordida sumiram — a régua ficou cega"
     roteiro = (ROTEIRO.replace("CENAS_AQUI", json.dumps([{"carga": c["carga"]} for c in cenas]))
-               .replace("MORDIDA_AQUI", json.dumps([{"carga": c["carga"]} for c in mordida]))
-               .replace("VELHAS_AQUI", json.dumps(_regras_por_posicao())))
+               .replace("MORDIDA_AQUI", json.dumps([{"carga": c["carga"]} for c in mordida])))
     saiu: list[str] = []
     janela = Gtk.OffscreenWindow()
     view = WebKit2.WebView()
@@ -280,18 +267,11 @@ def test_o_chip_aceso_e_o_do_jogador_aberto_em_toda_mesa(medido: dict[str, Any])
     assert not queixas, "\n".join(queixas)
 
 
-DEFEITO_MEDIDO = {"mesa p2+p3, aberto 2": ["p3"], "mesa p1+p2+p4, aberto 4": []}
-
-
-def test_a_regua_morde_a_regra_por_posicao(medido: dict[str, Any]) -> None:
-    """A cura arrancada, na mesma ida ao motor: com as regras de antes, as duas"""
+def test_a_regua_morde_sem_as_regras_da_escolha(medido: dict[str, Any]) -> None:
+    """A cura arrancada, na mesma ida ao motor: sem as regras do ``#gc-``, nada se marca."""
     for cena, lida in zip(medido["mordida"], medido["lido_na_mordida"], strict=True):
-        acesos = [p for p, peso in lida["chips"] if int(float(peso or 0)) >= 600]
-        assert acesos == DEFEITO_MEDIDO[cena["nome"]], (
-            f"{cena['nome']}: com a regra por posição a fita acende {acesos}, e o "
-            f"piloto mediu {DEFEITO_MEDIDO[cena['nome']]} — a régua não reproduz o defeito")
-        assert _marcados(lida) == _marcados_esperados(cena), (
-            f"{cena['nome']}: o cartão marcado é {_marcados(lida)} — a cena não foi pintada")
+        assert _marcados_esperados(cena), f"{cena['nome']}: a cena da mordida não marca ninguém"
+        assert _marcados(lida) == [], f"{cena['nome']}: o cartão seguiu marcado sem a regra"
         assert _confere(cena, lida), f"{cena['nome']}: a conferência não acusou o defeito"
 
 
@@ -300,14 +280,11 @@ def _css_da_pagina() -> str:
     return "\n".join(re.findall(r"<style[^>]*>(.*?)</style>", x, flags=re.S))
 
 
-def test_a_pagina_acha_o_chip_pelo_jogador_e_nunca_pela_posicao() -> None:
-    """Sem WebKit também morde: a folha da 08 não conta filho da fita, e cada um"""
+def test_a_pagina_marca_o_cartao_pelo_jogador_e_nunca_pela_posicao() -> None:
+    """Sem WebKit também morde: a folha da 08 marca o cartão de cada lugar pelo lugar."""
     css = _css_da_pagina()
-    posicao = re.search(r"\.fita \.chip[^{]*:nth-child", css)
-    assert not posicao, f"a folha da 08 voltou a achar o chip pela posição: {posicao.group(0)!r}"
-    for estado in ("todos", *LUGARES):
-        assert f'body:has(#gc-{estado}:checked) .fita .chip[data-pref="{estado}"]' in css, (
-            f"o estado {estado!r} não tem a regra do chip DELE")
+    preso = re.search(r"#gc-[^{}]*\.fita", css)
+    assert not preso, f"a folha da 08 voltou a ligar a escolha à barra: {preso.group(0)!r}"
     for lugar in LUGARES:
         assert f".quadro-corpo:has(#gc-{lugar}:checked) .gc-{lugar}{{border-color:" in css, (
             f"o {lugar.upper()} não tem a regra que marca o cartão dele — com ele na "
@@ -403,9 +380,8 @@ def test_a_frase_de_fora_da_posse_continua_la() -> None:
 
 def test_a_linha_do_radio_diz_a_palavra_do_dono() -> None:
     """«Pelo BT, som ou vibração, um por vez» — a linha de cada controle na"""
-    alvo = f"Pelo {palavra('bt')}, som ou vibração, um por vez."
-    assert any(alvo in f for f in _frases_da_pagina()), (
-        f"nenhuma linha da seção do rádio diz {alvo!r}")
+    alvo = f"Pelo {palavra('bt')}"
+    assert any(f == alvo for f in _frases_da_pagina()), f"nenhum selo da 08 diz {alvo!r}"
 
 
 @pytest.fixture(scope="module")

@@ -93,8 +93,8 @@ def test_o_ensaio_tem_os_quatro_enderecos_da_identidade():
             f"`{campo}` não está nos {LUGARES} LUGARES do ensaio — um lugar "
             f"vazio sem endereço é dado chegando e não tendo onde pousar")
     for campo in ("fita-peca", "fita-via"):
-        assert doc.count(f'data-campo="{campo}"') == CHIPS, (
-            f"`{campo}` não está nos {CHIPS} chips da fita do desenho")
+        assert f'data-campo="{campo}"' not in doc, (
+            f"`{campo}` voltou ao desenho: a barra «Selecionar» saiu das abas em 02/12/2026")
 
 
 def test_o_ensaio_nao_traz_cor_de_plastico_no_estilo_de_linha():
@@ -141,13 +141,6 @@ def test_o_pacote_escreve_a_cor_do_plastico_como_folha(a02, ctx):
     assert '.ctl[data-controle="p1"]' in folha
     assert a02.cor_da_borda("white") in folha
     assert f'{{--plastico:{a02.BORDA_SEM_COR};' in folha
-
-
-def test_o_pacote_escreve_os_chips_da_fita(a02, ctx):
-    """A fita se troca inteira — MENOS quando não pode se trocar."""
-    mesa = a02.pacote(ctx)["mesa"]
-    assert mesa["fita-peca"] == ["White", ""]
-    assert mesa["fita-via"] == ["USB", "BT"]
 
 
 def test_nada_do_mockup_sai_deste_pacote(a02, ctx):

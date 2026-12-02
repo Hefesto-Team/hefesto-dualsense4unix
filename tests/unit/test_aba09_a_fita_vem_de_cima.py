@@ -38,53 +38,12 @@ def _regua():
     return modulo
 
 
-def _fita_do_ensaio() -> str:
-    """Só o bloco `<div class="fita …">…</div>` da página gerada."""
-    x = ENSAIO.read_text(encoding="utf-8")
-    m = re.search(r'<div class="fita[ "]', x)
-    assert m, "a `.fita` sumiu da página gerada"
-    return x[m.start():x.index("</div>", m.start()) + len("</div>")]
-
-
-def test_a_fita_do_ensaio_tem_endereco_de_conjunto() -> None:
-    """A `.fita` leva `data-campo` + `data-hef-alvo="html"`."""
-    bloco = _fita_do_ensaio()
-    assert 'data-campo="fita-chips"' in bloco
-    assert 'data-hef-alvo="html"' in bloco
-
-
 def test_o_endereco_nao_pousou_no_involucro() -> None:
-    """E ele NÃO está na `.fita-linha`, que guarda o Perfil ativo."""
+    """Sem a barra (02/12/2026), o ensaio não endereça chips e guarda o do Perfil ativo."""
     x = ENSAIO.read_text(encoding="utf-8")
-    linha = x[x.index('<div class="fita-linha'):]
-    linha = linha[:linha.index('<div class="fita ')]
-    assert "data-campo" not in linha, (
-        "o endereço do conjunto pousou na `.fita-linha` — o produto passaria a "
-        "reescrever o miolo da linha e o `data-campo=\"perfil\"` do cabeçalho morreria")
+    assert 'data-campo="fita-chips"' not in x and 'data-campo="fita-chip"' not in x, (
+        "o ensaio da 09 voltou a endereçar a barra «Selecionar», que saiu de todas as abas")
     assert 'data-campo="perfil"' in x, "o Perfil ativo perdeu o endereço"
-
-
-def test_cada_chip_de_controle_tem_o_seu_endereco() -> None:
-    """A régua julga o `--plastico` pelo endereço do PRÓPRIO elemento.
-
-    E a régua está certa em julgar assim: um pai endereçado para TEXTO não daria ao
-    filho o direito de trazer cor congelada. Aqui o pai é endereçado para HTML —
-    o produto reescreve o chip inteiro —, e o `data-campo` do chip é o que
-    registra isso no arquivo.
-    """
-    bloco = _fita_do_ensaio()
-    com_cor = re.findall(r'<label class="chip plastico[^>]*>', bloco)
-    assert com_cor, "nenhum chip de plástico na fita — a forma da página mudou"
-    for chip in com_cor:
-        assert 'data-campo="fita-chip"' in chip, f"chip sem endereço: {chip}"
-
-
-def test_o_chip_todos_nao_ganhou_endereco() -> None:
-    """O `Todos` não é aparelho nenhum."""
-    bloco = _fita_do_ensaio()
-    todos = re.search(r'<label class="chip on"[^>]*>Todos</label>', bloco)
-    assert todos, "o chip `Todos` sumiu da fita"
-    assert "data-campo" not in todos.group(0)
 
 
 def test_a_regua_da_identidade_nao_acha_nada_na_09() -> None:
