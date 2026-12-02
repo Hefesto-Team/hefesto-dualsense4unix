@@ -67,10 +67,14 @@ O_QUE_O_MOTOR_DESENHA = """() => {
   return {
     largura: Math.round(j.getBoundingClientRect().width),
     rolagem_lateral: d.scrollWidth > d.clientWidth,
-    // nenhuma caixa pode sair da moldura em largura nenhuma
+    // nenhuma caixa pode sair da moldura em largura nenhuma; a que corre dentro de
+    // um letreiro vivo (`role="marquee"`, o dos avisos da 08 desde b7e01894d) passa
+    // pela janela dele, e o letreiro mesmo segue contado
     fora_da_moldura: [...j.querySelectorAll('*')].filter(e => {
       const s = getComputedStyle(e);
       if (s.display === 'none' || s.visibility === 'hidden') return false;
+      const l = e.parentElement && e.parentElement.closest('[role="marquee"]');
+      if (l && l.getAnimations({subtree: true}).length > 0) return false;
       const r = e.getBoundingClientRect(), m = j.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && (r.right > m.right + 1 || r.left < m.left - 1);
     }).length,
