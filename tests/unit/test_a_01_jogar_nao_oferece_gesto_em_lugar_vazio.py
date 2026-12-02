@@ -154,8 +154,11 @@ O_QUE_O_NAVEGADOR_DESENHA = r"""
 
 
 def abrir_e_medir(arquivo: pathlib.Path) -> dict:
-    """Abre a página SEM a rede e devolve o que o Chrome desenha nos três estados."""
+    """Abre a página SEM a rede, com os Primeiros passos prontos (a Jogar espera por eles desde
+    f0e0783f9), e devolve o que o Chrome desenha nos três estados."""
     from playwright.sync_api import sync_playwright
+
+    from tests.unit.pagina_pronta import com_os_primeiros_passos_prontos
 
     with sync_playwright() as pw:
         navegador = pw.chromium.launch(
@@ -163,6 +166,7 @@ def abrir_e_medir(arquivo: pathlib.Path) -> dict:
         try:
             pg, _recusadas = chrome_sem_rede.abrir_sem_rede(
                 navegador, arquivo.as_uri(), largura=1280, altura=900)
+            com_os_primeiros_passos_prontos(pg)
             saida = pg.evaluate(O_QUE_O_NAVEGADOR_DESENHA)
         finally:
             navegador.close()
