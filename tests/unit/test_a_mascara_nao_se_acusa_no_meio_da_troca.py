@@ -269,7 +269,8 @@ def test_a_troca_pelo_chip_nao_acusa_nem_na_derrubada_nem_antes_da_gravacao(
 def test_o_escritor_que_falha_apaga_a_marca_e_a_foto_seguinte_publica(
     ensaio: _Ensaio, lar: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A gravação falha: a marca sai, e a divergência que ficou (DualSense contra Xbox) vale."""
+    """As gravações falham (no perfil e no computador, D-0112-QUEM-MANDA-NO-CONTROLE): a marca
+    sai, e a divergência que ficou (DualSense contra Xbox) vale."""
     d = _daemon()
     _perfil_do_jogo_ativo(d, "dualsense")
     h = _Handlers(d, _gerente(d))
@@ -279,6 +280,7 @@ def test_o_escritor_que_falha_apaga_a_marca_e_a_foto_seguinte_publica(
         raise OSError("disco cheio")
 
     monkeypatch.setattr(manager, "gravar_o_modo_no_perfil_ativo", falha)
+    monkeypatch.setattr(manager, "gravar_o_modo_escolhido_no_computador", falha)
 
     resposta = _chip(h, "xbox")
 
