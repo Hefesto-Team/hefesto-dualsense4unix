@@ -46,3 +46,28 @@ def test_o_doctor_o_estado_e_a_tela_falam_a_palavra_do_dono() -> None:
     assert "CABO" not in Controle("u", 1, "cabo", 50).nome
     assert Controle("u", 1, "cabo", 50).pelo_radio is False
     assert Controle("u", 1, "bt", 50).pelo_radio is True
+
+
+def test_a_cor_do_plastico_le_a_palavra_do_core() -> None:
+    from hefesto_dualsense4unix.core import controller
+    from hefesto_dualsense4unix.integrations import cor_do_plastico
+
+    assert controller.palavra_do_transporte("usb") == cor_do_plastico.CABO
+    assert controller.palavra_do_transporte("bt") == cor_do_plastico.RADIO
+
+
+def test_o_registro_reprova_a_constante_que_repete_a_palavra() -> None:
+    import csv
+    import re
+    from pathlib import Path
+
+    registro = Path(__file__).resolve().parents[2] / "docs/data/donos.csv"
+    with registro.open(encoding="utf-8", newline="") as arq:
+        linha = next(x for x in csv.DictReader(arq)
+                     if x["conceito"] == "texto.palavra_do_transporte")
+    casa = re.compile(linha["padrao_de_copia"])
+    for copia in ('CABO = "cabo"', 'RADIO = "rádio"', "RADIO: Final = 'radio'"):
+        assert casa.search(copia), copia
+    for outro in ('ICONE_RADIO = "radio"', 'POR_CABO = "cabo"',
+                  'CABO = PALAVRA_DO_TRANSPORTE["usb"]'):
+        assert not casa.search(outro), outro

@@ -99,6 +99,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from hefesto_dualsense4unix.core.controller import PALAVRA_DO_TRANSPORTE
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE,
     PID_DUALSENSE_EDGE,
@@ -166,8 +167,8 @@ PASSOS_DA_MISTURA = 20
 _BUS_USB = 0x0003
 _BUS_BLUETOOTH = 0x0005
 
-CABO = "cabo"
-RADIO = "rádio"
+CABO = PALAVRA_DO_TRANSPORTE["usb"]
+RADIO = PALAVRA_DO_TRANSPORTE["bt"]
 
 _VID_SONY = VENDOR_SONY
 
