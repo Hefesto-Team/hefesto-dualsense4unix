@@ -2049,8 +2049,7 @@ def _marcar_a_abertura(piloto: Any, marco: str) -> None:
 def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[str, Any] | None:
     """A carga da aba montada por quem chama; `None` quando não há o que pintar."""
     try:
-        ctx = pacotes.contexto_da_aba(pagina, ctx)
-        pacote = pacotes.pacote_da_pagina(pagina, ctx)
+        pacote = pacotes.pacote_da_pagina(pagina, ctx := pacotes.contexto_da_aba(pagina, ctx))
     except Exception as e:
         print(f"[{pagina}] o pacote levantou: {e}", file=sys.stderr)
         return None

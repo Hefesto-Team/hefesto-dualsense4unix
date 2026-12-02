@@ -88,17 +88,6 @@ def registrar(pagina: str) -> Callable[[Pintura], Pintura]:
     return dentro
 
 
-MESA_EM_ESPERA: dict[str, Callable[[], bool]] = {}
-
-
-def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
-    """O contexto que a aba pinta: sem controle nenhum enquanto a aba espera (`MESA_EM_ESPERA`)."""
-    espera = MESA_EM_ESPERA.get(pagina)
-    if espera is None or not espera():
-        return ctx
-    return Contexto(state={**ctx.state, "controllers": []}, estados=dict(ctx.estados))
-
-
 GESTOS: dict[tuple[str, str], Gesto] = {}
 
 GESTOS_QUE_MEXEM: dict[tuple[str, str], str] = {}
@@ -1138,6 +1127,17 @@ def normalizar(pacote: dict[str, Any], para_pref: dict[str, str] | None = None) 
 def _so_hex(chave: str) -> str:
     """`d42f4b0000d8` → o mesmo, e `d4:2f:00:00:…` → `d42f…`. Uma forma só para casar."""
     return chave.replace(":", "").lower()
+
+
+MESA_EM_ESPERA: dict[str, Callable[[], bool]] = {}
+
+
+def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
+    """O contexto que a aba pinta: sem controle nenhum enquanto a aba espera (`MESA_EM_ESPERA`)."""
+    espera = MESA_EM_ESPERA.get(pagina)
+    if espera is None or not espera():
+        return ctx
+    return Contexto(state={**ctx.state, "controllers": []}, estados=dict(ctx.estados))
 
 
 from . import (  # noqa: E402

@@ -42,8 +42,7 @@ TELA: dict[str, Any] = {"aberta": False, "decidido": False, "passo": 1, "calada"
 
 @dataclass
 class Marca:
-    """O que quem usa já viu e escolheu: as regras e os reinícios vistos, o «Fazer depois»
-    (``faixa``, o nome que o arquivo já tem) e as entradas."""
+    """O que já se viu e escolheu: regras e reinícios vistos, o «Fazer depois» e as entradas."""
 
     regras: frozenset[str] = frozenset()
     reinicios: frozenset[str] = frozenset()
@@ -108,21 +107,15 @@ FALTA_MEDIR = "Falta medir as entradas USB"
 FALTA_MEDIR_E_REINICIAR = "Falta medir as entradas USB e reiniciar"
 
 
-def o_que_falta_na_jogar(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> str:
-    """A frase da seção de abertura da Jogar, ou ``""`` quando a seção some.
-
-    A seção nasce do «Fazer depois» (a marca ``faixa``) e fica até as entradas serem medidas;
-    o «Já medi todas» conta. O reinício pendente entra na frase e não segura a seção.
-    """
+def falta_na_jogar() -> str:
+    """A frase da seção de abertura da Jogar, ou ``""``: do «Fazer depois» até as entradas serem
+    medidas; o reinício pendente entra na frase e não segura a seção."""
+    marca = ler_a_marca()
     if marca is None or not marca.faixa or marca.entradas:
         return ""
-    reinicio = registro is not None and bool(registro.reinicio_pendente(boot))
+    registro = rdi.ler()
+    reinicio = registro is not None and bool(registro.reinicio_pendente(rdi.boot_de_agora()))
     return FALTA_MEDIR_E_REINICIAR if reinicio else FALTA_MEDIR
-
-
-def falta_na_jogar() -> str:
-    """:func:`o_que_falta_na_jogar` sobre o registro, a marca e o boot de agora."""
-    return o_que_falta_na_jogar(rdi.ler(), ler_a_marca(), rdi.boot_de_agora())
 
 
 def marcar(*, faixa: bool | None = None, entradas: bool | None = None,
@@ -311,8 +304,7 @@ def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-seguir", grava="gravar_a_marca")
 def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Continuar» anda um passo (sair das entradas as dá por medidas); «Começar a jogar» fecha
-    a janela sem a seção de abertura da Jogar."""
+    """«Continuar» anda um passo (sair das entradas as mede); «Começar a jogar» fecha a janela."""
     passo = int(TELA["passo"])
     if passo >= ULTIMO:
         marcar(visto=True, faixa=False, entradas=True)
@@ -325,8 +317,7 @@ def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-depois", grava="gravar_a_marca")
 def depois(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Fazer depois» e o fechar da janela: a seção de abertura da Jogar lembra até as entradas
-    serem medidas."""
+    """«Fazer depois» e o fechar: a seção da Jogar lembra até as entradas serem medidas."""
     marcar(visto=True, faixa=True)
     _fechar(ctx, p)
 
