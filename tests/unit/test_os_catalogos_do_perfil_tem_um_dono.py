@@ -118,6 +118,7 @@ def test_a_ativacao_do_perfil_e_a_da_tela_tem_as_faixas_do_motor() -> None:
 
 
 def test_o_mouse_do_perfil_e_o_do_daemon_tem_o_padrao_e_as_faixas_do_motor() -> None:
+    from hefesto_dualsense4unix.app.draft_config import MouseDraft
     from hefesto_dualsense4unix.cli import cmd_mouse
     from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
     from hefesto_dualsense4unix.integrations import uinput_mouse as motor
@@ -129,6 +130,26 @@ def test_o_mouse_do_perfil_e_o_do_daemon_tem_o_padrao_e_as_faixas_do_motor() -> 
     assert DaemonConfig().mouse_speed == motor.DEFAULT_MOUSE_SPEED
     assert DaemonConfig().mouse_scroll_speed == motor.DEFAULT_SCROLL_SPEED
     assert cmd_mouse.MOUSE_SPEED_MAX == motor.MOUSE_SPEED_MAX
+    assert _limites(MouseDraft, "speed") == _limites(schema.ProfileMouseConfig, "speed")
+    assert _limites(MouseDraft, "scroll_speed") == _limites(
+        schema.ProfileMouseConfig, "scroll_speed")
     cursor = schema.ProfileCursorConfig.model_fields
     assert cursor["zona_morta"].default == motor.MOVE_DEADZONE
     assert cursor["curva"].default == motor.MOUSE_EXPO
+
+
+def test_os_analogicos_do_perfil_tem_as_curvas_os_eixos_e_as_faixas_do_motor() -> None:
+    from hefesto_dualsense4unix.core import curva_do_analogico as motor
+
+    campos = schema.ProfileAnalogicosConfig.model_fields
+    assert get_args(campos["curva"].annotation) == motor.CURVAS
+    assert get_args(get_args(campos["inverter"].annotation)[0]) == motor.EIXOS
+    assert get_args(get_args(campos["mao"].annotation)[0]) == motor.MAOS  # (noqa-acento)
+    for campo, faixa in (
+        ("zona_morta", motor.FAIXA_DA_ZONA_MORTA),
+        ("zona_externa", motor.FAIXA_DA_ZONA_EXTERNA),
+        ("sensibilidade", motor.FAIXA_DA_SENSIBILIDADE),
+        ("gatilho_inicio", motor.FAIXA_DO_GATILHO),
+        ("gatilho_fim", motor.FAIXA_DO_GATILHO),
+    ):
+        assert _limites(schema.ProfileAnalogicosConfig, campo)[1:] == faixa

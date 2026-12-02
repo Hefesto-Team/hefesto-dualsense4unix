@@ -12,12 +12,15 @@ import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Final
+from typing import Any, Final, Literal, get_args
 
 CENTRO: Final = 128
-CURVAS: Final[tuple[str, ...]] = ("linear", "precisa", "estavel", "digital")
-EIXOS: Final[tuple[str, ...]] = ("lx", "ly", "rx", "ry")
-MAOS: Final[tuple[str, ...]] = ("esquerda", "direita")
+FormaDaCurva = Literal["linear", "precisa", "estavel", "digital"]
+Eixo = Literal["lx", "ly", "rx", "ry"]
+Mao = Literal["esquerda", "direita"]
+CURVAS: Final[tuple[str, ...]] = get_args(FormaDaCurva)
+EIXOS: Final[tuple[str, ...]] = get_args(Eixo)
+MAOS: Final[tuple[str, ...]] = get_args(Mao)
 
 FAIXA_DA_ZONA_MORTA: Final = (0, 50)
 FAIXA_DA_ZONA_EXTERNA: Final = (0, 30)
@@ -322,6 +325,9 @@ __all__ = [
     "MAOS",
     "MARGEM_DA_ZONA_MORTA",
     "Curva",
+    "Eixo",
+    "FormaDaCurva",
+    "Mao",  # (noqa-acento)
     "alguma",
     "botoes_vistos",
     "campos_juntos",
