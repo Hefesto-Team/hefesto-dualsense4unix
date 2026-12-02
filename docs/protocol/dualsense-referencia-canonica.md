@@ -906,11 +906,11 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
 > | fonte | diz | grau |
 > |---|---|---|
 > | esta página | os blocos TLV de áudio saem no report **`0x32`**, tag `0x12` | **BAIXA** — fonte única de comunidade (SAxense) |
-> | `integrations/dualsense_bt_audio.py:67-73` | o `0x32` é o **AudioControl** (liga/desliga do microfone, tag `0x11`); quem carrega háptico (`0x12`) e alto-falante (`0x13`/`0x16`) é o report **`0x39`** | **BAIXA** — lido do firmware `DS5Dongle`, não medido |
+> | `AUDIO_OUTPUT_REPORT_ID` e `AUDIO_OUTPUT_REPORT_LEN` em `core/ds_output_report.py:45-46` | o `0x32` é o **AudioControl** (liga/desliga do microfone, tag `0x11`); quem carrega háptico (`0x12`) e alto-falante (`0x13`/`0x16`) é o report **`0x39`** | **BAIXA** — lido do firmware `DS5Dongle`, não medido |
 >
 > **O `0x32` que este projeto mediu não decide a questão.** O que foi medido ao
 > vivo em 25/07 é o `0x32` de **controle** — 142 bytes, TLV `0x11|0x80`, o
-> byte que destrava o microfone (`integrations/dualsense_bt_audio.py:67`).
+> byte que destrava o microfone (`AUDIO_OUTPUT_REPORT_ID` em `core/ds_output_report.py:45`).
 > Isso não é o report de **payload**, e nunca foi. Ninguém aqui escreveu um
 > byte de áudio de saída por rádio.
 >
@@ -921,7 +921,7 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
 > **O ensaio que resolve:** ler o *report descriptor* do DualSense por
 > Bluetooth e ver quais IDs de output existem e com que tamanho declarado — é
 > como o `0x32` de 142 bytes já foi estabelecido (`85 32 09 32 95 8d 91 02`,
-> o tamanho que o código usa em `integrations/dualsense_bt_audio.py:67-68`). Se houver um
+> o tamanho que o código usa, `AUDIO_OUTPUT_REPORT_LEN` em `core/ds_output_report.py:46`). Se houver um
 > `0x39` no descritor, com tamanho compatível com dois blocos de 200 bytes, a
 > contradição fecha sem tocar no controle. É leitura pura, sem escrita, sem
 > risco.
@@ -1500,7 +1500,7 @@ A medição completa, com as cinco janelas e as medianas, está em
 **O que o SDL declara ao jogo — MEDIDO em 02/11/2026** (a Forja, sobre a SDL3
 3.4.14 que a Steam distribui): DualSense por USB 250 Hz, por Bluetooth 1000 Hz, e
 **Edge por USB 1000 Hz**. O gamepad virtual deste projeto se declara **Edge**
-(`VPAD_PRODUCT = 0x0DF2`, `integrations/uhid_gamepad.py:104`), e o jogo vê 1000 Hz
+(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, `integrations/uhid_gamepad.py:125`), e o jogo vê 1000 Hz
 declarados.
 
 **O que o pad virtual entrega — desde 03/11/2026, toda amostra do físico.** Pelo
@@ -1821,9 +1821,9 @@ Derivada do que o SDL exige no probe e do que os jogos procuram. **ALTA.**
 >
 > | sentido | semente | onde |
 > |---|---|---|
-> | saída (`HIDP DATA\|OUTPUT`) | `0xA2` | `core/ds_output_report.py:45` |
-> | entrada (`HIDP DATA\|INPUT`) | `0xA1` | `core/ds_output_report.py:50` |
-> | feature (`GET_REPORT` por BT) | `0xA3` | `core/ds_output_report.py:48` |
+> | saída (`HIDP DATA\|OUTPUT`) | `0xA2` | `BT_CRC_SEED` em `core/ds_output_report.py:48` |
+> | entrada (`HIDP DATA\|INPUT`) | `0xA1` | `BT_INPUT_CRC_SEED` em `core/ds_output_report.py:50` |
+> | feature (`GET_REPORT` por BT) | `0xA3` | `BT_FEATURE_CRC_SEED` em `core/ds_output_report.py:51` |
 >
 > GRAU: **ALTA** (`ps_check_crc32` do `hid-playstation`; as três estão em uso
 > nesta árvore). As sementes são **compartilhadas com o DualShock 4** — ver a

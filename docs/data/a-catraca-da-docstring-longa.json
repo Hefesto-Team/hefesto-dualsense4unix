@@ -233,10 +233,10 @@
       "universo": 465
     },
     "docstring-longa-scripts": {
-      "data": "2026-11-29",
+      "data": "2026-12-01",
       "nota": "linhas em docstrings de mais de 10 linhas, em scripts",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em scripts",
-      "piso": 6657,
+      "piso": 6646,
       "por_item": {
         "abrir_interface.py": 11,
         "banco_de_prova/sonda_plastico.py": 28,
@@ -260,7 +260,6 @@
         "check_faixa_sintetica.py": 75,
         "check_identidade_vem_de_cima.py": 53,
         "check_numero_de_serie.py": 62,
-        "check_numeros_da_sony.py": 11,
         "check_o_gtk_fica_na_moldura.py": 23,
         "check_o_ignorado_fica_fora_do_indice.py": 18,
         "check_os_contratos_de_fora.py": 39,
@@ -375,9 +374,9 @@
         "validar-palavra-de-tela.py": 166,
         "wiki/gerar.py": 16
       },
-      "razao": "piso inicial de tests/ e scripts/, medido em 29/11/2026 sem o que o git ignora (A-DOCSTRING-FICA-NO-CONTRATO-EM-SRC-SCRIPTS-E-TESTES-01)",
+      "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 223
+      "universo": 227
     },
     "docstring-longa-testes": {
       "data": "2026-12-01",
