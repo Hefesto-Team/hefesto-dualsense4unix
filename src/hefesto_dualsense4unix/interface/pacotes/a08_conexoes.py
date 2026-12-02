@@ -2021,38 +2021,6 @@ def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _DESCOBERTA.cancelar()
 
 
-@gesto("08-conexoes.html", "examinar-portas")
-def examinar_portas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Examinar Portas": refaz o exame INTEIRO e a leitura do barramento.
-
-    Não é botão morto: a primeira leva dizia que o exame já roda a cada tique, o que
-    valia para TRÊS conferências; o exame tem cinco mais as ordens de serviço, e as outras três não
-    cabem no tique: `pareamentos` forka `busctl` (teto de 5 s, `ESPERA_DO_BUSCTL_S`) e `ler_a_mesa`
-    proíbe tique no próprio docstring. O botão cumpre o `title` (*"refaz o exame das entradas —
-    energia e rádio — e repinta os selos, as linhas e as ordens de serviço"*) e traz:
-
-        pareamentos            `busctl`, os pareamentos salvos do BlueZ
-        vizinhanca_das_portas  a linha que a altura da antena e a visada mudam
-        ordens de serviço      `ordens_da_mesa.catalogo`, varredura do barramento
-        os rádios vizinhos     `ler_a_mesa`, que endereça o "— O que é? —"
-
-    Não fala com o daemon (sysfs + `busctl`, função pura), por isso está em `SEM_ECO`: o que muda é
-    a tira do Check-up, no tique seguinte. Roda na thread do gesto (`hefesto_vivo` dispara cada
-    gesto num `threading.Thread`), disciplina do `secao_exame.reexaminar`: um `subprocess.run`
-    síncrono na thread do GTK congelou a janela por 10 s.
-
-    O corpo é :func:`_correr_o_exame_completo` (03/09/2026, `MIGRA-08-01`), também usado na ENTRADA
-    da aba (:func:`_pedir_o_exame_de_entrada`). Relê os controles (26/09/2026,
-    `D-2609-O-ATUALIZAR-ENTRA-NO-EXAMINAR`: *«não existe diferença entre o examinar entradas e
-    atualizar»*): os nomes dos donos no BlueZ e o rascunho do mapa das portas; a declaração o exame
-    já relê.
-    """
-    global _LOGICA
-    em_fundo.esquecer("bluez")
-    _LOGICA = None
-    _correr_o_exame_completo()
-
-
 def _correr_o_exame_completo() -> None:
     """As CINCO conferências mais as ordens de serviço, sobre a máquina do usuário."""
     global _EXTRAS
@@ -3370,12 +3338,12 @@ def _linha_do_controle(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -
 
 
 def _tem_menu(ap: dict[str, Any]) -> bool:
-    """Toda linha tem o «⋮» (desenho aprovado de 05/10/2026), menos a que espera o gesto."""
+    """Toda linha tem o X (02/12/2026; antes, o «⋮»), menos a que espera o gesto."""
     return not ap.get("esperando") and ap.get("tipo") not in SO_OCUPA_A_PORTA
 
 
 def _pode_esquecer(ap: dict[str, Any]) -> bool:
-    """O «Esquecer» do «⋮» (ESQUECER-E-LIMPAR-AS-CONEXOES-01): a linha que não conectou só
+    """O «Esquecer» do X (ESQUECER-E-LIMPAR-AS-CONEXOES-01): a linha que não conectou só
     se tira (o «Tirar esta linha» do mesmo menu)."""
     return _tem_menu(ap) and not ap.get("nao_conectou")
 
@@ -5952,7 +5920,7 @@ def dispensar_linha(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 
 
 def _o_adaptador_foi_descrito(ap: dict[str, Any]) -> bool:
-    """O menu do «⋮» só nasce no adaptador que o BlueZ já descreveu (``sabido``,"""
+    """O balão do X só nasce no adaptador que o BlueZ já descreveu (``sabido``,"""
     lug = next((lug for lug in _CENA_NA_TELA.get("lugares", ())
                 if str(lug.get("id")) == str(ap.get("lugar"))), None)
     return lug is not None and bool(lug.get("sabido", True))
@@ -5960,21 +5928,12 @@ def _o_adaptador_foi_descrito(ap: dict[str, Any]) -> bool:
 
 @gesto("08-conexoes.html", "aparelho-menu")
 def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O «⋮» da linha: a página abre o menu (o «Esquecer»), e nada muda aqui."""
+    """O X da linha: a página abre o balão (o «Esquecer»), e nada muda aqui."""
     ap = _linha_na_tela(o)
     if not _tem_menu(ap):
         raise ValueError("esta linha não tem menu")
     if _pode_esquecer(ap) and not _o_adaptador_foi_descrito(ap):
         raise RuntimeError("esperando o Bluetooth do sistema descrever o adaptador")
-    return _so_abre()
-
-
-@gesto("08-conexoes.html", "esquecer-aparelho")
-def esquecer_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O «Esquecer» do menu «⋮»: a página abre a pergunta, e nada sai do rádio"""
-    ap = _linha_na_tela(o)
-    if not _pode_esquecer(ap):
-        raise ValueError("esta linha não tem o que esquecer")
     return _so_abre()
 
 
@@ -5987,7 +5946,7 @@ def _por_que_o_radio_esta_ocupado() -> str:
 
 @gesto("08-conexoes.html", "confirmar-esquecer", grava="esquecer_o_pareamento")
 def confirmar_esquecer(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Esquecer» da pergunta do «⋮»: o pareamento DESTE aparelho NESTE adaptador"""
+    """«Esquecer» do balão do X: o pareamento DESTE aparelho NESTE adaptador"""
     ap = _linha_na_tela(o)
     if not _pode_esquecer(ap):
         raise ValueError("esta linha não tem o que esquecer")
@@ -6176,7 +6135,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "receptor-descobrir": "guarda o passo na tela; a banda achada vai ao `maquina.json` no tique "
                           "que fecha a medida, e o `state_full` não a republica",
     "ignorar": "a dispensa de uma ordem vai ao `maquina.json`; o `state_full` não a publica",
-    "examinar-portas": "não toca o daemon: muda a tira do Check-up no tique seguinte",
     "escolher-aparelho": "primeiro tempo do gesto de dois: guarda o aparelho na mão e "
                          "não chama a ponte",
     "escolher-entrada": _O_MAPA,
@@ -6199,7 +6157,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "mapear-gravar": "grava a porta da vez no `maquina.json` pelo dono do mapa",
     "mapear-comecar": "só liga o olhar do dono, no processo da interface",
     "mapear-parar": "só desliga o olhar do dono, no processo da interface",
-    "esquecer-aparelho": "só abre a pergunta, ou tira a linha do «Não Conectou»",
     "confirmar-esquecer": "apaga a chave do pareamento no BlueZ, que o `state_full` "
                           "não publica",
 }

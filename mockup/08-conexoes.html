@@ -3649,20 +3649,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       });
     }
 
-    document.addEventListener('click', function(ev){
-      var b = perto(ev, '.radio [data-gesto="examinar-portas"]');
-      if(!b || !window.MutationObserver) return;
-      var olho = new MutationObserver(function(){
-        if(b.classList.contains('hef-recusou')){ olho.disconnect(); return; }
-        if(!b.classList.contains('hef-deu-certo')) return;
-        olho.disconnect();
-        var r = document.getElementById('cx8-2');
-        if(r) r.checked = true;
-      });
-      olho.observe(b, {attributes: true, attributeFilter: ['class']});
-      setTimeout(function(){ olho.disconnect(); }, 30000);
-    }, true);
-
     var ultimaTela = '';
     document.addEventListener('click', function(ev){
       if(!comPiloto() && perto(ev, '[data-gesto="entrada-face"],[data-gesto="entrada-pular"]'))

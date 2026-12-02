@@ -59,6 +59,3 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 08-conexoes.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada). Na aba: o cartão da Gestão em duas linhas com os ícones de estado, a sala do rádio no desenho 2A (cinco colunas fixas, o X do Esquecer, os receptores USB só nas barras), o funil dos culpados no hover das barras e a janela guiada do «Descobrir a faixa». O pacote novo pinta a página de antes até publicar: os campos novos (`hz-giro`, `hz-som`, `hz-vibra`, `descoberta-*`, `radio-um-so`) só têm alvo na página nova.
-
-## mapa-do-controle.html
-- **02/12/2026** — o cabeçalho passa a dizer só onde o Guardar grava e traz de volta o seletor de modelo; o desenho do controle usa a pintura dos cartões da Gestão (`monta.svg`). Saem «Perfil», «Nome» e «Usar em». O pacote novo deixa de pintar esses três campos na página de antes até publicar.
