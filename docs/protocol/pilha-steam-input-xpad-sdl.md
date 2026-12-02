@@ -223,7 +223,7 @@ fuzz 16 e flat 128; gatilhos `0..255` (`0..1023` no Xbox One); direcional
 `xpad.c:1743`). Um aparelho, um nó, sete eixos.
 
 **A consequência para este projeto, e é a consequência que custa:** a máscara Xbox 360
-(`045e:028e`, `integrations/uinput_gamepad.py:64-66`) **não tem onde pôr**
+(`045e:028e`, `integrations/uinput_gamepad.py:73-74` (`XBOX360_PRODUCT`)) **não tem onde pôr**
 giroscópio, touchpad, lightbar RGB, gatilhos adaptativos ou bateria. Não é bug
 nosso nem falta de trabalho: é o formato do aparelho que estamos imitando.
 Quem escolhe a máscara Xbox escolhe **rumble por evdev que funciona em tudo** e
@@ -330,7 +330,7 @@ Três funções, todas em `libsdl-org/SDL` branch `main`:
 
   ATENÇÃO: **no macOS o critério é `045e:028e` com `version == 0`** — que é
   exatamente o par da máscara Xbox 360 deste projeto
-  (`integrations/uinput_gamepad.py:64-65`). No Linux isso **não** acontece, e
+  (`integrations/uinput_gamepad.py:73-74` (`XBOX360_PRODUCT`)). No Linux isso **não** acontece, e
   esta página só se responsabiliza pelo Linux; mas quem um dia portar o projeto
   precisa saber que a colisão existe. **GRAU: ALTA.**
 
@@ -684,7 +684,7 @@ por appid, `#` comenta. Três leitores, e cada um faz uma coisa diferente:
 |---|---|
 | o guard do Steam Input | **não** reverte o `UseSteamControllerConfig` daquele appid no `localconfig.vdf` — ou seja, o degrau 3 fica ligado para aquele jogo |
 | `integrations/storm_doctor.py:277` e `:305` | o diagnóstico deixa de acusar aquele appid como conflito |
-| `daemon/launch_env.py:581-615` | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
+| `daemon/launch_env.py:581-609` (`steam_input_exception_appid`) | decide a **sessão da exceção** e devolve o appid do jogo; quem age na borda é o `gamepad.py` |
 
 **O que a máscara NÃO muda mais, e isto é decisão de produto, datada.** Até 09/08 a marca
 tinha um ramo próprio no arquivo de envs: o jogo marcado recebia um ambiente
