@@ -64,7 +64,7 @@ from hefesto_dualsense4unix.interface.monta import (
     partes_do_modelo,
 )
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
-from hefesto_dualsense4unix.profiles.schema import BASES_SEM_COR_DA_LUZ
+from hefesto_dualsense4unix.profiles.schema import BASES_SEM_COR_DA_LUZ, TODAS_AS_BASES_DA_LUZ
 
 from . import LUGAR_VAZIO, TRAVESSAO, Contexto, perfil, registrar
 from .meus_efeitos import meus_efeitos
@@ -1343,6 +1343,20 @@ GRUPOS_DA_LISTA = (
 )
 
 
+def _exigir_o_catalogo_da_luz_inteiro() -> None:
+    """Cada tabela de base da tela cobre as bases do schema, nem uma a mais nem uma a menos."""
+    donas = set(TODAS_AS_BASES_DA_LUZ)
+    nos_grupos = [b for _, bases in GRUPOS_DA_LISTA for b in bases if b != SEM_EFEITO]
+    tabelas = {"ROTULO_DA_BASE": set(ROTULO_DA_BASE), "RITMO_DA_BASE": set(RITMO_DA_BASE),
+               "DICA_DA_BASE": set(DICA_DA_BASE), "GRUPOS_DA_LISTA": set(nos_grupos)}
+    torto = {n: sorted(donas ^ c) for n, c in tabelas.items() if c != donas}
+    if torto or len(nos_grupos) != len(set(nos_grupos)):
+        raise RuntimeError(f"a tabela de bases da luz não bate com o schema: {torto}")
+
+
+_exigir_o_catalogo_da_luz_inteiro()
+
+
 def token_da_base(base: str) -> str:
     """O valor da lista para uma base: `base:respirar`."""
     return f"{PREFIXO_DA_BASE}{base}"
@@ -1353,7 +1367,7 @@ def base_do_token(valor: str) -> str | None:
     if not valor.startswith(PREFIXO_DA_BASE):
         return None
     base = valor[len(PREFIXO_DA_BASE):]
-    return base if base in RITMO_DA_BASE else None
+    return base if base in TODAS_AS_BASES_DA_LUZ else None
 
 
 def rotulo_da_opcao(valor: str) -> str:
