@@ -52,6 +52,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any, NamedTuple, Protocol
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO, LIMIAR_DO_GATILHO_SOLTO
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import classe_do_rumble
 from hefesto_dualsense4unix.utils import sd_notify
@@ -309,9 +310,6 @@ BOTOES_POR_FLAVOR: dict[str, dict[str, str]] = {
     "xbox": {**BUTTON_TO_UINPUT, **_TRASEIRAS_DO_XPAD},
     "nintendo": _BOTOES_DA_SONY,
 }
-
-LIMIAR_GATILHO_PRESSIONADO = 32
-LIMIAR_GATILHO_SOLTO = 16
 
 
 def _capacidades_ff(ecodes: Any) -> list[Any]:
@@ -945,8 +943,8 @@ class UinputGamepad:
     def _gatilho_apertado(valor: int, antes: bool) -> bool:
         """O gatilho analógico (0-255) como bit, com histerese."""
         if antes:
-            return valor > LIMIAR_GATILHO_SOLTO
-        return valor >= LIMIAR_GATILHO_PRESSIONADO
+            return valor > LIMIAR_DO_GATILHO_SOLTO
+        return valor >= LIMIAR_DO_GATILHO
 
     def forward_buttons(self, pressed: frozenset[str]) -> None:
         """Aplica set de botões pressionados (diff com o último), um escritor por vez.
@@ -1280,8 +1278,6 @@ __all__ = [
     "DUALSENSE_VENDOR",
     "FLAVORS",
     "FLAVOR_SINONIMOS",
-    "LIMIAR_GATILHO_PRESSIONADO",
-    "LIMIAR_GATILHO_SOLTO",
     "MAX_FF_EFFECTS",
     "NINTENDO_PROCON_NAME",
     "NINTENDO_PROCON_PRODUCT",
