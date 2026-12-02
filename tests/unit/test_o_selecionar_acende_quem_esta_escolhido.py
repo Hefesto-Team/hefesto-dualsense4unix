@@ -1,34 +1,9 @@
-"""O «Selecionar:» acende quem está escolhido (O-SELECIONAR-ACENDE-QUEM-ESTA-ESCOLHIDO-01).
+"""A barra «Selecionar» (O-SELECIONAR-ACENDE-QUEM-ESTA-ESCOLHIDO-01), fora das abas desde 02/12.
 
-PEDIDO, 29/09/2026, opção a de 08/10: o chip aceso (fonte clara, negrito) é quem está
-escolhido; o «Todos» escolhe os quatro e acende os quatro com ele; nas abas que valem para
-todos, os quatro nascem acesos, cada um com a borda do plástico; o balão da fita sai das sete.
-
-QUEM RESPONDE É UMA FUNÇÃO SÓ, `monta.acesos_da_fita(ativo, mesa, escolhe=…)`, e quatro
-escritores perguntam a essa função (`monta.fita`, `a06_navegacao.chips_da_fita`,
-`a09_sistema._html_da_fita` e o `CHIP_ACESO` da `aba02`). A folha não tem mais opinião
-própria sobre a fita inerte.
-
-NENHUMA RÉGUA AQUI MEDE A PRÓPRIA SAÍDA: o esperado vem sempre do CENÁRIO (quem foi clicado,
-quantos estão na mesa), escrito na régua, e nunca de `acesos_da_fita`.
-
-AS RÉGUAS
-  1. as dez páginas do desenho, no motor: sete acesas por inteiro, três só no P1, e a borda de
-     2 px de cada chip na cor do plástico LIDA DA MESA (não do `style` do próprio chip);
-  2. o clique na 02: Todos acende três, P2 acende só o P2, e Todos de volta acende três;
-  3. o piloto (`hefesto_vivo._fita`) com 1 a 4 controles, nas dez páginas, antes e depois do
-     gesto: é a única régua que vê o caminho do produto nas sete, onde o piloto manda o P1;
-  4. os escritores perguntam ao dono: com um dublê que só devolve o P2, os três acendem só o P2;
-  5. a fita de leitura não tem balão.
-  (O anel interno do cartão da 02 já tinha saído em 04/10, `fd1d1bbb5`; a régua dele é
-  `test_a_borda_do_cartao_tem_a_cor_do_plastico`.)
-
-AS MORDIDAS (feitas em 09/10/2026, md5 antes e depois):
-  (i)   devolva a `.fita.inerte .chip.on{…}` apagando ao `topo.html` e regere → caem as sete da 1;
-  (ii)  tire o `style="--plastico"` do `chips_da_fita` (06) → cai a 06 da 1;
-  (iii) o `CHIP_ACESO` do `c-todos` de volta a um chip só → cai a 2 no primeiro passo;
-  (iv)  tire o ramo `escolhe=False` de `acesos_da_fita` → cai a 3 (o P1 sozinho nas sete);
-  (v)   cravar o `chip on` do «Todos» de volta no `chips_da_fita` → cai a 4.
+O desenho de nenhuma aba tem a barra: as réguas do desenho medem a ausência, no motor e no gerador.
+As do piloto seguem medindo a barra viva, que ``hefesto_vivo._fita`` ainda pinta na página publicada
+que a tiver: quem responde quem acende é ``monta.acesos_da_fita``, e o esperado vem sempre do
+cenário escrito na régua, nunca da própria função.
 """
 from __future__ import annotations
 
@@ -63,30 +38,10 @@ ESCOLHEM = ["01-jogar.html", "02-controles.html", "08-conexoes.html"]
 NAO_ESCOLHEM = [a for a in ABAS if a not in ESCOLHEM]
 COM_FITA = [a for a in ABAS if a.removesuffix(".html") not in monta.ABAS_SEM_A_FITA]
 
-MOTOR = """() => {
-  const sonda = document.createElement('i');
-  document.body.appendChild(sonda);
-  const rgb = (v) => { sonda.style.color = ''; sonda.style.color = v;
-                       return getComputedStyle(sonda).color; };
-  const fg = rgb(getComputedStyle(document.documentElement).getPropertyValue('--fg').trim());
-  const fita = document.querySelector('.fita');
-  if (!fita) return {erro: 'a página não tem `.fita`'};
-  const chips = [...fita.querySelectorAll('.chip')].map(c => {
-    const s = getComputedStyle(c);
-    return {texto: (c.textContent || '').trim(), pref: c.dataset.pref || '',
-            aceso: s.color === fg && parseInt(s.fontWeight, 10) >= 600,
-            borda: s.borderTopWidth, borda_cor: s.borderTopColor,
-            plastico: c.classList.contains('plastico')};
-  });
-  return {inerte: fita.classList.contains('inerte'), balao: fita.getAttribute('title') || '',
-          chips, fg};
-}"""
-
-
-def _hex_para_rgb(h: str) -> str:
-    h = h.lstrip("#")
-    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
-    return f"rgb({r}, {g}, {b})"
+SEM_A_BARRA = """() => ({
+  fita: document.querySelectorAll('.fita, .fita .chip').length,
+  rotulo: (document.body.innerText || '').includes('Selecionar:'),
+})"""
 
 
 @pytest.fixture(scope="module")
@@ -105,78 +60,27 @@ def navegador():
 
 @pytest.fixture(scope="module")
 def dez(navegador) -> dict[str, dict[str, Any]]:
-    """A fita de cada página do desenho, medida no motor (uma abertura para todas)."""
+    """O que o motor acha da barra em cada página do desenho (uma abertura para todas)."""
     fora: dict[str, dict[str, Any]] = {}
     pg = navegador.new_page(viewport={"width": 1600, "height": 900})
-    for nome in COM_FITA:
+    for nome in ABAS:
         abrir(pg, (DESENHO / nome).as_uri())
-        r = pg.evaluate(MOTOR)
-        assert "erro" not in r, f"{nome}: {r.get('erro')}"
-        fora[nome] = r
+        fora[nome] = pg.evaluate(SEM_A_BARRA)
     pg.close()
-    assert len(fora) == len(COM_FITA)
     return fora
 
 
-@pytest.mark.parametrize("nome", NAO_ESCOLHEM)
-def test_nas_sete_que_nao_escolhem_todo_chip_esta_aceso(dez: dict, nome: str) -> None:
-    r = dez[nome]
-    assert r["inerte"], f"{nome}: a fita deixou de ser a de leitura"
-    assert r["chips"], f"{nome}: a fita saiu sem chip"
-    apagados = [c["texto"] for c in r["chips"] if not c["aceso"]]
-    assert not apagados, (
-        f"{nome}: chip apagado numa aba que vale para todos: {apagados}. "
-        f"O aceso é medido contra o `--fg` da própria página, com peso de 600 ou mais.")
+@pytest.mark.parametrize("nome", ABAS)
+def test_nenhuma_pagina_do_desenho_tem_a_barra_selecionar(dez: dict, nome: str) -> None:
+    """02/12/2026: a barra «Selecionar: Todos · P1…P4» saiu de todas as abas.
+
+    MORDIDA (02/12/2026): um ``<div class="fita">`` posto no corpo da 03 reprova a 03.
+    """
+    assert dez[nome] == {"fita": 0, "rotulo": False}, f"{nome}: a barra voltou ao desenho"
 
 
-@pytest.mark.parametrize("nome", [a for a in ESCOLHEM if a in COM_FITA])
-def test_nas_tres_que_escolhem_so_o_p1_do_desenho_esta_aceso(dez: dict, nome: str) -> None:
-    r = dez[nome]
-    assert not r["inerte"], f"{nome}: a fita virou de leitura"
-    acesos = [c["texto"] for c in r["chips"] if c["aceso"]]
-    assert len(r["chips"]) == 3, f"{nome}: esperava Todos, P1 e P2"
-    assert len(acesos) == 1 and acesos[0].startswith("P1"), (
-        f"{nome}: no cenário do desenho (P1 escolhido) só o P1 acende; acesos={acesos}")
-
-
-@pytest.mark.parametrize("nome", COM_FITA)
-def test_o_chip_de_cada_controle_tem_a_borda_do_plastico_lida_da_mesa(
-        dez: dict, nome: str) -> None:
-    """2 px na cor de `monta.cor_da_zona(<cor da mesa>)`, e não no `style` do chip."""
-    controles = [c for c in dez[nome]["chips"] if c["texto"] != "Todos"]
-    if nome == "07-lancadores.html":
-        assert controles == [], "a fita da 07 nasce só com o «Todos»"
-        return
-    assert len(controles) == len(monta.CONECTADOS), f"{nome}: chips={len(controles)}"
-    for chip, dono in zip(controles, monta.CONECTADOS, strict=True):
-        esperado = _hex_para_rgb(monta.cor_da_zona(dono["cor"]))
-        assert (chip["borda"], chip["borda_cor"]) == ("2px", esperado), (
-            f"{nome}: o chip do {dono['pref']} tem borda {chip['borda']} {chip['borda_cor']}, "
-            f"e a mesa diz 2px {esperado}")
-
-
-@pytest.mark.parametrize("nome", NAO_ESCOLHEM)
-def test_a_fita_de_leitura_nao_tem_balao(dez: dict, nome: str) -> None:
-    assert dez[nome]["balao"] == "", f"{nome}: a fita de leitura voltou a ter balão"
-
-
-def test_o_clique_no_todos_acende_os_tres_e_o_clique_no_p2_so_o_p2(navegador) -> None:
-    pg = navegador.new_page(viewport={"width": 1600, "height": 900})
-    abrir(pg, (DESENHO / "02-controles.html").as_uri(), seletor=".fita label.chip")
-
-    def acesos() -> list[str]:
-        return [c["texto"].split()[0] for c in pg.evaluate(MOTOR)["chips"] if c["aceso"]]
-
-    assert acesos() == ["P1"], "a 02 nasce com o P1 aberto"
-    pg.click('.fita label.chip[for="c-todos"]')
-    assert sorted(acesos()) == ["P1", "P2", "Todos"], (
-        f"depois do clique no «Todos» só acendeu {acesos()}")
-    pg.click('.fita label.chip[for="c-p2"]')
-    assert acesos() == ["P2"], f"depois do clique no P2 acendeu {acesos()}"
-    pg.click('.fita label.chip[for="c-todos"]')
-    assert sorted(acesos()) == ["P1", "P2", "Todos"], (
-        f"o «Todos» de volta acendeu {acesos()}")
-    pg.close()
+def test_todas_as_abas_estao_sem_a_fita_no_gerador() -> None:
+    assert not COM_FITA, f"o gerador ainda desenha a barra em {COM_FITA}"
 
 
 CORES = ["cosmic-red", "starlight-blue", "white", "galactic-purple"]

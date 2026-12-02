@@ -151,7 +151,7 @@ def test_b2_b4_a_sala_sem_rotulo_sem_procurar_e_sem_receptor_usb_no_adaptador() 
 
 
 def test_b1_o_cartao_nao_leva_o_apoia_e_a_fileira_ocupa_a_largura() -> None:
-    selos = a08.html_dos_selos([("USB", True, "Pelo cabo (USB)"), ("bateria", False, "Bateria")])
+    selos = a08.html_dos_selos([("USB", True, "Pelo USB"), ("bateria", False, "Bateria")])
     assert len(re.findall(r'class="gc-selo( on)?"', selos)) == 2
     assert selos.count('class="gc-selo on"') == 1
     texto = _html("08-conexoes.html")

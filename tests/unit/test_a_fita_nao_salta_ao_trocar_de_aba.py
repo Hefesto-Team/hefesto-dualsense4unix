@@ -131,20 +131,3 @@ def test_a_pintura_nao_move_a_linha_do_alvo(medido: dict) -> None:
     assert len(alturas) == 1, (
         f"a linha do alvo mede {sorted(alturas)} conforme o estado da fita: "
         + "; ".join(f"{e}={sorted(_por_valor(m, 'linha'))}" for e, m in medido.items()))
-
-
-def test_a_fita_inerte_tem_a_borda_do_plastico_como_a_que_escolhe(medido: dict) -> None:
-    """09/10/2026: o cinza de 08/09 foi revogado. O chip do plástico tem 2 px em toda fita."""
-    ruins = []
-    for estado in ("como-publicado", "com-cor-lida"):
-        for nome, r in medido[estado].items():
-            for c in r["chips"]:
-                if c["texto"] == "Todos":
-                    continue
-                if c["borda"] != "2px":
-                    ruins.append(f"{estado} · {nome} · {c['texto']!r}: {c['borda']}")
-    inertes = [n for n, r in medido["como-publicado"].items() if r["inerte"]]
-    assert len(inertes) == 7, "a régua não achou as sete fitas inertes"
-    assert not ruins, (
-        "o chip do plástico perdeu a borda de 2 px (a cor do plástico) numa fita "
-        "inerte — a folha voltou a apagar o que a regra acendeu:\n  " + "\n  ".join(ruins))

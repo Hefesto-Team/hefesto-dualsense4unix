@@ -6282,12 +6282,18 @@ def html_dos_selos(selos: list[tuple[str, bool, str]]) -> str:
         for icone, aceso, dica in selos) + "</span>"
 
 
-FALA_DA_VIA = {"USB": "Pelo cabo (USB)", "BT": "Pelo rádio (BT)"}
+VIAS_COM_SELO = ("USB", "BT")
 TITULO_DO_SOM = "Alto-falante"
 SOM_LIGADO = "Ligado"
 SOM_MUDO = "Mudo no controle"
 SOM_SEM_LEITURA = "Sem leitura"
 NAO_APOIA = "Não apoia outro controle"
+
+
+def fala_da_via(via: str) -> str:
+    """«Pelo USB», «Pelo BT»: o transporte na palavra do dono (``palavra_do_transporte``)."""
+    from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
+    return f"Pelo {palavra_do_transporte(via)}"
 
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
@@ -6300,7 +6306,7 @@ def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
     fala = c.get("speaker")
     som = (SOM_SEM_LEITURA if not isinstance(fala, dict)
            else SOM_MUDO if fala.get("muted") else SOM_LIGADO)
-    selos = [(via, True, FALA_DA_VIA[via])] if via in FALA_DA_VIA else []
+    selos = [(via, True, fala_da_via(via))] if via in VIAS_COM_SELO else []
     selos += [
         ("bateria", lida, f"Bateria: {bateria}" if lida else "Bateria: sem leitura"),
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),

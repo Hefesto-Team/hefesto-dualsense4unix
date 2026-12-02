@@ -227,17 +227,3 @@ def test_o_ensaio_da_07_nao_tem_identidade_congelada() -> None:
     assert "--plastico:" not in sem_prosa, (
         "voltou um `--plastico:` cravado à página. A cor do plástico é leitura "
         "de aparelho — quem a escreve é o pacote, nunca o gerador.")
-
-
-def test_a_fita_do_ensaio_so_tem_estrutura() -> None:
-    """O que sobra na fita do disco é `Selecionar:` e `Todos`."""
-    bloco = re.search(r'<div class="fita(?: inerte)?".*?</div>', _ensaio(), re.S)
-    assert bloco, "não achei a fita na página — a régua ficaria verde sobre nada"
-    chips = _chips(bloco.group(0))
-    assert len(chips) == 1 and "Todos" in chips[0], (
-        f"a fita do ensaio tem {len(chips)} chip(s), e só o `Todos` é "
-        f"estrutura. Os outros nomeiam controle que esta página não conhece:\n"
-        f"{bloco.group(0)}")
-    assert "Selecionar:" in bloco.group(0), (
-        "a fita perdeu o rótulo `Selecionar:` — ele é do desenho aprovado e não "
-        "tem nada com identidade de aparelho")
