@@ -22,3 +22,8 @@ seção daqui**: a aba deixou de estar em trabalho.
 ---
 
 <!-- Nenhuma aba em trabalho: o produto está igual ao desenho. -->
+
+## calibrar-sensores.html
+- **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+- **01/12/2026** — a borda do corpo do controle desenhado tem a cor do plástico dele, grossa como no Mapa do controle (o anel cheio e o traço de 0,42 por cima, no `ds_limpo.svg`), e as camadas de recurso apagadas não cobrem mais o corpo; controle de cor não lida fica no neutro. Até publicar, o ícone de cada controle tem o anel fino e as camadas do giroscópio, do acelerômetro, da bateria e dos motores por cima.
+
