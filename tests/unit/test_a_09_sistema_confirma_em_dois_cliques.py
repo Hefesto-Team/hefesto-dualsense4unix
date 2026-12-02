@@ -321,23 +321,31 @@ def test_com_a_unit_instalada_e_o_servico_parado_ele_liga(a09, janela, monkeypat
 
 @pytest.mark.parametrize("modo,liga", [("gamepad", True), ("native", False)])
 def test_o_interruptor_da_jogar_liga_o_servico_so_no_ligado(monkeypatch, modo, liga):
-    """"Ligado" liga o serviço; "Desligado" não sobe o que o usuário mandou sair."""
-    from pacotes import a01_jogar, a09_sistema
+    """"Ligado" liga o serviço; "Desligado" não sobe o que o usuário mandou sair.
+
+    O plano do clique é o `painel.plano_do_interruptor` desde 8c02570af, e ele lê o estado do
+    contexto que o despachante entrega."""
+    from pacotes import Contexto, a01_jogar, a09_sistema
+
+    from hefesto_dualsense4unix.app.actions.jogar import painel
 
     ordem: list[str] = []
     monkeypatch.setattr(a09_sistema, "ativar_o_servico",
                         lambda: ordem.append("ligou") or True)
-    monkeypatch.setattr(a01_jogar, "_plano",
-                        lambda *_a, **_k: (ordem.append("plano"), [])[1])
+    monkeypatch.setattr(painel, "plano_do_interruptor",
+                        lambda *_a, **_k: (ordem.append("plano"), [("native.mode.set", {})])[1])
     monkeypatch.setattr(a01_jogar, "_lembrar", lambda *_a, **_k: None)
 
-    responde = type("Ponte", (), {"daemon_state_full": staticmethod(lambda: {"connected": True})})
-    a01_jogar.hefesto(None, {"modo": modo, "texto": "x"}, responde)
+    responde = type("Ponte", (), {
+        "daemon_state_full": staticmethod(lambda: {"connected": True}),
+        "chamar": staticmethod(lambda *_a, **_k: ordem.append("aplicou") or True)})
+    ctx = Contexto(state={"connected": True}, mesa=[], conectados=[], estados={})
+    a01_jogar.hefesto(ctx, {"modo": modo, "texto": "x"}, responde)
 
     assert ("ligou" in ordem) is liga, (
         f"a posição {modo!r} {'não ' if liga else ''}ligou o serviço")
     if liga:
-        assert ordem == ["ligou", "plano"], (
+        assert ordem == ["ligou", "plano", "aplicou"], (
             "o plano saiu antes de o serviço subir — com a ponte sem socket, o "
             f"clique recusaria. Ordem medida: {ordem}")
 
