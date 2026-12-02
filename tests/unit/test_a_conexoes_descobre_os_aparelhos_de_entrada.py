@@ -125,8 +125,9 @@ def test_a_linha_do_pedal_nasce_na_cena_se_declara_pela_janela_e_deixa_de_ser_no
         a08: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """D-2011-A-CONEXOES-LISTA-O-ACIONADOR-USB-AINDA-NAO-DECLARADO: o pedal nasce e se declara.
 
-    A linha leva o nome do aparelho e o «Usar como botões de…»; o clique arma a janela com a
-    chave dele, o «Guardar» declara, e declarado ele sai dos novos (uma linha só).
+    O pedal entra na cena com o nome do aparelho e acende o «Usar como botões» da fileira da
+    Gestão (02/12/2026: não é linha do adaptador); o clique arma a janela com a chave do pedal,
+    o «Guardar» declara, e declarado ele sai dos novos (uma entrada só).
 
     MORDIDA: tire de ``_os_acionadores`` a parcela dos não declarados, ou o filtro dos já
     declarados.
@@ -142,9 +143,10 @@ def test_a_linha_do_pedal_nasce_na_cena_se_declara_pela_janela_e_deixa_de_ser_no
     assert [(x["id"], x["nome"], x["tipo"], x["lugar"]) for x in linhas] == [
         (CHAVE_DO_PEDAL, "FootSwitch", "entrada", LUGAR)]
     assert a08._os_acionadores(vazia, []) == []
-    html = a08.html_da_linha(linhas[0], {"aparelhos": linhas, "lugares": [{"id": LUGAR}]})
-    assert 'value="FootSwitch"' in html and 'data-gesto="usar-como-botoes"' in html
-    assert "Usar como botões de…" in html
+    com = a08.botao_do_usar_como({"aparelhos": linhas, "lugares": [{"id": LUGAR}]})
+    sem = a08.botao_do_usar_como({"aparelhos": [], "lugares": [{"id": LUGAR}]})
+    assert 'data-gesto="usar-como-botoes"' in com and 'aria-disabled="false"' in com
+    assert 'aria-disabled="true"' in sem and a08.USAR_COMO_BOTOES in com
 
     cena = {"aparelhos": linhas, "lugares": [{"id": LUGAR}],
             "quem_recebe": [("aabbcc0000f1", "Cosmic Red")], "colorway_de": {}}

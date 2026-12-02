@@ -1526,8 +1526,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .coluna.off .hz{color:var(--texto-suave)}
   .radio .coluna.alem{border-color:var(--orange)}
   .radio .coluna.entrada[data-nivel="liso"] .hz{color:var(--green)}
-  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--orange)}
-  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--orange);font-weight:600}
+  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--red)}
+  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--red);font-weight:600}
   .radio button.coluna{cursor:pointer}
   .radio button.coluna:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
   .radio .features .falta{grid-column:6;font-size:12.5px;color:var(--texto-suave);cursor:help;
