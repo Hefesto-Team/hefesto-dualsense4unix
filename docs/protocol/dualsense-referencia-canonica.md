@@ -1780,7 +1780,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 >
 > A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num
 > nibble. E este byte também é espelhado ao vpad desde 09/08
-> (`integrations/uhid_gamepad.py:1363` `forward_battery`, saindo em `:1310`,
+> (`integrations/uhid_gamepad.py:1363` `forward_battery`, saindo em `:1363 (`forward_battery`)`,
 > offset `_STATUS_OFFSET = 52` em `:254`) — a mesma leva do byte 53.
 >
 > **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de
