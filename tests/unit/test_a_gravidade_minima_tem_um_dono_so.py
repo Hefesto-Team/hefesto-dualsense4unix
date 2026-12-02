@@ -1,9 +1,9 @@
 """A gravidade mínima do acelerômetro é UMA: a mira por giro e a luz de inclinação cortam juntas.
 
-Escolha de 01/12/2026 (a validar): `efeitos_de_luz` (0,3 g, de 22/10) e `roteador_de_movimento`
-(0,2 g, de 29/09) tinham o mesmo nome e a mesma grandeza com valores diferentes, e nenhum
-registro dizia que a diferença era de propósito. O dono é `roteador_de_movimento`, a 0,2 g;
-a luz lê dele.
+Decisão por delegação de 01/12/2026, a validar: `efeitos_de_luz` (0,3 g, de 22/10) e
+`roteador_de_movimento` (0,2 g, de 29/09) tinham o mesmo nome e a mesma grandeza com valores
+diferentes, e nenhum registro dizia que a diferença era de propósito. O dono é
+`roteador_de_movimento`, a 0,2 g; a luz lê dele.
 
 MORDIDA: devolver `GRAVIDADE_MINIMA_G = 0.3` a `efeitos_de_luz` reprova as três.
 """
