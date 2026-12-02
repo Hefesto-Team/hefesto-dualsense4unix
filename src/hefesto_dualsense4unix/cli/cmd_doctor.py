@@ -19,6 +19,7 @@ from rich.console import Console
 
 from hefesto_dualsense4unix.app.fala_do_mapa import formata_pt_br
 from hefesto_dualsense4unix.cli.ipc_client import IpcClient, IpcError
+from hefesto_dualsense4unix.core.controller import palavra_do_transporte
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.daemon.subsystems.diario_do_corpo import (
     CHAVE_DO_SURDO,
@@ -378,9 +379,6 @@ def _linha_da_mascara_pro(estado: Any) -> tuple[str, str] | None:
     return ("[INFO]", LINHA_DA_PRO_NO_UINPUT)
 
 
-_ROTULO_DO_TRANSPORTE = {"usb": "cabo", "bt": "rádio"}
-
-
 def _linhas_do_firmware(controles: Any) -> list[tuple[str, str]]:
     """A versão do firmware de cada controle, do ``controller.list`` do daemon.
 
@@ -402,7 +400,7 @@ def _linhas_do_firmware(controles: Any) -> list[tuple[str, str]]:
         numero = controle.get("numero")
         if not isinstance(numero, int) or isinstance(numero, bool):
             numero = posicao + 1
-        via = _ROTULO_DO_TRANSPORTE.get(str(controle.get("transport")))
+        via = palavra_do_transporte(controle.get("transport"))
         nome = f"controle {numero}" + (f" ({via})" if via else "")
         versao = controle.get("firmware")
         if not isinstance(versao, int) or isinstance(versao, bool):

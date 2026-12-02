@@ -6,6 +6,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
+from hefesto_dualsense4unix.core.controller import transporte_canonico
 from hefesto_dualsense4unix.integrations.dicas_da_conexao import PALAVRA_DO_NIVEL
 
 TRACO = "—"
@@ -84,8 +86,6 @@ def _e(texto: object) -> str:
     return html.escape(str(texto), quote=True)
 
 
-NOME_DO_TRANSPORTE = {"usb": "USB", "bt": "BT", "bluetooth": "BT"}
-
 NOME_DA_MASCARA = {"dualsense": "DualSense", "xbox": "Xbox 360", "nintendo": "Nintendo Pro"}
 
 
@@ -108,7 +108,7 @@ class Controle:
         pedacos = [self.fabricante, f"Player {self.jogador}"]
         if self.cor_nome:
             pedacos.append(self.cor_nome)
-        pedacos.append(NOME_DO_TRANSPORTE.get(self.via, self.via.upper()))
+        pedacos.append(palavra_do_transporte(self.via))
         return " • ".join(pedacos)
 
     @property
@@ -117,7 +117,7 @@ class Controle:
 
     @property
     def pelo_radio(self) -> bool:
-        return self.via not in ("usb", "cabo")
+        return transporte_canonico(self.via) != "usb"
 
     @property
     def texto_do_microfone(self) -> str:
@@ -128,14 +128,14 @@ class Controle:
         HFP. Quem decide é o transporte, e por isso esta frase é derivada, nunca
         perguntada.
 
-        A PALAVRA DO TRANSPORTE É A DA TELA (:data:`NOME_DO_TRANSPORTE`) desde
+        A PALAVRA DO TRANSPORTE É A DA TELA (:func:`home_actions.palavra_do_transporte`) desde
         24/09/2026 — era «pelo cabo»/«pelo rádio», de antes da decisão de
         21/09.
         """
         estado = "Ligado" if self.mic_ligado else "Desligado"
         if self.pelo_radio:
-            return f"{estado}, pelo {NOME_DO_TRANSPORTE['bt']} • Pela ponte"
-        return f"{estado}, pelo {NOME_DO_TRANSPORTE['usb']} • Placa do controle"
+            return f"{estado}, pelo {palavra_do_transporte('bt')} • Pela ponte"
+        return f"{estado}, pelo {palavra_do_transporte('usb')} • Placa do controle"
 
 
 def texto_da_contagem(controles: Sequence[Controle]) -> str:
@@ -144,9 +144,9 @@ def texto_da_contagem(controles: Sequence[Controle]) -> str:
     usb = len(controles) - radio
     pedacos = [f"{len(controles)} {'controle' if len(controles) == 1 else 'controles'}"]
     if usb:
-        pedacos.append(f"{usb} {NOME_DO_TRANSPORTE['usb']}")
+        pedacos.append(f"{usb} {palavra_do_transporte('usb')}")
     if radio:
-        pedacos.append(f"{radio} {NOME_DO_TRANSPORTE['bt']}")
+        pedacos.append(f"{radio} {palavra_do_transporte('bt')}")
     return " • ".join(pedacos)
 
 
