@@ -8,6 +8,7 @@ import ctypes
 import os
 import shutil
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -119,7 +120,9 @@ def garantir_tela_de_mentira(*, anunciar: bool = True) -> str | None:
         )
 
     for numero in range(80, 130):
-        if Path(f"/tmp/.X11-unix/X{numero}").exists() or _trava_temporaria_abandonada(numero):
+        if _trava_temporaria_abandonada(numero) or (
+            Path(f"/tmp/.X11-unix/X{numero}").exists() and not _retomar_a_tela_abandonada(numero)
+        ):
             continue
         proc = subprocess.Popen(
             [xvfb, f":{numero}", "-screen", "0", "1920x1080x24", "-nolisten", "tcp"],
@@ -180,6 +183,37 @@ def derrubar_tela_de_mentira() -> None:
 
 
 _IDADE_DA_TRAVA_ABANDONADA_S = 10.0
+
+
+def _retomar_a_tela_abandonada(numero: int) -> bool:
+    """O socket que recusa a conexão e é mais velho que um ``Xvfb`` nascendo sai com o lock dele."""
+    soquete = Path(f"/tmp/.X11-unix/X{numero}")
+    trava = Path(f"/tmp/.X{numero}-lock")
+    try:
+        visto = soquete.lstat()
+    except OSError:
+        return False
+    novo = time.time() - visto.st_mtime <= _IDADE_DA_TRAVA_ABANDONADA_S
+    if novo or not stat.S_ISSOCK(visto.st_mode):
+        return False
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sonda:
+        sonda.settimeout(1.0)
+        try:
+            sonda.connect(str(soquete))
+        except ConnectionRefusedError:
+            pass
+        except OSError:
+            return False
+        else:
+            return False
+    try:
+        if soquete.lstat().st_ino != visto.st_ino:
+            return False
+        trava.unlink(missing_ok=True)
+        soquete.unlink()
+    except OSError:
+        return False
+    return True
 
 
 def _trava_temporaria_abandonada(numero: int) -> bool:
