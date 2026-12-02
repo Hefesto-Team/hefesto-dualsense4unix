@@ -854,6 +854,23 @@ JS = r"""
   new MutationObserver(() => acende($('.chip.on', chips))).observe(chips, {childList: true, subtree: true, attributes: true});
   acende($('.chip.on', chips));
   modelo.addEventListener('change', () => { ds.dataset.colorway = modelo.value; });
+  const MARCADOR = {'#point-and-click': 'ancora-pac', '#trocar': 'ancora-trocar'};
+  const porta = $('#perfil');
+  let seguida = null;
+  const seguirAncora = () => {
+    if (seguida === location.hash) return;
+    const campo = MARCADOR[location.hash];
+    const marca = campo && $('[data-campo="' + campo + '"]');
+    const chave = marca ? marca.dataset.chave : '';
+    if (campo && !chave) return;
+    seguida = location.hash;
+    if (!chave || porta.value === chave) return;
+    porta.value = chave;
+    porta.dispatchEvent(new Event('change', {bubbles: true}));
+  };
+  addEventListener('hashchange', () => { seguida = null; seguirAncora(); });
+  new MutationObserver(seguirAncora).observe($('.mc-perfil'), {subtree: true, attributes: true, attributeFilter: ['data-chave']});
+  seguirAncora();
 })();
 """
 
@@ -1008,6 +1025,9 @@ def main():
     <span class="cel">
     <span class="mc-rot" data-dica="Onde o Guardar grava">Guarda em</span>
     <span class="mc-destino" data-campo="guarda-em" data-hef-alvo="texto">{a13.GUARDA_NO_COMPUTADOR}</span>
+    <input type="hidden" id="perfil" data-gesto="mapa-perfil" data-campo="perfil" data-hef-alvo="valor" value="{a13.NAV}">
+    <i hidden data-campo="ancora-pac" data-hef-alvo="atributo" data-hef-atributo="data-chave" data-chave=""></i>
+    <i hidden data-campo="ancora-trocar" data-hef-alvo="atributo" data-hef-atributo="data-chave" data-chave=""></i>
     </span>
     <span class="cel mc-modelo">
     <label class="mc-rot" for="modelo">Modelo</label>

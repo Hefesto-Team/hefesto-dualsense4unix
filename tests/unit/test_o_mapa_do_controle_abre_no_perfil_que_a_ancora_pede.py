@@ -85,7 +85,7 @@ def test_o_point_and_click_abre_o_molde_que_a_06_escolheu(
     a13.mapa_perfil(ctx, {"valor": _mesa(ctx)["ancora-pac"]}, None)
     aberto = _mesa(ctx)
     assert aberto["perfil"] == f"molde:{molde.chave}" and aberto["mc-tipo"] == "pac"
-    assert aberto["nome"] == molde.nome, "o select e o nome mostram o molde escolhido"
+    assert aberto["guarda-em"] == a13.GUARDA_NO_FREESTYLE, "o molde não vira destino do Guardar"
 
 
 def test_o_point_and_click_abre_o_perfil_do_disco_que_a_06_escolheu(

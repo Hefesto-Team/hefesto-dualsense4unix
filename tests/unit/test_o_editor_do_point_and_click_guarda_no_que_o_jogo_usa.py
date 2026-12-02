@@ -217,27 +217,6 @@ def test_com_o_freestyle_o_guardar_do_molde_grava_no_freestyle() -> None:
     assert _md5_do_jogo() == antes
 
 
-def test_o_novo_perfil_nasce_so_do_novo_e_o_segundo_guardar_nao_cria_copia() -> None:
-    """D-2811-O-GUARDAR-DO-MOLDE-ESCOLHIDO-LEVA-A-ESCOLHA-AO-PERFIL-NOVO, no que ficou: fora do
-    jogo, «+ Novo perfil…» e Guardar criam o perfil; reaberto, o Guardar o edita sem cópia."""
-    _o_jogo()
-    _no_computador(f"molde:{MOLDE}")
-    ctx, ponte = _ctx(FORA), _a_ponte()
-    a13.mapa_perfil(ctx, {"valor": a13.NOVO}, ponte)
-    a13.mapa_nome(ctx, {"valor": "Meu clique"}, ponte)
-    a13.mapa_botao(ctx, {"b": "r2"}, ponte)
-    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_LEFT"}, ponte)
-    a13.mapa_guardar(ctx, {}, ponte)
-    assert "Meu clique" in _nomes_dos_perfis()
-    assert _o_computador() == f"molde:{MOLDE}", "o perfil novo levou a escolha sozinho"
-    a13.mapa_botao(ctx, {"b": "l2"}, ponte)
-    a13.mapa_escolher(ctx, {"v": f"{a13.ACAO}:BTN_RIGHT"}, ponte)
-    a13.mapa_guardar(ctx, {}, ponte)
-    assert [n for n in _nomes_dos_perfis() if n.startswith("Meu clique")] == ["Meu clique"]
-    acoes = loader.load_profile("Meu clique").button_actions or {}
-    assert acoes["r2"] == "BTN_LEFT" and acoes["l2"] == "BTN_RIGHT"
-
-
 def test_fora_do_jogo_o_point_and_click_aplica_a_tabela_do_perfil_escolhido() -> None:
     from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 

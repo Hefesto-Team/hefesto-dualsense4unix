@@ -42,7 +42,7 @@ BLOCO_DOS_CONTROLES = '[data-bloco="controles-do-mapa"]'
 ACESO = "aceso-"
 LUZ = "luz-cor"
 
-NAV, NOVO = "nav", "novo"
+NAV = "nav"
 ACAO = "acao"  # (noqa-acento)
 MOLDE, PERFIL = "molde:", "perfil:"
 
@@ -538,11 +538,13 @@ def _estado_da_linha(x: Botao, valores: dict[str, tuple[str, str]], botao: str |
 
 
 def guarda_em(ctx: Contexto) -> str:
-    """Onde o «Guardar» grava: o perfil do jogo ativo, o Freestyle ou, sem perfil ativo, o
-    computador (D-0112-QUEM-MANDA-NO-CONTROLE). É o que o cabeçalho diz, sem caixa editável."""
+    """Onde o «Guardar» grava: o perfil que a porta abriu, o do jogo ativo, o Freestyle ou, sem
+    perfil ativo, o computador (D-0112-QUEM-MANDA-NO-CONTROLE). É o que o cabeçalho diz, sem
+    caixa editável."""
     from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
-    nome = _nome_do_ativo(ctx)
+    chave = str(_estado()["chave"])
+    nome = chave.removeprefix(PERFIL) if chave.startswith(PERFIL) else _nome_do_ativo(ctx)
     if not nome:
         return GUARDA_NO_COMPUTADOR
     return GUARDA_NO_FREESTYLE if opc.e_o_freestyle(nome) else nome
@@ -580,6 +582,25 @@ def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
     return chave
 
 
+def _chave_do_point_and_click(ctx: Contexto) -> str:
+    """A tabela que a aba Navegação escolheu para o point and click, na chave da porta.
+
+    Com jogo ativo, abre no topo (o jogo). Fora dele, a escolha vem da função da aba Navegação
+    (`a06._o_point_and_click_de_hoje`); escolha que não existe mais abre em Navegar.
+    """
+    if _jogo_valendo(ctx):
+        return NAV
+    escolha = _o_point_and_click_de_hoje(ctx.state.get("active_profile"))
+    return _chave_no_seletor(ctx, escolha) if _chave_valida(ctx, escolha) else NAV
+
+
+def _chave_das_trocas(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = None) -> str:
+    """O perfil ativo, se configura botão (troca ou ação própria); senão Navegar."""
+    nome = _nome_do_ativo(ctx)
+    meus = _nomes_dos(ctx, meus_perfis)
+    return _chave_no_seletor(ctx, PERFIL + nome) if nome and nome in meus else NAV
+
+
 def _nomes_dos(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None) -> set[str]:
     """Os nomes dos perfis do disco: da lista que o tique já leu, ou lida aqui."""
     if meus_perfis is None:
@@ -597,13 +618,16 @@ def _mesa_da_edicao(
     if meus_perfis is None:
         meus_perfis = _perfis_do_disco(ctx)
     estado = _estado()
-    _chave_de_agora(ctx, estado, meus_perfis)
+    chave = _chave_de_agora(ctx, estado, meus_perfis)
     valores = _valores(ctx, estado)
     tipo = _tipo_de(ctx, estado, valores)
     mesa: dict[str, Any] = {
         "mc-tipo": tipo,
+        "perfil": chave,
         "guarda-em": guarda_em(ctx),
         "cursor-mover": _cursor(valores),
+        "ancora-pac": _chave_do_point_and_click(ctx),
+        "ancora-trocar": _chave_das_trocas(ctx, meus_perfis),
     }
     return mesa
 
@@ -718,7 +742,7 @@ def _repinta(ctx: Contexto) -> dict[str, Any]:
 
 
 def _chave_valida(ctx: Contexto, chave: str) -> bool:
-    if chave in (NAV, NOVO):
+    if chave == NAV:
         return True
     if chave.startswith(MOLDE):
         molde = _molde_da_chave(chave)
@@ -747,6 +771,17 @@ def mapa_escolher_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> Any:
         if _peca_dos(ctx, quem) != estado.get("peca"):
             raise RuntimeError(AVISO_DO_DONO)
     return GESTOS[("*", GESTO_DA_FITA)](ctx, o, p)
+
+
+@gesto(PAGINA, "mapa-perfil")
+def mapa_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """A porta pediu outra tabela (a âncora da página): larga o que não se guardou da anterior."""
+    chave = str(o.get("valor") or "").strip()
+    if not _chave_valida(ctx, chave):
+        raise RuntimeError(f"não conheço o perfil «{chave}».")
+    _largar()
+    _estado()["chave"] = chave
+    return _repinta(ctx)
 
 
 @gesto(PAGINA, "mapa-botao")

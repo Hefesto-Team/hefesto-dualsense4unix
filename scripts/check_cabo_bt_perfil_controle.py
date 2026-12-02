@@ -177,6 +177,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "mapa-gravar-tecla": "grava a tecla, o botão do mouse ou o botão do controle apertado — é do perfil, vale no Guardar",
     "mapa-mover-com": "escolhe o analógico que move o cursor — é do perfil, vale no Guardar",
     "mapa-padrao": "devolve o mapa ao padrão — é da tela, vale no Guardar",
+    "mapa-perfil": "abre a tabela que a porta pediu no mapa do controle — é da tela",
     "mapa-cancelar": "larga o que o mapa não guardou — é da tela",
     "mapa-guardar": "grava o perfil em edição no mapa — é do perfil",
     "mapa-sequencia-gravar": "grava a sequência do botão no controle (o laço do serviço carimba "
