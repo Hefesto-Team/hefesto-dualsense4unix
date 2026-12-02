@@ -162,7 +162,9 @@ def test_a_recusa_do_governador_concorda_com_entrada() -> None:
         nomear={"aa:bb:cc:00:00:01": "Meio", "aa:bb:cc:00:00:02": "Entrada 13"}.get,
     )
     assert recusa.frase == (
-        "A entrada Meio já tem 2 controles com som ou vibração. Há vaga na Entrada 13.")
+        f"A entrada Meio já tem {gov.PONTES_POR_ADAPTADOR_MEDIDO} controles com som ou vibração. "
+        "Há vaga na Entrada 13.")
+    assert gov.PONTES_POR_ADAPTADOR_MEDIDO == 4, "o teto medido é quatro desde 02/12/2026"
     _limpo(recusa.frase)
 
 
