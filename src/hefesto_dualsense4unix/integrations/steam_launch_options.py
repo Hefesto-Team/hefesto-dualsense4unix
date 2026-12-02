@@ -23,8 +23,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from hefesto_dualsense4unix.core.numeros_da_sony import PID_DUALSENSE, VENDOR_SONY
-
 try:
     from . import atalhos_da_steam, fora_do_servico, steam_em_caixa
     from .ambiente_do_jogo import ambiente_limpo
@@ -67,10 +65,10 @@ WRAPPER_PREFIX = "sh -c '" + _WRAPPER_INNER + "' hefesto-launch"
 
 WRAPPER_LAUNCH = WRAPPER_PREFIX + " %command%"
 
-IGNORE_VAR = "SDL_GAMECONTROLLER_IGNORE_DEVICES"
-IGNORE_PAR_HEFESTO = f"0x{VENDOR_SONY:04x}/0x{PID_DUALSENSE:04x}"
+IGNORE_SIGNATURE = "SDL_GAMECONTROLLER_IGNORE_DEVICES=0x054c/0x0ce6"
 
-IGNORE_SIGNATURE = f"{IGNORE_VAR}={IGNORE_PAR_HEFESTO}"
+IGNORE_VAR = "SDL_GAMECONTROLLER_IGNORE_DEVICES"
+IGNORE_PAR_HEFESTO = "0x054c/0x0ce6"
 
 _IGNORE_ASSIGN_RE = re.compile(
     r"(?<!\S)" + re.escape(IGNORE_VAR) + r"=(?P<lista>\S*)(?!\S)"

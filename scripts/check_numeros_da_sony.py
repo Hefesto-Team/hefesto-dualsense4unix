@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """check_numeros_da_sony.py — os números da Sony têm um dono só (`core/numeros_da_sony.py`).
 
-O VID e os PIDs do DualSense estavam escritos à mão em quinze módulos, com conjuntos que divergiam
-(o `evdev_reader` reconhecia o Edge, o `launch_env` só o DualSense de linha).
-
-A catraca conta as LINHAS de `src/**/*.py` com o literal `0x…` fora do dono; a segunda conta as constantes
-de texto ou inteiras (pela árvore sintática, sem docstring) com a forma em texto da identidade: o hex de
-Sony, Microsoft e Nintendo, o `02fe` do `uniq`, o `hefesto-vpad` do `phys`. O broker, que roda só com a
-biblioteca padrão, fica fora das duas. O piso de cada uma é a conta de hoje e só desce: acima reprova
-(copie do dono); abaixo também, pedindo para BAIXAR o piso. Sem `src/`: «NÃO MEDIDO», que não é verde.
+O VID e os PIDs do DualSense estavam escritos à mão em quinze módulos, com conjuntos que divergiam.
+A catraca conta as LINHAS de `src/**/*.py` com o literal `0x…` fora do dono; a segunda conta as
+constantes de texto ou inteiras (pela árvore sintática, sem docstring) com a forma em texto da
+identidade: o hex de Sony, Microsoft e Nintendo, o `02fe` do `uniq`, o `hefesto-vpad` do `phys`.
+Os AVULSOS (o broker e os módulos que o instalador roda como script só com a biblioteca padrão)
+não importam o pacote: ficam fora das duas contas, e o teste da árvore prende a cópia ao dono.
+O piso de cada conta só desce: acima reprova (copie do dono); abaixo também, pedindo para BAIXAR.
+Sem `src/`: «NÃO MEDIDO», que não é verde.
 """
 
 from __future__ import annotations
@@ -23,13 +23,24 @@ RAIZ_PADRAO = Path(__file__).resolve().parents[1]
 
 DONO = "src/hefesto_dualsense4unix/core/numeros_da_sony.py"
 
-BROKER = "src/hefesto_dualsense4unix/broker/hidraw_broker.py"
+AVULSOS = frozenset(
+    "src/hefesto_dualsense4unix/" + caminho
+    for caminho in (
+        "broker/hidraw_broker.py",
+        "integrations/audio_ks_dualsense.py",
+        "integrations/exame_da_mesa.py",
+        "integrations/kernel_cmdline.py",
+        "integrations/quem_o_jogo_le.py",
+        "integrations/steam_launch_options.py",
+        "utils/memoria_dos_controles.py",
+    )
+)
 
-FORA_DA_CONTA = frozenset({DONO, BROKER})
+FORA_DA_CONTA = AVULSOS | {DONO}
 
-PISO = 8
+PISO = 5
 
-PISO_DO_TEXTO = 15
+PISO_DO_TEXTO = 14
 
 LITERAL = re.compile(r"0x054[cC]|0x0[cC][eE]6|0x0[dD][fF]2")
 
