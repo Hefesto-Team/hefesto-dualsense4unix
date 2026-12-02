@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from hefesto_dualsense4unix.integrations import uinput_mouse as _mouse
 from hefesto_dualsense4unix.profiles.schema import RUMBLE_CUSTOM_MULT_MAX, LedsConfig, ModoDaAba
 
 if TYPE_CHECKING:
@@ -111,8 +112,10 @@ class MouseDraft(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     enabled: bool = False
-    speed: int = Field(default=6, ge=1, le=12)
-    scroll_speed: int = Field(default=1, ge=1, le=5)
+    speed: int = Field(
+        default=_mouse.DEFAULT_MOUSE_SPEED, ge=_mouse.MOUSE_SPEED_MIN, le=_mouse.MOUSE_SPEED_MAX)
+    scroll_speed: int = Field(
+        default=_mouse.DEFAULT_SCROLL_SPEED, ge=_mouse.SCROLL_SPEED_MIN, le=_mouse.SCROLL_SPEED_MAX)
     dirty: bool = False
     in_profile: bool = False
 

@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from hefesto_dualsense4unix.core import ativacao_de_botao as _ativacao
+from hefesto_dualsense4unix.core import curva_do_analogico as _analogico
 from hefesto_dualsense4unix.core import filtro_de_botao as _filtro
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
@@ -585,8 +586,12 @@ class SequenciaDeBotao(BaseModel):
     ritmo: Literal["gravado", "rapido", "devagar"] = "gravado"
 
 
+def _na_faixa(padrao: int, faixa: tuple[int, int]) -> Any:
+    return Field(default=padrao, ge=faixa[0], le=faixa[1])
+
+
 def _em_ms(padrao_s: float, faixa_ms: tuple[int, int]) -> Any:
-    return Field(default=round(padrao_s * 1000), ge=faixa_ms[0], le=faixa_ms[1])
+    return _na_faixa(round(padrao_s * 1000), faixa_ms)
 
 
 class ProfileAtivacaoConfig(BaseModel):
@@ -641,15 +646,15 @@ class ProfileAnalogicosConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    zona_morta: int = Field(default=0, ge=0, le=50)
-    zona_externa: int = Field(default=0, ge=0, le=30)
-    curva: Literal["linear", "precisa", "estavel", "digital"] = "linear"
-    sensibilidade: int = Field(default=100, ge=50, le=150)
-    inverter: list[Literal["lx", "ly", "rx", "ry"]] = Field(default_factory=list)
+    zona_morta: int = _na_faixa(0, _analogico.FAIXA_DA_ZONA_MORTA)
+    zona_externa: int = _na_faixa(0, _analogico.FAIXA_DA_ZONA_EXTERNA)
+    curva: _analogico.FormaDaCurva = "linear"
+    sensibilidade: int = _na_faixa(100, _analogico.FAIXA_DA_SENSIBILIDADE)
+    inverter: list[_analogico.Eixo] = Field(default_factory=list)
     trocar: bool = False
-    mao: Literal["esquerda", "direita"] | None = None
-    gatilho_inicio: int = Field(default=0, ge=0, le=40)
-    gatilho_fim: int = Field(default=0, ge=0, le=40)
+    mao: _analogico.Mao | None = None
+    gatilho_inicio: int = _na_faixa(0, _analogico.FAIXA_DO_GATILHO)
+    gatilho_fim: int = _na_faixa(0, _analogico.FAIXA_DO_GATILHO)
 
     @model_validator(mode="after")
     def _a_mao_decide_a_troca(self) -> ProfileAnalogicosConfig:
