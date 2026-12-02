@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
+from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -1547,7 +1548,7 @@ def _a_mascara_que_fica(mascaras: list[str], caminho: object) -> str:
 
 CHAVE_DO_COMANDO_NO_ARQUIVO: Final = "evento_comando"
 
-PREFIXO_DO_JOGADOR_NO_ARQUIVO: Final = "02fe0000000"
+PREFIXO_DO_JOGADOR_NO_ARQUIVO: Final = f"{PREFIXO_DO_UNIQ_DO_PAD}0000000"
 CHAVES_QUE_NAO_VIAJAM_NO_ARQUIVO: Final = (
     CHAVE_DO_COMANDO_NO_ARQUIVO, "ponte", "criado_em", "modificado_em")
 

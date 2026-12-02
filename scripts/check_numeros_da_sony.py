@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
 """check_numeros_da_sony.py — os números da Sony têm um dono só (`core/numeros_da_sony.py`).
 
-O VID e os PIDs do DualSense estavam escritos à mão em quinze módulos, com conjuntos que divergiam.
 A catraca conta as LINHAS de `src/**/*.py` com o literal `0x…` fora do dono; a segunda conta as
 constantes de texto ou inteiras (pela árvore sintática, sem docstring) com a forma em texto da
-identidade: o hex de Sony, Microsoft e Nintendo, o `02fe` do `uniq`, o `hefesto-vpad` do `phys`.
-Os AVULSOS (o broker e os módulos que o instalador roda como script só com a biblioteca padrão)
-não importam o pacote: ficam fora das duas contas, e o teste da árvore prende a cópia ao dono.
+identidade: o hex de Sony, Microsoft e Nintendo, o `02fe` do `uniq` (também `02:fe` e à frente de
+um endereço), o `hefesto-vpad` do `phys`. Os AVULSOS (o broker e os módulos que o instalador roda
+como script) não importam o pacote: ficam fora das contas, e o teste da árvore os prende ao dono.
 O piso de cada conta só desce: acima reprova (copie do dono); abaixo também, pedindo para BAIXAR.
 Sem `src/`: «NÃO MEDIDO», que não é verde.
 """
@@ -45,7 +44,7 @@ PISO_DO_TEXTO = 14
 LITERAL = re.compile(r"0x054[cC]|0x0[cC][eE]6|0x0[dD][fF]2")
 
 FORMA_EM_TEXTO = re.compile(
-    r"(?i)(?<![0-9a-f])(054c|0ce6|0df2|045e|028e|057e|05c4|09cc|02fe)(?![0-9a-f])|hefesto-vpad"
+    r"(?i)(?<![0-9a-f])(054c|0ce6|0df2|045e|028e|057e|05c4|09cc)(?![0-9a-f])|(?<![0-9a-f:])02:?fe|hefesto-vpad"
 )
 
 INTEIROS_DO_DONO = frozenset({0x045E, 0x028E, 0x057E, 0x2009})

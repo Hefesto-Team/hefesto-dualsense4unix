@@ -135,6 +135,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
 )
 from hefesto_dualsense4unix.integrations.fontes_de_captura import so_hex
 from hefesto_dualsense4unix.integrations.haptica_bt import (
+    QUADROS_DA_FRENTE_NO_SOM,
     QUADROS_POR_BLOCO,
     TAXA_DE_ENTRADA,
     SeparadorDaFrente,
@@ -191,7 +192,7 @@ TAXA_DO_ENCODER = MIC_TAXA_HZ
 
 CANAIS_DO_ENCODER = 2
 
-AMOSTRAS_POR_QUADRO = 480
+AMOSTRAS_POR_QUADRO = QUADROS_DA_FRENTE_NO_SOM
 
 BYTES_DE_PCM_POR_QUADRO = AMOSTRAS_POR_QUADRO * CANAIS_DO_ENCODER * 2
 
