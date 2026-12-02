@@ -510,8 +510,8 @@ def _fala_da_versao_do_ge(pasta: Path, versao: tuple[int, int]) -> str | None:
         f"{nome}: o script põe {ENV_DO_FALLBACK_XINPUT}=1 para todo jogo com o Steam Input "
         "desligado"
         + (" (a lista por appid de PROTON_SONY_HIDRAW_XINPUT saiu)" if sem_lista else "")
-        + ", então o controle virtual do Hefesto pode ganhar vaga XInput por cima da máscara "
-        "escolhida (lido no script, ainda sem rodada de jogo)"
+        + ", então o controle virtual do Hefesto pode ganhar vaga XInput por cima do modo "
+        "escolhido (lido no script, ainda sem rodada de jogo)"
     )
 
 
@@ -571,7 +571,7 @@ def _fala_das_trocas_do_ge(pasta: Path, mapa: dict[str, str], amb: Ambiente) -> 
     partes = [f"como {efeito} a {', '.join(jogos[:5])}" for efeito, jogos in por_efeito.items()]
     return (
         f"{pasta.name} entrega o controle " + " e ".join(partes) + " (a lista por appid do "
-        "script), por cima da máscara DualSense do Hefesto; no jogo que recebe XInput, a máscara "
+        "script), por cima do modo Sony DualSense do Hefesto; no jogo que recebe XInput, o modo "
         "Xbox no perfil dele põe o jogo e o Hefesto de acordo"
     )
 

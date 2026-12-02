@@ -187,7 +187,7 @@ _PECAS_POR_CONTROLE: tuple[tuple[str, str], ...] = (
     ("mic:ganho:", "ganho do microfone de um controle"),
     ("mic:", "microfone de um controle"),
     ("speaker:", "alto-falante de um controle"),
-    ("mascara:", "máscara de um controle"),
+    ("mascara:", "modo de um controle"),
     ("sensores:", "sensores de um controle"),
     ("movimento:", "mira de um controle"),
 )

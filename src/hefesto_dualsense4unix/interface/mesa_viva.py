@@ -40,6 +40,7 @@ from typing import Any
 from hefesto_dualsense4unix.app.actions.base import numero_do_controle
 from hefesto_dualsense4unix.app.mesa import controles_conectados
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
+from hefesto_dualsense4unix.core.modos import nomes_do_cartao
 from hefesto_dualsense4unix.core.speaker_scale import percentual_do_volume
 from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     MODELO_GENERICO,
@@ -48,6 +49,7 @@ from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     IdentidadeDeFabrica,
     nome_do_aparelho,
 )
+from hefesto_dualsense4unix.integrations.virtual_pad import MODOS as MODOS_DO_PAD
 from hefesto_dualsense4unix.utils import xdg_paths
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.repo_files import ler_arquivo_do_repo
@@ -305,11 +307,7 @@ class LeitorDeCor:
         self._agenda.esquecer_ausentes(vivos)
 
 
-NOME_DA_MASCARA = {
-    "dualsense": "DualSense",
-    "xbox": "Xbox 360",
-    "nintendo": "Nintendo Pro",
-}
+NOME_DA_MASCARA = nomes_do_cartao(MODOS_DO_PAD)
 
 
 LETRAS_DA_FACE: dict[str, dict[str, str]] = {
