@@ -78,3 +78,40 @@ def test_os_estilos_sem_opiniao_sao_so_os_do_catalogo_de_estilos() -> None:
         assert set(tabela) <= chaves - estilos_de_jogo.SEM_OPINIAO
     for conjunto in (formas_de_haptica.SEM_CORPO, formas_de_haptica.SEM_GRAO):
         assert conjunto <= chaves
+
+
+def _limites(modelo: type, campo: str) -> tuple[object, object, object]:
+    info = modelo.model_fields[campo]  # type: ignore[attr-defined]
+    ge = next((m.ge for m in info.metadata if hasattr(m, "ge")), None)
+    le = next((m.le for m in info.metadata if hasattr(m, "le")), None)
+    return info.default, ge, le
+
+
+def test_a_ativacao_do_perfil_e_a_da_tela_tem_as_faixas_do_motor() -> None:
+    from hefesto_dualsense4unix.core import ativacao_de_botao as motor
+    from hefesto_dualsense4unix.core import curva_do_analogico, filtro_de_botao
+    from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as tela
+
+    config = schema.ProfileAtivacaoConfig
+    pares = {
+        "ativacao.longo_ms": (motor.LONGO_S, motor.FAIXA_DO_LONGO_MS),
+        "ativacao.duplo_ms": (motor.DUPLO_S, motor.FAIXA_DO_DUPLO_MS),
+        "ativacao.repete_apos_ms": (motor.REPETE_APOS_S, motor.FAIXA_DO_ATRASO_MS),
+    }
+    for chave, (padrao_s, faixa) in pares.items():
+        campo = chave.split(".")[1]
+        assert _limites(config, campo) == (round(padrao_s * 1000), faixa[0], faixa[1])
+        passo = tela.AC_PASSOS[chave]
+        assert (passo[1], passo[2]) == faixa
+        assert tela.AC_DE_FABRICA[chave] == round(padrao_s * 1000)
+    taxa = _limites(config, "repete_por_segundo")
+    assert taxa == (motor.REPETE_POR_SEGUNDO, *motor.FAIXA_DA_TAXA)
+    assert tuple(tela.AC_PASSOS["ativacao.repete_por_segundo"][1:3]) == motor.FAIXA_DA_TAXA
+    assert tela.AC_DE_FABRICA["ativacao.repete_por_segundo"] == motor.REPETE_POR_SEGUNDO
+    for campo, faixa in (
+        ("repique_ms", filtro_de_botao.FAIXA_DO_REPIQUE_MS),
+        ("aperto_minimo_ms", filtro_de_botao.FAIXA_DO_APERTO_MINIMO_MS),
+        ("ps_travado_ms", filtro_de_botao.FAIXA_DO_PS_TRAVADO_MS),
+    ):
+        assert _limites(config, campo)[2] == faixa[1]
+    assert tela.AC_CURVAS == curva_do_analogico.CURVAS

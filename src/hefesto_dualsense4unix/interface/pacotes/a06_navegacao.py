@@ -17,6 +17,9 @@ import re
 from typing import Any
 
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
+from hefesto_dualsense4unix.core import ativacao_de_botao as _ativacao
+from hefesto_dualsense4unix.core import curva_do_analogico as _curvas
+from hefesto_dualsense4unix.core import filtro_de_botao as _filtro
 from hefesto_dualsense4unix.core import keyboard_mappings as teclas
 from hefesto_dualsense4unix.core import nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
@@ -1604,25 +1607,28 @@ AC_PS_TRAVADO = "ativacao.ps_travado_ms"
 AC_MAO = "analogicos.mao"
 AC_CURVA = "analogicos.curva"
 AC_MAOS = (("desligada", None), ("esquerda", "esquerda"), ("direita", "direita"))
-AC_CURVAS = ("linear", "precisa", "estavel", "digital")
+AC_CURVAS = _curvas.CURVAS
 AC_GIRO_LADO = "giro.lado"
 AC_GIRO_GATILHO = "giro.gatilho"
 AC_GIRO_LADOS = ("desligado", "analogico_direito", "analogico_esquerdo")
 AC_GIRO_GATILHOS = ("sempre", "l2")
 AC_PASSOS: dict[str, tuple[int, int, int, str]] = {
-    "ativacao.longo_ms": (100, 150, 3000, "s"),
-    "ativacao.duplo_ms": (100, 100, 1000, "s"),
-    "ativacao.repete_apos_ms": (100, 100, 3000, "s"),
-    "ativacao.repete_por_segundo": (1, 1, 20, "Hz"),
-    "ativacao.repique_ms": (10, 0, 1000, "ms"),
-    "ativacao.aperto_minimo_ms": (10, 0, 500, "ms"),
+    "ativacao.longo_ms": (100, *_ativacao.FAIXA_DO_LONGO_MS, "s"),
+    "ativacao.duplo_ms": (100, *_ativacao.FAIXA_DO_DUPLO_MS, "s"),
+    "ativacao.repete_apos_ms": (100, *_ativacao.FAIXA_DO_ATRASO_MS, "s"),
+    "ativacao.repete_por_segundo": (1, *_ativacao.FAIXA_DA_TAXA, "Hz"),
+    "ativacao.repique_ms": (10, 0, _filtro.FAIXA_DO_REPIQUE_MS[1], "ms"),
+    "ativacao.aperto_minimo_ms": (10, 0, _filtro.FAIXA_DO_APERTO_MINIMO_MS[1], "ms"),
     "analogicos.zona_morta": (5, 0, 50, "%"),
     "analogicos.sensibilidade": (5, 50, 150, "%"),
 }
 AC_DE_FABRICA: dict[str, Any] = {
     "ativacao.alternar": [], "ativacao.repetir": [], "ativacao.travar": [],
-    "ativacao.longo_ms": 500, "ativacao.duplo_ms": 300, "ativacao.repete_apos_ms": 500,
-    "ativacao.repete_por_segundo": 6, "ativacao.repique_ms": 0, "ativacao.aperto_minimo_ms": 0,
+    "ativacao.longo_ms": round(_ativacao.LONGO_S * 1000),
+    "ativacao.duplo_ms": round(_ativacao.DUPLO_S * 1000),
+    "ativacao.repete_apos_ms": round(_ativacao.REPETE_APOS_S * 1000),
+    "ativacao.repete_por_segundo": _ativacao.REPETE_POR_SEGUNDO,
+    "ativacao.repique_ms": 0, "ativacao.aperto_minimo_ms": 0,
     AC_PS_TRAVADO: 0, "analogicos.zona_morta": 0, AC_CURVA: "linear",
     "analogicos.sensibilidade": 100, "analogicos.inverter": [], AC_TROCAR: False, AC_MAO: None,
     AC_GIRO_LADO: "desligado", AC_GIRO_GATILHO: "sempre",
