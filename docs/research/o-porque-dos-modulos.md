@@ -10,7 +10,7 @@ Quem for acrescentar história a um módulo acrescenta aqui, na seção dele, e 
 curta: a catraca `scripts/check_docstring_longa.py` só deixa o total de linhas em docstrings de mais
 de dez linhas descer.
 
-Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar).
+Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar)., [test_a_secao_cabe_o_painel_aberto](#test_a_secao_cabe_o_painel_aberto)
 
 ## identity
 
@@ -2926,4 +2926,32 @@ resumo ``--k`` / ``HEFESTO_PONTE_K`` (o ``k`` que a previsão usa; o padrão é 
 quantos controles no adaptador a última linha conta as pontes que cabem).
 
 As réguas: ``tests/unit/test_a_ponte_se_conta_em_fatias_no_ar.py``.
+~~~~
+
+## test_a_secao_cabe_o_painel_aberto
+
+`tests/unit/test_a_secao_cabe_o_painel_aberto.py (docstring do módulo)`. A régua da seção do Rádio com o painel aberto, com a medida de 06/10/2026, a de 29/10/2026 e a do desenho dos adaptadores de 02/12/2026.
+
+~~~~text
+A seção Rádio cabe o painel aberto — desenho de Conexões de 06/10/2026, item 2.
+
+O painel do «Conectar» é absoluto e seguia a altura da seção: com as entradas fechadas a seção tinha
+169 px, o painel pedia 488 com oito aparelhos perto, e a lista rolava por dentro com o miolo vazio
+embaixo (fotos 3 e 4 do relato). A régua abre o mockup no WebKit, na janela do piloto (1212 x 809),
+com as entradas fechadas e oito, três e vinte aparelhos perto, e mede o painel e a seção.
+
+MORDIDA: a MESMA página com a conta da seção desligada (`return` no topo de
+`aSecaoCabeOPainel`) volta a cortar a lista.
+
+Em 29/10/2026, a pedido, o título «Outros dispositivos sem fio» saiu, e com ele o selo do Wi-Fi
+em 5 GHz que subia para o título quando a seção não cabia. A régua mede, com as linhas da cena do
+desenho, que a linha do Wi-Fi fica à vista e o miolo não rola a 1212 por 809, 1212 por 790 e 1512
+por 860, sem título nenhum. MORDIDA: o título de volta antes dos outros rádios faz o miolo rolar a
+1212 por 790.
+
+Em 02/12/2026 o desenho aprovado dos adaptadores (2A) abre todas as caixas, uma embaixo da outra: a
+seção já nasce mais alta que o painel e rola no miolo. A conta da seção segue valendo com as caixas
+fechadas, que é onde a régua a mede; com as caixas abertas, a lista do painel aparece inteira sem a
+página rolar. A linha do Wi-Fi fica alcançável no miolo, sem título, e o título de volta só
+aumenta o que o miolo rola.
 ~~~~
