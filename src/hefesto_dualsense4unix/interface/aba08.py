@@ -15,6 +15,7 @@ from monta import (DS, MESA, CONECTADOS, CSS_GLIFO, CSS_POPUP, TRAVESSAO,
 from onde import RAIZ as R
 
 from hefesto_dualsense4unix.interface import conexoes as _aba_conexoes
+from hefesto_dualsense4unix.interface.dados_do_mapa import COR_NA_REGUA, COR_NA_SALA
 from hefesto_dualsense4unix.integrations import entrada_a_entrada as _entrada_a_entrada
 
 from hefesto_dualsense4unix.integrations import arranjo_da_mesa as _motor
@@ -1209,17 +1210,8 @@ def _css_do_radio() -> str:
     return "\n  ".join(saida)
 
 
-CORES_NA_REGUA = {
-    "controle": "#7eb8d4", "wifi": "#d4d7e0", "teclado": "#ffb86c", "mouse": "#f1fa8c",
-    "celular": "#f78c6c", "relogio": "#82aaff", "ruido": "#8a8fa8", "fone": "#8be9fd",
-    "caixa": "#bd93f9", "outro": "#9a9eb8", _pacote08.TIPO_ACESSORIO: "#ff79c6",
-}
-CORES_NA_SALA = {
-    "teclado": "#8b8fa8", "mouse": "#6d7186", "webcam": "#a8a08c", "caixa": "#8c8299",
-    "fone": "#7e9aa8", "outro": "#606062", "celular": "#a89a96", "relogio": "#8a9aa8",
-    "gamepad": "#7e8fa8",
-    _pacote08.TIPO_ACESSORIO: "#a8919f",
-}
+CORES_NA_REGUA = COR_NA_REGUA
+CORES_NA_SALA = COR_NA_SALA
 _RAIZ_DAS_CORES_DOS_TIPOS = ";".join(
     [f"--c-{tipo}:{cor}" for tipo, cor in CORES_NA_REGUA.items()]
     + [f"--sala-{tipo}:{cor}" for tipo, cor in CORES_NA_SALA.items()])
