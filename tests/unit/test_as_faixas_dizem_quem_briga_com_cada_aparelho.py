@@ -195,7 +195,8 @@ def _celulas_com_marca(html: str, ident: str) -> dict[int, str]:
     linha = re.search(rf'<div class="ar-linha" data-id="{ident}".*?</div></div>', html, re.S)
     assert linha, ident
     return {int(m.group(1)): m.group(2) for m in re.finditer(
-        r'<i class="[pb]" title="Canal (\d+) [^"]*(?:perdido para|ocupado aqui)[^"]*">'
+        r'<i class="[pb]"(?: data-dono="[^"]*")? title="Canal (\d+) [^"]*'
+        r'(?:perdido para|ocupado aqui)[^"]*">'
         r'<u style="--m:([^"]+)"></u></i>', linha.group(0))}
 
 
@@ -235,8 +236,8 @@ def test_a_faixa_medida_do_mouse_do_teclado_e_do_wifi_briga_com_a_do_controle() 
                                 ("wifi-0", range(50, 72), range(60, 70))):
         linha = re.search(rf'<div class="ar-linha" data-id="{ident}".*?</div></div>', html, re.S)
         assert linha, ident
-        pintados = {int(c) for c in re.findall(r'<i class="[bp]" title="Canal (\d+)',
-                                                linha.group(0))}
+        pintados = {int(c) for c in re.findall(
+            r'<i class="[bp]"(?: data-dono="[^"]*")? title="Canal (\d+)', linha.group(0))}
         assert set(briga) <= pintados <= set(banda), (ident, sorted(pintados))
         assert set(_celulas_com_marca(html, ident)) == set(briga), ident
         assert linha.group(0).count("<i ") == 79, "a faixa dele não tem o tamanho da dos controles"

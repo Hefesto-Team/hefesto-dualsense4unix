@@ -497,6 +497,7 @@ def test_o_pedido_do_governador_vira_a_janela_de_duas_saidas(mesa: Any) -> None:
 
 
 _O_VERMELHO_PEDIDO = ('.menu-da-linha',
+                      '.coluna.entrada[data-nivel="engasga"]',
                       '.parte.movimento[data-nivel="engasga"]',
                       '.canais-do-lugar[data-nivel="engasga"]',
                       '.ar-selo.sofrendo',
