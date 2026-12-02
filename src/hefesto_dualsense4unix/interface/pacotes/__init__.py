@@ -176,11 +176,11 @@ def gesto(pagina: str | tuple[str, ...], nome: str, *,
 
 
 def _guardado_na_pagina(pagina: str, nome: str, fn: Gesto) -> Gesto:
-    """O gesto com a recusa do Nativo daquela página e a da aba em espera na frente."""
+    """O gesto com a recusa do Nativo daquela página na frente."""
 
     @functools.wraps(fn)
     def guardado(ctx: Contexto, o: dict[str, Any], ipc: Any) -> Any:
-        recusa = recusa_no_nativo(pagina, nome, getattr(ctx, "state", None)) or _na_espera(pagina)
+        recusa = recusa_no_nativo(pagina, nome, getattr(ctx, "state", None))
         if recusa:
             raise RuntimeError(recusa)
         return fn(ctx, o, ipc)
@@ -428,10 +428,10 @@ def perigosos() -> set[tuple[str, str]]:
 
 
 def gesto_da_pagina(pagina: str, nome: str) -> Gesto | None:
-    """Quem atende aquele botão, ou `None`."""
+    """Quem atende aquele botão, ou `None`; o da própria aba recusa enquanto a aba espera."""
     proprio = GESTOS.get((pagina, nome))
     if proprio is not None:
-        return proprio
+        return _com_a_espera(pagina, proprio) if pagina in MESA_EM_ESPERA else proprio
     coringa = GESTOS.get(("*", nome))
     if coringa is None or pagina not in ABAS_POR_CONTROLE:
         return coringa
@@ -1133,10 +1133,17 @@ MESA_EM_ESPERA: dict[str, Callable[[], bool]] = {}
 FRASE_DA_ESPERA = "Termine os Primeiros passos"
 
 
-def _na_espera(pagina: str) -> str | None:
-    """A recusa dos gestos da aba que espera (`MESA_EM_ESPERA`): pelo teclado também não passam."""
-    espera = MESA_EM_ESPERA.get(pagina)
-    return FRASE_DA_ESPERA if espera is not None and espera() else None
+def _com_a_espera(pagina: str, fn: Gesto) -> Gesto:
+    """O clique e o teclado na aba que espera (`MESA_EM_ESPERA`) recusam; o menu chama direto."""
+
+    @functools.wraps(fn)
+    def esperando(ctx: Contexto, o: dict[str, Any], ipc: Any) -> Any:
+        espera = MESA_EM_ESPERA.get(pagina)
+        if espera is not None and espera():
+            raise RuntimeError(FRASE_DA_ESPERA)
+        return fn(ctx, o, ipc)
+
+    return esperando
 
 
 def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
