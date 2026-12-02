@@ -5,8 +5,7 @@ import csv, math, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
-import caixa_da_janela  # noqa: E402
-from tokens_do_topo import token_do_topo  # noqa: E402
+import caixa_da_janela, tokens_do_topo  # noqa: E402
 from hefesto_dualsense4unix.utils.repo_files import (  # noqa: E402
     encontrar_glifo,
     ler_arquivo_do_repo,
@@ -561,8 +560,8 @@ CSS_BASE = """
   .alvo,.alvo *{fill:transparent;stroke:transparent;stroke-width:1.8;
                 stroke-linejoin:round;stroke-linecap:round;pointer-events:all;cursor:pointer}
 """
-CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", token_do_topo("texto-mudo")).replace(
-    "@COMMENT@", token_do_topo("comment"))
+CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", tokens_do_topo.token_do_topo("texto-mudo")).replace(
+    "@COMMENT@", tokens_do_topo.token_do_topo("comment"))
 
 CSS_TELA = """
   .mc{--tipo:var(--purple)}
