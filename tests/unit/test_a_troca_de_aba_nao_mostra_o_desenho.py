@@ -180,10 +180,11 @@ def test_quem_apaga_a_espera_e_o_fim_do_pintar() -> None:
     corpo = _corpo_do_pintar()
     linha = ("document.documentElement.classList.remove("
              f"'{CLASSE_DA_ESPERA}', 'hef-sem-resposta');")
-    carregando = f"document.documentElement.classList.remove('{CLASSE_DO_CARREGANDO}');"
+    carregando = [f"if(document.documentElement.classList.contains('{CLASSE_DO_CARREGANDO}'))",
+                  f"document.documentElement.classList.remove('{CLASSE_DO_CARREGANDO}');"]
     assert linha in corpo, "o `pintar` não devolve mais a página à tela"
     depois = corpo.rstrip()[corpo.index(linha) + len(linha):].split()
-    assert depois in ([], [carregando]), (
+    assert depois in ([], carregando), (
         f"a espera tem de sair DEPOIS de tudo escrito, no fim do `pintar`; depois veio {depois}")
     assert f"if(document.documentElement.classList.contains('{CLASSE_DA_ESPERA}'))" in corpo
 
