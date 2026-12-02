@@ -235,11 +235,13 @@ def _no_ar(u: str, adaptador: str, ponte: str | None = None) -> dict[str, Any]:
             "adaptador": adaptador, "ponte_do_radio": ponte}
 
 
-def _plano(controles: list[dict[str, Any]], adaptadores: tuple[str, ...]) -> Any:
+def _plano(controles: list[dict[str, Any]], adaptadores: tuple[str, ...],
+           n_max: int | None = None) -> Any:
     from hefesto_dualsense4unix.integrations import plano_de_radio
 
     planos = plano_de_radio.plano_por_adaptador(
-        controles, adaptadores=adaptadores, listar=lambda _p: [], raiz="/nao/existe")
+        controles, adaptadores=adaptadores, n_max=n_max, listar=lambda _p: [],
+        raiz="/nao/existe")
     return plano_de_radio.ordem_de_redistribuicao(planos)
 
 
@@ -295,7 +297,7 @@ def test_as_pontes_alem_do_limite_continuam_na_frente() -> None:
     """Três pontes num adaptador que comporta duas: a ordem é a das pontes, e"""
     mesa = [_no_ar(VERMELHO, SALA, "som"), _no_ar(AZUL, SALA, "som"),
             _no_ar(VERDE, SALA, "haptica"), _no_ar(ROXO, SALA)]
-    ordem = _plano(mesa, (SALA, QUARTO, VARANDA))
+    ordem = _plano(mesa, (SALA, QUARTO, VARANDA), n_max=2)
     assert ordem is not None
     assert (ordem.controle, ordem.modo) == (rm.uniq(VERDE), "haptica")
     assert ordem.pontes_na_origem_depois == 2
@@ -338,6 +340,7 @@ def a08(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
     monkeypatch.setattr(em_fundo, "_FUNDO", {})
     monkeypatch.setattr(a08_conexoes, "_ABERTO", {})
+    monkeypatch.setattr(a08_conexoes, "_FECHADOS", set())
     monkeypatch.setattr(a08_conexoes, "_CENA_NA_TELA", {})
     monkeypatch.setattr(a08_conexoes, "_SALA_NA_TELA", {})
     monkeypatch.setattr(a08_conexoes, "_CHEGADAS", {})
@@ -412,16 +415,25 @@ def test_a_lotacao_conta_as_pontes_e_nao_os_controles(
     cena = _cena(a08, _estado(onde))
     direita = next(lug for lug in cena["lugares"] if lug["id"] == _id(ADAPTADORES_DA_TELA[1]))
     cartao = a08.html_do_lugar(direita, cena)
-    assert '0/2</span>' in cartao
-    assert 'title="Controles com som ou vibração: 0 de 2"' in cartao
+    teto = a08.n_max_do_lugar(cena, direita["id"])
+    assert cartao.count('<i class="cheia') == 0
+    assert cartao.count('<i class="livre"></i>') == teto
+    assert f'data-dica="0 de {teto} com som e vibração' in cartao
 
     com_som = _cena(a08, _estado(onde, pontes={c: "som" for c in onde}))
     direita = next(lug for lug in com_som["lugares"]
                    if lug["id"] == _id(ADAPTADORES_DA_TELA[1]))
     cartao = a08.html_do_lugar(direita, com_som)
-    assert f"{quantos}/2</span>" in cartao
-    if quantos > 2:
-        assert "estourou" in cartao and "Passou do limite" in cartao
+    teto = a08.n_max_do_lugar(com_som, direita["id"])
+    assert cartao.count('<i class="cheia') == quantos
+    assert f'data-dica="{quantos} de {teto} com som e vibração' in cartao
+    assert teto >= quantos and 'class="lotacao passou"' not in cartao, (
+        "desde 02/12/2026 os quatro cabem num adaptador, pela conta medida")
+
+    monkeypatch.setattr(a08, "PONTES_POR_ADAPTADOR", 2)
+    apertado = a08.html_do_lugar(direita, com_som)
+    assert ('class="lotacao passou"' in apertado) is (quantos > 2)
+    assert ('<b class="teto"></b>' in apertado) is (quantos > 2)
 
 
 @pytest.mark.parametrize("quantos", [2, 3, 4])
@@ -548,8 +560,9 @@ def test_o_teclado_de_baixo_consumo_tem_o_desenho_do_teclado(
 
 
 def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> None:
-    """O rótulo da pista do rádio vizinho: declarado, o tipo dele; lido pelo kernel, o
-    desenho do que ele leu; sem ninguém que saiba, o «?» — e a antena nunca."""
+    """O rótulo da pista do rádio vizinho: declarado, o tipo dele; lido pelo kernel, o desenho
+    do que ele leu; sem ninguém que saiba, não vira linha (D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA)
+    — e a antena nunca."""
     cena = {"lugares": [{"id": "L1", "nome": "Sala"}], "aparelhos": [], "vizinhos": [
         {"id": "046d:c52b", "tipo": "", "nome": "", "sugestao": "Teclado",
          "sugestao_tipo": "teclado", "lido": "Teclado"},
@@ -557,11 +570,12 @@ def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> No
          "sugestao_tipo": ""},
         {"id": "1234:5678", "tipo": "", "nome": "", "sugestao": "", "sugestao_tipo": ""},
     ]}
-    rotulos = re.findall(r'<button class="rotulo vizinho".*?</button>', a08.html_dos_canais(cena))
-    assert len(rotulos) == 3
+    canais = a08.html_dos_canais(cena)
+    rotulos = re.findall(r'<button class="rotulo vizinho".*?</button>', canais)
+    assert len(rotulos) == 2
     assert "#rd-teclado" in rotulos[0]
     assert "#rd-wifi" in rotulos[1]
-    assert "#rd-ajuda" in rotulos[2]
+    assert "#rd-ajuda" not in canais and "1234:5678" not in canais
     assert all("#rd-radio" not in r for r in rotulos)
 
 
@@ -577,16 +591,19 @@ def test_o_nome_segue_o_controle_e_o_numero_segue_o_daemon(
     estado = _estado({VERMELHO: 0, AZUL: 0})
     cena = _cena(a08, estado, jogadores={VERMELHO: 4, AZUL: 1, VERDE: 2, ROXO: 3})
     vermelho = next(a for a in cena["aparelhos"] if a["id"] == rm.uniq(VERMELHO))
-    assert a08.nome_na_conexoes(vermelho) == "Vermelhinho ● Cosmic Red ● P4"
+    assert a08.nome_na_conexoes(vermelho) == "Vermelhinho"
+    assert vermelho["jogador"] == 4
     linha = _linha(a08, cena, VERMELHO)
-    assert 'value="Vermelhinho"' in linha and "● Cosmic Red ● P4" in linha
+    assert "Vermelhinho" in linha and "Reserva" not in linha
+    assert "● Cosmic Red" not in linha and "P4" not in linha, (
+        "desde 02/12/2026 a linha da Conexões leva só o nome dado")
 
     cena = _cena(a08, estado, jogadores={VERMELHO: 3, AZUL: 1, VERDE: 2, ROXO: 4})
     vermelho = next(a for a in cena["aparelhos"] if a["id"] == rm.uniq(VERMELHO))
-    assert a08.nome_na_conexoes(vermelho) == "Vermelhinho ● Cosmic Red ● P3"
+    assert (a08.nome_na_conexoes(vermelho), vermelho["jogador"]) == ("Vermelhinho", 3)
     azul = next(a for a in cena["aparelhos"] if a["id"] == rm.uniq(AZUL))
-    assert a08.nome_na_conexoes(azul) == "Player 1 ● White ● P1"
-    assert "Vermelhinho ● Cosmic Red ● P3" in a08.html_dos_moldes(cena)
+    assert a08.nome_na_conexoes(azul) == "White", "sem nome dado, a cor do plástico"
+    assert "Vermelhinho" in a08.html_dos_moldes(cena)
 
 
 def test_renomear_escreve_o_nome_em_todo_adaptador_que_conhece_o_controle(
@@ -630,14 +647,22 @@ def test_com_um_adaptador_so_a_caixa_nasce_e_fica_aberta(
     _montar(a08, monkeypatch, adaptadores=1)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
     unico = cena["lugares"][0]
-    assert cena["aberto"] == unico["id"]
-    assert 'class="lugar aberto"' in a08.html_do_lugar(unico, cena)
+    aberta = re.compile(r'^<div class="lugar cor-[a-z]+ aberto"')
+    assert aberta.match(a08.html_do_lugar(unico, cena))
     a08.abrir_adaptador(None, {"alvo": unico["id"]}, None)
-    assert _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))["aberto"] == unico["id"]
+    cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
+    assert aberta.match(a08.html_do_lugar(cena["lugares"][0], cena)), "a caixa única fechou"
 
     _montar(a08, monkeypatch, adaptadores=2)
     cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
-    assert cena["aberto"] is None
+    assert not cena["fechados"]
+    assert all(aberta.match(a08.html_do_lugar(lug, cena)) for lug in cena["lugares"]), (
+        "no desenho 2A todo adaptador com aparelho nasce aberto")
+    primeiro = cena["lugares"][0]["id"]
+    a08.abrir_adaptador(None, {"alvo": primeiro}, None)
+    cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 1}))
+    assert [bool(aberta.match(a08.html_do_lugar(lug, cena))) for lug in cena["lugares"]] == [
+        False, True], "a seta fecha só o próprio adaptador"
 
 
 def test_a_ordem_que_o_usuario_arrasta_fica_gravada(
@@ -897,7 +922,7 @@ def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
     cena = _cena(a08, estado)
 
     destino = _id(ordem.destino)
-    assert cena["aberto"] is None
+    assert not cena["fechados"]
     cartao = a08.html_do_lugar(next(lug for lug in cena["lugares"] if lug["id"] == destino),
                                cena)
     assert 'class="lampada"' in cartao
@@ -905,6 +930,8 @@ def test_a_lampada_aparece_sem_o_usuario_abrir_caixa_nenhuma(
     assert f'data-destino="{destino}"' in dicas and ">Mover</button>" in dicas
 
     a08.abrir_adaptador(None, {"alvo": destino}, None)
-    assert _cena(a08, estado)["aberto"] == destino
+    assert _cena(a08, estado)["fechados"] == {destino}
     a08.abrir_adaptador(None, {"alvo": _id(ADAPTADORES_DA_TELA[1])}, None)
-    assert _cena(a08, estado)["aberto"] == _id(ADAPTADORES_DA_TELA[1])
+    assert _cena(a08, estado)["fechados"] == {destino, _id(ADAPTADORES_DA_TELA[1])}
+    a08.abrir_adaptador(None, {"alvo": destino}, None)
+    assert _cena(a08, estado)["fechados"] == {_id(ADAPTADORES_DA_TELA[1])}

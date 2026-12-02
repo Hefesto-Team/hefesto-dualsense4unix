@@ -3556,7 +3556,8 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
                    f'data-alvo="{lid}">{_ic("lampada")}</button>')
     vazio = (not moradores and not lampada
              and cena.get("destino_do_conectar") != lug["id"])
-    aberto = str(lug["id"]) not in (cena.get("fechados") or ()) and not vazio
+    unica = len(cena.get("lugares") or ()) == 1
+    aberto = (unica or str(lug["id"]) not in (cena.get("fechados") or ())) and not vazio
     cor = cor_do_adaptador(cena, str(lug["id"]))
     classes = ["lugar", f"cor-{cor}"]
     if len(pontes) > n_max_do_lugar(cena, str(lug["id"])):
@@ -3573,12 +3574,12 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
     nome = str(lug.get("nome") or "")
     largura = max(len(nome or NOMEAR) + 2, 10)
     chegou = " ".join(sorted(_x(c) for c in lug.get("chegou") or ()))
-    unica = len(cena.get("lugares") or ()) == 1
     if vazio:
         ver = NADA_NO_ADAPTADOR
-    seta = (f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" title="{ver}" '
-            f'aria-label="{ver}" data-gesto="abrir-adaptador" data-alvo="{lid}"'
-            f'{" disabled" if vazio else ""}><span aria-hidden="true">▾</span></button>')
+    seta = "" if unica else (
+        f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" title="{ver}" '
+        f'aria-label="{ver}" data-gesto="abrir-adaptador" data-alvo="{lid}"'
+        f'{" disabled" if vazio else ""}><span aria-hidden="true">▾</span></button>')
     arrasta = "" if unica else ' draggable="true" title="Arraste para mudar a ordem"'
     topo = (
         f'<div class="lugar-topo"{arrasta}>' + seta
@@ -5603,6 +5604,8 @@ def _aparelho_na_tela(alvo: str) -> dict[str, Any]:
 def abrir_adaptador(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """A seta do adaptador: fecha ou reabre as linhas dele, sem mexer nos outros."""
     lid = str(_lugar_na_tela(o)["id"])
+    if len(_CENA_NA_TELA.get("lugares") or ()) == 1:
+        return {"armou": True}
     if lid in _FECHADOS:
         _FECHADOS.discard(lid)
     else:
