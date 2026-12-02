@@ -5,7 +5,7 @@
       "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26765,
+      "piso": 26764,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -29,7 +29,7 @@
         "app/actions/rumble_actions.py": 88,
         "app/actions/status_actions.py": 78,
         "app/alvo_de_edicao.py": 65,
-        "app/audio_saida.py": 218,
+        "app/audio_saida.py": 217,
         "app/draft_config.py": 160,
         "app/gui_prefs.py": 17,
         "app/ipc_bridge.py": 293,
