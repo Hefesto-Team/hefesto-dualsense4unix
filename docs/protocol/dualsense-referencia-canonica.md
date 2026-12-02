@@ -894,7 +894,7 @@ em `:1514`, diz que a faixa aceita parece ser `[0x3d..0x64]`.)
   e o `0x11` não é opcional. **O que o produto escreve é o `0x36` combinado**,
   de 398 B, com os quatro blocos num quadro só (`0x11`, `0x10`, `0x12` e o som
   em `0x13`/`0x16`), desde 03/10/2026, provado no aparelho:
-  `integrations/alto_falante_bt.py:550` (`DEGRAU_COMBINADO`).
+  `integrations/alto_falante_bt.py:551` (`DEGRAU_COMBINADO`).
 
 > **NOTA DATADA — 11/08/2026: CONTRADIÇÃO INTERNA EM ABERTO, e não é a que
 > parece.**
@@ -1500,7 +1500,7 @@ A medição completa, com as cinco janelas e as medianas, está em
 **O que o SDL declara ao jogo — MEDIDO em 02/11/2026** (a Forja, sobre a SDL3
 3.4.14 que a Steam distribui): DualSense por USB 250 Hz, por Bluetooth 1000 Hz, e
 **Edge por USB 1000 Hz**. O gamepad virtual deste projeto se declara **Edge**
-(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, `integrations/uhid_gamepad.py:125`), e o jogo vê 1000 Hz
+(`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono, `integrations/uhid_gamepad.py:127`), e o jogo vê 1000 Hz
 declarados.
 
 **O que o pad virtual entrega — desde 03/11/2026, toda amostra do físico.** Pelo
@@ -1741,15 +1741,15 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 > |---|---|---|
 > | lê o byte 53 do report cru do físico | `core/physical_report_reader.py:327` (`extract_jack_status`), offset (`JACK_STATUS_OFFSET`) em `:54` | **ALTA** — lido no código |
 > | entrega ao vpad na borda | `core/physical_report_reader.py:955-990` (`_observe_jack`) | **ALTA** |
-> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1350` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:286` | **ALTA** |
-> | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1336`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
+> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1352` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:288` | **ALTA** |
+> | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1338`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
 >
 > **(2) A conclusão estava INVERTIDA — e este é o erro mais perigoso dos
 > dois**, porque sobreviveria mesmo se a cura nunca tivesse sido feita. Os bits
 > são de **detecção**: `HP_DETECT` **ligado** significa *"há fone"*. Com o byte
 > em `0x00`, o vpad não anunciava *"fone e microfone sempre plugados"* —
 > anunciava **"nada plugado"**, que é o oposto. O código diz isso com todas as
-> letras em `integrations/uhid_gamepad.py:232-234`: *"O valor neutro do byte
+> letras em `integrations/uhid_gamepad.py:234-236`: *"O valor neutro do byte
 > 53: nada plugado, nada mudo (...) é honesto, porque 'não sei' e 'não há'
 > levam o jogo à mesma decisão (usar o alto-falante do controle)"*.
 >
@@ -1780,7 +1780,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 >
 > A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num
 > nibble. E este byte também é espelhado ao vpad desde 09/08
-> (`integrations/uhid_gamepad.py:1361` `forward_battery`, saindo em `:1310`,
+> (`integrations/uhid_gamepad.py:1363` `forward_battery`, saindo em `:1310`,
 > offset `_STATUS_OFFSET = 52` em `:254`) — a mesma leva do byte 53.
 >
 > **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de

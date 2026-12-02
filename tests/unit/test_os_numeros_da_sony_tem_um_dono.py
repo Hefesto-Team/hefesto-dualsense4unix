@@ -102,6 +102,18 @@ def test_a_forma_em_texto_conta_na_segunda_catraca_e_a_docstring_e_o_comentario_
     assert catraca.main(["--raiz", str(raiz), "--piso", "0", "--piso-do-texto", "5"]) == 0
 
 
+def test_o_prefixo_do_pad_conta_com_dois_pontos_e_a_frente_de_um_endereco(tmp_path: Path) -> None:
+    raiz = _arvore(
+        tmp_path,
+        modulo=(
+            'MAC = "02:fe"\nCHAVE = "02fe0000000"\n'
+            'FAIXA = ("aabbcc", "02fe00")\nOUTRO = "a02fe"\n'
+        ),
+    )
+
+    assert [numero for _, numero in catraca.linhas_com_a_forma_em_texto(raiz)] == [1, 2, 3]
+
+
 def test_o_inteiro_da_sony_fica_com_a_primeira_catraca_so(tmp_path: Path) -> None:
     raiz = _arvore(tmp_path, modulo="VID = 0x054C\nPID = 0x2009\n")
 
