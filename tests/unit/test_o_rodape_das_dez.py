@@ -134,11 +134,15 @@ def test_cancelar_o_seletor_nao_e_erro(casa, ctx):
     assert p.chamadas[0][0] == "escolher_arquivo"
 
 
-def test_aplicar_e_salvar_recusam_sem_perfil_ativo(ctx):
-    """E recusam DIZENDO o que fazer — a frase é parte do contrato."""
-    for nome in ("aplicar", "salvar"):
-        p = PonteDeMentira()
-        with pytest.raises(ValueError, match=r"[Pp]erfil"):
-            _g(nome)(ctx, {}, p)
-        assert not any(c[0] == "profile_reaplicar" for c in p.chamadas), (
-            f"{nome} recusou e chamou o daemon assim mesmo")
+def test_aplicar_recusa_sem_perfil_ativo(ctx):
+    """E recusa DIZENDO o que fazer — a frase é parte do contrato.
+
+    O Salvar sem perfil ativo deixou de recusar em a9d8b63de (D-0112-QUEM-MANDA-NO-CONTROLE):
+    grava no computador, medido em
+    `test_o_freestyle_vale_em_todo_caminho.test_sem_perfil_ativo_o_salvar_grava_no_computador_e_nao_inventa_perfil`.
+    """
+    p = PonteDeMentira()
+    with pytest.raises(ValueError, match=r"[Pp]erfil"):
+        _g("aplicar")(ctx, {}, p)
+    assert not any(c[0] == "profile_reaplicar" for c in p.chamadas), (
+        "aplicar recusou e chamou o daemon assim mesmo")
