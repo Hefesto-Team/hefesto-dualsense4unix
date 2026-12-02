@@ -53,23 +53,28 @@ def _constante(arquivo: Path, nome: str) -> Any:
     raise LookupError(f"{nome} não está em {arquivo}")
 
 
-@functools.cache
-def _mascarador() -> Callable[[str], str]:
-    """A máscara da casa (`core/formas_do_endereco.py`), lida do arquivo, só com a biblioteca padrão.
-
-    O fluxo roda `python3` puro, sem as dependências do produto: o módulo da máscara importa só a
-    biblioteca padrão, e o prefixo do controle virtual, que ele leria do `uhid_gamepad` (e com ele
-    o produto inteiro), vem das duas constantes do arquivo.
-    """
-    caminho = PACOTE / "core" / "formas_do_endereco.py"
-    spec = importlib.util.spec_from_file_location("formas_do_endereco_da_triagem", caminho)
+def _modulo_da_biblioteca_padrao(caminho: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(f"{caminho.stem}_da_triagem", caminho)
     assert spec and spec.loader
     modulo = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = modulo
     spec.loader.exec_module(modulo)
-    uhid = PACOTE / "integrations" / "uhid_gamepad.py"
-    primeiro, segundo = _constante(uhid, "VPAD_MAC_PREFIXO").lower().split(":")
-    bit = _constante(uhid, "_VPAD_MAC_BIT_DERIVADO")
+    return modulo
+
+
+@functools.cache
+def _mascarador() -> Callable[[str], str]:
+    """A máscara da casa (`core/formas_do_endereco.py`), lida do arquivo, só com a biblioteca padrão.
+
+    O fluxo roda `python3` puro, sem as dependências do produto: o módulo da máscara e o dono do
+    prefixo do controle virtual (`core/numeros_da_sony.py`) importam só a biblioteca padrão, e o
+    bit do MAC derivado, que a máscara leria do `uhid_gamepad` (e com ele o produto inteiro), vem
+    da constante do arquivo.
+    """
+    modulo = _modulo_da_biblioteca_padrao(PACOTE / "core" / "formas_do_endereco.py")
+    sony = _modulo_da_biblioteca_padrao(PACOTE / "core" / "numeros_da_sony.py")
+    primeiro, segundo = sony.PREFIXO_DO_MAC_DO_PAD.lower().split(":")
+    bit = _constante(PACOTE / "integrations" / "uhid_gamepad.py", "_VPAD_MAC_BIT_DERIVADO")
     modulo.__dict__["_o_virtual"] = lambda: ((primeiro, segundo), bit)
     return modulo.mascarar  # type: ignore[no-any-return]
 
