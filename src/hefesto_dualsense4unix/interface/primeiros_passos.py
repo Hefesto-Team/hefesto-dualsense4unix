@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Os primeiros passos de quem acabou de instalar: a janela, a faixa e a página.
+"""Os primeiros passos de quem acabou de instalar: a janela e a página.
 
-Puro: recebe uma :class:`Vista` e devolve HTML. A janela passo a passo e a faixa nascem por cima da
+Puro: recebe uma :class:`Vista` e devolve HTML. A janela passo a passo nasce por cima da
 aba aberta (``JS_DA_CAIXA``); a página ``primeiros-passos.html`` nasce do mockup que
 :mod:`pagina_dos_primeiros_passos` grava, e o produto troca o miolo da página.
 """
@@ -588,17 +588,6 @@ def janela_das_entradas(v: Vista) -> str:
         '<div class="bv-rod"><button class="pular" data-gesto="bv-fechar-entradas">Fazer depois'
         '</button><button class="bv-btn principal" data-gesto="bv-medi-todas">Já medi todas'
         '</button></div></div></div>')
-
-
-def faixa(faltam: int) -> str:
-    """A faixa no topo: quantos passos faltam, o «Ver» que leva à página e o × que a esconde."""
-    if faltam <= 0:
-        return ""
-    frase = ("Falta 1 passo" if faltam == 1 else f"Faltam {faltam} passos")
-    return (f'<div id="bv-faixa"><span class="g">○</span><span>{frase} para terminar a '
-            f'instalação</span><a class="bv-btn" href="{PAGINA}">Ver</a>'
-            f'<button class="bv-x" data-gesto="bv-sem-faixa" aria-label="Esconder" '
-            f'data-dica="Volta em {_e(VOLTA)}">×</button></div>')
 
 
 def pagina_dos_primeiros_passos(v: Vista, voltar: str = "") -> str:
