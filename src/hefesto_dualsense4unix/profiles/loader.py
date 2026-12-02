@@ -571,7 +571,7 @@ def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
         if marker.exists():
             return []
         levados = _levar_os_soltos_aos_jogos()
-        with contextlib.suppress(Exception):
+        with contextlib.suppress(OSError):
             escrever_inteiro(marker, "done\n")
     return levados
 
