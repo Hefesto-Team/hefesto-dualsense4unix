@@ -90,7 +90,7 @@ def test_so_se_anima_o_que_o_compositor_move(chave: str) -> None:
         assert not pesadas, f"{chave}: @keyframes {nome} anima {pesadas}, que repinta"
     for lista in re.findall(r"transition:([^;}]*)", folha):
         props = {p.split()[0] for p in lista.split(",")}
-        assert props <= {"opacity", "display"}, f"{chave}: transição de {props}"
+        assert props <= LEVES | {"display"}, f"{chave}: transição de {props}"
 
 
 @pytest.mark.parametrize("chave", sorted(mv.DIRECOES))
