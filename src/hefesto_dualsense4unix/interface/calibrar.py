@@ -67,6 +67,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde
 import monta
 import caixa_da_janela
+from tokens_do_topo import token_do_topo
 
 from hefesto_dualsense4unix.core.roteador_de_movimento import (
     SEGUNDOS_DO_ZERO,
@@ -231,7 +232,7 @@ CSS = """
     --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
     --fundo-da-pagina:#11121a;
     --border-sutil:#343746; --border-forte:#44475a; --linha:#53576f;
-    --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:#9a9eb8; --comment:#8896c4;
+    --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:@TEXTO_MUDO@; --comment:@COMMENT@;
     --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
     --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555;
     --sel-bg:rgba(189,147,249,.16);
@@ -440,6 +441,8 @@ CSS = """
   #v-sinal:checked ~ .passos .passo:nth-child(2) .n,
   #v-inicio:checked ~ .passos .passo:nth-child(3) .n{border-color:var(--purple)}
 """
+CSS = CSS.replace("@TEXTO_MUDO@", token_do_topo("texto-mudo")).replace(
+    "@COMMENT@", token_do_topo("comment"))
 
 
 moldura = caixa_da_janela.moldura
