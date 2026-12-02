@@ -994,53 +994,43 @@ def veredito(respostas: dict[str, str]) -> str:
     return "parcial"
 
 
-_A_PAGINA_DO_MAPA = ("src/hefesto_dualsense4unix/interface/paginas/"
-                     "mapa-do-controle.html")
+_AS_TINTAS_DO_TRACO = (
+    "svg[data-colorway]{--app-bg:#21222c;--branco:#ffffff;--led-aceso:#e8ecf5;"
+    "--led-apagado:#4a4f5c;--luz-apagada:#3f4350;--sem-plastico:#3a3f4b}")
 
+_O_TRACO_DE_UM_DESENHO = """\
+svg[data-colorway] .peca, svg[data-colorway] .corpo{stroke:none}
+svg[data-colorway] g[id^="{pref}-"]:not([id^="{pref}-glifo"]):not(.sobre):not(.alvo) > \
+:is(rect, path, circle, ellipse, polygon){fill:var(--z-casca-solida, var(--sem-plastico))}
+svg[data-colorway] #{pref}-lightbar{color:var(--luz-apagada)}
+svg[data-colorway] #{pref}-lightbar *{fill:var(--luz, currentColor)}
+svg[data-colorway] #{pref}-led-jogador rect{fill:var(--led-apagado)}
+svg[data-colorway] #{pref}-led-jogador rect.led-on{fill:var(--led-aceso)}
+svg[data-colorway] .sem-tinta{fill:none !important;stroke:none !important}
+svg[data-colorway] #{pref}-corpo .peca, svg[data-colorway] #{pref}-corpo .corpo\
+{stroke:var(--z-casca-solida, var(--sem-plastico));stroke-width:.42;\
+stroke-linejoin:round;stroke-linecap:round}
+svg[data-colorway] .oculta{opacity:0 !important}
+svg[data-colorway] .peca.cheia{stroke:var(--app-bg);stroke-width:.4;paint-order:stroke}"""
 
-def _regras_de_estilo(texto: str) -> list[tuple[str, str]]:
-    """As regras `seletor {corpo}` dos blocos de estilo, sem os comentários."""
-    fora: list[tuple[str, str]] = []
-    for bloco in re.findall(r"<style[^>]*>(.*?)</style>", texto, re.S):
-        limpo = re.sub(r"/\*.*?\*/", "", bloco, flags=re.S)
-        for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", limpo):
-            fora.append((" ".join(m.group(1).split()), m.group(2).strip()))
-    return fora
+_O_TRACO_DAS_CAMADAS = """\
+.sobre{color:var(--branco);opacity:1;pointer-events:none;--pena:.35}
+.sobre *:not([fill="none"]):not(title){fill:currentColor !important}
+.sobre [stroke]:not([stroke="none"]){stroke:currentColor !important}
+.sobre text, .sobre tspan{fill:currentColor !important}
+.sobre svg{overflow:visible}
+.sobre [stroke-width]{stroke-width:calc(var(--pena) * 32 / var(--lado))}"""
 
 
 def folha_do_desenho(prefixos: Sequence[str]) -> str:
-    """As regras que PINTAM O DESENHO — perguntadas à página que as escreve."""
-    texto = (RAIZ / _A_PAGINA_DO_MAPA).read_text(encoding="utf-8")
-    regras = _regras_de_estilo(texto)
-    do_desenho = [(sel, corpo) for sel, corpo in regras
-                  if (sel.startswith(".ds ") or sel.startswith(".sobre"))
-                  and ":hover" not in sel]
-    if not any("var(--z-casca-solida" in corpo for _, corpo in do_desenho):
-        raise RuntimeError(
-            f"o desenho perdeu a folha do traço em {_A_PAGINA_DO_MAPA} — a mesa "
-            f"lê de lá e não tem cópia própria")
-    usadas = {m for _, corpo in do_desenho
-              for m in re.findall(r"var\((--[\w-]+)", corpo)}
-    da_casa = {"--z-casca-solida", "--luz", "--realce"}
-    declara = {}
-    for sel, corpo in regras:
-        if sel not in (":root", "html", ":root,html"):
-            continue
-        for nome, valor in re.findall(r"(--[\w-]+)\s*:\s*([^;]+)", corpo):
-            declara[nome] = valor.strip()
-    faltam = {n: declara[n] for n in sorted(usadas - da_casa) if n in declara}
-    linhas = []
-    if faltam:
-        linhas.append("svg[data-colorway]{"
-                      + ";".join(f"{n}:{v}" for n, v in faltam.items()) + "}")
-    for sel, corpo in do_desenho:
-        for pref in prefixos:
-            alvo = ", ".join(
-                parte.strip().replace(".ds ", "svg[data-colorway] ")
-                .replace("mp-", f"{pref}-")
-                for parte in sel.split(","))
-            linhas.append(f"{alvo}{{{corpo}}}")
-    return "\n".join(linhas)
+    """As regras que pintam os desenhos da mesa: o plástico cheio, o contorno na cor dele e as camadas.
+
+    A folha é da mesa desde 02/12/2026: o Mapa do controle passou ao desenho em contorno dos
+    cartões, e a mesa segue com a pintura que os testes da mesa medem.
+    """
+    return "\n".join([_AS_TINTAS_DO_TRACO,
+                      *(_O_TRACO_DE_UM_DESENHO.replace("{pref}", p) for p in prefixos),
+                      _O_TRACO_DAS_CAMADAS])
 
 
 def desenhos(teste: Teste, mesa: dict[str, Any]) -> dict[str, str]:
