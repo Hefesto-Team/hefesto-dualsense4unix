@@ -71,6 +71,7 @@ def test_o_dono_diz_as_formas_em_texto_e_os_pares_dos_outros_fabricantes() -> No
     assert dono.PAR_NINTENDO_PRO == (0x057E, 0x2009)
     assert dono.PAR_NINTENDO_PRO_TEXTO == "057e:2009"
     assert dono.PREFIXO_DO_UNIQ_DO_PAD == "02fe"
+    assert dono.PREFIXO_DO_MAC_DO_PAD == "02:fe"
 
 
 def test_quem_copiava_a_identidade_passou_a_importar_o_dono() -> None:
@@ -91,6 +92,13 @@ def test_quem_copiava_a_identidade_passou_a_importar_o_dono() -> None:
     assert nintendo == dono.PAR_NINTENDO_PRO
     prefixo = dono.PREFIXO_DO_UNIQ_DO_PAD
     assert hidraw_broker.VPAD_UNIQ_PREFIX == pad_usb.VPAD_UNIQ_PREFIXO == prefixo
+    from hefesto_dualsense4unix.core import faixa_sintetica
+    from hefesto_dualsense4unix.integrations import uhid_gamepad
+    from hefesto_dualsense4unix.profiles import schema
+
+    assert uhid_gamepad.VPAD_MAC_PREFIXO is dono.PREFIXO_DO_MAC_DO_PAD
+    assert schema.chave_do_jogador(3) == uhid_gamepad.player_mac(3).replace(":", "")
+    assert f"{prefixo}00" in faixa_sintetica.FAIXAS_SINTETICAS
     assert hidraw_broker.PHYS_VENDOR == dono.VENDOR_SONY
     assert hidraw_broker.PHYS_PRODUCT == dono.PID_DUALSENSE
     assert hidraw_broker.VPAD_PRODUCT == dono.PID_DUALSENSE_EDGE
@@ -156,6 +164,7 @@ def test_os_reports_tem_dois_donos_e_quem_copiava_importa() -> None:
     )
     assert uhid_gamepad._STATUS_OFFSET == leitor.BATTERY_STATUS_OFFSET
     assert uhid_gamepad._BUTTONS2_OFFSET == leitor.BUTTONS2_OFFSET
+    assert uhid_gamepad._STATUS1_OFFSET == leitor.JACK_STATUS_OFFSET
     assert alto_falante_bt.TAMANHO_DO_DEGRAU[saida.BT_REPORT_ID] == saida.BT_REPORT_LEN
     degraus = alto_falante_bt.TAMANHO_DO_DEGRAU
     assert degraus[saida.AUDIO_OUTPUT_REPORT_ID] == saida.AUDIO_OUTPUT_REPORT_LEN

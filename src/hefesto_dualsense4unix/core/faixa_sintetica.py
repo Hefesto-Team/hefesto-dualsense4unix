@@ -31,7 +31,9 @@ LOCAL são, por construção, de aparelho nenhum — ver
 
 from __future__ import annotations
 
-FAIXAS_SINTETICAS: tuple[str, ...] = ("aabbcc", "02fe00", "e8473a")
+from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
+
+FAIXAS_SINTETICAS: tuple[str, ...] = ("aabbcc", f"{PREFIXO_DO_UNIQ_DO_PAD}00", "e8473a")
 
 
 def _canonico(addr: str) -> str:

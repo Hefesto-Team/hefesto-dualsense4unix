@@ -4,11 +4,9 @@
 O mesmo ID, tamanho ou offset de report estava escrito à mão no backend, no uhid, no áudio por rádio e no alto-falante;
 um tamanho errado é descartado pelo firmware sem erro, e uma função morre só no rádio. A catraca conta as atribuições
 de módulo, fora dos dois donos, cujo NOME fala de report (`*_REPORT_ID|LEN|SIZE|USB|BT`, `*_FEATURE_ID|SIZE`,
-`*_PAYLOAD_SIZE`, `*_STATUS_OFFSET`, `*_BUTTONS2_OFFSET`, `COMPRIMENTO_DO_REPORT`, `TAMANHO_DO_DEGRAU`) e cujo valor traz
-um inteiro escrito à mão. Atribuição que só deriva de um nome importado do dono não conta. O piso é a conta de hoje e só
-desce: acima reprova (copie do dono); abaixo também, pedindo para BAIXAR o piso.
-
-Sem `src/` não há o que contar: sai «NÃO MEDIDO» na primeira linha, que o `portoes.sh` não conta como verde.
+`*_PAYLOAD_SIZE`, `*_STATUS_OFFSET`, `*_STATUS1_OFFSET`, `*_BUTTONS2_OFFSET`, `COMPRIMENTO_DO_REPORT`,
+`TAMANHO_DO_DEGRAU`) e cujo valor traz um inteiro escrito à mão; o que só deriva de nome importado do dono não conta.
+O piso só desce: acima reprova (copie do dono); abaixo também, pedindo para BAIXAR. Sem `src/`: «NÃO MEDIDO».
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ PISO = 1
 NOME_DE_REPORT = re.compile(
     r"(?i)^_?(?:[a-z0-9]+_)*(?:report_(?:id|len|size|length|usb|bt)(?:_[a-z]+)?"
     r"|feature_(?:id|size|sizes)"
-    r"|payload_(?:usb_)?size|status_offset|buttons2_offset)$"
+    r"|payload_(?:usb_)?size|status1?_offset|buttons2_offset)$"
     r"|^comprimento_do_report$|^tamanho_do_degrau$"
 )
 

@@ -48,6 +48,7 @@ def _arvore(tmp_path: Path, **arquivos: str) -> Path:
         "_FIRMWARE_FEATURE_SIZE: int = 64",
         "_INPUT_PAYLOAD_SIZE = 63",
         "_STATUS_OFFSET = 52",
+        "_STATUS1_OFFSET = 53",
         "_BUTTONS2_OFFSET = 9",
         "COMPRIMENTO_DO_REPORT = {1: 64, 2: 78}",
         "_FEATURE_SIZES = ((0x05, 41), (0x09, 20))",

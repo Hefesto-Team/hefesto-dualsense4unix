@@ -182,6 +182,7 @@ def test_o_quadro_e_a_taxa_chegam_ao_alto_falante_e_ao_tato_vivo_pelo_dono() -> 
 
     taxa = haptica_bt.TAXA_DE_ENTRADA
     assert alto_falante_bt.QUADROS_POR_BLOCO_HAPTICO == haptica_bt.QUADROS_POR_BLOCO
+    assert alto_falante_bt.AMOSTRAS_POR_QUADRO is haptica_bt.QUADROS_DA_FRENTE_NO_SOM
     assert haptica_bt.QUADROS_POR_BLOCO / taxa == alto_falante_bt.INTERVALO_DE_ENVIO_035
     assert taxa == alto_falante_bt.TAXA_DA_CAIXA_NO_CABO
     assert taxa == transiente_do_jogo.TAXA
@@ -258,6 +259,7 @@ AMOSTRAS = {
     "fio.hz_da_ponte": "HZ_DA_PONTE = 93.75",
     "fio.teto_da_vibracao_e_do_gatilho": "INTERVALO_MINIMO_S = 1.0 / 60.0",
     "fio.piso_da_volta": "INTERVALO_MINIMO_DA_VOLTA_S = 0.004",
+    "fio.quadro_do_som": "AMOSTRAS_POR_QUADRO = 480",
     "mesa.jogadores": "SLOTS: Final = 4",
     "mesa.vagas_do_gadget_usb": "MAX_PADS_USB = 8",
 }
@@ -271,7 +273,7 @@ def _linhas_do_registro() -> list[dict[str, str]]:
         return [registro for registro in leitor if registro["conceito"].startswith(prefixos)]
 
 
-def test_o_registro_tem_uma_registropor_conceito_do_fio_e_da_mesa() -> None:
+def test_o_registro_tem_uma_linha_por_conceito_do_fio_e_da_mesa() -> None:
     conceitos = [registro["conceito"] for registro in _linhas_do_registro()]
     assert sorted(conceitos) == sorted(AMOSTRAS)
     assert len(set(conceitos)) == len(conceitos)
