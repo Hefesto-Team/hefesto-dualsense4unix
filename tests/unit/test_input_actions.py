@@ -61,7 +61,7 @@ class TestHumanizacaoTeclado:
         from hefesto_dualsense4unix.app.actions.input_actions import humanize_button
 
         assert humanize_button("l1") == "L1"
-        assert humanize_button("create") == "Share / Create"
+        assert humanize_button("create") == "Share"
         assert humanize_button("touchpad_left_press") == "Touchpad — lado esquerdo"
         assert humanize_button("xpto") == "xpto"
 

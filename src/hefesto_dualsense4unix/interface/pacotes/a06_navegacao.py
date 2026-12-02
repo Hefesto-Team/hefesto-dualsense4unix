@@ -18,6 +18,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.core import keyboard_mappings as teclas
+from hefesto_dualsense4unix.core import nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
 
 from . import (
@@ -136,27 +137,32 @@ CAMPO_DA_COR = "cor-de-quem-navega"
 CHAVE_PRIMARIA = "primario"  # (noqa-acento)
 PREFIXO_DA_ACAO = "acao-"
 
+_DESTINOS_DA_TROCA: tuple[tuple[str, str], ...] = (
+    ("triangle", "triangle"),
+    ("circle", "circle"),
+    ("square", "square"),
+    ("cross", "cross"),
+    ("l1", "l1"),
+    ("r1", "r1"),
+    ("l2", "l2"),
+    ("r2", "r2"),
+    ("l3", "l3"),
+    ("l3_direcao", acoes.EIXO_ESQUERDO),
+    ("r3", "r3"),
+    ("r3_direcao", acoes.EIXO_DIREITO),
+    ("dpad_up", "dpad_up"),
+    ("dpad_right", "dpad_right"),
+    ("dpad_down", "dpad_down"),
+    ("dpad_left", "dpad_left"),
+    ("create", "create"),
+    ("options", "options"),
+    ("ps", remap.BOTAO_PS),
+)
+
 ROTULOS_DA_TROCA: dict[str, str] = {
-    "Triângulo": "triangle",
-    "Círculo": "circle",
-    "Quadrado": "square",
-    "Cruz": "cross",
-    "L1": "l1",
-    "R1": "r1",
-    "L2": "l2",
-    "R2": "r2",
-    "L3 (clique)": "l3",
-    "L3 (direção)": acoes.EIXO_ESQUERDO,
-    "R3 (clique)": "r3",
-    "R3 (direção)": acoes.EIXO_DIREITO,
-    "D-pad cima": "dpad_up",
-    "D-pad direita": "dpad_right",
-    "D-pad baixo": "dpad_down",
-    "D-pad esquerda": "dpad_left",
-    "Share": "create",
-    "Options": "options",
-    "Touchpad (clique)": remap.DESTINO_TOUCHPAD,
-    "PS": remap.BOTAO_PS,
+    **{nomes_dos_botoes.nome(botao): alvo for botao, alvo in _DESTINOS_DA_TROCA},
+    f"{nomes_dos_botoes.nome_da_peca('touchpad')} {nomes_dos_botoes.SUFIXO_DO_CLIQUE}":
+        remap.DESTINO_TOUCHPAD,
 }
 
 _SELECT_DO_TECLADO = re.compile(
@@ -222,11 +228,11 @@ def _o_teclado_em_palavras(ligado: bool, so_dentro: bool = False, sempre: bool =
 
 
 def _nome_do_botao(botao: str) -> str:
-    """`"l2"` → `"L2 (gatilho esquerdo)"`. O nome que o usuário lê, e é do MOTOR.
+    """`"l2"` → `"L2"`. O nome que o usuário lê, e é do MOTOR.
 
-    A tabela não se escreve aqui: `app/actions/input_actions.humanize_button` é dona dos vinte nomes
-    (KBD-01), e a GTK mostra os mesmos; as frases de recusa do "Guardar" mandavam o id cru (*"…sem
-    quem as atenda: touchpad_left_press"*).
+    A tabela não se escreve aqui: `core/nomes_dos_botoes` (a coluna `nome` do CSV das peças) é dona
+    dos vinte nomes (KBD-01); as frases de recusa do "Guardar" mandavam o id cru (*"…sem quem as
+    atenda: touchpad_left_press"*).
 
     **Os dois eixos continuam crus** (02/09/2026): `_nome_do_botao('r3_direcao')` e `('l3_direcao')`
     devolvem o id, pois são 22 botões em `acoes.BOTOES` e 20 nomes em `_BUTTON_LABELS` (falta a
@@ -1576,14 +1582,20 @@ def remover_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 
 ACESSIBILIDADE = "ac"
 BOTOES_DO_DIRECIONAL = ("dpad_up", "dpad_down", "dpad_left", "dpad_right")
+
+
+def _chip(botao: str) -> tuple[str, str, tuple[str, ...]]:
+    return (botao, nomes_dos_botoes.na_grade(botao), (botao,))
+
+
 AC_CHIPS: dict[str, tuple[tuple[str, str, tuple[str, ...]], ...]] = {
-    "ativacao.alternar": (("l1", "L1", ("l1",)), ("l2", "L2", ("l2",)),
-                          ("r1", "R1", ("r1",)), ("r2", "R2", ("r2",)),
-                          ("cross", "Cruz", ("cross",)), ("circle", "Círculo", ("circle",))),
+    "ativacao.alternar": (_chip("l1"), _chip("l2"),
+                          _chip("r1"), _chip("r2"),
+                          _chip("cross"), _chip("circle")),
     "ativacao.repetir": (("direcional", "Direcional", BOTOES_DO_DIRECIONAL),
-                         ("cross", "Cruz", ("cross",)), ("circle", "Círculo", ("circle",))),
-    "ativacao.travar": (("l1", "L1", ("l1",)), ("r1", "R1", ("r1",)),
-                        ("l2", "L2", ("l2",)), ("r2", "R2", ("r2",))),
+                         _chip("cross"), _chip("circle")),
+    "ativacao.travar": (_chip("l1"), _chip("r1"),
+                        _chip("l2"), _chip("r2")),
     "analogicos.inverter": (("y", "Eixo Y", ("ly", "ry")), ("x", "Eixo X", ("lx", "rx"))),
 }
 AC_EXCLUSIVAS = ("ativacao.alternar", "ativacao.repetir", "ativacao.travar")
