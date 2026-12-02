@@ -4,9 +4,8 @@
 Os controles aparecem pela cor do plástico (`blocos`); o que o desenho não endereça não se pinta.
 As linhas de botão gravam só a diferença do de fábrica em `Profile.button_actions`, e a página
 CARREGADA decide as palavras da «Função do teclado» (`_o_que_a_pagina_oferece`). O «Perfil Jogo -
-Navegação» e os gestos do PS moram no `maquina.json`; «Permitir navegação» acende e apaga, cada
-uma sozinha, a Interna, a Steam (o Big Picture) e o Uso geral. O PS sozinho é a linha PS de «Os
-botões no computador».
+Navegação» e os gestos do PS moram no `maquina.json`; «Permitir navegação» tem três pílulas soltas.
+O PS sozinho é a linha PS de «Os botões no computador».
 
 Recusa na tela: `RuntimeError` e `ValueError` vão ao diário e o botão pisca `hef-recusou`.
 """
@@ -105,8 +104,7 @@ _CHAVE_DA_PILULA = {PERMITIR_INTERNA: "interna", PERMITIR_USO_GERAL: "uso_geral"
 
 
 def pilula_acesa(estado: dict[str, Any] | None, valor: str) -> bool | None:
-    """A pílula de «Permitir navegação» acesa, pelo daemon; ``None`` sem o bloco (a tela não
-    afirma)."""
+    """A pílula acesa, pelo daemon; ``None`` sem o bloco (a tela não afirma)."""
     if valor == PERMITIR_STEAM:
         return big_picture_ligado(estado)
     acesa = _navegacao(estado).get(_CHAVE_DA_PILULA[valor])
@@ -114,9 +112,7 @@ def pilula_acesa(estado: dict[str, Any] | None, valor: str) -> bool | None:
 
 
 def quem_navega_os_botoes(estado: dict[str, Any] | None) -> str:
-    """De quem é a lista «Os botões»: do computador com o Uso geral aceso, da Steam com a pílula
-    Steam acesa e o Uso geral apagado, de ninguém com os dois apagados. Sem o bloco, a do
-    computador."""
+    """De quem é «Os botões»: do computador, da Steam (sem o Uso geral) ou de ninguém."""
     if pilula_acesa(estado, PERMITIR_USO_GERAL) is not False:
         return QUEM_HEFESTO
     return QUEM_STEAM if pilula_acesa(estado, PERMITIR_STEAM) else QUEM_NENHUM
@@ -886,15 +882,8 @@ def _mandar(p: Any, **params: Any) -> None:
 
 @gesto("06-navegacao.html", PERMITIR, grava="navegacao.interna.set")
 def permitir_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Permitir navegação»: a pílula clicada (Interna, Steam ou Uso geral) acende ou apaga sozinha.
-
-    01/12/2026: as três deixaram de ser uma escolha só e podem ficar acesas juntas; com mais de uma,
-    a janela da frente decide (o daemon, `navegacao_interna`). Os donos são da máquina e nunca do
-    perfil: a Steam é o Modo Big Picture (`navegacao.big_picture.set`), a Interna e o Uso geral
-    moram no `navegacao.interna.set`. O pedido é o contrário do que o daemon diz agora; sem o
-    bloco dele o gesto recusa em vez de chutar. O interruptor do topo continua dono de ligar e
-    desligar a Interna: nenhuma das três o toca.
-    """
+    """«Permitir navegação»: a pílula clicada acende ou apaga sozinha, da máquina e nunca do perfil
+    (a Steam é o Big Picture). Pede o contrário do que o daemon diz; sem o bloco, recusa."""
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
     if escolhido not in DO_PERMITIR:
         raise ValueError(
