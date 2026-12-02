@@ -32,6 +32,36 @@ def soltar(nome: str, alvo: Callable[..., Any], *args: Any) -> threading.Thread:
     return fio
 
 
+def ao_mesmo_tempo(nome: str, *leituras: Callable[[], Any]) -> tuple[Any, ...]:
+    """As `leituras` ao mesmo tempo, a primeira no fio de quem chama e cada outra num fio `nome-N`.
+
+    Volta quando todas voltarem, com os resultados na ordem; a exceção da primeira que falhou,
+    na ordem, sobe a quem chamou. A espera é a da leitura mais lenta, e não a soma.
+    """
+    resultados: list[Any] = [None] * len(leituras)
+    erros: list[BaseException | None] = [None] * len(leituras)
+
+    def ler(i: int) -> None:
+        try:
+            resultados[i] = leituras[i]()
+        except BaseException as erro:
+            erros[i] = erro
+
+    outros = [registro_dos_fios.registrar(
+        threading.Thread(target=ler, args=(i,), name=f"{nome}-{i}", daemon=True))
+        for i in range(1, len(leituras))]
+    for fio in outros:
+        fio.start()
+    if leituras:
+        ler(0)
+    for fio in outros:
+        fio.join()
+    for erro in erros:
+        if erro is not None:
+            raise erro
+    return tuple(resultados)
+
+
 def vivos() -> list[threading.Thread]:
     """Os fios registrados que ainda correm; a suíte os pergunta ao fim de cada teste."""
     return registro_dos_fios.vivos()
