@@ -195,19 +195,20 @@ def _selo(linha: No) -> tuple[str, str]:
 
 
 def test_o_numero_da_linha_e_o_da_caixa() -> None:
+    """No cabeçalho 2A (02/12/2026) o número da caixa mora na dica da barra de lotação."""
     cena = _cena()
     linhas = _linhas(cena)
     sala = _ler(a08.html_da_sala(cena))
     caixas = {c.attrs["data-id"]: c for c in sala.achar("div", "lugar")}
+
+    def da_caixa(lid: str) -> str:
+        dicas = [c.attrs["data-dica"] for c in caixas[lid].achar("span", "lotacao")]
+        assert len(dicas) == 1, (lid, dicas)
+        return re.search(r"(\d+) de 79 canais", dicas[0]).group(1) + "/79"
+
     for ident, lid in (("c1", "L1"), ("c3", "L2"), ("c4", "L3")):
-        da_caixa = [c.dito().strip() for c in caixas[lid].achar("span", "canais-do-lugar")
-                    if "data-nivel" in c.attrs]
-        assert da_caixa == [re.search(r"\d+/79", _selo(linhas[ident])[0]).group(0)], lid
+        assert da_caixa(lid) == re.search(r"\d+/79", _selo(linhas[ident])[0]).group(0), lid
     assert _selo(linhas["c3"])[0] == f"Boa {79 - 10}/79"
-    campo = a08.campos_da_secao(cena)["espectro-canais"]
-    nas_caixas = {s.dito().strip() for c in caixas.values()
-                  for s in c.achar("span", "canais-do-lugar") if "data-nivel" in s.attrs}
-    assert set(re.findall(r"\d+/79", _ler(campo).dito())) <= nas_caixas
 
 
 def test_o_selo_diz_a_palavra_pelo_mesmo_piso_do_adaptador() -> None:
@@ -284,12 +285,9 @@ def test_a_antena_e_so_do_adaptador_em_todo_campo_que_a_secao_emite() -> None:
         for uso in _usos_da_antena(valor):
             quem = uso.ancestrais()
             na_cabeca = any({"ar-grupo"} <= q.classes() and "data-grupo" in q.attrs for q in quem)
-            na_conta = any("canais-do-lugar" in q.classes() for q in quem)
-            assert na_cabeca or na_conta, (chave, [q.attrs for q in quem[:3]])
+            assert na_cabeca, (chave, [q.attrs for q in quem[:3]])
             permitidos += 1
-    assert permitidos >= 3 + 3, "a régua ficou cega: faltam as antenas dos adaptadores"
-    assert campos["radio-sala"].count("#rd-ajuda") >= 1
-    assert campos["radio-sala"].count('class="tipo-qual"') >= 1
+    assert permitidos >= 3, "a régua ficou cega: faltam as antenas dos adaptadores"
 
 
 def test_pintar_a_secao_nao_grava_nada(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -376,16 +374,18 @@ def test_o_lido_sai_com_o_selo_e_sem_interrogacao_e_o_do_usuario_sem_selo() -> N
     assert "0c45:6366" not in linhas
 
 
-def test_o_ff_com_produto_leva_o_produto_e_sem_produto_a_palavra_do_censo() -> None:
+def test_o_radio_que_ninguem_sabe_o_que_e_nao_vira_linha() -> None:
+    """D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA: o vizinho sem tipo (classe do fabricante), com ou
+    sem o nome do produto, não ganha a linha da interrogação; o que tem tipo segue na régua."""
     com = _viz("2357:012d", produto="802.11ac NIC")
     sem = _viz("1234:5678")
-    linhas = _linhas(_cena(vizinhos=[com, sem]))
-    r_com = linhas["2357:012d"].achar(None, "rotulo")[0]
-    assert r_com.attrs["aria-label"] == "802.11ac NIC"
-    assert r_com.achar("use")[0].attrs["href"] == "#rd-ajuda"
-    r_sem = linhas["1234:5678"].achar(None, "rotulo")[0]
-    assert r_sem.attrs["aria-label"] == a08.ESPECIE_DESCONHECIDA == "Não identificado"
-    assert "Sem nome" not in a08.html_dos_canais(_cena(vizinhos=[com, sem]))
+    teclado = _viz("3554:fa09", sugestao="Teclado", sugestao_tipo="teclado", lido="Teclado")
+    canais = a08.html_dos_canais(_cena(vizinhos=[com, sem, teclado]))
+    linhas = _linhas(_cena(vizinhos=[com, sem, teclado]))
+    assert "3554:fa09" in linhas
+    assert "2357:012d" not in linhas and "1234:5678" not in linhas
+    assert "#rd-ajuda" not in canais and "Sem nome" not in canais
+    assert a08.ESPECIE_DESCONHECIDA not in canais
 
 
 def test_o_wifi_do_nm_e_o_vizinho_do_mesmo_no_sao_uma_linha_so() -> None:

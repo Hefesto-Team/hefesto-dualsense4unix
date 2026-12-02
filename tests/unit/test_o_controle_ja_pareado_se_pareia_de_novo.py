@@ -232,16 +232,19 @@ def _cena_do_menu(**extra: Any) -> dict[str, Any]:
             "procurando": a08.PROCURAR_DESLIGADO, "ocupado": False, **extra}
 
 
-def test_a_janelinha_do_esquecer_tem_o_nome_uma_frase_e_o_botao() -> None:
+def test_o_balao_do_esquecer_pergunta_pelo_nome_e_tem_um_botao_so() -> None:
+    """O X da linha abre o balão curto «Esquecer Pedro?» com um botão só (02/12/2026); o texto
+    longo de antes saiu."""
     html = a08.html_dos_moldes(_cena_do_menu())
     menu = re.search(r'<template class="painel-molde" data-painel="menu"[^>]*data-titulo="([^"]*)">'
                      r"(.*?)</template>", html, re.S)
-    assert menu, "o molde do «⋮» sumiu"
+    assert menu, "o molde do X sumiu"
     titulo, corpo = menu.groups()
-    assert "Pedro" in titulo
-    assert re.findall(r'<p class="explica">([^<]*)</p>', corpo) == [a08.ESQUECER_FAZ]
-    assert len(re.findall(r"<button ", corpo)) == 1 and a08.ESQUECER in corpo
-    assert "Procurar" not in corpo
+    assert titulo == "Esquecer Pedro?"
+    assert '<p class="explica">' not in corpo
+    botoes = re.findall(r"<button [^>]*>", corpo)
+    assert len(botoes) == 1 and 'data-gesto="confirmar-esquecer"' in botoes[0], botoes
+    assert a08.ESQUECER in corpo and "Procurar" not in corpo
 
 
 def test_o_procurar_so_mora_no_painel_do_conectar() -> None:
@@ -255,7 +258,7 @@ def test_o_menu_abre_com_a_busca_ligada(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(a08, "_CENA_NA_TELA", cena)
     ap = cena["aparelhos"][0]
     html = a08.html_dos_moldes(cena)
-    assert 'data-painel="menu"' in html and 'data-esquecer="1"' in html
+    assert 'data-painel="menu"' in html and 'data-gesto="confirmar-esquecer"' in html
     ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
     for nome in ("aparelho-menu", "esquecer-aparelho"):
         gesto = pacotes.gesto_da_pagina(PAGINA, nome)
