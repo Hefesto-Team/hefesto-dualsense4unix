@@ -37,7 +37,7 @@ MOCKUP = RAIZ / "mockup/05-vibracao.html"
 UNIQ = BRANCO
 GESTOS = {"efeito_haptico": "efeito-haptico", "efeito_imersao": "efeito-imersao"}
 LISTAS = {
-    "efeito-haptico": (formas.ESCOLHAS, formas.ROTULOS, formas.DICAS),
+    "efeito-haptico": (formas.ESCOLHAS, aba05._ROTULOS_DO_HAPTICO, formas.DICAS),
     "efeito-imersao": (padroes.ESCOLHAS, aba05._ROTULOS_DA_IMERSAO, padroes.DICAS),
 }
 
@@ -129,7 +129,8 @@ class TestAsLinhas:
     def test_uma_lista_por_controle_com_as_opcoes_do_produto(self, gesto: str) -> None:
         """Régua: a lista da tela é o vocabulário do produto, na ordem dele.
 
-        O «—» abre, escolhido, e «Do estilo» vem logo depois (a regra de 03/11/2026).
+        O «—» abre, escolhido, e «Do estilo» vem logo depois (a regra de 03/11/2026), dizendo o
+        que o estilo pede («Do estilo · Toque»), desde f1405bd09 e publicado em dc3506579.
         """
         escolhas, rotulos, _dicas = LISTAS[gesto]
         for html in ("".join(aba05._coluna(c) for c in aba05.MESA),
@@ -142,7 +143,8 @@ class TestAsLinhas:
                 lidas = re.findall(r'<option value="([^"]+)"[^>]*>([^<]+)</option>', opcoes)
                 assert [v for v, _r in lidas] == list(escolhas)
                 assert [r for _v, r in lidas] == [rotulos[c] for c in escolhas]
-                assert lidas[:2] == [("sem_efeito", "—"), ("do_estilo", "Do estilo")]
+                assert lidas[0] == ("sem_efeito", "—")
+                assert lidas[1][0] == "do_estilo" and lidas[1][1].startswith("Do estilo · ")
                 assert re.findall(r'<option value="([^"]+)"[^>]*selected', opcoes) == ["sem_efeito"]
 
     @pytest.mark.parametrize("gesto", sorted(LISTAS))
@@ -336,9 +338,11 @@ class TestOTestar:
         parar(_ctx("Ensaio"), {"uniq": UNIQ}, ponte)
         assert UNIQ not in a05.em_teste()
 
-    @pytest.mark.parametrize("escolha", ["do_estilo", "sem_efeito", None])
+    @pytest.mark.parametrize("escolha", ["sem_efeito", None])
     def test_sem_padrao_escolhido_o_testar_segue_sustentado(
             self, perfis: Path, escolha: str | None) -> None:
+        """O «Do estilo» saiu daqui em 53655a3b8: publicado, o «Testar» com ele toca a prévia no
+        gatilho, medida em `test_o_testar_do_do_estilo_toca_a_previa_e_nao_os_motores`."""
         rumble = ControllerRumbleOverride(efeito_imersao=escolha) if escolha else None
         save_profile(Profile(
             name="Ensaio", match=MatchAny(),
@@ -350,3 +354,16 @@ class TestOTestar:
         sets = [c for c in ponte.chamadas if c[0] == "rumble_set_checked"]
         assert len(sets) == 1, "o sustentado é UM pedido, que fica até o Parar"
         assert UNIQ in a05.em_teste()
+
+    def test_o_testar_do_do_estilo_toca_a_previa_e_nao_os_motores(self, perfis: Path) -> None:
+        """Publicada a 05 (dc3506579), o «Testar» do «Do estilo» pede a prévia no gatilho."""
+        save_profile(Profile(
+            name="Ensaio", match=MatchAny(),
+            controllers={BRANCO: ControllerOverrides(rumble=ControllerRumbleOverride(
+                efeito_imersao="do_estilo"))}))
+        ponte = _PonteQueGrava(_Handlers(ativo="Ensaio", primario=BRANCO))
+        gesto = pacotes.gesto_da_pagina("05-vibracao.html", "testar")
+        assert gesto is not None
+        gesto(_ctx("Ensaio"), {"uniq": UNIQ}, ponte)
+        assert [c[1] for c in ponte.chamadas if c[0] == "rumble_padrao_provar"] == [(UNIQ,)]
+        assert not [c for c in ponte.chamadas if c[0] == "rumble_set_checked"]
