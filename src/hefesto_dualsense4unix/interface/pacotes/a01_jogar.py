@@ -24,9 +24,22 @@ from hefesto_dualsense4unix.app.actions.jogar.painel import (
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.integrations import steam_input_do_modo
 
-from . import TRAVESSAO, Contexto, confirmacao, fios, jogador_de, registrar
+from . import (
+    MESA_EM_ESPERA,
+    TRAVESSAO,
+    Contexto,
+    confirmacao,
+    fios,
+    jogador_de,
+    registrar,
+)
 
 CADEADO_CEGO = "cadeado-cego"
+
+CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
+CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS = "primeiros-passos-texto"
+PRIMEIROS_PASSOS_PRONTOS = "PRONTO"
+PRIMEIROS_PASSOS_FALTANDO = "FALTA"
 
 DA_PAGINA: tuple[str, ...] = (
     "abas-externos",
@@ -35,6 +48,8 @@ DA_PAGINA: tuple[str, ...] = (
     CADEADO_CEGO,
     "hef-posicao",
     "modo-aceso",
+    CAMPO_DOS_PRIMEIROS_PASSOS,
+    CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS,
     "steam-input-aceso",
 )
 
@@ -140,6 +155,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         "externos": _html_dos_externos(ctx),
         "abas-externos": _abas_dos_externos(ctx),
         **tela,
+        **_os_primeiros_passos(),
         "blocos": _o_rotulo_do_chip(ctx.state),
     }
     fora["cobertura"] = {"pintados": len(DA_PAGINA), "sem_dono": 0}
@@ -148,6 +164,33 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     if a02_controles.a_secao_esta_na_pagina(PAGINA):
         _com_a_secao_dos_controles(fora, a02_controles.pacote(ctx))
     return fora
+
+
+def _a_frase_dos_primeiros_passos() -> str:
+    """O que falta dos primeiros passos, ou ``""``; o disco que não se lê não prende a Jogar."""
+    from . import primeiros_passos
+
+    try:
+        return primeiros_passos.falta_na_jogar()
+    except Exception as erro:
+        print(f"[jogar] os primeiros passos não se leram: {erro}", file=sys.stderr)
+        return ""
+
+
+def a_mesa_espera_os_primeiros_passos() -> bool:
+    """A mesa da Jogar fica sem controle enquanto a seção dos Primeiros passos está na tela."""
+    return bool(_a_frase_dos_primeiros_passos())
+
+
+def _os_primeiros_passos() -> dict[str, str]:
+    """A seção de abertura: ``FALTA`` e a frase enquanto os passos esperam, ``PRONTO`` (a seção
+    some) quando acabam."""
+    frase = _a_frase_dos_primeiros_passos()
+    if not frase:
+        return {CAMPO_DOS_PRIMEIROS_PASSOS: PRIMEIROS_PASSOS_PRONTOS,
+                CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS: TRAVESSAO}
+    return {CAMPO_DOS_PRIMEIROS_PASSOS: PRIMEIROS_PASSOS_FALTANDO,
+            CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS: frase}
 
 
 def _com_a_secao_dos_controles(fora: dict[str, Any], secao: dict[str, Any]) -> None:
@@ -1627,6 +1670,7 @@ METODOS = METODOS_DA_TROCA_DE_MODO | {
 
 PAGINA = "01-jogar.html"
 PISO_DA_ABA = 7
+MESA_EM_ESPERA[PAGINA] = a_mesa_espera_os_primeiros_passos
 
 _MANUAL_ON = {"enabled": True, "origin": "manual"}
 _MANUAL_OFF = {"enabled": False, "origin": "manual"}

@@ -88,6 +88,17 @@ def registrar(pagina: str) -> Callable[[Pintura], Pintura]:
     return dentro
 
 
+MESA_EM_ESPERA: dict[str, Callable[[], bool]] = {}
+
+
+def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
+    """O contexto que a aba pinta: sem controle nenhum enquanto a aba espera (`MESA_EM_ESPERA`)."""
+    espera = MESA_EM_ESPERA.get(pagina)
+    if espera is None or not espera():
+        return ctx
+    return Contexto(state={**ctx.state, "controllers": []}, estados=dict(ctx.estados))
+
+
 GESTOS: dict[tuple[str, str], Gesto] = {}
 
 GESTOS_QUE_MEXEM: dict[tuple[str, str], str] = {}
