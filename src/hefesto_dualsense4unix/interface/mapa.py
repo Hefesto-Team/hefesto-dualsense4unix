@@ -868,6 +868,15 @@ JS = r"""
     porta.value = chave;
     porta.dispatchEvent(new Event('change', {bubbles: true}));
   };
+  const TITULO = {'#trocar': 'Trocar os botões', '#point-and-click': 'Point and click'};
+  const titula = () => {
+    const t = TITULO[location.hash] || 'Mapa do controle';
+    $('#mc-titulo').textContent = t;
+    mc.setAttribute('aria-label', t);
+    document.title = 'Hefesto — ' + t;
+  };
+  titula();
+  addEventListener('hashchange', titula);
   addEventListener('hashchange', () => { seguida = null; seguirAncora(); });
   new MutationObserver(seguirAncora).observe($('.mc-perfil'), {subtree: true, attributes: true, attributeFilter: ['data-chave']});
   seguirAncora();

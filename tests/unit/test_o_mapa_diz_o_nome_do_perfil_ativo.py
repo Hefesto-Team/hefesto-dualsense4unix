@@ -1,14 +1,13 @@
-"""O Mapa diz o nome e o modo do perfil que o daemon diz ativo, para qualquer controle da fila.
+"""O Mapa diz o perfil que o «Guardar» grava, para qualquer controle da fila.
 
-A chave `nav` do seletor é o perfil que vale agora. Com um perfil de jogo ativo, o seletor e o
-campo do nome dizem o nome dele, e a etiqueta diz o modo dele (o estilo de clicar é «Point and
-click», a troca de botão é «Trocar os botões»); fora do jogo (nenhum perfil, ou o Freestyle), a
-Navegação. O perfil ativo é um para todos os controles: o nome não muda com o chip escolhido no
-«Vale para», com o cabo ou o rádio, nem com a posição do jogador.
+O cabeçalho do Mapa diz onde guarda (D-0212-O-MAPA-DO-CONTROLE-E-UMA-TELA-SO): com um perfil de
+jogo ativo, o nome do perfil, e o tipo da tela é o modo do jogo (o estilo de clicar é `pac`, a
+troca de botão é `troca`); fora do jogo, o Freestyle ou o computador, e o tipo é a Navegação. O
+perfil ativo é um para todos os controles: o destino não muda com o chip escolhido no «Vale
+para», com o cabo ou o rádio, nem com a posição do jogador.
 
-MORDIDAS: devolver o nome fixo «Navegar no computador» ao campo ou ao seletor reprova o nome do
-jogo; devolver o `nav` fixo à etiqueta reprova o modo do jogo; devolver o grupo «Navegação» fixo
-ao seletor reprova o nome do jogo sob o título da Navegação.
+MORDIDAS: devolver um destino fixo ao `guarda_em` reprova o nome do jogo; devolver o `nav` fixo
+ao tipo reprova o modo do jogo.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ from tests.conftest import exigir_gi_real
 
 exigir_gi_real("o pacote do mapa do controle carrega o GTK")
 
-import re
 from typing import Any
 
 import pytest
@@ -66,17 +64,9 @@ def _disco(monkeypatch: pytest.MonkeyPatch) -> Any:
     a13._largar()
 
 
-GRUPO_DA_NAVEGACAO = '<optgroup label="Navegação">'
-
-
-def _tela(ctx: Contexto) -> tuple[dict[str, Any], str]:
+def _tela(ctx: Contexto) -> dict[str, Any]:
     pacote = pacote_da_pagina(a13.PAGINA, ctx) or {}
-    opcoes = pacote["blocos"][a13.BLOCO_DO_PERFIL]
-    achado = re.search(rf'<option value="{a13.NAV}">([^<]*)</option>', opcoes)
-    assert achado, opcoes
-    com_o_grupo = opcoes.startswith(GRUPO_DA_NAVEGACAO)
-    assert com_o_grupo == (achado.group(1) == a13.NOME_DA_NAVEGACAO), opcoes
-    return pacote["mesa"], achado.group(1)
+    return dict(pacote["mesa"])
 
 
 def _escolhas(vias: tuple[str, ...]) -> list[str]:
@@ -84,47 +74,47 @@ def _escolhas(vias: tuple[str, ...]) -> list[str]:
 
 
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
-@pytest.mark.parametrize(("ativo", "tipo", "etiqueta"), [
-    (CLICAR, "pac", "Point and click"),
-    (TROCAR, "troca", "Trocar os botões"),
-])
-def test_com_o_perfil_do_jogo_ativo_o_mapa_diz_o_nome_e_o_modo_dele(
-        mesa: str, ativo: str, tipo: str, etiqueta: str) -> None:
+@pytest.mark.parametrize(("ativo", "tipo"), [(CLICAR, "pac"), (TROCAR, "troca")])
+def test_com_o_perfil_do_jogo_ativo_o_mapa_diz_o_nome_e_o_modo_do_jogo(
+        mesa: str, ativo: str, tipo: str) -> None:
     vias = MESAS[mesa]
     for escolhido in _escolhas(vias):
         a13._largar()
-        tela, opcao = _tela(_ctx(ativo, vias, escolhido))
+        tela = _tela(_ctx(ativo, vias, escolhido))
         assert tela["perfil"] == a13.NAV
-        assert tela["nome"] == ativo, (escolhido, tela["nome"])
-        assert opcao == ativo, (escolhido, opcao)
-        assert (tela["mc-tipo"], tela["etiqueta"]) == (tipo, etiqueta), escolhido
-        assert a13.NOME_DA_NAVEGACAO not in (tela["nome"], opcao)
+        assert tela["guarda-em"] == ativo, (escolhido, tela["guarda-em"])
+        assert tela["mc-tipo"] == tipo, escolhido
+        assert tipo in a13.ROTULO_DO_TIPO
 
 
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
-def test_fora_do_jogo_o_mapa_diz_a_navegacao(mesa: str) -> None:
+@pytest.mark.parametrize(("ativo", "destino"), [
+    ("freestyle", a13.GUARDA_NO_FREESTYLE), (None, a13.GUARDA_NO_COMPUTADOR)])
+def test_fora_do_jogo_o_mapa_diz_a_navegacao(mesa: str, ativo: str | None, destino: str) -> None:
     vias = MESAS[mesa]
     for escolhido in _escolhas(vias):
         a13._largar()
-        tela, opcao = _tela(_ctx("freestyle", vias, escolhido))
-        assert (tela["nome"], opcao) == (a13.NOME_DA_NAVEGACAO, a13.NOME_DA_NAVEGACAO)
-        assert (tela["mc-tipo"], tela["etiqueta"]) == ("nav", "Navegação")
-        assert a13.FORA_DO_JOGO in tela["usar-em"]
+        tela = _tela(_ctx(ativo, vias, escolhido))
+        assert tela["guarda-em"] == destino, (escolhido, tela["guarda-em"])
+        assert tela["mc-tipo"] == "nav"
 
 
 def test_o_jogo_que_sai_devolve_a_navegacao_e_o_que_entra_devolve_o_nome() -> None:
     vias = MESAS["2 e 2"]
-    ordem = [(CLICAR, CLICAR), ("freestyle", a13.NOME_DA_NAVEGACAO), (TROCAR, TROCAR),
+    ordem = [(CLICAR, CLICAR), ("freestyle", a13.GUARDA_NO_FREESTYLE), (TROCAR, TROCAR),
              (CLICAR, CLICAR)]
     for ativo, esperado in ordem:
-        tela, opcao = _tela(_ctx(ativo, vias, "p2"))
-        assert (tela["nome"], opcao) == (esperado, esperado), ativo
+        assert _tela(_ctx(ativo, vias, "p2"))["guarda-em"] == esperado, ativo
 
 
-def test_o_nome_do_jogo_vai_escapado_ao_seletor() -> None:
+def test_o_nome_do_jogo_vai_cru_ao_campo_de_texto() -> None:
+    """O destino é texto na página (`data-hef-alvo="texto"`): o nome vai cru e não vira marcação."""
+    from hefesto_dualsense4unix.interface import onde
+
     DISCO["A & B <x>"] = {"name": "A & B <x>", "remapeamento": {"cross": "circle"}}
     try:
-        _, opcao = _tela(_ctx("A & B <x>", MESAS["4 cabos"]))
-        assert opcao == "A &amp; B &lt;x&gt;"
+        assert _tela(_ctx("A & B <x>", MESAS["4 cabos"]))["guarda-em"] == "A & B <x>"
     finally:
         DISCO.pop("A & B <x>")
+    desenho = onde.pagina(a13.PAGINA, publicado=False).read_text(encoding="utf-8")
+    assert 'data-campo="guarda-em" data-hef-alvo="texto"' in desenho
