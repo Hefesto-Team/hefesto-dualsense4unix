@@ -16,6 +16,12 @@ import threading
 import time
 from typing import Any, NamedTuple
 
+from hefesto_dualsense4unix.app.actions.jogar.painel import (
+    ORDEM_DA_GRAVIDADE,
+    SELO_DO_ERRO,
+    SELO_DO_GAMEPAD,
+)
+
 from . import TRAVESSAO, Contexto, confirmacao, fios, jogador_de, registrar
 
 CADEADO_CEGO = "cadeado-cego"
@@ -30,10 +36,6 @@ DA_PAGINA: tuple[str, ...] = (
     "steam-input-aceso",
 )
 
-
-ORDEM_DA_GRAVIDADE: tuple[str, ...] = (
-    "PAUSA", "ERRO", "GAMEPAD", "MODO", "JOGO", "RÁDIO", "PERFIL",
-)
 
 POSICAO_COM_O_SERVICO_PARADO = "desligado"
 
@@ -235,7 +237,7 @@ def _avisos_sem_outra_casa(ctx: Contexto) -> list[dict[str, str]]:
         if divergencia:
             fora.append(divergencia)
     except Exception as erro:
-        fora.append({"selo": "ERRO",
+        fora.append({"selo": SELO_DO_ERRO,
                      "texto": f"a divergência de máscara não respondeu "
                               f"({type(erro).__name__}).",
                      "fonte": "home_actions.mascara_divergente_do_daemon"})
@@ -268,7 +270,7 @@ def _aviso_da_divergencia_de_mascara(state: dict[str, Any]) -> dict[str, str] | 
     )
     if not frase:
         return None
-    return {"selo": "GAMEPAD", "texto": _sem_markup(frase),
+    return {"selo": SELO_DO_GAMEPAD, "texto": _sem_markup(frase),
             "fonte": "home_actions.mascara_divergente_do_daemon"}
 
 
