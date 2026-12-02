@@ -53,11 +53,12 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     OrigemDoGravador,
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
+from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-TAXA = 48_000
+TAXA = TAXA_DE_ENTRADA
 CANAIS = 2
 JANELA_S = 0.005
 QUADROS_POR_JANELA = int(TAXA * JANELA_S)

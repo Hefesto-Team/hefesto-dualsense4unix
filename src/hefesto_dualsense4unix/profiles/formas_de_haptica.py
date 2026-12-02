@@ -17,9 +17,10 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
 
-TAXA = 48_000
+TAXA = TAXA_DE_ENTRADA
 
 DO_ESTILO = "do_estilo"
 SEM_EFEITO = _sem_efeito.VALOR
