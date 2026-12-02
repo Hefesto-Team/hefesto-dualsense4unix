@@ -545,12 +545,11 @@ def _appid_do_jogo_da_vez(daemon: DaemonProtocol) -> int | None:
 def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
     """Cria o callback do gesto PS + R3: o PRÓXIMO MODO da barra da aba Jogar.
 
-    Gira os seis chips na ordem da barra (`core.modos.seguinte_no_giro`), com `origin="manual"`,
-    e grava no perfil ativo pelo setter do daemon. No Nativo o jogo da vez sai da lista do Steam
-    Input e no Steam Input entra (`_a_steam_segue_o_modo`); sem jogo da vez o Steam Input é pulado
-    com a cor dele na lightbar. Com tentativa da escada em curso, o degrau vale só quando é o chip
-    seguinte. Avisa pela lightbar o modo de pé e o risco antes de trocar; não garante que o jogo
-    sobreviva à troca do vpad. A história: `docs/research/o-porque-dos-modulos.md`.
+    Gira os seis chips na ordem da barra (`core.modos.seguinte_no_giro`) e grava no perfil ativo.
+    O jogo da vez entra na lista do Steam Input só no Steam Input (`_a_steam_segue_o_modo`); sem
+    jogo, o Steam Input é pulado com a cor dele na lightbar. Com a escada em curso, o degrau vale
+    só no chip seguinte. Não garante que o jogo sobreviva à troca do vpad. A história:
+    `docs/research/o-porque-dos-modulos.md`.
     """
 
     ultimo_aperto = [0]

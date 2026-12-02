@@ -100,7 +100,7 @@
         "daemon/subsystems/mouse.py": 20,
         "daemon/subsystems/navegacao_interna.py": 19,
         "daemon/subsystems/ouvinte_do_som.py": 13,
-        "daemon/subsystems/poll.py": 46,
+        "daemon/subsystems/poll.py": 45,
         "daemon/subsystems/recado_do_microfone.py": 129,
         "daemon/subsystems/rumble.py": 149,
         "daemon/subsystems/vibracao_do_jogo.py": 22,
