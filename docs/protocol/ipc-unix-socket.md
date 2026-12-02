@@ -349,7 +349,7 @@ efeito de disciplina isso está certo; para efeito de PREÇO, não:
 | LED do botão de mudo     | `common[8]` | `flag1 0x01`      | `mic.led.set` |
 | mudo do microfone        | `common[9]` | `flag1 0x02`      | `mic.set`     |
 
-Fontes: `core/ds_output_report.py:54-54`, a aplicação por byte em
+Fontes: `core/ds_output_report.py:57-57`, a aplicação por byte em
 `core/backend_pydualsense.py` (`_build_common`) e o mudo do microfone em ramo
 separado, logo abaixo desse bloco.
 
