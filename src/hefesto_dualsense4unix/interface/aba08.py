@@ -722,7 +722,7 @@ def _o_dono_da_cena(c):
 
 def _selos_da_cena(c):
     return _pacote08.html_dos_selos([
-        (c["via"], True, _pacote08.FALA_DA_VIA[c["via"]]),
+        (c["via"], True, _pacote08.fala_da_via(c["via"])),
         ("bateria", True, f'Bateria: {DA_CONTROLES[c["pref"]]["bat"]}'),
         ("Mic", c["pref"] == "p1", "Microfone: " + ("chega ao computador" if c["pref"] == "p1"
                                                     else "desligado por escolha")),

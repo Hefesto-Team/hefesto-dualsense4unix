@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pathlib
-import re
 import subprocess
 import sys
 from typing import Any
@@ -47,19 +46,6 @@ def test_os_enderecos_da_identidade_existem_no_ensaio() -> None:
             f"não tem onde escrever, e a tela volta ao desenho")
 
 
-def test_os_chips_da_fita_tem_endereco() -> None:
-    """Todo chip de plástico da fita tem endereço, e nenhum sobra sem."""
-    html = ENSAIO.read_text(encoding="utf-8")
-    tags = re.findall(r"<label[^>]*\bclass=\"chip plastico[^>]*>", html)
-    endereçados = [t for t in tags if 'data-campo="fita-chip"' in t]
-    assert tags and len(tags) == len(endereçados), (
-        f"a fita da 08 tem {len(tags)} chips de plástico e "
-        f"{len(endereçados)} com endereço")
-    for t in tags:
-        assert t.count('data-campo="fita-chip"') == 1, (
-            f"um chip da fita traz o endereço mais de uma vez: {t}")
-
-
 ADAPTADOR = "aa:bb:cc:00:00:09"
 
 
@@ -88,7 +74,7 @@ def _ctx(cor_do_p2: str = "galactic-purple") -> Any:
 def test_o_pacote_escreve_o_rotulo_da_mesa() -> None:
     """O rótulo de cada linha vem da MESA, e nomeia o controle que está lá."""
     pac = _pacote().pacote(_ctx())
-    nomes = [c.get("nome", "") for c in pac["colunas"].values()]
+    nomes = [c.get("dono", "") for c in pac["colunas"].values()]
     assert any("White" in n for n in nomes), (
         f"o pacote não escreveu o White da mesa — escreveu {nomes!r}")
     assert any("Galactic Purple" in n for n in nomes)

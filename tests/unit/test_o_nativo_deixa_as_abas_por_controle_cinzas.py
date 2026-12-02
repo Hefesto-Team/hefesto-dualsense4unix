@@ -320,18 +320,6 @@ def test_os_vivos_da_jogar_recebem_clique_no_nativo(medido: dict[str, Any]) -> N
     assert {"cadeado", "hefesto", "reconectar"} <= vivos, f"vivos oferecidos: {sorted(vivos)}"
 
 
-def test_no_nativo_a_fita_e_uma_camada_muda(medido: dict[str, Any]) -> None:
-    for pagina, m in medido.items():
-        if pagina == "01-jogar.html":
-            continue
-        n = m["nativo"]
-        assert n["camadaDaFita"] == 1, f"{pagina}: a camada da fita não aparece no Nativo"
-        assert n["chipsDaFita"], f"{pagina}: sem chips na fita para medir"
-        for chip in n["chipsDaFita"]:
-            assert not chip["clicavel"], f"{pagina}: um chip da fita ainda recebe clique"
-            assert "so-no-nativo" in chip["quem"]
-
-
 def test_no_nativo_a_aba_de_cada_controle_da_jogar_escolhe_o_cartao(
         medido: dict[str, Any]) -> None:
     """A Jogar não tem fita, e escolher o cartão é da janela.

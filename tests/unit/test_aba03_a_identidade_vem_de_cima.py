@@ -71,9 +71,10 @@ def _pacote(a03, mesa, conectados):
 
 
 def _depois_da_fita(doc: str) -> int:
-    """O ponto do documento em que a FITA DO TOPO acaba."""
+    """O ponto em que a barra do topo acaba; zero desde 02/12/2026, com a barra fora das abas."""
     achou = _A_FITA.search(doc)
-    assert achou, "a fita do esqueleto sumiu da página"
+    if achou is None:
+        return 0
     return doc.index("</div>", achou.start()) + len("</div>")
 
 
