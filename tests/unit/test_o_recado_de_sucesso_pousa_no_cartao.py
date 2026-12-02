@@ -181,13 +181,16 @@ function(){
       voo: b.getAttribute('data-hef-voo') || '',
       texto: (b.textContent || '').trim(),
       filhos: b.children.length,
-      // A GEOMETRIA, arredondada ao pixel: é a metade da decisão de produto que
+      // A GEOMETRIA DO LEIAUTE, ao pixel: é a metade da decisão de produto que
       // nenhuma leitura de classe mede — *"nada muda de lugar"*. É o que separa
-      // o `outline` (que não ocupa espaço) de uma borda mais grossa.
-      caixa: (function(r){ return {x: Math.round(r.x), y: Math.round(r.y),
-                                   larg: Math.round(r.width),
-                                   alt: Math.round(r.height)}; })(
-               b.getBoundingClientRect()),
+      // o `outline` (que não ocupa espaço) de uma borda mais grossa. Lida pelo
+      // `offset*`, que não soma o `translate` nem o `scale` das chegadas curtas
+      // de 08fd6dd86: o retângulo da tela pegava a chegada no meio do caminho.
+      caixa: (function(el){ let x = 0, y = 0;
+                            for(let e = el; e; e = e.offsetParent){
+                              x += e.offsetLeft; y += e.offsetTop; }
+                            return {x: x, y: y, larg: el.offsetWidth,
+                                    alt: el.offsetHeight}; })(b),
     } : null,
   };
 }
