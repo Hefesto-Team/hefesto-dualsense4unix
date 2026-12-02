@@ -85,7 +85,11 @@ def test_o_aparelho_sem_tipo_leva_o_ponto_de_interrogacao_que_abre_a_grade() -> 
     linha = a08.html_da_linha(ap, {"aparelhos": [ap], "lugares": [{"id": LUGAR}]})
     assert re.search(r'<a class="tipo-qual" href="#tipo-do-aparelho" data-alvo="[^"]+"[^>]*>\?</a>',
                      linha), linha
-    assert "Sem tipo" in linha and "#rd-ajuda" not in linha
+    assert a08.SEM_TIPO_DICA in linha and "#rd-ajuda" not in linha
+    assert 'aria-label="Aparelho, sem tipo' in linha
+    colunas = re.findall(r'class="(coluna [^"]*)"', linha)
+    assert len(colunas) == 5 and all(c.endswith(" off") for c in colunas), (
+        "sem tipo, as cinco colunas ficam apagadas até a escolha (02/12/2026)")
     assert 'placeholder="Aparelho sem nome"' in linha
 
 

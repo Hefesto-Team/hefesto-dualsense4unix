@@ -2,9 +2,10 @@
 """A 08 não desenha botão que ninguém atende (AS-QUATRO-LINHAS-DA-08-SEM-DONO-01, 08/10/2026).
 
 Os três gestos que ficavam sem atendente (`custo-som`, `custo-vibracao`,
-`custo-luz`) SAÍRAM do desenho: o som, a vibração e a luz da linha viraram marcas que só
-mostram (`<span data-ligada>`). O quarto, `novo-hub`, VOLTOU em 08/10/2026 (A-08-MOSTRA-O-DESENHO…
--01) com dono: abre a pergunta curta, e o ato é da `LogicaDoMapa`. Cada caso diz a mordida.
+`custo-luz`) SAÍRAM do desenho: o som e a vibração da linha são colunas que só mostram
+(`<span class="coluna">`, as cinco fixas de 02/12/2026, sem a luz). O quarto, `novo-hub`, VOLTOU
+em 08/10/2026 (A-08-MOSTRA-O-DESENHO…-01) com dono: abre a pergunta curta, e o ato é da
+`LogicaDoMapa`. Cada caso diz a mordida.
 """
 from __future__ import annotations
 
@@ -55,22 +56,30 @@ def test_os_tres_nao_estao_na_camada_nem_no_registro() -> None:
         assert ("08-conexoes.html", g) not in GESTOS, f"{g} ganhou atendente"
 
 
-def test_a_linha_do_controle_mostra_som_vibracao_e_luz_sem_botao(
+def test_a_linha_do_controle_mostra_som_e_vibracao_sem_botao(
     request: pytest.FixtureRequest,
 ) -> None:
-    """MORDIDA: troque o `<span class="vaga">` do gerador por `<button data-gesto=...>`."""
+    """MORDIDA: troque o `<span class="coluna">` do gerador por `<button data-gesto=...>`."""
     sala = _campos(request.getfixturevalue("mesa"))["radio-sala"]
     assert not (_gestos(sala) & set(SAIRAM)), _gestos(sala) & set(SAIRAM)
-    vagas = re.findall(r'<span class="vaga (?:som|haptica)[^"]*"[^>]*>', sala)
-    assert vagas, "a linha perdeu as marcas de som e vibração"
-    for tag in vagas:
+    colunas = re.findall(r'<(?:span|button) class="coluna (?:som|vibra)[^"]*"[^>]*>', sala)
+    assert colunas, "a linha perdeu as colunas de som e vibração"
+    for tag in colunas:
+        assert tag.startswith("<span") and "data-gesto" not in tag, tag
         assert 'role="img"' in tag and "aria-label=" in tag and "aria-pressed" not in tag, tag
-    assert any("data-ligada" in t for t in vagas), "nenhuma marca acesa: a ponte não aparece"
-    assert 'class="vaga som alem"' in sala, "a marca além do limite sumiu"
+    assert any(" off" not in t.split('"')[1] for t in colunas), "nenhuma coluna acesa"
+    assert any(" off" in t.split('"')[1] for t in colunas), "nenhuma coluna apagada"
+    assert 'class="coluna som alem"' in sala, "a marca além do limite sumiu"
 
 
-def test_a_marca_da_luz_diz_o_que_o_daemon_publica(request: pytest.FixtureRequest) -> None:
-    """A luz da linha é a que o motor das outras abas diz; sem fonte, acesa (nunca «desligada»).
+def _a_luz_na_cena(pacote: object, estado: dict, uniq: str) -> bool:
+    cena = pacote.cena_do_radio(_ctx(estado))  # type: ignore[attr-defined]
+    return bool(next(a for a in cena["aparelhos"] if a["id"] == uniq)["luz"])
+
+
+def test_a_luz_da_cena_diz_o_que_o_daemon_publica(request: pytest.FixtureRequest) -> None:
+    """A luz que a cena guarda é a que o motor das outras abas diz; sem fonte, acesa. A linha de
+    cinco colunas não a desenha desde 02/12/2026.
 
     MORDIDA: devolva ``"luz": True`` fixo em ``_aparelhos_da_cena`` — o P2 de barra apagada volta
     a aparecer aceso.
@@ -79,23 +88,15 @@ def test_a_marca_da_luz_diz_o_que_o_daemon_publica(request: pytest.FixtureReques
     por_uniq = {c["uniq"]: c for c in estado["controllers"]}
     por_uniq[U2].update(lightbar_on=False, lightbar_source="sysfs", lightbar_rgb=[0, 0, 255])
     por_uniq[U3].update(lightbar_on=True, lightbar_source="desired", lightbar_rgb=[0, 0, 255])
-    sala = request.getfixturevalue("mesa").campos_do_radio(_ctx(estado))["radio-sala"]
-    assert "data-ligada" in _a_marca_da_luz(sala, U1) and ": ligada" in _a_marca_da_luz(sala, U1)
-    assert "data-ligada" not in _a_marca_da_luz(sala, U2)
-    assert ": desligada" in _a_marca_da_luz(sala, U2)
-    assert "data-ligada" in _a_marca_da_luz(sala, U3) and ": ligada" in _a_marca_da_luz(sala, U3)
+    pacote = request.getfixturevalue("mesa")
+    assert [_a_luz_na_cena(pacote, estado, u) for u in (U1, U2, U3)] == [True, False, True]
+    assert "selo-zero" not in pacote.campos_do_radio(_ctx(estado))["radio-sala"]
 
 
-def _a_marca_da_luz(sala: str, uniq: str) -> str:
-    achadas = re.findall(rf'<span class="selo-zero"[^>]*data-alvo="{uniq}"[^>]*>', sala)
-    assert len(achadas) == 1, f"{uniq}: {achadas}"
-    return achadas[0]
-
-
-def test_a_marca_da_luz_e_a_mesma_resposta_das_outras_abas(
+def test_a_luz_da_cena_e_a_mesma_resposta_das_outras_abas(
     request: pytest.FixtureRequest,
 ) -> None:
-    """A barra preta com fonte nossa é «apagada» na Iluminação e na Perfis; na 08 também.
+    """A barra preta com fonte nossa é «apagada» na Iluminação e na Perfis; na cena da 08 também.
 
     E a Steam segurando o controle não vira «desligada»: o motor diz que não sabe.
     MORDIDA: troque, em ``_a_luz_acesa``, a pergunta ao motor por ``bool(c.get("lightbar_on"))``
@@ -111,9 +112,9 @@ def test_a_marca_da_luz_e_a_mesma_resposta_das_outras_abas(
                         lightbar_disputada=True)
     assert a04_iluminacao.estado_da_tira(
         rotulo_lightbar(por_uniq[U2], estado)[0]) == a04_iluminacao.APAGADA
-    sala = request.getfixturevalue("mesa").campos_do_radio(_ctx(estado))["radio-sala"]
-    assert "data-ligada" not in _a_marca_da_luz(sala, U2), _a_marca_da_luz(sala, U2)
-    assert "data-ligada" in _a_marca_da_luz(sala, U3), _a_marca_da_luz(sala, U3)
+    pacote = request.getfixturevalue("mesa")
+    assert not _a_luz_na_cena(pacote, estado, U2)
+    assert _a_luz_na_cena(pacote, estado, U3)
 
 
 def test_nenhum_gesto_da_sala_fica_sem_atendente(request: pytest.FixtureRequest) -> None:
@@ -161,13 +162,13 @@ def test_a_pagina_do_ensaio_nao_tem_os_tres_que_sairam() -> None:
 
 
 @skip_sem_gi_real
-def test_a_marca_acesa_se_distingue_da_apagada_e_nao_parece_botao(
+def test_a_coluna_acesa_se_distingue_da_apagada_e_nao_parece_botao(
     request: pytest.FixtureRequest,
 ) -> None:
-    """No WebKit: a marca ligada é de borda cheia, a apagada tracejada, e as duas só dizem.
+    """No WebKit: a coluna ligada é de borda cheia, a apagada tracejada, e as duas só dizem.
 
-    MORDIDA: apague do CSS (`aba08.py`) o bloco `.radio span.vaga[data-ligada]`, ou o
-    `cursor:help` — a marca acesa volta a parecer apagada, ou a parecer botão.
+    MORDIDA: apague do CSS (`aba08.py`) o bloco `.radio .coluna.off` — a coluna apagada volta a
+    parecer acesa.
     """
     import json
 
@@ -175,22 +176,20 @@ def test_a_marca_acesa_se_distingue_da_apagada_e_nao_parece_botao(
     from tests.unit.test_a_conexoes_cabe_na_tela import _no_webkit
 
     sala = _campos(request.getfixturevalue("mesa"))["radio-sala"]
-    marca = r'<span class="(?:vaga|selo-zero)[^>]*>.*?</span>(?:</span>)?'
-    pedaco = "".join(re.findall(marca, sala))
-    assert pedaco, "a sala não trouxe nenhuma marca"
-    pedaco += ('<span class="vaga haptica" role="img" aria-label="x" data-alvo="z">v</span>'
-               '<span class="selo-zero" role="img" aria-label="y" data-alvo="z">l</span>')
+    classes = set(re.findall(r'<span class="(coluna (?:som|vibra)[^"]*)"', sala))
+    assert any(" off" in c for c in classes) and any(" off" not in c for c in classes), classes
+    pedaco = "".join(f'<span class="{c}" role="img" aria-label="x">v</span>'
+                     for c in sorted(classes))
     js = ("(function(){const d=document.createElement('div');d.className='radio';"
           f"d.innerHTML={json.dumps(pedaco)};document.body.appendChild(d);"
-          "const e=(s)=>[...d.querySelectorAll(s)].map(x=>{const c=getComputedStyle(x);"
-          "return [x.className,x.hasAttribute('data-ligada'),c.borderTopStyle,c.cursor]});"
-          "return JSON.stringify({vagas:e('.vaga'),selos:e('.selo-zero')})})()")
+          "return JSON.stringify([...d.querySelectorAll('.coluna')].map(x=>{"
+          "const c=getComputedStyle(x);"
+          "return [x.className,x.classList.contains('off'),c.borderTopStyle,c.cursor]}))})()")
     lidas = _no_webkit(onde.pagina("08-conexoes.html"), (1200, 800), [js])
-    dados = lidas[-1] if isinstance(lidas[-1], dict) else json.loads(lidas[-1])
-    for grupo in ("vagas", "selos"):
-        acesas = [x for x in dados[grupo] if x[1]]
-        apagadas = [x for x in dados[grupo] if not x[1]]
-        assert acesas and apagadas, f"{grupo}: faltou uma acesa e uma apagada: {dados[grupo]}"
-        assert {x[2] for x in acesas} == {"solid"}, acesas
-        assert {x[2] for x in apagadas} == {"dashed"}, apagadas
-        assert {x[3] for x in acesas + apagadas} == {"help"}, dados[grupo]
+    dados = lidas[-1] if isinstance(lidas[-1], list) else json.loads(lidas[-1])
+    acesas = [x for x in dados if not x[1]]
+    apagadas = [x for x in dados if x[1]]
+    assert acesas and apagadas, dados
+    assert {x[2] for x in acesas} == {"solid"}, acesas
+    assert {x[2] for x in apagadas} == {"dashed"}, apagadas
+    assert "pointer" not in {x[3] for x in dados}, dados

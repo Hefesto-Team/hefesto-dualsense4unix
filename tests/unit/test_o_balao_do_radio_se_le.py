@@ -28,7 +28,8 @@ def test_todo_rotulo_diz_uma_palavra() -> None:
         {"id": "v2", "tipo": "", "nome": "", "sugestao": "", "sugestao_tipo": ""},
         {"id": "v3", "tipo": "teclado", "nome": "Teclado da sala", "sugestao": ""},
     ]
-    assert _palavras(vizinhos) == ["Mouse?", a08.ESPECIE_DESCONHECIDA, "Teclado da sala"]
+    assert _palavras(vizinhos) == ["Mouse?", "Teclado da sala"], (
+        "o rádio sem nome não vira linha (D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA)")
 
 
 def test_o_rotulo_que_e_botao_nao_herda_o_fundo_do_sistema() -> None:
