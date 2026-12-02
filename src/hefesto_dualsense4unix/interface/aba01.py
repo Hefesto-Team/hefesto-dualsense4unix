@@ -19,13 +19,17 @@ from hefesto_dualsense4unix.interface.pacotes.a01_jogar import (
     CADEADO_CEGO,
     CADEADO_DICA,
     CADEADO_ROTULO,
+    CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS,
+    CAMPO_DOS_PRIMEIROS_PASSOS,
     CHIP_DO_NATIVO,
     ESPERA_DICA,
     MARCA_DO_PRIMARIO,
     PRIMARIO_DICA,
+    PRIMEIROS_PASSOS_PRONTOS,
     ROTULO_DO_NATIVO,
     mascaras_montaveis,
 )
+from hefesto_dualsense4unix.interface.pacotes.primeiros_passos import FALTA_MEDIR
 
 BATERIA = {"p1": 100, "p2": 64, "p3": 41, "p4": 87}
 
@@ -53,13 +57,10 @@ DO_DESLIGADO = [_chip(m) for m in modos.da_fileira(modos.DESLIGADO)]
 NATIVO_ACESO = CHIP_DO_NATIVO
 
 DICA_DO_STATUS = "Como o controle chega ao jogo. PS + R3 gira a barra"
-
-CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
-CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS = "primeiros-passos-texto"
 PAGINA_DOS_PRIMEIROS_PASSOS = "primeiros-passos.html"
 DICA_DOS_PRIMEIROS_PASSOS = "Abre os Primeiros passos; os controles aparecem quando acabar"
 TITULO_DOS_PRIMEIROS_PASSOS = "Primeiros passos"
-TEXTO_DOS_PRIMEIROS_PASSOS = "Falta medir as entradas USB"
+TEXTO_DOS_PRIMEIROS_PASSOS = FALTA_MEDIR
 SEGUIR_DOS_PRIMEIROS_PASSOS = "Continuar"
 
 PENDENTE = next(m["rot"] for m in MODOS if m["chave"] == MODO_ACESO)
@@ -542,7 +543,7 @@ _MODOS_DO_DESLIGADO = "\n".join(_chip_do_modo(m, NATIVO_ACESO) for m in DO_DESLI
 _SECAO_DOS_PRIMEIROS_PASSOS = (
     f'<a class="pp-intro" href="{PAGINA_DOS_PRIMEIROS_PASSOS}"'
     f' data-campo="{CAMPO_DOS_PRIMEIROS_PASSOS}" data-hef-alvo="classe"'
-    f' data-hef-classe="pronto" data-hef-quando="PRONTO"\n'
+    f' data-hef-classe="pronto" data-hef-quando="{PRIMEIROS_PASSOS_PRONTOS}"\n'
     f'       data-dica="{DICA_DOS_PRIMEIROS_PASSOS}">'
     '<span class="pp-g">○</span>'
     f'<span class="pp-tit">{TITULO_DOS_PRIMEIROS_PASSOS}</span>'
@@ -828,7 +829,7 @@ def _conferir(doc):
     exigir(len(secao) == 1 and "<button" not in secao[0] and "×" not in secao[0],
            "a seção dos Primeiros passos ganhou um jeito de esconder: a seção fica até os passos acabarem")
     exigir(len(secao) == 1 and f'data-campo="{CAMPO_DOS_PRIMEIROS_PASSOS}" data-hef-alvo="classe"'
-           ' data-hef-classe="pronto" data-hef-quando="PRONTO"' in secao[0],
+           f' data-hef-classe="pronto" data-hef-quando="{PRIMEIROS_PASSOS_PRONTOS}"' in secao[0],
            "a seção dos Primeiros passos perdeu o endereço que a some quando acabam")
     exigir("Primeiros passos" not in status and "pp-linha" not in corpo and "bv-faixa" not in doc,
            "os Primeiros passos voltaram ao Status, ou a faixa do topo voltou")
