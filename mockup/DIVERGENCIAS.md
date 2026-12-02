@@ -29,6 +29,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 01-jogar.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
+- **02/12/2026** — o quadro dos controles não mostra barra de rolagem enquanto a faixa de entrada o apaga: com o painel mais largo, a barra de antes de pintar deixava 1 px de rolagem presa a 1668 por 730. Até publicar, o produto abre a página de antes, sem a janela larga e sem a rolagem presa.
 
 ## 03-gatilhos.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
@@ -59,6 +60,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 08-conexoes.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada). Na aba: o cartão da Gestão em duas linhas com os ícones de estado, a sala do rádio no desenho 2A (cinco colunas fixas, o X do Esquecer, os receptores USB só nas barras), o funil dos culpados no hover das barras e a janela guiada do «Descobrir a faixa». O pacote novo pinta a página de antes até publicar: os campos novos (`hz-giro`, `hz-som`, `hz-vibra`, `descoberta-*`, `radio-um-so`) só têm alvo na página nova.
+- **02/12/2026** — cada ícone de estado do cartão tem o alvo de 24 px (o desenho segue com 15), o nível que engasga volta ao vermelho pedido, e a cena de exemplo nasce sem nome de controle. Até publicar, o produto abre a página de antes, sem os ícones de estado no cartão.
 
 ## mapa-do-radio.html
 - **02/12/2026** — o desenho conta quatro pontes por adaptador, a medida de 02/12/2026 (`PONTES_POR_ADAPTADOR_MEDIDO`); a página publicada conta duas. Até publicar, o produto abre a página de antes, que desenha duas vagas de ponte por adaptador; a conta que decide quem recebe ponte é a do serviço, e já usa a medida nova.

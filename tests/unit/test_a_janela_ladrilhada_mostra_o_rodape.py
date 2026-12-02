@@ -133,7 +133,9 @@ def test_a_janela_ladrilhada_mostra_o_rodape_sem_rolar(medida: dict) -> None:
     assert doc["rodape"], "a página não tem rodapé"
     _topo, fundo, alto = doc["rodape"]
     assert alto > 30, doc
-    assert fundo <= doc["vh"], f"o rodapé termina em {fundo}, abaixo da vista {doc['vh']}"
+    assert fundo < doc["vh"] + 1, (
+        f"o rodapé termina em {fundo}, abaixo da vista {doc['vh']} (com o zoom a vista é "
+        "fracionária e o `innerHeight` vem truncado: a folga é de menos de 1 px)")
 
 
 def test_o_piso_da_janela_e_o_do_menor_zoom() -> None:

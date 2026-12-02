@@ -94,11 +94,14 @@ def test_em_nenhuma_largura_em_volta_do_corte_a_guarda_rola_de_lado(largura: int
 
 
 def test_a_mordida_com_a_coluna_do_id_de_volta_a_1212_reprova(tmp_path: pathlib.Path) -> None:
-    """Devolve a coluna de 114 px do ID à página e a mesma medição reprova: a régua morde."""
+    """Devolve a coluna do ID à página e a mesma medição reprova: a régua morde.
+
+    A coluna era de 114 px; a janela larga de 02/12/2026 deu 32 px à guarda, e a mordida põe a
+    coluna com essa folga a mais."""
     texto = onde.pagina("10-perfis.html").read_text(encoding="utf-8")
     fecho = '<col data-coluna="status"></colgroup>'
     assert fecho in texto, "o `<colgroup>` da guarda mudou: a mordida não sabe onde pôr o ID"
-    com_id = texto.replace(fecho, '<col data-coluna="status"><col style="width:114px"></colgroup>')
+    com_id = texto.replace(fecho, '<col data-coluna="status"><col style="width:160px"></colgroup>')
     ini = com_id.index('<div class="guarda">')
     fim = com_id.index("</table>", ini)
     guarda = com_id[ini:fim].replace("</th>\n                  </tr></thead>",

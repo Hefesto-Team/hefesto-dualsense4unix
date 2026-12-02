@@ -394,8 +394,10 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
-  .gc-selos{display:inline-flex;align-items:center;gap:7px;min-height:24px;max-width:100%}
-  .gc-selo{display:inline-flex;opacity:.3}
+  .gc-selos{display:inline-flex;align-items:center;gap:0;min-height:24px;max-width:100%;
+            margin-left:-4px}
+  .gc-selo{display:inline-flex;align-items:center;justify-content:center;
+           min-width:24px;min-height:24px;opacity:.3}
   .gc-selo .gi{width:15px;height:15px;color:var(--fg)}
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
