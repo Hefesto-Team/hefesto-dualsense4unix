@@ -386,7 +386,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btn.apagado{cursor:help}
-""" + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+  .ferramentas .btn.apagado{opacity:.45;pointer-events:none}
+""" + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;
                margin:10px 0 0}
 
   .gc-cabeca{border-bottom:0}
@@ -399,28 +400,14 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-selo.on{opacity:1}
   .gc-selo.on .gi{color:var(--cyan)}
   .gc-nome .pt{display:none}
-  .gc-pe{display:grid;grid-template-columns:minmax(0,1.15fr) auto minmax(0,1fr);gap:8px;
+  .gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px;
          padding-top:6px}
   .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
   .gc-pe > .gc-diag{padding:0 10px}
   .gc-item{container-type:inline-size}
   @container (max-width:300px){.gc-diag > span{display:none} .gc-pe > .gc-diag{padding:0 8px}}
   .gc-diag{gap:7px;justify-content:center;text-decoration:none}
-  .gc-diag .gi,.gc-apoio .gi{color:currentColor}
-  .gc-apoio{position:relative;display:flex;align-items:center;padding:0;cursor:pointer}
-  .gc-apoio .gi{position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none}
-  .gc-apoio::after{content:"";position:absolute;right:10px;top:50%;width:5px;height:5px;
-    border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);
-    pointer-events:none}
-  .gc-apoio select{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;
-    height:100%;min-width:0;margin:0;padding:0 19px 0 27px;border:0;border-radius:inherit;
-    background:transparent;color:inherit;font:inherit;font-size:12px;text-align:center;
-    text-align-last:center;cursor:pointer;-webkit-mask-image:linear-gradient(to left,transparent 19px,#000 31px);mask-image:linear-gradient(to left,transparent 19px,#000 31px)}
-  .gc-apoio select:focus{outline:none}
-  .gc-apoio:focus-within{border-color:var(--purple)}
-  .gc-apoio select option{background:var(--app-bg);color:var(--fg)}
-  .gc-apoio:has(option[value=""]:checked) select,
-  .gc-apoio:has(option[value=""]:checked) .gi{opacity:.45}
+  .gc-diag .gi{color:currentColor}
   .gc-item.off .gc-pe{visibility:hidden}
   .gc-item.off .gc-quem{position:absolute;inset:0}
   .dg-cx{width:600px}
@@ -711,7 +698,6 @@ def nome_do_lugar_vazio(c):
 
 DONO_DICA = ("Escreva o nome de quem joga com este controle. O nome fica no controle: "
              "vale em qualquer entrada e adaptador. Apague para voltar a «P N».")
-from types import SimpleNamespace  # noqa: E402
 
 DICAS_DA_CENA = _dicas_da_cena()
 
@@ -735,7 +721,6 @@ def _o_dono_da_cena(c):
 
 
 def _selos_da_cena(c):
-    apoia = _o_apoio_da_cena(c)
     return _pacote08.html_dos_selos([
         (c["via"], True, _pacote08.FALA_DA_VIA[c["via"]]),
         ("bateria", True, f'Bateria: {DA_CONTROLES[c["pref"]]["bat"]}'),
@@ -743,20 +728,7 @@ def _selos_da_cena(c):
                                                     else "desligado por escolha")),
         ("Som", True, f"{_pacote08.TITULO_DO_SOM}: ligado"),
         (_pacote08.TITULO_DO_VISTO, True, f"{_pacote08.TITULO_DO_VISTO}: DualSense"),
-        (_pacote08.TITULO_DO_APOIO, apoia is not None,
-         f"Apoia o P{apoia}" if apoia is not None else _pacote08.NAO_APOIA),
     ])
-
-
-def _opcoes_do_apoio_da_cena(c):
-    """A lista «Apoia» do cartão `c`, pelo MESMO dono que o produto chama a cada tique."""
-    mesa = [{"uniq": ENDERECO_DA_CENA.format(m["jogador"]), "nome": _o_dono_da_cena(m),
-             "jogador": m["jogador"]} for m in CONECTADOS]
-    declarado = SimpleNamespace(controles={
-        _pacote08._so_hex(ENDERECO_DA_CENA.format(int(k[1:]))): SimpleNamespace(
-            apoia=_pacote08._so_hex(ENDERECO_DA_CENA.format(v)))
-        for k, v in APOIO_NA_CENA.items()})
-    return _pacote08.opcoes_do_apoio(ENDERECO_DA_CENA.format(c["jogador"]), mesa, declarado)
 
 
 def linha_do_controle(c):
@@ -830,7 +802,6 @@ def linha_do_controle(c):
                      value="{_o_dono_da_cena(c)}" placeholder="Nome" maxlength="24" spellcheck="false"
                      aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
               <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
-              {_pacote08.caixa_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}
             </div>
           </div>'''
 
@@ -1462,10 +1433,11 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     @keyframes df-gira{to{transform:rotate(360deg)}}
     @keyframes df-chega{from{opacity:0;transform:translateY(6px)}}
   }
-  .radio .ar-legenda{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
-  .radio .ar-legenda button{display:flex;align-items:center;gap:5px;font-size:12px;font-family:inherit;
+  .radio .ar-legenda{margin-right:auto;display:flex;gap:6px;align-items:center;min-height:26px}
+  .radio .ar-legenda button{display:none;align-items:center;gap:5px;font-size:12px;font-family:inherit;
                     background:var(--panel);border:1px solid var(--border-forte);
                     color:var(--texto-suave);border-radius:7px;padding:3px 7px;cursor:pointer}
+  .radio .ar-legenda button.a-vista{display:flex}
   .radio .ar-legenda button i{width:10px;height:10px;border-radius:3px;display:inline-block}
   .radio .ar-legenda button[aria-pressed="true"]{border-color:var(--fg);color:var(--fg)}
   .radio .ar-legenda button:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
@@ -1607,7 +1579,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .ac-seta{color:var(--texto-mudo)}
   .ac-para{margin-left:auto;color:var(--cyan);font-weight:600}
   .ac-mais{margin-top:auto;height:34px;font-size:12.5px}
-  .ac-quem{margin-left:10px;height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--linha);
+  .ac-qual:empty{display:none}
+  .ac-quem,.ac-qual{margin-left:10px;height:28px;padding:0 8px;border-radius:6px;border:1px solid var(--linha);
     background:var(--app-bg);color:var(--fg);font-family:inherit;font-size:12.5px}
   .ac-desenho{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
     background:var(--app-bg);border-radius:9px;padding:8px}
@@ -2116,6 +2089,10 @@ SCRIPT_DAS_FAIXAS = r"""
     function apontar(ev){
       var l = daLinha(ev);
       linhaAcesa = l ? l.getAttribute('data-id') : null;
+      var tipoDaLinha = l ? l.getAttribute('data-legenda') : null;
+      Array.prototype.forEach.call(document.querySelectorAll('.radio .ar-legenda button'), function(x){
+        x.classList.toggle('a-vista', x.getAttribute('data-tipo-da-legenda') === tipoDaLinha);
+      });
       aplicar();
     }
     document.addEventListener('mouseover', apontar);
@@ -2448,6 +2425,9 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(q) todos('#tipo-do-aparelho .tipo-op').forEach(function(b){ b.dataset.alvo = q.dataset.alvo || ''; });
       if(perto(ev, '#tipo-do-aparelho .tipo-op')) location.hash = '';
     });
+    document.addEventListener('click', function(ev){
+      if(perto(ev, '.ferramentas .btn[aria-disabled="true"]')){ ev.preventDefault(); ev.stopImmediatePropagation(); }
+    }, true);
     document.addEventListener('click', function(ev){
       var mover = perto(ev, '.dicas .cd-botao[data-destino]');
       if(mover) perguntar(moldeDe(mover.dataset.alvo, mover.dataset.destino));
@@ -2787,6 +2767,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>
+          {_pacote08.botao_do_usar_como(CENA_DO_RADIO)}
           <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
             <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
           <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
