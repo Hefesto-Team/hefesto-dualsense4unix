@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from hefesto_dualsense4unix.core import protocolo_dsu as dsu
+from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 from hefesto_dualsense4unix.daemon.udp_server import RateLimiter
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -46,7 +47,7 @@ ENDERECO: Final = "127.0.0.1"
 
 PRAZO_DA_INSCRICAO_S: Final = 5.0
 LIMPEZA_S: Final = 1.0
-INTERVALO_MINIMO_S: Final = 0.004
+INTERVALO_MINIMO_S: Final = PISO_DA_VOLTA_S
 INTERVALO_MAXIMO_S: Final = 0.100
 MAXIMO_DE_CLIENTES: Final = 32
 MAXIMO_DE_INSCRICOES_POR_CLIENTE: Final = 1 + 3 * dsu.SLOTS

@@ -66,6 +66,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     FIRMWARE_FEATURE_SIZE,
 )
 from hefesto_dualsense4unix.core.relogio_da_conexao import ABERTO, RELOGIO, TENTATIVA_FALHOU
+from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual
 from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
@@ -686,7 +687,7 @@ REPORT_THREAD_THROTTLE_SEC: float = numero_do_ambiente(
 
 REPORT_THREAD_THROTTLE_MAX_SEC: float = 0.032
 
-PISO_DE_ESCRITA_DO_CABO_SEC: float = 0.004
+PISO_DE_ESCRITA_DO_CABO_SEC: float = PISO_DA_VOLTA_S
 
 COMPRIMENTO_DO_REPORT: dict[ConnectionType, int] = {
     ConnectionType.USB: USB_REPORT_LEN,
