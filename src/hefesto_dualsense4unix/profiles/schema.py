@@ -22,6 +22,7 @@ from pydantic import (
 from hefesto_dualsense4unix.core import ativacao_de_botao as _ativacao
 from hefesto_dualsense4unix.core import curva_do_analogico as _analogico
 from hefesto_dualsense4unix.core import filtro_de_botao as _filtro
+from hefesto_dualsense4unix.core import limites_do_mouse as _lim
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.integrations import uinput_mouse as _mouse
@@ -712,9 +713,9 @@ class ProfileMouseConfig(BaseModel):
 
     enabled: bool
     speed: int = Field(
-        default=_mouse.DEFAULT_MOUSE_SPEED, ge=_mouse.MOUSE_SPEED_MIN, le=_mouse.MOUSE_SPEED_MAX)
+        default=_mouse.DEFAULT_MOUSE_SPEED, ge=_lim.MOUSE_SPEED_MIN, le=_lim.MOUSE_SPEED_MAX)
     scroll_speed: int = Field(
-        default=_mouse.DEFAULT_SCROLL_SPEED, ge=_mouse.SCROLL_SPEED_MIN, le=_mouse.SCROLL_SPEED_MAX)
+        default=_mouse.DEFAULT_SCROLL_SPEED, ge=_lim.SCROLL_SPEED_MIN, le=_lim.SCROLL_SPEED_MAX)
     point_and_click: str | None = None
 
     @field_validator("point_and_click")
