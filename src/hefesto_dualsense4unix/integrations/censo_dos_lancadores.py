@@ -12,6 +12,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
@@ -1796,13 +1797,75 @@ def _lida_inteira(biblioteca: BibliotecaDoLancador) -> bool:
     return biblioteca.estado != ILEGIVEL and not biblioteca.erros
 
 
+@dataclass
+class _LeituraNoAr:
+    """Uma leitura das chaves de janela em curso, que quem chega no meio espera."""
+
+    pronta: threading.Event = field(default_factory=threading.Event)
+    resultado: tuple[list[tuple[str, JogoDoLancador]], bool] | None = None
+
+
+_TRAVA_DAS_CHAVES_DE_JANELA = threading.Lock()
+_CHAVES_DE_JANELA_NO_AR: dict[str | None, _LeituraNoAr] = {}
+_UMA_LEITURA_SO: contextvars.ContextVar[
+    dict[str | None, tuple[list[tuple[str, JogoDoLancador]], bool]] | None
+] = contextvars.ContextVar("uma_leitura_das_chaves_de_janela", default=None)
+
+
 def leitura_das_chaves_de_janela(
     lar: Path | None = None,
 ) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
     """Os jogos de :func:`jogos_com_chave_de_janela` e se TODA biblioteca se leu inteira.
 
     O ``False`` diz que algum jogo pode faltar por tropeço de leitura, e não por ter saído.
+    Quem chega com uma leitura no ar espera a mesma, e lê de novo só se aquela tropeçou; dentro de
+    :func:`uma_leitura_das_chaves_de_janela`, a primeira leitura vale para o bloco inteiro.
     """
+    chave = None if lar is None else str(lar)
+    do_bloco = _UMA_LEITURA_SO.get()
+    if do_bloco is not None and chave in do_bloco:
+        achados, lida = do_bloco[chave]
+        return list(achados), lida
+    with _TRAVA_DAS_CHAVES_DE_JANELA:
+        no_ar = _CHAVES_DE_JANELA_NO_AR.get(chave)
+        minha = no_ar is None
+        if no_ar is None:
+            no_ar = _CHAVES_DE_JANELA_NO_AR[chave] = _LeituraNoAr()
+    if minha:
+        try:
+            no_ar.resultado = _ler_as_chaves_de_janela(lar)
+        finally:
+            with _TRAVA_DAS_CHAVES_DE_JANELA:
+                _CHAVES_DE_JANELA_NO_AR.pop(chave, None)
+            no_ar.pronta.set()
+        resultado = no_ar.resultado
+    else:
+        no_ar.pronta.wait()
+        resultado = no_ar.resultado
+        if resultado is None or not resultado[1]:
+            resultado = _ler_as_chaves_de_janela(lar)
+    if do_bloco is not None:
+        do_bloco[chave] = (list(resultado[0]), resultado[1])
+    return list(resultado[0]), resultado[1]
+
+
+@contextlib.contextmanager
+def uma_leitura_das_chaves_de_janela() -> Iterator[None]:
+    """No bloco, :func:`leitura_das_chaves_de_janela` lê uma vez por lar, neste fio."""
+    if _UMA_LEITURA_SO.get() is not None:
+        yield
+        return
+    marca = _UMA_LEITURA_SO.set({})
+    try:
+        yield
+    finally:
+        _UMA_LEITURA_SO.reset(marca)
+
+
+def _ler_as_chaves_de_janela(
+    lar: Path | None,
+) -> tuple[list[tuple[str, JogoDoLancador]], bool]:
+    """A leitura de todas as bibliotecas, sem selo."""
     achados: list[tuple[str, JogoDoLancador]] = []
     lida = True
     for nome in _LEITORES:
