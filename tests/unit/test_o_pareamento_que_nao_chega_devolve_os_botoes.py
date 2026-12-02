@@ -59,6 +59,15 @@ def _com_a_central(ensaio: Ensaio, monkeypatch: pytest.MonkeyPatch,
     monkeypatch.setattr(ensaio, "estado", estado)
 
 
+def _o_x(alvo: str, lugar: str) -> str:
+    return f'data-gesto="aparelho-menu" data-alvo="{alvo}" data-lugar="{lugar}"'
+
+
+def _o_botao_do_balao(alvo: str, lugar: str) -> str:
+    return (f'data-gesto="confirmar-esquecer" data-alvo="{alvo}" '
+            f'data-destino="{lugar}" data-lugar="{lugar}"')
+
+
 def _linhas(cena: dict[str, Any], lugar: str, **marca: Any) -> list[dict[str, Any]]:
     return [a for a in cena["aparelhos"] if a.get("lugar") == id_da_tela(lugar)
             and all(a.get(k) == v for k, v in marca.items())]
@@ -103,7 +112,7 @@ def test_o_esperando_segura_a_tela_pelo_prazo_da_central_e_nao_mais(
         assert cena["aberto"] == id_da_tela(destino), "a caixa de quem não chegou fechou"
 
         outro = next(e for e in (SALA, QUARTO, VARANDA) if e != destino)
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(outro))
+        ensaio.gesto("escolher-adaptador", alvo=id_da_tela(outro))
         assert ensaio.cena()["destino_do_conectar"] == id_da_tela(outro)
     finally:
         ensaio.fechar()
@@ -137,7 +146,7 @@ def test_a_busca_que_ninguem_respondeu_acaba_sem_nao_conectou(
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     try:
         ensaio.cena()
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(VARANDA))
+        ensaio.gesto("escolher-adaptador", alvo=id_da_tela(VARANDA))
         ensaio.cena()
         ensaio.gesto("radio-procurar")
         ensaio.esperar_a_central()
@@ -213,7 +222,7 @@ def test_o_controle_que_o_pair_conecta_nao_recebe_connect(
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     try:
         ensaio.cena()
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(QUARTO))
+        ensaio.gesto("escolher-adaptador", alvo=id_da_tela(QUARTO))
         ensaio.cena()
         rm.o_usuario_pareia(relogio, mundo, ensaio.central, VERDE)
         ensaio.gesto("radio-procurar")
@@ -247,14 +256,12 @@ def test_o_desligado_aparece_em_cada_adaptador_em_que_tem_chave(
         assert len(_linhas(cena, VARANDA, desligado=True)) == 1
         assert len(_linhas(cena, SALA, desligado=True)) == 1
         assert not _linhas(cena, QUARTO, desligado=True), "o vermelho no ar virou Desligado"
-        assert sala.count("Desligado</span>") == 2
+        assert sala.count('title="Pareado neste adaptador, fora do ar"') == 2
         for lugar in (VARANDA, SALA):
-            par = (f'data-alvo="{id_da_tela(ROXO)}" data-lugar="{id_da_tela(lugar)}"')
-            assert f'data-gesto="aparelho-menu" {par}' in sala
-            assert f'data-gesto="esquecer-aparelho" {par}' in moldes
-        par = f'data-alvo="{rm.uniq(VERMELHO)}" data-lugar="{id_da_tela(SALA)}"'
-        assert f'data-gesto="aparelho-menu" {par}' in sala
-        assert f'data-gesto="esquecer-aparelho" {par}' in moldes
+            assert _o_x(id_da_tela(ROXO), id_da_tela(lugar)) in sala
+            assert _o_botao_do_balao(id_da_tela(ROXO), id_da_tela(lugar)) in moldes
+        assert _o_x(rm.uniq(VERMELHO), id_da_tela(SALA)) in sala
+        assert _o_botao_do_balao(rm.uniq(VERMELHO), id_da_tela(SALA)) in moldes
     finally:
         ensaio.fechar()
 
@@ -640,29 +647,25 @@ def test_todo_menu_na_tela_tem_o_esquecer_e_a_pergunta_dele(
                            r'data-lugar="([^"]+)"', campos["radio-sala"])
         xis = re.findall(r'data-gesto="dispensar-linha" data-alvo="([^"]+)" '
                          r'data-lugar="([^"]+)"', campos["radio-moldes"])
-        paineis = dict(re.findall(
-            r'<template class="painel-molde" data-painel="menu" data-alvo="([^"]+)"'
-            r'[^>]*>(.*?)</template>', campos["radio-moldes"]))
-        perguntas = set(re.findall(
-            r'<template class="pergunta-molde" data-esquecer="1" data-alvo="([^"]+)" '
-            r'data-destino="([^"]+)" data-sim="Esquecer" data-gesto="confirmar-esquecer">',
-            campos["radio-moldes"]))
+        paineis = {par: (titulo, corpo) for par, titulo, corpo in re.findall(
+            r'<template class="painel-molde" data-painel="menu" data-alvo="([^"]+)" '
+            r'data-titulo="([^"]*)">(.*?)</template>', campos["radio-moldes"])}
         cena = dict(a08._CENA_NA_TELA)
         assert not [a for a in cena["aparelhos"]
                     if a.get("nao_conectou") and not a.get("aparelho")], (
             "a janela que não abriu virou linha sem aparelho")
         assert len(menus) >= 3 and len(xis) == 1
         for alvo, lugar in menus:
-            painel = paineis.get(f"{alvo}|{lugar}")
-            assert painel is not None, f"o «⋮» de {(alvo, lugar)} não abre menu nenhum"
+            achado = paineis.get(f"{alvo}|{lugar}")
+            assert achado is not None, f"o X de {(alvo, lugar)} não abre balão nenhum"
+            titulo, painel = achado
+            pergunta = titulo.startswith("Esquecer ") and titulo.endswith("?")
             if (alvo, lugar) in xis:
-                assert 'data-gesto="esquecer-aparelho"' not in painel, (alvo, lugar)
+                assert 'data-gesto="confirmar-esquecer"' not in painel, (alvo, lugar)
+                assert not pergunta, f"o X que só tira a linha ganhou pergunta: {titulo}"
                 continue
-            assert (f'data-gesto="esquecer-aparelho" data-alvo="{alvo}" '
-                    f'data-lugar="{lugar}"') in painel
-            assert (alvo, lugar) in perguntas, f"o «Esquecer» de {(alvo, lugar)} não pergunta"
-        for par in xis:
-            assert par not in perguntas, f"o X que só tira a linha ganhou pergunta: {par}"
+            assert _o_botao_do_balao(alvo, lugar) in painel
+            assert pergunta, f"o «Esquecer» de {(alvo, lugar)} não pergunta: {titulo}"
     finally:
         ensaio.fechar()
 
