@@ -79,6 +79,10 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     sufixo_do_sink_do_som,
 )
+from hefesto_dualsense4unix.integrations.porta_do_som import (
+    argv_da_lista,
+    lista_do_json,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -507,8 +511,7 @@ class RotaDeSaida:
             guardar = False
         if guardar:
             self._gravar_memoria(atual)
-        garantir_saida_audivel(sink_do_controle, runner=self._runner)
-        return self._trocar(sink_do_controle)
+        return self._levar_ao_no(sink_do_controle)
 
     def voltar_ao_anterior(self) -> bool:
         """Devolve a saída padrão ao sink guardado e ESQUECE a memória."""
@@ -526,28 +529,43 @@ class RotaDeSaida:
     def devolver_a_saida_de_um_no(self, sink_do_no: str) -> str:
         """A saída padrão está no nó de um controle que ficou sem rota: devolve-a e diz a que sink.
 
-        Vai ao sink guardado, se ele ainda vive; sem ele, à primeira saída que não é de controle
-        nem desta casa. ``""`` quando a saída padrão não é esse nó (de outra fonte, não se toca)
-        ou não há para onde devolver.
+        Vai ao sink guardado, se ele ainda vive; sem ele, à saída medida
+        (:func:`saidas_de_volta`), nunca à primeira da lista. A memória NÃO se esquece aqui: a
+        devolução é provisória, o controle pode voltar, e o «Padrão» ainda deve achar a saída de
+        antes. ``""`` quando a saída padrão não é esse nó (de outra fonte, não se toca) ou não há
+        para onde devolver.
         """
         if not sink_do_no or self._padrao() != sink_do_no:
             return ""
-        guardado = self._ler_memoria()
-        if self.voltar_ao_anterior():
-            return guardado
         lista_viva = self._runner(["pactl", "list", "sinks", "short"])
-        for nome in nomes_de_sinks(lista_viva):
-            if nome == sink_do_no or nome.lower().startswith("hefesto"):
-                continue
-            if not e_saida_de_controle(nome, lista_viva) and self._trocar(nome):
+        guardado = self._ler_memoria()
+        viva = guardado and guardado != sink_do_no and guardado in nomes_de_sinks(lista_viva)
+        if viva and self._trocar(guardado):
+            logger.info("som_saida_de_volta", destino=guardado, por="memoria")
+            return guardado
+        json_dos_sinks = self._runner(argv_da_lista("sinks"))
+        for nome, por in saidas_de_volta(lista_viva, json_dos_sinks, sink_do_no):
+            if self._trocar(nome):
+                logger.info(
+                    "som_saida_de_volta", destino=nome, por=por, guardada_viva=False
+                )
                 return nome
         return ""
 
     def repor_no_controle(self, sink_do_no: str, devolvida: str) -> bool:
-        """O controle voltou: a saída padrão que ele deixou volta ao nó dele, se ninguém a mudou."""
+        """O controle voltou: a saída padrão que ele deixou volta ao nó dele, se ninguém a mudou.
+
+        Não grava a memória: a saída devolvida pode ser a medida, e não a de antes.
+        """
         if not sink_do_no or not devolvida or self._padrao() != devolvida:
             return False
-        return self.mandar_para_o_controle(sink_do_no)
+        if sink_do_no not in nomes_de_sinks(self._runner(["pactl", "list", "sinks", "short"])):
+            return False
+        return self._levar_ao_no(sink_do_no)
+
+    def _levar_ao_no(self, sink: str) -> bool:
+        garantir_saida_audivel(sink, runner=self._runner)
+        return self._trocar(sink)
 
     def _padrao(self) -> str:
         return sink_padrao_da_saida(self._runner(["pactl", "get-default-sink"]))
@@ -556,6 +574,66 @@ class RotaDeSaida:
         """`pactl set-default-sink` e a CONFERÊNCIA de que pegou."""
         self._runner(["pactl", "set-default-sink", sink])
         return sink_padrao_da_saida(self._runner(["pactl", "get-default-sink"])) == sink
+
+
+PORTA_DISPONIVEL: Final[str] = "available"
+PORTA_INDISPONIVEL: Final[str] = "not available"
+
+
+def _disponibilidade_da_porta(objeto: Mapping[str, Any]) -> str:
+    """A ``availability`` da porta ativa de um sink do JSON; ``""`` sem porta ou sem leitura."""
+    ativa = objeto.get("active_port")
+    for porta in objeto.get("ports") or ():
+        if isinstance(porta, Mapping) and porta.get("name") == ativa:
+            valor = porta.get("availability")
+            return valor if isinstance(valor, str) else ""
+    return ""
+
+
+def _prioridade(objeto: Mapping[str, Any]) -> int:
+    props = objeto.get("properties")
+    bruto = props.get("priority.session") if isinstance(props, Mapping) else None
+    try:
+        return int(str(bruto))
+    except ValueError:
+        return 0
+
+
+def saidas_de_volta(
+    saida_curta: str, json_dos_sinks: str | None, fora: str
+) -> list[tuple[str, str]]:
+    """Para onde devolver a saída padrão sem memória viva: ``[(sink, critério)]``, melhor antes.
+
+    Função PURA. Candidatas são as saídas que não são de controle nem desta casa. A ordem é
+    medida no JSON do `pactl`: a porta ativa que o servidor diz ligada (``available``, o HDMI
+    com a TV presente) antes da que ele não sabe; a porta desligada nunca; no empate, a
+    ``priority.session``. A ordem da lista só decide quando o JSON não responde (critério
+    ``ordem_da_lista``, dito no diário).
+    """
+    candidatas = [
+        nome
+        for nome in nomes_de_sinks(saida_curta)
+        if nome != fora
+        and not nome.lower().startswith("hefesto")
+        and not e_saida_de_controle(nome, saida_curta)
+    ]
+    objetos = lista_do_json(json_dos_sinks)
+    if objetos is None:
+        return [(nome, "ordem_da_lista") for nome in candidatas]
+    por_nome = {str(o.get("name") or ""): o for o in objetos}
+    medidas: list[tuple[int, int, int, str]] = []
+    for ordem, nome in enumerate(candidatas):
+        objeto = por_nome.get(nome, {})
+        porta = _disponibilidade_da_porta(objeto)
+        if porta == PORTA_INDISPONIVEL:
+            continue
+        medidas.append(
+            (0 if porta == PORTA_DISPONIVEL else 1, -_prioridade(objeto), ordem, nome)
+        )
+    return [
+        (nome, "porta_disponivel" if ligada == 0 else "prioridade")
+        for ligada, _p, _o, nome in sorted(medidas)
+    ]
 
 
 @dataclass(frozen=True)
@@ -628,18 +706,15 @@ def devolver_o_som_do_pc(
 
     Recusa em vez de chutar um destino — ver :data:`MOTIVO_ROTA_SEM_VOLTA`.
 
-    **SÓ DEVOLVE QUEM ESTÁ COM A SAÍDA — 24/09/2026, O-TERCEIRO-NOME-DO-USUARIO-01.**
-    Com ``de`` (o `uniq` de quem clicou), a saída só volta se estiver NESTE
-    controle agora. O quarto botão da fileira do som («Tudo no Controle e Nada
-    no PC») voltou por decisão de 23/09, e com ele uma mesa de quatro pode
-    ter um controle segurando a saída do PC enquanto outro troca de botão.
-    Sem esta pergunta, o «Efeitos do Jogo e Áudio do PC no Controle» do P3
-    devolvia à TV a saída que o P1 tinha acabado de pedir — o clique de um
-    jogador desfazendo o do outro, sem uma palavra na tela.
+    **SÓ DEVOLVE QUEM ESTÁ COM A SAÍDA** (24/09/2026, O-TERCEIRO-NOME-DO-USUARIO-01):
+    com ``de`` (o `uniq` de quem clicou), a saída só volta se estiver NESTE controle;
+    numa mesa de quatro, o clique de um jogador não desfaz o do outro. Sem ``de``, o de
+    antes: quem não sabe de controle nenhum (o ensaio da rota, a porta da CLI).
 
-    Sem ``de`` o comportamento é o de antes, letra por letra: é quem não sabe
-    de controle nenhum (o ensaio da rota, a porta da CLI).
+    **COM ``de`` E SEM MEMÓRIA VIVA, O DESTINO É MEDIDO** (02/12/2026), por
+    :meth:`RotaDeSaida.devolver_a_saida_de_um_no`: a recusa prenderia o som no controle.
     """
+    deste = ""
     if de:
         ler = runner if runner is not None else rodar_leitura
         deste = sink_do_controle(de, uniqs_na_mesa, runner=ler)
@@ -647,9 +722,12 @@ def devolver_o_som_do_pc(
         if not deste or padrao != deste:
             return DesfechoDaRota(False, MOTIVO_A_SAIDA_NAO_E_DESTE)
     motor = rota if rota is not None else RotaDeSaida(runner=runner)
-    if not motor.voltar_ao_anterior():
-        return DesfechoDaRota(False, MOTIVO_ROTA_SEM_VOLTA)
-    return DesfechoDaRota(True)
+    if motor.voltar_ao_anterior():
+        return DesfechoDaRota(True)
+    devolvida = motor.devolver_a_saida_de_um_no(deste) if deste else ""
+    if devolvida:
+        return DesfechoDaRota(True, "", devolvida)
+    return DesfechoDaRota(False, MOTIVO_ROTA_SEM_VOLTA)
 
 
 BYTE_SONS_DO_JOGO: Final[int] = SAIDA_L_FONE_R_ALTO_FALANTE
@@ -914,6 +992,8 @@ __all__ = [
     "MOTIVO_SEM_TOCADOR",
     "MOTIVO_TOCOU",
     "NOME_REGRA_NUNCA_DORME",
+    "PORTA_DISPONIVEL",
+    "PORTA_INDISPONIVEL",
     "RECADOS",
     "DesfechoDaRota",
     "EstadoDaRota",
@@ -936,6 +1016,7 @@ __all__ = [
     "recado_da_rota",
     "regra_nunca_dorme_instalada",
     "rodar_leitura",
+    "saidas_de_volta",
     "sink_do_controle",
     "sink_padrao_da_saida",
     "som_ligado",
