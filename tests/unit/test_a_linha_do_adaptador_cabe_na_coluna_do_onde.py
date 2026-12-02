@@ -5,10 +5,10 @@ Sprint: A-LINHA-DO-ADAPTADOR-NAO-CABE-NA-COLUNA-DO-ONDE-01.
 Medido em 24/10/2026, no lar de mentira (P1 no cabo, os outros três no rádio): a coluna do «onde» da
 linha do adaptador tinha 116 px fixos, e a marca da USB 3.0, a espera «Segure PS + Create» e o
 «Onde fica?» passavam da coluna; a espera ficava sob o sino, o «Onde fica?» quebrava em duas e o
-«Dentro da máquina» em três. A cura é a grade UMA, a da sala, herdada por cada caixa (`subgrid`): a
-coluna do «onde» cresce até o que leva, para todos os adaptadores, e as barras continuam na
-mesma reta. Em 29/10/2026, a pedido, o «Onde fica?» e o sino (o triângulo ao lado do adaptador)
-saíram da linha, e a régua reprova se um dos dois voltar.
+«Dentro da máquina» em três. A cura foi a grade da sala herdada por cada caixa; desde 02/12/2026 o
+cabeçalho do adaptador é uma faixa flexível, e a coluna do «onde» cresce até o que leva, com as
+barras na mesma reta. Em 29/10/2026, a pedido, o «Onde fica?» e o sino (o triângulo ao lado do
+adaptador) saíram da linha, e a régua reprova se um dos dois voltar.
 
 A régua pinta a sala no WebKit (o pintor do piloto, `radio-sala`) com a cena do desenho mudada para
 a mesa mista e confere, em cada linha: nenhum filho do «onde» passa da borda dele, nenhum filho da
@@ -43,7 +43,7 @@ from tests.unit.test_a_conexoes_cabe_na_tela import (  # noqa: F401
 RAIZ = Path(__file__).resolve().parents[2]
 DESENHO = RAIZ / "mockup" / "08-conexoes.html"
 PUBLICADA = onde.pagina("08-conexoes.html", publicado=True)
-MARCA_DA_CURA = "minmax(116px,max-content)"
+MARCA_DO_CABECALHO = ".radio .lugar-topo{display:flex;align-items:center;gap:10px;min-height:42px"
 TAMANHOS = ((1212, 809), (1280, 860), (1920, 1000))
 
 
@@ -191,23 +191,6 @@ def test_a_linha_do_adaptador_cabe_no_desenho(nome: str, tamanho: tuple[int, int
 @skip_sem_gi_real
 @pytest.mark.parametrize("tamanho", TAMANHOS, ids=lambda t: f"{t[0]}px")
 def test_a_linha_do_adaptador_cabe_na_pagina_publicada(tamanho: tuple[int, int]) -> None:
-    if MARCA_DA_CURA not in PUBLICADA.read_text(encoding="utf-8"):
+    if MARCA_DO_CABECALHO not in PUBLICADA.read_text(encoding="utf-8"):
         pytest.skip("o publicado da 08 ainda é o de antes; o `--publicar` é da costura")
     _conferir(PUBLICADA, tamanho, "a-foto-do-usuario")
-
-
-def _grade_da_sala(texto: str, prefixo: str) -> str:
-    import re
-
-    achou = re.search(prefixo + r"\.sala\{[^}]*?grid-template-columns:([^;}]+)", texto)
-    assert achou, f"sem a grade da sala ({prefixo or 'sem prefixo'})"
-    return " ".join(achou.group(1).split())
-
-
-def test_o_desenho_do_radio_tem_a_mesma_grade_da_08() -> None:
-    """O `mapa-do-radio` é o desenho de onde a 08 tira a sala: a grade dos dois é a mesma."""
-    gerador = (RAIZ / "src/hefesto_dualsense4unix/interface/aba08.py").read_text(encoding="utf-8")
-    radio = (RAIZ / "mockup" / "mapa-do-radio.html").read_text(encoding="utf-8")
-    assert MARCA_DA_CURA in _grade_da_sala(gerador, r"\.radio ")
-    assert _grade_da_sala(radio, r"\n") == _grade_da_sala(gerador, r"\.radio ")
-    assert "grid-template-columns:subgrid" in radio, "a caixa do adaptador não herda a grade"
