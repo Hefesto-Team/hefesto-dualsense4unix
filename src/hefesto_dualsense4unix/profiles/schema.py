@@ -23,6 +23,7 @@ from hefesto_dualsense4unix.core import ativacao_de_botao as _ativacao
 from hefesto_dualsense4unix.core import filtro_de_botao as _filtro
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
+from hefesto_dualsense4unix.integrations import uinput_mouse as _mouse
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
 from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as PADROES_DOS_MOTORES
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
@@ -674,8 +675,8 @@ class ProfileCursorConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    zona_morta: int = Field(default=20, ge=0, le=60)
-    curva: float = Field(default=1.6, ge=1.0, le=3.0)
+    zona_morta: int = Field(default=_mouse.MOVE_DEADZONE, ge=0, le=60)
+    curva: float = Field(default=_mouse.MOUSE_EXPO, ge=1.0, le=3.0)
     precisao_botao: str | None = None
     precisao: int = Field(default=30, ge=10, le=100)
     permanencia_ms: int = Field(default=0, ge=0, le=3000)
@@ -706,8 +707,10 @@ class ProfileMouseConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool
-    speed: int = Field(default=6, ge=1, le=12)
-    scroll_speed: int = Field(default=1, ge=1, le=5)
+    speed: int = Field(
+        default=_mouse.DEFAULT_MOUSE_SPEED, ge=_mouse.MOUSE_SPEED_MIN, le=_mouse.MOUSE_SPEED_MAX)
+    scroll_speed: int = Field(
+        default=_mouse.DEFAULT_SCROLL_SPEED, ge=_mouse.SCROLL_SPEED_MIN, le=_mouse.SCROLL_SPEED_MAX)
     point_and_click: str | None = None
 
     @field_validator("point_and_click")
