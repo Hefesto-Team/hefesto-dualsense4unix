@@ -5,7 +5,8 @@ como» passam ao Diagnóstico (01/12/2026). A página num WebKit fora da tela, n
 MORDIDAS (01/12/2026, md5 conferido): sem o ``grid-template-columns`` do ``.gc-pe``, reprova a
 segunda linha; sem o ``padding-left:100%`` do ``.lt-trilho``, reprova o começo do letreiro; sem o
 ``_o_cartao_de_agora`` no ``_ficha_de_agora``, reprova o Diagnóstico; com o «Tudo certo» de volta
-no ``html_das_dicas`` vazio, reprova a linha que some.
+no ``html_das_dicas`` vazio, reprova a linha que some; sem a máscara da lista do Apoia, reprova o
+nome que esmaece antes da seta.
 """
 
 from __future__ import annotations
@@ -90,6 +91,23 @@ def test_o_cartao_nao_tem_mais_as_linhas_e_tem_os_dois_botoes() -> None:
         assert pe.index('class="btn gc-diag"') < pe.index('class="btn gc-apoio"')
         assert 'data-gesto="apoio-de"' in pe and 'data-campo="apoio-opcoes"' in pe
         assert ">Apoia<" not in pe, "a palavra «Apoia» voltou ao cartão"
+
+
+def test_o_nome_que_nao_cabe_no_apoia_esmaece_antes_da_seta() -> None:
+    """A lista não tem reticências no WebKit: o nome longo («DualSense · P2») era cortado no meio
+    da letra, colado na seta. A máscara esmaece o fim do texto antes da seta."""
+    html = DESENHO.read_text(encoding="utf-8")
+    folha = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
+    regra = re.search(r"\.gc-apoio select\{([^}]*)\}", folha)
+    assert regra is not None, "a regra da lista do Apoia sumiu"
+    corpo = regra.group(1)
+    padding = re.search(r"padding:0 (\d+)px 0 \d+px", corpo)
+    mascara = re.search(r"(?<!-)mask-image:linear-gradient\(to left,transparent (\d+)px,#000 "
+                        r"(\d+)px\)", corpo)
+    assert padding and mascara, f"o fim do nome não esmaece antes da seta: {corpo!r}"
+    assert int(mascara.group(1)) >= int(padding.group(1)) < int(mascara.group(2)), corpo
+    assert "-webkit-mask-image:" + mascara.group(0)[len("mask-image:"):] in corpo, \
+        "o WebKitGTK lê a máscara com o prefixo"
 
 
 def test_o_que_saiu_do_cartao_aparece_no_diagnostico(monkeypatch: pytest.MonkeyPatch) -> None:
