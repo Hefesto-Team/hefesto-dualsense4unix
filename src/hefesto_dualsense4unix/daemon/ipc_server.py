@@ -157,7 +157,6 @@ class IpcServer(IpcHandlersMixin):
             "radio.mover": self._handle_radio_mover,
             "mira.set": self._handle_mira_set,
             "haptica.testar": self._handle_haptica_testar,
-            "rumble.padrao.provar": self._handle_rumble_padrao_provar,
             "radio.busca.set": self._handle_radio_busca_set,
             "radio.dispensar": self._handle_radio_dispensar,
             "motion.calibrate": self._handle_motion_calibrate,
@@ -168,6 +167,7 @@ class IpcServer(IpcHandlersMixin):
             "sequencia.tocar": self._handle_sequencia_tocar,
             "motion.sinal": self._handle_motion_sinal,
             "motion.rampa": self._handle_motion_rampa,
+            "rumble.padrao.provar": self._handle_rumble_padrao_provar,
         }
 
     async def start(self) -> None:
