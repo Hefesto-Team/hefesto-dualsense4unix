@@ -2,9 +2,9 @@
 
 O aviso do microfone e a luz piscavam «bateria baixa» a 29 %, o status (linha de comando e TUI)
 ainda mostrava amarelo até 40 e a vibração `auto` já caía a 0,7 a 50: cada tela tinha o seu
-corte. Escolha de 01/12/2026 (a validar): baixa abaixo de 30 %, crítica abaixo de 15 %, em toda
-parte; o `auto` da vibração e a cor da carga da luz seguem as escalas próprias, nomeadas onde
-moram.
+corte. Decisão por delegação de 01/12/2026, a validar: baixa abaixo de 30 %, crítica abaixo de
+15 %, em toda parte; o `auto` da vibração e a cor da carga da luz seguem as escalas próprias,
+nomeadas onde moram.
 
 MORDIDA: voltar `> 40`/`> 15` ao `cmd_status`, ou `LIMIAR_DE_BATERIA_PCT = 30` à luz ou ao
 microfone, reprova as provas abaixo.
