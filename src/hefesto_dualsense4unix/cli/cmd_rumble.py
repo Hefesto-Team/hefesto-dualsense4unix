@@ -1,9 +1,7 @@
 """Subcomando `hefesto-dualsense4unix rumble policy|passthrough|provar`.
 
-A política de intensidade da vibração, o repasse do jogo e a prévia do «Do estilo», que antes só
-a aba Vibração alcançava. Cascas finas sobre `rumble.policy_set`, `rumble.policy_custom`,
-`rumble.passthrough` e `rumble.padrao.provar`: o serviço valida os parâmetros e esta casca diz o
-que ele respondeu.
+Cascas finas sobre `rumble.policy_set`, `rumble.policy_custom`, `rumble.passthrough` e
+`rumble.padrao.provar`: o serviço valida os parâmetros, e a casca diz o que ele respondeu.
 """
 from __future__ import annotations
 
