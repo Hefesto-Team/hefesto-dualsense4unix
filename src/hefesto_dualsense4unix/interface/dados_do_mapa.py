@@ -83,9 +83,27 @@ CORES_POR_CLASSE: dict[str, str] = {
     str(a["classe"]): str(a["cor"]) for a in CENSO_DE_EXEMPLO["aparelhos"]
 }
 
+TIPO_DO_ACESSORIO = "acessorio"
+
+COR_NA_REGUA: dict[str, str] = {
+    "controle": "#7eb8d4", "wifi": "#d4d7e0", "teclado": "#ffb86c", "mouse": "#f1fa8c",
+    "celular": "#f78c6c", "relogio": "#82aaff", "ruido": "#8a8fa8", "fone": "#8be9fd",
+    "caixa": "#bd93f9", "outro": "#9a9eb8", TIPO_DO_ACESSORIO: "#ff79c6",
+}
+
+COR_NA_SALA: dict[str, str] = {
+    "teclado": "#8b8fa8", "mouse": "#6d7186", "webcam": "#a8a08c", "caixa": "#8c8299",
+    "fone": "#7e9aa8", "outro": "#606062", "celular": "#a89a96", "relogio": "#8a9aa8",
+    "gamepad": "#7e8fa8", TIPO_DO_ACESSORIO: "#a8919f",
+}
+
+TIPO_DA_REGUA_DO_DECLARADO: dict[str, str] = {
+    "teclado": "teclado", "mouse": "mouse", "wifi": "wifi", "caixa_de_som": "caixa",
+    "outro": "outro",
+}
+
 COR_POR_TIPO_DECLARADO: dict[str, str] = {
-    "teclado": "#ffb86c", "mouse": "#f1fa8c", "wifi": "#d4d7e0",
-    "caixa_de_som": "#bd93f9", "outro": "#9a9eb8",
+    declarado: COR_NA_REGUA[tipo] for declarado, tipo in TIPO_DA_REGUA_DO_DECLARADO.items()
 }
 
 COR_SEM_CLASSE = CORES_POR_CLASSE["hub"]
