@@ -604,8 +604,8 @@ ambiente, não hardware.
 
 ### 3.5 A escolha do PID `0x0DF2` — os efeitos colaterais que EXISTEM
 
-O vpad se declara **DualSense Edge** (`VPAD_PRODUCT = 0x0DF2`,
-`integrations/uhid_gamepad.py:104`) para se distinguir do físico `0x0CE6` e
+O vpad se declara **DualSense Edge** (`VPAD_PRODUCT = PID_DUALSENSE_EDGE`, o `0x0DF2` do dono,
+`integrations/uhid_gamepad.py:125`) para se distinguir do físico `0x0CE6` e
 poder ser separado por VID/PID. A pergunta é: **o SDL trata o Edge diferente do
 DualSense comum?**
 

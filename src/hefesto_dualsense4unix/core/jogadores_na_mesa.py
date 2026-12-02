@@ -1,10 +1,7 @@
 """Quantos jogadores a mesa tem, num lugar só, e as vagas do gadget USB, que são outra conta.
 
-A mesa tem JOGADORES_NA_MESA lugares, numerados de 1 a esse teto: o DSU, o LED de jogador, o perfil,
-a tela de iluminação e o estilo de luz contam por aqui e não escrevem o número. As
-VAGAS_DO_GADGET_USB são as oito portas de alta velocidade do `vhci_hcd.0` e os oito `vudc` que o
-broker carrega (12/10/2026): o teto de quatro pads por USB era do produto, não do kernel, e o pad
-sem porta própria ficava uhid, sem par, o que faz o jogo da Sony varrer o áudio.
+O DSU, o LED de jogador, o perfil, a tela e o estilo de luz contam por JOGADORES_NA_MESA; as
+VAGAS_DO_GADGET_USB são as oito portas do `vhci_hcd.0` (12/10/2026), maiores que a mesa.
 """
 
 from __future__ import annotations
