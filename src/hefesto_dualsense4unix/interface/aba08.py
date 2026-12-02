@@ -1399,8 +1399,8 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-linha[data-respira="2"]{--respira:.13}
   .radio .ar-linha[data-respira="3"]{--respira:.19}
   .radio .ar-linha[data-respira="4"]{--respira:.25}
-  .tela-nova.df-janela:has(> .df-cx:not([data-passo=""])){display:flex}
-  html .tela-nova.df-janela#descobrir-a-faixa:has(> .df-cx:not([data-passo=""])){
+  .tela-nova.df-janela:has(> .df-cx[data-passo]:not([data-passo=""])){display:flex}
+  html .tela-nova.df-janela#descobrir-a-faixa:has(> .df-cx[data-passo]:not([data-passo=""])){
     opacity:1;pointer-events:auto}
   .df-cx{width:560px}
   .df-quem{font-size:12.5px;color:var(--texto-suave);min-width:0;overflow:hidden;
