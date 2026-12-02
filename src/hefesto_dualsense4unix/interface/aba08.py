@@ -193,7 +193,7 @@ NO_RADIO = [c for c in CONECTADOS if e_radio(c)]
 CAMPO_DAS_DICAS = "dicas"
 
 
-PEDIDO_DO_DESENHO = {"aparelho": "AABBCC0000F7", "lugar": "L1", "nome": "Galactic Purple"}
+PEDIDO_DO_DESENHO = {"aparelho": "AABBCC0000F7", "lugar": "L1", "nome": MESA[2]["nome"]}
 
 
 def _dicas_da_cena():
@@ -219,7 +219,7 @@ def _dicas_da_cena():
             _dicas.dica_do_pedido(PEDIDO_DO_DESENHO["aparelho"], PEDIDO_DO_DESENHO["nome"],
                                   "da Entrada 4", PEDIDO_DO_DESENHO["lugar"]),
             _dicas.dica_do_movimento(_dicas.Movimento(
-                controle="p2", jogador=2, nome_do_controle="Starlight Blue", de_id="meio",
+                controle="p2", jogador=2, nome_do_controle=MESA[1]["nome"], de_id="meio",
                 de_nome="Meio", para_id="direita", para_nome="Direita", controles_no_de=3,
                 bons=20, sufocado=True)),
             _dicas.dica_da_ordem(wifi, "atencao", slot=0, dica_de_ignorar=_pacote08.DICA_DO_IGNORAR),  # (noqa-acento)
@@ -1530,12 +1530,18 @@ _FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
 
 
-QUEM_RECEBE_NO_DESENHO = (("aabbcc0000c1", "Cosmic Red"), ("aabbcc0000c2", "Starlight Blue"),
-                          ("aabbcc0000c3", "White"), ("aabbcc0000c4", "Galactic Purple"))
+QUEM_RECEBE_NO_DESENHO = tuple((f"aabbcc0000c{c['jogador']}", c["nome"]) for c in MESA)
 PRO_NO_DESENHO = ("aabbcc0000e1", "Pro Controller")
-COLORWAY_NO_DESENHO = dict(zip((k for k, _ in QUEM_RECEBE_NO_DESENHO),
-                               ("cosmic-red", "starlight-blue", "white", "galactic-purple"),
-                               strict=True))
+COLORWAY_NO_DESENHO = {f"aabbcc0000c{c['jogador']}": c["cor"] for c in MESA}
+
+
+_JOGADORES_DA_MESA = {f"P{c['jogador']}": c["jogador"] for c in MESA}
+
+
+def _plastico_da_mesa(jogador: int) -> dict:
+    """O plástico do controle de exemplo do jogador `jogador`: o nome e o hex da `monta.MESA`."""
+    c = next(c for c in MESA if c["jogador"] == jogador)
+    return {"cor": _pacote08._hex_do_plastico(c["cor"]), "cor_nome": c["nome"]}
 
 
 def _desenho_do_acionador() -> str:
@@ -1659,7 +1665,8 @@ def _cena_do_desenho() -> dict:
             "id": linha["id"], "tipo": linha["a"], "lugar": linha["c"],
             "nome": "" if linha["a"] == "controle" else linha["nome"],
             "rotulo": f"Player {i + 1}" if linha["a"] == "controle" else linha["nome"],
-            "cor": linha["b"], "cor_nome": linha["g"],
+            **({"cor": linha["b"], "cor_nome": linha["g"]}
+               if linha["id"] not in _JOGADORES_DA_MESA else _plastico_da_mesa(_JOGADORES_DA_MESA[linha["id"]])),
             "mic": "mic" in ligado, "luz": "luz" in ligado, "fixo": "fixo" in ligado,
             "ponte": ("haptica" if "vib" in ligado else "som" if "ponte" in ligado else None),
             "som": float(linha["d"] or 0), "esperando": False, "alem": False,
@@ -1713,12 +1720,12 @@ def _cena_do_desenho() -> dict:
     quem_sai = [a for a in aparelhos if a["lugar"] == cheio["id"] and a["ponte"]][-1]
     aparelhos.append({"id": f"nao-conectou-{cheio['id']}-P5", "aparelho": "P5",
                       "tipo": "controle", "lugar": cheio["id"], "nome": "",
-                      "rotulo": "DualSense", "cor": "#7eb8d4", "cor_nome": "Starlight Blue",
+                      "rotulo": "DualSense", **_plastico_da_mesa(2),
                       "nao_conectou": True, "esperando": False, "fixo": True,
                       "pareado_aqui": True})
     aparelhos.append({"id": f"nao-conectou-{vazio['id']}-P6", "aparelho": "P6",
                       "tipo": "controle", "lugar": vazio["id"], "nome": "",
-                      "rotulo": "DualSense", "cor": "#b5232e", "cor_nome": "Cosmic Red",
+                      "rotulo": "DualSense", **_plastico_da_mesa(1),
                       "nao_conectou": True, "esperando": False, "fixo": True,
                       "pareado_aqui": False})
     aparelhos.append({"id": "D9", "aparelho": "D9", "tipo": "controle", "lugar": cheio["id"],

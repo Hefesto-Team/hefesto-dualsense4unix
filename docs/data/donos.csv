@@ -1,4 +1,6 @@
 conceito,dono,padrao_de_copia
-desenho-texto-mudo-e-comment,src/hefesto_dualsense4unix/interface/topo.html:--texto-mudo/--comment,"--(texto-mudo|comment) *: *#[0-9a-fA-F]{3,8}"
 desenho-teto-do-nome-da-entrada,src/hefesto_dualsense4unix/utils/rotulo_da_entrada.py:MAXIMO_DO_NOME_DA_ENTRADA,"data-linha=""nome"" maxlength=""[0-9]+"""
+desenho-texto-mudo-e-comment,src/hefesto_dualsense4unix/interface/topo.html:--texto-mudo/--comment,"--(texto-mudo|comment) *: *#[0-9a-fA-F]{3,8}"
 desenho-cor-por-tipo-de-aparelho,src/hefesto_dualsense4unix/interface/dados_do_mapa.py:COR_NA_REGUA/COR_NA_SALA,"""(controle|wifi|teclado|mouse|celular|relogio|ruido|fone|caixa|outro)"": *""#[0-9a-fA-F]{6}"""
+desenho-nota-do-toque-da-chegada-por-plastico,docs/data/cores-do-dualsense.csv:nota_hz,"""(starlight-blue|white|cosmic-red|galactic-purple)"": *[0-9]{3}"
+desenho-os-quatro-controles-de-exemplo,src/hefesto_dualsense4unix/interface/monta.py:MESA,"""(Cosmic Red|Starlight Blue|White|Galactic Purple)"", *""(Cosmic Red|Starlight Blue|White|Galactic Purple)""|""cor_nome"": *""(Cosmic Red|Starlight Blue|White|Galactic Purple)"""

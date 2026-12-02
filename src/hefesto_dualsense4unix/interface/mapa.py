@@ -864,16 +864,13 @@ JS = r"""
 
 def _chips_de_exemplo():
     """Os quatro controles do desenho, um por cor do plástico (o produto troca por `blocos`)."""
-    exemplo = (("Cosmic Red", "cosmic-red", "USB", 1, "#0000ff", True),
-               ("Starlight Blue", "starlight-blue", "BT", 2, "#ff0000", True),
-               ("Galactic Purple", "galactic-purple", "BT", 3, "#00ff00", True),
-               ("White", "white", "USB", 4, "#ff0080", True))
     import monta
+    luzes = ("#0000ff", "#ff0000", "#00ff00", "#ff0080")
     return "".join(
-        f'<button class="chip plastico{" on" if ligado else ""}" '
-        f'style="--plastico:{monta.cor_da_zona(slug)}" data-colorway="{slug}" '
-        f'data-jogador="{n}" data-luz="{luz}">{nome} <span class="pt">•</span> {via}</button>'
-        for nome, slug, via, n, luz, ligado in exemplo)
+        f'<button class="chip plastico on" '
+        f'style="--plastico:{monta.cor_da_zona(c["cor"])}" data-colorway="{c["cor"]}" '
+        f'data-jogador="{c["jogador"]}" data-luz="{luz}">{c["nome"]} <span class="pt">•</span> {c["via"]}</button>'
+        for c, luz in zip(monta.MESA, luzes, strict=True))
 
 
 def _linha_da_tela(x, pecas, valores, escolhida):
