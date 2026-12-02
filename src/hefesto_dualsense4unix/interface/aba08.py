@@ -408,7 +408,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-apoio select{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:100%;
     height:100%;min-width:0;margin:0;padding:0 19px 0 27px;border:0;border-radius:inherit;
     background:transparent;color:inherit;font:inherit;font-size:12px;text-align:center;
-    text-align-last:center;text-overflow:ellipsis;cursor:pointer}
+    text-align-last:center;cursor:pointer;-webkit-mask-image:linear-gradient(to left,transparent 19px,#000 31px);mask-image:linear-gradient(to left,transparent 19px,#000 31px)}
   .gc-apoio select:focus{outline:none}
   .gc-apoio:focus-within{border-color:var(--purple)}
   .gc-apoio select option{background:var(--app-bg);color:var(--fg)}
