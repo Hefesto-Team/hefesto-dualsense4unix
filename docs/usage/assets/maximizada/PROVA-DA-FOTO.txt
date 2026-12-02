@@ -5,7 +5,7 @@
 # idênticas, e sem este recibo o portão das fotos ficaria vermelho
 # para sempre.
 
-ensaio:  2026-12-01 09:27
+ensaio:  2026-12-02 03:58
 abas:    9
 modo:    --todas --publicado --doc --vista 1918x840
 origem:  src/hefesto_dualsense4unix/interface/paginas
@@ -17,12 +17,12 @@ vista:   1918x840
 # tests/unit/test_retrato_das_abas_nao_vaza_dado_real.py).
 
 # soma sha256 de cada foto, em ordem alfabética
-49b3acd2e16ea1300c6a42c7e9d8a2d0083b66d0f7d9339384e9222b9f824230  aba-01-jogar.png
-6ff169cf9113a7f03f05244f476bdc94539b0ad285057f8dbf1243dd95ce18ec  aba-03-gatilhos.png
-235db634ef708d2539780515d525a76709a8745f5afd83ea23c0a96ab9185ffa  aba-04-iluminacao.png
-a2611b24990f686c71f2bd5f56f1a2f4240973d195fd06fb535cfd5c47ca226c  aba-05-vibracao.png
-599138508410e414da075ae42f9778c7af2c66a088ae7e8b45020b9f47c21631  aba-06-navegacao.png
+076905442013562c11e47f4f848d83b8eff33175158fafe638ea7a97b5ca602d  aba-01-jogar.png
+b123324161397112c9d3f25eefe6304a75e75cbf31fc3edd8b89c43bf569fb1e  aba-03-gatilhos.png
+6fa95d0ef835f6f9585d878ee5b69a00f29748454c677b213064dd80b1985953  aba-04-iluminacao.png
+4881610f72a88c289e97457da0db23d0d9deb91c5005a3d6d4747119031d790a  aba-05-vibracao.png
+1392d1cdda7665682d31e1f3c3758509ed450da911003d1857dca6fb66552e24  aba-06-navegacao.png
 50790a2b019b2c509e2f66bf8ba56ab568664a4b0f75f48cbed9bb0f2fd4d5cf  aba-07-lancadores.png
-1769b09eb3b39387a8cb1a5c7c64ac5fef0a9b0cc08a652b13710af02eec78d7  aba-08-conexoes.png
+7b923f555c9243376ae9134c6863a09b299e1c6c82cd755cbeb4a70ac1260003  aba-08-conexoes.png
 0478a77c1947510620b1cff8c1331dd898997f2a5951cfd1c2dbacdbf1a13d66  aba-09-sistema.png
 97c0d2d5440a692a8acd5ed88900d90dbd6ff935721ed0cdae5ced8aba35ee62  aba-10-perfis.png
