@@ -517,10 +517,12 @@ def _a_steam_segue_o_modo(daemon: DaemonProtocol, appid: int | None, alvo: str) 
     if status in steam_input_do_modo.FALHAS_DA_VONTADE or status == steam_input_do_modo.NADA_MUDOU:
         logger.info("ponte_steam_input_sem_mudanca", appid=alvo_do_jogo, status=status)
         return
-    with contextlib.suppress(Exception):
-        from hefesto_dualsense4unix.daemon.launch_env import materialize_launch_env
+    from hefesto_dualsense4unix.daemon.launch_env import materialize_launch_env
 
+    try:
         materialize_launch_env(daemon)
+    except Exception as erro:
+        logger.warning("ponte_steam_input_ambiente_nao_refeito", appid=alvo_do_jogo, erro=str(erro))
     resultado = steam_input_do_modo.a_ponte(alvo_do_jogo, ligar)
     logger.info(
         "ponte_steam_input_seguiu_o_modo", appid=alvo_do_jogo, ligar=ligar,
