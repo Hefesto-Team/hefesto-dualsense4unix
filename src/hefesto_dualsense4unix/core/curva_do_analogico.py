@@ -327,7 +327,6 @@ __all__ = [
     "Curva",
     "Eixo",
     "FormaDaCurva",
-    "Mao",  # (noqa-acento)
     "alguma",
     "botoes_vistos",
     "campos_juntos",
