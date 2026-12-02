@@ -5,20 +5,17 @@
       "data": "2026-12-01",
       "nota": "ramos por eixo, fora dos arquivos dono de cada eixo",
       "o_que_conta": "ramos que decidem por eixo, escritos fora do dono do eixo",
-      "piso": 32,
+      "piso": 27,
       "por_item": {
         "app/actions/external_controllers.py::transporte": 1,
         "broker/hidraw_broker.py::modelo": 3,
-        "core/evdev_reader.py::modelo": 3,
         "core/lightbar_reset.py::transporte": 1,
         "daemon/ipc_handlers.py::transporte": 2,
         "daemon/main.py::transporte": 1,
         "daemon/subsystems/external_identity.py::transporte": 1,
         "daemon/subsystems/hotkey.py::transporte": 1,
         "integrations/audio_ks_dualsense.py::modelo": 2,
-        "integrations/cor_do_plastico.py::modelo": 1,
         "integrations/cor_do_plastico.py::transporte": 1,
-        "integrations/dualsense_bt_audio.py::modelo": 1,
         "integrations/storm_doctor.py::transporte": 1,
         "interface/aba02.py::transporte": 1,
         "interface/aba07.py::transporte": 2,
@@ -29,7 +26,7 @@
         "interface/sistema.py::transporte": 1,
         "testing/fake_controller.py::transporte": 1
       },
-      "razao": "a 08-b escolhida em 30/11 (D-3011-A-08-VAI-COM-A-08-B) mostra a via de cada controle como ícone com o texto por extenso ao passar o mouse («pelo cabo (USB)»): a08_conexoes.py::transporte ganha o quarto ramo, que é o texto da dica e não uma regra de aparelho fora do dono",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-03",
@@ -51,7 +48,7 @@
         }
       ],
       "unidade": "ramos",
-      "universo": 458
+      "universo": 465
     },
     "remendos-de-sintoma": {
       "data": "2026-11-30",

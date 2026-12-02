@@ -39,7 +39,7 @@ controle, três janelas de 3 s
 A terceira linha é a que fecha o argumento: ligar o microfone não abre canal
 novo, ele **ocupa lugar na mesma fila**, e a recuperação ao desligar é total —
 o efeito é de banda, não estado preso no firmware
-(``dualsense_bt_audio.py:86-88``).
+(``dualsense_bt_audio.py:92-94``).
 
 O QUE ELE NÃO É — e esta é a fronteira que a tela não atravessa
 ----------------------------------------------------------------
