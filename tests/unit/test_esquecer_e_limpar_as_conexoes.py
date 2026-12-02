@@ -196,7 +196,7 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
     try:
         casa.cena()
         casa.gesto("abrir-adaptador", alvo=id_da_tela(QUARTO))
-        casa.cena()
+        assert set(casa.cena()["fechados"]) == {id_da_tela(QUARTO)}
         resposta = casa.ponte.resultado("radio.mover", destino=id_da_tela(SALA))
         assert isinstance(resposta, dict) and resposta.get("status") == "ok", resposta
         casa.esperar_a_central()
@@ -206,7 +206,8 @@ def test_o_conectar_anonimo_que_acaba_sem_ninguem_nao_vira_linha(
         cena = casa.cena()
         assert nao_conectou(cena) == [], "a busca sem ninguém virou linha"
         assert not [lug["id"] for lug in cena["lugares"] if lug.get("nao_conectou")]
-        assert cena["aberto"] == id_da_tela(QUARTO), "a busca sem ninguém abriu outra caixa"
+        assert set(cena["fechados"]) == {id_da_tela(QUARTO)}, (
+            "a busca sem ninguém mexeu na caixa que o usuário fechou")
     finally:
         casa.fechar()
 
@@ -341,7 +342,7 @@ def _o_menu_de(campos: dict[str, Any], aparelho: str) -> tuple[str, str] | None:
 def test_todo_pareado_tem_o_esquecer_e_ele_tira_aquele_par(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, quem: str,
 ) -> None:
-    """O «⋮» da linha abre o menu, o «Esquecer» de lá abre a pergunta, e o"""
+    """O X da linha abre o balão com a pergunta, e o «Esquecer» de lá tira aquele par."""
     casa = Casa(a08, monkeypatch, _a_caixa_cheia())
     casa.cabo.add(AZUL)
     try:
@@ -363,13 +364,10 @@ def test_todo_pareado_tem_o_esquecer_e_ele_tira_aquele_par(
         painel = re.search(r'<template class="painel-molde" data-painel="menu" data-alvo="'
                            + re.escape(f"{alvo}|{lugar}") + r'"[^>]*>(.*?)</template>',
                            campos["radio-moldes"])
-        assert painel is not None, "o «⋮» não abre menu nenhum"
-        assert (f'data-gesto="esquecer-aparelho" data-alvo="{alvo}" '
+        assert painel is not None, "o X não abre balão nenhum"
+        assert (f'data-gesto="confirmar-esquecer" data-alvo="{alvo}" data-destino="{lugar}" '
                 f'data-lugar="{lugar}"') in painel.group(1)
-        assert casa.gesto("esquecer-aparelho", alvo=alvo, lugar=lugar) == {"armou": True}
         assert remocoes(casa.mundo) == [] and casa.mundo.lapides == [], "esqueceu sem pedido"
-        assert (f'data-esquecer="1" data-alvo="{alvo}" data-destino="{lugar}" '
-                f'data-sim="Esquecer" data-gesto="confirmar-esquecer"') in campos["radio-moldes"]
 
         casa.gesto("confirmar-esquecer", alvo=alvo, lugar=lugar)
         assert remocoes(casa.mundo) == [(SALA, quem)]
@@ -394,9 +392,8 @@ def test_a_linha_nao_conectou_nao_tem_esquecer(
         par = f'data-alvo="{linha["id"]}" data-lugar="{linha["lugar"]}"'
         assert f'data-gesto="aparelho-menu" {par}' in campos["radio-sala"]
         assert f'data-gesto="dispensar-linha" {par}' in campos["radio-moldes"]
-        assert f'data-gesto="esquecer-aparelho" {par}' not in campos["radio-moldes"]
-        with pytest.raises(ValueError):
-            casa.gesto("esquecer-aparelho", alvo=linha["id"], lugar=linha["lugar"])
+        assert f'data-gesto="confirmar-esquecer" data-alvo="{linha["id"]}"' not in campos[
+            "radio-moldes"]
     finally:
         casa.fechar()
 
@@ -630,7 +627,7 @@ def test_a_chave_morta_da_origem_sai_so_quando_o_pair_deu(
     casa = Casa(a08, monkeypatch, mundo)
     try:
         casa.cena()
-        casa.gesto("abrir-adaptador", alvo=id_da_tela(VARANDA))
+        casa.gesto("escolher-adaptador", alvo=id_da_tela(VARANDA))
         casa.cena()
         rm.o_usuario_pareia(casa.relogio, mundo, casa.central, VERDE)
         casa.gesto("radio-procurar")
