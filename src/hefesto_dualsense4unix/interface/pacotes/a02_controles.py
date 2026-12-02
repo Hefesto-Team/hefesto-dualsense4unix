@@ -2588,7 +2588,6 @@ SEM_CHAMADA = ("sensor", "touchpad", "analogico-lado")
 
 
 def _saidas_medidas(lista: str) -> Iterator[str]:
-    """As saídas de volta medidas, lidas só quando o destino as pede: o JSON custa um `pactl`."""
     from hefesto_dualsense4unix.integrations import porta_do_som
 
     json_dos_sinks = _ler_pelo_dono(porta_do_som.argv_da_lista("sinks"))

@@ -5,6 +5,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import ctypes
+import errno
 import os
 import shutil
 import signal
@@ -186,7 +187,6 @@ _IDADE_DA_TRAVA_ABANDONADA_S = 10.0
 
 
 def _retomar_a_tela_abandonada(numero: int) -> bool:
-    """O socket que recusa a conexão e é mais velho que um ``Xvfb`` nascendo sai com o lock dele."""
     soquete = Path(f"/tmp/.X11-unix/X{numero}")
     trava = Path(f"/tmp/.X{numero}-lock")
     try:
@@ -198,13 +198,7 @@ def _retomar_a_tela_abandonada(numero: int) -> bool:
         return False
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sonda:
         sonda.settimeout(1.0)
-        try:
-            sonda.connect(str(soquete))
-        except ConnectionRefusedError:
-            pass
-        except OSError:
-            return False
-        else:
+        if sonda.connect_ex(str(soquete)) != errno.ECONNREFUSED:
             return False
     try:
         if soquete.lstat().st_ino != visto.st_ino:
