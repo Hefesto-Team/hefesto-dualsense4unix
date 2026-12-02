@@ -81,11 +81,6 @@ def _sufixo(botao: str) -> str:
     return ""
 
 
-def conhece(botao: str) -> bool:
-    """O motor tem este botão e o CSV tem a peça dele."""
-    return PECA_DO_BOTAO.get(botao) in pecas()
-
-
 def nome(botao: str) -> str:
     """O nome de um botão do motor, por extenso, como a frase o diz."""
     peca = PECA_DO_BOTAO.get(botao)
