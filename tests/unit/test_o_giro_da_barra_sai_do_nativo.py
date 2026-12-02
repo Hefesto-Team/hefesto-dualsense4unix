@@ -1,0 +1,134 @@
+"""No Nativo e no Steam Input o laço ouve os gestos, e só o «Próximo modo» age.
+
+O giro da barra da aba Jogar passa pelo Nativo e pelo Steam Input, e a volta é pelo controle: o
+`_poll_loop` entrega os botões aos atalhos também com o Modo Nativo ligado, pelo cabo e pelo
+rádio, antes de congelar o tique. Os outros atos do gesto esperam o controle voltar ao Hefesto.
+
+MORDIDAS: tirar a chamada de `observar_os_atalhos` do ramo do Nativo no `_poll_loop` deixa o
+gravador vazio; tirar o portão do Nativo de `_AtosDoGesto.fazer` deixa o PS + cima trocar de perfil
+com o jogo dono do controle.
+"""
+from __future__ import annotations
+
+import asyncio
+import time
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+from hefesto_dualsense4unix.core.controller import ControllerState
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+from hefesto_dualsense4unix.daemon.subsystems import hotkey
+from hefesto_dualsense4unix.testing import FakeController
+
+
+def _estado(transporte: str) -> ControllerState:
+    return ControllerState(  # type: ignore[call-arg]
+        battery_pct=80, connected=True, transport=transporte, l2_raw=0, r2_raw=0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+async def test_no_nativo_o_laco_entrega_o_ps_r3_aos_atalhos(
+    monkeypatch: pytest.MonkeyPatch, transporte: str,
+) -> None:
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
+
+    class _Snap:
+        buttons_pressed = ["ps", "r3"]  # noqa: RUF012
+
+    fc = FakeController(transport=transporte, states=[  # type: ignore[arg-type]
+        _estado(transporte) for _ in range(40)])
+    evdev = MagicMock()
+    evdev.is_available.return_value = True
+    evdev.snapshot.return_value = _Snap()
+    fc._evdev = evdev
+    daemon = Daemon(
+        controller=fc,
+        config=DaemonConfig(
+            poll_hz=200, ipc_enabled=False, udp_enabled=False,
+            autoswitch_enabled=False, mouse_emulation_enabled=False,
+            keyboard_emulation_enabled=False,
+        ),
+    )
+    daemon._native_mode = True
+    daemon._carregar_o_modo_nativo = lambda: None  # type: ignore[method-assign]
+    ouvidos: list[frozenset[str]] = []
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.subsystems.poll.observar_os_atalhos",
+        lambda d, botoes, **_k: ouvidos.append(frozenset(botoes)))
+
+    tarefa = asyncio.create_task(daemon.run())
+    prazo = time.monotonic() + 5.0
+    while daemon.store.counter("input.settling.tick") < 5 and time.monotonic() < prazo:
+        await asyncio.sleep(0.005)
+    daemon.stop()
+    await tarefa
+
+    assert daemon.store.counter("input.settling.tick") >= 5, "o laço não girou no Nativo"
+    assert frozenset({"ps", "r3"}) in ouvidos, f"no Nativo ({transporte}) o gesto não foi ouvido"
+
+
+def _atos(nativo: bool) -> tuple[Any, list[str]]:
+    feitos: list[str] = []
+    daemon = SimpleNamespace(
+        _native_mode=nativo, _maquina=None,
+        set_emulation_suppressed=lambda *a: feitos.append("suspender"),
+    )
+    atos = hotkey._AtosDoGesto.__new__(hotkey._AtosDoGesto)
+    atos.daemon = daemon
+    atos._tarefas = set()
+    atos._fios = {}
+    atos._corrotinas = {
+        ag.MODO_SEGUINTE: lambda: feitos.append("modo"),
+        ag.PERFIL_SEGUINTE: lambda: feitos.append("perfil+"),
+    }
+    return atos, feitos
+
+
+@pytest.mark.parametrize("nativo", [False, True], ids=["hefesto", "nativo"])
+def test_no_nativo_so_o_proximo_modo_age(nativo: bool) -> None:
+    atos, feitos = _atos(nativo)
+    for gesto, faz in (("ps_r3", ag.MODO_SEGUINTE), ("ps_cima", ag.PERFIL_SEGUINTE),
+                       ("ps_options", ag.SUSPENDER)):
+        atos.fazer(gesto, ag.EscolhaDoGesto(faz), None)
+    if nativo:
+        assert feitos == ["modo"], feitos
+    else:
+        assert feitos == ["modo", "perfil+", "suspender"], feitos
+
+
+@pytest.mark.parametrize(
+    ("alvo", "ligar"),
+    [(hotkey.MODO_STEAM_INPUT, True), (hotkey.MODO_NATIVO, False),
+     (hotkey.MODO_NINTENDO, False), (hotkey.PONTE_DUALSENSE, False)],
+)
+def test_a_steam_segue_o_modo_do_giro(
+    monkeypatch: pytest.MonkeyPatch, alvo: str, ligar: bool,
+) -> None:
+    """Só o Steam Input põe o jogo da vez na lista; todo outro modo o tira, e o vdf segue pelo dono.
+
+    MORDIDA: trocar o ``ligar`` por ``True`` deixa a Steam com o controle no Nativo.
+    """
+    from hefesto_dualsense4unix.daemon import launch_env
+    from hefesto_dualsense4unix.integrations import steam_input_do_modo
+
+    feitos: list[tuple[str, str, bool]] = []
+    monkeypatch.setattr(steam_input_do_modo, "a_vontade",
+                        lambda a, lig: feitos.append(("lista", a, lig)) or "adicionado")
+    monkeypatch.setattr(steam_input_do_modo, "a_ponte",
+                        lambda a, lig, fica=None: feitos.append(("vdf", a, lig)) or ("ok",))
+    monkeypatch.setattr(launch_env, "materialize_launch_env", lambda d: None)
+    hotkey._a_steam_segue_o_modo(SimpleNamespace(), 4242, alvo)  # type: ignore[arg-type]
+    assert feitos == [("lista", "4242", ligar), ("vdf", "4242", ligar)], feitos
+
+
+def test_sem_jogo_da_vez_a_lista_nao_e_tocada(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations import steam_input_do_modo
+
+    monkeypatch.setattr(steam_input_do_modo, "a_vontade",
+                        lambda *a: pytest.fail("a lista foi tocada sem jogo da vez"))
+    hotkey._a_steam_segue_o_modo(SimpleNamespace(), None, hotkey.MODO_NATIVO)  # type: ignore[arg-type]

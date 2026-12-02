@@ -106,7 +106,6 @@ def atendentes(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
                         lambda _d, sentido, _trava=None: _corrotina(
                             "perfil+" if sentido > 0 else "perfil-"))
     monkeypatch.setattr(hotkey, "build_next_bridge_callback", lambda _d: _corrotina("modo"))
-    monkeypatch.setattr(hotkey, "build_next_mask_callback", lambda _d: _corrotina("mascara"))
     monkeypatch.setattr(steam_launcher, "open_or_focus_steam",
                         lambda *a, **k: feitos["chamou"].append(("steam", None)) or True)
     monkeypatch.setattr(autoswitch, "jogo_do_wrapper_vivo", lambda **_k: None)
@@ -173,7 +172,7 @@ def test_todo_token_tem_atendente(atendentes: dict[str, list[Any]],
                         lambda _d, gesto, caminho, quem: rodados.append(caminho))
     esperado = {
         ag.PERFIL_SEGUINTE: ("perfil+",), ag.PERFIL_ANTERIOR: ("perfil-",),
-        ag.MODO_SEGUINTE: ("modo",), ag.MASCARA_SEGUINTE: ("mascara",),
+        ag.MODO_SEGUINTE: ("modo",),
         ag.ABRIR_A_STEAM: ("steam",),
         ag.ABRIR_O_HEFESTO: ("abrir",), ag.REINICIAR_O_SERVICO: ("abrir",),
         ag.PARAR_O_SERVICO: ("abrir",),
@@ -217,11 +216,14 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
     assert set(mgr._combos_configurados()) == {
         g.nome_no_gerente for g in ag.GESTOS.values() if g.chave != ag.GESTO_DO_PS}
     feitos = []
-    for gesto in ("ps_cima", "ps_baixo", "ps_r3", "ps_l3"):
+    for gesto in ("ps_cima", "ps_baixo", "ps_r3"):
         atendentes["chamou"].clear()
         _apertar(mgr, ag.GESTOS[gesto].botoes)
         feitos.append(atendentes["chamou"][0][0])
-    assert feitos == ["perfil+", "perfil-", "modo", "mascara"]
+    assert feitos == ["perfil+", "perfil-", "modo"]
+    atendentes["chamou"].clear()
+    _apertar(mgr, ag.GESTOS["ps_l3"].botoes)
+    assert atendentes["chamou"] == [], "o PS + L3 de fábrica é livre: não faz nada"
     _apertar(mgr, ag.GESTOS["ps_options"].botoes)
     assert d.chamados == [("suspender", ())], "o PS + Options deixou de suspender"
 
@@ -287,11 +289,11 @@ def test_a_pagina_de_antes_recusa_como_antes() -> None:
 def test_o_gesto_de_qualquer_controle_faz_o_escolhido(
         atendentes: dict[str, list[Any]], mac: str, via: str, numero: int) -> None:
     """O PS + L3 em «Próximo perfil» troca de perfil, venha de P1 a P4, no cabo ou no rádio."""
-    d = _daemon({"ps_l3": {"faz": "mascara_seguinte"}, "ps_cima": {"faz": "modo_seguinte"}})
+    d = _daemon({"ps_l3": {"faz": "perfil_seguinte"}, "ps_cima": {"faz": "modo_seguinte"}})
     hotkey.start_hotkey_manager(d)
     _apertar(d._hotkey_manager, ("ps", "l3"), de=mac)
     _apertar(d._hotkey_manager, ("ps", "dpad_up"), de=mac, t0=1.0)
-    assert atendentes["chamou"] == [("mascara", mac), ("modo", mac)]
+    assert atendentes["chamou"] == [("perfil+", mac), ("modo", mac)]
 
 
 def _script(pasta: pathlib.Path, nome: str = "limpa.sh", *, corpo: bytes = b"#!/bin/sh\nexit 0\n",
@@ -604,10 +606,10 @@ def test_o_nada_cala_os_seis(atendentes: dict[str, list[Any]], gesto: str,
 
 def test_o_sexto_que_nao_e_a_steam_vai_ao_laco_com_quem_fez(
         atendentes: dict[str, list[Any]]) -> None:
-    """O ⑥ em «Próxima máscara» anda o cartão de QUEM fez, pelo laço do daemon."""
+    """O ⑥ em «Próximo modo» anda a barra pelo laço do daemon, com QUEM fez."""
 
     async def _cena() -> None:
-        d = _daemon({"ps": {"faz": "mascara_seguinte"}})
+        d = _daemon({"ps": {"faz": "modo_seguinte"}})
         hotkey.start_hotkey_manager(d)
         mgr = d._hotkey_manager
         mgr.observe(["ps"], now=0.0, de="aa:bb:cc:00:00:03")
@@ -618,4 +620,4 @@ def test_o_sexto_que_nao_e_a_steam_vai_ao_laco_com_quem_fez(
             await asyncio.sleep(0.01)
 
     asyncio.run(_cena())
-    assert atendentes["chamou"] == [("mascara", "aa:bb:cc:00:00:03")]
+    assert atendentes["chamou"] == [("modo", "aa:bb:cc:00:00:03")]

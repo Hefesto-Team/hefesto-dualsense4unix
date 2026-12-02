@@ -144,11 +144,16 @@ def test_o_ps_r3_com_o_fio_que_falha_acusa_com_a_ponte_que_ficou(
 
 
 def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio: SimpleNamespace) -> None:
-    """O segundo PS + R3 conta o modo pedido como o de onde, e o primeiro cede o veredito."""
+    """O segundo PS + R3 conta o modo pedido como o de onde, e o primeiro cede o veredito.
+
+    NOTA DATADA, 01/12/2026: o giro é a barra inteira, e depois da Navegação vem o Nativo; os
+    dois degraus de pad seguidos são Nintendo Pro → Sony DualSense → Xbox.
+    """
     b = ensaio
     daemon = b.m.daemon
-    daemon._gamepad_device = None
-    daemon.config.gamepad_emulation_enabled = False
+    daemon._gamepad_device = _Pad(None, "nintendo", None, ROUPA_PADRAO)
+    daemon.config.gamepad_flavor = "nintendo"
+    daemon.config.gamepad_caminho = None
     gesto = hotkey.build_next_bridge_callback(daemon)
 
     async def _dois() -> None:
@@ -166,7 +171,7 @@ def test_dois_apertos_no_meio_do_voo_andam_dois_degraus(ensaio: SimpleNamespace)
     _no_laco(b.m, _dois)
     pedidas = [(c["de"], c["para"]) for c in b.diario.dos("ponte_troca_pedida_por_gesto")]
     assert pedidas == [
-        (hotkey.PONTE_MOUSE_TECLADO, hotkey.PONTE_DUALSENSE),
+        (hotkey.MODO_NINTENDO, hotkey.PONTE_DUALSENSE),
         (hotkey.PONTE_DUALSENSE, hotkey.PONTE_XBOX),
     ], pedidas
     novo = _o_p1_novo(b)
@@ -212,8 +217,6 @@ def test_o_segundo_aperto_para_mouse_e_teclado_larga_o_pad_em_voo_sem_acusar(
 def test_o_ps_r3_sem_o_p1_em_voo_da_o_veredito_na_hora(ensaio: SimpleNamespace) -> None:
     """Fora do laço o pad nasce na hora, sem fio: o veredito segue como sempre."""
     b = ensaio
-    b.m.daemon._gamepad_device = None
-    b.m.daemon.config.gamepad_emulation_enabled = False
     _soltar(b.m)
     fio = threading.Thread(
         target=lambda: asyncio.run(hotkey.build_next_bridge_callback(b.m.daemon)()))
@@ -221,9 +224,9 @@ def test_o_ps_r3_sem_o_p1_em_voo_da_o_veredito_na_hora(ensaio: SimpleNamespace) 
     fio.join(timeout=_GUARDA_S)
     assert not fio.is_alive(), "o gesto não voltou"
     assert gp.o_p1_que_nasce(b.m.daemon) is None
-    assert hotkey.ponte_atual(b.m.daemon) == hotkey.PONTE_DUALSENSE
+    assert hotkey.ponte_atual(b.m.daemon) == hotkey.PONTE_XBOX
     trocas = b.diario.dos("ponte_trocada_por_gesto")
-    assert len(trocas) == 1 and trocas[0]["efetiva"] == hotkey.PONTE_DUALSENSE, trocas
+    assert len(trocas) == 1 and trocas[0]["efetiva"] == hotkey.PONTE_XBOX, trocas
     assert b.diario.dos("ponte_nao_subiu") == [] and _pisca_de_falha(b) == []
 
 

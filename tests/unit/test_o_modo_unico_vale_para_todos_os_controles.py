@@ -16,16 +16,13 @@ MORDIDAS:
 """
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 from hefesto_dualsense4unix.daemon import ipc_handlers as ih
 from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
-from hefesto_dualsense4unix.daemon.subsystems import hotkey
 from hefesto_dualsense4unix.integrations import virtual_pad as vp
 from hefesto_dualsense4unix.profiles import loader
-from hefesto_dualsense4unix.profiles.manager import FIO_DO_PERFIL
 from hefesto_dualsense4unix.profiles.schema import Profile
 from tests.unit.test_a_mascara_do_cartao_vale_com_o_vpad_de_pe import (
     P1,
@@ -69,18 +66,6 @@ def test_o_mask_set_leva_o_modo_a_todo_controle() -> None:
     for uniq in (P1, P2, P3):
         assert em.mascara_efetiva(uniq, d.config.gamepad_flavor) == "xbox", uniq
     assert [v.flavor for v in _todos(d)] == ["xbox"] * 3
-
-
-def test_o_ps_l3_anda_o_modo_de_todos() -> None:
-    d = _mesa_com_o_jogo_aberto()
-    gesto = hotkey.build_next_mask_callback(d)  # type: ignore[arg-type]
-
-    for esperado in ("xbox", "nintendo", "dualsense"):
-        asyncio.run(gesto())
-        assert [v.flavor for v in _todos(d)] == [esperado] * 3, esperado
-        FIO_DO_PERFIL.submit(lambda: None).result(timeout=5.0)
-        modo = loader.load_profile(PERFIL).mode
-        assert modo is not None and modo.gamepad_flavor == esperado
 
 
 def test_o_perfil_misturado_vira_o_modo_que_o_jogo_via() -> None:

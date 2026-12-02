@@ -4,10 +4,10 @@ O Hefesto reconhece combinações com o botão PS. As combinações valem com o 
 sem largar o controle.
 
 **O PS e as combinações valem em qualquer um dos quatro controles.** O modo é um
-só para todos: o PS + L3 no controle do jogador 3 troca o modo dos quatro. Na
+só para todos: o PS + R3 no controle do jogador 3 troca o modo dos quatro. Na
 Navegação, o cursor do PC continua um só: ele e o clique andam pelo controle do
-jogador 1, e as teclas da aba Navegação valem em todos os controles. No Modo Nativo nenhum
-controle tem atalho: sair dele é pela aba Jogar.
+jogador 1, e as teclas da aba Navegação valem em todos os controles. No Nativo e no Steam
+Input só o PS + R3 vale: é a porta de volta pelo controle.
 
 ## Os gestos
 
@@ -15,8 +15,8 @@ controle tem atalho: sair dele é pela aba Jogar.
 |---|---|
 | PS + direcional para cima | próximo perfil |
 | PS + direcional para baixo | perfil anterior |
-| PS + R3 | próximo modo de todos os controles: Sony DualSense, Xbox, Navegação e de volta ao Sony DualSense (do Nintendo Pro vai à Navegação) |
-| PS + L3 | próximo modo de gamepad de todos os controles: Sony DualSense, Xbox, Nintendo Pro e de volta ao Sony DualSense |
+| PS + R3 | o modo à direita na barra da aba Jogar, em todos os controles: Sony DualSense, Xbox, Navegação, Nativo, Steam Input, Nintendo Pro e de volta ao Sony DualSense |
+| PS + L3 | livre: nada de fábrica; a aba Navegação lhe dá uma ação |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
@@ -32,18 +32,21 @@ gesto só.
 
 ## A cor que confirma
 
-O PS + R3 e o PS + L3 piscam a barra de luz três vezes na cor do que ficou, em
-todos os controles, e a barra volta à cor do perfil em seguida.
+O PS + R3 pisca a barra de luz três vezes na cor do que ficou, em todos os
+controles, e a barra volta à cor do perfil em seguida.
 
-| Cor | Modo | Gesto que chega nele |
-|---|---|---|
-| rosa | Sony DualSense | PS + R3 e PS + L3 |
-| verde claro | Xbox | PS + R3 e PS + L3 |
-| laranja | Navegação | PS + R3 |
-| roxo | Nintendo Pro | PS + L3 |
+| Cor | Modo |
+|---|---|
+| rosa | Sony DualSense |
+| verde claro | Xbox |
+| laranja | Navegação |
+| branco | Nativo |
+| azul claro | Steam Input |
+| roxo | Nintendo Pro |
 
-O Steam Input (azul claro) e o Modo Nativo (branco) não entram no ciclo do
-gesto; a cor deles aparece quando você os escolhe na aba Jogar.
+O Steam Input vale para o jogo aberto: sem jogo aberto, o PS + R3 pisca o azul
+claro duas vezes e segue para o Nintendo Pro. No Nativo a Steam não mexe no
+controle daquele jogo; no Steam Input é a Steam quem o lê.
 
 Com um jogo aberto, dois pulsos vermelhos vêm antes da troca: trocar o modo
 recria o controle virtual, e alguns jogos só o reconhecem reabrindo.

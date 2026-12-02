@@ -1,4 +1,9 @@
-"""D-O-GESTO-DA-PONTE-E-UNIVERSAL-NAO-APRENDE-POR-JOGO (29/08/2026)."""
+"""D-O-GESTO-DA-PONTE-E-UNIVERSAL-NAO-APRENDE-POR-JOGO (29/08/2026).
+
+NOTA DATADA, 01/12/2026: o PS + R3 gira a barra inteira da aba Jogar (Sony DualSense, Xbox,
+Navegação, Nativo, Steam Input, Nintendo Pro); a sequência de cada jogo é essa, com ou sem
+carimbo.
+"""
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -45,9 +50,26 @@ class _Daemon:
         self._mascara = flavor
         self._gamepad_device: Any = _FakeDevice(flavor)
         self.pedidos: list[tuple[bool, str | None, str, str | None]] = []
+        self.outros: list[str] = []
 
     async def _run_blocking(self, fn: Any, *args: Any) -> Any:
         return fn(*args)
+
+    def set_native_mode(self, enabled: bool, *, origin: str, grava_o_modo: Any = False,
+                        **_: Any) -> bool:
+        self.outros.append("nativo" if enabled else "sai_do_nativo")
+        self.store.native_mode_active = enabled
+        if enabled:
+            self._gamepad_device = None
+        return enabled
+
+    def escolher_o_modo_unico(self, modo: str, *, porta: Any) -> str:
+        self.outros.append(modo)
+        self.store.native_mode_active = False
+        self._gamepad_device = _FakeDevice(modo)
+        self.config.gamepad_flavor = modo
+        self.config.gamepad_caminho = None
+        return "aplicado"
 
     def set_gamepad_emulation(
         self,
@@ -84,8 +106,17 @@ def _sem_relogio(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _appid_fixo(monkeypatch: pytest.MonkeyPatch) -> None:
-    """O gesto sozinho não sabe em que jogo está; quem sabe é o wrapper."""
+    """O gesto sozinho não sabe em que jogo está; quem sabe é o wrapper. A lista é de mentira."""
     monkeypatch.setattr(hk, "_appid_do_jogo_do_wrapper", lambda: APPID)
+    lista: set[str] = set()
+    monkeypatch.setattr(hk, "_o_jogo_na_lista_do_steam_input",
+                        lambda appid: appid is not None and str(appid) in lista)
+
+    def _segue(_daemon: Any, appid: Any, alvo: str) -> None:
+        if appid is not None:
+            (lista.add if alvo == hk.MODO_STEAM_INPUT else lista.discard)(str(appid))
+
+    monkeypatch.setattr(hk, "_a_steam_segue_o_modo", _segue)
 
 
 def _abrir_como_no_lancamento(daemon: _Daemon, flavor: str, *, carimbo: bool) -> None:
@@ -109,7 +140,7 @@ async def _apertar(daemon: _Daemon, vezes: int) -> list[str]:
     saida = []
     for _ in range(vezes):
         await cb()
-        saida.append(hk.ponte_atual(daemon))
+        saida.append(hk.modo_da_barra(daemon, APPID))  # type: ignore[arg-type]
     return saida
 
 
@@ -121,9 +152,9 @@ class TestOGestoSeComportaIgual:
         for nome, flavor, carimbo in QUATRO_JOGOS:
             d = _Daemon(flavor)
             _abrir_como_no_lancamento(d, flavor, carimbo=carimbo)
-            sequencias[nome] = await _apertar(d, 4)
+            sequencias[nome] = await _apertar(d, 6)
 
-        esperado = ["xbox", "mouse_teclado", "dualsense", "xbox"]
+        esperado = ["xbox", "mouse_teclado", "nativo", "steam_input", "nintendo", "dualsense"]
         assert sequencias["sackboy"] == esperado, (
             "o jogo SEM carimbo divergiu — é o defeito que se chamou de "
             f"gambiarra. Sequências: {sequencias}"
@@ -135,7 +166,7 @@ class TestOGestoSeComportaIgual:
 
     @pytest.mark.asyncio
     async def test_nenhum_aperto_e_comido(self) -> None:
-        """Toda apertada troca a ponte. Quatro apertos, quatro trocas.
+        """Toda apertada troca o modo. Seis apertos, seis trocas.
 
         É a régua direta do que o gesto serve para fazer: testar a ponte sem
         fechar o jogo. Um aperto que não troca nada é um teste que quem usa não
@@ -147,36 +178,33 @@ class TestOGestoSeComportaIgual:
         for nome, flavor, carimbo in QUATRO_JOGOS:
             d = _Daemon(flavor)
             _abrir_como_no_lancamento(d, flavor, carimbo=carimbo)
-            await _apertar(d, 4)
-            assert len(d.pedidos) == 4, (
-                f"{nome}: {len(d.pedidos)} trocas em 4 apertos — "
-                f"{4 - len(d.pedidos)} aperto(s) comido(s)"
-            )
+            await _apertar(d, 6)
+            trocas = len(d.pedidos) + len(d.outros)
+            assert trocas == 6, f"{nome}: {trocas} trocas em 6 apertos — aperto(s) comido(s)"
 
 
 class TestOPuloSeAnuncia:
     @pytest.mark.asyncio
-    async def test_a_lightbar_pisca_a_cor_do_degrau_pulado(
+    async def test_sem_jogo_o_steam_input_pulado_pisca_a_cor_dele(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Quem usa tem de saber que o Nativo ficou para o lançamento."""
+        """Sem jogo da vez o Steam Input não vale para ninguém: o gesto o pula e diz pela luz."""
         pintadas: list[tuple[int, int, int]] = []
 
         async def _espiao(daemon: Any, cores: list[Any]) -> None:
             pintadas.extend(cor for cor, _ in cores)
 
         monkeypatch.setattr(hk, "_sinalizar_lightbar", _espiao)
+        monkeypatch.setattr(hk, "_appid_do_jogo_do_wrapper", lambda: None)
 
         d = _Daemon("dualsense")
-        _abrir_como_no_lancamento(d, "dualsense", carimbo=False)
-        await _apertar(d, 2)
+        d.store.native_mode_active = True
+        d._gamepad_device = None
+        await hk.build_next_bridge_callback(d)()  # type: ignore[arg-type]
 
-        assert hk.CORES_DO_MODO[hk.MODO_NATIVO] in pintadas, (
-            "o degrau `native` foi pulado sem aviso a quem usa"
-        )
         assert hk.CORES_DO_MODO[hk.MODO_STEAM_INPUT] in pintadas, (
-            "o degrau `steam_input` foi pulado sem aviso a quem usa"
-        )
+            "o Steam Input foi pulado sem aviso a quem usa")
+        assert d.outros == [hk.MODO_NINTENDO], d.outros
 
     @pytest.mark.asyncio
     async def test_o_journal_diz_qual_degrau_e_quanto_ele_custa(

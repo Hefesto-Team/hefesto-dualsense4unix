@@ -27,9 +27,9 @@ Desligar não para o serviço; para isso, use a aba Sistema.
 
 O Hefesto tenta os modos na ordem da lista e fica no primeiro que funciona
 naquele jogo, e o perfil do jogo guarda o que deu certo. O **PS + R3** passa
-ao próximo do ciclo (Sony DualSense, Xbox, Navegação e de volta ao Sony DualSense) e o
-**PS + L3** anda pelos modos de gamepad (Sony DualSense, Xbox, Nintendo Pro e de volta ao
-Sony DualSense), sem sair do jogo, nos controles todos (ver [hotkeys.md](hotkeys.md)).
+ao modo à direita na barra da aba Jogar (Sony DualSense, Xbox, Navegação, Nativo, Steam
+Input, Nintendo Pro e de volta ao Sony DualSense), sem sair do jogo, nos controles todos
+(ver [hotkeys.md](hotkeys.md)).
 
 O jogo lê como o controle chega uma vez, quando abre. A troca de modo com o jogo
 aberto recria o controle virtual, e alguns jogos só o reconhecem reabrindo. Cor,
@@ -50,7 +50,7 @@ O modo diz que controle o jogo vê, e vale para todos os controles:
 - **Nintendo Pro**: X A B Y, com ZL, ZR, menos e mais.
 
 O modo muda o desenho dos botões que o jogo mostra; o controle na sua mão continua
-o mesmo. Não há modo por controle: trocar o modo, na aba Jogar ou pelo **PS + L3**,
+o mesmo. Não há modo por controle: trocar o modo, na aba Jogar ou pelo **PS + R3**,
 troca o dos quatro, e o perfil ativo guarda o modo escolhido.
 
 No DualSense Edge, os dois botões traseiros e os dois Fn entram na troca de
