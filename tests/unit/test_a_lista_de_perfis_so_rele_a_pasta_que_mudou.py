@@ -95,13 +95,18 @@ def test_o_tique_com_dezenas_de_perfis_cabe_no_teto(
 
 
 def test_o_perfil_gravado_no_meio_aparece_no_tique_seguinte(pasta_cheia: pathlib.Path) -> None:
+    """O Mapa não lista mais os perfis (02/12/2026): quem os lê é a porta que abre a tabela."""
     ctx = _ctx()
+
+    def meus() -> set[str]:
+        a13.pacote(ctx)
+        return {str(c.get("name")) for c in a13._perfis_do_disco(ctx)}
+
     _grava("Perfil novo")
-    opcoes = a13.pacote(ctx)["blocos"][a13.BLOCO_DO_PERFIL]
-    assert "Perfil novo" not in opcoes
+    assert "Perfil novo" not in meus()
     _grava("Perfil novo", remapeamento=TROCA)
-    opcoes = a13.pacote(ctx)["blocos"][a13.BLOCO_DO_PERFIL]
-    assert "Perfil novo" in opcoes
+    assert "Perfil novo" in meus()
+    assert a13._chave_valida(ctx, a13.PERFIL + "Perfil novo")
 
 
 def test_o_perfil_regravado_com_o_mesmo_tamanho_e_lido_de_novo(pasta_cheia: pathlib.Path) -> None:

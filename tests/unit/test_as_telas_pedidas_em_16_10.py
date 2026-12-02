@@ -87,10 +87,11 @@ def test_o_quadrante_da_direita_se_chama_opcoes_e_tem_os_tres_de_permitir() -> N
     for velho in ("Quem navega", "Tipo de navegação", "Navega com", "navegacao-tipo"):
         assert velho not in doc, f"«{velho}» voltou à 06"
     assert "Perfil jogo - navegação" in op
-    moldes = re.findall(r"<option[^>]*>([^<]+)</option>",
-                        _pagina("mapa-do-controle.html").split('id="perfil"')[1].split("</select>")[0])
+    from pacotes import a13_mapa_do_controle as a13
+
+    moldes = [m.nome for m in a13._moldes_a_vista(None)]
     for nome in ("Point and click", "Visual novel"):
-        assert nome in moldes, f"o molde «{nome}» saiu da lista do perfil"
+        assert nome in moldes, f"o molde «{nome}» saiu dos que a porta do Mapa abre"
     assert "Reservado" not in moldes, "o molde «Reservado» só aparece com a extensão que o pede"
 
 
