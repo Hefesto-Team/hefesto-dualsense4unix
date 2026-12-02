@@ -79,10 +79,6 @@ from hefesto_dualsense4unix.integrations.alto_falante_bt import (
 from hefesto_dualsense4unix.integrations.alto_falante_bt import (
     sufixo_do_sink_do_som,
 )
-from hefesto_dualsense4unix.integrations.porta_do_som import (
-    argv_da_lista,
-    lista_do_json,
-)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -540,6 +536,8 @@ class RotaDeSaida:
         if viva and self._trocar(guardado):
             logger.info("som_saida_de_volta", destino=guardado, por="memoria")
             return guardado
+        from hefesto_dualsense4unix.integrations.porta_do_som import argv_da_lista
+
         json_dos_sinks = self._runner(argv_da_lista("sinks"))
         for nome, por in saidas_de_volta(lista_viva, json_dos_sinks, sink_do_no):
             if self._trocar(nome):
@@ -608,6 +606,8 @@ def saidas_de_volta(
         and not nome.lower().startswith("hefesto")
         and not e_saida_de_controle(nome, saida_curta)
     ]
+    from hefesto_dualsense4unix.integrations.porta_do_som import lista_do_json
+
     objetos = lista_do_json(json_dos_sinks)
     if objetos is None:
         return [(nome, "ordem_da_lista") for nome in candidatas]
