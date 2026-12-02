@@ -1205,7 +1205,7 @@ def modo_nintendo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 
 
 @gesto("01-jogar.html", "modo-nativo",
-       grava="remove_appid_from_steam_input_allowlist")
+       grava="a_vontade")
 def modo_nativo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     """"Nativo": o Hefesto fora do meio, e a Steam fora do jogo da vez.
 
