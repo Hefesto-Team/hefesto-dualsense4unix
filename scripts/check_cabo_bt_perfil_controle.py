@@ -88,7 +88,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "bandeja": "mostra ou esconde o ícone do Hefesto na bandeja da sessão — é do sistema",
     "janela-ao-entrar": "liga ou desliga a abertura da janela quando a sessão começa — é do "
                         "sistema",
-    "examinar-portas": "examina as portas USB — é leitura do barramento",
     "escolher-aparelho": "escolhe o aparelho da aba Conexões — é da tela",
     "escolher-entrada": "escolhe a entrada — é da tela",
     "nova-entrada": "declara uma entrada nova — é da máquina",
@@ -233,8 +232,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "parear-de-novo": "esquece o par velho do controle que não conectou "
                       "(`esquecer_o_pareamento`) e liga a busca no mesmo adaptador — é o "
                       "rádio da máquina",
-    "esquecer-aparelho": "o «Esquecer» do «⋮» abre a pergunta de esquecer — é da "
-                         "tela",
     "confirmar-esquecer": "esquece o pareamento deste aparelho NESTE adaptador "
                           "(`esquecer_o_pareamento`) — é o rádio da máquina: os "
                           "outros adaptadores não se tocam",

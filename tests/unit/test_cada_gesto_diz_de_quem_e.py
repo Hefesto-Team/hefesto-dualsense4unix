@@ -104,6 +104,7 @@ A_ABA_AINDA_TRAZ = {
 
 
 SEM_BOTAO_NA_PAGINA = {
+    ("08-conexoes.html", "apoio-de"),
     ("10-perfis.html", "perfis.renomear"),
     ("07-lancadores.html", "parar-tudo-da-modificacao"),
     ("07-lancadores.html", "importar-na-modificacao"),

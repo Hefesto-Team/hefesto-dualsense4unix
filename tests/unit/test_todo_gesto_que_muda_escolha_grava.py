@@ -150,10 +150,7 @@ ATOS: dict[Chave, str] = {
     ("mapa-do-controle.html", "mapa-escolher"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-gravar-tecla"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-mover-com"): _RASCUNHO_DO_MAPA,
-    ("mapa-do-controle.html", "mapa-nome"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-padrao"): _RASCUNHO_DO_MAPA,
-    ("mapa-do-controle.html", "mapa-perfil"): _RASCUNHO_DO_MAPA,
-    ("mapa-do-controle.html", "mapa-usar-em"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-sequencia-gravar"):
         "sessão: o daemon ouve o controle até o segundo clique e a faixa de passos é rascunho "
         "da tela; quem grava no perfil é o «Guardar» do mapa, que declara `grava=`",
@@ -233,11 +230,10 @@ ATOS: dict[Chave, str] = {
     ("08-conexoes.html", "equilibrar-radio"): _PERGUNTA_DO_RADIO,
     ("08-conexoes.html", "escolher-aparelho"):
         "tela: o primeiro tempo do mover, o aparelho na mão de quem usa",
-    ("08-conexoes.html", "esquecer-aparelho"): _PERGUNTA_DO_RADIO,
-    ("08-conexoes.html", "examinar-portas"):
-        "leitura: refaz o exame das portas e a leitura do barramento",
     ("08-conexoes.html", "novo-hub"): _PERGUNTA_DO_HUB,
     ("08-conexoes.html", "novo-hub-cancelar"): _PERGUNTA_DO_HUB,
+    ("08-conexoes.html", "receptor-cancelar"):
+        "fecha a janela do «Descobrir a faixa» e larga a medida em curso; nada vai ao disco",
     ("08-conexoes.html", "receptor-descobrir"):
         "ato: começa e anda o «Descobrir a faixa» (tirar, medir, pôr, medir); a banda achada "
         "só vai ao `maquina.json` no tique que fecha a medida, e não é escolha de quem usa",
