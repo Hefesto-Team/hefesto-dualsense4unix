@@ -3,7 +3,7 @@
 Cada pílula da aba 06 (Interna, Steam, Uso geral) acende e apaga sozinha; com mais de uma acesa, a
 janela da frente decide. A pílula apagada não decide nada: a Interna apagada não toma botão de P1 a
 P4, e o Uso geral apagado cala o mouse e o teclado do computador. A escolha de antes migra: a
-pílula da escolha antiga acesa e as outras apagadas. O lar é de mentira pelo ``tests/conftest.py``.
+pílula da escolha antiga e o Uso geral acesos. O lar é de mentira pelo ``tests/conftest.py``.
 
 A MORDIDA: tire ``uso_geral_vale(self)`` do ``emu_active`` do laço, ou ``self.interna`` do
 ``age()``.
@@ -52,10 +52,10 @@ def _gravar(nome: str, dado: dict[str, Any]) -> None:
     ("navegacao", "big_picture", "esperado"),
     [
         (None, None, (True, True, True)),
-        ({"ligada": True, "tipo": "interna"}, None, (True, False, False)),
+        ({"ligada": True, "tipo": "interna"}, None, (True, True, False)),
         ({"ligada": False, "tipo": "computador"}, None, (False, True, False)),
-        ({"ligada": True, "tipo": "interna"}, {"ligado": True}, (False, False, False)),
-        (None, {"ligado": True}, (False, False, False)),
+        ({"ligada": True, "tipo": "interna"}, {"ligado": True}, (False, True, False)),
+        (None, {"ligado": True}, (False, True, False)),
         ({"ligada": True, "tipo": "interna", "interna": False, "uso_geral": True},
          {"ligado": True}, (False, True, True)),
     ],
@@ -75,9 +75,9 @@ def test_a_migracao_se_grava_uma_vez_e_a_steam_desligada_nao_migra_de_novo() -> 
     _gravar("navegacao_interna.flag", {"ligada": True, "tipo": "interna"})
     _gravar("big_picture.flag", {"ligado": True})
     nav = dono.NavegacaoInterna.da_sessao()
-    assert (nav.interna, nav.uso_geral) == (False, False)
+    assert (nav.interna, nav.uso_geral) == (False, True)
     _gravar("big_picture.flag", {"ligado": False})
-    assert session.load_permitidas() == (False, False, True), (
+    assert session.load_permitidas() == (False, True, True), (
         "a Steam apagada depois migrou de novo para a Interna")
 
 
