@@ -174,30 +174,32 @@ def posicao(onde: str) -> int:
 
 
 @pytest.mark.parametrize("aberto", ADAPTADORES)
-def test_abrir_o_painel_nao_liga_o_radio(
+def test_abrir_o_painel_liga_a_busca_no_adaptador_da_tela(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, aberto: str,
 ) -> None:
-    """O «+ Conectar» só abre o painel: nenhum pedido ao daemon, nenhum"""
+    """O «Conectar» procura e conecta (02/12/2026): abre o painel e liga a busca no adaptador
+    da tela, sem mover nada; o interruptor da busca mora no cabeçalho do painel."""
     ensaio, _parada = montar(a08, monkeypatch)
     try:
         a08._ABERTO["lugar"] = id_da_tela(aberto)
         ensaio.cena()
         assert ensaio.gesto("conectar-aparelho") == {"armou": True}
-        assert ensaio.ponte.chamadas == [], "o «+ Conectar» pediu ao rádio"
-        assert ensaio.mundo.metodos("StartDiscovery") == []
-        assert ensaio.central.movimentos() == ()
+        assert ensaio.ponte.chamadas == [
+            ("radio.busca.set", {"ligada": True, "destino": id_da_tela(aberto)})]
+        assert all(m.aparelho == "" for m in ensaio.central.movimentos()), (
+            "abrir o painel moveu um aparelho")
         campos = ensaio.tique()
-        assert campos["radio-procurando"] == a08.PROCURAR_DESLIGADO
         assert 'data-painel="conectar" data-alvo="" data-titulo="Conectar">' in (
             campos["radio-moldes"])
     finally:
         ensaio.fechar()
 
     mockup = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
-    cabecalho = re.search(r'(<button class="cadeado[^>]*data-gesto="radio-procurar"[^>]*>.*?'
-                          r'</button>)\s*(<button[^>]*id="rd-b-conectar"[^>]*>)', mockup, re.S)
-    assert cabecalho, "o «Procurar» não está à esquerda do «+ Conectar»"
-    assert "radio-ocupado" not in cabecalho.group(2), "o «+ Conectar» ainda apaga com a busca"
+    assert re.search(r'id="rd-painel".*?<div class="painel-cab">.*?<button class="cadeado"[^>]*'
+                     r'data-gesto="radio-procurar"', mockup, re.S), (
+        "o interruptor da busca não está no cabeçalho do painel")
+    botao = re.search(r'<button[^>]*id="rd-b-conectar"[^>]*>', mockup)
+    assert botao and "radio-ocupado" not in botao.group(0), "o «Conectar» apaga com a busca"
 
 
 @pytest.mark.parametrize("onde", ADAPTADORES)
