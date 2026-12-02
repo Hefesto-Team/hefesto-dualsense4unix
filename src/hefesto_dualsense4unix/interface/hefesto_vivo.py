@@ -4285,14 +4285,11 @@ MODULOS_DAS_ABAS = ("hefesto_dualsense4unix.interface.mesa_viva",
 
 
 def _importar_no_fio_das_abas() -> None:
-    """Os módulos das abas, fora do fio do GTK; a falha se repete e sobe no import de quem espera."""
+    """Os módulos das abas, fora do fio do GTK; a falha se repete no import de quem espera."""
     import importlib
 
     for nome in MODULOS_DAS_ABAS:
-        try:
-            importlib.import_module(nome)
-        except Exception:
-            return
+        importlib.import_module(nome)
 
 
 def _importar_as_abas(tela: Any = None) -> None:
