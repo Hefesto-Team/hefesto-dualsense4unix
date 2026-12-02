@@ -20,7 +20,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `gamepad on/off/status` | o controle virtual |
 | `gamepad mask <sabor>` | o modo de todos os controles |
 | `freestyle on/off/status` | o Modo Freestyle |
-| `rumble policy/passthrough` | a intensidade da vibração e o repasse do jogo |
+| `rumble policy/passthrough/provar` | a intensidade da vibração, o repasse do jogo e a prévia do «Do estilo» |
 | `gamepad steam-input list/remove` | os jogos com o Steam Input ligado |
 | `native on/off/status` | o Modo Nativo |
 | `coop on/status` | os jogadores |
@@ -168,11 +168,14 @@ o modo como foi pedido.
 hefesto-dualsense4unix rumble policy balanceado    # economia | balanceado | max | auto
 hefesto-dualsense4unix rumble policy custom 0.7    # multiplicador de 0 a 2
 hefesto-dualsense4unix rumble passthrough on       # devolve a vibração ao jogo
+hefesto-dualsense4unix rumble provar <uniq>        # a prévia do «Do estilo» no gatilho
 ```
 
 A política vale para todos os controles. `passthrough on` solta a vibração que
 foi fixada à mão (`--uniq` solta só a de um controle); o `off` não muda nada no
-serviço e diz isso.
+serviço e diz isso. `provar` toca uma vez, no gatilho daquele controle, o padrão
+que o estilo do perfil ativo pede, como o «Testar» da aba Vibração com o «Do
+estilo»; sai com `2` e diz o porquê quando não há o que tocar.
 
 ## `mic`
 
