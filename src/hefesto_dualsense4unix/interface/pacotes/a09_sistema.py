@@ -786,7 +786,7 @@ def _ler_a_faixa_lenta(state: dict[str, Any] | None,
                        mesa: list[dict[str, Any]] | None = None,
                        ) -> tuple[Any, Any, Any, Any, Any]:
     """As cinco leituras caras, de verdade, ao mesmo tempo. Não se chama do tique — ver abaixo."""
-    return fios.ao_mesmo_tempo(  # type: ignore[return-value]
+    return fios.ao_mesmo_tempo(
         "hefesto-faixa-lenta", _autostart, lambda: _achados(state, pode_perguntar),
         _perfil_da_bateria, lambda: _status_do_daemon(state),
         lambda: _repouso_do_painel(state, mesa))
