@@ -24,6 +24,10 @@ from hefesto_dualsense4unix.interface import hefesto_vivo
 from hefesto_dualsense4unix.interface import pacotes as pac
 
 PADRAO_DO_PYTHON_S = 0.005
+RODADAS_DO_PAR = 21
+PAUSAS_DA_RODADA = 8
+FATOR_DO_PAR = 1.6
+FIOS_OCUPADOS = 4
 
 
 @pytest.fixture
@@ -50,8 +54,19 @@ def test_dentro_da_janela_o_intervalo_e_de_um_ms_e_volta_na_saida(
     assert sys.getswitchinterval() == pytest.approx(PADRAO_DO_PYTHON_S)
 
 
-def test_com_dois_fios_ocupados_o_fio_principal_espera_pouco(
+def _pausas_ms() -> float:
+    t0 = time.perf_counter()
+    for _ in range(PAUSAS_DA_RODADA):
+        time.sleep(0.0005)
+    return (time.perf_counter() - t0) * 1000
+
+
+def test_com_fios_ocupados_o_fio_principal_espera_menos_dentro_da_janela(
         intervalo_do_python: object, sem_a_largada: None) -> None:
+    """Razão pareada fora/dentro da janela, nos mesmos fios ocupados; o teto em ms mede a máquina.
+
+    Medido em 02/12/2026 com um jogo aberto, cinco vezes cada: 2,0 a 5,5 com a cura, 0,7 a 1,4 sem.
+    """
     parar = threading.Event()
 
     def ocupar() -> None:
@@ -60,21 +75,22 @@ def test_com_dois_fios_ocupados_o_fio_principal_espera_pouco(
             for i in range(1000):
                 x += i
 
-    fios = [threading.Thread(target=ocupar, daemon=True) for _ in range(2)]
-    gastos: list[float] = []
-    with hefesto_vivo._o_processo_da_janela():
+    fios = [threading.Thread(target=ocupar, daemon=True) for _ in range(FIOS_OCUPADOS)]
+    razoes: list[float] = []
+    for fio in fios:
+        fio.start()
+    try:
+        time.sleep(0.05)
+        for _ in range(RODADAS_DO_PAR):
+            fora = _pausas_ms()
+            with hefesto_vivo._o_processo_da_janela():
+                dentro = _pausas_ms()
+            razoes.append(fora / dentro)
+    finally:
+        parar.set()
         for fio in fios:
-            fio.start()
-        try:
-            time.sleep(0.05)
-            for _ in range(9):
-                t0 = time.perf_counter()
-                for _ in range(20):
-                    time.sleep(0.0005)
-                gastos.append((time.perf_counter() - t0) * 1000)
-        finally:
-            parar.set()
-            for fio in fios:
-                fio.join()
-    mediana = sorted(gastos)[len(gastos) // 2]
-    assert mediana < 200, f"vinte pausas no fio principal: mediana {mediana:.0f} ms"
+            fio.join()
+    razao = sorted(razoes)[len(razoes) // 2]
+    assert razao > FATOR_DO_PAR, (
+        f"pausas no fio principal: fora da janela custam {razao:.2f} vezes o que custam dentro "
+        f"(o piso é {FATOR_DO_PAR})")
