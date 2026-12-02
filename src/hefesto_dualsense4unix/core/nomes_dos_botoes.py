@@ -1,7 +1,4 @@
-"""O nome de cada botão, lido de `docs/data/pecas-do-dualsense.csv` (colunas `nome` e `curto`).
-
-O motor chama os botões por outro id (`create` é a peça `share`): a ponte é daqui.
-"""
+"""O nome de cada botão, das colunas `nome` e `curto` de `docs/data/pecas-do-dualsense.csv`."""
 from __future__ import annotations
 
 import csv
@@ -57,12 +54,10 @@ def pecas() -> dict[str, dict[str, str]]:
 
 
 def nome_da_peca(peca: str) -> str:
-    """A coluna `nome` da peça, ou o id da peça."""
     return pecas().get(peca, {}).get("nome") or peca
 
 
 def curto_da_peca(peca: str) -> str:
-    """A coluna `curto` da peça; vazia, a `nome`."""
     linha = pecas().get(peca, {})
     return linha.get("curto") or linha.get("nome") or peca
 
