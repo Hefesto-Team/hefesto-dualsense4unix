@@ -644,13 +644,13 @@ def test_o_salvar_sem_perfil_ativo_grava_no_freestyle(semeadura_ligada: None) ->
 
 def test_sem_freestyle_no_disco_o_salvar_nao_inventa_perfil(semeadura_ligada: None) -> None:
     """Sem o arquivo (quem usa o apagou), o Salvar não inventa perfil: grava no computador
-    (D-0112-QUEM-MANDA-NO-CONTROLE)."""
-    from hefesto_dualsense4unix.interface.pacotes import rodape, topo
+    (D-0112-QUEM-MANDA-NO-CONTROLE), e a dica diz isso desde 4ba042d53."""
+    from hefesto_dualsense4unix.interface.pacotes import DICA_DO_SALVAR_SEM_PERFIL, rodape, topo
 
     loader.load_all_profiles()
     (profiles_dir() / loader.ARQUIVO_DO_PADRAO).unlink()
     ctx = _ctx_sem_perfil()
 
     rodape.salvar(ctx, {}, _PonteDoRodape())
-    assert "no perfil ativo" in topo(ctx)["rodape.salvar"]
+    assert topo(ctx)["rodape.salvar"] == DICA_DO_SALVAR_SEM_PERFIL
     assert list(profiles_dir().glob("*.json")) == []
