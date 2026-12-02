@@ -18,7 +18,8 @@ class TestLabelsDosToasts:
     """LEIGO-02: os toasts falam o rótulo do botão, nunca o id interno."""
 
     def test_aparencia_vira_o_texto_do_botao(self) -> None:
-        assert _flavor_label("xbox") == "Xbox 360"
+        """A tela diz «Xbox» desde dc17fa153."""
+        assert _flavor_label("xbox") == "Xbox"
         assert _flavor_label("dualsense") == "DualSense (botões PlayStation)"
 
     def test_id_desconhecido_nao_vira_vazio(self) -> None:
