@@ -7,9 +7,9 @@ jogador, só com a palavra «USB». A identidade é do controle, não do transpo
 
 O que a régua prova:
 
-* a linha do controle no cabo leva a cor do plástico, o nome da cor e o jogador, de P1 a P4 e com
-  qualquer mistura de cabo e rádio, e a silhueta fica na cor (sem o esmaecido do «desligado»);
-* a palavra da faixa segue «USB» (a regra «a tela diz USB e BT»);
+* a linha do controle no cabo leva a cor do plástico e o nome (o dado, ou o da cor), de P1 a P4 e
+  em qualquer mistura, com a silhueta na cor; desde 02/12/2026, sem o número do jogador;
+* a dica da linha segue dizendo «USB» (a regra «a tela diz USB e BT»);
 * o controle que está mesmo desligado segue cinza e sem jogador;
 * a cor, o nome da cor e o jogador saem de UM dono (``_a_cara_do_controle``), o mesmo do rádio, e o
   mockup da 08 desenha a linha do cabo.
@@ -89,19 +89,30 @@ def _a_linha_do_radio(jogador: int) -> dict[str, Any]:
     return dict(ap)
 
 
-def test_1_o_controle_no_cabo_leva_a_cor_o_nome_do_usuario_e_o_jogador() -> None:
+def _sem_o_numero_do_jogador(linha: str) -> bool:
+    return re.search(r"\bP[1-4]\b", linha) is None
+
+
+def _o_nome_que_a_linha_mostra(linha: str) -> str:
+    achou = re.search(r'<input class="nome" value="([^"]*)" placeholder="([^"]*)"', linha)
+    assert achou, linha
+    return achou.group(1) or achou.group(2)
+
+
+def test_1_o_controle_no_cabo_leva_a_cor_e_o_nome_e_nunca_o_numero_do_jogador() -> None:
     (ap,) = _no_cabo([1])
     assert ap["usb"] is True and ap["desligado"] is True
     assert ap["jogador"] == 1 and ap["cor_nome"] == "Cosmic Red"
     assert re.fullmatch(r"#[0-9a-fA-F]{6}", ap["cor"]), ap["cor"]
     linha = _html(ap)
     assert _cor_da_silhueta(linha) == ap["cor"]
-    assert "Cosmic Red" in linha and "P1" in linha, linha
+    assert _o_nome_que_a_linha_mostra(linha) == "Cosmic Red", linha
+    assert _sem_o_numero_do_jogador(linha), linha
 
 
-def test_2_a_faixa_do_cabo_segue_dizendo_usb() -> None:
+def test_2_a_linha_do_cabo_segue_dizendo_usb() -> None:
     (ap,) = _no_cabo([2])
-    assert re.search(r'<span class="desligado" title="[^"]*">USB</span>', _html(ap))
+    assert re.search(r'<div class="linha desligado no-cabo"[^>]* title="[^"]*\bUSB\b', _html(ap))
 
 
 def test_3_a_silhueta_do_cabo_nao_nasce_esmaecida() -> None:
@@ -118,7 +129,7 @@ def test_4_o_controle_mesmo_desligado_segue_cinza_e_sem_jogador() -> None:
     linha = _html(ap)
     assert _cor_da_silhueta(linha) == "var(--texto-mudo)"
     assert "no-cabo" not in linha and "Galactic Purple" not in linha
-    assert re.search(r'<span class="desligado"[^>]*>Desligado</span>', linha)
+    assert re.search(r'<div class="linha desligado"[^>]* title="[^"]*fora do ar"', linha)
 
 
 @pytest.mark.parametrize("cabo", [[1], [2, 3], [1, 2, 3, 4], [4]],
@@ -129,7 +140,8 @@ def test_5_de_p1_a_p4_com_qualquer_mistura(cabo: list[int]) -> None:
     assert sorted(linhas) == sorted(cabo)
     for j, ap in linhas.items():
         html = _html(ap)
-        assert PLASTICOS[j][2] in html and f"P{j}" in html, (j, html)
+        assert _o_nome_que_a_linha_mostra(html) == PLASTICOS[j][2], (j, html)
+        assert _sem_o_numero_do_jogador(html), (j, html)
         assert _cor_da_silhueta(html) == ap["cor"] != ""
 
 
@@ -140,8 +152,7 @@ def test_6_o_cabo_tem_a_mesma_cor_e_o_mesmo_selo_do_radio(jogador: int) -> None:
     assert (cabo["cor"], cabo["cor_nome"], cabo["jogador"]) == (
         radio["cor"], radio["cor_nome"], radio["jogador"])
     assert a08.nome_na_conexoes(cabo) == a08.nome_na_conexoes(radio)
-    quem = re.compile(r'<span class="quem-resto">([^<]*)</span>')
-    assert quem.search(_html(cabo)).group(1) == quem.search(_html(radio)).group(1)  # type: ignore[union-attr]
+    assert _o_nome_que_a_linha_mostra(_html(cabo)) == _o_nome_que_a_linha_mostra(_html(radio))
 
 
 def test_7_a_cara_do_controle_tem_um_dono_so() -> None:
@@ -162,10 +173,10 @@ def test_8_sem_a_mesa_o_cabo_fica_sem_cor_e_nao_quebra() -> None:
 
 def test_9_o_mockup_da_08_desenha_a_linha_do_cabo_com_cor_e_selo() -> None:
     mockup = MOCKUP.read_text(encoding="utf-8")
-    achou = re.search(r'<div class="linha desligado no-cabo"[^>]*>(.*?)</div>\s*<span class="conta',
+    achou = re.search(r'<div class="linha desligado no-cabo"[^>]*>.*?<div class="features">',
                       mockup, re.S)
     assert achou, "o desenho não tem a linha do controle no cabo"
     linha = achou.group(0)
     assert re.search(r'<svg class="i ds"[^>]*style="color:#[0-9a-fA-F]{6}"', linha), linha
-    assert re.search(r'quem-resto">[^<]*● [A-Z][a-z]+( [A-Z][a-z]+)? ● P[1-4]<', linha), linha
-    assert ">USB</span>" in linha
+    assert _o_nome_que_a_linha_mostra(linha) and _sem_o_numero_do_jogador(linha), linha
+    assert re.search(r'title="[^"]*\bUSB\b[^"]*"', linha), linha
