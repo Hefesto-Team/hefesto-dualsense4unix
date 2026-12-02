@@ -965,7 +965,7 @@ CONFISSAO_NA_TELA = (
     f'</span></div>')
 
 from hefesto_dualsense4unix.interface.logica_do_mapa import DICA_JA_COLOCADO  # noqa: E402
-from hefesto_dualsense4unix.utils.rotulo_da_entrada import com_artigo, na_frase  # noqa: E402
+from hefesto_dualsense4unix.utils.rotulo_da_entrada import MAXIMO_DO_NOME_DA_ENTRADA, com_artigo, na_frase  # noqa: E402
 
 _MAPA_PY = R / "src/hefesto_dualsense4unix/interface/logica_do_mapa.py"
 _confere_no_produto(_MAPA_PY, [
@@ -2433,7 +2433,7 @@ TELA_MAPEAR_PORTAS = f'''
           <div class="mp-rot">O que o Hefesto mediu</div>
           <div class="mp-porta" data-campo="mapear-porta" data-hef-alvo="html">{_MP_CENA["mapear-porta"]}</div>
           <div class="mp-campos">
-            <label><span class="mp-rot">Nome da entrada</span><input type="text" data-linha="nome" maxlength="32" placeholder="Ex.: Frente, a de cima"></label>
+            <label><span class="mp-rot">Nome da entrada</span><input type="text" data-linha="nome" maxlength="{MAXIMO_DO_NOME_DA_ENTRADA}" placeholder="Ex.: Frente, a de cima"></label>
             <label><span class="mp-rot">Lugar</span><select data-linha="lugar"><option value="">Escolha o lugar</option>{"".join(f'<option>{l}</option>' for l in _ee.LUGARES_DA_PORTA)}</select></label>
           </div>
         </div>
