@@ -38,6 +38,12 @@ SEM_ELEMENTO_ESTATICO: dict[tuple[str, str], str] = {
     ("08-conexoes.html", "apoio-de"):
         "02/12/2026: a caixa «Apoia» saiu do cartão da Gestão; o gesto segue no pacote e o daemon "
         "obedece o par já declarado, à espera do lugar novo na tela",
+    ("08-conexoes.html", "esquecer-aparelho"):
+        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
+        "de antes o tiver, e sai com a publicação da nova",
+    ("08-conexoes.html", "examinar-portas"):
+        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
+        "de antes o tiver, e sai com a publicação da nova",
     ("08-conexoes.html", "externo-modo"):
         "pintado em execução pela lista do controle externo (`_lista_do_externo`)",
     ("08-conexoes.html", "externo-botoes"):
@@ -120,6 +126,12 @@ MONTADOS_PELO_PACOTE: dict[tuple[str, str], str] = {
 }
 
 SEM_ELEMENTO_ACHADO: dict[tuple[str, str], str] = {
+    ("08-conexoes.html", "esquecer-aparelho"):
+        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
+        "de antes o tiver, e sai com a publicação da nova",
+    ("08-conexoes.html", "examinar-portas"):
+        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
+        "de antes o tiver, e sai com a publicação da nova",
     ("08-conexoes.html", "apoio-de"):
         "02/12/2026: a caixa «Apoia» saiu do cartão da Gestão e nenhum montador a escreve",
     ("*", "pecas-do-grupo"):

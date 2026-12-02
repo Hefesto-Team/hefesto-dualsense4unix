@@ -288,6 +288,7 @@ def test_c3_o_auto_nunca_tenta_o_silencio_e_a_saida_parada_invalida_a_janela() -
 
 
 def test_d2_d3_o_cabecalho_do_mapa_diz_onde_guarda_e_deixa_escolher_o_modelo() -> None:
+    """Prova da D-0212-O-MAPA-DO-CONTROLE-E-UMA-TELA-SO."""
     texto = _html("mapa-do-controle.html")
     corpo = texto.split("</head>", 1)[-1]
     for saiu in ('<select id="perfil"', 'id="nome"', 'data-campo="usar-em"',

@@ -51,6 +51,7 @@ IGNORAR = "ignorar"
 VOLTAR_A_MOSTRAR = "voltar-a-mostrar"
 
 PAGINA_DO_MAPA = "mapa-das-portas.html"
+ANCORA_DA_ENTRADA = "#entrada-"
 GESTO_DE_MOVER = "aceitar-sugestao"
 GESTO_DE_IGNORAR = "ignorar"
 GESTO_DE_PAREAR_O_PEDIDO = "parear-o-pedido"
@@ -141,6 +142,12 @@ class Painel:
         return not self.visiveis and not self.demais
 
 
+def mapa_na_entrada(entrada: str = "") -> str:
+    """O endereço do mapa das conexões, direto na entrada `entrada` quando o número se sabe."""
+    numero = str(entrada or "").strip()
+    return f"{PAGINA_DO_MAPA}{ANCORA_DA_ENTRADA}{numero}" if numero.isalnum() else PAGINA_DO_MAPA
+
+
 def limitar_o_titulo(titulo: str) -> str:
     """Corta no limite de palavras, sem reticências (passar do limite é erro de quem escreveu)."""
     return " ".join(titulo.split()[:PALAVRAS_NO_TITULO])
@@ -172,8 +179,10 @@ def dica_da_ordem(
     cura: str = "",
     dica_de_ignorar: str = "",
     dica_de_voltar: str = "",
+    entrada: str = "",
 ) -> Dica:
-    """O cartão de uma ordem do catálogo, com o destino quando a ordem o tem.
+    """O cartão de uma ordem do catálogo, com o destino quando a ordem o tem; o «Ver no mapa»
+    chega na entrada de número `entrada`.
 
     ``slot`` é a linha do exame onde a ordem mora: o ``ignorar`` a chama por ele.
     """
@@ -187,7 +196,7 @@ def dica_da_ordem(
         chave=chave, icone=icone, titulo=limitar_o_titulo(titulo),
         nivel=_nivel_do_estado(estado),
         acao=_acao_de_ignorar_de_volta(slot, dica_de_voltar) if calada
-        else Acao(MAPA, rotulo, href=PAGINA_DO_MAPA),
+        else Acao(MAPA, rotulo, href=mapa_na_entrada(entrada)),
         porque=uma_frase(por_que), cura=cura,
         de=de if destino else "", para=para if destino else "",
         ignorar=Acao(IGNORAR, ROTULO_IGNORAR, GESTO_DE_IGNORAR, dados=(("v", str(slot)),),
@@ -276,12 +285,13 @@ def dica_do_movimento(m: Movimento) -> Dica:
         porque=uma_frase(porque), de=f"{quem} · {m.de_nome}", para=m.para_nome)
 
 
-def dica_do_wifi(em_palavras: str, usb3_no_2_4: bool, causa_conhecida: str, nivel: str) -> Dica:
+def dica_do_wifi(em_palavras: str, usb3_no_2_4: bool, causa_conhecida: str, nivel: str,
+                 entrada: str = "") -> Dica:
     """O Wi-Fi que cai: «caiu N vezes em M min» e, quando é o USB 3.0 colado no 2,4, a causa."""
     return Dica(
         chave="wifi-caindo", icone=ICONE_WIFI,
         titulo="Wi-Fi caindo" if nivel == AJUSTE else "Wi-Fi apertado", nivel=nivel,
-        acao=Acao(MAPA, ROTULO_VER_NO_MAPA, href=PAGINA_DO_MAPA),
+        acao=Acao(MAPA, ROTULO_VER_NO_MAPA, href=mapa_na_entrada(entrada)),
         porque=uma_frase(causa_conhecida if usb3_no_2_4 else SEM_CAUSA_DA_QUEDA),
         detalhe=em_palavras)
 
@@ -295,13 +305,13 @@ PORQUE_DO_RECEPTOR = {
 PORQUE_DO_RECEPTOR_SEM_TIPO = "O receptor 2.4G falhou: possível interferência."
 
 
-def dica_do_receptor(tipo: str, texto: str, quando: str) -> Dica:
+def dica_do_receptor(tipo: str, texto: str, quando: str, entrada: str = "") -> Dica:
     """O receptor 2.4G que sofre («3 teclas presas em 1 h»): o mesmo botão do teclado no hub."""
     return Dica(
         chave=f"receptor-sofrendo:{tipo}", icone=ICONE_TECLADO,
         titulo=limitar_o_titulo(TITULO_DO_RECEPTOR.get(tipo, TITULO_DO_RECEPTOR_SEM_TIPO)),
         nivel=AJUSTE,
-        acao=Acao(MAPA, ROTULO_VER_NO_MAPA, href=PAGINA_DO_MAPA),
+        acao=Acao(MAPA, ROTULO_VER_NO_MAPA, href=mapa_na_entrada(entrada)),
         porque=uma_frase(PORQUE_DO_RECEPTOR.get(tipo, PORQUE_DO_RECEPTOR_SEM_TIPO)),
         detalhe=f"{texto} {quando}".strip())
 
@@ -363,6 +373,7 @@ def montar(dicas: Iterable[Dica], certos: Sequence[str] = ()) -> Painel:
 
 __all__ = [
     "AJUSTE",
+    "ANCORA_DA_ENTRADA",
     "ASSUNTO_DA_CONFERENCIA",
     "CARTOES_VISIVEIS",
     "DA_CONFERENCIA",
@@ -384,6 +395,7 @@ __all__ = [
     "dica_do_receptor",
     "dica_do_wifi",
     "limitar_o_titulo",
+    "mapa_na_entrada",
     "montar",
     "o_que_esta_certo",
     "uma_frase",
