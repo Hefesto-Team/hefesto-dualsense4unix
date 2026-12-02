@@ -15,6 +15,9 @@ def test_cada_tipo_de_aparelho_tem_uma_cor_so_e_a_tela_a_publica() -> None:
     from hefesto_dualsense4unix.interface import dados_do_mapa as dados
     from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 
+    fonte_a08 = pathlib.Path(a08.__file__).read_text(encoding="utf-8")
+    assert "TIPO_ACESSORIO = _dados_do_mapa.TIPO_DO_ACESSORIO" in fonte_a08, (
+        "o tipo do acessório digitado de novo")
     assert a08.TIPO_ACESSORIO == dados.TIPO_DO_ACESSORIO
     desenho = (MOCKUP / "08-conexoes.html").read_text(encoding="utf-8")
     for tipo, cor in dados.COR_NA_REGUA.items():
