@@ -115,6 +115,7 @@ ESCREVEM = {
     "reparar_ou_adiar",
     "add_appid_to_steam_input_allowlist",
     "remove_appid_from_steam_input_allowlist",
+    "a_vontade",
     "garantir_ponte",
     "garantir_fora_da_lista_desligado",
     "apply_wrapper_to_all_games",
