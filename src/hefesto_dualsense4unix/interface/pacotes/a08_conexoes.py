@@ -3663,7 +3663,6 @@ def _moldes_de_pergunta(cena: dict[str, Any]) -> str:
 
 
 def _quem_se_esquece(ap: dict[str, Any]) -> str:
-    """O nome na frase do esquecer; o controle sem nome nem cor sabida é «este controle»."""
     if ap.get("tipo") == "controle" and not (ap.get("nome") or ap.get("cor_nome")):
         return "este controle"
     return nome_na_conexoes(ap) or str(ap.get("rotulo") or "")

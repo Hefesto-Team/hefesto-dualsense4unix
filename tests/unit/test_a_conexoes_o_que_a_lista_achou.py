@@ -409,7 +409,10 @@ def _linha(a08: Any, cena: dict[str, Any], quem: str) -> str:
 def test_a_lotacao_conta_as_pontes_e_nao_os_controles(
     a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int
 ) -> None:
-    """O item 4, MEDIDO: não é defeito de conta. A foto 3 mostra três"""
+    """O item 4, MEDIDO: não é defeito de conta. A foto 3 mostra três
+
+    Prova da D-0212-O-ADAPTADOR-NASCE-ABERTO-COM-UMA-BARRA-DE-LOTACAO.
+    """
     _montar(a08, monkeypatch)
     onde = {c: 1 for c in QUATRO[:quantos]}
     cena = _cena(a08, _estado(onde))
@@ -725,7 +728,10 @@ def test_a_ordem_de_antes_vale_ate_o_usuario_arrastar_de_novo(
 def test_a_caixa_unica_nao_tem_seta_e_as_varias_se_arrastam(
     a08: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A caixa única não tem a seta (abriria e fecharia nada) nem se arrasta;"""
+    """A caixa única não tem a seta (abriria e fecharia nada) nem se arrasta;
+
+    Prova da D-0212-O-ADAPTADOR-NASCE-ABERTO-COM-UMA-BARRA-DE-LOTACAO.
+    """
     for quantos in (1, 2, 3):
         _montar(a08, monkeypatch, adaptadores=quantos)
         cena = _cena(a08, _estado({VERMELHO: 0, AZUL: 0}))
