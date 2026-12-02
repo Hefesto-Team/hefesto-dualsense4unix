@@ -212,8 +212,7 @@ class DaemonProtocol(Protocol):
         uso_geral: bool | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga a Navegação Interna, troca o tipo da lista ou as pílulas Interna e Uso geral;
-        devolve o bloco ``navegacao``
+        """Liga a Interna, troca o tipo ou as pílulas; devolve o bloco ``navegacao``
         (A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01).
         O `navegacao.interna.set` o chama.
         """
