@@ -926,7 +926,7 @@ def servico_do_menu(state: dict[str, Any] | None) -> str:
     return "pausado" if state.get("paused") else "de-pe"
 
 
-_SEM_PERFIL = "no perfil ativo"
+DICA_DO_SALVAR_SEM_PERFIL = "Grava no computador."
 
 
 _QUANDO_VOLTA = {
@@ -975,8 +975,11 @@ def _tipo_do_perfil(nome: str) -> str:
 
 
 def _dica_do_salvar(ativo: str) -> str:
-    """A dica do botão que GRAVA, com o nome do perfil que vai receber."""
-    onde = f"no perfil {ativo}" if ativo else _SEM_PERFIL
+    """A dica do botão que GRAVA, com o nome do perfil que vai receber; sem perfil ativo, o
+    Salvar grava no computador (`rodape._salvar_o_computador`) e a dica diz isso."""
+    if not ativo:
+        return DICA_DO_SALVAR_SEM_PERFIL
+    onde = f"no perfil {ativo}"
     quando = _QUANDO_VOLTA.get(_tipo_do_perfil(ativo), "")
     if not quando:
         return f"Grava {onde}. É onde a mudança vai cair."
