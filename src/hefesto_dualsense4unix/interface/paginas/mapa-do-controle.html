@@ -9,7 +9,7 @@
     --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
     --fundo-da-pagina:#11121a;
     --border-sutil:#343746; --border-forte:#44475a;
-    --branco:#ffffff; --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:#8b8fa8; --comment:#6272a4;
+    --branco:#ffffff; --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:#9a9eb8; --comment:#8896c4;
     --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
     --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
     --luz-apagada:#3f4350; --led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
@@ -822,6 +822,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     svg[data-colorway="007-first-light"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="007-first-light"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="007-first-light"] .z-simbolos{color:var(--z-simbolos) !important}
+    :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, #3a3f4b));stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}
+    :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}
   </style>
   </defs>
   <title>DualSense — mapa de peças, para editar</title>
