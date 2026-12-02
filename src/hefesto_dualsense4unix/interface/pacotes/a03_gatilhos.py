@@ -176,35 +176,15 @@ def _specs() -> Any:
     return _modulo_do_src("app.actions.trigger_specs")
 
 
-DICA_DO_MODO = {
- "Off": "O jogo decide o gatilho; sem jogo, ele fica solto, como num controle comum.",
- "Resistance": "Peso firme a partir do ponto escolhido, sem estalo — pedal, alavanca, remada.",
- "Weapon": "Resiste, estala e rearma sozinho a cada aperto: um tiro por aperto.",
- "Bow": "Fica cada vez mais pesado até o fim do curso, e então solta de uma vez.",
- "Galloping": "Batidas ritmadas enquanto o gatilho está apertado — cavalo correndo, motor pegando.",
- "Machine": "Batidas rápidas e fortes enquanto apertado.",
- "Vibration": "Treme o gatilho na frequência escolhida, sem opor força.",
- "SlopeFeedback": "A força sobe em linha reta do início ao fim do curso.",
- "MultiPositionFeedback": "A força sobe em dez degraus ao longo do curso, do solto ao máximo.",
- "MultiPositionVibration": "Treme cada vez mais forte à medida que o gatilho afunda.",
- "Custom": "O modo e as sete forças em bytes crus, todos em zero: a base do efeito feito à mão.",
-}
-
 SEM_APARELHO_AQUI = "Nenhum controle neste lugar."
 
 
 def descricao_do_modo(chave: str) -> str:
-    """A explicação do modo, na frase desta tela — vazio nunca.
+    """A explicação do modo: a `description` do spec em `trigger_specs.PRESETS`, a frase da tela.
 
-    A QUEDA É A DESCRIÇÃO DO PRODUTO, e não o silêncio: um modo que o produto
-    ganhe e que esta tela ainda não tenha frase para continua tendo o
-    `spec.description`, que é a frase da GTK. Entre a frase concreta, a genérica
-    e nenhuma, a ordem é essa — e o gerador reprova alto no dia em que a
-    primeira faltar, para que a segunda não vire o padrão calado.
+    O dono é o spec; nenhuma tabela da tela repete a frase. Modo sem spec devolve vazio, e o gerador
+    da aba reprova alto no dia em que um modo da lista ficar sem frase.
     """
-    daqui = DICA_DO_MODO.get(chave)
-    if daqui:
-        return daqui
     specs = _specs()
     spec = specs.get_spec(chave) if specs else None
     return str(getattr(spec, "description", "") or "")
@@ -217,8 +197,6 @@ GESTO_DO_MODO = "modo-dos-gatilhos"
 
 def _rotulo_do_modo(chave: str) -> str:
     """O rótulo de tela de um modo (`Rigid` → `Rígido`), ou a chave crua."""
-    if chave == "Off":
-        return ROTULO_DO_JOGO_DECIDE
     specs = _specs()
     spec = specs.get_spec(chave) if specs else None
     return str(getattr(spec, "label", "") or chave)
