@@ -554,7 +554,8 @@ BOOTSTRAP = r"""
     n += window.__hef.abaQueVale();
     if(document.documentElement.classList.contains('hef-esperando'))
       document.documentElement.classList.remove('hef-esperando', 'hef-sem-resposta');
-    document.documentElement.classList.remove('hef-carregando');
+    if(document.documentElement.classList.contains('hef-carregando'))
+      document.documentElement.classList.remove('hef-carregando');
     return n;
   };
   if(!window.__hef.ouvindo){
