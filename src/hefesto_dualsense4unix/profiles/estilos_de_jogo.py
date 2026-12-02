@@ -345,7 +345,8 @@ def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
     return numeros
 
 
-SEM_COR = frozenset({"personalizado", "nativo"})
+SEM_OPINIAO: frozenset[str] = frozenset(e.chave for e in ESTILOS if e.gatilho is None)
+SEM_COR = SEM_OPINIAO
 
 PEDIVEIS = frozenset(e.chave for e in ESTILOS if e.so_quando_pedido)
 
