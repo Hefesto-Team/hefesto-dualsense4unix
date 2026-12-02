@@ -153,7 +153,7 @@ class TestTextoDaDivergencia:
         )
 
         assert frase is not None
-        assert "Xbox 360" in frase
+        assert "você escolheu Xbox;" in frase
         assert "DualSense (botões PlayStation)" in frase
         assert "abrir de novo" in frase
 
