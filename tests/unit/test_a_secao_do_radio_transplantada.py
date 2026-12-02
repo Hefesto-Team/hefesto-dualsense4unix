@@ -249,7 +249,9 @@ def test_todo_campo_da_secao_tem_dono_e_todo_dono_tem_campo(mesa: Any) -> None:
     assert emitidos - em_toda_a_pagina == set(), (
         f"o pacote escreve para campo que a página não tem: "
         f"{sorted(emitidos - em_toda_a_pagina)}")
-    assert set(mesa.campos_da_secao(mesa._CENA_NA_TELA)) <= na_pagina
+    fora = set(mesa.campos_da_secao(mesa._CENA_NA_TELA)) - na_pagina
+    assert fora <= set(mesa.campos_da_descoberta(mesa._CENA_NA_TELA)), (
+        f"campo da seção fora da seção, e que não é do «Descobrir a faixa»: {sorted(fora)}")
 
 
 def _gestos_de(html: str) -> set[str]:
@@ -342,7 +344,9 @@ def test_as_listas_de_hz_caem_nos_elementos_certos(mesa: Any) -> None:
         campos["hz-nivel"])
     voz = [a["data-alvo"] for _t, a in _ler(campos["radio-sala"]).elementos
            if a.get("data-campo") == "hz-voz"]
-    assert voz == [U1] and len(campos["hz-voz"]) == 1
+    assert voz == ordem, "a coluna do microfone é fixa em toda linha desde 02/12/2026"
+    com_voz = [alvo for alvo, v in zip(voz, campos["hz-voz"], strict=True) if v]
+    assert com_voz == [U1], campos["hz-voz"]
 
 
 class _CentralDeMentira:
@@ -459,14 +463,16 @@ def test_com_um_movimento_esperando_a_tela_nem_pede(mesa: Any) -> None:
     assert central.pedidos == [] and ponte.chamadas == []
 
 
-def test_o_procurar_liga_a_busca_no_destino_da_tela_e_o_conectar_so_abre(mesa: Any) -> None:
-    """O destino da busca é o adaptador aberto na tela. Quem a liga é o"""
+def test_o_conectar_liga_a_busca_no_destino_da_tela(mesa: Any) -> None:
+    """O destino da busca é o adaptador escolhido na tela, e o «Conectar» procura e conecta
+    (02/12/2026: o «Procurar» saiu do desenho; o gesto serve a página de antes)."""
     _campos(mesa)
     central = _CentralDeMentira()
     ponte = _PonteQueVaiAoDaemon(central, _GovernadorDeMentira())
     _gesto("escolher-adaptador")(None, {"alvo": I2}, ponte)
     assert _gesto("conectar-aparelho")(None, {}, ponte) == {"armou": True}
-    assert central.pedidos == [] and ponte.chamadas == []
+    assert central.pedidos == [("busca", I2)]
+    central.pedidos.clear()
     _campos(mesa)
     assert _gesto("radio-procurar")(None, {}, ponte) == {"armou": True}
     assert central.pedidos == [("busca", I2)]
@@ -490,7 +496,8 @@ def test_o_pedido_do_governador_vira_a_janela_de_duas_saidas(mesa: Any) -> None:
     assert pedido[0]["data-alvo"] == U2 and pedido[0]["data-destino"] == I2
 
 
-_O_VERMELHO_PEDIDO = ('.parte.movimento[data-nivel="engasga"]',
+_O_VERMELHO_PEDIDO = ('.menu-da-linha',
+                      '.parte.movimento[data-nivel="engasga"]',
                       '.canais-do-lugar[data-nivel="engasga"]',
                       '.ar-selo.sofrendo',
                       '.painel .btn.apaga')
@@ -506,7 +513,7 @@ def test_alem_do_limite_e_laranja_nunca_vermelho(mesa: Any) -> None:
         if ".alem" in seletor:
             assert "var(--orange)" in corpo, f"`.alem` sem o laranja: {seletor}"
     sala = _campos(mesa)["radio-sala"]
-    assert re.search(r'class="vaga som alem"', sala), (
+    assert re.search(r'class="coluna som alem"', sala), (
         "a ponte além do limite não ganhou a marca na linha")
 
 
@@ -571,8 +578,11 @@ def test_sem_o_bluez_nenhum_adaptador_mora_dentro_da_maquina(
     assert campos["radio-sala"].count("Dentro da máquina") == 1
 
 
-def test_quem_passou_do_limite_e_quem_o_governador_marcou(mesa: Any) -> None:
-    """A «N de 2» de cada linha é a ordem em que as pontes CHEGARAM, e a que"""
+def test_quem_passou_do_limite_e_quem_o_governador_marcou(
+        mesa: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """As vagas do cabeçalho seguem a ordem em que as pontes CHEGARAM, e a que passou do limite
+    é a que o governador marcou (com o teto de duas, para três pontes passarem)."""
+    monkeypatch.setattr(mesa, "PONTES_POR_ADAPTADOR", 2)
     estado = _estado(pedido=False)
     for c in estado["controllers"]:
         c.update(adaptador=A1, ponte_do_radio="som")
@@ -580,13 +590,14 @@ def test_quem_passou_do_limite_e_quem_o_governador_marcou(mesa: Any) -> None:
         {"uniq": U3, "tipo": "som", "alem_do_limite": False},
         {"uniq": U2, "tipo": "som", "alem_do_limite": False},
         {"uniq": U1, "tipo": "som", "alem_do_limite": True}]}}
-    sala = mesa.html_da_sala(mesa.cena_do_radio(_ctx(estado)))
-    contas = {alvo: (bool(alem), texto) for alem, alvo, texto in re.findall(
-        r'<span class="conta-da-vaga( alem)?" data-alvo="([^"]+)" title="[^"]*">([^<]*)</span>',
-        sala) if alvo in (U1, U2, U3)}
-    assert contas == {U3: (False, "1 de 2"), U2: (False, "2 de 2"), U1: (True, "3 de 2")}, (
-        f"a vaga de cada linha não é a do governador: {contas}")
-    laranjas = re.findall(r'class="vaga som alem"[^>]*data-alvo="([^"]+)"', sala)
+    cena = mesa.cena_do_radio(_ctx(estado))
+    sala = mesa.html_da_sala(cena)
+    do_lugar = next(str(a["lugar"]) for a in cena["aparelhos"] if a["id"] == U1)
+    assert [a["id"] for a in mesa._pontes(cena, do_lugar)] == [U3, U2, U1], (
+        "a ordem das vagas não é a do governador")
+    vagas = re.findall(r'<i class="(cheia[^"]*)"', sala)
+    assert vagas == ["cheia", "cheia", "cheia alem"] and '<b class="teto"></b>' in sala, vagas
+    laranjas = re.findall(r'class="coluna som alem"[^>]*data-alvo="([^"]+)"', sala)
     assert laranjas == [U1], f"o som laranja está em outra linha: {laranjas}"
 
 

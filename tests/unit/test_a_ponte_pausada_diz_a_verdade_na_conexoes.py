@@ -4,7 +4,7 @@ Três furos que a conferência da O-SINAL-DE-CADA-CONTROLE-DIZ-SE-ELE-ESTA-LONGE
 régua para cada um:
 
 1. a caixa da ponte do controle longe dizia «94 Hz», a constante de projeto, com a ponte
-   pausada: o campo ao vivo `hz-ponte` diz a taxa que a ponte escreve de verdade (vazio quando
+   pausada: o campo ao vivo `hz-som` diz a taxa que a ponte escreve de verdade (vazio quando
    a ponte cede);
 2. o governador contava a ponte `longe` (muda, não escreve) na vez da fila, e as vizinhas
    cediam pela longe: `_a_vez` exclui a vaga longe da conta e do rodízio;
@@ -224,12 +224,12 @@ def test_a_caixa_da_ponte_diz_a_taxa_que_a_ponte_escreve() -> None:
     """
     campos = a08.campos_da_secao(_cena({"a": {"hz_ponte": 91.4, "hz_mov": 80.0},
                                         "b": {"hz_ponte": 62.0, "hz_mov": 80.0}}))
-    assert campos["hz-ponte"] == ["91 Hz", "62 Hz"]
+    assert campos["hz-som"] == ["91 Hz", "62 Hz"]
     sala = campos["radio-sala"]
-    assert 'data-campo="hz-ponte" data-alvo="a"' in sala
-    assert 'data-campo="hz-ponte" data-alvo="b"' in sala
+    assert 'data-campo="hz-som" data-alvo="a"' in sala
+    assert 'data-campo="hz-som" data-alvo="b"' in sala
     assert "94 Hz" not in sala, "a sala carrega o Hz de projeto como se fosse medido"
-    assert "Som: 94 por segundo" not in sala and "Som: até 94 por segundo" in sala
+    assert "94 por segundo" not in sala, "a dica voltou a afirmar a taxa de projeto"
 
 
 @pytest.mark.parametrize("campo", ["ponte_pausada", "ponte_cedendo"])
@@ -241,7 +241,7 @@ def test_a_ponte_que_cede_deixa_a_caixa_vazia_pelo_sinal_ou_pela_fila(campo: str
     Decisão: D-0810-A-CAIXA-DA-PONTE-SEGURA-VAZIA.
     """
     cena = _cena({"a": {"hz_ponte": 93.0, campo: True}, "b": {"hz_ponte": 93.0}})
-    assert a08.campos_da_secao(cena)["hz-ponte"] == ["", "93 Hz"]
+    assert a08.campos_da_secao(cena)["hz-som"] == ["", "93 Hz"]
 
 
 def test_o_rodizio_da_fila_nao_faz_a_caixa_piscar(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -261,7 +261,7 @@ def test_o_rodizio_da_fila_nao_faz_a_caixa_piscar(monkeypatch: pytest.MonkeyPatc
 
     def caixa(cedendo: bool) -> str:
         cena = _cena({"a": {"hz_ponte": 62.0, "ponte_cedendo": cedendo}})
-        return str(a08.campos_da_secao(cena, segurar=True)["hz-ponte"][0])
+        return str(a08.campos_da_secao(cena, segurar=True)["hz-som"][0])
 
     assert caixa(False) == "62 Hz", "premissa: sem ceder, a caixa diz o número"
     vistas = []
@@ -275,22 +275,23 @@ def test_o_rodizio_da_fila_nao_faz_a_caixa_piscar(monkeypatch: pytest.MonkeyPatc
     assert caixa(False) == "62 Hz", "o número não voltou depois da espera"
 
 
-def test_sem_medida_a_caixa_fica_vazia_e_no_cabo_o_campo_nao_existe() -> None:
-    cena = _cena({"a": {"hz_ponte": None}, "b": {"ponte": None, "usb": True}})
+def test_sem_medida_a_caixa_fica_vazia_e_sem_ponte_a_coluna_fica_apagada() -> None:
+    """As cinco colunas são fixas desde 02/12/2026: sem ponte a do som existe, vazia."""
+    cena = _cena({"a": {"hz_ponte": None}, "b": {"ponte": None}})
     campos = a08.campos_da_secao(cena)
-    assert campos["hz-ponte"] == [""], "o cabo (sem ponte) ganhou caixa, ou «não sei» virou número"
+    assert campos["hz-som"] == ["", ""], "a coluna sem ponte, ou o «não sei», virou número"
     sala = campos["radio-sala"]
-    assert sala.count('data-campo="hz-ponte"') == 1
+    assert sala.count('data-campo="hz-som"') == 2
 
 
 def test_o_desenho_mostra_a_taxa_de_projeto_e_o_mockup_tem_o_campo() -> None:
     """O desenho não tem governador: a cena dele não leva `hz_ponte`, e a caixa mostra o alvo."""
     desenho = _cena({"a": {}})
     assert a08._hz_da_ponte(desenho["aparelhos"][0]) == a08._hz(rm.HZ_DA_PONTE)
-    assert "hz-ponte" in a08.campos_da_secao(desenho)
+    assert "hz-som" in a08.campos_da_secao(desenho) and "hz-vibra" in a08.campos_da_secao(desenho)
     mockup = (Path(__file__).resolve().parents[2] / "mockup" / "08-conexoes.html").read_text(
         encoding="utf-8")
-    assert 'data-campo="hz-ponte"' in mockup
+    assert 'data-campo="hz-som"' in mockup and 'data-campo="hz-vibra"' in mockup
 
 
 def test_o_governador_publica_a_taxa_e_o_ceder_de_cada_ponte() -> None:
@@ -345,7 +346,7 @@ def test_do_governador_a_caixa_da_tela_a_ponte_longe_fica_vazia_e_a_vizinha_diz_
         aparelhos = a08._aparelhos_da_cena(ctx, ctx.state, publicado, [], (), {},
                                            [nome_do_jogador.mac(ADAPTADOR_A)])
         cena = {**_cena({}), "aparelhos": [{**a, "lugar": "L1"} for a in aparelhos]}
-        return a08.campos_da_secao(cena)["hz-ponte"]
+        return a08.campos_da_secao(cena)["hz-som"]
 
     perto = caixas()
     assert all(c.endswith(" Hz") and 80 <= int(c.split()[0]) <= 105 for c in perto), perto
