@@ -389,6 +389,7 @@ def pedir_a_variante(folha_do_tema: str) -> bool:
         tema.pedir_a_variante_escura()
         return True
     if ajustes is not None:
+        tema.devolver_o_tema_trocado_pelo_escuro()
         nome = str(ajustes.get_property("gtk-theme-name") or "")
         claro = o_par_claro(nome)
         if claro:

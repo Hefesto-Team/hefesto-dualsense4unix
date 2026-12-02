@@ -1679,8 +1679,11 @@ dois, no WebKitGTK 2.52.6: as duas fotos saíram idênticas, brancas).
 **Nota de 01/12/2026 (a lista aberta branca com o tema ausente):** o nome do tema GTK da sessão, ou o
 padrão do sistema, que o disco não tem faz o GTK cair no Adwaita claro e ignorar
 `gtk-application-prefer-dark-theme`; medido num lar sem o `Pop-dark` e com o padrão `Yaru` ausente, o
-popup do `<select>` saía branco, e com o `Adwaita` nomeado saía escuro. `pedir_a_variante_escura` põe o
-`Adwaita` quando o tema atual não tem a pasta `gtk-3.0`. A caixa fechada nunca foi o defeito do produto:
+popup do `<select>` saía branco, e com o `Adwaita` nomeado saía escuro. Um tema instalado só claro (sem
+`gtk-dark.css` e sem `-dark` no nome) também o pinta branco, e o GTK acha o tema também em pastas
+`gtk-3.N` (a `gtk-3.20`, por exemplo). `pedir_a_variante_escura` põe o `Adwaita` quando o tema atual não
+pinta escuro (`tema_que_pinta_escuro`), e o tema claro devolve o da sessão. Os de dentro do GTK ficam
+como estão: o `HighContrast` escolhido segue claro. A caixa fechada nunca foi o defeito do produto:
 a folha da casa tira o `appearance` da caixa em toda página, e o branco das fotos do desenho vinha do
 WebKit sem a folha.
 

@@ -134,16 +134,38 @@ TEMAS_DE_DENTRO_DO_GTK = frozenset({"Adwaita", "HighContrast", "HighContrastInve
 
 TEMA_QUE_OBEDECE_A_VARIANTE = "Adwaita"
 
+_O_TEMA_TROCADO_PELO_ESCURO: list[tuple[str, str]] = []
 
-def tema_gtk_instalado(nome: str) -> bool:
-    if nome in TEMAS_DE_DENTRO_DO_GTK:
-        return True
+
+def _folhas_do_tema(nome: str) -> set[str]:
+    if not nome:
+        return set()
     from gi.repository import GLib
 
     raizes = [pathlib.Path(GLib.get_user_data_dir()) / "themes", pathlib.Path.home() / ".themes",
               *(pathlib.Path(d) / "themes" for d in GLib.get_system_data_dirs())]
-    return any((r / nome / "gtk-3.0" / css).is_file()
-               for r in raizes for css in ("gtk.css", "gtk-dark.css"))
+    return {css for r in raizes for pasta in (r / nome).glob("gtk-3.*")
+            for css in ("gtk.css", "gtk-dark.css") if (pasta / css).is_file()}
+
+
+def tema_que_pinta_escuro(nome: str) -> str:
+    if nome in TEMAS_DE_DENTRO_DO_GTK:
+        return nome
+    folhas = _folhas_do_tema(nome)
+    if "gtk-dark.css" in folhas or (folhas and "-dark" in nome.lower()):
+        return nome
+    return TEMA_QUE_OBEDECE_A_VARIANTE
+
+
+def devolver_o_tema_trocado_pelo_escuro() -> str:
+    if not _O_TEMA_TROCADO_PELO_ESCURO:
+        return ""
+    antes, trocado = _O_TEMA_TROCADO_PELO_ESCURO.pop()
+    settings = Gtk.Settings.get_default()
+    if settings is None or settings.get_property("gtk-theme-name") != trocado:
+        return ""
+    settings.set_property("gtk-theme-name", antes)
+    return antes
 
 
 def pedir_a_variante_escura() -> bool:
@@ -163,9 +185,12 @@ def pedir_a_variante_escura() -> bool:
         return False
     try:
         atual = str(settings.get_property("gtk-theme-name") or "")
-        if not atual or not tema_gtk_instalado(atual):
-            settings.set_property("gtk-theme-name", TEMA_QUE_OBEDECE_A_VARIANTE)
-            logger.info("tema_da_sessao_sem_o_tema", tema=atual, usado=TEMA_QUE_OBEDECE_A_VARIANTE)
+        escuro = tema_que_pinta_escuro(atual)
+        if escuro != atual:
+            settings.set_property("gtk-theme-name", escuro)
+            if atual:
+                _O_TEMA_TROCADO_PELO_ESCURO[:] = [(atual, escuro)]
+            logger.info("tema_da_sessao_sem_a_variante_escura", tema=atual, usado=escuro)
     except (TypeError, ValueError) as exc:
         logger.warning("tema_que_obedece_indisponivel", erro=str(exc))
     return True
