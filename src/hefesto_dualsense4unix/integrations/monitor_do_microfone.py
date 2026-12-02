@@ -69,22 +69,22 @@ def destino_da_rota(
     sink_do_controle: str,
     sink_padrao: str,
     anterior: str,
-    sinks: Iterable[str],
+    saidas_medidas: Iterable[str],
     e_de_controle: Callable[[str], bool],
 ) -> str:
     """Onde o retorno deste controle toca, pela rota escolhida no cartão. PURA.
 
     Com todo o som no controle (``"pc"``), no alto-falante dele. Nas outras
     rotas, no PC: a saída padrão que não é de controle nenhum; senão a que a
-    rota guardou antes de mandar o som a um controle; senão a primeira saída
-    que não é de controle nem desta casa. "" = a saída padrão.
+    rota guardou antes de mandar o som a um controle; senão a primeira das
+    ``saidas_medidas``, na ordem de ``audio_saida.saidas_de_volta``. "" = a saída padrão.
     """
     if rota == ROTA_NO_CONTROLE and sink_do_controle:
         return sink_do_controle
     for candidato in (sink_padrao, anterior):
         if candidato and not e_de_controle(candidato):
             return candidato
-    for sink in sinks:
+    for sink in saidas_medidas:
         if sink and not sink.startswith("hefesto") and not e_de_controle(sink):
             return sink
     return ""

@@ -243,7 +243,7 @@ def _destino(rota: str, sink: str, padrao: str, anterior: str = "",
              sinks: tuple[str, ...] = (SINK_P1, SINK_P2, SINK_PC)) -> str:
     return monitor_do_microfone.destino_da_rota(
         rota, sink_do_controle=sink, sink_padrao=padrao, anterior=anterior,
-        sinks=sinks, e_de_controle=DE_CONTROLE.__contains__)
+        saidas_medidas=sinks, e_de_controle=DE_CONTROLE.__contains__)
 
 
 class TestODestinoDaRota:
@@ -325,14 +325,16 @@ def gesto(monkeypatch: pytest.MonkeyPatch, lacos: list[_Processo]):
     from hefesto_dualsense4unix.app import audio_saida
     from hefesto_dualsense4unix.interface.pacotes import a02_controles
 
-    estado = {"saida": SINK_TV}
+    estado: dict[str, Any] = {"saida": SINK_TV, "lista": (SINK_P1, SINK_P2, SINK_TV), "json": ""}
 
     def ler(argv: list[str]) -> str:
         if argv[1:] == ["get-default-sink"]:
             return estado["saida"] + "\n"
         if argv[1:] == ["list", "sinks", "short"]:
             return "".join(f"{i}\t{s}\tPipeWire\ts16le 2ch 48000Hz\tIDLE\n"
-                           for i, s in enumerate((SINK_P1, SINK_P2, SINK_TV)))
+                           for i, s in enumerate(estado["lista"]))
+        if argv[1:] == ["--format=json", "list", "sinks"]:
+            return estado["json"]
         return ""
 
     monkeypatch.setattr(audio_saida, "rodar_leitura", ler)
@@ -385,6 +387,37 @@ class TestOGestoDoMicrofone:
         a02._seguir_o_retorno(ctx.conectados, (MESA[0],))
         assert _tocando_em(lacos[-1]) == SINK_P1
         assert sum(p.codigo is None for p in lacos) == 1
+
+
+SINK_SPDIF = "alsa_output.pci-0000_0c_00.4.iec958-stereo"
+
+
+def _json_dos_sinks(portas: dict[str, tuple[str, int]]) -> str:
+    import json
+
+    return json.dumps([
+        {"name": nome, "active_port": "saida", "properties": {"priority.session": str(prio)},
+         "ports": [{"name": "saida", "availability": disponivel}]}
+        for nome, (disponivel, prio) in portas.items()])
+
+
+class TestORetornoSemMemoriaVaiASaidaMedida:
+    """MORDIDA: passe ao `destino_da_rota` a lista crua dos sinks e o retorno cai na S/PDIF."""
+
+    @pytest.mark.parametrize("quem", range(4))
+    def test_com_o_pc_preso_em_outro_controle_o_retorno_vai_a_porta_ligada(
+        self, gesto, lacos, quem: int
+    ) -> None:
+        a02, estado = gesto
+        uniq = MESA[quem]
+        dono = MESA[1] if quem != 1 else MESA[0]
+        estado["saida"] = SAIDA_DE_CADA_UM[dono]
+        estado["lista"] = (SINK_SPDIF, SINK_P1, SINK_P2, SINK_TV)
+        estado["json"] = _json_dos_sinks(
+            {SINK_SPDIF: ("availability unknown", 736), SINK_TV: ("available", 696)})
+        ctx = _Ctx([_entrada(u, "pc" if u == dono else "jogo") for u in MESA])
+        a02.mic_retorno(ctx, {"uniq": uniq}, None)
+        assert _tocando_em(lacos[-1]) == SINK_TV, "o retorno foi à primeira saída da lista"
 
 
 SAIDA_DE_CADA_UM = {MESA[0]: SINK_P1, MESA[1]: SINK_P2, MESA[2]: SINK_TV, MESA[3]: SINK_TV}
