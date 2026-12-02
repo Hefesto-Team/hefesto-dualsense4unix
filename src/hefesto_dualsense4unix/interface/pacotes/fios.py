@@ -4,8 +4,8 @@ O fio da janela é o do GTK: o que espera ali (subprocesso, `/sys`, IPC) congela
 janela inteira. O trabalho que espera vem para um fio daqui, e a resposta volta pelo
 escaninho de quem pediu (o tique seguinte a lê) ou por `GLib.idle_add`.
 
-Os dois fios com o endereço no nome (`mesa_viva`, `a05_vibracao`) e o do diário (`abrir.py`)
-montam o próprio `Thread` e o registram em `registro_dos_fios`, que este pacote usa: a régua 4
+Os fios com o endereço no nome (`mesa_viva`, `a05_vibracao`), os do `abrir.py` e o das abas
+(`hefesto_vivo`) montam o próprio `Thread` e o registram em `registro_dos_fios`: a régua 4
 de `test_o_registro_copiado_nao_entrega_o_endereco.py` os lê por `Thread(name=mascarar(…))`, e o
 diário nasce antes da janela, sem importar as abas.
 """
