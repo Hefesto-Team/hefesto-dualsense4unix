@@ -1,11 +1,12 @@
-"""Na aba Perfis fria, o censo dos lançadores se lê uma vez, e não três (01/12/2026).
+"""Na aba Perfis fria, a semeadura e o pacote dividem a leitura do censo (01/12/2026).
 
-Medido no piloto oculto no lar de mentira (`--abre 10-perfis`): a primeira montagem lia o censo
-três vezes, em dois fios: a semeadura (semear e reapontar) e o pacote (`jogos_de_janela`). Quem
-chega com uma leitura no ar espera a mesma, e a semeadura lê uma vez para os dois passos. A pedida
+No piloto oculto (`--abre 10-perfis`), a primeira montagem lia o censo três vezes, em dois fios:
+a semeadura (semear e reapontar) e o pacote (`jogos_de_janela`). A semeadura lê uma vez para os
+dois passos, e o pacote que chega com a leitura no ar espera a mesma. No lar de mentira a leitura
+dura poucos ms, as duas não se cruzam e o piloto conta duas; a régua força o cruzamento. A pedida
 depois de outra terminar lê de novo: os atalhos de menu dos jogos seguem cada leitura.
 
-MORDIDA: sem a leitura no ar e sem o bloco da semeadura, o censo volta a se ler três vezes.
+MORDIDA: sem a leitura no ar ou sem o bloco da semeadura, o censo se lê mais de uma vez.
 """
 from __future__ import annotations
 
