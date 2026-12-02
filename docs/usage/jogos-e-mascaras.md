@@ -10,7 +10,7 @@ Na maioria dos jogos não é preciso escolher nada. Quando precisar:
 
 - o controle funciona na Steam e **fica morto dentro do jogo**: o jogo aceita
   só controle de Xbox. Use o modo Xbox, ou aperte PS + R3 até ele;
-- o jogo desenha os botões errados: troque o modo de gamepad (PS + L3, ou na aba
+- o jogo desenha os botões errados: troque o modo de gamepad (PS + R3, ou na aba
   Jogar): o modo vale para todos os controles;
 - o jogo já trata o DualSense sozinho e você prefere que ele fale direto com o
   controle: use o Modo Nativo.

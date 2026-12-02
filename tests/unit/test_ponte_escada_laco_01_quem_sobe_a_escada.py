@@ -220,9 +220,16 @@ class _DaemonDoGesto:
         self._gamepad_device: Any = _FakeDevice(flavor)
         self._aplica = aplica
         self.pedidos: list[tuple[bool, str | None, str, str | None]] = []
+        self.nativos: list[bool] = []
 
     async def _run_blocking(self, fn: Any, *args: Any) -> Any:
         return fn(*args)
+
+    def set_native_mode(self, enabled: bool, *, origin: str, grava_o_modo: Any = False,
+                        **_: Any) -> bool:
+        self.nativos.append(enabled)
+        self.store.native_mode_active = enabled
+        return enabled
 
     def set_gamepad_emulation(
         self,
@@ -329,7 +336,11 @@ class TestOGesto:
     async def test_a_porta_de_volta_pelo_controle_nao_custa_aperto_nenhum(
         self,
     ) -> None:
-        """Do degrau caro em diante, cada aperto anda uma casa do ciclo livre."""
+        """Do degrau caro em diante, cada aperto anda uma casa da barra da aba Jogar.
+
+        NOTA DATADA, 01/12/2026: o giro é a barra inteira; depois da Navegação vem o Nativo, e o
+        gesto o alcança (o laço ouve o gesto no Nativo, a volta é pelo controle).
+        """
         d = _DaemonDoGesto(flavor="xbox")
         _abrir_tentativa(d, pe.ESCADA[1])
         gesto = hotkey_sub.build_next_bridge_callback(d)
@@ -337,10 +348,8 @@ class TestOGesto:
         await gesto()  # type: ignore[operator]
         await gesto()  # type: ignore[operator]
 
-        assert d.pedidos == [
-            (False, None, "manual", None),
-            (True, "dualsense", "manual", "dualsense"),
-        ], "ficou presa no degrau caro, ou comeu um aperto"
+        assert d.pedidos == [(False, None, "manual", None)], "ficou presa no degrau caro"
+        assert d.nativos == [True], "o segundo aperto não andou ao Nativo, o chip à direita"
 
     @pytest.mark.asyncio
     async def test_no_ultimo_degrau_a_escada_acaba_e_o_gesto_segue(self) -> None:

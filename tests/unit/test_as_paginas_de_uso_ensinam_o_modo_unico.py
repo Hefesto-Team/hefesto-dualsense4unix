@@ -2,7 +2,7 @@
 
 O modo vale para todos os controles, cabo e rádio, do jogador 1 ao 4. O README e as páginas de
 `docs/usage` listam os seis modos que a aba Jogar mostra, dizem o PS + R3 e o PS + L3 como o
-código os anda, e não ensinam mais a máscara de cada controle.
+código os anda (o PS + L3 é livre desde 01/12/2026), e não ensinam mais a máscara de cada controle.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -29,8 +30,6 @@ NOME_DO_MODO = {
     "steam": "Steam Input",
     "navegacao": "Navegação",
 }
-NOME_NA_PONTE = {"dualsense": "Sony DualSense", "xbox": "Xbox", "mouse_teclado": "Navegação"}
-NOME_NA_MASCARA = {"dualsense": "Sony DualSense", "xbox": "Xbox", "nintendo": "Nintendo Pro"}
 
 FRASES_DO_TEMPO_DA_MASCARA = (
     re.compile(r"máscara de cada controle", re.IGNORECASE),
@@ -84,16 +83,14 @@ def test_o_modos_md_lista_os_seis_modos_da_aba_jogar() -> None:
     assert not faltam, f"a tabela de modos de modos.md não tem {faltam}"
 
 
-def test_o_ps_l3_e_o_ps_r3_andam_como_o_codigo_anda() -> None:
+def test_o_ps_r3_anda_como_o_codigo_anda_e_o_ps_l3_e_livre() -> None:
     texto = HOTKEYS.read_text(encoding="utf-8")
-    ciclo_l3 = [NOME_NA_MASCARA[m] for m in hotkey.CICLO_DE_MASCARAS]
-    ciclo_r3 = [NOME_NA_PONTE[p] for p in hotkey.CICLO_DE_PONTES]
-    assert _na_ordem(_linha_do_gesto(texto, "PS + L3"), ciclo_l3), (
-        f"o PS + L3 anda {ciclo_l3} em todos os controles; a linha do hotkeys.md diz outra coisa")
+    ciclo_r3 = [modos.POR_SERVICO[p].rotulo for p in hotkey.CICLO_DE_PONTES]
     assert _na_ordem(_linha_do_gesto(texto, "PS + R3"), ciclo_r3), (
         f"o PS + R3 anda {ciclo_r3} em todos os controles; a linha do hotkeys.md diz outra coisa")
-    assert "todos os controles" in _linha_do_gesto(texto, "PS + L3")
     assert "todos os controles" in _linha_do_gesto(texto, "PS + R3")
+    assert "livre" in _linha_do_gesto(texto, "PS + L3"), (
+        "o PS + L3 não tem ação de fábrica; a linha do hotkeys.md diz outra coisa")
 
 
 @pytest.mark.parametrize("arquivo", _paginas_de_uso(), ids=lambda p: p.name)

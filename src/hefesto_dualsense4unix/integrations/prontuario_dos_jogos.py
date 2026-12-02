@@ -148,7 +148,7 @@ SEM_CONTA = "sem_conta"
 _ESTORVOS: dict[str, tuple[str, str, bool, bool]] = {
     SEM_WRAPPER: (
         "A linha de Opções de Inicialização não chama o hefesto-launch, "
-        "então o jogo nunca lê a máscara e vale a lista da Steam — que manda "
+        "então o jogo nunca lê o modo e vale a lista da Steam — que manda "
         "ignorar o nosso controle virtual.",
         "O Hefesto repõe sozinho: ao salvar ou aplicar um perfil, e também "
         "assim que a Steam fechar (é o único instante em que a reposição "

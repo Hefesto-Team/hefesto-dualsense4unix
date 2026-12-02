@@ -1,7 +1,6 @@
 """O-MODO-XBOX-NAO-E-QUEDA-02, item 5 — o PS e as combinações valem em qualquer um dos quatro."""
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Iterator
 from types import SimpleNamespace
 from typing import Any
@@ -10,8 +9,6 @@ import pytest
 import structlog
 
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
-from hefesto_dualsense4unix.daemon.subsystems import external_mask as em
-from hefesto_dualsense4unix.daemon.subsystems.hotkey import build_next_mask_callback
 from hefesto_dualsense4unix.integrations.virtual_pad import CAMINHO_XBOX
 from tests.unit.test_dois_vpads_nunca_tem_o_mesmo_mac import (
     KernelDoHidPlaystation,
@@ -34,7 +31,6 @@ from tests.unit.test_os_atalhos_na_espera import (
     GESTOS,
     MATRIZ,
     MesaDosAtalhos,
-    armar_o_ato_do_daemon,
     montar_atalhos,
 )
 
@@ -131,49 +127,6 @@ class TestOsApertosNaoSeMisturam:
         assert ensaio.disparos[antes:] == ["mascara"], (
             "o combo que o P2 segura travou o gesto do P3"
         )
-
-
-def _o_gesto_pelo_laco(ensaio: MesaDosAtalhos, uniq: str, *botoes: str) -> None:
-    """``uniq`` faz o gesto, e o ato roda como o daemon o roda: tarefa, com o laço seguindo."""
-
-    async def _junto() -> None:
-        ensaio.apertar(uniq, *botoes)
-        este = asyncio.current_task()
-        for _ in range(500):
-            pendentes = [t for t in asyncio.all_tasks() if t is not este and not t.done()]
-            if not pendentes:
-                return
-            await asyncio.sleep(0)
-            ensaio.tique(0.0)
-        raise AssertionError("o ato do gesto não terminou")
-
-    asyncio.run(_junto())
-
-
-@pytest.mark.usefixtures("config_isolado")
-class TestOPsL3DeQualquerControleAndaOModoDeTodos:
-    """Com o P1 na mesa, o PS + L3 do P3 anda o modo único dos três (D-2710, 27/10/2026)."""
-
-    @pytest.mark.parametrize("transporte", list(TRANSPORTES))
-    def test_o_ps_l3_do_p3_anda_o_modo_de_todos(
-        self, monkeypatch: pytest.MonkeyPatch, kernel: KernelDoHidPlaystation, transporte: str,
-    ) -> None:
-        ensaio = montar_atalhos(monkeypatch, kernel, 3, transporte)
-        luz = armar_o_ato_do_daemon(ensaio, monkeypatch).luz
-        ensaio.daemon._hotkey_manager.on_next_mask = build_next_mask_callback(ensaio.daemon)
-        assert em.mascara_vestida(ensaio.daemon, P3) == "dualsense"
-
-        with structlog.testing.capture_logs() as registros:
-            _o_gesto_pelo_laco(ensaio, P3, "ps", "l3")
-        for _ in range(3):
-            ensaio.tique()
-
-        assert _disparos_no_diario(registros) == [("mascara", P3)]
-        for uniq in (P1, P2, P3):
-            assert em.mascara_vestida(ensaio.daemon, uniq) == "xbox", f"{uniq} ficou para trás"
-        assert ("piscada", "xbox") in luz, f"a luz disse {luz}"
-        assert ensaio.a_tela() == {P1: 1, P2: 2, P3: 3}
-        ensaio.o_jogo_segue_a_tela()
 
 
 class _LeitorPassivoDaMesa:

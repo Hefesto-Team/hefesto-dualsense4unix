@@ -1,38 +1,12 @@
 #!/usr/bin/env python3
-"""O QUE CADA GESTO DO CONTROLE FAZ — o vocabulário, o de fábrica e a tabela.
+"""O QUE CADA GESTO DO CONTROLE FAZ: o vocabulário, o de fábrica e a tabela.
 
-OS-GESTOS-DO-CONTROLE-FAZEM-O-QUE-DIZEM-01 (29/09/2026). A tabela «Os gestos
-do controle» da aba Navegação oferecia trocar o que cada gesto faz, e o daemon
-tinha um ato cravado por gesto e nenhum lugar de onde ler outro: a lista
-aceitava o clique, mostrava a escolha e não mudava o controle. A pergunta de produto teve a
-resposta medida: os
-seis gestos funcionavam, e a lista ao lado de cada um era desenho sem dono,
-porque nenhum ato lia a escolha.
-
-Aqui mora o que os três lados usam, e só isto:
-
-* :data:`GESTOS` — os seis, com o nome que o ``HotkeyManager`` dá a cada um e
-  as peças do mapa que a tela desenha;
-* :data:`ACOES` — token para (grupo, rótulo), a lista que a tela oferece;
-* :data:`PADRAO` — o que cada gesto faz de fábrica, que é o que o daemon fazia
-  antes de a tabela existir;
-* :func:`tabela` — o de fábrica com a declaração do ``maquina.json`` por cima.
-  **É a única leitura**: a tela pinta por essa leitura e o daemon despacha pela mesma;
-* :func:`conferir_o_script` — as guardas do arquivo escolhido, que a tela
-  confere ao escolher e o daemon confere de novo ao rodar.
-
-A TABELA É DA MÁQUINA, NÃO DO PERFIL (``D-2909-OS-GESTOS-SAO-DA-MAQUINA``,
-decidida pelo usuário em 29/09, «Do computador»): o PS + cima troca de perfil, e um
-gesto cujo ato mudasse com o perfil mudaria debaixo do dedo de quem o usa; e
-um perfil importado de outra pessoa não pode trazer um script para rodar.
-
-O «— NADA —» VOLTOU NOS SEIS GESTOS (resposta de 01/10, ~23h55, a §14 da
-sprint): com visitas, o PS sozinho abria a Steam por cima do jogo, e calar o
-gesto era o que o usuário tentou fazer duas vezes. No PS + L3 e no PS + R3 ele tira
-a reescrita do perfil do jogo por um combo errado.
-
-Puro como o ``acoes_de_botao``: sem daemon, sem GTK, sem disco (a não ser o
-``stat`` do script, que é a pergunta que ele existe para fazer).
+:data:`GESTOS` (os seis, com o nome do ``HotkeyManager`` e as peças do mapa), :data:`ACOES` (token
+para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada») e
+:func:`tabela` (o de fábrica com a declaração do ``maquina.json`` por cima, a única leitura da tela
+e do daemon). :func:`conferir_o_script` guarda o arquivo escolhido. A tabela é da máquina, não do
+perfil (``D-2909-OS-GESTOS-SAO-DA-MAQUINA``). Puro: sem daemon, sem GTK, sem disco além do
+``stat`` do script. A história: `docs/research/o-porque-dos-modulos.md`.
 """
 from __future__ import annotations
 
@@ -93,7 +67,6 @@ PERFIL_ANTERIOR = "perfil_anterior"
 SUSPENDER = "suspender_mouse_e_teclado"
 SAIR_DO_MODO_JOGO = "sair_do_modo_jogo"
 MODO_SEGUINTE = "modo_seguinte"
-MASCARA_SEGUINTE = "mascara_seguinte"
 ABRIR_A_STEAM = "abrir_a_steam"
 ABRIR_O_HEFESTO = "abrir_o_hefesto"
 REINICIAR_O_SERVICO = "reiniciar_o_servico"
@@ -104,7 +77,6 @@ NADA = "nada"
 GRUPO_PERFIL = "Perfil"
 GRUPO_MOUSE_E_TECLADO = "Mouse e teclado"
 GRUPO_MODO = "Modo"
-GRUPO_MASCARA = "Máscara"
 GRUPO_STEAM = "Modo Steam"
 GRUPO_HEFESTO = "Hefesto"
 GRUPO_COMANDO = _botao.GRUPO_COMANDO
@@ -116,7 +88,6 @@ ACOES: dict[str, tuple[str, str]] = {
     SUSPENDER: (GRUPO_MOUSE_E_TECLADO, "Suspender mouse e teclado"),
     SAIR_DO_MODO_JOGO: (GRUPO_MOUSE_E_TECLADO, _botao.rotulo(_botao.TOKEN_SAIR_DO_JOGO)),
     MODO_SEGUINTE: (GRUPO_MODO, "Próximo modo"),
-    MASCARA_SEGUINTE: (GRUPO_MASCARA, "Próxima máscara"),
     ABRIR_A_STEAM: (GRUPO_STEAM, _botao.rotulo(_botao.TOKEN_STEAM)),
     ABRIR_O_HEFESTO: (GRUPO_HEFESTO, "Abrir o Hefesto"),
     REINICIAR_O_SERVICO: (GRUPO_HEFESTO, "Reiniciar o serviço"),
@@ -130,7 +101,7 @@ PADRAO: dict[str, str] = {
     "ps_cima": PERFIL_SEGUINTE,
     "ps_baixo": PERFIL_ANTERIOR,
     "ps_r3": MODO_SEGUINTE,
-    "ps_l3": MASCARA_SEGUINTE,
+    "ps_l3": NADA,
     GESTO_DO_PS: ABRIR_A_STEAM,
 }
 

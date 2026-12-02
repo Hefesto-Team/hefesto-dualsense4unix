@@ -11,6 +11,7 @@ import monta
 import aba02
 from monta import MASCARAS, MESA, glifo, monta as montar, svg
 
+from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.interface.frases_banidas import (
     FRASES_BANIDAS,
 )
@@ -36,30 +37,19 @@ INTERRUPTOR = [
      "Nenhum jogo recebe controle do Hefesto"),
 ]
 HEFESTO_LIGADO = True
-MODOS = [
-    {"chave": "dualsense", "rot": "Sony DualSense", "modo": "",
-     "sem_dono": False,
-     "dica": "Pelo canal próprio do DualSense"},
-    {"chave": "xbox", "rot": "Xbox", "modo": "",
-     "sem_dono": False,
-     "dica": "Pelo canal comum, igual ao controle de Xbox"},
-    {"chave": "navegacao", "rot": "Navegação", "modo": "desktop",
-     "sem_dono": False,
-     "dica": "Navegação"},
-]
-MODO_ACESO = "dualsense"
+_MODO_DO_PRODUTO = {"navegacao": "desktop"}
 
-DO_DESLIGADO = [
-    {"chave": CHIP_DO_NATIVO, "rot": ROTULO_DO_NATIVO, "modo": "",
-     "sem_dono": False,
-     "dica": ROTULO_DO_NATIVO},
-    {"chave": "steam", "rot": "Steam Input", "modo": "",
-     "sem_dono": False,
-     "dica": "Steam Input"},
-    {"chave": "nintendo", "rot": "Nintendo Pro", "modo": "",
-     "sem_dono": False,
-     "dica": "Pelo canal do Pro Controller"},
-]
+
+def _chip(m):
+    """O chip da barra a partir da linha da tabela dos modos (`core.modos`)."""
+    return {"chave": m.chave, "rot": m.rotulo, "modo": _MODO_DO_PRODUTO.get(m.chave, ""),
+            "sem_dono": False, "dica": m.dica}
+
+
+MODOS = [_chip(m) for m in modos.da_fileira(modos.LIGADO)]
+MODO_ACESO = modos.MODOS[0].chave
+
+DO_DESLIGADO = [_chip(m) for m in modos.da_fileira(modos.DESLIGADO)]
 NATIVO_ACESO = CHIP_DO_NATIVO
 
 CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
@@ -71,6 +61,14 @@ TEXTO_DOS_PRIMEIROS_PASSOS = "Falta medir as entradas USB"
 SEGUIR_DOS_PRIMEIROS_PASSOS = "Continuar"
 
 PENDENTE = next(m["rot"] for m in MODOS if m["chave"] == MODO_ACESO)
+
+
+def _chip_aceso(onde_mora, chave, alfa, texto):
+    """A regra do chip aceso na cor do modo, lida da tabela dos modos (`core.modos`)."""
+    r, g, b = modos.POR_CHAVE[chave].cor
+    return (f'  {onde_mora} .degrau.on[data-hef-quando="{chave}"]{{\n'
+            f"    border-color:#{r:02x}{g:02x}{b:02x};background:rgba({r},{g},{b},{alfa});"
+            f"color:{texto}}}\n")
 
 
 CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:none}
@@ -118,13 +116,10 @@ CSS = """  .hef-rd{position:absolute;width:0;height:0;opacity:0;pointer-events:n
   .degrau .silhueta.traco{fill:none;stroke-width:3.6}
   .degrau .silhueta.contorno path{stroke:currentColor;stroke-width:2.4}
 
-  .so-desligado .degrau.on[data-hef-quando="nativo"]{
-    border-color:#f8f8f2;background:rgba(248,248,242,.12);color:#fff}
-  .so-desligado .degrau.on[data-hef-quando="steam"]{
-    border-color:#8be9fd;background:rgba(139,233,253,.13);color:#d4f6fe}
-  .hef-modo .degrau.on[data-hef-quando="navegacao"]{
-    border-color:#ffb86c;background:rgba(255,184,108,.13);color:#ffd9b0}
-  .hef [data-gesto]{min-height:24px}
+""" + "".join(_chip_aceso(*c) for c in (
+    (".so-desligado", "nativo", ".12", "#fff"),
+    (".so-desligado", "steam", ".13", "#d4f6fe"),
+    (".hef-modo", "navegacao", ".13", "#ffd9b0"))) + """  .hef [data-gesto]{min-height:24px}
   .miolo > .pp-intro{display:flex;align-items:center;gap:12px;flex:0 0 auto;min-height:46px;
     box-sizing:border-box;padding:0 10px 0 16px;border:1px solid var(--cyan);border-radius:9px;
     background:rgba(139,233,253,.10);color:var(--fg);font-size:13px;text-decoration:none;cursor:pointer}
@@ -501,12 +496,7 @@ def _campo_do_chip(m):
 
 ARTE_DOS_CONTROLES = onde.RAIZ / "assets" / "control-svg"
 
-SILHUETAS = {"dualsense": ("Sony-dualsense.svg", "contorno"),
-             "xbox": ("xbox.svg", "traco"),
-             "nintendo": ("Nintendo-pro_controller.svg", ""),
-             CHIP_DO_NATIVO: ("dualsense-edge.svg", "traco"),
-             "steam": ("steam.svg", "traco"),
-             "navegacao": ("teclado-e-mouse.svg", "traco")}
+SILHUETAS = {m.chave: m.silhueta for m in modos.MODOS}
 
 
 def silhueta(chave: str) -> str:

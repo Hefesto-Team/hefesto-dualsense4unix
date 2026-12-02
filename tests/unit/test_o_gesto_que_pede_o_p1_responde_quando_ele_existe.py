@@ -4,7 +4,7 @@ O ensaio é o do P1 que nasce pelo fio (o `Daemon` real, o `CoopManager` real, o
 nascimento e o broker de mentira que o tique solta), com o P1 dono de um endereço forjado,
 para que a máscara dele se escolha. Três pontas, provadas pela ordem dos eventos:
 
-1. o `gamepad.mask.set` (e o PS + L3, pelo mesmo escritor) responde depois do pad, e o
+1. o `gamepad.mask.set` responde depois do pad, e o
    perfil só recebe o modo que ficou de pé;
 2. o pedido igual em voo se junta ao primeiro, e o que segue o pad roda uma vez, depois;
 3. o teto da interface dos dois métodos sai do prazo do daemon, de uma constante só.
@@ -131,21 +131,6 @@ def test_o_modo_pela_ipc_responde_depois_do_pad_vestido(
     assert resposta["status"] == "ok" and resposta["flavor"] == pedida, resposta
     assert ensaio.gravadas == [(pedida, novo)], (
         "o perfil guarda o modo uma vez, depois de o pad existir", ensaio.gravadas)
-
-
-@pytest.mark.parametrize("falha", [False, True], ids=["nasce", "falha"])
-def test_o_ps_l3_grava_quando_o_p1_existe(ensaio: SimpleNamespace, falha: bool) -> None:
-    """O gesto espera o desfecho no laço, e o perfil só recebe o modo que ficou de pé."""
-    ensaio.m.estado.falhar = falha
-    _no_laco(ensaio.m, hotkey.build_next_mask_callback(ensaio.m.daemon))
-    _respondeu_depois_do_pad(ensaio.m)
-    _tique(ensaio.m)
-    if falha:
-        assert ensaio.gravadas == [], "o modo que não vestiu foi ao perfil"
-    else:
-        novo = _o_p1_novo(ensaio)
-        assert novo is not None and novo.flavor == "xbox"
-        assert ensaio.gravadas == [("xbox", novo)], ensaio.gravadas
 
 
 @pytest.mark.parametrize("ponte", [hotkey.PONTE_XBOX, hotkey.PONTE_DUALSENSE])

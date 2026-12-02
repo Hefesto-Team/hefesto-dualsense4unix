@@ -97,6 +97,7 @@ from hefesto_dualsense4unix.app.actions.mode_transition import (
     mode_of_state,
     plan_mode_transition,
 )
+from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.integrations import ponte_escada
 from hefesto_dualsense4unix.integrations.virtual_pad import (
     CAMINHO_DUALSENSE,
@@ -104,6 +105,9 @@ from hefesto_dualsense4unix.integrations.virtual_pad import (
     MODO_NINTENDO,
     modo_do_par,
     normalizar_caminho,
+)
+from hefesto_dualsense4unix.integrations.virtual_pad import (
+    MODOS as MODOS_UNICOS,
 )
 
 SEM_LEITOR = "—"
@@ -137,7 +141,9 @@ MODOS_DA_TELA: tuple[Modo, ...] = (
 
 MODOS_LIGADOS: tuple[str, ...] = (MODE_GAMEPAD, MODE_DESKTOP)
 
-NO_DESLIGADO: frozenset[str] = frozenset({MODO_NINTENDO})
+NO_DESLIGADO: frozenset[str] = frozenset(
+    m.chave for m in modos.da_fileira(modos.DESLIGADO) if m.chave in MODOS_UNICOS
+)
 
 
 def modo_vivo(state: dict[str, Any] | None) -> str | None:
@@ -344,23 +350,25 @@ class Chip(NamedTuple):
         return SEM_ALGARISMO if indice < 0 else str(indice + 1)
 
 
+_ROTULO: dict[str, str] = {m.chave: m.rotulo for m in modos.MODOS}
+
 CHIPS_DA_ESCADA: tuple[Chip, ...] = (
     Chip(
         "dualsense",
-        "Sony DualSense",
+        _ROTULO["dualsense"],
         ponte_escada.Ponte(ponte_escada.KIND_GAMEPAD, ponte_escada.MASCARA_DUALSENSE),
         caminho=CAMINHO_DUALSENSE,
     ),
     Chip(
         "xbox",
-        "Xbox",
+        _ROTULO["xbox"],
         ponte_escada.Ponte(ponte_escada.KIND_GAMEPAD, ponte_escada.MASCARA_XBOX),
         caminho=CAMINHO_XBOX,
     ),
-    Chip(MODO_NINTENDO, "Nintendo Pro", None, modo=MODE_GAMEPAD),
+    Chip(MODO_NINTENDO, _ROTULO[MODO_NINTENDO], None, modo=MODE_GAMEPAD),
     Chip(
         "steam",
-        "Steam Input",
+        _ROTULO["steam"],
         ponte_escada.Ponte(
             ponte_escada.KIND_GAMEPAD,
             ponte_escada.MASCARA_DUALSENSE,
@@ -369,7 +377,7 @@ CHIPS_DA_ESCADA: tuple[Chip, ...] = (
     ),
     Chip(
         "navegacao",
-        "Navegação",
+        _ROTULO["navegacao"],
         ponte_escada.Ponte(ponte_escada.KIND_DESKTOP),
         modo=MODE_DESKTOP,
     ),

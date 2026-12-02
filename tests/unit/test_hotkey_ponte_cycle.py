@@ -1,19 +1,10 @@
-"""FEAT-HOTKEY-PONTE-CYCLE-01 — o gesto PS + R3 = PRÓXIMA PONTE.
+"""FEAT-HOTKEY-PONTE-CYCLE-01: o gesto PS + R3 é o PRÓXIMO MODO da barra da aba Jogar.
 
-Ponte = a forma como o jogo enxerga o controle (máscara DualSense, máscara
-Xbox, mouse+teclado). O usuário pediu poder trocar de ponte SEM fechar o jogo.
-
-Dois blocos:
-
-1. DESPACHO. O `_fire` era uma CADEIA de ifs terminada em `else: cb =
-   self.on_prev` — qualquer combo que não fosse "gamemode" nem "next" caía no
-   perfil ANTERIOR. Um combo novo trocaria o perfil do usuário para trás no meio da
-   partida. Os testes daqui mordem essa cadeia.
-
-2. CICLO. O callback do gesto: origin="manual" (a única origem que atravessa o
-   gate R-04 com o jogo aberto), Modo Nativo FORA do ciclo, e o aviso de risco
-   pela lightbar ANTES de aplicar — porque foi medido que recriar o vpad com o
-   jogo aberto invalida o handle que ele abriu.
+DESPACHO: o `_fire` era uma cadeia de ifs terminada em `else: cb = self.on_prev`, e um combo novo
+trocaria o perfil para trás no meio da partida; os testes daqui mordem essa cadeia. CICLO: o
+callback do gesto usa origin="manual" (a única que atravessa o gate R-04 com o jogo aberto), gira a
+barra inteira na ordem da barra (o Nativo e o Steam Input entram desde 01/12/2026) e avisa o risco
+pela lightbar ANTES de aplicar.
 """
 from __future__ import annotations
 
@@ -173,6 +164,26 @@ class _FakeDaemon:
         self.arranjo: list[dict[str, Any]] = []
         self.grava_o_modo: list[Any] = []
         self.config = SimpleNamespace(gamepad_caminho=None)
+        self.modo_unico: list[tuple[str, Any]] = []
+
+    def is_native_mode(self) -> bool:
+        return bool(self.store.native_mode_active)
+
+    def set_native_mode(self, enabled: bool, *, origin: str, grava_o_modo: Any = False,
+                        **_: Any) -> bool:
+        self.trilha.append(("nativo", enabled, origin, grava_o_modo))
+        self.store.native_mode_active = enabled
+        if enabled:
+            self._gamepad_device = None
+        return enabled
+
+    def escolher_o_modo_unico(self, modo: str, *, porta: Any) -> str:
+        self.trilha.append(("modo_unico", modo, porta))
+        self.modo_unico.append((modo, porta))
+        self.store.native_mode_active = False
+        self._gamepad_device = _FakeDevice(modo)
+        self.config.gamepad_flavor = modo
+        return gp.EMU_APLICADO
 
     async def _run_blocking(self, fn: Any, *args: Any) -> Any:
         return fn(*args)
@@ -226,10 +237,28 @@ class _FakeDaemon:
         return {"mouse": "aplicado"}
 
 
+LISTA_DO_STEAM_INPUT: set[str] = set()
+
+
 @pytest.fixture(autouse=True)
 def _sem_espera(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Zera as durações da lightbar — o teste mede ORDEM, não relógio."""
+    """Zera as durações da lightbar — o teste mede ORDEM, não relógio — e tira o disco do gesto."""
     monkeypatch.setattr(hotkey_sub, "PULSO_SEG", 0.0)
+    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_do_wrapper", lambda: None)
+    LISTA_DO_STEAM_INPUT.clear()
+    monkeypatch.setattr(
+        hotkey_sub, "_o_jogo_na_lista_do_steam_input",
+        lambda appid: appid is not None and str(appid) in LISTA_DO_STEAM_INPUT)
+
+    def _vontade(daemon: Any, appid: Any, alvo: str) -> None:
+        if appid is None:
+            return
+        if alvo == hotkey_sub.MODO_STEAM_INPUT:
+            LISTA_DO_STEAM_INPUT.add(str(appid))
+        else:
+            LISTA_DO_STEAM_INPUT.discard(str(appid))
+
+    monkeypatch.setattr(hotkey_sub, "_a_steam_segue_o_modo", _vontade)
 
 
 def test_ponte_atual_le_o_estado_vivo() -> None:
@@ -238,10 +267,13 @@ def test_ponte_atual_le_o_estado_vivo() -> None:
     assert ponte_atual(_FakeDaemon(flavor=None)) == PONTE_MOUSE_TECLADO  # type: ignore[arg-type]
 
 
-def test_proxima_ponte_da_a_volta() -> None:
+def test_proxima_ponte_da_a_volta_pela_barra_inteira() -> None:
     assert proxima_ponte(PONTE_DUALSENSE) == PONTE_XBOX
     assert proxima_ponte(PONTE_XBOX) == PONTE_MOUSE_TECLADO
-    assert proxima_ponte(PONTE_MOUSE_TECLADO) == PONTE_DUALSENSE
+    assert proxima_ponte(PONTE_MOUSE_TECLADO) == hotkey_sub.MODO_NATIVO
+    assert proxima_ponte(hotkey_sub.MODO_NATIVO) == hotkey_sub.MODO_STEAM_INPUT
+    assert proxima_ponte(hotkey_sub.MODO_STEAM_INPUT) == hotkey_sub.MODO_NINTENDO
+    assert proxima_ponte(hotkey_sub.MODO_NINTENDO) == PONTE_DUALSENSE
     assert proxima_ponte("coisa_nenhuma") == CICLO_DE_PONTES[0]
 
 
@@ -300,13 +332,41 @@ async def test_ponte_mouse_teclado_derruba_o_vpad_e_carrega_o_arranjo() -> None:
 
 
 @pytest.mark.asyncio
-async def test_modo_nativo_fica_fora_do_ciclo() -> None:
-    """Item 4: o `observe` roda DEPOIS do gate do nativo no poll loop, e o"""
-    assert "nativo" not in CICLO_DE_PONTES
-    assert "native" not in CICLO_DE_PONTES
-    d = _FakeDaemon(flavor=PONTE_DUALSENSE, native=True)
+async def test_da_navegacao_o_gesto_entra_no_nativo() -> None:
+    """O chip à direita da Navegação é o Nativo: o gesto liga o Modo Nativo com origem manual
+    e grava pelo controle. MORDE: o ciclo de antes voltava ao Sony DualSense."""
+    d = _FakeDaemon(flavor=None)
     await build_next_bridge_callback(d)()  # type: ignore[arg-type]
-    assert d.trilha == [], "em Modo Nativo o gesto não pode mexer em nada"
+    assert ("nativo", True, "manual", "controle") in d.trilha, d.trilha
+    assert not [t for t in d.trilha if t[0] == "gamepad"], d.trilha
+
+
+@pytest.mark.asyncio
+async def test_no_nativo_o_gesto_vai_ao_steam_input_com_o_jogo_e_volta(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Do Nativo o gesto sai: com jogo da vez vai ao Steam Input (o jogo entra na lista), dali
+    ao Nintendo Pro (o jogo sai), e do Nintendo Pro ao Sony DualSense."""
+    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_do_wrapper", lambda: 4242)
+    d = _FakeDaemon(flavor=None, native=True)
+    gesto = build_next_bridge_callback(d)  # type: ignore[arg-type]
+    await gesto()
+    assert "4242" in LISTA_DO_STEAM_INPUT
+    assert hotkey_sub.modo_da_barra(d, 4242) == hotkey_sub.MODO_STEAM_INPUT  # type: ignore[arg-type]
+    await gesto()
+    assert d.modo_unico == [(hotkey_sub.MODO_NINTENDO, "controle")], d.trilha
+    assert "4242" not in LISTA_DO_STEAM_INPUT
+    assert d.is_native_mode() is False
+    await gesto()
+    assert ("gamepad", True, PONTE_DUALSENSE, "manual", PONTE_DUALSENSE) in d.trilha
+
+
+@pytest.mark.asyncio
+async def test_sem_jogo_o_steam_input_e_pulado_e_o_gesto_nao_prende() -> None:
+    """Sem jogo da vez o Steam Input não tem para quem valer: pisca como pulado e segue."""
+    d = _FakeDaemon(flavor=None, native=True)
+    await build_next_bridge_callback(d)()  # type: ignore[arg-type]
+    assert d.modo_unico == [(hotkey_sub.MODO_NINTENDO, "controle")], d.trilha
+    assert ("led", hotkey_sub.CORES_DO_MODO[hotkey_sub.MODO_STEAM_INPUT]) in d.trilha
 
 
 @pytest.mark.asyncio

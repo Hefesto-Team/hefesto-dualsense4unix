@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
+from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
 from hefesto_dualsense4unix.integrations import fora_do_servico, ponte_tentativa
@@ -194,23 +195,16 @@ def build_ps_solo_callback(daemon: DaemonProtocol, atos: Any = None) -> Any:
     return _GestoDoPs(fazer=_on_ps_solo, fio=fio)
 
 
-PONTE_DUALSENSE = "dualsense"
-PONTE_XBOX = "xbox"
-PONTE_MOUSE_TECLADO = "mouse_teclado"
-CICLO_DE_PONTES: tuple[str, ...] = (PONTE_DUALSENSE, PONTE_XBOX, PONTE_MOUSE_TECLADO)
+PONTE_DUALSENSE = modos.NO_SERVICO_DUALSENSE
+PONTE_XBOX = modos.NO_SERVICO_XBOX
+PONTE_MOUSE_TECLADO = modos.NO_SERVICO_NAVEGACAO
+CICLO_DE_PONTES: tuple[str, ...] = modos.giro_do_r3()
 
-MODO_STEAM_INPUT = "steam_input"
-MODO_NATIVO = "nativo"
-MODO_NINTENDO = "nintendo"
+MODO_STEAM_INPUT = modos.NO_SERVICO_STEAM_INPUT
+MODO_NATIVO = modos.NO_SERVICO_NATIVO
+MODO_NINTENDO = modos.NO_SERVICO_NINTENDO
 
-CORES_DO_MODO: dict[str, tuple[int, int, int]] = {
-    MODO_STEAM_INPUT: (139, 233, 253),
-    PONTE_XBOX: (80, 250, 123),
-    MODO_NATIVO: (248, 248, 242),
-    PONTE_DUALSENSE: (255, 121, 198),
-    PONTE_MOUSE_TECLADO: (255, 184, 108),
-    MODO_NINTENDO: (189, 147, 249),
-}
+CORES_DO_MODO: dict[str, tuple[int, int, int]] = modos.cores_do_servico()
 COR_AVISO_RISCO = (255, 0, 0)
 PULSO_SEG = 0.14
 
@@ -275,10 +269,8 @@ def _cor_do_degrau(degrau: Any) -> tuple[int, int, int] | None:
 
 
 def proxima_ponte(atual: str) -> str:
-    """A ponte seguinte no ciclo, com wrap-around. Desconhecida → a primeira."""
-    if atual not in CICLO_DE_PONTES:
-        return CICLO_DE_PONTES[0]
-    return CICLO_DE_PONTES[(CICLO_DE_PONTES.index(atual) + 1) % len(CICLO_DE_PONTES)]
+    """O modo à direita na barra da aba Jogar, com volta (`core.modos.seguinte_no_giro`)."""
+    return modos.seguinte_no_giro(atual)
 
 
 async def _sinalizar_lightbar(
@@ -301,7 +293,11 @@ async def _sinalizar_lightbar(
 
 
 def modo_vigente(daemon: DaemonProtocol) -> str:
-    """O MODO de pé AGORA, lido do estado VIVO. AVISO-DE-MODO-01."""
+    """O MODO de pé AGORA, lido do estado VIVO. AVISO-DE-MODO-01.
+
+    Sem vpad e com o P1 em voo, o modo é o do par pedido ao fio, não o da sessão: o segundo
+    PS + R3 no meio do voo anda a partir do modo pedido pelo primeiro.
+    """
     store = getattr(daemon, "store", None)
     if store is not None and getattr(store, "native_mode_active", False):
         return MODO_NATIVO
@@ -317,9 +313,16 @@ def modo_vigente(daemon: DaemonProtocol) -> str:
         if steam_input_excecao_ativa(daemon):
             return MODO_STEAM_INPUT
     ponte = ponte_atual(daemon)
-    if ponte != PONTE_MOUSE_TECLADO and mascara_atual(daemon) == MODO_NINTENDO:
-        return MODO_NINTENDO
-    return ponte
+    if ponte == PONTE_MOUSE_TECLADO:
+        return ponte
+    em_voo = _o_p1_em_voo(daemon) if getattr(daemon, "_gamepad_device", None) is None else None
+    if em_voo is not None:
+        from hefesto_dualsense4unix.integrations.virtual_pad import modo_do_par
+
+        mascara = modo_do_par(em_voo[1], em_voo[0])
+    else:
+        mascara = mascara_atual(daemon)
+    return MODO_NINTENDO if mascara == MODO_NINTENDO else ponte
 
 
 LE_A_STEAM = "steam"
@@ -430,11 +433,27 @@ def avisar_troca_de_modo(daemon: DaemonProtocol) -> str | None:
 
 
 def _aplicar_ponte(daemon: DaemonProtocol, alvo: str) -> bool:
-    """Constrói a ponte `alvo`. True = de pé ao final.
+    """Põe de pé o modo ``alvo`` da barra, na palavra do serviço. True = pedido aceito.
 
-    O `desktop` do gesto é sempre a Navegação: o Point and click é estilo de jogo, e só o
-    estilo o escolhe (D-2710-O-POINT-AND-CLICK-E-ESTILO-COM-A-TABELA-DA-06).
+    DualSense e Xbox são o caminho do pad, o Nintendo Pro é o modo único sem caminho, e os três
+    saem do Nativo pelo próprio pad (HARM-01). Nativo e Steam Input são o Modo Nativo, que solta o
+    controle para o jogo. O `desktop` do gesto é sempre a Navegação: o Point and click é estilo de
+    jogo, e só o estilo o escolhe (D-2710-O-POINT-AND-CLICK-E-ESTILO-COM-A-TABELA-DA-06).
     """
+    if alvo in (MODO_NATIVO, MODO_STEAM_INPUT):
+        nativo = getattr(daemon, "set_native_mode", None)
+        if not callable(nativo):
+            logger.warning("ponte_sem_setter_do_nativo")
+            return False
+        return bool(nativo(True, origin="manual", grava_o_modo="controle"))
+    if alvo == MODO_NINTENDO:
+        escolher = getattr(daemon, "escolher_o_modo_unico", None)
+        if not callable(escolher):
+            logger.warning("modo_unico_sem_escritor")
+            return False
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import DESFECHOS_EMULACAO_ATIVA
+
+        return escolher(alvo, porta="controle") in DESFECHOS_EMULACAO_ATIVA
     setter = getattr(daemon, "set_gamepad_emulation", None)
     if setter is None:
         logger.warning("ponte_sem_setter_de_gamepad")
@@ -446,6 +465,8 @@ def _aplicar_ponte(daemon: DaemonProtocol, alvo: str) -> bool:
         return bool(
             setter(True, mascara, origin="manual", caminho=caminho, grava_o_modo="controle")
         )
+    if callable(getattr(daemon, "is_native_mode", None)) and daemon.is_native_mode():
+        daemon.set_native_mode(False, origin="manual")
     setter(False, origin="manual")
     arranjo = getattr(daemon, "aplicar_o_arranjo_do_desktop", None)
     if not callable(arranjo):
@@ -458,6 +479,60 @@ def _aplicar_ponte(daemon: DaemonProtocol, alvo: str) -> bool:
     return True
 
 
+def _o_jogo_na_lista_do_steam_input(appid: int | None) -> bool:
+    """O jogo da vez está na lista do Steam Input? Lê o disco: só no aperto do gesto."""
+    if appid is None:
+        return False
+    from hefesto_dualsense4unix.integrations.steam_input_ponte import ler_allowlist
+
+    try:
+        return str(appid) in ler_allowlist()
+    except Exception as exc:
+        logger.warning("ponte_lista_do_steam_input_ilegivel", err=str(exc))
+        return False
+
+
+def modo_da_barra(daemon: DaemonProtocol, appid: int | None = None) -> str:
+    """O chip da barra de pé AGORA, na palavra do serviço: o Steam Input é o Nativo com o jogo
+    da vez na lista do Steam Input, como a aba Jogar o acende."""
+    modo = modo_vigente(daemon)
+    if modo == MODO_NATIVO and _o_jogo_na_lista_do_steam_input(appid):
+        return MODO_STEAM_INPUT
+    return modo
+
+
+def _a_steam_segue_o_modo(daemon: DaemonProtocol, appid: int | None, alvo: str) -> None:
+    """O jogo da vez entra na lista do Steam Input no modo Steam Input e sai em todo outro.
+
+    É a metade do chip da aba Jogar (`integrations.steam_input_do_modo`): a lista, o
+    ambiente do lançamento refeito e o vdf pelo dono, que adia com a Steam aberta.
+    """
+    if appid is None:
+        return
+    from hefesto_dualsense4unix.integrations import steam_input_do_modo
+
+    alvo_do_jogo = str(appid)
+    ligar = alvo == MODO_STEAM_INPUT
+    status = steam_input_do_modo.a_vontade(alvo_do_jogo, ligar)
+    if status in steam_input_do_modo.FALHAS_DA_VONTADE or status == steam_input_do_modo.NADA_MUDOU:
+        logger.info("ponte_steam_input_sem_mudanca", appid=alvo_do_jogo, status=status)
+        return
+    with contextlib.suppress(Exception):
+        from hefesto_dualsense4unix.daemon.launch_env import materialize_launch_env
+
+        materialize_launch_env(daemon)
+    resultado = steam_input_do_modo.a_ponte(alvo_do_jogo, ligar)
+    logger.info(
+        "ponte_steam_input_seguiu_o_modo", appid=alvo_do_jogo, ligar=ligar,
+        lista=status, vdf=str(resultado[0]) if isinstance(resultado, tuple) else str(resultado),
+    )
+
+
+async def _bloqueante(fazer: Callable[[], Any]) -> Any:
+    """Roda ``fazer`` (disco da lista e do vdf) num fio, sem segurar o laço do serviço."""
+    return await asyncio.to_thread(fazer)
+
+
 def _appid_do_jogo_do_wrapper() -> int | None:
     """O appid do jogo que o wrapper lançou e que ainda roda, ou None."""
     from hefesto_dualsense4unix.daemon.launch_env import launch_session_appid
@@ -466,95 +541,14 @@ def _appid_do_jogo_do_wrapper() -> int | None:
 
 
 def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
-    """Cria o callback do gesto PS + R3: PRÓXIMA PONTE.
+    """Cria o callback do gesto PS + R3: o PRÓXIMO MODO da barra da aba Jogar.
 
-    FEAT-HOTKEY-PONTE-CYCLE-01. Ponte = a forma como o jogo enxerga o
-    controle. O usuário pediu poder trocar de ponte SEM fechar o jogo, com um gesto
-    no controle; o ciclo é `dualsense → xbox → mouse+teclado → dualsense`.
-
-    PONTE-ESCADA-LACO-01 (19/08/2026) — o gesto ganhou um SEGUNDO leitor, e
-    não uma segunda regra. O que ele faz não mudou: sempre troca, na hora,
-    com `origin="manual"`. O que mudou é que agora alguém ESCUTA:
-
-    - **para o laço da escada, este gesto significa "o degrau de pé não
-      funcionou"**. É o único sinal que a escada tem, e é deste gesto que a escada
-      aprende (`ponte_tentativa.avancar_por_gesto`);
-    - com uma tentativa em curso, o ALVO passa a ser o próximo degrau da
-      `ESCADA` em vez do próximo item do `CICLO_DE_PONTES`. A diferença é o
-      dado por trás: a ordem da escada é justificada linha a linha contra o
-      `mapa-controles.csv`; a do ciclo era um arranjo;
-    - sem tentativa — jogo com ponte CONFIRMADA, ou nenhum jogo — o alvo volta
-      a ser o do ciclo. **E o gesto continua trocando mesmo num jogo
-      confirmado**: recusar seria o produto discutindo com a dona. Quem não
-      roda em jogo confirmado é a ESCADA, que é o caminho automático.
-
-    A MÁSCARA DO GESTO VOLTA PARA O PERFIL (29/08/2026). O gesto sozinho
-    continua não confirmando nada — ele é o contrário de uma confirmação. O que
-    mudou é que ele deixa RASTRO: a máscara que ficou de pé é anotada
-    (`ponte_tentativa.gesto_deixou_de_pe`), e se o usuário parar de apertar e
-    continuar jogando, o tique de 1 Hz grava essa máscara no perfil do jogo —
-    carimbo `POR_GESTO` **e** `mode.gamepad_flavor`, porque num perfil que opina
-    o carimbo sozinho não muda o próximo lançamento. Sem isso, o gesto era um
-    trabalho que o usuário refazia a cada abertura: 24 apertos em 7 dias, medidos no
-    journal, com 23 perfis pedindo `dualsense` e o usuário jogando em `xbox`.
-
-    NOTA DATADA — MODO-DE-CONEXAO-01, 13/09/2026. O gesto troca o CAMINHO, e não
-    a máscara, e grava no perfil ATIVO logo que o aparelho concorda, sem esperar
-    silêncio nem jogo — é a regra de 13/09, citada na sprint. O rastro por
-    jogo de cima continua, e o que ele alinha no perfil do jogo passou a ser
-    `mode.caminho`. Desde a O-MODO-SE-GRAVA-ONDE-ELE-MUDA-01 (29/09/2026) quem
-    grava é o setter do daemon (`Daemon.gravar_o_modo_escolhido`), o mesmo do
-    chip: `_aplicar_ponte` manda `grava_o_modo="controle"`.
-
-    O QUE O GESTO PROMETE:
-      - troca a ponte na hora, com `origin="manual"` — a única origem que
-        atravessa o gate R-04 com o jogo aberto;
-      - avisa pela lightbar qual ponte ficou de pé, e avisa ANTES quando a
-        troca corre risco de derrubar o controle dentro do jogo;
-      - é sempre reversível pelo próprio gesto: nenhuma ponte do ciclo mata o
-        caminho de volta pelo controle, e **não há exceção que custe um
-        aperto**. Um degrau que só o lançamento alcança é PULADO, com aviso na
-        lightbar e no journal — ver `pulados` no corpo.
-
-    E O GESTO SE COMPORTA IGUAL EM TODO JOGO (30/08/2026,
-    `D-O-GESTO-DA-PONTE-E-UNIVERSAL-NAO-APRENDE-POR-JOGO`). Decisão de produto:
-    o gesto não fica sob a identidade de um jogo específico; ele é universal,
-    porque o contrário é gambiarra, não produto.
-
-    Até esta data o gesto dependia de o jogo ter carimbo. Com carimbo a escada
-    não roda e todo aperto anda o `CICLO_DE_PONTES`; sem carimbo, o 2º aperto
-    pedia o degrau `native`, que exige REABRIR o jogo, e morria ali. Medido com
-    os quatro jogos do usuário, quatro apertos cada: **3 trocas em 4 apertos no
-    jogo sem carimbo contra 4 em 4 nos três carimbados** — e o usuário
-    novo, que não tem carimbo em jogo nenhum, tinha o pior comportamento em
-    todos.
-
-    A cura é no GESTO e em nada mais: o degrau que não se alcança ao vivo é
-    pulado (`ponte_tentativa.avancar_por_gesto`), e a `ESCADA`, o `como_subir`
-    e o `comecar` do lançamento ficaram intactos. O que a escada usa o gesto para
-    fazer é *"testar a bridge sem fechar o jogo"* — e um degrau que exige
-    fechar o jogo não pertence a ele.
-
-    O QUE O GESTO NÃO PROMETE (medido, não suposto):
-      - NÃO garante que o jogo sobreviva à troca. A troca de máscara destrói e
-        recria o vpad (`gamepad.py:2246` para, `:1892` cria — slot único, sem
-        double-buffer na árvore), e foi medido em 23/07 que recriar o vpad com
-        o jogo rodando invalida os handles que ele abriu: a Steam não reabre o
-        hidraw do vpad do P1. Jogo que já estava com o controle na mão pode
-        precisar de um replug lógico (menu de controles do jogo) ou de
-        reabrir. Por isso o aviso vermelho vem ANTES de aplicar;
-      - NÃO liga o Steam Input. Nenhuma linha deste repositório liga o Steam
-        Input; o guard o DESLIGA e a allowlist só PRESERVA o que já estava
-        ligado (o estorvo `excecao_inerte` do `prontuario_dos_jogos.py` diz
-        isso com todas as letras). Ponte de Steam Input é escolha na Steam,
-        não gesto no controle;
-      - NÃO entra nem sai do MODO NATIVO. Medido: o `observe` do hotkey roda
-        DEPOIS do gate do nativo no poll loop (`lifecycle.py`: `input_ready =
-        grace_passed and not self._paused and not self._native_mode`, e o
-        `observe` só é chamado abaixo dele). Entrar em Modo Nativo mataria o
-        vpad SEM consultar o R-04 e, pior, mataria o próprio gesto: não
-        haveria porta de volta pelo controle. Beco sem saída não entra em
-        ciclo. Para o Modo Nativo continuam valendo a GUI, a CLI e o IPC.
+    Gira os seis chips na ordem da barra (`core.modos.seguinte_no_giro`), com `origin="manual"`,
+    e grava no perfil ativo pelo setter do daemon. No Nativo o jogo da vez sai da lista do Steam
+    Input e no Steam Input entra (`_a_steam_segue_o_modo`); sem jogo da vez o Steam Input é pulado
+    com a cor dele na lightbar. Com tentativa da escada em curso, o degrau vale só quando é o chip
+    seguinte. Avisa pela lightbar o modo de pé e o risco antes de trocar; não garante que o jogo
+    sobreviva à troca do vpad. A história: `docs/research/o-porque-dos-modulos.md`.
     """
 
     ultimo_aperto = [0]
@@ -567,26 +561,27 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
         )
 
         store = getattr(daemon, "store", None)
-        if store is not None and getattr(store, "native_mode_active", False):
-            logger.info("ponte_ciclo_skip_native_mode")
-            return
-
         ultimo_aperto[0] += 1
         este_aperto = ultimo_aperto[0]
-        atual = ponte_atual(daemon)
+        appid = _appid_do_jogo_do_wrapper()
+        atual = await _bloqueante(lambda: modo_da_barra(daemon, appid))
         jogo_no_controle = getattr(daemon, "display_authority", "unknown") == "game"
 
+        alvo = proxima_ponte(atual)
+        pulados_da_barra: list[str] = []
+        if alvo == MODO_STEAM_INPUT and appid is None:
+            pulados_da_barra.append(alvo)
+            alvo = proxima_ponte(alvo)
+
         passo = None
-        with contextlib.suppress(Exception):
-            passo = ponte_tentativa.avancar_por_gesto(
-                daemon, jogo_vivo=jogo_no_controle
-            )
+        if atual in (PONTE_DUALSENSE, PONTE_XBOX, PONTE_MOUSE_TECLADO):
+            with contextlib.suppress(Exception):
+                passo = ponte_tentativa.avancar_por_gesto(
+                    daemon, jogo_vivo=jogo_no_controle
+                )
         degrau_da_escada = None
-        if passo is not None and passo.caminho is not None:
-            alvo = passo.caminho
+        if passo is not None and passo.caminho == alvo:
             degrau_da_escada = passo.degrau
-        else:
-            alvo = proxima_ponte(atual)
 
         logger.info(
             "ponte_troca_pedida_por_gesto",
@@ -594,11 +589,11 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
             para=alvo,
             jogo_com_autoridade=jogo_no_controle,
             escada=passo.motivo if passo is not None else None,
-            pulados=[d.ponte.chave for d in passo.pulados] if passo else [],
+            pulados=pulados_da_barra,
         )
 
-        for degrau_pulado in passo.pulados if passo is not None else ():
-            cor_pulada = _cor_do_degrau(degrau_pulado)
+        for pulado in pulados_da_barra:
+            cor_pulada = CORES_DO_MODO.get(pulado)
             if cor_pulada is None:
                 continue
             await _sinalizar_lightbar(
@@ -629,15 +624,17 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
             return
         if desfecho is not None and desfecho not in DESFECHOS_EMULACAO_ATIVA:
             ok = False
-        efetiva = ponte_atual(daemon)
+        with contextlib.suppress(Exception):
+            await _bloqueante(lambda: _a_steam_segue_o_modo(daemon, appid, alvo))
+        efetiva = await _bloqueante(lambda: modo_da_barra(daemon, appid))
         if degrau_da_escada is not None and efetiva == alvo:
             with contextlib.suppress(Exception):
                 ponte_tentativa.degrau_subiu(daemon, degrau_da_escada)
-        if efetiva == alvo:
+        if efetiva == alvo and alvo in (PONTE_DUALSENSE, PONTE_XBOX, PONTE_MOUSE_TECLADO):
             with contextlib.suppress(Exception):
                 ponte_tentativa.gesto_deixou_de_pe(
                     daemon,
-                    appid=_appid_do_jogo_do_wrapper(),
+                    appid=appid,
                     caminho=efetiva,
                     jogo_vivo=jogo_no_controle,
                 )
@@ -654,18 +651,13 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
                 store.bump("hotkey.ponte.cycled")
 
         if ok and efetiva == alvo:
+            if alvo == MODO_STEAM_INPUT and _disparar_piscada(
+                daemon, CORES_DO_MODO[alvo], modo=alvo
+            ):
+                _carimbar_o_anuncio(daemon, modo_vigente(daemon))
             return
         logger.warning("ponte_nao_subiu", pedida=alvo, efetiva=efetiva, retorno=ok)
-        await _sinalizar_lightbar(
-            daemon,
-            [
-                (COR_AVISO_RISCO, PULSO_SEG),
-                ((0, 0, 0), PULSO_SEG),
-                (COR_AVISO_RISCO, PULSO_SEG),
-                ((0, 0, 0), PULSO_SEG),
-                (COR_AVISO_RISCO, PULSO_SEG * 3),
-            ],
-        )
+        await _sinalizar_lightbar(daemon, _pulsos_de_falha())
 
     return _ciclar_ponte
 
@@ -2140,22 +2132,6 @@ async def _conferir_quem_saiu_do_ar(daemon: DaemonProtocol, uniqs: list[str]) ->
         return []
 
 
-CICLO_DE_MASCARAS: tuple[str, ...] = ("dualsense", "xbox", "nintendo")
-
-CORES_DA_MASCARA: dict[str, tuple[int, int, int]] = {
-    "dualsense": CORES_DO_MODO[PONTE_DUALSENSE],
-    "xbox": CORES_DO_MODO[PONTE_XBOX],
-    "nintendo": CORES_DO_MODO[MODO_NINTENDO],
-}
-
-_PULSOS_DE_RISCO: list[tuple[tuple[int, int, int], float]] = [
-    (COR_AVISO_RISCO, PULSO_SEG),
-    ((0, 0, 0), PULSO_SEG),
-    (COR_AVISO_RISCO, PULSO_SEG),
-    ((0, 0, 0), PULSO_SEG),
-]
-
-
 def _pulsos_de_falha() -> list[tuple[tuple[int, int, int], float]]:
     """Os pulsos do "pedi e não consegui", lidos na hora (a régua zera o pulso)."""
     return [
@@ -2182,90 +2158,17 @@ def mascara_atual(daemon: DaemonProtocol, uniq: str | None = None) -> str:
         caminho_do_vpad,
         modo_do_par,
     )
+    from hefesto_dualsense4unix.integrations.virtual_pad import MODOS as MODOS_UNICOS
 
     cfg = getattr(daemon, "config", None)
     escolhido = getattr(cfg, "gamepad_caminho", None)
     pad = getattr(daemon, "_gamepad_device", None)
     vivo = getattr(pad, "flavor", None)
-    if vivo not in CICLO_DE_MASCARAS:
+    if vivo not in MODOS_UNICOS:
         return modo_do_par(escolhido, getattr(cfg, "gamepad_flavor", None))
     if caminho_do_vpad(pad) == CAMINHO_DUALSENSE:
         return modo_do_par(CAMINHO_DUALSENSE, vivo)
     return modo_do_par(escolhido, vivo)
-
-
-def proxima_mascara(atual: str) -> str:
-    """O modo seguinte no ciclo, com volta. Desconhecido → o primeiro."""
-    if atual not in CICLO_DE_MASCARAS:
-        return CICLO_DE_MASCARAS[0]
-    indice = CICLO_DE_MASCARAS.index(atual)
-    return CICLO_DE_MASCARAS[(indice + 1) % len(CICLO_DE_MASCARAS)]
-
-
-def build_next_mask_callback(daemon: DaemonProtocol) -> Any:
-    """Cria o callback do gesto PS + L3: o PRÓXIMO MODO ÚNICO, para todos os controles.
-
-    D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES: DualSense → Xbox → Nintendo Pro, de
-    qualquer controle, pelo escritor único (``Daemon.escolher_o_modo_unico``, porta
-    ``controle``), que recria o P1 e os secundários e grava o par no perfil ativo. A barra
-    de todos pisca a cor do modo novo e o anúncio fica carimbado, para o aviso de modo
-    trocado não repetir. No Modo Nativo o gesto não faz nada: o controle é do jogo.
-    """
-
-    async def _ciclar_modo() -> None:
-        from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
-            DESFECHOS_EMULACAO_ATIVA,
-            depois_do_p1,
-            esperar_o_p1_que_nasce,
-        )
-
-        store = getattr(daemon, "store", None)
-        if store is not None and getattr(store, "native_mode_active", False):
-            logger.info("mascara_ciclo_skip_native_mode")
-            return
-        escolher = getattr(daemon, "escolher_o_modo_unico", None)
-        if not callable(escolher):
-            logger.warning("modo_unico_sem_escritor")
-            await _sinalizar_lightbar(daemon, _pulsos_de_falha())
-            return
-
-        jogo_no_controle = getattr(daemon, "display_authority", "unknown") == "game"
-        if getattr(daemon, "_gamepad_device", None) is not None and jogo_no_controle:
-            await _sinalizar_lightbar(daemon, _PULSOS_DE_RISCO)
-
-        atual = mascara_atual(daemon)
-        alvo = proxima_mascara(atual)
-        logger.info(
-            "mascara_troca_pedida_por_gesto",
-            de=atual,
-            para=alvo,
-            jogo_com_autoridade=jogo_no_controle,
-        )
-
-        desfecho: str | None = None
-        try:
-            desfecho = str(escolher(alvo, porta="controle"))
-            nasceu = await esperar_o_p1_que_nasce(daemon, depois_do_p1(daemon))
-            if nasceu is not None:
-                desfecho = nasceu
-        except Exception as exc:
-            logger.warning("mascara_do_gesto_falhou", para=alvo, err=str(exc))
-
-        efetiva = mascara_atual(daemon)
-        if desfecho in DESFECHOS_EMULACAO_ATIVA and efetiva == alvo:
-            if store is not None:
-                with contextlib.suppress(Exception):
-                    store.bump("hotkey.mascara.cycled")
-            logger.info("mascara_trocada_por_gesto", de=atual, para=alvo, desfecho=desfecho)
-            if _disparar_piscada(daemon, CORES_DA_MASCARA[alvo], modo=alvo):
-                _carimbar_o_anuncio(daemon, modo_vigente(daemon))
-            return
-        logger.warning(
-            "mascara_nao_subiu", pedida=alvo, efetiva=efetiva, desfecho=desfecho
-        )
-        await _sinalizar_lightbar(daemon, _pulsos_de_falha())
-
-    return _ciclar_modo
 
 
 _O_QUE_O_CANAL_LE: tuple[str, ...] = ("sources", "server")
@@ -2492,7 +2395,6 @@ class _AtosDoGesto:
             "perfil_seguinte": build_profile_cycle_callback(daemon, +1, trava_do_ciclo),
             "perfil_anterior": build_profile_cycle_callback(daemon, -1, trava_do_ciclo),
             "modo_seguinte": build_next_bridge_callback(daemon),
-            "mascara_seguinte": build_next_mask_callback(daemon),
         }
         self._fios: dict[str, fora_do_servico.FioDeTrabalho] = {}
 
@@ -2531,9 +2433,16 @@ class _AtosDoGesto:
         return _ato
 
     def fazer(self, gesto: str, escolha: Any, quem: str | None) -> Any:
-        """Faz o ato no laço; o que espera processo de fora vai ao fio do gesto."""
+        """Faz o ato no laço; o que espera processo de fora vai ao fio do gesto.
+
+        No Modo Nativo só o «Próximo modo» sai: o laço ouve os gestos ali para o giro da barra
+        ter volta, e os outros atos esperam o controle voltar ao Hefesto.
+        """
         faz = escolha.faz
         if faz == _NADA_DO_GESTO:
+            return None
+        if faz != "modo_seguinte" and getattr(self.daemon, "_native_mode", False) is True:
+            logger.info("gesto_calado_no_nativo", gesto=gesto, acao=faz)
             return None
         if faz == "suspender_mouse_e_teclado":
             self.daemon.set_emulation_suppressed()
@@ -2694,10 +2603,8 @@ def _rodar_o_script_do_gesto(
 
 __all__ = [
     "CANAL_TTL_S",
-    "CICLO_DE_MASCARAS",
     "CICLO_DE_PONTES",
     "CONFIRMACAO_DO_MUDO_S",
-    "CORES_DA_MASCARA",
     "CORES_DO_MODO",
     "LE_A_STEAM",
     "LE_O_HEFESTO",

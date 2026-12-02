@@ -21,6 +21,8 @@ from hefesto_dualsense4unix.app.actions.jogar.painel import (
     SELO_DO_ERRO,
     SELO_DO_GAMEPAD,
 )
+from hefesto_dualsense4unix.core import modos
+from hefesto_dualsense4unix.integrations import steam_input_do_modo
 
 from . import TRAVESSAO, Contexto, confirmacao, fios, jogador_de, registrar
 
@@ -408,14 +410,14 @@ def _cadeado_cego(state: dict[str, Any]) -> str:
 
 TTL_DO_STEAM_INPUT_S = 20.0
 
-CHIP_DO_STEAM_INPUT = "steam"
+CHIP_DO_STEAM_INPUT = modos.POR_SERVICO[modos.NO_SERVICO_STEAM_INPUT].chave
 
-CHIP_DO_NATIVO = "nativo"
-ROTULO_DO_NATIVO = "Nativo"
+CHIP_DO_NATIVO = modos.POR_SERVICO[modos.NO_SERVICO_NATIVO].chave
+ROTULO_DO_NATIVO = modos.POR_CHAVE[CHIP_DO_NATIVO].rotulo
 
-CHIPS_DO_DESLIGADO: tuple[str, ...] = (CHIP_DO_NATIVO, CHIP_DO_STEAM_INPUT, "nintendo")
+CHIPS_DO_DESLIGADO: tuple[str, ...] = tuple(m.chave for m in modos.da_fileira(modos.DESLIGADO))
 
-CHIP_DA_NAVEGACAO = "navegacao"
+CHIP_DA_NAVEGACAO = modos.POR_SERVICO[modos.NO_SERVICO_NAVEGACAO].chave
 
 
 class LinhaDaFileira(NamedTuple):
@@ -1092,7 +1094,6 @@ def _o_clique_da_fileira(ctx: Contexto, o: dict[str, Any], p: Any,
     from hefesto_dualsense4unix.app.actions.daemon_actions import (
         format_game_broken_result,
     )
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
 
     from .a07_lancadores import METODO_DA_RECARGA
 
@@ -1108,10 +1109,7 @@ def _o_clique_da_fileira(ctx: Contexto, o: dict[str, Any], p: Any,
     recado = ""
     if appid is not None:
         alvo = str(appid)
-        if linha.steam_input:
-            status = slo.add_appid_to_steam_input_allowlist(alvo, nota=NOTA_DA_ESCOLHA)
-        else:
-            status = slo.remove_appid_from_steam_input_allowlist(alvo)
+        status = steam_input_do_modo.a_vontade(alvo, linha.steam_input)
         if status in ("appid_invalido", "erro"):
             raise RuntimeError(str(format_game_broken_result(status=status, appid=alvo)))
         if status != "nao_estava":
@@ -1186,7 +1184,7 @@ def modo_nativo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
     return _o_clique_da_fileira(ctx, o, p, CHIP_DO_NATIVO)
 
 
-NOTA_DA_ESCOLHA = "escolhido na aba Jogar: usar os controles da própria Steam"
+NOTA_DA_ESCOLHA = steam_input_do_modo.NOTA_DA_ESCOLHA
 
 def _o_que_o_vdf_diz(alvo: str) -> str | None:
     """O `UseSteamControllerConfig` do appid na árvore VIVA, relido do zero.
@@ -1218,21 +1216,8 @@ def _o_que_o_vdf_diz(alvo: str) -> str | None:
 
 
 def _os_que_ficam(alvo: str) -> list[str]:
-    """Os appids que o DESLIGAR tem de preservar — tudo menos o `alvo`."""
-    ponte = _ponte_do_steam_input()
-    from hefesto_dualsense4unix.integrations import steam_launch_options as slo
-
-    todos: set[str] = set()
-    for vdf in slo.discover_vdfs(None):
-        if slo.is_sandboxed_layout(vdf):
-            continue
-        pasta = ponte.pasta_das_configs_por_jogo(vdf)
-        if pasta is None:
-            continue
-        configurados = ponte.configuracao_por_jogo(pasta)
-        if configurados:
-            todos |= configurados
-    return sorted(todos - {alvo})
+    """Os appids que o DESLIGAR tem de preservar — tudo menos o `alvo` (`steam_input_do_modo`)."""
+    return steam_input_do_modo.os_que_ficam(alvo)
 
 
 STEAM_INPUT_SAIU_E_A_STEAM_ESTA_ABERTA = (
@@ -1282,9 +1267,7 @@ def _reconciliar_o_vdf(alvo: str, ligar: bool) -> str:
     ponte = _ponte_do_steam_input()
 
     def _acao() -> Any:
-        if ligar:
-            return ponte.garantir_ponte(allowlist=[alvo])
-        return ponte.garantir_fora_da_lista_desligado(allowlist=_os_que_ficam(alvo))
+        return steam_input_do_modo.a_ponte(alvo, ligar, None if ligar else _os_que_ficam(alvo))
 
     resultado = _acao()
 

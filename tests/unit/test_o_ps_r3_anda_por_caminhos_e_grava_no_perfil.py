@@ -2,7 +2,7 @@
 
 A regra, 13/09/2026, está citada na sprint: *"o modo é base (ele o ps +
 r3)"* e *"inclusive o ps +r3 e isso fica setado no perfil"*. O gesto e o chip
-são o MESMO modo: Sony DualSense → Xbox → Navegação → Sony DualSense (§D.5), a
+são o MESMO modo: Sony DualSense → Xbox → Navegação e adiante na barra (§D.5), a
 máscara do vpad não muda em aperto nenhum, e cada aperto que o aparelho confirma
 fica gravado no perfil ATIVO na hora — sem esperar os 180 s de silêncio e sem
 precisar de jogo (§D.4). O carimbo por jogo da escada continua separado.
@@ -214,7 +214,7 @@ def _preparar_cartao_dualsense() -> _Daemon:
 
 
 @pytest.mark.asyncio
-async def test_tres_apertos_andam_pelos_caminhos_e_cada_um_fica_no_perfil(
+async def test_os_apertos_andam_pelos_caminhos_e_cada_um_fica_no_perfil(
     luzes: list[list[Any]],
 ) -> None:
     d = _preparar_cartao_dualsense()
@@ -225,7 +225,6 @@ async def test_tres_apertos_andam_pelos_caminhos_e_cada_um_fica_no_perfil(
     esperado = [
         (hotkey.PONTE_XBOX, "uinput", ("gamepad", "xbox"), "xbox"),
         (hotkey.PONTE_MOUSE_TECLADO, None, ("desktop", None), "xbox"),
-        (hotkey.PONTE_DUALSENSE, "uhid", ("gamepad", "dualsense"), "dualsense"),
     ]
     andou: list[str] = []
     for aperto, (ponte, canal, modo, mascara) in enumerate(esperado, start=1):
@@ -252,4 +251,3 @@ async def test_tres_apertos_andam_pelos_caminhos_e_cada_um_fica_no_perfil(
         f"{len(vermelhas)} sequência(s) de pulsos vermelhos — `ponte_nao_subiu`: o "
         "aparelho não concordou com o aperto"
     )
-    assert em.mascara_efetiva(P1, d.config.gamepad_flavor) == "dualsense", "o modo não voltou"

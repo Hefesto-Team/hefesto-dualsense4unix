@@ -64,7 +64,7 @@ Depois, abra o Hefesto pelo menu de aplicativos ou com `hefesto-dualsense4unix-g
 
 ## Usar
 
-Na aba Jogar, o **Status** decide se o Hefesto fica entre o jogo e o controle, o **Modo** escolhe como o controle chega ao jogo, para todos os controles de uma vez (Sony DualSense, Xbox, Nintendo Pro, Steam Input, Navegação ou Nativo). As outras abas ajustam gatilhos, luz, vibração e sensores, e o Salvar Perfil guarda tudo no perfil ativo. Modo por jogo: [jogos-e-mascaras.md](docs/usage/jogos-e-mascaras.md). Atalhos no controle (PS + direcional troca o perfil; PS + R3 e PS + L3 trocam o modo de todos os controles): [hotkeys.md](docs/usage/hotkeys.md).
+Na aba Jogar, o **Status** decide se o Hefesto fica entre o jogo e o controle, o **Modo** escolhe como o controle chega ao jogo, para todos os controles de uma vez (Sony DualSense, Xbox, Nintendo Pro, Steam Input, Navegação ou Nativo). As outras abas ajustam gatilhos, luz, vibração e sensores, e o Salvar Perfil guarda tudo no perfil ativo. Modo por jogo: [jogos-e-mascaras.md](docs/usage/jogos-e-mascaras.md). Atalhos no controle (PS + direcional troca o perfil; PS + R3 troca o modo de todos os controles, na ordem da barra da aba Jogar): [hotkeys.md](docs/usage/hotkeys.md).
 
 ```bash
 hefesto-dualsense4unix status                    # serviço e controles
