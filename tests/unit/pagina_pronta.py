@@ -34,3 +34,25 @@ def abrir(pg: Any, alvo: pathlib.Path | str, *, seletor: str | None = None,
                      seletor=seletor, prazo_ms=prazo_ms)
     except PaginaNaoFicouProntaError as exc:
         raise AssertionError(str(exc)) from None
+
+
+_PINTAR_O_PRONTO = """([campo, pronto]) => {
+  const e = document.querySelector(`[data-campo="${campo}"]`);
+  if (!e || e.dataset.hefQuando !== pronto) return false;
+  e.classList.add(e.dataset.hefClasse);
+  return true;
+}"""
+
+
+def com_os_primeiros_passos_prontos(pg: Any) -> None:
+    """Pinta a seção dos Primeiros passos da Jogar como o pintor a pinta com os passos feitos.
+
+    Enquanto eles esperam, a Jogar não aceita clique (f0e0783f9), e a página aberta crua espera.
+    """
+    from hefesto_dualsense4unix.interface.pacotes.a01_jogar import (
+        CAMPO_DOS_PRIMEIROS_PASSOS,
+        PRIMEIROS_PASSOS_PRONTOS,
+    )
+
+    assert pg.evaluate(_PINTAR_O_PRONTO, [CAMPO_DOS_PRIMEIROS_PASSOS, PRIMEIROS_PASSOS_PRONTOS]), (
+        "a seção dos Primeiros passos saiu da página ou mudou o endereço")
