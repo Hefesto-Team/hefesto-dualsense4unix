@@ -65,7 +65,7 @@ import sys
 
 import pytest
 
-from tests.unit.pagina_pronta import abrir
+from tests.unit.pagina_pronta import abrir, com_os_primeiros_passos_prontos
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
@@ -307,23 +307,12 @@ def test_o_clique_no_rotulo_chega_ao_dono_do_gesto() -> None:
         pytest.skip("sem o Chrome do sistema — a régua não tem motor")
     from playwright.sync_api import sync_playwright
 
-    from hefesto_dualsense4unix.interface.pacotes.a01_jogar import (
-        CAMPO_DOS_PRIMEIROS_PASSOS,
-        PRIMEIROS_PASSOS_PRONTOS,
-    )
-
     with sync_playwright() as pw:
         nav = pw.chromium.launch(executable_path=str(CHROME), args=["--no-sandbox"])
         try:
             pg = nav.new_page(viewport={"width": 1600, "height": 900})
             abrir(pg, JOGAR.as_uri(), seletor=".cadeado")
-            assert pg.evaluate("""([campo, pronto]) => {
-              const e = document.querySelector(`[data-campo="${campo}"]`);
-              if (!e || e.dataset.hefQuando !== pronto) return false;
-              e.classList.add(e.dataset.hefClasse);
-              return true;
-            }""", [CAMPO_DOS_PRIMEIROS_PASSOS, PRIMEIROS_PASSOS_PRONTOS]), (
-                "a seção dos Primeiros passos saiu da página ou mudou o endereço")
+            com_os_primeiros_passos_prontos(pg)
             caixa = pg.evaluate(O_CAMINHO_DO_CLIQUE)
             pg.click(".cadeado", position={"x": caixa["largura"] - 6,
                                            "y": caixa["altura"] / 2})
