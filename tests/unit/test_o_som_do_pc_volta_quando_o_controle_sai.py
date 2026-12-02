@@ -1,9 +1,9 @@
 """O som do PC volta à saída de antes quando o controle sai (O-SOM-DO-PC-VOLTA-QUANDO-...-SAI).
 
 Com «todo o som no controle» a saída padrão é o nó ``hefesto_som_<marca>``. O nó fica de pé quando
-o controle sai (D-0809), então o serviço devolve a saída padrão: ao sink guardado, ou à primeira
-saída que não é de controle nem desta casa, e a repõe no nó quando o controle volta. O servidor é
-o de mentira (``pactl`` dos sinks e da saída padrão); a rota de saída e o subsistema são os reais.
+o controle sai (D-0809): o serviço a devolve ao sink guardado (sem apagá-lo) ou à saída medida
+(sem JSON, a primeira que não é de controle nem desta casa), e a repõe no nó quando ele volta.
+O servidor é o de mentira (``pactl`` dos sinks e da saída padrão); a rota e o subsistema, reais.
 
 MORDIDAS: tirar o passo ``saida_padrao`` da volta deixa o padrão no nó sem rota; tirar a conferência
 de que a saída padrão é o nó derruba a escolha de outra fonte; tirar a reposição deixa o som na TV
@@ -104,7 +104,7 @@ def test_o_controle_que_sai_devolve_o_som_ao_sink_guardado_e_o_repoe_na_volta(
     assert mesa.servidor.padrao == nome_do_sink(P[0]), "a saída mudou na primeira volta sem ele"
     mesa.volta()
     assert mesa.servidor.padrao == HDMI, "o PC ficou mudo: o padrão ficou no nó sem rota"
-    assert mesa.memoria == "", "a saída guardada foi usada e esquecida"
+    assert mesa.memoria == HDMI, "a devolução provisória esqueceu a saída de antes"
     mesa.lista(P[0], P[1])
     mesa.volta()
     assert mesa.servidor.padrao == nome_do_sink(P[0]), "o controle voltou e o som não"
@@ -114,7 +114,7 @@ def test_o_controle_que_sai_devolve_o_som_ao_sink_guardado_e_o_repoe_na_volta(
 def test_sem_saida_guardada_viva_o_som_vai_a_primeira_saida_que_nao_e_do_controle(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """D-1911-O-SOM-DO-PC-VOLTA-QUANDO-O-CONTROLE-SAI: guardada morta, vai à primeira comum."""
+    """D-1911-O-SOM-DO-PC-VOLTA-QUANDO-O-CONTROLE-SAI: morta e sem JSON, à primeira comum."""
     sinks = [nome_do_sink(P[1]), "hefesto_haptica_x", FONE, HDMI, nome_do_sink(P[0])]
     mesa = _mesa(monkeypatch, padrao=nome_do_sink(P[0]), guardada="alsa_output.sumiu", sinks=sinks)
     mesa.lista(P[0], P[1])
