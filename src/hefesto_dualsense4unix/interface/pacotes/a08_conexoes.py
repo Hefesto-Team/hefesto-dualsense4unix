@@ -27,6 +27,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
+from hefesto_dualsense4unix.interface import dados_do_mapa as _dados_do_mapa
 from hefesto_dualsense4unix.interface.monta import dono_na_linha, nome_sem_dono
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 
@@ -2459,7 +2460,6 @@ ESQUECER = "Esquecer"
 MENU_DA_LINHA = "\u22ee"
 ESPERA_NA_TELA_S = _central_do_radio.PRAZO_DO_PENDENTE_S
 LEMBRA_O_NAO_CONECTOU_S = _central_do_radio.LEMBRA_O_NAO_CONECTOU_S
-import hefesto_dualsense4unix.interface.dados_do_mapa as _dados_do_mapa  # noqa: E402
 
 TIPO_ACESSORIO = _dados_do_mapa.TIPO_DO_ACESSORIO
 CATEGORIA_ACESSORIO = {"glifo": "acessorio", "palavra": "acessório", "legenda": "Acessório",
