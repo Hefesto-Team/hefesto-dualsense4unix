@@ -114,7 +114,7 @@
         "integrations/canal_do_microfone.py": 136,
         "integrations/canal_sem_imu.py": 101,
         "integrations/censo_do_barramento.py": 204,
-        "integrations/censo_dos_lancadores.py": 335,
+        "integrations/censo_dos_lancadores.py": 340,
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
