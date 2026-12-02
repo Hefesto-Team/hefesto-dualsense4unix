@@ -65,3 +65,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## mapa-das-portas.html
 - **02/12/2026** — o «Ver no mapa» da Conexões chega direto na entrada com problema (`#entrada-N`), que acende e vai ao meio da janela. Até publicar, o produto abre a página de antes: o endereço com a entrada abre o mapa inteiro, sem acender nem centrar.
+
+## mapa-do-controle.html
+- **02/12/2026** — o título volta a seguir a âncora por que se entrou («Trocar os botões», «Point and click»), como manda a D-1610-O-TITULO-DO-MAPA-DIZ-A-TELA; tinha saído com o cabeçalho novo. Até publicar, o produto mostra «Mapa do controle» nas duas portas.
