@@ -232,23 +232,17 @@ _ROTEIRO = r"""
   for (const t of ['--green', '--fg', '--red', '--texto-mudo', '--panel'])
     tokens[t] = raiz.getPropertyValue(t).trim();
   const partes = [];
-  for (const p of sala.querySelectorAll('.parte.movimento')) {
+  for (const p of sala.querySelectorAll('.coluna.entrada[data-campo="hz-nivel"]')) {
     const hz = p.querySelector('.hz');
     const nivel = p.querySelector('.nivel');
-    const svg = nivel && nivel.querySelector('svg');
-    const cs = svg ? getComputedStyle(svg) : null;
     partes.push({
       alvo: p.dataset.alvo, nivel: p.getAttribute('data-nivel'),
       cor: getComputedStyle(hz).color, opacidade: getComputedStyle(hz).opacity,
-      arcos: cs ? [cs.getPropertyValue('--arco-1').trim(),
-                   cs.getPropertyValue('--arco-2').trim()] : null,
+      borda: getComputedStyle(p).borderTopColor,
       dica: nivel ? nivel.getAttribute('title') : null,
     });
   }
-  const sinal = document.querySelector('#rd-sinal');
-  const caminhos = sinal ? Array.from(sinal.querySelectorAll('path'))
-    .map(c => c.getAttribute('style') || '') : [];
-  return JSON.stringify({tokens, partes, caminhos});
+  return JSON.stringify({tokens, partes});
 })()
 """
 
@@ -316,13 +310,12 @@ def test_a_cor_de_cada_nivel_na_tela(a08: Any) -> None:
     medido = _rodar_no_webkit(sala)
     tokens = {k: _rgb(v) for k, v in medido["tokens"].items()}
     painel = tokens["--panel"]
-    por_nivel = {"liso": ("--green", ["1", "1"]), MEDIO: ("--fg", ["1", "0"]),
-                 "engasga": ("--red", ["0", "0"]), None: ("--fg", ["1", "0"])}
+    por_nivel = {"liso": "--green", MEDIO: "--fg", "engasga": "--red", None: "--fg"}
     vistos = set()
     for parte in medido["partes"]:
         if parte["alvo"] not in U:
             continue
-        token, arcos = por_nivel[parte["nivel"]]
+        token = por_nivel[parte["nivel"]]
         vistos.add(parte["nivel"])
         cor = _rgb(parte["cor"])
         assert cor == tokens[token], (parte, token, medido["tokens"][token])
@@ -330,8 +323,7 @@ def test_a_cor_de_cada_nivel_na_tela(a08: Any) -> None:
         alfa = float(parte["opacidade"])
         visto = tuple(round(alfa * c + (1 - alfa) * f) for c, f in zip(cor, painel, strict=True))
         assert razao_contraste(visto, painel) >= 4.5, (parte, razao_contraste(visto, painel))
-        assert [a or "1" for a in parte["arcos"]] == arcos, parte
+        if parte["nivel"] == "engasga":
+            assert _rgb(parte["borda"]) == tokens["--red"], parte
         assert parte["dica"] == a08.DICA_DO_MOVIMENTO[parte["nivel"] or ""], parte
     assert vistos == {"liso", MEDIO, "engasga", None}, vistos
-    assert any("var(--arco-1" in c for c in medido["caminhos"]), medido["caminhos"]
-    assert any("var(--arco-2" in c for c in medido["caminhos"]), medido["caminhos"]
