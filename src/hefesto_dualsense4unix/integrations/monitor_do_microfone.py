@@ -74,10 +74,9 @@ def destino_da_rota(
 ) -> str:
     """Onde o retorno deste controle toca, pela rota escolhida no cartão. PURA.
 
-    Com todo o som no controle (``"pc"``), no alto-falante dele. Nas outras
-    rotas, no PC: a saída padrão que não é de controle nenhum; senão a que a
-    rota guardou antes de mandar o som a um controle; senão a primeira das
-    ``saidas_medidas``, na ordem de ``audio_saida.saidas_de_volta``. "" = a saída padrão.
+    Com todo o som no controle (``"pc"``), no alto-falante dele. Nas outras rotas, no PC: a saída
+    padrão que não é de controle; senão a que a rota guardou; senão a primeira das
+    ``saidas_medidas`` (a ordem de ``audio_saida.saidas_de_volta``). "" = a saída padrão.
     """
     if rota == ROTA_NO_CONTROLE and sink_do_controle:
         return sink_do_controle
