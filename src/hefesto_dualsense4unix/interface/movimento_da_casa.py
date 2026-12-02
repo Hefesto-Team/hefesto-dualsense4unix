@@ -2,6 +2,7 @@
 
 Só `transform`, `translate`, `scale` e `opacity` animam, com `prefers-reduced-motion:
 no-preference` e a `CLASSE_DO_MOVIMENTO` no `<html>`. Escolha de 01/12/2026: `DA_CASA`.
+Desde 02/12/2026 a seção que abre e fecha (`.quadro > input.abre`) desliza com o tempo da janela.
 """
 
 from __future__ import annotations
@@ -20,6 +21,8 @@ TAMANHO_DO_GIRO_PX = 52
 DESCIDA_DO_CENTRO_PX = 30
 
 JANELAS_SEMPRE_ABERTAS = ("modificacao",)  # (noqa-acento)
+
+DE_ONDE_A_SECAO_DESLIZA = "opacity:0;transform:translateY(-8px)"
 
 _CIANO = token_do_topo("cyan")
 _ROXO = token_do_topo("purple")
@@ -197,6 +200,13 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
         + f"{h} .tela-nova:target>.tn-cx{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
         + f"@keyframes hef-abre{{from{{{m.janela_de}}}}}"
         + f"{h} .menu-hefesto{{animation:hef-abre {m.janela_ms}ms {m.janela_curva}}}"
+        + f"{h} .quadro:has(> input.abre:checked) > .quadro-corpo"
+        + f"{{animation:hef-desliza {m.janela_ms}ms {m.janela_curva}}}"
+        + f"@keyframes hef-desliza{{from{{{DE_ONDE_A_SECAO_DESLIZA}}}}}"
+        + f"{h} .quadro > input.abre ~ .quadro-corpo{{transition:opacity {m.fecha_ms}ms ease-in,"
+        + f"transform {m.fecha_ms}ms ease-in,display {m.fecha_ms}ms allow-discrete}}"
+        + f"{h} .quadro:has(> input.abre:not(:checked)) > .quadro-corpo"
+        + f"{{{DE_ONDE_A_SECAO_DESLIZA}}}"
         + "}"
     )
 

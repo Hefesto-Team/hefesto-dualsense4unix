@@ -300,6 +300,7 @@ def test_o_plano_do_radio_que_levanta_no_governador_de_verdade(
     monkeypatch.setattr(plano_de_radio, "plano_por_adaptador", _plano_que_cai)
     diario: list[tuple[Any, ...]] = []
     som.governador = gov.GovernadorDoRadio(
+        n_max=2,
         medidor=None,
         adaptador_de=lambda _uniq: ADAPTADOR_A,
         registrar=lambda *a, **k: diario.append((a, k)),

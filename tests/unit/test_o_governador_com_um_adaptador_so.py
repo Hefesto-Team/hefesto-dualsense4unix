@@ -64,6 +64,7 @@ class _Volta:
 
 def _governador(medidor: Any, relogio: _Relogio, registro: _Diario) -> gov.GovernadorDoRadio:
     return gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=registro,
@@ -332,6 +333,7 @@ def test_a_vaga_do_cabo_nunca_cede_nem_entra_na_conta() -> None:
     medidor = _AdaptadorQueEscoaDuas()
     onde = {CONTROLE_4: ""}
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor,
         adaptador_de=lambda u: onde.get(u, ADAPTADOR_A),
         registrar=registro,

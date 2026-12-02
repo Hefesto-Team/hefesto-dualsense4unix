@@ -109,7 +109,6 @@ CSS = CSS_POPUP + exp.CSS
 MIOLO = exp.miolo()
 
 _TIRA = '<a class="aba ativa" href="07-lancadores.html">Experimental</a>'
-_CHIP_DE_CONTROLE = re.compile(r'^[ \t]*<label class="chip plastico(?: on)?"[^\n]*\n', re.M)
 _MARCA = FIM_DA_ABA
 
 
@@ -170,13 +169,6 @@ if __name__ == "__main__":
             "sem as duas as janelas não entram e o clique em «Configurar» abre nada.")
     _DOC = _DOC.replace(_MARCA, exp.telas().strip() + "\n\n" + _MARCA, 1)
 
-    _CONGELADOS = _CHIP_DE_CONTROLE.findall(_DOC)
-    if not _CONGELADOS:
-        raise SystemExit(
-            "ERRO: não achei um único `<label class=\"chip plastico\">` na página "
-            "recém-gerada. Ou `monta.fita()` mudou de forma, ou a fita saiu vazia, "
-            "e esta troca ficaria verde sem fazer nada.")
-    _DOC = _CHIP_DE_CONTROLE.sub("", _DOC)
     _DOC = _menu_do_mais(_DOC, "ext-pop")
     onde.gravar("07-lancadores.html", _DOC)
 
@@ -187,7 +179,7 @@ if __name__ == "__main__":
     _MODELOS = sorted({(ln.get("id") or "").strip() for ln in _mapa_das_cores()} - {""})
     print(f"07-lancadores: OK, {n} divs · mesa {N_CTRL} ({N_USB} USB/{N_BT} BT) · "
           f"{len(exp.LANCADORES)} lançadores, {len(exp.EXTENSOES)} extensões, "
-          f"{len(exp.JANELAS)} janelas · {len(_CONGELADOS)} chip(s) do desenho fora da fita, "
+          f"{len(exp.JANELAS)} janelas, "
           f"0 dos {len(_MODELOS)} modelos do mapa cravados na página")
     shutil.copyfile(_prova / "07-lancadores.html", _real / "07-lancadores.html")
     shutil.rmtree(_prova)

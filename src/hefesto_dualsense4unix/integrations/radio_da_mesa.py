@@ -366,7 +366,15 @@ def adaptador_por_uniq(
     return saida
 
 
-N_MAX_PONTES = 2
+MEDIDA_DAS_PONTES = (
+    "02/12/2026, scripts/ensaios/a_ponte_em_fatias_no_ar.py medir --alem-do-teto --sinal -50, "
+    "quatro DualSense num adaptador: fatias-sinal.jsonl (0 a 3 pontes) e "
+    "fatias-quarta.jsonl (0, 3, 4)"
+)
+PONTES_POR_ADAPTADOR_MEDIDO = 4
+CUSTO_DA_PONTE_FATIAS_S = 165.0
+ENTRADA_SATURADA_FATIAS_S = 1419.0
+HZ_MINIMO_DE_ENTRADA_COM_PONTE = 110.0
 
 QUEDA_NO_MOTOR = "no_motor"
 QUEDA_PASSOU_DO_PRAZO = "passou_do_prazo"
@@ -626,7 +634,7 @@ class PausaPeloSinal:
         return self.pausada
 
 
-def palavra_das_pontes(pontes: int, n_max: int = N_MAX_PONTES) -> str:
+def palavra_das_pontes(pontes: int, n_max: int = PONTES_POR_ADAPTADOR_MEDIDO) -> str:
     """As três palavras de sempre, agora lendo PONTES contra ``n_max``."""
     if pontes < n_max:
         return PALAVRA_FOLGADA
@@ -653,13 +661,79 @@ def custo_da_ponte(hz: float = HZ_DA_PONTE, fatias: float = FATIAS_DA_PONTE) -> 
     return (fatias - 1) * hz
 
 
+def parte_de_cada_ponte(
+    controles: int,
+    pontes: int,
+    *,
+    entrada: float | None = None,
+    custo: float | None = None,
+    piso_hz: float | None = None,
+) -> float:
+    """A parte da taxa cheia que cada ponte leva quando o adaptador divide igual entre todas.
+
+    ``1.0`` enquanto as pontes cheias deixam todo controle em ``piso_hz`` ou mais de entrada;
+    abaixo disso todas cedem a MESMA parte e a entrada fica no piso (nenhum controle perde uma
+    função para outro manter a dele). ``0.0`` quando a entrada não chega ao piso nem sem ponte.
+    Os três números em ``None`` são os medidos (:data:`MEDIDA_DAS_PONTES`), lidos na hora.
+    """
+    if pontes <= 0:
+        return 1.0
+    total = ENTRADA_SATURADA_FATIAS_S if entrada is None else entrada
+    preco = CUSTO_DA_PONTE_FATIAS_S if custo is None else custo
+    piso = HZ_MINIMO_DE_ENTRADA_COM_PONTE if piso_hz is None else piso_hz
+    sobra = total - FATIAS_POR_RELATORIO_DE_ENTRADA * piso * max(0, int(controles))
+    if preco <= 0:
+        return 1.0
+    return max(0.0, min(1.0, sobra / (preco * pontes)))
+
+
+def hz_de_entrada_com_pontes(
+    controles: int,
+    pontes: int,
+    *,
+    entrada: float | None = None,
+    custo: float | None = None,
+    piso_hz: float | None = None,
+) -> float:
+    """O Hz de entrada por controle que a conta medida prevê, já com a divisão igual."""
+    total = ENTRADA_SATURADA_FATIAS_S if entrada is None else entrada
+    preco = CUSTO_DA_PONTE_FATIAS_S if custo is None else custo
+    parte = parte_de_cada_ponte(
+        controles, pontes, entrada=entrada, custo=custo, piso_hz=piso_hz)
+    livre = max(0.0, total - preco * max(0, pontes) * parte)
+    return livre / FATIAS_POR_RELATORIO_DE_ENTRADA / max(1, int(controles))
+
+
+def teto_de_pontes(
+    controles: int,
+    *,
+    teto: int | None = None,
+    entrada: float | None = None,
+    custo: float | None = None,
+    piso_hz: float | None = None,
+) -> int:
+    """Quantas pontes o adaptador leva com ``controles`` nele, pela conta medida.
+
+    O maior número em que a divisão igual ainda deixa cada ponte no degrau do meio ou acima
+    (``HZ_DA_PONTE_NO_DEGRAU``) sem a entrada furar o piso, nunca acima de ``teto`` (em ``None``,
+    o que ficou de pé na medida: :data:`PONTES_POR_ADAPTADOR_MEDIDO`).
+    """
+    maximo = PONTES_POR_ADAPTADOR_MEDIDO if teto is None else int(teto)
+    menor_parte = HZ_DA_PONTE_NO_DEGRAU / HZ_DA_PONTE
+    for pontes in range(max(0, maximo), 0, -1):
+        if parte_de_cada_ponte(controles, pontes, entrada=entrada, custo=custo,
+                               piso_hz=piso_hz) >= menor_parte:
+            return pontes
+    return 0
+
+
 def n_max_pela_capacidade(
     controles: int,
     *,
     ar: float | None = None,
     custo: float | None = None,
     piso_hz: float = HZ_QUE_ENGASGA,
-    teto: int = N_MAX_PONTES,
+    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
 ) -> int:
     """Quantas pontes ainda deixam todo controle do adaptador em ``piso_hz`` ou mais.
 
@@ -678,12 +752,13 @@ def n_max_pela_capacidade(
 def n_max_do_adaptador(
     controles: int, *, ligado: bool | None = None, endereco: str = "", **conta: Any
 ) -> int:
-    """O ``n_max`` que o produto usa: a capacidade quando o interruptor manda, senão o teto.
+    """O ``n_max`` que o produto usa: a conta medida (:func:`teto_de_pontes`) e, com o interruptor
+    ligado, a capacidade pelo ar da porta.
 
     Com ``endereco``, o ar é o da porta DESTE adaptador, lido só com o interruptor ligado.
     """
     if not (N_MAX_PELA_CAPACIDADE if ligado is None else ligado):
-        return int(conta.get("teto", N_MAX_PONTES))
+        return teto_de_pontes(controles, teto=conta.get("teto"))
     if endereco and "ar" not in conta:
         conta["ar"] = ar_da_porta(_porta_guardada(endereco))
     return n_max_pela_capacidade(controles, **conta)
@@ -733,15 +808,16 @@ def cabe_no_adaptador(
     *,
     controles: int,
     pontes: int,
-    teto: int = N_MAX_PONTES,
-    piso_hz: float = HZ_QUE_ENGASGA,
+    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    piso_hz: float | None = None,
     custo: float | None = None,
 ) -> bool:
-    """A conta de um adaptador: as pontes dentro do teto e todo controle em ``piso_hz`` ou mais."""
+    """A conta de um adaptador: as pontes dentro do teto e do que a divisão igual sustenta com
+    ``ar`` fatias por segundo de entrada (:func:`teto_de_pontes`)."""
     if controles <= 0:
         return True
-    return pontes <= teto and hz_por_controle_na_conta(
-        ar, controles, cheias=pontes, custo=custo) >= piso_hz
+    return pontes <= teto and pontes <= teto_de_pontes(
+        controles, teto=teto, entrada=ar, custo=custo, piso_hz=piso_hz)
 
 
 def adaptadores_que_a_formacao_pede(
@@ -749,8 +825,8 @@ def adaptadores_que_a_formacao_pede(
     *,
     sem_ponte: int = 0,
     ar: float | None = None,
-    teto: int = N_MAX_PONTES,
-    piso_hz: float = HZ_QUE_ENGASGA,
+    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    piso_hz: float | None = None,
     custo: float | None = None,
 ) -> int | None:
     """Quantos adaptadores dão ponte a todos, em partes iguais. ``None`` = nem um por controle.
@@ -861,7 +937,7 @@ class OrcamentoDoAdaptador:
 
     adaptador: str
     controles: tuple[ControleNoAr, ...] = ()
-    n_max: int = N_MAX_PONTES
+    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO
     entrada_por_s: float | None = None
     saida_por_s: float | None = None
     canais_evitados: tuple[int, ...] | None = None
@@ -923,7 +999,7 @@ def orcamento_por_adaptador(
     canais_evitados: Mapping[str, tuple[int, ...] | None] | None = None,
     enlaces: Mapping[str, Mapping[str, Any]] | None = None,
     sinais: Mapping[str, int | None] | None = None,
-    n_max: int = N_MAX_PONTES,
+    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO,
     raiz: str = RAIZ_DO_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,
@@ -1026,7 +1102,9 @@ __all__ = [
     "CAUSA_SEM_SINAL",
     "CORTE_APERTADA",
     "CORTE_FOLGADA",
+    "CUSTO_DA_PONTE_FATIAS_S",
     "DEGRAU_DO_MEIO_LIGADO",
+    "ENTRADA_SATURADA_FATIAS_S",
     "FATIAS_DA_PONTE",
     "FATIAS_POR_RELATORIO_DE_ENTRADA",
     "FOLGA_DO_SINAL_DBM",
@@ -1038,20 +1116,22 @@ __all__ = [
     "HZ_DO_JOGO",
     "HZ_INPUT_COM_MIC",
     "HZ_INPUT_SEM_MIC",
+    "HZ_MINIMO_DE_ENTRADA_COM_PONTE",
     "HZ_QUE_ENGASGA",
     "LEITURAS_PARA_O_SINAL_VOLTAR",
+    "MEDIDA_DAS_PONTES",
     "MODOS_COM_DEGRAU",
     "MODOS_DA_PONTE",
     "NIVEL_ENGASGA",
     "NIVEL_LISO",
     "NIVEL_MEDIO",
     "N_MAX_PELA_CAPACIDADE",
-    "N_MAX_PONTES",
     "PALAVRAS_DE_CULPA",
     "PALAVRA_APERTADA",
     "PALAVRA_CHEIA",
     "PALAVRA_FOLGADA",
     "PERIODO_DO_SINAL_S",
+    "PONTES_POR_ADAPTADOR_MEDIDO",
     "QUEDA_NO_MOTOR",
     "QUEDA_PASSOU_DO_PRAZO",
     "SEGURA_O_NIVEL_S",
@@ -1077,6 +1157,7 @@ __all__ = [
     "cabe_no_adaptador",
     "custo_da_ponte",
     "diagnosticar_o_movimento",
+    "hz_de_entrada_com_pontes",
     "hz_por_controle_na_conta",
     "n_max_do_adaptador",
     "n_max_pela_capacidade",
@@ -1085,5 +1166,7 @@ __all__ = [
     "ordem_de_ceder",
     "palavra_da_ocupacao",
     "palavra_das_pontes",
+    "parte_de_cada_ponte",
     "sinais_dos_enlaces",
+    "teto_de_pontes",
 ]

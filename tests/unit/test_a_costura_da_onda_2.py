@@ -270,6 +270,7 @@ def _governador(onde: dict[str, str], relogio: _Relogio, **extra: Any) -> Any:
         return valor
 
     return gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=adaptador_de, registrar=_Diario(), relogio=relogio, **extra
     )
 
@@ -795,7 +796,7 @@ def test_o_sysfs_ilegivel_do_leitor_de_verdade_tambem_e_nao_sei(
         plugar(controle, adaptador)
     monkeypatch.setattr(dualsense_bt_audio, "_SYSFS_HIDRAW", str(raiz))
     relogio = _Relogio()
-    governador = gov.GovernadorDoRadio(registrar=_Diario(), relogio=relogio)
+    governador = gov.GovernadorDoRadio(n_max=2, registrar=_Diario(), relogio=relogio)
     for uniq in (CONTROLE_1, CONTROLE_2, CONTROLE_4):
         vaga = governador.pedir_vaga(uniq, "som")
         assert isinstance(vaga, gov.Vaga)

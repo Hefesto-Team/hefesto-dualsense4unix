@@ -273,11 +273,11 @@ def test_todo_gesto_da_secao_tem_dono(mesa: Any) -> None:
 
 
 def test_as_constantes_do_desenho_sao_as_do_dono(a08: Any) -> None:
-    """MORDIDAS: mude `radio_da_mesa.N_MAX_PONTES` para 3; ponha 120 no"""
+    """MORDIDAS: mude `radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO` para 3; ponha 120 no"""
     from hefesto_dualsense4unix.integrations import ar_do_adaptador as ar
     from hefesto_dualsense4unix.integrations import radio_da_mesa as dono
 
-    assert a08.PONTES_POR_ADAPTADOR == dono.N_MAX_PONTES
+    assert a08.PONTES_POR_ADAPTADOR == dono.PONTES_POR_ADAPTADOR_MEDIDO
     assert a08.MARGINAL_DA_PONTE == (dono.FATIAS_DA_PONTE - 1) * dono.HZ_DA_PONTE
     desenho = DESENHO.read_text(encoding="utf-8")
     pontes = re.search(r"const PONTES_POR_ADAPTADOR = ([\d.]+);", desenho)

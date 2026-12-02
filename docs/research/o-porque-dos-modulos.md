@@ -10,7 +10,7 @@ Quem for acrescentar história a um módulo acrescenta aqui, na seção dele, e 
 curta: a catraca `scripts/check_docstring_longa.py` só deixa o total de linhas em docstrings de mais
 de dez linhas descer.
 
-Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas).
+Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar).
 
 ## identity
 
@@ -2840,4 +2840,90 @@ Os valores são os que já valiam em cada módulo; este arquivo só lhes deu o d
   só enfileira pedido no controlador USB compartilhado (`PISO_DE_ESCRITA_DO_CABO_SEC`, A-VIBRACAO-DO-JOGO-NAO-ESPERA-
   O-SONO-DA-VOLTA-01); publicar um estado do mesmo controle em menos de 4 ms não diz nada novo
   (`INTERVALO_MINIMO_DA_VOLTA_S` do fio de entrada e `INTERVALO_MINIMO_S` do servidor DSU).
+~~~~
+
+## a_ponte_em_fatias_no_ar
+
+`scripts/ensaios/a_ponte_em_fatias_no_ar.py (docstring do módulo)`. O ensaio que conta a ponte em fatias no ar, com a cura do sinal automático e da janela de saída parada (02/12/2026).
+
+~~~~text
+a_ponte_em_fatias_no_ar.py — quanto a ponte tira do ar de um adaptador, medido por deslocamento.
+
+A-PONTE-SE-CONTA-EM-FATIAS-NO-AR-01 (09/10/2026).
+
+A PERGUNTA
+----------
+Quantas fatias por segundo uma ponte (o ``0x36`` de 93,75 relatórios/s) tira de um
+adaptador? O tipo do pacote no ar (3-DH3 de 3 fatias ou 2-DH5 de 5) não se vê pelo
+HCI do host; o que se vê é o que a ponte TIRA da entrada, que é elástica e ocupa
+todo o ar que sobra. Então o custo sai do deslocamento::
+
+    D(p) = 2 x (soma dos Hz de movimento com 0 pontes - soma com p pontes)
+
+em fatias por segundo, por adaptador (cada relatório de entrada custa 2 fatias,
+``radio_da_mesa.FATIAS_POR_RELATORIO_DE_ENTRADA``). Do custo por ponte, ``D(p)/p``,
+saem os dois ``k`` candidatos: o do modelo LÍQUIDO (o do mapa do rádio,
+``(k - 1) x 93,75``) e o do BRUTO (``(k + 1) x 93,75``). Quem decide qual vale é o
+``k`` que cai num pacote que existe (3 ou 5).
+
+O QUE ELE FAZ, NO APARELHO
+--------------------------
+Roda com o daemon NO AR: a ponte vive nele. Num adaptador escolhido, com os
+controles que estiverem nele, sobe 0, 1 e 2 pontes tocando sinal no nó de som de
+cada controle (a ponte sob demanda sobe com som), e em cada passo lê, por janela
+(30 s, os 5 primeiros descartados): o Hz de movimento de cada controle (o
+``state_full``, que vem do evdev e nunca do ``poll.tick``), a entrada e a saída
+do adaptador (um ``MedidorDeAr`` PRÓPRIO, ``HCIGETDEVINFO``), o papel mestre de
+cada enlace e as pontes que o daemon diz de pé. Antes do primeiro passo ele acha
+o sinal mais baixo que mantém a ponte de pé, para a carga não ser sensação. O «auto» nunca tenta
+o silêncio digital (a bomba não escreve o silêncio: a ponte fica de pé e nada vai ao ar; a medida
+de 01/12/2026 saiu assim, com a saída parada em ~45 ACL/s nas três janelas). E a janela com ponte
+cuja saída não sobe ao menos ``SAIDA_MINIMA_POR_PONTE`` por ponte (metade dos 93,75 relatórios/s)
+sobre a janela sem ponte é inválida, com o motivo escrito.
+
+Não escreve nada no controle nem no ``~/.config``. Nenhum endereço sai: o
+adaptador é «1», «2» pela ordem do endereço, o controle é «controle 1..4», e o
+nome do nó de som nunca é impresso.
+
+CONTROLE NEGATIVO
+-----------------
+O ``medir`` fecha a sessão com mais uma janela de 0 pontes. Duas janelas sem ponte têm de dar o mesmo
+Hz: a diferença, em fatias por segundo, é o ruído da medida, e ``conferir`` reprova a tabela gravada
+cujo ruído passa de ``RUIDO_MAXIMO_DO_ZERO`` (um quarto do custo da menor ponte possível) ou que não
+tem as duas janelas. ``--sem-controle-negativo`` a tira.
+
+A ESCADA ALÉM DO TETO
+---------------------
+``--alem-do-teto`` deixa pedir mais pontes que ``radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO``: sobe uma por vez e para
+na primeira queda, anotando em ``ate_cair_s`` o segundo em que a ponte caiu (``None`` se não caiu).
+Queda aqui é resultado, e nenhum jogo roda junto; o daemon segue com o governador ligado.
+
+RECUSA
+------
+Sem ``--medir`` (só descreve o plano); com mais pontes que
+``radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO`` (em 22/09/2026 a terceira derrubou os quatro
+controles; em 02/12/2026 as quatro ficaram de pé), a menos que ``--alem-do-teto``; com o daemon fora do ar; com jogo aberto; com mais pontes que
+controles no adaptador.
+
+USO
+---
+    a_ponte_em_fatias_no_ar.py medir --adaptador 1 --rotulo "porta direta" --saida x.jsonl --medir
+    a_ponte_em_fatias_no_ar.py resumo x.jsonl [--md]
+    a_ponte_em_fatias_no_ar.py gravar x.jsonl     # a tabela vira tests/fixtures/.../medido.json
+    a_ponte_em_fatias_no_ar.py conferir           # a constante, o CSV e o desenho seguem a tabela
+
+Gravada a tabela, o ``FATIAS_DA_PONTE``, a procedência da linha do ``k`` no
+``docs/data/orcamento-de-ar.csv`` e o ``MARGINAL_DA_PONTE`` do mapa do rádio têm de
+dizer o ``k`` que a tabela mede, e a régua cobra.
+
+OS INTERRUPTORES (trocar X por Y no ensaio sem editar código)
+-------------------------------------------------------------
+``--sem-controle-negativo``, ``--alem-do-teto``, ``--janela`` / ``HEFESTO_PONTE_JANELA_S`` (30), ``--descarte`` /
+``HEFESTO_PONTE_DESCARTE_S`` (5), ``--pontes`` / ``HEFESTO_PONTE_PONTES`` («0,1,2»),
+``--sinal`` / ``HEFESTO_PONTE_SINAL_DBFS`` («auto», ou um nível como «-60»), e no
+resumo ``--k`` / ``HEFESTO_PONTE_K`` (o ``k`` que a previsão usa; o padrão é o
+``FATIAS_DA_PONTE`` do produto) e ``--controles`` / ``HEFESTO_PONTE_CONTROLES`` (4: com
+quantos controles no adaptador a última linha conta as pontes que cabem).
+
+As réguas: ``tests/unit/test_a_ponte_se_conta_em_fatias_no_ar.py``.
 ~~~~

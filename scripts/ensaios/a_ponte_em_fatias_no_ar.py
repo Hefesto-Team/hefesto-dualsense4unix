@@ -1,80 +1,13 @@
 #!/usr/bin/env python3
 """a_ponte_em_fatias_no_ar.py — quanto a ponte tira do ar de um adaptador, medido por deslocamento.
 
-A-PONTE-SE-CONTA-EM-FATIAS-NO-AR-01 (09/10/2026).
-
-A PERGUNTA
-----------
-Quantas fatias por segundo uma ponte (o ``0x36`` de 93,75 relatórios/s) tira de um
-adaptador? O tipo do pacote no ar (3-DH3 de 3 fatias ou 2-DH5 de 5) não se vê pelo
-HCI do host; o que se vê é o que a ponte TIRA da entrada, que é elástica e ocupa
-todo o ar que sobra. Então o custo sai do deslocamento::
-
-    D(p) = 2 x (soma dos Hz de movimento com 0 pontes - soma com p pontes)
-
-em fatias por segundo, por adaptador (cada relatório de entrada custa 2 fatias,
-``radio_da_mesa.FATIAS_POR_RELATORIO_DE_ENTRADA``). Do custo por ponte, ``D(p)/p``,
-saem os dois ``k`` candidatos: o do modelo LÍQUIDO (o do mapa do rádio,
-``(k - 1) x 93,75``) e o do BRUTO (``(k + 1) x 93,75``). Quem decide qual vale é o
-``k`` que cai num pacote que existe (3 ou 5).
-
-O QUE ELE FAZ, NO APARELHO
---------------------------
-Roda com o daemon NO AR: a ponte vive nele. Num adaptador escolhido, com os
-controles que estiverem nele, sobe 0, 1 e 2 pontes tocando sinal no nó de som de
-cada controle (a ponte sob demanda sobe com som), e em cada passo lê, por janela
-(30 s, os 5 primeiros descartados): o Hz de movimento de cada controle (o
-``state_full``, que vem do evdev e nunca do ``poll.tick``), a entrada e a saída
-do adaptador (um ``MedidorDeAr`` PRÓPRIO, ``HCIGETDEVINFO``), o papel mestre de
-cada enlace e as pontes que o daemon diz de pé. Antes do primeiro passo ele acha
-o sinal mais baixo que mantém a ponte de pé (o silêncio digital não conta: a
-bomba não escreve o silêncio), para a carga não ser sensação.
-
-Não escreve nada no controle nem no ``~/.config``. Nenhum endereço sai: o
-adaptador é «1», «2» pela ordem do endereço, o controle é «controle 1..4», e o
-nome do nó de som nunca é impresso.
-
-CONTROLE NEGATIVO
------------------
-O ``medir`` fecha a sessão com mais uma janela de 0 pontes. Duas janelas sem ponte têm de dar o mesmo
-Hz: a diferença, em fatias por segundo, é o ruído da medida, e ``conferir`` reprova a tabela gravada
-cujo ruído passa de ``RUIDO_MAXIMO_DO_ZERO`` (um quarto do custo da menor ponte possível) ou que não
-tem as duas janelas. ``--sem-controle-negativo`` a tira.
-
-A ESCADA ALÉM DO TETO
----------------------
-``--alem-do-teto`` deixa pedir mais pontes que ``radio_da_mesa.N_MAX_PONTES``: sobe uma por vez e para
-na primeira queda, anotando em ``ate_cair_s`` o segundo em que a ponte caiu (``None`` se não caiu).
-Queda aqui é resultado, e nenhum jogo roda junto; o daemon segue com o governador ligado.
-
-RECUSA
-------
-Sem ``--medir`` (só descreve o plano); com mais pontes que
-``radio_da_mesa.N_MAX_PONTES`` (a terceira derrubou os quatro controles em
-22/09), a menos que ``--alem-do-teto``; com o daemon fora do ar; com jogo aberto; com mais pontes que
-controles no adaptador.
-
-USO
----
-    a_ponte_em_fatias_no_ar.py medir --adaptador 1 --rotulo "porta direta" --saida x.jsonl --medir
-    a_ponte_em_fatias_no_ar.py resumo x.jsonl [--md]
-    a_ponte_em_fatias_no_ar.py gravar x.jsonl     # a tabela vira tests/fixtures/.../medido.json
-    a_ponte_em_fatias_no_ar.py conferir           # a constante, o CSV e o desenho seguem a tabela
-
-Gravada a tabela, o ``FATIAS_DA_PONTE``, a procedência da linha do ``k`` no
-``docs/data/orcamento-de-ar.csv`` e o ``MARGINAL_DA_PONTE`` do mapa do rádio têm de
-dizer o ``k`` que a tabela mede, e a régua cobra.
-
-OS INTERRUPTORES (trocar X por Y no ensaio sem editar código)
--------------------------------------------------------------
-``--sem-controle-negativo``, ``--alem-do-teto``, ``--janela`` / ``HEFESTO_PONTE_JANELA_S`` (30), ``--descarte`` /
-``HEFESTO_PONTE_DESCARTE_S`` (5), ``--pontes`` / ``HEFESTO_PONTE_PONTES`` («0,1,2»),
-``--sinal`` / ``HEFESTO_PONTE_SINAL_DBFS`` («auto», ou um nível como «-60»), e no
-resumo ``--k`` / ``HEFESTO_PONTE_K`` (o ``k`` que a previsão usa; o padrão é o
-``FATIAS_DA_PONTE`` do produto) e ``--controles`` / ``HEFESTO_PONTE_CONTROLES`` (4: com
-quantos controles no adaptador a última linha conta as pontes que cabem).
-
-As réguas: ``tests/unit/test_a_ponte_se_conta_em_fatias_no_ar.py``.
+Sobe as pontes pedidas uma a uma num adaptador, mede a entrada de cada controle e a saída do
+adaptador em cada janela, e grava a tabela (jsonl). O sinal «auto» é o mais baixo que mantém a ponte
+de pé e nunca é o silêncio digital; a janela com ponte cuja saída não sobe ``SAIDA_MINIMA_POR_PONTE``
+por ponte é inválida, com o motivo. Sem ``--medir`` só descreve o plano; acima de
+``radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO`` pontes, só com ``--alem-do-teto``. A pergunta, a
+conta, a escada além do teto e as recusas: ``docs/research/o-porque-dos-modulos.md``, seção
+``a_ponte_em_fatias_no_ar``.
 """
 from __future__ import annotations
 
@@ -111,7 +44,8 @@ VERSAO = 1
 JANELA_S = 30.0
 DESCARTE_S = 5.0
 PONTES_PEDIDAS = (0, 1, 2)
-SINAIS_TENTADOS: tuple[float | None, ...] = (None, -60.0, -40.0, -20.0)
+SINAIS_TENTADOS: tuple[float, ...] = (-60.0, -40.0, -20.0)
+SAIDA_MINIMA_POR_PONTE = rm.HZ_DA_PONTE / 2
 ESPERA_DA_PONTE_S = 4.0
 FRACAO_DE_PE = 0.9
 
@@ -122,8 +56,8 @@ CONSUMIDOR_DO_K = "fatias por relatório de ponte (k)"
 
 RECUSA_SEM_MEDIR = "sem --medir: só descrevo o plano, nada toca"
 RECUSA_TRES_PONTES = (
-    f"o ensaio para em {rm.N_MAX_PONTES} pontes por adaptador: a terceira derrubou os "
-    "quatro controles em 22/09"
+    f"o ensaio para em {rm.PONTES_POR_ADAPTADOR_MEDIDO} pontes por adaptador, o que ficou de pé "
+    "na medida de 02/12/2026"
 )
 RECUSA_SEM_DAEMON = "o daemon não respondeu: a ponte vive nele, e sem ele não há o que medir"
 RECUSA_JOGO = "há jogo aberto: a medida sairia com o jogo dividindo o ar"
@@ -386,7 +320,7 @@ def recusas_do_pedido(pedido: Pedido) -> list[str]:
     motivos: list[str] = []
     if not pedido.medir:
         motivos.append(RECUSA_SEM_MEDIR)
-    if not pedido.alem_do_teto and any(p > rm.N_MAX_PONTES for p in pedido.pontes):
+    if not pedido.alem_do_teto and any(p > rm.PONTES_POR_ADAPTADOR_MEDIDO for p in pedido.pontes):
         motivos.append(RECUSA_TRES_PONTES)
     return motivos
 
@@ -611,11 +545,31 @@ def _nome_do_sinal(dbfs: float | str | None) -> str:
     return f"{dbfs:g} dBFS"
 
 
+def motivo_da_saida_parada(
+    pontes: int, saida: float | None, saida_sem_ponte: float | None,
+) -> str:
+    """Por que a janela com ponte não mede: a saída não subiu o mínimo por ponte. ``""`` = subiu,
+    ou não há como saber (sem ponte pedida, ou sem a leitura da saída)."""
+    if pontes <= 0 or saida is None:
+        return ""
+    subiu = saida - (saida_sem_ponte or 0.0)
+    pedido = SAIDA_MINIMA_POR_PONTE * pontes
+    if subiu >= pedido:
+        return ""
+    return (f"a saída subiu {subiu:.1f} ACL/s com {pontes} ponte(s), abaixo de {pedido:.1f}: "
+            "a ponte ficou de pé sem escrever")
+
+
 def medir_uma_janela(
     portas: Portas, *, adaptador: str, rotulo: str, uniqs: Sequence[str], pontes: int,
     endereco: str, sinal: str, janela_s: float, descarte_s: float,
+    saida_sem_ponte: float | None = None,
 ) -> Janela:
     """Uma janela: descarta o começo e lê por segundo; a média é o que fica.
+
+    ``saida_sem_ponte`` é a saída do adaptador na janela de 0 pontes da mesma sessão (``None`` =
+    não houve): sem subir ``SAIDA_MINIMA_POR_PONTE`` por ponte acima dessa saída, a janela com
+    ponte é inválida (a ponte de pé que não escreve nada não mede).
 
     ``ate_cair_s`` é o segundo, contado desde o começo do descarte, em que uma ponte que já tinha
     subido deixou de estar de pé; ``None`` se nenhuma caiu.
@@ -663,6 +617,9 @@ def medir_uma_janela(
     motivo = "" if valida else f"a ponte pedida ficou de pé em {segundos_de_pe} de {len(de_pe)} segundos"
     if valida and any(v is None for v in medias.values()):
         valida, motivo = False, "um controle sem Hz de movimento na janela"
+    falta = motivo_da_saida_parada(pontes, _media(tx), saida_sem_ponte)
+    if valida and falta:
+        valida, motivo = False, falta
     return Janela(
         adaptador=adaptador, rotulo=rotulo, controles=len(uniqs), pontes=pontes, hz=medias,
         acl_rx_por_s=_media(rx), acl_tx_por_s=_media(tx), mestre=mestre,
@@ -694,6 +651,7 @@ def medir(
         return 2
     nivel = None if isinstance(achado, str) else achado
     janelas: list[Janela] = []
+    sem_ponte: float | None = None
     passos = list(pedido.pontes)
     if controle_negativo and 0 in passos:
         passos.append(0)
@@ -703,11 +661,13 @@ def medir(
             janela = medir_uma_janela(
                 portas, adaptador=pedido.adaptador, rotulo=rotulo, uniqs=uniqs, pontes=p,
                 endereco=endereco, sinal=_nome_do_sinal(achado), janela_s=janela_s,
-                descarte_s=descarte_s)
+                descarte_s=descarte_s, saida_sem_ponte=sem_ponte)
         finally:
             for parar in paradas:
                 parar()
         janelas.append(janela)
+        if p == 0 and sem_ponte is None and janela.valida:
+            sem_ponte = janela.acl_tx_por_s
         with saida.open("a", encoding="utf-8") as arquivo:
             arquivo.write(json.dumps(janela.linha(), ensure_ascii=False) + "\n")
         portas.escrever(
@@ -779,7 +739,7 @@ def main(argv: Sequence[str] | None = None, portas: Portas | None = None) -> int
                   f"{'sem a segunda janela' if ruido is None else _br(ruido) + ' fatias/s'}")
         for adaptador, cabem in pontes_que_cabem(linhas, args.controles).items():
             print(f"adaptador {adaptador} · {args.controles} controle(s): cabem {cabem} ponte(s) "
-                  f"(teto {rm.N_MAX_PONTES})")
+                  f"(teto {rm.PONTES_POR_ADAPTADOR_MEDIDO})")
         return 0
     if args.comando == "gravar":
         print(f"gravada: {gravar(args.arquivo).relative_to(_RAIZ)}")

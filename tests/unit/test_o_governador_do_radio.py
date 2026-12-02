@@ -16,7 +16,7 @@ manda ceder na fonte quando o adaptador não escoa. Esta régua cobra:
    Sem vaga em lugar nenhum (R4), a ponte sobe marcada sozinha.
 5. **O DIÁRIO:** ``PONTE_SUBIU``/``PONTE_DESCEU`` com controle, adaptador e
    tipo — sem eles, ``diario_do_radio.pontes_de_pe`` não acha a ponte de pé.
-6. **UM DONO:** o limite é o ``N_MAX_PONTES`` do ``radio_da_mesa``, e o
+6. **UM DONO:** o limite é o ``PONTES_POR_ADAPTADOR_MEDIDO`` do ``radio_da_mesa``, e o
    ``state_full`` lê a amostra do governador.
 
 Nada aqui abre socket de Bluetooth, lê o sysfs real ou escreve no diário real:
@@ -140,6 +140,7 @@ def _governador(
         )
     onde = adaptadores or {}
     return gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor,
         adaptador_de=lambda uniq: onde.get(uniq, ADAPTADOR_A),
         registrar=registro,
@@ -248,6 +249,7 @@ def test_tres_pontes_que_alternam_nao_enchem_o_diario() -> None:
     relogio, registro = _Relogio(), _Diario()
     medidor = _AdaptadorQueEscoaDuas()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor, adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=registro, relogio=relogio,
     )
@@ -302,6 +304,7 @@ def test_saida_que_nao_se_sabe_nao_vira_deficit() -> None:
     """O contador parado com enlace de pé é «não sei», e não «zero pacotes»."""
     relogio, registro = _Relogio(), _Diario()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         medidor=_MedidorQueNaoSabe(),
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=registro,
@@ -343,6 +346,7 @@ def test_nao_sei_nao_anda_o_relogio_do_teto() -> None:
     relogio, registro = _Relogio(), _Diario()
     medidor = _MedidorQueTroca()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         medidor=medidor,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=registro,
@@ -434,6 +438,7 @@ def test_o_escritor_que_so_devolve_eagain_derruba_a_ponte_em_dois_segundos(
     caminho = tmp_path / "diario.jsonl"
     relogio = _Relogio()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=functools.partial(diario.registrar, caminho=caminho),
         relogio=relogio,
@@ -561,6 +566,7 @@ def test_as_pontes_no_diario_dizem_controle_adaptador_e_tipo(tmp_path: Path) -> 
     caminho = tmp_path / "diario.jsonl"
     relogio = _Relogio()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=lambda _u: ADAPTADOR_A,
         registrar=functools.partial(diario.registrar, caminho=caminho),
         relogio=relogio,
@@ -575,7 +581,7 @@ def test_as_pontes_no_diario_dizem_controle_adaptador_e_tipo(tmp_path: Path) -> 
 
 def test_o_limite_de_pontes_tem_um_dono_so() -> None:
     """O governador e o orçamento leem o MESMO número."""
-    assert gov.GovernadorDoRadio().n_max == radio_da_mesa.N_MAX_PONTES
+    assert gov.GovernadorDoRadio().n_max == radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO
 
 
 def test_no_modo_falso_o_governador_nao_mede_o_ar() -> None:
@@ -823,6 +829,7 @@ def test_a_ponte_que_nao_subiu_devolve_a_vaga_ao_descer(monkeypatch: pytest.Monk
     """``subir()`` falhou antes da thread: é o ``descer()`` que devolve a vaga."""
     relogio, registro = _Relogio(), _Diario()
     governador = gov.GovernadorDoRadio(
+        n_max=2,
         adaptador_de=lambda _u: ADAPTADOR_A, registrar=registro, relogio=relogio
     )
     vaga = governador.pedir_vaga(CONTROLE_1, "som")

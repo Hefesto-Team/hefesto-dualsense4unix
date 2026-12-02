@@ -219,9 +219,9 @@
     border-color:var(--purple);background:var(--sel-bg)}
   #v-sinal:checked ~ .passos .passo:nth-child(2) .n,
   #v-inicio:checked ~ .passos .passo:nth-child(3) .n{border-color:var(--purple)}
-  :root{--recuo-do-corpo:16px;--piso-da-vista:777px;--teto-da-vista:855px;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
+  :root{--recuo-do-corpo:0px;--piso-da-vista:777px;--teto-da-vista:100dvh;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
   body{padding:var(--recuo-do-corpo)}
-  .cx{width:min(100%,1600px);height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
+  .cx{width:100%;height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
 </style>
 <style id="base-comum">
 [data-dica]{cursor:help}
