@@ -298,6 +298,10 @@ NAO_SAO_DIVIDA: dict[str, str] = {
         "e o teste da régua exige que continue assim até alguém escrever o porquê"),
     "scripts/check_paridade_gtk_html.py::APOSENTADOS": (
         "os arquivos da janela GTK, aposentada pela decisão D-0609-GTK-LEVA-INTEIRA"),
+    "scripts/check_identidade_vem_de_cima.py::ISENCOES_DOS_GERADORES": (
+        "os nomes de cor que um gerador escreve sem desenhar controle de exemplo (texto que "
+        "explica a regra, o valor do gesto de teste e as cores que o lugar vazio da 10 pode "
+        "ganhar), cada um com a razão escrita na régua"),
     "scripts/medir_decisoes_sem_prova.py::ESTADOS_CONHECIDOS": (
         "o vocabulário do campo `estado` do CSV das decisões"),
     "scripts/validar-glifos.py::EXCECOES_DO_USUARIO": (
