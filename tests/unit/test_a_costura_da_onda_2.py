@@ -332,7 +332,7 @@ def test_o_governador_pergunta_o_nome_ao_dono_da_entrada(
         nomear=lambda e: gov.nome_da_porta(e, amostra=amostra),
     )
     assert recusa.frase == (
-        "A entrada Sala já tem 2 controles com som ou vibração. Há vaga em outro adaptador."
+        "A entrada Sala já tem 4 controles com som ou vibração. Há vaga em outro adaptador."
     )
 
 

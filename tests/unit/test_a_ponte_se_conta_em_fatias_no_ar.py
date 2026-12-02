@@ -104,6 +104,9 @@ class _Relogio:
         self.agora += s
 
 
+SAIDA_SEM_PONTE = 45.0
+
+
 class _Mesa:
     """O daemon de mentira: a ponte de um controle fica de pé enquanto toca sinal nele."""
 
@@ -138,8 +141,10 @@ class _Mesa:
             Enlace(handle=n, endereco=":".join(u[i:i + 2] for i in range(0, 12, 2)), tipo=1,
                    saida=False, estado=1, link_mode=1)
             for n, u in enumerate((UNIQ_1, UNIQ_2)))
+        de_pe = [u for u, d in self.tocando.items() if d is not None or self.silencio_levanta]
         return {ADAPTADOR: ArDoAdaptador(hci=0, endereco=ADAPTADOR, entrada_por_s=700.0,
-                                         saida_por_s=93.75, conexoes=enlaces)}
+                                         saida_por_s=SAIDA_SEM_PONTE + 93.75 * len(de_pe),
+                                         conexoes=enlaces)}
 
     def tocar(self, uniq: str, dbfs: float | None) -> Any:
         self.toques.append((uniq, dbfs))

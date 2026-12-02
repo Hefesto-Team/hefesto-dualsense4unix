@@ -26,6 +26,25 @@ from hefesto_dualsense4unix.profiles import formas_de_haptica as fh
 A, B, C, D = ("aa:bb:cc:00:00:0a", "aa:bb:cc:00:00:0b", "aa:bb:cc:00:00:0c", "aa:bb:cc:00:00:0d")
 
 
+def _a_ponte_passa_a_custar(monkeypatch: pytest.MonkeyPatch, fatias: float) -> None:
+    monkeypatch.setattr(rm.custo_da_ponte, "__defaults__", (rm.HZ_DA_PONTE, fatias))
+    monkeypatch.setattr(rm, "CUSTO_DA_PONTE_FATIAS_S", rm.custo_da_ponte())
+
+
+@pytest.fixture(autouse=True)
+def _o_mundo_de_duas_pontes_cheias(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A régua mede o MECANISMO (a formação, a falta, a repartição) num mundo em que o adaptador
+    leva duas pontes cheias com todo controle em ``HZ_QUE_ENGASGA``: as constantes medidas são
+    lidas na hora da conta, e os valores de verdade têm a régua deles (a de 02/12/2026)."""
+    monkeypatch.setattr(rm, "PONTES_POR_ADAPTADOR_MEDIDO", 2)
+    monkeypatch.setattr(pr, "PONTES_POR_ADAPTADOR_MEDIDO", 2)
+    monkeypatch.setattr(a08, "PONTES_POR_ADAPTADOR", 2)
+    monkeypatch.setattr(rm, "HZ_MINIMO_DE_ENTRADA_COM_PONTE", rm.HZ_QUE_ENGASGA)
+    monkeypatch.setattr(rm, "HZ_DA_PONTE_NO_DEGRAU", rm.HZ_DA_PONTE)
+    monkeypatch.setattr(rm, "CUSTO_DA_PONTE_FATIAS_S", rm.custo_da_ponte())
+    monkeypatch.setattr(rm, "ENTRADA_SATURADA_FATIAS_S", rm.AR_DO_ADAPTADOR_PORTA_DIRETA)
+
+
 def _controle(n: int, adaptador: str, ponte: str | None = None) -> dict[str, Any]:
     return {"transport": "bt", "connected": True, "uniq": f"aabbcc0000{n:02x}",
             "adaptador": adaptador, "ponte_do_radio": ponte}
@@ -69,12 +88,12 @@ def test_o_custo_mora_numa_constante_so_e_a_conta_inteira_acompanha(
     assert rm.adaptadores_que_a_formacao_pede(4) == 2
     planos = _planos(*(_controle(i, A) for i in range(2)), adaptadores=(A, B))
     assert pr.repartir_a_formacao(planos, atras_de_hub=[A, B]).cabe
-    monkeypatch.setattr(rm.custo_da_ponte, "__defaults__", (rm.HZ_DA_PONTE, 5.8))
+    _a_ponte_passa_a_custar(monkeypatch, 5.8)
     assert rm.adaptadores_que_a_formacao_pede(4) == 2
     assert rm.hz_por_controle_na_conta(1504.0, 2, cheias=2) == pytest.approx(
         (1504 - 2 * 4.8 * 93.75) / 2 / 2)
     assert not pr.repartir_a_formacao(planos, atras_de_hub=[A, B]).cabe
-    monkeypatch.setattr(rm.custo_da_ponte, "__defaults__", (rm.HZ_DA_PONTE, 7))
+    _a_ponte_passa_a_custar(monkeypatch, 7)
     assert rm.adaptadores_que_a_formacao_pede(4) == 4
 
 
@@ -156,7 +175,7 @@ def test_quem_divide_com_o_pro_pode_ficar_sem_lugar_pelo_hz() -> None:
 
 
 def test_a_recomendacao_nao_ignora_o_hub(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(rm.custo_da_ponte, "__defaults__", (rm.HZ_DA_PONTE, 5.8))
+    _a_ponte_passa_a_custar(monkeypatch, 5.8)
     planos = _planos(*(_controle(i, A) for i in range(2)), adaptadores=(A, B))
     assert pr.repartir_a_formacao(planos).cabe
     atras = pr.repartir_a_formacao(planos, atras_de_hub=[A, B])
@@ -840,9 +859,8 @@ def test_toda_contagem_da_aba_sai_do_mesmo_n_max(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(rm, "N_MAX_PELA_CAPACIDADE", True)
     campos = a08.campos_da_secao(cena)
     assert a08.n_max_do_lugar(cena, A) == 1
-    assert "1 de 1" in campos["radio-sala"]
-    assert "de 2" not in campos["radio-sala"]
-    assert campos["radio-sala"].count('class="vaga-ponte') == 1
+    assert "1 de 1 com som e vibração" in campos["radio-sala"]
+    assert "de 2 com som" not in campos["radio-sala"]
 
 
 def test_o_painel_de_mover_conta_pelo_mesmo_n_max(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -864,5 +882,4 @@ def test_o_n_max_da_tela_sai_do_dono_e_da_porta(monkeypatch: pytest.MonkeyPatch)
     assert a08.n_max_do_lugar(cena, A) == rm.PONTES_POR_ADAPTADOR_MEDIDO
     monkeypatch.setattr(rm, "N_MAX_PELA_CAPACIDADE", True)
     assert a08.n_max_do_lugar(cena, A) == 1
-    linha = a08.html_da_linha(cena["aparelhos"][0], cena)
-    assert "Som 1 de 1" in linha
+    assert "1 de 1 com som e vibração" in a08.campos_da_secao(cena)["radio-sala"]

@@ -426,7 +426,7 @@ def test_a_frase_da_recusa_diz_o_nome_e_nunca_o_endereco() -> None:
 def test_sem_nome_a_frase_diz_este_adaptador_e_nunca_o_endereco() -> None:
     """Quem não sabe o nome diz «este adaptador» — e um nome que traga um"""
     base = gov.Recusa(CONTROLE_3, ADAPTADOR_A, "som", gov.MOTIVO_CHEIO, (ADAPTADOR_B,))
-    esperada = "Este adaptador já tem 2 controles com som ou vibração. Há vaga em outro adaptador."
+    esperada = "Este adaptador já tem 4 controles com som ou vibração. Há vaga em outro adaptador."
     for nomear in (None, lambda _e: "", lambda e: e, lambda e: f"Adaptador {e.upper()}"):
         recusa = gov.Recusa(
             base.uniq, base.adaptador, base.tipo, base.motivo, base.vagas, nomear=nomear
@@ -437,7 +437,7 @@ def test_sem_nome_a_frase_diz_este_adaptador_e_nunca_o_endereco() -> None:
         nomear={ADAPTADOR_A: "Sala", "aa:bb:cc:00:00:c3": "Entrada 9"}.get,
     )
     assert com_nome.frase == (
-        "A entrada Sala já tem 2 controles com som ou vibração. Há vaga na Entrada 9."
+        "A entrada Sala já tem 4 controles com som ou vibração. Há vaga na Entrada 9."
     )
 
 
