@@ -527,13 +527,10 @@ class RotaDeSaida:
         return True
 
     def devolver_a_saida_de_um_no(self, sink_do_no: str) -> str:
-        """A saída padrão está no nó de um controle que ficou sem rota: devolve-a e diz a que sink.
+        """A saída padrão está no nó de um controle sem rota: devolve-a e diz a que sink.
 
-        Vai ao sink guardado, se ele ainda vive; sem ele, à saída medida
-        (:func:`saidas_de_volta`), nunca à primeira da lista. A memória NÃO se esquece aqui: a
-        devolução é provisória, o controle pode voltar, e o «Padrão» ainda deve achar a saída de
-        antes. ``""`` quando a saída padrão não é esse nó (de outra fonte, não se toca) ou não há
-        para onde devolver.
+        Ao sink guardado vivo, senão à medida (:func:`saidas_de_volta`); a memória fica, porque a
+        devolução é provisória. ``""`` se a saída padrão não é esse nó ou não há destino.
         """
         if not sink_do_no or self._padrao() != sink_do_no:
             return ""
@@ -553,10 +550,7 @@ class RotaDeSaida:
         return ""
 
     def repor_no_controle(self, sink_do_no: str, devolvida: str) -> bool:
-        """O controle voltou: a saída padrão que ele deixou volta ao nó dele, se ninguém a mudou.
-
-        Não grava a memória: a saída devolvida pode ser a medida, e não a de antes.
-        """
+        """O controle voltou: a saída deixada volta ao nó, se ninguém a mudou; a memória fica."""
         if not sink_do_no or not devolvida or self._padrao() != devolvida:
             return False
         if sink_do_no not in nomes_de_sinks(self._runner(["pactl", "list", "sinks", "short"])):
@@ -602,13 +596,10 @@ def _prioridade(objeto: Mapping[str, Any]) -> int:
 def saidas_de_volta(
     saida_curta: str, json_dos_sinks: str | None, fora: str
 ) -> list[tuple[str, str]]:
-    """Para onde devolver a saída padrão sem memória viva: ``[(sink, critério)]``, melhor antes.
+    """Para onde devolver a saída sem memória viva: ``[(sink, critério)]``, melhor antes. PURA.
 
-    Função PURA. Candidatas são as saídas que não são de controle nem desta casa. A ordem é
-    medida no JSON do `pactl`: a porta ativa que o servidor diz ligada (``available``, o HDMI
-    com a TV presente) antes da que ele não sabe; a porta desligada nunca; no empate, a
-    ``priority.session``. A ordem da lista só decide quando o JSON não responde (critério
-    ``ordem_da_lista``, dito no diário).
+    Fora as de controle e desta casa; pelo JSON, a porta ativa ligada antes da desconhecida, a
+    desligada nunca, e no empate a ``priority.session``. Sem JSON, a ordem da lista.
     """
     candidatas = [
         nome
@@ -711,8 +702,7 @@ def devolver_o_som_do_pc(
     numa mesa de quatro, o clique de um jogador não desfaz o do outro. Sem ``de``, o de
     antes: quem não sabe de controle nenhum (o ensaio da rota, a porta da CLI).
 
-    **COM ``de`` E SEM MEMÓRIA VIVA, O DESTINO É MEDIDO** (02/12/2026), por
-    :meth:`RotaDeSaida.devolver_a_saida_de_um_no`: a recusa prenderia o som no controle.
+    Com ``de`` e sem memória viva, o destino é medido (02/12/2026, ``devolver_a_saida_de_um_no``).
     """
     deste = ""
     if de:
