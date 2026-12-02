@@ -111,7 +111,7 @@ def test_o_gesto_e_o_rotulo_falam_a_mesma_coisa() -> None:
     from pacotes import a03_gatilhos
 
     assert a03_gatilhos._rotulo_do_modo("Off") == a03_gatilhos.ROTULO_DO_JOGO_DECIDE
-    assert "Desligado" not in a03_gatilhos.DICA_DO_MODO["Off"]
+    assert "Desligado" not in a03_gatilhos.descricao_do_modo("Off")
     assert a03_gatilhos._rotulo_do_modo("Rigid") == "Rígido"
 
 

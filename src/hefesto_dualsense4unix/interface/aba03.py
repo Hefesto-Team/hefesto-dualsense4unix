@@ -19,7 +19,6 @@ from hefesto_dualsense4unix.interface.pacotes.a03_gatilhos import (
     CAMPO_DO_PLASTICO,
     CLASSE_DO_CHIP,
     DEGRAUS_DA_FORCA,
-    DICA_DO_MODO,
     PREFIXO_DA_DICA_DA_IMERSAO,
     PREFIXO_DA_FAMILIA_DA_IMERSAO,
     PREFIXO_DO_SEU_ACIONAMENTO,
@@ -30,6 +29,7 @@ from hefesto_dualsense4unix.interface.pacotes.a03_gatilhos import (
     _cabeca_do_controle,
     _escapar,
     dica_da_imersao,
+    descricao_do_modo,
     familia_da_imersao,
     html_das_opcoes_de_imersao,
     nivel_da_forca,
@@ -48,15 +48,11 @@ from hefesto_dualsense4unix.interface.pacotes.meus_efeitos import (
 
 GL = monta_.GLIFO_DA_SECAO
 
-_SEM_DICA = [p.name for p in PRESETS if p.name not in DICA_DO_MODO]
-_DICA_ORFA = [n for n in DICA_DO_MODO if n not in {p.name for p in PRESETS}]
-if _SEM_DICA or _DICA_ORFA:
+_SEM_DICA = [p.name for p in PRESETS if not descricao_do_modo(p.name)]
+if _SEM_DICA:
     raise SystemExit(
-        f"ERRO: `DICA_DO_MODO` e `app/actions/trigger_specs.PRESETS` não falam dos\n"
-        f"mesmos modos. Sem dica: {_SEM_DICA or 'nenhum'} · dica órfã: "
-        f"{_DICA_ORFA or 'nenhuma'}.\n"
-        f"Um modo novo no produto precisa da frase que ESTA tela mostra; uma dica\n"
-        f"órfã é texto de um modo que o produto não tem mais.")
+        f"ERRO: `app/actions/trigger_specs.PRESETS` tem modo sem `description`: {_SEM_DICA}.\n"
+        f"A frase que ESTA tela mostra mora no spec; um modo novo no produto nasce com a frase.")
 
 ROT = {p.name: p.label for p in PRESETS}
 

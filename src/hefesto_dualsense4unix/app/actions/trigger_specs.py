@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from hefesto_dualsense4unix.profiles import sem_efeito
+
 
 @dataclass(frozen=True)
 class TriggerParamSpec:
@@ -56,18 +58,18 @@ def _frequency(default: int = 10, lo: int = 0) -> TriggerParamSpec:
 
 PRESETS: tuple[TriggerPresetSpec, ...] = (
     TriggerPresetSpec(
-        "Off", "Desligado", params=(),
-        description="Sem resistência.",
+        "Off", sem_efeito.ROTULO, params=(),
+        description="O jogo decide o gatilho; sem jogo, ele fica solto, como num controle comum.",
     ),
     TriggerPresetSpec(
         "Resistance", "Resistência",
         params=(_start(0, 9, 3), _force_0_8(5)),
-        description="Resistência constante a partir de uma posição.",
+        description="Peso firme a partir do ponto escolhido, sem estalo — pedal, alavanca, remada.",
     ),
     TriggerPresetSpec(
         "Weapon", "Disparo",
         params=(_start(0, 9, 2), _end(1, 9, 5), _force(0, 255, 200)),
-        description="Disparo de arma padrão.",
+        description="Resiste, estala e rearma sozinho a cada aperto: um tiro por aperto.",
     ),
     TriggerPresetSpec(
         "Bow", "Arco",
@@ -77,7 +79,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             TriggerParamSpec("force", "Força do arco", 0, 8, 6),
             TriggerParamSpec("snap", "Disparo", 0, 8, 7),
         ),
-        description="Tensão crescente com disparo ao soltar.",
+        description="Fica cada vez mais pesado até o fim do curso, e então solta de uma vez.",
     ),
     TriggerPresetSpec(
         "Galloping", "Galope",
@@ -88,7 +90,9 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             TriggerParamSpec("second_foot", "Pata 2", 0, 7, 7),
             _frequency(10),
         ),
-        description="Cadência de galope entre duas posições.",
+        description=(
+            "Batidas ritmadas enquanto o gatilho está apertado — cavalo correndo, motor pegando."
+        ),
     ),
     TriggerPresetSpec(
         "Machine", "Metralhadora",
@@ -98,7 +102,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             TriggerParamSpec("strength", "Força", 1, 8, 4),
             _frequency(40, lo=1),
         ),
-        description="Batidas rápidas enquanto o gatilho está apertado.",
+        description="Batidas rápidas e fortes enquanto apertado.",
     ),
     TriggerPresetSpec(
         "Vibration", "Vibração",
@@ -107,7 +111,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             TriggerParamSpec("amplitude", "Amplitude", 0, 8, 4),
             _frequency(40, lo=1),
         ),
-        description="Vibração contínua com amplitude e frequência.",
+        description="Treme o gatilho na frequência escolhida, sem opor força.",
     ),
     TriggerPresetSpec(
         "SlopeFeedback", "Rampa de força",
@@ -117,7 +121,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             TriggerParamSpec("start_strength", "Intensidade no início", 1, 8, 2),
             TriggerParamSpec("end_strength", "Intensidade no fim", 1, 8, 7),
         ),
-        description="Firmeza que varia em rampa entre duas posições.",
+        description="A força sobe em linha reta do início ao fim do curso.",
     ),
     TriggerPresetSpec(
         "MultiPositionFeedback", "Curva de força",
@@ -127,7 +131,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             )
             for i in range(10)
         ),
-        description="Intensidade customizada por cada uma das 10 posições.",
+        description="A força sobe em dez degraus ao longo do curso, do solto ao máximo.",
     ),
     TriggerPresetSpec(
         "MultiPositionVibration", "Vibração por posição",
@@ -140,7 +144,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
                 for i in range(10)
             ),
         ),
-        description="Vibração com perfil de amplitude por posição.",
+        description="Treme cada vez mais forte à medida que o gatilho afunda.",
     ),
     TriggerPresetSpec(
         "Custom", "Montar do zero",
@@ -154,8 +158,7 @@ PRESETS: tuple[TriggerPresetSpec, ...] = (
             ),
         ),
         description=(
-            "Avançado: envia os valores crus para o controle — 1 modo e 7 "
-            "forças."
+            "O modo e as sete forças em bytes crus, todos em zero: a base do efeito feito à mão."
         ),
     ),
 )
