@@ -1987,7 +1987,7 @@ def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
 
 
 def _pintar_os_primeiros_passos(piloto: Any, ctx: Any) -> None:
-    """A janela, a faixa e a página dos primeiros passos, por cima da aba aberta."""
+    """A janela e a página dos primeiros passos, por cima da aba aberta."""
     try:
         pacotes.primeiros_passos.pintar(piloto.ponte, piloto.pagina, ctx)
     except (AttributeError, RuntimeError) as erro:
