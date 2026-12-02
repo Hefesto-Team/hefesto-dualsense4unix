@@ -156,7 +156,7 @@ def test_ge_11_8_avisa_o_que_mudou(casa: _Casa) -> None:
     assert tag == "[WARN]", mensagem
     assert "GE-Proton11-8-x86_64" in mensagem
     assert "PROTON_SONY_AUTO_XINPUT=1" in mensagem and "lista por appid" in mensagem
-    assert "máscara escolhida" in mensagem
+    assert "modo escolhido" in mensagem
     assert "cat ~/.steam/steam/compatibilitytools.d/GE-Proton*/version" in mensagem
 
 
@@ -225,7 +225,7 @@ def test_o_jogo_na_lista_do_ge_e_avisado_pelo_nome(casa: _Casa) -> None:
     tag, mensagem = _linha(casa.amb, "ge-por-versao")
     assert tag == "[WARN]", mensagem
     assert "como XInput a Jogo Um" in mensagem and "como DualShock 4 a Jogo Dois" in mensagem
-    assert "Jogo Quatro" not in mensagem and "máscara Xbox" in mensagem
+    assert "Jogo Quatro" not in mensagem and "modo Xbox" in mensagem
 
 
 def test_o_jogo_da_lista_noutro_proton_nao_e_avisado(casa: _Casa) -> None:
