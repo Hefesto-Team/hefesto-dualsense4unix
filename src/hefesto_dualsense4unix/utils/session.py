@@ -833,19 +833,22 @@ _NAVEGACAO_INTERNA_FLAG_FILE = "navegacao_interna.flag"
 TIPOS_DE_NAVEGACAO = ("interna", "computador")
 
 
-def save_navegacao_interna(ligada: bool, tipo: str) -> bool:
-    """Guarda a Navegação Interna: ``{"ligada": bool, "tipo": "interna"|"computador"}``.
+def save_navegacao_interna(
+    ligada: bool, tipo: str, *, interna: bool = True, uso_geral: bool = True
+) -> bool:
+    """Guarda a Navegação Interna: ``{"ligada", "tipo", "interna", "uso_geral"}``.
 
-    A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01, decisão
-    ``D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA``: a Interna é da máquina e não do
-    perfil, e guarda a última escolha como o mouse guarda a dele. Molde do
-    ``save_keyboard_emulation``: os dois sentidos ficam escritos, e o I/O nunca
-    derruba o IPC; ``False`` = não gravou.
+    ``interna`` e ``uso_geral`` são duas das três pílulas de «Permitir navegação» (a Steam é o
+    ``big_picture.flag``). A Interna é da máquina e não do perfil
+    (``D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA``); o I/O nunca derruba o IPC; ``False`` = não
+    gravou.
     """
     with _gravando("navegacao_interna_nao_salvou", ligada=ligada) as gravacao:
         tipo_valido = tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0]
         flag = config_dir(ensure=True) / _NAVEGACAO_INTERNA_FLAG_FILE
-        escrever_inteiro(flag, json.dumps({"ligada": bool(ligada), "tipo": tipo_valido}) + "\n")
+        escrever_inteiro(flag, json.dumps({
+            "ligada": bool(ligada), "tipo": tipo_valido,
+            "interna": bool(interna), "uso_geral": bool(uso_geral)}) + "\n")
         logger.debug("navegacao_interna_salva", ligada=ligada, tipo=tipo_valido)
     return gravacao.gravou
 
@@ -872,6 +875,32 @@ def load_navegacao_interna() -> tuple[bool, str]:
         data.get("ligada") is not False,
         tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0],
     )
+
+
+def load_permitidas() -> tuple[bool, bool, bool]:
+    """``(interna, uso_geral, guardadas)``: as duas pílulas de «Permitir navegação» que moram aqui.
+
+    Sem as duas chaves, a escolha de antes de 01/12/2026 migra: a pílula da escolha antiga acesa e
+    as outras apagadas (o Big Picture ligado era a Steam; senão, o ``tipo`` guardado). Sem
+    escolha nenhuma, a de fábrica: as duas acesas. ``guardadas`` falso diz que há migração a
+    gravar: quem carrega a grava uma vez, para a Steam desligada depois não migrar de novo para
+    outra pílula.
+    """
+    try:
+        flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
+        data = (json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
+                if flag.exists() else None)
+    except Exception:
+        data = None
+    if isinstance(data, dict) and isinstance(data.get("interna"), bool) and isinstance(
+            data.get("uso_geral"), bool):
+        return data["interna"], data["uso_geral"], True
+    if load_big_picture():
+        return False, False, False
+    if not isinstance(data, dict) or data.get("tipo") not in TIPOS_DE_NAVEGACAO:
+        return True, True, data is None
+    tipo = data["tipo"]
+    return tipo == TIPOS_DE_NAVEGACAO[0], tipo == TIPOS_DE_NAVEGACAO[1], False
 
 
 _BIG_PICTURE_FLAG_FILE = "big_picture.flag"

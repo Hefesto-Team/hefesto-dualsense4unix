@@ -4,8 +4,9 @@
 Os controles aparecem pela cor do plástico (`blocos`); o que o desenho não endereça não se pinta.
 As linhas de botão gravam só a diferença do de fábrica em `Profile.button_actions`, e a página
 CARREGADA decide as palavras da «Função do teclado» (`_o_que_a_pagina_oferece`). O «Perfil Jogo -
-Navegação» e os gestos do PS moram no `maquina.json`; «Permitir navegação» escolhe a Interna, a
-Steam (o Big Picture) ou o Uso geral. O PS sozinho é a linha PS de «Os botões no computador».
+Navegação» e os gestos do PS moram no `maquina.json`; «Permitir navegação» acende e apaga, cada
+uma sozinha, a Interna, a Steam (o Big Picture) e o Uso geral. O PS sozinho é a linha PS de «Os
+botões no computador».
 
 Recusa na tela: `RuntimeError` e `ValueError` vão ao diário e o botão pisca `hef-recusou`.
 """
@@ -49,6 +50,18 @@ DO_PERMITIR: dict[str, tuple[str, str]] = {
     PERMITIR_STEAM: ("Steam", "A Steam navega com o controle, no Big Picture"),
     PERMITIR_USO_GERAL: ("Uso geral", "O controle vira mouse e teclado do computador"),
 }
+PERMITIDAS_DE_FABRICA = (PERMITIR_INTERNA, PERMITIR_USO_GERAL)
+QUEM_NENHUM = "nenhum"
+CAMPO_DA_STEAM = "steam-permitida"
+STEAM_ACESA = "acesa"
+STEAM_APAGADA = "apagada"
+
+
+def campo_da_pilula(valor: str) -> str:
+    """O endereço de uma pílula de «Permitir navegação» na página."""
+    return f"permitir-{valor}"
+
+
 PREFIXO_DA_VALIDADE = "vale-"
 PREFIXO_DA_LIBERDADE = "livre-"
 NA_STEAM_BIG_PICTURE = "big-picture"
@@ -67,12 +80,6 @@ PALAVRAS_DO_TECLADO: dict[bool, tuple[str, ...]] = {
     False: (TECLADO_DESATIVADO,),
 }
 
-TIPO_INTERNA = "interna"
-TIPO_COMPUTADOR = "computador"
-ROTULOS_DO_TIPO: dict[str, str] = {
-    TIPO_INTERNA: "Interna",
-    TIPO_COMPUTADOR: "Mouse e teclado",
-}
 
 def _navegacao(estado: dict[str, Any] | None) -> dict[str, Any]:
     """O bloco `navegacao` do `state_full` (o dono é o daemon), ou vazio."""
@@ -94,17 +101,35 @@ def na_steam_de_agora(estado: dict[str, Any] | None) -> str:
     return NA_STEAM_PADRAO if escolhido == NA_STEAM_PADRAO else NA_STEAM_BIG_PICTURE
 
 
-def tipo_de_navegacao(estado: dict[str, Any] | None) -> str:
-    """O tipo escolhido na lista. Sem o bloco do daemon, só o computador existe."""
-    tipo = _navegacao(estado).get("tipo")
-    return tipo if tipo in ROTULOS_DO_TIPO else TIPO_COMPUTADOR
+_CHAVE_DA_PILULA = {PERMITIR_INTERNA: "interna", PERMITIR_USO_GERAL: "uso_geral"}
 
 
-def permitir_de_agora(estado: dict[str, Any] | None) -> str:
-    """O botão aceso de «Permitir navegação»: a Steam com o Big Picture, senão o tipo guardado."""
-    if big_picture_ligado(estado):
-        return PERMITIR_STEAM
-    return PERMITIR_INTERNA if tipo_de_navegacao(estado) == TIPO_INTERNA else PERMITIR_USO_GERAL
+def pilula_acesa(estado: dict[str, Any] | None, valor: str) -> bool | None:
+    """A pílula de «Permitir navegação» acesa, pelo daemon; ``None`` sem o bloco (a tela não
+    afirma)."""
+    if valor == PERMITIR_STEAM:
+        return big_picture_ligado(estado)
+    acesa = _navegacao(estado).get(_CHAVE_DA_PILULA[valor])
+    return acesa if isinstance(acesa, bool) else None
+
+
+def quem_navega_os_botoes(estado: dict[str, Any] | None) -> str:
+    """De quem é a lista «Os botões»: do computador com o Uso geral aceso, da Steam com a pílula
+    Steam acesa e o Uso geral apagado, de ninguém com os dois apagados. Sem o bloco, a do
+    computador."""
+    if pilula_acesa(estado, PERMITIR_USO_GERAL) is not False:
+        return QUEM_HEFESTO
+    return QUEM_STEAM if pilula_acesa(estado, PERMITIR_STEAM) else QUEM_NENHUM
+
+
+def pilulas_de_agora(estado: dict[str, Any] | None) -> dict[str, Any]:
+    """Os campos de «Permitir navegação»: as três pílulas, de quem é a lista e o «Na Steam»."""
+    steam = pilula_acesa(estado, PERMITIR_STEAM)
+    return {
+        **{campo_da_pilula(v): pilula_acesa(estado, v) is True for v in DO_PERMITIR},
+        "quem-navega": quem_navega_os_botoes(estado),
+        CAMPO_DA_STEAM: STEAM_ACESA if steam else STEAM_APAGADA,
+    }
 
 
 def interna_ligada(estado: dict[str, Any] | None) -> bool:
@@ -612,8 +637,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     p = perfil.ativo_que_vale(st.get("active_profile"))
     mesa: dict[str, Any] = {
         "fita-chips": chips_da_fita(ctx.mesa),
-        "quem-navega": QUEM_STEAM if big_picture_ligado(st) else QUEM_HEFESTO,
-        PERMITIR: permitir_de_agora(st),
+        **pilulas_de_agora(st),
         "na-steam": na_steam_de_agora(st),
         "vel-cursor": rato.get("speed"),
         "vel-rolagem": rato.get("scroll_speed"),
@@ -860,31 +884,36 @@ def _mandar(p: Any, **params: Any) -> None:
         raise RuntimeError(recusa)
 
 
-@gesto("06-navegacao.html", PERMITIR, grava="navegacao.big_picture.set")
+@gesto("06-navegacao.html", PERMITIR, grava="navegacao.interna.set")
 def permitir_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Permitir navegação»: Interna, Steam ou Uso geral (N5, 16/10/2026).
+    """«Permitir navegação»: a pílula clicada (Interna, Steam ou Uso geral) acende ou apaga sozinha.
 
-    Os três botões tomaram o lugar de «Quem navega» e «Tipo de navegação», e gravam nos MESMOS
-    donos, da máquina e nunca do perfil: «Steam» liga o Big Picture; «Interna» e «Uso geral» o
-    desligam e guardam o tipo da navegação (`navegacao.interna.set`, a Interna ou o computador).
-    O interruptor do topo continua dono de ligar e desligar: nenhum dos três o toca.
+    01/12/2026: as três deixaram de ser uma escolha só e podem ficar acesas juntas; com mais de uma,
+    a janela da frente decide (o daemon, `navegacao_interna`). Os donos são da máquina e nunca do
+    perfil: a Steam é o Modo Big Picture (`navegacao.big_picture.set`), a Interna e o Uso geral
+    moram no `navegacao.interna.set`. O pedido é o contrário do que o daemon diz agora; sem o
+    bloco dele o gesto recusa em vez de chutar. O interruptor do topo continua dono de ligar e
+    desligar a Interna: nenhuma das três o toca.
     """
     escolhido = str(o.get("valor") or o.get("rotulo") or "").strip().lower()
     if escolhido not in DO_PERMITIR:
         raise ValueError(
             f"{PERMITIR}: não reconheci a opção escolhida ({escolhido!r}); as três são "
             + ", ".join(f"«{v}»" for v in DO_PERMITIR) + ".")
-    _big_picture(p, escolhido == PERMITIR_STEAM)
+    acesa = pilula_acesa(ctx.state, escolhido)
+    if acesa is None:
+        raise RuntimeError("o Hefesto não respondeu — a navegação ficou como estava")
     if escolhido == PERMITIR_STEAM:
+        _big_picture(p, not acesa)
         return None
-    tipo = TIPO_INTERNA if escolhido == PERMITIR_INTERNA else TIPO_COMPUTADOR
     try:
-        resposta = p.resultado("navegacao.interna.set", tipo=tipo, origin=MANUAL)
+        resposta = p.resultado(
+            "navegacao.interna.set", **{_CHAVE_DA_PILULA[escolhido]: not acesa}, origin=MANUAL)
     except RuntimeError as erro:
         raise RuntimeError(
-            "o Hefesto não respondeu — o tipo de navegação ficou como estava") from erro
+            "o Hefesto não respondeu — a navegação ficou como estava") from erro
     if isinstance(resposta, dict) and resposta.get("status") != "ok":
-        raise RuntimeError("o tipo de navegação ficou como estava")
+        raise RuntimeError("a navegação ficou como estava")
     return None
 
 
@@ -1300,16 +1329,6 @@ def _prova(nome: str, clique: dict[str, Any], chama: list[Any]) -> dict[str, Any
 _MOUSE = "mouse.emulation.set"
 _BIG_PICTURE = "navegacao.big_picture.set"
 PROVAS = [
-    _prova(PERMITIR, {"valor": PERMITIR_STEAM},
-           [("resultado", [_BIG_PICTURE], {"ligado": True, "origin": "manual"})]),
-    _prova(PERMITIR, {"valor": PERMITIR_INTERNA},
-           [("resultado", [_BIG_PICTURE], {"ligado": False, "origin": "manual"}),
-            ("resultado", ["navegacao.interna.set"],
-             {"tipo": TIPO_INTERNA, "origin": "manual"})]),
-    _prova(PERMITIR, {"valor": PERMITIR_USO_GERAL},
-           [("resultado", [_BIG_PICTURE], {"ligado": False, "origin": "manual"}),
-            ("resultado", ["navegacao.interna.set"],
-             {"tipo": TIPO_COMPUTADOR, "origin": "manual"})]),
     _prova("na-steam", {"valor": NA_STEAM_BIG_PICTURE},
            [("resultado", [_BIG_PICTURE],
              {"ligado": True, "na_steam": NA_STEAM_BIG_PICTURE, "origin": "manual"})]),

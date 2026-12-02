@@ -4996,25 +4996,30 @@ class IpcHandlersMixin:
     async def _handle_navegacao_interna_set(
         self, params: dict[str, Any]
     ) -> dict[str, Any]:
-        """Liga a Navegação Interna, ou troca o tipo («Interna» ou «Uso geral» da aba 06).
+        """Liga a Navegação Interna, troca o tipo, ou acende e apaga as pílulas da aba 06.
 
         A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01. Params: ``ligada`` bool
         (opcional; o interruptor «Status da navegação» no tipo Interna), ``tipo``
-        "interna"|"computador" (opcional; só grava o tipo), ``origin`` "manual"|"profile". Resposta:
-        ``{"status": "ok", "navegacao": {interna_ligada, tipo, foco}}``.
+        "interna"|"computador" (opcional; só grava o tipo), ``interna`` e ``uso_geral`` bool
+        (opcionais; as pílulas Interna e Uso geral de «Permitir navegação», cada uma sozinha),
+        ``origin`` "manual"|"profile". Resposta:
+        ``{"status": "ok", "navegacao": {interna_ligada, tipo, foco, interna, uso_geral}}``.
         """
-        ligada = params.get("ligada")
+        pedido = {k: params.get(k) for k in ("ligada", "interna", "uso_geral")}
+        for chave, valor in pedido.items():
+            if valor is not None and not isinstance(valor, bool):
+                raise ValueError(f"navegacao.interna.set: '{chave}' tem de ser boolean")
         tipo = params.get("tipo")
-        if ligada is not None and not isinstance(ligada, bool):
-            raise ValueError("navegacao.interna.set: 'ligada' tem de ser boolean")
         if tipo is not None and not isinstance(tipo, str):
             raise ValueError("navegacao.interna.set: 'tipo' tem de ser texto")
-        if ligada is None and tipo is None:
-            raise ValueError("navegacao.interna.set exige 'ligada' ou 'tipo'")
+        if tipo is None and all(v is None for v in pedido.values()):
+            raise ValueError(
+                "navegacao.interna.set exige 'ligada', 'tipo', 'interna' ou 'uso_geral'")
         definir = getattr(self.daemon, "definir_a_navegacao_interna", None)
         if not callable(definir):
             raise ValueError("daemon sem suporte à Navegação Interna")
-        bloco = definir(ligada=ligada, tipo=tipo, origin=origem_do_pedido(params))
+        bloco = definir(tipo=tipo, origin=origem_do_pedido(params),
+                        **{k: v for k, v in pedido.items() if v is not None})
         return {"status": "ok", "navegacao": dict(bloco)}
 
     async def _handle_navegacao_foco(self, params: dict[str, Any]) -> dict[str, Any]:

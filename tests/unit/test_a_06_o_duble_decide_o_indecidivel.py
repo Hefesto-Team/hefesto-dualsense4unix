@@ -115,6 +115,7 @@ ESTADO = {
     "keyboard_emulation": {"enabled": False, "osk_disponivel": False},
     "controllers": CONTROLES,
     "navegacao": {"interna_ligada": False, "tipo": "computador", "foco": False,
+                  "interna": False, "uso_geral": False,
                   "big_picture": {"ligado": True, "agindo": False, "quem_le": "hefesto"}},
     "freestyle_ligado": True,
     "paused": True,
