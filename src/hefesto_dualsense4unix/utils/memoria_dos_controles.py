@@ -379,7 +379,7 @@ INVENTARIO: tuple[Lugar, ...] = (
         "configuracao-inteira", "config", _C,
         "utils/xdg_paths.py:config_dir",
         USUARIO, CASA, COPIAR,
-        "perfis, jogos, máscaras, listas, preferências, o maquina.json — tudo",
+        "perfis, jogos, modos, listas, preferências, o maquina.json — tudo",
     ),
     Lugar(
         "configuracao-antiga", "config", "hefesto",

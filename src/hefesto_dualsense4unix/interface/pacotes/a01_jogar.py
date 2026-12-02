@@ -240,7 +240,7 @@ def _avisos_sem_outra_casa(ctx: Contexto) -> list[dict[str, str]]:
             fora.append(divergencia)
     except Exception as erro:
         fora.append({"selo": SELO_DO_ERRO,
-                     "texto": f"a divergência de máscara não respondeu "
+                     "texto": f"a divergência de modo não respondeu "
                               f"({type(erro).__name__}).",
                      "fonte": "home_actions.mascara_divergente_do_daemon"})
 
@@ -782,10 +782,9 @@ def _rotulo_da_mascara(mascara: str | None) -> str:
     """A máscara do produto na palavra do DESENHO — ``""`` quando não há."""
     from hefesto_dualsense4unix.integrations import ponte_escada
 
-    return {
-        ponte_escada.MASCARA_DUALSENSE: "DualSense",
-        ponte_escada.MASCARA_XBOX: "Xbox 360",
-    }.get(str(mascara or ""), "")
+    if mascara not in (ponte_escada.MASCARA_DUALSENSE, ponte_escada.MASCARA_XBOX):
+        return ""
+    return modos.rotulo_do_cartao(str(mascara))
 
 
 _ESCOLHA: dict[str, str] = {}
