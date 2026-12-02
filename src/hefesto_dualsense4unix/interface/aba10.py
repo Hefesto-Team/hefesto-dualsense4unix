@@ -1,6 +1,7 @@
 import sys, pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import collections
 import re
+from typing import get_args
 import onde
 from monta import monta, glifo, cor_da_zona, rotulo, botao_cinza, CSS_GLIFO, MESA, SEPARADOR, R
 
@@ -9,7 +10,7 @@ from hefesto_dualsense4unix.profiles.estilos_de_jogo import (
     ESTILOS as ESTILOS_DO_MOTOR,
 )
 from hefesto_dualsense4unix.profiles.estilos_de_jogo import estilos_a_vista
-from hefesto_dualsense4unix.profiles.schema import PRIORIDADE_MAXIMA
+from hefesto_dualsense4unix.profiles.schema import PRIORIDADE_MAXIMA, AlvoDoPerfil
 from hefesto_dualsense4unix.profiles.simple_match import (
     ROTULO_SO_QUANDO_ESCOLHER,
     SEPARADOR_DA_PROCEDENCIA,
@@ -1297,7 +1298,7 @@ def _conferir(html: str) -> None:
         exigir(gestos == ["duplicar", "novo", "remover", "ativar"],
                f"a barra de baixo não é Duplicar, Novo, Remover, Ativar: {gestos}")
     alvos = re.findall(r'data-hef-gesto="editor\.alvo" data-v="([^"]+)"', html)
-    exigir(alvos == ["jogos", "navegacao", "programas", "eventos"],
+    exigir(alvos == list(get_args(AlvoDoPerfil)),
            f"«Aplicar em» não tem os quatro lugares na ordem: {alvos}")
     exigir('class="campo so-eventos"' in html and 'hidden' not in
            re.search(r'<div class="campo so-eventos"[^>]*>', html).group(0),

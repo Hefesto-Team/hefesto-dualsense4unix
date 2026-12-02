@@ -26,3 +26,10 @@ fio.quadro_do_som,src/hefesto_dualsense4unix/integrations/haptica_bt.py:QUADROS_
 texto.nome_do_botao,docs/data/pecas-do-dualsense.csv,"[""'](X \(Cruz\)|Direcional [↑↓←→]|Share / Create|[LR][23] \(clic[^""']*|Touchpad \(clique\)|Botão PS)[""']"
 texto.frase_do_modo_de_gatilho,src/hefesto_dualsense4unix/app/actions/trigger_specs.py:PRESETS,\bDICA_DO_MODO\s*[:=]|Sem resistência\.|Batidas rápidas enquanto o gatilho está apertado|Avançado: envia os valores crus
 texto.palavra_do_transporte,src/hefesto_dualsense4unix/core/controller.py:PALAVRA_DO_TRANSPORTE,"[""']usb[""']\s*:\s*[""']cabo[""']|[""']bt[""']\s*:\s*[""']r[aá]dio[""']|[""']CABO[""']|^(CABO|RADIO)\s*(:[^=]*)?=\s*[""'](cabo|r[aá]dio)[""']"
+perfil.alvos_e_momentos,src/hefesto_dualsense4unix/profiles/schema.py:AlvoDoPerfil,"^\s*(ALVOS|EVENTOS)_DO_PERFIL\b[^=]*=\s*\(\s*([""']|$)"
+luz.bases_do_efeito,src/hefesto_dualsense4unix/profiles/schema.py:TODAS_AS_BASES_DA_LUZ,"^\s*(BASES_DA_LUZ|TODAS_AS_BASES_DA_LUZ|BASES_SEM_COR_DA_LUZ)\b[^=]*=\s*[\(\[]\s*([""']|$)"
+vibracao.padroes_dos_motores,src/hefesto_dualsense4unix/profiles/padroes_dos_motores.py:ESCOLHAS,"^\s*ESCOLHAS_DE_IMERSAO\b[^=]*=\s*\(|^\s*ESCOLHAS\b[^=]*=\s*\(\s*SEM_EFEITO\b"
+jogar.selos_da_coluna_atencao,src/hefesto_dualsense4unix/app/actions/jogar/painel.py:ORDEM_DA_GRAVIDADE,"^\s*ORDEM_DA_GRAVIDADE\b[^=]*=\s*\(\s*([""']|$)"
+estilos.sem_opiniao,src/hefesto_dualsense4unix/profiles/estilos_de_jogo.py:SEM_OPINIAO,"frozenset\(\{\s*[""'](nativo|personalizado)[""']"
+ativacao.tempos_e_faixas,src/hefesto_dualsense4unix/core/ativacao_de_botao.py:FAIXA_DO_LONGO_MS,"^\s*(longo_ms|duplo_ms|repete_apos_ms|repete_por_segundo)\b[^=]*=\s*(Field\(\s*default=)?\d"
+mouse.velocidades,src/hefesto_dualsense4unix/integrations/uinput_mouse.py:DEFAULT_MOUSE_SPEED,"^\s*(mouse_speed|mouse_scroll_speed)\s*:\s*int\s*=\s*\d|""mouse_(scroll_)?speed"",\s*\d"

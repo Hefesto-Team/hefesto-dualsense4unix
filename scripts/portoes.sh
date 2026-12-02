@@ -109,6 +109,8 @@ rapido|texto-enxuto|py|scripts/o-texto-enxuto.py --conferir --mudados|@sempre
 rapido|texto-enxuto-catraca|py|scripts/o-texto-enxuto.py --catraca|src/** scripts/o-texto-enxuto.py docs/data/o-texto-enxuto.json
 rapido|texto-enxuto-morde|pytest|tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py|scripts/catraca.py scripts/check_a_origem.py scripts/o-peso.py scripts/check_codigo_sem_comentario.py scripts/check_docstring_longa.py scripts/hooks/pre-commit scripts/neutralizar-o-texto.py scripts/o-texto-enxuto.py scripts/portoes.sh scripts/prosa_do_codigo.py scripts/validar-citacoes-de-linha.py .pre-commit-config.yaml .github/workflows/ci.yml docs/data/o-texto-enxuto.json pyproject.toml tests/unit/test_o_texto_enxuto_se_corrige_no_ato.py
 rapido|pulos-esperados|py|scripts/check_pulos_esperados.py|tests/** docs/data/pulos-esperados.csv scripts/check_pulos_esperados.py
+rapido|catalogos-do-perfil|py|scripts/check_catalogos_do_perfil.py|src/** scripts/check_catalogos_do_perfil.py
+rapido|catalogos-do-perfil-morde|pytest|tests/unit/test_portao_os_catalogos_do_perfil_tem_um_dono.py|scripts/check_catalogos_do_perfil.py tests/unit/test_portao_os_catalogos_do_perfil_tem_um_dono.py
 rapido|ruff|bin|ruff check src/ tests/|src/** tests/** pyproject.toml .gitignore
 completo|shellcheck|bin|shellcheck -S error scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh|scripts/*.sh scripts/ci/*.sh scripts/banco_de_prova/*.sh install.sh uninstall.sh
 completo|referencias-docs|py|scripts/validar-referencias-docs.py --all
