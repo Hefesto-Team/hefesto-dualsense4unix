@@ -3,7 +3,8 @@
 O pacote da 01 escreve o campo ``primeiros-passos`` (``FALTA`` ou ``PRONTO``) e a frase do que
 falta a partir da marca que o «Fazer depois» grava; enquanto falta, a carga da Jogar sai sem
 controle nenhum (o CSS da página apaga e trava o resto). O «Já medi todas» conclui, o reinício
-pendente só entra na frase, e o «Continuar» leva à página dos Primeiros passos. O lar é o
+pendente só entra na frase, e o «Continuar» leva à página dos Primeiros passos. Os gestos da
+Jogar recusam durante a espera (o teclado atravessa o ``pointer-events:none``). O lar é o
 ``tmp_path`` com os ``XDG_*`` desviados.
 """
 from __future__ import annotations
@@ -109,6 +110,31 @@ def test_o_reinicio_entra_na_frase_e_nao_segura_a_secao(tmp_path: Path) -> None:
     assert _secao() == (jogar.PRIMEIROS_PASSOS_FALTANDO, pp.FALTA_MEDIR_E_REINICIAR)
     pp.marcar(entradas=True)
     assert _secao()[0] == jogar.PRIMEIROS_PASSOS_PRONTOS
+
+
+class PonteDeMentira:
+    def __init__(self) -> None:
+        self.chamadas: list[str] = []
+
+    def chamar(self, metodo: str, **params: object) -> bool:
+        self.chamadas.append(metodo)
+        return True
+
+
+def test_o_resto_da_jogar_espera_tambem_pelo_teclado(tmp_path: Path) -> None:
+    _depois_do_fazer_depois([], tmp_path)
+    ponte = PonteDeMentira()
+    for nome in ("modo-xbox", "hefesto"):
+        fn = pacotes.gesto_da_pagina(PAGINA, nome)
+        assert fn is not None, nome
+        with pytest.raises(RuntimeError, match=pacotes.FRASE_DA_ESPERA):
+            fn(pacotes.Contexto(state={}), {}, ponte)
+    assert ponte.chamadas == []
+    _gesto("bv-medi-todas")
+    xbox = pacotes.gesto_da_pagina(PAGINA, "modo-xbox")
+    assert xbox is not None
+    xbox(pacotes.Contexto(state={}), {}, ponte)
+    assert "gamepad.emulation.set" in ponte.chamadas
 
 
 def test_so_a_jogar_espera(tmp_path: Path) -> None:

@@ -176,11 +176,11 @@ def gesto(pagina: str | tuple[str, ...], nome: str, *,
 
 
 def _guardado_na_pagina(pagina: str, nome: str, fn: Gesto) -> Gesto:
-    """O gesto com a recusa do Nativo daquela página na frente."""
+    """O gesto com a recusa do Nativo daquela página e a da aba em espera na frente."""
 
     @functools.wraps(fn)
     def guardado(ctx: Contexto, o: dict[str, Any], ipc: Any) -> Any:
-        recusa = recusa_no_nativo(pagina, nome, getattr(ctx, "state", None))
+        recusa = recusa_no_nativo(pagina, nome, getattr(ctx, "state", None)) or _na_espera(pagina)
         if recusa:
             raise RuntimeError(recusa)
         return fn(ctx, o, ipc)
@@ -1130,6 +1130,13 @@ def _so_hex(chave: str) -> str:
 
 
 MESA_EM_ESPERA: dict[str, Callable[[], bool]] = {}
+FRASE_DA_ESPERA = "Termine os Primeiros passos"
+
+
+def _na_espera(pagina: str) -> str | None:
+    """A recusa dos gestos da aba que espera (`MESA_EM_ESPERA`): pelo teclado também não passam."""
+    espera = MESA_EM_ESPERA.get(pagina)
+    return FRASE_DA_ESPERA if espera is not None and espera() else None
 
 
 def contexto_da_aba(pagina: str, ctx: Contexto) -> Contexto:
