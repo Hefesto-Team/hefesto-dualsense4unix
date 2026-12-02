@@ -602,16 +602,27 @@ def steam_input_exception_appid(
         sessao = _sessao_da_folha(folha, now)
     if sessao is not None and sessao in appids:
         return sessao
+    foco = appid_em_foco(daemon)
+    if foco is not None and foco in appids:
+        return foco
+    return None
+
+
+def appid_em_foco(daemon: Any | None) -> int | None:
+    """O appid do jogo Steam em foco: a janela de agora, ou a última quando a leitura é cega."""
     store = getattr(daemon, "store", None)
     wm_class = getattr(store, "window_detect_current_class", None)
     crua = wm_class if isinstance(wm_class, str) else None
     if _leitura_cega(crua):
         sticky = getattr(store, "window_detect_last_class", None)
         crua = sticky if isinstance(sticky, str) else None
-    foco = steam_appid_from_wm_class(crua)
-    if foco is not None and foco in appids:
-        return foco
-    return None
+    return steam_appid_from_wm_class(crua)
+
+
+def appid_do_jogo_da_vez(daemon: Any | None) -> int | None:
+    """O jogo que roda agora: o lançado pelo wrapper e vivo, senão o jogo Steam em foco."""
+    sessao = launch_session_appid()
+    return sessao if sessao is not None else appid_em_foco(daemon)
 
 
 def _modo_da_ponte(ponte: ponte_escada.Ponte) -> Any:
@@ -3740,6 +3751,8 @@ __all__ = [
     "_receitas_dos_jogos",
     "a_folha_do_relogio",
     "ambiente_do_lancamento",
+    "appid_do_jogo_da_vez",
+    "appid_em_foco",
     "arm_launch_profile",
     "armar_rematerializacao",
     "cobertura_total",

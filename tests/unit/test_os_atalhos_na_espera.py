@@ -343,7 +343,7 @@ def armar_o_ato_do_daemon(
         hotkey, "_disparar_piscada",
         lambda _d, _cor, *, modo: anotado.luz.append(("piscada", modo)) or True,
     )
-    monkeypatch.setattr(hotkey, "_appid_do_jogo_do_wrapper", lambda: None)
+    monkeypatch.setattr(hotkey, "_appid_do_jogo_da_vez", lambda _d: None)
     def _gravar_o_modo_escolhido(
         kind: str,
         *,

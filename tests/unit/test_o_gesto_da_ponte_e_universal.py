@@ -107,7 +107,7 @@ def _sem_relogio(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def _appid_fixo(monkeypatch: pytest.MonkeyPatch) -> None:
     """O gesto sozinho não sabe em que jogo está; quem sabe é o wrapper. A lista é de mentira."""
-    monkeypatch.setattr(hk, "_appid_do_jogo_do_wrapper", lambda: APPID)
+    monkeypatch.setattr(hk, "_appid_do_jogo_da_vez", lambda _d: APPID)
     lista: set[str] = set()
     monkeypatch.setattr(hk, "_o_jogo_na_lista_do_steam_input",
                         lambda appid: appid is not None and str(appid) in lista)
@@ -195,7 +195,7 @@ class TestOPuloSeAnuncia:
             pintadas.extend(cor for cor, _ in cores)
 
         monkeypatch.setattr(hk, "_sinalizar_lightbar", _espiao)
-        monkeypatch.setattr(hk, "_appid_do_jogo_do_wrapper", lambda: None)
+        monkeypatch.setattr(hk, "_appid_do_jogo_da_vez", lambda _d: None)
 
         d = _Daemon("dualsense")
         d.store.native_mode_active = True

@@ -132,3 +132,25 @@ def test_sem_jogo_da_vez_a_lista_nao_e_tocada(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(steam_input_do_modo, "a_vontade",
                         lambda *a: pytest.fail("a lista foi tocada sem jogo da vez"))
     hotkey._a_steam_segue_o_modo(SimpleNamespace(), None, hotkey.MODO_NATIVO)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize(
+    ("do_wrapper", "agora", "antes", "esperado"),
+    [(None, "steam_app_4242", None, 4242), (None, "unknown", "steam_app_4242", 4242),
+     (None, "firefox", "steam_app_4242", None), (777, "steam_app_4242", None, 777)],
+    ids=["em-foco", "leitura-cega", "fora-do-jogo", "wrapper-primeiro"],
+)
+def test_o_jogo_da_vez_do_gesto_inclui_o_jogo_aberto_sem_o_wrapper(
+    monkeypatch: pytest.MonkeyPatch, do_wrapper: int | None, agora: str, antes: str | None,
+    esperado: int | None,
+) -> None:
+    """O jogo aberto pela Steam sem o wrapper também sai da lista no Nativo e entra no Steam Input.
+
+    MORDIDA: devolver só o ``launch_session_appid`` deixa o jogo em foco fora do giro.
+    """
+    from hefesto_dualsense4unix.daemon import launch_env
+
+    monkeypatch.setattr(launch_env, "launch_session_appid", lambda **_k: do_wrapper)
+    daemon = SimpleNamespace(store=SimpleNamespace(
+        window_detect_current_class=agora, window_detect_last_class=antes))
+    assert hotkey._appid_do_jogo_da_vez(daemon) == esperado  # type: ignore[arg-type]

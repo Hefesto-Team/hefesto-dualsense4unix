@@ -535,11 +535,11 @@ async def _bloqueante(fazer: Callable[[], Any]) -> Any:
     return await asyncio.to_thread(fazer)
 
 
-def _appid_do_jogo_do_wrapper() -> int | None:
-    """O appid do jogo que o wrapper lançou e que ainda roda, ou None."""
-    from hefesto_dualsense4unix.daemon.launch_env import launch_session_appid
+def _appid_do_jogo_da_vez(daemon: DaemonProtocol) -> int | None:
+    """O jogo que roda agora (`launch_env.appid_do_jogo_da_vez`): do wrapper, ou Steam em foco."""
+    from hefesto_dualsense4unix.daemon.launch_env import appid_do_jogo_da_vez
 
-    return launch_session_appid()
+    return appid_do_jogo_da_vez(daemon)
 
 
 def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
@@ -565,7 +565,7 @@ def build_next_bridge_callback(daemon: DaemonProtocol) -> Any:
         store = getattr(daemon, "store", None)
         ultimo_aperto[0] += 1
         este_aperto = ultimo_aperto[0]
-        appid = _appid_do_jogo_do_wrapper()
+        appid = _appid_do_jogo_da_vez(daemon)
         atual = await _bloqueante(lambda: modo_da_barra(daemon, appid))
         jogo_no_controle = getattr(daemon, "display_authority", "unknown") == "game"
 
@@ -741,7 +741,7 @@ def gestos_dos_acessorios_valem(daemon: Any) -> Callable[[str | None], Any]:
     """``valem(de)`` dos gestos do PS: as opções da modificação de acessórios, ou None.
 
     Valem com o estado no barramento (``acessorios.estado``) e algum aparelho nele. No Modo
-    Nativo o tique congela antes dos atalhos, então só a opção «Gestos no Modo Nativo» os deixa.
+    Nativo os gestos são ouvidos, e só a opção «Gestos no Modo Nativo» os deixa valer.
     """
     from hefesto_dualsense4unix.core.events import EventTopic
     from hefesto_dualsense4unix.integrations.gestos_dos_acessorios import Opcoes

@@ -244,7 +244,7 @@ LISTA_DO_STEAM_INPUT: set[str] = set()
 def _sem_espera(monkeypatch: pytest.MonkeyPatch) -> None:
     """Zera as durações da lightbar — o teste mede ORDEM, não relógio — e tira o disco do gesto."""
     monkeypatch.setattr(hotkey_sub, "PULSO_SEG", 0.0)
-    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_do_wrapper", lambda: None)
+    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_da_vez", lambda _d: None)
     LISTA_DO_STEAM_INPUT.clear()
     monkeypatch.setattr(
         hotkey_sub, "_o_jogo_na_lista_do_steam_input",
@@ -346,7 +346,7 @@ async def test_no_nativo_o_gesto_vai_ao_steam_input_com_o_jogo_e_volta(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """Do Nativo o gesto sai: com jogo da vez vai ao Steam Input (o jogo entra na lista), dali
     ao Nintendo Pro (o jogo sai), e do Nintendo Pro ao Sony DualSense."""
-    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_do_wrapper", lambda: 4242)
+    monkeypatch.setattr(hotkey_sub, "_appid_do_jogo_da_vez", lambda _d: 4242)
     d = _FakeDaemon(flavor=None, native=True)
     gesto = build_next_bridge_callback(d)  # type: ignore[arg-type]
     await gesto()

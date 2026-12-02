@@ -153,9 +153,8 @@ def botoes_de_cada_controle(
        pergunta devolve None (o leitor nasce na volta seguinte da thread do
        hub), e a mão vem vazia nesse tique.
 
-    OS ATALHOS NÃO VALEM NO MODO NATIVO: o `_poll_loop` congela o tique antes deles
-    (`input_ready` com `not self._native_mode`), para o P1 e os outros (o beco do
-    `build_next_bridge_callback`); no congelado, só o tópico `botoes` das extensões lê daqui.
+    NO MODO NATIVO os atalhos seguem ouvidos, de todo controle, pelo ramo congelado do `_poll_loop`:
+    só o «Próximo modo» age ali (`hotkey._AtosDoGesto.fazer`), para o giro da barra ter volta.
 
     A chave é o MAC; a do dono do posto é None quando o backend não tem MAC
     (o `FakeController`). Nunca levanta: uma fonte que falha deixa a mão
