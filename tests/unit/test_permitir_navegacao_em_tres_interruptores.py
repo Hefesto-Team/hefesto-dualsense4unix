@@ -5,8 +5,8 @@ janela da frente decide. A pílula apagada não decide nada: a Interna apagada n
 P4, e o Uso geral apagado cala o mouse e o teclado do computador. A escolha de antes migra: a
 pílula da escolha antiga e o Uso geral acesos. O lar é de mentira pelo ``tests/conftest.py``.
 
-A MORDIDA: tire ``uso_geral_vale(self)`` do ``emu_active`` do laço, ou ``self.interna`` do
-``age()``.
+A MORDIDA: tire ``uso_geral_vale(self)`` do ``emu_active`` do laço, ``self.interna`` do
+``age()``, o Uso geral do ``_bloqueio_da_emulacao_de_desktop`` ou do ``digita`` do PS sozinho.
 """
 from __future__ import annotations
 
@@ -239,3 +239,42 @@ async def test_o_uso_geral_apagado_cala_o_mouse_e_o_teclado_do_computador(
     finally:
         daemon.stop()
         await tarefa
+
+
+class _DaemonDoBloqueio:
+    def __init__(self, uso_geral: bool) -> None:
+        self.config = DaemonConfig(mouse_emulation_enabled=True, keyboard_emulation_enabled=True)
+        self._mouse_device = MagicMock()
+        self._keyboard_device = MagicMock()
+        self._emulation_suppressed = False
+        self._navegacao_interna = dono.NavegacaoInterna(uso_geral=uso_geral)
+
+
+@pytest.mark.parametrize("uso_geral", [True, False])
+def test_o_estado_diz_que_o_mouse_e_o_teclado_param_sem_o_uso_geral(uso_geral: bool) -> None:
+    class _Eu(IpcHandlersMixin):
+        def __init__(self) -> None:
+            self.daemon = _DaemonDoBloqueio(uso_geral)  # type: ignore[assignment]
+
+    eu = _Eu()
+    esperado = None if uso_geral else "uso_geral_apagado"
+    assert eu._bloqueio_do_mouse() == esperado, "o estado diz que o mouse anda e o laço o calou"
+    assert eu._bloqueio_da_emulacao_de_desktop(enabled=True, device_ativo=True) == esperado
+
+
+@pytest.mark.parametrize("uso_geral", [True, False])
+def test_o_ps_sozinho_nao_digita_sem_o_uso_geral(
+    monkeypatch: pytest.MonkeyPatch, uso_geral: bool,
+) -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import hotkey
+
+    digitados: list[str] = []
+    monkeypatch.setattr(hotkey, "acao_do_ps_do_perfil", lambda _d: "KEY_F13")
+    monkeypatch.setattr(hotkey, "_o_ps_do_computador", lambda _d: None)
+    monkeypatch.setattr(hotkey, "_a_metade_da_maquina", lambda *_a: hotkey._NADA_DO_GESTO)
+    monkeypatch.setattr(hotkey, "_digitar_o_ps", lambda _d, token: digitados.append(token))
+    daemon = _DaemonDoBloqueio(uso_geral)
+    daemon.store = None  # type: ignore[attr-defined]
+    hotkey.build_ps_solo_callback(daemon)()  # type: ignore[arg-type]
+    assert digitados == (["KEY_F13"] if uso_geral else []), (
+        "o PS sozinho digitou no teclado do computador com o Uso geral apagado")

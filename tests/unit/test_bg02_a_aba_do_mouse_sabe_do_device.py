@@ -29,12 +29,12 @@ class _FakeLabel:
 def test_todo_motivo_que_o_daemon_emite_tem_traducao() -> None:
     """A régua contra a divergência silenciosa entre daemon e janela.
 
-    `_bloqueio_da_emulacao_de_desktop` emite estes quatro códigos, e são os
-    quatro que a tabela traduz. Um código novo do daemon sem linha aqui sai na
+    `_bloqueio_da_emulacao_de_desktop` emite estes códigos, e são os
+    que a tabela traduz. Um código novo do daemon sem linha aqui sai na
     tela como texto cru (`frase_da_recusa_do_mouse` é honesta nesse caso) — o
     que este teste impede é que ele sirva DUAS vezes, com dois vocabulários.
     """
-    do_daemon = {"desligada", "sem_device", "modo_jogo"}
+    do_daemon = {"desligada", "sem_device", "modo_jogo", "uso_geral_apagado"}
     assert do_daemon == set(BLOQUEIO_DO_MOUSE_EM_PORTUGUES), (
         "o vocabulário do daemon e o da janela divergiram: "
         f"{do_daemon ^ set(BLOQUEIO_DO_MOUSE_EM_PORTUGUES)}"

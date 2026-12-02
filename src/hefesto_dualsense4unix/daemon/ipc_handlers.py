@@ -25,7 +25,7 @@ from hefesto_dualsense4unix.daemon.ipc_rumble_policy import (
     apply_rumble_policy,
     uniq_do_alvo_de_output,
 )
-from hefesto_dualsense4unix.daemon.subsystems import recado_do_microfone
+from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
 from hefesto_dualsense4unix.integrations import sinal_da_barra as _sinal_da_barra
 from hefesto_dualsense4unix.integrations.no_do_vpad import (
     NO_DESCONHECIDO,
@@ -1871,8 +1871,8 @@ class IpcHandlersMixin:
         - `device_ativo`: o teclado virtual existe agora (`_keyboard_device`);
         - `despachando`: ele emitiria tecla NESTE instante (a conjunção completa do gate do poll
           loop);
-        - `bloqueio`: por que não emitiria: `"desligada"`, `"sem_device"`, `"modo_jogo"` ou `null`
-          quando emite;
+        - `bloqueio`: por que não emitiria: `"desligada"`, `"sem_device"`, `"modo_jogo"`,
+          `"uso_geral_apagado"` ou `null` quando emite;
         - `osk_disponivel` (TECLADO-QUE-NAO-DIGITA-01): há teclado na tela instalado na MÁQUINA;
           decide se o L3 abre algo e se há caminho para ESCREVER TEXTO com o controle.
 
@@ -1909,11 +1909,11 @@ class IpcHandlersMixin:
         mouse e teclado.
 
         Os dois são calados pela mesma conjunção (`lifecycle._poll_loop`: `emu_active = not
-        self._emulation_suppressed`); escrevê-la duas vezes faria as respostas divergirem. Entram
-        por parâmetro só `enabled` (flag de cada um) e `device_ativo`. Ordem: o interruptor, o
-        device, o jogo. Vocabulário (traduzido em
+        self._emulation_suppressed and uso_geral_vale(self)`); escrevê-la duas vezes faria as
+        respostas divergirem. Entram por parâmetro só `enabled` (flag de cada um) e `device_ativo`.
+        Ordem: o interruptor, o device, o jogo, o Uso geral. Vocabulário (traduzido em
         `app/actions/mouse_actions.BLOQUEIO_DO_MOUSE_EM_PORTUGUES`): `"desligada"`, `"sem_device"`,
-        `"modo_jogo"`.
+        `"modo_jogo"`, `"uso_geral_apagado"`.
         """
         daemon = self.daemon
         if not enabled:
@@ -1922,7 +1922,7 @@ class IpcHandlersMixin:
             return "sem_device"
         if bool(getattr(daemon, "_emulation_suppressed", False)):
             return "modo_jogo"
-        return None
+        return None if navegacao_interna.uso_geral_vale(daemon) else "uso_geral_apagado"
 
     def _bloqueio_do_mouse(self) -> str | None:
         """Por que o cursor NÃO andaria agora, ou `None` se ele anda (MOUSE-SEM-RAZÃO-01, BG-02).
