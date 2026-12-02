@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from hefesto_dualsense4unix.core.controller import IController, OutputSpec
+from hefesto_dualsense4unix.core.jogadores_na_mesa import JOGADORES_NA_MESA
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.core.trigger_effects import bloco_do_efeito, build_from_name
 from hefesto_dualsense4unix.daemon.state_store import StateStore
@@ -26,7 +27,7 @@ RATE_GLOBAL = 2000
 RATE_PER_IP = 1000
 SUPPORTED_VERSION = 1
 MAX_INSTRUCOES_POR_DATAGRAMA = 32
-INDICES_DE_JOGADOR = range(4)
+INDICES_DE_JOGADOR = range(JOGADORES_NA_MESA)
 
 DSX_TRIGGER_SIDES = {1: "left", 2: "right"}
 
