@@ -1,10 +1,12 @@
-"""O perfil do jogo aparece uma vez no seletor do Mapa, e as âncoras apontam o lugar dele.
+"""O perfil do jogo tem uma chave só no Mapa, o topo, e as âncoras apontam o lugar dele.
 
 O-PERFIL-DO-JOGO-APARECE-UMA-VEZ-NO-MAPA-01 (14/11/2026): com o jogo ativo, o nome dele saía no topo
 (a chave `nav`, o perfil que vale) e de novo em «Meus perfis», e o `#trocar` escolhia a segunda.
+Desde 02/12/2026 o Mapa não tem seletor de perfil: a chave é a da porta, e o cabeçalho diz onde
+grava.
 
-MORDIDA: tirar o filtro de «Meus perfis» (`_chave_no_seletor` no `_opcoes_do_perfil`) reprova o caso
-do jogo; devolver o `_chave_das_trocas` a `PERFIL + nome` reprova o caso da âncora.
+MORDIDA: tirar o `_chave_no_seletor` do `mapa_perfil` (o `_chave_de_agora`) reprova o caso do jogo;
+devolver o `_chave_das_trocas` a `PERFIL + nome` reprova o caso da âncora.
 """
 
 from __future__ import annotations
@@ -13,7 +15,6 @@ from tests.conftest import exigir_gi_real
 
 exigir_gi_real("o pacote do mapa do controle carrega o GTK")
 
-import re
 from typing import Any
 
 import pytest
@@ -52,27 +53,21 @@ def _disco(monkeypatch: pytest.MonkeyPatch) -> None:
     a13._largar()
 
 
-def _opcoes(ctx: Contexto) -> list[tuple[str, str]]:
-    return re.findall(r'<option value="([^"]*)">([^<]*)</option>', a13._opcoes_do_perfil(ctx))
-
-
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
-def test_com_o_jogo_ativo_o_nome_dele_aparece_uma_vez(mesa: str) -> None:
+def test_com_o_jogo_ativo_a_chave_dele_e_o_topo(mesa: str) -> None:
     ctx = _ctx(JOGO, MESAS[mesa])
-    opcoes = _opcoes(ctx)
-    assert [t for _v, t in opcoes].count(JOGO) == 1, opcoes
-    assert opcoes[0] == (a13.NAV, JOGO), "o perfil do jogo mora no topo"
-    assert (f"perfil:{OUTRO}", OUTRO) in opcoes, "os outros perfis seguem em «Meus perfis»"
+    assert a13._chave_no_seletor(ctx, f"perfil:{JOGO}") == a13.NAV, "o perfil do jogo mora no topo"
+    assert a13._chave_no_seletor(ctx, f"perfil:{OUTRO}") == f"perfil:{OUTRO}"
+    assert a13._mesa_da_edicao(ctx)["guarda-em"] == JOGO
 
 
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
-def test_as_ancoras_apontam_uma_opcao_que_existe_no_seletor(mesa: str) -> None:
+def test_as_ancoras_apontam_uma_chave_que_o_gesto_aceita(mesa: str) -> None:
     for ativo in (JOGO, OUTRO, FREESTYLE):
         ctx = _ctx(ativo, MESAS[mesa])
-        valores = {v for v, _t in _opcoes(ctx)}
         mesa_da_edicao = a13._mesa_da_edicao(ctx)
         for campo in ("ancora-trocar", "ancora-pac"):
-            assert mesa_da_edicao[campo] in valores, (ativo, campo, mesa_da_edicao[campo], valores)
+            assert a13._chave_valida(ctx, mesa_da_edicao[campo]), (ativo, campo, mesa_da_edicao)
 
 
 def test_o_trocar_abre_o_perfil_do_jogo_com_as_trocas_dele() -> None:
@@ -81,7 +76,7 @@ def test_o_trocar_abre_o_perfil_do_jogo_com_as_trocas_dele() -> None:
     assert chave == a13.NAV
     a13.mapa_perfil(ctx, {"valor": chave}, None)
     aberto = a13._mesa_da_edicao(ctx)
-    assert (aberto["nome"], aberto["mc-tipo"]) == (JOGO, "troca"), aberto
+    assert (aberto["guarda-em"], aberto["mc-tipo"]) == (JOGO, "troca"), aberto
 
 
 def test_o_gesto_com_a_chave_do_disco_do_jogo_cai_no_topo() -> None:
@@ -90,24 +85,24 @@ def test_o_gesto_com_a_chave_do_disco_do_jogo_cai_no_topo() -> None:
     assert a13._mesa_da_edicao(ctx)["perfil"] == a13.NAV
 
 
-def test_fora_do_jogo_o_freestyle_com_botao_proprio_segue_em_meus_perfis() -> None:
+def test_fora_do_jogo_o_freestyle_com_botao_proprio_abre_pelo_trocar() -> None:
     ctx = _ctx(FREESTYLE, MESAS["p1-radio"])
-    opcoes = _opcoes(ctx)
-    assert opcoes[0][0] == a13.NAV and opcoes[0][1] != FREESTYLE, opcoes
-    assert (f"perfil:{FREESTYLE}", FREESTYLE) in opcoes
     assert a13._mesa_da_edicao(ctx)["ancora-trocar"] == f"perfil:{FREESTYLE}"
+    a13.mapa_perfil(ctx, {"valor": f"perfil:{FREESTYLE}"}, None)
+    aberto = a13._mesa_da_edicao(ctx)
+    assert (aberto["perfil"], aberto["guarda-em"]) == (
+        f"perfil:{FREESTYLE}", a13.GUARDA_NO_FREESTYLE), aberto
 
 
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
-def test_o_perfil_aberto_antes_do_jogo_subir_segue_numa_opcao_do_seletor(mesa: str) -> None:
+def test_o_perfil_aberto_antes_do_jogo_subir_segue_numa_chave_valida(mesa: str) -> None:
     fora = _ctx(FREESTYLE, MESAS[mesa])
     a13.mapa_perfil(fora, {"valor": f"perfil:{JOGO}"}, None)
     assert a13._mesa_da_edicao(fora)["perfil"] == f"perfil:{JOGO}"
     no_jogo = _ctx(JOGO, MESAS[mesa])
-    valores = {v for v, _t in _opcoes(no_jogo)}
     aberto = a13._mesa_da_edicao(no_jogo)
-    assert aberto["perfil"] in valores, (aberto["perfil"], valores)
-    assert aberto["nome"] == JOGO, aberto
+    assert a13._chave_valida(no_jogo, aberto["perfil"]), aberto["perfil"]
+    assert aberto["guarda-em"] == JOGO, aberto
 
 
 @pytest.mark.parametrize("mesa", MESAS, ids=list(MESAS))
@@ -117,7 +112,7 @@ def test_o_que_nao_se_guardou_no_topo_fica_com_o_jogo_quando_ele_fecha(mesa: str
     a13._estado()["edicoes"] = {"cross": ("troca", "circle")}
     fora = _ctx(FREESTYLE, MESAS[mesa])
     aberto = a13._mesa_da_edicao(fora)
-    assert (aberto["perfil"], aberto["nome"]) == (f"perfil:{JOGO}", JOGO), aberto
+    assert (aberto["perfil"], aberto["guarda-em"]) == (f"perfil:{JOGO}", JOGO), aberto
     assert a13._estado()["edicoes"] == {"cross": ("troca", "circle")}
 
 

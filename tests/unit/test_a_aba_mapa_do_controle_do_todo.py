@@ -57,16 +57,9 @@ def test_cada_linha_tem_a_peca_do_usuario_no_desenho() -> None:
         assert f"mp-{item}" in pecas, f"a linha {b} não tem a peça mp-{item} no desenho"
 
 
-def test_o_perfil_tem_tres_grupos_e_os_moldes_com_o_nome_da_navegacao() -> None:
-    """Prova da D-1610-O-PERFIL-JOGO-NAVEGACAO-E-O-RESERVADO."""
-    doc = _doc()
-    seletor = re.search(r'<select[^>]*id="perfil".*?</select>', doc, flags=re.S)
-    assert seletor, "sem o seletor de perfil"
-    grupos = re.findall(r'<optgroup label="([^"]+)"', seletor.group(0))
-    assert grupos == ["Navegação", "Moldes"], grupos
-    moldes = re.search(r'<optgroup label="Moldes">(.*?)</optgroup>', seletor.group(0), flags=re.S)
-    assert moldes
-    assert re.findall(r">([^<]+)</option>", moldes.group(1)) == NOMES_SEM_EXTENSAO
+def test_os_moldes_tem_o_nome_da_navegacao_e_o_mapa_nao_tem_seletor_de_perfil() -> None:
+    """Prova da D-1610-O-PERFIL-JOGO-NAVEGACAO-E-O-RESERVADO; o seletor saiu em 02/12/2026."""
+    assert not re.search(r'<select[^>]*id="perfil"', _doc()), "o seletor de perfil voltou"
     assert [m.nome for m in loader.MOLDES_DE_PERFIL] == NOMES_DOS_MOLDES
     assert [m.nome for m in loader.moldes_a_vista()] == NOMES_SEM_EXTENSAO
 
@@ -180,20 +173,6 @@ def test_o_molde_mais_guardar_fora_do_jogo_nao_cria_perfil(mapa: Any) -> None:
     freestyle = loader.load_profile(loader.NOME_DO_PADRAO)
     assert freestyle.mouse is not None
     assert freestyle.mouse.point_and_click == f"perfil:{loader.NOME_DO_PADRAO}"
-
-
-def test_o_novo_perfil_com_botao_de_mouse_liga_o_mouse(mapa: Any) -> None:
-    """«+ Novo perfil…» com um botão que vira clique nasce com o mouse ligado."""
-    ctx = _ctx()
-    ctx.state["active_profile"] = loader.NOME_DO_PADRAO
-    mapa.mapa_perfil(ctx, {"valor": mapa.NOVO}, None)
-    mapa.mapa_nome(ctx, {"valor": "Clique novo"}, None)
-    mapa.mapa_botao(ctx, {"b": "r2"}, None)
-    mapa.mapa_escolher(ctx, {"v": f"{mapa.ACAO}:BTN_LEFT"}, None)
-    mapa.mapa_guardar(ctx, {}, MagicMock())
-    gravado = loader.load_profile("Clique novo")
-    assert gravado.button_actions["r2"] == "BTN_LEFT"
-    assert gravado.mouse is not None and gravado.mouse.enabled
 
 
 def test_voltar_ao_padrao_de_um_molde_devolve_o_molde_e_nao_o_esvazia(mapa: Any) -> None:

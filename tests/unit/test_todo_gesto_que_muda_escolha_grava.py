@@ -151,6 +151,7 @@ ATOS: dict[Chave, str] = {
     ("mapa-do-controle.html", "mapa-gravar-tecla"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-mover-com"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-padrao"): _RASCUNHO_DO_MAPA,
+    ("mapa-do-controle.html", "mapa-perfil"): _RASCUNHO_DO_MAPA,
     ("mapa-do-controle.html", "mapa-sequencia-gravar"):
         "sessão: o daemon ouve o controle até o segundo clique e a faixa de passos é rascunho "
         "da tela; quem grava no perfil é o «Guardar» do mapa, que declara `grava=`",
