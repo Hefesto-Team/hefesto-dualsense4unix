@@ -85,6 +85,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from hefesto_dualsense4unix.core.ds_output_report import SAIDA_L_FONE_R_ALTO_FALANTE
+from hefesto_dualsense4unix.core.jogadores_na_mesa import JOGADORES_NA_MESA, e_jogador_da_mesa
 
 RGB = tuple[int, int, int]
 
@@ -386,9 +387,9 @@ def as_quatro(estilo: str | Estilo) -> tuple[RGB, RGB, RGB, RGB]:
             "Nativo deixa a luz com o jogo. Perguntar a cor dele é perguntar o que não delegou.")
     escala = 1.0
     while escala <= ESCALA_MAXIMA:
-        cores = tuple(_variar(e.familia, i, escala) for i in range(4))
+        cores = tuple(_variar(e.familia, i, escala) for i in range(JOGADORES_NA_MESA))
         pior = min(_distancia(cores[i], cores[j])
-                   for i in range(4) for j in range(i + 1, 4))
+                   for i in range(JOGADORES_NA_MESA) for j in range(i + 1, JOGADORES_NA_MESA))
         if pior >= DISTANCIA_MINIMA:
             return cores  # type: ignore[return-value]
         escala += 0.2
@@ -401,8 +402,10 @@ def as_quatro(estilo: str | Estilo) -> tuple[RGB, RGB, RGB, RGB]:
 
 def cor_da_unidade(estilo: str | Estilo, jogador: int) -> RGB:
     """A cor daquele estilo para o jogador `1..4`."""
-    if not 1 <= jogador <= 4:
-        raise ValueError(f"jogador fora da mesa: {jogador} (a mesa é 1..4)")
+    if not e_jogador_da_mesa(jogador):
+        raise ValueError(
+            f"jogador fora da mesa: {jogador} (a mesa é 1..{JOGADORES_NA_MESA})"
+        )
     return as_quatro(estilo)[jogador - 1]
 
 
@@ -432,6 +435,6 @@ def luz_automatica(estilo: object, jogador: int | None,
     from hefesto_dualsense4unix.core.led_control import cor_automatica
 
     dono = estilo_que_pinta(estilo)
-    if dono is not None and jogador is not None and 1 <= int(jogador) <= 4:
+    if dono is not None and jogador is not None and e_jogador_da_mesa(int(jogador)):
         return cor_da_unidade(dono, int(jogador)), float(dono.brilho)
     return cor_automatica(jogador, tom_do_plastico), 1.0

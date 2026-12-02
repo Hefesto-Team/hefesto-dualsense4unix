@@ -39,6 +39,48 @@ def _razao(numerador: float, denominador: float):
     return casa
 
 
+def _inteiro(no: ast.AST) -> int | None:
+    valor = _numero(no)
+    return int(valor) if valor is not None and valor == int(valor) else None
+
+
+def _a_mesa_escrita_a_mao(no: ast.AST) -> bool:
+    if isinstance(no, ast.Tuple):
+        return [_inteiro(e) for e in no.elts] == [1, 2, 3, 4]
+    if isinstance(no, ast.Compare):
+        return (
+            len(no.ops) == 2
+            and _inteiro(no.left) == 1
+            and _inteiro(no.comparators[1]) == 4
+        )
+    if isinstance(no, ast.Call):
+        return (
+            isinstance(no.func, ast.Name)
+            and no.func.id == "range"
+            and len(no.args) == 1
+            and _inteiro(no.args[0]) == 4
+        )
+    if isinstance(no, ast.Assign | ast.AnnAssign):
+        alvos = [no.target] if isinstance(no, ast.AnnAssign) else no.targets
+        return any(
+            isinstance(a, ast.Name)
+            and a.id in {"SLOTS", "INDICES_DE_JOGADOR", "NUMEROS"}
+            and _inteiro(no.value) == 4
+            for a in alvos
+        )
+    return False
+
+
+def _as_vagas_do_gadget_escritas_a_mao(no: ast.AST) -> bool:
+    if not isinstance(no, ast.Assign | ast.AnnAssign):
+        return False
+    alvos = [no.target] if isinstance(no, ast.AnnAssign) else no.targets
+    return any(
+        isinstance(a, ast.Name) and a.id == "MAX_PADS_USB" and _inteiro(no.value) == 8
+        for a in alvos
+    )
+
+
 REGRAS = {
     "taxa-da-haptica": (
         frozenset({HAPTICA, BASE + "integrations/dualsense_bt_audio.py"}),
@@ -50,6 +92,20 @@ REGRAS = {
         _razao(1, 60),
     ),
     "teto-do-gatilho-e-da-haptica": (frozenset({RITMO}), _razao(1, 50)),
+    "jogadores-na-mesa": (
+        frozenset(
+            {
+                BASE + "core/jogadores_na_mesa.py",
+                BASE + "core/ds_output_report.py",
+                BASE + "mods/kit/hefesto_mod.py",
+            }
+        ),
+        _a_mesa_escrita_a_mao,
+    ),
+    "vagas-do-gadget-usb": (
+        frozenset({BASE + "core/jogadores_na_mesa.py"}),
+        _as_vagas_do_gadget_escritas_a_mao,
+    ),
     "piso-da-volta": (frozenset({RITMO}), lambda no: _constante(0.004)(no) or _razao(1, 250)(no)),
 }
 
@@ -63,7 +119,7 @@ def ocorrencias(raiz: Path) -> list[tuple[str, int, str]]:
             for regra, (donos, casa) in REGRAS.items():
                 if relativo not in donos and casa(no):
                     achados.append((relativo, no.lineno, regra))
-    return achados
+    return sorted(achados)
 
 
 def _arvore(tmp_path: Path, **arquivos: str) -> Path:
@@ -80,6 +136,8 @@ def test_a_regua_acha_o_numero_do_fio_escrito_fora_do_dono(tmp_path: Path) -> No
         modulo=(
             "TAXA = 48_000\nHZ = 93.75\nOK = 4800\nA = 1.0 / 60.0\nB = 1.0 / 50.0\n"
             "C = 0.004\nD = 1.0 / 250.0\nE = 1.0 / 30.0\n"
+            "SLOTS = 4\nX = (1, 2, 3, 4)\nOK = 1 <= n <= 5\nY = range(4)\n"
+            "Z = 1 <= n <= 4\nMAX_PADS_USB = 8\n"
         ),
     )
 
@@ -90,6 +148,11 @@ def test_a_regua_acha_o_numero_do_fio_escrito_fora_do_dono(tmp_path: Path) -> No
         (5, "teto-do-gatilho-e-da-haptica"),
         (6, "piso-da-volta"),
         (7, "piso-da-volta"),
+        (9, "jogadores-na-mesa"),
+        (10, "jogadores-na-mesa"),
+        (12, "jogadores-na-mesa"),
+        (13, "jogadores-na-mesa"),
+        (14, "vagas-do-gadget-usb"),
     ]
 
 
@@ -142,6 +205,31 @@ def test_o_ritmo_do_fio_chega_a_cada_modulo_pelo_dono() -> None:
     assert lifecycle.INTERVALO_MINIMO_DA_VOLTA_S == ritmo_do_fio.PISO_DA_VOLTA_S
     assert PISO_DE_ESCRITA_DO_CABO_SEC == ritmo_do_fio.PISO_DA_VOLTA_S
     assert uhid_gamepad._REPLICA_MIN_INTERVAL_S == ritmo_do_fio.PISO_DA_VOLTA_S
+
+
+def test_a_mesa_chega_a_cada_modulo_pelo_dono() -> None:
+    from hefesto_dualsense4unix.core import jogadores_na_mesa, protocolo_dsu
+    from hefesto_dualsense4unix.daemon import udp_server
+    from hefesto_dualsense4unix.daemon.subsystems import dsu
+    from hefesto_dualsense4unix.integrations import pad_usb
+    from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao
+    from hefesto_dualsense4unix.profiles import estilos_de_jogo, schema
+
+    mesa = jogadores_na_mesa.JOGADORES_NA_MESA
+    assert mesa == 4
+    assert jogadores_na_mesa.NUMEROS_DOS_JOGADORES == (1, 2, 3, 4)
+    assert protocolo_dsu.SLOTS == dsu.SLOTS == mesa
+    assert list(udp_server.INDICES_DE_JOGADOR) == list(range(mesa))
+    assert a04_iluminacao.NUMEROS == jogadores_na_mesa.NUMEROS_DOS_JOGADORES
+    assert schema.DIGITOS_DOS_JOGADORES == "1234"
+    assert schema.jogador_da_chave(schema.chave_do_jogador(mesa)) == mesa
+    assert schema.jogador_da_chave(schema.chave_do_jogador(mesa + 1)) is None
+    pinta = next(e for e in estilos_de_jogo.ESTILOS if e.chave not in estilos_de_jogo.SEM_COR)
+    assert len(estilos_de_jogo.as_quatro(pinta)) == mesa
+    with pytest.raises(ValueError, match=f"1..{mesa}"):
+        estilos_de_jogo.cor_da_unidade(pinta, mesa + 1)
+    assert pad_usb.MAX_PADS_USB == jogadores_na_mesa.VAGAS_DO_GADGET_USB == 8
+    assert mesa < jogadores_na_mesa.VAGAS_DO_GADGET_USB
 
 
 def test_o_piso_de_4_ms_e_o_periodo_do_cabo_de_250_hz() -> None:

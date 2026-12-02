@@ -59,6 +59,7 @@ import time
 from collections.abc import Callable, Iterable
 
 from hefesto_dualsense4unix.core.ds_output_report import USB_REPORT_LEN
+from hefesto_dualsense4unix.core.jogadores_na_mesa import VAGAS_DO_GADGET_USB
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     HID_PHYS_DO_PAD,
     PREFIXO_DO_UNIQ_DO_PAD,
@@ -74,7 +75,7 @@ VPAD_UNIQ_PREFIXO = PREFIXO_DO_UNIQ_DO_PAD
 
 SERIAL_PREFIXO = "hefesto-pad-"
 
-MAX_PADS_USB = 8
+MAX_PADS_USB = VAGAS_DO_GADGET_USB
 
 _VAGAS_DO_VUDC = "/sys/module/usbip_vudc/parameters/num"
 

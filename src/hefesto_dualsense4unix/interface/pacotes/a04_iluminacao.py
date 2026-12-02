@@ -52,6 +52,11 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
+from hefesto_dualsense4unix.core.jogadores_na_mesa import (
+    JOGADORES_NA_MESA,
+    NUMEROS_DOS_JOGADORES,
+    e_jogador_da_mesa,
+)
 from hefesto_dualsense4unix.interface import a_chegada as _a_chegada
 from hefesto_dualsense4unix.interface.monta import (
     MODO_AUTOMATICO,
@@ -81,7 +86,7 @@ def _hex(rgb: Any) -> str:
     return "#{:02X}{:02X}{:02X}".format(*rgb)
 
 
-NUMEROS = (1, 2, 3, 4)
+NUMEROS = NUMEROS_DOS_JOGADORES
 
 ANEL_DO_DONO = "players.dono"
 
@@ -2767,8 +2772,10 @@ def player(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
         n = int(str(o.get("player") or "0"))
     except ValueError:
         n = 0
-    if not uniq or not 1 <= n <= 4:
-        raise ValueError(f"player: preciso do controle e de um número 1..4 (veio {n})")
+    if not uniq or not e_jogador_da_mesa(n):
+        raise ValueError(
+            f"player: preciso do controle e de um número 1..{JOGADORES_NA_MESA} (veio {n})"
+        )
     ok, motivo = p.identity_number_set(uniq, n)
     if not ok:
         raise RuntimeError(motivo or "não consegui trocar o número")

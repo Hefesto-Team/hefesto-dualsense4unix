@@ -24,6 +24,8 @@ import zlib
 from dataclasses import dataclass
 from typing import Final
 
+from hefesto_dualsense4unix.core.jogadores_na_mesa import JOGADORES_NA_MESA
+
 VERSAO_DO_PROTOCOLO: Final = 1001
 MAGIC_DO_CLIENTE: Final = b"DSUC"
 MAGIC_DO_SERVIDOR: Final = b"DSUS"
@@ -37,7 +39,7 @@ TAMANHO_DA_VERSAO: Final = 22
 TAMANHO_DA_PORTA: Final = 32
 TAMANHO_DOS_DADOS: Final = 100
 
-SLOTS: Final = 4
+SLOTS: Final = JOGADORES_NA_MESA
 
 ESTADO_DESCONECTADO: Final = 0
 ESTADO_CONECTADO: Final = 2
