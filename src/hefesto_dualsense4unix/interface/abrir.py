@@ -396,21 +396,23 @@ def trazer_o_servico() -> bool:
     """Liga o serviço parado, num fio próprio para a janela não esperar a subida. Diz se tentou.
 
     Quem decide se liga é `a09_sistema.ativar_o_servico`, o dono do ato (sem unit, de pé ou com
-    um avulso vivo, não liga); a marca do Parar da aba Sistema segura o serviço parado.
+    um avulso vivo, não liga); a marca do Parar da aba Sistema segura o serviço parado. As abas se
+    importam no fio: no de quem abre, atrasavam o começo da página.
     """
     if marca_do_parar().exists():
         print("  o serviço foi parado na aba Sistema: segue parado")
         return False
-    from hefesto_dualsense4unix.interface.pacotes import a09_sistema, fios
 
     def _subir() -> None:
         try:
+            from hefesto_dualsense4unix.interface.pacotes import a09_sistema
+
             if a09_sistema.ativar_o_servico():
                 print("  o serviço estava parado: voltou com a janela")
         except Exception as erro:
             print(f"  o serviço estava parado e não voltou: {erro}")
 
-    fios.soltar("trazer-o-servico", _subir)
+    registrar(threading.Thread(target=_subir, name="trazer-o-servico", daemon=True)).start()
     return True
 
 
