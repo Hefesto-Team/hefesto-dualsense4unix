@@ -135,6 +135,8 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
 )
 from hefesto_dualsense4unix.integrations.fontes_de_captura import so_hex
 from hefesto_dualsense4unix.integrations.haptica_bt import (
+    QUADROS_POR_BLOCO,
+    TAXA_DE_ENTRADA,
     SeparadorDaFrente,
     somar_com_saturacao,
     tem_sinal_na_frente,
@@ -480,7 +482,7 @@ BYTES_DO_CONTROLE_035 = 7
 
 BYTES_DO_BLOCO_HAPTICO = 64
 
-QUADROS_POR_BLOCO_HAPTICO = 512
+QUADROS_POR_BLOCO_HAPTICO = QUADROS_POR_BLOCO
 CANAIS_DA_HAPTICA = 4
 
 ENABLES_SEM_MIC = 0xFE
@@ -488,7 +490,7 @@ ENABLES_COM_MIC = 0xFF
 
 BUFFER_QUE_TOCOU = bytes((0x00, 0x00, 0x00, 0x00, 0xFF))
 
-INTERVALO_DE_ENVIO_035 = 512 / 48_000
+INTERVALO_DE_ENVIO_035 = QUADROS_POR_BLOCO / TAXA_DE_ENTRADA
 
 TAXA_DA_FONTE_DO_SOM = round(AMOSTRAS_POR_QUADRO / INTERVALO_DE_ENVIO_035)
 
@@ -2554,7 +2556,7 @@ def fonte_do_monitor_do_no(
     return fonte_de_arquivo(saida.fileno()), proc, ""
 
 
-TAXA_DA_CAIXA_NO_CABO = 48_000
+TAXA_DA_CAIXA_NO_CABO = TAXA_DE_ENTRADA
 LATENCIA_DO_TOCADOR_DA_CAIXA_MS = 20
 BYTES_POR_LEITURA_DA_CAIXA = AMOSTRAS_POR_QUADRO * CANAIS_DO_ENCODER * 2
 RECUO_PROIBIDO_DA_CAIXA: tuple[str, ...] = (

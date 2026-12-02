@@ -150,6 +150,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     marca_do_aparelho,
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import lancar_filho
+from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.integrations.vestido_de_dualsense import (
     PID_DUALSENSE,
     VID_SONY,
@@ -164,7 +165,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 
-TAXA_DO_ENDPOINT = 48000
+TAXA_DO_ENDPOINT = TAXA_DE_ENTRADA
 
 MOLDE_DO_NOME = (
     "alsa_output.usb-Sony_Interactive_Entertainment_"
