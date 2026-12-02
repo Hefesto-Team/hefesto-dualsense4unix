@@ -93,6 +93,32 @@ def test_a_subida_do_servico_leva_o_solto_ao_jogo_e_a_leitura_nao_mexe(
     assert loader.listar_historico(SOLTO)
 
 
+def test_a_migracao_e_uma_vez_por_computador() -> None:
+    """A passada sem solto marca; o perfil de nome de molde que nasce depois, à mão, fica.
+
+    MORDIDA: sem a marca, o arranque seguinte leva o perfil novo ao jogo e o apaga."""
+    _o_jogo()
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == []
+    _o_solto()
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == []
+    assert SOLTO in _nomes()
+
+
+def test_a_passada_que_falha_nao_marca(monkeypatch: pytest.MonkeyPatch) -> None:
+    """MORDIDA: com a marca gravada antes da passada, o solto que a falha deixou nunca vai."""
+    _o_jogo()
+    _o_solto()
+
+    def _falha(*_a: Any, **_kw: Any) -> None:
+        raise OSError("disco cheio")
+
+    with monkeypatch.context() as m:
+        m.setattr(loader, "save_profile", _falha)
+        with pytest.raises(OSError):
+            loader.o_point_and_click_solto_vai_ao_jogo()
+    assert loader.o_point_and_click_solto_vai_ao_jogo() == [SOLTO]
+
+
 def test_a_tabela_de_teclas_do_solto_vai_ao_jogo() -> None:
     """O Point and click que o jogo apontava lia os botões E as teclas do solto.
 

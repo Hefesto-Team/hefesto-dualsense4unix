@@ -557,8 +557,26 @@ def _as_lembrancas_do_solto_vao_ao_jogo(solto: str, jogo: str) -> None:
     levar_o_perfil_renomeado(solto, jogo)
 
 
+_SOLTO_FOI_AO_JOGO_MARKER = ".point_and_click_solto_foi_ao_jogo"
+
+
 def o_point_and_click_solto_vai_ao_jogo() -> list[str]:
-    """O solto de um molde que só um jogo aponta vira o arranjo do jogo e sai, com a cópia."""
+    """O solto de um molde que só um jogo aponta vira o arranjo do jogo e sai, com a cópia; uma vez
+    por computador: a marca nasce ao fim da passada que não falhou, e com a marca nada se lê."""
+    directory = profiles_dir(ensure=True)
+    marker = directory / _SOLTO_FOI_AO_JOGO_MARKER
+    if marker.exists():
+        return []
+    with _anota_o_semeio(directory), FileLock(str(_lock_path(marker))):
+        if marker.exists():
+            return []
+        levados = _levar_os_soltos_aos_jogos()
+        with contextlib.suppress(Exception):
+            escrever_inteiro(marker, "done\n")
+    return levados
+
+
+def _levar_os_soltos_aos_jogos() -> list[str]:
     from hefesto_dualsense4unix.utils import maquina
 
     perfis = [p for p in _ler_todos_os_perfis(copiar=True) if p.name != NOME_DO_PADRAO]
