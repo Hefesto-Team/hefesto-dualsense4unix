@@ -346,7 +346,10 @@ def _preparar(monkeypatch: pytest.MonkeyPatch, escolha: str = "molde:visual_nove
 def test_a_pagina_abre_no_perfil_que_a_ancora_pede(
         monkeypatch: pytest.MonkeyPatch, fragmento: str, esperado: str, ativo: str) -> None:
     """MORDIDA: ignorar o fragmento reprova `#point-and-click` e o `#trocar` fora do jogo; com
-    jogo ativo, o `#point-and-click` fica no topo, que é o jogo."""
+    jogo ativo, o `#point-and-click` fica no topo, que é o jogo.
+
+    Prova da D-0212-O-MAPA-DO-CONTROLE-E-UMA-TELA-SO: a porta segue a âncora sem seletor na tela.
+    """
     ctx = _preparar(monkeypatch, ativo=ativo)
     lido = _no_webkit(fragmento, [OUVIR, _pintar(ctx), LER])[-1]
     assert lido["valor"] == esperado, lido

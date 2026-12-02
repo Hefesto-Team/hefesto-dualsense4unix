@@ -5,7 +5,7 @@
       "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26764,
+      "piso": 26740,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -195,7 +195,7 @@
         "interface/pacotes/a05_vibracao.py": 585,
         "interface/pacotes/a06_navegacao.py": 145,
         "interface/pacotes/a07_lancadores.py": 349,
-        "interface/pacotes/a08_conexoes.py": 274,
+        "interface/pacotes/a08_conexoes.py": 250,
         "interface/pacotes/a09_sistema.py": 809,
         "interface/pacotes/a10_perfis.py": 595,
         "interface/pacotes/a11_calibrar_sensores.py": 76,
@@ -229,7 +229,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 473
+      "universo": 474
     },
     "docstring-longa-scripts": {
       "data": "2026-12-02",
@@ -380,7 +380,7 @@
       "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35371,
+      "piso": 35283,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -550,7 +550,6 @@
         "unit/test_a_fila_so_reinicia_o_servico_para_a_peca_que_o_servico_usa.py": 11,
         "unit/test_a_fileira_nao_tem_linha_fantasma.py": 29,
         "unit/test_a_fita_diz_o_controle_que_esta_na_mesa.py": 46,
-        "unit/test_a_fita_inerte_nao_acende_ninguem.py": 36,
         "unit/test_a_fonte_do_som_chega_ao_daemon.py": 25,
         "unit/test_a_forca_da_vibracao_de_cada_controle_sai_de_um_funil_so.py": 11,
         "unit/test_a_forca_da_vibracao_e_por_controle.py": 80,
@@ -1221,7 +1220,6 @@
         "unit/test_o_mapa_das_conexoes_cabe_na_aba.py": 12,
         "unit/test_o_mapa_das_portas_nao_poe_texto_do_dom_como_html.py": 11,
         "unit/test_o_mapa_diz_o_nome_do_perfil_ativo.py": 11,
-        "unit/test_o_mapa_do_controle_desenha_certo.py": 21,
         "unit/test_o_mapa_do_controle_le_o_programa_gravado_como_nada.py": 13,
         "unit/test_o_mapa_do_gabinete_e_do_usuario.py": 26,
         "unit/test_o_mapa_mostra_a_cadeia_usb_e_o_registro.py": 19,
@@ -1408,7 +1406,6 @@
         "unit/test_o_salvar_nao_congela_a_paleta_automatica.py": 44,
         "unit/test_o_salvar_reaplica_no_controle.py": 26,
         "unit/test_o_secure_boot_se_le_sem_mokutil.py": 24,
-        "unit/test_o_selecionar_acende_quem_esta_escolhido.py": 31,
         "unit/test_o_sem_efeito_e_o_traco_sao_uma_opcao_so.py": 18,
         "unit/test_o_sem_piscar_saiu_e_o_arquivo_velho_carrega.py": 16,
         "unit/test_o_serial_do_aparelho_nao_se_versiona.py": 41,
@@ -1664,7 +1661,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2951
+      "universo": 2953
     }
   }
 }

@@ -239,10 +239,10 @@ with sync_playwright() as pw:
 
     acende_o_chip(2)
     pg.wait_for_timeout(150)
-    antes = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar *')).fill")
+    antes = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar .peca')).fill")
     escolhe("white")
     pg.wait_for_timeout(150)
-    depois = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar *')).fill")
+    depois = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar .peca')).fill")
     diz(antes == depois == para_rgb("#%02x%02x%02x" % player_slot_color(2)),
         f"a barra de luz não muda com o plástico — {antes} -> {depois}")
 
@@ -253,7 +253,7 @@ with sync_playwright() as pw:
             "()=>[1,2,3,4,5].filter(i=>document.querySelector('#mp-led-jogador-'+i)"
             ".classList.contains('led-on'))")
         canonico = [i + 1 for i, on in enumerate(player_led_pattern(n)) if on]
-        luz = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar *')).fill")
+        luz = pg.evaluate("()=>getComputedStyle(document.querySelector('#mp-lightbar .peca')).fill")
         diz(acesos == canonico and luz == para_rgb("#%02x%02x%02x" % player_slot_color(n)),
             f"jogador {n}: lâmpadas {acesos} (canônico {canonico}) e barra {luz}")
 
