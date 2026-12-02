@@ -6,6 +6,7 @@ import csv, math, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
 import caixa_da_janela  # noqa: E402
+from tokens_do_topo import token_do_topo  # noqa: E402
 from hefesto_dualsense4unix.utils.repo_files import (  # noqa: E402
     encontrar_glifo,
     ler_arquivo_do_repo,
@@ -525,7 +526,7 @@ CSS_BASE = """
     --app-bg:#21222c; --panel:#282a36; --elevated:#2b2d3a;
     --fundo-da-pagina:#11121a;
     --border-sutil:#343746; --border-forte:#44475a;
-    --branco:#ffffff; --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:#8b8fa8; --comment:#6272a4;
+    --branco:#ffffff; --fg:#f8f8f2; --texto-suave:#c8ccda; --texto-mudo:@TEXTO_MUDO@; --comment:@COMMENT@;
     --cyan:#8be9fd; --green:#50fa7b; --orange:#ffb86c;
     --pink:#ff79c6; --purple:#bd93f9; --red:#ff5555; --yellow:#f1fa8c;
     --luz-apagada:#3f4350; --led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
@@ -560,6 +561,8 @@ CSS_BASE = """
   .alvo,.alvo *{fill:transparent;stroke:transparent;stroke-width:1.8;
                 stroke-linejoin:round;stroke-linecap:round;pointer-events:all;cursor:pointer}
 """
+CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", token_do_topo("texto-mudo")).replace(
+    "@COMMENT@", token_do_topo("comment"))
 
 CSS_TELA = """
   .mc{--tipo:var(--purple)}

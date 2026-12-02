@@ -1,1 +1,2 @@
 conceito,dono,padrao_de_copia
+desenho-texto-mudo-e-comment,src/hefesto_dualsense4unix/interface/topo.html:--texto-mudo/--comment,"--(texto-mudo|comment) *: *#[0-9a-fA-F]{3,8}"
