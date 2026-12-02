@@ -60,6 +60,12 @@ from dataclasses import dataclass, field
 from typing import Any, TypeVar, cast
 
 from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO
+from hefesto_dualsense4unix.core.limites_do_mouse import (
+    MOUSE_SPEED_MAX,
+    MOUSE_SPEED_MIN,
+    SCROLL_SPEED_MAX,
+    SCROLL_SPEED_MIN,
+)
 from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -87,9 +93,6 @@ SCROLL_DEADZONE = 40
 SCROLL_RATE_LIMIT_SEC = 0.050
 DEFAULT_MOUSE_SPEED = 6
 DEFAULT_SCROLL_SPEED = 1
-
-MOUSE_SPEED_MIN, MOUSE_SPEED_MAX = 1, 12
-SCROLL_SPEED_MIN, SCROLL_SPEED_MAX = 1, 5
 
 EIXO_ESQUERDO = "l3_direcao"
 EIXO_DIREITO = "r3_direcao"
