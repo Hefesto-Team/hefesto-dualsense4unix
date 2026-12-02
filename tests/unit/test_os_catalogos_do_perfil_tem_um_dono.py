@@ -24,3 +24,16 @@ def test_os_alvos_e_os_momentos_da_tela_sao_os_do_schema() -> None:
     assert set(a10_perfis.ROTULO_DO_MOMENTO) == set(momentos)
     assert [a[0] for a in aba10.ALVOS_DO_DESENHO] == list(alvos)
     assert [m[0] for _, grupo in aba10.MOMENTOS_DO_DESENHO for m in grupo] == list(momentos)
+
+
+def test_as_tabelas_de_base_da_luz_da_tela_cobrem_o_catalogo_do_schema() -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao as luz
+
+    donas = set(schema.TODAS_AS_BASES_DA_LUZ)
+    assert set(luz.ROTULO_DA_BASE) == donas
+    assert set(luz.RITMO_DA_BASE) == donas
+    assert set(luz.DICA_DA_BASE) == donas
+    nos_grupos = [b for _, bases in luz.GRUPOS_DA_LISTA for b in bases if b != luz.SEM_EFEITO]
+    assert sorted(nos_grupos) == sorted(donas)
+    assert {luz.base_do_token(luz.token_da_base(b)) for b in donas} == donas
+    assert luz.base_do_token(luz.token_da_base("base-de-mentira")) is None
