@@ -64,7 +64,7 @@ import sys
 import time
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any
+from typing import Any, get_args
 
 from hefesto_dualsense4unix.app import gui_prefs as _prefs
 from hefesto_dualsense4unix.app.actions import perfis_web as _tela
@@ -75,6 +75,7 @@ from hefesto_dualsense4unix.profiles.jogo_desinstalado import (
     FotoDoCatalogo as _FotoDoCatalogo,
 )
 from hefesto_dualsense4unix.profiles.jogo_desinstalado import fora_do_disco as _fora_do_disco
+from hefesto_dualsense4unix.profiles.schema import AlvoDoPerfil, EventoDoPerfil
 from hefesto_dualsense4unix.profiles.simple_match import (
     PROCEDENCIA_DA_NAVEGACAO,
     PROCEDENCIA_DA_STEAM,
@@ -1927,9 +1928,8 @@ def editor_jogo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | No
                       jogo_do_perfil(prof.match, prof.nome_do_jogo) or texto, nomes)})
 
 
-ALVOS_DO_PERFIL = ("jogos", "navegacao", "programas", "eventos")
-EVENTOS_DO_PERFIL = ("cena", "menu", "pausa", "controle_conectado", "programa_aberto",
-                     "hora_marcada", "meu_comando")
+ALVOS_DO_PERFIL: tuple[str, ...] = get_args(AlvoDoPerfil)
+EVENTOS_DO_PERFIL: tuple[str, ...] = get_args(EventoDoPerfil)
 ROTULO_DO_ALVO = {"jogos": "Jogos", "navegacao": "Navegação", "programas": "Programas",
                   "eventos": "Eventos"}
 ROTULO_DO_MOMENTO = {"cena": "Cena", "menu": "Menu", "pausa": "Pausa",
