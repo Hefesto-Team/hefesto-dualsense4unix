@@ -13,7 +13,7 @@ from typing import NamedTuple
 
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
 from hefesto_dualsense4unix.profiles.padroes_dos_motores import CHAVES as _CHAVES_DO_CATALOGO
-from hefesto_dualsense4unix.profiles.padroes_dos_motores import DO_ESTILO
+from hefesto_dualsense4unix.profiles.padroes_dos_motores import DO_ESTILO as DO_ESTILO
 from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as ESCOLHAS
 
 Passo = tuple[int, int, int]
