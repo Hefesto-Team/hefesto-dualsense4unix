@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-02",
-      "nota": "820 linhas de comentário e 53032 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "822 linhas de comentário e 53030 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53853,
+      "piso": 53852,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -161,7 +161,7 @@
         "integrations/qualificar_proton.py": 58,
         "integrations/quem_o_jogo_le.py": 46,
         "integrations/quem_ouve_o_microfone.py": 106,
-        "integrations/radio_da_mesa.py": 224,
+        "integrations/radio_da_mesa.py": 229,
         "integrations/receitas_de_ambiente.py": 78,
         "integrations/receptor_sem_fio.py": 93,
         "integrations/reposicao_dos_lancadores.py": 54,
@@ -197,10 +197,11 @@
         "interface/conexoes.py": 61,
         "interface/desenho_da_experimental.py": 424,
         "interface/desenho_dos_lancadores.py": 363,
-        "interface/hefesto_vivo.py": 397,
+        "interface/hefesto_vivo.py": 400,
         "interface/janela.py": 212,
+        "interface/mapa.py": 40,
         "interface/mesa_viva.py": 235,
-        "interface/monta.py": 271,
+        "interface/monta.py": 272,
         "interface/navegacao_interna.py": 66,
         "interface/pacotes/__init__.py": 267,
         "interface/pacotes/a01_jogar.py": 591,
@@ -210,12 +211,12 @@
         "interface/pacotes/a05_vibracao.py": 698,
         "interface/pacotes/a06_navegacao.py": 426,
         "interface/pacotes/a07_lancadores.py": 816,
-        "interface/pacotes/a08_conexoes.py": 985,
+        "interface/pacotes/a08_conexoes.py": 994,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 861,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
         "interface/pacotes/a12_mapa_das_portas.py": 62,
-        "interface/pacotes/a13_mapa_do_controle.py": 169,
+        "interface/pacotes/a13_mapa_do_controle.py": 148,
         "interface/pacotes/atualizacoes.py": 40,
         "interface/pacotes/perfil.py": 350,
         "interface/pacotes/ponte.py": 131,
@@ -249,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "a importação das faixas do mouse vem do dono (core/limites_do_mouse) e a da velocidade padrão segue no uinput_mouse: a linha a mais é a diretiva noqa E402 da segunda importação, nenhuma prosa",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",

@@ -945,8 +945,7 @@ CSS_DA_BARRA_DE_LUZ = '[id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte
 
 
 def css_do_desenho_em_contorno(escopo: str) -> str:
-    """A pintura do controle desenhado, a mesma dos cartões da Gestão, para a página sem o topo:
-    as regras `.ds-svg` do `topo.html` e a barra de luz na cor de `--luz`, sob `escopo`."""
+    """A pintura dos cartões da Gestão (`.ds-svg` do `topo.html` e a barra de luz) sob `escopo`."""
     regras = re.findall(r"^  (?:\[[^{]*\]\s*)?\.ds-svg[^{]*\{[^}]*\}", TOPO, flags=re.M)
     if not regras:
         raise SystemExit("ERRO em css_do_desenho_em_contorno: o topo.html perdeu as regras .ds-svg")

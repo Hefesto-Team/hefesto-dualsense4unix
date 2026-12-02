@@ -444,8 +444,7 @@ COLORWAY_DO_DESENHO = "cosmic-red"
 
 
 def controle(pecas):
-    """O desenho do controle, na pintura dos cartões da Gestão (`monta.svg`: contorno na cor do
-    plástico, barra de luz na cor do jogador), com todos os modelos e os alvos do ponteiro por cima."""
+    """O desenho do controle na pintura dos cartões da Gestão, com os alvos do ponteiro por cima."""
     import monta
 
     x = monta.svg("mp", COLORWAY_DO_DESENHO, classes="ds ds-svg", todos_os_modelos=True)
@@ -456,8 +455,7 @@ def controle(pecas):
 
 
 def controle_cheio(pecas):
-    """O desenho com as teclas cheias e os glifos por cima: a pintura de antes de 02/12/2026, que o
-    controle vivo da janela das extensões (`controle_vivo.molde_svg`) ainda usa."""
+    """O desenho de teclas cheias, de antes de 02/12/2026: o do `controle_vivo.molde_svg`."""
     x = sobe_a_letra(SVG.read_text())
     x = re.sub(r'\s*<g id="grupo-chassi">\s*<title>[^<]*</title>\s*</g>', "", x)
     for i in sorted(set(re.findall(r'id="([^"]+)"', x)), key=len, reverse=True):
@@ -512,7 +510,6 @@ def controle_cheio(pecas):
 
 
 def _com_os_alvos(x, pecas):
-    """Os alvos do ponteiro, um por peça, por cima do desenho."""
     alvos = []
     for p in pecas:
         pid = p["id"]
@@ -957,7 +954,6 @@ def _grade_do_seletor(pecas):
 
 
 def _opcoes_de_modelo():
-    """Os modelos da tabela das cores, os de fábrica antes das edições especiais."""
     from hefesto_dualsense4unix.integrations import cor_do_plastico
 
     grupos = {"De fábrica": [], "Edições especiais": []}

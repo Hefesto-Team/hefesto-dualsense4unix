@@ -1285,8 +1285,7 @@ _PAGINAS_COM_FITA: dict[str, tuple[float, bool]] = {}
 
 
 def _a_pagina_tem_fita(pagina: str) -> bool:
-    """A página PUBLICADA traz a barra «Selecionar»? Quem responde é o arquivo que a janela abre:
-    a página de antes segue com a barra viva até a nova, sem a barra, ser publicada."""
+    """A página PUBLICADA traz a barra «Selecionar»? Responde o arquivo que a janela abre."""
     try:
         caminho = onde.pagina(pagina, publicado=True)
         mudou_em = caminho.stat().st_mtime
@@ -2803,8 +2802,7 @@ class Piloto:
         self.ponte.perguntar(BOOTSTRAP, self._instalado)
 
     def _lembrar_a_aba(self, pagina: str, visto: dict[str, Any]) -> None:
-        """Guarda, por aba e só na memória deste processo, as seções abertas, a rolagem e o foco
-        que a página acabou de dizer. Vale até a janela fechar; nada vai ao disco."""
+        """Guarda, por aba e só na memória do processo, as seções abertas, a rolagem e o foco."""
         if not pagina or self._trocando or pagina != self.pagina:
             return
         memoria: dict[str, dict[str, Any]] = vars(self).setdefault("_memoria_das_abas", {})
@@ -2816,7 +2814,6 @@ class Piloto:
         }
 
     def _repor_a_aba(self) -> None:
-        """Instala na página a memória da aba e devolve o que a aba tinha quando foi deixada."""
         memoria: dict[str, dict[str, Any]] = vars(self).setdefault("_memoria_das_abas", {})
         self.ponte.rodar(MEMORIA_DA_ABA % json.dumps(memoria.get(self.pagina)))
 
