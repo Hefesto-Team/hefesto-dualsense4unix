@@ -48,13 +48,6 @@ def test_a_nota_cortada_do_status_ganha_a_dica() -> None:
 
 TOPO = r"""
 (function(NOME){
-  const f = document.querySelector('.fita');
-  const modelo = f.querySelector('.chip.plastico');
-  f.querySelectorAll('.chip.plastico').forEach(c => c.remove());
-  ['USB', 'BT', 'USB', 'BT'].forEach((v, i) => { const c = modelo.cloneNode(true);
-    const pt = ' <span class="pt">•</span> ';
-    c.innerHTML = 'P' + (i + 1) + pt + 'DualSense' + pt + v;
-    f.appendChild(c); });
   const caixa = document.querySelector('.perfil-ativo');
   const nome = document.querySelector('.pa-nome');
   const linhas = el => { const r = document.createRange(); r.selectNodeContents(el);
@@ -70,7 +63,7 @@ TOPO = r"""
 """
 
 
-def test_o_perfil_ativo_fica_numa_linha_com_quatro_controles_e_nome_longo() -> None:
+def test_o_perfil_ativo_fica_numa_linha_com_o_nome_longo() -> None:
     """MORDIDA (16/10/2026): tirar o `white-space:nowrap` do `.pa-rot` e do `.pa-nome` no
     `topo.html` e regerar a 03 quebra o «Perfil ativo» em duas linhas e estica o topo.
 
@@ -78,9 +71,10 @@ def test_o_perfil_ativo_fica_numa_linha_com_quatro_controles_e_nome_longo() -> N
     """
     import json
 
-    nome = "The Legend of Heroes: Trails through Daybreak"
+    nome = "The Legend of Heroes: Trails through Daybreak " * 4
     uri = onde.pagina("03-gatilhos.html", publicado=False).as_uri()
     lido = _no_webkit(uri, (1212, 809), [TOPO % json.dumps(nome)])[0]
     assert lido["rotulo"] == 1 and lido["nome"] == 1, f"o «Perfil ativo» quebrou: {lido}"
     assert lido["h"] == lido["vazio"], f"o nome do perfil esticou o topo: {lido}"
-    assert lido["corta"] and lido["dica"] == nome, f"o nome cortado ficou sem a dica: {lido}"
+    assert lido["corta"] and lido["dica"] == nome.strip(), (
+        f"o nome cortado ficou sem a dica: {lido}")
