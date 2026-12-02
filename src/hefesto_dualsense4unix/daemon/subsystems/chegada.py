@@ -1,8 +1,8 @@
 """A Chegada e a Assinatura: o aperto de mão de cada controle ao entrar na mesa (20/10/2026).
 
 Ao conectar, a barra sobe na cor do controle, a háptica dá um Toque e o gatilho clica uma vez. O
-Toque tem a nota da unidade, pela cor do plástico e nunca pelo número do jogador: Starlight Blue
-150 Hz, White 165, Cosmic Red 180, Galactic Purple 195. O Toque sai assim que a háptica tem por
+Toque tem a nota da unidade, pela cor do plástico e nunca pelo número do jogador: a nota vem da
+coluna `nota_hz` do `cores-do-dualsense.csv`, que é o dono. O Toque sai assim que a háptica tem por
 onde; a luz e o clique, que a rajada da Steam pisa, esperam a rajada passar (um gatilho de fim
 de sequência, como o da lightbar). Cede ao que o jogo já escreveu e vale em todo estilo, menos o
 Nativo e o Personalizado, no cabo e no rádio.
@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hefesto_dualsense4unix.core.relogio_da_conexao import CHEGADA, RELOGIO
+from hefesto_dualsense4unix.integrations.cor_do_plastico import TABELA
 from hefesto_dualsense4unix.profiles import formas_de_haptica
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -27,10 +28,7 @@ NOME_DO_GATILHO = "chegada"
 ESPERA_S = 4.0
 
 NOTA_DA_COR: dict[str, int] = {
-    "starlight-blue": 150,
-    "white": 165,
-    "cosmic-red": 180,
-    "galactic-purple": 195,
+    cor.id: cor.nota_hz for cor in TABELA.values() if cor.id and cor.nota_hz
 }
 
 ENERGIA_DO_TOQUE = 0.9

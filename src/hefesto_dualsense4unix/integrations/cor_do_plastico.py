@@ -179,6 +179,7 @@ class CorDoPlastico:
     nome: str
     tom: str = ""
     id: str = ""
+    nota_hz: int = 0
 
 
 @dataclass(frozen=True)
@@ -271,6 +272,7 @@ def ler_a_tabela(caminho: str | os.PathLike[str] | None = None) -> dict[str, Cor
     linhas = [ln for ln in texto.splitlines() if ln.strip() and not ln.startswith("#")]
     nomes: dict[str, tuple[str, str]] = {}
     tons: dict[str, dict[str, str]] = {}
+    notas: dict[str, int] = {}
     for linha in csv.DictReader(linhas):
         codigo = (linha.get("codigo_da_cor") or "").strip().upper()
         if not codigo:
@@ -281,11 +283,15 @@ def ler_a_tabela(caminho: str | os.PathLike[str] | None = None) -> dict[str, Cor
         hexa = (linha.get("hex") or "").strip().lower()
         if hexa:
             tons.setdefault(codigo, {})[(linha.get("zona") or "").strip()] = hexa
+        nota = (linha.get("nota_hz") or "").strip()
+        if nota.isdigit():
+            notas[codigo] = int(nota)
     tabela: dict[str, CorDoPlastico] = {}
     for codigo, (ident, nome) in nomes.items():
         zonas = tons.get(codigo, {})
         tom = next((zonas[z] for z in _ZONAS_DO_TOM if zonas.get(z)), "")
-        tabela[codigo] = CorDoPlastico(codigo=codigo, nome=nome, tom=tom, id=ident)
+        tabela[codigo] = CorDoPlastico(
+            codigo=codigo, nome=nome, tom=tom, id=ident, nota_hz=notas.get(codigo, 0))
     return tabela
 
 
