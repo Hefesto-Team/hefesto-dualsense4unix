@@ -155,13 +155,15 @@ def test_as_tres_pedem_a_caixa_ao_mesmo_dono() -> None:
     assert calibrar.moldura is caixa_da_janela.moldura, (
         "a Calibrar tem um leitor de caixa próprio de novo — a caixa tem UM dono")
     topo = caixa_da_janela.TOPO.read_text(encoding="utf-8")
-    assert "min(100%,1600px)" in topo, (
-        "o teto da `.janela` mudou de forma no `topo.html` — esta régua mede o "
+    largura = "width:100%; height:var(--alt-janela)"
+    assert topo.count(largura) == 1, (
+        "a largura da `.janela` mudou de forma no `topo.html` — esta régua mede o "
         "mundo de ontem")
-    trocado = topo.replace("min(100%,1600px)", "min(100%,1400px)")
+    trocado = topo.replace(largura, "width:min(100%,1400px); height:var(--alt-janela)")
     for caixa in (".cx", ".pagina"):
+        assert f"{caixa}{{width:100%;" in caixa_da_janela.moldura(caixa=caixa)
         folha = caixa_da_janela.moldura(trocado, caixa=caixa)
-        assert f"{caixa}{{width:min(100%,1400px)" in folha and "1600px" not in folha, folha
+        assert f"{caixa}{{width:min(100%,1400px)" in folha, folha
     with pytest.raises(SystemExit):
         caixa_da_janela.moldura(trocado.replace(".janela{", ".janela-que-sumiu{", 1))
 

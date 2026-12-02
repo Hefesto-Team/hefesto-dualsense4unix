@@ -51,9 +51,9 @@
   .pagina > .corpo { flex: 1; min-height: 0; overflow-y: auto;
                      margin: 0 calc(-1 * var(--space-sm));
                      padding: 0 var(--space-sm) var(--space-lg); }
-  :root{--recuo-do-corpo:16px;--piso-da-vista:777px;--teto-da-vista:855px;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
+  :root{--recuo-do-corpo:0px;--piso-da-vista:777px;--teto-da-vista:100dvh;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
   body{padding:var(--recuo-do-corpo)}
-  .pagina{width:min(100%,1600px);height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
+  .pagina{width:100%;height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
 
   .topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-sm);
           padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); }
