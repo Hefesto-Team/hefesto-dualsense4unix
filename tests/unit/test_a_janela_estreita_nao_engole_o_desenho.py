@@ -150,13 +150,14 @@ MEDIDA = r"""
     return p.getAttribute('role') === 'marquee'
       && p.getAnimations({subtree: true}).length > 0;
   }
+  var PREVIA_APAGADA = '.miolo:has(> .pp-intro:not(.pronto)) > .quadro.estica > .quadro-corpo';
   function recortador(el, eixo){
     for (var p = el.parentElement; p; p = p.parentElement){
       var s = getComputedStyle(p);
       var v = (eixo === 'x') ? s.overflowX : s.overflowY;
       if (v === 'auto' || v === 'scroll') return null;
       if (eixo === 'x' && corre(p)) return null;
-      if (v === 'hidden' || v === 'clip') return p;
+      if (v === 'hidden' || v === 'clip') return p.matches(PREVIA_APAGADA) ? null : p;
       if (p === document.body) return null;
     }
     return null;
@@ -460,6 +461,24 @@ def test_nada_some_sem_afordancia(medido, aba, rotulo):
         f"{aba} em janela {rotulo} ({tamanho.largura}x{tamanho.altura}) engole "
         f"{len(fora)} peça(s) de texto, sem barra de rolagem e sem guardar a "
         f"frase num `title`{_a_letra(lido)}:\n" + _contar(fora))
+
+
+def test_a_jogar_pronta_nao_engole_nada_na_janela_baixa(tmp_path):
+    """A prévia que a faixa de entrada apaga é inerte e não é sumiço; a página pronta conta.
+
+    Na Jogar, o quadro dos controles não ganha barra de rolagem enquanto a faixa de entrada o
+    apaga (02/12/2026). A régua mede também a página pronta, sem a faixa, na janela baixa: ali
+    o quadro volta a rolar, e nada some.
+    """
+    aba = "01-jogar.html"
+    desenho = (onde.ENSAIO / aba).read_text(encoding="utf-8")
+    faixa = '<a class="pp-intro" '
+    assert desenho.count(faixa) == 1, "a faixa de entrada mudou de forma: a régua mede o quê?"
+    (tmp_path / aba).write_text(desenho.replace(faixa, '<a class="pp-intro pronto" '),
+                                encoding="utf-8")
+    baixa = next(t for t in TAMANHOS if t.rotulo == "baixa")
+    lido = medir(baixa, (aba,), pasta=tmp_path)[aba]
+    assert not engolidos(lido), _contar(engolidos(lido))
 
 
 @pytest.mark.parametrize(("aba", "rotulo"), CASOS)
