@@ -247,15 +247,17 @@ def test_o_ensaio_e_o_que_o_gerador_escreve(calibrar_mod: Any) -> None:
 
 
 def test_o_tamanho_vem_do_topo(calibrar_mod: Any) -> None:
-    """Mude o teto da `.janela` no esqueleto e a Calibrar vai junto; tire-o e a régua PARA."""
+    """Mude a largura da `.janela` no esqueleto e a Calibrar vai junto; tire-a e a régua PARA."""
     import monta
 
-    assert "min(100%,1600px)" in monta.TOPO, (
-        "o teto da `.janela` mudou de forma no `topo.html` — esta régua mede o "
+    largura = "width:100%; height:var(--alt-janela)"
+    assert monta.TOPO.count(largura) == 1, (
+        "a largura da `.janela` mudou de forma no `topo.html` — esta régua mede o "
         "mundo de ontem")
-    trocado = monta.TOPO.replace("min(100%,1600px)", "min(100%,1400px)")
+    assert ".cx{width:100%;" in calibrar_mod.moldura(monta.TOPO)
+    trocado = monta.TOPO.replace(largura, "width:min(100%,1400px); height:var(--alt-janela)")
     folha = calibrar_mod.moldura(trocado)
-    assert "min(100%,1400px)" in folha and "1600px" not in folha, folha
+    assert ".cx{width:min(100%,1400px)" in folha, folha
 
     sem_janela = trocado.replace(".janela{", ".janela-que-sumiu{", 1)
     with pytest.raises(SystemExit):
