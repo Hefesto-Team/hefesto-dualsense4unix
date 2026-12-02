@@ -230,6 +230,8 @@ def salvar_e_aplicar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
     ctx = _esperar_o_servico_que_reinicia(ctx, p)
     salvar(ctx, o, p)
+    if not perfil_do_rodape(ctx.state):
+        return
     if p.profile_reaplicar(perfil_do_rodape(ctx.state), prender=True) is None:
         raise sem_resposta_do_daemon()
 
