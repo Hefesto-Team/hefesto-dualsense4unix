@@ -178,17 +178,17 @@ def test_o_ensaio_nao_crava_cor_que_o_produto_nao_alcance(a03):
 
     É a mesma pergunta que `scripts/check_a_cor_vem_do_aparelho.py` faz sobre as
     dez páginas, feita aqui sobre a desta aba — para que a resposta apareça no
-    `pytest` e não só no portão. A fita do topo fica de fora: é do
-    `monta.fita()`, o esqueleto das DEZ páginas, e o piloto a troca INTEIRA.
+    `pytest` e não só no portão. Mede-se do topo para baixo: a barra «Selecionar», que o piloto
+    trocava inteira, saiu do desenho em 02/12/2026.
     """
     import re
 
     from hefesto_dualsense4unix.interface import onde
 
     doc = onde.pagina(PAGINA).read_text(encoding="utf-8")
-    achou = re.search(r'<div class="fita(?: inerte)?"', doc)
-    assert achou, "a fita do esqueleto sumiu da página"
-    depois = doc.index("</div>", achou.start()) + len("</div>")
+    assert not re.search(r'<div class="fita(?: inerte)?"', doc), "a barra voltou ao desenho"
+    depois = doc.index('<div class="fita-linha">')
+    assert "--plastico" in doc[depois:], "a régua ficou sem cor de plástico para medir"
 
     for casa in re.finditer(r"--plastico\s*:", doc[depois:]):
         posicao = casa.start() + depois

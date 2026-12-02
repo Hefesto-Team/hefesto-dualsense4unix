@@ -703,18 +703,29 @@ CSS_TELA = """
   .btn2.roxo{border-color:var(--purple);color:var(--purple)}
 """
 
-_PINTA = ":is(.peca, rect, circle, path, ellipse){fill:var(--%s) !important;stroke:var(--%s) !important}"
+_PINTA = (":is(.peca, rect, circle, path, ellipse):not(.sem-tinta)"
+          "{fill:var(--%s) !important;stroke:var(--%s) !important}")
 
 
-def css_das_pecas(pecas):
+def pecas_sem_tinta(desenho):
+    """As peças cujo corpo não se pinta (o PS, que é só o glifo): acendem pelo glifo."""
+    return set(re.findall(r'<g id="mp-([a-z0-9_]+)"[^>]*>\s*(?:<title>[^<]*</title>\s*)?'
+                          r'<[a-z]+ class="peca sem-tinta"', desenho))
+
+
+def css_das_pecas(pecas, sem_tinta=()):
     """A peça acende em rosa (com o glifo escuro por cima) só enquanto é usada: o botão apertado,
-    a linha escolhida, em foco ou sob o ponteiro, e a peça sob o ponteiro no desenho."""
+    a linha escolhida, em foco ou sob o ponteiro, e a peça sob o ponteiro no desenho. A peça sem
+    tinta acende o glifo, e o alvo do clique nunca se pinta."""
     regras = []
     for i in pecas:
         quando = [f".mc .mapa:has(.item-{i}{g})" for g in
                   ('[data-estado~="on"]', '[data-estado~="pisca"]', ":hover", ":focus")]
         quando.append(f".mc .mapa:has(.a-{i}:hover)")
         for q in quando:
+            if i in sem_tinta:
+                regras.append(f"{q} #mp-glifo-{i}{{color:var(--pink) !important}}")
+                continue
             regras.append(f"{q} #mp-{i} {_PINTA % ('pink', 'pink')}")
         regras.append(f".mc .mapa:has(.a-{i}:hover) .item-{i}"
                       "{border-color:var(--pink);background:rgba(255,121,198,.12);color:var(--fg)}")
@@ -1018,7 +1029,7 @@ def main():
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
 <style>{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
-{css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}))}
+{css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}), pecas_sem_tinta(ds))}
 </style>
 </head>
 <body>

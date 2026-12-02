@@ -146,16 +146,22 @@ def test_a_mordida_do_alvo_plastico(portao: object,
 def test_a_mordida_da_fita(portao: object, colorways: set[str]) -> None:
     """A ``.fita`` é isenta porque o piloto a TROCA INTEIRA a cada tique.
 
-    Mede-se na Gatilhos: desde 28/10/2026 a fita da Jogar não traz o nome do plástico.
+    Mede-se na barra que o ``monta.fita()`` escreve: a barra saiu do desenho em 02/12/2026 e
+    segue na página de antes até a nova ser publicada.
     """
-    pagina = (PAGINAS / "03-gatilhos.html").read_text(encoding="utf-8")
-    assert _conta(portao, colorways, pagina, "plastico") == 0
+    sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
+    import monta
+
+    barra = monta.fita()
+    chips = barra.count("--plastico:")
+    assert chips >= 2, "a barra do dono não traz mais a cor do plástico: a régua não mede nada"
+    assert _conta(portao, colorways, barra, "plastico") == 0
 
     mordida = _portao()
     mordida.TROCADOS_INTEIROS = ()
-    achados = mordida.cravados_no_texto(pagina, colorways)
-    assert sum(a[4] for a in achados if a[1] == "plastico") == 2, (
-        "sem a isenção da fita a régua tinha de acusar os dois chips da mesa "
+    achados = mordida.cravados_no_texto(barra, colorways)
+    assert sum(a[4] for a in achados if a[1] == "plastico") == chips, (
+        "sem a isenção da fita a régua tinha de acusar os chips da barra "
         "— a régua está passando por outro motivo")
 
 

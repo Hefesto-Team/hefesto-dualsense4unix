@@ -32,7 +32,8 @@ from . import (
 )
 
 SEM_DONO: dict[str, str] = {}
-SEM_ENDERECO: dict[str, str] = {}
+SEM_ENDERECO: dict[str, str] = {
+    "fita-chips": "a barra do topo saiu do desenho em 02/12/2026; serve a página de antes"}
 
 TECLADO_SO_FORA = "Só fora do jogo"
 TECLADO_DESATIVADO = "Desativado"
