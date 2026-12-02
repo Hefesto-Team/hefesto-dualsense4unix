@@ -397,6 +397,9 @@ NAO_SAO_DIVIDA: dict[str, str] = {
         "o dono dos fios (`pacotes/fios.py`) e os dois fios com o endereço mascarado no nome, que "
         "a régua 4 do registro copiado lê por `Thread(name=mascarar(…))`: contrato do nome, "
         "não fio solto"),
+    "scripts/check_numeros_dos_reports.py::EXCECOES": (
+        "o número do ioctl do gadget (`GADGET_HID_READ_GET_REPORT_ID`), que tem `REPORT_ID` no "
+        "nome e não é ID de report: nenhum ID, tamanho ou offset de report fica fora da conta"),
     "tests/unit/test_os_scripts_de_tela_leem_o_total_das_recusas.py::CONHECIDAS": (
         "o piso das listas com teto que a descoberta tem de achar: a régua exige vê-las, não "
         "isenta nenhuma"),
