@@ -120,7 +120,7 @@ GATES: dict[str, tuple[Path, str]] = {
     ),
     "plataforma.inventario@pro::o-pro-tem-nome-na-gui": (
         EXT_CTRL,
-        '"057e:2009": "Pro Controller (modo Switch)"',
+        'PAR_NINTENDO_PRO_TEXTO: "Pro Controller (modo Switch)"',
     ),
     "plataforma.link_parametros@pro::no-sniff-por-dispositivo": (
         ATIVO,
@@ -301,6 +301,13 @@ class TestOFonteAindaSustentaOQueOMapaAfirma:
             f"{agulha!r}. A célula do mapa que afirma isto virou mentira "
             "publicada no docs/specs.html — atualize as duas no mesmo gesto."
         )
+
+    def test_o_nome_na_gui_e_o_do_057e_2009(self) -> None:
+        from hefesto_dualsense4unix.app.actions import external_controllers
+        from hefesto_dualsense4unix.core import numeros_da_sony
+
+        assert numeros_da_sony.PAR_NINTENDO_PRO_TEXTO == "057e:2009"
+        assert external_controllers._TYPE_BY_VIDPID["057e:2009"] == "Pro Controller (modo Switch)"
 
     @pytest.mark.parametrize("entrada", ENTRADAS_DA_TABELA)
     def test_o_pro_continua_nos_dois_barramentos_da_tabela_de_ids(
