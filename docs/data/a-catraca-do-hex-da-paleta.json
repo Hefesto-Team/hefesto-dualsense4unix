@@ -2,28 +2,27 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "hex-da-paleta-digitado-no-gerador": {
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "o_que_conta": "hex da paleta da casa, já nomeado no `:root` de topo.html, digitado num gerador",
-      "piso": 110,
+      "piso": 106,
       "por_item": {
         "a_chegada.py": 4,
-        "aba01.py": 3,
         "aba03.py": 1,
         "aba06.py": 2,
         "atualizacoes.py": 2,
         "calibrar.py": 15,
         "dados_do_mapa.py": 15,
         "desenho_da_experimental.py": 15,
-        "folha_da_casa.py": 5,
+        "folha_da_casa.py": 4,
         "hefesto_vivo.py": 2,
         "mapa.py": 17,
         "monta.py": 21,
         "pacotes/a02_controles.py": 1,
         "pacotes/a08_conexoes.py": 7
       },
-      "razao": "o piso de hoje (01/12/2026): o que os geradores já digitam; só desce",
+      "razao": "o teto desceu sozinho com o número",
       "unidade": "hex",
-      "universo": 73
+      "universo": 74
     }
   }
 }

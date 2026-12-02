@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from urllib.parse import quote
 
+from hefesto_dualsense4unix.interface.tokens_do_topo import token_do_topo
+
 ATRASO_DO_GIRO_MS = 400
 
 CLASSE_DO_MOVIMENTO = "hef-com-movimento"
@@ -19,16 +21,23 @@ DESCIDA_DO_CENTRO_PX = 30
 
 JANELAS_SEMPRE_ABERTAS = ("modificacao",)  # (noqa-acento)
 
+_CIANO = token_do_topo("cyan")
+_ROXO = token_do_topo("purple")
+_ROSA = token_do_topo("pink")
+_VERDE = token_do_topo("green")
+_BORDA = token_do_topo("border-forte")
+_LINHA = token_do_topo("linha")
+
 _GRADIENTE_DA_MARCA = (
     '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
-    '<stop offset="0" stop-color="#8be9fd"/><stop offset=".5" stop-color="#bd93f9"/>'
-    '<stop offset="1" stop-color="#ff79c6"/></linearGradient>'
+    f'<stop offset="0" stop-color="{_CIANO}"/><stop offset=".5" stop-color="{_ROXO}"/>'
+    f'<stop offset="1" stop-color="{_ROSA}"/></linearGradient>'
 )
 
 GIRO_DO_ANEL = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
     f"<defs>{_GRADIENTE_DA_MARCA}</defs>"
-    '<circle cx="24" cy="24" r="19" fill="none" stroke="#44475a" stroke-width="3.5" '
+    f'<circle cx="24" cy="24" r="19" fill="none" stroke="{_BORDA}" stroke-width="3.5" '
     'opacity=".6"/>'
     '<circle cx="24" cy="24" r="19" fill="none" stroke="url(#g)" stroke-width="3.5" '
     'stroke-linecap="round" stroke-dasharray="78 200"/></svg>'
@@ -37,19 +46,19 @@ GIRO_DO_ANEL = (
 GIRO_DOS_SIMBOLOS = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" '
     'stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
-    '<path d="M24 4.6 29 13.2H19Z" stroke="#50fa7b"/>'
-    '<circle cx="38.6" cy="24" r="4.6" stroke="#ff79c6"/>'
-    '<path d="M20.2 35.2 27.8 42.8M27.8 35.2 20.2 42.8" stroke="#8be9fd"/>'
-    '<rect x="5" y="19.8" width="8.4" height="8.4" rx="1" stroke="#bd93f9"/></svg>'
+    f'<path d="M24 4.6 29 13.2H19Z" stroke="{_VERDE}"/>'
+    f'<circle cx="38.6" cy="24" r="4.6" stroke="{_ROSA}"/>'
+    f'<path d="M20.2 35.2 27.8 42.8M27.8 35.2 20.2 42.8" stroke="{_CIANO}"/>'
+    f'<rect x="5" y="19.8" width="8.4" height="8.4" rx="1" stroke="{_ROXO}"/></svg>'
 )
 
 GIRO_DO_ANALOGICO = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">'
-    '<circle cx="24" cy="24" r="19" fill="none" stroke="#53576f" stroke-width="2"/>'
-    '<circle cx="24" cy="24" r="1.8" fill="#53576f"/>'
-    '<circle cx="14.3" cy="16.9" r="2.4" fill="#8be9fd" opacity=".45"/>'
-    '<circle cx="18.4" cy="13.4" r="3.2" fill="#bd93f9" opacity=".7"/>'
-    '<circle cx="24" cy="12" r="4.2" fill="#ff79c6"/></svg>'
+    f'<circle cx="24" cy="24" r="19" fill="none" stroke="{_LINHA}" stroke-width="2"/>'
+    f'<circle cx="24" cy="24" r="1.8" fill="{_LINHA}"/>'
+    f'<circle cx="14.3" cy="16.9" r="2.4" fill="{_CIANO}" opacity=".45"/>'
+    f'<circle cx="18.4" cy="13.4" r="3.2" fill="{_ROXO}" opacity=".7"/>'
+    f'<circle cx="24" cy="12" r="4.2" fill="{_ROSA}"/></svg>'
 )
 
 
@@ -169,7 +178,7 @@ def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[st
         giro_parado
         + ".tira .aba.ativa{position:relative;border-bottom-color:transparent !important}"
         + ".tira .aba.ativa::after{content:\"\";position:absolute;left:0;right:0;bottom:-2px;"
-        + "height:2px;background:var(--pink,#ff79c6)}"
+        + f"height:2px;background:var(--pink,{_ROSA})}}"
         + "@media (prefers-reduced-motion:no-preference){"
         + giro_vivo
         + f"{chegou} .miolo>*{{animation:hef-chega {m.chegada_ms}ms {_SUAVE} backwards}}"
