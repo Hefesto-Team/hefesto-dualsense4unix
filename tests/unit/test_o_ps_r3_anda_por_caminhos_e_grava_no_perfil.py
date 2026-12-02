@@ -179,7 +179,7 @@ def _ensaio(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(session, "save_gamepad_emulation", lambda ativo, flavor=None: None)
     monkeypatch.setattr(session, "save_gamepad_caminho", lambda caminho, *, origem=None: None)
     monkeypatch.setattr(hotkey, "PULSO_SEG", 0.0)
-    monkeypatch.setattr(hotkey, "_appid_do_jogo_do_wrapper", lambda: None)
+    monkeypatch.setattr(hotkey, "_appid_do_jogo_da_vez", lambda _d: None)
     yield
 
 
