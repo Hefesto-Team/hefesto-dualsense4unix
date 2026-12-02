@@ -73,6 +73,7 @@ rapido|gesto-em-lugar-vazio|pytest|tests/unit/test_a_01_jogar_nao_oferece_gesto_
 rapido|gesto-onde-deve-04|pytest|tests/unit/test_a_04_iluminacao_o_gesto_esta_onde_deve.py|src/** scripts/** tests/** mockup/** docs/data/** pyproject.toml
 rapido|identidade-de-cima|py|scripts/check_identidade_vem_de_cima.py
 rapido|cor-vem-do-aparelho|py|scripts/check_a_cor_vem_do_aparelho.py
+rapido|donos-do-desenho|py|scripts/check_donos_do_desenho_e_das_cores.py|src/** docs/data/donos.csv scripts/gerar*.py
 rapido|icones|bash|scripts/gerar_icones.sh --check
 rapido|packaging-parity|bash|scripts/check_packaging_parity.sh
 rapido|glifos|py|scripts/validar-glifos.py --all
