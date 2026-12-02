@@ -729,14 +729,12 @@ DONOS_DA_CENA = {"p1": "Vermelhinho"}
 
 
 def _o_dono_da_cena(c):
-    """O nome de quem joga com o controle `c` na cena: o que foi dado, ou a cor do plástico."""
     if not c.get("conectado", True):
         return ""
     return DONOS_DA_CENA.get(c["pref"]) or c["nome"]
 
 
 def _selos_da_cena(c):
-    """Os ícones de estado do cartão `c` na cena, pelo mesmo pintor que o produto chama."""
     apoia = _o_apoio_da_cena(c)
     return _pacote08.html_dos_selos([
         (c["via"], True, _pacote08.FALA_DA_VIA[c["via"]]),
@@ -1634,7 +1632,6 @@ _GLIFO_DO_X = R / "assets/glyphs/cross.svg"
 
 
 def _o_x_do_dualsense() -> str:
-    """O símbolo `rd-x`: os dois traços do glifo X do DualSense, na cor de quem o usa."""
     glifo = _GLIFO_DO_X.read_text(encoding="utf-8")
     caixa = re.search(r'viewBox="([^"]+)"', glifo)
     tracos = re.findall(r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"', glifo)

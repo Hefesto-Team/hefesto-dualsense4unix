@@ -3291,7 +3291,6 @@ def _hz_da_coluna(ap: dict[str, Any], chave: str) -> str:
 
 def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str, icone: str,
               ligada: bool, com_hz: bool) -> str:
-    """Uma das cinco colunas fixas da linha: o ícone e o Hz, apagada quando desligada."""
     aid = _x(ap["id"])
     controle = ap.get("tipo") == "controle" and _no_ar(ap) and not ap.get("esperando")
     nome = _x(nome_na_conexoes(ap))
@@ -3326,7 +3325,6 @@ def _a_coluna(ap: dict[str, Any], cena: dict[str, Any], chave: str, rotulo: str,
 
 
 def _linha_do_controle(ap: dict[str, Any], cena: dict[str, Any], com_hz: bool) -> str:
-    """As cinco colunas fixas da linha: Entrada, Giroscópio, Mic, Som e Vibração, nesta ordem."""
     ligadas = colunas_ligadas(ap)
     colunas = "".join(_a_coluna(ap, cena, chave, rotulo, icone, chave in ligadas, com_hz)
                       for chave, rotulo, icone in COLUNAS_DA_LINHA)
@@ -3443,7 +3441,6 @@ def _linha_sem_tipo(ap: dict[str, Any], abre: str, le: str, nome: str, rotulo: s
 
 
 def _marcas_de_onde(lug: dict[str, Any], cena: dict[str, Any]) -> str:
-    """A porta do adaptador, dita uma vez, e as marcas do que acontece nele agora."""
     partes = []
     entrada = str(lug.get("entrada") or "")
     if lug.get("face") or (lug.get("sabido", True) and not lug.get("lugar")):
@@ -3488,7 +3485,6 @@ def fala_da_lotacao(lug: dict[str, Any], cena: dict[str, Any]) -> str:
 
 
 def _lotacao_do_lugar(lug: dict[str, Any], cena: dict[str, Any]) -> str:
-    """A barra de lotação do cabeçalho: uma vaga por ponte, na cor do plástico de cada controle."""
     lid = str(lug["id"])
     pontes = _pontes(cena, lid)
     maximo = n_max_do_lugar(cena, lid)
@@ -4392,8 +4388,7 @@ def campos_da_descoberta(cena: dict[str, Any]) -> dict[str, str]:
 
 
 def html_da_descoberta(campos: dict[str, str], giro: str) -> str:
-    """A janela «Descobrir a faixa»: um passo por vez, o gesto desenhado, o giratório da casa
-    enquanto mede e, no fim, a faixa achada. O passo da vez chega em `data-passo`."""
+    """A janela «Descobrir a faixa», um passo por vez; o passo da vez chega em `data-passo`."""
     trilha = "".join(
         f'<span class="df-passo" data-passo="{chave}"><i class="n">{n}</i>{_x(rotulo)}</span>'
         for n, (chave, rotulo) in enumerate(receptor_sem_fio.TRILHA_DOS_PASSOS, 1))
@@ -6298,11 +6293,7 @@ NAO_APOIA = "Não apoia outro controle"
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None, apoia_o: str = "") -> str:
-    """A via, a bateria, o microfone, o alto-falante, o modo e o apoio de UM controle, em ícones.
-
-    Vale para todo transporte e todo modo: cada ícone acende pelo que o controle faz agora, e a
-    dica diz o estado por extenso. O microfone e o «Visto como» são os do `itens_do_cartao`.
-    """
+    """A via, a bateria, o microfone, o alto-falante, o modo e o apoio de UM controle, em ícones."""
     via = str(c.get("transport") or eu.get("via") or "").upper()
     bateria = _texto_da_bateria(c.get("battery_pct"))
     lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
@@ -6569,7 +6560,6 @@ def caixa_do_apoio_no_cartao(opcoes: str = "") -> str:
 
 
 def _o_nome_na_lista(eu: dict[str, Any], nomes: dict[str, str] | None = None) -> str:
-    """O nome de quem joga com o controle: o que foi dado, a cor do plástico ou o jogador."""
     uniq = str(eu.get("uniq") or "")
     nome = dono_na_linha(nomes or {}, uniq, None, eu.get("nome"))
     if nome and nome != _cor_desconhecida():

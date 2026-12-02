@@ -1475,7 +1475,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "(instrumento). A "
         "janela "
         "viva desenha a onda do microfone por `integrations/ondas_de_som` "
-        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:4288`) e o daemon "
+        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:4285`) e o daemon "
         "publica o estado "
         "do "
         "mudo; as funções soltas do módulo (`sinks_dualsense`, `muted_de_saida`) "
@@ -1595,6 +1595,20 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "desenho são os do "
         "produto antes de gravar o mockup. O 80d0008c5 tirou o chamador do produto com o gesto "
         "`forca`, e a entrada do `a05_vibracao.py::degrau_da_faixa`, que saiu da árvore, sai junto."
+    ),
+    "interface/pacotes/a08_conexoes.py::html_da_descoberta": (
+        "02/12/2026, A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01 — é do "
+        "gerador do desenho, não do produto: o `interface/aba08.py` (a lista `TELAS`) escreve pela "
+        "função a janela «Descobrir a faixa» no mockup, e o produto a mostra pela página "
+        "publicada; o passo da vez chega pelos campos de `a08_conexoes.campos_da_descoberta`, e "
+        "quem fecha a janela é o gesto `a08_conexoes.receptor_cancelar`."
+    ),
+    "integrations/radio_da_mesa.py::hz_de_entrada_com_pontes": (
+        "02/12/2026, A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01 — é a "
+        "conta do desenho, não do produto: o `interface/aba08.py` (`_cena_do_desenho`) a usa para "
+        "os Hz da cena, que não tem daemon; no produto o Hz de entrada vem do contador do daemon "
+        "e nada é estimado. Quem ADMITE a ponte no produto é `radio_da_mesa.teto_de_pontes`, "
+        "pelo `n_max_do_adaptador` do governador."
     ),
     "interface/pacotes/a08_conexoes.py::html_do_acionador": (
         "20/10/2026 — é do gerador do desenho, não do produto, como o `html_da_grade_de_tipos`: "
