@@ -143,12 +143,19 @@ MEDIDA = r"""
             texto: txt(el.textContent).slice(0,90)};
   }
   // O primeiro ancestral que RECORTA. A subida para no primeiro que ROLA: o que
-  // rola está alcançável, e alcançável não é sumiço.
+  // rola está alcançável, e alcançável não é sumiço. O letreiro que CORRE
+  // (`role="marquee"` com animação viva, o dos avisos da 08 desde b7e01894d)
+  // também alcança: o texto passa inteiro pela janela dele, e parado não vale.
+  function corre(p){
+    return p.getAttribute('role') === 'marquee'
+      && p.getAnimations({subtree: true}).length > 0;
+  }
   function recortador(el, eixo){
     for (var p = el.parentElement; p; p = p.parentElement){
       var s = getComputedStyle(p);
       var v = (eixo === 'x') ? s.overflowX : s.overflowY;
       if (v === 'auto' || v === 'scroll') return null;
+      if (eixo === 'x' && corre(p)) return null;
       if (v === 'hidden' || v === 'clip') return p;
       if (p === document.body) return null;
     }
