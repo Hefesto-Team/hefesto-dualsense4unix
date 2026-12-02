@@ -1772,8 +1772,7 @@ def _conferir(doc, aba="02-controles"):
                f"o `{campo}` do cabeçalho do card perdeu o endereço — "
                "a tela volta a mostrar o controle do desenho")
     for campo in ("fita-peca", "fita-via"):
-        exigir(doc.count(f'data-campo="{campo}"') == (len(CONECTADOS) if aba == "02-controles" else 0),
-               f"o `{campo}` do chip da fita perdeu o endereço, ou a fita voltou à {aba}")
+        exigir(f'data-campo="{campo}"' not in doc, f"a fita voltou à {aba}")
     exigir("--plastico:#" not in doc.split("</head>", 1)[-1],
            "a cor do plástico voltou para o `style=` — estilo de linha vence "
            "folha de estilo, e o produto não tem como reescrevê-la")
@@ -1865,7 +1864,7 @@ if __name__ == "__main__":
     n = monta("02-controles", "Controles", MIOLO, CSS)
     SAIDA = onde.pagina("02-controles.html")
     SAIDA.write_text(com_o_piso("02-controles",
-                                cor_do_plastico_por_regra(fita_clicavel(SAIDA.read_text()))))
+                                cor_do_plastico_por_regra(SAIDA.read_text(), com_a_fita=False)))
     _conferir(SAIDA.read_text())
     shutil.copyfile(SAIDA, _real / "02-controles.html")
     shutil.rmtree(_prova)

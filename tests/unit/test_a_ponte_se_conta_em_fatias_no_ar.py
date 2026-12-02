@@ -162,9 +162,9 @@ def _rodar(inst: Any, mesa: _Mesa, tmp_path: Path, *extra: str) -> int:
                           "--descarte", "1", *extra], portas=mesa.portas(inst)))
 
 
-def test_2_tres_pontes_recusa_e_nada_toca(inst: Any, tmp_path: Path) -> None:
+def test_2_cinco_pontes_recusa_e_nada_toca(inst: Any, tmp_path: Path) -> None:
     mesa = _Mesa()
-    assert _rodar(inst, mesa, tmp_path, "--medir", "--pontes", "0,1,3") == 2
+    assert _rodar(inst, mesa, tmp_path, "--medir", "--pontes", "0,1,5") == 2
     assert any(inst.RECUSA_TRES_PONTES in e for e in mesa.escrito)
     assert mesa.toques == []
 
@@ -197,13 +197,13 @@ def test_2d_jogo_aberto_recusa(inst: Any, tmp_path: Path) -> None:
     assert mesa.toques == []
 
 
-def test_2e_o_silencio_nao_levanta_e_o_sinal_mais_baixo_e_o_escolhido(
+def test_2e_o_auto_nunca_tenta_o_silencio_e_o_sinal_mais_baixo_e_o_escolhido(
     inst: Any, tmp_path: Path
 ) -> None:
     mesa = _Mesa()
     assert _rodar(inst, mesa, tmp_path, "--medir") == 0
-    assert mesa.toques[0] == (UNIQ_1, None)
-    assert mesa.toques[1] == (UNIQ_1, -60.0)
+    assert mesa.toques[0] == (UNIQ_1, -60.0)
+    assert all(dbfs is not None for _u, dbfs in mesa.toques)
     assert any("o sinal que mantém a ponte de pé: -60 dBFS" in e for e in mesa.escrito)
     linhas = [json.loads(x) for x in (tmp_path / "x.jsonl").read_text().splitlines()]
     assert [li["pontes"] for li in linhas] == [0, 1, 2, 0]

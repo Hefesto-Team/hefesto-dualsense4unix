@@ -825,24 +825,7 @@ def escrever_o_ensaio():
     p = onde.pagina("09-sistema.html")
     s = p.read_text()
 
-    abre = re.search(r'<div class="fita[ "][^>]*>', s)
-    if not abre:
-        raise SystemExit("ERRO: a `.fita` sumiu do esqueleto — o endereço da fita "
-                         "ficou sem onde pousar, e a aba volta a mostrar o desenho.")
-    fim = s.index("</div>", abre.start()) + len("</div>")
-    bloco = s[abre.start():fim]
-
-    novo = bloco.replace(
-        abre.group(0),
-        f'{abre.group(0)[:-1]} data-campo="{CAMPO_DA_FITA}" data-hef-alvo="html">',
-        1)
-    quantos = novo.count(f'data-campo="{CAMPO_DO_CHIP}"')
-    if len(CONECTADOS) != quantos:
-        raise SystemExit(f"ERRO: o esqueleto endereçou {quantos} chips e a mesa tem "
-                         f"{len(CONECTADOS)} conectados — a forma da fita mudou. "
-                         f"O dono do `data-campo=\"{CAMPO_DO_CHIP}\"` é "
-                         "`interface/monta.fita()`; esta aba só confere.")
-    pagina = com_o_piso("09-sistema", s[:abre.start()] + novo + s[fim:])
+    pagina = com_o_piso("09-sistema", s)
     onde.gravar("09-sistema.html", pagina)
     onde.pagina(DESENHO_DO_MAPA).parent.mkdir(exist_ok=True)
     onde.gravar(DESENHO_DO_MAPA, o_mapa_aberto(pagina))

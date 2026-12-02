@@ -14,7 +14,7 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     HZ_AUDIO_COM_MIC,
     HZ_INPUT_COM_MIC,
     HZ_INPUT_SEM_MIC,
-    N_MAX_PONTES,
+    PONTES_POR_ADAPTADOR_MEDIDO,
     SEM_ADAPTADOR,
     SINAL_QUE_ATRASA_DBM,
     SLOTS_POR_RELATORIO,
@@ -72,7 +72,7 @@ class PlanoDoAdaptador:
     @property
     def n_max(self) -> int:
         """Quantas pontes o adaptador comporta — o do dono, nunca um digitado."""
-        return self.orcamento.n_max if self.orcamento is not None else N_MAX_PONTES
+        return self.orcamento.n_max if self.orcamento is not None else PONTES_POR_ADAPTADOR_MEDIDO
 
     @property
     def vaga_de_ponte(self) -> int:
@@ -205,7 +205,7 @@ def plano_por_adaptador(
     mic_declarado: Iterable[str] = (),
     apelidos: Mapping[str, str] | None = None,
     ar: Mapping[str, Any] | None = None,
-    n_max: int = N_MAX_PONTES,
+    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO,
     adaptadores: Iterable[str] = (),
     raiz: str = RAIZ_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
@@ -643,7 +643,7 @@ def _sentar_todos(
 def _quantos_cabem_num_novo() -> int:
     """Quantas pontes cabem num adaptador novo em porta direta; ao menos um por controle."""
     return next(
-        (n for n in range(N_MAX_PONTES, 0, -1)
+        (n for n in range(PONTES_POR_ADAPTADOR_MEDIDO, 0, -1)
          if cabe_no_adaptador(ar_da_porta(False), controles=n, pontes=n)),
         1,
     )

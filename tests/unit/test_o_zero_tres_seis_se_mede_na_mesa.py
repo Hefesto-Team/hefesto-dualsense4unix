@@ -141,11 +141,11 @@ class TestOControleNegativo:
 
 
 class TestAEscadaAlemDoTeto:
-    def test_sem_a_opcao_a_terceira_ponte_continua_recusada(
+    def test_sem_a_opcao_a_quinta_ponte_continua_recusada(
         self, inst: Any, tmp_path: Path
     ) -> None:
         mesa = _MesaDeQuatro()
-        assert _rodar(inst, mesa, tmp_path, "--medir", "--pontes", "0,1,2,3") == 2
+        assert _rodar(inst, mesa, tmp_path, "--medir", "--pontes", "0,1,2,3,4,5") == 2
         assert any(inst.RECUSA_TRES_PONTES in e for e in mesa.escrito)
         assert mesa.toques == []
 

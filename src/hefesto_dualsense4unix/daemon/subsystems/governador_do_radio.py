@@ -12,7 +12,7 @@ Todo escritor de ritmo fixo pede VAGA aqui, com o adaptador resolvido pelo
 
 A ADMISSÃO (R3 e R4)
 ====================
-Até :data:`~hefesto_dualsense4unix.integrations.radio_da_mesa.N_MAX_PONTES`
+Até :data:`~hefesto_dualsense4unix.integrations.radio_da_mesa.PONTES_POR_ADAPTADOR_MEDIDO`
 pontes por adaptador — o número tem UM dono, o ``radio_da_mesa``. A terceira
 não é recusada calada:
 
@@ -149,7 +149,7 @@ from hefesto_dualsense4unix.integrations.ar_do_adaptador import (
     TIPO_ACL,
 )
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (
-    N_MAX_PONTES,
+    PONTES_POR_ADAPTADOR_MEDIDO,
     LeitorDoSinal,
     PausaPeloSinal,
     n_max_do_adaptador,
@@ -376,7 +376,7 @@ class Recusa:
     tipo: str
     motivo: str
     vagas: tuple[str, ...] = ()
-    n_max: int = N_MAX_PONTES
+    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO
     nomear: Callable[[str], str] | None = field(default=None, repr=False, compare=False)
 
     def nome_de(self, endereco: str) -> str:
@@ -481,7 +481,7 @@ class GovernadorDoRadio:
         self,
         *,
         medidor: Any = None,
-        n_max: int = N_MAX_PONTES,
+        n_max: int = PONTES_POR_ADAPTADOR_MEDIDO,
         adaptador_de: Callable[[str], str] | None = None,
         registrar: Callable[..., Any] | None = None,
         relogio: Callable[[], float] = time.monotonic,

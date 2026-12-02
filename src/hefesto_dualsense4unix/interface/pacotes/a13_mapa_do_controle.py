@@ -20,7 +20,6 @@ import monta
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
 from hefesto_dualsense4unix.core import ativacao_de_botao, nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
-from hefesto_dualsense4unix.integrations import steam_launch_options
 from hefesto_dualsense4unix.integrations.uinput_mouse import EIXO_DIREITO, EIXO_ESQUERDO
 from hefesto_dualsense4unix.interface.cartao_do_controle import (
     ALL_BUTTONS,
@@ -39,7 +38,6 @@ PAGINA = "mapa-do-controle.html"
 GESTO_DA_FITA = "escolher-na-fita"
 
 BLOCO_DOS_CONTROLES = '[data-bloco="controles-do-mapa"]'
-BLOCO_DO_PERFIL = "#perfil"
 
 ACESO = "aceso-"
 LUZ = "luz-cor"
@@ -53,6 +51,10 @@ ROTULO_DO_TIPO = {"nav": "Navegação", "pac": "Point and click", "troca": "Troc
 NOME_DA_NAVEGACAO = "Navegar no computador"
 
 FORA_DO_JOGO = "Fora do jogo"
+
+GUARDA_NO_COMPUTADOR = "Computador"
+
+GUARDA_NO_FREESTYLE = "Freestyle"
 
 AVISO_DO_DONO = "Guarde ou cancele as trocas antes de escolher um controle só"
 
@@ -535,86 +537,15 @@ def _estado_da_linha(x: Botao, valores: dict[str, tuple[str, str]], botao: str |
     return " ".join(palavras)
 
 
-def _chip_do_jogo(estado: dict[str, Any], texto: str) -> str:
-    """O chip do jogo: o nome da Steam, com o número na dica; sem nome instalado, o número.
+def guarda_em(ctx: Contexto) -> str:
+    """Onde o «Guardar» grava: o perfil do jogo ativo, o Freestyle ou, sem perfil ativo, o
+    computador (D-0112-QUEM-MANDA-NO-CONTROLE). É o que o cabeçalho diz, sem caixa editável."""
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 
-    O que se grava no perfil não muda, só o que a tela escreve. O nome é lido uma vez por
-    edição e lembrado em `estado["nomes"]`, porque o tique repinta esta linha.
-    """
-    if not texto.isdigit():
-        return f'<span class="jogo">{html.escape(texto)}</span>'
-    nomes = estado["nomes"]
-    if texto not in nomes:
-        nomes[texto] = steam_launch_options.nome_do_appid(texto)
-    nome = nomes[texto]
+    nome = _nome_do_ativo(ctx)
     if not nome:
-        return f'<span class="jogo">{html.escape(texto)}</span>'
-    return (f'<span class="jogo" data-dica="Steam {html.escape(texto)}">'
-            f'{html.escape(nome)}</span>')
-
-
-def _usar_em(ctx: Contexto, estado: dict[str, Any]) -> str:
-    """Os chips de «Usar em»: onde o perfil vale, e o «+ Jogo» quando se pode mudar."""
-    chave = estado["chave"]
-    if _e_o_jogo(ctx, chave):
-        quem = FORA_DO_JOGO if _vale_a_navegacao(ctx) else _nome_do_ativo(ctx)
-        return f'<span class="jogo">{html.escape(quem)}</span>'
-    texto = estado.get("usar_em")
-    if texto is None and chave.startswith(PERFIL):
-        loader = perfil._com_o_src()
-        try:
-            from hefesto_dualsense4unix.profiles.schema import Profile
-
-            prof = Profile.model_validate(_cru_da_chave(ctx, chave))
-            from hefesto_dualsense4unix.profiles.simple_match import simple_extra
-
-            texto = simple_extra(prof.match)
-        except Exception:
-            texto = ""
-        del loader
-    chips = [_chip_do_jogo(estado, texto)] if texto else []
-    chips.append('<button class="jogo mais" data-gesto="mapa-usar-em" '
-                 'data-dica="Usa o jogo que está em foco agora">+ Jogo</button>')
-    return "".join(chips)
-
-
-def _opcoes_do_perfil(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = None) -> str:
-    """O conteúdo de `#perfil`: o perfil que vale, Moldes, Meus perfis e o «+ Novo perfil…».
-
-    O grupo «Navegação» só aparece quando é a Navegação que vale; com o jogo, o nome dele vem solto.
-    `meus_perfis` é a lista do disco que o tique já leu (`None`: lê aqui).
-    """
-    if meus_perfis is None:
-        meus_perfis = _perfis_do_disco(ctx)
-    moldes = "".join(
-        f'<option value="{MOLDE}{m.chave}">{html.escape(m.nome)}</option>'
-        for m in _moldes_a_vista(ctx.state.get("active_profile")))
-    meus = "".join(
-        f'<option value="{PERFIL}{html.escape(str(c.get("name") or ""), quote=True)}">'
-        f'{html.escape(str(c.get("name") or ""))}</option>'
-        for c in meus_perfis
-        if _chave_no_seletor(ctx, PERFIL + str(c.get("name") or "")) != NAV)
-    nav = f'<option value="{NAV}">{html.escape(_nome_do_que_vale(ctx))}</option>'
-    if _vale_a_navegacao(ctx):
-        nav = f'<optgroup label="Navegação">{nav}</optgroup>'
-    return (nav
-            + f'<optgroup label="Moldes">{moldes}</optgroup>'
-            + (f'<optgroup label="Meus perfis">{meus}</optgroup>' if meus else "")
-            + f'<option value="{NOVO}">+ Novo perfil…</option>')
-
-
-def _nome_mostrado(ctx: Contexto, estado: dict[str, Any]) -> str:
-    chave = estado["chave"]
-    if _e_o_jogo(ctx, chave):
-        return _nome_do_que_vale(ctx)
-    if estado.get("nome") is not None:
-        return str(estado["nome"])
-    if chave == NOVO:
-        return "Novo perfil"
-    if chave.startswith(MOLDE):
-        molde = _molde_da_chave(chave)
-        return str(molde.nome) if molde else ""
-    return str(chave.removeprefix(PERFIL))
+        return GUARDA_NO_COMPUTADOR
+    return GUARDA_NO_FREESTYLE if opc.e_o_freestyle(nome) else nome
 
 
 def _cursor(valores: dict[str, tuple[str, str]]) -> str:
@@ -649,30 +580,11 @@ def _chave_de_agora(ctx: Contexto, estado: dict[str, Any],
     return chave
 
 
-def _chave_do_point_and_click(ctx: Contexto) -> str:
-    """O perfil que a aba Navegação escolheu para o point and click, na chave do seletor.
-
-    Com jogo ativo, abre no topo (o jogo). Fora dele, a escolha vem da função da aba Navegação
-    (`a06._o_point_and_click_de_hoje`); escolha que não existe mais abre em Navegar.
-    """
-    if _jogo_valendo(ctx):
-        return NAV
-    escolha = _o_point_and_click_de_hoje(ctx.state.get("active_profile"))
-    return _chave_no_seletor(ctx, escolha) if _chave_valida(ctx, escolha) else NAV
-
-
 def _nomes_dos(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None) -> set[str]:
     """Os nomes dos perfis do disco: da lista que o tique já leu, ou lida aqui."""
     if meus_perfis is None:
         meus_perfis = _perfis_do_disco(ctx)
     return {str(c.get("name") or "") for c in meus_perfis}
-
-
-def _chave_das_trocas(ctx: Contexto, meus_perfis: list[dict[str, Any]] | None = None) -> str:
-    """O perfil ativo, se tem lugar no seletor (troca ou ação própria de botão); senão Navegar."""
-    nome = _nome_do_ativo(ctx)
-    meus = _nomes_dos(ctx, meus_perfis)
-    return _chave_no_seletor(ctx, PERFIL + nome) if nome and nome in meus else NAV
 
 
 def _mesa_da_edicao(
@@ -685,20 +597,13 @@ def _mesa_da_edicao(
     if meus_perfis is None:
         meus_perfis = _perfis_do_disco(ctx)
     estado = _estado()
-    chave = _chave_de_agora(ctx, estado, meus_perfis)
+    _chave_de_agora(ctx, estado, meus_perfis)
     valores = _valores(ctx, estado)
     tipo = _tipo_de(ctx, estado, valores)
     mesa: dict[str, Any] = {
         "mc-tipo": tipo,
-        "mc-fixo": "" if chave == NOVO or (
-            chave.startswith(MOLDE) and not _e_o_jogo(ctx, chave)) else "sim",
-        "etiqueta": ROTULO_DO_TIPO[tipo],
-        "perfil": chave,
-        "nome": _nome_mostrado(ctx, estado),
-        "usar-em": _usar_em(ctx, estado),
+        "guarda-em": guarda_em(ctx),
         "cursor-mover": _cursor(valores),
-        "ancora-pac": _chave_do_point_and_click(ctx),
-        "ancora-trocar": _chave_das_trocas(ctx, meus_perfis),
     }
     return mesa
 
@@ -781,9 +686,8 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     return {
         "mesa": mesa,
         "blocos": {BLOCO_DOS_CONTROLES: chips_do_controle(
-            ctx.mesa, ativo, pendente=_ha_o_que_guardar(_estado())),
-                   BLOCO_DO_PERFIL: _opcoes_do_perfil(ctx, meus_perfis)},
-        "cobertura": {"pintados": len(mesa) + 2, "sem_dono": 0},
+            ctx.mesa, ativo, pendente=_ha_o_que_guardar(_estado()))},
+        "cobertura": {"pintados": len(mesa) + 1, "sem_dono": 0},
         "sem_dono": {},
     }
 
@@ -843,50 +747,6 @@ def mapa_escolher_controle(ctx: Contexto, o: dict[str, Any], p: Any) -> Any:
         if _peca_dos(ctx, quem) != estado.get("peca"):
             raise RuntimeError(AVISO_DO_DONO)
     return GESTOS[("*", GESTO_DA_FITA)](ctx, o, p)
-
-
-@gesto(PAGINA, "mapa-perfil")
-def mapa_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O usuário escolheu outro perfil na lista. Larga o que não guardou do anterior."""
-    chave = str(o.get("valor") or "").strip()
-    if not _chave_valida(ctx, chave):
-        raise RuntimeError(f"não conheço o perfil «{chave}» — escolha um da lista.")
-    _largar()
-    _estado()["chave"] = chave
-    return _repinta(ctx)
-
-
-@gesto(PAGINA, "mapa-nome")
-def mapa_nome(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O nome do perfil novo. Perfil que já existe se renomeia na aba Perfis."""
-    estado = _estado()
-    chave = estado["chave"]
-    if _e_o_jogo(ctx, chave) or chave.startswith(PERFIL):
-        raise RuntimeError("o nome deste perfil se muda na aba Perfis.")
-    estado["nome"] = str(o.get("valor") or "").strip()
-    return _repinta(ctx)
-
-
-@gesto(PAGINA, "mapa-usar-em")
-def mapa_usar_em(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«+ Jogo»: o perfil passa a valer no jogo que está em foco agora."""
-    estado = _estado()
-    if _jogo_valendo(ctx) and _e_o_jogo(ctx, estado["chave"]):
-        raise RuntimeError("este mapa já é do jogo que está valendo.")
-    if estado["chave"] == NAV:
-        raise RuntimeError(
-            "a Navegação vale fora do jogo; para um jogo, escolha ou crie outro perfil.")
-    classe = a10._classe_de_outro_app(ctx)
-    if not classe:
-        raise RuntimeError(
-            "não achei janela de jogo em foco. Abra o jogo, deixe-o em foco por um instante "
-            "e clique de novo.")
-    from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
-
-    appid = steam_appid_from_wm_class(classe)
-    estado["usar_em"] = str(appid) if appid is not None else classe
-    estado["usar_em_forma"] = "steam_game" if appid is not None else "janela"
-    return _repinta(ctx)
 
 
 @gesto(PAGINA, "mapa-botao")
@@ -1368,28 +1228,6 @@ def _com_a_troca_da_peca(prof: Any, mac: str, propria: dict[str, str] | None,
                                    "controllers": todos or None})
 
 
-def _perfil_novo(ctx: Contexto, estado: dict[str, Any]) -> Any:
-    """O perfil que o «Novo perfil» vira: nome livre, prioridade acima dos catch-all."""
-    from types import SimpleNamespace
-
-    from hefesto_dualsense4unix.app.actions.profiles_actions import ProfilesActionsMixin
-    from hefesto_dualsense4unix.profiles.loader import load_all_profiles
-    from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
-    from hefesto_dualsense4unix.profiles.simple_match import from_simple_choice
-
-    perfil._com_o_src()
-    todos = list(load_all_profiles())
-    pedido = _nome_mostrado(ctx, estado).strip() or "Novo perfil"
-    nome = a10._nome_livre(pedido, todos)
-    so_o_cache: Any = SimpleNamespace(_profiles_cache=todos)
-    prioridade = ProfilesActionsMixin._prioridade_acima_dos_catch_all(so_o_cache)
-    prof = Profile(name=nome, match=MatchManual(), priority=prioridade)
-    if estado.get("usar_em"):
-        prof = prof.model_copy(update={"match": from_simple_choice(
-            estado.get("usar_em_forma") or "janela", str(estado["usar_em"]))})
-    return prof
-
-
 def _o_que_se_guarda(prof: Any, *, lido: bool = False) -> tuple[Any, ...]:
     """O que esta tela escreve num perfil: ações, troca do perfil e troca de cada controle.
 
@@ -1507,8 +1345,7 @@ def _guardar_no_computador(ctx: Contexto, chave: str, p: Any) -> dict[str, Any]:
 @gesto(PAGINA, "mapa-guardar", grava="gravar_e_reaplicar")
 def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Guardar» grava no perfil ativo (o jogo ou o Freestyle) ou, sem ele, no computador
-    (`_guardar_no_computador`);
-    só o «+ Novo perfil…» cria perfil (D-0112-QUEM-MANDA-NO-CONTROLE)."""
+    (`_guardar_no_computador`); o mapa não cria perfil (D-0112-QUEM-MANDA-NO-CONTROLE)."""
     estado = _estado()
     chave = _chave_de_agora(ctx, estado)
     edicoes = dict(estado["edicoes"])
@@ -1544,20 +1381,4 @@ def mapa_guardar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
         else:
             estado["edicoes"] = {}
         return _repinta(ctx)
-    if not edicoes and chave == NOVO:
-        raise RuntimeError("Nada a guardar: escolha o que ao menos um botão do perfil novo vira.")
-    prof = _perfil_novo(ctx, estado)
-    fabrica_do_molde: dict[str, str] = {}
-    novo = _aplicar_as_edicoes(prof, edicoes, fabrica_do_molde)
-    if novo.button_actions and any(t in FICHAS_DO_MOUSE for t in novo.button_actions.values()):
-        from hefesto_dualsense4unix.profiles.schema import ProfileMouseConfig
-
-        mouse = prof.mouse or ProfileMouseConfig(enabled=True, speed=8, scroll_speed=1)
-        novo = novo.model_copy(update={"mouse": mouse})
-    perfil.gravar_e_reaplicar(_com_o_teclado_ligado(novo), ctx, p)
-    _largar()
-    _estado()["chave"] = f"{PERFIL}{novo.name}"
-    return _repinta(ctx)
-
-
-from . import a10_perfis as a10  # noqa: E402
+    raise RuntimeError(SEM_PERFIL_ATIVO)

@@ -542,6 +542,21 @@ FRASE_DO_PASSO = {
     PASSO_MEDINDO_COM: "Use o teclado e o mouse: medindo com ele…",
     PASSO_NADA: "Não achei a faixa dele",
 }
+FALA_DO_PASSO = {
+    PASSO_TIRE: ("Tire o receptor da entrada USB",
+                 "O Hefesto percebe sozinho quando ele sair."),
+    PASSO_MEDINDO_SEM: ("Medindo sem ele", "Deixe o receptor fora por alguns segundos."),
+    PASSO_PONHA: ("Ponha o receptor de volta", "Na mesma entrada USB."),
+    PASSO_MEDINDO_COM: ("Medindo com ele", "Digite ou mexa o mouse enquanto mede."),
+    PASSO_ACHOU: ("Faixa encontrada", ""),
+    PASSO_NADA: ("Faixa não encontrada", ""),
+}
+TRILHA_DOS_PASSOS = (
+    (PASSO_TIRE, "Tire o receptor"),
+    (PASSO_MEDINDO_SEM, "Mede sem ele"),
+    (PASSO_PONHA, "Ponha de volta"),
+    (PASSO_MEDINDO_COM, "Mede com ele"),
+)
 BOTAO_DE_COMECAR = "Descobrir"
 FRASE_DA_CAUSA = {
     CAUSA_SEM_MAPA: "Precisa de um aparelho no Bluetooth para medir",
@@ -567,6 +582,7 @@ __all__ = [
     "ESPECIE",
     "ESPERA_ATE_O_MAPA_MUDAR_S",
     "ESPERA_ATE_O_MAPA_SOLTAR_S",
+    "FALA_DO_PASSO",
     "FRASE_DA_CAUSA",
     "FRASE_DO_PASSO",
     "JANELA_S",
@@ -577,6 +593,7 @@ __all__ = [
     "PASSO_PONHA",
     "PASSO_TIRE",
     "PRESAS_QUE_SOFREM",
+    "TRILHA_DOS_PASSOS",
     "ContadorDaSaude",
     "Descoberta",
     "MonitorDosReceptores",

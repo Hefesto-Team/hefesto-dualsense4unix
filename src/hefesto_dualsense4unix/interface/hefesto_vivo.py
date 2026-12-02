@@ -679,6 +679,99 @@ BOOTSTRAP = r"""
 """
 
 
+MEMORIA_DA_ABA = r"""
+(function(guardado){
+  if(window.__hefMemoria) return 'ja';
+  window.__hefMemoria = true;
+  function caminho(el){
+    if(!el || el === document.documentElement) return 'html';
+    if(el === document.body) return 'body';
+    if(el.id) return '#' + el.id;
+    var pai = el.parentElement;
+    if(!pai) return '';
+    return caminho(pai) + '>' + Array.prototype.indexOf.call(pai.children, el);
+  }
+  function achar(c){
+    if(!c) return null;
+    if(c === 'html') return document.documentElement;
+    if(c === 'body') return document.body;
+    if(c.charAt(0) === '#' && c.indexOf('>') < 0) return document.getElementById(c.slice(1));
+    var corte = c.lastIndexOf('>');
+    var pai = achar(c.slice(0, corte));
+    return pai ? pai.children[Number(c.slice(corte + 1))] || null : null;
+  }
+  var estado = {secoes: {}, rolagem: {}, foco: ''};
+  var repondo = !!(guardado && Object.keys(guardado.rolagem || {}).length);
+  if(repondo) setTimeout(function(){ repondo = false; }, 1900);
+  function secoes(){
+    var fora = {};
+    Array.prototype.forEach.call(document.querySelectorAll('.quadro > input.abre[id]'), function(i){
+      fora[i.id] = !!i.checked;
+    });
+    return fora;
+  }
+  function repor(g){
+    if(!g) return;
+    Object.keys(g.secoes || {}).forEach(function(id){
+      var i = document.getElementById(id);
+      if(!i || !i.matches('.quadro > input.abre') || i.checked === g.secoes[id]) return;
+      i.checked = g.secoes[id];
+      i.dispatchEvent(new Event('change', {bubbles: true}));
+    });
+    function rolar(){
+      Object.keys(g.rolagem || {}).forEach(function(c){
+        var el = achar(c);
+        if(el && Math.abs(el.scrollTop - g.rolagem[c]) > 1) el.scrollTop = g.rolagem[c];
+      });
+    }
+    var mexeu = false;
+    ['wheel', 'pointerdown', 'keydown'].forEach(function(t){
+      document.addEventListener(t, function(){ mexeu = true; repondo = false; },
+                                {capture: true, once: true});
+    });
+    rolar();
+    [60, 200, 500, 1000, 1800].forEach(function(ms){
+      setTimeout(function(){ if(!mexeu) rolar(); }, ms);
+    });
+    var alvo = achar(g.foco);
+    if(alvo && alvo.focus && alvo !== document.body){
+      if(window.__hefFocarSemDica) window.__hefFocarSemDica(alvo);
+      else alvo.focus({preventScroll: true});
+    }
+    estado.rolagem = g.rolagem || {};
+    estado.foco = g.foco || '';
+  }
+  var prazo = null;
+  function dizer(){
+    prazo = null;
+    estado.secoes = secoes();
+    var canal = window.webkit && window.webkit.messageHandlers
+                && window.webkit.messageHandlers.hefesto;
+    if(!canal || window.__hefSaindo) return;
+    canal.postMessage(JSON.stringify({lembrar: estado,
+                                      pagina: location.pathname.split('/').pop()}));
+  }
+  function marcar(){ if(prazo === null) prazo = setTimeout(dizer, 120); }
+  repor(guardado);
+  document.addEventListener('change', function(ev){
+    if(ev.target && ev.target.matches && ev.target.matches('.quadro > input.abre')) marcar();
+  }, true);
+  document.addEventListener('scroll', function(ev){
+    var el = ev.target === document ? document.documentElement : ev.target;
+    var c = caminho(el);
+    if(!c) return;
+    if(repondo) return;
+    if(el.scrollTop) estado.rolagem[c] = el.scrollTop; else delete estado.rolagem[c];
+    marcar();
+  }, true);
+  document.addEventListener('focusin', function(ev){
+    estado.foco = caminho(ev.target);
+    marcar();
+  }, true);
+  return 'ok';
+})(%s);
+"""
+
 DICA_DA_CASA = r"""
 (function(){
   if(window.__hefDica && window.__hefDica.instalada) return 'ja';
@@ -1186,6 +1279,25 @@ def _pref_escolhido(mesa: list[dict[str, Any]]) -> str:
             if norm_mac(str(c.get("uniq") or "")) == se:
                 return str(c["pref"])
     return str(mesa[0]["pref"])
+
+
+_PAGINAS_COM_FITA: dict[str, tuple[float, bool]] = {}
+
+
+def _a_pagina_tem_fita(pagina: str) -> bool:
+    """A página PUBLICADA traz a barra «Selecionar»? Quem responde é o arquivo que a janela abre:
+    a página de antes segue com a barra viva até a nova, sem a barra, ser publicada."""
+    try:
+        caminho = onde.pagina(pagina, publicado=True)
+        mudou_em = caminho.stat().st_mtime
+    except OSError:
+        return False
+    lida = _PAGINAS_COM_FITA.get(pagina)
+    if lida is None or lida[0] != mudou_em:
+        texto = caminho.read_text(encoding="utf-8")
+        tem = 'class="fita"' in texto or 'class="fita ' in texto
+        lida = _PAGINAS_COM_FITA[pagina] = (mudou_em, tem)
+    return lida[1]
 
 
 def _fita(mesa: list[dict[str, Any]], pagina: str) -> str:
@@ -2057,8 +2169,7 @@ def _a_carga_na_hora(pagina: str, ctx: Any, para_pref: dict[str, str]) -> dict[s
     carga = pacotes.normalizar(pacote or {}, para_pref)
     for chave, valor in pacotes.topo(ctx).items():
         carga["mesa"].setdefault(chave, valor)
-    carga["fita"] = ("" if pagina.removesuffix(".html") in monta.ABAS_SEM_A_FITA
-                     else _fita(ctx.mesa, pagina))
+    carga["fita"] = _fita(ctx.mesa, pagina) if _a_pagina_tem_fita(pagina) else ""
     alvo = _pref_escolhido(ctx.mesa) if _a_fita_desta_pagina_escolhe(pagina) else ""
     carga["alvo"] = "" if alvo == "todos" else alvo
     pacotes.apagar_os_lugares_sem_dono(carga, _com_dono(ctx), pagina=pagina)
@@ -2371,6 +2482,9 @@ class Piloto:
         """tela → Python, já em JSON. Quem recusa o que não é objeto é a ponte."""
         if "gesto" not in o and o.get("visibilidade") in ("escondida", "vista"):
             self._a_janela_mudou(o.get("visibilidade") == "escondida")
+            return
+        if "gesto" not in o and isinstance(o.get("lembrar"), dict):
+            self._lembrar_a_aba(str(o.get("pagina") or ""), o["lembrar"])  # (noqa-acento)
             return
         if _so_abre_a_lista(o):
             return
@@ -2688,6 +2802,24 @@ class Piloto:
         self.ponte.rodar(_o_duplo_clique_do_sistema())
         self.ponte.perguntar(BOOTSTRAP, self._instalado)
 
+    def _lembrar_a_aba(self, pagina: str, visto: dict[str, Any]) -> None:
+        """Guarda, por aba e só na memória deste processo, as seções abertas, a rolagem e o foco
+        que a página acabou de dizer. Vale até a janela fechar; nada vai ao disco."""
+        if not pagina or self._trocando or pagina != self.pagina:
+            return
+        memoria: dict[str, dict[str, Any]] = vars(self).setdefault("_memoria_das_abas", {})
+        memoria[pagina] = {
+            "secoes": {str(k): bool(v) for k, v in dict(visto.get("secoes") or {}).items()},
+            "rolagem": {str(k): float(v) for k, v in dict(visto.get("rolagem") or {}).items()
+                        if isinstance(v, int | float) and not isinstance(v, bool)},
+            "foco": str(visto.get("foco") or ""),
+        }
+
+    def _repor_a_aba(self) -> None:
+        """Instala na página a memória da aba e devolve o que a aba tinha quando foi deixada."""
+        memoria: dict[str, dict[str, Any]] = vars(self).setdefault("_memoria_das_abas", {})
+        self.ponte.rodar(MEMORIA_DA_ABA % json.dumps(memoria.get(self.pagina)))
+
     def _dica_instalada(self, valor: Any, erro: Any) -> None:
         """A camada da dica respondeu — ou a página ficou com a dica do sistema."""
         if erro is not None:
@@ -2792,6 +2924,7 @@ class Piloto:
         self._carregando_marcado = False
         _marcar_a_abertura(self, "bootstrap")
         self.ponte.perguntar(DICA_DA_CASA, self._dica_instalada)
+        self._repor_a_aba()
         from hefesto_dualsense4unix.interface import arranjo_desta_maquina
 
         if self.pagina == arranjo_desta_maquina.PAGINA:

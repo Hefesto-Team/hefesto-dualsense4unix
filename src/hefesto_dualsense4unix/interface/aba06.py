@@ -49,7 +49,6 @@ from pacotes.a06_navegacao import (
     campo_da_linha,
     campo_da_pilula,
     campo_do_chip,
-    chips_da_fita,
     chips_de_quem_navega,
 )
 
@@ -363,8 +362,8 @@ GESTOS_DO_PS = (
 
 FILA = '''
         <div class="fila2">
-          <a class="btn roxo" href="mapa-do-controle.html#trocar" data-dica="O Cruz pode virar Quadrado no jogo">Trocar os botões</a>
-          <a class="btn roxo" href="mapa-do-controle.html#point-and-click" data-dica="Os botões do perfil de point and click">Point and click</a>
+          <a class="btn roxo" href="mapa-do-controle.html" data-dica="O Cruz pode virar Quadrado no jogo">Trocar os botões</a>
+          <a class="btn roxo" href="mapa-do-controle.html" data-dica="Os botões do perfil de point and click">Point and click</a>
           <a class="btn roxo" href="#acessibilidade">Acessibilidade</a>
           <span class="padrao2">
             <input type="checkbox" id="conf-padrao" class="abre-conf">
@@ -820,9 +819,8 @@ def _conferir(doc):
     exigir('data-linha="ps"' not in opcoes, "a linha do PS sozinho voltou aos gestos")
     exigir(len(re.findall(r'<a class="btn roxo" href="[^"]+"', corpo.split('class="fila2"')[1]
                           .split("</div>")[0])) == 3, "a fila de baixo perdeu um botão")
-    exigir('href="mapa-do-controle.html#trocar"' in corpo
-           and 'href="mapa-do-controle.html#point-and-click"' in corpo,
-           "a fila de baixo não aponta para o mapa do controle")
+    exigir(corpo.count('href="mapa-do-controle.html"') == 2,
+           "a fila de baixo não aponta duas vezes para o mapa do controle")
     exigir('id="acessibilidade"' in corpo and "Giroscópio como analógico" in corpo,
            "a janela Acessibilidade perdeu o giroscópio")
     exigir(corpo.count('class="g g') == len(COMBOS), "os gestos do PS não são os do produto")
@@ -842,14 +840,6 @@ def _gerar() -> None:
 
     p = onde.pagina("06-navegacao.html")
     s = p.read_text()
-    fita_re = re.compile(r'(<div class="fita inerte"[^>]*)(>)(.*?)(</div>)', re.S)
-    if not fita_re.search(s):
-        raise SystemExit("ERRO: a fita inerte mudou de forma — refaça o endereço")
-    s = fita_re.sub(
-        lambda m: (m.group(1) + ' data-campo="fita-chips" data-hef-alvo="html"'
-                   + m.group(2) + chips_da_fita(MESA_DA_FITA) + m.group(4)),
-        s, count=1)
-
     marca = FIM_DA_ABA
     if marca not in s:
         raise SystemExit("ERRO: a marca da legenda mudou no fim.html")

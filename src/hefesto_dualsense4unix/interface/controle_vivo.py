@@ -52,7 +52,7 @@ def molde_svg() -> str:
     """O desenho do Mapa, com cada peça marcada pelo canal que a acende (``data-canal``)."""
     import mapa
 
-    x = mapa.controle(mapa.le_csv())
+    x = mapa.controle_cheio(mapa.le_csv())
     x = re.sub(r"<\?xml[^>]*\?>\s*", "", x)
     x = re.sub(r'(<svg\b[^>]*?)\swidth="[^"]*"\s+height="[^"]*"', r"\1", x, count=1)
     if not x.startswith('<svg data-colorway="') and 'class="ds"' not in x[:x.index(">")]:
@@ -85,7 +85,7 @@ def css_do_molde(escopo: str = "#mod-janela") -> str:
     import mapa
 
     regras = []
-    for linha in re.split(r"\n(?=  [.:])", mapa.CSS_BASE):
+    for linha in re.split(r"\n(?=  [.:])", mapa.CSS_BASE + mapa.CSS_DA_PINTURA_CHEIA):
         if not _da_tinta(linha):
             continue
         r = linha.strip()

@@ -232,10 +232,10 @@
       "universo": 473
     },
     "docstring-longa-scripts": {
-      "data": "2026-12-01",
+      "data": "2026-12-02",
       "nota": "linhas em docstrings de mais de 10 linhas, em scripts",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em scripts",
-      "piso": 6646,
+      "piso": 6570,
       "por_item": {
         "abrir_interface.py": 11,
         "banco_de_prova/sonda_plastico.py": 28,
@@ -284,7 +284,6 @@
         "ensaios/a_luz_do_desenho_e_a_luz_do_aparelho.py": 51,
         "ensaios/a_permanencia_do_bit_do_mic.py": 54,
         "ensaios/a_ponte_com_dois_quadros.py": 39,
-        "ensaios/a_ponte_em_fatias_no_ar.py": 76,
         "ensaios/a_rota_do_som_vai_e_volta.py": 61,
         "ensaios/a_sequencia_do_radio.py": 30,
         "ensaios/a_sincronia_com_a_tv.py": 36,
@@ -375,7 +374,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 227
+      "universo": 233
     },
     "docstring-longa-testes": {
       "data": "2026-12-02",

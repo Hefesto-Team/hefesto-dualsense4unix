@@ -6,9 +6,8 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import onde
-from monta import acesos_da_fita as _acesos_da_fita
 from monta import FIM_DA_ABA, TOPO
-from monta import (DS, MESA, CONECTADOS, CSS_GLIFO, CSS_POPUP, TRAVESSAO,
+from monta import (DS, MESA, CONECTADOS, CSS_DA_BARRA_DE_LUZ, CSS_GLIFO, CSS_POPUP, TRAVESSAO,
                    cor_da_zona, monta, player_slot_color,
                    ressalva as monta_ressalva, svg)
 
@@ -22,6 +21,8 @@ from hefesto_dualsense4unix.integrations import arranjo_da_mesa as _motor
 from hefesto_dualsense4unix.integrations import dicas_da_conexao as _dicas
 from hefesto_dualsense4unix.integrations import ordens_da_mesa as _ordens
 from pacotes import a08_conexoes as _pacote08
+from hefesto_dualsense4unix.integrations import radio_da_mesa as _radio_da_mesa
+from hefesto_dualsense4unix.interface.movimento_da_casa import GIRO_DO_ANALOGICO, svg_em_url
 from hefesto_dualsense4unix.mods import tema as _tema
 import pacotes as _pacote_base
 
@@ -371,12 +372,12 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
            column-gap:6px;row-gap:1px}
   .gc-num{flex:0 0 auto;font-size:13.5px;font-weight:700;color:var(--purple);
           cursor:pointer}
-  .gc-dono{flex:1 1 70px;min-width:70px;height:26px;padding:0 7px;
-           border:1px solid transparent;border-radius:6px;background:transparent;
+  .gc-dono{box-sizing:border-box;width:100%;min-width:0;height:28px;padding:0 8px;
+           border:1px solid var(--border-forte);border-radius:7px;background:transparent;
            color:var(--fg);font:inherit;font-size:12.5px;font-weight:600;
            text-overflow:ellipsis}
   .gc-dono::placeholder{color:var(--fg);font-weight:400}
-  .gc-dono:hover{border-color:var(--border-sutil)}
+  .gc-dono:hover{border-color:var(--texto-suave)}
   .gc-dono:focus{border-color:var(--purple);outline:none}
   .gc-abre{flex:0 0 auto;display:flex;align-items:center;height:62px;
            cursor:pointer;border-radius:7px}
@@ -385,20 +386,25 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btn.apagado{cursor:help}
-  .gc-item [id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}
-  .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
+""" + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;
                margin:10px 0 0}
 
   .gc-cabeca{border-bottom:0}
   .gc .gi{flex:none;width:15px;height:15px;color:var(--texto-suave)}
   .gc .gi.emo{width:auto;height:auto;font-size:14px;line-height:1;
     font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
-  .gn-tudo{display:inline-flex;align-items:center;gap:5px;min-height:24px;max-width:100%}
-  .gn-tudo .gi{width:13px;height:13px}
-  .gn-tudo .gi.emo{width:auto;height:auto;font-size:12px}
+  .gc-selos{display:inline-flex;align-items:center;gap:7px;min-height:24px;max-width:100%}
+  .gc-selo{display:inline-flex;opacity:.3}
+  .gc-selo .gi{width:15px;height:15px;color:var(--fg)}
+  .gc-selo.on{opacity:1}
+  .gc-selo.on .gi{color:var(--cyan)}
   .gc-nome .pt{display:none}
-  .gc-pe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:6px}
+  .gc-pe{display:grid;grid-template-columns:minmax(0,1.15fr) auto minmax(0,1fr);gap:8px;
+         padding-top:6px}
   .gc-pe > .btn{box-sizing:border-box;width:100%;min-width:0;height:28px;margin:0;font-size:12px}
+  .gc-pe > .gc-diag{padding:0 10px}
+  .gc-item{container-type:inline-size}
+  @container (max-width:300px){.gc-diag > span{display:none} .gc-pe > .gc-diag{padding:0 8px}}
   .gc-diag{gap:7px;justify-content:center;text-decoration:none}
   .gc-diag .gi,.gc-apoio .gi{color:currentColor}
   .gc-apoio{position:relative;display:flex;align-items:center;padding:0;cursor:pointer}
@@ -413,6 +419,8 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-apoio select:focus{outline:none}
   .gc-apoio:focus-within{border-color:var(--purple)}
   .gc-apoio select option{background:var(--app-bg);color:var(--fg)}
+  .gc-apoio:has(option[value=""]:checked) select,
+  .gc-apoio:has(option[value=""]:checked) .gi{opacity:.45}
   .gc-item.off .gc-pe{visibility:hidden}
   .gc-item.off .gc-quem{position:absolute;inset:0}
   .dg-cx{width:600px}
@@ -622,25 +630,10 @@ CSS += (f"\n  .gc-cabeca,\n"
 ESTADOS = ["todos"] + [c["pref"] for c in MESA]
 
 _regras = [
-    "  .fita .chip.on{background:var(--app-bg);color:var(--fg);font-weight:400;"
-    "border-color:var(--border-forte)}",
-    "  .fita .chip.plastico.on{border-color:var(--plastico,var(--border-forte))}",
+    f"  .quadro-corpo:has(#gc-{estado}:checked) .gc-{estado}"
+    "{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}"
+    for estado in ESTADOS if estado != "todos"
 ]
-for estado in ESTADOS:
-    marcado = f"body:has(#gc-{estado}:checked)"
-    chips = [f'{marcado} .fita .chip[data-pref="{aceso}"]'
-             for aceso in sorted(_acesos_da_fita(estado, MESA), key=ESTADOS.index)]
-    if estado == "todos":
-        chips.append(f'{marcado} .fita:not(:has(.chip[data-pref="todos"])) .chip[data-pref]')
-    _regras.append("  " + ",".join(chips) + "{background:var(--sel-bg);"
-                   "color:var(--fg);font-weight:600;border-color:var(--purple)}")
-    _regras.append("  " + ",".join(f"{c}.plastico" for c in chips)
-                   + "{border-color:var(--plastico,var(--border-forte))}")
-    if estado == "todos":
-        continue
-    _regras.append(
-        f"  .quadro-corpo:has(#gc-{estado}:checked) .gc-{estado}"
-        "{border-color:var(--purple);box-shadow:0 0 0 1px var(--purple)}")
 CSS += "\n" + "\n".join(_regras) + "\n"
 
 CSS += """
@@ -658,7 +651,6 @@ ORDEM_IGNORADA_VOLTA = _pacote08.ORDEM_IGNORADA_VOLTA
 MAPEAR_ENTRADAS = "Mapear entradas"
 MAPEAR_UMA_A_UMA = "Mapear entrada a entrada"
 
-EXAMINAR_PORTAS = "Examinar entradas"
 
 RENOMEAR_DICA = _pacote08.RENOMEAR_DICA
 
@@ -733,9 +725,34 @@ def _o_apoio_da_cena(c):
     return APOIO_NA_CENA.get(c["pref"]) if c.get("conectado", True) else None
 
 
+DONOS_DA_CENA = {"p1": "Vermelhinho"}
+
+
+def _o_dono_da_cena(c):
+    """O nome de quem joga com o controle `c` na cena: o que foi dado, ou a cor do plástico."""
+    if not c.get("conectado", True):
+        return ""
+    return DONOS_DA_CENA.get(c["pref"]) or c["nome"]
+
+
+def _selos_da_cena(c):
+    """Os ícones de estado do cartão `c` na cena, pelo mesmo pintor que o produto chama."""
+    apoia = _o_apoio_da_cena(c)
+    return _pacote08.html_dos_selos([
+        (c["via"], True, _pacote08.FALA_DA_VIA[c["via"]]),
+        ("bateria", True, f'Bateria: {DA_CONTROLES[c["pref"]]["bat"]}'),
+        ("Mic", c["pref"] == "p1", "Microfone: " + ("chega ao computador" if c["pref"] == "p1"
+                                                    else "desligado por escolha")),
+        ("Som", True, f"{_pacote08.TITULO_DO_SOM}: ligado"),
+        (_pacote08.TITULO_DO_VISTO, True, f"{_pacote08.TITULO_DO_VISTO}: DualSense"),
+        (_pacote08.TITULO_DO_APOIO, apoia is not None,
+         f"Apoia o P{apoia}" if apoia is not None else _pacote08.NAO_APOIA),
+    ])
+
+
 def _opcoes_do_apoio_da_cena(c):
     """A lista «Apoia» do cartão `c`, pelo MESMO dono que o produto chama a cada tique."""
-    mesa = [{"uniq": ENDERECO_DA_CENA.format(m["jogador"]), "nome": m["nome"],
+    mesa = [{"uniq": ENDERECO_DA_CENA.format(m["jogador"]), "nome": _o_dono_da_cena(m),
              "jogador": m["jogador"]} for m in CONECTADOS]
     declarado = SimpleNamespace(controles={
         _pacote08._so_hex(ENDERECO_DA_CENA.format(int(k[1:]))): SimpleNamespace(
@@ -794,8 +811,7 @@ def linha_do_controle(c):
     marca = "" if conectado else ' off'
     diz = "" if conectado else ' data-conectado="nao"'
 
-    dica_linha = (f"{SO_ESTE_DICA} A fita do topo passa a apontar para ele."
-                  if conectado else "Nenhum controle neste lugar.")
+    dica_linha = SO_ESTE_DICA if conectado else "Nenhum controle neste lugar."
     apoia = _o_apoio_da_cena(c)
     numero = _pacote08.NUMERO_DO_APOIO if apoia is not None else f"P{c['jogador']}"
     dica_do_numero = (f' data-dica="{_pacote08.dica_do_numero_do_apoio(f"P{apoia}")}"'
@@ -808,13 +824,16 @@ def linha_do_controle(c):
               </label>
               <div class="gc-quem">
                 <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}"{dica_do_numero} data-campo="numero-dica" data-hef-alvo="atributo" data-hef-atributo="data-dica"><span data-campo="numero" data-hef-alvo="html">{numero}</span></label>
-                <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
-                       value="" placeholder="Nome de quem joga" maxlength="24" spellcheck="false"
-                       aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
-                <span class="gc-nome" data-campo="nome" data-hef-alvo="html">{vale(_pacote08.nome_com_a_bateria(_pacote08.rotulo_curto_do_controle(c), DA_CONTROLES[c["pref"]]["bat"]), nome_do_lugar_vazio(c))}</span>
+                <span class="gc-nome" data-campo="nome" data-hef-alvo="html">{vale(_selos_da_cena(c), nome_do_lugar_vazio(c))}</span>
               </div>
             </div>
-            <div class="gc-pe"><a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle"><svg class="gi" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5v5.5a5 5 0 0 0 10 0V3.5"/><path d="M10 14v1.5a4.5 4.5 0 0 0 9 0V13"/><circle cx="19" cy="11" r="2"/></svg>Diagnóstico</a>{_pacote08.caixa_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}</div>
+            <div class="gc-pe">
+              <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
+                     value="{_o_dono_da_cena(c)}" placeholder="Nome" maxlength="24" spellcheck="false"
+                     aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
+              <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
+              {_pacote08.caixa_do_apoio_no_cartao(_opcoes_do_apoio_da_cena(c))}
+            </div>
           </div>'''
 
 
@@ -1268,18 +1287,16 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .miolo{padding-bottom:8px;row-gap:8px}
   .radio .linha .quem{display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
   .radio .linha .quem .nome{flex:0 1 auto;min-width:4ch}
-  .radio .linha .quem-resto{font-size:12.5px;color:var(--texto-suave);flex:none}
   .radio .lugar-topo[draggable="true"]{cursor:grab}
   .radio .lugar.arrastando{opacity:.45}
-  .radio .linha .xis,.radio .linha .menu-da-linha{width:22px;height:22px;padding:0;
-                          display:inline-flex;align-items:center;
-                          justify-content:center;border-radius:50%;border:1px solid transparent;
-                          background:transparent;color:var(--fg);cursor:pointer;font-size:12px}
-  .radio .linha .menu-da-linha{font-size:15px;line-height:1}
-  .radio .linha .xis:hover,.radio .linha .menu-da-linha:hover{border-color:var(--orange);
-                          color:var(--orange)}
-  .radio .linha .xis:focus-visible,.radio .linha .menu-da-linha:focus-visible{
-                          outline:2px solid var(--purple);outline-offset:2px}
+  .radio .linha .menu-da-linha{width:24px;height:24px;padding:0;display:inline-flex;
+                          align-items:center;justify-content:center;border-radius:50%;
+                          border:1px solid transparent;background:transparent;cursor:pointer;
+                          color:var(--red);font-size:16px}
+  .radio .linha .menu-da-linha .i{stroke-width:2.4}
+  .radio .linha .menu-da-linha:hover{background:rgba(255,85,85,.12);
+                          border-color:rgba(255,85,85,.45)}
+  .radio .linha .menu-da-linha:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
   .radio .linha .nome-fixo{font-size:12.5px;color:var(--texto-suave);overflow:hidden;
                            text-overflow:ellipsis}
   .radio .linha .features .desligado{color:var(--fg);font-size:11.5px}
@@ -1309,7 +1326,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-linha{display:grid;align-items:center;column-gap:12px;
                    grid-template-columns:30px minmax(0,1fr) 12px}
   .radio .ar-do{display:flex;flex-direction:column;gap:7px}
-  .radio .pistas .fora-do-foco{display:none}
   .radio .ar-duas{display:grid;grid-auto-flow:column;grid-template-columns:1fr 1fr;
                   column-gap:32px;row-gap:7px}
   .radio .ar-linha{transition:opacity .15s;border-radius:6px}
@@ -1343,6 +1359,25 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-faixa.fora{display:flex;align-items:center;font-size:11px;color:var(--fg);
                        background:linear-gradient(var(--vazio),var(--vazio)) center/100% 2px no-repeat}
   .radio .ar-faixa.fora span{background:var(--panel);padding:0 8px 0 0}
+  .radio .pistas{position:relative}
+  .radio svg.ar-liga{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible}
+  .radio .ar-liga polygon{fill:var(--cor);fill-opacity:.26;stroke:var(--cor);stroke-opacity:.7;
+                          stroke-width:1;transform-box:fill-box}
+  .radio .ar-balao{position:absolute;z-index:3;pointer-events:none;white-space:nowrap;
+                   transform:translate(-50%,-50%);padding:3px 9px;border-radius:6px;
+                   font-size:11.5px;font-weight:600;color:var(--fg);background:var(--app-bg);
+                   border:1px solid var(--cor)}
+  .radio .ar-linha.acesa .ar-faixa i.p.tirado u{height:100%}
+  @media (prefers-reduced-motion:no-preference){
+    .radio .ar-liga polygon{animation:ar-desce .22s cubic-bezier(.22,.61,.36,1) backwards}
+    .radio .ar-balao{animation:ar-surge .18s ease-out .08s backwards}
+    .radio .painel[data-tipo="menu"].aberto{animation:ar-balao-abre .18s cubic-bezier(.22,.61,.36,1)}
+    @keyframes ar-balao-abre{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+    .radio .ar-linha[data-respira] .ar-faixa{animation:ar-respira 1.8s ease-in-out infinite alternate}
+    @keyframes ar-desce{from{transform:scaleY(0);opacity:0}}
+    @keyframes ar-surge{from{opacity:0}}
+    @keyframes ar-respira{to{opacity:calc(1 - var(--respira,0))}}
+  }
   .radio .ar-estado{display:flex;align-items:center;justify-content:center;width:12px}
   .radio .ar-selo{display:inline-block;box-sizing:border-box;width:10px;height:10px;padding:0;
                   border-radius:50%;border:0;background:var(--orange);box-shadow:0 0 0 3px rgba(255,184,108,.2)}
@@ -1350,13 +1385,85 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-selo.boa{background:var(--green);box-shadow:none}
   .radio .ar-selo.sem{background:transparent;box-shadow:none;border:2px solid var(--comment)}
   .radio .ar-selo.sinal{background:var(--cor,var(--texto-suave));box-shadow:none}
-  .cd-pulso,.radio .ar-pulso{display:inline-block;width:10px;height:10px;border-radius:50%;
-             background:var(--green);box-shadow:0 0 0 0 rgba(80,250,123,.55);
-             animation:pulso-pede 1.4s infinite}
+  .cd-pulso,.radio .ar-pulso{display:inline-block;position:relative;width:10px;height:10px;
+             border-radius:50%;background:var(--green)}
+  .cd-pulso::after,.radio .ar-pulso::after{content:"";position:absolute;inset:0;border-radius:50%;
+             background:var(--green);opacity:0;pointer-events:none}
   .radio .ar-pulso{margin-left:7px;vertical-align:middle}
-  @keyframes pulso-pede{70%{box-shadow:0 0 0 8px rgba(80,250,123,0)}
-                        100%{box-shadow:0 0 0 0 rgba(80,250,123,0)}}
-  @media (prefers-reduced-motion:reduce){.cd-pulso,.radio .ar-pulso{animation:none}}
+  @media (prefers-reduced-motion:no-preference){
+    .cd-pulso::after,.radio .ar-pulso::after{animation:pulso-pede 1.4s ease-out infinite}
+    @keyframes pulso-pede{0%{transform:scale(1);opacity:.55}
+                          70%,100%{transform:scale(2.6);opacity:0}}
+  }
+  .radio .ar-linha[data-respira="1"]{--respira:.07}
+  .radio .ar-linha[data-respira="2"]{--respira:.13}
+  .radio .ar-linha[data-respira="3"]{--respira:.19}
+  .radio .ar-linha[data-respira="4"]{--respira:.25}
+  .tela-nova.df-janela:has(> .df-cx:not([data-passo=""])){display:flex}
+  html .tela-nova.df-janela#descobrir-a-faixa:has(> .df-cx:not([data-passo=""])){
+    opacity:1;pointer-events:auto}
+  .df-cx{width:560px}
+  .df-quem{font-size:12.5px;color:var(--texto-suave);min-width:0;overflow:hidden;
+           text-overflow:ellipsis;white-space:nowrap}
+  .df-trilha{display:flex;gap:6px;padding:12px 18px 0;flex:none}
+  .df-passo{flex:1;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px;min-width:0;
+            border-radius:7px;border:1px solid var(--border-sutil);color:var(--texto-suave);
+            font-size:12px;white-space:nowrap}
+  .df-passo .n{width:18px;height:18px;border-radius:50%;border:1px solid currentColor;flex:none;
+               display:flex;align-items:center;justify-content:center;font-size:10.5px;
+               font-style:normal}
+  .df-cx[data-passo="tire"] .df-passo[data-passo="tire"],
+  .df-cx[data-passo="medindo-sem"] .df-passo[data-passo="medindo-sem"],
+  .df-cx[data-passo="ponha"] .df-passo[data-passo="ponha"],
+  .df-cx[data-passo="medindo-com"] .df-passo[data-passo="medindo-com"]{
+    border-color:var(--purple);background:var(--sel-bg);color:var(--fg);font-weight:600}
+  .df-cx:is([data-passo="medindo-sem"],[data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"]) .df-passo[data-passo="tire"],
+  .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"]) .df-passo[data-passo="medindo-sem"],
+  .df-cx:is([data-passo="medindo-com"],[data-passo="achou"]) .df-passo[data-passo="ponha"],
+  .df-cx[data-passo="achou"] .df-passo[data-passo="medindo-com"]{color:var(--green)}
+  .df-corpo{flex-direction:row;align-items:center;gap:20px;min-height:150px;padding-top:16px}
+  .df-cena{position:relative;flex:0 0 170px;height:112px;display:flex;align-items:center;
+           justify-content:center;border:1px solid var(--border-sutil);border-radius:9px;
+           background:var(--app-bg)}
+  .df-gesto{width:150px;height:100px;fill:none;stroke:var(--texto-suave);stroke-width:2;
+            stroke-linecap:round;stroke-linejoin:round}
+  .df-gesto .df-furo{stroke:var(--comment)}
+  .df-gesto .df-receptor{stroke:var(--cyan);transition:transform .25s cubic-bezier(.22,.61,.36,1)}
+  .df-gesto .df-seta{stroke:var(--purple);transition:transform .2s ease-out,opacity .2s}
+  .df-cx:is([data-passo="tire"],[data-passo="medindo-sem"]) .df-receptor{transform:translateX(18px)}
+  .df-cx:is([data-passo="ponha"],[data-passo="medindo-com"],[data-passo="achou"],[data-passo="nada"]) .df-receptor{transform:translateX(-22px)}
+  .df-cx[data-passo="ponha"] .df-seta{transform:translateX(170px) scaleX(-1)}
+  .df-cx:not([data-passo="tire"],[data-passo="ponha"]) .df-seta{opacity:0}
+  .df-giro{position:absolute;right:8px;top:8px;width:30px;height:30px;opacity:0;
+           background:var(--giro) center/contain no-repeat}
+  .df-cx:is([data-passo="medindo-sem"],[data-passo="medindo-com"]) .df-giro{opacity:1}
+  .df-falas{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+  .df-fala{display:none;flex-direction:column;gap:6px}
+  .df-cx[data-passo="tire"] .df-fala[data-passo="tire"],
+  .df-cx[data-passo="medindo-sem"] .df-fala[data-passo="medindo-sem"],
+  .df-cx[data-passo="ponha"] .df-fala[data-passo="ponha"],
+  .df-cx[data-passo="medindo-com"] .df-fala[data-passo="medindo-com"],
+  .df-cx[data-passo="achou"] .df-fala[data-passo="achou"],
+  .df-cx[data-passo="nada"] .df-fala[data-passo="nada"]{display:flex}
+  .df-diz{margin:0;font-size:17px;font-weight:600;color:var(--fg);line-height:1.3}
+  .df-sub{margin:0;font-size:13px;color:var(--texto-suave);line-height:1.5}
+  .df-fim{--vazio:#1b1c24;display:flex;flex-direction:column;gap:7px}
+  .df-fim:empty{display:none}
+  .df-fim .ar-faixa{display:grid;grid-template-columns:repeat(79,minmax(0,1fr));gap:1px;height:14px}
+  .df-fim .ar-faixa i{display:block;background:var(--vazio);border-radius:1px}
+  .df-fim .ar-faixa i.b{background:var(--cor)}
+  .df-canais{margin:0;font-size:13px;color:var(--fg)}
+  .df-cx .df-de-novo,.df-cx .df-pronto{display:none}
+  .df-cx[data-passo="nada"] .df-de-novo,.df-cx:is([data-passo="achou"],[data-passo="nada"]) .df-pronto{display:flex}
+  .df-cx:is([data-passo="achou"],[data-passo="nada"]) .df-parar{display:none}
+  @media (prefers-reduced-motion:no-preference){
+    .df-cx:is([data-passo="medindo-sem"],[data-passo="medindo-com"]) .df-giro{
+      animation:df-gira 1.2s linear infinite}
+    .df-fala{animation:df-chega .2s cubic-bezier(.22,.61,.36,1) backwards}
+    .df-fim > *{animation:df-chega .22s cubic-bezier(.22,.61,.36,1) backwards}
+    @keyframes df-gira{to{transform:rotate(360deg)}}
+    @keyframes df-chega{from{opacity:0;transform:translateY(6px)}}
+  }
   .radio .ar-legenda{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
   .radio .ar-legenda button{display:flex;align-items:center;gap:5px;font-size:12px;font-family:inherit;
                     background:var(--panel);border:1px solid var(--border-forte);
@@ -1368,12 +1475,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel:not([data-tipo="conectar"]) .cadeado{display:none}
   .radio .painel .explica{margin:0 0 10px;font-size:12.5px;color:var(--texto-suave);
                           line-height:1.4}
-  .radio .painel[data-tipo="menu"]{bottom:auto;width:auto;min-width:250px;max-width:340px;
+  .radio .painel[data-tipo="menu"]{bottom:auto;width:auto;min-width:200px;max-width:340px;
     border:1px solid var(--border-forte);border-radius:9px;box-shadow:0 10px 28px rgba(0,0,0,.5);
     padding:11px 12px 12px;gap:8px;overflow:visible}
   .radio .painel[data-tipo="menu"] .painel-cab h2{color:var(--fg)}
-  .radio .painel[data-tipo="menu"] .estado{margin:-4px 0 0;font-size:12.5px;color:var(--texto-suave)}
-  .radio .painel[data-tipo="menu"] .explica{margin:0}
   .radio .painel[data-tipo="menu"] .escolha{display:grid;grid-auto-flow:column;
     grid-auto-columns:1fr;gap:7px}
   .radio .painel[data-tipo="menu"] .escolha .btn{justify-content:center}
@@ -1381,7 +1486,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel .btn.apaga:hover{background:#ff6e6e;border-color:#ff6e6e;color:#fff}
   .radio .painel .btn.apaga svg{color:#fff}
   .radio .painel[data-solto]:not([data-tipo="menu"]){border:1px solid var(--linha);border-radius:9px}
-  .radio .lugar-nome[class*="cor-"]:not(:focus){border-color:var(--cor-do-grupo)}
   .radio .porta svg[class*="cor-"]{color:var(--cor-do-grupo)}
   .radio .cor-cyan{--cor-do-grupo:var(--cyan)}
   .radio .cor-purple{--cor-do-grupo:var(--purple)}
@@ -1410,21 +1514,67 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .ar-duas{row-gap:5px}
   .radio .ar-grupo,.radio .ar-do.outros:not(:first-child){margin-top:3px}
   .radio .ar-rot,.radio .ar-rot button.rotulo{height:20px}
-  .radio .sala{gap:5px;display:grid;column-gap:8px;
-               grid-template-columns:calc(10px + 24px) auto minmax(116px,max-content)
-                                     minmax(110px,1fr) auto}
-  .radio .sala > *,.radio .lugar > *{grid-column:1/-1}
-  .radio .sala > .lugar{display:grid;grid-template-columns:subgrid;column-gap:normal}
-  .radio .lugar-topo{display:grid;grid-template-columns:subgrid;column-gap:normal;
-                     align-items:center}
-  .radio .lugar-topo > .abre-lugar{grid-column:1}
-  .radio .lugar-topo > .lugar-nome{grid-column:2}
-  .radio .lugar-topo > .onde{grid-column:3;min-width:0;white-space:nowrap}
-  .radio .lugar-topo > .barra-do-lugar{grid-column:4;min-width:0}
-  .radio .lugar-topo > .lugar-conta{grid-column:5;margin-left:0;display:grid;
-                                    grid-template-columns:auto auto 48px;column-gap:8px;
-                                    justify-content:end}
-  .radio .lugar-topo > .lugar-conta > .sobra{justify-self:start}
+  .radio .sala{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+  .radio .sala > .lugar{--ad:var(--cor-do-grupo,var(--comment));padding:0;gap:0}
+  .radio .lugar-topo{display:flex;align-items:center;gap:10px;min-height:42px;padding:0 10px;
+                     border-radius:8px;background:color-mix(in srgb,var(--ad) 11%,var(--panel))}
+  .radio .lugar.aberto > .lugar-topo{border-radius:8px 8px 0 0;
+                     border-bottom:1px solid color-mix(in srgb,var(--ad) 40%,var(--linha))}
+  .radio .abre-lugar{width:22px;height:22px;font-size:12px;transform:rotate(-90deg)}
+  .radio .abre-lugar[aria-expanded="true"]{transform:none}
+  .radio .lugar-ico{width:46px;flex:0 0 46px;display:flex;justify-content:center;
+                    color:var(--ad);font-size:19px}
+  .radio .lugar-nome{height:26px}
+  .radio .lugar-nome[class*="cor-"]:not(:focus){
+                     border-color:color-mix(in srgb,var(--ad) 30%,var(--linha))}
+  .radio .porta-do-lugar{font-family:var(--font-dado);font-size:11.5px;color:var(--texto-suave);
+                         white-space:nowrap}
+  .radio .lotacao{margin-left:auto;margin-right:36px;display:flex;align-items:center;gap:8px;
+                  height:22px;color:var(--texto-suave)}
+  .radio .lotacao .i{font-size:14px}
+  .radio .lotacao .vagas{display:flex;align-items:center;gap:3px;width:170px;height:12px}
+  .radio .lotacao .vagas > i{flex:1;height:10px;border-radius:3px}
+  .radio .lotacao .vagas > i.livre{border:1px dashed var(--texto-suave);opacity:.6}
+  .radio .lotacao .vagas > i.cheia{background:var(--p)}
+  .radio .lotacao .vagas > i.alem{box-shadow:0 0 0 1.5px var(--orange)}
+  .radio .lotacao .vagas > .teto{width:2px;height:18px;border-radius:1px;margin:0 2px;
+                                 background:var(--orange)}
+  .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
+  .radio .aparelhos{gap:2px;padding:6px 10px 8px}
+  .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:34px;padding:0;
+    grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,100px)) minmax(0,1fr) 26px}
+  .radio .aparelhos .linha > :first-child{grid-column:2;justify-self:center}
+  .radio .aparelhos .linha > .quem{grid-column:3}
+  .radio .aparelhos .linha > .features{grid-column:4 / span 6;display:grid;
+                                       grid-template-columns:subgrid;align-items:center}
+  .radio .aparelhos .linha > .features.solta{display:flex;gap:10px}
+  .radio .aparelhos .linha > .menu-da-linha{grid-column:10}
+  .radio .coluna{--k:var(--cyan);display:inline-flex;align-items:center;justify-content:center;
+                 gap:6px;height:24px;min-width:0;padding:0;border-radius:6px;white-space:nowrap;
+                 font-family:var(--font-dado);font-size:11.5px;font-weight:500;color:var(--k);
+                 border:1px solid color-mix(in srgb,var(--k) 55%,transparent);
+                 background:color-mix(in srgb,var(--k) 9%,transparent);cursor:help}
+  .radio .coluna.mic{--k:var(--c-mic)}
+  .radio .coluna.som{--k:var(--c-som)}
+  .radio .coluna.vibra{--k:var(--c-haptica)}
+  .radio .coluna .i{font-size:14px}
+  .radio .coluna .nivel{display:inline-flex}
+  .radio .coluna .hz{font-size:11.5px;opacity:1;margin-left:0;color:var(--fg)}
+  .radio .coluna.off{border:1px dashed var(--border-forte);background:transparent;
+                     color:var(--texto-suave);opacity:.42}
+  .radio .coluna.off .hz{color:var(--texto-suave)}
+  .radio .coluna.alem{border-color:var(--orange)}
+  .radio .coluna.entrada[data-nivel="liso"] .hz{color:var(--green)}
+  .radio .coluna.entrada[data-nivel="engasga"]{border-color:var(--orange)}
+  .radio .coluna.entrada[data-nivel="engasga"] .hz{color:var(--orange);font-weight:600}
+  .radio button.coluna{cursor:pointer}
+  .radio button.coluna:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
+  .radio .features .falta{grid-column:6;font-size:12.5px;color:var(--texto-suave);cursor:help;
+                          white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .radio .linha.desligado .ds,.radio .linha.desligado .nome{opacity:.5}
+  .radio .linha.desligado.no-cabo .ds{opacity:1}
+  .radio .entradas[hidden]{display:none}
+  .radio .some{display:none}
   .radio .linha .tipo-qual{width:20px;height:20px;border-radius:50%;border:1px dashed var(--orange);
     color:var(--orange);display:inline-flex;align-items:center;justify-content:center;
     font-size:12px;font-weight:600;text-decoration:none;flex:none}
@@ -1480,6 +1630,21 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
 """ + f"  :root{{{_RAIZ_DAS_CORES_DOS_TIPOS}}}\n"
 
 
+_GLIFO_DO_X = R / "assets/glyphs/cross.svg"
+
+
+def _o_x_do_dualsense() -> str:
+    """O símbolo `rd-x`: os dois traços do glifo X do DualSense, na cor de quem o usa."""
+    glifo = _GLIFO_DO_X.read_text(encoding="utf-8")
+    caixa = re.search(r'viewBox="([^"]+)"', glifo)
+    tracos = re.findall(r'<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"', glifo)
+    if caixa is None or len(tracos) != 2:
+        raise SystemExit("ERRO em 08-conexoes: o glifo `cross.svg` mudou de forma — o X do "
+                         "«Esquecer» é o X do DualSense, lido de lá.")
+    caminho = "".join(f"M{x1} {y1}L{x2} {y2}" for x1, y1, x2, y2 in tracos)
+    return f'  <symbol id="rd-x" viewBox="{caixa.group(1)}"><path d="{caminho}"/></symbol>'
+
+
 SIMBOLOS_DAS_FAIXAS = (
     '  <symbol id="rd-celular" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" '
     'rx="2"/><path d="M11 18h2"/></symbol>\n'
@@ -1487,7 +1652,8 @@ SIMBOLOS_DAS_FAIXAS = (
     'rx="3"/><path d="M9 7l1-5h4l1 5M9 17l1 5h4l1-5"/></symbol>\n'
     f'  <symbol id="rd-{_pacote08.CATEGORIA_ACESSORIO["glifo"]}" viewBox="0 0 24 24">'
     '<rect x="3" y="8" width="11" height="8" rx="4"/>'
-    '<path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M20 7a7 7 0 0 1 0 10"/></symbol>')
+    '<path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M20 7a7 7 0 0 1 0 10"/></symbol>\n'
+    + _o_x_do_dualsense())
 
 
 def _sprite_do_radio() -> str:
@@ -1528,6 +1694,7 @@ _FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "
 
 
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
+NOMES_DADOS_NA_CENA = {"P1": "Vermelhinho", "P2": "Azul", "P4": "Branco"}
 
 
 QUEM_RECEBE_NO_DESENHO = tuple((f"aabbcc0000c{c['jogador']}", c["nome"]) for c in MESA)
@@ -1648,7 +1815,6 @@ def _cena_do_desenho() -> dict:
     """
     linhas = _csv_do_desenho("dados")
     faces = dict(zip(_FACES_DO_DESENHO, CALIB["FACES"], strict=True))
-    hz_por_ponte = _pacote08.MARGINAL_DA_PONTE
     lugares, aparelhos = [], []
     for linha in (x for x in linhas if x["tabela"] == "lugar"):
         lugares.append({
@@ -1662,7 +1828,8 @@ def _cena_do_desenho() -> dict:
         ligado = linha.get("h", "")
         aparelhos.append({
             "id": linha["id"], "tipo": linha["a"], "lugar": linha["c"],
-            "nome": "" if linha["a"] == "controle" else linha["nome"],
+            "nome": (NOMES_DADOS_NA_CENA.get(linha["id"], "") if linha["a"] == "controle"
+                     else linha["nome"]),
             "rotulo": f"Player {i + 1}" if linha["a"] == "controle" else linha["nome"],
             **({"cor": linha["b"], "cor_nome": linha["g"]}
                if linha["id"] not in _JOGADORES_DA_MESA else _plastico_da_mesa(_JOGADORES_DA_MESA[linha["id"]])),
@@ -1685,8 +1852,8 @@ def _cena_do_desenho() -> dict:
         for k, a in enumerate(pontes):
             a["alem"] = k >= _pacote08.PONTES_POR_ADAPTADOR
         sons = sum(a["som"] for a in dentro if a["tipo"] in ("caixa", "fone"))
-        ar = max(0.0, lug["teto"] - hz_por_ponte * len(pontes) - sons)
-        parte = ar / 2 / (len(controles) or 1)
+        parte = _radio_da_mesa.hz_de_entrada_com_pontes(
+            len(controles), len(pontes), entrada=max(0.0, lug["teto"] - sons))
         fracao_da_voz = RADIO["HZ_AUDIO_COM_MIC"] / (RADIO["HZ_AUDIO_COM_MIC"]
                                                      + RADIO["HZ_INPUT_COM_MIC"])
         for a in controles:
@@ -1789,11 +1956,15 @@ def _opcoes_da_falta() -> str:
     linhas = []
     for opcao in _pacote08.FALAS_DA_FALTA:
         cena = _pacote08.com_a_falta(so_ele, opcao)
-        ap = next(a for a in cena["aparelhos"] if str(a["id"]) in cena["falas_da_falta"])
+        ap = next((a for a in cena["aparelhos"] if str(a["id"]) in cena["falas_da_falta"]), None)
+        if ap is None:
+            continue
         linha = re.sub(r'\sdata-(?:campo|gesto|alvo|hef-[a-z]+)="[^"]*"', "",
                        _pacote08.html_da_linha(ap, cena, True))
         linhas.append(f'<div class="opcao-da-falta"><span class="letra">{opcao.upper()}</span>'
                       f'{linha}</div>')
+    if not linhas:
+        return ""
     return '<template class="opcoes-da-falta">' + "".join(linhas) + "</template>"
 
 
@@ -1836,7 +2007,6 @@ SPRITE_DOS_EXTERNOS = (
 
 ENCAIXE_CURTO = "Encaixe o DualSense numa entrada vazia."
 
-AJUDA_DO_AR = "Cada linha é um aparelho; passe o mouse para ver quem briga"
 
 LEGENDA_DAS_FAIXAS = (
     '<div class="ar-legenda" role="group" aria-label="Acender por tipo">'
@@ -1871,6 +2041,77 @@ SCRIPT_DAS_FAIXAS = r"""
         l.classList.toggle('acesa', !!acesas && acesas.indexOf(l.getAttribute('data-id')) >= 0);
       });
       if(acesas) p.setAttribute('data-foco', '1'); else p.removeAttribute('data-foco');
+      osCulpados(p, linhaAcesa ? linhas.filter(function(l){
+        return l.getAttribute('data-id') === linhaAcesa; })[0] : null, linhas);
+    }
+    var culpadosDe = null;
+    function osCulpados(p, la, linhas){
+      var tira = null;
+      try { tira = la && JSON.parse(la.getAttribute('data-tira') || 'null'); } catch(e){ tira = null; }
+      var chave = tira ? la.getAttribute('data-id') + '|' + la.getAttribute('data-tira') : null;
+      if(chave === culpadosDe) return;
+      culpadosDe = chave;
+      Array.prototype.forEach.call(p.querySelectorAll('svg.ar-liga,.ar-balao'), function(x){
+        x.remove(); });
+      Array.prototype.forEach.call(p.querySelectorAll('.ar-faixa i.tirado'), function(x){
+        x.classList.remove('tirado'); });
+      if(!tira) return;
+      var base = p.getBoundingClientRect(), NS = 'http://www.w3.org/2000/svg';
+      var tela = document.createElementNS(NS, 'svg');
+      tela.setAttribute('class', 'ar-liga');
+      tela.setAttribute('width', base.width); tela.setAttribute('height', base.height);
+      p.appendChild(tela);
+      var postos = [];
+      Object.keys(tira).forEach(function(dono){
+        var celulas = Array.prototype.slice.call(la.querySelectorAll('.ar-faixa i'));
+        var quais = [];
+        celulas.forEach(function(c, n){
+          if(c.classList.contains('p') && c.getAttribute('data-dono') === dono){
+            c.classList.add('tirado'); quais.push(n);
+          }
+        });
+        if(!quais.length) return;
+        var de = linhas.filter(function(l){ return l.getAttribute('data-id') === dono; })[0];
+        var cor = de ? getComputedStyle(de).getPropertyValue('--cor') : 'var(--c-ruido)';
+        var a = celulas[quais[0]].getBoundingClientRect();
+        var z = celulas[quais[quais.length - 1]].getBoundingClientRect();
+        var la_de = de ? Array.prototype.slice.call(de.querySelectorAll('.ar-faixa i')) : [];
+        var desce = true;
+        if(de) de.classList.add('acesa');
+        if(la_de.length === celulas.length){
+          var b0 = la_de[quais[0]].getBoundingClientRect();
+          var b1 = la_de[quais[quais.length - 1]].getBoundingClientRect();
+          desce = b0.top < a.top;
+          var yDe = (desce ? b0.bottom : b0.top) - base.top;
+          var yAte = (desce ? a.top : a.bottom) - base.top;
+          var forma = document.createElementNS(NS, 'polygon');
+          forma.setAttribute('points', [
+            (b0.left - base.left) + ',' + yDe, (b1.right - base.left) + ',' + yDe,
+            (z.right - base.left) + ',' + yAte, (a.left - base.left) + ',' + yAte].join(' '));
+          forma.style.cssText = '--cor:' + cor + ';transform-origin:50% ' + (desce ? '0%' : '100%');
+          tela.appendChild(forma);
+        } else if(de){
+          desce = de.getBoundingClientRect().top < a.top;
+        }
+        postos.push({x: (a.left + z.right) / 2 - base.left,
+                     y: (desce ? a.bottom + 14 : a.top - 14) - base.top,
+                     passo: desce ? 24 : -24, cor: cor, fala: tira[dono]});
+      });
+      postos.sort(function(m, n){ return m.x - n.x; });
+      postos.forEach(function(q, n){
+        var balao = document.createElement('span');
+        balao.className = 'ar-balao';
+        balao.textContent = q.fala;
+        balao.style.cssText = '--cor:' + q.cor;
+        p.appendChild(balao);
+        var meia = balao.offsetWidth / 2 + 4;
+        var x = Math.min(Math.max(q.x, meia), base.width - meia), y = q.y;
+        postos.slice(0, n).forEach(function(antes){
+          if(Math.abs(antes.px - x) < antes.meia + meia && Math.abs(antes.py - y) < 22) y += q.passo;
+        });
+        q.px = x; q.py = y; q.meia = meia;
+        balao.style.left = x + 'px'; balao.style.top = y + 'px';
+      });
     }
     function daLinha(ev){
       return ev.target && ev.target.closest ? ev.target.closest('.radio .ar-linha') : null;
@@ -1922,49 +2163,20 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
 
     document.addEventListener('click', function(ev){
       var b = perto(ev, '.radio .abre-lugar');
-      if(!b) return;
-      if(todos('.radio .sala .lugar').length < 2) return;
+      if(!b || b.disabled) return;
       var card = b.closest('.lugar'), abrindo = !card.classList.contains('aberto');
-      todos('.radio .lugar').forEach(function(l){
-        l.classList.remove('aberto');
-        var a = um('.abre-lugar', l); if(a) a.setAttribute('aria-expanded', 'false');
-      });
-      if(abrindo){ card.classList.add('aberto'); b.setAttribute('aria-expanded', 'true'); }
-      focar();
+      card.classList.toggle('aberto', abrindo);
+      b.setAttribute('aria-expanded', abrindo ? 'true' : 'false');
     });
-    function focar(){
-      var p = um('.radio .pistas'); if(!p) return;
-      var aberta = todos('.radio .sala .lugar').length > 1 ? um('.radio .sala .lugar.aberto') : null;
-      var id = aberta ? aberta.getAttribute('data-id') : '';
-      todos('.ar > .ar-grupo, .ar > .ar-do', p).forEach(function(e){
-        var dele = (e.classList.contains('ar-do') && e.getAttribute('data-do') === id)
-          || (e.getAttribute('data-grupo') === id && !!e.querySelector('.ar-pulso'));
-        e.classList.toggle('fora-do-foco', !!id && !dele);
-      });
-    }
-    (function(){
-      var p = um('.radio .pistas'), sala = um('.radio .sala');
-      if(window.MutationObserver){
-        if(p) new MutationObserver(focar).observe(p, {childList: true});
-        if(sala) new MutationObserver(focar).observe(sala, {childList: true});
-      }
-      focar();
-    })();
     document.addEventListener('input', function(ev){
       var n = perto(ev, '.radio .lugar-nome');
       if(n) n.style.width = Math.max((n.value || n.placeholder).length + 2, 10) + 'ch';
-      var c = perto(ev, '.radio .quem .nome');
-      if(c) c.style.width = Math.max((c.value || c.placeholder).length + 2, 6) + 'ch';
     });
 
     var antesDaPergunta = null;
     function moldeDe(alvo, destino){
-      return um('.radio template.pergunta-molde:not([data-pedido]):not([data-esquecer])[data-alvo="'
+      return um('.radio template.pergunta-molde:not([data-pedido])[data-alvo="'
                 + aspas(alvo) + '"][data-destino="' + aspas(destino) + '"]');
-    }
-    function moldeDoX(alvo, lugar){
-      return um('.radio template.pergunta-molde[data-esquecer][data-alvo="' + aspas(alvo)
-                + '"][data-destino="' + aspas(lugar) + '"]');
     }
     function perguntar(m){
       if(!m) return false;
@@ -2088,6 +2300,12 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(quemAbriu && document.contains(quemAbriu)) window.__hefFocarSemDica(quemAbriu);
       quemAbriu = null;
     }
+    function fecharPeloUsuario(){
+      var busca = painelAberto && painelAberto.tipo === 'conectar'
+        ? um('#rd-painel .cadeado.ligada') : null;
+      fecharPainel();
+      if(busca && comPiloto()) busca.click();
+    }
     function aGavetaNaLinha(p){
       p.style.top = ''; p.style.right = '';
       if(p.getAttribute('data-tipo') !== 'menu' || !p.offsetParent) return;
@@ -2150,7 +2368,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(corpoDaSecao) olhoDoPainel.observe(corpoDaSecao);
     }
     document.addEventListener('keydown', function(ev){
-      if(ev.key === 'Escape'){ fecharAPergunta(); fecharPainel(); }
+      if(ev.key === 'Escape'){ fecharAPergunta(); fecharPeloUsuario(); }
     });
     function aCaixaEscolhe(ev){
       var caixa = perto(ev, '.radio .sala .lugar');
@@ -2167,11 +2385,11 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       return true;
     }
     document.addEventListener('click', function(ev){
-      if(perto(ev, '#rd-fechar')){ fecharPainel(); return; }
+      if(perto(ev, '#rd-fechar')){ fecharPeloUsuario(); return; }
       if(aCaixaEscolhe(ev)) return;
       var foraDoPainel = !!painelAberto && !perto(ev, '#rd-painel');
       if(foraDoPainel && !perto(ev, '.radio button, .radio input, .radio a, .radio [data-gesto]')){
-        fecharPainel(); return;
+        fecharPeloUsuario(); return;
       }
       var ir = perto(ev, '#rd-painel [data-aparelho][data-destino]');
       if(ir){ fecharPainel(); perguntar(moldeDe(ir.dataset.aparelho, ir.dataset.destino)); return; }
@@ -2180,13 +2398,6 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
         if(chip.getAttribute('aria-disabled') === 'true' || comPiloto()) return;
         todos('.op', chip.parentNode).forEach(function(o){ o.setAttribute('aria-pressed', 'false'); });
         chip.setAttribute('aria-pressed', 'true'); return;
-      }
-      var esquecer = perto(ev, '#rd-painel .escolha [data-gesto="esquecer-aparelho"]');
-      if(esquecer){
-        var mx = moldeDoX(esquecer.dataset.alvo, esquecer.dataset.lugar);
-        fecharPainel();
-        if(mx) perguntar(mx);
-        return;
       }
       if(perto(ev, '#rd-painel .escolha [data-gesto]') || perto(ev, '#rd-painel .achado .btn')){
         fecharPainel(); return;
@@ -2579,8 +2790,6 @@ MIOLO = f'''{TABELA_DAS_CORES}
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="{MAPEAR_ENTRADAS} — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> {MAPEAR_ENTRADAS}</a>
-          <button class="btn" data-gesto="examinar-portas" title="{EXAMINAR_PORTAS} — refaz o exame das entradas, da energia e do Bluetooth, e relê o estado de cada controle">
-            <svg class="i" aria-hidden="true"><use href="#rd-reexaminar"/></svg> {EXAMINAR_PORTAS}</button>
           <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
             <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
           <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
@@ -2594,17 +2803,17 @@ MIOLO = f'''{TABELA_DAS_CORES}
       <div class="quadro-topo cab">
         <label class="quadro-titulo" for="cx8-3">Rádio e adaptadores</label>
         <div class="direita">
-          {INTERRUPTOR_PROCURAR}
-          <button class="btn principal" id="rd-b-conectar" data-gesto="conectar-aparelho" title="Conectar um aparelho novo">
+          <span class="so-com-dois{" some" if CAMPOS_DO_RADIO["radio-um-so"] else ""}" data-campo="radio-um-so" data-hef-alvo="classe" data-hef-classe="some" data-hef-quando="sim">
+            <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
+              <svg class="i" aria-hidden="true"><use href="#rd-equilibrar"/></svg> Equilibrar</button>
+          </span>
+          <button class="btn principal" id="rd-b-conectar" data-gesto="conectar-aparelho" title="Procura e conecta um aparelho novo">
             <svg class="i" aria-hidden="true"><use href="#rd-mais"/></svg> Conectar</button>
-          <button class="btn" id="rd-b-equilibrar" data-gesto="equilibrar-radio" data-campo="radio-ocupado" data-hef-alvo="classe" data-hef-classe="apagado" title="Move um controle por vez">
-            <svg class="i" aria-hidden="true"><use href="#rd-equilibrar"/></svg> Equilibrar</button>
         </div>
       </div>
       <div class="quadro-corpo">
         <div class="espectro">
           <div class="espectro-cab">
-            <span data-dica="{AJUDA_DO_AR}">Dispositivos conectados</span>
             {LEGENDA_DAS_FAIXAS}
           </div>
           <div class="pistas" data-campo="espectro-canais" data-hef-alvo="html">{CAMPOS_DO_RADIO["espectro-canais"]}</div>
@@ -2669,17 +2878,13 @@ if __name__ == "__main__":
     TELAS = "\n".join(t.strip() for t in (TELA_MAPEAR,
                                              _pacote08.html_do_acionador(CENA_DO_RADIO,
                                                                          _desenhos_do_acionador()), _pacote08.html_do_teste(CENA_DO_RADIO, _desenho_do_acionador()),
-                                             _pacote08.html_da_grade_de_tipos(), TELA_SENTADA,
+                                             _pacote08.html_da_grade_de_tipos(),
+                                             _pacote08.html_da_descoberta(
+                                                 _pacote08.campos_da_descoberta(CENA_DO_RADIO),
+                                                 svg_em_url(GIRO_DO_ANALOGICO)),
+                                             TELA_SENTADA,
                                              TELA_FIM, TELA_EM_PE, TELA_MAPEAR_PORTAS))
     x = x.replace(MARCA, TELAS + "\n\n" + MARCA, 1)
-
-    _CHIP = '<label class="chip plastico'
-    _quantos = x.count(_CHIP)
-    if _quantos != len(CONECTADOS):
-        raise SystemExit(
-            f"ERRO em 08-conexoes: a fita tem {_quantos} chips de plástico e a mesa "
-            f"tem {len(CONECTADOS)} conectados. O endereço da identidade não pode "
-            f"cair em cima de um chip que não existe — nem faltar num que existe.")
 
     onde.gravar("08-conexoes.html", x)
 

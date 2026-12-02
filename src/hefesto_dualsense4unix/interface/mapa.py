@@ -440,8 +440,24 @@ def css_do_contraste():
     return "\n".join(regras)
 
 
+COLORWAY_DO_DESENHO = "cosmic-red"
+
+
 def controle(pecas):
-    """O desenho — que É o próprio SVG — com os alvos do ponteiro por cima."""
+    """O desenho do controle, na pintura dos cartões da Gestão (`monta.svg`: contorno na cor do
+    plástico, barra de luz na cor do jogador), com todos os modelos e os alvos do ponteiro por cima."""
+    import monta
+
+    x = monta.svg("mp", COLORWAY_DO_DESENHO, classes="ds ds-svg", todos_os_modelos=True)
+    x = x.replace('id="mp-lightbar"',
+                  'id="mp-lightbar" data-campo="luz-cor" data-hef-alvo="cor"', 1)
+    x = x.replace("</svg>", ondas_da_haptica() + "\n</svg>", 1)
+    return _com_os_alvos(x, pecas)
+
+
+def controle_cheio(pecas):
+    """O desenho com as teclas cheias e os glifos por cima: a pintura de antes de 02/12/2026, que o
+    controle vivo da janela das extensões (`controle_vivo.molde_svg`) ainda usa."""
     x = sobe_a_letra(SVG.read_text())
     x = re.sub(r'\s*<g id="grupo-chassi">\s*<title>[^<]*</title>\s*</g>', "", x)
     for i in sorted(set(re.findall(r'id="([^"]+)"', x)), key=len, reverse=True):
@@ -492,6 +508,11 @@ def controle(pecas):
     x, centro_do_ps = ps_entre_os_analogicos(teclas_cheias(x), por_id)
     x = glifos_do_mapa(x, por_id, centro_do_ps)
     x = x.replace("</svg>", ondas_da_haptica() + "\n</svg>", 1)
+    return _com_os_alvos(x, pecas)
+
+
+def _com_os_alvos(x, pecas):
+    """Os alvos do ponteiro, um por peça, por cima do desenho."""
     alvos = []
     for p in pecas:
         pid = p["id"]
@@ -539,6 +560,10 @@ CSS_BASE = """
   .cx{background:var(--app-bg);border-radius:11px;border:1px solid var(--border-sutil);
       overflow:hidden;display:flex;flex-direction:column}
   .ds{width:100%;height:auto}
+  .alvo,.alvo *{fill:transparent;stroke:transparent;stroke-width:1.8;
+                stroke-linejoin:round;stroke-linecap:round;pointer-events:all;cursor:pointer}
+"""
+CSS_DA_PINTURA_CHEIA = """
   .ds .peca,.ds .corpo{stroke:none}
   .ds g[id^="mp-"]:not([id^="mp-glifo"]):not(.sobre):not(.alvo)
     > :is(rect,path,circle,ellipse,polygon){fill:var(--z-casca-solida, var(--sem-plastico))}
@@ -557,9 +582,8 @@ CSS_BASE = """
   .sobre text,.sobre tspan{fill:currentColor !important}
   .sobre svg{overflow:visible}
   .sobre [stroke-width]{stroke-width:calc(var(--pena) * 32 / var(--lado))}
-  .alvo,.alvo *{fill:transparent;stroke:transparent;stroke-width:1.8;
-                stroke-linejoin:round;stroke-linecap:round;pointer-events:all;cursor:pointer}
 """
+
 CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", tokens_do_topo.token_do_topo("texto-mudo")).replace(
     "@COMMENT@", tokens_do_topo.token_do_topo("comment"))
 
@@ -581,8 +605,12 @@ CSS_TELA = """
   .chip .pt{color:var(--fg);margin:0 2px}
   @media (max-width:1000px){.mc-chips{flex:1 1 auto;gap:5px;grid-auto-columns:auto}.chip{padding:0 7px}
     .mc-topo h1{flex:none;width:6em}.mc-topo{flex-wrap:wrap;row-gap:10px}.mc-vale{flex:1 1 auto}}
-  .mc-perfil{display:grid;grid-template-columns:306px minmax(0,1fr) 306px;gap:20px;align-items:center;
+  .mc-perfil{display:flex;gap:20px;align-items:center;justify-content:space-between;
     padding:12px 20px;border-bottom:1px solid var(--border-sutil);flex:none}
+  .mc-destino{height:26px;display:inline-flex;align-items:center;padding:0 12px;border-radius:13px;
+    font-size:12.5px;font-weight:600;color:var(--fg);border:1px solid var(--tipo);min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mc-modelo select{width:230px}
   .mc-perfil .cel{display:flex;align-items:center;gap:12px;min-width:0}
   .mc-rot{font-size:12px;color:var(--texto-suave);white-space:nowrap}
   .mc-rot[data-dica]{cursor:help}
@@ -691,7 +719,6 @@ def css_das_pecas(pecas):
         quando.append(f".mc .mapa:has(.a-{i}:hover)")
         for q in quando:
             regras.append(f"{q} #mp-{i} {_PINTA % ('pink', 'pink')}")
-            regras.append(f"{q} svg.ds .s-{i}{{color:{FUNDO_CLARO} !important;opacity:1}}")
         regras.append(f".mc .mapa:has(.a-{i}:hover) .item-{i}"
                       "{border-color:var(--pink);background:rgba(255,121,198,.12);color:var(--fg)}")
     return "\n".join("  " + r for r in regras)
@@ -700,7 +727,7 @@ def css_das_pecas(pecas):
 JS = r"""
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const mc = $('.mc'), pop = $('.sel2'), ds = $('svg.ds'), nome = $('#nome');
+  const mc = $('.mc'), pop = $('.sel2'), ds = $('svg.ds'), modelo = $('#modelo');
   const captura = $('#mapa-captura'), gravar = $('.op3.gravar:not(.seq-grava)', pop), grava_seq = $('.seq-grava', pop);
   const PADRAO = {"1": [3], "2": [2, 4], "3": [1, 3, 5], "4": [1, 2, 4, 5]};
   const ROTULO = gravar.querySelector('span:last-child').textContent;
@@ -819,6 +846,7 @@ JS = r"""
   const acende = c => {
     if (!c) return;
     ds.dataset.colorway = c.dataset.colorway || '';
+    if (c.dataset.colorway) modelo.value = c.dataset.colorway;
     for (let i = 1; i <= 5; i++) {
       const led = document.getElementById('mp-led-jogador-' + i);
       if (led) led.classList.toggle('led-on', (PADRAO[c.dataset.jogador] || []).includes(i));
@@ -828,35 +856,7 @@ JS = r"""
   const chips = $('.mc-chips');
   new MutationObserver(() => acende($('.chip.on', chips))).observe(chips, {childList: true, subtree: true, attributes: true});
   acende($('.chip.on', chips));
-  const bloqueia = () => { nome.readOnly = $('.mc-perfil').dataset.fixo === 'sim'; };
-  new MutationObserver(bloqueia).observe($('.mc-perfil'), {attributes: true, attributeFilter: ['data-fixo']});
-  bloqueia();
-  const MARCADOR = {'#point-and-click': 'ancora-pac', '#trocar': 'ancora-trocar'};
-  const lista = $('#perfil');
-  let seguida = null;
-  const seguirAncora = () => {
-    if (seguida === location.hash) return;
-    const campo = MARCADOR[location.hash];
-    const marca = campo && $('[data-campo="' + campo + '"]');
-    const chave = marca ? marca.dataset.chave : '';
-    if (campo && !(chave && [...lista.options].some(o => o.value === chave))) return;
-    seguida = location.hash;
-    if (!chave || lista.value === chave) return;
-    lista.value = chave;
-    lista.dispatchEvent(new Event('change', {bubbles: true}));
-  };
-  const TITULO = {'#trocar': 'Trocar os botões', '#point-and-click': 'Point and click'};
-  const titula = () => {
-    const t = TITULO[location.hash] || 'Mapa do controle';
-    $('#mc-titulo').textContent = t;
-    mc.setAttribute('aria-label', t);
-    document.title = 'Hefesto — ' + t;
-  };
-  titula();
-  addEventListener('hashchange', titula);
-  addEventListener('hashchange', () => { seguida = null; seguirAncora(); });
-  new MutationObserver(seguirAncora).observe($('.mc-perfil'), {subtree: true, childList: true, attributes: true});
-  seguirAncora();
+  modelo.addEventListener('change', () => { ds.dataset.colorway = modelo.value; });
 })();
 """
 
@@ -956,11 +956,23 @@ def _grade_do_seletor(pecas):
         '      </div>')
 
 
+def _opcoes_de_modelo():
+    """Os modelos da tabela das cores, os de fábrica antes das edições especiais."""
+    from hefesto_dualsense4unix.integrations import cor_do_plastico
+
+    grupos = {"De fábrica": [], "Edições especiais": []}
+    for codigo, cor in sorted(cor_do_plastico.ler_a_tabela().items()):
+        marcado = " selected" if cor.id == COLORWAY_DO_DESENHO else ""
+        grupos["Edições especiais" if codigo.startswith("Z") else "De fábrica"].append(
+            f'<option value="{cor.id}"{marcado}>{cor.nome}</option>')
+    return "".join(f'<optgroup label="{rotulo}">{"".join(ops)}</optgroup>'
+                   for rotulo, ops in grupos.items() if ops)
+
+
 def main():
     from pacotes import a13_mapa_do_controle as a13
     import monta
     from hefesto_dualsense4unix.core import acoes_de_botao as acoes
-    from hefesto_dualsense4unix.profiles import loader
 
     pecas = {p["id"]: p for p in le_csv()}
     ds = controle(list(pecas.values()))
@@ -971,9 +983,6 @@ def main():
         return "\n".join(_linha_da_tela(x, pecas, valores, escolhida)
                          for x in a13.BOTOES_DA_PAGINA if x.lado == lado)
 
-    moldes = "".join(f'<option value="molde:{m.chave}">{m.nome}</option>' for m in loader.moldes_a_vista())
-    perfis = ('<optgroup label="Navegação"><option value="nav">Navegar no computador</option></optgroup>'
-              f'<optgroup label="Moldes">{moldes}</optgroup><option value="novo">+ Novo perfil…</option>')
     import json
 
     from hefesto_dualsense4unix.integrations.uinput_keyboard import SUPPORTED_KEYS
@@ -986,9 +995,7 @@ def main():
 <head>
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
-<style>{CSS_BASE}{caixa_da_janela.moldura()}{CSS_TELA}
-{css_da_zona(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}))}
-{css_do_contraste()}
+<style>{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
 {css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}))}
 </style>
 </head>
@@ -1001,21 +1008,14 @@ def main():
     <span class="mc-vale"><span class="mc-rot" data-dica="A troca e a sequência valem para os controles acesos. A tecla e o mouse valem para todos, pelo perfil.">Vale para</span><div class="mc-chips" data-bloco="controles-do-mapa">{_chips_de_exemplo()}</div></span>
   </div>
   <div class="corpo">
-  <div class="mc-perfil" data-fixo="sim" data-campo="mc-fixo" data-hef-alvo="atributo" data-hef-atributo="data-fixo">
+  <div class="mc-perfil">
     <span class="cel">
-    <label class="mc-rot" for="perfil">Perfil</label>
-    <select id="perfil" class="campo2" data-gesto="mapa-perfil" data-campo="perfil" data-hef-alvo="valor" data-dica="Navegação, point and click e trocas de botão">{perfis}</select>
-    <i hidden data-campo="ancora-pac" data-hef-alvo="atributo" data-hef-atributo="data-chave" data-chave=""></i>
-    <i hidden data-campo="ancora-trocar" data-hef-alvo="atributo" data-hef-atributo="data-chave" data-chave=""></i>
+    <span class="mc-rot" data-dica="Onde o Guardar grava">Guarda em</span>
+    <span class="mc-destino" data-campo="guarda-em" data-hef-alvo="texto">{a13.GUARDA_NO_COMPUTADOR}</span>
     </span>
-    <span class="cel">
-    <span class="etiqueta" data-campo="etiqueta" data-hef-alvo="texto" data-dica="A cor do tipo marca os botões mudados">Navegação</span>
-    <label class="mc-rot" for="nome">Nome</label>
-    <input id="nome" class="campo2 nome2" data-gesto="mapa-nome" data-campo="nome" data-hef-alvo="valor" value="Navegar no computador">
-    </span>
-    <span class="cel">
-    <span class="mc-rot">Usar em</span>
-    <span class="usar-em" data-campo="usar-em" data-hef-alvo="html"><span class="jogo">Fora do jogo</span></span>
+    <span class="cel mc-modelo">
+    <label class="mc-rot" for="modelo">Modelo</label>
+    <select id="modelo" class="campo2" data-dica="Mostra o desenho em outro modelo de controle">{_opcoes_de_modelo()}</select>
     </span>
   </div>
   <div class="mapa mc-mapa">
