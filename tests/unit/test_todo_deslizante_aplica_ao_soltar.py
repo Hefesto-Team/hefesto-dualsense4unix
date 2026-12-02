@@ -39,7 +39,11 @@ ATRIBUTOS_DE_GESTO = ("data-gesto", "data-papel", "data-hef-vivo", "data-hef-ges
 FORMULARIO_DA_08 = ("campo de formulário: o botão do diálogo o lê ao confirmar, e o desenho da 08 "
                     "não se toca nesta leva")
 
+MODELO_DO_MAPA = ("o seletor de modelo troca só o desenho que a tela mostra (02/12/2026): o "
+                  "controle não muda, e não há o que gravar")
+
 EXCECOES: dict[tuple[str, str, str], str] = {
+    ("publicado", "mapa-do-controle.html", "campo2"): MODELO_DO_MAPA,
     # fica: o campo do diálogo da 08 se lê ao confirmar, e não ao soltar
     **{(lado, "08-conexoes.html", c): FORMULARIO_DA_08
        for lado in ("desenho", "publicado")
