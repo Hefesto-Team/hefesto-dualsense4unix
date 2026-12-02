@@ -56,14 +56,8 @@ BOTOES_DE_QUEM_NAVEGA_O_PC = BOTOES_DO_ALT_TAB | frozenset({"options"})
 
 
 class NavegacaoInterna:
-    """O dono da Interna no daemon: ligada, tipo, as pílulas, o foco com prazo e os toques.
-
-    «Permitir navegação» tem três pílulas que ligam e desligam sozinhas (01/12/2026): a Interna e
-    o Uso geral moram aqui, a Steam é o Modo Big Picture. Com mais de uma acesa, a janela da frente
-    decide: a do Hefesto é da Interna, a da Steam é do Big Picture, o resto é do Uso geral. A pílula
-    apagada não decide nada: a Interna apagada não toma botão, e o Uso geral apagado cala o mouse
-    e o teclado do computador (``uso_geral_vale``).
-    """
+    """O dono da Interna no daemon: ligada, tipo, as pílulas, o foco, os toques.
+    Com mais de uma pílula acesa a janela da frente decide; a apagada não decide nada."""
 
     def __init__(
         self,
@@ -206,10 +200,7 @@ def da_navegacao(daemon: Any) -> NavegacaoInterna | None:
 
 
 def uso_geral_vale(daemon: Any) -> bool:
-    """O Uso geral está aceso: o controle é mouse e teclado do computador fora do jogo.
-
-    Sem a Interna no daemon (um dublê), vale, como antes das pílulas.
-    """
+    """O Uso geral aceso, ou sem a Interna no daemon: o mouse e o teclado do computador valem."""
     nav = da_navegacao(daemon)
     return True if nav is None else nav.uso_geral
 

@@ -836,12 +836,7 @@ TIPOS_DE_NAVEGACAO = ("interna", "computador")
 def save_navegacao_interna(
     ligada: bool, tipo: str, *, interna: bool = True, uso_geral: bool = True
 ) -> bool:
-    """Guarda a Navegação Interna: ``{"ligada", "tipo", "interna", "uso_geral"}``.
-
-    ``interna`` e ``uso_geral`` são duas das três pílulas de «Permitir navegação» (a Steam é o
-    ``big_picture.flag``). A Interna é da máquina e não do perfil
-    (``D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA``); o I/O nunca derruba o IPC; ``False`` = não
-    gravou.
+    """Guarda a Navegação Interna e as pílulas Interna e Uso geral; ``False`` = não gravou.
     """
     with _gravando("navegacao_interna_nao_salvou", ligada=ligada) as gravacao:
         tipo_valido = tipo if tipo in TIPOS_DE_NAVEGACAO else TIPOS_DE_NAVEGACAO[0]
@@ -878,14 +873,8 @@ def load_navegacao_interna() -> tuple[bool, str]:
 
 
 def load_permitidas() -> tuple[bool, bool, bool]:
-    """``(interna, uso_geral, guardadas)``: as duas pílulas de «Permitir navegação» que moram aqui.
-
-    Sem as duas chaves, a escolha de antes de 01/12/2026 migra: a pílula da escolha antiga acesa e
-    as outras apagadas (o Big Picture ligado era a Steam; senão, o ``tipo`` guardado). Sem
-    escolha nenhuma, a de fábrica: as duas acesas. ``guardadas`` falso diz que há migração a
-    gravar: quem carrega a grava uma vez, para a Steam desligada depois não migrar de novo para
-    outra pílula.
-    """
+    """``(interna, uso_geral, guardadas)``. Sem as chaves, migra: a pílula da escolha antiga acesa
+    (o Big Picture ligado é a Steam), ou as duas sem escolha; ``guardadas`` falso pede gravar."""
     try:
         flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
         data = (json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
