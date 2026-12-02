@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
+from hefesto_dualsense4unix.core.controller import chave_da_conexao_no_ipc
 from hefesto_dualsense4unix.integrations import virtual_pad
 
 NATIVO: Final = "nativo"
@@ -40,8 +41,6 @@ _TABELA: Final[dict[str, dict[str, str]]] = {
         "microfone": PELO_HEFESTO, "alto_falante": PELO_HEFESTO,
     },
 }
-
-_CONEXOES: Final[dict[str, str]] = {"usb": "cabo", "bt": "radio"}
 
 
 def _texto(valor: object) -> str | None:
@@ -119,7 +118,7 @@ def o_que_o_jogo_ve(
     return {
         "forma": forma,
         "canal": canal,
-        "conexao": _CONEXOES.get(str(transporte)),  # (noqa-acento)
+        "conexao": chave_da_conexao_no_ipc(transporte),  # (noqa-acento)
         "troca_motivo": _texto(getattr(vpad, "troca_motivo", None)),
         "degradado_motivo": degradado,
         "porta_motivo": porta,
