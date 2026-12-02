@@ -669,13 +669,8 @@ def parte_de_cada_ponte(
     custo: float | None = None,
     piso_hz: float | None = None,
 ) -> float:
-    """A parte da taxa cheia que cada ponte leva quando o adaptador divide igual entre todas.
-
-    ``1.0`` enquanto as pontes cheias deixam todo controle em ``piso_hz`` ou mais de entrada;
-    abaixo disso todas cedem a MESMA parte e a entrada fica no piso (nenhum controle perde uma
-    função para outro manter a dele). ``0.0`` quando a entrada não chega ao piso nem sem ponte.
-    Os três números em ``None`` são os medidos (:data:`MEDIDA_DAS_PONTES`), lidos na hora.
-    """
+    """A parte da taxa cheia de cada ponte na divisão igual: ``1.0`` com a entrada no piso ou
+    acima, a MESMA fração para todas abaixo disso, ``0.0`` sem piso nem sem ponte."""
     if pontes <= 0:
         return 1.0
     total = ENTRADA_SATURADA_FATIAS_S if entrada is None else entrada
@@ -712,12 +707,8 @@ def teto_de_pontes(
     custo: float | None = None,
     piso_hz: float | None = None,
 ) -> int:
-    """Quantas pontes o adaptador leva com ``controles`` nele, pela conta medida.
-
-    O maior número em que a divisão igual ainda deixa cada ponte no degrau do meio ou acima
-    (``HZ_DA_PONTE_NO_DEGRAU``) sem a entrada furar o piso, nunca acima de ``teto`` (em ``None``,
-    o que ficou de pé na medida: :data:`PONTES_POR_ADAPTADOR_MEDIDO`).
-    """
+    """Quantas pontes o adaptador leva com ``controles`` nele: o maior número em que a divisão
+    igual deixa cada ponte no degrau do meio ou acima, nunca acima de ``teto`` nem do medido."""
     maximo = PONTES_POR_ADAPTADOR_MEDIDO if teto is None else int(teto)
     menor_parte = HZ_DA_PONTE_NO_DEGRAU / HZ_DA_PONTE
     for pontes in range(max(0, maximo), 0, -1):
@@ -755,8 +746,7 @@ def n_max_do_adaptador(
     """O ``n_max`` que o produto usa: a conta medida (:func:`teto_de_pontes`) e, com o interruptor
     ligado, a capacidade pelo ar da porta.
 
-    Com ``endereco``, o ar é o da porta DESTE adaptador, lido só com o interruptor ligado.
-    """
+    Com ``endereco``, o ar é o da porta DESTE adaptador, lido só com o interruptor ligado."""
     if not (N_MAX_PELA_CAPACIDADE if ligado is None else ligado):
         return teto_de_pontes(controles, teto=conta.get("teto"))
     if endereco and "ar" not in conta:
@@ -812,8 +802,7 @@ def cabe_no_adaptador(
     piso_hz: float | None = None,
     custo: float | None = None,
 ) -> bool:
-    """A conta de um adaptador: as pontes dentro do teto e do que a divisão igual sustenta com
-    ``ar`` fatias por segundo de entrada (:func:`teto_de_pontes`)."""
+    """A conta de um adaptador: as pontes dentro do teto e do que :func:`teto_de_pontes` dá."""
     if controles <= 0:
         return True
     return pontes <= teto and pontes <= teto_de_pontes(

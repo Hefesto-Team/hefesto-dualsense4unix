@@ -173,9 +173,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "na-steam": "escolhe o que a Steam navega (o Big Picture) — é do serviço, nunca do perfil",
     "point-and-click-perfil": "escolhe o perfil que o point and click usa — é da máquina "
                               "(`mouse.point_and_click` do `maquina.json`)",
-    "mapa-perfil": "escolhe qual perfil o mapa do controle edita — é da tela",
-    "mapa-nome": "o nome do perfil em edição no mapa — é do perfil, vale no Guardar",
-    "mapa-usar-em": "o jogo a que o perfil em edição se liga — é do perfil, vale no Guardar",
     "mapa-botao": "escolhe a linha de botão que o mapa vai mudar — é da tela",
     "mapa-escolher": "escolhe no que o botão vira — é do perfil, vale no Guardar",
     "mapa-gravar-tecla": "grava a tecla, o botão do mouse ou o botão do controle apertado — é do perfil, vale no Guardar",
@@ -259,6 +256,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "entrada-levantar": "passa a cerimônia para a fase em pé — é da tela",
     "entrada-nao-alcanco": "tira uma entrada da conta no `maquina.json` — é da máquina",
     "entrada-parar": "fecha a cerimônia — é da tela",
+    "receptor-cancelar": "fecha a janela do «Descobrir a faixa» sem gravar nada — é da tela",
     "receptor-descobrir": "descobre a faixa do receptor 2.4G por eliminação e a grava no "
                           "`maquina.json` — é da máquina",
     "externo-cor": _DO_EXTERNO,

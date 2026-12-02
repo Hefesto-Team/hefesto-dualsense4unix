@@ -5,7 +5,7 @@
       "data": "2026-12-02",
       "nota": "ramos por eixo, fora dos arquivos dono de cada eixo",
       "o_que_conta": "ramos que decidem por eixo, escritos fora do dono do eixo",
-      "piso": 26,
+      "piso": 25,
       "por_item": {
         "app/actions/external_controllers.py::transporte": 1,
         "broker/hidraw_broker.py::modelo": 3,
@@ -21,7 +21,7 @@
         "interface/aba08.py::transporte": 1,
         "interface/aba09.py::transporte": 2,
         "interface/monta.py::jogador": 1,
-        "interface/pacotes/a08_conexoes.py::transporte": 4,
+        "interface/pacotes/a08_conexoes.py::transporte": 3,
         "interface/sistema.py::transporte": 1,
         "testing/fake_controller.py::transporte": 1
       },
@@ -47,7 +47,7 @@
         }
       ],
       "unidade": "ramos",
-      "universo": 473
+      "universo": 474
     },
     "remendos-de-sintoma": {
       "data": "2026-11-30",
