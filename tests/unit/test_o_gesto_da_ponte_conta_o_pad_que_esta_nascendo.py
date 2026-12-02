@@ -83,7 +83,7 @@ def ensaio(
         luzes.append(list(cores))
 
     monkeypatch.setattr(hotkey, "_sinalizar_lightbar", _luz)
-    monkeypatch.setattr(hotkey, "_appid_do_jogo_do_wrapper", lambda: None)
+    monkeypatch.setattr(hotkey, "_appid_do_jogo_da_vez", lambda _d: None)
     escada = SimpleNamespace(passo=None, subiu=[], de_pe=[])
     monkeypatch.setattr(
         ponte_tentativa, "avancar_por_gesto", lambda daemon, jogo_vivo: escada.passo)
