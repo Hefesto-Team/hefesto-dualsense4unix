@@ -111,6 +111,9 @@ def _problemas_da_lista_do_03(doc: str) -> list[str]:
     if len(efeitos) != 8:
         return [f"o 03 tem {len(efeitos)} listas de efeito do gatilho (8)"]
     for s in efeitos:
+        do_estilo = re.findall(r'<option value="do_estilo"[^>]*>([^<]*)<', s)
+        if [t for t in do_estilo if not t.startswith("Do estilo · ")]:
+            falta.append(f"o «Do estilo» não diz o que o estilo dá ao gatilho: {do_estilo}")
         if not set(GRUPOS_DA_03) <= set(_grupos(s)):
             falta.append("a lista não abre em grupos pelas sete famílias")
         if "—" not in _opcoes(s) or "Sem efeito" in _opcoes(s):
@@ -120,7 +123,7 @@ def _problemas_da_lista_do_03(doc: str) -> list[str]:
                 falta.append(f"o acionamento «{t}» voltou à lista do efeito")
             if t[:1] != t[:1].upper():
                 falta.append(f"«{t}» não começa por maiúscula")
-            if " · " in t:
+            if " · " in t and t not in do_estilo:
                 falta.append(f"«{t}» repete a família, que já é o grupo")
     dos_seus = r"(?!—|meu:|meu-acionamento:|do_estilo)"
     sem_dica = re.findall(
@@ -134,7 +137,10 @@ def _problemas_da_lista_do_03(doc: str) -> list[str]:
 
 
 def test_a_03_agrupa_o_efeito_do_gatilho_por_familia() -> None:
-    """Prova da D-2010-O-EFEITO-DO-GATILHO-SE-AGRUPA-POR-FAMILIA."""
+    """Prova da D-2010-O-EFEITO-DO-GATILHO-SE-AGRUPA-POR-FAMILIA.
+
+    O «Do estilo · <efeito>» não repete família: diz o que o estilo dá ao gatilho (f1405bd09,
+    publicado em dc3506579)."""
     assert _problemas_da_lista_do_03(_doc("03-gatilhos")) == []
 
 
