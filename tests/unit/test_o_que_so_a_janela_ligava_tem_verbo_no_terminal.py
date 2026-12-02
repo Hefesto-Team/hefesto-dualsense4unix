@@ -48,6 +48,8 @@ ISENTOS: dict[str, str] = {
     "motion.rampa": _GESTO_DA_TELA + " (a rampa pede o jogo aberto e quem olha a câmera)",
     "mira.set": _GESTO_DA_TELA + " (a mira se ajusta olhando o alvo)",
     "haptica.testar": _GESTO_DA_TELA + " (o teste de háptica é um clique com resposta ao vivo)",
+    "rumble.padrao.provar": _GESTO_DA_TELA + " (a prévia do «Do estilo» toca uma vez no gatilho "
+                            "ao escolher ou no «Testar» da aba Vibração)",
     "navegacao.interna.set": _GESTO_DA_TELA + " (a Navegação Interna é a da própria janela)",
     "navegacao.foco": _GESTO_DA_TELA + " (o pulso de foco de cada tique da janela)",
     "navegacao.big_picture.set": _GESTO_DA_TELA + " (a Navegação da Big Picture)",
