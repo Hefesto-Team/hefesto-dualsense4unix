@@ -177,6 +177,7 @@ def preparar_a_tela(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
     monkeypatch.setattr(em_fundo, "_FUNDO", {})
     monkeypatch.setattr(a08_conexoes, "_ABERTO", {})
+    monkeypatch.setattr(a08_conexoes, "_FECHADOS", set())
     monkeypatch.setattr(a08_conexoes, "_CENA_NA_TELA", {})
     monkeypatch.setattr(a08_conexoes, "_DISPENSADOS", set())
     monkeypatch.setattr(a08_conexoes, "_SALA_NA_TELA", {})
@@ -253,7 +254,7 @@ JOGADORES = {
 @pytest.mark.parametrize("jogadores", sorted(JOGADORES))
 @pytest.mark.parametrize("ordem", sorted(ORDENS))
 @pytest.mark.parametrize("destino", ADAPTADORES)
-def test_abrir_o_adaptador_e_conectar_pareia_nele(
+def test_escolher_o_adaptador_e_conectar_pareia_nele(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
     destino: str, ordem: str, jogadores: str,
 ) -> None:
@@ -264,8 +265,8 @@ def test_abrir_o_adaptador_e_conectar_pareia_nele(
     try:
         cena = ensaio.cena()
         assert [lug["id"] for lug in cena["lugares"]] == [id_da_tela(e) for e in ORDENS[ordem]]
-        if cena.get("aberto") != id_da_tela(destino):
-            ensaio.gesto("abrir-adaptador", alvo=id_da_tela(destino))
+        if cena.get("destino_do_conectar") != id_da_tela(destino):
+            ensaio.gesto("escolher-adaptador", alvo=id_da_tela(destino))
         assert ensaio.cena()["destino_do_conectar"] == id_da_tela(destino)
 
         rm.o_usuario_pareia(relogio, mundo, ensaio.central, VERDE)
@@ -296,7 +297,8 @@ def test_o_chip_do_procurando_abre_o_mesmo_adaptador(
         assert cena["aberto"] == id_da_tela(VARANDA)
         assert cena["destino_do_conectar"] == id_da_tela(VARANDA)
         sala = ensaio.tique()["radio-sala"]
-        assert f'class="lugar aberto" data-id="{id_da_tela(VARANDA)}"' in sala
+        cartao = sala[:sala.index(f'data-id="{id_da_tela(VARANDA)}"')].rsplit("<div ", 1)[1]
+        assert "aberto" in cartao.split('"', 2)[1].split()
 
         o_usuario_segura_ps_create(mundo, relogio, VERDE)
         ensaio.gesto("radio-procurar")
