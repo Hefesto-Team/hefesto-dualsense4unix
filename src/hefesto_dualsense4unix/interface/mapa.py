@@ -708,15 +708,13 @@ _PINTA = (":is(.peca, rect, circle, path, ellipse):not(.sem-tinta)"
 
 
 def pecas_sem_tinta(desenho):
-    """As peças cujo corpo não se pinta (o PS, que é só o glifo): acendem pelo glifo."""
     return set(re.findall(r'<g id="mp-([a-z0-9_]+)"[^>]*>\s*(?:<title>[^<]*</title>\s*)?'
                           r'<[a-z]+ class="peca sem-tinta"', desenho))
 
 
 def css_das_pecas(pecas, sem_tinta=()):
-    """A peça acende em rosa (com o glifo escuro por cima) só enquanto é usada: o botão apertado,
-    a linha escolhida, em foco ou sob o ponteiro, e a peça sob o ponteiro no desenho. A peça sem
-    tinta acende o glifo, e o alvo do clique nunca se pinta."""
+    """A peça acende em rosa só enquanto é usada (apertada, escolhida, em foco ou sob o ponteiro);
+    a peça sem tinta acende o glifo, e o alvo do clique nunca se pinta."""
     regras = []
     for i in pecas:
         quando = [f".mc .mapa:has(.item-{i}{g})" for g in

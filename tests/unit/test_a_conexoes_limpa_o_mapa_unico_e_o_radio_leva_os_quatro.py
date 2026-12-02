@@ -46,6 +46,7 @@ def _ensaio() -> object:
 
 
 def test_a2_a_barra_de_selecionar_saiu_de_todas_as_abas() -> None:
+    """Prova da D-0212-A-BARRA-SELECIONAR-SAI-DE-TODAS-AS-ABAS."""
     assert len(ABAS) == 10
     assert {a for _, a in monta.ABAS} <= monta.ABAS_SEM_A_FITA
     for pagina in ABAS:
@@ -57,6 +58,7 @@ def test_a2_a_barra_de_selecionar_saiu_de_todas_as_abas() -> None:
 
 
 def test_a3_a4_o_nome_cresce_e_o_painel_vai_de_borda_a_borda() -> None:
+    """Prova da D-0212-O-TOPO-CRESCE-E-A-JANELA-VAI-DE-BORDA-A-BORDA."""
     topo = (INTERFACE / "topo.html").read_text(encoding="utf-8")
     assert re.search(r"\.marca-nome\{[^}]*font-size:28px", topo)
     assert re.search(r"\.logo svg\{[^}]*width:66px;height:66px", topo)
@@ -123,6 +125,7 @@ def test_a1_a_janela_lembra_cada_aba_so_na_memoria_do_processo() -> None:
 
 
 def test_b5_a_linha_tem_as_cinco_colunas_fixas_na_ordem() -> None:
+    """Prova da D-0212-A-LINHA-DO-CONTROLE-TEM-CINCO-COLUNAS-FIXAS."""
     assert [rotulo for _, rotulo, _ in a08.COLUNAS_DA_LINHA] == [
         "Entrada", "Giroscópio", "Mic", "Som", "Vibração"]
     texto = _html("08-conexoes.html")
@@ -193,6 +196,7 @@ def test_b1_o_usar_como_botoes_abre_no_aparelho_de_entrada(
 
 
 def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
+    """Prova da D-0212-OS-CULPADOS-SE-ACENDEM-SOB-O-MOUSE-E-O-DESCOBRIR-A-FAIXA-E-UM-FLUXO."""
     perdido = SimpleNamespace(estado=a08.faixas_do_ar.PERDIDO)
     linha = SimpleNamespace(celulas=[
         SimpleNamespace(estado=perdido.estado, dono="w1"),
@@ -215,6 +219,7 @@ def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
 
 
 def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:
+    """Prova da D-0212-OS-CULPADOS-SE-ACENDEM-SOB-O-MOUSE-E-O-DESCOBRIR-A-FAIXA-E-UM-FLUXO."""
     passos = [chave for chave, _ in receptor_sem_fio.TRILHA_DOS_PASSOS]
     assert passos == [receptor_sem_fio.PASSO_TIRE, receptor_sem_fio.PASSO_MEDINDO_SEM,
                       receptor_sem_fio.PASSO_PONHA, receptor_sem_fio.PASSO_MEDINDO_COM]
@@ -240,6 +245,7 @@ def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:
 
 
 def test_c2_as_constantes_medidas_tem_nome_e_o_teto_fixo_saiu() -> None:
+    """Prova da D-0212-O-TETO-DE-PONTES-SAI-DA-CONTA-MEDIDA."""
     assert not hasattr(rm, "N_MAX_PONTES")
     assert rm.PONTES_POR_ADAPTADOR_MEDIDO == 4
     assert rm.CUSTO_DA_PONTE_FATIAS_S == 165
@@ -252,6 +258,7 @@ def test_c2_as_constantes_medidas_tem_nome_e_o_teto_fixo_saiu() -> None:
 @pytest.mark.parametrize(("controles", "teto"),
                          [(1, 4), (2, 4), (3, 4), (4, 4), (5, 3), (6, 1), (7, 0)])
 def test_c2_o_teto_sai_da_conta(controles: int, teto: int) -> None:
+    """Prova da D-0212-O-TETO-DE-PONTES-SAI-DA-CONTA-MEDIDA."""
     assert rm.teto_de_pontes(controles) == teto
     assert rm.n_max_do_adaptador(controles) == teto
     assert rm.cabe_no_adaptador(rm.ENTRADA_SATURADA_FATIAS_S, controles=controles,
