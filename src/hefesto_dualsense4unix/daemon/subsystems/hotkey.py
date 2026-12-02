@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
-from hefesto_dualsense4unix.daemon.subsystems import recado_do_microfone
+from hefesto_dualsense4unix.daemon.subsystems import navegacao_interna, recado_do_microfone
 from hefesto_dualsense4unix.integrations import fora_do_servico, ponte_tentativa
 from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
     EleitorDeMicrofone,
@@ -162,7 +162,7 @@ def build_ps_solo_callback(daemon: DaemonProtocol, atos: Any = None) -> Any:
     def _on_ps_solo() -> None:
         cfg = daemon.config
         escolha = acao_do_ps_do_perfil(daemon)
-        digita = _o_ps_digita(escolha)
+        digita = _o_ps_digita(escolha) and navegacao_interna.uso_geral_vale(daemon)
         do_computador = _o_ps_do_computador(daemon)
         da_maquina = _a_metade_da_maquina(cfg, escolha, do_computador)
         if da_maquina == _NADA_DO_GESTO and not digita:

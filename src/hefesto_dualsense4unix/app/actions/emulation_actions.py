@@ -34,6 +34,9 @@ BLOQUEIO_DO_TECLADO_EM_PORTUGUES: dict[str, str] = {
     "modo_jogo": (
         "Ligado, em pausa agora: o modo jogo está suspendendo mouse e teclado."
     ),
+    "uso_geral_apagado": (
+        "Ligado, em pausa agora: o Uso geral está apagado em «Permitir navegação»."
+    ),
 }
 
 

@@ -11,6 +11,7 @@ BLOQUEIO_DO_MOUSE_EM_PORTUGUES: dict[str, str] = {
     "desligada": "a emulação de mouse está desligada no Hefesto",
     "sem_device": "o mouse virtual não subiu — {gesto}",
     "modo_jogo": "o modo jogo está suspendendo mouse e teclado",
+    "uso_geral_apagado": "o Uso geral está apagado em «Permitir navegação»",
 }
 
 RECUSA_SEM_MOTIVO = (
