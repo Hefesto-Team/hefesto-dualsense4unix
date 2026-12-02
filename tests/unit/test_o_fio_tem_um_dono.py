@@ -6,6 +6,8 @@ mordida roda sobre uma árvore de mentira em `tmp_path`. Nenhum aparelho, nenhum
 from __future__ import annotations
 
 import ast
+import csv
+import re
 from pathlib import Path
 
 import pytest
@@ -243,3 +245,57 @@ def test_cada_regra_tem_ao_menos_o_dono_que_existe(regra: str) -> None:
     donos, _ = REGRAS[regra]
     for dono in donos:
         assert (RAIZ / dono).is_file(), dono
+
+
+AMOSTRAS = {
+    "fio.identidade_numerica_da_sony": "DUALSENSE_VENDOR = 0x054C",
+    "fio.identidade_em_texto_da_sony": 'ROUPA_DO_EDGE = "0df2"',
+    "fio.par_do_xbox_e_do_nintendo": '    "xbox": (0x045E, 0x028E),',
+    "fio.identidade_do_pad_nosso": '_VPAD_MAC_PREFIX = "02fe"',
+    "fio.reports_de_saida": "AUDIO_OUTPUT_REPORT_LEN = 142",
+    "fio.reports_de_entrada_e_features": "INPUT_REPORT_BT_SIZE = 78",
+    "fio.taxa_da_haptica": "TAXA = 48_000",
+    "fio.hz_da_ponte": "HZ_DA_PONTE = 93.75",
+    "fio.teto_da_vibracao_e_do_gatilho": "INTERVALO_MINIMO_S = 1.0 / 60.0",
+    "fio.piso_da_volta": "INTERVALO_MINIMO_DA_VOLTA_S = 0.004",
+    "mesa.jogadores": "SLOTS: Final = 4",
+    "mesa.vagas_do_gadget_usb": "MAX_PADS_USB = 8",
+}
+
+
+def _linhas_do_registro() -> list[dict[str, str]]:
+    with (RAIZ / "docs" / "data" / "donos.csv").open(encoding="utf-8", newline="") as arq:
+        leitor = csv.DictReader(arq)
+        assert leitor.fieldnames == ["conceito", "dono", "padrao_de_copia"]
+        prefixos = ("fio.", "mesa.")
+        return [registro for registro in leitor if registro["conceito"].startswith(prefixos)]
+
+
+def test_o_registro_tem_uma_registropor_conceito_do_fio_e_da_mesa() -> None:
+    conceitos = [registro["conceito"] for registro in _linhas_do_registro()]
+    assert sorted(conceitos) == sorted(AMOSTRAS)
+    assert len(set(conceitos)) == len(conceitos)
+
+
+@pytest.mark.parametrize("conceito", sorted(AMOSTRAS))
+def test_o_dono_do_registro_existe_e_define_o_simbolo(conceito: str) -> None:
+    linha = next(registro for registro in _linhas_do_registro() if registro["conceito"] == conceito)
+    caminho, simbolo = linha["dono"].split(":")
+    texto = (RAIZ / caminho).read_text(encoding="utf-8")
+    assert re.search(rf"^{re.escape(simbolo)}\b", texto, re.MULTILINE), linha["dono"]
+
+
+@pytest.mark.parametrize("conceito", sorted(AMOSTRAS))
+def test_o_padrao_de_copia_morde_a_copia_e_a_arvore_nao_tem_nenhuma(conceito: str) -> None:
+    linha = next(registro for registro in _linhas_do_registro() if registro["conceito"] == conceito)
+    padrao = re.compile(linha["padrao_de_copia"])
+    assert padrao.search(AMOSTRAS[conceito]), "o padrão não pega a cópia que ele existe para pegar"
+    dono = linha["dono"].split(":")[0]
+    fora = [
+        f"{arquivo.relative_to(RAIZ).as_posix()}:{numero}"
+        for arquivo in sorted((RAIZ / "src").rglob("*.py"))
+        if arquivo.relative_to(RAIZ).as_posix() != dono
+        for numero, texto in enumerate(arquivo.read_text(encoding="utf-8").splitlines(), 1)
+        if padrao.search(texto)
+    ]
+    assert fora == [], fora
