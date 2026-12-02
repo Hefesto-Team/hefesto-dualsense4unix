@@ -48,8 +48,6 @@ ISENTOS: dict[str, str] = {
     "motion.rampa": _GESTO_DA_TELA + " (a rampa pede o jogo aberto e quem olha a câmera)",
     "mira.set": _GESTO_DA_TELA + " (a mira se ajusta olhando o alvo)",
     "haptica.testar": _GESTO_DA_TELA + " (o teste de háptica é um clique com resposta ao vivo)",
-    "rumble.padrao.provar": _GESTO_DA_TELA + " (a prévia do «Do estilo» toca uma vez no gatilho "
-                            "ao escolher ou no «Testar» da aba Vibração)",
     "navegacao.interna.set": _GESTO_DA_TELA + " (a Navegação Interna é a da própria janela)",
     "navegacao.foco": _GESTO_DA_TELA + " (o pulso de foco de cada tique da janela)",
     "navegacao.big_picture.set": _GESTO_DA_TELA + " (a Navegação da Big Picture)",
@@ -216,6 +214,10 @@ CASOS: list[tuple[list[str], str, dict[str, Any], dict[str, Any]]] = [
      {"status": "ok", "flavor": "xbox"}),
     (["gamepad", "mask", "nintendo"], "gamepad.mask.set", {"flavor": "nintendo"},
      {"status": "ok", "flavor": "nintendo"}),
+    (["rumble", "provar", "aa:bb:cc:00:00:01"], "rumble.padrao.provar",
+     {"uniq": "aa:bb:cc:00:00:01"},
+     {"status": "ok", "uniq": "aa:bb:cc:00:00:01",
+      "padrao": "coice", "lados": ["esquerdo"]}),  # (noqa-acento)
 ]
 
 
@@ -239,6 +241,26 @@ def test_o_verbo_espera_o_prazo_do_metodo(
     cliente = _com_cliente(monkeypatch, resposta=resposta)
     _rodar(*argv)
     assert cliente.chamadas[0][2] == ipc_bridge.teto_da_linha_de_comando(method)
+
+
+def test_a_previa_diz_o_padrao_e_o_gatilho(monkeypatch: pytest.MonkeyPatch) -> None:
+    _com_cliente(monkeypatch, resposta={"status": "ok", "uniq": "aa:bb:cc:00:00:01",
+                                        "padrao": "tranco",  # (noqa-acento)
+                                        "lados": ["esquerdo", "direito"]})
+    resultado = _rodar("rumble", "provar", "aa:bb:cc:00:00:01")
+    assert resultado.exit_code == 0, resultado.output
+    assert "tranco no L2 e R2" in resultado.output
+
+
+@pytest.mark.parametrize("status", ["sem_motor", "sem_controle", "sem_gatilho", "sem_padrao"])
+def test_a_previa_que_nao_toca_diz_o_porque_e_sai_com_2(
+        monkeypatch: pytest.MonkeyPatch, status: str) -> None:
+    from hefesto_dualsense4unix.cli.cmd_rumble import POR_QUE_NAO_PROVOU
+
+    _com_cliente(monkeypatch, resposta={"status": status, "uniq": "aa:bb:cc:00:00:01"})
+    resultado = _rodar("rumble", "provar", "aa:bb:cc:00:00:01")
+    assert resultado.exit_code == 2, resultado.output
+    assert POR_QUE_NAO_PROVOU[status] in " ".join(resultado.output.split())
 
 
 def test_o_ato_do_microfone_espera_o_que_a_janela_espera() -> None:
