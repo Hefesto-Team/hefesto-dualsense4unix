@@ -1841,9 +1841,9 @@ def leitura_das_chaves_de_janela(
         resultado = no_ar.resultado
     else:
         no_ar.pronta.wait()
-        resultado = no_ar.resultado
-        if resultado is None or not resultado[1]:
-            resultado = _ler_as_chaves_de_janela(lar)
+        do_outro = no_ar.resultado
+        resultado = (do_outro if do_outro is not None and do_outro[1]
+                     else _ler_as_chaves_de_janela(lar))
     if do_bloco is not None:
         do_bloco[chave] = (list(resultado[0]), resultado[1])
     return list(resultado[0]), resultado[1]
