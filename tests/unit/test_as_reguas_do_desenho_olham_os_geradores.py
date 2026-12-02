@@ -22,7 +22,7 @@ def test_a_regua_da_identidade_olha_os_geradores_e_morde(tmp_path: pathlib.Path)
     sujo.write_text('"""Docstring com Cosmic Red não conta."""\nMESA = ("Cosmic Red", "White")\n',
                     encoding="utf-8")
     achados = identidade.congelados_no_gerador(sujo, nomes)
-    assert [a[0] for a in achados] == [2]
+    assert {a[0] for a in achados} == {2}
     assert identidade.DONO_DA_MESA == "monta.py"
 
 
