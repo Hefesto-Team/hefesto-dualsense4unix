@@ -7232,8 +7232,8 @@ def config_do_reload_conferida(overrides: dict[str, Any]) -> dict[str, Any]:
     por este pedido. Bool não vale como inteiro. Levanta ``ValueError`` (``INVALID_PARAMS``) antes
     de qualquer ``replace``.
     """
+    from hefesto_dualsense4unix.core import limites_do_mouse as _um
     from hefesto_dualsense4unix.daemon.lifecycle import RUMBLE_POLICIES, DaemonConfig
-    from hefesto_dualsense4unix.integrations import uinput_mouse as _um
 
     confere: dict[str, Callable[[str, Any], Any]] = {
         "mouse_emulation_enabled": _o_booleano,

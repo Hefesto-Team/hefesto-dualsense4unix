@@ -877,7 +877,7 @@ class Daemon:
         mouse_on, mouse_speed, mouse_scroll = load_mouse_emulation()
         if mouse_on and not self._native_mode:
             self.config.mouse_emulation_enabled = True
-            from hefesto_dualsense4unix.integrations import uinput_mouse as _um
+            from hefesto_dualsense4unix.core import limites_do_mouse as _um
 
             if mouse_speed is not None:
                 self.config.mouse_speed = max(
@@ -1339,7 +1339,7 @@ class Daemon:
 
         if origin == "manual":
             self._emu_manual_ts = time.monotonic()
-        from hefesto_dualsense4unix.integrations import uinput_mouse as _um
+        from hefesto_dualsense4unix.core import limites_do_mouse as _um
 
         if speed is not None:
             self.config.mouse_speed = max(
@@ -1755,7 +1755,7 @@ class Daemon:
         scroll_speed: int | None = None,
     ) -> bool:
         """Atualiza velocidades da emulação SEM ligar/desligar (speed-only)."""
-        from hefesto_dualsense4unix.integrations import uinput_mouse as _um
+        from hefesto_dualsense4unix.core import limites_do_mouse as _um
 
         if speed is not None:
             self.config.mouse_speed = max(
