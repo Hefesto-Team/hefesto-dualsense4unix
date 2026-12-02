@@ -299,11 +299,11 @@ def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> No
     """O pedido é «no mesmo formato, altura e colunas» do trilho da 05: mede-se a geometria.
 
     Desde a D-3011-A-05-VAI-COM-A-05-A o número da 05 encosta no deslizante (coluna de 3ch, vão
-    de 6px); a 03 não teve desenho novo e guarda o número de 44px e o vão de 8px. A linha das
-    duas segue com a mesma altura, o mesmo botão do lado e o mesmo trilho.
+    de 6px); desde 88ae8e765, publicado em 1d851f70b, a 03 copia a linha da 05: mesma altura,
+    mesmo botão do lado, mesmo trilho, as mesmas colunas fixas e o mesmo vão.
 
-    MORDIDA: troque, no `aba03.CSS`, o `grid-template-columns` da `.g2-int` (o 44px do número
-    por 60px) ou a altura de 36 por 30, regere o desenho, e esta régua reprova.
+    MORDIDA: troque, no `aba03.CSS`, o `grid-template-columns` da `.g2-int` (o 3ch do número
+    por 44px) ou a altura de 36 por 30, regere o desenho, e esta régua reprova.
     """
     from playwright.sync_api import sync_playwright
 
@@ -328,8 +328,8 @@ def test_a_linha_da_03_tem_a_altura_e_as_colunas_da_linha_da_forca_da_05() -> No
     comum = (m03["altura"], m03["fixas"][0], m03["trilho"])
     assert comum == (m05["altura"], m05["fixas"][0], m05["trilho"]), (
         f"a linha da 03 não tem a altura, o lado e o trilho da Força da 05: {m03} ≠ {m05}")
-    assert m03["altura"] == 36 and m03["fixas"] == ["36px", "44px", "8px"], m03
-    assert m03["vao"] == "8px", m03
+    assert m03["altura"] == 36 and m03["fixas"] == m05["fixas"], (m03, m05)
+    assert m03["vao"] == m05["vao"] == "6px", (m03, m05)
 
 
 _MAC = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
