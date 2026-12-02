@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventTopic
+from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DO_GATILHO_E_DA_HAPTICA_S
 from hefesto_dualsense4unix.core.trigger_effects import (
     TAMANHO_DO_BLOCO_DO_GATILHO,
     TriggerMode,
@@ -25,7 +26,7 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-INTERVALO_MINIMO_S = 1.0 / 50.0
+INTERVALO_MINIMO_S = TETO_DO_GATILHO_E_DA_HAPTICA_S
 
 TAMANHO_DO_BLOCO = TAMANHO_DO_BLOCO_DO_GATILHO
 ZONAS_DO_CURSO = 10

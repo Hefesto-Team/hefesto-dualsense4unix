@@ -87,6 +87,7 @@ from hefesto_dualsense4unix.core.physical_report_reader import (
     MAC_FEATURE_ID,
     MAC_FEATURE_SIZE,
 )
+from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.rumble import pedido_mais_forte
 from hefesto_dualsense4unix.integrations import o_cabo_em_espera, pad_usb, usb_pai
 from hefesto_dualsense4unix.utils import sd_notify
@@ -195,7 +196,7 @@ _PLAYER_INDICATOR_CONTROL_ENABLE = 0x10
 
 _PLAYER_LEDS_MASK = 0x1F
 
-_REPLICA_MIN_INTERVAL_S = 1.0 / 250.0
+_REPLICA_MIN_INTERVAL_S = PISO_DA_VOLTA_S
 
 _GAME_REPLICA_GRACE_S = 0.5
 

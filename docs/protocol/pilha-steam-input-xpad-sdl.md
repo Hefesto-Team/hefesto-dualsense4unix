@@ -630,7 +630,7 @@ entrada, e a entrada é de Bluetooth**:
 
 enquanto o DualSense comum tem cinco (`030000004c050000e60c...` para USB e
 `050000004c050000e60c...` para BT). O vpad nasce `BUS_USB`
-(`integrations/uhid_gamepad.py:119`), então **não casa com entrada nenhuma do
+(`integrations/uhid_gamepad.py:120`), então **não casa com entrada nenhuma do
 banco**. Isso não é defeito enquanto o caminho for HIDAPI (o driver PS5
 sintetiza o mapeamento), mas passa a importar se algum dia o vpad DualSense for
 lido pelo caminho evdev — que é o que `SDL_JOYSTICK_HIDAPI=0` faz, e é o que
@@ -1385,12 +1385,12 @@ que ele espera (`0x01`) nunca vem?*
     )
 ```
 
-`integrations/uhid_gamepad.py:482-511` (`_fala_de_vibracao`). O report do SDL
+`integrations/uhid_gamepad.py:483-512` (`_fala_de_vibracao`). O report do SDL
 Edge liga `0x02` no `valid_flag0` — passa pelo **primeiro** teste — e ainda
 ligaria `0x04` no `valid_flag2`, que é o segundo. **Passa duas vezes.**
 
 E a parada do SDL tem discriminador próprio, `_e_a_parada_do_sdl`
-(`integrations/uhid_gamepad.py:473-479`), que exige `valid_flag0 == 0`,
+(`integrations/uhid_gamepad.py:474-480`), que exige `valid_flag0 == 0`,
 `valid_flag1 == 0` e motores zerados — exatamente o report que 6.3 descreve.
 
 **Conclusão desta subseção: o formato que o SDL emite para um Edge atravessa o
