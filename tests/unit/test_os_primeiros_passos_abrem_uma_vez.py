@@ -1,8 +1,9 @@
-"""Os primeiros passos: a janela abre uma vez, a faixa lembra depois, a página guarda tudo.
+"""Os primeiros passos: a janela abre uma vez, a Jogar lembra depois, a página guarda tudo.
 
 A janela abre na primeira vez em que o registro da instalação aparece e, de novo, só com regra sem
-senha nova ou reinício novo pendente; «Fazer depois» liga a faixa, que some quando os passos
-acabam ou no fechar da faixa; a linha «Versão» grava pelo ``mudar_a_escolha`` do ``--canal``. O
+senha nova ou reinício novo pendente; «Fazer depois» fecha a janela sem faixa por cima da aba (quem
+lembra é a seção de abertura da Jogar, em ``test_a_jogar_espera_os_primeiros_passos``); a linha
+«Versão» grava pelo ``mudar_a_escolha`` do ``--canal``. O
 lar é o ``tmp_path`` com os ``XDG_*`` desviados, e o Mapear da Conexões é dublado.
 """
 from __future__ import annotations
@@ -140,28 +141,17 @@ def test_reabre_com_regra_nova_ou_reinicio_novo(tmp_path: Path) -> None:
     assert not pp.deve_abrir(None, None, "boot-a")
 
 
-def test_fazer_depois_liga_a_faixa_ate_os_passos_acabarem(
-        tmp_path: Path, mapear: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fazer_depois_fecha_a_janela_sem_faixa_por_cima_da_aba(
+        tmp_path: Path, mapear: list[str]) -> None:
     _instalar([PONTE], [GRUPO], tmp_path, grupo="reiniciar")
     pp.conteudo("01-jogar.html")
     _gesto("bv-depois")
     assert not pp.TELA["aberta"]
-    caixa, _ = pp.conteudo("05-vibracao.html")
-    assert "Faltam 2 passos para terminar a instalação" in caixa
-    assert f'href="{tela.PAGINA}"' in caixa
-    pp.marcar(entradas=True)
-    assert "Falta 1 passo para" in pp.conteudo("01-jogar.html")[0]
-    monkeypatch.setattr(rdi, "boot_de_agora", lambda raiz=None: "boot-b")
-    assert pp.conteudo("01-jogar.html") == ("", None)
-
-
-def test_o_fechar_da_faixa_a_esconde(tmp_path: Path, mapear: list[str]) -> None:
-    _instalar([PONTE], [GRUPO], tmp_path, grupo="reiniciar")
-    pp.conteudo("01-jogar.html")
-    _gesto("bv-depois")
-    assert "bv-faixa" in pp.conteudo("01-jogar.html")[0]
-    _gesto("bv-sem-faixa")
-    assert pp.conteudo("01-jogar.html") == ("", None)
+    marca = pp.ler_a_marca()
+    assert marca is not None and marca.faixa and not marca.entradas
+    for pagina in ("01-jogar.html", "05-vibracao.html", "09-sistema.html"):
+        assert pp.conteudo(pagina) == ("", None), pagina
+    assert pacotes.gesto_da_pagina("01-jogar.html", "bv-sem-faixa") is None
 
 
 def test_a_versao_grava_pelo_caminho_do_terminal(tmp_path: Path) -> None:
@@ -243,7 +233,7 @@ def test_as_telas_sem_vermelho_sem_nome_tecnico_e_sem_frase_banida(tmp_path: Pat
                             reinicio=list(tela.REINICIO_NA_TELA))
     v = tela.vista_do_registro(registro, "boot-a")
     for passo in (1, 2, 3, 4):
-        doc = (tela.janela_passo_a_passo(replace(v, passo=passo)) + tela.faixa(2)
+        doc = (tela.janela_passo_a_passo(replace(v, passo=passo))
                + tela.pagina_dos_primeiros_passos(v) + tela.janela_das_entradas(v))
         texto = _textos(doc)
         for tecnico in ("hid-", "usb_f_hid", "rtw88", "uhid", "sudoers", "NetworkManager",

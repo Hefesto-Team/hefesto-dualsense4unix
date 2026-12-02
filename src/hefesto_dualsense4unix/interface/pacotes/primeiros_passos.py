@@ -2,7 +2,7 @@
 
 A janela passo a passo abre sozinha na primeira vez em que o registro da instalação aparece, e de
 novo só quando uma instalação traz permissão nova ou reinício novo pendente; «Fazer depois» liga a
-faixa, que some quando os passos acabam ou no fechar da faixa. A marca do que já se viu é o
+seção de abertura da Jogar, que some quando as entradas são medidas. A marca do que já se viu é o
 ``primeiros-passos.json``, ao lado do registro. O passo das entradas é o Mapear da aba Conexões.
 """
 from __future__ import annotations
@@ -42,7 +42,8 @@ TELA: dict[str, Any] = {"aberta": False, "decidido": False, "passo": 1, "calada"
 
 @dataclass
 class Marca:
-    """O que quem usa já viu e escolheu: as regras e os reinícios vistos, a faixa e as entradas."""
+    """O que quem usa já viu e escolheu: as regras e os reinícios vistos, o «Fazer depois»
+    (``faixa``, o nome que o arquivo já tem) e as entradas."""
 
     regras: frozenset[str] = frozenset()
     reinicios: frozenset[str] = frozenset()
@@ -103,13 +104,6 @@ def deve_abrir(registro: rdi.Registro | None, marca: Marca | None, boot: str) ->
     return bool(novas or reinicios)
 
 
-def faltam(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> int:
-    """Quantos passos a faixa conta: o reinício pendente e as entradas por medir."""
-    reinicio = bool(registro is not None and registro.reinicio_pendente(boot))
-    entradas = not (marca is not None and marca.entradas)
-    return int(reinicio) + int(entradas)
-
-
 FALTA_MEDIR = "Falta medir as entradas USB"
 FALTA_MEDIR_E_REINICIAR = "Falta medir as entradas USB e reiniciar"
 
@@ -117,7 +111,7 @@ FALTA_MEDIR_E_REINICIAR = "Falta medir as entradas USB e reiniciar"
 def o_que_falta_na_jogar(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> str:
     """A frase da seção de abertura da Jogar, ou ``""`` quando a seção some.
 
-    A seção nasce do «Fazer depois» (a mesma marca da faixa) e fica até as entradas serem medidas;
+    A seção nasce do «Fazer depois» (a marca ``faixa``) e fica até as entradas serem medidas;
     o «Já medi todas» conta. O reinício pendente entra na frase e não segura a seção.
     """
     if marca is None or not marca.faixa or marca.entradas:
@@ -224,8 +218,6 @@ def conteudo(pagina: str) -> tuple[str, str | None]:
         return caixa, tela.pagina_dos_primeiros_passos(v, caixa_da_janela.voltar(tela.BASE))
     if TELA["aberta"]:
         return tela.janela_passo_a_passo(vista(registro, boot)), None
-    if marca is not None and marca.faixa:
-        return tela.faixa(faltam(registro, marca, boot)), None
     return "", None
 
 
@@ -320,7 +312,7 @@ def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 @gesto("*", "bv-seguir", grava="gravar_a_marca")
 def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """«Continuar» anda um passo (sair das entradas as dá por medidas); «Começar a jogar» fecha
-    a janela sem faixa."""
+    a janela sem a seção de abertura da Jogar."""
     passo = int(TELA["passo"])
     if passo >= ULTIMO:
         marcar(visto=True, faixa=False, entradas=True)
@@ -333,16 +325,10 @@ def seguir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-depois", grava="gravar_a_marca")
 def depois(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Fazer depois» e o fechar da janela: a faixa lembra no topo até os passos acabarem."""
+    """«Fazer depois» e o fechar da janela: a seção de abertura da Jogar lembra até as entradas
+    serem medidas."""
     marcar(visto=True, faixa=True)
     _fechar(ctx, p)
-
-
-@gesto("*", "bv-sem-faixa", grava="gravar_a_marca")
-def sem_faixa(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O fechar da faixa: a faixa some, e os primeiros passos seguem na página própria."""
-    marcar(faixa=False)
-    _repintar()
 
 
 @gesto("*", "bv-canal", grava="mudar_a_escolha")
@@ -418,7 +404,7 @@ def fechar_entradas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("*", "bv-medi-todas", grava="gravar_a_marca")
 def medi_todas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Já medi todas»: as entradas saem da conta da faixa."""
+    """«Já medi todas»: as entradas contam como medidas, e a seção de abertura da Jogar some."""
     marcar(entradas=True)
     _fechar(ctx, p)
 
