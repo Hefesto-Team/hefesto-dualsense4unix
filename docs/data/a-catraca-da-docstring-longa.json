@@ -66,7 +66,7 @@
         "core/physical_report_reader.py": 108,
         "core/protocolo_dsu.py": 17,
         "core/roteador_de_movimento.py": 31,
-        "core/rumble.py": 90,
+        "core/rumble.py": 88,
         "core/speaker_scale.py": 22,
         "core/sysfs_leds.py": 57,
         "core/system_check.py": 44,
@@ -230,7 +230,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 463
+      "universo": 465
     },
     "docstring-longa-scripts": {
       "data": "2026-11-29",
