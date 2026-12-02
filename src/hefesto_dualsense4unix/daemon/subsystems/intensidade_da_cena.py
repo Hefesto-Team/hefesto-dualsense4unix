@@ -17,6 +17,8 @@ from array import array
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from hefesto_dualsense4unix.profiles.estilos_de_jogo import SEM_OPINIAO
+
 GRADUACAO_LIGADA = False
 
 CONSTANTE_DE_TEMPO_S = 3.0
@@ -34,7 +36,7 @@ HISTERESE = 0.05
 FATOR_DA_FAIXA: Mapping[str, float] = {CALMA: 0.6, TENSA: 0.8, COMBATE: 1.0}
 FAIXA_DO_COMECO = COMBATE
 RITMO_MAIS_LENTO = 1
-ESTILOS_SEM_GRADUACAO = frozenset({"nativo", "personalizado"})
+ESTILOS_SEM_GRADUACAO = SEM_OPINIAO
 
 TIPO_RUMBLE = "rumble_tiro"
 TIPO_DEDO = "dedo"

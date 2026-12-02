@@ -19,6 +19,7 @@ import numpy as np
 
 from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
+from hefesto_dualsense4unix.profiles.estilos_de_jogo import SEM_OPINIAO
 
 TAXA = TAXA_DE_ENTRADA
 
@@ -521,7 +522,7 @@ def _volta_da_continua(
     return saida
 
 
-SEM_TIMBRE = frozenset({"nativo", "personalizado", "retro", "reservado"})
+SEM_TIMBRE = SEM_OPINIAO | {"retro", "reservado"}
 SEM_CORPO = frozenset({"luta", "plataforma", "ritmo", "furtivo", "esportes"})
 SEM_GRAO = frozenset({"luta", "plataforma", "ritmo", "souls", "esportes"})
 CORPO_HZ = 40

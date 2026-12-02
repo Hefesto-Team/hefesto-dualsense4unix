@@ -61,3 +61,20 @@ def test_os_selos_da_coluna_atencao_tem_a_ordem_do_painel() -> None:
     assert len(set(painel.ORDEM_DA_GRAVIDADE)) == len(painel.ORDEM_DA_GRAVIDADE)
     assert {aviso.selo for aviso in painel.AVISOS_DA_TELA} <= set(painel.ORDEM_DA_GRAVIDADE)
     assert painel.SELO_DO_ERRO in painel.ORDEM_DA_GRAVIDADE
+
+
+def test_os_estilos_sem_opiniao_sao_so_os_do_catalogo_de_estilos() -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import intensidade_da_cena, padroes_de_vibracao
+    from hefesto_dualsense4unix.profiles import estilos_de_jogo, formas_de_haptica
+
+    chaves = {e.chave for e in estilos_de_jogo.ESTILOS}
+    assert chaves >= estilos_de_jogo.SEM_OPINIAO
+    assert {"nativo", "personalizado"} == estilos_de_jogo.SEM_OPINIAO
+    assert estilos_de_jogo.SEM_COR == estilos_de_jogo.SEM_OPINIAO
+    assert intensidade_da_cena.ESTILOS_SEM_GRADUACAO == estilos_de_jogo.SEM_OPINIAO
+    assert estilos_de_jogo.SEM_OPINIAO <= formas_de_haptica.SEM_TIMBRE
+    assert chaves >= formas_de_haptica.SEM_TIMBRE
+    for tabela in (formas_de_haptica.POR_ESTILO, padroes_de_vibracao.POR_ESTILO):
+        assert set(tabela) <= chaves - estilos_de_jogo.SEM_OPINIAO
+    for conjunto in (formas_de_haptica.SEM_CORPO, formas_de_haptica.SEM_GRAO):
+        assert conjunto <= chaves
