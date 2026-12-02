@@ -23,3 +23,6 @@ fio.piso_da_volta,src/hefesto_dualsense4unix/core/ritmo_do_fio.py:PISO_DA_VOLTA_
 mesa.jogadores,src/hefesto_dualsense4unix/core/jogadores_na_mesa.py:JOGADORES_NA_MESA,"^\s*(?:SLOTS|INDICES_DE_JOGADOR|NUMEROS)\s*(?::[^=]+)?=\s*(?:4|range\(4\)|\(1,\s*2,\s*3,\s*4\))\s*$|\b1\s*<=\s*\w+(?:\(\w+\))?\s*<=\s*4\b"
 mesa.vagas_do_gadget_usb,src/hefesto_dualsense4unix/core/jogadores_na_mesa.py:VAGAS_DO_GADGET_USB,"^\s*MAX_PADS_USB\s*(?::[^=]+)?=\s*8\s*$"
 fio.quadro_do_som,src/hefesto_dualsense4unix/integrations/haptica_bt.py:QUADROS_DA_FRENTE_NO_SOM,"^\s*AMOSTRAS_POR_QUADRO\s*(?::[^=]+)?=\s*480\s*$"
+texto.nome_do_botao,docs/data/pecas-do-dualsense.csv,"[""'](X \(Cruz\)|Direcional [↑↓←→]|Share / Create|[LR][23] \(clic[^""']*|Touchpad \(clique\)|Botão PS)[""']"
+texto.frase_do_modo_de_gatilho,src/hefesto_dualsense4unix/app/actions/trigger_specs.py:PRESETS,\bDICA_DO_MODO\s*[:=]|Sem resistência\.|Batidas rápidas enquanto o gatilho está apertado|Avançado: envia os valores crus
+texto.palavra_do_transporte,src/hefesto_dualsense4unix/core/controller.py:PALAVRA_DO_TRANSPORTE,"[""']usb[""']\s*:\s*[""']cabo[""']|[""']bt[""']\s*:\s*[""']r[aá]dio[""']|[""']CABO[""']"

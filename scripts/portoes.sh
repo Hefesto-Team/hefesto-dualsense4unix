@@ -101,6 +101,8 @@ rapido|numeros-da-sony-na-arvore|pytest|tests/unit/test_os_numeros_da_sony_na_ar
 rapido|numeros-dos-reports|py|scripts/check_numeros_dos_reports.py|src/** scripts/check_numeros_dos_reports.py
 rapido|numeros-dos-reports-morde|pytest|tests/unit/test_os_numeros_dos_reports_tem_um_dono.py|scripts/check_numeros_dos_reports.py tests/unit/test_os_numeros_dos_reports_tem_um_dono.py
 rapido|o-fio-tem-um-dono|pytest|tests/unit/test_o_fio_tem_um_dono.py|src/** tests/unit/test_o_fio_tem_um_dono.py
+rapido|textos-de-um-dono|py|scripts/check_textos_de_um_dono.py|src/** docs/data/donos.csv docs/data/pecas-do-dualsense.csv scripts/check_textos_de_um_dono.py
+rapido|textos-de-um-dono-morde|pytest|tests/unit/test_os_textos_da_tela_tem_um_dono.py|scripts/check_textos_de_um_dono.py docs/data/donos.csv src/hefesto_dualsense4unix/core/nomes_dos_botoes.py src/hefesto_dualsense4unix/core/controller.py src/hefesto_dualsense4unix/app/actions/trigger_specs.py tests/unit/test_os_textos_da_tela_tem_um_dono.py
 rapido|docstring-longa|py|scripts/check_docstring_longa.py|src/** tests/** scripts/** docs/data/a-catraca-da-docstring-longa.json
 rapido|docstring-longa-morde|pytest|tests/unit/test_a_docstring_longa_so_desce.py tests/unit/test_a_docstring_de_teste_fica_no_contrato.py|scripts/check_docstring_longa.py scripts/cortar-docstring.py scripts/o-texto-enxuto.py scripts/catraca.py pyproject.toml tests/unit/test_a_docstring_longa_so_desce.py tests/unit/test_a_docstring_de_teste_fica_no_contrato.py
 rapido|texto-enxuto|py|scripts/o-texto-enxuto.py --conferir --mudados|@sempre
