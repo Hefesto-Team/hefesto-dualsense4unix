@@ -51,3 +51,13 @@ def test_os_padroes_dos_motores_do_schema_sao_os_do_catalogo_e_do_daemon() -> No
         peca = schema.ControllerRumbleOverride(efeito_imersao=chave)
         assert peca.efeito_imersao == chave
     assert schema.ControllerRumbleOverride(efeito_imersao="de_mentira").efeito_imersao is None
+
+
+def test_os_selos_da_coluna_atencao_tem_a_ordem_do_painel() -> None:
+    from hefesto_dualsense4unix.app.actions.jogar import painel
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar
+
+    assert a01_jogar.ORDEM_DA_GRAVIDADE is painel.ORDEM_DA_GRAVIDADE
+    assert len(set(painel.ORDEM_DA_GRAVIDADE)) == len(painel.ORDEM_DA_GRAVIDADE)
+    assert {aviso.selo for aviso in painel.AVISOS_DA_TELA} <= set(painel.ORDEM_DA_GRAVIDADE)
+    assert painel.SELO_DO_ERRO in painel.ORDEM_DA_GRAVIDADE

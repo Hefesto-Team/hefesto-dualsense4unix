@@ -386,7 +386,17 @@ class Aviso(NamedTuple):
 
 FRASE_DO_MODO_NATIVO = "«Status» em «Desligado» com {quantos} controles ligados."
 
+SELO_DA_PAUSA = "PAUSA"
+SELO_DO_ERRO = "ERRO"
+SELO_DO_GAMEPAD = "GAMEPAD"
 SELO_DO_MODO = "MODO"
+SELO_DO_JOGO = "JOGO"
+SELO_DO_RADIO = "RÁDIO"
+SELO_DO_PERFIL = "PERFIL"
+ORDEM_DA_GRAVIDADE: tuple[str, ...] = (
+    SELO_DA_PAUSA, SELO_DO_ERRO, SELO_DO_GAMEPAD, SELO_DO_MODO, SELO_DO_JOGO, SELO_DO_RADIO,
+    SELO_DO_PERFIL,
+)
 
 
 def aviso_do_modo_nativo(state: dict[str, Any] | None) -> str | None:
@@ -547,19 +557,20 @@ def _sem_noticia(resultado: object) -> bool:
 
 
 AVISOS_DA_TELA: tuple[Aviso, ...] = (
-    Aviso("PAUSA", home_actions.texto_da_pausa, "home_actions.texto_da_pausa"),
-    Aviso("GAMEPAD", home_actions.vpad_degradation_text, "home_actions.vpad_degradation_text"),
-    Aviso("RÁDIO", home_actions.texto_do_radio_fragil, "home_actions.texto_do_radio_fragil"),
-    Aviso("JOGO", home_actions.aviso_do_wrapper, "home_actions.aviso_do_wrapper"),
-    Aviso("PERFIL", home_actions.autoswitch_lock_text, "home_actions.autoswitch_lock_text"),
-    Aviso("PERFIL", home_actions.texto_do_cadeado_cego, "home_actions.texto_do_cadeado_cego"),
+    Aviso(SELO_DA_PAUSA, home_actions.texto_da_pausa, "home_actions.texto_da_pausa"),
+    Aviso(SELO_DO_GAMEPAD, home_actions.vpad_degradation_text,
+          "home_actions.vpad_degradation_text"),
+    Aviso(SELO_DO_RADIO, home_actions.texto_do_radio_fragil, "home_actions.texto_do_radio_fragil"),
+    Aviso(SELO_DO_JOGO, home_actions.aviso_do_wrapper, "home_actions.aviso_do_wrapper"),
+    Aviso(SELO_DO_PERFIL, home_actions.autoswitch_lock_text, "home_actions.autoswitch_lock_text"),
+    Aviso(SELO_DO_PERFIL, home_actions.texto_do_cadeado_cego, "home_actions.texto_do_cadeado_cego"),
     Aviso(SELO_DO_MODO, aviso_do_modo_nativo, "painel.aviso_do_modo_nativo"),
-    Aviso("MODO", home_actions.texto_do_desktop_sem_emulacao,
+    Aviso(SELO_DO_MODO, home_actions.texto_do_desktop_sem_emulacao,
           "home_actions.texto_do_desktop_sem_emulacao"),
-    Aviso("GAMEPAD", aviso_do_grab_dobrado, "painel.aviso_do_grab_dobrado"),
-    Aviso("JOGO", home_actions._reconciliar_gate_text,
+    Aviso(SELO_DO_GAMEPAD, aviso_do_grab_dobrado, "painel.aviso_do_grab_dobrado"),
+    Aviso(SELO_DO_JOGO, home_actions._reconciliar_gate_text,
           "home_actions._reconciliar_gate_text"),
-    Aviso("PERFIL", aviso_da_origem_do_modo, "painel.aviso_da_origem_do_modo"),
+    Aviso(SELO_DO_PERFIL, aviso_da_origem_do_modo, "painel.aviso_da_origem_do_modo"),
 )
 
 
@@ -572,7 +583,7 @@ def avisos_do_estado(state: dict[str, Any] | None) -> list[dict[str, str]]:
         except Exception as erro:
             fora.append(
                 {
-                    "selo": "ERRO",
+                    "selo": SELO_DO_ERRO,
                     "texto": f"{aviso.nome} não respondeu ({type(erro).__name__}).",
                     "fonte": aviso.nome,
                 }
@@ -594,8 +605,15 @@ __all__ = [
     "MODOS_LIGADOS",
     "MODO_DA_SECAO_CONTROLES",
     "NO_DESLIGADO",
+    "ORDEM_DA_GRAVIDADE",
     "RECONECTAR_SEM_SERVICO",
+    "SELO_DA_PAUSA",
+    "SELO_DO_ERRO",
+    "SELO_DO_GAMEPAD",
+    "SELO_DO_JOGO",
     "SELO_DO_MODO",
+    "SELO_DO_PERFIL",
+    "SELO_DO_RADIO",
     "SEM_ALGARISMO",
     "SEM_LEITOR",
     "SEPARADOR_DA_ORIGEM",
