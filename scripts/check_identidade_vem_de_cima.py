@@ -57,6 +57,7 @@ texto explicativo) se declara em `ISENCOES`, com a razão. Isenção sem razão 
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import pathlib
 import re
@@ -73,6 +74,20 @@ COMENTARIO = re.compile(r"<!--.*?-->|/\*.*?\*/", re.S)
 PLASTICO = re.compile(r"--plastico\s*:\s*(#[0-9a-fA-F]{3,8}|var\([^)]*\))")
 
 ISENCOES: dict[tuple[str, str], str] = {}
+
+INTERFACE = RAIZ / "src/hefesto_dualsense4unix/interface"
+DONO_DA_MESA = "monta.py"
+
+ISENCOES_DOS_GERADORES: dict[tuple[str, str], str] = {
+    ("aba02.py", "»</b>: o do cabeçalho liga, o de baixo escolhe"): "nota de novidades da 02: exemplo dentro de texto explicativo",
+    ("aba07.py", ". É o que vai num `data-colorway` ou numa classe"): "mensagem de erro do gerador: explica a regra, não desenha controle",
+    ("aba10.py", "<div class=\"nota\">"): "nota de novidades da 10: exemplo dentro de texto explicativo",
+    ("a08_conexoes.py", "Cosmic Red"): "valor do gesto de teste «externo-cor»: a cor que o gesto declara, não um controle do desenho",
+    ("a10_perfis.py", "Cosmic Red"): "as cores de plástico que um lugar vazio pode ganhar, do produto, não o exemplo do desenho",
+    ("a10_perfis.py", "Starlight Blue"): "idem: a lista de cores do lugar vazio",
+    ("a10_perfis.py", "Galactic Purple"): "idem: a lista de cores do lugar vazio",
+    ("a10_perfis.py", "White"): "idem: a lista de cores do lugar vazio",
+}
 
 
 def nomes_de_colorway() -> list[str]:
@@ -162,6 +177,41 @@ def congelados_de(caminho: pathlib.Path, nomes: list[str]) -> list[tuple[int, st
     return sorted(set(achados))
 
 
+def _docstrings(arvore: ast.AST) -> set[int]:
+    achadas: set[int] = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            primeiro = no.body[0] if no.body else None
+            if isinstance(primeiro, ast.Expr) and isinstance(primeiro.value, ast.Constant):
+                achadas.add(id(primeiro.value))
+    return achadas
+
+
+def congelados_no_gerador(caminho: pathlib.Path, nomes: list[str]) -> list[tuple[int, str, str]]:
+    """Os nomes de colorway digitados como texto num gerador (`monta.MESA` é o dono), fora das isenções."""
+    arvore = ast.parse(caminho.read_text(encoding="utf-8"))
+    docs = _docstrings(arvore)
+    achados: list[tuple[int, str, str]] = []
+    for no in ast.walk(arvore):
+        if not (isinstance(no, ast.Constant) and isinstance(no.value, str)) or id(no) in docs:
+            continue
+        nome = next((n for n in nomes if n in no.value), None)
+        if nome is None:
+            continue
+        isento = any(
+            arquivo == caminho.name and (no.value == trecho or no.value.startswith(trecho))
+            for arquivo, trecho in ISENCOES_DOS_GERADORES)
+        if not isento:
+            achados.append((no.lineno, f"nome de cor digitado no gerador ({nome})",
+                            " ".join(no.value.split())[:90]))
+    return sorted(set(achados))
+
+
+def geradores() -> list[pathlib.Path]:
+    return [p for p in sorted(INTERFACE.glob("*.py")) + sorted((INTERFACE / "pacotes").glob("*.py"))
+            if p.name != DONO_DA_MESA]
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--censo", action="store_true",
@@ -169,6 +219,8 @@ def main() -> int:
     p.add_argument("--ensaio", action="store_true",
                    help="mede `mockup/` em vez das páginas publicadas")
     p.add_argument("--aba", default="", help="só esta aba (ex.: 04)")
+    p.add_argument("--sem-geradores", action="store_true",
+                   help="não olha os geradores (`interface/*.py`), só as páginas")
     args = p.parse_args()
 
     alvo = (RAIZ / "mockup") if args.ensaio else PAGINAS
@@ -191,6 +243,14 @@ def main() -> int:
                 detalhe.append(f"  {caminho.name}:{linha}  {o_que}  ->  {trecho}")
             if len(achados) > 6:
                 detalhe.append(f"  {caminho.name}: … e mais {len(achados) - 6}")
+    if not args.sem_geradores and not args.aba:
+        for caminho in geradores():
+            achados = congelados_no_gerador(caminho, nomes)
+            total += len(achados)
+            if achados:
+                print(f"{caminho.name:<26} {len(achados):>11}")
+                for linha, o_que, trecho in achados[:6]:
+                    detalhe.append(f"  {caminho.name}:{linha}  {o_que}  ->  {trecho}")
     print("-" * 40)
     print(f"{'TOTAL':<26} {total:>11}")
 
