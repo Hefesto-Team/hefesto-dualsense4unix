@@ -120,7 +120,7 @@ def test_sem_leitura_do_evdev_a_linha_nao_inventa_selo() -> None:
 
 def test_o_receptor_sem_tipo_declarado_ganha_o_descobrir_pelo_que_o_kernel_leu() -> None:
     """Sem tipo declarado, a linha nasce da leitura do kernel; sem leitura nenhuma, o rádio sem
-    nome não vira linha (02/12/2026: a linha da interrogação saiu)."""
+    nome não vira linha (D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA)."""
     lido = {**_receptor("aaaa:bbbb", ""), "sugestao": "Mouse", "sugestao_tipo": "mouse",
             "lido": "Mouse"}
     html = a08.html_dos_canais(_cena([lido]))

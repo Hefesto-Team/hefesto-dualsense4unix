@@ -530,6 +530,24 @@ def _a_entrada_na_frase(numero: str, *, em: bool = False, maiuscula: bool = Fals
     return com_artigo(na_frase(numero, nome), em=em, maiuscula=maiuscula)
 
 
+def _a_entrada_do_caminho(caminho: str) -> str:
+    """O número da entrada declarada no mapa para este caminho de barramento, ou `""`."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import mapa_das_portas
+
+    mapa = getattr(_declaracao(), "mapa", None)
+    if mapa is None or not caminho:
+        return ""
+    return str(mapa_das_portas.porta_de(mapa, caminho) or "")
+
+
+def _a_entrada_de_quem_ocupa(cena: dict[str, Any], quem: str) -> str:
+    """A entrada da porta que `quem` ocupa na cena, ou `""`."""
+    caminho = next((str(p.get("caminho") or "") for p in cena.get("portas", ())
+                    if p.get("ocupa") == quem), "")
+    return _a_entrada_do_caminho(caminho)
+
+
 def _a_ordem_na_tela(ordem: Any) -> tuple[str, str]:
     """``(de, para)`` de uma ordem com destino: «Entrada 3» e «Entrada 9», pelo dono do rótulo."""
     perfil._com_o_src()
@@ -621,7 +639,8 @@ def _a_dica_do_wifi(cena: dict[str, Any] | None) -> list[Any]:
             continue
         nivel = (dicas_da_conexao.AJUSTE if selo.nivel == "sofrendo" else dicas_da_conexao.NOTA)
         saida.append(dicas_da_conexao.dica_do_wifi(
-            selo.texto, bool(nota), DICA_DO_USB_3_NO_2_4, nivel))
+            selo.texto, bool(nota), DICA_DO_USB_3_NO_2_4, nivel,
+            entrada=_a_entrada_de_quem_ocupa(cena or {}, quem)))
     return saida
 
 
@@ -637,7 +656,9 @@ def _a_dica_do_receptor(cena: dict[str, Any] | None) -> list[Any]:
         tipo = str(viz.get("tipo") or viz.get("sugestao_tipo") or "")
         selo = receptor_sem_fio.selo_da_saude(viz.get("saude"), tipo)
         if selo is not None and selo[0] == "sofrendo":
-            saida.append(dicas_da_conexao.dica_do_receptor(tipo, selo[1], selo[2]))
+            saida.append(dicas_da_conexao.dica_do_receptor(
+                tipo, selo[1], selo[2],
+                entrada=_a_entrada_de_quem_ocupa(cena or {}, str(viz.get("id") or ""))))
     return saida
 
 
@@ -687,7 +708,9 @@ def _o_painel_das_dicas(vivos: list[Any], cena: dict[str, Any] | None) -> Any:
             cartoes.append(dicas.dica_da_ordem(
                 ordem, estado, slot=slot, calada=_ordem_calada(ordem), de=de, para=para,
                 cura=_a_cura(str(getattr(ordem, "acao", "") or "")),  # (noqa-acento)
-                dica_de_ignorar=DICA_DO_IGNORAR, dica_de_voltar=DICA_DO_DESFAZER))
+                dica_de_ignorar=DICA_DO_IGNORAR, dica_de_voltar=DICA_DO_DESFAZER,
+                entrada=_a_entrada_do_caminho(
+                    str(getattr(getattr(ordem, "alvo", None), "caminho", "") or ""))))
         else:
             cartoes.append(dicas.dica_da_conferencia(
                 chave, str(getattr(item, "rotulo", "") or ""), estado,
@@ -2019,6 +2042,17 @@ def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """Fechar a janela do «Descobrir a faixa»: o gesto em curso se desfaz, e nada foi escrito."""
     _DESCOBERTA.cancelar()
+
+
+@gesto("08-conexoes.html", "examinar-portas")
+def examinar_portas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Examinar entradas» da página publicada antes de 02/12/2026: refaz o exame inteiro e a
+    leitura do barramento, na thread do gesto. Sai do pacote quando a página nova for publicada
+    (o botão ficou só no Mapa das conexões)."""
+    global _LOGICA
+    em_fundo.esquecer("bluez")
+    _LOGICA = None
+    _correr_o_exame_completo()
 
 
 def _correr_o_exame_completo() -> None:
@@ -5937,6 +5971,16 @@ def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     return _so_abre()
 
 
+@gesto("08-conexoes.html", "esquecer-aparelho")
+def esquecer_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """O «Esquecer» do menu da página publicada antes de 02/12/2026: abre a pergunta, e nada sai
+    do rádio. Sai do pacote quando a página nova for publicada (o X já pergunta)."""
+    ap = _linha_na_tela(o)
+    if not _pode_esquecer(ap):
+        raise ValueError("esta linha não tem o que esquecer")
+    return _so_abre()
+
+
 def _por_que_o_radio_esta_ocupado() -> str:
     """A razão de a escrita no BlueZ esperar: a busca ligada, ou um controle que chega."""
     if _CENA_NA_TELA.get("procurando") == PROCURAR_LIGADO:
@@ -6135,6 +6179,7 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "receptor-descobrir": "guarda o passo na tela; a banda achada vai ao `maquina.json` no tique "
                           "que fecha a medida, e o `state_full` não a republica",
     "ignorar": "a dispensa de uma ordem vai ao `maquina.json`; o `state_full` não a publica",
+    "examinar-portas": "não toca o daemon: muda a tira do Check-up no tique seguinte",
     "escolher-aparelho": "primeiro tempo do gesto de dois: guarda o aparelho na mão e "
                          "não chama a ponte",
     "escolher-entrada": _O_MAPA,
@@ -6157,6 +6202,7 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "mapear-gravar": "grava a porta da vez no `maquina.json` pelo dono do mapa",
     "mapear-comecar": "só liga o olhar do dono, no processo da interface",
     "mapear-parar": "só desliga o olhar do dono, no processo da interface",
+    "esquecer-aparelho": "só abre a pergunta, ou tira a linha do «Não Conectou»",
     "confirmar-esquecer": "apaga a chave do pareamento no BlueZ, que o `state_full` "
                           "não publica",
 }
