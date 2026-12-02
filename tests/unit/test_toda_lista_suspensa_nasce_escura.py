@@ -5,7 +5,8 @@ A caixa fechada de um ``<select>`` no WebKit, com a folha da casa (``FOLHA_DA_CA
 escuro e ``appearance: none`` em toda página publicada, também nas janelas por cima (Testar o
 controle, Trocar botões). A lista aberta é um menu do GTK fora da página: segue o tema GTK do
 processo, e um nome de tema que o disco não tem fazia o GTK cair no Adwaita claro e ignorar o
-pedido da variante escura (a lista nascia branca). Sem o tema no disco, o processo fica no Adwaita.
+pedido da variante escura (a lista nascia branca); um tema claro sem ``gtk-dark.css`` também a pinta
+branca. Sem tema que pinte escuro, o processo fica no Adwaita, e o tema claro volta ao da sessão.
 """
 from __future__ import annotations
 
@@ -162,8 +163,101 @@ def test_o_tema_que_o_disco_tem_fica_como_esta(gtk, pastas_de_temas) -> None:
     assert gtk.get_property("gtk-theme-name") == "Presente-dark"
 
 
-def test_os_temas_de_dentro_do_gtk_contam_como_instalados(pastas_de_temas) -> None:
+def _tema(raiz: pathlib.Path, nome: str, folhas: dict[str, str],
+          pasta_da_versao: str = "gtk-3.0") -> None:
+    pasta = raiz / nome / pasta_da_versao
+    pasta.mkdir(parents=True)
+    for arquivo, fundo in folhas.items():
+        (pasta / arquivo).write_text(f"treeview.view {{ background-color: {fundo}; }}\n",
+                                     encoding="utf-8")
+
+
+@pytest.mark.parametrize(("nome", "folhas", "pasta_da_versao", "esperado"), [
+    ("Adwaita", {}, "", "Adwaita"),
+    ("HighContrast", {}, "", "HighContrast"),
+    ("Fantasma-dark", {}, "", "Adwaita"),
+    ("Claro", {"gtk.css": "#ffffff"}, "gtk-3.0", "Adwaita"),
+    ("Claro", {"gtk.css": "#ffffff", "gtk-dark.css": "#102030"}, "gtk-3.0", "Claro"),
+    ("Claro", {"gtk.css": "#ffffff", "gtk-dark.css": "#102030"}, "gtk-3.20", "Claro"),
+    ("Breeze-Dark", {"gtk.css": "#102030"}, "gtk-3.0", "Breeze-Dark"),
+    ("Chaves", {"gtk-keys.css": ""}, "gtk-3.0", "Adwaita"),
+])
+def test_o_tema_que_pinta_escuro(pastas_de_temas, nome, folhas, pasta_da_versao, esperado) -> None:
     from hefesto_dualsense4unix.interface import tema_da_sessao as sessao
 
-    assert sessao.tema_gtk_instalado("Adwaita")
-    assert not sessao.tema_gtk_instalado("Fantasma-dark")
+    if pasta_da_versao:
+        _tema(pastas_de_temas, nome, folhas, pasta_da_versao)
+    assert sessao.tema_que_pinta_escuro(nome) == esperado
+
+
+_SONDA_DA_LISTA = r"""
+import json, sys
+from hefesto_dualsense4unix.utils.tela_de_mentira import garantir_tela_de_mentira
+garantir_tela_de_mentira(anunciar=False)
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+from hefesto_dualsense4unix.interface.janela import pedir_a_variante
+
+CLARO = sys.argv[1]
+ajustes = Gtk.Settings.get_default()
+
+def fundo_da_lista():
+    janela = Gtk.OffscreenWindow()
+    janela.add(Gtk.TreeView())
+    janela.set_default_size(40, 40)
+    janela.show_all()
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+    foto = janela.get_pixbuf()
+    i = 20 * foto.get_rowstride() + 20 * foto.get_n_channels()
+    cor = list(foto.get_pixels()[i:i + 3])
+    janela.destroy()
+    return cor
+
+saida = {}
+for nome in sys.argv[2:]:
+    ajustes.set_property("gtk-theme-name", nome)
+    saida[nome] = []
+    for folha in ("", CLARO, ""):
+        pedir_a_variante(folha)
+        saida[nome].append([ajustes.get_property("gtk-theme-name"), fundo_da_lista()])
+print(json.dumps(saida))
+"""
+
+CLARO = ":root{--app-bg:#eef0f5 !important;--panel:#ffffff !important;--fg:#1c1e29 !important;}"
+
+
+def test_a_lista_aberta_sai_escura_com_todo_tema_e_o_claro_volta_ao_da_sessao(
+        tmp_path: pathlib.Path) -> None:
+    """Mede o fundo que o GTK pinta (o da lista aberta de um select) na casa escura, no tema claro
+    e de volta na casa, com o tema da sessão sem a variante escura, com a variante numa pasta
+    ``gtk-3.20``, ausente do disco e escuro pelo nome."""
+    import os
+    import subprocess
+
+    from tests.conftest import a_sonda_do_webkit_subiu
+
+    temas = tmp_path / "themes"
+    _tema(temas, "claro-sem-variante", {"gtk.css": "#ffffff"})
+    _tema(temas, "claro-versionado", {"gtk.css": "#ffffff", "gtk-dark.css": "#102030"}, "gtk-3.20")
+    _tema(temas, "so-escuro-dark", {"gtk.css": "#102030"})
+    nomes = ["claro-sem-variante", "claro-versionado", "so-escuro-dark", "fantasma-dark"]
+    ambiente = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", XDG_DATA_HOME=str(tmp_path))
+    filho = subprocess.run([sys.executable, "-c", _SONDA_DA_LISTA, CLARO, *nomes], env=ambiente,
+                           capture_output=True, text=True, timeout=120)
+    a_sonda_do_webkit_subiu(filho)
+    lido = json.loads(filho.stdout.strip().splitlines()[-1])
+
+    def escuro(cor: list[int]) -> bool:
+        return 0.299 * cor[0] + 0.587 * cor[1] + 0.114 * cor[2] <= LUMINANCIA_MAXIMA
+
+    for nome in nomes:
+        (_, casa), (_, claro), (_, de_novo) = lido[nome]
+        assert escuro(casa) and escuro(de_novo), f"{nome}: a lista da casa saiu clara: {lido[nome]}"
+        if nome != "so-escuro-dark":
+            assert not escuro(claro), f"{nome}: a lista do tema claro saiu escura: {lido[nome]}"
+    assert lido["claro-versionado"][0] == ["claro-versionado", [16, 32, 48]], lido
+    assert lido["so-escuro-dark"][0] == ["so-escuro-dark", [16, 32, 48]], lido
+    assert lido["claro-sem-variante"][1][0] == "claro-sem-variante", (
+        "o tema claro não voltou ao tema da sessão que a casa escura trocou", lido)
