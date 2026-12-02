@@ -26,8 +26,8 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja, profiles_actions
-from hefesto_dualsense4unix.interface import abrir
-from hefesto_dualsense4unix.interface.pacotes import Contexto, a09_sistema, a10_perfis, fios, topo
+from hefesto_dualsense4unix.interface import abrir, registro_dos_fios
+from hefesto_dualsense4unix.interface.pacotes import Contexto, a09_sistema, a10_perfis, topo
 from tests.unit import servico_de_mentira
 
 PARADO: dict[str, Any] = {}
@@ -212,8 +212,10 @@ def _janela_traz(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         return False
 
     monkeypatch.setattr(a09_sistema, "ativar_o_servico", _ligar)
-    monkeypatch.setattr(fios, "soltar", lambda _nome, alvo, *a: alvo(*a))
     abrir.trazer_o_servico()
+    for fio in registro_dos_fios.vivos():
+        if fio.name == "trazer-o-servico":
+            fio.join(timeout=10)
     return tentou
 
 

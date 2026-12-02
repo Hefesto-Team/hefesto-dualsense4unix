@@ -4279,13 +4279,35 @@ def _esperar_o_webkit_comecar(tela: Any, teto_s: float = TETO_DA_ESPERA_DO_WEBKI
         GLib.idle_add(sair_do_laco_que_vem)
 
 
+MODULOS_DAS_ABAS = ("hefesto_dualsense4unix.interface.mesa_viva",
+                    "hefesto_dualsense4unix.interface.pacotes",
+                    "hefesto_dualsense4unix.interface.pacotes.ponte")
+
+
+def _importar_no_fio_das_abas() -> None:
+    """Os módulos das abas, fora do fio do GTK; a falha se repete e sobe no import de quem espera."""
+    import importlib
+
+    for nome in MODULOS_DAS_ABAS:
+        try:
+            importlib.import_module(nome)
+        except Exception:
+            return
+
+
 def _importar_as_abas(tela: Any = None) -> None:
-    """As nove abas e a `mesa_viva`, depois de a janela pedir a página."""
+    """As nove abas e a `mesa_viva`, importadas num fio enquanto o WebKit começa a página."""
     global _AS_ABAS_CHEGARAM, mesa_viva, pacotes, ponte
     if _AS_ABAS_CHEGARAM:
         return
     if tela is not None:
+        from hefesto_dualsense4unix.interface import registro_dos_fios
+
+        fio = registro_dos_fios.registrar(threading.Thread(
+            target=_importar_no_fio_das_abas, name="hefesto-abas", daemon=True))
+        fio.start()
         _esperar_o_webkit_comecar(tela)
+        fio.join()
     from hefesto_dualsense4unix.interface import mesa_viva, pacotes
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
