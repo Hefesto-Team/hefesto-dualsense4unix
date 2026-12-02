@@ -8,7 +8,9 @@ from typing import Any
 
 from hefesto_dualsense4unix.app.actions.home_actions import palavra_do_transporte
 from hefesto_dualsense4unix.core.controller import transporte_canonico
+from hefesto_dualsense4unix.core.modos import nomes_do_cartao
 from hefesto_dualsense4unix.integrations.dicas_da_conexao import PALAVRA_DO_NIVEL
+from hefesto_dualsense4unix.integrations.virtual_pad import MODOS as MODOS_DO_PAD
 
 TRACO = "—"
 
@@ -86,7 +88,7 @@ def _e(texto: object) -> str:
     return html.escape(str(texto), quote=True)
 
 
-NOME_DA_MASCARA = {"dualsense": "DualSense", "xbox": "Xbox 360", "nintendo": "Nintendo Pro"}
+NOME_DA_MASCARA = nomes_do_cartao(MODOS_DO_PAD)
 
 
 @dataclass(frozen=True)

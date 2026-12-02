@@ -701,7 +701,7 @@ EXCLUIR = "adicionar-a-exclusao"
 EXCLUIR_ROTULO = "Lista de exclusão"
 DICA_EXCLUIR = (
     "Adicionar jogo à lista de exclusão do Hefesto: o jogo passa a ver o "
-    "controle como se o Hefesto não estivesse instalado — sem máscara, sem "
+    "controle como se o Hefesto não estivesse instalado — sem modo, sem "
     "perfil, sem luz, sem vibração do Hefesto, sem Proton fixado. «Tirar da "
     "lista» devolve tudo.")
 

@@ -46,11 +46,11 @@ def _rotulos_de_pares(bloco: str) -> list[str]:
 
 
 def test_as_mascaras_tem_os_nomes_da_aba_inicio() -> None:
-    """Renomear ``Xbox 360`` ou ``DualSense (botões PlayStation)`` reprova aqui."""
+    """Renomear ``Xbox`` ou ``DualSense (botões PlayStation)`` reprova aqui."""
     inicio = set(_rotulos_de_pares(_bloco(_JANELA_INICIO, "_FLAVOR_ITEMS = [")))
 
     assert inicio == {
-        "Xbox 360",
+        "Xbox",
         "DualSense (botões PlayStation)",
         "Nintendo Pro (botões da Nintendo)",
     }, f"a aba Início mudou o nome de uma máscara: {sorted(inicio)}"

@@ -48,7 +48,7 @@ _MODE_ITEMS = [
 ]
 
 _FLAVOR_ITEMS = [
-    ("xbox", "Xbox 360"),
+    ("xbox", "Xbox"),
     ("dualsense", "DualSense (botões PlayStation)"),
     ("nintendo", "Nintendo Pro (botões da Nintendo)"),
 ]
@@ -97,7 +97,7 @@ def texto_do_cadeado_cego(state: dict[str, Any] | None) -> str:
 
 
 def _flavor_label(flavor_id: object) -> str:
-    """Idem para a aparência do controle no jogo ("xbox" → "Xbox 360")."""
+    """Idem para a aparência do controle no jogo ("xbox" → "Xbox")."""
     return dict(_FLAVOR_ITEMS).get(str(flavor_id), str(flavor_id))
 
 

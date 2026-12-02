@@ -158,7 +158,10 @@ def nome_do_glifo(nome: str) -> str:
             f"inventa aqui, escreva a linha lá")
     return nomes[nome]
 
-MASCARAS = ("DualSense", "Xbox 360", "Nintendo Pro")
+from hefesto_dualsense4unix.core.modos import nomes_do_cartao  # noqa: E402
+from hefesto_dualsense4unix.integrations.virtual_pad import MODOS as _MODOS_DO_PAD  # noqa: E402
+
+MASCARAS = tuple(nomes_do_cartao(_MODOS_DO_PAD).values())
 
 MESA = [
     {"pref": "p1", "jogador": 1, "cor": "cosmic-red",     "nome": "Cosmic Red",
@@ -166,7 +169,7 @@ MESA = [
      "alvo": True,  "mascara": "DualSense",    "conectado": True},
     {"pref": "p2", "jogador": 2, "cor": "starlight-blue", "nome": "Starlight Blue",
      "via": "BT",  "transporte": "bt",
-     "alvo": False, "mascara": "Xbox 360",     "conectado": True},
+     "alvo": False, "mascara": "Xbox",         "conectado": True},
     {"pref": "p3", "jogador": 3, "cor": "galactic-purple", "nome": "Galactic Purple",
      "via": "BT",  "transporte": "bt",
      "alvo": False, "mascara": "DualSense",    "conectado": False},

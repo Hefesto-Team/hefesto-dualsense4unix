@@ -304,7 +304,7 @@ def modo_lembrado() -> Lembranca:
 
     ligado, mascara = load_gamepad_preference()
     if ligado is True:
-        marca = f" (máscara {mascara})" if mascara else ""
+        marca = f" (modo {mascara})" if mascara else ""
         return Lembranca(
             True,
             mascara,

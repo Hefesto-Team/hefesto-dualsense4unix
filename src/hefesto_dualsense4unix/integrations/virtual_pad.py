@@ -64,7 +64,7 @@ MOTIVO_MODO_XBOX_ESCOLHIDO = "modo_xbox_escolhido"
 MOTIVO_SEM_CANAL_PROPRIO = "sem_canal_proprio"
 
 LINHA_DA_PRO_NO_UINPUT = (
-    "a máscara Pro Controller vai ao jogo pelo uinput: os botões, os analógicos e a vibração, "
+    "o modo Nintendo Pro vai ao jogo pelo uinput: os botões, os analógicos e a vibração, "
     "sem o giroscópio e as luzes de jogador, porque o Proton só dá hidraw ao DualSense e ao "
     "DualShock 4"
 )

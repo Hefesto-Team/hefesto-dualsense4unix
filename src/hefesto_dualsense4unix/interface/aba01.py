@@ -52,6 +52,8 @@ MODO_ACESO = modos.MODOS[0].chave
 DO_DESLIGADO = [_chip(m) for m in modos.da_fileira(modos.DESLIGADO)]
 NATIVO_ACESO = CHIP_DO_NATIVO
 
+DICA_DO_STATUS = "Como o controle chega ao jogo. PS + R3 gira a barra"
+
 CAMPO_DOS_PRIMEIROS_PASSOS = "primeiros-passos"
 CAMPO_DO_TEXTO_DOS_PRIMEIROS_PASSOS = "primeiros-passos-texto"
 PAGINA_DOS_PRIMEIROS_PASSOS = "primeiros-passos.html"
@@ -287,7 +289,7 @@ _VAZIO = "—"
 def _chips_de_mascara(escolhida):
     """Os três chips de máscara de UM cartão — os mesmos nos QUATRO lugares."""
     montaveis = mascaras_montaveis()
-    razao = ("Esta máscara não está disponível. As que estão: "
+    razao = ("Este modo não está disponível. Os que estão: "
              + ", ".join(sorted(montaveis)) + ".")
     fora = []
     for m in MASCARAS:
@@ -556,7 +558,7 @@ MIOLO = f'''
       <input type="radio" name="hefesto" id="hef-ligado" class="hef-rd"{" checked" if HEFESTO_LIGADO else ""}>
       <input type="radio" name="hefesto" id="hef-desligado" class="hef-rd"{"" if HEFESTO_LIGADO else " checked"}>
       <div class="quadro-topo">
-        <span class="quadro-titulo" data-dica="Como o controle chega ao jogo. PS + R3 pula">Status</span>
+        <span class="quadro-titulo" data-dica="{DICA_DO_STATUS}">Status</span>
 {_INTERRUPTOR}
         <button class="canto" type="button" data-gesto="reconectar" data-dica="Desliga e liga de novo todos os controles">{_GIRA}Reconectar</button>
         <button class="cadeado" data-gesto="cadeado" data-campo="cadeado" data-hef-alvo="classe" data-hef-classe="ligada" data-hef-quando="LIGADO" data-dica="{CADEADO_DICA}"><span class="p"></span>{CADEADO_ROTULO}</button>
@@ -766,7 +768,7 @@ def _conferir(doc):
                   "só chegam ao jogo pelo", "sem touchpad para o jogo"):
         exigir(frase not in corpo, f"um tooltip voltou a negar feature: {frase!r}")
 
-    exigir('<span class="quadro-titulo" data-dica="Como o controle chega ao jogo. PS + R3 pula">Status</span>'
+    exigir(f'<span class="quadro-titulo" data-dica="{DICA_DO_STATUS}">Status</span>'
            in status, "o título do quadro de cima não é o Status")
     exigir(">Modo</span>" not in corpo and 'class="linha-rot">Status' not in corpo,
            "o quadro «Modo» ou a fileira solta do Status voltou")
