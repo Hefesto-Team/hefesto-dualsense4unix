@@ -66,6 +66,7 @@ def ensaio(monkeypatch: Any) -> Any:
     monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
     monkeypatch.setattr(em_fundo, "_FUNDO", {})
     monkeypatch.setattr(p, "_ABERTO", {})
+    monkeypatch.setattr(p, "_FECHADOS", set())
     monkeypatch.setattr(p, "_mesa_do_radio", lambda recarregar=False: Mesa())
 
     def declarar(nomes: list[str] | None) -> None:

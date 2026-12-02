@@ -1,5 +1,5 @@
-"""A caixa fica onde foi aberta — A-CAIXA-FICA-ONDE-O-USUARIO-ABRIU-01 (item 2 da auditoria de
-26/09)."""
+"""A caixa fica como o usuário a deixou — A-CAIXA-FICA-ONDE-O-USUARIO-ABRIU-01 (item 2 da auditoria
+de 26/09). Desde 02/12/2026 toda caixa nasce aberta e a seta de cada adaptador fecha só a dele."""
 
 from __future__ import annotations
 
@@ -64,6 +64,10 @@ def _a_busca_abre_em(ensaio: Ensaio, busca: BuscaDePe, destino: str) -> None:
 CARTAO = re.compile(r'<div class="lugar[" ]')
 
 
+def _classes(sala: str, lid: str) -> list[str]:
+    return _cartao(sala, lid).split('"', 2)[1].split()
+
+
 def _cartao(sala: str, lid: str) -> str:
     """O cartão inteiro de um adaptador no HTML da sala."""
     comecos = [m.start() for m in CARTAO.finditer(sala)]
@@ -73,24 +77,29 @@ def _cartao(sala: str, lid: str) -> str:
 
 
 @pytest.mark.parametrize("jogadores", sorted(JOGADORES))
-@pytest.mark.parametrize(("onde_busca", "onde_o_usuario_abre"), PARES)
-def test_a_caixa_que_o_usuario_abriu_fica_com_a_busca_noutro_adaptador(
+@pytest.mark.parametrize(("onde_busca", "onde_o_usuario_fecha"), PARES)
+def test_a_caixa_que_o_usuario_fechou_fica_com_a_busca_noutro_adaptador(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
-    onde_busca: str, onde_o_usuario_abre: str, jogadores: str,
+    onde_busca: str, onde_o_usuario_fecha: str, jogadores: str,
 ) -> None:
-    """A cena da foto 34: a busca de pé num adaptador, e o clique do usuário no ▶ de"""
+    """A busca de pé num adaptador e o clique na seta de outro: a caixa fechada fica fechada,
+    as outras ficam abertas, a busca não sai do lugar, e o segundo clique a reabre."""
     mundo, relogio = mundo_com(TRES), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio, ordem=TRES,
                       jogadores=JOGADORES[jogadores])
     busca = BuscaDePe(relogio)
+    alvo = id_da_tela(onde_o_usuario_fecha)
     try:
         _a_busca_abre_em(ensaio, busca, onde_busca)
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(onde_o_usuario_abre))
-        abertos = [ensaio.cena()["aberto"] for _ in range(TIQUES)]
-        assert abertos == [id_da_tela(onde_o_usuario_abre)] * TIQUES, "o tique desfez o clique"
+        ensaio.gesto("abrir-adaptador", alvo=alvo)
+        fechados = [set(ensaio.cena()["fechados"]) for _ in range(TIQUES)]
+        assert fechados == [{alvo}] * TIQUES, "o tique desfez o clique"
         sala = ensaio.tique()["radio-sala"]
-        assert 'class="lugar aberto"' in _cartao(sala, id_da_tela(onde_o_usuario_abre))
+        assert "aberto" not in _classes(sala, alvo)
+        assert "aberto" in _classes(sala, id_da_tela(onde_busca)), "a caixa da busca fechou junto"
         assert onde_buscou(mundo) == [rm.HCIS[onde_busca]], "a busca saiu do lugar"
+        ensaio.gesto("abrir-adaptador", alvo=alvo)
+        assert all(not ensaio.cena()["fechados"] for _ in range(TIQUES)), "a caixa não reabriu"
     finally:
         busca.soltar()
         ensaio.fechar()
@@ -100,7 +109,7 @@ def test_a_caixa_que_o_usuario_abriu_fica_com_a_busca_noutro_adaptador(
 def test_a_ordem_da_lista_nao_muda_o_dono(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, ordem: tuple[str, ...],
 ) -> None:
-    """O dono é o clique, e não a posição: a busca no primeiro da lista e o"""
+    """O dono é o clique, e não a posição: a busca no primeiro da lista e a seta do último."""
     mundo, relogio = mundo_com(TRES), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio, ordem=ordem)
     busca = BuscaDePe(relogio)
@@ -108,7 +117,7 @@ def test_a_ordem_da_lista_nao_muda_o_dono(
         _a_busca_abre_em(ensaio, busca, ordem[0])
         ensaio.gesto("abrir-adaptador", alvo=id_da_tela(ordem[-1]))
         for _ in range(TIQUES):
-            assert ensaio.cena()["aberto"] == id_da_tela(ordem[-1])
+            assert set(ensaio.cena()["fechados"]) == {id_da_tela(ordem[-1])}
     finally:
         busca.soltar()
         ensaio.fechar()
@@ -148,7 +157,8 @@ def test_o_usuario_fecha_a_caixa_da_busca_e_a_espera_fica_no_cabecalho(
         _a_busca_abre_em(ensaio, busca, onde_busca)
         ensaio.gesto("abrir-adaptador", alvo=id_da_tela(onde_busca))
         for _ in range(TIQUES):
-            assert ensaio.cena()["aberto"] is None, "a caixa da busca abriu por cima da escolha"
+            assert id_da_tela(onde_busca) in ensaio.cena()["fechados"], (
+                "a caixa da busca abriu por cima da escolha")
         campos = ensaio.tique()
         cartao = _cartao(campos["radio-sala"], id_da_tela(onde_busca))
         classes = cartao.split('"', 2)[1].split()
@@ -167,7 +177,7 @@ def test_o_usuario_fecha_a_caixa_da_busca_e_a_espera_fica_no_cabecalho(
 def test_com_dois_ou_tres_adaptadores_o_clique_do_usuario_fica(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, quantos: int,
 ) -> None:
-    """Com dois ou três adaptadores o dono é o mesmo; com UM, a caixa única fica"""
+    """Com dois ou três adaptadores a seta de um só fecha o dele."""
     adaptadores = TRES[:quantos]
     mundo, relogio = mundo_com(adaptadores), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio, ordem=adaptadores)
@@ -176,7 +186,7 @@ def test_com_dois_ou_tres_adaptadores_o_clique_do_usuario_fica(
         _a_busca_abre_em(ensaio, busca, adaptadores[-1])
         ensaio.gesto("abrir-adaptador", alvo=id_da_tela(adaptadores[0]))
         for _ in range(TIQUES):
-            assert ensaio.cena()["aberto"] == id_da_tela(adaptadores[0])
+            assert set(ensaio.cena()["fechados"]) == {id_da_tela(adaptadores[0])}
     finally:
         busca.soltar()
         ensaio.fechar()
@@ -267,22 +277,23 @@ def test_aceito_pela_central_o_chip_leva_a_caixa_e_o_destino(
         ensaio.fechar()
 
 
-@pytest.mark.parametrize(("onde_busca", "onde_o_usuario_abre"), PARES)
+@pytest.mark.parametrize(("onde_busca", "onde_o_usuario_fecha"), PARES)
 def test_o_chip_aceso_diz_onde_a_busca_esta(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
-    onde_busca: str, onde_o_usuario_abre: str,
+    onde_busca: str, onde_o_usuario_fecha: str,
 ) -> None:
-    """A caixa aberta é do usuário, e o chip aceso do «Procurando» é do rádio: com a"""
+    """A seta é da caixa, e o chip aceso é do rádio: fechar outra caixa não muda onde a busca
+    está nem para onde o «Conectar» vai."""
     mundo, relogio = mundo_com(TRES), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     busca = BuscaDePe(relogio)
     try:
         _a_busca_abre_em(ensaio, busca, onde_busca)
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(onde_o_usuario_abre))
+        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(onde_o_usuario_fecha))
         chips = CHIP.findall(ensaio.tique()["radio-moldes"])
         assert sorted(lid for _, lid in chips) == sorted(map(id_da_tela, TRES))
         assert [lid for aceso, lid in chips if aceso == "true"] == [id_da_tela(onde_busca)]
-        assert ensaio.cena()["destino_do_conectar"] == id_da_tela(onde_o_usuario_abre)
+        assert ensaio.cena()["destino_do_conectar"] == id_da_tela(onde_busca)
     finally:
         busca.soltar()
         ensaio.fechar()
@@ -414,28 +425,27 @@ MOVER = [
 def test_o_mover_abre_a_caixa_do_destino_e_o_clique_seguinte_do_usuario_fica(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, destino: str, do_usuario: str,
 ) -> None:
-    """O «Mover» (a pergunta da mudança, ``confirmar-mudanca``) é um clique do usuário"""
+    """O «Mover» (``confirmar-mudanca``) reabre a caixa do destino que estava fechada, e a
+    seta que o usuário clicar depois continua valendo."""
     mundo, relogio = mundo_com(TRES), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     busca = BuscaDePe(relogio)
     try:
         ensaio.cena()
-        if a08._CENA_NA_TELA.get("aberto") != id_da_tela(do_usuario):
-            ensaio.gesto("abrir-adaptador", alvo=id_da_tela(do_usuario))
-        assert ensaio.cena()["aberto"] == id_da_tela(do_usuario)
+        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(destino))
+        assert id_da_tela(destino) in ensaio.cena()["fechados"]
         assert ensaio.gesto("confirmar-mudanca", alvo=VERMELHO,
                              destino=id_da_tela(destino)) == {"armou": True}
         assert busca.dentro.wait(5.0), "a central não começou o «Mover»"
         for _ in range(TIQUES):
             cena = ensaio.cena()
-            assert cena["aberto"] == id_da_tela(destino), "o «Mover» deixou o destino fechado"
+            assert id_da_tela(destino) not in cena["fechados"], "o «Mover» deixou o destino fechado"
         (linha,) = [a for a in cena["aparelhos"] if a.get("esperando")]
         assert linha["lugar"] == id_da_tela(destino)
 
-        outra = next(a for a in TRES if a != destino)
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(outra))
-        abertos = [ensaio.cena()["aberto"] for _ in range(TIQUES)]
-        assert abertos == [id_da_tela(outra)] * TIQUES, "a espera do «Mover» desfez o clique"
+        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(do_usuario))
+        fechados = [set(ensaio.cena()["fechados"]) for _ in range(TIQUES)]
+        assert fechados == [{id_da_tela(do_usuario)}] * TIQUES, "a espera desfez o clique"
     finally:
         busca.soltar()
         ensaio.fechar()
