@@ -18,7 +18,7 @@ import typer
 from rich.console import Console
 
 from hefesto_dualsense4unix.cli.chamada_ao_daemon import chamar_o_daemon
-from hefesto_dualsense4unix.integrations.uinput_mouse import (
+from hefesto_dualsense4unix.core.limites_do_mouse import (
     MOUSE_SPEED_MAX,
     MOUSE_SPEED_MIN,
     SCROLL_SPEED_MAX,
