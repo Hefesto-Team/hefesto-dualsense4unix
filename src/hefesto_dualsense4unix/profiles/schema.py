@@ -586,7 +586,6 @@ class SequenciaDeBotao(BaseModel):
 
 
 def _em_ms(padrao_s: float, faixa_ms: tuple[int, int]) -> Any:
-    """O campo em milissegundos de um tempo da ativação: o padrão e a faixa são os do motor."""
     return Field(default=round(padrao_s * 1000), ge=faixa_ms[0], le=faixa_ms[1])
 
 

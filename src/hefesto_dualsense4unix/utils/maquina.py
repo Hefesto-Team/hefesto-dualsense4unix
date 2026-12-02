@@ -1125,8 +1125,8 @@ class OrcamentoDeclarado(BaseModel):
     """O teto da mesa inteira — as abas seguem mandando, só não passam daqui.
 
     A chave é ``max``, nunca o rótulo ``"Máximo"``: o valor é o mesmo de
-    ``profiles/schema.py:193``, e o rótulo de tela sai de ``_POLICY_LABEL``
-    (``app/actions/rumble_actions.py:68-73``). Gravar o rótulo faria o
+    ``profiles/schema.py:32`` (``RUMBLE_CUSTOM_MULT_MAX``), e o rótulo de tela sai de
+    ``_POLICY_LABEL`` (``app/actions/rumble_actions.py:68-73``). Gravar o rótulo faria o
     ``extra="forbid"`` recusar o DOCUMENTO INTEIRO, e o sintoma na tela seria
     "não consegui gravar", não "valor inválido".
     """
