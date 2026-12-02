@@ -19,6 +19,8 @@ from pydantic import (
     model_validator,
 )
 
+from hefesto_dualsense4unix.core import ativacao_de_botao as _ativacao
+from hefesto_dualsense4unix.core import filtro_de_botao as _filtro
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
@@ -582,6 +584,11 @@ class SequenciaDeBotao(BaseModel):
     ritmo: Literal["gravado", "rapido", "devagar"] = "gravado"
 
 
+def _em_ms(padrao_s: float, faixa_ms: tuple[int, int]) -> Any:
+    """O campo em milissegundos de um tempo da ativação: o padrão e a faixa são os do motor."""
+    return Field(default=round(padrao_s * 1000), ge=faixa_ms[0], le=faixa_ms[1])
+
+
 class ProfileAtivacaoConfig(BaseModel):
     """Como o botão ativa, por perfil (O-BOTAO-ALTERNA-REPETE-E-ENTENDE-TOQUE-LONGO-E-DUPLO-01).
 
@@ -598,14 +605,16 @@ class ProfileAtivacaoConfig(BaseModel):
     repetir: list[str] = Field(default_factory=list)
     longo: dict[str, str] = Field(default_factory=dict)
     duplo: dict[str, str] = Field(default_factory=dict)
-    longo_ms: int = Field(default=500, ge=150, le=3000)
-    duplo_ms: int = Field(default=300, ge=100, le=1000)
-    repete_apos_ms: int = Field(default=500, ge=100, le=3000)
-    repete_por_segundo: int = Field(default=6, ge=1, le=20)
-    repique_ms: int = Field(default=0, ge=0, le=1000)
-    aperto_minimo_ms: int = Field(default=0, ge=0, le=500)
+    longo_ms: int = _em_ms(_ativacao.LONGO_S, _ativacao.FAIXA_DO_LONGO_MS)
+    duplo_ms: int = _em_ms(_ativacao.DUPLO_S, _ativacao.FAIXA_DO_DUPLO_MS)
+    repete_apos_ms: int = _em_ms(_ativacao.REPETE_APOS_S, _ativacao.FAIXA_DO_ATRASO_MS)
+    repete_por_segundo: int = Field(
+        default=_ativacao.REPETE_POR_SEGUNDO,
+        ge=_ativacao.FAIXA_DA_TAXA[0], le=_ativacao.FAIXA_DA_TAXA[1])
+    repique_ms: int = Field(default=0, ge=0, le=_filtro.FAIXA_DO_REPIQUE_MS[1])
+    aperto_minimo_ms: int = Field(default=0, ge=0, le=_filtro.FAIXA_DO_APERTO_MINIMO_MS[1])
     travar: list[str] = Field(default_factory=list)
-    ps_travado_ms: int = Field(default=0, ge=0, le=3000)
+    ps_travado_ms: int = Field(default=0, ge=0, le=_filtro.FAIXA_DO_PS_TRAVADO_MS[1])
     sequencia: dict[str, SequenciaDeBotao] = Field(default_factory=dict)
 
     @model_validator(mode="after")
