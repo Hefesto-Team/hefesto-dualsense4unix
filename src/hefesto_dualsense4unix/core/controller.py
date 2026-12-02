@@ -31,7 +31,6 @@ CHAVE_DA_CONEXAO_NO_IPC: dict[Transport, str] = {"usb": "cabo", "bt": "radio"}
 
 
 def transporte_canonico(valor: object) -> Transport | None:
-    """`cabo`, `USB`, `rádio`, `radio`, `Bluetooth` e `BT` viram `usb` ou `bt`; o resto, `None`."""
     return SINONIMOS_DO_TRANSPORTE.get(str(valor or "").strip().lower())
 
 
