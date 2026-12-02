@@ -1,7 +1,8 @@
 """A JOGAR: cada modo do Desligado leva o desenho dele dentro do botão, como os do Ligado.
 
-Pedido de 29/10/2026: Nativo com o DualSense Edge, Steam Input com o símbolo da Steam e
-Navegação com teclado e mouse, no traço dos desenhos da interface (`assets/control-svg/`).
+Pedido de 29/10/2026: Nativo com o DualSense Edge e Steam Input com o símbolo da Steam, no
+traço dos desenhos da interface (`assets/control-svg/`). Desde 3a99e0f16 (publicado em
+1d851f70b) a Navegação mora no Ligado e o Nintendo Pro no Desligado, com o desenho dele.
 A mordida: tirar uma das três chaves do `SILHUETAS` da `aba01.py` reprova o desenho e o
 gerador.
 """
@@ -13,14 +14,14 @@ import pytest
 
 from hefesto_dualsense4unix.interface import aba01, onde
 
-DESENHOS = {"nativo": "dualsense-edge.svg", "steam": "steam.svg",
-            "navegacao": "teclado-e-mouse.svg"}
+DESENHOS = {"nativo": ("dualsense-edge.svg", "traco"), "steam": ("steam.svg", "traco"),
+            "nintendo": ("Nintendo-pro_controller.svg", "")}
 
 
 def test_cada_modo_do_desligado_tem_o_arquivo_dele() -> None:
     assert [m["chave"] for m in aba01.DO_DESLIGADO] == list(DESENHOS)
-    for chave, arquivo in DESENHOS.items():
-        assert aba01.SILHUETAS[chave] == (arquivo, "traco"), chave
+    for chave, (arquivo, estilo) in DESENHOS.items():
+        assert aba01.SILHUETAS[chave] == (arquivo, estilo), chave
         assert (aba01.ARTE_DOS_CONTROLES / arquivo).is_file(), arquivo
 
 

@@ -1670,7 +1670,8 @@ _MANUAL_OFF = {"enabled": False, "origin": "manual"}
 PROVAS = [
     {"pagina": PAGINA, "gesto": "hefesto", "clique": {"modo": "gamepad"},  # (noqa-acento)
      "chama": [("chamar", ["native.mode.set"], _MANUAL_OFF),
-               ("chamar", ["gamepad.emulation.set"], _MANUAL_ON)]},
+               ("chamar", ["gamepad.emulation.set"], _MANUAL_OFF),
+               ("chamar", ["desktop.arranjo.apply"], {"origin": "manual"})]},
     {"pagina": PAGINA, "gesto": "hefesto", "clique": {"modo": "native"},  # (noqa-acento)
      "chama": [("chamar", ["native.mode.set"], _MANUAL_ON)]},
     {"pagina": PAGINA, "gesto": "modo-dualsense", "clique": {},  # (noqa-acento)
