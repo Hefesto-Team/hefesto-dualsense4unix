@@ -234,7 +234,10 @@ def _cena_do_menu(**extra: Any) -> dict[str, Any]:
 
 def test_o_balao_do_esquecer_pergunta_pelo_nome_e_tem_um_botao_so() -> None:
     """O X da linha abre o balão curto «Esquecer Pedro?» com um botão só (02/12/2026); o texto
-    longo de antes saiu."""
+    longo de antes saiu.
+
+    Prova da D-0212-A-LINHA-DO-CONTROLE-TEM-CINCO-COLUNAS-FIXAS.
+    """
     html = a08.html_dos_moldes(_cena_do_menu())
     menu = re.search(r'<template class="painel-molde" data-painel="menu"[^>]*data-titulo="([^"]*)">'
                      r"(.*?)</template>", html, re.S)

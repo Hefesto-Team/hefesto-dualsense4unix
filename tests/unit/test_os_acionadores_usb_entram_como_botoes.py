@@ -448,7 +448,10 @@ def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) 
 
 def test_o_usar_como_botoes_mora_na_fileira_da_gestao(a08: Any) -> None:
     """O aparelho de entrada não vira linha no adaptador: o «Usar como botões» é um botão da
-    fileira da Gestão, aceso com aparelho de entrada ligado e apagado sem nenhum (02/12/2026)."""
+    fileira da Gestão, aceso com aparelho de entrada ligado e apagado sem nenhum (02/12/2026).
+
+    Prova da D-0212-O-USAR-COMO-BOTOES-MORA-NA-FILEIRA-DA-GESTAO.
+    """
     from hefesto_dualsense4unix.interface import aba08
 
     pagina = ENSAIO.read_text()

@@ -111,7 +111,10 @@ def test_o_desenho_acompanha_a_janela(medido: dict) -> None:
 
 
 def test_o_desenho_vai_ate_a_borda_na_janela_mais_larga(medido: dict) -> None:
-    """Acima do teto de antes (1600 px), o desenho segue até a borda: não sobra moldura."""
+    """Acima do teto de antes (1600 px), o desenho segue até a borda: não sobra moldura.
+
+    Prova da D-0212-O-TOPO-CRESCE-E-A-JANELA-VAI-DE-BORDA-A-BORDA.
+    """
     paradas = {n: r[ACIMA_DO_TETO]["largura"] for n, r in _nossas(medido).items()
                if r[ACIMA_DO_TETO]["largura"] != ACIMA_DO_TETO - RESPIRO}
     assert not paradas, (
