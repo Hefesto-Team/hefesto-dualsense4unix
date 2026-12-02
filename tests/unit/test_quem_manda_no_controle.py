@@ -6,6 +6,7 @@ computador, e é nele que o Salvar grava.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -119,6 +120,36 @@ def test_o_jogo_nao_desfaz_ao_abrir_o_modo_escolhido(
     resultado = le.arm_launch_profile(daemon, base_dir=tmp_path, now=1001.0)
     assert resultado is not None and resultado["armado"] is True
     assert [getattr(modo, "gamepad_flavor", None) for modo in daemon.aplicados] == [esperado]
+
+
+def _foto_do_lancamento(computador: Any, freestyle: bool = False) -> Any:
+    vivo = le.ModoAntecipado(False, True, "dualsense", ("uhid",), "vivo", 1)
+    return le._FotoDoLancamento(
+        ordem=0, native=False, enabled=True, flavor="dualsense", backends=("uhid",), fisicos=1,
+        modo_vivo=vivo, em_cena=frozenset(), identidade=None, permite_uhid=True,
+        vpads_previstos=1, leitor=le._OQueOFioLe(freestyle), publicar=lambda _d: None,
+        carimbar=lambda: None, foto_ms=0.0, computador=computador)
+
+
+@pytest.mark.parametrize("jogadores", [1, 2, 4])
+def test_o_ambiente_do_jogo_sai_do_modo_escolhido_e_o_do_freestyle_vence(jogadores: int) -> None:
+    """D-0112-QUEM-MANDA-NO-CONTROLE: o ambiente do lançamento (o `steam_app_<id>.env` e o do
+    `daemon.status {appid}`) sai do modo que o arme aplica, não do `mode` cru do jogo.
+
+    MORDIDA: devolva ao `_o_modo_do_jogo` o perfil do jogo cru e o ambiente diz DualSense ao
+    jogo enquanto o arme veste o Xbox.
+    """
+    computador = _computador_com_o_modo(XBOX)
+    jogo = _jogo(mode=DUALSENSE)
+    foto = _foto_do_lancamento(computador)
+    foto = replace(foto, fisicos=jogadores, vpads_previstos=jogadores)
+    modo = le._o_modo_do_jogo(foto, APPID, jogo, None)
+    assert modo is not None and modo.mascara == "xbox"
+    freestyle = Profile.model_validate({"name": "Freestyle", "match": {"type": "any"},
+                                        "mode": DUALSENSE})
+    assert le._o_modo_do_jogo(foto, APPID, jogo, freestyle).mascara == "dualsense"
+    sem_escolha = replace(foto, computador=m.ComputadorDeclarado())
+    assert le._o_modo_do_jogo(sem_escolha, APPID, jogo, None).mascara == "dualsense"
 
 
 SOLTO = {"cross": "BTN_LEFT", "circle": "BTN_RIGHT", "triangle": "KEY_ESC",

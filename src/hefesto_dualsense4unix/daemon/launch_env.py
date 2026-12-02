@@ -641,8 +641,9 @@ def _jogo_na_autoridade(daemon: DaemonProtocol) -> bool:
     return getattr(daemon, "display_authority", "unknown") == "game"
 
 
-def _com_o_modo_que_vale(profile: Any, leitura: LeituraDoArme) -> Any:
-    """O perfil do arme com o modo que vale (``o_modo_que_vale``), não o ``mode`` cru do jogo."""
+def _com_o_modo_que_vale(profile: Any, computador: Any) -> Any:
+    """O perfil com o modo que vale (``o_modo_que_vale``), não o ``mode`` cru do jogo; o arme e o
+    ambiente do lançamento leem este. Sem ``computador`` lido, lê do disco."""
     from hefesto_dualsense4unix.profiles.o_padrao_do_computador import (
         o_computador,
         o_modo_que_vale,
@@ -650,7 +651,6 @@ def _com_o_modo_que_vale(profile: Any, leitura: LeituraDoArme) -> Any:
 
     if profile is None:
         return None
-    computador = leitura.computador
     if computador is None:
         try:
             computador = o_computador()
@@ -660,8 +660,8 @@ def _com_o_modo_que_vale(profile: Any, leitura: LeituraDoArme) -> Any:
     modo = o_modo_que_vale(profile, computador)
     if modo is getattr(profile, "mode", None):
         return profile
-    logger.info(
-        "launch_arm_modo_escolhido_vence_o_do_jogo",
+    logger.debug(
+        "launch_modo_escolhido_vence_o_do_jogo",
         profile=getattr(profile, "name", None),
         do_jogo=getattr(getattr(profile, "mode", None), "kind", None),
         escolhido=getattr(modo, "kind", None),
@@ -1334,7 +1334,7 @@ def _armar_o_jogo(
     roupa = leitura.roupa
     _guardar_a_roupa_do_arme(daemon, appid, roupa)
 
-    profile = _com_o_modo_que_vale(leitura.perfil, leitura)
+    profile = _com_o_modo_que_vale(leitura.perfil, leitura.computador)
     if profile is None:
         logger.info(
             "launch_arm_pulado_allowlist_steam_input"
@@ -2661,12 +2661,14 @@ def _o_ambiente_padrao(foto: _FotoDoLancamento) -> tuple[dict[str, str], str]:
 def _o_modo_do_jogo(
     foto: _FotoDoLancamento, appid: int, do_jogo: Any, freestyle: Any | None
 ) -> ModoAntecipado | None:
-    """O modo do `appid`: o do Freestyle, o do perfil, ou o do último arme no silêncio dele."""
+    """O modo do `appid`: o do Freestyle, o escolhido na aba Jogar, o do perfil, ou o do último
+    arme no silêncio dele (D-0112-QUEM-MANDA-NO-CONTROLE)."""
+    perfil = _com_o_modo_que_vale(freestyle if freestyle is not None else do_jogo, foto.computador)
     do_arme = None
-    if freestyle is None and getattr(do_jogo, "mode", None) is None:
+    if freestyle is None and getattr(perfil, "mode", None) is None:
         do_arme = foto.modos_do_arme.get(int(appid))
     return _modo_antecipado(
-        freestyle if freestyle is not None else do_jogo,
+        perfil,
         flavor_atual=foto.flavor,
         backends=list(foto.backends),
         identidade=foto.identidade,
@@ -2977,6 +2979,7 @@ class _FotoDoLancamento:
     modo_do_computador: ModoAntecipado | None = None
     externos: tuple[tuple[int, int], ...] = ()
     comuns: Mapping[str, str] | None = None
+    computador: Any = None
 
 
 def _o_dono_esconde(daemon: Any) -> bool:
@@ -3053,6 +3056,7 @@ def _foto_do_lancamento(
         modo_do_computador=modo_do_computador(daemon, modo_vivo=modo_vivo, fisicos=fisicos),
         externos=recibo[7],
         comuns=None if folha is None else folha.comuns,
+        computador=None if folha is None else folha.computador,
     )
 
 
@@ -3248,6 +3252,7 @@ class FolhaDoLancamento:
     comuns: Mapping[str, str] | None = field(default=None, compare=False)
     entrega: EntregaDoAmbiente | None = None
     fonte: tuple[int, str, int] | None = None
+    computador: Any = field(default=None, compare=False)
 
 
 FOLHA_EM_BRANCO = FolhaDoLancamento(None, None, None, None, frozenset(), ())
@@ -3376,7 +3381,8 @@ def a_folha_do_pedido(daemon: Any) -> FolhaDoLancamento:
     """A folha do `daemon.status` do wrapper: o marker de agora, os perfis e os jogos do comum."""
     folha = a_folha_com_o_arme(daemon, com_os_perfis=True)
     return replace(folha, comuns=_ler_os_comuns(
-        folha.allowlist, so_o_cache=True, ao_aquecer=lambda: _a_roupa_aqueceu(daemon)))
+        folha.allowlist, so_o_cache=True, ao_aquecer=lambda: _a_roupa_aqueceu(daemon)),
+        computador=folha.arme.computador if folha.arme is not None else _o_computador_lido())
 
 
 def ler_a_folha() -> FolhaDoLancamento:
