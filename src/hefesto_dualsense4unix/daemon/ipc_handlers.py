@@ -33,6 +33,10 @@ from hefesto_dualsense4unix.integrations.no_do_vpad import (
     no_ainda_vale,
     resolver_no_do_vpad,
 )
+from hefesto_dualsense4unix.integrations.uinput_mouse import (
+    DEFAULT_MOUSE_SPEED,
+    DEFAULT_SCROLL_SPEED,
+)
 from hefesto_dualsense4unix.profiles.schema import (
     MOTOR_PCT_PADRAO,
     RUMBLE_CUSTOM_MULT_MAX,
@@ -1951,8 +1955,8 @@ class IpcHandlersMixin:
         bloqueio = self._bloqueio_do_mouse()
         return {
             "enabled": bool(getattr(daemon_cfg, "mouse_emulation_enabled", False)),
-            "speed": int(getattr(daemon_cfg, "mouse_speed", 6)),
-            "scroll_speed": int(getattr(daemon_cfg, "mouse_scroll_speed", 1)),
+            "speed": int(getattr(daemon_cfg, "mouse_speed", DEFAULT_MOUSE_SPEED)),
+            "scroll_speed": int(getattr(daemon_cfg, "mouse_scroll_speed", DEFAULT_SCROLL_SPEED)),
             "device_ativo": getattr(self.daemon, "_mouse_device", None) is not None,
             "despachando": bloqueio is None,
             "bloqueio": bloqueio,
