@@ -3,7 +3,8 @@
 
 Reprova, em `src/**/*.py`: um nome `LIMIAR_*`/`GRAVIDADE_*` definido no topo de dois módulos; e, para cada
 linha do registro (`conceito,dono,padrao_de_copia`), qualquer linha FORA do dono que case o padrão de cópia
-(o nome velho, o literal que a cura matou). O `dono` é `arquivo[:símbolo]` e tem de existir.
+(o nome velho, o literal que a cura matou). O `dono` é `arquivo[:A/B]`: o arquivo existe e define cada
+nome, no topo do `.py` ou no texto do dono que não é Python (a folha, o CSV).
 Sem `src/` ou sem o registro, sai «NÃO MEDIDO», que o `portoes.sh` não conta como verde.
 """
 
@@ -47,6 +48,18 @@ def _nomes_de_topo(arquivo: Path) -> list[str]:
     return nomes
 
 
+def falta_no_dono(caminho: Path, simbolo: str) -> list[str]:
+    """Os nomes de `simbolo` (separados por `/`) que o dono não define: topo do módulo, ou o texto fora do `.py`."""
+    if caminho.suffix == ".py":
+        presentes = set(_nomes_de_topo(caminho))
+        return [nome for nome in simbolo.split("/") if nome not in presentes]
+    try:
+        texto = caminho.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return simbolo.split("/")
+    return [nome for nome in simbolo.split("/") if nome not in texto]
+
+
 def nomes_repetidos(raiz: Path) -> dict[str, list[str]]:
     """Cada nome ``LIMIAR_*``/``GRAVIDADE_*`` definido no topo de mais de um módulo."""
     onde: dict[str, set[str]] = {}
@@ -86,8 +99,9 @@ def conferir_o_registro(raiz: Path, linhas: list[dict[str, str]]) -> list[str]:
         if not caminho.is_file():
             problemas.append(f"{conceito}: o dono {arquivo} não existe.")
             continue
-        if simbolo and simbolo not in _nomes_de_topo(caminho):
-            problemas.append(f"{conceito}: {arquivo} não define {simbolo}.")
+        faltam = falta_no_dono(caminho, simbolo) if simbolo else []
+        if faltam:
+            problemas.append(f"{conceito}: {arquivo} não define {'/'.join(faltam)}.")
         try:
             casa = re.compile(padrao)
         except re.error as exc:

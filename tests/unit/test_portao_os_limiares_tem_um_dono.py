@@ -81,6 +81,19 @@ def test_o_dono_some_ou_perde_o_simbolo_reprova(tmp_path: Path) -> None:
     assert portao.main(["--raiz", str(sem_simbolo)]) == 1
 
 
+def test_o_dono_que_nao_e_python_define_pelo_texto_e_cada_nome_da_lista_conta(
+    tmp_path: Path,
+) -> None:
+    folha = "src/hefesto_dualsense4unix/topo.html"
+    raiz = _arvore(tmp_path / "a", _registro("--x *: *#[0-9]", f"{folha}:--x/--y"))
+    (raiz / folha).write_text(":root{--x:#111;--y:#222}\n", encoding="utf-8")
+    assert portao.main(["--raiz", str(raiz)]) == 0
+    (raiz / folha).write_text(":root{--x:#111}\n", encoding="utf-8")
+    assert portao.main(["--raiz", str(raiz)]) == 1
+    sem_o_segundo = _arvore(tmp_path / "b", _registro(dono=f"{DONO}:LIMIAR_DO_X/LIMIAR_QUE_SAIU"))
+    assert portao.main(["--raiz", str(sem_o_segundo)]) == 1
+
+
 def test_sem_registro_ou_com_outro_cabecalho_nao_e_verde(tmp_path: Path) -> None:
     raiz = _arvore(tmp_path / "a", _registro())
     (raiz / "docs" / "data" / "donos.csv").unlink()
