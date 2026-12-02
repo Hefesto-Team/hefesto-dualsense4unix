@@ -268,51 +268,48 @@ class _PonteQueAnota:
         return {"status": "ok"}
 
 
-def test_8_permitir_navegacao_liga_e_desliga_pelo_daemon() -> None:
-    """«Steam» liga o Big Picture; «Interna» e «Uso geral» o desligam e gravam o tipo.
+def test_8_a_pilula_steam_liga_e_desliga_o_big_picture_pelo_daemon() -> None:
+    """A pílula «Steam» de «Permitir navegação» liga e desliga o Big Picture; «Na Steam» o liga.
 
-    «Quem navega» e «Tipo de navegação» viraram os três botões de «Permitir navegação»
-    (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01, N5, 16/10/2026), com os mesmos donos.
-    O interruptor do topo continua dono de ligar: nenhum dos três manda
-    `ligada`.
-
+    01/12/2026: as três pílulas acendem e apagam sozinhas (a régua das três é
+    `test_permitir_navegacao_em_tres_interruptores.py`); a Steam continua sendo o Big Picture.
     Prova da D-1510-QUEM-NAVEGA-DECIDE-O-BIG-PICTURE.
     """
     from hefesto_dualsense4unix.interface import pacotes
     from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
-    ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
+    def com(ligado: bool) -> Any:
+        return pacotes.Contexto(state={"navegacao": {"big_picture": {"ligado": ligado}}},
+                                mesa=[], conectados=[], estados={})
+
     ponte = _PonteQueAnota()
-    for gesto, valor in ((a06.PERMITIR, a06.PERMITIR_STEAM), (a06.PERMITIR, a06.PERMITIR_INTERNA),
-                         (a06.PERMITIR, a06.PERMITIR_USO_GERAL),
-                         ("na-steam", a06.NA_STEAM_BIG_PICTURE)):
+    for ctx, gesto, valor in ((com(False), a06.PERMITIR, a06.PERMITIR_STEAM),
+                              (com(True), a06.PERMITIR, a06.PERMITIR_STEAM),
+                              (com(True), "na-steam", a06.NA_STEAM_BIG_PICTURE)):
         fn = pacotes.gesto_da_pagina("06-navegacao.html", gesto)
         assert fn is not None, f"o gesto «{gesto}» da 06 continua sem atendente"
         fn(ctx, {"valor": valor}, ponte)
     assert ponte.chamadas == [
         ("navegacao.big_picture.set", {"ligado": True, "origin": "manual"}),
         ("navegacao.big_picture.set", {"ligado": False, "origin": "manual"}),
-        ("navegacao.interna.set", {"tipo": "interna", "origin": "manual"}),
-        ("navegacao.big_picture.set", {"ligado": False, "origin": "manual"}),
-        ("navegacao.interna.set", {"tipo": "computador", "origin": "manual"}),
         ("navegacao.big_picture.set",
          {"ligado": True, "na_steam": "big-picture", "origin": "manual"})]
     assert pacotes.gesto_da_pagina("06-navegacao.html", "quem-navega") is None
     permitir = pacotes.gesto_da_pagina("06-navegacao.html", a06.PERMITIR)
     with pytest.raises(ValueError):
-        permitir(ctx, {"valor": "Talvez"}, ponte)
+        permitir(com(False), {"valor": "Talvez"}, ponte)
 
 
-def test_8_o_botao_aceso_vem_das_bandeiras_do_daemon() -> None:
-    """O botão aceso de «Permitir navegação» lê o Big Picture e o tipo que o daemon guarda."""
+def test_8_a_pilula_steam_acesa_vem_da_bandeira_do_daemon() -> None:
+    """A pílula «Steam» de «Permitir navegação» lê o Big Picture que o daemon guarda."""
     from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
-    def com(bp: bool, tipo: str) -> dict:
-        return {"navegacao": {"tipo": tipo, "big_picture": {"ligado": bp}}}
+    def com(bp: bool) -> dict:
+        return {"navegacao": {"tipo": "interna", "big_picture": {"ligado": bp}}}
 
-    assert a06.permitir_de_agora(com(True, "interna")) == a06.PERMITIR_STEAM
-    assert a06.permitir_de_agora(com(False, "interna")) == a06.PERMITIR_INTERNA
-    assert a06.permitir_de_agora(com(False, "computador")) == a06.PERMITIR_USO_GERAL
+    assert a06.pilula_acesa(com(True), a06.PERMITIR_STEAM) is True
+    assert a06.pilula_acesa(com(False), a06.PERMITIR_STEAM) is False
+    assert a06.pilula_acesa({}, a06.PERMITIR_STEAM) is None
 
 
 def test_8_a_tela_pinta_o_que_o_daemon_diz_e_nao_afirma_sem_ele() -> None:
@@ -333,8 +330,9 @@ def test_8_o_big_picture_esta_no_metodo_e_na_prova_da_aba() -> None:
     from hefesto_dualsense4unix.interface.pacotes import a06_navegacao as a06
 
     assert "navegacao.big_picture.set" in a06.METODOS
-    provas = [p for p in a06.PROVAS if p["gesto"] == a06.PERMITIR]
-    assert {p["chama"][0][2]["ligado"] for p in provas} == {True, False}
+    provas = [p for p in a06.PROVAS if p["gesto"] == "na-steam"]
+    assert {p["chama"][0][2]["na_steam"] for p in provas} == {
+        a06.NA_STEAM_BIG_PICTURE, a06.NA_STEAM_PADRAO}
 
 
 def test_9_o_metodo_esta_no_despacho_e_o_handler_valida() -> None:

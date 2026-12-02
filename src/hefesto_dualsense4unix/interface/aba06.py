@@ -38,13 +38,16 @@ from pacotes.a06_navegacao import (
     AC_TODO_PERFIL,
     AC_TROCAR,
     DO_PERMITIR,
+    CAMPO_DA_STEAM,
+    PERMITIDAS_DE_FABRICA,
     PERMITIR,
-    PERMITIR_INTERNA,
+    STEAM_APAGADA,
     PREFIXO_DA_LIBERDADE,
     PREFIXO_DA_VALIDADE,
     PREFIXO_DO_GESTO,
     PREFIXO_DO_SCRIPT,
     campo_da_linha,
+    campo_da_pilula,
     campo_do_chip,
     chips_da_fita,
     chips_de_quem_navega,
@@ -297,6 +300,20 @@ def _seg(gesto, campo, aria, itens, ligado, classe=""):
             + "".join(botoes) + '</div>')
 
 
+def _pilulas(gesto, aria, itens, acesas):
+    """Os interruptores de «Permitir navegação»: cada pílula liga e desliga sozinha."""
+    botoes = []
+    for valor, rotulo, dica in itens:
+        aceso = valor in acesas
+        marca = ' class="on"' if aceso else ""
+        botoes.append(
+            f'<button{marca} type="button" aria-pressed="{str(aceso).lower()}" value="{valor}"'
+            f' data-gesto="{gesto}" data-campo="{campo_da_pilula(valor)}" data-hef-alvo="classe"'
+            f' data-hef-atributo="aria-pressed" data-dica="{dica}">{rotulo}</button>')
+    return (f'<div class="seg mini quem" role="group" aria-label="{aria}">'
+            + "".join(botoes) + '</div>')
+
+
 def _op(rotulo, corpo, classe=""):
     return f'<div class="op2{classe}"><span class="op2-rot">{rotulo}</span>{corpo}</div>'
 
@@ -316,16 +333,16 @@ def _perfil_de_ponto():
 
 
 OPCOES = "\n".join([
-    _op("Permitir navegação", _seg(
-        PERMITIR, PERMITIR, "Permitir navegação",
+    _op("Permitir navegação", _pilulas(
+        PERMITIR, "Permitir navegação",
         [(valor, rotulo, dica) for valor, (rotulo, dica) in DO_PERMITIR.items()],
-        PERMITIR_INTERNA, " quem")),
+        PERMITIDAS_DE_FABRICA)),
     _op("Na Steam", _seg(
         "na-steam", "na-steam", "Na Steam",
         [("big-picture", "Big Picture", "A Steam abre no Big Picture"),
          ("padrao", "Steam padrão", "A Steam navega como está, sem o Big Picture")],  # (noqa-acento)
         "big-picture"),
-        " so-steam"),
+        " com-steam"),
     _op("Perfil jogo - navegação", _perfil_de_ponto(), " do-hefesto"),
     _op("Touchpad", TOQUE_DO_TOUCHPAD, " do-hefesto"),
     _op("Função do teclado", simples(
@@ -363,9 +380,10 @@ MIOLO = f'''
     <div class="quadro estica nav2" data-quem="hefesto" data-campo="quem-navega"
          data-hef-alvo="atributo" data-hef-atributo="data-quem">
       <div class="nav-topo">
-        <span class="quadro-titulo" tabindex="0" data-dica="O controle vira mouse e teclado do computador. Em «Permitir navegação», você escolhe quem traduz.">Navegação</span>
+        <span class="quadro-titulo" tabindex="0" data-dica="Em «Permitir navegação», cada um liga sozinho. Com mais de um aceso, vale o da janela da frente.">Navegação</span>
       </div>
-      <div class="quadro-corpo">
+      <div class="quadro-corpo" data-steam="{STEAM_APAGADA}" data-campo="{CAMPO_DA_STEAM}"
+           data-hef-alvo="atributo" data-hef-atributo="data-steam">
         <div class="nav2-grade">
           <section class="nav2-botoes">
             <div class="sec2"><span class="so-hefesto">Os botões no computador</span><span class="so-steam">Os botões seguem a Steam</span></div>
@@ -393,16 +411,21 @@ SCRIPT = """<script>
 (() => {
   const nav = document.querySelector('.nav2');
   const quem = nav.querySelector('.seg.quem');
+  const corpo = nav.querySelector('.quadro-corpo');
   const acende = (grupo, botao) => grupo.querySelectorAll('button').forEach(b => {
     const on = b === botao;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', String(on));
   });
+  const acesa = v => quem.querySelector(`[value="${v}"]`).classList.contains('on');
   quem.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    nav.dataset.quem = b.value === 'steam' ? 'steam' : 'hefesto';
-    acende(quem, b);
+    const on = !b.classList.contains('on');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    nav.dataset.quem = acesa('uso-geral') ? 'hefesto' : acesa('steam') ? 'steam' : 'nenhum';
+    corpo.dataset.steam = acesa('steam') ? 'acesa' : 'apagada';
   });
   const escolha = nav.querySelector('.novo-gesto');
   const trava = () => escolha.querySelectorAll('.b-gesto').forEach(b => {
@@ -701,8 +724,9 @@ CSS = CSS_GLIFO + """
 .tab.ges2 td { height:29px }
 .tab.ges2 td.b { width:112px }
 .tab.ges2 .campo-linha { height:26px }
-.nav2[data-quem="hefesto"] .so-steam,.nav2[data-quem="steam"] .so-hefesto { display:none }
-.nav2[data-quem="steam"] .nav2-duas,.nav2[data-quem="steam"] .do-hefesto { opacity:.35;pointer-events:none }
+.nav2:not([data-quem="steam"]) .so-steam,.nav2[data-quem="steam"] .so-hefesto { display:none }
+.nav2:not([data-quem="hefesto"]) .nav2-duas,.nav2:not([data-quem="hefesto"]) .do-hefesto { opacity:.35;pointer-events:none }
+.nav2 [data-steam="apagada"] .com-steam { display:none }
 .fila2 { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:12px 16px;background:var(--app-bg); border:1px solid var(--border-sutil);border-radius:9px;flex:none }
 .fila2 > .btn,.fila2 .amarelo-padrao { height:38px;width:100%;text-decoration:none;white-space:nowrap }
 .padrao2 { position:relative;display:block }

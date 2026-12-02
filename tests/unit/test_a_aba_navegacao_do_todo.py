@@ -126,7 +126,7 @@ def test_os_tres_de_permitir_navegacao_cabem_numa_linha(pagina) -> None:
     """
     pagina.goto(MOCKUP.as_uri())
     m = pagina.evaluate("""() => {
-      const seg = document.querySelector('[role=radiogroup][aria-label="Permitir navegação"]');
+      const seg = document.querySelector('.seg.quem[aria-label="Permitir navegação"]');
       const op = seg.closest('.op2').getBoundingClientRect();
       const r = [...seg.querySelectorAll('button')].map(c => c.getBoundingClientRect());
       return {n: r.length, tops: [...new Set(r.map(b => Math.round(b.top)))],

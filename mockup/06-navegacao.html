@@ -472,8 +472,9 @@
 .tab.ges2 td { height:29px }
 .tab.ges2 td.b { width:112px }
 .tab.ges2 .campo-linha { height:26px }
-.nav2[data-quem="hefesto"] .so-steam,.nav2[data-quem="steam"] .so-hefesto { display:none }
-.nav2[data-quem="steam"] .nav2-duas,.nav2[data-quem="steam"] .do-hefesto { opacity:.35;pointer-events:none }
+.nav2:not([data-quem="steam"]) .so-steam,.nav2[data-quem="steam"] .so-hefesto { display:none }
+.nav2:not([data-quem="hefesto"]) .nav2-duas,.nav2:not([data-quem="hefesto"]) .do-hefesto { opacity:.35;pointer-events:none }
+.nav2 [data-steam="apagada"] .com-steam { display:none }
 .fila2 { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:12px 16px;background:var(--app-bg); border:1px solid var(--border-sutil);border-radius:9px;flex:none }
 .fila2 > .btn,.fila2 .amarelo-padrao { height:38px;width:100%;text-decoration:none;white-space:nowrap }
 .padrao2 { position:relative;display:block }
@@ -696,9 +697,10 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     <div class="quadro estica nav2" data-quem="hefesto" data-campo="quem-navega"
          data-hef-alvo="atributo" data-hef-atributo="data-quem">
       <div class="nav-topo">
-        <span class="quadro-titulo" tabindex="0" data-dica="O controle vira mouse e teclado do computador. Em «Permitir navegação», você escolhe quem traduz.">Navegação</span>
+        <span class="quadro-titulo" tabindex="0" data-dica="Em «Permitir navegação», cada um liga sozinho. Com mais de um aceso, vale o da janela da frente.">Navegação</span>
       </div>
-      <div class="quadro-corpo">
+      <div class="quadro-corpo" data-steam="apagada" data-campo="steam-permitida"
+           data-hef-alvo="atributo" data-hef-atributo="data-steam">
         <div class="nav2-grade">
           <section class="nav2-botoes">
             <div class="sec2"><span class="so-hefesto">Os botões no computador</span><span class="so-steam">Os botões seguem a Steam</span></div>
@@ -830,8 +832,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
           <section class="nav2-opcoes">
             <div class="sec2">Opções</div>
             <div class="nav2-ops">
-<div class="op2"><span class="op2-rot">Permitir navegação</span><div class="seg mini quem" role="radiogroup" aria-label="Permitir navegação"><button class="on" type="button" role="radio" aria-checked="true" value="interna" data-gesto="permitir-navegacao" data-campo="permitir-navegacao" data-hef-alvo="classe" data-hef-quando="interna" data-hef-atributo="aria-checked" data-dica="O controle navega as abas do Hefesto">Interna</button><button type="button" role="radio" aria-checked="false" value="steam" data-gesto="permitir-navegacao" data-campo="permitir-navegacao" data-hef-alvo="classe" data-hef-quando="steam" data-hef-atributo="aria-checked" data-dica="A Steam navega com o controle, no Big Picture">Steam</button><button type="button" role="radio" aria-checked="false" value="uso-geral" data-gesto="permitir-navegacao" data-campo="permitir-navegacao" data-hef-alvo="classe" data-hef-quando="uso-geral" data-hef-atributo="aria-checked" data-dica="O controle vira mouse e teclado do computador">Uso geral</button></div></div>
-<div class="op2 so-steam"><span class="op2-rot">Na Steam</span><div class="seg mini" role="radiogroup" aria-label="Na Steam"><button class="on" type="button" role="radio" aria-checked="true" value="big-picture" data-gesto="na-steam" data-campo="na-steam" data-hef-alvo="classe" data-hef-quando="big-picture" data-hef-atributo="aria-checked" data-dica="A Steam abre no Big Picture">Big Picture</button><button type="button" role="radio" aria-checked="false" value="padrao" data-gesto="na-steam" data-campo="na-steam" data-hef-alvo="classe" data-hef-quando="padrao" data-hef-atributo="aria-checked" data-dica="A Steam navega como está, sem o Big Picture">Steam padrão</button></div></div>
+<div class="op2"><span class="op2-rot">Permitir navegação</span><div class="seg mini quem" role="group" aria-label="Permitir navegação"><button class="on" type="button" aria-pressed="true" value="interna" data-gesto="permitir-navegacao" data-campo="permitir-interna" data-hef-alvo="classe" data-hef-atributo="aria-pressed" data-dica="O controle navega as abas do Hefesto">Interna</button><button type="button" aria-pressed="false" value="steam" data-gesto="permitir-navegacao" data-campo="permitir-steam" data-hef-alvo="classe" data-hef-atributo="aria-pressed" data-dica="A Steam navega com o controle, no Big Picture">Steam</button><button class="on" type="button" aria-pressed="true" value="uso-geral" data-gesto="permitir-navegacao" data-campo="permitir-uso-geral" data-hef-alvo="classe" data-hef-atributo="aria-pressed" data-dica="O controle vira mouse e teclado do computador">Uso geral</button></div></div>
+<div class="op2 com-steam"><span class="op2-rot">Na Steam</span><div class="seg mini" role="radiogroup" aria-label="Na Steam"><button class="on" type="button" role="radio" aria-checked="true" value="big-picture" data-gesto="na-steam" data-campo="na-steam" data-hef-alvo="classe" data-hef-quando="big-picture" data-hef-atributo="aria-checked" data-dica="A Steam abre no Big Picture">Big Picture</button><button type="button" role="radio" aria-checked="false" value="padrao" data-gesto="na-steam" data-campo="na-steam" data-hef-alvo="classe" data-hef-quando="padrao" data-hef-atributo="aria-checked" data-dica="A Steam navega como está, sem o Big Picture">Steam padrão</button></div></div>
 <div class="op2 do-hefesto"><span class="op2-rot">Perfil jogo - navegação</span><select class="campo-linha" data-gesto="point-and-click-perfil" data-campo="point-and-click-perfil" data-hef-alvo="valor" data-dica="O perfil que o point and click usa"><optgroup label="Moldes"><option value="molde:point_and_click" selected>Point and click</option><option value="molde:visual_novel">Visual novel</option><option value="molde:mouse">Mouse</option><option value="molde:mouse_e_teclado">Mouse e teclado</option></optgroup><optgroup label="Meus perfis" data-bloco="meus-perfis"></optgroup></select></div>
 <div class="op2 do-hefesto"><span class="op2-rot">Touchpad</span><select class="campo-linha" disabled data-dica="O toque no touchpad move o cursor" data-linha="touchpad_toque"><option selected>Movimento do cursor</option></select></div>
 <div class="op2 do-hefesto"><span class="op2-rot">Função do teclado</span><select class="campo-linha" data-gesto="teclado" data-campo="teclado-estado" data-hef-alvo="valor" data-dica="Quando o controle digita"><option>Só dentro do jogo</option><option selected>Só fora do jogo</option><option>Sempre</option><option>Desativado</option></select></div>
@@ -1027,16 +1029,21 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
 (() => {
   const nav = document.querySelector('.nav2');
   const quem = nav.querySelector('.seg.quem');
+  const corpo = nav.querySelector('.quadro-corpo');
   const acende = (grupo, botao) => grupo.querySelectorAll('button').forEach(b => {
     const on = b === botao;
     b.classList.toggle('on', on);
     b.setAttribute('aria-checked', String(on));
   });
+  const acesa = v => quem.querySelector(`[value="${v}"]`).classList.contains('on');
   quem.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    nav.dataset.quem = b.value === 'steam' ? 'steam' : 'hefesto';
-    acende(quem, b);
+    const on = !b.classList.contains('on');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', String(on));
+    nav.dataset.quem = acesa('uso-geral') ? 'hefesto' : acesa('steam') ? 'steam' : 'nenhum';
+    corpo.dataset.steam = acesa('steam') ? 'acesa' : 'apagada';
   });
   const escolha = nav.querySelector('.novo-gesto');
   const trava = () => escolha.querySelectorAll('.b-gesto').forEach(b => {

@@ -265,7 +265,8 @@ def test_17_o_daemon_conta_os_toques_de_todos_e_a_regra_nao_mexe_na_ligada() -> 
     interna.contar({P1: {}, P2: {}})
     interna.contar({P1: {"r1": 1}, P2: {"r1": 1}})
     assert interna.toques()[P1]["r1"] == 1 and interna.toques()[P2]["r1"] == 1
-    assert interna.bloco() == {"interna_ligada": True, "tipo": dono.TIPO_INTERNA, "foco": True}
+    assert interna.bloco() == {"interna_ligada": True, "tipo": dono.TIPO_INTERNA, "foco": True,
+                               "interna": True, "uso_geral": True}
 
 
 def test_18_o_definir_grava_a_ligada_no_mesmo_arquivo_e_o_tipo_nao_muda() -> None:

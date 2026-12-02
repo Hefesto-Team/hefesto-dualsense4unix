@@ -58,6 +58,7 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (
     soltar_o_que_o_controle_segurava,
     vestir_a_roupa,
 )
+from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import uso_geral_vale
 from hefesto_dualsense4unix.daemon.subsystems.poll import (
     BATTERY_DEBOUNCE_SEC,
     BATTERY_DELTA_THRESHOLD_PCT,
@@ -1697,16 +1698,15 @@ class Daemon:
         *,
         ligada: bool | None = None,
         tipo: str | None = None,
+        interna: bool | None = None,
+        uso_geral: bool | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga ou desliga a Navegação Interna, ou troca o tipo da lista.
+        """Liga ou desliga a Navegação Interna, troca o tipo, ou acende e apaga as pílulas
+        Interna e Uso geral de «Permitir navegação» (`navegacao.interna.set`).
 
-        A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01. O
-        interruptor «Status da navegação» no tipo Interna e a lista «Tipo de
-        navegação» chamam aqui (`navegacao.interna.set`). A Interna é da máquina
-        e não do perfil (`D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA`): trocar de
-        perfil não a desliga, e a flag de sessão guarda a escolha. A navegação NÃO mexe
-        no mouse: com os dois ligados, quem decide o R1 é o foco (D-20).
+        A Interna é da máquina e não do perfil (`D-2909-A-NAVEGACAO-INTERNA-E-DA-JANELA`), e a
+        flag de sessão guarda a escolha. Ligar a Interna NÃO mexe no mouse (D-20).
 
         Devolve o bloco ``navegacao`` do `state_full`. Tipo desconhecido levanta.
         """
@@ -1717,9 +1717,10 @@ class Daemon:
         if self._navegacao_interna is None:
             self._navegacao_interna = NavegacaoInterna.da_sessao()
         nav = self._navegacao_interna
-        nav.definir(ligada=ligada, tipo=tipo)
+        nav.definir(ligada=ligada, tipo=tipo, interna=interna, uso_geral=uso_geral)
         logger.info(
-            "navegacao_interna_pedida", ligada=ligada, tipo=tipo, origin=origin
+            "navegacao_interna_pedida", ligada=ligada, tipo=tipo, interna=interna,
+            uso_geral=uso_geral, origin=origin,
         )
         return dict(nav.bloco())
 
@@ -4707,7 +4708,7 @@ class Daemon:
 
             with passos.isolado("foco_da_supressao"):
                 self.seguir_o_foco_na_supressao()
-            emu_active = not self._emulation_suppressed
+            emu_active = not self._emulation_suppressed and uso_geral_vale(self)
             from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                 botoes_com_os_gatilhos,
                 botoes_para_o_teclado,
