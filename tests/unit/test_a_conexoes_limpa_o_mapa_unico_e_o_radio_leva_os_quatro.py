@@ -150,24 +150,46 @@ def test_b2_b4_a_sala_sem_rotulo_sem_procurar_e_sem_receptor_usb_no_adaptador() 
     assert a08.pergunta_de_esquecer({"nome": "Branco", "tipo": "controle"}) == "Esquecer Branco?"
 
 
-def test_b1_o_apoia_mostra_o_nome_e_o_cartao_tem_os_selos_sempre() -> None:
-    assert not hasattr(a08, "NINGUEM_APOIA")
-    mesa = [{"uniq": "aa:bb:cc:00:00:01", "nome": "Clara", "jogador": 1},
-            {"uniq": "aa:bb:cc:00:00:02", "nome": "Pedro", "jogador": 2}]
-    opcoes = a08.opcoes_do_apoio("aa:bb:cc:00:00:01", mesa, SimpleNamespace(controles={}))
-    rotulos = re.findall(r"<option[^>]*>([^<]*)</option>", opcoes)
-    assert rotulos == ["Clara", "Pedro"]
-    assert "Ninguém" not in opcoes
+def test_b1_o_cartao_nao_leva_o_apoia_e_a_fileira_ocupa_a_largura() -> None:
     selos = a08.html_dos_selos([("USB", True, "Pelo cabo (USB)"), ("bateria", False, "Bateria")])
     assert len(re.findall(r'class="gc-selo( on)?"', selos)) == 2
     assert selos.count('class="gc-selo on"') == 1
     texto = _html("08-conexoes.html")
-    cartoes = re.findall(r'<span class="gc-selos">(.*?)</span></span>', texto, re.S)
-    assert cartoes and all(c.count('class="gc-selo') == 6 for c in cartoes)
-    pe = re.search(r'<div class="gc-pe">(.*?)</div>', texto, re.S)
-    assert pe is not None
-    ordem = [pe.group(1).index(marca) for marca in ('class="gc-dono"', "gc-diag", "gc-apoio")]
-    assert ordem == sorted(ordem)
+    corpo = texto.split("</head>", 1)[-1]
+    assert "gc-apoio" not in texto and 'data-campo="apoio-opcoes"' not in corpo
+    cartoes = re.findall(r'<span class="gc-selos">(.*?)</span></span>', corpo, re.S)
+    assert cartoes and all(c.count('class="gc-selo') == 5 for c in cartoes)
+    assert not any(f'aria-label="{a08.NAO_APOIA}"' in c for c in cartoes)
+    pe = re.search(r'<div class="gc-pe">(.*?)</div>', corpo, re.S)
+    assert pe is not None and pe.group(1).index('class="gc-dono"') < pe.group(1).index("gc-diag")
+    assert ".gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)" in texto
+    assert ".ferramentas{display:grid;grid-auto-flow:column;" in texto
+    assert "grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)" in texto
+    fileira = re.search(r'<div class="ferramentas">(.*?)</div>', corpo, re.S)
+    assert fileira is not None
+    assert 'href="#acionador"' in fileira.group(1)
+    assert 'data-gesto="usar-como-botoes"' in fileira.group(1)
+    rotulos = [r.strip() for r in re.findall(r"</svg>([^<]+)</a>", fileira.group(1))]
+    assert rotulos == ["Mapear entradas", a08.USAR_COMO_BOTOES, "Mapa do controle",
+                       "Mapa das conexões"]
+
+
+def test_b1_o_usar_como_botoes_abre_no_aparelho_de_entrada(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    um = {"id": "046d:c31c", "tipo": a08.TIPO_ENTRADA, "nome": "Pedal"}
+    outro = {"id": "0c45:7403", "tipo": a08.TIPO_ENTRADA, "nome": "Teclado de um botão"}
+    sem = a08.botao_do_usar_como({"aparelhos": []})
+    assert 'class="btn usar-como apagado"' in sem and 'aria-disabled="true"' in sem
+    com = a08.botao_do_usar_como({"aparelhos": [um]})
+    assert 'class="btn usar-como"' in com and 'aria-disabled="false"' in com
+    assert 'href="#acionador"' in com and 'data-gesto="usar-como-botoes"' in com
+    assert a08.opcoes_de_acionador({"aparelhos": [um]}, None) == ""
+    assert a08.opcoes_de_acionador({"aparelhos": [um, outro]}, None).count("<option") == 2
+    monkeypatch.setattr(a08, "_CENA_NA_TELA", {"aparelhos": []})
+    monkeypatch.setattr(a08, "_RASCUNHO", None)
+    with pytest.raises(RuntimeError, match=a08.SEM_ACIONADOR):
+        a08.usar_como_botoes(None, {}, None)
+    assert a08.campos_do_acionador({"aparelhos": []})["acionador-nenhum"] == "sim"
 
 
 def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
@@ -184,6 +206,12 @@ def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
     texto = _html("08-conexoes.html")
     assert "data-tira=" in texto and 'class="p" data-dono=' in texto
     assert "function osCulpados(" in texto
+    assert a08.tipo_na_legenda("gamepad") == "controle"
+    assert a08.tipo_na_legenda("fone") == a08.tipo_na_legenda("caixa") == a08.TIPO_ACESSORIO
+    assert a08.tipo_na_legenda("mouse") == "mouse" and a08.tipo_na_legenda("webcam") == ""
+    assert 'data-legenda="' in texto and "l.getAttribute('data-legenda')" in texto
+    assert ".radio .ar-legenda button{display:none;" in texto
+    assert ".radio .ar-legenda button.a-vista{display:flex}" in texto
 
 
 def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:

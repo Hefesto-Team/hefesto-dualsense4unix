@@ -1874,7 +1874,13 @@ def aparelho_tipo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
 def usar_como_botoes(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Usar como botões de…»: arma a janela do acionador com o que o `maquina.json` já diz dele."""
     global _RASCUNHO
-    ap = _aparelho_na_tela(str(o.get("alvo") or ""))
+    pedido = str(o.get("alvo") or o.get("valor") or "")
+    if not pedido:
+        r = _rascunho_na_tela(_CENA_NA_TELA)
+        if r is None:
+            raise RuntimeError(SEM_ACIONADOR)
+        pedido = r.alvo
+    ap = _aparelho_na_tela(pedido)
     if ap.get("tipo") != TIPO_ENTRADA:
         raise ValueError(f"usar-como-botoes: {ap.get('id')!r} não é um aparelho de entrada")
     with _TRAVA_DO_RASCUNHO:
@@ -2534,8 +2540,8 @@ def html_da_grade_de_tipos() -> str:
 
 TIPO_ENTRADA = "entrada"
 SO_OCUPA_A_PORTA = frozenset({"webcam", TIPO_ENTRADA})
-USAR_COMO_BOTOES = "Usar como botões de…"
-DICA_DO_USAR_COMO = "As teclas dele viram botões de um controle"
+USAR_COMO_BOTOES = "Usar como botões"
+DICA_DO_USAR_COMO = "As teclas de um teclado, pedal ou botão USB viram botões de um controle"
 ACIONADOR_SEM_NOME = "Acionador USB"
 TITULO_DO_ACIONADOR = "{nome} · usar como botões de"
 DICA_DO_ACIONADOR = "Aperte uma tecla do acionador e clique no botão do controle em que a tecla cai"
@@ -2757,7 +2763,33 @@ def campos_do_acionador(cena: dict[str, Any]) -> dict[str, Any]:
         "acionador-brilho": css_do_brilho(r),
         "acionador-brilho-de-fora": css_do_brilho(r, tuple(ENTRADAS_DO_MODELO)),
         "acionador-desenho": (cena.get("colorway_de") or {}).get(r.controle, "") if r else "",
+        "acionador-qual": opcoes_de_acionador(cena, r),
+        "acionador-nenhum": "" if r is not None else "sim",
     }
+
+
+SEM_ACIONADOR = "Nenhum teclado, pedal ou botão USB ligado"
+
+
+def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
+    """As opções de «qual aparelho» da janela: uma por aparelho de entrada, e vazio com um só."""
+    linhas = _acionadores_da_cena(cena)
+    if len(linhas) < 2:
+        return ""
+    return "".join(
+        f'<option value="{_x(a["id"])}"{" selected" if r and str(a["id"]) == r.alvo else ""}>'
+        f'{_x(nome_na_conexoes(a) or ACIONADOR_SEM_NOME)}</option>' for a in linhas)
+
+
+def botao_do_usar_como(cena: dict[str, Any]) -> str:
+    """O botão «Usar como botões» da fileira da Gestão: abre a janela no aparelho de entrada
+    armado, ou no primeiro; sem aparelho de entrada ligado, fica apagado."""
+    nenhum = not _acionadores_da_cena(cena)
+    return (f'<a class="btn usar-como{" apagado" if nenhum else ""}" href="#acionador" '
+            f'aria-disabled="{str(nenhum).lower()}" data-gesto="usar-como-botoes" '
+            'data-campo="acionador-nenhum" data-hef-alvo="classe" data-hef-classe="apagado" '
+            f'data-hef-atributo="aria-disabled" title="{DICA_DO_USAR_COMO}">'
+            f'{_ic("botoes")} {USAR_COMO_BOTOES}</a>')
 
 
 def html_do_acionador(cena: dict[str, Any], desenho: str) -> str:
@@ -2770,6 +2802,8 @@ def html_do_acionador(cena: dict[str, Any], desenho: str) -> str:
         'aria-label="Usar o acionador como botões">'
         f'<div class="tn-topo"><span class="tn-tit" data-campo="acionador-titulo">'
         f'{_x(c["acionador-titulo"])}</span>'
+        '<select class="ac-qual" aria-label="Qual aparelho" data-gesto="usar-como-botoes" '
+        f'data-campo="acionador-qual" data-hef-alvo="html">{c["acionador-qual"]}</select>'
         '<select class="ac-quem" aria-label="De qual controle" data-campo="acionador-quem" '
         f'data-hef-alvo="html">{c["acionador-quem"]}</select>'
         '<a class="tn-x" href="#" data-dica="Fechar">\u00d7</a></div>'
@@ -3857,6 +3891,13 @@ LEGENDA_DAS_FAIXAS = (
     ("controle", "Controles"), ("celular", "Celular"), ("relogio", "Relógio"),
     (TIPO_ACESSORIO, CATEGORIA_ACESSORIO["legenda"]),
     ("wifi", "Wi-Fi"), ("teclado", "Teclado"), ("mouse", "Mouse"), ("ruido", "Ruído"))
+LEGENDA_DE_OUTRO_TIPO = {"gamepad": "controle", "fone": TIPO_ACESSORIO, "caixa": TIPO_ACESSORIO}
+
+
+def tipo_na_legenda(tipo: str) -> str:
+    """A pílula da legenda que diz o que é a faixa de `tipo`; vazio quando nenhuma diz."""
+    pilula = LEGENDA_DE_OUTRO_TIPO.get(tipo, tipo)
+    return pilula if any(pilula == t for t, _rotulo in LEGENDA_DAS_FAIXAS) else ""
 
 
 def _evitados_do_lugar(cena: dict[str, Any], lid: str) -> frozenset[int] | None:
@@ -4289,6 +4330,7 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
     if respiro:
         culpados += f' data-respira="{respiro}"'
     return (f'<div class="ar-linha" data-id="{_x(linha.id)}" data-tipo="{_x(linha.tipo)}" '
+            f'data-legenda="{_x(tipo_na_legenda(str(linha.tipo)))}" '
             f'data-briga="{_x(" ".join(linha.briga))}" data-quem="{_x(donos)}"{culpados} '
             f'tabindex="0" style="--cor:{_x(cor)}">{rot}{faixa}'
             f'<div class="ar-estado">{_o_ponto(linha)}</div></div>')
@@ -6307,7 +6349,6 @@ def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
         ("Mic", mic.texto == MIC_CHEGA, f"{mic.titulo}: {mic.texto[:1].lower()}{mic.texto[1:]}"),
         ("Som", som == SOM_LIGADO, f"{TITULO_DO_SOM}: {som[:1].lower()}{som[1:]}"),
         (TITULO_DO_VISTO, visto.estado == CERTO_NO_DIAGNOSTICO, f"{visto.titulo}: {visto.texto}"),
-        (TITULO_DO_APOIO, bool(apoia_o), f"Apoia o {apoia_o}" if apoia_o else NAO_APOIA),
     ]
     return html_dos_selos(selos)
 
@@ -6547,16 +6588,6 @@ DICA_DO_APOIO = "Os dois comandam o mesmo jogador; a vibração fica no principa
 def dica_do_numero_do_apoio(principal: str) -> str:
     """O que o «Apoio» do lugar do número diz: quem ele ajuda e o que não ganha."""
     return f"Apoia o {principal}: não ganha número nem controle no jogo"
-
-
-def caixa_do_apoio_no_cartao(opcoes: str = "") -> str:
-    """A caixa «Apoia» do cartão, ao lado do «Diagnóstico»: o nome de quem este controle apoia;
-    sem apoiar ninguém, o próprio nome, apagado."""
-    return (
-        f'<label class="btn gc-apoio" data-dica="{DICA_DO_APOIO}">'
-        f'{ICONES_DO_SELO[TITULO_DO_APOIO]}'
-        '<select data-gesto="apoio-de" data-campo="apoio-opcoes" data-hef-alvo="html" '
-        f'aria-label="Apoia o controle de">{opcoes}</select></label>')
 
 
 def _o_nome_na_lista(eu: dict[str, Any], nomes: dict[str, str] | None = None) -> str:
