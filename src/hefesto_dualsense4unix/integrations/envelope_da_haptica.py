@@ -20,6 +20,7 @@ from operator import mul
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventTopic
+from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DO_GATILHO_E_DA_HAPTICA_S
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -30,7 +31,7 @@ CANAIS_DO_ENDPOINT = 4
 
 JANELA_S = 0.02
 PASSO = 0.02
-INTERVALO_MINIMO_S = 1.0 / 50.0
+INTERVALO_MINIMO_S = TETO_DO_GATILHO_E_DA_HAPTICA_S
 PERIODO_DA_BATIDA_S = 0.25
 SILENCIO_S = 0.5
 

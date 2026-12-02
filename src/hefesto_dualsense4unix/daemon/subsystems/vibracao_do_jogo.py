@@ -29,12 +29,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventTopic
+from hefesto_dualsense4unix.core.ritmo_do_fio import TETO_DA_VIBRACAO_S
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 PERIODO_DA_BATIDA_S = 0.25
-INTERVALO_MINIMO_S = 1.0 / 60.0
+INTERVALO_MINIMO_S = TETO_DA_VIBRACAO_S
 
 _ATRIBUTO = "_vibracao_do_jogo_vista"
 _TRAVA_DA_CRIACAO = threading.Lock()

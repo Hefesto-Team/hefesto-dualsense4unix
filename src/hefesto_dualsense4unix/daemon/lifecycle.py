@@ -26,6 +26,7 @@ from hefesto_dualsense4unix.core.ds_output_report import (
 )
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.core.numeros_da_sony import ROUPA_PADRAO, roupa_normalizada
+from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.taxa_do_laco import DEFAULT_POLL_HZ, orcamento_do_tique_s
 from hefesto_dualsense4unix.daemon import passos_do_laco as _passos_do_laco
 from hefesto_dualsense4unix.daemon.battery_journal import (
@@ -5143,7 +5144,7 @@ class _HubAusente:
 HUB_AUSENTE = _HubAusente()
 
 
-INTERVALO_MINIMO_DA_VOLTA_S = 0.004
+INTERVALO_MINIMO_DA_VOLTA_S = PISO_DA_VOLTA_S
 
 
 JANELA_DO_MEDIDOR_DO_TIQUE: Final[int] = 512

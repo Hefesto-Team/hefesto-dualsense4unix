@@ -2819,3 +2819,25 @@ disco. Densifique os dois lados em `_com_os_gatilhos` (o que o código fazia at�
 `except Exception: return` de `_guardar_no_perfil` (o que o código fazia até
 06/09) — o caso 7 reprova nos QUATRO lugares em que ele fala.
 ~~~~
+
+## ritmo_do_fio
+
+`src/hefesto_dualsense4unix/core/ritmo_do_fio.py (docstring do módulo)`. Os três intervalos que o fio do controle repete em módulos diferentes (01/12/2026).
+
+~~~~text
+Os valores são os que já valiam em cada módulo; este arquivo só lhes deu o dono.
+
+* Vibração do jogo, 1/60 s (`TETO_DA_VIBRACAO_S`): no máximo 60 pares de motor por segundo por controle, a mesma
+  conta do laço de leitura (`DEFAULT_POLL_HZ = 60`, `daemon/lifecycle.py`). O que o teto atrasa fica pendente e
+  sai no tique seguinte, e o último valor, sobretudo o zero, sempre chega (`daemon/subsystems/vibracao_do_jogo.py`).
+* Gatilho e háptica do jogo, 1/50 s (`TETO_DO_GATILHO_E_DA_HAPTICA_S`): no máximo 50 eventos por segundo por lado.
+  É a janela de 20 ms do envelope da háptica (`JANELA_S` e `PASSO`, 0,02 s em `integrations/envelope_da_haptica.py`),
+  e o gatilho (`daemon/subsystems/gatilho_do_jogo.py`) usa o mesmo teto. A árvore não registra por que o rumble é 60
+  e estes dois são 50: o dono guarda os dois como estão, e quem quiser unificar mede antes.
+* Piso de uma volta, 4 ms (`PISO_DA_VOLTA_S`): o intervalo de serviço do endpoint de saída do DualSense no cabo
+  (`bInterval 6` em USB High Speed, 2^5 x 125 us = 4,00 ms; `docs/protocol/driver-hid-playstation.md`, «Cabo: 250
+  Hz»), que é também o espaço entre dois relatórios de entrada no cabo (`HZ_DO_CABO = 250`). Escrever mais depressa
+  só enfileira pedido no controlador USB compartilhado (`PISO_DE_ESCRITA_DO_CABO_SEC`, A-VIBRACAO-DO-JOGO-NAO-ESPERA-
+  O-SONO-DA-VOLTA-01); publicar um estado do mesmo controle em menos de 4 ms não diz nada novo
+  (`INTERVALO_MINIMO_DA_VOLTA_S` do fio de entrada e `INTERVALO_MINIMO_S` do servidor DSU).
+~~~~
