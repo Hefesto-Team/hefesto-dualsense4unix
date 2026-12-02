@@ -350,7 +350,6 @@ ABRE_A_GAVETA = r"""
   const t = document.createElement('style');
   t.textContent = '.radio .painel{transition:none !important}';
   document.head.appendChild(t);
-  document.querySelector('.radio .abre-lugar[data-alvo="L3"]').click();
   const b = document.querySelector('.radio .linha .menu-da-linha[data-alvo="nao-conectou-L3-P5"]');
   b.scrollIntoView({block: 'center'});
   b.click();
@@ -394,9 +393,11 @@ O_CONECTAR_E_OUTRA_CAIXA = r"""
   document.getElementById('rd-b-conectar').click();
   window.__antes = [...document.querySelectorAll('#rd-painel .op[aria-pressed="true"]')]
     .map(function(o){ return o.dataset.alvo; });
-  // a caixa que se abre com o painel já aberto: a coluna dos «⋮» da caixa nasce depois do painel
-  document.querySelector('.radio .abre-lugar[data-alvo="L3"]').click();
+  // a caixa que se reabre com o painel já aberto: a coluna dos X da caixa nasce depois do painel
+  const seta = document.querySelector('.radio .abre-lugar[data-alvo="L3"]');
+  seta.click(); seta.click();
   const topo = document.querySelector('.radio .sala .lugar[data-id="L2"] .lugar-topo');
+  topo.scrollIntoView({block: 'center'});
   const q = topo.getBoundingClientRect();
   let alvo = null;
   for (let x = q.right - 8; x > q.left + 40 && !alvo; x -= 6) {
@@ -464,7 +465,7 @@ def test_com_o_conectar_aberto_a_caixa_de_outro_adaptador_muda_o_alvo(tmp_path: 
     assert f["antes"] != ["L2"], f
     assert (f["aberto"], f["tipo"], f["depois"]) == (True, "conectar", ["L2"]), f
     assert f["no_ponto_do_menu"] is True, f"o «⋮» está por baixo de {f['no_ponto']!r}: {f}"
-    assert f["outra_linha"] == ["menu", "Acessório"], f
+    assert f["outra_linha"] == ["menu", "Esquecer Acessório?"], f
 
 
 def test_mordida_com_o_painel_na_borda_o_menu_da_linha_fica_por_baixo(tmp_path: Path) -> None:
@@ -481,9 +482,9 @@ def test_mordida_sem_a_caixa_que_escolhe_o_clique_so_fecha_o_painel(tmp_path: Pa
 
 def test_a_gaveta_tem_o_tamanho_do_que_mostra_e_mora_ao_lado_da_linha(tmp_path: Path) -> None:
     """A cura 4 (foto 13): a gaveta do «⋮» era a seção inteira, vazia, com o nome solto e um
-    botão. Agora: do tamanho do que mostra, na altura da linha e à esquerda do «⋮» (a coluna dos
-    «⋮» das outras linhas fica livre), com o estado do aparelho, e o que apaga é vermelho com
-    letra branca.
+    botão. Agora: do tamanho do que mostra, na altura da linha e à esquerda do X (a coluna dos
+    X das outras linhas fica livre), e o que apaga é vermelho com letra branca. O estado do
+    aparelho fica na linha, e o balão é o nome e um botão só (02/12/2026).
 
     MORDIDA: :func:`test_mordida_sem_a_gaveta_na_linha_o_usuario_volta_ao_canto`.
     """
@@ -492,7 +493,7 @@ def test_a_gaveta_tem_o_tamanho_do_que_mostra_e_mora_ao_lado_da_linha(tmp_path: 
     assert f["largura"] <= 340 and f["altura"] <= 160, f"maior que o que mostra: {f}"
     assert f["perto_da_linha"] and f["a_esquerda_do_menu"], f
     assert f["menus"] >= 3 and f["menus_livres"] == f["menus"], f"cobre «⋮» de outras: {f}"
-    assert f["estado"].startswith(a08_tela.NAO_CONECTOU), f
+    assert f["estado"] == "", f"o balão do X é o nome e um botão só (02/12/2026): {f}"
     assert f["cor_do_estado"] != "rgb(255, 85, 85)", f"texto vermelho na gaveta: {f}"
     assert f["botoes"] == [[a08_tela.TIRAR_A_LINHA, "rgb(255, 85, 85)", "rgb(255, 255, 255)"]], f
 
