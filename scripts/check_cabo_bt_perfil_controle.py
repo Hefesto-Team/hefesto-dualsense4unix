@@ -37,7 +37,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                      "prazo-da-atualizacao", "voltar-a-anterior")},
     **{gesto: "os primeiros passos de quem acabou de instalar (as permissões, a versão do Hefesto "
               "e as entradas USB) — é do computador, nunca do controle"
-       for gesto in ("bv-ir", "bv-voltar", "bv-seguir", "bv-depois", "bv-sem-faixa", "bv-canal",
+       for gesto in ("bv-ir", "bv-voltar", "bv-seguir", "bv-depois", "bv-canal",
                      "bv-calada", "bv-tentar", "bv-gravar-entrada", "bv-anotar-entrada",
                      "bv-medir",
                      "bv-fechar-entradas", "bv-medi-todas")},
