@@ -55,6 +55,7 @@ from hefesto_dualsense4unix.daemon.subsystems.diario_do_corpo import (
 from hefesto_dualsense4unix.daemon.subsystems.entradas_do_controle import entradas_do_daemon
 from hefesto_dualsense4unix.daemon.subsystems.intensidade_da_cena import IntensidadeDaCena
 from hefesto_dualsense4unix.integrations.classe_do_rumble import calado
+from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     QUEDA_NO_MOTOR,
     QUEDA_PASSOU_DO_PRAZO,
@@ -3614,7 +3615,7 @@ CANAIS_DO_MAIS_NOVO = frozenset({"luz", "leds"})
 ESTALOS_GUARDADOS = 16
 SOM_DO_RECORTE = "recorte"
 JANELA_DO_ESTALO_S = 0.05
-TAXA_DE_FORA = 48000
+TAXA_DE_FORA = TAXA_DE_ENTRADA
 FONTE_DE_FORA = "de_fora"
 FONTE_DO_SOM_NO_CORPO = "som_no_corpo"
 ADIANTE_S = FOLGA_DA_CONTINUA_S

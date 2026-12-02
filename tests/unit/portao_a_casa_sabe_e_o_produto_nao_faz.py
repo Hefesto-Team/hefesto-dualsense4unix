@@ -1673,7 +1673,7 @@ _SEM_CAMINHO_HOJE: dict[str, str] = {
         "(A-PONTE-SE-OTIMIZA-ATE-QUATRO-NO-ULTRA-NUM-ADAPTADOR-01). "
         "O caminho se perde no governador do rádio, que ainda corta a ponte inteira: o "
         "`DEGRAU_DO_MEIO_LIGADO` nasceu `False` "
-        "em `src/hefesto_dualsense4unix/integrations/radio_da_mesa.py:644` "
+        "em `src/hefesto_dualsense4unix/integrations/radio_da_mesa.py:643` "
         "(`DEGRAU_DO_MEIO_LIGADO`) até a "
         "máquina de teste de quatro com ponte. Fecha quando a medida ligar o degrau e o "
         "governador chamar esta ordem."

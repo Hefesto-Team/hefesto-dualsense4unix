@@ -100,6 +100,7 @@ rapido|numeros-da-sony-morde|pytest|tests/unit/test_os_numeros_da_sony_tem_um_do
 rapido|numeros-da-sony-na-arvore|pytest|tests/unit/test_os_numeros_da_sony_na_arvore.py|src/** tests/unit/test_os_numeros_da_sony_na_arvore.py tests/unit/test_os_numeros_da_sony_tem_um_dono.py
 rapido|numeros-dos-reports|py|scripts/check_numeros_dos_reports.py|src/** scripts/check_numeros_dos_reports.py
 rapido|numeros-dos-reports-morde|pytest|tests/unit/test_os_numeros_dos_reports_tem_um_dono.py|scripts/check_numeros_dos_reports.py tests/unit/test_os_numeros_dos_reports_tem_um_dono.py
+rapido|o-fio-tem-um-dono|pytest|tests/unit/test_o_fio_tem_um_dono.py|src/** tests/unit/test_o_fio_tem_um_dono.py
 rapido|docstring-longa|py|scripts/check_docstring_longa.py|src/** tests/** scripts/** docs/data/a-catraca-da-docstring-longa.json
 rapido|docstring-longa-morde|pytest|tests/unit/test_a_docstring_longa_so_desce.py tests/unit/test_a_docstring_de_teste_fica_no_contrato.py|scripts/check_docstring_longa.py scripts/cortar-docstring.py scripts/o-texto-enxuto.py scripts/catraca.py pyproject.toml tests/unit/test_a_docstring_longa_so_desce.py tests/unit/test_a_docstring_de_teste_fica_no_contrato.py
 rapido|texto-enxuto|py|scripts/o-texto-enxuto.py --conferir --mudados|@sempre

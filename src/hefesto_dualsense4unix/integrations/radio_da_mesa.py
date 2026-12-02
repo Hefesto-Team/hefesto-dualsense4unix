@@ -122,6 +122,7 @@ from hefesto_dualsense4unix.integrations.ar_do_adaptador import (
     NIVEL_MEDIO,
 )
 from hefesto_dualsense4unix.integrations.conexao_zumbi import adaptadores_na_mesa
+from hefesto_dualsense4unix.integrations.haptica_bt import HZ_DA_PONTE
 from hefesto_dualsense4unix.integrations.mesa_de_radio import (
     Adaptador,
     adaptadores_bluetooth,
@@ -372,8 +373,6 @@ QUEDA_PASSOU_DO_PRAZO = "passou_do_prazo"
 
 VALIDADE_DA_PORTA_S = 30.0
 _PORTA_LIDA: dict[str, tuple[float, bool]] = {}
-
-HZ_DA_PONTE = 93.75
 
 FATIAS_DA_PONTE = 3
 
