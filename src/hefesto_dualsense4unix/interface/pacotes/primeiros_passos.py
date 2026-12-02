@@ -110,6 +110,27 @@ def faltam(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> int
     return int(reinicio) + int(entradas)
 
 
+FALTA_MEDIR = "Falta medir as entradas USB"
+FALTA_MEDIR_E_REINICIAR = "Falta medir as entradas USB e reiniciar"
+
+
+def o_que_falta_na_jogar(registro: rdi.Registro | None, marca: Marca | None, boot: str) -> str:
+    """A frase da seção de abertura da Jogar, ou ``""`` quando a seção some.
+
+    A seção nasce do «Fazer depois» (a mesma marca da faixa) e fica até as entradas serem medidas;
+    o «Já medi todas» conta. O reinício pendente entra na frase e não segura a seção.
+    """
+    if marca is None or not marca.faixa or marca.entradas:
+        return ""
+    reinicio = registro is not None and bool(registro.reinicio_pendente(boot))
+    return FALTA_MEDIR_E_REINICIAR if reinicio else FALTA_MEDIR
+
+
+def falta_na_jogar() -> str:
+    """:func:`o_que_falta_na_jogar` sobre o registro, a marca e o boot de agora."""
+    return o_que_falta_na_jogar(rdi.ler(), ler_a_marca(), rdi.boot_de_agora())
+
+
 def marcar(*, faixa: bool | None = None, entradas: bool | None = None,
            visto: bool = False) -> Marca:
     """Muda só o que veio; com ``visto``, o registro de agora entra na marca."""
