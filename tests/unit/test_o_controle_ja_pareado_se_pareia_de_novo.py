@@ -245,6 +245,9 @@ def test_o_balao_do_esquecer_pergunta_pelo_nome_e_tem_um_botao_so() -> None:
     botoes = re.findall(r"<button [^>]*>", corpo)
     assert len(botoes) == 1 and 'data-gesto="confirmar-esquecer"' in botoes[0], botoes
     assert a08.ESQUECER in corpo and "Procurar" not in corpo
+    sem_nome = {"id": "x", "tipo": "controle", "nome": "", "cor_nome": ""}
+    assert a08.pergunta_de_esquecer(sem_nome) == "Esquecer este controle?"
+    assert a08.pergunta_de_esquecer({**sem_nome, "cor_nome": "White"}) == "Esquecer White?"
 
 
 def test_o_procurar_so_mora_no_painel_do_conectar() -> None:
