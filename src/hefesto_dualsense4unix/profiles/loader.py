@@ -1984,11 +1984,12 @@ def _talvez_semear_jogos() -> None:
 
 
 def _semear_os_jogos_se_a_biblioteca_mudou() -> None:
-    """A assinatura das bibliotecas mudou: semeia e reaponta; best-effort sempre."""
+    """A biblioteca mudou: semeia e reaponta com uma leitura do censo só; best-effort sempre."""
     global _assinatura_da_biblioteca_vista
     try:
         from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
             assinatura_das_bibliotecas,
+            uma_leitura_das_chaves_de_janela,
         )
         from hefesto_dualsense4unix.integrations.jogos_locais import (
             assinatura_da_biblioteca,
@@ -2003,8 +2004,9 @@ def _semear_os_jogos_se_a_biblioteca_mudou() -> None:
         )
         if assinatura == _assinatura_da_biblioteca_vista:
             return
-        semear_perfis_dos_jogos()
-        reapontar_perfis_com_chave_de_executavel()
+        with uma_leitura_das_chaves_de_janela():
+            semear_perfis_dos_jogos()
+            reapontar_perfis_com_chave_de_executavel()
         _assinatura_da_biblioteca_vista = assinatura
     except Exception as exc:
         logger.warning(
