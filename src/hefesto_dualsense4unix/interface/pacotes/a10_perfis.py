@@ -68,6 +68,7 @@ from typing import Any
 
 from hefesto_dualsense4unix.app import gui_prefs as _prefs
 from hefesto_dualsense4unix.app.actions import perfis_web as _tela
+from hefesto_dualsense4unix.core.jogadores_na_mesa import e_jogador_da_mesa
 from hefesto_dualsense4unix.integrations.jogos_locais import LANCADOR_DIRETO
 from hefesto_dualsense4unix.profiles import jogo_desinstalado as _catalogo
 from hefesto_dualsense4unix.profiles.jogo_desinstalado import (
@@ -1695,7 +1696,7 @@ def _com_o_estilo(prof: Any, estilo: Any, mesa: list[dict[str, Any]]) -> tuple[A
             jogador = int(controle.get("jogador"))  # type: ignore[arg-type]
         except (TypeError, ValueError):
             continue
-        if not uniq or not 1 <= jogador <= 4:
+        if not uniq or not e_jogador_da_mesa(jogador):
             continue
         if jogador in lugares and lugares[jogador] != uniq:
             raise RuntimeError(

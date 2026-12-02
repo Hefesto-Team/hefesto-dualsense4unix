@@ -19,6 +19,7 @@ from pydantic import (
     model_validator,
 )
 
+from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -1556,9 +1557,16 @@ def chave_do_jogador(numero: int) -> str:
     return f"{PREFIXO_DO_JOGADOR_NO_ARQUIVO}{numero}"
 
 
+DIGITOS_DOS_JOGADORES: Final = "".join(map(str, NUMEROS_DOS_JOGADORES))
+
+
 def jogador_da_chave(chave: str) -> int | None:
     """O jogador (1 a 4) de uma chave de :func:`chave_do_jogador`; `None` para qualquer outra."""
-    if len(chave) == 12 and chave.startswith(PREFIXO_DO_JOGADOR_NO_ARQUIVO) and chave[-1] in "1234":
+    if (
+        len(chave) == 12
+        and chave.startswith(PREFIXO_DO_JOGADOR_NO_ARQUIVO)
+        and chave[-1] in DIGITOS_DOS_JOGADORES
+    ):
         return int(chave[-1])
     return None
 
@@ -1588,11 +1596,11 @@ def perfil_para_compartilhar(
     for chave, secao in controles.items():
         mac = norm_mac(str(chave)) or ""
         n = numeros.get(mac) or jogador_da_chave(mac)
-        if n is not None and 1 <= n <= 4 and n not in por_jogador:
+        if n is not None and e_jogador_da_mesa(n) and n not in por_jogador:
             por_jogador[n] = secao
         else:
             sem_numero.append(secao)
-    livres = [n for n in (1, 2, 3, 4) if n not in por_jogador]
+    livres = [n for n in NUMEROS_DOS_JOGADORES if n not in por_jogador]
     for n, secao in zip(livres, sem_numero, strict=False):
         por_jogador[n] = secao
     saida["controllers"] = {chave_do_jogador(n): copy.deepcopy(por_jogador[n])

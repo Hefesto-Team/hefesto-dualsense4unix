@@ -17,6 +17,7 @@ import contextlib
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final
 
+from hefesto_dualsense4unix.core.jogadores_na_mesa import JOGADORES_NA_MESA
 from hefesto_dualsense4unix.daemon.servidor_dsu import ServidorDsu, SlotDsu
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -26,7 +27,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 INTERVALO_DA_TABELA_S: Final = 0.1
-SLOTS: Final = 4
+SLOTS: Final = JOGADORES_NA_MESA
 
 
 def montar_a_tabela(
