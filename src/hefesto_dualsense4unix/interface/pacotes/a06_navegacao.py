@@ -675,13 +675,13 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     }
 
 
-from hefesto_dualsense4unix.integrations.uinput_mouse import (  # noqa: E402
-    DEFAULT_MOUSE_SPEED,
+from hefesto_dualsense4unix.core.limites_do_mouse import (  # noqa: E402
     MOUSE_SPEED_MAX,
     MOUSE_SPEED_MIN,
     SCROLL_SPEED_MAX,
     SCROLL_SPEED_MIN,
 )
+from hefesto_dualsense4unix.integrations.uinput_mouse import DEFAULT_MOUSE_SPEED  # noqa: E402
 
 from . import gesto  # noqa: E402
 
