@@ -309,7 +309,7 @@ promovidos a ALTA; o byte 4 (fone) segue MÉDIA.
 > `0x7F` (fone) e `0x40` (microfone). Um comentário negava a fonte que o outro
 > citava, e nenhum dos dois apontava para um arquivo que alguém pudesse abrir.
 >
-> **Curado hoje**, sem tocar em lógica: `core/ds_output_report.py:54-54`. O
+> **Curado hoje**, sem tocar em lógica: `core/ds_output_report.py:57-57`. O
 > texto de 01/08 ficou visível ali dentro, riscado por nota, não por deleção.
 >
 > **O grau, agora explícito** — e ele se parte em dois no byte 4, que é o
