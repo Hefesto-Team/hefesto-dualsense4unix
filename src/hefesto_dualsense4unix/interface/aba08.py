@@ -711,15 +711,6 @@ def _o_apoio_da_cena(c):
     return APOIO_NA_CENA.get(c["pref"]) if c.get("conectado", True) else None
 
 
-DONOS_DA_CENA = {"p1": "Vermelhinho"}
-
-
-def _o_dono_da_cena(c):
-    if not c.get("conectado", True):
-        return ""
-    return DONOS_DA_CENA.get(c["pref"]) or c["nome"]
-
-
 def _selos_da_cena(c):
     return _pacote08.html_dos_selos([
         (c["via"], True, _pacote08.fala_da_via(c["via"])),
@@ -799,7 +790,7 @@ def linha_do_controle(c):
             </div>
             <div class="gc-pe">
               <input class="gc-dono" type="text" data-gesto="dono-renomear" data-campo="dono" data-hef-alvo="valor"
-                     value="{_o_dono_da_cena(c)}" placeholder="Nome" maxlength="24" spellcheck="false"
+                     value="" placeholder="Nome" maxlength="24" spellcheck="false"
                      aria-label="Nome de quem joga com este controle" title="{DONO_DICA}">
               <a class="btn gc-diag" href="#diagnostico" data-gesto="diagnostico" data-v="{c.get("uniq", "")}" data-dica="Procura e corrige os problemas deste controle">{_pacote08.ICONES_DO_SELO["Diagnóstico"]}<span>Diagnóstico</span></a>
             </div>
@@ -1664,7 +1655,6 @@ _FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "
 
 
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
-NOMES_DADOS_NA_CENA = {"P1": "Vermelhinho", "P2": "Azul", "P4": "Branco"}
 
 
 QUEM_RECEBE_NO_DESENHO = tuple((f"aabbcc0000c{c['jogador']}", c["nome"]) for c in MESA)
@@ -1798,8 +1788,7 @@ def _cena_do_desenho() -> dict:
         ligado = linha.get("h", "")
         aparelhos.append({
             "id": linha["id"], "tipo": linha["a"], "lugar": linha["c"],
-            "nome": (NOMES_DADOS_NA_CENA.get(linha["id"], "") if linha["a"] == "controle"
-                     else linha["nome"]),
+            "nome": "" if linha["a"] == "controle" else linha["nome"],
             "rotulo": f"Player {i + 1}" if linha["a"] == "controle" else linha["nome"],
             **({"cor": linha["b"], "cor_nome": linha["g"]}
                if linha["id"] not in _JOGADORES_DA_MESA else _plastico_da_mesa(_JOGADORES_DA_MESA[linha["id"]])),

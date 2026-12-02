@@ -3387,7 +3387,7 @@ def _o_menu(ap: dict[str, Any]) -> str:
     """O X da linha: abre o balão curto do «Esquecer» (ou do «Tirar esta linha»)."""
     if not _tem_menu(ap):
         return ""
-    nome = nome_na_conexoes(ap) or str(ap.get("rotulo") or "")
+    nome = _quem_se_esquece(ap)
     verbo = ESQUECER if _pode_esquecer(ap) else TIRAR_A_LINHA
     dica = f"{verbo} {nome}".strip() if _pode_esquecer(ap) else verbo
     return (f'<button class="menu-da-linha" title="{_x(dica)}" aria-label="{_x(dica)}" '
@@ -3662,9 +3662,16 @@ def _moldes_de_pergunta(cena: dict[str, Any]) -> str:
     return "".join(moldes)
 
 
+def _quem_se_esquece(ap: dict[str, Any]) -> str:
+    """O nome na frase do esquecer; o controle sem nome nem cor sabida é «este controle»."""
+    if ap.get("tipo") == "controle" and not (ap.get("nome") or ap.get("cor_nome")):
+        return "este controle"
+    return nome_na_conexoes(ap) or str(ap.get("rotulo") or "")
+
+
 def pergunta_de_esquecer(ap: dict[str, Any]) -> str:
     """«Esquecer Branco?»: o título do balão do X, e mais nada."""
-    nome = nome_na_conexoes(ap) or str(ap.get("rotulo") or "")
+    nome = _quem_se_esquece(ap)
     return f"{ESQUECER} {nome}?" if nome else f"{ESQUECER}?"
 
 
