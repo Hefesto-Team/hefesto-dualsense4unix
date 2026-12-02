@@ -106,6 +106,18 @@ def test_o_movimento_e_curto_e_so_com_quem_aceita(chave: str) -> None:
         assert 120 <= int(ms) <= 250
 
 
+def test_a_chegada_da_aba_da_casa_acaba_cedo() -> None:
+    """Sem composição, cada quadro de qualquer animação da chegada repinta o miolo inteiro.
+
+    Medido em 01/12/2026 (WebKit sem GPU, 30 chegadas em 01, 04 e 08): 380 ms de chegada custavam
+    +127 ms de processador por aba; 250 ms, +89 ms.
+    """
+    casa = mv.DIRECOES[mv.DIRECAO_DA_CASA]
+    fim = max(casa.chegada_ms + 4 * casa.degrau_ms, casa.sublinha_ms, casa.acende_ms)
+    assert fim <= mv.JANELA_DA_CHEGADA_MS, f"a chegada da aba dura {fim} ms"
+    assert casa.degrau_ms > 0, "os quadros chegam um depois do outro (escolha de 01/12/2026)"
+
+
 def test_a_janela_que_nasce_aberta_nao_some() -> None:
     """Toda `.tela-nova` que uma página abre sem `:target` está fora da regra que a apaga."""
     abertas: set[str] = set()
