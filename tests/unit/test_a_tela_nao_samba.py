@@ -425,12 +425,16 @@ def test_o_tique_nao_enfileira_com_a_ponte_lenta() -> None:
 def test_a_fita_nao_e_trocada_com_um_chip_em_voo() -> None:
     """A fita é o caso EXTREMO do bloco: a fita troca o próprio nó, não o miolo.
 
-    Medida na 03: a Jogar não tem fita (D-2810-AS-ABAS-DOS-CONTROLES-NA-JOGAR).
+    A barra dos controles saiu do desenho em 02/12/2026; o pintor segue servindo a página que
+    ainda a tem, e a régua põe a fita de antes na 03 para medir a guarda.
     """
     fora = _no_webkit(
         "",
         [{"fita": '<div class="fita">a fita nova</div>'}] * 3,
-        preparo=("(function(){const f=document.querySelector('.fita');"
+        preparo=("(function(){let f=document.querySelector('.fita');"
+                 "if(!f){f=document.createElement('div');f.className='fita';"
+                 "f.innerHTML='<span class=\"chip plastico\">P1</span>';"
+                 "document.querySelector('.fita-linha').after(f);}"
                  "f.firstElementChild.classList.add('hef-em-voo');})()"),
         raiz="document.querySelector('.fita').parentElement",
         pagina="03-gatilhos.html",
