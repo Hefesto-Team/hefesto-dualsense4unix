@@ -2,7 +2,7 @@
 """check_catalogos_do_perfil.py: um catálogo do perfil, escrito à mão, fora do dono.
 
 O perfil guarda escolhas de listas fechadas (alvos e momentos, bases da luz, padrões dos motores,
-selos da coluna Atenção). Cada tela e cada motor que reescreve a lista em tupla, lista ou conjunto
+selos da coluna Atenção, curvas do analógico). Cada tela e cada motor que reescreve a lista em tupla, lista ou conjunto
 literal envelhece calado: a chave nova some do perfil ao reler, ou a tela oferece o que o perfil
 recusa. Reprova, em `src/**/*.py`, todo literal de strings que traga todas as chaves de um catálogo,
 menos uma no máximo, fora do módulo dono. O que a tela precisa é importar (ou derivar por
@@ -32,9 +32,10 @@ class Catalogo(NamedTuple):
 
 
 def catalogos_do_produto(raiz: Path) -> dict[str, Catalogo]:
-    """Os catálogos, lidos dos donos: o schema, o módulo dos padrões e o painel da Jogar."""
+    """Os catálogos, lidos dos donos: o schema, os padrões, o painel da Jogar e as curvas."""
     sys.path.insert(0, str(raiz / "src"))
     from hefesto_dualsense4unix.app.actions.jogar import painel
+    from hefesto_dualsense4unix.core import curva_do_analogico
     from hefesto_dualsense4unix.profiles import padroes_dos_motores, schema
 
     def donos(*modulos: str) -> frozenset[str]:
@@ -51,6 +52,8 @@ def catalogos_do_produto(raiz: Path) -> dict[str, Catalogo]:
             frozenset(padroes_dos_motores.ESCOLHAS), donos("profiles/padroes_dos_motores.py")),
         "selos da coluna Atenção": Catalogo(
             frozenset(painel.ORDEM_DA_GRAVIDADE), donos("app/actions/jogar/painel.py")),
+        "curvas do analógico": Catalogo(
+            frozenset(curva_do_analogico.CURVAS), donos("core/curva_do_analogico.py")),
     }
 
 
@@ -64,8 +67,20 @@ def _strings_do_literal(no: ast.AST) -> list[str] | None:
     return [e.value for e in elementos if isinstance(e, ast.Constant)]
 
 
+def _pode_ter_copia(texto: str, catalogos: Mapping[str, Catalogo]) -> bool:
+    """Se o texto cita entre aspas chaves bastantes de algum catálogo (o atalho antes do `ast`)."""
+    for catalogo in catalogos.values():
+        piso = max(MINIMO_DE_CHAVES, len(catalogo.chaves) - FALTAM_NO_MAXIMO)
+        citadas = sum(1 for c in catalogo.chaves if f'"{c}"' in texto or f"'{c}'" in texto)
+        if citadas >= piso:
+            return True
+    return False
+
+
 def copias_no_texto(texto: str, catalogos: Mapping[str, Catalogo]) -> list[tuple[int, str]]:
     """Cada literal do texto que repete um catálogo: ``(linha, nome do catálogo)``."""
+    if not _pode_ter_copia(texto, catalogos):
+        return []
     try:
         arvore = ast.parse(texto)
     except SyntaxError:
