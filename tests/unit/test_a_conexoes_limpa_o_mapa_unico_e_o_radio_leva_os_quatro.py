@@ -197,6 +197,9 @@ def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:
                        "descoberta-fim"), ""), "none")
     assert janela.count('class="df-passo"') == 4
     assert 'data-campo="descoberta-passo"' in janela and 'data-gesto="receptor-cancelar"' in janela
+    pagina = _html("08-conexoes.html")
+    assert '> .df-cx[data-passo]:not([data-passo=""])' in pagina
+    assert '> .df-cx:not([data-passo=""])' not in pagina, "sem o atributo a janela nasce aberta"
     achada = a08.faixa_achada((18, 31), "mouse")
     assert achada.count('class="b"') == 13 and "Canais 18 a 30" in achada
     a08._DESCOBERTA.iniciar("046d:c52b", 0.0)
