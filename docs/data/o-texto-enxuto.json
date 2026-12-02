@@ -5,7 +5,7 @@
       "data": "2026-12-02",
       "nota": "820 linhas de comentário e 53032 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53852,
+      "piso": 53853,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -208,7 +208,7 @@
         "interface/pacotes/a03_gatilhos.py": 807,
         "interface/pacotes/a04_iluminacao.py": 1061,
         "interface/pacotes/a05_vibracao.py": 698,
-        "interface/pacotes/a06_navegacao.py": 425,
+        "interface/pacotes/a06_navegacao.py": 426,
         "interface/pacotes/a07_lancadores.py": 816,
         "interface/pacotes/a08_conexoes.py": 985,
         "interface/pacotes/a09_sistema.py": 1059,
@@ -249,7 +249,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "a importação das faixas do mouse vem do dono (core/limites_do_mouse) e a da velocidade padrão segue no uinput_mouse: a linha a mais é a diretiva noqa E402 da segunda importação, nenhuma prosa",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -844,10 +844,16 @@
           "de": 53888,
           "para": 53899,
           "razao": "o módulo do movimento da casa (giratório e transições, escolha de 01/12) e as costuras da noite de 01/12"
+        },
+        {
+          "data": "2026-12-02",
+          "de": 53852,
+          "para": 53853,
+          "razao": "a importação das faixas do mouse vem do dono (core/limites_do_mouse) e a da velocidade padrão segue no uinput_mouse: a linha a mais é a diretiva noqa E402 da segunda importação, nenhuma prosa"
         }
       ],
       "unidade": "linhas",
-      "universo": 473
+      "universo": 474
     }
   }
 }
