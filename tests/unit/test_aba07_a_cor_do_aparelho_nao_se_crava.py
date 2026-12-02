@@ -65,7 +65,7 @@ INTERFACE = RAIZ / "src" / "hefesto_dualsense4unix" / "interface"
 GERADOR = INTERFACE / "aba07.py"
 PAGINA = "07-lancadores.html"
 
-ANCORA = '<label class="chip on">Todos</label>'
+ANCORA = '<span class="pa-rot">Perfil ativo</span>'
 
 
 def _ensaio() -> pathlib.Path:

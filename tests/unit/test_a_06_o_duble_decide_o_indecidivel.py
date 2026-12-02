@@ -373,9 +373,7 @@ def test_os_sete_campos_de_texto_dizem_o_que_o_duble_diz(sob_o_duble):
     A MORDIDA: troque `speed` do dublê para 6, ou faça o pacote emitir qualquer outra coisa em
     `vel-cursor` — esta linha reprova nomeando o endereço.
     """
-    import monta
 
-    from hefesto_dualsense4unix.interface import mesa_viva
 
     cravados, declarados = sob_o_duble
     valor = {c.endereco: declarados.get((c.dono, c.chave),
@@ -401,14 +399,4 @@ def test_os_sete_campos_de_texto_dizem_o_que_o_duble_diz(sob_o_duble):
         f"o dublê manda `scroll_speed={rato['scroll_speed']}` e o campo diz "
         f"{valor['vel-rolagem']!r}")
 
-    fita = str(valor["fita-chips"])
-    mesa = mesa_viva.mesa_do_estado(ESTADO, CORES_LIDAS)
-    quantos = fita.count('class="chip')
-    assert quantos == len(mesa) + 1, (
-        f"a mesa do dublê tem {len(mesa)} controles e a fita traz {quantos} "
-        f"chips (contando o 'Todos'): {fita!r}")
-    for lugar in mesa:
-        slug, nome = mesa_viva.CORES[CORES_LIDAS[str(lugar["uniq"])].codigo]
-        assert f'P{lugar["jogador"]}' in fita and nome in fita, (
-            f"a fita não traz o chip do {lugar['pref']} ({nome}): {fita!r}")
-        assert monta.cor_da_zona(slug) is not None
+    assert "fita-chips" not in valor, "a barra «Selecionar» saiu do desenho em 02/12/2026"
