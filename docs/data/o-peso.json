@@ -2,21 +2,21 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "peso": {
-      "data": "2026-11-30",
+      "data": "2026-12-02",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19589441,
+      "piso": 19805053,
       "por_item": {
-        "assets": 644497,
-        "docs": 3710058,
-        "mockup": 1105792,
-        "outros": 105179,
-        "raiz": 136986,
-        "scripts": 1298538,
-        "src": 4115902,
-        "tests": 8472486
+        "assets": 645717,
+        "docs": 3735225,
+        "mockup": 1105924,
+        "outros": 105211,
+        "raiz": 138231,
+        "scripts": 1314296,
+        "src": 4167922,
+        "tests": 8592524
       },
-      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo nos blocos de 30/11 à noite (+181.109 na integração; cores-3011 soma ~11 mil da folha de cores gerada nas páginas, distros-3011 ~5 mil da régua do contêiner, pecas-3011 ~5 mil da régua das peças, perfil2-3011 ~1 mil da mordida da regressão): provas e réguas novas, nada cortável sem arrancar régua; o piso sobe ao peso de hoje",
+      "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou nos blocos de 01 e 02/12 (+216.175 desde bf4760a8e): testes +119.591, src +51.737, docs +26.475, scripts +15.747; medido sem sobra a tirar (nenhum gerado esquecido nem blob duplicado; o par mockup e publicada dos Primeiros passos é o fluxo); o piso fica no peso medido da integração, como na subida de 30/11",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -47,10 +47,16 @@
           "de": 19408332,
           "para": 19589441,
           "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou de novo nos blocos de 30/11 à noite (+181.109 na integração; cores-3011 soma ~11 mil da folha de cores gerada nas páginas, distros-3011 ~5 mil da régua do contêiner, pecas-3011 ~5 mil da régua das peças, perfil2-3011 ~1 mil da mordida da regressão): provas e réguas novas, nada cortável sem arrancar régua; o piso sobe ao peso de hoje"
+        },
+        {
+          "data": "2026-12-02",
+          "de": 19589441,
+          "para": 19805053,
+          "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou nos blocos de 01 e 02/12 (+216.175 desde bf4760a8e): testes +119.591, src +51.737, docs +26.475, scripts +15.747; medido sem sobra a tirar (nenhum gerado esquecido nem blob duplicado; o par mockup e publicada dos Primeiros passos é o fluxo); o piso fica no peso medido da integração, como na subida de 30/11"
         }
       ],
       "unidade": "tokens",
-      "universo": 4410
+      "universo": 4519
     }
   },
   "orcamento": {
