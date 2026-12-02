@@ -78,10 +78,10 @@ def _esquecer_em_todos(ensaio: Ensaio) -> None:
 
 
 def _conectar_em(ensaio: Ensaio, destino: str, quem: str) -> cr.Movimento:
-    """Quem usa abre ``destino``, clica «Conectar», segura PS + Create em ``quem`` e"""
+    """Quem usa escolhe ``destino`` no chip do «Conectar», segura PS + Create em ``quem`` e"""
     ensaio.cena()
-    if ensaio.cena().get("aberto") != id_da_tela(destino):
-        ensaio.gesto("abrir-adaptador", alvo=id_da_tela(destino))
+    if ensaio.cena().get("destino_do_conectar") != id_da_tela(destino):
+        ensaio.gesto("escolher-adaptador", alvo=id_da_tela(destino))
     ensaio.cena()
     rm.o_usuario_pareia(ensaio.relogio, ensaio.mundo, ensaio.central, quem)
     ensaio.gesto("radio-procurar")

@@ -5807,13 +5807,13 @@ def ligar_mesmo_assim(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 @gesto("08-conexoes.html", "conectar-aparelho", grava="radio.mover")
 def conectar_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """«Conectar»: sem alvo, abre o painel, acorda o rádio parado e liga a busca; com alvo,
-    conecta o aparelho achado."""
+    """«Conectar»: sem alvo, abre o painel, acorda o rádio parado e liga a busca no adaptador da
+    tela (sem adaptador, ou com o rádio acordando agora, só abre); com alvo, conecta o achado."""
     alvo = str(o.get("alvo") or "")
     if not alvo:
         acordou = _acordar_o_radio()
-        if _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
-            destino = _destino_depois_de_acordar(acordou)
+        destino = "" if acordou else str(_CENA_NA_TELA.get("destino_do_conectar") or "")
+        if destino and _CENA_NA_TELA.get("procurando") == PROCURAR_DESLIGADO:
             _ligar_a_busca(p, True, destino)
             _abrir_na_tela(destino)
         return _so_abre()

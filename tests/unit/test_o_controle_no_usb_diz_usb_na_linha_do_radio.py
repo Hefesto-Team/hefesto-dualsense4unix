@@ -1,4 +1,5 @@
-"""O CONTROLE NO USB DIZ «USB» NA LINHA DO RÁDIO — A-GESTAO-DOS-CONTROLES-NO-PRODUTO-01."""
+"""O controle no USB se diz «ligado no USB agora» na linha do rádio, pela classe e pela dica
+(desde 02/12/2026, com as cinco colunas fixas) — A-GESTAO-DOS-CONTROLES-NO-PRODUTO-01."""
 
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ from tests.unit.test_o_pareamento_que_nao_chega_devolve_os_botoes import (
     _linhas,
     _mesa_das_chaves,
 )
+
+NO_CABO = 'class="linha desligado no-cabo"'
+FORA_DO_AR = 'title="Pareado neste adaptador, fora do ar"'
 
 
 @pytest.fixture()
@@ -66,8 +70,8 @@ def test_o_controle_no_cabo_diz_usb_nas_linhas_de_cada_adaptador(
             assert _o_menu(lugar) in sala, (
                 f"o «⋮» da linha no {lugar} sumiu com o controle no cabo")
         assert not _linhas(cena, QUARTO, desligado=True)
-        assert sala.count(f">{a08.USB}</span>") == 2, sala
-        assert "Desligado</span>" not in sala, "o controle no cabo foi dito «Desligado»"
+        assert sala.count(NO_CABO) == 2, sala
+        assert FORA_DO_AR not in sala, "o controle no cabo foi dito fora do ar"
     finally:
         ensaio.fechar()
 
@@ -86,7 +90,7 @@ def test_fora_do_cabo_a_linha_volta_a_dizer_desligado(
             (linha,) = _linhas(cena, lugar, desligado=True)
             assert linha["usb"] is False, (lugar, linha)
             assert _o_menu(lugar) in sala
-        assert sala.count("Desligado</span>") == 2, sala
-        assert f">{a08.USB}</span>" not in sala
+        assert sala.count(FORA_DO_AR) == 2, sala
+        assert NO_CABO not in sala
     finally:
         ensaio.fechar()
