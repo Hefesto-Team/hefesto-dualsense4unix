@@ -74,6 +74,10 @@ from hefesto_dualsense4unix.daemon.subsystems.rumble import (
     soltar_os_que_vibram,
 )
 from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import PoolQueDizQuem, vigia_ativo
+from hefesto_dualsense4unix.integrations.uinput_mouse import (
+    DEFAULT_MOUSE_SPEED,
+    DEFAULT_SCROLL_SPEED,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
@@ -434,8 +438,8 @@ class DaemonConfig:
     dsu_port: int = 26760
     autoswitch_enabled: bool = True
     mouse_emulation_enabled: bool = False
-    mouse_speed: int = 6
-    mouse_scroll_speed: int = 1
+    mouse_speed: int = DEFAULT_MOUSE_SPEED
+    mouse_scroll_speed: int = DEFAULT_SCROLL_SPEED
     gamepad_emulation_enabled: bool = False
     gamepad_flavor: str = "dualsense"
     gamepad_caminho: str | None = None

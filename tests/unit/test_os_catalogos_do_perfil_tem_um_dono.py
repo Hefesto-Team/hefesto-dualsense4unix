@@ -115,3 +115,20 @@ def test_a_ativacao_do_perfil_e_a_da_tela_tem_as_faixas_do_motor() -> None:
     ):
         assert _limites(config, campo)[2] == faixa[1]
     assert tela.AC_CURVAS == curva_do_analogico.CURVAS
+
+
+def test_o_mouse_do_perfil_e_o_do_daemon_tem_o_padrao_e_as_faixas_do_motor() -> None:
+    from hefesto_dualsense4unix.cli import cmd_mouse
+    from hefesto_dualsense4unix.daemon.lifecycle import DaemonConfig
+    from hefesto_dualsense4unix.integrations import uinput_mouse as motor
+
+    assert _limites(schema.ProfileMouseConfig, "speed") == (
+        motor.DEFAULT_MOUSE_SPEED, motor.MOUSE_SPEED_MIN, motor.MOUSE_SPEED_MAX)
+    assert _limites(schema.ProfileMouseConfig, "scroll_speed") == (
+        motor.DEFAULT_SCROLL_SPEED, motor.SCROLL_SPEED_MIN, motor.SCROLL_SPEED_MAX)
+    assert DaemonConfig().mouse_speed == motor.DEFAULT_MOUSE_SPEED
+    assert DaemonConfig().mouse_scroll_speed == motor.DEFAULT_SCROLL_SPEED
+    assert cmd_mouse.MOUSE_SPEED_MAX == motor.MOUSE_SPEED_MAX
+    cursor = schema.ProfileCursorConfig.model_fields
+    assert cursor["zona_morta"].default == motor.MOVE_DEADZONE
+    assert cursor["curva"].default == motor.MOUSE_EXPO

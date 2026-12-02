@@ -18,6 +18,12 @@ import typer
 from rich.console import Console
 
 from hefesto_dualsense4unix.cli.chamada_ao_daemon import chamar_o_daemon
+from hefesto_dualsense4unix.integrations.uinput_mouse import (
+    MOUSE_SPEED_MAX,
+    MOUSE_SPEED_MIN,
+    SCROLL_SPEED_MAX,
+    SCROLL_SPEED_MIN,
+)
 
 app = typer.Typer(
     name="mouse",
@@ -30,10 +36,12 @@ console = Console()
 @app.command("on")
 def cmd_on(
     speed: int | None = typer.Option(
-        None, "--speed", min=1, max=12, help="Velocidade do cursor (1-12)."
+        None, "--speed", min=MOUSE_SPEED_MIN, max=MOUSE_SPEED_MAX,
+        help=f"Velocidade do cursor ({MOUSE_SPEED_MIN}-{MOUSE_SPEED_MAX}).",
     ),
     scroll_speed: int | None = typer.Option(
-        None, "--scroll-speed", min=1, max=5, help="Velocidade de scroll (1-5)."
+        None, "--scroll-speed", min=SCROLL_SPEED_MIN, max=SCROLL_SPEED_MAX,
+        help=f"Velocidade de scroll ({SCROLL_SPEED_MIN}-{SCROLL_SPEED_MAX}).",
     ),
 ) -> None:
     """Liga a emulação de mouse no daemon."""
