@@ -61,10 +61,10 @@ def _mesa(por_aparelho: dict[str, str], da_sessao: str = "xbox"):
 
 
 def test_a_mesa_mostra_a_mascara_de_cada_aparelho() -> None:
-    """É O DEFEITO QUE ESTE ARQUIVO CURA, e ele era invisível."""
+    """É O DEFEITO QUE ESTE ARQUIVO CURA, e ele era invisível. A tela diz «Xbox» desde dc17fa153."""
     vistas = _mesa({UNIQ_A: "dualsense"}, da_sessao="xbox")
     assert vistas[UNIQ_A] == "DualSense", vistas
-    assert vistas[UNIQ_B] == "Xbox 360", vistas
+    assert vistas[UNIQ_B] == "Xbox", vistas
 
 
 def test_sem_por_aparelho_a_mesa_faz_o_que_fazia() -> None:
