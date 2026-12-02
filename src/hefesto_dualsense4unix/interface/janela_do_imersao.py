@@ -22,6 +22,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import desenho_da_experimental as exp
 import onde
+from monta import MESA
 
 cv = exp.cv
 
@@ -32,7 +33,7 @@ MANIFESTO = DADOS / "hefesto-mod.json"
 ESTUDIO = DADOS / "estudio.html"
 DO_ESTUDIO_NA_EXTENSAO = "estudio/pagina/estudio.html"
 
-PLASTICOS = ("Starlight Blue", "Cosmic Red", "White", "Galactic Purple")
+PLASTICOS = tuple(c["nome"] for c in MESA)
 PRESENTES = (
     "coracao", "alivio", "golpe_com_lado", "lado_na_luz", "luz_do_dano",  # (noqa-acento)
     "cor_do_dano", "impacto_nos_gatilhos", "clima", "susto_no_alto_falante", "susto_no_tato",
@@ -159,7 +160,8 @@ def miolo(aba: str = "", controles: int = 4) -> str:
         parar_tudo=m.parar_tudo, aba=aba, acoes=acoes, aparelhos=aparelhos,
         controles=str(m.aparelhos_controles.grupo) if m.aparelhos_controles else "",
         pagina=pagina, vivo=cv.vivo_de(estado, 0, CLIMA), abas=tuple(m.abas),
-        vereditos={"testar_golpe": exp.Veredito("Tocou no Starlight Blue e no Cosmic Red.", True)})
+        vereditos={"testar_golpe": exp.Veredito(
+            f"Tocou no {PLASTICOS[1]} e no {PLASTICOS[0]}.", True)})
     return html
 
 
