@@ -271,7 +271,7 @@ async def test_o_state_full_publica_o_orcamento_de_ar_por_adaptador(
     a = ar[ADAPTADOR_A]
     assert [c["uniq"] for c in a["controles"]] == [UNIQ_1, UNIQ_2]
     assert a["pontes"] == [{"uniq": UNIQ_2, "modo": "haptica"}]
-    assert (a["n_max"], a["rotulo"]) == (2, "Folgada")
+    assert (a["n_max"], a["rotulo"]) == (4, "Folgada")
     assert (a["entrada_por_s"], a["saida_por_s"]) == (701.0, 95.0)
     assert a["canais_evitados"] == [20, 21, 22]
     assert ar[vazio]["controles"] == [] and ar[vazio]["pontes"] == []

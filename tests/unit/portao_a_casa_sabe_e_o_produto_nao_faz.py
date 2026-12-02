@@ -1603,13 +1603,6 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "publicada; o passo da vez chega pelos campos de `a08_conexoes.campos_da_descoberta`, e "
         "quem fecha a janela é o gesto `a08_conexoes.receptor_cancelar`."
     ),
-    "integrations/radio_da_mesa.py::hz_de_entrada_com_pontes": (
-        "02/12/2026, A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01 — é a "
-        "conta do desenho, não do produto: o `interface/aba08.py` (`_cena_do_desenho`) a usa para "
-        "os Hz da cena, que não tem daemon; no produto o Hz de entrada vem do contador do daemon "
-        "e nada é estimado. Quem ADMITE a ponte no produto é `radio_da_mesa.teto_de_pontes`, "
-        "pelo `n_max_do_adaptador` do governador."
-    ),
     "interface/pacotes/a08_conexoes.py::botao_do_usar_como": (
         "02/12/2026, A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01 — é do "
         "gerador do desenho, não do produto: o `interface/aba08.py` escreve pela função o botão "

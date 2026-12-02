@@ -25,7 +25,8 @@ from hefesto_dualsense4unix.integrations.radio_da_mesa import (
     adaptadores_que_a_formacao_pede,
     ar_da_porta,
     cabe_no_adaptador,
-    hz_por_controle_na_conta,
+    hz_de_entrada_com_pontes,
+    n_max_do_adaptador,
     orcamento_por_adaptador,
     palavra_das_pontes,
 )
@@ -205,7 +206,7 @@ def plano_por_adaptador(
     mic_declarado: Iterable[str] = (),
     apelidos: Mapping[str, str] | None = None,
     ar: Mapping[str, Any] | None = None,
-    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    n_max: int | None = None,
     adaptadores: Iterable[str] = (),
     raiz: str = RAIZ_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
@@ -298,7 +299,7 @@ def plano_por_adaptador(
             agora=dados["agora"],
             planejada=dados["planejada"],
             orcamento=orcamentos.get(endereco)
-            or OrcamentoDoAdaptador(adaptador=endereco, n_max=n_max),
+            or OrcamentoDoAdaptador(adaptador=endereco, n_max=n_max_do_adaptador(0, teto=n_max)),
         )
         for endereco, dados in juntos.items()
     }
@@ -693,7 +694,7 @@ def repartir_a_formacao(
         trocar_de_porta=tuple(
             sorted(e for e in reais if e in hub)) if melhor < sem_lugar + mudam else (),
         hz_previsto={
-            e: hz_por_controle_na_conta(lot.ar, lot.controles, cheias=lot.pontes)
+            e: hz_de_entrada_com_pontes(lot.controles, lot.pontes, entrada=lot.ar)
             for e, lot in lotacoes.items() if lot.controles
         },
     )

@@ -173,14 +173,16 @@ def _mesa_de_cinco_num_hub_so() -> dict[str, plano_de_radio.PlanoDoAdaptador]:
     )
 
 
-def _cinco_apertados_mais_um_folgado() -> dict[str, plano_de_radio.PlanoDoAdaptador]:
-    """Cinco com microfone no "Hub 9" (três com ponte de som) e um no "Hub 15"."""
+def _cinco_apertados_mais_um_folgado(
+    *, a_quarta_ponte: bool = False,
+) -> dict[str, plano_de_radio.PlanoDoAdaptador]:
+    """Cinco com microfone no "Hub 9" (três com ponte de som, ou quatro) e um no "Hub 15"."""
     return plano_de_radio.plano_por_adaptador(
         [
             _controle(P1, 1, ponte_do_radio="som"),
             _controle(P2, 2, ponte_do_radio="som"),
             _controle(P3, 3, ponte_do_radio="som"),
-            _controle(P4, 4),
+            _controle(P4, 4, ponte_do_radio="som" if a_quarta_ponte else None),
             _controle(P5, 5),
             _controle(P6, 6),
         ],
@@ -246,14 +248,15 @@ def test_com_um_segundo_adaptador_a_ordem_nasce_e_aponta_para_ele() -> None:
 
 def test_a_ordem_calcula_o_ganho_e_nao_o_promete() -> None:
     """O "Ganho esperado" nomeia as PONTES dos dois lados depois — sem adjetivo."""
-    planos = _cinco_apertados_mais_um_folgado()
+    planos = _cinco_apertados_mais_um_folgado(a_quarta_ponte=True)
+    assert planos[HUB_A].pontes > planos[HUB_A].n_max, "o cenário precisa passar do teto medido"
     ordem = plano_de_radio.ordem_de_redistribuicao(planos)
     assert ordem is not None
-    assert ordem.pontes_na_origem_depois == 2
+    assert ordem.pontes_na_origem_depois == 3
     assert ordem.pontes_no_destino_depois == 1
-    assert f"com 2 de {ordem.n_max}" in ordem.ganho_esperado
-    assert f"com 1 de {ordem.n_max}" in ordem.ganho_esperado
-    assert ordem.controle == _sem_dois_pontos(P3), "sai o último a chegar com ponte"
+    assert f"com 3 de {planos[HUB_A].n_max}" in ordem.ganho_esperado
+    assert f"com 1 de {planos[HUB_B].n_max}" in ordem.ganho_esperado
+    assert ordem.controle == _sem_dois_pontos(P4), "sai o último a chegar com ponte"
     assert "fatia" not in ordem.ganho_esperado + ordem.o_que_eu_vi
     for palavra in ("melhor", "resolve", "conserta", "ideal"):
         assert palavra not in ordem.ganho_esperado.lower()

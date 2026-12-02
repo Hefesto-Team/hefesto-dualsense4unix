@@ -846,7 +846,7 @@ const escalaDoLugar = lid =>
   Math.max(1, ...moradoresDe(lid).map(custoDe));
 const usoDe = lid => moradoresDe(lid).reduce((s, a) => s + custoDe(a), 0);
 
-const PONTES_POR_ADAPTADOR = 2;
+const PONTES_POR_ADAPTADOR = 4;
 const MARGINAL_DA_PONTE = 187.5;
 const PARTE_DA_VOZ = HZ.voz / (HZ.voz + HZ.movimento_mic);
 const HZ_QUE_ENGASGA = 125;

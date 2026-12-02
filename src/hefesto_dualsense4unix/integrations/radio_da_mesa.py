@@ -724,7 +724,7 @@ def n_max_pela_capacidade(
     ar: float | None = None,
     custo: float | None = None,
     piso_hz: float = HZ_QUE_ENGASGA,
-    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    teto: int | None = None,
 ) -> int:
     """Quantas pontes ainda deixam todo controle do adaptador em ``piso_hz`` ou mais.
 
@@ -734,10 +734,11 @@ def n_max_pela_capacidade(
     """
     preco = custo_da_ponte() if custo is None else custo
     c_eff = AR_DO_ADAPTADOR_PORTA_DIRETA if ar is None else ar
+    maximo = PONTES_POR_ADAPTADOR_MEDIDO if teto is None else int(teto)
     sobra = c_eff - FATIAS_POR_RELATORIO_DE_ENTRADA * piso_hz * max(0, int(controles))
     if preco <= 0:
-        return max(0, int(teto))
-    return max(0, min(int(teto), int(sobra // preco)))
+        return max(0, maximo)
+    return max(0, min(maximo, int(sobra // preco)))
 
 
 def n_max_do_adaptador(
@@ -798,15 +799,14 @@ def cabe_no_adaptador(
     *,
     controles: int,
     pontes: int,
-    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    teto: int | None = None,
     piso_hz: float | None = None,
     custo: float | None = None,
 ) -> bool:
     """A conta de um adaptador: as pontes dentro do teto e do que :func:`teto_de_pontes` dá."""
     if controles <= 0:
         return True
-    return pontes <= teto and pontes <= teto_de_pontes(
-        controles, teto=teto, entrada=ar, custo=custo, piso_hz=piso_hz)
+    return pontes <= teto_de_pontes(controles, teto=teto, entrada=ar, custo=custo, piso_hz=piso_hz)
 
 
 def adaptadores_que_a_formacao_pede(
@@ -814,7 +814,7 @@ def adaptadores_que_a_formacao_pede(
     *,
     sem_ponte: int = 0,
     ar: float | None = None,
-    teto: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    teto: int | None = None,
     piso_hz: float | None = None,
     custo: float | None = None,
 ) -> int | None:
@@ -988,7 +988,7 @@ def orcamento_por_adaptador(
     canais_evitados: Mapping[str, tuple[int, ...] | None] | None = None,
     enlaces: Mapping[str, Mapping[str, Any]] | None = None,
     sinais: Mapping[str, int | None] | None = None,
-    n_max: int = PONTES_POR_ADAPTADOR_MEDIDO,
+    n_max: int | None = None,
     raiz: str = RAIZ_DO_HIDRAW,
     listar: Callable[[str], list[str]] = os.listdir,
     ler: Callable[[str], str] | None = None,

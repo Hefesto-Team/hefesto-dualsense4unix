@@ -77,7 +77,7 @@ def _pela_formula(controles: int, ar_: float, custo: float) -> int:
         (4, rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB, 187.5, 1),
         (4, rm.AR_DO_ADAPTADOR_PORTA_DIRETA, 375.0, 1),
         (2, 849.0, 187.5, 1),
-        (1, rm.AR_DO_ADAPTADOR_PORTA_DIRETA, 187.5, 2),
+        (1, rm.AR_DO_ADAPTADOR_PORTA_DIRETA, 187.5, 4),
         (4, 1000.0, 187.5, 0),
     ],
 )
@@ -91,7 +91,7 @@ def test_1_o_n_max_sai_da_capacidade_e_para_no_teto(
 def test_1b_a_tabela_sintetica_e_a_gravada_dao_o_m_da_formula() -> None:
     linhas = fatias.tabela(fatias.ler_janelas(SINTETICAS))
     assert fatias.pontes_que_cabem(linhas, 4) == {"1": 2, "2": 0}
-    assert fatias.pontes_que_cabem(linhas, 2) == {"1": 2, "2": 2}
+    assert fatias.pontes_que_cabem(linhas, 2) == {"1": 4, "2": 2}
     gravada = fatias.gravada()
     if gravada is None:
         return
@@ -122,10 +122,10 @@ def test_3_o_orcamento_publica_o_m_de_cada_adaptador(monkeypatch: pytest.MonkeyP
         saida = rm.orcamento_por_adaptador(controles, listar=lambda _r: [])
         return {e: o.n_max for e, o in saida.items()}
 
-    assert _orcamento() == {ADAPTADOR_A: 2, ADAPTADOR_B: 2}
+    assert _orcamento() == {ADAPTADOR_A: 4, ADAPTADOR_B: 4}
     monkeypatch.setattr(rm, "N_MAX_PELA_CAPACIDADE", True)
     monkeypatch.setattr(rm, "AR_DO_ADAPTADOR_PORTA_DIRETA", rm.AR_DO_ADAPTADOR_ATRAS_DO_HUB)
-    assert _orcamento() == {ADAPTADOR_A: 1, ADAPTADOR_B: 2}
+    assert _orcamento() == {ADAPTADOR_A: 1, ADAPTADOR_B: 4}
 
 
 @dataclass

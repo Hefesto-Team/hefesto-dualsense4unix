@@ -34,7 +34,7 @@ def _sem_sysfs(_raiz: str) -> list[str]:
     raise AssertionError("o orçamento leu o sysfs com o adaptador já publicado")
 
 
-def test_quatro_controles_com_ponte_num_adaptador_sao_4_de_2() -> None:
+def test_quatro_controles_com_ponte_num_adaptador_sao_4_de_4() -> None:
     controles = [
         _controle(n, adaptador=ADAPTADOR_A, ponte_do_radio=modo)
         for n, modo in ((1, "som"), (2, "som"), (3, "haptica"), (4, "som"))
@@ -43,16 +43,16 @@ def test_quatro_controles_com_ponte_num_adaptador_sao_4_de_2() -> None:
     a = orcamento[ADAPTADOR_A]
     assert len(a.pontes) == 4
     assert a.n_max == rm.PONTES_POR_ADAPTADOR_MEDIDO == 4
-    assert a.rotulo == rm.PALAVRA_CHEIA
+    assert a.rotulo == rm.PALAVRA_APERTADA
     publicado = a.publicar()
-    assert len(publicado["pontes"]) == 4 and publicado["n_max"] == 2
+    assert len(publicado["pontes"]) == 4 and publicado["n_max"] == 4
     assert {p["modo"] for p in publicado["pontes"]} == {"som", "haptica"}
 
 
 @pytest.mark.parametrize(
     ("pontes", "palavra"),
-    [(0, rm.PALAVRA_FOLGADA), (1, rm.PALAVRA_FOLGADA), (2, rm.PALAVRA_APERTADA),
-     (3, rm.PALAVRA_CHEIA), (4, rm.PALAVRA_CHEIA)],
+    [(0, rm.PALAVRA_FOLGADA), (3, rm.PALAVRA_FOLGADA), (4, rm.PALAVRA_APERTADA),
+     (5, rm.PALAVRA_CHEIA), (6, rm.PALAVRA_CHEIA)],
 )
 def test_as_tres_palavras_leem_as_pontes(pontes: int, palavra: str) -> None:
     assert rm.palavra_das_pontes(pontes) == palavra
