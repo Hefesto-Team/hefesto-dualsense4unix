@@ -1676,6 +1676,14 @@ branco, com a linha azul do sistema, no meio de uma interface escura. O popup é
 WebKit fora da página — CSS de autor não o alcança, e `color-scheme: dark` também não (medido nos
 dois, no WebKitGTK 2.52.6: as duas fotos saíram idênticas, brancas).
 
+**Nota de 01/12/2026 (a lista aberta branca com o tema ausente):** o nome do tema GTK da sessão, ou o
+padrão do sistema, que o disco não tem faz o GTK cair no Adwaita claro e ignorar
+`gtk-application-prefer-dark-theme`; medido num lar sem o `Pop-dark` e com o padrão `Yaru` ausente, o
+popup do `<select>` saía branco, e com o `Adwaita` nomeado saía escuro. `pedir_a_variante_escura` põe o
+`Adwaita` quando o tema atual não tem a pasta `gtk-3.0`. A caixa fechada nunca foi o defeito do produto:
+a folha da casa tira o `appearance` da caixa em toda página, e o branco das fotos do desenho vinha do
+WebKit sem a folha.
+
 A função existe separada porque a regra morava dentro do `apply_theme`, que também carregava o CSS
 Drácula da janela antiga: a janela do WebKit não quer esse CSS, mas quer exatamente esta linha, e
 nasceu sem a linha. É o padrão que a casa persegue: a casa sabe e o produto não faz.

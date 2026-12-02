@@ -2,6 +2,8 @@
 # ruff: noqa: E402
 from __future__ import annotations
 
+import pathlib
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -128,6 +130,22 @@ def adotar_o_tema_da_sessao() -> str:
     return escolhido
 
 
+TEMAS_DE_DENTRO_DO_GTK = frozenset({"Adwaita", "HighContrast", "HighContrastInverse"})
+
+TEMA_QUE_OBEDECE_A_VARIANTE = "Adwaita"
+
+
+def tema_gtk_instalado(nome: str) -> bool:
+    if nome in TEMAS_DE_DENTRO_DO_GTK:
+        return True
+    from gi.repository import GLib
+
+    raizes = [pathlib.Path(GLib.get_user_data_dir()) / "themes", pathlib.Path.home() / ".themes",
+              *(pathlib.Path(d) / "themes" for d in GLib.get_system_data_dirs())]
+    return any((r / nome / "gtk-3.0" / css).is_file()
+               for r in raizes for css in ("gtk.css", "gtk-dark.css"))
+
+
 def pedir_a_variante_escura() -> bool:
     """Pede ao GTK a variante ESCURA do tema do sistema. Devolve se conseguiu.
 
@@ -143,6 +161,13 @@ def pedir_a_variante_escura() -> bool:
     except (TypeError, ValueError) as exc:
         logger.warning("theme_prefer_dark_indisponivel", erro=str(exc))
         return False
+    try:
+        atual = str(settings.get_property("gtk-theme-name") or "")
+        if not atual or not tema_gtk_instalado(atual):
+            settings.set_property("gtk-theme-name", TEMA_QUE_OBEDECE_A_VARIANTE)
+            logger.info("tema_da_sessao_sem_o_tema", tema=atual, usado=TEMA_QUE_OBEDECE_A_VARIANTE)
+    except (TypeError, ValueError) as exc:
+        logger.warning("tema_que_obedece_indisponivel", erro=str(exc))
     return True
 
 
