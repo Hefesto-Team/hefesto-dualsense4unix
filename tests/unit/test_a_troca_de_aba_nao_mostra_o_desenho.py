@@ -35,6 +35,7 @@ PILOTO = RAIZ / "src" / "hefesto_dualsense4unix" / "interface" / "hefesto_vivo.p
 
 from hefesto_dualsense4unix.interface.folha_da_casa import (
     CLASSE_DA_ESPERA,
+    CLASSE_DO_CARREGANDO,
     FOLHA_DA_CASA,
     seletores_escondidos,
 )
@@ -173,13 +174,17 @@ def _corpo_do_pintar() -> str:
 
 
 def test_quem_apaga_a_espera_e_o_fim_do_pintar() -> None:
-    """E NÃO o início: apagar antes de escrever mostraria o desenho de novo."""
+    """E NÃO o início: apagar antes de escrever mostraria o desenho de novo.
+
+    Depois da espera só sai o `hef-carregando` (23a21cd91), que também não escreve nada."""
     corpo = _corpo_do_pintar()
     linha = ("document.documentElement.classList.remove("
              f"'{CLASSE_DA_ESPERA}', 'hef-sem-resposta');")
+    carregando = f"document.documentElement.classList.remove('{CLASSE_DO_CARREGANDO}');"
     assert linha in corpo, "o `pintar` não devolve mais a página à tela"
-    assert corpo.rstrip().endswith(linha), (
-        "a espera tem de sair DEPOIS de tudo escrito, na última linha do `pintar`")
+    depois = corpo.rstrip()[corpo.index(linha) + len(linha):].split()
+    assert depois in ([], [carregando]), (
+        f"a espera tem de sair DEPOIS de tudo escrito, no fim do `pintar`; depois veio {depois}")
     assert f"if(document.documentElement.classList.contains('{CLASSE_DA_ESPERA}'))" in corpo
 
 
