@@ -25,4 +25,4 @@ mesa.vagas_do_gadget_usb,src/hefesto_dualsense4unix/core/jogadores_na_mesa.py:VA
 fio.quadro_do_som,src/hefesto_dualsense4unix/integrations/haptica_bt.py:QUADROS_DA_FRENTE_NO_SOM,"^\s*AMOSTRAS_POR_QUADRO\s*(?::[^=]+)?=\s*480\s*$"
 texto.nome_do_botao,docs/data/pecas-do-dualsense.csv,"[""'](X \(Cruz\)|Direcional [↑↓←→]|Share / Create|[LR][23] \(clic[^""']*|Touchpad \(clique\)|Botão PS)[""']"
 texto.frase_do_modo_de_gatilho,src/hefesto_dualsense4unix/app/actions/trigger_specs.py:PRESETS,\bDICA_DO_MODO\s*[:=]|Sem resistência\.|Batidas rápidas enquanto o gatilho está apertado|Avançado: envia os valores crus
-texto.palavra_do_transporte,src/hefesto_dualsense4unix/core/controller.py:PALAVRA_DO_TRANSPORTE,"[""']usb[""']\s*:\s*[""']cabo[""']|[""']bt[""']\s*:\s*[""']r[aá]dio[""']|[""']CABO[""']"
+texto.palavra_do_transporte,src/hefesto_dualsense4unix/core/controller.py:PALAVRA_DO_TRANSPORTE,"[""']usb[""']\s*:\s*[""']cabo[""']|[""']bt[""']\s*:\s*[""']r[aá]dio[""']|[""']CABO[""']|^(CABO|RADIO)\s*(:[^=]*)?=\s*[""'](cabo|r[aá]dio)[""']"
