@@ -1,6 +1,6 @@
 """O perfil solto de um molde vai ao jogo que o aponta (D-0112-O-POINT-AND-CLICK-SOLTO-VAI-AO-JOGO).
 
-MORDIDA: sem a migração na leitura, o solto fica na lista e o jogo segue sem o arranjo.
+MORDIDA: sem a migração na subida do serviço, o solto fica na lista e o jogo segue sem o arranjo.
 """
 
 from __future__ import annotations
@@ -70,14 +70,27 @@ def test_o_solto_que_nao_e_so_de_um_jogo_fica(caso: str) -> None:
     assert nome in _nomes()
 
 
-def test_a_primeira_carga_dos_perfis_leva_o_solto_ao_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_subida_do_servico_leva_o_solto_ao_jogo_e_a_leitura_nao_mexe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A migração mora na `migrar_uma_vez`, que a subida roda por `to_thread`; a leitura, que o
+    laço alcança, não grava perfil.
+
+    MORDIDA: com a chamada de volta no `_maybe_seed_presets`, a primeira carga apaga o solto e a
+    primeira asserção reprova; sem a chamada na `migrar_uma_vez`, a segunda reprova."""
+    from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
+
     _o_jogo()
     _o_solto()
     monkeypatch.delenv(loader.SEED_SKIP_ENV_VAR, raising=False)
     monkeypatch.setattr(loader, "_seed_attempted", False)
     monkeypatch.setattr(loader, "seed_default_presets", lambda *_a, **_kw: [])
     monkeypatch.setattr(loader, "_talvez_semear_jogos", lambda: None)
+    assert SOLTO in {p.name for p in loader.load_all_profiles()}
+    opc.migrar_uma_vez()
     assert SOLTO not in {p.name for p in loader.load_all_profiles()}
+    assert loader.load_profile(JOGO).button_actions == ARRANJO
+    assert loader.listar_historico(SOLTO)
 
 
 def test_a_tabela_de_teclas_do_solto_vai_ao_jogo() -> None:

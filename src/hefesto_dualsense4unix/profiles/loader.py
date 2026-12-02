@@ -1380,8 +1380,6 @@ def _maybe_seed_presets() -> None:
             migrar_generos_para_estilos_de_jogo()
         with contextlib.suppress(Exception):
             enxugar_perfis_de_jogo()
-        with contextlib.suppress(OSError, ValueError):
-            o_point_and_click_solto_vai_ao_jogo()
         with contextlib.suppress(Exception):
             o_mudo_do_microfone_vai_para_o_controle()
         o_carimbo_da_escolha_ganha_o_nome_novo()
