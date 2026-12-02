@@ -1539,7 +1539,6 @@ _JOGADORES_DA_MESA = {f"P{c['jogador']}": c["jogador"] for c in MESA}
 
 
 def _plastico_da_mesa(jogador: int) -> dict:
-    """O plástico do controle de exemplo do jogador `jogador`: o nome e o hex da `monta.MESA`."""
     c = next(c for c in MESA if c["jogador"] == jogador)
     return {"cor": _pacote08._hex_do_plastico(c["cor"]), "cor_nome": c["nome"]}
 
