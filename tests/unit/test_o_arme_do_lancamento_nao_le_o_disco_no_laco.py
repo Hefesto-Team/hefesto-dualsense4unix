@@ -8,9 +8,9 @@ o ambiente do wrapper armavam no laço sem folha nenhuma, e o ambiente lia os pe
 
 O `Daemon` aqui é o de verdade, com a borda do aparelho dublada pela régua da
 O-JOGO-SEGUINTE-VESTE-A-PROPRIA-ROUPA-01. Duas coisas ficam fora da conta: o import preguiçoso do
-Python, que abre o `.pyc` uma vez por processo, e o `volume` do microfone do perfil, que roda o
-`pactl` em `Daemon.apply_profile_mic` em toda ativação, a do `AutoSwitcher` inclusive: é processo
-de fora, não leitura do arme.
+Python, que abre o `.pyc` uma vez por processo (e, com o cache frio, o grava pelo descritor), e o
+`volume` do microfone do perfil, que roda o `pactl` em `Daemon.apply_profile_mic` em toda ativação,
+a do `AutoSwitcher` inclusive: é processo de fora, não leitura do arme.
 
 Mordidas (arranque a cura, veja reprovar, devolva):
 
@@ -99,7 +99,7 @@ _MESAS = {
 
 
 class _Espia:
-    """O que o fio vigiado faz de arquivo, fora do `.pyc` do import preguiçoso."""
+    """O que o fio vigiado faz de arquivo, fora do `.pyc` que o import preguiçoso lê ou grava."""
 
     def __init__(self) -> None:
         self.fio: int | None = None
@@ -107,6 +107,8 @@ class _Espia:
 
     def auditar(self, evento: str, args: tuple[Any, ...]) -> None:
         if self.fio == threading.get_ident() and evento in _EVENTOS:
+            if sys._getframe(1).f_code.co_filename.startswith("<frozen importlib"):
+                return
             caminho = str(args[0]) if args else ""
             if not caminho.endswith((".py", ".pyc")) and "__pycache__" not in caminho:
                 self.vistos.append(f"{evento} {caminho}")
