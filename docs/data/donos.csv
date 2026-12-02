@@ -34,3 +34,6 @@ estilos.sem_opiniao,src/hefesto_dualsense4unix/profiles/estilos_de_jogo.py:SEM_O
 ativacao.tempos_e_faixas,src/hefesto_dualsense4unix/core/ativacao_de_botao.py:FAIXA_DO_LONGO_MS,"^\s*(longo_ms|duplo_ms|repete_apos_ms|repete_por_segundo)\b[^=]*=\s*(Field\(\s*default=)?\d"
 mouse.velocidades,src/hefesto_dualsense4unix/integrations/uinput_mouse.py:DEFAULT_MOUSE_SPEED,"^\s*(mouse_speed|mouse_scroll_speed)\s*:\s*int\s*=\s*\d|""mouse_(scroll_)?speed"",\s*\d|^\s*(speed|scroll_speed)\s*:\s*int\s*=\s*Field\(\s*default=\d"
 analogico.curvas_e_faixas,src/hefesto_dualsense4unix/core/curva_do_analogico.py:FormaDaCurva,"^\s*curva\s*:\s*Literal\[|^\s*(zona_morta|zona_externa|sensibilidade|gatilho_inicio|gatilho_fim)\s*:\s*int\s*=\s*Field\(default=\d+,\s*ge=\d+,\s*le=(50|30|150|40)\)"
+modo.giro_do_r3,src/hefesto_dualsense4unix/core/modos.py:giro_do_r3,"^\s*CICLO_DE_\w+\s*(:[^=]+)?=\s*[\(\[]"
+modo.cor_da_lightbar,src/hefesto_dualsense4unix/core/modos.py:MODOS,"(?<!rgb)\(\s*(255, 121, 198|80, 250, 123|255, 184, 108|248, 248, 242|139, 233, 253|189, 147, 249)\s*\)"
+modo.rotulo_do_cartao,src/hefesto_dualsense4unix/core/modos.py:rotulo_do_cartao,"[""']xbox[""']\s*[:,]\s*[""']Xbox 360[""']|[""']mascara[""']\s*:\s*[""']Xbox 360[""']"

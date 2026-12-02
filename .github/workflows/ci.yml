@@ -254,7 +254,7 @@ jobs:
           BASE_DA_FAIXA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/check_a_origem.py ${BASE_DA_FAIXA:+--base "$BASE_DA_FAIXA"}
       - name: Os portões do job, pelo nome na tabela
-        run: bash scripts/portoes.sh --so nada-mockado quatro-respostas quatro-respostas-morde ate-onde-a-prova-chegou ate-onde-a-prova-chegou-morde mapa-de-canais fatos-de-tela fala-de-tela caducos paridade-transporte paridade-gtk-html contratos-de-fora donos-de-comportamento decisao-tem-prova broadcast-proibido nada-aponta-para-a-janela o-gtk-fica-na-moldura
+        run: bash scripts/portoes.sh --so nada-mockado quatro-respostas quatro-respostas-morde ate-onde-a-prova-chegou ate-onde-a-prova-chegou-morde mapa-de-canais fatos-de-tela fala-de-tela caducos paridade-transporte paridade-gtk-html contratos-de-fora donos-de-comportamento modos-de-um-dono modos-de-um-dono-morde decisao-tem-prova broadcast-proibido nada-aponta-para-a-janela o-gtk-fica-na-moldura
 
   shellcheck:
     name: Shellcheck (severidade error)
