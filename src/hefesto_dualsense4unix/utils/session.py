@@ -873,8 +873,8 @@ def load_navegacao_interna() -> tuple[bool, str]:
 
 
 def load_permitidas() -> tuple[bool, bool, bool]:
-    """``(interna, uso_geral, guardadas)``. Sem as chaves, migra: a pílula da escolha antiga acesa
-    (o Big Picture ligado é a Steam), ou as duas sem escolha; ``guardadas`` falso pede gravar."""
+    """``(interna, uso_geral, guardadas)``. Sem as chaves, migra: a pílula da escolha antiga e o Uso
+    geral acesos (o Big Picture ligado é a Steam); ``guardadas`` falso pede gravar."""
     try:
         flag = config_dir() / _NAVEGACAO_INTERNA_FLAG_FILE
         data = (json.loads(flag.read_text(encoding="utf-8").strip() or "{}")
@@ -885,11 +885,10 @@ def load_permitidas() -> tuple[bool, bool, bool]:
             data.get("uso_geral"), bool):
         return data["interna"], data["uso_geral"], True
     if load_big_picture():
-        return False, False, False
+        return False, True, False
     if not isinstance(data, dict) or data.get("tipo") not in TIPOS_DE_NAVEGACAO:
         return True, True, data is None
-    tipo = data["tipo"]
-    return tipo == TIPOS_DE_NAVEGACAO[0], tipo == TIPOS_DE_NAVEGACAO[1], False
+    return data["tipo"] == TIPOS_DE_NAVEGACAO[0], True, False
 
 
 _BIG_PICTURE_FLAG_FILE = "big_picture.flag"
