@@ -26,6 +26,7 @@ import time
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
+from hefesto_dualsense4unix.core import nomes_dos_botoes as _nomes_dos_botoes
 from hefesto_dualsense4unix.core.numeros_da_sony import (
     PID_DUALSENSE_EDGE_TEXTO,
     PID_DUALSENSE_TEXTO,
@@ -2577,9 +2578,9 @@ _ENTRADAS_DOS_EXTERNOS = {
 ENTRADAS_DO_MODELO: dict[str, dict[str, tuple[str, str]]] = {
     "pro": {**_ENTRADAS_DOS_EXTERNOS,
             "BTN_SELECT": ("minus", "Menos"), "BTN_START": ("plus", "Mais"),
-            "ABS_HAT0Y-": ("dpad_up", "D-pad cima"), "ABS_HAT0Y+": ("dpad_down", "D-pad baixo"),
-            "ABS_HAT0X-": ("dpad_left", "D-pad esquerda"),
-            "ABS_HAT0X+": ("dpad_right", "D-pad direita")},
+            **{evdev: (botao, _nomes_dos_botoes.nome(botao)) for evdev, botao in (
+                ("ABS_HAT0Y-", "dpad_up"), ("ABS_HAT0Y+", "dpad_down"),
+                ("ABS_HAT0X-", "dpad_left"), ("ABS_HAT0X+", "dpad_right"))}},
     "8bitdo": {**_ENTRADAS_DOS_EXTERNOS,
                "BTN_SELECT": ("select", "Select"), "BTN_START": ("start", "Start")},
 }

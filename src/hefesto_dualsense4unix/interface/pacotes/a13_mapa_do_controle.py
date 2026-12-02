@@ -18,7 +18,7 @@ from typing import Any, NamedTuple
 import monta
 
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
-from hefesto_dualsense4unix.core import ativacao_de_botao
+from hefesto_dualsense4unix.core import ativacao_de_botao, nomes_dos_botoes
 from hefesto_dualsense4unix.core import remapeamento_de_botao as remap
 from hefesto_dualsense4unix.integrations import steam_launch_options
 from hefesto_dualsense4unix.integrations.uinput_mouse import EIXO_DIREITO, EIXO_ESQUERDO
@@ -68,30 +68,33 @@ class Botao(NamedTuple):
     fixo: bool = False
 
 
+_na_linha = nomes_dos_botoes.na_linha
+
+
 BOTOES_DA_PAGINA: tuple[Botao, ...] = (
-    Botao("l2", "l2", "L2", "esq", "l2"),
-    Botao("l1", "l1", "L1", "esq", "l1"),
-    Botao("dpad_up", "dpad_up", "Cima", "esq", "dpad_up"),
-    Botao("dpad_left", "dpad_left", "Esquerda", "esq", "dpad_left"),
-    Botao("dpad_down", "dpad_down", "Baixo", "esq", "dpad_down"),
-    Botao("dpad_right", "dpad_right", "Direita", "esq", "dpad_right"),
-    Botao("l3", "stick_l", "L3 clique", "esq", "l3"),
-    Botao("l3_direcao", "stick_l", "L3 direção", "esq", EIXO_ESQUERDO),
-    Botao("create", "share", "Share", "esq", "create"),
-    Botao("r2", "r2", "R2", "dir", "r2"),
-    Botao("r1", "r1", "R1", "dir", "r1"),
-    Botao("triangle", "triangle", "Triângulo", "dir", "triangle"),
-    Botao("circle", "circle", "Círculo", "dir", "circle"),
-    Botao("cross", "cross", "Cruz", "dir", "cross"),
-    Botao("square", "square", "Quadrado", "dir", "square"),
-    Botao("r3", "stick_r", "R3 clique", "dir", "r3"),
-    Botao("r3_direcao", "stick_r", "R3 direção", "dir", EIXO_DIREITO),
-    Botao("options", "options", "Options", "dir", "options"),
+    Botao("l2", "l2", _na_linha("l2"), "esq", "l2"),
+    Botao("l1", "l1", _na_linha("l1"), "esq", "l1"),
+    Botao("dpad_up", "dpad_up", _na_linha("dpad_up"), "esq", "dpad_up"),
+    Botao("dpad_left", "dpad_left", _na_linha("dpad_left"), "esq", "dpad_left"),
+    Botao("dpad_down", "dpad_down", _na_linha("dpad_down"), "esq", "dpad_down"),
+    Botao("dpad_right", "dpad_right", _na_linha("dpad_right"), "esq", "dpad_right"),
+    Botao("l3", "stick_l", _na_linha("l3"), "esq", "l3"),
+    Botao("l3_direcao", "stick_l", _na_linha("l3_direcao"), "esq", EIXO_ESQUERDO),
+    Botao("create", "share", _na_linha("create"), "esq", "create"),
+    Botao("r2", "r2", _na_linha("r2"), "dir", "r2"),
+    Botao("r1", "r1", _na_linha("r1"), "dir", "r1"),
+    Botao("triangle", "triangle", _na_linha("triangle"), "dir", "triangle"),
+    Botao("circle", "circle", _na_linha("circle"), "dir", "circle"),
+    Botao("cross", "cross", _na_linha("cross"), "dir", "cross"),
+    Botao("square", "square", _na_linha("square"), "dir", "square"),
+    Botao("r3", "stick_r", _na_linha("r3"), "dir", "r3"),
+    Botao("r3_direcao", "stick_r", _na_linha("r3_direcao"), "dir", EIXO_DIREITO),
+    Botao("options", "options", _na_linha("options"), "dir", "options"),
     Botao("tp_toque", "touchpad", "Toque", "baixo", None, fixo=True),
     Botao("tp_esq", "touchpad", "Esquerda", "baixo", "touchpad_left_press"),
     Botao("tp_meio", "touchpad", "Meio", "baixo", "touchpad_middle_press"),
     Botao("tp_dir", "touchpad", "Direita", "baixo", "touchpad_right_press"),
-    Botao("ps", "ps", "PS", "baixo", "ps", fixo=True),
+    Botao("ps", "ps", _na_linha("ps"), "baixo", "ps", fixo=True),
 )
 
 POR_BOTAO: dict[str, Botao] = {x.b: x for x in BOTOES_DA_PAGINA}
@@ -101,14 +104,17 @@ TOQUE = "tp_toque"
 PODE_TROCAR: frozenset[str] = frozenset(
     x.b for x in BOTOES_DA_PAGINA if x.motor in remap.REMAPEAVEIS)
 
-OPCOES_DE_CONTROLE: tuple[tuple[str, str, str], ...] = (
-    ("cross", "Cruz", "cross"), ("circle", "Círculo", "circle"),
-    ("square", "Quadrado", "square"), ("triangle", "Triângulo", "triangle"),
-    ("dpad_up", "Cima", "dpad_up"), ("dpad_down", "Baixo", "dpad_down"),
-    ("dpad_left", "Esquerda", "dpad_left"), ("dpad_right", "Direita", "dpad_right"),
-    ("l1", "L1", "l1"), ("r1", "R1", "r1"), ("l2", "L2", "l2"), ("r2", "R2", "r2"),
-    ("l3", "L3", "stick_l"), ("r3", "R3", "stick_r"),
-    ("options", "Options", "options"), ("create", "Share", "share"),
+OPCOES_DE_CONTROLE: tuple[tuple[str, str, str], ...] = tuple(
+    (destino, nomes_dos_botoes.na_grade(destino), peca)
+    for destino, peca in (
+        ("cross", "cross"), ("circle", "circle"),
+        ("square", "square"), ("triangle", "triangle"),
+        ("dpad_up", "dpad_up"), ("dpad_down", "dpad_down"),
+        ("dpad_left", "dpad_left"), ("dpad_right", "dpad_right"),
+        ("l1", "l1"), ("r1", "r1"), ("l2", "l2"), ("r2", "r2"),
+        ("l3", "stick_l"), ("r3", "stick_r"),
+        ("options", "options"), ("create", "share"),
+    )
 )
 
 ROTULO_DO_DESTINO: dict[str, str] = {d: r for d, r, _ in OPCOES_DE_CONTROLE}

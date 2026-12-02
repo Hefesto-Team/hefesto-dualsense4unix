@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core import nomes_dos_botoes
 from hefesto_dualsense4unix.core.remapeamento_de_botao import (
     MOTIVO_COLISAO,
     REMAPEAVEIS,
@@ -31,10 +32,11 @@ ESCALA_DA_ZONA_MORTA_DO_DS4WINDOWS = 127
 TETO_DA_ZONA_MORTA = 50
 
 NOMES = {
-    "cross": "Cruz", "circle": "Círculo", "square": "Quadrado", "triangle": "Triângulo",
-    "l1": "L1", "r1": "R1", "l2": "L2", "r2": "R2", "l3": "L3", "r3": "R3",
-    "dpad_up": "Cima", "dpad_down": "Baixo", "dpad_left": "Esquerda", "dpad_right": "Direita",
-    "options": "Options", "create": "Create",
+    botao: nomes_dos_botoes.nome(botao)
+    for botao in (
+        "cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2", "l3", "r3",
+        "dpad_up", "dpad_down", "dpad_left", "dpad_right", "options", "create",
+    )
 }
 
 _ENTRADAS_DA_STEAM = {

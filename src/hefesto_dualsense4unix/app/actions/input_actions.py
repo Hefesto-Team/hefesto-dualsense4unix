@@ -6,27 +6,12 @@ Os rótulos, na língua de quem usa, dos botões do controle e das teclas (`huma
 """
 from __future__ import annotations
 
+from hefesto_dualsense4unix.core import nomes_dos_botoes
+
 _BUTTON_LABELS: dict[str, str] = {
-    "cross": "X (Cruz)",
-    "circle": "Círculo",
-    "triangle": "Triângulo",
-    "square": "Quadrado",
-    "dpad_up": "Direcional ↑",
-    "dpad_down": "Direcional ↓",
-    "dpad_left": "Direcional ←",
-    "dpad_right": "Direcional →",
-    "l1": "L1",
-    "r1": "R1",
-    "l2": "L2 (gatilho esquerdo)",
-    "r2": "R2 (gatilho direito)",
-    "l3": "L3 (clicar analógico esquerdo)",
-    "r3": "R3 (clicar analógico direito)",
-    "options": "Options",
-    "create": "Share / Create",
-    "ps": "Botão PS",
-    "touchpad_left_press": "Touchpad — lado esquerdo",
-    "touchpad_middle_press": "Touchpad — meio",
-    "touchpad_right_press": "Touchpad — lado direito",
+    botao: nomes_dos_botoes.nome(botao)
+    for botao in nomes_dos_botoes.PECA_DO_BOTAO
+    if botao not in nomes_dos_botoes.DO_EIXO
 }
 
 _KEY_LABELS: dict[str, str] = {
