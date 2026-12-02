@@ -16,14 +16,12 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from hefesto_dualsense4unix.core.ativacao_de_botao import LIMIAR_DO_GATILHO, LIMIAR_DO_GATILHO_SOLTO
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 PS_BUTTON = "ps"
-
-GATILHO_APERTA = 51
-GATILHO_SOLTA = 26
 
 LIMIAR_DO_FUNDO_PADRAO = 0.90
 REPETE_DEPOIS_DE_S = 0.5
@@ -312,7 +310,7 @@ class GestosDosAcessorios:
             if gatilhos is None:
                 return False
             cru = gatilhos[0] if membro == "l2" else gatilhos[1]
-            return cru >= (GATILHO_SOLTA if segurando else GATILHO_APERTA)
+            return cru >= (LIMIAR_DO_GATILHO_SOLTO if segurando else LIMIAR_DO_GATILHO)
         return BOTAO_DO_MEMBRO[membro] in botoes
 
     def _toque_do_ps(self, mao: _Mao, opcoes: Opcoes, t: float, de: str | None) -> None:
@@ -464,8 +462,6 @@ class GestosDosAcessorios:
 
 __all__ = [
     "BOTAO_DO_MEMBRO",
-    "GATILHO_APERTA",
-    "GATILHO_SOLTA",
     "GESTOS",
     "GestosDosAcessorios",
     "Opcoes",  # (noqa-acento)

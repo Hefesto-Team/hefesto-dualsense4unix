@@ -27,6 +27,7 @@ NOME_DO_GATILHO: Final[Mapping[str, str]] = MappingProxyType(
     {botao: nome for nome, botao in GATILHOS.items()})
 
 LIMIAR_DO_GATILHO: Final = 30
+LIMIAR_DO_GATILHO_SOLTO: Final = LIMIAR_DO_GATILHO // 2
 
 PULSO_S: Final = 0.06
 
