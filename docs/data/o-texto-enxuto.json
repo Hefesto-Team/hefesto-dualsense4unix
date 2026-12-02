@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-01",
-      "nota": "817 linhas de comentário e 53071 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "818 linhas de comentário e 53078 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53899,
+      "piso": 53896,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -211,7 +211,7 @@
         "interface/pacotes/a05_vibracao.py": 698,
         "interface/pacotes/a06_navegacao.py": 428,
         "interface/pacotes/a07_lancadores.py": 816,
-        "interface/pacotes/a08_conexoes.py": 986,
+        "interface/pacotes/a08_conexoes.py": 985,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 861,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o módulo do movimento da casa (giratório e transições, escolha de 01/12) e as costuras da noite de 01/12",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
