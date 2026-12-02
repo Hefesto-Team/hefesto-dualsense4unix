@@ -1,0 +1,11 @@
+arquivo,listas
+src/hefesto_dualsense4unix/core/o_modo_no_ar.py,3
+src/hefesto_dualsense4unix/daemon/launch_env.py,2
+src/hefesto_dualsense4unix/integrations/o_que_o_jogo_ve.py,1
+src/hefesto_dualsense4unix/integrations/uinput_gamepad.py,4
+src/hefesto_dualsense4unix/interface/mesa_viva.py,1
+src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py,1
+src/hefesto_dualsense4unix/mods/porta.py,1
+src/hefesto_dualsense4unix/profiles/sanidade.py,1
+src/hefesto_dualsense4unix/profiles/schema.py,4
+src/hefesto_dualsense4unix/utils/maquina.py,1
