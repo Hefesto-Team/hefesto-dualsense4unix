@@ -120,7 +120,10 @@ ANALOGICO = Movimento(
 
 DA_CASA = replace(ANEL, chave="casa", nome="O analógico girando, com o movimento do anel",
                   giro=ANALOGICO.giro, giro_ms=ANALOGICO.giro_ms,
-                  giro_passos=ANALOGICO.giro_passos)
+                  giro_passos=ANALOGICO.giro_passos,
+                  chegada_ms=150, degrau_ms=25, sublinha_ms=150, acende_ms=150)
+
+JANELA_DA_CHEGADA_MS = 250
 
 DIRECOES: dict[str, Movimento] = {m.chave: m for m in (ANEL, SIMBOLOS, ANALOGICO, DA_CASA)}
 
@@ -207,6 +210,7 @@ __all__ = [
     "DIRECAO_DA_CASA",
     "DIRECOES",
     "JANELAS_SEMPRE_ABERTAS",
+    "JANELA_DA_CHEGADA_MS",
     "SIMBOLOS",
     "Movimento",
     "folha_do_movimento",
