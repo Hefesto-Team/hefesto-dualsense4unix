@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from hefesto_dualsense4unix.core.relogio_da_conexao import CHEGADA, RELOGIO
-from hefesto_dualsense4unix.integrations.cor_do_plastico import TABELA
 from hefesto_dualsense4unix.profiles import formas_de_haptica
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -26,10 +25,6 @@ RGB = tuple[int, int, int]
 NOME_DO_GATILHO = "chegada"
 
 ESPERA_S = 4.0
-
-NOTA_DA_COR: dict[str, int] = {
-    cor.id: cor.nota_hz for cor in TABELA.values() if cor.id and cor.nota_hz
-}
 
 ENERGIA_DO_TOQUE = 0.9
 DURACAO_DO_TOQUE_MS = 120
@@ -74,7 +69,7 @@ def nota_da_unidade(daemon: Any, uniq: str) -> int | None:
     if not callable(ler):
         return None
     cor = getattr(ler(uniq), "cor", None)
-    return NOTA_DA_COR.get(str(getattr(cor, "id", "") or ""))
+    return int(getattr(cor, "nota_hz", 0) or 0) or None
 
 
 class Chegada:
@@ -252,7 +247,6 @@ __all__ = [
     "BRILHOS_DA_SUBIDA",
     "ESPERA_S",
     "NOME_DO_GATILHO",
-    "NOTA_DA_COR",
     "Chegada",
     "PontasDaChegada",
     "a_chegada_vale",
