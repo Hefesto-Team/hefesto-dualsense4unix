@@ -44,6 +44,8 @@ rapido|paridade-transporte|py|scripts/check_paridade_transporte.py|@dia tests/**
 rapido|paridade-gtk-html|py|scripts/check_paridade_gtk_html.py|src/** mockup/** docs/data/** docs/method/** assets/** tests/** install.sh scripts/prosa_do_codigo.py
 rapido|contratos-de-fora|py|scripts/check_os_contratos_de_fora.py
 rapido|donos-de-comportamento|py|scripts/check_donos_de_comportamento.py
+rapido|modos-de-um-dono|py|scripts/check_modos_de_um_dono.py
+rapido|modos-de-um-dono-morde|pytest|tests/unit/test_os_modos_tem_um_dono.py|src/** docs/data/donos.csv docs/data/modos-fora-do-dono.csv mockup/01-jogar.html scripts/check_modos_de_um_dono.py tests/unit/test_os_modos_tem_um_dono.py
 rapido|a-origem|py|scripts/check_a_origem.py|@sempre
 rapido|decisao-tem-prova|py|scripts/check_a_decisao_tem_prova.py|docs/data/decisoes-de-produto.csv docs/data/decisoes-sem-prova.txt tests/**
 rapido|broadcast-proibido|py|scripts/check_broadcast_proibido.py|src/**
