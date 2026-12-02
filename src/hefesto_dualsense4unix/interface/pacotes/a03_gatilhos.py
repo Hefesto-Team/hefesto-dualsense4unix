@@ -2279,7 +2279,7 @@ PROVAS = [
                 {"uniq": _UNIQ}), _GUARDOU]},
     {"pagina": PAGINA,  # (noqa-acento)
      "gesto": "imersao", "clique": {"lado": "d", "valor": SEM_IMERSAO},
-     "chama": [("trigger_reset_detalhado", ["right"], {"uniq": _UNIQ}), _GUARDOU]},
+     "chama": [("trigger_reset_detalhado", ["right"], {"uniq": _UNIQ})]},
 ]
 
 SEM_ECO = ("imersao",)
