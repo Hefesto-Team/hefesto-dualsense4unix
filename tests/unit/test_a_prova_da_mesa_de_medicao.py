@@ -820,8 +820,9 @@ def test_a_peca_em_foco_acende_como_no_mapa_do_controle(pw, lar, mentira) -> Non
         pg.close()
 
 
-def test_a_folha_do_desenho_e_da_mesa(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """A folha do traço é da mesa, e nenhuma página publicada a derruba (02/12/2026).
+def test_a_folha_do_desenho_vem_do_gerador_do_mapa(
+        monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    """A folha do traço vem do gerador do Mapa, e nenhuma página publicada a derruba (02/12/2026).
 
     MORDIDA: voltar a ler a folha de `paginas/mapa-do-controle.html` reprova na raiz vazia.
     """
