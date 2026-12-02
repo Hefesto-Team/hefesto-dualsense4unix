@@ -468,9 +468,14 @@ LER_COM_EXTERNOS = r"""
 
 def _pintar_com_externos(tela: Any, prefs: list[str], externos: list[dict[str, Any]],
                          alvo: str = "") -> dict[str, Any]:
+    """A mesa com controles só se lê depois dos Primeiros passos: a seção deles sai."""
+    from hefesto_dualsense4unix.interface.pacotes import a01_jogar
+
     mesa_ds = [{"pref": p, "cor": PLASTICOS[p]} for p in prefs]
+    pronto = {a01_jogar.CAMPO_DOS_PRIMEIROS_PASSOS: a01_jogar.PRIMEIROS_PASSOS_PRONTOS}
     carga = _com_os_vazios({"mesa": {"plastico-css": a02.folha_do_plastico(mesa_ds),
-                                     **_os_externos(externos)}, "alvo": alvo}, prefs)
+                                     **_os_externos(externos), **pronto},
+                            "alvo": alvo}, prefs)
     tela.executar(f"(function(){{window.__hef.pintar({json.dumps(carga)});return 'ok';}})()")
     tela.avancar(0.15)
     return dict(json.loads(tela.executar(LER_COM_EXTERNOS)))
