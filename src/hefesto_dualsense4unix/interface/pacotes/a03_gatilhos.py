@@ -384,7 +384,9 @@ def _receita_do_lado(estilo: str, disco: str) -> dict[str, Any] | None:
     lado = getattr(dele, "l2" if disco == "left" else "r2", None)
     specs = _specs()
     spec = specs.get_spec(lado.modo) if specs is not None and lado is not None else None
-    if dele is None or not getattr(dele, "gatilho", None) or spec is None:
+    if dele is None or lado is None or specs is None or spec is None:
+        return None
+    if not getattr(dele, "gatilho", None):
         return None
     return {"mode": str(lado.modo),
             "params": list(specs.preset_to_positional_params(spec, numeros_do_lado(dele, lado)))}
