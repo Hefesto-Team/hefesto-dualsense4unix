@@ -95,6 +95,26 @@ def test_quem_copiava_a_identidade_passou_a_importar_o_dono() -> None:
     assert hidraw_broker.PHYS_PRODUCT == dono.PID_DUALSENSE
     assert hidraw_broker.VPAD_PRODUCT == dono.PID_DUALSENSE_EDGE
     assert hidraw_broker.VPAD_PHYS_PREFIX == dono.HID_PHYS_DO_PAD
+    from hefesto_dualsense4unix.integrations import audio_ks_dualsense
+
+    assert audio_ks_dualsense.VID_SONY == dono.VENDOR_SONY
+    assert set(audio_ks_dualsense.MODELOS) == set(dono.PIDS_DUALSENSE)
+    from hefesto_dualsense4unix.integrations import (
+        exame_da_mesa,
+        quem_o_jogo_le,
+        steam_launch_options,
+    )
+
+    assert exame_da_mesa.VID_DA_SONY == dono.VID_SONY_TEXTO
+    assert {
+        dono.VID_SONY_TEXTO,
+        dono.VID_NINTENDO_TEXTO,
+        dono.VID_MICROSOFT_TEXTO,
+    } <= exame_da_mesa.VIDS_DE_CONTROLE
+    assert quem_o_jogo_le.PHYS_DO_VPAD == dono.HID_PHYS_DO_PAD
+    assert (
+        f"0x{dono.VENDOR_SONY:04x}/0x{dono.PID_DUALSENSE:04x}"
+    ) == steam_launch_options.IGNORE_PAR_HEFESTO
     assert set(evdev_reader.DUALSENSE_PIDS) == set(dono.PIDS_DUALSENSE)
     assert censo_do_barramento.PIDS_DE_CONTROLE_DA_SONY == dono.PIDS_DE_CONTROLE_DA_SONY_TEXTO
     assert (f"{dono.PAR_DUALSENSE_TEXTO}:gn",) == kernel_cmdline.HEFESTO_QUIRK_IDS

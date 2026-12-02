@@ -3,9 +3,10 @@
 Quem precisa do VID/PID do DualSense, do Xbox 360 ou do Nintendo Pro, em número ou em texto
 (o hex de quatro dígitos do sysfs, do modalias e da linha do kernel), e do prefixo do ``uniq`` e
 do ``phys`` do pad nosso importa daqui; `scripts/check_numeros_da_sony.py` conta o literal que
-ainda sobra fora (só desce). O broker é a exceção: roda só com a biblioteca padrão e a cópia
-dele é presa a este dono. O pad virtual veste uma ROUPA (o Edge, o padrão ou o DualSense de
-linha) e divide o PID com um físico: quem separa os dois é a posse, em `pad_usb.e_pad_nosso`.
+ainda sobra fora (só desce). Os avulsos (o broker e seis módulos que o instalador roda como
+script) não importam o pacote: a cópia deles é presa a este dono por teste. O pad virtual veste
+uma ROUPA (o Edge, o padrão ou o DualSense de linha) e divide o PID com um físico: quem separa os
+dois é a posse, em `pad_usb.e_pad_nosso`.
 """
 
 from __future__ import annotations
