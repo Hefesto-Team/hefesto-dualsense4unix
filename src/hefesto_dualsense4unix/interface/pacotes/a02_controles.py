@@ -1992,7 +1992,7 @@ def _destino_do_retorno(uniq: str, rota: str, na_mesa: tuple[str, ...]) -> str:
         sink_do_controle=sink,
         sink_padrao=padrao,
         anterior=anterior,
-        sinks=audio_saida.nomes_de_sinks(lista),
+        saidas_medidas=_saidas_medidas(lista),
         e_de_controle=lambda nome: audio_saida.e_saida_de_controle(nome, lista),
     )
 
@@ -2585,3 +2585,12 @@ PROVAS = [
 ]
 
 SEM_CHAMADA = ("sensor", "touchpad", "analogico-lado")
+
+
+def _saidas_medidas(lista: str) -> Iterator[str]:
+    """As saídas de volta medidas, lidas só quando o destino as pede: o JSON custa um `pactl`."""
+    from hefesto_dualsense4unix.integrations import porta_do_som
+
+    json_dos_sinks = _ler_pelo_dono(porta_do_som.argv_da_lista("sinks"))
+    for nome, _por in audio_saida.saidas_de_volta(lista, json_dos_sinks, ""):
+        yield nome
