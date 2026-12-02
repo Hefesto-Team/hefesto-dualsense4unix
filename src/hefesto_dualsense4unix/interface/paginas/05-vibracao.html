@@ -788,6 +788,8 @@
     svg[data-colorway="007-first-light"] .z-analogicos :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-analogicos) !important}
     svg[data-colorway="007-first-light"] .z-botoes_face :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-botoes_face) !important}
     svg[data-colorway="007-first-light"] .z-simbolos{color:var(--z-simbolos) !important}
+    :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, #3a3f4b));stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}
+    :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}
   .chegada{position:absolute;top:-3px;right:-3px;z-index:2;display:block;width:8px;height:8px;border-radius:50%;background:transparent}.chegada[data-chegada="chegou"]{background:var(--green,#50fa7b)}.chegada[data-chegada="a-caminho"]{background:var(--yellow,#f1fa8c)}.chegada[data-chegada="fora-do-ar"]{background:var(--red,#ff5555)}.chegada[data-chegada="jogo"]{background:var(--cyan,#8be9fd)}.chegada[data-chegada="sem-recibo"]{box-shadow:inset 0 0 0 1px var(--comment,#6272a4)}
 
   body.nativo.por-controle :is([data-gesto],[data-modo],[data-hef-gesto],[data-papel],[data-forca],[data-player],[data-sensor],[data-rota],[data-mudo],[data-mic-modo],[data-v]):not(:is([data-gesto=cadeado],[data-gesto=hefesto],[data-gesto=modo-nativo],[data-gesto=modo-steam],[data-gesto=modo-navegacao],[data-gesto=reconectar],.menu-hefesto *)){
@@ -2392,7 +2394,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
             title="Vale agora: envia a configuração aos controles na hora. Não grava — ao trocar de perfil ou reiniciar, volta ao que está salvo.">Aplicar</button>
     <button class="r-salvar" data-campo="rodape.salvar"
             data-hef-alvo="atributo" data-hef-atributo="title"
-            title="Grava no perfil ativo. É onde a mudança vai cair.">Salvar perfil</button>
+            title="Grava no computador.">Salvar perfil</button>
     <button class="r-importar" title="Carrega um perfil de arquivo .json.">Importar</button>
     <button class="r-exportar" data-campo="rodape.exportar"
             data-hef-alvo="atributo" data-hef-atributo="title"
