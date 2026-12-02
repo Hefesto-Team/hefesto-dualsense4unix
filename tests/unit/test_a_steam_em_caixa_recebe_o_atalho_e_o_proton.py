@@ -10,12 +10,12 @@ Tudo em lar de mentira: nenhuma Steam, nenhum jogo e nenhum arquivo do lar real 
 """
 from __future__ import annotations
 
+import os
 import shutil
 import socket
 import stat
 import subprocess
 import tarfile
-import tempfile
 import threading
 from collections.abc import Iterator
 from pathlib import Path
@@ -84,11 +84,14 @@ def _tarball(onde: Path) -> Path:
 
 
 @pytest.fixture()
-def casa(monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
-    """O lar de mentira: HOME e os XDG presos nele, a Steam e o jogo fechados, o Snap sem perfil."""
-    pasta = Path(tempfile.mkdtemp(prefix="hc"))
+def casa(monkeypatch: pytest.MonkeyPatch, _o_runtime_do_caso: Path) -> Iterator[Path]:
+    """O lar de mentira: HOME e os XDG presos nele, a Steam e o jogo fechados, o Snap sem perfil.
+
+    Mora no runtime curto do caso: as portas do serviço cabem nos 108 bytes do ``AF_UNIX`` com
+    qualquer ``TMPDIR`` de quem roda (o do fecho estourava)."""
+    pasta = _o_runtime_do_caso / "c"
     lar = pasta / "lar"
-    lar.mkdir()
+    lar.mkdir(parents=True)
     monkeypatch.setenv("HOME", str(lar))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(lar / ".config"))
     monkeypatch.setenv("XDG_CACHE_HOME", str(lar / ".cache"))
@@ -808,6 +811,14 @@ class TestAPortaDaCaixaSoDaOAmbiente:
         linha = await asyncio.wait_for(leitor.readline(), 10)
         escritor.close()
         return json.loads(linha)
+
+    def test_a_porta_da_caixa_de_mentira_cabe_no_af_unix_com_folga(self, casa: Path) -> None:
+        """O lar mora no runtime curto do caso: a porta mede 85 bytes no lote e 93 no fecho; no
+        berço do ``TMPDIR`` dava 102 e 108, e o fecho de 02/12 reprovou: ``AF_UNIX path too long``.
+
+        MORDIDA: devolva o lar a ``tempfile.mkdtemp(prefix="hc")``."""
+        porta = self._servidor(casa).socket_da_caixa
+        assert len(os.fsencode(porta)) <= 100, porta
 
     def test_a_porta_da_caixa_atende_so_o_status_e_devolve_so_o_ambiente(
         self, casa: Path, monkeypatch: pytest.MonkeyPatch
