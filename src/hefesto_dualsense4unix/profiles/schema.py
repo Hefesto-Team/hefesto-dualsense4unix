@@ -22,6 +22,7 @@ from pydantic import (
 from hefesto_dualsense4unix.core.jogadores_na_mesa import NUMEROS_DOS_JOGADORES, e_jogador_da_mesa
 from hefesto_dualsense4unix.core.numeros_da_sony import PREFIXO_DO_UNIQ_DO_PAD
 from hefesto_dualsense4unix.profiles.formas_de_haptica import ESCOLHAS as FORMAS_DE_HAPTICA
+from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as PADROES_DOS_MOTORES
 from hefesto_dualsense4unix.profiles.steam_app import steam_appid_from_wm_class
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -3397,9 +3398,7 @@ __all__ = [
 
 HAPTICA_PCT_PADRAO = 75
 
-ESCOLHAS_DE_IMERSAO = (
-    "sem_efeito", "do_estilo", "tranco", "batida", "onda", "coice", "pancada_do_lado", "ressoar",
-    "ricochete")
+ESCOLHAS_DE_IMERSAO = PADROES_DOS_MOTORES
 
 HAPTICA_PCT_MAX = 100
 

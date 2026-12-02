@@ -37,3 +37,17 @@ def test_as_tabelas_de_base_da_luz_da_tela_cobrem_o_catalogo_do_schema() -> None
     assert sorted(nos_grupos) == sorted(donas)
     assert {luz.base_do_token(luz.token_da_base(b)) for b in donas} == donas
     assert luz.base_do_token(luz.token_da_base("base-de-mentira")) is None
+
+
+def test_os_padroes_dos_motores_do_schema_sao_os_do_catalogo_e_do_daemon() -> None:
+    from hefesto_dualsense4unix.daemon.subsystems import padroes_de_vibracao as motores
+    from hefesto_dualsense4unix.profiles import padroes_dos_motores as catalogo
+
+    assert schema.ESCOLHAS_DE_IMERSAO == catalogo.ESCOLHAS == motores.ESCOLHAS
+    assert set(motores.PADROES) == set(catalogo.CHAVES)
+    assert set(motores.ROTULOS) == set(catalogo.CHAVES)
+    assert set(motores.DICAS) == set(catalogo.ESCOLHAS)
+    for chave in catalogo.ESCOLHAS:
+        peca = schema.ControllerRumbleOverride(efeito_imersao=chave)
+        assert peca.efeito_imersao == chave
+    assert schema.ControllerRumbleOverride(efeito_imersao="de_mentira").efeito_imersao is None

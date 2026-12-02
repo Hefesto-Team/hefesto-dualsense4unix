@@ -12,6 +12,9 @@ from collections.abc import Callable, Collection
 from typing import NamedTuple
 
 from hefesto_dualsense4unix.profiles import sem_efeito as _sem_efeito
+from hefesto_dualsense4unix.profiles.padroes_dos_motores import CHAVES as _CHAVES_DO_CATALOGO
+from hefesto_dualsense4unix.profiles.padroes_dos_motores import DO_ESTILO
+from hefesto_dualsense4unix.profiles.padroes_dos_motores import ESCOLHAS as ESCOLHAS
 
 Passo = tuple[int, int, int]
 
@@ -42,10 +45,7 @@ ROTULOS: dict[str, str] = {
     "pancada_do_lado": "Pancada do lado", "ressoar": "Ressoar", "ricochete": "Ricochete",
 }
 
-DO_ESTILO = "do_estilo"
 SEM_EFEITO = _sem_efeito.VALOR
-ESCOLHAS: tuple[str, ...] = (SEM_EFEITO, DO_ESTILO, "tranco", "batida", "onda", "coice",
-                             "pancada_do_lado", "ressoar", "ricochete")
 DICAS: dict[str, str] = {
     DO_ESTILO: "O que o estilo pede",
     SEM_EFEITO: "Os motores não tocam efeito",
@@ -57,6 +57,10 @@ DICAS: dict[str, str] = {
     "ressoar": "Um golpe e o grave que ressoa",
     "ricochete": "O golpe quica e perde força",
 }
+_CATALOGO = set(_CHAVES_DO_CATALOGO)
+if set(PADROES) != _CATALOGO or set(ROTULOS) != _CATALOGO or set(DICAS) != set(ESCOLHAS):
+    raise RuntimeError("os padrões dos motores não batem com profiles/padroes_dos_motores")
+
 FORMAS_DE_CRIAR: tuple[str, ...] = ("batida", "onda", "tranco", "coice", "pancada_do_lado")
 NA_SOLTURA = frozenset({"coice"})
 
