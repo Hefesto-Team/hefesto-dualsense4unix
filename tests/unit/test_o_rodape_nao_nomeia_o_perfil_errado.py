@@ -57,9 +57,9 @@ def test_a_dica_sai_com_o_nome_do_perfil_ativo() -> None:
 
 
 def test_sem_perfil_ativo_nao_se_inventa_nome() -> None:
-    """Sem perfil ativo, a dica cai para a mesma palavra do desenho."""
+    """Sem perfil ativo, o Salvar grava no computador, e a dica diz isso, a palavra do desenho."""
     campos = pacotes.topo(_Ctx(""))
-    assert "no perfil ativo" in campos["rodape.salvar"]
+    assert campos["rodape.salvar"] == "Grava no computador.", campos["rodape.salvar"]
     assert "—" not in campos["rodape.salvar"]
     assert "o perfil ativo" in campos["rodape.exportar"]
     assert "—" not in campos["rodape.exportar"]
@@ -80,7 +80,7 @@ def test_o_desenho_congelado_nao_nomeia_perfil() -> None:
         ln for ln in fim.splitlines() if "<button" in ln or "title=" in ln)
     assert "Mortal Kombat" not in marcacao, (
         "o rodapé congelado voltou a nomear um perfil de exemplo")
-    assert "no perfil ativo" in marcacao
+    assert "Grava no computador." in marcacao
 
 
 @pytest.mark.parametrize("pagina", PAGINAS)  # (noqa-acento)
