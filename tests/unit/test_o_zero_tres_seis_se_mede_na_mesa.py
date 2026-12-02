@@ -19,6 +19,7 @@ from tests.unit.test_a_ponte_se_conta_em_fatias_no_ar import (
     ADAPTADOR,
     _carregar,
     _INSTRUMENTO,
+    SAIDA_SEM_PONTE,
     _Mesa,
     _rodar,
 )
@@ -43,6 +44,7 @@ class _MesaDeQuatro(_Mesa):
         self.atraso = atraso
         self.desde: float | None = None
         self.inicio: dict[str, float] = {}
+        self.de_pe = 0
 
     def tocar(self, uniq: str, dbfs: float | None) -> Any:
         self.inicio[uniq] = self.relogio.agora
@@ -60,6 +62,7 @@ class _MesaDeQuatro(_Mesa):
                 self.desde = self.relogio.agora
             caiu = self.relogio.agora - self.desde >= self.segundos
         de_pe = [] if caiu else pontes
+        self.de_pe = len(de_pe)
         controles = [
             {
                 "uniq": u,
@@ -78,7 +81,8 @@ class _MesaDeQuatro(_Mesa):
 
         return {
             ADAPTADOR: ArDoAdaptador(
-                hci=0, endereco=ADAPTADOR, entrada_por_s=700.0, saida_por_s=93.75, conexoes=()
+                hci=0, endereco=ADAPTADOR, entrada_por_s=700.0,
+                saida_por_s=SAIDA_SEM_PONTE + 93.75 * self.de_pe, conexoes=(),
             )
         }
 
