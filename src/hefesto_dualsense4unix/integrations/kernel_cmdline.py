@@ -22,16 +22,11 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hefesto_dualsense4unix.core.numeros_da_sony import (
-    PAR_DUALSENSE_EDGE_TEXTO,
-    PAR_DUALSENSE_TEXTO,
-)
-
 AUTOSUSPEND_PARAM = "usbcore.autosuspend"
 AUTOSUSPEND_TOKEN = "usbcore.autosuspend=-1"
 QUIRKS_PARAM = "usbcore.quirks"
-HEFESTO_QUIRK_IDS: tuple[str, ...] = (f"{PAR_DUALSENSE_TEXTO}:gn",)
-HEFESTO_QUIRK_IDS_VELHOS: tuple[str, ...] = (f"{PAR_DUALSENSE_EDGE_TEXTO}:gn",)
+HEFESTO_QUIRK_IDS: tuple[str, ...] = ("054c:0ce6:gn",)
+HEFESTO_QUIRK_IDS_VELHOS: tuple[str, ...] = ("054c:0df2:gn",)
 
 OWNER_HEFESTO = "hefesto"
 OWNER_TERCEIRO = "terceiro"
@@ -43,7 +38,7 @@ OP_REPLACE = "replace"
 OP_PULA = "skip"
 
 NEVER_REINTRODUCE: tuple[str, ...] = (
-    f"{PAR_DUALSENSE_TEXTO}:k",
+    "054c:0ce6:k",
     "processor.max_cstate",
     "threadirqs",
 )
