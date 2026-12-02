@@ -346,3 +346,41 @@ def test_a_trava_temporaria_de_agora_ainda_se_disputa() -> None:
     medida = _correr(_TRAVA_ABANDONADA, "1")
     assert medida["tela"] == ":81", medida
     assert float(str(medida["espera"])) >= 3.0, medida
+
+
+_TELA_MORTA = r"""
+import json, os, socket, sys, time
+from pathlib import Path
+os.makedirs("/tmp/.X11-unix", mode=0o1777, exist_ok=True)
+caminho = "/tmp/.X11-unix/X80"
+morto = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+morto.bind(caminho)
+if sys.argv[2] == "escuta":
+    morto.listen()
+else:
+    morto.close()
+Path("/tmp/.X80-lock").write_text(f"{1:>10}\n")
+velha = time.time() - float(sys.argv[1])
+for arquivo in (caminho, "/tmp/.X80-lock"):
+    os.utime(arquivo, (velha, velha))
+from hefesto_dualsense4unix.utils import tela_de_mentira as t
+tela = t.garantir_tela_de_mentira(anunciar=False)
+t.derrubar_tela_de_mentira()
+print(json.dumps({"tela": tela}))
+"""
+
+
+def test_o_socket_de_um_xvfb_morto_ha_muito_tempo_devolve_o_numero() -> None:
+    """O ``Xvfb`` morto por SIGKILL, ou junto com a caixa de PID próprio da suíte, deixa o
+    socket e um lock com PID de outra caixa, que aqui é um processo vivo: medido em 02/12/2026,
+    os cinquenta números de ``:80`` a ``:129`` presos assim, nenhum ``Xvfb`` vivo, e seis testes
+    da suíte sem tela. MORDE: sem retomar o socket que recusa a conexão, a tela vai ao ``:81``."""
+    assert _correr(_TELA_MORTA, "600", "morto")["tela"] == ":80"
+
+
+def test_o_socket_recem_criado_ou_que_escuta_nao_se_retoma() -> None:
+    """O socket de segundos pode ser de um ``Xvfb`` nascendo, e o que aceita a conexão é de
+    uma tela viva: os dois seguem do dono. MORDE: retomando todo socket velho, ou todo socket
+    que recusa, a tela volta ``:80`` em um dos dois casos."""
+    assert _correr(_TELA_MORTA, "1", "morto")["tela"] == ":81"
+    assert _correr(_TELA_MORTA, "600", "escuta")["tela"] == ":81"
