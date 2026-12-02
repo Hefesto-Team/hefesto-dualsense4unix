@@ -2459,8 +2459,9 @@ ESQUECER = "Esquecer"
 MENU_DA_LINHA = "\u22ee"
 ESPERA_NA_TELA_S = _central_do_radio.PRAZO_DO_PENDENTE_S
 LEMBRA_O_NAO_CONECTOU_S = _central_do_radio.LEMBRA_O_NAO_CONECTOU_S
+import hefesto_dualsense4unix.interface.dados_do_mapa as _dados_do_mapa  # noqa: E402
 
-TIPO_ACESSORIO = "acessorio"
+TIPO_ACESSORIO = _dados_do_mapa.TIPO_DO_ACESSORIO
 CATEGORIA_ACESSORIO = {"glifo": "acessorio", "palavra": "acessório", "legenda": "Acessório",
                        "cor": f"var(--sala-{TIPO_ACESSORIO})",
                        "cor_na_regua": f"var(--c-{TIPO_ACESSORIO})"}
