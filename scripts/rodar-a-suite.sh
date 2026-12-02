@@ -26,7 +26,7 @@ if [ -n "${SUITE_SOB_DBUS_PROPRIO:-}" ]; then
 fi
 
 PARTES="${PARTES:-24}"
-SAIDA="${SAIDA:-/tmp/suite-$(date +%H%M%S)}"
+SAIDA="${SAIDA:-/tmp/suite-$(date +%H%M%S)-$$}"
 PY="${PY:-}"
 for _py in "${HEFESTO_PY:-}" "$RAIZ/.venv/bin/python" "$(command -v python3 || true)"; do
   [ -n "$PY" ] && [ -x "$PY" ] && break
