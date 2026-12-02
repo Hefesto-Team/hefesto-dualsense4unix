@@ -574,8 +574,8 @@ def test_um_mapa_ilegivel_nao_derruba_ninguem(tmp_path: pathlib.Path) -> None:
 
 SO_O_0CE6_POR_ESCOLHA = {
     "integrations/steam_launch_options.py": "a assinatura do IGNORE antigo do jogo",
-    "app/actions/emulation_actions.py": "marcador do quirk, que sai com os dois PIDs",
-    "integrations/vestido_de_dualsense.py": "a identidade forjada para o jogo",
+    "integrations/a_roupa_do_jogo.py": "a frase do porquê da roupa; os dois PIDs vêm do dono "
+                                       "core/numeros_da_sony desde 53516bc05",
 }
 
 
