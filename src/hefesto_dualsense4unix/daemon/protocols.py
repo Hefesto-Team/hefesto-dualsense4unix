@@ -208,10 +208,13 @@ class DaemonProtocol(Protocol):
         *,
         ligada: bool | None = None,
         tipo: str | None = None,
+        interna: bool | None = None,
+        uso_geral: bool | None = None,
         origin: Literal["manual", "profile"] = "manual",
     ) -> dict[str, Any]:
-        """Liga a Navegação Interna ou troca o tipo da lista; devolve o bloco
-        ``navegacao`` (A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01).
+        """Liga a Navegação Interna, troca o tipo da lista ou as pílulas Interna e Uso geral;
+        devolve o bloco ``navegacao``
+        (A-NAVEGACAO-INTERNA-E-UM-MODO-QUE-SE-LIGA-EM-QUALQUER-ABA-01).
         O `navegacao.interna.set` o chama.
         """
         ...

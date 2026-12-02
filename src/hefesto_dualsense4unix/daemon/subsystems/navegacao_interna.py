@@ -56,17 +56,28 @@ BOTOES_DE_QUEM_NAVEGA_O_PC = BOTOES_DO_ALT_TAB | frozenset({"options"})
 
 
 class NavegacaoInterna:
-    """O dono da Interna no daemon: ligada, tipo, o foco com prazo e os toques."""
+    """O dono da Interna no daemon: ligada, tipo, as pílulas, o foco com prazo e os toques.
+
+    «Permitir navegação» tem três pílulas que ligam e desligam sozinhas (01/12/2026): a Interna e
+    o Uso geral moram aqui, a Steam é o Modo Big Picture. Com mais de uma acesa, a janela da frente
+    decide: a do Hefesto é da Interna, a da Steam é do Big Picture, o resto é do Uso geral. A pílula
+    apagada não decide nada: a Interna apagada não toma botão, e o Uso geral apagado cala o mouse
+    e o teclado do computador (``uso_geral_vale``).
+    """
 
     def __init__(
         self,
         *,
         ligada: bool = True,
         tipo: str = TIPO_INTERNA,
+        interna: bool = True,
+        uso_geral: bool = True,
         relogio: Callable[[], float] = time.monotonic,
     ) -> None:
         self.ligada = bool(ligada)
         self.tipo = tipo if tipo in TIPOS else TIPO_INTERNA
+        self.interna = bool(interna)
+        self.uso_geral = bool(uso_geral)
         self._relogio = relogio
         self._lock = threading.Lock()
         self._foco_ate = float("-inf")
@@ -76,23 +87,43 @@ class NavegacaoInterna:
     @classmethod
     def da_sessao(cls) -> NavegacaoInterna:
         """A escolha guardada (``navegacao_interna.flag``); sem a escolha, ligada (19/10/2026)."""
-        from hefesto_dualsense4unix.utils.session import load_navegacao_interna
+        from hefesto_dualsense4unix.utils.session import (
+            load_navegacao_interna,
+            load_permitidas,
+            save_navegacao_interna,
+        )
 
         ligada, tipo = load_navegacao_interna()
-        return cls(ligada=ligada, tipo=tipo)
+        interna, uso_geral, guardadas = load_permitidas()
+        if not guardadas:
+            save_navegacao_interna(ligada, tipo, interna=interna, uso_geral=uso_geral)
+        return cls(ligada=ligada, tipo=tipo, interna=interna, uso_geral=uso_geral)
 
-    def definir(self, *, ligada: bool | None = None, tipo: str | None = None) -> None:
-        """Muda o que veio e guarda os dois; o tipo inválido levanta."""
+    def definir(
+        self,
+        *,
+        ligada: bool | None = None,
+        tipo: str | None = None,
+        interna: bool | None = None,
+        uso_geral: bool | None = None,
+    ) -> None:
+        """Muda o que veio e guarda tudo; o tipo inválido levanta."""
         if tipo is not None and tipo not in TIPOS:
             raise ValueError(f"tipo de navegação desconhecido: {tipo!r}")
         if ligada is not None:
             self.ligada = bool(ligada)
         if tipo is not None:
             self.tipo = tipo
+        if interna is not None:
+            self.interna = bool(interna)
+        if uso_geral is not None:
+            self.uso_geral = bool(uso_geral)
         from hefesto_dualsense4unix.utils.session import save_navegacao_interna
 
-        save_navegacao_interna(self.ligada, self.tipo)
-        logger.info("navegacao_interna_definida", ligada=self.ligada, tipo=self.tipo)
+        save_navegacao_interna(
+            self.ligada, self.tipo, interna=self.interna, uso_geral=self.uso_geral)
+        logger.info("navegacao_interna_definida", ligada=self.ligada, tipo=self.tipo,
+                    interna=self.interna, uso_geral=self.uso_geral)
 
     def declarar_foco(self, ativa: bool) -> None:
         """O pulso e a renovação da janela: na frente, o prazo recomeça."""
@@ -107,8 +138,8 @@ class NavegacaoInterna:
             return self._relogio() <= self._foco_ate
 
     def age(self) -> bool:
-        """A Interna ligada e a janela na frente: o roubo e os toques valem."""
-        return self.ligada and self.foco_vivo()
+        """A Interna ligada e permitida, e a janela na frente: o roubo e os toques valem."""
+        return self.ligada and self.interna and self.foco_vivo()
 
     def roubar(self, botoes: frozenset[str]) -> frozenset[str]:
         """Os botões que vão ao pad virtual: sem os que navegam, quando a Interna age."""
@@ -164,13 +195,23 @@ class NavegacaoInterna:
 
     def bloco(self) -> dict[str, Any]:
         """O bloco ``navegacao`` do ``state_full``."""
-        return {"interna_ligada": self.ligada, "tipo": self.tipo, "foco": self.foco_vivo()}
+        return {"interna_ligada": self.ligada, "tipo": self.tipo, "foco": self.foco_vivo(),
+                "interna": self.interna, "uso_geral": self.uso_geral}
 
 
 def da_navegacao(daemon: Any) -> NavegacaoInterna | None:
     """A Interna do daemon, ou ``None`` num dublê que não a tem."""
     nav = getattr(daemon, "_navegacao_interna", None)
     return nav if isinstance(nav, NavegacaoInterna) else None
+
+
+def uso_geral_vale(daemon: Any) -> bool:
+    """O Uso geral está aceso: o controle é mouse e teclado do computador fora do jogo.
+
+    Sem a Interna no daemon (um dublê), vale, como antes das pílulas.
+    """
+    nav = da_navegacao(daemon)
+    return True if nav is None else nav.uso_geral
 
 
 def roubar_o_que_navega(

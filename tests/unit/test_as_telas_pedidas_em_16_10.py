@@ -118,7 +118,8 @@ def test_os_gestos_do_ps_se_acrescentam_e_tiram_sem_frase_e_sem_o_ps_sozinho() -
 
 
 def test_o_gesto_permitir_navegacao_grava_o_que_cada_botao_diz() -> None:
-    """N5 pelo gesto: Steam liga o Big Picture; Interna e Uso geral o desligam e escolhem o tipo.
+    """Cada pílula pelo gesto: a Steam liga e desliga o Big Picture; a Interna e o Uso geral
+    acendem e apagam a deles, sozinhas (01/12/2026), e nenhuma mexe no liga/desliga do topo.
 
     Prova da D-1610-PERMITIR-NAVEGACAO-EM-TRES.
     """
@@ -138,19 +139,19 @@ def test_o_gesto_permitir_navegacao_grava_o_que_cada_botao_diz() -> None:
 
     fn = pacotes.gesto_da_pagina("06-navegacao.html", a06.PERMITIR)
     assert fn is not None
+    estado = {"navegacao": {"interna": True, "uso_geral": True, "big_picture": {"ligado": False}}}
     esperado = {
-        "steam": [("navegacao.big_picture.set", True)],
-        "interna": [("navegacao.big_picture.set", False), ("navegacao.interna.set", "interna")],
-        "uso-geral": [("navegacao.big_picture.set", False),
-                      ("navegacao.interna.set", "computador")],
+        "steam": [("navegacao.big_picture.set", {"ligado": True})],
+        "interna": [("navegacao.interna.set", {"interna": False})],
+        "uso-geral": [("navegacao.interna.set", {"uso_geral": False})],
     }
     for valor, quer in esperado.items():
         pedidos.clear()
         try:
-            fn(pacotes.Contexto(state={}), {"valor": valor}, _Ponte())
+            fn(pacotes.Contexto(state=estado), {"valor": valor}, _Ponte())
         except (AttributeError, TypeError) as erro:
             pytest.fail(f"o gesto pediu à ponte o que a ponte não tem: {erro}")
-        vistos = [(m, p.get("ligado", p.get("tipo"))) for m, p in pedidos]
+        vistos = [(m, {k: v for k, v in p.items() if k != "origin"}) for m, p in pedidos]
         assert vistos == quer, (valor, pedidos)
         assert all("ligada" not in p for _m, p in pedidos), "o Permitir mexeu no liga/desliga"
 
