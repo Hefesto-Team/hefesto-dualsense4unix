@@ -39,7 +39,7 @@ aparelho, e a traz de volta em outra porta ou pelo Bluetooth.
 - **Modo**: como os controles chegam ao jogo, entre **Sony DualSense · Xbox ·
   Nintendo Pro · Nativo · Steam Input · Navegação**. O modo vale para todos os
   controles. O Hefesto tenta na ordem da lista e para no primeiro que der certo;
-  PS + R3 pula para o próximo. O **Modo Freestyle** faz o perfil ativo valer em
+  o PS + R3 passa ao modo à direita na barra. O **Modo Freestyle** faz o perfil ativo valer em
   qualquer jogo ([modos.md](modos.md)).
 
 **Dispositivos conectados**: cada controle ligado tem uma aba na cor do

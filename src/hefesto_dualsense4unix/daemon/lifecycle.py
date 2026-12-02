@@ -4641,6 +4641,16 @@ class Daemon:
 
             input_ready = grace_passed and not self._paused and not self._native_mode
             if not input_ready:
+                if self._native_mode and grace_passed and not self._paused:
+                    from hefesto_dualsense4unix.daemon.subsystems.poll import (
+                        observar_os_atalhos,
+                    )
+
+                    with passos.isolado("atalhos_no_nativo"):
+                        observar_os_atalhos(
+                            self, buttons_pressed, now=tick_started,
+                            gatilhos_do_posto=(state.l2_raw, state.r2_raw),
+                        )
                 self._toque_do_computador = False
                 alimentar_o_desktop(False)
                 from hefesto_dualsense4unix.daemon.subsystems.mouse import (

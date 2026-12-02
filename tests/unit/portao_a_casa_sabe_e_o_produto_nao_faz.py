@@ -746,20 +746,20 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
     "HEFESTO_JOGADOR": (
         "daemon/subsystems/hotkey.py::start_hotkey_manager",
         "02/10/2026 — a mão é o despachante dos gestos: "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:794` (`start_hotkey_manager`) "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:786` (`start_hotkey_manager`) "
         "cria o `_AtosDoGesto`, e o `_rodar_o_script_do_gesto` põe esta chave no ambiente do "
         "script de quem usa antes de rodá-lo (`_rodar_o_script_do_gesto` em "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2663`). Não há `Environment=` a "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2572`). Não há `Environment=` a "
         "escrever: a chave"
         " nasce a cada gesto, para o script, e não para o serviço.",
     ),
     "HEFESTO_TRANSPORTE": (
         "daemon/subsystems/hotkey.py::start_hotkey_manager",
         "02/10/2026 — a mão é o despachante dos gestos: "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:794` (`start_hotkey_manager`) "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:786` (`start_hotkey_manager`) "
         "cria o `_AtosDoGesto`, e o `_rodar_o_script_do_gesto` põe esta chave no ambiente do "
         "script de quem usa antes de rodá-lo (`_rodar_o_script_do_gesto` em "
-        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2663`). Não há `Environment=` a "
+        "`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py:2572`). Não há `Environment=` a "
         "escrever: a chave"
         " nasce a cada gesto, para o script, e não para o serviço.",
     ),
@@ -1114,8 +1114,8 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "interface/pacotes/a01_jogar.py::mascaras_montaveis": (
         "Pergunta ao catálogo do vpad quais máscaras o produto SABE MONTAR "
         "(`external_mask.mascaras_validas`), e quem a chama é o GERADOR da aba "
-        "Jogar — `src/hefesto_dualsense4unix/interface/aba01.py:296` (`montaveis`) e "
-        "`src/hefesto_dualsense4unix/interface/aba01.py:26` (`mascaras_montaveis`) —, "
+        "Jogar — `src/hefesto_dualsense4unix/interface/aba01.py:291` (`montaveis`) e "
+        "`src/hefesto_dualsense4unix/interface/aba01.py:27` (`mascaras_montaveis`) —, "
         "que é INSTRUMENTO e sai da "
         "conta pela poda de `promessas_sem_caminho`. "
         "E ISSO ESTÁ CERTO, e a razão é do dado: a lista de máscaras montáveis "
@@ -1463,7 +1463,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "fecho do "
         "`hefesto_vivo`). A janela viva monta a MESMA sequência pelo dono "
         "único "
-        "(`plan_mode_transition` em `src/hefesto_dualsense4unix/app/actions/jogar/painel.py:260`), "
+        "(`plan_mode_transition` em `src/hefesto_dualsense4unix/app/actions/jogar/painel.py:266`), "
         "e a "
         "executa pela ponte (`interface/pacotes/a01_jogar.py`, `PROVAS`). Sai "
         "com o piloto da aba Controles."

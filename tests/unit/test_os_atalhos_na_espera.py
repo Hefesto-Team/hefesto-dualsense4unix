@@ -20,7 +20,6 @@ from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp
 from hefesto_dualsense4unix.daemon.subsystems import hotkey, rumble
 from hefesto_dualsense4unix.daemon.subsystems.hotkey import (
     build_next_bridge_callback,
-    build_next_mask_callback,
     start_hotkey_manager,
 )
 from hefesto_dualsense4unix.daemon.subsystems.poll import (
@@ -669,87 +668,6 @@ class TestAVagaEDoBackend:
         assert botoes_de_cada_controle(ensaio.daemon, do_posto)[P1] is do_posto
 
 
-@pytest.mark.usefixtures("config_isolado")
-class TestOPsL3NaEsperaAndaOModoDeTodos:
-    """Na espera, o PS + L3 do P2 anda o modo único de TODOS, e o posto segue de pé.
-
-    NOTA DATADA, 27/10/2026 (O-MODO-UNICO-VALE-PARA-TODOS-OS-CONTROLES-01): o gesto andava
-    o cartão de quem segurava os atalhos, e a prova era o vpad desse cartão. Desde a
-    D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES o modo é um só: a prova é o modo do posto
-    e de cada secundário, e a espera não cai.
-    """
-
-    @staticmethod
-    def _preparar(ensaio: MesaDosAtalhos, monkeypatch: pytest.MonkeyPatch) -> list[Any]:
-        luz: list[Any] = armar_o_ato_do_daemon(ensaio, monkeypatch).luz
-        return luz
-
-    @ATRASOS_DO_BROKER
-    @pytest.mark.parametrize("transporte", list(TRANSPORTES))
-    def test_o_ps_l3_do_p2_na_espera_anda_o_modo_de_todos(
-        self, monkeypatch: pytest.MonkeyPatch, kernel: KernelDoHidPlaystation, transporte: str,
-        atraso_do_broker_s: float,
-    ) -> None:
-        ensaio = montar_atalhos(monkeypatch, kernel, 3, transporte)
-        _o_broker_atrasa(monkeypatch, atraso_do_broker_s)
-        luz = self._preparar(ensaio, monkeypatch)
-        _fora_dentro_do_prazo(ensaio, P1)
-        assert em.mascara_vestida(ensaio.daemon, P2) == "dualsense"
-
-        _gesto_com_o_laco(ensaio, build_next_mask_callback(ensaio.daemon))  # type: ignore[arg-type]
-        _tiques_ate_vestirem(ensaio, "xbox")
-
-        assert getattr(ensaio.daemon._gamepad_device, "flavor", None) == "xbox"
-        assert em.mascara_vestida(ensaio.daemon, P2) == "xbox", "o P2 ficou no modo velho"
-        assert em.mascara_vestida(ensaio.daemon, P3) == "xbox", "o P3 ficou no modo velho"
-        assert ("piscada", "xbox") in luz, f"a luz disse {luz}"
-        assert ("pulsos", len(hotkey._pulsos_de_falha())) not in luz
-        assert ensaio.vaga(), "o PS + L3 do P2 soltou o posto que espera o P1"
-        assert ensaio.dono_do_vpad_do_p1() is None, "o P2 passou a dirigir o boneco 1"
-        ensaio.o_jogo_segue_a_tela()
-
-    @ATRASOS_DO_BROKER
-    def test_tres_apertos_do_p2_andam_o_ciclo_inteiro(
-        self, monkeypatch: pytest.MonkeyPatch, kernel: KernelDoHidPlaystation,
-        atraso_do_broker_s: float,
-    ) -> None:
-        """D-2011-O-TESTE-ESPERA-O-EVENTO-QUE-PROVA-E-NAO-CONTA-VOLTAS
-
-        O ciclo espera os secundários vestirem.
-        """
-        ensaio = montar_atalhos(monkeypatch, kernel, 3)
-        _o_broker_atrasa(monkeypatch, atraso_do_broker_s)
-        luz = self._preparar(ensaio, monkeypatch)
-        _fora_dentro_do_prazo(ensaio, P1)
-
-        vestiu = []
-        for modo in ("xbox", "nintendo", "dualsense"):
-            _gesto_com_o_laco(ensaio, build_next_mask_callback(ensaio.daemon))  # type: ignore[arg-type]
-            _tiques_ate_vestirem(ensaio, modo)
-            vestiu.append(em.mascara_vestida(ensaio.daemon, P2))
-
-        assert vestiu == ["xbox", "nintendo", "dualsense"], f"o ciclo andou {vestiu}"
-        assert [modo for tipo, modo in luz if tipo == "piscada"] == [
-            "xbox", "nintendo", "dualsense"
-        ]
-        assert ("pulsos", len(hotkey._pulsos_de_falha())) not in luz
-        assert ensaio.vaga()
-
-    def test_com_todos_na_mesa_o_ps_l3_pede_o_modo_uma_vez(
-        self, monkeypatch: pytest.MonkeyPatch, kernel: KernelDoHidPlaystation,
-    ) -> None:
-        ensaio = montar_atalhos(monkeypatch, kernel, 3)
-        luz = self._preparar(ensaio, monkeypatch)
-        escolhas: list[tuple[str, str]] = []
-        real = ensaio.daemon.escolher_o_modo_unico
-        ensaio.daemon.escolher_o_modo_unico = (  # type: ignore[attr-defined]
-            lambda modo, *, porta: escolhas.append((modo, porta)) or real(modo, porta=porta)
-        )
-        _gesto_com_o_laco(ensaio, build_next_mask_callback(ensaio.daemon))  # type: ignore[arg-type]
-        assert escolhas == [("xbox", "controle")]
-        assert ("piscada", "xbox") in luz
-
-
 class _OPostoSoltouNoMeioDoAtoError(AssertionError):
     """O posto que espera o P1 soltou durante o ato: o P2 sentou no vpad do jogador 1."""
 
@@ -801,9 +719,7 @@ class TestOPsR3DoP2TrocaOModo:
         assert ensaio.apertar(P2, "ps", "r3") == ["ponte"]
 
     @pytest.mark.parametrize("quantos", [2, 3, 4])
-    @pytest.mark.parametrize(
-        "gesto", [build_next_bridge_callback, build_next_mask_callback], ids=["ps-r3", "ps-l3"]
-    )
+    @pytest.mark.parametrize("gesto", [build_next_bridge_callback], ids=["ps-r3"])
     def test_a_resposta_do_posto_nao_pisca_enquanto_o_vpad_do_p2_renasce(
         self, monkeypatch: pytest.MonkeyPatch, kernel: KernelDoHidPlaystation,
         quantos: int, gesto: Any,
