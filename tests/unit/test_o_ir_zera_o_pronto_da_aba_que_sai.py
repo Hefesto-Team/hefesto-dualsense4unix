@@ -41,7 +41,7 @@ def _piloto(hv: Any, *, pronto: bool) -> tuple[Any, list[str]]:
     piloto = object.__new__(hv.Piloto)
     piloto.view = view
     piloto.tela = SimpleNamespace(primeira_carga=False, _morrer=lambda m: None)
-    piloto.ponte = SimpleNamespace(perguntar=lambda *a, **k: None)
+    piloto.ponte = SimpleNamespace(perguntar=lambda *a, **k: None, rodar=lambda *_a: None)
     piloto._mesa_de_agora = []
     piloto.pronto = pronto
     piloto._trocando = False

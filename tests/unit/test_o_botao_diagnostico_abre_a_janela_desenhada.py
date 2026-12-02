@@ -38,7 +38,7 @@ def test_cada_cartao_tem_o_botao_e_a_pagina_tem_uma_janela() -> None:
     assert doc.count('data-gesto="diagnostico"') == 4
     assert len(re.findall(r'<a class="btn gc-diag" href="#diagnostico"', doc)) == 4
     assert doc.count('id="diagnostico"') == 1
-    assert ">Diagnóstico</a>" in doc
+    assert doc.count("<span>Diagnóstico</span></a>") == 4
     assert ">Testar o controle</a>" not in doc, "a linha «Teste» do cartão voltou"
 
 
