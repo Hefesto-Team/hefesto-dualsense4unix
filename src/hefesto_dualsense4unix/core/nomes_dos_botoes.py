@@ -1,12 +1,6 @@
-"""O nome de cada botão do controle, lido da fonte das peças.
+"""O nome de cada botão, lido de `docs/data/pecas-do-dualsense.csv` (colunas `nome` e `curto`).
 
-O dono é `docs/data/pecas-do-dualsense.csv`: a coluna `nome` diz o botão por extenso («Cruz»,
-«D-pad cima», «Share») e a coluna `curto` o que cabe numa linha ao lado do glifo («Cima»). O motor
-chama os botões por outro id (`create` é a peça `share`; `l3` é o clique da peça `stick_l`), e este
-módulo faz a ponte.
-Nenhuma tela, mensagem ou importação de layout escreve o nome de um botão: pergunta aqui.
-
-Sem o CSV na instalação o id do motor volta cru, que é feio e honesto.
+O motor chama os botões por outro id (`create` é a peça `share`): a ponte é daqui.
 """
 from __future__ import annotations
 

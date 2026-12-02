@@ -180,11 +180,7 @@ SEM_APARELHO_AQUI = "Nenhum controle neste lugar."
 
 
 def descricao_do_modo(chave: str) -> str:
-    """A explicação do modo: a `description` do spec em `trigger_specs.PRESETS`, a frase da tela.
-
-    O dono é o spec; nenhuma tabela da tela repete a frase. Modo sem spec devolve vazio, e o gerador
-    da aba reprova alto no dia em que um modo da lista ficar sem frase.
-    """
+    """A frase do modo: a `description` do spec em `trigger_specs.PRESETS`, ou vazia."""
     specs = _specs()
     spec = specs.get_spec(chave) if specs else None
     return str(getattr(spec, "description", "") or "")
