@@ -31,7 +31,7 @@ validador = importlib.util.module_from_spec(_spec)
 sys.modules[_spec.name] = validador
 _spec.loader.exec_module(validador)
 
-TETO_DA_CRUA_POR_COLUNA = {"html_onde": 211, "html_faz": 7, "porque": 73}
+TETO_DA_CRUA_POR_COLUNA = {"html_onde": 106, "html_faz": 7, "porque": 73}
 
 NOMEADAS = (
     ("html_onde", "Salvar este perfil", f"{INTERFACE}pacotes/rodape.py:171 (`salvar`)"),
