@@ -40,7 +40,8 @@ FORMULARIO_DA_08 = ("campo de formulário: o botão do diálogo o lê ao confirm
                     "não se toca nesta leva")
 
 MODELO_DO_MAPA = ("o seletor de modelo troca só o desenho que a tela mostra (02/12/2026): o "
-                  "controle não muda, e não há o que gravar")
+                  "controle não muda, e não há o que gravar; a chave é só a do publicado porque "
+                  "a régua lê, do desenho, só as abas `NN-*`, e o Mapa não é aba")
 
 EXCECOES: dict[tuple[str, str, str], str] = {
     # fica: o seletor de modelo do Mapa só troca o desenho mostrado, e não há o que gravar

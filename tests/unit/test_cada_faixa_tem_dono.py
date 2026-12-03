@@ -287,7 +287,11 @@ def test_a_antena_e_so_do_adaptador_em_todo_campo_que_a_secao_emite() -> None:
             na_cabeca = any({"ar-grupo"} <= q.classes() and "data-grupo" in q.attrs for q in quem)
             assert na_cabeca, (chave, [q.attrs for q in quem[:3]])
             permitidos += 1
-    assert permitidos >= 3, "a régua ficou cega: faltam as antenas dos adaptadores"
+    assert permitidos == len(cena["lugares"]) == 3, (
+        f"uma antena por adaptador da cena, na cabeça do grupo dele: {permitidos}")
+    assert "canais-do-lugar" not in campos["radio-sala"], "a conta do lugar voltou à sala"
+    assert campos["radio-sala"].count('class="tipo-qual"') >= 1
+    assert campos["espectro-canais"].count("#rd-ajuda") >= 1, "a ajuda do espectro sumiu"
 
 
 def test_pintar_a_secao_nao_grava_nada(monkeypatch: pytest.MonkeyPatch) -> None:
