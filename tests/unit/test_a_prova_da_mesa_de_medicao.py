@@ -820,24 +820,27 @@ def test_a_peca_em_foco_acende_como_no_mapa_do_controle(pw, lar, mentira) -> Non
         pg.close()
 
 
-def test_a_folha_do_desenho_vem_do_gerador_do_mapa(
-        monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
-    """A folha do traço vem do gerador do Mapa, e nenhuma página publicada a derruba (02/12/2026).
+def test_a_folha_do_desenho_e_a_pintura_unica_dos_cartoes() -> None:
+    """A mesa pinta o controle com a mesma folha em contorno dos cartões e do Mapa (02/12/2026):
+    uma pintura só em toda tela que desenha o controle.
 
-    MORDIDA: voltar a ler a folha de `paginas/mapa-do-controle.html` reprova na raiz vazia.
+    Prova da D-0212-A-MESA-DE-MEDICAO-PINTA-O-CONTROLE-COM-A-FOLHA-DOS-CARTOES.
+    MORDIDA: tirar da `folha_do_desenho` a folha dos cartões.
     """
-    monkeypatch.setattr(med, "RAIZ", tmp_path)
-    folha = med.folha_do_desenho(["p1", "p2"])
-    assert "stroke:var(--z-casca-solida" in folha and "--sem-plastico:" in folha, (
-        "a folha do desenho perdeu o contorno na cor do plástico")
-    assert ".sem-tinta{fill:none !important" in folha.replace(" ", " "), (
+    import monta
+
+    folha = med.folha_do_desenho()
+    dos_cartoes = monta.css_do_desenho_em_contorno("svg[data-colorway]")
+    assert dos_cartoes in folha, "a mesa deixou de pintar o controle com a folha dos cartões"
+    assert ".sem-tinta{fill:none !important" in folha, (
         "sem a `sem-tinta` o círculo do PS volta — *\"o do PS não tem esse "
         "círculo no meio\"*")
-    for var in ("--led-apagado", "--led-aceso", "--luz-apagada"):
-        assert f"{var}:" in folha, (
-            f"`{var}` é usada e não é declarada — um valor que não resolve não "
-            f"herda o de trás, cai no preto")
-    assert "#p1-corpo" in folha and "#p2-corpo" in folha, folha[:400]
+    assert "var(--z-casca-solida" not in folha, "voltou a pintura cheia, que não é a dos cartões"
+    for lampada in ('[id$="-led-jogador"] rect{fill:#', '[id$="-led-jogador"] rect.led-on{fill:#'):
+        assert lampada in folha, "as lâmpadas do jogador ficaram sem cor na mesa"
+    assert "--border-forte:" in folha, (
+        "`--border-forte` é usada pela barra de luz e não é declarada — um valor que não resolve "
+        "não herda o de trás, cai no preto")
     assert "mp-" not in folha, "sobrou endereço do mapa na folha da mesa"
     assert ":hover" not in folha, "veio o realce do mapa, e ele é do ponteiro"
 

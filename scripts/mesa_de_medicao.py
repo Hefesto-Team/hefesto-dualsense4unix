@@ -64,7 +64,6 @@ import threading
 import unicodedata
 from dataclasses import asdict, dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from collections.abc import Sequence
 from typing import Any
 
 RAIZ = pathlib.Path(__file__).resolve().parents[1]
@@ -994,54 +993,15 @@ def veredito(respostas: dict[str, str]) -> str:
     return "parcial"
 
 
-def _regras_de_estilo(texto: str) -> list[tuple[str, str]]:
-    """As regras `seletor {corpo}` dos blocos de estilo, sem os comentários."""
-    fora: list[tuple[str, str]] = []
-    for bloco in re.findall(r"<style[^>]*>(.*?)</style>", texto, re.S):
-        limpo = re.sub(r"/\*.*?\*/", "", bloco, flags=re.S)
-        for m in re.finditer(r"([^{}]+)\{([^{}]*)\}", limpo):
-            fora.append((" ".join(m.group(1).split()), m.group(2).strip()))
-    return fora
-
-
-def folha_do_desenho(prefixos: Sequence[str]) -> str:
-    """As regras que pintam o desenho, perguntadas ao gerador do Mapa (a pintura cheia).
-
-    Desde 02/12/2026 a página publicada do Mapa é em contorno; a pintura cheia segue no gerador
-    (`mapa.CSS_DA_PINTURA_CHEIA`), que também serve o controle vivo da janela das extensões.
-    """
-    import mapa
-
-    regras = _regras_de_estilo(f"<style>{mapa.CSS_BASE}{mapa.CSS_DA_PINTURA_CHEIA}</style>")
-    do_desenho = [(sel, corpo) for sel, corpo in regras
-                  if (sel.startswith(".ds ") or sel.startswith(".sobre"))
-                  and ":hover" not in sel]
-    if not any("var(--z-casca-solida" in corpo for _, corpo in do_desenho):
-        raise RuntimeError(
-            "o gerador do Mapa perdeu a pintura cheia (`mapa.CSS_DA_PINTURA_CHEIA`): a mesa "
-            "lê de lá e não tem cópia própria")
-    usadas = {m for _, corpo in do_desenho
-              for m in re.findall(r"var\((--[\w-]+)", corpo)}
-    da_casa = {"--z-casca-solida", "--luz", "--realce"}
-    declara = {}
-    for sel, corpo in regras:
-        if sel not in (":root", "html", ":root,html"):
-            continue
-        for nome, valor in re.findall(r"(--[\w-]+)\s*:\s*([^;]+)", corpo):
-            declara[nome] = valor.strip()
-    faltam = {n: declara[n] for n in sorted(usadas - da_casa) if n in declara}
-    linhas = []
-    if faltam:
-        linhas.append("svg[data-colorway]{"
-                      + ";".join(f"{n}:{v}" for n, v in faltam.items()) + "}")
-    for sel, corpo in do_desenho:
-        for pref in prefixos:
-            alvo = ", ".join(
-                parte.strip().replace(".ds ", "svg[data-colorway] ")
-                .replace("mp-", f"{pref}-")
-                for parte in sel.split(","))
-            linhas.append(f"{alvo}{{{corpo}}}")
-    return "\n".join(linhas)
+def folha_do_desenho() -> str:
+    """As regras que pintam o desenho: a pintura única dos cartões, em contorno
+    (`monta.css_do_desenho_em_contorno`), mais as lâmpadas do jogador, que os cartões não têm e cujas
+    duas cores têm um dono (`monta.CSS_LUZINHAS`)."""
+    cores = dict(re.findall(r"--(led-apagado|led-aceso):(#[0-9a-f]{6})", monta.CSS_LUZINHAS))
+    return (monta.css_do_desenho_em_contorno("svg[data-colorway]")
+            + "svg[data-colorway]{--border-forte:var(--color-rule)}\n"
+            + f'svg[data-colorway] [id$="-led-jogador"] rect{{fill:{cores["led-apagado"]}}}\n'
+            + f'svg[data-colorway] [id$="-led-jogador"] rect.led-on{{fill:{cores["led-aceso"]}}}\n')
 
 
 def desenhos(teste: Teste, mesa: dict[str, Any]) -> dict[str, str]:
@@ -1827,7 +1787,7 @@ def pagina(testes: list[Teste], gravado: dict[str, Any]) -> str:
 <style>{_CSS}</style>
 {monta.folha_das_cores()}
 <style>{monta.folha_de_realce()}</style>
-<style>{folha_do_desenho([x.lower() for x in POSTOS])}</style>
+<style>{folha_do_desenho()}</style>
 </head><body>
 <header>
   <b>A mesa de medição</b>
