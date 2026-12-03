@@ -447,7 +447,7 @@ def _cena(a08: Any, monkeypatch: pytest.MonkeyPatch, declaracao: MaquinaConfig) 
 
 
 def test_o_usar_como_botoes_mora_na_fileira_da_gestao(a08: Any) -> None:
-    """O aparelho de entrada não vira linha no adaptador: o «Usar como botões» é um botão da
+    """O aparelho de entrada não vira linha no adaptador: o «Pedal e botões USB» é um botão da
     fileira da Gestão, aceso com aparelho de entrada ligado e apagado sem nenhum (02/12/2026).
 
     Prova da D-0212-O-USAR-COMO-BOTOES-MORA-NA-FILEIRA-DA-GESTAO.
@@ -462,7 +462,7 @@ def test_o_usar_como_botoes_mora_na_fileira_da_gestao(a08: Any) -> None:
     com = a08.botao_do_usar_como({"aparelhos": [ap], "lugares": [{"id": LUGAR}]})
     sem = a08.botao_do_usar_como({"aparelhos": [], "lugares": [{"id": LUGAR}]})
     assert 'data-gesto="usar-como-botoes"' in com and 'href="#acionador"' in com
-    assert a08.USAR_COMO_BOTOES == "Usar como botões" and a08.USAR_COMO_BOTOES in com
+    assert a08.USAR_COMO_BOTOES == "Pedal e botões USB" and a08.USAR_COMO_BOTOES in com
     assert 'class="btn usar-como"' in com and 'aria-disabled="false"' in com
     assert 'class="btn usar-como apagado"' in sem and 'aria-disabled="true"' in sem
 

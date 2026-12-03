@@ -704,13 +704,7 @@ DONO_DICA = ("Escreva o nome de quem joga com este controle. O nome fica no cont
 DICAS_DA_CENA = _dicas_da_cena()
 
 
-APOIO_NA_CENA = {"p2": 1}
 ENDERECO_DA_CENA = "aa:bb:cc:00:00:0{}"
-
-
-def _o_apoio_da_cena(c):
-    """O número do jogador que o controle `c` apoia na cena do desenho, ou `None`."""
-    return APOIO_NA_CENA.get(c["pref"]) if c.get("conectado", True) else None
 
 
 def _selos_da_cena(c):
@@ -775,10 +769,6 @@ def linha_do_controle(c):
     diz = "" if conectado else ' data-conectado="nao"'
 
     dica_linha = SO_ESTE_DICA if conectado else "Nenhum controle neste lugar."
-    apoia = _o_apoio_da_cena(c)
-    numero = _pacote08.NUMERO_DO_APOIO if apoia is not None else f"P{c['jogador']}"
-    dica_do_numero = (f' data-dica="{_pacote08.dica_do_numero_do_apoio(f"P{apoia}")}"'
-                      if apoia is not None else "")
     return f'''          <div class="gc-item gc-{c["pref"]}{marca}" data-controle="{c["pref"]}"{diz}>
             {barra}
             <div class="gc-cabeca">
@@ -786,7 +776,7 @@ def linha_do_controle(c):
                 {desenho_do_controle(c, luz)}
               </label>
               <div class="gc-quem">
-                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}"{dica_do_numero} data-campo="numero-dica" data-hef-alvo="atributo" data-hef-atributo="data-dica"><span data-campo="numero" data-hef-alvo="html">{numero}</span></label>
+                <label class="gc-num" for="gc-{c["pref"]}" data-gesto="alvo" title="{dica_linha}"><span data-campo="numero" data-hef-alvo="html">P{c["jogador"]}</span></label>
                 <span class="gc-nome" data-campo="nome" data-hef-alvo="html">{vale(_selos_da_cena(c), nome_do_lugar_vazio(c))}</span>
               </div>
             </div>

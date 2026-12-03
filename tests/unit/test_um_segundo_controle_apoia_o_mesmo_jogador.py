@@ -8,7 +8,6 @@ jogador. O par mora no `maquina.json`, pela identidade, e vale no cabo e no rád
 from __future__ import annotations
 
 import itertools
-import re
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -39,7 +38,6 @@ from tests.unit.test_subsystem_coop import (
 )
 
 RAIZ = Path(__file__).resolve().parents[2]
-UNIQ_P1, UNIQ_P2, UNIQ_P3 = MAC_P1, MAC_P2, MAC_P3
 CHAVE_P1, CHAVE_P2 = MAC_P1, MAC_P2
 
 CAMINHOS = {
@@ -468,194 +466,18 @@ def test_leitor_do_apoio_que_nao_abre_tenta_de_novo(
     assert MAC_P2 in mgr._apoios
 
 
-def _controle(uniq: str, nome: str, jogador: int) -> dict[str, Any]:
-    return {"uniq": uniq, "nome": nome, "jogador": jogador}
+def test_a_tela_nao_tem_gesto_nem_caixa_do_apoio() -> None:
+    """O apoio saiu da tela em 02/12/2026: a 08 não tem gesto, campo nem palavra dele.
 
+    Prova da D-0212-O-APOIO-SAI-DO-PRODUTO, que revoga a
+    D-2911-UM-SEGUNDO-CONTROLE-APOIA-O-MESMO-JOGADOR.
+    MORDIDA: devolva o registro do gesto `apoio-de` ao pacote da 08 → reprova.
+    """
+    from hefesto_dualsense4unix.interface import pacotes
 
-def _mesa_da_tela() -> list[dict[str, Any]]:
-    return [
-        _controle(UNIQ_P1, "Cosmic Red", 1),
-        _controle(UNIQ_P2, "Starlight Blue", 2),
-        _controle(UNIQ_P3, "Cosmic Red", 3),
-    ]
-
-
-def _declaracao(**apoia: str) -> Any:
-    return SimpleNamespace(
-        controles={k: SimpleNamespace(apoia=v) for k, v in apoia.items()}
-    )
-
-
-def _opcoes(texto: str) -> list[tuple[str, str, bool]]:
-    return [
-        (m.group(1), m.group(3), m.group(2) is not None)
-        for m in re.finditer(r'<option value="([^"]*)"( selected)?>([^<]*)</option>', texto)
-    ]
-
-
-def test_a_lista_do_apoio_oferece_ninguem_e_os_outros_controles() -> None:
-    texto = a08.opcoes_do_apoio(UNIQ_P1, _mesa_da_tela(), _declaracao())
-    rotulos = [r for _, r, _ in _opcoes(texto)]
-    assert rotulos == ["Ninguém", "Starlight Blue", "Cosmic Red · P3"]
-    assert [sel for _, _, sel in _opcoes(texto)] == [True, False, False]
-
-
-def test_a_lista_marca_o_controle_que_este_apoia() -> None:
-    declaracao = _declaracao(**{CHAVE_P2: CHAVE_P1})
-    texto = a08.opcoes_do_apoio(UNIQ_P2, _mesa_da_tela(), declaracao)
-    marcados = [(v, r) for v, r, sel in _opcoes(texto) if sel]
-    assert marcados == [(UNIQ_P1, "Cosmic Red · P1")]
-
-
-def test_quem_ja_apoia_nao_e_oferecido_como_principal_nem_quem_e_apoiado_apoia() -> None:
-    declaracao = _declaracao(**{CHAVE_P2: CHAVE_P1})
-    do_p3 = a08.opcoes_do_apoio(UNIQ_P3, _mesa_da_tela(), declaracao)
-    assert UNIQ_P2 not in [v for v, _, _ in _opcoes(do_p3)]
-    do_p1 = a08.opcoes_do_apoio(UNIQ_P1, _mesa_da_tela(), declaracao)
-    assert [v for v, _, _ in _opcoes(do_p1)] == [""]
-
-
-def test_o_daemon_diz_quem_apoia_quem_pelo_mesa_do_estado() -> None:
-    estado = {"coop": {"mesa": [
-        {"uniq": UNIQ_P1, "player": 1, "apoiado_por": [UNIQ_P2.upper()]},
-        {"uniq": UNIQ_P3, "player": 2},
-    ]}}
-    assert a08.apoios_da_mesa(estado) == {CHAVE_P2: 1}
-    assert a08.apoios_da_mesa({}) == {}
-    assert a08.apoios_da_mesa({"coop": {"mesa": [{"player": 0, "apoiado_por": ["x"]}]}}) == {}
-
-
-def test_o_cartao_do_apoio_diz_apoio_e_o_jogo_o_ve_como_o_principal() -> None:
-    eu = {"jogador": 2, "mascara": "Xbox 360"}
-    campos = a08.campos_do_apoio(UNIQ_P2, eu, _mesa_da_tela(), _declaracao(), {CHAVE_P2: 1})
-    assert campos["numero"] == "Apoio"
-    assert campos["numero-dica"] == "Apoia o P1: não ganha número nem controle no jogo"
-    visto = a08.itens_do_cartao(
-        {"uniq": UNIQ_P2, "transport": "bt"}, eu, {"native_mode": True}, _declaracao(),
-        "Nativo", "P1",
-    )[1].texto
-    assert "P1" in visto and "Xbox" not in visto
-
-
-def test_o_cartao_de_quem_nao_apoia_ninguem_segue_o_numero_de_sempre() -> None:
-    eu = {"jogador": 2, "mascara": "Xbox 360"}
-    campos = a08.campos_do_apoio(UNIQ_P2, eu, _mesa_da_tela(), _declaracao(), {})
-    assert campos["numero"] == "P2"
-    assert campos["numero-dica"] == ""
-    visto = a08.itens_do_cartao(
-        {"uniq": UNIQ_P2, "transport": "bt"}, eu, {"native_mode": True}, _declaracao(),
-        "Nativo",
-    )[1].texto
-    assert "Xbox 360" in visto
-
-
-class _Ponte:
-    def __init__(self, resposta: Any = (True, "")) -> None:
-        self.chamadas: list[Any] = []
-        self.resposta = resposta
-
-    def machine_declare(self, declaracao: dict[str, Any]) -> Any:
-        self.chamadas.append(declaracao)
-        return self.resposta
-
-
-def _clique(valor: str, uniq: str = UNIQ_P2) -> dict[str, Any]:
-    return {"uniq": uniq, "valor": valor}
-
-
-def _ctx() -> Any:
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
-
-    return Contexto(state={}, conectados=_mesa_da_tela())
-
-
-def _gesto() -> Any:
-    from hefesto_dualsense4unix.interface.pacotes import gesto_da_pagina
-
-    return gesto_da_pagina("08-conexoes.html", "apoio-de")
-
-
-def test_escolher_o_principal_grava_o_par_pelo_machine_declare() -> None:
-    ponte = _Ponte()
-    _gesto()(_ctx(), _clique(UNIQ_P1), ponte)
-    assert ponte.chamadas == [{"controles": {CHAVE_P2: {"apoia": CHAVE_P1}}}]
-
-
-def test_escolher_ninguem_apaga_o_par() -> None:
-    ponte = _Ponte()
-    _gesto()(_ctx(), _clique(""), ponte)
-    assert ponte.chamadas == [{"controles": {CHAVE_P2: {"apoia": None}}}]
-
-
-def test_o_gesto_recusa_quem_nao_esta_na_mesa_e_o_proprio_controle() -> None:
-    ponte = _Ponte()
-    with pytest.raises(ValueError):
-        _gesto()(_ctx(), _clique("aabbcc0000ff"), ponte)
-    with pytest.raises(ValueError):
-        _gesto()(_ctx(), _clique(UNIQ_P2), ponte)
-    with pytest.raises(ValueError):
-        _gesto()(_ctx(), _clique(UNIQ_P1, uniq=""), ponte)
-    assert ponte.chamadas == []
-
-
-def test_o_gesto_diz_a_recusa_do_daemon_em_vez_de_calar() -> None:
-    with pytest.raises(RuntimeError, match="não deu"):
-        _gesto()(_ctx(), _clique(UNIQ_P1), _Ponte((False, "não deu")))
-
-
-def test_o_cartao_do_desenho_tem_a_caixa_apoia_e_o_apoio_no_lugar_do_numero() -> None:
-    caixa = a08.caixa_do_apoio_no_cartao("<option>Ninguém</option>")
-    assert 'data-gesto="apoio-de"' in caixa and f'data-dica="{a08.DICA_DO_APOIO}"' in caixa
-    assert a08.ICONES_DO_SELO["Apoia"] in caixa and ">Apoia<" not in caixa
-    pagina = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")
-    assert pagina.count('data-gesto="apoio-de"') == 4
-    assert pagina.count(">Apoio</span></label>") == 1
-    assert "Apoia o P1: não ganha número nem controle no jogo" in pagina
-
-
-class _PonteComNumero(_Ponte):
-    def __init__(self) -> None:
-        super().__init__()
-        self.numeros: list[tuple[str, int]] = []
-
-    def identity_number_set(self, uniq: str, numero: int) -> tuple[bool, str | None]:
-        self.numeros.append((uniq, numero))
-        return True, None
-
-
-def _ctx_do_primario(coop: bool = True) -> Any:
-    from hefesto_dualsense4unix.interface.pacotes import Contexto
-
-    mesa = _mesa_da_tela()
-    mesa[1] = {**mesa[1], "is_primary": True}
-    return Contexto(state={"coop": {"enabled": coop}}, conectados=mesa)
-
-
-def test_o_primario_que_vai_apoiar_cede_o_numero_1_ao_principal_antes_de_gravar() -> None:
-    ponte = _PonteComNumero()
-    _gesto()(_ctx_do_primario(), _clique(UNIQ_P1), ponte)
-    assert ponte.numeros == [(UNIQ_P1, 1)]
-    assert ponte.chamadas == [{"controles": {CHAVE_P2: {"apoia": CHAVE_P1}}}]
-
-
-def test_quem_nao_e_o_primario_grava_sem_trocar_numero() -> None:
-    ponte = _PonteComNumero()
-    _gesto()(_ctx(), _clique(UNIQ_P1), ponte)
-    assert ponte.numeros == []
-
-
-def test_sem_o_coop_ligado_nao_troca_numero_nenhum() -> None:
-    ponte = _PonteComNumero()
-    _gesto()(_ctx_do_primario(coop=False), _clique(UNIQ_P1), ponte)
-    assert ponte.numeros == []
-
-
-def test_a_troca_de_numero_recusada_nao_grava_o_par() -> None:
-    class _Recusa(_PonteComNumero):
-        def identity_number_set(self, uniq: str, numero: int) -> tuple[bool, str | None]:
-            return False, "o número não trocou"
-
-    ponte = _Recusa()
-    with pytest.raises(RuntimeError, match="não trocou"):
-        _gesto()(_ctx_do_primario(), _clique(UNIQ_P1), ponte)
-    assert ponte.chamadas == []
+    assert ("08-conexoes.html", "apoio-de") not in pacotes.GESTOS
+    for nome in ("opcoes_do_apoio", "campos_do_apoio", "apoios_da_mesa", "apoio_de"):
+        assert not hasattr(a08, nome), f"`{nome}` voltou ao pacote da 08"
+    desenho = (Path(__file__).resolve().parents[2] / "mockup" / "08-conexoes.html").read_text(
+        encoding="utf-8")
+    assert "apoi" not in desenho.lower(), "o apoio voltou ao desenho da 08"
