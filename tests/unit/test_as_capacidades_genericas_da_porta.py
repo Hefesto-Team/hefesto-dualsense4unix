@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
 )
 from hefesto_dualsense4unix.mods.porta import (
     EVENTO_DO_PARAR,
+    Apelidos,
     Porta,
     RecusaError,
     botoes_de_todo_controle_no_servico,
@@ -74,12 +75,14 @@ def _manifesto(**extra: Any) -> Manifesto:
     })
 
 
-async def _porta(pasta: pathlib.Path, bus: EventBus, permissoes: list[str]) -> Porta:
+async def _porta(pasta: pathlib.Path, bus: EventBus, permissoes: list[str],
+                 apelidos: Apelidos | None = None) -> Porta:
     async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
         return {"status": "ok"}
 
     porta = Porta(pasta / "mods.sock", bus, escritor=escritor,
-                  o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1)
+                  o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+                  apelidos=apelidos)
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), permissoes)
     return porta
@@ -420,7 +423,8 @@ async def test_6_o_laco_do_servico_entrega_a_borda_do_posto_com_o_uniq(curto, mo
     estados = [ControllerState(battery_pct=80, l2_raw=0, r2_raw=0, connected=True,
                                transport="bt", buttons_pressed=frozenset(b))
                for b in ((), (), ("square",), ("square",), (), ())]
-    porta = await _porta(curto, EventBus(), ["ler:botoes"])
+    apelidos = Apelidos(b"chave-de-teste")
+    porta = await _porta(curto, EventBus(), ["ler:botoes"], apelidos)
     ext = await _entrar(curto, ["botoes"])
     controle = FakeController(transport="bt", states=estados)
     daemon = Daemon(controller=controle, bus=EventBus(), store=StateStore(), config=DaemonConfig(
@@ -440,7 +444,8 @@ async def test_6_o_laco_do_servico_entrega_a_borda_do_posto_com_o_uniq(curto, mo
     await porta.parar()
     visto = {(e["nome"], e["dados"]["botao"]) for e in eventos}
     assert (EventTopic.BUTTON_DOWN, "square") in visto, f"o laço não entregou o aperto: {eventos}"
-    assert all(e["uniq"] == P1 for e in eventos), "sem o uniq, o posto entra pelo uniq_do_posto"
+    assert all(e["uniq"] == apelidos.de("exemplo", P1) for e in eventos), (
+        "sem o uniq, o posto entra pelo uniq_do_posto")
 
 
 async def _nada() -> None:
