@@ -529,6 +529,7 @@ def test_o_interruptor_de_sensor_existe_e_e_por_peca() -> None:
         "amostra_do_dsu",
         "angulo_do_movimento",
         "apertos",
+        "bordas",
         "entradas",
         "familia_do_movimento",
         "grab_do_movimento",
