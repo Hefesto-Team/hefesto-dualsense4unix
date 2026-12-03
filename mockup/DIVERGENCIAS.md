@@ -29,3 +29,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 08-conexoes.html
 - **03/12/2026** — a dica do «só este» do cartão da Gestão diz a volta («Outro clique volta a todos.»), pela D-0312-O-SEGUNDO-CLIQUE-NO-SO-ESTE-DEVOLVE-A-TODOS. Até publicar, o produto já alterna no segundo clique e a dica da página segue a de antes.
+
+## mapa-do-controle.html
+- **03/12/2026** — o glifo do desenho ganha piso de contraste de 3:1 (a cor real do símbolo quando se lê; a mesma matiz clareada ou escurecida quando não), e o glifo sobre o miolo aceso do analógico escurece, pela D-0312-O-GLIFO-DO-MAPA-TEM-PISO-DE-CONTRASTE. Até publicar, o produto abre a página de antes, com os símbolos da face a 2,5:1 em 25 modelos.

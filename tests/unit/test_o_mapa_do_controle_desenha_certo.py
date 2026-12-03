@@ -4,7 +4,10 @@ Medido no motor do produto (o WebKit, numa janela fora da tela), no desenho e no
 larguras da régua: em repouso nenhuma peça acende, nem com todas as linhas mudadas; focar a linha
 da Cruz acende só a Cruz, e o botão apertado e a linha escolhida acendem só a peça deles; o desenho
 é em contorno (só os analógicos, o Share e o Options têm miolo); o logo do PS fica no meio dos dois
-analógicos; nenhum glifo de tecla sai da tecla e nenhuma letra fica solta; e a página não rola.
+analógicos; nenhum glifo de tecla sai da tecla e nenhuma letra fica solta; todo glifo se lê a 3:1
+contra o que fica por baixo, em todo modelo e com a peça acesa; e a página não rola. O glifo do
+desenho é o dos cartões (`test_d4_o_desenho_do_mapa_e_o_dos_cartoes_da_gestao`), não o da linha.
+MORDIDA: a página sem o `css_do_contraste` reprova o glifo no White.
 """
 from __future__ import annotations
 
@@ -49,6 +52,27 @@ MEDIR = r"""
     });
   };
   const glifos = [...ds.querySelectorAll('[id^="mp-glifo-"]')].map(g => g.id.slice(9));
+  const luz = s => {
+    const v = (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map(c => {
+      c /= 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+    return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; };
+  const contraste = (a, b) => {
+    const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const painel = getComputedStyle(ds.closest('.cx')).backgroundColor;
+  const tintas = e => { const f = getComputedStyle(e).fill, u = f.match(/url\("?#([^")]+)"?\)/);
+    return u ? [...id(u[1]).querySelectorAll('rect')].map(r => getComputedStyle(r).fill) : [f]; };
+  const sob = g => {
+    const [x, y] = centro(g), peca = id('mp-' + g.id.slice(9));
+    const cheias = !peca ? [] : [...peca.querySelectorAll(geo)].filter(e => {
+      const c = getComputedStyle(e);
+      if (c.fill === 'none' || /rgba\(.*, 0\)$/.test(c.fill) || +c.opacity === 0) return false;
+      const pt = ds.createSVGPoint(); pt.x = x; pt.y = y;
+      return e.isPointInFill(pt.matrixTransform(e.getScreenCTM().inverse()));
+    });
+    return cheias.length ? tintas(cheias[cheias.length - 1]) : [painel];
+  };
+  const leitura_do_glifo = p => { const g = id('mp-glifo-' + p), cor = getComputedStyle(g).color;
+    return [p, +Math.min(...sob(g).map(f => contraste(cor, f))).toFixed(2)]; };
   const com_peca = glifos.filter(p => id('mp-' + p));
   const leitura = {};
   linhas.forEach(b => b.dataset.estado = '');
@@ -75,7 +99,18 @@ MEDIR = r"""
     .map(s => s.textContent).join('')
     .match(/svg\[data-colorway="[^"]+"\]/g).map(s => s.slice(19, -2)))];
   leitura.modelos = todos.length;
+  leitura.contraste = {};
+  for (const cw of ['', ...todos]) {
+    ds.dataset.colorway = cw;
+    leitura.contraste[cw] = glifos.map(leitura_do_glifo);
+  }
   ds.dataset.colorway = todos[0];
+  leitura.aceso = linhas.filter(b => id('mp-glifo-' + [...b.classList].find(
+      c => c.startsWith('item-')).slice(5))).map(b => {
+    b.dataset.estado = 'on';
+    const lido = leitura_do_glifo([...b.classList].find(c => c.startsWith('item-')).slice(5));
+    b.dataset.estado = '';
+    return lido; });
   const anel = p => centro($('#mp-' + p + ' > path.peca'));
   const L = anel('stick_l'), R = anel('stick_r'), ps = centro(id('mp-glifo-ps'));
   leitura.ps = {dx: ps[0] - (L[0] + R[0]) / 2, dy: ps[1] - (L[1] + R[1]) / 2,
@@ -203,3 +238,35 @@ def test_nenhum_glifo_solto(lido: dict[str, Any]) -> None:
 
 def test_o_mapa_nao_rola(lido: dict[str, Any]) -> None:
     assert lido["rola"] <= 0, lido["rola"]
+
+
+def test_o_glifo_se_le_em_todo_plastico_e_com_a_peca_acesa(lido: dict[str, Any]) -> None:
+    """Prova da D-0312-O-GLIFO-DO-MAPA-TEM-PISO-DE-CONTRASTE."""
+    assert lido["modelos"] >= 20, f"a régua leu só {lido['modelos']} modelos de plástico"
+    for cw, pares in lido["contraste"].items():
+        assert len(pares) >= 17, pares
+        fracos = [(p, c) for p, c in pares if c < 3]
+        assert not fracos, f"glifo apagado no modelo {cw or 'sem plástico'}: {fracos}"
+    fracos = [(p, c) for p, c in lido["aceso"] if c < 3]
+    assert len(lido["aceso"]) >= 17 and not fracos, f"glifo apagado com a peça acesa: {fracos}"
+
+
+@pytest.mark.parametrize(("cor", "fundos"), [
+    ("#5f5f60", ["#21222c"]), ("#f8f8f2", ["#e4e0d8"]), ("#f8f8f2", ["#8fbf3a"]),
+    ("#1a1a1c", ["#21222c"]), ("#c8102e", ["#21222c"]), ("#f8f8f2", ["#5a5a64", "#8a8a96"]),
+])
+def test_a_cor_que_se_le_guarda_a_matiz_e_alcanca_o_piso(cor: str, fundos: list[str]) -> None:
+    import colorsys
+
+    from hefesto_dualsense4unix.interface import mapa
+
+    def matiz(hexa: str) -> tuple[float, float]:
+        h, _l, sat = colorsys.rgb_to_hls(*(int(hexa[k:k + 2], 16) / 255 for k in (1, 3, 5)))
+        return h, sat
+
+    lida = mapa.cor_que_se_le(cor, fundos)
+    assert min(mapa._contraste(lida, f) for f in fundos) >= mapa.PISO_DO_GLIFO == 3.0
+    if min(mapa._contraste(cor, f) for f in fundos) >= 3:
+        assert lida == cor, "a cor que já se lê não se mexe"
+    elif matiz(cor)[1] > .1:
+        assert abs(matiz(lida)[0] - matiz(cor)[0]) < .02, (cor, lida)
