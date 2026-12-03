@@ -1668,20 +1668,10 @@ SEM_RESPOSTA_PARA_MIRAR = (
 
 @gesto("08-conexoes.html", "alvo")
 def alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """"Só este": as ações de saída passam a mirar SÓ este controle.
-
-    É o `title` do número e do aparelho de cada cartão (*"Escolhe só este controle: a luz, os
-    gatilhos e a vibração passam a mirar nele. A fita do topo passa a apontar para ele."*), e
-    `controller.target.set` faz isso (`_handle_controller_target_set`,
-    `daemon/ipc_handlers.py:3707`: *"Define o ALVO das ações de output"*), o método do
-    seletor da GUI estável (`app/actions/status_actions.py`). Sem função no `ipc_bridge` (degrau 3
-    da ponte), passa pelo mesmo `_safe_call` e timeout.
-
-    A fita do topo acompanha no tique seguinte, não por este gesto: o destaque do chip vem do
-    `:checked` do acordeão, que :func:`_alvo_de_saida` marca pelo alvo guardado no daemon, e as
-    regras do gerador acham o chip pelo número do jogador (`data-pref`,
-    A-GESTAO-SEGUE-O-JOGADOR-01).
-    """
+    """«Só este»: a luz, os gatilhos e a vibração passam a mirar só este controle
+    (`controller.target.set` com o `index` dele). O segundo clique no cartão que já é o alvo
+    devolve a todos (`index: None`); o cartão aceso é o `:checked` que :func:`_alvo_de_saida`
+    marca pelo alvo que o serviço guarda."""
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("alvo: o clique não disse em qual controle")
@@ -1690,7 +1680,10 @@ def alvo(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         raise RuntimeError(
             "Este controle não está na lista do serviço — sem ele, o alvo "
             "cairia noutro controle.")
-    ok, motivo = _resposta(p.chamar_detalhado("controller.target.set", index=indice))
+    atual = ctx.state.get("output_target_index")
+    ja_e_ele = isinstance(atual, int) and not isinstance(atual, bool) and atual == indice
+    ok, motivo = _resposta(p.chamar_detalhado(
+        "controller.target.set", index=None if ja_e_ele else indice))
     if not ok:
         raise RuntimeError(motivo or SEM_RESPOSTA_PARA_MIRAR)
 

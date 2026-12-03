@@ -26,3 +26,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
 - **02/12/2026** — a borda do corpo do controle com a cor do plástico já está na página publicada (as duas regras de 01/12, e nada mais). O resto do desenho vai com a escolha da mira: a base comum de hoje (o menu do Exportar e a chave que diz ligada), o glifo do controle com a origem assada na matriz e a meta da CSP. Até publicar, a página publicada traz a base comum, o glifo e a falta da CSP de antes.
+
+## 08-conexoes.html
+- **03/12/2026** — a dica do «só este» do cartão da Gestão diz a volta («Outro clique volta a todos.»), pela D-0312-O-SEGUNDO-CLIQUE-NO-SO-ESTE-DEVOLVE-A-TODOS. Até publicar, o produto já alterna no segundo clique e a dica da página segue a de antes.

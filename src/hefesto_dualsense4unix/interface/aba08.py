@@ -645,7 +645,7 @@ RENOMEAR_DICA = _pacote08.RENOMEAR_DICA
 
 
 SO_ESTE_DICA = ("Escolhe só este controle: a luz, os gatilhos e a vibração "
-                "passam a mirar nele.")
+                "passam a mirar nele. Outro clique volta a todos.")
 
 
 _CORES_NO_DESENHO = re.compile(

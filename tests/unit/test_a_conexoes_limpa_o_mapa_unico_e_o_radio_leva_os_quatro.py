@@ -1,13 +1,12 @@
 """Uma régua por item da A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01.
 
-MORDIDAS: uma aba fora de `monta.ABAS_SEM_A_FITA` (a2); outro tamanho no `.marca-nome` (a3_a4); o
-`box-shadow` de volta ao `pulso-pede` (a5); `_lembrar_a_aba` guardando com o `_trocando` ligado
-(a1); uma coluna fora da ordem em `COLUNAS_DA_LINHA` (b5); uma caixa `gc-apoio` de volta ao pé
-do cartão (b1); `teto_de_pontes` devolvendo o teto fixo (c2); `None` em `SINAIS_TENTADOS`
-(c3); o `<select id="perfil">` de volta ao `mapa.py` (d2_d3); `classes="ds"` sem `ds-svg` no
-`mapa.controle` (d4); `desenho_do_aparelho` devolvendo sempre o tipo (e1); `html_dos_achados` sem
-os grupos (e2); o símbolo `rd-bluetooth` fora do sprite (e3); o `overflow:hidden` fora do
-`.painel-trilho` e a regra de menos movimento sem o painel (e4).
+MORDIDAS: aba fora de `monta.ABAS_SEM_A_FITA` (a2); outro tamanho no `.marca-nome` (a3_a4);
+`box-shadow` no `pulso-pede` (a5); `_lembrar_a_aba` com o `_trocando` ligado (a1); coluna fora da
+ordem em `COLUNAS_DA_LINHA` (b5); `gc-apoio` no cartão (b1); `teto_de_pontes` fixo (c2); `None` em
+`SINAIS_TENTADOS` (c3); `<select id="perfil">` no `mapa.py` (d2_d3); `classes="ds"` sem `ds-svg`
+(d4); `desenho_do_aparelho` devolvendo o tipo (e1); `html_dos_achados` sem grupos (e2);
+`rd-bluetooth` fora do sprite (e3); `.painel-trilho` sem `overflow:hidden` (e4); o `alvo` mandando
+sempre o `index` do cartão (g2).
 """
 
 from __future__ import annotations
@@ -21,6 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.integrations import cor_do_plastico, receptor_sem_fio
 from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
 from hefesto_dualsense4unix.interface import hefesto_vivo, monta, movimento_da_casa
@@ -494,3 +494,63 @@ def test_e4_o_parear_encosta_na_borda_escurece_o_fundo_e_desliza_sem_rolar_de_la
     cega.write_text(gestao.replace(O_TRILHO_CORTA, O_TRILHO_CORTA.replace("overflow:hidden;", "")),
                     encoding="utf-8")
     assert _o_conectar_no_webkit(cega)["de_lado_fechado"] > 0, "a régua do trilho não morde"
+
+
+class _ServicoQueGuardaOAlvo:
+    """A ponte e o que o serviço guarda: `controller.target.set` muda o `output_target_index`."""
+
+    def __init__(self, modo: str) -> None:
+        self.alvo: int | None = None
+        self.modo = modo
+        self.pedidos: list[int | None] = []
+        self.controles = [
+            {"uniq": f"aa:bb:cc:00:00:{n:02x}", "connected": True, "index": n,
+             "transport": "usb" if n % 2 else "bt", "player_slot": 4 - n}
+            for n in range(3)]
+
+    def chamar_detalhado(self, metodo: str, **params: object) -> tuple[bool, str | None]:
+        assert metodo == "controller.target.set", metodo
+        self.pedidos.append(params["index"])  # type: ignore[arg-type]
+        self.alvo = params["index"]  # type: ignore[assignment]
+        return True, None
+
+    def contexto(self) -> object:
+        from hefesto_dualsense4unix.interface import mesa_viva
+        from hefesto_dualsense4unix.interface.pacotes import Contexto
+
+        estado = {"controllers": self.controles, "output_target_index": self.alvo,
+                  "emulation": {"mode": self.modo}}
+        return Contexto(state=estado, mesa=mesa_viva.mesa_do_estado(estado, {}),
+                        conectados=self.controles)
+
+    def clicar(self, posicao: int) -> str:
+        a08.alvo(self.contexto(), {"uniq": self.controles[posicao]["uniq"]}, self)
+        return a08._pref_do_alvo(self.contexto())
+
+
+@pytest.mark.parametrize("modo", [m.no_servico for m in modos.MODOS])
+@pytest.mark.parametrize("posicao", [0, 1, 2])
+def test_g2_o_segundo_clique_no_so_este_devolve_a_todos(modo: str, posicao: int) -> None:
+    """Prova da D-0312-O-SEGUNDO-CLIQUE-NO-SO-ESTE-DEVOLVE-A-TODOS."""
+    servico = _ServicoQueGuardaOAlvo(modo)
+    outro = (posicao + 1) % 3
+
+    so_este = servico.clicar(posicao)
+    assert servico.alvo == posicao and so_este not in ("", a08.TODOS_NA_TELA)
+    assert a08._alvo_de_saida(servico.contexto()).count("sim") == 1
+
+    assert servico.clicar(posicao) == a08.TODOS_NA_TELA
+    assert servico.alvo is None
+    assert a08._alvo_de_saida(servico.contexto())[0] == "sim"
+
+    servico.clicar(posicao)
+    assert servico.clicar(outro) not in ("", a08.TODOS_NA_TELA, so_este)
+    assert servico.alvo == outro, "trocar de cartão não é devolver a todos"
+    assert servico.clicar(outro) == a08.TODOS_NA_TELA
+    assert servico.pedidos == [posicao, None, posicao, outro, None]
+
+
+def test_g2_a_dica_do_cartao_diz_a_volta() -> None:
+    gestao = _html("08-conexoes.html")
+    assert gestao.count("Outro clique volta a todos.") >= 2
+    assert 'data-pref="todos"' not in gestao.split("</head>", 1)[-1]
