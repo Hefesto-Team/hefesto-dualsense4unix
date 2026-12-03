@@ -134,7 +134,7 @@ def test_na_folha_o_simbolo_e_a_letra_do_analogico_se_leem_em_todo_modelo() -> N
         if simbolo.startswith("#"):
             medidos += 1
             razao = razao_contraste(_rgb(simbolo), cp.FUNDO_DO_CARD)
-            assert razao >= cp.RAZAO_DO_GLIFO == 3.0, f"{cw}: símbolo {simbolo} a {razao:.2f}"
+            assert razao >= gerador.RAZAO_DO_GLIFO == 3.0, f"{cw}: símbolo {simbolo} a {razao:.2f}"
             conta = gerador.a_que_pinta("simbolos", cores["simbolos-crua"])
             assert simbolo.lower() == conta.lower()
         miolo = cores["analogicos"].strip()
@@ -165,7 +165,7 @@ def test_o_tom_que_se_le_guarda_a_matiz_e_alcanca_o_piso(cor: str, fundos: list[
     def razao(hexa: str) -> float:
         return min(razao_contraste(_rgb(hexa), _rgb(f)) for f in fundos)
 
-    lido = cp.tom_que_se_le(cor, fundos)
+    lido = _gerador().tom_que_se_le(cor, fundos)
     assert razao(lido) >= 3.0
     if razao(cor) >= 3:
         assert lido == cor, "a cor que já se lê não se mexe"
