@@ -3765,20 +3765,79 @@ def _moldes_de_painel(cena: dict[str, Any]) -> str:
                 f'{_x(_titulo_do_lugar(lug))}</button>')
 
     chips = "".join(chip(lug) for lug in lugares)
-    achados = "".join(
-        f'<div class="achado" data-alvo="{_x(a["id"])}">'
-        + (_ic("ds", "ds cheio") if a.get("tipo") == "controle"
-           else _ic(glifo_do_tipo(a.get("tipo")), "ico"))
-        + f'<span class="nome">{_x(a.get("nome"))}</span>'
-        + (f'<span class="forca" title="Sinal: mais perto de zero, mais perto">'
-           f'{_x(a["forca"])} dBm</span>' if a.get("forca") is not None else "")
-        + (f'<button class="btn" data-gesto="conectar-aparelho" data-alvo="{_x(a["id"])}">'
-           'Conectar</button>' if a.get("conhecido") else
-           f'<button class="btn" data-gesto="parear-aparelho" data-alvo="{_x(a["id"])}">'
-           'Parear</button>')
-        + "</div>" for a in cena.get("perto", ()) if a.get("adaptador") == destino)
+    achados = html_dos_achados(
+        [a for a in cena.get("perto", ()) if a.get("adaptador") == destino])
     moldes.append(_molde_do_conectar(cena, chips, achados))
     return "".join(moldes)
+
+
+GRUPOS_DO_PAREAR: tuple[tuple[str, str, frozenset[str]], ...] = (
+    ("controles", "Controles", frozenset({"controle", "gamepad"})),
+    ("som", "Som", frozenset({"fone", "caixa", "tv"})),
+    ("entrada", "Entrada", frozenset({"teclado", "mouse", "entrada"})),
+    ("outros", "Outros aparelhos", frozenset()),
+)
+DESENHOS_DO_PAREAR = {
+    "tv": ("tv", "TV"), "computador": ("computador", "Computador"),
+    "pulseira": ("pulseira", "Pulseira"), "balanca": ("balanca", "Balança"),
+    "saude": ("saude", "Saúde"), "luz": ("luminaria", "Lâmpada"),
+}
+GLIFO_SEM_TIPO = "bluetooth"
+DEGRAUS_DO_SINAL = (-80, -67, -55)
+
+
+def barras_do_sinal(dbm: object) -> str:
+    """O sinal do achado em quatro barras; o número em dBm mora na dica."""
+    if not isinstance(dbm, (int, float)) or isinstance(dbm, bool):
+        return ""
+    acesas = 1 + sum(dbm > degrau for degrau in DEGRAUS_DO_SINAL)
+    dica = f"Sinal: {int(dbm)} dBm"
+    barras = "".join('<i class="on"></i>' if k < acesas else "<i></i>" for k in range(4))
+    return (f'<span class="sinal" role="img" aria-label="{dica}" title="{dica}" '
+            f'data-barras="{acesas}">{barras}</span>')
+
+
+def desenho_do_achado(a: dict[str, Any]) -> tuple[str, str, str]:
+    """``(glifo, como se diz, grupo)`` do achado do «Conectar»: pelo desenho fino
+    (:func:`desenho_do_aparelho`) e, sem ele, pelo tipo; quando nada diz o tipo, o símbolo do
+    Bluetooth e «Sem tipo»."""
+    desenho = str(a.get("desenho") or a.get("tipo") or "outro")
+    grupo = next((g for g, _, tipos in GRUPOS_DO_PAREAR if desenho in tipos), "outros")
+    if desenho in DESENHOS_DO_PAREAR:
+        return (*DESENHOS_DO_PAREAR[desenho], grupo)
+    if desenho == "controle":
+        return "ds", "Controle", grupo
+    if desenho == "outro" or desenho not in GLIFO_DO_TIPO:
+        return GLIFO_SEM_TIPO, SEM_TIPO, grupo
+    return GLIFO_DO_TIPO[desenho], _maiuscula(PALAVRA_DO_TIPO.get(desenho, desenho)), grupo
+
+
+def _html_do_achado(a: dict[str, Any]) -> str:
+    glifo, dito, grupo = desenho_do_achado(a)
+    nome = str(a.get("nome") or "")
+    sub = f'<span class="tipo">{_x(dito)}</span>' if dito.lower() != nome.lower() else ""
+    gesto, verbo = (("conectar-aparelho", "Conectar") if a.get("conhecido")
+                    else ("parear-aparelho", "Parear"))
+    return (f'<div class="achado" data-alvo="{_x(a["id"])}" data-grupo="{grupo}">'
+            f'<span class="tile">{_ic(glifo, "ds" if glifo == "ds" else "ico")}</span>'
+            f'<span class="quem"><span class="nome">{_x(nome)}</span>{sub}</span>'
+            + barras_do_sinal(a.get("forca"))
+            + f'<button class="btn" data-gesto="{gesto}" data-alvo="{_x(a["id"])}">{verbo}'
+            "</button></div>")
+
+
+def html_dos_achados(perto: list[dict[str, Any]]) -> str:
+    """Os aparelhos por perto do «Conectar», em grupos (Controles, Som, Entrada, Outros
+    aparelhos), cada um com o desenho do tipo e o sinal em barras; grupo vazio não aparece e,
+    dentro do grupo, a ordem é a da chegada."""
+    saida = []
+    for grupo, rotulo, _tipos in GRUPOS_DO_PAREAR:
+        do_grupo = [a for a in perto if desenho_do_achado(a)[2] == grupo]
+        if do_grupo:
+            saida.append(f'<div class="grupo" data-grupo="{grupo}" data-alvo="grupo-{grupo}">'
+                         f'<span class="grupo-rot">{rotulo}<i>{len(do_grupo)}</i></span>'
+                         + "".join(_html_do_achado(a) for a in do_grupo) + "</div>")
+    return "".join(saida)
 
 
 def _molde_do_conectar(cena: dict[str, Any], chips: str = "", achados: str = "") -> str:
@@ -4675,6 +4734,52 @@ def _tipo_pela_aparencia(aparencia: int | None) -> str:
     return {0x01: "celular", 0x03: "relogio"}.get(categoria, "outro")
 
 
+VIDEO_NA_CLASSE = frozenset({0x09, 0x0B, 0x0E, 0x0F})
+DESENHO_PELA_CATEGORIA_DO_GAP = {
+    0x02: "computador", 0x05: "tv", 0x0C: "saude", 0x0D: "saude", 0x0E: "saude", 0x10: "saude",
+    0x16: "luz", 0x1F: "luz", 0x21: "caixa", 0x25: "fone", 0x31: "saude", 0x32: "balanca",
+}
+DESENHO_PELA_PALAVRA_DO_NOME = (
+    (("band", "pulseira"), "pulseira"), (("watch", "relógio", "relogio"), "relogio"),
+    (("scale", "balança", "balanca"), "balanca"), (("tv", "television"), "tv"),
+    (("buds", "earbuds", "headphone", "headphones", "headset", "fone"), "fone"),
+    (("speaker", "soundbar", "caixa"), "caixa"), (("keyboard", "teclado"), "teclado"),
+    (("mouse",), "mouse"), (("phone", "celular"), "celular"),
+    (("lamp", "bulb", "lâmpada", "lampada"), "luz"),
+    (("laptop", "notebook", "desktop"), "computador"),
+)
+TIPOS_QUE_O_DESENHO_AFINA = frozenset({"outro", "caixa", "relogio"})
+
+
+def _desenho_pela_classe(classe: int | None) -> str:
+    if not isinstance(classe, int):
+        return ""
+    maior, menor = (classe >> 8) & 0x1F, (classe >> 2) & 0x3F
+    if maior == 0x01:
+        return "computador"
+    if maior == 0x04 and menor in VIDEO_NA_CLASSE:
+        return "tv"
+    if maior == 0x09:
+        return "balanca" if menor == 0x03 else "saude"
+    return ""
+
+
+def desenho_do_aparelho(tipo: str, classe: int | None, aparencia: int | None,
+                        nome: object) -> str:
+    """O desenho do aparelho no «Conectar», mais fino que o tipo: TV, computador, pulseira,
+    balança, saúde e lâmpada. Lê a classe do Bluetooth, depois a aparência do GAP e, por fim, a
+    palavra comum que o aparelho anuncia no nome («Band», «Scale», «TV»), nunca a marca. Só afina
+    o tipo que não diz o que o aparelho é; sem nada a ler, devolve o próprio tipo."""
+    if tipo not in TIPOS_QUE_O_DESENHO_AFINA:
+        return tipo
+    palavras = set(re.findall(r"[a-zà-ú]+", str(nome or "").lower()))
+    pelo_nome = next((d for chaves, d in DESENHO_PELA_PALAVRA_DO_NOME if palavras & set(chaves)),
+                     "")
+    pela_aparencia = (DESENHO_PELA_CATEGORIA_DO_GAP.get(aparencia >> 6, "")
+                      if isinstance(aparencia, int) else "")
+    return _desenho_pela_classe(classe) or pela_aparencia or pelo_nome or tipo
+
+
 def _tipo_do_aparelho(icone: str, classe: int | None, aparencia: int | None = None) -> str:
     """O tipo pelo ``Icon`` do BlueZ primeiro, depois pela classe e pela aparência."""
     pelo_icone = TIPO_PELO_ICONE.get(str(icone or ""))
@@ -5483,12 +5588,14 @@ def _perto(aparelhos_bz: tuple[Any, ...], adaptadores_bz: tuple[Any, ...],
         tipo = ("controle" if em_fundo.e_controle_do_bluez(a)
                 else _tipo_do_aparelho(getattr(a, "icone", ""), a.classe,
                                        getattr(a, "aparencia", None)))
+        dado = nomes.get(nome_do_jogador.mac(a.endereco))
+        desenho = desenho_do_aparelho(tipo, a.classe, getattr(a, "aparencia", None),
+                                      dado or getattr(a, "nome", ""))
         vistos[(onde, nome_do_jogador.mac(a.endereco))] = {
             "id": nome_do_jogador.mac(a.endereco), "adaptador": onde,
-            "nome": nomes.get(nome_do_jogador.mac(a.endereco)) or (
-                "DualSense" if tipo == "controle"
-                else PALAVRA_DO_TIPO.get(tipo, "aparelho").capitalize()),
-            "tipo": tipo, "forca": a.rssi, "conhecido": bool(a.pareado),
+            "nome": dado or ("DualSense" if tipo == "controle" else SEM_NOME
+                             if desenho == "outro" else desenho_do_achado({"desenho": desenho})[1]),
+            "tipo": tipo, "desenho": desenho, "forca": a.rssi, "conhecido": bool(a.pareado),
         }
     return _na_ordem_da_chegada(vistos, dict(buscas or {}))
 

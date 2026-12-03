@@ -1203,6 +1203,50 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .moldes{display:none}
   .radio .btn.apagado{cursor:not-allowed}
   .radio .conectar{display:flex;flex-direction:column;gap:11px;min-height:0}
+  .radio .painel[data-tipo="conectar"]{width:420px;transform:translateX(100%);
+    transition:opacity var(--ease) 220ms,transform var(--ease) 220ms,visibility 0s linear 220ms}
+  .radio .painel[data-tipo="conectar"].aberto{transform:none;transition-delay:0s,0s,0s}
+  .radio .painel[data-tipo="conectar"]{padding-top:0}
+  .radio .painel[data-tipo="conectar"] .painel-cab{position:sticky;top:0;z-index:1;
+    padding-top:15px;background:var(--panel)}
+  .radio #rd-veu-painel.aberto{pointer-events:none}
+  .radio .painel-trilho{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2;
+    border-radius:9px}
+  .radio .painel-trilho > .painel{pointer-events:auto}
+  .radio .achados{gap:8px;overflow-y:visible}
+  .radio .grupo{display:flex;flex-direction:column;gap:6px}
+  .radio .grupo-rot{font-size:11px;font-weight:600;display:flex;align-items:center;gap:6px;
+    margin-top:2px;color:var(--cor-do-grupo)}
+  .radio .grupo-rot i{font-style:normal;font-weight:500;color:var(--texto-mudo)}
+  .radio [data-grupo="controles"]{--cor-do-grupo:var(--purple)}
+  .radio [data-grupo="som"]{--cor-do-grupo:var(--cyan)}
+  .radio [data-grupo="entrada"]{--cor-do-grupo:var(--green)}
+  .radio [data-grupo="outros"]{--cor-do-grupo:var(--orange)}
+  .radio .achado{gap:10px;padding:7px 9px}
+  .radio .achado .tile{flex:0 0 34px;width:34px;height:34px;border-radius:8px;display:grid;
+    place-items:center;color:var(--cor-do-grupo);
+    background:color-mix(in srgb,var(--cor-do-grupo) 13%,transparent);
+    border:1px solid color-mix(in srgb,var(--cor-do-grupo) 38%,transparent)}
+  .radio .achado .tile .ico{width:20px;height:20px;font-size:20px;color:inherit;fill:none;
+    stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .radio .achado .tile .ds{width:26px;height:18px;color:inherit}
+  .radio .achado .quem{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+    line-height:15px}
+  .radio .achado .nome{font-weight:600;color:var(--fg);padding:0;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  .radio .achado .tipo{font-size:11px;color:var(--texto-mudo)}
+  .radio .achado .sinal{display:inline-flex;align-items:flex-end;gap:2px;height:13px;
+    flex:0 0 auto}
+  .radio .achado .sinal i{width:3px;border-radius:1px;background:var(--border-forte)}
+  .radio .achado .sinal i:nth-child(1){height:4px}
+  .radio .achado .sinal i:nth-child(2){height:7px}
+  .radio .achado .sinal i:nth-child(3){height:10px}
+  .radio .achado .sinal i:nth-child(4){height:13px}
+  .radio .achado .sinal i.on{background:var(--green)}
+  .radio .achado .btn{flex:0 0 auto;min-width:74px;justify-content:center}
+  @media (prefers-reduced-motion:reduce){
+    .radio .painel[data-tipo="conectar"]{transform:none;transition:none}
+  }
   .radio .soltar.apagado,.radio .lampada.apagado{cursor:not-allowed}
   .radio .linha{grid-template-columns:36px minmax(13ch,30ch) 1fr 6ch 22px;min-height:0;height:30px;
                 padding-top:0;padding-bottom:0}
@@ -1604,8 +1648,23 @@ SIMBOLOS_DAS_FAIXAS = (
     '  <symbol id="rd-relogio" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" '
     'rx="3"/><path d="M9 7l1-5h4l1 5M9 17l1 5h4l1-5"/></symbol>\n'
     f'  <symbol id="rd-{_pacote08.CATEGORIA_ACESSORIO["glifo"]}" viewBox="0 0 24 24">'
-    '<rect x="3" y="8" width="11" height="8" rx="4"/>'
-    '<path d="M17.5 9.5a3.5 3.5 0 0 1 0 5M20 7a7 7 0 0 1 0 10"/></symbol>\n'
+    '<rect x="9" y="3" width="6" height="13" rx="3"/><path d="M10 16v3.5h4V16"/>'
+    '<path d="M5.5 7.5c-1 1.4-1 3.1 0 4.5M18.5 7.5c1 1.4 1 3.1 0 4.5"/></symbol>\n'
+    '  <symbol id="rd-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/>'
+    '<path d="M8 20.5h8M12 17v3.5"/></symbol>\n'
+    '  <symbol id="rd-computador" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="10" '
+    'rx="1.5"/><path d="M3 19h18"/></symbol>\n'
+    '  <symbol id="rd-pulseira" viewBox="0 0 24 24"><rect x="8" y="6.5" width="8" height="11" '
+    'rx="3"/><path d="M9.5 6.5V3h5v3.5M9.5 17.5V21h5v-3.5"/></symbol>\n'
+    '  <symbol id="rd-balanca" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" '
+    'rx="3"/><path d="M8.5 10a3.5 3.5 0 0 1 7 0"/><path d="M12 10l1.6-2.2"/></symbol>\n'
+    '  <symbol id="rd-saude" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.5a4 4 0 0 1 7-2.6 '
+    '4 4 0 0 1 7 2.6C19 15.6 12 20 12 20z"/></symbol>\n'
+    '  <symbol id="rd-luminaria" viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3"/>'
+    '<path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>'
+    '</symbol>\n'
+    '  <symbol id="rd-bluetooth" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.500V3l5 4.5-10 9"/>'
+    '</symbol>\n'
     + _o_x_do_dualsense())
 
 
@@ -1647,6 +1706,19 @@ _FACES_DO_DESENHO = ("Frente do gabinete", "Traseira", "Num hub ou extensão", "
 
 
 QUEDAS_DO_DESENHO_5 = {"n": 12, "min": 24}
+PERTO_NO_DESENHO = (
+    ("D1", "DualSense", "controle", "controle", -52, True),
+    ("D2", "Balança", "outro", "balanca", -78, False),
+    ("D3", "Pulseira", "outro", "pulseira", -81, False),
+    ("D4", "DualSense", "controle", "controle", -61, False),
+    ("D5", "Fone", "fone", "fone", -58, False),
+    ("D6", "Caixa de som", "caixa", "caixa", -66, False),
+    ("D7", "TV", "caixa", "tv", -70, False),
+    ("D8", "Teclado", "teclado", "teclado", -55, False),
+    ("D9", "Celular", "celular", "celular", -64, False),
+    ("D10", "Acessório", _pacote08.TIPO_ACESSORIO, _pacote08.TIPO_ACESSORIO, -73, False),
+    ("D11", _pacote08.SEM_NOME, "outro", "outro", -88, False),
+)
 
 
 QUEM_RECEBE_NO_DESENHO = tuple((f"aabbcc0000c{c['jogador']}", c["nome"]) for c in MESA)
@@ -1831,9 +1903,9 @@ def _cena_do_desenho() -> dict:
     vazio = min(lugares, key=lambda lg: (sum(1 for a in aparelhos
                                              if a["lugar"] == lg["id"] and a["ponte"]),
                                          lg["varrendo"]))
-    perto = [{"id": x["id"], "adaptador": vazio["id"], "nome": x["nome"], "tipo": x["tipo"],
-              "forca": int(x["forca"]), "conhecido": x["conhecido"] == "sim"}
-             for x in _csv_do_desenho("perto")]
+    perto = [{"id": ident, "adaptador": vazio["id"], "nome": nome, "tipo": tipo,
+              "desenho": desenho, "forca": forca, "conhecido": conhecido}
+             for ident, nome, tipo, desenho, forca, conhecido in PERTO_NO_DESENHO]
     quem_sai = [a for a in aparelhos if a["lugar"] == cheio["id"] and a["ponte"]][-1]
     aparelhos.append({"id": f"nao-conectou-{cheio['id']}-P5", "aparelho": "P5",
                       "tipo": "controle", "lugar": cheio["id"], "nome": "",
@@ -2192,10 +2264,13 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       var corpo = encherOPainel(m);
       painelAberto = {tipo: tipo, alvo: alvo || '', marca: marcaDoMolde(m)};
       p.setAttribute('data-tipo', tipo);
+      void p.offsetWidth;
       p.classList.add('aberto'); p.removeAttribute('inert'); p.setAttribute('aria-hidden', 'false');
+      document.getElementById('rd-veu-painel').classList.toggle('aberto', tipo === 'conectar');
       aGavetaNaLinha(p);
       oPainelDeixaOsMenus(p);
       aSecaoCabeOPainel();
+      oConectarNaVista();
       var primeiro = um('button, a, input', corpo) || document.getElementById('rd-fechar');
       if(primeiro) window.__hefFocarSemDica(primeiro);
       return true;
@@ -2251,6 +2326,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(!p.classList.contains('aberto')) return;
       if(p.contains(document.activeElement)) document.activeElement.blur();
       p.classList.remove('aberto'); p.setAttribute('inert', ''); p.setAttribute('aria-hidden', 'true');
+      document.getElementById('rd-veu-painel').classList.remove('aberto');
       aSecaoCabeOPainel();
       if(quemAbriu && document.contains(quemAbriu)) window.__hefFocarSemDica(quemAbriu);
       quemAbriu = null;
@@ -2262,7 +2338,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       if(busca && comPiloto()) busca.click();
     }
     function aGavetaNaLinha(p){
-      p.style.top = ''; p.style.right = '';
+      p.style.top = ''; p.style.right = ''; p.style.bottom = '';
       if(p.getAttribute('data-tipo') !== 'menu' || !p.offsetParent) return;
       var alvo = (painelAberto && painelAberto.alvo || '').split('|');
       var b = um('.radio .linha .menu-da-linha[data-alvo="' + aspas(alvo[0]) + '"][data-lugar="'
@@ -2280,6 +2356,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       p.removeAttribute('data-solto');
       if(!p.classList.contains('aberto') || p.getAttribute('data-tipo') === 'menu'
          || !p.offsetParent) return;
+      if(p.getAttribute('data-tipo') === 'conectar') return;
       p.style.right = '';
       var esquerda = Infinity;
       todos('.radio .lugar.aberto .linha .menu-da-linha').forEach(function(m){
@@ -2291,6 +2368,17 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
       p.style.right = Math.max(0, Math.round(base.right - esquerda + 6)) + 'px';
       p.setAttribute('data-solto', '');
     }
+    function oConectarNaVista(){
+      var p = document.getElementById('rd-painel');
+      if(!p || p.getAttribute('data-tipo') !== 'conectar' || !p.offsetParent) return;
+      var miolo = p.closest('.miolo');
+      if(!miolo) return;
+      var base = p.offsetParent.getBoundingClientRect(), m = miolo.getBoundingClientRect();
+      p.style.top = Math.max(0, Math.round(m.top - base.top)) + 'px';
+      p.style.bottom = Math.max(0, Math.round(base.bottom - m.bottom)) + 'px';
+    }
+    document.addEventListener('scroll', oConectarNaVista, true);
+    window.addEventListener('resize', oConectarNaVista);
     function aSecaoCabeOPainel(){
       var s = document.getElementById('rd-secao'), p = document.getElementById('rd-painel');
       if(!s || !p) return;
@@ -2316,6 +2404,7 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     if(window.ResizeObserver){
       var olhoDoPainel = new ResizeObserver(function(){
         oPainelDeixaOsMenus(document.getElementById('rd-painel')); aSecaoCabeOPainel();
+        oConectarNaVista();
       });
       var corpoDoPainel = document.getElementById('rd-painel-corpo');
       if(corpoDoPainel) olhoDoPainel.observe(corpoDoPainel);
@@ -2784,6 +2873,8 @@ MIOLO = f'''{TABELA_DAS_CORES}
             <button class="btn confirma" id="rd-pergunta-sim" data-gesto="confirmar-mudanca"></button>
           </div>
         </div>
+        <div class="veu" id="rd-veu-painel"></div>
+        <div class="painel-trilho">
         <aside class="painel" id="rd-painel" aria-hidden="true" inert role="dialog" aria-labelledby="rd-painel-titulo">
           <div class="painel-cab">
             <span class="pulso" id="rd-pulso"></span>
@@ -2794,6 +2885,7 @@ MIOLO = f'''{TABELA_DAS_CORES}
           </div>
           <div id="rd-painel-corpo"></div>
         </aside>
+        </div>
       </div>
     </div>
 {SPRITE_DO_RADIO}

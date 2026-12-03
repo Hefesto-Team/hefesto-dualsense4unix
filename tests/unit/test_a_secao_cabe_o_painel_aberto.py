@@ -1,7 +1,7 @@
 """A seção Rádio cabe o painel aberto — desenho de Conexões de 06/10/2026, item 2.
 
 A régua abre o mockup no WebKit a 1212 x 809 e mede o painel do «Conectar» e a seção com três,
-oito e vinte aparelhos perto: com as caixas fechadas, a seção cresce até caber a lista e para no
+seis e vinte aparelhos perto: com as caixas fechadas, a seção cresce até caber a lista e para no
 fim do miolo; com as caixas abertas do desenho 2A (02/12/2026), a lista aparece inteira sem a
 página rolar. A linha do Wi-Fi em 5 GHz fica sem título e alcançável no miolo.
 
@@ -34,12 +34,13 @@ PREPARA = r"""
   window.__natural = document.getElementById('rd-secao').getBoundingClientRect().height;
   document.getElementById('rd-b-conectar').click();
   const lista = document.querySelector('#rd-painel .achados');
-  const molde = lista.querySelector('.achado:last-child');
-  while (lista.children.length > ACHADOS) { lista.removeChild(lista.lastElementChild); }
-  while (lista.children.length < ACHADOS) {
+  const grupo = lista.querySelector('.grupo'), molde = grupo.querySelector('.achado');
+  [...lista.querySelectorAll('.grupo')].slice(1).forEach(function(g){ g.remove(); });
+  [...grupo.querySelectorAll('.achado')].forEach(function(a){ a.remove(); });
+  for (let n = 0; n < ACHADOS; n++) {
     const c = molde.cloneNode(true);
-    c.setAttribute('data-alvo', 'X' + lista.children.length);
-    lista.appendChild(c);
+    c.setAttribute('data-alvo', 'X' + n);
+    grupo.appendChild(c);
   }
   return 'ok';
 })()
@@ -158,7 +159,7 @@ def _no_webkit(pagina: Path, achados: int, *, prepara: str = FECHADAS, mede: str
     return dict(json.loads(saiu[0]))
 
 
-@pytest.mark.parametrize("achados", [3, 8])
+@pytest.mark.parametrize("achados", [3, 6])
 def test_com_o_painel_aberto_a_secao_cresce_e_a_lista_inteira_aparece(achados: int) -> None:
     f = _no_webkit(MOCKUP, achados)
     assert f["aberto"] is True
@@ -168,7 +169,7 @@ def test_com_o_painel_aberto_a_secao_cresce_e_a_lista_inteira_aparece(achados: i
     assert abs(f["fechado"] - f["natural"]) <= 1, "fechado, a seção não voltou à própria altura"
 
 
-@pytest.mark.parametrize("achados", [3, 8])
+@pytest.mark.parametrize("achados", [3, 6])
 def test_com_as_caixas_abertas_a_lista_do_painel_aparece_inteira(achados: int) -> None:
     """O desenho 2A de 02/12/2026: as caixas nascem abertas e a seção já cabe o painel."""
     f = _no_webkit(MOCKUP, achados, prepara=ABERTAS)
@@ -190,7 +191,7 @@ def test_mordida_sem_a_conta_a_lista_volta_a_ser_cortada(tmp_path: Path) -> None
     assert pagina.count(CONTA) == 1
     cega = tmp_path / "08-sem-a-conta.html"
     cega.write_text(pagina.replace(CONTA, CONTA + " return;"), encoding="utf-8")
-    f = _no_webkit(cega, 8)
+    f = _no_webkit(cega, 6)
     assert f["painel_rola"] > 0 and f["ultimo_visivel"] is False, f
 
 
