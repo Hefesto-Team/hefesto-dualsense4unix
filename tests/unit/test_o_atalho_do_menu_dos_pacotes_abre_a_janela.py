@@ -177,9 +177,9 @@ def test_o_executavel_com_espaco_e_citado_e_vira_um_argumento_so(tmp_path: Path)
 def test_a_regua_morde_o_executavel_sem_aspas(tmp_path: Path) -> None:
     """Tira a citação (só na cópia do renderizador): o caminho com espaço vira dois argumentos."""
     texto = RENDERIZADOR.read_text(encoding="utf-8")
-    assert '" $(_citar "${_parte}")"' in texto
+    assert '$(_citar "${_parte}")"' in texto
     mordido = tmp_path / "mordido.sh"
-    mordido.write_text(texto.replace('" $(_citar "${_parte}")"', '" ${_parte}"'), encoding="utf-8")
+    mordido.write_text(texto.replace('$(_citar "${_parte}")"', '${_parte}"'), encoding="utf-8")
     exe = str(tmp_path / "x y" / "run.sh")
     r, saida = _renderizar(tmp_path, exe, "--gui", script=mordido)
     assert r.returncode == 0, r.stderr
