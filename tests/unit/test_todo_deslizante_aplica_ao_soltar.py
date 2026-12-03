@@ -43,6 +43,7 @@ MODELO_DO_MAPA = ("o seletor de modelo troca só o desenho que a tela mostra (02
                   "controle não muda, e não há o que gravar")
 
 EXCECOES: dict[tuple[str, str, str], str] = {
+    # fica: o seletor de modelo do Mapa só troca o desenho mostrado, e não há o que gravar
     ("publicado", "mapa-do-controle.html", "campo2"): MODELO_DO_MAPA,
     # fica: o campo do diálogo da 08 se lê ao confirmar, e não ao soltar
     **{(lado, "08-conexoes.html", c): FORMULARIO_DA_08
