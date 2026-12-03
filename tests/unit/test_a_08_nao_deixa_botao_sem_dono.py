@@ -72,49 +72,19 @@ def test_a_linha_do_controle_mostra_som_e_vibracao_sem_botao(
     assert 'class="coluna som alem"' in sala, "a marca além do limite sumiu"
 
 
-def _a_luz_na_cena(pacote: object, estado: dict, uniq: str) -> bool:
-    cena = pacote.cena_do_radio(_ctx(estado))  # type: ignore[attr-defined]
-    return bool(next(a for a in cena["aparelhos"] if a["id"] == uniq)["luz"])
+def test_a_cena_nao_guarda_a_luz_que_a_linha_nao_desenha(request: pytest.FixtureRequest) -> None:
+    """A linha de cinco colunas não desenha a luz desde 02/12/2026: a cena não a carrega, e quem
+    diz se a barra está acesa é a Iluminação (`a04_iluminacao.estado_da_tira`).
 
-
-def test_a_luz_da_cena_diz_o_que_o_daemon_publica(request: pytest.FixtureRequest) -> None:
-    """A luz que a cena guarda é a que o motor das outras abas diz; sem fonte, acesa. A linha de
-    cinco colunas não a desenha desde 02/12/2026.
-
-    MORDIDA: devolva ``"luz": True`` fixo em ``_aparelhos_da_cena`` — o P2 de barra apagada volta
-    a aparecer aceso.
+    MORDIDA: devolva ``"luz": True`` aos aparelhos da cena.
     """
-    estado = _estado()
-    por_uniq = {c["uniq"]: c for c in estado["controllers"]}
-    por_uniq[U2].update(lightbar_on=False, lightbar_source="sysfs", lightbar_rgb=[0, 0, 255])
-    por_uniq[U3].update(lightbar_on=True, lightbar_source="desired", lightbar_rgb=[0, 0, 255])
     pacote = request.getfixturevalue("mesa")
-    assert [_a_luz_na_cena(pacote, estado, u) for u in (U1, U2, U3)] == [True, False, True]
+    estado = _estado()
+    cena = pacote.cena_do_radio(_ctx(estado))
+    assert cena["aparelhos"], "a cena ficou sem aparelho: a régua não mediu nada"
+    assert not [a["id"] for a in cena["aparelhos"] if "luz" in a]
     assert "selo-zero" not in pacote.campos_do_radio(_ctx(estado))["radio-sala"]
-
-
-def test_a_luz_da_cena_e_a_mesma_resposta_das_outras_abas(
-    request: pytest.FixtureRequest,
-) -> None:
-    """A barra preta com fonte nossa é «apagada» na Iluminação e na Perfis; na cena da 08 também.
-
-    E a Steam segurando o controle não vira «desligada»: o motor diz que não sabe.
-    MORDIDA: troque, em ``_a_luz_acesa``, a pergunta ao motor por ``bool(c.get("lightbar_on"))``
-    — o P2 de barra preta volta a aparecer aceso.
-    """
-    from hefesto_dualsense4unix.interface.cartao_do_controle import rotulo_lightbar
-    from hefesto_dualsense4unix.interface.pacotes import a04_iluminacao
-
-    estado = _estado()
-    por_uniq = {c["uniq"]: c for c in estado["controllers"]}
-    por_uniq[U2].update(lightbar_on=True, lightbar_source="desired", lightbar_rgb=[0, 0, 0])
-    por_uniq[U3].update(lightbar_on=False, lightbar_source="sysfs", lightbar_rgb=[0, 0, 255],
-                        lightbar_disputada=True)
-    assert a04_iluminacao.estado_da_tira(
-        rotulo_lightbar(por_uniq[U2], estado)[0]) == a04_iluminacao.APAGADA
-    pacote = request.getfixturevalue("mesa")
-    assert not _a_luz_na_cena(pacote, estado, U2)
-    assert _a_luz_na_cena(pacote, estado, U3)
+    assert not hasattr(pacote, "_a_luz_acesa")
 
 
 def test_nenhum_gesto_da_sala_fica_sem_atendente(request: pytest.FixtureRequest) -> None:

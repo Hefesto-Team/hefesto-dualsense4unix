@@ -204,6 +204,42 @@ def test_b1_o_usar_como_botoes_abre_no_aparelho_de_entrada(
     assert a08.campos_do_acionador({"aparelhos": []})["acionador-nenhum"] == "sim"
 
 
+APAGA_O_USAR_COMO = r"""
+(function(){
+  const b = document.querySelector('.ferramentas .btn.usar-como');
+  b.classList.add('apagado'); b.setAttribute('aria-disabled', 'true');
+  return 'ok';
+})()
+"""
+MEDE_O_USAR_COMO = r"""
+(function(){
+  const b = document.querySelector('.ferramentas .btn.usar-como'), q = b.getBoundingClientRect();
+  const sob = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+  const fora = {sob_o_mouse: b.contains(sob), cursor: getComputedStyle(b).cursor, dica: b.title};
+  b.click();
+  fora.apagado_abre = location.hash;
+  b.classList.remove('apagado'); b.setAttribute('aria-disabled', 'false');
+  b.click();
+  fora.aceso_abre = location.hash;
+  return JSON.stringify(fora);
+})()
+"""
+
+
+def test_b1_o_usar_como_apagado_mostra_a_dica_e_nao_abre_a_janela() -> None:
+    """Apagado, o botão segue sob o mouse (a dica aparece) e o clique, do mouse ou do teclado,
+    não abre a janela; aceso, abre.
+    MORDIDA: `pointer-events:none` no `.ferramentas .btn.apagado` tira o botão de sob o mouse;
+    sem o `preventDefault` do `aria-disabled`, o apagado abre a janela."""
+    from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
+
+    f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=APAGA_O_USAR_COMO,
+                   mede=MEDE_O_USAR_COMO)
+    assert f["sob_o_mouse"] is True and f["cursor"] == "help", f
+    assert f["dica"] == a08.DICA_DO_USAR_COMO, f
+    assert (f["apagado_abre"], f["aceso_abre"]) == ("", "#acionador"), f
+
+
 def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
     """Prova da D-0212-OS-CULPADOS-SE-ACENDEM-SOB-O-MOUSE-E-O-DESCOBRIR-A-FAIXA-E-UM-FLUXO."""
     perdido = SimpleNamespace(estado=a08.faixas_do_ar.PERDIDO)

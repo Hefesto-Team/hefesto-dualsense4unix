@@ -20,6 +20,7 @@ import pytest
 from tests.unit import radio_de_mentira as rm  # noqa: F401
 
 
+from hefesto_dualsense4unix.integrations import censo_do_barramento
 from hefesto_dualsense4unix.integrations import receptor_sem_fio as rx
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from hefesto_dualsense4unix.interface.pacotes import em_fundo
@@ -328,6 +329,36 @@ def test_o_radio_sem_nome_que_esta_na_tela_se_descobre() -> None:
     _na_tela({**_receptor("aaaa:bbbb", ""), "receptor": False})
     _clicar()
     assert a08._DESCOBERTA.chave == "aaaa:bbbb" and a08._DESCOBERTA.ativa
+
+
+@pytest.mark.parametrize("especie", sorted(censo_do_barramento.ESPECIES_SO_DE_CABO))
+def test_o_aparelho_so_de_cabo_nao_entra_no_ar_nem_se_descobre(especie: str) -> None:
+    """Prova da D-0312-O-APARELHO-SO-DE-CABO-NAO-ENTRA-NO-AR: o pendrive e a impressora que o
+    kernel leu não ganham linha nem «Descobrir a faixa»; o tipo declarado e o receptor do censo
+    vencem a leitura, e a espécie que pode irradiar segue com a linha.
+    MORDIDA: sem o caso do `lido` no `_nao_e_sem_fio`, o pendrive ganha a linha e o fluxo."""
+    de_cabo = {**_receptor("aaaa:bbbb", ""), "receptor": False, "lido": especie,
+               "produto": "Aparelho de cabo"}
+    declarado = {**de_cabo, "id": "cccc:dddd", "tipo": "mouse"}
+    do_censo = {**de_cabo, "id": "eeee:ffff", "receptor": True}
+    pode_irradiar = {**de_cabo, "id": "1111:2222", "lido": "Aparelho de entrada"}
+    html = a08.html_dos_canais(_na_tela(de_cabo, declarado, do_censo, pode_irradiar))
+    assert 'data-id="aaaa:bbbb"' not in html, f"«{especie}» ganhou linha no ar"
+    for fica in ("cccc:dddd", "eeee:ffff", "1111:2222"):
+        assert f'data-id="{fica}"' in html, fica
+    with pytest.raises(ValueError, match="não é um receptor"):
+        _clicar("aaaa:bbbb")
+    _clicar("1111:2222")
+    assert a08._DESCOBERTA.chave == "1111:2222"
+
+
+def test_as_especies_so_de_cabo_sao_as_que_o_censo_le_e_nenhuma_irradia() -> None:
+    assert set(censo_do_barramento.ESPECIES_SO_DE_CABO) == {
+        "Impressora", "Armazenamento", "Cartão inteligente", "Painel de vídeo", "Ponte USB-C",
+        "Diagnóstico"}
+    for classe in ("07", "08", "0b", "11", "12", "dc"):
+        assert censo_do_barramento._especie(classe, "00", "00") == (
+            censo_do_barramento._ESPECIE_POR_CLASSE[classe], censo_do_barramento.GRAU_LIDO)
 
 
 def _evitados(*canais: int) -> dict[str, Any]:

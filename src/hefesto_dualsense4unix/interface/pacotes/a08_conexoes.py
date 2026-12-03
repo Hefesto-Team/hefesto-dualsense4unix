@@ -23,6 +23,7 @@ import html
 import json
 import re
 import sys
+import threading
 import time
 from typing import Any
 
@@ -43,6 +44,7 @@ from . import (
     TODOS_OS_LUGARES,
     TRAVESSAO,
     Contexto,
+    ao_abrir,
     em_fundo,
     fios,
     nome_do_jogador,
@@ -75,6 +77,7 @@ DICA_DO_IGNORAR = ("Ignora este conselho. Ele fica em cinza na lista e volta "
 DICA_DO_DESFAZER = "Traz esta recomendação de volta para a lista."
 
 _EXAME_PEDIDO: bool = False
+_EXAME_NO_AR = threading.Lock()
 
 _ULTIMO_ESTADO: dict[str, Any] = {}
 
@@ -397,17 +400,29 @@ def _ler_as_conferencias() -> list[Any]:
 
 
 def _pedir_o_exame_de_entrada() -> None:
-    """O exame COMPLETO uma vez, ao entrar na aba — como a janela estável faz."""
+    """O exame COMPLETO uma vez a cada entrada na aba, como a janela estável faz; com um exame
+    ainda no ar, o seguinte espera a vez."""
     global _EXAME_PEDIDO
     if _EXAME_PEDIDO:
         return
     _EXAME_PEDIDO = True
 
     def correr() -> None:
-        with contextlib.suppress(Exception):
+        with _EXAME_NO_AR, contextlib.suppress(Exception):
             _correr_o_exame_completo()
 
     fios.soltar("hefesto-exame-de-entrada", correr)
+
+
+@ao_abrir("08-conexoes.html")
+def _a_aba_abriu() -> None:
+    """A aba abriu de novo: o exame completo, os nomes do BlueZ e o rascunho do mapa das portas
+    se releem, como o «Examinar entradas» fazia até sair da fileira em 02/12/2026
+    (D-2609-O-ATUALIZAR-ENTRA-NO-EXAMINAR)."""
+    global _EXAME_PEDIDO, _LOGICA
+    em_fundo.esquecer("bluez")
+    _LOGICA = None
+    _EXAME_PEDIDO = False
 
 
 def _ordem_calada(ordem: Any) -> bool:
@@ -2032,15 +2047,6 @@ def receptor_cancelar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _DESCOBERTA.cancelar()
 
 
-@gesto("08-conexoes.html", "examinar-portas")
-def examinar_portas(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O «Examinar entradas» da página de antes de 02/12/2026; sai quando a nova for publicada."""
-    global _LOGICA
-    em_fundo.esquecer("bluez")
-    _LOGICA = None
-    _correr_o_exame_completo()
-
-
 def _correr_o_exame_completo() -> None:
     """As CINCO conferências mais as ordens de serviço, sobre a máquina do usuário."""
     global _EXTRAS
@@ -2364,7 +2370,6 @@ def nova_face(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     _gravar_o_mapa(p)
 
 
-import threading  # noqa: E402
 from collections.abc import Callable  # noqa: E402
 
 from hefesto_dualsense4unix.integrations import (  # noqa: E402
@@ -2384,6 +2389,7 @@ from hefesto_dualsense4unix.integrations.ar_do_adaptador import (  # noqa: E402
 )
 from hefesto_dualsense4unix.integrations.censo_do_barramento import (  # noqa: E402
     ESPECIE_DESCONHECIDA,
+    ESPECIES_SO_DE_CABO,
 )
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (  # noqa: E402
     CAUSA_ADAPTADOR_CHEIO,
@@ -4203,8 +4209,13 @@ NAO_SAO_SEM_FIO = frozenset({"webcam", "caixa_de_som", "caixa"})
 
 
 def _nao_e_sem_fio(viz: dict[str, Any]) -> bool:
-    """A webcam e a caixa de som no cabo dividem o barramento, não o ar."""
-    return str(viz.get("tipo") or viz.get("sugestao_tipo") or "") in NAO_SAO_SEM_FIO
+    """A webcam, a caixa de som no cabo e o que o kernel leu como aparelho só de cabo (pendrive,
+    impressora) dividem o barramento, não o ar; o tipo declarado e o receptor do censo vencem a
+    leitura do kernel (D-0312-O-APARELHO-SO-DE-CABO-NAO-ENTRA-NO-AR)."""
+    if str(viz.get("tipo") or viz.get("sugestao_tipo") or "") in NAO_SAO_SEM_FIO:
+        return True
+    return (not viz.get("tipo") and not viz.get("receptor")
+            and str(viz.get("lido") or "") in ESPECIES_SO_DE_CABO)
 
 
 def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
@@ -5387,22 +5398,6 @@ def _esquecer_o_pareamento(lugar: str, aparelho: str) -> Any:
         _com_dois_pontos(lugar), _com_dois_pontos(aparelho), quem="tela")
 
 
-def _a_luz_acesa(c: dict[str, Any], st: dict[str, Any]) -> bool:
-    """A barra de luz do controle, para a marca da linha: apagada só quando o motor diz apagada.
-
-    Quem decide é o dono das outras abas (`cartao_do_controle.rotulo_lightbar`, traduzido por
-    `a04_iluminacao.estado_da_tira`, o mesmo que a Perfis pergunta): a fonte nossa com a barra
-    desligada OU de cor preta é «apagada». Sem fonte, sem cor ou com a Steam segurando o controle,
-    a marca fica acesa, porque a tela nunca diz «desligada» do que ninguém mediu.
-    """
-    from hefesto_dualsense4unix.interface.cartao_do_controle import rotulo_lightbar
-
-    from . import a04_iluminacao
-
-    estado = a04_iluminacao.estado_da_tira(rotulo_lightbar(c, st)[0])
-    return estado != a04_iluminacao.APAGADA
-
-
 def _a_taxa_da_ponte(da_ponte: dict[tuple[str, str], dict[str, Any]], uniq: str,
                      ponte: object) -> dict[str, Any]:
     """`hz_ponte` e `ponte_cedendo` da ponte que o controle tem de pé (som ou vibração)."""
@@ -5479,7 +5474,7 @@ def _aparelhos_da_cena(ctx: Contexto, st: dict[str, Any], governador: dict[str, 
             else bool(c.get("hz_voz")),
             "ponte": ponte if ponte in ("som", "haptica") else None, "alem": passou,
             "pede_ponte": True, "pelo_motor": c.get("corpo_pelo_motor"),
-            "hz_mov": c.get("hz_movimento"), "hz_voz": c.get("hz_voz"), "luz": _a_luz_acesa(c, st),
+            "hz_mov": c.get("hz_movimento"), "hz_voz": c.get("hz_voz"),
             "sinal": c.get("sinal_dbm"), "haptica_no_ar": bool(c.get("haptica_no_ar")),
             "ponte_pausada": pausada.get(_so_hex(uniq), False),
             **_a_taxa_da_ponte(da_ponte, uniq, ponte),
@@ -6081,15 +6076,6 @@ def aparelho_menu(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     return _so_abre()
 
 
-@gesto("08-conexoes.html", "esquecer-aparelho")
-def esquecer_aparelho(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """O «Esquecer» do menu da página de antes de 02/12/2026; sai quando a nova for publicada."""
-    ap = _linha_na_tela(o)
-    if not _pode_esquecer(ap):
-        raise ValueError("esta linha não tem o que esquecer")
-    return _so_abre()
-
-
 def _por_que_o_radio_esta_ocupado() -> str:
     """A razão de a escrita no BlueZ esperar: a busca ligada, ou um controle que chega."""
     if _CENA_NA_TELA.get("procurando") == PROCURAR_LIGADO:
@@ -6284,7 +6270,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "receptor-descobrir": "guarda o passo na tela; a banda achada vai ao `maquina.json` no tique "
                           "que fecha a medida, e o `state_full` não a republica",
     "ignorar": "a dispensa de uma ordem vai ao `maquina.json`; o `state_full` não a publica",
-    "examinar-portas": "não toca o daemon: muda a tira do Check-up no tique seguinte",
     "escolher-aparelho": "primeiro tempo do gesto de dois: guarda o aparelho na mão e "
                          "não chama a ponte",
     "escolher-entrada": _O_MAPA,
@@ -6305,7 +6290,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "mapear-gravar": "grava a porta da vez no `maquina.json` pelo dono do mapa",
     "mapear-comecar": "só liga o olhar do dono, no processo da interface",
     "mapear-parar": "só desliga o olhar do dono, no processo da interface",
-    "esquecer-aparelho": "só abre a pergunta, ou tira a linha do «Não Conectou»",
     "confirmar-esquecer": "apaga a chave do pareamento no BlueZ, que o `state_full` "
                           "não publica",
 }
@@ -6441,7 +6425,8 @@ def fala_da_via(via: str) -> str:
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None) -> str:
-    """A via, a bateria, o microfone, o alto-falante e o modo de UM controle, em ícones."""
+    """A bateria, o microfone, o alto-falante e o modo de UM controle, em ícones; na frente, a via
+    quando é cabo ou rádio (`VIAS_COM_SELO`)."""
     via = str(c.get("transport") or eu.get("via") or "").upper()
     bateria = _texto_da_bateria(c.get("battery_pct"))
     lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA

@@ -386,7 +386,7 @@ CSS = CSS_GLIFO + CSS_POPUP + """  .quadro:has(> input.abre) .quadro-topo{paddin
   .gc-nome{flex:0 1 auto;min-width:0;max-width:100%;font-size:12.5px;font-weight:600;color:var(--texto-suave);
            white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .btn.apagado{cursor:help}
-  .ferramentas .btn.apagado{opacity:.45;pointer-events:none}
+  .ferramentas .btn.apagado{opacity:.45}
 """ + f"  .gc-item {CSS_DA_BARRA_DE_LUZ}\n" + """  .ferramentas{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;
                margin:10px 0 0}
 
@@ -1856,7 +1856,7 @@ def _cena_do_desenho() -> dict:
             "rotulo": f"Player {i + 1}" if linha["a"] == "controle" else linha["nome"],
             **({"cor": linha["b"], "cor_nome": linha["g"]}
                if linha["id"] not in _JOGADORES_DA_MESA else _plastico_da_mesa(_JOGADORES_DA_MESA[linha["id"]])),
-            "mic": "mic" in ligado, "luz": "luz" in ligado, "fixo": "fixo" in ligado,
+            "mic": "mic" in ligado, "fixo": "fixo" in ligado,
             "ponte": ("haptica" if "vib" in ligado else "som" if "ponte" in ligado else None),
             "som": float(linha["d"] or 0), "esperando": False, "alem": False,
             "pede_ponte": linha["a"] == "controle",
@@ -1866,7 +1866,7 @@ def _cena_do_desenho() -> dict:
         "id": "A1", "chave": "1234:abcd:00000000", "tipo": _pacote08.TIPO_ENTRADA,
         "lugar": aparelhos[webcam]["lugar"], "nome": "Acionador USB", "rotulo": "Acionador USB",
         "controle": QUEM_RECEBE_NO_DESENHO[0][0], "fixo": True, "esperando": False,
-        "mic": False, "luz": False, "ponte": None, "som": 0.0, "alem": False,
+        "mic": False, "ponte": None, "som": 0.0, "alem": False,
         "teclas": [(256, "Tecla 1", "cross"), (257, "Tecla 2", "circle"), (258, "Pedal", "l2")]})
     for lug in lugares:
         dentro = [a for a in aparelhos if a["lugar"] == lug["id"]]

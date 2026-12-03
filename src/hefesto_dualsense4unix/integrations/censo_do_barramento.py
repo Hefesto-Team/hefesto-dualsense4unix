@@ -204,6 +204,8 @@ _ESPECIE_POR_CLASSE: dict[str, str] = {
     "ef": "Diversos",
     "fe": "Específico do programa",
 }
+ESPECIES_SO_DE_CABO: frozenset[str] = frozenset(
+    _ESPECIE_POR_CLASSE[classe] for classe in ("07", "08", "0b", "11", "12", "dc"))
 
 
 VID_DA_SONY = VID_SONY_TEXTO
@@ -1092,6 +1094,7 @@ def _campo(no: str, atributo: str, ler: Callable[[str], str]) -> str:
 
 __all__ = [
     "CLASSE_HUB",
+    "ESPECIES_SO_DE_CABO",
     "ESPECIE_DESCONHECIDA",
     "GRAU_DESCONHECIDO",
     "GRAU_LIDO",

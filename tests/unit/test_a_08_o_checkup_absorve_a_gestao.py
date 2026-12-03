@@ -334,15 +334,43 @@ def test_o_cartao_da_ordem_diz_o_que_e_e_o_que_mover() -> None:
     assert "Ver no mapa" in card and 'href="mapa-das-portas.html"' in card
 
 
-def test_o_examinar_tambem_rele_os_controles(monkeypatch: pytest.MonkeyPatch) -> None:
-    """`D-2609-O-ATUALIZAR-ENTRA-NO-EXAMINAR`: o «Atualizar» saiu, e o «Examinar"""
+def test_entrar_na_aba_refaz_o_exame_e_rele_os_controles(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prova da D-2609-O-ATUALIZAR-ENTRA-NO-EXAMINAR: o «Examinar entradas» saiu da fileira da
+    Conexões em 02/12/2026, e o que o botão relia se relê a cada entrada na aba.
+    MORDIDA: sem o `_EXAME_PEDIDO = False` do `_a_aba_abriu`, entrar na aba não refaz o exame;
+    sem o `_EXAME_NO_AR` no fio, a entrada com um exame em curso corre outro junto."""
+    import threading
+
+    from hefesto_dualsense4unix.interface import pacotes
     from hefesto_dualsense4unix.interface.pacotes import em_fundo
     pac = _pac()
     corridas: list[bool] = []
-    monkeypatch.setattr(pac, "_correr_o_exame_completo", lambda: corridas.append(True))
+    entrou, segunda, solta = threading.Event(), threading.Event(), threading.Event()
+
+    def exame() -> None:
+        corridas.append(True)
+        (segunda if len(corridas) > 1 else entrou).set()
+        solta.wait(5)
+
+    monkeypatch.setattr(pac, "_correr_o_exame_completo", exame)
+    monkeypatch.setattr(pac, "_EXAME_PEDIDO", True)
     monkeypatch.setattr(pac, "_LOGICA", object())
     antes = em_fundo._GERACAO.get("bluez", 0)
-    pac.examinar_portas(None, {}, None)
-    assert corridas == [True], "o «Examinar Entradas» não refez o exame"
+    assert pacotes.gesto_da_pagina("08-conexoes.html", "examinar-portas") is None
+    pac._pedir_o_exame_de_entrada()
+    assert not entrou.wait(0.2), "o exame correu de novo sem a aba abrir"
+    pacotes.a_aba_abriu("08-conexoes.html")
     assert pac._LOGICA is None, "o rascunho do mapa das portas não foi relido"
     assert em_fundo._GERACAO.get("bluez", 0) == antes + 1, "os nomes no BlueZ não foram relidos"
+    pac._pedir_o_exame_de_entrada()
+    pac._pedir_o_exame_de_entrada()
+    assert entrou.wait(2), "entrar na aba não refez o exame"
+    pacotes.a_aba_abriu("08-conexoes.html")
+    pac._pedir_o_exame_de_entrada()
+    assert not segunda.wait(0.3), "a entrada com um exame no ar correu outro junto"
+    solta.set()
+    assert segunda.wait(2), "a segunda entrada na aba não refez o exame"
+    for fio in threading.enumerate():
+        if fio.name == "hefesto-exame-de-entrada":
+            fio.join(timeout=5)
+    assert corridas == [True, True]
