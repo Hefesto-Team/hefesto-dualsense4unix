@@ -120,13 +120,16 @@ def test_sem_leitura_do_evdev_a_linha_nao_inventa_selo() -> None:
 
 def test_o_receptor_sem_tipo_declarado_ganha_o_descobrir_pelo_que_o_kernel_leu() -> None:
     """Sem tipo declarado, a linha nasce da leitura do kernel; sem leitura nenhuma, o rádio sem
-    nome não vira linha (D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA)."""
+    nome também tem linha e o «Descobrir».
+
+    Prova da D-0212-O-RADIO-SEM-NOME-VIRA-LINHA-E-GANHA-O-DESCOBRIR, que revoga a
+    D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA."""
     lido = {**_receptor("aaaa:bbbb", ""), "sugestao": "Mouse", "sugestao_tipo": "mouse",
             "lido": "Mouse"}
     html = a08.html_dos_canais(_cena([lido]))
     assert "receptor-descobrir" in _linha(html, "aaaa:bbbb")
     sem_nome = a08.html_dos_canais(_cena([_receptor("aaaa:bbbb", "")]))
-    assert 'data-id="aaaa:bbbb"' not in sem_nome
+    assert "receptor-descobrir" in _linha(sem_nome, "aaaa:bbbb")
 
 
 def _clicar(chave: str = "aaaa:bbbb") -> None:
@@ -316,6 +319,15 @@ def test_so_o_receptor_que_esta_na_tela_se_descobre() -> None:
     a08._CENA_NA_TELA.update(_cena([{**_receptor("aaaa:bbbb", "mouse"), "receptor": False}]))
     with pytest.raises(ValueError, match="não é um receptor"):
         _clicar("aaaa:bbbb")
+
+
+def test_o_radio_sem_nome_que_esta_na_tela_se_descobre() -> None:
+    """O rádio que nem o censo dá por receptor nem o kernel nomeia aceita o clique do «Descobrir».
+
+    MORDIDA: tirar de `_se_descobre` o caso do rádio sem nome."""
+    _na_tela({**_receptor("aaaa:bbbb", ""), "receptor": False})
+    _clicar()
+    assert a08._DESCOBERTA.chave == "aaaa:bbbb" and a08._DESCOBERTA.ativa
 
 
 def _evitados(*canais: int) -> dict[str, Any]:
