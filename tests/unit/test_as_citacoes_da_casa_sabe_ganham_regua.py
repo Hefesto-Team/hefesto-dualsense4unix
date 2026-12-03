@@ -211,10 +211,12 @@ OITO = [
     ("06-navegacao", 'A tela "Estilo Point-and-click"',
      "src/hefesto_dualsense4unix/interface/aba06.py", "select", "point"),
     ("08-conexoes", "Transporte (cabo/rádio) de cada controle",
-     "mockup/08-conexoes.html", "gc-nome", "nome"),
+     "mockup/08-conexoes.html", "gc-nome", "data-campo"),
 ]
 """A oitava é a mesma feature da quarta, no publicado. O `ROTULO_DO_CLIQUE` mudou de LINHA (da
-`:1392`, que o repetia na de baixo, para a `:477`, a que o define); o nome velho é o mesmo."""
+`:1392`, que o repetia na de baixo, para a `:477`, a que o define); o nome velho é o mesmo. Na
+08, o `nome` deixou de se repetir na vizinha quando o apoio saiu do cartão (02/12/2026), e quem
+se repete nas duas é o `data-campo`."""
 
 
 def _linha_da_celula(aba: str, feature: str, arquivo: str, nome: str) -> int:
