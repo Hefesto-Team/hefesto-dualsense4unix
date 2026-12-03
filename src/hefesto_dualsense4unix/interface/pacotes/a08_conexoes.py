@@ -2763,6 +2763,7 @@ def campos_do_acionador(cena: dict[str, Any]) -> dict[str, Any]:
 
 
 SEM_ACIONADOR = "Nenhum teclado, pedal ou botão USB ligado"
+DICA_SEM_ACIONADOR = f"{SEM_ACIONADOR}: ligue um para usar as teclas como botões"
 
 
 def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
@@ -2777,12 +2778,15 @@ def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
 
 def botao_do_usar_como(cena: dict[str, Any]) -> str:
     """O botão «Pedal e botões USB» da fileira da Gestão: abre a janela no aparelho de entrada
-    armado, ou no primeiro; sem aparelho de entrada ligado, fica apagado."""
+    armado, ou no primeiro; sem aparelho de entrada ligado, fica apagado, e a dica diz por que e
+    o que o acende (a página troca a dica pelo `aria-disabled`, ao passar o mouse ou o foco)."""
     nenhum = not _acionadores_da_cena(cena)
     return (f'<a class="btn usar-como{" apagado" if nenhum else ""}" href="#acionador" '
             f'aria-disabled="{str(nenhum).lower()}" data-gesto="usar-como-botoes" '
             'data-campo="acionador-nenhum" data-hef-alvo="classe" data-hef-classe="apagado" '
-            f'data-hef-atributo="aria-disabled" title="{DICA_DO_USAR_COMO}">'
+            f'data-hef-atributo="aria-disabled" data-dica-aceso="{DICA_DO_USAR_COMO}" '
+            f'data-dica-apagado="{DICA_SEM_ACIONADOR}" '
+            f'title="{DICA_SEM_ACIONADOR if nenhum else DICA_DO_USAR_COMO}">'
             f'{_ic("botoes")} {USAR_COMO_BOTOES}</a>')
 
 
