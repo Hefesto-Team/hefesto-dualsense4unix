@@ -2833,9 +2833,23 @@ if [[ "${SKIP_UDEV}" -eq 0 ]] && command -v dpkg-query >/dev/null 2>&1 \
 fi
 
 _tela_presente() {
-    local _py="${VENV_DIR}/bin/python"
+    local _py="${VENV_DIR}/bin/python" _lar _rc=0
+    local _cache="${XDG_CACHE_HOME:-${HOME}/.cache}" _dados="${XDG_DATA_HOME:-${HOME}/.local/share}"
+    local _base="${PYTHONUSERBASE:-${HOME}/.local}"
+    local _sonda="import sys, gi; gi.require_version('Gst', '1.0'); from gi.repository import Gst; Gst.init(None); sys.exit(0 if Gst.ElementFactory.find('pipewiresrc') else 1)"
     [[ -x "${_py}" ]] || _py="${_VENV_PYTHON:-python3}"
-    "${_py}" -c "import sys, gi; gi.require_version('Gst', '1.0'); from gi.repository import Gst; Gst.init(None); sys.exit(0 if Gst.ElementFactory.find('pipewiresrc') else 1)" >/dev/null 2>&1
+    if [[ "${DRY_RUN:-0}" -ne 1 ]]; then
+        "${_py}" -c "${_sonda}" >/dev/null 2>&1
+        return
+    fi
+    _lar="$(mktemp -d)" || return 1
+    mkdir -p "${_lar}/.cache/gstreamer-1.0"
+    cp -p "${_cache}"/gstreamer-1.0/registry.*.bin "${_lar}/.cache/gstreamer-1.0/" 2>/dev/null || true
+    HOME="${_lar}" XDG_CACHE_HOME="${_lar}/.cache" XDG_DATA_HOME="${_dados}" \
+        PYTHONUSERBASE="${_base}" PYTHONDONTWRITEBYTECODE=1 \
+        "${_py}" -c "${_sonda}" >/dev/null 2>&1 || _rc=$?
+    rm -rf "${_lar}"
+    return "${_rc}"
 }
 if ! _tela_presente; then
     printf '\n      Tela do jogo para as extensões (o sentido «Tela» do Modo imersão): falta o pipewiresrc do GStreamer\n'

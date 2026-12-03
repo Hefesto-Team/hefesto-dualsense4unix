@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
@@ -135,7 +136,7 @@ def _ensaio(
     sai igual em qualquer máquina, com o dpkg a meio ou não.
     """
     lar = tmp_path / "lar"
-    lar.mkdir()
+    lar.mkdir(exist_ok=True)
     dublagem = tmp_path / "dubles"
     dublagem.mkdir()
     diario = tmp_path / "chamadas.log"
@@ -296,23 +297,71 @@ class TestOPlanoNaoDependeDoDpkgDeQuemRoda:
         assert not [linha for linha in chamadas if linha.startswith("apt-get")], chamadas
 
 
+SONDA_DO_GSTREAMER = (
+    "import gi; gi.require_version('Gst', '1.0'); from gi.repository import Gst"
+)
+
+
+def _o_lar(lar: Path) -> list[str]:
+    """A foto do lar inteiro: todo arquivo e toda pasta, pelo caminho relativo."""
+    return sorted(str(p.relative_to(lar)) for p in lar.rglob("*"))
+
+
+def _a_sonda_alcanca_o_gstreamer(ambiente: dict[str, str], lar_da_pergunta: Path) -> str:
+    """Vazio se o Python que o install usa na sonda da tela importa o `gi` e o GStreamer; senão,
+    o motivo. A pergunta roda num lar à parte e não inicia o GStreamer (nada se grava)."""
+    da_venv = RAIZ / ".venv" / "bin" / "python"
+    python = str(da_venv) if os.access(da_venv, os.X_OK) else shutil.which(
+        "python3", path=ambiente["PATH"])
+    if python is None:
+        return "não há python3 no PATH do ensaio"
+    lar_da_pergunta.mkdir()
+    feito = subprocess.run(
+        [python, "-c", SONDA_DO_GSTREAMER], capture_output=True, text=True, check=False,
+        timeout=60, env={**ambiente, "HOME": str(lar_da_pergunta),
+                         "XDG_CACHE_HOME": str(lar_da_pergunta / ".cache")})
+    if feito.returncode != 0:
+        return f"{python} não importa o gi com o GStreamer: {feito.stderr.strip()[-200:]}"
+    return ""
+
+
 class TestOEnsaioNaoEscreve:
     """O coração da régua: o ATO, não a palavra."""
 
-    def test_nao_cria_nenhum_arquivo_do_hefesto_no_lar(self, ensaio_padrao: Ensaiado) -> None:
-        """A MORDIDA: tire um `if [[ "${DRY_RUN:-0}" -eq 1 ]]` de qualquer passo"""
+    def test_o_lar_termina_como_comecou(self, ensaio_padrao: Ensaiado) -> None:
+        """A MORDIDA: tire um `if [[ "${DRY_RUN:-0}" -eq 1 ]]` de um passo que grava no lar, ou
+        o ramo do ensaio de `_tela_presente` (reprova com o registro do GStreamer na mensagem)."""
         _resultado, lar, _diario = ensaio_padrao
-        nossos = [
-            str(p.relative_to(lar))
-            for p in lar.rglob("*")
-            if "hefesto" in str(p.relative_to(lar)).lower()
-            or "wireplumber" in str(p.relative_to(lar)).lower()
-            or "systemd" in str(p.relative_to(lar)).lower()
-        ]
-        assert not nossos, (
-            "o ENSAIO ESCREVEU no lar de quem só queria ver o plano: "
-            + ", ".join(sorted(nossos))
+        assert _o_lar(lar) == [], (
+            "o ENSAIO ESCREVEU no lar de quem só queria ver o plano: " + ", ".join(_o_lar(lar))
         )
+
+    def test_o_registro_do_gstreamer_fica_igual_e_o_descartavel_some(
+        self, tmp_path: Path
+    ) -> None:
+        """O-ENSAIO-DO-INSTALL-NAO-ESCREVE-O-CACHE-DO-GSTREAMER-01: com um registro no lar, a
+        sonda da tela lê uma cópia num lar descartável; o registro, o lar e o `TMPDIR` terminam
+        como começaram."""
+        registro = tmp_path / "lar" / ".cache" / "gstreamer-1.0" / "registry.x86_64.bin"
+        registro.parent.mkdir(parents=True)
+        registro.write_bytes(b"registro velho, que o GStreamer regravaria\n")
+        os.utime(registro, (1_600_000_000, 1_600_000_000))
+        temporarios = tmp_path / "tmp"
+        temporarios.mkdir()
+        motivo = _a_sonda_alcanca_o_gstreamer(dict(os.environ), tmp_path / "lar-da-pergunta")
+        if motivo:
+            pytest.skip(f"a sonda da tela sai antes de escrever nesta máquina: {motivo}")
+        antes = _o_lar(tmp_path / "lar")
+        md5 = hashlib.md5(registro.read_bytes()).hexdigest()
+
+        resultado, lar, _diario = _roda_ensaio(
+            tmp_path, ambiente_extra={"TMPDIR": str(temporarios)})
+
+        assert resultado.returncode == 0, resultado.stderr[-2000:]
+        assert _o_lar(lar) == antes
+        assert hashlib.md5(registro.read_bytes()).hexdigest() == md5
+        assert registro.stat().st_mtime == 1_600_000_000
+        assert _o_lar(temporarios) == [], "o ensaio deixou sobra no TMPDIR"
 
     def test_nao_chama_nenhum_comando_que_mude_a_maquina(self, ensaio_padrao: Ensaiado) -> None:
         """A MORDIDA: troque um `_ensaio_camada broker` de volta por"""
