@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,7 @@ from tests.unit.test_o_pareamento_que_nao_chega_devolve_os_botoes import (
 
 NO_CABO = 'class="linha desligado no-cabo"'
 FORA_DO_AR = 'title="Pareado neste adaptador, fora do ar"'
+PALAVRA_DE_ESTADO = re.compile(r">\s*(USB|Desligado)\s*<")
 
 
 @pytest.fixture()
@@ -58,6 +60,10 @@ def _o_menu(lugar: str) -> str:
 def test_o_controle_no_cabo_diz_usb_nas_linhas_de_cada_adaptador(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, grafia: str,
 ) -> None:
+    """Prova da D-0212-A-LINHA-NO-CABO-OU-FORA-DO-AR-DIZ-PELA-TRANSPARENCIA-E-PELA-DICA: a linha
+    no cabo fala pela classe e pela dica, sem palavra escrita.
+
+    MORDIDA: escrever «USB» na linha do aparelho que está no cabo."""
     mundo, relogio = _mesa_das_chaves(), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     _com_no_cabo(ensaio, monkeypatch, grafia)
@@ -72,6 +78,7 @@ def test_o_controle_no_cabo_diz_usb_nas_linhas_de_cada_adaptador(
         assert not _linhas(cena, QUARTO, desligado=True)
         assert sala.count(NO_CABO) == 2, sala
         assert FORA_DO_AR not in sala, "o controle no cabo foi dito fora do ar"
+        assert not PALAVRA_DE_ESTADO.search(sala), "a linha voltou a escrever o estado"
     finally:
         ensaio.fechar()
 
@@ -79,7 +86,9 @@ def test_o_controle_no_cabo_diz_usb_nas_linhas_de_cada_adaptador(
 def test_fora_do_cabo_a_linha_volta_a_dizer_desligado(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Outro controle no cabo (o azul, sem chave nestes adaptadores) não muda o roxo."""
+    """Outro controle no cabo (o azul, sem chave nestes adaptadores) não muda o roxo.
+
+    Prova da D-0212-A-LINHA-NO-CABO-OU-FORA-DO-AR-DIZ-PELA-TRANSPARENCIA-E-PELA-DICA."""
     mundo, relogio = _mesa_das_chaves(), rm.Relogio()
     ensaio = Ensaio(a08, monkeypatch, mundo, relogio)
     _com_no_cabo(ensaio, monkeypatch, AZUL)
@@ -92,5 +101,6 @@ def test_fora_do_cabo_a_linha_volta_a_dizer_desligado(
             assert _o_menu(lugar) in sala
         assert sala.count(FORA_DO_AR) == 2, sala
         assert NO_CABO not in sala
+        assert not PALAVRA_DE_ESTADO.search(sala), "a linha voltou a escrever o estado"
     finally:
         ensaio.fechar()
