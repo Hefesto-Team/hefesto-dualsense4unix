@@ -2028,7 +2028,7 @@ def receptor_descobrir(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     nem no rádio.
     """
     chave = str(o.get("alvo") or "")
-    receptores = {str(v["id"]) for v in _CENA_NA_TELA.get("vizinhos", ()) if v.get("receptor")}
+    receptores = {str(v["id"]) for v in _CENA_NA_TELA.get("vizinhos", ()) if _se_descobre(v)}
     if chave not in receptores:
         raise ValueError(f"receptor-descobrir: {chave!r} não é um receptor que está na tela")
     if _DESCOBERTA.chave == chave and _DESCOBERTA.ativa:
@@ -4119,16 +4119,16 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
         if str(viz["id"]) in da_rede or _nao_e_sem_fio(viz):
             continue
         nome, procedencia, glifo = nome_do_grupo(viz)
-        if glifo == GLIFO_SEM_NOME:
-            continue
+        sem_nome = glifo == GLIFO_SEM_NOME
         tipo = "wifi" if glifo == "wifi" else str(viz.get("tipo") or viz.get("sugestao_tipo")
                                                   or "outro")
         banda = viz.get("banda")
         receptor = bool(viz.get("receptor")) or tipo in ("teclado", "mouse")
         sub = ("" if tipo == "wifi" else
-               ("Receptor 2,4G · descoberto" if banda else "Receptor 2,4G") if receptor else "")
+               ("Receptor 2,4G · descoberto" if banda else "Receptor 2,4G") if receptor
+               else "Rádio 2,4G · descoberto" if sem_nome and banda else "")
         sem_faixa = (faixas_do_ar.SEM_REDE if tipo == "wifi" else
-                     faixas_do_ar.NAO_DESCOBERTA if receptor
+                     faixas_do_ar.NAO_DESCOBERTA if receptor or sem_nome
                      else faixas_do_ar.NAO_SE_MEDE)
         selo = receptor_sem_fio.selo_da_saude(viz.get("saude"), tipo) if receptor else None
         saida.append((faixas_do_ar.Ocupante(
@@ -4140,6 +4140,12 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
             nota=selo[2] if selo else ""),
             _rotulo_do_vizinho(viz, nome, procedencia, glifo)))
     return saida
+
+
+def _se_descobre(viz: dict[str, Any]) -> bool:
+    if viz.get("receptor"):
+        return True
+    return not _nao_e_sem_fio(viz) and nome_do_grupo(viz)[2] == GLIFO_SEM_NOME
 
 
 NAO_SAO_SEM_FIO = frozenset({"webcam", "caixa_de_som", "caixa"})

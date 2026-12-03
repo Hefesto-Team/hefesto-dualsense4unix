@@ -374,18 +374,20 @@ def test_o_lido_sai_com_o_selo_e_sem_interrogacao_e_o_do_usuario_sem_selo() -> N
     assert "0c45:6366" not in linhas
 
 
-def test_o_radio_que_ninguem_sabe_o_que_e_nao_vira_linha() -> None:
-    """D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA: o vizinho sem tipo (classe do fabricante), com ou
-    sem o nome do produto, não ganha a linha da interrogação; o que tem tipo segue na régua."""
+def test_o_radio_que_ninguem_sabe_o_que_e_vira_linha_e_ganha_o_descobrir() -> None:
+    """Prova da D-0212-O-RADIO-SEM-NOME-VIRA-LINHA-E-GANHA-O-DESCOBRIR: o vizinho sem tipo, com ou
+    sem o nome do produto, tem linha, o botão do «O que é?» e o «Descobrir a faixa».
+
+    MORDIDA: devolver o `continue` do rádio sem nome a `_os_outros_radios`."""
     com = _viz("2357:012d", produto="802.11ac NIC")
     sem = _viz("1234:5678")
     teclado = _viz("3554:fa09", sugestao="Teclado", sugestao_tipo="teclado", lido="Teclado")
     canais = a08.html_dos_canais(_cena(vizinhos=[com, sem, teclado]))
     linhas = _linhas(_cena(vizinhos=[com, sem, teclado]))
-    assert "3554:fa09" in linhas
-    assert "2357:012d" not in linhas and "1234:5678" not in linhas
-    assert "#rd-ajuda" not in canais and "Sem nome" not in canais
-    assert a08.ESPECIE_DESCONHECIDA not in canais
+    assert {"3554:fa09", "2357:012d", "1234:5678"} <= set(linhas)
+    for quem in ("2357:012d", "1234:5678"):
+        assert f'data-gesto="vizinho-o-que-e" data-alvo="{quem}"' in canais
+        assert f'data-gesto="receptor-descobrir" data-alvo="{quem}"' in canais
 
 
 def test_o_wifi_do_nm_e_o_vizinho_do_mesmo_no_sao_uma_linha_so() -> None:
