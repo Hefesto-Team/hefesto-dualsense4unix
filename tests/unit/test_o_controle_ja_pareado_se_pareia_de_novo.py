@@ -266,10 +266,11 @@ def test_o_menu_abre_com_a_busca_ligada(monkeypatch: pytest.MonkeyPatch) -> None
     html = a08.html_dos_moldes(cena)
     assert 'data-painel="menu"' in html and 'data-gesto="confirmar-esquecer"' in html
     ctx = pacotes.Contexto(state={}, mesa=[], conectados=[], estados={})
-    for nome in ("aparelho-menu", "esquecer-aparelho"):
-        gesto = pacotes.gesto_da_pagina(PAGINA, nome)
-        assert gesto is not None
-        assert gesto(ctx, {"alvo": ap["id"], "lugar": ap["lugar"]}, _Ponte()) == {"armou": True}
+    gesto = pacotes.gesto_da_pagina(PAGINA, "aparelho-menu")
+    assert gesto is not None
+    assert gesto(ctx, {"alvo": ap["id"], "lugar": ap["lugar"]}, _Ponte()) == {"armou": True}
+    assert pacotes.gesto_da_pagina(PAGINA, "esquecer-aparelho") is None, (
+        "o gesto do menu da página de antes voltou ao pacote")
 
 
 def test_confirmar_o_esquecer_com_a_busca_ligada_diz_o_que_fazer_e_nao_escreve(

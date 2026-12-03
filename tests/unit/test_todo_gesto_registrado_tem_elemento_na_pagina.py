@@ -35,12 +35,6 @@ from hefesto_dualsense4unix.interface import onde
 PAGINAS = ("08-conexoes.html", "09-sistema.html")
 
 SEM_ELEMENTO_ESTATICO: dict[tuple[str, str], str] = {
-    ("08-conexoes.html", "esquecer-aparelho"):
-        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
-        "de antes o tiver, e sai com a publicação da nova",
-    ("08-conexoes.html", "examinar-portas"):
-        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
-        "de antes o tiver, e sai com a publicação da nova",
     ("08-conexoes.html", "externo-modo"):
         "pintado em execução pela lista do controle externo (`_lista_do_externo`)",
     ("08-conexoes.html", "externo-botoes"):
@@ -123,12 +117,6 @@ MONTADOS_PELO_PACOTE: dict[tuple[str, str], str] = {
 }
 
 SEM_ELEMENTO_ACHADO: dict[tuple[str, str], str] = {
-    ("08-conexoes.html", "esquecer-aparelho"):
-        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
-        "de antes o tiver, e sai com a publicação da nova",
-    ("08-conexoes.html", "examinar-portas"):
-        "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
-        "de antes o tiver, e sai com a publicação da nova",
     ("*", "pecas-do-grupo"):
         "o registro existe e nenhum montador de HTML o nomeia; a sprint de retirar fecha a conta",
 }
