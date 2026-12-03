@@ -118,7 +118,8 @@ def _chamadas_da_unidade() -> list[Chamada]:
     substituicoes = {
         marca: variavel
         for marca, variavel in re.findall(
-            r"-e \"s#(__\w+__)#\$\{(\w+)\}#g\"", (RAIZ / "install.sh").read_text(encoding="utf-8")
+            r"\"(__\w+__)=\$\(_palavras_para_a_unit \"\$\{(\w+)\}\"\)\"",
+            (RAIZ / "install.sh").read_text(encoding="utf-8"),
         )
     }
     achadas: list[Chamada] = []

@@ -17,7 +17,6 @@ import signal
 import struct
 import subprocess
 import sys
-import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -33,7 +32,6 @@ from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 console = Console()
 
 LANCADOR_DO_PAINEL = "hefesto-dualsense4unix-gui"
-RENDERIZADOR_DO_ATALHO = "scripts/atalho_do_pacote.sh"
 
 VERBOS: dict[str, str] = {"reiniciar": "restart", "parar": "stop", "ativar": "start"}
 MOTIVOS_DA_BANDEJA: dict[str, str] = {
@@ -278,6 +276,19 @@ def _argv_do_exec(valor: str) -> list[str]:
     return [argumento.replace("%%", "%") for argumento in argv]
 
 
+def _palavra_do_exec(palavra: str) -> str:
+    """Uma palavra do `Exec=`, citada como o `scripts/atalho_do_pacote.sh` a cita: sem aspas se
+    não precisa; senão entre aspas, com a barra dobrada duas vezes e os sinais `"`, `` ` `` e
+    `$` atrás de duas barras."""
+    texto = palavra.replace("%", "%%")
+    if re.fullmatch(r"[A-Za-z0-9_./+:,=%-]+", texto):
+        return texto
+    texto = texto.replace("\\", "\\" * 4)
+    for sinal in '"`$':
+        texto = texto.replace(sinal, "\\\\" + sinal)
+    return f'"{texto}"'
+
+
 def _linha_da_bandeja() -> list[str]:
     """O `Exec=` do autostart, que é o jeito como a sessão a sobe; sem ele, o módulo."""
     try:
@@ -311,29 +322,24 @@ def garantir_a_bandeja(abrir: Callable[..., Any] | None = None) -> bool:
 
 
 def _o_autostart_de_fabrica() -> str:
-    """O autostart como o install o escreve: o modelo passado pelo `scripts/atalho_do_pacote.sh`,
-    o dono do `Exec=` dos atalhos, com o `run.sh --tray` da mesma árvore."""
+    """O autostart como o install o escreve, byte a byte o que o `scripts/atalho_do_pacote.sh`
+    daria ao modelo: sem os comentários, com o `run.sh --tray` da mesma árvore citado no `Exec=`."""
     from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
     app_id = identidade.atual().app_id
     fonte = encontrar_arquivo_do_repo(f"packaging/{app_id}-tray.desktop")
-    if fonte is None or not (fonte.parent.parent / RENDERIZADOR_DO_ATALHO).is_file():
+    if fonte is None:
         raise RuntimeError(
             f"Não achei o modelo do ícone na bandeja nesta instalação; "
             f"{como_atualizar_esta_instalacao()}.")
-    raiz = fonte.parent.parent
-    with tempfile.TemporaryDirectory() as pasta:
-        saida = Path(pasta) / fonte.name
-        try:
-            subprocess.run(
-                ["bash", str(raiz / RENDERIZADOR_DO_ATALHO), str(fonte), str(saida),
-                 str(raiz / "run.sh"), "--tray"],
-                check=True, capture_output=True, text=True, timeout=30)
-        except (OSError, subprocess.SubprocessError) as erro:
-            raise RuntimeError(
-                f"Não consegui montar o atalho do ícone na bandeja ({erro}); "
-                f"{como_atualizar_esta_instalacao()}.") from erro
-        return saida.read_text(encoding="utf-8")
+    comando = " ".join(
+        _palavra_do_exec(palavra) for palavra in (str(fonte.parent.parent / "run.sh"), "--tray"))
+    linhas: list[str] = []
+    for linha in fonte.read_text(encoding="utf-8").splitlines():
+        if re.match(r"\s*#|X-HefestoNaoEmpacotado\s*=", linha):
+            continue
+        linhas.append(f"Exec={comando}" if re.match(r"Exec\s*=", linha) else linha)
+    return "\n".join(linhas) + "\n"
 
 
 def _autostart_inteiro(texto: str) -> bool:

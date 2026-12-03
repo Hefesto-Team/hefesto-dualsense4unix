@@ -315,8 +315,9 @@ def test_a_condicao_da_venv_e_a_presenca_guardam_o_caminho_inteiro(
 def test_o_interruptor_da_bandeja_escreve_e_le_o_caminho_inteiro(
     tmp_path: Path, pasta: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """O autostart de fábrica sai do mesmo renderizador e `_linha_da_bandeja` devolve o `run.sh`
-    da árvore, sem cair no `python -m`."""
+    """O autostart de fábrica é, byte a byte, o que o renderizador dá ao modelo (a citação em
+    Python e a do `atalho_do_pacote.sh` são a mesma regra), e `_linha_da_bandeja` devolve o
+    `run.sh` da árvore, sem cair no `python -m`."""
     arvore = _arvore(tmp_path, pasta)
     alvo = tmp_path / pasta / "autostart" / f"{APP_ID}-tray.desktop"
     alvo.parent.mkdir()
@@ -327,10 +328,28 @@ def test_o_interruptor_da_bandeja_escreve_e_le_o_caminho_inteiro(
     alvo.write_text(bandeja._o_autostart_de_fabrica(), encoding="utf-8")
     assert bandeja._linha_da_bandeja() == [str(arvore / "run.sh"), "--tray"]
     assert bandeja._linha_da_bandeja() == _argv_do_atalho(alvo)
+    do_renderizador = tmp_path / "do-renderizador.desktop"
+    subprocess.run(
+        ["bash", str(RENDERIZADOR), str(arvore / BANDEJA), str(do_renderizador),
+         str(arvore / "run.sh"), "--tray"], check=True, capture_output=True, timeout=30)
+    assert alvo.read_text(encoding="utf-8") == do_renderizador.read_text(encoding="utf-8")
 
-    (arvore / "scripts/atalho_do_pacote.sh").unlink()
+    (arvore / BANDEJA).unlink()
     with pytest.raises(RuntimeError, match="modelo do ícone na bandeja"):
         bandeja._o_autostart_de_fabrica()
+
+
+@pytest.mark.parametrize("palavra", ["simples", "x y", "a&b|c#d", "p%q$r", 'h"i\\j', "c`d", ""])
+def test_a_citacao_em_python_e_a_do_renderizador(tmp_path: Path, palavra: str) -> None:
+    """MORDIDA: tire do `_palavra_do_exec` a troca do `%` por `%%`, ou a barra de um dos sinais."""
+    exe = tmp_path / "exe"
+    saida = tmp_path / "saida.desktop"
+    subprocess.run(
+        ["bash", str(RENDERIZADOR), str(RAIZ / BANDEJA), str(saida), str(exe), palavra],
+        check=True, capture_output=True, timeout=30)
+    (linha,) = [x for x in saida.read_text(encoding="utf-8").splitlines() if x.startswith("Exec=")]
+    assert linha == "Exec=" + " ".join(map(bandeja._palavra_do_exec, (str(exe), palavra)))
+    assert bandeja._argv_do_exec(linha.removeprefix("Exec=")) == [str(exe), palavra]
 
 
 def test_sem_autostart_a_bandeja_sobe_pelo_modulo(
@@ -355,5 +374,5 @@ def test_nenhum_sed_nem_heredoc_do_install_poe_caminho_cru_numa_linha_de_comando
         if re.match(r"Exec\w*=", linha)
         and "${" in re.sub(r"\$\(_palavras_para_a_unit [^\n]*\)$", "", linha)]
     assert cruas == []
-    assert texto.count('bash "${_ATALHO_DO_PACOTE}"') == 2
+    assert texto.count('bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh"') == 2
     assert '_RUN_DO_LANCADOR="$(printf \'%q\' "${ROOT_DIR}/run.sh")"' in texto
