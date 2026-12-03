@@ -192,8 +192,10 @@ def test_b1_o_usar_como_botoes_abre_no_aparelho_de_entrada(
     outro = {"id": "0c45:7403", "tipo": a08.TIPO_ENTRADA, "nome": "Teclado de um botão"}
     sem = a08.botao_do_usar_como({"aparelhos": []})
     assert 'class="btn usar-como apagado"' in sem and 'aria-disabled="true"' in sem
+    assert f'title="{a08.DICA_SEM_ACIONADOR}"' in sem and a08.SEM_ACIONADOR in sem
     com = a08.botao_do_usar_como({"aparelhos": [um]})
     assert 'class="btn usar-como"' in com and 'aria-disabled="false"' in com
+    assert f'title="{a08.DICA_DO_USAR_COMO}"' in com
     assert 'href="#acionador"' in com and 'data-gesto="usar-como-botoes"' in com
     assert a08.opcoes_de_acionador({"aparelhos": [um]}, None) == ""
     assert a08.opcoes_de_acionador({"aparelhos": [um, outro]}, None).count("<option") == 2
@@ -215,10 +217,14 @@ MEDE_O_USAR_COMO = r"""
 (function(){
   const b = document.querySelector('.ferramentas .btn.usar-como'), q = b.getBoundingClientRect();
   const sob = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+  const passa = () => b.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
+  passa();
   const fora = {sob_o_mouse: b.contains(sob), cursor: getComputedStyle(b).cursor, dica: b.title};
   b.click();
   fora.apagado_abre = location.hash;
   b.classList.remove('apagado'); b.setAttribute('aria-disabled', 'false');
+  passa();
+  fora.dica_aceso = b.title;
   b.click();
   fora.aceso_abre = location.hash;
   return JSON.stringify(fora);
@@ -227,16 +233,17 @@ MEDE_O_USAR_COMO = r"""
 
 
 def test_b1_o_usar_como_apagado_mostra_a_dica_e_nao_abre_a_janela() -> None:
-    """Apagado, o botão segue sob o mouse (a dica aparece) e o clique, do mouse ou do teclado,
-    não abre a janela; aceso, abre.
+    """Apagado, o botão segue sob o mouse, a dica diz por que está apagado e o que o acende, e
+    o clique, do mouse ou do teclado, não abre a janela; aceso, a dica diz o que faz, e abre.
     MORDIDA: `pointer-events:none` no `.ferramentas .btn.apagado` tira o botão de sob o mouse;
-    sem o `preventDefault` do `aria-disabled`, o apagado abre a janela."""
+    sem o `preventDefault` do `aria-disabled`, o apagado abre a janela; sem a troca da dica no
+    `mouseover`, o botão apagado na hora segue com a dica de aceso."""
     from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
 
     f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=APAGA_O_USAR_COMO,
                    mede=MEDE_O_USAR_COMO)
     assert f["sob_o_mouse"] is True and f["cursor"] == "help", f
-    assert f["dica"] == a08.DICA_DO_USAR_COMO, f
+    assert (f["dica"], f["dica_aceso"]) == (a08.DICA_SEM_ACIONADOR, a08.DICA_DO_USAR_COMO), f
     assert (f["apagado_abre"], f["aceso_abre"]) == ("", "#acionador"), f
 
 
