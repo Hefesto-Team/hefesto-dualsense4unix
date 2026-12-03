@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-03",
-      "nota": "818 linhas de comentário e 52964 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "818 linhas de comentário e 52961 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53782,
+      "piso": 53779,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -118,7 +118,7 @@
         "integrations/central_do_radio.py": 338,
         "integrations/conexao_zumbi.py": 110,
         "integrations/contratos_de_fora.py": 76,
-        "integrations/cor_do_plastico.py": 310,
+        "integrations/cor_do_plastico.py": 307,
         "integrations/correcoes_de_video.py": 58,
         "integrations/cura_por_estrada.py": 303,
         "integrations/diario_do_usb.py": 72,
