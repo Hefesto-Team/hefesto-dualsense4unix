@@ -285,6 +285,8 @@
 
   .ds-svg .peca{fill:#6b7385}
   .ds-svg .sem-tinta{fill:none !important;stroke:none !important}
+  .ds-svg:where(:not([data-colorway]),[data-colorway=""]) :where(.miolo ellipse,.peca[style*="fill:"]){fill:#6b7385 !important}
+  .ds-svg:where(:not([data-colorway]),[data-colorway=""]) [id$="-touchpad"]{filter:none !important}
   .ds-svg [id$="-touchpad"] .peca,
   .ds-svg [id$="-l1"] .peca,
   .ds-svg [id$="-r1"] .peca{stroke-width:.9;stroke-linejoin:round}

@@ -36,9 +36,11 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 04-iluminacao.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
+- **02/12/2026** — o controle de modelo não sabido deixa de trazer a cor escrita na peça: o miolo dos analógicos, o Share e o Options caem no plástico neutro e o touchpad perde o filtro carmim (a regra mora na pintura única do `topo.html`, e por isso viaja no topo das dez abas). Até publicar, o produto pinta essas peças de carmim no controle sem modelo.
 
 ## 05-vibracao.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
+- **02/12/2026** — o controle de modelo não sabido deixa de trazer a cor escrita na peça: o miolo dos analógicos, o Share e o Options caem no plástico neutro e o touchpad perde o filtro carmim (a regra mora na pintura única do `topo.html`, e por isso viaja no topo das dez abas). Até publicar, o produto pinta essas peças de carmim no controle sem modelo.
 
 ## 07-lancadores.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
@@ -61,9 +63,11 @@ seção daqui**: a aba deixou de estar em trabalho.
 ## 08-conexoes.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada). Na aba: o cartão da Gestão em duas linhas com os ícones de estado, a sala do rádio no desenho 2A (cinco colunas fixas, o X do Esquecer, os receptores USB só nas barras), o funil dos culpados no hover das barras e a janela guiada do «Descobrir a faixa». O pacote novo pinta a página de antes até publicar: os campos novos (`hz-giro`, `hz-som`, `hz-vibra`, `descoberta-*`, `radio-um-so`) só têm alvo na página nova.
 - **02/12/2026** — cada ícone de estado do cartão tem o alvo de 24 px (o desenho segue com 15), o nível que engasga volta ao vermelho pedido, e a cena de exemplo nasce sem nome de controle. Até publicar, o produto abre a página de antes, sem os ícones de estado no cartão.
+- **02/12/2026** — o controle de modelo não sabido deixa de trazer a cor escrita na peça: o miolo dos analógicos, o Share e o Options caem no plástico neutro e o touchpad perde o filtro carmim (a regra mora na pintura única do `topo.html`, e por isso viaja no topo das dez abas). Até publicar, o produto pinta essas peças de carmim no controle sem modelo.
 
 ## mapa-do-radio.html
 - **02/12/2026** — o desenho conta quatro pontes por adaptador, a medida de 02/12/2026 (`PONTES_POR_ADAPTADOR_MEDIDO`); a página publicada conta duas. Até publicar, o produto abre a página de antes, que desenha duas vagas de ponte por adaptador; a conta que decide quem recebe ponte é a do serviço, e já usa a medida nova.
 
 ## mapa-do-controle.html
 - **02/12/2026** — o título volta a seguir a âncora por que se entrou («Trocar os botões», «Point and click»), como manda a D-1610-O-TITULO-DO-MAPA-DIZ-A-TELA; tinha saído com o cabeçalho novo. Até publicar, o produto mostra «Mapa do controle» nas duas portas.
+- **02/12/2026** — o controle de modelo não sabido deixa de trazer a cor escrita na peça: o miolo dos analógicos, o Share e o Options caem no plástico neutro e o touchpad perde o filtro carmim (a regra mora na pintura única do `topo.html`, e por isso viaja no topo das dez abas). Até publicar, o produto pinta essas peças de carmim no controle sem modelo.
