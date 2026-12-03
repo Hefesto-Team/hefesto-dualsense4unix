@@ -1508,7 +1508,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "`scripts/doctor.sh:3073` (`Discovering`) cita (régua: "
         "`tests/unit/test_a_varredura_do_radio_se_le_e_custa.py`). A janela "
         "viva lê quem varre do dono do BlueZ, no próprio processo "
-        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:3189 (`varrendo`))."
+        "(src/hefesto_dualsense4unix/interface/pacotes/a08_conexoes.py:3186 (`varrendo`))."
     ),
     "integrations/varredura_do_radio.py::quem_esta_varrendo": (
         "03/10/2026, O-CODIGO-SEM-CHAMADOR-LIGA-OU-SAI-01 — é o instrumento da "
@@ -1606,7 +1606,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "interface/pacotes/a08_conexoes.py::botao_do_usar_como": (
         "02/12/2026, A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01 — é do "
         "gerador do desenho, não do produto: o `interface/aba08.py` escreve pela função o botão "
-        "«Usar como botões» da fileira da Gestão no mockup, e o produto o mostra pela página "
+        "«Pedal e botões USB» da fileira da Gestão no mockup, e o produto o mostra pela página "
         "publicada; quem o apaga sem aparelho de entrada é o campo `acionador-nenhum` de "
         "`a08_conexoes.campos_do_acionador`, e quem arma a janela é o gesto "
         "`a08_conexoes.usar_como_botoes`."

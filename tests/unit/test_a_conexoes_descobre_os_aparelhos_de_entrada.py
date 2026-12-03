@@ -125,7 +125,7 @@ def test_a_linha_do_pedal_nasce_na_cena_se_declara_pela_janela_e_deixa_de_ser_no
         a08: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """D-2011-A-CONEXOES-LISTA-O-ACIONADOR-USB-AINDA-NAO-DECLARADO: o pedal nasce e se declara.
 
-    O pedal entra na cena com o nome do aparelho e acende o «Usar como botões» da fileira da
+    O pedal entra na cena com o nome do aparelho e acende o «Pedal e botões USB» da fileira da
     Gestão (02/12/2026: não é linha do adaptador); o clique arma a janela com a chave do pedal,
     o «Guardar» declara, e declarado ele sai dos novos (uma entrada só).
 

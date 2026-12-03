@@ -145,7 +145,6 @@ CAMADA: dict[tuple[str, str], str] = {
     ("08-conexoes.html", "adaptador-renomear"): _C,
     ("08-conexoes.html", "adaptador-reordenar"): _C,
     ("08-conexoes.html", "alvo"): _W,
-    ("08-conexoes.html", "apoio-de"): _C,
     ("08-conexoes.html", "aparelho-menu"): _W,
     ("08-conexoes.html", "aparelho-renomear"): _T,
     ("08-conexoes.html", "aparelho-tipo"): _C,

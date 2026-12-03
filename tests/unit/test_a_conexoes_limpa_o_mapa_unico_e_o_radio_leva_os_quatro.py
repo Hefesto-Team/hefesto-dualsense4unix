@@ -2,8 +2,8 @@
 
 MORDIDAS: uma aba fora de `monta.ABAS_SEM_A_FITA` (a2); outro tamanho no `.marca-nome` (a3_a4); o
 `box-shadow` de volta ao `pulso-pede` (a5); `_lembrar_a_aba` guardando com o `_trocando` ligado
-(a1); uma coluna fora da ordem em `COLUNAS_DA_LINHA` (b5); «Ninguém» na primeira opção de
-`opcoes_do_apoio` (b1); `teto_de_pontes` devolvendo o teto fixo (c2); `None` em `SINAIS_TENTADOS`
+(a1); uma coluna fora da ordem em `COLUNAS_DA_LINHA` (b5); uma caixa `gc-apoio` de volta ao pé
+do cartão (b1); `teto_de_pontes` devolvendo o teto fixo (c2); `None` em `SINAIS_TENTADOS`
 (c3); o `<select id="perfil">` de volta ao `mapa.py` (d2_d3); `classes="ds"` sem `ds-svg` no
 `mapa.controle` (d4).
 """
@@ -162,7 +162,7 @@ def test_b1_o_cartao_nao_leva_o_apoia_e_a_fileira_ocupa_a_largura() -> None:
     assert "gc-apoio" not in texto and 'data-campo="apoio-opcoes"' not in corpo
     cartoes = re.findall(r'<span class="gc-selos">(.*?)</span></span>', corpo, re.S)
     assert cartoes and all(c.count('class="gc-selo') == 5 for c in cartoes)
-    assert not any(f'aria-label="{a08.NAO_APOIA}"' in c for c in cartoes)
+    assert "apoio" not in corpo.lower() and ">Apoia<" not in corpo
     pe = re.search(r'<div class="gc-pe">(.*?)</div>', corpo, re.S)
     assert pe is not None and pe.group(1).index('class="gc-dono"') < pe.group(1).index("gc-diag")
     assert ".gc-pe{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)" in texto

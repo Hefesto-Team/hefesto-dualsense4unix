@@ -1537,7 +1537,6 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
     da_mesa = {str(m.get("uniq") or ""): m for m in ctx.mesa}
 
     nomes = nome_do_jogador.nomes_dos_donos()
-    apoios = apoios_da_mesa(st)
     colunas = {}
     comeco_da_gestao = time.perf_counter()
     for c in ctx.conectados:
@@ -1546,16 +1545,14 @@ def _o_pacote(ctx: Contexto, medida: _MedidaDoTique) -> dict[str, Any]:
         colunas[uniq] = {
             "via": (c.get("transport") or "").upper(),
             "bateria": _texto_da_bateria(c.get("battery_pct")),
-            "nome": (selos_do_cartao(
-                c, eu, st, declaracao,
-                apoia_o=f"P{apoios[_so_hex(uniq)]}" if _so_hex(uniq) in apoios else "")
-                     if eu else ""),
+            "nome": selos_do_cartao(c, eu, st, declaracao) if eu else "",
             "plastico": _hex_do_plastico(str(eu.get("cor") or "")),
             "desenho": colorway_do_controle(eu),
             "ponte": bool(c.get("uniq") in (st.get("pontes_confirmadas") or {})),
             "fragil": bool(c.get("uniq") in (st.get("native_bt_fragil_controles") or [])),
         }
-        colunas[uniq].update(campos_do_apoio(uniq, eu, ctx.mesa, declaracao, apoios, nomes))
+        colunas[uniq]["numero"] = (f"P{eu['jogador']}" if eu.get("jogador")
+                                   else TRAVESSAO_DA_LINHA)
         colunas[uniq]["dono"] = dono_na_linha(nomes, uniq, eu.get("jogador"), eu.get("nome"))
     medida.somar("gestão", comeco_da_gestao)
     confissao = _confissao_do_mapa()
@@ -2538,7 +2535,7 @@ def html_da_grade_de_tipos() -> str:
 
 TIPO_ENTRADA = "entrada"
 SO_OCUPA_A_PORTA = frozenset({"webcam", TIPO_ENTRADA})
-USAR_COMO_BOTOES = "Usar como botões"
+USAR_COMO_BOTOES = "Pedal e botões USB"
 DICA_DO_USAR_COMO = "As teclas de um teclado, pedal ou botão USB viram botões de um controle"
 ACIONADOR_SEM_NOME = "Acionador USB"
 TITULO_DO_ACIONADOR = "{nome} · usar como botões de"
@@ -2780,7 +2777,7 @@ def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
 
 
 def botao_do_usar_como(cena: dict[str, Any]) -> str:
-    """O botão «Usar como botões» da fileira da Gestão: abre a janela no aparelho de entrada
+    """O botão «Pedal e botões USB» da fileira da Gestão: abre a janela no aparelho de entrada
     armado, ou no primeiro; sem aparelho de entrada ligado, fica apagado."""
     nenhum = not _acionadores_da_cena(cena)
     return (f'<a class="btn usar-como{" apagado" if nenhum else ""}" href="#acionador" '
@@ -6169,10 +6166,6 @@ PROVAS = [
      "clique": {"externo": "aa:bb:cc:00:00:01", "valor": "Cosmic Red"},
      "chama": [("machine_declare",
                 [{"controles": {"aabbcc000001": {"cor": "Cosmic Red"}}}], {})]},
-    {"pagina": PAGINA, "gesto": "apoio-de",  # (noqa-acento)
-     "clique": {"valor": ""},
-     "chama": [("machine_declare",
-                [{"controles": {"aabbcc000001": {"apoia": None}}}], {})]},
 ]
 
 _NO_MAQUINA = "grava no `maquina.json`; o `state_full` não o republica"
@@ -6207,8 +6200,6 @@ RAZAO_DO_SEM_ECO: dict[str, str] = {
     "adaptador-reordenar": "grava a ordem das caixas no `gui_preferences.json`, "
                            "que o daemon não lê",
     "dono-renomear": _NO_BLUEZ,
-    "apoio-de": "grava o par no `maquina.json`; o estado completo só publica o par que valeu, "
-                "em `coop.mesa[].apoiado_por`",
     "mapear-gravar": "grava a porta da vez no `maquina.json` pelo dono do mapa",
     "mapear-comecar": "só liga o olhar do dono, no processo da interface",
     "mapear-parar": "só desliga o olhar do dono, no processo da interface",
@@ -6237,10 +6228,6 @@ _TRACOS_DO_SELO = {
         '<path d="M7 7.5h10a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.6 2.1'
         'L16 16H8l-1.7 1.8a2.6 2.6 0 0 1-4.6-2.1l.9-4.6A4.5 4.5 0 0 1 7 7.5z"/>'
         '<path d="M7.5 10.5v3M6 12h3"/><path d="M15.5 11.5h.01M17.5 13.5h.01"/>'
-    ),
-    'Apoia': (
-        '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/>'
-        '<path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>'
     ),
     'USB': (
         '<path d="M9 3v5M15 3v5"/><path d="M6.5 8h11v3a5.5 5.5 0 0 1-11 0z"/>'
@@ -6299,12 +6286,11 @@ def modo_da_fileira(st: dict[str, Any]) -> str:
 
 def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
                     declaracao: Any, modo: str | None = None,
-                    apoia_o: str = "") -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
+                    ) -> tuple[ItemDoDiagnostico, ItemDoDiagnostico]:
     """O microfone e o «Visto como» de UM controle, linhas do Diagnóstico desde 01/12/2026.
 
     `c` é a entrada do daemon, `eu` a da mesa, `st` o estado inteiro; todo transporte e todo modo.
-    Do microfone, só o estado (D-O-ESCOPO-DO-MIC-SAIU-DA-08). `apoia_o` é o jogador que este
-    controle apoia («P1»): o jogo o vê como ele.
+    Do microfone, só o estado (D-O-ESCOPO-DO-MIC-SAIU-DA-08).
     """
     uniq = str(c.get("uniq") or "")
     via = str(c.get("transport") or "").lower()
@@ -6322,7 +6308,7 @@ def itens_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
         mic = ItemDoDiagnostico(TITULO_DO_MICROFONE, MIC_CHEGA, CERTO_NO_DIAGNOSTICO)
 
     modo_lido = modo if modo is not None else modo_da_fileira(st)
-    quem = f"Como o {apoia_o}" if apoia_o else str(eu.get("mascara") or "")
+    quem = str(eu.get("mascara") or "")
     modo_da_linha = f"Modo de conexão: {modo_lido}"
     visto = (ItemDoDiagnostico(TITULO_DO_VISTO, f"{quem} · {modo_da_linha}", CERTO_NO_DIAGNOSTICO)
              if quem else ItemDoDiagnostico(TITULO_DO_VISTO, modo_da_linha, A_CONFERIR))
@@ -6343,7 +6329,6 @@ TITULO_DO_SOM = "Alto-falante"
 SOM_LIGADO = "Ligado"
 SOM_MUDO = "Mudo no controle"
 SOM_SEM_LEITURA = "Sem leitura"
-NAO_APOIA = "Não apoia outro controle"
 
 
 def fala_da_via(via: str) -> str:
@@ -6353,12 +6338,12 @@ def fala_da_via(via: str) -> str:
 
 
 def selos_do_cartao(c: dict[str, Any], eu: dict[str, Any], st: dict[str, Any],
-                    declaracao: Any, modo: str | None = None, apoia_o: str = "") -> str:
-    """A via, a bateria, o microfone, o alto-falante, o modo e o apoio de UM controle, em ícones."""
+                    declaracao: Any, modo: str | None = None) -> str:
+    """A via, a bateria, o microfone, o alto-falante e o modo de UM controle, em ícones."""
     via = str(c.get("transport") or eu.get("via") or "").upper()
     bateria = _texto_da_bateria(c.get("battery_pct"))
     lida = bool(bateria) and bateria != TRAVESSAO_DA_LINHA
-    mic, visto = itens_do_cartao(c, eu, st, declaracao, modo, apoia_o)
+    mic, visto = itens_do_cartao(c, eu, st, declaracao, modo)
     fala = c.get("speaker")
     som = (SOM_SEM_LEITURA if not isinstance(fala, dict)
            else SOM_MUDO if fala.get("muted") else SOM_LIGADO)
@@ -6396,44 +6381,6 @@ def dono_renomear(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         raise RuntimeError(_sem_endereco())
     endereco = ":".join(endereco[i:i + 2] for i in range(0, 12, 2)).upper()
     _dar_o_nome_ao_controle(endereco, novo)
-
-
-def _o_primario_com_o_coop(ctx: Contexto, uniq: str) -> bool:
-    """O controle `uniq` ocupa o posto do P1 e o co-op está ligado.
-
-    O primário é o de menor número da mesa: quem apoia nunca é o P1, então o principal recebe o
-    número 1 antes de o par ser gravado.
-    """
-    coop = (ctx.state or {}).get("coop")
-    ligado = isinstance(coop, dict) and coop.get("enabled") is True
-    return ligado and bool(ctx.por_uniq(uniq).get("is_primary"))
-
-
-@gesto("08-conexoes.html", "apoio-de", grava="machine_declare")
-def apoio_de(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Apoia»: o controle onde se clicou passa a somar a entrada dele à do escolhido, ou deixa."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("apoio-de: o clique não disse em qual controle")
-    dono = _so_hex(uniq)
-    escolha = str(o.get("valor") or "").strip()
-    principal: str | None = None
-    if escolha:
-        alvo = next((str(c.get("uniq") or "") for c in ctx.conectados
-                     if _so_hex(str(c.get("uniq") or "")) == _so_hex(escolha)), "")
-        principal = _so_hex(alvo)
-        if len(principal) != 12 or principal == dono:
-            raise ValueError(f"apoio-de: {escolha!r} não é outro controle ligado aqui")
-    if len(dono) != 12:
-        raise RuntimeError(_sem_endereco())
-    if principal and _o_primario_com_o_coop(ctx, uniq):
-        ok, motivo = p.identity_number_set(alvo, 1)
-        if not ok:
-            raise RuntimeError(motivo or "não consegui trocar o número")
-    ok, motivo = _resposta(p.machine_declare({"controles": {dono: {"apoia": principal}}}))
-    if not ok:
-        raise RuntimeError(motivo or "não consegui gravar o que você declarou")
-    _reler_a_declaracao()
 
 
 MAPEAR_DIZ = {
@@ -6599,90 +6546,6 @@ PREFIXO_DO_TESTE = "tc-"
 CAMPOS_DO_TESTE = ("teste-quem", "teste-lista", "teste-brilho", "teste-desenho")
 COR_DO_VISTO = "{fill:#bd93f9 !important}"
 COR_DO_GLIFO_VISTO = "{color:#bd93f9 !important}"
-TITULO_DO_APOIO = "Apoia"
-NUMERO_DO_APOIO = "Apoio"
-DICA_DO_APOIO = "Os dois comandam o mesmo jogador; a vibração fica no principal"
-
-
-def dica_do_numero_do_apoio(principal: str) -> str:
-    """O que o «Apoio» do lugar do número diz: quem ele ajuda e o que não ganha."""
-    return f"Apoia o {principal}: não ganha número nem controle no jogo"
-
-
-def _o_nome_na_lista(eu: dict[str, Any], nomes: dict[str, str] | None = None) -> str:
-    uniq = str(eu.get("uniq") or "")
-    nome = dono_na_linha(nomes or {}, uniq, None, eu.get("nome"))
-    if nome and nome != _cor_desconhecida():
-        return nome
-    return f"Player {eu.get('jogador')}" if eu.get("jogador") else "Controle"
-
-
-def opcoes_do_apoio(uniq: str, mesa: list[dict[str, Any]], declaracao: Any,
-                    nomes: dict[str, str] | None = None) -> str:
-    """As opções da lista «Apoia» do controle `uniq`: ele mesmo (não apoia ninguém) e cada outro
-    que pode ser apoiado, pelo nome de quem joga.
-
-    O par é de dois, sem cadeia: quem apoia alguém não é oferecido como principal, e quem já é
-    apoiado por outro não oferece apoio (`maquina.json`, `controles[chave].apoia`).
-    """
-    dono = _so_hex(uniq)
-    controles = getattr(declaracao, "controles", None) or {}
-    atual = getattr(controles.get(dono), "apoia", None) or ""
-    quem_apoia = {k for k, v in controles.items() if getattr(v, "apoia", None)}
-    apoiados = {getattr(v, "apoia", None) for v in controles.values()} - {None, ""}
-    todos = [m for m in mesa if str(m.get("uniq") or "")]
-    outros = [m for m in todos if _so_hex(str(m["uniq"])) != dono]
-    lidos = [_o_nome_na_lista(m, nomes) for m in todos]
-    por_nome = {_so_hex(str(m["uniq"])): n for m, n in zip(todos, lidos, strict=True)}
-    opcoes: list[tuple[str, str]] = [("", por_nome.get(dono, ""))]
-    if atual or dono not in apoiados:
-        for m in outros:
-            chave = _so_hex(str(m["uniq"]))
-            nome = por_nome[chave]
-            if chave in quem_apoia and chave != atual:
-                continue
-            repetido = lidos.count(nome) > 1 and m.get("jogador")
-            opcoes.append((str(m["uniq"]), f"{nome} · P{m['jogador']}" if repetido else nome))
-    escolhida = next((v for v, _ in opcoes if v and _so_hex(v) == atual), "")
-    return "".join(
-        f'<option value="{html.escape(v, quote=True)}"'
-        f'{" selected" if v == escolhida else ""}>{html.escape(r)}</option>'
-        for v, r in opcoes)
-
-
-def apoios_da_mesa(estado: Any) -> dict[str, int]:
-    """`{chave de quem apoia: número do jogador que ele apoia}`, do que o daemon publica agora."""
-    from . import jogador_de
-
-    pares: dict[str, int] = {}
-    coop = (estado or {}).get("coop")
-    itens = coop.get("mesa") if isinstance(coop, dict) else None
-    for item in itens if isinstance(itens, list) else ():
-        if not isinstance(item, dict):
-            continue
-        numero = jogador_de(item)
-        for apoio in item.get("apoiado_por") or ():
-            if numero is not None and numero > 0:
-                pares[_so_hex(str(apoio))] = numero
-    return pares
-
-
-def campos_do_apoio(
-    uniq: str, eu: dict[str, Any], mesa: list[dict[str, Any]], declaracao: Any,
-    apoios: dict[str, int], nomes: dict[str, str] | None = None,
-) -> dict[str, str]:
-    """O que a Conexões escreve no cartão de `uniq` por causa do apoio: lista, número e dica."""
-    principal = apoios.get(_so_hex(uniq))
-    campos = {"apoio-opcoes": opcoes_do_apoio(uniq, mesa, declaracao, nomes)}
-    if principal is not None:
-        campos["numero"] = NUMERO_DO_APOIO
-        campos["numero-dica"] = dica_do_numero_do_apoio(f"P{principal}")
-    else:
-        campos["numero"] = f"P{eu['jogador']}" if eu.get("jogador") else TRAVESSAO_DA_LINHA
-        campos["numero-dica"] = ""
-    return campos
-
-
 PECA_DO_BOTAO_DO_TESTE = {"l2_btn": "l2", "r2_btn": "r2", "create": "share", "l3": "stick_l",
                           "r3": "stick_r"}
 
@@ -7344,9 +7207,7 @@ def _o_cartao_de_agora(ctx: Contexto, entrada: dict[str, Any]) -> tuple[ItemDoDi
     uniq = str(entrada.get("uniq") or "")
     eu = next((m for m in ctx.mesa if str(m.get("uniq") or "") == uniq), {})
     st = ctx.state if isinstance(ctx.state, dict) else {}
-    principal = apoios_da_mesa(st).get(_so_hex(uniq))
-    return itens_do_cartao(entrada, eu, st, _declaracao(), None,
-                           f"P{principal}" if principal is not None else "")
+    return itens_do_cartao(entrada, eu, st, _declaracao(), None)
 
 
 def campos_do_diagnostico(ctx: Contexto, agora: float | None = None) -> dict[str, str]:

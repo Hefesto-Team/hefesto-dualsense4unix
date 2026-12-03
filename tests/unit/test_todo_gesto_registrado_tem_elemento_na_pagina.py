@@ -35,9 +35,6 @@ from hefesto_dualsense4unix.interface import onde
 PAGINAS = ("08-conexoes.html", "09-sistema.html")
 
 SEM_ELEMENTO_ESTATICO: dict[tuple[str, str], str] = {
-    ("08-conexoes.html", "apoio-de"):
-        "02/12/2026: a caixa «Apoia» saiu do cartão da Gestão; o gesto segue no pacote e o daemon "
-        "obedece o par já declarado, à espera do lugar novo na tela",
     ("08-conexoes.html", "esquecer-aparelho"):
         "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
         "de antes o tiver, e sai com a publicação da nova",
@@ -132,8 +129,6 @@ SEM_ELEMENTO_ACHADO: dict[tuple[str, str], str] = {
     ("08-conexoes.html", "examinar-portas"):
         "02/12/2026: o botão saiu do desenho; o gesto segue no pacote enquanto a página publicada "
         "de antes o tiver, e sai com a publicação da nova",
-    ("08-conexoes.html", "apoio-de"):
-        "02/12/2026: a caixa «Apoia» saiu do cartão da Gestão e nenhum montador a escreve",
     ("*", "pecas-do-grupo"):
         "o registro existe e nenhum montador de HTML o nomeia; a sprint de retirar fecha a conta",
 }
