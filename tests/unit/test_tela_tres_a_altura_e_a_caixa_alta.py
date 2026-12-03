@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""TELA-TRES-01 — a altura dos dois quadros da Sistema, e CABO/RÁDIO na fita."""
+"""TELA-TRES-01 — a altura dos dois quadros da Sistema, e CABO/RÁDIO no rótulo do chip.
+
+A régua da via no navegador saiu em 02/12/2026: a fita «Selecionar» deixou todas as abas
+(D-0212-A-BARRA-SELECIONAR-SAI-DE-TODAS-AS-ABAS), e quem morde no lugar é
+`test_a2_a_barra_de_selecionar_saiu_de_todas_as_abas`.
+"""
 from __future__ import annotations
 
 import pathlib
@@ -75,36 +80,6 @@ def test_as_colunas_da_sistema_fecham_na_mesma_linha_e_o_registro_cresce():
     assert r["fundo_quadro"] - r["fundo_log"] <= 20, (
         f"sobra {r['fundo_quadro'] - r['fundo_log']}px vazios embaixo do registro — "
         "ele devia ocupar a altura que sobra")
-
-
-def test_a_via_do_chip_nao_sobe_de_caixa_no_navegador():
-    """§2 — REVOGADO em 11/09/2026: a via do chip NÃO sobe mais de caixa."""
-    import onde
-
-    r = _no_chrome(onde.pagina("04-iluminacao.html", publicado=True), """() => {
-      const vias = [...document.querySelectorAll('.fita .chip .via')];
-      const chips = [...document.querySelectorAll('.fita .chip')];
-      return {
-        quantas: vias.length,
-        chips: chips.length,
-        caixa: vias.map(e => getComputedStyle(e).textTransform),
-        caixa_do_chip: chips.map(e => getComputedStyle(e).textTransform),
-        texto: vias.map(e => e.textContent),
-      };
-    }""")
-
-    assert r["quantas"] >= 1, (
-        "nenhum chip da fita tem o span da via — o endereço da via sumiu do "
-        "rótulo, e com ele a régua da maiúscula perde onde olhar")
-    assert set(r["caixa"]) <= {"none"}, (
-        f"a via do chip voltou a subir de caixa: {r['caixa']} — na tela viva "
-        f"isso escreve «CABO» na fita com «cabo» no cartão logo abaixo, que é "
-        f"exatamente o que a decisão de 11/09/2026 mandou não repetir")
-    assert set(r["caixa_do_chip"]) <= {"none"}, (
-        f"o chip INTEIRO subiu de caixa e o nome do plástico foi junto: "
-        f"{r['caixa_do_chip']}")
-    assert all(t.strip() for t in r["texto"]), (
-        f"um chip ficou com a via vazia: {r['texto']}")
 
 
 def test_o_dono_do_texto_continua_sendo_rotulo():

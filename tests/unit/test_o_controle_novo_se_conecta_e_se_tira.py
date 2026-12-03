@@ -340,8 +340,7 @@ def test_o_tirar_esta_linha_tira_e_a_linha_nao_volta(
 MOCKUP_08 = Path(__file__).resolve().parents[2] / "mockup/08-conexoes.html"
 A_CAIXA_ESCOLHE = "      if(aCaixaEscolhe(ev)) return;\n"
 A_GAVETA_NA_LINHA = "      aGavetaNaLinha(p);\n"
-O_PAINEL_DEIXA_OS_MENUS = (
-    "      p.style.right = Math.max(0, Math.round(base.right - esquerda + 6)) + 'px';\n")
+O_CONECTAR_FICA_NA_BORDA = "      if(p.getAttribute('data-tipo') === 'conectar') return;\n"
 
 ABRE_A_GAVETA = r"""
 (function(){
@@ -406,6 +405,8 @@ O_CONECTAR_E_OUTRA_CAIXA = r"""
   }
   window.__clicou = alvo ? (alvo.className || alvo.tagName) : '';
   if (alvo) alvo.dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true}));
+  document.querySelector('.radio .linha .menu-da-linha[data-alvo="aa:bb:cc:00:00:e1"]')
+    .scrollIntoView({block: 'center'});
   return 'ok';
 })()
 """
@@ -418,6 +419,9 @@ MEDE_O_ALVO = r"""
     aberto: p.classList.contains('aberto'), tipo: p.getAttribute('data-tipo'),
     depois: [...p.querySelectorAll('.op[aria-pressed="true"]')].map(function(o){
       return o.dataset.alvo; }),
+    da_borda: Math.round(p.offsetParent.getBoundingClientRect().right
+                         - p.getBoundingClientRect().right),
+    veu: document.getElementById('rd-veu-painel').classList.contains('aberto'),
   };
   // o clique cai onde o dedo cai: o «⋮» tem de ser o elemento daquele ponto, não um painel
   // por cima dele (um .click() direto no botão atravessaria o painel e mentiria)
@@ -453,26 +457,28 @@ def _no_webkit_08(pagina: Path, prepara: str, mede: str) -> dict[str, Any]:
 
 def test_com_o_conectar_aberto_a_caixa_de_outro_adaptador_muda_o_alvo(tmp_path: Path) -> None:
     """A cura 3: com o painel do «Conectar» aberto, o clique na caixa de outro adaptador é a
-    escolha do chip (o alvo muda e o painel fica), e o «⋮» de outra linha troca a gaveta. Um véu
-    cobria a seção e todo clique na seção só fechava o painel; sem o véu, o painel ainda cobria a
-    coluna dos «⋮», e o clique de verdade (no ponto do botão) caía nele.
+    escolha do chip (o alvo muda e o painel fica). Desde 02/12/2026
+    (D-0212-A-JANELA-DE-PAREAR-E-UMA-LISTA-EM-GRUPOS-ENCOSTADA-NA-BORDA) o painel encosta na
+    borda direita com o fundo escurecido, e o «⋮» das linhas fica por baixo dele enquanto ele
+    está aberto; o escurecido não come o clique da caixa.
 
     MORDIDAS: :func:`test_mordida_sem_a_caixa_que_escolhe_o_clique_so_fecha_o_painel` e
-    :func:`test_mordida_com_o_painel_na_borda_o_menu_da_linha_fica_por_baixo`.
+    :func:`test_mordida_se_o_conectar_parar_antes_dos_pontos_ele_sai_da_borda`.
     """
     f = _no_webkit_08(_a_pagina(tmp_path), O_CONECTAR_E_OUTRA_CAIXA, MEDE_O_ALVO)
     assert f["clicou"], f"nenhum ponto vazio na caixa recebeu o clique (um véu por cima?): {f}"
     assert f["antes"] != ["L2"], f
     assert (f["aberto"], f["tipo"], f["depois"]) == (True, "conectar", ["L2"]), f
-    assert f["no_ponto_do_menu"] is True, f"o «⋮» está por baixo de {f['no_ponto']!r}: {f}"
-    assert f["outra_linha"] == ["menu", "Esquecer Acessório?"], f
+    assert (f["da_borda"], f["veu"]) == (0, True), f
+    assert f["no_ponto_do_menu"] is False and f["outra_linha"][0] == "conectar", f
 
 
-def test_mordida_com_o_painel_na_borda_o_menu_da_linha_fica_por_baixo(tmp_path: Path) -> None:
-    """Prova da D-0610-O-CONECTAR-NAO-COBRE-OS-PONTOS."""
-    f = _no_webkit_08(_a_pagina(tmp_path, O_PAINEL_DEIXA_OS_MENUS), O_CONECTAR_E_OUTRA_CAIXA,
+def test_mordida_se_o_conectar_parar_antes_dos_pontos_ele_sai_da_borda(tmp_path: Path) -> None:
+    """Prova da D-0212-A-JANELA-DE-PAREAR-E-UMA-LISTA-EM-GRUPOS-ENCOSTADA-NA-BORDA, que revoga a
+    D-0610-O-CONECTAR-NAO-COBRE-OS-PONTOS: com a regra de antes de volta, o painel sai da borda."""
+    f = _no_webkit_08(_a_pagina(tmp_path, O_CONECTAR_FICA_NA_BORDA), O_CONECTAR_E_OUTRA_CAIXA,
                       MEDE_O_ALVO)
-    assert f["outra_linha"][0] == "conectar" and f["no_ponto_do_menu"] is False, f
+    assert f["da_borda"] > 0 and f["no_ponto_do_menu"] is True, f
 
 
 def test_mordida_sem_a_caixa_que_escolhe_o_clique_so_fecha_o_painel(tmp_path: Path) -> None:

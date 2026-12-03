@@ -244,7 +244,7 @@ def test_a_tela_mostra_o_dualsense_novo_e_manda_a_escolha(tela: Any, nome: str) 
     visivel = _texto_visivel(molde).upper()
     for forma in (NOVO.upper(), _id(NOVO), NOVO.upper().replace(":", "-")):
         assert forma not in visivel, forma
-    assert '<svg class="i ds cheio"' in molde
+    assert '<svg class="i ds"' in molde
 
     ponte = PonteDeMentira()
     feito = GESTOS[("08-conexoes.html", "parear-aparelho")](

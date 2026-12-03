@@ -102,7 +102,7 @@ def _linhas(campos: dict[str, Any]) -> list[tuple[str, int]]:
     """As linhas do «Conectar», na ordem: (endereço, sinal)."""
     molde = _molde_do_conectar(campos)
     return [(alvo, int(forca)) for alvo, forca in re.findall(
-        r'<div class="achado" data-alvo="([^"]+)">.*?<span class="forca"[^>]*>(-?\d+) dBm',
+        r'<div class="achado" data-alvo="([^"]+)"[^>]*>.*?title="Sinal: (-?\d+) dBm"',
         molde, re.S)]
 
 
@@ -270,25 +270,26 @@ PASSOS_DO_PAINEL = (
       const caixa = document.querySelector('.moldes[data-campo="radio-moldes"]');
       const t = document.createElement('div'); t.innerHTML = caixa.innerHTML;
       const m = t.querySelector('template[data-painel="conectar"]');
-      m.content.querySelector('.achado[data-alvo="D3"] .forca').textContent = '-61 dBm';
+      m.content.querySelector('.achado[data-alvo="D3"] .sinal').title = 'Sinal: -61 dBm';
       caixa.innerHTML = t.innerHTML;
       return '{}';
     })()""",
     r"""(function(){
       const linha = document.querySelector('#rd-painel-corpo .achado[data-alvo="D3"]');
       const fora = {mesmo: linha.querySelector('button') === window.__r6.no,
-                    forca: linha.querySelector('.forca').textContent};
+                    forca: linha.querySelector('.sinal').title};
       const caixa = document.querySelector('.moldes[data-campo="radio-moldes"]');
       const t = document.createElement('div'); t.innerHTML = caixa.innerHTML;
-      t.querySelector('template[data-painel="conectar"]').content
-        .querySelector('.achado[data-alvo="D2"]').remove();
+      const molde = t.querySelector('template[data-painel="conectar"]').content;
+      molde.querySelector('.achado[data-alvo="D2"]').remove();
+      molde.querySelector('.grupo[data-grupo="controles"]').remove();
       caixa.innerHTML = t.innerHTML;
       return JSON.stringify(fora);
     })()""",
     r"""(function(){
       const linha = document.querySelector('#rd-painel-corpo .achado[data-alvo="D3"]');
       const fora = {mesmo: !!linha && linha.querySelector('button') === window.__r6.no,
-                    forca: linha ? linha.querySelector('.forca').textContent : '',
+                    forca: linha ? linha.querySelector('.sinal').title : '',
                     balanca: !!document.querySelector('#rd-painel-corpo .achado[data-alvo="D2"]'),
                     ordem: [...document.querySelectorAll('#rd-painel-corpo .achado')]
                       .map(a => a.dataset.alvo)};
@@ -372,9 +373,9 @@ def test_o_painel_aberto_se_remenda_no_webkit(painel_no_webkit: list[dict[str, A
     """O painel do «Conectar» aberto segue o molde novo SEM refazer as linhas:"""
     aberto, _, sinal, sem_balanca, titulo = painel_no_webkit
     assert aberto == {"aberto": True, "tem": True}
-    assert sinal == {"mesmo": True, "forca": "-61 dBm"}
-    assert sem_balanca == {"mesmo": True, "forca": "-61 dBm", "balanca": False,
-                           "ordem": ["D1", "D3"]}
+    assert sinal == {"mesmo": True, "forca": "Sinal: -61 dBm"}
+    assert sem_balanca == {"mesmo": True, "forca": "Sinal: -61 dBm", "balanca": False,
+                           "ordem": ["D5", "D6", "D7", "D8", "D3", "D9", "D10", "D11"]}
     assert titulo == {"mesmo": True, "titulo": "Conectar", "aberto": True}
 
 
