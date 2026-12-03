@@ -39,10 +39,12 @@ gera; aquele confere no navegador, que é onde a cor de verdade acontece.
 """
 from __future__ import annotations
 
+import colorsys
 import csv
 import pathlib
 import re
 import sys
+from collections.abc import Sequence
 
 RAIZ = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "src"))
@@ -51,8 +53,8 @@ from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     FUNDO_DO_CARD,
     RAZAO_DA_BORDA,
     tom_para_a_borda,
-    tom_que_se_le,
 )
+from hefesto_dualsense4unix.utils.color_contrast import razao_contraste, rgb_para_hex
 
 CSV_CORES = RAIZ / "docs/data/cores-do-dualsense.csv"
 CSV_PECAS = RAIZ / "docs/data/pecas-do-dualsense.csv"
@@ -74,6 +76,7 @@ GLIFOS_DA_FACE = ("glifo-triangle", "glifo-circle", "glifo-square", "glifo-cross
 
 _FUNDO = FUNDO_DO_CARD
 _PISO = RAZAO_DA_BORDA
+RAZAO_DO_GLIFO = 3.0
 
 NAO_MEDIDA = "#4A4A52"
 
@@ -199,6 +202,34 @@ def legivel(tinta: str) -> str:
     if not tinta.startswith("#"):
         return tinta
     return tom_para_a_borda(tinta) or tinta
+
+
+def tom_que_se_le(tom: str, fundos: Sequence[str], *, piso: float = RAZAO_DO_GLIFO) -> str:
+    """`tom` quando já dá `piso` de contraste contra todo fundo; abaixo disso, a mesma matiz
+    clareada ou escurecida, no menor passo que alcança o piso
+    (D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE)."""
+    def rgb(hexa: str) -> tuple[int, int, int]:
+        bruto = hexa.strip().lstrip("#")
+        return int(bruto[0:2], 16), int(bruto[2:4], 16), int(bruto[4:6], 16)
+
+    contra = [rgb(f) for f in fundos]
+
+    def razao(cor: tuple[int, int, int]) -> float:
+        return min(razao_contraste(cor, f) for f in contra)
+
+    cor = rgb(tom)
+    if razao(cor) >= piso:
+        return tom
+    matiz, luz, saturacao = colorsys.rgb_to_hls(*(c / 255 for c in cor))
+    for passo in range(1, 256):
+        for claridade in (luz + passo / 255, luz - passo / 255):
+            if 0 <= claridade <= 1:
+                r, g, b = colorsys.hls_to_rgb(matiz, claridade, saturacao)
+                tentativa = (round(r * 255), round(g * 255), round(b * 255))
+                if razao(tentativa) >= piso:
+                    return rgb_para_hex(tentativa)
+    extremos: list[tuple[int, int, int]] = [(255, 255, 255), (0, 0, 0)]
+    return rgb_para_hex(max(extremos, key=razao))
 
 
 def a_que_pinta(zona: str, crua: str) -> str:
