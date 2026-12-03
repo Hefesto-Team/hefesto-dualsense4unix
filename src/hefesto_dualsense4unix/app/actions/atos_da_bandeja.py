@@ -13,11 +13,11 @@ import fcntl
 import os
 import re
 import select
-import shlex
 import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -33,6 +33,7 @@ from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
 console = Console()
 
 LANCADOR_DO_PAINEL = "hefesto-dualsense4unix-gui"
+RENDERIZADOR_DO_ATALHO = "scripts/atalho_do_pacote.sh"
 
 VERBOS: dict[str, str] = {"reiniciar": "restart", "parar": "stop", "ativar": "start"}
 MOTIVOS_DA_BANDEJA: dict[str, str] = {
@@ -265,6 +266,18 @@ def fechar_as_bandejas(pids: list[int], prazo: float) -> list[int]:
     return sorted(abertas.values())
 
 
+_ESCAPES_DE_TEXTO = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
+
+
+def _argv_do_exec(valor: str) -> list[str]:
+    """O `Exec=` de um Desktop Entry em argumentos: desfaz o escape de texto, depois as aspas
+    duplas (a barra protege `"`, `` ` ``, `$` e a própria barra) e por fim o `%%`."""
+    texto = re.sub(r"\\(.)", lambda m: _ESCAPES_DE_TEXTO.get(m.group(1), m.group(0)), valor)
+    argv = [re.sub(r"\\(.)", r"\1", citado) if citado or not solto else solto
+            for citado, solto in re.findall(r'"((?:[^"\\]|\\.)*)"|(\S+)', texto)]
+    return [argumento.replace("%%", "%") for argumento in argv]
+
+
 def _linha_da_bandeja() -> list[str]:
     """O `Exec=` do autostart, que é o jeito como a sessão a sobe; sem ele, o módulo."""
     try:
@@ -273,7 +286,7 @@ def _linha_da_bandeja() -> list[str]:
         texto = ""
     achado = re.search(r"^Exec=(.+)$", texto, re.M)
     if achado:
-        argv = shlex.split(achado.group(1))
+        argv = _argv_do_exec(achado.group(1))
         if argv and Path(argv[0]).is_file():
             return argv
     return [sys.executable, "-m", "hefesto_dualsense4unix.cli.app", "tray"]
@@ -298,16 +311,29 @@ def garantir_a_bandeja(abrir: Callable[..., Any] | None = None) -> bool:
 
 
 def _o_autostart_de_fabrica() -> str:
+    """O autostart como o install o escreve: o modelo passado pelo `scripts/atalho_do_pacote.sh`,
+    o dono do `Exec=` dos atalhos, com o `run.sh --tray` da mesma árvore."""
     from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
     app_id = identidade.atual().app_id
     fonte = encontrar_arquivo_do_repo(f"packaging/{app_id}-tray.desktop")
-    if fonte is None:
+    if fonte is None or not (fonte.parent.parent / RENDERIZADOR_DO_ATALHO).is_file():
         raise RuntimeError(
             f"Não achei o modelo do ícone na bandeja nesta instalação; "
             f"{como_atualizar_esta_instalacao()}.")
     raiz = fonte.parent.parent
-    return fonte.read_text(encoding="utf-8").replace("@RAIZ@", str(raiz))
+    with tempfile.TemporaryDirectory() as pasta:
+        saida = Path(pasta) / fonte.name
+        try:
+            subprocess.run(
+                ["bash", str(raiz / RENDERIZADOR_DO_ATALHO), str(fonte), str(saida),
+                 str(raiz / "run.sh"), "--tray"],
+                check=True, capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as erro:
+            raise RuntimeError(
+                f"Não consegui montar o atalho do ícone na bandeja ({erro}); "
+                f"{como_atualizar_esta_instalacao()}.") from erro
+        return saida.read_text(encoding="utf-8")
 
 
 def _autostart_inteiro(texto: str) -> bool:

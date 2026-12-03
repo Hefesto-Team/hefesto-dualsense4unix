@@ -3211,37 +3211,21 @@ if [[ "${DESKTOP_IS_COSMIC}" -eq 1 ]]; then
     fi
 fi
 
+_ATALHO_ENV=()
 if [[ "${FORCE_XWAYLAND}" -eq 1 ]]; then
-    _EXEC_LINE="env GDK_BACKEND=x11 HEFESTO_NA_TELA=1 ${ROOT_DIR}/run.sh --gui"
+    _ATALHO_ENV=(--env GDK_BACKEND=x11)
     printf '      .desktop com GDK_BACKEND=x11 (--force-xwayland)\n'
-else
-    _EXEC_LINE="env HEFESTO_NA_TELA=1 ${ROOT_DIR}/run.sh --gui"
 fi
 
 _DESKTOP_FONTE="${ROOT_DIR}/packaging/${APP_ID}.desktop"
+_ATALHO_DO_PACOTE="${ROOT_DIR}/scripts/atalho_do_pacote.sh"
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-    _faria "escrever o atalho ${DESKTOP_TARGET} com Exec=${_EXEC_LINE}"
+    _faria "escrever o atalho ${DESKTOP_TARGET}, que abre ${ROOT_DIR}/run.sh --gui${_ATALHO_ENV[1]:+ com ${_ATALHO_ENV[1]}}"
     _faria "escrever o lançador ${LAUNCHER} (abre a interface desprendida do terminal)"
     _faria "atualizar o cache de ícones e o banco de atalhos do sistema (gtk-update-icon-cache, update-desktop-database)"
-elif [[ -r "${_DESKTOP_FONTE}" ]]; then
-    sed -e "s|@RAIZ@|${ROOT_DIR}|g" \
-        -e "s|^Exec=.*|Exec=${_EXEC_LINE}|" \
-        "${_DESKTOP_FONTE}" > "${DESKTOP_TARGET}"
-else
-    warn "packaging/${APP_ID}.desktop ausente — atalho escrito no mínimo"
-    cat > "${DESKTOP_TARGET}" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=Hefesto - DualSense4Unix
-GenericName=DualSense Controller
-Comment=Gerenciador DualSense para Linux
-Exec=${_EXEC_LINE}
-Icon=${APP_ID}
-Categories=Settings;HardwareSettings;
-Terminal=false
-StartupNotify=true
-StartupWMClass=Hefesto-Dualsense4Unix
-DESKTOP
+elif ! bash "${_ATALHO_DO_PACOTE}" ${_ATALHO_ENV[@]+"${_ATALHO_ENV[@]}"} \
+        "${_DESKTOP_FONTE}" "${DESKTOP_TARGET}" "${ROOT_DIR}/run.sh" --gui >/dev/null; then
+    warn "o atalho do menu não foi escrito (packaging/${APP_ID}.desktop ausente?) — reinstale o repo"
 fi
 
 if [[ "${DRY_RUN:-0}" -eq 0 ]]; then
@@ -3263,18 +3247,19 @@ if grep -qiE '^(X-GNOME-Autostart-enabled=false|Hidden=true)[[:space:]]*$' "${_A
 fi
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o autostart do tray em ${_AUTOSTART_TARGET} (ligado=${_AUTOSTART_LIGADO})"
-elif [[ -r "${_AUTOSTART_FONTE}" ]]; then
-    mkdir -p "${_AUTOSTART_DIR}"
-    sed -e "s|@RAIZ@|${ROOT_DIR}|g" \
-        -e "s|^X-GNOME-Autostart-enabled=.*|X-GNOME-Autostart-enabled=${_AUTOSTART_LIGADO}|" \
-        -e "s|^Hidden=.*|Hidden=${_AUTOSTART_HIDDEN}|" \
-        "${_AUTOSTART_FONTE}" > "${_AUTOSTART_TARGET}"
+elif bash "${_ATALHO_DO_PACOTE}" "${_AUTOSTART_FONTE}" "${_AUTOSTART_TARGET}.novo" \
+        "${ROOT_DIR}/run.sh" --tray >/dev/null \
+     && sed -i -e "s|^X-GNOME-Autostart-enabled=.*|X-GNOME-Autostart-enabled=${_AUTOSTART_LIGADO}|" \
+               -e "s|^Hidden=.*|Hidden=${_AUTOSTART_HIDDEN}|" "${_AUTOSTART_TARGET}.novo" \
+     && mv -f "${_AUTOSTART_TARGET}.novo" "${_AUTOSTART_TARGET}"; then
     printf '      autostart do tray: %s (ligado=%s)\n' "${_AUTOSTART_TARGET}" "${_AUTOSTART_LIGADO}"
 else
-    warn "packaging/${APP_ID}-tray.desktop ausente — o tray não subirá sozinho"
+    rm -f "${_AUTOSTART_TARGET}.novo"
+    warn "o autostart do tray não foi escrito (packaging/${APP_ID}-tray.desktop ausente?) — o tray não subirá sozinho"
 fi
 
 mkdir -p "${BIN_DIR}"
+_RUN_DO_LANCADOR="$(printf '%q' "${ROOT_DIR}/run.sh")"
 cat > "${LAUNCHER}" <<LAUNCH
 #!/usr/bin/env bash
 # O console script do mesmo nome (pyproject.toml) abre a MESMA interface, por
@@ -3283,7 +3268,7 @@ cat > "${LAUNCHER}" <<LAUNCH
 # cuida do XWayland e do pixbuf antes de o Python subir. HEFESTO_NA_TELA nasce
 # 1 (a janela vai para a tela de quem clicou); HEFESTO_NA_TELA=0 no ambiente
 # devolve a guarda, para quem chama este lançador sem tela.
-HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup "${ROOT_DIR}/run.sh" --gui "\$@" </dev/null >/dev/null 2>&1 &
+HEFESTO_NA_TELA="\${HEFESTO_NA_TELA:-1}" setsid nohup ${_RUN_DO_LANCADOR} --gui "\$@" </dev/null >/dev/null 2>&1 &
 disown 2>/dev/null || true
 LAUNCH
 chmod +x "${LAUNCHER}"
@@ -3593,6 +3578,34 @@ _python_absoluto_do_sistema() {
     fi
 }
 
+_palavras_para_a_unit() {
+    local palavra linha=""
+    for palavra in "$@"; do
+        if [[ ! "${palavra}" =~ ^[A-Za-z0-9_./+:,=@-]+$ ]]; then
+            palavra=${palavra//\\/\\\\}
+            palavra=${palavra//\"/\\\"}
+            palavra=${palavra//\%/%%}
+            palavra=${palavra//\$/\$\$}
+            palavra="\"${palavra}\""
+        fi
+        linha+="${linha:+ }${palavra}"
+    done
+    printf '%s' "${linha}"
+}
+
+escrever_a_unit() {
+    local fonte="$1" destino="$2" texto par marcador palavras
+    shift 2
+    texto="$(<"${fonte}")" || return 1
+    [[ -n "${texto}" ]] || return 1
+    for par in "$@"; do
+        marcador="${par%%=*}"
+        palavras="${par#*=}"
+        texto=${texto//"${marcador}"/"${palavras}"}
+    done
+    printf '%s\n' "${texto}" > "${destino}"
+}
+
 instalar_a_partida() {
     local py
     install -Dm755 "${ROOT_DIR}/scripts/ping_da_presenca.py" "${PING_TARGET}"
@@ -3605,7 +3618,7 @@ instalar_a_partida() {
 # subiu, o link quebrou) o serviço não sobe nem queima as tentativas: a condição grava o motivo
 # na pasta de estado do produto, avisa o broker e pula a partida.
 [Service]
-ExecCondition=/bin/bash -c '[ -r ${SAUDE_TARGET} ] || exit 0; . ${SAUDE_TARGET}; venv_condicao_da_partida ${VENV_DIR:-${ROOT_DIR}/.venv} ${py} ${PARTIDA_TARGET} ${PING_TARGET}'
+ExecCondition=/bin/bash -c '[ -r "\$\$1" ] || exit 0; . "\$\$1"; shift; venv_condicao_da_partida "\$\$@"' -- $(_palavras_para_a_unit "${SAUDE_TARGET}" "${VENV_DIR:-${ROOT_DIR}/.venv}" "${py}" "${PARTIDA_TARGET}" "${PING_TARGET}")
 DROPIN
 }
 
@@ -3739,9 +3752,10 @@ elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
 else
     mkdir -p "${DAEMON_USER_UNIT_DIR}"
     instalar_a_partida
-    sed "s|^ExecStart=-__PYTHON__ -m hefesto_dualsense4unix.integrations.hidraw_broker_client --ping\$|ExecStart=-$(_python_absoluto_do_sistema) -I ${PING_TARGET}|" \
-        "${PRESENCA_UNIT_SRC}" > "${PRESENCA_UNIT_TARGET}"
-    if grep -q '__PYTHON__' "${PRESENCA_UNIT_TARGET}"; then
+    escrever_a_unit "${PRESENCA_UNIT_SRC}" "${PRESENCA_UNIT_TARGET}" \
+        "__PYTHON__ -m hefesto_dualsense4unix.integrations.hidraw_broker_client --ping=$(_palavras_para_a_unit "$(_python_absoluto_do_sistema)" -I "${PING_TARGET}")" \
+        || warn "a unit de presença não foi escrita em ${PRESENCA_UNIT_TARGET}"
+    if grep -q '__PYTHON__' "${PRESENCA_UNIT_TARGET}" 2>/dev/null; then
         warn "a unit de presença ficou com o marcador do Python — o controle não volta ao sistema se o Hefesto não subir"
     fi
     systemctl --user daemon-reload >/dev/null 2>&1 || true
@@ -3979,7 +3993,7 @@ fi
 
 step "11a" "Proton pinado: baixar e conferir a versão validada (antes de fechar a Steam)"
 PROTON_PIN_PY="${ROOT_DIR}/src/hefesto_dualsense4unix/integrations/proton_pin.py"
-PYTHON_DO_PINO="/usr/bin/env python3"
+PYTHON_DO_PINO=(/usr/bin/env python3)
 _PY_SOBRAS_DO_PROTON='
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 for sobra in [*pp.versoes_que_sobram(), *pp.sobras_das_casas_do_heroic()]:
@@ -3987,7 +4001,7 @@ for sobra in [*pp.versoes_que_sobram(), *pp.sobras_das_casas_do_heroic()]:
 for tarball in pp.tarballs_que_sobram():
     print("%s (tarball do cache)" % tarball)
 '
-[[ -x "${VENV_DIR}/bin/python" ]] && PYTHON_DO_PINO="${VENV_DIR}/bin/python"
+[[ -x "${VENV_DIR}/bin/python" ]] && PYTHON_DO_PINO=("${VENV_DIR}/bin/python")
 _pp_pronto=0
 if [[ "${NO_PROTON_PIN}" -eq 1 ]]; then
     printf '      pulado (--no-proton-pin) — sem o pin, um upgrade de Proton pode duplicar o controle\n'
@@ -4002,11 +4016,11 @@ elif [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "consultar a GE-Proton mais nova publicada e baixá-la para o cache, conferida pelo sha512 do release"
 else
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --atualizar \
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --atualizar \
         || warn "a consulta da GE-Proton mais nova falhou; o vigia da Steam tenta de novo"
     _pp_rc=0
     # shellcheck disable=SC2086
-    _pp_saida="$(${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --ensure 2>&1)" || _pp_rc=$?
+    _pp_saida="$("${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --ensure 2>&1)" || _pp_rc=$?
     if [[ -n "${_pp_saida}" ]]; then printf '%s\n' "${_pp_saida}"; fi
     case "${_pp_rc}" in
         0)
@@ -4025,16 +4039,16 @@ else
             ;;
         4)
             printf '      o Proton fixado ficou guardado no cache, pronto para a Steam ou outro lançador que vier (esta máquina não tem a Steam nativa; nada foi criado na pasta da Steam)\n'
-            printf '      quando a Steam nativa for instalada, o vigia da Steam extrai do cache e trava os jogos sozinho, sem rodar o install de novo; ou rode: %s %s --manter\n' "${PYTHON_DO_PINO}" "${PROTON_PIN_PY}"
+            printf '      quando a Steam nativa for instalada, o vigia da Steam extrai do cache e trava os jogos sozinho, sem rodar o install de novo; ou rode: %s %s --manter\n' "${PYTHON_DO_PINO[*]}" "${PROTON_PIN_PY}"
             ;;
         5)
-            warn "o Proton bateu com o SHA256 e a EXTRAÇÃO falhou — veja o espaço livre em disco e rode: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --ensure"
+            warn "o Proton bateu com o SHA256 e a EXTRAÇÃO falhou — veja o espaço livre em disco e rode: ${PYTHON_DO_PINO[*]} ${PROTON_PIN_PY} --ensure"
             ;;
         7)
             warn "a Steam do Snap desta máquina não deixa o Hefesto fixar o Proton (o motivo está na linha acima): o Proton fixado ficou guardado no cache para o Heroic ou outro lançador, e o vigia da Steam o fixa neles"
             ;;
         *)
-            warn "garantia da versão pinada falhou (rc=${_pp_rc}) — rode: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --ensure"
+            warn "garantia da versão pinada falhou (rc=${_pp_rc}) — rode: ${PYTHON_DO_PINO[*]} ${PROTON_PIN_PY} --ensure"
             ;;
     esac
     unset _pp_rc _pp_saida
@@ -4092,13 +4106,14 @@ else
         _guard_linhas_que_saem+=(-e '/^ExecStart=.*__SCRIPT__/d')
     fi
     _guard_tmp="$(mktemp)"
-    if sed ${_guard_linhas_que_saem[@]+"${_guard_linhas_que_saem[@]}"} \
-        -e "s#__SCRIPT__#${ROOT_DIR}/scripts/disable_steam_input.sh#g" \
-        -e "s#__SENTINELA__#${SENTINELA_PY}#g" \
-        -e "s#__PYTHON_DO_PINO__#${PYTHON_DO_PINO}#g" \
-        -e "s#__PROTON_PIN__#${PROTON_PIN_PY}#g" \
-        -e "s#__OPCOES_POR_JOGO__#${OPCOES_POR_JOGO_PY}#g" \
+    if sed -e '' ${_guard_linhas_que_saem[@]+"${_guard_linhas_que_saem[@]}"} \
         "${ROOT_DIR}/assets/hefesto-steam-input-guard.service" > "${_guard_tmp}" 2>/dev/null \
+       && escrever_a_unit "${_guard_tmp}" "${_guard_tmp}" \
+        "__SCRIPT__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/disable_steam_input.sh")" \
+        "__SENTINELA__=$(_palavras_para_a_unit "${SENTINELA_PY}")" \
+        "__PYTHON_DO_PINO__=$(_palavras_para_a_unit "${PYTHON_DO_PINO[@]}")" \
+        "__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")" \
+        "__OPCOES_POR_JOGO__=$(_palavras_para_a_unit "${OPCOES_POR_JOGO_PY}")" \
        && [[ -s "${_guard_tmp}" ]]; then
         install -Dm644 "${_guard_tmp}" "${USER_UNIT_DIR}/hefesto-steam-input-guard.service" \
             2>/dev/null || _guard_ok=0
@@ -4191,31 +4206,31 @@ elif [[ "${_pp_pronto}" -ne 1 ]]; then
     printf '      trava adiada — o Proton pinado não ficou pronto no passo 11a (ver acima)\n'
 else
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --atualizar --offline \
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --atualizar --offline \
         || warn "a GE-Proton mais nova do cache não entrou agora; o vigia da Steam tenta de novo"
     _pl_rc=0
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?
     if [[ "${_pl_rc}" -eq 0 ]]; then
         printf '      jogos travados na versão pinada (backup do config.vdf ao lado; reverter: uninstall)\n'
     elif [[ "${_pl_rc}" -eq 3 ]]; then
-        warn "Steam (ou um jogo) aberta — trava ADIADA; o vigia da Steam trava sozinho quando a Steam fechar, ou rode: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --lock --todos"
+        warn "Steam (ou um jogo) aberta — trava ADIADA; o vigia da Steam trava sozinho quando a Steam fechar, ou rode: ${PYTHON_DO_PINO[*]} ${PROTON_PIN_PY} --lock --todos"
     elif [[ "${_pl_rc}" -eq 4 ]]; then
         printf '      trava adiada — a Steam ainda não entrou numa conta; o vigia da Steam trava quando a Steam sair pela primeira vez\n'
     else
-        warn "trava do Proton falhou — rode manualmente: ${PYTHON_DO_PINO} ${PROTON_PIN_PY} --lock --todos"
+        warn "trava do Proton falhou — rode manualmente: ${PYTHON_DO_PINO[*]} ${PROTON_PIN_PY} --lock --todos"
     fi
     unset _pl_rc
 fi
 if [[ "${NO_PROTON_PIN}" -eq 0 && "${DRY_RUN:-0}" -ne 1 && -f "${PROTON_PIN_PY}" ]]; then
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --lancadores \
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --lancadores \
         || warn "os outros lançadores não foram fixados agora; o vigia da Steam tenta de novo em até 30 minutos"
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --apagar-as-sobras \
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --apagar-as-sobras \
         || warn "as versões velhas do Proton ficaram por agora; o vigia da Steam as apaga depois"
     # shellcheck disable=SC2086
-    ${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --podar-as-copias \
+    "${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --podar-as-copias \
         || warn "as cópias velhas dos vdf ficaram por agora; a próxima escrita do Hefesto as poda"
 elif [[ "${DRY_RUN:-0}" -eq 1 && "${NO_PROTON_PIN}" -eq 0 ]]; then
     _faria "apontar para a mesma versão do Proton os jogos do Heroic (nativo e Flatpak) e os das extensões que dizem como fixar; o jogo que roda pelo Wine fica, e a aba Lançadores o mostra"
@@ -4223,7 +4238,7 @@ elif [[ "${DRY_RUN:-0}" -eq 1 && "${NO_PROTON_PIN}" -eq 0 ]]; then
     _faria "apagar de vez, sem lixeira e sem volta, a versão do Proton que o Hefesto extraiu e nenhum jogo usa (só com a Steam e os jogos fechados; --no-proton-pin evita)"
     # shellcheck disable=SC2086
     _pp_rc=0
-    _pp_sobras="$(PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}" ${PYTHON_DO_PINO} -c "${_PY_SOBRAS_DO_PROTON}" 2>/dev/null)" || _pp_rc=$?
+    _pp_sobras="$(PYTHONPATH="${ROOT_DIR}/src${PYTHONPATH:+:${PYTHONPATH}}" "${PYTHON_DO_PINO[@]}" -c "${_PY_SOBRAS_DO_PROTON}" 2>/dev/null)" || _pp_rc=$?
     if [[ "${_pp_rc}" -ne 0 ]]; then
         _faria "  (não consegui ler quais versões sairiam; o install de verdade usa a mesma leitura)"
     elif [[ -n "${_pp_sobras}" ]]; then

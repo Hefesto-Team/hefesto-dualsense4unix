@@ -2,9 +2,20 @@
 set -euo pipefail
 
 uso() {
-    echo "uso: bash scripts/atalho_do_pacote.sh MODELO.desktop SAIDA.desktop EXECUTAVEL [ARGUMENTO...]" >&2
+    echo "uso: bash scripts/atalho_do_pacote.sh [--env NOME=VALOR]... MODELO.desktop SAIDA.desktop EXECUTAVEL [ARGUMENTO...]" >&2
     echo "  EXECUTAVEL é o caminho absoluto que o formato instala; cada argumento entra citado." >&2
+    echo "  --env põe NOME=VALOR logo depois do «env» que abre o Exec= (o modelo sem prefixo ganha um)." >&2
 }
+
+VARIAVEIS=()
+while [[ "${1:-}" == "--env" ]]; do
+    if [[ "$#" -lt 2 || ! "$2" =~ ^[A-Za-z_][A-Za-z0-9_]*=. ]]; then
+        uso
+        exit 2
+    fi
+    VARIAVEIS+=("$2")
+    shift 2
+done
 
 if [[ "$#" -lt 3 ]]; then
     uso
@@ -39,15 +50,31 @@ _citar() {
 }
 
 _linha_do_modelo="$(sed -n 's/^Exec=//p' "${MODELO}" | head -1)"
-if [[ "${_linha_do_modelo}" != *" @RAIZ@"* ]]; then
-    echo "ERRO: o Exec= do modelo não tem a forma «<prefixo> @RAIZ@/...»: ${_linha_do_modelo}" >&2
-    exit 1
+case "${_linha_do_modelo}" in
+    "@RAIZ@"*) PREFIXO="" ;;
+    *" @RAIZ@"*) PREFIXO="${_linha_do_modelo%% @RAIZ@*}" ;;
+    *)
+        echo "ERRO: o Exec= do modelo não tem a forma «[<prefixo> ]@RAIZ@/...»: ${_linha_do_modelo}" >&2
+        exit 1
+        ;;
+esac
+
+if [[ "${#VARIAVEIS[@]}" -gt 0 ]]; then
+    if [[ -n "${PREFIXO}" && "${PREFIXO}" != "env" && "${PREFIXO}" != "env "* ]]; then
+        echo "ERRO: --env pede um modelo cujo Exec= abre por «env» ou não tem prefixo: ${_linha_do_modelo}" >&2
+        exit 1
+    fi
+    _depois_do_env="${PREFIXO#env}"
+    PREFIXO="env"
+    for _variavel in "${VARIAVEIS[@]}"; do
+        PREFIXO+=" $(_citar "${_variavel}")"
+    done
+    PREFIXO+="${_depois_do_env}"
 fi
-PREFIXO="${_linha_do_modelo%% @RAIZ@*}"
 
 LINHA="${PREFIXO}"
 for _parte in "$@"; do
-    LINHA+=" $(_citar "${_parte}")"
+    LINHA+="${LINHA:+ }$(_citar "${_parte}")"
 done
 
 mkdir -p "$(dirname "${SAIDA}")"
@@ -65,9 +92,9 @@ EXEC_DO_ATALHO="${LINHA}" awk '
     exit 1
 }
 
-if grep -qE '@[A-Za-z_]+@' "${_parcial}"; then
+if grep -v '^Exec=' "${_parcial}" | grep -qE '@[A-Za-z_]+@'; then
     echo "ERRO: o atalho ficou com marcador @...@ sobrando:" >&2
-    grep -nE '@[A-Za-z_]+@' "${_parcial}" >&2
+    grep -v '^Exec=' "${_parcial}" | grep -nE '@[A-Za-z_]+@' >&2
     exit 1
 fi
 if grep -q '^X-HefestoNaoEmpacotado' "${_parcial}"; then
