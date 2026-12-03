@@ -1877,18 +1877,6 @@ else
     else
         install_udev_host
     fi
-
-    if command -v flatpak >/dev/null 2>&1 \
-       && flatpak info io.github.hefesto_team.hefesto_dualsense4unix >/dev/null 2>&1; then
-        printf '      Flatpak Hefesto detectado — sincronizando regras via bundle\n'
-        if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
-        _faria_root "repassar as regras udev pelo bundle Flatpak (flatpak run --command=install-host-udev.sh) — no-op se já estiverem lá"
-        else
-        flatpak run --command=install-host-udev.sh io.github.hefesto_team.hefesto_dualsense4unix \
-            >/dev/null 2>&1 \
-            || warn "flatpak install-host-udev.sh falhou (regras já vieram via install_udev.sh)"
-        fi
-    fi
 fi
 
 if [[ "${WITH_USB_QUIRK}" -eq 1 ]]; then
