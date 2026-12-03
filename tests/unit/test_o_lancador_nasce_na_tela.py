@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 MOTOR = RAIZ / "run.sh"
 ATALHO = RAIZ / "packaging" / "hefesto-dualsense4unix.desktop"
 INSTALADOR = RAIZ / "install.sh"
+RENDERIZADOR = RAIZ / "scripts" / "atalho_do_pacote.sh"
 
 
 def _abre_com_tela(linha: str) -> bool:
@@ -38,13 +40,24 @@ def _exec_do_atalho() -> str:
     raise AssertionError(f"{ATALHO} não tem linha `Exec=`")
 
 
-def _linhas_de_exec_do_instalador() -> list[str]:
-    """Os `_EXEC_LINE=` do `install.sh` — é ELE que escreve o `Exec=` instalado."""
-    achadas = re.findall(
-        r'^\s*_EXEC_LINE="([^"]*)"', INSTALADOR.read_text(encoding="utf-8"), re.M
-    )
-    assert achadas, "o `install.sh` não monta mais `_EXEC_LINE` — releia a régua"
-    return [a.replace("${ROOT_DIR}", "/raiz") for a in achadas]
+def _linhas_de_exec_do_instalador(pasta: Path) -> list[str]:
+    """O `Exec=` instalado: o `install.sh` passa o atalho versionado pelo
+    `scripts/atalho_do_pacote.sh`, sem e com o `--env` do `--force-xwayland`."""
+    assert re.search(
+        r'bash "\$\{_ATALHO_DO_PACOTE\}" \$\{_ATALHO_ENV\[@\]\+"\$\{_ATALHO_ENV\[@\]\}"\} \\\n'
+        r'\s*"\$\{_DESKTOP_FONTE\}" "\$\{DESKTOP_TARGET\}" "\$\{ROOT_DIR\}/run\.sh" --gui\b',
+        INSTALADOR.read_text(encoding="utf-8"),
+    ), "o `install.sh` não escreve mais o atalho pelo renderizador — releia a régua"
+    achadas = []
+    for variaveis in ([], ["--env", "GDK_BACKEND=x11"]):
+        saida = pasta / f"atalho-{len(variaveis)}.desktop"
+        subprocess.run(
+            ["bash", str(RENDERIZADOR), *variaveis, str(ATALHO), str(saida), "/raiz/run.sh",
+             "--gui"], check=True, capture_output=True, timeout=30)
+        achadas += [x[len("Exec="):] for x in saida.read_text(encoding="utf-8").splitlines()
+                    if x.startswith("Exec=")]
+    assert len(achadas) == 2, achadas
+    return achadas
 
 
 def _lancador_do_instalador() -> str:
@@ -77,9 +90,9 @@ def test_o_atalho_versionado_abre_o_motor_com_a_tela() -> None:
     )
 
 
-def test_o_atalho_instalado_abre_o_motor_com_a_tela() -> None:
+def test_o_atalho_instalado_abre_o_motor_com_a_tela(tmp_path: Path) -> None:
     """O elo 1, do lado de quem instala: as duas formas do `Exec=` (com e sem"""
-    for linha in _linhas_de_exec_do_instalador():
+    for linha in _linhas_de_exec_do_instalador(tmp_path):
         assert _abre_com_tela(linha), (
             "o `install.sh` escreve um `Exec=` sem `HEFESTO_NA_TELA=1` (ou que "
             "não chama `run.sh --gui`):\n  " + linha
@@ -91,7 +104,7 @@ def test_o_lancador_do_tray_declara_a_tela() -> None:
     linha = _lancador_do_instalador()
     assert re.match(
         r'^HEFESTO_NA_TELA="\\\$\{HEFESTO_NA_TELA:-1\}"\s+setsid\s+nohup\s+'
-        r'"\$\{ROOT_DIR\}/run\.sh"\s+--gui\b',
+        r'\$\{_RUN_DO_LANCADOR\}\s+--gui\b',
         linha,
     ), (
         "o lançador de `~/.local/bin` não chama `run.sh --gui` declarando "

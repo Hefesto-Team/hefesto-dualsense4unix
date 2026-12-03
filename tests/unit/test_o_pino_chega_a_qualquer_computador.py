@@ -18,6 +18,7 @@ import pytest
 
 from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.integrations import steam_launch_options as slo
+from tests.unit.test_o_install_nativo_cita_o_caminho_com_espaco import funcoes_das_units
 
 RAIZ = Path(__file__).resolve().parents[2]
 INSTALL = (RAIZ / "install.sh").read_text(encoding="utf-8")
@@ -506,7 +507,7 @@ class TestOInstallLeCadaCodigo:
         """A guarda do install (B9 do validador), com régua agora."""
         bloco = _bloco('step "11c"', 'step "11d"')
         guarda = bloco.index('elif [[ "${_pp_pronto}" -ne 1 ]]; then')
-        trava = bloco.index('${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?')
+        trava = bloco.index('"${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?')
         assert guarda < trava
         bloco_a = _bloco('step "11a"', 'step "11a-bis"')
         assert bloco_a.count("_pp_pronto=1") == 1
@@ -542,12 +543,12 @@ class TestOInstallLeCadaCodigo:
         """d172d9fb8 (c): o download ANTES da janela, a trava DENTRO da janela."""
         ordem = [
             'step "11a"',
-            '_pp_saida="$(${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --ensure 2>&1)"',
+            '_pp_saida="$("${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --ensure 2>&1)"',
             'step "11a-bis"',
             "\nfechar_a_steam_uma_vez\n",
             'step "11/11"', 'step "11b"', 'step "11b-bis"', 'step "11b-ter"',
             'step "11c"',
-            '${PYTHON_DO_PINO} "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?',
+            '"${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}" --lock --todos || _pl_rc=$?',
             'step "11d"',
         ]
         posicoes = [INSTALL.index(marco) for marco in ordem]
@@ -583,7 +584,7 @@ class TestOPinoRodaPeloPythonDoProduto:
         """MORDIDA: troque um `${PYTHON_DO_PINO}` do 11a ou do 11c por `python3`."""
         assert not re.search(r'python3\s+"?\$\{PROTON_PIN_PY\}', INSTALL), (
             "o install chama o proton_pin pelo python3 do sistema")
-        assert INSTALL.count('${PYTHON_DO_PINO} "${PROTON_PIN_PY}"') >= 3
+        assert INSTALL.count('"${PYTHON_DO_PINO[@]}" "${PROTON_PIN_PY}"') >= 3
 
     def test_o_conserto_do_doctor_chama_o_pino_pelo_python_do_produto(self) -> None:
         """MORDIDA: devolva o `python3 "${py}" --manter` ao `fix_proton_pinado`."""
@@ -634,11 +635,11 @@ class TestOVigiaTravaSozinho:
         assert execs[3].endswith("-- 3 /usr/bin/env python3 __OPCOES_POR_JOGO__ --aplicar"), execs
 
     def test_o_install_substitui_o_placeholder(self) -> None:
-        assert "s#__PROTON_PIN__#${PROTON_PIN_PY}#g" in INSTALL
-        assert INSTALL.index('PROTON_PIN_PY="${ROOT_DIR}') < INSTALL.index("s#__PROTON_PIN__#")
-        assert "s#__PYTHON_DO_PINO__#${PYTHON_DO_PINO}#g" in INSTALL
-        assert INSTALL.index('PYTHON_DO_PINO="${VENV_DIR}/bin/python"') < INSTALL.index(
-            "s#__PYTHON_DO_PINO__#")
+        assert '"__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")"' in INSTALL
+        assert INSTALL.index('PROTON_PIN_PY="${ROOT_DIR}') < INSTALL.index('"__PROTON_PIN__=')
+        assert '"__PYTHON_DO_PINO__=$(_palavras_para_a_unit "${PYTHON_DO_PINO[@]}")"' in INSTALL
+        assert INSTALL.index('PYTHON_DO_PINO=("${VENV_DIR}/bin/python")') < INSTALL.index(
+            '"__PYTHON_DO_PINO__=')
 
     def test_com_no_proton_pin_so_a_linha_do_pino_sai(self) -> None:
         """A pessoa disse não ao pino: o vigia não pode desdizer a cada meia hora."""
@@ -683,7 +684,7 @@ class TestOVigiaTravaSozinho:
         roteiro.write_text(
             "set -euo pipefail\n"
             "warn() { printf 'WARN %s\\n' \"$*\"; }\n"
-            "_guard_ok=1\n" + trecho, encoding="utf-8")
+            "_guard_ok=1\n" + funcoes_das_units() + trecho, encoding="utf-8")
         r = subprocess.run(
             ["bash", str(roteiro)], capture_output=True, text=True, timeout=30,
             check=False, cwd=tmp_path,

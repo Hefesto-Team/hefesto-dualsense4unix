@@ -78,7 +78,7 @@ class TestOInstallRenderizaOsDois:
 
     def test_o_placeholder_novo_e_substituido(self, instalador: str) -> None:
         """A MORDIDA do install: sem esta linha, o unit sai com `__SENTINELA__` cru."""
-        assert "s#__SENTINELA__#" in instalador
+        assert '"__SENTINELA__=$(_palavras_para_a_unit "${SENTINELA_PY}")"' in instalador
 
     def test_o_caminho_apontado_existe_no_repositorio(self, instalador: str) -> None:
         achado = re.search(
@@ -87,10 +87,11 @@ class TestOInstallRenderizaOsDois:
         assert achado is not None, "o install precisa dizer QUAL arquivo é a sentinela"
         assert (REPO_ROOT / achado.group(1)).is_file()
 
-    def test_os_dois_placeholders_no_mesmo_sed(self, instalador: str) -> None:
-        """Dois `sed` em sequência já deixaram um placeholder cru nesta casa."""
-        trecho = instalador.split("hefesto-steam-input-guard.service", 1)[0][-600:]
-        assert trecho.count("-e ") >= 2
+    def test_os_dois_placeholders_na_mesma_troca(self, instalador: str) -> None:
+        """Duas trocas em sequência já deixaram um placeholder cru nesta casa."""
+        troca = instalador[instalador.index('escrever_a_unit "${_guard_tmp}" "${_guard_tmp}"'):]
+        troca = troca[:troca.index("; then\n")]
+        assert '"__SCRIPT__=' in troca and '"__SENTINELA__=' in troca
 
     def test_a_cura_entra_sem_flag(self, instalador: str) -> None:
         """Regra, 08/08: nada à mão, nada opt-in."""

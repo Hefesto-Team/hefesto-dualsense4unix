@@ -4,7 +4,7 @@ Com a `.venv` doente (a distribuição subiu o Python) nada da presença, da con
 serviço nem do motivo pode depender da venv: o ping sai pelo Python do sistema, o serviço
 pula a partida e grava o motivo, o `run.sh` o diz no stderr e o `doctor.sh` o lê.
 A janela do desenho escolhido não está aqui. MORDIDAS (a rodar em 30/11): `__PYTHON__` da
-venv de volta no `sed` do install; sem o ping em `venv_condicao_da_partida`; o `run.sh` no `echo`.
+venv de volta na troca do install; sem o ping em `venv_condicao_da_partida`; o `run.sh` no `echo`.
 """
 from __future__ import annotations
 
@@ -214,8 +214,8 @@ def _condicao_do_drop_in(pasta: Path, venv: Path) -> tuple[Path, list[str]]:
     casa, _ = _rodar_o_install_de_mentira(pasta, venv, com_presenca=False)
     drop_in = casa / ".config/systemd/user/hefesto-dualsense4unix.service.d/10-a-venv-sa.conf"
     linha = _diretiva(drop_in.read_text(encoding="utf-8"), "ExecCondition")
-    assert "$" not in linha and "%" not in linha, linha
-    return casa, shlex.split(linha)
+    assert "$" not in linha.replace("$$", "") and "%" not in linha, linha
+    return casa, shlex.split(linha.replace("$$", "$"))
 
 
 def _estado(casa: Path) -> Path:
