@@ -65,9 +65,5 @@ seção daqui**: a aba deixou de estar em trabalho.
 ## mapa-do-radio.html
 - **02/12/2026** — o desenho conta quatro pontes por adaptador, a medida de 02/12/2026 (`PONTES_POR_ADAPTADOR_MEDIDO`); a página publicada conta duas. Até publicar, o produto abre a página de antes, que desenha duas vagas de ponte por adaptador; a conta que decide quem recebe ponte é a do serviço, e já usa a medida nova.
 
-## mapa-das-portas.html
-- **02/12/2026** — o «Ver no mapa» da Conexões chega direto na entrada com problema (`#entrada-N`), que acende e vai ao meio da janela. Até publicar, o produto abre a página de antes: o endereço com a entrada abre o mapa inteiro, sem acender nem centrar.
-- **02/12/2026** — a caixa da página segue a da janela das abas (D-2409-AS-PAGINAS-AVULSAS-SEGUEM-A-JANELA: a avulsa pede a caixa ao `caixa_da_janela.moldura()`), que passou a ir de borda a borda e até o pé da janela. Até publicar, o produto abre o mapa com a caixa de antes, de teto 1600 px e recuo de 16 px.
-
 ## mapa-do-controle.html
 - **02/12/2026** — o título volta a seguir a âncora por que se entrou («Trocar os botões», «Point and click»), como manda a D-1610-O-TITULO-DO-MAPA-DIZ-A-TELA; tinha saído com o cabeçalho novo. Até publicar, o produto mostra «Mapa do controle» nas duas portas.
