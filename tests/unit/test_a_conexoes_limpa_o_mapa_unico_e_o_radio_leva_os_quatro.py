@@ -23,9 +23,11 @@ import pytest
 from hefesto_dualsense4unix.core import modos
 from hefesto_dualsense4unix.integrations import cor_do_plastico, receptor_sem_fio
 from hefesto_dualsense4unix.integrations import radio_da_mesa as rm
-from hefesto_dualsense4unix.interface import hefesto_vivo, monta, movimento_da_casa
+from hefesto_dualsense4unix.interface import movimento_da_casa
 from hefesto_dualsense4unix.interface.pacotes import a08_conexoes as a08
 from hefesto_dualsense4unix.interface.pacotes import a13_mapa_do_controle as a13
+
+monta = importlib.import_module("hefesto_dualsense4unix.interface.monta")
 
 RAIZ = Path(__file__).resolve().parents[2]
 MOCKUP = RAIZ / "mockup"
@@ -102,6 +104,11 @@ def test_a5_as_secoes_deslizam_e_as_barras_respiram_pelo_hz_medido() -> None:
 
 
 def test_a1_a_janela_lembra_cada_aba_so_na_memoria_do_processo() -> None:
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
+    from hefesto_dualsense4unix.interface import hefesto_vivo
+
     piloto = SimpleNamespace(_trocando=False, pagina="08-conexoes.html")
     visto = {"secoes": {"cx8-2": False, "cx8-3": True}, "rolagem": {"#miolo": 312, "x": "nada"},
              "foco": "#rd-conectar"}
