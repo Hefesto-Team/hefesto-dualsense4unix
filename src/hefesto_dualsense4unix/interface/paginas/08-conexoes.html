@@ -3146,7 +3146,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
         <div class="ferramentas">
           <a class="btn" href="#mapear-portas" title="Mapear entradas — ligue o DualSense em cada entrada, uma por vez; o nome e o lugar são opcionais">
             <svg class="i" aria-hidden="true"><use href="#rd-mapa"/></svg> Mapear entradas</a>
-          <a class="btn usar-como" href="#acionador" aria-disabled="false" data-gesto="usar-como-botoes" data-campo="acionador-nenhum" data-hef-alvo="classe" data-hef-classe="apagado" data-hef-atributo="aria-disabled" title="As teclas de um teclado, pedal ou botão USB viram botões de um controle"><svg class="i" aria-hidden="true"><use href="#rd-botoes"/></svg> Pedal e botões USB</a>
+          <a class="btn usar-como" href="#acionador" aria-disabled="false" data-gesto="usar-como-botoes" data-campo="acionador-nenhum" data-hef-alvo="classe" data-hef-classe="apagado" data-hef-atributo="aria-disabled" data-dica-aceso="As teclas de um teclado, pedal ou botão USB viram botões de um controle" data-dica-apagado="Nenhum teclado, pedal ou botão USB ligado: ligue um para usar as teclas como botões" title="As teclas de um teclado, pedal ou botão USB viram botões de um controle"><svg class="i" aria-hidden="true"><use href="#rd-botoes"/></svg> Pedal e botões USB</a>
           <a class="btn" href="mapa-do-controle.html" title="O mapa do controle — abre aqui, na janela">
             <svg class="i ds" aria-hidden="true"><use href="#rd-ds"/></svg> Mapa do controle</a>
           <a class="btn" href="mapa-das-portas.html" title="O mapa das conexões: cada entrada do computador, o que está ligado ali e o que mudar">
@@ -3617,6 +3617,12 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     document.addEventListener('click', function(ev){
       if(perto(ev, '.ferramentas .btn[aria-disabled="true"]')){ ev.preventDefault(); ev.stopImmediatePropagation(); }
     }, true);
+    ['mouseover', 'focusin'].forEach(function(quando){
+      document.addEventListener(quando, function(ev){
+        var b = perto(ev, '.ferramentas .btn.usar-como');
+        if(b) b.title = b.getAttribute('aria-disabled') === 'true' ? b.dataset.dicaApagado : b.dataset.dicaAceso;
+      }, true);
+    });
     document.addEventListener('click', function(ev){
       var mover = perto(ev, '.dicas .cd-botao[data-destino]');
       if(mover) perguntar(moldeDe(mover.dataset.alvo, mover.dataset.destino));
