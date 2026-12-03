@@ -75,6 +75,17 @@ de reiniciar, nos quatro controles, no cabo e no rádio; a porta traduz de volta
 manda (as escritas, o `mira.peso`, o que a extensão publica). `""` e `"todos"` passam como estão
 (`Apelidos` em `src/hefesto_dualsense4unix/mods/porta.py`).
 
+Nada do que a porta entrega traz o `uniq` do serviço nem forma de endereço (seis pares hexadecimais separados por
+`:`, em qualquer caixa), em resposta, evento ou erro (desde 03/12/2026): a troca vale na linha inteira, na saída única
+da porta. O `aplicado_em` e o `guardado_em` do resultado de uma escrita trazem apelidos, os mesmos da
+`controles.lista` de quem pediu, e o apelido lido ali serve de `uniq` no pedido seguinte. O controle sai como apelido
+em qualquer campo, em item de lista, em chave de objeto e no meio de um texto (a frase de um erro); o de `uniq` sem
+forma de endereço sai trocado quando aparece como palavra inteira. O endereço que não é de controle ligado (o do
+controle que saiu, em `guardado_em`, ou o de um adaptador) sai como o apelido que esta extensão teria para ele: o do
+controle que voltar é o mesmo, e o de um adaptador não volta a nada. Quem ainda não se apresentou (`mod.ola`) recebe,
+no lugar de todo trecho com forma de endereço, a marca fixa `ctl-sem-extensao`. Vale também para o `id` do pedido,
+que a resposta repete: o `id` com forma de endereço volta trocado.
+
 O `mira.peso` (ensaio) multiplica o giro de um controle, ou de todos, pelo ganho, até o prazo: na máscara Xbox, a
 deflexão do analógico e o cursor que o giro move; na máscara DualSense, os três eixos do giro que o pad virtual
 recebe. Sem pedido, a janela do movimento passa byte a byte. Com mais de um pedido, vale o menor ganho. O ganho
