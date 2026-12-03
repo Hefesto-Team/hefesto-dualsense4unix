@@ -116,6 +116,10 @@ CSS = CSS_GLIFO + CSS_LUZINHAS + """  .radio-mesa{position:absolute;width:0;heig
   .sub-sensor:first-of-type{margin-top:2px}
   .sub-sensor .mudo{font-weight:400}
   .moldura.touchp .touch{flex:0 0 auto;height:auto;aspect-ratio:16/9}
+  @supports (height:round(down, 1cqw, 1px)){
+    .moldura.touchp{container-type:inline-size}
+    .moldura.touchp .touch{aspect-ratio:auto;height:round(down, calc(100cqw * 9 / 16), 1px)}
+  }
   .moldura > .sticks{display:grid;grid-template-columns:1fr 1fr;height:100%}
   .moldura > .sticks > div{display:flex;flex-direction:column;justify-content:space-between}
   .moldura > .sticks .stick{flex:0 0 auto;align-self:center}

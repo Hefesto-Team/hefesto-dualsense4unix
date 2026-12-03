@@ -150,14 +150,13 @@ MEDIDA = r"""
     return p.getAttribute('role') === 'marquee'
       && p.getAnimations({subtree: true}).length > 0;
   }
-  var PREVIA_APAGADA = '.miolo:has(> .pp-intro:not(.pronto)) > .quadro.estica > .quadro-corpo';
   function recortador(el, eixo){
     for (var p = el.parentElement; p; p = p.parentElement){
       var s = getComputedStyle(p);
       var v = (eixo === 'x') ? s.overflowX : s.overflowY;
       if (v === 'auto' || v === 'scroll') return null;
       if (eixo === 'x' && corre(p)) return null;
-      if (v === 'hidden' || v === 'clip') return p.matches(PREVIA_APAGADA) ? null : p;
+      if (v === 'hidden' || v === 'clip') return p;
       if (p === document.body) return null;
     }
     return null;
