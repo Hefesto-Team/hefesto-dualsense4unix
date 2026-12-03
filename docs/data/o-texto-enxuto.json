@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "texto-em-src": {
-      "data": "2026-12-02",
-      "nota": "821 linhas de comentário e 53019 de docstring, em src/hefesto_dualsense4unix/",
+      "data": "2026-12-03",
+      "nota": "820 linhas de comentário e 53013 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53840,
+      "piso": 53833,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -189,7 +189,7 @@
         "interface/aba02.py": 199,
         "interface/aba04.py": 93,
         "interface/aba05.py": 175,
-        "interface/aba08.py": 152,
+        "interface/aba08.py": 151,
         "interface/arranjo_desta_maquina.py": 65,
         "interface/calibracao_das_entradas.py": 97,
         "interface/calibrar.py": 122,
@@ -211,7 +211,7 @@
         "interface/pacotes/a05_vibracao.py": 698,
         "interface/pacotes/a06_navegacao.py": 426,
         "interface/pacotes/a07_lancadores.py": 816,
-        "interface/pacotes/a08_conexoes.py": 974,
+        "interface/pacotes/a08_conexoes.py": 968,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 861,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
