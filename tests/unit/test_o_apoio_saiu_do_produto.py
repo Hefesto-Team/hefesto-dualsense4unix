@@ -87,6 +87,7 @@ def test_o_arquivo_de_antes_se_le_e_o_campo_nao_vale(tmp_path: Path) -> None:
 def test_a_gravacao_seguinte_tira_o_campo_do_disco(
     tmp_path: Path, declarado: dict[str, Any],
 ) -> None:
+    """Prova da D-0212-O-APOIO-SAI-DO-PRODUTO: o campo antigo não se regrava."""
     arquivo = _o_arquivo_de_antes(tmp_path)
 
     class _Servidor(IpcHandlersMixin):

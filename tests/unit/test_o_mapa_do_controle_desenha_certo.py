@@ -256,6 +256,7 @@ def test_o_glifo_se_le_em_todo_plastico_e_com_a_peca_acesa(lido: dict[str, Any])
     ("#1a1a1c", ["#21222c"]), ("#c8102e", ["#21222c"]), ("#f8f8f2", ["#5a5a64", "#8a8a96"]),
 ])
 def test_a_cor_que_se_le_guarda_a_matiz_e_alcanca_o_piso(cor: str, fundos: list[str]) -> None:
+    """Prova da D-0312-O-GLIFO-DO-MAPA-TEM-PISO-DE-CONTRASTE."""
     import colorsys
 
     from hefesto_dualsense4unix.interface import mapa
