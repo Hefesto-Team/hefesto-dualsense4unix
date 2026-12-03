@@ -84,6 +84,7 @@ dbus-send --session --print-reply --reply-timeout=10000 --dest=org.freedesktop.D
   /org/freedesktop/DBus org.freedesktop.DBus.StartServiceByName \\
   string:org.freedesktop.portal.Desktop uint32:0 > "$CHAMADAS.resposta" 2>&1
 echo "rc=$? dados=${XDG_DATA_HOME-sem}" > "$CHAMADAS"
+echo "${XDG_RUNTIME_DIR-sem} $(stat -c %a "${XDG_RUNTIME_DIR-/}")" > "$CHAMADAS.corrida"
 echo "1 passed in 0.01s"
 """
 
@@ -99,6 +100,7 @@ def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
     """O `SUITE_SOB_DBUS_PROPRIO=1` de verdade (o do fecho): o pytest pede o portal e não o acorda.
 
     A pasta dos serviços vai só ao `dbus-daemon`; o pytest vê o `XDG_DATA_HOME` de quem chamou.
+    O `XDG_RUNTIME_DIR` é do lote, com modo 700: o de quem chamou não chega ao D-Bus nem ao pytest.
     """
     raiz = tmp_path / "arvore"
     (raiz / "scripts").mkdir(parents=True)
@@ -149,6 +151,10 @@ def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
     assert "ChildExited" in resposta, ("o pedido não chegou ao serviço do lar", resposta)
     assert anotado.endswith(f"dados={dados or 'sem'}"), (
         "a pasta dos serviços vazou para o pytest", anotado
+    )
+    corrida, modo = pathlib.Path(f"{chamadas}.corrida").read_text().split()
+    assert corrida.startswith(f"{tmp_path / 'tmp'}/suite-bus-") and modo == "700", (
+        "o lote sob D-Bus próprio divide o `XDG_RUNTIME_DIR` de quem chamou", corrida, modo
     )
     assert not list((tmp_path / "tmp").glob("suite-bus-*")), "a pasta dos serviços ficou para trás"
 
