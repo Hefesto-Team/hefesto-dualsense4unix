@@ -329,7 +329,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       <stop offset="50%" stop-color="#a24046"/>
     </linearGradient>
   <style id="cal-p1-cores-do-dualsense-folha">
-    svg[data-colorway="cosmic-red"]{--z-casca-crua:#A51C48;--z-casca:#ae335a;--z-casca-solida-crua:#A51C48;--z-casca-solida:#ae335a;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#A51C48;--z-gatilhos:#ae335a;--z-dpad-crua:#A51C48;--z-dpad:#ae335a;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#A51C48;--z-botoes_face:#ae335a;--z-simbolos-crua:#1A1A1C;--z-simbolos:#5f5f60}
+    svg[data-colorway="cosmic-red"]{--z-casca-crua:#A51C48;--z-casca:#ae335a;--z-casca-solida-crua:#A51C48;--z-casca-solida:#ae335a;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#A51C48;--z-gatilhos:#ae335a;--z-dpad-crua:#A51C48;--z-dpad:#ae335a;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#A51C48;--z-botoes_face:#ae335a;--z-simbolos-crua:#1A1A1C;--z-simbolos:#73737b}
     svg[data-colorway="cosmic-red"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="cosmic-red"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
     svg[data-colorway="cosmic-red"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
@@ -340,6 +340,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     svg[data-colorway="cosmic-red"] .z-simbolos{color:var(--z-simbolos) !important}
     :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, #3a3f4b));stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}
     :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}
+    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre){color:#cacedc !important}
+    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre) text{fill:currentColor !important}
   </style>
   </defs>
   <title>DualSense — mapa de peças, para editar</title>
@@ -658,7 +660,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       <stop offset="50%" stop-color="#a24046"/>
     </linearGradient>
   <style id="cal-p2-cores-do-dualsense-folha">
-    svg[data-colorway="starlight-blue"]{--z-casca-crua:#7EB8D4;--z-casca:#7eb8d4;--z-casca-solida-crua:#7EB8D4;--z-casca-solida:#7eb8d4;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#7EB8D4;--z-gatilhos:#7eb8d4;--z-dpad-crua:#7EB8D4;--z-dpad:#7eb8d4;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#7EB8D4;--z-botoes_face:#7eb8d4;--z-simbolos-crua:#1A1A1C;--z-simbolos:#5f5f60}
+    svg[data-colorway="starlight-blue"]{--z-casca-crua:#7EB8D4;--z-casca:#7eb8d4;--z-casca-solida-crua:#7EB8D4;--z-casca-solida:#7eb8d4;--z-painel-crua:#1A1A1C;--z-painel:#5f5f60;--z-touch-crua:#1A1A1C;--z-touch:#5f5f60;--z-gatilhos-crua:#7EB8D4;--z-gatilhos:#7eb8d4;--z-dpad-crua:#7EB8D4;--z-dpad:#7eb8d4;--z-analogicos-crua:#1A1A1C;--z-analogicos:#5f5f60;--z-botoes_face-crua:#7EB8D4;--z-botoes_face:#7eb8d4;--z-simbolos-crua:#1A1A1C;--z-simbolos:#73737b}
     svg[data-colorway="starlight-blue"] .z-casca :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-casca) !important}
     svg[data-colorway="starlight-blue"] .z-painel :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-painel) !important}
     svg[data-colorway="starlight-blue"] .z-touch :is(path,rect,circle,ellipse,polygon):not([fill="none"]){fill:var(--z-touch) !important}
@@ -669,6 +671,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
     svg[data-colorway="starlight-blue"] .z-simbolos{color:var(--z-simbolos) !important}
     :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, #3a3f4b));stroke-width:.42;stroke-linejoin:round;stroke-linecap:round}
     :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}
+    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre){color:#cacedc !important}
+    svg:where(:not([data-colorway]),[data-colorway=""]) :is([id$="glifo-stick_l"],[id$="glifo-stick_r"]):not(.sobre) text{fill:currentColor !important}
   </style>
   </defs>
   <title>DualSense — mapa de peças, para editar</title>

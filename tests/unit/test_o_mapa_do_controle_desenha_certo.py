@@ -7,7 +7,7 @@ da Cruz acende só a Cruz, e o botão apertado e a linha escolhida acendem só a
 analógicos; nenhum glifo de tecla sai da tecla e nenhuma letra fica solta; todo glifo se lê a 3:1
 contra o que fica por baixo, em todo modelo e com a peça acesa; e a página não rola. O glifo do
 desenho é o dos cartões (`test_d4_o_desenho_do_mapa_e_o_dos_cartoes_da_gestao`), não o da linha.
-MORDIDA: a página sem o `css_do_contraste` reprova o glifo no White.
+MORDIDA: a folha com o símbolo pela conta da borda (2,2:1) reprova o glifo no White.
 """
 from __future__ import annotations
 
@@ -249,25 +249,3 @@ def test_o_glifo_se_le_em_todo_plastico_e_com_a_peca_acesa(lido: dict[str, Any])
         assert not fracos, f"glifo apagado no modelo {cw or 'sem plástico'}: {fracos}"
     fracos = [(p, c) for p, c in lido["aceso"] if c < 3]
     assert len(lido["aceso"]) >= 17 and not fracos, f"glifo apagado com a peça acesa: {fracos}"
-
-
-@pytest.mark.parametrize(("cor", "fundos"), [
-    ("#5f5f60", ["#21222c"]), ("#f8f8f2", ["#e4e0d8"]), ("#f8f8f2", ["#8fbf3a"]),
-    ("#1a1a1c", ["#21222c"]), ("#c8102e", ["#21222c"]), ("#f8f8f2", ["#5a5a64", "#8a8a96"]),
-])
-def test_a_cor_que_se_le_guarda_a_matiz_e_alcanca_o_piso(cor: str, fundos: list[str]) -> None:
-    """Prova da D-0312-O-GLIFO-DO-MAPA-TEM-PISO-DE-CONTRASTE."""
-    import colorsys
-
-    from hefesto_dualsense4unix.interface import mapa
-
-    def matiz(hexa: str) -> tuple[float, float]:
-        h, _l, sat = colorsys.rgb_to_hls(*(int(hexa[k:k + 2], 16) / 255 for k in (1, 3, 5)))
-        return h, sat
-
-    lida = mapa.cor_que_se_le(cor, fundos)
-    assert min(mapa._contraste(lida, f) for f in fundos) >= mapa.PISO_DO_GLIFO == 3.0
-    if min(mapa._contraste(cor, f) for f in fundos) >= 3:
-        assert lida == cor, "a cor que já se lê não se mexe"
-    elif matiz(cor)[1] > .1:
-        assert abs(matiz(lida)[0] - matiz(cor)[0]) < .02, (cor, lida)

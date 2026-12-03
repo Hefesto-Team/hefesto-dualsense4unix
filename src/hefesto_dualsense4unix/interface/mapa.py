@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """O MAPA DO CONTROLE — a fonte da verdade das peças, funcional."""
-import colorsys, csv, math, pathlib, re, sys
+import csv, math, pathlib, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
@@ -250,6 +250,8 @@ PUXA_PARA_FORA = 0.18
 
 GLIFO_FORA_DO_MAPA = ("mic",)
 
+FUNDO_ESCURO, FUNDO_CLARO = "var(--branco)", "var(--app-bg)"
+
 
 
 def _afim(texto):
@@ -410,62 +412,35 @@ def _cor_do_tema(nome):
     return re.search(rf"--{nome}:(#[0-9a-fA-F]{{6}})", CSS_BASE).group(1)
 
 
-PISO_DO_GLIFO = 3.0
-MIOLO_SOB_O_GLIFO = {"stick_l": "analogicos", "stick_r": "analogicos"}
-
-
-def cor_que_se_le(cor, fundos, piso=PISO_DO_GLIFO):
-    """`cor` quando já dá `piso` de contraste contra todo fundo; abaixo disso, a mesma matiz
-    clareada ou escurecida, no menor passo que alcança o piso (D-0312-O-GLIFO-DO-MAPA-TEM-PISO-DE-
-    CONTRASTE)."""
-    def chega(c):
-        return min(_contraste(c, f) for f in fundos) >= piso
-
-    if chega(cor):
-        return cor
-    h, l, sat = colorsys.rgb_to_hls(*(int(cor.lstrip("#")[k:k + 2], 16) / 255 for k in (0, 2, 4)))
-    for passo in range(1, 256):
-        for claridade in (l + passo / 255, l - passo / 255):
-            if 0 <= claridade <= 1:
-                tom = "#%02x%02x%02x" % tuple(
-                    round(v * 255) for v in colorsys.hls_to_rgb(h, claridade, sat))
-                if chega(tom):
-                    return tom
-    return max(("#ffffff", "#000000"), key=lambda c: min(_contraste(c, f) for f in fundos))
+GLIFO_SOBRE_O_MIOLO = ("stick_l", "stick_r")
 
 
 def css_do_contraste():
-    """A cor de cada glifo do desenho em contorno, em cada modelo: a real do símbolo quando se lê
-    contra o que fica por baixo (o painel, ou o miolo do analógico, na pior faixa da hachura),
-    e a de :func:`cor_que_se_le` quando não. Só escreve regra para o glifo que muda; o símbolo de
-    cor não medida fica com a cor que herda."""
+    """A cor de cada glifo contra a tecla que o carrega, em cada modelo: entre o claro e o escuro,
+    a de maior contraste com a pior faixa da tecla (a hachura do plástico sem cor sabida tem duas)."""
     svg = SVG.read_text()
+    zona_de = _zonas()
     hachuras = {h: re.findall(r'fill="(#[0-9a-fA-F]{6})"', corpo) for h, corpo in
                 re.findall(r'<pattern id="([^"]+)"[^>]*>(.*?)</pattern>', svg, flags=re.S)}
-    painel, branco, neutro = (_cor_do_tema(n) for n in ("app-bg", "branco", "sem-plastico"))
-    do_simbolo = set(re.findall(r'<g id="glifo-([a-z0-9_]+)" class="z-simbolos"', svg))
+    claro, escuro, neutro = (_cor_do_tema(n) for n in ("branco", "app-bg", "sem-plastico"))
     glifos = sorted(set(re.findall(r'id="glifo-([a-z0-9_]+)"', svg)))
-    regras = []
+    regras = ["  .mc svg.ds .sobre{color:%s !important}" % FUNDO_ESCURO]
     for cw, corpo in re.findall(r'svg\[data-colorway="([^"]+)"\]\{([^}]*)\}', svg):
         cores = dict(re.findall(r"--z-([a-z_-]+):([^;]+)", corpo))
 
-        def faixas(zona, cores=cores):
-            v = cores.get(zona, neutro).strip()
+        def faixas(pid, cores=cores):
+            v = cores.get(zona_de.get(pid, "casca-solida"), neutro).strip()
             h = re.fullmatch(r"url\(#([^)]+)\)", v)
             if h:
                 return hachuras.get(h.group(1)) or [neutro]
             return [v] if re.fullmatch(r"#[0-9a-fA-F]{6}", v) else [neutro]
 
-        do_modelo = cores.get("simbolos", "").strip()
-        for pid in glifos:
-            real = do_modelo if pid in do_simbolo else branco
-            if not re.fullmatch(r"#[0-9a-fA-F]{6}", real):
-                continue
-            fundos = faixas(MIOLO_SOB_O_GLIFO[pid]) if pid in MIOLO_SOB_O_GLIFO else [painel]
-            lida = cor_que_se_le(real, fundos)
-            if lida.lower() != real.lower():
-                regras.append(f'  .mc svg.ds[data-colorway="{cw}"] #mp-glifo-{pid}'
-                              f"{{color:{lida} !important}}")
+        claras = [pid for pid in glifos
+                  if min(_contraste(escuro, c) for c in faixas(pid))
+                  > min(_contraste(claro, c) for c in faixas(pid))]
+        if claras:
+            alvo = ",".join(f'.mc svg.ds[data-colorway="{cw}"] .s-{p}' for p in claras)
+            regras.append(f"  {alvo}{{color:{FUNDO_CLARO} !important}}")
     return "\n".join(regras)
 
 
@@ -755,7 +730,7 @@ def css_das_pecas(pecas, sem_tinta=()):
                 regras.append(f"{q} #mp-glifo-{i}{{color:var(--pink) !important}}")
                 continue
             regras.append(f"{q} #mp-{i} {_PINTA % ('pink', 'pink')}")
-            if i in MIOLO_SOB_O_GLIFO:
+            if i in GLIFO_SOBRE_O_MIOLO:
                 regras.append(f"{q} #mp-glifo-{i}{{color:var(--app-bg) !important}}")
         regras.append(f".mc .mapa:has(.a-{i}:hover) .item-{i}"
                       "{border-color:var(--pink);background:rgba(255,121,198,.12);color:var(--fg)}")
@@ -1059,7 +1034,6 @@ def main():
 <meta charset="utf-8">
 <title>Hefesto — o mapa do controle</title>
 <style>{CSS_BASE}{monta.css_do_desenho_em_contorno(".mc .ds")}{caixa_da_janela.moldura()}{CSS_TELA}
-{css_do_contraste()}
 {css_das_pecas(sorted({x.peca for x in a13.BOTOES_DA_PAGINA}), pecas_sem_tinta(ds))}
 </style>
 </head>

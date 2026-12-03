@@ -51,6 +51,7 @@ from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     FUNDO_DO_CARD,
     RAZAO_DA_BORDA,
     tom_para_a_borda,
+    tom_que_se_le,
 )
 
 CSV_CORES = RAIZ / "docs/data/cores-do-dualsense.csv"
@@ -75,6 +76,14 @@ _FUNDO = FUNDO_DO_CARD
 _PISO = RAZAO_DA_BORDA
 
 NAO_MEDIDA = "#4A4A52"
+
+FUNDO_DO_GLIFO = "#%02x%02x%02x" % FUNDO_DO_CARD
+HACHURA_SEM_HEX = ("#5A5A64", "#8A8A96")
+LETRA_DO_ANALOGICO = "#C8CCDA"
+GLIFOS_DO_MIOLO = ("glifo-stick_l", "glifo-stick_r")
+ZONA_DO_MIOLO = "analogicos"
+MIOLO_SEM_MODELO = "#6b7385"
+SEM_MODELO = 'svg:where(:not([data-colorway]),[data-colorway=""])'
 
 ABRE = '<defs id="cores-do-dualsense">'
 FECHA = "</defs>"
@@ -151,8 +160,8 @@ def gerar_defs(mods: dict[str, dict[str, dict[str, str]]]) -> str:
     partes = [
         '    <pattern id="hachura-sem-hex" width="4" height="4"'
         ' patternUnits="userSpaceOnUse" patternTransform="rotate(45)">',
-        '      <rect width="4" height="4" fill="#5A5A64"/>',
-        '      <rect width="2" height="4" fill="#8A8A96"/>',
+        f'      <rect width="4" height="4" fill="{HACHURA_SEM_HEX[0]}"/>',
+        f'      <rect width="2" height="4" fill="{HACHURA_SEM_HEX[1]}"/>',
         "    </pattern>",
     ]
     for mid in sorted(mods):
@@ -192,6 +201,28 @@ def legivel(tinta: str) -> str:
     return tom_para_a_borda(tinta) or tinta
 
 
+def a_que_pinta(zona: str, crua: str) -> str:
+    """A cor que pinta a zona, a partir do dado cru: a legível; no símbolo da face, que é
+    informação e não plástico, a que se lê a 3:1 no fundo do cartão (:func:`tom_que_se_le`)."""
+    if zona == "simbolos" and crua.startswith("#"):
+        return tom_que_se_le(crua, [FUNDO_DO_GLIFO])
+    return legivel(crua)
+
+
+def letra_do_miolo(miolo: str) -> str:
+    """A cor da letra do analógico sobre o miolo pintado de `miolo` (na pior faixa da hachura):
+    a do desenho quando se lê a 3:1, e a mesma matiz mais escura ou mais clara quando não."""
+    faixas = list(HACHURA_SEM_HEX) if miolo.startswith("url(") else [miolo]
+    return tom_que_se_le(LETRA_DO_ANALOGICO, faixas)
+
+
+def regras_da_letra(escopo: str, letra: str, quais: str = "") -> list[str]:
+    """As duas linhas de folha que pintam a letra do analógico de `letra` sob `escopo`."""
+    alvo = ",".join(f'[id$="{g}"]' for g in GLIFOS_DO_MIOLO)
+    return [f"    {escopo} :is({alvo}){quais}{{color:{letra}{BANG}}}",
+            f"    {escopo} :is({alvo}){quais} text{{fill:currentColor{BANG}}}"]
+
+
 def tintas_do_modelo(
     mid: str, zonas: dict[str, dict[str, str]]
 ) -> dict[str, str]:
@@ -216,7 +247,7 @@ def tintas_do_modelo(
     fora: dict[str, str] = {}
     for k, v in cru.items():
         fora[f"{k}-crua"] = v
-        fora[k] = legivel(v)
+        fora[k] = a_que_pinta(k, v)
     return fora
 
 
@@ -263,8 +294,12 @@ def gerar_style(
         linhas.append(f'    svg[data-colorway="{mid}"]{{{decl}}}')
         for zona in zonas_com_alvo:
             linhas.append(_regra(mid, zona))
+        letra = letra_do_miolo(tintas[ZONA_DO_MIOLO])
+        if letra.lower() != LETRA_DO_ANALOGICO.lower():
+            linhas += regras_da_letra(f'svg[data-colorway="{mid}"]', letra)
     linhas.append(BORDA_DO_PLASTICO)
     linhas.append(CAMADAS_APAGADAS)
+    linhas += regras_da_letra(SEM_MODELO, letra_do_miolo(MIOLO_SEM_MODELO), ":not(.sobre)")
     linhas.append("  </style>")
     return "\n".join(linhas), incompletos
 
