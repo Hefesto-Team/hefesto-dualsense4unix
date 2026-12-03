@@ -96,7 +96,6 @@ import pathlib
 import threading
 import time
 import unicodedata
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -162,8 +161,6 @@ _GRAFIAS_DE_ANTES: dict[str, str] = {
 FUNDO_DO_CARD = (0x28, 0x2A, 0x36)
 
 RAZAO_DA_BORDA = 2.2
-
-RAZAO_DO_GLIFO = 3.0
 
 PASSOS_DA_MISTURA = 20
 
@@ -430,35 +427,6 @@ def tom_para_a_borda(tom: str, *, minimo: float = RAZAO_DA_BORDA) -> str:
         if razao_contraste(misto, FUNDO_DO_CARD) >= minimo:
             return rgb_para_hex(misto)
     return rgb_para_hex((255, 255, 255))
-
-
-def tom_que_se_le(tom: str, fundos: Sequence[str], *, piso: float = RAZAO_DO_GLIFO) -> str:
-    """`tom` quando já dá `piso` de contraste contra todo fundo; abaixo disso, a mesma matiz
-    clareada ou escurecida, no menor passo que alcança o piso
-    (D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE)."""
-    from hefesto_dualsense4unix.utils.color_contrast import razao_contraste, rgb_para_hex
-
-    def rgb(hexa: str) -> tuple[int, int, int]:
-        bruto = hexa.strip().lstrip("#")
-        return int(bruto[0:2], 16), int(bruto[2:4], 16), int(bruto[4:6], 16)
-
-    contra = [rgb(f) for f in fundos]
-
-    def razao(cor: tuple[int, int, int]) -> float:
-        return min(razao_contraste(cor, f) for f in contra)
-
-    cor = rgb(tom)
-    if razao(cor) >= piso:
-        return tom
-    matiz, luz, saturacao = colorsys.rgb_to_hls(*(c / 255 for c in cor))
-    for passo in range(1, 256):
-        for claridade in (luz + passo / 255, luz - passo / 255):
-            if 0 <= claridade <= 1:
-                r, g, b = colorsys.hls_to_rgb(matiz, claridade, saturacao)
-                tentativa = (round(r * 255), round(g * 255), round(b * 255))
-                if razao(tentativa) >= piso:
-                    return rgb_para_hex(tentativa)
-    return rgb_para_hex(max(((255, 255, 255), (0, 0, 0)), key=razao))
 
 
 def montar_pedido(tamanho: int = TAMANHO_DO_FEATURE) -> bytes:

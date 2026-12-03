@@ -353,6 +353,8 @@ def test_o_aparelho_so_de_cabo_nao_entra_no_ar_nem_se_descobre(especie: str) -> 
 
 
 def test_as_especies_so_de_cabo_sao_as_que_o_censo_le_e_nenhuma_irradia() -> None:
+    """Prova da D-0312-O-APARELHO-SO-DE-CABO-NAO-ENTRA-NO-AR: o conjunto é o que o censo lê do
+    kernel por estas seis classes, com a palavra de cada uma."""
     assert set(censo_do_barramento.ESPECIES_SO_DE_CABO) == {
         "Impressora", "Armazenamento", "Cartão inteligente", "Painel de vídeo", "Ponte USB-C",
         "Diagnóstico"}
