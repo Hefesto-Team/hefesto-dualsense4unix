@@ -3784,6 +3784,7 @@ DESENHOS_DO_PAREAR = {
 }
 GLIFO_SEM_TIPO = "bluetooth"
 DEGRAUS_DO_SINAL = (-80, -67, -55)
+BARRAS_DO_SINAL = len(DEGRAUS_DO_SINAL) + 1
 
 
 def barras_do_sinal(dbm: object) -> str:
@@ -3792,7 +3793,8 @@ def barras_do_sinal(dbm: object) -> str:
         return ""
     acesas = 1 + sum(dbm > degrau for degrau in DEGRAUS_DO_SINAL)
     dica = f"Sinal: {int(dbm)} dBm"
-    barras = "".join('<i class="on"></i>' if k < acesas else "<i></i>" for k in range(4))
+    barras = "".join('<i class="on"></i>' if k < acesas else "<i></i>"
+                     for k in range(BARRAS_DO_SINAL))
     return (f'<span class="sinal" role="img" aria-label="{dica}" title="{dica}" '
             f'data-barras="{acesas}">{barras}</span>')
 
