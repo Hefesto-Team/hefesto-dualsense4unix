@@ -35,11 +35,11 @@ TETO_DA_CRUA_POR_COLUNA = {"html_onde": 211, "html_faz": 7, "porque": 73}
 
 NOMEADAS = (
     ("html_onde", "Salvar este perfil", f"{INTERFACE}pacotes/rodape.py:171 (`salvar`)"),
-    ("html_onde", "Salvar este perfil", f"{INTERFACE}paginas/10-perfis.html:1457 (`r-salvar`)"),
+    ("html_onde", "Salvar este perfil", f"{INTERFACE}paginas/10-perfis.html:1451 (`r-salvar`)"),
     ("html_onde", "Exportar o perfil", f"{INTERFACE}pacotes/rodape.py:327 (`exportar`)"),
-    ("html_onde", "Exportar o perfil", f"{INTERFACE}paginas/10-perfis.html:1461 (`r-exportar`)"),
+    ("html_onde", "Exportar o perfil", f"{INTERFACE}paginas/10-perfis.html:1455 (`r-exportar`)"),
     ("html_onde", "Importar um perfil", f"{INTERFACE}pacotes/rodape.py:393 (`importar`)"),
-    ("html_onde", "Importar um perfil", f"{INTERFACE}paginas/10-perfis.html:1460 (`r-importar`)"),
+    ("html_onde", "Importar um perfil", f"{INTERFACE}paginas/10-perfis.html:1454 (`r-importar`)"),
     ("porque", "Os três modos do produto", "`MODOS_DA_TELA` em app/actions/jogar/painel.py:135"),
     ("porque", "A frase da PAUSA", "`texto_da_pausa` em app/actions/jogar/painel.py:568"),
     ("porque", "A palavra do transporte",
