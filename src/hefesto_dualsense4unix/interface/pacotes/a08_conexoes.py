@@ -2777,9 +2777,8 @@ def opcoes_de_acionador(cena: dict[str, Any], r: _Rascunho | None) -> str:
 
 
 def botao_do_usar_como(cena: dict[str, Any]) -> str:
-    """O botão «Pedal e botões USB» da fileira da Gestão: abre a janela no aparelho de entrada
-    armado, ou no primeiro; sem aparelho de entrada ligado, fica apagado, e a dica diz por que e
-    o que o acende (a página troca a dica pelo `aria-disabled`, ao passar o mouse ou o foco)."""
+    """O botão «Pedal e botões USB» da Gestão: abre a janela no aparelho de entrada armado, ou no
+    primeiro; sem aparelho de entrada, fica apagado, e a dica diz por que e o que o acende."""
     nenhum = not _acionadores_da_cena(cena)
     return (f'<a class="btn usar-como{" apagado" if nenhum else ""}" href="#acionador" '
             f'aria-disabled="{str(nenhum).lower()}" data-gesto="usar-como-botoes" '
