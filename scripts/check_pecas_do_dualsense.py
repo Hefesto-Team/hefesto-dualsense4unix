@@ -58,7 +58,10 @@ with sync_playwright() as pw:
         pg.hover(f".item-{i}"); pg.wait_for_timeout(70)
         ida = pg.evaluate(f"""() => {{const e=document.querySelector('#mp-{i} {PINTAVEL}');
             const g=document.querySelector('.s-{i}');
-            const acesa = e && (getComputedStyle(e).stroke==='{ROSA}' || getComputedStyle(e).fill==='{ROSA}');
+            const doGlifo=document.querySelector('#mp-glifo-{i}');
+            const alvo = e && e.classList.contains('sem-tinta') && doGlifo ? doGlifo : e;
+            const acesa = alvo && (alvo === doGlifo ? getComputedStyle(alvo).color==='{ROSA}'
+              : getComputedStyle(e).stroke==='{ROSA}' || getComputedStyle(e).fill==='{ROSA}');
             const glifo = g && getComputedStyle(g).color==='rgb(248, 248, 242)';
             return (e||g) ? !!(acesa || glifo) : null;}}""")
         SEM_ALVO = {"feat-giroscopio", "feat-acelerometro", "feat-bateria"}
