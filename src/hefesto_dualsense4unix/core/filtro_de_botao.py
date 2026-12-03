@@ -10,7 +10,7 @@ do PS sem apertar dois juntos) mora no ``HotkeyManager``; aqui só mora o númer
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Final
@@ -43,6 +43,8 @@ CAMPOS: Final[tuple[str, ...]] = CAMPOS_DO_FILTRO
 _ATRIBUTO_DA_MESA: Final = "_filtro_de_botao_da_mesa"
 _ATRIBUTO_POR_PECA: Final = "_filtro_de_botao_por_peca"
 _ATRIBUTO_DOS_ESTADOS: Final = "_filtro_de_botao_estados"
+
+ESPACO_DA_JANELA: Final = "janela"
 
 
 @dataclass(frozen=True)
@@ -298,6 +300,35 @@ def traduzir(
     return estado.passo(filtro, botoes, l2, r2, agora, soltos)
 
 
+def apertos_das_bordas(
+    dono: object, uniq: object, bordas: Iterable[tuple[str, bool, float]], agora: float
+) -> dict[str, int] | None:
+    """Quantos apertos de cada botão contam para a janela, das bordas com instante que o leitor
+    guardou (``(botão, apertou, quando)``, em ordem) até ``agora``, no mesmo relógio, pela regra
+    do pad (o mesmo ``_um``) e num estado próprio: o que volta antes do repique não conta, e o
+    que dura menos que o mínimo também não. ``None`` = o controle não tem repique nem mínimo."""
+    filtro = da_peca(dono, uniq)
+    if filtro is None or not (filtro.repique_s > 0 or filtro.aperto_minimo_s > 0):
+        return None
+    estado = _estados(dono).setdefault((ESPACO_DA_JANELA, chave(uniq)), FiltroDoControle())
+    contam: dict[str, int] = {}
+
+    def andar(nome: str, mao: bool, quando: float) -> None:
+        fio = estado.fios.setdefault(nome, _Fio())
+        antes = fio.passa
+        if FiltroDoControle._um(filtro, fio, mao, False, quando, 0.0) and not antes:
+            contam[nome] = contam.get(nome, 0) + 1
+
+    for nome, apertou, quando in bordas:
+        if not apertou and estado.fios.get(nome, _Fio()).mao:
+            andar(nome, True, quando)
+        andar(nome, apertou, quando)
+    for nome, fio in list(estado.fios.items()):
+        if fio.mao:
+            andar(nome, True, max(agora, fio.desde))
+    return contam
+
+
 def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> None:
     """Solta o preso: de um controle (``uniq``) ou de todos, num ``espaco`` ou em todos."""
     if dono is None:
@@ -320,6 +351,7 @@ def preso(dono: object, uniq: object) -> bool:
 __all__ = [
     "APERTO_MINIMO_DE_FABRICA_MS",
     "CAMPOS",
+    "ESPACO_DA_JANELA",
     "FILTRAVEIS",
     "PS_TRAVADO_DE_FABRICA_MS",
     "REPIQUE_DE_FABRICA_MS",
