@@ -28,7 +28,7 @@ from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.integrations import nivel_do_microfone as nm
 from hefesto_dualsense4unix.integrations import transiente_do_jogo as tj
 from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA, permissao_valida
-from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
+from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Apelidos, Porta
 
 TAXA = tj.TAXA
 P1 = "aa:bb:cc:00:00:61"
@@ -275,7 +275,8 @@ def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada() -> No
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor,
-                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                          apelidos=Apelidos(b"chave-de-teste"))
             await porta.iniciar()
             porta.registrar("ficha-com", "com", os.getpid(), [f"ler:{t}" for t in topicos])
             porta.registrar("ficha-sem", "sem", os.getpid(), ["ler:bateria"])
@@ -315,7 +316,8 @@ def test_a_extensao_de_mentira_assina_os_tres_e_sem_permissao_e_recusada() -> No
     por_nome = {e["params"]["nome"]: e["params"] for e in eventos}
     assert set(por_nome) == {"jogo.som", "microfone.nivel", "jogo.identidade"}
     assert por_nome["jogo.som"]["dados"]["lado"] == -0.8
-    assert por_nome["microfone.nivel"]["dados"]["uniq"] == P2
+    assert por_nome["microfone.nivel"]["dados"]["uniq"] == Apelidos(b"chave-de-teste").de(
+        "com", P2)
     assert "pid" not in por_nome["jogo.identidade"]["dados"]
 
 

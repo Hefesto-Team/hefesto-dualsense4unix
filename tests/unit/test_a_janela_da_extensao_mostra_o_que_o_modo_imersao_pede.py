@@ -53,6 +53,7 @@ from tests.unit.test_a_porta_lista_os_controles import (  # noqa: F401
     LER_CONEXAO,
     UM,
     _pedir_a_lista,
+    apelido,
     curto,
 )
 
@@ -73,8 +74,9 @@ def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:  # noqa
                 {"uniq": DOIS, "jogador": 2, "cor": ""}]
 
     lista = _pedir_a_lista(curto, [LER_CONEXAO], controles)["result"]["controles"]
-    esperada = [{"uniq": UM, "jogador": 1, "cor": "Starlight Blue", "transporte": None},
-                {"uniq": DOIS, "jogador": 2, "transporte": None}]
+    esperada = [
+        {"uniq": apelido(UM), "jogador": 1, "cor": "Starlight Blue", "transporte": None},
+        {"uniq": apelido(DOIS), "jogador": 2, "transporte": None}]
     assert lista == esperada, "a cor não chegou, ou a vazia virou nome"
 
 

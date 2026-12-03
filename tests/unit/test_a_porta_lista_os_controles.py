@@ -7,6 +7,7 @@ sem a lista do serviço, devolve o controle do posto.
 
 MORDIDAS (executadas): sem a conferência da permissão, a recusa some; sem o filtro do repetido, o
 mesmo controle aparece duas vezes; sem o ``connected``, o controle que caiu entra na lista.
+A extensão recebe o apelido de cada controle, como a porta do serviço entrega.
 """
 from __future__ import annotations
 
@@ -17,12 +18,23 @@ from types import SimpleNamespace
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventBus
-from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta, controles_no_servico
+from hefesto_dualsense4unix.mods.porta import (
+    CODE_SEM_PERMISSAO,
+    Apelidos,
+    Porta,
+    controles_no_servico,
+)
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
 
 _Cliente, curto = _base._Cliente, _base.curto
 UM, DOIS = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
 LER_CONEXAO = "ler:conexao"  # (noqa-acento)
+CHAVE = b"chave-de-teste"
+
+
+def apelido(uniq: str, mod_id: str = "servidor") -> str:
+    """O apelido que a extensão ``mod_id`` recebe no lugar de ``uniq``."""
+    return Apelidos(CHAVE).de(mod_id, uniq)
 
 
 async def _nada(_metodo: str, _pedido: dict[str, Any]) -> Any:
@@ -33,7 +45,7 @@ def _pedir_a_lista(curto: Path, permissoes: list[str], controles: Any = None) ->
     async def corrida() -> dict[str, Any]:
         porta = Porta(curto / "mods.sock", EventBus(), escritor=_nada,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: UM,
-                      controles=controles)
+                      controles=controles, apelidos=Apelidos(CHAVE))
         await porta.iniciar()
         porta.registrar("ficha", "servidor", os.getpid(), permissoes)
         cliente = _Cliente(curto / "mods.sock")
@@ -55,7 +67,8 @@ def test_sem_ler_conexao_a_lista_e_recusada_nomeando_a_permissao(curto: Path) ->
 
 def test_sem_a_lista_do_servico_vale_o_controle_do_posto(curto: Path) -> None:
     resposta = _pedir_a_lista(curto, [LER_CONEXAO])
-    assert resposta["result"] == {"controles": [{"uniq": UM, "jogador": None, "transporte": None}]}
+    assert resposta["result"] == {"controles": [
+        {"uniq": apelido(UM), "jogador": None, "transporte": None}]}
 
 
 def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path) -> None:
@@ -66,9 +79,9 @@ def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path)
 
     resposta = _pedir_a_lista(curto, [LER_CONEXAO], controles)
     assert resposta["result"]["controles"] == [
-        {"uniq": UM, "jogador": 1, "transporte": None},
-        {"uniq": DOIS, "jogador": 2, "transporte": None},
-        {"uniq": "aa:bb:cc:00:00:03", "jogador": None, "transporte": None}]
+        {"uniq": apelido(UM), "jogador": 1, "transporte": None},
+        {"uniq": apelido(DOIS), "jogador": 2, "transporte": None},
+        {"uniq": apelido("aa:bb:cc:00:00:03"), "jogador": None, "transporte": None}]
 
 
 def test_a_lista_que_falha_e_vazia_e_a_porta_segue(curto: Path) -> None:

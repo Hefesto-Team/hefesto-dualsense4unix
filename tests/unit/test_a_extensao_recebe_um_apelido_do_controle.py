@@ -6,10 +6,11 @@ MORDIDAS (26/11/2026 e 03/12/2026): o ``na_linha`` trocando só o valor da chave
 resultado, o erro, o evento e o controle que saiu); o escritor da fixture em ``{"status": "ok"}``
 (``aplicado_em`` com o apelido); o ``_enviar`` sem a marca de quem não se apresentou; o achador
 sem consumir o escape; o ``_despachar`` sem a volta (a luz no controle certo); o supervisor sem
-``apelidos``.
+``apelidos``; o ``_enviar`` que entrega a linha crua quando a porta não tem ``apelidos``.
 """
 from __future__ import annotations
 
+import ast
 import asyncio
 import json
 import os
@@ -59,7 +60,8 @@ class _Cena:
     recebeu a escrita vai em ``aplicado_em``; o que soltou ou não está ligado, em
     ``guardado_em``; com ``erro``, a frase do serviço cita o controle."""
 
-    def __init__(self) -> None:
+    def __init__(self, com_apelidos: bool = True) -> None:
+        self.com_apelidos = com_apelidos
         self.ligados = list(MESA)
         self.escritas: list[tuple[str, dict[str, Any]]] = []
         self.erro = False
@@ -83,7 +85,8 @@ class _Cena:
                       o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UM,
                       controles=self.controles, arbitro=lambda: fonte,
                       apelidos=Apelidos(lambda: chave_dos_apelidos(chave),
-                                        lambda: list(self.ligados)))
+                                        lambda: list(self.ligados))
+                      if self.com_apelidos else None)
         await porta.iniciar()
         porta.registrar("ficha-a", "ext-a", os.getpid(), PERMISSOES)
         porta.registrar("ficha-b", "ext-b", os.getpid(), PERMISSOES)
@@ -301,3 +304,55 @@ def test_a_porta_do_servico_da_apelidos(tmp_path: Path) -> None:
     assert apelidos is not None
     assert apelidos.de("ext-a", UM).startswith(PREFIXO_DO_APELIDO)
     assert (tmp_path / "config" / sup.CHAVE_DOS_APELIDOS).is_file()
+
+
+def test_a_porta_sem_apelidos_falha_fechada(curto: Path) -> None:
+    """A porta montada sem ``apelidos`` não tem como apelidar e não entrega a linha como veio: a
+    lista, o resultado e o erro de cada escrita e o evento saem com a marca fixa no lugar de todo
+    trecho com forma de endereço."""
+    async def roteiro(mesa: _Cena, cliente: Any, pedir: Pedir, lidos: list[str]) -> list[str]:
+        assert lidos.count(APELIDO_SEM_EXTENSAO) == 3, lidos
+        linhas = [json.dumps(lidos)]
+        for metodo in _ESCRITAS:
+            linhas.append(json.dumps(await pedir(metodo, {"uniq": UM, **TOMA[metodo]})))
+            mesa.erro = True
+            linhas.append(json.dumps(await pedir(metodo, {"uniq": DOIS, **TOMA[metodo]})))
+            mesa.erro = False
+        assert mesa.porta is not None and mesa.porta._avisar_a("ext-a", "teste", {
+            "uniq": UM, "aplicado_em": [DOIS], "frase": f"o controle {TRES} saiu"})
+        linhas.append((await asyncio.to_thread(cliente.arquivo.readline)).decode())
+        return linhas
+
+    linhas = _correr(curto, roteiro, cena=_Cena(com_apelidos=False))
+    assert len(linhas) == 2 * len(_ESCRITAS) + 2
+    for linha in linhas:
+        assert not FORMA_DE_ENDERECO.search(linha), linha
+    assert APELIDO_SEM_EXTENSAO in linhas[1] and APELIDO_SEM_EXTENSAO in linhas[2], linhas[1:3]
+
+
+def test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos() -> None:
+    """Toda chamada a ``Porta(...)`` no código do serviço passa ``apelidos`` por nome, nunca
+    ``None`` nem por ``**``: sem eles, a porta falha fechada e a extensão recebe a marca fixa no
+    lugar de cada controle. Nenhum arquivo importa a ``Porta`` com outro nome."""
+    raiz = Path(sup.__file__).resolve().parents[1]
+    montagens: list[str] = []
+    sem: list[str] = []
+    for arquivo in sorted(raiz.rglob("*.py")):
+        fonte = arquivo.read_text(encoding="utf-8")
+        if "Porta" not in fonte:
+            continue
+        for no in ast.walk(ast.parse(fonte)):
+            lugar = f"{arquivo.relative_to(raiz)}:{getattr(no, 'lineno', 0)}"
+            if isinstance(no, ast.ImportFrom) and any(
+                    a.name == "Porta" and a.asname for a in no.names):
+                sem.append(f"{lugar} importa a Porta com outro nome")
+            if not isinstance(no, ast.Call) or "Porta" not in (
+                    getattr(no.func, "id", None), getattr(no.func, "attr", None)):
+                continue
+            montagens.append(lugar)
+            dado = [k.value for k in no.keywords if k.arg == "apelidos"]
+            if (not dado or any(k.arg is None for k in no.keywords)
+                    or (isinstance(dado[0], ast.Constant) and dado[0].value is None)):
+                sem.append(f"{lugar} monta a porta sem apelidos")
+    assert montagens, "nenhum lugar do serviço monta a porta: a régua não lê nada"
+    assert not sem, sem
