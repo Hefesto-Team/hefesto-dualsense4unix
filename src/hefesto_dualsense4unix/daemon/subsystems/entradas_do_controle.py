@@ -1,7 +1,8 @@
 """O que cada controle da mesa está fazendo agora: botões, analógicos e gatilhos.
 
-O primário vem do último estado lido; os outros, do leitor de cada jogador do coop. Quem consome
-é a fonte do som do tato vivo, que só olha se a mão mexeu.
+O primário vem do último estado lido; quem está no coop, do leitor do jogador; os demais da mesa
+conectada, do leitor passivo (`poll.entradas_de_cada_controle`). Quem consome é a fonte do som do
+tato vivo, que só olha se a mão mexeu.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from hefesto_dualsense4unix.daemon.subsystems.poll import _na_mesa, entradas_de_cada_controle
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -36,9 +38,11 @@ def _byte(valor: Any) -> int:
 
 
 def entradas_do_daemon(daemon: Any) -> list[Entrada]:
-    """O que cada controle da mesa faz: o primário pelo último estado, os outros pelo leitor."""
+    """O que cada controle da mesa conectada faz: o primário pelo último estado, quem está no
+    coop pelo leitor do jogador e os demais pelo leitor passivo."""
     entradas: dict[str, Entrada] = {}
-    primario = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
+    controller = getattr(daemon, "controller", None)
+    primario = getattr(controller, "primary_uniq", None)
     estado = getattr(daemon, "_last_state", None)
     if isinstance(primario, str) and primario and estado is not None:
         entradas[primario] = Entrada(
@@ -64,6 +68,11 @@ def entradas_do_daemon(daemon: Any) -> list[Entrada]:
                 _byte(getattr(foto, "rx", 128)), _byte(getattr(foto, "ry", 128)),
                 _byte(getattr(foto, "l2_raw", 0)), _byte(getattr(foto, "r2_raw", 0)),
             )
+    sem_leitor = [u for u in _na_mesa(controller) if u not in entradas and u != primario]
+    if sem_leitor:
+        maos = entradas_de_cada_controle(daemon)
+        entradas.update(
+            (uniq, Entrada(uniq, *maos[uniq])) for uniq in sem_leitor if uniq in maos)
     return list(entradas.values())
 
 
