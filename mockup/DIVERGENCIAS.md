@@ -23,9 +23,6 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 <!-- Nenhuma aba em trabalho: o produto está igual ao desenho. -->
 
-## 08-conexoes.html
-- **03/12/2026** — a dica do botão «Pedal e botões USB» apagado diz por que está apagado e o que o acende («Nenhum teclado, pedal ou botão USB ligado: ligue um para usar as teclas como botões»); aceso, segue dizendo o que faz. Nada muda no que se vê sem o mouse em cima.
-
 ## calibrar-sensores.html
 - **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
 - **02/12/2026** — a borda do corpo do controle com a cor do plástico já está na página publicada (as duas regras de 01/12, e nada mais). O resto do desenho vai com a escolha da mira: a base comum de hoje (o menu do Exportar e a chave que diz ligada), o glifo do controle com a origem assada na matriz e a meta da CSP. Até publicar, a página publicada traz a base comum, o glifo e a falta da CSP de antes.
