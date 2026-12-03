@@ -1226,9 +1226,33 @@ class _Compasso:
 
 
 PREFIXO_DO_APELIDO = "ctl-"
+APELIDO_SEM_EXTENSAO = PREFIXO_DO_APELIDO + "sem-extensao"
 UNIQS_SEM_CONTROLE = frozenset({"", "todos"})
+VALIDADE_DOS_CONTROLES_S = 0.25
 _UNIQ_NA_LINHA = re.compile(rb'("uniq"\s*:\s*")((?:[^"\\]|\\.)*)(")')
+_ENDERECO = rb"(?P<e>[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})"
+_ESCAPE = rb"\\u[0-9a-fA-F]{4}|\\."
+_BORDA_ANTES = rb"(?:(?<![0-9A-Za-z_-])|(?<=\\[bfnrt])|(?<=\\u[0-9a-fA-F]{4}))"
+_BORDA_DEPOIS = rb"(?![0-9A-Za-z_-])"
+_ENDERECO_INTEIRO = re.compile(_ENDERECO.decode())
 TAMANHO_DA_CHAVE_DOS_APELIDOS = 32
+
+
+def _achadores(padrao: bytes) -> tuple[re.Pattern[bytes], re.Pattern[bytes]]:
+    """O achador da linha sem barra invertida e o da linha que tem alguma: o segundo consome
+    cada escape do JSON inteiro, e a troca nunca começa no meio de um."""
+    return re.compile(padrao), re.compile(padrao + b"|" + _ESCAPE)
+
+
+_SO_O_ENDERECO = _achadores(_ENDERECO)
+
+
+def sem_endereco(linha: bytes) -> bytes:
+    """A linha que vai a quem não se apresentou: não há extensão para apelidar, e todo trecho
+    com forma de endereço sai como :data:`APELIDO_SEM_EXTENSAO`."""
+    marca = APELIDO_SEM_EXTENSAO.encode()
+    return _SO_O_ENDERECO[b"\\" in linha].sub(
+        lambda achado: marca if achado.lastgroup else achado.group(), linha)
 
 
 def chave_dos_apelidos(caminho: Path) -> bytes:
@@ -1257,13 +1281,21 @@ def chave_dos_apelidos(caminho: Path) -> bytes:
 class Apelidos:
     """O apelido estável de cada controle, um por extensão: o HMAC-SHA256 do ``uniq`` com a chave
     da casa e o id da extensão. A extensão conhece só o apelido, e a porta traduz de volta o
-    que chega da extensão. ``""``, ``"todos"`` e o que já é apelido passam como estão."""
+    que chega da extensão. ``""``, ``"todos"`` e o que já é apelido passam como estão.
+
+    Nada do que sai leva o controle: :meth:`na_linha` troca o ``uniq`` de todo controle que a
+    porta já viu e todo trecho com forma de endereço, onde estiverem na linha."""
 
     def __init__(self, chave: bytes | Callable[[], bytes],
                  controles: Callable[[], Sequence[str]] = tuple) -> None:
         self._chave = chave
         self._controles = controles
         self._de_volta: dict[tuple[str, str], str] = {}
+        self._conhecidos: dict[str, str] = {}
+        self._apelidados: dict[tuple[str, str], bytes] = {}
+        self._formas: dict[bytes, str] = {}
+        self._achadores = _SO_O_ENDERECO
+        self._lido_em = float("-inf")
 
     def _a_chave(self) -> bytes:
         if callable(self._chave):
@@ -1276,32 +1308,76 @@ class Apelidos:
         marca = hmac.new(self._a_chave(), f"{mod_id}\0{uniq}".encode(), hashlib.sha256)
         return PREFIXO_DO_APELIDO + marca.hexdigest()[:20]
 
+    def _reler(self) -> None:
+        """Junta os controles de agora aos que a porta já viu (só controle de verdade entra) e
+        refaz o achador quando chega um ``uniq`` sem forma de endereço."""
+        self._lido_em = time.monotonic()
+        try:
+            agora = [u for u in self._controles() if isinstance(u, str)
+                     and u not in UNIQS_SEM_CONTROLE and not u.startswith(PREFIXO_DO_APELIDO)]
+        except Exception as exc:
+            logger.debug("mods_apelido_sem_os_controles", err=str(exc))
+            return
+        novos = [u for u in agora if self._conhecidos.get(u.lower()) != u]
+        if not novos:
+            return
+        self._conhecidos.update((u.lower(), u) for u in novos)
+        self._formas = {
+            json.dumps(u, ensure_ascii=False)[1:-1].encode(): u
+            for u in self._conhecidos.values() if not _ENDERECO_INTEIRO.fullmatch(u)}
+        soltos = b"|".join(re.escape(f) for f in sorted(self._formas, key=len, reverse=True))
+        self._achadores = _achadores(
+            _BORDA_ANTES + b"(?P<c>" + soltos + b")" + _BORDA_DEPOIS + b"|" + _ENDERECO
+        ) if soltos else _SO_O_ENDERECO
+
     def uniq_de(self, mod_id: str, apelido: str) -> str:
-        """O ``uniq`` do apelido, achado pelos controles de agora (o que a extensão guardou antes
-        do reinício também). Só os controles de verdade entram na volta: o texto que a extensão
-        põe num campo ``uniq`` não a faz crescer."""
+        """O ``uniq`` do apelido, achado pelos controles que a porta já viu (o que a extensão
+        guardou antes do reinício também). Só os controles de verdade entram na volta: o texto
+        que a extensão põe num campo ``uniq`` não a faz crescer."""
         if not apelido.startswith(PREFIXO_DO_APELIDO):
             return apelido
         if (mod_id, apelido) not in self._de_volta:
-            try:
-                for uniq in self._controles():
-                    if isinstance(uniq, str) and uniq not in UNIQS_SEM_CONTROLE:
-                        self._de_volta[(mod_id, self.de(mod_id, uniq))] = uniq
-            except Exception as exc:
-                logger.debug("mods_apelido_sem_os_controles", err=str(exc))
+            self._reler()
+            for uniq in self._conhecidos.values():
+                self._de_volta[(mod_id, self.de(mod_id, uniq))] = uniq
         return self._de_volta.get((mod_id, apelido), apelido)
 
+    def _apelido(self, mod_id: str, texto: str) -> bytes:
+        """O apelido de ``texto`` como entra na linha. O endereço em outra caixa é o do controle
+        que a porta já viu; só o apelido de controle de verdade fica guardado."""
+        uniq = self._conhecidos.get(texto.lower())
+        if uniq is None:
+            return json.dumps(self.de(mod_id, texto), ensure_ascii=False)[1:-1].encode()
+        if (mod_id, uniq) not in self._apelidados:
+            self._apelidados[(mod_id, uniq)] = self.de(mod_id, uniq).encode()
+        return self._apelidados[(mod_id, uniq)]
+
     def na_linha(self, mod_id: str, linha: bytes) -> bytes:
-        """A linha JSON que vai à extensão com cada ``"uniq": "…"`` trocado pelo apelido."""
-        def trocar(achado: re.Match[bytes]) -> bytes:
+        """A linha JSON que vai à extensão sem o controle: o valor de cada ``"uniq"``, o ``uniq``
+        de cada controle que a porta já viu (em valor, item de lista, chave ou texto) e todo
+        trecho com forma de endereço saem como o apelido desta extensão. Os controles são
+        relidos a cada :data:`VALIDADE_DOS_CONTROLES_S`."""
+        if time.monotonic() - self._lido_em > VALIDADE_DOS_CONTROLES_S:
+            self._reler()
+
+        def da_chave(achado: re.Match[bytes]) -> bytes:
+            cru = achado.group(2)
             try:
-                uniq = json.loads(b'"' + achado.group(2) + b'"')
+                uniq = json.loads(b'"' + cru + b'"') if b"\\" in cru else cru.decode()
             except ValueError:
                 return achado.group(0)
-            apelido = json.dumps(self.de(mod_id, uniq), ensure_ascii=False)[1:-1]
-            return achado.group(1) + apelido.encode("utf-8") + achado.group(3)
+            return achado.group(1) + self._apelido(mod_id, uniq) + achado.group(3)
 
-        return _UNIQ_NA_LINHA.sub(trocar, linha) if b'"uniq"' in linha else linha
+        def do_resto(achado: re.Match[bytes]) -> bytes:
+            trecho = achado.group()
+            if achado.lastgroup is None:
+                return trecho
+            return self._apelido(
+                mod_id, self._formas[trecho] if achado.lastgroup == "c" else trecho.decode())
+
+        if b'"uniq"' in linha:
+            linha = _UNIQ_NA_LINHA.sub(da_chave, linha)
+        return self._achadores[b"\\" in linha].sub(do_resto, linha)
 
     def no_pedido(self, mod_id: str, valor: Any) -> Any:
         """O que a extensão mandou, com o apelido de cada chave ``uniq`` trocado pelo ``uniq``."""
@@ -1654,6 +1730,8 @@ class Porta:
     async def _enviar(self, con: _Conexao, writer: asyncio.StreamWriter, linha: bytes) -> None:
         if self.apelidos is not None and con.sessao is not None:
             linha = self.apelidos.na_linha(con.sessao.mod_id, linha)
+        else:
+            linha = sem_endereco(linha)
         async with con.trava:
             fd, con.fd_da_resposta = con.fd_da_resposta, None
             if fd is None:
@@ -3653,6 +3731,7 @@ def _tamanho_da_mensagem(dados: Any) -> int:
 
 __all__ = [
     "APARELHOS_POR_SEGUNDO",
+    "APELIDO_SEM_EXTENSAO",
     "CODE_NAO_ESCREVEU",
     "CODE_O_JOGO_ESCREVE",
     "CODE_QUEM_E_VOCE",
@@ -3704,6 +3783,7 @@ __all__ = [
     "pastas_que_a_caixa_escreve",
     "pulsar_no_servico",
     "recusas_da_linha",
+    "sem_endereco",
     "termos_do_abrir",
     "topicos_de_todo_controle_no_servico",
     "uniq_do_posto_no_servico",

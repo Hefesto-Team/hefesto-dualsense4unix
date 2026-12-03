@@ -1,16 +1,12 @@
-"""A extensão recebe um apelido do controle (A-EXTENSAO-RECEBE-UM-APELIDO-DO-CONTROLE-01).
+"""A extensão recebe um apelido do controle, e nada do que a porta entrega leva o ``uniq`` nem
+forma de endereço: resposta, evento ou erro (A-EXTENSAO-RECEBE-UM-APELIDO-DO-CONTROLE-01 e
+O-ENDERECO-DO-CONTROLE-NAO-SAI-PELA-PORTA-EM-RESPOSTA-EVENTO-NEM-ERRO-01).
 
-Medido em 26/11/2026 por este teste com a tradução arrancada: o ``controles.lista`` e o envelope
-de evento entregavam o ``uniq``, que no DualSense é o endereço do aparelho, no cabo e no rádio. A
-porta do serviço passa a entregar, no mesmo campo, um apelido por extensão (HMAC-SHA256 do ``uniq``
-com a chave da casa e o id da extensão, guardada ao lado do registro) e traduz de volta todo
-``uniq`` que a extensão manda.
-
-MORDIDAS (26/11/2026, executadas sobre a cura e devolvidas):
-
-- sem a troca no ``_enviar``: ``test_nada_que_vai_a_extensao_tem_forma_de_endereco``;
-- sem a troca no ``_despachar``: ``test_a_luz_com_o_apelido_chega_ao_controle_certo``;
-- o supervisor sem ``apelidos``: ``test_a_porta_do_servico_da_apelidos``.
+MORDIDAS (26/11/2026 e 03/12/2026): o ``na_linha`` trocando só o valor da chave ``uniq`` (o
+resultado, o erro, o evento e o controle que saiu); o escritor da fixture em ``{"status": "ok"}``
+(``aplicado_em`` com o apelido); o ``_enviar`` sem a marca de quem não se apresentou; o achador
+sem consumir o escape; o ``_despachar`` sem a volta (a luz no controle certo); o supervisor sem
+``apelidos``.
 """
 from __future__ import annotations
 
@@ -18,13 +14,18 @@ import asyncio
 import json
 import os
 import re
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods import supervisor as sup
 from hefesto_dualsense4unix.mods.instalador import Lugares
 from hefesto_dualsense4unix.mods.porta import (
+    _ESCRITAS,
+    APELIDO_SEM_EXTENSAO,
     PREFIXO_DO_APELIDO,
     Apelidos,
     Porta,
@@ -33,39 +34,80 @@ from hefesto_dualsense4unix.mods.porta import (
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
 
 _Cliente, curto = _base._Cliente, _base.curto
-UM, DOIS = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
+UM, DOIS, TRES = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03"
+SEM_FORMA = "controle-sem-endereço"
+MESA = [UM, DOIS, TRES, SEM_FORMA]
+ADAPTADOR = "02:fe:00:00:00:0a"
 FORMA_DE_ENDERECO = re.compile(r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}")
-PERMISSOES = ["ler:conexao", "escrever:luz"]  # (noqa-acento)
+LER_A_CONEXAO = "ler:conexao"  # (noqa-acento)
+PERMISSOES = [LER_A_CONEXAO, *(f"escrever:{canal}" for canal, _m, _t in _ESCRITAS.values())]
+TOMA: dict[str, dict[str, Any]] = {
+    "luz.set": {"rgb": [1, 2, 3]},
+    "vibracao.set": {"fraco": 10, "forte": 20},
+    "gatilho.set": {"lado": "direito", "modo": "Feedback", "params": [3, 8]},
+}
+SOLTA: dict[str, dict[str, Any]] = {
+    "luz.set": {"rgb": [0, 0, 0]},
+    "vibracao.set": {"fraco": 0, "forte": 0},
+    "gatilho.set": {"lado": "direito", "modo": "Off"},
+}
+Pedir = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
 
 
-def _controles() -> list[dict[str, Any]]:
-    return [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}]
+class _Cena:
+    """A porta com quatro controles e o escritor que responde como o serviço: o controle que
+    recebeu a escrita vai em ``aplicado_em``; o que soltou ou não está ligado, em
+    ``guardado_em``; com ``erro``, a frase do serviço cita o controle."""
+
+    def __init__(self) -> None:
+        self.ligados = list(MESA)
+        self.escritas: list[tuple[str, dict[str, Any]]] = []
+        self.erro = False
+        self.porta: Porta | None = None
+
+    async def escritor(self, metodo: str, pedido: dict[str, Any]) -> Any:
+        self.escritas.append((metodo, pedido))
+        alvo = pedido["uniq"]
+        if self.erro:
+            raise ValueError(f"{metodo}: o controle {alvo} não está ligado")
+        palavra = "escreveu" if alvo in self.ligados and not pedido.get("soltar") else "registrado"
+        aplicado_em, guardado_em = IpcHandlersMixin._destinos_por_uniq(palavra, alvo)
+        return {"status": "ok", "aplicado_em": aplicado_em, "guardado_em": guardado_em}
+
+    def controles(self) -> list[dict[str, Any]]:
+        return [{"uniq": u, "jogador": n} for n, u in enumerate(self.ligados, 1)]
+
+    async def abrir(self, curto: Path, chave: Path) -> Porta:
+        fonte = tv.FonteDeFora(tv.Teto(), modo_de=lambda _u: tv.MODO_DUALSENSE)
+        porta = Porta(curto / "mods.sock", EventBus(), escritor=self.escritor,
+                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UM,
+                      controles=self.controles, arbitro=lambda: fonte,
+                      apelidos=Apelidos(lambda: chave_dos_apelidos(chave),
+                                        lambda: list(self.ligados)))
+        await porta.iniciar()
+        porta.registrar("ficha-a", "ext-a", os.getpid(), PERMISSOES)
+        porta.registrar("ficha-b", "ext-b", os.getpid(), PERMISSOES)
+        self.porta = porta
+        return porta
 
 
-async def _porta(curto: Path, chave: Path, escritas: list[Any]) -> Porta:
-    async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
-        escritas.append((metodo, pedido))
-        return {"status": "ok"}
-
-    porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                  o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UM,
-                  controles=_controles,
-                  apelidos=Apelidos(lambda: chave_dos_apelidos(chave),
-                                    lambda: [UM, DOIS]))
-    await porta.iniciar()
-    porta.registrar("ficha-a", "ext-a", os.getpid(), PERMISSOES)
-    porta.registrar("ficha-b", "ext-b", os.getpid(), PERMISSOES)
-    return porta
-
-
-def _lista(curto: Path, chave: Path, ficha: str) -> list[str]:
-    async def corrida() -> list[str]:
-        porta = await _porta(curto, chave, [])
+def _correr(curto: Path, roteiro: Callable[[_Cena, Any, Pedir, list[str]], Awaitable[Any]],
+            *, ficha: str = "ficha-a", cena: _Cena | None = None,
+            chave: Path | None = None) -> Any:
+    """Abre a porta, apresenta ``ficha`` e roda o roteiro com os apelidos da lista lida."""
+    async def corrida() -> Any:
+        mesa = cena or _Cena()
+        porta = await mesa.abrir(curto, chave or curto / "chave")
         cliente = _Cliente(curto / "mods.sock")
+
+        async def pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+            return await asyncio.to_thread(cliente.pedir, metodo, params)
+
         try:
-            await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": ficha})
-            lida = await asyncio.to_thread(cliente.pedir, "controles.lista", {})
-            return [c["uniq"] for c in lida["result"]["controles"]]
+            await pedir("mod.ola", {"ficha": ficha})
+            lida = await pedir("controles.lista", {})
+            return await roteiro(mesa, cliente, pedir,
+                                 [c["uniq"] for c in lida["result"]["controles"]])
         finally:
             cliente.fechar()
             await porta.parar()
@@ -73,11 +115,24 @@ def _lista(curto: Path, chave: Path, ficha: str) -> list[str]:
     return asyncio.run(corrida())
 
 
+def _lista(curto: Path, chave: Path, ficha: str) -> list[str]:
+    async def roteiro(_m: _Cena, _c: Any, _p: Pedir, apelidos: list[str]) -> list[str]:
+        return apelidos
+
+    lida: list[str] = _correr(curto, roteiro, ficha=ficha, chave=chave)
+    return lida
+
+
+def _limpa(linha: str) -> None:
+    assert not FORMA_DE_ENDERECO.search(linha), linha
+    assert not any(uniq in linha for uniq in MESA), linha
+
+
 def test_cada_extensao_tem_o_seu_apelido_e_ele_sobrevive_ao_reinicio(curto: Path) -> None:
     """D-2611-O-APELIDO-DO-CONTROLE-SAI-DE-UMA-CHAVE-DA-CASA."""
     chave = curto / "config" / "mods-apelidos.chave"
     da_a, da_b = _lista(curto, chave, "ficha-a"), _lista(curto, chave, "ficha-b")
-    assert len(da_a) == 2 and len(set(da_a)) == 2
+    assert len(da_a) == len(MESA) and len(set(da_a)) == len(MESA)
     assert all(a.startswith(PREFIXO_DO_APELIDO) for a in [*da_a, *da_b])
     assert set(da_a).isdisjoint(da_b)
     assert _lista(curto, chave, "ficha-a") == da_a, "o apelido mudou ao reabrir a porta"
@@ -85,44 +140,132 @@ def test_cada_extensao_tem_o_seu_apelido_e_ele_sobrevive_ao_reinicio(curto: Path
 
 
 def test_nada_que_vai_a_extensao_tem_forma_de_endereco(curto: Path) -> None:
-    async def corrida() -> list[str]:
-        porta = await _porta(curto, curto / "chave", [])
-        cliente = _Cliente(curto / "mods.sock")
-        try:
-            await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha-a"})
-            lida = await asyncio.to_thread(cliente.pedir, "controles.lista", {})
-            assert porta._avisar_a("ext-a", "teste", {"uniq": DOIS, "lista": [{"uniq": UM}]})
-            evento = await asyncio.to_thread(cliente.arquivo.readline)
-            return [json.dumps(lida), evento.decode()]
-        finally:
-            cliente.fechar()
-            await porta.parar()
+    """Para cada escrita da tabela e para cada um dos quatro controles: o resultado de tomar,
+    o de soltar e o erro do serviço; e o evento com o controle em lista, em chave de
+    dicionário e no meio de um texto. Método novo na tabela entra sozinho e cobra o pedido."""
+    assert set(TOMA) == set(SOLTA) == set(_ESCRITAS), "falta o pedido de um método de escrita"
 
-    linhas = asyncio.run(corrida())
+    async def roteiro(mesa: _Cena, cliente: Any, pedir: Pedir,
+                      apelidos: list[str]) -> list[str]:
+        linhas: list[str] = []
+        for metodo in _ESCRITAS:
+            for n, apelido in enumerate(apelidos):
+                tomada = await pedir(metodo, {"uniq": apelido, **TOMA[metodo]})
+                assert tomada["result"]["aplicado_em"] == [apelido], (metodo, n, tomada)
+                solta = await pedir(metodo, {"uniq": apelido, **SOLTA[metodo]})
+                assert "error" not in solta, (metodo, n, solta)
+                mesa.erro = True
+                recusa = await pedir(metodo, {"uniq": apelido, **TOMA[metodo]})
+                mesa.erro = False
+                assert apelido in recusa["error"]["message"], (metodo, n, recusa)
+                linhas += [json.dumps(r, ensure_ascii=False) for r in (tomada, solta, recusa)]
+        assert any(p.get("soltar") for _m, p in mesa.escritas), "nenhum soltar chegou ao serviço"
+        assert mesa.porta is not None
+        for uniq in MESA:
+            assert mesa.porta._avisar_a("ext-a", "teste", {
+                "uniq": DOIS, "aplicado_em": [uniq], "por_controle": {uniq: 1},
+                "frase": f"o controle {uniq} saiu\n{uniq}", "caixa": uniq.upper()})
+            linhas.append((await asyncio.to_thread(cliente.arquivo.readline)).decode())
+        return linhas
+
+    linhas = _correr(curto, roteiro)
+    assert len(linhas) == len(_ESCRITAS) * len(MESA) * 3 + len(MESA)
     for linha in linhas:
-        assert not FORMA_DE_ENDERECO.search(linha), linha
-    assert PREFIXO_DO_APELIDO in linhas[1]
+        _limpa(linha)
+        json.loads(linha)
+    evento = json.loads(linhas[-len(MESA)])["params"]["dados"]
+    um = evento["aplicado_em"][0]
+    assert um.startswith(PREFIXO_DO_APELIDO) and list(evento["por_controle"]) == [um]
+    assert evento["frase"] == f"o controle {um} saiu\n{um}" and evento["caixa"] == um
 
 
 def test_a_luz_com_o_apelido_chega_ao_controle_certo(curto: Path) -> None:
-    escritas: list[Any] = []
+    """O apelido que sai em ``aplicado_em`` é o da extensão que pediu, igual ao da lista lida
+    por essa extensão e diferente do da outra; lido dali, serve de ``uniq`` no pedido seguinte."""
+    cena = _Cena()
 
-    async def corrida() -> None:
-        porta = await _porta(curto, curto / "chave", escritas)
+    async def roteiro(_m: _Cena, _c: Any, pedir: Pedir, apelidos: list[str]) -> list[str]:
+        for n, apelido in enumerate(apelidos):
+            feita = await pedir("luz.set", {"uniq": apelido, "rgb": [1, 2, 3]})
+            assert feita["result"]["aplicado_em"] == [apelido], (n, feita)
+            assert feita["result"]["guardado_em"] == []
+            de_novo = await pedir("luz.set", {
+                "uniq": feita["result"]["aplicado_em"][0], "rgb": [4, 5, 6]})
+            assert de_novo["result"]["aplicado_em"] == [apelido], (n, de_novo)
+        return apelidos
+
+    da_a = _correr(curto, roteiro, cena=cena)
+    assert [p["uniq"] for m, p in cena.escritas if m == "led.set"] == [
+        u for u in MESA for _ in range(2)], cena.escritas
+    cena.escritas.clear()
+    da_b = _correr(curto, roteiro, ficha="ficha-b", cena=cena)
+    assert set(da_a).isdisjoint(da_b)
+    assert [p["uniq"] for m, p in cena.escritas if m == "led.set"] == [
+        u for u in MESA for _ in range(2)], cena.escritas
+
+
+def test_o_controle_que_saiu_e_o_endereco_de_fora_saem_como_apelido(curto: Path) -> None:
+    """D-0312-O-ENDERECO-DESCONHECIDO-SAI-COMO-APELIDO-E-NAO-COMO-ERRO: o controle que saiu
+    volta em ``guardado_em`` com o apelido que a extensão já tinha, e o endereço que nunca foi
+    de controle (o de um adaptador) sai como um apelido que não volta a nada."""
+    async def roteiro(mesa: _Cena, cliente: Any, pedir: Pedir,
+                      apelidos: list[str]) -> list[str]:
+        mesa.ligados.remove(TRES)
+        guardada = await pedir("luz.set", {"uniq": apelidos[2], "rgb": [1, 2, 3]})
+        assert guardada["result"]["aplicado_em"] == [], guardada
+        assert guardada["result"]["guardado_em"] == [apelidos[2]], guardada
+        assert mesa.escritas[-1][1]["uniq"] == TRES
+        assert mesa.porta is not None
+        assert mesa.porta._avisar_a("ext-a", "teste", {"adaptador": ADAPTADOR})
+        evento = (await asyncio.to_thread(cliente.arquivo.readline)).decode()
+        de_fora = json.loads(evento)["params"]["dados"]["adaptador"]
+        assert de_fora.startswith(PREFIXO_DO_APELIDO) and de_fora not in apelidos, evento
+        perdido = await pedir("luz.set", {"uniq": de_fora, "rgb": [1, 2, 3]})
+        assert mesa.escritas[-1][1]["uniq"] == de_fora, perdido
+        return [json.dumps(guardada), evento, json.dumps(perdido)]
+
+    for linha in _correr(curto, roteiro):
+        _limpa(linha)
+
+
+def test_quem_nao_se_apresentou_recebe_a_marca_fixa(curto: Path) -> None:
+    async def corrida() -> str:
+        porta = await _Cena().abrir(curto, curto / "chave")
         cliente = _Cliente(curto / "mods.sock")
         try:
-            await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha-a"})
-            lida = await asyncio.to_thread(cliente.pedir, "controles.lista", {})
-            segundo = lida["result"]["controles"][1]["uniq"]
-            feita = await asyncio.to_thread(
-                cliente.pedir, "luz.set", {"uniq": segundo, "rgb": [1, 2, 3]})
-            assert feita["result"] == {"status": "ok"}, feita
+            pedido = {"jsonrpc": "2.0", "id": f"pedido de {UM}", "method": "controles.lista"}
+            cliente.sock.sendall(json.dumps(pedido).encode() + b"\n")
+            linha: bytes = await asyncio.to_thread(cliente.arquivo.readline)
+            return linha.decode()
         finally:
             cliente.fechar()
             await porta.parar()
 
-    asyncio.run(corrida())
-    assert [p["uniq"] for m, p in escritas if m == "led.set"] == [DOIS], escritas
+    linha = asyncio.run(corrida())
+    _limpa(linha)
+    assert json.loads(linha)["id"] == f"pedido de {APELIDO_SEM_EXTENSAO}", linha
+
+
+def test_a_troca_nao_quebra_o_escape_do_json(tmp_path: Path) -> None:
+    """O trecho com forma de endereço que começa dentro de um escape do JSON (``\\b``,
+    ``\\f``, ``\\u001f``) não é trocado pela metade, e o ``uniq`` sem forma de endereço sai
+    trocado como palavra inteira, até colado num escape; a palavra maior que o contém fica."""
+    apelidos = Apelidos(lambda: chave_dos_apelidos(tmp_path / "chave"), lambda: list(MESA))
+    sem_forma = apelidos.de("ext-a", SEM_FORMA)
+    cauda = UM[1:] + ":22"
+    textos = {
+        "\b" + cauda: "\ba:" + apelidos.de("ext-a", cauda[2:]),
+        "\f" + cauda: "\fa:" + apelidos.de("ext-a", cauda[2:]),
+        "\x1f" + cauda: "\x1fa:" + apelidos.de("ext-a", cauda[2:]),
+        "barra \\" + UM: "barra \\" + apelidos.de("ext-a", UM),
+        f'aspas "{UM}"': f'aspas "{apelidos.de("ext-a", UM)}"',
+        f"linha\n{SEM_FORMA}\t{SEM_FORMA}": f"linha\n{sem_forma}\t{sem_forma}",
+        f"{SEM_FORMA}-2 e x{SEM_FORMA}": f"{SEM_FORMA}-2 e x{SEM_FORMA}",
+    }
+    linha = json.dumps({"textos": list(textos), **{t: 1 for t in textos}}, ensure_ascii=False)
+    saida = json.loads(apelidos.na_linha("ext-a", linha.encode()))
+    assert saida["textos"] == list(textos.values())
+    assert list(saida)[1:] == list(textos.values())
 
 
 def test_o_apelido_guardado_antes_do_reinicio_ainda_acha_o_controle(tmp_path: Path) -> None:
