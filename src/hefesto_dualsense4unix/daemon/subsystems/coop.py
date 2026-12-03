@@ -7,10 +7,9 @@ import functools
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
-from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core.led_control import player_led_pattern
@@ -91,19 +90,12 @@ def _item_da_mesa(
     is_primary: bool,
     vpad: Any,
     aguardando_grab: bool,
-    apoiado_por: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Um item de `CoopManager.mesa` — o contrato num lugar só.
-
-    `apoiado_por` lista os controles que somam a entrada deles a este jogador; vazio, a chave
-    não aparece.
-    """
+    """Um item de `CoopManager.mesa` — o contrato num lugar só."""
     numero = _inteiro_ou_none(player) or 0
     identidade = identidade_do_vpad(vpad)
     indice = identidade["vpad_indice"]
-    apoios = {"apoiado_por": list(apoiado_por)} if apoiado_por else {}
     return {
-        **apoios,
         "uniq": _texto_ou_none(uniq),
         "player": numero,
         "is_primary": bool(is_primary),
@@ -147,16 +139,6 @@ class _SecondaryPlayer:
     ralo_do_p1: Any = None
 
 
-@dataclass
-class _Apoio:
-    """Um controle que apoia outro: o evdev dele soma ao do principal, sem pad nem número."""
-
-    identity: str
-    evdev_path: str
-    reader: EvdevReader
-    principal: str
-
-
 @dataclass(frozen=True)
 class PadEmVoo:
     """Um pad pedido ao fio do nascimento e ainda não instalado: o que a foto conta."""
@@ -182,9 +164,6 @@ class CoopManager:
     _pedido_dos_nos: tuple[bool, str | None] = (False, None)
     _nos_vistos: tuple[dict[str, Path], dict[str, EntradaDeFora]] | None = None
     _jogadores_em_falha: frozenset[tuple[str, str]] = frozenset()
-    _apoios: dict[str, _Apoio] = MappingProxyType({})  # type: ignore[assignment]
-    _apoios_pedidos: Mapping[str, str] = MappingProxyType({})
-    _apoio_no_posto_tentado: tuple[str, str] | None = None
 
     def __init__(self, daemon: DaemonProtocol) -> None:
         self._daemon = daemon
@@ -215,9 +194,6 @@ class CoopManager:
         self._hidraw_dos_externos: dict[str, str] = {}
         self._relogio_tentado_em: dict[str, float] = {}
         self._pares_de_fora: dict[str, tuple[int, int] | None] = {}
-        self._apoios = {}
-        self._apoios_pedidos = {}
-        self._apoio_no_posto_tentado = None
 
     def should_be_active(self) -> bool:
         """True se o co-op deve estar ativo agora (flag + gamepad + 2+ controles)."""
@@ -246,7 +222,7 @@ class CoopManager:
         return out
 
     def live_snapshots(self) -> dict[str, EvdevSnapshot]:
-        """MAC -> snapshot AO VIVO de cada secundário promovido e de cada apoio (STATUS-01).
+        """MAC -> snapshot AO VIVO de cada secundário promovido (STATUS-01).
 
         É a fonte dos `inputs` por controle no estado completo e dos atalhos do PS: o nó está
         com `EVIOCGRAB`, e só por aqui se lê. O primário sai de `daemon._last_state`. Leitura
@@ -254,16 +230,11 @@ class CoopManager:
         is None`), a identidade `path:...` e o leitor cujo snapshot falhou.
         """
         out: dict[str, EvdevSnapshot] = {}
-        leitores = [
-            *((mac, p.reader) for mac, p in list(self._players.items())
-              if p.vpad is not None and not self._espera(p)),
-            *((mac, a.reader) for mac, a in list(self._apoios.items())),
-        ]
-        for mac, reader in leitores:
-            if mac.startswith("path:"):
+        for mac, player in list(self._players.items()):
+            if player.vpad is None or self._espera(player) or mac.startswith("path:"):
                 continue
             try:
-                out[mac] = reader.snapshot()
+                out[mac] = player.reader.snapshot()
             except Exception as exc:
                 logger.debug("coop_live_snapshot_falhou", identity=mac, err=str(exc))
         return out
@@ -366,7 +337,6 @@ class CoopManager:
                     is_primary=True,
                     vpad=getattr(self._daemon, "_gamepad_device", None),
                     aguardando_grab=False,
-                    apoiado_por=self._apoiados_por(primary),
                 )
             )
         for mac, jogador in self._players.items():
@@ -377,7 +347,6 @@ class CoopManager:
                     is_primary=False,
                     vpad=jogador.vpad,
                     aguardando_grab=jogador.vpad is None,
-                    apoiado_por=self._apoiados_por(mac),
                 )
             )
         return itens
@@ -416,9 +385,6 @@ class CoopManager:
         if novo is None:
             return
         _largar_o_p1_do_de_fora(self)
-        if novo in self._apoios:
-            self._fechar_o_apoio(novo, devolver=False)
-            self._retry_spawn = True
         player = self._players.get(novo)
         if player is None or player.cedido_ao_primario:
             return
@@ -506,7 +472,6 @@ class CoopManager:
         self._promote_pending()
         self._adotar_o_numero_do_jogo()
         self._corrigir_a_ordem()
-        self._seguir_os_apoios_declarados()
         retry_needed = self._retry_spawn
         self._retry_spawn = False
         grab_degraded = any(
@@ -551,12 +516,6 @@ class CoopManager:
         dualsenses = set(want)
         externos = self._externos_escondidos(achados[1])
         want.update(externos)
-        if self._o_principal_toma_o_posto_do_apoio(primary, dualsenses):
-            return
-        efetivos = self._apoios_efetivos(primary, dualsenses, want)
-        for mac in efetivos:
-            want.pop(mac, None)
-        self._fechar_os_apoios_que_sairam(efetivos, vistos)
         desired_flavor = self._flavor()
         desired_caminho = self._caminho()
         desired_roupa = self._roupa() if self._players else None
@@ -567,8 +526,6 @@ class CoopManager:
                 self._reconciliar_o_jogador, mac, want.get(mac), desired_flavor,
                 desired_caminho, desired_roupa, mascara_espera,
             ))
-
-        self._abrir_os_apoios_que_entraram(efetivos, vistos)
 
         for mac in self._na_ordem_da_carta(want):
             if mac not in self._players:
@@ -583,181 +540,6 @@ class CoopManager:
         self._publicar_a_mesa({*dualsenses, *([primary] if primary else [])})
 
         self._apply_coop_player_leds()
-
-    def _seguir_os_apoios_declarados(self) -> None:
-        """O par declarado mudou (a tela gravou): o `sync` seguinte refaz a mesa."""
-        from hefesto_dualsense4unix.utils.maquina import apoios_declarados
-
-        maquina = getattr(self._daemon, "_maquina", None)
-        try:
-            pedidos = apoios_declarados(maquina)
-        except Exception as exc:
-            logger.debug("coop_apoios_declarados_falhou", err=str(exc))
-            return
-        if pedidos != self._apoios_pedidos:
-            self._apoios_pedidos = pedidos
-            self._retry_spawn = True
-
-    def _o_principal_toma_o_posto_do_apoio(
-        self, primary: str | None, dualsenses: set[str]
-    ) -> bool:
-        """O apoio sentado no posto do P1 troca de número com o principal dele, presente.
-
-        A fila segue a ordem de chegada da sessão: o apoio ligado antes senta no P1 e o par
-        dormiria, com o principal num jogador próprio. A troca é a do gesto da tela
-        (`identity.number.set`): o principal toma o número do apoio, o posto o segue, e o `sync`
-        seguinte abre o apoio. Uma tentativa por par enquanto ele dorme, só no fio do laço; o
-        principal que não é DualSense não troca (o posto é de um DualSense). True = trocou, e
-        este `sync` para: o seguinte já vê o principal no posto.
-        """
-        from hefesto_dualsense4unix.utils.maquina import chave_do_controle
-
-        if primary is None or primary.startswith("path:") or not self._no_fio_do_laco():
-            return False
-        chave_principal = self._apoios_pedidos.get(chave_do_controle(primary) or "")
-        principal = next(
-            (m for m in sorted(dualsenses) if chave_do_controle(m) == chave_principal), None
-        ) if chave_principal else None
-        if principal is None:
-            self._apoio_no_posto_tentado = None
-            return False
-        if self._apoio_no_posto_tentado == (primary, principal):
-            return False
-        self._apoio_no_posto_tentado = (primary, principal)
-        registro = getattr(self._daemon, "identity_registry", None)
-        numero_de = getattr(registro, "slot_for", None)
-        if not callable(numero_de):
-            return False
-        from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin, _norm_uniq
-
-        try:
-            numero = numero_de(primary, assign=False)
-            if not isinstance(numero, int) or isinstance(numero, bool) or numero < 1:
-                return False
-            trocados = IpcHandlersMixin._set_number_locked(
-                registro,
-                getattr(self._daemon, "external_registry", None),
-                _norm_uniq(principal) or principal,
-                numero,
-            )
-        except Exception as exc:
-            logger.warning("coop_apoio_nao_cedeu_o_posto", apoio=_rotulo(primary),
-                           principal=_rotulo(principal), err=type(exc).__name__)
-            return False
-        logger.info("coop_apoio_cedeu_o_posto", apoio=_rotulo(primary),
-                    principal=_rotulo(principal), numero=numero)
-        if trocados:
-            self.o_numero_pedido_pela_tela(tuple(trocados))
-        self._retry_spawn = True
-        return True
-
-    def _apoios_efetivos(
-        self, primary: str | None, dualsenses: set[str], want: Mapping[str, str]
-    ) -> dict[str, str]:
-        """`{apoio: principal}` das identidades que valem agora.
-
-        Vale o par cujo apoio é um DualSense que não é o primário e cujo principal está na
-        mesa (o primário ou outro controle). Sem principal presente, o apoio volta a ser jogador.
-        """
-        from hefesto_dualsense4unix.utils.maquina import chave_do_controle
-
-        por_chave: dict[str, str] = {}
-        for mac in (*([primary] if primary else []), *want):
-            chave = chave_do_controle(mac)
-            if chave is not None:
-                por_chave.setdefault(chave, mac)
-        efetivos: dict[str, str] = {}
-        for chave_apoio, chave_principal in self._apoios_pedidos.items():
-            apoio = por_chave.get(chave_apoio)
-            principal = por_chave.get(chave_principal)
-            if apoio is None or principal is None or apoio == primary or apoio not in dualsenses:
-                continue
-            efetivos[apoio] = principal
-        return efetivos
-
-    def _fechar_os_apoios_que_sairam(
-        self, efetivos: Mapping[str, str], vistos: Mapping[str, Path]
-    ) -> None:
-        """Quem deixou de apoiar devolve o evdev antes de o `sync` recriar o jogador dele."""
-        for mac in list(self._apoios):
-            apoio = self._apoios[mac]
-            caminho = vistos.get(mac)
-            if mac not in efetivos or caminho is None or str(caminho) != apoio.evdev_path:
-                self._fechar_o_apoio(mac)
-            elif apoio.principal != efetivos[mac]:
-                apoio.principal = efetivos[mac]
-
-    def _abrir_os_apoios_que_entraram(
-        self, efetivos: Mapping[str, str], vistos: Mapping[str, Path]
-    ) -> None:
-        """Quem passou a apoiar abre o leitor depois de o jogador antigo dele descer."""
-        for mac, principal in efetivos.items():
-            if mac not in self._apoios and mac not in self._players:
-                self._isolar("apoiar", mac, functools.partial(
-                    self._abrir_o_apoio, mac, str(vistos[mac]), principal))
-
-    def _abrir_o_apoio(self, identity: str, path: str, principal: str) -> None:
-        """O evdev do apoio é pego (o jogo não o vê) e o hidraw dele sai do jogo."""
-        from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
-
-        reader = EvdevReader(device_path=Path(path), target_uniq=identity)
-        if not reader.start():
-            logger.debug("coop_apoio_reader_indisponivel", identity=identity, evdev=path)
-            self._retry_spawn = True
-            return
-        if not reader.set_grab(True):
-            logger.warning("coop_apoio_grab_recusado", identity=identity, evdev=path)
-            reader.stop()
-            self._retry_spawn = True
-            return
-        self._apoios[identity] = _Apoio(identity, path, reader, principal)
-        self._esconder_o_hidraw(identity)
-        logger.info("coop_apoio_aberto", identity=identity, apoios=len(self._apoios))
-
-    def _fechar_o_apoio(self, identity: str, *, devolver: bool = True) -> None:
-        apoio = self._apoios.pop(identity, None)
-        if apoio is None:
-            return
-        if devolver:
-            self._broker_restore_player(identity)
-        try:
-            apoio.reader.set_grab(False)
-            apoio.reader.stop()
-        except Exception as exc:
-            logger.warning("coop_apoio_nao_fechou_limpo", identity=identity, err=str(exc))
-        logger.info("coop_apoio_fechado", identity=identity, apoios=len(self._apoios))
-
-    def snapshots_dos_apoios(self, principal: object) -> list[EvdevSnapshot]:
-        """A leitura de cada controle que apoia `principal`; o que falha na leitura fica de fora.
-
-        O gesto do PS que o apoio segura é dele: os membros do combo e o eixo do gesto saem
-        pela trava do próprio apoio antes da soma, como saem do jogador que tem pad.
-        """
-        saida: list[EvdevSnapshot] = []
-        for apoio in list(self._apoios.values()):
-            if apoio.principal != principal:
-                continue
-            try:
-                snap = apoio.reader.snapshot()
-                com_o_ps = frozenset(snap.buttons_pressed)
-                l2, r2 = sem_o_eixo_do_gesto(
-                    self._daemon, apoio.identity, com_o_ps, (snap.l2_raw, snap.r2_raw),
-                    snap.l2_raw, snap.r2_raw,
-                )
-                saida.append(replace(
-                    snap, buttons_pressed=sem_o_gesto_do_ps(self._daemon, apoio.identity, com_o_ps),
-                    l2_raw=l2, r2_raw=r2,
-                ))
-            except Exception as exc:
-                logger.debug("coop_apoio_snapshot_falhou", identity=apoio.identity, err=str(exc))
-        return saida
-
-    def _apoiados_por(self, identity: str | None) -> list[str]:
-        return sorted(a.identity for a in self._apoios.values() if a.principal == identity)
-
-    def _com_os_apoios(self, identity: str, snap: EvdevSnapshot) -> EvdevSnapshot:
-        apoios = self.snapshots_dos_apoios(identity)
-        return somar_os_apoios_no_snapshot(snap, apoios) if apoios else snap
 
     def _reconciliar_o_jogador(
         self, mac: str, caminho: str | None, desired_flavor: Any, desired_caminho: Any,
@@ -2157,14 +1939,10 @@ class CoopManager:
 
         if self._e_externo(player.identity) or not vpad_vivo(player.vpad):
             return
-        self._esconder_o_hidraw(player.identity)
-
-    def _esconder_o_hidraw(self, identity: str) -> None:
-        """Tira o hidraw do físico `identity` da vista do jogo (o jogador com pad e o apoio)."""
         with contextlib.suppress(Exception):
             if self._daemon.is_native_mode():
                 return
-            node = self._player_hidraw_node(identity)
+            node = self._player_hidraw_node(player.identity)
             if node is None:
                 return
             from hefesto_dualsense4unix.integrations.hidraw_broker_client import (
@@ -2629,7 +2407,7 @@ class CoopManager:
                     _o_de_fora_calou_ou_voltou(player, leitor_do_mudo)
                     if o_pad_da_peca_muda_repousa(player.vpad, leitor_do_mudo):
                         continue
-                    snap = self._com_os_apoios(player.identity, player.reader.snapshot())
+                    snap = player.reader.snapshot()
                     botoes = snap.buttons_pressed
                     do_edge = self._botoes_do_edge(player)
                     if do_edge:
@@ -2956,8 +2734,6 @@ class CoopManager:
         """Desmonta todos os secundários (solta grab, fecha uinput) e restaura"""
         for key in list(self._players):
             self._teardown_player(key)
-        for key in list(self._apoios):
-            self._fechar_o_apoio(key)
         for chave in list(self._esconderijo):
             self._soltar_o_esconderijo(chave)
         self._revert_player_leds()
@@ -3605,7 +3381,6 @@ from hefesto_dualsense4unix.daemon.subsystems.gamepad import (  # noqa: E402
     sem_o_eixo_do_gesto,
     sem_o_gesto_do_ps,
     soltar_a_ativacao,
-    somar_os_apoios_no_snapshot,
     trava_da_entrada,
 )
 from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import (  # noqa: E402

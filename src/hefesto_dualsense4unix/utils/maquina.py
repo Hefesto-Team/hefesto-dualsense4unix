@@ -958,6 +958,8 @@ class AcionadorDeclarado(BaseModel):
         return vivas
 
 
+CAMPOS_QUE_SAIRAM_DO_CONTROLE: Final = frozenset({"apoia"})
+
 class ControleDeclarado(BaseModel):
     """O que um controle não anuncia sobre si.
 
@@ -1016,20 +1018,15 @@ class ControleDeclarado(BaseModel):
     economia: bool | None = None
     microfone_mudo: bool | None = None
     nome: str | None = None
-    apoia: str | None = None
 
-    @field_validator("apoia")
+    @model_validator(mode="before")
     @classmethod
-    def _apoia_e_a_chave_de_um_controle(cls, valor: str | None) -> str | None:
-        """O controle que este apoia, como a chave de ``controles`` (doze hex); vazio é ``None``."""
-        if valor is None:
-            return None
-        if not valor.strip():
-            return None
-        chave = chave_do_controle(valor)
-        if chave is None:
-            raise ValueError("apoia: não é o endereço de um controle")
-        return chave
+    def _sem_os_campos_que_sairam(cls, bruto: Any) -> Any:
+        """O documento antigo traz campo que o produto não lê mais: entra sem o campo, e a
+        gravação seguinte o tira do disco (D-0212-O-APOIO-SAI-DO-PRODUTO)."""
+        if isinstance(bruto, Mapping) and CAMPOS_QUE_SAIRAM_DO_CONTROLE & bruto.keys():
+            return {k: v for k, v in bruto.items() if k not in CAMPOS_QUE_SAIRAM_DO_CONTROLE}
+        return bruto
 
     @field_validator("nome")
     @classmethod
@@ -2059,27 +2056,6 @@ def gravar_o_nome_do_controle(endereco: str, nome: str | None) -> bool:
     except (ValueError, OSError) as exc:
         logger.warning("maquina_nome_do_controle_nao_gravou", err=str(exc)[:200])
         return False
-
-
-def apoios_declarados(maquina: MaquinaConfig | None) -> dict[str, str]:
-    """``{chave de quem apoia: chave de quem é apoiado}``; só o par que se sustenta.
-
-    Um controle não apoia a si mesmo, e quem apoia outro não é apoiado por um terceiro: o
-    primeiro par (na ordem das chaves) vence e o que o contradiz fica de fora.
-    """
-    if maquina is None:
-        return {}
-    pedidos = {
-        chave: declarado.apoia
-        for chave, declarado in sorted((maquina.controles or {}).items())
-        if declarado.apoia and declarado.apoia != chave
-    }
-    pares: dict[str, str] = {}
-    for apoio, principal in pedidos.items():
-        if apoio in pares.values() or principal in pares:
-            continue
-        pares[apoio] = principal
-    return pares
 
 
 def mudo_do_microfone(
