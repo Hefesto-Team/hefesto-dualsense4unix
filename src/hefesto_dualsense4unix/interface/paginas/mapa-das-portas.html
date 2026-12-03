@@ -52,9 +52,9 @@
   .pagina > .corpo { flex: 1; min-height: 0; overflow-y: auto;
                      margin: 0 calc(-1 * var(--space-sm));
                      padding: 0 var(--space-sm) var(--space-lg); }
-  :root{--recuo-do-corpo:16px;--piso-da-vista:777px;--teto-da-vista:855px;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
+  :root{--recuo-do-corpo:0px;--piso-da-vista:777px;--teto-da-vista:100dvh;--alt-janela:clamp(var(--piso-da-vista), calc(100dvh - var(--recuo-do-corpo) * 2), var(--teto-da-vista))}
   body{padding:var(--recuo-do-corpo)}
-  .pagina{width:min(100%,1600px);height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
+  .pagina{width:100%;height:var(--alt-janela);max-width:100%;max-height:calc(100dvh - var(--recuo-do-corpo) * 2)}
 
   .topo { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2xs) var(--space-sm);
           padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule); }
@@ -359,7 +359,7 @@
   .edita .dica-id { margin: 0; font-size: var(--text-xs); }
   .edita .mais summary { cursor: pointer; font-size: var(--text-xs); font-weight: 600; }
   .edita .mais[open] { display: flex; flex-direction: column; gap: .6rem; }
-  .plug[data-achado="1"] { box-shadow: 0 0 0 3px var(--color-accent), 0 0 18px 3px rgba(189,147,249,.55); }
+  .plug[data-achado="1"], .plug[data-chegada="1"] { box-shadow: 0 0 0 3px var(--color-accent), 0 0 18px 3px rgba(189,147,249,.55); }
   .aviso-uma-linha { display: flex; align-items: center; gap: .6rem; margin: 0;
                      padding: .45rem .7rem; border: 1px solid color-mix(in srgb, var(--color-ok) 55%, transparent);
                      border-radius: var(--radius-sm); font-size: var(--text-sm);
@@ -1219,6 +1219,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       + (estado ? ' data-v="' + estado + '"' : "") + problema
       + ensinaNaEntrada(porta)
       + (achado && alocacao[porta.n] === achado ? ' data-achado="1"' : "")
+      + (entradaDaChegada() === porta.n ? ' data-chegada="1"' : "")
       + ' aria-label="' + titulo + '" title="' + titulo + '"></button><span class="rotulo">';
     var batismo = nomeDe(porta.n);
     if (batismo) h += '<span class="nomeada" title="' + emAtributo(batismo) + '">'
@@ -1319,7 +1320,21 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
   var LUGARES_DA_ENTRADA = ["Frente do gabinete", "Atrás do gabinete", "Topo do gabinete", "Lateral do gabinete", "Num hub ou extensão", "No monitor", "Outro lugar"];
   var TIPO_DA_CLASSE = { teclado: "teclado", mouse: "mouse", wifi: "wifi", webcam: "webcam" };
   var AVISO_SOME_EM_MS = 10000;
-  var editandoDe = "mapa", identificando = null, achado = null;
+  var editandoDe = "mapa", identificando = null, achado = null, centrada = null;
+
+  function entradaDaChegada() {
+    var m = /^#entrada-([0-9A-Za-z]+)$/.exec(location.hash);
+    return m && porNum(m[1]) ? String(m[1]) : null;
+  }
+
+  function centrarNaChegada() {
+    var n = entradaDaChegada();
+    if (!n || centrada === location.hash) return;
+    var plug = document.querySelector('.plug[data-porta="' + n + '"]');
+    if (!plug) return;
+    centrada = location.hash;
+    plug.scrollIntoView({ block: "center", inline: "center" });
+  }
   var avisoTimer = null, avisoAberto = false, arrastando = null;
 
   function aparelhoDaEntrada(n) { return alocacao[n] ? acha(alocacao[n]) : null; }
@@ -1916,6 +1931,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
         + '<span><i class="amostra r-ru"></i> Lugar ruim</span>';
 
     mostrarEditor();
+    centrarNaChegada();
   }
 
   document.addEventListener("click", function (ev) {
@@ -2108,6 +2124,8 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       && window.webkit.messageHandlers.hefesto;
     return !!canal && document.documentElement.classList.contains("hef-esperando");
   }
+
+  window.addEventListener("hashchange", function () { centrada = null; pintar(); });
 
   if (esperaAEntrega()) {
     document.querySelector(".palco").hidden = true;
