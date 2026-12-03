@@ -278,7 +278,7 @@ def test_o_install_copia_e_habilita_a_presenca() -> None:
     assert f"assets/{PRESENCA}" in texto
     assert 'enable --now "${PRESENCA_UNIT_NAME}"' in texto
     assert "hidraw_broker_client --ping" in texto
-    assert "-I ${PING_TARGET}" in texto
+    assert '-I "${PING_TARGET}"' in texto
     assert '__PYTHON__|${VENV_DIR}/bin/python' not in texto
 
 

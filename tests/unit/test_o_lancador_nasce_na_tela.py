@@ -44,7 +44,8 @@ def _linhas_de_exec_do_instalador(pasta: Path) -> list[str]:
     """O `Exec=` instalado: o `install.sh` passa o atalho versionado pelo
     `scripts/atalho_do_pacote.sh`, sem e com o `--env` do `--force-xwayland`."""
     assert re.search(
-        r'bash "\$\{_ATALHO_DO_PACOTE\}" \$\{_ATALHO_ENV\[@\]\+"\$\{_ATALHO_ENV\[@\]\}"\} \\\n'
+        r'bash "\$\{ROOT_DIR\}/scripts/atalho_do_pacote\.sh" '
+        r'\$\{_ATALHO_ENV\[@\]\+"\$\{_ATALHO_ENV\[@\]\}"\} \\\n'
         r'\s*"\$\{_DESKTOP_FONTE\}" "\$\{DESKTOP_TARGET\}" "\$\{ROOT_DIR\}/run\.sh" --gui\b',
         INSTALADOR.read_text(encoding="utf-8"),
     ), "o `install.sh` não escreve mais o atalho pelo renderizador — releia a régua"

@@ -3220,12 +3220,11 @@ if [[ "${FORCE_XWAYLAND}" -eq 1 ]]; then
 fi
 
 _DESKTOP_FONTE="${ROOT_DIR}/packaging/${APP_ID}.desktop"
-_ATALHO_DO_PACOTE="${ROOT_DIR}/scripts/atalho_do_pacote.sh"
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o atalho ${DESKTOP_TARGET}, que abre ${ROOT_DIR}/run.sh --gui${_ATALHO_ENV[1]:+ com ${_ATALHO_ENV[1]}}"
     _faria "escrever o lançador ${LAUNCHER} (abre a interface desprendida do terminal)"
     _faria "atualizar o cache de ícones e o banco de atalhos do sistema (gtk-update-icon-cache, update-desktop-database)"
-elif ! bash "${_ATALHO_DO_PACOTE}" ${_ATALHO_ENV[@]+"${_ATALHO_ENV[@]}"} \
+elif ! bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" ${_ATALHO_ENV[@]+"${_ATALHO_ENV[@]}"} \
         "${_DESKTOP_FONTE}" "${DESKTOP_TARGET}" "${ROOT_DIR}/run.sh" --gui >/dev/null; then
     warn "o atalho do menu não foi escrito (packaging/${APP_ID}.desktop ausente?) — reinstale o repo"
 fi
@@ -3249,7 +3248,7 @@ if grep -qiE '^(X-GNOME-Autostart-enabled=false|Hidden=true)[[:space:]]*$' "${_A
 fi
 if [[ "${DRY_RUN:-0}" -eq 1 ]]; then
     _faria "escrever o autostart do tray em ${_AUTOSTART_TARGET} (ligado=${_AUTOSTART_LIGADO})"
-elif bash "${_ATALHO_DO_PACOTE}" "${_AUTOSTART_FONTE}" "${_AUTOSTART_TARGET}.novo" \
+elif bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh" "${_AUTOSTART_FONTE}" "${_AUTOSTART_TARGET}.novo" \
         "${ROOT_DIR}/run.sh" --tray >/dev/null \
      && sed -i -e "s|^X-GNOME-Autostart-enabled=.*|X-GNOME-Autostart-enabled=${_AUTOSTART_LIGADO}|" \
                -e "s|^Hidden=.*|Hidden=${_AUTOSTART_HIDDEN}|" "${_AUTOSTART_TARGET}.novo" \
