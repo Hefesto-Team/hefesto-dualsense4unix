@@ -54,6 +54,11 @@ from hefesto_dualsense4unix.daemon.subsystems.diario_do_corpo import (
 )
 from hefesto_dualsense4unix.daemon.subsystems.entradas_do_controle import entradas_do_daemon
 from hefesto_dualsense4unix.daemon.subsystems.intensidade_da_cena import IntensidadeDaCena
+from hefesto_dualsense4unix.daemon.subsystems.poll import (
+    PARADO,
+    _na_mesa,
+    entradas_de_cada_controle,
+)
 from hefesto_dualsense4unix.integrations.classe_do_rumble import calado
 from hefesto_dualsense4unix.integrations.haptica_bt import TAXA_DE_ENTRADA
 from hefesto_dualsense4unix.integrations.radio_da_mesa import (
@@ -2705,7 +2710,8 @@ def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
 
 
 def controles_do_daemon(daemon: Any) -> list[Controle]:
-    """P1 (o pad primário) e P2 a P4 (os jogadores do co-op), cada um com o seu."""
+    """A mesa conectada, cada controle com o seu: o P1 pelo último estado, quem está no co-op pelo
+    jogador (pad e leitor) e os demais sem pad, com os gatilhos do leitor passivo."""
     vistos: dict[str, Controle] = {}
     estilo = estilo_ativo(daemon)
     motor = motor_do(daemon)
@@ -2744,15 +2750,23 @@ def controles_do_daemon(daemon: Any) -> list[Controle]:
                 mac, vpad, l2, r2,
                 _status_do_disparo(getattr(jogador, "motion_reader", None)),
                 bool(getattr(jogador, "externo", False)), modo_de(vpad))
+    sem_pad = [uniq for uniq in _na_mesa(controller) if uniq not in vistos]
+    if sem_pad:
+        maos = entradas_de_cada_controle(daemon)
+        for uniq in sem_pad:
+            mao = maos.get(uniq, PARADO)
+            vistos[uniq] = Controle(uniq, None, mao.l2, mao.r2, modo=modo_de(None))
     return list(vistos.values())
 
 
 def quem_esta_na_mesa(daemon: Any) -> tuple[object, tuple[str, ...]]:
-    """O P1 e os jogadores do co-op, sem ler o estado de cada um: o que muda quando um controle
-    entra ou sai, em qualquer transporte."""
+    """O P1 e os demais (a mesa conectada somada aos jogadores do co-op), sem ler o estado de cada
+    um: o que muda quando um controle entra ou sai, em qualquer transporte e em qualquer modo."""
     coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
-    primario = getattr(getattr(daemon, "controller", None), "primary_uniq", None)
-    return primario, tuple(sorted(map(str, list(coop)))) if isinstance(coop, dict) else ()
+    controller = getattr(daemon, "controller", None)
+    primario = getattr(controller, "primary_uniq", None)
+    demais = {*_na_mesa(controller), *(map(str, list(coop)) if isinstance(coop, dict) else ())}
+    return primario, tuple(sorted(demais - {primario}))
 
 
 def ha_jogo(daemon: Any) -> bool:
