@@ -72,10 +72,11 @@ def test_a_porta_entrega_a_lista_com_o_transporte_de_cada_um(
 
     resposta = _lista._pedir_a_lista(curto, [_lista.LER_CONEXAO], controles)
     assert resposta["result"]["controles"] == [
-        {"uniq": _lista.UM, "jogador": 1, "transporte": "usb"},
-        {"uniq": _lista.DOIS, "jogador": 2, "cor": "Cosmic Red", "transporte": "bt"},
-        {"uniq": "aa:bb:cc:00:00:03", "jogador": 3, "transporte": None},
-        {"uniq": "aa:bb:cc:00:00:04", "jogador": 4, "transporte": None}]
+        {"uniq": _lista.apelido(_lista.UM), "jogador": 1, "transporte": "usb"},
+        {"uniq": _lista.apelido(_lista.DOIS), "jogador": 2, "cor": "Cosmic Red",
+         "transporte": "bt"},
+        {"uniq": _lista.apelido("aa:bb:cc:00:00:03"), "jogador": 3, "transporte": None},
+        {"uniq": _lista.apelido("aa:bb:cc:00:00:04"), "jogador": 4, "transporte": None}]
 
 
 class _Relogio:

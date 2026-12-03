@@ -30,7 +30,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     modos_pedidos,
     permissao_valida,
 )
-from hefesto_dualsense4unix.mods.porta import EscritorDoServico, Porta
+from hefesto_dualsense4unix.mods.porta import Apelidos, EscritorDoServico, Porta
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import (
     MODO_AUTOMATICO,
@@ -339,7 +339,8 @@ def test_a_porta_diz_quem_vive_e_repete_o_modo_aba_a_quem_assina_depois(
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor,
-                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                          apelidos=Apelidos(b"chave-de-teste"))
             await porta.iniciar()
             vistas = [porta_mod.extensoes_vivas()]
             porta.registrar("ficha", MOD, os.getpid(), ["ler:modo.aba"])
@@ -365,7 +366,8 @@ def test_a_porta_diz_quem_vive_e_repete_o_modo_aba_a_quem_assina_depois(
     vistas, evento = asyncio.run(corrida())
     assert vistas == [NENHUMA, VIVA, NENHUMA, NENHUMA]
     assert evento["params"]["nome"] == "modo.aba"
-    assert evento["params"]["dados"] == carga
+    assert evento["params"]["dados"] == {
+        **carga, "uniq": Apelidos(b"chave-de-teste").de(MOD, P2)}
 
 
 def test_entrar_e_sair_reaplica_o_perfil_que_nomeia_a_extensao(
