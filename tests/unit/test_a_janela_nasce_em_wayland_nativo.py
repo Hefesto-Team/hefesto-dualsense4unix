@@ -43,16 +43,16 @@ def test_o_opt_in_e_uma_variavel_que_se_declara() -> None:
 
 
 def test_o_install_nao_poe_x11_no_desktop_sem_a_flag() -> None:
-    """O `.desktop` do menu e o lançador do tray dizem a MESMA coisa."""
+    """O `GDK_BACKEND=x11` só entra no `Exec=` pelo `--env` da flag, sobre um modelo sem ele."""
     t = INSTALL.read_text(encoding="utf-8")
-    m = re.search(r'if \[\[ "\$\{FORCE_XWAYLAND\}" -eq 1 \]\]; then\n'
-                  r'\s*_EXEC_LINE="env GDK_BACKEND=x11 (.*?)"\n'
-                  r'.*?else\n\s*_EXEC_LINE="(.*?)"', t, re.S)
+    m = re.search(r'_ATALHO_ENV=\(\)\nif \[\[ "\$\{FORCE_XWAYLAND\}" -eq 1 \]\]; then\n'
+                  r'\s*_ATALHO_ENV=\(--env GDK_BACKEND=x11\)\n', t)
     assert m, "o bloco que monta o `Exec=` do `.desktop` mudou de forma"
-    sem_flag = m.group(2)
-    assert "GDK_BACKEND" not in sem_flag, (
+    assert t.count("_ATALHO_ENV=(") == 2, "o `--env` do atalho ganhou outro dono além da flag"
+    modelo = (RAIZ / "packaging" / "hefesto-dualsense4unix.desktop").read_text(encoding="utf-8")
+    sem_flag = [x for x in modelo.splitlines() if x.startswith("Exec=")]
+    assert sem_flag and "GDK_BACKEND" not in sem_flag[0], (
         f"sem `--force-xwayland`, o `Exec=` ainda força o backend: {sem_flag!r}")
-    assert "GDK_BACKEND=x11" not in sem_flag
 
 
 def test_a_flag_de_escape_continua_existindo() -> None:
