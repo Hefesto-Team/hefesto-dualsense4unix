@@ -5,7 +5,9 @@ MORDIDAS: uma aba fora de `monta.ABAS_SEM_A_FITA` (a2); outro tamanho no `.marca
 (a1); uma coluna fora da ordem em `COLUNAS_DA_LINHA` (b5); uma caixa `gc-apoio` de volta ao pé
 do cartão (b1); `teto_de_pontes` devolvendo o teto fixo (c2); `None` em `SINAIS_TENTADOS`
 (c3); o `<select id="perfil">` de volta ao `mapa.py` (d2_d3); `classes="ds"` sem `ds-svg` no
-`mapa.controle` (d4).
+`mapa.controle` (d4); `desenho_do_aparelho` devolvendo sempre o tipo (e1); `html_dos_achados` sem
+os grupos (e2); o símbolo `rd-bluetooth` fora do sprite (e3); o `overflow:hidden` fora do
+`.painel-trilho` e a regra de menos movimento sem o painel (e4).
 """
 
 from __future__ import annotations
@@ -346,3 +348,149 @@ def test_d4_o_desenho_do_mapa_e_o_dos_cartoes_da_gestao() -> None:
     fonte = (INTERFACE / "mapa.py").read_text(encoding="utf-8")
     assert fonte.count("monta.svg(") == 1
     assert "teclas_cheias(x)" not in fonte.split("def controle(pecas):", 1)[1].split("\ndef ", 1)[0]
+
+
+@pytest.mark.parametrize(("tipo", "classe", "aparencia", "nome", "desenho"), [
+    ("outro", 0x000104, None, "", "computador"),
+    ("caixa", 0x04043C, None, "", "tv"),
+    ("caixa", 0x000414, None, "", "caixa"),
+    ("outro", 0x00090C, None, "", "balanca"),
+    ("outro", 0x000910, None, "", "saude"),
+    ("outro", None, 0x0C80, "", "balanca"),
+    ("outro", None, 0x0340, "", "saude"),
+    ("outro", None, 0x0140, "", "tv"),
+    ("outro", None, 0x0080, "", "computador"),
+    ("outro", None, 0x07C0, "", "luz"),
+    ("outro", None, 0x0941, "", "fone"),
+    ("outro", None, None, "Band 9 Active", "pulseira"),
+    ("relogio", 0x000704, None, "Band 9 Active", "pulseira"),
+    ("outro", None, None, "Scale S400", "balanca"),
+    ("outro", None, None, "Smart TV", "tv"),
+    ("outro", None, None, "Bandeira", "outro"),
+    ("outro", None, None, "", "outro"),
+    ("teclado", 0x000104, 0x0C80, "Scale TV", "teclado"),
+    ("controle", None, None, "Band", "controle"),
+])
+def test_e1_o_desenho_do_achado_sai_da_classe_da_aparencia_e_da_palavra_do_nome(
+        tipo: str, classe: int | None, aparencia: int | None, nome: str, desenho: str) -> None:
+    """Prova da D-0212-CADA-ACHADO-DO-PAREAR-TEM-O-DESENHO-DO-TIPO."""
+    assert a08.desenho_do_aparelho(tipo, classe, aparencia, nome) == desenho
+
+
+def _achado(n: int, nome: str, tipo: str, forca: int | None, desenho: str = "") -> dict:
+    return {"id": f"X{n}", "nome": nome, "tipo": tipo, "desenho": desenho or tipo,
+            "forca": forca, "conhecido": n == 0}
+
+
+def test_e2_os_achados_vem_em_grupos_com_o_desenho_o_tipo_dito_e_o_sinal_em_barras() -> None:
+    """Prova da D-0212-A-JANELA-DE-PAREAR-E-UMA-LISTA-EM-GRUPOS-ENCOSTADA-NA-BORDA."""
+    perto = [_achado(0, "DualSense", "controle", -50),
+             _achado(1, "Balança", "outro", -78, "balanca"),
+             _achado(2, "Fone", "fone", -60), _achado(3, "Teclado", "teclado", -70),
+             _achado(4, a08.SEM_NOME, "outro", -90), _achado(5, "Sala", "caixa", None, "tv")]
+    html = a08.html_dos_achados(perto)
+
+    assert re.findall(r'<div class="grupo" data-grupo="(\w+)" data-alvo="grupo-\1">'
+                      r'<span class="grupo-rot">([^<]+)<i>(\d+)</i>', html) == [
+        ("controles", "Controles", "1"), ("som", "Som", "2"), ("entrada", "Entrada", "1"),
+        ("outros", "Outros aparelhos", "2")]
+    linhas = re.findall(r'<div class="achado" data-alvo="(X\d)".*?</button></div>', html)
+    assert linhas == ["X0", "X2", "X5", "X3", "X1", "X4"]
+    por_id = {m.group(1): m.group(0) for m in re.finditer(
+        r'<div class="achado" data-alvo="(X\d)".*?</button></div>', html)}
+    glifo = {k: re.search(r'href="#rd-([\w-]+)"', v).group(1) for k, v in por_id.items()}
+    assert glifo == {"X0": "ds", "X1": "balanca", "X2": "fone", "X3": "teclado",
+                     "X4": a08.GLIFO_SEM_TIPO, "X5": "tv"}
+    dito = {k: (re.search(r'<span class="tipo">([^<]+)</span>', v) or [None, ""])[1]
+            for k, v in por_id.items()}
+    assert dito == {"X0": "Controle", "X1": "", "X2": "", "X3": "", "X4": a08.SEM_TIPO, "X5": "TV"}
+    barras = {k: next(iter(re.findall(r'title="Sinal: (-?\d+) dBm" data-barras="(\d)"', v)), ())
+              for k, v in por_id.items()}
+    assert barras["X0"] == ("-50", "4") and barras["X2"] == ("-60", "3")
+    assert barras["X3"] == ("-70", "2") and barras["X1"] == ("-78", "2")
+    assert barras["X4"] == ("-90", "1") and barras["X5"] == ()
+    assert 'class="sinal"' not in por_id["X5"]
+    assert "dBm" not in re.sub(r"<[^>]+>", "", html), "o número do sinal mora na dica"
+    assert 'data-gesto="conectar-aparelho" data-alvo="X0"' in por_id["X0"]
+    assert 'data-gesto="parear-aparelho" data-alvo="X1"' in por_id["X1"]
+    so_um = a08.html_dos_achados([perto[1]])
+    assert so_um.count('class="grupo"') == 1 and 'data-grupo="outros"' in so_um
+    assert a08.html_dos_achados([]) == ""
+
+
+def test_e3_todo_desenho_do_parear_esta_no_sprite_e_o_desenho_mostra_os_grupos() -> None:
+    """Prova da D-0212-CADA-ACHADO-DO-PAREAR-TEM-O-DESENHO-DO-TIPO."""
+    gestao = _html("08-conexoes.html")
+    glifos = {g for g, _ in a08.DESENHOS_DO_PAREAR.values()} | {a08.GLIFO_SEM_TIPO, "ds"} | {
+        a08.GLIFO_DO_TIPO[t] for t in ("fone", "caixa", "teclado", "mouse", "celular", "relogio",
+                                       a08.TIPO_ACESSORIO)}
+    assert len(glifos) == 15, "os quinze desenhos aprovados em 02/12/2026"
+    for g in sorted(glifos):
+        assert gestao.count(f'<symbol id="rd-{g}"') == 1, g
+    molde = re.search(r'<template class="painel-molde" data-painel="conectar".*?</template>',
+                      gestao, re.S).group(0)
+    assert re.findall(r'<div class="grupo" data-grupo="(\w+)"', molde) == [
+        g for g, _, _ in a08.GRUPOS_DO_PAREAR]
+    assert 'href="#rd-ajuda"' not in molde, "achado com «?» no lugar do desenho"
+
+
+ABRE_O_CONECTAR = r"""
+(function(){
+  const r = document.getElementById('cx8-3');
+  r.checked = true; r.dispatchEvent(new Event('change', {bubbles: true}));
+  const t = document.createElement('style');
+  t.textContent = '.radio .painel, .radio .veu{transition:none !important}';
+  document.head.appendChild(t);
+  document.getElementById('rd-b-conectar').click();
+  return 'ok';
+})()
+"""
+MEDE_O_CONECTAR = r"""
+(function(){
+  const p = document.getElementById('rd-painel'), m = document.querySelector('.miolo');
+  const s = document.getElementById('rd-secao').getBoundingClientRect();
+  const q = p.getBoundingClientRect(), v = document.getElementById('rd-veu-painel');
+  const cab = p.querySelector('.painel-cab');
+  const fora = {
+    aberto: p.classList.contains('aberto'),
+    da_borda: Math.round(p.offsetParent.getBoundingClientRect().right - q.right),
+    largura: Math.round(q.width),
+    no_miolo: q.bottom <= m.getBoundingClientRect().bottom + 1 && q.top >= s.top - 1,
+    veu: getComputedStyle(v).opacity, veu_come_o_clique: getComputedStyle(v).pointerEvents,
+    cabecalho: getComputedStyle(cab).position,
+    de_lado_aberto: m.scrollWidth - m.clientWidth,
+  };
+  document.getElementById('rd-fechar').click();
+  fora.veu_fechado = getComputedStyle(v).opacity;
+  fora.fora_da_vista = getComputedStyle(p).transform !== 'none';
+  fora.de_lado_fechado = m.scrollWidth - m.clientWidth;
+  return JSON.stringify(fora);
+})()
+"""
+O_TRILHO_CORTA = ".radio .painel-trilho{position:absolute;inset:0;overflow:hidden;"
+MENOS_MOVIMENTO = ('@media (prefers-reduced-motion:reduce){\n'
+                   '    .radio .painel[data-tipo="conectar"]{transform:none;transition:none}')
+
+
+def _o_conectar_no_webkit(pagina: Path) -> dict:
+    from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
+
+    return _no_webkit(pagina, 0, prepara=ABRE_O_CONECTAR, mede=MEDE_O_CONECTAR)
+
+
+def test_e4_o_parear_encosta_na_borda_escurece_o_fundo_e_desliza_sem_rolar_de_lado(
+        tmp_path: Path) -> None:
+    """Prova da D-0212-A-JANELA-DE-PAREAR-E-UMA-LISTA-EM-GRUPOS-ENCOSTADA-NA-BORDA."""
+    gestao = _html("08-conexoes.html")
+    assert gestao.count(MENOS_MOVIMENTO) == 1, "o deslize ignora a preferência de menos movimento"
+    f = _o_conectar_no_webkit(MOCKUP / "08-conexoes.html")
+    assert (f["aberto"], f["da_borda"], f["no_miolo"]) == (True, 0, True), f
+    assert (f["veu"], f["veu_fechado"], f["veu_come_o_clique"]) == ("1", "0", "none"), f
+    assert f["cabecalho"] == "sticky" and f["fora_da_vista"] is True, f
+    assert (f["de_lado_aberto"], f["de_lado_fechado"]) == (0, 0), f"a aba rola de lado: {f}"
+
+    assert gestao.count(O_TRILHO_CORTA) == 1
+    cega = tmp_path / "08-sem-o-trilho.html"
+    cega.write_text(gestao.replace(O_TRILHO_CORTA, O_TRILHO_CORTA.replace("overflow:hidden;", "")),
+                    encoding="utf-8")
+    assert _o_conectar_no_webkit(cega)["de_lado_fechado"] > 0, "a régua do trilho não morde"
