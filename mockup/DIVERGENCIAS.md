@@ -29,7 +29,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 01-jogar.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
-- **02/12/2026** — o quadro dos controles não mostra barra de rolagem enquanto a faixa de entrada o apaga: com o painel mais largo, a barra de antes de pintar deixava 1 px de rolagem presa a 1668 por 730. Até publicar, o produto abre a página de antes, sem a janela larga e sem a rolagem presa.
+- **02/12/2026** — o desenho do touchpad no cartão do controle tem a altura arredondada para pixel inteiro: com o painel mais largo, a fração da proporção 16 por 9 deixava 1 px de rolagem presa no quadro dos controles a 1668 por 730. Até publicar, o produto abre a página de antes, sem a janela larga e sem a rolagem presa.
 
 ## 03-gatilhos.html
 - **02/12/2026** — a barra «Selecionar» saiu do topo, o nome e a logo cresceram (desenho 1B) e o painel vai de borda a borda da janela (desenho 3A), pela sprint A-CONEXOES-LIMPA-O-MAPA-UNICO-E-O-RADIO-LEVA-OS-QUATRO-COM-TUDO-01. Até publicar, o produto abre a página de antes: a barra continua no topo, viva, e escolhe o controle como hoje (a janela procura a barra na página publicada).
