@@ -564,8 +564,8 @@ def test_o_teclado_de_baixo_consumo_tem_o_desenho_do_teclado(
 
 def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> None:
     """O rótulo da pista do rádio vizinho: declarado, o tipo dele; lido pelo kernel, o desenho
-    do que ele leu; sem ninguém que saiba, não vira linha (D-0212-O-RADIO-SEM-NOME-NAO-VIRA-LINHA)
-    — e a antena nunca."""
+    do que ele leu; sem ninguém que saiba, a interrogação, que é o botão do «O que é?»
+    (D-0212-O-RADIO-SEM-NOME-VIRA-LINHA-E-GANHA-O-DESCOBRIR) — e a antena nunca."""
     cena = {"lugares": [{"id": "L1", "nome": "Sala"}], "aparelhos": [], "vizinhos": [
         {"id": "046d:c52b", "tipo": "", "nome": "", "sugestao": "Teclado",
          "sugestao_tipo": "teclado", "lido": "Teclado"},
@@ -575,10 +575,10 @@ def test_o_vizinho_que_o_sistema_reconhece_mostra_o_desenho_dele(a08: Any) -> No
     ]}
     canais = a08.html_dos_canais(cena)
     rotulos = re.findall(r'<button class="rotulo vizinho".*?</button>', canais)
-    assert len(rotulos) == 2
+    assert len(rotulos) == 3
     assert "#rd-teclado" in rotulos[0]
     assert "#rd-wifi" in rotulos[1]
-    assert "#rd-ajuda" not in canais and "1234:5678" not in canais
+    assert "#rd-ajuda" in rotulos[2] and 'data-alvo="1234:5678"' in rotulos[2]
     assert all("#rd-radio" not in r for r in rotulos)
 
 

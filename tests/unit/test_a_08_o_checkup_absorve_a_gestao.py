@@ -60,10 +60,10 @@ def _mesa(vias: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
 
 @pytest.mark.parametrize("vias", [["usb"], ["bt"], ["usb", "bt"], ["bt", "usb", "bt", "usb"]])
 def test_cada_controle_recebe_o_cartao_de_duas_linhas(vias: list[str]) -> None:
-    """O nome, o dono e a lista do Apoia saem para cada controle; as linhas do cartão, não.
+    """Os selos, o dono e o número saem para cada controle; as linhas do cartão e o apoio, não.
 
     Desde 01/12/2026 o microfone e o «Visto como» moram no Diagnóstico (`itens_do_cartao`).
-    MORDIDA: devolva o `.update(campos_do_apoio(...))` do `pacote()` → reprova.
+    MORDIDA: tire o `numero` da coluna do `pacote()` → reprova.
     """
     pac = _pac()
     mesa, conectados = _mesa(vias)
@@ -83,12 +83,14 @@ def test_cada_controle_recebe_o_cartao_de_duas_linhas(vias: list[str]) -> None:
     assert len(saida["colunas"]) == len(vias)
     for n, u in enumerate(UNIQS[: len(vias)], start=1):
         col = saida["colunas"][u]
-        for campo in ("nome", "dono", "apoio-opcoes", "numero"):
+        for campo in ("nome", "dono", "numero"):
             assert campo in col, f"o controle {n} ({vias[n - 1]}) não recebeu `{campo}`"
-        for campo in ("est-mic", "est-som", "est-modo", "est-visto"):
+        for campo in ("est-mic", "est-som", "est-modo", "est-visto", "apoio-opcoes",
+                      "numero-dica"):
             assert campo not in col, f"a linha `{campo}` voltou ao cartão do controle {n}"
-        assert col["nome"].endswith(f"{50 + n}%</span>"), "a bateria mora no nome desde 26/09"
-        assert f"bateria {50 + n}%" in col["nome"], "o nome diz a carga por extenso na dica"
+        assert col["numero"] == f"P{n}", col["numero"]
+        assert f'aria-label="Bateria: {50 + n}%"' in col["nome"], (
+            "o selo da bateria diz a carga por extenso na dica")
         assert col["dono"] == "DualSense", "sem nome nem cor, o campo do dono diz o modelo"
 
 
@@ -120,22 +122,22 @@ def test_conexao_e_bateria_sairam_do_cartao() -> None:
     c = {"uniq": UNIQS[0], "transport": "bt", "battery_pct": 40, "hz_movimento": 20}
     assert [i.titulo for i in pac.itens_do_cartao(c, {}, {}, _Declaracao())] == [
         pac.TITULO_DO_MICROFONE, pac.TITULO_DO_VISTO]
-    assert pac.nome_com_a_bateria("Cosmic Red", 40) == 'Cosmic Red <span class="pt">•</span> 40%'
-    assert pac.nome_com_a_bateria("Cosmic Red", None) == "Cosmic Red"
+    selos = pac.selos_do_cartao(c, {}, {}, _Declaracao())
+    assert 'aria-label="Bateria: 40%"' in selos and "40%<" not in selos and "•" not in selos
 
 
-@pytest.mark.parametrize(("via", "fala"), [("USB", "pelo cabo (USB)"), ("BT", "pelo rádio (BT)")])
-def test_o_nome_do_cartao_troca_a_via_e_a_carga_por_icones_e_diz_tudo_na_dica(
-        via: str, fala: str) -> None:
-    """MORDIDA: devolva o ramo antigo de `nome_com_a_bateria` → o «•» e o texto voltam."""
+@pytest.mark.parametrize("via", ["USB", "BT"])
+def test_o_cartao_troca_a_via_e_a_carga_por_icones_e_diz_tudo_na_dica(via: str) -> None:
+    """MORDIDA: tire o selo da via de `selos_do_cartao` → o ícone e a dica da via somem."""
     pac = _pac()
-    nome = pac.nome_com_a_bateria(f"Cosmic Red{pac._PONTO}{via}", 100)
-    assert 'class="gn-tudo"' in nome
-    assert f'data-dica="Cosmic Red · {fala} · bateria 100%"' in nome
-    assert pac.ICONES_DO_SELO[via] in nome and pac.ICONES_DO_SELO["bateria"] in nome
-    assert f"{via}</" not in nome and "•" not in nome
-    sem_carga = pac.nome_com_a_bateria(f"Cosmic Red{pac._PONTO}{via}", None)
-    assert pac.ICONES_DO_SELO["bateria"] not in sem_carga and "bateria" not in sem_carga
+    c = {"uniq": UNIQS[0], "transport": via.lower(), "battery_pct": 100}
+    selos = pac.selos_do_cartao(c, {}, {}, _Declaracao())
+    assert f'<span class="gc-selo on" role="img" aria-label="Pelo {via}"' in selos
+    assert pac.ICONES_DO_SELO[via] in selos and pac.ICONES_DO_SELO["bateria"] in selos
+    assert '<span class="gc-selo on" role="img" aria-label="Bateria: 100%"' in selos
+    assert f"{via}</" not in selos and "•" not in selos and "100%<" not in selos
+    sem_carga = pac.selos_do_cartao({**c, "battery_pct": None}, {}, {}, _Declaracao())
+    assert '<span class="gc-selo" role="img" aria-label="Bateria: sem leitura"' in sem_carga
 
 
 def test_o_modo_de_conexao_e_o_chip_aceso_da_jogar(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -243,8 +245,10 @@ def test_a_gestao_mora_dentro_do_check_up(arquivo: pathlib.Path) -> None:
     for campo in ("est-conexao", "est-bateria"):
         assert f'data-campo="{campo}"' not in html, f"`{campo}` voltou ao cartão"
     for gesto in ("dono-renomear",
-                  "mapear-comecar", "mapear-gravar", "mapear-parar", "examinar-portas"):
+                  "mapear-comecar", "mapear-gravar", "mapear-parar", "usar-como-botoes"):
         assert f'data-gesto="{gesto}"' in html, f"o gesto `{gesto}` não tem botão"
+    assert 'data-gesto="examinar-portas"' not in html, "o «Examinar entradas» voltou à fileira"
+    assert "apoio" not in html.lower() and ">Apoia<" not in html, "o apoio voltou à tela"
     if arquivo == ENSAIO or "data-dica-id" in html:
         for saiu in ("perfil-do-controle", "economia-do-controle", "est-mira"):
             assert f'data-gesto="{saiu}"' not in html and f'data-campo="{saiu}"' not in html

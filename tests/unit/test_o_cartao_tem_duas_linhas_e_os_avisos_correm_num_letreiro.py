@@ -1,12 +1,12 @@
-"""A 08: o cartão em duas linhas (desenho e título; Diagnóstico e Apoia iguais, lado a lado) e
+"""A 08: o cartão em duas linhas (desenho e título; o nome e o Diagnóstico, lado a lado) e
 os avisos num letreiro que corre por ``transform`` e some sem aviso; o microfone e o «Visto
 como» passam ao Diagnóstico (01/12/2026). A página num WebKit fora da tela, nas duas larguras.
 
 MORDIDAS (01/12/2026, md5 conferido): sem o ``grid-template-columns`` do ``.gc-pe``, reprova a
 segunda linha; sem o ``padding-left:100%`` do ``.lt-trilho``, reprova o começo do letreiro; sem o
 ``_o_cartao_de_agora`` no ``_ficha_de_agora``, reprova o Diagnóstico; com o «Tudo certo» de volta
-no ``html_das_dicas`` vazio, reprova a linha que some; sem a máscara da lista do Apoia, reprova o
-nome que esmaece antes da seta.
+no ``html_das_dicas`` vazio, reprova a linha que some. Desde 02/12/2026 o cartão não tem a caixa
+do apoio, que saiu do produto: a segunda linha é o nome de quem joga e o Diagnóstico.
 """
 
 from __future__ import annotations
@@ -81,33 +81,20 @@ def test_o_letreiro_corre_por_transform_para_no_ponteiro_e_troca_um_a_um_sem_mov
     assert "var(--red)" not in folha[folha.index(".cartao-dica{"):folha.index(".cd-acao{")]
 
 
-def test_o_cartao_nao_tem_mais_as_linhas_e_tem_os_dois_botoes() -> None:
+def test_o_cartao_nao_tem_mais_as_linhas_e_tem_o_nome_e_o_diagnostico() -> None:
+    """Prova da D-0212-O-CARTAO-DA-GESTAO-TEM-O-NOME-E-O-DIAGNOSTICO.
+
+    MORDIDA: devolva uma caixa `gc-apoio` ao pé do cartão em `aba08.py` → reprova."""
     html = DESENHO.read_text(encoding="utf-8")
-    for campo in ("est-mic", "est-som", "est-modo", "est-visto"):
+    for campo in ("est-mic", "est-som", "est-modo", "est-visto", "apoio-opcoes", "numero-dica"):
         assert f'data-campo="{campo}"' not in html, f"a linha `{campo}` voltou ao cartão"
-    pes = re.findall(r'<div class="gc-pe">(.*?)</div>\n', html)
+    pes = re.findall(r'<div class="gc-pe">(.*?)</div>', html, re.S)
     assert len(pes) == 4, len(pes)
     for pe in pes:
-        assert pe.index('class="btn gc-diag"') < pe.index('class="btn gc-apoio"')
-        assert 'data-gesto="apoio-de"' in pe and 'data-campo="apoio-opcoes"' in pe
-        assert ">Apoia<" not in pe, "a palavra «Apoia» voltou ao cartão"
-
-
-def test_o_nome_que_nao_cabe_no_apoia_esmaece_antes_da_seta() -> None:
-    """A lista não tem reticências no WebKit: o nome longo («DualSense · P2») era cortado no meio
-    da letra, colado na seta. A máscara esmaece o fim do texto antes da seta."""
-    html = DESENHO.read_text(encoding="utf-8")
-    folha = "".join(re.findall(r"<style[^>]*>(.*?)</style>", html, re.S))
-    regra = re.search(r"\.gc-apoio select\{([^}]*)\}", folha)
-    assert regra is not None, "a regra da lista do Apoia sumiu"
-    corpo = regra.group(1)
-    padding = re.search(r"padding:0 (\d+)px 0 \d+px", corpo)
-    mascara = re.search(r"(?<!-)mask-image:linear-gradient\(to left,transparent (\d+)px,#000 "
-                        r"(\d+)px\)", corpo)
-    assert padding and mascara, f"o fim do nome não esmaece antes da seta: {corpo!r}"
-    assert int(mascara.group(1)) >= int(padding.group(1)) < int(mascara.group(2)), corpo
-    assert "-webkit-mask-image:" + mascara.group(0)[len("mask-image:"):] in corpo, \
-        "o WebKitGTK lê a máscara com o prefixo"
+        assert pe.index('class="gc-dono"') < pe.index('class="btn gc-diag"')
+        assert len(re.findall(r"<(?:input|a|select|button)\b", pe)) == 2, pe
+    assert "gc-apoio" not in html and 'data-gesto="apoio-de"' not in html
+    assert ">Apoia<" not in html and ">Apoio<" not in html, "o apoio voltou ao cartão"
 
 
 def test_o_que_saiu_do_cartao_aparece_no_diagnostico(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -178,11 +165,12 @@ def _defeitos_do_cartao(leitura: dict[str, Any]) -> list[str]:
             defeitos.append(f"o cartão {i + 1} tem {len(pe)} peças na segunda linha")
             continue
         a, b = pe
-        if abs(a["w"] - b["w"]) > 1 or abs(a["h"] - b["h"]) > 1 or abs(a["t"] - b["t"]) > 1:
-            defeitos.append(f"cartão {i + 1}: o Diagnóstico ({a['w']:.0f}x{a['h']:.0f}) e o "
-                            f"Apoia ({b['w']:.0f}x{b['h']:.0f}) não são iguais, lado a lado")
+        if abs(a["h"] - b["h"]) > 1 or abs(a["t"] - b["t"]) > 1 or a["w"] <= b["w"]:
+            defeitos.append(f"cartão {i + 1}: o nome ({a['w']:.0f}x{a['h']:.0f}) e o "
+                            f"Diagnóstico ({b['w']:.0f}x{b['h']:.0f}) não estão na mesma linha, "
+                            "com o nome mais largo")
         if b["l"] < a["r"]:
-            defeitos.append(f"cartão {i + 1}: o Apoia não está ao lado do Diagnóstico")
+            defeitos.append(f"cartão {i + 1}: o Diagnóstico não está ao lado do nome")
     if not leitura["vazios"]:
         defeitos.append("o desenho perdeu o lugar sem controle")
     for v in leitura["vazios"]:

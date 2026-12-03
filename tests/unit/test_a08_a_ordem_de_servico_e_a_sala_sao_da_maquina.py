@@ -383,10 +383,11 @@ def test_o_pacote_liga_os_cinco_enderecos() -> None:
 
     nomes = [c.get("nome") for c in saiu["colunas"].values()]
     bateria = p.ICONES_DO_SELO["bateria"]
-    assert nomes[0].endswith(f"{bateria}100%</span>") and "bateria 100%" in nomes[0], (
-        "D-3011-A-08-VAI-COM-A-08-B: a carga é o ícone da bateria com o número, e a dica a diz "
-        f"por extenso: {nomes}")
-    assert bateria not in nomes[1] and "%" not in nomes[1] and TRACO not in nomes[1], nomes
+    assert bateria in nomes[0] and 'aria-label="Bateria: 100%"' in nomes[0], (
+        "o cartão de 02/12/2026 diz a carga no selo da bateria, aceso, com o número na dica: "
+        f"{nomes}")
+    assert 'aria-label="Bateria: sem leitura"' in nomes[1], nomes
+    assert "%" not in nomes[1] and TRACO not in nomes[1], nomes
 
 
 def test_o_desenho_tem_endereco_para_os_cinco() -> None:

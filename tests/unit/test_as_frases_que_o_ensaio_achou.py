@@ -138,19 +138,16 @@ def _cartoes_da_gestao() -> list[tuple[str, str]]:
 
 
 def _palavra_do_cartao(bloco: str) -> str | None:
-    """A palavra de transporte do dono que o nome traz: o ícone à vista e a palavra na dica.
+    """A palavra de transporte do dono que o cartão traz: o ícone à vista e a palavra na dica.
 
-    D-3011-A-08-VAI-COM-A-08-B: a via é o ícone do cabo ou do rádio, e a dica do nome diz
-    «pelo cabo (USB)» com a palavra do dono entre parênteses.
+    No cartão de 02/12/2026 a via é o selo do cabo ou do rádio, e a dica dele diz «Pelo USB» ou
+    «Pelo BT», com a palavra do dono.
     """
-    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import ICONES_DO_SELO
+    from hefesto_dualsense4unix.interface.pacotes.a08_conexoes import ICONES_DO_SELO, fala_da_via
 
-    nome = re.search(r'<span class="gn-tudo" data-dica="([^"]*)">(.*?)</span>', bloco, re.S)
-    if not nome:
-        return None
-    dica, miolo = html.unescape(nome.group(1)), nome.group(2)
     return next((p for p in (palavra("usb"), palavra("bt"))
-                 if f"({p})" in dica and ICONES_DO_SELO.get(p, "\0") in miolo), None)
+                 if f'aria-label="{fala_da_via(p)}"' in bloco
+                 and ICONES_DO_SELO.get(p, "\0") in bloco), None)
 
 
 def test_o_canto_da_gestao_nao_conta_mais() -> None:
