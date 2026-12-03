@@ -72,7 +72,7 @@ def test_os_outros_gestos_da_aba_continuam_sendo_provados() -> None:
     from hefesto_dualsense4unix.interface import regua_do_mockup
 
     outros = {"alvo", "sala-altura", "sala-visada",
-              "vizinho-o-que-e", "custo-mic", "examinar-portas",
+              "vizinho-o-que-e", "custo-mic", "receptor-cancelar",
               "escolher-aparelho", "aplicar"}
     perigosos = _perigosos()
     protegidos = {g for p, g in perigosos if p == PAGINA} & outros

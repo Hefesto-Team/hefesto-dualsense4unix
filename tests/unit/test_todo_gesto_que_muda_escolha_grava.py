@@ -231,9 +231,6 @@ ATOS: dict[Chave, str] = {
     ("08-conexoes.html", "equilibrar-radio"): _PERGUNTA_DO_RADIO,
     ("08-conexoes.html", "escolher-aparelho"):
         "tela: o primeiro tempo do mover, o aparelho na mão de quem usa",
-    ("08-conexoes.html", "esquecer-aparelho"): _PERGUNTA_DO_RADIO,
-    ("08-conexoes.html", "examinar-portas"):
-        "leitura: refaz o exame das portas e a leitura do barramento",
     ("08-conexoes.html", "novo-hub"): _PERGUNTA_DO_HUB,
     ("08-conexoes.html", "novo-hub-cancelar"): _PERGUNTA_DO_HUB,
     ("08-conexoes.html", "receptor-cancelar"):

@@ -217,8 +217,8 @@ def test_o_exame_de_entrada_e_uma_vez_so_mesmo_falhando() -> None:
         p._EXAME_PEDIDO = antes_flag
 
     assert len(vezes) == 1, (
-        f"cinco tiques dispararam {len(vezes)} exames. Quem rearma é o botão "
-        "**Examinar Portas**, que é gesto de quem usa — nunca a falha")
+        f"cinco tiques dispararam {len(vezes)} exames. Quem rearma é a entrada na aba, "
+        "que é gesto de quem usa — nunca a falha")
 
 
 def test_a_sala_pinta_o_que_o_usuario_ja_declarou() -> None:

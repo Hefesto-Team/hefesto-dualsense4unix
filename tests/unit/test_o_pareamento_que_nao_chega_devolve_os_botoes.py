@@ -130,7 +130,6 @@ def test_com_a_janela_aberta_o_esquecer_treme(
         ensaio.cena()
         vermelho = {"alvo": rm.uniq(VERMELHO), "lugar": id_da_tela(SALA)}
         ensaio.gesto("aparelho-menu", **vermelho)
-        ensaio.gesto("esquecer-aparelho", **vermelho)
         with pytest.raises(RuntimeError):
             ensaio.gesto("confirmar-esquecer", **vermelho)
         assert mundo.metodos("RemoveDevice") == [] and mundo.lapides == []
@@ -283,7 +282,7 @@ def test_o_esquecer_tira_so_no_adaptador_da_linha(
         no_ar = mundo.onde_esta(rm.uniq(quem)) == onde
         clique = {"alvo": rm.uniq(quem) if no_ar else id_da_tela(quem),
                   "lugar": id_da_tela(onde)}
-        assert ensaio.gesto("esquecer-aparelho", **clique) == {"armou": True}
+        assert ensaio.gesto("aparelho-menu", **clique) == {"armou": True}
         assert mundo.metodos("RemoveDevice") == [] and mundo.lapides == [], (
             "o «Esquecer» esqueceu sem a pergunta")
 

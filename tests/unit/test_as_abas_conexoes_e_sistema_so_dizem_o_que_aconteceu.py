@@ -78,7 +78,7 @@ def test_o_so_este_so_fica_verde_com_a_resposta_do_servico(a08: Any, resposta: A
 
     MORDIDA: volte o ``alvo`` a ``p.chamar("controller.target.set", index=indice)``.
     """
-    ctx = SimpleNamespace(por_uniq=lambda uniq: {"index": 2})
+    ctx = SimpleNamespace(state={}, por_uniq=lambda uniq: {"index": 2})
     ponte = _Ponte(resposta)
     with pytest.raises(RuntimeError, match="o alvo pode não ter mudado"):
         a08.alvo(ctx, {"uniq": UNIQ}, ponte)

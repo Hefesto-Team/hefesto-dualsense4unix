@@ -73,7 +73,7 @@ def _esquecer_em_todos(ensaio: Ensaio) -> None:
         if not linhas:
             return
         clique = {"alvo": linhas[0]["id"], "lugar": linhas[0]["lugar"]}
-        ensaio.gesto("esquecer-aparelho", **clique)
+        ensaio.gesto("aparelho-menu", **clique)
         ensaio.gesto("confirmar-esquecer", **clique)
 
 
