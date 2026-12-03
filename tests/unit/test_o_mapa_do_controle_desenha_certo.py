@@ -120,6 +120,11 @@ MEDIR = r"""
   leitura.glifo_fora = com_peca.filter(p => !['share', 'options'].includes(p))
     .filter(p => !dentro(caixa(id('mp-glifo-' + p)), caixa(id('mp-' + p).querySelector(fundo))));
   leitura.glifos = glifos;
+  const ao_lado = p => { const g = caixa(id('mp-glifo-' + p)), k = caixa(id('mp-' + p));
+    return {dx: +((g.left + g.width / 2) - (k.left + k.width / 2)).toFixed(2),
+      vao: +Math.max(g.top - k.bottom, k.top - g.bottom, 0).toFixed(2),
+      altura: +g.height.toFixed(2)}; };
+  leitura.ao_lado = Object.fromEntries(leitura.glifo_fora.map(p => [p, ao_lado(p)]));
   leitura.letra_solta = [...ds.querySelectorAll('text')]
     .filter(t => !t.closest('[id^="mp-glifo-"]') && getComputedStyle(t).display !== 'none')
     .map(t => t.textContent.trim());
@@ -226,14 +231,23 @@ def test_o_desenho_e_em_contorno_em_todo_modelo(lido: dict[str, Any]) -> None:
 
 
 def test_o_ps_fica_no_meio_dos_analogicos(lido: dict[str, Any]) -> None:
-    folga = lido["ps"]["raio"] / 10
+    """O logo vem do desenho dos cartões (02/12/2026): a 518 px fica a 1,4 px para o lado e a
+    1,8 px para cima do meio dos analógicos; a folga é o dobro disso, 1/9 do raio do analógico."""
+    folga = lido["ps"]["raio"] / 9
     assert abs(lido["ps"]["dx"]) < folga and abs(lido["ps"]["dy"]) < folga, lido["ps"]
 
 
+GLIFO_AO_LADO_DA_PECA = {"ps": "o logo é a própria peça, sem tecla em volta",
+                         "mic": "nomeia a barra do mudo, logo abaixo, como nos cartões"}
+
+
 def test_nenhum_glifo_solto(lido: dict[str, Any]) -> None:
-    fora = [g for g in lido["glifo_fora"] if g not in ("ps", "mic")]
+    fora = [g for g in lido["glifo_fora"] if g not in GLIFO_AO_LADO_DA_PECA]
     assert fora == [], f"glifo fora da tecla: {fora}"
     assert lido["letra_solta"] == [], f"letra fora de glifo no desenho: {lido['letra_solta']}"
+    mic = lido["ao_lado"]["mic"]
+    assert abs(mic["dx"]) < 1 and mic["vao"] < mic["altura"], (
+        f"o glifo do microfone ficou solto, longe da barra do mudo: {mic}")
 
 
 def test_o_mapa_nao_rola(lido: dict[str, Any]) -> None:
