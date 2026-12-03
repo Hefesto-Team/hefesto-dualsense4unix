@@ -25,6 +25,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
+from hefesto_dualsense4unix.core import filtro_de_botao
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -67,6 +68,7 @@ class NavegacaoInterna:
         interna: bool = True,
         uso_geral: bool = True,
         relogio: Callable[[], float] = time.monotonic,
+        relogio_das_bordas: Callable[[], float] = time.time,
     ) -> None:
         self.ligada = bool(ligada)
         self.tipo = tipo if tipo in TIPOS else TIPO_INTERNA
@@ -75,7 +77,9 @@ class NavegacaoInterna:
         self._relogio = relogio
         self._lock = threading.Lock()
         self._foco_ate = float("-inf")
+        self._relogio_das_bordas = relogio_das_bordas
         self._vistos: dict[str, dict[str, int]] = {}
+        self._bordas_vistas: dict[str, int] = {}
         self._toques: dict[str, dict[str, int]] = {}
 
     @classmethod
@@ -155,8 +159,15 @@ class NavegacaoInterna:
             return botoes
         return botoes - (BOTOES_DE_QUEM_NAVEGA_O_PC if mouse_ligado else BOTOES_QUE_NAVEGAM)
 
-    def contar(self, apertos_por_uniq: Mapping[str, Mapping[str, int] | None]) -> None:
-        """Soma nos toques a diferença dos ``apertos`` de cada leitor.
+    def contar(
+        self,
+        apertos_por_uniq: Mapping[str, Mapping[str, int] | None],
+        bordas_por_uniq: Mapping[str, object] | None = None,
+        dono: object = None,
+    ) -> None:
+        """Soma nos toques os apertos novos de cada leitor: a diferença dos ``apertos`` ou, no
+        controle com filtro de tremor em ``dono`` (o store), os que o filtro deixa contar das
+        ``bordas`` novas.
 
         Só com a Interna agindo: fora da Interna a leitura só ressincroniza a base,
         e o R1 que saiu como Alt+Tab não vira aba depois. Um leitor reiniciado
@@ -167,6 +178,8 @@ class NavegacaoInterna:
             for uniq, apertos in apertos_por_uniq.items():
                 if not isinstance(apertos, Mapping):
                     continue
+                filtrados = self._os_que_o_filtro_conta(
+                    dono, uniq, (bordas_por_uniq or {}).get(uniq))
                 vistos = self._vistos.get(uniq, {})
                 toques = self._toques.setdefault(uniq, dict.fromkeys(TOQUES.values(), 0))
                 novos: dict[str, int] = {}
@@ -176,8 +189,27 @@ class NavegacaoInterna:
                     if not agindo or uniq not in self._vistos:
                         continue
                     antes = vistos.get(botao, 0)
-                    toques[nome] += agora - antes if agora >= antes else agora
+                    if filtrados is not None:
+                        toques[nome] += filtrados.get(botao, 0)
+                    else:
+                        toques[nome] += agora - antes if agora >= antes else agora
                 self._vistos[uniq] = novos
+
+    def _os_que_o_filtro_conta(
+        self, dono: object, uniq: str, bordas: object
+    ) -> dict[str, int] | None:
+        """Os apertos que o filtro de tremor do controle deixa contar, das bordas que ainda não
+        se leram; ``None`` sem bordas ou sem filtro, e aí vale a diferença do contador."""
+        if not isinstance(bordas, tuple) or (not bordas and uniq not in self._bordas_vistas):
+            return None
+        vista = self._bordas_vistas.get(uniq, 0)
+        if bordas and bordas[-1][0] < vista:
+            vista = 0
+        novas = [(nome, apertou, quando) for numero, nome, apertou, quando in bordas
+                 if numero > vista and nome in BOTOES_QUE_NAVEGAM]
+        if bordas:
+            self._bordas_vistas[uniq] = bordas[-1][0]
+        return filtro_de_botao.apertos_das_bordas(dono, uniq, novas, self._relogio_das_bordas())
 
     def toques(self, uniqs: Iterable[str] | None = None) -> dict[str, dict[str, int]]:
         """Os contadores de cada controle, que só sobem."""

@@ -46,10 +46,23 @@ DUALSENSE_ACC_RES_PER_G = 8192
 
 EIXO_MAX_HEFESTO = 255
 
+BORDAS_GUARDADAS = 64
+
+Borda = tuple[int, str, bool, float]
+
+
+def _instante_do(evento: Any) -> float:
+    """O carimbo que o kernel pôs no evento (o relógio de parede do evdev); sem ele, o de agora."""
+    sec, usec = getattr(evento, "sec", None), getattr(evento, "usec", None)
+    if isinstance(sec, int | float) and isinstance(usec, int | float):
+        return float(sec) + float(usec) / 1e6
+    return time.time()
+
 
 @dataclass
 class EvdevSnapshot:
-    """Snapshot imutável do estado lido via evdev."""
+    """Snapshot imutável do estado lido via evdev. ``bordas`` são as últimas ``BORDAS_GUARDADAS``
+    de aperto e soltura: ``(número que só sobe, botão, apertou, instante)``."""
 
     l2_raw: int = 0
     r2_raw: int = 0
@@ -59,6 +72,7 @@ class EvdevSnapshot:
     ry: int = 128
     buttons_pressed: frozenset[str] = field(default_factory=frozenset)
     apertos: dict[str, int] = field(default_factory=dict)
+    bordas: tuple[Borda, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1507,6 +1521,9 @@ class EvdevReader(_EvdevReconnectLoop):
         self._dpad_y = 0
         self._pressed: set[str] = set()
         self._apertos: dict[str, int] = {}
+        self._bordas: tuple[Borda, ...] = ()
+        self._bordas_contadas = 0
+        self._instante = 0.0
         self._active_dev: Any = None
         self._eixos: dict[int, EixoAbsoluto] = {}
         self._sintetizar_l2: bool = False
@@ -1543,6 +1560,7 @@ class EvdevReader(_EvdevReconnectLoop):
                 ry=self._snapshot.ry,
                 buttons_pressed=self._snapshot.buttons_pressed,
                 apertos=self._snapshot.apertos,
+                bordas=self._snapshot.bordas,
             )
 
 
@@ -1731,11 +1749,14 @@ class EvdevReader(_EvdevReconnectLoop):
                 if cru is not None:
                     posicoes[int(code)] = cru
         with self._lock:
+            self._instante = time.time()
             antes = self._snapshot.buttons_pressed
             for code, cru in posicoes.items():
                 self._handle_abs(code, cru, ecodes)
             for nome in sorted(botoes - self._pressed):
                 self._contar_o_aperto(nome)
+            for nome in sorted((self._pressed & set(self.BUTTON_MAP.values())) - botoes):
+                self._anotar_a_borda(nome, False)
             self._pressed = botoes | (self._pressed - set(self.BUTTON_MAP.values()))
             for nome in ("l2_btn", "r2_btn"):
                 self._sintetizar_gatilho(nome, int(nome in botoes))
@@ -1769,6 +1790,7 @@ class EvdevReader(_EvdevReconnectLoop):
 
     def _handle_event(self, event: Any, ecodes: Any) -> None:
         antes = self._snapshot.buttons_pressed
+        self._instante = _instante_do(event)
         if event.type == ecodes.EV_ABS:
             self._handle_abs(event.code, event.value, ecodes)
         elif event.type == ecodes.EV_KEY:
@@ -1839,6 +1861,8 @@ class EvdevReader(_EvdevReconnectLoop):
                     self._contar_o_aperto(name)
                 self._pressed.add(name)
             elif value == 0:
+                if name in self._pressed:
+                    self._anotar_a_borda(name, False)
                 self._pressed.discard(name)
             self._sintetizar_gatilho(name, value)
             self._sync_buttons_to_snapshot()
@@ -1885,20 +1909,32 @@ class EvdevReader(_EvdevReconnectLoop):
             self._pressed.add("dpad_right")
         for direcao in sorted(self._pressed - antes):
             self._contar_o_aperto(direcao)
+        for direcao in sorted(antes - self._pressed):
+            self._anotar_a_borda(direcao, False)
         self._sync_buttons_to_snapshot()
 
     def _contar_o_aperto(self, nome: str) -> None:
         """Uma borda de solto a apertado (O-BOTAO-CHEGA-AO-JOGO-COMO-ELE-E-01)."""
         self._apertos = {**self._apertos, nome: self._apertos.get(nome, 0) + 1}
+        self._anotar_a_borda(nome, True)
+
+    def _anotar_a_borda(self, nome: str, apertou: bool) -> None:
+        """Guarda a borda com o instante do evento que a trouxe, para quem filtra o tremor."""
+        self._bordas_contadas += 1
+        self._bordas = (
+            *self._bordas[-(BORDAS_GUARDADAS - 1):],
+            (self._bordas_contadas, nome, apertou, self._instante),
+        )
 
     def _sync_buttons_to_snapshot(self) -> None:
         self._snapshot = self._with(
-            buttons_pressed=frozenset(self._pressed), apertos=self._apertos
+            buttons_pressed=frozenset(self._pressed), apertos=self._apertos, bordas=self._bordas
         )
 
     def _with(self, **changes: Any) -> EvdevSnapshot:
         current = self._snapshot
-        fields = ("l2_raw", "r2_raw", "lx", "ly", "rx", "ry", "buttons_pressed", "apertos")
+        fields = ("l2_raw", "r2_raw", "lx", "ly", "rx", "ry", "buttons_pressed", "apertos",
+                  "bordas")
         values = {f: changes.get(f, getattr(current, f)) for f in fields}
         return EvdevSnapshot(**values)
 

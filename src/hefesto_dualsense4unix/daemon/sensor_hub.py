@@ -369,16 +369,25 @@ class SensorHub:
         passivo é a fonte do secundário sem co-op (o Nativo). Leitura pura:
         não registra demanda, quem mantém o reader vivo é a `entradas`.
         """
+        apertos = getattr(self._foto_do_gamepad(uniq), "apertos", None)
+        return dict(apertos) if isinstance(apertos, dict) else None
+
+    def bordas(self, uniq: str) -> tuple[Any, ...] | None:
+        """As bordas com instante do reader de gamepad de `uniq`, o par dos `apertos`; `None` sem
+        reader. Leitura pura, como a dos apertos."""
+        bordas = getattr(self._foto_do_gamepad(uniq), "bordas", None)
+        return bordas if isinstance(bordas, tuple) else None
+
+    def _foto_do_gamepad(self, uniq: str) -> Any:
         with self._lock:
             reader = self._gamepad.get(uniq)
         if reader is None:
             return None
         try:
-            apertos = getattr(reader.snapshot(), "apertos", None)
+            return reader.snapshot()
         except Exception as exc:
             logger.debug("sensor_hub_apertos_falhou", identity=uniq, err=str(exc))
             return None
-        return dict(apertos) if isinstance(apertos, dict) else None
 
     def hz_do_movimento(self, uniq: str) -> float | None:
         """Pacotes por segundo que o nó de movimento de `uniq` recebe AGORA."""

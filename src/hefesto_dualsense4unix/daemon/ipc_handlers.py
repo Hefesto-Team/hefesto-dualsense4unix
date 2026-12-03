@@ -5045,17 +5045,20 @@ class IpcHandlersMixin:
         nav = da_navegacao(self.daemon)
         if nav is None:
             raise ValueError("daemon sem suporte à Navegação Interna")
-        apertos = self._apertos_de_cada_controle()
-        nav.contar(apertos)
+        apertos, bordas = self._apertos_de_cada_controle()
+        nav.contar(apertos, bordas, getattr(self.daemon, "store", None))
         nav.declarar_foco(ativa)
         return {"status": "ok", "foco": nav.foco_vivo(), "toques": nav.toques(apertos)}
 
-    def _apertos_de_cada_controle(self) -> dict[str, dict[str, int] | None]:
-        """``uniq → apertos`` do leitor de cada controle: o do posto, os do co-op e os passivos (as
-        fontes do ``inputs`` do `state_full`).
+    def _apertos_de_cada_controle(
+        self,
+    ) -> tuple[dict[str, dict[str, int] | None], dict[str, tuple[Any, ...]]]:
+        """``uniq → apertos`` e ``uniq → bordas`` do leitor de cada controle: o do posto, os do
+        co-op e os passivos (as fontes do ``inputs`` do `state_full`).
 
-        O contador é o ``EvdevSnapshot.apertos`` (a borda de cada aperto). O passivo só se lê se o
-        hub já existe: quem o abre é o `state_full`.
+        O contador é o ``EvdevSnapshot.apertos`` (a borda de cada aperto) e as bordas, com o
+        instante de cada uma, são o que o filtro de tremor lê. O passivo só se lê se o hub já
+        existe: quem o abre é o `state_full`.
         """
         describe = getattr(self.controller, "describe_controllers", None)
         entradas: list[Any] = []
@@ -5065,6 +5068,7 @@ class IpcHandlersMixin:
         coop = self._coop_live_snapshots()
         hub = self._sensor_hub
         out: dict[str, dict[str, int] | None] = {}
+        bordas: dict[str, tuple[Any, ...]] = {}
         for entrada in entradas:
             if not isinstance(entrada, dict) or not entrada.get("connected"):
                 continue
@@ -5081,10 +5085,16 @@ class IpcHandlersMixin:
             elif hub is not None:
                 with contextlib.suppress(Exception):
                     out[uniq] = hub.apertos(uniq)
+                    lidas = getattr(hub, "bordas", lambda _u: None)(uniq)
+                    if isinstance(lidas, tuple):
+                        bordas[uniq] = lidas
                 continue
             apertos = getattr(snap, "apertos", None)
             out[uniq] = dict(apertos) if isinstance(apertos, dict) else None
-        return out
+            lidas = getattr(snap, "bordas", None)
+            if isinstance(lidas, tuple):
+                bordas[uniq] = lidas
+        return out, bordas
 
     def _navegacao_payload(self) -> dict[str, Any] | None:
         """O bloco ``navegacao`` do `state_full`: ``{interna_ligada, tipo, foco}``."""
