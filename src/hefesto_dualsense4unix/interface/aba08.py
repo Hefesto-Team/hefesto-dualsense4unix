@@ -2498,6 +2498,12 @@ SCRIPT_DA_SECAO_DO_RADIO = r"""
     document.addEventListener('click', function(ev){
       if(perto(ev, '.ferramentas .btn[aria-disabled="true"]')){ ev.preventDefault(); ev.stopImmediatePropagation(); }
     }, true);
+    ['mouseover', 'focusin'].forEach(function(quando){
+      document.addEventListener(quando, function(ev){
+        var b = perto(ev, '.ferramentas .btn.usar-como');
+        if(b) b.title = b.getAttribute('aria-disabled') === 'true' ? b.dataset.dicaApagado : b.dataset.dicaAceso;
+      }, true);
+    });
     document.addEventListener('click', function(ev){
       var mover = perto(ev, '.dicas .cd-botao[data-destino]');
       if(mover) perguntar(moldeDe(mover.dataset.alvo, mover.dataset.destino));
