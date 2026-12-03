@@ -57,18 +57,16 @@ def test_nenhum_ponto_de_interrogacao_nem_o_i_nos_titulos_cartoes_e_janelas(
 @pytest.mark.parametrize("arquivo", ARQUIVOS)
 def test_os_titulos_levam_a_dica_no_hover(arquivo: pathlib.Path) -> None:
     """Prova da D-1510-O-PORQUE-DO-CARTAO-VAI-A-DICA-DO-TITULO. O rótulo «Dispositivos
-    conectados» saiu do desenho em 02/12/2026: onde ainda existe, leva a dica."""
+    conectados» saiu do desenho e do publicado em 02/12/2026."""
     doc = _doc(arquivo)
     assert re.search(
         r'<label class="quadro-titulo"[^>]*data-dica="[^"]+"[^>]*>Gestão de controles<', doc
     ), "a Gestão de controles perdeu a dica do título"
-    if "Dispositivos conectados" in doc:
-        assert re.search(r'data-dica="[^"]+"[^>]*>Dispositivos conectados<', doc), (
-            "«Dispositivos conectados» perdeu a dica do título")
+    assert "Dispositivos conectados" not in doc, "o rótulo de antes voltou à página"
     janelas = re.findall(r'<span class="tn-tit"( data-dica="[^"]+")?[^>]*>', doc)
-    esperadas = (6 + ('id="acionador"' in doc) + ('id="testar-controle"' in doc)
-                 + ('id="diagnostico"' in doc) + ('id="descobrir-a-faixa"' in doc))
-    assert len(janelas) == esperadas, (
+    for janela in ("acionador", "testar-controle", "diagnostico", "descobrir-a-faixa"):
+        assert f'id="{janela}"' in doc, f"a janela «{janela}» sumiu da página"
+    assert len(janelas) == 10, (
         f"as cinco janelas de mapear, a grade de tipos, a do acionador, a do teste do "
         f"controle, a do diagnóstico e a do «Descobrir a faixa»: {len(janelas)}")
     assert sum(1 for j in janelas if j) == 5, "uma janela de mapear ficou sem a dica no título"

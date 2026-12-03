@@ -191,6 +191,6 @@ def test_a_linha_do_adaptador_cabe_no_desenho(nome: str, tamanho: tuple[int, int
 @skip_sem_gi_real
 @pytest.mark.parametrize("tamanho", TAMANHOS, ids=lambda t: f"{t[0]}px")
 def test_a_linha_do_adaptador_cabe_na_pagina_publicada(tamanho: tuple[int, int]) -> None:
-    if MARCA_DO_CABECALHO not in PUBLICADA.read_text(encoding="utf-8"):
-        pytest.skip("o publicado da 08 ainda é o de antes; o `--publicar` é da costura")
+    assert MARCA_DO_CABECALHO in PUBLICADA.read_text(encoding="utf-8"), (
+        "o publicado da 08 perdeu o cabeçalho do adaptador em linha")
     _conferir(PUBLICADA, tamanho, "a-foto-do-usuario")

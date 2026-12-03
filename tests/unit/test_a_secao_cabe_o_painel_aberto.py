@@ -212,3 +212,35 @@ def test_mordida_com_o_titulo_de_volta_o_miolo_rola_mais_na_baixa() -> None:
     prepara = PREPARA_O_AR.replace("  return 'ok';", COM_O_TITULO, 1)
     f = _no_webkit(MOCKUP, 0, prepara=prepara, mede=MEDE_O_AR, tamanho=BAIXA)
     assert f["titulo"] is True and f["miolo_rola"] > sem["miolo_rola"], (f, sem)
+
+
+SO_UM_ADAPTADOR = r"""
+  [...document.querySelectorAll('.radio .sala > .lugar')].slice(1).forEach(l => l.remove());
+  [...document.querySelectorAll('.radio .ar-grupo[data-grupo]')].slice(1).forEach(g => g.remove());
+  window.dispatchEvent(new Event('resize'));
+  return 'ok';"""
+MEDE_A_SALA = r"""
+(function(){
+  const m = document.querySelector('.miolo');
+  return JSON.stringify({
+    caixas: document.querySelectorAll('.radio .sala > .lugar').length,
+    miolo_rola: m.scrollHeight - m.clientHeight,
+    pagina_rola: document.documentElement.scrollHeight - innerHeight,
+  });
+})()
+"""
+
+
+@pytest.mark.parametrize("tamanho", [(1212, 809), (1512, 860), (1920, 1000)],
+                         ids=lambda t: f"{t[0]}x{t[1]}")
+def test_com_um_adaptador_so_a_secao_do_radio_nao_rola(tamanho: tuple[int, int]) -> None:
+    """A rolagem do miolo vale para a sala com três adaptadores, todos abertos (o desenho 2A de
+    02/12/2026); com um adaptador só, a seção do Rádio cabe inteira e nada rola.
+    MORDIDA: com os três adaptadores da página, a 1212 por 809, o miolo rola."""
+    prepara = PREPARA_O_AR.replace("  return 'ok';", SO_UM_ADAPTADOR, 1)
+    f = _no_webkit(MOCKUP, 0, prepara=prepara, mede=MEDE_A_SALA, tamanho=tamanho)
+    assert f["caixas"] == 1, f
+    assert f["miolo_rola"] <= 0 and f["pagina_rola"] <= 0, f
+    if tamanho == (1212, 809):
+        todos = _no_webkit(MOCKUP, 0, prepara=PREPARA_O_AR, mede=MEDE_A_SALA, tamanho=tamanho)
+        assert todos["caixas"] >= 3 and todos["miolo_rola"] > 0, todos
