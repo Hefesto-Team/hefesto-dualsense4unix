@@ -251,7 +251,7 @@ def test_a_variavel_que_pinta_sai_da_crua_pela_conta_do_dono() -> None:
     import sys
 
     sys.path.insert(0, str(RAIZ / "scripts"))
-    from gerar_cores_do_dualsense import legivel
+    from gerar_cores_do_dualsense import a_que_pinta
 
     folha = _folha(_pagina())
     assert folha, "a página não publica folha nenhuma"
@@ -269,7 +269,7 @@ def test_a_variavel_que_pinta_sai_da_crua_pela_conta_do_dono() -> None:
                 continue
             conferidas += 1
             limpo = cru.replace("\\#", "#")
-            esperado = legivel(limpo)
+            esperado = a_que_pinta(zona, limpo)
             if pinta.replace("\\#", "#").lower() != esperado.lower():
                 divergem.append(
                     f"{ident}.{zona}: pinta {pinta!r} e a conta do dono sobre "
