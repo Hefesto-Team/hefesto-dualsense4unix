@@ -17,8 +17,9 @@ if [ -n "${SUITE_SOB_DBUS_PROPRIO:-}" ]; then
   done
   _bus="$(mktemp -d "${TMPDIR:-/tmp}/suite-bus-XXXXXX")" || exit 2
   servicos_sem_portal "$_bus"
+  mkdir -m 700 "$_bus/r" || exit 2
   if [ -n "${XDG_DATA_HOME+x}" ]; then _volta=(XDG_DATA_HOME="$XDG_DATA_HOME"); else _volta=(-u XDG_DATA_HOME); fi
-  env XDG_DATA_HOME="$_bus" dbus-run-session -- env -u SUITE_SOB_DBUS_PROPRIO "${_volta[@]}" \
+  env XDG_DATA_HOME="$_bus" XDG_RUNTIME_DIR="$_bus/r" dbus-run-session -- env -u SUITE_SOB_DBUS_PROPRIO "${_volta[@]}" \
     xvfb-run -a bash "$RAIZ/scripts/${BASH_SOURCE[0]##*/}" "$@"
   _rc=$?
   rm -rf "$_bus"
