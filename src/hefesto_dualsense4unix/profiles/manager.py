@@ -2936,6 +2936,21 @@ def fator_da_unidade(
     return None if mult is None else mult / base
 
 
+def peca_com_forca_propria(rumble: Any) -> bool:
+    """A peça escolheu força própria: o bloco ``rumble`` tem ``policy`` escrita e legível.
+
+    O mesmo predicado vale para o bloco carregado (``ControllerRumbleOverride``) e para o
+    dicionário cru do arquivo; as barras dos motores, a háptica e os efeitos não contam."""
+    if isinstance(rumble, dict):
+        policy, custom = rumble.get("policy"), rumble.get("custom_mult")
+    else:
+        policy, custom = getattr(rumble, "policy", None), getattr(rumble, "custom_mult", None)
+    try:
+        return _mult_da_vibracao(policy, custom) is not None
+    except (TypeError, ValueError):
+        return False
+
+
 def _controllers_to_rumble_scales(
     controllers: dict[str, ControllerOverrides] | None,
     global_rumble: Any | None = None,
@@ -2946,12 +2961,7 @@ def _controllers_to_rumble_scales(
     custom_global = getattr(global_rumble, "custom_mult", None)
     base = _mult_da_vibracao(policy_global, custom_global)
     for uniq, cfg in (controllers or {}).items():
-        if cfg.rumble is None:
-            continue
-        campos = cfg.rumble.model_fields_set
-        if "policy" not in campos:
-            continue
-        if _mult_da_vibracao(cfg.rumble.policy, cfg.rumble.custom_mult) is None:
+        if cfg.rumble is None or not peca_com_forca_propria(cfg.rumble):
             continue
         if base is None or base <= 0.0:
             logger.info(
@@ -3303,6 +3313,7 @@ __all__ = [
     "o_carimbo_leva_o_modo",
     "o_freestyle_manda",
     "os_perfis_de_escolher",
+    "peca_com_forca_propria",
     "perfil_no_formato_da_aba_jogar",
     "pontes_do_som_do_daemon",
     "resolve_key_bindings",
