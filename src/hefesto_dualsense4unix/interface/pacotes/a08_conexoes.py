@@ -143,6 +143,22 @@ def _censo(recarregar: bool = False) -> Any:
     return _CENSO
 
 
+_NOS_QUE_PEDIRAM_O_CENSO: set[str] = set()
+
+
+def _aparelho_no_censo(no: str) -> Any:
+    """O aparelho do censo no nó `no`; o nó que o censo não conhece (ligado com a janela aberta)
+    pede uma releitura em fundo, uma vez por nó, e a próxima volta já o vê."""
+    censo = _censo()
+    if censo is None or not no:
+        return None
+    aparelho = censo.aparelho(no)
+    if aparelho is None and no not in _NOS_QUE_PEDIRAM_O_CENSO:
+        _NOS_QUE_PEDIRAM_O_CENSO.add(no)
+        em_fundo.em_fundo("censo", _ler_o_censo_agora, 0.0)
+    return aparelho
+
+
 def _logica_do_mapa() -> Any:
     """O rascunho do gabinete DO USUÁRIO — `LogicaDoMapa` sobre o que o usuário declarou."""
     global _LOGICA
@@ -215,8 +231,7 @@ def _lido_do_kernel(no: str) -> str:
         from hefesto_dualsense4unix.integrations.censo_do_barramento import GRAU_LIDO
     except Exception:
         return ""
-    censo = _censo()
-    aparelho = censo.aparelho(no) if censo is not None and no else None
+    aparelho = _aparelho_no_censo(no)
     if aparelho is None or getattr(aparelho, "grau", "") != GRAU_LIDO:
         return ""
     return str(getattr(aparelho, "especie", "") or "")
@@ -224,15 +239,13 @@ def _lido_do_kernel(no: str) -> str:
 
 def _produto_do_no(no: str) -> str:
     """O nome que o aparelho dá de si (o `produto` do censo), ou `""`: é NOME, nunca tipo."""
-    censo = _censo()
-    aparelho = censo.aparelho(no) if censo is not None and no else None
+    aparelho = _aparelho_no_censo(no)
     return str(getattr(aparelho, "produto", "") or "").strip()
 
 
 def _e_um_receptor(no: str) -> bool:
     """O censo reconheceu este nó como receptor 2.4G de teclado e mouse?"""
-    censo = _censo()
-    aparelho = censo.aparelho(no) if censo is not None and no else None
+    aparelho = _aparelho_no_censo(no)
     return bool(getattr(aparelho, "receptor", False))
 
 
@@ -4199,7 +4212,7 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
             sem_faixa=sem_faixa,
             selo=faixas_do_ar.Selo(selo[0], selo[1]) if selo else None,
             nota=selo[2] if selo else ""),
-            _rotulo_do_vizinho(viz, nome, procedencia, glifo)))
+            _rotulo_do_vizinho(viz, nome, procedencia, glifo, sub)))
     return saida
 
 
@@ -4229,15 +4242,17 @@ def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
             f'{_ic(glifo_do_tipo(tipo))}</div>')
 
 
-def _rotulo_do_vizinho(viz: dict[str, Any], nome: str, procedencia: str, glifo: str) -> str:
-    """Só o ícone, que é o botão do «O que é?»; o nome mora no tooltip e no `aria-label`."""
-    dica = _x({
+def _rotulo_do_vizinho(viz: dict[str, Any], nome: str, procedencia: str, glifo: str,
+                       sub: str = "") -> str:
+    """Só o ícone, que é o botão do «O que é?»; o nome e a banda («Receptor 2,4G · descoberto»)
+    moram no tooltip, como no Wi-Fi, e o nome no `aria-label`."""
+    dica = (f"{sub}\n" if sub else "") + ({
         "do_usuario": f"{nome}: canal que o sistema não diz. Toque para trocar.",
         "lido": f"{nome}, lido pelo computador. Toque para trocar.",
         "equivale": f"{nome} Toque para dizer o que é.",
         "produto": f"{nome}. Toque para dizer o que é.",
     }.get(procedencia, "Rádio sem nome. Toque para dizer o que é."))
-    return (f'<div class="ar-rot"><button class="rotulo vizinho" title="{dica}" '
+    return (f'<div class="ar-rot"><button class="rotulo vizinho" title="{_x(dica)}" '
             f'aria-label="{_x(nome)}" data-gesto="vizinho-o-que-e" data-alvo="{_x(viz["id"])}">'
             f'{_ic(glifo)}</button></div>')
 

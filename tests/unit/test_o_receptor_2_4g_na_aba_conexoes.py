@@ -95,9 +95,16 @@ def test_o_receptor_sem_faixa_diz_que_nao_foi_descoberto_e_traz_o_botao_descobri
 
 
 def test_o_receptor_com_a_faixa_medida_pinta_a_banda_e_diz_descoberto() -> None:
+    """A faixa medida se pinta, e a dica do ícone diz «descoberto», como a do Wi-Fi diz a banda
+    (O-RECEPTOR-DESCOBERTO-SE-DIZ-NA-DICA-DO-ICONE-01, 04/12/2026: a palavra não chegava a lugar
+    nenhum, e esta régua não a conferia).
+
+    MORDIDA (04/12/2026, md5 conferido): sem o ``sub`` no ``_rotulo_do_vizinho`` → reprova."""
     html = a08.html_dos_canais(_cena([_receptor("aaaa:bbbb", "teclado", banda=[18, 35])]))
     linha = _linha(html, "aaaa:bbbb")
     assert linha.count('class="b"') >= 17 and "receptor-descobrir" not in linha
+    dica = re.search(r'class="rotulo vizinho" title="([^"]*)"', linha)
+    assert dica and dica.group(1).startswith("Receptor 2,4G · descoberto\n"), linha[:400]
 
 
 def test_o_selo_do_teclado_diz_as_teclas_presas_e_o_do_mouse_diz_sem_falhas() -> None:
@@ -530,3 +537,28 @@ def test_o_mockup_traz_o_exemplo_do_desenho_do_receptor() -> None:
     raiz = Path(__file__).resolve().parents[2]
     pagina = (raiz / "mockup/08-conexoes.html").read_text(encoding="utf-8")
     assert 'data-gesto="receptor-descobrir"' in pagina and "3 teclas presas" in pagina
+
+
+def test_o_aparelho_ligado_com_a_janela_aberta_rele_o_censo(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """O nó que o censo não conhece (o pendrive ligado com a janela aberta) pede uma releitura em
+    fundo, uma vez por nó, e a volta seguinte já lê o kernel; antes, o censo era lido uma vez por
+    processo e o pendrive novo caía no ar como rádio sem nome
+    (O-CENSO-SE-RELE-QUANDO-CHEGA-UM-APARELHO-NOVO-01, 04/12/2026).
+
+    MORDIDA (04/12/2026, md5 conferido): sem o pedido de releitura em ``_aparelho_no_censo``,
+    o pendrive segue sem leitura → reprova."""
+    pendrive = SimpleNamespace(grau=censo_do_barramento.GRAU_LIDO, especie="Armazenamento",
+                               produto="Pendrive", receptor=False)
+    leituras: list[int] = []
+    fresco = SimpleNamespace(aparelho=lambda no: pendrive if no == "/sys/novo/3-1" else None)
+    monkeypatch.setattr(a08, "_CENSO", SimpleNamespace(aparelho=lambda no: None))
+    monkeypatch.setattr(a08, "_NOS_QUE_PEDIRAM_O_CENSO", set())
+    monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
+    monkeypatch.setattr(censo_do_barramento, "ler_o_barramento",
+                        lambda: leituras.append(1) or fresco)
+    assert a08._lido_do_kernel("/sys/novo/3-1") == ""
+    assert a08._lido_do_kernel("/sys/novo/3-1") == "Armazenamento"
+    for _ in range(3):
+        a08._lido_do_kernel("/sys/sem/9-9")
+    assert len(leituras) == 2, "cada nó desconhecido pede o censo uma vez só"
