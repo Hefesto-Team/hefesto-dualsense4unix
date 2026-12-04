@@ -238,6 +238,7 @@ def _doctor(
         "  *) exit 1 ;;\n"
         "esac",
     )
+    _bin(fake, "apt-cache", f'printf "  Candidate: %s\\n" "{pipewire}"')
     res = subprocess.run(
         ["bash", "-c", 'set --; source "$DOCTOR_SH"; check_pipewire_cura_do_metadata; true'],
         capture_output=True,
@@ -264,9 +265,12 @@ class TestODoctor:
         assert "o da distro" in saida
 
     def test_o_do_ubuntu_avisa_e_aponta_o_apt_da_distro(self, tmp_path: Path) -> None:
+        """Sem a 1.6.9 no apt, a frase não promete o ``apt upgrade``
+        (O-DOCTOR-SO-PROMETE-O-APT-UPGRADE-DO-PIPEWIRE-QUE-O-APT-TEM-01)."""
         saida = _doctor(tmp_path, PW_DO_POP, distro="ubuntu")
         assert saida.startswith("[WARN]"), saida
-        assert "a cura vem da distro: sudo apt upgrade" in saida
+        assert "a cura chega com uma versão mais nova da distro" in saida, saida
+        assert "apt upgrade" not in saida, saida
         assert "receita-backport-pipewire.md" not in saida
 
     @pytest.mark.parametrize("numero", ["1.6.9-0~hefesto24.04.1", "1.6.9", "1.7.0", "1:1.6.10-1"])
