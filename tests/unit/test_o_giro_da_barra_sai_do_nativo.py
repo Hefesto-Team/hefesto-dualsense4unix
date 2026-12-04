@@ -197,3 +197,74 @@ def test_o_ps_segurado_pelo_laco_suspende_fora_do_nativo_e_cala_no_nativo(
         assert (daemon._emulation_suppressed, avisos) == (False, []), avisos
     else:
         assert (daemon._emulation_suppressed, avisos) == (True, [True]), avisos
+
+
+class _LeitorDoLaco:
+    """O leitor evdev de mentira; o que perdeu o nó segue com o último retrato, como o real."""
+
+    def __init__(self) -> None:
+        self.de_pe = True
+        self.botoes: frozenset[str] = frozenset()
+
+    def is_available(self) -> bool:
+        return self.de_pe
+
+    def snapshot(self) -> SimpleNamespace:
+        return SimpleNamespace(buttons_pressed=self.botoes)
+
+
+class _HubDoLaco:
+    def __init__(self, leitores: dict[str, _LeitorDoLaco]) -> None:
+        self._gamepad = leitores
+
+    def entradas(self, uniq: str) -> dict[str, Any] | None:
+        leitor = self._gamepad.get(uniq)
+        return None if leitor is None else {"buttons": sorted(leitor.snapshot().buttons_pressed)}
+
+
+_P1, _P2 = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
+
+
+@pytest.mark.parametrize("fonte", ["posto", "coop", "passivo"])
+@pytest.mark.parametrize("perde_o_no", [False, True], ids=["lido", "sem-o-no"])
+def test_o_ps_segurado_sai_pelo_controle_que_o_segura_em_toda_fonte_do_laco(
+    monkeypatch: pytest.MonkeyPatch, fonte: str, perde_o_no: bool,
+) -> None:
+    """A saída arma no P2 do co-op e do passivo como no P1, e o leitor sem o nó não a dispara.
+
+    MORDIDAS: o ``lido`` só do primeiro controle da mão deixa o P2 sem saída; o ``lido`` sempre
+    verdadeiro deixa o retrato velho do leitor que perdeu o nó disparar.
+    """
+    from hefesto_dualsense4unix.daemon.subsystems import poll
+    from hefesto_dualsense4unix.integrations.hotkey_daemon import HotkeyManager, quem_faz_o_gesto
+
+    monkeypatch.setattr(poll, "observar_o_gesto_da_vaga", lambda *_a: None)
+    quem = _P1 if fonte == "posto" else _P2
+    leitor, outro = _LeitorDoLaco(), _LeitorDoLaco()
+    jogadores = {_P2: SimpleNamespace(reader=leitor)} if fonte == "coop" else {}
+    feitos: list[str | None] = []
+    daemon = SimpleNamespace(
+        controller=SimpleNamespace(
+            primary_uniq=_P1, alvos_conectados=lambda: {"a": _P1, "b": _P2},
+            _evdev=leitor if fonte == "posto" else outro),
+        _coop_manager=SimpleNamespace(
+            _players=jogadores,
+            live_snapshots=lambda: {m: j.reader.snapshot() for m, j in jogadores.items()},
+            numeros_de_jogador=lambda: dict.fromkeys(jogadores, 2)),
+        _garantir_sensor_hub=lambda: _HubDoLaco({_P2: leitor} if fonte == "passivo" else {}),
+        _hotkey_manager=HotkeyManager(on_saida=lambda: feitos.append(quem_faz_o_gesto())),
+    )
+
+    def tique(t: float) -> None:
+        poll.observar_os_atalhos(daemon, poll.evdev_buttons_once(daemon), now=t)
+
+    tique(0.0)
+    leitor.botoes = frozenset({"ps"})
+    if perde_o_no:
+        leitor.de_pe = False
+    t = 1 / 60
+    while t < 2.5:
+        tique(t)
+        t += 1 / 60
+
+    assert feitos == ([] if perde_o_no else [quem]), (fonte, feitos)
