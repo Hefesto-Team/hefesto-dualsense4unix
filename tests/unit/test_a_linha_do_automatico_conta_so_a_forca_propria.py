@@ -60,3 +60,21 @@ def test_a_aba_e_o_produto_leem_o_mesmo_predicado(da_peca: dict[str, Any]) -> No
     assert peca_com_forca_propria(da_peca) == peca_com_forca_propria(carregado)
     acende = bool(a05._ressalva_da_mesa(_perfil(da_peca), MESA))
     assert acende == peca_com_forca_propria(da_peca) == bool(_puladas(da_peca))
+
+
+def test_a_mesa_de_quatro_conta_so_quem_escolheu_forca_nas_duas_grafias() -> None:
+    """P1 a P4 no cabo e no rádio: conta a força própria da mesa, e o produto pula as mesmas."""
+    mesa = [{"pref": f"p{n}", "uniq": f"aa:bb:cc:00:00:0{n}"} for n in range(1, 5)]
+    da_peca = {"aabbcc000001": SO_O_MOTOR, "aa:bb:cc:00:00:02": COM_FORCA,
+               "aabbcc000003": {**SO_A_HAPTICA, "policy": "custom", "custom_mult": 0.5},
+               "aabbcc000009": COM_FORCA}
+    perfil = {"rumble": {"policy": "auto"},
+              "controllers": {k: {"rumble": v} for k, v in da_peca.items()}}
+    assert "de 2 controle(s)" in a05._ressalva_da_mesa(perfil, mesa)
+    controles = {k.replace(":", ""): ControllerOverrides.model_validate({"rumble": v})
+                 for k, v in da_peca.items()}
+    with structlog.testing.capture_logs() as registros:
+        _controllers_to_rumble_scales(controles, RumbleConfig(policy="auto"))
+    assert sorted(r["uniq"] for r in registros
+                  if r.get("event") == "escala_de_vibracao_pulada_base_movel") == [
+        "aabbcc000002", "aabbcc000003", "aabbcc000009"]
