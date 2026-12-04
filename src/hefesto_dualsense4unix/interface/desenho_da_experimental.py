@@ -1481,11 +1481,11 @@ PEDACOS_DO_AGORA = ("conexoes", "controle", "nivel", "clima", "perfil", "linhas"
 GESTO_DO_CONTROLE_VIVO = "controle-vivo-da-modificacao"
 NIVEL_MAXIMO = 10
 SEM_VALOR = "—"
-DICA_DO_PARAR = "Todos os aparelhos a zero na hora. O nível e o perfil ficam guardados."
+DICA_DO_PARAR = "A extensão para na hora. Os ajustes ficam guardados."
 GESTO_DO_PARAR = "parar-tudo-da-modificacao"
 GESTO_DA_CHAVE_DA_EXTENSAO = "chave-da-modificacao"
-DICA_DA_CHAVE_LIGADA = "Ligada. Desligar põe todos os aparelhos a zero e os deixa assim."
-DICA_DA_CHAVE_DESLIGADA = "Desligada: todos os aparelhos ficam a zero. Ligar volta a agir."
+DICA_DA_CHAVE_LIGADA = "Ligada. Desligar faz a extensão parar na hora e ficar parada."
+DICA_DA_CHAVE_DESLIGADA = "Desligada: a extensão fica parada. Ligar volta a agir."
 PALAVRA_DO_ESTADO = {"ligado": "Ligado", "procurando": "Procurando", "desligado": "Desligado",
                      "falhou": "Falhou", "esperando": "Esperando o aceite"}
 COR_DO_ESTADO = {"ligado": "verde", "procurando": "amarelo", "desligado": "mudo",

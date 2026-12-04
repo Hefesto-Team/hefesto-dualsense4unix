@@ -144,7 +144,7 @@ _LER = """(function(){
   return JSON.stringify({aba: rot.textContent, rotulo: getComputedStyle(rot).opacity,
     cor: ponto ? ponto.backgroundColor : null,
     largura: ponto ? parseFloat(ponto.width) : 0, altura: ponto ? parseFloat(ponto.height) : 0,
-    alvo: b ? b.getBoundingClientRect().height : 0,
+    alvo: b ? Math.min(b.getBoundingClientRect().height, b.getBoundingClientRect().width) : 0,
     dentro: b ? rot.contains(b) : false,
     opac: lista ? getComputedStyle(lista.closest('.mj-da-chave') || lista).opacity : null,
     repete: linhas.filter(r => nomes.includes(r)), mexivel: sel ? !sel.disabled : null});
