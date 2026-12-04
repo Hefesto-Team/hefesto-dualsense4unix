@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.core import uma_mao
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
+from hefesto_dualsense4unix.daemon.subsystems.big_picture import BigPicture
 from hefesto_dualsense4unix.daemon.subsystems import dsu, gamepad
 from hefesto_dualsense4unix.daemon.subsystems import mouse as sub
 from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
@@ -36,6 +37,7 @@ from hefesto_dualsense4unix.mods.porta import (
     CODE_NAO_ESCREVEU,
     CODE_O_JOGO_ESCREVE,
     CODE_SEM_PERMISSAO,
+    Apelidos,
     Porta,
 )
 from hefesto_dualsense4unix.testing import FakeController
@@ -167,7 +169,7 @@ def _pela_porta(curto: Path, cena: _Cena, roteiro: Callable[[Porta, Pedir, Any],
         dele = (lambda: sub.ServicoDeUmaMao(cena.servico)) if servico == "o da cena" else servico
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                       o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UM,
-                      servico_de_uma_mao=dele)
+                      servico_de_uma_mao=dele, apelidos=Apelidos(b"chave-do-motor"))
         await porta.iniciar()
         porta.registrar("ficha-a", "ext-a", os.getpid(), list(permissoes))
         porta.registrar("ficha-b", "ext-b", os.getpid(), [PEDIR])
@@ -314,6 +316,9 @@ def test_a_resposta_diz_o_teto_do_laco_e_os_botoes_fisicos(curto: Path, cena: _C
                 "botoes": {"dpad_down": "BTN_LEFT", "dpad_left": "KEY_SPACE"},
                 "auto_clique": {"botao": "l2", ACAO: "BTN_LEFT", "inicio_cps": 4,
                                 "teto_cps": 30, "ate_o_teto_ms": 3000}}}, feito
+        acima = await pedir("uma_mao.ligar", _ligar(
+            auto_clique={"inicio_cps": 50, "teto_cps": 120, "ate_o_teto_ms": 3000}))
+        assert acima["result"]["valendo"]["auto_clique"]["inicio_cps"] == 30, acima
         sem_nada = await pedir("uma_mao.ligar", _ligar())
         assert sem_nada["result"]["valendo"] == {
             "ate_ms": 1500, "cursor": {"analogico": "r3_direcao", "velocidade": 6},
@@ -336,6 +341,27 @@ def test_o_analogico_da_mao_move_o_cursor_e_o_outro_nao(
     andou = [v for n, v in cena.mouse() if n == "REL_X"]
     assert andou and all(v > 0 for v in andou), "o analógico da mão não levou o cursor à direita"
     assert not [e for e in cena.mouse() if e[0] in ("REL_WHEEL", "REL_HWHEEL")]
+
+
+def test_a_velocidade_do_pedido_leva_o_cursor_no_par_que_nasce_e_no_que_renova(
+    cena: _Cena,
+) -> None:
+    """``cursor.velocidade`` 12 leva o cursor mais longe que 2, no par que nasce com o pedido e
+    no pedido que renova com outra velocidade; a velocidade da Navegação (6) não vale."""
+    def andou(**params: Any) -> int:
+        cena.limpar()
+        cena.pedir(**params)
+        for _ in range(30):
+            cena.tique(raw_rx=255)
+        return sum(v for n, v in cena.mouse() if n == "REL_X")
+
+    devagar = andou(cursor={"velocidade": 2})
+    renovado = andou(cursor={"velocidade": 12})
+    uma_mao.UMA_MAO.soltar()
+    cena.tique()
+    assert cena.uinput.de_pe == 0
+    nasceu = andou(cursor={"velocidade": 12})
+    assert 0 < devagar < renovado and devagar < nasceu, (devagar, renovado, nasceu)
 
 
 def test_o_mapa_aceita_todo_botao_menos_o_gatilho_da_mao_o_ps_e_os_analogicos() -> None:
@@ -711,7 +737,9 @@ async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
     cena: _Cena, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """O laço de produção: sem pedido, o mouse e o teclado do computador agem; com o pedido
-    valendo, só o motor age; a pausa solta e fecha o par, a volta o reabre e a parada o fecha."""
+    valendo, só o motor age, e o Big Picture que navega com a Steam na frente solta o que tomava e
+    deixa o botão ao motor, como no modo de controle virtual; a pausa solta e fecha o par, a volta
+    o reabre e a parada o fecha."""
     monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
     monkeypatch.setattr(uma_mao.UMA_MAO, "relogio", time.monotonic)
     monkeypatch.setattr(sub, "_agora", time.monotonic)
@@ -731,6 +759,10 @@ async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
     daemon._dispatch_mouse_emulation = lambda *_a: feito.append("mouse")  # type: ignore[method-assign]
     daemon._dispatch_keyboard_emulation = lambda *_a: feito.append("teclado")  # type: ignore[method-assign]
     daemon._prime_keyboard_emulation = lambda *_a: feito.append("calado")  # type: ignore[method-assign]
+    do_big_picture: list[frozenset[str]] = []
+    daemon._big_picture = BigPicture(ligado=True, teclado=lambda: types.SimpleNamespace(
+        start=lambda: True, stop=lambda: None, dispatch=do_big_picture.append))
+    daemon._big_picture.agindo = lambda _d: True  # type: ignore[method-assign]
     dele = sub.ServicoDeUmaMao(daemon)
     pedido = uma_mao.ler(
         {MAO: "direita", "ate_ms": 2000, "botoes": {"cross": "KEY_SPACE"}, "auto_clique": AUTO},
@@ -747,6 +779,7 @@ async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
     try:
         await ate(lambda: feito.count("mouse") >= 3 and "teclado" in feito,
                   "sem pedido, o mouse e o teclado do computador não agiram")
+        assert frozenset({"cross"}) in do_big_picture, "o Big Picture de mentira não navegou"
         assert dele.abrir(pedido)
         uma_mao.UMA_MAO.pedir("ext-a", pedido)
         await ate(lambda: ("BTN_LEFT", 1) in cena.mouse() and ("KEY_SPACE", 1) in cena.teclado(),
@@ -754,6 +787,7 @@ async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
         feito.clear()
         await ate(lambda: feito.count("calado") >= 5, "o teclado do computador não foi calado")
         assert set(feito) == {"calado"}, f"com o modo valendo o computador agiu: {set(feito)}"
+        assert do_big_picture[-1] == frozenset(), "o Big Picture seguiu com o Enter do motor"
         uma_mao.UMA_MAO.pedir("ext-a", pedido)
         daemon._paused = True
         await ate(lambda: cena.uinput.de_pe == 0 and cena.apertados() == set(),
