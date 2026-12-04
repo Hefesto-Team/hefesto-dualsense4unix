@@ -887,7 +887,7 @@ _DEPS_DE_SISTEMA=(
     "alsa-ucm|importante|arquivo:/usr/share/alsa/ucm2/ucm.conf|a vibração dos jogos da Sony pelo DualSense no cabo não chega: sem o UCM do sistema a placa do controle não abre pelo perfil HiFi"
     "bluez|importante|cmd:bluetoothctl,btmgmt|parear pelo rádio, conferir o bond e o diagnóstico de Bluetooth param de funcionar"
     "usbutils|importante|cmd:lsusb|o diagnóstico perde a leitura do barramento USB"
-    "dmidecode|importante|cmd:dmidecode|a aba Conexões não sabe quais entradas USB são da frente do gabinete: a tabela da BIOS não é lida"
+    "dmidecode|importante|sbin:dmidecode|a aba Conexões não sabe quais entradas USB são da frente do gabinete: a tabela da BIOS não é lida"
     "fontconfig|importante|cmd:fc-cache|a interface troca de fonte em silêncio (Space Grotesk e JetBrains Mono não entram)"
     "curl|importante|cmd:curl|as fontes da identidade visual não são baixadas"
     "bubblewrap|importante|cmd:bwrap|as extensões não abrem: falta a caixa que as separa do resto do computador"
@@ -926,9 +926,13 @@ _dep_presente() {
             local _bins="${_checagem#cmd:}"
             # shellcheck disable=SC2086
             for _bin in ${_bins//,/ }; do
-                command -v "${_bin}" >/dev/null 2>&1 || [[ -x "/usr/sbin/${_bin}" || -x "/sbin/${_bin}" ]] || return 1
+                command -v "${_bin}" >/dev/null 2>&1 || return 1
             done
             return 0
+            ;;
+        sbin:*)
+            _bin="${_checagem#sbin:}"
+            command -v "${_bin}" >/dev/null 2>&1 || [[ -x "/usr/sbin/${_bin}" || -x "/sbin/${_bin}" ]]
             ;;
         arquivo:*)
             [[ -f "${_checagem#arquivo:}" ]]
