@@ -35,6 +35,8 @@ DICA_DO_JOGO = "Espera o jogo fechar"
 DICA_DA_FILA = "Espera a atualização em curso"
 PARADA, PARANDO, REINICIE = "Parada", "Parando…", "Reinicie o computador para concluir"
 ROTULO_DO_REINICIO = "Reiniciar o computador"
+REINICIAR_AGORA = "Reiniciar agora"
+REINICIAR_DEPOIS = "Reiniciar depois"
 PERGUNTA_DO_REINICIO = "Reiniciar o computador agora?"
 O_QUE_O_REINICIO_FECHA = "O que estiver aberto fecha."
 GLIFO_DA_REINSTALACAO = "↻"
@@ -110,6 +112,8 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .btn.amarelo-padrao:hover{background:rgba(241,250,140,.08)}
 .hef-atualiza .btn.borda-laranja{border-color:var(--orange);color:var(--orange)}
 .hef-atualiza .btn.borda-laranja:hover{background:rgba(255,184,108,.08)}
+.hef-atualiza .btn.borda-verde{border-color:var(--green);color:var(--green)}
+.hef-atualiza .btn.borda-verde:hover{background:rgba(80,250,123,.08)}
 .hef-atualiza .btn .n{font-family:'JetBrains Mono',monospace;font-size:12px}
 .hef-atualiza .tn-cx.mapa{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
 .hef-atualiza .tn-cx.larga{width:min(760px,calc(100vw - 32px))}
@@ -534,9 +538,11 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
         botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-continuar">'
                       'Continuar</button>')
     elif oferece_o_reinicio(andamento, rodando=rodando, pede_reinicio=pede_reinicio):
-        botoes.append(f'<button class="btn borda-laranja{empurra}" '
+        botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-fechar">'
+                      f'{REINICIAR_DEPOIS}</button>')
+        botoes.append(f'<button class="btn borda-verde" '
                       f'data-gesto="atualizacoes-reiniciar-o-computador"{_dica(pede_reinicio)}>'
-                      f'{ROTULO_DO_REINICIO}</button>')
+                      f'{REINICIAR_AGORA}</button>')
     if rodando:
         botoes.append(f'<button class="btn borda-laranja{empurra}" '
                       f'data-gesto="atualizacoes-parar"{" disabled" if parando else ""}>'
