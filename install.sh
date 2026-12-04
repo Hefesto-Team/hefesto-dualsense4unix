@@ -1699,13 +1699,14 @@ if _motivo_da_venv="$(venv_doente "${VENV_DIR}" "${_VENV_PYTHON}" || venv_fora_d
 fi
 
 if [[ "${DRY_RUN:-0}" -eq 1 ]] && [[ ! -d "${VENV_DIR}" ]]; then
+    "${_VENV_PYTHON}" -c 'import ensurepip' >/dev/null 2>&1 || run_pkg python-venv || true
     _faria "criar o venv em ${VENV_DIR} com ${_VENV_PYTHON} (--system-site-packages, para enxergar o PyGObject do sistema)"
 elif [[ ! -d "${VENV_DIR}" ]]; then
     printf '      criando venv...\n'
-    if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" 2>/dev/null; then
+    if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" >/dev/null 2>&1; then
         printf '      módulo venv ausente — instalando pelo %s\n' "$(_familia_pacotes)"
         run_pkg python-venv || true
-        if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" 2>/dev/null; then
+        if ! "${_VENV_PYTHON}" -m venv --system-site-packages "${VENV_DIR}" >/dev/null 2>&1; then
             printf '      rode: %s\n' "$(comando_manual_pkg python-venv)"
             die "não consegui criar o venv em ${VENV_DIR}"
         fi
