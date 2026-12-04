@@ -1,8 +1,4 @@
-"""Hotkey Manager consumindo eventos de botão do próprio event bus.
-
-Escuta `EventTopic.BUTTON_DOWN` (entregue pelo poll loop no futuro — em
-W1.2 o loop só publica state.update; em W8.1 consolidamos detecção de
-botão via diff de estados consecutivos, mantendo compat com o bus).
+"""Hotkey Manager: os gestos do PS a partir da mão de cada controle, a cada tique.
 
 Política (V2-4 + V3-2 + FEAT-HOTKEY-STEAM-01):
   - Os combos next/prev (PS + D-pad) estão LIGADOS desde o
@@ -42,9 +38,6 @@ Todos valem em QUALQUER um dos quatro controles (`D-2709-O-PS-R3-EM-QUALQUER-
 CONTROLE`, O-MODO-XBOX-NAO-E-QUEDA-02, item 5): cada controle tem o aperto dele
 (`observe(..., de=<MAC>)`), e o ato pergunta de quem é o gesto por
 `quem_faz_o_gesto`.
-
-Sem hardware físico nesta sprint: manager consome payload genérico
-`{"buttons": set[str]}` oriundo do event bus, facilitando testes.
 """
 from __future__ import annotations
 
@@ -268,8 +261,7 @@ class HotkeyManager:
         """Processa snapshot de botões. Retorna nome do evento disparado.
 
         ``gatilhos`` = ``(L2, R2)`` de 0 a 255 do mesmo controle: sem eles os gestos dos acessórios
-        só leem o botão digital dos gatilhos. ``lido`` diz que a mão veio de uma leitura de
-        verdade: só a mão lida mostra o PS solto que arma a saída de emergência.
+        só leem o botão digital dos gatilhos. ``lido``: a mão veio de leitura (arma a saída).
         """
         t = now if now is not None else self.relogio()
         aperto = self._aperto_de(de)
@@ -524,12 +516,7 @@ class HotkeyManager:
         return self._pedir_o_ps_solo(aperto, t=t, de=de, held_ms=round(held_ms, 1)) or None
 
     def _a_saida(self, aperto: _Aperto, *, t: float, de: str | None) -> str | None:
-        """A saída de emergência de uma mão: o PS de verdade, sozinho, segurado por ``ps_saida_ms``.
-
-        Dispara uma vez, no tique em que o prazo vence, sem esperar a soltura, e marca o aperto
-        como usado: a soltura não abre a Steam nem a janela do PS travado. Não arma no PS que já
-        chegou apertado (``ps_solto_visto``), nem com acorde, acessório ou outro botão no aperto.
-        """
+        """O PS de verdade segurado ``ps_saida_ms`` dispara a saída uma vez e gasta o aperto."""
         prazo_ms = self.config.ps_saida_ms
         pressed_at = aperto.ps_pressed_at
         if (
