@@ -68,8 +68,6 @@ CLASSE_SEM_RESPOSTA = "hef-sem-resposta"
 
 CLASSE_DO_CARREGANDO = "hef-carregando"
 
-CLASSES_QUE_GIRAM = (CLASSE_DA_ESPERA, CLASSE_SEM_RESPOSTA, CLASSE_DO_CARREGANDO)
-
 SEM_OS_DADOS = "html:not(.hef-dados-na-tela)"
 
 FOLHA_DA_CASA = (
@@ -88,7 +86,7 @@ FOLHA_DA_CASA = (
     f"{SEM_OS_DADOS} ol[data-hef=\"editor.ordem\"] li{{visibility:hidden !important}}"
     ".tela-nova:has(> .tn-cx[id]:not([data-hef-real])),"
     ".tela-nova:has(> .tn-cx[id]:not([data-hef-real])) *{visibility:hidden !important}"
-) + folha_do_movimento(DIRECAO_DA_CASA, CLASSES_QUE_GIRAM, CLASSE_DA_ESPERA)
+) + folha_do_movimento(DIRECAO_DA_CASA, (), CLASSE_DA_ESPERA)
 
 
 _REGRA = re.compile(r"([^{}]+)\{([^{}]*)\}")
