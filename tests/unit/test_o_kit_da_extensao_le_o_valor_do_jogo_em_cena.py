@@ -102,6 +102,8 @@ def test_o_valor_novo_do_jogo_chega_ao_kit_na_hora_e_o_padrao_sem_jogo(
     opcoes.guardar(m, "avisar", True, lar)
     ambiente = _ambiente_do_abrir(lar, m, None, monkeypatch)
     assert _forca_que_o_kit_le(ambiente) == 5
+    opcoes.guardar(m, "avisar", False, lar)
+    assert kit.ler_as_opcoes(kit.ambiente_do_hefesto(ambiente))["avisar"] is False
     opcoes.deixar_o_em_cena(ID, lar, JOGO, m)
     opcoes.guardar(m, "forca", 9, lar, jogo=JOGO)
     assert _forca_que_o_kit_le(ambiente) == 9
