@@ -3026,3 +3026,54 @@ põe meio pixel a mais por letra. MORDIDA: no rootfs do ubuntu-26.04, o ``topo.h
 ``1c8a5a93a`` reprova o perfil longo na letra larga com os quatro chips cortados, e o de agora
 passa.
 ~~~~
+
+## test_a_04_o_anel_do_dono_veste_o_aparelho
+
+`tests/unit/test_a_04_o_anel_do_dono_veste_o_aparelho.py (docstring do módulo)`. A régua do anel e dos itens do antes e depois da troca, até 04/12/2026, quando a seção da troca saiu da 04 com a legenda do desenho (A-ILUMINACAO-PUBLICADA-SAI-SEM-SOBRA-DO-DESENHO-01).
+
+~~~~text
+A COR DO PLÁSTICO DA 04 NÃO SE CRAVA — nem no anel, nem no antes/depois.
+
+A LEI, e é do usuário (03/09/2026):
+
+    "imagina que cada pessoa tenha um dualsense diferente. eu mapeei as cores,
+     glifos, controles, id e tudo mais. é pro projeto usar esse meu trabalho.
+     nada hardcoded. eu quero que cada user ao usar seu controle se toque disso
+     que o app se adaptou ao controle dele"
+
+O DESENHO GRANDE já vestia o aparelho desde 03/09 de manhã — o `data-colorway`
+com o alvo `atributo`, e a folha das cores com os vinte e oito modelos do mapa
+do produto. O que sobrava na `04-iluminacao` eram **doze `--plastico:#hex`** em dois
+lugares, e os dois pareciam curados sem estar:
+
+    4  o anelzinho do dono, dentro de cada botão da fileira de números
+    8  os itens do "Trocar o número: o antes e o depois", no rodapé
+
+OS DOIS TINHAM ENDEREÇO E NENHUM TINHA ALVO, e isso é **meia fechadura**. O
+`achar()` do piloto encontra pelo endereço; o `data-hef-alvo` é o que diz o que
+escrever quando ele chega lá — e sem ele o `escrever()` cai no ramo padrão e
+faria `el.textContent = "#e35b8c"` dentro do anel. Os dois contavam com o pai:
+a fileira é reescrita inteira pelo alvo `html`, e a seção da troca pelo
+`blocos:`. Nenhuma das duas coisas se lê no HTML — a primeira é do pai, e a
+segunda mora no JavaScript —, então para as duas réguas desta casa aquilo era
+cor congelada, e era acusado com razão pela letra da régua: um pai endereçado não
+dá ao filho o direito de trazer cor congelada.
+
+A CURA É O PAR COMPLETO: endereço próprio (`players.dono.N`, um por número, e
+`troca.item`) mais `data-hef-alvo="plastico"`, e o pacote emitindo o valor. O
+que a página ganha: o anel e o item passam a deixar o **selo da visita**, que é o
+único fato que a tela não mostra — que o piloto esteve ali com um valor.
+
+MEDIDO NO WEBKIT DESTA MÁQUINA, com uma mesa forçada a **Nova Pink** e **Astro
+Bot** — dois modelos que o desenho da 04 não tem::
+
+    players.dono.1  --plastico #e35b8c   borda computada rgb(227, 91, 140)
+    players.dono.2  --plastico #e8e4dc   borda computada rgb(232, 228, 220)
+    troca.item x4   selo `data-hef-visto="1"` nos quatro
+
+NADA AQUI É DIGITADO. Os hexes esperados saem de `monta.cor_da_zona`, que lê a
+folha que `scripts/gerar_cores_do_dualsense.py` escreve do
+`docs/data/cores-do-dualsense.csv`; os alvos que o pintor sabe escrever saem do
+próprio `hefesto_vivo.py`; e o veredito sobre a página é o do PORTÃO, carregado
+do arquivo — uma segunda régua colada aqui divergiria dele no primeiro ajuste.
+~~~~
