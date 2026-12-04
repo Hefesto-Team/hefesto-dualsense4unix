@@ -27,7 +27,7 @@ from hefesto_dualsense4unix.daemon.subsystems.bateria_da_mesa import (
     RELEITURA_DA_MESA_S,
     BateriaDaMesa,
 )
-from hefesto_dualsense4unix.mods.porta import Porta
+from hefesto_dualsense4unix.mods.porta import Apelidos, Porta, chave_dos_apelidos
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
 from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import _drenar, _Extensao
 from tests.unit.test_o_movimento_chega_as_extensoes import UNIQS
@@ -169,12 +169,17 @@ def test_os_plugins_de_antes_seguem_com_a_carga_do_primario() -> None:
 
 def test_a_extensao_assinante_recebe_cada_carga_com_o_uniq_do_controle(
         curto: pathlib.Path) -> None:  # noqa: F811
+    mesa = (P1, P2, P3)
+    apelidos = Apelidos(lambda: chave_dos_apelidos(curto / "config" / "mods-apelidos.chave"),
+                        lambda: mesa)
+
     async def corrida() -> list[dict[str, Any]]:
         async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+                      apelidos=apelidos)
         await porta.iniciar()
         porta.registrar("ficha", "exemplo", os.getpid(), ["ler:bateria"])
         ext = _Extensao(curto / "mods.sock")
@@ -193,5 +198,7 @@ def test_a_extensao_assinante_recebe_cada_carga_com_o_uniq_do_controle(
     eventos = asyncio.run(corrida())
     assert [e["topico"] for e in eventos] == ["bateria"] * 3
     assert all(e["uniq"] == e["dados"]["uniq"] for e in eventos), "o envelope perdeu o uniq"
-    assert len({e["uniq"] for e in eventos}) == 3, "a carga saiu com o uniq do posto"
+    assert [apelidos.uniq_de("exemplo", e["uniq"]) for e in eventos] == list(mesa), (
+        "a carga saiu com o controle errado")
+    assert not {e["uniq"] for e in eventos} & set(mesa), "o endereço saiu pela porta"
     assert [e["dados"]["transporte"] for e in eventos] == ["usb", "bt", "bt"]
