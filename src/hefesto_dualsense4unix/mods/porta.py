@@ -1230,11 +1230,14 @@ APELIDO_SEM_EXTENSAO = PREFIXO_DO_APELIDO + "sem-extensao"
 UNIQS_SEM_CONTROLE = frozenset({"", "todos"})
 VALIDADE_DOS_CONTROLES_S = 0.25
 _UNIQ_NA_LINHA = re.compile(rb'("uniq"\s*:\s*")((?:[^"\\]|\\.)*)(")')
-_ENDERECO = rb"(?P<e>[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})"
+_DOIS_PONTOS = rb"(?P<e>[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})"
 _ESCAPE = rb"\\u[0-9a-fA-F]{4}|\\."
 _BORDA_ANTES = rb"(?:(?<![0-9A-Za-z_-])|(?<=\\[bfnrt])|(?<=\\u[0-9a-fA-F]{4}))"
 _BORDA_DEPOIS = rb"(?![0-9A-Za-z_-])"
-_ENDERECO_INTEIRO = re.compile(_ENDERECO.decode())
+_COLADO = rb"(?=[0-9a-fA-F]{12})" + _BORDA_ANTES + (
+    rb"(?:(?P<h>(?=[0-9]*[a-fA-F])[0-9a-fA-F]{12})|(?P<n>[0-9]{12}))" + _BORDA_DEPOIS)
+_ENDERECO = _DOIS_PONTOS + b"|" + _COLADO
+_ENDERECO_INTEIRO = re.compile((_DOIS_PONTOS + b"|" + _COLADO).decode())
 TAMANHO_DA_CHAVE_DOS_APELIDOS = 32
 
 
@@ -1250,7 +1253,7 @@ def sem_endereco(linha: bytes) -> bytes:
     """A linha a quem não se apresentou: todo endereço sai como :data:`APELIDO_SEM_EXTENSAO`."""
     marca = APELIDO_SEM_EXTENSAO.encode()
     return _SO_O_ENDERECO[b"\\" in linha].sub(
-        lambda achado: marca if achado.lastgroup else achado.group(), linha)
+        lambda achado: marca if achado.lastgroup in ("e", "h") else achado.group(), linha)
 
 
 def chave_dos_apelidos(caminho: Path) -> bytes:
@@ -1357,12 +1360,23 @@ class Apelidos:
                 return achado.group(0)
             return achado.group(1) + self._apelido(mod_id, uniq) + achado.group(3)
 
+        relido = False
+
         def do_resto(achado: re.Match[bytes]) -> bytes:
-            trecho = achado.group()
-            if achado.lastgroup is None:
+            nonlocal relido
+            trecho, grupo = achado.group(), achado.lastgroup
+            if grupo is None:
                 return trecho
-            return self._apelido(
-                mod_id, self._formas[trecho] if achado.lastgroup == "c" else trecho.decode())
+            if grupo == "c":
+                return self._apelido(mod_id, self._formas[trecho])
+            texto = trecho.decode() if grupo == "e" else trecho.decode().lower()
+            if grupo == "n" and texto not in self._conhecidos:
+                if not relido:
+                    relido = True
+                    self._reler()
+                if texto not in self._conhecidos:
+                    return trecho
+            return self._apelido(mod_id, texto)
 
         if b'"uniq"' in linha:
             linha = _UNIQ_NA_LINHA.sub(da_chave, linha)
