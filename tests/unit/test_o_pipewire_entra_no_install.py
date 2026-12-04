@@ -602,7 +602,7 @@ def test_o_aviso_sai_antes_do_mk_build_deps() -> None:
 DOCTOR = RAIZ / "scripts" / "doctor.sh"
 
 
-def _doctor_no_dpkg(tmp_path: Path, distro: str) -> str:
+def _doctor_no_dpkg(tmp_path: Path, distro: str, candidato: str = "1.0.5-1ubuntu3.3") -> str:
     fakes = tmp_path / "fakes"
     _exe(
         fakes,
@@ -610,6 +610,9 @@ def _doctor_no_dpkg(tmp_path: Path, distro: str) -> str:
         f'case "${{@: -1}}" in libpipewire-0.3-modules) printf "{PW_POP}" ;; '
         f'wireplumber) printf "{WP_POP}" ;; *) exit 1 ;; esac\n',
     )
+    _exe(fakes, "apt-cache",
+         f'printf "libpipewire-0.3-modules:\\n  Installed: {PW_POP}\\n"\n'
+         f'printf "  Candidate: {candidato}\\n"\n')
     os_release = tmp_path / "os-release"
     os_release.write_text(OS_RELEASE[distro], encoding="utf-8")
     r = subprocess.run(
@@ -633,8 +636,21 @@ def test_no_dpkg_fora_do_pop_o_doctor_nao_manda_ao_install(tmp_path: Path) -> No
     """MORDIDA: sem a guarda no gesto, o Ubuntu ouve «./install.sh, passo 3f-bis»."""
     saida = _doctor_no_dpkg(tmp_path, "ubuntu-24.04")
     assert saida.startswith("[WARN] o PipeWire"), saida
-    assert "a cura vem da distro: sudo apt upgrade" in saida, saida
     assert "3f-bis" not in saida and "receita" not in saida, saida
+
+
+@pytest.mark.parametrize("distro", ["ubuntu-24.04", "mint-22"])
+def test_sem_a_1_6_9_no_apt_o_doctor_nao_promete_o_apt_upgrade(tmp_path: Path, distro: str) -> None:
+    """MORDIDA: o Ubuntu 24.04 e o Mint 22 ouviam «sudo apt upgrade», que nunca traz a 1.6.9
+    (D-0412-NO-DPKG-FORA-DO-POP-A-CURA-DO-PIPEWIRE-SE-DIZ-PELO-APT)."""
+    saida = _doctor_no_dpkg(tmp_path, distro)
+    assert "apt upgrade" not in saida, saida
+    assert "a cura chega com uma versão mais nova da distro" in saida, saida
+
+
+def test_com_a_1_6_9_no_apt_o_doctor_manda_o_apt_upgrade(tmp_path: Path) -> None:
+    saida = _doctor_no_dpkg(tmp_path, "ubuntu-24.04", candidato="1.6.12-1")
+    assert "a cura vem da distro, que já entrega a 1.6.12: sudo apt upgrade" in saida, saida
 
 
 def test_no_pop_24_04_o_doctor_aponta_o_passo_3f_bis(tmp_path: Path) -> None:

@@ -3585,12 +3585,20 @@ _pw_no_pop_24_04() {
     fi
     [[ "${id}" == "pop" && "${ver}" == "24.04" ]]
 }
+_pw_candidato_do_apt() {
+    command -v apt-cache >/dev/null 2>&1 || return 0
+    apt-cache policy libpipewire-0.3-modules 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9].*\)/\1/p' | head -n1
+}
 _pw_gesto_da_cura() {
+    local candidato
     if [[ "$1" == "dpkg" ]]; then
+        candidato="$(_pw_versao_do_upstream "$(_pw_candidato_do_apt)")"
         if _pw_no_pop_24_04; then
             so_no_checkout "(./install.sh, passo 3f-bis, ou a receita: docs/usage/receita-backport-pipewire.md)"
+        elif [[ -n "${candidato}" && "$(printf '%s\n%s\n' "${_PW_COM_A_CURA}" "${candidato}" | sort -V | head -n1)" == "${_PW_COM_A_CURA}" ]]; then
+            printf ' (a cura vem da distro, que já entrega a %s: sudo apt upgrade)' "${candidato}"
         else
-            printf ' (a cura vem da distro: sudo apt upgrade, quando a distro entregar a 1.6.9)'
+            printf ' (esta versão da distro não traz a %s: a cura chega com uma versão mais nova da distro)' "${_PW_COM_A_CURA}"
         fi
         return 0
     fi
