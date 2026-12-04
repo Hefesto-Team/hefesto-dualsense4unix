@@ -217,6 +217,42 @@ def test_a_espera_gira_por_cima_da_pagina_e_a_pintura_apaga(animacoes: bool) -> 
         ajustes.set_property("gtk-enable-animations", antes)
 
 
+@pytest.fixture(scope="module")
+def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    from tests.unit.janela_aberta_comum import publicar_as_de_hoje
+
+    return publicar_as_de_hoje(tmp_path_factory)
+
+
+@pytest.mark.usefixtures("_webkit")
+def test_a_primeira_pintura_do_piloto_apaga_o_giratorio_da_espera(
+        publicado_de_hoje: Path) -> None:
+    """O piloto de verdade, com a volta da pintura segurada 1 s (o WebKit de uma máquina cheia):
+    o giratório aparece na espera e sai quando a pintura volta, sem gesto de teste no meio.
+
+    MORDIDA: sem o ``pintou()`` no ``contou`` do piloto em ``hefesto_vivo.py``, o giratório
+    fica girando por cima da aba pintada → reprova."""
+    from tests.unit.janela_aberta_comum import _correr
+
+    visto: dict[str, float] = {}
+
+    def roteiro(_fora: Any, piloto: Any, t: float) -> bool:
+        girando = piloto.tela.giro.visivel
+        if girando and "pintou" not in visto:
+            visto.setdefault("girando", t)
+        if "pintura" in piloto._abertura:
+            visto.setdefault("pintou", t)
+        segue = t < 20.0 and ("pintou" not in visto or t < visto["pintou"] + 1.0)
+        if not segue:
+            visto["girando_no_fim"] = float(girando)
+        return segue
+
+    _correr(publicado_de_hoje, "01-jogar.html", 1, roteiro, atraso_da_pintura_s=1.0)
+    assert "pintou" in visto, "a aba não pintou"
+    assert "girando" in visto, f"o giratório não apareceu na espera: {visto}"
+    assert visto["girando_no_fim"] == 0.0, "a pintura do piloto não apagou o giratório"
+
+
 _CHEGADA = """JSON.stringify([...document.querySelectorAll('.miolo>*')].slice(0, 2).map(e => {
   const s = getComputedStyle(e); return [s.animationName, s.animationDelay]; }))"""
 
