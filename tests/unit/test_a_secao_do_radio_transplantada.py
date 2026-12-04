@@ -496,16 +496,16 @@ def test_o_pedido_do_governador_vira_a_janela_de_duas_saidas(mesa: Any) -> None:
     assert pedido[0]["data-alvo"] == U2 and pedido[0]["data-destino"] == I2
 
 
-_O_VERMELHO_PEDIDO = ('.menu-da-linha',
-                      '.coluna.entrada[data-nivel="engasga"]',
+_O_VERMELHO_PEDIDO = ('.coluna.entrada[data-nivel="engasga"]',
                       '.parte.movimento[data-nivel="engasga"]',
                       '.canais-do-lugar[data-nivel="engasga"]',
-                      '.ar-selo.sofrendo',
-                      '.painel .btn.apaga')
+                      '.ar-selo.sofrendo')
 
 
 def test_alem_do_limite_e_laranja_nunca_vermelho(mesa: Any) -> None:
-    """MORDIDA: troque `var(--orange)` por `var(--red)` numa regra `.alem`."""
+    """MORDIDA: troque `var(--orange)` por `var(--red)` numa regra `.alem`. Desde 04/12/2026 o X
+    de tirar da linha e o «Esquecer» do painel também são laranja: com o `var(--red)` de volta
+    no `.menu-da-linha` de `aba08.py`, reprova."""
     regras = re.findall(r"(\.radio [^{}]*)\{([^}]*)\}", _pagina())
     assert regras, "a folha da seção sumiu da página"
     for seletor, corpo in regras:

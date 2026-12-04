@@ -284,16 +284,17 @@ def _linhas(cena: dict[str, Any]) -> dict[str, Any]:
     return {ln.id: ln for ln in regua.outros}
 
 
-def test_em_5_ghz_a_linha_diz_fora_da_faixa_e_nunca_nao_identificado() -> None:
+def test_em_5_ghz_a_rede_nao_ganha_linha_no_mapa() -> None:
+    """A rede de 5 GHz não tira canal do Bluetooth e não ganha linha: o mapa mostra só a faixa
+    que alguém ocupa (A-LINHA-DO-WIFI-DE-5-GHZ-SAI-DO-MAPA-01, decisão de 04/12/2026).
+
+    MORDIDA (04/12/2026, md5 conferido): sem o ``continue`` da rede sem faixa provável em
+    ``_os_outros_radios``, a linha volta → reprova."""
     rede = {"no": "/sys/novo/3-1.2", "mhz": 5805, "largura": 80, "chave": "usb:2357:012d"}
-    linhas = _linhas(_cena(rede))
-    assert list(linhas) == ["2357:012d"]
-    ln = linhas["2357:012d"]
-    assert ln.sem_faixa == fa.FORA_DA_FAIXA and ln.sub.startswith("5 GHz · canal 161")
+    assert _linhas(_cena(rede)) == {}
     html = a08.html_dos_canais(_cena(rede))
+    assert 'data-id="2357:012d"' not in html and "5 GHz" not in html
     assert ESPECIE_DESCONHECIDA not in html and "Não identificado" not in html
-    linha = html.split('data-id="2357:012d"')[1].split('class="ar-estado"')[0]
-    assert 'class="ar-faixa fora"' in linha and "<span>5 GHz · canal 161</span>" in linha
 
 
 def test_em_2_4_ghz_a_faixa_se_pinta_nos_canais_da_banda_e_o_usb3_e_dito() -> None:
@@ -304,7 +305,7 @@ def test_em_2_4_ghz_a_faixa_se_pinta_nos_canais_da_banda_e_o_usb3_e_dito() -> No
     assert ln.nota == "USB 3.0 + 2,4 GHz"
     assert "USB 3.0 e 2,4 GHz" in ln.dica and "5 GHz" in ln.dica
     assert _linhas(_cena(rede, usb="2.0"))["2357:012d"].nota == ""
-    assert _linhas(_cena({**rede, "mhz": 5805}))["2357:012d"].nota == ""
+    assert "2357:012d" not in _linhas(_cena({**rede, "mhz": 5805}))
 
 
 def test_o_selo_diz_quantas_vezes_a_placa_caiu_e_a_ausencia_nao_inventa() -> None:

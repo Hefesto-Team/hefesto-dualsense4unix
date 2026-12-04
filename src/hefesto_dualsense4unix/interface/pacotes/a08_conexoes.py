@@ -4166,14 +4166,15 @@ def _os_outros_radios(cena: dict[str, Any]) -> list[tuple[Any, str]]:
         if viz is not None:
             da_rede.add(quem)
         faixa, _informada = _faixa_da_rede(rede)
-        banda = (faixas_do_ar.banda_do_intervalo(faixa["ini"], faixa["fim"])
-                 if faixa["como"] == faixa_do_wifi.PROVAVEL else frozenset())
+        if faixa["como"] != faixa_do_wifi.PROVAVEL:
+            continue
+        banda = faixas_do_ar.banda_do_intervalo(faixa["ini"], faixa["fim"])
         usb3 = _usb_da_porta(cena, quem) == "3.0"
         sub = _canal_do_wifi(int(rede["mhz"]))
         selo, nota, dica = _a_saude_do_wifi(rede, usb3)
         saida.append((faixas_do_ar.Ocupante(
             id=quem, tipo="wifi", nome=NOME_DO_WIFI, sub=sub, banda=banda,
-            sem_faixa=faixas_do_ar.FORA_DA_FAIXA, selo=selo, nota=nota, dica=dica),
+            selo=selo, nota=nota, dica=dica),
             _rotulo_do_ocupante(NOME_DO_WIFI, "wifi", sub)))
     for viz in [*vizinhos, *([tirado] if tirado else [])]:
         if str(viz["id"]) in da_rede or _nao_e_sem_fio(viz):
@@ -4256,7 +4257,22 @@ def _o_canal_le(c: Any) -> str:
     return f'<i class="{classe}" title="Canal LE {k} · {2402 + 2 * k} MHz · {sobre}"></i>'
 
 
-def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str]) -> str:
+def _trechos_perdidos(celulas: Any) -> dict[int, tuple[int, int]]:
+    """`{canal: (primeiro, último)}` do trecho de canais perdidos seguidos para o mesmo dono."""
+    trechos: dict[int, tuple[int, int]] = {}
+    seguidos: list[Any] = []
+    for c in [*celulas, None]:
+        if seguidos and (c is None or c.estado != faixas_do_ar.PERDIDO
+                         or c.dono != seguidos[-1].dono or c.canal != seguidos[-1].canal + 1):
+            trechos.update({s.canal: (seguidos[0].canal, seguidos[-1].canal) for s in seguidos})
+            seguidos = []
+        if c is not None and c.estado == faixas_do_ar.PERDIDO:
+            seguidos.append(c)
+    return trechos
+
+
+def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
+             trecho: tuple[int, int] | None = None) -> str:
     if c.estado in (faixas_do_ar.NAO_MEDIDO, faixas_do_ar.ANUNCIO):
         return _o_canal_le(c)
     mhz = 2402 + c.canal
@@ -4266,7 +4282,11 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str]) -> str:
     if c.estado == faixas_do_ar.PERDIDO:
         cor = cores.get(c.dono, "var(--c-ruido)")
         dono = nomes.get(c.dono) or faixas_do_ar.nome_do_ruido(c.dono)
-        return (f'<i class="p" data-dono="{_x(c.dono)}" title="{onde} · perdido para {_x(dono)}">'
+        ini, fim = trecho or (c.canal, c.canal)
+        dica = f"{onde} · perdido para {dono}" + (f" (canais {ini} a {fim})" if fim > ini else "")
+        explica = faixas_do_ar.explicacao_do_ruido(c.dono)
+        dica += f"\n{explica}" if explica else ""
+        return (f'<i class="p" data-dono="{_x(c.dono)}" title="{_x(dica)}">'
                 f'<u style="--m:{_x(cor)}"></u></i>')
     if c.estado == faixas_do_ar.OCUPADO:
         marca = (f'<u style="--m:{_x(cores.get(c.marca, "var(--c-ruido)"))}"></u>'
@@ -4378,12 +4398,10 @@ def _a_linha_do_ar(linha: Any, rot: str, cores: dict[str, str], nomes: dict[str,
                   else f"{nomes[linha.id]}: {LE_NAO_MEDIDO}" if le
                   else f"{nomes[linha.id]}: faixa ocupada")
         classe = "ar-faixa le" if le else "ar-faixa"
+        trechos = _trechos_perdidos(linha.celulas)
         faixa = (f'<div class="{classe}" role="img" aria-label="{_x(resumo)}">'
-                 + "".join(_o_canal(c, cores, nomes) for c in linha.celulas) + "</div>")
-    elif linha.sem_faixa == faixas_do_ar.FORA_DA_FAIXA:
-        faixa = (f'<div class="ar-faixa fora" role="img" title="{_x(linha.sem_faixa)}" '
-                 f'aria-label="{_x(f"{linha.sub}: {linha.sem_faixa}")}">'
-                 f'<span>{_x(linha.sub)}</span></div>')
+                 + "".join(_o_canal(c, cores, nomes, trechos.get(c.canal)) for c in linha.celulas)
+                 + "</div>")
     else:
         frase, descobrir = _o_botao_da_descoberta(linha)
         if descobrir:

@@ -94,15 +94,14 @@ def _cena_do_ar() -> dict[str, Any]:
 
 
 def test_cada_linha_do_ar_e_icone_faixa_e_ponto_e_so_o_que_fala_pelo_ar() -> None:
-    """Um receptor é uma linha; a webcam não ganha linha; o Wi-Fi de 5 GHz tem linha, com o trilho
-    que diz a banda (desenho de 06/10/2026); sem a frase do grupo."""
+    """Um receptor é uma linha; a webcam não ganha linha; o Wi-Fi de 5 GHz, que não tira canal, não
+    ganha linha (decisão de 04/12/2026, no lugar do trilho de 06/10/2026); sem a frase do grupo."""
     html = a08.html_dos_canais(_cena_do_ar())
     linhas = re.findall(r'<div class="ar-linha" data-id="([^"]+)"', html)
     assert linhas.count("25a7:fa07") == 1, linhas
     assert "046d:0825" not in linhas, "a webcam não é rádio"
     wifi = [x for x in linhas if x.startswith("wifi")]
-    assert len(wifi) == 1, "o Wi-Fi conectado tem linha também em 5 GHz"
-    assert re.search(rf'data-id="{wifi[0]}".*?class="ar-faixa fora".*?<span>5 GHz', html, re.S)
+    assert not wifi and "5 GHz" not in html, "a rede de 5 GHz voltou a ganhar linha no mapa"
     assert '<div class="ar-do outros">' in html, "os outros rádios perderam o bloco deles"
     for titulo in ("Outros dispositivos sem fio", "Os outros rádios da casa", "ar-no-titulo"):
         assert titulo not in html, f"o título dos outros rádios voltou: {titulo}"
@@ -743,3 +742,28 @@ def test_so_o_externo_com_o_aviso_do_nintendo_pede_a_fileira_inteira(largura: in
     vistas = _vistas_dos_externos(largura)
     assert vistas["quatro"]["largas"] == 0, "sem aviso nenhuma linha pede a fileira inteira"
     assert vistas["quatro_com_aviso"]["largas"] == 2, "só os dois Nintendo pelo rádio atravessam"
+
+
+_AS_CINCO_MEDIDAS = r"""JSON.stringify([...document.querySelectorAll(
+    '.radio .aparelhos .linha')].filter(l => l.querySelector(':scope > .features:not(.solta)')
+    && l.querySelector(':scope > .menu-da-linha') && l.offsetParent).map(l => {
+  const cols = [...l.querySelectorAll(':scope > .features > *')].slice(0, 5)
+    .map(c => c.getBoundingClientRect());
+  const x = l.querySelector(':scope > .menu-da-linha').getBoundingClientRect();
+  return {larguras: cols.map(c => Math.round(c.width)),
+          sobra: Math.round(x.left - cols[cols.length - 1].right)};
+}))"""
+
+
+def test_as_cinco_medidas_dividem_a_largura_ate_o_x() -> None:
+    """As cinco medidas de cada controle dividem a largura da linha até o X, iguais entre si
+    (AS-CINCO-MEDIDAS-DE-CADA-CONTROLE-OCUPAM-A-LARGURA-DA-LINHA-01, proposta A de 04/12/2026).
+
+    MORDIDA (04/12/2026, md5 conferido): com o ``repeat(5,minmax(70px,100px)) minmax(0,1fr)`` de
+    antes no desenho que o ``aba08.py`` gera, sobra espaço entre a última medida e o X: reprova."""
+    linhas = json.loads(_no_webkit(RAIZ / "mockup" / "08-conexoes.html", (1900, LARGURAS[1900]),
+                                   [_clicar('label[for="cx8-3"]'), _AS_CINCO_MEDIDAS])[1])
+    assert linhas, "nenhuma linha de controle com as cinco medidas no Rádio"
+    for linha in linhas:
+        assert max(linha["larguras"]) - min(linha["larguras"]) <= 2, linha
+        assert linha["sobra"] <= 30, f"as medidas ficam presas à esquerda: {linha}"

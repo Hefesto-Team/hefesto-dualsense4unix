@@ -287,6 +287,15 @@ def nome_do_ruido(dono: str) -> str:
             RUIDO_LOCAL: NOME_DO_RUIDO_LOCAL}.get(dono, NOME_DO_RUIDO)
 
 
+def explicacao_do_ruido(dono: str) -> str:
+    """A frase de baixo do balão do canal perdido para o ruído: de onde ele parece vir."""
+    if dono.startswith(PREFIXO_DO_WIFI_NO_RUIDO):
+        canal = dono.removeprefix(PREFIXO_DO_WIFI_NO_RUIDO)
+        return f"Uma rede de 2,4 GHz no canal {canal} ocupa esse pedaço."
+    return {RUIDO_DO_AMBIENTE: "Todos os adaptadores perdem esses canais.",
+            RUIDO_LOCAL: "Só este adaptador perde esses canais."}.get(dono, "")
+
+
 def faixa_do_canal_do_wifi(canal: int) -> frozenset[int]:
     """Os canais do Bluetooth que uma rede de 20 MHz no ``canal`` de 2,4 GHz cobre."""
     centro = 2407 + 5 * canal - 2402
@@ -404,6 +413,7 @@ __all__ = [
     "banda_do_intervalo",
     "canal_le_da_celula",
     "e_ruido",
+    "explicacao_do_ruido",
     "faixa_do_canal_do_wifi",
     "montar",
     "nome_do_ruido",
