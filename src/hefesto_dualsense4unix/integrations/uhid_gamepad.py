@@ -263,6 +263,9 @@ _MOTION_NEUTRAL = bytes(
 
 _GIRO_NA_JANELA = slice(0, 6)
 
+CAUSA_DA_PECA_MUDA = "peca_muda"
+CAUSA_DE_ACESSIVEL = "acessivel"
+
 
 def janela_em_repouso(janela: bytes) -> bytes:
     """A janela de movimento da peça muda: giro zero, a última aceleração, os dedos fora."""
@@ -597,6 +600,7 @@ class UhidDualSense:
     _motion_window: bytes = _MOTION_NEUTRAL
     _motion_streaming: bool = False
     _mudo: bool = False
+    _causas_do_repouso: frozenset[str] = frozenset()
     _repousos_pelo_mudo: int = 0
     _motion_count: int = 0
     _touchpad_click: bool = False
@@ -1142,7 +1146,7 @@ class UhidDualSense:
         if self._fd is None:
             return
         with self._lock:
-            self._motion_window = bytes(window)
+            self._motion_window = janela_em_repouso(window) if self._mudo else bytes(window)
             if self._emit_if_changed(from_reader=True):
                 self._motion_count += 1
 
@@ -1151,7 +1155,7 @@ class UhidDualSense:
         if self._fd is None:
             return
         with self._lock:
-            alvo = bool(pressed)
+            alvo = bool(pressed) and not self._mudo
             if alvo == self._touchpad_click:
                 return
             self._touchpad_click = alvo
@@ -1171,7 +1175,7 @@ class UhidDualSense:
         if self._fd is None:
             return
         with self._lock:
-            alvo = bool(pressed)
+            alvo = bool(pressed) and not self._mudo
             if alvo == self._mic_button:
                 return
             self._mic_button = alvo
@@ -1229,16 +1233,19 @@ class UhidDualSense:
         """True enquanto um `PhysicalReportReader` dita o ritmo da emissão."""
         return self._motion_streaming
 
-    def soltar_por_mudo(self) -> None:
-        """A peça calou: o jogo recebe o repouso e o pad segura a emissão até a volta.
-
-        Analógicos no centro, botões, gatilhos, o clique do touchpad e o botão do
-        microfone soltos, e a janela de movimento com o giro zero e a última aceleração.
-        Enquanto mudo, `forward_analog` e `forward_buttons` não reescrevem o estado
-        guardado, e o que sair (a reentrega do gadget, a bateria) sai em repouso.
-        Idempotente; chamado pelo `PhysicalReportReader` da peça.
+    def soltar_por_mudo(self, causa: str = CAUSA_DA_PECA_MUDA) -> None:
+        """A peça calou ou o modo acessível vale: o jogo recebe o repouso até a última
+        causa acabar. Analógicos no centro; botões, gatilhos, clique do touchpad e microfone soltos;
+        o giro em zero com a última aceleração. Em repouso nada disso se reescreve, e o que sair (a
+        reentrega do gadget, a bateria) sai em repouso. Idempotente por causa: a da peça vem do
+        `PhysicalReportReader`, a de uma mão do laço.
         """
         with self._lock:
+            if causa in self._causas_do_repouso:
+                return
+            self._causas_do_repouso = self._causas_do_repouso | {causa}
+            if causa == CAUSA_DA_PECA_MUDA:
+                self._repousos_pelo_mudo += 1
             if self._mudo:
                 return
             self._axes = _AXES_NEUTRAL
@@ -1249,21 +1256,28 @@ class UhidDualSense:
             self._motion_window = janela_em_repouso(self._motion_window)
             self._mudo = True
             self._emit_if_changed(from_reader=True)
-            self._repousos_pelo_mudo += 1
-            logger.info("uhid_repouso_pelo_mudo", player=self.player)
+            logger.info("uhid_repouso_pelo_mudo", player=self.player, causa=causa)
 
-    def voltar_do_mudo(self) -> None:
-        """A peça voltou: o laço volta a escrever, e o próximo report leva o estado real."""
+    def voltar_do_mudo(self, causa: str = CAUSA_DA_PECA_MUDA) -> None:
+        """A causa acabou: sem outra, o laço volta a escrever e o próximo report leva o real."""
         with self._lock:
-            if not self._mudo:
+            if causa not in self._causas_do_repouso:
+                return
+            self._causas_do_repouso = self._causas_do_repouso - {causa}
+            if self._causas_do_repouso:
                 return
             self._mudo = False
-            logger.info("uhid_volta_do_mudo", player=self.player)
+            logger.info("uhid_volta_do_mudo", player=self.player, causa=causa)
 
     @property
     def peca_muda(self) -> bool:
-        """True entre o `soltar_por_mudo` e o `voltar_do_mudo`."""
-        return self._mudo
+        """True entre o `soltar_por_mudo` e o `voltar_do_mudo` da peça."""
+        return CAUSA_DA_PECA_MUDA in self._causas_do_repouso
+
+    @property
+    def causas_do_repouso(self) -> frozenset[str]:
+        """Por que o pad está em repouso agora; vazio fora dele."""
+        return self._causas_do_repouso
 
     @property
     def repousos_pelo_mudo(self) -> int:

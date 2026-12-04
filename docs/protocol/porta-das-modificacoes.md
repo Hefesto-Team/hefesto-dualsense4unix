@@ -11,6 +11,7 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `lancador.abrir`, o `mira.ligada`, o `vibracao.escala` e o tópico `jogo.estilo` | 14/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `corpo.ligar`, o `responde` das ações e o campo `em_cena` do `perfil.trocou` (um campo a mais: quem não o lê segue igual) | 16/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 
 ## O que o filho recebe
 
@@ -57,6 +58,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
 | `corpo.ligar` | `{uniq, som_no_corpo? (0 a 1), gatilhos?: {tipo, forca (0 a 1)}, ate_ms (1 a 10000)}` | `escrever:corpo` | `{status, corpo?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
 | `acessorios.estado` | `{ligado, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
@@ -134,6 +136,10 @@ Steam Input o jogo fala direto com o controle: o pedido recusa (`-32011`, com `{
 `alto_falante` `valendo`, ou `cedeu` com o `motivo` (`sem_aparelho`, `sem_endpoint`: o Pro e o 8BitDo não têm alto-falante
 nosso). Vale de um a quatro controles, no cabo e no rádio, e o controle que sai e volta recebe o pedido de novo.
 
+O `acessivel.ligar` (desde 03/12/2026) liga o modo acessível: enquanto o pedido vale, o serviço move o cursor, clica e <!-- ref-externa: método da porta das extensões, não do daemon -->
+aperta teclas num mouse e num teclado virtuais só do modo, e o controle virtual de cada jogador fica ligado e em
+repouso, sem botão, eixo, gatilho, toque nem movimento (ver «O modo acessível»).
+
 Cada `aparelhos[]` é `{nome, tipo, estado, bateria, forca, id?, ligado?, controles?}`: `nome` (até 60 letras) é o único obrigatório, e um
 texto solto vale `{nome}`; `tipo` é livre (até 30 letras); `estado` é `ligado` (o padrão), `procurando`,
 `desligado` ou `falhou`; `bateria` vai de 0 a 100 e `forca` de 0 a 1, ou `null`; `id` (até 40 letras) é o alvo das ações do aparelho e `ligado` (verdadeiro ou falso) é a chave dele, os dois da extensão que gere os aparelhos, e `controles` são os que só aquele aparelho tem (ver «As ações, os aparelhos e o controle livre»). Cada `conexoes[]` é
@@ -190,7 +196,7 @@ Os tópicos de leitura são estes. `estado`, `bateria` e `conexao` são do contr
   algo mudou além da faixa morta (2 num eixo, 0,01 num dedo; a ponta de um eixo sai sempre), no máximo 30 vezes por
   segundo, e o último valor sempre chega. O parado não sai; quem assina recebe o que já está fora do repouso, e o
   controle que sai manda o repouso uma vez. Vale em todo modo, inclusive o Nativo: a leitura só vê, nunca segura o
-  controle nem o touchpad;
+  controle nem o touchpad (quem tira o controle do jogo é o `acessivel.ligar`, com permissão própria); <!-- ref-externa: método da porta das extensões, não do daemon -->
 - `movimento` (`ler:movimento`, `nome: "controle.movimento"`): o giroscópio e o acelerômetro de QUALQUER controle,
   de P1 a P4, cabo ou Bluetooth: `{uniq, jogador, transporte, giro: {x, y, z}, acel: {x, y, z}}`. `giro` é a
   velocidade angular em graus por segundo (duas casas) e `acel` a aceleração em g (três casas; parado, o módulo
@@ -361,6 +367,56 @@ O serviço guarda até 256 eventos por assinatura. Quando a fila enche, o mais a
 perde eventos velhos, e o tique do serviço nunca espera. Em `botoes`, o aperto e a soltura andam numa fila só,
 na ordem do tique, e a fila cheia tira juntas as duas bordas seguidas mais antigas de um mesmo botão: quem lê
 devagar perde toques velhos, nunca a última borda de um botão.
+
+## O modo acessível
+
+Com a permissão `pedir:acessivel` (desde 03/12/2026), a extensão pede `acessivel.ligar` e o serviço vira o controle em <!-- ref-externa: método da porta das extensões, não do daemon -->
+mouse e teclado para quem joga com uma mão só. O modo é um para todos os controles, de um a quatro, no cabo e no
+rádio: o pedido não leva `uniq`, e o controle que sai e volta, na mesma porta ou em outra, entra no modo ao voltar.
+Cada chamada traz o estado inteiro e troca o anterior da mesma extensão; renovar é chamar de novo. Uma extensão por
+vez.
+
+| campo | tipo e faixa | obrigatório | o que é |
+| --- | --- | --- | --- |
+| `mao` | `"direita"`, `"esquerda"` ou `"desligada"` | sim | a mão que joga; `desligada` solta e desliga, e os outros campos nem são lidos |
+| `ate_ms` | inteiro de 1 a 2000 | sim, com mão | o prazo; sem renovar dentro dele o serviço solta e desliga sozinho |
+| `cursor` | `{velocidade?}`, inteiro de 1 a 12 | não | sem o campo vale a velocidade do cursor da Navegação |
+| `botoes` | `{<botão>: <ação>}`, até 20 pares | não | o que cada botão faz; o botão fora do mapa não faz nada |
+| `auto_clique` | `{acao?, inicio_cps, teto_cps, ate_o_teto_ms}` | não | o gatilho da mão clica sem parar; sem o campo, o gatilho da mão não faz nada |
+
+O analógico da mão move o cursor (o direito na direita, o esquerdo na esquerda), e o outro não faz nada. Os nomes
+dos botões do pedido são os da mão direita: com `mao: "esquerda"` o serviço reflete cada nome pelo eixo do meio do
+controle, o de fora de um lado pelo de fora do outro (`triangle` e `dpad_up`, `cross` e `dpad_down`, `circle` e
+`dpad_left`, `square` e `dpad_right`, `r1` e `l1`, `r2` e `l2`, `r3` e `l3`, `options` e `create`,
+`touchpad_right_press` e `touchpad_left_press`; `touchpad_middle_press` e `ps` ficam). O mapa aceita todo botão
+menos `r2` (é do `auto_clique`), `ps` e os dois analógicos.
+
+As ações são uma lista fechada, a mesma da tela dos botões: `BTN_LEFT`, `BTN_RIGHT`, `BTN_MIDDLE`, as teclas e
+combinações do grupo «Função do teclado» que são só `KEY_*`, o teclado na tela (`__TOGGLE_OSK__`) e `__NADA__`.
+Abrir programa, a Steam e os tokens de analógico ficam de fora.
+
+No `auto_clique`, `acao` é uma ação da lista (o padrão é `BTN_LEFT`), `inicio_cps` vai de 1 ao `teto_cps`, `teto_cps`
+de 1 a 1000 e `ate_o_teto_ms` de 0 a 60000. O gatilho aperta a partir de 30 de 255 e solta abaixo de 15. O primeiro
+clique sai no aperto; o ritmo sobe em linha reta do início ao teto pelo tempo segurado e fica no teto; soltar zera a
+rampa. Cada clique fica apertado por meio período, até 60 ms. O serviço entrega até o `cps_maximo`, a metade dos
+tiques do laço por segundo (30 de fábrica): pedir mais não é erro, e a resposta diz quanto vale.
+
+A resposta é `{status, mao, cps_maximo, valendo}`. O `valendo` traz o `ate_ms`, o `cursor` (`analogico` e
+`velocidade`), os `botoes` com os nomes **físicos**, depois do reflexo, e o `auto_clique` com o `botao` físico e os
+ritmos já limitados pelo `cps_maximo`. Com `mao: "desligada"` a resposta é `{status, mao, cps_maximo, atende}`:
+serve para ler o teto sem ligar nada, e `atende` diz se o serviço ligaria agora; quando não, `modo` diz o modo que
+impede (`nativo` ou `steam_input`).
+
+O campo fora da faixa ou da lista recusa o pedido inteiro com `-32003` e a frase que diz o campo; campo que o
+contrato não tem também recusa. No Modo Nativo e no Steam Input o jogo fala direto com o controle e não há o que
+calar: `-32011` com `{canal: "acessivel", modo}`, e o modo que valia cai. Com outra extensão no modo: `-32011` com
+`{canal: "acessivel", vence: "extensao:<id>"}`. Sem o mouse e o teclado virtuais: `-32013`.
+
+Tudo o que o modo segurava se solta, o mouse e o teclado do modo fecham e o controle volta ao jogo com o aperto de
+agora quando: a extensão pede `desligada`; o prazo vence; a conexão cai; a chave desliga ou o «Parar tudo» corre; o
+Modo Nativo ou o Steam Input liga; o serviço pausa ou para. O pedido novo que troca a mão ou o mapa solta antes o que
+o anterior segurava. Enquanto o modo vale, a tabela de botões do perfil, o cursor e o teclado da Navegação e o
+servidor de movimento (DSU) ficam calados; a vibração e os gatilhos que o jogo manda seguem chegando ao controle.
 
 ## Uma extensão publica para as outras
 
@@ -1250,8 +1306,8 @@ Cada uma abre só o que a frase de produto diz:
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
   `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
 - **Rede**, uma só por extensão: `rede:nenhuma`, `rede:local` ou `rede:internet`;
-- **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso` e
-  `pedir:lancador.abrir`;
+- **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`,
+  `pedir:lancador.abrir` e `pedir:acessivel`;
 - **As avulsas:** `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.
 
 ## O teto das assinaturas, dos pedidos e das conexões
@@ -1275,9 +1331,9 @@ Além dos códigos do IPC principal (`-32700`, `-32600`, `-32601`, e `-32003` pa
 | código | quando |
 | --- | --- |
 | `-32010` | falta a permissão (a mensagem nomeia: «falta a permissão ler:botoes») |
-| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo |
+| `-32011` | o pedido é mais fraco que o pedido vivo no canal, do jogo ou de outra extensão (`data.vence`), ou o controle está no Modo Nativo; no `acessivel.ligar`, o Modo Nativo ou o Steam Input (`data: {canal: "acessivel", modo}`) e a outra extensão com o modo valendo (`data: {canal: "acessivel", vence: "extensao:<id>"}`) | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32012` | quem é você: ficha desconhecida, processo estranho ou primeira palavra errada |
-| `-32013` | o serviço não conseguiu aplicar a escrita |
+| `-32013` | o serviço não conseguiu aplicar a escrita; no `acessivel.ligar`, o mouse e o teclado virtuais não abriram | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `-32014` | o teto de efeitos daquele controle está cheio, a conexão passou de 200 pedidos por segundo («pedidos demais»), a extensão já tem 4 conexões abertas ou o `aparelho.abrir` passou de 4 por segundo |
 | `-32015` | pelo rádio, sem vaga para o som daquele controle |
 

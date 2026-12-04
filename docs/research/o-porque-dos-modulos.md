@@ -10,7 +10,7 @@ Quem for acrescentar história a um módulo acrescenta aqui, na seção dele, e 
 curta: a catraca `scripts/check_docstring_longa.py` só deixa o total de linhas em docstrings de mais
 de dez linhas descer.
 
-Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar), [test_a_secao_cabe_o_painel_aberto](#test_a_secao_cabe_o_painel_aberto), [test_a_janela_estica_com_teto](#test_a_janela_estica_com_teto), [test_o_cadeado_da_moldura_nunca_sai_da_janela](#test_o_cadeado_da_moldura_nunca_sai_da_janela).
+Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar), [test_a_secao_cabe_o_painel_aberto](#test_a_secao_cabe_o_painel_aberto), [test_a_janela_estica_com_teto](#test_a_janela_estica_com_teto), [test_o_cadeado_da_moldura_nunca_sai_da_janela](#test_o_cadeado_da_moldura_nunca_sai_da_janela), [apply_game_rumble](#apply_game_rumble).
 
 ## identity
 
@@ -3073,4 +3073,72 @@ folha que `scripts/gerar_cores_do_dualsense.py` escreve do
 `docs/data/cores-do-dualsense.csv`; os alvos que o pintor sabe escrever saem do
 próprio `hefesto_vivo.py`; e o veredito sobre a página é o do PORTÃO, carregado
 do arquivo — uma segunda régua colada aqui divergiria dele no primeiro ajuste.
+~~~~
+
+## apply_game_rumble
+
+`src/hefesto_dualsense4unix/daemon/subsystems/gamepad.py` (docstring de `apply_game_rumble`). A docstring como era até 04/12/2026, com a história de cada regra; o contrato ficou na função.
+
+~~~~text
+Aplica no controle FÍSICO o rumble vindo do jogo (FF do vpad).
+
+Devolve o par (weak, strong) EFETIVO que foi escrito no controle, ou
+``None`` quando nada foi escrito (rumble fixado pela GUI vencendo, ou
+escrita recusada pelo backend). MOTOR-QUE-NAO-SE-VE-01, 09/08/2026: o
+valor de retorno é o único jeito de o vpad — e por ele a aba Status —
+saber o que chegou aos motores. Entre o pedido do jogo e este par há a
+multiplicação da política de intensidade, e era invisível: em
+`economia` (0,3) um pedido de 1 vira ZERO e a tela continuava dizendo
+"vibração chegando". Chamador que ignora o retorno continua correto (era
+o contrato até aqui).
+
+FEAT-VPAD-FF-PASSTHROUGH-01. Decisões (documentadas):
+  - O par FIXADO manual VENCE, no controle dele: com rumble fixado
+    (quem usa testando os motores pela GUI), o FF do jogo para AQUELE
+    controle é IGNORADO — o reassert de 200ms manteria o valor fixado de
+    qualquer forma; ignorar evita briga de escrita HID. Os outros
+    controles seguem com o jogo (`rumble.par_fixado_vale_para`,
+    03/10/2026). Em passthrough (`rumble_active is None`) o reassert é
+    no-op e o FF do jogo manda sozinho.
+  - A política global de intensidade é aplicada AQUI (mesmo multiplicador
+    do reassert) — o slider vale também para o rumble do jogo.
+  - VIBRACAO-POR-MOTOR-01 (04/09/2026): e o degrau não vai sozinho — cada
+    motor leva a SUA barra, `efetivo(motor) = degrau x barra(motor)`. Os
+    dois `mult` abaixo saem de :func:`_mults_por_motor`, e por isso `weak`
+    e `strong` podem sair com fatores diferentes do MESMO controle: é o
+    caso do ensaio, `degrau 150 · fraca 100 · forte 50 → 150 % e 75 %`. Sem
+    barra escrita no perfil os dois fatores são o degrau, e o par é
+    byte-idêntico ao que era.
+  - `target_uniq` (MAC) mira o controle de UM jogador via a API por-uniq
+    do backend (`set_rumble_for`, PERFIL-01) — SEM o flip transitório do
+    seletor global (`set_output_target`) que existia antes: o flip corria
+    com o executor multi-thread (max_workers=2) e, com o estado desejado
+    keyed pelo alvo lido na hora, uma escrita da GUI intercalada
+    persistiria config no controle errado. O seletor de quem usa nunca é
+    tocado.
+  - BROADCAST-PROIBIDO-01 (24/08/2026): a decisão passou a ser a MESMA dos
+    três irmãos deste arquivo (`apply_game_trigger`, `apply_game_lightbar`,
+    `apply_game_player_leds`) — `target_uniq` **pedido** (não-`None`) e não
+    casado (ou backend sem a API por-uniq) **descarta com log, nunca
+    broadcast**: replicar o pulso do jogador 2 nos outros três é o próprio
+    defeito que esta invariante existe para proibir. A ressalva que
+    continua valendo: `target_uniq is None` **não** é o mesmo caso — um
+    backend sem `primary_uniq` (ex.: `FakeController`) ou uma mesa de um
+    controle só nunca pediu endereço, e ali broadcast e mira são a mesma
+    coisa. A recusa vale só quando um endereço FOI pedido e não casou.
+  - NO-MODO-XBOX-TUDO-FUNCIONA-01, parte 4 (29/09/2026): com ``vpad`` o
+    pad ``uinput`` (o que só tem os dois motores para o jogo), o par
+    efetivo vai também à háptica fina do lugar (:func:`_levar_a_haptica_fina`).
+    Quando a háptica fina o leva até o controle, os motores do HID ficam em ZERO —
+    o bit que pede rumble ao firmware cala a háptica por áudio — e o par
+    devolvido é o que chegou pela háptica. Sem ``vpad`` (os chamadores de
+    antes) nada muda.
+  - A-FORCA-DA-VIBRACAO-DE-CADA-CONTROLE-SAI-DE-UM-FUNIL-SO-COM-A-BATERIA-
+    DELE-E-O-TETO-01 (09/10/2026): a força é a do controle que recebe
+    (:func:`_mults_por_motor`). Sem ``target_uniq`` e sem ``vpad``, numa
+    mesa que se escreve por controle, o pedido vai a cada um que o
+    ``set_rumble`` alcançaria, com a força dele.
+  - A vibração de cada controle vira evento (13/10/2026): cada
+    pedido, inclusive o que o par fixado vence, vira o evento ``jogo.vibracao`` com
+    o par pedido e o efetivo (`vibracao_do_jogo`); a batida de 250 ms sai do tique.
 ~~~~
