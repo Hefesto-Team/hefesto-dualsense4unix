@@ -17,7 +17,8 @@ from pathlib import Path
 import pytest
 
 from hefesto_dualsense4unix.app.actions import atos_da_bandeja as bandeja
-from hefesto_dualsense4unix.utils import repo_files
+from hefesto_dualsense4unix.daemon import service_install
+from hefesto_dualsense4unix.utils import repo_files, units_de_usuario
 from tests.unit.test_a_janela_que_nao_sobe_diz_por_que_na_tela import (
     _rodar_o_install_de_mentira,
     _venv,
@@ -376,3 +377,39 @@ def test_nenhum_sed_nem_heredoc_do_install_poe_caminho_cru_numa_linha_de_comando
     assert cruas == []
     assert texto.count('bash "${ROOT_DIR}/scripts/atalho_do_pacote.sh"') == 2
     assert '_RUN_DO_LANCADOR="$(printf \'%q\' "${ROOT_DIR}/run.sh")"' in texto
+
+
+@dificil
+def test_o_install_service_escreve_a_unit_do_daemon_com_o_caminho_inteiro(
+    tmp_path: Path, pasta: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O `daemon install-service` que o install roda, sem `~/.local/bin` no PATH, escreve o
+    executável da `.venv` da árvore; o `ExecStart`, partido como o systemd parte, chega a ele
+    inteiro. MORDIDA: devolva o `texto.replace(_BIN_NATIVO, …)` cru ao `renderizar`."""
+    executavel = tmp_path / pasta / "hefesto/.venv/bin" / units_de_usuario.NOME_DO_PRODUTO
+    executavel.parent.mkdir(parents=True)
+    executavel.write_text(GRAVADOR_SH, encoding="utf-8")
+    executavel.chmod(0o755)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.delenv("HEFESTO_DUALSENSE4UNIX_ASSETS_DIR", raising=False)
+    monkeypatch.setattr(service_install.ServiceInstaller, "_systemctl", lambda self, *a, **k: None)
+    monkeypatch.setattr(service_install, "executavel_do_produto", lambda: executavel)
+
+    unit = service_install.ServiceInstaller().install().read_text(encoding="utf-8")
+
+    (comando,) = [x.split("=", 1)[1] for x in unit.splitlines() if x.startswith("ExecStart=")]
+    subprocess.run(argv_do_systemd(comando), check=True, timeout=30, env={"PATH": "/usr/bin:/bin"})
+    assert _chamada(executavel) == [str(executavel), "daemon", "start", "--foreground"]
+
+
+@pytest.mark.parametrize("palavra", ["/usr/bin/python3", *PASTAS_DIFICEIS, "c`d", "Área", ""])
+def test_a_citacao_da_unit_em_python_e_a_do_install(palavra: str) -> None:
+    """O `renderizar` dos formatos e o `install.sh` entregam ao systemd a mesma palavra inteira
+    (o `[A-Z]` do bash segue o idioma da máquina, e o `Área` pode sair sem aspas só nele)."""
+    roteiro = funcoes_das_units() + '_palavras_para_a_unit "$1"'
+    do_install = subprocess.run(
+        ["bash", "-c", roteiro, "--", palavra], capture_output=True, text=True, check=True).stdout
+    do_python = units_de_usuario._palavra_da_unit(palavra)
+    assert argv_do_systemd(do_python) == argv_do_systemd(do_install) == [palavra]
+    if palavra.isascii():
+        assert do_python == do_install
