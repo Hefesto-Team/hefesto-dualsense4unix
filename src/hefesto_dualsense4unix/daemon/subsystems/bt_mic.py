@@ -1064,7 +1064,8 @@ class BtMicSubsystem:
             if not fonte:
                 continue
             canal = canal_do_microfone.abrir(
-                uniq, descricao_do_microfone(uniq), fonte=fonte
+                uniq, descricao_do_microfone(uniq), fonte=fonte,
+                eleger=self._eleger_a_fonte_do_cabo,
             )
             if canal is None:
                 logger.warning("bt_mic_canal_do_cabo_nao_subiu", uniq=uniq)
@@ -1075,6 +1076,28 @@ class BtMicSubsystem:
                 return
             logger.info("bt_mic_canal_do_cabo_no_ar", uniq=uniq, source=canal.nome)
             RELOGIO.marcar(uniq, MICROFONE)
+
+    def _eleger_a_fonte_do_cabo(self, uniq: str) -> str | None:
+        """A fonte do kernel deste controle AGORA, pela eleição que abriu o canal do cabo.
+
+        O canal a pergunta de novo quando a fonte pedida some (a placa trocou de perfil e de
+        nome): a lista sem os nós nossos, a mesa de agora e o casamento USB. ``None`` = nenhuma
+        fonte é deste controle, e o canal fica sem cabo em vez de ler outra.
+        """
+        from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
+            casamento_usb_agora,
+            fontes_de_captura_agora,
+        )
+        from hefesto_dualsense4unix.integrations.fontes_de_captura import (
+            escolher_fonte,
+            sem_os_nos_nossos,
+        )
+
+        do_cabo = sem_os_nos_nossos(fontes_de_captura_agora())
+        if not do_cabo:
+            return None
+        na_mesa = sorted(self.uniqs_na_mesa() | {uniq})
+        return escolher_fonte(do_cabo, uniq, na_mesa, casamento_usb_agora(na_mesa))
 
     def _refazer_quem_esperava_o_canal(self) -> None:
         """O canal chegou: a eleição que esperava por ele se refaz, pelo nascimento de sempre."""

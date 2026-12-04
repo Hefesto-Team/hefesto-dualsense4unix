@@ -300,7 +300,9 @@ def test_o_leitor_leva_as_propriedades_uma_por_argv() -> None:
     """A medição de 06/09 que decidiu o desenho, virada régua."""
     argv = canal.argv_do_alimentador(P1, CABO_1, taxa_hz=48000, canais=1)
     props = [a for a in argv if a.startswith("--property=")]
-    assert len(props) == len(canal.propriedades_do_canal(P1)) >= 2, argv
+    assert len(canal.propriedades_do_canal(P1)) >= 2, argv
+    assert len(props) == len(canal.propriedades_do_canal(P1)) + len(
+        canal.PROPRIEDADES_DE_NAO_CAIR), argv
     for pedaco in argv:
         assert " " not in pedaco, (
             f"um argv com espaço dentro: {pedaco!r} — é assim que o "
@@ -556,3 +558,235 @@ def test_o_canal_sobe_mesmo_que_o_desmute_falhe() -> None:
     )
     assert source is not None
     assert canal.de_pe() == {P1: canal.nome_do_canal(P1)}
+
+
+HIFI_1 = f"{_ALSA}-00.HiFi__Mic__source"
+HIFI_2 = f"{_ALSA}-00.2.HiFi__Mic__source"
+MIC_DO_PC = "alsa_input.pci-0000_75_00.6.analog-stereo"
+
+
+def test_o_leitor_nunca_cai_em_outra_fonte() -> None:
+    """A fonte que some derruba o `parec`, e não o desvia ao microfone do computador.
+
+    Medido em 04/12/2026: sem o par, o `parec --device=<fonte>` com a fonte descarregada passa
+    sozinho ao microfone padrão e segue vivo; com o par, termina («Entidade terminada»).
+    """
+    argv = canal.argv_do_alimentador(P1, CABO_1, taxa_hz=48000, canais=1)
+    assert "--property=node.dont-fallback=true" in argv, argv
+    assert "--property=node.dont-reconnect=true" in argv, argv
+
+
+class ParecDeVerdade:
+    """Um `parec` que fica vivo até a fonte sumir (`morrer`) ou alguém o derrubar."""
+
+    vivos: ClassVar[list[ParecDeVerdade]] = []
+
+    def __init__(self, argv: list[str]) -> None:
+        self.argv = argv
+        leitura, self._escrita = os.pipe()
+        self.stdout = os.fdopen(leitura, "rb", buffering=0)
+        self.terminou = 0
+        ParecDeVerdade.vivos.append(self)
+
+    @property
+    def fonte(self) -> str:
+        return next(a.split("=", 1)[1] for a in self.argv if a.startswith("--device="))
+
+    def morrer(self) -> None:
+        if self._escrita >= 0:
+            os.close(self._escrita)
+            self._escrita = -1
+
+    def terminate(self) -> None:
+        self.terminou += 1
+        self.morrer()
+
+    def kill(self) -> None:
+        self.morrer()
+
+    def wait(self, timeout: float | None = None) -> int:
+        return 0
+
+    def poll(self) -> int | None:
+        return None if self._escrita >= 0 else 0
+
+
+class SourceDeCabo(SourceQueGuardaOPcm):
+    """O nó do canal de pé no servidor, e a voz que ainda não apareceu."""
+
+    def no_ar(self) -> bool:
+        return True
+
+    def fonte_no_ar(self, _nome: str) -> None:
+        return None
+
+
+class _PlacaDoCabo:
+    """A placa de som dos controles no cabo, que troca de perfil e de nome."""
+
+    def __init__(self) -> None:
+        self.fontes = [CABO_1, CABO_2]
+        self.usb = {CABO_1: "usb-1", CABO_2: "usb-2"}
+
+    def trocar_de_perfil(self) -> None:
+        self.fontes = [HIFI_1, HIFI_2]
+        self.usb = {HIFI_1: "usb-1", HIFI_2: "usb-2"}
+
+    def pactl(self, argv: list[str]) -> str | None:
+        if argv[:4] == ["pactl", "list", "sources", "short"]:
+            return _pactl(MIC_DO_PC, *self.fontes)
+        return None
+
+    def eleger(self, uniq: str) -> str | None:
+        """A eleição do dono: a lista sem os nós nossos, a mesa e o casamento USB."""
+        fontes = [f for f in fontes_dualsense(_pactl(MIC_DO_PC, *self.fontes))
+                  if not f.startswith(canal.PREFIXO_CANAL)]
+        usb = CasamentoUSB(por_uniq={P1: "usb-1", P2: "usb-2"}, por_no=dict(self.usb))
+        return escolher_fonte(fontes, uniq, [P1, P2], usb)
+
+
+@pytest.fixture
+def placa(monkeypatch: pytest.MonkeyPatch):
+    from hefesto_dualsense4unix.integrations import alto_falante_bt
+
+    ParecDeVerdade.vivos = []
+    placa = _PlacaDoCabo()
+    monkeypatch.setattr(alto_falante_bt, "rodar_pactl", placa.pactl)
+    monkeypatch.setattr(canal, "_a_palavra_do_usuario", lambda _uniq: None)
+    monkeypatch.setattr(canal.microfone_filtrado, "voz_no_ar", lambda *_a, **_k: None)
+    monkeypatch.setattr(canal, "_filtrar", lambda *_a, **_k: None)
+    yield placa
+    for uniq in list(canal.de_pe()):
+        canal.fechar(uniq)
+    for parec in ParecDeVerdade.vivos:
+        parec.morrer()
+
+
+def _esperar_a_morte(*parecs: ParecDeVerdade) -> None:
+    for parec in parecs:
+        parec.morrer()
+    alvos = [a for a in canal._ALIMENTANDO.values() if a._proc in parecs]
+    for _ in range(400):
+        if all(a.morreu() for a in alvos):
+            return
+        time.sleep(0.005)
+
+
+def _abrir_no_cabo(placa: _PlacaDoCabo, uniq: str, fonte: str):
+    return canal.abrir(
+        uniq, uniq, fonte=fonte, fabrica=SourceDeCabo, lancar=ParecDeVerdade,
+        eleger=placa.eleger,
+    )
+
+
+def _vivos_de(fonte: str) -> list[ParecDeVerdade]:
+    return [p for p in ParecDeVerdade.vivos if p.fonte == fonte and p.poll() is None]
+
+
+def test_a_placa_que_troca_de_perfil_leva_o_canal_a_fonte_nova_do_controle(placa) -> None:
+    """O nome pedido some, o `parec` sai, e a volta sobe o leitor na fonte nova DESTE controle.
+
+    Medido em 04/12/2026 num notebook: o canal ficou lendo o microfone do computador depois que a
+    placa do DualSense passou de `…iec958-stereo` a `…HiFi__Mic__source`. Vale para P1 e P2 no
+    cabo, cada um na sua placa.
+    """
+    _abrir_no_cabo(placa, P1, CABO_1)
+    _abrir_no_cabo(placa, P2, CABO_2)
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, CABO_2]
+    placa.trocar_de_perfil()
+    _esperar_a_morte(*ParecDeVerdade.vivos)
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert len(_vivos_de(HIFI_1)) == 1, [p.argv for p in ParecDeVerdade.vivos]
+    assert len(_vivos_de(HIFI_2)) == 1, [p.argv for p in ParecDeVerdade.vivos]
+    fontes = [p.fonte for p in ParecDeVerdade.vivos]
+    assert MIC_DO_PC not in fontes
+    assert fontes.count(CABO_1) == 1 and fontes.count(CABO_2) == 1, (
+        "o canal relançou o leitor pelo nome que sumiu")
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert len(ParecDeVerdade.vivos) == 4, "a volta seguinte relançou um leitor vivo"
+
+
+def test_o_nome_que_some_com_o_leitor_vivo_tambem_se_troca(placa) -> None:
+    """O `parec` que não saiu (um servidor que não respeita o par) não segura o nome velho."""
+    _abrir_no_cabo(placa, P1, CABO_1)
+    placa.trocar_de_perfil()
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert ParecDeVerdade.vivos[0].terminou >= 1
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, HIFI_1]
+
+
+def test_sem_fonte_do_controle_o_canal_fica_sem_cabo_e_nunca_le_o_pc(placa) -> None:
+    """A placa sumiu da lista: nenhum leitor sobe; a volta seguinte, com a placa de volta, sobe."""
+    _abrir_no_cabo(placa, P1, CABO_1)
+    placa.fontes, placa.usb = [], {}
+    _esperar_a_morte(*ParecDeVerdade.vivos)
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert len(ParecDeVerdade.vivos) == 1
+    placa.trocar_de_perfil()
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, HIFI_1]
+
+
+def test_a_palavra_que_abre_depois_da_troca_le_a_fonte_nova(placa, monkeypatch) -> None:
+    """Com o microfone desligado, a troca só acerta a fonte; a palavra que abre lê a nova."""
+    monkeypatch.setattr(canal, "_a_palavra_do_usuario", lambda _uniq: False)
+    _abrir_no_cabo(placa, P1, CABO_1)
+    assert ParecDeVerdade.vivos == []
+    placa.trocar_de_perfil()
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert ParecDeVerdade.vivos == [], "o microfone desligado abriu a captura do cabo"
+    canal._alimentador_segue_a_palavra(P1, False, lancar=ParecDeVerdade)
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [HIFI_1]
+
+
+def test_a_palavra_que_abre_com_o_nome_sumido_se_elege_sem_esperar_a_volta(placa, monkeypatch):
+    """O caminho da palavra pergunta a fonte de novo, sem passar pela volta do canal."""
+    monkeypatch.setattr(canal, "_a_palavra_do_usuario", lambda _uniq: False)
+    _abrir_no_cabo(placa, P1, CABO_1)
+    placa.trocar_de_perfil()
+    canal._alimentador_segue_a_palavra(P1, False, lancar=ParecDeVerdade)
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [HIFI_1]
+
+
+def test_renomear_depois_da_troca_le_a_fonte_nova(placa) -> None:
+    """O renascimento pelo rótulo leva o eleitor junto e não volta ao nome que sumiu."""
+    _abrir_no_cabo(placa, P1, CABO_1)
+    placa.trocar_de_perfil()
+    canal.renomear(P1, "Microfone do Controle 2", fabrica=SourceDeCabo, lancar=ParecDeVerdade)
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, HIFI_1]
+    placa.fontes = [HIFI_2]
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert MIC_DO_PC not in [p.fonte for p in ParecDeVerdade.vivos]
+    assert len(_vivos_de(HIFI_2)) == 0, "o P1 leu a placa do P2"
+
+
+def test_o_radio_sem_eleitor_nao_e_vigiado(placa) -> None:
+    """O canal do rádio não tem fonte pedida nem eleitor: a volta não lhe põe leitor."""
+    canal.abrir(P1, "P1", fabrica=SourceDeCabo, lancar=ParecDeVerdade)
+    placa.trocar_de_perfil()
+    canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    assert ParecDeVerdade.vivos == []
+
+
+def test_o_dono_do_cabo_abre_o_canal_com_a_eleicao_que_o_abriu(placa, monkeypatch) -> None:
+    """O `bt_mic` entrega ao canal a sua eleição, que responde a fonte nova depois da troca."""
+    from hefesto_dualsense4unix.daemon.subsystems import bt_mic
+    from hefesto_dualsense4unix.integrations import eleicao_de_microfone as elm
+
+    um, dois = P1.replace(":", ""), P2.replace(":", "")
+    monkeypatch.setattr(elm, "fontes_de_captura_agora",
+                        lambda: fontes_dualsense(_pactl(MIC_DO_PC, *placa.fontes)))
+    monkeypatch.setattr(elm, "casamento_usb_agora", lambda _uniqs: CasamentoUSB(
+        por_uniq={um: "usb-1", dois: "usb-2"}, por_no=dict(placa.usb)))
+    monkeypatch.setattr(canal_bt, "pactl_mudo", lambda: False)
+    monkeypatch.setattr(canal_bt, "descricao_do_microfone", lambda uniq: uniq)
+    monkeypatch.setattr(canal, "SourceVirtualPipeWire", SourceDeCabo)
+    monkeypatch.setattr(canal, "_lancar_processo", ParecDeVerdade)
+    sub = bt_mic.BtMicSubsystem(registro=bt_mic.RegistroDePedidosDeCanal())
+    monkeypatch.setattr(sub, "uniqs_na_mesa", lambda: frozenset({um, dois}))
+    sub._abrir_os_canais_do_cabo([um, dois])
+    assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, CABO_2]
+    placa.trocar_de_perfil()
+    _esperar_a_morte(*ParecDeVerdade.vivos)
+    canal.reerguer_o_que_sumiu()
+    assert [p.fonte for p in ParecDeVerdade.vivos][2:] == [HIFI_1, HIFI_2]
