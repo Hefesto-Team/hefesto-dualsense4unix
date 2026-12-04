@@ -15,6 +15,7 @@ from typing import Any
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta, carga_do_estilo
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 
 def _perfil(perfil: str, estilo: str | None, jogo: str | None) -> dict[str, Any]:
@@ -44,7 +45,7 @@ def test_abrir_um_jogo_de_tiro_publica_fps_e_trocar_para_terror_publica_terror()
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P1)
+                          uniq_do_posto=lambda: P1, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("f-c", "imersao", os.getpid(), ["ler:jogo.estilo"])
             porta.registrar("f-s", "sem", os.getpid(), ["ler:perfil.jogo"])

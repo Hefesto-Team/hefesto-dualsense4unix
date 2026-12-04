@@ -17,6 +17,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
 from hefesto_dualsense4unix.mods.porta import CODE_INVALID_PARAMS, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 L, A = 64, 36
 
@@ -58,7 +59,7 @@ def _porta(caminho: Path, bus: EventBus, fontes: list[_Fonte]) -> Porta:
         return fontes[-1]
 
     return Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                 uniq_do_posto=lambda: P1, fonte_da_tela=fabrica)
+                 uniq_do_posto=lambda: P1, fonte_da_tela=fabrica, apelidos=ApelidosQueLembram())
 
 
 def test_a_extensao_assinante_recebe_os_cinco_numeros_da_fonte_ligada() -> None:

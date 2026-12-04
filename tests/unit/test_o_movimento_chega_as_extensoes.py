@@ -45,7 +45,7 @@ from hefesto_dualsense4unix.mods.porta import (
     movimento_de_todo_controle_no_servico,
 )
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
-from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import ApelidosQueLembram
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
     _drenar,
     _Extensao,

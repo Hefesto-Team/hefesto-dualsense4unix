@@ -153,6 +153,7 @@ _PROCESSO = textwrap.dedent('''
     from hefesto_dualsense4unix.core.events import EventBus
     from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
     from hefesto_dualsense4unix.mods.porta import Porta
+    from tests.unit.apelidos_de_mentira import ApelidosQueLembram
     from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
 
     pasta = Path(sys.argv[1])
@@ -171,7 +172,8 @@ _PROCESSO = textwrap.dedent('''
         bus.bind_loop(asyncio.get_running_loop())
         porta = Porta(pasta / "mods.sock", bus, escritor=escritor,
                       o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
-                      fonte_da_tela=lambda: tj.FonteDoPortal(pasta / "ficha"))
+                      fonte_da_tela=lambda: tj.FonteDoPortal(pasta / "ficha"),
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha-t", "imersao", os.getpid(), ["ler:jogo.tela"])
         cliente = _Cliente(pasta / "mods.sock")

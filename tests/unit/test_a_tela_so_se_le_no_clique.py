@@ -27,6 +27,7 @@ from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
 from hefesto_dualsense4unix.mods import porta as modulo_porta
 from hefesto_dualsense4unix.mods.porta import CODE_INVALID_PARAMS, CODE_SEM_PERMISSAO, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 RAIZ = Path(__file__).resolve().parents[2]
 INSTALL = (RAIZ / "install.sh").read_text(encoding="utf-8")
@@ -87,7 +88,8 @@ def _com_a_porta(portal: _PortalDeMentira, roteiro: Roteiro, *, extensoes: int =
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P[0], fonte_da_tela=lambda: portal)
+                          uniq_do_posto=lambda: P[0], fonte_da_tela=lambda: portal,
+                          apelidos=ApelidosQueLembram())
             await porta.iniciar()
             clientes: list[_Cliente] = []
             try:
@@ -307,7 +309,7 @@ def _som_pela_porta(fonte: tv.FonteDeFora, roteiro: Roteiro) -> Any:
 
             porta = Porta(caminho, EventBus(), escritor=escritor,
                           o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P[0],
-                          arbitro=lambda: fonte)
+                          arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("ficha", "a", os.getpid(), ["escrever:som"])
             cliente = _Cliente(caminho)

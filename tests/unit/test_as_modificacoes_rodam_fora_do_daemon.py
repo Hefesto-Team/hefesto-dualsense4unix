@@ -54,6 +54,7 @@ from hefesto_dualsense4unix.mods.porta import (
 from hefesto_dualsense4unix.mods import supervisor as supervisor_mod
 from hefesto_dualsense4unix.mods.supervisor import Supervisor, parar_o_grupo
 from tests.conftest import exigir_caixa_do_bwrap
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 UNIQ = "aa:bb:cc:00:00:01"
 OUTRO = "aa:bb:cc:00:00:02"
@@ -336,6 +337,7 @@ async def _porta_viva(
         escritor=escritor,
         o_jogo_escreve=o_jogo_escreve or (lambda uniq, canal: False),
         uniq_do_posto=lambda: UNIQ,
+        apelidos=ApelidosQueLembram(),
     )
     await porta.iniciar()
     porta.registrar("ficha-certa", "exemplo", os.getpid(), permissoes)

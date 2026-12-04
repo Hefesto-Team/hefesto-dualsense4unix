@@ -34,6 +34,7 @@ from hefesto_dualsense4unix.mods.porta import (
 )
 from tests.conftest import exigir_caixa_do_bwrap
 from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 __all__ = ["curto"]
 
@@ -375,7 +376,7 @@ async def _porta_com_o_aparelho(pasta: Path, manifesto: Manifesto, sys_: Path,
 
     porta = Porta(pasta / "porta.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
-                  relogio=relogio or _Relogio())
+                  relogio=relogio or _Relogio(), apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", pid, manifesto.permissoes,
                     abrir_o_aparelho=lambda no: sup.abrir_o_aparelho(
@@ -446,7 +447,8 @@ def test_sem_aparelho_declarado_a_porta_nao_entrega_fd(curto: Path) -> None:
             return {"status": "ok"}
 
         porta = Porta(curto / "porta.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "exemplo", os.getpid(), ["aparelhos"])
         try:

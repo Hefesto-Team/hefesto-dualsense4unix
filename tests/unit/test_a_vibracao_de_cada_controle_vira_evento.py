@@ -66,7 +66,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
-from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+from tests.unit.apelidos_de_mentira import (
     ApelidosQueLembram,
     de_volta,
 )

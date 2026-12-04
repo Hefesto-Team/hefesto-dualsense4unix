@@ -42,6 +42,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 MACS = tuple(f"AA:BB:CC:00:00:{n:02X}" for n in (0x31, 0x32, 0x33, 0x34))
 UNIQS = tuple(m.lower() for m in MACS)
@@ -153,7 +154,7 @@ def _correr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         caminho = Path(tempfile.mkdtemp(prefix="pd", dir="/tmp")) / "mods.sock"
         porta = Porta(caminho, EventBus(), escritor=mesa.escritor,
                       o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UNIQS[0],
-                      arbitro=lambda: mesa.fonte)
+                      arbitro=lambda: mesa.fonte, apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "imersao", os.getpid(), ["escrever:gatilho", "escrever:luz"])
         cliente = _Cliente(caminho)

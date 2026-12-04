@@ -29,6 +29,7 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
     _Extensao,
     curto,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P2 = "aa:bb:cc:00:00:02"
 DESENHO_DA_07 = pathlib.Path(__file__).resolve().parents[2] / "mockup/07-lancadores.html"
@@ -50,7 +51,8 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio, jogo_escreve: set[str])
                   o_jogo_escreve=lambda uniq, canal: canal in jogo_escreve,
                   uniq_do_posto=lambda: P1, relogio=relogio,
                   controles=lambda: [{"uniq": P1, "jogador": 1, "cor": "Cosmic Red"},
-                                     {"uniq": P2, "jogador": 2, "cor": ""}])
+                                     {"uniq": P2, "jogador": 2, "cor": ""}],
+                  apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(),
                     ["escrever:luz", "escrever:gatilho", "publicar:acessorios.estado"])
@@ -129,7 +131,8 @@ def test_a_memoria_guarda_so_a_ultima_de_cada_canal_de_no_maximo_quatro(
     porta = Porta(tmp_path / "x.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                   relogio=relogio,
-                  controles=lambda: [{"uniq": u, "jogador": n} for n, u in enumerate(uniqs, 1)])
+                  controles=lambda: [{"uniq": u, "jogador": n} for n, u in enumerate(uniqs, 1)],
+                  apelidos=ApelidosQueLembram())
     for passo in range(600):
         relogio.t += 0.001
         porta._anotar_a_escrita("exemplo", "luz" if passo % 2 else "som", uniqs[0])

@@ -39,6 +39,7 @@ from hefesto_dualsense4unix.mods.manifesto import (
     permissao_valida,
 )
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 RAIZ = Path(__file__).resolve().parents[2]
 DOC = RAIZ / "docs" / "protocol" / "porta-das-modificacoes.md"
@@ -124,6 +125,7 @@ def _correr(mods: dict[str, tuple[list[str], bool]], corpo: Corpo,
             porta = Porta(
                 curto / "mods.sock", bus, escritor=escritor,
                 o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: "uniq", **extra,
+                apelidos=ApelidosQueLembram(),
             )
             await porta.iniciar()
             clientes: dict[str, _Mod] = {}

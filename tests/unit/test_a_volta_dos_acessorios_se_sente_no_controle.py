@@ -38,6 +38,7 @@ from hefesto_dualsense4unix.mods.porta import (
     Porta,
     estado_dos_acessorios,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aabbcc000001"
 P2 = "aabbcc000002"
@@ -584,7 +585,8 @@ async def _porta(
     porta = Porta(
         curto / "mods.sock", EventBus(), escritor=escritor, o_jogo_escreve=o_jogo_escreve,
         uniq_do_posto=lambda: P1,
-        pulsador=lambda uniq, pedido: volta.pulsar(uniq, pedido, mesa.agora))
+        pulsador=lambda uniq, pedido: volta.pulsar(uniq, pedido, mesa.agora),
+        apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "aparelhos", os.getpid(), permissoes)
     return porta

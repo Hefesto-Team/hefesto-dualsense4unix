@@ -16,9 +16,10 @@ import asyncio
 import json
 import os
 import re
+import textwrap
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
@@ -128,33 +129,6 @@ def _lista(curto: Path, chave: Path, ficha: str) -> list[str]:
 
     lida: list[str] = _correr(curto, roteiro, ficha=ficha, chave=chave)
     return lida
-
-
-class ApelidosQueLembram(Apelidos):
-    """Os apelidos do serviço, para o teste que mede a entrega e não o apelido: a porta se monta
-    como a do serviço, e :func:`de_volta` lê o ``uniq`` que cada apelido esconde."""
-
-    vistos: ClassVar[dict[str, str]] = {}
-
-    def __init__(self) -> None:
-        super().__init__(b"chave-que-lembra")
-
-    def de(self, mod_id: str, uniq: str) -> str:
-        apelido = super().de(mod_id, uniq)
-        ApelidosQueLembram.vistos[apelido] = uniq
-        return apelido
-
-
-def de_volta(valor: Any) -> Any:
-    """``valor`` com cada apelido de :class:`ApelidosQueLembram`, em valor e em chave, trocado
-    pelo ``uniq``."""
-    if isinstance(valor, str):
-        return ApelidosQueLembram.vistos.get(valor, valor)
-    if isinstance(valor, list):
-        return [de_volta(v) for v in valor]
-    if isinstance(valor, dict):
-        return {de_volta(k): de_volta(v) for k, v in valor.items()}
-    return valor
 
 
 def _limpa(linha: str) -> None:
@@ -384,29 +358,65 @@ def test_a_porta_sem_apelidos_falha_fechada(curto: Path) -> None:
     assert APELIDO_SEM_EXTENSAO in linhas[1] and APELIDO_SEM_EXTENSAO in linhas[2], linhas[1:3]
 
 
-def test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos() -> None:
-    """Toda chamada a ``Porta(...)`` no código do serviço passa ``apelidos`` por nome, nunca
-    ``None`` nem por ``**``: sem eles, a porta falha fechada e a extensão recebe a marca fixa no
-    lugar de cada controle. Nenhum arquivo importa a ``Porta`` com outro nome."""
-    raiz = Path(sup.__file__).resolve().parents[1]
+def _e_a_porta(funcao: ast.expr, da_porta: set[str]) -> bool:
+    """A chamada é a ``Porta`` do serviço: pelo nome, ou pelo módulo ``mods.porta`` importado
+    (a ``Porta`` do kit da extensão é outra classe)."""
+    if isinstance(funcao, ast.Name):
+        return funcao.id == "Porta"
+    return (isinstance(funcao, ast.Attribute) and funcao.attr == "Porta"
+            and isinstance(funcao.value, ast.Name) and funcao.value.id in da_porta)
+
+
+def _montagens_sem_apelidos(raiz: Path) -> tuple[list[str], list[str]]:
+    """Cada chamada a ``Porta(...)`` sob ``raiz``, no código e no texto de um roteiro que roda
+    noutro processo, e as que não passam ``apelidos`` por nome (só por ``**`` ou com ``None``),
+    mais o import da ``Porta`` com outro nome."""
     montagens: list[str] = []
     sem: list[str] = []
     for arquivo in sorted(raiz.rglob("*.py")):
         fonte = arquivo.read_text(encoding="utf-8")
         if "Porta" not in fonte:
             continue
-        for no in ast.walk(ast.parse(fonte)):
-            lugar = f"{arquivo.relative_to(raiz)}:{getattr(no, 'lineno', 0)}"
-            if isinstance(no, ast.ImportFrom) and any(
-                    a.name == "Porta" and a.asname for a in no.names):
-                sem.append(f"{lugar} importa a Porta com outro nome")
-            if not isinstance(no, ast.Call) or "Porta" not in (
-                    getattr(no.func, "id", None), getattr(no.func, "attr", None)):
-                continue
-            montagens.append(lugar)
-            dado = [k.value for k in no.keywords if k.arg == "apelidos"]
-            if (not dado or any(k.arg is None for k in no.keywords)
-                    or (isinstance(dado[0], ast.Constant) and dado[0].value is None)):
-                sem.append(f"{lugar} monta a porta sem apelidos")
+        arvore = ast.parse(fonte)
+        arvores = [(0, arvore)]
+        da_porta = {a.asname or a.name for no in ast.walk(arvore) if isinstance(no, ast.ImportFrom)
+                    and no.module == "hefesto_dualsense4unix.mods" for a in no.names
+                    if a.name == "porta"}
+        for no in ast.walk(arvore):
+            if isinstance(no, ast.Constant) and isinstance(no.value, str) and "Porta(" in no.value:
+                try:
+                    arvores.append((no.lineno - 1, ast.parse(textwrap.dedent(no.value))))
+                except SyntaxError:
+                    continue
+        for desvio, raiz_da_arvore in arvores:
+            for no in ast.walk(raiz_da_arvore):
+                lugar = f"{arquivo.relative_to(raiz)}:{desvio + getattr(no, 'lineno', 0)}"
+                if isinstance(no, ast.ImportFrom) and any(
+                        a.name == "Porta" and a.asname for a in no.names):
+                    sem.append(f"{lugar} importa a Porta com outro nome")
+                if not isinstance(no, ast.Call) or not _e_a_porta(no.func, da_porta):
+                    continue
+                montagens.append(lugar)
+                dado = [k.value for k in no.keywords if k.arg == "apelidos"]
+                if not dado or (isinstance(dado[0], ast.Constant) and dado[0].value is None):
+                    sem.append(f"{lugar} monta a porta sem apelidos")
+    return montagens, sem
+
+
+def test_todo_lugar_do_servico_que_monta_a_porta_da_apelidos() -> None:
+    """Toda chamada a ``Porta(...)`` no código do serviço passa ``apelidos`` por nome, nunca
+    ``None`` nem por ``**``: sem eles, a porta falha fechada e a extensão recebe a marca fixa no
+    lugar de cada controle. Nenhum arquivo importa a ``Porta`` com outro nome."""
+    montagens, sem = _montagens_sem_apelidos(Path(sup.__file__).resolve().parents[1])
     assert montagens, "nenhum lugar do serviço monta a porta: a régua não lê nada"
+    assert not sem, sem
+
+
+def test_todo_teste_monta_a_porta_como_o_servico() -> None:
+    """Todo teste monta a ``Porta`` com ``apelidos``, como o serviço: o teste que cobra o ``uniq``
+    cru da porta sem apelidos é o vazamento escrito. Só a falha fechada desta seção monta sem
+    eles, por expressão (``_Cena(com_apelidos=False)``); quem mede a entrega usa
+    ``tests/unit/apelidos_de_mentira.py``."""
+    montagens, sem = _montagens_sem_apelidos(Path(__file__).resolve().parents[1])
+    assert len(montagens) > 40, f"a régua leu {len(montagens)} montagens: perdeu os testes"
     assert not sem, sem

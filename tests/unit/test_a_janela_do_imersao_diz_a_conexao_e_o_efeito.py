@@ -35,6 +35,7 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
     _Extensao,
     curto,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P2 = "aa:bb:cc:00:00:02"
 SITUACAO = "situacao"  # (noqa-acento)
@@ -98,7 +99,8 @@ def _escrever(curto: Path,  # noqa: F811
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                       relogio=relogio,
-                      controles=lambda: [{"uniq": P1, "jogador": 1}, {"uniq": P2, "jogador": 2}])
+                      controles=lambda: [{"uniq": P1, "jogador": 1}, {"uniq": P2, "jogador": 2}],
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "exemplo", os.getpid(),
                         ["escrever:luz", "escrever:vibracao", "publicar:acessorios.estado"])
@@ -231,7 +233,8 @@ def test_a_haptica_o_som_e_as_luzes_de_jogador_levam_o_efeito_ao_ao_vivo(
     porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                   relogio=lambda: 1000.0, arbitro=lambda: fonte,
-                  controles=lambda: [{"uniq": P1, "jogador": 1}, {"uniq": P2, "jogador": 2}])
+                  controles=lambda: [{"uniq": P1, "jogador": 1}, {"uniq": P2, "jogador": 2}],
+                  apelidos=ApelidosQueLembram())
     cobre = {"agora": False}
 
     def veredito(*_a: Any) -> Any:

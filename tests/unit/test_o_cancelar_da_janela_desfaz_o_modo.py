@@ -59,6 +59,7 @@ from tests.unit.test_o_livre_ganha_os_modos import (  # noqa: F401
     relogio,
 )
 from hefesto_dualsense4unix.interface.desenho_da_experimental import janela_pintada
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 CANCELAR = "cancelar-modificacao"
 
@@ -246,7 +247,8 @@ def test_a_porta_recusa_o_estado_so_da_extensao_que_declara_a_acao(curto: pathli
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha-a", "toque", os.getpid(), [ESTADO],
                         acoes_dos_aparelhos=tuple(sorted(ACOES)))

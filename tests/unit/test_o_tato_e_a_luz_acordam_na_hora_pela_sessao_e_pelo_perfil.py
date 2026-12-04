@@ -40,6 +40,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.mods import porta as porta_mod
 from hefesto_dualsense4unix.mods.porta import EscritorDoServico, Porta
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 PRAZO_S = 0.3
 VOLTA_DO_FIO_S = 3600.0
@@ -251,7 +252,8 @@ def test_a_sessao_que_abre_acorda_o_dono_antes_da_volta_do_fio(
         with tempfile.TemporaryDirectory(prefix="pr") as pasta:
             porta = Porta(Path(pasta) / "mods.sock", EventBus(),
                           escritor=EscritorDoServico(daemon),
-                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: None)
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: None,
+                          apelidos=ApelidosQueLembram())
             monkeypatch.setattr(porta, "vivas", lambda: vivas["agora"])
             daemon._mods_supervisor.porta = porta
             ct.avisar_quem_espera(

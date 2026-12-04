@@ -48,6 +48,7 @@ from hefesto_dualsense4unix.mods.porta import (
 from tests.unit import test_o_gatilho_toca_o_tipo_no_lado_dele as mesa_mod
 from tests.unit import test_o_servico_em_repouso_espera_quem_consome as repouso_mod
 from tests.unit.test_a_porta_liga_o_som_no_corpo import _pela_porta
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P = mesa_mod.P
 EXT = tv.PREFIXO_DA_EXTENSAO + "vibra"
@@ -643,7 +644,7 @@ def test_o_controle_que_cede_nao_acende_o_som_na_janela(
 
     porta = Porta(tmp_path / "m.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P[0],
-                  arbitro=lambda: cena.fonte)
+                  arbitro=lambda: cena.fonte, apelidos=ApelidosQueLembram())
     sessao = _Credencial("baixinho", 1, frozenset({"escrever:alto_falante"}))
     respostas = [porta._ligar_o_alto_falante(sessao, {"uniq": u, "volume": 0.2, "ate_ms": 500})
                  for u in (P[3], P[0])]

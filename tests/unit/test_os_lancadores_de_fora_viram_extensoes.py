@@ -37,6 +37,7 @@ from hefesto_dualsense4unix.mods.instalador import Lugares, instalar, ligar
 from hefesto_dualsense4unix.mods.porta import Porta, RecusaError
 from tests.unit import test_a_porta_entrega_os_jogos_solta_a_vibracao_e_mostra_o_aviso as _p2
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 RAIZ = Path(__file__).resolve().parents[2]
 SRC = RAIZ / "src" / "hefesto_dualsense4unix"
@@ -174,7 +175,8 @@ def _a_fila_com_os_jogos_da_porta(curto: Path, monkeypatch: pytest.MonkeyPatch) 
 
     async def corrida() -> str:
         porta = Porta(curto / "mods.sock", EventBus(), escritor=_nada,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: _p2.P1)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: _p2.P1,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "meu", os.getpid(), ["lancador"], comandos=("meulancador",))
         laco = asyncio.get_running_loop()

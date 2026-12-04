@@ -35,6 +35,7 @@ from hefesto_dualsense4unix.daemon.lifecycle import (
 from hefesto_dualsense4unix.mods.porta import Porta, carga_do_estilo
 from hefesto_dualsense4unix.testing.fake_controller import FakeController
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 APPID_FORJADO = 9942231
 
@@ -122,7 +123,7 @@ def test_fechar_o_jogo_publica_o_jogo_estilo_sem_estilo() -> None:
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P1)
+                          uniq_do_posto=lambda: P1, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("f-e", "imersao", os.getpid(), ["ler:jogo.estilo"])
             cliente = _Cliente(caminho)

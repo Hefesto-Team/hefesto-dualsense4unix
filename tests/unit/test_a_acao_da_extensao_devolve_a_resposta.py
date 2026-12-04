@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.mods import porta as modulo_da_porta
 from hefesto_dualsense4unix.mods.instalador import Lugares
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from hefesto_dualsense4unix.mods.porta import Porta
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aa:bb:cc:00:00:91"
 VEREDITO = {"controles": [
@@ -132,7 +133,8 @@ def _clicar(curto: pathlib.Path, *, responde_no_manifesto: bool, responde_na_ext
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "imersao", os.getpid(), ["publicar:acessorios.estado"])
         ext = _Extensao(curto / "mods.sock", VEREDITO, responde=responde_na_extensao)
@@ -210,7 +212,8 @@ def test_sem_a_extensao_na_porta_nada_e_enviado(curto: pathlib.Path) -> None:
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         try:
             return await IpcHandlersMixin._handle_mods_acao(

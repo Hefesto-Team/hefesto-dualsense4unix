@@ -39,6 +39,7 @@ from hefesto_dualsense4unix.integrations.uinput_gamepad import UinputGamepad
 from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from hefesto_dualsense4unix.mods.supervisor import Supervisor, _Vigiada
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aabbcc000001"
 P2 = "aabbcc000002"
@@ -615,7 +616,8 @@ async def _porta(curto: Path, bus: EventBus, permissoes: list[str]) -> Porta:
 
     porta = Porta(
         curto / "mods.sock", bus, escritor=escritor,
-        o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1)
+        o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+        apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "aparelhos", os.getpid(), permissoes)
     return porta
