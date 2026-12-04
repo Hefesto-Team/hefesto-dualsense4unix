@@ -230,7 +230,7 @@ _P1, _P2 = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02"
 def test_o_ps_segurado_sai_pelo_controle_que_o_segura_em_toda_fonte_do_laco(
     monkeypatch: pytest.MonkeyPatch, fonte: str, perde_o_no: bool,
 ) -> None:
-    """A saída arma no P2 do co-op e do passivo como no P1, e o leitor sem o nó não a dispara.
+    """A saída sai na soltura do P2 do co-op e do passivo como na do P1; sem o nó, nada.
 
     MORDIDAS: o ``lido`` só do primeiro controle da mão deixa o P2 sem saída; o ``lido`` sempre
     verdadeiro deixa o retrato velho do leitor que perdeu o nó disparar.
@@ -266,5 +266,8 @@ def test_o_ps_segurado_sai_pelo_controle_que_o_segura_em_toda_fonte_do_laco(
     while t < 2.5:
         tique(t)
         t += 1 / 60
+    assert feitos == [], (fonte, "a saída disparou com o PS ainda apertado", feitos)
+    leitor.botoes = frozenset()
+    tique(t)
 
     assert feitos == ([] if perde_o_no else [quem]), (fonte, feitos)
