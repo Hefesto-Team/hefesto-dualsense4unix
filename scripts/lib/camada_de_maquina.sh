@@ -734,9 +734,10 @@ install_atualizador_raiz_host() {
 
 install_censo_do_gabinete_host() {
     local _gab_alvo="${HOME}/.local/state/hefesto-dualsense4unix/gabinete.json"
-    local _gab_tmp _gab_saida
-    if ! command -v python3 >/dev/null 2>&1; then
-        warn "python3 ausente — censo do gabinete pulado (a aba Conexões vai pedir os números à mão, e funciona assim)"
+    local _gab_python="${VENV_DIR:-${ROOT_DIR}/.venv}/bin/python"
+    local _gab_tmp _gab_saida _gab_rc=0
+    if [[ ! -x "${_gab_python}" ]]; then
+        warn "sem o Python da .venv — censo do gabinete pulado (a aba Conexões vai pedir os números à mão, e funciona assim)"
         return 0
     fi
     _gab_tmp="$(mktemp)" || {
@@ -751,7 +752,7 @@ install_censo_do_gabinete_host() {
         # shellcheck disable=SC2024
         sudo -n dmidecode -t 8 >"${_gab_tmp}" 2>/dev/null || : >"${_gab_tmp}"
     fi
-    _gab_saida="$(python3 - "${ROOT_DIR}" "${_gab_tmp}" "${_gab_alvo}" <<'PYEOF'
+    _gab_saida="$("${_gab_python}" - "${ROOT_DIR}" "${_gab_tmp}" "${_gab_alvo}" <<'PYEOF'
 import os
 import sys
 
@@ -772,13 +773,15 @@ if censo.get("substituiu_outra_placa"):
     print("censo anterior era de OUTRA placa — substituído")
 print(cdg.resumo(censo))
 PYEOF
-)" || _gab_saida=""
+)" || _gab_rc=$?
     rm -f "${_gab_tmp}"
-    if [[ -s "${_gab_alvo}" ]]; then
+    if [[ "${_gab_rc}" -eq 0 && -s "${_gab_alvo}" ]]; then
         printf '      censo do gabinete gravado: %s\n' "${_gab_alvo}"
         while IFS= read -r _gab_linha; do
             [[ -n "${_gab_linha}" ]] && printf '        %s\n' "${_gab_linha}"
         done <<<"${_gab_saida}"
+    elif [[ -s "${_gab_alvo}" ]]; then
+        warn "o censo do gabinete parou (rc=${_gab_rc}) — fica o de antes em ${_gab_alvo}"
     else
         warn "não consegui gravar ${_gab_alvo} — a aba Conexões vai abrir pedindo os números à mão (e funciona assim)"
     fi
