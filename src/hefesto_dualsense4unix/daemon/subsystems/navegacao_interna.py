@@ -165,9 +165,7 @@ class NavegacaoInterna:
         bordas_por_uniq: Mapping[str, object] | None = None,
         dono: object = None,
     ) -> None:
-        """Soma nos toques os apertos novos de cada leitor: a diferença dos ``apertos`` ou, no
-        controle com filtro de tremor em ``dono`` (o store), os que o filtro deixa contar das
-        ``bordas`` novas.
+        """Soma nos toques os apertos novos de cada leitor, pelo filtro de tremor do ``dono``.
 
         Só com a Interna agindo: fora da Interna a leitura só ressincroniza a base,
         e o R1 que saiu como Alt+Tab não vira aba depois. Um leitor reiniciado
@@ -198,8 +196,6 @@ class NavegacaoInterna:
     def _os_que_o_filtro_conta(
         self, dono: object, uniq: str, bordas: object
     ) -> dict[str, int] | None:
-        """Os apertos que o filtro de tremor do controle deixa contar, das bordas que ainda não
-        se leram; ``None`` sem bordas ou sem filtro, e aí vale a diferença do contador."""
         if not isinstance(bordas, tuple) or (not bordas and uniq not in self._bordas_vistas):
             return None
         vista = self._bordas_vistas.get(uniq, 0)

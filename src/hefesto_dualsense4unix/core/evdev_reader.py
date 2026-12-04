@@ -52,7 +52,6 @@ Borda = tuple[int, str, bool, float]
 
 
 def _instante_do(evento: Any) -> float:
-    """O carimbo que o kernel pôs no evento (o relógio de parede do evdev); sem ele, o de agora."""
     sec, usec = getattr(evento, "sec", None), getattr(evento, "usec", None)
     if isinstance(sec, int | float) and isinstance(usec, int | float):
         return float(sec) + float(usec) / 1e6
@@ -61,8 +60,7 @@ def _instante_do(evento: Any) -> float:
 
 @dataclass
 class EvdevSnapshot:
-    """Snapshot imutável do estado lido via evdev. ``bordas`` são as últimas ``BORDAS_GUARDADAS``
-    de aperto e soltura: ``(número que só sobe, botão, apertou, instante)``."""
+    """Snapshot imutável do estado lido via evdev; ``bordas``: ``(nº, botão, apertou, quando)``."""
 
     l2_raw: int = 0
     r2_raw: int = 0
@@ -1919,7 +1917,6 @@ class EvdevReader(_EvdevReconnectLoop):
         self._anotar_a_borda(nome, True)
 
     def _anotar_a_borda(self, nome: str, apertou: bool) -> None:
-        """Guarda a borda com o instante do evento que a trouxe, para quem filtra o tremor."""
         self._bordas_contadas += 1
         self._bordas = (
             *self._bordas[-(BORDAS_GUARDADAS - 1):],
