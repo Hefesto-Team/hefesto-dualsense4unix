@@ -206,35 +206,16 @@ def _perfil_ativo(ctx: Contexto) -> dict[str, Any]:
 
 
 def _ressalva_da_mesa(perfil: dict[str, Any], mesa: list[dict[str, Any]]) -> str:
-    """A linha que confessa a escolha GRAVADA que não chega ao motor. `""` = não há.
+    """A linha que diz a força própria GRAVADA que não chega ao motor; ``""`` quando não há.
 
-    **É A METADE QUE VIVE NO TEMPO da cura de 04/09/2026.** A outra é o recado
-    do clique (:func:`_aplicar_a_forca`), e as duas não se substituem: o recado
-    dura :data:`hefesto_vivo.SEGUNDOS_DO_RECADO` e fala do gesto que o usuário acabou
-    de fazer; ESTA linha fica na tela **enquanto a condição existir** — inclusive
-    para quem abrir a aba amanhã, sem ter clicado nada, e vir quatro degraus
-    acesos que o motor não obedece.
-
-    A CONDIÇÃO É UMA SÓ, e o produto a nomeia: com a força da MESA (a do próprio
-    perfil) em `auto`, `profiles/manager._controllers_to_rumble_scales` PULA
-    toda peça com opinião — `escala_de_vibracao_pulada_base_movel` — porque o
-    denominador muda com a bateria a cada tique. Era o
-    :data:`SEM_DONO`\\ ``["forca:global-em-auto"]``, que dizia *"o que falta é a
-    tela AVISAR"*.
-
-    **SÓ QUANDO HÁ O QUE PERDER.** Sem nenhuma peça com `rumble` no bloco
-    `controllers`, a mesa em `Auto` não está engolindo escolha nenhuma, e a
-    linha viraria ruído crônico — a mesma disciplina do
-    `rumble_actions.texto_de_onde_grava_e_onde_manda`, que devolve `None` quando
-    não há divergência a confessar.
-
-    A CONTAGEM É DA MESA VIVA, e não do arquivo: um perfil pode guardar a
-    opinião de dez controles que não estão na sala, e avisar sobre eles seria
-    alarme sobre um aparelho que o usuário não tem na mão. Quem conta são os `uniq`
-    que estão na mesa AGORA, nas duas grafias — pelo mesmo motivo de
-    :func:`_forca_da_coluna`: um perfil editado à mão traz `aa:bb:…` e o disco
-    canoniza para doze hexa só quando alguém o CARREGA.
+    Acende só com a força do perfil em ``auto`` e ao menos uma peça da mesa com força própria
+    (:func:`profiles.manager.peca_com_forca_propria`, o mesmo predicado com que o produto a pula
+    em ``_controllers_to_rumble_scales``). Conta só os ``uniq`` da mesa de agora, nas duas grafias
+    do endereço, e fica na tela enquanto a condição existir, ao lado do recado do clique
+    (:func:`_aplicar_a_forca`).
     """
+    from hefesto_dualsense4unix.profiles.manager import peca_com_forca_propria
+
     if str((perfil.get("rumble") or {}).get("policy") or "") != "auto":
         return ""
     dos_controles = perfil.get("controllers")
@@ -246,7 +227,7 @@ def _ressalva_da_mesa(perfil: dict[str, Any], mesa: list[dict[str, Any]]) -> str
         if not uniq:
             continue
         dele = dos_controles.get(_chave_no_perfil(uniq)) or dos_controles.get(uniq) or {}
-        if isinstance(dele, dict) and isinstance(dele.get("rumble"), dict):
+        if isinstance(dele, dict) and peca_com_forca_propria(dele.get("rumble")):
             quantos += 1
     if not quantos:
         return ""
