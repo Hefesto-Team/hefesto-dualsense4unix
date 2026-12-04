@@ -730,3 +730,23 @@ def test_sem_o_imagemagick_o_icone_diz_o_gerenciador_da_distro(familia: str, esp
     conselho = texto[indice + 1]
     feito = _roda(conselho, env={"HEFESTO_FAMILIA_PACOTES": familia})
     assert esperado in feito.stdout, feito.stdout + feito.stderr
+
+
+@pytest.mark.parametrize("familia", FAMILIAS)
+def test_o_censo_do_gabinete_pede_o_dmidecode_em_toda_familia(familia: str) -> None:
+    """MORDIDA: sem o canônico e a linha do censo, o Arch base ficava sem a tabela da BIOS."""
+    assert _roda(f"_pkg_nome dmidecode {familia}").stdout.strip() == "dmidecode"
+    assert any(e.startswith("dmidecode|importante|cmd:dmidecode|") for e in _entradas_de_deps())
+
+
+def test_o_comando_do_sbin_se_ve_fora_do_path_de_quem_usa() -> None:
+    """MORDIDA: no Debian o PATH de quem usa não traz o ``/usr/sbin``, onde mora o ``dmidecode``."""
+    sbin = Path("/usr/sbin")
+    magro = _path_sem([])
+    achado = next((x.name for x in sorted(sbin.iterdir()) if x.is_file() and os.access(x, os.X_OK)
+                   and not shutil.which(x.name, path=magro)), None) if sbin.is_dir() else None
+    if achado is None:
+        pytest.skip("sem comando só no /usr/sbin nesta máquina")
+    feito = _roda(f"_dep_presente cmd:{achado} && printf ACHOU", preludo=PRELUDO_DRIVER,
+                  env={"PATH": magro})
+    assert feito.stdout == "ACHOU", feito.stdout + feito.stderr
