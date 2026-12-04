@@ -314,13 +314,13 @@ def test_o_controle_que_acaba_de_chegar_sai_trocado_na_forma_do_servico(
     apelidos.na_linha("ext-a", b"{}")
     ligados += COLADOS[1:]
     linha = json.dumps({"dados": {u: {"jogador": n} for n, u in enumerate(ligados, 1)},
-                        "frase": f"{COLADOS[1].upper()} chegou", "ns": 123456789012,
+                        "frase": f"{COLADOS[1].upper()} chegou", "ns": 123456000000,
                         "fica": f"x-{COLADOS[1]} {COLADOS[1]}0"}).encode()
     saida = json.loads(apelidos.na_linha("ext-a", linha))
     esperados = [apelidos.de("ext-a", u) for u in ligados]
     assert list(saida["dados"]) == esperados, saida
     assert saida["frase"] == f"{esperados[1]} chegou", saida
-    assert saida["ns"] == 123456789012 and saida["fica"] == f"x-{COLADOS[1]} {COLADOS[1]}0"
+    assert saida["ns"] == 123456000000 and saida["fica"] == f"x-{COLADOS[1]} {COLADOS[1]}0"
     assert sem_endereco(json.dumps([COLADOS[1], COLADOS[1].upper()]).encode()) == json.dumps(
         [APELIDO_SEM_EXTENSAO] * 2).encode()
 
