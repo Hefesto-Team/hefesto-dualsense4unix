@@ -28,7 +28,7 @@ O QUE ELE LÊ, A CADA SEGUNDO
 - **a varredura**: o ``Discovering`` de cada adaptador
   (``varredura_do_radio.quem_esta_varrendo``);
 - **os processos** (``/proc``): a Steam, classificada pelo ``HOME`` do
-  ``environ`` (a do usuário, a de teste sob ``/pytest-of-``, ou outra), o
+  ``environ`` (a do usuário, a de teste sob ``/pytest-of-`` ou ``/hr-<pid>``, ou outra), o
   ``winedevice.exe``, o pytest vivo e o ``giro_e_buraco.py`` (o I-3). O
   próprio instrumento e quem o chamou ficam FORA da conta: um ``pgrep -f``
   já casou o shell que perguntava;
@@ -116,7 +116,7 @@ VIGIAS: dict[str, str] = {
     "vigia_do_wifi": "hefesto-wifi-usb-vigia.service",
 }
 
-MARCA_DA_STEAM_DE_TESTE = "/pytest-of-"
+MARCA_DA_STEAM_DE_TESTE = re.compile(r"/(pytest-of-[^/]+|hr-\d+)(/|$)")
 
 
 def _numero(valor: Any) -> float | None:
@@ -234,7 +234,7 @@ def processos_da_mesa(raiz: str, home_do_usuario: str, excluir: Iterable[int]) -
             home = _home_do_processo(raiz, pid)
             if home is not None and home.rstrip("/") == home_do_usuario.rstrip("/"):
                 contagem["steam_do_usuario"] += 1
-            elif home is not None and MARCA_DA_STEAM_DE_TESTE in home:
+            elif home is not None and MARCA_DA_STEAM_DE_TESTE.search(home):
                 contagem["steam_de_teste"] += 1
             else:
                 contagem["steam_outra"] += 1

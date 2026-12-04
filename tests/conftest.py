@@ -1099,6 +1099,8 @@ _RAIZ_DO_RUNTIME: list[Path] = []
 
 _CASOS_DO_RUNTIME = itertools.count()
 
+_CASOS_DO_TMP = itertools.count()
+
 
 def runtime_real() -> Path:
     """O `XDG_RUNTIME_DIR` de verdade, o de antes do desvio, onde mora o socket do daemon vivo."""
@@ -1126,9 +1128,9 @@ def _raiz_do_runtime() -> Path:
         return _RAIZ_DO_RUNTIME[0]
     base = _TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir())
     for orfao in _orfaos_por_pid(base, _RUNTIME_PREFIXO):
-        shutil.rmtree(orfao, ignore_errors=True)
+        _apagar_a_raiz_curta(orfao)
     raiz = base / f"{_RUNTIME_PREFIXO}{os.getpid()}"
-    shutil.rmtree(raiz, ignore_errors=True)
+    _apagar_a_raiz_curta(raiz)
     raiz.mkdir(mode=0o700, parents=True, exist_ok=True)
     _RAIZ_DO_RUNTIME.append(raiz)
     atexit.register(_fechar_o_runtime)
@@ -1140,11 +1142,30 @@ def _runtime_do_caso() -> Path:
     return _espelhar_o_runtime(_raiz_do_runtime() / f"c{next(_CASOS_DO_RUNTIME)}")
 
 
+def _tmp_do_caso() -> Path:
+    """A pasta temporária de um caso só, irmã do runtime dele: sai com a raiz, no fim da sessão."""
+    pasta = _raiz_do_runtime() / f"t{next(_CASOS_DO_TMP)}"
+    pasta.mkdir(mode=0o700)
+    return pasta
+
+
+def _apagar_a_raiz_curta(raiz: Path) -> None:
+    """Apaga a raiz com o `chmod` de volta em cada pasta: a que o caso fechou também sai."""
+    pilha = [str(raiz)]
+    while pilha:
+        pasta = pilha.pop()
+        with contextlib.suppress(OSError):
+            os.chmod(pasta, 0o700)
+            with os.scandir(pasta) as entradas:
+                pilha.extend(e.path for e in entradas if e.is_dir(follow_symlinks=False))
+    shutil.rmtree(raiz, ignore_errors=True)
+
+
 def _fechar_o_runtime() -> None:
     raiz = _RAIZ_DO_RUNTIME[0] if _RAIZ_DO_RUNTIME else None
     _RAIZ_DO_RUNTIME.clear()
     if raiz is not None:
-        shutil.rmtree(raiz, ignore_errors=True)
+        _apagar_a_raiz_curta(raiz)
 
 
 _GUARDA_DESLIGADA_ENV = "HEFESTO_SEM_GUARDA_DO_REAL"
@@ -1228,7 +1249,64 @@ class GuardaDoReal:
             raise PermissionError(errno.EACCES, "a suíte não escreve no lar real", caminho)
 
 
-_GUARDAS: list[GuardaDoReal] = []
+TETO_DO_SOCKET = 107
+
+TMPDIR_DO_PIOR_ARRANJO = 20
+
+PID_ESTICADO = 7
+
+_SOCKET_PORTAO = "SOCKET-CURTO PORTÃO"
+
+
+class GuardaDoSocketCurto:
+    """Recusa, e anota, a ligação `AF_UNIX` de caminho que não cabe no pior arranjo de quem roda.
+
+    O pior arranjo: o que vem depois do `TMPDIR` da sessão, com o PID da pasta esticado a
+    `PID_ESTICADO` dígitos, somado a um `TMPDIR` de `TMPDIR_DO_PIOR_ARRANJO` bytes (ou ao real, se
+    for maior). O caminho de fora do `TMPDIR` se mede como está.
+    """
+
+    def __init__(self, raiz: Path | None = None, pid: int | None = None) -> None:
+        self._raiz = raiz
+        self._pid = pid
+        self.recusas: list[str] = []
+
+    def conta(self, endereco: str | bytes) -> tuple[int, str]:
+        """Os bytes do caminho no pior arranjo e a conta escrita."""
+        bruto = os.fsencode(endereco)
+        raiz = self._raiz or (_TMP_REAL[0] if _TMP_REAL else Path(tempfile.gettempdir()))
+        prefixo = os.fsencode(str(raiz)).rstrip(b"/")
+        if not bruto.startswith(prefixo + b"/"):
+            return len(bruto), f"{len(bruto)} bytes, fora do TMPDIR da sessão"
+        resto = bruto[len(prefixo):]
+        pid = str(self._pid or os.getpid()).encode()
+        da_sessao = resto[1:].split(b"/", 1)[0].endswith(pid)
+        estica = max(0, PID_ESTICADO - len(pid)) if da_sessao else 0
+        tmpdir = max(TMPDIR_DO_PIOR_ARRANJO, len(prefixo))
+        total = tmpdir + len(resto) + estica
+        return total, (
+            f"{tmpdir} do TMPDIR + {len(resto)} do caminho + {estica} do PID esticado a "
+            f"{PID_ESTICADO} dígitos = {total} bytes")
+
+    def __call__(self, evento: str, args: tuple[Any, ...]) -> None:
+        if evento != "socket.bind" or len(args) < 2:
+            return
+        endereco = args[1]
+        if not isinstance(endereco, (str, bytes)) or os.fsencode(endereco)[:1] in (b"", b"\0"):
+            return
+        total, conta = self.conta(endereco)
+        if total <= TETO_DO_SOCKET:
+            return
+        caminho = os.fsdecode(endereco)
+        caso = os.environ.get("PYTEST_CURRENT_TEST", "fora de um caso")
+        self.recusas.append(f"{caminho}: {conta}, e o teto é {TETO_DO_SOCKET} ({caso})")
+        raise OSError(errno.ENAMETOOLONG, f"o socket não cabe no AF_UNIX no pior arranjo: {conta}",
+                      caminho)
+
+
+_GUARDAS: list[Callable[[str, tuple[Any, ...]], None]] = []
+
+_GUARDA_DO_SOCKET: list[GuardaDoSocketCurto] = []
 
 _GUARDA_DA_SESSAO: list[GuardaDoReal] = []
 
@@ -1255,6 +1333,9 @@ def _armar_a_guarda_do_real() -> None:
     if not _AUDITORIA_ARMADA:
         sys.addaudithook(_auditar)
         _AUDITORIA_ARMADA.append(True)
+    if not _GUARDA_DO_SOCKET:
+        _GUARDA_DO_SOCKET.append(GuardaDoSocketCurto())
+        _GUARDAS.append(_GUARDA_DO_SOCKET[0])
     if _GUARDA_DA_SESSAO or os.environ.get(_GUARDA_DESLIGADA_ENV) == "1":
         return
     guarda = GuardaDoReal(_pastas_reais_do_produto(), [str(runtime_real() / "hefesto")])
@@ -1277,6 +1358,29 @@ def _guarda_no_fim_da_sessao(session: Any) -> None:
         *([f"  ... e mais {restam}"] if restam > 0 else []),
         "  O HOME e o XDG_RUNTIME_DIR da sessão são de mentira: quem chegou aqui montou o",
         "  caminho por fora deles (constante de import, caminho absoluto, getpwuid).",
+    ])
+    session.exitstatus = 1
+
+
+def _recusas_novas_do_socket(antes: list[tuple[GuardaDoSocketCurto, int]]) -> list[str]:
+    """As recusas que cada guarda anotou depois da contagem de `antes`."""
+    return [recusa for guarda, n in antes for recusa in guarda.recusas[n:]]
+
+
+def _socket_no_fim_da_sessao(session: Any) -> None:
+    """O portão do socket curto: a ligação recusada, dentro ou fora de um caso, reprova a sessão."""
+    recusas = [r for guarda in _GUARDA_DO_SOCKET for r in guarda.recusas]
+    if not recusas:
+        return
+    mostrados = recusas[:_CANARIO_LIMITE_AVISO]
+    restam = len(recusas) - len(mostrados)
+    _escrever_no_terminal(session, [
+        "",
+        f"{_SOCKET_PORTAO}: a suíte ligou socket em caminho que não cabe no AF_UNIX no pior "
+        f"arranjo de quem roda ({len(recusas)}):",
+        *[f"  - {r}" for r in mostrados],
+        *([f"  ... e mais {restam}"] if restam > 0 else []),
+        "  O `tmp_path` do caso e o XDG_RUNTIME_DIR de mentira são curtos: ponha o socket neles.",
     ])
     session.exitstatus = 1
 
@@ -1546,6 +1650,7 @@ def _sessionfinish_das_guardas(session: Any) -> None:
     _faixa_no_fim_da_sessao(session)
 
     _guarda_no_fim_da_sessao(session)
+    _socket_no_fim_da_sessao(session)
 
     if not _canario_ligado() or not _CANARIO_ARMADO:
         return
@@ -1918,6 +2023,23 @@ def _o_produto_nao_roda_neste_ambiente(erro: ModuleNotFoundError) -> bool:
 
     nome = (erro.name or "").split(".")[0]
     return bool(nome) and importlib.util.find_spec(nome) is None
+
+
+@pytest.fixture
+def tmp_path() -> Path:
+    """O `tmp_path` do caso mora na raiz curta: o socket posto nele cabe no `AF_UNIX` com qualquer
+    `TMPDIR`, nome de quem roda e nome de caso. Não se apaga no fim do caso: sai com a raiz."""
+    return _tmp_do_caso()
+
+
+@pytest.fixture(autouse=True)
+def _o_socket_do_caso_cabe_no_pior_arranjo() -> Iterator[None]:
+    """O caso que ligou socket em caminho longo reprova, mesmo se o produto engoliu a recusa."""
+    antes = [(guarda, len(guarda.recusas)) for guarda in _GUARDA_DO_SOCKET]
+    yield
+    novas = _recusas_novas_do_socket(antes)
+    if novas:
+        pytest.fail(f"{_SOCKET_PORTAO}: " + "; ".join(novas), pytrace=False)
 
 
 @pytest.fixture
@@ -3574,6 +3696,7 @@ def _armar_lancador_de_mentira(session: Any) -> None:
     if fabrica is not None:
         with contextlib.suppress(Exception):
             temporarios.append(fabrica.getbasetemp())
+    temporarios.append(_raiz_do_runtime())
     _TEMPORARIOS_DA_SESSAO.extend(
         os.path.realpath(t) for t in temporarios if t is not None
     )
@@ -3584,7 +3707,7 @@ def _armar_lancador_de_mentira(session: Any) -> None:
 
 
 def _e_temporario_da_sessao(caminho: str) -> bool:
-    """`caminho` mora no berço ou na `basetemp` desta sessão?"""
+    """`caminho` mora no berço, na `basetemp` ou na raiz curta desta sessão?"""
     real = os.path.realpath(caminho or os.curdir)
     return any(
         real == t or real.startswith(t.rstrip(os.sep) + os.sep)

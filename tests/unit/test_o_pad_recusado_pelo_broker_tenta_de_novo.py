@@ -16,7 +16,6 @@ gadget, o mesmo dublê das outras réguas do pad em USB.
 from __future__ import annotations
 
 import contextlib
-import os
 import socket
 import threading
 import time
@@ -534,8 +533,3 @@ def test_o_que_o_jogo_ve_diz_a_haptica_pela_porta_do_pad(
     finally:
         pad.stop()
         m.broker.fechar()
-
-
-def test_o_socket_de_mentira_cabe_no_limite_do_unix(tmp_path: Path) -> None:
-    """O ``sun_path`` tem 108 bytes: um TMPDIR comprido faria a régua medir o bind."""
-    assert len(os.fsencode(tmp_path / "broker.sock")) < 108

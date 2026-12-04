@@ -16,13 +16,11 @@ from __future__ import annotations
 import errno
 import itertools
 import os
-import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -402,13 +400,11 @@ def _doctor(lar: Path, diario: list[str]) -> str:
 
 
 @pytest.fixture
-def lar() -> Iterator[Path]:
-    """Diretório CURTO em ``/tmp``: o caminho de um socket AF_UNIX cabe em ~108 bytes."""
-    d = Path(tempfile.mkdtemp(prefix="hf-uhid-"))
-    try:
-        yield d
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+def lar(tmp_path: Path) -> Path:
+    """O lar de mentira do doctor, dentro do `tmp_path` curto do caso."""
+    pasta = tmp_path / "lar"
+    pasta.mkdir()
+    return pasta
 
 
 class TestODoctorLeOQueODaemonViu:

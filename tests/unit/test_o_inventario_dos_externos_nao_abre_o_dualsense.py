@@ -48,11 +48,7 @@ from evdev import ecodes
 from hefesto_dualsense4unix.core import evdev_reader as er
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 from hefesto_dualsense4unix.integrations import hidraw_broker_client as hbc
-from tests.unit.test_hidraw_broker_client import (
-    _cleanup_socket_dir,
-    _ServidorRoteirizado,
-    _short_socket_dir,
-)
+from tests.unit.test_hidraw_broker_client import _ServidorRoteirizado
 
 
 _AXIS_DS = (128, 0, 255, 0, 0, 0)
@@ -445,8 +441,7 @@ def _montar(
     )
     monkeypatch.setattr(_input, "ioctl_EVIOCGEFFECTS", lambda fd: (_no_do_fd(fd), 0)[1])
 
-    sockdir = _short_socket_dir(tmp_path)
-    sock = os.path.join(sockdir, "broker.sock")
+    sock = str(tmp_path / "broker.sock")
     servidos = {
         mesa.caminho[e]: str(sombras / e)
         for e, no in mesa.nos.items()
@@ -490,7 +485,6 @@ def _montar(
             with contextlib.suppress(Exception):
                 cliente.close()
         servidor.close()
-        _cleanup_socket_dir(sockdir, sock)
         assert mesa.no_dev_de_verdade == [], mesa.no_dev_de_verdade
 
 

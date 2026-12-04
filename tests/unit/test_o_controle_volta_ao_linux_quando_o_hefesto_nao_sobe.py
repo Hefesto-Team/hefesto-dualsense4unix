@@ -19,13 +19,10 @@ from __future__ import annotations
 
 import os
 import shlex
-import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -145,11 +142,11 @@ class Ensaio:
 
 
 @pytest.fixture
-def pasta() -> Iterator[Path]:
-    """Curta: o caminho de um socket AF_UNIX cabe em 108 bytes."""
-    caminho = Path(tempfile.mkdtemp(prefix="pres"))
-    yield caminho
-    shutil.rmtree(caminho, ignore_errors=True)
+def pasta(tmp_path: Path) -> Path:
+    """A pasta do ensaio, dentro do `tmp_path` curto do caso."""
+    caminho = tmp_path / "pres"
+    caminho.mkdir()
+    return caminho
 
 
 @pytest.fixture

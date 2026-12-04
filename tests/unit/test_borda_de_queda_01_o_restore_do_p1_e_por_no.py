@@ -4,7 +4,6 @@ from __future__ import annotations
 import contextlib
 import os
 import socket
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -56,15 +55,6 @@ def _validator(node: str) -> str | None:
     """Só os quatro nós da mesa são "físicos" para este broker."""
     base = node.rsplit("/", 1)[-1]
     return base if f"/dev/{base}" in TODOS_OS_NOS else None
-
-
-def _short_socket_dir(tmp_path: Path) -> str:
-    """`sun_path` tem limite de ~108 bytes; o tmp_path do pytest pode passar."""
-    candidato = tmp_path / "bk"
-    if len(str(candidato / "broker.sock")) <= 90:
-        candidato.mkdir(exist_ok=True)
-        return str(candidato)
-    return tempfile.mkdtemp(prefix="hefesto-bq-", dir="/tmp")
 
 
 def _espera(cond: Callable[[], bool], timeout: float = 2.0) -> bool:
@@ -120,8 +110,7 @@ def mesa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
     monkeypatch.setattr(gp, "_materialize_launch_env", lambda _d: None)
     monkeypatch.setattr(gp, "stop_motion_reader", lambda _d: None)
 
-    sockdir = _short_socket_dir(tmp_path)
-    path = os.path.join(sockdir, "broker.sock")
+    path = str(tmp_path / "broker.sock")
     listen = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listen.bind(path)
     listen.listen(4)
@@ -152,10 +141,6 @@ def mesa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
             poke.connect(path)
         thread.join(timeout=3.0)
         listen.close()
-        if os.path.exists(path):
-            os.unlink(path)
-        if sockdir.startswith("/tmp/hefesto-bq-"):
-            os.rmdir(sockdir)
 
 
 def test_o_stop_do_p1_restaura_so_o_no_do_p1(mesa: Any) -> None:
