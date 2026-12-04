@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.integrations.uhid_blueprint import (
     CANONICAL_DESCRIPTOR_USB,
     canonical_blueprint,
 )
+from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
 
 SCRIPT_DO_11_12 = '''
 class Session:
@@ -169,19 +170,15 @@ class _Uhid:
 @pytest.fixture()
 def uhid(monkeypatch: pytest.MonkeyPatch) -> _Uhid:
     falso = _Uhid()
-    monkeypatch.setattr(uhid_gamepad.os, "open", lambda *_a, **_k: 4242)
-    monkeypatch.setattr(uhid_gamepad.os, "close", lambda _fd: None)
-    monkeypatch.setattr(uhid_gamepad.os, "set_blocking", lambda _fd, _b: None)
 
-    def escrever(_fd: int, dados: bytes) -> int:
+    def escrever(dados: bytes) -> int:
         falso.escritas.append(bytes(dados))
         return len(dados)
 
-    def ler(_fd: int, _n: int) -> bytes:
+    def ler() -> bytes:
         raise BlockingIOError
 
-    monkeypatch.setattr(uhid_gamepad.os, "write", escrever)
-    monkeypatch.setattr(uhid_gamepad.os, "read", ler)
+    trocar_o_os_do_uhid(monkeypatch, ao_escrever=escrever, ao_ler=ler)
     return falso
 
 

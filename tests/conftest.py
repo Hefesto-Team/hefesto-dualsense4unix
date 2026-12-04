@@ -2044,10 +2044,19 @@ def _o_socket_do_caso_cabe_no_pior_arranjo() -> Iterator[None]:
 
 @pytest.fixture
 def _o_runtime_do_caso() -> Iterator[Path]:
-    """O runtime do caso sai depois de o `monkeypatch` desfazer o `os` que o teste trocou."""
+    """O runtime do caso. O `monkeypatch` da suíte depende dele: nasce depois e desfaz antes."""
     runtime = _runtime_do_caso()
     yield runtime
     shutil.rmtree(runtime, ignore_errors=True)
+
+
+@pytest.fixture
+def monkeypatch(_o_runtime_do_caso: Path) -> Iterator[pytest.MonkeyPatch]:
+    """O `monkeypatch` do pytest, pedindo o runtime do caso: o `os` que o teste trocou volta antes
+    de o runtime sair, em qualquer ordem de fixture automática."""
+    troca = pytest.MonkeyPatch()
+    yield troca
+    troca.undo()
 
 
 @pytest.fixture(autouse=True)
@@ -4537,28 +4546,21 @@ def a_sonda_do_webkit_subiu(filho: subprocess.CompletedProcess[str]) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _a_vitrine_nao_busca_na_internet() -> Iterator[None]:
+def _a_vitrine_nao_busca_na_internet(monkeypatch: pytest.MonkeyPatch) -> None:
     """A-VITRINE-DAS-EXTENSOES-01 — nenhum caso baixa o catálogo da vitrine de verdade.
 
     A busca roda numa thread que a aba dispara a cada tique; o caso que quer rede de mentira passa
-    o próprio ``baixar`` à :class:`Vitrine`. Troca e devolve sem o ``monkeypatch``: o nome vem
-    antes do ``_hefesto_fake_env`` na ordem dos automáticos, e pedir o ``monkeypatch`` aqui o faria
-    desmontar depois do ``_o_runtime_do_caso``, que apaga o runtime com o ``os`` do caso trocado.
+    o próprio ``baixar`` à :class:`Vitrine`. É a primeira fixture automática a pedir o
+    ``monkeypatch``, antes do ``_hefesto_fake_env``.
     """
     try:
         from hefesto_dualsense4unix.mods import vitrine
     except ModuleNotFoundError as erro:  # pragma: no cover
         if not _o_produto_nao_roda_neste_ambiente(erro):
             raise
-        yield
         return
 
     def sem_rede(endereco: str, teto: int) -> bytes:
         raise OSError("sem rede nos testes")
 
-    original = vitrine.baixar_da_internet
-    vitrine.baixar_da_internet = sem_rede
-    try:
-        yield
-    finally:
-        vitrine.baixar_da_internet = original
+    monkeypatch.setattr(vitrine, "baixar_da_internet", sem_rede)
