@@ -5056,9 +5056,8 @@ class IpcHandlersMixin:
         """``uniq → apertos`` e ``uniq → bordas`` do leitor de cada controle: o do posto, os do
         co-op e os passivos (as fontes do ``inputs`` do `state_full`).
 
-        O contador é o ``EvdevSnapshot.apertos`` (a borda de cada aperto) e as bordas, com o
-        instante de cada uma, são o que o filtro de tremor lê. O passivo só se lê se o hub já
-        existe: quem o abre é o `state_full`.
+        O contador e as bordas com instante (as do filtro de tremor) vêm do ``EvdevSnapshot``. O
+        passivo só se lê se o hub já existe: quem o abre é o `state_full`.
         """
         describe = getattr(self.controller, "describe_controllers", None)
         entradas: list[Any] = []

@@ -303,10 +303,7 @@ def traduzir(
 def apertos_das_bordas(
     dono: object, uniq: object, bordas: Iterable[tuple[str, bool, float]], agora: float
 ) -> dict[str, int] | None:
-    """Quantos apertos de cada botão contam para a janela, das bordas com instante que o leitor
-    guardou (``(botão, apertou, quando)``, em ordem) até ``agora``, no mesmo relógio, pela regra
-    do pad (o mesmo ``_um``) e num estado próprio: o que volta antes do repique não conta, e o
-    que dura menos que o mínimo também não. ``None`` = o controle não tem repique nem mínimo."""
+    """Os apertos de cada botão que a regra do pad deixa contar das bordas; ``None`` sem filtro."""
     filtro = da_peca(dono, uniq)
     if filtro is None or not (filtro.repique_s > 0 or filtro.aperto_minimo_s > 0):
         return None

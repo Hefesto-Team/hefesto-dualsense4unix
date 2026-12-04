@@ -373,8 +373,6 @@ class SensorHub:
         return dict(apertos) if isinstance(apertos, dict) else None
 
     def bordas(self, uniq: str) -> tuple[Any, ...] | None:
-        """As bordas com instante do reader de gamepad de `uniq`, o par dos `apertos`; `None` sem
-        reader. Leitura pura, como a dos apertos."""
         bordas = getattr(self._foto_do_gamepad(uniq), "bordas", None)
         return bordas if isinstance(bordas, tuple) else None
 
