@@ -205,3 +205,26 @@ def test_o_letreiro_e_uma_linha_acima_dos_cartoes_e_corre_para_a_esquerda(
     assert len(topos) == 1, f"os avisos não estão numa linha só: {sorted(topos)}"
     fins = [a["r"] for a in meio["avisos"]]
     assert fins == sorted(fins), "os avisos não vêm um depois do outro"
+
+
+_RELOGIO_DO_TRILHO = ("(function(){const t=document.querySelector('.lt-trilho');"
+                      "const a=t&&t.getAnimations()[0];return a?a.currentTime:-1;})()")
+
+
+@skip_sem_gi_real
+def test_o_letreiro_segue_de_onde_estava_quando_os_avisos_se_repintam() -> None:
+    """Os avisos que mudam trocam o trilho inteiro (o ``data-hef-alvo="html"``); o letreiro
+    segue do mesmo ponto, e não do começo
+    (O-LETREIRO-SEGUE-DE-ONDE-ESTAVA-QUANDO-OS-AVISOS-SE-REPINTAM-01).
+
+    MORDIDA (04/12/2026, md5 conferido): sem o ``devolver_os_relogios`` no ``escrever`` do html
+    em ``hefesto_vivo.py``, o trilho novo volta a 0 ms → reprova."""
+    dur = segundos_do_letreiro(_painel(3).visiveis) * 1000
+    lidas = _no_webkit(DESENHO, TAMANHOS[0], [
+        _pintar_as_dicas(html_das_dicas(_painel(3), a08.icone_da_dica)), _no_quadro(0.5),
+        _RELOGIO_DO_TRILHO,
+        _pintar_as_dicas(html_das_dicas(_painel(4), a08.icone_da_dica)), _RELOGIO_DO_TRILHO])
+    antes, depois = float(lidas[2]), float(lidas[4])
+    assert abs(antes - 0.5 * dur) < 50, (antes, dur)
+    assert abs(depois - antes) < 2000, f"o letreiro recomeçou: estava em {antes:.0f} ms, " \
+        f"voltou a {depois:.0f} ms"
