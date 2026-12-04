@@ -45,7 +45,7 @@ extensão, a linha mais nova primeiro.
 | nome | para que serve |
 | --- | --- |
 | `Porta`, `RecusaDaPorta`, `abrir_a_porta` | o cliente: `await porta.pedir("luz.set", {...})`; o `error` da porta vira `RecusaDaPorta` com o `codigo` |
-| `ambiente_do_hefesto`, `ler_as_opcoes` | as variáveis `HEFESTO_MOD_*` e as escolhas de quem usa |
+| `ambiente_do_hefesto`, `ler_as_opcoes` | as variáveis `HEFESTO_MOD_*` e as escolhas de quem usa, com o valor do jogo em cena |
 | `fim_pelo_sinal`, `esperar_o_fim`, `rodar` | o sinal de parar do Hefesto acende o evento, a espera o aguarda; fora do Hefesto o processo sai com a frase no diário |
 | `diario` | uma linha no diário da extensão |
 | `ler_com_teto`, `varrer`, `lista_do_qsettings`, `Leitura` | os leitores de arquivo alheio: bytes com teto e o aviso do corte, varredura por `os.scandir` com teto de entradas e de tempo, a lista do QSettings |
