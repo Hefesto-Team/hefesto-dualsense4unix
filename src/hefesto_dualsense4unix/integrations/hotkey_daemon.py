@@ -17,9 +17,8 @@ Política (V2-4 + V3-2 + FEAT-HOTKEY-STEAM-01):
     combo em `buffer_ms`, dispara `on_ps_solo` (default: abrir/focar
     Steam). Detecção: após o release do PS sem combo ter disparado.
   - TETO do toque curto (PS-TOQUE-CURTO-01): o release só é toque se o
-    hold couber em `ps_toque_curto_teto_ms` (700 ms). Acima disso é o
-    gesto de RELIGAR o controle, não um toque — nada dispara, e o
-    journal diz `ps_solo_ignorado_hold_longo`.
+    hold couber em `ps_toque_curto_teto_ms` (700 ms); acima disso a
+    soltura não dispara (`ps_solo_ignorado_hold_longo`).
   - PS + R3 (FEAT-HOTKEY-PONTE-CYCLE-01): o próximo MODO da barra da aba
     Jogar, os seis na ordem da barra. Ver
     `daemon/subsystems/hotkey.py:build_next_bridge_callback` para o que o
@@ -31,6 +30,7 @@ Vocabulário completo dos gestos:
     PS + L3             livre: nada de fábrica, a aba Navegação lhe dá um ato
     PS + R3             o modo à direita na barra da aba Jogar, para todos os controles
     PS + Options        modo jogo
+    PS segurado 2 s     a saída: o «Suspender», ainda apertado
     PS segurado 10 s   desliga aquele controle (backend)
 R1, L1, R2, L2 e `dpad_left`/`dpad_right` comandam os acessórios (`gestos_dos_acessorios.py`).
 
