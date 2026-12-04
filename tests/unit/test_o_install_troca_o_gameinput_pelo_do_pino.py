@@ -5,6 +5,8 @@ no PATH (`curl` que falha ou entrega outra DLL, o compilador do pino presente ou
 `construir.sh` de mentira. Com o compilador no PATH, a DLL compilada que bate com o pino troca a
 de antes; o arquivo novo entra noutro inode, e quem já tinha a de antes aberta (o jogo rodando)
 segue lendo a de antes até reabrir. Sem o compilador e sem a release, a de antes fica no lugar.
+A release cujo sha está em ``gameinput_sha256_anteriores`` entra numa máquina nova
+(D-2111-O-GAMEINPUT-DE-ANTES-SEGUE-VIBRANDO), e a compilação que bate com o pino passa à frente.
 """
 from __future__ import annotations
 
@@ -87,6 +89,11 @@ class _Lar:
             f'while [ $# -gt 0 ]; do [ "$1" = -o ] && cp "{velha}" "$2"; shift; done\n',
         )
 
+    def aceitar_a_de_antes(self) -> None:
+        pino = self.raiz / "assets" / "gdk-runtime" / "pino.txt"
+        pino.write_text(pino.read_text(encoding="utf-8")
+                        + f"gameinput_sha256_anteriores={_sha(_ANTES)}\n", encoding="utf-8")
+
     def compilador(self) -> None:
         _executavel(self.duble / "x86_64-w64-mingw32-gcc-posix", "exit 0\n")
 
@@ -158,3 +165,42 @@ def test_a_dll_que_ja_bate_com_o_pino_nao_se_refaz(lar: _Lar) -> None:
     assert "já no lugar, e bate com o pino" in feito.stdout
     assert not lar.marca.exists()
     assert os.environ.get("HOME") != str(lar.casa)
+
+
+def test_a_maquina_nova_recebe_a_de_antes_da_release(lar: _Lar) -> None:
+    """MORDIDA: só com o sha exato do pino, a máquina nova ficava sem GameInput nenhum."""
+    lar.alvo.unlink()
+    lar.aceitar_a_de_antes()
+    lar.curl(_ANTES)
+    feito = lar.instalar()
+    assert feito.returncode == 0, feito.stderr
+    assert lar.alvo.is_file() and lar.alvo.read_bytes() == _ANTES, feito.stdout
+    assert "entrou a peça de antes que o pino ainda aceita" in feito.stdout
+    assert "AVISO" not in feito.stdout
+
+
+def test_a_compilacao_do_pino_vence_a_de_antes_da_release(lar: _Lar) -> None:
+    lar.alvo.unlink()
+    lar.aceitar_a_de_antes()
+    lar.curl(_ANTES)
+    lar.compilador()
+    feito = lar.instalar()
+    assert lar.alvo.read_bytes() == _NOVA, feito.stdout
+
+
+def test_a_release_fora_do_pino_nao_entra_na_maquina_nova(lar: _Lar) -> None:
+    lar.alvo.unlink()
+    lar.aceitar_a_de_antes()
+    lar.curl(_DA_RELEASE_VELHA)
+    feito = lar.instalar()
+    assert not lar.alvo.exists(), "a DLL que o pino não aceita entrou"
+    assert "AVISO o GameInput do Hefesto ficou de fora" in feito.stdout
+
+
+def test_sem_download_a_de_antes_aceita_segue_sem_aviso(lar: _Lar) -> None:
+    lar.aceitar_a_de_antes()
+    lar.curl(None)
+    feito = lar.instalar()
+    assert lar.alvo.read_bytes() == _ANTES
+    assert "segue a peça de antes que o pino ainda aceita" in feito.stdout
+    assert "AVISO" not in feito.stdout
