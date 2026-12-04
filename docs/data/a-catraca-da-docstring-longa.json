@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-12-03",
+      "data": "2026-12-04",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26726,
+      "piso": 26697,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -191,7 +191,7 @@
         "interface/pacotes/a01_jogar.py": 374,
         "interface/pacotes/a02_controles.py": 671,
         "interface/pacotes/a03_gatilhos.py": 567,
-        "interface/pacotes/a04_iluminacao.py": 799,
+        "interface/pacotes/a04_iluminacao.py": 770,
         "interface/pacotes/a05_vibracao.py": 585,
         "interface/pacotes/a06_navegacao.py": 145,
         "interface/pacotes/a07_lancadores.py": 349,
@@ -377,10 +377,10 @@
       "universo": 233
     },
     "docstring-longa-testes": {
-      "data": "2026-12-02",
+      "data": "2026-12-04",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35177,
+      "piso": 35132,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -406,8 +406,8 @@
         "unit/test_a_04_a_tira_do_nao_sei_e_tracejada.py": 42,
         "unit/test_a_04_as_lampadas_espelham_o_numero.py": 73,
         "unit/test_a_04_iluminacao_o_gesto_esta_onde_deve.py": 77,
-        "unit/test_a_04_iluminacao_veste_o_controle_de_cima.py": 52,
-        "unit/test_a_04_o_anel_do_dono_veste_o_aparelho.py": 58,
+        "unit/test_a_04_iluminacao_veste_o_controle_de_cima.py": 51,
+        "unit/test_a_04_o_anel_do_dono_veste_o_aparelho.py": 14,
         "unit/test_a_04_o_brilho_viaja_com_a_cor.py": 50,
         "unit/test_a_04_o_desenho_veste_o_aparelho.py": 49,
         "unit/test_a_04_o_trilho_de_brilho_grava.py": 50,
@@ -1655,7 +1655,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2953
+      "universo": 2957
     }
   }
 }

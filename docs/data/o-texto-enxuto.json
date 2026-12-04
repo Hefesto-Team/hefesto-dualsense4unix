@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "texto-em-src": {
-      "data": "2026-12-03",
-      "nota": "818 linhas de comentário e 52961 de docstring, em src/hefesto_dualsense4unix/",
+      "data": "2026-12-04",
+      "nota": "818 linhas de comentário e 52918 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53779,
+      "piso": 53736,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -207,7 +207,7 @@
         "interface/pacotes/a01_jogar.py": 591,
         "interface/pacotes/a02_controles.py": 904,
         "interface/pacotes/a03_gatilhos.py": 807,
-        "interface/pacotes/a04_iluminacao.py": 1061,
+        "interface/pacotes/a04_iluminacao.py": 1018,
         "interface/pacotes/a05_vibracao.py": 698,
         "interface/pacotes/a06_navegacao.py": 426,
         "interface/pacotes/a07_lancadores.py": 816,
