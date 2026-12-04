@@ -54,7 +54,7 @@ def _fix(
     binario = tmp_path / "bin"
     binario.mkdir(exist_ok=True)
     log = _systemctl_de_mentira(binario, ativo=ativo)
-    runtime = Path(tempfile.mkdtemp(prefix="heffix-"))
+    runtime = Path(tempfile.mkdtemp(prefix="heffix-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir(parents=True, exist_ok=True)
     sock = None
     if socket_de_pe:

@@ -261,8 +261,7 @@ def test_o_status_sem_o_appid_nao_arma_nem_responde_ambiente(
 
 
 def _runtime() -> Path:
-    raiz = os.environ.get("TMPDIR") or "/tmp"
-    base = Path(tempfile.mkdtemp(prefix="hefa-", dir=raiz if len(raiz) < 40 else "/tmp"))
+    base = Path(tempfile.mkdtemp(prefix="r", dir=os.environ["XDG_RUNTIME_DIR"]))
     (base / "hefesto-dualsense4unix").mkdir()
     return base
 

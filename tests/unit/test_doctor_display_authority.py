@@ -17,6 +17,7 @@ canned — cobre:
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import socket
 import subprocess
@@ -35,8 +36,8 @@ APP_ID = "hefesto-dualsense4unix"
 
 @pytest.fixture
 def runtime_dir() -> Iterator[Path]:
-    """Diretório CURTO em `/tmp` (não o `tmp_path` do pytest — profundo demais:"""
-    d = Path(tempfile.mkdtemp(prefix="hf-doc-"))
+    """Diretório CURTO, no runtime de mentira do caso: o socket cabe no AF_UNIX."""
+    d = Path(tempfile.mkdtemp(prefix="hf-doc-", dir=os.environ["XDG_RUNTIME_DIR"]))
     try:
         yield d
     finally:

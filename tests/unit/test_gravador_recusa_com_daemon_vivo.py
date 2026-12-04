@@ -65,7 +65,7 @@ def runtime_curto() -> Iterator[Path]:
     import shutil
     import tempfile
 
-    caminho = Path(tempfile.mkdtemp(prefix="rt-"))
+    caminho = Path(tempfile.mkdtemp(prefix="rt-", dir=os.environ["XDG_RUNTIME_DIR"]))
     try:
         yield caminho
     finally:

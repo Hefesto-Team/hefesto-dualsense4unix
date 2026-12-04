@@ -266,7 +266,7 @@ class TestSemNoMotion:
 def _o_estado_lido_do_servico(estado: dict[str, object]) -> str:
     """O ``_sem_no_motion_de_vpad`` sobre o que ``_a_emulacao_do_daemon`` leu de um serviço de
     mentira, num runtime curto que nunca é o de quem roda."""
-    runtime = Path(tempfile.mkdtemp(prefix="hv-gy-", dir=os.environ.get("TMPDIR")))
+    runtime = Path(tempfile.mkdtemp(prefix="hv-gy-", dir=os.environ["XDG_RUNTIME_DIR"]))
     pasta = runtime / "hefesto-dualsense4unix"
     pasta.mkdir()
     servidor = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import itertools
+import os
 import re
 import shlex
 import shutil
@@ -526,7 +527,7 @@ def _lancar(tmp_path: Path, sysfs: Path) -> str:
     )
     (binarios / "pactl").write_text(f"#!/bin/sh\nprintf '{linhas}\\n'\n", encoding="utf-8")
     (binarios / "pactl").chmod(0o755)
-    runtime = Path(tempfile.mkdtemp(prefix="hefks-"))
+    runtime = Path(tempfile.mkdtemp(prefix="hefks-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir()
     daemon = _DaemonQueResponde(runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock")
     try:

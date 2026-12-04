@@ -76,7 +76,7 @@ def _lancar(
     (caminho / "sleep").symlink_to(sono)
     if sem_python:
         (caminho / "python3").unlink()
-    runtime = Path(tempfile.mkdtemp(prefix="hefks-"))
+    runtime = Path(tempfile.mkdtemp(prefix="hefks-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir()
     daemon = _DaemonQueResponde(runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock")
     env = {
@@ -150,7 +150,7 @@ def test_a_espera_tem_teto_e_o_jogo_abre_mesmo_assim(tmp_path: Path) -> None:
         (pasta / "default.env").write_text(_ENV_LIGADO, encoding="utf-8")
         caminho = Path(_path_minimo(tmp_path / "bin"))
         (caminho / "sleep").symlink_to(shutil.which("sleep") or "/bin/sleep")
-        runtime = Path(tempfile.mkdtemp(prefix="hefks-"))
+        runtime = Path(tempfile.mkdtemp(prefix="hefks-", dir=os.environ["XDG_RUNTIME_DIR"]))
         (runtime / "hefesto-dualsense4unix").mkdir()
         daemon = _DaemonQueResponde(
             runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock"

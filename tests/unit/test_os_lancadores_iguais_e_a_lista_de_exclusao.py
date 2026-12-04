@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
-import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
@@ -39,7 +38,6 @@ from tests.unit.test_hefesto_launch_wrapper import (
     _PROBE,
     _FakeDaemon,
     _path_sem_game_mode,
-    _runtime_dir,
     _socket_path,
     _write_env_file,
 )
@@ -272,15 +270,15 @@ _O_WRAPPER = Path(__file__).resolve().parents[2] / "assets" / "hefesto-launch.sh
 
 
 @pytest.fixture
-def _runtime_com_daemon() -> Iterator[Path]:
+def _runtime_com_daemon(tmp_path: Path) -> Iterator[Path]:
     """Daemon de mentira de pé: sem a lista, o wrapper EXPORTARIA as envs — é"""
-    base = _runtime_dir()
+    base = tmp_path / "rt"
+    (base / "hefesto-dualsense4unix").mkdir(parents=True)
     daemon = _FakeDaemon(_socket_path(base))
     try:
         yield base
     finally:
         daemon.stop()
-        shutil.rmtree(base, ignore_errors=True)
 
 
 def _lancar(runtime: Path, casa: Path, appid: str, *, com_config: bool = True

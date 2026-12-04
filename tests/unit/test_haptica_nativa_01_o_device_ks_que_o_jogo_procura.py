@@ -440,7 +440,7 @@ def _lancar(
     caminho = _path_minimo(tmp_path / "bin")
     if sinks is not None:
         _pactl_de_mentira(Path(caminho) / "pactl", sinks)
-    runtime = Path(tempfile.mkdtemp(prefix="hefks-"))
+    runtime = Path(tempfile.mkdtemp(prefix="hefks-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir()
     daemon = _DaemonQueResponde(runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock")
     try:
@@ -585,7 +585,7 @@ def _lancar_com_o_pactl(
     pactl = Path(caminho) / "pactl"
     pactl.write_text("#!/bin/sh\n" + corpo_do_pactl, encoding="utf-8")
     pactl.chmod(0o755)
-    runtime = Path(tempfile.mkdtemp(prefix="hefks-"))
+    runtime = Path(tempfile.mkdtemp(prefix="hefks-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir()
     daemon = _DaemonQueResponde(runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock")
     env = {

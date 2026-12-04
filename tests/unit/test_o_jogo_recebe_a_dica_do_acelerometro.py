@@ -160,7 +160,7 @@ def test_a_dica_atravessa_o_arquivo_e_o_wrapper_ate_o_processo_do_jogo(
     linhas = (pasta / "default.env").read_text(encoding="utf-8").splitlines()
     assert f"{_DICA}=0" in linhas, "o daemon não materializou a dica no default.env"
 
-    runtime = Path(tempfile.mkdtemp(prefix="hefa-"))
+    runtime = Path(tempfile.mkdtemp(prefix="hefa-", dir=os.environ["XDG_RUNTIME_DIR"]))
     (runtime / "hefesto-dualsense4unix").mkdir()
     servidor = _SocketQueResponde(
         runtime / "hefesto-dualsense4unix" / "hefesto-dualsense4unix.sock"
