@@ -3034,12 +3034,9 @@ passa.
 ~~~~text
 A COR DO PLÁSTICO DA 04 NÃO SE CRAVA — nem no anel, nem no antes/depois.
 
-A LEI, e é do usuário (03/09/2026):
-
-    "imagina que cada pessoa tenha um dualsense diferente. eu mapeei as cores,
-     glifos, controles, id e tudo mais. é pro projeto usar esse meu trabalho.
-     nada hardcoded. eu quero que cada user ao usar seu controle se toque disso
-     que o app se adaptou ao controle dele"
+A LEI de produto (03/09/2026): cada pessoa tem um DualSense diferente; o mapa das
+cores, dos glifos, dos controles e dos ids existe para o projeto usar, nada se crava,
+e quem liga o seu controle vê o app adaptado a ele.
 
 O DESENHO GRANDE já vestia o aparelho desde 03/09 de manhã — o `data-colorway`
 com o alvo `atributo`, e a folha das cores com os vinte e oito modelos do mapa
