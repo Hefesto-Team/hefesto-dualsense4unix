@@ -99,6 +99,20 @@ def test_o_ruido_diz_de_onde_vem_pelo_que_os_adaptadores_evitam() -> None:
     assert ("ruido", "parece Wi-Fi canal 6") in so.quem
 
 
+
+def test_o_balao_do_canal_perdido_diz_o_trecho_e_de_onde_o_ruido_parece_vir() -> None:
+    """O balão do canal perdido para o ruído diz o trecho e a origem, e a linha diz quantos
+    canais ele tira (desenho do item 4 aprovado em 04/12/2026).
+
+    MORDIDA (04/12/2026, md5 conferido): sem a ``explicacao_do_ruido`` no ``_o_canal`` de
+    ``a08_conexoes.py``, o balão perde a frase da origem → reprova."""
+    html = a08.html_dos_canais(_cena(aparelhos=[_ap("c1", "controle")], evitados=[(25, 46)]))
+    titulos = re.findall(r'<i class="p" data-dono="ruido:wifi-6" title="([^"]*)"', html)
+    assert len(titulos) == 21, titulos[:2]
+    assert titulos[5] == ("Canal 30 · 2432 MHz · perdido para parece Wi-Fi canal 6 (canais 25 a 45)"
+                          "\nUma rede de 2,4 GHz no canal 6 ocupa esse pedaço."), titulos[5]
+    assert "Parece Wi-Fi canal 6 tira 21 canais" in html
+
 def test_enlace_le_tem_os_40_canais_nao_medidos_e_sem_mapa_nao_se_mede() -> None:
     regua = _regua(_aparelho("relogio", "relogio", le=True), _aparelho("celular", "celular"),
                    evitados={3, 4})

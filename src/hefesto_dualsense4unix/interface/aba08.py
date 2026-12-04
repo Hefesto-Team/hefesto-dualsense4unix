@@ -1288,10 +1288,10 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .linha .menu-da-linha{width:24px;height:24px;padding:0;display:inline-flex;
                           align-items:center;justify-content:center;border-radius:50%;
                           border:1px solid transparent;background:transparent;cursor:pointer;
-                          color:var(--red);font-size:16px}
+                          color:var(--orange);font-size:16px}
   .radio .linha .menu-da-linha .i{stroke-width:2.4}
-  .radio .linha .menu-da-linha:hover{background:rgba(255,85,85,.12);
-                          border-color:rgba(255,85,85,.45)}
+  .radio .linha .menu-da-linha:hover{background:rgba(255,184,108,.12);
+                          border-color:rgba(255,184,108,.45)}
   .radio .linha .menu-da-linha:focus-visible{outline:2px solid var(--purple);outline-offset:2px}
   .radio .linha .nome-fixo{font-size:12.5px;color:var(--texto-suave);overflow:hidden;
                            text-overflow:ellipsis}
@@ -1352,9 +1352,6 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio button.ar-faixa.descobrir span{background:var(--panel);padding:0 8px;border-radius:4px}
   .radio button.ar-faixa.descobrir:hover,.radio button.ar-faixa.descobrir:focus-visible{
                        border-color:var(--green);color:var(--green);outline:none}
-  .radio .ar-faixa.fora{display:flex;align-items:center;font-size:11px;color:var(--fg);
-                       background:linear-gradient(var(--vazio),var(--vazio)) center/100% 2px no-repeat}
-  .radio .ar-faixa.fora span{background:var(--panel);padding:0 8px 0 0}
   .radio .pistas{position:relative}
   .radio svg.ar-liga{position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:visible}
   .radio .ar-liga polygon{fill:var(--cor);fill-opacity:.26;stroke:var(--cor);stroke-opacity:.7;
@@ -1479,9 +1476,9 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .painel[data-tipo="menu"] .escolha{display:grid;grid-auto-flow:column;
     grid-auto-columns:1fr;gap:7px}
   .radio .painel[data-tipo="menu"] .escolha .btn{justify-content:center}
-  .radio .painel .btn.apaga{background:var(--red);border-color:var(--red);color:#fff}
-  .radio .painel .btn.apaga:hover{background:#ff6e6e;border-color:#ff6e6e;color:#fff}
-  .radio .painel .btn.apaga svg{color:#fff}
+  .radio .painel .btn.apaga{border-color:var(--orange);color:var(--orange)}
+  .radio .painel .btn.apaga:hover{background:rgba(255,184,108,.08)}
+  .radio .painel .btn.apaga svg{color:var(--orange)}
   .radio .painel[data-solto]:not([data-tipo="menu"]){border:1px solid var(--linha);border-radius:9px}
   .radio .porta svg[class*="cor-"]{color:var(--cor-do-grupo)}
   .radio .cor-cyan{--cor-do-grupo:var(--cyan)}
@@ -1539,7 +1536,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
   .radio .lotacao:focus-visible{outline:2px solid var(--purple);outline-offset:4px;border-radius:4px}
   .radio .aparelhos{gap:2px;padding:6px 10px 8px}
   .radio .aparelhos .linha{display:grid;column-gap:10px;align-items:center;height:34px;padding:0;
-    grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,100px)) minmax(0,1fr) 26px}
+    grid-template-columns:22px 46px minmax(96px,210px) repeat(5,minmax(70px,1fr)) 0px 26px}
   .radio .aparelhos .linha > :first-child{grid-column:2;justify-self:center}
   .radio .aparelhos .linha > .quem{grid-column:3}
   .radio .aparelhos .linha > .features{grid-column:4 / span 6;display:grid;

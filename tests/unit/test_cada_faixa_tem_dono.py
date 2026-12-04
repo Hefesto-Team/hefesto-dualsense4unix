@@ -401,7 +401,7 @@ def test_o_wifi_do_nm_e_o_vizinho_do_mesmo_no_sao_uma_linha_so() -> None:
                        {"no": "", "mhz": 2437, "largura": 20}])
     linhas = _linhas(cena)
     outros = [i for i in linhas if i not in ("c1", "c2", "c3", "c4")]
-    assert outros == ["2357:012d", "wifi-1"]
+    assert outros == ["wifi-1"], "a rede de 5 GHz e o vizinho do mesmo nó não ganham linha"
     assert _fala(linhas["wifi-1"]).count(a08.NOME_DO_WIFI) >= 1
     banda = {int(m.group(1)) for c in _celulas(linhas["wifi-1"])
              if (m := re.match(r"Canal (\d+) .* ocupado aqui", c.attrs.get("title", "")))}
