@@ -2533,7 +2533,8 @@ class Porta:
     def _ligar_a_acessivel(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         """O ``acessivel.ligar``: o estado inteiro do modo acessível até ``ate_ms`` (renova-se
         pedindo de novo; ``desligada`` solta). Um modo para todos: o pedido não leva ``uniq``.
-        Responde o ``cps_maximo`` e o ``valendo`` (botões físicos); ``desligada`` diz se atende.
+        Responde o ``cps_maximo``, o ``valendo`` (botões físicos) e o ``estado`` do último
+        tique (o analógico e cada controle); ``desligada`` diz se atende.
         Nativo, Steam Input e outra extensão no modo recusam com ``CODE_O_JOGO_ESCREVE``."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
 
@@ -2544,7 +2545,8 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o motor acessível não subiu")
         teto = servico.cps_maximo()
         try:
-            pedido = acessivel.ler(params, cps_maximo=teto, velocidade=servico.velocidade())
+            pedido = acessivel.ler(params, cps_maximo=teto, velocidade=servico.velocidade(),
+                                 rolagem=servico.rolagem())
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"acessivel.ligar: {exc}") from exc
         modo = servico.modo()
@@ -2566,7 +2568,7 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
         acessivel.ACESSIVEL.pedir(sessao.mod_id, pedido)
         return {"status": "ok", acessivel.CAMPO_MAO: pedido.mao, "cps_maximo": teto,
-                "valendo": pedido.valendo()}
+                "valendo": pedido.valendo(), "estado": acessivel.ACESSIVEL.estado()}
 
     def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume

@@ -452,15 +452,27 @@ class UinputMouseDevice:
             self._mapa_botoes = dict(BUTTON_TO_UINPUT)
             self._mapa_dpad = dict(DPAD_TO_KEY)
             self._mapa_tap = dict(EDGE_KEY_MAP)
-            self._eixos_do_cursor = (EIXO_ESQUERDO,)
-            self._eixos_da_rolagem = (EIXO_DIREITO,)
+            self.definir_os_eixos((EIXO_ESQUERDO,), (EIXO_DIREITO,))
             return
         self._escolha_do_mouse = dict(do_mouse)
         self._mudos = frozenset(calados or ())
-        self._eixos_do_cursor = _eixos_que_fazem(TOKEN_CURSOR, do_mouse, self._mudos)
-        self._eixos_da_rolagem = _eixos_que_fazem(TOKEN_ROLAGEM, do_mouse, self._mudos)
+        self.definir_os_eixos(
+            _eixos_que_fazem(TOKEN_CURSOR, do_mouse, self._mudos),
+            _eixos_que_fazem(TOKEN_ROLAGEM, do_mouse, self._mudos))
         self._mapa_botoes = {b: t for b, t in do_mouse.items() if b not in EIXOS}
         self._montar_o_dpad_e_o_tap(self._o_teclado_emite())
+
+    @_um_escritor_por_vez
+    def definir_os_eixos(
+        self, do_cursor: tuple[str, ...], da_rolagem: tuple[str, ...],
+    ) -> None:
+        """Os eixos do cursor e da rolagem, sem soltar o que se segura; a troca zera o resto."""
+        if (do_cursor, da_rolagem) == (self._eixos_do_cursor, self._eixos_da_rolagem):
+            return
+        self._eixos_do_cursor, self._eixos_da_rolagem = tuple(do_cursor), tuple(da_rolagem)
+        self._stick_carry_x = 0.0
+        self._stick_carry_y = 0.0
+        self._last_scroll_at = -math.inf
 
     @_um_escritor_por_vez
     def ceder_ao_teclado(

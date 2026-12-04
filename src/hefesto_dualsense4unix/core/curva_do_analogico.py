@@ -3,8 +3,8 @@
 Dono único e puro. O mesmo módulo serve o pad virtual do primeiro controle e o dos outros
 jogadores. O padrão é a identidade, byte a byte, de 0 a 255. Cada analógico físico é moldado
 como o aparelho o entrega (zona morta radial, curva, sensibilidade); a mira soma ali, com piso
-e calibração próprios, sem herdar a forma; só então a soma é invertida e os dois lados trocam.
-A mão esquerda e a direita são predefinições: dizem quem troca e para que lado o giro olha.
+e calibração próprios, sem herdar a forma; só então a soma é invertida e os dois lados trocam,
+ao contrário com o gesto do ``trocar_com`` segurado.
 """
 from __future__ import annotations
 
@@ -30,11 +30,13 @@ FAIXA_DO_GATILHO: Final = (0, 40)
 CAMPOS: Final[tuple[str, ...]] = (
     "zona_morta", "zona_externa", "curva", "sensibilidade", "inverter", "trocar",
     "mao",  # (noqa-acento)
-    "gatilho_inicio", "gatilho_fim",
+    "gatilho_inicio", "gatilho_fim", "trocar_com",
 )
+TETO_DO_GESTO: Final = 2
 
 _ATRIBUTO_DA_MESA: Final = "_curva_do_analogico_da_mesa"
 _ATRIBUTO_POR_PECA: Final = "_curva_do_analogico_por_peca"
+_ATRIBUTO_DO_GESTO: Final = "_curva_do_analogico_gesto"
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,6 +52,7 @@ class Curva:
     mao: str | None = None
     gatilho_inicio: float = 0.0
     gatilho_fim: float = 0.0
+    trocar_com: tuple[str, ...] = ()
 
     @property
     def troca(self) -> bool:
@@ -69,6 +72,7 @@ class Curva:
         return (
             self.molda or bool(self.inverter) or self.troca
             or self.gatilho_inicio > 0 or self.gatilho_fim > 0 or self.mao is not None
+            or bool(self.trocar_com)
         )
 
 
@@ -120,8 +124,16 @@ def montar(secao: object, secao_da_peca: object = None) -> Curva | None:
         mao=str(mao) if mao in MAOS else None,
         gatilho_inicio=_pct(campos.get("gatilho_inicio"), FAIXA_DO_GATILHO),
         gatilho_fim=_pct(campos.get("gatilho_fim"), FAIXA_DO_GATILHO),
+        trocar_com=_gesto(campos.get("trocar_com")),
     )
     return curva if curva.algum else None
+
+
+def _gesto(valor: object) -> tuple[str, ...]:
+    from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
+
+    nomes = valor if isinstance(valor, list | tuple) else ()
+    return tuple(dict.fromkeys(n for n in nomes if n in REMAPEAVEIS))[:TETO_DO_GESTO]
 
 
 def _forma(forma: str, t: float) -> float:
@@ -177,15 +189,15 @@ def gatilho(curva: Curva, valor: int) -> int:
 
 
 def inverter_e_trocar(
-    curva: Curva, lx: int, ly: int, rx: int, ry: int
+    curva: Curva, lx: int, ly: int, rx: int, ry: int, segurado: bool = False,
 ) -> tuple[int, int, int, int]:
-    """Inverte o que foi pedido e, por último, troca os lados."""
+    """Inverte o que foi pedido e, por último, troca os lados (ao contrário com o gesto)."""
     if curva.inverter:
         lx = _invertido(lx) if "lx" in curva.inverter else lx
         ly = _invertido(ly) if "ly" in curva.inverter else ly
         rx = _invertido(rx) if "rx" in curva.inverter else rx
         ry = _invertido(ry) if "ry" in curva.inverter else ry
-    if curva.troca:
+    if curva.troca != segurado:
         return rx, ry, lx, ly
     return lx, ly, rx, ry
 
@@ -210,6 +222,51 @@ def definir_ativo(
     setattr(dono, _ATRIBUTO_DA_MESA, mesa)
     limpo = {chave(k): v for k, v in (por_peca or {}).items() if chave(k)}
     setattr(dono, _ATRIBUTO_POR_PECA, MappingProxyType(limpo))
+    esquecer_o_gesto(dono)
+
+
+def com_gesto(dono: object) -> bool:
+    mesa = getattr(dono, _ATRIBUTO_DA_MESA, None)
+    if isinstance(mesa, Curva) and mesa.trocar_com:
+        return True
+    mapa = getattr(dono, _ATRIBUTO_POR_PECA, None)
+    return isinstance(mapa, Mapping) and any(
+        isinstance(v, Curva) and v.trocar_com for v in mapa.values())
+
+
+def andar_o_gesto(dono: object, uniq: object, apertados: frozenset[str], agora: float) -> None:
+    """O passo do gesto de ``uniq`` com os botões depois do modo, guardado no dono."""
+    from hefesto_dualsense4unix.core import troca_do_analogico as troca
+
+    curva = da_peca(dono, uniq)
+    if dono is None or curva is None or not curva.trocar_com:
+        return
+    gestos = getattr(dono, _ATRIBUTO_DO_GESTO, None)
+    if not isinstance(gestos, dict):
+        gestos = {}
+        setattr(dono, _ATRIBUTO_DO_GESTO, gestos)
+    k = chave(uniq)
+    passo = gestos.setdefault(k, [troca.Troca(), False])
+    gesto = troca.Gesto(acorde=curva.trocar_com, consome=False)
+    passo[1] = passo[0].passo(gesto, apertados, agora).trocado
+
+
+def segurado(dono: object, uniq: object) -> bool:
+    gestos = getattr(dono, _ATRIBUTO_DO_GESTO, None)
+    if not isinstance(gestos, dict):
+        return False
+    passo = gestos.get(chave(uniq))
+    return bool(passo and passo[1])
+
+
+def esquecer_o_gesto(dono: object, uniq: object = None) -> None:
+    gestos = getattr(dono, _ATRIBUTO_DO_GESTO, None)
+    if not isinstance(gestos, dict):
+        return
+    if uniq is None:
+        gestos.clear()
+    else:
+        gestos.pop(chave(uniq), None)
 
 
 def da_peca(dono: object, uniq: object) -> Curva | None:
@@ -251,7 +308,8 @@ def entregar(
     curva = da_peca(dono, uniq)
     if curva is None:
         return lx, ly, rx, ry, l2, r2
-    lx, ly, rx, ry = inverter_e_trocar(curva, lx, ly, rx, ry)
+    lx, ly, rx, ry = inverter_e_trocar(
+        curva, lx, ly, rx, ry, bool(curva.trocar_com) and segurado(dono, uniq))
     return lx, ly, rx, ry, gatilho(curva, l2), gatilho(curva, r2)
 
 
@@ -260,7 +318,8 @@ def lado_do_giro(dono: object, uniq: object, destino: str) -> str:
 
     A mão esquerda anda no analógico esquerdo e o giro olha pelo direito. A mão direita troca
     os lados DEPOIS do giro, então o giro entra no esquerdo e sai no direito, e o analógico
-    que a mão toca sai no esquerdo. Fora de analógico (mouse, nenhum), o destino não muda.
+    que a mão toca sai no esquerdo. Com o gesto segurado os lados trocam ao contrário, e o giro
+    entra do outro lado para sair ainda pelo da câmera. Fora de analógico, o destino não muda.
     """
     from hefesto_dualsense4unix.core.roteador_de_movimento import (
         DESTINO_ANALOGICO_DIREITO,
@@ -272,7 +331,8 @@ def lado_do_giro(dono: object, uniq: object, destino: str) -> str:
     curva = da_peca(dono, uniq)
     if curva is None or curva.mao is None:
         return destino
-    return DESTINO_ANALOGICO_DIREITO if curva.mao == "esquerda" else DESTINO_ANALOGICO_ESQUERDO
+    invertido = curva.troca != (bool(curva.trocar_com) and segurado(dono, uniq))
+    return DESTINO_ANALOGICO_ESQUERDO if invertido else DESTINO_ANALOGICO_DIREITO
 
 
 LIMIAR_DO_DESVIO: Final = 3.0
@@ -328,13 +388,16 @@ __all__ = [
     "Eixo",
     "FormaDaCurva",
     "alguma",
+    "andar_o_gesto",
     "botoes_vistos",
     "campos_juntos",
+    "com_gesto",
     "curso_do_gatilho",
     "da_peca",
     "definir_ativo",
     "desvio_do_repouso",
     "entregar",
+    "esquecer_o_gesto",
     "gatilho",
     "inverter_e_trocar",
     "lado_do_giro",
