@@ -67,10 +67,11 @@ def test_o_roteiro_acende_e_tem_prazo() -> None:
 
 
 def test_a_espera_gira_e_a_pintura_a_apaga() -> None:
-    """A espera mostra o giratório (`test_a_espera_gira_e_a_tela_transita_leve`), sem frase."""
+    """A espera não escreve frase na página: o giratório é do GTK
+    (`test_a_espera_gira_e_a_tela_transita_leve`), e a pintura tira as classes da espera."""
     from hefesto_dualsense4unix.interface.folha_da_casa import CLASSE_SEM_RESPOSTA
 
-    assert re.search(rf'\.{CLASSE_DA_ESPERA} body::after[^{{}}]*\{{content:""', FOLHA_DA_CASA)
+    assert not re.search(rf"\.{CLASSE_DA_ESPERA} body::(after|before)", FOLHA_DA_CASA)
     assert f"remove('{CLASSE_DA_ESPERA}', '{CLASSE_SEM_RESPOSTA}')" in _corpo_do_pintar()
 
 
