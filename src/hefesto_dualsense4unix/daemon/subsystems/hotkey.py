@@ -2438,11 +2438,7 @@ class _AtosDoGesto:
         return _ato
 
     def saida(self) -> Any:
-        """A saída de emergência de uma mão, o PS segurado: o «Suspender» do PS + Options.
-
-        Fixa, fora da tabela dos gestos: o mesmo diário, o mesmo dono dos atos e o mesmo portão
-        do Nativo (D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S).
-        """
+        """A saída do PS segurado: o «Suspender» pelo mesmo ``fazer``, diário e portão do Nativo."""
         from hefesto_dualsense4unix.core import acoes_do_gesto as ag
         from hefesto_dualsense4unix.daemon.subsystems.poll import quem_segura_os_atalhos
 
