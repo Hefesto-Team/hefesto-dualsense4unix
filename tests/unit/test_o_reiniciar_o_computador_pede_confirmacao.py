@@ -91,7 +91,7 @@ def test_o_primeiro_clique_so_abre_a_pergunta(comandos: list[list[str]]) -> None
     assert _a_pergunta_aberta(corpo)
     assert "Reiniciar o computador agora?" in corpo and "O que estiver aberto fecha." in corpo
     assert f'<button class="btn" data-gesto="{AGORA_NAO}">Agora não</button>' in corpo
-    assert f'<button class="btn borda-vermelha empurra" data-gesto="{REINICIA}">Reiniciar' \
+    assert f'<button class="btn borda-laranja empurra" data-gesto="{REINICIA}">Reiniciar' \
         '</button>' in corpo
 
 

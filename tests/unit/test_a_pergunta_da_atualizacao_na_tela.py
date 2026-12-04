@@ -186,7 +186,7 @@ def test_a_falha_diz_o_porque_na_dica_e_oferece_tentar_de_novo() -> None:
     assert ">o apt não instalou<" not in corpo
     assert 'data-gesto="atualizacoes-tentar"' in corpo
     assert 'class="and-barra" data-dica="Steam 41/58"' in corpo
-    assert '<span class="mp-s aplicando" data-dica="Aplicando">●</span>' in corpo
+    assert '<span class="mp-s aplicando" data-dica="Aplicando"></span>' in corpo
     assert 'data-gesto="atualizacoes-parar"' in corpo
     fim = tela.html_do_andamento(_andamento("pronta"), rodando=False)
     assert "atualizacoes-tentar" not in fim and "atualizacoes-parar" not in fim
@@ -545,3 +545,29 @@ def test_cada_fila_comeca_um_registro_novo_e_guarda_o_anterior() -> None:
         if at.caminho_do_registro().exists() else True
     anterior = at.caminho_do_registro().with_name(at.REGISTRO + ".1")
     assert anterior.read_text(encoding="utf-8") == "da fila velha\n"
+
+
+def test_a_janela_nao_tem_vermelho_e_o_aplicando_gira_com_o_giratorio_da_casa() -> None:
+    """A janela de Atualizações sem vermelho (a tela da casa não usa vermelho) e a peça em curso
+    com o giratório da casa (A-JANELA-DE-ATUALIZACOES-TIRA-O-VERMELHO-E-GIRA-NA-PECA-EM-CURSO-01).
+
+    MORDIDAS (04/12/2026, md5 conferido): com a ``borda-vermelha`` de volta no ``CSS`` de
+    ``atualizacoes.py`` → reprova; sem o ``folha_do_giro`` no fim do ``CSS`` → reprova."""
+    from hefesto_dualsense4unix.interface.movimento_da_casa import (
+        DA_CASA,
+        folha_do_giro,
+        svg_em_url,
+    )
+
+    assert "var(--red)" not in tela.CSS and "vermelh" not in tela.CSS
+    corpos = [tela.html_do_andamento(_andamento(selo), rodando=rodando,
+                                     pede_reinicio="A atualização trocou o kernel")
+              for selo in ("aplicando", "falhou", "pronta") for rodando in (True, False)]
+    corpos.append(tela.html_da_pergunta_do_reinicio())
+    for corpo in corpos:
+        assert "vermelh" not in corpo, corpo
+    assert '<span class="mp-s aplicando" data-dica="Aplicando"></span>' in corpos[0]
+    giro = folha_do_giro(".hef-atualiza .mp-s.aplicando")
+    assert tela.CSS.endswith(giro) and svg_em_url(DA_CASA.giro) in giro
+    assert "@media (prefers-reduced-motion:no-preference){.hef-atualiza .mp-s.aplicando" \
+        "{animation:hef-gira " in giro
