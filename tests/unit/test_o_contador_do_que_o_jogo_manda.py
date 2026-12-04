@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
+from tests.unit.uhid_de_mentira import trocar_o_os_do_uhid
 
 RAIZ = Path(__file__).resolve().parents[2]
 INSTRUMENTO = RAIZ / "scripts" / "ensaios" / "contar_o_que_o_jogo_manda.py"
@@ -310,17 +311,13 @@ class _Relogio:
 @pytest.fixture()
 def fake_uhid(monkeypatch: pytest.MonkeyPatch) -> _FakeFd:
     fake = _FakeFd()
-    monkeypatch.setattr(ug.os, "open", lambda *_a, **_k: 4242)
-    monkeypatch.setattr(ug.os, "close", lambda _fd: None)
-    monkeypatch.setattr(ug.os, "set_blocking", lambda _fd, _b: None)
-    monkeypatch.setattr(ug.os, "write", lambda _fd, data: len(data))
 
-    def _read(_fd: int, _size: int) -> bytes:
+    def _read() -> bytes:
         if not fake.reads:
             raise BlockingIOError
         return fake.reads.pop(0)
 
-    monkeypatch.setattr(ug.os, "read", _read)
+    trocar_o_os_do_uhid(monkeypatch, ao_escrever=len, ao_ler=_read)
     return fake
 
 
