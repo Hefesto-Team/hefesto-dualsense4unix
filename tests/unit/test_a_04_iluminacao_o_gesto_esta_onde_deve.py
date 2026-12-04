@@ -114,7 +114,7 @@ def _gerar(destino: pathlib.Path) -> pathlib.Path:
         from monta import monta
 
         monta("04-iluminacao", "Iluminação", aba04.MIOLO,
-              aba04.CSS + aba04.CSS_DAS_MEDIDAS, legenda=aba04.LEGENDA)
+              aba04.CSS + aba04.CSS_DAS_MEDIDAS)
         return onde.pagina(PAGINA)
     finally:
         if anterior is None:

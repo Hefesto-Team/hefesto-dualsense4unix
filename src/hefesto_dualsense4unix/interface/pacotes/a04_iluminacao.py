@@ -98,8 +98,6 @@ def endereco_do_anel(n: int) -> str:
     return f"{ANEL_DO_DONO}.{int(n)}"
 
 
-ITEM_DA_TROCA = "troca.item"
-
 CAMPO_DO_DESENHO = "desenho"
 
 ALVO_DO_DESENHO = "atributo"
@@ -1008,10 +1006,6 @@ def desenho_da_luz(tinta: str, brilho: float, jogador: int, dica: str = "",
     ))
 
 
-SECAO_DA_TROCA = ".nota-troca"
-
-TITULO_DA_TROCA = "Trocar o número: o antes e o depois"
-
 CAIXA_DA_COLUNA = ".ctrl"
 
 
@@ -1117,145 +1111,6 @@ def folha_da_luz(luzes: dict[str, tuple[str, int | None]],
                     f"{{fill:var(--led-aceso) !important;"
                     f"filter:drop-shadow(0 0 .5px var(--led-aceso)) !important}}")
     return "".join(regras)
-
-
-def _luzinhas(numero: int) -> str:
-    """As cinco lâmpadas daquele número, ou `""` quando ninguém sabe o padrão.
-
-    Mesmo guarda de `desenho_da_luz`: `monta.PADRAO_JOGADOR` só precomputa 1..8 e
-    `monta.luzinhas(9)` levanta `KeyError`, enquanto `core/led_control.player_led_pattern` responde
-    a qualquer número (só o gerador chamava, com 1..4).
-    """
-    import monta
-
-    try:
-        return str(monta.luzinhas(int(numero)))
-    except (KeyError, TypeError, ValueError):
-        return ""
-
-
-def item_da_troca(nome: str, numero: int, plastico: str,
-                  mexeu: bool = False) -> str:
-    """Um controle com um número, no antes/depois do rodapé.
-
-    `data-hef` pela mesma razão do anel da fileira: o `--plastico` mora no `style` DESTE elemento e
-    a régua da identidade o julga no elemento que o carrega. Aqui ele não é congelado (a seção
-    inteira é um `blocos:` que o produto reescreve com a mesa viva), e o endereço diz isso. O alvo
-    veio em 03/09/2026 porque só o endereço não bastava: o `blocos:` reescreve o miolo por
-    `document.querySelector`, a troca mora no JavaScript e nenhuma régua a vê lendo o HTML. Com
-    `data-hef-alvo="plastico"` o pintor escreve a variável no PRÓPRIO item (`cores_da_troca` manda a
-    lista, na ordem do documento) e o antes invisível deixa o selo da visita.
-
-    O anel tracejado vale aqui também (03/09/2026, como `ANEL_INCERTO`): todo item é um controle na
-    mesa, sem "livre" a confundir; o que havia era o anel SUMINDO, porque sem `--plastico` a folha
-    (`border:2px solid var(--plastico)`) fica inválida no cômputo e o `border-style` cai para
-    `none`.
-
-    :param plastico: o hex da casca, ou `""`; sem hex o anel é TRACEJADO, como esta aba diz "não
-    sei" (decisão 9).
-    """
-    veste = f' style="--plastico:{plastico}"' if plastico else ""
-    anel = ('<i class="dono"></i>' if plastico
-            else f'<i class="dono incerta" style="{ANEL_INCERTO}"></i>')
-    return (f'<span class="troca-item{" mexeu" if mexeu else ""}"'
-            f' data-hef="{ITEM_DA_TROCA}"'
-            f' data-hef-alvo="{ALVO_DO_PLASTICO}"{veste}>'
-            f'{anel}<span class="np">P{numero}</span>'
-            f'<span>{nome}</span>{_luzinhas(numero)}</span>')
-
-
-def _ordem_da_troca(mesa: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """A ordem em que a seção da troca desenha os controles."""
-    return sorted(mesa, key=lambda c: int(c.get("jogador") or 0))
-
-
-def cores_da_troca(mesa: list[dict[str, Any]]) -> list[str]:
-    """A cor do plástico de cada `.troca-item`, na ordem do documento.
-
-    São duas linhas com os mesmos controles (ANTES e DEPOIS) e o que muda é o número, nunca a casca:
-    a lista é a mesma sequência duas vezes. Vazia quando não há troca a contar: com menos de dois
-    controles a seção não desenha item (`secao_da_troca`), e valor a mais escreveria num item
-    inexistente.
-    """
-    ordenada = _ordem_da_troca(mesa)
-    if len(ordenada) < 2:
-        return []
-    cores = [_cor_do_plastico(str(c.get("cor") or "")) for c in ordenada]
-    return cores + cores
-
-
-def secao_da_troca(mesa: list[dict[str, Any]], recuo: str = "  ") -> str:
-    """A seção "Trocar o número" inteira, com a mesa que lhe derem.
-
-    Deixou de ser texto fixo em 03/09/2026 (lei de produto: cada aba usa os controles que o topo
-    mostra, nunca os do mockup). Era o caso REAL de 26/08 (o controle azul era o player 2 e
-    precisava ser o 1 antes do jogo), escrito com os dois controles do DESENHO num rodapé que o
-    produto renderiza. Um dono, dois chamadores: o gerador desenha o mockup e o pacote a manda a
-    cada tique por `blocos:`.
-
-    A troca precisa de dois: com menos de dois controles na mesa a seção diz isso em vez de inventar
-    um segundo.
-    """
-    r = recuo
-    ordenada = _ordem_da_troca(mesa)
-    cabeca = f"{r}<h2>{TITULO_DA_TROCA}</h2>"
-    if len(ordenada) < 2:
-        quantos = "nenhum controle" if not ordenada else "um controle só"
-        return (f"{cabeca}\n"
-                f"{r}<p>A troca acontece entre <b>dois</b> controles, e há "
-                f"{quantos} agora. Com dois ligados, esta seção mostra o antes e "
-                f"o depois com eles.</p>")
-
-    from hefesto_dualsense4unix.core.led_control import cor_automatica
-
-    tem, quer = ordenada[0], ordenada[1]
-    depois = {c["pref"]: int(c["jogador"] or 0) for c in ordenada}
-    depois[quer["pref"]] = int(tem["jogador"] or 0)
-    depois[tem["pref"]] = int(quer["jogador"] or 0)
-
-    def _linha(rotulo: str, numero_de: Any, mexeu_de: Any) -> str:
-        itens = "\n".join(
-            f"{r}    " + item_da_troca(str(c.get("nome") or "—"), numero_de(c),
-                                       _cor_do_plastico(str(c.get("cor") or "")),
-                                       mexeu_de(c))
-            for c in ordenada)
-        return (f'{r}  <div class="troca-linha">'
-                f'<span class="troca-rot">{rotulo}</span>\n{itens}\n{r}  </div>')
-
-    numeros = " · ".join(str(int(c["jogador"] or 0)) for c in ordenada)
-    return "\n".join([
-        cabeca,
-        f'{r}<p>O caso é o seu, de 26/08 — o controle azul é o jogador 2 e, '
-        f"antes do\n{r}jogo, tem de ser o jogador 1. Na coluna "
-        f'do <b>{quer["nome"]}</b>, clique no\n{r}<b>{tem["jogador"]}</b>:</p>',
-        "",
-        f'{r}<div class="troca">',
-        _linha("Antes", lambda c: int(c["jogador"] or 0), lambda c: c is quer),
-        f'{r}  <div class="troca-gesto">↓ clique no <b>{tem["jogador"]}</b> na '
-        f'coluna do\n{r}    <b>{quer["nome"]}</b></div>',
-        _linha("Depois", lambda c: depois[c["pref"]],
-               lambda c: depois[c["pref"]] != int(c["jogador"] or 0)),
-        f"{r}</div>",
-        "",
-        f"{r}<ul>",
-        f"{r}  <li><b>Os dois trocam, os outros não se mexem.</b> É uma permutação: "
-        f"ninguém repete\n{r}      número e ninguém fica sem. Por isso a fileira "
-        f'oferece\n{r}      <span class="marca">{numeros}</span> — os números que'
-        f"\n{r}      existem agora. Um número livre não teria com quem trocar, e "
-        f"dá-lo deixaria um\n{r}      controle sem número.</li>",
-        f"{r}  <li><b>As luzinhas seguem o número</b>, no padrão do produto: 1 é a "
-        f"do <b>meio</b>,\n{r}      2 são as duas de dentro, 3 são as pontas e o "
-        f"meio, 4 são quatro sem a do meio\n{r}      "
-        f"(<code>core/led_control.py::player_led_pattern</code>).</li>",
-        f"{r}  <li><b>E a cor da barra</b>, sem escolha à mão, é a do "
-        f"<i>plástico</i>, e a do\n{r}      <i>número</i> só sem o plástico: depois "
-        f'da troca o {quer["nome"]} acende\n{r}      <span class="marca">'
-        f'{_hex(cor_automatica(int(tem["jogador"] or 0), _tom_do_plastico(quer)))}'
-        f'</span> e o {tem["nome"]} acende\n{r}      <span class="marca">'
-        f'{_hex(cor_automatica(int(quer["jogador"] or 0), _tom_do_plastico(tem)))}'
-        f"</span>\n{r}      (<code>core/led_control.py::cor_automatica</code>).</li>",
-        f"{r}</ul>",
-    ])
 
 
 def o_lugar_vazio() -> dict[str, str]:
@@ -1603,14 +1458,12 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     return {
         "colunas": colunas,
         LUGAR_VAZIO: {**o_lugar_vazio(), **_a_chegada.do_lugar_vazio(ctx.state, ("luz",))},
-        ITEM_DA_TROCA: cores_da_troca(ctx.mesa),
         GESTO_DO_MODO: modo_da_aba,
         f"{GESTO_DO_MODO}-{MODO_AUTOMATICO}": "sim" if modo_da_aba == MODO_AUTOMATICO else "",
         f"{GESTO_DO_MODO}-{MODO_PERSONALIZADO}": "sim" if modo_da_aba == MODO_PERSONALIZADO else "",
         **_monta().campo_da_extensao(GESTO_DO_MODO, ABA_DO_MODO, modo_da_aba),
         "sem_dono": {},
-        "blocos": {SECAO_DA_TROCA: secao_da_troca(ctx.mesa),
-                   **listas_de_efeito,
+        "blocos": {**listas_de_efeito,
                    "#plastico-vivo": (_folha_do_plastico(ctx.mesa, CAIXA_DA_COLUNA)
                                       + folha_da_luz(luz_do_desenho))},
         "cobertura": {"pintados": sum(len(v) for v in colunas.values()),

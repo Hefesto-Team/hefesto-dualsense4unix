@@ -163,7 +163,7 @@ CSS = """  .luz-grade{
             width:100%;min-width:0}
   .ctrl-rot .pt{margin:0 6px}
 
-  .luzes,.troca{--luz-apagada:#3f4350}
+  .luzes{--luz-apagada:#3f4350}
 """ + CSS_DA_LUZ_NO_DESENHO + """
   .luz-grade [id$="-lightbar"] .peca{fill:var(--luz,var(--luz-apagada))}
   .luz-grade [id$="-lightbar"]{filter:drop-shadow(0 0 1.1px var(--luz))}
@@ -239,18 +239,6 @@ CSS = """  .luz-grade{
   .tira-luz.dir{box-shadow:3px 0 12px 1px currentColor}
   .tira-luz.incerta{border:1px dashed var(--comment)}
 
-     O QUE SOBRA É A MOLDURA DE LEITURA, a de antes da LUZES-01, com as
-     medidas de então: 56x20, que é o que as cinco lâmpadas de `monta.luzinhas`
-     pedem — 5 de 6px, dois vãos de 4 e o `padding-bottom:3px` que centra o
-     desenho na moldura do touchpad. As cinco lâmpadas em si são pintadas por
-     `CSS_LUZINHAS`, logo abaixo, que é o dono das duas cores.
-
-     E NÃO SOBRA CURSOR NENHUM: sem `cursor:pointer` e sem `:hover`, a célula
-     LEDs não convida a um clique que não existe mais. Uma moldura que ainda
-     acendesse a borda no rato prometeria um gesto que o pacote já não tem —
-     que é a metade visual do órfão calado. */
-  .pad{width:56px;height:20px;border-radius:5px;border:1px solid var(--linha);
-       padding-bottom:3px}
 """ + CSS_LUZINHAS.lstrip("\n") + """  .cel-acoes{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;justify-content:center;
              margin-top:0;min-width:0}
   .g4-efeito{flex:0 0 32px;width:100%;min-width:0;height:32px;padding:0 9px;border-radius:7px;
@@ -260,18 +248,6 @@ CSS = """  .luz-grade{
   .g4-efeito-dica{display:contents}
   .quadro-topo .modo-auto{margin-left:auto}
 
-  .troca{margin:8px 0 12px;font-size:11.5px}
-  .troca-linha{display:flex;align-items:center;gap:10px;margin:5px 0;flex-wrap:wrap}
-  .troca-rot{flex:0 0 52px;font-size:10.5px;
-             color:var(--fg)}
-  .troca-item{display:flex;align-items:center;gap:7px;padding:4px 9px;border-radius:7px;
-              border:1px solid var(--linha);background:var(--app-bg)}
-  .troca-item.mexeu{border-color:var(--purple);background:var(--sel-bg)}
-  .troca-item .dono{width:9px;height:9px;border-radius:50%;display:block;flex:0 0 9px;
-                    background:none;border:2px solid var(--plastico)}
-  .troca-item .dono.incerta{border:2px dashed var(--comment)}
-  .troca-item .np{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--fg)}
-  .troca-gesto{margin:6px 0 6px 62px;color:var(--fg)}
 """ + CSS_GLIFO + """  .sec-rot .gl{opacity:.9;flex:0 0 auto}
 """
 
@@ -493,14 +469,6 @@ MIOLO = f'''
       </div>
     </div>'''
 
-LEGENDA = f'''<div class="nota">
-  <div class="nota-troca" data-hef="troca">
-{_pacote04.secao_da_troca(MESA, recuo="    ")}
-  </div>
-
-</div>
-'''
-
 _UMA_COLUNA = re.compile(r'<div class="ctrl([" ][^>]*?)>(.*?)(?=<div class="ctrl[" ]|\Z)',
                          re.S)
 
@@ -529,9 +497,9 @@ def _cada_coluna(colunas):
 
 def _conferir(doc):
     """As decisões de produto nesta aba, conferidas NA SAÍDA."""
-    corpo = doc.split('<div class="miolo">', 1)[-1].split('<div class="nota">', 1)[0]
+    corpo = doc.split('<div class="miolo">', 1)[-1]
     corpo = re.sub(r"<!--.*?-->", "", corpo, flags=re.S)
-    corpo = re.sub(r"<style[^>]*>.*?</style>", "", corpo, flags=re.S)
+    corpo = re.sub(r"<(style|script)[^>]*>.*?</\1>", "", corpo, flags=re.S)
     if len(corpo) < 2000:
         raise SystemExit("ERRO: a régua não achou o miolo desta aba.")
     falhas = []
@@ -836,8 +804,7 @@ if __name__ == "__main__":
     for _vizinha in _real.glob("*.html"):
         shutil.copy2(_vizinha, _prova / _vizinha.name)
     os.environ[onde._DESVIO] = str(_prova)
-    n = monta("04-iluminacao", "Iluminação", MIOLO, CSS + CSS_DAS_MEDIDAS + _a_chegada.CSS,
-              legenda=LEGENDA)
+    n = monta("04-iluminacao", "Iluminação", MIOLO, CSS + CSS_DAS_MEDIDAS + _a_chegada.CSS)
     _conferir(onde.pagina("04-iluminacao.html").read_text())
     shutil.copyfile(_prova / "04-iluminacao.html", _real / "04-iluminacao.html")
     shutil.rmtree(_prova)
