@@ -268,8 +268,6 @@ _ESCAPES_DE_TEXTO = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
 
 
 def _argv_do_exec(valor: str) -> list[str]:
-    """O `Exec=` de um Desktop Entry em argumentos: desfaz o escape de texto, depois as aspas
-    duplas (a barra protege `"`, `` ` ``, `$` e a própria barra) e por fim o `%%`."""
     texto = re.sub(r"\\(.)", lambda m: _ESCAPES_DE_TEXTO.get(m.group(1), m.group(0)), valor)
     argv = [re.sub(r"\\(.)", r"\1", citado) if citado or not solto else solto
             for citado, solto in re.findall(r'"((?:[^"\\]|\\.)*)"|(\S+)', texto)]
@@ -277,9 +275,6 @@ def _argv_do_exec(valor: str) -> list[str]:
 
 
 def _palavra_do_exec(palavra: str) -> str:
-    """Uma palavra do `Exec=`, citada como o `scripts/atalho_do_pacote.sh` a cita: sem aspas se
-    não precisa; senão entre aspas, com a barra dobrada duas vezes e os sinais `"`, `` ` `` e
-    `$` atrás de duas barras."""
     texto = palavra.replace("%", "%%")
     if re.fullmatch(r"[A-Za-z0-9_./+:,=%-]+", texto):
         return texto
@@ -322,8 +317,6 @@ def garantir_a_bandeja(abrir: Callable[..., Any] | None = None) -> bool:
 
 
 def _o_autostart_de_fabrica() -> str:
-    """O autostart como o install o escreve, byte a byte o que o `scripts/atalho_do_pacote.sh`
-    daria ao modelo: sem os comentários, com o `run.sh --tray` da mesma árvore citado no `Exec=`."""
     from hefesto_dualsense4unix.utils.repo_files import encontrar_arquivo_do_repo
 
     app_id = identidade.atual().app_id
