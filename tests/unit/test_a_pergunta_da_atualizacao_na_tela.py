@@ -499,16 +499,22 @@ def test_so_a_espera_que_a_steam_segura_oferece_fechar_e_continuar(registro: lis
     assert (at._runtime() / at.PEDIDO_DE_FECHAR_A_STEAM).exists()
 
 
-def test_o_fim_que_pede_reinicio_oferece_reiniciar_o_computador() -> None:
-    """D-1911-A-FILA-DIZ-QUE-PEDE-REINICIO: o fim diz e oferece «Reiniciar o computador».
+def test_o_fim_que_pede_reinicio_oferece_reiniciar_agora_ou_depois() -> None:
+    """D-1911-A-FILA-DIZ-QUE-PEDE-REINICIO, nota de 04/12/2026: o fim diz e oferece «Reiniciar
+    depois» (fecha a janela, o aviso fica) e «Reiniciar agora», lado a lado e sem vermelho.
 
-    O clique e a pergunta: ``test_o_reiniciar_o_computador_pede_confirmacao``."""
+    O clique e a pergunta: ``test_o_reiniciar_o_computador_pede_confirmacao``.
+    MORDIDA (04/12/2026, md5 conferido): sem o «Reiniciar depois» do rodapé → reprova."""
     botao = 'data-gesto="atualizacoes-reiniciar-o-computador"'
     fim = {**_andamento("pronta"), "fase": at.FIM}
     assert botao not in tela.html_do_andamento(fim, rodando=False)
     corpo = tela.html_do_andamento(fim, rodando=False, pede_reinicio="O sistema pede o reinício")
-    assert tela.REINICIE in corpo and f'{tela.ROTULO_DO_REINICIO}</button>' in corpo
-    assert botao in corpo and "Reiniciar agora" not in corpo
+    rodape = corpo.split('class="tn-rod"')[1]
+    assert tela.REINICIE in corpo and botao in rodape
+    depois = re.search(r'<button class="btn empurra" data-gesto="atualizacoes-fechar">'
+                       rf'{tela.REINICIAR_DEPOIS}</button><button class="btn borda-verde" '
+                       rf'{botao}[^>]*>{tela.REINICIAR_AGORA}</button>', rodape)
+    assert depois, f"o rodapé do fim não tem «Reiniciar depois» e «Reiniciar agora»: {rodape}"
     assert botao not in tela.html_do_andamento(
         fim, rodando=True, pede_reinicio="O sistema pede o reinício")
 
