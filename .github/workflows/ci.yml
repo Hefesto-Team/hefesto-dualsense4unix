@@ -254,7 +254,7 @@ jobs:
           BASE_DA_FAIXA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: python3 scripts/check_a_origem.py ${BASE_DA_FAIXA:+--base "$BASE_DA_FAIXA"}
       - name: Os portões do job, pelo nome na tabela
-        run: bash scripts/portoes.sh --so nada-mockado quatro-respostas quatro-respostas-morde ate-onde-a-prova-chegou ate-onde-a-prova-chegou-morde mapa-de-canais fatos-de-tela fala-de-tela caducos paridade-transporte paridade-gtk-html contratos-de-fora donos-de-comportamento modos-de-um-dono modos-de-um-dono-morde decisao-tem-prova broadcast-proibido nada-aponta-para-a-janela o-gtk-fica-na-moldura
+        run: bash scripts/portoes.sh --so nada-mockado quatro-respostas quatro-respostas-morde ate-onde-a-prova-chegou ate-onde-a-prova-chegou-morde mapa-de-canais fatos-de-tela fala-de-tela caducos paridade-transporte paridade-gtk-html contratos-de-fora donos-de-comportamento modos-de-um-dono decisao-tem-prova broadcast-proibido nada-aponta-para-a-janela o-gtk-fica-na-moldura
 
   shellcheck:
     name: Shellcheck (severidade error)
@@ -808,7 +808,7 @@ jobs:
           NO_AT_BRIDGE: "1"
         # o `portoes.sh` acha a `.venv` desta árvore e põe o Xvfb (`xvfb-run -a`, 1280x1024x24) na frente do pytest
         run: >-
-          bash scripts/portoes.sh --so interpretador-do-portao a-tela-do-usuario o-instrumento-e-a-tela a-frase-banida
+          bash scripts/portoes.sh --so interpretador-do-portao modos-de-um-dono-morde a-tela-do-usuario o-instrumento-e-a-tela a-frase-banida
           o-piloto-e-a-arvore src-desta-arvore portao-tem-chamador gesto-em-lugar-vazio gesto-onde-deve-04
           portoes-lentos-rapidos
       # HEFESTO_EXIGE_GTK_REAL=1 vira a chave da guarda: aqui, "pulei porque
