@@ -1668,6 +1668,14 @@ _NAO_E_PROMESSA: dict[str, str] = {
 }
 
 _SEM_CAMINHO_HOJE: dict[str, str] = {
+    # sai com: A-BATERIA-DA-PORTA-VEM-DE-TODO-CONTROLE-01
+    "daemon/subsystems/bateria_da_mesa.py::BateriaDaMesa": (
+        "04/12/2026 — a carga de cada controle no `battery.change` "
+        "(A-BATERIA-DA-PORTA-VEM-DE-TODO-CONTROLE-01). O caminho se perde no laço do serviço "
+        "(`Daemon._poll_loop`, em `daemon/lifecycle.py`), que ainda publica a carga do primário: o "
+        "arquivo está em voo no motor acessível e a troca espera a costura dele. Fecha quando o "
+        "laço chamar `BateriaDaMesa.publicar` nos dois ramos."
+    ),
     # sai com: A-PONTE-DA-COMUNIDADE-CHEGA-AO-JOGO-QUE-ABRE-SEM-PERFIL-01
     "profiles/loader.py::aplicar_a_ponte_da_comunidade": (
         "30/11/2026 — a ponte da comunidade só entra em jogo sem perfil ou com o de fábrica "
