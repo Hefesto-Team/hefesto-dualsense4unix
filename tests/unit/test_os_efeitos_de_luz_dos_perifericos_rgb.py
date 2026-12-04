@@ -451,7 +451,7 @@ def test_o_gerador_da_aba_monta_e_confere_sem_exigir_vermelho(tmp_path: pathlib.
         from monta import monta
 
         monta("04-iluminacao", "Iluminação", aba04.MIOLO,
-              aba04.CSS + aba04.CSS_DAS_MEDIDAS, legenda=aba04.LEGENDA)
+              aba04.CSS + aba04.CSS_DAS_MEDIDAS)
         doc = onde.pagina("04-iluminacao.html").read_text()
         aba04._conferir(doc)
     finally:

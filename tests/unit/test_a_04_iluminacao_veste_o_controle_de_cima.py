@@ -20,8 +20,8 @@ O QUE ESTAVA NA TELA DO USUÁRIO, fotografado em 03/09/2026 com dois controles n
 
 A moldura é como esta aba diz de quem é a luz (`D-A-BORDA-E-A-IDENTIDADE-DA-PECA`),
 e a tela estava dizendo o nome de um controle que não estava na mesa. Era a maior
-das 39 identidades congeladas do ensaio desta aba — e as outras 33 estão aqui
-também: as dicas que nomeavam o controle do desenho e o antes/depois do rodapé.
+das 39 identidades congeladas do ensaio desta aba — e as outras estão aqui
+também: as dicas que nomeavam o controle do desenho.
 
 O QUE ESTES TESTES COBREM, e cada um tem a mordida escrita:
 
@@ -30,8 +30,7 @@ O QUE ESTES TESTES COBREM, e cada um tem a mordida escrita:
 3. sem cor lida ele manda VAZIO — regra de produto: campo sem informação não mostra
    nada. Um `#000` ali diria PRETO, que é uma cor;
 4. o anelzinho do dono declara de quem é, senão a régua o lê como congelado;
-5. o antes/depois do rodapé é um `blocos:` vivo e nomeia quem está na mesa;
-6. nenhuma dica do MIOLO nomeia um controle — `title` é atributo, e o piloto não
+5. nenhuma dica do MIOLO nomeia um controle — `title` é atributo, e o piloto não
    tem alvo para atributo: o que se escrever ali fica congelado para sempre.
 """
 from __future__ import annotations
@@ -224,62 +223,6 @@ def test_o_anel_nao_repete_o_endereco_da_fileira():
     assert pac.ANEL_DO_DONO != "players"
     assert pac.ANEL_DO_DONO.startswith("players."), (
         "o nome do anel deixou de dizer a que bloco ele pertence.")
-
-
-def test_o_antes_e_depois_nomeia_quem_esta_na_mesa(carga):
-    """O exemplo da troca é o caso REAL de uso, com os controles REAIS.
-
-    Ele era escrito com a `MESA` do desenho — dois nomes de mockup num rodapé
-    que o produto renderiza, e dezesseis `--plastico` cravados.
-
-    A MORDIDA: troque `secao_da_troca(ctx.mesa)` por `secao_da_troca(monta.MESA)`
-    no pacote e as duas primeiras asserções reprovam, nomeando o mockup.
-    """
-    from pacotes import a04_iluminacao as pac
-
-    html = carga()["blocos"][pac.SECAO_DA_TROCA]
-    assert "White" in html, "o antes/depois não fala do controle que está na mesa."
-    for do_mockup in ("Cosmic Red", "Starlight Blue", "Galactic Purple"):
-        assert do_mockup not in html, (
-            f"o antes/depois do rodapé ainda nomeia {do_mockup!r} — um controle "
-            f"que não está na mesa de quem usa.")
-    assert html.count('class="troca-item') == 4, (
-        "o antes e o depois têm de mostrar os DOIS controles, nas duas linhas.")
-    assert 'data-hef="troca.item"' in html, (
-        "os itens perderam o endereço — a régua volta a ler o `--plastico` "
-        "deles como cor congelada.")
-
-
-def test_a_troca_precisa_de_dois_e_diz_isso_em_vez_de_inventar(carga):
-    """Com um controle só não há troca — e a seção fala, em vez de mentir."""
-    from pacotes import a04_iluminacao as pac
-
-    html = carga(mesa=MESA_DO_USUARIO[:1], conectados=[NO_CABO])["blocos"][pac.SECAO_DA_TROCA]
-    assert "um controle só" in html
-    assert 'class="troca-item' not in html, (
-        "com um controle na mesa a seção desenhou um segundo — é a frase que "
-        "nomeia um controle que não está lá, pela nona vez nesta casa.")
-    vazia = pac.secao_da_troca([])
-    assert "nenhum controle" in vazia
-
-
-def test_o_ensaio_tem_onde_pousar_o_antes_e_depois(ensaio):
-    """O `blocos:` pousa por `document.querySelector` — sem o contêiner, nada."""
-    from pacotes import a04_iluminacao as pac
-
-    assert '<div class="nota-troca" data-hef="troca">' in ensaio
-    assert pac.SECAO_DA_TROCA == ".nota-troca"
-    assert pac.TITULO_DA_TROCA in ensaio
-
-
-def test_o_gerador_e_o_produto_desenham_a_mesma_secao_de_troca(ensaio):
-    """Um dono, dois chamadores — e é o que impede os dois lados de divergirem."""
-    import monta
-    from pacotes import a04_iluminacao as pac
-
-    assert pac.secao_da_troca(monta.MESA, recuo="    ") in ensaio, (
-        "o rodapé do ensaio deixou de sair de `secao_da_troca` — há uma "
-        "segunda escrita da mesma seção.")
 
 
 def _nomes_do_desenho() -> list[str]:

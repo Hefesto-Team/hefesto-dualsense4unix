@@ -1,48 +1,12 @@
 #!/usr/bin/env python3
-"""A COR DO PLÁSTICO DA 04 NÃO SE CRAVA — nem no anel, nem no antes/depois.
+"""A cor do plástico da 04 não se crava no anel do dono.
 
-A LEI, e é do usuário (03/09/2026):
-
-    "imagina que cada pessoa tenha um dualsense diferente. eu mapeei as cores,
-     glifos, controles, id e tudo mais. é pro projeto usar esse meu trabalho.
-     nada hardcoded. eu quero que cada user ao usar seu controle se toque disso
-     que o app se adaptou ao controle dele"
-
-O DESENHO GRANDE já vestia o aparelho desde 03/09 de manhã — o `data-colorway`
-com o alvo `atributo`, e a folha das cores com os vinte e oito modelos do mapa
-do produto. O que sobrava na `04-iluminacao` eram **doze `--plastico:#hex`** em dois
-lugares, e os dois pareciam curados sem estar:
-
-    4  o anelzinho do dono, dentro de cada botão da fileira de números
-    8  os itens do "Trocar o número: o antes e o depois", no rodapé
-
-OS DOIS TINHAM ENDEREÇO E NENHUM TINHA ALVO, e isso é **meia fechadura**. O
-`achar()` do piloto encontra pelo endereço; o `data-hef-alvo` é o que diz o que
-escrever quando ele chega lá — e sem ele o `escrever()` cai no ramo padrão e
-faria `el.textContent = "#e35b8c"` dentro do anel. Os dois contavam com o pai:
-a fileira é reescrita inteira pelo alvo `html`, e a seção da troca pelo
-`blocos:`. Nenhuma das duas coisas se lê no HTML — a primeira é do pai, e a
-segunda mora no JavaScript —, então para as duas réguas desta casa aquilo era
-cor congelada, e era acusado com razão pela letra da régua: um pai endereçado não
-dá ao filho o direito de trazer cor congelada.
-
-A CURA É O PAR COMPLETO: endereço próprio (`players.dono.N`, um por número, e
-`troca.item`) mais `data-hef-alvo="plastico"`, e o pacote emitindo o valor. O
-que a página ganha: o anel e o item passam a deixar o **selo da visita**, que é o
-único fato que a tela não mostra — que o piloto esteve ali com um valor.
-
-MEDIDO NO WEBKIT DESTA MÁQUINA, com uma mesa forçada a **Nova Pink** e **Astro
-Bot** — dois modelos que o desenho da 04 não tem::
-
-    players.dono.1  --plastico #e35b8c   borda computada rgb(227, 91, 140)
-    players.dono.2  --plastico #e8e4dc   borda computada rgb(232, 228, 220)
-    troca.item x4   selo `data-hef-visto="1"` nos quatro
-
-NADA AQUI É DIGITADO. Os hexes esperados saem de `monta.cor_da_zona`, que lê a
-folha que `scripts/gerar_cores_do_dualsense.py` escreve do
-`docs/data/cores-do-dualsense.csv`; os alvos que o pintor sabe escrever saem do
-próprio `hefesto_vivo.py`; e o veredito sobre a página é o do PORTÃO, carregado
-do arquivo — uma segunda régua colada aqui divergiria dele no primeiro ajuste.
+O anel de cada número tem endereço próprio (`players.dono.N`) e `data-hef-alvo="plastico"`, e o
+pacote manda a cor da casca lida da mesa viva (`monta.cor_da_zona`, do mapa das cores): com uma mesa
+de modelos que o desenho não tem, o anel veste o aparelho, e nenhum `--plastico:#hex` fica cravado
+fora de bloco que o piloto reescreve. O veredito sobre a página é o do portão, carregado do arquivo.
+A história (o par endereço e alvo, a medida no WebKit) está em
+`docs/research/o-porque-dos-modulos.md#test_a_04_o_anel_do_dono_veste_o_aparelho`.
 """
 from __future__ import annotations
 
@@ -237,34 +201,3 @@ def test_o_anel_vem_depois_da_fileira_que_o_recria() -> None:
         assert ordem.index(a04.endereco_do_anel(numero)) > ordem.index("players"), (
             f"o anel do {numero} é escrito ANTES da fileira que o recria — o "
             "selo da visita se perde a cada tique")
-
-
-def test_a_lista_da_troca_casa_item_a_item_com_o_html_que_a_secao_desenha() -> None:
-    """`cores_da_troca` na ordem exata em que `secao_da_troca` põe os itens."""
-    mesa = _mesa(*FORA_DO_DESENHO)
-    html = a04.secao_da_troca(mesa)
-    no_html = re.findall(
-        r'class="troca-item[^"]*"[^>]*?--plastico:(#[0-9a-fA-F]{6})', html)
-    assert no_html, "a seção da troca deixou de desenhar item com cor"
-    assert no_html == a04.cores_da_troca(mesa), (
-        "a lista do campo e o HTML da seção saíram em ordens diferentes:\n"
-        f"  html : {no_html}\n  campo: {a04.cores_da_troca(mesa)}")
-
-
-def test_a_lista_da_troca_tem_um_valor_por_item_desenhado() -> None:
-    """Nem valor sobrando nem faltando — em qualquer tamanho de mesa."""
-    for quantos in range(0, len(FORA_DO_DESENHO) + 1):
-        mesa = _mesa(*FORA_DO_DESENHO[:quantos])
-        itens = a04.secao_da_troca(mesa).count('class="troca-item')
-        assert len(a04.cores_da_troca(mesa)) == itens, (
-            f"com {quantos} controle(s) a seção desenha {itens} item(ns) e a "
-            f"lista traz {len(a04.cores_da_troca(mesa))} valor(es)")
-
-
-def test_o_pacote_manda_a_lista_da_troca_com_a_mesa_viva() -> None:
-    """O campo sai do pacote, com as cores da mesa — e não do desenho."""
-    mesa = _mesa("nova-pink", "astro-bot")
-    lista = a04.pacote(_contexto(mesa)).get(a04.ITEM_DA_TROCA)
-    esperadas = [str(monta.cor_da_zona(c["cor"])) for c in mesa]
-    assert lista == esperadas + esperadas, (
-        f"o pacote mandou {lista!r} e a mesa é {esperadas!r} nas duas linhas")
