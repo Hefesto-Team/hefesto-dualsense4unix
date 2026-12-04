@@ -1028,8 +1028,7 @@ class Daemon:
             uma_mao.UMA_MAO.soltar(motivo=uma_mao.SOLTOU_PELO_LACO)
             motor_de_uma_mao, self._motor_de_uma_mao = self._motor_de_uma_mao, None
             if motor_de_uma_mao is not None:
-                with contextlib.suppress(Exception):
-                    motor_de_uma_mao.fechar()
+                motor_de_uma_mao.fechar()
             big_picture = self._big_picture
             if big_picture is not None:
                 with contextlib.suppress(Exception):
