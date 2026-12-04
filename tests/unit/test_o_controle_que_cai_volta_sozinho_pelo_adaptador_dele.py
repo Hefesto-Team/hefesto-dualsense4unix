@@ -2,9 +2,12 @@
 
 O controle pareado e confiável que está fora é chamado de volta pela faxina da central, pelo
 adaptador do vínculo, com recuo, um ``Connect`` por vez. Nenhuma chave muda.
+Só se chama quem ESTE PC perdeu (O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU-01): a queda dele ou o
+rádio que o derrubou; o pareado que está em outro host fica lá.
 MORDIDAS: ``caminhos_para_conectar`` sem filtro reprova o vínculo em dois adaptadores; tirar a
 junção de ``dualsenses_do_radio`` reprova as duas linhas; tirar o ``self.religar()`` da faxina
-reprova o daemon que sobe.
+reprova a queda na faxina; devolver o pedido de todo caído na volta do rádio ou na subida reprova
+os casos do outro host.
 """
 from __future__ import annotations
 
@@ -15,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from structlog.testing import capture_logs
 
 from hefesto_dualsense4unix.integrations import bluez_dbus as bd
 from hefesto_dualsense4unix.integrations import central_do_radio as cr
@@ -119,7 +123,7 @@ def test_o_vinculo_em_dois_adaptadores_conecta_no_segundo_se_o_primeiro_falha(
     mundo.pareado(sobra, VERMELHO, conectado=False, host=False)
     mundo.pareado(onde_ele_mora, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 6)
 
@@ -151,7 +155,7 @@ def test_quem_nao_esta_pareado_ali_nunca_e_chamado_ali(
     mundo.pareado(QUARTO, VERMELHO, conectado=False)
     mundo.mesa[_no(SALA, VERMELHO)][bd.APARELHO]["Paired"] = False
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 6)
 
@@ -190,14 +194,14 @@ def test_no_tempo_o_recuo_vai_ate_a_janela_e_o_segundo_gatilho_reabre(
     mundo.pareado(SALA, VERMELHO, conectado=False)
     mundo.dormindo.add(VERMELHO)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     chamou = _andar(central, relogio, 720)
 
     assert chamou == [5.0, 20.0, 65.0, 185.0, 305.0, 425.0, 545.0]
     assert not central._chamadas, "a janela não fechou"
 
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
     assert _andar(central, relogio, 21) == [5.0, 20.0]
 
 
@@ -214,7 +218,7 @@ def test_quem_esta_no_ar_ou_no_cabo_nao_recebe_connect(
         no_cabo.add(VERMELHO)
     elif onde == "nao_sei":
         central._no_kernel = lambda _a: None
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 70)
 
@@ -268,42 +272,130 @@ def test_a_queda_logo_depois_do_aviso_nao_se_perde_com_o_kernel_atrasado(
     assert mundo.connects() == [(SALA, VERMELHO)]
 
 
-def test_o_adaptador_que_volta_reabre_a_janela(
+def _o_bluetoothd_recomeca(mundo: _Radio, dono: bd.DonoVivo, *derrubados: str) -> None:
+    """O ``bluetoothd`` sai e volta, e o elo de quem estava no ar aqui cai com ele."""
+    for aparelho in derrubados:
+        mundo.fisicos[aparelho].conectado_em = ""
+        for caminho, objeto in mundo.mesa.items():
+            if bd.APARELHO in objeto and bd.endereco_do_aparelho(caminho) == aparelho:
+                objeto[bd.APARELHO]["Connected"] = False
+    mundo.reiniciar_o_bluetoothd()
+    prazo = time.monotonic() + 5.0
+    while dono.adaptadores() is None and time.monotonic() < prazo:
+        time.sleep(0.01)
+
+
+def test_o_bluetoothd_que_recomeca_religa_so_quem_estava_aqui(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
-    mundo.pareado(SALA, VERMELHO, conectado=False)
+    """O AZUL é pareado aqui e está em outro host: o ``Connect`` daqui o tiraria de lá."""
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    mundo.pareado(QUARTO, AZUL, conectado=False)
     central = _central(dono, mundo, relogio)
-    mundo.dormindo.add(VERMELHO)
     central.religar()
-    assert _andar(central, relogio, 10) == []
+    relogio.dormir(1.0)
 
+    _o_bluetoothd_recomeca(mundo, dono, VERMELHO)
+    with capture_logs() as linhas:
+        _andar(central, relogio, 30)
+
+    assert mundo.connects() == [(SALA, VERMELHO)]
+    assert [(e["aparelho"], e["por_que"]) for e in linhas
+            if e["event"] == "central_religador_pulou"] == [
+        (cr.mascarar(AZUL), "não estava no ar aqui quando o rádio mudou")]
+
+
+def test_o_adaptador_que_sai_e_volta_religa_so_quem_estava_nele(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
+) -> None:
+    mundo.pareado(QUARTO, VERMELHO, conectado=True)
+    mundo.pareado(SALA, AZUL, conectado=False)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    relogio.dormir(1.0)
+
+    mundo.desligar(VERMELHO)
     mundo._mudar(rm.HCIS[QUARTO], bd.ADAPTADOR, "Powered", False)
+    central.religar()
+    relogio.dormir(40.0)
     central.religar()
     mundo._mudar(rm.HCIS[QUARTO], bd.ADAPTADOR, "Powered", True)
 
-    assert _andar(central, relogio, 6) == [5.0]
+    assert _andar(central, relogio, 30) == [5.0]
+    assert mundo.connects() == [(QUARTO, VERMELHO)]
 
 
-def test_o_bluetoothd_que_reinicia_reabre_a_janela(
+def test_o_adaptador_novo_nao_chama_quem_esta_em_outro_host(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
-    mundo.pareado(SALA, VERMELHO, conectado=False)
+    mundo.mesa[rm.HCIS[VARANDA]][bd.ADAPTADOR]["Powered"] = False
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    mundo.pareado(QUARTO, AZUL, conectado=False)
     central = _central(dono, mundo, relogio)
-    mundo.dormindo.add(VERMELHO)
     central.religar()
 
-    mundo.reiniciar_o_bluetoothd()
+    mundo._mudar(rm.HCIS[VARANDA], bd.ADAPTADOR, "Powered", True)
 
-    assert _andar(central, relogio, 6) == [5.0]
+    assert _andar(central, relogio, 30) == []
+    assert mundo.connects() == []
 
 
-def test_o_daemon_que_sobe_chama_pela_faxina(
+def test_o_segundo_evento_do_radio_reabre_a_janela_de_quem_ele_perdeu(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
+    mundo.mesa[rm.HCIS[VARANDA]][bd.ADAPTADOR]["Powered"] = False
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    mundo.pareado(QUARTO, AZUL, conectado=False)
+    mundo.dormindo.add(VERMELHO)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    relogio.dormir(1.0)
+    _o_bluetoothd_recomeca(mundo, dono, VERMELHO)
+    assert _andar(central, relogio, 10) == [5.0]
+
+    mundo._mudar(rm.HCIS[VARANDA], bd.ADAPTADOR, "Powered", True)
+
+    assert _andar(central, relogio, 6) == [5.0]
+    assert {quem for _, quem in mundo.connects()} == {VERMELHO}
+
+
+@pytest.mark.parametrize("como", ["pelo_controle", "muito_antes"])
+def test_quem_saiu_antes_do_evento_nao_e_chamado_pelo_radio(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio, como: str,
+) -> None:
+    """O controle que foi para o outro PC, ou que saiu bem antes, não caiu pelo rádio daqui."""
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    if como == "pelo_controle":
+        mundo._emitir(bd.Sinal(
+            "desconectou", caminho=_no(SALA, VERMELHO), razao=bd.RAZAO_DO_CONTROLE))
+    mundo.desligar(VERMELHO)
+    relogio.dormir(2.0 if como == "pelo_controle" else 8 * 60.0)
+    central.religar()
+
+    _o_bluetoothd_recomeca(mundo, dono)
+
+    assert _andar(central, relogio, 30) == []
+    assert mundo.connects() == []
+
+
+def test_o_daemon_que_sobe_nao_chama_e_a_faxina_chama_a_queda(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
+) -> None:
+    """O daemon que sobe não sabe quem este PC perdeu: na dúvida, não chama (D-2511)."""
     mundo.pareado(SALA, VERMELHO, conectado=False)
+    mundo.pareado(QUARTO, AZUL, conectado=True)
     central = _central(dono, mundo, relogio)
     central.comecar_a_faxina(60.0, passo_s=0.01)
     try:
+        for _ in range(20):
+            relogio.agora += 1.0
+            time.sleep(0.02)
+        assert mundo.connects() == []
+
+        mundo._emitir(bd.Sinal("desconectou", caminho=_no(QUARTO, AZUL), razao=bd.RAZAO_TIMEOUT))
+        mundo.desligar(AZUL)
         prazo = time.monotonic() + 5.0
         while not mundo.connects() and time.monotonic() < prazo:
             relogio.agora += 1.0
@@ -311,8 +403,8 @@ def test_o_daemon_que_sobe_chama_pela_faxina(
     finally:
         central.fechar()
 
-    assert mundo.connects() == [(SALA, VERMELHO)]
-    assert mundo.onde_esta(rm.uniq(VERMELHO)) == SALA
+    assert mundo.connects() == [(QUARTO, AZUL)]
+    assert mundo.onde_esta(rm.uniq(AZUL)) == QUARTO
 
 
 def test_a_chave_velha_para_e_fica_no_diario_com_o_texto_do_bluez(
@@ -321,7 +413,7 @@ def test_a_chave_velha_para_e_fica_no_diario_com_o_texto_do_bluez(
     mundo.pareado(SALA, VERMELHO, conectado=False)
     mundo.chave_velha.add(VERMELHO)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     assert _andar(central, relogio, 70) == [5.0]
     assert not central._chamadas
@@ -342,7 +434,7 @@ def test_dormindo_num_e_chave_velha_no_outro_segue_chamando(
     respostas = iter([_DORMINDO, _CHAVE_VELHA] * 8)
     monkeypatch.setattr(dono, "conectar", lambda *_a, **_k: next(respostas))
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     assert _andar(central, relogio, 21) == [5.0, 20.0]
 
@@ -352,7 +444,7 @@ def test_o_connect_vai_sob_a_trava_comum(
 ) -> None:
     mundo.pareado(SALA, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 6)
 
@@ -365,7 +457,7 @@ def test_com_a_trava_ocupada_a_tentativa_espera_a_vez(
 ) -> None:
     mundo.pareado(SALA, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
     monkeypatch.setattr(cr, "ESPERA_DA_TRAVA_DO_RELIGADOR_S", 0.01)
     solta, pegou = threading.Event(), threading.Event()
 
@@ -395,7 +487,7 @@ def test_com_um_movimento_em_curso_o_religador_espera(
 ) -> None:
     mundo.pareado(SALA, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
     with monkeypatch.context() as ocupada:
         ocupada.setattr(central, "_ocupada", lambda: True)
 
@@ -411,7 +503,7 @@ def test_com_a_busca_aberta_o_religador_espera(
 ) -> None:
     mundo.pareado(SALA, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
     central._janela_da_busca = object()  # type: ignore[assignment]
 
     assert _andar(central, relogio, 6) == []
@@ -442,7 +534,7 @@ def test_quem_nao_tem_adaptador_ligado_nao_segura_a_vez_dos_outros(
     mundo.pareado(QUARTO, com_adaptador, conectado=False)
     mundo.mesa[rm.HCIS[SALA]][bd.ADAPTADOR]["Powered"] = False
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(sem_adaptador, com_adaptador)
 
     _andar(central, relogio, 8)
 
@@ -455,7 +547,7 @@ def test_quem_voltou_pelo_ps_e_saiu_por_gesto_nao_e_chamado(
     mundo.pareado(SALA, VERMELHO, conectado=False)
     mundo.dormindo.add(VERMELHO)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
     assert _andar(central, relogio, 6) == [5.0]
 
     mundo._mudar(_no(SALA, VERMELHO), bd.APARELHO, "Connected", True)
@@ -497,7 +589,7 @@ def test_o_adaptador_que_o_kernel_lembrou_vem_primeiro(
     mundo.desligar(VERMELHO)
     central.religar()
     central._onde_caiu.clear()
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 6)
 
@@ -511,7 +603,7 @@ def test_so_o_pareado_e_confiavel_e_chamado(
     mundo.pareado(SALA, VERMELHO, conectado=False)
     mundo.mesa[_no(SALA, VERMELHO)][bd.APARELHO][campo] = False
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 70)
 
@@ -523,7 +615,7 @@ def test_o_que_nao_e_controle_nunca_e_chamado(
 ) -> None:
     mundo.pareado(SALA, VERMELHO, conectado=False, classe=rm.CLASSE_DE_FONE)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 70)
 
@@ -536,7 +628,7 @@ def test_o_controle_sem_classe_entra_pelo_icone(
     """O Xbox de hoje fala LE: o BlueZ não dá ``Class``, só o ``Icon``."""
     mundo.pareado(SALA, VERMELHO, conectado=False, classe=None, icone=cr.ICONE_DE_CONTROLE)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERMELHO)
 
     _andar(central, relogio, 6)
 
@@ -565,7 +657,7 @@ def test_os_quatro_juntos_um_connect_por_volta_e_so_quem_esta_no_radio(
         else:
             pelo_radio.append(aparelho)
     central = _central(dono, mundo, relogio, no_cabo)
-    central.pedir_o_religador()
+    central.pedir_o_religador(*_NA_ORDEM_DE_P1_A_P4)
 
     voltas = []
     for _ in range(12):
@@ -586,7 +678,7 @@ def test_so_o_p3_de_pe_e_a_ordem_de_chegada_nao_conta(
     mundo.pareado(SALA, VERDE, conectado=True)
     mundo.pareado(QUARTO, VERMELHO, conectado=False)
     central = _central(dono, mundo, relogio)
-    central.pedir_o_religador()
+    central.pedir_o_religador(VERDE, VERMELHO)
     mundo.dormindo.add(VERMELHO)
 
     _andar(central, relogio, 6)

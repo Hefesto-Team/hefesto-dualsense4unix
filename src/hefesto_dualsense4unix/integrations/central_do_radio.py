@@ -248,9 +248,12 @@ SAIDAS_QUE_RELIGAM = frozenset({bluez_dbus.SAIDA_CAIU})
 
 SAIDAS_QUE_RELIGAM_COM_INDICIO = frozenset({bluez_dbus.SAIDA_SEM_RAZAO})
 
-_TODOS_OS_CAIDOS = "*"
+SAIDAS_POR_VONTADE = frozenset({bluez_dbus.SAIDA_O_CONTROLE_ENCERROU,
+                                bluez_dbus.SAIDA_OUTRO_APARELHO})
 
 INTERVALO_DA_FAXINA_S = 30.0
+
+FOLGA_DO_QUE_O_RADIO_PERDEU_S = INTERVALO_DA_FAXINA_S
 
 _FIO_DA_FAXINA = "faxina"
 
@@ -695,6 +698,9 @@ class CentralDoRadio:
         self._chamadas: dict[str, _Chamada] = {}
         self._onde_caiu: dict[str, str] = {}
         self._estado_do_radio: tuple[str, frozenset[str]] | None = None
+        self._radio_visto_em = 0.0
+        self._no_ar_aqui: dict[str, float] = {}
+        self._perdidos_pelo_radio: dict[str, float] = {}
         if dono is not None:
             self._ouvir(dono)
 
@@ -738,10 +744,13 @@ class CentralDoRadio:
         adaptador = endereco_de(dados.get("adaptador"))
         if aparelho is None:
             return
+        saida = dados.get("saida")
         with self._tranca_da_limpeza:
             if adaptador is not None:
                 self._onde_caiu[aparelho] = adaptador
-        saida = dados.get("saida")
+            if saida in SAIDAS_POR_VONTADE:
+                self._no_ar_aqui.pop(aparelho, None)
+                self._perdidos_pelo_radio.pop(aparelho, None)
         if saida in SAIDAS_QUE_RELIGAM or (
             saida in SAIDAS_QUE_RELIGAM_COM_INDICIO
             and (dados.get("entrega_a_razao") or dados.get("mexia"))
@@ -751,10 +760,10 @@ class CentralDoRadio:
             logger.info("central_religador_nao_chamou", aparelho=mascarar(aparelho),
                         por_que="saiu sem razão do BlueZ e parado")
 
-    def pedir_o_religador(self, aparelho: str = _TODOS_OS_CAIDOS) -> None:
-        """Abre a janela de ``aparelho``, ou de todo controle caído, na volta seguinte."""
+    def pedir_o_religador(self, *aparelhos: str) -> None:
+        """Abre a janela destes controles na volta seguinte; quem não foi nomeado não é chamado."""
         with self._tranca_da_limpeza:
-            self._religar_pedidos.add(aparelho)
+            self._religar_pedidos.update(aparelhos)
 
     def _pedir_a_limpeza(self, por_que: str) -> None:
         """Pede UMA volta da limpeza ao fio da faxina (:meth:`limpar`)."""
@@ -2581,7 +2590,6 @@ class CentralDoRadio:
     def _faxinar_sempre(self, intervalo_s: float, passo_s: float | None = None) -> None:
         passo = min(intervalo_s, INTERVALO_DOS_NOMES_S) if passo_s is None else float(passo_s)
         desde_a_faxina = 0.0
-        self.pedir_o_religador()
         while not self._parar.is_set():
             pedida = self._limpeza_pedida.wait(passo)
             if self._parar.is_set():
@@ -2610,17 +2618,19 @@ class CentralDoRadio:
         """Uma volta do religador: chama no máximo UM controle, e diz qual. Nunca levanta.
 
         O controle pareado e confiável, fora da mesa, sem cabo e sem conexão no BlueZ é chamado de
-        volta, um ``Connect`` por vez, sob a trava comum. A janela abre na subida do daemon, na
-        queda (:data:`SAIDAS_QUE_RELIGAM`) e na volta de um adaptador ou do ``bluetoothd``, e cala
-        em :data:`JANELA_DO_RELIGADOR_S`. Nenhuma chave muda aqui: a chave velha para a chamada e
-        fica com a cura de pareamento.
+        volta, um ``Connect`` por vez, sob a trava comum, só se ESTE PC o perdeu: na queda dele
+        (:data:`SAIDAS_QUE_RELIGAM`) ou na volta do rádio que o derrubou
+        (:meth:`_perceber_a_volta_do_radio`). O pareado que estava em outro host não é chamado: o
+        DualSense aceita o ``Connect`` de qualquer host pareado, e sairia de outro PC ou de um PS5.
+        A janela cala em :data:`JANELA_DO_RELIGADOR_S`. Nenhuma chave muda aqui: a chave velha para
+        a chamada e fica com a cura de pareamento.
         """
         try:
             dono = self._dono_sem_abrir()
             if dono is None:
                 return None
-            self._perceber_a_volta_do_radio(dono)
             agora = self._relogio()
+            self._perceber_a_volta_do_radio(dono, agora)
             if not self._abrir_as_chamadas(dono, agora) or self._ocupada():
                 return None
             if self._janela_da_busca is not None:
@@ -2634,16 +2644,45 @@ class CentralDoRadio:
             logger.warning("central_religador_levantou", exc_info=True)
             return None
 
-    def _perceber_a_volta_do_radio(self, dono: bluez_dbus.LeitorDoBluez) -> None:
-        """Adaptador novo no ar, ou outro ``bluetoothd``: reabre a janela de quem está fora."""
+    def _perceber_a_volta_do_radio(self, dono: bluez_dbus.LeitorDoBluez, agora: float) -> None:
+        """Quem está no ar aqui, quem o rádio perdeu, e a janela só deles quando o rádio volta.
+
+        O rádio perde quando um adaptador sai ou desliga, ou quando o ``org.bluez`` troca de dono;
+        perdido é quem estava no ar aqui até a última volta do rádio antigo, com a folga de uma
+        volta da faxina, e fica perdido até voltar ao ar, sair por vontade própria
+        (:data:`SAIDAS_POR_VONTADE`) ou vencer :data:`JANELA_DO_RELIGADOR_S`. O rádio volta com
+        um adaptador novo no ar ou outro dono do ``org.bluez``.
+        """
         adaptadores = dono.adaptadores()
         if adaptadores is None:
             return
+        aparelhos = dono.aparelhos()
         ligados = frozenset(a.endereco for a in adaptadores if a.ligado is not False)
-        agora = (dono.dono_do_bluez(), ligados)
-        antes, self._estado_do_radio = self._estado_do_radio, agora
-        if antes is not None and (agora[0] != antes[0] or ligados - antes[1]):
-            self.pedir_o_religador()
+        estado = (dono.dono_do_bluez(), ligados)
+        with self._tranca_da_limpeza:
+            for endereco, objetos in _controles_pelo_endereco(aparelhos or ()).items():
+                if any(o.conectado is True for o in objetos):
+                    self._no_ar_aqui[endereco] = agora
+                    self._perdidos_pelo_radio.pop(endereco, None)
+            antes, self._estado_do_radio = self._estado_do_radio, estado
+            visto_em, self._radio_visto_em = self._radio_visto_em, agora
+            if antes is None:
+                return
+            trocou = estado[0] != antes[0]
+            if trocou or antes[1] - ligados:
+                for endereco, quando in self._no_ar_aqui.items():
+                    if quando >= visto_em - FOLGA_DO_QUE_O_RADIO_PERDEU_S:
+                        self._perdidos_pelo_radio.setdefault(endereco, agora)
+            for endereco, quando in list(self._perdidos_pelo_radio.items()):
+                if agora - quando >= JANELA_DO_RELIGADOR_S:
+                    del self._perdidos_pelo_radio[endereco]
+            if not (trocou or ligados - antes[1]):
+                return
+            perdidos = frozenset(self._perdidos_pelo_radio)
+        self.pedir_o_religador(*perdidos)
+        for aparelho in sorted((self._os_caidos(dono) or frozenset()) - perdidos):
+            logger.info("central_religador_pulou", aparelho=mascarar(aparelho),
+                        por_que="não estava no ar aqui quando o rádio mudou")
 
     def _os_caidos(self, dono: bluez_dbus.LeitorDoBluez) -> frozenset[str] | None:
         """Os controles pareados e confiáveis fora do ar, por endereço. ``None`` = não sei.
@@ -2683,9 +2722,8 @@ class CentralDoRadio:
             with self._tranca_da_limpeza:
                 self._religar_pedidos |= pedidos
             return False
-        for aparelho in (pedidos | caidos if _TODOS_OS_CAIDOS in pedidos else pedidos):
-            if aparelho != _TODOS_OS_CAIDOS:
-                self._chamadas[aparelho] = _Chamada(agora, agora + RECUOS_DO_RELIGADOR_S[0])
+        for aparelho in pedidos:
+            self._chamadas[aparelho] = _Chamada(agora, agora + RECUOS_DO_RELIGADOR_S[0])
         for aparelho, chamada in list(self._chamadas.items()):
             if aparelho not in caidos and (chamada.passo or agora >= chamada.proxima):
                 del self._chamadas[aparelho]
