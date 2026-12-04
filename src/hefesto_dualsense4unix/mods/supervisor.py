@@ -2320,7 +2320,7 @@ class Supervisor:
             "HEFESTO_MOD_FICHA": vigiada.ficha,
             "HEFESTO_MOD_DADOS": str(dados),
             "HEFESTO_MOD_OPCOES": str(
-                (Path(OPCOES_NA_CAIXA) if self.bwrap else da_pessoa) / opcoes.NOME_DO_ARQUIVO),
+                (Path(OPCOES_NA_CAIXA) if self.bwrap else da_pessoa) / opcoes.NOME_DO_QUE_VALE),
             "HEFESTO_MOD_API": str(API_DAS_MODIFICACOES),
         }
         if execucao_bruta:

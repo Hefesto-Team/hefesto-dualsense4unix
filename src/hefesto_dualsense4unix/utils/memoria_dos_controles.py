@@ -570,6 +570,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "opcoes.json": (CASA, "os valores das opções de uma modificação; não identifica controle"),
     "por-jogo.json": (CASA, "os valores das opções de uma modificação em cada jogo; não "
                             "identifica controle"),
+    "opcoes-de-agora.json": (CASA, "os valores das opções de uma modificação que valem agora, "
+                                   "com o do jogo em cena; não identifica controle"),
     "atalhos-dos-lancadores.json": (CASA, "os atalhos de jogo que cada extensão de lançador pôs "
                                           "no menu; não identifica controle"),
     "vitrine.json": (CASA, "o catálogo da vitrine das extensões, baixado e conferido pela "

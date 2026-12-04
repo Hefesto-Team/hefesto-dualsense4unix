@@ -3,7 +3,7 @@
 Ler nunca levanta: o valor que o manifesto não aceita cai no padrão. As formas gravadas no ``livre``
 valem nos ``por_botao`` da MESMA extensão e na escolha dos efeitos; o botão cuja forma saiu volta ao
 padrão, sem levar os outros. O valor por jogo mora em ``por-jogo.json`` e vale sobre o padrão com o
-jogo em cena; a cópia que a extensão com processo lê traz o que vale agora (``em-cena``).
+jogo em cena; o que vale agora (``em-cena``) vai ao arquivo de ``HEFESTO_MOD_OPCOES``.
 """
 from __future__ import annotations
 
@@ -38,6 +38,7 @@ logger = get_logger(__name__)
 NOME_DO_ARQUIVO = "opcoes.json"
 NOME_POR_JOGO = "por-jogo.json"
 NOME_EM_CENA = "em-cena"
+NOME_DO_QUE_VALE = "opcoes-de-agora.json"
 TIPOS_POR_JOGO = frozenset({"ligado", "escolha", "cor", "deslizante", "numero", "endereco"})
 TETO_DO_ARQUIVO = 1024 * 1024
 PROFUNDIDADE_MAXIMA = 32
@@ -64,6 +65,12 @@ def vale_por_jogo(manifesto: Manifesto, opcao: Opcao) -> bool:
     return opcao.tipo in TIPOS_POR_JOGO and opcao.id != manifesto.chave
 
 
+def caminho_do_que_vale(mod_id: str, lugares: Lugares) -> Path:
+    """O arquivo de ``HEFESTO_MOD_OPCOES``: o que vale agora, ao lado do ``opcoes.json`` da pessoa,
+    que só a janela lê e grava."""
+    return pasta_da_pessoa(mod_id, lugares) / NOME_DO_QUE_VALE
+
+
 def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
     """A cópia que a extensão com processo lê na própria pasta de dados; a janela nunca a lê."""
     return lugares.dados / mod_id / NOME_DO_ARQUIVO
@@ -71,9 +78,10 @@ def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
                    manifesto: Manifesto | None = None) -> None:
-    """Copia o ``opcoes.json`` da pessoa para a pasta de dados da extensão (nada, sem ele e sem
-    cópia), com o valor do ``jogo`` (sem ele, o de ``em-cena``) que o ``manifesto`` (ou o instalado)
-    aceita por cima. O que não grava é a recusa do instalador."""
+    """Deixa o que vale agora em :func:`caminho_do_que_vale` e na cópia da pasta de dados (nada
+    no arquivo que não existe, sem o ``opcoes.json`` da pessoa): o ``opcoes.json``, com o valor do
+    ``jogo`` (sem ele, o de ``em-cena``) que o ``manifesto`` (ou o instalado) aceita por cima. O que
+    não grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
     jogo = em_cena(mod_id, lugares) if jogo is None else jogo
     proprios = _proprios_aceitos(mod_id, jogo, lugares, manifesto)
@@ -81,9 +89,9 @@ def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
         atuais = _objeto_de(caminho(mod_id, lugares))
         dados = (json.dumps({**atuais, **proprios}, ensure_ascii=False, indent=2)
                  + "\n").encode("utf-8")
-    copia = copia_da_extensao(mod_id, lugares)
-    if dados or copia.is_file():
-        gravar_na_caixa(copia, dados or b"{}\n", "A cópia das opções não foi gravada")
+    for alvo in (caminho_do_que_vale(mod_id, lugares), copia_da_extensao(mod_id, lugares)):
+        if dados or alvo.is_file():
+            gravar_na_caixa(alvo, dados or b"{}\n", "A cópia das opções não foi gravada")
 
 
 def em_cena(mod_id: str, lugares: Lugares) -> str:

@@ -105,7 +105,8 @@ def ambiente_do_hefesto(ambiente: dict[str, str] | None = None) -> Ambiente:
 
 
 def ler_as_opcoes(ambiente: Ambiente) -> dict[str, Any]:
-    """O ``opcoes.json`` com as escolhas de quem usa; ``{}`` quando não há ou não se lê."""
+    """As escolhas de quem usa que valem agora, com o valor do jogo em cena por cima; ``{}``
+    quando não há ou não se lê."""
     if ambiente.opcoes is None:
         return {}
     arquivo = ambiente.opcoes / "opcoes.json" if ambiente.opcoes.is_dir() else ambiente.opcoes
