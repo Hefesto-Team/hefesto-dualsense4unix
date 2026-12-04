@@ -725,7 +725,7 @@
 #mod-janela .mj-abas > input:checked + label { color:var(--purple);border-bottom-color:var(--purple) }
 #mod-janela .mj-aba-chave { display:inline-flex;align-items:center;margin-left:2px }
 #mod-janela .mj-abas > label:has(.mj-bolinha:not(.on)) { opacity:.6 }
-.mj-bolinha { display:grid;place-items:center;width:18px;height:24px;cursor:pointer }
+.mj-bolinha { display:grid;place-items:center;width:24px;height:24px;margin:0 -3px;cursor:pointer }
 .mj-bolinha::before { content:"";width:8px;height:8px;border-radius:50%;background:var(--texto-mudo);
   box-shadow:0 0 0 3px transparent }
 .mj-bolinha:hover::before { box-shadow:0 0 0 3px var(--border-forte) }
@@ -762,6 +762,7 @@
   font-size:12px;white-space:nowrap }
 #mod-janela .btn.mj-acao.forte { height:32px;padding:0 16px;background:var(--purple);border-color:var(--purple);color:#1e1f29;
   font-weight:700 }
+#mod-janela .btn.mj-acao.forte.apagado { background:transparent;border-color:var(--border-sutil);color:var(--fg) }
 #mod-janela .btn.mj-acao.armada { border-color:var(--red);color:var(--red) }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada { height:24px;padding:0 8px;gap:4px;font-size:11px;flex:none }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada > svg { display:none }
@@ -1501,7 +1502,7 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
 <div class="tela-nova" id="modificacao">
   <div class="tn-cx" id="mod-janela" role="dialog" aria-modal="true" aria-label="Configurar a extensão">
     <div class="tn-topo ja-topo">
-      <span class="tn-tit">Configurar · Minha extensão</span><span class="ext-rot" style="margin-left:18px">Para</span><select class="ext-sel" data-gesto="opcao-por-jogo" aria-label="Para qual jogo" data-dica="O que você muda aqui vale só para este jogo; o resto segue o padrão" style="width:190px;margin-right:auto"><option value="">Todo jogo</option><option value="steam_app_1" selected>Jogo um · aberto</option><option value="steam_app_2">Jogo dois</option></select><button class="ja-parar" data-gesto="parar-tudo-da-modificacao" data-v="exemplo" data-dica="Todos os aparelhos a zero na hora. O nível e o perfil ficam guardados."><svg viewBox="0 0 16 16" width="13" height="13"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg>Parar tudo</button>
+      <span class="tn-tit">Configurar · Minha extensão</span><span class="ext-rot" style="margin-left:18px">Para</span><select class="ext-sel" data-gesto="opcao-por-jogo" aria-label="Para qual jogo" data-dica="O que você muda aqui vale só para este jogo; o resto segue o padrão" style="width:190px;margin-right:auto"><option value="">Todo jogo</option><option value="steam_app_1" selected>Jogo um · aberto</option><option value="steam_app_2">Jogo dois</option></select><button class="ja-parar" data-gesto="parar-tudo-da-modificacao" data-v="exemplo" data-dica="A extensão para na hora. Os ajustes ficam guardados."><svg viewBox="0 0 16 16" width="13" height="13"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor"/></svg>Parar tudo</button>
       <span class="mj-fecho" id="mod-fecho"><a class="tn-x" href="#" data-dica="Fechar" data-gesto="cancelar-modificacao" data-v="exemplo">×</a></span>
     </div>
     <div class="ja-corpo com-faixa">
