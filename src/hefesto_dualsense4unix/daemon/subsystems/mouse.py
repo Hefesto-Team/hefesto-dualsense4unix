@@ -496,8 +496,6 @@ class MotorDeAcessivel(TabelaNoJogo):
             if self._mouse is not None and self._teclado is not None:
                 self._entregar_a_tabela(self._mouse, self._teclado)
         self.pedido = pedido
-        if self._mouse is not None:
-            self._mouse.set_speed(mouse_speed=pedido.velocidade)
 
     def soltar(self) -> None:
         self._cliques.clear()
