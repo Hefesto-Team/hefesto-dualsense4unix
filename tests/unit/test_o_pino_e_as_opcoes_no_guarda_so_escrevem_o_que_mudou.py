@@ -168,10 +168,14 @@ def test_o_manter_do_guarda_com_a_steam_aberta_diz_so_o_adiamento(mesa: Mesa) ->
 
 
 def test_o_manter_do_guarda_diz_o_que_travou(mesa: Mesa) -> None:
+    """O jogo tirado do Proton escolhido na Steam ganha a linha com a saída.
+
+    O-JOGO-QUE-NAO-ABRE-NO-GE-NOVO-TEM-SAIDA-01: a segunda linha é o jogo e o `--fora-do-pino`."""
     mesa.destravar_o_jogo()
     rc, linhas = mesa.manter(diario=True)
     assert rc == 0, linhas
-    assert len(linhas) == 1 and "manter: locked" in linhas[0], linhas
+    assert len(linhas) == 2 and "manter: locked" in linhas[0], linhas
+    assert "estava no proton_9" in linhas[1] and "--fora-do-pino" in linhas[1], linhas
     assert mesa.manter(diario=True) == (0, [])
 
 

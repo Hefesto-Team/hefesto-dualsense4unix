@@ -38,6 +38,7 @@ import http.client
 import json
 import os
 import re
+import shlex
 import shutil
 import struct
 import sys
@@ -2974,6 +2975,7 @@ def _manter_a_steam(conf: dict[str, str], args: argparse.Namespace, *,
         mirados=len(appids),
         prefixo="manter",
         quieto=quieto,
+        pino=name,
     )
     for appid in destravar_os_de_fora(config_vdf=vdf, state_path=args.state):
         print(f"[proton-pin] manter: {appid} saiu do pino (jogos_fora_do_pino.txt)")
@@ -2986,8 +2988,9 @@ def _cmd_lock(args: argparse.Namespace) -> int:
     appids = explicitos or list_installed_appids()
     migrar_de = [t.strip() for t in args.migrar_de.split(",") if t.strip()]
     compat = args.compat_dir if args.compat_dir else default_compat_dir()
+    pino = pino_que_vale(conf, compat)
     result = lock_games_to_pinned_proton(
-        tool_name=pino_que_vale(conf, compat),
+        tool_name=pino,
         appids=appids,
         config_vdf=args.config_vdf,
         state_path=args.state,
@@ -2998,11 +3001,33 @@ def _cmd_lock(args: argparse.Namespace) -> int:
         sem_entrada_de=None if explicitos else jogos_sem_entrada_nova,
         compat_dir=compat,
     )
-    return _travar_e_contar(result, mirados=len(appids), prefixo="lock")
+    return _travar_e_contar(result, mirados=len(appids), prefixo="lock", pino=pino)
+
+
+def _dizer_os_reapontados(
+    result: dict[str, object], mudancas: dict[str, object], *, prefixo: str, pino: str
+) -> None:
+    """Uma linha por jogo que o lock gravado tirou de um Proton escolhido na Steam, com a saída.
+
+    A saída é o comando inteiro do ``--fora-do-pino`` daquele jogo, pronto para colar: com ele,
+    a volta seguinte do vigia tira o jogo do pino e não o toca mais."""
+    if result["status"] != "locked" or result["reason"] == "dry_run":
+        return
+    for appid, mudanca in mudancas.items():
+        if appid == "0" or not isinstance(mudanca, dict) or mudanca.get("action") != "replaced":
+            continue
+        saida = shlex.join(
+            [sys.executable, str(Path(__file__).resolve()), "--fora-do-pino", str(appid)])
+        print(
+            f"[proton-pin] {prefixo}: {appid} estava no {mudanca.get('previous_name')}, "
+            f"escolhido na Steam, e passou para o {pino}; para ele ficar "
+            f"no Proton que você escolher: {saida}"
+        )
 
 
 def _travar_e_contar(
-    result: dict[str, object], *, mirados: int | None, prefixo: str, quieto: bool = False
+    result: dict[str, object], *, mirados: int | None, prefixo: str, pino: str,
+    quieto: bool = False,
 ) -> int:
     """Imprime o que o lock FEZ, balde por balde, e devolve o rc do CLI.
 
@@ -3027,6 +3052,7 @@ def _travar_e_contar(
             + f" — {resumo}{alvo}"
             + f" em {result['vdf']}"
         )
+    _dizer_os_reapontados(result, mudancas, prefixo=prefixo, pino=pino)
     if result["reason"] == "pino_ausente":
         print(
             f"[proton-pin] o Proton pinado não está instalado ({result.get('pino')}) "
