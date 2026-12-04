@@ -736,7 +736,7 @@ def test_sem_o_imagemagick_o_icone_diz_o_gerenciador_da_distro(familia: str, esp
 def test_o_censo_do_gabinete_pede_o_dmidecode_em_toda_familia(familia: str) -> None:
     """MORDIDA: sem o canônico e a linha do censo, o Arch base ficava sem a tabela da BIOS."""
     assert _roda(f"_pkg_nome dmidecode {familia}").stdout.strip() == "dmidecode"
-    assert any(e.startswith("dmidecode|importante|cmd:dmidecode|") for e in _entradas_de_deps())
+    assert any(e.startswith("dmidecode|importante|sbin:dmidecode|") for e in _entradas_de_deps())
 
 
 def test_o_comando_do_sbin_se_ve_fora_do_path_de_quem_usa() -> None:
@@ -747,6 +747,6 @@ def test_o_comando_do_sbin_se_ve_fora_do_path_de_quem_usa() -> None:
                    and not shutil.which(x.name, path=magro)), None) if sbin.is_dir() else None
     if achado is None:
         pytest.skip("sem comando só no /usr/sbin nesta máquina")
-    feito = _roda(f"_dep_presente cmd:{achado} && printf ACHOU", preludo=PRELUDO_DRIVER,
+    feito = _roda(f"_dep_presente sbin:{achado} && printf ACHOU", preludo=PRELUDO_DRIVER,
                   env={"PATH": magro})
     assert feito.stdout == "ACHOU", feito.stdout + feito.stderr
