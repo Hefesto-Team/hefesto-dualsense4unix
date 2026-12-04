@@ -11,7 +11,7 @@ logger = get_logger(__name__)
 
 RELEITURA_DA_MESA_S = 1.0
 
-_Carga = tuple[str, int, Any, Any]
+_Carga = tuple[str, str | None, int, Any, Any]
 
 
 class BateriaDaMesa:
@@ -32,42 +32,47 @@ class BateriaDaMesa:
     def _cargas(self, daemon: Any, state: Any, agora: float) -> list[_Carga] | None:
         controle = getattr(daemon, "controller", None)
         descrever = getattr(controle, "describe_controllers", None)
-        if not callable(descrever):
-            uniq = getattr(controle, "primary_uniq", None)
-            return [(uniq if isinstance(uniq, str) else "", state.battery_pct,
-                     getattr(state, "battery_state", None), state.transport)]
-        if self._lida_em is not None and agora - self._lida_em < RELEITURA_DA_MESA_S:
-            return None
-        self._lida_em = agora
-        try:
-            lidos = descrever()
-        except Exception as exc:
-            logger.debug("bateria_da_mesa_ilegivel", err=str(exc))
-            return None
-        return [(item["uniq"], item["battery_pct"], item.get("battery_state"),
-                 item.get("transport"))
-                for item in lidos
-                if isinstance(item, dict) and item.get("connected")
-                and isinstance(item.get("uniq"), str) and item["uniq"]
-                and isinstance(item.get("battery_pct"), int)
-                and not isinstance(item["battery_pct"], bool)]
+        if callable(descrever):
+            if self._lida_em is not None and agora - self._lida_em < RELEITURA_DA_MESA_S:
+                return None
+            self._lida_em = agora
+            try:
+                return [_carga(item) for item in descrever() if _com_carga(item)]
+            except Exception as exc:
+                logger.debug("bateria_da_mesa_ilegivel", err=str(exc))
+        uniq = getattr(controle, "primary_uniq", None)
+        uniq = uniq if isinstance(uniq, str) and uniq else None
+        return [(uniq or "", uniq, state.battery_pct, getattr(state, "battery_state", None),
+                 state.transport)]
 
     def _publicar_as_cargas(self, daemon: Any, cargas: list[_Carga], agora: float) -> None:
         from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
         from hefesto_dualsense4unix.mods.porta import via_publica
 
-        presentes = {uniq for uniq, *_ in cargas}
+        presentes = {chave for chave, *_ in cargas}
         for saiu in set(self._por_controle) - presentes:
             del self._por_controle[saiu]
-        for uniq, pct, estado, via in cargas:
-            debouncer = self._por_controle.setdefault(uniq, BatteryDebouncer())
+        for chave, uniq, pct, estado, via in cargas:
+            debouncer = self._por_controle.setdefault(chave, BatteryDebouncer())
             if not debouncer.should_emit(pct, agora):
                 continue
             debouncer.mark_emitted(pct, agora)
             daemon.bus.publish(EventTopic.BATTERY_CHANGE, {
-                "uniq": uniq or None, "jogador": _jogador_de(daemon, uniq or None),
+                "uniq": uniq, "jogador": _jogador_de(daemon, uniq),
                 "transporte": via_publica(via), "pct": pct, "estado": estado})
             daemon.store.bump("battery.change.emitted")
+
+
+def _com_carga(item: Any) -> bool:
+    return (isinstance(item, dict) and bool(item.get("connected"))
+            and isinstance(item.get("battery_pct"), int)
+            and not isinstance(item["battery_pct"], bool))
+
+
+def _carga(item: dict[str, Any]) -> _Carga:
+    uniq = item.get("uniq") if isinstance(item.get("uniq"), str) and item["uniq"] else None
+    return (uniq or f"#{item.get('index')}", uniq, item["battery_pct"],
+            item.get("battery_state"), item.get("transport"))
 
 
 __all__ = ["RELEITURA_DA_MESA_S", "BateriaDaMesa"]

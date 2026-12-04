@@ -147,6 +147,34 @@ def test_o_backend_que_nao_enumera_publica_o_primario_com_o_mesmo_envelope() -> 
     assert [c["pct"] for c in _cargas(fila)] == [79]
 
 
+def test_o_controle_sem_endereco_e_a_mesa_ilegivel_nao_calam_a_carga() -> None:
+    backend = _Backend(_mesa(("usb", "bt")))
+    sem_endereco = backend.describe_controllers
+
+    def descrever() -> list[dict[str, object]]:
+        lidos = sem_endereco()
+        lidos.append({"index": 2, "connected": True, "transport": "usb", "is_primary": False,
+                      "uniq": None, "battery_pct": 30, "battery_state": "descarregando"})
+        lidos.append({"index": 3, "connected": True, "transport": "usb", "is_primary": False,
+                      "uniq": None, "battery_pct": 20, "battery_state": "descarregando"})
+        return lidos
+
+    daemon = _daemon(SimpleNamespace(describe_controllers=descrever, primary_uniq=P1),
+                     numeros={P1: 1})
+    fila = daemon.bus.subscribe(EventTopic.BATTERY_CHANGE)
+    bateria = BateriaDaMesa()
+    bateria.publicar(daemon, _estado(), 0.0)
+    assert [(c["uniq"], c["pct"]) for c in _cargas(fila)] == [
+        (P1, 60), (P2, 60), (None, 30), (None, 20)]
+
+    def quebrado() -> list[dict[str, object]]:
+        raise OSError("o backend caiu")
+
+    daemon.controller.describe_controllers = quebrado
+    bateria.publicar(daemon, _estado(55), 1.0)
+    assert [(c["uniq"], c["pct"]) for c in _cargas(fila)] == [(P1, 55)]
+
+
 def test_o_tique_nao_rele_a_mesa_mais_de_uma_vez_por_segundo() -> None:
     backend = _Backend(_mesa(("usb", "bt", "bt", "usb")))
     daemon = _daemon(backend)
