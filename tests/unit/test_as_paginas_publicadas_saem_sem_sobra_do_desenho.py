@@ -5,8 +5,8 @@ comentário do `<style>` abre e fecha, nenhum texto fica no lugar do seletor (o 
 descartaria a regra seguinte junto), nenhuma traz a `<div class="nota">` da legenda do desenho,
 e a frase do caso de ensaio não mora em `src/`.
 
-MORDIDA (04/12/2026): a 04 publicada de `7944fa5ce` reprova as três réguas das páginas; o
-«O caso é o seu» devolvido a um texto de `src/` reprova a última.
+MORDIDA (04/12/2026): a 04 publicada de `7944fa5ce` reprova as quatro (a página mora em `src/`); o
+«O caso é o seu» devolvido a um `.py` de `src/` reprova só a última.
 """
 from __future__ import annotations
 
