@@ -413,8 +413,8 @@ o aperto seguinte desliga; alternando só existe pelo tempo, e `"forca"` com `"a
 tem força). Com `rolagem.segurando`, a peça do acorde que chega espera a outra por 80 ms: o primeiro clique do
 gatilho sozinho sai no tique em que a janela vence, e o toque mais curto que a janela sai como um clique só (o R1 idem,
 uma vez). Formado o acorde, o analógico rola, o gatilho não clica e o R1 não age até a peça soltar, em qualquer ordem
-de chegada e de saída. A rolagem é de todos: o toque de qualquer controle alterna, e o acorde de qualquer um rola
-enquanto dura. O modo sempre nasce no cursor.
+de chegada e de saída. A rolagem é de todos: o toque de qualquer controle alterna, e o acorde de qualquer um inverte
+a função enquanto dura (no cursor, rola; com a rolagem alternada, devolve o cursor). O modo sempre nasce no cursor.
 
 A resposta é `{status, mao, cps_maximo, valendo, estado}`. O `valendo` traz o `ate_ms`, o `cursor` (`analogico` e
 `velocidade`), a `rolagem` (as peças físicas do acorde e a `velocidade`, quando pedida), os `botoes` com os nomes
