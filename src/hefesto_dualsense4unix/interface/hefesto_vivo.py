@@ -142,6 +142,37 @@ BOOTSTRAP = r"""
     const f = document.activeElement;
     return !!(f && f !== bloco && bloco.contains(f) && f.matches(CAMPO_DE_TEXTO));
   }
+  function chave_da_volta(a){
+    const e = a.effect, alvo = e && e.target;
+    if(!alvo || !a.animationName) return '';
+    return a.animationName + '|' + (e.pseudoElement || '') + '|' + alvo.tagName + '.'
+      + Array.prototype.slice.call(alvo.classList).sort().join('.');
+  }
+  function voltas_de(el){
+    if(!el.getAnimations) return [];
+    return el.getAnimations({subtree: true}).filter(function(a){
+      const e = a.effect;
+      return e && e.getComputedTiming().iterations === Infinity && chave_da_volta(a) !== '';
+    });
+  }
+  function relogios_das_voltas(el){
+    const r = {};
+    for(const a of voltas_de(el)){
+      if(a.currentTime === null) continue;
+      (r[chave_da_volta(a)] = r[chave_da_volta(a)] || []).push(a.currentTime);
+    }
+    return r;
+  }
+  function devolver_os_relogios(el, r){
+    const vez = {};
+    for(const a of voltas_de(el)){
+      const k = chave_da_volta(a), lista = r[k];
+      if(!lista) continue;
+      const i = vez[k] || 0;
+      vez[k] = i + 1;
+      if(i < lista.length) a.currentTime = lista[i];
+    }
+  }
   const BARRA_DA_CAIXA = ':scope > input[type="range"],:scope > .trilho > input[type="range"]';
   function numero_da_barra(r){
     const pai = r.parentElement;
@@ -228,7 +259,12 @@ BOOTSTRAP = r"""
       if(campo_em_edicao(el)) return 0;
       const h = (v === null || v === undefined || v === '') ? '' : t;
       if(el.__hefHtml === h) return 0;
-      if(el.innerHTML !== h){ el.innerHTML = h; el.__hefHtml = h; return 1; }
+      if(el.innerHTML !== h){
+        const relogios = relogios_das_voltas(el);
+        el.innerHTML = h; el.__hefHtml = h;
+        devolver_os_relogios(el, relogios);
+        return 1;
+      }
       el.__hefHtml = h;
       return 0;
     }
