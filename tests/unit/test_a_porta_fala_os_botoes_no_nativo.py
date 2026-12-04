@@ -28,6 +28,7 @@ from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon.sensor_hub import SensorHub
 from hefesto_dualsense4unix.mods.porta import Porta, entradas_de_todo_controle_no_servico
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import ApelidosQueLembram
 from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
     MESAS,
     UNIQS,
@@ -46,7 +47,7 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio) -> Porta:
 
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
-                  relogio=relogio)
+                  relogio=relogio, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), ["ler:entradas", "ler:botoes"])
     return porta

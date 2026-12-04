@@ -6,7 +6,8 @@ MORDIDAS (26/11/2026 e 03/12/2026): o ``na_linha`` trocando só o valor da chave
 resultado, o erro, o evento e o controle que saiu); o escritor da fixture em ``{"status": "ok"}``
 (``aplicado_em`` com o apelido); o ``_enviar`` sem a marca de quem não se apresentou; o achador
 sem consumir o escape; o ``_despachar`` sem a volta (a luz no controle certo); o supervisor sem
-``apelidos``; o ``_enviar`` que entrega a linha crua quando a porta não tem ``apelidos``.
+``apelidos``; o ``_enviar`` que entrega a linha crua quando a porta não tem ``apelidos``; o
+achador sem os doze hex colados (04/12/2026: o controle que acaba de chegar sai cru).
 """
 from __future__ import annotations
 
@@ -17,11 +18,12 @@ import os
 import re
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
+from hefesto_dualsense4unix.mods import porta as porta_mod
 from hefesto_dualsense4unix.mods import supervisor as sup
 from hefesto_dualsense4unix.mods.instalador import Lugares
 from hefesto_dualsense4unix.mods.porta import (
@@ -31,6 +33,7 @@ from hefesto_dualsense4unix.mods.porta import (
     Apelidos,
     Porta,
     chave_dos_apelidos,
+    sem_endereco,
 )
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
 
@@ -39,6 +42,7 @@ UM, DOIS, TRES = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03"
 SEM_FORMA = "controle-sem-endereço"
 MESA = [UM, DOIS, TRES, SEM_FORMA]
 ADAPTADOR = "02:fe:00:00:00:0a"
+COLADOS = ("aabbcc0000a1", "aabbcc0000a2", "000000000012")
 FORMA_DE_ENDERECO = re.compile(r"[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}")
 LER_A_CONEXAO = "ler:conexao"  # (noqa-acento)
 PERMISSOES = [LER_A_CONEXAO, *(f"escrever:{canal}" for canal, _m, _t in _ESCRITAS.values())]
@@ -124,6 +128,33 @@ def _lista(curto: Path, chave: Path, ficha: str) -> list[str]:
 
     lida: list[str] = _correr(curto, roteiro, ficha=ficha, chave=chave)
     return lida
+
+
+class ApelidosQueLembram(Apelidos):
+    """Os apelidos do serviço, para o teste que mede a entrega e não o apelido: a porta se monta
+    como a do serviço, e :func:`de_volta` lê o ``uniq`` que cada apelido esconde."""
+
+    vistos: ClassVar[dict[str, str]] = {}
+
+    def __init__(self) -> None:
+        super().__init__(b"chave-que-lembra")
+
+    def de(self, mod_id: str, uniq: str) -> str:
+        apelido = super().de(mod_id, uniq)
+        ApelidosQueLembram.vistos[apelido] = uniq
+        return apelido
+
+
+def de_volta(valor: Any) -> Any:
+    """``valor`` com cada apelido de :class:`ApelidosQueLembram`, em valor e em chave, trocado
+    pelo ``uniq``."""
+    if isinstance(valor, str):
+        return ApelidosQueLembram.vistos.get(valor, valor)
+    if isinstance(valor, list):
+        return [de_volta(v) for v in valor]
+    if isinstance(valor, dict):
+        return {de_volta(k): de_volta(v) for k, v in valor.items()}
+    return valor
 
 
 def _limpa(linha: str) -> None:
@@ -269,6 +300,29 @@ def test_a_troca_nao_quebra_o_escape_do_json(tmp_path: Path) -> None:
     saida = json.loads(apelidos.na_linha("ext-a", linha.encode()))
     assert saida["textos"] == list(textos.values())
     assert list(saida)[1:] == list(textos.values())
+
+
+def test_o_controle_que_acaba_de_chegar_sai_trocado_na_forma_do_servico(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    """O ``uniq`` do serviço são doze hex colados (``norm_mac``): o controle que chega entre duas
+    leituras da lista sai trocado já na primeira linha, em chave e em texto, com o apelido que a
+    lista dará, com letra ou só com algarismos; o número de doze algarismos que não é controle e
+    o hex maior ou colado a um traço (o fim de um UUID) ficam como estão."""
+    monkeypatch.setattr(porta_mod, "VALIDADE_DOS_CONTROLES_S", 3600.0)
+    ligados = [COLADOS[0]]
+    apelidos = Apelidos(lambda: chave_dos_apelidos(tmp_path / "chave"), lambda: list(ligados))
+    apelidos.na_linha("ext-a", b"{}")
+    ligados += COLADOS[1:]
+    linha = json.dumps({"dados": {u: {"jogador": n} for n, u in enumerate(ligados, 1)},
+                        "frase": f"{COLADOS[1].upper()} chegou", "ns": 123456789012,
+                        "fica": f"x-{COLADOS[1]} {COLADOS[1]}0"}).encode()
+    saida = json.loads(apelidos.na_linha("ext-a", linha))
+    esperados = [apelidos.de("ext-a", u) for u in ligados]
+    assert list(saida["dados"]) == esperados, saida
+    assert saida["frase"] == f"{esperados[1]} chegou", saida
+    assert saida["ns"] == 123456789012 and saida["fica"] == f"x-{COLADOS[1]} {COLADOS[1]}0"
+    assert sem_endereco(json.dumps([COLADOS[1], COLADOS[1].upper()]).encode()) == json.dumps(
+        [APELIDO_SEM_EXTENSAO] * 2).encode()
 
 
 def test_o_apelido_guardado_antes_do_reinicio_ainda_acha_o_controle(tmp_path: Path) -> None:

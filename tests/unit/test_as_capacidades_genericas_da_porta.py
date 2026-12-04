@@ -48,6 +48,10 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
     _Extensao,
     curto,
 )
+from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+    ApelidosQueLembram,
+    de_volta,
+)
 from tests.unit.test_o_jogo_espera_a_carta_do_lugar_guardado import (  # noqa: F401
     TRANSPORTES,
     UNIQS,
@@ -82,7 +86,7 @@ async def _porta(pasta: pathlib.Path, bus: EventBus, permissoes: list[str],
 
     porta = Porta(pasta / "mods.sock", bus, escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
-                  apelidos=apelidos)
+                  apelidos=apelidos or ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), permissoes)
     return porta
@@ -296,7 +300,7 @@ def test_8_quem_le_o_gesto_recebe_o_para_e_nao_o_evento(curto) -> None:  # noqa:
 def _drenar(ext: _Extensao) -> list[dict[str, Any]]:
     saida: list[dict[str, Any]] = []
     while (evento := ext.esperar_evento(0.3)) is not None:
-        saida.append(evento["params"])
+        saida.append(de_volta(evento["params"]))
     return saida
 
 

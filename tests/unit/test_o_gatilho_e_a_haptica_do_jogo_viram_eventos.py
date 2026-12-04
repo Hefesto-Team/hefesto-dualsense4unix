@@ -56,6 +56,10 @@ from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
 from hefesto_dualsense4unix.integrations import envelope_da_haptica as eh
 from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA, permissao_valida
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
+from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+    ApelidosQueLembram,
+    de_volta,
+)
 from tests.unit.test_a_forca_da_vibracao_de_cada_controle_sai_de_um_funil_so import (
     UNIQS,
     _Mesa,
@@ -611,6 +615,7 @@ def test_a_modificacao_so_recebe_o_que_a_permissao_do_usuario_deixa() -> None:
             porta = Porta(
                 curto / "mods.sock", bus, escritor=escritor,
                 o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UNIQS[0],
+                apelidos=ApelidosQueLembram(),
             )
             await porta.iniciar()
             porta.registrar("so-gatilho", "ficha", os.getpid(), ["ler:jogo.gatilho"])
@@ -639,8 +644,8 @@ def test_a_modificacao_so_recebe_o_que_a_permissao_do_usuario_deixa() -> None:
                 bus.publish(EventTopic.JOGO_GATILHO, {
                     "uniq": UNIQS[1], "jogador": 2, "lado": "direito", "modo": "arma",
                     "forca": 0.5, "posicao": 0.2, "t": 2.0})
-                haptica = await asyncio.wait_for(asyncio.to_thread(com.evento), 3)
-                gatilho = await asyncio.wait_for(asyncio.to_thread(sem.evento), 3)
+                haptica = de_volta(await asyncio.wait_for(asyncio.to_thread(com.evento), 3))
+                gatilho = de_volta(await asyncio.wait_for(asyncio.to_thread(sem.evento), 3))
             finally:
                 sem.fechar()
                 com.fechar()

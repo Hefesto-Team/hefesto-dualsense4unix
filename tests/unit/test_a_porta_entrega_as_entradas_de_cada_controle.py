@@ -44,6 +44,10 @@ from hefesto_dualsense4unix.mods.porta import (
 )
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
+from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+    ApelidosQueLembram,
+    de_volta,
+)
 
 UNIQS = ("aabbcc000001", "aabbcc000002", "aabbcc000003", "aabbcc000004")
 P1, P2, P3, P4 = UNIQS
@@ -85,7 +89,7 @@ class _Extensao:
                 return None
             self.buffer += pedaco
         linha, self.buffer = self.buffer.split(b"\n", 1)
-        resposta: dict[str, Any] = json.loads(linha)
+        resposta: dict[str, Any] = de_volta(json.loads(linha))
         return resposta
 
     def pedir(self, metodo: str, params: dict[str, Any]) -> dict[str, Any]:
@@ -230,7 +234,7 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio) -> Porta:
 
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
-                  relogio=relogio)
+                  relogio=relogio, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), ["ler:entradas", "ler:botoes"])
     return porta

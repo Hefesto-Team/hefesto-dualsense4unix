@@ -66,6 +66,10 @@ from hefesto_dualsense4unix.mods.manifesto import (
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
+from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+    ApelidosQueLembram,
+    de_volta,
+)
 from tests.unit.test_a_forca_da_vibracao_de_cada_controle_sai_de_um_funil_so import (
     UNIQS,
     _Mesa,
@@ -519,6 +523,7 @@ def test_a_modificacao_recebe_a_vibracao_de_cada_jogador_pela_porta() -> None:
             porta = Porta(
                 curto / "mods.sock", bus, escritor=escritor,
                 o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UNIQS[0],
+                apelidos=ApelidosQueLembram(),
             )
             await porta.iniciar()
             porta.registrar("ficha", "acessorios", os.getpid(), ["ler:jogo.vibracao"])
@@ -538,7 +543,7 @@ def test_a_modificacao_recebe_a_vibracao_de_cada_jogador_pela_porta() -> None:
                     "efetivo": [10, 20], "t": 1.0,
                 })
                 bus.publish(EventTopic.JOGO_FECHOU, {"appid": 7, "t": 2.0})
-                vibracao = await asyncio.wait_for(asyncio.to_thread(cliente.evento), 3)
+                vibracao = de_volta(await asyncio.wait_for(asyncio.to_thread(cliente.evento), 3))
                 fechou = await asyncio.wait_for(asyncio.to_thread(cliente.evento), 3)
             finally:
                 cliente.fechar()
