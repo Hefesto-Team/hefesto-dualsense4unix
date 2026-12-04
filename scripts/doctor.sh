@@ -6634,8 +6634,24 @@ check_emulacao_de_mouse_e_teclado() {
     fi
 }
 
+_xapp_sn_watcher_no_disco() {
+    local raiz="${HEFESTO_RAIZ_DO_SISTEMA:-}" achado
+    for achado in "${raiz}"/usr/lib/*/xapps/xapp-sn-watcher "${raiz}"/usr/lib/xapps/xapp-sn-watcher \
+            "${raiz}"/usr/libexec/xapps/xapp-sn-watcher; do
+        [[ -x "${achado}" ]] && return 0
+    done
+    return 1
+}
+
+_no_linux_mint() {
+    local os="${HEFESTO_OS_RELEASE:-/etc/os-release}"
+    [[ -r "${os}" ]] && grep -Eq '^(ID|ID_LIKE)="?([^"]* )?linuxmint( [^"]*)?"?$' "${os}"
+}
+
 _pacote_do_xapp_sn_watcher() {
-    if command -v apt-get >/dev/null 2>&1; then printf 'sudo apt install xapp-sn-watcher'
+    if _xapp_sn_watcher_no_disco; then return 0
+    elif command -v apt-get >/dev/null 2>&1 && _no_linux_mint; then printf 'sudo apt install --reinstall libxapp1 xapps-common'
+    elif command -v apt-get >/dev/null 2>&1; then printf 'sudo apt install xapp-sn-watcher'
     elif command -v dnf >/dev/null 2>&1; then printf 'sudo dnf install xapps'
     elif command -v pacman >/dev/null 2>&1; then printf 'sudo pacman -S --needed xapp'
     else printf 'instale o xapp-sn-watcher pela sua distribuição'
@@ -6646,7 +6662,9 @@ _cura_do_hospedeiro_da_bandeja() {
     local ambiente="${XDG_CURRENT_DESKTOP:-}:${XDG_SESSION_DESKTOP:-}"
     case "${ambiente,,}" in
         *cosmic*) printf 'No COSMIC, acrescente «Área de status» em Config. > Paineis > Miniaplicativos' ;;
-        *cinnamon*) printf 'No Cinnamon, quem hospeda a bandeja é o xapp-sn-watcher: ligue-o em Aplicativos de inicialização (%s, se faltar) e saia e entre na sessão' "$(_pacote_do_xapp_sn_watcher)" ;;
+        *cinnamon*)
+            local pacote; pacote="$(_pacote_do_xapp_sn_watcher)"
+            printf 'No Cinnamon, quem hospeda a bandeja é o xapp-sn-watcher: ligue-o em Aplicativos de inicialização%s e saia e entre na sessão' "${pacote:+ (${pacote}, se faltar)}" ;;
         *gnome*) printf 'No GNOME, ligue a extensão de indicadores (ubuntu-appindicators@ubuntu.com ou appindicatorsupport@rgcjonas.gmail.com) e saia e entre na sessão' ;;
         *kde*) printf 'No KDE, acrescente a «Bandeja do sistema» ao painel' ;;
         *) printf 'Acrescente a área de notificação (bandeja) ao painel do seu ambiente' ;;
