@@ -5,7 +5,7 @@
       "data": "2026-12-04",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26697,
+      "piso": 26668,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -192,7 +192,7 @@
         "interface/pacotes/a02_controles.py": 671,
         "interface/pacotes/a03_gatilhos.py": 567,
         "interface/pacotes/a04_iluminacao.py": 770,
-        "interface/pacotes/a05_vibracao.py": 585,
+        "interface/pacotes/a05_vibracao.py": 556,
         "interface/pacotes/a06_navegacao.py": 145,
         "interface/pacotes/a07_lancadores.py": 349,
         "interface/pacotes/a08_conexoes.py": 236,
@@ -380,7 +380,7 @@
       "data": "2026-12-04",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35132,
+      "piso": 35119,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -533,7 +533,6 @@
         "unit/test_a_extensao_instalada_pelo_git_se_atualiza_sozinha.py": 13,
         "unit/test_a_extensao_instalada_roda_o_preparo.py": 17,
         "unit/test_a_extensao_que_substitui_outra_herda_as_escolhas.py": 24,
-        "unit/test_a_extensao_recebe_um_apelido_do_controle.py": 13,
         "unit/test_a_extensao_so_fica_verde_depois_de_se_apresentar.py": 24,
         "unit/test_a_extensao_substituida_diz_que_saiu.py": 15,
         "unit/test_a_extensao_tem_teto_e_cai_sozinha.py": 17,
@@ -1655,7 +1654,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2957
+      "universo": 2965
     }
   }
 }

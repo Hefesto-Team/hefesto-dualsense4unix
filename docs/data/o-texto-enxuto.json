@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-04",
-      "nota": "818 linhas de comentário e 52918 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "819 linhas de comentário e 52900 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53736,
+      "piso": 53719,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -96,7 +96,7 @@
         "daemon/subsystems/poll.py": 93,
         "daemon/subsystems/recado_do_microfone.py": 137,
         "daemon/subsystems/rumble.py": 192,
-        "daemon/subsystems/tato_vivo.py": 420,
+        "daemon/subsystems/tato_vivo.py": 419,
         "daemon/subsystems/telemetria_do_jogo.py": 45,
         "daemon/subsystems/vibracao_do_jogo.py": 46,
         "daemon/udp_server.py": 67,
@@ -208,7 +208,7 @@
         "interface/pacotes/a02_controles.py": 904,
         "interface/pacotes/a03_gatilhos.py": 807,
         "interface/pacotes/a04_iluminacao.py": 1018,
-        "interface/pacotes/a05_vibracao.py": 698,
+        "interface/pacotes/a05_vibracao.py": 677,
         "interface/pacotes/a06_navegacao.py": 426,
         "interface/pacotes/a07_lancadores.py": 816,
         "interface/pacotes/a08_conexoes.py": 955,
@@ -237,7 +237,7 @@
         "profiles/estilos_de_jogo.py": 134,
         "profiles/formas_de_haptica.py": 90,
         "profiles/loader.py": 389,
-        "profiles/manager.py": 665,
+        "profiles/manager.py": 669,
         "profiles/o_padrao_do_computador.py": 120,
         "profiles/sanidade.py": 44,
         "profiles/schema.py": 694,
