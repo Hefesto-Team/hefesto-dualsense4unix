@@ -474,25 +474,39 @@ def cmd_remover(mod_id: str = typer.Argument(..., help="O id da modificação.")
            f"O seu CSS ficou em {fica}, e volta se você instalar a extensão de novo.")
 
 
-_ARQUIVOS_DO_MOLDE = (
-    ("hefesto-mod.json.molde", "hefesto-mod.json"),
-    ("servidor.py.molde", "servidor.py"),
-    ("README.md.molde", "README.md"),
-    ("LICENSE.molde", "LICENSE"),
-    ("pytest.ini.molde", "pytest.ini"),
-    ("gitignore.molde", ".gitignore"),
-    ("testes/test_servidor.py.molde", "testes/test_servidor.py"),
-    ("ci.yml.molde", ".github/workflows/ci.yml"),
+_ARQUIVOS_COMUNS = (
+    ("molde", "LICENSE.molde", "LICENSE"),
+    ("molde", "pytest.ini.molde", "pytest.ini"),
+    ("molde", "gitignore.molde", ".gitignore"),
+    ("molde", "ci.yml.molde", ".github/workflows/ci.yml"),
 )
+ARQUIVOS_DO_MOLDE = {
+    "processo": (
+        ("molde", "hefesto-mod.json.molde", "hefesto-mod.json"),
+        ("molde", "servidor.py.molde", "servidor.py"),
+        ("molde", "README.md.molde", "README.md"),
+        ("molde", "testes/test_servidor.py.molde", "testes/test_servidor.py"),
+        *_ARQUIVOS_COMUNS,
+    ),
+    "lancador": (
+        ("molde-de-lancador", "hefesto-mod.json.molde", "hefesto-mod.json"),
+        ("molde-de-lancador", "leitor.py.molde", "leitor.py"),
+        ("molde-de-lancador", "README.md.molde", "README.md"),
+        ("molde-de-lancador", "test_leitor.py.molde", "testes/test_leitor.py"),
+        *_ARQUIVOS_COMUNS,
+    ),
+}
 
 
 def _nome_do_molde(mod_id: str) -> str:
     return " ".join(parte.capitalize() for parte in mod_id.replace("_", "-").split("-") if parte)
 
 
-def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "") -> list[str]:
-    """Escreve a extensão de exemplo em ``destino`` (que não existe ou está vazia) e devolve os
-    caminhos criados. O ``hefesto_mod.py`` vai byte a byte; o resto vem do molde do kit."""
+def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "",
+                              tipo: str = "processo") -> list[str]:
+    """Escreve a extensão de exemplo do ``tipo`` (:data:`ARQUIVOS_DO_MOLDE`) em ``destino`` (que
+    não existe ou está vazia) e devolve os caminhos criados. O ``hefesto_mod.py`` vai byte a byte;
+    o resto vem do molde do kit."""
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT, PASTA_DO_MOLDE
     from hefesto_dualsense4unix.mods.manifesto import Manifesto
 
@@ -502,8 +516,8 @@ def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "") -> lis
     destino.mkdir(parents=True, exist_ok=True)
     feitos: list[str] = []
     troca = {"{{id}}": mod_id, "{{nome}}": nome or _nome_do_molde(mod_id)}
-    for origem, alvo in _ARQUIVOS_DO_MOLDE:
-        texto = (PASTA_DO_MOLDE / origem).read_text(encoding="utf-8")
+    for molde, origem, alvo in ARQUIVOS_DO_MOLDE[tipo]:
+        texto = (PASTA_DO_MOLDE.parent / molde / origem).read_text(encoding="utf-8")
         for de, para in troca.items():
             texto = texto.replace(de, para.replace('"', ""))
         arquivo = destino / alvo
@@ -521,15 +535,21 @@ def cmd_novo(
     em: Path | None = typer.Option(  # noqa: B008
         None, "--em", help="A pasta a criar; por padrão hefesto-mod-<id> aqui."),
     nome: str = typer.Option("", "--nome", help="O nome que a extensão mostra."),
+    tipo: str = typer.Option(
+        "processo", "--tipo",
+        help="processo (pisca a luz de cada controle) ou lancador (lê uma pasta de jogos)."),
 ) -> None:
-    """Cria uma extensão que já abre: manifesto, o kit, um exemplo que pisca a luz de cada
-    controle, os testes com a porta de mentira, a licença e o CI."""
+    """Cria uma extensão que já abre: manifesto, o kit, o exemplo do tipo, os testes, a licença
+    e o CI. A de processo pisca a luz de cada controle; a de lançador lê uma pasta de jogos."""
+    if tipo not in ARQUIVOS_DO_MOLDE:
+        _dizer(f"O tipo «{tipo}» não existe: {' ou '.join(ARQUIVOS_DO_MOLDE)}.", "red")
+        raise typer.Exit(code=1)
     destino = em or Path(f"hefesto-mod-{mod_id}")
     if destino.exists() and any(destino.iterdir()):
         _dizer(f"A pasta {destino} já existe e não está vazia: nada foi escrito.", "red")
         raise typer.Exit(code=1)
     try:
-        feitos = criar_a_pasta_da_extensao(mod_id, destino, nome)
+        feitos = criar_a_pasta_da_extensao(mod_id, destino, nome, tipo)
     except ValueError as exc:
         _dizer(f"O id «{mod_id}» não serve: minúsculas, dígitos, - e _, até 32.", "red")
         raise typer.Exit(code=1) from exc
@@ -554,12 +574,18 @@ def _o_kit_da_pasta(pasta: Path) -> int | None:
 
 def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
     """O manifesto da pasta (recusa com :class:`ManifestoRecusadoError`) e as frases do que a
-    pasta promete e não cumpre: o arquivo que o processo abre e o kit de versão velha."""
+    pasta promete e não cumpre: o bloco ``lancador`` que o instalador recusa, o arquivo que o
+    processo abre e o kit de versão velha."""
+    from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, _conferir_o_lancador
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
     from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
 
     manifesto = ler_manifesto(pasta)
     defeitos: list[str] = []
+    try:
+        _conferir_o_lancador(manifesto, pasta)
+    except InstalacaoRecusadaError as recusa:
+        defeitos.append(recusa.frase)
     if manifesto.processo is not None:
         for argumento in manifesto.processo.executar[1:]:
             if not argumento.startswith("-") and not (pasta / argumento).is_file():

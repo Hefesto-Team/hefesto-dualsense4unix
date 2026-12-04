@@ -1,0 +1,35 @@
+{
+  "id": "{{id}}",
+  "nome": "{{nome}}",
+  "versao": "0.1.0",
+  "api": ">=2,<3",
+  "licenca": "GPL-3.0-or-later",
+  "descricao": "Os jogos da pasta Jogos/{{id}} na aba Experimental do Hefesto, com o perfil de cada um.",
+  "tipos": [
+    "lancador"
+  ],
+  "permissoes": [
+    "lancador"
+  ],
+  "lancador": {
+    "rotulo": "{{nome}}",
+    "comandos": [
+      "{{id}}"
+    ],
+    "janelas": [
+      "{{id}}"
+    ],
+    "titulo_do_jogo": "^.+ - {{id}}$",
+    "leitor": {
+      "executar": [
+        "python3",
+        "-I",
+        "leitor.py"
+      ],
+      "prazo_s": 5,
+      "fontes": [
+        "Jogos/{{id}}/*.rom"
+      ]
+    }
+  }
+}

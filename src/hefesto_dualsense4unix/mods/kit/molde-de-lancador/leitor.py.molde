@@ -1,0 +1,66 @@
+"""{{nome}}: o leitor dos jogos que o Hefesto mostra na aba Experimental.
+
+O Hefesto roda este arquivo numa caixa só de leitura, sem rede, quando uma das ``fontes`` do
+manifesto muda, e lê o que ele imprime: ``{"jogos": [...], "pastas": [...]}``. Cada jogo traz a
+``chave`` (o perfil por jogo e o atalho se prendem à chave), o ``nome`` da lista, o
+``titulo_do_jogo`` (o título da janela do jogo, que casa o ``lancador.titulo_do_jogo``) e o
+``abrir`` (o primeiro termo é um dos ``lancador.comandos``; os outros, o id do jogo, sem ``/``).
+O exemplo lê ``~/Jogos/{{id}}``: troque a pasta e a extensão pelas do seu emulador.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+if str(AQUI) not in sys.path:
+    sys.path.insert(0, str(AQUI))
+
+import hefesto_mod as kit  # noqa: E402
+
+COMANDO = "{{id}}"
+PASTA = Path("Jogos") / "{{id}}"
+EXTENSOES = (".rom",)
+PASTAS_NA_SAIDA = 64
+_FORA_DA_CHAVE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def pasta_dos_jogos(lar: Path | None = None) -> Path:
+    return (Path(os.environ.get("HOME", str(Path.home()))) if lar is None else lar) / PASTA
+
+
+def chave(caminho: Path) -> str:
+    """A chave estável do jogo: o nome limpo e o resumo do caminho, que não se repete."""
+    base = _FORA_DA_CHAVE.sub("-", caminho.stem).strip("-._")[:48] or "jogo"
+    return f"{base}-{hashlib.sha1(str(caminho).encode('utf-8')).hexdigest()[:10]}"
+
+
+def ler(pasta: Path) -> dict[str, object]:
+    leitura = kit.Leitura()
+    jogos = []
+    for arquivo in kit.varrer([pasta], leitura=leitura):
+        if arquivo.suffix.lower() not in EXTENSOES:
+            continue
+        nome = arquivo.stem[:120] or arquivo.name[:120]
+        chave_do_jogo = chave(arquivo)
+        jogos.append({"chave": chave_do_jogo, "nome": nome, "caminho": str(arquivo),
+                      "titulo_do_jogo": f"{nome} - {COMANDO}",
+                      "abrir": [COMANDO, chave_do_jogo], "instalado": True})
+    jogos.sort(key=lambda j: (str(j["nome"]).casefold(), str(j["chave"])))
+    saida: dict[str, object] = {"jogos": jogos, "pastas": leitura.pastas[:PASTAS_NA_SAIDA]}
+    if leitura.aviso:
+        saida["cortada"] = leitura.aviso[:120]
+    return saida
+
+
+def main() -> int:
+    json.dump(ler(pasta_dos_jogos()), sys.stdout, ensure_ascii=False)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
