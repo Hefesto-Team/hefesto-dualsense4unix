@@ -328,8 +328,8 @@ def _forca_propria(overrides: dict[str, Any], uniq: str) -> tuple[str, Any] | No
     controle e um degrau que o Hefesto está usando porque a mesa manda.
 
     A REGRA É A DO PRODUTO, e é um campo só: `policy` escrita no override vence;
-    sem a escrita, herda. É o mesmo desvio de `app/draft_config.effective_rumble_for`
-    e de `profiles/manager._controllers_to_rumble_scales`.
+    sem a escrita, herda. É o desvio de `profiles/manager._controllers_to_rumble_scales`
+    (:func:`profiles.manager.peca_com_forca_propria`).
     """
     dele = overrides.get(_chave_no_perfil(uniq)) or overrides.get(uniq) or {}
     seu = dele.get("rumble") if isinstance(dele, dict) else None
@@ -351,9 +351,9 @@ def _forca_da_coluna(overrides: dict[str, Any], uniq: str,
 
     A PRECEDÊNCIA É A DO PRODUTO, campo por campo: override com `policy`
     escrita vence; sem a escrita, herda o global. É a mesma regra de
-    `app/draft_config.effective_rumble_for` e de
-    `profiles/manager._controllers_to_rumble_scales` — os dois desviam por
-    `cfg.rumble is None` e por `"policy" not in model_fields_set`.
+    `profiles/manager._controllers_to_rumble_scales`, que desvia por
+    `cfg.rumble is None` e pela `policy` legível
+    (:func:`profiles.manager.peca_com_forca_propria`).
 
     AS DUAS GRAFIAS DE CHAVE, e a segunda não é paranoia: `perfil.ativo` lê o
     JSON **sem** o pydantic, então um arquivo editado à mão pode trazer
@@ -383,8 +383,8 @@ def _forca_em_vigor(overrides: dict[str, Any], uniq: str,
 
     A REGRA É A DO PRODUTO, e continua sendo um campo só: override com `policy`
     escrita vence; sem a escrita, herda o global. É o mesmo desvio de
-    `app/draft_config.effective_rumble_for` e de
-    `profiles/manager._controllers_to_rumble_scales`.
+    `profiles/manager._controllers_to_rumble_scales`
+    (:func:`profiles.manager.peca_com_forca_propria`).
     """
     propria = _forca_propria(overrides, uniq)
     if propria is not None:
