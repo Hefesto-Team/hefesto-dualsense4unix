@@ -844,8 +844,9 @@ def _rolou(cena: _Cena) -> tuple[bool, bool]:
 
 @LADOS
 def test_o_acorde_e_o_toque_trocam_o_cursor_pela_rolagem(cena: _Cena, lado: str) -> None:
-    """Réguas 1, 9 e 17: sem gesto o analógico é cursor; com o acorde formado ou depois do toque
-    em ``__ALTERNAR_ROLAGEM__`` ele rola; segurar o toque não repete; a esquerda é o espelho."""
+    """Réguas 1, 9 e 17 e o FEATURES 9, nos quatro casos: sem gesto, cursor; com o acorde, rola;
+    depois do toque em ``__ALTERNAR_ROLAGEM__``, rola, e o acorde devolve o cursor enquanto dura;
+    segurar o toque não repete; a esquerda é o espelho."""
     eixo = {"raw_rx": 255, "raw_ry": 255} if lado == "direita" else {"raw_lx": 255, "raw_ly": 255}
     cena.pedir(**{MAO: lado}, rolagem=ACORDE, botoes={"r3": "__ALTERNAR_ROLAGEM__"},
                auto_clique=AUTO)
@@ -871,6 +872,20 @@ def test_o_acorde_e_o_toque_trocam_o_cursor_pela_rolagem(cena: _Cena, lado: str)
         _apertar(cena, lado, set(), 255, **eixo)
     assert _rolou(cena) == (True, False), "o toque não trocou para a rolagem"
     assert _cliques(cena) >= 1, "com a rolagem alternada o gatilho parou de clicar"
+    for _ in range(3):
+        _apertar(cena, lado, set())
+    _apertar(cena, lado, {"r1"})
+    _apertar(cena, lado, {"r1"}, 255)
+    cena.limpar()
+    for _ in range(20):
+        _apertar(cena, lado, {"r1"}, 255, **eixo)
+    assert _rolou(cena) == (False, True), "com a rolagem alternada o acorde não devolveu o cursor"
+    for _ in range(3):
+        _apertar(cena, lado, set())
+    cena.limpar()
+    for _ in range(10):
+        _apertar(cena, lado, set(), **eixo)
+    assert _rolou(cena) == (True, False), "desfeito o acorde, a rolagem alternada não voltou"
     _apertar(cena, lado, {"r3"})
     _apertar(cena, lado, set())
     cena.limpar()
