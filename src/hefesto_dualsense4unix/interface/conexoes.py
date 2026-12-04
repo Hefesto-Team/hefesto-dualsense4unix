@@ -245,7 +245,7 @@ def html_das_dicas(painel: Any, icone: Callable[[str], str] = lambda _nome: "") 
     n = len(painel.visiveis)
     avisos = "".join(
         _o_cartao_da_dica(d, i, icone) for i, d in enumerate(painel.visiveis))
-    return (f'<div class="dicas"><div class="letreiro lt-n{n}" role="marquee" '
+    return (f'<div class="dicas"><div class="letreiro lt-n{n}" data-hef-volta role="marquee" '
             f'aria-label="Avisos" style="--lt-dur:{segundos_do_letreiro(painel.visiveis)}s;'
             f'--lt-n:{n}"><div class="lt-trilho">{avisos}</div></div></div>')
 
