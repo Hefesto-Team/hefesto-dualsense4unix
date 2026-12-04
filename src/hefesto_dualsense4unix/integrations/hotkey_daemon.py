@@ -30,7 +30,7 @@ Vocabulário completo dos gestos:
     PS + L3             livre: nada de fábrica, a aba Navegação lhe dá um ato
     PS + R3             o modo à direita na barra da aba Jogar, para todos os controles
     PS + Options        modo jogo
-    PS segurado 2 s     a saída: o «Suspender», ainda apertado
+    PS solto de 2 a 5 s a saída: o «Suspender»; segurado até o rádio desligar, nada
     PS segurado 10 s   desliga aquele controle (backend)
 R1, L1, R2, L2 e `dpad_left`/`dpad_right` comandam os acessórios (`gestos_dos_acessorios.py`).
 
@@ -143,6 +143,7 @@ class _Aperto:
     ps_virtual_usou: bool = False
     ps_solo_ate: float | None = None
     ps_solto_visto: bool = False
+    ps_saida_armada: bool = False
 
 
 @dataclass
@@ -303,9 +304,7 @@ class HotkeyManager:
         ps_now = PS_BUTTON in buttons
         reais = buttons
         if not lido:
-            aperto.ps_solto_visto = False
-        elif not ps_now:
-            aperto.ps_solto_visto = True
+            aperto.ps_solto_visto = aperto.ps_saida_armada = False
 
         espera_vencida: str | None = None
         if aperto.ps_solo_ate is not None and t >= aperto.ps_solo_ate:
@@ -355,6 +354,8 @@ class HotkeyManager:
         ps_event = self._observe_ps_solo(
             aperto, ps_now=ps_now, buttons=buttons, t=t, combo_fired=combo_fired, de=de
         )
+        if lido and not ps_now:
+            aperto.ps_solto_visto = True
 
         return combo_fired or ps_event or da_janela or espera_vencida
 
@@ -461,11 +462,12 @@ class HotkeyManager:
         combo_fired: str | None,
         de: str | None = None,
     ) -> str | None:
-        """Detecta o pattern press-then-release do PS sem combo, e a saída do PS segurado."""
+        """Detecta o pattern press-then-release do PS sem combo, e a saída na soltura."""
         if ps_now:
             if aperto.ps_pressed_at is None:
                 aperto.ps_pressed_at = t
-            return self._a_saida(aperto, t=t, de=de)
+                aperto.ps_saida_armada = aperto.ps_solto_visto
+            return None
 
         if aperto.ps_pressed_at is None:
             aperto.ps_combo_fired = False
@@ -475,9 +477,11 @@ class HotkeyManager:
         pressed_at = aperto.ps_pressed_at
         fired_during = aperto.ps_combo_fired
         outro_botao = aperto.ps_outro_botao
+        armada = aperto.ps_saida_armada
         aperto.ps_pressed_at = None
         aperto.ps_combo_fired = False
         aperto.ps_outro_botao = False
+        aperto.ps_saida_armada = False
 
         if fired_during:
             logger.debug(
@@ -494,6 +498,8 @@ class HotkeyManager:
             return None
 
         held_ms = (t - pressed_at) * 1000
+        if self._a_saida(armada, held_ms, de=de):
+            return "ps_saida"
         teto_ms = self.config.ps_toque_curto_teto_ms
         if teto_ms > 0 and held_ms > teto_ms:
             logger.info(
@@ -515,31 +521,22 @@ class HotkeyManager:
 
         return self._pedir_o_ps_solo(aperto, t=t, de=de, held_ms=round(held_ms, 1)) or None
 
-    def _a_saida(self, aperto: _Aperto, *, t: float, de: str | None) -> str | None:
-        """O PS de verdade segurado ``ps_saida_ms`` dispara a saída uma vez e gasta o aperto."""
+    def _a_saida(self, armada: bool, held_ms: float, *, de: str | None) -> bool:
+        """A soltura do PS entre ``ps_saida_ms`` e o desligar do rádio faz a saída; acima, nada."""
         prazo_ms = self.config.ps_saida_ms
-        pressed_at = aperto.ps_pressed_at
-        if (
-            prazo_ms <= 0
-            or pressed_at is None
-            or not aperto.ps_solto_visto
-            or aperto.ps_combo_fired
-            or aperto.ps_outro_botao
-            or (t - pressed_at) * 1000 < prazo_ms
-        ):
-            return None
-        aperto.ps_combo_fired = True
-        logger.info("ps_saida", held_ms=round((t - pressed_at) * 1000, 1), **_de(de))
+        if prazo_ms <= 0 or not armada or not prazo_ms <= held_ms < PS_DESLIGA_PELO_RADIO_MS:
+            return False
+        logger.info("ps_saida", held_ms=round(held_ms, 1), **_de(de))
         cb = self.on_saida
         if cb is None:
-            return "ps_saida"
+            return True
         try:
             result = cb()
             if asyncio.iscoroutine(result):
                 lancar_a_corrotina_do_gesto("ps_saida", result, self._tarefas, de=de)
         except Exception as exc:
             logger.warning("hotkey_callback_failed", combo="ps_saida", err=str(exc), **_de(de))
-        return "ps_saida"
+        return True
 
     def combo_buttons_active(
         self,

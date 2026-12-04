@@ -305,21 +305,42 @@ def _segurar(mgr: HotkeyManager, s: float, *, de: str = UM, t: float = 0.0,
     return t, eventos
 
 
+@pytest.mark.parametrize("segura_s", [2.05, 3.0, 4.9])
 @pytest.mark.parametrize("teto_ms", [700, 0], ids=["teto-de-fabrica", "teto-zero"])
-def test_o_ps_segurado_sai_uma_vez_aos_2_s_ainda_apertado_e_a_soltura_nao_abre_a_steam(teto_ms):
-    """D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S: o PS sozinho por 2 s faz a saída.
+def test_o_ps_solto_entre_2_s_e_o_desligar_do_radio_sai_uma_vez_e_nao_abre_a_steam(
+        teto_ms, segura_s):
+    """D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S: o PS sozinho solto de 2 a 5 s sai.
 
     Medido antes de curar (03/12/2026): o PS de 2 s e de 3 s não fazia nada, e com o teto zero o de
-    3 s abria a Steam na soltura. MORDIDAS: tirar o disparo do prazo deixa zero saídas; tirar a
-    marca do aperto usado abre a Steam na soltura com o teto zero.
+    3 s abria a Steam na soltura. A saída vem na soltura, nunca com o PS apertado. MORDIDAS: tirar
+    o disparo deixa zero saídas; a saída sem o ``return`` abre a Steam na soltura com o teto zero.
     """
     saidas = _Saidas()
     mgr = _gerente(saidas, config=HotkeyConfig(ps_toque_curto_teto_ms=teto_ms))
-    _, eventos = _segurar(mgr, 3.0)
+    _, eventos = _segurar(mgr, segura_s)
+    assert "ps_saida" not in eventos, "a saída disparou com o PS ainda apertado"
     assert saidas.de == [UM], saidas.de
-    tique = eventos.index("ps_saida")
-    assert 2.0 - TIQUE <= tique * TIQUE <= 2.0 + TIQUE, tique * TIQUE
-    assert saidas.solos == 0, "a soltura depois da saída abriu a Steam"
+    assert saidas.solos == 0, "a soltura da saída abriu a Steam"
+
+
+def test_o_ps_segurado_ate_o_radio_desligar_o_controle_nao_pausa():
+    """Quem segura o PS para desligar o controle pelo rádio não pausa o mouse e o teclado de todos.
+
+    O controle some da mão perto dos 5 s (o aperto é esquecido sem soltura), ou a última leitura
+    o mostra solto depois do limiar: nos dois casos nada pausa. MORDIDAS: a saída com o PS ainda
+    apertado pausa aos 2 s; a saída sem o teto do desligar pausa na soltura de 5,06 s.
+    """
+    saidas = _Saidas()
+    mgr = _gerente(saidas)
+    mgr.observe([], now=0.0, de=UM)
+    t = TIQUE
+    while t < 5.06:
+        assert mgr.observe(["ps"], now=t, de=UM) != "ps_saida", t
+        t += TIQUE
+    mgr.soltar_quem_saiu([])
+    assert saidas.de == [], "o controle que se desligou pausou o mouse e o teclado"
+    _segurar(mgr, 5.06, t=10.0)
+    assert saidas.de == [], "a soltura depois do desligar pausou"
 
 
 @pytest.mark.parametrize(("segura_s", "solos"), [(0.3, 1), (0.72, 0), (1.2, 0), (1.9, 0)])
@@ -401,11 +422,13 @@ def test_cada_controle_tem_o_proprio_prazo_e_o_ato_sabe_de_quem_e():
         for de in quatro:
             mgr.observe(["ps"], now=t, de=de)
         t += TIQUE
+    for de in quatro:
+        mgr.observe([], now=t, de=de)
     assert saidas.de == list(quatro), saidas.de
 
 
 def test_os_tempos_do_ps_se_cobram_entre_si():
-    """O toque curto acaba antes da saída, e a saída vem 2 s antes de o rádio desligar o controle.
+    """O toque curto acaba antes da saída, e a janela da soltura tem 3 s antes do desligar.
 
     MORDIDA: o prazo da saída em 4500 ms reprova.
     """
