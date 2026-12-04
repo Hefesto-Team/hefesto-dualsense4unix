@@ -66,8 +66,6 @@ def vale_por_jogo(manifesto: Manifesto, opcao: Opcao) -> bool:
 
 
 def caminho_do_que_vale(mod_id: str, lugares: Lugares) -> Path:
-    """O arquivo de ``HEFESTO_MOD_OPCOES``: o que vale agora, ao lado do ``opcoes.json`` da pessoa,
-    que só a janela lê e grava."""
     return pasta_da_pessoa(mod_id, lugares) / NOME_DO_QUE_VALE
 
 
@@ -78,10 +76,8 @@ def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
                    manifesto: Manifesto | None = None) -> None:
-    """Deixa o que vale agora em :func:`caminho_do_que_vale` e na cópia da pasta de dados (nada
-    no arquivo que não existe, sem o ``opcoes.json`` da pessoa): o ``opcoes.json``, com o valor do
-    ``jogo`` (sem ele, o de ``em-cena``) que o ``manifesto`` (ou o instalado) aceita por cima. O que
-    não grava é a recusa do instalador."""
+    """O ``opcoes.json`` da pessoa com o valor do ``jogo`` (sem ele, o de ``em-cena``) por cima, em
+    :func:`caminho_do_que_vale` e na cópia; o que não grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
     jogo = em_cena(mod_id, lugares) if jogo is None else jogo
     proprios = _proprios_aceitos(mod_id, jogo, lugares, manifesto)

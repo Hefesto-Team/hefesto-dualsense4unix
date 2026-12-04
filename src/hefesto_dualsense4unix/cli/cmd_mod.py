@@ -504,9 +504,8 @@ def _nome_do_molde(mod_id: str) -> str:
 
 def criar_a_pasta_da_extensao(mod_id: str, destino: Path, nome: str = "",
                               tipo: str = "processo") -> list[str]:
-    """Escreve a extensão de exemplo do ``tipo`` (:data:`ARQUIVOS_DO_MOLDE`) em ``destino`` (que
-    não existe ou está vazia) e devolve os caminhos criados. O ``hefesto_mod.py`` vai byte a byte;
-    o resto vem do molde do kit."""
+    """Escreve a extensão de exemplo do ``tipo`` em ``destino`` (vazia ou nova) e devolve os
+    caminhos criados; o ``hefesto_mod.py`` vai byte a byte, o resto vem do molde do kit."""
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT, PASTA_DO_MOLDE
     from hefesto_dualsense4unix.mods.manifesto import Manifesto
 
@@ -573,9 +572,8 @@ def _o_kit_da_pasta(pasta: Path) -> int | None:
 
 
 def os_defeitos_da_pasta(pasta: Path) -> tuple[Any, list[str]]:
-    """O manifesto da pasta (recusa com :class:`ManifestoRecusadoError`) e as frases do que a
-    pasta promete e não cumpre: o bloco ``lancador`` que o instalador recusa, o arquivo que o
-    processo abre e o kit de versão velha."""
+    """O manifesto da pasta (recusa com :class:`ManifestoRecusadoError`) e as faltas: o
+    bloco ``lancador`` que o instalador recusa, o arquivo do processo e o kit velho."""
     from hefesto_dualsense4unix.mods.instalador import InstalacaoRecusadaError, _conferir_o_lancador
     from hefesto_dualsense4unix.mods.kit import ARQUIVO_DO_KIT
     from hefesto_dualsense4unix.mods.manifesto import ler_manifesto
