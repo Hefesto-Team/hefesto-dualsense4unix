@@ -94,8 +94,7 @@ COM_O_TITULO = r"""
 MEDE_O_AR = r"""
 (function(){
   const m = document.querySelector('.miolo'), p = document.querySelector('.radio .pistas');
-  const faixa = p.querySelector('.ar-do.outros .ar-faixa.fora');
-  const linha = faixa && faixa.closest('.ar-linha');
+  const linha = p.querySelector('.ar-do.outros .ar-linha');
   return JSON.stringify({
     linha_visivel: !!(linha && linha.offsetParent),
     titulo: p.textContent.includes('Outros dispositivos sem fio'),
