@@ -1,18 +1,12 @@
-"""OS-PORTOES-NAO-ACORDAM-O-PORTAL-DO-COSMIC-01 (22/10/2026): o lar de mentira não tem portal.
+"""O lar de mentira não acorda o portal nem o gvfs da máquina, e não herda a sessão gráfica.
 
-Medido no `--rapido` de 22/10: o Chrome dos três portões de tela pedia o
-`org.freedesktop.portal.Desktop` ao D-Bus do `dbus-run-session`, que acordava o portal da
-máquina. Com o `XDG_CURRENT_DESKTOP=COSMIC` herdado, o backend do COSMIC morria oito vezes
-por portão (`NoCompositor` no journal), e o portal montava o `runtime/doc` e o `runtime/gvfs`
-do lar. A cura: o portal é um `/bin/false` no `$XDG_DATA_HOME/dbus-1/services` do lar, e o lar
-não herda a sessão gráfica da casa.
+O `servicos_sem_portal` do `rodar-a-suite.sh` é o dono dos `.service` calados (`/bin/false`) no
+`$XDG_DATA_HOME/dbus-1/services` de todo lar: o do lote sob D-Bus próprio, o de cada faixa e, por
+`--servicos-calados`, o dos portões e o das fotos (OS-PORTOES-NAO-ACORDAM-O-PORTAL-DO-COSMIC-01,
+O-LOTE-SOB-DBUS-PROPRIO-NAO-ACORDA-O-GVFS-NEM-DEIXA-A-PASTA-01).
 
-AS-PARTES-QUE-TOCAM-A-MAQUINA-NAO-ACORDAM-O-PORTAL-01 (23/10/2026): o D-Bus do fecho da suíte
-acordava o portal em 17 das 24 partes (8 pânicos por parte). O `servicos_sem_portal` do
-`rodar-a-suite.sh` é o dono dos `.service` do lar das partes leves e do `SUITE_SOB_DBUS_PROPRIO=1`.
-
-MORDIDA: arrancar uma das variáveis do `_AMBIENTE_DE_MENTIRA`, ou a chamada do
-`_lar_sem_portal`, ou o `servicos_sem_portal "$_bus"`, e a régua reprova.
+MORDIDA: arrancar uma das variáveis do `_AMBIENTE_DE_MENTIRA`, a chamada do `_lar_sem_portal`, o
+`servicos_sem_portal "$_bus"` ou um nome dos serviços calados, e a régua reprova.
 """
 
 from __future__ import annotations
@@ -31,7 +25,15 @@ SUITE = RAIZ / "scripts" / "rodar-a-suite.sh"
 FOTOS = RAIZ / "docs" / "process" / "ferramentas-da-leva" / "fecho-fotos.sh"
 
 VARIAVEIS = ("XDG_CURRENT_DESKTOP=", "WAYLAND_DISPLAY=", "GIO_USE_VFS=local")
-PORTAIS = ("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Documents")
+SERVICOS = ("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Documents",
+            "org.gtk.vfs.Daemon", "org.gtk.vfs.Metadata")
+PEDE_AO_DONO = 'scripts/rodar-a-suite.sh" --servicos-calados'
+
+
+def _cobra_os_servicos(funcao: str, onde: str) -> None:
+    for nome in SERVICOS:
+        assert nome in funcao, f"{onde}: o `{nome}` não é um `/bin/false` no lar"
+    assert "Exec=/bin/false" in funcao and "dbus-1/services" in funcao, onde
 
 
 def _cobra_o_lar(texto: str, onde: str) -> None:
@@ -39,9 +41,8 @@ def _cobra_o_lar(texto: str, onde: str) -> None:
         assert re.search(rf"(?<![A-Z_]){re.escape(variavel)}(?=[\s\"]|$)", texto, re.M), (
             f"{onde}: o lar herda a sessão gráfica da casa sem `{variavel}`"
         )
-    for portal in PORTAIS:
-        assert portal in texto, f"{onde}: o `{portal}` não é um `/bin/false` no lar"
-    assert "Exec=/bin/false" in texto and "dbus-1/services" in texto, onde
+    assert PEDE_AO_DONO in texto, (
+        f"{onde}: o lar não pede os serviços calados ao `servicos_sem_portal` do rodar-a-suite.sh")
 
 
 def test_o_ambiente_dos_portoes_nao_herda_a_sessao_grafica() -> None:
@@ -75,7 +76,9 @@ def test_o_lar_da_parte_leve_da_suite_nao_acorda_o_portal() -> None:
     assert 'servicos_sem_portal "$lar/data"' in filho.group(0), (
         "o lar da parte leve nasce sem o `servicos_sem_portal`"
     )
-    _cobra_o_lar(filho.group(0) + _servicos_da_suite(texto), "rodar-a-suite.sh")
+    _cobra_os_servicos(_servicos_da_suite(texto), "rodar-a-suite.sh")
+    for variavel in VARIAVEIS:
+        assert variavel in filho.group(0), f"o lar da parte leve herda `{variavel}`"
 
 
 PY_QUE_PEDE_O_PORTAL = """#!/usr/bin/env bash
@@ -219,8 +222,9 @@ def test_o_lar_das_fotos_nao_acorda_o_portal() -> None:
     not (shutil.which("dbus-run-session") and shutil.which("dbus-send")),
     reason="sem dbus-run-session ou dbus-send",
 )
-def test_o_bus_do_lar_recusa_acordar_o_portal(tmp_path: pathlib.Path) -> None:
-    """O `_lar_sem_portal` de verdade, num bus próprio: pedir o portal falha, e nada sobe.
+@pytest.mark.parametrize("nome", ["org.freedesktop.portal.Desktop", "org.gtk.vfs.Daemon"])
+def test_o_bus_do_lar_recusa_acordar_o_portal(tmp_path: pathlib.Path, nome: str) -> None:
+    """O `_lar_sem_portal` de verdade, num bus próprio: pedir o portal ou o gvfs falha, e nada sobe.
 
     Prova da D-2210-O-LAR-DE-MENTIRA-NAO-TEM-PORTAL.
     """
@@ -240,15 +244,17 @@ def test_o_bus_do_lar_recusa_acordar_o_portal(tmp_path: pathlib.Path) -> None:
         "GIO_USE_VFS": "local",
     }
     roteiro = (
-        f'{funcao.group(0)}\n_lar_sem_portal "$XDG_DATA_HOME"\n'
+        f'RAIZ={RAIZ}\n{funcao.group(0)}\n_lar_sem_portal "$XDG_DATA_HOME" || exit 9\n'
         "exec dbus-run-session -- dbus-send --session --print-reply "
         "--dest=org.freedesktop.DBus /org/freedesktop/DBus "
         "org.freedesktop.DBus.StartServiceByName "
-        "string:org.freedesktop.portal.Desktop uint32:0\n"
+        f"string:{nome} uint32:0\n"
     )
     feito = subprocess.run(
         ["bash", "-c", roteiro], env=ambiente, capture_output=True, text=True, timeout=60
     )
-    assert feito.returncode != 0 and "uint32 1" not in feito.stdout, (
-        "o bus do lar acordou o portal da máquina", feito.stdout, feito.stderr
+    assert feito.returncode not in (0, 9) and "uint32 1" not in feito.stdout, (
+        f"o bus do lar acordou o {nome} da máquina", feito.stdout, feito.stderr
     )
+    assert "ChildExited" in feito.stderr + feito.stdout, (
+        f"o pedido do {nome} não chegou ao `/bin/false` do lar", feito.stdout, feito.stderr)

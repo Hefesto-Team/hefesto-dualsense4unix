@@ -281,11 +281,7 @@ _AMBIENTE_DE_MENTIRA=(
   "GIO_USE_VFS=local"
 )
 _lar_sem_portal() {
-  local servicos="$1/dbus-1/services" nome
-  mkdir -p "$servicos"
-  for nome in org.freedesktop.portal.Desktop org.freedesktop.portal.Documents; do
-    printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$nome" > "$servicos/$nome.service"
-  done
+  bash "$RAIZ/scripts/rodar-a-suite.sh" --servicos-calados "$1"
 }
 
 RECIBO_DA_CORRIDA=""

@@ -10,7 +10,7 @@ Quem for acrescentar história a um módulo acrescenta aqui, na seção dele, e 
 curta: a catraca `scripts/check_docstring_longa.py` só deixa o total de linhas em docstrings de mais
 de dez linhas descer.
 
-Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar), [test_a_secao_cabe_o_painel_aberto](#test_a_secao_cabe_o_painel_aberto), [test_a_janela_estica_com_teto](#test_a_janela_estica_com_teto), [test_o_cadeado_da_moldura_nunca_sai_da_janela](#test_o_cadeado_da_moldura_nunca_sai_da_janela), [apply_game_rumble](#apply_game_rumble).
+Seções: [identity](#identity), [nivel_do_microfone](#nivel_do_microfone), [dualsense_bt_audio](#dualsense_bt_audio), [external_mask](#external_mask), [bt_mic](#bt_mic), [ControllerOverrides](#controlleroverrides), [frases_banidas](#frases_banidas), [a_ponte_em_fatias_no_ar](#a_ponte_em_fatias_no_ar), [test_a_secao_cabe_o_painel_aberto](#test_a_secao_cabe_o_painel_aberto), [test_a_janela_estica_com_teto](#test_a_janela_estica_com_teto), [test_o_cadeado_da_moldura_nunca_sai_da_janela](#test_o_cadeado_da_moldura_nunca_sai_da_janela), [apply_game_rumble](#apply_game_rumble), [test_o_lar_de_mentira_nao_acorda_o_portal](#test_o_lar_de_mentira_nao_acorda_o_portal).
 
 ## identity
 
@@ -3177,3 +3177,24 @@ A docstring antiga, movida para cá em 04/12/2026 (a do código ficou com o cont
     `core/acoes_de_botao.botoes_calados()`; `None` aqui quer dizer "ninguém
     informou", e é o contrato de antes byte a byte.
 
+## test_o_lar_de_mentira_nao_acorda_o_portal
+
+`tests/unit/test_o_lar_de_mentira_nao_acorda_o_portal.py (docstring do módulo)`. O lar de mentira não acorda o portal nem o gvfs; em 04/12/2026 os serviços calados ganharam um dono só (O-LOTE-SOB-DBUS-PROPRIO-NAO-ACORDA-O-GVFS-NEM-DEIXA-A-PASTA-01).
+
+~~~~text
+OS-PORTOES-NAO-ACORDAM-O-PORTAL-DO-COSMIC-01 (22/10/2026): o lar de mentira não tem portal.
+
+Medido no `--rapido` de 22/10: o Chrome dos três portões de tela pedia o
+`org.freedesktop.portal.Desktop` ao D-Bus do `dbus-run-session`, que acordava o portal da
+máquina. Com o `XDG_CURRENT_DESKTOP=COSMIC` herdado, o backend do COSMIC morria oito vezes
+por portão (`NoCompositor` no journal), e o portal montava o `runtime/doc` e o `runtime/gvfs`
+do lar. A cura: o portal é um `/bin/false` no `$XDG_DATA_HOME/dbus-1/services` do lar, e o lar
+não herda a sessão gráfica da casa.
+
+AS-PARTES-QUE-TOCAM-A-MAQUINA-NAO-ACORDAM-O-PORTAL-01 (23/10/2026): o D-Bus do fecho da suíte
+acordava o portal em 17 das 24 partes (8 pânicos por parte). O `servicos_sem_portal` do
+`rodar-a-suite.sh` é o dono dos `.service` do lar das partes leves e do `SUITE_SOB_DBUS_PROPRIO=1`.
+
+MORDIDA: arrancar uma das variáveis do `_AMBIENTE_DE_MENTIRA`, ou a chamada do
+`_lar_sem_portal`, ou o `servicos_sem_portal "$_bus"`, e a régua reprova.
+~~~~
