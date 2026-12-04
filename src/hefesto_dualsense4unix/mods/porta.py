@@ -1239,8 +1239,7 @@ TAMANHO_DA_CHAVE_DOS_APELIDOS = 32
 
 
 def _achadores(padrao: bytes) -> tuple[re.Pattern[bytes], re.Pattern[bytes]]:
-    """O achador da linha sem barra invertida e o da linha que tem alguma: o segundo consome
-    cada escape do JSON inteiro, e a troca nunca começa no meio de um."""
+    """O achador da linha sem escape e o da que tem: o segundo consome cada escape inteiro."""
     return re.compile(padrao), re.compile(padrao + b"|" + _ESCAPE)
 
 
@@ -1248,16 +1247,14 @@ _SO_O_ENDERECO = _achadores(_ENDERECO)
 
 
 def sem_endereco(linha: bytes) -> bytes:
-    """A linha que vai a quem não se apresentou: não há extensão para apelidar, e todo trecho
-    com forma de endereço sai como :data:`APELIDO_SEM_EXTENSAO`."""
+    """A linha a quem não se apresentou: todo endereço sai como :data:`APELIDO_SEM_EXTENSAO`."""
     marca = APELIDO_SEM_EXTENSAO.encode()
     return _SO_O_ENDERECO[b"\\" in linha].sub(
         lambda achado: marca if achado.lastgroup else achado.group(), linha)
 
 
 def chave_dos_apelidos(caminho: Path) -> bytes:
-    """A chave da casa para os apelidos, em ``caminho`` (``0600``): nasce na primeira vez e
-    sobrevive ao reinício. A que não se lê inteira dá lugar a uma nova."""
+    """A chave dos apelidos em ``caminho`` (``0600``): nasce uma vez e se refaz se não se lê."""
     try:
         chave = caminho.read_bytes()
         if len(chave) == TAMANHO_DA_CHAVE_DOS_APELIDOS:
@@ -1279,12 +1276,9 @@ def chave_dos_apelidos(caminho: Path) -> bytes:
 
 
 class Apelidos:
-    """O apelido estável de cada controle, um por extensão: o HMAC-SHA256 do ``uniq`` com a chave
-    da casa e o id da extensão. A extensão conhece só o apelido, e a porta traduz de volta o
-    que chega da extensão. ``""``, ``"todos"`` e o que já é apelido passam como estão.
-
-    Nada do que sai leva o controle: :meth:`na_linha` troca o ``uniq`` de todo controle que a
-    porta já viu e todo trecho com forma de endereço, onde estiverem na linha."""
+    """O apelido estável de cada controle, por extensão: HMAC-SHA256 do ``uniq``, da chave e do
+    id. A porta traduz de volta o que chega; ``""``, ``"todos"`` e apelidos passam como estão, e
+    :meth:`na_linha` tira da linha todo controle já visto e todo trecho com forma de endereço."""
 
     def __init__(self, chave: bytes | Callable[[], bytes],
                  controles: Callable[[], Sequence[str]] = tuple) -> None:
@@ -1309,8 +1303,7 @@ class Apelidos:
         return PREFIXO_DO_APELIDO + marca.hexdigest()[:20]
 
     def _reler(self) -> None:
-        """Junta os controles de agora aos que a porta já viu (só controle de verdade entra) e
-        refaz o achador quando chega um ``uniq`` sem forma de endereço."""
+        """Junta os controles de agora aos já vistos e refaz o achador dos sem forma de endereço."""
         self._lido_em = time.monotonic()
         try:
             agora = [u for u in self._controles() if isinstance(u, str)
@@ -1331,9 +1324,8 @@ class Apelidos:
         ) if soltos else _SO_O_ENDERECO
 
     def uniq_de(self, mod_id: str, apelido: str) -> str:
-        """O ``uniq`` do apelido, achado pelos controles que a porta já viu (o que a extensão
-        guardou antes do reinício também). Só os controles de verdade entram na volta: o texto
-        que a extensão põe num campo ``uniq`` não a faz crescer."""
+        """O ``uniq`` do apelido, pelos controles já vistos (o guardado antes do reinício também);
+        o texto que a extensão põe num ``uniq`` não faz a volta crescer."""
         if not apelido.startswith(PREFIXO_DO_APELIDO):
             return apelido
         if (mod_id, apelido) not in self._de_volta:
@@ -1343,8 +1335,7 @@ class Apelidos:
         return self._de_volta.get((mod_id, apelido), apelido)
 
     def _apelido(self, mod_id: str, texto: str) -> bytes:
-        """O apelido de ``texto`` como entra na linha. O endereço em outra caixa é o do controle
-        que a porta já viu; só o apelido de controle de verdade fica guardado."""
+        """O apelido de ``texto`` na linha; só o de controle já visto (em qualquer caixa) fica."""
         uniq = self._conhecidos.get(texto.lower())
         if uniq is None:
             return json.dumps(self.de(mod_id, texto), ensure_ascii=False)[1:-1].encode()
@@ -1353,10 +1344,8 @@ class Apelidos:
         return self._apelidados[(mod_id, uniq)]
 
     def na_linha(self, mod_id: str, linha: bytes) -> bytes:
-        """A linha JSON que vai à extensão sem o controle: o valor de cada ``"uniq"``, o ``uniq``
-        de cada controle que a porta já viu (em valor, item de lista, chave ou texto) e todo
-        trecho com forma de endereço saem como o apelido desta extensão. Os controles são
-        relidos a cada :data:`VALIDADE_DOS_CONTROLES_S`."""
+        """A linha à extensão com todo ``uniq``, controle já visto e endereço trocados pelo apelido;
+        os controles se releem a cada :data:`VALIDADE_DOS_CONTROLES_S`."""
         if time.monotonic() - self._lido_em > VALIDADE_DOS_CONTROLES_S:
             self._reler()
 
@@ -3554,11 +3543,10 @@ def topicos_de_todo_controle_no_servico(
 def entradas_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
     """O tópico ``entradas`` do tique: os analógicos, os gatilhos e os dedos de cada controle.
 
-    O dono do posto entra com ``estado_do_posto`` (o ``ControllerState`` do tique, ou ``None``
-    sem leitura); os outros, com as fontes dos atalhos (``poll.entradas_de_cada_controle``). Os
-    dedos são os que o ``SensorHub`` já lê (``toque_visto``, sem demanda nem grab); o leitor de
-    toque vive pela tela ou pela extensão que pediu os dedos (``pedir_os_dedos``). Vale em todo
-    modo, inclusive o Nativo. Sem extensão que assine ``entradas``, não lê nada. Nunca levanta.
+    O posto entra com ``estado_do_posto`` (o ``ControllerState`` do tique, ou ``None``); os
+    outros, pelas fontes dos atalhos (``poll.entradas_de_cada_controle``). Os dedos são os do
+    ``SensorHub`` (``toque_visto``); o leitor de toque vive pela tela ou por ``pedir_os_dedos``.
+    Todo modo, o Nativo também; sem quem assine ``entradas``, não lê nada. Nunca levanta.
     """
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.le_as_entradas():
@@ -3666,12 +3654,10 @@ def _dedos(hub: Any, uniq: str | None) -> tuple[tuple[float, float], ...]:
 def movimento_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
     """O tópico ``movimento`` do tique: o giroscópio e o acelerômetro de cada controle.
 
-    Os controles são os da mesa (``alvos_conectados``, sem E/S) e o dono do posto. Só com
-    extensão inscrita em ``movimento`` o serviço pede o leitor de movimento de cada um
-    (``pedir_o_movimento``, sem o touchpad e sem grab) e lê o que ele já vê
-    (``movimento_visto``). Os dois ramos do laço chamam daqui: vale em todo modo, inclusive o
-    Nativo e a pausa. ``estado_do_posto`` dá o transporte do posto quando o backend não o diz.
-    Nunca levanta: o tique segue.
+    Os controles são os da mesa (``alvos_conectados``) e o dono do posto. Só com extensão em
+    ``movimento`` o serviço pede o leitor de cada um (``pedir_o_movimento``, sem touchpad nem
+    grab) e lê o que ele vê (``movimento_visto``), nos dois ramos do laço: todo modo, o Nativo e
+    a pausa. ``estado_do_posto`` dá o transporte que o backend não diz. Nunca levanta.
     """
     porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
     if not isinstance(porta, Porta) or not porta.le_o_movimento():
