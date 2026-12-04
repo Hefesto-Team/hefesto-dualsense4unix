@@ -16,6 +16,8 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
+from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
+
 ID_DA_CAIXA = "hef-atualizacoes"
 ORDEM_NA_TELA = ("hefesto", "proton", "bluetooth", "som", "portal", "gdk", "python", "nvidia",
                  "kernel", "dkms", "sistema", "mangohud", "umu")
@@ -39,7 +41,7 @@ GLIFO_DA_REINSTALACAO = "↻"
 ATUALIZADO, NOVA_VERSAO, ESPERANDO, APLICANDO, FALHOU, NA_FILA, A_REVISAR, SEM_REDE = (
     "Atualizado", "Nova versão", "Esperando", "Aplicando", "Falhou", "Na fila", "A revisar",
     "Sem rede")
-GLIFO = {"ok": "✓", "nova": "↑", "esperando": "◷", "aplicando": "●", "falhou": "!",
+GLIFO = {"ok": "✓", "nova": "↑", "esperando": "◷", "aplicando": "", "falhou": "!",
          "fila": "○", "revisar": "!", "sem-rede": "?"}
 ESTADO_DO_MAPA = {"nova": ("nova", NOVA_VERSAO), "em_dia": ("ok", ATUALIZADO),
                   "revisar": ("revisar", A_REVISAR), "sem_rede": ("sem-rede", SEM_REDE)}
@@ -89,7 +91,7 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .tn-x{margin-left:auto;width:26px;height:26px;border-radius:6px;cursor:pointer;
   border:1px solid var(--border-forte);color:var(--fg);font-size:14px;background:transparent;
   display:flex;align-items:center;justify-content:center}
-.hef-atualiza .tn-x:hover{border-color:var(--red);color:var(--red)}
+.hef-atualiza .tn-x:hover{border-color:var(--orange);color:var(--orange)}
 .hef-atualiza .tn-corpo{padding:11px 18px 14px;display:flex;flex-direction:column;gap:10px;
   min-height:0;overflow-y:auto}
 .hef-atualiza .tn-rod{display:flex;align-items:center;gap:10px;padding:12px 18px 16px;flex:none;
@@ -106,8 +108,8 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
   color:var(--app-bg)}
 .hef-atualiza .btn.amarelo-padrao{border-color:var(--yellow);color:var(--yellow)}
 .hef-atualiza .btn.amarelo-padrao:hover{background:rgba(241,250,140,.08)}
-.hef-atualiza .btn.borda-vermelha{border-color:var(--red);color:var(--red)}
-.hef-atualiza .btn.borda-vermelha:hover{background:rgba(255,85,85,.08)}
+.hef-atualiza .btn.borda-laranja{border-color:var(--orange);color:var(--orange)}
+.hef-atualiza .btn.borda-laranja:hover{background:rgba(255,184,108,.08)}
 .hef-atualiza .btn .n{font-family:'JetBrains Mono',monospace;font-size:12px}
 .hef-atualiza .tn-cx.mapa{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
 .hef-atualiza .tn-cx.larga{width:min(760px,calc(100vw - 32px))}
@@ -142,7 +144,7 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .mp-s.revisar,.hef-atualiza .mp-s.falhou{background:var(--orange);
   color:var(--app-bg)}
 .hef-atualiza .mp-s.esperando{color:var(--yellow);box-shadow:inset 0 0 0 1.5px var(--yellow)}
-.hef-atualiza .mp-s.aplicando{color:var(--cyan);box-shadow:inset 0 0 0 1.5px var(--cyan)}
+.hef-atualiza .mp-s.aplicando{width:20px;height:20px;margin:1px}
 .hef-atualiza .mp-s.fila,.hef-atualiza .mp-s.sem-rede{color:var(--texto-mudo);
   box-shadow:inset 0 0 0 1.5px var(--border-forte)}
 .hef-atualiza .mp-l.nova .mp-i{color:var(--purple);
@@ -190,7 +192,7 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
 .hef-atualiza .registro{min-height:240px;max-height:360px;overflow:auto;margin:0;padding:8px 10px;
   font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--fg);white-space:pre-wrap;
   border:1px solid var(--border-sutil);border-radius:6px;background:var(--app-bg)}
-"""
+""" + folha_do_giro(".hef-atualiza .mp-s.aplicando")
 
 JS_DA_CAIXA = """(function(css, corpo, id){
   var raiz = document.getElementById(id);
@@ -501,7 +503,7 @@ def html_da_pergunta_do_reinicio() -> str:
             f'<div class="tn-corpo"><span>{O_QUE_O_REINICIO_FECHA}</span></div>'
             '<div class="tn-rod"><button class="btn" '
             'data-gesto="atualizacoes-nao-reiniciar">Agora não</button>'
-            '<button class="btn borda-vermelha empurra" '
+            '<button class="btn borda-laranja empurra" '
             'data-gesto="atualizacoes-confirmar-o-reinicio">Reiniciar</button></div></div>')
 
 
@@ -532,11 +534,11 @@ def html_do_andamento(andamento: dict[str, Any], *, rodando: bool, parando: bool
         botoes.append(f'<button class="btn{empurra}" data-gesto="atualizacoes-continuar">'
                       'Continuar</button>')
     elif oferece_o_reinicio(andamento, rodando=rodando, pede_reinicio=pede_reinicio):
-        botoes.append(f'<button class="btn borda-vermelha{empurra}" '
+        botoes.append(f'<button class="btn borda-laranja{empurra}" '
                       f'data-gesto="atualizacoes-reiniciar-o-computador"{_dica(pede_reinicio)}>'
                       f'{ROTULO_DO_REINICIO}</button>')
     if rodando:
-        botoes.append(f'<button class="btn borda-vermelha{empurra}" '
+        botoes.append(f'<button class="btn borda-laranja{empurra}" '
                       f'data-gesto="atualizacoes-parar"{" disabled" if parando else ""}>'
                       f'{PARANDO if parando else "Parar"}</button>')
     titulo = f"Atualizações · {PARADA}" if parada else "Atualizações"
