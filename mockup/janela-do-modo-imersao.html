@@ -725,7 +725,7 @@
 #mod-janela .mj-abas > input:checked + label { color:var(--purple);border-bottom-color:var(--purple) }
 #mod-janela .mj-aba-chave { display:inline-flex;align-items:center;margin-left:2px }
 #mod-janela .mj-abas > label:has(.mj-bolinha:not(.on)) { opacity:.6 }
-.mj-bolinha { display:grid;place-items:center;width:18px;height:24px;cursor:pointer }
+.mj-bolinha { display:grid;place-items:center;width:24px;height:24px;margin:0 -3px;cursor:pointer }
 .mj-bolinha::before { content:"";width:8px;height:8px;border-radius:50%;background:var(--texto-mudo);
   box-shadow:0 0 0 3px transparent }
 .mj-bolinha:hover::before { box-shadow:0 0 0 3px var(--border-forte) }
@@ -762,6 +762,7 @@
   font-size:12px;white-space:nowrap }
 #mod-janela .btn.mj-acao.forte { height:32px;padding:0 16px;background:var(--purple);border-color:var(--purple);color:#1e1f29;
   font-weight:700 }
+#mod-janela .btn.mj-acao.forte.apagado { background:transparent;border-color:var(--border-sutil);color:var(--fg) }
 #mod-janela .btn.mj-acao.armada { border-color:var(--red);color:var(--red) }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada { height:24px;padding:0 8px;gap:4px;font-size:11px;flex:none }
 #mod-janela .ap.mj-ap-linha .btn.mj-acao.armada > svg { display:none }
