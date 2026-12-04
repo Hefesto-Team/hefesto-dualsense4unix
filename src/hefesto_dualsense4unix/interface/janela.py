@@ -285,13 +285,10 @@ button:active {
 
 
 def css_da_cor_da_barra(folha_do_tema: str) -> str:
-    """A barra da janela nas cores da interface, com e sem tema: o fundo é o ``--panel``, a letra o
-    ``--fg`` e, fora de foco, os botões o ``--texto-mudo`` (do tema, senão da casa).
-
-    Decisão de 01/11/2026 (O-GERENCIADOR-DE-TEMA-NASCE-LIGADO-E-VESTE-OS-BOTOES-DA-JANELA-01): sem
-    tema, a barra veste a casa, e não a cor da sessão de 20/10/2026, porque com a sessão clara a
-    letra da casa sumia no fundo claro. Vazio só sem cor legível.
-    """
+    """A barra nas cores da interface: fundo ``--panel``, letra ``--fg``, botões fora de foco
+    ``--texto-mudo``, do tema, senão da casa, e não da sessão, cuja cor clara sumia a letra
+    (O-GERENCIADOR-DE-TEMA-NASCE-LIGADO-E-VESTE-OS-BOTOES-DA-JANELA-01, 01/11/2026). Vazio só sem
+    cor legível."""
     tokens = _tema_das_mods.tokens_da_folha(folha_do_tema) if folha_do_tema else {}
     casa = _tokens_da_casa_ou_nada()
     fundo = tokens.get("--panel") or casa.get("--panel")
@@ -854,14 +851,7 @@ class PonteDaTela:
 
 
 class GiroDaEspera:
-    """O giratório da espera, pintado pelo GTK por cima do WebView: da carga até a
-    primeira pintura da página (O-GIRATORIO-DA-ESPERA-E-PINTADO-PELO-GTK-01).
-
-    Na espera, o processo da página está ocupado com a primeira pintura e não produz quadro: o
-    giratório do CSS nunca aparecia (medido em 04/12/2026, nenhum quadro entre 564 e 821 ms). O
-    desenho, o tamanho, o centro e o atraso são os de `movimento_da_casa`; sem animação no GTK
-    («reduzir movimento»), ele fica parado.
-    """
+    """O giratório da espera, pintado pelo GTK sobre o WebView até a primeira pintura da página."""
 
     def __init__(self, view: Any, chave: str = DIRECAO_DA_CASA) -> None:
         from gi.repository import GdkPixbuf
@@ -887,12 +877,10 @@ class GiroDaEspera:
         self._desde = 0.0
 
     def armar(self) -> None:
-        """A carga começou: o giratório aparece se a primeira pintura passar do atraso."""
         self.soltar()
         self._armado = GLib.timeout_add(ATRASO_DO_GIRO_MS, self._mostrar)
 
     def soltar(self) -> None:
-        """A página pintou (ou a janela some): o giratório sai."""
         if self._armado:
             GLib.source_remove(self._armado)
             self._armado = 0
@@ -924,7 +912,6 @@ class GiroDaEspera:
         return bool(ajustes is None or ajustes.get_property("gtk-enable-animations"))
 
     def angulo(self, agora: float) -> float:
-        """O ângulo do giro em `agora` (segundos do relógio monotônico)."""
         if not self._gira():
             return 0.0
         return 2 * math.pi * (((agora - self._desde) * 1000) % self._ms) / self._ms
