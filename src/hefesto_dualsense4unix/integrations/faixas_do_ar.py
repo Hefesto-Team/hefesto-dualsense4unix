@@ -1,26 +1,19 @@
 """faixas_do_ar.py — a régua de 79 canais, UMA FAIXA POR APARELHO (o modelo, sem HTML).
 
-AS-FAIXAS-DIZEM-QUEM-BRIGA-COM-CADA-APARELHO-01 (04/10/2026), o desenho 1 que o usuário aprovou.
-A régua de cima vale para todas as linhas: os mesmos 79 canais, do mesmo tamanho.
+AS-FAIXAS-DIZEM-QUEM-BRIGA-COM-CADA-APARELHO-01 (04/10/2026). Os mesmos 79 canais em toda linha.
 
-* **Pintado é o canal bom**, na cor do aparelho. O buraco é o canal perdido, e nele fica a
-  MARCA de quem briga ali: se o aparelho B ocupa a faixa x do aparelho A, nas faixas dos
-  DOIS aparece, naquele trecho, a cor do outro (A mostra a cor de B; B mostra a cor de A).
-* **O dono do canal perdido sai por atribuição** (nada no HCI nem no vendor lê «quem
-  ocupa»): a banda do Wi-Fi conectado em 2,4 GHz, a banda descoberta de um receptor 2.4G,
-  e o resto é «ruído sem dono».
-* **Ausência é resposta**: aparelho sem mapa lido diz «não se mede agora», e enlace de baixa
-  energia (LE) diz «divide o rádio do adaptador dele» — o comando que lê o mapa LE exige
-  ``CAP_NET_RAW`` (a tabela do ``hci_sec_filter`` acaba no OGF 5), e este produto não pede root.
+* **Pintado é o canal bom**, na cor do aparelho; o buraco é o canal perdido, com a MARCA de quem
+  briga ali, nas faixas dos DOIS aparelhos (A mostra a cor de B; B mostra a cor de A).
+* **O dono do canal perdido sai por atribuição** (nada no HCI lê «quem ocupa»): a banda do Wi-Fi
+  em 2,4 GHz, a de um receptor 2.4G descoberto, e o resto é ruído dito pela origem
+  (O-RUIDO-DO-RADIO-DIZ-DE-ONDE-VEM-01, 04/12/2026).
+* **Ausência é resposta**: sem mapa lido, «não se mede agora»; o enlace LE «divide o rádio do
+  adaptador dele» (ler o mapa LE exige ``CAP_NET_RAW``, e o produto não pede root).
 * **O enlace LE mostra os 40 canais dele, «não medidos»** (O-ACESSORIO-SEM-TIPO-GANHA-CATEGORIA-
-  E-SINAL-NA-CONEXOES-01, a opção 1, escolhida pelo usuário em 09/10/2026): o canal LE ``k`` mora
-  em 2402 + 2k MHz, duas células da régua de 79, e os três de anúncio ficam marcados. Nenhum
-  canal é pintado como bom ou perdido: o mapa do adaptador nunca passa por mapa do aparelho. O
-  sinal medido do enlace vira o selo :data:`SINAL`, que diz o número e não julga (os limiares
-  do DualSense não valem para outro aparelho).
+  E-SINAL-NA-CONEXOES-01, 09/10/2026): o canal ``k`` mora em 2402 + 2k MHz, duas células, os três
+  de anúncio marcados; o sinal vira o selo :data:`SINAL`, que diz o número e não julga.
 
-Este módulo é puro: entra o que a cena sabe, sai a linha de cada aparelho com as 79 células.
-Quem desenha é a aba 08 (``a08_conexoes.html_dos_canais``).
+Puro: entra o que a cena sabe, sai cada linha com as 79 células; quem desenha é a aba 08.
 """
 
 from __future__ import annotations
@@ -302,8 +295,7 @@ def faixa_do_canal_do_wifi(canal: int) -> frozenset[int]:
 
 
 def _redes_com_a_forma(sem_dono: frozenset[int]) -> dict[int, int]:
-    """``{canal do BT: canal do Wi-Fi}`` dos blocos de ruído com a largura de uma rede de 20 MHz,
-    do bloco mais cheio para o menos, sem dois blocos se cruzarem."""
+    """``{canal do BT: canal do Wi-Fi}`` dos blocos de ruído com a forma de uma rede de 20 MHz."""
     cheios = sorted(
         ((len(faixa_do_canal_do_wifi(n) & sem_dono) / len(faixa_do_canal_do_wifi(n)), n)
          for n in CANAIS_DO_WIFI_EM_2_4_GHZ), reverse=True)
@@ -318,17 +310,13 @@ def _redes_com_a_forma(sem_dono: frozenset[int]) -> dict[int, int]:
 
 def _origens_do_ruido(grupos: Sequence[tuple[Adaptador, tuple[Linha, ...]]]) -> dict[
         tuple[str, int], str]:
-    """``{(adaptador, canal): dono}`` do ruído: o bloco com a forma de uma rede Wi-Fi, o canal
-    que todo adaptador medido evita (o ambiente) e o que só um evita (perto dele).
-
-    Com um adaptador medido só, não há com quem comparar: fica só a forma do Wi-Fi.
-    """
+    """``{(adaptador, canal): dono}`` do ruído: forma de Wi-Fi, do ambiente ou local."""
     sem_dono: dict[str, frozenset[int]] = {}
     for ad, linhas in grupos:
-        canais = {c.canal for ln in linhas for c in ln.celulas
-                  if c.estado == PERDIDO and c.dono == RUIDO}
+        perdidos = frozenset(c.canal for ln in linhas for c in ln.celulas
+                             if c.estado == PERDIDO and c.dono == RUIDO)
         if any(c.estado in (BOM, PERDIDO) for ln in linhas for c in ln.celulas):
-            sem_dono[ad.id] = frozenset(canais)
+            sem_dono[ad.id] = perdidos
     if not sem_dono:
         return {}
     de_todos = frozenset.intersection(*sem_dono.values())
@@ -360,8 +348,7 @@ def _com_a_origem_do_ruido(ad: Adaptador, linha: Linha,
 
 
 def montar(adaptadores: Iterable[Adaptador], ocupantes: Iterable[Ocupante]) -> Regua:
-    """As linhas de todos os aparelhos, com a briga cruzada nos dois sentidos e o ruído sem dono
-    dito pela origem (:func:`_origens_do_ruido`)."""
+    """As linhas de todos os aparelhos, com a briga cruzada e o ruído dito pela origem."""
     ocupantes = tuple(ocupantes)
     adaptadores = tuple(adaptadores)
     grupos = []
