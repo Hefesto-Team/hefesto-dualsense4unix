@@ -33,6 +33,8 @@ UNITS_DE_PACOTE: tuple[str, ...] = (
 )
 
 _BIN_NATIVO = f"%h/.local/bin/{NOME_DO_PRODUTO}"
+_PALAVRA_DO_BIN_NATIVO = re.compile(re.escape(_BIN_NATIVO) + r"(\S*)")
+_PALAVRA_SEM_ASPA = re.compile(r"[A-Za-z0-9_./+:,=@-]+")
 _MARCADOR = re.compile(r"__[A-Z][A-Z_]*__")
 _CAMINHO_DO_NATIVO = "%h/.local/"
 
@@ -53,14 +55,23 @@ def sobras(texto: str) -> list[str]:
     return achadas
 
 
+def _palavra_da_unit(palavra: str) -> str:
+    if _PALAVRA_SEM_ASPA.fullmatch(palavra):
+        return palavra
+    for sinal, escrito in (("\\", "\\\\"), ('"', '\\"'), ("%", "%%"), ("$", "$$")):
+        palavra = palavra.replace(sinal, escrito)
+    return f'"{palavra}"'
+
+
 def renderizar(texto: str, *, bin_dir: str | Path, python: str | Path) -> str:
     """Veste o modelo: os binários em `bin_dir` e o Python em `python`.
 
     O prefixo `%h/.local/bin/hefesto-dualsense4unix` casa o CLI e o `-gui`.
     """
     base = str(bin_dir).rstrip("/") or "/"
-    saida = texto.replace(_BIN_NATIVO, f"{base}/{NOME_DO_PRODUTO}".replace("//", "/"))
-    saida = saida.replace("__PYTHON__", str(python))
+    produto = f"{base}/{NOME_DO_PRODUTO}".replace("//", "/")
+    saida = _PALAVRA_DO_BIN_NATIVO.sub(lambda m: _palavra_da_unit(produto + m.group(1)), texto)
+    saida = saida.replace("__PYTHON__", _palavra_da_unit(str(python)))
     restos = sobras(saida)
     if restos:
         raise UnitComMarcadorSobrandoError(
