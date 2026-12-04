@@ -1,4 +1,4 @@
-"""O «Reiniciar o computador» do fim da fila só abre a pergunta; o «Reiniciar» da pergunta reinicia.
+"""O «Reiniciar agora» do fim da fila só abre a pergunta; o «Reiniciar» da pergunta reinicia.
 
 O-REINICIAR-O-COMPUTADOR-PEDE-CONFIRMACAO-E-DIZ-O-QUE-REINICIA-01 (20/11/2026). O lar é
 ``tmp_path`` com ``XDG_*`` desviados; o andamento é um fim que trocou o kernel, e o
@@ -83,8 +83,8 @@ def test_o_primeiro_clique_so_abre_a_pergunta(comandos: list[list[str]]) -> None
     """D-2011-O-REINICIAR-O-COMPUTADOR-PEDE-CONFIRMACAO: o primeiro clique só pergunta."""
     _fim()
     corpo = gestos.conteudo(None)
-    assert f'data-gesto="{ABRE}"' in corpo and ">Reiniciar o computador</button>" in corpo
-    assert "Reiniciar agora" not in corpo and not _a_pergunta_aberta(corpo)
+    assert f'data-gesto="{ABRE}"' in corpo and f">{tela.REINICIAR_AGORA}</button>" in corpo
+    assert not _a_pergunta_aberta(corpo)
     _gesto(ABRE)
     assert comandos == []
     corpo = gestos.conteudo(None)
