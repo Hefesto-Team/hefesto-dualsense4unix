@@ -752,6 +752,7 @@ class Daemon:
     _hotkey_manager: Any = None
     _emulation_suppressed: bool = False
     _tabela_no_jogo: Any = None
+    _motor_de_uma_mao: Any = None
     _arranjo_do_perfil: str | None = None
     _arranjo_lido_no_arme: tuple[Any, tuple[Any, ...]] | None = None
     _teclado_so_no_jogo: bool = False
@@ -1022,6 +1023,13 @@ class Daemon:
                 with contextlib.suppress(Exception):
                     tabela_no_jogo.fechar()
                 self._tabela_no_jogo = None
+            from hefesto_dualsense4unix.core import uma_mao
+
+            uma_mao.UMA_MAO.soltar(motivo=uma_mao.SOLTOU_PELO_LACO)
+            motor_de_uma_mao, self._motor_de_uma_mao = self._motor_de_uma_mao, None
+            if motor_de_uma_mao is not None:
+                with contextlib.suppress(Exception):
+                    motor_de_uma_mao.fechar()
             big_picture = self._big_picture
             if big_picture is not None:
                 with contextlib.suppress(Exception):
@@ -4633,6 +4641,10 @@ class Daemon:
             current_buttons = state.buttons_pressed
 
             grace_passed = tick_started >= self._input_ready_at
+            from hefesto_dualsense4unix.daemon.subsystems.mouse import atender_a_uma_mao
+
+            with passos.isolado("uma_mao"):
+                atender_a_uma_mao(self, grace_passed and not self._paused)
             gamepad_dispatched = False
             if grace_passed and self._gamepad_device is not None:
                 with passos.isolado("pad"):
@@ -4723,12 +4735,16 @@ class Daemon:
 
             with passos.isolado("foco_da_supressao"):
                 self.seguir_o_foco_na_supressao()
-            emu_active = not self._emulation_suppressed and uso_geral_vale(self)
+            from hefesto_dualsense4unix.core.uma_mao import UMA_MAO
             from hefesto_dualsense4unix.daemon.subsystems.mouse import (
                 botoes_com_os_gatilhos,
                 botoes_para_o_teclado,
                 despachar_no_jogo,
             )
+
+            com_uma_mao = UMA_MAO.vale() is not None
+            emu_active = (
+                not self._emulation_suppressed and uso_geral_vale(self) and not com_uma_mao)
 
             emu_buttons = botoes_com_os_gatilhos(emu_buttons, emu_l2, emu_r2)
             alimentar_o_desktop(emu_active and not gamepad_dispatched)
@@ -4787,14 +4803,17 @@ class Daemon:
                 if self._keyboard_device is not None:
                     with passos.isolado("teclado"):
                         no_teclado = botoes_para_o_teclado(self, emu_buttons)
-                        if not emu_active:
+                        if com_uma_mao:
+                            self._prime_keyboard_emulation(no_teclado)
+                        elif not emu_active:
                             self._dispatch_so_a_saida_do_modo_jogo(no_teclado)
                         elif self._teclado_so_no_jogo:
                             self._prime_keyboard_emulation(no_teclado)
                         else:
                             self._dispatch_keyboard_emulation(no_teclado)
 
-            despachar_no_jogo(self, state, emu_buttons, no_jogo=gamepad_dispatched)
+            despachar_no_jogo(
+                self, state, emu_buttons, no_jogo=gamepad_dispatched, gatilhos=(emu_l2, emu_r2))
 
             from hefesto_dualsense4unix.daemon.subsystems.poll import observar_os_atalhos
 

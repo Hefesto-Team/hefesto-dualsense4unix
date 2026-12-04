@@ -159,6 +159,10 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Saber o volume do som que toca no computador, sem receber o áudio."
     ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
+    "pedir:uma_mao": (
+        "Mover o cursor, clicar e apertar teclas no computador pelos botões do controle, e "
+        "deixar o controle parado para o jogo, só enquanto a extensão pede."
+    ),
     "escrever:luz": "Mudar a cor da luz de um controle.",
     "escrever:vibracao": "Fazer um controle vibrar e deixar a vibração dele mais fraca.",
     "escrever:gatilho": "Mudar a resistência dos gatilhos de um controle.",

@@ -1,0 +1,768 @@
+"""O motor de uma mão: o pedido ``uma_mao.ligar`` da porta vira cursor, clique e tecla num par
+privado de mouse e teclado, cala o controle para o jogo e solta tudo quando deixa de valer
+(O-MOTOR-DE-UMA-MAO-CLICA-MOVE-E-CALA-O-CONTROLE-PELA-PORTA-01).
+
+O ``uinput`` é de mentira e grava o que cada aparelho emite; o relógio é injetado. O leitor de
+cada régua é o evento gravado. MORDIDAS (03/12/2026): a porta sem conferir a permissão; o eixo
+da outra mão; o reflexo por translação; a linha omitida sem ``__NADA__``; a conta pela fase e o
+ritmo fixo; o repouso sem a pergunta e sem a causa; a soltura sem a linha da porta e sem o prazo.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import random
+import sys
+import time
+import types
+from collections.abc import Awaitable, Callable, Iterator
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from hefesto_dualsense4unix.core import acoes_de_botao as acoes
+from hefesto_dualsense4unix.core import uma_mao
+from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+from hefesto_dualsense4unix.daemon.protocolo_do_ipc import CODE_INVALID_PARAMS
+from hefesto_dualsense4unix.daemon.subsystems import dsu, gamepad
+from hefesto_dualsense4unix.daemon.subsystems import mouse as sub
+from hefesto_dualsense4unix.integrations import uhid_gamepad as uhid
+from hefesto_dualsense4unix.integrations.uinput_keyboard import DEVICE_NAME as TECLADO
+from hefesto_dualsense4unix.integrations.uinput_mouse import DEVICE_NAME as MOUSE
+from hefesto_dualsense4unix.mods.porta import (
+    CODE_NAO_ESCREVEU,
+    CODE_O_JOGO_ESCREVE,
+    CODE_SEM_PERMISSAO,
+    Porta,
+)
+from hefesto_dualsense4unix.testing import FakeController
+from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit import test_o_pad_virtual_vai_ao_neutro_quando_a_entrada_emudece as _pads
+from tests.unit.test_o_gatilho_vira_clique_sem_ligar_o_cursor import (
+    _estado,
+    _OskDeMentira,
+    _UinputPorDevice,
+)
+
+_Cliente, curto = _base._Cliente, _base.curto
+UM, DOIS, TRES = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03"
+HZ = 60
+PEDIR = "pedir:uma_mao"
+MAO, ACAO, DONO = "mao", "acao", "extensao:"  # (noqa-acento)
+SETAS_E_TOQUES = {"KEY_UP", "KEY_DOWN", "KEY_LEFT", "KEY_RIGHT", "KEY_ENTER", "KEY_ESC"}
+AUTO = {"inicio_cps": 4, "teto_cps": 20, "ate_o_teto_ms": 3000}
+_DE_UM_LADO_AO_OUTRO = (
+    ("triangle", "dpad_up"), ("cross", "dpad_down"), ("circle", "dpad_left"),
+    ("square", "dpad_right"), ("r1", "l1"), ("r3", "l3"), ("options", "create"),
+    ("touchpad_right_press", "touchpad_left_press"))
+NA_ESQUERDA = {**dict(_DE_UM_LADO_AO_OUTRO), **{la: ca for ca, la in _DE_UM_LADO_AO_OUTRO},
+               "touchpad_middle_press": "touchpad_middle_press", "l2": "r2"}
+Pedir = Callable[[str, dict[str, Any]], Awaitable[dict[str, Any]]]
+
+
+class _Uinput(_UinputPorDevice):
+    """O ``uinput`` de mentira por aparelho, que também conta os aparelhos de pé."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.de_pe = 0
+
+    def Device(self, caps: Any, name: str = "") -> Any:  # noqa: N802
+        aparelho = super().Device(caps, name)
+        self.de_pe += 1
+        aparelho.destroy = lambda: setattr(self, "de_pe", self.de_pe - 1)
+        return aparelho
+
+
+class _Cena:
+    """O serviço de mentira com o motor de verdade: o relógio, os outros controles e o que
+    saiu de cada aparelho."""
+
+    def __init__(self) -> None:
+        self.agora = 100.0
+        self.uinput = _Uinput()
+        self.outros: dict[str, tuple[frozenset[str], int, int]] = {}
+        self.nativo = False
+        self.pedido: uma_mao.Pedido | None = None
+        self.servico = types.SimpleNamespace(
+            store=types.SimpleNamespace(), controller=types.SimpleNamespace(primary_uniq=UM),
+            config=types.SimpleNamespace(mouse_speed=6, mouse_scroll_speed=1, poll_hz=HZ),
+            is_native_mode=lambda: self.nativo, _gamepad_device=None, _motor_de_uma_mao=None,
+            _tabela_no_jogo=None, _teclado_so_no_jogo=False, _teclado_sempre=False,
+            _estava_no_jogo=False, _keyboard_device=None, _mouse_device=None,
+            _teclas_do_analogico=None, _emulation_suppressed=False)
+
+    def pedir(self, dono: str = "ext-a", **params: Any) -> uma_mao.Pedido:
+        """Guarda o pedido como a porta guarda: lê, abre o par do motor e passa a valer."""
+        dele = sub.ServicoDeUmaMao(self.servico)
+        pedido = uma_mao.ler({MAO: "direita", "ate_ms": 2000, **params},
+                             cps_maximo=dele.cps_maximo(), velocidade=dele.velocidade())
+        assert pedido is not None and dele.abrir(pedido)
+        uma_mao.UMA_MAO.pedir(dono, pedido)
+        self.pedido = pedido
+        return pedido
+
+    def tique(self, botoes: frozenset[str] = frozenset(), *, passo: float = 1 / HZ,
+              pronto: bool = True, no_jogo: bool = False, renova: bool = False,
+              **estado: int) -> None:
+        """Um tique do laço: o relógio anda, o laço diz se atende e despacha."""
+        self.agora += passo
+        if renova and self.pedido is not None:
+            uma_mao.UMA_MAO.pedir("ext-a", self.pedido)
+        sub.atender_a_uma_mao(self.servico, pronto)
+        lido = _estado(**estado)
+        sub.despachar_no_jogo(
+            self.servico, lido, sub.botoes_com_os_gatilhos(botoes, lido.l2_raw, lido.r2_raw),
+            no_jogo=no_jogo, gatilhos=(lido.l2_raw, lido.r2_raw))
+
+    def mouse(self) -> list[tuple[str, int]]:
+        return self.uinput.saiu.get(MOUSE, [])
+
+    def teclado(self) -> list[tuple[str, int]]:
+        return self.uinput.saiu.get(TECLADO, [])
+
+    def tudo(self) -> list[tuple[str, int]]:
+        return [*self.mouse(), *self.teclado()]
+
+    def limpar(self) -> None:
+        for gravado in self.uinput.saiu.values():
+            gravado.clear()
+
+    def apertados(self) -> set[str]:
+        """Os códigos que ficaram apertados: o último valor de cada um é 1."""
+        ultimo: dict[str, int] = {}
+        for nome, valor in self.tudo():
+            if nome.startswith(("BTN_", "KEY_")):
+                ultimo[nome] = valor
+        return {nome for nome, valor in ultimo.items() if valor}
+
+
+@pytest.fixture
+def cena(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Cena]:
+    c = _Cena()
+    mesa = uma_mao.UMA_MAO
+    mesa.soltar()
+    mesa.atender(True)
+    monkeypatch.setitem(sys.modules, "uinput", c.uinput)
+    monkeypatch.setattr(mesa, "relogio", lambda: c.agora)
+    monkeypatch.setattr(sub, "_agora", lambda: c.agora)
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
+        lambda _d: dict(c.outros))
+    yield c
+    mesa.soltar()
+    mesa.atender(True)
+
+
+def _pela_porta(curto: Path, cena: _Cena, roteiro: Callable[[Porta, Pedir, Any], Awaitable[Any]],
+                *, permissoes: tuple[str, ...] = (PEDIR,), servico: Any = "o da cena") -> Any:
+    """Abre a porta com o serviço da cena, apresenta a ``ext-a`` e roda o roteiro."""
+    async def corrida() -> Any:
+        async def escritor(_metodo: str, _pedido: dict[str, Any]) -> Any:
+            return {"status": "ok"}
+
+        dele = (lambda: sub.ServicoDeUmaMao(cena.servico)) if servico == "o da cena" else servico
+        porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
+                      o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: UM,
+                      servico_de_uma_mao=dele)
+        await porta.iniciar()
+        porta.registrar("ficha-a", "ext-a", os.getpid(), list(permissoes))
+        porta.registrar("ficha-b", "ext-b", os.getpid(), [PEDIR])
+        cliente = _Cliente(curto / "mods.sock")
+
+        async def pedir(metodo: str, params: dict[str, Any]) -> dict[str, Any]:
+            return await asyncio.to_thread(cliente.pedir, metodo, params)
+
+        try:
+            await pedir("mod.ola", {"ficha": "ficha-a"})
+            return await roteiro(porta, pedir, cliente)
+        finally:
+            cliente.fechar()
+            await porta.parar()
+
+    return asyncio.run(corrida())
+
+
+def _ligar(**params: Any) -> dict[str, Any]:
+    return {MAO: "direita", "ate_ms": 1500, **params}
+
+
+def test_o_reflexo_e_exato_e_cobre_as_22_linhas() -> None:
+    assert set(uma_mao.REFLEXO) == set(acoes.BOTOES) and len(acoes.BOTOES) == 22
+    assert all(uma_mao.refletir(uma_mao.refletir(b)) == b for b in acoes.BOTOES)
+    assert uma_mao.refletir("circle") == "dpad_left", "o de fora de um lado é o de fora do outro"
+    assert uma_mao.refletir("square") == "dpad_right"
+    assert uma_mao.refletir("touchpad_middle_press") == "touchpad_middle_press"
+    assert uma_mao.refletir("r2") == "l2" and uma_mao.refletir("r3_direcao") == "l3_direcao"
+
+
+def test_a_lista_de_acoes_e_fechada_e_sai_da_lista_do_produto() -> None:
+    assert set(uma_mao.ACOES) <= set(acoes.ACOES)
+    assert [a for a in uma_mao.ACOES if a.startswith("BTN_")] == [
+        "BTN_LEFT", "BTN_RIGHT", "BTN_MIDDLE"]
+    assert len([a for a in uma_mao.ACOES if a.startswith("KEY_")]) == 20
+    de_fora = {acoes.TOKEN_STEAM, acoes.TOKEN_PROGRAMA, acoes.TOKEN_SAIR_DO_JOGO,
+               acoes.TOKEN_CURSOR, acoes.TOKEN_ROLAGEM, acoes.TOKEN_WASD, acoes.TOKEN_SETAS}
+    assert de_fora.isdisjoint(uma_mao.ACOES)
+    assert {"__TOGGLE_OSK__", acoes.TOKEN_NADA} <= set(uma_mao.ACOES)
+    assert set(uma_mao.BOTOES_DO_MAPA) == set(acoes.BOTOES) - {
+        "r2", "ps", "r3_direcao", "l3_direcao"}
+
+
+@pytest.mark.parametrize(("params", "campo"), [
+    ({MAO: "as duas"}, MAO),
+    (_ligar(ate_ms=0), "ate_ms"),
+    (_ligar(ate_ms=2001), "ate_ms"),
+    ({MAO: "direita"}, "ate_ms"),
+    (_ligar(cursor={"velocidade": 13}), "cursor.velocidade"),
+    (_ligar(botoes={"r2": "BTN_LEFT"}), "botoes.r2"),
+    (_ligar(botoes={"ps": "BTN_LEFT"}), "botoes.ps"),
+    (_ligar(botoes={"r3_direcao": "BTN_LEFT"}), "botoes.r3_direcao"),
+    (_ligar(botoes={"cross": "__STEAM__"}), "botoes.cross"),
+    (_ligar(botoes={"cross": "__PROGRAMA__"}), "botoes.cross"),
+    (_ligar(botoes={"cross": "__CURSOR__"}), "botoes.cross"),
+    (_ligar(botoes={"cross": "KEY_POWER"}), "botoes.cross"),
+    (_ligar(auto_clique={**AUTO, "inicio_cps": 21}), "auto_clique.inicio_cps"),
+    (_ligar(auto_clique={**AUTO, "teto_cps": 1001}), "auto_clique.teto_cps"),
+    (_ligar(auto_clique={**AUTO, ACAO: "__STEAM__"}), "auto_clique.acao"),
+    (_ligar(auto_clique={**AUTO, "curso": 200}), "auto_clique.curso"),
+    (_ligar(clique=1), "clique"),
+])
+def test_o_pedido_fora_do_contrato_e_recusado_com_o_nome_do_campo(
+    curto: Path, cena: _Cena, params: dict[str, Any], campo: str,
+) -> None:
+    async def roteiro(_porta: Porta, pedir: Pedir, _cliente: Any) -> dict[str, Any]:
+        return await pedir("uma_mao.ligar", params)
+
+    erro = _pela_porta(curto, cena, roteiro)["error"]
+    assert erro["code"] == CODE_INVALID_PARAMS and campo in erro["message"], erro
+    assert uma_mao.UMA_MAO.vale() is None and cena.uinput.de_pe == 0
+
+
+def test_a_porta_confere_a_permissao_o_modo_e_o_dono(curto: Path, cena: _Cena) -> None:
+    """Sem a permissão, ``-32010``; no Modo Nativo e no Steam Input, ``-32011`` com o modo; a
+    segunda extensão, ``-32011`` com quem vence; sem o par virtual, ``-32013``."""
+    async def sem_permissao(_porta: Porta, pedir: Pedir, _cliente: Any) -> dict[str, Any]:
+        return await pedir("uma_mao.ligar", _ligar())
+
+    erro = _pela_porta(curto, cena, sem_permissao, permissoes=("ler:botoes",))["error"]
+    assert erro["code"] == CODE_SEM_PERMISSAO and PEDIR in erro["message"], erro
+
+    async def roteiro(_porta: Porta, pedir: Pedir, _cliente: Any) -> None:
+        valeu = await pedir("uma_mao.ligar", _ligar())
+        assert valeu["result"]["status"] == "ok" and uma_mao.UMA_MAO.dono() == "ext-a", valeu
+        outra = _Cliente(curto / "mods.sock")
+        try:
+            await asyncio.to_thread(outra.pedir, "mod.ola", {"ficha": "ficha-b"})
+            recusa = await asyncio.to_thread(outra.pedir, "uma_mao.ligar", _ligar())
+        finally:
+            outra.fechar()
+        assert recusa["error"]["code"] == CODE_O_JOGO_ESCREVE, recusa
+        assert recusa["error"]["data"] == {"canal": "uma_mao", "vence": DONO + "ext-a"}
+        assert uma_mao.UMA_MAO.dono() == "ext-a"
+        for modo, ligar in (("nativo", True), ("steam_input", False)):
+            cena.nativo = ligar
+            if not ligar:
+                cena.servico.modo_de_mentira = modo
+            recusa = await pedir("uma_mao.ligar", _ligar())
+            assert recusa["error"]["code"] == CODE_O_JOGO_ESCREVE, recusa
+            assert recusa["error"]["data"] == {"canal": "uma_mao", "modo": modo}, recusa
+            assert uma_mao.UMA_MAO.vale() is None, "o pedido que valia não caiu"
+            parado = await pedir("uma_mao.ligar", {MAO: "desligada"})
+            assert parado["result"] == {"status": "ok", MAO: "desligada", "cps_maximo": 30,
+                                        "atende": False, "modo": modo}, parado
+            cena.nativo = False
+
+    steam = pytest.MonkeyPatch()
+    de_verdade = sub.modo_do_servico
+    steam.setattr(sub, "modo_do_servico", lambda d: getattr(d, "modo_de_mentira", None)
+                  if not cena.nativo and hasattr(d, "modo_de_mentira") else de_verdade(d))
+    try:
+        _pela_porta(curto, cena, roteiro)
+    finally:
+        steam.undo()
+
+    async def sem_par(_porta: Porta, pedir: Pedir, _cliente: Any) -> dict[str, Any]:
+        return await pedir("uma_mao.ligar", _ligar())
+
+    cena.tique()
+    assert cena.uinput.de_pe == 0, "o par do motor ficou de pé depois do desligar"
+    cena.uinput.Device = None  # type: ignore[assignment]
+    erro = _pela_porta(curto, cena, sem_par)["error"]
+    assert erro["code"] == CODE_NAO_ESCREVEU and "não abriram" in erro["message"], erro
+    assert uma_mao.UMA_MAO.vale() is None
+    erro = _pela_porta(curto, cena, sem_par, servico=None)["error"]
+    assert erro["code"] == CODE_NAO_ESCREVEU, erro
+
+
+def test_a_resposta_diz_o_teto_do_laco_e_os_botoes_fisicos(curto: Path, cena: _Cena) -> None:
+    async def roteiro(_porta: Porta, pedir: Pedir, _cliente: Any) -> None:
+        parado = await pedir("uma_mao.ligar", {MAO: "desligada", "ate_ms": "tanto faz"})
+        assert parado["result"] == {
+            "status": "ok", MAO: "desligada", "cps_maximo": 30, "atende": True}, parado
+        feito = await pedir("uma_mao.ligar", {
+            MAO: "esquerda", "ate_ms": 1500, "cursor": {"velocidade": 9},
+            "botoes": {"cross": "BTN_LEFT", "circle": "KEY_SPACE"},
+            "auto_clique": {"inicio_cps": 4, "teto_cps": 120, "ate_o_teto_ms": 3000}})
+        assert feito["result"] == {
+            "status": "ok", MAO: "esquerda", "cps_maximo": 30,
+            "valendo": {
+                "ate_ms": 1500, "cursor": {"analogico": "l3_direcao", "velocidade": 9},
+                "botoes": {"dpad_down": "BTN_LEFT", "dpad_left": "KEY_SPACE"},
+                "auto_clique": {"botao": "l2", ACAO: "BTN_LEFT", "inicio_cps": 4,
+                                "teto_cps": 30, "ate_o_teto_ms": 3000}}}, feito
+        sem_nada = await pedir("uma_mao.ligar", _ligar())
+        assert sem_nada["result"]["valendo"] == {
+            "ate_ms": 1500, "cursor": {"analogico": "r3_direcao", "velocidade": 6},
+            "botoes": {}}, sem_nada
+
+    _pela_porta(curto, cena, roteiro)
+
+
+@pytest.mark.parametrize((MAO, "da_mao", "da_outra"), [
+    ("direita", "raw_rx", "raw_lx"), ("esquerda", "raw_lx", "raw_rx")])
+def test_o_analogico_da_mao_move_o_cursor_e_o_outro_nao(
+    cena: _Cena, mao: str, da_mao: str, da_outra: str,
+) -> None:
+    cena.pedir(mao=mao)
+    for _ in range(30):
+        cena.tique(**{da_outra: 255})
+    assert not [e for e in cena.mouse() if e[0].startswith("REL_")], cena.mouse()
+    for _ in range(30):
+        cena.tique(**{da_mao: 255})
+    andou = [v for n, v in cena.mouse() if n == "REL_X"]
+    assert andou and all(v > 0 for v in andou), "o analógico da mão não levou o cursor à direita"
+    assert not [e for e in cena.mouse() if e[0] in ("REL_WHEEL", "REL_HWHEEL")]
+
+
+def test_o_mapa_aceita_todo_botao_menos_o_gatilho_da_mao_o_ps_e_os_analogicos() -> None:
+    assert set(NA_ESQUERDA) == set(uma_mao.BOTOES_DO_MAPA)
+
+
+@pytest.mark.parametrize("no_pedido", sorted(NA_ESQUERDA))
+def test_na_mao_esquerda_a_acao_sai_pelo_botao_refletido_e_por_nenhum_outro(
+    cena: _Cena, no_pedido: str,
+) -> None:
+    """O par de cada botão é o escrito aqui, à mão: ``circle`` sai em ``dpad_left``."""
+    cena.pedir(mao="esquerda", botoes={no_pedido: "KEY_H"})
+    fisico = NA_ESQUERDA[no_pedido]
+    for botao in sorted(set(acoes.BOTOES) - {fisico, "l3_direcao", "r3_direcao"}):
+        gatilho = {"l2_raw": 255} if botao == "l2" else {"r2_raw": 255} if botao == "r2" else {}
+        cena.tique(frozenset() if gatilho else frozenset({botao}), **gatilho)
+        cena.tique()
+    assert cena.tudo() == [], f"{no_pedido} na esquerda saiu por outro botão: {cena.tudo()}"
+    gatilho = {"r2_raw": 255} if fisico == "r2" else {}
+    cena.tique(frozenset() if gatilho else frozenset({fisico}), **gatilho)
+    cena.tique()
+    assert cena.teclado() == [("KEY_H", 1), ("KEY_H", 0)], (fisico, cena.teclado())
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+def test_o_botao_vira_clique_e_tecla_e_o_que_nao_esta_no_mapa_nao_faz_nada(
+    cena: _Cena, transporte: str,
+) -> None:
+    """D-0312-O-MOTOR-DE-UMA-MAO-MORA-NO-SERVICO-E-SE-PEDE-POR-INTENCAO: o clique por borda,
+    a tecla no teclado do motor, o de fábrica calado, e o mesmo clique de dois controles
+    solta quando o último solta."""
+    cena.pedir(botoes={"cross": "BTN_LEFT", "circle": "KEY_SPACE"})
+    for _ in range(3):
+        cena.tique(frozenset({"cross", "circle"}), transport=transporte)  # type: ignore[arg-type]
+    assert cena.mouse() == [("BTN_LEFT", 1)] and cena.teclado() == [("KEY_SPACE", 1)]
+    cena.tique()
+    assert cena.mouse()[-1] == ("BTN_LEFT", 0) and cena.teclado()[-1] == ("KEY_SPACE", 0)
+    cena.limpar()
+    for botao in ("dpad_up", "dpad_down", "dpad_left", "dpad_right", "square", "triangle",
+                  "r3", "l3", "r1", "options"):
+        cena.tique(frozenset({botao}))
+        cena.tique()
+    assert cena.tudo() == [], f"o botão fora do mapa agiu: {cena.tudo()}"
+    cena.pedir(botoes={})
+    for botao in ("circle", "square", "dpad_up", "cross"):
+        cena.tique(frozenset({botao}))
+        cena.tique()
+    assert SETAS_E_TOQUES.isdisjoint(n for n, _v in cena.tudo()), cena.tudo()
+    assert cena.tudo() == []
+    cena.pedir(botoes={"cross": "BTN_LEFT"})
+    cena.tique(frozenset({"cross"}))
+    cena.outros[DOIS] = (frozenset({"cross"}), 0, 0)
+    cena.tique(frozenset({"cross"}))
+    cena.tique()
+    assert cena.mouse() == [("BTN_LEFT", 1)], "o primeiro soltou e o clique caiu"
+    cena.outros[DOIS] = (frozenset(), 0, 0)
+    cena.tique()
+    assert cena.mouse() == [("BTN_LEFT", 1), ("BTN_LEFT", 0)]
+
+
+def test_o_botao_abre_o_teclado_na_tela_pelo_atendente_do_servico(cena: _Cena) -> None:
+    osk = _OskDeMentira()
+    cena.servico._osk_controller = osk
+    cena.pedir(botoes={"triangle": "__TOGGLE_OSK__"})
+    cena.tique(frozenset({"triangle"}))
+    cena.tique()
+    assert ("__TOGGLE_OSK__", "press") in osk.toques and cena.tudo() == [], osk.toques
+
+
+def _bordas(cena: _Cena, segundos: float, *, curso: int = 255, atraso: float = 0.0,
+            codigo: str = "BTN_LEFT") -> list[float]:
+    """Segura o gatilho da mão por ``segundos`` e devolve, a contar do aperto, o instante de
+    cada borda de subida do código pedido."""
+    sorte = random.Random(1)
+    comeco = cena.agora
+    instantes: list[float] = []
+    while cena.agora - comeco < segundos:
+        antes = len(cena.mouse())
+        cena.tique(passo=1 / HZ + (sorte.uniform(0, atraso) if atraso else 0.0),
+                   renova=True, r2_raw=curso)
+        instantes += [cena.agora - comeco for evento in cena.mouse()[antes:]
+                      if evento == (codigo, 1)]
+    return instantes
+
+
+def _por_segundo(instantes: list[float], segundos: int) -> list[int]:
+    return [sum(1 for t in instantes if s <= t < s + 1) for s in range(segundos)]
+
+
+def test_o_auto_clique_sobe_em_rampa_pelo_tempo_e_recomeca_ao_soltar(cena: _Cena) -> None:
+    cena.pedir(auto_clique=AUTO)
+    cena.tique()
+    assert cena.mouse() == []
+    bordas = _bordas(cena, 5.0)
+    assert bordas[0] == pytest.approx(1 / HZ), "o primeiro clique não saiu no tique do aperto"
+    por_segundo = _por_segundo(bordas, 5)
+    assert por_segundo == sorted(por_segundo), f"o ritmo caiu no meio da rampa: {por_segundo}"
+    assert 5 <= por_segundo[0] <= 9 and 11 <= por_segundo[1] <= 14, por_segundo
+    assert 16 <= por_segundo[2] <= 19 and por_segundo[3:] == [20, 20], por_segundo
+    assert abs(len([t for t in bordas if t < 3.0]) - 37) <= 1, "a rampa não é a linha reta"
+    cena.tique()
+    assert cena.mouse()[-1] == ("BTN_LEFT", 0), "soltar o gatilho não soltou o clique"
+    cena.limpar()
+    de_novo = _bordas(cena, 1.0)
+    assert 5 <= len(de_novo) <= 9, f"soltar e apertar não recomeçou no início: {len(de_novo)}"
+
+
+def test_o_auto_clique_entrega_o_teto_do_laco_e_nunca_dobra_para_tras(cena: _Cena) -> None:
+    """Pedir 40 ou 120 entrega 30 (metade dos tiques), e com o tique atrasado o ritmo pedido
+    se mantém até o teto do laço. A conta pela fase daria 20 com 40 pedidos."""
+    pedido = cena.pedir(auto_clique={"inicio_cps": 40, "teto_cps": 40, "ate_o_teto_ms": 0})
+    assert pedido.auto_clique is not None and pedido.auto_clique.teto_cps == 30
+    assert _por_segundo(_bordas(cena, 4.0), 4) == [30, 30, 30, 30]
+    cena.tique()
+    cena.limpar()
+    atrasado = _bordas(cena, 10.0, atraso=0.002)
+    assert len(atrasado) / 10.0 >= 27.5, f"com o tique atrasado saíram {len(atrasado) / 10.0}/s"
+    cena.tique()
+    cena.limpar()
+    cena.pedir(auto_clique={"inicio_cps": 20, "teto_cps": 20, "ate_o_teto_ms": 0})
+    vinte = _bordas(cena, 10.0, atraso=0.002)
+    assert abs(len(vinte) / 10.0 - 20) <= 0.3, f"20 pedidos viraram {len(vinte) / 10.0}/s"
+    for cps in (40, 60, 120):
+        batida, auto = uma_mao.Clique(), uma_mao.AutoClique("r2", "BTN_LEFT", cps, cps, 0)
+        estados = [batida.tique(auto, 255, n / HZ) for n in range(10 * HZ)]
+        subidas = sum(1 for antes, agora in zip([False, *estados], estados, strict=False)
+                      if agora and not antes)
+        assert abs(subidas / 10.0 - 30) <= 0.2, f"{cps} pedidos saturaram em {subidas / 10.0}/s"
+
+
+def test_o_gatilho_tem_dois_limiares_e_o_clique_dura_meio_periodo(cena: _Cena) -> None:
+    cena.pedir(auto_clique={"inicio_cps": 4, "teto_cps": 4, "ate_o_teto_ms": 0})
+    assert _bordas(cena, 0.5, curso=29) == [], "o gatilho abaixo do limiar clicou"
+    assert len(_bordas(cena, 1.0, curso=255)) in (4, 5)
+    assert len(_bordas(cena, 1.0, curso=20)) in (3, 4, 5), "entre os dois limiares o clique parou"
+    assert _bordas(cena, 1.0, curso=14) == [], "abaixo da metade o gatilho não soltou"
+    cena.limpar()
+    cena.tique(r2_raw=255)
+    segurado = 0
+    while cena.mouse()[-1] == ("BTN_LEFT", 1):
+        cena.tique(renova=True, r2_raw=255)
+        segurado += 1
+    assert segurado == 4, f"a 4 por segundo o clique fica 60 ms apertado, ficou {segurado} tiques"
+
+
+def test_o_gatilho_de_cada_controle_clica_e_o_gesto_do_ps_nao(cena: _Cena) -> None:
+    cena.pedir(auto_clique={"inicio_cps": 10, "teto_cps": 10, "ate_o_teto_ms": 0})
+    cena.outros[DOIS] = (frozenset(), 0, 255)
+    for _ in range(HZ):
+        cena.tique(renova=True)
+    assert 9 <= cena.mouse().count(("BTN_LEFT", 1)) <= 11, "o gatilho do segundo não clicou"
+    cena.outros.clear()
+    cena.tique()
+    cena.limpar()
+    motor = cena.servico._motor_de_uma_mao
+    for _ in range(HZ):
+        cena.agora += 1 / HZ
+        motor.tick(cena.servico, _estado(r2_raw=255), frozenset(), (0, 0))
+    assert cena.mouse() == [], "o gatilho no gesto do PS virou clique"
+
+
+def _os_pads(relogio: Any) -> list[Any]:
+    return [_pads._PadDoXbox(), _pads._PadDoXbox(), _pads._pad_do_uhid(relogio, "uhid", 3),
+            _pads._pad_do_uhid(relogio, "gadget", 4)]
+
+
+def _em_repouso(pad: Any) -> bool:
+    return _pads._eixos(pad) == _pads._CENTRO and not _pads._botoes(pad)
+
+
+JANELA = bytes(range(1, 26))
+
+
+def test_o_controle_fica_calado_para_o_jogo_de_p1_a_p4(cena: _Cena) -> None:
+    """D-0312-O-MODO-DE-UMA-MAO-CALA-O-CONTROLE-PARA-O-JOGO: o pad de cada jogador repousa,
+    o giro, os dedos, o clique do touchpad e o botão do microfone não chegam ao report, a
+    peça que emudece e volta não desfaz o repouso, e o DSU fica sem slot."""
+    relogio = _pads._Relogio()
+    pads = _os_pads(relogio)
+    vibrou: list[int] = []
+    entradas = [{"uniq": UM, "connected": True, "is_primary": True, "transport": "usb"}]
+    do_dsu = types.SimpleNamespace(
+        _gamepad_device=object(), config=types.SimpleNamespace(coop_enabled=False),
+        _coop_manager=None)
+    try:
+        for n, pad in enumerate(pads):
+            pad.pump_ff = lambda n=n: vibrou.append(n)
+            _pads._segura(pad)
+            assert gamepad.o_pad_da_peca_muda_repousa(pad, None) is False
+            assert not _em_repouso(pad)
+        assert dsu.montar_a_tabela(do_dsu, entradas)
+        cena.pedir(botoes={"cross": "BTN_LEFT"})
+        assert dsu.montar_a_tabela(do_dsu, entradas) == {}
+        for n, pad in enumerate(pads):
+            assert gamepad.o_pad_da_peca_muda_repousa(pad, None) is True, n
+            assert _em_repouso(pad), f"o pad do jogador {n + 1} não repousou"
+            _pads._segura(pad)
+            if isinstance(pad, uhid.UhidDualSense):
+                assert _em_repouso(pad), "o aperto chegou ao pad em repouso"
+                pad.forward_motion(JANELA)
+                pad.forward_touchpad_click(True)
+                pad.forward_mic_button(True)
+                assert pad._motion_window == uhid.janela_em_repouso(JANELA)
+                assert pad._motion_window[:6] == bytes(6), "o giro chegou ao report"
+                assert not pad._touchpad_click and not pad._mic_button
+                pad.soltar_por_mudo()
+                pad.voltar_do_mudo()
+                assert pad.peca_muda is False and _em_repouso(pad)
+                pad.forward_analog(lx=1, ly=2, rx=3, ry=4, l2=5, r2=6)
+                assert _em_repouso(pad), "a peça que voltou desfez o repouso do modo"
+            assert gamepad.o_pad_da_peca_muda_repousa(pad, None) is True
+            assert _em_repouso(pad)
+        assert sorted(set(vibrou)) == [0, 1, 2, 3], "a vibração do jogo deixou de ser bombeada"
+        cena.agora += 2.5
+        for n, pad in enumerate(pads):
+            assert gamepad.o_pad_da_peca_muda_repousa(pad, None) is False, n
+            _pads._segura(pad)
+            assert _pads._eixos(pad) == _pads._SEGURADO, "o aperto de agora não voltou ao jogo"
+            if isinstance(pad, uhid.UhidDualSense):
+                pad.forward_motion(JANELA)
+                pad.forward_touchpad_click(True)
+                assert pad._motion_window == JANELA and pad._touchpad_click
+        assert dsu.montar_a_tabela(do_dsu, entradas)
+    finally:
+        for pad in pads:
+            _pads._fechar(pad)
+
+
+def _segurando(cena: _Cena) -> None:
+    """Um botão do mapa e o auto-clique segurados, com o par do motor de pé."""
+    cena.pedir(botoes={"cross": "KEY_SPACE", "circle": "BTN_RIGHT"},
+               auto_clique={"inicio_cps": 1, "teto_cps": 1, "ate_o_teto_ms": 0})
+    cena.tique(frozenset({"cross", "circle"}), r2_raw=255)
+    assert cena.apertados() == {"KEY_SPACE", "BTN_RIGHT", "BTN_LEFT"} and cena.uinput.de_pe == 2
+
+
+def _soltou(cena: _Cena, causa: str, **tique: Any) -> None:
+    """No tique seguinte todo código apertado recebe o 0, o par fecha e o pad volta ao jogo."""
+    pad = _pads._PadDoXbox()
+    cena.tique(frozenset({"cross", "circle"}), r2_raw=255, **tique)
+    assert cena.apertados() == set(), f"{causa}: ficou apertado {cena.apertados()}"
+    assert cena.uinput.de_pe == 0 and cena.servico._motor_de_uma_mao is None, causa
+    assert gamepad.o_pad_da_peca_muda_repousa(pad, None) is False, causa
+    cena.limpar()
+    cena.tique(frozenset({"cross", "circle"}), r2_raw=255, **tique)
+    assert cena.tudo() == [], f"{causa}: o motor seguiu emitindo"
+
+
+def test_o_prazo_a_pausa_o_modo_nativo_e_o_desligar_soltam_tudo(cena: _Cena) -> None:
+    _segurando(cena)
+    cena.agora += 2.0
+    _soltou(cena, "o prazo vencido")
+    assert uma_mao.UMA_MAO.motivo() == uma_mao.SOLTOU_PELO_PRAZO
+    _segurando(cena)
+    _soltou(cena, "a pausa do laço", pronto=False)
+    assert uma_mao.UMA_MAO.motivo() == uma_mao.SOLTOU_PELO_LACO
+    cena.tique(frozenset({"cross"}))
+    assert cena.apertados() == {"KEY_SPACE"}, "o laço voltou e o pedido no prazo não voltou"
+    _segurando(cena)
+    cena.nativo = True
+    _soltou(cena, "o Modo Nativo")
+    assert uma_mao.UMA_MAO.dono() is None and uma_mao.UMA_MAO.motivo() == uma_mao.SOLTOU_PELO_MODO
+    cena.nativo = False
+    _segurando(cena)
+    uma_mao.UMA_MAO.soltar("ext-b")
+    assert uma_mao.UMA_MAO.dono() == "ext-a", "quem não é dono soltou o pedido"
+    uma_mao.UMA_MAO.soltar("ext-a", uma_mao.SOLTOU_PELO_PEDIDO)
+    _soltou(cena, "mao: desligada")
+    _segurando(cena)
+    cena.agora += 1 / HZ
+    sub.despachar_no_jogo(cena.servico, None, frozenset(), no_jogo=False)
+    assert cena.apertados() == set(), "a queda da leitura deixou tecla apertada"
+
+
+def test_a_conexao_que_cai_o_parar_tudo_e_o_desligar_soltam_pela_porta(
+    curto: Path, cena: _Cena,
+) -> None:
+    pedido = _ligar(botoes={"cross": "KEY_SPACE", "circle": "BTN_RIGHT"},
+                    auto_clique={"inicio_cps": 1, "teto_cps": 1, "ate_o_teto_ms": 0})
+
+    async def segurar(pedir: Pedir) -> None:
+        assert (await pedir("uma_mao.ligar", pedido))["result"]["status"] == "ok"
+        cena.tique(frozenset({"cross", "circle"}), r2_raw=255)
+        assert cena.apertados() == {"KEY_SPACE", "BTN_RIGHT", "BTN_LEFT"}
+
+    async def roteiro(porta: Porta, pedir: Pedir, cliente: Any) -> None:
+        await segurar(pedir)
+        assert (await pedir("uma_mao.ligar", {MAO: "desligada"}))["result"]["atende"] is True
+        _soltou(cena, "mao: desligada pela porta")
+        await segurar(pedir)
+        assert porta.parar_tudo("ext-a") is True
+        _soltou(cena, "o «Parar tudo»")
+        await segurar(pedir)
+        cliente.fechar()
+        for _ in range(200):
+            if uma_mao.UMA_MAO.dono() is None:
+                break
+            await asyncio.sleep(0.005)
+        _soltou(cena, "a conexão que cai")
+
+    _pela_porta(curto, cena, roteiro)
+
+
+def test_o_pedido_novo_solta_o_que_o_mapa_anterior_segurava(cena: _Cena) -> None:
+    cena.pedir(botoes={"cross": "KEY_SPACE"}, auto_clique=AUTO)
+    cena.tique(frozenset({"cross"}), r2_raw=255)
+    assert cena.apertados() == {"KEY_SPACE", "BTN_LEFT"}
+    cena.pedir(botoes={"cross": "KEY_SPACE"}, auto_clique={**AUTO, "teto_cps": 25},
+               cursor={"velocidade": 12})
+    assert cena.apertados() == {"KEY_SPACE", "BTN_LEFT"}, "trocar o ritmo soltou o que valia"
+    assert cena.servico._motor_de_uma_mao._mouse.mouse_speed == 12
+    cena.pedir(mao="esquerda", botoes={"cross": "KEY_SPACE"}, auto_clique=AUTO)
+    assert cena.apertados() == set(), "a troca de mão deixou tecla do mapa anterior apertada"
+    assert cena.uinput.de_pe == 2, "o pedido novo recriou o par do motor"
+    cena.limpar()
+    cena.tique(frozenset({"cross"}), r2_raw=255)
+    assert cena.tudo() == [], "o mapa da mão direita seguiu valendo na esquerda"
+    cena.tique(frozenset({"dpad_down"}), l2_raw=255)
+    assert cena.apertados() == {"KEY_SPACE", "BTN_LEFT"}
+    cena.pedir(auto_clique=AUTO)
+    for _ in range(4 * HZ):
+        cena.tique(renova=True, l2_raw=255, r2_raw=255)
+    cena.pedir(mao="esquerda", auto_clique=AUTO)
+    cena.limpar()
+    for _ in range(HZ):
+        cena.tique(renova=True, l2_raw=255, r2_raw=255)
+    assert 4 <= cena.mouse().count(("BTN_LEFT", 1)) <= 9, "a troca de mão não recomeçou a rampa"
+
+
+def test_o_controle_que_sai_e_volta_noutra_porta_nasce_calado_e_clica(cena: _Cena) -> None:
+    relogio = _pads._Relogio()
+    cena.pedir(botoes={"cross": "BTN_LEFT"}, auto_clique=AUTO)
+    cena.outros[DOIS] = (frozenset({"cross"}), 0, 255)
+    cena.tique()
+    assert cena.apertados() == {"BTN_LEFT"}
+    cena.outros.clear()
+    cena.tique()
+    assert cena.apertados() == set(), "o controle saiu e o clique ficou preso"
+    assert set(cena.servico._motor_de_uma_mao._cliques) == {UM}
+    novo = _pads._pad_do_uhid(relogio, "uhid", 2)
+    try:
+        assert gamepad.o_pad_da_peca_muda_repousa(novo, None) is True
+        _pads._segura(novo)
+        assert _em_repouso(novo), "o pad que nasceu com o modo ligado não nasceu em repouso"
+    finally:
+        _pads._fechar(novo)
+    cena.outros[TRES] = (frozenset({"cross"}), 0, 0)
+    cena.tique()
+    assert cena.apertados() == {"BTN_LEFT"}, "o controle que voltou noutra porta não clicou"
+
+
+def test_a_tabela_do_perfil_e_o_teclado_do_jogo_calam_com_o_modo_valendo(cena: _Cena) -> None:
+    """Com o controle virtual despachando, o motor age no lugar da tabela do perfil."""
+    chamadas: list[str] = []
+    cena.servico._tabela_no_jogo = types.SimpleNamespace(
+        tick=lambda *_a: chamadas.append("tick"), soltar=lambda: chamadas.append("soltar"),
+        so_a_saida=lambda *_a: chamadas.append("saida"))
+    cena.tique(frozenset({"cross"}), no_jogo=True)
+    assert chamadas == ["tick"]
+    cena.pedir(botoes={"cross": "BTN_LEFT"})
+    cena.servico._emulation_suppressed = True
+    cena.tique(frozenset({"cross"}), no_jogo=True)
+    assert chamadas == ["tick", "soltar"], "a tabela do perfil seguiu agindo com o modo valendo"
+    assert cena.mouse() == [("BTN_LEFT", 1)]
+    cena.servico._emulation_suppressed = False
+    cena.agora += 2.5
+    cena.tique(frozenset({"cross"}), no_jogo=True)
+    assert chamadas == ["tick", "soltar", "tick"], "o modo acabou e a tabela do perfil não voltou"
+
+
+@pytest.mark.asyncio
+async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
+    cena: _Cena, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O laço de produção: sem pedido, o mouse e o teclado do computador agem; com o pedido
+    valendo, só o motor age; a pausa solta e fecha o par, a volta o reabre e a parada o fecha."""
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
+    monkeypatch.setattr(uma_mao.UMA_MAO, "relogio", time.monotonic)
+    monkeypatch.setattr(sub, "_agora", time.monotonic)
+
+    class _Snap:
+        buttons_pressed = ["cross"]  # noqa: RUF012
+
+    controle = FakeController(transport="usb", states=[_estado(r2_raw=255) for _ in range(40)])
+    controle._evdev = MagicMock()
+    controle._evdev.is_available.return_value = True
+    controle._evdev.snapshot.return_value = _Snap()
+    daemon = Daemon(controller=controle, config=DaemonConfig(
+        poll_hz=200, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False,
+        mouse_emulation_enabled=False, keyboard_emulation_enabled=False))
+    feito: list[str] = []
+    daemon._mouse_device, daemon._keyboard_device = MagicMock(), MagicMock()
+    daemon._dispatch_mouse_emulation = lambda *_a: feito.append("mouse")  # type: ignore[method-assign]
+    daemon._dispatch_keyboard_emulation = lambda *_a: feito.append("teclado")  # type: ignore[method-assign]
+    daemon._prime_keyboard_emulation = lambda *_a: feito.append("calado")  # type: ignore[method-assign]
+    dele = sub.ServicoDeUmaMao(daemon)
+    pedido = uma_mao.ler(
+        {MAO: "direita", "ate_ms": 2000, "botoes": {"cross": "KEY_SPACE"}, "auto_clique": AUTO},
+        cps_maximo=dele.cps_maximo(), velocidade=dele.velocidade())
+    assert pedido is not None and dele.cps_maximo() == 100
+
+    async def ate(condicao: Callable[[], bool], frase: str, espera: float = 5.0) -> None:
+        prazo = time.monotonic() + espera
+        while not condicao() and time.monotonic() < prazo:
+            await asyncio.sleep(0.005)
+        assert condicao(), frase
+
+    laco = asyncio.create_task(daemon.run())
+    try:
+        await ate(lambda: feito.count("mouse") >= 3 and "teclado" in feito,
+                  "sem pedido, o mouse e o teclado do computador não agiram")
+        assert dele.abrir(pedido)
+        uma_mao.UMA_MAO.pedir("ext-a", pedido)
+        await ate(lambda: ("BTN_LEFT", 1) in cena.mouse() and ("KEY_SPACE", 1) in cena.teclado(),
+                  "o laço não moveu o motor")
+        feito.clear()
+        await ate(lambda: feito.count("calado") >= 5, "o teclado do computador não foi calado")
+        assert set(feito) == {"calado"}, f"com o modo valendo o computador agiu: {set(feito)}"
+        uma_mao.UMA_MAO.pedir("ext-a", pedido)
+        daemon._paused = True
+        await ate(lambda: cena.uinput.de_pe == 0 and cena.apertados() == set(),
+                  "a pausa não soltou o motor antes de o prazo vencer", espera=1.0)
+        uma_mao.UMA_MAO.pedir("ext-a", pedido)
+        daemon._paused = False
+        await ate(lambda: cena.uinput.de_pe == 2, "o laço voltou e o pedido no prazo não voltou")
+    finally:
+        daemon.stop()
+        await laco
+    assert uma_mao.UMA_MAO.vale() is None, "a parada do serviço não soltou o pedido"
+    assert cena.uinput.de_pe == 0 and daemon._motor_de_uma_mao is None, "a parada deixou o par"

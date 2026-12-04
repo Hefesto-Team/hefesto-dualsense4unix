@@ -583,65 +583,17 @@ def apply_game_rumble(
 ) -> tuple[int, int] | None:
     """Aplica no controle FÍSICO o rumble vindo do jogo (FF do vpad).
 
-    Devolve o par (weak, strong) EFETIVO que foi escrito no controle, ou
-    ``None`` quando nada foi escrito (rumble fixado pela GUI vencendo, ou
-    escrita recusada pelo backend). MOTOR-QUE-NAO-SE-VE-01, 09/08/2026: o
-    valor de retorno é o único jeito de o vpad — e por ele a aba Status —
-    saber o que chegou aos motores. Entre o pedido do jogo e este par há a
-    multiplicação da política de intensidade, e era invisível: em
-    `economia` (0,3) um pedido de 1 vira ZERO e a tela continuava dizendo
-    "vibração chegando". Chamador que ignora o retorno continua correto (era
-    o contrato até aqui).
-
-    FEAT-VPAD-FF-PASSTHROUGH-01. Decisões (documentadas):
-      - O par FIXADO manual VENCE, no controle dele: com rumble fixado
-        (usuária testando os motores pela GUI), o FF do jogo para AQUELE
-        controle é IGNORADO — o reassert de 200ms manteria o valor fixado de
-        qualquer forma; ignorar evita briga de escrita HID. Os outros
-        controles seguem com o jogo (`rumble.par_fixado_vale_para`,
-        03/10/2026). Em passthrough (`rumble_active is None`) o reassert é
-        no-op e o FF do jogo manda sozinho.
-      - A política global de intensidade é aplicada AQUI (mesmo multiplicador
-        do reassert) — o slider vale também para o rumble do jogo.
-      - VIBRACAO-POR-MOTOR-01 (04/09/2026): e o degrau não vai sozinho — cada
-        motor leva a SUA barra, `efetivo(motor) = degrau x barra(motor)`. Os
-        dois `mult` abaixo saem de :func:`_mults_por_motor`, e por isso `weak`
-        e `strong` podem sair com fatores diferentes do MESMO controle: é o
-        caso do ensaio, `degrau 150 · fraca 100 · forte 50 → 150 % e 75 %`. Sem
-        barra escrita no perfil os dois fatores são o degrau, e o par é
-        byte-idêntico ao que era.
-      - `target_uniq` (MAC) mira o controle de UM jogador via a API por-uniq
-        do backend (`set_rumble_for`, PERFIL-01) — SEM o flip transitório do
-        seletor global (`set_output_target`) que existia antes: o flip corria
-        com o executor multi-thread (max_workers=2) e, com o estado desejado
-        keyed pelo alvo lido na hora, uma escrita da GUI intercalada
-        persistiria config no controle errado. O seletor da usuária nunca é
-        tocado.
-      - BROADCAST-PROIBIDO-01 (24/08/2026): a decisão passou a ser a MESMA dos
-        três irmãos deste arquivo (`apply_game_trigger`, `apply_game_lightbar`,
-        `apply_game_player_leds`) — `target_uniq` **pedido** (não-`None`) e não
-        casado (ou backend sem a API por-uniq) **descarta com log, nunca
-        broadcast**: replicar o pulso do jogador 2 nos outros três é o próprio
-        defeito que esta invariante existe para proibir. A ressalva que
-        continua valendo: `target_uniq is None` **não** é o mesmo caso — um
-        backend sem `primary_uniq` (ex.: `FakeController`) ou uma mesa de um
-        controle só nunca pediu endereço, e ali broadcast e mira são a mesma
-        coisa. A recusa vale só quando um endereço FOI pedido e não casou.
-      - NO-MODO-XBOX-TUDO-FUNCIONA-01, parte 4 (29/09/2026): com ``vpad`` o
-        pad ``uinput`` (o que só tem os dois motores para o jogo), o par
-        efetivo vai também à háptica fina do lugar (:func:`_levar_a_haptica_fina`).
-        Quando a háptica fina o leva até o controle, os motores do HID ficam em ZERO —
-        o bit que pede rumble ao firmware cala a háptica por áudio — e o par
-        devolvido é o que chegou pela háptica. Sem ``vpad`` (os chamadores de
-        antes) nada muda.
-      - A-FORCA-DA-VIBRACAO-DE-CADA-CONTROLE-SAI-DE-UM-FUNIL-SO-COM-A-BATERIA-
-        DELE-E-O-TETO-01 (09/10/2026): a força é a do controle que recebe
-        (:func:`_mults_por_motor`). Sem ``target_uniq`` e sem ``vpad``, numa
-        mesa que se escreve por controle, o pedido vai a cada um que o
-        ``set_rumble`` alcançaria, com a força dele.
-      - A vibração de cada controle vira evento (13/10/2026): cada
-        pedido, inclusive o que o par fixado vence, vira o evento ``jogo.vibracao`` com
-        o par pedido e o efetivo (`vibracao_do_jogo`); a batida de 250 ms sai do tique.
+    Devolve o par (weak, strong) EFETIVO escrito, ou ``None`` quando nada foi escrito (o par
+    fixado pela GUI vence, ou o backend recusou): é por ele que o vpad e a aba Status sabem o
+    que chegou aos motores. O par fixado vence só no controle dele
+    (`rumble.par_fixado_vale_para`); em passthrough, o FF do jogo manda sozinho. Cada motor leva
+    a força do controle que recebe (:func:`_mults_por_motor`: o degrau e a barra do motor).
+    `target_uniq` mira um jogador pela API por-uniq do backend; pedido e não casado, descarta
+    com log e nunca faz broadcast (``None`` é a mesa sem endereço). Com ``vpad`` ``uinput``, o
+    par vai também à háptica fina (:func:`_levar_a_haptica_fina`), e os motores do HID ficam em
+    zero quando a háptica chega ao controle. Sem alvo nem ``vpad``, numa mesa por controle,
+    vai a cada um. Todo pedido vira o evento ``jogo.vibracao`` (`vibracao_do_jogo`). O porquê
+    de cada regra: `docs/research/o-porque-dos-modulos.md`, seção «apply_game_rumble».
     """
     from hefesto_dualsense4unix.daemon.subsystems.rumble import par_fixado_vale_para
 
@@ -2653,17 +2605,27 @@ def _bater_os_eventos_do_jogo(daemon: Any) -> None:
 
 
 def o_pad_da_peca_muda_repousa(device: Any, leitor: Any) -> bool:
-    """A peça calou: o pad fica em repouso, só a vibração do jogo segue. Nunca levanta.
+    """A peça calou ou o modo de uma mão vale: o pad repousa, só a vibração do jogo segue.
 
-    A pergunta é a do leitor da peça (`a_peca_calou`), sem relógio no laço. O mesmo vale
-    para o P1 (`dispatch_gamepad`) e do P2 ao P4 (`CoopManager.forward_all`).
+    Uma pergunta por causa, sem relógio e sem gravar «calado»: `a_peca_calou` e `UMA_MAO.vale`
+    (D-0312-O-MODO-DE-UMA-MAO-CALA-O-CONTROLE-PARA-O-JOGO); o pad que nasce no modo já repousa.
+    Vale para o P1 (`dispatch_gamepad`) e do P2 ao P4 (`CoopManager.forward_all`). Nunca levanta.
     """
     from hefesto_dualsense4unix.core.physical_report_reader import (
         a_peca_calou,
         soltar_o_pad_da_peca_muda,
     )
+    from hefesto_dualsense4unix.core.uma_mao import UMA_MAO
+    from hefesto_dualsense4unix.integrations.uhid_gamepad import CAUSA_DE_UMA_MAO
 
-    if not a_peca_calou(leitor):
+    com_uma_mao = UMA_MAO.vale() is not None
+    causas = getattr(device, "causas_do_repouso", None)
+    if isinstance(causas, frozenset) and com_uma_mao != (CAUSA_DE_UMA_MAO in causas):
+        try:
+            (device.soltar_por_mudo if com_uma_mao else device.voltar_do_mudo)(CAUSA_DE_UMA_MAO)
+        except Exception as exc:
+            logger.warning("pad_repouso_de_uma_mao_falhou", err=str(exc))
+    if not com_uma_mao and not a_peca_calou(leitor):
         return False
     soltar_o_pad_da_peca_muda(device)
     pump = getattr(device, "pump_ff", None)

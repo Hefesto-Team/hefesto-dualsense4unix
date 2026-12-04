@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from hefesto_dualsense4unix.core import uma_mao
 from hefesto_dualsense4unix.core.events import DEFAULT_QUEUE_MAXSIZE, EventBus, EventTopic
 from hefesto_dualsense4unix.core.roteador_de_movimento import PESO_DA_MIRA, TODOS_OS_CONTROLES
 from hefesto_dualsense4unix.core.virtual_motion import chave_de_sensor
@@ -1448,9 +1449,13 @@ class Porta:
         abrir_o_jogo: AbrirOJogo = abrir_pelo_lancador,
         apelidos: Apelidos | None = None,
         parede: Callable[[], float] = time.time,
+        servico_de_uma_mao: Callable[[], Any] | None = None,
     ) -> None:
         self.caminho = caminho
         self.apelidos = apelidos
+        self._servico_de_uma_mao: Callable[[], Any] | None = (
+            servico_de_uma_mao if servico_de_uma_mao is not None
+            else escritor.uma_mao if isinstance(escritor, EscritorDoServico) else None)
         self.ao_recusar: Callable[[str], None] | None = None
         self._parede = parede
         self._recusas: dict[str, deque[tuple[float, float, int, str]]] = {}
@@ -1813,6 +1818,8 @@ class Porta:
                 return _resposta(req_id, self._escalar_a_vibracao(con.sessao, params))
             if metodo == "corpo.ligar":
                 return _resposta(req_id, self._ligar_o_corpo(con.sessao, params))
+            if metodo == "uma_mao.ligar":
+                return _resposta(req_id, self._ligar_a_uma_mao(con.sessao, params))
             if metodo == "alto_falante.ligar":
                 return _resposta(req_id, self._ligar_o_alto_falante(con.sessao, params))
             if metodo in _DA_MEMORIA:
@@ -2523,6 +2530,44 @@ class Porta:
             self._anotar_a_escrita(sessao.mod_id, "vibracao", uniq)
         return resposta
 
+    def _ligar_a_uma_mao(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
+        """O ``uma_mao.ligar``: o estado inteiro do modo de uma mão até ``ate_ms`` (renova-se
+        pedindo de novo; ``desligada`` solta). Um modo para todos: o pedido não leva ``uniq``.
+        Responde o ``cps_maximo`` e o ``valendo`` (botões físicos); ``desligada`` diz se atende.
+        Nativo, Steam Input e outra extensão no modo recusam com ``CODE_O_JOGO_ESCREVE``."""
+        from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
+
+        if "pedir:uma_mao" not in sessao.permissoes:
+            raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:uma_mao")
+        servico = self._servico_de_uma_mao() if self._servico_de_uma_mao is not None else None
+        if servico is None:
+            raise RecusaError(CODE_NAO_ESCREVEU, "o motor de uma mão não subiu")
+        teto = servico.cps_maximo()
+        try:
+            pedido = uma_mao.ler(params, cps_maximo=teto, velocidade=servico.velocidade())
+        except ValueError as exc:
+            raise RecusaError(CODE_INVALID_PARAMS, f"uma_mao.ligar: {exc}") from exc
+        modo = servico.modo()
+        cala = o_modo_cala_a_extensao(modo)
+        if pedido is None:
+            uma_mao.UMA_MAO.soltar(sessao.mod_id, uma_mao.SOLTOU_PELO_PEDIDO)
+            return {"status": "ok", uma_mao.CAMPO_MAO: uma_mao.DESLIGADA, "cps_maximo": teto,
+                    "atende": not cala, **({"modo": modo} if cala else {})}
+        if cala:
+            uma_mao.UMA_MAO.soltar(sessao.mod_id, uma_mao.SOLTOU_PELO_MODO)
+            raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
+                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "uma_mao", "modo": modo})
+        outro = uma_mao.UMA_MAO.dono()
+        if outro not in (None, sessao.mod_id):
+            raise RecusaError(
+                CODE_O_JOGO_ESCREVE, "outra extensão já tem o modo de uma mão valendo",
+                {"canal": "uma_mao", "vence": f"extensao:{outro}"})  # (noqa-acento)
+        if not servico.abrir(pedido):
+            raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
+        uma_mao.UMA_MAO.pedir(sessao.mod_id, pedido)
+        return {"status": "ok", uma_mao.CAMPO_MAO: pedido.mao, "cps_maximo": teto,
+                "valendo": pedido.valendo()}
+
     def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume
         (0 a 1) do alto-falante de um controle, até ``ate_ms``; renova-se pedindo de novo e o
@@ -2571,6 +2616,7 @@ class Porta:
         return resposta
 
     def _soltar_os_ajustes(self, mod_id: str) -> None:
+        uma_mao.UMA_MAO.soltar(mod_id)
         PESO_DA_MIRA.soltar(mod_id)
         PESO_DA_MIRA.religar_de(mod_id)
         ESCALA_DA_VIBRACAO.soltar(mod_id)
@@ -3360,6 +3406,12 @@ class EscritorDoServico:
 
         motor = motor_do(self._daemon)
         return None if motor is None else motor.de_fora
+
+    def uma_mao(self) -> Any:
+        """Quem responde pelo motor de uma mão neste serviço."""
+        from hefesto_dualsense4unix.daemon.subsystems.mouse import ServicoDeUmaMao
+
+        return ServicoDeUmaMao(self._daemon)
 
     def luzes_do_numero(self, uniq: str) -> Any:
         ler = getattr(getattr(self._daemon, "controller", None), "resolved_player_leds_for", None)

@@ -48,7 +48,8 @@ permissões que a pessoa aceitou.
    - `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`, `escrever:som`,
      `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
    - `rede:nenhuma`, `rede:local` e `rede:internet`;
-   - `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso` e `pedir:lancador.abrir`;
+   - `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`, `pedir:lancador.abrir` e
+     `pedir:uma_mao`;
    - `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.
 
    Toda escrita leva o `uniq`, porque escrever em todos é proibido (BROADCAST-PROIBIDO-01). Nota de 29/11/2026: até

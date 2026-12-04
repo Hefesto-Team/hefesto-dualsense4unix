@@ -36,11 +36,16 @@ def montar_a_tabela(
     """Slot (0..3) -> controle, pelos números que o jogo vê. Roda no laço.
 
     Co-op desligado: o ``resolve_player_numbers`` devolve 1 para todos, e o slot
-    0 fica com o primário; os outros ficam sem slot.
+    0 fica com o primário; os outros ficam sem slot. Com o modo de uma mão valendo,
+    nenhum controle tem slot: o toque e o movimento não vão ao emulador
+    (D-0312-O-MODO-DE-UMA-MAO-CALA-O-CONTROLE-PARA-O-JOGO).
     """
+    from hefesto_dualsense4unix.core.uma_mao import UMA_MAO
     from hefesto_dualsense4unix.daemon.subsystems.coop import resolve_player_numbers
     from hefesto_dualsense4unix.integrations.uhid_gamepad import vpad_mac
 
+    if UMA_MAO.vale() is not None:
+        return {}
     if entradas is None:
         descrever = getattr(daemon.controller, "describe_controllers", None)
         entradas = descrever() if callable(descrever) else []

@@ -6,7 +6,7 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
-from hefesto_dualsense4unix.core import ativacao_de_botao, filtro_de_botao
+from hefesto_dualsense4unix.core import ativacao_de_botao, filtro_de_botao, uma_mao
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -181,9 +181,8 @@ def _cursor_do_desktop(daemon: Any) -> Any:
 def dispatch_touchpad_no_desktop(daemon: Any) -> None:
     """Com o pad virtual de pé e fora do jogo, o touchpad do P1 move o cursor e clica.
 
-    Só age quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso). Com o sistema dono,
-    o nó nem nasce: o hub solta o nó do touchpad (`toque_do_computador`) e o sistema move e
-    clica, de P1 a P4. Botões e analógicos seguem no pad virtual. Nunca levanta.
+    Só quando o leitor é o dono do cursor (`ponteiro_do_sistema` falso); com o sistema dono, o hub
+    solta o nó do touchpad (`toque_do_computador`) e o sistema move e clica. Nunca levanta.
     """
     reader = getattr(daemon, "_touchpad_reader", None)
     if reader is None:
@@ -234,9 +233,8 @@ def soltar_o_touchpad_do_desktop(daemon: Any, *, destruir: bool = False) -> None
 def _teclas_dos_outros_no_mouse(daemon: Any, device: Any) -> frozenset[str]:
     """Dos controles que não são o P1, os botões que o mouse do desktop faz virar tecla.
 
-    As setas do direcional e o Enter e o Esc do toque saem do mouse virtual quando o perfil não
-    os troca; como no teclado, valem para todo controle. O clique, o cursor e os botões que o
-    ajuste prende ao cursor seguem só do P1. Nunca levanta.
+    As setas do direcional e o Enter e o Esc do toque valem para todo controle; o clique, o
+    cursor e os botões presos ao cursor, só do P1. Nunca levanta.
     """
     from hefesto_dualsense4unix.integrations.uinput_mouse import botoes_do_cursor
 
@@ -251,9 +249,8 @@ def _teclas_dos_outros_no_mouse(daemon: Any, device: Any) -> frozenset[str]:
 def botoes_com_os_gatilhos(botoes: frozenset[str], l2: int, r2: int) -> frozenset[str]:
     """Os botões apertados, com `l2`/`r2` quando o gatilho passa do limiar.
 
-    O gatilho analógico é uma LINHA da tabela como qualquer botão, e as duas
-    pontas (o mouse e o teclado) a leem pelo nome: este é o único lugar onde o
-    curso vira o nome, pelo limiar de `uinput_mouse.gatilho_apertado`.
+    O único lugar onde o curso vira o nome da linha, pelo limiar de
+    `uinput_mouse.gatilho_apertado`: o mouse e o teclado leem o gatilho pelo nome.
     """
     from hefesto_dualsense4unix.integrations.uinput_mouse import gatilho_apertado
 
@@ -262,6 +259,7 @@ def botoes_com_os_gatilhos(botoes: frozenset[str], l2: int, r2: int) -> frozense
 
 
 ESPACO_DA_TABELA = "tabela"
+ESPACO_DO_MOTOR = "uma_mao"
 
 
 def _agora() -> float:
@@ -270,7 +268,8 @@ def _agora() -> float:
 
 
 def _com_o_modo(
-    store: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int
+    store: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
+    espaco: str = ESPACO_DA_TABELA,
 ) -> tuple[frozenset[str], int, int]:
     """O filtro e o modo (alternar, repetir, longo, duplo) deste controle, ANTES de a tabela somar.
 
@@ -279,45 +278,48 @@ def _com_o_modo(
     """
     agora = _agora()
     botoes, l2, r2, _ = filtro_de_botao.traduzir(
-        store, uniq, botoes, l2, r2, agora, espaco=ESPACO_DA_TABELA)
+        store, uniq, botoes, l2, r2, agora, espaco=espaco)
     botoes, l2, r2, _ = ativacao_de_botao.traduzir(
-        store, uniq, botoes, l2, r2, agora, espaco=ESPACO_DA_TABELA)
+        store, uniq, botoes, l2, r2, agora, espaco=espaco)
     return botoes, l2, r2
 
 
 class TabelaNoJogo:
-    """A tabela de botões da aba Navegação, agindo JUNTO com o jogo (a chave «Também no jogo»).
+    """A tabela de botões da aba Navegação agindo JUNTO com o jogo (a chave «Também no jogo»).
 
-    Com o gamepad virtual despachando, o laço pula a emulação de desktop inteira
-    (`gamepad_dispatched`), e o `_mouse_device` nem existe: ligar o mouse derruba o
-    gamepad virtual. Esta classe é o caminho que NÃO derruba: dois devices
-    PRIVADOS, de mouse e de teclado, criados só quando a chave está ligada, que
-    nunca tocam o gamepad virtual nem o `_mouse_device` do desktop.
-
-    O QUE A TABELA AGE, em frases:
-
-    * cada controle aperta as PRÓPRIAS linhas — a união dos botões de P1 a P4,
-      com o gatilho analógico de cada um virando `l2`/`r2` pelo mesmo limiar
-      (`uinput_mouse.gatilho_apertado`) — e a borda é por código, então dois
-      controles no mesmo clique soltam quando o último solta;
-    * o cursor e a rolagem andam SÓ pelo P1 (os outros analógicos viram centro),
-      e só se a linha do analógico escolheu o próprio token;
-    * a tabela vem do perfil EFETIVO (as três camadas), resolvida uma vez por
-      ativação; a chave não obedece à Função do teclado nem à supressão do perfil do jogo,
-      e cala com «Suspender mouse e teclado» (`despachar_no_jogo`).
+    Com o gamepad virtual despachando, o laço pula a emulação de desktop e o `_mouse_device`
+    nem existe (ligá-lo derrubaria o gamepad virtual): esta classe abre um mouse e um teclado
+    PRIVADOS, só com a chave ligada. Cada controle aperta as próprias linhas (a união de P1 a
+    P4; o gatilho vira `l2`/`r2` por `uinput_mouse.gatilho_apertado`), com a borda por código:
+    dois controles no mesmo clique soltam quando o último solta. O cursor e a rolagem andam só
+    pelo P1, se a linha do analógico escolheu o token. A tabela vem do perfil EFETIVO; a chave
+    não obedece à Função do teclado nem à supressão do perfil do jogo, e cala com «Suspender
+    mouse e teclado» (`despachar_no_jogo`).
     """
 
-    def __init__(self, button_actions: Any, key_bindings: Any, *, ligada: bool) -> None:
-        from hefesto_dualsense4unix.core.acoes_de_botao import botoes_calados
+    espaco = ESPACO_DA_TABELA
 
+    def __init__(self, button_actions: Any, key_bindings: Any, *, ligada: bool) -> None:
         self.ligada = bool(ligada)
-        self._do_mouse, self._do_teclado, _sem_dono = acoes.resolver(button_actions, key_bindings)
-        self._calados = botoes_calados(button_actions, key_bindings)
-        self._teclas_dos_analogicos = acoes.teclas_dos_analogicos(self._do_mouse)
+        self._ler_a_tabela(button_actions, key_bindings)
         self._mouse: Any = None
         self._teclado: Any = None
         self._desistiu = False
         self._store: Any = None
+
+    def _ler_a_tabela(self, button_actions: Any, key_bindings: Any) -> None:
+        self._do_mouse, self._do_teclado, _sem_dono = acoes.resolver(button_actions, key_bindings)
+        self._calados = acoes.botoes_calados(button_actions, key_bindings)
+        self._teclas_dos_analogicos = acoes.teclas_dos_analogicos(self._do_mouse)
+
+    def _entregar_a_tabela(self, mouse: Any, teclado: Any) -> None:
+        from hefesto_dualsense4unix.profiles.manager import resolve_key_bindings
+
+        mouse.set_button_actions(self._do_mouse, self._calados | frozenset(self._do_teclado))
+        ligacoes = resolve_key_bindings({b: list(t) for b, t in self._do_teclado.items()})
+        for nome, tecla in self._teclas_dos_analogicos.items():
+            ligacoes[nome] = (tecla,)
+        teclado.set_bindings(ligacoes)
 
     def _abrir(self, daemon: Any) -> bool:
         if self._mouse is not None and self._teclado is not None:
@@ -329,7 +331,6 @@ class TabelaNoJogo:
                 UinputKeyboardDevice,
             )
             from hefesto_dualsense4unix.integrations.uinput_mouse import UinputMouseDevice
-            from hefesto_dualsense4unix.profiles.manager import resolve_key_bindings
 
             cfg = daemon.config
             mouse = UinputMouseDevice(
@@ -351,13 +352,7 @@ class TabelaNoJogo:
                 self._desistiu = True
                 logger.warning("tabela_no_jogo_sem_uinput")
                 return False
-            mouse.set_button_actions(
-                self._do_mouse, self._calados | frozenset(self._do_teclado))
-            ligacoes = resolve_key_bindings(
-                {b: list(t) for b, t in self._do_teclado.items()})
-            for nome, tecla in self._teclas_dos_analogicos.items():
-                ligacoes[nome] = (tecla,)
-            teclado.set_bindings(ligacoes)
+            self._entregar_a_tabela(mouse, teclado)
         except Exception as exc:
             self._desistiu = True
             logger.warning("tabela_no_jogo_abrir_falhou", err=str(exc))
@@ -368,8 +363,8 @@ class TabelaNoJogo:
 
     def soltar(self) -> None:
         """Solta tudo o que a tabela mantém apertado. Idempotente; nunca levanta."""
-        ativacao_de_botao.esquecer(self._store, espaco=ESPACO_DA_TABELA)
-        filtro_de_botao.esquecer(self._store, espaco=ESPACO_DA_TABELA)
+        ativacao_de_botao.esquecer(self._store, espaco=self.espaco)
+        filtro_de_botao.esquecer(self._store, espaco=self.espaco)
         if self._teclado is not None:
             with contextlib.suppress(Exception):
                 self._teclado.dispatch(frozenset())
@@ -396,22 +391,44 @@ class TabelaNoJogo:
         """Um tique COM o jogo: a união dos controles aperta as linhas da tabela."""
         if not self.ligada or not self._abrir(daemon):
             return
+        self._despachar(daemon, state, *self._juntar(daemon, state, botoes_do_p1))
+
+    def _de_cada_um(
+        self, daemon: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
+    ) -> tuple[frozenset[str], int, int]:
+        """O que um controle aperta, antes do filtro e do modo do botão. A tabela não mexe."""
+        return botoes, l2, r2
+
+    def _juntar(
+        self, daemon: Any, state: Any, botoes_do_p1: frozenset[str],
+    ) -> tuple[frozenset[str], int, int, Any]:
+        """Os botões de todos neste tique: ``(conjunto, l2, r2, outros)``, gatilhos do primeiro."""
+        from hefesto_dualsense4unix.daemon.subsystems.gamepad import primary_identity
         from hefesto_dualsense4unix.daemon.subsystems.poll import gatilhos_de_cada_controle
+
         l2 = int(getattr(state, "l2_raw", 0) or 0)
         r2 = int(getattr(state, "r2_raw", 0) or 0)
         store = self._store = getattr(daemon, "store", None)
         com_modo = ativacao_de_botao.alguma(store) or filtro_de_botao.alguma(store)
+        primeiro = primary_identity(daemon)
+        botoes_do_p1, l2, r2 = self._de_cada_um(daemon, primeiro, botoes_do_p1, l2, r2)
         if com_modo:
-            from hefesto_dualsense4unix.daemon.subsystems.gamepad import primary_identity
-
             botoes_do_p1, l2, r2 = _com_o_modo(
-                store, primary_identity(daemon), botoes_do_p1, l2, r2)
+                store, primeiro, botoes_do_p1, l2, r2, self.espaco)
         conjunto = botoes_com_os_gatilhos(botoes_do_p1, l2, r2)
         outros = gatilhos_de_cada_controle(daemon)
         for uniq, (botoes, outro_l2, outro_r2) in outros.items():
+            botoes, outro_l2, outro_r2 = self._de_cada_um(daemon, uniq, botoes, outro_l2, outro_r2)
             if com_modo:
-                botoes, outro_l2, outro_r2 = _com_o_modo(store, uniq, botoes, outro_l2, outro_r2)
+                botoes, outro_l2, outro_r2 = _com_o_modo(
+                    store, uniq, botoes, outro_l2, outro_r2, self.espaco)
             conjunto |= botoes_com_os_gatilhos(botoes, outro_l2, outro_r2)
+        return conjunto, l2, r2, outros
+
+    def _despachar(
+        self, daemon: Any, state: Any, conjunto: frozenset[str], l2: int, r2: int, outros: Any,
+    ) -> None:
+        """O caminho único de emissão: o conjunto vai ao mouse e ao teclado privados."""
         _entregar_o_ajuste(daemon, self._mouse)
         try:
             self._mouse.dispatch(
@@ -425,7 +442,7 @@ class TabelaNoJogo:
             )
             from hefesto_dualsense4unix.integrations.uinput_mouse import botoes_do_cursor
 
-            do_teclado = conjunto - botoes_do_cursor(store)
+            do_teclado = conjunto - botoes_do_cursor(getattr(daemon, "store", None))
             self._teclado.dispatch(do_teclado | self._teclas_apertadas(daemon, state, outros))
         except Exception as exc:
             logger.warning("tabela_no_jogo_dispatch_falhou", err=str(exc))
@@ -447,16 +464,166 @@ class TabelaNoJogo:
             self._teclas_dos_analogicos, eixos_de_cada_controle(daemon, state, outros))
 
 
+class MotorDeUmaMao(TabelaNoJogo):
+    """O motor do modo de uma mão: a :class:`TabelaNoJogo` com a tabela do pedido e o pulso do
+    auto-clique, num par privado de mouse e teclado, de P1 a P4. O gatilho da mão entra pela
+    dívida do clique; o modo de cada botão mora em espaço próprio."""
+
+    espaco = ESPACO_DO_MOTOR
+
+    def __init__(self, pedido: uma_mao.Pedido) -> None:
+        super().__init__(pedido.tabela(), {}, ligada=True)
+        self.pedido = pedido
+        self._cliques: dict[str | None, uma_mao.Clique] = {}
+        self._vistos: set[str | None] = set()
+        self._do_primeiro: tuple[int, int] | None = None
+        self._clicando = False
+        self._agora = 0.0
+
+    def abrir(self, daemon: Any) -> bool:
+        """Abre o par privado uma vez, com a velocidade do pedido; ``False`` sem ``uinput``."""
+        if not self._abrir(daemon):
+            return False
+        self._mouse.set_speed(mouse_speed=self.pedido.velocidade)
+        return True
+
+    def trocar(self, pedido: uma_mao.Pedido) -> None:
+        """O estado novo: o mapa que muda solta antes o que o anterior segurava; o ritmo não."""
+        if not pedido.o_mesmo_mapa(self.pedido):
+            self.soltar()
+            self._ler_a_tabela(pedido.tabela(), {})
+            if self._mouse is not None and self._teclado is not None:
+                self._entregar_a_tabela(self._mouse, self._teclado)
+        self.pedido = pedido
+        if self._mouse is not None:
+            self._mouse.set_speed(mouse_speed=pedido.velocidade)
+
+    def soltar(self) -> None:
+        self._cliques.clear()
+        super().soltar()
+
+    def tick(
+        self, daemon: Any, state: Any, botoes_do_p1: frozenset[str],
+        gatilhos: tuple[int, int] | None = None,
+    ) -> None:
+        """Um tique; ``gatilhos``: os do primeiro sem o eixo do gesto do PS (sem eles, os crus)."""
+        if not self.abrir(daemon):
+            return
+        self._agora, self._do_primeiro, self._clicando = _agora(), gatilhos, False
+        self._vistos.clear()
+        conjunto, l2, r2, outros = self._juntar(daemon, state, botoes_do_p1)
+        for saiu in set(self._cliques) - self._vistos:
+            del self._cliques[saiu]
+        if self._clicando:
+            conjunto |= {self.pedido.gatilho}
+        self._despachar(daemon, state, conjunto, l2, r2, outros)
+
+    def _de_cada_um(
+        self, daemon: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
+    ) -> tuple[frozenset[str], int, int]:
+        """O gatilho da mão sai do conjunto e alimenta a batida deste controle, que o devolve."""
+        if self._do_primeiro is not None:
+            (l2, r2), self._do_primeiro = self._do_primeiro, None
+        gatilho = self.pedido.gatilho
+        da_mao, do_outro = (r2, l2) if gatilho == "r2" else (l2, r2)
+        self._vistos.add(uniq)
+        auto = self.pedido.auto_clique
+        if auto is not None:
+            batida = self._cliques.setdefault(uniq, uma_mao.Clique())
+            self._clicando |= batida.tique(auto, da_mao, self._agora)
+        return botoes - {gatilho}, *((do_outro, 0) if gatilho == "r2" else (0, do_outro))
+
+
+def modo_do_servico(daemon: Any) -> str:
+    """O modo que vale agora, um só (D-2710-O-MODO-E-UM-SO-PARA-TODOS-OS-CONTROLES)."""
+    from hefesto_dualsense4unix.daemon.lifecycle import modo_do_controle
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import estilo_ativo, motor_do
+
+    tato = motor_do(daemon)
+    return modo_do_controle(
+        daemon, getattr(daemon, "_gamepad_device", None), estilo=estilo_ativo(daemon),
+        steam_input=tato.steam_input if tato is not None else frozenset())
+
+
+def _o_modo_cala(daemon: Any) -> bool:
+    from hefesto_dualsense4unix.daemon.lifecycle import o_hefesto_fala_no_modo
+
+    return not o_hefesto_fala_no_modo(modo_do_servico(daemon))
+
+
+class ServicoDeUmaMao:
+    """O que a porta das extensões pergunta ao serviço antes de guardar o pedido de uma mão."""
+
+    def __init__(self, daemon: Any) -> None:
+        self._daemon = daemon
+
+    def cps_maximo(self) -> int:
+        return uma_mao.cps_maximo(int(self._daemon.config.poll_hz))
+
+    def velocidade(self) -> int:
+        return int(self._daemon.config.mouse_speed)
+
+    def modo(self) -> str:
+        return modo_do_servico(self._daemon)
+
+    def abrir(self, pedido: uma_mao.Pedido) -> bool:
+        """Abre o par com o mapa de ``pedido`` (o motor que já existe troca); ``False`` sem par."""
+        daemon = self._daemon
+        anterior: Any = getattr(daemon, "_motor_de_uma_mao", None)
+        novo = anterior is None
+        motor: MotorDeUmaMao = MotorDeUmaMao(pedido) if novo else anterior
+        if not novo:
+            motor.trocar(pedido)
+        if not motor.abrir(daemon):
+            daemon._motor_de_uma_mao = None
+            return False
+        daemon._motor_de_uma_mao = motor
+        if novo:
+            logger.info("uma_mao_ligou", mao=pedido.mao)
+        return True
+
+
+def atender_a_uma_mao(daemon: Any, pronto: bool) -> None:
+    """No começo do tique: o laço diz se atende ao pedido de uma mão (não na pausa nem na
+    carência), e o Modo Nativo ou o Steam Input derrubam o pedido que valia."""
+    mesa = uma_mao.UMA_MAO
+    mesa.atender(pronto)
+    if mesa.dono() is not None and _o_modo_cala(daemon):
+        mesa.soltar(motivo=uma_mao.SOLTOU_PELO_MODO)
+
+
+def _mover_o_motor(
+    daemon: Any, state: Any, botoes: frozenset[str], gatilhos: tuple[int, int] | None,
+) -> bool:
+    """O motor no tique, ``True`` com pedido valendo; sem pedido fecha o par, sem leitura solta."""
+    pedido = uma_mao.UMA_MAO.vale()
+    motor = getattr(daemon, "_motor_de_uma_mao", None)
+    if pedido is None:
+        if motor is not None:
+            motor.fechar()
+            daemon._motor_de_uma_mao = None
+            logger.info("uma_mao_soltou", motivo=uma_mao.UMA_MAO.motivo())
+        return False
+    if state is None:
+        if motor is not None:
+            motor.soltar()
+        return False
+    if motor is None or motor.pedido is not pedido:
+        if not ServicoDeUmaMao(daemon).abrir(pedido):
+            return True
+        motor = daemon._motor_de_uma_mao
+    motor.tick(daemon, state, botoes, gatilhos)
+    return True
+
+
 def eixos_de_cada_controle(
     daemon: Any, state: Any, outros: Any
 ) -> list[tuple[int, int, int, int]]:
     """Os analógicos `(lx, ly, rx, ry)` de cada controle lido neste tique.
 
-    O primeiro é o do posto de P1 (`state`, o que o laço leu); os demais, dos mesmos leitores
-    e com a mesma regra de `poll.gatilhos_de_cada_controle`: o co-op (`live_snapshots`) ou o
-    leitor passivo do `SensorHub`, e quem o co-op numera sem o vpad de pé fica de fora (o leitor
-    passivo veria o último valor, e a tecla ficaria presa). `outros` são os MACs dos demais
-    controles (chaves de `gatilhos_de_cada_controle`). Nunca levanta.
+    O primeiro é o do P1 (`state`); os demais, pela regra de `poll.gatilhos_de_cada_controle` (o
+    co-op ou o leitor passivo do `SensorHub`; quem o co-op numera sem o vpad de pé fica de fora,
+    senão a tecla ficaria presa). `outros`: as chaves daquela função. Nunca levanta.
     """
     from hefesto_dualsense4unix.daemon.subsystems import poll
 
@@ -492,11 +659,9 @@ def eixos_de_cada_controle(
 class TeclasDoAnalogicoNoDesktop:
     """O analógico em «Teclas WASD» ou «Setas» agindo no DESKTOP, sem o jogo aberto.
 
-    Com o jogo aberto quem age é a :class:`TabelaNoJogo`; fora dele o laço do daemon chama
-    esta (com a emulação de mouse ligada ou não), pela MESMA tradução
-    (`acoes_de_botao.direcoes_apertadas`), num teclado PRIVADO. A tecla é a união dos controles;
-    cursor e rolagem seguem do primário. Nasce do perfil EFETIVO
-    (`trocar_a_tabela_no_jogo`); trocar de perfil ou fechar solta tudo.
+    Com o jogo aberto age a :class:`TabelaNoJogo`; fora dele, esta, pela mesma tradução
+    (`acoes_de_botao.direcoes_apertadas`), num teclado PRIVADO e com a tecla de todos os controles.
+    Nasce do perfil EFETIVO (`trocar_a_tabela_no_jogo`); trocar de perfil ou fechar solta tudo.
     """
 
     def __init__(self, button_actions: Any, key_bindings: Any) -> None:
@@ -597,11 +762,10 @@ def fechar_as_teclas_do_analogico(daemon: Any) -> None:
 
 
 def trocar_a_tabela_no_jogo(daemon: Any, profile: Any) -> None:
-    """Trava, a partir do perfil EFETIVO, o que a tabela faz com o jogo aberto.
+    """Trava, do perfil EFETIVO, o que a tabela faz com o jogo aberto.
 
-    Chamado a cada ativação (e a cada `reaplicar`), ANTES de qualquer saída por
-    lock manual: a chave é do perfil, não da supressão. Fecha a tabela anterior
-    (solta o que a tabela segurava) e abre outra só quando a chave estiver ligada.
+    A cada ativação e `reaplicar`, antes de qualquer saída por lock manual: fecha a tabela
+    anterior (solta o que a anterior segurava) e abre outra só com a chave ligada.
     """
     anterior = getattr(daemon, "_tabela_no_jogo", None)
     if anterior is not None:
@@ -631,9 +795,8 @@ def so_a_saida_do_modo_jogo(
 ) -> frozenset[str]:
     """Dos `botoes`, só os que a ligação de `bindings` faz «Sair do modo jogo».
 
-    O dono único de «o que passa sob a supressão que o usuário ligou»: o teclado do desktop
-    (`Daemon._dispatch_so_a_saida_do_modo_jogo`) e a saída do jogo (`despachar_no_jogo`) o
-    chamam, e toda outra tecla segue calada.
+    O dono de «o que passa sob a supressão que o usuário ligou», para o teclado do desktop e para
+    `despachar_no_jogo`; toda outra tecla segue calada.
     """
     saida = (acoes.TOKEN_SAIR_DO_JOGO,)
     ligacoes = bindings if isinstance(bindings, dict) else {}
@@ -642,12 +805,10 @@ def so_a_saida_do_modo_jogo(
 
 
 def botoes_dos_outros_controles(daemon: Any, *, mouse_ligado: bool = True) -> frozenset[str]:
-    """Os botões que os controles que NÃO são o P1 apertam agora, como o teclado do desktop os lê.
+    """Os botões que os controles que NÃO são o P1 apertam agora, como o teclado os lê.
 
-    Cada controle passa pelo mesmo que o P1 passa no laço (os membros do gesto do PS que ele
-    segura, o eixo do gesto dos acessórios e o que a navegação interna toma) e o gatilho vira
-    `l2`/`r2` pelo mesmo limiar. As leituras são as da tabela do jogo e dos atalhos
-    (`poll.gatilhos_de_cada_controle`). Nunca levanta.
+    Cada um passa pelo que o P1 passa no laço (o gesto do PS, o eixo do gesto dos acessórios e
+    a navegação interna), e o gatilho vira `l2`/`r2` pelo mesmo limiar. Nunca levanta.
     """
     from hefesto_dualsense4unix.daemon.subsystems.gamepad import sem_o_eixo_do_gesto
     from hefesto_dualsense4unix.daemon.subsystems.poll import gatilhos_de_cada_controle
@@ -697,19 +858,21 @@ def despachar_no_jogo(
     emu_buttons: frozenset[str],
     *,
     no_jogo: bool,
+    gatilhos: tuple[int, int] | None = None,
 ) -> None:
     """O que o laço faz com o gamepad virtual despachando, e a saída dele.
 
-    A tabela ligada age (mouse e teclado privados) e o teclado do desktop não despacha junto;
-    sem tabela, «Só dentro do jogo» e «Sempre» despacham o teclado do desktop. Ao sair do jogo
-    tudo é solto. A supressão que o USUÁRIO ligou cala os dois (a do perfil não) e deixa passar
-    só a saída do modo jogo (:func:`so_a_saida_do_modo_jogo`), de qualquer controle.
+    A tabela ligada age e o teclado do desktop não despacha junto; sem tabela, «Só dentro do
+    jogo» e «Sempre» o despacham. Sair do jogo solta tudo. A supressão que o USUÁRIO ligou (a do
+    perfil não) cala os dois e deixa passar só :func:`so_a_saida_do_modo_jogo`, de todo controle.
+    Com o pedido de uma mão valendo só o motor age (``gatilhos``: os do primeiro sem o gesto do PS).
     """
+    com_uma_mao = _mover_o_motor(daemon, state, emu_buttons, gatilhos)
     if no_jogo:
         _soltar_o_travado(getattr(daemon, "_mouse_device", None))
         soltar_as_teclas_do_analogico(daemon)
-    suspenso = no_jogo and _suspenso_pelo_usuario(daemon)
-    if suspenso:
+    suspenso = no_jogo and not com_uma_mao and _suspenso_pelo_usuario(daemon)
+    if suspenso or com_uma_mao:
         no_jogo = False
     tabela = getattr(daemon, "_tabela_no_jogo", None)
     so_dentro = bool(getattr(daemon, "_teclado_so_no_jogo", False)) or bool(
@@ -839,6 +1002,9 @@ def discard_touchpad_motion(daemon: DaemonProtocol) -> None:
 
 
 __all__ = [
+    "MotorDeUmaMao",
+    "ServicoDeUmaMao",
+    "atender_a_uma_mao",
     "discard_touchpad_motion",
     "dispatch_mouse",
     "dispatch_touchpad_no_desktop",

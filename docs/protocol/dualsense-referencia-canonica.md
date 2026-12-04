@@ -1741,8 +1741,8 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 > |---|---|---|
 > | lê o byte 53 do report cru do físico | `core/physical_report_reader.py:327` (`extract_jack_status`), offset (`JACK_STATUS_OFFSET`) em `:54` | **ALTA** — lido no código |
 > | entrega ao vpad na borda | `core/physical_report_reader.py:955-990` (`_observe_jack`) | **ALTA** |
-> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1352` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:288` | **ALTA** |
-> | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1338`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
+> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1366` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:291` | **ALTA** |
+> | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1352`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
 >
 > **(2) A conclusão estava INVERTIDA — e este é o erro mais perigoso dos
 > dois**, porque sobreviveria mesmo se a cura nunca tivesse sido feita. Os bits
@@ -1780,7 +1780,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 >
 > A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num
 > nibble. E este byte também é espelhado ao vpad desde 09/08
-> (`integrations/uhid_gamepad.py:1363` `forward_battery`, saindo em `:1363 (`forward_battery`)`,
+> (`integrations/uhid_gamepad.py:1377` `forward_battery`, saindo em `:1377 (`forward_battery`)`,
 > offset `_STATUS_OFFSET = 52` em `:254`) — a mesma leva do byte 53.
 >
 > **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de
