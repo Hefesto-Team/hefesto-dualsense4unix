@@ -260,7 +260,7 @@ BOOTSTRAP = r"""
       const h = (v === null || v === undefined || v === '') ? '' : t;
       if(el.__hefHtml === h) return 0;
       if(el.innerHTML !== h){
-        const relogios = el.querySelector('[data-hef-volta]') ? relogios_das_voltas(el) : null;
+        const relogios = el.querySelector && el.querySelector('[data-hef-volta]') ? relogios_das_voltas(el) : null;
         el.innerHTML = h; el.__hefHtml = h;
         if(relogios) devolver_os_relogios(el, relogios);
         return 1;
