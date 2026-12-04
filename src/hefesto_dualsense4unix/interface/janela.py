@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import pathlib
 import re
 import secrets
@@ -32,6 +33,13 @@ from hefesto_dualsense4unix.interface.folha_da_casa import (  # noqa: E402
     caminho_do_tamanho,
     tamanho_guardado,
     tamanho_que_cabe,
+)
+from hefesto_dualsense4unix.interface.movimento_da_casa import (  # noqa: E402
+    ATRASO_DO_GIRO_MS,
+    DESCIDA_DO_CENTRO_PX,
+    DIRECAO_DA_CASA,
+    DIRECOES,
+    TAMANHO_DO_GIRO_PX,
 )
 from hefesto_dualsense4unix.mods import meu_css as _meu_css  # noqa: E402
 from hefesto_dualsense4unix.mods import tema as _tema_das_mods  # noqa: E402
@@ -845,6 +853,94 @@ class PonteDaTela:
             print(f"ponte: gesto RECUSADO — {motivo}: {bruto[:200]!r}", file=sys.stderr)
 
 
+class GiroDaEspera:
+    """O giratório da espera, pintado pelo GTK por cima do WebView: da carga até a
+    primeira pintura da página (O-GIRATORIO-DA-ESPERA-E-PINTADO-PELO-GTK-01).
+
+    Na espera, o processo da página está ocupado com a primeira pintura e não produz quadro: o
+    giratório do CSS nunca aparecia (medido em 04/12/2026, nenhum quadro entre 564 e 821 ms). O
+    desenho, o tamanho, o centro e o atraso são os de `movimento_da_casa`; sem animação no GTK
+    («reduzir movimento»), ele fica parado.
+    """
+
+    def __init__(self, view: Any, chave: str = DIRECAO_DA_CASA) -> None:
+        from gi.repository import GdkPixbuf
+
+        self._view = view
+        self._ms = DIRECOES[chave].giro_ms
+        carregador = GdkPixbuf.PixbufLoader.new_with_type("svg")
+        carregador.set_size(TAMANHO_DO_GIRO_PX * 2, TAMANHO_DO_GIRO_PX * 2)
+        carregador.write(DIRECOES[chave].giro.encode("utf-8"))
+        carregador.close()
+        self._desenho = carregador.get_pixbuf()
+        self.area = Gtk.DrawingArea()
+        self.area.set_halign(Gtk.Align.CENTER)
+        self.area.set_valign(Gtk.Align.CENTER)
+        self.area.set_no_show_all(True)
+        self.area.connect("draw", self._desenhar)
+        self.camada = Gtk.Overlay()
+        self.camada.add(view)
+        self.camada.add_overlay(self.area)
+        self.camada.set_overlay_pass_through(self.area, True)
+        self._armado = 0
+        self._tique = 0
+        self._desde = 0.0
+
+    def armar(self) -> None:
+        """A carga começou: o giratório aparece se a primeira pintura passar do atraso."""
+        self.soltar()
+        self._armado = GLib.timeout_add(ATRASO_DO_GIRO_MS, self._mostrar)
+
+    def soltar(self) -> None:
+        """A página pintou (ou a janela some): o giratório sai."""
+        if self._armado:
+            GLib.source_remove(self._armado)
+            self._armado = 0
+        if self._tique:
+            self.area.remove_tick_callback(self._tique)
+            self._tique = 0
+        self.area.hide()
+
+    @property
+    def visivel(self) -> bool:
+        return bool(self.area.get_visible())
+
+    def _mostrar(self) -> bool:
+        self._armado = 0
+        zoom = float(self._view.get_zoom_level() or 1.0)
+        lado = round(TAMANHO_DO_GIRO_PX * zoom)
+        self.area.set_size_request(lado, lado)
+        self.area.set_margin_top(round(2 * DESCIDA_DO_CENTRO_PX * zoom))
+        self._desde = time.monotonic()
+        self.area.show()
+        if self._gira() and not self._tique:
+            self._tique = self.area.add_tick_callback(lambda area, _relogio: (
+                area.queue_draw(), True)[1])
+        return False
+
+    @staticmethod
+    def _gira() -> bool:
+        ajustes = Gtk.Settings.get_default()
+        return bool(ajustes is None or ajustes.get_property("gtk-enable-animations"))
+
+    def angulo(self, agora: float) -> float:
+        """O ângulo do giro em `agora` (segundos do relógio monotônico)."""
+        if not self._gira():
+            return 0.0
+        return 2 * math.pi * (((agora - self._desde) * 1000) % self._ms) / self._ms
+
+    def _desenhar(self, area: Any, cr: Any) -> bool:
+        lado = area.get_allocated_width()
+        cr.translate(lado / 2, lado / 2)
+        cr.rotate(self.angulo(time.monotonic()))
+        largura = self._desenho.get_width()
+        cr.scale(lado / largura, lado / largura)
+        Gdk.cairo_set_source_pixbuf(cr, self._desenho, -largura / 2,
+                                    -self._desenho.get_height() / 2)
+        cr.paint()
+        return False
+
+
 class JanelaDaAba:
     """A janela que hospeda uma aba do mockup, com a guarda de carga que não mata."""
 
@@ -961,8 +1057,11 @@ class JanelaDaAba:
             self.janela.connect("configure-event", self._o_tamanho_mudou)
             self.janela.connect("destroy", self._ao_destruir)
         self.aplicar_o_tamanho_guardado()
-        self.janela.add(self.view)
+        self.giro = GiroDaEspera(self.view) if esperar_a_pintura else None
+        self.janela.add(self.giro.camada if self.giro is not None else self.view)
         self.janela.show_all()
+        if self.giro is not None:
+            self.giro.armar()
         self.view.load_uri(arquivo.as_uri())
 
     def vista(self) -> tuple[int, int]:
@@ -1293,7 +1392,14 @@ class JanelaDaAba:
         self.janela.queue_draw()
         return False
 
+    def pintou(self) -> None:
+        """A página desta carga pintou: o giratório da espera sai."""
+        if self.giro is not None:
+            self.giro.soltar()
+
     def _carregou(self, _view: Any, evento: Any) -> None:
+        if evento == WebKit2.LoadEvent.STARTED and self.giro is not None:
+            self.giro.armar()
         if evento != WebKit2.LoadEvent.FINISHED:
             return
         self._dizer_o_tamanho_em_uso(pagina_nova=True)

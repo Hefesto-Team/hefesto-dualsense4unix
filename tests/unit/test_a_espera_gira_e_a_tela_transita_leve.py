@@ -42,18 +42,17 @@ def _dentro_do_movimento(folha: str) -> str:
     return folha[folha.index(marca) + len(marca):]
 
 
-def test_a_folha_do_produto_traz_o_giratorio_sem_frase() -> None:
+def test_o_giratorio_da_espera_mora_no_gtk_e_nao_na_pagina() -> None:
+    """A página não pinta quadro enquanto faz a primeira pintura: o giratório da espera é do GTK
+    (O-GIRATORIO-DA-ESPERA-E-PINTADO-PELO-GTK-01); a folha só esconde o miolo, sem frase."""
+    from hefesto_dualsense4unix.interface import janela as pt
+
     folha = fc.FOLHA_DA_CASA
-    assert fc.CLASSE_DA_ESPERA in fc.CLASSES_QUE_GIRAM
-    assert mv.folha_do_movimento(mv.DIRECAO_DA_CASA, fc.CLASSES_QUE_GIRAM,
-                                 fc.CLASSE_DA_ESPERA) in folha
-    for classe in fc.CLASSES_QUE_GIRAM:
-        regra = re.search(rf"\.{classe} body::after[^{{}}]*\{{([^{{}}]*)\}}", folha)
-        assert regra, f"a espera `{classe}` perdeu o giratório"
-        assert 'content:""' in regra.group(1), "o giratório não leva frase"
-        assert "data:image/svg+xml," in regra.group(1)
+    assert "body::after" not in folha and "hef-gira" not in folha, (
+        "o giratório voltou à página, onde nunca ganha quadro")
+    assert mv.folha_do_movimento(mv.DIRECAO_DA_CASA, (), fc.CLASSE_DA_ESPERA) in folha
     assert "Esperando o Hefesto" not in folha
-    assert {fc.CLASSE_SEM_RESPOSTA, fc.CLASSE_DO_CARREGANDO} <= set(fc.CLASSES_QUE_GIRAM)
+    assert pt.GiroDaEspera.__init__.__defaults__ == (mv.DIRECAO_DA_CASA,)
 
 
 def test_o_giratorio_da_casa_e_o_analogico_sem_catraca() -> None:
@@ -181,11 +180,6 @@ class _Aba:
         return False
 
 
-_GIRO = """JSON.stringify((() => { const s = getComputedStyle(document.body, '::after');
-  return {content: s.content, fundo: s.backgroundImage.slice(0, 26), nome: s.animationName,
-          opacidade: s.opacity}; })())"""
-
-
 @pytest.fixture
 def _webkit() -> None:
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")):
@@ -197,27 +191,27 @@ def _webkit() -> None:
 
 @pytest.mark.usefixtures("_webkit")
 @pytest.mark.parametrize("animacoes", [True, False], ids=["com-movimento", "sem-movimento"])
-def test_no_webkit_a_espera_gira_e_a_pintura_apaga(animacoes: bool) -> None:
-    from gi.repository import Gtk
+def test_a_espera_gira_por_cima_da_pagina_e_a_pintura_apaga(animacoes: bool) -> None:
+    """O giratório do GTK aparece depois do atraso e sai com a resposta da pintura; sem
+    animação no GTK, fica parado.
 
-    from hefesto_dualsense4unix.interface import hefesto_vivo
+    MORDIDA (04/12/2026, md5 conferido): sem o relógio que o ``GiroDaEspera.armar`` liga, o
+    giratório não aparece; sem o ``hide`` do ``soltar``, a pintura não o apaga → reprova."""
+    from gi.repository import Gtk
 
     ajustes = Gtk.Settings.get_default()
     antes = ajustes.get_property("gtk-enable-animations")
     ajustes.set_property("gtk-enable-animations", animacoes)
     aba = _Aba("04-iluminacao.html", esperar=True)
     try:
-        aba.depois((mv.ATRASO_DO_GIRO_MS + 400) / 1000)
-        giro = json.loads(aba.ler(_GIRO))
-        assert giro["content"] == '""', f"a espera fala em vez de girar: {giro}"
-        assert giro["fundo"].startswith('url("data:image/svg+xml'), giro
-        assert float(giro["opacidade"]) > 0.3, f"o giratório não apareceu: {giro}"
-        esperado = "hef-gira" if animacoes else "hef-respira"
-        assert esperado in giro["nome"], f"esperava {esperado}: {giro}"
-        aba.ler(hefesto_vivo.BOOTSTRAP)
-        aba.ler("String(window.__hef.pintar({}))")
-        depois = json.loads(aba.ler(_GIRO))
-        assert depois["content"] == "none", f"a pintura não apagou o giratório: {depois}"
+        giro = aba.janela.giro
+        assert giro is not None and giro.camada.get_child() is aba.janela.view
+        assert _bombear(lambda: giro.visivel, (mv.ATRASO_DO_GIRO_MS + 2000) / 1000), (
+            "o giratório da espera não apareceu")
+        a, b = giro.angulo(giro._desde + 0.1), giro.angulo(giro._desde + 0.3)
+        assert (a != b) is animacoes, (a, b)
+        aba.janela.pintou()
+        assert not giro.visivel, "a pintura não apagou o giratório"
     finally:
         aba.janela.janela.destroy()
         ajustes.set_property("gtk-enable-animations", antes)

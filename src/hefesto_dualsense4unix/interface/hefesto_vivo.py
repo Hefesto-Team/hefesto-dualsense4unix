@@ -3166,6 +3166,9 @@ class Piloto:
                 self.trocas[self.pagina] = self.trocas.get(self.pagina, 0) + 1
                 return
             self.tiques[self.pagina] = self.tiques.get(self.pagina, 0) + 1
+            pintou = getattr(vars(self).get("tela"), "pintou", None)
+            if callable(pintou):
+                pintou()
             if n > 0:
                 self._contar_a_pintura(n)
                 abertura = getattr(self, "_abertura", None)
