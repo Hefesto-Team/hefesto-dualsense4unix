@@ -89,19 +89,10 @@ echo "1 passed in 0.01s"
 """
 
 
-@pytest.mark.skipif(
-    not (shutil.which("dbus-run-session") and shutil.which("dbus-send")),
-    reason="sem dbus-run-session ou dbus-send",
-)
-@pytest.mark.parametrize("dados", ["/caminho/de/quem/chama", None])
-def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
-    tmp_path: pathlib.Path, dados: str | None
-) -> None:
-    """O `SUITE_SOB_DBUS_PROPRIO=1` de verdade (o do fecho): o pytest pede o portal e não o acorda.
-
-    A pasta dos serviços vai só ao `dbus-daemon`; o pytest vê o `XDG_DATA_HOME` de quem chamou.
-    O `XDG_RUNTIME_DIR` é do lote, com modo 700: o de quem chamou não chega ao D-Bus nem ao pytest.
-    """
+def _lote_sob_dbus_proprio(
+    tmp_path: pathlib.Path, py_texto: str, dados: str | None = None
+) -> tuple[subprocess.CompletedProcess[str], pathlib.Path]:
+    """O `--lote` de verdade com o `SUITE_SOB_DBUS_PROPRIO=1`, o pytest trocado por `py_texto`."""
     raiz = tmp_path / "arvore"
     (raiz / "scripts").mkdir(parents=True)
     shutil.copy2(SUITE, raiz / "scripts" / "rodar-a-suite.sh")
@@ -112,7 +103,7 @@ def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
     bins.mkdir()
     (bins / "xvfb-run").write_text('#!/usr/bin/env bash\n[ "$1" = -a ] && shift\nexec "$@"\n')
     py = tmp_path / "py"
-    py.write_text(PY_QUE_PEDE_O_PORTAL)
+    py.write_text(py_texto)
     for exe in (bins / "xvfb-run", py):
         exe.chmod(0o755)
     for pasta in ("runtime", "tmp"):
@@ -140,6 +131,23 @@ def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
         ["bash", str(raiz / "scripts" / "rodar-a-suite.sh"), "--lote", str(raiz / "lista")],
         cwd=raiz, env=ambiente, capture_output=True, text=True, timeout=120,
     )
+    return feito, chamadas
+
+
+@pytest.mark.skipif(
+    not (shutil.which("dbus-run-session") and shutil.which("dbus-send")),
+    reason="sem dbus-run-session ou dbus-send",
+)
+@pytest.mark.parametrize("dados", ["/caminho/de/quem/chama", None])
+def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
+    tmp_path: pathlib.Path, dados: str | None
+) -> None:
+    """O `SUITE_SOB_DBUS_PROPRIO=1` de verdade (o do fecho): o pytest pede o portal e não o acorda.
+
+    A pasta dos serviços vai só ao `dbus-daemon`; o pytest vê o `XDG_DATA_HOME` de quem chamou.
+    O `XDG_RUNTIME_DIR` é do lote, com modo 700: o de quem chamou não chega ao D-Bus nem ao pytest.
+    """
+    feito, chamadas = _lote_sob_dbus_proprio(tmp_path, PY_QUE_PEDE_O_PORTAL, dados)
     assert chamadas.is_file(), (
         "o pytest não rodou sob o D-Bus próprio", feito.stdout, feito.stderr
     )
@@ -157,6 +165,49 @@ def test_a_suite_sob_dbus_proprio_nao_acorda_o_portal(
         "o lote sob D-Bus próprio divide o `XDG_RUNTIME_DIR` de quem chamou", corrida, modo
     )
     assert not list((tmp_path / "tmp").glob("suite-bus-*")), "a pasta dos serviços ficou para trás"
+
+
+PY_QUE_PEDE_O_GVFS = """#!/usr/bin/env bash
+[ "$1 $2" = "-m pytest" ] || exec python3 "$@"
+for nome in org.gtk.vfs.Daemon org.gtk.vfs.Metadata; do
+  dbus-send --session --print-reply --reply-timeout=10000 --dest=org.freedesktop.DBus \\
+    /org/freedesktop/DBus org.freedesktop.DBus.StartServiceByName \\
+    string:$nome uint32:0 > "$CHAMADAS.$nome" 2>&1
+done
+! command -v gio > /dev/null || gio info trash:/// > "$CHAMADAS.gio" 2>&1
+echo ok > "$CHAMADAS"
+echo "1 passed in 0.01s"
+"""
+
+
+@pytest.mark.skipif(
+    not (shutil.which("dbus-run-session") and shutil.which("dbus-send")),
+    reason="sem dbus-run-session ou dbus-send",
+)
+def test_o_lote_sob_dbus_proprio_nao_acorda_o_gvfs_nem_deixa_a_pasta(
+    tmp_path: pathlib.Path,
+) -> None:
+    """O-LOTE-SOB-DBUS-PROPRIO-NAO-ACORDA-O-GVFS-NEM-DEIXA-A-PASTA-01 (03/12/2026): com o
+    `XDG_RUNTIME_DIR` próprio do lote, o `gvfsd` que o barramento acordava montava o
+    `gvfsd-fuse` em `<suite-bus>/r/gvfs`, e o `rm -rf` do fim corria com a montagem viva (24 de
+    24 partes do fecho). O pytest pede o `gvfsd` e o GIO pede um caminho não local: o barramento
+    do lote cala os `org.gtk.vfs.*`, nada se monta e a pasta sai.
+
+    MORDIDA: tire o `org.gtk.vfs.Daemon` dos nomes do `servicos_sem_portal`: o `gvfsd` sobe e a
+    `suite-bus-*` fica para trás, presa pela montagem.
+    """
+    feito, chamadas = _lote_sob_dbus_proprio(tmp_path, PY_QUE_PEDE_O_GVFS)
+    assert chamadas.is_file(), ("o pytest não rodou", feito.stdout, feito.stderr)
+    for nome in ("org.gtk.vfs.Daemon", "org.gtk.vfs.Metadata"):
+        resposta = pathlib.Path(f"{chamadas}.{nome}").read_text()
+        assert "uint32 1" not in resposta and "ChildExited" in resposta, (
+            f"o D-Bus do lote acordou o {nome} da máquina", resposta)
+    montagens = [linha for linha in pathlib.Path("/proc/mounts").read_text().splitlines()
+                 if str(tmp_path) in linha]
+    assert montagens == [], montagens
+    assert not list((tmp_path / "tmp").glob("suite-bus-*")), (
+        "a pasta do barramento ficou para trás", feito.stdout[-800:])
+    assert "AVISO" not in feito.stdout, feito.stdout[-800:]
 
 
 @pytest.mark.insumo_fora_do_git("docs/process/ferramentas-da-leva/fecho-fotos.sh")

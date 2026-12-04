@@ -5,11 +5,22 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$RAIZ" || exit 2
 
 servicos_sem_portal() {
-  local servicos="$1/dbus-1/services" portal
+  local servicos="$1/dbus-1/services" nome dados d f
+  local nomes=(org.freedesktop.portal.Desktop org.freedesktop.portal.Documents org.gtk.vfs.Daemon org.gtk.vfs.Metadata)
   mkdir -p "$servicos"
-  for portal in org.freedesktop.portal.Desktop org.freedesktop.portal.Documents; do
-    printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$portal" > "$servicos/$portal.service"
+  IFS=: read -r -a dados <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for d in "${dados[@]}"; do
+    for f in "$d"/dbus-1/services/org.gtk.vfs.*.service; do
+      [ ! -e "$f" ] || nomes+=("$(basename "$f" .service)")
+    done
   done
+  for nome in "${nomes[@]}"; do
+    printf '[D-BUS Service]\nName=%s\nExec=/bin/false\n' "$nome" > "$servicos/$nome.service"
+  done
+}
+apagar_sem_atravessar() {
+  rm -rf --one-file-system "$1" 2> /dev/null
+  [ ! -e "$1" ] || echo "AVISO: $1 ficou, presa por $(grep -F " $1/" /proc/mounts | cut -d' ' -f2,3 | tr '\n' ' ')"
 }
 if [ -n "${SUITE_SOB_DBUS_PROPRIO:-}" ]; then
   for _b in dbus-run-session xvfb-run; do
@@ -22,7 +33,7 @@ if [ -n "${SUITE_SOB_DBUS_PROPRIO:-}" ]; then
   env XDG_DATA_HOME="$_bus" XDG_RUNTIME_DIR="$_bus/r" dbus-run-session -- env -u SUITE_SOB_DBUS_PROPRIO "${_volta[@]}" \
     xvfb-run -a bash "$RAIZ/scripts/${BASH_SOURCE[0]##*/}" "$@"
   _rc=$?
-  rm -rf "$_bus"
+  apagar_sem_atravessar "$_bus"
   exit "$_rc"
 fi
 
@@ -537,7 +548,7 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && { [ -z "$so_esta" ] || [ -z "
       if [ "$VEZ_DO_PYTEST" != nenhum ]; then comando=(bash "$VEZ_DO_PYTEST" "${comando[@]}"); fi
       "${comando[@]}" > "$SAIDA/paralelo-$n.saida" 2>&1
       echo $? > "$SAIDA/paralelo-$n.rc"
-      [ -z "${lar:-}" ] || rm -rf "$lar"
+      [ -z "${lar:-}" ] || apagar_sem_atravessar "$lar"
       [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
     ) &
     pid_de[$n]=$!
