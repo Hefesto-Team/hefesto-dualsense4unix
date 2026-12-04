@@ -100,11 +100,13 @@ def _declaracao(recarregar: bool = False) -> Any:
 
 
 def _mesa_do_radio(recarregar: bool = False) -> Any:
-    """Adaptadores e rádios vizinhos do `/sys`: uma vez (no fundo; `None` até chegar) e no botão."""
+    """Adaptadores e rádios vizinhos do `/sys`, lidos no fundo (`None` até chegar) e a cada
+    entrada na aba; o censo se relê antes, para o nó novo não ser julgado pelo censo velho."""
     global _MESA_DO_RADIO
     if _MESA_DO_RADIO is None and not recarregar:
         return em_fundo.em_fundo("mesa-do-radio", lambda: _mesa_do_radio(recarregar=True), 0.0)
     if recarregar:
+        _ler_o_censo_agora()
         try:
             perfil._com_o_src()
             from hefesto_dualsense4unix.integrations import mesa_de_radio
