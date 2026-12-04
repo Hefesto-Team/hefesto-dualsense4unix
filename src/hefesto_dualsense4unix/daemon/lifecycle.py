@@ -4774,7 +4774,10 @@ class Daemon:
                     soltar_o_touchpad_do_desktop(self, destruir=True)
             if not gamepad_dispatched:
                 with passos.isolado("big_picture"):
-                    emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
+                    if com_acessivel:
+                        levar_o_big_picture(self, None, frozenset())
+                    else:
+                        emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
                 if self._mouse_device is not None and emu_active:
                     with passos.isolado("mouse"):
                         self._dispatch_mouse_emulation(state, emu_buttons)
