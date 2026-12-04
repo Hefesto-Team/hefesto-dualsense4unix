@@ -217,8 +217,12 @@ def test_o_letreiro_segue_de_onde_estava_quando_os_avisos_se_repintam() -> None:
     segue do mesmo ponto, e não do começo
     (O-LETREIRO-SEGUE-DE-ONDE-ESTAVA-QUANDO-OS-AVISOS-SE-REPINTAM-01).
 
-    MORDIDA (04/12/2026, md5 conferido): sem o ``devolver_os_relogios`` no ``escrever`` do html
-    em ``hefesto_vivo.py``, o trilho novo volta a 0 ms → reprova."""
+    Só o campo que declara ``data-hef-volta`` paga a leitura das animações, que força o estilo
+    no meio da pintura de cada campo html.
+
+    MORDIDAS (04/12/2026, md5 conferido): sem o ``devolver_os_relogios`` no ``escrever`` do html
+    em ``hefesto_vivo.py``, ou sem o ``data-hef-volta`` do letreiro em ``conexoes.py``, o trilho
+    novo volta a 0 ms → reprova."""
     dur = segundos_do_letreiro(_painel(3).visiveis) * 1000
     lidas = _no_webkit(DESENHO, TAMANHOS[0], [
         _pintar_as_dicas(html_das_dicas(_painel(3), a08.icone_da_dica)), _no_quadro(0.5),
