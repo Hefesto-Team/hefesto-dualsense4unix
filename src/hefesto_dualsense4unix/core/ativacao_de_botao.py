@@ -580,8 +580,13 @@ def da_peca(dono: object, uniq: object) -> Ativacao | None:
 
 
 def alguma(dono: object) -> bool:
-    """Algum controle tem modo neste perfil? Custo de dois ``getattr`` no tique."""
+    """Algum controle tem modo neste perfil, ou o gesto do ``trocar_com`` dos analógicos que
+    lê os botões depois do modo? Custo de alguns ``getattr`` no tique."""
+    from hefesto_dualsense4unix.core import curva_do_analogico
+
     if _gravando(dono) is not None or _testando(dono) is not None:
+        return True
+    if curva_do_analogico.com_gesto(dono):
         return True
     mesa = getattr(dono, _ATRIBUTO_DA_MESA, None)
     if isinstance(mesa, Ativacao) and mesa.liga:
@@ -637,6 +642,11 @@ def traduzir(
             l2 = FORCA_CHEIA if "l2" in apertados else l2
             r2 = FORCA_CHEIA if "r2" in apertados else r2
             botoes = frozenset(botoes)
+    if not espaco:
+        from hefesto_dualsense4unix.core import curva_do_analogico
+
+        gatilhos = {n for n, v in (("l2", l2), ("r2", r2)) if v >= LIMIAR_DO_GATILHO}
+        curva_do_analogico.andar_o_gesto(dono, uniq, frozenset(botoes) | gatilhos, agora)
     return botoes, l2, r2, soltos
 
 
@@ -647,6 +657,10 @@ def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> No
     if uniq is None and espaco is None:
         setattr(dono, _ATRIBUTO_DO_TESTE, None)
         setattr(dono, _ATRIBUTO_DA_GRAVACAO, None)
+    if not espaco:
+        from hefesto_dualsense4unix.core import curva_do_analogico
+
+        curva_do_analogico.esquecer_o_gesto(dono, uniq)
     estados = getattr(dono, _ATRIBUTO_DOS_ESTADOS, None)
     if not isinstance(estados, dict):
         return

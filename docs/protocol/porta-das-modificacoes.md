@@ -58,7 +58,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `vibracao.escala` | `{uniq, escala (0 a 1)}` | `escrever:vibracao` | `{status, escala}` |
 | `corpo.ligar` | `{uniq, som_no_corpo? (0 a 1), gatilhos?: {tipo, forca (0 a 1)}, ate_ms (1 a 10000)}` | `escrever:corpo` | `{status, corpo?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
-| `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
+| `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, rolagem?: {segurando?, velocidade? (1 a 5)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, estado?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
 | `acessorios.estado` | `{ligado, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
@@ -381,19 +381,24 @@ vez.
 | `mao` | `"direita"`, `"esquerda"` ou `"desligada"` | sim | a mão que joga; `desligada` solta e desliga, e os outros campos nem são lidos |
 | `ate_ms` | inteiro de 1 a 2000 | sim, com mão | o prazo; sem renovar dentro dele o serviço solta e desliga sozinho |
 | `cursor` | `{velocidade?}`, inteiro de 1 a 12 | não | sem o campo vale a velocidade do cursor da Navegação |
+| `rolagem` | `{segurando?, velocidade?}`: verdadeiro ou falso, inteiro de 1 a 5 | não | `segurando` liga o acorde de rolar (R1 + R2 na direita); sem `velocidade` vale a da Navegação (desde 04/12/2026) |
 | `botoes` | `{<botão>: <ação>}`, até 20 pares | não | o que cada botão faz; o botão fora do mapa não faz nada |
-| `auto_clique` | `{acao?, inicio_cps, teto_cps, ate_o_teto_ms}` | não | o gatilho da mão clica sem parar; sem o campo, o gatilho da mão não faz nada |
+| `auto_clique` | `{acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}` | não | o botão do auto-clique clica sem parar; sem o campo, ninguém auto-clica |
 
 O analógico da mão move o cursor (o direito na direita, o esquerdo na esquerda), e o outro não faz nada. Os nomes
 dos botões do pedido são os da mão direita: com `mao: "esquerda"` o serviço reflete cada nome pelo eixo do meio do
 controle, o de fora de um lado pelo de fora do outro (`triangle` e `dpad_up`, `cross` e `dpad_down`, `circle` e
 `dpad_left`, `square` e `dpad_right`, `r1` e `l1`, `r2` e `l2`, `r3` e `l3`, `options` e `create`,
 `touchpad_right_press` e `touchpad_left_press`; `touchpad_middle_press` e `ps` ficam). O mapa aceita todo botão
-menos `r2` (é do `auto_clique`), `ps` e os dois analógicos.
+menos `ps` e os dois analógicos; o `r2` só fica de fora com `auto_clique` sem `__AUTO_CLIQUE__` no mapa, porque aí o
+gatilho da mão é dele.
 
 As ações são uma lista fechada, a mesma da tela dos botões: `BTN_LEFT`, `BTN_RIGHT`, `BTN_MIDDLE`, as teclas e
 combinações do grupo «Função do teclado» que são só `KEY_*`, o teclado na tela (`__TOGGLE_OSK__`) e `__NADA__`.
-Abrir programa, a Steam e os tokens de analógico ficam de fora.
+Abrir programa, a Steam e os tokens de analógico ficam de fora. Desde 04/12/2026 entram três ações do modo:
+`__ALTERNAR_ROLAGEM__` (cada toque troca o analógico da mão entre o cursor e a rolagem; segurar não repete),
+`__PRENDER_CLIQUE__` (um toque segura o botão esquerdo, o outro solta, para arrastar) e `__AUTO_CLIQUE__` (o botão leva
+o auto-clique, num botão só e com o grupo `auto_clique`; sem essa ação, o auto-clique é do gatilho da mão).
 
 No `auto_clique`, `acao` é uma ação da lista (o padrão é `BTN_LEFT`), `inicio_cps` vai de 1 ao `teto_cps`, `teto_cps`
 de 1 a 1000 e `ate_o_teto_ms` de 0 a 60000. O gatilho aperta a partir de 30 de 255 e solta abaixo de 15. O primeiro
@@ -401,21 +406,35 @@ clique sai no aperto; o ritmo sobe em linha reta do início ao teto pelo tempo s
 rampa. Cada clique fica apertado por meio período, até 60 ms. O serviço entrega até o `cps_maximo`, a metade dos
 tiques do laço por segundo (30 de fábrica): pedir mais não é erro, e a resposta diz quanto vale.
 
-A resposta é `{status, mao, cps_maximo, valendo}`. O `valendo` traz o `ate_ms`, o `cursor` (`analogico` e
-`velocidade`), os `botoes` com os nomes **físicos**, depois do reflexo, e o `auto_clique` com o `botao` físico e os
-ritmos já limitados pelo `cps_maximo`. Com `mao: "desligada"` a resposta é `{status, mao, cps_maximo, atende}`:
+Desde 04/12/2026: `acelera` é `"tempo"` (o padrão, a rampa acima) ou `"forca"`, em que o ritmo segue o curso do
+gatilho a cada tique, do limiar (30) até `curso_ate_o_teto` (31 a 255, de fábrica 255); num botão sem curso a força
+vale o tempo. `ativar` é `"segurando"` (o padrão) ou `"alternando"`: um aperto liga, o dedo solto mantém os cliques e
+o aperto seguinte desliga; alternando só existe pelo tempo, e `"forca"` com `"alternando"` recusa (gatilho solto não
+tem força). Com `rolagem.segurando`, a peça do acorde que chega espera a outra por 80 ms: o primeiro clique do
+gatilho sozinho sai no tique em que a janela vence, e o toque mais curto que a janela sai como um clique só (o R1 idem,
+uma vez). Formado o acorde, o analógico rola, o gatilho não clica e o R1 não age até a peça soltar, em qualquer ordem
+de chegada e de saída. A rolagem é de todos: o toque de qualquer controle alterna, e o acorde de qualquer um rola
+enquanto dura. O modo sempre nasce no cursor.
+
+A resposta é `{status, mao, cps_maximo, valendo, estado}`. O `valendo` traz o `ate_ms`, o `cursor` (`analogico` e
+`velocidade`), a `rolagem` (as peças físicas do acorde e a `velocidade`, quando pedida), os `botoes` com os nomes
+**físicos**, depois do reflexo, e o `auto_clique` com o `botao` físico, os ritmos já limitados pelo `cps_maximo`, o
+`acelera`, o `curso_ate_o_teto` e o `ativar`. O `estado` é o do último tique: `analogico` (`cursor` ou `rolagem`) e
+`controles`, um `{uniq, ligado, travado, cps, clique_preso}` por controle, com o apelido no `uniq`. Com `mao: "desligada"` a resposta é `{status, mao, cps_maximo, atende}`:
 serve para ler o teto sem ligar nada, e `atende` diz se o serviço ligaria agora; quando não, `modo` diz o modo que
 impede (`nativo` ou `steam_input`).
 
 O campo fora da faixa ou da lista recusa o pedido inteiro com `-32003` e a frase que diz o campo; campo que o
-contrato não tem também recusa. No Modo Nativo e no Steam Input o jogo fala direto com o controle e não há o que
+contrato não tem também recusa, e o pedido leva só a configuração (curso, ritmo de agora ou clique recusam). No Modo Nativo e no Steam Input o jogo fala direto com o controle e não há o que
 calar: `-32011` com `{canal: "acessivel", modo}`, e o modo que valia cai. Com outra extensão no modo: `-32011` com
 `{canal: "acessivel", vence: "extensao:<id>"}`. Sem o mouse e o teclado virtuais: `-32013`.
 
 Tudo o que o modo segurava se solta, o mouse e o teclado do modo fecham e o controle volta ao jogo com o aperto de
 agora quando: a extensão pede `desligada`; o prazo vence; a conexão cai; a chave desliga ou o «Parar tudo» corre; o
-Modo Nativo ou o Steam Input liga; o serviço pausa ou para. O pedido novo que troca a mão ou o mapa solta antes o que
-o anterior segurava. Enquanto o modo vale, a tabela de botões do perfil, o cursor e o teclado da Navegação e o
+Modo Nativo ou o Steam Input liga; o serviço pausa ou para. O pedido novo que troca a mão, o mapa, o `ativar` ou o
+acorde solta antes o que o anterior segurava. O controle que sai solta o que só ele segurava (o auto-clique travado
+e o clique preso dele), e os outros seguem; o segundo aperto solta o auto-clique alternado. A tabela das causas é
+`CAUSAS_DA_SOLTURA` em `core/acessivel.py`. Enquanto o modo vale, a tabela de botões do perfil, o cursor e o teclado da Navegação e o
 servidor de movimento (DSU) ficam calados; a vibração e os gatilhos que o jogo manda seguem chegando ao controle.
 
 ## Uma extensão publica para as outras
