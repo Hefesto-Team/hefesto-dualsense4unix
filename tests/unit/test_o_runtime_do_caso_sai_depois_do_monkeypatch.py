@@ -1,13 +1,11 @@
 """O runtime do caso sai depois do `monkeypatch`, em qualquer ordem de fixture automática.
 
-O-RUNTIME-DO-CASO-SAI-DEPOIS-DO-MONKEYPATCH-EM-QUALQUER-ORDEM-01: o `rmtree` do runtime rodava com
-o `os.open` do teste ainda trocado quando uma fixture automática pedia o `monkeypatch` antes do
-`_hefesto_fake_env`, e o `fstat` do descritor falso caía em EBADF na desmontagem. Cada caso roda
-uma suíte de mentira com o conftest da suíte e uma fixture automática que pede o `monkeypatch`,
-registrada antes ou depois dele.
+O-RUNTIME-DO-CASO-SAI-DEPOIS-DO-MONKEYPATCH-EM-QUALQUER-ORDEM-01: o `rmtree` do runtime corria com o
+`os.open` do teste trocado (EBADF na desmontagem). Cada caso roda uma suíte de mentira com o
+conftest da suíte e um automático que pede o `monkeypatch`, antes ou depois do `_hefesto_fake_env`.
 
-MORDIDA: tire do `tests/conftest.py` a redefinição do `monkeypatch`: o caso `antes` reprova com o
-erro na desmontagem e o runtime de pé, e o `depois` segue verde (o instrumento mede a ordem).
+MORDIDA: sem a redefinição do `monkeypatch` os dois reprovam (a vitrine já o pede antes); com a
+vitrine de antes, sem `monkeypatch`, só o `antes` reprova: o instrumento mede a ordem.
 """
 
 from __future__ import annotations
@@ -31,7 +29,7 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _a_primeiro(monkeypatch):
+def NOME_DO_AUTOMATICO(monkeypatch):
     yield
 
 
@@ -56,10 +54,11 @@ def test_troca_o_open_do_processo_inteiro(monkeypatch):
 '''
 
 
-def _rodar(tmp_path: Path, ordem: tuple[str, str]) -> tuple[str, str]:
+def _rodar(tmp_path: Path, nome_do_automático: str, plugins: tuple[str, str]) -> tuple[str, str]:
     plugin = tmp_path / "plugin"
     plugin.mkdir()
-    (plugin / f"{DE_MENTIRA}.py").write_text(_PLUGIN, encoding="utf-8")
+    (plugin / f"{DE_MENTIRA}.py").write_text(
+        _PLUGIN.replace("NOME_DO_AUTOMATICO", nome_do_automático), encoding="utf-8")
     alvo = tmp_path / "test_alvo.py"
     alvo.write_text(_ALVO, encoding="utf-8")
     veredito = tmp_path / "veredito"
@@ -70,7 +69,7 @@ def _rodar(tmp_path: Path, ordem: tuple[str, str]) -> tuple[str, str]:
     r = subprocess.run(
         [
             sys.executable, "-m", "pytest", str(alvo), "-q",
-            "-p", "no:cacheprovider", "-p", ordem[0], "-p", ordem[1],
+            "-p", "no:cacheprovider", "-p", plugins[0], "-p", plugins[1],
         ],
         capture_output=True,
         text=True,
@@ -82,10 +81,14 @@ def _rodar(tmp_path: Path, ordem: tuple[str, str]) -> tuple[str, str]:
 
 
 @pytest.mark.parametrize(
-    "ordem", [(DE_MENTIRA, DA_SUITE), (DA_SUITE, DE_MENTIRA)], ids=["antes", "depois"]
+    ("nome_do_automático", "plugins"),
+    [("_a_primeiro", (DE_MENTIRA, DA_SUITE)), ("_z_depois", (DA_SUITE, DE_MENTIRA))],
+    ids=["antes", "depois"],
 )
-def test_o_runtime_sai_com_o_os_de_verdade(tmp_path: Path, ordem: tuple[str, str]) -> None:
-    saida, veredito = _rodar(tmp_path, ordem)
+def test_o_runtime_sai_com_o_os_de_verdade(
+    tmp_path: Path, nome_do_automático: str, plugins: tuple[str, str]
+) -> None:
+    saida, veredito = _rodar(tmp_path, nome_do_automático, plugins)
     resumo = saida.strip().splitlines()[-1] if saida.strip() else ""
     assert "1 passed" in resumo and "error" not in resumo, saida[-1500:]
     assert veredito == "apagado", f"o runtime do caso ficou {veredito or 'sem veredito'}"

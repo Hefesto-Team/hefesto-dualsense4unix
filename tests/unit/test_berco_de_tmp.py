@@ -307,8 +307,10 @@ def test_o_tmp_path_de_cada_caso_e_novo_e_o_do_caso_de_antes_fica_ate_o_fim_da_s
     assert um.is_dir() and outro.is_dir()
 
 
-def test_a_raiz_curta_sai_inteira_mesmo_com_a_pasta_que_o_caso_fechou(tmp_path: Path) -> None:
-    """O `chmod` volta antes do `rmtree`, sem atravessar atalho. MORDIDA: troque o
+def test_a_raiz_curta_sai_inteira_mesmo_com_a_pasta_que_o_caso_fechou(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O fim da sessão volta o `chmod` antes do `rmtree`, sem atravessar atalho. MORDIDA: troque o
     `_apagar_a_raiz_curta` do `_fechar_o_runtime` por `shutil.rmtree(raiz, ignore_errors=True)`."""
     raiz = tmp_path / "hr-1"
     fechada = raiz / "t0" / "fechada"
@@ -320,7 +322,8 @@ def test_a_raiz_curta_sai_inteira_mesmo_com_a_pasta_que_o_caso_fechou(tmp_path: 
     (raiz / "c0" / "atalho").symlink_to(de_fora)
     os.chmod(fechada / "dentro", 0o000)
     os.chmod(fechada, 0o000)
-    berco_mod._apagar_a_raiz_curta(raiz)
+    monkeypatch.setattr(berco_mod, "_RAIZ_DO_RUNTIME", [raiz])
+    berco_mod._fechar_o_runtime()
     assert not raiz.exists()
     assert de_fora.is_dir() and de_fora.stat().st_mode & 0o777 == 0o500
 
