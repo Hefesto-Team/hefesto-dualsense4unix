@@ -656,15 +656,20 @@ class ProfileAnalogicosConfig(BaseModel):
     mao: _analogico.Mao | None = None
     gatilho_inicio: int = _na_faixa(0, _analogico.FAIXA_DO_GATILHO)
     gatilho_fim: int = _na_faixa(0, _analogico.FAIXA_DO_GATILHO)
+    trocar_com: list[str] = Field(default_factory=list, max_length=_analogico.TETO_DO_GESTO)
 
     @model_validator(mode="after")
     def _a_mao_decide_a_troca(self) -> ProfileAnalogicosConfig:
         """A mão é predefinição: pedir a troca por cima da mão é pedir duas coisas."""
         from hefesto_dualsense4unix.core.curva_do_analogico import recusar
+        from hefesto_dualsense4unix.core.remapeamento_de_botao import REMAPEAVEIS
 
         motivo = recusar(self.trocar, self.mao)
         if motivo:
             raise ValueError(f"analogicos: {motivo}")
+        fora = [n for n in self.trocar_com if n not in REMAPEAVEIS]
+        if fora or len(set(self.trocar_com)) != len(self.trocar_com):
+            raise ValueError(f"analogicos.trocar_com: {fora[0] if fora else 'botão repetido'}")
         return self
 
 
@@ -3102,6 +3107,9 @@ NASCIMENTO_DOS_CAMPOS: dict[str, Nascimento] = {
     ),
     "ProfileAnalogicosConfig.gatilho_fim": Nascimento(
         E_CONTRATO, "Zero = o gatilho chega ao fim só no fim do curso, como o controle entrega."
+    ),
+    "ProfileAnalogicosConfig.trocar_com": Nascimento(
+        E_CONTRATO, "Lista vazia = nenhum gesto troca os lados; só existe por gesto de quem joga."
     ),
     "Profile.cursor": Nascimento(
         NASCE_NO_LEITOR,

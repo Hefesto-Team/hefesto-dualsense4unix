@@ -399,6 +399,11 @@ class TabelaNoJogo:
         """O que um controle aperta, antes do filtro e do modo do botão. A tabela não mexe."""
         return botoes, l2, r2
 
+    def _depois_do_modo(
+        self, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
+    ) -> tuple[frozenset[str], int, int]:
+        return botoes, l2, r2
+
     def _juntar(
         self, daemon: Any, state: Any, botoes_do_p1: frozenset[str],
     ) -> tuple[frozenset[str], int, int, Any]:
@@ -415,6 +420,7 @@ class TabelaNoJogo:
         if com_modo:
             botoes_do_p1, l2, r2 = _com_o_modo(
                 store, primeiro, botoes_do_p1, l2, r2, self.espaco)
+        botoes_do_p1, l2, r2 = self._depois_do_modo(primeiro, botoes_do_p1, l2, r2)
         conjunto = botoes_com_os_gatilhos(botoes_do_p1, l2, r2)
         outros = gatilhos_de_cada_controle(daemon)
         for uniq, (botoes, outro_l2, outro_r2) in outros.items():
@@ -422,6 +428,7 @@ class TabelaNoJogo:
             if com_modo:
                 botoes, outro_l2, outro_r2 = _com_o_modo(
                     store, uniq, botoes, outro_l2, outro_r2, self.espaco)
+            botoes, outro_l2, outro_r2 = self._depois_do_modo(uniq, botoes, outro_l2, outro_r2)
             conjunto |= botoes_com_os_gatilhos(botoes, outro_l2, outro_r2)
         return conjunto, l2, r2, outros
 
@@ -466,39 +473,50 @@ class TabelaNoJogo:
 
 
 class MotorDeUmaMao(TabelaNoJogo):
-    """O motor do modo de uma mão: a :class:`TabelaNoJogo` com a tabela do pedido e o pulso do
-    auto-clique, num par privado de mouse e teclado, de P1 a P4. O gatilho da mão entra pela
-    dívida do clique; o modo de cada botão mora em espaço próprio."""
+    """A :class:`TabelaNoJogo` com a tabela do pedido, de P1 a P4: o estado é de cada controle,
+    a batida é uma só e a rolagem é de todos."""
 
     espaco = ESPACO_DO_MOTOR
 
     def __init__(self, pedido: uma_mao.Pedido) -> None:
         super().__init__(pedido.tabela(), {}, ligada=True)
         self.pedido = pedido
-        self._cliques: dict[str | None, uma_mao.Clique] = {}
-        self._vistos: set[str | None] = set()
+        self._de_cada: dict[str | None, uma_mao.DeUmControle] = {}
+        self._cursos: dict[str | None, int] = {}
+        self._batida = uma_mao.Clique()
         self._do_primeiro: tuple[int, int] | None = None
-        self._clicando = False
-        self._agora = 0.0
+        self._rolando = False
+        self._ritmo = self._toque = self._agora = 0.0
+
+    def _entregar_as_velocidades(self) -> None:
+        self._mouse.set_speed(mouse_speed=self.pedido.velocidade,
+                              scroll_speed=self.pedido.velocidade_da_rolagem)
 
     def abrir(self, daemon: Any) -> bool:
-        """Abre o par privado uma vez, com a velocidade do pedido; ``False`` sem ``uinput``."""
+        """Abre o par privado uma vez, com as velocidades do pedido; ``False`` sem ``uinput``."""
         if not self._abrir(daemon):
             return False
-        self._mouse.set_speed(mouse_speed=self.pedido.velocidade)
+        self._entregar_as_velocidades()
         return True
 
     def trocar(self, pedido: uma_mao.Pedido) -> None:
-        """O estado novo: o mapa que muda solta antes o que o anterior segurava; o ritmo não."""
+        """O mapa, a mão, o gesto ou o ativar que mudam soltam antes; o ritmo não."""
         if not pedido.o_mesmo_mapa(self.pedido):
             self.soltar()
             self._ler_a_tabela(pedido.tabela(), {})
             if self._mouse is not None and self._teclado is not None:
                 self._entregar_a_tabela(self._mouse, self._teclado)
         self.pedido = pedido
+        if self._mouse is not None:
+            self._entregar_as_velocidades()
 
     def soltar(self) -> None:
-        self._cliques.clear()
+        self._de_cada.clear()
+        self._batida = uma_mao.Clique()
+        self._rolando = False
+        if self._mouse is not None:
+            with contextlib.suppress(Exception):
+                self._mouse.definir_os_eixos((self.pedido.analogico,), ())
         super().soltar()
 
     def tick(
@@ -508,29 +526,50 @@ class MotorDeUmaMao(TabelaNoJogo):
         """Um tique; ``gatilhos``: os do primeiro sem o eixo do gesto do PS (sem eles, os crus)."""
         if not self.abrir(daemon):
             return
-        self._agora, self._do_primeiro, self._clicando = _agora(), gatilhos, False
-        self._vistos.clear()
+        self._agora, self._do_primeiro = _agora(), gatilhos
+        self._ritmo = self._toque = 0.0
+        self._cursos.clear()
         conjunto, l2, r2, outros = self._juntar(daemon, state, botoes_do_p1)
-        for saiu in set(self._cliques) - self._vistos:
-            del self._cliques[saiu]
-        if self._clicando:
-            conjunto |= {self.pedido.gatilho}
+        for saiu in set(self._de_cada) - set(self._cursos):
+            del self._de_cada[saiu]
+        auto = self.pedido.auto_clique
+        if auto is not None and self._batida.tique(self._ritmo, self._agora, self._toque):
+            conjunto |= {auto.botao}
+        if any(d.alternou for d in self._de_cada.values()):
+            self._rolando = not self._rolando
+        rola = self._rolando or any(d.no_acorde for d in self._de_cada.values())
+        analogico = (self.pedido.analogico,)
+        self._mouse.definir_os_eixos(*(((), analogico) if rola else (analogico, ())))
+        uma_mao.UMA_MAO.anotar(rola, tuple(d.retrato(u) for u, d in self._de_cada.items()))
         self._despachar(daemon, state, conjunto, l2, r2, outros)
 
     def _de_cada_um(
         self, daemon: Any, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
     ) -> tuple[frozenset[str], int, int]:
-        """O gatilho da mão sai do conjunto e alimenta a batida deste controle, que o devolve."""
+        """O botão do auto-clique sai antes do modo, com o curso guardado."""
         if self._do_primeiro is not None:
             (l2, r2), self._do_primeiro = self._do_primeiro, None
-        gatilho = self.pedido.gatilho
-        da_mao, do_outro = (r2, l2) if gatilho == "r2" else (l2, r2)
-        self._vistos.add(uniq)
         auto = self.pedido.auto_clique
-        if auto is not None:
-            batida = self._cliques.setdefault(uniq, uma_mao.Clique())
-            self._clicando |= batida.tique(auto, da_mao, self._agora)
-        return botoes - {gatilho}, *((do_outro, 0) if gatilho == "r2" else (0, do_outro))
+        if auto is None:
+            self._cursos[uniq] = 0
+            return botoes, l2, r2
+        if auto.botao == "r2":
+            self._cursos[uniq], r2 = r2, 0
+        elif auto.botao == "l2":
+            self._cursos[uniq], l2 = l2, 0
+        else:
+            self._cursos[uniq] = uma_mao.CURSO_CHEIO if auto.botao in botoes else 0
+        return botoes - {auto.botao}, l2, r2
+
+    def _depois_do_modo(
+        self, uniq: str | None, botoes: frozenset[str], l2: int, r2: int,
+    ) -> tuple[frozenset[str], int, int]:
+        """O passo deste controle; o que sobra entra na soma."""
+        apertados = botoes_com_os_gatilhos(botoes, l2, r2)
+        agem, ritmo, toque = self._de_cada.setdefault(uniq, uma_mao.DeUmControle()).tique(
+            self.pedido, apertados, self._cursos.get(uniq, 0), self._agora)
+        self._ritmo, self._toque = max(self._ritmo, ritmo), max(self._toque, toque)
+        return agem, l2 if "l2" in agem else 0, r2 if "r2" in agem else 0
 
 
 def modo_do_servico(daemon: Any) -> str:
@@ -561,6 +600,9 @@ class ServicoDeUmaMao:
 
     def velocidade(self) -> int:
         return int(self._daemon.config.mouse_speed)
+
+    def rolagem(self) -> int:
+        return int(self._daemon.config.mouse_scroll_speed)
 
     def modo(self) -> str:
         return modo_do_servico(self._daemon)

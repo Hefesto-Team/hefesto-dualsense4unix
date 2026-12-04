@@ -163,12 +163,13 @@ def test_a_faixa_do_esquema_e_a_do_motor() -> None:
 class _Device:
     def __init__(self) -> None:
         self.analog: list[dict[str, int]] = []
+        self.botoes: frozenset[str] = frozenset()
 
     def forward_analog(self, **kw: int) -> None:
         self.analog.append(kw)
 
     def forward_buttons(self, pressed: frozenset[str]) -> None:
-        pass
+        self.botoes = frozenset(pressed)
 
 
 def _estado(lx: int = 128, ly: int = 128, rx: int = 128, ry: int = 128, l2: int = 0) -> Any:
@@ -183,8 +184,8 @@ def _o_primeiro(monkeypatch: pytest.MonkeyPatch, store: Any, **extra: Any) -> An
     dev = _Device()
     daemon = SimpleNamespace(store=store, _gamepad_device=dev, **extra)
 
-    def tique(estado: Any) -> dict[str, int]:
-        gp.dispatch_gamepad(daemon, estado, frozenset())
+    def tique(estado: Any, botoes: frozenset[str] = frozenset()) -> dict[str, int]:
+        gp.dispatch_gamepad(daemon, estado, botoes)
         return dev.analog[-1]
 
     return SimpleNamespace(dev=dev, tique=tique, daemon=daemon)
@@ -387,3 +388,56 @@ def test_o_computador_vale_por_baixo_e_o_conflito_fica_com_o_jogo() -> None:
     assert vale.analogicos is not None
     assert vale.analogicos.zona_morta == 30 and vale.analogicos.trocar
     assert vale.analogicos.mao is None, "a mão do computador quebra a troca e cai"
+
+
+R1 = frozenset({"r1"})
+
+
+def _lados(saida: dict[str, int]) -> tuple[int, int]:
+    return saida["lx"], saida["rx"]
+
+
+def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """Régua 19 (fatia 2 do motor de uma mão): com a mão direita e ``trocar_com: [r1]``, o
+    analógico direito sai pelo esquerdo solto e pelo direito com o R1 segurado; o R1 chega ao
+    pad; com o R1 alternado, um toque prende a troca; sem o campo, nada muda."""
+    from hefesto_dualsense4unix.core import ativacao_de_botao as ab
+    from hefesto_dualsense4unix.profiles.schema import ProfileAtivacaoConfig
+
+    store = SimpleNamespace(udp_trigger_thresholds=(0, 0))
+    cv.definir_ativo(store, _curva(mao="direita"))
+    p1 = _o_primeiro(monkeypatch, store)
+    assert _lados(p1.tique(_estado(rx=200), R1)) == (200, 128), "sem o campo o R1 trocou"
+    cv.definir_ativo(store, _curva(mao="direita", trocar_com=["r1"]))
+    assert _lados(p1.tique(_estado(rx=200))) == (200, 128)
+    assert _lados(p1.tique(_estado(rx=200), R1)) == (128, 200), "o R1 segurado não trocou"
+    assert "r1" in p1.dev.botoes, "o R1 deixou de chegar ao jogo"
+    assert _lados(p1.tique(_estado(rx=200))) == (200, 128), "soltar o R1 não destrocou"
+    ab.definir_ativo(store, ab.montar(ProfileAtivacaoConfig(alternar=["r1"])))
+    p1.tique(_estado(rx=200), R1)
+    assert _lados(p1.tique(_estado(rx=200))) == (128, 200), "o R1 alternado não prendeu a troca"
+    p1.tique(_estado(rx=200), R1)
+    assert _lados(p1.tique(_estado(rx=200))) == (200, 128), "o segundo toque não soltou"
+    ab.definir_ativo(store, None)
+    cv.definir_ativo(store, None, {P2: _curva(mao="direita", trocar_com=["r1"])})
+    foto = SimpleNamespace(lx=128, ly=128, rx=200, ry=128, l2_raw=0, r2_raw=0,
+                           buttons_pressed=R1)
+    mgr, vpad = _o_segundo(store, foto)
+    mgr.forward_all()
+    assert _lados(vpad.analog[-1]) == (128, 200), "o segundo jogador não trocou com o R1"
+
+
+def test_o_giro_nao_vira_andar_com_o_gesto(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Régua 20: com a mão direita e o gesto, o giro chega ao jogo pelo lado da câmera, com o
+    gesto solto e com o gesto segurado."""
+    from hefesto_dualsense4unix.core import ativacao_de_botao as ab
+
+    store = SimpleNamespace()
+    cv.definir_ativo(store, _curva(mao="direita", trocar_com=["r1"]))
+    tique = _com_o_giro(monkeypatch, store, rot.DESTINO_ANALOGICO_DIREITO)
+    for botoes in (frozenset(), R1):
+        ab.traduzir(store, P1, botoes, 0, 0, 0.0)
+        lx, ly, rx, ry = tique(128, 128, 128, 128)
+        jogo = cv.entregar(store, P1, lx, ly, rx, ry, 0, 0)
+        assert jogo[2:4] != (128, 128) and jogo[:2] == (128, 128), (botoes, jogo)
