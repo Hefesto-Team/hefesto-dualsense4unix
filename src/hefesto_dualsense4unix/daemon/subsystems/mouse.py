@@ -474,7 +474,7 @@ class TabelaNoJogo:
 
 class MotorDeAcessivel(TabelaNoJogo):
     """A :class:`TabelaNoJogo` com a tabela do pedido, de P1 a P4: o estado é de cada controle,
-    a batida é uma só e a rolagem é de todos."""
+    a batida é uma só e a rolagem é de todos (o acorde inverte a alternada enquanto dura)."""
 
     espaco = ESPACO_DO_MOTOR
 
@@ -534,7 +534,7 @@ class MotorDeAcessivel(TabelaNoJogo):
             conjunto |= {auto.botao}
         if any(d.alternou for d in self._de_cada.values()):
             self._rolando = not self._rolando
-        rola = self._rolando or any(d.no_acorde for d in self._de_cada.values())
+        rola = self._rolando != any(d.no_acorde for d in self._de_cada.values())
         analogico = (self.pedido.analogico,)
         self._mouse.definir_os_eixos(*(((), analogico) if rola else (analogico, ())))
         acessivel.ACESSIVEL.anotar(rola, tuple(d.retrato(u) for u, d in self._de_cada.items()))
