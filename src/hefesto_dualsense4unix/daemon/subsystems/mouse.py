@@ -514,9 +514,6 @@ class MotorDeUmaMao(TabelaNoJogo):
         self._de_cada.clear()
         self._batida = uma_mao.Clique()
         self._rolando = False
-        if self._mouse is not None:
-            with contextlib.suppress(Exception):
-                self._mouse.definir_os_eixos((self.pedido.analogico,), ())
         super().soltar()
 
     def tick(
