@@ -1028,8 +1028,7 @@ class Daemon:
             acessivel.ACESSIVEL.soltar(motivo=acessivel.SOLTOU_PELO_LACO)
             motor_acessivel, self._motor_de_acessivel = self._motor_de_acessivel, None
             if motor_acessivel is not None:
-                with contextlib.suppress(Exception):
-                    motor_acessivel.fechar()
+                motor_acessivel.fechar()
             big_picture = self._big_picture
             if big_picture is not None:
                 with contextlib.suppress(Exception):
