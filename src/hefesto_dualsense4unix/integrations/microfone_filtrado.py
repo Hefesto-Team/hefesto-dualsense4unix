@@ -18,8 +18,9 @@ import shutil
 import subprocess
 import tempfile
 import threading
-from collections.abc import Callable
-from dataclasses import dataclass
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from typing import Any
 
 from hefesto_dualsense4unix.integrations import audio_control
@@ -31,6 +32,7 @@ from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_VOZ_FILTRADA,
     sufixo_do_canal_do_mic,
 )
+from hefesto_dualsense4unix.integrations.porta_do_som import Fluxo, NoDeSom
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +46,8 @@ __all__ = [
     "conf_do_filtro",
     "de_pe",
     "descricao_da_voz",
+    "entrada_do_filtro",
+    "entrada_ligada",
     "fechar",
     "fechar_todos",
     "nome_da_voz",
@@ -69,11 +73,19 @@ SUFIXO_DA_DESCRICAO = " (voz limpa)"
 
 _ESPERA_PELO_FIM_S = 2.0
 
+_CARENCIA_DO_LINK_S = 3.0
+
 
 def nome_da_voz(canal: str) -> str:
     """``hefesto_mic_voz_<marca>`` do canal cru ``hefesto_mic_<marca>`` — "" sem marca."""
     marca = sufixo_do_canal_do_mic(canal)
     return f"{PREFIXO_SOURCE_VOZ_FILTRADA}{marca}" if marca else ""
+
+
+def entrada_do_filtro(canal: str) -> str:
+    """``hefesto-voz-entrada-<marca>``: o fluxo do filtro que lê o canal cru. "" sem marca."""
+    marca = sufixo_do_canal_do_mic(canal)
+    return f"hefesto-voz-entrada-{marca}" if marca else ""
 
 
 def descricao_da_voz(descricao: str) -> str:
@@ -85,7 +97,12 @@ def descricao_da_voz(descricao: str) -> str:
 def conf_do_filtro(
     canal: str, descricao: str, *, prioridade: int = PRIORIDADE_DA_VOZ
 ) -> str:
-    """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca."""
+    """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca.
+
+    A entrada segue o canal cru e nunca outra fonte (``node.dont-fallback``): o WirePlumber a
+    liga quando o cru aparece depois da entrada e a religa quando ele volta ou quando o próprio
+    WirePlumber reinicia.
+    """
     voz = nome_da_voz(canal)
     if not voz:
         return ""
@@ -94,8 +111,8 @@ def conf_do_filtro(
     ajustes = " ".join(f"{chave} = {valor}" for chave, valor in AJUSTES_DO_FILTRO)
     papel = f"hefesto.papel = {q(PAPEL_DO_FILTRO)}"
     entrada = (
-        f"node.name = {q('hefesto-voz-entrada-' + marca)} target.object = {q(canal)} "
-        f"node.passive = true node.dont-reconnect = true {papel}"
+        f"node.name = {q(entrada_do_filtro(canal))} target.object = {q(canal)} "
+        f"node.passive = true node.dont-fallback = true {papel}"
     )
     saida = (
         f"node.name = {q(voz)} node.description = {q(descricao_da_voz(descricao))} "
@@ -140,6 +157,7 @@ class _Filtro:
     conf: str
     proc: Any
     visto: bool = False
+    nasceu: float = field(default_factory=time.monotonic)
 
     def vivo(self) -> bool:
         try:
@@ -247,12 +265,47 @@ def voz_de(uniq: str) -> str:
     return filtro.voz if filtro is not None and filtro.vivo() else ""
 
 
-def voz_no_ar(uniq: str, no_ar_no_servidor: Callable[[str], bool | None]) -> bool | None:
-    """O filtro deste controle está de pé NO SERVIDOR: o processo vive e a voz está na lista.
+def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) -> bool | None:
+    """A entrada do filtro lê o ``canal`` cru: o fluxo da entrada aponta para o índice do cru. Pura.
+
+    ``fluxos`` são os ``source-outputs`` e ``nos`` as ``sources`` (:mod:`porta_do_som`). ``False``:
+    a entrada está sem link, ou ligada a outra fonte. ``None``: o servidor não lista a entrada ou
+    o cru.
+    """
+    entrada = entrada_do_filtro(canal)
+    cru = next((str(no.indice) for no in nos if no.nome == canal), None)
+    fluxo = next((f for f in fluxos if f.propriedades.get("node.name") == entrada), None)
+    if not entrada or cru is None or fluxo is None:
+        return None
+    return fluxo.alvo == cru
+
+
+def _entrada_ligada_no_servidor(canal: str) -> bool | None:
+    """:func:`entrada_ligada` perguntada ao servidor; ``None`` quando ele não respondeu."""
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import rodar_pactl
+    from hefesto_dualsense4unix.integrations.porta_do_som import ler_fluxos, ler_nos
+
+    fluxos = ler_fluxos("source-outputs", rodar_pactl)
+    nos = ler_nos("sources", rodar_pactl) if fluxos is not None else None
+    if fluxos is None or nos is None:
+        return None
+    return entrada_ligada(canal, fluxos, nos)
+
+
+def voz_no_ar(
+    uniq: str,
+    no_ar_no_servidor: Callable[[str], bool | None],
+    ligada: Callable[[str], bool | None] | None = None,
+) -> bool | None:
+    """O filtro deste controle está de pé NO SERVIDOR: o processo vive, a voz está na lista e a
+    entrada lê o canal cru.
 
     ``no_ar_no_servidor`` pergunta ao servidor por um nome (``True``, ``False``, ou ``None`` se ele
-    não respondeu). ``False``: o processo morreu, ou a voz que já esteve listada sumiu (o servidor
-    reiniciou). ``None``: não há filtro, o servidor não respondeu, ou a voz ainda não apareceu.
+    não respondeu). ``False``: o processo morreu, a voz que já esteve listada sumiu (o servidor
+    reiniciou), ou, passada a carência do nascimento, a entrada está sem o cru (o WirePlumber
+    reiniciou e não a religou, e a voz sai em silêncio). ``None``: não há filtro, o servidor não
+    respondeu, ou a voz ainda não apareceu. ``ligada`` troca a pergunta da entrada
+    (:func:`entrada_ligada`).
     """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
@@ -265,8 +318,16 @@ def voz_no_ar(uniq: str, no_ar_no_servidor: Callable[[str], bool | None]) -> boo
         return None
     if na_lista:
         filtro.visto = True
-        return True
+        return not _entrada_sem_o_cru(filtro, ligada or _entrada_ligada_no_servidor)
     return False if filtro.visto else None
+
+
+def _entrada_sem_o_cru(filtro: _Filtro, ligada: Callable[[str], bool | None]) -> bool:
+    """A entrada passou da carência e o servidor diz que a entrada não lê o cru."""
+    if time.monotonic() - filtro.nasceu < _CARENCIA_DO_LINK_S or ligada(filtro.canal) is not False:
+        return False
+    logger.warning("microfone_filtrado_entrada_sem_o_cru", voz=filtro.voz, canal=filtro.canal)
+    return True
 
 
 def de_pe() -> dict[str, str]:
