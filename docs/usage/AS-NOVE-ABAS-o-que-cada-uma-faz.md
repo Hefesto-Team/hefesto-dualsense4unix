@@ -274,5 +274,13 @@ nos quatro controles, no cabo e pelo Bluetooth.
   cada jogo da lista e **Configurar** mostra a pasta, os jogos e os impedimentos
   (o Steam Input ligado, o jogo fora do Proton fixado), com o botão que resolve
   cada um.
+- **Um jogo que não abre no Proton fixado** (o GE-Proton mais novo): o vigia da
+  Steam o passa de volta ao Proton fixado e deixa no diário
+  (`journalctl --user -u hefesto-steam-input-guard`) a linha com o comando que o
+  tira dele. Na pasta do Hefesto,
+  `.venv/bin/python src/hefesto_dualsense4unix/integrations/proton_pin.py --fora-do-pino APPID`
+  tira o jogo do Proton fixado (ele volta ao Proton que tinha antes, e você
+  escolhe outro na Steam, se quiser), e o vigia não o troca mais;
+  `--de-volta-ao-pino APPID` desfaz.
 - **Adicionar um lançador**: um programa do sistema ou uma extensão, com o nome e
   o lugar dele.
