@@ -405,11 +405,15 @@ def test_a_guarda_do_socket_esta_armada_e_o_caso_que_a_dispara_reprova(
 
     guarda = _guarda_de_mentira("/tmp/vz.abcdef", 4321)
     antes = [(guarda, len(guarda.recusas))]
-    assert berco_mod._recusas_novas_do_socket(antes) == []
+    assert berco_mod._recusas_do_caso(antes) == []
     with pytest.raises(OSError):
         guarda("socket.bind", (None, "/tmp/vz.abcdef/hr-4321/t0/" + "s" * 80))
     guarda("socket.connect", (None, "/tmp/vz.abcdef/hr-4321/t0/" + "s" * 80))
-    assert berco_mod._recusas_novas_do_socket(antes) == guarda.recusas and len(guarda.recusas) == 1
+    assert len(guarda.recusas) == 1
+    do_caso = berco_mod._recusas_do_caso(antes)
+    assert len(do_caso) == 1 and guarda.recusas == [], "a recusa do caso ficou para o fim da sessão"
+    with pytest.raises(OSError):
+        guarda("socket.bind", (None, "/tmp/vz.abcdef/hr-4321/t0/" + "s" * 80))
 
     sessao = _SessaoFalsa()
     monkeypatch.setattr(berco_mod, "_GUARDA_DO_SOCKET", [berco_mod.GuardaDoSocketCurto()])

@@ -1362,13 +1362,18 @@ def _guarda_no_fim_da_sessao(session: Any) -> None:
     session.exitstatus = 1
 
 
-def _recusas_novas_do_socket(antes: list[tuple[GuardaDoSocketCurto, int]]) -> list[str]:
-    """As recusas que cada guarda anotou depois da contagem de `antes`."""
-    return [recusa for guarda, n in antes for recusa in guarda.recusas[n:]]
+def _recusas_do_caso(antes: list[tuple[GuardaDoSocketCurto, int]]) -> list[str]:
+    """Tira de cada guarda as recusas anotadas depois da contagem de `antes`: o caso as reprova, e
+    o fim da sessão fica só com as de fora de um caso."""
+    novas = []
+    for guarda, n in antes:
+        novas += guarda.recusas[n:]
+        del guarda.recusas[n:]
+    return novas
 
 
 def _socket_no_fim_da_sessao(session: Any) -> None:
-    """O portão do socket curto: a ligação recusada, dentro ou fora de um caso, reprova a sessão."""
+    """O portão do socket curto: a ligação recusada fora de um caso reprova a sessão."""
     recusas = [r for guarda in _GUARDA_DO_SOCKET for r in guarda.recusas]
     if not recusas:
         return
@@ -2037,7 +2042,7 @@ def _o_socket_do_caso_cabe_no_pior_arranjo() -> Iterator[None]:
     """O caso que ligou socket em caminho longo reprova, mesmo se o produto engoliu a recusa."""
     antes = [(guarda, len(guarda.recusas)) for guarda in _GUARDA_DO_SOCKET]
     yield
-    novas = _recusas_novas_do_socket(antes)
+    novas = _recusas_do_caso(antes)
     if novas:
         pytest.fail(f"{_SOCKET_PORTAO}: " + "; ".join(novas), pytrace=False)
 
