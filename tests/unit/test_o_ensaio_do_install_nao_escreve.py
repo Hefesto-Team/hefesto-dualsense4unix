@@ -363,6 +363,18 @@ class TestOEnsaioNaoEscreve:
         assert registro.stat().st_mtime == 1_600_000_000
         assert _o_lar(temporarios) == [], "o ensaio deixou sobra no TMPDIR"
 
+    def test_sem_pasta_temporaria_o_ensaio_diz_que_nao_conferiu_a_tela(
+        self, tmp_path: Path
+    ) -> None:
+        """Sem `TMPDIR` onde escrever, o ensaio diz que não conferiu a tela do jogo, em vez de
+        dizer que falta o `pipewiresrc`. MORDIDA: devolva o `|| return 1` do `mktemp -d`."""
+        resultado, lar, _diario = _roda_ensaio(
+            tmp_path, ambiente_extra={"TMPDIR": str(tmp_path / "nao-ha")})
+        assert resultado.returncode == 0, resultado.stderr[-2000:]
+        assert "fica sem conferir" in resultado.stdout, resultado.stdout[-2500:]
+        assert "falta o pipewiresrc" not in resultado.stdout
+        assert _o_lar(lar) == []
+
     def test_nao_chama_nenhum_comando_que_mude_a_maquina(self, ensaio_padrao: Ensaiado) -> None:
         """A MORDIDA: troque um `_ensaio_camada broker` de volta por"""
         _resultado, _lar, diario = ensaio_padrao

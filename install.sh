@@ -2842,7 +2842,10 @@ _tela_presente() {
         "${_py}" -c "${_sonda}" >/dev/null 2>&1
         return
     fi
-    _lar="$(mktemp -d)" || return 1
+    if ! _lar="$(mktemp -d 2>/dev/null)"; then
+        printf '      a tela do jogo (o pipewiresrc do GStreamer) fica sem conferir: o ensaio não achou pasta temporária para perguntar sem escrever no lar\n'
+        return 0
+    fi
     mkdir -p "${_lar}/.cache/gstreamer-1.0"
     cp -p "${_cache}"/gstreamer-1.0/registry.*.bin "${_lar}/.cache/gstreamer-1.0/" 2>/dev/null || true
     HOME="${_lar}" XDG_CACHE_HOME="${_lar}/.cache" XDG_DATA_HOME="${_dados}" \
