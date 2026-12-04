@@ -1,12 +1,4 @@
-"""A carga de cada controle da mesa no ``battery.change``, um evento por controle.
-
-A carga sai como ``{uniq, jogador, transporte, pct, estado}``, com um debouncer por ``uniq``: dois
-controles com a mesma carga não se calam um ao outro, e o que vira posto não herda o debounce de
-quem saiu. A mesa se relê pelo ``describe_controllers`` no máximo uma vez por
-:data:`RELEITURA_DA_MESA_S` (a leitura pega a trava da escrita no rádio). O backend que não
-enumera os controles publica o primário com o mesmo envelope. Os plugins de antes seguem com a
-carga do primário.
-"""
+"""O ``battery.change`` de cada controle, com um debouncer cada; os plugins, o do primário."""
 from __future__ import annotations
 
 from typing import Any
@@ -23,15 +15,12 @@ _Carga = tuple[str, int, Any, Any]
 
 
 class BateriaDaMesa:
-    """O ``battery.change`` de cada controle conectado, chamado uma vez por tique do laço."""
-
     def __init__(self) -> None:
         self._por_controle: dict[str, BatteryDebouncer] = {}
         self._do_primario = BatteryDebouncer()
         self._lida_em: float | None = None
 
     def publicar(self, daemon: Any, state: Any, agora: float) -> None:
-        """Publica a carga que mudou de cada controle e passa a do primário aos plugins."""
         cargas = self._cargas(daemon, state, agora)
         if cargas is not None:
             self._publicar_as_cargas(daemon, cargas, agora)
@@ -41,7 +30,6 @@ class BateriaDaMesa:
             plugins.dispatch_battery_change(state.battery_pct)
 
     def _cargas(self, daemon: Any, state: Any, agora: float) -> list[_Carga] | None:
-        """As cargas de agora, ou ``None`` quando a mesa ainda não é para reler."""
         controle = getattr(daemon, "controller", None)
         descrever = getattr(controle, "describe_controllers", None)
         if not callable(descrever):
