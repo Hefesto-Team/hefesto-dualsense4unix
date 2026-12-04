@@ -76,8 +76,9 @@ manda (as escritas, o `mira.peso`, o que a extensão publica). `""` e `"todos"` 
 (`Apelidos` em `src/hefesto_dualsense4unix/mods/porta.py`).
 
 Nada do que a porta entrega traz o `uniq` do serviço nem forma de endereço (seis pares hexadecimais separados por
-`:`, em qualquer caixa), em resposta, evento ou erro (desde 03/12/2026): a troca vale na linha inteira, na saída única
-da porta. O `aplicado_em` e o `guardado_em` do resultado de uma escrita trazem apelidos, os mesmos da
+`:`, ou os doze colados, a forma do `uniq` do serviço, em qualquer caixa), em resposta, evento ou erro (desde
+03/12/2026): a troca vale na linha inteira, na saída única da porta, já na primeira linha do controle que acaba de
+chegar. Os doze só de algarismos saem trocados quando são de um controle; o número que não é fica. O `aplicado_em` e o `guardado_em` do resultado de uma escrita trazem apelidos, os mesmos da
 `controles.lista` de quem pediu, e o apelido lido ali serve de `uniq` no pedido seguinte. O controle sai como apelido
 em qualquer campo, em item de lista, em chave de objeto e no meio de um texto (a frase de um erro); o de `uniq` sem
 forma de endereço sai trocado quando aparece como palavra inteira. O endereço que não é de controle ligado (o do
