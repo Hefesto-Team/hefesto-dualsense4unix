@@ -157,6 +157,21 @@ def test_sem_foco_o_toque_nao_conta_e_o_filtro_segue_o_botao() -> None:
     assert mesa.foco()[P2]["x"] == 1
 
 
+@pytest.mark.parametrize("uniq", [P1, P2, P3])
+def test_o_controle_que_sai_e_volta_segue_contando_pelo_filtro(uniq: str) -> None:
+    """O leitor novo recomeça a numeração das bordas. MORDIDA: sem o recomeço da vista, o toque
+    depois da volta não conta."""
+    mesa = _Mesa({uniq: REPIQUE})
+    mesa.repica(uniq)
+    assert mesa.foco()[uniq]["x"] == 1
+    mesa.leitores[uniq] = EvdevReader(device_path=Path(f"/nao/existe/volta-{uniq[-1]}"))
+    mesa.servidor.controller._evdev = mesa.leitores[P1]
+    mesa.servidor._sensor_hub._gamepad[P2] = mesa.leitores[P2]
+    mesa.botao(uniq, True, 500)
+    mesa.botao(uniq, False, 80)
+    assert mesa.foco()[uniq]["x"] == 2, "o toque depois da volta não contou"
+
+
 def test_o_leitor_guarda_as_ultimas_bordas_com_o_instante_do_evento() -> None:
     mesa = _Mesa({})
     mesa.botao(P1, True, 200)
