@@ -43,6 +43,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     modo_que_vale,
     perfil_no_modo,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 MOD = "pede"
 PRE = PREFIXO_DO_MODO_DA_EXTENSAO
@@ -387,7 +388,8 @@ def test_entrar_e_sair_reaplica_o_perfil_que_nomeia_a_extensao(
         with tempfile.TemporaryDirectory(prefix="pr") as pasta:
             caminho = Path(pasta) / "mods.sock"
             porta = Porta(caminho, EventBus(), escritor=EscritorDoServico(SimpleNamespace()),
-                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                          apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("ficha", mod_id, os.getpid(), [])
             cliente = _Cliente(caminho)

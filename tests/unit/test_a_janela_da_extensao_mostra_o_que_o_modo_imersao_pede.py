@@ -56,6 +56,7 @@ from tests.unit.test_a_porta_lista_os_controles import (  # noqa: F401
     apelido,
     curto,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 DOIS = "aa:bb:cc:00:00:02"
 ESTADO = "publicar:acessorios.estado"
@@ -124,7 +125,7 @@ def test_a_porta_diz_o_jogo_em_cena_a_janela(curto: pathlib.Path) -> None:  # no
 
     bus = EventBus()
     porta = Porta(curto / "mods.sock", bus, escritor=None, o_jogo_escreve=lambda u, c: False,
-                  uniq_do_posto=lambda: UM)
+                  uniq_do_posto=lambda: UM, apelidos=ApelidosQueLembram())
     assert porta.agora_de("x") == estado_vazio_dos_acessorios("x")
     bus.publish(EventTopic.JOGO_IDENTIDADE, {"chave": JOGO})
     assert porta.agora_de("x")["jogo"] == JOGO

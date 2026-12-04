@@ -25,6 +25,7 @@ from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
 from hefesto_dualsense4unix.mods import porta as modulo_porta
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 L, A = 64, 36
 ESPERA_DA_CAPTURA_S = 0.2
@@ -162,7 +163,8 @@ def test_a_porta_reabre_a_fonte_no_clique_seguinte_e_nao_na_troca_e_o_evento_che
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P1, fonte_da_tela=lambda: fonte)
+                          uniq_do_posto=lambda: P1, fonte_da_tela=lambda: fonte,
+                          apelidos=ApelidosQueLembram())
             await porta.iniciar()
             clientes = [_Cliente(caminho) for _ in range(4)]
             try:

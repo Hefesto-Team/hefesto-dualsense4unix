@@ -23,6 +23,7 @@ from hefesto_dualsense4unix.integrations import tela_do_jogo as tj
 from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA, o_que_a_permissao_deixa
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 L, A = 64, 36
 Pintor = Callable[[int, int], tuple[int, int, int]]
@@ -228,7 +229,8 @@ def test_sem_a_permissao_a_porta_recusa_e_com_a_permissao_entrega_so_os_numeros(
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor,
-                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1)
+                          o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P1,
+                          apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("ficha-com", "com", os.getpid(), ["ler:jogo.tela"])
             porta.registrar("ficha-sem", "sem", os.getpid(), ["ler:jogo.som"])

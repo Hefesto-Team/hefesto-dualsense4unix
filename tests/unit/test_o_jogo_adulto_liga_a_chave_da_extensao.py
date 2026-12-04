@@ -27,6 +27,7 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
     _Extensao,
     curto,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 
 async def _porta(curto: pathlib.Path, ligar: Any) -> Porta:  # noqa: F811
@@ -35,7 +36,7 @@ async def _porta(curto: pathlib.Path, ligar: Any) -> Porta:  # noqa: F811
 
     porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
-                  ligar_a_chave=ligar)
+                  ligar_a_chave=ligar, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha-a", "acessorios", os.getpid(), [GESTO])
     porta.registrar("ficha-b", "outra", os.getpid(), [GESTO])

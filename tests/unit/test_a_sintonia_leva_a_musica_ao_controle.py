@@ -21,6 +21,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.mods import manifesto
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 TOPICO = "sistema.som"
 CODE_TOPICO_DESCONHECIDO = -32003
@@ -63,7 +64,7 @@ def test_a_porta_entrega_o_sistema_som_a_quem_le_e_recusa_a_quem_nao_pediu() -> 
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P1)
+                          uniq_do_posto=lambda: P1, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             le_o_som = ["ler:sistema.som", "ler:conexao"]  # (noqa-acento)
             porta.registrar("f-l", "sintonia", os.getpid(), le_o_som)
@@ -107,7 +108,7 @@ def test_o_som_que_a_extensao_assinou_chega_a_cada_uma_das_quatro_extensoes_liga
                 return {"status": "ok"}
 
             porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                          uniq_do_posto=lambda: P1)
+                          uniq_do_posto=lambda: P1, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             clientes = []
             try:

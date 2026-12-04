@@ -38,6 +38,7 @@ from hefesto_dualsense4unix.mods.porta import (
 )
 from hefesto_dualsense4unix.profiles import formas_de_haptica as fh
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P = tuple(f"aa:bb:cc:00:00:{i:02x}" for i in range(0x81, 0x85))
 EXT = tv.PREFIXO_DA_EXTENSAO + "imersao"
@@ -313,7 +314,7 @@ def _pela_porta(fonte: tv.FonteDeFora, roteiro: Callable[..., Any],
 
             porta = Porta(caminho, EventBus(), escritor=escritor,
                           o_jogo_escreve=lambda _u, _c: False, uniq_do_posto=lambda: P[0],
-                          arbitro=lambda: fonte)
+                          arbitro=lambda: fonte, apelidos=ApelidosQueLembram())
             await porta.iniciar()
             porta.registrar("ficha", "imersao", os.getpid(), permissoes)
             cliente = _Cliente(caminho)

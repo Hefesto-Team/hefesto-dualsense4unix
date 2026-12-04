@@ -32,6 +32,7 @@ from hefesto_dualsense4unix.mods.porta import (
     EscritorDoServico,
     Porta,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aa:bb:cc:00:00:71"
 EXT_A = tv.PREFIXO_DA_EXTENSAO + "a"
@@ -130,6 +131,7 @@ def _pela_porta(
                 caminho, EventBus(), escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
                 uniq_do_posto=lambda: P1,
                 arbitro=(lambda: fonte) if fonte is not None else None,
+                apelidos=ApelidosQueLembram(),
             )
             await porta.iniciar()
             porta.registrar("ficha", quem, os.getpid(), permissoes or TODAS)

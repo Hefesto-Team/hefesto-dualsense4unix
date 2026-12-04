@@ -21,6 +21,7 @@ from typing import Any
 from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 _Cliente, curto = _base._Cliente, _base.curto
 RAIZ = Path(__file__).resolve().parents[2]
@@ -56,7 +57,8 @@ def test_a_porta_da_ao_servidor_a_lista_e_a_vibracao_do_controle_pedido(curto: P
     async def corrida() -> tuple[dict[str, Any], dict[str, Any]]:
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: UM,
-                      controles=lambda: [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}])
+                      controles=lambda: [{"uniq": UM, "jogador": 1}, {"uniq": DOIS, "jogador": 2}],
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha", "intiface", os.getpid(),
                         ["ler:conexao", "escrever:vibracao", "rede:local"])  # (noqa-acento)
