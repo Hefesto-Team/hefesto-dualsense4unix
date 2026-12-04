@@ -1,0 +1,28 @@
+# {{nome}}
+
+Extensão de lançador do Hefesto: os jogos da pasta `~/Jogos/{{id}}` na aba Experimental, cada um
+com o seu perfil.
+
+## Instalar
+
+    hefesto-dualsense4unix mod instalar .
+    hefesto-dualsense4unix mod ligar {{id}}
+
+## O que pede
+
+`lancador`, para pôr a lista de jogos na aba Experimental. O `leitor.py` roda numa caixa só de
+leitura, sem rede, e lê só as `fontes` do manifesto e as pastas visíveis da sua pasta pessoal.
+
+## Desenvolver
+
+    python3 -m pytest
+    hefesto-dualsense4unix mod validar .
+
+Troque em `leitor.py` a pasta (`PASTA`), a extensão dos jogos (`EXTENSOES`) e o comando do
+emulador (`COMANDO`), e no manifesto as `fontes`, os `comandos`, as `janelas` e o `titulo_do_jogo`.
+O `hefesto_mod.py` é o kit do Hefesto, copiado sem mudança: o leitor usa o `varrer`, que para no
+teto de entradas e de tempo e diz o corte.
+
+## Licença
+
+GPL-3.0-or-later.

@@ -1,0 +1,48 @@
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import leitor  # noqa: E402
+
+MANIFESTO = json.loads(
+    (Path(__file__).resolve().parent.parent / "hefesto-mod.json").read_text(encoding="utf-8"))
+LANCADOR = MANIFESTO["lancador"]
+
+
+def _pasta(tmp_path: Path) -> Path:
+    pasta = leitor.pasta_dos_jogos(tmp_path)
+    (pasta / "Corrida").mkdir(parents=True)
+    (pasta / "Aventura.rom").write_bytes(b"x")
+    (pasta / "Corrida" / "Pista Longa.rom").write_bytes(b"x")
+    (pasta / "leia-me.txt").write_text("não é jogo", encoding="utf-8")
+    return pasta
+
+
+def test_o_leitor_entrega_cada_jogo_com_o_que_o_hefesto_pede(tmp_path: Path) -> None:
+    lida = leitor.ler(_pasta(tmp_path))
+    jogos = lida["jogos"]
+    assert [j["nome"] for j in jogos] == ["Aventura", "Pista Longa"]
+    for jogo in jogos:
+        assert jogo["abrir"][0] in LANCADOR["comandos"]
+        assert all("/" not in termo for termo in jogo["abrir"][1:])
+        assert re.search(LANCADOR["titulo_do_jogo"], jogo["titulo_do_jogo"])
+    assert len({j["chave"] for j in jogos}) == 2
+    assert str(leitor.pasta_dos_jogos(tmp_path) / "Corrida") in lida["pastas"]
+
+
+def test_o_leitor_sem_a_pasta_entrega_a_lista_vazia(tmp_path: Path) -> None:
+    assert leitor.ler(tmp_path / "nada")["jogos"] == []
+
+
+def test_o_leitor_imprime_o_json_que_o_hefesto_le(tmp_path: Path) -> None:
+    _pasta(tmp_path)
+    feito = subprocess.run(
+        [sys.executable, "-I", str(Path(leitor.__file__))], capture_output=True, text=True,
+        env={"HOME": str(tmp_path)}, check=True, timeout=30)
+    assert len(json.loads(feito.stdout)["jogos"]) == 2
