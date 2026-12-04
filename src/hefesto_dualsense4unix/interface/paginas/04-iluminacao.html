@@ -424,7 +424,7 @@
             width:100%;min-width:0}
   .ctrl-rot .pt{margin:0 6px}
 
-  .luzes,.troca{--luz-apagada:#3f4350}
+  .luzes{--luz-apagada:#3f4350}
   .luz-grade{--led-apagado:#4a4f5c;--led-aceso:#e8ecf5}
   .luz-grade [id$="-lightbar"] .peca{fill:var(--luz,var(--luz-apagada))}
   .luz-grade [id$="-lightbar"]{filter:drop-shadow(0 0 1.1px var(--luz))}
@@ -500,18 +500,6 @@
   .tira-luz.dir{box-shadow:3px 0 12px 1px currentColor}
   .tira-luz.incerta{border:1px dashed var(--comment)}
 
-     O QUE SOBRA É A MOLDURA DE LEITURA, a de antes da LUZES-01, com as
-     medidas de então: 56x20, que é o que as cinco lâmpadas de `monta.luzinhas`
-     pedem — 5 de 6px, dois vãos de 4 e o `padding-bottom:3px` que centra o
-     desenho na moldura do touchpad. As cinco lâmpadas em si são pintadas por
-     `CSS_LUZINHAS`, logo abaixo, que é o dono das duas cores.
-
-     E NÃO SOBRA CURSOR NENHUM: sem `cursor:pointer` e sem `:hover`, a célula
-     LEDs não convida a um clique que não existe mais. Uma moldura que ainda
-     acendesse a borda no rato prometeria um gesto que o pacote já não tem —
-     que é a metade visual do órfão calado. */
-  .pad{width:56px;height:20px;border-radius:5px;border:1px solid var(--linha);
-       padding-bottom:3px}
   .luzinhas{--led-apagado:#4a4f5c; --led-aceso:#e8ecf5;
             display:flex;gap:3px;align-items:center}
   .luzinhas i{width:6px;height:6px;border-radius:2px;background:var(--led-apagado);display:block}
@@ -526,18 +514,6 @@
   .g4-efeito-dica{display:contents}
   .quadro-topo .modo-auto{margin-left:auto}
 
-  .troca{margin:8px 0 12px;font-size:11.5px}
-  .troca-linha{display:flex;align-items:center;gap:10px;margin:5px 0;flex-wrap:wrap}
-  .troca-rot{flex:0 0 52px;font-size:10.5px;
-             color:var(--fg)}
-  .troca-item{display:flex;align-items:center;gap:7px;padding:4px 9px;border-radius:7px;
-              border:1px solid var(--linha);background:var(--app-bg)}
-  .troca-item.mexeu{border-color:var(--purple);background:var(--sel-bg)}
-  .troca-item .dono{width:9px;height:9px;border-radius:50%;display:block;flex:0 0 9px;
-                    background:none;border:2px solid var(--plastico)}
-  .troca-item .dono.incerta{border:2px dashed var(--comment)}
-  .troca-item .np{font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--fg)}
-  .troca-gesto{margin:6px 0 6px 62px;color:var(--fg)}
   .gl{display:inline-block;vertical-align:-6px;flex:0 0 auto}
   .gls{display:inline-flex;align-items:center;gap:5px}
   .gls .mais{color:var(--fg);font-size:11px;margin:0 1px}
@@ -2442,50 +2418,6 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
   </div>
 
 </div>
-
-<div class="nota">
-  <div class="nota-troca" data-hef="troca">
-    <h2>Trocar o número: o antes e o depois</h2>
-    <p>O caso é o seu, de 26/08 — o controle azul é o jogador 2 e, antes do
-    jogo, tem de ser o jogador 1. Na coluna do <b>Starlight Blue</b>, clique no
-    <b>1</b>:</p>
-
-    <div class="troca">
-      <div class="troca-linha"><span class="troca-rot">Antes</span>
-        <span class="troca-item" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#ae335a"><i class="dono"></i><span class="np">P1</span><span>Cosmic Red</span><span class="luzinhas"><i></i><span class="vao"></span><i></i><i class="on"></i><i></i><span class="vao"></span><i></i></span></span>
-        <span class="troca-item mexeu" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#7eb8d4"><i class="dono"></i><span class="np">P2</span><span>Starlight Blue</span><span class="luzinhas"><i></i><span class="vao"></span><i class="on"></i><i></i><i class="on"></i><span class="vao"></span><i></i></span></span>
-        <span class="troca-item" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#74588e"><i class="dono"></i><span class="np">P3</span><span>Galactic Purple</span><span class="luzinhas"><i class="on"></i><span class="vao"></span><i></i><i class="on"></i><i></i><span class="vao"></span><i class="on"></i></span></span>
-        <span class="troca-item" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#e4e0d8"><i class="dono"></i><span class="np">P4</span><span>White</span><span class="luzinhas"><i class="on"></i><span class="vao"></span><i class="on"></i><i></i><i class="on"></i><span class="vao"></span><i class="on"></i></span></span>
-      </div>
-      <div class="troca-gesto">↓ clique no <b>1</b> na coluna do
-        <b>Starlight Blue</b></div>
-      <div class="troca-linha"><span class="troca-rot">Depois</span>
-        <span class="troca-item mexeu" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#ae335a"><i class="dono"></i><span class="np">P2</span><span>Cosmic Red</span><span class="luzinhas"><i></i><span class="vao"></span><i class="on"></i><i></i><i class="on"></i><span class="vao"></span><i></i></span></span>
-        <span class="troca-item mexeu" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#7eb8d4"><i class="dono"></i><span class="np">P1</span><span>Starlight Blue</span><span class="luzinhas"><i></i><span class="vao"></span><i></i><i class="on"></i><i></i><span class="vao"></span><i></i></span></span>
-        <span class="troca-item" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#74588e"><i class="dono"></i><span class="np">P3</span><span>Galactic Purple</span><span class="luzinhas"><i class="on"></i><span class="vao"></span><i></i><i class="on"></i><i></i><span class="vao"></span><i class="on"></i></span></span>
-        <span class="troca-item" data-hef="troca.item" data-hef-alvo="plastico" style="--plastico:#e4e0d8"><i class="dono"></i><span class="np">P4</span><span>White</span><span class="luzinhas"><i class="on"></i><span class="vao"></span><i class="on"></i><i></i><i class="on"></i><span class="vao"></span><i class="on"></i></span></span>
-      </div>
-    </div>
-
-    <ul>
-      <li><b>Os dois trocam, os outros não se mexem.</b> É uma permutação: ninguém repete
-          número e ninguém fica sem. Por isso a fileira oferece
-          <span class="marca">1 · 2 · 3 · 4</span> — os números que
-          existem agora. Um número livre não teria com quem trocar, e dá-lo deixaria um
-          controle sem número.</li>
-      <li><b>As luzinhas seguem o número</b>, no padrão do produto: 1 é a do <b>meio</b>,
-          2 são as duas de dentro, 3 são as pontas e o meio, 4 são quatro sem a do meio
-          (<code>core/led_control.py::player_led_pattern</code>).</li>
-      <li><b>E a cor da barra</b>, sem escolha à mão, é a do <i>plástico</i>, e a do
-          <i>número</i> só sem o plástico: depois da troca o Starlight Blue acende
-          <span class="marca">#00ACFF</span> e o Cosmic Red acende
-          <span class="marca">#FF0052</span>
-          (<code>core/led_control.py::cor_automatica</code>).</li>
-    </ul>
-  </div>
-
-</div>
-
 
 <script id="base-comum">
 (() => {
