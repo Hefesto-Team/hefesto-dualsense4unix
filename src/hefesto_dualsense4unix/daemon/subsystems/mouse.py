@@ -233,8 +233,8 @@ def soltar_o_touchpad_do_desktop(daemon: Any, *, destruir: bool = False) -> None
 def _teclas_dos_outros_no_mouse(daemon: Any, device: Any) -> frozenset[str]:
     """Dos controles que não são o P1, os botões que o mouse do desktop faz virar tecla.
 
-    As setas do direcional e o Enter e o Esc do toque valem para todo controle; o clique, o
-    cursor e os botões presos ao cursor, só do P1. Nunca levanta.
+    As setas do direcional e o Enter e o Esc do toque valem para todo controle. O clique, o
+    cursor e os botões que o ajuste prende ao cursor seguem só do P1. Nunca levanta.
     """
     from hefesto_dualsense4unix.integrations.uinput_mouse import botoes_do_cursor
 
@@ -430,6 +430,7 @@ class TabelaNoJogo:
     ) -> None:
         """O caminho único de emissão: o conjunto vai ao mouse e ao teclado privados."""
         _entregar_o_ajuste(daemon, self._mouse)
+        store = getattr(daemon, "store", None)
         try:
             self._mouse.dispatch(
                 lx=state.raw_lx,
@@ -442,7 +443,7 @@ class TabelaNoJogo:
             )
             from hefesto_dualsense4unix.integrations.uinput_mouse import botoes_do_cursor
 
-            do_teclado = conjunto - botoes_do_cursor(getattr(daemon, "store", None))
+            do_teclado = conjunto - botoes_do_cursor(store)
             self._teclado.dispatch(do_teclado | self._teclas_apertadas(daemon, state, outros))
         except Exception as exc:
             logger.warning("tabela_no_jogo_dispatch_falhou", err=str(exc))
