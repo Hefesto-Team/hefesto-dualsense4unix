@@ -217,14 +217,19 @@ MEDE_O_USAR_COMO = r"""
 (function(){
   const b = document.querySelector('.ferramentas .btn.usar-como'), q = b.getBoundingClientRect();
   const sob = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
-  const passa = () => b.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
-  passa();
-  const fora = {sob_o_mouse: b.contains(sob), cursor: getComputedStyle(b).cursor, dica: b.title};
+  const espera = window.setTimeout;
+  window.setTimeout = function(f){ f(); return 1; };
+  const passa = (el) => { const r = el.getBoundingClientRect();
+    el.dispatchEvent(new MouseEvent('mousemove', {bubbles: true, clientX: r.left + 2,
+                                                  clientY: r.top + 2}));
+    return window.__hefDica.texto(); };
+  const fora = {sob_o_mouse: b.contains(sob), cursor: getComputedStyle(b).cursor, dica: passa(b)};
   b.click();
   fora.apagado_abre = location.hash;
+  passa(document.querySelector('.tn-tit, h1, body'));
   b.classList.remove('apagado'); b.setAttribute('aria-disabled', 'false');
-  passa();
-  fora.dica_aceso = b.title;
+  fora.dica_aceso = passa(b);
+  window.setTimeout = espera;
   b.click();
   fora.aceso_abre = location.hash;
   return JSON.stringify(fora);
@@ -233,14 +238,18 @@ MEDE_O_USAR_COMO = r"""
 
 
 def test_b1_o_usar_como_apagado_mostra_a_dica_e_nao_abre_a_janela() -> None:
-    """Apagado, o botão segue sob o mouse, a dica diz por que está apagado e o que o acende, e
-    o clique, do mouse ou do teclado, não abre a janela; aceso, a dica diz o que faz, e abre.
+    """Apagado, o botão segue sob o mouse, a dica da casa diz por que está apagado e o que o
+    acende já no PRIMEIRO pairar, e o clique não abre a janela; aceso, a dica diz o que faz, e
+    abre. A régua lê a bolha da dica da casa (`DICA_DA_CASA`), e não o `title`, que a bolha colhe ao
+    nascer (O-PRIMEIRO-PAIRAR-DO-BOTAO-APAGADO-DIZ-POR-QUE-01, 04/12/2026).
     MORDIDA: `pointer-events:none` no `.ferramentas .btn.apagado` tira o botão de sob o mouse;
-    sem o `preventDefault` do `aria-disabled`, o apagado abre a janela; sem a troca da dica no
-    `mouseover`, o botão apagado na hora segue com a dica de aceso."""
+    sem o `preventDefault` do `aria-disabled`, o apagado abre a janela; sem o par
+    `data-dica-aceso`/`data-dica-apagado` no `textoDe` da dica da casa, o botão apagado na hora
+    mostra a dica de aceso (md5 conferido)."""
+    from hefesto_dualsense4unix.interface.hefesto_vivo import DICA_DA_CASA
     from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
 
-    f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=APAGA_O_USAR_COMO,
+    f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=DICA_DA_CASA + ";" + APAGA_O_USAR_COMO,
                    mede=MEDE_O_USAR_COMO)
     assert f["sob_o_mouse"] is True and f["cursor"] == "help", f
     assert (f["dica"], f["dica_aceso"]) == (a08.DICA_SEM_ACIONADOR, a08.DICA_DO_USAR_COMO), f

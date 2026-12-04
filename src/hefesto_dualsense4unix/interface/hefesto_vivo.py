@@ -970,6 +970,10 @@ DICA_DA_CASA = r"""
 
   function textoDe(el){
     if(!el || !el.getAttribute) return null;
+    if(el.hasAttribute('data-dica-aceso') && el.hasAttribute('data-dica-apagado')){
+      var apagado = el.getAttribute('aria-disabled') === 'true';
+      return String(el.getAttribute(apagado ? 'data-dica-apagado' : 'data-dica-aceso')).trim();
+    }
     if(el.hasAttribute('data-dica')){
       var dd = String(el.getAttribute('data-dica') || '').trim();
       if(dd) return dd;
