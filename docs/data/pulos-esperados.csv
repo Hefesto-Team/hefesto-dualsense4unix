@@ -9,13 +9,14 @@ tests/**,could not import 'playwright|Chrome do Playwright|a régua não tem mot
 tests/**,(?i)\broot\b|\braiz\b|EACCES|gravável \(usuário|access\(2\),como-root
 tests/**,\bnode\b,sem-node
 tests/**,sem `?git`?( nesta máquina|$),sem-git
+tests/**,sem uv neste ambiente,sem-uv
 tests/**,fora do git|INSUMO-FORA-DO-GIT-01|vive fora do repositório|que o git ignora,insumo-fora-do-git
 tests/**,publicad[oa]|--publicar|em trabalho|DIVERGENCIAS|à frente do publicado|tirou o contador|mostra a seção|têm commit próprio|fotografada|PISO_DA_ABA|não há página|atrás do ensaio|a cena sem pintura|a cura entrou|rode o gerador|a página da aba|portão da (foto|cor),desenho-em-trabalho
 tests/**,nenhum DualSense|nó hidraw|/sys/bus/usb,sem-aparelho
 tests/**,userns|espaço de (nomes|usuário)|bwrap|unshare|pidfd|kcmp|Yama|ptrace|descritores|ACL|\bfs\b|uinput|grupo hefesto|/sys do|sem `?/sys|hidapi|dbus-run-session|sem systemctl|ProtectSystem|LoadState|sem unshare ou ip,sem-privilegio-do-kernel
 tests/**,HEFESTO_SOM_DE_VERDADE|opt-in|berço desarmado|HEFESTO_PIPEWIRE_CACHE|capture real|núcleos ou mais|HEFESTO_PRE_COMMIT|o framework está no PATH,opt-in
 tests/**,32 bits|64 bits|nada a compactar|neste estado|caso 1 não rodou|relógio do sistema|nada para mascarar|arquivo binário|deslocamentos|esta sessão não é|deixou de escrever|leitura das entradas|mínimo declarado|já manda os botões|dívida a declarar|o PID 1|desprotegido|armou o desvio|não tem select|não tem pacote|não usa a `\.janela`|ainda não foi|o loader SVG|sem sessão|fora de uma árvore,ambiente-de-mentira
-tests/**,could not import|não está importável|pydualsense|libopus|zstd|openssl|compilador C|sem uv,sem-modulo-python
+tests/**,could not import|não está importável|pydualsense|libopus|zstd|openssl|compilador C,sem-modulo-python
 tests/**,nesta árvore|neste checkout|na árvore|veio para|não está no disco|não existe|não encontrado|ausente|sem venv|não veio|PEÇAS|portão|o piloto|aba viva|fonte do driver|driver não está|o ensaio|o instrumento|scripts do microfone|DKMS|\.git|histórico git|sem git|nenhum `# doc,arvore-sem-o-arquivo
 tests/conftest.py,as fixtures deste arquivo vêm de,herda-o-pulo
 tests/unit/test_o_install_de_verdade_nas_distros_em_conteiner.py,HEFESTO_CONTEINER_DE_VERDADE,opt-in
