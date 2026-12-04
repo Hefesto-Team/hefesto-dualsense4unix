@@ -28,7 +28,8 @@ from hefesto_dualsense4unix.mods.instalador import Lugares, instalar, ligar, man
 from hefesto_dualsense4unix.mods.manifesto import Manifesto, pedidos_do_sim
 from hefesto_dualsense4unix.mods.supervisor import Supervisor
 from hefesto_dualsense4unix.utils import xdg_paths
-from tests.conftest import exigir_caixa_do_bwrap
+import tests.conftest as cf
+from tests.conftest import exigir_caixa_com_rede, exigir_caixa_do_bwrap
 from tests.unit.test_as_modificacoes_rodam_fora_do_daemon import curto, lar
 
 __all__ = ["curto", "lar"]
@@ -173,11 +174,25 @@ def test_o_sim_lista_as_portas_pelo_nome(monkeypatch: pytest.MonkeyPatch) -> Non
     assert sup.frase_da_rede(_pareado()) == sup.A_REDE_INCLUI_A_MAQUINA
 
 
+def test_a_caixa_com_rede_so_pula_sem_novos_privilegios(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A sonda que falha pula só sob o `no_new_privs` da ilha do semáforo; fora da ilha, reprova."""
+    monkeypatch.setattr(cf, "_por_que_o_pasta_nao_abre_a_caixa_com_rede", lambda _p: "uid map")
+    monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: False)
+    try:
+        exigir_caixa_com_rede("/usr/bin/pasta")
+    except pytest.skip.Exception as pulo:
+        pytest.fail(f"fora da ilha, a sonda que falha pulou: {pulo}")
+    monkeypatch.setattr(cf, "_sem_novos_privilegios", lambda: True)
+    with pytest.raises(pytest.skip.Exception, match="uid map"):
+        exigir_caixa_com_rede("/usr/bin/pasta")
+
+
 def _o_pasta() -> str:
     exigir_caixa_do_bwrap()
     pasta = os.environ.get("HEFESTO_PASTA") or shutil.which("pasta")
     if not pasta:
         pytest.skip("sem o pasta, a caixa com rede fica no espaço de rede da casa")
+    exigir_caixa_com_rede(pasta)
     return pasta
 
 

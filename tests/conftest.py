@@ -250,6 +250,33 @@ def exigir_caixa_do_bwrap() -> None:
         pytest.skip(motivo)
 
 
+def _sem_novos_privilegios() -> bool:
+    with contextlib.suppress(OSError):
+        for linha in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+            if linha.startswith("NoNewPrivs:"):
+                return linha.split()[1] == "1"
+    return False
+
+
+@functools.lru_cache(maxsize=4)
+def _por_que_o_pasta_nao_abre_a_caixa_com_rede(pasta: str) -> str:
+    bwrap = shutil.which("bwrap") or "bwrap"
+    ids = [str(os.getuid()), "--gid", str(os.getgid())]
+    sonda = subprocess.run(
+        [pasta, "--config-net", "--quiet", "--foreground", "--", bwrap, "--unshare-user", "--uid",
+         *ids, "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--unshare-pid", "true"],
+        capture_output=True, text=True, timeout=30, check=False)
+    return "" if sonda.returncode == 0 else sonda.stderr.strip()[:120]
+
+
+def exigir_caixa_com_rede(pasta: str) -> None:
+    """Pula só quando o processo corre sem novos privilégios (a ilha do `vez-do-pytest.sh`) e o
+    bwrap dentro do pasta não mapeia o uid por isso; sem o `no_new_privs`, a falha fica vermelha."""
+    motivo = _por_que_o_pasta_nao_abre_a_caixa_com_rede(pasta)
+    if motivo and _sem_novos_privilegios():
+        pytest.skip(f"sem novos privilégios, o bwrap dentro do pasta não mapeia o uid: {motivo}")
+
+
 def instalar_stubs_gi(
     monkeypatch: pytest.MonkeyPatch,
     *,
