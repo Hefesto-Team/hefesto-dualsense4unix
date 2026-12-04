@@ -43,6 +43,7 @@ from tests.unit.test_a_aba_lancadores_ganha_as_modificacoes import (  # noqa: F4
     ctx,
     lar,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 P1 = "aa:bb:cc:00:00:01"
 GESTO = "ler:acessorios.gesto"
@@ -101,7 +102,8 @@ async def _porta(curto: pathlib.Path, bus: EventBus) -> Porta:
         return {"status": "ok"}
 
     porta = Porta(curto / "mods.sock", bus, escritor=escritor,
-                  o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1)
+                  o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
+                  apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha-a", "acessorios", os.getpid(), [GESTO])
     porta.registrar("ficha-b", "outra", os.getpid(), [GESTO])

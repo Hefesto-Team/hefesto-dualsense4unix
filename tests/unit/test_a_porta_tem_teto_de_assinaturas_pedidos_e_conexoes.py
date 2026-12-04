@@ -42,6 +42,7 @@ from tests.unit.test_a_porta_entrega_as_entradas_de_cada_controle import (
     _Extensao,
     _Relogio,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 PERMISSOES = [
     "ler:bateria", "ler:botoes", "ler:entradas", "ler:movimento", "ler:jogo.estilo",
@@ -57,7 +58,8 @@ async def _porta(pasta: pathlib.Path, relogio: _Relogio) -> Porta:
 
     porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda uniq, canal: False,
-                  uniq_do_posto=lambda: "aa:bb:cc:00:00:01", relogio=relogio)
+                  uniq_do_posto=lambda: "aa:bb:cc:00:00:01", relogio=relogio,
+                  apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "exemplo", os.getpid(), PERMISSOES)
     porta.registrar("outra-ficha", "outra", os.getpid(), PERMISSOES)

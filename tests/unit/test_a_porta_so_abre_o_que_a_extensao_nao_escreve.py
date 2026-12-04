@@ -35,6 +35,7 @@ from hefesto_dualsense4unix.mods import porta as porta_mod
 from hefesto_dualsense4unix.mods.porta import CODE_NAO_ESCREVEU, CODE_SEM_PERMISSAO, Porta
 from hefesto_dualsense4unix.utils import xdg_paths
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 MESA = ("aa:bb:cc:00:00:81", "aa:bb:cc:00:00:82", "02:fe:00:00:00:83", "02:fe:00:00:00:84")
 P1, P2, P3, P4 = MESA
@@ -114,7 +115,7 @@ async def _porta(caminho: Path, abridor: _Abridor, bus: EventBus | None = None) 
 
     porta = Porta(caminho, bus or EventBus(), escritor=escritor,
                   o_jogo_escreve=lambda _u, _c: False,
-                  uniq_do_posto=lambda: P1, abrir_o_jogo=abridor)
+                  uniq_do_posto=lambda: P1, abrir_o_jogo=abridor, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     return porta
 

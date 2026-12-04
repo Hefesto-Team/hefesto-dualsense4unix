@@ -43,6 +43,7 @@ from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from hefesto_dualsense4unix.mods.porta import CODE_O_JOGO_ESCREVE, CODE_SEM_PERMISSAO, Porta
 from hefesto_dualsense4unix.mods.supervisor import _comandos_do_lancador
 from tests.unit import test_as_modificacoes_rodam_fora_do_daemon as _base
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 _ate, _supervisor, _Cliente = _base._ate, _base._supervisor, _base._Cliente
 curto, lar = _base.curto, _base.lar
@@ -64,7 +65,8 @@ async def _porta(curto: Path, permissoes: list[str], *, comandos: tuple[str, ...
         return {"status": "ok"}
 
     porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                  o_jogo_escreve=o_jogo or (lambda uniq, canal: False), uniq_do_posto=lambda: P1)
+                  o_jogo_escreve=o_jogo or (lambda uniq, canal: False), uniq_do_posto=lambda: P1,
+                  apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha", "lanc", os.getpid(), permissoes, comandos=comandos)
     return porta

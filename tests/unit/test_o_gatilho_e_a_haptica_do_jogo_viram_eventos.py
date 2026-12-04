@@ -56,7 +56,7 @@ from hefesto_dualsense4unix.integrations import alto_falante_bt as afb
 from hefesto_dualsense4unix.integrations import envelope_da_haptica as eh
 from hefesto_dualsense4unix.mods.manifesto import TOPICOS_DE_LEITURA, permissao_valida
 from hefesto_dualsense4unix.mods.porta import CODE_SEM_PERMISSAO, Porta
-from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+from tests.unit.apelidos_de_mentira import (
     ApelidosQueLembram,
     de_volta,
 )

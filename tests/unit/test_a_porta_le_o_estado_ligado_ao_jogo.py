@@ -27,6 +27,7 @@ from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # no
     _Extensao,
     curto,
 )
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 LANCADOR = RAIZ / "assets" / "hefesto-launch.sh"
@@ -178,7 +179,8 @@ def test_a_extensao_assinante_recebe_o_valor_pela_porta(lar, curto, monkeypatch)
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha-m", "imersao", os.getpid(), ["ler:jogo.memoria"])
         ext = _Extensao(curto / "mods.sock")
@@ -208,7 +210,8 @@ def test_a_assinatura_sem_as_linhas_da_receita_e_recusada(curto) -> None:  # noq
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha-m", "imersao", os.getpid(), ["ler:jogo.memoria"])
         ext = _Extensao(curto / "mods.sock")
@@ -235,7 +238,8 @@ def test_a_varredura_sem_a_permissao_e_recusada(curto) -> None:  # noqa: F811
             return {"status": "ok"}
 
         porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
-                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None)
+                      o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
+                      apelidos=ApelidosQueLembram())
         await porta.iniciar()
         porta.registrar("ficha-s", "sem", os.getpid(), ["ler:botoes"])
         ext = _Extensao(curto / "mods.sock")

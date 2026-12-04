@@ -34,6 +34,7 @@ from hefesto_dualsense4unix.integrations.leitor_do_estado import (
 from hefesto_dualsense4unix.mods import porta as porta_mod
 from hefesto_dualsense4unix.mods.porta import CODE_NAO_ESCREVEU, CODE_SEM_PERMISSAO, Porta
 from tests.unit.test_a_porta_ouve_o_jogo_e_o_microfone import P1, _Cliente
+from tests.unit.apelidos_de_mentira import ApelidosQueLembram
 
 JANELA = struct.pack("<3h", 1000, -2000, 3000) + bytes(range(22))
 
@@ -90,7 +91,7 @@ async def _sessao(caminho: Path, bus: EventBus, permissoes: list[str]
         return {"status": "ok"}
 
     porta = Porta(caminho, bus, escritor=escritor, o_jogo_escreve=lambda _u, _c: False,
-                  uniq_do_posto=lambda: P1)
+                  uniq_do_posto=lambda: P1, apelidos=ApelidosQueLembram())
     await porta.iniciar()
     porta.registrar("ficha-m", "mira", os.getpid(), permissoes)
     cliente = _Cliente(caminho)

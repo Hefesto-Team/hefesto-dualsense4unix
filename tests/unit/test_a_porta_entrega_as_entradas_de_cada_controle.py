@@ -44,7 +44,7 @@ from hefesto_dualsense4unix.mods.porta import (
 )
 from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import curto  # noqa: F401
-from tests.unit.test_a_extensao_recebe_um_apelido_do_controle import (
+from tests.unit.apelidos_de_mentira import (
     ApelidosQueLembram,
     de_volta,
 )
