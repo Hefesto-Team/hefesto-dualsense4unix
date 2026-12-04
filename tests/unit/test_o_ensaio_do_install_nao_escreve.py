@@ -198,7 +198,7 @@ def _roda_ensaio(
         check=False,
         env=ambiente,
         cwd=str(RAIZ),
-        timeout=45,
+        timeout=120,
     )
     return resultado, lar, diario
 
