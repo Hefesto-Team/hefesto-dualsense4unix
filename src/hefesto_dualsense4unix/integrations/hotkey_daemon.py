@@ -71,6 +71,8 @@ DEFAULT_COMBO_NEXT = ("ps", "dpad_up")
 DEFAULT_COMBO_PREV = ("ps", "dpad_down")
 PS_BUTTON = "ps"
 DEFAULT_PS_TOQUE_CURTO_TETO_MS = 700
+DEFAULT_PS_SAIDA_MS = 2000
+PS_DESLIGA_PELO_RADIO_MS = 5000
 ENV_PS_TOQUE_CURTO_TETO_MS = "HEFESTO_DUALSENSE4UNIX_PS_TOQUE_CURTO_TETO_MS"
 
 
@@ -147,6 +149,7 @@ class _Aperto:
     ps_virtual_ate: float | None = None
     ps_virtual_usou: bool = False
     ps_solo_ate: float | None = None
+    ps_solto_visto: bool = False
 
 
 @dataclass
@@ -161,6 +164,7 @@ class HotkeyConfig:
     gamemode_toggle: tuple[str, ...] = DEFAULT_COMBO_GAMEMODE
     next_bridge: tuple[str, ...] = DEFAULT_COMBO_PONTE
     next_mask: tuple[str, ...] = DEFAULT_COMBO_MASCARA
+    ps_saida_ms: int = DEFAULT_PS_SAIDA_MS
 
 
 @dataclass
@@ -173,6 +177,7 @@ class HotkeyManager:
     on_modo_jogo: Any | None = None
     on_next_bridge: Any | None = None
     on_next_mask: Any | None = None
+    on_saida: Any | None = None
     config: HotkeyConfig = field(default_factory=HotkeyConfig)
     ps_travado_de: Callable[[str | None], int] | None = None
     gestos_valem: Callable[[str | None], Opcoes | None] | None = None
@@ -258,17 +263,20 @@ class HotkeyManager:
         now: float | None = None,
         de: str | None = None,
         gatilhos: tuple[int, int] | None = None,
+        lido: bool = True,
     ) -> str | None:
         """Processa snapshot de botões. Retorna nome do evento disparado.
 
         ``gatilhos`` = ``(L2, R2)`` de 0 a 255 do mesmo controle: sem eles os gestos dos acessórios
-        só leem o botão digital dos gatilhos.
+        só leem o botão digital dos gatilhos. ``lido`` diz que a mão veio de uma leitura de
+        verdade: só a mão lida mostra o PS solto que arma a saída de emergência.
         """
         t = now if now is not None else self.relogio()
         aperto = self._aperto_de(de)
         marca = _QUEM_FAZ_O_GESTO.set(de)
         try:
-            return self._observe_o_aperto(aperto, pressed, t=t, de=de, gatilhos=gatilhos)
+            return self._observe_o_aperto(
+                aperto, pressed, t=t, de=de, gatilhos=gatilhos, lido=lido)
         finally:
             _QUEM_FAZ_O_GESTO.reset(marca)
 
@@ -296,11 +304,16 @@ class HotkeyManager:
         t: float,
         de: str | None,
         gatilhos: tuple[int, int] | None = None,
+        lido: bool = True,
     ) -> str | None:
         """O corpo do :meth:`observe`, sobre o aperto de um controle."""
         buttons = frozenset(str(b).lower() for b in pressed)
         ps_now = PS_BUTTON in buttons
         reais = buttons
+        if not lido:
+            aperto.ps_solto_visto = False
+        elif not ps_now:
+            aperto.ps_solto_visto = True
 
         espera_vencida: str | None = None
         if aperto.ps_solo_ate is not None and t >= aperto.ps_solo_ate:
@@ -456,11 +469,11 @@ class HotkeyManager:
         combo_fired: str | None,
         de: str | None = None,
     ) -> str | None:
-        """Detecta o pattern press-then-release do PS sem combo."""
+        """Detecta o pattern press-then-release do PS sem combo, e a saída do PS segurado."""
         if ps_now:
             if aperto.ps_pressed_at is None:
                 aperto.ps_pressed_at = t
-            return None
+            return self._a_saida(aperto, t=t, de=de)
 
         if aperto.ps_pressed_at is None:
             aperto.ps_combo_fired = False
@@ -509,6 +522,37 @@ class HotkeyManager:
             return None
 
         return self._pedir_o_ps_solo(aperto, t=t, de=de, held_ms=round(held_ms, 1)) or None
+
+    def _a_saida(self, aperto: _Aperto, *, t: float, de: str | None) -> str | None:
+        """A saída de emergência de uma mão: o PS de verdade, sozinho, segurado por ``ps_saida_ms``.
+
+        Dispara uma vez, no tique em que o prazo vence, sem esperar a soltura, e marca o aperto
+        como usado: a soltura não abre a Steam nem a janela do PS travado. Não arma no PS que já
+        chegou apertado (``ps_solto_visto``), nem com acorde, acessório ou outro botão no aperto.
+        """
+        prazo_ms = self.config.ps_saida_ms
+        pressed_at = aperto.ps_pressed_at
+        if (
+            prazo_ms <= 0
+            or pressed_at is None
+            or not aperto.ps_solto_visto
+            or aperto.ps_combo_fired
+            or aperto.ps_outro_botao
+            or (t - pressed_at) * 1000 < prazo_ms
+        ):
+            return None
+        aperto.ps_combo_fired = True
+        logger.info("ps_saida", held_ms=round((t - pressed_at) * 1000, 1), **_de(de))
+        cb = self.on_saida
+        if cb is None:
+            return "ps_saida"
+        try:
+            result = cb()
+            if asyncio.iscoroutine(result):
+                lancar_a_corrotina_do_gesto("ps_saida", result, self._tarefas, de=de)
+        except Exception as exc:
+            logger.warning("hotkey_callback_failed", combo="ps_saida", err=str(exc), **_de(de))
+        return "ps_saida"
 
     def combo_buttons_active(
         self,
@@ -623,7 +667,9 @@ __all__ = [
     "DEFAULT_COMBO_NEXT",
     "DEFAULT_COMBO_PONTE",
     "DEFAULT_COMBO_PREV",
+    "DEFAULT_PS_SAIDA_MS",
     "PS_BUTTON",
+    "PS_DESLIGA_PELO_RADIO_MS",
     "HotkeyConfig",
     "HotkeyManager",
     "lancar_a_corrotina_do_gesto",

@@ -810,6 +810,7 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
         on_prev=atos.callback("ps_baixo"),
         on_next_bridge=atos.callback("ps_r3"),
         on_next_mask=atos.callback("ps_l3"),
+        on_saida=atos.saida,
         config=hotkey_config,
         ps_travado_de=lambda de: filtro_de_botao.ps_travado_ms(
             getattr(daemon, "store", None), de),
@@ -2385,6 +2386,9 @@ def _o_ato_do_ps_para_o_fio(
     }
 
 
+GESTO_DA_SAIDA = "ps_segurado"
+
+
 class _AtosDoGesto:
     """Quem atende cada ato da tabela. Montado UMA vez, no ``start_hotkey_manager``."""
 
@@ -2432,6 +2436,20 @@ class _AtosDoGesto:
 
         _ato.__name__ = f"ato_do_gesto_{gesto}"
         return _ato
+
+    def saida(self) -> Any:
+        """A saída de emergência de uma mão, o PS segurado: o «Suspender» do PS + Options.
+
+        Fixa, fora da tabela dos gestos: o mesmo diário, o mesmo dono dos atos e o mesmo portão
+        do Nativo (D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S).
+        """
+        from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+        from hefesto_dualsense4unix.daemon.subsystems.poll import quem_segura_os_atalhos
+
+        escolha = ag.EscolhaDoGesto(ag.SUSPENDER)
+        quem = quem_segura_os_atalhos(self.daemon)
+        logger.info("gesto_fez", gesto=GESTO_DA_SAIDA, acao=escolha.faz, **_de_quem(quem))
+        return self.fazer(GESTO_DA_SAIDA, escolha, quem)
 
     def fazer(self, gesto: str, escolha: Any, quem: str | None) -> Any:
         """Faz o ato no laço; o que espera processo de fora vai ao fio do gesto.

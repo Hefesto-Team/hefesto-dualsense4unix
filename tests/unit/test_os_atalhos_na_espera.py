@@ -886,11 +886,11 @@ class TestOLacoDeProducao:
         cobriu = asyncio.Event()
         laco = asyncio.get_running_loop()
 
-        def _espiao(self: Any, pressed: Any, *, now: Any = None, de: Any = None) -> Any:
+        def _espiao(self: Any, pressed: Any, *, now: Any = None, de: Any = None, **_k: Any) -> Any:
             observados.append((de, frozenset(pressed)))
             if esperados <= set(observados):
                 laco.call_soon_threadsafe(cobriu.set)
-            return original(self, pressed, now=now, de=de)
+            return original(self, pressed, now=now, de=de, **_k)
 
         monkeypatch.setattr(HotkeyManager, "observe", _espiao)
         fc = FakeController(transport="usb", states=_estados(400))

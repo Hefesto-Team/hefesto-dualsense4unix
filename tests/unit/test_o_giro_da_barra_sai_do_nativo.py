@@ -154,3 +154,46 @@ def test_o_jogo_da_vez_do_gesto_inclui_o_jogo_aberto_sem_o_wrapper(
     daemon = SimpleNamespace(store=SimpleNamespace(
         window_detect_current_class=agora, window_detect_last_class=antes))
     assert hotkey._appid_do_jogo_da_vez(daemon) == esperado  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("transporte", ["usb", "bt"])
+@pytest.mark.parametrize("nativo", [False, True], ids=["hefesto", "nativo"])
+def test_o_ps_segurado_pelo_laco_suspende_fora_do_nativo_e_cala_no_nativo(
+    monkeypatch: pytest.MonkeyPatch, transporte: str, nativo: bool,
+) -> None:
+    """D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S: o PS segurado chega pelo laço.
+
+    Fora do Nativo a supressão vira uma vez; no Nativo o gesto é ouvido e a supressão não muda.
+    MORDIDAS: desligar o ``on_saida`` no ``start_hotkey_manager`` reprova o caso fora do Nativo;
+    deixar a saída furar o portão do Nativo reprova o caso do Nativo.
+    """
+    from hefesto_dualsense4unix.daemon.subsystems import poll
+    from hefesto_dualsense4unix.integrations import desktop_notifications
+
+    avisos: list[bool] = []
+    monkeypatch.setattr(desktop_notifications, "notify_emulation_suppressed", avisos.append)
+    fc = FakeController(transport=transporte, states=[_estado(transporte)])  # type: ignore[arg-type]
+    evdev = MagicMock()
+    evdev.is_available.return_value = True
+    fc._evdev = evdev
+    daemon = Daemon(
+        controller=fc,
+        config=DaemonConfig(
+            poll_hz=60, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False,
+            mouse_emulation_enabled=False, keyboard_emulation_enabled=False,
+        ),
+    )
+    daemon._native_mode = nativo
+    hotkey.start_hotkey_manager(daemon)
+    eventos = [poll.observar_os_atalhos(daemon, frozenset(), now=0.0)]
+    t = 1 / 60
+    while t < 3.0:
+        eventos.append(poll.observar_os_atalhos(daemon, frozenset({"ps"}), now=t))
+        t += 1 / 60
+    eventos.append(poll.observar_os_atalhos(daemon, frozenset(), now=t))
+
+    assert eventos.count("ps_saida") == 1, f"o detector não ouviu o PS segurado ({transporte})"
+    if nativo:
+        assert (daemon._emulation_suppressed, avisos) == (False, []), avisos
+    else:
+        assert (daemon._emulation_suppressed, avisos) == (True, [True]), avisos

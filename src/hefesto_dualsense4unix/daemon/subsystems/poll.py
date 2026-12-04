@@ -79,15 +79,17 @@ def observar_os_atalhos(
     if gerente is None:
         return None
     maos = botoes_de_cada_controle(daemon, buttons_pressed)
-    observar_o_gesto_da_vaga(maos, getattr(maos, "lidos", None))
+    lidos = getattr(maos, "lidos", None)
+    observar_o_gesto_da_vaga(maos, lidos)
     gatilhos = _gatilhos_dos_gestos(daemon, gerente, maos, gatilhos_do_posto)
     resultado: str | None = None
     for quem, botoes in maos.items():
+        lido = lidos is None or quem in lidos
         pressao = gatilhos.get(quem)
         if pressao is None:
-            disparou: str | None = gerente.observe(botoes, now=now, de=quem)
+            disparou: str | None = gerente.observe(botoes, now=now, de=quem, lido=lido)
         else:
-            disparou = gerente.observe(botoes, now=now, de=quem, gatilhos=pressao)
+            disparou = gerente.observe(botoes, now=now, de=quem, gatilhos=pressao, lido=lido)
         if resultado is None:
             resultado = disparou
     soltar = getattr(gerente, "soltar_quem_saiu", None)

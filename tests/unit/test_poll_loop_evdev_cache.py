@@ -227,10 +227,12 @@ async def test_botoes_passados_ao_hotkey_manager_e_ao_mouse(
 
     _orig_observe = HotkeyManager.observe
 
-    def _spy_observe(self: Any, pressed: Any, *, now: Any = None, de: Any = None) -> Any:
+    def _spy_observe(
+        self: Any, pressed: Any, *, now: Any = None, de: Any = None, **_k: Any
+    ) -> Any:
         assert de is None, f"o laço leu um controle que o FakeController não tem: {de}"
         hotkey_observes.append(frozenset(pressed))
-        return _orig_observe(self, pressed, now=now, de=de)
+        return _orig_observe(self, pressed, now=now, de=de, **_k)
 
     monkeypatch.setattr(HotkeyManager, "observe", _spy_observe)
 
