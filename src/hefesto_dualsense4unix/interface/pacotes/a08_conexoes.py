@@ -100,8 +100,7 @@ def _declaracao(recarregar: bool = False) -> Any:
 
 
 def _mesa_do_radio(recarregar: bool = False) -> Any:
-    """Adaptadores e rádios vizinhos do `/sys`, lidos no fundo (`None` até chegar) e a cada
-    entrada na aba; o censo se relê antes, para o nó novo não ser julgado pelo censo velho."""
+    """Adaptadores e vizinhos do `/sys` (no fundo, `None` até chegar), com o censo relido antes."""
     global _MESA_DO_RADIO
     if _MESA_DO_RADIO is None and not recarregar:
         return em_fundo.em_fundo("mesa-do-radio", lambda: _mesa_do_radio(recarregar=True), 0.0)
