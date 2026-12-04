@@ -744,7 +744,7 @@ install_censo_do_gabinete_host() {
         warn "não consegui criar arquivo temporário — censo do gabinete pulado"
         return 0
     }
-    if ! command -v dmidecode >/dev/null 2>&1; then
+    if ! command -v dmidecode >/dev/null 2>&1 && [[ ! -x /usr/sbin/dmidecode && ! -x /sbin/dmidecode ]]; then
         warn "dmidecode ausente — o censo sai só com o barramento; a BIOS não foi consultada"
     elif ! command -v sudo >/dev/null 2>&1 || ! sudo -n true 2>/dev/null; then
         warn "sem root agora — a tabela de conectores da BIOS não foi lida; o censo sai com o barramento e a aba pergunta o resto (re-execute ./install.sh)"
