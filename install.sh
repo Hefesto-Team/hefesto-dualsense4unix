@@ -3346,12 +3346,13 @@ _peca_gdk_pino() { sed -n "s/^$1=//p" "${PECA_GDK_PINO}" | head -n 1; }
 _peca_gdk_sha() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 _peca_gdk_instalar() {
     local nome="$1" chave_sha="$2" chave_url="$3" arquivo="$4" alvo="$5"
-    local _peca_sha_pino _peca_versao _peca_url _peca_tmp _peca_ok
+    local _peca_sha_pino _peca_anteriores _peca_versao _peca_url _peca_tmp _peca_ok _peca_de_antes _peca_baixada _peca_no_alvo
     _peca_sha_pino="$(_peca_gdk_pino "${chave_sha}")"
     if [[ -z "${_peca_sha_pino}" ]]; then
         warn "o pino não traz ${chave_sha} — ${nome} ficou de fora"
         return 0
     fi
+    _peca_anteriores=" $(_peca_gdk_pino "${chave_sha}_anteriores") "
     if [[ -f "${alvo}" && "$(_peca_gdk_sha "${alvo}")" == "${_peca_sha_pino}" ]]; then
         printf '      %s: já no lugar, e bate com o pino\n' "${nome}"
         return 0
@@ -3361,11 +3362,17 @@ _peca_gdk_instalar() {
     _peca_url="${_peca_url//\{versao\}/${_peca_versao}}"
     _peca_tmp="$(mktemp -d)"
     _peca_ok=""
+    _peca_de_antes=""
     if command -v curl >/dev/null 2>&1 \
-       && curl -fsSL --max-time 60 -o "${_peca_tmp}/${arquivo}" "${_peca_url}" 2>/dev/null \
-       && [[ "$(_peca_gdk_sha "${_peca_tmp}/${arquivo}")" == "${_peca_sha_pino}" ]]; then
-        _peca_ok="${_peca_tmp}/${arquivo}"
-    elif command -v x86_64-w64-mingw32-gcc-posix >/dev/null 2>&1 \
+       && curl -fsSL --max-time 60 -o "${_peca_tmp}/${arquivo}" "${_peca_url}" 2>/dev/null; then
+        _peca_baixada="$(_peca_gdk_sha "${_peca_tmp}/${arquivo}")"
+        if [[ "${_peca_baixada}" == "${_peca_sha_pino}" ]]; then
+            _peca_ok="${_peca_tmp}/${arquivo}"
+        elif [[ -n "${_peca_baixada}" && "${_peca_anteriores}" == *" ${_peca_baixada} "* ]]; then
+            _peca_de_antes="${_peca_tmp}/${arquivo}"
+        fi
+    fi
+    if [[ -z "${_peca_ok}" ]] && command -v x86_64-w64-mingw32-gcc-posix >/dev/null 2>&1 \
        && bash "${ROOT_DIR}/assets/gdk-runtime/construir.sh" "${_peca_tmp}/construida" >/dev/null 2>&1 \
        && [[ "$(_peca_gdk_sha "${_peca_tmp}/construida/${arquivo}")" == "${_peca_sha_pino}" ]]; then
         _peca_ok="${_peca_tmp}/construida/${arquivo}"
@@ -3373,6 +3380,11 @@ _peca_gdk_instalar() {
     if [[ -n "${_peca_ok}" ]]; then
         install -Dm644 "${_peca_ok}" "${alvo}"
         ok
+    elif [[ -n "${_peca_de_antes}" ]]; then
+        install -Dm644 "${_peca_de_antes}" "${alvo}"
+        printf '      %s: entrou a peça de antes que o pino ainda aceita (a do pino chega com a próxima versão)\n' "${nome}"
+    elif _peca_no_alvo="$(_peca_gdk_sha "${alvo}")" && [[ -n "${_peca_no_alvo}" && "${_peca_anteriores}" == *" ${_peca_no_alvo} "* ]]; then
+        printf '      %s: segue a peça de antes que o pino ainda aceita (o download e a compilação local não deram a do pino)\n' "${nome}"
     else
         warn "${nome} ficou de fora: o download (${_peca_url}) e a compilação local não deram o sha256 do pino — os jogos GDK abrem sem isso"
     fi
