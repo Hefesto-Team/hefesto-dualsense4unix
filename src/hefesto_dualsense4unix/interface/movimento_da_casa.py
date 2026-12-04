@@ -146,6 +146,14 @@ def svg_em_url(svg: str) -> str:
     return 'url("data:image/svg+xml,' + quote(svg, safe=" =:/'.,-") + '")'
 
 
+def folha_do_giro(seletor: str, chave: str = DIRECAO_DA_CASA) -> str:
+    """O giratório da direção `chave` em `seletor`: parado com «reduzir movimento», girando sem."""
+    m = DIRECOES[chave]
+    return (f"{seletor}{{background:{svg_em_url(m.giro)} center/contain no-repeat}}"
+            "@media (prefers-reduced-motion:no-preference){"
+            f"{seletor}{{animation:hef-gira {m.giro_ms}ms linear infinite}}{m.giro_passos}}}")
+
+
 def folha_do_movimento(chave: str = DIRECAO_DA_CASA, classes_que_giram: tuple[str, ...] = (),
                        classe_da_espera: str = "hef-esperando") -> str:
     """O CSS da direção `chave`, com o giratório sob `classes_que_giram`."""
@@ -224,6 +232,7 @@ __all__ = [
     "JANELA_DA_CHEGADA_MS",
     "SIMBOLOS",
     "Movimento",
+    "folha_do_giro",
     "folha_do_movimento",
     "svg_em_url",
 ]
