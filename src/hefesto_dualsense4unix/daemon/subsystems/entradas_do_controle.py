@@ -1,8 +1,7 @@
 """O que cada controle da mesa está fazendo agora: botões, analógicos e gatilhos.
 
-O primário vem do último estado lido; quem está no coop, do leitor do jogador; os demais da mesa
-conectada, do leitor passivo (`poll.entradas_de_cada_controle`). Quem consome é a fonte do som do
-tato vivo, que só olha se a mão mexeu.
+O primário vem do último estado; o coop, do leitor do jogador; os demais, do leitor passivo. Quem
+consome é a fonte do som do tato vivo, que só olha se a mão mexeu.
 """
 
 from __future__ import annotations
@@ -38,8 +37,7 @@ def _byte(valor: Any) -> int:
 
 
 def entradas_do_daemon(daemon: Any) -> list[Entrada]:
-    """O que cada controle da mesa conectada faz: o primário pelo último estado, quem está no
-    coop pelo leitor do jogador e os demais pelo leitor passivo."""
+    """O que cada controle da mesa conectada faz, cada um pela fonte dele."""
     entradas: dict[str, Entrada] = {}
     controller = getattr(daemon, "controller", None)
     primario = getattr(controller, "primary_uniq", None)

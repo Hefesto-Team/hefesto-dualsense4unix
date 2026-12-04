@@ -2710,8 +2710,7 @@ def sem_gatilho_adaptativo(daemon: Any, uniq: str) -> bool:
 
 
 def controles_do_daemon(daemon: Any) -> list[Controle]:
-    """A mesa conectada, cada controle com o seu: o P1 pelo último estado, quem está no co-op pelo
-    jogador (pad e leitor) e os demais sem pad, com os gatilhos do leitor passivo."""
+    """A mesa conectada: o P1 pelo último estado, o co-op pelo jogador, os demais pelo passivo."""
     vistos: dict[str, Controle] = {}
     estilo = estilo_ativo(daemon)
     motor = motor_do(daemon)
@@ -2760,8 +2759,7 @@ def controles_do_daemon(daemon: Any) -> list[Controle]:
 
 
 def quem_esta_na_mesa(daemon: Any) -> tuple[object, tuple[str, ...]]:
-    """O P1 e os demais (a mesa conectada somada aos jogadores do co-op), sem ler o estado de cada
-    um: o que muda quando um controle entra ou sai, em qualquer transporte e em qualquer modo."""
+    """O P1 e os demais da mesa conectada e do co-op: o que muda quando um controle entra ou sai."""
     coop = getattr(getattr(daemon, "_coop_manager", None), "_players", None)
     controller = getattr(daemon, "controller", None)
     primario = getattr(controller, "primary_uniq", None)
