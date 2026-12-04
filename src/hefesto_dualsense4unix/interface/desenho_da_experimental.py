@@ -320,19 +320,33 @@ GRUPOS_DO_SIM = (
 )
 AVISO_DO_SIM_SVG = '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/>'
 ROTULO_DE_CANCELAR = "Cancelar"
+GRUPO_DA_LEITURA: dict[str, str] = {
+    "estado": "controle", "botoes": "controle", "entradas": "controle", "movimento": "controle",
+    "bateria": "controle", "acessorios.gesto": "controle",
+    "conexao": "controle",  # (noqa-acento)
+    "microfone.nivel": "controle", "modo.aba": "controle", "sistema.som": "controle",
+    "jogo.vibracao": "jogo", "jogo.gatilho": "jogo", "jogo.haptica": "jogo", "perfil.jogo": "jogo",
+    "jogo.acessorio": "jogo", "jogo.som": "jogo", "jogo.identidade": "jogo", "jogo.memoria": "jogo",
+    "jogo.tela": "jogo", "jogo.estilo": "jogo",
+}
 
 
 def grupo_do_sim(pedido: str) -> str:
     """O cartão da folha do «sim» a que um pedido pertence: o que lê do controle, o que lê do
-    jogo, o que muda no controle, a rede, e as outras (aparelho, comando, tema, lançador…)."""
+    jogo, o que muda no controle, a rede, e as outras (aparelho, comando, tema, lançador…).
+
+    Cada ``ler:`` tem o cartão declarado em :data:`GRUPO_DA_LEITURA`; o que a tabela não conhece
+    levanta ``KeyError``, em vez de cair num cartão que não o descreve."""
     if pedido.startswith("rede:"):
         return "rede"
     if pedido.startswith("escrever:"):
         return "muda"
-    if pedido.startswith("ler:jogo.") or pedido == "ler:perfil.jogo":
-        return "jogo"
     if pedido.startswith("ler:"):
-        return "controle"
+        topico = pedido.removeprefix("ler:")
+        if topico not in GRUPO_DA_LEITURA:
+            raise KeyError(f"a folha do «sim» não sabe em que cartão mora «{pedido}»: "
+                           "declare-o em GRUPO_DA_LEITURA")
+        return GRUPO_DA_LEITURA[topico]
     return "outras"
 
 

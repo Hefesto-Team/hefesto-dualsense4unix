@@ -76,7 +76,8 @@ def test_a_chave_desligada_sem_o_que_ler_segue_ligando_direto() -> None:
 def test_cada_pedido_cai_no_cartao_do_grupo_dele() -> None:
     esperado = {
         "ler:estado": "controle", "ler:botoes": "controle", "ler:modo.aba": "controle",
-        "ler:microfone.nivel": "controle", "ler:jogo.vibracao": "jogo",
+        "ler:microfone.nivel": "controle", "ler:sistema.som": "controle",
+        "ler:jogo.vibracao": "jogo",
         "ler:perfil.jogo": "jogo", "ler:jogo.tela": "jogo", "escrever:luz": "muda",
         "escrever:mira": "muda", "rede:nenhuma": "rede", "rede:internet": "rede",
         "bluetooth": "outras", "lancador": "outras", "tema": "outras",
@@ -167,7 +168,7 @@ def test_a_extensao_de_22_permissoes_mostra_as_22_sem_cortar() -> None:
     for _p, frase in frases:
         assert frase in miolo
     assert sum(len(v) for v in _cartoes(miolo).values()) == 22
-    longa = [(f"ler:x{i}", f"Frase longa {i}.") for i in range(15)]
+    longa = [(f"escrever:x{i}", f"Frase longa {i}.") for i in range(15)]
     um_so = _cartoes(exp.sim_miolo_html("Tema", "", longa, "tema"))
     assert [len(v) for v in um_so.values()] == [15], "o cartão cortou a lista"
 
