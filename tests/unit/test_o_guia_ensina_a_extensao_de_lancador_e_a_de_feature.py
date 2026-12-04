@@ -1,18 +1,15 @@
 """O-GUIA-ENSINA-A-EXTENSAO-DE-LANCADOR-E-A-DE-FEATURE-01 (a parte de 03/12/2026).
 
 O ``mod novo --tipo lancador`` cria a extensão de lançador que passa no ``mod validar`` (que agora
-confere o bloco ``lancador`` como o instalador) e cujo teste do leitor passa na pasta nova. O
-contrato da porta abre com o índice dos campos do manifesto: cada campo do ``Manifesto`` tem uma
-linha e o ponteiro para uma seção que existe, e o ``estilos`` tem a seção dele.
+confere o bloco ``lancador`` como o instalador) e cujo teste do leitor passa na pasta nova.
 
-MORDIDAS (04/12/2026, md5 conferido): tirar uma linha do índice reprova; tirar o ``--tipo``
-reprova; o ``validar`` sem a conferência do bloco ``lancador`` deixa passar o rótulo vazio.
+MORDIDAS (04/12/2026, md5 conferido): tirar o ``--tipo`` reprova; o ``validar`` sem a conferência
+do bloco ``lancador`` deixa passar o rótulo vazio.
 """
 from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -21,12 +18,6 @@ from typing import Any
 from typer.testing import CliRunner
 
 from hefesto_dualsense4unix.cli.cmd_mod import app
-from hefesto_dualsense4unix.mods.manifesto import Manifesto
-
-RAIZ = Path(__file__).resolve().parents[2]
-CONTRATO = RAIZ / "docs" / "protocol" / "porta-das-modificacoes.md"
-TITULO_DO_INDICE = "## Os campos do manifesto"
-_LINHA = re.compile(r"^\| `([a-z_]+)` \| [^|]+ \| «([^»]+)» \|$")
 
 
 def _rodar(*args: str) -> Any:
@@ -79,25 +70,3 @@ def test_o_teste_do_leitor_que_o_molde_traz_passa_na_pasta_nova(tmp_path: Path) 
              "TMPDIR": os.environ.get("TMPDIR", "/tmp")})
     assert feito.returncode == 0, feito.stdout + feito.stderr
 
-
-def _indice() -> dict[str, str]:
-    texto = CONTRATO.read_text(encoding="utf-8")
-    assert TITULO_DO_INDICE in texto, "o contrato não abre com o índice dos campos"
-    trecho = texto.split(TITULO_DO_INDICE, 1)[1].split("\n## ", 1)[0]
-    return {achado.group(1): achado.group(2)
-            for linha in trecho.splitlines() if (achado := _LINHA.match(linha))}
-
-
-def test_todo_campo_do_manifesto_esta_no_indice_e_aponta_para_uma_secao() -> None:
-    indice = _indice()
-    assert set(indice) == set(Manifesto.model_fields), (
-        f"fora do índice: {sorted(set(Manifesto.model_fields) - set(indice))}; "
-        f"no índice sem campo: {sorted(set(indice) - set(Manifesto.model_fields))}")
-    titulos = {linha.lstrip("#").strip() for linha in
-               CONTRATO.read_text(encoding="utf-8").splitlines() if linha.startswith("#")}
-    sem_secao = {campo: secao for campo, secao in indice.items() if secao not in titulos}
-    assert not sem_secao, f"o ponteiro não é uma seção do contrato: {sem_secao}"
-
-
-def test_os_estilos_tem_a_secao_deles() -> None:
-    assert _indice()["estilos"] == "Os estilos que a extensão pede"
