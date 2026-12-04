@@ -70,6 +70,35 @@ def test_o_canal_sem_dono_e_ruido_e_o_wifi_em_5ghz_nao_atrapalha() -> None:
     assert not wifi.celulas and "wifi" not in p1.briga
 
 
+def _dois_adaptadores(meio: set[int], gabinete: set[int]) -> dict[str, dict[int, str]]:
+    regua = fx.montar([
+        fx.Adaptador(id="L1", nome="Meio", aparelhos=(_aparelho("p1", perdidos=meio),)),
+        fx.Adaptador(id="L2", nome="Gabinete", aparelhos=(_aparelho("p2", perdidos=gabinete),))],
+        ())
+    return {ln.id: {c.canal: c.dono for c in ln.celulas if c.estado == fx.PERDIDO}
+            for _a, linhas in regua.grupos for ln in linhas}
+
+
+def test_o_ruido_diz_de_onde_vem_pelo_que_os_adaptadores_evitam() -> None:
+    """O ruído sem dono ganha a origem que o mapa de cada adaptador já mede
+    (O-RUIDO-DO-RADIO-DIZ-DE-ONDE-VEM-01, D-0412-O-RUIDO-DIZ-DE-ONDE-VEM): o bloco com a
+    largura de uma rede de 20 MHz «parece Wi-Fi», o canal que todo adaptador evita é do
+    ambiente e o que só um evita está perto dele. Com um adaptador só, fica a forma do Wi-Fi.
+
+    MORDIDA (04/12/2026, md5 conferido): sem o ``_com_a_origem_do_ruido`` no ``montar`` de
+    ``faixas_do_ar.py`` todo canal sem dono volta a ser ``ruido`` → reprova."""
+    seis = set(fx.faixa_do_canal_do_wifi(6))
+    assert min(seis) == 25 and max(seis) == 45
+    donos = _dois_adaptadores(seis | {70, 71} | {3, 4}, seis | {70, 71})
+    assert {donos["p1"][c] for c in seis} == {f"{fx.PREFIXO_DO_WIFI_NO_RUIDO}6"}
+    assert donos["p1"][70] == donos["p2"][71] == fx.RUIDO_DO_AMBIENTE
+    assert donos["p1"][3] == donos["p1"][4] == fx.RUIDO_LOCAL and 3 not in donos["p2"]
+    assert fx.nome_do_ruido(donos["p1"][30]) == "parece Wi-Fi canal 6"
+    (so,), = [linhas for _a, linhas in _regua(_aparelho("p1", perdidos=seis | {3})).grupos]
+    assert {c.canal: c.dono for c in so.celulas if c.estado == fx.PERDIDO}[3] == fx.RUIDO
+    assert ("ruido", "parece Wi-Fi canal 6") in so.quem
+
+
 def test_enlace_le_tem_os_40_canais_nao_medidos_e_sem_mapa_nao_se_mede() -> None:
     regua = _regua(_aparelho("relogio", "relogio", le=True), _aparelho("celular", "celular"),
                    evitados={3, 4})

@@ -4265,7 +4265,7 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str]) -> str:
         return f'<i class="b" title="{onde} · bom"></i>'
     if c.estado == faixas_do_ar.PERDIDO:
         cor = cores.get(c.dono, "var(--c-ruido)")
-        dono = nomes.get(c.dono, faixas_do_ar.NOME_DO_RUIDO)
+        dono = nomes.get(c.dono) or faixas_do_ar.nome_do_ruido(c.dono)
         return (f'<i class="p" data-dono="{_x(c.dono)}" title="{onde} · perdido para {_x(dono)}">'
                 f'<u style="--m:{_x(cor)}"></u></i>')
     if c.estado == faixas_do_ar.OCUPADO:
@@ -4344,7 +4344,7 @@ def quem_tira_canais(linha: Any, nomes: dict[str, str], subs: dict[str, str]) ->
     falas = {}
     for dono, n in perdas.items():
         canal = re.search(r"canal \d+", subs.get(dono, ""))
-        quem = " ".join(t for t in (nomes.get(dono, faixas_do_ar.NOME_DO_RUIDO),
+        quem = " ".join(t for t in (nomes.get(dono) or faixas_do_ar.nome_do_ruido(dono),
                                     canal.group(0) if canal else "") if t)
         falas[dono] = f"{quem[:1].upper()}{quem[1:]} tira {n} {'canal' if n == 1 else 'canais'}"
     return falas
