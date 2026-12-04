@@ -734,9 +734,9 @@ install_atualizador_raiz_host() {
 
 install_censo_do_gabinete_host() {
     local _gab_alvo="${HOME}/.local/state/hefesto-dualsense4unix/gabinete.json"
-    local _gab_python="${VENV_DIR:-${ROOT_DIR}/.venv}/bin/python"
+    local _gab_venv="${VENV_DIR:-${ROOT_DIR}/.venv}"
     local _gab_tmp _gab_saida _gab_rc=0
-    if [[ ! -x "${_gab_python}" ]]; then
+    if [[ ! -x "${_gab_venv}/bin/python" ]]; then
         warn "sem o Python da .venv — censo do gabinete pulado (a aba Conexões vai pedir os números à mão, e funciona assim)"
         return 0
     fi
@@ -752,7 +752,7 @@ install_censo_do_gabinete_host() {
         # shellcheck disable=SC2024
         sudo -n dmidecode -t 8 >"${_gab_tmp}" 2>/dev/null || : >"${_gab_tmp}"
     fi
-    _gab_saida="$("${_gab_python}" - "${ROOT_DIR}" "${_gab_tmp}" "${_gab_alvo}" <<'PYEOF'
+    _gab_saida="$("${_gab_venv}/bin/python" - "${ROOT_DIR}" "${_gab_tmp}" "${_gab_alvo}" <<'PYEOF'
 import os
 import sys
 
