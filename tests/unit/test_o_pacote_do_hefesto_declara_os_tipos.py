@@ -23,6 +23,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.o_uv_da_suite import o_uv_da_suite
+
 RAIZ = Path(__file__).resolve().parents[2]
 MARCADOR = "hefesto_dualsense4unix/py.typed"
 
@@ -55,12 +57,13 @@ def test_o_marcador_mora_no_pacote_e_e_vazio() -> None:
 
 
 def test_o_wheel_e_o_sdist_de_verdade_levam_o_marcador(tmp_path: Path) -> None:
-    if shutil.which("uv") is None:
+    uv = o_uv_da_suite()
+    if uv is None:
         pytest.skip("sem uv neste ambiente")
     fonte = _copia_da_arvore(tmp_path / "fonte")
     saida = tmp_path / "saida"
     proc = subprocess.run(
-        ["uv", "build", "--out-dir", str(saida)],
+        [*uv, "build", "--out-dir", str(saida)],
         cwd=str(fonte),
         capture_output=True,
         text=True,

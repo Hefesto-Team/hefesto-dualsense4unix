@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.o_uv_da_suite import o_uv_da_suite
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -53,12 +55,13 @@ def test_o_sdist_lista_a_tabela() -> None:
 
 
 def test_o_wheel_montado_fora_do_repo_tem_a_tabela_com_linhas(tmp_path: Path) -> None:
-    if shutil.which("uv") is None:
+    uv = o_uv_da_suite()
+    if uv is None:
         pytest.skip("sem uv neste ambiente")
     fonte = _copia_da_arvore(tmp_path / "fonte")
     saida = tmp_path / "saida"
     proc = subprocess.run(
-        ["uv", "build", "--out-dir", str(saida)],
+        [*uv, "build", "--out-dir", str(saida)],
         cwd=str(fonte),
         capture_output=True,
         text=True,

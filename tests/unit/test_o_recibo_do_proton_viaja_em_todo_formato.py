@@ -36,6 +36,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.unit.o_uv_da_suite import o_uv_da_suite
+
 if sys.version_info >= (3, 11):
     import tomllib
 else:
@@ -95,12 +97,13 @@ def test_o_wheel_de_verdade_deixa_o_doctor_achar_e_conferir_o_proton(tmp_path: P
     MORDIDA: tirar um dos dois do `shared-data` ou do `only-include`: o arquivo não chega ao
     prefixo, o doctor não o acha e a conferência do pino contra o recibo não acontece.
     """
-    if shutil.which("uv") is None:
+    uv = o_uv_da_suite()
+    if uv is None:
         pytest.skip("sem uv neste ambiente")
     fonte = _copia_da_arvore(tmp_path / "fonte")
     saida = tmp_path / "saida"
     proc = subprocess.run(
-        ["uv", "build", "--out-dir", str(saida)],
+        [*uv, "build", "--out-dir", str(saida)],
         cwd=str(fonte),
         capture_output=True,
         text=True,

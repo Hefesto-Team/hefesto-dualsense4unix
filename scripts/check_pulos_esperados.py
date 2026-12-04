@@ -20,6 +20,7 @@ import argparse
 import ast
 import csv
 import fnmatch
+import importlib.util
 import os
 import re
 import shutil
@@ -48,7 +49,13 @@ def _ha_chrome() -> bool:
     return Path("/usr/bin/google-chrome").exists() or any(shutil.which(n) for n in _CHROMES)
 
 
+def _ha_uv() -> bool:
+    """A regra do `tests/unit/o_uv_da_suite.py`: o pacote neste interpretador, ou o `uv` do PATH."""
+    return importlib.util.find_spec("uv") is not None or shutil.which("uv") is not None
+
+
 JUSTIFICA: dict[str, Callable[[], bool]] = {
+    "sem-uv": lambda: not _ha_uv(),
     "sem-tela": lambda: not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
     "sem-xvfb-run": lambda: shutil.which("xvfb-run") is None,
     "sem-xvfb": lambda: shutil.which("Xvfb") is None,
