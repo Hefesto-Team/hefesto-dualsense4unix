@@ -295,6 +295,7 @@ def test_o_censo_da_porta_se_rele_so_enquanto_o_gesto_anda(
         return na_porta["mesa"]
 
     monkeypatch.setattr(mesa_de_radio, "ler_a_mesa", ler_a_mesa)
+    monkeypatch.setattr(censo_do_barramento, "ler_o_barramento", censo_do_barramento.Censo)
     monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
     monkeypatch.setattr(a08, "_ler_a_maquina", lambda: (MaquinaConfig(), {}))
     monkeypatch.setattr(a08, "_ler_o_wifi", lambda: None)
@@ -317,6 +318,54 @@ def test_o_censo_da_porta_se_rele_so_enquanto_o_gesto_anda(
     assert a08._DESCOBERTA.passo == rx.PASSO_MEDINDO_SEM, (
         "a porta lida uma vez não viu o receptor sair: o gesto ficaria no «Tire» até se desfazer")
     a08._DESCOBERTA.cancelar()
+
+
+def test_o_pendrive_espetado_com_a_janela_aberta_nao_entra_no_ar_na_volta_a_aba(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """O aparelho só de cabo espetado depois da primeira leitura: a volta à aba relê a mesa do
+    rádio e, junto, o censo que diz o que o nó é; o pendrive não vira rádio «Não identificado».
+    MORDIDA: sem o `_ler_o_censo_agora()` no `_mesa_do_radio(recarregar=True)`, o nó novo é
+    julgado pelo censo da primeira leitura, volta sem palavra do kernel e ganha linha no ar."""
+    from hefesto_dualsense4unix.integrations import mesa_de_radio
+    from hefesto_dualsense4unix.integrations.censo_do_barramento import Aparelho, Censo
+    from hefesto_dualsense4unix.integrations.mesa_de_radio import Mesa, RadioUsb
+    from hefesto_dualsense4unix.interface import pacotes
+    from hefesto_dualsense4unix.utils.maquina import MaquinaConfig
+
+    monkeypatch.setattr(em_fundo, "_FUNDO", {})
+    for nome in ("_ABERTO", "_CENA_NA_TELA", "_NIVEL_NA_TELA", "_VISTO_NO_GESTO"):
+        monkeypatch.setattr(a08, nome, {})
+    monkeypatch.setattr(em_fundo, "LER_NA_HORA", True)
+    monkeypatch.setattr(a08, "_MESA_DO_RADIO", None)
+    monkeypatch.setattr(a08, "_CENSO", None)
+    no = "/s/3-4.1.3"
+    pendrive = RadioUsb(no=no, vid="abcd", pid="1234", busnum=3, devpath="4.1.3")
+    no_censo = Aparelho(no=no, nome_do_kernel="3-4.1.3", vid="abcd", pid="1234",
+                        produto="Pendrive", especie="Armazenamento",
+                        grau=censo_do_barramento.GRAU_LIDO)
+    mouse = RadioUsb(no="/s/3-1.4", vid="aaaa", pid="bbbb", busnum=3, devpath="1.4")
+    porta: dict[str, Any] = {"mesa": Mesa(radios=(mouse,)), "censo": Censo(aparelhos=(
+        Aparelho(no=mouse.no, nome_do_kernel="3-1.4", receptor=True),))}
+    monkeypatch.setattr(mesa_de_radio, "ler_a_mesa", lambda **_k: porta["mesa"])
+    monkeypatch.setattr(censo_do_barramento, "ler_o_barramento", lambda **_k: porta["censo"])
+    monkeypatch.setattr(em_fundo, "ler_o_bluez", lambda: ((), ()))
+    monkeypatch.setattr(a08, "_ler_a_maquina", lambda: (MaquinaConfig(), {}))
+    monkeypatch.setattr(a08, "_ler_o_wifi", lambda: None)
+    monkeypatch.setattr(a08, "_ler_os_zumbis", lambda: {})
+    a08._DESCOBERTA.cancelar()
+
+    def _cena_agora() -> dict[str, Any]:
+        contexto = pacotes.Contexto(state={"controllers": []}, mesa=[], conectados=[])
+        return a08.cena_do_radio(contexto)
+
+    assert [v["id"] for v in _cena_agora()["vizinhos"]] == ["aaaa:bbbb"]
+    porta["mesa"] = Mesa(radios=(mouse, pendrive))
+    porta["censo"] = Censo(aparelhos=(*porta["censo"].aparelhos, no_censo))
+    a08._mesa_do_radio(recarregar=True)
+    cena = _cena_agora()
+    assert [v["lido"] for v in cena["vizinhos"]] == ["", "Armazenamento"], cena["vizinhos"]
+    no_ar = [o.id for o, _r in a08._os_outros_radios(cena)]
+    assert no_ar == ["aaaa:bbbb"], f"o pendrive ganhou linha no ar: {no_ar}"
 
 
 def test_so_o_receptor_que_esta_na_tela_se_descobre() -> None:
