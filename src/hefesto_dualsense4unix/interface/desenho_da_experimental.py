@@ -332,11 +332,7 @@ GRUPO_DA_LEITURA: dict[str, str] = {
 
 
 def grupo_do_sim(pedido: str) -> str:
-    """O cartão da folha do «sim» a que um pedido pertence: o que lê do controle, o que lê do
-    jogo, o que muda no controle, a rede, e as outras (aparelho, comando, tema, lançador…).
-
-    Cada ``ler:`` tem o cartão declarado em :data:`GRUPO_DA_LEITURA`; o que a tabela não conhece
-    levanta ``KeyError``, em vez de cair num cartão que não o descreve."""
+    """O cartão da folha do «sim» de um pedido; ``ler:`` fora do GRUPO_DA_LEITURA dá KeyError."""
     if pedido.startswith("rede:"):
         return "rede"
     if pedido.startswith("escrever:"):

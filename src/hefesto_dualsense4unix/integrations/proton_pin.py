@@ -3007,10 +3007,6 @@ def _cmd_lock(args: argparse.Namespace) -> int:
 def _dizer_os_reapontados(
     result: dict[str, object], mudancas: dict[str, object], *, prefixo: str, pino: str
 ) -> None:
-    """Uma linha por jogo que o lock gravado tirou de um Proton escolhido na Steam, com a saída.
-
-    A saída é o comando inteiro do ``--fora-do-pino`` daquele jogo, pronto para colar: com ele,
-    a volta seguinte do vigia tira o jogo do pino e não o toca mais."""
     if result["status"] != "locked" or result["reason"] == "dry_run":
         return
     for appid, mudanca in mudancas.items():
