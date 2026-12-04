@@ -5,7 +5,6 @@ import json
 import os
 import socket
 import subprocess
-import tempfile
 import threading
 import time
 from pathlib import Path
@@ -20,17 +19,6 @@ _PROBE = (
     '"$SDL_GAMECONTROLLER_IGNORE_DEVICES" "$SDL_JOYSTICK_HIDAPI" '
     '"$PROTON_DISABLE_HIDRAW" "$LD_PRELOAD"'
 )
-
-
-def _runtime_dir() -> Path:
-    """Diretório de runtime CURTO (limite de ~108 bytes do AF_UNIX) e isolado.
-
-    Em `/tmp`, e não no `TMPDIR`: o `TMPDIR` de quem roda pode ser longo (o do harness
-    é), e o caminho do socket estoura o AF_UNIX antes do primeiro teste.
-    """
-    base = Path(tempfile.mkdtemp(prefix="hefl-", dir="/tmp"))
-    (base / "hefesto-dualsense4unix").mkdir()
-    return base
 
 
 def _socket_path(runtime: Path) -> Path:
@@ -124,13 +112,11 @@ class _FakeDaemon:
 
 
 @pytest.fixture()
-def runtime():
-    """Runtime dir curto (AF_UNIX limita o path do socket a ~108 bytes — o"""
-    import shutil
-
-    base = _runtime_dir()
-    yield base
-    shutil.rmtree(base, ignore_errors=True)
+def runtime(tmp_path):
+    """O runtime de mentira do wrapper, dentro do `tmp_path` curto do caso."""
+    base = tmp_path / "rt"
+    (base / "hefesto-dualsense4unix").mkdir(parents=True)
+    return base
 
 
 def test_o_wrapper_testado_nao_alcanca_o_game_mode_da_maquina(runtime, tmp_path):

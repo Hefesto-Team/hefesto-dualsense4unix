@@ -420,6 +420,8 @@ def test_cada_filho_guarda_as_falhas_no_proprio_arquivo(tmp_path: Path) -> None:
     assert "testes vermelhos: 2" in feito.stdout, feito.stdout
 
 
+TMP_DA_FAIXA_SEM_PREFIXO = "sf-XXXXXX"
+
 _SOCKET_NO_FUNDO = """\
 import os
 import socket
@@ -450,16 +452,17 @@ def _faixas_com_socket_no_fundo(tmp_path: Path, com_prefixo: bool) -> dict[str, 
     curto = Path(tempfile.mkdtemp(prefix="f", dir="/tmp"))
     prefixo = f"{curto}/h"
     env = {"SUITE_TMP_DAS_FAIXAS": prefixo} if com_prefixo else {}
+    de_uma_parte = len(prefixo) + 1 if com_prefixo else len(f"{curto}/{TMP_DA_FAIXA_SEM_PREFIXO}")
     try:
         feito = _rodar(raiz, tmp_path, PARTES="3", PARTES_EM_PARALELO="3",
-                       VEZ_DO_PYTEST=_a_vez_da_casa(raiz),
-                       TMP_DE_UMA_PARTE=str(len(prefixo) + 1), **env)
+                       VEZ_DO_PYTEST=_a_vez_da_casa(raiz), TMPDIR=str(curto),
+                       TMP_DE_UMA_PARTE=str(de_uma_parte), **env)
         tmps = sorted(p.read_text(encoding="utf-8")
                       for p in (tmp_path / "marcas").glob("*.tmp"))
         sobras = sorted(p.name for p in curto.iterdir())
     finally:
         shutil.rmtree(curto, ignore_errors=True)
-    return {"feito": feito, "tmps": tmps, "prefixo": prefixo, "sobras": sobras}
+    return {"feito": feito, "tmps": tmps, "prefixo": prefixo, "sobras": sobras, "curto": curto}
 
 
 def test_o_tmp_de_cada_faixa_tem_o_comprimento_do_de_uma_parte(tmp_path: Path) -> None:
@@ -472,11 +475,19 @@ def test_o_tmp_de_cada_faixa_tem_o_comprimento_do_de_uma_parte(tmp_path: Path) -
     assert r["sobras"] == [], f"o TMPDIR da faixa ficou para trás: {r['sobras']}"
 
 
-def test_sem_o_prefixo_o_tmp_aninhado_passa_do_socket(tmp_path: Path) -> None:
-    """A medida de antes, que fica: sem o prefixo, o mesmo socket não cabe no TMPDIR do lar."""
+def test_sem_o_prefixo_o_tmp_da_faixa_e_irmao_do_lar_e_o_socket_cabe(tmp_path: Path) -> None:
+    """Sem o `SUITE_TMP_DAS_FAIXAS`, o TMPDIR da faixa é irmão do lar, soma 10 bytes ao TMPDIR de
+    quem chama (14 com o `/tmp`, dentro dos 20 do pior arranjo), o socket do fundo liga e a pasta
+    sai no fim. MORDIDA: devolva o `tmp_da_faixa="$lar/tmp"` ao `lancar_filho`: o socket passa dos
+    107 bytes e as três faixas reprovam."""
     r = _faixas_com_socket_no_fundo(tmp_path, com_prefixo=False)
-    assert r["feito"].returncode == 1, r["feito"].stdout + r["feito"].stderr
-    assert r["tmps"] and all("/suite-lar-" in t for t in r["tmps"]), r["tmps"]
+    feito, tmps = r["feito"], [Path(t) for t in r["tmps"]]
+    assert feito.returncode == 0, feito.stdout + feito.stderr
+    assert len(tmps) == 3 and len(set(tmps)) >= 2, tmps
+    assert all(t.parent == r["curto"] and len(t.name) == len(TMP_DA_FAIXA_SEM_PREFIXO)
+               and t.name.startswith("sf-") for t in tmps), tmps
+    assert len("/tmp/" + TMP_DA_FAIXA_SEM_PREFIXO) <= 20
+    assert r["sobras"] == [], f"o TMPDIR ou o lar da faixa ficou para trás: {r['sobras']}"
 
 
 def test_o_prefixo_fora_do_tmp_e_recusado(tmp_path: Path) -> None:

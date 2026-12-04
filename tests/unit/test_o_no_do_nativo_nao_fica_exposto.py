@@ -6,7 +6,6 @@ import json
 import os
 import socket
 import stat
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -356,15 +355,6 @@ class TestACuraNaoFechaDemais:
         assert sum(1 for e, _ in diario if e == "node_em_repouso_fechado") == 1
 
 
-def _pasta_curta(tmp_path: Path) -> str:
-    """`sun_path` tem ~108 bytes; o tmp do berço pode passar disso."""
-    candidato = tmp_path / "bk"
-    if len(str(candidato / "broker.sock")) <= 90:
-        candidato.mkdir(exist_ok=True)
-        return str(candidato)
-    return tempfile.mkdtemp(prefix="hefesto-bk-hide03-", dir="/tmp")
-
-
 def _espera(cond: Callable[[], bool], timeout: float = 2.0) -> bool:
     fim = time.monotonic() + timeout
     while time.monotonic() < fim:
@@ -376,8 +366,7 @@ def _espera(cond: Callable[[], bool], timeout: float = 2.0) -> bool:
 
 @pytest.fixture
 def broker_vivo(mesa: Mesa, tmp_path: Path) -> Any:
-    pasta = _pasta_curta(tmp_path)
-    caminho = os.path.join(pasta, "broker.sock")
+    caminho = str(tmp_path / "broker.sock")
     escuta = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     escuta.bind(caminho)
     escuta.listen(4)
@@ -397,10 +386,6 @@ def broker_vivo(mesa: Mesa, tmp_path: Path) -> Any:
             cutuca.connect(caminho)
         fio.join(timeout=3.0)
         escuta.close()
-        if os.path.exists(caminho):
-            os.unlink(caminho)
-        if pasta.startswith("/tmp/hefesto-bk-hide03-"):
-            os.rmdir(pasta)
 
 
 class TestPontaAPonta:

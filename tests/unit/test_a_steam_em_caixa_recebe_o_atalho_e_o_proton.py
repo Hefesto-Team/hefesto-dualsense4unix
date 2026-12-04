@@ -10,7 +10,6 @@ Tudo em lar de mentira: nenhuma Steam, nenhum jogo e nenhum arquivo do lar real 
 """
 from __future__ import annotations
 
-import os
 import shutil
 import socket
 import stat
@@ -811,14 +810,6 @@ class TestAPortaDaCaixaSoDaOAmbiente:
         linha = await asyncio.wait_for(leitor.readline(), 10)
         escritor.close()
         return json.loads(linha)
-
-    def test_a_porta_da_caixa_de_mentira_cabe_no_af_unix_com_folga(self, casa: Path) -> None:
-        """O lar mora no runtime curto do caso: a porta mede 85 bytes no lote e 93 no fecho; no
-        berço do ``TMPDIR`` dava 102 e 108, e o fecho de 02/12 reprovou: ``AF_UNIX path too long``.
-
-        MORDIDA: devolva o lar a ``tempfile.mkdtemp(prefix="hc")``."""
-        porta = self._servidor(casa).socket_da_caixa
-        assert len(os.fsencode(porta)) <= 100, porta
 
     def test_a_porta_da_caixa_atende_so_o_status_e_devolve_so_o_ambiente(
         self, casa: Path, monkeypatch: pytest.MonkeyPatch

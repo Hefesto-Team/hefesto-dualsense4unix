@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import errno
 import os
+import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -278,10 +281,145 @@ def _berco_vivo() -> Path:
     return nosso
 
 
-def test_o_basetemp_do_pytest_fica_fora_do_berco(tmp_path: Path) -> None:
-    """Decisão medida, não descuido: o `sun_path` de um `AF_UNIX` tem ~108"""
+def test_o_tmp_path_do_caso_mora_na_raiz_curta(
+    tmp_path: Path, request: pytest.FixtureRequest
+) -> None:
+    """O contrato de 03/12/2026: o `tmp_path` é `<TMPDIR da sessão>/hr-<pid>/t<N>`, irmão do
+    runtime do caso e fora do berço e do basetemp do pytest, sem o nome de quem roda nem o do caso.
+    MORDIDA: tire a redefinição do `tmp_path` do `tests/conftest.py`."""
     nosso = _berco_vivo()
+    raiz = berco_mod._raiz_do_runtime()
+    assert tmp_path.parent == raiz and re.fullmatch(r"t\d+", tmp_path.name), tmp_path
+    assert raiz.name == f"{berco_mod._RUNTIME_PREFIXO}{os.getpid()}"
+    assert raiz.parent == nosso.parent, "a raiz curta é irmã do berço, no TMPDIR de quem roda"
     assert nosso not in tmp_path.parents
+    assert Path(os.environ["XDG_RUNTIME_DIR"]).parent == raiz
+    assert tmp_path.is_dir() and tmp_path.stat().st_mode & 0o777 == 0o700
+    assert request.node.name not in str(tmp_path)
+    porta_da_caixa = raiz / "t99999" / "caixa" / "hefesto-dualsense4unix.sock"
+    total, conta = berco_mod._GUARDA_DO_SOCKET[0].conta(str(porta_da_caixa))
+    assert total <= berco_mod.TETO_DO_SOCKET - 20, conta
+
+
+def test_o_tmp_path_de_cada_caso_e_novo_e_o_do_caso_de_antes_fica_ate_o_fim_da_sessao() -> None:
+    um, outro = berco_mod._tmp_do_caso(), berco_mod._tmp_do_caso()
+    assert um != outro and um.parent == outro.parent == berco_mod._raiz_do_runtime()
+    assert um.is_dir() and outro.is_dir()
+
+
+def test_a_raiz_curta_sai_inteira_mesmo_com_a_pasta_que_o_caso_fechou(tmp_path: Path) -> None:
+    """O `chmod` volta antes do `rmtree`, sem atravessar atalho. MORDIDA: troque o
+    `_apagar_a_raiz_curta` do `_fechar_o_runtime` por `shutil.rmtree(raiz, ignore_errors=True)`."""
+    raiz = tmp_path / "hr-1"
+    fechada = raiz / "t0" / "fechada"
+    (fechada / "dentro").mkdir(parents=True)
+    (fechada / "dentro" / "x").write_text("x", encoding="utf-8")
+    de_fora = tmp_path / "de-fora"
+    de_fora.mkdir(mode=0o500)
+    (raiz / "c0").mkdir()
+    (raiz / "c0" / "atalho").symlink_to(de_fora)
+    os.chmod(fechada / "dentro", 0o000)
+    os.chmod(fechada, 0o000)
+    berco_mod._apagar_a_raiz_curta(raiz)
+    assert not raiz.exists()
+    assert de_fora.is_dir() and de_fora.stat().st_mode & 0o777 == 0o500
+
+
+def _guarda_de_mentira(raiz: str, pid: int) -> Any:
+    return berco_mod.GuardaDoSocketCurto(Path(raiz), pid)
+
+
+def test_a_conta_do_pior_arranjo_estica_o_pid_e_usa_o_tmpdir_de_vinte() -> None:
+    """MORDIDA: baixe o `PID_ESTICADO` para o tamanho do PID real, ou o `TMPDIR_DO_PIOR_ARRANJO`
+    para o do `TMPDIR` de quem roda."""
+    assert (berco_mod.TETO_DO_SOCKET, berco_mod.TMPDIR_DO_PIOR_ARRANJO, berco_mod.PID_ESTICADO) == (
+        107, 20, 7)
+    guarda = _guarda_de_mentira("/tmp/vz.abcdef", 4321)
+    resto = "/hr-4321/t0/caixa/hefesto-dualsense4unix.sock"
+    total, conta = guarda.conta("/tmp/vz.abcdef" + resto)
+    assert total == 20 + len(resto) + 3, conta
+    assert "20 do TMPDIR" in conta and "3 do PID esticado a 7 dígitos" in conta
+
+    sem_pid = "/pytest-of-alguem/pytest-0/caso0/x.sock"
+    assert guarda.conta("/tmp/vz.abcdef" + sem_pid)[0] == 20 + len(sem_pid)
+    assert guarda.conta(("/tmp/vz.abcdef" + resto).encode())[0] == total, "bytes contam igual"
+
+    comprido = "/var/tmp/uma-raiz-bem-mais-comprida"
+    assert len(comprido) > 20
+    assert _guarda_de_mentira(comprido, 1234567).conta(comprido + "/hr-1234567/t0/x.sock") == (
+        len(comprido + "/hr-1234567/t0/x.sock"),
+        f"{len(comprido)} do TMPDIR + 21 do caminho + 0 do PID esticado a 7 dígitos = "
+        f"{len(comprido) + 21} bytes")
+
+    de_fora = "/run/user/1000/outro/x.sock"
+    assert guarda.conta(de_fora) == (
+        len(de_fora), f"{len(de_fora)} bytes, fora do TMPDIR da sessão")
+    assert guarda.conta("relativo.sock")[0] == len("relativo.sock")
+
+
+def test_a_ligacao_que_passa_do_teto_no_pior_arranjo_reprova_com_o_nome_do_caso(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ligação de verdade, pela auditoria da sessão, com uma guarda própria: o caminho cabe no
+    arranjo desta corrida (104 bytes) e não cabe com o PID esticado. MORDIDA: tire o `raise` da
+    `GuardaDoSocketCurto` ou a contagem do PID esticado."""
+    guarda = berco_mod.GuardaDoSocketCurto(tmp_path, 7)
+    monkeypatch.setattr(berco_mod, "_GUARDAS", [guarda])
+    pasta = tmp_path / "p-7"
+    pasta.mkdir()
+    longo = pasta / ("s" * (104 - len(os.fsencode(pasta)) - 1))
+    assert len(os.fsencode(longo)) == 104
+    curto = pasta / "c.sock"
+
+    with socket.socket(socket.AF_UNIX) as porta:
+        with pytest.raises(OSError) as recusa:
+            porta.bind(str(longo))
+        assert recusa.value.errno == errno.ENAMETOOLONG
+        assert not longo.exists(), "a recusa veio depois de o socket nascer"
+    assert len(guarda.recusas) == 1
+    anotada = guarda.recusas[0]
+    assert str(longo) in anotada and "6 do PID esticado a 7 dígitos" in anotada
+    assert "e o teto é 107" in anotada
+    assert "test_a_ligacao_que_passa_do_teto_no_pior_arranjo_reprova_com_o_nome_do_caso" in anotada
+
+    with socket.socket(socket.AF_UNIX) as porta:
+        porta.bind(str(curto))
+    with socket.socket(socket.AF_UNIX) as porta:
+        porta.bind("\0" + "a" * 100)
+    with socket.socket(socket.AF_INET) as porta:
+        porta.bind(("127.0.0.1", 0))
+    assert curto.exists() and len(guarda.recusas) == 1
+
+
+def test_a_guarda_do_socket_esta_armada_e_o_caso_que_a_dispara_reprova(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A guarda da sessão mora na `_GUARDAS`; o caso que a dispara reprova no fim dele (mesmo se o
+    produto engoliu o `OSError`) e a recusa fora de um caso reprova a sessão. MORDIDA: tire a
+    guarda do socket da `_GUARDAS` no `_armar_a_guarda_do_real`."""
+    da_sessao = berco_mod._GUARDA_DO_SOCKET[0]
+    assert da_sessao in berco_mod._GUARDAS and berco_mod._AUDITORIA_ARMADA
+    assert da_sessao.recusas == [], da_sessao.recusas
+    assert "_o_socket_do_caso_cabe_no_pior_arranjo" in request.fixturenames
+
+    guarda = _guarda_de_mentira("/tmp/vz.abcdef", 4321)
+    antes = [(guarda, len(guarda.recusas))]
+    assert berco_mod._recusas_novas_do_socket(antes) == []
+    with pytest.raises(OSError):
+        guarda("socket.bind", (None, "/tmp/vz.abcdef/hr-4321/t0/" + "s" * 80))
+    guarda("socket.connect", (None, "/tmp/vz.abcdef/hr-4321/t0/" + "s" * 80))
+    assert berco_mod._recusas_novas_do_socket(antes) == guarda.recusas and len(guarda.recusas) == 1
+
+    sessao = _SessaoFalsa()
+    monkeypatch.setattr(berco_mod, "_GUARDA_DO_SOCKET", [berco_mod.GuardaDoSocketCurto()])
+    berco_mod._socket_no_fim_da_sessao(sessao)
+    assert sessao.exitstatus == 0
+    monkeypatch.setattr(berco_mod, "_GUARDA_DO_SOCKET", [guarda])
+    berco_mod._socket_no_fim_da_sessao(sessao)
+    assert sessao.exitstatus == 1
+    saida = capsys.readouterr().out
+    assert berco_mod._SOCKET_PORTAO in saida and "/tmp/vz.abcdef/hr-4321/t0/" in saida
 
 
 def test_a_arvore_congelada_nasce_dentro_do_berco() -> None:

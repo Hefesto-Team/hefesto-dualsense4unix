@@ -517,14 +517,15 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && { [ -z "$so_esta" ] || [ -z "
       comando=(env -u SUITE_TMP_DAS_FAIXAS -u LOTES_DAS_PARTES bash "$0" "$n")
       if [ "$toca" = 0 ]; then
         lar=$(mktemp -d "${TMPDIR:-/tmp}/suite-lar-XXXXXX")
-        mkdir -p "$lar"/{config,data,cache,state,runtime,tmp}
+        mkdir -p "$lar"/{config,data,cache,state,runtime}
         chmod 700 "$lar/runtime"
         servicos_sem_portal "$lar/data"
-        tmp_da_faixa="$lar/tmp"
         if [ -n "$TMP_DAS_FAIXAS" ]; then
           tmp_da_faixa="$TMP_DAS_FAIXAS${letras:$((10#$n)):1}"
           rm -rf "$tmp_da_faixa"
           mkdir -m 700 "$tmp_da_faixa"
+        else
+          tmp_da_faixa=$(mktemp -d "${TMPDIR:-/tmp}/sf-XXXXXX")
         fi
         command -v xvfb-run > /dev/null 2>&1 && prefixo=(xvfb-run -a)
         command -v dbus-run-session > /dev/null 2>&1 && prefixo=(dbus-run-session -- ${prefixo[@]+"${prefixo[@]}"})
@@ -537,7 +538,7 @@ if [ "$PARTES_EM_PARALELO" -gt 0 ] 2> /dev/null && { [ -z "$so_esta" ] || [ -z "
       "${comando[@]}" > "$SAIDA/paralelo-$n.saida" 2>&1
       echo $? > "$SAIDA/paralelo-$n.rc"
       [ -z "${lar:-}" ] || rm -rf "$lar"
-      [ -z "$TMP_DAS_FAIXAS" ] || [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
+      [ -z "$tmp_da_faixa" ] || rm -rf "$tmp_da_faixa"
     ) &
     pid_de[$n]=$!
     toca_de[$n]=$toca

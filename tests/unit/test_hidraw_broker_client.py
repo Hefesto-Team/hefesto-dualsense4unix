@@ -7,7 +7,6 @@ import json
 import os
 import socket
 import struct
-import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -48,22 +47,6 @@ def _validator(node: str) -> str | None:
     return base if base in {"hidraw3", "hidraw7"} else None
 
 
-def _short_socket_dir(tmp_path: Path) -> str:
-    """Diretório curto para o socket: sun_path tem limite de ~108 bytes."""
-    candidato = tmp_path / "bk"
-    if len(str(candidato / "broker.sock")) <= 90:
-        candidato.mkdir(exist_ok=True)
-        return str(candidato)
-    return tempfile.mkdtemp(prefix="hefesto-bk-", dir="/tmp")
-
-
-def _cleanup_socket_dir(sockdir: str, path: str) -> None:
-    if os.path.exists(path):
-        os.unlink(path)
-    if sockdir.startswith("/tmp/hefesto-bk-"):
-        os.rmdir(sockdir)
-
-
 def _espera(cond: Callable[[], bool], timeout: float = 2.0) -> bool:
     fim = time.monotonic() + timeout
     while time.monotonic() < fim:
@@ -88,8 +71,7 @@ def _eof_no_pipe(read_fd: int, timeout: float = 2.0) -> bool:
 @pytest.fixture()
 def live_broker(tmp_path: Path) -> Any:
     """Broker real numa thread + socket unix real; fs é o FakeOps."""
-    sockdir = _short_socket_dir(tmp_path)
-    path = os.path.join(sockdir, "broker.sock")
+    path = str(tmp_path / "broker.sock")
     target = tmp_path / "alvo-do-fd"
     target.write_bytes(b"hidraw fake")
     listen = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -114,7 +96,6 @@ def live_broker(tmp_path: Path) -> Any:
             poke.connect(path)
         thread.join(timeout=3.0)
         listen.close()
-        _cleanup_socket_dir(sockdir, path)
 
 
 class TestClienteVivo:
@@ -287,11 +268,8 @@ def _handler_fds(payload: dict[str, Any], write_fd: int, copias: int) -> Any:
 
 
 @pytest.fixture()
-def sock_path(tmp_path: Path) -> Any:
-    sockdir = _short_socket_dir(tmp_path)
-    path = os.path.join(sockdir, "roteiro.sock")
-    yield path
-    _cleanup_socket_dir(sockdir, path)
+def sock_path(tmp_path: Path) -> str:
+    return str(tmp_path / "roteiro.sock")
 
 
 class TestOpenFdAnomalias:

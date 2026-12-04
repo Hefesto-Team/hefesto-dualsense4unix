@@ -31,7 +31,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import types
 from collections.abc import Iterator
@@ -521,13 +520,11 @@ class TestAHoraDoPad:
 
 
 @pytest.fixture
-def lar() -> Iterator[Path]:
-    """Diretório CURTO em `/tmp`: o caminho de um socket AF_UNIX cabe em ~108 bytes."""
-    d = Path(tempfile.mkdtemp(prefix="hf-modo-"))
-    try:
-        yield d
-    finally:
-        shutil.rmtree(d, ignore_errors=True)
+def lar(tmp_path: Path) -> Path:
+    """O lar de mentira do doctor, dentro do `tmp_path` curto do caso."""
+    pasta = tmp_path / "lar"
+    pasta.mkdir()
+    return pasta
 
 
 def _servir(sock_path: Path, result: dict[str, Any] | list[dict[str, Any]]) -> threading.Thread:

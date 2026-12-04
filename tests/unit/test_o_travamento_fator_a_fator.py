@@ -183,6 +183,9 @@ def test_3_a_steam_do_teste_pelo_home(inst: Any, tmp_path: Path) -> None:
               do_usuario)
     _processo(raiz, 200, ["/tmp/pytest-of-o-usuario/pytest-3/lar0/Steam/ubuntu12_32/steam"],
               "/tmp/pytest-of-o-usuario/pytest-3/lar0")
+    _processo(raiz, 201, ["/tmp/vz.abcdef/hr-4321/t7/lar/Steam/ubuntu12_32/steam"],
+              "/tmp/vz.abcdef/hr-4321/t7/lar")
+    _processo(raiz, 202, ["/opt/outra/steam"], "/home/chr-9/thr-x")
     _processo(raiz, 300, ["python3", "o_travamento_fator_a_fator.py", "janela", "--passo",
                           "steam"], do_usuario)
     _processo(raiz, 299, ["bash", "-c", "python3 o_travamento_fator_a_fator.py janela"], do_usuario)
@@ -190,8 +193,8 @@ def test_3_a_steam_do_teste_pelo_home(inst: Any, tmp_path: Path) -> None:
     _processo(raiz, 500, ["python", "-m", "pytest", "tests/unit"], do_usuario)
     contagem = inst.processos_da_mesa(str(raiz), do_usuario, {300, 299})
     assert contagem["steam_do_usuario"] == 1
-    assert contagem["steam_de_teste"] == 1
-    assert contagem["steam_outra"] == 0
+    assert contagem["steam_de_teste"] == 2, "a de teste mora no basetemp ou na raiz curta da suíte"
+    assert contagem["steam_outra"] == 1
     assert contagem["winedevice"] == 1
     assert contagem["pytest"] == 1
 
