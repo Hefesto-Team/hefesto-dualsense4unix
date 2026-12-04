@@ -18,6 +18,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     PRIORIDADE_SESSAO_DA_PONTE,
     marca_do_aparelho,
 )
+from tests.unit import pactl_json_de_mentira as pj
 
 MESA = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "02:fe:00:00:00:03", "02:fe:00:00:00:04")
 
@@ -144,7 +145,10 @@ class TestOFiltroDoPipeWire:
         assert "webrtc.noise_suppression = true" in conf
         assert "monitor.mode = true" in conf
         assert f'target.object = "{cru}"' in conf
-        assert "node.dont-reconnect = true" in conf
+        assert "node.dont-fallback = true" in conf
+        assert "node.dont-reconnect" not in conf, (
+            "a entrada com dont-reconnect não se religa ao cru que nasce depois da entrada nem "
+            "depois de o WirePlumber reiniciar: a voz limpa sai em silêncio digital")
         assert f'node.name = "{_voz(MESA[0])}"' in conf
         assert "media.class = Audio/Source" in conf
         assert f"priority.session = {PRIORIDADE_SESSAO_DA_PONTE + 1}" in conf
@@ -750,3 +754,172 @@ class TestOExceptQueEngoleDizOQueEngoliu:
             achados = [a for a in regua.remendos((pacote / nome).read_text(encoding="utf-8"))
                        if a[1] == "except-que-so-engole"]
             assert achados == [], (nome, achados)
+
+
+class _WirePlumber:
+    """O servidor de mentira com a política do WirePlumber medida em 04/12/2026.
+
+    A entrada do filtro com o alvo na lista se liga ao nascer. Com o alvo ausente, espera: liga
+    quando ele aparece, menos com ``node.dont-reconnect``, que fica sem link para sempre (o alvo
+    nasce milissegundos depois da entrada). Reiniciar desfaz os links e religa só quem não tem
+    ``node.dont-reconnect``; o link que falha no reinício («1 of 1 PipeWire links failed to
+    activate») deixa aquela entrada sem o cru.
+    """
+
+    SEM_FONTE = 4294967295
+
+    def __init__(self) -> None:
+        self.fontes: dict[str, int] = {}
+        self.entradas: dict[str, tuple[str, bool, int]] = {}
+        self.lancados: list[_Processo] = []
+        self.atraso = False
+        self._proximo = 100
+
+    def _indice(self) -> int:
+        self._proximo += 1
+        return self._proximo
+
+    def cru_aparece(self, nome: str) -> None:
+        self.fontes[nome] = self._indice()
+        for entrada, (alvo, sem_religar, ligada) in list(self.entradas.items()):
+            if alvo == nome and ligada == self.SEM_FONTE and not sem_religar:
+                self.entradas[entrada] = (alvo, sem_religar, self.fontes[nome])
+
+    def reiniciar(self, *, falha_em: str = "") -> None:
+        for entrada, (alvo, sem_religar, _ligada) in list(self.entradas.items()):
+            falhou = bool(falha_em) and entrada.endswith(falha_em)
+            religa = not falhou and not sem_religar and alvo in self.fontes
+            self.entradas[entrada] = (
+                alvo, sem_religar, self.fontes[alvo] if religa else self.SEM_FONTE)
+
+    def lancar(self, argv: list[str]) -> _Processo:
+        proc = _Processo(list(argv))
+        self.lancados.append(proc)
+        conf = Path(argv[-1]).read_text(encoding="utf-8")
+        captura = next(ln for ln in conf.splitlines() if "capture.props" in ln)
+        entrada = captura.split('node.name = "')[1].split('"')[0]
+        alvo = captura.split('target.object = "')[1].split('"')[0]
+        sem_religar = "node.dont-reconnect = true" in captura
+        ligada = self.SEM_FONTE if self.atraso else self.fontes.get(alvo, self.SEM_FONTE)
+        self.entradas[entrada] = (alvo, sem_religar, ligada)
+        voz = next(ln for ln in conf.splitlines() if "source.props" in ln)
+        self.fontes[voz.split('node.name = "')[1].split('"')[0]] = self._indice()
+        return proc
+
+    def ligada(self, uniq: str) -> bool:
+        alvo, _sem_religar, ligada = self.entradas[f"hefesto-voz-entrada-{marca_do_aparelho(uniq)}"]
+        return ligada == self.fontes.get(alvo)
+
+    def pactl(self, argv: list[str]) -> str | None:
+        if argv == ["pactl", "--format=json", "list", "source-outputs"]:
+            return pj.texto(*(
+                pj.fluxo(i, ligada, tipo="source", props={"node.name": entrada})
+                for i, (entrada, (_a, _s, ligada)) in enumerate(self.entradas.items())))
+        if argv == ["pactl", "--format=json", "list", "sources"]:
+            return pj.texto(*(pj.no(i, nome) for nome, i in self.fontes.items()))
+        if argv[:4] == ["pactl", "list", "sources", "short"]:
+            return "".join(f"{i}\t{n}\tPipeWire\ts16le\tIDLE\n" for n, i in self.fontes.items())
+        return None
+
+
+class _SourceNoServidor(_Source):
+    """O canal cru: publicado no servidor só quando o teste diz que ele apareceu."""
+
+    servidor: _WirePlumber
+
+    def no_ar(self) -> bool:
+        return True
+
+    def fonte_no_ar(self, nome: str) -> bool:
+        return nome in self.servidor.fontes
+
+
+@pytest.fixture
+def wireplumber(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from hefesto_dualsense4unix.integrations import alto_falante_bt
+
+    servidor = _WirePlumber()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setattr(microfone_filtrado, "_lancar_processo", servidor.lancar)
+    monkeypatch.setattr(microfone_filtrado.shutil, "which", lambda _n: "/usr/bin/pipewire")
+    monkeypatch.setattr(alto_falante_bt, "rodar_pactl", servidor.pactl)
+    monkeypatch.setattr(canal_do_microfone, "_passar_a_escolha_do_usuario", lambda *_a: None)
+    monkeypatch.setattr(canal_do_microfone, "_a_palavra_do_usuario", lambda _u: None)
+    monkeypatch.setattr(_SourceNoServidor, "servidor", servidor, raising=False)
+    microfone_filtrado.fechar_todos()
+    for uniq in list(canal_do_microfone.de_pe()):
+        canal_do_microfone.fechar(uniq)
+    yield servidor
+    for uniq in list(canal_do_microfone.de_pe()):
+        canal_do_microfone.fechar(uniq)
+    microfone_filtrado.fechar_todos()
+
+
+def _abrir_antes_do_cru(servidor: _WirePlumber, uniq: str) -> None:
+    """A ordem que falha: o filtro nasce, e o cru aparece no servidor logo depois."""
+    canal_do_microfone.abrir(uniq, "Microfone do Controle 1", fabrica=_SourceNoServidor,
+                             rodar=lambda _argv: True)
+    servidor.cru_aparece(_cru(uniq))
+
+
+class TestAVozLimpaSeReligaAoCanalCru:
+    """A entrada do filtro segue o cru que nasce depois da entrada e volta a ele depois do reinício.
+
+    MORDIDAS: com ``node.dont-reconnect`` no lugar de ``node.dont-fallback`` a entrada nunca se
+    liga ao cru que nasce depois da entrada; sem o link na pergunta de ``voz_no_ar`` a volta deixa a
+    voz muda depois do reinício que falha.
+    """
+
+    @pytest.mark.parametrize("quem", range(4))
+    def test_o_cru_que_nasce_depois_do_filtro_entra_na_voz(self, wireplumber, quem: int) -> None:
+        _abrir_antes_do_cru(wireplumber, MESA[quem])
+        assert wireplumber.ligada(MESA[quem]), "a entrada nasceu antes do cru e ficou sem link"
+
+    def test_o_wireplumber_que_reinicia_religa_a_entrada(self, wireplumber) -> None:
+        _abrir_antes_do_cru(wireplumber, MESA[0])
+        wireplumber.reiniciar()
+        assert wireplumber.ligada(MESA[0])
+
+    @pytest.mark.parametrize("quem", range(4))
+    def test_a_entrada_sem_o_cru_derruba_e_sobe_o_filtro(
+        self, wireplumber, monkeypatch: pytest.MonkeyPatch, quem: int
+    ) -> None:
+        monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
+        for uniq in MESA:
+            _abrir_antes_do_cru(wireplumber, uniq)
+        wireplumber.reiniciar(falha_em=marca_do_aparelho(MESA[quem]))
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 5, "a voz muda ficou de pé, ou a volta mexeu em outra"
+        assert wireplumber.lancados[quem].codigo is not None
+        assert wireplumber.ligada(MESA[quem])
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 5, "a voz religada foi refeita de novo"
+
+    def test_com_o_link_a_volta_nao_mexe(self, wireplumber, monkeypatch) -> None:
+        monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
+        _abrir_antes_do_cru(wireplumber, MESA[0])
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 1
+
+    def test_na_carencia_do_nascimento_a_volta_nao_mexe(self, wireplumber) -> None:
+        wireplumber.cru_aparece(_cru(MESA[0]))
+        wireplumber.atraso = True
+        canal_do_microfone.abrir(MESA[0], "Microfone do Controle 1", fabrica=_SourceNoServidor,
+                                 rodar=lambda _argv: True)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 1, "a voz recém-nascida foi refeita antes do link"
+
+    def test_a_entrada_ligada_a_outra_fonte_nao_esta_ligada_ao_cru(self) -> None:
+        from hefesto_dualsense4unix.integrations.porta_do_som import fluxos_do_texto, nos_do_texto
+
+        cru = _cru(MESA[0])
+        nos = nos_do_texto(pj.texto(pj.no(5, cru), pj.no(9, "alsa_input.pci-0000_75_00.6")))
+        entrada = {"node.name": microfone_filtrado.entrada_do_filtro(cru)}
+
+        def com(alvo: int) -> Any:
+            return fluxos_do_texto(pj.texto(pj.fluxo(1, alvo, tipo="source", props=entrada)))
+
+        assert microfone_filtrado.entrada_ligada(cru, com(5), nos) is True
+        assert microfone_filtrado.entrada_ligada(cru, com(9), nos) is False
+        assert microfone_filtrado.entrada_ligada(cru, com(_WirePlumber.SEM_FONTE), nos) is False
+        assert microfone_filtrado.entrada_ligada(cru, (), nos) is None
