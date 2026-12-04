@@ -30,6 +30,16 @@ def test_todo_topico_de_leitura_tem_o_cartao_declarado() -> None:
     assert set(exp.GRUPO_DA_LEITURA.values()) <= {g[0] for g in exp.GRUPOS_DO_SIM}
 
 
+def test_todo_ler_que_o_manifesto_aceita_tem_o_cartao_declarado() -> None:
+    """O manifesto que chega à folha passou pelo ``permissao_valida``, não pelos tópicos.
+
+    Mordida: um ``ler:`` novo só no ``_O_QUE_DEIXA`` passa na régua dos tópicos e quebra a folha."""
+    aceitos = [p for p in manifesto._O_QUE_DEIXA if p.startswith("ler:")]
+    assert all(manifesto.permissao_valida(p) for p in aceitos)
+    sem_cartao = [p for p in aceitos if p.removeprefix("ler:") not in exp.GRUPO_DA_LEITURA]
+    assert not sem_cartao, f"{sem_cartao} sem cartão na folha do «sim»"
+
+
 def test_o_ler_que_a_tabela_nao_conhece_levanta_erro() -> None:
     """Mordida: devolva o ramo ``startswith("ler:")``, e o inventado cai em «Lê do controle»."""
     with pytest.raises(KeyError, match="ler:inventado"):
