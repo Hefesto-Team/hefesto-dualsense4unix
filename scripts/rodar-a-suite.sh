@@ -22,6 +22,11 @@ apagar_sem_atravessar() {
   rm -rf --one-file-system "$1" 2> /dev/null
   [ ! -e "$1" ] || echo "AVISO: $1 ficou, presa por $(grep -F " $1/" /proc/mounts | cut -d' ' -f2,3 | tr '\n' ' ')"
 }
+if [ "${1:-}" = --servicos-calados ]; then
+  case "${2:-}" in /*) ;; *) echo "uso: $0 --servicos-calados <pasta de dados do lar, absoluta>" >&2; exit 2 ;; esac
+  servicos_sem_portal "$2"
+  exit
+fi
 if [ -n "${SUITE_SOB_DBUS_PROPRIO:-}" ]; then
   for _b in dbus-run-session xvfb-run; do
     command -v "$_b" > /dev/null 2>&1 || { echo "ERRO: SUITE_SOB_DBUS_PROPRIO pede o $_b."; exit 2; }
