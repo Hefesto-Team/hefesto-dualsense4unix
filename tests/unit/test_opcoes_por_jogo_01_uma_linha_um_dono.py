@@ -199,7 +199,7 @@ def test_o_vigia_aplica_a_tabela_e_o_install_resolve_o_caminho() -> None:
         re.M,
     )
     instalador = (RAIZ / "install.sh").read_text(encoding="utf-8")
-    assert "__OPCOES_POR_JOGO__#${OPCOES_POR_JOGO_PY}" in instalador
+    assert '"__OPCOES_POR_JOGO__=$(_palavras_para_a_unit "${OPCOES_POR_JOGO_PY}")"' in instalador
     assert "integrations/opcoes_por_jogo.py" in instalador
 
 
