@@ -383,6 +383,34 @@ def test_quem_saiu_antes_do_evento_nao_e_chamado_pelo_radio(
     assert mundo.connects() == []
 
 
+@pytest.mark.parametrize("como", ["jogou_muito", "saiu_e_voltou"])
+def test_quem_joga_aqui_ha_muito_tempo_volta_depois_do_radio(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio, como: str,
+) -> None:
+    """Quem joga aqui há dez minutos, ou saiu e voltou a este PC, é deste PC quando o rádio cai.
+
+    D-0412-O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU: o «no ar aqui» se renova a cada volta.
+    """
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    mundo.pareado(QUARTO, AZUL, conectado=False)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    if como == "saiu_e_voltou":
+        mundo._emitir(bd.Sinal(
+            "desconectou", caminho=_no(SALA, VERMELHO), razao=bd.RAZAO_DO_CONTROLE))
+        mundo.desligar(VERMELHO)
+        relogio.dormir(60.0)
+        central.religar()
+        mundo.fisicos[VERMELHO].conectado_em = SALA
+        mundo._mudar(_no(SALA, VERMELHO), bd.APARELHO, "Connected", True)
+    _andar(central, relogio, 10 * 60)
+
+    _o_bluetoothd_recomeca(mundo, dono, VERMELHO)
+
+    assert _andar(central, relogio, 10) == [5.0]
+    assert mundo.connects() == [(SALA, VERMELHO)]
+
+
 def test_o_daemon_que_sobe_nao_chama_e_a_faxina_chama_a_queda(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
