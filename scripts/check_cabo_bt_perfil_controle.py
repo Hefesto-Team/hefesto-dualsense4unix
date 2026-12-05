@@ -281,6 +281,8 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "duplicar": "copia um perfil — é do perfil",
     "remover": "apaga um perfil do disco — é do perfil",
     "recarregar": "relê a lista de perfis do disco — é leitura",
+    "comunidade": "traz o perfil que a comunidade confirmou para o jogo do editor — é do "
+                  "perfil; vale para todo controle, no cabo e no rádio",
     "ordenar": "ordena a tabela dos perfis — é da tela",
     "largura-da-coluna": "grava a largura de uma coluna da tabela dos perfis — é da tela",
     "entrada-o-que-tem": "declara «Direto» ou «Hub» numa entrada do `maquina.json` — é da "

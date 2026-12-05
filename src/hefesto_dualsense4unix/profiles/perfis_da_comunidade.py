@@ -1,12 +1,6 @@
 """O perfil da comunidade de UM jogo, buscado só pelo gesto de quem usa.
 
-D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. O índice assinado do
-repositório das receitas lista os perfis em ``perfis`` (``perfis/steam_app_<id>/<nome>.json``,
-com o tamanho e a soma SHA-256). A busca confere a assinatura com a chave das receitas, baixa só o
-perfil do appid pedido e o entrega a ``loader.aplicar_a_ponte_da_comunidade``; com o
-``steam_input``, o appid entra na lista do Steam Input pelo dono da lista, sem tirar nada. Nada se
-guarda: o índice e o perfil vivem só durante o gesto. Rede caída, índice ilegível ou perfil torto
-não escrevem nada.
+D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. Nada se guarda.
 """
 from __future__ import annotations
 
@@ -73,7 +67,7 @@ class EntradaDoPerfil:
 
 @dataclass(frozen=True)
 class BuscaDaComunidade:
-    """O desfecho do gesto: o da ponte (``loader.PonteDaComunidade``) ou o da busca."""
+    """O desfecho do gesto: o da ponte ou o da busca."""
 
     appid: str
     desfecho: DesfechoDaBusca
@@ -97,11 +91,7 @@ def baixar_da_internet(endereco: str, teto: int) -> bytes:
 def perfis_do_indice(
     bruto: bytes, minisig: bytes, chave_publica: str = CHAVE_PUBLICA
 ) -> tuple[EntradaDoPerfil, ...]:
-    """Os perfis do índice, só depois de a assinatura fechar; a entrada torta cai calada.
-
-    Assinatura que não fecha, sem a data no comentário de confiança ou corpo fora do formato
-    levantam :class:`AssinaturaRecusadaError`.
-    """
+    """Os perfis do índice assinado (a entrada torta cai); senão, `AssinaturaRecusadaError`."""
     if not CONFIANCA_DO_INDICE.fullmatch(conferir_minisign(bruto, minisig, chave_publica)):
         raise AssinaturaRecusadaError("o índice assinado não traz a data da assinatura")
     try:
@@ -159,11 +149,7 @@ def buscar_o_perfil_da_comunidade(
     home: Path | None = None,
     lista_do_steam_input: Path | None = None,
 ) -> BuscaDaComunidade:
-    """O gesto de UM jogo: busca, confere e aplica só onde o jogo não tem escolha aqui.
-
-    O jogo com perfil próprio ou com ponte daqui não baixa nada. NUNCA LEVANTA: quem chama é o
-    gesto de quem usa.
-    """
+    """Busca, confere e aplica só onde o jogo não tem escolha aqui; nunca levanta."""
     alvo = str(appid).strip()
     if not alvo.isdigit():
         return BuscaDaComunidade(alvo, "recusada", motivo="o jogo não é da Steam")
