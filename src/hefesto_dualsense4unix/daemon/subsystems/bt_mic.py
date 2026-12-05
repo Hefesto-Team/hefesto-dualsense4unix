@@ -1078,12 +1078,7 @@ class BtMicSubsystem:
             RELOGIO.marcar(uniq, MICROFONE)
 
     def _eleger_a_fonte_do_cabo(self, uniq: str) -> str | None:
-        """A fonte do kernel deste controle AGORA, pela eleição que abriu o canal do cabo.
-
-        O canal a pergunta de novo quando a fonte pedida some (a placa trocou de perfil e de
-        nome): a lista sem os nós nossos, a mesa de agora e o casamento USB. ``None`` = nenhuma
-        fonte é deste controle, e o canal fica sem cabo em vez de ler outra.
-        """
+        """A fonte do kernel deste controle, pela eleição que abriu o canal; `None` = nenhuma."""
         from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
             casamento_usb_agora,
             fontes_de_captura_agora,

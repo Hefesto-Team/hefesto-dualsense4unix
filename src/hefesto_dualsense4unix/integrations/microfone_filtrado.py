@@ -83,7 +83,7 @@ def nome_da_voz(canal: str) -> str:
 
 
 def entrada_do_filtro(canal: str) -> str:
-    """``hefesto-voz-entrada-<marca>``: o fluxo do filtro que lê o canal cru. "" sem marca."""
+    """``hefesto-voz-entrada-<marca>``, ou "" sem marca."""
     marca = sufixo_do_canal_do_mic(canal)
     return f"hefesto-voz-entrada-{marca}" if marca else ""
 
@@ -97,13 +97,7 @@ def descricao_da_voz(descricao: str) -> str:
 def conf_do_filtro(
     canal: str, descricao: str, *, prioridade: int = PRIORIDADE_DA_VOZ
 ) -> str:
-    """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca.
-
-    A entrada lê o canal cru e nunca outra fonte (``node.dont-fallback``). Medido em 04/12/2026
-    (PipeWire 1.6.8, WirePlumber 0.5.12): sem o cru, a entrada com ``node.dont-reconnect`` lia o
-    microfone do computador até o cru aparecer; com ``node.dont-fallback`` o módulo morre calado,
-    e quem refaz o filtro é a volta do canal (:func:`voz_no_ar`).
-    """
+    """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca."""
     voz = nome_da_voz(canal)
     if not voz:
         return ""
@@ -267,12 +261,7 @@ def voz_de(uniq: str) -> str:
 
 
 def entrada_ligada(canal: str, fluxos: Sequence[Fluxo], nos: Sequence[NoDeSom]) -> bool | None:
-    """A entrada do filtro lê o ``canal`` cru: o fluxo da entrada aponta para o índice do cru. Pura.
-
-    ``fluxos`` são os ``source-outputs`` e ``nos`` as ``sources`` (:mod:`porta_do_som`). ``False``:
-    a entrada está sem link, ou ligada a outra fonte. ``None``: o servidor não lista a entrada ou
-    o cru.
-    """
+    """O ``source-output`` da entrada aponta para o ``canal`` cru; `None` = um dos dois não está."""
     entrada = entrada_do_filtro(canal)
     cru = next((str(no.indice) for no in nos if no.nome == canal), None)
     fluxo = next((f for f in fluxos if f.propriedades.get("node.name") == entrada), None)
@@ -298,15 +287,12 @@ def voz_no_ar(
     no_ar_no_servidor: Callable[[str], bool | None],
     ligada: Callable[[str], bool | None] | None = None,
 ) -> bool | None:
-    """O filtro deste controle está de pé NO SERVIDOR: o processo vive, a voz está na lista e a
-    entrada lê o canal cru.
+    """O filtro deste controle está de pé NO SERVIDOR, e a entrada dele lê o canal cru.
 
     ``no_ar_no_servidor`` pergunta ao servidor por um nome (``True``, ``False``, ou ``None`` se ele
-    não respondeu). ``False``: o processo morreu, a voz que já esteve listada sumiu, ou, passada a
-    carência do nascimento, a voz nunca apareceu (o filtro nasceu antes do cru e o módulo morreu
-    calado) ou a entrada está sem o cru (o link que falhou quando o WirePlumber reiniciou).
-    ``None``: não há filtro, o servidor não respondeu, ou a voz ainda está na carência.
-    ``ligada`` troca a pergunta da entrada (:func:`entrada_ligada`).
+    não respondeu). ``False``: o processo morreu, a voz listada sumiu, ou, passada a carência, a
+    voz nunca apareceu ou a entrada não lê o cru. ``None``: não há filtro, o servidor não
+    respondeu, ou a voz está na carência. ``ligada`` troca a pergunta da entrada.
     """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
