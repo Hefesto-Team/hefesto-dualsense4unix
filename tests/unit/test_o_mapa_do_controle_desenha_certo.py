@@ -27,6 +27,7 @@ PAGINAS = [False, True]
 
 MEDIR = r"""
 (function(){
+  const LUZES = @LUZES@;
   const $ = s => document.querySelector(s), id = s => document.getElementById(s);
   const ds = $('svg.ds');
   const linhas = [...document.querySelectorAll('.b2')];
@@ -147,9 +148,16 @@ MEDIR = r"""
     .filter(t => !t.closest('[id^="mp-glifo-"]') && getComputedStyle(t).display !== 'none')
     .map(t => t.textContent.trim());
   leitura.rola = document.scrollingElement.scrollHeight - innerHeight;
+  const barra = id('mp-lightbar');
+  leitura.luz = LUZES.concat(['']).map(c => { barra.style.color = c;
+    return [...barra.querySelectorAll('.peca')].map(p => getComputedStyle(p).fill); });
+  leitura.luz_apagada = getComputedStyle(document.body).getPropertyValue('--luz-apagada').trim();
   return JSON.stringify(leitura);
 })()
 """
+
+LUZES = ["rgb(255, 0, 0)", "rgb(0, 200, 0)", "rgb(255, 160, 0)", "rgb(160, 0, 255)"]
+MEDIR = MEDIR.replace("@LUZES@", json.dumps(LUZES))
 
 PRONTA = "document.readyState === 'complete' && document.fonts.status === 'loaded' ? 'ok' : ''"
 
@@ -292,3 +300,16 @@ def test_o_glifo_se_le_em_todo_plastico_e_com_a_peca_acesa(lido: dict[str, Any])
         assert not fracos, f"glifo apagado no modelo {cw or 'sem plástico'}: {fracos}"
     fracos = [(p, c) for p, c in lido["aceso"] if c < 3]
     assert len(lido["aceso"]) >= 17 and not fracos, f"glifo apagado com a peça acesa: {fracos}"
+
+
+def test_a_barra_de_luz_tem_a_luz_de_cada_controle(lido: dict[str, Any]) -> None:
+    """A barra pinta a cor que o campo `luz-cor` escreve (o `style.color` da ponte), a luz de cada
+    controle, e sem cor fica apagada. MORDIDA: com o `fill` pelo `--luz`, que o chip de exemplo
+    crava ao abrir, a barra ficava #0000ff com qualquer controle (05/12/2026)."""
+    if not lido["vestido"]:
+        return
+    *acesas, apagada = lido["luz"]
+    for cor, pintou in zip(LUZES, acesas, strict=True):
+        assert set(pintou) == {cor}, f"com a luz {cor} a barra pintou {pintou}"
+    h = lido["luz_apagada"].lstrip("#")
+    assert set(apagada) == {f"rgb({int(h[:2], 16)}, {int(h[2:4], 16)}, {int(h[4:], 16)})"}, apagada

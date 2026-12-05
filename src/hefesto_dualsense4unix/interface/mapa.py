@@ -581,6 +581,8 @@ CSS_BASE = CSS_BASE.replace("@TEXTO_MUDO@", tokens_do_topo.token_do_topo("texto-
 
 CSS_TELA = """
   .mc{--tipo:var(--purple)}
+  .mc .ds #mp-lightbar{color:var(--luz-apagada)}
+  .mc .ds #mp-lightbar .peca{fill:currentColor}
   .mc[data-tipo="pac"]{--tipo:var(--cyan)}
   .mc[data-tipo="troca"]{--tipo:var(--orange)}
   .mc-topo{display:flex;align-items:center;gap:16px;padding:12px 20px;border-bottom:1px solid var(--border-sutil);flex:none}
@@ -855,7 +857,7 @@ JS = r"""
       const led = document.getElementById('mp-led-jogador-' + i);
       if (led) led.classList.toggle('led-on', (PADRAO[c.dataset.jogador] || []).includes(i));
     }
-    if (c.dataset.luz) document.getElementById('mp-lightbar').style.setProperty('--luz', c.dataset.luz);
+    if (c.dataset.luz) document.getElementById('mp-lightbar').style.color = c.dataset.luz;
   };
   const chips = $('.mc-chips');
   new MutationObserver(() => acende($('.chip.on', chips))).observe(chips, {childList: true, subtree: true, attributes: true});
