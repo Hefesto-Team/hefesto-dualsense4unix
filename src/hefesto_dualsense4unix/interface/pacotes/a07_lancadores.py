@@ -3590,21 +3590,23 @@ def memoria_do_jogo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> 
         except AvisoDoAnticheatError as aviso:
             _MEXIDA.aviso_da_memoria = (mod_id, jogo, str(aviso))
     else:
-        _gravar_a_memoria_do_jogo(jogo, ligar, anticheat, aviso_visto=bool(anticheat))
+        _gravar_a_memoria_do_jogo(jogo, ligar, anticheat, aviso_visto=bool(anticheat),
+                                  carregador=getattr(item.manifesto, "carregador", None) or "")
         _MEXIDA.aviso_da_memoria = ()
     _montar_a_janela_da_extensao(mod_id, item)
     return _a_pintura_agora(ctx)
 
 
 def _gravar_a_memoria_do_jogo(jogo: str, ligada: bool, anticheat: str, *,
-                              aviso_visto: bool) -> None:
+                              aviso_visto: bool, carregador: str = "") -> None:
+    """Só o Hefesto grava a chave, e junto o carregador que a extensão declara."""
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
     )
 
     ChavesDaMemoria(arquivo_das_chaves()).gravar(jogo, ligada, anticheat=anticheat,
-                                                 aviso_visto=aviso_visto)
+                                                 aviso_visto=aviso_visto, carregador=carregador)
 
 
 def _anticheat_de(jogo: str) -> str:
