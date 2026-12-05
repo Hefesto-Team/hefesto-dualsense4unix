@@ -127,11 +127,14 @@ def test_a_recusa_do_passo_1_continua_levantando() -> None:
 
 
 def _radio_com_um_que_volta_e_um_que_dorme(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Dois DualSense que o BlueZ conhece e o daemon não vê: um volta, um dorme."""
+    """Dois elos que o BlueZ diz ligados aqui e o daemon não vê: um volta, um dorme depois de cair.
+
+    Só o elo deste PC é tocado (D-0412-O-RECONECTAR-SO-TOCA-O-ELO-DESTE-PC).
+    """
     tocados: list[str] = []
 
     def _lista(**_k: Any) -> list[tuple[str, bool | None]]:
-        return [(RADIO_VOLTA, True), (RADIO_DORME, False)]
+        return [(RADIO_VOLTA, True), (RADIO_DORME, True)]
 
     def _reconectar(mac: str, **_k: Any) -> Any:
         tocados.append(mac)
