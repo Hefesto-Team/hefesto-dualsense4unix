@@ -2208,6 +2208,7 @@ if violations:
         print("viol\t" + violation)
     raise SystemExit(0)
 print("backend=" + backend)
+print("manual\t" + kc.onde_por_a_mao(lugares))
 for a in actions:
     print("\t".join(["plan", a.param, a.op, a.token, a.owner or "-", " ".join(a.remove_tokens)]))
 PYEOF
@@ -2244,7 +2245,7 @@ PYEOF
                     ;;
                 add|replace)
                     if [[ "${_cmdline_backend}" == "none" ]]; then
-                        warn "${_param}: carregador de boot desconhecido (sem kernelstub, /etc/default/grub ou /etc/kernel/cmdline) — ponha à mão no cmdline do kernel, no arquivo do seu carregador: ${_token}"
+                        warn "${_param}: carregador de boot desconhecido (sem kernelstub, /etc/default/grub ou /etc/kernel/cmdline) — ponha à mão $(sed -n 's/^manual\t//p' <<<"${_cmdline_plan}" | head -1): ${_token}"
                         if [[ -n "${_removes}" ]]; then
                             warn "  (tirando antes o(s) token(s): ${_removes} — o kernel respeita SÓ UM usbcore.quirks=)"
                         fi

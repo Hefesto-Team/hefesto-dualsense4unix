@@ -253,5 +253,5 @@ def test_sem_carregador_conhecido_o_token_exato_vai_para_a_tela(tmp_path: Path) 
     (raiz / "etc/default/grub").unlink()
     r = _roda(env)
     assert r.returncode == 0, r.stderr
-    assert f"adicione MANUALMENTE este token ao cmdline do seu bootloader: {EXPECTED_QUIRK}" in (
-        r.stdout)
+    assert "na linha options de " in r.stdout, r.stdout
+    assert "/loader/entries/" in r.stdout and f": {EXPECTED_QUIRK}" in r.stdout, r.stdout

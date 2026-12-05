@@ -590,8 +590,10 @@ class TestODoctorSabeDaBateria:
                  "HEFESTO_DOCTOR_GRUB": nada, "HEFESTO_DOCTOR_KERNEL_CMDLINE": nada},
         )
         assert "[WARN] cmdline: 054c:0ce6:gn ausente" not in r.stdout, r.stdout
-        assert "ponha à mão no cmdline do kernel usbcore.quirks=054c:0ce6:gn" in r.stdout, r.stdout
-        assert "ponha à mão no cmdline do kernel usbcore.autosuspend=-1" in r.stdout, r.stdout
+        assert r.stdout.count("na linha options de ") == 2, r.stdout
+        assert "/loader/entries/" in r.stdout, r.stdout
+        assert ": usbcore.quirks=054c:0ce6:gn" in r.stdout, r.stdout
+        assert ": usbcore.autosuspend=-1" in r.stdout, r.stdout
 
     def test_o_doctor_le_o_proximo_boot_no_etc_kernel_cmdline(self, tmp_path: Path) -> None:
         sysfs = _sys_do_doctor(tmp_path, bateria=False)

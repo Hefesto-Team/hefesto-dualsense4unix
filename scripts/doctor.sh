@@ -3404,7 +3404,7 @@ check_cmdline_platform() {
             info "cmdline: ${tok} fica de fora, de propósito: o computador tem bateria, e ele desligaria a economia de todo aparelho USB"
         elif [[ "${agendado}" -eq 1 ]]; then
             warn "cmdline: ${tok} agendado mas NÃO ativo — pendente de reboot"
-        elif [[ "${backend}" == "none" ]]; then info "cmdline: ${tok} ausente, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ponha à mão no cmdline do kernel ${tok/#054c/usbcore.quirks=054c}"
+        elif [[ "${backend}" == "none" ]]; then info "cmdline: ${tok} ausente, e o carregador de boot daqui não é kernelstub, grub nem /etc/kernel/cmdline: ponha à mão $(sed -n 's/^manual=//p' <<<"${lido}"): ${tok/#054c/usbcore.quirks=054c}"
         elif [[ -n "${recusa}" ]]; then
             warn "cmdline: ${tok} ausente, e o install não mexe no grub (${recusa}): ponha à mão no cmdline do kernel ${tok/#054c/usbcore.quirks=054c}"
         else
