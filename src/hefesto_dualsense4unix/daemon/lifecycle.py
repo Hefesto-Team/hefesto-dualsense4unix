@@ -753,6 +753,7 @@ class Daemon:
     _emulation_suppressed: bool = False
     _tabela_no_jogo: Any = None
     _motor_de_acessivel: Any = None
+    _acessivel_suspensa: bool = False
     _arranjo_do_perfil: str | None = None
     _arranjo_lido_no_arme: tuple[Any, tuple[Any, ...]] | None = None
     _teclado_so_no_jogo: bool = False
@@ -2269,14 +2270,18 @@ class Daemon:
         *,
         origin: Literal["manual", "profile"] = "manual",
     ) -> bool:
-        """Liga/desliga a supressão da emulação de mouse/teclado (modo jogo)."""
+        """Liga/desliga a supressão do mouse e teclado; a manual também cala e devolve uma mão."""
+        from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
         from hefesto_dualsense4unix.integrations.desktop_notifications import (
             notify_emulation_suppressed,
         )
 
-        new_state = (not self._emulation_suppressed) if value is None else bool(value)
+        com_o_motor = origin == "manual" and ACESSIVEL.dono() is not None
+        atual = self._acessivel_suspensa if com_o_motor else self._emulation_suppressed
+        new_state = (not atual) if value is None else bool(value)
         self._emulation_suppressed = new_state
         if origin == "manual":
+            self._acessivel_suspensa = new_state
             self._suppress_manual_ts = time.monotonic()
             self._suppress_from_profile = False
             self._supressao_do_perfil_pede = False
