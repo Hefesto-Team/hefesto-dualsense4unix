@@ -5,7 +5,7 @@
       "data": "2026-12-05",
       "nota": "825 linhas de comentário e 52887 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53712,
+      "piso": 53727,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -66,7 +66,7 @@
         "core/virtual_motion.py": 103,
         "daemon/battery_journal.py": 103,
         "daemon/connection.py": 276,
-        "daemon/ipc_handlers.py": 1217,
+        "daemon/ipc_handlers.py": 1218,
         "daemon/launch_env.py": 686,
         "daemon/lifecycle.py": 1227,
         "daemon/protocols.py": 61,
@@ -74,7 +74,7 @@
         "daemon/servidor_dsu.py": 45,
         "daemon/state_store.py": 67,
         "daemon/subsystems/__init__.py": 53,
-        "daemon/subsystems/alto_falante.py": 530,
+        "daemon/subsystems/alto_falante.py": 529,
         "daemon/subsystems/autoswitch.py": 45,
         "daemon/subsystems/base.py": 78,
         "daemon/subsystems/bt_mic.py": 244,
@@ -195,7 +195,7 @@
         "interface/calibrar.py": 118,
         "interface/cartao_do_controle.py": 239,
         "interface/conexoes.py": 61,
-        "interface/desenho_da_experimental.py": 424,
+        "interface/desenho_da_experimental.py": 428,
         "interface/desenho_dos_lancadores.py": 363,
         "interface/hefesto_vivo.py": 400,
         "interface/janela.py": 212,
@@ -210,7 +210,7 @@
         "interface/pacotes/a04_iluminacao.py": 1018,
         "interface/pacotes/a05_vibracao.py": 677,
         "interface/pacotes/a06_navegacao.py": 426,
-        "interface/pacotes/a07_lancadores.py": 816,
+        "interface/pacotes/a07_lancadores.py": 817,
         "interface/pacotes/a08_conexoes.py": 950,
         "interface/pacotes/a09_sistema.py": 1059,
         "interface/pacotes/a10_perfis.py": 862,
@@ -227,8 +227,8 @@
         "mods/kit/hefesto_mod.py": 49,
         "mods/manifesto.py": 138,
         "mods/opcoes.py": 79,
-        "mods/porta.py": 405,
-        "mods/supervisor.py": 321,
+        "mods/porta.py": 413,
+        "mods/supervisor.py": 323,
         "mods/tema.py": 82,
         "profiles/autoswitch.py": 129,
         "profiles/curva_propria.py": 48,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "as faltas do núcleo das extensões: a cor, a luz e a arte do controle pela porta, o Copiar com a recusa por categoria e a rede:maquina (D-0512-A-ACAO-PEDIDA-PODE-COPIAR-O-TEXTO-DO-ESTADO, D-0512-A-REDE-DA-MAQUINA-SO-ALCANCA-O-LOOPBACK); o enxugo do fim da leva desce",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -857,6 +857,12 @@
           "de": 53706,
           "para": 53721,
           "razao": "a busca dos perfis da comunidade pelo gesto (D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO): o appid conferido, a chave numa fonte só e o item Da comunidade; o enxugo do fim da leva desce"
+        },
+        {
+          "data": "2026-12-05",
+          "de": 53712,
+          "para": 53727,
+          "razao": "as faltas do núcleo das extensões: a cor, a luz e a arte do controle pela porta, o Copiar com a recusa por categoria e a rede:maquina (D-0512-A-ACAO-PEDIDA-PODE-COPIAR-O-TEXTO-DO-ESTADO, D-0512-A-REDE-DA-MAQUINA-SO-ALCANCA-O-LOOPBACK); o enxugo do fim da leva desce"
         }
       ],
       "unidade": "linhas",

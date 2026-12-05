@@ -10,9 +10,9 @@ nele. **O que ele não é:** um resumo do mapa. Nada aqui substitui a prosa das
 células — ele te dá o endereço da prosa.
 
 **A conta que justifica este arquivo.** Até hoje havia duas portas: ler o CSV
-inteiro (<!--@caracteres-do-mapa-->1.578.643<!--/--> caracteres em células,
+inteiro (<!--@caracteres-do-mapa-->1.580.012<!--/--> caracteres em células,
 ~<!--@tokens-do-mapa-->395<!--/--> mil tokens) ou não ler nada. O
-veredito por lado das <!--@linhas-do-mapa-->364<!--/--> linhas, sem uma linha de prosa, custa 27.828
+veredito por lado das <!--@linhas-do-mapa-->365<!--/--> linhas, sem uma linha de prosa, custa 27.828
 caracteres — **4,2%**. A porta barata sempre existiu; faltava alguém dizer onde
 a porta fica.
 
@@ -36,9 +36,9 @@ onde saiu em 25/08. Corrigir à mão seria pagar o mesmo preço de novo amanhã.
 
 | Arquivo | Bytes | O que é | Quando abrir |
 |---|---:|---|---|
-| `docs/data/mapa-controles.csv` | <!--@bytes:docs/data/mapa-controles.csv-->1.644.284<!--/--> | **A FONTE.** <!--@linhas-do-mapa-->364<!--/--> linhas x <!--@colunas-do-mapa-->50<!--/--> colunas. Uma linha = uma feature em um controle. É portão, não documentação. | Sempre, mas **filtrado** — nunca com `Read` inteiro. Veja a seção 5. |
+| `docs/data/mapa-controles.csv` | <!--@bytes:docs/data/mapa-controles.csv-->1.645.735<!--/--> | **A FONTE.** <!--@linhas-do-mapa-->365<!--/--> linhas x <!--@colunas-do-mapa-->50<!--/--> colunas. Uma linha = uma feature em um controle. É portão, não documentação. | Sempre, mas **filtrado** — nunca com `Read` inteiro. Veja a seção 5. |
 | `docs/data/ensaios.csv` | <!--@bytes:docs/data/ensaios.csv-->221.826<!--/--> | **O LASTRO.** <!--@linhas-do-caderno-->251<!--/--> ensaios x <!--@colunas-do-caderno-->14<!--/--> colunas. Cada linha é uma medição com hardware na mesa. Casa com o mapa por `linha_id == id`. **`degrau` e `ponte` existem no cabeçalho desde 20/08/2026 e quase ninguém as respondeu:** `ponte` está vazia em <!--@caderno-sem-ponte-->251<!--/--> ensaios e `degrau` em <!--@caderno-sem-degrau-->206<!--/-->. Não procure dado que ninguém escreveu ainda. | Quando a célula do mapa diz `medido` e você quer ver a medição. |
-| `docs/specs.html` | <!--@bytes:docs/specs.html-->2.511.949<!--/--> | **DERIVADO** do CSV + do caderno, por `scripts/gerar-mapa.py`. Filtra no navegador. Mora em `docs/` desde 28/09/2026. | **IA: não abra.** Ele embute o CSV inteiro como JSON: custa ~2x a fonte pela mesma informação. É excelente para olho humano com navegador, e péssimo para leitura por texto. |
+| `docs/specs.html` | <!--@bytes:docs/specs.html-->2.514.583<!--/--> | **DERIVADO** do CSV + do caderno, por `scripts/gerar-mapa.py`. Filtra no navegador. Mora em `docs/` desde 28/09/2026. | **IA: não abra.** Ele embute o CSV inteiro como JSON: custa ~2x a fonte pela mesma informação. É excelente para olho humano com navegador, e péssimo para leitura por texto. |
 | `docs/protocol/dualsense-referencia-canonica.md` | <!--@bytes:docs/protocol/dualsense-referencia-canonica.md-->133.445<!--/--> | **O PROTOCOLO.** O que o DualSense entende, byte a byte. | Quando a pergunta é "que report/offset/valor eu mando". Use a régua de conversão da seção 6. |
 | `docs/protocol/paridade-bluetooth-versus-cabo.md` | <!--@bytes:docs/protocol/paridade-bluetooth-versus-cabo.md-->18.474<!--/--> | Tabela cabo x rádio em prosa. Declara-se desempatador nas linhas `MEDIDO AO VIVO`. | Para visão geral. **Onde divergir do mapa fora das linhas `MEDIDO AO VIVO`, o mapa vence** — ele tem domínio fechado e portão; a tabela é prosa. |
 | `docs/method/METODO-DE-ISOLAMENTO.md` | <!--@bytes:docs/method/METODO-DE-ISOLAMENTO.md-->64.088<!--/--> | O ciclo de ensaio: perguntas de sanidade, oito passos, as armadilhas A-1..A-25. | Quando você vai **produzir** medição nova, não consumir. Cuidado: ele ainda ensina o nome de coluna `grau`, que o portão de hoje reprova (seção 6). |
@@ -64,15 +64,15 @@ o estudo guarda o caminho.
 
 ## 2. Como uma linha do mapa é organizada
 
-`id` é sempre exatamente `chave@controle` (confere em <!--@mapa-id-confere-->364<!--/--> de <!--@linhas-do-mapa-->364<!--/--> linhas), então
+`id` é sempre exatamente `chave@controle` (confere em <!--@mapa-id-confere-->365<!--/--> de <!--@linhas-do-mapa-->365<!--/--> linhas), então
 `vibracao.rumble.ff@dualsense` é uma chave de busca legítima. Os três controles
-são `dualsense` (<!--@mapa-linhas-dualsense-->150<!--/--> linhas), `pro` (<!--@mapa-linhas-pro-->107<!--/-->) e `sn30` (<!--@mapa-linhas-sn30-->107<!--/-->).
+são `dualsense` (<!--@mapa-linhas-dualsense-->151<!--/--> linhas), `pro` (<!--@mapa-linhas-pro-->107<!--/-->) e `sn30` (<!--@mapa-linhas-sn30-->107<!--/-->).
 
 <!--@colunas-em-pares-->28<!--/--> das <!--@colunas-do-mapa-->50<!--/--> colunas
 vêm em pares `cabo_*` / `radio_*` (<!--@pares-de-transporte-->14<!--/--> pares) —
 cabo e rádio respondidos lado a lado na mesma linha. As que importam para decidir:
 
-- `existe` — a peça existe no aparelho? (`tem` <!--@mapa-existe-tem-->203<!--/--> · `desconhecido` <!--@mapa-existe-desconhecido-->46<!--/--> ·
+- `existe` — a peça existe no aparelho? (`tem` <!--@mapa-existe-tem-->204<!--/--> · `desconhecido` <!--@mapa-existe-desconhecido-->46<!--/--> ·
   `nao-tem` <!--@mapa-existe-nao-tem-->94<!--/--> · `parcial` <!--@mapa-existe-parcial-->21<!--/-->)
 - `cabo_aceita` / `radio_aceita` — o **aparelho** aceita o comando por ali?
 - `cabo_aciona` / `radio_aciona` — o **Hefesto** aciona aquilo hoje? É a coluna
@@ -82,18 +82,18 @@ cabo e rádio respondidos lado a lado na mesma linha. As que importam para decid
 - `ponte_alcanca` / `ponte_de_onde_sei` — **o eixo de ponte** (20/08/2026), e
   ele não é um par cabo/rádio: pergunta por qual ponte a feature chega ao jogo
   (`gamepad/dualsense`, `gamepad/xbox360`, `mouse+teclado`). Preenchido em <!--@mapa-com-ponte-alcanca-->12<!--/--> de
-  <!--@linhas-do-mapa-->364<!--/--> linhas hoje, todas com `gamepad/dualsense` + `inferido-do-codigo`. Quem
+  <!--@linhas-do-mapa-->365<!--/--> linhas hoje, todas com `gamepad/dualsense` + `inferido-do-codigo`. Quem
   filtrar o mapa sem estas duas colunas não enxerga a direção inteira.
 - `teste_que_morde` (<!--@mapa-com-teste-que-morde-->123<!--/--> linhas) e `mordida_provada_em` (<!--@mapa-com-mordida-provada-->73<!--/-->) — o teste que
   reprova quando a cura é arrancada, e a prova de que alguém arrancou e viu.
 - `provado_em` (<!--@mapa-com-provado-em-->87<!--/--> linhas, data pura) — quando. Cuidado: `mordida_provada_em`
   tem o mesmo sufixo `_em` e **é prosa**, não data.
-- `nota` (<!--@mapa-com-nota-->286<!--/--> linhas), `cabo_ressalva` / `radio_ressalva`, `*_evidencia`,
+- `nota` (<!--@mapa-com-nota-->287<!--/--> linhas), `cabo_ressalva` / `radio_ressalva`, `*_evidencia`,
   `*_detalhe` — **a prosa**. É onde mora o que salva trabalho, e é o que este
   documento existe para te ajudar a ler **sob demanda, pela chave**.
 
 **Não confie na coluna `transporte`.** A coluna tem seis valores e nenhum deles é o
-transporte de hoje: `ambos` (<!--@mapa-transporte-ambos-->44<!--/-->) e `cabo+rádio` (<!--@mapa-transporte-cabo-radio-->115<!--/-->) são o mesmo valor com duas
+transporte de hoje: `ambos` (<!--@mapa-transporte-ambos-->44<!--/-->) e `cabo+rádio` (<!--@mapa-transporte-cabo-radio-->116<!--/-->) são o mesmo valor com duas
 grafias, e `sem linha no v1` (<!--@mapa-transporte-sem-linha-v1-->169<!--/--> linhas, metade do mapa) é marca de migração,
 não transporte. Quem responde por transporte são os pares `cabo_*` / `radio_*`.
 
@@ -110,7 +110,7 @@ que mediam. Os domínios são fechados e o portão reprova valor fora deles.
 | Valor | Significa | Células |
 |---|---|---:|
 | `medido` | alguém pôs o aparelho na mesa e viu | <!--@celulas-sei-medido-->156<!--/--> |
-| `inferido-do-codigo` | alguém leu a fonte (nossa ou do driver) | <!--@celulas-sei-inferido-->538<!--/--> |
+| `inferido-do-codigo` | alguém leu a fonte (nossa ou do driver) | <!--@celulas-sei-inferido-->540<!--/--> |
 | `afirmado-no-doc` | está escrito em alguma página | <!--@celulas-sei-afirmado-->27<!--/--> |
 | `incerto` | ninguém sabe de onde saiu | <!--@celulas-sei-incerto-->7<!--/--> |
 | vazio | ninguém respondeu este lado | <!--@celulas-sei-vazio-->0<!--/--> |
@@ -125,7 +125,7 @@ degrau contém o anterior.
 | `O APARELHO OBEDECEU` | saída | acendeu, girou, saiu som | <!--@celulas-escada-obedeceu-->28<!--/--> |
 | `O JOGO RECEBEU` | **entrada** | o processo do jogo ABRIU o nó do nosso vpad | 0 |
 | `O JOGO REAGIU` | **entrada** | o jogo agiu sobre o que recebeu | 0 |
-| vazio | — | a escada não foi registrada | <!--@celulas-escada-vazio-->572<!--/--> |
+| vazio | — | a escada não foi registrada | <!--@celulas-escada-vazio-->574<!--/--> |
 
 **OS DOIS ÚLTIMOS SÃO DE 19/08/2026, e nasceram de um buraco que este arquivo já
 confessava em duas linhas** — `toque.touchpad` diz *"quem ler `radio_aciona =
@@ -143,12 +143,12 @@ conta handle MORTO como fd vivo; a outra varre só os PIDs da Steam, onde o
 `winedevice` não está).
 
 **A confusão que custa caro, dita na cara: uma régua não implica a outra.** O
-cruzamento das <!--@celulas-do-mapa-->728<!--/--> células (<!--@linhas-do-mapa-->364<!--/--> linhas x 2 lados), medido agora:
+cruzamento das <!--@celulas-do-mapa-->730<!--/--> células (<!--@linhas-do-mapa-->365<!--/--> linhas x 2 lados), medido agora:
 
 | | vazio | MONTOU | SAIU NO FIO | OBEDECEU |
 |---|---:|---:|---:|---:|
 | `medido` | **<!--@cruzamento-medido-vazio-->72<!--/-->** | <!--@cruzamento-medido-montou-->36<!--/--> | <!--@cruzamento-medido-saiu-->20<!--/--> | <!--@cruzamento-medido-obedeceu-->28<!--/--> |
-| `inferido-do-codigo` | <!--@cruzamento-inferido-vazio-->468<!--/--> | **<!--@cruzamento-inferido-montou-->70<!--/-->** | <!--@cruzamento-inferido-saiu-->0<!--/--> | <!--@cruzamento-inferido-obedeceu-->0<!--/--> |
+| `inferido-do-codigo` | <!--@cruzamento-inferido-vazio-->470<!--/--> | **<!--@cruzamento-inferido-montou-->70<!--/-->** | <!--@cruzamento-inferido-saiu-->0<!--/--> | <!--@cruzamento-inferido-obedeceu-->0<!--/--> |
 | `afirmado-no-doc` | <!--@cruzamento-afirmado-vazio-->25<!--/--> | <!--@cruzamento-afirmado-montou-->2<!--/--> | <!--@cruzamento-afirmado-saiu-->0<!--/--> | <!--@cruzamento-afirmado-obedeceu-->0<!--/--> |
 | `incerto` | <!--@cruzamento-incerto-vazio-->7<!--/--> | <!--@cruzamento-incerto-montou-->0<!--/--> | <!--@cruzamento-incerto-saiu-->0<!--/--> | <!--@cruzamento-incerto-obedeceu-->0<!--/--> |
 | vazio | <!--@cruzamento-vazio-vazio-->0<!--/--> | <!--@cruzamento-vazio-montou-->0<!--/--> | <!--@cruzamento-vazio-saiu-->0<!--/--> | <!--@cruzamento-vazio-obedeceu-->0<!--/--> |
@@ -172,8 +172,8 @@ falha, são censo que ninguém respondeu.
 e a regra 6 do portão exige que cada uma tenha ensaio casado no caderno. Conferi
 agora: **37 de 37 têm. Zero órfãos.**
 
-**O mapa da ignorância, de graça:** o caderno cobre **<!--@mapa-linhas-com-ensaio-->41<!--/--> das <!--@linhas-do-mapa-->364<!--/--> linhas
-(<!--@mapa-pct-linhas-com-ensaio-->11,3<!--/-->%)**. As outras <!--@mapa-linhas-sem-ensaio-->323<!--/--> são inferência de código. Antes de gastar leitura,
+**O mapa da ignorância, de graça:** o caderno cobre **<!--@mapa-linhas-com-ensaio-->41<!--/--> das <!--@linhas-do-mapa-->365<!--/--> linhas
+(<!--@mapa-pct-linhas-com-ensaio-->11,2<!--/-->%)**. As outras <!--@mapa-linhas-sem-ensaio-->324<!--/--> são inferência de código. Antes de gastar leitura,
 saiba que o lastro empírico está concentrado em 10% do mapa.
 
 ---
@@ -272,7 +272,7 @@ for x in csv.DictReader(open("docs/data/ensaios.csv", encoding="utf-8")):
 ```
 
 **A tabela cabo x rádio inteira, que cabe em 3.447 caracteres** (medido rodando
-o trecho abaixo em 22/08/2026)**:** só **<!--@mapa-divergem-aciona-->42<!--/--> das <!--@linhas-do-mapa-->364<!--/--> linhas** têm
+o trecho abaixo em 22/08/2026)**:** só **<!--@mapa-divergem-aciona-->42<!--/--> das <!--@linhas-do-mapa-->365<!--/--> linhas** têm
 `cabo_aciona != radio_aciona`. O mapa paga 26 colunas espelhadas em todas as 308
 para uma distinção que existe em <!--@mapa-pct-divergem-aciona-->11,5<!--/-->% das linhas.
 
@@ -310,7 +310,7 @@ esteja o documento onde ele aparece.
 
 **Termos que ainda colidem — não invente a resposta, é decisão de produto:**
 
-- `transporte` = `ambos` **ou** `cabo+rádio` (<!--@mapa-transporte-ambos-->44<!--/--> e <!--@mapa-transporte-cabo-radio-->115<!--/--> linhas, mesmo sentido). A
+- `transporte` = `ambos` **ou** `cabo+rádio` (<!--@mapa-transporte-ambos-->44<!--/--> e <!--@mapa-transporte-cabo-radio-->116<!--/--> linhas, mesmo sentido). A
   coluna não tem domínio declarado, então o portão não vê. Não filtre por essa coluna.
 - `provado_por` (mapa, <!--@mapa-com-provado-por-->87<!--/--> linhas:
   `aparelho` <!--@mapa-provado-aparelho-->45<!--/-->, `fonte-do-driver`
@@ -356,7 +356,7 @@ Um esqueleto que parecesse completo seria pior que nenhum. **Vá à prosa quando
 - a célula tem grau forte (**<!--@celulas-grau-forte-->48<!--/--> células**) — a ressalva é onde mora a condição
   sob a qual a prova vale;
 - a linha tem ensaio no caderno (**<!--@mapa-linhas-com-ensaio-->41<!--/--> linhas**) — o caderno tem o "como";
-- a linha tem `nota` (**<!--@mapa-com-nota-->286<!--/--> linhas**) — é onde ficam as notas datadas, e a regra
+- a linha tem `nota` (**<!--@mapa-com-nota-->287<!--/--> linhas**) — é onde ficam as notas datadas, e a regra
   da casa é que **decisão medida não se apaga**;
 - os dois lados divergem (**<!--@mapa-divergem-aciona-->42<!--/--> linhas**) — leia `assimetria_declarada`, ou saiba
   que a coluna está vazia em <!--@mapa-divergem-sem-declarar-->3<!--/--> dessas linhas.
