@@ -670,8 +670,7 @@ class ServicoDeAcessivel:
         return modo_do_servico(self._daemon)
 
     def abrir(self, pedido: acessivel.Pedido) -> bool:
-        """Abre o par com o mapa de ``pedido`` (o motor que já existe troca); ``False`` sem par.
-        Com a suspensão que o usuário pediu, aceita sem abrir: o laço abre o par na volta."""
+        """Abre o par de ``pedido`` (o que existe troca); ``False`` sem par; suspenso, só aceita."""
         daemon = self._daemon
         if _suspenso_pelo_usuario(daemon):
             return True
@@ -690,9 +689,8 @@ class ServicoDeAcessivel:
 
 
 def atender_a_acessivel(daemon: Any, pronto: bool) -> None:
-    """No começo do tique: o laço diz se atende ao pedido de uma mão (não na pausa, na carência
-    nem na suspensão que o usuário pediu, que guarda o pedido para a volta), e o Modo Nativo ou o
-    Steam Input derrubam o pedido que valia."""
+    """No começo do tique: o laço atende ao pedido de uma mão fora da pausa, da carência e da
+    suspensão do usuário (que o guarda), e o Modo Nativo ou o Steam Input derrubam o que valia."""
     mesa = acessivel.ACESSIVEL
     mesa.atender(pronto and not _suspenso_pelo_usuario(daemon))
     if mesa.dono() is not None and _o_modo_cala(daemon):
