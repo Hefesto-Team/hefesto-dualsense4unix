@@ -146,6 +146,7 @@ ESCREVEM = {
     "gravar_a_marca",
     "mapear_gravar",
     "anotar_sem_resposta",
+    "buscar_o_perfil_da_comunidade",
 
 }
 

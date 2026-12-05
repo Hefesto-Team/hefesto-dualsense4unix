@@ -2308,7 +2308,7 @@ def recarregar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
 FRASE_SEM_JOGO_DA_STEAM = "Escolha o perfil de um jogo da Steam"
 
 
-@gesto("10-perfis.html", "comunidade")
+@gesto("10-perfis.html", "comunidade", grava="buscar_o_perfil_da_comunidade")
 def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """«Da comunidade», no menu do Importar: o perfil da comunidade do jogo do editor."""
     from hefesto_dualsense4unix.profiles.loader import load_profile
