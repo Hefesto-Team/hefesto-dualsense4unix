@@ -469,10 +469,12 @@ def _fontes_do_sim(fontes: list[str]) -> list[str]:
 
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     """O que alarga o alcance da extensão sem ser permissão: cada comando aberto fora da
-    caixa, cada porta de cada lado, o fixador e cada fonte do leitor e do fixador."""
+    caixa, cada porta de cada lado, o fixador e cada fonte do leitor, do fixador e do
+    configurador."""
     lancador = manifesto.lancador or {}
     fixador = lancador.get("fixador")
-    blocos = [b for b in (lancador.get("leitor"), fixador) if isinstance(b, dict)]
+    blocos = [b for b in (lancador.get("leitor"), fixador, lancador.get("configurador"))
+              if isinstance(b, dict)]
     portas = manifesto.portas or Portas()
     executar = fixador.get("executar") if isinstance(fixador, dict) else None
     return [

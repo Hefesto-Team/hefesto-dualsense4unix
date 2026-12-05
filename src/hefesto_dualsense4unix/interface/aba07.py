@@ -140,7 +140,7 @@ _O_MAIS = re.compile(
     r'(<button class="ext-mais"[^>]*data-v="([^"]+)"[^>]*>\u22ee</button>)(?!<div class="ext-menu)')
 
 
-_SEM_ATUALIZAR = {e.chave: e.sem_atualizar for e in exp.EXTENSOES}
+_DO_MENU = {e.chave: e for e in exp.EXTENSOES}
 
 
 def _menu_do_mais(html, classe):
@@ -148,7 +148,7 @@ def _menu_do_mais(html, classe):
     novo, quantas = _O_MAIS.subn(
         lambda m: (f'{m.group(1)}\n            <div class="ext-menu {classe}" '
                    f'data-menu="{m.group(2)}">'
-                   f'{exp.menu_html(m.group(2), sem_atualizar=_SEM_ATUALIZAR.get(m.group(2), ""))}'
+                   f'{exp.menu_html(m.group(2), sem_atualizar=_DO_MENU[m.group(2)].sem_atualizar, movimento=_DO_MENU[m.group(2)].movimento)}'
                    f'</div>'), html)
     if quantas != len(exp.EXTENSOES):
         raise SystemExit(f"ERRO: achei {quantas} «⋮» e são {len(exp.EXTENSOES)} extensões")

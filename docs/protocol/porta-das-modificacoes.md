@@ -45,7 +45,7 @@ frase e aponta a seção que o explica.
 | `aparelhos_acoes` | as ações de cada aparelho | «As ações, os aparelhos e o controle livre» |
 | `aparelhos_controles` | os controles que só um aparelho tem | «As ações, os aparelhos e o controle livre» |
 | `pagina` | a página própria da extensão | «A página da extensão» |
-| `lancador` | o lançador de jogos: rótulo, comandos, janelas, leitor e fixador | «O bloco `lancador` do manifesto» |
+| `lancador` | o lançador de jogos: rótulo, comandos, janelas, leitor, fixador e configurador | «O bloco `lancador` do manifesto» |
 | `tema` | o tema da interface | «A extensão de tema» |
 | `aparelhos` | os aparelhos USB e HID que entram na caixa | «Os aparelhos da caixa (o que o manifesto declara)» |
 | `portas` | as portas de rede da caixa | «As portas da caixa com rede (o que o manifesto declara)» |
@@ -642,7 +642,7 @@ mais velho responde `-32601` ao método e recusa o manifesto que pede a permiss�
 «permissão desconhecida»; a extensão mostra a frase.
 
 Cada `lancador.comandos`, cada porta de `portas` (dos dois lados, pelo número), o `fixador.executar`, cada
-`fontes` do leitor e do fixador e o `atalhos_dos_jogos` são linhas do «sim», como as permissões. O registro guarda os aceitos
+`fontes` do leitor, do fixador e do configurador e o `atalhos_dos_jogos` são linhas do «sim», como as permissões. O registro guarda os aceitos
 (`alcances_aceitos`): a versão que acrescenta um deles desliga até o «sim» de novo, e a atualização sozinha a deixa
 esperando o «Atualizar». O «sim» gravado antes dessas linhas ganha, uma vez só, as do manifesto instalado.
 
@@ -663,6 +663,7 @@ frase, o manifesto em que falta um deles ou cujo bloco não serve. O bloco aceit
 - `titulo_do_jogo`: a expressão (`re.search`) que o `titulo_do_jogo` de cada jogo tem de casar;
 - `leitor`: o leitor da biblioteca, abaixo;
 - `fixador`: como fixar o Proton dos jogos do lançador, abaixo.
+- `configurador` (desde 05/12/2026): como ligar o movimento e o toque do controle no emulador, abaixo.
 - `atalhos_dos_jogos` (desde 29/11/2026): `true` pede ao Hefesto o atalho de menu de cada jogo instalado, abaixo.
   Só vale com o `leitor` e os `comandos`; outro valor recusa o manifesto. Não é o `atalhos` (a lista de nomes do
   `.desktop` do próprio lançador).
@@ -781,6 +782,24 @@ dele, quando está instalado na Steam) e `HEFESTO_PROTON_TARBALL` (o tarball con
 imprime `{"fixados": N, "fora": [{"nome": …, "porque": …}]}`: `fixados` conta as escolhas reescritas, e cada
 item de `fora` é um jogo que ele não fixou, que a aba Lançadores mostra no cartão do lançador com o porquê.
 Sem fixador, os jogos que o leitor diz noutro Proton aparecem ali como fora do Proton fixado.
+
+### O configurador no manifesto
+
+O emulador que lê o servidor DSU do Hefesto (o Dolphin, o Azahar) só recebe o giro e o toque do controle com a
+configuração do emulador apontada para o servidor, e quem sabe o formato do arquivo é a extensão, pelo
+`lancador.configurador` (D-0512-O-EMULADOR-SE-CONFIGURA-PELO-MENU-DA-EXTENSAO). O ⋮ da extensão ligada que o
+declara ganha «Ligar movimento e toque», logo depois do «Atualizar»; ligado, o mesmo item vira «Desfazer movimento e
+toque». Com o emulador aberto (um processo deste lar com o nome de um dos `comandos`), o item fica apagado, com a
+dica «Feche o <rótulo> antes», e o clique recusa sem rodar nada. O Hefesto o roda na caixa do fixador, sem rede,
+com a `HOME` só das `fontes`, graváveis; o «sim» da extensão lista as `fontes` do configurador:
+
+- `executar` e `prazo_s`: como no leitor;
+- `fontes` (exigido): a pasta de configuração do emulador, relativa à `HOME`, até 16.
+
+O ambiente traz `HEFESTO_CONFIGURADOR` (`estado`, `ligar` ou `desfazer`) e `HEFESTO_DSU_PORTA` (a porta do servidor
+DSU do `maquina.json`). O configurador imprime `{"aplicado": bool}`, depois da ação. A cópia do que estava lá é dele:
+o `ligar` a guarda uma vez, e o `desfazer` a devolve. O jogador N do Hefesto é o slot N-1 do servidor, em qualquer
+modo do controle, no cabo e no rádio.
 
 Os lançadores que eram de fábrica e saíram em 19/10/2026 (o Lutris, o RetroArch, o Dolphin e o mGBA)
 estão em `mods/viraram_extensao.json`, com o endereço do repositório de cada um; o Azahar e o KytyPS5
