@@ -109,7 +109,7 @@ async def test_battery_debounce_dispara_no_primeiro_read():
     run_task = asyncio.create_task(daemon.run())
 
     first = await asyncio.wait_for(queue.get(), timeout=1.0)
-    assert first == 80
+    assert first["pct"] == 80
 
     await asyncio.sleep(0.05)
     daemon.stop()
@@ -140,10 +140,10 @@ async def test_battery_dispara_quando_delta_pct():
     run_task = asyncio.create_task(daemon.run())
 
     first = await asyncio.wait_for(queue.get(), timeout=1.0)
-    assert first == 80
+    assert first["pct"] == 80
 
     second = await asyncio.wait_for(queue.get(), timeout=2.0)
-    assert second == 79
+    assert second["pct"] == 79
 
     daemon.stop()
     await run_task
