@@ -199,6 +199,9 @@ FORA_DA_ARVORE: dict[tuple[str, str], str] = {
     ("*", "atualizacoes-confirmar-o-reinicio"):
         "o «Reiniciar» da pergunta pede o reinício ao logind (`systemctl reboot`): o perigo é o "
         "computador reiniciar, e isso não é chamada de função do produto",
+    ("*", "atualizacoes-pagina"):
+        "a versão da linha abre no navegador, pelo `xdg-open`, a página da versão que a "
+        "conferência traz: nada do produto muda, mas uma janela nasce na tela de quem usa",
     ("*", "voltar-a-anterior"):
         "volta a peça pelo passo `voltar` do registro do atualizador (Proton, MangoHud, umu, "
         "Python, kernel), que a árvore não alcança pelo nome: é campo de um `Peca`",
