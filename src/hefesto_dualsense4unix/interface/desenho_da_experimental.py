@@ -3603,7 +3603,7 @@ LIGAS_DO_DESENHO: dict[str, Liga] = {
 }
 ESTADO_DA_CONEXAO_DO_DESENHO: dict[str, Any] = {
     **ESTADO_DOS_GERIDOS_DO_DESENHO,
-    "acoes": {"copiar_p1": "ctl-1a2b3c4d5e"},  # (noqa-acento)
+    "acoes": {"copiar_p1": "Código 4821-7305"},  # (noqa-acento)
     "conexoes": [  # (noqa-acento)
         *ESTADO_DO_DESENHO["conexoes"][:1],  # (noqa-acento)
         {"id": "bt", "tipo": "Bluetooth", "transporte": "bluetooth", "estado": "ligado",
