@@ -1254,3 +1254,15 @@ def test_um_tipo_que_nao_le_nao_cala_os_outros(
             await _parar(tarefa)
 
     _correr(cenario)
+
+
+def test_o_mudo_do_pactl_tem_um_leitor_so() -> None:
+    """O ``Mute: yes|no`` do `pactl` se lê só pelo ``porta_do_som.muted_de_saida``."""
+    src = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
+    dono = src / "integrations" / "porta_do_som.py"
+    outros = [
+        str(p.relative_to(src))
+        for p in sorted(src.rglob("*.py"))
+        if p != dono and 'endswith("yes")' in p.read_text(encoding="utf-8")
+    ]
+    assert not outros, f"leitura do mudo fora do porta_do_som.muted_de_saida: {outros}"

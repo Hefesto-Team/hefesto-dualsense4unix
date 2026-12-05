@@ -5,7 +5,7 @@
       "data": "2026-12-05",
       "nota": "828 linhas de comentário e 52895 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53725,
+      "piso": 53723,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -29,7 +29,7 @@
         "app/draft_config.py": 197,
         "app/gui_prefs.py": 43,
         "app/ipc_bridge.py": 425,
-        "app/mic_monitor.py": 74,
+        "app/mic_monitor.py": 72,
         "app/telas/vibracao.py": 211,
         "app/textos_de_aplicacao.py": 72,
         "app/tray.py": 64,
@@ -101,7 +101,7 @@
         "daemon/subsystems/vibracao_do_jogo.py": 46,
         "daemon/udp_server.py": 67,
         "integrations/a_roupa_do_jogo.py": 64,
-        "integrations/alto_falante_bt.py": 543,
+        "integrations/alto_falante_bt.py": 544,
         "integrations/apelido_do_dongle.py": 135,
         "integrations/api_de_entrada.py": 88,
         "integrations/ar_do_adaptador.py": 111,
@@ -155,7 +155,7 @@
         "integrations/plano_de_radio.py": 95,
         "integrations/ponte_escada.py": 204,
         "integrations/ponte_tentativa.py": 221,
-        "integrations/porta_do_som.py": 129,
+        "integrations/porta_do_som.py": 130,
         "integrations/prontuario_dos_jogos.py": 162,
         "integrations/proton_pin.py": 344,
         "integrations/qualificar_proton.py": 58,
@@ -193,7 +193,7 @@
         "interface/arranjo_desta_maquina.py": 65,
         "interface/calibracao_das_entradas.py": 97,
         "interface/calibrar.py": 118,
-        "interface/cartao_do_controle.py": 239,
+        "interface/cartao_do_controle.py": 237,
         "interface/conexoes.py": 61,
         "interface/desenho_da_experimental.py": 427,
         "interface/desenho_dos_lancadores.py": 363,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o motivo do configurador que não pode aplicar (Configurado com aplicado e motivo) chega ao ⋮ dos lançadores, sprint O-EMULADOR-JA-VEM-CONFIGURADO-01",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
