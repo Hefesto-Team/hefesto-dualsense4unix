@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import re
 import sys
@@ -213,6 +214,41 @@ class Arvore:
                 self._texto[p] = ""
         return self._texto[p]
 
+    def donos_de_fora(self, nome: str) -> list[str]:
+        """Os módulos de fora do lado HTML que DEFINEM ``nome``, e que o lado HTML não importa.
+
+        É a pergunta da regra 9 (A-FALTA-NO-HTML-NAO-VIGIA-NOME-DO-OUTRO-LADO-01): o nome que só um
+        módulo que a interface não importa define nunca aparece no HTML por uma implementação dele.
+        """
+        if not hasattr(self, "_definidos"):
+            self._definidos: dict[str, set[str]] = {}
+            for p in sorted((RAIZ / "src").rglob("*.py")):
+                rel = str(p.relative_to(RAIZ))
+                if rel.startswith(SO_HTML) or rel in COMPARTILHADOS or "__pycache__" in p.parts:
+                    continue
+                try:
+                    arvore = ast.parse(self.texto(p))
+                except SyntaxError:
+                    continue
+                for no in arvore.body:
+                    if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                        nomes = [no.name]
+                    elif isinstance(no, ast.Assign):
+                        nomes = [a.id for a in no.targets if isinstance(a, ast.Name)]
+                    elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
+                        nomes = [no.target.id]
+                    else:
+                        continue
+                    for n in nomes:
+                        self._definidos.setdefault(n, set()).add(rel)
+            self._importados = "\n".join(self.texto(p) for p in self.html if p.suffix == ".py")
+        donos = []
+        for rel in sorted(self._definidos.get(nome, ())):
+            modulo = rel.removeprefix("src/").removesuffix(".py").replace("/", ".")
+            if modulo not in self._importados and self.usa(nome, self.html) is None:
+                donos.append(rel)
+        return donos
+
     def quantas_linhas(self, p: Path) -> int:
         if p not in self._linhas:
             self._linhas[p] = self.texto(p).count("\n") + 1
@@ -389,6 +425,14 @@ def conferir(linhas: list[dict[str, str]], arvore: Arvore) -> list[str]:
                     f"    O CSV diz {l['veredito']}: ou a feature saiu do HTML, ou o sinal mudou de nome.\n"
                     "    Confira a feature e atualize a linha — não troque o sinal por outro que só passe.")
         else:
+            cabeca = re.fullmatch(r"([A-Za-z_]\w*)(?:\.[A-Za-z_]\w*)*", sinal)
+            donos = arvore.donos_de_fora(cabeca[1]) if cabeca else []
+            if donos and (cabeca[1] == sinal or cabeca[1][:1].isupper()):
+                falhas.append(
+                    f"sinal-de-outro-lado: {onde}\n"
+                    f"    o sinal {sinal!r} é nome de {', '.join(donos)}, que o lado HTML não importa.\n"
+                    "    Uma implementação HTML com outro nome nunca o faz aparecer, e a régua fica cega\n"
+                    "    (o medidor do microfone, 05/12/2026). Vigie a peça que a página teria.")
             apareceu = arvore.usa(sinal, arvore.html)
             if apareceu is not None:
                 falhas.append(
