@@ -279,6 +279,47 @@ def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
     assert ".radio .ar-legenda button.a-vista{display:flex}" in texto
 
 
+PAIRA_NO_CANAL_E_NO_ICONE = r"""
+(function(){
+  const espera = window.setTimeout;
+  window.setTimeout = function(f){ f(); return 1; };
+  const r = document.getElementById('cx8-3'); if (r) r.checked = true;
+  document.getElementById('rd-secao').open = true;
+  const ve = (el) => { if (!el) return false; el.getAnimations().forEach(a => a.finish());
+    const c = getComputedStyle(el), q = el.getBoundingClientRect();
+    return c.display !== 'none' && c.visibility !== 'hidden' && +c.opacity > 0 && q.width > 0; };
+  const paira = (el) => { const q = el.getBoundingClientRect();
+    for (const tipo of ['mouseover', 'mousemove'])
+      el.dispatchEvent(new MouseEvent(tipo, {bubbles: true, clientX: q.left + 1,
+                                             clientY: q.top + 1}));
+    return {dica: window.__hefDica.texto(),
+            balao: ve(document.querySelector('.radio .ar-balao'))}; };
+  const linha = document.querySelector('.radio .ar-linha[data-tira]');
+  const fora = {canal: paira(linha.querySelector('.ar-faixa i.p')),
+                icone: paira(linha.querySelector('.ar-rot'))};
+  window.setTimeout = espera;
+  return JSON.stringify(fora);
+})()
+"""
+
+
+def test_b6_a_dica_do_canal_e_o_balao_de_quem_tira_nao_abrem_juntos() -> None:
+    """No canal perdido, a dica da casa (o trecho e a origem do voto de 04/12) abre e o balão
+    «… tira N canais» se esconde enquanto a dica está aberta. Antes, os dois abriam juntos e a dica
+    cobria o balão. Fora do canal, o balão segue aceso (05/12/2026, segunda conferência do
+    conexoes-0412).
+    MORDIDA (05/12/2026, md5 conferido): sem a linha `.pistas:has(… i[aria-describedby~="hef-dica"])
+    .ar-balao` no mockup 08, o balão segue visível sob a dica do canal → reprova."""
+    from hefesto_dualsense4unix.interface.hefesto_vivo import DICA_DA_CASA
+    from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
+
+    f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=DICA_DA_CASA,
+                   mede=PAIRA_NO_CANAL_E_NO_ICONE)
+    assert "perdido para" in f["canal"]["dica"] and "(canais " in f["canal"]["dica"], f
+    assert f["canal"]["balao"] is False, f
+    assert f["icone"]["balao"] is True, f
+
+
 def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:
     """Prova da D-0212-OS-CULPADOS-SE-ACENDEM-SOB-O-MOUSE-E-O-DESCOBRIR-A-FAIXA-E-UM-FLUXO."""
     passos = [chave for chave, _ in receptor_sem_fio.TRILHA_DOS_PASSOS]
