@@ -202,7 +202,8 @@ def _paginas() -> list[pathlib.Path]:
 
 
 def test_o_direcional_nunca_pula_a_caixa_da_frente(navegador: Any) -> None:
-    """Prova da D-2210-O-DIRECIONAL-NAO-PULA-A-CAIXA-DA-FRENTE."""
+    """Prova da D-2210-O-DIRECIONAL-NAO-PULA-A-CAIXA-DA-FRENTE; a caixa fora da vista e de outra
+    lista não está à frente (D-0512-A-LISTA-ROLA-O-MINIMO-ATE-A-CAIXA)."""
     pulos: list[str] = []
     for pagina in _paginas():
         pg = _abrir(navegador, pagina)
@@ -219,6 +220,8 @@ def test_o_direcional_nunca_pula_a_caixa_da_frente(navegador: Any) -> None:
                         continue
                     frente_escolhida, _ = _frente_e_faixa(a, caixas[j], direcao)
                     for k, b in enumerate(caixas):
+                        if not (b.aparece or (b.rolo and b.rolo == a.rolo)):
+                            continue
                         frente, cobre = _frente_e_faixa(a, b, direcao)
                         if k not in (i, j) and cobre and 0.5 < frente < frente_escolhida - 0.5:
                             pulos.append(f"{pagina.name} [{pref or '-'}] {a.endereco} "

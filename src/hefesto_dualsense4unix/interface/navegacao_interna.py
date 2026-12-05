@@ -60,14 +60,35 @@ class Caixa:
     altura: float
     tipo: str = ""
     dono: str = ""
+    vista: tuple[float, float, float, float] | None = None
+    rolo: str = ""
 
     @property
     def centro(self) -> tuple[float, float]:
         return self.x + self.largura / 2, self.y + self.altura / 2
 
+    @property
+    def aparece(self) -> bool:
+        """Algum pedaço da caixa está à vista (a lista que rola não a escondeu inteira)."""
+        return self.vista is None or (self.vista[2] > 0 and self.vista[3] > 0)
+
     def contem(self, px: float, py: float) -> bool:
         return (self.x <= px <= self.x + self.largura
                 and self.y <= py <= self.y + self.altura)
+
+    def contem_na_vista(self, px: float, py: float) -> bool:
+        """O ponto cai no pedaço que se vê (a caixa inteira, sem lista que a corte)."""
+        if self.vista is None:
+            return self.contem(px, py)
+        x, y, w, h = self.vista
+        return w > 0 and h > 0 and x <= px <= x + w and y <= py <= y + h
+
+    @property
+    def centro_na_vista(self) -> tuple[float, float]:
+        if self.vista is None:
+            return self.centro
+        x, y, w, h = self.vista
+        return x + w / 2, y + h / 2
 
 
 def abas_da_volta(paginas: Iterable[str]) -> tuple[str, ...]:
@@ -93,24 +114,24 @@ def aba_seguinte(pagina: str, passo: int, abas: Sequence[str],
 def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | None:
     """O índice da caixa mais perto de ``atual`` naquela direção, pela geometria.
 
-    Entra quem está do lado pedido (o centro além do centro de agora); vence
-    o menor passo no eixo da direção somado ao dobro do desvio no outro eixo,
-    e, no empate, o mais alinhado de centro a centro. O desvio é de borda a
-    borda, zero quando as caixas se cobrem no outro eixo: a caixa da frente, na
-    faixa da de agora, nunca é pulada (a lista larga sob o interruptor estreito).
-    Sem seleção, a primeira da leitura (de cima para baixo, da esquerda para a direita).
+    Entra quem está do lado pedido (o centro além do centro de agora); vence o menor passo no
+    eixo da direção somado ao dobro do desvio de borda a borda no outro eixo (zero quando se
+    cobrem: a caixa da frente nunca é pulada) e, no empate, a mais alinhada. Sem seleção, a
+    primeira da leitura que aparece. A caixa que a lista rolou para fora da vista só se alcança
+    de dentro da mesma lista (o ``rolo``), e a página rola até a caixa escolhida
+    (``D-0512-A-LISTA-ROLA-O-MINIMO-ATE-A-CAIXA``).
     """
     if not caixas:
         return None
     if atual is None or not 0 <= atual < len(caixas):
-        return min(range(len(caixas)),
-                   key=lambda i: (caixas[i].y, caixas[i].x))
+        vistas = [i for i, c in enumerate(caixas) if c.aparece] or list(range(len(caixas)))
+        return min(vistas, key=lambda i: (caixas[i].y, caixas[i].x))
     a = caixas[atual]
     ax, ay = a.centro
     melhor: tuple[float, float] | None = None
     escolhido: int | None = None
     for i, c in enumerate(caixas):
-        if i == atual:
+        if i == atual or not (c.aparece or (c.rolo and c.rolo == a.rolo)):
             continue
         cx, cy = c.centro
         if direcao in ("cima", "baixo"):
@@ -130,14 +151,15 @@ def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | N
 
 
 def sob_o_dedo(caixas: Sequence[Caixa], px: float, py: float) -> int | None:
-    """A caixa sob o ponto; sem nenhuma, a de centro mais perto."""
-    if not caixas:
+    """A caixa que se vê sob o ponto; sem nenhuma, a que se vê de centro mais perto. A caixa que
+    a lista escondeu não conta, nem o pedaço cortado de uma que aparece."""
+    vistas = [i for i, c in enumerate(caixas) if c.aparece]
+    if not vistas:
         return None
-    for i, c in enumerate(caixas):
-        if c.contem(px, py):
+    for i in vistas:
+        if caixas[i].contem_na_vista(px, py):
             return i
-    return min(range(len(caixas)),
-               key=lambda i: math.dist(caixas[i].centro, (px, py)))
+    return min(vistas, key=lambda i: math.dist(caixas[i].centro_na_vista, (px, py)))
 
 
 def ponto_do_dedo(inputs: Mapping[str, Any] | None) -> tuple[float, float] | None:
@@ -306,6 +328,7 @@ class Selecoes:
     """
 
     _de: dict[str, _Selecao] = field(default_factory=dict)
+    _andou: str = ""
 
     def de(self, uniq: str) -> str:
         sel = self._de.get(uniq)
@@ -400,6 +423,7 @@ class Selecoes:
             else:
                 indice = vizinho(caixas, atual, ato.direcao)
             if indice is not None:
+                self._andou = uniq
                 if sel.dentro and atual is not None and caixas[atual].tipo == LISTA_DE_GESTO:
                     ops.append({"op": "desmarcar", "endereco": caixas[atual].endereco})
                 elif sel.dentro and atual is not None and caixas[atual].tipo == ORDEM:
@@ -409,10 +433,15 @@ class Selecoes:
 
     def molduras(self, pref_de: Mapping[str, str],
                  cor_de: Mapping[str, str]) -> list[dict[str, Any]]:
-        """O que a página desenha: a moldura de cada seleção, na cor do plástico."""
+        """O que a página desenha: a moldura de cada seleção, na cor do plástico.
+
+        A de quem andou por último leva ``rolar``, uma vez: a lista rola o mínimo para mostrá-la
+        inteira, e a moldura de outro controle que ficou fora da vista some até a lista voltar.
+        """
+        andou, self._andou = self._andou, ""
         return [
             {"endereco": sel.endereco, "pref": pref_de.get(uniq, ""),
-             "cor": cor_de.get(uniq, ""), "dentro": sel.dentro}
+             "cor": cor_de.get(uniq, ""), "dentro": sel.dentro, "rolar": uniq == andou}
             for uniq, sel in sorted(self._de.items(), key=lambda kv: pref_de.get(kv[0], ""))
             if sel.endereco
         ]
@@ -432,11 +461,15 @@ def caixas_do_leiaute(leiaute: Mapping[str, Any], pref: str) -> list[Caixa]:
         dono = str(c.get("dono") or "")
         if dono and dono != pref:
             continue
+        vista = (None if c.get("vw") is None else
+                 (float(c.get("vx") or 0), float(c.get("vy") or 0),
+                  float(c.get("vw") or 0), float(c.get("vh") or 0)))
         caixas.append(Caixa(
             endereco=str(c.get("endereco") or ""),
             x=float(c.get("x") or 0), y=float(c.get("y") or 0),
             largura=float(c.get("w") or 0), altura=float(c.get("h") or 0),
-            tipo=str(c.get("tipo") or ""), dono=dono))
+            tipo=str(c.get("tipo") or ""), dono=dono, vista=vista,
+            rolo=str(c.get("rolo") or "")))
     return [c for c in caixas if c.endereco]
 
 
