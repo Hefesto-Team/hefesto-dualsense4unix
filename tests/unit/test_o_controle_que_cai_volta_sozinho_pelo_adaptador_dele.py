@@ -288,7 +288,10 @@ def _o_bluetoothd_recomeca(mundo: _Radio, dono: bd.DonoVivo, *derrubados: str) -
 def test_o_bluetoothd_que_recomeca_religa_so_quem_estava_aqui(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
-    """O AZUL é pareado aqui e está em outro host: o ``Connect`` daqui o tiraria de lá."""
+    """O AZUL é pareado aqui e está em outro host: o ``Connect`` daqui o tiraria de lá.
+
+    D-0412-O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU.
+    """
     mundo.pareado(SALA, VERMELHO, conectado=True)
     mundo.pareado(QUARTO, AZUL, conectado=False)
     central = _central(dono, mundo, relogio)
@@ -383,7 +386,10 @@ def test_quem_saiu_antes_do_evento_nao_e_chamado_pelo_radio(
 def test_o_daemon_que_sobe_nao_chama_e_a_faxina_chama_a_queda(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
-    """O daemon que sobe não sabe quem este PC perdeu: na dúvida, não chama (D-2511)."""
+    """O daemon que sobe não sabe quem este PC perdeu: na dúvida, não chama.
+
+    D-0412-O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU, sobre a D-2511.
+    """
     mundo.pareado(SALA, VERMELHO, conectado=False)
     mundo.pareado(QUARTO, AZUL, conectado=True)
     central = _central(dono, mundo, relogio)
