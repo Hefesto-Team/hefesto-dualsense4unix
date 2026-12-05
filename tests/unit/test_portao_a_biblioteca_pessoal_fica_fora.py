@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -176,17 +177,29 @@ def test_a_revisao_e_medida_pelo_que_o_git_guarda(repo: Path, lista: Path, tmp_p
     assert "docs/nota.md:1: título vedado nº 2" in r.stdout
 
 
-def test_a_divida_declarada_avisa_e_a_divida_morta_reprova(
-    repo: Path, lista: Path, tmp_path: Path
+def test_o_registro_de_decisoes_nao_tem_divida_e_a_divida_declarada_avisa_ate_morrer(
+    repo: Path, lista: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _escreve(repo, "docs/data/decisoes-de-produto.csv", "Pássaro Azul Distante\n")
     r = _roda(repo, "--lista", str(lista), env=_ambiente(tmp_path))
-    assert r.returncode == 0, r.stdout
-    assert "dívida declarada" in r.stdout
-    _escreve(repo, "docs/data/decisoes-de-produto.csv", "Jogo Fictício A\n")
-    morta = _roda(repo, "--lista", str(lista), env=_ambiente(tmp_path))
-    assert morta.returncode == 1
-    assert "docs/data/decisoes-de-produto.csv: dívida morta" in morta.stdout
+    assert r.returncode == 1, r.stdout
+    assert "docs/data/decisoes-de-produto.csv:1: título vedado nº 1" in r.stdout
+    especificacao = importlib.util.spec_from_file_location("portao_da_biblioteca", PORTAO)
+    assert especificacao and especificacao.loader
+    portao = importlib.util.module_from_spec(especificacao)
+    especificacao.loader.exec_module(portao)
+    monkeypatch.setattr(portao, "DIVIDA", {"docs/nota.csv": "uma cura de mentira"})
+    monkeypatch.chdir(repo)
+    for chave, valor in _ambiente(tmp_path).items():
+        monkeypatch.setenv(chave, valor)
+    vedados = portao.Vedados(list(VEDADOS))
+    _escreve(repo, "docs/nota.csv", "Pássaro Azul Distante\n")
+    erros, avisos = portao.medir(None, vedados, [])
+    assert not [e for e in erros if "docs/nota.csv" in e], erros
+    assert any("dívida declarada" in a for a in avisos), avisos
+    _escreve(repo, "docs/nota.csv", "Jogo Fictício A\n")
+    erros, _ = portao.medir(None, vedados, [])
+    assert "docs/nota.csv: dívida morta (não traz mais título vedado): tire-a do DIVIDA" in erros
 
 
 def test_o_ramo_que_o_push_leva_e_medido_pelo_nome(repo: Path, lista: Path, tmp_path: Path) -> None:
