@@ -440,12 +440,7 @@ def chips_da_fita(mesa: list[dict[str, Any]]) -> str:
 
 
 def chips_de_quem_navega(lugares: list[dict[str, Any]], escolhido: str = "") -> str:
-    """O «Para» da Acessibilidade: um chip por controle ligado, pela cor do plástico.
-
-    ``lugares`` são os conectados (``pref``, ``uniq``, ``cor``, ``nome``); aceso o de
-    ``escolhido`` (o ``uniq``), ou o primário, ou o primeiro. O clique (``ac-quem``) escolhe de
-    quem é a janela (D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE).
-    """
+    """O «Para»: um chip por controle ligado, aceso o ``escolhido`` (o primário, sem ele)."""
     monta = _monta()
     if not lugares:
         return ""
@@ -943,8 +938,7 @@ DICA_DA_TRAVA = "Travar navegação: os controles deixam de mexer na janela do H
 
 
 def dica_da_trava(maquina: Any = None) -> str:
-    """A dica do cadeado: o que ele faz e, se algum gesto do PS faz a trava, qual (a tabela dos
-    gestos é a fonte, ``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``)."""
+    """A dica do cadeado: o que ele faz e qual gesto do PS faz a trava, pela tabela dos gestos."""
     perfil._com_o_src()
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
@@ -1889,7 +1883,7 @@ def ac_abre(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
 
 @gesto("06-navegacao.html", "ac-padrao")
 def ac_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Voltar ao padrão»: o rascunho do «Para» vira o de fábrica; vale só no «Guardar»."""
+    """«Voltar ao padrão»: o rascunho do «Para» vira o de fábrica."""
     rascunho = _rascunho(ctx)
     rascunho.clear()
     rascunho.update({k: list(v) if isinstance(v, list) else v
@@ -2008,13 +2002,10 @@ def _em_todo_perfil(ctx: Contexto, p: Any, mudou: dict[str, dict[str, Any]], uni
 
 @gesto("06-navegacao.html", "ac-guarda", grava="perfil.ativacao.set")
 def ac_guarda(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Guardar»: o rascunho de cada controle mexido vai ao padrão do computador ou à peça dele.
+    """«Guardar»: a diferença do rascunho de cada controle mexido, com o «Em todo perfil» dele.
 
-    Só a diferença sai, controle a controle, com o «Em todo perfil» de cada um: aceso, as duas
-    seções vão ao padrão do computador (`_em_todo_perfil`); apagado, ao `perfil.ativacao.set` e ao
-    `perfil.analogicos.set` da peça dele no perfil ativo. O giroscópio vai ao `mira.set` dele.
-    Todas as seções são validadas pelo modelo do perfil ANTES de gravar a primeira, e os
-    rascunhos só somem quando tudo foi guardado.
+    Aceso, vai ao padrão do computador (`_em_todo_perfil`); apagado, à peça dele no perfil ativo.
+    O giroscópio vai ao `mira.set` dele. Tudo se valida antes de gravar o primeiro.
     """
     from hefesto_dualsense4unix.profiles.schema import (
         ProfileAnalogicosConfig,

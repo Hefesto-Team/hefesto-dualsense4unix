@@ -1569,7 +1569,7 @@ NAV_INSTALAR = r"""
           const convite = tag === 'select' && !!c.el.options[0] && c.el.options[0].value === '';
           const marcavel = tag === 'label' ? alvo_do_rotulo(c.el) : c.el;
           const radio = !!marcavel && marcavel.tagName === 'INPUT' && marcavel.type === 'radio';
-          const tipo = radio ? 'radio' : tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
+          const tipo = radio ? 'uma-de' : tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
             : (tag === 'input' && c.el.type === 'range') ? 'trilho'
             : c.el.matches(ORDEM) ? 'ordem' : '';
           return {endereco: c.endereco, x: r.left, y: r.top, w: r.width, h: r.height,

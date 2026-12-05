@@ -194,6 +194,8 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "ac-escopo": "diz se o Guardar da Acessibilidade escreve no perfil ou no controle do «Para» — é da tela",
     "ac-padrao": "enche o rascunho da Acessibilidade com o de fábrica — é da tela, vale no Guardar",
     "ac-cancela": "larga o rascunho da Acessibilidade — é da tela",
+    "ac-quem": "escolhe de qual controle é a janela Acessibilidade — é da tela, cada controle com o rascunho dele",
+    "ac-abre": "abre a Acessibilidade no controle que a abriu — é da tela",
     "ac-guarda": "grava `ativacao` e `analogicos` no perfil ou na peça do «Para», e o giro pelo `mira.set` "  # (noqa-acento)
                  "do controle — é do perfil e por controle; o ATO no aparelho é o do motor, o mesmo "
                  "no cabo e no rádio",
