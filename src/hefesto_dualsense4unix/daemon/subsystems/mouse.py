@@ -302,8 +302,7 @@ def _maos_dos_outros(daemon: Any) -> list[Mao]:
                 l2, r2 = sem_o_eixo_do_gesto(daemon, uniq, cru, (l2, r2), l2, r2)
             if navegacao is not None:
                 botoes = navegacao.calar_o_alt_tab(botoes, mouse_ligado=_mouse_ligado(daemon))
-            maos.append(Mao(uniq, frozenset(botoes), l2, r2,
-                            eixos.get(uniq, parado)))  # type: ignore[arg-type]
+            maos.append(Mao(uniq, frozenset(botoes), l2, r2, eixos.get(uniq, parado)))
     except Exception as exc:
         logger.debug("maos_dos_outros_sem_leitura", err=str(exc))
     return maos
@@ -926,8 +925,10 @@ class CliqueEscolhido:
         """Solta e destrói o mouse privado. Idempotente."""
         self.soltar()
         if self._mouse is not None:
-            with contextlib.suppress(Exception):
+            try:
                 self._mouse.stop()
+            except Exception as exc:
+                logger.debug("clique_escolhido_fechar_falhou", err=str(exc))
         self._mouse = None
 
 
