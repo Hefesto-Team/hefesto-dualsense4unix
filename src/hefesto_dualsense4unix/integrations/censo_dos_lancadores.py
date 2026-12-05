@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from hefesto_dualsense4unix.integrations.identidade_de_janela import (
     umu_por_chave_do_heroic,
@@ -931,6 +931,15 @@ class ConfiguradorPorProcesso:
 
 
 ACOES_DO_CONFIGURADOR = ("estado", "ligar", "desfazer")
+MOTIVO_MAXIMO_DO_CONFIGURADOR = 80
+
+
+class Configurado(NamedTuple):
+    """O ``aplicado`` do configurador depois da ação (``None`` sem resposta) e o ``motivo`` que ele
+    deu para não aplicar, curto e imprimível, que o ⋮ mostra."""
+
+    aplicado: bool | None
+    motivo: str = ""
 
 
 @dataclass(frozen=True)
@@ -1809,14 +1818,14 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
 
 
 def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *, lar: Path,
-                            porta_dsu: int, bwrap: str | bool | None = True) -> bool | None:
-    """O ``aplicado`` do configurador depois da ação; ``None`` sem resposta. Nunca levanta."""
+                            porta_dsu: int, bwrap: str | bool | None = True) -> Configurado:
+    """O que o configurador respondeu depois da ação (:class:`Configurado`). Nunca levanta."""
     if acao not in ACOES_DO_CONFIGURADOR:
-        return None
+        return Configurado(None)
     comando = _comando_do_leitor(configurador)
     caixa = shutil.which("bwrap") if bwrap is True else (bwrap or None)
     if comando is None or (bwrap is True and caixa is None and not configurador.sem_caixa):
-        return None
+        return Configurado(None)
     ambiente = {**_ambiente_do_leitor(configurador), "HEFESTO_CONFIGURADOR": acao,
                 "HEFESTO_DSU_PORTA": str(porta_dsu)}
     try:
@@ -1826,7 +1835,7 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
             stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError as exc:
         _configurador_mudo(configurador, str(exc))
-        return None
+        return Configurado(None)
     try:
         saida, _motivo = _saida_do_leitor(processo, configurador.prazo_s)
     finally:
@@ -1837,9 +1846,12 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
         bruto = json.loads(saida.decode("utf-8")) if saida is not None else None
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         _configurador_mudo(configurador, str(exc))
-        return None
-    aplicado = bruto.get("aplicado") if isinstance(bruto, dict) else None
-    return aplicado if isinstance(aplicado, bool) else None
+        return Configurado(None)
+    if not isinstance(bruto, dict):
+        return Configurado(None)
+    aplicado = bruto.get("aplicado")
+    return Configurado(aplicado if isinstance(aplicado, bool) else None,
+                       _texto_curto(bruto.get("motivo"), MOTIVO_MAXIMO_DO_CONFIGURADOR))
 
 
 def _configurador_mudo(configurador: ConfiguradorPorProcesso, motivo: str) -> None:

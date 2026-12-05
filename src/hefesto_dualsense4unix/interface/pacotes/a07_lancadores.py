@@ -2808,7 +2808,7 @@ def _o_configurador(mod_id: str) -> Any:
                  if e.bloco.chave == mod_id and e.bloco.configurador is not None), None)
 
 
-def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> bool | None:
+def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> Any:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import configurar_por_processo
     from hefesto_dualsense4unix.utils.maquina import servidor_dsu_declarado
 
@@ -2820,12 +2820,13 @@ def _o_item_do_movimento(mod_id: str) -> tuple[str, str]:
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import programa_aberto
 
     bloco = _o_configurador(mod_id)
-    ligado = _o_movimento_ligado(bloco) if bloco is not None else None
-    if ligado is None:
+    resposta = _o_movimento_ligado(bloco) if bloco is not None else None
+    if resposta is None or resposta.aplicado is None:
         return "", ""
-    rotulo = exp.ROTULO_DO_DESFAZER_MOVIMENTO if ligado else exp.ROTULO_DO_MOVIMENTO
-    aberto = programa_aberto(bloco.comandos)
-    return rotulo, exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo) if aberto else ""
+    rotulo = exp.ROTULO_DO_DESFAZER_MOVIMENTO if resposta.aplicado else exp.ROTULO_DO_MOVIMENTO
+    if programa_aberto(bloco.comandos):
+        return rotulo, exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo)
+    return rotulo, "" if resposta.aplicado else resposta.motivo
 
 
 def _ligar_ou_desfazer_o_movimento(mod_id: str) -> str:
@@ -2838,13 +2839,15 @@ def _ligar_ou_desfazer_o_movimento(mod_id: str) -> str:
         _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
         raise RuntimeError(
             f"{exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo)}. Nada foi alterado.")
-    antes = _o_movimento_ligado(bloco)
+    antes = _o_movimento_ligado(bloco).aplicado
     depois = _o_movimento_ligado(bloco, "desfazer" if antes else "ligar")
     _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
-    if depois is None or depois == antes:
+    if depois.motivo and depois.aplicado is not True:
+        raise RuntimeError(f"{depois.motivo.rstrip('.')}. Nada foi alterado.")
+    if depois.aplicado is None or depois.aplicado == antes:
         raise RuntimeError(
             f"O {bloco.rotulo} não mudou. Abra o {bloco.rotulo} uma vez e tente de novo.")
-    return f"Movimento e toque {'ligados' if depois else 'desfeitos'} no {bloco.rotulo}."
+    return f"Movimento e toque {'ligados' if depois.aplicado else 'desfeitos'} no {bloco.rotulo}."
 
 
 def _instalar_a_modificacao(origem: str) -> str:
