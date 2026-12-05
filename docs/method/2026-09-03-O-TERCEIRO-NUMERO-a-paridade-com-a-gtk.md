@@ -322,7 +322,7 @@ uma linha que a árvore já tinha movido, e os três foram lidos e corrigidos:
 | --- | --- | --- |
 | `app/actions/relancar.py:2794` | `app/actions/home_actions.py:1804` | `render_pendente(self)` — o arquivo velho tem 301 linhas |
 | `interface/pacotes/a03_gatilhos.py:524` | `.../a03_gatilhos.py:628` | `def pacote(ctx: Contexto)` |
-| `interface/pacotes/a08_conexoes.py:1251` | `.../a08_conexoes.py:1461` | a frase da recusa do cabo |
+| `interface/pacotes/a08_conexoes.py:1239` | `.../a08_conexoes.py:1449` | a frase da recusa do cabo |
 
 É o que a regra `endereco-morto` existe para pegar antes da próxima pessoa.
 

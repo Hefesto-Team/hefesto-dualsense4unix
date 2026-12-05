@@ -143,21 +143,6 @@ def _censo(recarregar: bool = False) -> Any:
     return _CENSO
 
 
-_NOS_QUE_PEDIRAM_O_CENSO: set[str] = set()
-
-
-def _aparelho_no_censo(no: str) -> Any:
-    """O aparelho do censo no nó; o nó novo pede uma releitura em fundo, uma vez só."""
-    censo = _censo()
-    if censo is None or not no:
-        return None
-    aparelho = censo.aparelho(no)
-    if aparelho is None and no not in _NOS_QUE_PEDIRAM_O_CENSO:
-        _NOS_QUE_PEDIRAM_O_CENSO.add(no)
-        em_fundo.em_fundo("censo", _ler_o_censo_agora, 0.0)
-    return aparelho
-
-
 def _logica_do_mapa() -> Any:
     """O rascunho do gabinete DO USUÁRIO — `LogicaDoMapa` sobre o que o usuário declarou."""
     global _LOGICA
@@ -224,7 +209,8 @@ def _lido_do_kernel(no: str) -> str:
         from hefesto_dualsense4unix.integrations.censo_do_barramento import GRAU_LIDO
     except Exception:
         return ""
-    aparelho = _aparelho_no_censo(no)
+    censo = _censo()
+    aparelho = censo.aparelho(no) if censo is not None and no else None
     if aparelho is None or getattr(aparelho, "grau", "") != GRAU_LIDO:
         return ""
     return str(getattr(aparelho, "especie", "") or "")
@@ -232,13 +218,15 @@ def _lido_do_kernel(no: str) -> str:
 
 def _produto_do_no(no: str) -> str:
     """O nome que o aparelho dá de si (o `produto` do censo), ou `""`: é NOME, nunca tipo."""
-    aparelho = _aparelho_no_censo(no)
+    censo = _censo()
+    aparelho = censo.aparelho(no) if censo is not None and no else None
     return str(getattr(aparelho, "produto", "") or "").strip()
 
 
 def _e_um_receptor(no: str) -> bool:
     """O censo reconheceu este nó como receptor 2.4G de teclado e mouse?"""
-    aparelho = _aparelho_no_censo(no)
+    censo = _censo()
+    aparelho = censo.aparelho(no) if censo is not None and no else None
     return bool(getattr(aparelho, "receptor", False))
 
 
