@@ -261,7 +261,6 @@ def _ativo(release: dict[str, Any], casa: Callable[[str], bool]) -> tuple[str, s
 
 
 def pagina_da_release(release: dict[str, Any]) -> str:
-    """O ``html_url`` da release do GitHub, a página da versão; vazio se não veio ou não é https."""
     pagina = str(release.get("html_url") or "")
     return pagina if pagina.startswith("https://") else ""
 
@@ -1317,7 +1316,6 @@ def versoes_do_hefesto(rede: bool) -> Versoes:
 
 
 def pagina_da_tag_do_hefesto(vao: Any, raiz: Path, commit: str, versao: str) -> str:
-    """A página da tag da versão quando o commit baixado é o dessa tag; vazio entre commits."""
     tags = (vao._git(raiz, "tag", "--points-at", commit) or "").split()
     if not versao or f"v{versao}" not in tags:
         return ""

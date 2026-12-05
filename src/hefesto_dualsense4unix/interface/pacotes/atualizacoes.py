@@ -366,7 +366,6 @@ def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
 
 
 def abrir_no_navegador(endereco: str) -> None:
-    """Pede o endereço ao navegador padrão (``xdg-open``), sem esperar por ele."""
     try:
         subprocess.Popen(["xdg-open", endereco], start_new_session=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -377,7 +376,6 @@ def abrir_no_navegador(endereco: str) -> None:
 
 @gesto("*", tela.GESTO_DA_PAGINA, grava="abre o navegador na página da versão")
 def abrir_a_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """A versão da linha: abre no navegador a página da versão nova daquela peça."""
     peca = str(o.get("v") or "")
     for item in conferencia_vista().get("pecas") or []:
         if isinstance(item, dict) and str(item.get("id")) == peca:

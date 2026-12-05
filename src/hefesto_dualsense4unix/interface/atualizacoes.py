@@ -256,7 +256,6 @@ def _par_de_versoes(item: dict[str, Any]) -> tuple[str, str]:
 
 
 def pagina_da_versao(item: dict[str, Any]) -> str:
-    """O endereço da página da versão nova da linha; vazio sem par de versões ou sem página."""
     pagina = str(item.get("url") or "")
     if item.get("rotulo") or not _par_de_versoes(item)[0] or not pagina.startswith("https://"):
         return ""
