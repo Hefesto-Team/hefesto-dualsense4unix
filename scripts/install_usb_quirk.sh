@@ -110,8 +110,7 @@ _pelo_dono() {
             aviso)  warn "${backend}" ;;
             falhou) warn "falhou: ${backend}" ;;
             nenhum)
-                info "bootloader não reconhecido (sem kernelstub, ${GRUB_CONF} e ${KERNEL_CMDLINE_CONF})."
-                info "adicione MANUALMENTE este token ao cmdline do seu bootloader: ${QUIRK}"
+                info "${backend}"
                 info "ele PRESERVA o áudio do DualSense e mitiga o storm -71. Não é uma regra udev — é cmdline." ;;
         esac
     done <<<"${saida}"

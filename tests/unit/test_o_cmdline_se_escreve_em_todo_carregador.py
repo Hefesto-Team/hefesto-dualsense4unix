@@ -299,3 +299,55 @@ def test_o_kernelstub_quebrado_nao_cai_no_grub(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         kc.carregadores_presentes(maquina.lugares, maquina.which)
     assert grub.read_text(encoding="utf-8") == GRUB_UBUNTU
+
+
+ENTRADA_DO_ARCH = "title Arch Linux\nlinux /vmlinuz-linux\noptions root=UUID=0000-forjado rw\n"
+
+
+def test_o_systemd_boot_sem_etc_kernel_cmdline_diz_a_entrada_exata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str],
+) -> None:
+    """D-0512-O-SYSTEMD-BOOT-SEM-ETC-KERNEL-CMDLINE-DIZ-A-ENTRADA: o aviso diz o arquivo e a linha.
+
+    O Arch com systemd-boot guarda as opções do kernel na linha ``options`` das entradas do ESP, sem
+    ``/etc/kernel/cmdline``: o aviso do passo 3e, o do ``install_usb_quirk.sh`` e o do doctor dizem
+    cada entrada. MORDIDA: devolva o aviso sem o caminho («ponha à mão no cmdline do kernel»).
+    """
+    nada = str(tmp_path / "nao-ha")
+    for nome in ("arch.conf", "arch-fallback.conf"):
+        _escrito(tmp_path / "boot/loader/entries" / nome, ENTRADA_DO_ARCH)
+    onde = ("na linha options de /boot/loader/entries/arch-fallback.conf, "
+            "/boot/loader/entries/arch.conf (systemd-boot)")
+    codigo = _heredoc_do_passo_3e()
+    for caminho in ("/etc/kernelstub/configuration", "/etc/default/grub", "/etc/kernel/cmdline"):
+        codigo = codigo.replace(f'"{caminho}"', f'"{nada}"')
+    assert 'raiz=Path("/")' in codigo
+    codigo = codigo.replace('raiz=Path("/")', f'raiz=Path("{tmp_path}")')
+    plano = subprocess.run([sys.executable, "-", str(RAIZ), "0"], input=codigo,
+                           capture_output=True, text=True, timeout=60, check=True,
+                           env={"PATH": ""}).stdout
+    aviso = next(linha.strip() for linha in INSTALL.read_text(encoding="utf-8").splitlines()
+                 if "carregador de boot desconhecido" in linha and "warn " in linha)
+    dito = subprocess.run(
+        [shutil.which("bash") or "/bin/bash", "-c", 'warn() { printf "%s\\n" "$*"; }\n' + aviso],
+        capture_output=True, text=True, timeout=60, check=True,
+        env={"PATH": "/usr/bin:/bin", "_cmdline_plan": plano, "_param": kc.QUIRKS_PARAM,
+             "_token": QUIRK},
+    ).stdout
+    assert f"ponha à mão {onde}: {QUIRK}" in dito, dito + plano
+    argumentos = ["--raiz", str(tmp_path), "--grub-conf", nada, "--kernelstub-conf", nada,
+                  "--kernel-cmdline", nada]
+    assert kc.main(["quirk-aplicar", *argumentos]) == 0
+    assert kc.main(["ler", *argumentos]) == 0
+    saida = capsys.readouterr().out
+    assert f"ponha à mão {onde}: {QUIRK}" in saida and f"manual={onde}" in saida, saida
+    vazia = kc.Lugares.da_raiz(tmp_path / "vazia")
+    assert "na linha options de <ESP>/loader/entries/<entrada>.conf" in kc.onde_por_a_mao(vazia)
+    trancada = tmp_path / "trancada/boot/efi/loader/entries"
+    _escrito(trancada / "pop.conf", ENTRADA_DO_ARCH)
+    trancada.chmod(0)
+    try:
+        sem_leitura = kc.onde_por_a_mao(kc.Lugares.da_raiz(tmp_path / "trancada"))
+    finally:
+        trancada.chmod(0o755)
+    assert "<ESP>/loader/entries/<entrada>.conf" in sem_leitura, sem_leitura

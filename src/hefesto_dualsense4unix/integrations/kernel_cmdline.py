@@ -303,6 +303,8 @@ BACKEND_KERNELSTUB = "kernelstub"
 BACKEND_GRUB = "grub"
 BACKEND_SYSTEMD_BOOT = "systemd-boot"
 BACKEND_NENHUM = "none"
+_PASTAS_DO_ESP = ("efi", "boot", "boot/efi")
+_ENTRADA_DO_SYSTEMD_BOOT = "<ESP>/loader/entries/<entrada>.conf"
 _LINHA_DO_GRUB = "GRUB_CMDLINE_LINUX_DEFAULT="
 _ATRIBUICAO_DO_GRUB = re.compile(r"(\s*(?:export\s+)?)GRUB_CMDLINE_LINUX_DEFAULT=(.*)")
 _ESCAPAR_NAS_ASPAS = re.compile(r'([\\"$`])')
@@ -450,6 +452,27 @@ def ler_o_carregador(lugares: Lugares | None = None, which: Which = shutil.which
     """
     achados = carregadores_presentes(lugares, which)
     return achados[0] if achados else Carregador(BACKEND_NENHUM)
+
+
+def onde_por_a_mao(lugares: Lugares | None = None) -> str:
+    """Onde a pessoa põe o token quando nenhum carregador daqui se escreve: o arquivo e a linha.
+
+    No systemd-boot sem ``/etc/kernel/cmdline``
+    (D-0512-O-SYSTEMD-BOOT-SEM-ETC-KERNEL-CMDLINE-DIZ-A-ENTRADA), a linha ``options`` de cada
+    ``<ESP>/loader/entries/<entrada>.conf`` legível em ``/efi``, ``/boot`` ou ``/boot/efi``; sem
+    entrada legível, a mesma forma, com o ESP a achar pelo ``bootctl --print-esp-path``.
+    """
+    lugares = lugares or Lugares.da_raiz()
+    for pasta in _PASTAS_DO_ESP:
+        try:
+            entradas = sorted((lugares.raiz / pasta / "loader/entries").glob("*.conf"))
+        except OSError:
+            entradas = []
+        if entradas:
+            nomes = ", ".join("/" + str(e.relative_to(lugares.raiz)) for e in entradas)
+            return f"na linha options de {nomes} (systemd-boot)"
+    return (f"no arquivo do seu carregador; no systemd-boot, na linha options de "
+            f"{_ENTRADA_DO_SYSTEMD_BOOT} (o ESP sai de bootctl --print-esp-path)")
 
 
 def trocar_tokens(tokens: Sequence[str], tira: Sequence[str], poe: Sequence[str]) -> list[str]:
@@ -641,6 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.comando == "ler":
         print(f"backend={carregador.backend}\narquivo={carregador.arquivo}")
         print("tokens=" + " ".join(carregador.tokens))
+        print("manual=" + onde_por_a_mao(lugares))
         return 0
     if args.comando == "escrever":
         presentes = carregadores_presentes(lugares)
@@ -652,8 +676,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _relatar(escrever(alvo, args.tira, args.poe, lugares), alvo)
     token = f"{QUIRKS_PARAM}=" + ",".join(HEFESTO_QUIRK_IDS)
     if carregador.backend == BACKEND_NENHUM:
-        print("nenhum\tsem kernelstub, grub ou /etc/kernel/cmdline: ponha à mão no cmdline: "
-              + token)
+        print(f"nenhum\tsem kernelstub, grub ou /etc/kernel/cmdline: ponha à mão "
+              f"{onde_por_a_mao(lugares)}: {token}")
         return 0
     rc = 0
     remover = args.comando == "quirk-remover"
