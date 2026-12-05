@@ -78,7 +78,7 @@ def test_com_o_pasta_real_a_caixa_da_maquina_nao_tem_rota_para_fora(curto: Path)
     esperaria o prazo; sem rota, cai na hora com ``ENETUNREACH``."""
     pasta = _o_pasta()
     if shutil.which("ip") is None:
-        pytest.skip("sem o ip, a caixa da rede:maquina não liga")
+        pytest.skip("sem o ip, que a caixa da rede:maquina usa, nesta máquina")
     servico = socket.socket()
     try:
         servico.bind(("127.0.0.1", 0))

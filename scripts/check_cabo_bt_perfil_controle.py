@@ -311,6 +311,8 @@ NAO_E_DO_APARELHO: dict[str, str] = {
     "teste-copiar": "põe a ficha do teste na área de transferência, sem endereço — é da máquina",
     "acao-da-modificacao": "um botão que a extensão declarou (Procurar, Testar, a chave de um "
                            "aparelho) — é do serviço da extensão, não de um controle",
+    "copiar-da-modificacao": "põe na área de transferência o texto que a extensão deu à ação — "
+                             "é da máquina, não de um controle",
     "mover-o-livre-da-modificacao": "o controle livre da extensão, no compasso de 1/20 s — é do "
                                     "serviço da extensão, não de um controle",
     "arrastar-a-opcao-da-modificacao": "o arrastar de um deslizante da extensão, no compasso de "
