@@ -23,3 +23,12 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 <!-- Nenhuma aba em trabalho: o produto está igual ao desenho. -->
 
+## calibrar-sensores.html
+- **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+- **02/12/2026** — a borda do corpo do controle com a cor do plástico já está na página publicada (as duas regras de 01/12, e nada mais). O resto do desenho vai com a escolha da mira: a base comum de hoje (o menu do Exportar e a chave que diz ligada), o glifo do controle com a origem assada na matriz e a meta da CSP. Até publicar, a página publicada traz a base comum, o glifo e a falta da CSP de antes.
+
+## 07-lancadores.html
+- **05/12/2026** — a linha da extensão cuja versão nova pede um Hefesto mais novo (o exemplo «Contador de horas»): o rótulo só com a versão de agora, a descrição com o pedido da versão nova e o «Atualizar» do ⋮ apagado, com a mesma frase na dica (D-0512-A-VERSAO-QUE-ESPERA-O-HEFESTO-O-DIZ-NA-DESCRICAO). Até o `--publicar 07`, a página publicada traz a linha de antes.
+
+## janela-do-modo-imersao.html
+- **05/12/2026** — a mesma linha do «Contador de horas» da 07, que a janela traz por baixo (D-0512-A-VERSAO-QUE-ESPERA-O-HEFESTO-O-DIZ-NA-DESCRICAO). Até o `--publicar`, a página publicada traz a linha de antes.

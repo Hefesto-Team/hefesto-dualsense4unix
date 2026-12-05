@@ -177,12 +177,22 @@ class SemRespostaDoGitError(InstalacaoRecusadaError):
 
 
 class VersaoRecusadaError(InstalacaoRecusadaError):
-    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta."""
+    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta.
+    ``pedido`` é o que a versão pede e este Hefesto não tem, sem o sujeito, ou vazio."""
 
-    def __init__(self, frase: str, commit: str, versao: str = "") -> None:
+    def __init__(self, frase: str, commit: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
         self.commit = commit
         self.versao = versao
+        self.pedido = pedido
+
+    @property
+    def motivo_da_linha(self) -> str:
+        """O motivo da linha: a versão como sujeito do pedido («A 0.2.0 pede o Hefesto 2.0 ou
+        mais novo.»), ou a frase da recusa."""
+        if self.pedido and self.versao:
+            return f"A {self.versao} {self.pedido}."
+        return self.frase
 
 
 class AvisoParaVerError(InstalacaoRecusadaError):
@@ -1373,7 +1383,7 @@ def instalar(
         try:
             manifesto = ler_manifesto(baixada)
         except ManifestoRecusadoError as exc:
-            raise VersaoRecusadaError(exc.frase, commit, exc.versao) from exc
+            raise VersaoRecusadaError(exc.frase, commit, exc.versao, exc.pedido) from exc
         try:
             _conferir_o_lancador(manifesto, baixada)
         except InstalacaoRecusadaError as exc:
@@ -1743,7 +1753,7 @@ def _marcar_a_recusa(lg: Lugares, mod_id: str, recusa: VersaoRecusadaError) -> N
             return
         entrada.versao_esperando = recusa.versao
         entrada.commit_esperando = recusa.commit
-        entrada.motivo_da_espera = recusa.frase
+        entrada.motivo_da_espera = recusa.motivo_da_linha
         entrada.hefesto_da_recusa = versao_do_hefesto()
 
     mudar_o_registro(lg, _marca)

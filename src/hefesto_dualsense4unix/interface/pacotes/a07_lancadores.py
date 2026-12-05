@@ -1655,16 +1655,20 @@ def _extensao_de(item: _Instalada) -> Any:
     from hefesto_dualsense4unix.mods.instalador import aviso_por_ver
 
     e = item.entrada
+    sem_atualizar = _o_que_barra_o_atualizar(e)
     menu = ""
     if _MEXIDA.menu == e.id and not _MEXIDA.menu_na_conf:
         aviso = aviso_por_ver(e, item.manifesto) if item.manifesto is not None else ""
         menu = exp.menu_html(
             e.id, [x for x in (aviso,) if x] + _frases_guardadas(item.manifesto, e)
-            if _MEXIDA.permissoes == e.id else None, remover=_MEXIDA.remover == e.id)
+            if _MEXIDA.permissoes == e.id else None, remover=_MEXIDA.remover == e.id,
+            sem_atualizar=sem_atualizar)
     dica = item.manifesto.descricao if item.manifesto is not None else ""
     versao = e.versao
     esperando = getattr(e, "versao_esperando", "")
-    if esperando:
+    if sem_atualizar:
+        dica = sem_atualizar
+    elif esperando:
         versao = f"{e.versao} · a {esperando} espera o «Atualizar»"
         dica = " ".join(x for x in (getattr(e, "motivo_da_espera", ""), dica) if x)
     ajustavel, configuracao = _o_que_a_engrenagem_abre(item.manifesto)
@@ -1679,9 +1683,20 @@ def _extensao_de(item: _Instalada) -> Any:
         porque=item.porque, pede=_o_que_pede(item), exige_o_sim=_exige_o_sim(item),
         espera=aviso_por_ver(e, item.manifesto) if item.manifesto is not None else "",
         atualizacao=_o_que_a_atualizacao_espera(item), ajustavel=ajustavel,
-        abre_a_configuracao=configuracao,
+        abre_a_configuracao=configuracao, sem_atualizar=sem_atualizar,
         icone=(item.manifesto.icone or "") if item.manifesto is not None else "",
         cor=(item.manifesto.cor or "purple") if item.manifesto is not None else "purple")
+
+
+def _o_que_barra_o_atualizar(entrada: Any) -> str:
+    """O motivo da versão que este Hefesto recusou, que espera um Hefesto novo e não o clique.
+    Vazio quando o «Atualizar» tenta de verdade (nada espera, ou o Hefesto já é outro)."""
+    from hefesto_dualsense4unix.mods.manifesto import versao_do_hefesto
+
+    recusou = getattr(entrada, "hefesto_da_recusa", "")
+    if not getattr(entrada, "versao_esperando", "") or recusou != versao_do_hefesto():
+        return ""
+    return getattr(entrada, "motivo_da_espera", "") or "Este Hefesto recusa a versão nova."
 
 
 def _exige_o_sim(item: _Instalada) -> bool:
@@ -3011,7 +3026,7 @@ def _montar_a_conf(chave: str, state: dict[str, Any] | None = None) -> None:
         menu = exp.menu_html(
             mod_id, _frases_guardadas(item.manifesto, item.entrada)
             if _MEXIDA.permissoes == mod_id else None, remover=_MEXIDA.remover == mod_id,
-            fecha=True)
+            fecha=True, sem_atualizar=_o_que_barra_o_atualizar(item.entrada))
     elif not mod_id and _MEXIDA.menu == chave:
         menu = "aberto"
     _MEXIDA.conf, _MEXIDA.conf_da_modificacao = chave, mod_id
