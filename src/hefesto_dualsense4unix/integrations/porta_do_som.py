@@ -543,6 +543,16 @@ def _colunas(texto: str) -> Iterable[list[str]]:
             yield colunas
 
 
+def muted_de_saida(saida: str) -> bool | None:
+    """Lê ``Mute: yes|no`` do `pactl get-source-mute`/`get-sink-mute`; None se ilegível."""
+    texto = saida.strip().lower()
+    if texto.endswith("yes"):
+        return True
+    if texto.endswith("no"):
+        return False
+    return None
+
+
 def nos_do_texto(texto: str) -> tuple[NoDeSom, ...]:
     """Os nós de um ``list sinks|sources``: JSON, ou o curto quando é o que se tem. Pura."""
     if texto.lstrip().startswith("["):
@@ -720,6 +730,7 @@ __all__ = [
     "ler_nos",
     "ler_o_grafo",
     "lista_do_json",
+    "muted_de_saida",
     "nos_do_grafo",
     "nos_do_texto",
     "placa_de_cada_fonte",

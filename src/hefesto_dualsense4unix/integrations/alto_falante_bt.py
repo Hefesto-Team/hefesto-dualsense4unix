@@ -3171,19 +3171,12 @@ def saida_muda_do_controle(
     *,
     runner: Callable[[list[str]], str | None] | None = None,
 ) -> bool | None:
-    """A saída de som DESTE controle está muda no servidor de som? ``None`` = não sei.
-
-    O sink é o de :func:`sink_do_controle` (a placa pelo dispositivo USB no cabo, o nó
-    desta casa no rádio), e o mudo é o ``get-sink-mute`` que o retrato do som responde
-    no daemon sem ``pactl``. Sem servidor, sem sink ou com resposta ilegível, ``None``.
-    """
-    from hefesto_dualsense4unix.app.mic_monitor import muted_de_saida
-
+    """O sink de :func:`sink_do_controle` está mudo no servidor de som? ``None`` = não sei."""
     ler = runner if runner is not None else _rodar
     sink = sink_do_controle(uniq, uniqs_na_mesa, runner=ler)
     if not sink:
         return None
-    return muted_de_saida(ler(["pactl", "get-sink-mute", sink]) or "")
+    return porta_do_som.muted_de_saida(ler(["pactl", "get-sink-mute", sink]) or "")
 
 
 def monitor_da_saida_padrao(

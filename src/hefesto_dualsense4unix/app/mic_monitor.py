@@ -25,9 +25,8 @@ de captura, este módulo lê o MUDO DO SINK de saída do controle — a "camada 
 do alto-falante, a única que decide se sai som. Não é assunto de microfone, e
 mora aqui por dois motivos medidos: este já é o leitor de PipeWire da janela,
 com cadência própria e fora da thread do GTK, e o card já sabe consumir o valor
-desta posição (``LeituraMic.saida_muda``) sem precisar de alteração nenhuma. A
-interface nova não monta este monitor: desde 05/12/2026 o daemon publica
-``audio.saida_muda`` pelo retrato do som (O-SELO-DA-SAIDA-MUDA-ACENDE-01).
+desta posição (``LeituraMic.saida_muda``). A interface nova não monta este monitor: desde
+05/12/2026 o daemon publica ``audio.saida_muda`` (O-SELO-DA-SAIDA-MUDA-ACENDE-01).
 
 E uma disciplina copiada do `scripts/doctor.sh`, que já detecta a mesma
 condição: o alto-falante do controle mudo é um FATO sobre a saída, e a usuária
@@ -69,6 +68,7 @@ from hefesto_dualsense4unix.integrations.fontes_de_captura import (
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (  # noqa: F401
     so_hex as _so_hex,
 )
+from hefesto_dualsense4unix.integrations.porta_do_som import muted_de_saida
 from hefesto_dualsense4unix.integrations.usb_pai import (
     usb_pai_por_no,
     usb_pai_por_uniq,
@@ -96,16 +96,6 @@ class LeituraMic:
     fonte: str = ""
     saida_muda: bool | None = None
     sink: str = ""
-
-
-def muted_de_saida(saida: str) -> bool | None:
-    """Lê ``Mute: yes|no`` do `pactl get-source-mute`/`get-sink-mute`; None se ilegível."""
-    texto = saida.strip().lower()
-    if texto.endswith("yes"):
-        return True
-    if texto.endswith("no"):
-        return False
-    return None
 
 
 def rms_de_pcm_s16le(bloco: bytes) -> float:
