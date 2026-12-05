@@ -109,10 +109,27 @@ def test_o_balao_do_canal_perdido_diz_o_trecho_e_de_onde_o_ruido_parece_vir() ->
     html = a08.html_dos_canais(_cena(aparelhos=[_ap("c1", "controle")], evitados=[(25, 46)]))
     titulos = re.findall(r'<i class="p" data-dono="ruido:wifi-6" title="([^"]*)"', html)
     assert len(titulos) == 21, titulos[:2]
-    assert titulos[5] == ("Canal 30 · 2432 MHz · perdido para parece Wi-Fi canal 6 "
+    assert titulos[5] == ("Canal 30 · 2432 MHz · perdido para ruído que parece Wi-Fi canal 6 "
                           "(canais 25 a 45).\nUma rede de 2,4 GHz no canal 6 ocupa esse pedaço."
                           ), titulos[5]
     assert "Parece Wi-Fi canal 6 tira 21 canais" in html
+
+
+def test_o_canal_perdido_para_o_ruido_diz_uma_frase_que_se_le() -> None:
+    """Toda origem do ruído entra na dica do canal como frase: «perdido para ruído que parece
+    Wi-Fi canal N», nunca «perdido para parece» (05/12/2026, segunda conferência do
+    conexoes-0412).
+
+    MORDIDA (05/12/2026, md5 conferido): sem o «ruído que» no ``_o_canal`` de
+    ``a08_conexoes.py``, a dica volta a «perdido para parece Wi-Fi» → reprova."""
+    for evitados, dono in (([(25, 46)], "ruido:wifi-6"), ([(70, 75)], None)):
+        html = a08.html_dos_canais(_cena(aparelhos=[_ap("c1", "controle")], evitados=evitados))
+        titulos = re.findall(r'<i class="p" data-dono="(ruido[^"]*)" title="([^"]*)"', html)
+        assert titulos, html[:300]
+        assert dono is None or {d for d, _t in titulos} == {dono}
+        for _d, titulo in titulos:
+            assert "perdido para ruído" in titulo, titulo
+
 
 def test_enlace_le_tem_os_40_canais_nao_medidos_e_sem_mapa_nao_se_mede() -> None:
     regua = _regua(_aparelho("relogio", "relogio", le=True), _aparelho("celular", "celular"),
