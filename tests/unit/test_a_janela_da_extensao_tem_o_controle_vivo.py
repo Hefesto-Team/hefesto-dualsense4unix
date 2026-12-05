@@ -409,3 +409,42 @@ def test_na_aba_com_linhas_e_cartoes_as_linhas_vem_antes_dos_cartoes() -> None:
     sem_linhas = exp._abas_com_as_pecas([], "Jogo", mod="imersao", acoes=[procurar],
                                         gestao=gestao)
     assert '<div class="mj-sec"><div class="mj-acoes"' in sem_linhas
+
+
+_AS_ESCOLHAS_DOS_CARTOES = """(function(){
+  const j = document.getElementById('mod-janela');
+  const medidas = [];
+  for (const rot of j.querySelectorAll('.mj-abas > label')) {
+    rot.click();
+    for (const s of j.querySelectorAll('.mj-cartao select.ext-sel')) {
+      if (!s.offsetWidth) continue;
+      const largura = s.offsetWidth;
+      s.style.cssText += ';width:auto;min-width:0;max-width:none';
+      const precisa = s.offsetWidth;
+      s.style.width = s.style.minWidth = s.style.maxWidth = '';
+      medidas.push({aba: rot.textContent, largura, precisa,
+                    opcoes: [...s.options].map(o => o.text)});
+    }
+  }
+  return JSON.stringify(medidas);
+})()"""
+
+
+def test_a_escolha_do_cartao_mostra_a_opcao_mais_longa_inteira() -> None:
+    """A escolha num cartão da janela de uma extensão tem a largura da opção mais longa: a de
+    118 px cortava «Vibração por posição» no Modo imersão
+    (A-ESCOLHA-DO-CARTAO-DA-EXTENSAO-MOSTRA-O-TEXTO-INTEIRO-01, 05/12/2026)."""
+    import json
+
+    from tests.unit.test_a_linha_sem_aparelho_fica_a_direita_do_parear import no_webkit
+    from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito import VISTAS
+
+    pagina = pathlib.Path(__file__).resolve().parents[2] / "mockup" / "janela-do-modo-imersao.html"
+    lidos = no_webkit(pagina, {f"{w}x{h}": (w, h, [["js", _AS_ESCOLHAS_DOS_CARTOES]])
+                               for w, h in VISTAS})
+    for caso, passos in lidos.items():
+        medidas = json.loads(passos[-1])
+        longa = "Vibração por posição"
+        assert any(longa in m["opcoes"] for m in medidas), (caso, medidas)  # (noqa-acento)
+        cortadas = [m for m in medidas if m["largura"] < m["precisa"]]
+        assert not cortadas, (caso, cortadas)
