@@ -621,7 +621,7 @@
 #mod-janela .mj-cartao { break-inside:avoid;display:block;border:1px solid var(--border-sutil);border-radius:9px;background:var(--app-bg);padding:0 10px;margin:0 0 8px;transition:border-color .2s }
 #mod-janela .mj-cartao:hover { border-color:var(--purple) }
 #mod-janela .mj-cartao .ky-linha { grid-template-columns:minmax(0,1fr) auto;min-height:32px;gap:8px }
-#mod-janela .mj-cartao .ky-ctrl .ext-sel { width:118px }
+#mod-janela .mj-cartao .ky-ctrl .ext-sel { width:auto;min-width:118px;max-width:100% }
 #mod-janela .mj-cartao .ky-ctrl:has(input[type=range]) { min-width:0 }
 #mod-janela .mj-cartao .ky-ctrl input[type=range] { width:96px }
 #mod-janela .mj-ct-tit { display:flex;align-items:center;min-height:32px;font-size:12px;font-weight:600;color:var(--fg);border-bottom:1px solid var(--border-sutil) }
