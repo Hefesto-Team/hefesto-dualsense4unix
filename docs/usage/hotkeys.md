@@ -7,7 +7,8 @@ sem largar o controle.
 só para todos: o PS + R3 no controle do jogador 3 troca o modo dos quatro. Na
 Navegação, o cursor do PC continua um só, e todo controle o move, rola e clica; as teclas
 da aba Navegação também valem em todos os controles. No Nativo e no Steam
-Input só o PS + R3 vale: é a porta de volta pelo controle.
+Input só o PS + R3 vale, a porta de volta pelo controle, e o PS + Triângulo, com a janela do
+Hefesto na frente.
 
 ## Os gestos
 
@@ -20,6 +21,7 @@ Input só o PS + R3 vale: é a porta de volta pelo controle.
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
 | PS, segurado sozinho por 2 segundos e solto | pausa e devolve o mouse e o teclado do controle, com uma mão só |
 | PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente |
+| PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente; com a janela atrás, os dois botões seguem para o jogo |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
 | botão do microfone | liga e desliga o microfone daquele controle |

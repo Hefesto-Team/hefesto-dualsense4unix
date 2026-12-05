@@ -828,7 +828,10 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
 
 
 def _os_combos_da_maquina(daemon: Any) -> dict[str, tuple[str, ...]]:
+    """Os combos da tabela; o da trava da navegação só com a janela na frente, e com a janela
+    atrás os botões dele seguem para o jogo (D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS)."""
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+    from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import da_navegacao
 
     maquina = getattr(daemon, "_maquina", None)
     onde = ag.onde_nasce_a_trava(maquina)
@@ -836,7 +839,12 @@ def _os_combos_da_maquina(daemon: Any) -> dict[str, tuple[str, ...]]:
         daemon._onde_nasce_a_trava = onde
         logger.info("trava_da_navegacao_noutro_gesto", gesto=onde or "nenhum",
                     motivo="o PS + Triângulo já tem um ato gravado")
-    return ag.combos_ativos(maquina)
+    combos = ag.combos_ativos(maquina)
+    nav = da_navegacao(daemon)
+    if nav is not None and nav.foco_vivo():
+        return combos
+    escolhas = ag.tabela(maquina)
+    return {c: b for c, b in combos.items() if escolhas[c].faz != ag.TRAVAR_A_NAVEGACAO}
 
 
 def stop_hotkey_manager(daemon: DaemonProtocol) -> None:

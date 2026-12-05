@@ -1,11 +1,12 @@
 """A trava da navegação se desfaz pelo controle (A-TRAVA-DA-NAVEGACAO-SE-DESFAZ-PELO-CONTROLE-01).
 
-``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``: o ato «Travar ou destravar a navegação» nasce no
+``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``: o ato «Travar a navegação» nasce no
 PS + Triângulo (ou, se a pessoa já o ocupa, no primeiro gesto novo livre) e inverte a ``ligada``
 com a janela na frente, de qualquer controle, P1 a P4, em todo modo; a dica do cadeado diz o combo.
 MORDIDAS (05/12/2026): sem o ramo da trava no ``_AtosDoGesto.fazer``, 1, 3, 4 e 6; sem o
 ``de_fabrica`` do ``gestos_ativos``, 1 e 8; com a saída cedo do ``_declarar``, 5; sem o
-``combos_do_ato`` na dica, 7; sem o ``_ocupado`` no ``onde_nasce_a_trava``, 9.
+``combos_do_ato`` na dica, 7; sem o ``_ocupado`` no ``onde_nasce_a_trava``, 9; sem o filtro
+da janela no ``_os_combos_da_maquina``, 10.
 """
 from __future__ import annotations
 
@@ -171,7 +172,7 @@ def test_7_a_dica_do_cadeado_diz_o_combo_pela_tabela() -> None:
 
 
 def test_8_a_lista_dos_gestos_oferece_o_ato_e_o_triangulo_nasce_ocupado() -> None:
-    assert ag.rotulo(ag.TRAVAR_A_NAVEGACAO) == "Travar ou destravar a navegação"
+    assert ag.rotulo(ag.TRAVAR_A_NAVEGACAO) == "Travar a navegação"
     assert ag.PADRAO["ps_triangle"] == ag.TRAVAR_A_NAVEGACAO
     assert "ps_triangle" in ag.gestos_ativos(None)
     assert not ag.botao_livre(None, "triangle")
@@ -203,3 +204,21 @@ def test_9_o_ps_triangulo_da_pessoa_vence_e_a_trava_nasce_no_primeiro_livre() ->
     sem = {**gestos, "ps_circle": {"faz": ag.NADA}}
     assert ag.onde_nasce_a_trava({"gestos": sem}) == "ps_circle", "a trava pulou de novo"
     assert ag.combos_do_ato({"gestos": sem}, ag.TRAVAR_A_NAVEGACAO) == []
+
+
+@pytest.mark.parametrize("quem", QUATRO, ids=["p1-cabo", "p2-radio", "p3-radio", "p4-cabo"])
+def test_10_com_a_janela_atras_o_ps_e_o_triangulo_seguem_para_o_jogo(quem: str) -> None:
+    """D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS: com a janela atrás a trava não age e nada cala."""
+    relogio = _Relogio()
+    d = _daemon(relogio)
+    mgr = _o_gerente(d)
+    relogio.agora += dono.PRAZO_DO_FOCO_S + 0.1
+    mgr.observe(["ps", "triangle"], now=0.0, de=quem)
+    mgr.observe(["ps", "triangle"], now=0.2, de=quem)
+    assert "triangle" not in mgr.combo_buttons_active(["ps", "triangle"], de=quem), (
+        "com a janela atrás, o jogo perdeu o Triângulo sob o PS")
+    relogio.agora += 0.1
+    d._navegacao_interna.declarar_foco(True)
+    assert "triangle" in mgr.combo_buttons_active(["ps", "triangle"], de=quem), (
+        "com a janela na frente, o Triângulo do gesto chegou ao jogo")
+
