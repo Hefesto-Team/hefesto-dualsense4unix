@@ -1825,7 +1825,8 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
             env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, start_new_session=True)
     except OSError as exc:
-        return _configurador_mudo(configurador, str(exc))
+        _configurador_mudo(configurador, str(exc))
+        return None
     try:
         saida, _motivo = _saida_do_leitor(processo, configurador.prazo_s)
     finally:
@@ -1835,7 +1836,8 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
     try:
         bruto = json.loads(saida.decode("utf-8")) if saida is not None else None
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        return _configurador_mudo(configurador, str(exc))
+        _configurador_mudo(configurador, str(exc))
+        return None
     aplicado = bruto.get("aplicado") if isinstance(bruto, dict) else None
     return aplicado if isinstance(aplicado, bool) else None
 
