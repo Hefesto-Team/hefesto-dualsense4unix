@@ -75,6 +75,18 @@ def test_o_override_so_chega_ao_ambiente_com_a_chave_ligada(casa: pathlib.Path) 
     assert receitas.ambientes_dos_jogos() == {}
 
 
+def test_o_carregador_gravado_com_a_chave_desligada_nao_chega(casa: pathlib.Path) -> None:
+    """O registro que traz o carregador ao lado da chave desligada (escrito à mão ou por outra
+    versão) não leva o override ao jogo. Mordida: sem o ``ligada`` no ``carregadores``, o
+    override chega."""
+    arquivo = arquivo_das_chaves()
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text(json.dumps({JOGO: {"ligada": False, "anticheat": "",
+                                          "carregador": "ue4ss"}}), encoding="utf-8")
+    assert ChavesDaMemoria(arquivo).carregadores() == {}
+    assert receitas.ambientes_dos_jogos() == {}
+
+
 def test_o_override_se_soma_ao_da_receita() -> None:
     env = receitas.ambiente_do_jogo(None, (), carregador="ue4ss", chave_ligada=True)
     assert env == {"WINEDLLOVERRIDES": _OVERRIDE}
