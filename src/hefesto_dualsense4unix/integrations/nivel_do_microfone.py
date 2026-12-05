@@ -25,6 +25,9 @@ from typing import Any, Protocol
 
 from hefesto_dualsense4unix.integrations.dualsense_bt_audio import campo_do_controle
 from hefesto_dualsense4unix.integrations.filho_de_som import (
+    PROPRIEDADES_DE_NAO_CAIR,
+)
+from hefesto_dualsense4unix.integrations.filho_de_som import (
     morrer_com_o_pai as _morrer_com_o_pai,
 )
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -136,7 +139,7 @@ class Fluxo(Protocol):
 
 
 def argv_do_medidor(fonte: str, uniq: str = "") -> list[str]:
-    """O argv do ``parec`` que mede o pico desta fonte."""
+    """O argv do ``parec`` que mede o pico desta fonte; a fonte com nome nunca cai em outra."""
     argv = [
         "parec",
         f"--device={fonte}",
@@ -148,6 +151,8 @@ def argv_do_medidor(fonte: str, uniq: str = "") -> list[str]:
         "--stream-name=" + NOME_DO_FLUXO,
     ]
     argv += [f"--property={k}={v}" for k, v in propriedades_do_medidor(uniq).items()]
+    if not fonte.startswith("@"):
+        argv += [f"--property={par}" for par in PROPRIEDADES_DE_NAO_CAIR]
     return argv
 
 
