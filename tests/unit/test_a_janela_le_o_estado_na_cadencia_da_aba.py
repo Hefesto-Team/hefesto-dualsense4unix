@@ -2,8 +2,10 @@
 
 A aba que pinta o aparelho vivo lê o serviço e monta o pacote a cada tique; a outra, no tique
 lento, e o gesto que volta lê já. O piloto oculto de verdade corre a 05 e a 03 com dois
-controles. A mordida: sem o `definir_intervalo` do `_tique`, a 05 lê a cada tique e reprova. A
-história: docs/research/o-porque-dos-modulos.md.
+controles. O piso da 03 conta por tique decidido, e a medida anda até juntar as decisões: o
+tique que a pintura no ar ou o custo pulam não pede carga em aba nenhuma. A mordida: sem o
+`definir_intervalo` do `_tique`, a 05 lê a cada tique e reprova; a carga da aba viva pedida só
+no tique lento reprova a 03. A história: docs/research/o-porque-dos-modulos.md.
 """
 from __future__ import annotations
 
@@ -29,39 +31,57 @@ TETO_SEM_O_APARELHO_VIVO = 0.35
 
 PISO_COM_O_APARELHO_VIVO = 0.6
 
+MINIMO_DE_DECIDIDOS = TIQUES_DA_MEDIDA // 4
+
 
 @pytest.fixture(scope="module")
 def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
     return publicar_as_de_hoje(tmp_path_factory)
 
 
-def _medir(publicado: pathlib.Path, pagina: str) -> SimpleNamespace:
+def _medir(publicado: pathlib.Path, pagina: str, decisoes: int = 0) -> SimpleNamespace:
     montagens = [0]
+    decididos = [0]
 
     def ajuste(mp: pytest.MonkeyPatch, hv: Any) -> None:
         original = hv._a_carga_na_hora
+        devida = hv.a_carga_e_devida
 
         def contar(*a: Any, **k: Any) -> Any:
             montagens[0] += 1
             return original(*a, **k)
 
+        def decidir(*a: Any, **k: Any) -> bool:
+            decididos[0] += 1
+            return bool(devida(*a, **k))
+
         mp.setattr(hv, "_a_carga_na_hora", contar)
+        mp.setattr(hv, "a_carga_e_devida", decidir)
 
     def roteiro(fora: Any, _piloto: Any, _t: float) -> bool:
         if "de" not in fora.marcos:
             fora.marcos["de"] = time.monotonic()
             fora.marcos["montagens"] = montagens[0]
-        return not _fase(fora, "medida", fora.marcos["de"], TIQUES_DA_MEDIDA,
-                         _teto_da_fase_s(fora, TIQUES_DA_MEDIDA))
+            fora.marcos["decididos"] = decididos[0]
+        teto = _teto_da_fase_s(fora, TIQUES_DA_MEDIDA)
+        if not _fase(fora, "medida", fora.marcos["de"], TIQUES_DA_MEDIDA, teto):
+            return True
+        poucas = decididos[0] - fora.marcos["decididos"] < decisoes
+        return poucas and time.monotonic() - fora.marcos["de"] < 2 * teto
 
     fora = _correr(publicado, pagina, 2, roteiro, ajuste=ajuste)
     _sem_fome(fora, "medida")
     dentro = [x for x in fora.ticks if x.t >= fora.marcos["de"]][:TIQUES_DA_MEDIDA]
     tiques = len(dentro)
+    feitas = montagens[0] - fora.marcos["montagens"]
+    decidiu = decididos[0] - fora.marcos["decididos"]
+    assert decidiu >= decisoes, (
+        f"o piloto decidiu {decidiu} carga(s) no dobro do teto da fase (os outros tiques, pulados "
+        "pela pintura no ar ou pelo custo): o laço andou devagar demais para medir a cadência")
     return SimpleNamespace(
-        tiques=tiques,
+        tiques=tiques, decididos=decidiu,
         leituras=(dentro[-1].leituras - dentro[0].leituras) / tiques,
-        montagens=(montagens[0] - fora.marcos["montagens"]) / tiques)
+        montagens=feitas / tiques, montagens_por_decidido=feitas / max(decidiu, 1))
 
 
 def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
@@ -75,10 +95,12 @@ def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
 
 
 def test_a_aba_com_o_aparelho_vivo_le_a_cada_tique(publicado_de_hoje: pathlib.Path) -> None:
-    m = _medir(publicado_de_hoje, "03-gatilhos.html")
+    m = _medir(publicado_de_hoje, "03-gatilhos.html", decisoes=MINIMO_DE_DECIDIDOS)
     assert m.leituras >= PISO_COM_O_APARELHO_VIVO, (
         f"a 03 leu o serviço {m.leituras:.2f} vez(es) por tique: o medidor do gatilho é vivo")
-    assert m.montagens >= PISO_COM_O_APARELHO_VIVO, f"a 03 montou {m.montagens:.2f} por tique"
+    assert m.montagens_por_decidido >= PISO_COM_O_APARELHO_VIVO, (
+        f"a 03 montou {m.montagens_por_decidido:.2f} vez(es) por tique decidido "
+        f"({m.decididos} decididos): a aba viva pede a carga a cada tique")
 
 
 def _leitor(hv: Any, intervalo: float) -> tuple[Any, list[float]]:
