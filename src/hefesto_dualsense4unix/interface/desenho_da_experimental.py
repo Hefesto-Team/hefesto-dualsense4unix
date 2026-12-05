@@ -102,6 +102,7 @@ class Extensao(NamedTuple):
     recusa: tuple[str, str] = ("", "")
     barrada: str = ""
     icone: str = ""
+    sem_atualizar: str = ""
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -150,8 +151,9 @@ EXTENSOES = (
              "#modificacao", "cyan", abre_a_configuracao=True),  # (noqa-acento)
     Extensao("exemplo", "Minha extensão", "Uma extensão com opções em três grupos",
              "#modificacao"),  # (noqa-acento)
-    Extensao("contador", "Contador de horas", "Conta as horas de cada jogo",
-             "#modificacao", "green", ajustavel=False),  # (noqa-acento)
+    Extensao("contador", "Contador de horas", "A 0.2.0 pede o Hefesto 1.0 ou mais novo.",
+             "#modificacao", "green", ajustavel=False,  # (noqa-acento)
+             sem_atualizar="A 0.2.0 pede o Hefesto 1.0 ou mais novo."),  # (noqa-acento)
     Extensao("imersao", "Modo imersão", "O jogo no controle: vibração, gatilhos, luz e som",
              "#modificacao", ligada=False, pede="sim"),  # (noqa-acento)
 )
@@ -405,12 +407,14 @@ ONDE_DA_CONF = "conf"
 
 
 def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: bool = False,
-              fecha: bool = False, apagado: bool = False) -> str:
+              fecha: bool = False, apagado: bool = False, sem_atualizar: str = "") -> str:
     """O conteúdo do ⋮ de uma extensão: quatro botões e, se pedido, o que a extensão pode fazer.
 
     ``remover`` é o primeiro clique em Remover: o botão passa a dizer «Confirmar remoção».
     ``fecha`` é o ⋮ da janela «Configurar»: a confirmação fecha a janela do lançador que sai.
     ``apagado`` é o lançador que vem com o Hefesto: os quatro ficam à vista, sem gesto.
+    ``sem_atualizar`` é a frase da versão que espera um Hefesto mais novo: o «Atualizar» fica
+    apagado, com a frase na dica.
     """
     if apagado:
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
@@ -420,7 +424,10 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
         alvo = f'data-gesto="mais-da-modificacao" data-v="{_a(chave)}:{acao}"'
         if fecha:
             alvo += f' data-onde="{ONDE_DA_CONF}"'
-        if acao == "diario":
+        if acao == "atualizar" and sem_atualizar:
+            botoes.append(f'<span class="btn mini apagado" aria-disabled="true" '
+                          f'data-dica="{_a(sem_atualizar)}">{rotulo}</span>')
+        elif acao == "diario":
             botoes.append(f'<a class="btn mini" href="{JANELA_DO_DIARIO}" {alvo}>{rotulo}</a>')
         elif remover and acao == "remover":
             botoes.append(f'<a class="btn mini" href="#" {alvo}>{ROTULO_DA_CONFIRMACAO}</a>' if fecha

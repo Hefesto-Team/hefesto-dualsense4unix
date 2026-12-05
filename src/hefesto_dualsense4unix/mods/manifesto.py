@@ -268,12 +268,15 @@ _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
 
 
 class ManifestoRecusadoError(ValueError):
-    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha."""
+    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha. ``pedido`` é o que a
+    versão pede e este Hefesto não tem, sem o sujeito («pede o Hefesto 2.0 ou mais novo»); vazio
+    quando a recusa não é um pedido."""
 
-    def __init__(self, frase: str, versao: str = "") -> None:
+    def __init__(self, frase: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
         self.frase = frase
         self.versao = versao
+        self.pedido = pedido
 
 
 class PaginaQueFaltaError(ManifestoRecusadoError):
@@ -328,9 +331,14 @@ def hefesto_aceita(minima: str, atual: str | None = None) -> bool:
     return pedida is None or em_uso is None or em_uso >= pedida
 
 
+def pedido_do_hefesto(minima: str) -> str:
+    """O que pede quem pede um Hefesto mais novo, sem o sujeito."""
+    return f"pede o Hefesto {minima} ou mais novo"
+
+
 def frase_do_hefesto(nome: str, minima: str) -> str:
     """A recusa de quem pede um Hefesto mais novo, a mesma na linha de comando e na tela."""
-    return f"«{nome}» pede o Hefesto {minima} ou mais novo."
+    return f"«{nome}» {pedido_do_hefesto(minima)}."
 
 
 def _nome_do_bruto(bruto: dict[str, Any]) -> str:
@@ -345,7 +353,9 @@ def _recusar_o_hefesto_velho(bruto: dict[str, Any]) -> None:
     minima = bruto.get("hefesto")
     if not isinstance(minima, str) or hefesto_aceita(minima.strip()):
         return
-    raise ManifestoRecusadoError(frase_do_hefesto(_nome_do_bruto(bruto), minima.strip()[:20]))
+    minima = minima.strip()[:20]
+    raise ManifestoRecusadoError(frase_do_hefesto(_nome_do_bruto(bruto), minima),
+                                 pedido=pedido_do_hefesto(minima))
 
 
 def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
@@ -355,7 +365,9 @@ def _recusar_a_porta_nova(bruto: dict[str, Any]) -> None:
             _CLAUSULA_DA_FAIXA.match(parte.strip()) for parte in faixa.split(",")):
         return
     if not aceita_a_api(faixa):
-        raise ManifestoRecusadoError(_frase_da_porta(_nome_do_bruto(bruto), faixa.strip()[:40]))
+        faixa = faixa.strip()[:40]
+        raise ManifestoRecusadoError(_frase_da_porta(_nome_do_bruto(bruto), faixa),
+                                     pedido=_pedido_da_porta(faixa))
 
 
 def _versao_do_bruto(bruto: dict[str, Any]) -> str:
@@ -1348,8 +1360,12 @@ class Manifesto(BaseModel):
         return aceita_a_api(self.api, versao)
 
 
+def _pedido_da_porta(faixa: str) -> str:
+    return f"pede a porta {faixa}, e este Hefesto fala a {API_DAS_MODIFICACOES}"
+
+
 def _frase_da_porta(nome: str, faixa: str) -> str:
-    return f"«{nome}» pede a porta {faixa}, e este Hefesto fala a {API_DAS_MODIFICACOES}."
+    return f"«{nome}» {_pedido_da_porta(faixa)}."
 
 
 def frase_da_api(manifesto: Manifesto) -> str:
@@ -1395,7 +1411,8 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
         except ValidationError as exc:
             raise ManifestoRecusadoError(_frase_do_esquema(exc)) from exc
         if exigir_api and not manifesto.api_aceita():
-            raise ManifestoRecusadoError(frase_da_api(manifesto))
+            raise ManifestoRecusadoError(frase_da_api(manifesto),
+                                         pedido=_pedido_da_porta(manifesto.api))
     except ManifestoRecusadoError as exc:
         exc.versao = _versao_do_bruto(bruto)
         raise

@@ -87,7 +87,7 @@ def test_a_recusa_do_manifesto_grava_o_commit_e_o_motivo(
     assert recusa.value.frase == _FRASE_DO_FUTURO
     entrada = ler_registro(lar.registro)["exemplo"]
     assert (entrada.commit_esperando, entrada.versao_esperando) == (ruim, "0.2.0")
-    assert entrada.motivo_da_espera == _FRASE_DO_FUTURO
+    assert entrada.motivo_da_espera == "A 0.2.0 pede o Hefesto 99.0 ou mais novo."
     assert entrada.versao == "0.1.0" and entrada.ligada
     assert commit_novo(entrada, lugares=lar) is None, "o commit recusado voltou a ser oferecido"
     assert len(clones) - antes == 1
