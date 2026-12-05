@@ -10,8 +10,9 @@ desfazer.
   Void, Artix) não são suportadas; ver [ADR-009](../adr/009-systemd-logind-scope.md).
 - Python 3.10 ou mais novo.
 - Bibliotecas do sistema: `libhidapi-hidraw0`, `libhidapi-dev`, `libudev-dev` e
-  `libxi-dev`. O instalador as instala pelo gerenciador de pacotes (apt, dnf ou
-  pacman).
+  `libxi-dev`. O instalador as instala pelo gerenciador de pacotes (apt, dnf,
+  pacman ou, no openSUSE Tumbleweed, zypper). Nas outras distribuições ele lista
+  o que falta, e você instala pelo gerenciador da sua.
 - Para os módulos de kernel: `dkms`, as ferramentas de compilação e os headers
   do kernel em uso. Se faltarem, o instalador pergunta antes de instalá-los. Sem
   eles o produto funciona com os drivers de fábrica, só sem as correções.
@@ -300,4 +301,5 @@ bash scripts/purge.sh --yes
 | Debian 12 | qualquer | sem controle; no kernel 6.1 o `hid-playstation`, o `hid-nintendo` e o `usb_f_hid` ficam nos de fábrica, e o `doctor` diz o motivo |
 | Arch e CachyOS | contêiner | o ensaio e o install terminam, sem controle, e todo pacote que o install pede existe no repositório oficial (medido em 30/11/2026); no CachyOS o `hid-playstation` e o `hid-nintendo` ficam nos de fábrica (o kernel dele muda o `hid-ids.h`), e o `usb_f_hid` compila |
 | Linux Mint 22 | contêiner | o ensaio e o install terminam, sem controle, e todo pacote que o install pede existe no repositório do Mint (medido em 30/11/2026) |
+| openSUSE Tumbleweed | contêiner | contêiner, sem controle: os nomes de pacote do zypper medidos em 05/12/2026; o Leap e o SLES ainda não |
 | Fedora, Debian 13 | qualquer | não testado; relatos são bem-vindos |

@@ -30,7 +30,7 @@ while (( $# )); do
         *) printf 'argumento desconhecido: %s\n' "$1" >&2; exit 2 ;;
     esac
 done
-(( ${#IMAGENS[@]} )) || IMAGENS=(ubuntu:24.04 fedora:42 archlinux:latest debian:12)
+(( ${#IMAGENS[@]} )) || IMAGENS=(ubuntu:24.04 fedora:42 archlinux:latest debian:12 opensuse/tumbleweed:latest)
 
 command -v docker >/dev/null 2>&1 || { echo "falta o docker" >&2; exit 2; }
 mkdir -p "${SAIDA}"
@@ -43,6 +43,7 @@ cat > "${DENTRO}" <<'EOF'
 # Roda DENTRO do contêiner, como root; quem instala é a usuária comum.
 set -u
 COM_DKMS="$1"; COM_BLUEZ="$2"; FONTES="$3"
+command -v zypper >/dev/null 2>&1 && zypper --non-interactive install tar gzip gawk >/dev/null
 mkdir -p /opt/hefesto && tar -xzf /arvore.tgz -C /opt/hefesto
 . /etc/os-release
 [ -n "${FONTES}" ] && bash /opt/hefesto/scripts/ci/instalar_como_usuaria.sh --fontes "${FONTES}" --so-fontes
@@ -51,6 +52,7 @@ case " ${ID} ${ID_LIKE:-} " in
     apt-get update -qq && apt-get install -y -qq python3 python3-venv git sudo bash >/dev/null ;;
   *" fedora "*) dnf install -y -q python3 git sudo >/dev/null ;;
   *" arch "*) pacman -Sy --noconfirm --needed python git sudo >/dev/null ;;
+  *" opensuse "*) zypper --non-interactive install python3 git sudo shadow util-linux >/dev/null ;;
 esac
 identidade="$(apt-cache madison base-files 2>/dev/null | awk -F'|' '$2 ~ /mint/ { gsub(/ /, "", $2); print $2; exit }')"
 if [ -n "${identidade}" ]; then
@@ -118,6 +120,7 @@ for canon in $(sed -n '/^_pkg_nome() {/,/^}/p' /opt/hefesto/install.sh | sed -n 
       pacman) pacman -Si "${nome}" >/dev/null 2>&1 || pacman -Sg "${nome}" >/dev/null 2>&1 ;;
       apt)    apt-cache show "${nome}" >/dev/null 2>&1 ;;
       dnf)    dnf -q info "${nome}" >/dev/null 2>&1 ;;
+      zypper) zypper --non-interactive --quiet search --match-exact --provides "${nome}" >/dev/null 2>&1 ;;
       *)      true ;;
     esac || { echo "nome_inexistente: ${canon} -> ${nome}"; inexistentes=$((inexistentes + 1)); }
   done
@@ -125,9 +128,10 @@ done
 echo "nomes_inexistentes=${inexistentes}"
 echo "--- o comando de outro gerenciador dito a quem usa este:"
 case "${familia}" in
-  pacman) outra='sudo (apt|apt-get|dnf) ' ;;
-  dnf)    outra='sudo (apt|apt-get|pacman) ' ;;
-  apt)    outra='sudo (pacman|dnf) ' ;;
+  pacman) outra='sudo (apt|apt-get|dnf|zypper) ' ;;
+  dnf)    outra='sudo (apt|apt-get|pacman|zypper) ' ;;
+  apt)    outra='sudo (pacman|dnf|zypper) ' ;;
+  zypper) outra='sudo (apt|apt-get|dnf|pacman) ' ;;
   *)      outra='^$' ;;
 esac
 conselhos="$(grep -hE "${outra}" /tmp/ensaio.txt /tmp/install-como-usuaria.log /tmp/doctor.txt /tmp/uninstall.txt 2>/dev/null | sort -u)"

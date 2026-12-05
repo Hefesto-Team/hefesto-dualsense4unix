@@ -17,11 +17,38 @@ RAIZ = Path(__file__).resolve().parents[2]
 INSTALL_PATH = RAIZ / "install.sh"
 INSTALL = texto_do_instalador()
 
-FAMILIAS = ("apt", "dnf", "pacman")
+FAMILIAS = ("apt", "dnf", "pacman", "zypper")
 
 VAZIOS_ACEITOS = {
     ("bt-agent", "dnf"),
     ("wlrctl", "pacman"),
+    ("bt-agent", "zypper"),
+    ("gnome-appindicator", "zypper"),
+}
+
+NOMES_DO_ZYPPER_IGUAIS_AO_DEBIAN = {
+    "libhidapi-hidraw0", "dmidecode", "libopus0", "pulseaudio-utils", "alsa-ucm-conf", "bluez",
+    "wlrctl", "usbutils", "fontconfig", "curl", "dkms", "bubblewrap", "passt", "xdg-dbus-proxy",
+}
+
+NOMES_DO_ZYPPER_PROPRIOS = {
+    "svg-loader": "glycin-loaders",
+    "python-venv": "python3",
+    "toolchain-c": "gcc python3-devel linux-glibc-devel",
+    "python-gi": "python3-gobject",
+    "python-gi-cairo": "python3-gobject-cairo",
+    "gtk3": "typelib-1_0-Gtk-3_0",
+    "gnome-appindicator": "",
+    "appindicator": "typelib-1_0-AyatanaAppIndicator3-0_1",
+    "webkit2gtk": "typelib-1_0-WebKit2-4_1",
+    "gi-dev": "gobject-introspection-devel cairo-devel",
+    "desktop-utils": "desktop-file-utils gtk3-tools",
+    "imagemagick": "ImageMagick",
+    "bt-agent": "",
+    "gst-pipewire": "gstreamer-plugin-pipewire typelib-1_0-Gst-1_0",
+    "pipewire-aec": "pipewire-spa-plugins-0_2 pipewire-modules-0_3",
+    "compilador": "gcc make",
+    "kernel-headers": "kernel-default-devel",
 }
 
 
@@ -161,6 +188,7 @@ def _bin_falso(tmp_path: Path) -> Path:
         ('ID=nobara\nID_LIKE="fedora"\n', "dnf"),
         ('ID=arch\n', "pacman"),
         ('ID=cachyos\nID_LIKE="arch"\n', "pacman"),
+        ('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n', "zypper"),
     ],
 )
 def test_familia_sai_do_os_release(tmp_path: Path, os_release: str, esperado: str) -> None:
@@ -196,15 +224,25 @@ def test_familia_desconhecida_nao_inventa(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "os_release",
+    ("os_release", "esperado"),
     [
-        'ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n',
-        'ID="opensuse-leap"\nID_LIKE="suse opensuse"\n',
-        'ID=sles\n',
+        ('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n', "zypper"),
+        ('ID="opensuse-leap"\nID_LIKE="suse opensuse"\n', "nenhum"),
+        ('ID=sles\n', "nenhum"),
     ],
 )
-def test_opensuse_nao_e_prometido(tmp_path: Path, os_release: str) -> None:
-    """19/08/2026 — decisão de produto: **não prometer openSUSE**."""
+def test_o_opensuse_so_e_prometido_onde_foi_medido(
+    tmp_path: Path, os_release: str, esperado: str
+) -> None:
+    """D-0512-O-TUMBLEWEED-INSTALA-PELO-ZYPPER-COM-OS-NOMES-MEDIDOS.
+
+    Nota de 05/12/2026: a régua de 19/08/2026 («não prometer openSUSE», sem fonte no registro)
+    se inverte para o Tumbleweed, medido nesse dia num contêiner ``opensuse/tumbleweed:latest``
+    (sha256:bfff942f…, Python 3.13): cada canônico do install com o nome do zypper e o ``gi``
+    importando Gtk 3.0, WebKit2 4.1, AyatanaAppIndicator3 0.1 e Gst 1.0. O Leap e o SLES seguem
+    «nenhum» até terem contêiner próprio. MORDIDA: tire o ramo do ``zypper`` do
+    ``_familia_pacotes``.
+    """
     arquivo = tmp_path / "os-release"
     arquivo.write_text(os_release, encoding="utf-8")
     proc = _roda(
@@ -212,12 +250,35 @@ def test_opensuse_nao_e_prometido(tmp_path: Path, os_release: str) -> None:
         env={"HEFESTO_OS_RELEASE": str(arquivo), "PATH": str(_path_magro(tmp_path))},
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip() == "nenhum", (
-        "o install voltou a prometer uma família de pacotes para o openSUSE. "
-        "Os nomes de pacote do zypper nunca foram medidos por esta casa: só "
-        "volte a prometê-los junto com um contêiner openSUSE no "
-        "`smoke-multi-distro`"
+    assert proc.stdout.strip() == esperado, (
+        f"o openSUSE respondeu {proc.stdout.strip()!r}, e a medida de 05/12/2026 pede "
+        f"{esperado!r}: só o Tumbleweed tem os nomes do zypper medidos em contêiner"
     )
+
+
+def test_o_tumbleweed_instala_pelos_nomes_medidos_do_zypper() -> None:
+    """D-0512-O-TUMBLEWEED-INSTALA-PELO-ZYPPER-COM-OS-NOMES-MEDIDOS: cada canônico, o nome medido.
+
+    O nome do zypper é o do Debian (``NOMES_DO_ZYPPER_IGUAIS_AO_DEBIAN``) ou o próprio, medido; todo
+    canônico do ``_pkg_nome`` cai num dos dois. MORDIDA: troque um nome da coluna ``_zypper``.
+    """
+    corpo = _extrai_funcao("_pkg_nome")
+    canonicos = re.findall(r"^        ([a-z0-9-]+)\)$", corpo, re.MULTILINE)
+    assert len(canonicos) > 20, "a régua deixou de ler os canônicos do _pkg_nome"
+    errados = []
+    for canonico in canonicos:
+        dito = _roda(f"_pkg_nome {canonico} zypper").stdout.strip()
+        do_debian = _roda(f"_pkg_nome {canonico} apt").stdout.strip()
+        if canonico in NOMES_DO_ZYPPER_PROPRIOS:
+            medido = NOMES_DO_ZYPPER_PROPRIOS[canonico]
+        elif do_debian in NOMES_DO_ZYPPER_IGUAIS_AO_DEBIAN:
+            medido = do_debian
+        else:
+            errados.append(f"{canonico}: sem medida")
+            continue
+        if dito != medido:
+            errados.append(f"{canonico}: {dito!r} (medido {medido!r})")
+    assert not errados, "nome do zypper fora da medida de 05/12/2026: " + ", ".join(errados)
 
 
 def test_nenhum_gerenciador_sem_medicao_no_codigo() -> None:
@@ -225,8 +286,11 @@ def test_nenhum_gerenciador_sem_medicao_no_codigo() -> None:
     codigo = "\n".join(
         linha for linha in INSTALL.splitlines() if not linha.strip().startswith("#")
     )
+    medidos = {
+        str(e["install_cmd"]).split()[0] for e in _matriz("smoke-multi-distro")
+    }
     for gerenciador in ("zypper", "emerge", "xbps-install", "eopkg", "apk"):
-        assert gerenciador not in codigo, (
+        assert gerenciador not in codigo or gerenciador in medidos, (
             f"'{gerenciador}' apareceu no código do install.sh sem contêiner "
             "próprio no `smoke-multi-distro` do CI: os nomes de pacote seriam "
             "inferidos, e prometer distro sem medição é o que esta casa reprova"
@@ -243,10 +307,11 @@ def test_nenhum_gerenciador_sem_medicao_no_codigo() -> None:
         ),
         ("dnf", "dnf install -y hidapi librsvg2"),
         ("pacman", "pacman -S --noconfirm --needed hidapi librsvg"),
+        ("zypper", "zypper --non-interactive install libhidapi-hidraw0 glycin-loaders"),
     ],
 )
 def test_run_pkg_despacha_por_familia(tmp_path: Path, familia: str, comando: str) -> None:
-    """As duas OBRIGATÓRIAS, nas três famílias medidas, sem tocar no sistema."""
+    """As duas OBRIGATÓRIAS, em cada família medida, sem tocar no sistema."""
     log = tmp_path / "log"
     binario = _bin_falso(tmp_path)
     proc = _roda(
@@ -721,6 +786,7 @@ def test_o_ci_instala_o_produto_com_o_piso_medido() -> None:
         ("apt", "sudo apt install imagemagick"),
         ("dnf", "sudo dnf install ImageMagick"),
         ("pacman", "sudo pacman -S imagemagick"),
+        ("zypper", "sudo zypper install ImageMagick"),
     ],
 )
 def test_sem_o_imagemagick_o_icone_diz_o_gerenciador_da_distro(familia: str, esperado: str) -> None:

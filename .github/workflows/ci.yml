@@ -1203,9 +1203,18 @@ jobs:
             experimental: true
             fontes: pop
             install_cmd: apt-get update && apt-get install -y python3 python3-pip python3-gi gir1.2-gtk-3.0 libhidapi-hidraw0 libnotify-bin git
+          # O Tumbleweed, com os nomes do zypper medidos em contêiner em
+          # 05/12/2026; experimental, sem controle de verdade.
+          - distro: opensuse-tumbleweed
+            image: opensuse/tumbleweed:latest
+            experimental: true
+            install_cmd: zypper --non-interactive install python3 python3-pip python3-gobject typelib-1_0-Gtk-3_0 libhidapi-hidraw0 gcc python3-devel linux-glibc-devel git
     container:
       image: ${{ matrix.image }}
     steps:
+      - name: O básico da imagem do openSUSE (o checkout pede tar e gzip; o install, awk)
+        if: startsWith(matrix.image, 'opensuse/')
+        run: zypper --non-interactive install tar gzip gawk
       - uses: actions/checkout@v7
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')
@@ -1334,9 +1343,17 @@ jobs:
             fontes: pop
             install_cmd: apt-get update && apt-get install -y python3 python3-pip python3-gi gir1.2-gtk-3.0 libhidapi-hidraw0 libnotify-bin git
             presentes: --presente hidapi
+          - distro: opensuse-tumbleweed
+            image: opensuse/tumbleweed:latest
+            experimental: true
+            install_cmd: zypper --non-interactive install python3 python3-pip python3-gobject typelib-1_0-Gtk-3_0 libhidapi-hidraw0 gcc python3-devel linux-glibc-devel git
+            presentes: --presente hidapi --presente toolchain-c
     container:
       image: ${{ matrix.image }}
     steps:
+      - name: O básico da imagem do openSUSE (o checkout pede tar e gzip; o install, awk)
+        if: startsWith(matrix.image, 'opensuse/')
+        run: zypper --non-interactive install tar gzip gawk
       - uses: actions/checkout@v7
       - name: Prazo do apt (${{ matrix.distro }})
         if: contains(matrix.install_cmd, 'apt-get')
