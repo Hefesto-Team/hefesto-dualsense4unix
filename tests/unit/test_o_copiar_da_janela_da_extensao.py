@@ -1,9 +1,11 @@
 """A ação ``copia`` põe o texto do estado na área de transferência, sem ir à extensão
-(D-0512-A-ACAO-PEDIDA-PODE-COPIAR-O-TEXTO-DO-ESTADO). O texto com caractere Cc ou Cf, acima de
-``TETO_DO_COPIAR`` ou numa ação sem ``copia`` no manifesto se recusa inteiro, na tela e no gesto.
+(D-0512-A-ACAO-PEDIDA-PODE-COPIAR-O-TEXTO-DO-ESTADO). O texto com caractere Cc, Cf, Cs, Co, Cn,
+Zl ou Zp, acima de ``TETO_DO_COPIAR`` ou numa ação sem ``copia`` no manifesto se recusa inteiro,
+na tela e no gesto; o espaço duro e o acento combinado se copiam.
 
 MORDIDAS (05/12/2026, md5 conferido): a janela sem o ``copia`` manda o clique à extensão; sem a
-recusa do Cc/Cf, sem o teto e sem a conferência do manifesto, cada um reprova o caso dele.
+recusa do Cc/Cf, sem o teto e sem a conferência do manifesto, cada um reprova o caso dele. A
+recusa só do Cc/Cf deixava passar o U+2028 e o surrogate solto (05/12/2026, md5 conferido).
 """
 from __future__ import annotations
 
@@ -93,13 +95,21 @@ def _clique(aberta: Any, contexto: Any, monkeypatch: pytest.MonkeyPatch, texto: 
 
 @pytest.mark.parametrize("texto", [
     "echo oi\nrm -rf ~", "ctl-1\r", "a\tb", "\x1b[31mctl", "ctl-\u202eexe", "ctl\u200b1",
-    "ctl-1\n"])
+    "ctl-1\n", "ctl-1\u2028rm -rf ~", "ctl\u20291", "ctl\ud800", "\ue000ctl", "ctl\u0378"])
 def test_o_texto_com_controle_ou_formato_se_recusa_na_tela_e_no_gesto(
         janela: Any, ctx: Any, monkeypatch: pytest.MonkeyPatch, texto: str) -> None:  # noqa: F811
     copiados, ponte, html, recusa = _clique(janela, ctx, monkeypatch, texto)
     assert copiados == [] and recusa and "caractere" in recusa, (texto, recusa)
     assert f'data-gesto="{exp.GESTO_DE_COPIAR}"' not in html, "a tela ofereceu o clique"
     assert [m for m, _p in ponte.chamadas if m == "mods.acao"] == []
+
+
+@pytest.mark.parametrize("texto", ["ctl\u00a01", "Joa\u0303o", "P1 · cabo"])
+def test_o_espaco_duro_e_o_acento_combinado_se_copiam(texto: str) -> None:
+    """O que se vê e se cola igual passa: o espaço duro e a letra com o acento combinado."""
+    declaradas = (exp.AcaoDaJanela("copiar_p1", "Copiar", pedida=True, copia=True),)
+    estado = {"acoes": {"copiar_p1": texto}}  # (noqa-acento)
+    assert exp.copia_da_acao(declaradas, estado, "copiar_p1") == (texto, "")
 
 
 def test_o_texto_maior_que_o_teto_se_recusa_e_o_do_teto_se_copia(

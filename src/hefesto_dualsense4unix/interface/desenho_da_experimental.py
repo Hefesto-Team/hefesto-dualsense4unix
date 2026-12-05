@@ -2855,14 +2855,14 @@ def textos_ao_lado(estado: Mapping[str, Any] | None) -> dict[str, str]:
 
 
 TETO_DO_COPIAR = 512
-CATEGORIAS_QUE_NAO_SE_COPIAM = frozenset({"Cc", "Cf"})
+CATEGORIAS_QUE_NAO_SE_COPIAM = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
 
 
 def copia_da_acao(acoes: Sequence[AcaoDaJanela], estado: Mapping[str, Any] | None,
                   acao_id: str) -> tuple[str, str]:
     """``(texto, recusa)`` do «Copiar»: o texto cru que o estado dá à ação ``copia`` declarada e,
     vazia quando ele se copia, a frase da recusa. O texto vem de uma extensão na caixa: com
-    caractere de controle ou de formato, ou maior que ``TETO_DO_COPIAR``, recusa-se inteiro."""
+    caractere de ``CATEGORIAS_QUE_NAO_SE_COPIAM``, ou maior que ``TETO_DO_COPIAR``, recusa-se."""
     if not any(a.id == acao_id and a.copia for a in acoes):
         return "", "Esta ação não copia."
     texto = (_acoes_pedidas(estado) or {}).get(acao_id)
