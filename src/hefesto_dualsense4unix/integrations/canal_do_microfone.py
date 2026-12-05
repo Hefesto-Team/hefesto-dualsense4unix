@@ -249,6 +249,8 @@ _FONTE_PEDIDA: dict[str, str] = {}
 
 _ELEITOR: dict[str, Eleitor] = {}
 
+_SUMIDA_SEM_OUTRA: dict[str, str] = {}
+
 _MUDO_ESCRITO: dict[str, bool] = {}
 _VOZ_ACERTADA: dict[str, bool] = {}
 _TRAVAS_DO_CANAL: dict[str, threading.Lock] = {}
@@ -435,7 +437,7 @@ def _fontes_do_servidor() -> list[str] | None:
 def _fonte_eleita(
     uniq: str, fonte: str | None, eleger: Eleitor | None, *, lista: list[str] | None = None
 ) -> str | None:
-    """A pedida enquanto o servidor a lista; sumida, a do ``eleger``; `None` = nenhuma."""
+    """A pedida, enquanto listada; sumida, a do ``eleger``; `None` = nenhuma, dita uma vez."""
     if not fonte or eleger is None:
         return fonte or None
     if lista is None:
@@ -447,10 +449,15 @@ def _fonte_eleita(
     except Exception:
         logger.warning("canal_do_mic_eleicao_da_fonte_falhou", exc_info=True)
         nova = None
-    logger.warning(
-        "canal_do_mic_fonte_sumiu_do_servidor",
-        extra={"uniq": uniq, "pedida": fonte, "eleita": nova or ""},
-    )
+    if nova or _SUMIDA_SEM_OUTRA.get(uniq) != fonte:
+        logger.warning(
+            "canal_do_mic_fonte_sumiu_do_servidor",
+            extra={"uniq": uniq, "pedida": fonte, "eleita": nova or ""},
+        )
+    if nova:
+        _SUMIDA_SEM_OUTRA.pop(uniq, None)
+    else:
+        _SUMIDA_SEM_OUTRA[uniq] = fonte
     return nova or None
 
 
@@ -788,9 +795,10 @@ def fechar(uniq: str) -> bool:
         alimentador = _ALIMENTANDO.pop(uniq, None)
         _FONTE_PEDIDA.pop(uniq, None)
         _ELEITOR.pop(uniq, None)
+        _SUMIDA_SEM_OUTRA.pop(uniq, None)
         _MUDO_ESCRITO.pop(uniq, None)
         _VOZ_ACERTADA.pop(uniq, None)
-    microfone_filtrado.fechar(uniq)
+    microfone_filtrado.fechar(uniq, de_vez=True)
     if alimentador is not None:
         try:
             alimentador.parar()

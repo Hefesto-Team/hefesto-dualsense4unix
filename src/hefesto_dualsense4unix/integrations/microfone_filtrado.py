@@ -75,6 +75,8 @@ _ESPERA_PELO_FIM_S = 2.0
 
 _CARENCIA_DO_LINK_S = 3.0
 
+_TETO_DA_ESPERA_S = 300.0
+
 
 def nome_da_voz(canal: str) -> str:
     """``hefesto_mic_voz_<marca>`` do canal cru ``hefesto_mic_<marca>`` — "" sem marca."""
@@ -152,6 +154,7 @@ class _Filtro:
     conf: str
     proc: Any
     visto: bool = False
+    quedas: int = 0
     nasceu: float = field(default_factory=time.monotonic)
 
     def vivo(self) -> bool:
@@ -162,6 +165,7 @@ class _Filtro:
 
 
 _DE_PE: dict[str, _Filtro] = {}
+_QUEDAS_SEGUIDAS: dict[str, int] = {}
 _TRANCA = threading.Lock()
 
 
@@ -236,16 +240,20 @@ def abrir(
             os.unlink(caminho)
         return ""
     with _TRANCA:
-        _DE_PE[uniq] = _Filtro(canal, voz, descricao, caminho, proc)
+        _DE_PE[uniq] = _Filtro(
+            canal, voz, descricao, caminho, proc, quedas=_QUEDAS_SEGUIDAS.get(uniq, 0)
+        )
     logger.info("microfone_filtrado_de_pe", voz=voz)
     audio_control.avisar_no_de_pe(uniq, voz)
     return voz
 
 
-def fechar(uniq: str) -> bool:
-    """Derruba o filtro deste controle. ``False`` = não havia."""
+def fechar(uniq: str, *, de_vez: bool = False) -> bool:
+    """Derruba o filtro deste controle; ``False`` = não havia. ``de_vez`` zera as quedas."""
     with _TRANCA:
         filtro = _DE_PE.pop(uniq, None)
+        if de_vez:
+            _QUEDAS_SEGUIDAS.pop(uniq, None)
     if filtro is None:
         return False
     _derrubar(filtro)
@@ -293,37 +301,52 @@ def voz_no_ar(
     não respondeu). ``False``: o processo morreu, a voz listada sumiu, ou, passada a carência, a
     voz nunca apareceu ou a entrada não lê o cru. ``None``: não há filtro, o servidor não
     respondeu, ou a voz está na carência. ``ligada`` troca a pergunta da entrada.
+
+    Cada filtro que cai dobra a carência do seguinte, até :data:`_TETO_DA_ESPERA_S`. A entrada
+    conferida no cru zera a conta.
     """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
     if filtro is None:
         return None
     if not filtro.vivo():
-        return False
+        return _caiu(uniq, filtro, de_saida=True)
     na_lista = no_ar_no_servidor(filtro.voz)
     if na_lista is None:
         return None
     if na_lista:
         filtro.visto = True
-        return not _entrada_sem_o_cru(filtro, ligada or _entrada_ligada_no_servidor)
+        if not _passou_da_carencia(filtro):
+            return True
+        if (ligada or _entrada_ligada_no_servidor)(filtro.canal) is not False:
+            with _TRANCA:
+                filtro.quedas = 0
+                _QUEDAS_SEGUIDAS.pop(uniq, None)
+            return True
+        return _caiu(uniq, filtro, recado="microfone_filtrado_entrada_sem_o_cru")
     if filtro.visto:
-        return False
-    if not _passou_da_carencia(filtro):
+        return _caiu(uniq, filtro, de_saida=True)
+    return _caiu(uniq, filtro, recado="microfone_filtrado_voz_nunca_apareceu")
+
+
+def _carencia(quedas: int) -> float:
+    return min(_CARENCIA_DO_LINK_S * 2 ** min(quedas, 16), _TETO_DA_ESPERA_S)
+
+
+def _passou_da_carencia(filtro: _Filtro, *, de_saida: bool = False) -> bool:
+    espera = 0.0 if de_saida else _carencia(filtro.quedas)
+    return time.monotonic() - filtro.nasceu >= espera
+
+
+def _caiu(uniq: str, filtro: _Filtro, *, de_saida: bool = False, recado: str = "") -> bool | None:
+    """``False``, contando a queda deste filtro; ``None`` na carência, que a saída não espera."""
+    if not _passou_da_carencia(filtro, de_saida=de_saida):
         return None
-    logger.warning("microfone_filtrado_voz_nunca_apareceu", voz=filtro.voz, canal=filtro.canal)
+    if recado:
+        logger.warning(recado, voz=filtro.voz, canal=filtro.canal, quedas=filtro.quedas)
+    with _TRANCA:
+        _QUEDAS_SEGUIDAS[uniq] = filtro.quedas + 1
     return False
-
-
-def _passou_da_carencia(filtro: _Filtro) -> bool:
-    return time.monotonic() - filtro.nasceu >= _CARENCIA_DO_LINK_S
-
-
-def _entrada_sem_o_cru(filtro: _Filtro, ligada: Callable[[str], bool | None]) -> bool:
-    """A entrada passou da carência e o servidor diz que a entrada não lê o cru."""
-    if not _passou_da_carencia(filtro) or ligada(filtro.canal) is not False:
-        return False
-    logger.warning("microfone_filtrado_entrada_sem_o_cru", voz=filtro.voz, canal=filtro.canal)
-    return True
 
 
 def de_pe() -> dict[str, str]:
@@ -335,6 +358,8 @@ def de_pe() -> dict[str, str]:
 
 def fechar_todos() -> int:
     """Derruba todos os filtros e devolve quantos eram."""
+    with _TRANCA:
+        _QUEDAS_SEGUIDAS.clear()
     return sum(1 for uniq in list(_DE_PE) if fechar(uniq))
 
 

@@ -727,6 +727,21 @@ def test_sem_fonte_do_controle_o_canal_fica_sem_cabo_e_nunca_le_o_pc(placa) -> N
     assert [p.fonte for p in ParecDeVerdade.vivos] == [CABO_1, HIFI_1]
 
 
+def test_a_placa_sumida_sem_outra_se_diz_uma_vez_e_nao_a_cada_volta(placa, caplog) -> None:
+    """A-VOZ-LIMPA-QUE-NAO-SE-LIGA-SE-REFAZ-COM-ESPERA-QUE-CRESCE-01: um aviso, não um por volta."""
+    _abrir_no_cabo(placa, P1, CABO_1)
+    placa.fontes, placa.usb = [], {}
+    _esperar_a_morte(*ParecDeVerdade.vivos)
+    with caplog.at_level("WARNING", logger=canal.logger.name):
+        for _ in range(4):
+            canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+        placa.trocar_de_perfil()
+        canal.reerguer_o_que_sumiu(lancar=ParecDeVerdade)
+    ditas = [r.__dict__.get("eleita") for r in caplog.records
+             if r.getMessage() == "canal_do_mic_fonte_sumiu_do_servidor"]
+    assert ditas == ["", HIFI_1], ditas
+
+
 def test_a_palavra_que_abre_depois_da_troca_le_a_fonte_nova(placa, monkeypatch) -> None:
     """Com o microfone desligado, a troca só acerta a fonte; a palavra que abre lê a nova."""
     monkeypatch.setattr(canal, "_a_palavra_do_usuario", lambda _uniq: False)
