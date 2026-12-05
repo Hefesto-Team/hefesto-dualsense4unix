@@ -441,9 +441,12 @@ EXEMPLO_DAS_PECAS = {"pecas": [
         ("mangohud", "MangoHud", "O painel por cima do jogo", "0.8.4", "0.8.4", "em_dia", True, 1,
          ""),
         ("umu", "umu", "Os jogos de fora da Steam no Proton", "", "1.4.4", "em_dia", True, 1, ""))]}
+EXEMPLO_DAS_PECAS["pecas"][0].update(
+    url="https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/tag/v0.9.5.2")
 EXEMPLO_DAS_PECAS["pecas"][1].update(
     publicada_em=time.mktime((2026, 11, 18, 9, 0, 0, 0, 0, -1)), idade_dias=1,
-    sobe_em=time.mktime((2026, 11, 21, 9, 0, 0, 0, 0, -1)))
+    sobe_em=time.mktime((2026, 11, 21, 9, 0, 0, 0, 0, -1)),
+    url="https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-12")
 
 
 def _novas_do_desenho():

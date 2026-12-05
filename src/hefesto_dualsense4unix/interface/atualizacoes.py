@@ -33,6 +33,8 @@ DICA_DO_PRAZO = "Prazo da conferência"
 DICA_DO_REGISTRO = "O registro desta atualização"
 DICA_DO_JOGO = "Espera o jogo fechar"
 DICA_DA_FILA = "Espera a atualização em curso"
+DICA_DA_PAGINA = "Ver o que muda"
+GESTO_DA_PAGINA = "atualizacoes-pagina"
 PARADA, PARANDO, REINICIE = "Parada", "Parando…", "Reinicie o computador para concluir"
 ROTULO_DO_REINICIO = "Reiniciar o computador"
 REINICIAR_AGORA = "Reiniciar agora"
@@ -141,6 +143,9 @@ body:has(.hef-atualiza.aberta) :not(.hef-atualiza,.hef-atualiza *){scrollbar-wid
   color:var(--texto-suave);text-align:right}
 .hef-atualiza .mp-v .seta{color:var(--purple);margin:0 5px}
 .hef-atualiza .mp-l.nova .mp-v .nv{color:var(--fg);font-weight:500}
+.hef-atualiza a.mp-pg{color:inherit;text-decoration:underline dotted;
+  text-decoration-color:var(--texto-mudo);text-underline-offset:3px;cursor:pointer}
+.hef-atualiza a.mp-pg:hover{text-decoration-style:solid;text-decoration-color:var(--purple)}
 .hef-atualiza .mp-s{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;
   justify-content:center;font:700 13px/1 'JetBrains Mono',monospace}
 .hef-atualiza .mp-s.ok{color:var(--green);box-shadow:inset 0 0 0 1.5px var(--green)}
@@ -250,13 +255,26 @@ def _par_de_versoes(item: dict[str, Any]) -> tuple[str, str]:
     return "", de or para
 
 
+def pagina_da_versao(item: dict[str, Any]) -> str:
+    """O endereço da página da versão nova da linha; vazio sem par de versões ou sem página."""
+    pagina = str(item.get("url") or "")
+    if item.get("rotulo") or not _par_de_versoes(item)[0] or not pagina.startswith("https://"):
+        return ""
+    return pagina
+
+
 def _versao_a_vista(item: dict[str, Any]) -> str:
     if item.get("rotulo"):
         return f'<span class="nv">{_e(item["rotulo"])}</span>'
     de, agora = _par_de_versoes(item)
     if de:
-        return (f'{_e(versao_curta(de))}<span class="seta">→</span>'
-                f'<span class="nv">{_e(versao_curta(agora))}</span>')
+        par = (f'{_e(versao_curta(de))}<span class="seta">→</span>'
+               f'<span class="nv">{_e(versao_curta(agora))}</span>')
+        pagina = pagina_da_versao(item)
+        if not pagina:
+            return par
+        return (f'<a class="mp-pg" href="{_e(pagina)}" data-gesto="{GESTO_DA_PAGINA}" '
+                f'data-v="{_e(item.get("id"))}"{_dica(DICA_DA_PAGINA)}>{par}</a>')
     return f'<span class="nv">{_e(versao_curta(agora))}</span>' if agora else ""
 
 
