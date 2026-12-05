@@ -687,6 +687,7 @@ async def test_sem_o_mouse_ligado_so_o_clique_escolhido_clica(
     analógico no fim do curso não move; o direcional não vira seta; a Cruz de fábrica não clica.
 
     MORDIDA: tirar o nó do clique escolhido do laço; noutra volta, deixar o de fábrica entrar.
+    D-0312-O-CLIQUE-ESCOLHIDO-SAI-SEM-O-MOUSE-LIGADO.
     """
     async with _Mesa(monkeypatch) as mesa:
         uinput.saiu.clear()

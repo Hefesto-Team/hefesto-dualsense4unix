@@ -259,6 +259,8 @@ def test_a_lista_de_acoes_e_fechada_e_sai_da_lista_do_produto() -> None:
 def test_o_pedido_fora_do_contrato_e_recusado_com_o_nome_do_campo(
     curto: Path, cena: _Cena, params: dict[str, Any], campo: str,
 ) -> None:
+    """O campo fora do contrato recusa com o nome dele; pela força não se alterna
+    (D-0312-O-AUTO-CLIQUE-ALTERNADO-GUARDA-O-RITMO-DO-APERTO-QUE-LIGOU)."""
     async def roteiro(_porta: Porta, pedir: Pedir, _cliente: Any) -> dict[str, Any]:
         return await pedir("uma_mao.ligar", params)
 
@@ -856,7 +858,10 @@ def _rolou(cena: _Cena) -> tuple[bool, bool]:
 def test_o_acorde_e_o_toque_trocam_o_cursor_pela_rolagem(cena: _Cena, lado: str) -> None:
     """Réguas 1, 9 e 17 e o FEATURES 9, nos quatro casos: sem gesto, cursor; com o acorde, rola;
     depois do toque em ``__ALTERNAR_ROLAGEM__``, rola, e o acorde devolve o cursor enquanto dura;
-    segurar o toque não repete; a esquerda é o espelho."""
+    segurar o toque não repete; a esquerda é o espelho.
+
+    D-0312-A-ROLAGEM-DE-UMA-MAO-E-A-DA-NAVEGACAO.
+    """
     eixo = {"raw_rx": 255, "raw_ry": 255} if lado == "direita" else {"raw_lx": 255, "raw_ly": 255}
     cena.pedir(**{MAO: lado}, rolagem=ACORDE, botoes={"r3": "__ALTERNAR_ROLAGEM__"},
                auto_clique=AUTO)
@@ -910,7 +915,10 @@ def test_o_acorde_nao_deixa_escapar_clique_nem_a_acao_do_r1(
     cena: _Cena, lado: str, ordem: str,
 ) -> None:
     """Réguas 2, 3 e 4: nas duas ordens de chegada e de saída, nada da ação do auto-clique nem
-    da do R1 sai enquanto a peça do acorde não soltar; solta e apertada de novo, a peça age."""
+    da do R1 sai enquanto a peça do acorde não soltar; solta e apertada de novo, a peça age.
+
+    D-0312-O-ACORDE-ESPERA-UMA-JANELA-CURTA-E-CONSOME-AS-PECAS.
+    """
     cena.pedir(**{MAO: lado}, rolagem=ACORDE, botoes={"r1": "KEY_H"}, auto_clique=DIRETO)
     primeiro = ({"r1"}, 0) if ordem == "r1_primeiro" else (set(), 255)
     for _ in range(3):
@@ -934,7 +942,10 @@ def test_o_acorde_nao_deixa_escapar_clique_nem_a_acao_do_r1(
 def test_o_toque_curto_nao_se_perde_e_a_janela_vencida_vale(cena: _Cena, lado: str) -> None:
     """Réguas 5 e 6: o gatilho por dois tiques dá um clique só, o R1 idem dá a tecla uma vez;
     segurado sem o R1, o auto-clique começa no tique em que a janela vence, e o R1 que chega
-    depois faz a própria ação sem formar acorde."""
+    depois faz a própria ação sem formar acorde.
+
+    D-0312-O-ACORDE-ESPERA-UMA-JANELA-CURTA-E-CONSOME-AS-PECAS.
+    """
     cena.pedir(**{MAO: lado}, rolagem=ACORDE, botoes={"r1": "KEY_H"}, auto_clique=DIRETO)
     _apertar(cena, lado, set(), 255)
     _apertar(cena, lado, set(), 255)
@@ -1019,7 +1030,10 @@ def test_a_forca_manda_no_tique_e_respeita_o_teto(cena: _Cena) -> None:
 
 
 def test_alternando_um_aperto_liga_e_o_outro_desliga(cena: _Cena) -> None:
-    """Régua 13: um aperto liga, o dedo solto mantém, o segundo desliga e não clica até soltar."""
+    """Régua 13: um aperto liga, o dedo solto mantém, o segundo desliga e não clica até soltar.
+
+    D-0312-O-AUTO-CLIQUE-ALTERNADO-GUARDA-O-RITMO-DO-APERTO-QUE-LIGOU.
+    """
     cena.pedir(auto_clique={**DIRETO, "ativar": "alternando"})
     _apertar(cena, "direita", set(), 255)
     for _ in range(HZ):
@@ -1171,7 +1185,10 @@ def test_em_todo_modo_o_motor_da_os_mesmos_eventos(
 @LADOS
 def test_prender_o_clique_segura_num_toque_e_solta_no_outro(cena: _Cena, lado: str) -> None:
     """A ação ``__PRENDER_CLIQUE__``: um toque segura o botão esquerdo, o outro solta; segurar
-    não repete, e a saída do controle solta o que ele prendia."""
+    não repete, e a saída do controle solta o que ele prendia.
+
+    D-0312-PRENDER-O-CLIQUE-E-O-AUTO-CLIQUE-VALEM-EM-QUALQUER-BOTAO.
+    """
     cena.pedir(**{MAO: lado}, botoes={"square": "__PRENDER_CLIQUE__"})
     for _ in range(10):
         _apertar(cena, lado, {"square"})
@@ -1196,7 +1213,10 @@ def test_o_auto_clique_vale_em_qualquer_botao_e_ali_acelera_pelo_tempo(
     cena: _Cena, lado: str,
 ) -> None:
     """A ação ``__AUTO_CLIQUE__`` leva o auto-clique ao botão que a recebe; o gatilho da mão fica
-    com o que o mapa disser, e num botão sem curso a força vale o tempo."""
+    com o que o mapa disser, e num botão sem curso a força vale o tempo.
+
+    D-0312-PRENDER-O-CLIQUE-E-O-AUTO-CLIQUE-VALEM-EM-QUALQUER-BOTAO.
+    """
     pedido = cena.pedir(**{MAO: lado}, botoes={"cross": "__AUTO_CLIQUE__", "r2": "KEY_H"},
                         auto_clique={**AUTO, "acelera": "forca"})
     assert pedido.auto_clique is not None
@@ -1224,6 +1244,7 @@ def test_o_analogico_da_mao_de_cada_controle_move_o_cursor_do_motor(
     dois juntos somam; o que sai para de mover e os outros seguem; o que volta move de novo.
 
     MORDIDA: ler o analógico só do dono do posto.
+    D-0312-TODO-CONTROLE-MOVE-O-MESMO-CURSOR-E-CLICA.
     """
     cena.pedir(**{MAO: lado})
     cena.outros = {u: (frozenset(), 0, 0) for u in (DOIS, TRES, QUATRO)}
@@ -1307,6 +1328,7 @@ def test_dois_controles_no_gatilho_dao_o_maior_ritmo(cena: _Cena) -> None:
     (±1), nunca acima do `cps_maximo`; cada item de `estado` diz o `cps` do próprio controle.
 
     MORDIDA: um relógio de dívida por controle, unidos pelo código.
+    D-0312-NO-COMPUTADOR-O-PULSO-E-UM-POR-BOTAO-E-VALE-O-MAIOR-RITMO.
     """
     cena.pedir(auto_clique={"inicio_cps": 4, "teto_cps": 20, "ate_o_teto_ms": 0,
                             "acelera": "forca"})
@@ -1395,6 +1417,7 @@ def test_o_motor_le_da_fonte_unica_no_tique_seguinte(cena: _Cena, campo: str) ->
     cada linha da tabela de `uma_mao.FONTE_DO_MOTOR` tem caso.
 
     MORDIDA: copiar o valor para o estado do motor na chegada do pedido.
+    D-0312-A-ROLAGEM-DE-UMA-MAO-E-A-DA-NAVEGACAO.
     """
     assert set(FONTE_UNICA) == set(uma_mao.FONTE_DO_MOTOR), "linha da fonte única sem caso"
     antes, depois, roteiro = FONTE_UNICA[campo]
