@@ -386,6 +386,8 @@ def _recados() -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
 
 
 SEM_LETRA: dict[str, str] = {
+    "a07_lancadores.py:copiar_da_modificacao ← recusa":
+        "a recusa do «Copiar», uma frase por caso em `desenho_da_experimental.copia_da_acao`",
     "a02_controles.py:_recusa_da_mira ← str(corpo.get(\"motivo\"))":
         "o `motivo` do `mira.set`, escrito em `ipc_handlers._o_que_falta_ao_movimento`",
     "a10_perfis.py:editor_jogo ← recado":
