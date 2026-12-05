@@ -1500,7 +1500,7 @@ class MaquinaConfig(BaseModel):
                 raise ValueError(f"{chave!r} não é um dos gestos do controle")
             tirado = (declarado.get("removido") if isinstance(declarado, Mapping)
                       else getattr(declarado, "removido", None))
-            if tirado and (not de_fabrica(chave) or chave == GESTO_DO_PS):
+            if tirado and (not de_fabrica(chave, {"gestos": vivos}) or chave == GESTO_DO_PS):
                 raise ValueError(f"{chave!r} não é um gesto de fábrica que se remove")
         return vivos
 

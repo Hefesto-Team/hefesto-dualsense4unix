@@ -800,7 +800,6 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
         next_bridge=DEFAULT_COMBO_PONTE,
     )
     atos = _AtosDoGesto(daemon)
-    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
     from hefesto_dualsense4unix.core import filtro_de_botao
 
     daemon._hotkey_manager = HotkeyManager(
@@ -816,7 +815,7 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
             getattr(daemon, "store", None), de),
         gestos_valem=gestos_dos_acessorios_valem(daemon),
         on_gesto=dizer_o_gesto_dos_acessorios(daemon),
-        combos_da_maquina=lambda: ag.combos_ativos(getattr(daemon, "_maquina", None)),
+        combos_da_maquina=lambda: _os_combos_da_maquina(daemon),
         on_gesto_da_maquina=lambda chave: atos.callback(chave)(),
     )
     logger.info(
@@ -826,6 +825,18 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
         ponte_combo="ps+r3", mascara_combo="ps+l3",
         gestos=atos.resumo(),
     )
+
+
+def _os_combos_da_maquina(daemon: Any) -> dict[str, tuple[str, ...]]:
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
+    maquina = getattr(daemon, "_maquina", None)
+    onde = ag.onde_nasce_a_trava(maquina)
+    if onde != getattr(daemon, "_onde_nasce_a_trava", "ps_triangle"):
+        daemon._onde_nasce_a_trava = onde
+        logger.info("trava_da_navegacao_noutro_gesto", gesto=onde or "nenhum",
+                    motivo="o PS + Triângulo já tem um ato gravado")
+    return ag.combos_ativos(maquina)
 
 
 def stop_hotkey_manager(daemon: DaemonProtocol) -> None:

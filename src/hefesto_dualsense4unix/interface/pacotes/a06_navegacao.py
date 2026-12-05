@@ -1559,7 +1559,7 @@ def novo_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | Non
     chave = ag.gesto_do_botao(botao)
     if chave is None or not ag.botao_livre(maquina, botao):
         raise ValueError(f"o PS + {botao!r} não está livre para virar gesto")
-    if ag.de_fabrica(chave):
+    if ag.de_fabrica(chave, maquina):
         escolha = ag.tabela(maquina)[chave]
         declarado: dict[str, Any] = {"faz": escolha.faz, "removido": False}
         if escolha.script:
@@ -1587,7 +1587,7 @@ def remover_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     if chave not in ag.TODOS_OS_GESTOS or chave == ag.GESTO_DO_PS:
         raise ValueError(f"o botão de tirar não disse qual gesto sai ({chave!r})")
     declarado: dict[str, Any] | None = None
-    if ag.de_fabrica(chave):
+    if ag.de_fabrica(chave, _a_maquina()):
         escolha = ag.tabela(_a_maquina())[chave]
         declarado = {"faz": escolha.faz, "removido": True}
         if escolha.script:

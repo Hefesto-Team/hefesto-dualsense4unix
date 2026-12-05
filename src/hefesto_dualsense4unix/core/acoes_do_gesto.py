@@ -148,25 +148,50 @@ def _campo(declarado: Any, nome: str) -> Any:
     return getattr(declarado, nome, None)
 
 
+def _ocupado(declarados: Mapping[str, Any], chave: str) -> bool:
+    declarado = declarados.get(chave)
+    faz = _campo(declarado, "faz") if declarado is not None else None
+    return (isinstance(faz, str) and faz in ACOES and faz not in (NADA, TRAVAR_A_NAVEGACAO)
+            and _campo(declarado, "removido") is not True)
+
+
+def onde_nasce_a_trava(maquina: Any) -> str | None:
+    """O PS + Triângulo, ou o primeiro gesto novo livre se ele já tem um ato gravado."""
+    declarados = _declarados(maquina)
+    if not _ocupado(declarados, "ps_triangle"):
+        return "ps_triangle"
+    return next((c for c in GESTOS_NOVOS if c != "ps_triangle" and not _ocupado(declarados, c)),
+                None)
+
+
+def fabrica_da_maquina(maquina: Any) -> dict[str, str]:
+    fora = {c: f for c, f in PADRAO.items() if f != TRAVAR_A_NAVEGACAO}
+    trava = onde_nasce_a_trava(maquina)
+    if trava is not None:
+        fora[trava] = TRAVAR_A_NAVEGACAO
+    return fora
+
+
 def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
     """Gesto -> o que ele faz: o de fábrica, a declaração da máquina por cima, o novo em «Nada»."""
     declarados = _declarados(maquina)
+    fabrica = fabrica_da_maquina(maquina)
     fora: dict[str, EscolhaDoGesto] = {}
     novos = {c: NADA for c in GESTOS_NOVOS
-             if c not in PADRAO and declarados.get(c) is not None}
-    for chave, padrao in {**PADRAO, **novos}.items():
+             if c not in fabrica and declarados.get(c) is not None}
+    for chave, padrao_ in {**fabrica, **novos}.items():
         declarado = declarados.get(chave)
         faz = _campo(declarado, "faz") if declarado is not None else None
         if isinstance(faz, str) and faz in ACOES:
             script = _campo(declarado, "script") if faz == SCRIPT else None
             fora[chave] = EscolhaDoGesto(faz, script if isinstance(script, str) else None, True)
         else:
-            fora[chave] = EscolhaDoGesto(padrao)
+            fora[chave] = EscolhaDoGesto(padrao_)
     return fora
 
 
-def de_fabrica(chave: str) -> bool:
-    return chave in PADRAO
+def de_fabrica(chave: str, maquina: Any = None) -> bool:
+    return chave in fabrica_da_maquina(maquina)
 
 
 def removido(maquina: Any, chave: str) -> bool:
@@ -184,9 +209,9 @@ def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
     """
     declarados = _declarados(maquina)
     fora = {c: g for c, g in TODOS_OS_GESTOS.items()
-            if c != GESTO_DO_PS and de_fabrica(c) and not removido(maquina, c)}
+            if c != GESTO_DO_PS and de_fabrica(c, maquina) and not removido(maquina, c)}
     fora.update({c: g for c, g in GESTOS_NOVOS.items()
-                 if not de_fabrica(c) and declarados.get(c) is not None})
+                 if not de_fabrica(c, maquina) and declarados.get(c) is not None})
     return fora
 
 
@@ -196,7 +221,6 @@ def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
 
 
 def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
-    """Os botões de cada gesto que vale agora e faz ``token``, o PS sozinho incluído."""
     escolhas = tabela(maquina)
     valem = {**gestos_ativos(maquina), GESTO_DO_PS: GESTOS[GESTO_DO_PS]}
     return [g.botoes for c, g in TODOS_OS_GESTOS.items()
@@ -328,9 +352,11 @@ __all__ = [
     "combos_do_ato",
     "conferir_o_script",
     "de_fabrica",
+    "fabrica_da_maquina",
     "gesto_do_botao",
     "gestos_ativos",
     "nome_do_script",
+    "onde_nasce_a_trava",
     "por_grupo",
     "removido",
     "rotulo",
