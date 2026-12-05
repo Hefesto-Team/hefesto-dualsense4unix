@@ -2617,13 +2617,11 @@ class CentralDoRadio:
     def religar(self) -> str | None:
         """Uma volta do religador: chama no máximo UM controle, e diz qual. Nunca levanta.
 
-        O controle pareado e confiável, fora da mesa, sem cabo e sem conexão no BlueZ é chamado de
-        volta, um ``Connect`` por vez, sob a trava comum, só se ESTE PC o perdeu: na queda dele
-        (:data:`SAIDAS_QUE_RELIGAM`) ou na volta do rádio que o derrubou
-        (:meth:`_perceber_a_volta_do_radio`). O pareado que estava em outro host não é chamado: o
-        DualSense aceita o ``Connect`` de qualquer host pareado, e sairia de outro PC ou de um PS5.
-        A janela cala em :data:`JANELA_DO_RELIGADOR_S`. Nenhuma chave muda aqui: a chave velha para
-        a chamada e fica com a cura de pareamento.
+        O controle pareado e confiável, fora da mesa, sem cabo e sem conexão no BlueZ que ESTE PC
+        perdeu, na queda (:data:`SAIDAS_QUE_RELIGAM`) ou no rádio que o derrubou, volta chamado,
+        um ``Connect`` por vez, sob a trava comum; o de outro host fica lá. A janela cala em
+        :data:`JANELA_DO_RELIGADOR_S`. Nenhuma chave muda aqui: a chave velha para a chamada e fica
+        com a cura de pareamento.
         """
         try:
             dono = self._dono_sem_abrir()
@@ -2645,14 +2643,7 @@ class CentralDoRadio:
             return None
 
     def _perceber_a_volta_do_radio(self, dono: bluez_dbus.LeitorDoBluez, agora: float) -> None:
-        """Quem está no ar aqui, quem o rádio perdeu, e a janela só deles quando o rádio volta.
-
-        O rádio perde quando um adaptador sai ou desliga, ou quando o ``org.bluez`` troca de dono;
-        perdido é quem estava no ar aqui até a última volta do rádio antigo, com a folga de uma
-        volta da faxina, e fica perdido até voltar ao ar, sair por vontade própria
-        (:data:`SAIDAS_POR_VONTADE`) ou vencer :data:`JANELA_DO_RELIGADOR_S`. O rádio volta com
-        um adaptador novo no ar ou outro dono do ``org.bluez``.
-        """
+        """Quem o rádio perdeu (no ar aqui até ele mudar), e a janela só deles quando ele volta."""
         adaptadores = dono.adaptadores()
         if adaptadores is None:
             return
