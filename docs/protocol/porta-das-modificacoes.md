@@ -13,6 +13,59 @@ Hefesto que não a conhece recusa o manifesto com a frase.
 | o `alto_falante.ligar` | 29/11/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | o `acessivel.ligar` | 03/12/2026 | <!-- ref-externa: método da porta das extensões, não do daemon -->
 
+## Os campos do manifesto
+
+O `hefesto-mod.json` aceita só estes campos; o que não está aqui recusa o manifesto. Cada linha diz o campo em uma
+frase e aponta a seção que o explica.
+
+| campo | o que é | onde |
+| --- | --- | --- |
+| `id` | a identidade: minúsculas, dígitos, `-` e `_`, até 32; é o nome da pasta e do registro | «O cabeçalho do manifesto» |
+| `nome` | o nome que a tela mostra | «O cabeçalho do manifesto» |
+| `versao` | a versão da extensão, números separados por ponto | «O cabeçalho do manifesto» |
+| `api` | a faixa da porta que a extensão fala (`">=2,<3"`) | «O cabeçalho do manifesto» |
+| `hefesto` | a versão mínima do Hefesto que a extensão exige | «O Hefesto que a extensão pede» |
+| `licenca` | o identificador SPDX da licença | «O cabeçalho do manifesto» |
+| `descricao` | uma frase do que a extensão faz, até 400 letras | «O cabeçalho do manifesto» |
+| `aviso` | o aviso que a pessoa lê antes do «sim» | «O aviso do manifesto» |
+| `icone` | o ícone da extensão | «O ícone e a cor da extensão» |
+| `cor` | a cor da extensão | «O ícone e a cor da extensão» |
+| `tipos` | `processo`, `lancador` e `tema`, um ou mais | «O cabeçalho do manifesto» |
+| `processo` | o comando que o supervisor abre, com o tipo `processo` | «O que o filho recebe» |
+| `preparar` | o comando que prepara a extensão uma vez, fora da caixa | «O preparo da extensão» |
+| `desfazer` | o comando que desfaz o preparo, na remoção | «O preparo da extensão» |
+| `permissoes` | o que a extensão pede à porta; cada uma é uma linha do «sim» | «As permissões» |
+| `opcoes` | as escolhas que a janela da extensão mostra e grava | «A janela da extensão (o que o manifesto declara)» |
+| `agora` | o que a coluna «Agora» mostra ao vivo | «A janela da extensão (o que o manifesto declara)» |
+| `conexoes` | o mapa das conexões que a coluna «Agora» desenha | «A janela da extensão (o que o manifesto declara)» |
+| `parar_tudo` | o botão «Parar tudo», sempre à vista | «A janela da extensão (o que o manifesto declara)» |
+| `chave` | a opção `ligado` que liga e desliga a extensão pela janela | «A janela da extensão (o que o manifesto declara)» |
+| `abas` | a ordem das abas da janela | «A janela da extensão (o que o manifesto declara)» |
+| `acoes` | os botões de ação da janela | «As ações, os aparelhos e o controle livre» |
+| `aparelhos_acoes` | as ações de cada aparelho | «As ações, os aparelhos e o controle livre» |
+| `aparelhos_controles` | os controles que só um aparelho tem | «As ações, os aparelhos e o controle livre» |
+| `pagina` | a página própria da extensão | «A página da extensão» |
+| `lancador` | o lançador de jogos: rótulo, comandos, janelas, leitor e fixador | «O bloco `lancador` do manifesto» |
+| `tema` | o tema da interface | «A extensão de tema» |
+| `aparelhos` | os aparelhos USB e HID que entram na caixa | «Os aparelhos da caixa (o que o manifesto declara)» |
+| `portas` | as portas de rede da caixa | «As portas da caixa com rede (o que o manifesto declara)» |
+| `substitui` | as extensões que esta substitui | «A extensão que substitui outra» |
+| `leva_dados` | os dados que passam da substituída para esta | «A extensão que substitui outra» |
+| `estilos` | os estilos de jogo que só aparecem quando uma extensão os pede | «Os estilos que a extensão pede» |
+| `modos_de_aba` | o modo que a extensão acrescenta a uma aba | «O modo de aba (o que o manifesto declara)» |
+
+## O cabeçalho do manifesto
+
+`id`, `nome`, `versao`, `api`, `licenca` e `tipos` são exigidos; `descricao` é opcional. O `id` é a identidade da
+extensão (minúsculas, dígitos, `-` e `_`, até 32) e nomeia a pasta do código, a dos dados e a linha do registro; o
+`nome` é o que a tela mostra. A `versao` são números separados por ponto, e o «Atualizar» compara as versões. A
+`api` é a faixa da porta que a extensão fala (`">=2,<3"`): fora da faixa, o manifesto é recusado com a frase. A
+`licenca` é um identificador SPDX (`GPL-3.0-or-later`, `MIT`). Os `tipos` são `processo` (o supervisor abre um
+processo, com o bloco `processo`), `lancador` (com o bloco `lancador` e a permissão `lancador`) e `tema` (com o
+bloco `tema`), sem repetir; o tipo e o bloco andam juntos. A `descricao` é uma frase de até 400 letras, que a
+vitrine e a janela mostram. O `hefesto-dualsense4unix mod novo <id>` cria a extensão de processo; com
+`--tipo lancador`, a de lançador, com um leitor de exemplo e o teste dele.
+
 ## O que o filho recebe
 
 O supervisor abre o processo com este ambiente, e com mais nada da sessão:
@@ -1225,6 +1278,15 @@ personalizado. Com a extensão conectada à porta, o efeito fixo da seção (o g
 cai, o efeito volta no mesmo tique. Desligada ou desinstalada, a aba mostra o personalizado e o perfil guarda o
 pedido. O que a extensão escreve na seção passa pela porta, como qualquer escrita (`escrever:<canal>`); o tópico
 `modo.aba` diz onde o modo da extensão vale.
+
+## Os estilos que a extensão pede
+
+O campo `estilos` é a lista dos estilos de jogo que só aparecem quando uma extensão os pede (hoje, o `reservado`). Com
+a extensão instalada e ligada, o estilo aparece onde se escolhe o estilo do perfil (Perfis, Navegação, o Mapa do
+controle); com a extensão desligada, o estilo não aparece, e o perfil que já guardou o estilo segue mostrando-o. O
+estilo que não existe, o que aparece sempre e o repetido recusam o manifesto com a frase. O estilo do jogo em cena chega à
+extensão pelo tópico `jogo.estilo` (`ler:jogo.estilo`); o pulso da barra pede o estilo `reservado` no perfil
+(«A volta dos acessórios no controle»).
 
 ## A extensão de tema
 
