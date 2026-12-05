@@ -574,6 +574,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
                                    "com o do jogo em cena; não identifica controle"),
     "atalhos-dos-lancadores.json": (CASA, "os atalhos de jogo que cada extensão de lançador pôs "
                                           "no menu; não identifica controle"),
+    "indice.json": (CASA, "o nome do índice dos perfis da comunidade no repositório das receitas; "
+                          "lido pela rede a cada busca, nunca gravado no disco"),
     "vitrine.json": (CASA, "o catálogo da vitrine das extensões, baixado e conferido pela "
                            "assinatura; não identifica controle"),
     "desfazer.log": (CASA, "a saída do último desfazer de cada modificação, na pasta do "
