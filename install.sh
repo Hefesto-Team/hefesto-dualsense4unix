@@ -851,33 +851,42 @@ run_pkg() {
 }
 
 comando_manual_pkg() {
-    local _familia _canon _nome _lista="" _aur=""
+    local _familia _canon _proprio _nome _lista="" _aur="" _sem="" _cmd=""
     _familia="$(_familia_pacotes)"
     for _canon in "$@"; do
-        _nome="$(_pkg_nome "${_canon}" "${_familia}")"
-        if [[ -z "${_nome}" && "${_familia}" == pacman && -n "$(_pkg_do_aur "${_canon}")" ]]; then
+        _proprio="$(_pkg_nome "${_canon}" "${_familia}")"
+        if [[ -z "${_proprio}" && "${_familia}" == pacman && -n "$(_pkg_do_aur "${_canon}")" ]]; then
             _aur="${_aur}${_aur:+ }$(_pkg_do_aur "${_canon}")"
             continue
         fi
+        _nome="${_proprio}"
         [[ -z "${_nome}" ]] && _nome="$(_pkg_nome "${_canon}" apt)"
         [[ -z "${_nome}" ]] && _nome="${_canon}"
-        _lista="${_lista}${_lista:+ }${_nome}"
+        if [[ -z "${_proprio}" && "${_familia}" =~ ^(apt|dnf|zypper|pacman)$ ]]; then
+            _sem="${_sem}${_sem:+ }${_nome}"
+        else
+            _lista="${_lista}${_lista:+ }${_nome}"
+        fi
     done
-    case "${_familia}" in
-        apt)    printf 'sudo apt install %s\n' "${_lista}" ;;
-        dnf)    printf 'sudo dnf install %s\n' "${_lista}" ;;
-        zypper) printf 'sudo zypper install %s\n' "${_lista}" ;;
-        pacman)
-            if [[ -n "${_lista}" && -n "${_aur}" ]]; then
-                printf 'sudo pacman -S %s; %s\n' "${_lista}" "$(_comando_do_aur "${_aur}")"
-            elif [[ -n "${_aur}" ]]; then
-                _comando_do_aur "${_aur}"
-            else
-                printf 'sudo pacman -S %s\n' "${_lista}"
-            fi ;;
-        imutavel) printf 'peça à imagem do sistema o equivalente a: %s\n' "${_lista}" ;;
-        *)      printf 'instale pela sua distro o equivalente a: %s\n' "${_lista}" ;;
-    esac
+    if [[ -n "${_lista}${_aur}" || -z "${_sem}" ]]; then
+        case "${_familia}" in
+            apt)    _cmd="sudo apt install ${_lista}" ;;
+            dnf)    _cmd="sudo dnf install ${_lista}" ;;
+            zypper) _cmd="sudo zypper install ${_lista}" ;;
+            pacman)
+                if [[ -n "${_lista}" && -n "${_aur}" ]]; then
+                    _cmd="sudo pacman -S ${_lista}; $(_comando_do_aur "${_aur}")"
+                elif [[ -n "${_aur}" ]]; then
+                    _cmd="$(_comando_do_aur "${_aur}")"
+                else
+                    _cmd="sudo pacman -S ${_lista}"
+                fi ;;
+            imutavel) _cmd="peça à imagem do sistema o equivalente a: ${_lista}" ;;
+            *)      _cmd="instale pela sua distro o equivalente a: ${_lista}" ;;
+        esac
+    fi
+    [[ -n "${_sem}" ]] && _cmd="${_cmd}${_cmd:+; }sem pacote no ${_familia}: instale pela sua distro o equivalente a ${_sem}"
+    printf '%s\n' "${_cmd}"
 }
 
 _DEPS_DE_SISTEMA=(

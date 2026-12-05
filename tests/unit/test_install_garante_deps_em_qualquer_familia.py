@@ -406,6 +406,32 @@ def test_todo_vazio_do_pacman_tem_o_caminho_do_aur() -> None:
         assert _roda(f"_pkg_do_aur {canonico}").stdout.strip(), canonico
 
 
+def test_o_conselho_nao_pede_ao_gerenciador_o_pacote_que_ele_nao_tem() -> None:
+    """O canônico sem nome na família sai do comando do gerenciador e vira o equivalente a procurar.
+
+    O ``bluez-tools`` e a extensão de indicadores do GNOME não existem no Tumbleweed (medida de
+    05/12/2026), nem o ``bluez-tools`` no Fedora: o nome do Debian dentro do ``sudo zypper install``
+    ou do ``sudo dnf install`` é um comando que falha. MORDIDA: devolva o nome do Debian à lista do
+    comando no ``comando_manual_pkg``.
+    """
+    for canonico, familia in sorted(VAZIOS_ACEITOS):
+        if familia == "pacman":
+            continue
+        debian = _roda(f"_pkg_nome {canonico} apt").stdout.strip()
+        dito = _roda(
+            f"comando_manual_pkg {canonico}", env={"HEFESTO_FAMILIA_PACOTES": familia}
+        ).stdout.strip()
+        esperado = f"sem pacote no {familia}: instale pela sua distro o equivalente a {debian}"
+        assert dito == esperado, (canonico, familia, dito)
+    junto = _roda(
+        "comando_manual_pkg imagemagick bt-agent", env={"HEFESTO_FAMILIA_PACOTES": "zypper"}
+    ).stdout.strip()
+    assert junto == (
+        "sudo zypper install ImageMagick; sem pacote no zypper: instale pela sua distro o "
+        "equivalente a bluez-tools"
+    ), junto
+
+
 def test_run_apt_continua_sendo_o_braco_apt(tmp_path: Path) -> None:
     """``run_apt`` não virou fachada morta: é ele que roda no apt."""
     log = tmp_path / "log"
