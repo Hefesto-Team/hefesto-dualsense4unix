@@ -547,6 +547,7 @@ PORTAS: dict[tuple[str, str], str] = {
     ("integrations/audio_control.py", "_texto_do_pactl"): "audio_control._rodar_pelo_recuo",
     ("integrations/audio_control.py", "_rodar_pelo_recuo"): "audio_control._rodar_pelo_recuo",
     ("integrations/audio_ks_dualsense.py", "runner"): "audio_ks_dualsense._pactl",
+    ("integrations/canal_do_microfone.py", "rodar_pactl"): "alto_falante_bt._rodar",
     ("integrations/dualsense_bt_audio.py", "self.runner"): "dualsense_bt_audio._rodar",
     ("integrations/dualsense_bt_audio.py", "_com_recuo(runner or _rodar)"):
         "dualsense_bt_audio._rodar",
@@ -555,6 +556,7 @@ PORTAS: dict[tuple[str, str], str] = {
     ("integrations/eleicao_de_microfone.py", "_texto"): "eleicao_de_microfone._rodar",
     ("integrations/endpoint_de_haptica.py", "chamar"): "alto_falante_bt._rodar",
     ("integrations/haptica_do_cabo.py", "ler"): "haptica_do_cabo.ler_o_fluxo_do_laco",
+    ("integrations/microfone_filtrado.py", "rodar_pactl"): "alto_falante_bt._rodar",
     ("integrations/ganho_do_microfone.py", "audio_saida.rodar_leitura"):
         "audio_saida.rodar_leitura",
     ("integrations/quem_ouve_o_microfone.py", "_rodar"): "eleicao_de_microfone._rodar",
