@@ -23,6 +23,7 @@ from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
     palavra_no_ar,
     recusa_de_quem_nao_elegeu,
 )
+from hefesto_dualsense4unix.integrations.porta_do_som import muted_de_saida
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -955,12 +956,7 @@ def _fonte_esta_muda(fonte: str) -> bool | None:
         return None
     if r.returncode != 0:
         return None
-    saida = (r.stdout or "").strip().lower()
-    if saida.endswith("yes"):
-        return True
-    if saida.endswith("no"):
-        return False
-    return None
+    return muted_de_saida(r.stdout or "")
 
 
 async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
