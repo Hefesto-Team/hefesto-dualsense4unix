@@ -133,7 +133,6 @@ _TAG_NA_PAGINA = re.compile(r"/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/tag/[A-Z
 
 
 def pagina_oficial(endereco: str, repo: str = "") -> str:
-    """A página da versão só se for a da tag no GitHub (do ``repo``, quando dito); vazio se não."""
     try:
         partes = urlsplit(endereco)
         porta = partes.port
