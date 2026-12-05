@@ -324,7 +324,8 @@ def test_o_ps_solto_entre_2_s_e_o_desligar_do_radio_sai_uma_vez_e_nao_abre_a_ste
 
 
 def test_o_ps_segurado_ate_o_radio_desligar_o_controle_nao_pausa():
-    """Quem segura o PS para desligar o controle pelo rádio não pausa o mouse e o teclado de todos.
+    """D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S: quem segura o PS para desligar o controle
+    pelo rádio não pausa o mouse e o teclado de todos.
 
     O controle some da mão perto dos 5 s (o aperto é esquecido sem soltura), ou a última leitura
     o mostra solto depois do limiar: nos dois casos nada pausa. MORDIDAS: a saída com o PS ainda
