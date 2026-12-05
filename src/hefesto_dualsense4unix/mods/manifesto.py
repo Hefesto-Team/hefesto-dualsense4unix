@@ -102,7 +102,7 @@ FUNCOES_POR_PEDIDO = 16
 
 CANAIS_DE_ESCRITA = ("luz", "vibracao", "gatilho")
 
-ALCANCES_DE_REDE = ("nenhuma", "local", "internet")
+ALCANCES_DE_REDE = ("nenhuma", "maquina", "local", "internet")
 
 PERMISSOES_SIMPLES = ("bluetooth", "lancador", "tema", "aparelhos", "jogos")
 
@@ -188,6 +188,7 @@ _O_QUE_DEIXA: dict[str, str] = {
         "um controle enquanto a extensão está ligada."
     ),
     "rede:nenhuma": "Sem acesso à rede.",
+    "rede:maquina": "Falar só com programas desta máquina.",
     "rede:local": "Usar a rede desta casa.",
     "rede:internet": "Usar a internet.",
     "bluetooth": "Falar com aparelhos por Bluetooth.",
@@ -466,7 +467,8 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
 
 
 PERMISSOES_FORA_DA_PORTA = (
-    "bluetooth", "tema", "jogos", "aparelhos", "rede:nenhuma", "rede:local", "rede:internet")
+    "bluetooth", "tema", "jogos", "aparelhos", "rede:nenhuma", "rede:maquina",
+    "rede:local", "rede:internet")
 
 
 def passa_pela_porta(manifesto: Manifesto) -> bool:
@@ -1159,7 +1161,7 @@ class Manifesto(BaseModel):
             raise ValueError(
                 "agora pede a permissão publicar:acessorios.estado ou ler:acessorios.gesto")
         if self.portas is not None and self.rede == "nenhuma":
-            raise ValueError("portas pede rede:local ou rede:internet")
+            raise ValueError("portas pede rede:maquina, rede:local ou rede:internet")
         if self.aparelhos and "aparelhos" not in self.permissoes:
             raise ValueError("a lista aparelhos pede a permissão aparelhos")
         chaves = [(a.classe, a.vid, a.pid) for a in self.aparelhos]
