@@ -250,11 +250,11 @@ def exigir_caixa_do_bwrap() -> None:
         pytest.skip(motivo)
 
 
-def _sem_novos_privilegios() -> bool:
+def _sem_novos_privilegios(status: Path = Path("/proc/self/status")) -> bool:
     with contextlib.suppress(OSError):
-        for linha in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+        for linha in status.read_text(encoding="utf-8").splitlines():
             if linha.startswith("NoNewPrivs:"):
-                return linha.split()[1] == "1"
+                return linha.split()[1:2] == ["1"]
     return False
 
 
