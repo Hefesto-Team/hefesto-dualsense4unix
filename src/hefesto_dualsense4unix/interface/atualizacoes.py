@@ -16,6 +16,7 @@ import time
 from collections.abc import Sequence
 from typing import Any
 
+from hefesto_dualsense4unix.app.actions.atualizador import pagina_oficial
 from hefesto_dualsense4unix.interface.movimento_da_casa import folha_do_giro
 
 ID_DA_CAIXA = "hef-atualizacoes"
@@ -256,10 +257,9 @@ def _par_de_versoes(item: dict[str, Any]) -> tuple[str, str]:
 
 
 def pagina_da_versao(item: dict[str, Any]) -> str:
-    pagina = str(item.get("url") or "")
-    if item.get("rotulo") or not _par_de_versoes(item)[0] or not pagina.startswith("https://"):
+    if item.get("rotulo") or not _par_de_versoes(item)[0]:
         return ""
-    return pagina
+    return pagina_oficial(str(item.get("url") or ""))
 
 
 def _versao_a_vista(item: dict[str, Any]) -> str:

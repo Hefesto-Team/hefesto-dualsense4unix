@@ -43,6 +43,7 @@ from hefesto_dualsense4unix.app.actions.atualizador import (
     _anotar,
     data_do_github,
     ordem,
+    pagina_oficial,
     passou_a_quarentena,
 )
 from hefesto_dualsense4unix.integrations.diario_do_radio import MARCA_DO_PADRAO_TROCADO
@@ -71,6 +72,7 @@ API_DO_GITHUB = "https://api.github.com/repos/{}/releases/latest"
 API_DA_TAG = "https://api.github.com/repos/{}/releases/tags/{}"
 REPO_DO_MANGOHUD = "flightlessmango/MangoHud"
 REPO_DO_UMU = "Open-Wine-Components/umu-launcher"
+REPO_DO_GE = "GloriousEggroll/proton-ge-custom"
 PRAZO_DA_REDE_S = 30
 TETO_DO_COMANDO_S = 3 * 3600.0
 TETO_DA_PERGUNTA_S = 60.0
@@ -260,9 +262,8 @@ def _ativo(release: dict[str, Any], casa: Callable[[str], bool]) -> tuple[str, s
     raise EtapaFalhouError("a release não traz o arquivo com a soma publicada")
 
 
-def pagina_da_release(release: dict[str, Any]) -> str:
-    pagina = str(release.get("html_url") or "")
-    return pagina if pagina.startswith("https://") else ""
+def pagina_da_release(release: dict[str, Any], repo: str) -> str:
+    return pagina_oficial(str(release.get("html_url") or ""), repo)
 
 
 def _sem_v(tag: str) -> str:
@@ -607,7 +608,8 @@ def versoes_do_proton(rede: bool) -> Versoes:
     revisar = pp.reprovada_no_registro(registro) if registro.get("name") == nome else ""
     return Versoes(_curto_do_ge(vale), _curto_do_ge(nome),
                    nova=qp.ordem_da_versao(nome) > qp.ordem_da_versao(vale), revisar=revisar,
-                   publicada_em=publicada_em(release), url=pagina_da_release(release))
+                   publicada_em=publicada_em(release),
+                   url=pagina_da_release(release, REPO_DO_GE))
 
 
 def _baixar_o_proton(passo: Passo, dados: dict[str, Any]) -> None:
@@ -769,7 +771,7 @@ def versoes_do_mangohud(rede: bool) -> Versoes:
     release = _release(REPO_DO_MANGOHUD)
     publicada = _sem_v(str(release.get("tag_name", "")))
     return Versoes(instalada, publicada or None, publicada_em=publicada_em(release),
-                   url=pagina_da_release(release))
+                   url=pagina_da_release(release, REPO_DO_MANGOHUD))
 
 
 def _pasta_do_mangohud() -> Path:
@@ -841,9 +843,10 @@ def versoes_do_umu(rede: bool) -> Versoes:
     if caminho is None or not nosso:
         return Versoes(instalada, publicada, nova=publicada is not None and bool(publicada),
                        dica="" if caminho is None else str(caminho),
-                       publicada_em=publicada_em(release), url=pagina_da_release(release))
+                       publicada_em=publicada_em(release),
+                       url=pagina_da_release(release, REPO_DO_UMU))
     return Versoes(instalada, publicada or None, publicada_em=publicada_em(release),
-                   url=pagina_da_release(release))
+                   url=pagina_da_release(release, REPO_DO_UMU))
 
 
 def _e_o_zipapp(nome: str) -> bool:
@@ -1295,7 +1298,8 @@ def _versoes_do_hefesto_sem_clone(rede: bool, forma: str) -> Versoes:
         return Versoes(instalada, None)
     release = _release(REPO_DO_PRODUTO)
     versoes = Versoes(instalada, _sem_v(str(release.get("tag_name", ""))) or None,
-                      publicada_em=publicada_em(release), url=pagina_da_release(release))
+                      publicada_em=publicada_em(release),
+                      url=pagina_da_release(release, REPO_DO_PRODUTO))
     if not versoes.tem_nova():
         return versoes
     return dataclasses.replace(versoes, gesto=repo_files.gesto_de_subir_a_versao_nova(forma))
