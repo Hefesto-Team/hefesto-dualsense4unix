@@ -44,6 +44,7 @@ def _perfis(pasta: pathlib.Path) -> list[str]:
 
 
 def test_o_endereco_de_controle_nao_entra() -> None:
+    """D-3011-O-PERFIL-DE-FORA-NUNCA-LEVA-ENDERECO-NEM-COMANDO."""
     casos = [
         _perfil_de_fora(controllers={ENDERECO: {"leds": {"lightbar": [1, 2, 3]}}}),
         _perfil_de_fora(controllers={"aa:bb:cc:00:00:0a": {"leds": {"lightbar": [1, 2, 3]}}}),
@@ -74,6 +75,7 @@ def test_a_frase_da_recusa_nao_repete_o_endereco() -> None:
 
 
 def test_o_comando_para_rodar_nao_entra() -> None:
+    """D-3011-O-PERFIL-DE-FORA-NUNCA-LEVA-ENDERECO-NEM-COMANDO."""
     dados = _perfil_de_fora(**{schema.CHAVE_DO_COMANDO_NO_ARQUIVO: "echo oi"})
     assert schema.recusa_do_perfil_da_comunidade(dados) == (
         schema.FRASE_DA_COMUNIDADE_COM_COMANDO
@@ -190,6 +192,7 @@ def test_o_perfil_de_fabrica_do_jogo_ganha_o_modo(tmp_path: pathlib.Path) -> Non
     [{"mode": {"kind": "desktop"}}, {"ponte": {"kind": "native"}}],
 )
 def test_a_ponte_local_nao_se_toca(tmp_path: pathlib.Path, local: dict[str, Any]) -> None:
+    """D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA."""
     antes = _escrever(tmp_path, "meu.json", {
         "name": "Meu", "match": {"type": "criteria", "window_class": [f"steam_app_{APPID}"]},
         "priority": 80, **local,
@@ -201,6 +204,7 @@ def test_a_ponte_local_nao_se_toca(tmp_path: pathlib.Path, local: dict[str, Any]
 
 
 def test_o_perfil_que_o_usuario_mexeu_nao_se_toca(tmp_path: pathlib.Path) -> None:
+    """D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA."""
     antes = _escrever(tmp_path, "meu.json", {
         "name": "Meu", "match": {"type": "criteria", "window_class": [f"steam_app_{APPID}"]},
         "priority": 80, "leds": {"lightbar": [1, 2, 3]},
