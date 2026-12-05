@@ -2,15 +2,18 @@
 
 Com a `.venv` doente (a distribuição subiu o Python) nada da presença, da condição do
 serviço nem do motivo pode depender da venv: o ping sai pelo Python do sistema, o serviço
-pula a partida e grava o motivo, o `run.sh` o diz no stderr e o `doctor.sh` o lê.
-A janela do desenho escolhido não está aqui. MORDIDAS (a rodar em 30/11): `__PYTHON__` da
-venv de volta na troca do install; sem o ping em `venv_condicao_da_partida`; o `run.sh` no `echo`.
+pula a partida e grava o motivo, o `run.sh` o diz no stderr e o `doctor.sh` o lê. Sem
+terminal, o `--gui`, o `--tray` e o hotplug abrem a janela mínima
+(D-0512-A-PARTIDA-QUE-FALHOU-TEM-UMA-FRASE-E-O-REINSTALAR), que roda no GTK do
+`/usr/bin/python3 -I`. MORDIDAS: `__PYTHON__` da venv de volta na troca do install; sem o ping
+em `venv_condicao_da_partida`; o `run.sh` só no `echo` (05/12: as três da janela reprovam).
 """
 from __future__ import annotations
 
 import importlib.util
 import json
 import os
+import pty
 import shlex
 import socket
 import subprocess
@@ -264,17 +267,40 @@ def test_o_daemon_do_pacote_nao_leva_a_condicao_da_venv() -> None:
     assert "ExecCondition" not in unit
 
 
-def _arvore_do_run(pasta: Path, *, venv: str) -> Path:
+_DUBLE_DA_PARTIDA = """import json, os, sys
+with open(os.environ["PARTIDA_RECEBEU"], "a", encoding="utf-8") as f:
+    f.write(json.dumps(sys.argv[1:]) + "\\n")
+"""
+
+
+def _arvore_do_run(pasta: Path, *, venv: str, duble: bool = False) -> Path:
     arvore = pasta / "arvore"
     (arvore / "scripts/lib").mkdir(parents=True)
     (arvore / "run.sh").write_text(RUN.read_text(encoding="utf-8"), encoding="utf-8")
     (arvore / "scripts/lib/saude_da_venv.sh").write_text(
         SAUDE.read_text(encoding="utf-8"), encoding="utf-8")
     (arvore / "scripts/partida_que_falhou.py").write_text(
-        PARTIDA.read_text(encoding="utf-8"), encoding="utf-8")
+        _DUBLE_DA_PARTIDA if duble else PARTIDA.read_text(encoding="utf-8"), encoding="utf-8")
     if venv == "doente":
         _venv(arvore, doente=True)
     return arvore
+
+
+@contextmanager
+def _terminal() -> Iterator[int]:
+    """Um pseudoterminal para o stdin: quem roda o `run.sh` está num terminal."""
+    mestre, escravo = pty.openpty()
+    try:
+        yield escravo
+    finally:
+        os.close(escravo)
+        os.close(mestre)
+
+
+def _o_que_a_partida_recebeu(recebeu: Path) -> list[list[str]]:
+    if not recebeu.is_file():
+        return []
+    return [json.loads(linha) for linha in recebeu.read_text(encoding="utf-8").splitlines()]
 
 
 @pytest.mark.parametrize("modo", ["--gui", "--tray", "--daemon"])
@@ -283,10 +309,11 @@ def test_o_run_com_a_venv_doente_diz_no_stderr_grava_o_motivo_e_sai_1(
 ) -> None:
     arvore = _arvore_do_run(tmp_path, venv="doente")
     estado = tmp_path / "estado"
-    feito = subprocess.run(
-        ["bash", str(arvore / "run.sh"), modo], capture_output=True, text=True, timeout=30,
-        check=False, env={**os.environ, "XDG_STATE_HOME": str(estado)},
-    )
+    with _terminal() as tty:
+        feito = subprocess.run(
+            ["bash", str(arvore / "run.sh"), modo], stdin=tty, capture_output=True, text=True,
+            timeout=30, check=False, env={**os.environ, "XDG_STATE_HOME": str(estado)},
+        )
     assert feito.returncode == 1, feito
     assert feito.stdout == ""
     assert "./install.sh" in feito.stderr and "Python" in feito.stderr
@@ -298,14 +325,197 @@ def test_o_run_com_a_venv_doente_diz_no_stderr_grava_o_motivo_e_sai_1(
 def test_o_run_sem_a_pasta_da_venv_manda_ao_install_e_nao_ao_bootstrap(tmp_path: Path) -> None:
     arvore = _arvore_do_run(tmp_path, venv="ausente")
     estado = tmp_path / "estado"
-    feito = subprocess.run(
-        ["bash", str(arvore / "run.sh"), "--gui"], capture_output=True, text=True, timeout=30,
-        check=False, env={**os.environ, "XDG_STATE_HOME": str(estado)},
-    )
+    with _terminal() as tty:
+        feito = subprocess.run(
+            ["bash", str(arvore / "run.sh"), "--gui"], stdin=tty, capture_output=True, text=True,
+            timeout=30, check=False, env={**os.environ, "XDG_STATE_HOME": str(estado)},
+        )
     assert feito.returncode == 1, feito
     assert "./install.sh" in feito.stderr
     assert "dev_bootstrap" not in feito.stdout + feito.stderr
     assert (estado / "hefesto-dualsense4unix" / "partida-que-falhou").is_file()
+
+
+@pytest.mark.parametrize("modo", ["--gui", "--tray", "--daemon"])
+def test_sem_terminal_a_tela_e_a_bandeja_abrem_a_janela_com_o_motivo(
+    tmp_path: Path, modo: str
+) -> None:
+    arvore = _arvore_do_run(tmp_path, venv="doente", duble=True)
+    recebeu = tmp_path / "recebeu"
+    feito = subprocess.run(
+        ["bash", str(arvore / "run.sh"), modo], stdin=subprocess.DEVNULL, capture_output=True,
+        text=True, timeout=30, check=False,
+        env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado"),
+             "PARTIDA_RECEBEU": str(recebeu)},
+    )
+    assert feito.returncode == 1, feito
+    chamadas = _o_que_a_partida_recebeu(recebeu)
+    janelas = [c for c in chamadas if c[0] == "janela"]
+    if modo == "--daemon":
+        assert janelas == [], "o serviço tem a condição própria; a janela é da tela e da bandeja"
+        return
+    assert len(janelas) == 1, chamadas
+    _verbo, raiz, motivo = janelas[0]
+    assert Path(raiz) == arvore
+    assert "Python" in motivo and motivo in feito.stderr
+
+
+def test_com_terminal_a_frase_fica_no_terminal_e_a_janela_nao_abre(tmp_path: Path) -> None:
+    arvore = _arvore_do_run(tmp_path, venv="doente", duble=True)
+    recebeu = tmp_path / "recebeu"
+    with _terminal() as tty:
+        feito = subprocess.run(
+            ["bash", str(arvore / "run.sh"), "--gui"], stdin=tty, capture_output=True,
+            text=True, timeout=30, check=False,
+            env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado"),
+                 "PARTIDA_RECEBEU": str(recebeu)},
+        )
+    assert feito.returncode == 1, feito
+    assert "./install.sh" in feito.stderr
+    assert [c[0] for c in _o_que_a_partida_recebeu(recebeu)] == ["gravar"]
+
+
+def _lancador_do_install(run: Path) -> str:
+    texto = INSTALL.read_text(encoding="utf-8")
+    inicio = texto.index('cat > "${LAUNCHER}" <<LAUNCH\n') + len('cat > "${LAUNCHER}" <<LAUNCH\n')
+    fim = texto.index("\nLAUNCH\n", inicio)
+    corpo = texto[inicio:fim]
+    gerado = subprocess.run(
+        ["bash", "-c", f"_RUN_DO_LANCADOR={shlex.quote(shlex.quote(str(run)))}\n"
+                       f"cat <<LAUNCH\n{corpo}\nLAUNCH\n"],
+        capture_output=True, text=True, timeout=30, check=True,
+    )
+    return gerado.stdout
+
+
+def test_o_hotplug_passa_pelo_lancador_e_abre_a_janela(tmp_path: Path) -> None:
+    unidade = (RAIZ / "assets/hefesto-dualsense4unix-gui-hotplug.service").read_text(
+        encoding="utf-8")
+    assert _diretiva(unidade, "ExecStart") == "%h/.local/bin/hefesto-dualsense4unix-gui"
+    arvore = _arvore_do_run(tmp_path, venv="doente", duble=True)
+    (arvore / "run.sh").chmod(0o755)
+    lancador = tmp_path / "hefesto-dualsense4unix-gui"
+    lancador.write_text(_lancador_do_install(arvore / "run.sh"), encoding="utf-8")
+    lancador.chmod(0o755)
+    recebeu = tmp_path / "recebeu"
+    subprocess.run(
+        [str(lancador)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True,
+        env={**os.environ, "XDG_STATE_HOME": str(tmp_path / "estado"),
+             "PARTIDA_RECEBEU": str(recebeu)},
+    )
+    for _ in range(100):
+        if any(c[0] == "janela" for c in _o_que_a_partida_recebeu(recebeu)):
+            break
+        threading.Event().wait(0.1)
+    janelas = [c for c in _o_que_a_partida_recebeu(recebeu) if c[0] == "janela"]
+    assert len(janelas) == 1, _o_que_a_partida_recebeu(recebeu)
+    assert Path(janelas[0][1]) == arvore and "Python" in janelas[0][2]
+
+
+def test_o_reinstalar_abre_o_primeiro_terminal_que_existe_e_sem_nenhum_copia() -> None:
+    partida = _modulo(PARTIDA, "partida_que_falhou_terminais")
+    raiz = "/opt/o hefesto"
+    existem = {"cosmic-term": "/usr/bin/cosmic-term", "xterm": "/usr/bin/xterm"}
+    linha = partida.linha_do_terminal(raiz, existem.get)
+    assert linha is not None
+    assert linha[:2] == ["/usr/bin/cosmic-term", "-e"]
+    assert linha[-1] == "/opt/o hefesto/install.sh"
+    gnome = partida.linha_do_terminal(raiz, {"gnome-terminal": "/g", "xterm": "/x"}.get)
+    assert gnome is not None and gnome[:2] == ["/g", "--"]
+    xdg = partida.linha_do_terminal(raiz, {"xdg-terminal-exec": "/t", "xterm": "/x"}.get)
+    assert xdg is not None and xdg[:2] == ["/t", "bash"]
+    assert [nome for nome, _ in partida.TERMINAIS] == [
+        "xdg-terminal-exec", "x-terminal-emulator", "gnome-terminal", "konsole", "cosmic-term",
+        "xterm"]
+    assert partida.linha_do_terminal(raiz, lambda _nome: None) is None
+    assert partida.comando_a_copiar(raiz) == "'/opt/o hefesto/install.sh'"
+
+
+def test_uma_janela_por_vez(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    partida = _modulo(PARTIDA, "partida_que_falhou_vez")
+    primeira = partida.tomar_a_vez()
+    assert primeira is not None
+    try:
+        assert partida.tomar_a_vez() is None
+        sem_tela = {"PATH": "/usr/bin:/bin", "XDG_RUNTIME_DIR": str(tmp_path),
+                    "XDG_STATE_HOME": str(tmp_path / "estado")}
+        segunda = subprocess.run(
+            [str(SISTEMA_PY), "-I", str(PARTIDA), "janela", "/opt/x", "motivo"], env=sem_tela,
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        assert segunda.returncode == 0, "com a vez tomada, a segunda sai sem tentar o GTK"
+    finally:
+        primeira.close()
+    terceira = partida.tomar_a_vez()
+    assert terceira is not None
+    terceira.close()
+
+
+_PILOTO_DA_JANELA = """
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("partida", sys.argv[1])
+p = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p)
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+def esvaziar():
+    while Gtk.events_pending():
+        Gtk.main_iteration()
+abertos = []
+saida = {}
+janela, pecas = p.montar_a_janela(sys.argv[2], sys.argv[3], procurar=lambda _n: None)
+janela.show_all(); esvaziar()
+saida["titulo"] = janela.get_title()
+saida["frase"] = pecas["frase"].get_text()
+saida["dica"] = pecas["frase"].get_tooltip_text()
+saida["botoes"] = [pecas["fechar"].get_label(), pecas["reinstalar"].get_label()]
+saida["principal"] = pecas["reinstalar"].get_style_context().has_class("suggested-action")
+pecas["reinstalar"].clicked(); esvaziar()
+saida["sem_terminal"] = pecas["reinstalar"].get_label()
+saida["visivel_sem_terminal"] = janela.get_visible()
+destruida = []
+janela2, pecas2 = p.montar_a_janela(
+    sys.argv[2], sys.argv[3], procurar={"xterm": "/usr/bin/xterm"}.get,
+    abrir=lambda linha, **kw: abertos.append([linha, sorted(kw)]))
+janela2.connect("destroy", lambda _j: destruida.append(True))
+janela2.show_all(); esvaziar()
+pecas2["reinstalar"].clicked(); esvaziar()
+saida["abriu"] = abertos
+saida["fechou_ao_abrir"] = bool(destruida)
+janela3, pecas3 = p.montar_a_janela(sys.argv[2], sys.argv[3], procurar=lambda _n: None)
+fechada = []
+janela3.connect("destroy", lambda _j: fechada.append(True))
+janela3.show_all(); esvaziar()
+pecas3["fechar"].clicked(); esvaziar()
+saida["fechar_fecha"] = bool(fechada)
+print(json.dumps(saida))
+"""
+
+
+def test_a_janela_tem_a_frase_o_motivo_na_dica_e_os_dois_botoes(tmp_path: Path) -> None:
+    """A prova da D-0512-A-PARTIDA-QUE-FALHOU-TEM-UMA-FRASE-E-O-REINSTALAR, no GTK do sistema."""
+    if not os.environ.get("DISPLAY"):
+        pytest.skip("sem tela (rode com xvfb-run -a)")
+    motivo = "a .venv é do Python 3.11, e o sistema agora está no 3.12"
+    ambiente = {k: v for k, v in os.environ.items() if k != "WAYLAND_DISPLAY"}
+    ambiente.update({"GDK_BACKEND": "x11", "HOME": str(tmp_path), "NO_AT_BRIDGE": "1"})
+    feito = subprocess.run(
+        [str(SISTEMA_PY), "-I", "-c", _PILOTO_DA_JANELA, str(PARTIDA), "/opt/o hefesto", motivo],
+        env=ambiente, capture_output=True, text=True, timeout=60, check=False,
+    )
+    assert feito.returncode == 0, feito.stderr
+    saida = json.loads(feito.stdout.strip().splitlines()[-1])
+    assert saida["titulo"] == "Hefesto"
+    assert saida["frase"] == "O Hefesto precisa ser reinstalado."
+    assert saida["dica"] == motivo, "o motivo mora na dica da frase, não no texto"
+    assert saida["botoes"] == ["Fechar", "Reinstalar"] and saida["principal"]
+    assert saida["sem_terminal"] == "Comando copiado" and saida["visivel_sem_terminal"]
+    linha, chaves = saida["abriu"][0]
+    assert linha[:2] == ["/usr/bin/xterm", "-e"] and linha[-1] == "/opt/o hefesto/install.sh"
+    assert "start_new_session" in chaves
+    assert saida["fechou_ao_abrir"] and saida["fechar_fecha"]
 
 
 def test_o_dono_do_motivo_grava_le_e_apaga(tmp_path: Path) -> None:

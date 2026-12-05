@@ -7,25 +7,6 @@ cd "$HERE"
 # shellcheck source=scripts/lib/saude_da_venv.sh
 . scripts/lib/saude_da_venv.sh
 
-partida_que_falhou() {
-    local motivo="$1" python
-    python="$(python_do_sistema)"
-    if [[ -f scripts/partida_que_falhou.py ]]; then
-        "${python}" -I scripts/partida_que_falhou.py gravar "${motivo}" >/dev/null 2>&1 || true
-    fi
-    echo "erro: ${motivo}. Rode ./install.sh para refazê-la." >&2
-    exit 1
-}
-
-if [[ ! -d .venv ]]; then
-    partida_que_falhou ".venv/ não encontrada"
-fi
-if motivo_da_venv="$(venv_doente .venv "$(python_do_sistema)")"; then
-    partida_que_falhou "${motivo_da_venv}"
-fi
-# shellcheck disable=SC1091
-. .venv/bin/activate
-
 MODE="gui"
 TRANSPORT="usb"
 FAKE=0
@@ -50,6 +31,30 @@ for arg in "$@"; do
         *) EXTRA+=("$arg") ;;
     esac
 done
+
+partida_que_falhou() {
+    local motivo="$1" python
+    python="$(python_do_sistema)"
+    if [[ -f scripts/partida_que_falhou.py ]]; then
+        "${python}" -I scripts/partida_que_falhou.py gravar "${motivo}" >/dev/null 2>&1 || true
+    fi
+    echo "erro: ${motivo}. Rode ./install.sh para refazê-la." >&2
+    if [[ "$MODE" == "gui" || "$MODE" == "tray" ]] && [[ ! -t 0 && ! -t 2 ]] \
+       && [[ -f scripts/partida_que_falhou.py ]]; then
+        "${python}" -I scripts/partida_que_falhou.py janela "${HERE}" "${motivo}" \
+            </dev/null >/dev/null 2>&1 || true
+    fi
+    exit 1
+}
+
+if [[ ! -d .venv ]]; then
+    partida_que_falhou ".venv/ não encontrada"
+fi
+if motivo_da_venv="$(venv_doente .venv "$(python_do_sistema)")"; then
+    partida_que_falhou "${motivo_da_venv}"
+fi
+# shellcheck disable=SC1091
+. .venv/bin/activate
 
 if [[ -n "${GDK_PIXBUF_MODULE_FILE:-}" && -r "${GDK_PIXBUF_MODULE_FILE}" ]]; then
     if grep -qE '^"/snap/' "${GDK_PIXBUF_MODULE_FILE}" 2>/dev/null \
