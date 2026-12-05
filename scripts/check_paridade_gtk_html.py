@@ -214,6 +214,14 @@ class Arvore:
                 self._texto[p] = ""
         return self._texto[p]
 
+    def existe_em_src(self, nome: str) -> bool:
+        """O nome aparece em algum arquivo de ``src/`` (prosa incluída): a pergunta da regra 10."""
+        if not hasattr(self, "_src"):
+            self._src = "\n".join(
+                self.texto(p) for p in sorted((RAIZ / "src").rglob("*"))
+                if p.is_file() and p.suffix in SUFIXOS and "__pycache__" not in p.parts)
+        return prosa_do_codigo.ocorre_no_texto(self._src, nome)
+
     def donos_de_fora(self, nome: str) -> list[str]:
         """Os módulos de fora do lado HTML que DEFINEM ``nome``, e que o lado HTML não importa.
 
@@ -425,6 +433,13 @@ def conferir(linhas: list[dict[str, str]], arvore: Arvore) -> list[str]:
                     f"    O CSV diz {l['veredito']}: ou a feature saiu do HTML, ou o sinal mudou de nome.\n"
                     "    Confira a feature e atualize a linha — não troque o sinal por outro que só passe.")
         else:
+            nome = re.fullmatch(r"([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?:\(.*\))?", sinal)
+            if nome and not arvore.existe_em_src(nome[1]):
+                falhas.append(
+                    f"sinal-inexistente: {onde}\n"
+                    f"    o sinal {sinal!r} é um nome que não existe em src/: nenhuma cura o faz aparecer\n"
+                    "    do lado HTML, e a régua fica cega (A-FALTA-NO-HTML-NAO-VIGIA-NOME-QUE-NAO-EXISTE-01).\n"
+                    "    Vigie a peça que a página teria (um data-campo, data-gesto ou data-hef).")
             cabeca = re.fullmatch(r"([A-Za-z_]\w*)(?:\.[A-Za-z_]\w*)*", sinal)
             donos = arvore.donos_de_fora(cabeca[1]) if cabeca else []
             if donos and (cabeca[1] == sinal or cabeca[1][:1].isupper()):
