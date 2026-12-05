@@ -3119,8 +3119,7 @@ class Porta:
         topico: str,
         fila: asyncio.Queue[Any],
     ) -> None:
-        """Da fila do barramento ao socket. Bloquear aqui nunca bloqueia o tique. O evento sem
-        ``uniq`` leva o do posto, menos a carga da bateria, que é sempre de um controle só."""
+        """Da fila do barramento ao socket. Bloquear aqui nunca bloqueia o tique."""
         while True:
             carga = await fila.get()
             if (
