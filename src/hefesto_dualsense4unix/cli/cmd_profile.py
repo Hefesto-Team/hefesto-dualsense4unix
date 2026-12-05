@@ -439,6 +439,23 @@ def cmd_restore(
     )
 
 
+@app.command("comunidade")
+def cmd_comunidade(
+    appid: str = typer.Argument(..., help="O appid do jogo da Steam."),
+) -> None:
+    """Busca o perfil que a comunidade confirmou para o jogo, só se ele não tem escolha aqui."""
+    from hefesto_dualsense4unix.profiles.perfis_da_comunidade import (
+        FRASES_DA_BUSCA,
+        buscar_o_perfil_da_comunidade,
+    )
+
+    busca = buscar_o_perfil_da_comunidade(appid)
+    arquivo = f" ({busca.arquivo})" if busca.arquivo else ""
+    console.print(escape(f"{FRASES_DA_BUSCA[busca.desfecho]}{arquivo}"))
+    if busca.desfecho not in ("criada", "aplicada", "ja_tem_ponte", "ja_tem_perfil"):
+        raise typer.Exit(code=1)
+
+
 def _resumo_da_versao(versao: Path) -> tuple[str, str]:
     """(`match.type`, prioridade) de uma versão guardada, sem levantar."""
     try:
