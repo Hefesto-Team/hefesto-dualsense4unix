@@ -295,7 +295,8 @@ def test_o_menu_do_mais_flutua_sem_empurrar_os_lancadores() -> None:
     antes = _no_chrome(SETE, vista, medida)
     assert not antes["visivel"], "o menu só abre com o clique no ⋮"
     a = _no_chrome(SETE, vista, medida, antes=_CLICA_O_MAIS)
-    assert a["visivel"] and a["botoes"] == 3 and a["dentro"], a
+    assert a["visivel"] and a["botoes"] == 4 and a["dentro"], (
+        "o ⋮ do emulador traz Atualizar, Ligar movimento e toque, Ver permissões e Remover", a)
     assert a["topo"] == antes["topo"], (a, antes)
 
 

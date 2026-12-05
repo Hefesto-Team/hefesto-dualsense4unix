@@ -1317,6 +1317,7 @@ class _Mexida:
     layouts: dict[str, tuple[str, Any]] = dataclasses.field(default_factory=dict)
     vistas: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
     frases: dict[str, tuple[str, ...]] = dataclasses.field(default_factory=dict)
+    movimento: dict[str, tuple[str, str]] = dataclasses.field(default_factory=dict)
     html_conf: str = ""
     html_imp: str = ""
     html_mod: str = ""
@@ -1352,6 +1353,7 @@ class _Mexida:
         self.layouts = {}
         self.vistas = {}
         self.frases = {}
+        self.movimento = {}
         self.html_conf = self.html_imp = self.html_mod = self.html_sim = self.html_dia = ""
         self.agora = ()
         self.ligas = {}
@@ -1662,7 +1664,7 @@ def _extensao_de(item: _Instalada) -> Any:
         menu = exp.menu_html(
             e.id, [x for x in (aviso,) if x] + _frases_guardadas(item.manifesto, e)
             if _MEXIDA.permissoes == e.id else None, remover=_MEXIDA.remover == e.id,
-            sem_atualizar=sem_atualizar)
+            sem_atualizar=sem_atualizar, movimento=_MEXIDA.movimento.get(e.id, ("", "")))
     dica = item.manifesto.descricao if item.manifesto is not None else ""
     versao = e.versao
     esperando = getattr(e, "versao_esperando", "")
@@ -2703,6 +2705,8 @@ def mais_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
         _MEXIDA.menu = "" if mesmo else mod_id
         _MEXIDA.menu_na_conf = na_conf
         _MEXIDA.permissoes = _MEXIDA.remover = ""
+        if not mesmo:
+            _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
         _repintar_a_conf_da(mod_id)
         return _a_pintura_agora(ctx)
     _MEXIDA.menu, _MEXIDA.menu_na_conf = mod_id, na_conf
@@ -2763,6 +2767,8 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
     from hefesto_dualsense4unix.mods.instalador import atualizar, aviso_por_ver, remover
     from hefesto_dualsense4unix.mods.manifesto import pedidos_do_sim
 
+    if acao == exp.ACAO_DO_MOVIMENTO:
+        return _ligar_ou_desfazer_o_movimento(mod_id)
     item = _a_instalada(mod_id)
     nome = item.entrada.nome
     lg = _lugares()
@@ -2795,6 +2801,57 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
     if restos:
         raise RuntimeError(f"Não consegui remover {nome} por inteiro: {'; '.join(restos)}.")
     return f"{nome} removida."
+
+
+def _o_configurador(mod_id: str) -> Any:
+    """O bloco ``lancador`` da extensão ligada que declara o ``configurador``, ou ``None``."""
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import lancadores_das_extensoes
+
+    return next((e.bloco for e in lancadores_das_extensoes(_lugares())
+                 if e.bloco.chave == mod_id and e.bloco.configurador is not None), None)
+
+
+def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> bool | None:
+    """Roda o configurador do emulador com a ação pedida e diz se o movimento e o toque ficaram."""
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import configurar_por_processo
+    from hefesto_dualsense4unix.utils.maquina import servidor_dsu_declarado
+
+    return configurar_por_processo(bloco.configurador, acao, lar=pathlib.Path.home(),
+                                   porta_dsu=servidor_dsu_declarado().porta)
+
+
+def _o_item_do_movimento(mod_id: str) -> tuple[str, str]:
+    """``(rótulo, dica)`` do item do ⋮ que liga o movimento e o toque no emulador: «Desfazer»
+    depois de ligado e apagado com o emulador aberto; sem configurador que responda, não nasce."""
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import programa_aberto
+
+    bloco = _o_configurador(mod_id)
+    ligado = _o_movimento_ligado(bloco) if bloco is not None else None
+    if ligado is None:
+        return "", ""
+    rotulo = exp.ROTULO_DO_DESFAZER_MOVIMENTO if ligado else exp.ROTULO_DO_MOVIMENTO
+    aberto = programa_aberto(bloco.comandos)
+    return rotulo, exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo) if aberto else ""
+
+
+def _ligar_ou_desfazer_o_movimento(mod_id: str) -> str:
+    """O clique no item: liga o movimento e o toque no emulador fechado, ou devolve a cópia."""
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import programa_aberto
+
+    bloco = _o_configurador(mod_id)
+    if bloco is None:
+        raise RuntimeError("Esta extensão não configura o emulador. Nada foi alterado.")
+    if programa_aberto(bloco.comandos):
+        _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
+        raise RuntimeError(
+            f"{exp.DICA_DO_EMULADOR_ABERTO.format(bloco.rotulo)}. Nada foi alterado.")
+    antes = _o_movimento_ligado(bloco)
+    depois = _o_movimento_ligado(bloco, "desfazer" if antes else "ligar")
+    _MEXIDA.movimento[mod_id] = _o_item_do_movimento(mod_id)
+    if depois is None or depois == antes:
+        raise RuntimeError(
+            f"O {bloco.rotulo} não mudou. Abra o {bloco.rotulo} uma vez e tente de novo.")
+    return f"Movimento e toque {'ligados' if depois else 'desfeitos'} no {bloco.rotulo}."
 
 
 def _instalar_a_modificacao(origem: str) -> str:
@@ -3026,7 +3083,8 @@ def _montar_a_conf(chave: str, state: dict[str, Any] | None = None) -> None:
         menu = exp.menu_html(
             mod_id, _frases_guardadas(item.manifesto, item.entrada)
             if _MEXIDA.permissoes == mod_id else None, remover=_MEXIDA.remover == mod_id,
-            fecha=True, sem_atualizar=_o_que_barra_o_atualizar(item.entrada))
+            fecha=True, sem_atualizar=_o_que_barra_o_atualizar(item.entrada),
+            movimento=_MEXIDA.movimento.get(mod_id, ("", "")))
     elif not mod_id and _MEXIDA.menu == chave:
         menu = "aberto"
     _MEXIDA.conf, _MEXIDA.conf_da_modificacao = chave, mod_id

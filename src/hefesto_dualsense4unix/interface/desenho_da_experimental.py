@@ -103,6 +103,7 @@ class Extensao(NamedTuple):
     barrada: str = ""
     icone: str = ""
     sem_atualizar: str = ""
+    movimento: tuple[str, str] = ("", "")
 
 
 PROCESSO = {"ligando": ("Ligando", "amarelo"), "voltando": ("Voltando", "amarelo"),
@@ -146,9 +147,11 @@ def processo_de(ligada: bool, estado: str) -> str:
     return "ligando" if estado == "desligada" else (estado if estado in PROCESSO else "")
 
 
+ROTULO_DO_MOVIMENTO = "Ligar movimento e toque"
 EXTENSOES = (
     Extensao("kytyps5", "KytyPS5", "Os jogos do KytyPS5 na fila dos lançadores, com o perfil de cada um",
-             "#modificacao", "cyan", abre_a_configuracao=True),  # (noqa-acento)
+             "#modificacao", "cyan", abre_a_configuracao=True,  # (noqa-acento)
+             movimento=(ROTULO_DO_MOVIMENTO, "")),
     Extensao("exemplo", "Minha extensão", "Uma extensão com opções em três grupos",
              "#modificacao"),  # (noqa-acento)
     Extensao("contador", "Contador de horas", "A 0.2.0 pede o Hefesto 1.0 ou mais novo.",
@@ -407,11 +410,15 @@ JANELA_DO_DIARIO = "#diario"
 ID_DA_JANELA_DO_DIARIO = "dia-janela"
 
 ROTULO_DA_CONFIRMACAO = "Confirmar remoção"
+ACAO_DO_MOVIMENTO = "movimento"
+ROTULO_DO_DESFAZER_MOVIMENTO = "Desfazer movimento e toque"
+DICA_DO_EMULADOR_ABERTO = "Feche o {} antes"
 ONDE_DA_CONF = "conf"
 
 
 def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: bool = False,
-              fecha: bool = False, apagado: bool = False, sem_atualizar: str = "") -> str:
+              fecha: bool = False, apagado: bool = False, sem_atualizar: str = "",
+              movimento: tuple[str, str] = ("", "")) -> str:
     """O conteúdo do ⋮ de uma extensão: quatro botões e, se pedido, o que a extensão pode fazer.
 
     ``remover`` é o primeiro clique em Remover: o botão passa a dizer «Confirmar remoção».
@@ -419,6 +426,8 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
     ``apagado`` é o lançador que vem com o Hefesto: os quatro ficam à vista, sem gesto.
     ``sem_atualizar`` é a frase da versão que espera um Hefesto mais novo: o «Atualizar» fica
     apagado, com a frase na dica.
+    ``movimento`` é ``(rótulo, dica)`` do item do configurador do emulador, logo depois do
+    «Atualizar»: sem rótulo não nasce; com a dica (o emulador aberto) fica apagado.
     """
     if apagado:
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
@@ -438,10 +447,21 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
                           else f'<button class="btn mini" {alvo}>{ROTULO_DA_CONFIRMACAO}</button>')
         else:
             botoes.append(f'<button class="btn mini" {alvo}>{rotulo}</button>')
+        if acao == "atualizar" and movimento[0]:
+            botoes.append(_item_do_movimento(alvo.replace(f":{acao}\"", f":{ACAO_DO_MOVIMENTO}\""),
+                                             *movimento))
     if permissoes is None:
         return "".join(botoes)
     itens = "".join(f"<span>{_e(x)}</span>" for x in permissoes) or "<span>Nenhuma permissão.</span>"
     return f'{"".join(botoes)}<span class="ext-perm">{itens}</span>'
+
+
+def _item_do_movimento(alvo: str, rotulo: str, dica: str) -> str:
+    """O item do configurador do emulador: com a ``dica`` (o emulador aberto), apagado."""
+    if dica:
+        return (f'<span class="btn mini apagado" aria-disabled="true" data-dica="{_a(dica)}">'
+                f"{_e(rotulo)}</span>")
+    return f'<button class="btn mini" {alvo}>{_e(rotulo)}</button>'
 
 
 def _selo_da_extensao(ext: Extensao) -> str:
