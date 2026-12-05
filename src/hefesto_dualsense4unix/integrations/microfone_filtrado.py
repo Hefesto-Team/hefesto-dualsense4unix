@@ -99,9 +99,10 @@ def conf_do_filtro(
 ) -> str:
     """O arquivo de configuração do processo do filtro. "" quando o canal não tem marca.
 
-    A entrada segue o canal cru e nunca outra fonte (``node.dont-fallback``): o WirePlumber a
-    liga quando o cru aparece depois da entrada e a religa quando ele volta ou quando o próprio
-    WirePlumber reinicia.
+    A entrada lê o canal cru e nunca outra fonte (``node.dont-fallback``). Medido em 04/12/2026
+    (PipeWire 1.6.8, WirePlumber 0.5.12): sem o cru, a entrada com ``node.dont-reconnect`` lia o
+    microfone do computador até o cru aparecer; com ``node.dont-fallback`` o módulo morre calado,
+    e quem refaz o filtro é a volta do canal (:func:`voz_no_ar`).
     """
     voz = nome_da_voz(canal)
     if not voz:
@@ -301,11 +302,11 @@ def voz_no_ar(
     entrada lê o canal cru.
 
     ``no_ar_no_servidor`` pergunta ao servidor por um nome (``True``, ``False``, ou ``None`` se ele
-    não respondeu). ``False``: o processo morreu, a voz que já esteve listada sumiu (o servidor
-    reiniciou), ou, passada a carência do nascimento, a entrada está sem o cru (o WirePlumber
-    reiniciou e não a religou, e a voz sai em silêncio). ``None``: não há filtro, o servidor não
-    respondeu, ou a voz ainda não apareceu. ``ligada`` troca a pergunta da entrada
-    (:func:`entrada_ligada`).
+    não respondeu). ``False``: o processo morreu, a voz que já esteve listada sumiu, ou, passada a
+    carência do nascimento, a voz nunca apareceu (o filtro nasceu antes do cru e o módulo morreu
+    calado) ou a entrada está sem o cru (o link que falhou quando o WirePlumber reiniciou).
+    ``None``: não há filtro, o servidor não respondeu, ou a voz ainda está na carência.
+    ``ligada`` troca a pergunta da entrada (:func:`entrada_ligada`).
     """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
@@ -319,12 +320,21 @@ def voz_no_ar(
     if na_lista:
         filtro.visto = True
         return not _entrada_sem_o_cru(filtro, ligada or _entrada_ligada_no_servidor)
-    return False if filtro.visto else None
+    if filtro.visto:
+        return False
+    if not _passou_da_carencia(filtro):
+        return None
+    logger.warning("microfone_filtrado_voz_nunca_apareceu", voz=filtro.voz, canal=filtro.canal)
+    return False
+
+
+def _passou_da_carencia(filtro: _Filtro) -> bool:
+    return time.monotonic() - filtro.nasceu >= _CARENCIA_DO_LINK_S
 
 
 def _entrada_sem_o_cru(filtro: _Filtro, ligada: Callable[[str], bool | None]) -> bool:
     """A entrada passou da carência e o servidor diz que a entrada não lê o cru."""
-    if time.monotonic() - filtro.nasceu < _CARENCIA_DO_LINK_S or ligada(filtro.canal) is not False:
+    if not _passou_da_carencia(filtro) or ligada(filtro.canal) is not False:
         return False
     logger.warning("microfone_filtrado_entrada_sem_o_cru", voz=filtro.voz, canal=filtro.canal)
     return True
