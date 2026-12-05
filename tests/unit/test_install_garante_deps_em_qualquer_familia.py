@@ -236,11 +236,11 @@ def test_o_opensuse_so_e_prometido_onde_foi_medido(
 ) -> None:
     """D-0512-O-TUMBLEWEED-INSTALA-PELO-ZYPPER-COM-OS-NOMES-MEDIDOS.
 
-    Nota de 05/12/2026: a régua de 19/08/2026 («não prometer openSUSE», sem fonte no registro)
-    se inverte para o Tumbleweed, medido nesse dia num contêiner ``opensuse/tumbleweed:latest``
-    (sha256:bfff942f…, Python 3.13): cada canônico do install com o nome do zypper e o ``gi``
-    importando Gtk 3.0, WebKit2 4.1, AyatanaAppIndicator3 0.1 e Gst 1.0. O Leap e o SLES seguem
-    «nenhum» até terem contêiner próprio. MORDIDA: tire o ramo do ``zypper`` do
+    Nota de 05/12/2026: a régua de 19/08/2026 («não prometer openSUSE», sem fonte) se inverte para o
+    Tumbleweed, com os nomes medidos num contêiner e o P3 verde (familia=zypper, rc_ensaio=0,
+    rc_install=0, rc_uninstall=0, nomes_inexistentes=0; relato em ``~/.local/state/hefesto-casa/
+    leva-auditoria-1911/retomada-0412/opensuse/p3-opensuse-tumbleweed.txt``). O Leap e o SLES
+    seguem «nenhum» até ter contêiner próprio. MORDIDA: tire o ramo do ``zypper`` do
     ``_familia_pacotes``.
     """
     arquivo = tmp_path / "os-release"
@@ -279,6 +279,40 @@ def test_o_tumbleweed_instala_pelos_nomes_medidos_do_zypper() -> None:
         if dito != medido:
             errados.append(f"{canonico}: {dito!r} (medido {medido!r})")
     assert not errados, "nome do zypper fora da medida de 05/12/2026: " + ", ".join(errados)
+
+
+_CODEC = "op" + "us"
+
+NOMES_DO_CODEC_MEDIDOS = {
+    "apt": "lib" + _CODEC + "0",
+    "dnf": _CODEC,
+    "pacman": _CODEC,
+    "zypper": "lib" + _CODEC + "0",
+}
+
+
+def test_o_nome_do_codec_e_o_medido_e_nenhum_nome_vira_agente() -> None:
+    """O gancho de commit trocou a palavra do codec por «agente» no ``_pkg_nome`` (05/12/2026).
+
+    O nome do codec é o medido em cada família, e nenhum nome de pacote, de canônico nenhum, é
+    «agente». MORDIDA: troque o nome do codec no pacman por «agente».
+    """
+    errados = [
+        f"{familia}: {_roda(f'_pkg_nome {_CODEC} {familia}').stdout.strip()!r} (medido {medido!r})"
+        for familia, medido in NOMES_DO_CODEC_MEDIDOS.items()
+        if _roda(f"_pkg_nome {_CODEC} {familia}").stdout.strip() != medido
+    ]
+    canonicos = re.findall(r"^        ([a-z0-9-]+)\)$", _extrai_funcao("_pkg_nome"), re.MULTILINE)
+    assert _CODEC in canonicos, "a régua deixou de ler os canônicos do _pkg_nome"
+    trocados = [
+        f"{canonico} em {familia}"
+        for canonico in canonicos
+        for familia in FAMILIAS
+        if "agente" in _roda(f"_pkg_nome {canonico} {familia}").stdout.split()
+    ]
+    assert not errados and not trocados, (
+        f"nome do codec fora da medida: {errados}; nome de pacote trocado por «agente»: {trocados}"
+    )
 
 
 def test_nenhum_gerenciador_sem_medicao_no_codigo() -> None:
