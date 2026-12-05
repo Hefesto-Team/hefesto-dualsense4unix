@@ -40,7 +40,7 @@ permissões que a pessoa aceitou.
      `escolha`, `ligado`, `numero`, `cor`, `deslizante`, `jogos`, `css`, `endereco`, `por_botao`, `livre`,
      `importar` e `memoria`.
 2. **As permissões**, uma palavra cada, aparecem antes de ligar:
-   - `ler:<tópico>`, um por tópico da porta: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
+   - `ler:<tópico>`, um por tópico da porta: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`, `ler:luz`,
      `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`,
      `ler:jogo.som`, `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`,
      `ler:jogo.estilo`, `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e

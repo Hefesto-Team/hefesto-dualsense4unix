@@ -68,7 +68,7 @@ def test_sem_ler_conexao_a_lista_e_recusada_nomeando_a_permissao(curto: Path) ->
 def test_sem_a_lista_do_servico_vale_o_controle_do_posto(curto: Path) -> None:
     resposta = _pedir_a_lista(curto, [LER_CONEXAO])
     assert resposta["result"] == {"controles": [
-        {"uniq": apelido(UM), "jogador": None, "transporte": None}]}
+        {"uniq": apelido(UM), "jogador": None, "modelo": "dualsense", "transporte": None}]}
 
 
 def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path) -> None:
@@ -79,9 +79,10 @@ def test_a_lista_traz_cada_controle_uma_vez_com_o_numero_que_acende(curto: Path)
 
     resposta = _pedir_a_lista(curto, [LER_CONEXAO], controles)
     assert resposta["result"]["controles"] == [
-        {"uniq": apelido(UM), "jogador": 1, "transporte": None},
-        {"uniq": apelido(DOIS), "jogador": 2, "transporte": None},
-        {"uniq": apelido("aa:bb:cc:00:00:03"), "jogador": None, "transporte": None}]
+        {"uniq": apelido(UM), "jogador": 1, "modelo": "dualsense", "transporte": None},
+        {"uniq": apelido(DOIS), "jogador": 2, "modelo": "dualsense", "transporte": None},
+        {"uniq": apelido("aa:bb:cc:00:00:03"), "jogador": None, "modelo": "dualsense",
+         "transporte": None}]
 
 
 def test_a_lista_que_falha_e_vazia_e_a_porta_segue(curto: Path) -> None:

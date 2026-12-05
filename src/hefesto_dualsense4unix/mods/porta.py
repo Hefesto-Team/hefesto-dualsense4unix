@@ -102,6 +102,7 @@ JOGOS_POR_LANCADOR = 5000
 
 ESTADOS_DO_ACESSORIO = ("ligado", "procurando", "desligado", "falhou")
 PERMISSOES_DO_CANAL_DE_ACESSORIO = frozenset({"aparelhos", "ler:acessorios.gesto"})
+MODELO_DO_CONTROLE = "dualsense"
 ESTADOS_DA_CONEXAO = (*ESTADOS_DO_ACESSORIO, "esperando")
 TRANSPORTES_DA_CONEXAO = ("usb", "bluetooth", "rede", "local")
 TEXTO_DA_ACAO = 120
@@ -138,6 +139,10 @@ FAIXA_MORTA_DO_DEDO = 0.01
 TOPICO_DO_MOVIMENTO = "movimento"
 TOPICO_DO_ESTILO = "jogo.estilo"
 MOVIMENTO_POR_SEGUNDO = 30
+TOPICO_DA_LUZ = "luz"
+LUZ_POR_SEGUNDO = 30
+LEITURA_DA_LUZ_S = 0.1
+ARTE_DO_CONTROLE = Path(__file__).resolve().parents[1] / "interface" / "ds_limpo.svg"
 FAIXA_MORTA_DO_GIRO = 2.0
 FAIXA_MORTA_DA_ACEL = 0.02
 ARQUIVO_DO_PESO_DA_MIRA = "peso_da_mira_dos_jogos.json"
@@ -353,6 +358,7 @@ class _Conexao:
     escritor: asyncio.StreamWriter | None = None
     fd_da_resposta: int | None = None
     filas_do_movimento: list[asyncio.Queue[Any]] = field(default_factory=list)
+    filas_da_luz: list[asyncio.Queue[Any]] = field(default_factory=list)
     assinados: dict[str, _Assinatura] = field(default_factory=dict)
     ve_a_tela: bool = False
     pedidos: deque[float] = field(default_factory=deque)
@@ -384,6 +390,7 @@ class _Conexao:
                                    if all(f is not g for g in feito.filas)]
         self.filas_do_movimento = [f for f in self.filas_do_movimento
                                    if all(f is not g for g in feito.filas)]
+        self.filas_da_luz = [f for f in self.filas_da_luz if all(f is not g for g in feito.filas)]
         if publico == TOPICO_DAS_ENTRADAS:
             self.quer_os_dedos = False
 
@@ -1501,6 +1508,9 @@ class Porta:
         self._opcoes_vivas: dict[tuple[str, str], _Compasso] = {}
         self._barras: dict[tuple[str, str], _Compasso] = {}
         self._movimento_enviado: dict[str | None, tuple[_Movimento | None, float, Any, Any]] = {}
+        self._luz_de_agora: dict[str, tuple[Any, tuple[int, int, int]]] = {}
+        self._luz_enviada: dict[str, tuple[tuple[int, int, int], float]] = {}
+        self._luz_lida_em: float | None = None
         self._vivas_de_antes: frozenset[str] = frozenset()
         self._mensagens: dict[str, deque[float]] = {}
         self._esperas: dict[str, tuple[str, asyncio.Future[Any]]] = {}
@@ -1813,6 +1823,9 @@ class Porta:
             if metodo == "controles.lista":
                 return _resposta(req_id, await asyncio.to_thread(
                     self._lista_dos_controles, con.sessao))
+            if metodo == "arte.controle":
+                return _resposta(req_id, await asyncio.to_thread(
+                    arte_do_controle, con.sessao, params))
             if metodo == "mira.peso":
                 return _resposta(req_id, await self._pesar_a_mira(con.sessao, params))
             if metodo == "mira.ligada":
@@ -1979,6 +1992,8 @@ class Porta:
                                f"mods-{con.sessao.mod_id}-entradas-quedas")
                 elif publico == TOPICO_DO_MOVIMENTO:
                     fila = self._assinar_o_movimento(con, feito)
+                elif publico == TOPICO_DA_LUZ:
+                    fila = self._assinar_a_luz(con, feito)
                 elif publico == TOPICO_DO_ESTILO:
                     fila = asyncio.Queue(maxsize=DEFAULT_QUEUE_MAXSIZE)
                     feito.filas.append(fila)
@@ -2279,8 +2294,9 @@ class Porta:
         return {"ligada": True}
 
     def _lista_dos_controles(self, sessao: _Credencial) -> dict[str, Any]:
-        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, transporte}]}``, a quem
-        lê a conexão; ``cor`` é o plástico e ``transporte`` o ``usb`` ou ``bt`` (nulo, sem saber).
+        """Os controles ligados agora, ``{controles: [{uniq, jogador, cor?, luz?, tom?, modelo,
+        transporte}]}``, a quem lê a conexão; ``cor`` é o plástico, ``luz`` e ``tom`` os números
+        dele (:func:`numeros_do_plastico`) e ``transporte`` o ``usb`` ou ``bt`` (nulo, sem saber).
 
         Sem a lista do serviço, vale o controle do posto. Nunca levanta: a lista que falha é vazia.
         """
@@ -2304,10 +2320,10 @@ class Porta:
             jogador = bruto.get("jogador")
             ok = isinstance(jogador, int) and not isinstance(jogador, bool) and jogador >= 1
             cor, via = bruto.get("cor"), bruto.get("transporte")
+            cor = cor.strip()[:40] if isinstance(cor, str) else ""
             controles.append({"uniq": uniq, "jogador": jogador if ok else None,
-                              **({"cor": cor.strip()[:40]}
-                                 if isinstance(cor, str) and cor.strip() else {}),
-                              "transporte": via_publica(via)})
+                              **({"cor": cor, **numeros_do_plastico(cor)} if cor else {}),
+                              "modelo": MODELO_DO_CONTROLE, "transporte": via_publica(via)})
         return {"controles": controles}
 
     def _publicar(self, con: _Conexao, params: dict[str, Any]) -> dict[str, Any]:
@@ -3026,6 +3042,47 @@ class Porta:
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
             self._repouso_de(uniq if isinstance(uniq, str) and uniq else None)
 
+    def le_a_luz(self) -> bool:
+        return any(con.filas_da_luz for con in self._conexoes)
+
+    def hora_de_ler_a_luz(self) -> bool:
+        if not self.le_a_luz():
+            return False
+        agora = self._relogio()
+        if self._luz_lida_em is not None and agora - self._luz_lida_em < LEITURA_DA_LUZ_S:
+            return False
+        self._luz_lida_em = agora
+        return True
+
+    def _assinar_a_luz(self, con: _Conexao, feito: _Assinatura) -> asyncio.Queue[Any]:
+        if not self.le_a_luz():
+            self._luz_de_agora, self._luz_enviada, self._luz_lida_em = {}, {}, None
+        fila: asyncio.Queue[Any] = asyncio.Queue(maxsize=DEFAULT_QUEUE_MAXSIZE)
+        con.filas_da_luz.append(fila)
+        feito.filas.append(fila)
+        for uniq, (jogador, rgb) in self._luz_de_agora.items():
+            _por_na_fila(fila, {"uniq": uniq, "jogador": jogador, "rgb": list(rgb)})
+        return fila
+
+    def luz_do_tique(self, leituras: dict[str, tuple[Any, tuple[int, int, int] | None]]) -> None:
+        """``{uniq: (jogador, rgb)}``: cada cor que mudou sai, até :data:`LUZ_POR_SEGUNDO` por
+        segundo por controle; a desconhecida (``None``) não sai."""
+        filas = [f for con in self._conexoes for f in con.filas_da_luz]
+        conhecidas: dict[str, tuple[Any, tuple[int, int, int]]] = {}
+        for uniq, (jogador, cor) in leituras.items():
+            if cor is not None:
+                conhecidas[uniq] = (jogador, cor)
+        self._luz_de_agora = dict(conhecidas)
+        self._luz_enviada = {u: e for u, e in self._luz_enviada.items() if u in conhecidas}
+        agora = self._relogio()
+        for uniq, (jogador, rgb) in conhecidas.items():
+            antes = self._luz_enviada.get(uniq)
+            if antes is not None and (antes[0] == rgb or agora - antes[1] < 1.0 / LUZ_POR_SEGUNDO):
+                continue
+            self._luz_enviada[uniq] = (rgb, agora)
+            for fila in filas:
+                _por_na_fila(fila, {"uniq": uniq, "jogador": jogador, "rgb": list(rgb)})
+
     def le_o_movimento(self) -> bool:
         """Alguma extensão assinou o tópico ``movimento``? Sem assinante, ninguém pede o leitor."""
         return any(con.filas_do_movimento for con in self._conexoes)
@@ -3548,6 +3605,36 @@ def controles_no_servico(daemon: Any) -> Controles:
     return controles
 
 
+def arte_do_controle(sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
+    """O ``arte.controle {modelo?}``: ``{modelo, svg, pecas, barra}``, o desenho do Mapa."""
+    from hefesto_dualsense4unix.core.nomes_dos_botoes import DO_EIXO, PECA_DO_BOTAO, pecas
+
+    if "ler:conexao" not in sessao.permissoes:  # (noqa-acento)
+        raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão ler:conexao")  # (noqa-acento)
+    modelo = params.get("modelo", MODELO_DO_CONTROLE)
+    if modelo != MODELO_DO_CONTROLE:
+        raise RecusaError(CODE_INVALID_PARAMS, f"arte.controle não conhece o modelo {modelo}")
+    try:
+        svg = ARTE_DO_CONTROLE.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise RecusaError(CODE_NAO_ESCREVEU, "a instalação não trouxe a arte do controle") from exc
+    linhas = pecas()
+    return {"modelo": modelo, "svg": svg,
+            "pecas": {botao: linhas[peca]["no_svg"] for botao, peca in PECA_DO_BOTAO.items()
+                      if botao not in DO_EIXO and peca in linhas},
+            "barra": linhas.get("lightbar", {}).get("no_svg")}
+
+
+def numeros_do_plastico(nome: str) -> dict[str, Any]:
+    """``{luz?, tom?}`` do plástico ``nome``, pelas mesmas contas das telas."""
+    from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
+
+    cor = cp.cor_do_nome(nome) or cp.cor_do_codigo_por_id(nome)
+    luz = cp.tom_da_luz(cor)
+    tom = cp.tom_para_a_borda(cor.tom) if cor is not None and cor.tom else ""
+    return {**({"luz": list(luz)} if luz is not None else {}), **({"tom": tom} if tom else {})}
+
+
 def cor_do_plastico_no_servico(daemon: Any, uniq: str) -> str:
     """O nome do plástico que a interface mostra: o que quem usa declarou e, sem ele, o de
     fábrica já lido; vazio quando não se sabe. Só leitura, sem perguntar ao aparelho."""
@@ -3609,6 +3696,7 @@ def topicos_de_todo_controle_no_servico(
     """
     botoes_de_todo_controle_no_servico(daemon, botoes_do_posto, botoes_do_leitor)
     entradas_de_todo_controle_no_servico(daemon, estado_do_posto)
+    luz_de_todo_controle_no_servico(daemon)
 
 
 def entradas_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
@@ -3722,6 +3810,24 @@ def _dedos(hub: Any, uniq: str | None) -> tuple[tuple[float, float], ...]:
     )
 
 
+def luz_de_todo_controle_no_servico(daemon: Any) -> None:
+    """O tópico ``luz`` do tique, pelo ``luz_acesa_de`` do IPC (a cor do estado completo)."""
+    porta = getattr(getattr(daemon, "_mods_supervisor", None), "porta", None)
+    if not isinstance(porta, Porta) or not porta.hora_de_ler_a_luz():
+        return
+    try:
+        from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+
+        uniqs = [u for u in dict.fromkeys(
+            [_primario(getattr(daemon, "controller", None)), *_vias_sem_levantar(daemon)])
+            if isinstance(u, str) and u]
+        acesas = getattr(getattr(daemon, "_ipc_server", None), "luz_acesa_de", None)
+        luzes = acesas(uniqs) if callable(acesas) else {}
+        porta.luz_do_tique({u: (_jogador_de(daemon, u), luzes.get(u)) for u in uniqs})
+    except Exception as exc:
+        logger.debug("mods_porta_luz_do_tique_falhou", err=type(exc).__name__)
+
+
 def movimento_de_todo_controle_no_servico(daemon: Any, estado_do_posto: Any) -> None:
     """O tópico ``movimento`` do tique: o giroscópio e o acelerômetro de cada controle.
 
@@ -3790,6 +3896,7 @@ __all__ = [
     "AJUSTES_DO_ACESSORIO",
     "APARELHOS_POR_SEGUNDO",
     "APELIDO_SEM_EXTENSAO",
+    "ARTE_DO_CONTROLE",
     "CODE_NAO_ESCREVEU",
     "CODE_O_JOGO_ESCREVE",
     "CODE_QUEM_E_VOCE",
@@ -3805,9 +3912,12 @@ __all__ = [
     "GUARDA_DAS_RECUSAS",
     "JANELA_DAS_RECUSAS_S",
     "JANELA_DA_VIBRACAO_DO_JOGO_S",
+    "LEITURA_DA_LUZ_S",
     "LINHAS_DO_AGORA",
     "LIVRE_POR_SEGUNDO",
+    "LUZ_POR_SEGUNDO",
     "MENSAGENS_POR_SEGUNDO",
+    "MODELO_DO_CONTROLE",
     "MOVIMENTO_POR_SEGUNDO",
     "PERMISSOES_DO_CANAL_DE_ACESSORIO",
     "PISO_DAS_RECUSAS",
@@ -3816,6 +3926,7 @@ __all__ = [
     "PUBLICACOES_POR_SEGUNDO",
     "TETO_DA_MENSAGEM",
     "TETO_DE_PEDIDOS_POR_SEGUNDO",
+    "TOPICO_DA_LUZ",
     "TOPICO_DO_ESTILO",
     "Apelidos",
     "Controles",
@@ -3823,6 +3934,7 @@ __all__ = [
     "RecusaError",
     "RecusasDaExtensao",
     "abrir_pelo_lancador",
+    "arte_do_controle",
     "botoes_de_todo_controle_no_servico",
     "caminho_da_sessao",
     "carga_do_estilo",
@@ -3837,7 +3949,9 @@ __all__ = [
     "escritor_do_servico",
     "estado_dos_acessorios",
     "estado_vazio_dos_acessorios",
+    "luz_de_todo_controle_no_servico",
     "movimento_de_todo_controle_no_servico",
+    "numeros_do_plastico",
     "o_jogo_escreve_no_servico",
     "pastas_que_a_caixa_escreve",
     "pulsar_no_servico",

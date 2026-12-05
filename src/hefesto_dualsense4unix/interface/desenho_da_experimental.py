@@ -322,7 +322,7 @@ AVISO_DO_SIM_SVG = '<path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/>'
 ROTULO_DE_CANCELAR = "Cancelar"
 GRUPO_DA_LEITURA: dict[str, str] = {
     "estado": "controle", "botoes": "controle", "entradas": "controle", "movimento": "controle",
-    "bateria": "controle", "acessorios.gesto": "controle",
+    "luz": "controle", "bateria": "controle", "acessorios.gesto": "controle",
     "conexao": "controle",  # (noqa-acento)
     "microfone.nivel": "controle", "modo.aba": "controle", "sistema.som": "controle",
     "jogo.vibracao": "jogo", "jogo.gatilho": "jogo", "jogo.haptica": "jogo", "perfil.jogo": "jogo",
