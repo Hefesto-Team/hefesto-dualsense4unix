@@ -41,6 +41,7 @@ from pydantic import ValidationError
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.formas_do_endereco import mascarar as _mascarar
 from hefesto_dualsense4unix.profiles.schema import (
+    CAMPOS_DA_MIRA_ANTIGA,
     CHAVE_DO_COMANDO_NO_ARQUIVO,
     PRIORIDADE_MAXIMA,
     PRIORIDADE_MINIMA,
@@ -48,6 +49,7 @@ from hefesto_dualsense4unix.profiles.schema import (
     MatchCriteria,
     Profile,
     ProfileModeConfig,
+    ProfileMovimentoConfig,
     appid_do_perfil_da_comunidade,
     ponte_da_comunidade,
     recusa_do_perfil_da_comunidade,
@@ -1318,6 +1320,54 @@ def o_carimbo_da_escolha_ganha_o_nome_novo(dest_dir: Path | None = None) -> list
     return trocados
 
 
+def _a_mira_nos_dois_eixos(secao: object) -> object:
+    """A seção `movimento` antiga com H e V no lugar do número único; a nova volta igual."""
+    if isinstance(secao, dict) and CAMPOS_DA_MIRA_ANTIGA & set(secao):
+        return ProfileMovimentoConfig._a_secao_antiga_vira_a_da_mira_nova(secao)
+    return secao
+
+
+def a_mira_antiga_vai_aos_dois_eixos(dest_dir: Path | None = None) -> list[str]:
+    """Regrava, uma vez, a mira de antes de 06/11 com H = V = o número único na escala nova.
+
+    D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: a seção do perfil e a de cada peça passam pela
+    mesma tabela da leitura (`ProfileMovimentoConfig`), e o que a pessoa sentia não muda. A versão
+    de antes vai ao ``.historico``. Sem marca: o perfil já regravado não tem o campo antigo, e o
+    que chegar de fora se regrava na partida seguinte.
+    """
+    directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
+    regravados: list[str] = []
+    for path in sorted(directory.glob("*.json")):
+        with _anota_o_perfil(path), FileLock(str(_lock_path(path))):
+            dados = _dados_crus_do_perfil(path)
+            if dados is None:
+                continue
+            novo = {**dados, "movimento": _a_mira_nos_dois_eixos(dados.get("movimento"))}
+            if "movimento" not in dados:
+                novo.pop("movimento")
+            pecas = dados.get("controllers")
+            if isinstance(pecas, dict):
+                novo["controllers"] = {
+                    chave: ({**peca, "movimento": _a_mira_nos_dois_eixos(peca["movimento"])}
+                            if isinstance(peca, dict) and "movimento" in peca else peca)
+                    for chave, peca in pecas.items()
+                }
+            if novo == dados:
+                continue
+            try:
+                Profile.model_validate(novo)
+                _arquivar_versao(path.stem, path.read_bytes(), raiz=directory)
+                _atomic_write_json(path, novo)
+            except (ValidationError, OSError, ValueError) as exc:
+                logger.warning("mira_antiga_nao_foi_aos_dois_eixos", arquivo=path.name,
+                               err=str(exc)[:200])
+                continue
+        regravados.append(path.name)
+    if regravados:
+        logger.info("mira_antiga_foi_aos_dois_eixos", perfis=regravados)
+    return regravados
+
+
 def todo_perfil_no_formato_da_aba_jogar(dest_dir: Path | None = None) -> list[str]:
     """Regrava no formato da aba Jogar o modo de todo perfil que ainda mora num formato antigo.
 
@@ -1401,6 +1451,8 @@ def _maybe_seed_presets() -> None:
         with contextlib.suppress(Exception):
             o_mudo_do_microfone_vai_para_o_controle()
         o_carimbo_da_escolha_ganha_o_nome_novo()
+        with contextlib.suppress(Exception):
+            a_mira_antiga_vai_aos_dois_eixos()
         todo_perfil_no_formato_da_aba_jogar()
     except Exception as exc:
         logger.warning(
@@ -3393,6 +3445,7 @@ __all__ = [
     "PonteDaComunidade",
     "ResultadoDaSemeadura",
     "ResultadoDosEstilos",
+    "a_mira_antiga_vai_aos_dois_eixos",
     "aplicar_a_ponte_da_comunidade",
     "arquivo_do_perfil",
     "classes_de_jogo_da_marca",
