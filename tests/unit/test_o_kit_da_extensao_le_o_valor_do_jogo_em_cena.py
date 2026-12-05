@@ -39,9 +39,9 @@ def _manifesto() -> Manifesto:
         "versao": "1.0.0",  # (noqa-acento)
         "tipos": ["processo"], "processo": {"executar": ["python3", "x.py"]},
         "opcoes": [  # (noqa-acento)
-            {"id": "forca", "rotulo": "Força", "tipo": "deslizante",  # (noqa-acento)
+            {"id": "forca", "rotulo": "Força", "tipo": "deslizante",
              "minimo": 0, "maximo": 10, "passo": 1, "padrao": 5},  # (noqa-acento)
-            {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado",  # (noqa-acento)
+            {"id": "avisar", "rotulo": "Avisar", "tipo": "ligado",
              "padrao": False},  # (noqa-acento)
         ],
     })

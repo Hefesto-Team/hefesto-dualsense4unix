@@ -57,11 +57,11 @@ def test_o_novo_de_lancador_passa_no_validar_e_diz_o_que_pede(tmp_path: Path) ->
 def test_o_validar_confere_o_bloco_do_lancador_como_o_instalador(tmp_path: Path) -> None:
     pasta = _de_lancador(tmp_path)
     bruto = json.loads((pasta / "hefesto-mod.json").read_text(encoding="utf-8"))
-    bruto["lancador"]["rotulo"] = ""  # (noqa-acento)
+    bruto["lancador"]["rotulo"] = ""
     (pasta / "hefesto-mod.json").write_text(json.dumps(bruto), encoding="utf-8")
     resultado = _rodar("validar", str(pasta))
     assert resultado.exit_code == 1, resultado.output
-    assert "rotulo" in resultado.output  # (noqa-acento)
+    assert "rotulo" in resultado.output
 
 
 def test_o_tipo_que_nao_existe_recusa_e_nada_e_escrito(tmp_path: Path) -> None:

@@ -44,7 +44,7 @@ def test_o_clique_no_copiar_poe_o_texto_do_estado_e_nao_vai_a_extensao(
     copiados: list[str] = []
     monkeypatch.setattr(area_de_transferencia, "_A_DA_MOLDURA", [])
     area_de_transferencia.receber(lambda texto: copiados.append(texto) is None)
-    instalar(acoes=[dict(COPIAR)])  # (noqa-acento)
+    instalar(acoes=[dict(COPIAR)])
     ponte = _Ponte({**VIVO, "acoes": {"copiar_p1": TEXTO}})  # (noqa-acento)
     gesto_, valor = _o_botao(abrir(ponte)["blocos"])
     assert gesto_ == exp.GESTO_DE_COPIAR
@@ -61,7 +61,7 @@ def test_sem_texto_no_estado_o_copiar_diz_e_nao_copia(
     copiados: list[str] = []
     monkeypatch.setattr(area_de_transferencia, "_A_DA_MOLDURA", [])
     area_de_transferencia.receber(lambda texto: copiados.append(texto) is None)
-    instalar(acoes=[dict(COPIAR)])  # (noqa-acento)
+    instalar(acoes=[dict(COPIAR)])
     ponte = _Ponte({**VIVO, "acoes": {"copiar_p1": "  "}})  # (noqa-acento)
     abrir(ponte)
     with pytest.raises(RuntimeError, match="Não há o que copiar"):
@@ -72,7 +72,7 @@ def test_sem_texto_no_estado_o_copiar_diz_e_nao_copia(
 @pytest.mark.parametrize("torta", [{"pedida": False}, {"responde": True}])
 def test_o_copia_so_vale_na_acao_pedida_que_nao_responde(torta: dict[str, Any]) -> None:
     with pytest.raises(ValueError, match="copia o texto do estado"):
-        Manifesto.model_validate(_manifesto(acoes=[{**COPIAR, **torta}]))  # (noqa-acento)
+        Manifesto.model_validate(_manifesto(acoes=[{**COPIAR, **torta}]))
 
 
 def _clique(aberta: Any, contexto: Any, monkeypatch: pytest.MonkeyPatch, texto: str,
@@ -82,7 +82,7 @@ def _clique(aberta: Any, contexto: Any, monkeypatch: pytest.MonkeyPatch, texto: 
     monkeypatch.setattr(area_de_transferencia, "_A_DA_MOLDURA", [])
     area_de_transferencia.receber(lambda t: copiados.append(t) is None)
     declarada = acao or COPIAR
-    instalar(acoes=[dict(declarada)])  # (noqa-acento)
+    instalar(acoes=[dict(declarada)])
     ponte = _Ponte({**VIVO, "acoes": {declarada["id"]: texto}})  # (noqa-acento)
     html = "".join(str(v) for v in abrir(ponte)["blocos"].values())
     recusa: Any = None
