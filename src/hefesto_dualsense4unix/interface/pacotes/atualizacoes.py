@@ -365,6 +365,29 @@ def voltar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         raise RuntimeError(f"voltar: {motivo}")
 
 
+def abrir_no_navegador(endereco: str) -> None:
+    """Pede o endereço ao navegador padrão (``xdg-open``), sem esperar por ele."""
+    try:
+        subprocess.Popen(["xdg-open", endereco], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    except OSError as erro:
+        raise RuntimeError(f"atualizacoes: o navegador não abriu {endereco}") from erro
+
+
+@gesto("*", tela.GESTO_DA_PAGINA, grava="abre o navegador na página da versão")
+def abrir_a_pagina(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """A versão da linha: abre no navegador a página da versão nova daquela peça."""
+    peca = str(o.get("v") or "")
+    for item in conferencia_vista().get("pecas") or []:
+        if isinstance(item, dict) and str(item.get("id")) == peca:
+            endereco = tela.pagina_da_versao(item)
+            if endereco:
+                abrir_no_navegador(endereco)
+                return
+    raise RuntimeError(f"atualizacoes: a peça {peca!r} não tem página da versão")
+
+
 @gesto("*", "atualizacoes-parar")
 def parar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """«Parar»: a fila sai entre duas etapas."""

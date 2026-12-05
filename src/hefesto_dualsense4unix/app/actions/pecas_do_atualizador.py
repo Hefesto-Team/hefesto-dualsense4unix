@@ -260,6 +260,12 @@ def _ativo(release: dict[str, Any], casa: Callable[[str], bool]) -> tuple[str, s
     raise EtapaFalhouError("a release não traz o arquivo com a soma publicada")
 
 
+def pagina_da_release(release: dict[str, Any]) -> str:
+    """O ``html_url`` da release do GitHub, a página da versão; vazio se não veio ou não é https."""
+    pagina = str(release.get("html_url") or "")
+    return pagina if pagina.startswith("https://") else ""
+
+
 def _sem_v(tag: str) -> str:
     return tag[1:] if tag[:1] in ("v", "V") and tag[1:2].isdigit() else tag
 
@@ -602,7 +608,7 @@ def versoes_do_proton(rede: bool) -> Versoes:
     revisar = pp.reprovada_no_registro(registro) if registro.get("name") == nome else ""
     return Versoes(_curto_do_ge(vale), _curto_do_ge(nome),
                    nova=qp.ordem_da_versao(nome) > qp.ordem_da_versao(vale), revisar=revisar,
-                   publicada_em=publicada_em(release))
+                   publicada_em=publicada_em(release), url=pagina_da_release(release))
 
 
 def _baixar_o_proton(passo: Passo, dados: dict[str, Any]) -> None:
@@ -763,7 +769,8 @@ def versoes_do_mangohud(rede: bool) -> Versoes:
         return Versoes(instalada, None)
     release = _release(REPO_DO_MANGOHUD)
     publicada = _sem_v(str(release.get("tag_name", "")))
-    return Versoes(instalada, publicada or None, publicada_em=publicada_em(release))
+    return Versoes(instalada, publicada or None, publicada_em=publicada_em(release),
+                   url=pagina_da_release(release))
 
 
 def _pasta_do_mangohud() -> Path:
@@ -835,8 +842,9 @@ def versoes_do_umu(rede: bool) -> Versoes:
     if caminho is None or not nosso:
         return Versoes(instalada, publicada, nova=publicada is not None and bool(publicada),
                        dica="" if caminho is None else str(caminho),
-                       publicada_em=publicada_em(release))
-    return Versoes(instalada, publicada or None, publicada_em=publicada_em(release))
+                       publicada_em=publicada_em(release), url=pagina_da_release(release))
+    return Versoes(instalada, publicada or None, publicada_em=publicada_em(release),
+                   url=pagina_da_release(release))
 
 
 def _e_o_zipapp(nome: str) -> bool:
@@ -1288,7 +1296,7 @@ def _versoes_do_hefesto_sem_clone(rede: bool, forma: str) -> Versoes:
         return Versoes(instalada, None)
     release = _release(REPO_DO_PRODUTO)
     versoes = Versoes(instalada, _sem_v(str(release.get("tag_name", ""))) or None,
-                      publicada_em=publicada_em(release))
+                      publicada_em=publicada_em(release), url=pagina_da_release(release))
     if not versoes.tem_nova():
         return versoes
     return dataclasses.replace(versoes, gesto=repo_files.gesto_de_subir_a_versao_nova(forma))
@@ -1308,6 +1316,14 @@ def versoes_do_hefesto(rede: bool) -> Versoes:
     return _o_que_a_baixada_conferiu(vao, raiz, instalada)
 
 
+def pagina_da_tag_do_hefesto(vao: Any, raiz: Path, commit: str, versao: str) -> str:
+    """A página da tag da versão quando o commit baixado é o dessa tag; vazio entre commits."""
+    tags = (vao._git(raiz, "tag", "--points-at", commit) or "").split()
+    if not versao or f"v{versao}" not in tags:
+        return ""
+    return f"https://github.com/{REPO_DO_PRODUTO}/releases/tag/v{versao}"
+
+
 def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
     """A peça Hefesto lê o que a última baixada conferiu, não o ``FETCH_HEAD``, que é o último
     ``fetch`` de qualquer um: sem baixada deste ``HEAD`` a peça não sabe (``publicada=None``)."""
@@ -1321,7 +1337,9 @@ def _o_que_a_baixada_conferiu(vao: Any, raiz: Path, instalada: str) -> Versoes:
     if veredito == vao.ATUAL:
         return Versoes(instalada, instalada)
     if veredito == vao.AVANCA:
-        return Versoes(instalada, vao.a_versao_de(raiz, commit, instalada), nova=True)
+        nova = vao.a_versao_de(raiz, commit, instalada)
+        return Versoes(instalada, nova, nova=True,
+                       url=pagina_da_tag_do_hefesto(vao, raiz, commit, nova))
     frase = vao.frase_da_baixa(baixa)
     if frase:
         return Versoes(instalada, None, revisar=frase)

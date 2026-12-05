@@ -132,7 +132,8 @@ def ordem(versao: str) -> tuple[tuple[int, int | str], ...]:
 class Versoes:
     """O que a peça tem e o que saiu. ``publicada`` ``None``: a fonte não respondeu. ``gesto``: a
     peça não sobe pelo Hefesto aqui, e o gesto de quem usa vai na dica. ``inicia_por``: o kernel
-    pelo qual o computador inicia com o padrão do carregador trocado."""
+    pelo qual o computador inicia com o padrão do carregador trocado. ``url``: o endereço da
+    página da versão publicada, vazio para a versão sem página."""
 
     instalada: str = ""
     publicada: str | None = None
@@ -145,6 +146,7 @@ class Versoes:
     publicada_em: float = 0.0
     gesto: str = ""
     inicia_por: str = ""
+    url: str = ""
 
     def tem_nova(self) -> bool:
         if self.nova is not None:
@@ -462,6 +464,7 @@ def conferir(rede: bool = True, *, lista: Sequence[Peca] | None = None,
             "pode_voltar": peca.voltar is not None,
             "reinstala": not motivo and not versoes.gesto, "motivo": motivo,
             "gesto": versoes.gesto, "inicia_por": versoes.inicia_por,
+            "url": versoes.url,
         })
     conferencia = {"em": agora(), "rede": rede, "pecas": itens}
     _gravar_json(_estado() / ARQUIVO_DA_CONFERENCIA, conferencia)
