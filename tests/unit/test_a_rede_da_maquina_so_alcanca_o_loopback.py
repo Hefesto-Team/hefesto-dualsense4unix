@@ -6,7 +6,8 @@ caixa fica sem rede (``--unshare-net``) e o «sim» não promete rede nenhuma
 (D-0512-A-REDE-DA-MAQUINA-SO-ALCANCA-O-LOOPBACK).
 
 MORDIDA (05/12/2026, md5 conferido): sem o filtro da ``rede:maquina`` na linha da caixa, o endereço
-de fora deixa de cair na hora e o teste do ``pasta`` real reprova.
+de fora deixa de cair na hora e o teste do ``pasta`` real reprova. Sem o IPv6 no filtro, o
+``fe80::1`` atende e o ``2001:db8::1`` espera o prazo (05/12/2026, md5 conferido).
 """
 from __future__ import annotations
 
@@ -59,8 +60,8 @@ def test_o_sim_da_rede_da_maquina_nao_promete_a_internet(
 
 _SONDA = """
 import errno, socket, sys
-def tenta(onde):
-    s = socket.socket(); s.settimeout(1.5)
+def tenta(onde, familia=socket.AF_INET):
+    s = socket.socket(familia); s.settimeout(1.5)
     try:
         s.connect(onde); return "atende"
     except OSError as exc:
@@ -70,12 +71,16 @@ print("rotas", len(rotas))
 print("declarada", tenta(("127.0.0.1", int(sys.argv[1]))))
 for nome, alvo in (("fora", "192.0.2.1"), ("casa", "10.255.255.1"), ("vizinho", "192.168.255.1")):
     print(nome, tenta((alvo, 443)))
+print("fora6", tenta(("2001:db8::1", 443), socket.AF_INET6))
+enlace = {tenta(("fe80::1", 443, 0, i), socket.AF_INET6)
+          for i, n in socket.if_nameindex() if n != "lo"}
+print("enlace6", "atende" if "atende" in enlace else "ENETUNREACH")
 """
 
 
 def test_com_o_pasta_real_a_caixa_da_maquina_nao_tem_rota_para_fora(curto: Path) -> None:  # noqa: F811
-    """Os endereços de fora são de documentação e de faixa privada: com rota, o ``connect``
-    esperaria o prazo; sem rota, cai na hora com ``ENETUNREACH``."""
+    """Os endereços de fora são de documentação, de faixa privada e de enlace, no IPv4 e no IPv6:
+    com rota, o ``connect`` esperaria o prazo; sem rota, cai na hora com ``ENETUNREACH``."""
     pasta = _o_pasta()
     if shutil.which("ip") is None:
         pytest.skip("sem o ip, que a caixa da rede:maquina usa, nesta máquina")
@@ -93,4 +98,5 @@ def test_com_o_pasta_real_a_caixa_da_maquina_nao_tem_rota_para_fora(curto: Path)
     finally:
         servico.close()
     assert visto == {"rotas": "0", "declarada": "atende", "fora": "ENETUNREACH",
-                     "casa": "ENETUNREACH", "vizinho": "ENETUNREACH"}, visto
+                     "casa": "ENETUNREACH", "vizinho": "ENETUNREACH", "fora6": "ENETUNREACH",
+                     "enlace6": "ENETUNREACH"}, visto
