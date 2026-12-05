@@ -675,9 +675,11 @@ lado guardado da peça (`lado`; o direito, se nunca se escolheu), e `false`
 grava `nenhum` — com opinião: a peça que apagou o chip não mira nem
 pela mira do perfil. `lado` grava o lado e acende o chip nele (o «Esquerdo» e
 o «Direito» da Calibrar). `mesmo_parado` é o «Mesmo parado»: com ele, a mira
-não pausa quando o controle fica largado na mesa. `sensibilidade` e `zona_morta_graus_s` são os dois deslizantes da tela
-Calibrar sensores («O quanto um gesto anda» e «Ignorar tremor até»); `gatilho`
-é o «Só enquanto eu segurar» (um botão de `REMAPEAVEIS`, ou `null` para a mira
+não pausa quando o controle fica largado na mesa. `sensibilidade_h` e `sensibilidade_v` são as duas barras do
+«O quanto um gesto anda» da tela Calibrar sensores («Esquerda e direita» e «Cima e baixo»; 0 para aquele eixo), e
+`zona_morta_graus_s` é o «Ignorar tremor até». O `sensibilidade` de 1 a 12 da resposta e do `state_full` é só
+leitura, derivado dos dois eixos (`sensibilidade_da_mira_antiga`), e no pedido é recusado.
+`gatilho` é o «Só enquanto eu segurar» (um botão de `REMAPEAVEIS`, ou `null` para a mira
 andar sempre — o PS é recusado), e `inverter_horizontal`/`inverter_vertical`
 são os dois «Inverter». `toque` grava o destino do touchpad —
 `"cursor"` (o dedo move o cursor pelo Hefesto, e o clique é o botão esquerdo),
