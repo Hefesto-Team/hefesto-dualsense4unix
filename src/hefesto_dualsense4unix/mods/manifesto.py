@@ -457,6 +457,16 @@ def tem_o_que_ajustar(manifesto: Manifesto) -> bool:
                 or manifesto.pagina or "tema" in manifesto.tipos)
 
 
+def _fontes_do_sim(fontes: list[str]) -> list[str]:
+    """As fontes como a caixa as alcança nesta ``HOME``: a de ``$XDG_*_HOME/`` pela pasta
+    resolvida (``.config/x`` sem o XDG mudado, ``.cfg/x`` com ele), pelo mesmo dono da caixa; a
+    que não entra na caixa (o XDG fora da ``HOME``) não pede «sim»."""
+    from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _fonte_na_home
+
+    lar = Path.home()
+    return [x for x in (_fonte_na_home(f, lar) for f in fontes) if x is not None]
+
+
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     """O que alarga o alcance da extensão sem ser permissão: cada comando aberto fora da
     caixa, cada porta de cada lado, o fixador e cada fonte do leitor e do fixador."""
@@ -473,7 +483,8 @@ def alcances_do_sim(manifesto: Manifesto) -> list[str]:
         *(PREFIXO_DA_PORTA_PARA_A_CASA + _porta(p) for p in portas.para_a_casa),
         *([PREFIXO_DO_FIXADOR + " ".join(x for x in executar if isinstance(x, str))]
           if isinstance(executar, list) else []),
-        *dict.fromkeys(PREFIXO_DA_FONTE + f for b in blocos for f in _textos(b.get("fontes"))),
+        *dict.fromkeys(PREFIXO_DA_FONTE + f for b in blocos
+                       for f in _fontes_do_sim(_textos(b.get("fontes")))),
         *([ALCANCE_DOS_ATALHOS] if lancador.get("atalhos_dos_jogos") is True else []),
     ]
 

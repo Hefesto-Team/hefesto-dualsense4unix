@@ -695,7 +695,10 @@ a pasta de jogos num disco externo se lê ali como fora da caixa:
   fora do que roda na sessão (do contrário a fonte não entra na caixa); as regras abaixo valem sobre a pasta padrão
   (`$XDG_CONFIG_HOME/systemd` é recusada como `.config/systemd`), e nenhuma outra variável vale. O prefixo entra depois
   da 0.9.5.4, com a mesma `api` 2: o Hefesto de antes não o recusa, lê `$XDG_CONFIG_HOME` como o nome de uma pasta e
-  não acha nada, então a extensão que o usa declara no `hefesto` a versão que o traz. Nunca o que roda na sessão ou
+  não acha nada, então a extensão que o usa declara no `hefesto` a versão que o traz. A linha do «sim» diz a pasta
+  resolvida de quem usa («Alcançar ~/.config/dolphin-emu/Dolphin.ini.», ou `~/.cfg/...` com o XDG mudado), nunca a
+  variável: sem o XDG mudado a linha sai igual à da fonte literal e o «sim» aceito vale; a fonte que não entra na caixa não
+  pede «sim» (D-0512-A-FONTE-DO-XDG-SE-DIZ-PELA-PASTA-RESOLVIDA). Nunca o que roda na sessão ou
   guarda chave (os rc de shell, `.config/autostart`, `.config/systemd`, `.config/environment.d`, `.config/fish`,
   `.config/zsh`, as pastas do próprio Hefesto, `.local/share/applications`, `.local/bin`, `.local/lib`,
   `site-packages`, `.ssh`, `.gnupg`; o padrão que os alcança também recusa). A mudança de um deles é o que faz a
