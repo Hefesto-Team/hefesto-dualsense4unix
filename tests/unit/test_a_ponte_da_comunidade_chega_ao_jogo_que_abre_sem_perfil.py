@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import pathlib
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -257,6 +258,17 @@ def test_o_appid_que_nao_e_da_steam_nao_baixa(casa: dict[str, Any], hostil: str)
     assert list(casa["perfis"].iterdir()) == []
 
 
+def test_o_gesto_mora_no_menu_do_importar_e_nao_em_botao_novo() -> None:
+    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: no Importar."""
+    html = (RAIZ / "mockup" / "10-perfis.html").read_text(encoding="utf-8")
+    gestos = re.findall(r'<button[^>]*data-(?:hef-)?gesto="comunidade"[^>]*>([^<]*)</button>', html)
+    assert gestos == ["Da comunidade"]
+    menu = html[html.index("id = 'menu-importar'"):]
+    menu = menu[:menu.index("document.body.append(m)")]
+    assert 'data-gesto="importar"' in menu and 'data-gesto="comunidade"' in menu
+    assert html.count('data-hef-gesto="comunidade"') == 0
+
+
 def test_a_busca_so_baixa_do_repositorio_das_receitas() -> None:
     with pytest.raises(ValueError):
         pc.baixar_da_internet("https://example.invalid/indice.json", 10)
@@ -290,10 +302,10 @@ def test_nada_busca_a_comunidade_sem_o_gesto() -> None:
     assert chamadores == ["cli/cmd_profile.py", "interface/pacotes/a10_perfis.py"]
 
 
-def test_a_nuvem_da_aba_perfis_busca_o_jogo_do_editor(
+def test_da_comunidade_no_importar_busca_o_jogo_do_editor(
     casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: a nuvem da 10."""
+    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: o item da 10."""
     from hefesto_dualsense4unix.interface.pacotes import a10_perfis
 
     _escrever(casa, "meu.json", {
@@ -308,7 +320,7 @@ def test_a_nuvem_da_aba_perfis_busca_o_jogo_do_editor(
     assert _gravado(casa, "meu.json")["mode"]["kind"] == "gamepad"
 
 
-def test_a_nuvem_recusa_o_perfil_que_nao_e_de_um_jogo_da_steam(
+def test_da_comunidade_recusa_o_perfil_que_nao_e_de_um_jogo_da_steam(
     casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from hefesto_dualsense4unix.interface.pacotes import a10_perfis

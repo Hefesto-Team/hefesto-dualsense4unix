@@ -2310,7 +2310,7 @@ FRASE_SEM_JOGO_DA_STEAM = "Escolha o perfil de um jogo da Steam"
 
 @gesto("10-perfis.html", "comunidade")
 def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A nuvem ao lado de «Editar»: o perfil da comunidade do jogo do editor, ou a recusa."""
+    """«Da comunidade», no menu do Importar: o perfil da comunidade do jogo do editor."""
     from hefesto_dualsense4unix.profiles.loader import load_profile
     from hefesto_dualsense4unix.profiles.perfis_da_comunidade import (
         FRASES_DA_BUSCA,
