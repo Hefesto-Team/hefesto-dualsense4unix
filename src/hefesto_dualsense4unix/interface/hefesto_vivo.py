@@ -1432,7 +1432,12 @@ NAV_INSTALAR = r"""
     '.r-aplicar,.r-salvar,.r-importar,.r-exportar,a[href],button';
   const MAIS = 'summary,label[for]';
   const NATIVOS = 'select,input[type="radio"],input[type="checkbox"],label:not([for])';
-  const TUDO = SEL + ',' + MAIS + ',' + NATIVOS;
+  const ORDEM = 'li[draggable="true"],[draggable="true"][data-hef-ordem]';
+  const TECLA = '[draggable="true"][tabindex]:not(li,a,button,input,select)';
+  const TUDO = SEL + ',' + MAIS + ',' + NATIVOS + ',' + ORDEM + ',' + TECLA;
+  function item_da_ordem(el){
+    return el.matches('li') ? el : (el.closest(el.dataset.hefOrdem || '*') || el);
+  }
   const DADOS = SEL.split(',').filter(function(q){ return /^\[data-|^\.r-/.test(q); }).join(',');
   function aberta(){
     for(const d of document.querySelectorAll('[role="dialog"],.tela-nova')){
@@ -1480,7 +1485,8 @@ NAV_INSTALAR = r"""
     const r = Array.from(el.classList).find(function(k){ return k.indexOf('r-') === 0; }) || '';
     const sem = el.getAttribute('href') || el.id || el.getAttribute('for') ||
       (el.textContent || '').trim().slice(0, 24);
-    const ordem = el.matches('li[draggable="true"]') ? (d.hefPerfil || '') : '';
+    const item = el.matches(ORDEM) ? item_da_ordem(el).dataset : {};
+    const ordem = item.hefPerfil || item.id || '';
     return [dono(el), d.gesto || d.hefGesto || d.papel || d.modo || d.forca || d.player ||
             d.sensor || d.rota || d.mudo || d.micModo || r || sem, d.campo || '', d.v || ordem].join('|');
   }
@@ -1564,7 +1570,7 @@ NAV_INSTALAR = r"""
           const radio = !!marcavel && marcavel.tagName === 'INPUT' && marcavel.type === 'radio';
           const tipo = radio ? 'radio' : tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
             : (tag === 'input' && c.el.type === 'range') ? 'trilho'
-            : c.el.matches('li[draggable="true"]') ? 'ordem' : '';
+            : c.el.matches(ORDEM) ? 'ordem' : '';
           return {endereco: c.endereco, x: r.left, y: r.top, w: r.width, h: r.height,
                   vx: v.x, vy: v.y, vw: v.w, vh: v.h, rolo: rolo_de(c.el),
                   tipo: tipo, dono: dono(c.el), grupo: radio ? (marcavel.name || '') : ''};
@@ -1583,7 +1589,9 @@ NAV_INSTALAR = r"""
           if(!el) continue;
           if(op.op === 'clicar'){
             if(window.__hef && op.pref) window.__hef.alvoPadrao = op.pref;
-            el.click();
+            if(el.matches(TECLA))
+              el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+            else el.click();
           } else if(op.op === 'desmarcar'){
             if(el.__hefAntes !== undefined) el.selectedIndex = el.__hefAntes;
             delete el.__hefAntes;
@@ -1614,16 +1622,18 @@ NAV_INSTALAR = r"""
             el.dispatchEvent(new Event('input', {bubbles: true}));
             el.dispatchEvent(new Event('change', {bubbles: true}));
           } else if(op.op === 'pegar'){
-            el.__hefOrdemAntes = Array.prototype.indexOf.call(el.parentNode.children, el);
+            const it = item_da_ordem(el);
+            el.__hefOrdemAntes = Array.prototype.indexOf.call(it.parentNode.children, it);
           } else if(op.op === 'mover' || op.op === 'devolver' || op.op === 'soltar'){
-            const pai = el.parentNode;
+            const it = item_da_ordem(el);
+            const pai = it.parentNode;
             const pares = Array.prototype.slice.call(pai.children);
-            const i = pares.indexOf(el);
+            const i = pares.indexOf(it);
             let j = i;
             if(op.op === 'mover') j = i + op.passo;
             else if(el.__hefOrdemAntes !== undefined && op.op === 'devolver') j = el.__hefOrdemAntes;
             if(j >= 0 && j < pares.length && j !== i){
-              pai.insertBefore(el, j > i ? pares[j].nextSibling : pares[j]);
+              pai.insertBefore(it, j > i ? pares[j].nextSibling : pares[j]);
             }
             const itens = Array.prototype.slice.call(pai.children);
             itens.forEach(function(x, k){
@@ -1633,9 +1643,15 @@ NAV_INSTALAR = r"""
             if(op.op !== 'mover'){
               const antes = el.__hefOrdemAntes;
               delete el.__hefOrdemAntes;
-              if(op.op === 'soltar' && antes !== undefined && itens.indexOf(el) !== antes){
-                el.dataset.posNova = String(itens.indexOf(el) + 1);
-                el.click();
+              const entrega = document.getElementById(el.dataset.hefOrdemEntrega || '');
+              if(op.op === 'soltar' && antes !== undefined && itens.indexOf(it) !== antes){
+                if(entrega){
+                  entrega.value = itens.map(function(x){ return x.dataset.id; }).join(' ');
+                  entrega.click();
+                } else {
+                  el.dataset.posNova = String(itens.indexOf(it) + 1);
+                  el.click();
+                }
               }
             }
           }

@@ -3226,3 +3226,44 @@ Triângulo virou de fábrica pela D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS):
     MORDIDAS (feitas à mão, 16/10/2026): tirar a chamada a `_com_a_tabela_da_maquina` de
     `HotkeyManager._combos_configurados` reprova 1 e 3; tirar o `botao_livre` de `novo_gesto` reprova
     4; trocar `BOTOES_PROIBIDOS` por outra lista reprova 5.
+
+## test_todo_clicavel_tem_caixa_na_navegacao_interna
+
+A docstring de antes de 05/12/2026, inteira; desde a D-0512-A-SALA-DO-RADIO-MUDA-PELO-PAINEL-E-PELA-ORDEM o arrasto
+das caixas e das linhas da sala do rádio deixou de ficar fora: a linha abre pelo X o painel do Enter e a caixa do
+topo é do tipo `ordem`.
+
+A Navegação Interna alcança todo botão de toda página publicada.
+
+A-NAVEGACAO-INTERNA-ALCANCA-TODO-BOTAO-DA-PAGINA-01. O controle anda pela janela por CAIXAS (o que
+`__hefNav.ler()` mede) e aciona a selecionada com o X. A régua mede, no Chrome, as páginas
+PUBLICADAS (`interface/paginas/`) com o JS de verdade (`hefesto_vivo.NAV_INSTALAR`), em cada estado
+em que a página mostra mais botões (parada, cada tela por âncora, cada confirmação que um
+`input.abre-conf` abre):
+
+1. todo `<summary>` visível é caixa (o «+ Gesto» da 06);
+2. todo `<label for>` de caixa de marcar ou de rádio, com nome, é caixa quando o alvo não é (o alvo
+   escondido: «Voltar ao padrão» e «Cancelar» da 06, as sete abas da janela da extensão e os dois
+   títulos dobráveis da 07, os títulos das seções da 08);
+3. todo item arrastável de uma ordem (`li[draggable]`, o «Qual vale primeiro» da 10) é caixa do
+   tipo `ordem`: o X pega, as setas movem, o X solta e entrega o lugar novo como o fim do arrasto,
+   e o O (ou o dedo em outra caixa) devolve o item ao lugar de antes
+   (D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE). O perfil pego fica inteiro, só com a borda
+   grossa da moldura, como no desenho escolhido; cada controle (P1 a P4) segura o seu, e o controle
+   que sai da mesa devolve o que segurava;
+4. o duplo clique só existe onde a régua declara (o X não dá duplo clique).
+
+FICAM FORA, declarados: o campo de texto arrastável (pede teclado, o mesmo dos campos de texto da
+07 e da 10); o rótulo de cursor de ajuda (`cursor:help`: só dica, nunca ação, como os três passos
+da calibração, que só mostram a etapa; D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-DA-NAVEGACAO); o rótulo
+de cursor comum (`cursor:default`: a página diz que ali não se clica, como a faixa do cartão aberto
+da 01, que só mostra a bateria e o microfone e cujo clique não muda nada;
+D-2911-O-ROTULO-QUE-A-PAGINA-DIZ-QUE-NAO-SE-CLICA-NAO-E-CAIXA); e o arrasto das caixas e das linhas
+da sala do rádio (08 e mapa do rádio), que outra sprint trata.
+
+MORDIDAS (cada uma tira UMA cura do JS e a régua tem de reprovar): sem `summary,label[for]` no
+seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem a do cursor
+comum; sem o tipo `ordem`
+do `ler()`; sem o clique que entrega o lugar novo no `soltar`; com o esmaecer do arrasto no
+`pegar`; com um duplo clique novo numa página. A da seleção em Python arranca o `ORDEM` do
+`Selecoes.aplicar`: o X deixa de pegar o item.

@@ -1,37 +1,11 @@
-"""A Navegação Interna alcança todo botão de toda página publicada.
+"""A Interna alcança todo botão da página: A-NAVEGACAO-INTERNA-ALCANCA-TODO-BOTAO-DA-PAGINA-01.
 
-A-NAVEGACAO-INTERNA-ALCANCA-TODO-BOTAO-DA-PAGINA-01. O controle anda pela janela por CAIXAS (o que
-`__hefNav.ler()` mede) e aciona a selecionada com o X. A régua mede, no Chrome, as páginas
-PUBLICADAS (`interface/paginas/`) com o JS de verdade (`hefesto_vivo.NAV_INSTALAR`), em cada estado
-em que a página mostra mais botões (parada, cada tela por âncora, cada confirmação que um
-`input.abre-conf` abre):
-
-1. todo `<summary>` visível é caixa (o «+ Gesto» da 06);
-2. todo `<label for>` de caixa de marcar ou de rádio, com nome, é caixa quando o alvo não é (o alvo
-   escondido: «Voltar ao padrão» e «Cancelar» da 06, as sete abas da janela da extensão e os dois
-   títulos dobráveis da 07, os títulos das seções da 08);
-3. todo item arrastável de uma ordem (`li[draggable]`, o «Qual vale primeiro» da 10) é caixa do
-   tipo `ordem`: o X pega, as setas movem, o X solta e entrega o lugar novo como o fim do arrasto,
-   e o O (ou o dedo em outra caixa) devolve o item ao lugar de antes
-   (D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE). O perfil pego fica inteiro, só com a borda
-   grossa da moldura, como no desenho escolhido; cada controle (P1 a P4) segura o seu, e o controle
-   que sai da mesa devolve o que segurava;
-4. o duplo clique só existe onde a régua declara (o X não dá duplo clique).
-
-FICAM FORA, declarados: o campo de texto arrastável (pede teclado, o mesmo dos campos de texto da
-07 e da 10); o rótulo de cursor de ajuda (`cursor:help`: só dica, nunca ação, como os três passos
-da calibração, que só mostram a etapa; D-2811-O-ROTULO-DE-AJUDA-NAO-E-BOTAO-DA-NAVEGACAO); o rótulo
-de cursor comum (`cursor:default`: a página diz que ali não se clica, como a faixa do cartão aberto
-da 01, que só mostra a bateria e o microfone e cujo clique não muda nada;
-D-2911-O-ROTULO-QUE-A-PAGINA-DIZ-QUE-NAO-SE-CLICA-NAO-E-CAIXA); e o arrasto das caixas e das linhas
-da sala do rádio (08 e mapa do rádio), que outra sprint trata.
-
-MORDIDAS (cada uma tira UMA cura do JS e a régua tem de reprovar): sem `summary,label[for]` no
-seletor (o `MAIS`); sem a regra do rótulo de caixa; sem a do cursor de ajuda; sem a do cursor
-comum; sem o tipo `ordem`
-do `ler()`; sem o clique que entrega o lugar novo no `soltar`; com o esmaecer do arrasto no
-`pegar`; com um duplo clique novo numa página. A da seleção em Python arranca o `ORDEM` do
-`Selecoes.aplicar`: o X deixa de pegar o item.
+No Chrome, com o JS de verdade (``hefesto_vivo.NAV_INSTALAR``), em cada estado das páginas
+publicadas: todo ``<summary>``, todo ``<label for>`` de alvo escondido e todo item arrastável é
+caixa; o item de uma ordem (``li[draggable]`` e ``[data-hef-ordem]``) é do tipo ``ordem``
+(D-2811-A-ORDEM-SE-PEGA-E-SE-SOLTA-PELO-CONTROLE), e a linha arrastável da sala do rádio abre
+pelo X o painel do Enter (D-0512-A-SALA-DO-RADIO-MUDA-PELO-PAINEL-E-PELA-ORDEM). O que fica fora,
+declarado, e as mordidas: ``docs/research/o-porque-dos-modulos.md``.
 """
 
 from __future__ import annotations
@@ -63,12 +37,7 @@ CHROME = pathlib.Path("/usr/bin/google-chrome")
 PAGINAS = INTERFACE / "paginas"  # (noqa-acento)
 LARGURA, ALTURA = 1212, 809
 
-ISENTOS_DE_ARRASTO = (
-    ".linha",  # sai com: O-ARRASTO-DA-SALA-DO-RADIO-SE-FAZ-PELO-CONTROLE-01
-    ".lugar-topo",  # sai com: O-ARRASTO-DA-SALA-DO-RADIO-SE-FAZ-PELO-CONTROLE-01
-)
-
-_JS_DO_ESTADO = """(isentos) => {
+_JS_DO_ESTADO = """() => {
   const lei = JSON.parse(window.__hefNav.ler());
   const casa = (el) => {
     const r = el.getBoundingClientRect();
@@ -102,8 +71,7 @@ _JS_DO_ESTADO = """(isentos) => {
       alcancada = !!casa(el) || (vivo(alvo) && !!casa(alvo));
     } else {
       if (el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'search')) return;
-      if (isentos.some(q => el.matches(q))) return;
-      classe = el.tagName === 'LI' ? 'ordem' : 'arrasto';
+      classe = el.matches('li,[data-hef-ordem]') ? 'ordem' : 'arrasto';
       const c = casa(el);
       alcancada = !!c && (classe !== 'ordem' || c.tipo === 'ordem');
     }
@@ -113,6 +81,14 @@ _JS_DO_ESTADO = """(isentos) => {
 }"""
 
 _JS_DAS_ABRE_CONF = """() => document.querySelectorAll('input.abre-conf').length"""
+
+_JS_DAS_SECOES = """() => document.querySelectorAll('input.abre').length"""
+
+_JS_ABRE_A_SECAO_E_OS_LUGARES = """(k) => {
+  const secao = document.querySelectorAll('input.abre')[k];
+  if (secao) { secao.checked = true; secao.dispatchEvent(new Event('change', {bubbles: true})); }
+  document.querySelectorAll('.lugar:not(.aberto) .abre-lugar').forEach(b => b.click());
+}"""
 
 
 def _paginas() -> list[pathlib.Path]:
@@ -129,7 +105,7 @@ def _abrir(navegador: Any, arquivo: pathlib.Path, ancora: str = "") -> Any:
 
 def _estado(pg: Any, nav_js: str) -> list[dict[str, Any]]:
     pg.evaluate(nav_js)
-    return list(pg.evaluate(_JS_DO_ESTADO, list(ISENTOS_DE_ARRASTO)))
+    return list(pg.evaluate(_JS_DO_ESTADO))
 
 
 def medir_pagina(navegador: Any, arquivo: pathlib.Path, nav_js: str) -> list[str]:
@@ -148,8 +124,16 @@ def medir_pagina(navegador: Any, arquivo: pathlib.Path, nav_js: str) -> list[str
             "() => Array.from(document.querySelectorAll('.tela-nova'))"
             ".map(t => t.id).filter(Boolean)")
         n_confs = int(pg.evaluate(_JS_DAS_ABRE_CONF))
+        n_secoes = int(pg.evaluate(_JS_DAS_SECOES))
     finally:
         pg.close()
+    for k in range(n_secoes + 1):
+        pg = _abrir(navegador, arquivo)
+        try:
+            pg.evaluate(_JS_ABRE_A_SECAO_E_OS_LUGARES, k)
+            somar(_estado(pg, nav_js))
+        finally:
+            pg.close()
     for tela in telas:
         pg = _abrir(navegador, arquivo, tela)
         try:
@@ -218,7 +202,7 @@ def test_morde_sem_a_regra_do_rotulo_de_caixa(navegador: Any) -> None:
 
 def test_morde_sem_o_tipo_ordem_do_ler(navegador: Any) -> None:
     js = _com(hefesto_vivo.NAV_INSTALAR,
-              "c.el.matches('li[draggable=\"true\"]') ? 'ordem' : ''", "''")
+              "c.el.matches(ORDEM) ? 'ordem' : ''", "''")
     achados = medir_pagina(navegador, PAGINAS / "10-perfis.html", js)
     assert any("ordem" in a for a in achados), achados
 
@@ -342,8 +326,8 @@ def test_o_o_devolve_o_item_ao_lugar_de_antes_sem_entregar(navegador: Any) -> No
 
 
 def test_morde_sem_o_clique_que_entrega_o_lugar_novo(navegador: Any) -> None:
-    fim = "              }\n            }\n          }\n"
-    js = _com(hefesto_vivo.NAV_INSTALAR, "                el.click();\n" + fim, fim)
+    entrega = "                  el.dataset.posNova = String(itens.indexOf(it) + 1);\n"
+    js = _com(hefesto_vivo.NAV_INSTALAR, entrega + "                  el.click();\n", entrega)
     ops: list[dict[str, Any]] = [
         {"op": "pegar"}, {"op": "mover", "passo": 1}, {"op": "soltar"}]
     saida = _roteiro_da_ordem(navegador, js, ops)
@@ -422,7 +406,7 @@ def test_o_perfil_pego_fica_inteiro_so_com_a_borda_grossa(navegador: Any) -> Non
 
 
 def test_morde_o_perfil_pego_esmaecido(navegador: Any) -> None:
-    pega = "el.__hefOrdemAntes = Array.prototype.indexOf.call(el.parentNode.children, el);"
+    pega = "el.__hefOrdemAntes = Array.prototype.indexOf.call(it.parentNode.children, it);"
     js = _com(hefesto_vivo.NAV_INSTALAR, pega, pega + " el.classList.add('arrastando-este');")
     assert _opacidade_do_pego(navegador, js) == "0.45"
 
