@@ -160,7 +160,7 @@ class _Alimentador:
         return True
 
     def morreu(self) -> bool:
-        """O leitor acabou sem `parar()`: a fonte sumiu e o `parec` saiu, e o nó ficou sem cabo."""
+        """O leitor acabou sem `parar()`."""
         bomba = self._bomba
         return bomba is not None and not bomba.is_alive() and not self._parando.is_set()
 
@@ -322,9 +322,7 @@ def abrir(
 
     A voz filtrada (:mod:`integrations.microfone_filtrado`) nasce junto, sobre
     este canal, no cabo e no rádio; ``filtrar`` troca o lançador do filtro.
-    ``eleger`` é quem responde, agora, a fonte do kernel DESTE controle (o mesmo
-    caminho que escolheu ``fonte``): quando a fonte pedida some do servidor, o
-    alimentador se ergue pela eleição, nunca pelo nome guardado nem pelo padrão.
+    ``eleger`` responde a fonte deste controle quando a pedida some (:func:`_fonte_eleita`).
     """
     nome = nome_do_canal(uniq)
     if not nome:
@@ -438,13 +436,7 @@ def _fontes_do_servidor() -> list[str] | None:
 def _fonte_eleita(
     uniq: str, fonte: str | None, eleger: Eleitor | None, *, lista: list[str] | None = None
 ) -> str | None:
-    """A fonte que o alimentador deste controle lê agora; `None` = nenhuma do controle.
-
-    A pedida, enquanto o servidor a lista (ou não responde). Sumida, porque a placa trocou de
-    perfil e o nome mudou, a fonte se pergunta de novo ao ``eleger``, pelo que identifica o
-    aparelho; sem resposta, nenhuma: o canal fica sem cabo e nunca lê o microfone do computador.
-    Sem ``eleger`` (o rádio, ou quem não sabe eleger), a pedida vale como veio. Fora das travas.
-    """
+    """A pedida enquanto o servidor a lista; sumida, a do ``eleger``; `None` = nenhuma."""
     if not fonte or eleger is None:
         return fonte or None
     if lista is None:
@@ -467,8 +459,7 @@ def _alimentador_segue_a_palavra(uniq: str, calado: bool, *, lancar: Any = None)
     """O alimentador do cabo acompanha a palavra: calado, o `parec` sai; aberto, sobe na hora.
 
     Só o canal de pé com fonte pedida (o cabo) tem alimentador; o do rádio é enchido pela ponte e
-    não muda aqui. Aberto, sobe na fonte que o controle tem agora (:func:`_fonte_eleita`). Nunca
-    levanta: o gesto de quem usa não vira traceback.
+    não muda aqui. Nunca levanta: o gesto de quem usa não vira traceback.
     """
     sair: _Alimentador | None = None
     with _TRANCA:
@@ -514,15 +505,7 @@ def _erguer_pela_palavra(uniq: str, source: Any, fonte: str | None, *, lancar: A
 def seguir_a_fonte_do_controle(
     *, lancar: Any = None, lista: list[str] | None = None
 ) -> list[str]:
-    """O alimentador do cabo segue a fonte DO CONTROLE: devolve os controles cujo `parec` voltou.
-
-    A placa do DualSense que troca de perfil depois do canal subir (o install que reinicia o
-    WirePlumber, uma atualização, a troca nas configurações de som) troca o nome da fonte, e o
-    `parec`, que não cai em outra fonte (:data:`PROPRIEDADES_DE_NAO_CAIR`), sai. O canal com
-    ``eleger`` cujo alimentador morreu sem `parar()`, ou cuja fonte pedida o servidor já não
-    lista, pergunta a fonte de novo e sobe o alimentador na eleita; sem fonte do controle, fica sem
-    cabo até a próxima volta. Com a palavra desligado, só a fonte guardada se acerta.
-    """
+    """O `parec` morto ou sem a fonte pedida volta na eleita; devolve os controles que voltaram."""
     with _TRANCA:
         vigiados = [
             (u, _DE_PE[u], f, _ELEITOR[u], _ALIMENTANDO.get(u))
@@ -589,9 +572,8 @@ def reerguer_o_que_sumiu(
 
     O servidor de som reiniciado leva o módulo, o ``parec`` e o filtro, e a tabela segue dizendo
     «de pé». A pergunta é ao servidor; ele mudo é «não sei» e nada se refaz. A voz que sumiu
-    sozinha, com o canal de pé, volta só a voz. O alimentador do cabo que perdeu a fonte
-    volta pela fonte do controle (:func:`seguir_a_fonte_do_controle`). Devolve os controles
-    reerguidos.
+    sozinha, com o canal de pé, volta só a voz, e o `parec` segue a fonte do controle. Devolve os
+    controles reerguidos.
     """
     seguir_a_fonte_do_controle(lancar=lancar)
     with _TRANCA:
