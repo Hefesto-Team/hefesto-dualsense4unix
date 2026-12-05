@@ -34,7 +34,7 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                      "atualizacoes-registro-voltar", "atualizacoes-reiniciar-o-computador",
                      "atualizacoes-nao-reiniciar", "atualizacoes-confirmar-o-reinicio", "correcoes-do-sistema",
                      "atualizar-sozinho", "peca-da-atualizacao", "pecas-do-grupo",
-                     "prazo-da-atualizacao", "voltar-a-anterior")},
+                     "prazo-da-atualizacao", "voltar-a-anterior", "atualizacoes-pagina")},
     **{gesto: "os primeiros passos de quem acabou de instalar (as permissões, a versão do Hefesto "
               "e as entradas USB) — é do computador, nunca do controle"
        for gesto in ("bv-ir", "bv-voltar", "bv-seguir", "bv-depois", "bv-canal",

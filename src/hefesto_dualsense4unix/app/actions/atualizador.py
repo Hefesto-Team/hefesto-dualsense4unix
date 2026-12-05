@@ -130,10 +130,9 @@ def ordem(versao: str) -> tuple[tuple[int, int | str], ...]:
 
 @dataclass(frozen=True)
 class Versoes:
-    """O que a peça tem e o que saiu. ``publicada`` ``None``: a fonte não respondeu. ``gesto``: a
-    peça não sobe pelo Hefesto aqui, e o gesto de quem usa vai na dica. ``inicia_por``: o kernel
-    pelo qual o computador inicia com o padrão do carregador trocado. ``url``: o endereço da
-    página da versão publicada, vazio para a versão sem página."""
+    """O que a peça tem e o que saiu. ``publicada`` ``None``: a fonte não respondeu. ``gesto``: não
+    sobe pelo Hefesto aqui, e o gesto vai na dica. ``inicia_por``: o kernel em que o computador
+    inicia com o padrão do carregador trocado. ``url``: a página da versão, vazia sem página."""
 
     instalada: str = ""
     publicada: str | None = None
