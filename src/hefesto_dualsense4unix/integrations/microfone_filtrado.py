@@ -330,7 +330,7 @@ def voz_no_ar(
 
 
 def _carencia(quedas: int) -> float:
-    return min(_CARENCIA_DO_LINK_S * 2 ** min(quedas, 16), _TETO_DA_ESPERA_S)
+    return min(_CARENCIA_DO_LINK_S * (1 << min(quedas, 16)), _TETO_DA_ESPERA_S)
 
 
 def _passou_da_carencia(filtro: _Filtro, *, de_saida: bool = False) -> bool:
