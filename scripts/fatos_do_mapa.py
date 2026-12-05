@@ -5547,6 +5547,25 @@ FATOS: Final[dict[str, dict[str, object]]] = {
             'por_que_nao_aciona': '',
         },
     },
+    'plataforma.porta.luz@dualsense': {
+        'existe': 'tem',
+        'cabo': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'sysfs',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+        'radio': {
+            'aceita': 'sim',
+            'aciona': 'parcial',
+            'ate_onde_foi': '',
+            'canal': 'sysfs',
+            'de_onde_sei': 'inferido-do-codigo',
+            'por_que_nao_aciona': '',
+        },
+    },
     'plataforma.porta.microfone_nivel@dualsense': {
         'existe': 'tem',
         'cabo': {
