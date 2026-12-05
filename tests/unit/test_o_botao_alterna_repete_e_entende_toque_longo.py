@@ -477,6 +477,7 @@ def test_sem_jogo_o_repetir_e_o_alternar_valem_no_mouse_e_no_teclado(
     tecla do teclado; «Alternar» prende no primeiro toque e solta no segundo.
 
     MORDIDA: entregar ao mouse do computador os botões antes do modo.
+    D-0312-O-MODO-DO-BOTAO-VALE-NA-NAVEGACAO-SEM-JOGO.
     """
     store = SimpleNamespace()
     ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"}), alternar=F({"triangle"})))
@@ -517,6 +518,7 @@ def test_dois_controles_no_mesmo_botao_que_repete_dao_um_trem_so(
     solta e o P2 segue no mesmo passo.
 
     MORDIDA: voltar a referência do repetir para cada controle.
+    D-0312-NO-COMPUTADOR-O-PULSO-E-UM-POR-BOTAO-E-VALE-O-MAIOR-RITMO.
     """
     store = SimpleNamespace()
     ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"})))
@@ -649,6 +651,7 @@ async def test_o_laco_sem_jogo_entrega_ao_teclado_o_botao_que_repete(
     botão, então «Repetir ao segurar» solta e aperta a tecla enquanto o dedo segura.
 
     MORDIDA: entregar ao teclado, no laço, os botões sem as mãos do tique.
+    D-0312-O-MODO-DO-BOTAO-VALE-NA-NAVEGACAO-SEM-JOGO.
     """
     import asyncio
     import time

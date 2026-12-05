@@ -179,6 +179,7 @@ async def test_na_navegacao_cada_controle_move_rola_e_clica(
     """Régua 1: cada um dos quatro, sozinho, move o cursor, rola e clica (Cruz e R2).
 
     MORDIDA: devolver ao `dispatch_mouse` a mão só do primeiro.
+    D-0312-TODO-CONTROLE-MOVE-O-MESMO-CURSOR-E-CLICA.
     """
     async with _Mesa(monkeypatch, uinput, mouse=True) as mesa:
         mesa.eixos[quem]["lx"] = 255
@@ -246,6 +247,7 @@ def test_dois_controles_somam_no_mesmo_cursor(
     """Régua 2: dois para o mesmo lado andam o dobro de um (±1 px); para lados opostos, zero.
 
     MORDIDA: entregar ao nó só a maior deflexão.
+    D-0312-OS-ANALOGICOS-DE-TODOS-SOMAM-NO-MESMO-CURSOR.
     """
     mesa = _Quatro(monkeypatch, uinput)
     mesa.eixos[P3]["lx"] = 230
