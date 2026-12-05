@@ -3755,9 +3755,11 @@ def acao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
 def copiar_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """O «Copiar» da ação ``copia``: o texto do estado vai à área, sem ir à extensão."""
     mod_id, acao, _alvo = _partes_do_clique(o, exp.GESTO_DE_COPIAR, 3)
-    texto = exp.textos_ao_lado(_AGORA.ler(mod_id, p)).get(acao, "")
-    if not texto:
-        raise RuntimeError("Não há o que copiar agora.")
+    manifesto = getattr(_a_instalada_ou_nada(mod_id), "manifesto", None)
+    acoes = tuple(_acao_da_janela(a) for a in manifesto.acoes) if manifesto else ()
+    texto, recusa = exp.copia_da_acao(acoes, _AGORA.ler(mod_id, p), acao)
+    if recusa:
+        raise RuntimeError(recusa)
     if not _area.por(texto):
         raise RuntimeError("Não consegui usar a área de transferência.")
 
