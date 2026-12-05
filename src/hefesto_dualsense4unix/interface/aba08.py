@@ -1360,6 +1360,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
                    transform:translate(-50%,-50%);padding:3px 9px;border-radius:6px;
                    font-size:11.5px;font-weight:600;color:var(--fg);background:var(--app-bg);
                    border:1px solid var(--cor)}
+  .radio .pistas:has(.ar-faixa i[aria-describedby~="hef-dica"]) .ar-balao{visibility:hidden}
   .radio .ar-linha.acesa .ar-faixa i.p.tirado u{height:100%}
   @media (prefers-reduced-motion:no-preference){
     .radio .ar-liga polygon{animation:ar-desce .22s cubic-bezier(.22,.61,.36,1) backwards}
