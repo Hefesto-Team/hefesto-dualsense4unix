@@ -90,8 +90,8 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | 07-lancadores | 24 | 8 | 11 | 2 | 3 | 0 | 33% |
 | 08-conexoes | 44 | 11 | 22 | 11 | 0 | 0 | 25% |
 | 09-sistema | 38 | 12 | 19 | 4 | 3 | 0 | 32% |
-| 10-perfis | 48 | 12 | 21 | 9 | 6 | 0 | 25% |
-| TODAS | 378 | 102 | 168 | 64 | 41 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
+| 10-perfis | 48 | 12 | 21 | 10 | 5 | 0 | 25% |
+| TODAS | 378 | 102 | 168 | 65 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
 
 A tabela é **gerada da contagem do CSV** e conferida pelo portão (regra
 `numero-publicado`): quem mexer no dado e não regerar esta seção é barrado
@@ -771,3 +771,11 @@ para `23 · 7`, e `TODAS` de `170 · 61` para `169 · 62`.
 **06/11/2026:** a palavra do selo e o `?` por linha da aba Conexões saíram com o código sem chamador, e a aba mostra os
 cartões de `integrations/dicas_da_conexao.py`. `08-conexoes` vai de `12 · 23 · 9 · 27%` para `11 · 22 · 11 · 25%`, e
 `TODAS` de `103 · 169 · 62` para `102 · 168 · 64`, sem mudar os 27%.
+
+**05/12/2026 — cinco células do lado HTML voltam ao fato da página publicada.** O 🎙 da Jogar é o `mic-retorno`, e a
+regra do `acao_mic` chega antes do clique pelo `mic-porque`; o volume do alto-falante vive no `alto-num`; o editor da
+Perfis tem «Aplicar em:» com quatro botões, no lugar do `<select>` de presets. A «Vale para» viva do perfil de bateria
+segue `FALTA_NO_HTML`, agora com a `D-1610-O-PERFIL-DE-BATERIA-E-SO-O-GLOBAL-NA-SISTEMA`. **«Voltar à de ontem»** vai de
+`SO_NO_HTML` a `FALTA_NO_HTML`: o botão saiu da tela em 11/09/2026, o gerador recusa a volta dele, e o sinal é o
+`title` do botão que saiu (`title="Desfaz um perfil salvo por engano`). A tabela acima foi recontada do CSV:
+`10-perfis` vai de `9 FALTA · 6 SO_HTML` para `10 · 5`, e `TODAS` de `64 · 41` para `65 · 40`, sem mudar os 27%.
