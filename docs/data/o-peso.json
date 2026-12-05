@@ -2,21 +2,21 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "peso": {
-      "data": "2026-12-02",
+      "data": "2026-12-05",
       "nota": "tokens (bytes ÷ 4) do texto versionado, por área",
       "o_que_conta": "tokens do texto versionado, por área",
-      "piso": 19804911,
+      "piso": 19988537,
       "por_item": {
-        "assets": 645717,
-        "docs": 3737468,
-        "mockup": 1101737,
+        "assets": 646715,
+        "docs": 3759550,
+        "mockup": 1140765,
         "outros": 105247,
-        "raiz": 138155,
-        "scripts": 1313729,
-        "src": 4169188,
-        "tests": 8593670
+        "raiz": 138908,
+        "scripts": 1315580,
+        "src": 4217968,
+        "tests": 8663803
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "D-1911-O-TAMANHO-TEM-ORCAMENTO: abre o ciclo de 05/12/2026 (as 22 escolhas decididas por delegação, o controle vestido e o openSUSE); o ciclo de 02/12 fechou no orçamento (+183626 de 183600)",
       "subidas": [
         {
           "data": "2026-11-28",
@@ -53,10 +53,16 @@
           "de": 19589441,
           "para": 19805053,
           "razao": "o orçamento da leva auditoria-1911 (180.000 tokens, D-1911-O-TAMANHO-TEM-ORCAMENTO) se esgotou nos blocos de 01 e 02/12 (+216.175 desde bf4760a8e): testes +119.591, src +51.737, docs +26.475, scripts +15.747; medido sem sobra a tirar (nenhum gerado esquecido nem blob duplicado; o par mockup e publicada dos Primeiros passos é o fluxo); o piso fica no peso medido da integração, como na subida de 30/11"
+        },
+        {
+          "data": "2026-12-05",
+          "de": 19804911,
+          "para": 19988537,
+          "razao": "D-1911-O-TAMANHO-TEM-ORCAMENTO: abre o ciclo de 05/12/2026 (as 22 escolhas decididas por delegação, o controle vestido e o openSUSE); o ciclo de 02/12 fechou no orçamento (+183626 de 183600)"
         }
       ],
       "unidade": "tokens",
-      "universo": 4520
+      "universo": 4538
     }
   },
   "orcamento": {
