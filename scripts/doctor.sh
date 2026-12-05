@@ -3587,7 +3587,7 @@ _pw_no_pop_24_04() {
 }
 _pw_candidato_do_apt() {
     command -v apt-cache >/dev/null 2>&1 || return 0
-    apt-cache policy libpipewire-0.3-modules 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9].*\)/\1/p' | head -n1
+    LC_ALL=C apt-cache policy libpipewire-0.3-modules 2>/dev/null | sed -n 's/^ *Candidate: *\([0-9].*\)/\1/p' | head -n1
 }
 _pw_gesto_da_cura() {
     local candidato
