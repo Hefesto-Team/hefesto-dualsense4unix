@@ -6,7 +6,8 @@ plástico neutro quando o desenho não tem modelo, com o `data-colorway` vazio o
 modelo, a folha das cores pinta como antes. Medido no WebKit, em todo desenho da Iluminação, da
 Vibração, da Conexões e do Mapa do controle.
 
-MORDIDA: `test_mordida_sem_a_regra_o_carmim_volta` arranca a regra da página aberta.
+MORDIDA: `test_mordida_sem_a_regra_o_carmim_volta` arranca a regra da página aberta. Desde
+05/12/2026 o filtro do touchpad sai na origem, em todo modelo (`monta.vestido`), e não volta.
 """
 from __future__ import annotations
 
@@ -146,4 +147,5 @@ def test_sem_modelo_o_touchpad_nao_leva_o_filtro(lido: dict[str, Any]) -> None:
 def test_mordida_sem_a_regra_o_carmim_volta(qual: str) -> None:
     mordido = _no_webkit(onde.pagina(qual, publicado=False).as_uri(), morde=True)
     assert any(":rgb(177, 31, 84)" in v for v in mordido["vivas"]), mordido["vivas"]
-    assert set(mordido["filtros"]) == set(SEM_MODELO), mordido["filtros"]
+    assert mordido["filtros"] == [], (
+        f"o touchpad voltou a trazer o filtro próprio: {mordido['filtros']}")

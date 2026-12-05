@@ -6,6 +6,7 @@ import csv, math, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
 import caixa_da_janela, tokens_do_topo  # noqa: E402
+from monta import subpath_externo  # noqa: E402
 from hefesto_dualsense4unix.utils.repo_files import (  # noqa: E402
     encontrar_glifo,
     ler_arquivo_do_repo,
@@ -89,21 +90,6 @@ CAIXAS_PROPRIAS = {
 }
 
 
-EXTERNO = {}
-_ext = pathlib.Path(__file__).with_name("subpath-externo.json")
-if _ext.exists():
-    EXTERNO = __import__("json").loads(_ext.read_text())
-
-
-def subpath_externo(d, pid=None, k=0):
-    """De um path de vários subpaths, o que CONTÉM os outros."""
-    partes = [p for p in re.split(r"(?<=Z)\s*(?=M)|\s(?=M\s)", d.strip()) if p.strip()]
-    if len(partes) < 2:
-        return d
-    q = EXTERNO.get(f"{pid}|{k}", 0)
-    return partes[q] if q < len(partes) else partes[0]
-
-
 def bloco_fim(s, i):
     """O índice logo depois do </g> que fecha o <g> que abre em `i`."""
     prof, j = 0, i
@@ -152,6 +138,8 @@ def forma_cheia(svg_txt, pid):
     fora, k = [], -1
     for mm in re.finditer(r"<(rect|path|circle|ellipse|polygon)\b[^>]*?/?>", bloco):
         t = mm.group(0)
+        if 'class="forro"' in t:
+            continue
         if not t.endswith("/>"):
             t = t[:-1] + "/>"
         if mm.group(1) == "path":
