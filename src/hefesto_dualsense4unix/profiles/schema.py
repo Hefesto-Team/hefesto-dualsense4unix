@@ -453,14 +453,6 @@ def sensibilidade_da_mira_nova(antiga: int) -> int:
     return max(1, min(10, round(antiga * 10 / 12)))
 
 
-def sensibilidade_da_mira_antiga(horizontal: int, vertical: int) -> int:
-    """O caminho de volta, para quem ainda fala 1 a 12: o maior dos dois eixos."""
-    nova = max(horizontal, vertical)
-    if nova == SENSIBILIDADE_NOVA_PADRAO:
-        return SENSIBILIDADE_ANTIGA_PADRAO
-    return max(1, round(nova * 12 / 10))
-
-
 def mira_antiga_na_forma_nova(dados: Any) -> Any:
     """A seção `movimento` de antes de 06/11 na forma nova, sem ligar nem desligar nada.
 

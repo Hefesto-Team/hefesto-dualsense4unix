@@ -36,10 +36,6 @@ def _ctx() -> Contexto:
     return Contexto(state={}, mesa=mesa, conectados=[{"uniq": m["uniq"]} for m in mesa])
 
 
-@pytest.fixture(autouse=True)
-def _com_a_mira(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
-
 
 def _zera() -> None:
     monta.svg.cache_clear()

@@ -263,7 +263,7 @@ class TestPlayerPorControle:
              "corpo_pelo_motor": None,
              "mira": {"ligada": False, "virtual": False, "lado": "analogico_direito",
                       "destino": "nenhum", "toque": "nenhum",
-                      "sensibilidade": 6, "sensibilidade_h": 4, "sensibilidade_v": 4,
+                      "sensibilidade_h": 4, "sensibilidade_v": 4,
                       "zona_morta_graus_s": 3.0,
                       "gatilho": None, "inverter_horizontal": False,
                       "inverter_vertical": False,
