@@ -90,6 +90,9 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -186,9 +189,14 @@ function(){
       // o `outline` (que não ocupa espaço) de uma borda mais grossa. Lida pelo
       // `offset*`, que não soma o `translate` nem o `scale` das chegadas curtas
       // de 08fd6dd86: o retângulo da tela pegava a chegada no meio do caminho.
+      // A borda de cada `offsetParent` entra na soma: o `filter` do quadro enquanto
+      // a `.pp-intro` não fica `.pronto` o faz `offsetParent`, e sem a borda dele a
+      // mesma tela dava 1 px a menos até ali (O-TESTE-DO-PISCA-NAO-OSCILA-SOB-CARGA-01).
       caixa: (function(el){ let x = 0, y = 0;
                             for(let e = el; e; e = e.offsetParent){
-                              x += e.offsetLeft; y += e.offsetTop; }
+                              x += e.offsetLeft; y += e.offsetTop;
+                              if(e.offsetParent){ x += e.offsetParent.clientLeft;
+                                                  y += e.offsetParent.clientTop; } }
                             return {x: x, y: y, larg: el.offsetWidth,
                                     alt: el.offsetHeight}; })(b),
     } : null,
@@ -612,6 +620,36 @@ def test_a_piscada_nao_acende_na_recusa(medido: dict) -> None:
     assert botao["recusou"], (
         f"o gesto levantou e o botão não piscou a recusa: {botao}")
     assert com_a_recusa["recados"] == [], com_a_recusa["recados"]
+
+
+_A_CAIXA_EM_DOIS_ARRANJOS = r"""
+const caixa = CAIXA;
+function no(l, t, borda, pai) {
+  return {offsetLeft: l, offsetTop: t, clientLeft: borda, clientTop: borda, offsetParent: pai,
+          offsetWidth: 54, offsetHeight: 24};
+}
+const corpo = no(0, 0, 0, null);
+const quadro = no(18, 265, 1, corpo);
+const com_o_filtro = no(684, 146, 1, no(14, 83, 2, quadro));
+const sem_o_filtro = no(684, 146, 1, no(33, 349, 2, corpo));
+console.log(JSON.stringify([caixa(com_o_filtro), caixa(sem_o_filtro)]));
+"""
+
+
+def test_a_caixa_nao_muda_com_o_offset_parent() -> None:
+    """A mesma tela, medida com o quadro sob o `filter` da apresentação (`offsetParent`) e depois
+    dele (o corpo), dá a mesma caixa. Os números são os de uma volta sob carga de 05/12/2026. A
+    MORDIDA: sem a borda do `offsetParent` na soma, a caixa anda 1 px."""
+    node = shutil.which("node") or shutil.which("nodejs")
+    if not node:
+        pytest.skip("sem `node` nesta máquina — a régua mede o JS rodando")
+    achado = re.search(r"caixa: (\(function\(el\)\{.*?\}\))\(b\),", _LEITURA, re.S)
+    assert achado, "a leitura perdeu a função da caixa"
+    roteiro = _A_CAIXA_EM_DOIS_ARRANJOS.replace("CAIXA", achado.group(1))
+    saida = subprocess.run([node, "-e", roteiro], capture_output=True, text=True, timeout=30,
+                           check=True)
+    com_o_filtro, sem_o_filtro = json.loads(saida.stdout)
+    assert com_o_filtro == sem_o_filtro, (com_o_filtro, sem_o_filtro)
 
 
 def test_o_pisca_nao_move_a_tela(medido: dict) -> None:
