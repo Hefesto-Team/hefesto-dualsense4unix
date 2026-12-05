@@ -2,8 +2,7 @@
 """O QUE CADA GESTO DO CONTROLE FAZ: o vocabulário, o de fábrica e a tabela.
 
 :data:`GESTOS` (os seis, com o nome do ``HotkeyManager`` e as peças do mapa), :data:`ACOES` (token
-para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada» e o
-PS + Triângulo trava ou destrava a navegação, ``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``) e
+para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada») e
 :func:`tabela` (o de fábrica com a declaração do ``maquina.json`` por cima, a única leitura da tela
 e do daemon). :func:`conferir_o_script` guarda o arquivo escolhido. A tabela é da máquina, não do
 perfil (``D-2909-OS-GESTOS-SAO-DA-MAQUINA``). Puro: sem daemon, sem GTK, sem disco além do
@@ -150,11 +149,7 @@ def _campo(declarado: Any, nome: str) -> Any:
 
 
 def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
-    """Gesto -> o que ele faz: o de fábrica com a declaração da máquina por cima.
-
-    Os gestos novos fora do de fábrica entram quando declarados, e fazem «Nada» até alguém
-    escolher.
-    """
+    """Gesto -> o que ele faz: o de fábrica, a declaração da máquina por cima, o novo em «Nada»."""
     declarados = _declarados(maquina)
     fora: dict[str, EscolhaDoGesto] = {}
     novos = {c: NADA for c in GESTOS_NOVOS
@@ -171,7 +166,6 @@ def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
 
 
 def de_fabrica(chave: str) -> bool:
-    """O gesto vale sem declaração (está no :data:`PADRAO`): tirado, fica marcado ``removido``."""
     return chave in PADRAO
 
 
@@ -202,8 +196,7 @@ def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
 
 
 def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
-    """Os botões de cada gesto que vale agora e faz ``token``, o PS sozinho incluído, na ordem
-    da tabela. A dica que diz o combo de um ato lê daqui, nunca de um combo escrito."""
+    """Os botões de cada gesto que vale agora e faz ``token``, o PS sozinho incluído."""
     escolhas = tabela(maquina)
     valem = {**gestos_ativos(maquina), GESTO_DO_PS: GESTOS[GESTO_DO_PS]}
     return [g.botoes for c, g in TODOS_OS_GESTOS.items()

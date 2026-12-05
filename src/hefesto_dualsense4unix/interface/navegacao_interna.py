@@ -35,7 +35,7 @@ LISTA_DE_GESTO = "lista-de-gesto"
 
 ORDEM = "ordem"
 
-RADIO = "radio"
+UMA_DE = "uma-de"
 
 PRAZO_DO_DONO_S = 3.0
 
@@ -72,7 +72,6 @@ class Caixa:
 
     @property
     def aparece(self) -> bool:
-        """Algum pedaço da caixa está à vista (a lista que rola não a escondeu inteira)."""
         return self.vista is None or (self.vista[2] > 0 and self.vista[3] > 0)
 
     def contem(self, px: float, py: float) -> bool:
@@ -80,7 +79,6 @@ class Caixa:
                 and self.y <= py <= self.y + self.altura)
 
     def contem_na_vista(self, px: float, py: float) -> bool:
-        """O ponto cai no pedaço que se vê (a caixa inteira, sem lista que a corte)."""
         if self.vista is None:
             return self.contem(px, py)
         x, y, w, h = self.vista
@@ -117,12 +115,9 @@ def aba_seguinte(pagina: str, passo: int, abas: Sequence[str],
 def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | None:
     """O índice da caixa mais perto de ``atual`` naquela direção, pela geometria.
 
-    Entra quem está do lado pedido (o centro além do centro de agora); vence o menor passo no
-    eixo da direção somado ao dobro do desvio de borda a borda no outro eixo (zero quando se
-    cobrem: a caixa da frente nunca é pulada) e, no empate, a mais alinhada. Sem seleção, a
-    primeira da leitura que aparece. A caixa que a lista rolou para fora da vista só se alcança
-    de dentro da mesma lista (o ``rolo``), e a página rola até a caixa escolhida
-    (``D-0512-A-LISTA-ROLA-O-MINIMO-ATE-A-CAIXA``).
+    Entra quem está do lado pedido; vence o menor passo no eixo somado ao dobro do desvio de borda
+    a borda no outro (a caixa da frente nunca é pulada) e, no empate, a mais alinhada. Sem
+    seleção, a primeira que aparece. A caixa que a lista escondeu só se alcança da mesma lista.
     """
     if not caixas:
         return None
@@ -154,8 +149,7 @@ def vizinho(caixas: Sequence[Caixa], atual: int | None, direcao: str) -> int | N
 
 
 def sob_o_dedo(caixas: Sequence[Caixa], px: float, py: float) -> int | None:
-    """A caixa que se vê sob o ponto; sem nenhuma, a que se vê de centro mais perto. A caixa que
-    a lista escondeu não conta, nem o pedaço cortado de uma que aparece."""
+    """A caixa que se vê sob o ponto; sem nenhuma, a que se vê de centro mais perto."""
     vistas = [i for i, c in enumerate(caixas) if c.aparece]
     if not vistas:
         return None
@@ -327,8 +321,7 @@ class Selecoes:
     (:data:`LISTA_DE_GESTO`, primeira opção ``value=""``) o passo só ``marcar``, o X
     ``entregar`` o ``change`` (só se a marcada não é a de antes) e sair sem o X (o O, ou o dedo
     em outra caixa) ``desmarcar``. Na :data:`ORDEM`: o X ``pegar``, a seta ``mover``, o X
-    ``soltar`` e sair ``devolver``. No :data:`RADIO`, o X marca e entra, e a seta marca o
-    vizinho do mesmo grupo (D-0512-A-LISTA-SEM-GESTO-TROCA-NA-HORA-PELAS-SETAS).
+    ``soltar`` e sair ``devolver``. Na :data:`UMA_DE`, o X marca e a seta marca a vizinha.
     """
 
     _de: dict[str, _Selecao] = field(default_factory=dict)
@@ -404,11 +397,11 @@ class Selecoes:
                         ops.append({"op": "entregar", "endereco": caixa.endereco})
                     elif caixa.tipo == ORDEM:
                         ops.append({"op": "soltar", "endereco": caixa.endereco})
-                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM, RADIO):
+                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM, UMA_DE):
                     sel.dentro, sel.tipo = True, caixa.tipo
                     if caixa.tipo == ORDEM:
                         ops.append({"op": "pegar", "endereco": caixa.endereco})
-                    elif caixa.tipo == RADIO:
+                    elif caixa.tipo == UMA_DE:
                         ops.append({"op": "clicar", "endereco": caixa.endereco,
                                     "pref": pref_de.get(uniq, "")})
                 else:
@@ -416,9 +409,9 @@ class Selecoes:
                                 "pref": pref_de.get(uniq, "")})
                 continue
             if sel.dentro and atual is not None and ato.tipo == "passo" and \
-                    caixas[atual].tipo == RADIO:
+                    caixas[atual].tipo == UMA_DE:
                 irmas = [i for i, c in enumerate(caixas)
-                         if c.tipo == RADIO and c.grupo == caixas[atual].grupo]
+                         if c.tipo == UMA_DE and c.grupo == caixas[atual].grupo]
                 j = vizinho([caixas[i] for i in irmas], irmas.index(atual), ato.direcao)
                 if j is not None:
                     sel.endereco = caixas[irmas[j]].endereco
@@ -451,11 +444,7 @@ class Selecoes:
 
     def molduras(self, pref_de: Mapping[str, str],
                  cor_de: Mapping[str, str]) -> list[dict[str, Any]]:
-        """O que a página desenha: a moldura de cada seleção, na cor do plástico.
-
-        A de quem andou por último leva ``rolar``, uma vez: a lista rola o mínimo para mostrá-la
-        inteira, e a moldura de outro controle que ficou fora da vista some até a lista voltar.
-        """
+        """A moldura de cada seleção, na cor do plástico; a de quem andou leva ``rolar``."""
         andou, self._andou = self._andou, ""
         return [
             {"endereco": sel.endereco, "pref": pref_de.get(uniq, ""),
