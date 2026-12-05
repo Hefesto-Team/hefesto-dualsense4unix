@@ -461,6 +461,32 @@ def sensibilidade_da_mira_antiga(horizontal: int, vertical: int) -> int:
     return max(1, round(nova * 12 / 10))
 
 
+def mira_antiga_na_forma_nova(dados: Any) -> Any:
+    """A seção `movimento` de antes de 06/11 na forma nova, sem ligar nem desligar nada.
+
+    A forma antiga se reconhece pelos campos que saíram, e a migração não os devolve: ler de novo
+    não muda nada, a seção nova passa intacta, e um `inverter_*` da forma nova nunca é tocado. É a
+    tabela da leitura do perfil e a da regravação no disco
+    (`loader.a_mira_antiga_vai_aos_dois_eixos`).
+    """
+    if not isinstance(dados, Mapping):
+        return dados
+    if not CAMPOS_DA_MIRA_ANTIGA & set(dados):
+        return dados
+    novos = {k: v for k, v in dados.items() if k not in CAMPOS_DA_MIRA_ANTIGA}
+    if isinstance(dados.get("sensibilidade"), int):
+        sens = sensibilidade_da_mira_nova(dados["sensibilidade"])
+        novos.setdefault("sensibilidade_h", sens)
+        novos.setdefault("sensibilidade_v", sens)
+    teto = dados.get("teto_graus_s", TETO_DA_MIRA_ANTIGA)
+    if teto != TETO_DA_MIRA_ANTIGA:
+        novos.setdefault("velocidade_do_jogo", teto)
+    for inverter in ("inverter_horizontal", "inverter_vertical"):
+        if novos.get(inverter) is True:
+            novos[inverter] = False
+    return novos
+
+
 class ProfileMovimentoConfig(BaseModel):
     """A mira por MOVIMENTO por perfil — MOVIMENTO-EM-QUALQUER-MASCARA-01.
 
@@ -505,27 +531,8 @@ class ProfileMovimentoConfig(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _a_secao_antiga_vira_a_da_mira_nova(cls, dados: Any) -> Any:
-        """Lê a forma de antes de 06/11, sem ligar nem desligar nada; a seção nova passa intacta.
-
-        A forma antiga se reconhece pelos campos que saíram, e a migração não os devolve: ler de
-        novo não muda nada, e um `inverter_*` da forma nova nunca é tocado.
-        """
-        if not isinstance(dados, Mapping):
-            return dados
-        if not CAMPOS_DA_MIRA_ANTIGA & set(dados):
-            return dados
-        novos = {k: v for k, v in dados.items() if k not in CAMPOS_DA_MIRA_ANTIGA}
-        if isinstance(dados.get("sensibilidade"), int):
-            sens = sensibilidade_da_mira_nova(dados["sensibilidade"])
-            novos.setdefault("sensibilidade_h", sens)
-            novos.setdefault("sensibilidade_v", sens)
-        teto = dados.get("teto_graus_s", TETO_DA_MIRA_ANTIGA)
-        if teto != TETO_DA_MIRA_ANTIGA:
-            novos.setdefault("velocidade_do_jogo", teto)
-        for inverter in ("inverter_horizontal", "inverter_vertical"):
-            if novos.get(inverter) is True:
-                novos[inverter] = False
-        return novos
+        """Lê a forma de antes de 06/11 pela `mira_antiga_na_forma_nova`."""
+        return mira_antiga_na_forma_nova(dados)
 
     @model_serializer(mode="wrap")
     def _o_que_nao_foi_escrito_nao_vai_ao_disco(

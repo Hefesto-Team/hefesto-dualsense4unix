@@ -1,7 +1,7 @@
 """O chip da mira liga só o giro: a inclinação saiu da mira, sem chave.
 
 MORDIDAS: devolver o `"acelerometro": rota` ao `_handle_mira_set` reprova o disco; tirar o campo
-da lista de `_a_secao_antiga_vira_a_da_mira_nova` faz o perfil antigo recusar; somar a gravidade ao
+da lista de `mira_antiga_na_forma_nova` faz o perfil antigo recusar; somar a gravidade ao
 analógico no `aplicar_o_movimento` reprova a matriz dos quatro.
 """
 
