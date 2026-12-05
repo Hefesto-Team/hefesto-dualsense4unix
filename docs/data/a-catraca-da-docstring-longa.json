@@ -5,7 +5,7 @@
       "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26540,
+      "piso": 26529,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -197,7 +197,7 @@
         "interface/pacotes/a08_conexoes.py": 236,
         "interface/pacotes/a09_sistema.py": 809,
         "interface/pacotes/a10_perfis.py": 595,
-        "interface/pacotes/a11_calibrar_sensores.py": 76,
+        "interface/pacotes/a11_calibrar_sensores.py": 65,
         "interface/pacotes/a12_mapa_das_portas.py": 39,
         "interface/pacotes/perfil.py": 288,
         "interface/pacotes/ponte.py": 113,
@@ -379,7 +379,7 @@
       "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35086,
+      "piso": 35075,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -483,7 +483,6 @@
         "unit/test_a_biblioteca_grande_ou_com_pasta_ruim_chega_lida.py": 23,
         "unit/test_a_borda_do_sinal_de_jogo_arma_a_cor.py": 15,
         "unit/test_a_cadeia_usb_se_reconhece_pelo_tipo.py": 16,
-        "unit/test_a_caixa_do_controle_toca_so_o_sfx.py": 11,
         "unit/test_a_caixa_do_leitor_ve_o_disco_removivel_e_o_xdg.py": 14,
         "unit/test_a_calibracao_mostra_quem_esta_na_mao.py": 19,
         "unit/test_a_captura_de_tecla_sobre_o_mapa_do_controle.py": 13,
@@ -1651,7 +1650,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2971
+      "universo": 2979
     }
   }
 }
