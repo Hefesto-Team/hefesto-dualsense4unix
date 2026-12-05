@@ -26,8 +26,8 @@ do alto-falante, a única que decide se sai som. Não é assunto de microfone, e
 mora aqui por dois motivos medidos: este já é o leitor de PipeWire da janela,
 com cadência própria e fora da thread do GTK, e o card já sabe consumir o valor
 desta posição (``LeituraMic.saida_muda``) sem precisar de alteração nenhuma. A
-alternativa — o daemon publicar ``speaker.saida_muda`` — custaria pôr o daemon
-a falar com o PipeWire para dizer o que a janela já tem à mão.
+interface nova não monta este monitor: desde 05/12/2026 o daemon publica
+``audio.saida_muda`` pelo retrato do som (O-SELO-DA-SAIDA-MUDA-ACENDE-01).
 
 E uma disciplina copiada do `scripts/doctor.sh`, que já detecta a mesma
 condição: o alto-falante do controle mudo é um FATO sobre a saída, e a usuária

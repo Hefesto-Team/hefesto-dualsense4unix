@@ -891,7 +891,7 @@ _CANAL_POR_UNIQ: dict[str, dict[str, Any]] = {}
 
 
 def canal_do_microfone(uniq: str | None) -> dict[str, Any] | None:
-    """O que o PipeWire disse sobre o canal deste controle, ou `None`.
+    """O que o PipeWire disse sobre o canal deste controle e a saída dele, ou `None`.
 
     Leitura de dicionário, sem subprocesso: é o que o `state_full` chama.
     `None` = ainda não perguntamos (ou este controle não tem canal).
@@ -975,7 +975,9 @@ async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
             if daemon._is_stopping():
                 return
             with contextlib.suppress(Exception):
-                _CANAL_POR_UNIQ[uniq] = await _ler_o_canal_deste(daemon, uniq)
+                lido = await _ler_o_canal_deste(daemon, uniq)
+                lido["saida_muda"] = await _a_saida_deste(daemon, uniq, uniqs)
+                _CANAL_POR_UNIQ[uniq] = lido
         for fora in [u for u in _CANAL_POR_UNIQ if u not in uniqs]:
             _CANAL_POR_UNIQ.pop(fora, None)
         await _conferir_no_prazo(daemon, uniqs)
@@ -2109,6 +2111,21 @@ async def _ler_o_canal_deste(daemon: DaemonProtocol, uniq: str) -> dict[str, Any
     if lido.get("fonte") and _no_ar_da_sessao(daemon).esta(uniq):
         lido["canal_ativo"] = True
     return lido
+
+
+async def _a_saida_deste(
+    daemon: DaemonProtocol, uniq: str, mesa: list[str]
+) -> bool | None:
+    """O mudo da saída de som deste controle no servidor, numa thread; ``None`` = não sei."""
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import (
+        saida_muda_do_controle,
+    )
+
+    try:
+        muda = await daemon._run_blocking(saida_muda_do_controle, uniq, tuple(mesa))
+    except Exception:
+        return None
+    return muda if isinstance(muda, bool) else None
 
 
 async def _conferir_quem_saiu_do_ar(daemon: DaemonProtocol, uniqs: list[str]) -> list[str]:

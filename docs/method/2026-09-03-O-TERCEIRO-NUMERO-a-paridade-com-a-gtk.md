@@ -82,7 +82,7 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | aba | feats | IGUAL | DIFER | FALTA | SO_HTML | ? | paridade |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 01-jogar | 40 | 10 | 23 | 4 | 2 | 1 | 25% |
-| 02-controles | 48 | 14 | 24 | 6 | 4 | 0 | 29% |
+| 02-controles | 48 | 14 | 25 | 5 | 4 | 0 | 29% |
 | 03-gatilhos | 31 | 8 | 10 | 7 | 5 | 1 | 26% |
 | 04-iluminacao | 34 | 8 | 13 | 6 | 6 | 1 | 24% |
 | 05-vibracao | 31 | 12 | 11 | 5 | 3 | 0 | 39% |
@@ -91,7 +91,7 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | 08-conexoes | 44 | 11 | 23 | 10 | 0 | 0 | 25% |
 | 09-sistema | 38 | 12 | 19 | 4 | 3 | 0 | 32% |
 | 10-perfis | 47 | 12 | 22 | 8 | 5 | 0 | 26% |
-| TODAS | 377 | 102 | 171 | 61 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
+| TODAS | 377 | 102 | 172 | 60 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
 
 A tabela é **gerada da contagem do CSV** e conferida pelo portão (regra
 `numero-publicado`): quem mexer no dado e não regerar esta seção é barrado

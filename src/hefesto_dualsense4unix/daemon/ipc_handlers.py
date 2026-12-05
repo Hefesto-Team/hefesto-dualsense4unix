@@ -3004,6 +3004,8 @@ class IpcHandlersMixin:
                 status["canal_mudo"] = lido.get("canal_mudo")
                 status["volume_captura"] = lido.get("volume_captura")
                 status["canal_fonte"] = lido.get("fonte")
+                if isinstance(lido.get("saida_muda"), bool):
+                    status["saida_muda"] = lido["saida_muda"]
             from hefesto_dualsense4unix.daemon.subsystems.luz_do_mic import (
                 estado_da_luz_do_mic,
                 quem_ouve_este_mic,
