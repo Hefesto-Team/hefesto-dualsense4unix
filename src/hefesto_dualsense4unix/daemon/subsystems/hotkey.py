@@ -828,8 +828,6 @@ def start_hotkey_manager(daemon: DaemonProtocol) -> None:
 
 
 def _os_combos_da_maquina(daemon: Any) -> dict[str, tuple[str, ...]]:
-    """Os combos da tabela; o da trava da navegação só com a janela na frente, e com a janela
-    atrás os botões dele seguem para o jogo (D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS)."""
     from hefesto_dualsense4unix.core import acoes_do_gesto as ag
     from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import da_navegacao
 
