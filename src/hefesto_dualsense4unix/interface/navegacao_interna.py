@@ -35,6 +35,8 @@ LISTA_DE_GESTO = "lista-de-gesto"
 
 ORDEM = "ordem"
 
+RADIO = "radio"
+
 PRAZO_DO_DONO_S = 3.0
 
 
@@ -62,6 +64,7 @@ class Caixa:
     dono: str = ""
     vista: tuple[float, float, float, float] | None = None
     rolo: str = ""
+    grupo: str = ""
 
     @property
     def centro(self) -> tuple[float, float]:
@@ -323,8 +326,9 @@ class Selecoes:
     apertou), ``escolha`` e ``trilho`` (um passo) e ``fechar``. Na lista de GESTO
     (:data:`LISTA_DE_GESTO`, primeira opção ``value=""``) o passo só ``marcar``, o X
     ``entregar`` o ``change`` (só se a marcada não é a de antes) e sair sem o X (o O, ou o dedo
-    em outra caixa) ``desmarcar``: a lista volta a mostrar o que mostrava antes do passo. Na
-    :data:`ORDEM`: o X ``pegar``, a seta ``mover``, o X ``soltar`` e sair ``devolver``.
+    em outra caixa) ``desmarcar``. Na :data:`ORDEM`: o X ``pegar``, a seta ``mover``, o X
+    ``soltar`` e sair ``devolver``. No :data:`RADIO`, o X marca e entra, e a seta marca o
+    vizinho do mesmo grupo (D-0512-A-LISTA-SEM-GESTO-TROCA-NA-HORA-PELAS-SETAS).
     """
 
     _de: dict[str, _Selecao] = field(default_factory=dict)
@@ -400,12 +404,26 @@ class Selecoes:
                         ops.append({"op": "entregar", "endereco": caixa.endereco})
                     elif caixa.tipo == ORDEM:
                         ops.append({"op": "soltar", "endereco": caixa.endereco})
-                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM):
+                elif caixa.tipo in ("lista", "trilho", LISTA_DE_GESTO, ORDEM, RADIO):
                     sel.dentro, sel.tipo = True, caixa.tipo
                     if caixa.tipo == ORDEM:
                         ops.append({"op": "pegar", "endereco": caixa.endereco})
+                    elif caixa.tipo == RADIO:
+                        ops.append({"op": "clicar", "endereco": caixa.endereco,
+                                    "pref": pref_de.get(uniq, "")})
                 else:
                     ops.append({"op": "clicar", "endereco": caixa.endereco,
+                                "pref": pref_de.get(uniq, "")})
+                continue
+            if sel.dentro and atual is not None and ato.tipo == "passo" and \
+                    caixas[atual].tipo == RADIO:
+                irmas = [i for i, c in enumerate(caixas)
+                         if c.tipo == RADIO and c.grupo == caixas[atual].grupo]
+                j = vizinho([caixas[i] for i in irmas], irmas.index(atual), ato.direcao)
+                if j is not None:
+                    sel.endereco = caixas[irmas[j]].endereco
+                    self._andou = uniq
+                    ops.append({"op": "clicar", "endereco": sel.endereco,
                                 "pref": pref_de.get(uniq, "")})
                 continue
             if sel.dentro and atual is not None and ato.tipo == "passo":
@@ -469,7 +487,7 @@ def caixas_do_leiaute(leiaute: Mapping[str, Any], pref: str) -> list[Caixa]:
             x=float(c.get("x") or 0), y=float(c.get("y") or 0),
             largura=float(c.get("w") or 0), altura=float(c.get("h") or 0),
             tipo=str(c.get("tipo") or ""), dono=dono, vista=vista,
-            rolo=str(c.get("rolo") or "")))
+            rolo=str(c.get("rolo") or ""), grupo=str(c.get("grupo") or "")))
     return [c for c in caixas if c.endereco]
 
 

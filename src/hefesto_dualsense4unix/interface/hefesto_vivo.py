@@ -1431,7 +1431,8 @@ NAV_INSTALAR = r"""
     '[data-player],[data-sensor],[data-rota],[data-mudo],[data-mic-modo],[data-v],' +
     '.r-aplicar,.r-salvar,.r-importar,.r-exportar,a[href],button';
   const MAIS = 'summary,label[for]';
-  const TUDO = SEL + ',' + MAIS;
+  const NATIVOS = 'select,input[type="radio"],input[type="checkbox"],label:not([for])';
+  const TUDO = SEL + ',' + MAIS + ',' + NATIVOS;
   const DADOS = SEL.split(',').filter(function(q){ return /^\[data-|^\.r-/.test(q); }).join(',');
   function aberta(){
     for(const d of document.querySelectorAll('[role="dialog"],.tela-nova')){
@@ -1448,13 +1449,24 @@ NAV_INSTALAR = r"""
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   }
+  function alvo_do_rotulo(el){
+    const alvo = el.getAttribute('for') !== null ? document.getElementById(el.getAttribute('for'))
+      : el.querySelector('input[type="checkbox"],input[type="radio"]');
+    return alvo || null;
+  }
+  function marca_de_verdade(el){
+    if(el.tagName !== 'INPUT' || (el.type !== 'checkbox' && el.type !== 'radio')) return true;
+    const e = getComputedStyle(el), r = el.getBoundingClientRect();
+    return e.opacity !== '0' && e.pointerEvents !== 'none' && r.width >= 4 && r.height >= 4;
+  }
   function rotulo_de_caixa(el){
+    if(!marca_de_verdade(el)) return false;
     if(el.tagName !== 'LABEL' || el.matches(DADOS)) return true;
-    const alvo = document.getElementById(el.getAttribute('for') || '');
+    const alvo = alvo_do_rotulo(el);
     if(!alvo || alvo.tagName !== 'INPUT' || (alvo.type !== 'checkbox' && alvo.type !== 'radio')) return false;
     if(!(el.textContent || '').trim() && !el.getAttribute('aria-label')) return false;
     if(/^(help|default)$/.test(getComputedStyle(el).cursor)) return false;
-    return !(alvo.matches(TUDO) && visivel(alvo));
+    return !(alvo.matches(TUDO) && visivel(alvo) && marca_de_verdade(alvo));
   }
   function dono(el){
     let b = el.closest('[data-controle]');
@@ -1548,12 +1560,14 @@ NAV_INSTALAR = r"""
           const v = a_parte_vista(c.el);
           const tag = c.el.tagName.toLowerCase();
           const convite = tag === 'select' && !!c.el.options[0] && c.el.options[0].value === '';
-          const tipo = tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
+          const marcavel = tag === 'label' ? alvo_do_rotulo(c.el) : c.el;
+          const radio = !!marcavel && marcavel.tagName === 'INPUT' && marcavel.type === 'radio';
+          const tipo = radio ? 'radio' : tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
             : (tag === 'input' && c.el.type === 'range') ? 'trilho'
             : c.el.matches('li[draggable="true"]') ? 'ordem' : '';
           return {endereco: c.endereco, x: r.left, y: r.top, w: r.width, h: r.height,
                   vx: v.x, vy: v.y, vw: v.w, vh: v.h, rolo: rolo_de(c.el),
-                  tipo: tipo, dono: dono(c.el)};
+                  tipo: tipo, dono: dono(c.el), grupo: radio ? (marcavel.name || '') : ''};
         })
       });
     },
