@@ -2545,8 +2545,7 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o motor acessível não subiu")
         teto = servico.cps_maximo()
         try:
-            pedido = acessivel.ler(params, cps_maximo=teto, velocidade=servico.velocidade(),
-                                 rolagem=servico.rolagem())
+            pedido = acessivel.ler(params, cps_maximo=teto)
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"acessivel.ligar: {exc}") from exc
         modo = servico.modo()
@@ -2568,7 +2567,7 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
         acessivel.ACESSIVEL.pedir(sessao.mod_id, pedido)
         return {"status": "ok", acessivel.CAMPO_MAO: pedido.mao, "cps_maximo": teto,
-                "valendo": pedido.valendo(), "estado": acessivel.ACESSIVEL.estado()}
+                **(servico.publicar() or {})}
 
     def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume

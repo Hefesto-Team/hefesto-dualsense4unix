@@ -369,8 +369,14 @@ def _chama(arquivo: str, funcao: str, nome: str) -> bool:
 
 
 def test_os_dois_caminhos_chamam_o_dono_unico() -> None:
+    """O pad virtual (P1 e P2 a P4), a tabela com o jogo e o computador sem jogo."""
     assert _chama("gamepad.py", "dispatch_gamepad", "ativar_o_botao")
     assert _chama("coop.py", "forward_all", "ativar_o_botao")
+    assert _chama("mouse.py", "com_o_modo", "_com_o_modo")
+    assert _chama("mouse.py", "maos_do_computador", "com_o_modo")
+    laco = (RAIZ / "src/hefesto_dualsense4unix/daemon/lifecycle.py").read_text()
+    assert "maos_do_computador(self, state, emu_buttons" in laco, (
+        "o laço sem jogo não passa os botões pelo modo")
 
 
 def test_perfil_sem_a_secao_nao_grava_a_chave_e_com_o_usuario_volta_igual() -> None:
@@ -404,3 +410,183 @@ def test_o_perfil_recusa_a_ativacao_que_o_motor_recusa(secao: dict[str, Any]) ->
         Profile.model_validate({
             "name": "X", "match": {"type": "any"},
             "ativacao": secao})  # (noqa-acento)
+
+
+class _Uinput:
+    """O `uinput` de mentira que grava cada evento de cada device."""
+
+    def __init__(self) -> None:
+        self.saiu: list[tuple[str, int]] = []
+
+    def __getattr__(self, nome: str) -> Any:
+        if nome.startswith(("KEY_", "BTN_", "REL_")):
+            return SimpleNamespace(nome=nome)
+        raise AttributeError(nome)
+
+    def Device(self, caps: Any, name: str = "") -> Any:  # noqa: N802
+        mod = self
+        return SimpleNamespace(
+            emit=lambda ev, valor, syn=True: mod.saiu.append((ev.nome, valor)),
+            syn=lambda: None, destroy=lambda: None)
+
+
+P1_MAC = "aa:bb:cc:00:00:01"
+P2_MAC = "aa:bb:cc:00:00:02"
+HZ = 60
+
+
+class _SemJogo:
+    """O computador sem jogo: o `dispatch_mouse` do laço, o P1 pelo `state` e o P2 pelas fontes
+    dos outros, num relógio de mentira a 60 Hz."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, store: Any) -> None:
+        import sys
+
+        from hefesto_dualsense4unix.daemon.subsystems import mouse
+        from hefesto_dualsense4unix.integrations.uinput_mouse import UinputMouseDevice
+
+        self.uinput = _Uinput()
+        monkeypatch.setitem(sys.modules, "uinput", self.uinput)  # type: ignore[arg-type]
+        self.relogio = [300.0]
+        monkeypatch.setattr(mouse, "_agora", lambda: self.relogio[0])
+        self.botoes: dict[str, set[str]] = {P1_MAC: set(), P2_MAC: set()}
+        monkeypatch.setattr(
+            "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
+            lambda d: {P2_MAC: (F(self.botoes[P2_MAC]), 0, 0)})
+        device = UinputMouseDevice(poll_hz=HZ)
+        assert device.start()
+        self.daemon = SimpleNamespace(
+            store=store, _mouse_device=device, _touchpad_reader=None, _hotkey_manager=None,
+            _navegacao_interna=None, _keyboard_device=None,
+            config=SimpleNamespace(mouse_emulation_enabled=True),
+            controller=SimpleNamespace(primary_uniq=P1_MAC))
+        self.mouse = mouse
+
+    def tique(self) -> None:
+        self.relogio[0] += 1 / HZ
+        self.mouse.dispatch_mouse(self.daemon, _estado(), F(self.botoes[P1_MAC]))
+
+    def apertos(self, codigo: str = "BTN_LEFT") -> int:
+        return self.uinput.saiu.count((codigo, 1))
+
+
+def test_sem_jogo_o_repetir_e_o_alternar_valem_no_mouse_e_no_teclado(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Régua 12: «Repetir» na Cruz segurada 2 s a 60 Hz dá de 9 a 11 cliques, e o mesmo numa
+    tecla do teclado; «Alternar» prende no primeiro toque e solta no segundo.
+
+    MORDIDA: entregar ao mouse do computador os botões antes do modo.
+    """
+    store = SimpleNamespace()
+    ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"}), alternar=F({"triangle"})))
+    mesa = _SemJogo(monkeypatch, store)
+    mesa.botoes[P1_MAC] = {"cross"}
+    for _ in range(2 * HZ):
+        mesa.tique()
+    assert 9 <= mesa.apertos() <= 11, mesa.uinput.saiu
+    for botoes in ({"triangle"}, set(), set()):
+        mesa.botoes[P1_MAC] = botoes
+        mesa.tique()
+    assert mesa.apertos("BTN_RIGHT") == 1 and ("BTN_RIGHT", 0) not in mesa.uinput.saiu, (
+        "o primeiro toque não prendeu")
+    for botoes in ({"triangle"}, set()):
+        mesa.botoes[P1_MAC] = botoes
+        mesa.tique()
+    assert mesa.apertos("BTN_RIGHT") == 1
+    assert mesa.uinput.saiu[-1] == ("BTN_RIGHT", 0), "o segundo toque não soltou o alternado"
+
+    store2 = SimpleNamespace()
+    ab.definir_ativo(store2, ab.Ativacao(repetir=F({"cross"})))
+    mesa2 = _SemJogo(monkeypatch, store2)
+    vistos = []
+    for _ in range(2 * HZ):
+        mesa2.relogio[0] += 1 / HZ
+        maos = mesa2.mouse.maos_do_computador(mesa2.daemon, _estado(), F({"cross"}))
+        vistos.append("cross" in mesa2.mouse.botoes_para_o_teclado(mesa2.daemon, F(), maos))
+    bordas = sum(1 for a, b in itertools.pairwise([False, *vistos]) if b and not a)
+    assert 9 <= bordas <= 11, f"o teclado viu {bordas} apertos"
+
+
+@pytest.mark.parametrize("atraso_ms", [0, 50, 83, 120])
+def test_dois_controles_no_mesmo_botao_que_repete_dao_um_trem_so(
+    monkeypatch: pytest.MonkeyPatch, atraso_ms: int,
+) -> None:
+    """Régua 13: o P2 entra `atraso_ms` depois do P1 no mesmo botão que repete: em 3 s saem 16
+    cliques (±1), o botão nunca fica apertado mais que meio período depois do atraso, e o P1
+    solta e o P2 segue no mesmo passo.
+
+    MORDIDA: voltar a referência do repetir para cada controle.
+    """
+    store = SimpleNamespace()
+    ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"})))
+    mesa = _SemJogo(monkeypatch, store)
+    mesa.botoes[P1_MAC] = {"cross"}
+    entra = round(atraso_ms / 1000 * HZ)
+    apertado = []
+    for i in range(3 * HZ):
+        if i == entra:
+            mesa.botoes[P2_MAC] = {"cross"}
+        if i == 2 * HZ:
+            mesa.botoes[P1_MAC] = set()
+        mesa.tique()
+        apertado.append(mesa.uinput.saiu.count(("BTN_LEFT", 1))
+                        > mesa.uinput.saiu.count(("BTN_LEFT", 0)))
+    assert abs(mesa.apertos() - 16) <= 1, f"{mesa.apertos()} cliques com {atraso_ms} ms"
+    meio = HZ / ab.REPETE_POR_SEGUNDO / 2
+    seguidos = 0
+    for i, preso in enumerate(apertado):
+        seguidos = seguidos + 1 if preso else 0
+        if i > (ab.REPETE_APOS_S + 0.05) * HZ:
+            assert seguidos <= meio + 1, f"o botão ficou {seguidos} tiques apertado em {i}"
+
+
+def test_no_pad_virtual_cada_jogador_repete_na_propria_fase() -> None:
+    """Régua 14: no espaço do pad o segundo jogador repete na fase do próprio aperto.
+
+    MORDIDA: aplicar a referência por botão no espaço do pad.
+    """
+    store = SimpleNamespace()
+    ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"})))
+    atraso = 5
+    bordas: dict[str, list[int]] = {P1_MAC: [], P2_MAC: []}
+    antes = {P1_MAC: False, P2_MAC: False}
+    for i in range(2 * HZ):
+        for uniq, desde in ((P1_MAC, 0), (P2_MAC, atraso)):
+            botoes = F({"cross"}) if i >= desde else F()
+            saida, _, _, _ = ab.traduzir(store, uniq, botoes, 0, 0, 400.0 + i / HZ)
+            agora = "cross" in saida
+            if agora and not antes[uniq] and i > ab.REPETE_APOS_S * HZ + atraso:
+                bordas[uniq].append(i)
+            antes[uniq] = agora
+    assert bordas[P1_MAC] and bordas[P2_MAC]
+    assert bordas[P2_MAC][0] - bordas[P1_MAC][0] in (atraso - 1, atraso, atraso + 1), bordas
+
+
+def test_sem_jogo_o_modo_e_de_cada_controle_e_sair_do_caminho_esquece(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Régua 15: o P2 alterna o Triângulo e o P1, com o mesmo botão, não; a borda em que o laço
+    larga o computador esquece o que estava preso.
+
+    MORDIDA: usar a seção do perfil para todos; tirar o esquecer da borda.
+    """
+    from hefesto_dualsense4unix.daemon.subsystems import mouse
+
+    store = SimpleNamespace()
+    ab.definir_ativo(store, None, {P2_MAC: ab.Ativacao(alternar=F({"triangle"}))})
+    mesa = _SemJogo(monkeypatch, store)
+    mesa.botoes[P1_MAC] = {"triangle"}
+    mesa.tique()
+    mesa.botoes[P1_MAC] = set()
+    mesa.tique()
+    assert mesa.uinput.saiu == [("BTN_RIGHT", 1), ("BTN_RIGHT", 0)], "o P1 alternou"
+    mesa.botoes[P2_MAC] = {"triangle"}
+    mesa.tique()
+    mesa.botoes[P2_MAC] = set()
+    mesa.tique()
+    assert mesa.uinput.saiu[-1] == ("BTN_RIGHT", 1), "o P2 não alternou"
+    assert ab.preso(store, P2_MAC)
+    mouse.soltar_os_virtuais_do_desktop(mesa.daemon)
+    assert not ab.preso(store, P2_MAC), "a borda do computador não esqueceu o preso"
+    assert mesa.uinput.saiu[-1] == ("BTN_RIGHT", 0)

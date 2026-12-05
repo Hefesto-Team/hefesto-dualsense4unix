@@ -380,12 +380,17 @@ vez.
 | --- | --- | --- | --- |
 | `mao` | `"direita"`, `"esquerda"` ou `"desligada"` | sim | a mão que joga; `desligada` solta e desliga, e os outros campos nem são lidos |
 | `ate_ms` | inteiro de 1 a 2000 | sim, com mão | o prazo; sem renovar dentro dele o serviço solta e desliga sozinho |
-| `cursor` | `{velocidade?}`, inteiro de 1 a 12 | não | sem o campo vale a velocidade do cursor da Navegação |
+| `cursor` | `{velocidade?}`, inteiro de 1 a 12 | não | sem o campo vale a velocidade do cursor da Navegação, a de agora (desde 04/12/2026) |
 | `rolagem` | `{segurando?, velocidade?}`: verdadeiro ou falso, inteiro de 1 a 5 | não | `segurando` liga o acorde de rolar (R1 + R2 na direita); sem `velocidade` vale a da Navegação (desde 04/12/2026) |
 | `botoes` | `{<botão>: <ação>}`, até 20 pares | não | o que cada botão faz; o botão fora do mapa não faz nada |
 | `auto_clique` | `{acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}` | não | o botão do auto-clique clica sem parar; sem o campo, ninguém auto-clica |
 
-O analógico da mão move o cursor (o direito na direita, o esquerdo na esquerda), e o outro não faz nada. Os nomes
+O analógico da mão move o cursor (o direito na direita, o esquerdo na esquerda), e o outro não faz nada. Desde
+04/12/2026 todo controle move o mesmo cursor, rola e clica: o analógico da mão de cada um soma no mesmo cursor, e o
+auto-clique de dois controles bate num relógio só, no maior ritmo pedido, sem passar do `cps_maximo`. O que a janela
+Acessibilidade e a aba Navegação gravam (o filtro e o modo do botão, o ajuste do cursor e as velocidades que o pedido
+omite) vale no tique seguinte, sem pedido novo; o gatilho do auto-clique e as peças do acorde seguem o pedido, não o
+modo do botão (a tabela é `FONTE_DO_MOTOR` em `core/acessivel.py`). Os nomes
 dos botões do pedido são os da mão direita: com `mao: "esquerda"` o serviço reflete cada nome pelo eixo do meio do
 controle, o de fora de um lado pelo de fora do outro (`triangle` e `dpad_up`, `cross` e `dpad_down`, `circle` e
 `dpad_left`, `square` e `dpad_right`, `r1` e `l1`, `r2` e `l2`, `r3` e `l3`, `options` e `create`,
@@ -413,14 +418,17 @@ o aperto seguinte desliga; alternando só existe pelo tempo, e `"forca"` com `"a
 tem força). Com `rolagem.segurando`, a peça do acorde que chega espera a outra por 80 ms: o primeiro clique do
 gatilho sozinho sai no tique em que a janela vence, e o toque mais curto que a janela sai como um clique só (o R1 idem,
 uma vez). Formado o acorde, o analógico rola, o gatilho não clica e o R1 não age até a peça soltar, em qualquer ordem
-de chegada e de saída. A rolagem é de todos: o toque de qualquer controle alterna, e o acorde de qualquer um inverte
-a função enquanto dura (no cursor, rola; com a rolagem alternada, devolve o cursor). O modo sempre nasce no cursor.
+de chegada e de saída. A rolagem alternada é de todos: o toque de qualquer controle alterna. O acorde inverte a
+função só do analógico de quem o segura, enquanto dura (no cursor, rola; com a rolagem alternada, devolve o cursor):
+um controle rola enquanto outro move, no mesmo tique. O modo sempre nasce no cursor.
 
 A resposta é `{status, mao, cps_maximo, valendo, estado}`. O `valendo` traz o `ate_ms`, o `cursor` (`analogico` e
 `velocidade`), a `rolagem` (as peças físicas do acorde e a `velocidade`, quando pedida), os `botoes` com os nomes
 **físicos**, depois do reflexo, e o `auto_clique` com o `botao` físico, os ritmos já limitados pelo `cps_maximo`, o
 `acelera`, o `curso_ate_o_teto` e o `ativar`. O `estado` é o do último tique: `analogico` (`cursor` ou `rolagem`) e
-`controles`, um `{uniq, ligado, travado, cps, clique_preso}` por controle, com o apelido no `uniq`. Com `mao: "desligada"` a resposta é `{status, mao, cps_maximo, atende}`:
+`controles`, um `{uniq, ligado, travado, cps, clique_preso}` por controle, com o apelido no `uniq`. O estado completo
+do serviço publica o mesmo, pela mesma função, no `acessibilidade.acessivel` de cada controle (o `valendo` e o item de
+`estado` daquele controle); sem pedido que vale, a chave não existe. Com `mao: "desligada"` a resposta é `{status, mao, cps_maximo, atende}`:
 serve para ler o teto sem ligar nada, e `atende` diz se o serviço ligaria agora; quando não, `modo` diz o modo que
 impede (`nativo` ou `steam_input`).
 
