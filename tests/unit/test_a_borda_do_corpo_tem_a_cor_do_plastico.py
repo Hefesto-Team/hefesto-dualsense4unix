@@ -50,10 +50,30 @@ ROTEIRO = """
       const ocultas = Array.from(sv.querySelectorAll('.oculta')).filter(
         x => !x.classList.contains('acesa') && !x.classList.contains('marcada')
           && parseFloat(getComputedStyle(x).opacity) > 0);
+      const quebrados = new Set();
+      for (const e of sv.querySelectorAll('*')) {
+        const ce = getComputedStyle(e);
+        for (const v of [ce.filter, ce.fill, ce.stroke]) {
+          const u = /url\\("?[^#")]*#([^")]+)"?\\)/.exec(v || '');
+          if (u && !sv.querySelector('#' + CSS.escape(u[1]))) quebrados.add(u[1]);
+        }
+      }
+      const tinta = x => x ? {fill: getComputedStyle(x).fill,
+                              op: getComputedStyle(x).fillOpacity} : null;
+      const tp = sv.querySelector('[id$="-touchpad"]');
       fora.desenhos.push({id: (sv.querySelector('.z-casca') || {}).id || '', modelo: m,
         solida: getComputedStyle(sv).getPropertyValue('--z-casca-solida').trim(),
+        casca: getComputedStyle(sv).getPropertyValue('--z-casca').trim(),
+        touch: getComputedStyle(sv).getPropertyValue('--z-touch').trim(),
         traco: c.stroke, largura: c.strokeWidth,
-        ocultas: ocultas.map(x => x.id)});
+        ocultas: ocultas.map(x => x.id),
+        com_forro: Array.from(sv.querySelectorAll('.forro')).map(f => f.parentNode.id || 'corpo'),
+        forro_do_corpo: tinta(sv.querySelector('.forro-do-corpo > .forro')),
+        touchpad: tp ? {filtro: getComputedStyle(tp).filter,
+                        opacidade: getComputedStyle(tp).opacity,
+                        anel: tinta(tp.querySelector('.peca')),
+                        forro: tinta(tp.querySelector('.forro'))} : null,
+        quebrados: Array.from(quebrados)});
       if (sv.closest('#testar-controle')) {
         const p = sv.querySelector('#tc-cross .peca');
         fora.visto.push({modelo: m, fill: p ? getComputedStyle(p).fill : ''});
@@ -156,3 +176,69 @@ def test_o_ja_apertado_da_janela_testar_fica_com_a_cor_dele(medidas: dict[str, d
         assert v["fill"] == COR_DO_VISTO, (
             f"o botão já apertado com o plástico {v['modelo'] or 'sem modelo'} saiu {v['fill']}: "
             "o plástico cobriu a cor do já apertado")
+
+
+PECAS_DE_ANEL = ("triangle", "circle", "square", "cross", "dpad_up", "dpad_right", "dpad_down",
+                 "dpad_left", "l1", "l2", "r1", "r2", "stick_l", "stick_r", "touchpad")
+
+
+@pytest.mark.parametrize("nome", PAGINAS)
+def test_o_controle_se_veste_no_tom_de_cada_zona(medidas: dict[str, dict], nome: str) -> None:
+    """O-CONTROLE-DESENHADO-SE-VESTE-COM-AS-ZONAS-DO-PLASTICO-01 (tom suave, 05/12/2026): o corpo e
+    as peças de anel têm o forro no tom da zona a meia luz, e o touchpad aparece inteiro, sem
+    filtro próprio e sem referência `url(#…)` para fora do desenho."""
+    import gerar_cores_do_dualsense as g
+
+    desenhos = medidas[nome]["desenhos"]
+    assert desenhos, f"{nome}: sem desenho do controle"
+    for d in desenhos:
+        quem = f"{nome} · {d['id']} · {d['modelo'] or 'sem modelo lido'}"
+        assert not d["quebrados"], f"{quem}: referências para fora do desenho: {d['quebrados']}"
+        faltam = [p for p in PECAS_DE_ANEL if not any(i.endswith(f"-{p}") for i in d["com_forro"])]
+        assert not faltam, f"{quem}: peças sem forro (carecas): {faltam}"
+        assert "corpo" in d["com_forro"] and d["forro_do_corpo"], f"{quem}: o corpo está careca"
+        assert d["forro_do_corpo"]["op"] == str(g.ALFA_DO_FORRO), (
+            f"{quem}: o forro do corpo não está a meia luz: {d['forro_do_corpo']}")
+        tp = d["touchpad"]
+        assert tp and tp["filtro"] == "none" and tp["opacidade"] == "1", (
+            f"{quem}: o touchpad some ou traz contorno de cor própria: {tp}")
+        assert tp["forro"]["op"] == str(g.ALFA_DO_FORRO)
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", d["casca"]):
+            assert d["forro_do_corpo"]["fill"] == _rgb(d["casca"]), (
+                f"{quem}: o forro do corpo saiu {d['forro_do_corpo']['fill']}, "
+                f"e a casca é {d['casca']}")
+        if re.fullmatch(r"#[0-9a-fA-F]{6}", d["touch"]):
+            assert tp["anel"]["fill"] == tp["forro"]["fill"] == _rgb(d["touch"]), (
+                f"{quem}: o touchpad saiu {tp}, e a zona dele é {d['touch']}")
+
+
+ACENDE_UMA = """
+(function(){
+  const item = document.querySelector('.mc .b2.item-cross');
+  if (!item) return JSON.stringify({erro: 'sem a linha do Cruz'});
+  const pinta = () => Object.fromEntries(Array.from(document.querySelectorAll(
+      'svg.ds [id^="mp-"] > .forro')).map(f => [f.parentNode.id, getComputedStyle(f).fill]));
+  const antes = pinta();
+  item.setAttribute('data-estado', 'on');
+  const aceso = pinta();
+  item.removeAttribute('data-estado');
+  const rosa = getComputedStyle(document.body).getPropertyValue('--pink').trim();
+  return JSON.stringify({antes, aceso, rosa});
+})()
+"""
+
+
+def test_no_mapa_a_peca_acesa_acende_sozinha_com_o_forro() -> None:
+    """Em repouso nenhum forro é rosa; com o Cruz aceso, só o forro do Cruz fica rosa."""
+    global ROTEIRO
+    guardado, ROTEIRO = ROTEIRO, ACENDE_UMA
+    try:
+        lido = _medir(RAIZ / "mockup" / "mapa-do-controle.html")
+    finally:
+        ROTEIRO = guardado
+    assert "erro" not in lido, lido
+    rosa = _rgb(lido["rosa"])
+    assert len(lido["antes"]) >= len(PECAS_DE_ANEL), lido["antes"]
+    assert rosa not in lido["antes"].values(), f"peça acesa sem ser apertada: {lido['antes']}"
+    acesas = sorted(p for p, f in lido["aceso"].items() if f == rosa)
+    assert acesas == ["mp-cross"], f"com o Cruz aceso, acenderam {acesas}"

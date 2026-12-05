@@ -9,7 +9,7 @@ import onde
 from monta import FIM_DA_ABA, TOPO
 from monta import (DS, MESA, CONECTADOS, CSS_DA_BARRA_DE_LUZ, CSS_GLIFO, CSS_POPUP, TRAVESSAO,
                    cor_da_zona, monta, player_slot_color,
-                   ressalva as monta_ressalva, svg)
+                   ressalva as monta_ressalva, svg, vestido)
 
 from onde import RAIZ as R
 
@@ -1742,7 +1742,7 @@ def _desenho_do_acionador() -> str:
     `data-colorway` ganha endereço (`acionador-desenho`) para seguir o controle escolhido.
     """
     cru = (R / "assets" / "control-svg" / "dualsense.svg").read_text(encoding="utf-8")
-    cru = cru[cru.index("<svg"):]
+    cru = vestido(cru[cru.index("<svg"):])
     cru, tabelas = _CORES_NO_DESENHO.subn("", cru)
     if tabelas != 1 or "cores-do-dualsense" in cru:
         raise SystemExit(
@@ -1755,8 +1755,9 @@ def _desenho_do_acionador() -> str:
                  f'data-hef-atributo="data-colorway" data-colorway="{cor}"', cru, count=1)
     ids = set(re.findall(r'\sid="([^"]+)"', cru))
     cru = re.sub(r'(\sid=")([^"]+)"', r'\1ac-\2"', cru)
-    cru = re.sub(r"url\(#([^)]+)\)",
-                 lambda m: f"url(#ac-{m.group(1)})" if m.group(1) in ids else m.group(0), cru)
+    cru = re.sub(r"url\((?:&quot;)?#([^)&]+)(?:&quot;)?\)",
+                 lambda m: (m.group(0).replace(f"#{m.group(1)}", f"#ac-{m.group(1)}")
+                            if m.group(1) in ids else m.group(0)), cru)
     cru = re.sub(r'href="#([^"]+)"',
                  lambda m: f'href="#ac-{m.group(1)}"' if m.group(1) in ids else m.group(0), cru)
     cru = re.sub(r"#([A-Za-z_][\w-]*)(?=[\s,{.:>\[)])",

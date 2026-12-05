@@ -55,6 +55,7 @@ from hefesto_dualsense4unix.integrations.cor_do_plastico import (
     tom_para_a_borda,
 )
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste, rgb_para_hex
+from hefesto_dualsense4unix.interface.tokens_do_topo import token_do_topo
 
 CSV_CORES = RAIZ / "docs/data/cores-do-dualsense.csv"
 CSV_PECAS = RAIZ / "docs/data/pecas-do-dualsense.csv"
@@ -101,6 +102,16 @@ BORDA_DO_PLASTICO = (
     "    :is(svg[data-colorway]) .z-casca > .corpo{stroke:var(--z-casca-solida, var(--sem-plastico, "
     f"{NEUTRO_DA_BORDA}));stroke-width:{TRACO_DA_BORDA};stroke-linejoin:round;stroke-linecap:round}}")
 CAMADAS_APAGADAS = "    :is(svg[data-colorway]) .oculta:not(.acesa):not(.marcada){opacity:0 !important}"
+ALFA_DO_FORRO = 0.3
+FUNDOS_DA_TELA = (FUNDO_DO_GLIFO, token_do_topo("app-bg"))
+GLIFOS_SOBRE_O_FORRO = (
+    (("glifo-dpad_up", "glifo-dpad_right", "glifo-dpad_down", "glifo-dpad_left"),
+     "dpad", "casca_esq", "#D8D8D8", False),
+    (("glifo-l1", "glifo-l2"), "gatilhos", "casca_esq", LETRA_DO_ANALOGICO, True),
+    (("glifo-r1", "glifo-r2"), "gatilhos", "casca_dir", LETRA_DO_ANALOGICO, True),
+)
+FORRO = (f"    :is(svg) .forro{{fill-opacity:{ALFA_DO_FORRO};stroke:none}}\n"
+         f"    {SEM_MODELO} .forro{{fill:{MIOLO_SEM_MODELO}}}")
 
 
 def _le(caminho: pathlib.Path) -> list[dict[str, str]]:
@@ -232,11 +243,34 @@ def tom_que_se_le(tom: str, fundos: Sequence[str], *, piso: float = RAZAO_DO_GLI
     return rgb_para_hex(max(extremos, key=razao))
 
 
-def a_que_pinta(zona: str, crua: str) -> str:
+def faixas(valor: str) -> list[str]:
+    """As cores que um `fill` pinta: o hex, ou as duas faixas da hachura do SEM-HEX."""
+    return list(HACHURA_SEM_HEX) if valor.startswith("url(") else [valor]
+
+
+def sobre(fundo: str, tinta: str, alfa: float = ALFA_DO_FORRO) -> str:
+    """`tinta` a `alfa` por cima de `fundo`, misturadas como o navegador mistura (sRGB)."""
+    f, t = (tuple(int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for c in (fundo, tinta))
+    return rgb_para_hex(tuple(round(a * (1 - alfa) + b * alfa) for a, b in zip(f, t, strict=True)))
+
+
+def fundos_do_forro(zona: str, casca: str, fora_da_casca: bool = False) -> list[str]:
+    """O que fica por baixo de um glifo sobre o forro de uma peça: o forro da peça (`zona`, já
+    legível) a `ALFA_DO_FORRO` sobre o forro da casca (`casca`) e o fundo da tela; com
+    `fora_da_casca`, também direto sobre o fundo (a peça que passa da borda, como os ombros)."""
+    fora = []
+    for tela in FUNDOS_DA_TELA:
+        meios = [sobre(tela, c) for c in faixas(casca)] + ([tela] if fora_da_casca else [])
+        for meio in meios:
+            fora += [sobre(meio, z) for z in faixas(zona)]
+    return fora
+
+
+def a_que_pinta(zona: str, crua: str, fundos: Sequence[str] = (FUNDO_DO_GLIFO,)) -> str:
     """A cor que pinta a zona, a partir do dado cru: a legível; no símbolo da face, que é
-    informação e não plástico, a que se lê a 3:1 no fundo do cartão (:func:`tom_que_se_le`)."""
+    informação e não plástico, a que se lê a 3:1 sobre `fundos` (:func:`tom_que_se_le`)."""
     if zona == "simbolos" and crua.startswith("#"):
-        return tom_que_se_le(crua, [FUNDO_DO_GLIFO])
+        return tom_que_se_le(crua, fundos)
     return legivel(crua)
 
 
@@ -278,8 +312,31 @@ def tintas_do_modelo(
     fora: dict[str, str] = {}
     for k, v in cru.items():
         fora[f"{k}-crua"] = v
-        fora[k] = a_que_pinta(k, v)
+        fora[k] = legivel(v)
+    fora["simbolos"] = a_que_pinta("simbolos", cru["simbolos"], fundos_do_forro(
+        fora["botoes_face"], casca_do_lado(zonas, fora, "casca_dir")))
     return fora
+
+
+def casca_do_lado(zonas: dict[str, dict[str, str]], tintas: dict[str, str], lado: str) -> str:
+    """A tinta da casca que pinta o lado `lado` (`casca_esq` ou `casca_dir`)."""
+    return legivel(_tinta(zonas.get(lado))) if e_split(zonas) else tintas["casca"]
+
+
+def regras_do_glifo_sobre_o_forro(mid: str, zonas: dict[str, dict[str, str]],
+                                  tintas: dict[str, str]) -> list[str]:
+    """A cor de cada glifo que fica sobre o forro (o direcional e os ombros) quando a do desenho
+    não se lê a 3:1 sobre ele (D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE)."""
+    linhas = []
+    escopo = f'svg[data-colorway="{mid}"]'
+    for glifos, zona, lado, tom, fora_da_casca in GLIFOS_SOBRE_O_FORRO:
+        cor = tom_que_se_le(tom, fundos_do_forro(
+            tintas[zona], casca_do_lado(zonas, tintas, lado), fora_da_casca))
+        if cor.lower() != tom.lower():
+            alvo = ",".join(f'[id$="{g}"]' for g in glifos)
+            linhas += [f"    {escopo} :is({alvo}){{color:{cor}{BANG}}}",
+                       f"    {escopo} :is({alvo}) :is(path,text){{fill:currentColor{BANG}}}"]
+    return linhas
 
 
 def _regra(mid: str, zona: str) -> str:
@@ -325,11 +382,13 @@ def gerar_style(
         linhas.append(f'    svg[data-colorway="{mid}"]{{{decl}}}')
         for zona in zonas_com_alvo:
             linhas.append(_regra(mid, zona))
+        linhas += regras_do_glifo_sobre_o_forro(mid, z, tintas)
         letra = letra_do_miolo(tintas[ZONA_DO_MIOLO])
         if letra.lower() != LETRA_DO_ANALOGICO.lower():
             linhas += regras_da_letra(f'svg[data-colorway="{mid}"]', letra)
     linhas.append(BORDA_DO_PLASTICO)
     linhas.append(CAMADAS_APAGADAS)
+    linhas.append(FORRO)
     linhas += regras_da_letra(SEM_MODELO, letra_do_miolo(MIOLO_SEM_MODELO), ":not(.sobre)")
     linhas.append("  </style>")
     return "\n".join(linhas), incompletos

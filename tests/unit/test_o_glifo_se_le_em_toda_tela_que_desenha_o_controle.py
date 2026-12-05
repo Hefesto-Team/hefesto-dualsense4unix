@@ -1,10 +1,12 @@
 """D-0312-O-PISO-DO-GLIFO-VALE-EM-TODA-TELA-QUE-DESENHA-O-CONTROLE: o glifo se lê a 3:1.
 
-Na folha gerada, sem tela: o símbolo da face de cada modelo contra o fundo do cartão, e a letra
-do analógico contra o miolo. No WebKit, em cada página que traz o controle (04, 05, 08 e a
-calibração, no desenho e no publicado): o desenho de todos os modelos entra no lugar do da
-página e cada glifo à vista é medido contra o que fica por baixo, modelo a modelo e sem modelo,
-e também o controle que a página já traz.
+Na folha gerada, sem tela: o símbolo da face de cada modelo contra o forro do botão (o tom da
+zona a meia luz sobre o da casca e o fundo da tela), e a letra do analógico contra o miolo. No
+WebKit, em cada página que traz o controle (04, 05, 08 e a calibração, no desenho e no
+publicado): o desenho de todos os modelos entra no lugar do da página e cada glifo à vista é
+medido contra o que fica por baixo, modelo a modelo e sem modelo, e também o controle que a
+página já traz. Medido este, a folha que a página traz sai antes de o
+desenho novo entrar: no produto o bloco dos controles se troca inteiro, com a folha nova junto.
 MORDIDA: `a_que_pinta` devolvendo a legível da borda (2,2:1) reprova o White nas duas réguas.
 """
 
@@ -19,7 +21,6 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.integrations import cor_do_plastico as cp
 from hefesto_dualsense4unix.utils.color_contrast import razao_contraste
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -47,21 +48,31 @@ MEDIR = r"""
     acima(e, n => { if (!cor && !(n instanceof SVGElement)) {
       const c = getComputedStyle(n).backgroundColor; if (rgb(c)) cor = c; } });
     return cor || 'rgb(0, 0, 0)'; };
+  const mistura = (f, t, a) => { const p = s => (s.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const [x, y] = [p(f), p(t)];
+    return 'rgb(' + x.map((c, i) => Math.round(c * (1 - a) + y[i] * a)).join(', ') + ')'; };
+  const tintas = c => { const u = c.fill.match(/url\("?#([^")]+)"?\)/);
+    if (!u) return [c.fill];
+    const molde = document.getElementById(u[1]);
+    return [...molde.querySelectorAll('rect')].map(e => getComputedStyle(e).fill)
+      .concat([...molde.querySelectorAll('stop')].map(e => getComputedStyle(e).stopColor))
+      .filter(rgb); };
   const sob = (svg, g) => {
     const r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-    const peca = document.getElementById(g.id.replace('glifo-', ''));
-    const cheias = !peca ? [] : [...peca.querySelectorAll(GEO)].filter(e => {
+    const camadas = [...svg.querySelectorAll(GEO)].filter(e => {
       const c = getComputedStyle(e);
-      if (g.contains(e) || !(rgb(c.fill) || /^url/.test(c.fill))) return false;
+      if (typeof e.isPointInFill !== 'function') return false;
+      if (e.closest('[id*="glifo-"], defs, .alvo')) return false;
+      if (!(rgb(c.fill) || /^url/.test(c.fill)) || some(e)) return false;
       if (opacidade(e) === 0 || +c.fillOpacity === 0) return false;
       const pt = svg.createSVGPoint(); pt.x = x; pt.y = y;
       return e.isPointInFill(pt.matrixTransform(e.getScreenCTM().inverse())); });
-    if (!cheias.length) return [fundo(svg)];
-    const f = getComputedStyle(cheias[cheias.length - 1]).fill;
-    const u = f.match(/url\("?#([^")]+)"?\)/);
-    if (!u) return [f];
-    return [...document.getElementById(u[1]).querySelectorAll('rect')].map(
-      e => getComputedStyle(e).fill).filter(rgb);
+    let fundos = [fundo(svg)];
+    for (const e of camadas) {
+      const c = getComputedStyle(e), a = +c.fillOpacity * opacidade(e);
+      fundos = fundos.flatMap(f => tintas(c).map(t => mistura(f, t, a)));
+    }
+    return fundos;
   };
   const mede = svg => [...svg.querySelectorAll('[id*="glifo-"]')].filter(
       g => !some(g) && opacidade(g) > 0 && g.getBoundingClientRect().width > .2).map(g => {
@@ -78,6 +89,7 @@ POE_TODOS_OS_MODELOS = "(function(){" + MEDIR + r"""
   for (const svg of [...document.querySelectorAll('svg')].filter(com_glifo))
     da_pagina[svg.dataset.colorway || ''] = mede(svg);
   window.__da_pagina = da_pagina;
+  document.querySelectorAll('style[id$="cores-do-dualsense-folha"]').forEach(f => f.remove());
   const alvo = [...document.querySelectorAll('svg')].find(com_glifo);
   if (!alvo) return 'sem desenho';
   const caixa = document.createElement('div');
@@ -129,13 +141,17 @@ def test_na_folha_o_simbolo_e_a_letra_do_analogico_se_leem_em_todo_modelo() -> N
     modelos = _modelos_da_folha()
     assert len(modelos) >= 28, f"a régua leu só {len(modelos)} modelos"
     medidos = 0
+    zonas = gerador.modelos()
     for cw, cores in modelos.items():
         simbolo = cores["simbolos"].strip()
         if simbolo.startswith("#"):
             medidos += 1
-            razao = razao_contraste(_rgb(simbolo), cp.FUNDO_DO_CARD)
+            fundos = gerador.fundos_do_forro(
+                cores["botoes_face"].strip(), gerador.casca_do_lado(zonas[cw], cores, "casca_dir"))
+            assert len(fundos) >= 2
+            razao = min(razao_contraste(_rgb(simbolo), _rgb(f)) for f in fundos)
             assert razao >= gerador.RAZAO_DO_GLIFO == 3.0, f"{cw}: símbolo {simbolo} a {razao:.2f}"
-            conta = gerador.a_que_pinta("simbolos", cores["simbolos-crua"])
+            conta = gerador.tintas_do_modelo(cw, zonas[cw])["simbolos"]
             assert simbolo.lower() == conta.lower()
         miolo = cores["analogicos"].strip()
         faixas = list(gerador.HACHURA_SEM_HEX) if miolo.startswith("url(") else [miolo]

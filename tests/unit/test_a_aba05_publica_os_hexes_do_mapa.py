@@ -251,14 +251,16 @@ def test_a_variavel_que_pinta_sai_da_crua_pela_conta_do_dono() -> None:
     import sys
 
     sys.path.insert(0, str(RAIZ / "scripts"))
-    from gerar_cores_do_dualsense import a_que_pinta
+    from gerar_cores_do_dualsense import modelos, tintas_do_modelo
 
     folha = _folha(_pagina())
     assert folha, "a página não publica folha nenhuma"
 
     divergem: list[str] = []
     conferidas = 0
+    mods = modelos()
     for ident, variaveis in sorted(folha.items()):
+        conta = tintas_do_modelo(ident, mods[ident]) if ident in mods else {}
         for nome, cru in sorted(variaveis.items()):
             if not nome.endswith("-crua"):
                 continue
@@ -269,7 +271,7 @@ def test_a_variavel_que_pinta_sai_da_crua_pela_conta_do_dono() -> None:
                 continue
             conferidas += 1
             limpo = cru.replace("\\#", "#")
-            esperado = a_que_pinta(zona, limpo)
+            esperado = conta.get(zona, "")
             if pinta.replace("\\#", "#").lower() != esperado.lower():
                 divergem.append(
                     f"{ident}.{zona}: pinta {pinta!r} e a conta do dono sobre "

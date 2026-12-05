@@ -943,6 +943,88 @@ def _tira_grupo(x: str, gid: str, quem: str) -> str:
 
 CSS_DA_BARRA_DE_LUZ = '[id$="-lightbar"] .peca{fill:var(--luz,var(--border-forte))}'
 
+_SUBPATH_EXTERNO = _F / "subpath-externo.json"
+EXTERNO: dict[str, int] = (
+    __import__("json").loads(_SUBPATH_EXTERNO.read_text()) if _SUBPATH_EXTERNO.exists() else {})
+
+
+def subpath_externo(d: str, pid: str | None = None, k: int = 0) -> str:
+    """De um path de vários subpaths, o que CONTÉM os outros."""
+    partes = [p for p in re.split(r"(?<=Z)\s*(?=M)|\s(?=M\s)", d.strip()) if p.strip()]
+    if len(partes) < 2:
+        return d
+    q = EXTERNO.get(f"{pid}|{k}", 0)
+    return partes[q] if q < len(partes) else partes[0]
+
+
+def _fim_do_g(x: str, ini: int) -> int:
+    """O índice logo depois do `</g>` que fecha o `<g>` que abre em `ini`."""
+    fundo, j = 0, ini
+    while (m := re.compile(r"<g\b|</g>").search(x, j)) is not None:
+        j = m.end()
+        fundo += 1 if m.group(0) == "<g" else -1
+        if fundo == 0:
+            return j
+    raise SystemExit(f"ERRO: o <g> da posição {ini} do desenho não fecha")
+
+
+_PECA_DE_ZONA = re.compile(r'<g\b[^>]*?\bid="([^"]+)"[^>]*?\bclass="[^"]*\bz-[a-z_]+\b[^"]*"[^>]*>')
+_ANEL = re.compile(r'<path\b[^>]*?\bclass="(?:peca|corpo)"[^>]*?/?>')
+_SO_POSICAO = ("transform-origin", "transform-box", "transform")
+
+
+def _forro(anel: str, pid: str, k: int) -> str:
+    """O contorno de fora do anel `anel`, cheio, na mesma posição; `""` quando o path não é anel."""
+    d = re.search(r'\sd="([^"]*)"', anel)
+    if not d or 'fill-rule="evenodd"' not in anel:
+        return ""
+    fora = subpath_externo(d.group(1), pid, k)
+    if fora == d.group(1):
+        return ""
+    tr = re.search(r'\stransform="[^"]*"', anel)
+    st = re.search(r'\sstyle="([^"]*)"', anel)
+    posicao = [p.strip() for p in (st.group(1).split(";") if st else []) if p.strip().startswith(_SO_POSICAO)]
+    estilo = f' style="{"; ".join(posicao)}"' if posicao else ""
+    return f'<path class="forro" d="{fora}"{tr.group(0) if tr else ""}{estilo}/>'
+
+
+def vestido(x: str) -> str:
+    """O desenho vestido: cada peça de zona ganha o forro (o contorno de fora do anel, cheio, por
+    baixo do anel), que a folha das cores pinta no tom da zona, e nenhuma traz contorno de cor própria.
+
+    O forro do corpo vai por baixo de todas as peças, num grupo da zona da casca antes da face,
+    porque o corpo vem depois das peças no desenho e o forro do corpo cobriria as peças.
+    """
+    forro_do_corpo = ""
+    for m in reversed(list(_PECA_DE_ZONA.finditer(x))):
+        pid, ini = m.group(1), m.start()
+        fim = _fim_do_g(x, ini)
+        abre = re.sub(r"filter:\s*url\([^)]*\);?\s*", "", m.group(0))
+        k = [-1]
+        forros: list[str] = []
+
+        def com_forro(mm: "re.Match[str]", pid: str = pid, k: list[int] = k,
+                      forros: list[str] = forros) -> str:
+            k[0] += 1
+            f = _forro(mm.group(0), pid, k[0])
+            if pid == "corpo":
+                forros.append(f)
+                return mm.group(0)
+            return f + mm.group(0)
+
+        x = x[:ini] + abre + _ANEL.sub(com_forro, x[m.end():fim]) + x[fim:]
+        if pid == "corpo":
+            forro_do_corpo = "".join(forros)
+    if forro_do_corpo:
+        alvo = '<g id="grupo-face"'
+        if alvo not in x:
+            raise SystemExit("ERRO em vestido(): o grupo-face sumiu do desenho")
+        x = x.replace(alvo, f'<g class="z-casca forro-do-corpo">{forro_do_corpo}</g>\n  {alvo}', 1)
+    return x
+
+
+DS_VESTIDO = vestido(DS)
+
 
 def css_do_desenho_em_contorno(escopo: str) -> str:
     """A pintura dos cartões da Gestão (`.ds-svg` do `topo.html` e a barra de luz) sob `escopo`."""
@@ -987,10 +1069,12 @@ def svg(pref: str, colorway: str, classes: str = "ds-svg",
     if jogador and not lampadas:
         raise SystemExit(f"ERRO em svg({pref!r}): jogador={jogador} acende as "
                          f"lâmpadas e lampadas=False as arranca — escolha um.")
-    x = (_FOLHA.sub("", DS, count=1) if not folha
-         else DS if todos_os_modelos else _so_o_colorway(DS, colorway))
+    x = (_FOLHA.sub("", DS_VESTIDO, count=1) if not folha
+         else DS_VESTIDO if todos_os_modelos else _so_o_colorway(DS_VESTIDO, colorway))
     for i in sorted(set(re.findall(r'id="([^"]+)"', x)), key=len, reverse=True):
-        x = x.replace(f'id="{i}"', f'id="{pref}-{i}"').replace(f'url(#{i})', f'url(#{pref}-{i})').replace(f'#{i} ', f'#{pref}-{i} ')
+        x = (x.replace(f'id="{i}"', f'id="{pref}-{i}"').replace(f'url(#{i})', f'url(#{pref}-{i})')
+             .replace(f'url(&quot;#{i}&quot;)', f'url(&quot;#{pref}-{i}&quot;)')
+             .replace(f'#{i} ', f'#{pref}-{i} '))
     x = re.sub(r'<svg ([^>]*?)data-colorway="[^"]*"', r'<svg \1', x, count=1)
     x = x.replace('<svg ', f'<svg data-colorway="{colorway}" class="{classes}" ', 1)
     if not lampadas:
