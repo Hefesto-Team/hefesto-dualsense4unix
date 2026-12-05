@@ -504,6 +504,7 @@ _familia_pacotes() {
             debian|ubuntu|linuxmint|pop|raspbian|devuan)  printf 'apt\n';    return 0 ;;
             fedora|rhel|centos|almalinux|rocky|nobara)    printf 'dnf\n';    return 0 ;;
             arch|archlinux|manjaro|endeavouros|cachyos)   printf 'pacman\n'; return 0 ;;
+            opensuse-tumbleweed)                          printf 'zypper\n'; return 0 ;;
         esac
     done
     command -v apt-get >/dev/null 2>&1 && { printf 'apt\n';    return 0; }
@@ -515,97 +516,98 @@ _familia_pacotes() {
 _pkg_nome() {
     local _canon="$1" _familia="${2:-}"
     [[ -z "${_familia}" ]] && _familia="$(_familia_pacotes)"
-    local _apt="" _dnf="" _pacman=""
+    local _apt="" _dnf="" _pacman="" _zypper=""
     case "${_canon}" in
         hidapi)
             _apt="libhidapi-hidraw0"; _dnf="hidapi"
-            _pacman="hidapi" ;;
+            _pacman="hidapi"; _zypper="libhidapi-hidraw0" ;;
         svg-loader)
             _apt="librsvg2-common";   _dnf="librsvg2"
-            _pacman="librsvg" ;;
+            _pacman="librsvg"; _zypper="glycin-loaders" ;;
         python-venv)
             _apt="python3-venv";      _dnf="python3-libs"
-            _pacman="python" ;;
+            _pacman="python"; _zypper="python3" ;;
         toolchain-c)
             _apt="build-essential python3-dev linux-libc-dev"
             _dnf="gcc python3-devel kernel-headers"
-            _pacman="gcc linux-api-headers" ;;
+            _pacman="gcc linux-api-headers"; _zypper="gcc python3-devel linux-glibc-devel" ;;
         python-gi)
             _apt="python3-gi";        _dnf="python3-gobject"
-            _pacman="python-gobject" ;;
+            _pacman="python-gobject"; _zypper="python3-gobject" ;;
         python-gi-cairo)
             _apt="python3-gi-cairo";  _dnf="python3-cairo"
-            _pacman="python-cairo" ;;
+            _pacman="python-cairo"; _zypper="python3-gobject-cairo" ;;
         gtk3)
             _apt="gir1.2-gtk-3.0";    _dnf="gtk3"
-            _pacman="gtk3" ;;
+            _pacman="gtk3"; _zypper="typelib-1_0-Gtk-3_0" ;;
         gnome-appindicator)
             _apt="gnome-shell-extension-appindicator"; _dnf="gnome-shell-extension-appindicator"
             _pacman="gnome-shell-extension-appindicator" ;;
         appindicator)
             _apt="gir1.2-ayatanaappindicator3-0.1"
             _dnf="libayatana-appindicator-gtk3"
-            _pacman="libayatana-appindicator" ;;
+            _pacman="libayatana-appindicator"; _zypper="typelib-1_0-AyatanaAppIndicator3-0_1" ;;
         webkit2gtk)
             _apt="gir1.2-webkit2-4.1"; _dnf="webkit2gtk4.1"
-            _pacman="webkit2gtk-4.1" ;;
+            _pacman="webkit2gtk-4.1"; _zypper="typelib-1_0-WebKit2-4_1" ;;
         gi-dev)
             _apt="libgirepository1.0-dev libcairo2-dev"
             _dnf="gobject-introspection-devel cairo-devel"
-            _pacman="gobject-introspection cairo" ;;
+            _pacman="gobject-introspection cairo"; _zypper="gobject-introspection-devel cairo-devel" ;;
         desktop-utils)
             _apt="desktop-file-utils libgtk-3-bin"
             _dnf="desktop-file-utils gtk-update-icon-cache"
-            _pacman="desktop-file-utils gtk-update-icon-cache" ;;
+            _pacman="desktop-file-utils gtk-update-icon-cache"; _zypper="desktop-file-utils gtk3-tools" ;;
         imagemagick)
             _apt="imagemagick";       _dnf="ImageMagick"
-            _pacman="imagemagick" ;;
+            _pacman="imagemagick"; _zypper="ImageMagick" ;;
         dmidecode)
             _apt="dmidecode";         _dnf="dmidecode"
-            _pacman="dmidecode" ;;
+            _pacman="dmidecode"; _zypper="dmidecode" ;;
         opus)
+            _zypper="libopus0"
             _apt="libopus0";          _dnf="opus"
             _pacman="opus" ;;
         pactl)
             _apt="pulseaudio-utils";  _dnf="pulseaudio-utils"
-            _pacman="libpulse" ;;
+            _pacman="libpulse"; _zypper="pulseaudio-utils" ;;
         alsa-ucm)
             _apt="alsa-ucm-conf";     _dnf="alsa-ucm"
-            _pacman="alsa-ucm-conf" ;;
+            _pacman="alsa-ucm-conf"; _zypper="alsa-ucm-conf" ;;
         bluez)
             _apt="bluez";             _dnf="bluez"
-            _pacman="bluez bluez-utils" ;;
+            _pacman="bluez bluez-utils"; _zypper="bluez" ;;
         bt-agent)
             _apt="bluez-tools";       _dnf=""
             _pacman="bluez-tools" ;;
         wlrctl)
             _apt="wlrctl";            _dnf="wlrctl"
-            _pacman="" ;;
+            _pacman=""; _zypper="wlrctl" ;;
         gst-pipewire)
             _apt="gstreamer1.0-pipewire gir1.2-gstreamer-1.0"
             _dnf="pipewire-gstreamer gstreamer1"
-            _pacman="gst-plugin-pipewire gstreamer" ;;
+            _pacman="gst-plugin-pipewire gstreamer"; _zypper="gstreamer-plugin-pipewire typelib-1_0-Gst-1_0" ;;
         pipewire-aec)
             _apt="libspa-0.2-modules libpipewire-0.3-modules"
             _dnf="pipewire"
-            _pacman="pipewire webrtc-audio-processing-1" ;;
+            _pacman="pipewire webrtc-audio-processing-1"; _zypper="pipewire-spa-plugins-0_2 pipewire-modules-0_3" ;;
         usbutils)
             _apt="usbutils";          _dnf="usbutils"
-            _pacman="usbutils" ;;
+            _pacman="usbutils"; _zypper="usbutils" ;;
         fontconfig)
             _apt="fontconfig";        _dnf="fontconfig"
-            _pacman="fontconfig" ;;
+            _pacman="fontconfig"; _zypper="fontconfig" ;;
         curl)
             _apt="curl";              _dnf="curl"
-            _pacman="curl" ;;
+            _pacman="curl"; _zypper="curl" ;;
         dkms)
             _apt="dkms";              _dnf="dkms"
-            _pacman="dkms" ;;
+            _pacman="dkms"; _zypper="dkms" ;;
         compilador)
             _apt="build-essential";   _dnf="gcc make"
-            _pacman="base-devel" ;;
+            _pacman="base-devel"; _zypper="gcc make" ;;
         kernel-headers)
-            _apt="linux-headers-$(uname -r)"; _dnf="kernel-devel"
+            _apt="linux-headers-$(uname -r)"; _dnf="kernel-devel"; _zypper="kernel-default-devel"
             _pacman=""
             if [[ "${_familia}" == "pacman" ]]; then
                 _pacman="$(pacman -Qqo "/usr/lib/modules/$(uname -r)/vmlinuz" 2>/dev/null || true)"
@@ -614,18 +616,19 @@ _pkg_nome() {
             _pacman="${_pacman}-headers" ;;
         bubblewrap)
             _apt="bubblewrap";        _dnf="bubblewrap"
-            _pacman="bubblewrap" ;;
+            _pacman="bubblewrap"; _zypper="bubblewrap" ;;
         passt)
             _apt="passt";             _dnf="passt"
-            _pacman="passt" ;;
+            _pacman="passt"; _zypper="passt" ;;
         xdg-dbus-proxy)
             _apt="xdg-dbus-proxy";    _dnf="xdg-dbus-proxy"
-            _pacman="xdg-dbus-proxy" ;;
+            _pacman="xdg-dbus-proxy"; _zypper="xdg-dbus-proxy" ;;
     esac
     case "${_familia}" in
         apt)    printf '%s\n' "${_apt}" ;;
         dnf)    printf '%s\n' "${_dnf}" ;;
         pacman) printf '%s\n' "${_pacman}" ;;
+        zypper) printf '%s\n' "${_zypper}" ;;
         *)      printf '%s\n' "" ;;
     esac
 }
@@ -842,6 +845,7 @@ run_pkg() {
         pacman)
             _esperar_trava "${HEFESTO_TRAVA_PACMAN:-/var/lib/pacman/db.lck}" existe || return 1
             _run_pkg_quieto sudo pacman -S --noconfirm --needed "${_nomes[@]}" ;;
+        zypper) _run_pkg_quieto sudo zypper --non-interactive install "${_nomes[@]}" ;;
         *)      warn "sem gerenciador de pacotes conhecido — não instalei ${*}"; return 1 ;;
     esac
 }
@@ -862,6 +866,7 @@ comando_manual_pkg() {
     case "${_familia}" in
         apt)    printf 'sudo apt install %s\n' "${_lista}" ;;
         dnf)    printf 'sudo dnf install %s\n' "${_lista}" ;;
+        zypper) printf 'sudo zypper install %s\n' "${_lista}" ;;
         pacman)
             if [[ -n "${_lista}" && -n "${_aur}" ]]; then
                 printf 'sudo pacman -S %s; %s\n' "${_lista}" "$(_comando_do_aur "${_aur}")"

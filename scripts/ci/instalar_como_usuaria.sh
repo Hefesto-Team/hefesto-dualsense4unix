@@ -66,6 +66,7 @@ if [[ -r /etc/os-release ]]; then
         *" debian "*|*" ubuntu "*) familia="apt" ;;
         *" fedora "*|*" rhel "*)   familia="dnf" ;;
         *" arch "*)                familia="pacman" ;;
+        *" opensuse-tumbleweed "*) familia="zypper" ;;
     esac
 fi
 [[ "${familia}" != "nenhum" ]] || falha "não reconheço o gerenciador de pacotes desta imagem (ID=${ID:-?})"
@@ -125,6 +126,9 @@ dkms_contra_os_headers() {
                 elfutils-libelf-devel python3 patch >/dev/null ;;
         pacman)
             pacman -Sy --noconfirm --needed dkms linux linux-headers base-devel python patch >/dev/null ;;
+        zypper)
+            zypper --non-interactive install dkms kernel-default kernel-default-devel make gcc python3 \
+                patch kmod zstd >/dev/null ;;
     esac
     local k=""
     if [[ -d /usr/src/kernels ]]; then
@@ -191,6 +195,7 @@ case "${familia}" in
     apt)    apt-get update -qq && apt-get install -y -qq sudo passwd >/dev/null ;;
     dnf)    dnf install -y -q sudo shadow-utils >/dev/null ;;
     pacman) pacman -Sy --noconfirm --needed sudo shadow >/dev/null ;;
+    zypper) zypper --non-interactive install sudo shadow util-linux >/dev/null ;;
 esac
 
 id -u "${USUARIA}" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "${USUARIA}"
