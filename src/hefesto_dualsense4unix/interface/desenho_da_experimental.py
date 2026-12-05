@@ -159,7 +159,7 @@ EXTENSOES = (
 )
 PEDIDOS_DO_SIM_DO_DESENHO = (
     "ler:estado", "ler:botoes", "ler:entradas", "ler:movimento", "ler:microfone.nivel",
-    "ler:modo.aba", "rede:nenhuma", "ler:jogo.vibracao", "ler:jogo.gatilho", "ler:jogo.haptica",
+    "ler:modo.aba", "ler:sistema.som", "rede:nenhuma", "ler:jogo.vibracao", "ler:jogo.gatilho", "ler:jogo.haptica",
     "ler:perfil.jogo", "ler:jogo.som", "ler:jogo.identidade", "ler:jogo.tela", "escrever:luz",
     "escrever:vibracao", "escrever:gatilho", "escrever:haptica", "escrever:som",
     "escrever:leds", "escrever:corpo", "escrever:mira",
@@ -317,6 +317,7 @@ _SVG = ('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="cur
 GRUPOS_DO_SIM = (
     ("controle", "Lê do controle", '<rect x="7" y="3" width="10" height="18" rx="5"/><path d="M12 7v3"/>'),
     ("jogo", "Lê do jogo", '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    ("computador", "Lê do computador", '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
     ("muda", "Muda no controle", '<path d="M3 12h3l3-7 6 14 3-7h3"/>'),
     ("rede", "Rede", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'),
     ("outras", "Outras", '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16v.5"/>'),
@@ -327,7 +328,7 @@ GRUPO_DA_LEITURA: dict[str, str] = {
     "estado": "controle", "botoes": "controle", "entradas": "controle", "movimento": "controle",
     "luz": "controle", "bateria": "controle", "acessorios.gesto": "controle",
     "conexao": "controle",  # (noqa-acento)
-    "microfone.nivel": "controle", "modo.aba": "controle", "sistema.som": "controle",
+    "microfone.nivel": "controle", "modo.aba": "controle", "sistema.som": "computador",
     "jogo.vibracao": "jogo", "jogo.gatilho": "jogo", "jogo.haptica": "jogo", "perfil.jogo": "jogo",
     "jogo.acessorio": "jogo", "jogo.som": "jogo", "jogo.identidade": "jogo", "jogo.memoria": "jogo",
     "jogo.tela": "jogo", "jogo.estilo": "jogo",
@@ -351,19 +352,22 @@ def grupo_do_sim(pedido: str) -> str:
 
 def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mod: str) -> str:
     """A folha do «sim» de uma extensão: o aviso no alto, o que a extensão pede em cartões por grupo
-    (cada um com a contagem) e, no rodapé, Cancelar e o «Aceitar e ligar», que liga."""
+    (cada um com a contagem; os três primeiros um por coluna, os outros na coluna mais curta) e, no
+    rodapé, Cancelar e o «Aceitar e ligar», que liga."""
     por_grupo: dict[str, list[str]] = {g[0]: [] for g in GRUPOS_DO_SIM}
     for pedido, frase in pedidos:
         por_grupo[grupo_do_sim(pedido)].append(frase)
-    cartoes = [
-        f'<div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit">'
-        f'{_SVG.format(glifo)}{_e(rotulo)}</span><span class="ac-sub">{len(por_grupo[chave])}'
-        f'</span></div><ul class="sim-lista">'
-        f'{"".join(f"<li>{_e(f)}</li>" for f in por_grupo[chave])}</ul></div>'
-        for chave, rotulo, glifo in GRUPOS_DO_SIM if por_grupo[chave]]
-    colunas = ["", "", ""]
-    for i, cartao in enumerate(cartoes):
-        colunas[i % 3 if i < 3 else 0] += cartao
+    cartoes = [(len(por_grupo[chave]) + 1,
+                f'<div class="ac-card"><div class="ac-topo"><span class="ac-tit sim-tit">'
+                f'{_SVG.format(glifo)}{_e(rotulo)}</span><span class="ac-sub">{len(por_grupo[chave])}'
+                f'</span></div><ul class="sim-lista">'
+                f'{"".join(f"<li>{_e(f)}</li>" for f in por_grupo[chave])}</ul></div>')
+               for chave, rotulo, glifo in GRUPOS_DO_SIM if por_grupo[chave]]
+    colunas, alturas = ["", "", ""], [0, 0, 0]
+    for i, (altura, cartao) in enumerate(cartoes):
+        coluna = i if i < 3 else alturas.index(min(alturas))
+        colunas[coluna] += cartao
+        alturas[coluna] += altura
     grade = "".join(f'<div class="sim-col">{c}</div>' for c in colunas if c)
     topo = (f'<div class="sim-atencao">{_SVG.format(AVISO_DO_SIM_SVG)}<span>{_e(aviso)}</span></div>'
             if aviso else "")
