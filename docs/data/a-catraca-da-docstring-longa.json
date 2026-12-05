@@ -379,7 +379,7 @@
       "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35101,
+      "piso": 35086,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1203,7 +1203,6 @@
         "unit/test_o_laco_nao_espera_a_trava_de_escrita_nas_bordas_do_microfone.py": 12,
         "unit/test_o_laco_nao_grava_perfil_nem_espera_o_systemctl.py": 26,
         "unit/test_o_lancamento_ativa_o_perfil_inteiro.py": 35,
-        "unit/test_o_lar_de_mentira_nao_acorda_o_portal.py": 15,
         "unit/test_o_layout_de_outro_programa_vira_perfil.py": 17,
         "unit/test_o_led_de_quem_volta_acende_mesmo_com_o_no_tardio.py": 11,
         "unit/test_o_leitor_do_acionador_ressincroniza_no_syn_dropped.py": 13,
@@ -1652,7 +1651,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2968
+      "universo": 2971
     }
   }
 }
