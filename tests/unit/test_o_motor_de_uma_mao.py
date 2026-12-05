@@ -271,7 +271,10 @@ def test_o_pedido_fora_do_contrato_e_recusado_com_o_nome_do_campo(
 
 def test_a_porta_confere_a_permissao_o_modo_e_o_dono(curto: Path, cena: _Cena) -> None:
     """Sem a permissão, ``-32010``; no Modo Nativo e no Steam Input, ``-32011`` com o modo; a
-    segunda extensão, ``-32011`` com quem vence; sem o par virtual, ``-32013``."""
+    segunda extensão, ``-32011`` com quem vence; sem o par virtual, ``-32013``.
+
+    D-0312-O-MOTOR-DE-UMA-MAO-MORA-NO-SERVICO-E-SE-PEDE-POR-INTENCAO.
+    """
     async def sem_permissao(_porta: Porta, pedir: Pedir, _cliente: Any) -> dict[str, Any]:
         return await pedir("uma_mao.ligar", _ligar())
 
@@ -638,6 +641,10 @@ def _soltou(cena: _Cena, causa: str, **tique: Any) -> None:
 
 
 def test_o_prazo_a_pausa_o_modo_nativo_e_o_desligar_soltam_tudo(cena: _Cena) -> None:
+    """O prazo vencido, a pausa, o Modo Nativo e o desligar soltam tudo.
+
+    D-0312-O-MOTOR-DE-UMA-MAO-MORA-NO-SERVICO-E-SE-PEDE-POR-INTENCAO.
+    """
     _segurando(cena)
     cena.agora += 2.0
     _soltou(cena, "o prazo vencido")
@@ -719,6 +726,10 @@ def test_o_pedido_novo_solta_o_que_o_mapa_anterior_segurava(cena: _Cena) -> None
 
 
 def test_o_controle_que_sai_e_volta_noutra_porta_nasce_calado_e_clica(cena: _Cena) -> None:
+    """O controle que sai e volta noutra porta nasce calado para o jogo e clica pelo motor.
+
+    D-0312-O-MODO-DE-UMA-MAO-CALA-O-CONTROLE-PARA-O-JOGO.
+    """
     relogio = _pads._Relogio()
     cena.pedir(botoes={"cross": "BTN_LEFT"}, auto_clique=AUTO)
     cena.outros[DOIS] = (frozenset({"cross"}), 0, 255)
