@@ -29,6 +29,10 @@ import json, os, pathlib, sys
 pasta = pathlib.Path(os.environ["HOME"]) / ".config" / "emu"
 marca = pasta / "hefesto-antes"
 pedido = os.environ["HEFESTO_CONFIGURADOR"]
+if (pasta / "emu.ini").is_symlink():
+    motivo = "Seus ajustes do Emu são um atalho; ligue à mão no Emu"
+    json.dump({"aplicado": False, "motivo": motivo}, sys.stdout)
+    sys.exit(0)
 if pedido == "ligar" and pasta.is_dir():
     marca.mkdir(exist_ok=True)
     (pasta / "emu.ini").write_text("porta=" + os.environ["HEFESTO_DSU_PORTA"])
@@ -83,12 +87,13 @@ def test_ligar_e_desfazer_pela_caixa(emu: tuple[Path, Any], caixa: bool) -> None
         exigir_caixa_do_bwrap()
     casa, bloco = emu
     rodar = {"bwrap": shutil.which("bwrap") if caixa else False, "lar": casa, "porta_dsu": 26800}
-    assert censo.configurar_por_processo(bloco.configurador, "estado", **rodar) is False
-    assert censo.configurar_por_processo(bloco.configurador, "ligar", **rodar) is True
+    assert censo.configurar_por_processo(bloco.configurador, "estado", **rodar).aplicado is False
+    assert censo.configurar_por_processo(bloco.configurador, "ligar", **rodar).aplicado is True
     assert (casa / ".config" / "emu" / "emu.ini").read_text(encoding="utf-8") == "porta=26800"
-    assert censo.configurar_por_processo(bloco.configurador, "estado", **rodar) is True
-    assert censo.configurar_por_processo(bloco.configurador, "desfazer", **rodar) is False
-    assert censo.configurar_por_processo(bloco.configurador, "inventada", **rodar) is None
+    assert censo.configurar_por_processo(bloco.configurador, "estado", **rodar).aplicado is True
+    assert censo.configurar_por_processo(bloco.configurador, "desfazer",
+                                         **rodar).aplicado is False
+    assert censo.configurar_por_processo(bloco.configurador, "inventada", **rodar) == (None, "")
 
 
 def test_o_menu_traz_o_item_logo_depois_do_atualizar() -> None:
@@ -162,6 +167,40 @@ def test_com_o_emulador_aberto_o_item_apaga_e_o_clique_recusa(
     with pytest.raises(RuntimeError, match="Feche o Emu antes"):
         a07._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)
     assert not (casa / ".config" / "emu" / "hefesto-antes").exists()
+
+
+_ATALHO = "Seus ajustes do Emu são um atalho; ligue à mão no Emu"
+
+
+def test_o_motivo_do_configurador_chega_ao_menu_e_ao_clique(
+    a07: Any, emu: tuple[Path, Any], tmp_path: Path
+) -> None:
+    """O configurador que não pode aplicar (o arquivo é link) diz o motivo: o item fica apagado
+    com ele na dica, o clique recusa com ele, e o link fica. Mordida: sem o ``motivo`` no
+    ``_o_item_do_movimento``, o item segue clicável e mudo."""
+    casa = emu[0]
+    alvo = tmp_path / "dotfiles.ini"
+    alvo.write_text("meu", encoding="utf-8")
+    (casa / ".config" / "emu" / "emu.ini").symlink_to(alvo)
+    assert a07._o_item_do_movimento("emu") == (exp.ROTULO_DO_MOVIMENTO, _ATALHO)
+    menu = exp.menu_html("emu", movimento=a07._o_item_do_movimento("emu"))
+    assert f'aria-disabled="true" data-dica="{_ATALHO}">{exp.ROTULO_DO_MOVIMENTO}<' in menu
+    with pytest.raises(RuntimeError, match=f"^{_ATALHO}. Nada foi alterado.$"):
+        a07._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)
+    assert os.readlink(casa / ".config" / "emu" / "emu.ini") == str(alvo)
+    assert not (casa / ".config" / "emu" / "hefesto-antes").exists()
+
+
+@pytest.mark.parametrize("motivo", ["x" * 81, "duas\nlinhas", 7])
+def test_o_motivo_torto_nao_chega(emu: tuple[Path, Any], motivo: Any) -> None:
+    """O motivo vem da extensão: só o texto curto (até 80) e imprimível chega à tela."""
+    casa, bloco = emu
+    (bloco.configurador.pasta / "configurador.py").write_text(
+        "import json, sys\n"
+        f"json.dump({{'aplicado': False, 'motivo': {motivo!r}}}, sys.stdout)\n", encoding="utf-8")
+    resposta = censo.configurar_por_processo(bloco.configurador, "estado", lar=casa,
+                                             porta_dsu=26760, bwrap=False)
+    assert resposta == (False, "")
 
 
 def test_o_desenho_da_07_mostra_o_item_no_menu_do_emulador() -> None:

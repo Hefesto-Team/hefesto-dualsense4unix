@@ -797,8 +797,11 @@ com a `HOME` só das `fontes`, graváveis; o «sim» da extensão lista as `font
 - `fontes` (exigido): a pasta de configuração do emulador, relativa à `HOME`, até 16.
 
 O ambiente traz `HEFESTO_CONFIGURADOR` (`estado`, `ligar` ou `desfazer`) e `HEFESTO_DSU_PORTA` (a porta do servidor
-DSU do `maquina.json`). O configurador imprime `{"aplicado": bool}`, depois da ação. A cópia do que estava lá é dele:
-o `ligar` a guarda uma vez, e o `desfazer` a devolve. O jogador N do Hefesto é o slot N-1 do servidor, em qualquer
+DSU do `maquina.json`). O configurador imprime `{"aplicado": bool}`, depois da ação, e o `motivo` quando não pode
+aplicar (desde 05/12/2026: um texto curto, até 80 letras, imprimível, numa linha; o que passa disso não chega). Sem
+aplicar, o `motivo` vai à dica do item, que fica apagado como com o emulador aberto, e o clique recusa com ele
+(«Seus ajustes do Dolphin são um atalho; ligue à mão no Dolphin», quando o arquivo do emulador é link e a caixa não
+vê o alvo). A cópia do que estava lá é dele: o `ligar` a guarda uma vez, e o `desfazer` a devolve, sem tocar um link. O jogador N do Hefesto é o slot N-1 do servidor, em qualquer
 modo do controle, no cabo e no rádio.
 
 Os lançadores que eram de fábrica e saíram em 19/10/2026 (o Lutris, o RetroArch, o Dolphin e o mGBA)
