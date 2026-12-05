@@ -118,9 +118,11 @@ MOTIVO_DORMINDO = "dormindo"
 MOTIVO_ADAPTADOR = "adaptador"
 MOTIVO_CHAVE_VELHA = "chave_velha"
 MOTIVO_JA_CONECTADO = "ja_conectado"
+MOTIVO_NOUTRO_HOST = "noutro_host"
 
 _TEXTOS_DE_JA_CONECTADO = ("alreadyconnected", "already connected", "already-connected")
 _TEXTOS_DE_CHAVE_VELHA = ("authentication", "key-missing", "key missing")
+_TEXTOS_DE_NOUTRO_HOST = ("connection-refused", "connection refused", "refused")
 _TEXTOS_DE_DORMINDO = (
     "page-timeout", "page timeout", "host is down", "host-down", "create-socket", "timed out",
     "timeout", "noreply",
@@ -218,8 +220,9 @@ def motivo_do_connect(escrita: Escrita) -> str:
     """Por que o ``Connect`` não deu, pelo nome do erro e pelo texto do BlueZ. ``""`` se deu.
 
     ``org.bluez.Error.Failed`` é o nome de quase tudo: o texto é que separa o controle desligado
-    (``br-connection-create-socket``, medido em 02/10/2026) da chave que não vale. O resto é do
-    adaptador: quem chama tenta o próximo candidato.
+    (``br-connection-create-socket``, medido em 02/10/2026) da chave que não vale, e do controle
+    acordado que recusa por estar ligado noutro host (``Connection refused``, medido em 04/12/2026).
+    O resto é do adaptador: quem chama tenta o próximo candidato.
     """
     if escrita.feita:
         return ""
@@ -227,6 +230,7 @@ def motivo_do_connect(escrita: Escrita) -> str:
     for textos, motivo in (
         (_TEXTOS_DE_JA_CONECTADO, MOTIVO_JA_CONECTADO),
         (_TEXTOS_DE_CHAVE_VELHA, MOTIVO_CHAVE_VELHA),
+        (_TEXTOS_DE_NOUTRO_HOST, MOTIVO_NOUTRO_HOST),
         (_TEXTOS_DE_DORMINDO, MOTIVO_DORMINDO),
     ):
         if any(sinal in texto for sinal in textos):

@@ -701,6 +701,7 @@ class CentralDoRadio:
         self._radio_visto_em = 0.0
         self._no_ar_aqui: dict[str, float] = {}
         self._perdidos_pelo_radio: dict[str, float] = {}
+        self._largados: set[str] = set()
         if dono is not None:
             self._ouvir(dono)
 
@@ -749,8 +750,7 @@ class CentralDoRadio:
             if adaptador is not None:
                 self._onde_caiu[aparelho] = adaptador
             if saida in SAIDAS_POR_VONTADE:
-                self._no_ar_aqui.pop(aparelho, None)
-                self._perdidos_pelo_radio.pop(aparelho, None)
+                self._esquecer_o_perdido(aparelho)
         if saida in SAIDAS_QUE_RELIGAM or (
             saida in SAIDAS_QUE_RELIGAM_COM_INDICIO
             and (dados.get("entrega_a_razao") or dados.get("mexia"))
@@ -764,6 +764,14 @@ class CentralDoRadio:
         """Abre a janela destes controles na volta seguinte; quem não foi nomeado não é chamado."""
         with self._tranca_da_limpeza:
             self._religar_pedidos.update(aparelhos)
+            self._largados.difference_update(aparelhos)
+
+    def _esquecer_o_perdido(self, aparelho: str) -> None:
+        """Saiu por vontade para outro aparelho: deixa de ser deste PC, e a janela fecha."""
+        self._no_ar_aqui.pop(aparelho, None)
+        self._perdidos_pelo_radio.pop(aparelho, None)
+        self._religar_pedidos.discard(aparelho)
+        self._largados.add(aparelho)
 
     def _pedir_a_limpeza(self, por_que: str) -> None:
         """Pede UMA volta da limpeza ao fio da faxina (:meth:`limpar`)."""
@@ -2620,8 +2628,9 @@ class CentralDoRadio:
         O controle pareado e confiável, fora da mesa, sem cabo e sem conexão no BlueZ que ESTE PC
         perdeu, na queda (:data:`SAIDAS_QUE_RELIGAM`) ou no rádio que o derrubou, volta chamado,
         um ``Connect`` por vez, sob a trava comum; o de outro host fica lá. A janela cala em
-        :data:`JANELA_DO_RELIGADOR_S`. Nenhuma chave muda aqui: a chave velha para a chamada e fica
-        com a cura de pareamento.
+        :data:`JANELA_DO_RELIGADOR_S`, e antes para quem sai por vontade
+        (:data:`SAIDAS_POR_VONTADE`) ou responde ligado noutro aparelho. Nenhuma chave muda aqui: a
+        chave velha para a chamada e fica com a cura de pareamento.
         """
         try:
             dono = self._dono_sem_abrir()
@@ -2706,6 +2715,11 @@ class CentralDoRadio:
         """Abre o que foi pedido e fecha quem voltou ou venceu. Diz se sobrou chamada."""
         with self._tranca_da_limpeza:
             pedidos, self._religar_pedidos = self._religar_pedidos, set()
+            largados, self._largados = self._largados, set()
+        for aparelho in largados & set(self._chamadas):
+            chamada = self._chamadas.pop(aparelho)
+            logger.info("central_religador_largou", aparelho=mascarar(aparelho),
+                        tentativas=chamada.passo, por_que="saiu por vontade")
         if not pedidos and not self._chamadas:
             return False
         caidos = self._os_caidos(dono)
@@ -2765,13 +2779,21 @@ class CentralDoRadio:
             if motivo is None:
                 break
             motivos.append(motivo)
-            if motivo in ("", bluez_dbus.MOTIVO_JA_CONECTADO):
+            if motivo in ("", bluez_dbus.MOTIVO_JA_CONECTADO, bluez_dbus.MOTIVO_NOUTRO_HOST):
                 break
         if not motivos:
             return False
         self._chamadas[aparelho].adiantar(agora)
         logger.info("central_religador_tentou", aparelho=mascarar(aparelho),
                     tentativa=self._chamadas[aparelho].passo, motivos=motivos)
+        if motivos[-1] == bluez_dbus.MOTIVO_NOUTRO_HOST:
+            chamada = self._chamadas.pop(aparelho)
+            with self._tranca_da_limpeza:
+                self._no_ar_aqui.pop(aparelho, None)
+                self._perdidos_pelo_radio.pop(aparelho, None)
+            logger.info("central_religador_largou", aparelho=mascarar(aparelho),
+                        tentativas=chamada.passo, por_que="ligado noutro aparelho")
+            return True
         if motivos[-1] in ("", bluez_dbus.MOTIVO_JA_CONECTADO) or all(
                 m == bluez_dbus.MOTIVO_CHAVE_VELHA for m in motivos):
             del self._chamadas[aparelho]
