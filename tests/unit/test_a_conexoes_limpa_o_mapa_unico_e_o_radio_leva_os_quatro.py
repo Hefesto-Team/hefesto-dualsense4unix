@@ -304,17 +304,22 @@ PAIRA_NO_CANAL_NO_ICONE_E_NA_LINHA = r"""
 """
 
 
-def test_b6_a_dica_do_canal_e_o_balao_de_quem_tira_nao_abrem_juntos() -> None:
+PUBLICADA = INTERFACE / "paginas"  # (noqa-acento)
+
+
+@pytest.mark.parametrize("pasta", [MOCKUP, PUBLICADA], ids=["desenho", "publicada"])
+def test_b6_a_dica_do_canal_e_o_balao_de_quem_tira_nao_abrem_juntos(pasta: Path) -> None:
     """No canal perdido, a dica da casa (o trecho e a origem do voto de 04/12) abre e o balão
     «… tira N canais» se esconde enquanto a dica está aberta; nenhuma dica da seção abre junto com o
     balão, e na linha sem dica o balão segue aceso. Antes, os dois abriam juntos e a dica cobria o
     balão (05/12/2026, segunda conferência do conexoes-0412; decisão por delegação, a validar).
+    Prova da D-0512-A-DICA-E-O-BALAO-NUNCA-ABREM-JUNTOS, no desenho e na página publicada.
     MORDIDA (05/12/2026, md5 conferido): sem a linha `.pistas:has([aria-describedby~="hef-dica"])
-    .ar-balao` no mockup 08, o balão segue visível sob a dica do canal → reprova."""
+    .ar-balao` no mockup 08 ou na página publicada, o balão segue visível sob a dica → reprova."""
     from hefesto_dualsense4unix.interface.hefesto_vivo import DICA_DA_CASA
     from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
 
-    f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=DICA_DA_CASA,
+    f = _no_webkit(pasta / "08-conexoes.html", 0, prepara=DICA_DA_CASA,
                    mede=PAIRA_NO_CANAL_NO_ICONE_E_NA_LINHA)
     assert "perdido para" in f["canal"]["dica"] and "(canais " in f["canal"]["dica"], f
     assert f["icone"]["dica"] and f["linha"]["dica"] == "", f
