@@ -113,7 +113,7 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `alto_falante.ligar` | `{uniq, fonte?: jogo\|tudo, volume? (0 a 1), ate_ms (1 a 10000)}` | `escrever:alto_falante` | `{status, alto_falante?, motivo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `acessivel.ligar` | `{mao: direita\|esquerda\|desligada, ate_ms (1 a 2000), cursor?: {velocidade (1 a 12)}, rolagem?: {segurando?, velocidade? (1 a 5)}, botoes?: {<botão>: <ação>}, auto_clique?: {acao?, inicio_cps, teto_cps, ate_o_teto_ms, acelera?, curso_ate_o_teto?, ativar?}}` | `pedir:acessivel` | `{status, mao, cps_maximo, valendo?, estado?, atende?, modo?}` | <!-- ref-externa: método da porta das extensões, não do daemon -->
 | `eventos.publicar` | `{topico, dados}` | `publicar:<tópico>` | `{publicado}` |
-| `acessorios.estado` | `{ligado, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
+| `acessorios.estado` | `{ligado?, nivel (0 a 10), perfil?, aparelhos: [...], conexoes: [...], ajustes?, linhas?, presentes?, situacao?, leituras?}` | `ler:acessorios.gesto` ou `publicar:acessorios.estado` | `{recebido}` |
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
@@ -230,6 +230,13 @@ Quem só mostra o estado (a coluna «Agora» e a aba Conexões) pede `publicar:a
 último para a janela e para a aba, e ele NÃO vai ao barramento, então os gestos do PS ficam os de sempre. Com
 `ler:acessorios.gesto` o estado vai também ao barramento, e é ele que liga os gestos.
 
+O estado tem dois canais (desde 05/12/2026). O canal de acessório é o da extensão que tem `aparelhos` ou
+`ler:acessorios.gesto`: o `ligado` que falta vale `false`, e os `ajustes` são dele. O estado de toda extensão é o da
+que não tem nenhuma das duas: manda só o que mostra (`linhas`, `situacao`, `leituras`) e o `ligado` que falta vale
+`true`, porque quem fala está de pé. Em todo canal, o `ligado: false` dito apaga o que a janela lembra das escritas
+da extensão e a mostra desligada. Até 04/12/2026 o `ligado` que faltava valia `false` em toda extensão, e a extensão
+que só mostrava uma linha perdia na janela o que tinha escrito no controle.
+
 Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, `conexao`, `botoes`, `entradas` e
 `movimento` são de todo controle:
 
@@ -332,7 +339,7 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `extensao.parar` (`topico` e `nome`), `{mod}`, sem assinar nada, e o prazo dos 300 ms abaixo vale igual. Só existe com a modificação ligada e com aparelho: a modificação devolve o próprio estado por
   `acessorios.estado`, o Hefesto guarda o último e, sem ele (ou sem aparelho, ou quando a conexão cai), PS + R2 é o
   que sempre foi. Enquanto o gesto vale, o R2, o L2, o R1, o L1 e o direcional que o comandam não chegam ao
-  jogo, por controle. `ajustes` aceita `limiar_fundo` (50 a 100 %), `acelerador`, `camada`, `camada_s`,
+  jogo, por controle. `ajustes` é do canal de acessório e aceita `limiar_fundo` (50 a 100 %), `acelerador`, `camada`, `camada_s`,
   `lado_unico`, `gestos_no_nativo`, `toque_de_confirmacao`, `pulso_da_barra` e `sem_pisca`; o resto cai. Um `para` sem o `ligado: false` de
   volta em 300 ms faz o serviço encerrar a modificação pelo PID (SIGTERM, depois SIGKILL).
 
@@ -515,6 +522,11 @@ mesma fila de 256 por assinatura. Só vale para a lista fechada de tópicos publ
   regra, mais de 16 funções da mesma extensão ou valor fora de 0 a 1: `-32003`, com a frase;
 - mais de 20 publicações aceitas por segundo da mesma extensão: `-32003`; a janela é de 1 s, e a recusada não
   conta.
+
+Um tópico publicável novo só entra quando uma segunda conversa real entre extensões o pede, nunca por adiantado
+(05/12/2026). O pedido é uma sprint que diz quem publica, quem lê e a forma de `dados`; a sprint acrescenta a linha
+em `TOPICOS_DE_PUBLICACAO` (`mods/manifesto.py`), o tópico do barramento, a frase da permissão e a seção do tópico
+neste contrato, com a régua do envelope. A lista segue fechada: a extensão não abre tópico por conta própria.
 
 ## A vibração de um controle
 
@@ -844,7 +856,8 @@ escrever nada:
   esmaecer (`0x20` do byte 43), e depois o número do jogador. Na camada acessível ficam no medidor enquanto
   a camada vale; `para` as apaga;
 - o pulso da barra, só com o perfil no estilo «Reservado», `ajustes.pulso_da_barra` ligado e a permissão
-  `pedir:luz.pulso`. O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
+  `pedir:luz.pulso`. Vale também para a extensão que declara `estilos`: o estilo pedido aparece na tela, mas o pulso
+  segue só no «Reservado» (05/12/2026, D-2010-A-MARCA-DE-ANTES-VIRA-O-ESTILO). O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
   do brilho no vale, de 0 a 0,5) e o `periodo_s`, que o serviço limita a 1 a 4 s: nunca mais de um ciclo por
   segundo, sempre em curva, no máximo 15 escritas por segundo. Com `ajustes.sem_pisca`, o brilho só acompanha
   o nível (10 % no 1, o brilho do perfil no 10), devagar. A recusa do motor volta como `aplicado: false` e um
