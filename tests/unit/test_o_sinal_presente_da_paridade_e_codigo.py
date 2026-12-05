@@ -208,3 +208,25 @@ def test_o_css_dentro_do_html_perde_o_comentario() -> None:
     limpo = prosa_do_codigo.sem_comentario(corpo, ".html")
     assert ".selo.grave" not in limpo and ".selo { }" in limpo
     assert limpo.count("\n") == corpo.count("\n")
+
+
+def _linha_falta(sinal: str) -> dict[str, str]:
+    return {
+        "aba": "02-controles", "feature": "Microfone — o medidor de onda ao vivo",
+        "veredito": "FALTA_NO_HTML", "sinal": sinal, "sinal_espera": "AUSENTE",
+        "sinal_escopo": "LADO-HTML", "html_onde": "", "html_faz": "Nada.", "porque": "",
+    }
+
+
+def test_a_falta_que_vigia_nome_de_modulo_que_a_interface_nao_importa_reprova(
+        portao: ModuleType) -> None:
+    """A-FALTA-NO-HTML-NAO-VIGIA-NOME-DO-OUTRO-LADO-01: o medidor do microfone ficou cego assim."""
+    falhas = portao.conferir([_linha_falta("LeituraMic")], portao.Arvore())
+    assert any(f.startswith("sinal-de-outro-lado:") and "app/mic_monitor.py" in f for f in falhas)
+
+
+@pytest.mark.parametrize("sinal", ['data-campo="rato-estado"', "desktop.status.set",
+                                   "nome_que_nao_existe_em_lugar_nenhum"])
+def test_a_falta_que_vigia_a_peca_da_pagina_passa(portao: ModuleType, sinal: str) -> None:
+    falhas = portao.conferir([_linha_falta(sinal)], portao.Arvore())
+    assert not any(f.startswith("sinal-de-outro-lado:") for f in falhas)
