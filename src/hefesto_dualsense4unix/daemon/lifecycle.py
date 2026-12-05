@@ -4471,7 +4471,9 @@ class Daemon:
 
     async def _poll_loop(self) -> None:
         period = 1.0 / max(1, self.config.poll_hz)
-        battery = BatteryDebouncer()
+        from hefesto_dualsense4unix.daemon.subsystems.bateria_da_mesa import BateriaDaMesa
+
+        bateria = BateriaDaMesa()
         loop = asyncio.get_running_loop()
         next_rumble_assert_at: float = 0.0
         evdev_watchdog_next_at: float = 0.0
@@ -4694,12 +4696,7 @@ class Daemon:
                 self.store.bump("input.settling.tick")
                 from hefesto_dualsense4unix.mods.porta import topicos_de_todo_controle_no_servico
                 topicos_de_todo_controle_no_servico(self, state, current_buttons, buttons_pressed)
-                if battery.should_emit(state.battery_pct, tick_started):
-                    self.bus.publish(EventTopic.BATTERY_CHANGE, state.battery_pct)
-                    battery.mark_emitted(state.battery_pct, tick_started)
-                    self.store.bump("battery.change.emitted")
-                    if self._plugins_subsystem is not None:
-                        self._plugins_subsystem.dispatch_battery_change(state.battery_pct)
+                bateria.publicar(self, state, tick_started)
                 from hefesto_dualsense4unix.mods.porta import movimento_de_todo_controle_no_servico
                 movimento_de_todo_controle_no_servico(self, state)
                 terminar_o_tique(tick_started)
@@ -4862,12 +4859,7 @@ class Daemon:
 
             topicos_de_todo_controle_no_servico(self, state, current_buttons, buttons_pressed)
 
-            if battery.should_emit(state.battery_pct, tick_started):
-                self.bus.publish(EventTopic.BATTERY_CHANGE, state.battery_pct)
-                battery.mark_emitted(state.battery_pct, tick_started)
-                self.store.bump("battery.change.emitted")
-                if self._plugins_subsystem is not None:
-                    self._plugins_subsystem.dispatch_battery_change(state.battery_pct)
+            bateria.publicar(self, state, tick_started)
             from hefesto_dualsense4unix.mods.porta import movimento_de_todo_controle_no_servico
 
             movimento_de_todo_controle_no_servico(self, state)
