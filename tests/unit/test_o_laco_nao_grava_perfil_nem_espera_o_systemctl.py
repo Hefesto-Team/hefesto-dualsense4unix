@@ -217,7 +217,7 @@ _ACESSIBILIDADE = (
 
 @pytest.mark.parametrize(
     ("pedido", "params"),
-    [("mira.set", {"uniq": _P1, "sensibilidade": 7}), *_ACESSIBILIDADE],
+    [("mira.set", {"uniq": _P1, "sensibilidade_h": 6}), *_ACESSIBILIDADE],
     ids=["mira", "alternar", "zona-morta", "cursor"],
 )
 def test_o_handler_que_grava_deixa_o_laco_atender_outro_ipc(
@@ -250,7 +250,7 @@ def test_dois_handlers_seguidos_nao_perdem_a_gravacao_um_do_outro(
 
     async def corpo() -> None:
         await asyncio.gather(
-            servidor._handlers["mira.set"]({"uniq": _P1, "sensibilidade": 7}),
+            servidor._handlers["mira.set"]({"uniq": _P1, "sensibilidade_h": 6}),
             servidor._handlers["perfil.cursor.set"]({"precisao": 55}),  # (noqa-acento)
         )
 
