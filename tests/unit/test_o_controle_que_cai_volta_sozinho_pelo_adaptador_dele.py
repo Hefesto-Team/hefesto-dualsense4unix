@@ -851,7 +851,7 @@ def test_o_radio_de_volta_nao_tenta_o_mesmo_controle_duas_vezes(
         return gr.Resultado(gr.ESTADO_VOLTOU, gr.FRASE_VOLTOU, mac)
 
     monkeypatch.setattr(gr, "dualsenses_do_radio", lambda **_k: [
-        (VERMELHO, False), (VERMELHO, False), (AZUL, False)])
+        (VERMELHO, True), (VERMELHO, True), (AZUL, True)])
     monkeypatch.setattr(gr, "reconectar", reconectar)
 
     class Ctx:
@@ -859,6 +859,31 @@ def test_o_radio_de_volta_nao_tenta_o_mesmo_controle_duas_vezes(
 
     assert perfil.o_radio_de_volta(Ctx()) == (2, 0)
     assert chamados == [VERMELHO, AZUL]
+
+
+def test_o_reconectar_nao_chama_quem_nao_esta_ligado_a_este_pc(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O «Reconectar controles» só toca o elo que o BlueZ diz ligado aqui: o pareado fora do ar
+    pode estar noutro computador, e o ``Connect`` daqui o tiraria de lá.
+
+    D-0412-O-RECONECTAR-SO-TOCA-O-ELO-DESTE-PC.
+    """
+    chamados: list[str] = []
+
+    def reconectar(mac: str, **_k: Any) -> gr.Resultado:
+        chamados.append(mac)
+        return gr.Resultado(gr.ESTADO_VOLTOU, gr.FRASE_VOLTOU, mac)
+
+    monkeypatch.setattr(gr, "dualsenses_do_radio", lambda **_k: [
+        (VERMELHO, True), (AZUL, False), (VERDE, None)])
+    monkeypatch.setattr(gr, "reconectar", reconectar)
+
+    class Ctx:
+        mesa: list[dict[str, str]] = []  # noqa: RUF012
+
+    assert perfil.o_radio_de_volta(Ctx()) == (1, 0)
+    assert chamados == [VERMELHO]
 
 
 @pytest.mark.parametrize("escrita,motivo", [
