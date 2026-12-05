@@ -147,8 +147,7 @@ _NOS_QUE_PEDIRAM_O_CENSO: set[str] = set()
 
 
 def _aparelho_no_censo(no: str) -> Any:
-    """O aparelho do censo no nó `no`; o nó que o censo não conhece (ligado com a janela aberta)
-    pede uma releitura em fundo, uma vez por nó, e a próxima volta já o vê."""
+    """O aparelho do censo no nó; o nó novo pede uma releitura em fundo, uma vez só."""
     censo = _censo()
     if censo is None or not no:
         return None
@@ -218,14 +217,8 @@ _SUGESTAO_DO_KERNEL: dict[str, str] = {
 
 
 def _lido_do_kernel(no: str) -> str:
-    """A palavra do KERNEL para este nó do sysfs — `""` quando ele não disse.
-
-    Pergunta ao dono: `integrations/censo_do_barramento` classifica pela tripla
-    `bInterfaceClass/SubClass/Protocol` e `GRAU_LIDO` declara que a palavra veio do kernel e não de
-    um chute. Grau `desconhecido` (classe `ff`, fabricante que declinou) devolve `""` e a pergunta
-    segue como a única resposta honesta. Mesmo degrau da janela estável
-    (`secao_mesa._celula_do_que_e`).
-    """
+    """A palavra do KERNEL para este nó (`GRAU_LIDO` do censo pela tripla da interface), ou `""`:
+    o grau `desconhecido` deixa a pergunta como a única resposta honesta."""
     try:
         perfil._com_o_src()
         from hefesto_dualsense4unix.integrations.censo_do_barramento import GRAU_LIDO
@@ -4244,9 +4237,8 @@ def _rotulo_do_ocupante(nome: str, tipo: str, sub: str) -> str:
 
 def _rotulo_do_vizinho(viz: dict[str, Any], nome: str, procedencia: str, glifo: str,
                        sub: str = "") -> str:
-    """Só o ícone, que é o botão do «O que é?»; o nome e a banda («Receptor 2,4G · descoberto»)
-    moram no tooltip, como no Wi-Fi, e o nome no `aria-label`."""
-    dica = (f"{sub}\n" if sub else "") + ({
+    """Só o ícone, botão do «O que é?»; a banda e o nome no tooltip, o nome no `aria-label`."""
+    dica = (f"{sub} · " if sub else "") + ({
         "do_usuario": f"{nome}: canal que o sistema não diz. Toque para trocar.",
         "lido": f"{nome}, lido pelo computador. Toque para trocar.",
         "equivale": f"{nome} Toque para dizer o que é.",
@@ -4300,7 +4292,7 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
         ini, fim = trecho or (c.canal, c.canal)
         dica = f"{onde} · perdido para {dono}" + (f" (canais {ini} a {fim})" if fim > ini else "")
         explica = faixas_do_ar.explicacao_do_ruido(c.dono)
-        dica += f"\n{explica}" if explica else ""
+        dica += f".\n{explica}" if explica else ""
         return (f'<i class="p" data-dono="{_x(c.dono)}" title="{_x(dica)}">'
                 f'<u style="--m:{_x(cor)}"></u></i>')
     if c.estado == faixas_do_ar.OCUPADO:

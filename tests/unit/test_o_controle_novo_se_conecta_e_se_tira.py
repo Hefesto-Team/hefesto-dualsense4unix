@@ -489,8 +489,9 @@ def test_mordida_sem_a_caixa_que_escolhe_o_clique_so_fecha_o_painel(tmp_path: Pa
 def test_a_gaveta_tem_o_tamanho_do_que_mostra_e_mora_ao_lado_da_linha(tmp_path: Path) -> None:
     """A cura 4 (foto 13): a gaveta do «⋮» era a seção inteira, vazia, com o nome solto e um
     botão. Agora: do tamanho do que mostra, na altura da linha e à esquerda do X (a coluna dos
-    X das outras linhas fica livre), e o que apaga é vermelho com letra branca. O estado do
-    aparelho fica na linha, e o balão é o nome e um botão só (02/12/2026).
+    X das outras linhas fica livre), e o que apaga tem borda e letra laranja, sem vermelho
+    (04/12/2026, a tela da casa não usa vermelho). O estado do aparelho fica na linha, e o
+    balão é o nome e um botão só (02/12/2026).
 
     MORDIDA: :func:`test_mordida_sem_a_gaveta_na_linha_o_usuario_volta_ao_canto`.
     """
@@ -501,7 +502,7 @@ def test_a_gaveta_tem_o_tamanho_do_que_mostra_e_mora_ao_lado_da_linha(tmp_path: 
     assert f["menus"] >= 3 and f["menus_livres"] == f["menus"], f"cobre «⋮» de outras: {f}"
     assert f["estado"] == "", f"o balão do X é o nome e um botão só (02/12/2026): {f}"
     assert f["cor_do_estado"] != "rgb(255, 85, 85)", f"texto vermelho na gaveta: {f}"
-    assert f["botoes"] == [[a08_tela.TIRAR_A_LINHA, "rgb(255, 85, 85)", "rgb(255, 255, 255)"]], f
+    assert f["botoes"] == [[a08_tela.TIRAR_A_LINHA, "rgba(0, 0, 0, 0)", "rgb(255, 184, 108)"]], f
 
 
 def test_mordida_sem_a_gaveta_na_linha_o_usuario_volta_ao_canto(tmp_path: Path) -> None:
