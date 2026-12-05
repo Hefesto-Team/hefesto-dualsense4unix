@@ -62,6 +62,8 @@ def _frases(html: str) -> list[str]:
 @pytest.mark.parametrize("campos", [{"chave": True}, {"chave": False}, {"parar_tudo": True}],
                          ids=["ligada", "desligada", "parar-tudo"])
 def test_a_janela_sem_aparelho_nao_fala_de_aparelho(campos: dict[str, Any]) -> None:
+    """D-0312-A-DICA-DA-CHAVE-DA-EXTENSAO-NAO-FALA-DE-APARELHO: a chave do topo e o «Parar tudo»
+    sem aparelho."""
     html = sem_aparelho(**campos)
     assert "ja-chave" in html or "ja-parar" in html, "o topo não tem a chave nem o «Parar tudo»"
     falam = [f for f in _frases(html) if "aparelho" in f.lower()]
@@ -70,12 +72,15 @@ def test_a_janela_sem_aparelho_nao_fala_de_aparelho(campos: dict[str, Any]) -> N
 
 @pytest.mark.parametrize("ligada", [True, False])
 def test_a_chave_da_janela_de_tema_nao_fala_de_aparelho(ligada: bool) -> None:
-    """A janela de tema lê a mesma chave do topo (``chave_da_extensao_html``)."""
+    """D-0312-A-DICA-DA-CHAVE-DA-EXTENSAO-NAO-FALA-DE-APARELHO: a janela de tema lê a mesma
+    chave do topo (``chave_da_extensao_html``)."""
     html = exp.chave_da_extensao_html("tema", ligada)
     assert [f for f in _frases(html) if "aparelho" in f.lower()] == [], html
 
 
 def test_a_frase_da_permissao_do_estado_so_fala_de_aparelho_se_houver() -> None:
+    """D-0312-A-DICA-DA-CHAVE-DA-EXTENSAO-NAO-FALA-DE-APARELHO: a permissão do estado fala de
+    aparelho só «se houver»."""
     from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
 
     frase = o_que_a_permissao_deixa("publicar:acessorios.estado")
