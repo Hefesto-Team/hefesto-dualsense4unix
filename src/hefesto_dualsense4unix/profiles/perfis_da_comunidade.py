@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 from hefesto_dualsense4unix.mods.minisign import AssinaturaRecusadaError, conferir_minisign
+from hefesto_dualsense4unix.mods.vitrine import CHAVE_PUBLICA
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.schema import appid_do_perfil_da_comunidade
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -22,7 +23,6 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 logger = get_logger(__name__)
 
 ENDERECO = "https://raw.githubusercontent.com/Hefesto-Team/hefesto-receitas-imersao/main/"
-CHAVE_PUBLICA = "RWRsvpXda7nQaYoylSuh7T/EnLZkT+oVI+Snnok9KNqlRsrhojRS+rOF"
 ARQUIVO_DO_INDICE = "indice.json"
 ARQUIVO_DA_ASSINATURA = "indice.json.minisig"
 TETO_DO_INDICE = 512 * 1024
