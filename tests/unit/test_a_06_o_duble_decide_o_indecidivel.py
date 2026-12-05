@@ -193,7 +193,8 @@ def _no_mundo_de(monkeypatch, publicado: bool):
 
     monkeypatch.setattr(perfil, "ativo", lambda nome: dict(PERFIL) if nome else {})
     monkeypatch.setattr(a06_navegacao, "_AC_RASCUNHO", {})
-    monkeypatch.setattr(a06_navegacao, "_AC_ESCOPO", {"todo_perfil": False})
+    monkeypatch.setattr(a06_navegacao, "_AC_ESCOPO", {})
+    monkeypatch.setattr(a06_navegacao, "_em_todo", lambda _uniq: False)
     monkeypatch.setattr(a06_navegacao, "_a_maquina", _a_maquina_do_duble)
     monkeypatch.setattr(
         a06_navegacao, "_o_que_a_pagina_oferece",

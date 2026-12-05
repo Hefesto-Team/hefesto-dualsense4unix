@@ -27,7 +27,8 @@ import pytest
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 MOCKUP = RAIZ / "mockup" / "06-navegacao.html"
-_P1, _P2 = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02")
+_P1, _P2, _P3, _P4 = ("aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03",
+                      "aa:bb:cc:00:00:04")
 _CHAVE_DO_P2 = _P2.replace(":", "")
 PAGINA = "06-navegacao.html"
 
@@ -49,7 +50,8 @@ def _pacotes() -> Any:
     import pacotes.a06_navegacao as a06
 
     a06._AC_RASCUNHO.clear()
-    a06._AC_ESCOPO["todo_perfil"] = True
+    a06._AC_ESCOPO.clear()
+    a06._AC_QUEM["uniq"] = ""
     return pacotes, a06
 
 
@@ -122,8 +124,10 @@ class _Mesa:
         self.pacotes, self.a06 = _pacotes()
         self.servidor = _servidor(tmp_path)
         self.ponte = _Ponte(self.servidor)
-        lugares = [{"uniq": _P1, "nome": "Um", "jogador": 1, "is_primary": True},
-                   {"uniq": _P2, "nome": "Dois", "jogador": 2}]
+        lugares = [{"uniq": _P1, "pref": "p1", "nome": "Um", "jogador": 1, "is_primary": True},
+                   {"uniq": _P2, "pref": "p2", "nome": "Dois", "jogador": 2},
+                   {"uniq": _P3, "pref": "p3", "nome": "Três", "jogador": 3},
+                   {"uniq": _P4, "pref": "p4", "nome": "Quatro", "jogador": 4}]
         self.ctx = self.pacotes.Contexto(
             state={"active_profile": "Ensaio"}, mesa=lugares, conectados=lugares, estados={})
 
@@ -426,3 +430,129 @@ def test_as_faixas_da_janela_sao_as_do_perfil() -> None:
         with pytest.raises(ValueError):
             modelo.model_validate({**padrao, campo: maximo + 1})
         assert a06.AC_DE_FABRICA[chave] == padrao[campo], chave
+
+
+def _chave(uniq: str) -> str:
+    return uniq.replace(":", "")
+
+
+def test_o_para_tem_um_chip_por_controle_ligado_com_a_borda_do_plastico() -> None:
+    """D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE: um chip por controle, com gesto."""
+    tela = _janela()
+    para = tela[tela.index('data-bloco="para-quem"'):tela.index('class="chave-jogo')]
+    chips = re.findall(r'<span class="chip plastico[^"]*"[^>]*>', para)
+    from hefesto_dualsense4unix.interface.monta import CONECTADOS
+
+    assert len(chips) == len(CONECTADOS) >= 2, chips
+    for chip, lugar in zip(chips, CONECTADOS, strict=True):
+        assert 'data-gesto="ac-quem"' in chip and f'data-v="{lugar["pref"]}"' in chip, chip
+        assert "--plastico:#" in chip, f"o chip sem a cor do plástico: {chip}"
+    assert sum(" on" in c for c in chips) == 1
+    pagina = MOCKUP.read_text(encoding="utf-8")
+    assert '<a class="btn roxo" href="#acessibilidade" data-gesto="ac-abre">' in pagina
+
+
+def test_o_p3_abre_a_janela_e_guarda_so_na_peca_dele(tmp_path: pathlib.Path) -> None:
+    """D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE: a janela é de quem a abriu."""
+    m = _Mesa(tmp_path)
+    m.clica("ac-abre", pelo="p3")
+    assert ' on" ' in m.a06.chips_de_quem_navega(m.ctx.mesa, m.a06._controle_da_janela(m.ctx)) \
+        .split('data-v="p3"')[0].rsplit("<span", 1)[-1]
+    m.clica("ac-escopo")
+    m.liga("ativacao.alternar", "l1")
+    m.clica("ac-escolhe", ac="giro.lado", v="analogico_direito")
+    m.clica("ac-guarda")
+    dele = (_do_disco().controllers or {})
+    assert dele[_chave(_P3)].ativacao.alternar == ["l1"]
+    assert _chave(_P1) not in dele, "a peça do P1 mudou com a janela do P3"
+    assert ("mira.set", {"uniq": _P3, "ligada": True, "lado": "analogico_direito"}) in \
+        m.ponte.chamadas
+
+
+def test_pelo_mouse_a_janela_abre_no_primario(tmp_path: pathlib.Path) -> None:
+    m = _Mesa(tmp_path)
+    m.clica("ac-quem", v="p4")
+    m.clica("ac-abre", pelo="")
+    assert m.a06._controle_da_janela(m.ctx) == _P1
+
+
+def test_a_troca_de_chip_guarda_o_rascunho_e_o_guardar_grava_os_dois(
+    tmp_path: pathlib.Path,
+) -> None:
+    m = _Mesa(tmp_path)
+    m.clica("ac-abre", pelo="p2")
+    m.clica("ac-escopo")
+    m.liga("ativacao.alternar", "r1")
+    m.clica("ac-quem", v="p4")
+    assert m.pintura()["ac-ativacao-alternar-r1"] == "", "o rascunho do P2 vazou para o P4"
+    assert m.pintura()["ac-todo-perfil"] == "sim", "o «Em todo perfil» do P2 vazou para o P4"
+    m.clica("ac-escopo")
+    m.liga("ativacao.travar", "l2")
+    m.clica("ac-quem", v="p2")
+    assert m.pintura()["ac-ativacao-alternar-r1"] == "sim", "o rascunho do P2 se perdeu na troca"
+    assert m.ponte.chamadas == []
+    m.clica("ac-guarda")
+    dele = _do_disco().controllers or {}
+    assert dele[_chave(_P2)].ativacao.alternar == ["r1"]
+    assert dele[_chave(_P4)].ativacao.travar == ["l2"]
+    assert m.a06._AC_RASCUNHO == {}
+
+
+def test_o_cancelar_descarta_o_rascunho_de_todo_controle(tmp_path: pathlib.Path) -> None:
+    m = _Mesa(tmp_path)
+    m.clica("ac-quem", v="p2")
+    m.liga("ativacao.alternar", "r1")
+    m.clica("ac-quem", v="p3")
+    m.liga("ativacao.alternar", "l1")
+    m.clica("ac-cancela")
+    m.clica("ac-guarda")
+    assert m.ponte.chamadas == [] and _do_disco().ativacao is None
+    m.clica("ac-quem", v="p2")
+    assert m.pintura()["ac-ativacao-alternar-r1"] == ""
+
+
+def test_o_chip_de_quem_nao_esta_ligado_recusa(tmp_path: pathlib.Path) -> None:
+    m = _Mesa(tmp_path)
+    with pytest.raises(ValueError):
+        m.clica("ac-quem", v="p9")
+
+
+
+PAGINA_DO_PELO = """<!doctype html><meta charset="utf-8"><body>
+<a class="btn roxo" href="#acessibilidade" data-gesto="ac-abre">Acessibilidade</a>
+<script>
+  window.recebidos = [];
+  window.webkit = {messageHandlers: {hefesto: {postMessage: function(m){
+    const o = JSON.parse(m); if (o.gesto) window.recebidos.push(o.gesto + ':' + o.pelo);
+  }}}};
+</script></body>"""
+
+
+def test_a_carga_diz_qual_controle_abriu_a_janela(tmp_path: pathlib.Path) -> None:
+    """O X da Interna leva o assento de quem apertou no ``pelo``; o mouse leva vazio."""
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    chrome = pathlib.Path("/usr/bin/google-chrome")
+    if not chrome.exists():
+        pytest.skip("sem o Chrome do sistema: a régua não tem motor")
+    playwright = pytest.importorskip("playwright.sync_api")
+    arquivo = tmp_path / "pelo.html"
+    arquivo.write_text(PAGINA_DO_PELO, encoding="utf-8")
+    with playwright.sync_playwright() as pw:
+        motor = pw.chromium.launch(executable_path=str(chrome), args=["--no-sandbox"])
+        try:
+            pg = motor.new_page(viewport={"width": 800, "height": 600})
+            pg.goto(arquivo.as_uri())
+            assert pg.evaluate(hv.BOOTSTRAP) == "ok"
+            pg.evaluate("() => { " + hv.NAV_INSTALAR + " }")
+            pg.click("a")
+            endereco = pg.evaluate("() => JSON.parse(window.__hefNav.ler()).caixas[0].endereco")
+            pg.evaluate("(e) => window.__hefNav.aplicar("
+                        "[{op: 'clicar', endereco: e, pref: 'p3'}], [])", endereco)
+            pg.click("a")
+            assert pg.evaluate("window.recebidos") == ["ac-abre:", "ac-abre:p3", "ac-abre:"]
+        finally:
+            motor.close()

@@ -439,20 +439,21 @@ def chips_da_fita(mesa: list[dict[str, Any]]) -> str:
     return "".join(chips)
 
 
-def chips_de_quem_navega(lugares: list[dict[str, Any]], *, so_o_primeiro: bool = False) -> str:
-    """Os controles pela cor do plástico: o que navega aceso, os outros só pintados.
+def chips_de_quem_navega(lugares: list[dict[str, Any]], escolhido: str = "") -> str:
+    """O «Para» da Acessibilidade: um chip por controle ligado, pela cor do plástico.
 
-    ``lugares`` são os conectados (``cor``, ``nome``); o primário marca quem navega, e sem
-    nenhum marcado vale o primeiro. Só pintado: a escolha de quem navega é do daemon.
+    ``lugares`` são os conectados (``pref``, ``uniq``, ``cor``, ``nome``); aceso o de
+    ``escolhido`` (o ``uniq``), ou o primário, ou o primeiro. O clique (``ac-quem``) escolhe de
+    quem é a janela (D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE).
     """
     monta = _monta()
     if not lugares:
         return ""
-    aceso = next((i for i, x in enumerate(lugares) if x.get(CHAVE_PRIMARIA)), 0)
+    aceso = next((i for i, x in enumerate(lugares)
+                  if escolhido and str(x.get("uniq") or "") == escolhido),
+                 next((i for i, x in enumerate(lugares) if x.get(CHAVE_PRIMARIA)), 0))
     chips = []
     for i, lugar in enumerate(lugares):
-        if so_o_primeiro and i != aceso:
-            continue
         nome = html.escape(str(lugar.get("nome") or ""))
         slug = str(lugar.get("cor") or "")
         cor = ""
@@ -460,10 +461,9 @@ def chips_de_quem_navega(lugares: list[dict[str, Any]], *, so_o_primeiro: bool =
             cor = (f' data-campo="{CAMPO_DA_COR}-{i}" data-hef-alvo="plastico"'
                    f' style="--plastico:{monta.cor_da_zona(slug)}"')
         marca = " on" if i == aceso else ""
-        move = not (so_o_primeiro or i != aceso)
-        dica = f' data-dica="{nome}: só este controle move o cursor"' if move else ""
-        chips.append(f'<span class="chip plastico{marca}"{cor}{dica}>'
-                     f'<span class="nm" title="{nome}">{nome}</span></span>')
+        pref = html.escape(str(lugar.get("pref") or f"p{i + 1}"))
+        chips.append(f'<span class="chip plastico{marca}"{cor} data-gesto="ac-quem" '
+                     f'data-v="{pref}"><span class="nm" title="{nome}">{nome}</span></span>')
     return "".join(chips)
 
 
@@ -661,7 +661,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     mesa[f"{PREFIXO_DA_ACAO}ps"] = _o_que_o_ps_faz(p, linhas[f"{PREFIXO_DA_ACAO}ps"])
     blocos = {
         f'[data-bloco="{BLOCO_PARA_QUEM}"]': chips_de_quem_navega(
-            _quem_navega(ctx), so_o_primeiro=True),
+            _quem_navega(ctx), _controle_da_janela(ctx)),
         f'[data-bloco="{BLOCO_DOS_MEUS_PERFIS}"]': _opcoes_dos_meus_perfis(
             ctx, mesa["point-and-click-perfil"]),
         BLOCO_DOS_MOLDES: _opcoes_dos_moldes(mesa["point-and-click-perfil"]),
@@ -1376,8 +1376,8 @@ PROVAS = [
            [("resultado", [REPOR_O_POINT_AND_CLICK], {})]),
     _prova("acao-do-gesto", {"linha": "ps_l3", "rotulo": "— Nada —", "valor": "— Nada —"},
            [("machine_declare", [{"gestos": {"ps_l3": {"faz": "nada"}}}], {})]),
-    _prova("novo-gesto", {"b": "triangle"},
-           [("machine_declare", [{"gestos": {"ps_triangle": {"faz": "nada"}}}], {})]),
+    _prova("novo-gesto", {"b": "square"},
+           [("machine_declare", [{"gestos": {"ps_square": {"faz": "nada"}}}], {})]),
     _prova("remover-gesto", {"linha": "ps_cross"},
            [("machine_declare", [{"gestos": {"ps_cross": None}}], {})]),
 ]
@@ -1657,8 +1657,9 @@ AC_DE_FABRICA: dict[str, Any] = {
     AC_GIRO_LADO: "desligado", AC_GIRO_GATILHO: "sempre",
 }
 AC_TODO_PERFIL = "todo-perfil"
-_AC_RASCUNHO: dict[str, Any] = {}
-_AC_ESCOPO: dict[str, bool] = {"todo_perfil": True}
+_AC_RASCUNHO: dict[str, dict[str, Any]] = {}
+_AC_ESCOPO: dict[str, bool] = {}
+_AC_QUEM: dict[str, str] = {"uniq": ""}
 
 
 def campo_do_chip(campo: str, chip: str) -> str:
@@ -1671,11 +1672,31 @@ def campo_da_linha(campo: str) -> str:
     return f"{ACESSIBILIDADE}-{campo.replace('.', '-')}"
 
 
-def _controle_da_janela(ctx: Contexto) -> str:
-    """O endereço do controle do «Para»: o primário da mesa, ou o primeiro; `""` sem controle."""
+def _o_primario(ctx: Contexto) -> str:
     lugares = _quem_navega(ctx)
     aceso = next((x for x in lugares if x.get(CHAVE_PRIMARIA)), lugares[0] if lugares else {})
     return str(aceso.get("uniq") or "")
+
+
+def _controle_da_janela(ctx: Contexto) -> str:
+    """O ``uniq`` do «Para»: o escolhido, se segue ligado; senão o primário, ou o primeiro."""
+    if any(str(m.get("uniq") or "") == _AC_QUEM["uniq"] for m in ctx.mesa):
+        return _AC_QUEM["uniq"]
+    return _o_primario(ctx)
+
+
+def _em_todo(uniq: str) -> bool:
+    return _AC_ESCOPO.get(uniq, True)
+
+
+def _rascunho(ctx: Contexto) -> dict[str, Any]:
+    """O rascunho do controle do «Para»: cada controle tem o seu, guardado na troca de chip."""
+    return _AC_RASCUNHO.setdefault(_controle_da_janela(ctx), {})
+
+
+def _do_pref(ctx: Contexto, pref: str) -> str:
+    return next((str(m.get("uniq") or "") for m in ctx.mesa
+                 if pref and str(m.get("pref") or "") == pref), "")
 
 
 def _do_controle_no_perfil(p: dict[str, Any], uniq: str, secao: str) -> dict[str, Any]:
@@ -1688,11 +1709,11 @@ def _do_controle_no_perfil(p: dict[str, Any], uniq: str, secao: str) -> dict[str
     return {}
 
 
-def _o_que_vale_agora(ctx: Contexto) -> dict[str, Any]:
-    """Cada campo da janela como o perfil o diz hoje, com o de fábrica onde o perfil cala.
+def _o_que_vale_agora(ctx: Contexto, uniq: str | None = None) -> dict[str, Any]:
+    """Cada campo da janela como o perfil o diz hoje para ``uniq`` (o do «Para», sem ele).
 
-    Com «Em todo perfil» apagado, a escolha da peça do «Para» vai por cima campo a campo; o giro
-    é o que o controle diz no estado (`mira`), que é sempre de uma peça só.
+    Com «Em todo perfil» apagado, a escolha da peça vai por cima campo a campo; o giro é o que o
+    controle diz no estado (`mira`), que é sempre de uma peça só.
     """
     from hefesto_dualsense4unix.profiles.schema import (
         ProfileAnalogicosConfig,
@@ -1700,14 +1721,14 @@ def _o_que_vale_agora(ctx: Contexto) -> dict[str, Any]:
     )
 
     p = perfil.ativo_que_vale(ctx.state.get("active_profile"))
-    uniq = _controle_da_janela(ctx)
+    uniq = _controle_da_janela(ctx) if uniq is None else uniq
     vale: dict[str, Any] = {}
     for secao, modelo in (("ativacao", ProfileAtivacaoConfig),  # (noqa-acento)
                           ("analogicos", ProfileAnalogicosConfig)):
         campos = {n: f.get_default(call_default_factory=True)
                   for n, f in modelo.model_fields.items()}
         campos.update(p.get(secao) or {})
-        if not _AC_ESCOPO["todo_perfil"] and uniq:
+        if not _em_todo(uniq) and uniq:
             campos.update(_do_controle_no_perfil(p, uniq, secao))
         for nome, valor in campos.items():
             vale[f"{secao}.{nome}"] = list(valor) if isinstance(valor, list) else valor
@@ -1719,8 +1740,9 @@ def _o_que_vale_agora(ctx: Contexto) -> dict[str, Any]:
     return vale
 
 
-def _o_que_a_janela_mostra(ctx: Contexto) -> dict[str, Any]:
-    return {**_o_que_vale_agora(ctx), **_AC_RASCUNHO}
+def _o_que_a_janela_mostra(ctx: Contexto, uniq: str | None = None) -> dict[str, Any]:
+    uniq = _controle_da_janela(ctx) if uniq is None else uniq
+    return {**_o_que_vale_agora(ctx, uniq), **_AC_RASCUNHO.get(uniq, {})}
 
 
 def _em_segundos(ms: int) -> str:
@@ -1749,7 +1771,7 @@ def _pinta_acessibilidade(ctx: Contexto) -> dict[str, str]:
         saida[campo_da_linha(campo)] = _em_segundos(valor) if unidade == "s" else str(valor)
     saida[campo_da_linha(AC_GIRO_LADO)] = str(mostra[AC_GIRO_LADO])
     saida[campo_da_linha(AC_GIRO_GATILHO)] = str(mostra[AC_GIRO_GATILHO])
-    todo = _AC_ESCOPO["todo_perfil"]
+    todo = _em_todo(_controle_da_janela(ctx))
     saida[campo_da_linha(AC_TODO_PERFIL)] = "sim" if todo else ""
     saida[campo_da_linha(AC_TODO_PERFIL) + "-txt"] = "Sim" if todo else "Não"
     return saida
@@ -1777,6 +1799,7 @@ def ac_liga(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     """
     campo, valor = _o_gesto_da_janela(o)
     mostra = _o_que_a_janela_mostra(ctx)
+    rascunho = _rascunho(ctx)
     if campo in AC_CHIPS:
         botoes = next((b for chip, _r, b in AC_CHIPS[campo] if chip == valor), None)
         if botoes is None:
@@ -1788,16 +1811,16 @@ def ac_liga(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
             novo = [*atual, *(b for b in botoes if b not in atual)]
             for outro in AC_EXCLUSIVAS:
                 if outro != campo:
-                    _AC_RASCUNHO[outro] = [b for b in mostra[outro] if b not in botoes]
-        _AC_RASCUNHO[campo] = novo
+                    rascunho[outro] = [b for b in mostra[outro] if b not in botoes]
+        rascunho[campo] = novo
     elif campo == AC_TROCAR:
-        _AC_RASCUNHO[AC_TROCAR] = not mostra[AC_TROCAR]
-        if _AC_RASCUNHO[AC_TROCAR]:
-            _AC_RASCUNHO[AC_MAO] = None
+        rascunho[AC_TROCAR] = not mostra[AC_TROCAR]
+        if rascunho[AC_TROCAR]:
+            rascunho[AC_MAO] = None
     elif campo == AC_PS_TRAVADO:
         from hefesto_dualsense4unix.core.filtro_de_botao import PS_TRAVADO_DE_FABRICA_MS
 
-        _AC_RASCUNHO[AC_PS_TRAVADO] = 0 if mostra[AC_PS_TRAVADO] else PS_TRAVADO_DE_FABRICA_MS
+        rascunho[AC_PS_TRAVADO] = 0 if mostra[AC_PS_TRAVADO] else PS_TRAVADO_DE_FABRICA_MS
     else:
         raise ValueError(f"a Acessibilidade: {campo!r} não é um chip nem uma chave")
     return _eco_da_janela(ctx)
@@ -1811,7 +1834,8 @@ def ac_passo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
         raise ValueError(f"a Acessibilidade: {campo!r} {sentido!r} não é um passo de número")
     passo, minimo, maximo, _unidade = AC_PASSOS[campo]
     atual = int(_o_que_a_janela_mostra(ctx)[campo])
-    _AC_RASCUNHO[campo] = max(minimo, min(maximo, atual + (passo if sentido == "+" else -passo)))
+    _rascunho(ctx)[campo] = max(minimo, min(maximo,
+                                            atual + (passo if sentido == "+" else -passo)))
     return _eco_da_janela(ctx)
 
 
@@ -1819,19 +1843,20 @@ def ac_passo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
 def ac_escolhe(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     """Uma escolha entre várias da janela: a mão, a curva e os dois do giroscópio."""
     campo, valor = _o_gesto_da_janela(o)
+    rascunho = _rascunho(ctx)
     if campo == AC_MAO:
         achada = [m for nome, m in AC_MAOS if nome == valor]
         if not achada:
             raise ValueError(f"a Acessibilidade: a mão {valor!r} não existe")
-        _AC_RASCUNHO[AC_MAO] = achada[0]
+        rascunho[AC_MAO] = achada[0]
         if achada[0] is not None:
-            _AC_RASCUNHO[AC_TROCAR] = False
+            rascunho[AC_TROCAR] = False
     elif campo == AC_CURVA and valor in AC_CURVAS:
-        _AC_RASCUNHO[AC_CURVA] = valor
+        rascunho[AC_CURVA] = valor
     elif campo == AC_GIRO_LADO and valor in AC_GIRO_LADOS:
-        _AC_RASCUNHO[AC_GIRO_LADO] = valor
+        rascunho[AC_GIRO_LADO] = valor
     elif campo == AC_GIRO_GATILHO and valor in AC_GIRO_GATILHOS:
-        _AC_RASCUNHO[AC_GIRO_GATILHO] = valor
+        rascunho[AC_GIRO_GATILHO] = valor
     else:
         raise ValueError(f"a Acessibilidade: {valor!r} não é uma escolha de {campo!r}")
     return _eco_da_janela(ctx)
@@ -1839,35 +1864,54 @@ def ac_escolhe(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | Non
 
 @gesto("06-navegacao.html", "ac-escopo")
 def ac_escopo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Em todo perfil»: aceso, o «Guardar» vale no perfil; apagado, no controle do «Para»."""
-    _AC_ESCOPO["todo_perfil"] = not _AC_ESCOPO["todo_perfil"]
+    """«Em todo perfil» do controle do «Para»: aceso, vale no perfil; apagado, só na peça dele."""
+    uniq = _controle_da_janela(ctx)
+    _AC_ESCOPO[uniq] = not _em_todo(uniq)
+    return _eco_da_janela(ctx)
+
+
+@gesto("06-navegacao.html", "ac-quem")
+def ac_quem(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
+    """Um chip do «Para»: a janela passa a ser do controle dele; o rascunho do outro fica."""
+    uniq = _do_pref(ctx, str(o.get("v") or "").strip())
+    if not uniq:
+        raise ValueError(f"a Acessibilidade: {o.get('v')!r} não é um controle ligado")
+    _AC_QUEM["uniq"] = uniq
+    return _eco_da_janela(ctx)
+
+
+@gesto("06-navegacao.html", "ac-abre")
+def ac_abre(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
+    """A janela abre no controle que a abriu pelo controle; pelo mouse, no primário."""
+    _AC_QUEM["uniq"] = _do_pref(ctx, str(o.get("pelo") or "").strip()) or _o_primario(ctx)
     return _eco_da_janela(ctx)
 
 
 @gesto("06-navegacao.html", "ac-padrao")
 def ac_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Voltar ao padrão»: o rascunho vira o de fábrica; o que vale só muda no «Guardar»."""
-    _AC_RASCUNHO.clear()
-    _AC_RASCUNHO.update({k: list(v) if isinstance(v, list) else v
-                         for k, v in AC_DE_FABRICA.items()})
+    """«Voltar ao padrão»: o rascunho do «Para» vira o de fábrica; vale só no «Guardar»."""
+    rascunho = _rascunho(ctx)
+    rascunho.clear()
+    rascunho.update({k: list(v) if isinstance(v, list) else v
+                     for k, v in AC_DE_FABRICA.items()})
     return _eco_da_janela(ctx)
 
 
 @gesto("06-navegacao.html", "ac-cancela")
 def ac_cancela(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Cancelar» e o botão de fechar: o rascunho some e a janela volta ao que o perfil diz."""
+    """«Cancelar» e o botão de fechar: o rascunho de todo controle some."""
     _AC_RASCUNHO.clear()
     return _eco_da_janela(ctx)
 
 
-def _o_que_mudou_na_janela(ctx: Contexto) -> dict[str, dict[str, Any]]:
-    """O rascunho menos o que o perfil já diz, por seção, com os botões na ordem do controle."""
+def _o_que_mudou_na_janela(ctx: Contexto, uniq: str) -> dict[str, dict[str, Any]]:
+    """O rascunho de ``uniq`` menos o que o perfil já diz, por seção, na ordem do controle."""
     from hefesto_dualsense4unix.core.ativacao_de_botao import ATIVAVEIS
 
-    vale = _o_que_vale_agora(ctx)
+    vale = _o_que_vale_agora(ctx, uniq)
     por_secao: dict[str, dict[str, Any]] = {
         "ativacao": {}, "analogicos": {}, "giro": {}}  # (noqa-acento)
-    for chave, novo in _AC_RASCUNHO.items():
+    for chave, novo in _AC_RASCUNHO.get(uniq, {}).items():
         if chave not in vale:
             continue
         antes = vale[chave]
@@ -1918,7 +1962,7 @@ def _na_ordem_do_controle(valor: Any) -> Any:
     return [b for b in (*ATIVAVEIS, "lx", "ly", "rx", "ry") if b in valor]
 
 
-def _em_todo_perfil(ctx: Contexto, p: Any, mudou: dict[str, dict[str, Any]]) -> None:
+def _em_todo_perfil(ctx: Contexto, p: Any, mudou: dict[str, dict[str, Any]], uniq: str) -> None:
     """«Em todo perfil» aceso: o que mudou vai ao padrão do computador, que vale em todo perfil.
 
     O perfil que não tem a seção herda do computador. O perfil ativo que já tem a seção dele (o
@@ -1933,7 +1977,7 @@ def _em_todo_perfil(ctx: Contexto, p: Any, mudou: dict[str, dict[str, Any]]) -> 
         ProfileAtivacaoConfig,
     )
 
-    mostra = _o_que_a_janela_mostra(ctx)
+    mostra = _o_que_a_janela_mostra(ctx, uniq)
     do_computador = opc.o_computador().global_
     secoes: dict[str, dict[str, Any]] = {}
     for secao, modelo in (("ativacao", ProfileAtivacaoConfig),  # (noqa-acento)
@@ -1964,39 +2008,43 @@ def _em_todo_perfil(ctx: Contexto, p: Any, mudou: dict[str, dict[str, Any]]) -> 
 
 @gesto("06-navegacao.html", "ac-guarda", grava="perfil.ativacao.set")
 def ac_guarda(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
-    """«Guardar»: o que o rascunho mudou vai ao padrão do computador, ou ao controle do «Para».
+    """«Guardar»: o rascunho de cada controle mexido vai ao padrão do computador ou à peça dele.
 
-    Só a diferença sai. Com «Em todo perfil» aceso, as duas seções vão ao padrão do
-    computador (`_em_todo_perfil`); apagado, ao `perfil.ativacao.set` e ao
-    `perfil.analogicos.set` da peça do «Para» no perfil ativo. O giroscópio vai sempre ao
-    `mira.set` do controle do «Para». Cada seção é validada pelo modelo do perfil ANTES de
-    gravar, para a recusa dizer o botão que está em dois modos. O rascunho só some quando tudo
-    foi guardado.
+    Só a diferença sai, controle a controle, com o «Em todo perfil» de cada um: aceso, as duas
+    seções vão ao padrão do computador (`_em_todo_perfil`); apagado, ao `perfil.ativacao.set` e ao
+    `perfil.analogicos.set` da peça dele no perfil ativo. O giroscópio vai ao `mira.set` dele.
+    Todas as seções são validadas pelo modelo do perfil ANTES de gravar a primeira, e os
+    rascunhos só somem quando tudo foi guardado.
     """
     from hefesto_dualsense4unix.profiles.schema import (
         ProfileAnalogicosConfig,
         ProfileAtivacaoConfig,
     )
 
-    mudou = _o_que_mudou_na_janela(ctx)
-    uniq = _controle_da_janela(ctx)
-    por_controle = not _AC_ESCOPO["todo_perfil"]
-    if (por_controle or mudou["giro"]) and not uniq:
-        raise RuntimeError("não há controle ligado para guardar estes ajustes")
-    vale = _o_que_vale_agora(ctx)
-    for secao, modelo in (("ativacao", ProfileAtivacaoConfig),  # (noqa-acento)
-                          ("analogicos", ProfileAnalogicosConfig)):
-        campos = mudou[secao]
-        if not campos:
-            continue
-        _conferir_a_secao(modelo, {c: vale[f"{secao}.{c}"] for c in modelo.model_fields}, campos)
-    if not por_controle:
-        _em_todo_perfil(ctx, p, mudou)
+    mudou = {u: _o_que_mudou_na_janela(ctx, u) for u, r in _AC_RASCUNHO.items() if r}
+    for uniq, dele in mudou.items():
+        if (not _em_todo(uniq) or dele["giro"]) and not uniq:
+            raise RuntimeError("não há controle ligado para guardar estes ajustes")
+        vale = _o_que_vale_agora(ctx, uniq)
+        for secao, modelo in (("ativacao", ProfileAtivacaoConfig),  # (noqa-acento)
+                              ("analogicos", ProfileAnalogicosConfig)):
+            if dele[secao]:
+                _conferir_a_secao(modelo, {c: vale[f"{secao}.{c}"] for c in modelo.model_fields},
+                                  dele[secao])
+    for uniq, dele in mudou.items():
+        _guardar_um(ctx, p, uniq, dele)
+    _AC_RASCUNHO.clear()
+    return _eco_da_janela(ctx)
+
+
+def _guardar_um(ctx: Contexto, p: Any, uniq: str, mudou: dict[str, dict[str, Any]]) -> None:
+    if _em_todo(uniq):
+        _em_todo_perfil(ctx, p, mudou, uniq)
     else:
         if mudou["ativacao"]:  # (noqa-acento)
             pedido = {**mudou["ativacao"], "uniq": uniq}  # (noqa-acento)
-            corpo = p.resultado("perfil.ativacao.set", **pedido)
-            _conferir_a_resposta(corpo, "perfil.ativacao.set")
+            _conferir_a_resposta(p.resultado("perfil.ativacao.set", **pedido),
+                                 "perfil.ativacao.set")
         if mudou["analogicos"]:
             corpo = p.resultado("perfil.analogicos.set", **mudou["analogicos"], uniq=uniq)
             _conferir_a_resposta(corpo, "perfil.analogicos.set")
@@ -2011,5 +2059,3 @@ def ac_guarda(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None
         if "gatilho" in giro:
             pedido_do_giro["gatilho"] = "l2" if giro["gatilho"] == "l2" else None
         _conferir_a_resposta(p.resultado("mira.set", **pedido_do_giro), "mira.set")
-    _AC_RASCUNHO.clear()
-    return _eco_da_janela(ctx)
