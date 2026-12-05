@@ -75,6 +75,14 @@ def test_a_chave_da_janela_de_tema_nao_fala_de_aparelho(ligada: bool) -> None:
     assert [f for f in _frases(html) if "aparelho" in f.lower()] == [], html
 
 
+def test_a_frase_da_permissao_do_estado_so_fala_de_aparelho_se_houver() -> None:
+    from hefesto_dualsense4unix.mods.manifesto import o_que_a_permissao_deixa
+
+    frase = o_que_a_permissao_deixa("publicar:acessorios.estado")
+    assert "aparelho" in frase, frase
+    assert frase.index("se houver") < frase.index("aparelho"), frase
+
+
 _ABRIR = """(function(endereco, h){
   if (!document.getElementById('mod-janela')) return 'a página não tem a janela #mod-janela';
   location.hash = endereco;

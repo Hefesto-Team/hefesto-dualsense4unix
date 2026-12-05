@@ -131,7 +131,8 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Receber os gestos do botão PS que comandam os acessórios, sem receber botão nenhum."
     ),
     "publicar:acessorios.estado": (
-        "Mostrar na janela da extensão e na aba Conexões as conexões e os aparelhos ligados."
+        "Mostrar na janela da extensão o que a extensão faz agora e, se houver, as conexões e os "
+        "aparelhos, que aparecem também na aba Conexões."
     ),
     "pedir:luz.pulso": (
         "Pedir que a barra de luz de um controle pulse na cor escolhida, nos perfis «Reservado»."
