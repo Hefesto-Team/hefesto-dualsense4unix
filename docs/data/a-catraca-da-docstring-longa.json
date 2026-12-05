@@ -5,7 +5,7 @@
       "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26592,
+      "piso": 26547,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -97,7 +97,6 @@
         "daemon/subsystems/keyboard.py": 69,
         "daemon/subsystems/luz_do_mic.py": 229,
         "daemon/subsystems/mic_da_mesa.py": 77,
-        "daemon/subsystems/mouse.py": 11,
         "daemon/subsystems/navegacao_interna.py": 19,
         "daemon/subsystems/ouvinte_do_som.py": 13,
         "daemon/subsystems/poll.py": 45,
@@ -129,7 +128,7 @@
         "integrations/entradas_do_gabinete.py": 68,
         "integrations/exame_da_mesa.py": 100,
         "integrations/faixa_do_wifi.py": 14,
-        "integrations/faixas_do_ar.py": 23,
+        "integrations/faixas_do_ar.py": 16,
         "integrations/fontes_de_captura.py": 177,
         "integrations/ganho_do_microfone.py": 18,
         "integrations/gesto_de_pareamento.py": 89,
@@ -166,7 +165,7 @@
         "integrations/uhid_gamepad.py": 132,
         "integrations/uinput_gamepad.py": 111,
         "integrations/uinput_keyboard.py": 25,
-        "integrations/uinput_mouse.py": 91,
+        "integrations/uinput_mouse.py": 64,
         "integrations/usb_pai.py": 76,
         "integrations/varredura_do_radio.py": 56,
         "integrations/vestido_de_dualsense.py": 34,
@@ -229,7 +228,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 475
+      "universo": 476
     },
     "docstring-longa-scripts": {
       "data": "2026-12-02",
@@ -377,10 +376,10 @@
       "universo": 233
     },
     "docstring-longa-testes": {
-      "data": "2026-12-04",
+      "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35119,
+      "piso": 35101,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1485,7 +1484,6 @@
         "unit/test_os_analogicos_do_jogo_ganham_zona_morta_e_curva.py": 18,
         "unit/test_os_analogicos_oferecem_wasd_e_setas_so_na_linha_deles.py": 18,
         "unit/test_os_botoes_da_janela_vao_para_a_esquerda.py": 16,
-        "unit/test_os_botoes_que_viram_tecla_valem_em_todo_controle.py": 18,
         "unit/test_os_botoes_tem_dono.py": 17,
         "unit/test_os_bytes_que_o_driver_nao_nomeia.py": 26,
         "unit/test_os_campos_mortos_do_manifesto_saem.py": 12,
@@ -1654,7 +1652,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2965
+      "universo": 2968
     }
   }
 }
