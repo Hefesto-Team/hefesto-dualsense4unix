@@ -279,7 +279,7 @@ def test_b6_cada_linha_diz_quem_tira_os_seus_canais() -> None:
     assert ".radio .ar-legenda button.a-vista{display:flex}" in texto
 
 
-PAIRA_NO_CANAL_E_NO_ICONE = r"""
+PAIRA_NO_CANAL_NO_ICONE_E_NA_LINHA = r"""
 (function(){
   const espera = window.setTimeout;
   window.setTimeout = function(f){ f(); return 1; };
@@ -296,7 +296,8 @@ PAIRA_NO_CANAL_E_NO_ICONE = r"""
             balao: ve(document.querySelector('.radio .ar-balao'))}; };
   const linha = document.querySelector('.radio .ar-linha[data-tira]');
   const fora = {canal: paira(linha.querySelector('.ar-faixa i.p')),
-                icone: paira(linha.querySelector('.ar-rot'))};
+                icone: paira(linha.querySelector('.ar-rot [data-hef-dica], .ar-rot')),
+                linha: paira(linha)};
   window.setTimeout = espera;
   return JSON.stringify(fora);
 })()
@@ -305,19 +306,19 @@ PAIRA_NO_CANAL_E_NO_ICONE = r"""
 
 def test_b6_a_dica_do_canal_e_o_balao_de_quem_tira_nao_abrem_juntos() -> None:
     """No canal perdido, a dica da casa (o trecho e a origem do voto de 04/12) abre e o balão
-    «… tira N canais» se esconde enquanto a dica está aberta. Antes, os dois abriam juntos e a dica
-    cobria o balão. Fora do canal, o balão segue aceso (05/12/2026, segunda conferência do
-    conexoes-0412).
-    MORDIDA (05/12/2026, md5 conferido): sem a linha `.pistas:has(… i[aria-describedby~="hef-dica"])
+    «… tira N canais» se esconde enquanto a dica está aberta; nenhuma dica da seção abre junto com o
+    balão, e na linha sem dica o balão segue aceso. Antes, os dois abriam juntos e a dica cobria o
+    balão (05/12/2026, segunda conferência do conexoes-0412; decisão por delegação, a validar).
+    MORDIDA (05/12/2026, md5 conferido): sem a linha `.pistas:has([aria-describedby~="hef-dica"])
     .ar-balao` no mockup 08, o balão segue visível sob a dica do canal → reprova."""
     from hefesto_dualsense4unix.interface.hefesto_vivo import DICA_DA_CASA
     from tests.unit.test_a_secao_cabe_o_painel_aberto import _no_webkit
 
     f = _no_webkit(MOCKUP / "08-conexoes.html", 0, prepara=DICA_DA_CASA,
-                   mede=PAIRA_NO_CANAL_E_NO_ICONE)
+                   mede=PAIRA_NO_CANAL_NO_ICONE_E_NA_LINHA)
     assert "perdido para" in f["canal"]["dica"] and "(canais " in f["canal"]["dica"], f
-    assert f["canal"]["balao"] is False, f
-    assert f["icone"]["balao"] is True, f
+    assert f["icone"]["dica"] and f["linha"]["dica"] == "", f
+    assert [f[k]["balao"] for k in ("canal", "icone", "linha")] == [False, False, True], f
 
 
 def test_b7_o_descobrir_a_faixa_e_um_fluxo_de_passos() -> None:
