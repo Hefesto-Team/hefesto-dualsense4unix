@@ -1489,18 +1489,70 @@ NAV_INSTALAR = r"""
     for(const c of lista()) if(c.endereco === endereco) return c.el;
     return null;
   }
+  let estilos = new Map();
+  let rolos_vistos = 0;
+  function estilo(el){
+    let e = estilos.get(el);
+    if(!e){ e = getComputedStyle(el); estilos.set(el, e); }
+    return e;
+  }
+  function rolos(el){
+    const fora = [];
+    if(estilo(el).position === 'fixed') return fora;
+    for(let a = el.parentElement; a && a !== document.body && a !== document.documentElement;
+        a = a.parentElement){
+      const e = estilo(a);
+      if(/auto|scroll/.test(e.overflowY + ' ' + e.overflowX) &&
+          (a.scrollHeight > a.clientHeight + 1 || a.scrollWidth > a.clientWidth + 1)) fora.push(a);
+      if(e.position === 'fixed') break;
+    }
+    return fora;
+  }
+  function vao(a){
+    const r = a.getBoundingClientRect();
+    const l = r.left + a.clientLeft, t = r.top + a.clientTop;
+    return {l: l, t: t, r: l + a.clientWidth, b: t + a.clientHeight};
+  }
+  function a_parte_vista(el){
+    const r = el.getBoundingClientRect();
+    let l = Math.max(r.left, 0), t = Math.max(r.top, 0);
+    let d = Math.min(r.right, innerWidth), b = Math.min(r.bottom, innerHeight);
+    for(const a of rolos(el)){
+      const v = vao(a);
+      l = Math.max(l, v.l); t = Math.max(t, v.t); d = Math.min(d, v.r); b = Math.min(b, v.b);
+    }
+    return {x: l, y: t, w: Math.max(0, d - l), h: Math.max(0, b - t)};
+  }
+  function rolo_de(el){
+    const a = rolos(el)[0];
+    if(!a) return '';
+    if(!a.__hefRolo) a.__hefRolo = 'r' + (++rolos_vistos);
+    return a.__hefRolo;
+  }
+  function rolar_ate(el){
+    for(const a of rolos(el)){
+      const r = el.getBoundingClientRect(), v = vao(a);
+      if(r.bottom > v.b) a.scrollTop += Math.min(r.bottom - v.b, r.top - v.t);
+      else if(r.top < v.t) a.scrollTop -= v.t - r.top;
+      if(r.right > v.r) a.scrollLeft += Math.min(r.right - v.r, r.left - v.l);
+      else if(r.left < v.l) a.scrollLeft -= v.l - r.left;
+    }
+  }
   window.__hefNav = {
     ler: function(){
+      estilos = new Map();
       return JSON.stringify({
         popup: !!aberta(), largura: innerWidth, altura: innerHeight,
         caixas: lista().map(function(c){
           const r = c.el.getBoundingClientRect();
+          const v = a_parte_vista(c.el);
           const tag = c.el.tagName.toLowerCase();
           const convite = tag === 'select' && !!c.el.options[0] && c.el.options[0].value === '';
           const tipo = tag === 'select' ? (convite ? 'lista-de-gesto' : 'lista')
             : (tag === 'input' && c.el.type === 'range') ? 'trilho'
             : c.el.matches('li[draggable="true"]') ? 'ordem' : '';
           return {endereco: c.endereco, x: r.left, y: r.top, w: r.width, h: r.height,
+                  vx: v.x, vy: v.y, vw: v.w, vh: v.h, rolo: rolo_de(c.el),
                   tipo: tipo, dono: dono(c.el)};
         })
       });
@@ -1588,19 +1640,25 @@ NAV_INSTALAR = r"""
         return 'rgb(' + (255 - v[0]) + ',' + (255 - v[1]) + ',' + (255 - v[2]) + ')';
       };
       for(const m of document.querySelectorAll('.hef-nav-moldura')) m.remove();
+      estilos = new Map();
+      for(const m of molduras){
+        const el = m.rolar ? achar(m.endereco) : null;
+        if(el) rolar_ate(el);
+      }
       const por = {};
       for(const m of molduras){
         const el = achar(m.endereco);
         if(!el) continue;
+        const r = a_parte_vista(el);
+        if(r.w <= 0 || r.h <= 0) continue;
         const n = por[m.endereco] = (por[m.endereco] || 0) + 1;
-        const r = el.getBoundingClientRect();
         const folga = 2 + (n - 1) * 4;
         const q = document.createElement('div');
         q.className = 'hef-nav-moldura';
         q.style.cssText = 'position:fixed;pointer-events:none;z-index:2147483000;' +
           'border-radius:8px;box-sizing:border-box;' +
-          'left:' + (r.left - folga) + 'px;top:' + (r.top - folga) + 'px;' +
-          'width:' + (r.width + 2 * folga) + 'px;height:' + (r.height + 2 * folga) + 'px;' +
+          'left:' + (r.x - folga) + 'px;top:' + (r.y - folga) + 'px;' +
+          'width:' + (r.w + 2 * folga) + 'px;height:' + (r.h + 2 * folga) + 'px;' +
           'border:' + (m.dentro ? 3 : 2) + 'px solid ' + (m.cor || 'var(--acento, #6aa0ff)') +
           (m.dentro ? ';box-shadow:0 0 0 3px ' + oposta(m.cor) : '');
         const p = document.createElement('span');
