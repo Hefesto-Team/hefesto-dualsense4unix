@@ -446,7 +446,10 @@ def test_quem_volta_e_sai_por_vontade_dentro_da_janela_nao_e_chamado(
     diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
 ) -> None:
     """Perdido pelo rádio, volta pelo PS e sai pelo controle (foi para outro aparelho) antes da
-    primeira tentativa: a janela fecha e nenhum ``Connect`` o puxa de lá."""
+    primeira tentativa: a janela fecha e nenhum ``Connect`` o puxa de lá.
+
+    D-0412-O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU.
+    """
     mundo.pareado(SALA, VERMELHO, conectado=True)
     central = _central(dono, mundo, relogio)
     central.religar()
