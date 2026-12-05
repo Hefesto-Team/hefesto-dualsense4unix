@@ -619,13 +619,13 @@ def test_o_que_o_usuario_escolhe_chega_ao_disco(perfis: Path, tmp_path: Path) ->
 def test_a_tela_nao_liga_a_mira_sozinha(perfis: Path, tmp_path: Path) -> None:
     """Mexer no deslizante de um controle de mira apagada NÃO a acende."""
     servidor = _servidor_com_perfil(tmp_path)
-    corpo = _mira_set(servidor, uniq=_P2, sensibilidade=8)
+    corpo = _mira_set(servidor, uniq=_P2, sensibilidade_h=8)
     assert corpo["status"] == "ok" and corpo["ligada"] is False
     assert not REGISTRO.roteado(_P2)
     entradas: list[dict[str, Any]] = [{"uniq": _P1}, {"uniq": _P2}]
     servidor._merge_mira(entradas)
     assert [e["mira"]["ligada"] for e in entradas] == [False, False]
-    assert entradas[1]["mira"]["sensibilidade"] == 8, (
+    assert entradas[1]["mira"]["sensibilidade_h"] == 8, (
         "o número ajustado com a mira apagada sumiu da leitura de volta")
 
 
@@ -688,7 +688,7 @@ def test_em_modo_nativo_a_resposta_diz_o_que_nao_alcanca(
     """Sem gamepad virtual não há onde a mira escreva — a RESPOSTA diz. A tela"""
     servidor = _servidor_com_perfil(tmp_path)
     servidor.daemon._native_mode = True
-    corpo = _mira_set(servidor, uniq=_P3, sensibilidade=8)
+    corpo = _mira_set(servidor, uniq=_P3, sensibilidade_v=8)
     assert corpo["alcance"] == {"tique": "nao_se_aplica"}
     assert "Nativo" in (corpo["ressalva"] or "")
     assert corpo["gravado"] is True
@@ -845,7 +845,8 @@ def test_a_calibrar_nao_tem_o_liga_da_mira() -> None:
 def test_os_deslizantes_mandam_um_campo_so() -> None:
     """O arrasto na Calibrar não acende o chip nem mexe no outro deslizante."""
     for gesto, valor, esperado in (
-        ("mira-sensibilidade", "9", {"sensibilidade": 9}),
+        ("mira-sensibilidade-h", "9", {"sensibilidade_h": 9}),
+        ("mira-sensibilidade-v", "0", {"sensibilidade_v": 0}),
         ("mira-tremor", "25", {"zona_morta_graus_s": 25.0}),
     ):
         p = _PonteDaMira(_OK)
@@ -871,8 +872,8 @@ def test_a_calibrar_so_pinta_a_mira_quando_a_pagina_publicada_tem(
     mesa = [{"pref": "p1", "uniq": _P1, "jogador": 1, "cor": "cosmic-red",
              "nome": "Cosmic Red", "via": "USB"}]
     dele = {"uniq": _P1, "transport": "usb", "connected": True, "inputs": {},
-            "mira": {"ligada": True, "virtual": True, "sensibilidade": 9,
-                     "zona_morta_graus_s": 25.0}}
+            "mira": {"ligada": True, "virtual": True, "sensibilidade_h": 9,
+                     "sensibilidade_v": 0, "zona_morta_graus_s": 25.0}}
     ctx = pacotes.Contexto(state={}, mesa=mesa, conectados=[dele], estados={})
 
     monkeypatch.setattr(a11, "_TEM_A_MIRA", False)
@@ -884,7 +885,7 @@ def test_a_calibrar_so_pinta_a_mira_quando_a_pagina_publicada_tem(
     carga = a11.pacote(ctx)
     html = carga["blocos"][a11.BLOCO_DAS_MIRAS]
     campos = carga["colunas"]["p1"]
-    assert campos["mira-sensibilidade"] == "9"
+    assert (campos["mira-sensibilidade-h"], campos["mira-sensibilidade-v-num"]) == ("9", "0")
     assert campos["mira-tremor-num"] == "25"
     for chave in campos:
         if chave.startswith("mira-"):

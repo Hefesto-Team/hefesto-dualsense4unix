@@ -1,7 +1,8 @@
-"""A mira ganha horizontal e vertical na tela: o desenho anda até o mockup, em duas opções.
+"""A mira ganha horizontal e vertical na tela: duas barras empilhadas no «O quanto um gesto anda».
 
-MORDIDAS: o gesto da horizontal gravar nos dois eixos reprova; o pacote pintar os campos novos
-com a página de antes reprova; o `documento` sem a opção B reprova.
+D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS. MORDIDAS: o gesto da horizontal gravar nos dois
+eixos reprova; a barra única de volta ao gerador reprova; o `sensibilidade` de volta ao `mira.set`
+reprova; o resumo da 10 com o número único reprova.
 """
 
 from __future__ import annotations
@@ -53,13 +54,12 @@ def _desliza(gesto: str, uniq: str, valor: int) -> list[dict[str, Any]]:
     [
         ("mira-sensibilidade-h", 7, {"sensibilidade_h": 7}),
         ("mira-sensibilidade-v", 0, {"sensibilidade_v": 0}),
-        ("mira-inicio", 35, {"piso": 0.35}),
-        ("mira-velocidade", 360, {"velocidade_do_jogo": 360.0}),
     ],
 )
 def test_cada_gesto_grava_o_seu_campo_na_peca_certa(
     uniq: str, gesto: str, valor: int, campos: dict[str, Any]
 ) -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: cada barra grava só o seu eixo, na peça certa."""
     assert _desliza(gesto, uniq, valor) == [{"uniq": uniq, **campos}]
 
 
@@ -109,23 +109,57 @@ def test_a_horizontal_do_p2_nao_muda_o_p1_e_volta_pelo_outro_transporte(
     assert gravado.model_fields_set == {"sensibilidade_h"}
 
 
-def test_o_mockup_traz_as_duas_opcoes() -> None:
-    a = (RAIZ / "mockup" / "calibrar-sensores.html").read_text(encoding="utf-8")
-    b = (RAIZ / "mockup" / "escolha" / "calibrar-sensores-b.html").read_text(encoding="utf-8")
-    for doc in (a, b):
-        for gesto in ("mira-sensibilidade-h", "mira-sensibilidade-v", "mira-inicio",
-                      "mira-velocidade", "calibrar-sinal", "calibrar-rampa"):
-            assert f'data-gesto="{gesto}"' in doc, gesto
-        assert 'data-gesto="mira-sensibilidade"' not in doc
-    assert 'id="v-sinal"' in b and 'id="v-sinal"' not in a
+def _mockup() -> str:
+    return (RAIZ / "mockup" / "calibrar-sensores.html").read_text(encoding="utf-8")
 
 
-def test_o_desenho_para_no_mockup() -> None:
-    from hefesto_dualsense4unix.interface import onde
+def test_a_linha_do_gesto_tem_duas_barras_com_as_palavras_do_inverter() -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: o título fica, e a coluna ganha duas barras."""
+    import re
 
-    publicado = onde.pagina("calibrar-sensores.html", publicado=True).read_text(encoding="utf-8")
-    assert 'data-gesto="mira-sensibilidade"' in publicado
-    assert 'data-gesto="mira-sensibilidade-h"' not in publicado
+    import calibrar
+
+    doc = _mockup()
+    colunas = re.findall(r'<div class="mira"[^>]*data-controle="(p\d)">(.*?)\n          </div>',
+                         doc, re.S)
+    assert colunas, "o mockup não tem a coluna da mira"
+    minimo, maximo, nasce = calibrar.EIXO_DA_MIRA
+    for pref, coluna in colunas:
+        linha = re.search(r'<div class="desl"><span class="r">([^<]+)</span>'
+                          r'<span class="eixos">(.*?)</span></div>', coluna)
+        assert linha and linha.group(1) == calibrar.ROTULO_SENSIBILIDADE, pref
+        barras = re.findall(r'<label class="eixo" data-dica="([^"]+)"><span class="r">([^<]+)'
+                            r'</span><input class="trilho" type="range" min="(\d+)" max="(\d+)"'
+                            r' step="1" value="(\d+)" data-gesto="([a-z-]+)"', linha.group(2))
+        assert [(r, g) for _d, r, _a, _b, _v, g in barras] == [
+            (calibrar.INVERTER[0][1], "mira-sensibilidade-h"),
+            (calibrar.INVERTER[1][1], "mira-sensibilidade-v"),
+        ], (pref, barras)
+        for dica, _r, de, ate, valor, _g in barras:
+            assert dica.startswith("Em 0, a mira não anda"), dica
+            assert (int(de), int(ate), int(valor)) == (minimo, maximo, nasce)
+    assert (minimo, maximo) == (0, 10)
+
+
+def test_os_desenhos_recusados_e_a_barra_unica_nao_voltam() -> None:
+    """Nada dos desenhos a e b de 19/11, e a fita do alto segue com os três passos."""
+    import calibrar
+
+    doc = _mockup()
+    for gesto in ("mira-sensibilidade", "mira-inicio", "mira-velocidade", "calibrar-sinal",
+                  "calibrar-rampa"):
+        assert f'data-gesto="{gesto}"' not in doc, gesto
+    for resto in ('id="v-sinal"', "Horizontal", "Vertical", "Início do analógico",
+                  "Velocidade do jogo", "°/s"):
+        assert resto not in doc, resto
+    assert not (RAIZ / "mockup" / "escolha" / "calibrar-sensores-b.html").exists()
+    for _rid, rotulo, _dica in calibrar.PASSOS:
+        assert f"<b>{rotulo}</b>" in doc, rotulo
+    import pacotes
+
+    for gesto in ("mira-sensibilidade", "mira-inicio", "mira-velocidade", "calibrar-sinal",
+                  "calibrar-rampa"):
+        assert pacotes.gesto_da_pagina("calibrar-sensores.html", gesto) is None, gesto
 
 
 def _ctx(entradas: list[dict[str, Any]]) -> Any:
@@ -136,38 +170,53 @@ def _ctx(entradas: list[dict[str, Any]]) -> Any:
     return pacotes.Contexto(state={}, mesa=mesa, conectados=entradas, estados={})
 
 
-def _entrada(uniq: str, **mira: Any) -> dict[str, Any]:
+def _entrada(uniq: str, h: int, v: int) -> dict[str, Any]:
     return {"uniq": uniq, "is_primary": False, "connected": True, "inputs": {},
-            "sinal": {"estado": "contrario"}, "rampa": {"subindo": True, "valor": 0.2},
-            "mira": {"sensibilidade": 6, "sensibilidade_h": 0, "sensibilidade_v": 7,
-                     "zona_morta_graus_s": 3.0, "gatilho": None, "piso": 0.31,
-                     "velocidade_do_jogo": 240.0, **mira}}
+            "mira": {"sensibilidade": 6, "sensibilidade_h": h, "sensibilidade_v": v,
+                     "zona_morta_graus_s": 3.0, "gatilho": None}}
 
 
-def test_com_a_pagina_de_antes_o_pacote_nao_pinta_o_campo_novo() -> None:
+def test_cada_jogador_ve_os_seus_dois_numeros(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: P1 a P4, cada um com o seu par."""
     import pacotes.a11_calibrar_sensores as a11
 
-    corpo = a11.pacote(_ctx([_entrada(P1)]))
-    coluna = corpo["colunas"]["p1"]
-    assert "mira-sensibilidade-h" not in coluna and "sinal-estado" not in coluna
-    assert "mira-sensibilidade" in coluna
-    assert 'data-gesto="mira-sensibilidade-h"' not in str(corpo["blocos"])
+    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
+    pares = {P1: (0, 9), P2: (8, 0), P3: (3, 6), P4: (10, 1)}
+    corpo = a11.pacote(_ctx([_entrada(u, h, v) for u, (h, v) in pares.items()]))
+    html = corpo["blocos"][a11.BLOCO_DAS_MIRAS]
+    for n, (h, v) in enumerate(pares.values(), 1):
+        coluna = corpo["colunas"][f"p{n}"]
+        assert (coluna["mira-sensibilidade-h"], coluna["mira-sensibilidade-h-num"]) == (str(h),) * 2
+        assert (coluna["mira-sensibilidade-v"], coluna["mira-sensibilidade-v-num"]) == (str(v),) * 2
+        assert "mira-sensibilidade" not in coluna and "mira-sensibilidade-num" not in coluna
+        for chave in coluna:
+            if chave.startswith("mira-"):
+                assert f'data-campo="{chave}"' in html, chave
+    sem = a11.pacote(_ctx([{"uniq": P1, "connected": True, "inputs": {}}]))["colunas"]["p1"]
+    assert sem["mira-sensibilidade-h-num"] == sem["mira-sensibilidade-v-num"] == "—"
+    assert "mira-sensibilidade-h" not in sem, "sem leitura, o polegar fica onde está"
 
 
-@pytest.mark.parametrize("desenho", ["a", "b"])
-def test_publicada_a_escolha_cada_jogador_ve_os_seus_numeros(
-    monkeypatch: pytest.MonkeyPatch, desenho: str
-) -> None:
-    import calibrar
+def test_o_numero_unico_saiu_da_ponte_e_do_mira_set(perfis: Path, tmp_path: Path) -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: o `sensibilidade` sai da ponte e do serviço."""
+    import inspect
+
+    from hefesto_dualsense4unix.app import ipc_bridge
+
+    assert "sensibilidade" not in inspect.signature(ipc_bridge.mira_set_detalhado).parameters
+    servidor = _servidor(tmp_path)
+    with pytest.raises(ValueError, match=r"não conhece \['sensibilidade'\]"):
+        asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade": 8}))
+    assert not loader.load_profile("Ensaio").controllers
+
+
+def test_o_resumo_da_10_diz_os_dois_eixos_com_as_palavras_da_calibrar() -> None:
+    """A dica da 10 diz o mesmo par que a Calibrar mostra, e não o número único de antes."""
     import pacotes.a11_calibrar_sensores as a11
 
-    monkeypatch.setattr(a11, "_OPCAO_PUBLICADA", [desenho])
-    entradas = [_entrada(P1), _entrada(P2, sensibilidade_h=8), _entrada(P3), _entrada(P4)]
-    corpo = a11.pacote(_ctx(entradas))
-    assert corpo["colunas"]["p1"]["mira-sensibilidade-h-num"] == "0"
-    assert corpo["colunas"]["p2"]["mira-sensibilidade-h-num"] == "8"
-    assert corpo["colunas"]["p1"]["mira-inicio-num"] == "31"
-    assert corpo["colunas"]["p1"]["mira-velocidade-num"] == "240"
-    assert corpo["colunas"]["p3"]["sinal-estado"] == "contrario"
-    assert corpo["colunas"]["p4"]["rampa-estado"] == calibrar.RAMPA_SUBINDO
-    assert 'data-gesto="mira-sensibilidade-h"' in str(corpo["blocos"])
+    bloco = {"sensibilidade": 6, "sensibilidade_h": 0, "sensibilidade_v": 7,
+             "zona_morta_graus_s": 3.0, "gatilho": None}
+    assert a11.resumo_da_mira(bloco) == (
+        "O quanto um gesto anda: esquerda e direita 0, cima e baixo 7 • "
+        "Ignorar tremor até: 3 graus/s • Só enquanto eu segurar: Sempre")
+    assert a11.resumo_da_mira(bloco, curto=True) == "0 • 7 • 3 graus/s • Sempre"

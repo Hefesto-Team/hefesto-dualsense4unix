@@ -41,8 +41,6 @@ NAO_E_DO_APARELHO: dict[str, str] = {
                      "bv-calada", "bv-tentar", "bv-gravar-entrada", "bv-anotar-entrada",
                      "bv-medir",
                      "bv-fechar-entradas", "bv-medi-todas")},
-    "calibrar-sinal": "O passo do sentido só lê o giro da peça e diz o veredito: não grava "
-                      "estado nenhum, nem no aparelho, nem no perfil.",
     "escolher-na-fita": "escolhe qual controle a aba edita — não muda o aparelho",
     "padrao-da-aba": "devolve a aba ao desenho — é da tela",
     "vizinho-o-que-e": "abre a explicação de um vizinho de porta — é texto",
@@ -373,16 +371,12 @@ DO_APARELHO: dict[str, tuple[str, ...]] = {
     "teste-motores": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "diagnostico-motores": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
     "parar": ("vibracao.rumble.esquerdo", "vibracao.rumble.direito"),
-    "mira-sensibilidade": ("movimento.giroscopio",),
     "mira-tremor": ("movimento.giroscopio",),
     "mira-segurar": ("movimento.giroscopio",),
     "mira-inverter": ("movimento.giroscopio",),
     "calibrar-comecar": ("movimento.giroscopio",),
-    "calibrar-rampa": ("movimento.giroscopio",),
     "mira-sensibilidade-h": ("movimento.giroscopio",),
     "mira-sensibilidade-v": ("movimento.giroscopio",),
-    "mira-inicio": ("movimento.giroscopio",),
-    "mira-velocidade": ("movimento.giroscopio",),
     "intensidade-do-gatilho": ("gatilho.esquerdo.adaptativo", "gatilho.direito.adaptativo"),
 }
 
@@ -415,15 +409,11 @@ NO_PERFIL: dict[str, tuple[str | None, str | None]] = {
     "teste-motores": (None, "rumble"),
     "diagnostico-motores": (None, "rumble"),
     "parar": (None, "rumble"),
-    "mira-sensibilidade": ("movimento", "movimento"),
     "mira-tremor": ("movimento", "movimento"),
     "mira-segurar": ("movimento", "movimento"),
     "mira-inverter": ("movimento", "movimento"),
-    "calibrar-rampa": ("movimento", "movimento"),
     "mira-sensibilidade-h": ("movimento", "movimento"),
     "mira-sensibilidade-v": ("movimento", "movimento"),
-    "mira-inicio": ("movimento", "movimento"),
-    "mira-velocidade": ("movimento", "movimento"),
     "intensidade-do-gatilho": (None, "triggers"),
 }
 

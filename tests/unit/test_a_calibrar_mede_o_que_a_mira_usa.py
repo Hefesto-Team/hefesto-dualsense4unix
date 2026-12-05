@@ -274,7 +274,7 @@ def test_o_sinal_mede_a_peca_e_nao_grava_nada(
     "pedido",
     [{"piso": 1.5}, {"piso": -0.1}, {"piso": True}, {"velocidade_do_jogo": 0},
      {"velocidade_do_jogo": 2001}, {"sensibilidade_h": 11}, {"sensibilidade_v": -1},
-     {"sensibilidade": 0}, {"sensibilidade": 13}],
+     {"sensibilidade": 6}],
 )
 def test_o_numero_fora_da_faixa_recusa(
     perfis: Path, tmp_path: Path, pedido: dict[str, Any]
@@ -284,11 +284,11 @@ def test_o_numero_fora_da_faixa_recusa(
     assert not loader.load_profile("Ensaio").controllers
 
 
-def test_o_sensibilidade_velho_escreve_os_dois_eixos(perfis: Path, tmp_path: Path) -> None:
-    corpo = _pede(_servidor(tmp_path), "mira.set", uniq=P2, sensibilidade=12)
-    assert (corpo["sensibilidade_h"], corpo["sensibilidade_v"]) == (10, 10)
-    secao = loader.load_profile("Ensaio").controllers["aabbcc000002"].movimento
-    assert (secao.sensibilidade_h, secao.sensibilidade_v) == (10, 10)
+def test_o_sensibilidade_velho_saiu_do_mira_set(perfis: Path, tmp_path: Path) -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: só os dois eixos chegam ao `mira.set`."""
+    with pytest.raises(ValueError, match=r"não conhece \['sensibilidade'\]"):
+        _pede(_servidor(tmp_path), "mira.set", uniq=P2, sensibilidade=12)
+    assert not loader.load_profile("Ensaio").controllers
 
 
 def test_o_inverter_apaga_o_veredito_que_ele_acabou_de_mudar(
@@ -304,28 +304,3 @@ def test_o_inverter_apaga_o_veredito_que_ele_acabou_de_mudar(
     estados["aabbcc000002"] = {"estado": "bateu"}
     asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade_h": 7}))
     assert estados["aabbcc000002"] == {"estado": "bateu"}, "só o inverter muda o sentido"
-
-
-def test_os_gestos_pedem_pelo_controle_certo() -> None:
-    import calibrar
-    import pacotes.a11_calibrar_sensores as a11
-
-    pedidos: list[tuple[str, dict[str, Any]]] = []
-
-    class _Ponte:
-        def __init__(self, status: str) -> None:
-            self.status = status
-
-        def resultado(self, metodo: str, **params: Any) -> dict[str, Any]:
-            pedidos.append((metodo, params))
-            return {"status": self.status}
-
-    a11.calibrar_sinal(None, {"uniq": P3}, _Ponte("medindo"))  # type: ignore[arg-type]
-    a11.calibrar_rampa(None, {"uniq": P4, "pedido": "comecar"},  # type: ignore[arg-type]
-                       _Ponte("subindo"))
-    assert pedidos == [("motion.sinal", {"uniq": P3}),
-                       ("motion.rampa", {"uniq": P4, "pedido": "comecar"})]
-    for status, frase in calibrar.RECUSAS_DA_RAMPA.items():
-        with pytest.raises(RuntimeError, match=frase):
-            a11.calibrar_rampa(None, {"uniq": P4, "pedido": "comecar"},  # type: ignore[arg-type]
-                               _Ponte(status))

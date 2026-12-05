@@ -114,52 +114,8 @@ def _a_pagina_tem_a_mira() -> bool:
     return _TEM_A_MIRA
 
 
-_OPCAO_PUBLICADA: list[str | None] = []
-
-
-def _opcao_da_pagina() -> str | None:
-    """O desenho novo que a página PUBLICADA traz, `a` ou `b`; `None` no desenho de antes."""
-    if not _OPCAO_PUBLICADA:
-        from hefesto_dualsense4unix.interface import onde
-
-        try:
-            doc = onde.pagina(PAGINA, publicado=True).read_text(encoding="utf-8")
-        except OSError:
-            doc = ""
-        if 'data-gesto="mira-sensibilidade-h"' not in doc:
-            _OPCAO_PUBLICADA.append(None)
-        else:
-            _OPCAO_PUBLICADA.append("b" if 'id="v-sinal"' in doc else "a")
-    return _OPCAO_PUBLICADA[0]
-
-
-def _campos_do_desenho_novo(b: dict[str, Any], entrada: dict[str, Any]) -> dict[str, Any]:
-    """Os dois eixos, o início do analógico, a velocidade e os dois passos."""
-    campos: dict[str, Any] = {}
-    for campo, chave in (("mira-sensibilidade-h", "sensibilidade_h"),
-                         ("mira-sensibilidade-v", "sensibilidade_v")):
-        valor = b.get(chave)
-        ha = isinstance(valor, int) and not isinstance(valor, bool)
-        if ha:
-            campos[campo] = str(valor)
-        campos[f"{campo}-num"] = str(valor) if ha else calibrar.SEM_LEITURA
-    piso, velocidade = b.get("piso"), b.get("velocidade_do_jogo")
-    if isinstance(piso, (int, float)) and not isinstance(piso, bool):
-        campos["mira-inicio"] = campos["mira-inicio-num"] = str(round(piso * 100))
-    if isinstance(velocidade, (int, float)) and not isinstance(velocidade, bool):
-        campos["mira-velocidade"] = campos["mira-velocidade-num"] = str(round(velocidade))
-    sinal = entrada.get("sinal")
-    estado = sinal.get("estado") if isinstance(sinal, dict) else None
-    campos["sinal-estado"] = (estado if estado in calibrar.ESTADOS_DO_SINAL
-                              else calibrar.SINAL_NAO_MEDIDO)
-    rampa = entrada.get("rampa")
-    subindo = isinstance(rampa, dict) and rampa.get("subindo") is True
-    campos["rampa-estado"] = calibrar.RAMPA_SUBINDO if subindo else calibrar.RAMPA_PARADA
-    return campos
-
-
 def _campos_da_mira(entrada: dict[str, Any]) -> dict[str, Any]:
-    """A posição dos dois deslizantes e os dois números, pelo bloco `mira`.
+    """A posição dos três deslizantes e os três números, pelo bloco `mira`.
 
     O bloco é o que o `daemon.state_full` publica por controle
     (`ipc_handlers._merge_mira`) — os números que o tique DESTE controle usa.
@@ -169,8 +125,8 @@ def _campos_da_mira(entrada: dict[str, Any]) -> dict[str, Any]:
     bloco = entrada.get("mira")
     b: dict[str, Any] = bloco if isinstance(bloco, dict) else {}
     campos: dict[str, Any] = {}
-    for campo, chave in (("mira-sensibilidade", "sensibilidade"),
-                         ("mira-tremor", "zona_morta_graus_s")):
+    deslizantes = [(gesto, chave) for gesto, _rotulo, chave, _dica in calibrar.EIXOS_DA_MIRA]
+    for campo, chave in (*deslizantes, ("mira-tremor", "zona_morta_graus_s")):
         valor = b.get(chave)
         if isinstance(valor, (int, float)) and not isinstance(valor, bool):
             campos[campo] = str(round(valor))
@@ -188,12 +144,10 @@ def _campos_da_mira(entrada: dict[str, Any]) -> dict[str, Any]:
         valor = b.get(chave)
         campos[f"mira-inverter-{qual}"] = _selo_do_sensor(
             valor if isinstance(valor, bool) else None)
-    if _opcao_da_pagina() is not None:
-        campos.update(_campos_do_desenho_novo(b, entrada))
     return campos
 
 
-CHAVES_DOS_AJUSTES = ("sensibilidade", "zona_morta_graus_s", "gatilho",
+CHAVES_DOS_AJUSTES = ("sensibilidade_h", "sensibilidade_v", "zona_morta_graus_s", "gatilho",
                       "inverter_horizontal", "inverter_vertical")
 
 
@@ -201,13 +155,14 @@ def bloco_de_nascenca(ligada: bool = True) -> dict[str, Any]:
     """O bloco `mira` de um controle com os ajustes de nascença; `ligada` é só o chip.
 
     É o bloco que a cena dos geradores (06, 08 e 10) carrega: os números de nascença da
-    Calibrar (`calibrar.SENSIBILIDADE`, `calibrar.TREMOR`), o «Sempre» e nenhum lado invertido.
+    Calibrar (`calibrar.EIXO_DA_MIRA`, `calibrar.TREMOR`), o «Sempre» e nenhum lado invertido.
     A cena não digita número: lê o mesmo dono que o produto.
     """
     from hefesto_dualsense4unix.core import roteador_de_movimento as rot
 
     return {"ligada": ligada, "virtual": ligada, "lado": rot.DESTINO_ANALOGICO_DIREITO,
-            "sensibilidade": calibrar.SENSIBILIDADE[2],
+            "sensibilidade_h": calibrar.EIXO_DA_MIRA[2],
+            "sensibilidade_v": calibrar.EIXO_DA_MIRA[2],
             "zona_morta_graus_s": calibrar.TREMOR[2], "gatilho": None,
             "inverter_horizontal": False, "inverter_vertical": False}
 
@@ -246,16 +201,18 @@ def resumo_da_mira(bloco: Any, curto: bool = False) -> str | None:
     segue sendo o lugar de MUDAR.
 
     `curto` é o que cabe num cartão estreito: só os valores, na ordem da Calibrar
-    (`6 • 3 graus/s • Sempre`). O inteiro leva o rótulo de cada um e os lados invertidos
-    (`dica` de quem tem a frase de sobra). Sem o bloco, `None`: a tela não inventa número.
+    (`4 • 4 • 3 graus/s • Sempre`). O inteiro leva o rótulo de cada um, os dois eixos com as
+    palavras das barras, e os lados invertidos. Sem o bloco, `None`: a tela não inventa número.
     """
     if not isinstance(bloco, dict) or not any(k in bloco for k in CHAVES_DOS_AJUSTES):
         return None
-    anda = _numero(bloco.get("sensibilidade"))
+    eixos = [(rotulo, _numero(bloco.get(chave)))
+             for _gesto, rotulo, chave, _dica in calibrar.EIXOS_DA_MIRA]
     tremor = f"{_numero(bloco.get('zona_morta_graus_s'))} {calibrar.UNIDADE_DO_TREMOR}"
     segurar = _o_segurar(bloco)
     if curto:
-        return f"{anda}{PONTO}{tremor}{PONTO}{segurar}"
+        return PONTO.join([*(n for _r, n in eixos), tremor, segurar])
+    anda = ", ".join(f"{rotulo[0].lower()}{rotulo[1:]} {n}" for rotulo, n in eixos)
     partes = [f"{calibrar.ROTULO_SENSIBILIDADE}: {anda}",
               f"{calibrar.ROTULO_TREMOR}: {tremor}",
               f"{calibrar.ROTULO_SEGURAR}: {segurar}"]
@@ -347,10 +304,9 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     nomes = nomes_de_quem_joga()
     com_quem = [{**item, "quem": quem_joga_com_o_numero(
         nomes, str(item.get("uniq") or ""), item.get("jogador"))} for item in ctx.mesa]
-    opcao = _opcao_da_pagina()
-    blocos = {BLOCO_DOS_CONTROLES: calibrar.controles(com_quem, opcao)}
+    blocos = {BLOCO_DOS_CONTROLES: calibrar.controles(com_quem)}
     if tem_a_mira:
-        blocos[BLOCO_DAS_MIRAS] = calibrar.miras(com_quem, opcao)
+        blocos[BLOCO_DAS_MIRAS] = calibrar.miras(com_quem)
     return {
         "blocos": blocos,
         "quantos": _a_conta_ou_a_falha(com_quem, colunas),
@@ -391,17 +347,6 @@ def _numero_do_deslizante(o: dict[str, Any], nome: str, faixa: tuple[int, int, i
     return n
 
 
-@gesto(PAGINA, "mira-sensibilidade", grava="mira_set_detalhado")
-def mira_sensibilidade(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«O quanto um gesto anda» — a sensibilidade da mira DESTE controle."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("mira-sensibilidade: o clique não disse em qual controle")
-    n = _numero_do_deslizante(o, "mira-sensibilidade", calibrar.SENSIBILIDADE)
-    if n is not None:
-        _pedir_a_mira(p, uniq, sensibilidade=n)
-
-
 def _o_eixo(o: dict[str, Any], p: Any, nome: str, campo: str) -> None:
     uniq = _uniq(o)
     if not uniq:
@@ -413,36 +358,14 @@ def _o_eixo(o: dict[str, Any], p: Any, nome: str, campo: str) -> None:
 
 @gesto(PAGINA, "mira-sensibilidade-h", grava="mira_set_detalhado")
 def mira_sensibilidade_h(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Horizontal» — a sensibilidade do eixo horizontal DESTE controle; 0 desliga o eixo."""
+    """«Esquerda e direita»: o quanto o gesto anda para os lados; 0 desliga o eixo."""
     _o_eixo(o, p, "mira-sensibilidade-h", "sensibilidade_h")
 
 
 @gesto(PAGINA, "mira-sensibilidade-v", grava="mira_set_detalhado")
 def mira_sensibilidade_v(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Vertical» — a sensibilidade do eixo vertical DESTE controle; 0 desliga o eixo."""
+    """«Cima e baixo»: o quanto o gesto anda na vertical; 0 desliga o eixo."""
     _o_eixo(o, p, "mira-sensibilidade-v", "sensibilidade_v")
-
-
-@gesto(PAGINA, "mira-inicio", grava="mira_set_detalhado")
-def mira_inicio(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Início do analógico» — o `piso` DESTE controle, em porcentos na tela."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("mira-inicio: o clique não disse em qual controle")
-    n = _numero_do_deslizante(o, "mira-inicio", calibrar.INICIO)
-    if n is not None:
-        _pedir_a_mira(p, uniq, piso=n / 100)
-
-
-@gesto(PAGINA, "mira-velocidade", grava="mira_set_detalhado")
-def mira_velocidade(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """«Velocidade do jogo» — a câmera do jogo com o analógico no fim, DESTE controle."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("mira-velocidade: o clique não disse em qual controle")
-    n = _numero_do_deslizante(o, "mira-velocidade", calibrar.VELOCIDADE)
-    if n is not None:
-        _pedir_a_mira(p, uniq, velocidade_do_jogo=float(n))
 
 
 @gesto(PAGINA, "mira-tremor", grava="mira_set_detalhado")
@@ -509,32 +432,3 @@ def calibrar_comecar(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
         if not isinstance(resposta, dict) or resposta.get("status") != calibrar.ZERO_MEDINDO:
             raise RuntimeError(
                 "a medida não começou: ou o Hefesto parou, ou este controle se desligou")
-
-
-@gesto(PAGINA, "calibrar-sinal")
-def calibrar_sinal(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O passo do sinal: confere o gesto guiado DESTE controle, sem gravar nada."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("calibrar-sinal: o clique não disse em qual controle")
-    resposta = p.resultado("motion.sinal", uniq=uniq)
-    if not isinstance(resposta, dict) or resposta.get("status") != calibrar.ZERO_MEDINDO:
-        raise RuntimeError(
-            "a medida não começou: ou o Hefesto parou, ou este controle se desligou")
-
-
-@gesto(PAGINA, "calibrar-rampa", grava="motion.rampa")
-def calibrar_rampa(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
-    """O passo do início do analógico: começa a rampa ou diz que a câmera andou."""
-    uniq = _uniq(o)
-    if not uniq:
-        raise ValueError("calibrar-rampa: o clique não disse em qual controle")
-    pedido = str(o.get("pedido") or "")
-    resposta = p.resultado("motion.rampa", uniq=uniq, pedido=pedido)
-    status = resposta.get("status") if isinstance(resposta, dict) else None
-    frase = calibrar.RECUSAS_DA_RAMPA.get(str(status))
-    if frase:
-        raise RuntimeError(frase)
-    if status not in ("subindo", "parada", "ok"):
-        raise RuntimeError(
-            "a rampa não respondeu: ou o Hefesto parou, ou este controle se desligou")

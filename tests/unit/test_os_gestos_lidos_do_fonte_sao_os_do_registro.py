@@ -55,7 +55,7 @@ def test_os_gestos_por_constante_estao_na_leitura() -> None:
     (`GESTO_DO_APELIDO`) e por atributo de módulo importado (`desenho.ADICIONAR`)."""
     lidos, _sem_texto = regua.registro_do_fonte()
     for par in (
-        ("calibrar-sensores.html", "mira-sensibilidade"),
+        ("calibrar-sensores.html", "mira-sensibilidade-h"),
         ("08-conexoes.html", "adaptador-renomear"),
         ("07-lancadores.html", "adicionar-lancador"),
     ):

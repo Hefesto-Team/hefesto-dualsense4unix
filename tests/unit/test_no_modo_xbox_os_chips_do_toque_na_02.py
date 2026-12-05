@@ -56,11 +56,11 @@ def test_os_chamadores_de_hoje_mandam_o_mesmo_corpo(
 
     pedidos = _ponte_que_anota(monkeypatch)
     ipc_bridge.mira_set_detalhado(ligada=True, uniq=_P1)
-    ipc_bridge.mira_set_detalhado(sensibilidade=9, uniq=_P1)
+    ipc_bridge.mira_set_detalhado(sensibilidade_h=9, uniq=_P1)
     assert ipc_bridge.mira_set_detalhado(uniq=_P1) is None
     assert pedidos == [
         ("mira.set", {"ligada": True, "uniq": _P1}),
-        ("mira.set", {"sensibilidade": 9, "uniq": _P1}),
+        ("mira.set", {"sensibilidade_h": 9, "uniq": _P1}),
     ]
     padrao = inspect.signature(ipc_bridge.mira_set_detalhado).parameters
     assert "inclinacao" not in padrao
