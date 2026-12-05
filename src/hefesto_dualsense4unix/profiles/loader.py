@@ -2053,20 +2053,44 @@ def _perfis_do_jogo(directory: Path, appid: str) -> list[str]:
     return achados
 
 
-def _a_ponte_entra_no_perfil_do_jogo(
-    arquivo: str, appid: str, directory: Path, modo: dict[str, object]
+def _o_que_barra_no_perfil(
+    arquivo: str, appid: str, dados: dict[str, object] | None
 ) -> PonteDaComunidade | None:
-    """Põe o `mode` no perfil de fábrica do jogo; devolve o desfecho que barra, ou `None`."""
+    """O desfecho que barra a comunidade no perfil do jogo; `None` quando o perfil a aceita."""
+    if dados is None:
+        return PonteDaComunidade(appid, "ja_tem_perfil", arquivo, "o arquivo não se lê")
+    if dados.get("mode") is not None or dados.get("ponte") is not None:
+        return PonteDaComunidade(appid, "ja_tem_ponte", arquivo)
+    if not _o_perfil_so_tem_o_que_a_semeadura_escreveu(dados):
+        return PonteDaComunidade(appid, "ja_tem_perfil", arquivo)
+    return None
+
+
+def o_que_barra_a_comunidade(appid: str, dest_dir: Path | None = None) -> PonteDaComunidade | None:
+    """O desfecho que barra o perfil de fora neste jogo, só lendo o disco; `None` quando ele cabe.
+
+    Quem busca na rede pergunta antes: o jogo com perfil próprio ou com ponte daqui não baixa nada.
+    """
+    directory = dest_dir if dest_dir is not None else profiles_dir()
+    donos = _perfis_do_jogo(directory, appid) if directory.is_dir() else []
+    if len(donos) > 1:
+        return PonteDaComunidade(appid, "ja_tem_perfil", donos[0], "mais de um perfil casa")
+    if not donos:
+        return None
+    return _o_que_barra_no_perfil(donos[0], appid, _dados_crus_do_perfil(directory / donos[0]))
+
+
+def _a_ponte_entra_no_perfil_do_jogo(
+    arquivo: str, appid: str, directory: Path, trazido: dict[str, object]
+) -> PonteDaComunidade | None:
+    """Põe o que a comunidade traz no perfil de fábrica do jogo; devolve o que barra, ou `None`."""
     path = directory / arquivo
     with _anota_o_perfil(path), FileLock(str(_lock_path(path))):
         dados = _dados_crus_do_perfil(path)
-        if dados is None:
-            return PonteDaComunidade(appid, "ja_tem_perfil", arquivo, "o arquivo não se lê")
-        if dados.get("mode") is not None or dados.get("ponte") is not None:
-            return PonteDaComunidade(appid, "ja_tem_ponte", arquivo)
-        if not _o_perfil_so_tem_o_que_a_semeadura_escreveu(dados):
-            return PonteDaComunidade(appid, "ja_tem_perfil", arquivo)
-        novo = {**dados, "mode": modo}
+        barrado = _o_que_barra_no_perfil(arquivo, appid, dados)
+        if barrado is not None or dados is None:
+            return barrado
+        novo = {**dados, **trazido}
         try:
             Profile.model_validate(novo)
             _arquivar_versao(path.stem, path.read_bytes(), raiz=directory)
@@ -2091,56 +2115,85 @@ def _nome_livre_na_pasta(base: str, directory: Path) -> str:
     return candidato
 
 
+SECOES_DA_COMUNIDADE: tuple[str, ...] = ("triggers", "remapeamento", "movimento")
+
+
+def _o_que_a_comunidade_traz(dados: dict[str, Any]) -> dict[str, object]:
+    """O `mode` da ponte e as seções de jogo (gatilho, troca de botões, mira) fora do molde."""
+    perfil = Profile.model_validate(dados)
+    payload = _payload_do_perfil(perfil)
+    molde = _payload_do_perfil(Profile(name=perfil.name, match=perfil.match))
+    trazido = {k: payload[k] for k in SECOES_DA_COMUNIDADE
+               if k in payload and payload[k] != molde.get(k)}
+    ponte = ponte_da_comunidade(dados)
+    if ponte is not None:
+        trazido["mode"] = ProfileModeConfig(
+            kind=ponte.kind, gamepad_flavor=ponte.gamepad_flavor
+        ).model_dump(mode="json")
+    return trazido
+
+
+def _nome_do_jogo_daqui(appid: str, de_fora: str, home: Path | None) -> str:
+    """O nome que a biblioteca daqui dá ao appid; o de fora só para o jogo fora da biblioteca."""
+    from hefesto_dualsense4unix.integrations.steam_launch_options import nome_do_appid
+
+    try:
+        return nome_do_appid(appid, home) or de_fora
+    except OSError:
+        return de_fora
+
+
 def aplicar_a_ponte_da_comunidade(
-    dados: object, dest_dir: Path | None = None
+    dados: object, dest_dir: Path | None = None, *, home: Path | None = None
 ) -> PonteDaComunidade:
-    """Leva ao jogo a ponte da comunidade SÓ quando o jogo não tem ponte aqui.
+    """Leva ao jogo o perfil da comunidade SÓ quando o jogo não tem escolha aqui.
 
     D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA. Jogo sem
-    perfil ganha um de jogo com o `mode`; o de fábrica ganha o `mode`; `mode`, `ponte` locais e
-    perfil mexido ficam como estão. O carimbo `ponte` não se grava: diz «confirmada AQUI».
+    perfil ganha um de jogo, com o nome que a biblioteca daqui conhece; o de fábrica ganha o que
+    vem: o `mode` da ponte e as :data:`SECOES_DA_COMUNIDADE`. `mode`, `ponte` locais e perfil
+    mexido ficam como estão. O carimbo `ponte` não se grava: diz «confirmada AQUI».
     """
     frase = recusa_do_perfil_da_comunidade(dados)
     if frase is not None or not isinstance(dados, dict):
         return PonteDaComunidade(_appid_ou_vazio(dados), "recusada", motivo=frase or "")
     appid = appid_do_perfil_da_comunidade(dados) or ""
-    ponte = ponte_da_comunidade(dados)
-    if ponte is None:
+    trazido = _o_que_a_comunidade_traz(dados)
+    if not trazido:
         return PonteDaComunidade(appid, "sem_ponte")
+    ponte = ponte_da_comunidade(dados)
+    steam_input = ponte is not None and ponte.steam_input
     directory = dest_dir if dest_dir is not None else profiles_dir(ensure=True)
     directory.mkdir(parents=True, exist_ok=True)
-    modo = ProfileModeConfig(
-        kind=ponte.kind, gamepad_flavor=ponte.gamepad_flavor
-    ).model_dump(mode="json")
     with _anota_a_escrita(directory), FileLock(str(_lock_path(_caminho_da_marca(directory)))):
         donos = _perfis_do_jogo(directory, appid)
         if len(donos) > 1:
             return PonteDaComunidade(appid, "ja_tem_perfil", donos[0], "mais de um perfil casa")
         dono = donos[0] if donos else None
         if dono is not None:
-            barrado = _a_ponte_entra_no_perfil_do_jogo(dono, appid, directory, modo)
+            barrado = _a_ponte_entra_no_perfil_do_jogo(dono, appid, directory, trazido)
             if barrado is not None:
                 return barrado
             logger.info("ponte_da_comunidade_aplicada", appid=appid, arquivo=dono)
-            return PonteDaComunidade(appid, "aplicada", dono, steam_input=ponte.steam_input)
-        nome = _nome_livre_na_pasta(str(dados.get("name") or ""), directory)
+            return PonteDaComunidade(appid, "aplicada", dono, steam_input=steam_input)
+        nome = _nome_livre_na_pasta(
+            _nome_do_jogo_daqui(appid, str(dados.get("name") or ""), home), directory)
         if not nome:
             return PonteDaComunidade(appid, "recusada", motivo="o nome do jogo não vira arquivo")
         perfil = Profile(
             name=nome,
             match=MatchCriteria(window_class=[f"steam_app_{appid}"]),
             priority=PRIORIDADE_DO_PERFIL_DE_JOGO,
-            mode=ProfileModeConfig.model_validate(modo),
             criado_em=_agora_local(),
         )
         payload = _payload_do_perfil(perfil)
-        enxuto = {k: payload[k] for k in (*CHAVES_DO_PERFIL_DE_JOGO, *CHAVES_DAS_DATAS, "mode")
-                  if k in payload}
+        enxuto = {**{k: payload[k] for k in (*CHAVES_DO_PERFIL_DE_JOGO, *CHAVES_DAS_DATAS)
+                     if k in payload}, **trazido}
+        Profile.model_validate(enxuto)
         arquivo = f"{slugify(nome)}.json"
         if not _gravar_sem_pisar(directory / arquivo, enxuto):
             return PonteDaComunidade(appid, "ja_tem_perfil", arquivo, "o nome foi tomado")
     logger.info("ponte_da_comunidade_aplicada", appid=appid, arquivo=arquivo, criado=True)
-    return PonteDaComunidade(appid, "criada", arquivo, steam_input=ponte.steam_input)
+    return PonteDaComunidade(appid, "criada", arquivo, steam_input=steam_input)
 
 
 def _appid_ou_vazio(dados: object) -> str:
@@ -3370,6 +3423,7 @@ __all__ = [
     "o_mudo_do_microfone_vai_para_o_controle",
     "o_perfil_de_fora_do_jogo",
     "o_personalizado_vira_freestyle",
+    "o_que_barra_a_comunidade",
     "os_gemeos_ganham_nome_proprio",
     "perfil_do_cru",
     "perfil_do_molde",
@@ -3383,5 +3437,4 @@ __all__ = [
     "save_profile",
     "seed_default_presets",
     "semear_perfis_dos_jogos",
-    "todo_perfil_no_formato_da_aba_jogar",
-]
+    "todo_perfil_no_formato_da_aba_jogar",]
