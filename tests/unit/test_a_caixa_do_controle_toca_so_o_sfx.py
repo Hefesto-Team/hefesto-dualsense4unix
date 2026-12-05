@@ -1,14 +1,12 @@
 """A caixa do controle toca só o SFX, e o corpo sente o som inteiro.
 
-Sprint A-CAIXA-DO-CONTROLE-TOCA-SO-O-SFX-01. O sinal é o da medida de 14/11/2026:
-um acorde sustentado (lá, dó# e mi, sete harmônicos) e cliques de ruído de 4 ms em
-instantes IRREGULARES (um clique periódico seria «música» para qualquer régua de
-ritmo). Na saída da caixa o acorde cai 20 dB ou mais e os cliques ficam a menos de
-3 dB, no cabo (48 kHz) e no rádio (45 kHz), de um a quatro controles.
+Sprint A-CAIXA-DO-CONTROLE-TOCA-SO-O-SFX-01. O sinal é o da medida de 14/11/2026: um acorde
+sustentado (lá, dó# e mi, sete harmônicos) e cliques de ruído de 4 ms em instantes irregulares.
+Na saída da caixa o acorde cai 20 dB ou mais e os cliques ficam a menos de 3 dB, no cabo
+(48 kHz) e no rádio (45 kHz), de um a quatro controles.
 
-MORDIDAS (cada uma reprova pelo menos um teste daqui): arrancar o separador da
-bomba do rádio; devolver o ``module-loopback`` da saída no cabo com a chave ligada;
-tirar a porta (só o HPSS) ou o HPSS (só a porta) da máscara.
+MORDIDAS: arrancar o separador da bomba do rádio; devolver o ``module-loopback`` da saída no cabo
+com a chave ligada; tirar a porta ou o HPSS da máscara; o ``SO_EFEITOS_DE_FABRICA`` falso.
 """
 
 from __future__ import annotations
@@ -578,11 +576,6 @@ class _CaixaDeMentira:
 
 
 @pytest.fixture
-def chave_ligada(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mod, "SO_EFEITOS_DE_FABRICA", True)
-
-
-@pytest.fixture
 def servidor(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> _Servidor:
     servidor = _Servidor()
     _CaixaDeMentira.vivas = []
@@ -621,7 +614,7 @@ MESAS = {
 
 @pytest.mark.parametrize("arranjo", list(MESAS.values()), ids=list(MESAS))
 def test_na_mesa_misturada_cada_cabo_toca_pela_caixa_separada_e_cada_chave_e_do_seu(
-    servidor: _Servidor, chave_ligada: None, arranjo: str
+    servidor: _Servidor, arranjo: str
 ) -> None:
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [])
     ger = mod.GerenciadorDeNosDeSom(
@@ -738,17 +731,18 @@ def test_sem_numpy_a_rota_segue_sem_a_chave(monkeypatch: pytest.MonkeyPatch) -> 
     assert af.separador_da_caixa(TAXA_DO_RADIO, True) is None
 
 
-def test_a_chave_e_de_cada_controle_e_nasce_desligada_ate_ter_lugar_na_tela() -> None:
+def test_a_chave_e_de_cada_controle_e_nasce_ligada_nos_canais_nativos() -> None:
+    """D-0512-OS-CANAIS-NATIVOS-TOCAM-SO-OS-EFEITOS-NO-CONTROLE: sem escolha, a caixa separa."""
     sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: [])
     sub._acordar_a_volta = lambda *_a: None  # type: ignore[method-assign]
-    assert mod.SO_EFEITOS_DE_FABRICA is False
-    for uniq in CONTROLES:
-        assert sub.so_efeitos(uniq) is False
-    for uniq in CONTROLES:
-        sub.escolher_so_efeitos(uniq, True)
+    assert [sub.so_efeitos(u) for u in CONTROLES] == [True] * 4, (
+        "«Canais sonoros nativos - Padrão» promete só os efeitos do jogo no controle"
+    )
     sub.escolher_so_efeitos(CONTROLES[2], False)
     assert [sub.so_efeitos(u) for u in CONTROLES] == [True, True, False, True]
     assert sub.so_efeitos(CONTROLES[2].upper().replace(":", "")) is False
+    sub.escolher_so_efeitos(CONTROLES[2], True)
+    assert [sub.so_efeitos(u) for u in CONTROLES] == [True] * 4
     assert sub.escolher_so_efeitos("", True) is False
 
 
@@ -786,7 +780,7 @@ class _GerenciadorQueSoOuve:
 
 
 def test_cada_ponte_do_radio_leva_a_chave_viva_do_seu_controle(
-    monkeypatch: pytest.MonkeyPatch, chave_ligada: None
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
     from tests.unit.o_alto_falante_que_toca import todo_alto_falante_toca
@@ -821,8 +815,12 @@ def test_cada_ponte_do_radio_leva_a_chave_viva_do_seu_controle(
 
 @pytest.mark.parametrize("arranjo", list(MESAS.values()), ids=list(MESAS))
 def test_quem_pediu_o_som_inteiro_do_pc_no_controle_fica_sem_o_separador(
-    servidor: _Servidor, monkeypatch: pytest.MonkeyPatch, chave_ligada: None, arranjo: str
+    servidor: _Servidor, monkeypatch: pytest.MonkeyPatch, arranjo: str
 ) -> None:
+    """D-0512-OS-CANAIS-NATIVOS-TOCAM-SO-OS-EFEITOS-NO-CONTROLE: o «+ PC» e o «apenas no DualSense».
+
+    Os dois prometem o som do PC no controle: a caixa toca inteiro.
+    """
     transportes = {
         u: ("usb" if letra == "c" else "bluetooth")
         for u, letra in zip(CONTROLES, arranjo, strict=True)
