@@ -231,6 +231,21 @@ def test_o_jogo_que_a_comunidade_nao_tem_fica_como_esta(casa: dict[str, Any]) ->
     assert repo.pedidos == [pc.ARQUIVO_DO_INDICE, pc.ARQUIVO_DA_ASSINATURA]
 
 
+def test_a_busca_nao_guarda_o_que_baixou(
+    casa: dict[str, Any], tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-1911-O-QUE-O-HEFESTO-BAIXA-TEM-DONO-E-PRAZO: o índice e o perfil vivem só no gesto."""
+    for var in ("XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+        monkeypatch.setenv(var, str(tmp_path / var.lower()))
+    def arquivos() -> set[str]:
+        return {p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file()}
+
+    antes = arquivos()
+    busca = _buscar(casa, Repositorio().baixar)
+    novos = arquivos() - antes - {f"profiles/{busca.arquivo}"}
+    assert novos <= {"profiles/.perfis_de_jogo_semeados.lock"}, novos
+
+
 def test_a_busca_so_baixa_do_repositorio_das_receitas() -> None:
     with pytest.raises(ValueError):
         pc.baixar_da_internet("https://example.invalid/indice.json", 10)

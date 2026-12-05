@@ -96,7 +96,10 @@ def test_a_recusa_do_manifesto_grava_o_commit_e_o_motivo(
 def test_tres_voltas_do_supervisor_clonam_uma_vez(
     lar: Lugares, remoto: Path, clones: list[str]
 ) -> None:
-    """D-2911-A-VERSAO-RECUSADA-NAO-SE-BAIXA-DE-NOVO: a segunda volta não clona."""
+    """D-2911-A-VERSAO-RECUSADA-NAO-SE-BAIXA-DE-NOVO: a segunda volta não clona.
+
+    D-1911-O-QUE-O-HEFESTO-BAIXA-TEM-DONO-E-PRAZO.
+    """
     _instalar_ligada(lar, remoto, intervalo_da_atualizacao_s=0.0)
     antes = len(clones)
     _publicar(remoto, "0.2.0", **_DO_FUTURO)

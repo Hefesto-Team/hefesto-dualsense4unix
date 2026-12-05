@@ -143,7 +143,8 @@ def test_apagar_tira_do_disco_so_a_sobra_e_nao_deixa_lixeira(
         steam: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """De vez: a pasta some, o pino, o decoy da Valve e o resto ficam, e nada vai à lixeira.
 
-    Prova da D-1610-O-FIXAR-PROTON-APAGA-DE-VEZ-AS-SOBRAS.
+    Prova da D-1610-O-FIXAR-PROTON-APAGA-DE-VEZ-AS-SOBRAS e da
+    D-1911-O-QUE-O-HEFESTO-BAIXA-TEM-DONO-E-PRAZO.
     """
     raiz = steam / ".steam" / "steam"
     valve = raiz / "steamapps" / "common" / "Proton 9.0"
