@@ -107,13 +107,13 @@ def test_a_pagina_de_perfis_diz_o_que_vira_a_mascara_de_um_perfil_antigo() -> No
 
 
 def test_o_hotkeys_md_diz_quem_move_o_cursor_como_o_codigo_e_a_tela() -> None:
-    """Na Navegação o clique e o cursor seguem só do P1 (`mouse.py`), as teclas de todos, e a
-    página não cita rótulo que a aba Navegação perdeu."""
+    """Na Navegação todo controle move o mesmo cursor, rola e clica (`mouse.py`), as teclas
+    valem em todos, e a página não cita rótulo que a aba Navegação perdeu."""
     codigo = re.sub(r"\s+", " ", MOUSE.read_text(encoding="utf-8"))
-    assert "O clique, o cursor e os botões que o ajuste prende ao cursor seguem só do P1" in codigo
+    assert "todo controle move o mesmo cursor, rola e clica" in codigo
     texto = re.sub(r"\s+", " ", HOTKEYS.read_text(encoding="utf-8"))
-    assert "ele e o clique andam pelo controle do jogador 1" in texto
-    assert "as teclas da aba Navegação valem em todos os controles" in texto
+    assert "o cursor do PC continua um só, e todo controle o move, rola e clica" in texto
+    assert "as teclas da aba Navegação também valem em todos os controles" in texto
     navegacao = re.sub(r"<[^>]+>", " ", NAVEGACAO.read_text(encoding="utf-8"))
     for rotulo in re.findall(r"«([^»]+)» na aba\s+Navegação", texto):
         assert rotulo in navegacao, f"o hotkeys.md cita «{rotulo}», que a aba Navegação não mostra"

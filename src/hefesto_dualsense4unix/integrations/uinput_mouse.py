@@ -55,7 +55,7 @@ import functools
 import math
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, TypeVar, cast
 
@@ -307,6 +307,7 @@ class UinputMouseDevice:
     _andou: bool = False
     _ultimo_movimento: float = -math.inf
     _ultimo_dispatch: float = -math.inf
+    _rolam: frozenset[int] = field(default_factory=frozenset)
     _escolha_do_mouse: dict[str, str] = field(default_factory=dict)
     _mudos: frozenset[str] = field(default_factory=frozenset)
     _cedidos: frozenset[str] = field(default_factory=frozenset)
@@ -409,36 +410,8 @@ class UinputMouseDevice:
         do_mouse: dict[str, str] | None,
         calados: frozenset[str] | None = None,
     ) -> None:
-        """Troca o que os botões fazem NESTE device. `None` volta ao de fábrica.
-
-        FEAT-ACOES-DE-BOTAO-01 (01/09/2026). `do_mouse` é a primeira sacola do
-        `core/acoes_de_botao.resolver()` — botão -> `BTN_*` —, e é o perfil que
-        a decide. Sem chamada, o device segue com os três mapas de fábrica, que
-        é o comportamento de sempre.
-
-        OS TRÊS MAPAS SÃO RECONSTRUÍDOS DO ZERO a cada chamada, e não remendados:
-        um `update()` deixaria vivo o botão que a escolha ANTERIOR tinha posto e
-        a nova tirou — o perfil trocaria de dono e o botão continuaria clicando.
-
-        UM BOTÃO ESTÁ EM UM MAPA SÓ. `BTN_*` é do mouse; `KEY_*` do d-pad e do
-        tap continuam vindo do padrão, porque quem os troca é o teclado virtual
-        (a segunda sacola do `resolver`), e não este device. Pôr a mesma tecla
-        nos dois faria o botão emitir duas vezes.
-
-        `calados` É A SEGUNDA SACOLA QUE FALTAVA — 06/09/2026, ONDA3-MOTOR-01, e
-        a sacola nasce de um defeito medido: `do_mouse` **não distingue "não é do
-        mouse" de "foi calado"**. Um botão posto em `— Nada —` não entra
-        em `do_mouse` (o `resolver()` o pula de propósito), logo a subtração
-        acima não o alcançava e ele **voltava ao valor de fábrica**. Escapavam
-        SEIS dos vinte e dois — as quatro direções do d-pad, o Círculo e o
-        Quadrado —, e os outros dezesseis calavam porque os mapas que os
-        atendem são SUBSTITUÍDOS inteiros.
-
-        O usuário escolhia `— Nada —`, a tela confirmava, e o botão continuava fazendo
-        o que fazia: perda silenciosa de escolha do usuário. Quem monta a sacola é
-        `core/acoes_de_botao.botoes_calados()`; `None` aqui quer dizer "ninguém
-        informou", e é o contrato de antes byte a byte.
-        """
+        """Troca o que os botões fazem NESTE device (`None` volta ao de fábrica). Os três mapas se
+        refazem do zero, um botão fica num mapa só, e `calados` cala o botão em «— Nada —»."""
         self.soltar_o_que_segura()
         self._stick_carry_x = 0.0
         self._stick_carry_y = 0.0
@@ -551,6 +524,8 @@ class UinputMouseDevice:
         r2: int,
         buttons: frozenset[str],
         now: float | None = None,
+        maos: Sequence[tuple[int, int, int, int]] | None = None,
+        rolam: frozenset[int] = frozenset(),
     ) -> None:
         """Aplica um snapshot de estado no device virtual.
 
@@ -563,6 +538,9 @@ class UinputMouseDevice:
             buttons: conjunto canônico Hefesto - DualSense4Unix pressionado agora.
             now: timestamp monotônico opcional (injetável em testes). Default
                  usa `time.monotonic()`.
+            maos: os `(lx, ly, rx, ry)` de cada controle, que movem o mesmo cursor e somam; sem
+                 a lista, a mão é a de `lx`, `ly`, `rx` e `ry`.
+            rolam: as mãos (pelo índice) cujos eixos do cursor rolam; quando muda, o resto zera.
         """
         if self._device is None or self._uinput_mod is None:
             return
@@ -577,11 +555,21 @@ class UinputMouseDevice:
         self._emit_buttons(emulated)
         self._emit_dpad(buttons)
         self._emit_edge_keys(buttons)
-        pares = {EIXO_ESQUERDO: (lx, ly), EIXO_DIREITO: (rx, ry)}
-        if self._eixos_do_cursor:
-            self._emit_move([pares[e] for e in self._eixos_do_cursor], now)
-        if self._eixos_da_rolagem:
-            self._emit_scroll([pares[e] for e in self._eixos_da_rolagem], now)
+        if rolam != self._rolam:
+            self._rolam = rolam
+            self._stick_carry_x = self._stick_carry_y = 0.0
+            self._last_scroll_at = -math.inf
+        do_cursor: list[tuple[int, int]] = []
+        da_rolagem: list[tuple[int, int]] = []
+        for indice, (mx, my, nx, ny) in enumerate(maos or ((lx, ly, rx, ry),)):
+            pares = {EIXO_ESQUERDO: (mx, my), EIXO_DIREITO: (nx, ny)}
+            cursor = [pares[e] for e in self._eixos_do_cursor]
+            (da_rolagem if indice in rolam else do_cursor).extend(cursor)
+            da_rolagem.extend(pares[e] for e in self._eixos_da_rolagem)
+        if do_cursor:
+            self._emit_move(do_cursor, now)
+        if da_rolagem:
+            self._emit_scroll(da_rolagem, now)
         self._prev_edge_keys = frozenset(b for b in buttons if b in self._mapa_tap)
         if ajuste is not None and ajuste.permanencia_s > 0:
             self._conferir_a_permanencia(ajuste, now)
@@ -696,12 +684,7 @@ class UinputMouseDevice:
             self._device.syn()
 
     def _emit_edge_keys(self, buttons: frozenset[str]) -> None:
-        """Circle/Square como tap edge-triggered (FEAT-MOUSE-02).
-
-        Em cada transição False→True emite press+release imediatos da tecla
-        mapeada (KEY_ENTER/KEY_ESC). Hold do botão NÃO repete — só uma borda
-        de subida gera nova emissão.
-        """
+        """O Círculo e o Quadrado como toque: cada borda de subida aperta e solta a tecla."""
         u = self._uinput_mod
         edge_now = {b for b in buttons if b in self._mapa_tap}
         newly_pressed = edge_now - self._prev_edge_keys
@@ -720,16 +703,8 @@ class UinputMouseDevice:
     def _emit_move(
         self, pares: list[tuple[int, int]], now: float | None = None,
     ) -> None:
-        """Os sticks do cursor → REL_X/REL_Y (pipeline float, FEAT-MOUSE-CURSOR-FEEL-01).
-
-        `pares` traz o `(x, y)` de cada analógico em `__CURSOR__`; as velocidades somam.
-
-        Integra a velocidade-alvo (px/s de `_compute_move_px_per_sec`) pelo
-        período do tick (`1/poll_hz`) com carry fracionário: emite a parte
-        inteira e leva o resto ao próximo tick. `int()` trunca em direção ao
-        zero — simétrico para deltas negativos. Dentro da deadzone os carries
-        são zerados para o resíduo não vazar como drift ao voltar a mover.
-        """
+        """Os `(x, y)` que movem o cursor → REL_X/REL_Y: as velocidades somam e o resto da fração
+        vai ao tique seguinte; parado, o resto zera."""
         ajuste = self._ajuste
         vx = vy = 0.0
         for x, y in pares:

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 from typing import Any, ClassVar
-from unittest.mock import MagicMock
+from unittest.mock import ANY, MagicMock
 
 import pytest
 
@@ -195,7 +195,8 @@ class TestDispatchMouse:
         dispatch_mouse(daemon, state, buttons)
 
         mock_dev.dispatch.assert_called_once_with(
-            lx=128, ly=128, rx=128, ry=128, l2=0, r2=0, buttons=buttons
+            lx=128, ly=128, rx=128, ry=128, l2=0, r2=0, buttons=buttons,
+            maos=[(128, 128, 128, 128)], rolam=frozenset(), now=ANY,
         )
 
     def test_dispatch_noop_sem_device(self) -> None:
