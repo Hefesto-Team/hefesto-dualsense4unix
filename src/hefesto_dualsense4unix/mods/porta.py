@@ -2351,8 +2351,7 @@ class Porta:
         """O estado que a extensão devolve: a janela da extensão e a aba Conexões o mostram.
 
         Só com ``ler:acessorios.gesto`` ele vai ao barramento e liga os gestos do PS; com
-        ``publicar:acessorios.estado`` ele só se mostra, e os gestos ficam os de sempre. O
-        ``ligado`` que não é verdadeiro apaga as escritas lembradas para a janela.
+        ``publicar:acessorios.estado`` ele só se mostra, e os gestos ficam os de sempre.
         """
         assert con.sessao is not None
         if not con.sessao.permissoes & set(PERMISSOES_DO_ESTADO):
