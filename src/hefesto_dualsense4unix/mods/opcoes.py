@@ -76,14 +76,15 @@ def copia_da_extensao(mod_id: str, lugares: Lugares) -> Path:
 
 def deixar_a_copia(mod_id: str, lugares: Lugares, jogo: str | None = None,
                    manifesto: Manifesto | None = None) -> None:
-    """O ``opcoes.json`` da pessoa com o valor do ``jogo`` (sem ele, o de ``em-cena``) por cima, em
-    :func:`caminho_do_que_vale` e na cópia; o que não grava é a recusa do instalador."""
+    """O ``opcoes.json`` com a herança e o valor do ``jogo`` (sem ele, o de ``em-cena``) por cima,
+    em :func:`caminho_do_que_vale` e na cópia; o que não grava é a recusa do instalador."""
     dados = ler_ou_vazio(caminho(mod_id, lugares), TETO_DO_ARQUIVO)
     jogo = em_cena(mod_id, lugares) if jogo is None else jogo
     proprios = _proprios_aceitos(mod_id, jogo, lugares, manifesto)
-    if proprios:
-        atuais = _objeto_de(caminho(mod_id, lugares))
-        dados = (json.dumps({**atuais, **proprios}, ensure_ascii=False, indent=2)
+    atuais = _objeto_de(caminho(mod_id, lugares))
+    herdadas = _com_o_herdado(_o_instalado(mod_id, lugares, manifesto), atuais)
+    if proprios or herdadas != atuais:
+        dados = (json.dumps({**herdadas, **proprios}, ensure_ascii=False, indent=2)
                  + "\n").encode("utf-8")
     for alvo in (caminho_do_que_vale(mod_id, lugares), copia_da_extensao(mod_id, lugares)):
         if dados or alvo.is_file():
@@ -111,16 +112,52 @@ def deixar_o_em_cena(mod_id: str, lugares: Lugares, jogo: str | None,
     deixar_a_copia(mod_id, lugares, jogo or "", manifesto)
 
 
+def _o_instalado(mod_id: str, lugares: Lugares, manifesto: Manifesto | None) -> Manifesto | None:
+    with contextlib.suppress(InstalacaoRecusadaError, OSError):
+        return manifesto or manifesto_instalado(mod_id, lugares=lugares)
+    return None
+
+
 def _proprios_aceitos(mod_id: str, jogo: str, lugares: Lugares,
                       manifesto: Manifesto | None) -> dict[str, Valor]:
     if not _proprios_de(mod_id, jogo, lugares):
         return {}
+    manifesto = _o_instalado(mod_id, lugares, manifesto)
+    return {} if manifesto is None else do_jogo(manifesto, jogo, lugares)
+
+
+def _traduzido(mapa: dict[str, str | bool], valor: Any) -> tuple[bool, Any]:
+    for chave, novo in mapa.items():
+        with contextlib.suppress(ValueError):
+            lido = json.loads(chave)
+            if lido == valor and isinstance(lido, bool) == isinstance(valor, bool):
+                return True, novo
+    return False, None
+
+
+def _com_o_herdado(manifesto: Manifesto | None, valores: dict[str, Any]) -> dict[str, Any]:
+    """A opção sem valor vale a que o ``herda`` cita e o manifesto não declara mais, e esta sai."""
     if manifesto is None:
-        try:
-            manifesto = manifesto_instalado(mod_id, lugares=lugares)
-        except (InstalacaoRecusadaError, OSError):
-            return {}
-    return do_jogo(manifesto, jogo, lugares)
+        return valores
+    declaradas = {o.id for o in manifesto.opcoes}
+    herdadas: dict[str, Any] = {}
+    lidas: set[str] = set()
+    for opcao in manifesto.opcoes:
+        if opcao.id in valores or not opcao.herda:
+            continue
+        for antiga, mapa in opcao.herda.items():
+            if antiga in declaradas or antiga not in valores:
+                continue
+            achou, bruto = _traduzido(mapa, valores[antiga])
+            if not achou:
+                continue
+            with contextlib.suppress(InstalacaoRecusadaError):
+                herdadas[opcao.id] = validar(opcao, bruto)
+                lidas.add(antiga)
+                break
+    if not herdadas:
+        return valores
+    return {**{k: v for k, v in valores.items() if k not in lidas}, **herdadas}
 
 
 def _proprios_de(mod_id: str, jogo: str, lugares: Lugares) -> dict[str, Any]:
@@ -381,7 +418,7 @@ def _guardados(mod_id: str, lugares: Lugares) -> dict[str, Any]:
 def ler(manifesto: Manifesto, lugares: Lugares, jogo: str | None = None) -> dict[str, Valor]:
     """O valor de agora de cada opção: o guardado, se o manifesto o aceita; senão o padrão. Com
     ``jogo``, o valor próprio dele vale por cima, na opção que o tem."""
-    guardados = _guardados(manifesto.id, lugares)
+    guardados = _com_o_herdado(manifesto, _guardados(manifesto.id, lugares))
     saida: dict[str, Valor] = {}
     for opcao in sorted(manifesto.opcoes, key=lambda o: o.tipo != "livre"):
         bruto = guardados.get(opcao.id)
@@ -407,7 +444,7 @@ def ler(manifesto: Manifesto, lugares: Lugares, jogo: str | None = None) -> dict
 def do_jogo(manifesto: Manifesto, jogo: str, lugares: Lugares) -> dict[str, Valor]:
     """O valor próprio de ``jogo`` em cada opção que o tem e que o manifesto ainda aceita; o que
     não vale por jogo, ou já não se valida, fica de fora (a opção cai no padrão)."""
-    proprios = _proprios_de(manifesto.id, jogo, lugares)
+    proprios = _com_o_herdado(manifesto, _proprios_de(manifesto.id, jogo, lugares))
     saida: dict[str, Valor] = {}
     for opcao in manifesto.opcoes:
         if opcao.id not in proprios or not vale_por_jogo(manifesto, opcao):
@@ -458,7 +495,8 @@ def _guardar_por_jogo(manifesto: Manifesto, opcao_id: str, valor: Any, lugares: 
     certo = validar(opcao, valor, formas_extras=aceitas_de(manifesto, opcao, {}, valor))
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
     proprios = todos.get(jogo)
-    todos[jogo] = {**(proprios if isinstance(proprios, dict) else {}), opcao_id: certo}
+    todos[jogo] = {**_com_o_herdado(manifesto, proprios if isinstance(proprios, dict) else {}),
+                   opcao_id: certo}
     _gravar_por_jogo(manifesto, todos, lugares)
     return certo
 
@@ -469,6 +507,7 @@ def ao_padrao(manifesto: Manifesto, opcao_id: str, jogo: str, lugares: Lugares) 
     _opcao_por_jogo(manifesto, opcao_id, jogo)
     todos = _objeto_de(caminho_por_jogo(manifesto.id, lugares))
     proprios = todos.get(jogo)
+    proprios = _com_o_herdado(manifesto, proprios) if isinstance(proprios, dict) else proprios
     if not isinstance(proprios, dict) or opcao_id not in proprios:
         return
     resto = {k: v for k, v in proprios.items() if k != opcao_id}
@@ -582,8 +621,9 @@ def _o_que_a_antiga_passa(opcao: Opcao, mod_id: str, lugares: Lugares,
     except ManifestoRecusadoError:
         antigo = dict(bruto)
     for outra, mapa in opcao.herda.items():
-        if outra in antigo and (traduzido := json.dumps(antigo[outra])) in mapa:
-            valores.append(mapa[traduzido])
+        achou, novo = _traduzido(mapa, antigo.get(outra)) if outra in antigo else (False, None)
+        if achou:
+            valores.append(novo)
     return valores
 
 
