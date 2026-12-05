@@ -2,7 +2,8 @@
 
 D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS. MORDIDAS: o gesto da horizontal gravar nos dois
 eixos reprova; a barra única de volta ao gerador reprova; o `sensibilidade` de volta ao `mira.set`
-reprova; o resumo da 10 com o número único reprova.
+reprova; o resumo da 10 com o número único reprova; o protocolo com o `sensibilidade` como
+deslizante reprova.
 """
 
 from __future__ import annotations
@@ -208,6 +209,24 @@ def test_o_numero_unico_saiu_da_ponte_e_do_mira_set(perfis: Path, tmp_path: Path
     with pytest.raises(ValueError, match=r"não conhece \['sensibilidade'\]"):
         asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade": 8}))
     assert not loader.load_profile("Ensaio").controllers
+
+
+def test_o_protocolo_diz_as_duas_barras_e_o_numero_unico_so_de_leitura() -> None:
+    """A seção do `mira.set` no protocolo diz as duas barras e o `sensibilidade` só como leitura."""
+    import re
+
+    import calibrar
+
+    doc = (RAIZ / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
+    secao = doc.split("### `mira.set`", 1)[1].split("\n### ", 1)[0]
+    prosa = [" ".join(p.split()) for p in re.split(r"\n\s*\n", secao)
+             if not p.lstrip().startswith("|")]
+    texto = " ".join(prosa)
+    for _gesto, rotulo, chave, _dica in calibrar.EIXOS_DA_MIRA:
+        assert f"`{chave}`" in texto and f"«{rotulo}»" in texto, chave
+    for paragrafo in prosa:
+        if "`sensibilidade`" in paragrafo:
+            assert "só leitura" in paragrafo, paragrafo[:160]
 
 
 def test_o_resumo_da_10_diz_os_dois_eixos_com_as_palavras_da_calibrar() -> None:
