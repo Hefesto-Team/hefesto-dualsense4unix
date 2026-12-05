@@ -3142,3 +3142,38 @@ FEAT-VPAD-FF-PASSTHROUGH-01. Decisões (documentadas):
     pedido, inclusive o que o par fixado vence, vira o evento ``jogo.vibracao`` com
     o par pedido e o efetivo (`vibracao_do_jogo`); a batida de 250 ms sai do tique.
 ~~~~
+
+## o `set_button_actions` do mouse virtual (`integrations/uinput_mouse.py`)
+
+A docstring antiga, movida para cá em 04/12/2026 (a do código ficou com o contrato):
+
+    Troca o que os botões fazem NESTE device. `None` volta ao de fábrica.
+
+    FEAT-ACOES-DE-BOTAO-01 (01/09/2026). `do_mouse` é a primeira sacola do
+    `core/acoes_de_botao.resolver()` — botão -> `BTN_*` —, e é o perfil que
+    a decide. Sem chamada, o device segue com os três mapas de fábrica, que
+    é o comportamento de sempre.
+
+    OS TRÊS MAPAS SÃO RECONSTRUÍDOS DO ZERO a cada chamada, e não remendados:
+    um `update()` deixaria vivo o botão que a escolha ANTERIOR tinha posto e
+    a nova tirou — o perfil trocaria de dono e o botão continuaria clicando.
+
+    UM BOTÃO ESTÁ EM UM MAPA SÓ. `BTN_*` é do mouse; `KEY_*` do d-pad e do
+    tap continuam vindo do padrão, porque quem os troca é o teclado virtual
+    (a segunda sacola do `resolver`), e não este device. Pôr a mesma tecla
+    nos dois faria o botão emitir duas vezes.
+
+    `calados` É A SEGUNDA SACOLA QUE FALTAVA — 06/09/2026, ONDA3-MOTOR-01, e
+    a sacola nasce de um defeito medido: `do_mouse` **não distingue "não é do
+    mouse" de "foi calado"**. Um botão posto em `— Nada —` não entra
+    em `do_mouse` (o `resolver()` o pula de propósito), logo a subtração
+    acima não o alcançava e ele **voltava ao valor de fábrica**. Escapavam
+    SEIS dos vinte e dois — as quatro direções do d-pad, o Círculo e o
+    Quadrado —, e os outros dezesseis calavam porque os mapas que os
+    atendem são SUBSTITUÍDOS inteiros.
+
+    O usuário escolhia `— Nada —`, a tela confirmava, e o botão continuava fazendo
+    o que fazia: perda silenciosa de escolha do usuário. Quem monta a sacola é
+    `core/acoes_de_botao.botoes_calados()`; `None` aqui quer dizer "ninguém
+    informou", e é o contrato de antes byte a byte.
+

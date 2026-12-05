@@ -5898,14 +5898,19 @@ class IpcHandlersMixin:
                        "toque", "mesmo_parado", "lado", "piso", "velocidade_do_jogo")
 
     def _merge_acessibilidade(self, entries: list[dict[str, Any]]) -> None:
-        """``entry["acessibilidade"]``: a ativação e a curva que valem AGORA neste controle."""
+        """``entry["acessibilidade"]``: a ativação e a curva que valem AGORA neste controle e,
+        com o pedido de uma mão valendo, o ``uma_mao`` que a porta responde (o ``valendo`` e o
+        item de ``estado`` deste controle)."""
         from hefesto_dualsense4unix.core import (
             ativacao_de_botao,
             curva_do_analogico,
             filtro_de_botao,
         )
+        from hefesto_dualsense4unix.daemon.subsystems.mouse import ServicoDeUmaMao
 
         store = getattr(self, "store", None)
+        daemon = getattr(self, "daemon", None)
+        servico = ServicoDeUmaMao(daemon) if daemon is not None else None
         for entry in entries:
             uniq = entry.get("uniq")
             if not isinstance(uniq, str) or not uniq:
@@ -5917,6 +5922,9 @@ class IpcHandlersMixin:
                 "ativacao": tem_modo,  # (noqa-acento)
                 "analogicos": tem_curva,
             }
+            uma = servico.publicar(uniq) if servico is not None else None
+            if uma is not None:
+                entry["acessibilidade"]["uma_mao"] = uma
 
     def _merge_mira(self, entries: list[dict[str, Any]]) -> None:
         """``entry["mira"]`` de cada controle: o chip e o bloco da Calibrar."""

@@ -5,8 +5,8 @@ sem largar o controle.
 
 **O PS e as combinações valem em qualquer um dos quatro controles.** O modo é um
 só para todos: o PS + R3 no controle do jogador 3 troca o modo dos quatro. Na
-Navegação, o cursor do PC continua um só: ele e o clique andam pelo controle do
-jogador 1, e as teclas da aba Navegação valem em todos os controles. No Nativo e no Steam
+Navegação, o cursor do PC continua um só, e todo controle o move, rola e clica; as teclas
+da aba Navegação também valem em todos os controles. No Nativo e no Steam
 Input só o PS + R3 vale: é a porta de volta pelo controle.
 
 ## Os gestos

@@ -157,7 +157,7 @@ class AutoClique:
 @dataclass(frozen=True)
 class Rolagem:
     segurando: bool = False
-    velocidade: int = SCROLL_SPEED_MIN
+    velocidade: int | None = None
 
 
 @dataclass(frozen=True)
@@ -166,11 +166,10 @@ class Pedido:
 
     mao: str
     ate_ms: int
-    velocidade: int
+    velocidade: int | None = None
     botoes: tuple[tuple[str, str], ...] = ()
     auto_clique: AutoClique | None = None
     rolagem: Rolagem | None = None
-    rolagem_do_servico: int = SCROLL_SPEED_MIN
     gesto: troca.Gesto = field(init=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -194,9 +193,12 @@ class Pedido:
     def gatilho(self) -> str:
         return GATILHO_DA_MAO[self.mao]
 
-    @property
-    def velocidade_da_rolagem(self) -> int:
-        return self.rolagem_do_servico if self.rolagem is None else self.rolagem.velocidade
+    def velocidades(self, cursor: int, rolagem: int) -> tuple[int, int]:
+        """As do pedido; a omitida herda a do serviço AGORA (``cursor.velocidade`` e
+        ``rolagem.velocidade`` da Navegação), lida a cada tique."""
+        da_rolagem = None if self.rolagem is None else self.rolagem.velocidade
+        return (cursor if self.velocidade is None else self.velocidade,
+                rolagem if da_rolagem is None else da_rolagem)
 
     @property
     def prender(self) -> frozenset[str]:
@@ -219,15 +221,16 @@ class Pedido:
                 and getattr(self.auto_clique, "ativar", None)
                 == getattr(outro.auto_clique, "ativar", None))
 
-    def valendo(self) -> dict[str, Any]:
+    def valendo(self, cursor: int, rolagem: int) -> dict[str, Any]:
+        velocidade, da_rolagem = self.velocidades(cursor, rolagem)
         fora: dict[str, Any] = {
             "ate_ms": self.ate_ms,
-            "cursor": {"analogico": self.analogico, "velocidade": self.velocidade},
+            "cursor": {"analogico": self.analogico, "velocidade": velocidade},
             "botoes": dict(self.botoes),
         }
         if self.rolagem is not None:
             fora["rolagem"] = {"segurando": list(self.gesto.acorde),
-                               "velocidade": self.rolagem.velocidade}
+                               "velocidade": da_rolagem}
         if self.auto_clique is not None:
             fora["auto_clique"] = self.auto_clique.valendo()
         return fora
@@ -329,10 +332,7 @@ def _auto_clique(
     )
 
 
-def ler(
-    params: Mapping[str, Any], *, cps_maximo: int, velocidade: int,
-    rolagem: int = SCROLL_SPEED_MIN,
-) -> Pedido | None:
+def ler(params: Mapping[str, Any], *, cps_maximo: int) -> Pedido | None:
     """O ``params`` conferido (``None`` com ``desligada``); ``ValueError`` diz o campo. Os nomes
     são os da mão direita, refletidos na esquerda; os ritmos param no ``cps_maximo``."""
     mao = params.get(CAMPO_MAO)
@@ -344,6 +344,7 @@ def ler(
     if de_fora:
         raise ValueError(f"{de_fora[0]} não é campo do pedido")
     ate_ms = _inteiro(params.get("ate_ms"), "ate_ms", FAIXA_DO_PRAZO_MS)
+    velocidade = None
     if "cursor" in params:
         cursor = _grupo(params, "cursor", _DO_CURSOR)
         if "velocidade" in cursor:
@@ -355,13 +356,13 @@ def ler(
         segurando = grupo.get("segurando", False)
         if not isinstance(segurando, bool):
             raise ValueError("rolagem.segurando pede true ou false")
-        da_rolagem = Rolagem(segurando, _inteiro(
-            grupo.get("velocidade", rolagem), "rolagem.velocidade", FAIXA_DA_ROLAGEM))
+        da_rolagem = Rolagem(segurando, None if "velocidade" not in grupo else _inteiro(
+            grupo["velocidade"], "rolagem.velocidade", FAIXA_DA_ROLAGEM))
     botoes = _botoes(params, mao)
     auto = _auto_clique(params, mao, botoes, cps_maximo)
     return Pedido(mao=mao, ate_ms=ate_ms, velocidade=velocidade,
                   botoes=tuple(sorted(botoes.items())), auto_clique=auto,
-                  rolagem=da_rolagem, rolagem_do_servico=rolagem)
+                  rolagem=da_rolagem)
 
 
 class Gatilho:
@@ -566,6 +567,19 @@ class PedidoQueVale:
         return {"analogico": NA_ROLAGEM if rolando else NO_CURSOR,
                 "controles": [r.para_a_porta() for r in controles]}
 
+    def publicar(
+        self, cursor: int, rolagem: int, uniq: str | None = None,
+    ) -> dict[str, Any] | None:
+        """O ``valendo`` e o ``estado`` que a porta responde e a janela lê, ou ``None`` sem pedido
+        que vale. Com ``uniq``, o ``estado`` é o item daquele controle (``None`` fora dele)."""
+        pedido = self.vale()
+        if pedido is None:
+            return None
+        estado: Any = self.estado()
+        if uniq is not None:
+            estado = next((c for c in estado["controles"] if c["uniq"] == uniq), None)
+        return {"valendo": pedido.valendo(cursor, rolagem), "estado": estado}
+
     def atender(self, sim: bool) -> None:
         """O laço atende neste tique? Pausado, na carência e parado, não."""
         self._atende = bool(sim)
@@ -585,6 +599,28 @@ class PedidoQueVale:
 
 
 UMA_MAO = PedidoQueVale()
+
+LIDO_NO_TIQUE: Final = "lido_no_tique"
+LIDO_NO_AJUSTE: Final = "lido_no_ajuste"
+HERDADO_DO_SERVICO: Final = "herdado_do_servico"
+
+FONTE_DO_MOTOR: Final[dict[str, str]] = {
+    "ativacao.repique_ms": LIDO_NO_TIQUE,
+    "ativacao.aperto_minimo_ms": LIDO_NO_TIQUE,
+    "ativacao.travar": LIDO_NO_TIQUE,
+    "ativacao.alternar": LIDO_NO_TIQUE,
+    "ativacao.repetir": LIDO_NO_TIQUE,
+    "ativacao.longo": LIDO_NO_TIQUE,
+    "ativacao.duplo": LIDO_NO_TIQUE,
+    "cursor.zona_morta": LIDO_NO_AJUSTE,
+    "cursor.curva": LIDO_NO_AJUSTE,
+    "cursor.precisao_botao": LIDO_NO_AJUSTE,
+    "cursor.precisao": LIDO_NO_AJUSTE,
+    "cursor.permanencia_ms": LIDO_NO_AJUSTE,
+    "cursor.clique_travado": LIDO_NO_AJUSTE,
+    "cursor.velocidade": HERDADO_DO_SERVICO,
+    "rolagem.velocidade": HERDADO_DO_SERVICO,
+}
 
 
 __all__ = [
@@ -611,8 +647,12 @@ __all__ = [
     "FAIXA_DO_CPS",
     "FAIXA_DO_CURSO_ATE_O_TETO",
     "FAIXA_DO_PRAZO_MS",
+    "FONTE_DO_MOTOR",
     "GATILHOS",
     "GATILHO_DA_MAO",
+    "HERDADO_DO_SERVICO",
+    "LIDO_NO_AJUSTE",
+    "LIDO_NO_TIQUE",
     "MAOS",
     "NA_ROLAGEM",
     "NO_CURSOR",

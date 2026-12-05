@@ -2545,8 +2545,7 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o motor de uma mão não subiu")
         teto = servico.cps_maximo()
         try:
-            pedido = uma_mao.ler(params, cps_maximo=teto, velocidade=servico.velocidade(),
-                                 rolagem=servico.rolagem())
+            pedido = uma_mao.ler(params, cps_maximo=teto)
         except ValueError as exc:
             raise RecusaError(CODE_INVALID_PARAMS, f"uma_mao.ligar: {exc}") from exc
         modo = servico.modo()
@@ -2568,7 +2567,7 @@ class Porta:
             raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
         uma_mao.UMA_MAO.pedir(sessao.mod_id, pedido)
         return {"status": "ok", uma_mao.CAMPO_MAO: pedido.mao, "cps_maximo": teto,
-                "valendo": pedido.valendo(), "estado": uma_mao.UMA_MAO.estado()}
+                **(servico.publicar() or {})}
 
     def _ligar_o_alto_falante(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
         """O ``alto_falante.ligar {uniq, fonte?: jogo|tudo, volume?, ate_ms}``: a fonte e o volume

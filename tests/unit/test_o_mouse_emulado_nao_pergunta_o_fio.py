@@ -280,8 +280,8 @@ def test_o_gatilho_e_o_analogico_nao_passam_pelo_touchpad() -> None:
         if isinstance(no, ast.FunctionDef) and no.name == "dispatch_mouse"
     )
     trecho = ast.get_source_segment(fonte, despacho) or ""
-    for campo in ("state.l2_raw", "state.r2_raw", "state.raw_lx", "state.raw_ly"):
-        assert campo in trecho, f"`dispatch_mouse` parou de ler `{campo}`"
+    assert "maos_do_computador" in trecho, (
+        "`dispatch_mouse` parou de ler o analógico e o gatilho pelas mãos do tique")
     assert "consume_motion" in trecho, (
         "`dispatch_mouse` parou de drenar o touchpad pelo reader — as duas "
         "fontes do cursor viraram uma"

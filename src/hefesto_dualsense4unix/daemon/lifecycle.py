@@ -768,6 +768,7 @@ class Daemon:
     _foco_da_supressao_lido_em: float = field(default=float("-inf"))
     _toque_do_computador: bool = False
     _cursor_do_desktop: Any = None
+    _maos_do_tique: Any = None
     _toque_fora_desde: float | None = None
     _foco_do_toque_lido_em: float = field(default=float("-inf"))
     _emu_manual_ts: float = field(default=float("-inf"))
@@ -4778,6 +4779,21 @@ class Daemon:
                         levar_o_big_picture(self, None, frozenset())
                     else:
                         emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
+                maos = None
+                if emu_active:
+                    from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                        maos_do_computador,
+                    )
+
+                    with passos.isolado("maos_do_tique"):
+                        maos = maos_do_computador(self, state, emu_buttons, (emu_l2, emu_r2))
+                self._maos_do_tique = maos
+                from hefesto_dualsense4unix.daemon.subsystems.mouse import (
+                    clique_escolhido_no_desktop,
+                )
+
+                with passos.isolado("clique_escolhido"):
+                    clique_escolhido_no_desktop(self, maos)
                 if self._mouse_device is not None and emu_active:
                     with passos.isolado("mouse"):
                         self._dispatch_mouse_emulation(state, emu_buttons)
@@ -4800,11 +4816,11 @@ class Daemon:
                         teclas_do_analogico_no_desktop,
                     )
 
-                    teclas_do_analogico_no_desktop(self, state)
+                    teclas_do_analogico_no_desktop(self, state, maos)
 
                 if self._keyboard_device is not None:
                     with passos.isolado("teclado"):
-                        no_teclado = botoes_para_o_teclado(self, emu_buttons)
+                        no_teclado = botoes_para_o_teclado(self, emu_buttons, maos)
                         if com_uma_mao:
                             self._prime_keyboard_emulation(no_teclado)
                         elif not emu_active:
@@ -4814,6 +4830,7 @@ class Daemon:
                         else:
                             self._dispatch_keyboard_emulation(no_teclado)
 
+            self._maos_do_tique = None
             despachar_no_jogo(
                 self, state, emu_buttons, no_jogo=gamepad_dispatched, gatilhos=(emu_l2, emu_r2))
 

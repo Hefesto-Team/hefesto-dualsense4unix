@@ -45,6 +45,7 @@ FAIXA_DA_TAXA: Final = (1, 20)
 _ATRIBUTO_DA_MESA: Final = "_ativacao_de_botao_da_mesa"
 _ATRIBUTO_POR_PECA: Final = "_ativacao_de_botao_por_peca"
 _ATRIBUTO_DOS_ESTADOS: Final = "_ativacao_de_botao_estados"
+_ATRIBUTO_DOS_RELOGIOS: Final = "_ativacao_de_botao_relogios"
 _ATRIBUTO_DA_GRAVACAO: Final = "_ativacao_de_botao_gravacao"
 _ATRIBUTO_DO_TESTE: Final = "_ativacao_de_botao_teste"
 
@@ -265,6 +266,36 @@ class _Botao:
     segurando: list[list[Any]] = field(default_factory=list)
 
 
+@dataclass
+class _Relogio:
+    """O trem de pulsos de UM botão fora do pad virtual, de todos os controles que o seguram.
+
+    Quem chega segurando entra na fase de quem já repete; quem segurou primeiro dá o atraso, e
+    o ritmo é o maior pedido.
+    """
+
+    desde: float = 0.0
+    quem: dict[str, tuple[float, float, int]] = field(default_factory=dict)
+
+    def segurar(
+        self, uniq: str, apos: float, por_segundo: int, agora: float,
+    ) -> tuple[float, float, int]:
+        self._esquecer_os_parados(agora)
+        if not self.quem:
+            self.desde = agora
+        self.quem[uniq] = (agora, apos, por_segundo)
+        primeiro = next(iter(self.quem.values()))
+        return self.desde, primeiro[1], max(r for _, _, r in self.quem.values())
+
+    def soltar(self, uniq: str, agora: float) -> None:
+        self.quem.pop(uniq, None)
+        self._esquecer_os_parados(agora)
+
+    def _esquecer_os_parados(self, agora: float) -> None:
+        for uniq in [u for u, (visto, _, _) in self.quem.items() if agora - visto > PARADA_S]:
+            del self.quem[uniq]
+
+
 class AtivacaoDoControle:
     """O estado de UM controle. Mora no dono (o store do daemon), pela identidade dele."""
 
@@ -288,11 +319,14 @@ class AtivacaoDoControle:
         r2: int,
         agora: float,
         soltos: frozenset[str] = frozenset(),
+        relogios: dict[str, _Relogio] | None = None,
+        uniq: str = "",
     ) -> tuple[frozenset[str], int, int, frozenset[str]]:
         """Um tique: o que o controle apertou → o que o jogo vai ver.
 
         Devolve ``(botões, l2, r2, soltos)``. ``soltos`` são os botões apertados e soltos
-        entre dois tiques: contam como um toque.
+        entre dois tiques: contam como um toque. Com ``relogios`` (fora do pad virtual), o botão
+        que repete segue o relógio do botão, de todos os controles.
         """
         if self.anterior is not None and agora - self.anterior > PARADA_S:
             self.botoes.clear()
@@ -315,7 +349,8 @@ class AtivacaoDoControle:
             saida.discard(nome)
             resto.discard(btn)
             resto.discard(nome)
-            apertados = self._um(ativacao, nome, fisico, toque, agora)
+            relogio = None if relogios is None else relogios.setdefault(nome, _Relogio())
+            apertados = self._um(ativacao, nome, fisico, toque, agora, relogio, uniq)
             for aperto in apertados:
                 propria = forca.get(aperto, 0) if aperto == nome else 0
                 quer[aperto] = propria if propria >= LIMIAR_DO_GATILHO else FORCA_CHEIA
@@ -328,7 +363,8 @@ class AtivacaoDoControle:
         return frozenset(saida), forca["l2"], forca["r2"], frozenset(resto)
 
     def _um(
-        self, ativacao: Ativacao, nome: str, fisico: bool, toque: bool, agora: float
+        self, ativacao: Ativacao, nome: str, fisico: bool, toque: bool, agora: float,
+        relogio: _Relogio | None = None, uniq: str = "",
     ) -> set[str]:
         st = self.botoes.setdefault(nome, _Botao())
         curto = toque and not fisico and not st.baixo
@@ -342,7 +378,7 @@ class AtivacaoDoControle:
         if nome in ativacao.alternar:
             return self._alternar(st, nome, subiu)
         if nome in ativacao.repetir:
-            return self._repetir(ativacao, st, nome, subiu and desceu, agora)
+            return self._repetir(ativacao, st, nome, subiu and desceu, agora, relogio, uniq)
         return self._gesto(ativacao, st, nome, subiu, desceu, agora)
 
     @staticmethod
@@ -368,17 +404,23 @@ class AtivacaoDoControle:
 
     @staticmethod
     def _repetir(
-        ativacao: Ativacao, st: _Botao, nome: str, toque: bool, agora: float
+        ativacao: Ativacao, st: _Botao, nome: str, toque: bool, agora: float,
+        relogio: _Relogio | None = None, uniq: str = "",
     ) -> set[str]:
         if toque:
             st.pulso_ate, st.pulso_nome = agora + PULSO_S, nome
         if st.baixo:
-            parado = agora - st.desde
-            if parado < ativacao.repete_apos_s:
+            desde, apos, por_segundo = st.desde, ativacao.repete_apos_s, ativacao.repete_por_segundo
+            if relogio is not None:
+                desde, apos, por_segundo = relogio.segurar(uniq, apos, por_segundo, agora)
+            parado = agora - desde
+            if parado < apos:
                 return {nome}
-            periodo = 1.0 / ativacao.repete_por_segundo
-            fase = (parado - ativacao.repete_apos_s) % periodo
+            periodo = 1.0 / por_segundo
+            fase = (parado - apos) % periodo
             return {nome} if fase >= periodo / 2 else set()
+        if relogio is not None:
+            relogio.soltar(uniq, agora)
         return {st.pulso_nome} if agora < st.pulso_ate else set()
 
     @staticmethod
@@ -604,6 +646,14 @@ def _estados(dono: object) -> dict[tuple[str, str], AtivacaoDoControle]:
     return valor
 
 
+def _relogios(dono: object) -> dict[str, dict[str, _Relogio]]:
+    valor = getattr(dono, _ATRIBUTO_DOS_RELOGIOS, None)
+    if not isinstance(valor, dict):
+        valor = {}
+        setattr(dono, _ATRIBUTO_DOS_RELOGIOS, valor)
+    return valor
+
+
 def traduzir(
     dono: object,
     uniq: object,
@@ -617,7 +667,8 @@ def traduzir(
     """O tique do controle ``uniq`` pelo modo que vale para ele. Sem modo, passa intacto.
 
     ``espaco`` separa quem lê o controle por um caminho próprio (a tabela de teclas lê os
-    botões antes da troca; o pad virtual, depois): cada um guarda o SEU estado.
+    botões antes da troca; o pad virtual, depois): cada um guarda o SEU estado. Fora do pad
+    virtual (``espaco`` não vazio) o código é um só para todos, e o repetir é um por botão.
     """
     if not espaco:
         gravacao = _gravando(dono)
@@ -628,7 +679,9 @@ def traduzir(
     if ativacao is not None:
         estados = _estados(dono)
         estado = estados.setdefault((espaco, chave(uniq)), AtivacaoDoControle())
-        botoes, l2, r2, soltos = estado.passo(ativacao, botoes, l2, r2, agora, soltos)
+        relogios = _relogios(dono).setdefault(espaco, {}) if espaco else None
+        botoes, l2, r2, soltos = estado.passo(
+            ativacao, botoes, l2, r2, agora, soltos, relogios, chave(uniq))
     teste = _testando(dono) if not espaco else None
     if teste is not None and (not teste.alvo or teste.alvo == chave(uniq)):
         apertados, desde, teste.proximo = tocar_a_volta(
@@ -661,10 +714,18 @@ def esquecer(dono: object, uniq: object = None, espaco: str | None = None) -> No
         from hefesto_dualsense4unix.core import curva_do_analogico
 
         curva_do_analogico.esquecer_o_gesto(dono, uniq)
+    alvo = None if uniq is None else chave(uniq)
+    relogios = getattr(dono, _ATRIBUTO_DOS_RELOGIOS, None)
+    if isinstance(relogios, dict):
+        for lugar in [n for n in relogios if espaco in (None, n)]:
+            if alvo is None:
+                del relogios[lugar]
+            else:
+                for relogio in relogios[lugar].values():
+                    relogio.quem.pop(alvo, None)
     estados = getattr(dono, _ATRIBUTO_DOS_ESTADOS, None)
     if not isinstance(estados, dict):
         return
-    alvo = None if uniq is None else chave(uniq)
     for par in list(estados):
         if (alvo is None or par[1] == alvo) and espaco in (None, par[0]):
             estados.pop(par, None)

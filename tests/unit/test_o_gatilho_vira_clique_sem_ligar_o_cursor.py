@@ -263,16 +263,28 @@ def test_cada_controle_aperta_as_proprias_linhas(monkeypatch: pytest.MonkeyPatch
     assert {"r2", "cross"} <= set(teclado.chamadas[-1])
 
 
-def test_o_cursor_e_a_rolagem_so_andam_pelo_p1(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Os eixos do P2 nunca chegam ao mouse: o `dispatch` recebe os do P1."""
-    tabela, mouse, _teclado = _tabela_com_gravadores(None)
+P2 = "aa:bb:cc:00:00:02"
+
+
+def test_com_o_jogo_o_analogico_do_segundo_controle_move_e_rola(
+    monkeypatch: pytest.MonkeyPatch, uinput: _UinputGravador,
+) -> None:
+    """Régua 8: a tabela entrega ao nó a mão de todos; o P2 move e rola, o P1 parado.
+
+    MORDIDA: devolver `state.raw_*` ao `dispatch` da tabela.
+    """
+    tabela, _gravador, _teclado = _tabela_com_gravadores(None)
+    tabela._mouse = _mouse(uinput, None)
     daemon = _daemon_de_mentira()
-    monkeypatch.setattr(
-        "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
-        lambda d: {"aa:bb:cc:00:00:02": (frozenset(), 0, 0)})
-    tabela.tick(daemon, _estado(raw_lx=10, raw_ly=20, raw_rx=30, raw_ry=40), frozenset())
-    kw = mouse.chamadas[-1]
-    assert (kw["lx"], kw["ly"], kw["rx"], kw["ry"]) == (10, 20, 30, 40)
+    eixos = {"lx": 255, "ly": 128, "rx": 128, "ry": 0}
+    poll = "hefesto_dualsense4unix.daemon.subsystems.poll."
+    monkeypatch.setattr(poll + "gatilhos_de_cada_controle", lambda d: {P2: (frozenset(), 0, 0)})
+    monkeypatch.setattr(poll + "_snapshots_do_coop", lambda d: {
+        P2: types.SimpleNamespace(**eixos)})
+    for _ in range(10):
+        tabela.tick(daemon, _estado(), frozenset())
+    assert "REL_X" in _nomes(uinput), "o analógico do P2 não moveu com o jogo"
+    assert "REL_WHEEL" in _nomes(uinput), "o analógico do P2 não rolou com o jogo"
 
 
 def test_sair_do_jogo_solta_o_que_a_tabela_segurava() -> None:
@@ -606,3 +618,167 @@ async def test_no_nativo_a_tabela_nao_age(monkeypatch: pytest.MonkeyPatch) -> No
     assert daemon.store.counter("input.settling.tick") >= 5, "o laço não girou no Nativo"
     assert not any("l2" in c["buttons"] for c in mouse.chamadas if isinstance(c, dict)), (
         "no Nativo o L2 chegou à tabela")
+
+
+class _Mesa:
+    """O laço de produção sem pad virtual: o P1 pelo leitor, o P3 pelas fontes dos outros, e o
+    perfil efetivo com o Círculo em «Botão esquerdo»."""
+
+    ESCOLHAS = {"circle": "BTN_LEFT"}  # noqa: RUF012
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, *, mouse: bool = False) -> None:
+        monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
+        self.aperta: dict[str, set[str]] = {"p1": set(), P2: set()}
+        self.lx = 128
+        self.tiques = 0
+        mesa = self
+
+        class _Snap:
+            @property
+            def buttons_pressed(self) -> list[str]:
+                mesa.tiques += 1
+                return sorted(mesa.aperta["p1"])
+
+        fc = FakeController(transport="usb", states=[_estado() for _ in range(4000)])
+        evdev = MagicMock()
+        evdev.is_available.return_value = True
+        evdev.snapshot.side_effect = lambda: _Snap()
+        fc._evdev = evdev
+        ler = fc.read_state
+        fc.read_state = lambda: __import__("dataclasses").replace(  # type: ignore[method-assign]
+            ler(), raw_lx=mesa.lx, raw_ly=mesa.lx)
+        self.daemon = Daemon(controller=fc, config=DaemonConfig(
+            poll_hz=200, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False,
+            mouse_emulation_enabled=False, keyboard_emulation_enabled=False))
+        self.mouse = mouse
+        monkeypatch.setattr(
+            "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
+            lambda d: {P2: (frozenset(mesa.aperta[P2]), 0, 0)})
+        self._tarefa: Any = None
+
+    async def __aenter__(self) -> _Mesa:
+        self._tarefa = asyncio.create_task(self.daemon.run())
+        await self.passam(3)
+        sub_mouse.trocar_a_tabela_no_jogo(self.daemon, types.SimpleNamespace(
+            tabela_no_jogo=None, button_actions=dict(self.ESCOLHAS), key_bindings=None,
+            teclado_so_no_jogo=None, teclado_sempre=None))
+        if self.mouse:
+            self.daemon._mouse_device = _mouse(
+                sys.modules["uinput"], self.ESCOLHAS)  # type: ignore[arg-type]
+        await self.passam(3)
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        self.daemon.stop()
+        await self._tarefa
+
+    async def passam(self, n: int = 10) -> None:
+        alvo, prazo = self.tiques + n, time.monotonic() + 5.0
+        while self.tiques < alvo and time.monotonic() < prazo:
+            await asyncio.sleep(0.005)
+        assert self.tiques >= alvo, "o laço não andou"
+
+
+@pytest.mark.asyncio
+async def test_sem_o_mouse_ligado_so_o_clique_escolhido_clica(
+    monkeypatch: pytest.MonkeyPatch, uinput: _UinputGravador,
+) -> None:
+    """Régua 9: mouse desligado, o Círculo em `BTN_LEFT`: o Círculo do P1 e o do P2 clicam; o
+    analógico no fim do curso não move; o direcional não vira seta; a Cruz de fábrica não clica.
+
+    MORDIDA: tirar o nó do clique escolhido do laço; noutra volta, deixar o de fábrica entrar.
+    """
+    async with _Mesa(monkeypatch) as mesa:
+        uinput.saiu.clear()
+        mesa.aperta["p1"] = {"cross", "dpad_up"}
+        mesa.lx = 255
+        await mesa.passam()
+        assert uinput.saiu == [], f"saiu o que o perfil não escolheu: {uinput.saiu}"
+        mesa.lx = 128
+        for quem in ("p1", P2):
+            mesa.aperta = {"p1": set(), P2: set()}
+            mesa.aperta[quem] = {"circle"}
+            await mesa.passam()
+            mesa.aperta[quem] = set()
+            await mesa.passam()
+        assert uinput.saiu == [("BTN_LEFT", 1), ("BTN_LEFT", 0)] * 2, uinput.saiu
+
+
+@pytest.mark.asyncio
+async def test_com_o_mouse_ligado_o_clique_escolhido_sai_uma_vez(
+    monkeypatch: pytest.MonkeyPatch, uinput: _UinputGravador,
+) -> None:
+    """Régua 10: o mesmo perfil com o mouse ligado: um `BTN_LEFT` por aperto.
+
+    MORDIDA: alimentar os dois nós.
+    """
+    async with _Mesa(monkeypatch, mouse=True) as mesa:
+        uinput.saiu.clear()
+        mesa.aperta["p1"] = {"circle"}
+        await mesa.passam()
+        assert uinput.saiu.count(("BTN_LEFT", 1)) == 1, uinput.saiu
+
+
+def _pausar(d: Any) -> None:
+    d._paused = True
+
+
+def _nativo(d: Any) -> None:
+    d._carregar_o_modo_nativo = lambda: None
+    d._native_mode = True
+
+
+def _suspender(d: Any) -> None:
+    d._emulation_suppressed = True
+
+
+def _pad(d: Any) -> None:
+    d._dispatch_gamepad_emulation = lambda estado, botoes: None
+    d._gamepad_device = MagicMock()
+
+
+def _uma_mao(d: Any) -> None:
+    from hefesto_dualsense4unix.core import uma_mao
+
+    pedido = uma_mao.ler({"mao": "direita", "ate_ms": 2000}, cps_maximo=100)  # (noqa-acento)
+    assert pedido is not None
+    uma_mao.UMA_MAO.pedir("ext-regua", pedido)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("borda", [_pausar, _nativo, _suspender, _pad, _uma_mao],
+                         ids=["pausa", "nativo", "suspensa", "pad-virtual", "uma-mao"])
+async def test_o_clique_escolhido_solta_nas_bordas_do_computador(
+    monkeypatch: pytest.MonkeyPatch, uinput: _UinputGravador, borda: Any,
+) -> None:
+    """Régua 11: o Círculo seguro solta quando o laço larga o computador.
+
+    MORDIDA: tirar o nó de `soltar_os_virtuais_do_desktop`.
+    """
+    from hefesto_dualsense4unix.core import uma_mao
+
+    try:
+        async with _Mesa(monkeypatch) as mesa:
+            mesa.aperta[P2] = {"circle"}
+            await mesa.passam()
+            assert ("BTN_LEFT", 1) in uinput.saiu
+            borda(mesa.daemon)
+            await mesa.passam()
+            assert uinput.saiu.count(("BTN_LEFT", 0)) >= 1, uinput.saiu
+    finally:
+        uma_mao.UMA_MAO.soltar()
+
+
+def test_a_navegacao_interna_agindo_cala_o_clique_escolhido(uinput: _UinputGravador) -> None:
+    """Com a navegação interna agindo, o clique escolhido solta e não clica."""
+    clique = sub_mouse.CliqueEscolhido({"circle": "BTN_LEFT"})
+    navegacao = types.SimpleNamespace(age=lambda: False)
+    daemon: Any = types.SimpleNamespace(
+        _clique_escolhido=clique, _mouse_device=None, _navegacao_interna=navegacao,
+        config=types.SimpleNamespace(poll_hz=60))
+    mao = sub_mouse.Mao(None, frozenset({"circle"}), 0, 0, (128, 128, 128, 128))
+    sub_mouse.clique_escolhido_no_desktop(daemon, (mao,))
+    assert uinput.saiu == [("BTN_LEFT", 1)]
+    navegacao.age = lambda: True
+    sub_mouse.clique_escolhido_no_desktop(daemon, (mao,))
+    assert uinput.saiu == [("BTN_LEFT", 1), ("BTN_LEFT", 0)]

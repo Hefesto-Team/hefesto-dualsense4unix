@@ -52,6 +52,7 @@ from tests.unit.test_o_gatilho_vira_clique_sem_ligar_o_cursor import (
 
 _Cliente, curto = _base._Cliente, _base.curto
 UM, DOIS, TRES = "aa:bb:cc:00:00:01", "aa:bb:cc:00:00:02", "aa:bb:cc:00:00:03"
+QUATRO = "aa:bb:cc:00:00:04"
 HZ = 60
 PEDIR = "pedir:uma_mao"
 MAO, ACAO, DONO = "mao", "acao", "extensao:"  # (noqa-acento)
@@ -88,6 +89,7 @@ class _Cena:
         self.agora = 100.0
         self.uinput = _Uinput()
         self.outros: dict[str, tuple[frozenset[str], int, int]] = {}
+        self.eixos: dict[str, dict[str, int]] = {}
         self.nativo = False
         self.pedido: uma_mao.Pedido | None = None
         self.servico = types.SimpleNamespace(
@@ -102,7 +104,7 @@ class _Cena:
         """Guarda o pedido como a porta guarda: lê, abre o par do motor e passa a valer."""
         dele = sub.ServicoDeUmaMao(self.servico)
         pedido = uma_mao.ler({MAO: "direita", "ate_ms": 2000, **params},
-                             cps_maximo=dele.cps_maximo(), velocidade=dele.velocidade())
+                             cps_maximo=dele.cps_maximo())
         assert pedido is not None and dele.abrir(pedido)
         uma_mao.UMA_MAO.pedir(dono, pedido)
         self.pedido = pedido
@@ -155,6 +157,14 @@ def cena(monkeypatch: pytest.MonkeyPatch) -> Iterator[_Cena]:
     monkeypatch.setattr(
         "hefesto_dualsense4unix.daemon.subsystems.poll.gatilhos_de_cada_controle",
         lambda _d: dict(c.outros))
+    centro = {"lx": 128, "ly": 128, "rx": 128, "ry": 128}
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.subsystems.poll._snapshots_do_coop",
+        lambda _d: {u: types.SimpleNamespace(**{**centro, **c.eixos.get(u, {})})
+                    for u in c.outros})
+    monkeypatch.setattr(
+        "hefesto_dualsense4unix.daemon.subsystems.poll._sentados_no_coop",
+        lambda _d: frozenset())
     yield c
     mesa.soltar()
     mesa.atender(True)
@@ -781,7 +791,7 @@ async def test_o_laco_de_verdade_cala_o_computador_e_solta_na_pausa_e_na_parada(
     dele = sub.ServicoDeUmaMao(daemon)
     pedido = uma_mao.ler(
         {MAO: "direita", "ate_ms": 2000, "botoes": {"cross": "KEY_SPACE"}, "auto_clique": AUTO},
-        cps_maximo=dele.cps_maximo(), velocidade=dele.velocidade())
+        cps_maximo=dele.cps_maximo())
     assert pedido is not None and dele.cps_maximo() == 100
 
     async def ate(condicao: Callable[[], bool], frase: str, espera: float = 5.0) -> None:
@@ -1058,9 +1068,8 @@ def _travar(cena: _Cena, uniq: str | None = None) -> None:
     assert estado["analogico"] == "rolagem" and any(c["travado"] for c in estado["controles"])
 
 
-def test_cada_causa_da_soltura_solta_tudo(cena: _Cena) -> None:
-    """Régua 15: um caso por linha de ``CAUSAS_DA_SOLTURA``; depois da causa, a ação do
-    auto-clique está solta no nó e ninguém fica travado."""
+def _causas(cena: _Cena) -> dict[str, Callable[[], None]]:
+    """Um gesto por linha de ``CAUSAS_DA_SOLTURA``, depois do ``_travar(cena, DOIS)``."""
     def desligada() -> None:
         uma_mao.UMA_MAO.soltar("ext-a", uma_mao.SOLTOU_PELO_PEDIDO)
 
@@ -1088,11 +1097,17 @@ def test_cada_causa_da_soltura_solta_tudo(cena: _Cena) -> None:
         cena.tique(renova=True)
         cena.outros[DOIS] = (frozenset(), 0, 0)
 
-    casos: dict[str, Callable[[], None]] = {
+    return {
         uma_mao.SOLTOU_PELO_PEDIDO: desligada, uma_mao.SOLTOU_PELO_PRAZO: prazo,
         uma_mao.SOLTOU_PELA_EXTENSAO: extensao, uma_mao.SOLTOU_PELO_MODO: modo,
         uma_mao.SOLTOU_PELO_LACO: laco, uma_mao.SOLTOU_O_CONTROLE: controle,
         uma_mao.SOLTOU_O_ESTADO_NOVO: estado_novo, uma_mao.SOLTOU_O_SEGUNDO_APERTO: segundo_aperto}
+
+
+def test_cada_causa_da_soltura_solta_tudo(cena: _Cena) -> None:
+    """Régua 15: um caso por linha de ``CAUSAS_DA_SOLTURA``; depois da causa, a ação do
+    auto-clique está solta no nó e ninguém fica travado."""
+    casos = _causas(cena)
     assert set(casos) == set(uma_mao.CAUSAS_DA_SOLTURA), "causa da soltura sem caso"
     for causa, provocar in casos.items():
         cena.nativo = False
@@ -1191,3 +1206,274 @@ def test_o_auto_clique_vale_em_qualquer_botao_e_ali_acelera_pelo_tempo(
     assert 5 <= _cliques(cena) <= 9, cena.mouse()
     _apertar(cena, lado, set(), 255)
     assert ("KEY_H", 1) in cena.teclado(), "o gatilho da mão não fez o que o mapa manda"
+
+
+def _andou(cena: _Cena) -> int:
+    return sum(v for n, v in cena.mouse() if n == "REL_X")
+
+
+def _eixo(lado: str, valor: int) -> dict[str, int]:
+    return {"rx": valor} if lado == "direita" else {"lx": valor}
+
+
+@LADOS
+def test_o_analogico_da_mao_de_cada_controle_move_o_cursor_do_motor(
+    cena: _Cena, lado: str,
+) -> None:
+    """Régua 16: com quatro controles, o analógico da mão de cada um, sozinho, move o cursor;
+    dois juntos somam; o que sai para de mover e os outros seguem; o que volta move de novo.
+
+    MORDIDA: ler o analógico só do dono do posto.
+    """
+    cena.pedir(**{MAO: lado})
+    cena.outros = {u: (frozenset(), 0, 0) for u in (DOIS, TRES, QUATRO)}
+    do_posto = {f"raw_{k}": v for k, v in _eixo(lado, 230).items()}
+    sozinhos = []
+    for quem in (UM, DOIS, TRES, QUATRO):
+        cena.limpar()
+        cena.eixos = {quem: _eixo(lado, 230)} if quem != UM else {}
+        for _ in range(30):
+            cena.tique(renova=True, **(do_posto if quem == UM else {}))
+        sozinhos.append(_andou(cena))
+    assert all(a > 0 for a in sozinhos), sozinhos
+    cena.limpar()
+    cena.eixos = {TRES: _eixo(lado, 230)}
+    for _ in range(30):
+        cena.tique(renova=True, **do_posto)
+    assert abs(_andou(cena) - 2 * sozinhos[0]) <= 1, (_andou(cena), sozinhos)
+    del cena.outros[TRES]
+    cena.limpar()
+    for _ in range(30):
+        cena.tique(renova=True)
+    assert _andou(cena) == 0, "quem saiu seguiu movendo"
+    cena.outros[TRES] = (frozenset(), 0, 0)
+    for _ in range(30):
+        cena.tique(renova=True)
+    assert _andou(cena) > 0, "quem voltou não moveu"
+
+
+@LADOS
+def test_um_controle_rola_pelo_acorde_enquanto_o_outro_move(cena: _Cena, lado: str) -> None:
+    """Régua 17: o P1 com o acorde rola e o P2 move no mesmo tique; a troca do P1 não solta o
+    clique que o P2 segura.
+
+    MORDIDA: decidir a função do analógico no nó inteiro.
+    """
+    cena.pedir(**{MAO: lado}, rolagem=ACORDE, botoes={"cross": "BTN_LEFT"})
+    cena.outros[DOIS] = (frozenset({_f(lado, "cross")}), 0, 0)
+    cena.eixos[DOIS] = _eixo(lado, 255)
+    vertical = {"raw_ry": 255} if lado == "direita" else {"raw_ly": 255}
+    _apertar(cena, lado, {"r1"})
+    _apertar(cena, lado, {"r1"}, 255)
+    assert ("BTN_LEFT", 1) in cena.mouse(), "a Cruz do P2 não clicou"
+    cena.limpar()
+    for _ in range(10):
+        _apertar(cena, lado, {"r1"}, 255, **vertical)
+    rolou, moveu = _rolou(cena)
+    assert rolou and moveu, cena.mouse()
+    for _ in range(3):
+        _apertar(cena, lado, set())
+    assert ("BTN_LEFT", 0) not in cena.mouse(), "a troca do P1 soltou o clique do P2"
+
+
+@pytest.mark.parametrize("mouse_ligado", [False, True], ids=["mouse-desligado", "mouse-ligado"])
+def test_sem_pad_virtual_o_auto_clique_e_o_cursor_valem_e_o_prazo_devolve(
+    cena: _Cena, mouse_ligado: bool,
+) -> None:
+    """Régua 18: sem pad virtual, com o mouse do computador ligado e desligado, o gatilho clica
+    na rampa e o cursor anda; vencido o prazo nada do motor fica apertado e o mouse do
+    computador segue o mesmo.
+
+    MORDIDA: pendurar o motor em `_mouse_device`.
+    """
+    do_computador = MagicMock() if mouse_ligado else None
+    cena.servico._mouse_device = do_computador
+    cena.servico.config.mouse_emulation_enabled = mouse_ligado
+    cena.pedir(auto_clique=AUTO)
+    for _ in range(HZ):
+        _apertar(cena, "direita", set(), 255, raw_rx=255)
+    assert _cliques(cena) >= 3 and _andou(cena) > 0, cena.mouse()
+    cena.agora += 3.0
+    for _ in range(3):
+        cena.tique()
+    assert not cena.apertados() and cena.servico._motor_de_uma_mao is None
+    assert cena.servico._mouse_device is do_computador
+    if do_computador is not None:
+        assert not do_computador.stop.called
+
+
+def test_dois_controles_no_gatilho_dao_o_maior_ritmo(cena: _Cena) -> None:
+    """Régua 19: o P2 entra meio período depois: os cliques por segundo são os do maior ritmo
+    (±1), nunca acima do `cps_maximo`; cada item de `estado` diz o `cps` do próprio controle.
+
+    MORDIDA: um relógio de dívida por controle, unidos pelo código.
+    """
+    cena.pedir(auto_clique={"inicio_cps": 4, "teto_cps": 20, "ate_o_teto_ms": 0,
+                            "acelera": "forca"})
+    _apertar(cena, "direita", set(), 120)
+    _apertar(cena, "direita", set(), 120)
+    _apertar(cena, "direita", set(), 120)
+    cena.outros[DOIS] = (frozenset(), 0, 255)
+    cena.limpar()
+    for _ in range(2 * HZ):
+        _apertar(cena, "direita", set(), 120)
+    controles = {c["uniq"]: c["cps"] for c in uma_mao.UMA_MAO.estado()["controles"]}
+    maior = max(controles.values())
+    assert controles[UM] < controles[DOIS] == maior, controles
+    assert abs(_cliques(cena) / 2 - maior) <= 1, (_cliques(cena), controles)
+    assert _cliques(cena) / 2 <= uma_mao.cps_maximo(HZ)
+
+
+def _gravar(cena: _Cena, secao: str, campos: dict[str, Any]) -> None:
+    """O depósito que os métodos da janela Acessibilidade fazem no `store` ao vivo."""
+    from hefesto_dualsense4unix.core import ativacao_de_botao, filtro_de_botao
+    from hefesto_dualsense4unix.integrations import uinput_mouse
+    from hefesto_dualsense4unix.profiles import schema
+
+    store = cena.servico.store
+    if secao == "ativacao":  # (noqa-acento)
+        modelo = schema.ProfileAtivacaoConfig(**campos)
+        ativacao_de_botao.definir_ativo(store, ativacao_de_botao.montar(modelo))
+        filtro_de_botao.definir_ativo(store, filtro_de_botao.montar(modelo))
+    elif secao == "cursor":
+        uinput_mouse.definir_ajuste_ativo(
+            store, uinput_mouse.montar_o_ajuste(schema.ProfileCursorConfig(**campos)))
+    elif secao == "velocidade":
+        cena.servico.config.mouse_speed = campos["cursor"]
+        cena.servico.config.mouse_scroll_speed = campos["rolagem"]
+
+
+SOLTO: dict[str, Any] = {}
+CRUZ = {"botoes": {"cross"}}
+QUADRADO = {"botoes": {"square"}}
+CURSOR_CHEIO = {"raw_rx": 255}
+ACORDE_E_ROLA = [{"botoes": {"r1"}}, {"botoes": {"r1"}, "curso": 255},
+                 *[{"botoes": {"r1"}, "curso": 255, "raw_ry": 255}] * 10, SOLTO, SOLTO, SOLTO]
+ATIV = "ativacao"  # (noqa-acento)
+FONTE_UNICA: dict[str, tuple[tuple[str, dict[str, Any]] | None, tuple[str, dict[str, Any]],
+                             list[dict[str, Any]]]] = {
+    f"{ATIV}.repique_ms": (None, (ATIV, {"repique_ms": 100}),
+                            [CRUZ, SOLTO, CRUZ, *[SOLTO] * 10]),
+    f"{ATIV}.aperto_minimo_ms": (None, (ATIV, {"aperto_minimo_ms": 200}),
+                                  [CRUZ, *[SOLTO] * 20]),
+    f"{ATIV}.travar": (None, (ATIV, {"travar": ["cross"]}), [CRUZ, *[SOLTO] * 10]),
+    f"{ATIV}.alternar": (None, (ATIV, {"alternar": ["cross"]}), [CRUZ, *[SOLTO] * 10]),
+    f"{ATIV}.repetir": (None, (ATIV, {"repetir": ["cross"]}), [*[CRUZ] * HZ, SOLTO]),
+    f"{ATIV}.longo": (None, (ATIV, {"longo": {"cross": "square"}}),
+                       [*[CRUZ] * HZ, *[SOLTO] * 3]),
+    f"{ATIV}.duplo": (None, (ATIV, {"duplo": {"cross": "square"}}),
+                       [CRUZ, SOLTO, CRUZ, *[SOLTO] * 30]),
+    "cursor.zona_morta": (None, ("cursor", {"zona_morta": 60}), [{"raw_rx": 165}] * 30),
+    "cursor.curva": (None, ("cursor", {"curva": 3.0}), [{"raw_rx": 200}] * 30),
+    "cursor.precisao_botao": (None, ("cursor", {"precisao_botao": "square"}),
+                              [{**QUADRADO, **CURSOR_CHEIO}] * 30),
+    "cursor.precisao": (("cursor", {"precisao_botao": "square"}),
+                        ("cursor", {"precisao_botao": "square", "precisao": 100}),  # (noqa-acento)
+                        [{**QUADRADO, **CURSOR_CHEIO}] * 30),
+    "cursor.permanencia_ms": (None, ("cursor", {"permanencia_ms": 400}),
+                              [*[CURSOR_CHEIO] * 10, *[SOLTO] * 40]),
+    "cursor.clique_travado": (None, ("cursor", {"clique_travado": "square"}),
+                              [QUADRADO, *[SOLTO] * 5]),
+    "cursor.velocidade": (None, ("velocidade", {"cursor": 12, "rolagem": 1}),
+                          [CURSOR_CHEIO] * 30),
+    "rolagem.velocidade": (None, ("velocidade", {"cursor": 6, "rolagem": 5}), ACORDE_E_ROLA),
+}
+
+
+def _rodar(cena: _Cena, roteiro: list[dict[str, Any]]) -> list[tuple[str, int]]:
+    cena.limpar()
+    for quadro in roteiro:
+        quadro = dict(quadro)
+        _apertar(cena, "direita", set(quadro.pop("botoes", ())), quadro.pop("curso", 0),
+                 **quadro)
+    return cena.tudo()
+
+
+@pytest.mark.parametrize("campo", sorted(uma_mao.FONTE_DO_MOTOR))
+def test_o_motor_le_da_fonte_unica_no_tique_seguinte(cena: _Cena, campo: str) -> None:
+    """Régua 20: gravar pela janela muda o que o motor faz no tique seguinte, sem pedido novo;
+    cada linha da tabela de `uma_mao.FONTE_DO_MOTOR` tem caso.
+
+    MORDIDA: copiar o valor para o estado do motor na chegada do pedido.
+    """
+    assert set(FONTE_UNICA) == set(uma_mao.FONTE_DO_MOTOR), "linha da fonte única sem caso"
+    antes, depois, roteiro = FONTE_UNICA[campo]
+    if antes is not None:
+        _gravar(cena, *antes)
+    cena.pedir(rolagem=ACORDE, botoes={"cross": "KEY_SPACE", "square": "KEY_H"})
+    primeiro = _rodar(cena, roteiro)
+    _gravar(cena, *depois)
+    segundo = _rodar(cena, roteiro)
+    assert primeiro != segundo, f"{campo}: o motor não leu o que a janela gravou"
+
+
+def _o_bloco(cena: _Cena) -> dict[str, Any]:
+    from hefesto_dualsense4unix.daemon.ipc_handlers import IpcHandlersMixin
+
+    entradas: list[dict[str, Any]] = [{"uniq": UM}, {"uniq": DOIS}]
+    falso = types.SimpleNamespace(store=cena.servico.store, daemon=cena.servico)
+    IpcHandlersMixin._merge_acessibilidade(falso, entradas)  # type: ignore[arg-type]
+    return {e["uniq"]: e["acessibilidade"].get("uma_mao") for e in entradas}
+
+
+def test_o_estado_completo_e_a_resposta_saem_da_mesma_funcao(curto: Path, cena: _Cena) -> None:
+    """Régua 21: o `uma_mao` do estado completo e a resposta do pedido são iguais campo a campo,
+    com dois controles e um travado; sem pedido, e depois de cada causa que tira o pedido, a
+    chave some.
+
+    MORDIDA: montar um dos dois à mão; publicar o último pedido sem perguntar se vale.
+    """
+    pedido = _ligar(auto_clique={**DIRETO, "ativar": "alternando"})
+    assert _o_bloco(cena) == {UM: None, DOIS: None}
+
+    async def roteiro(_porta: Porta, pedir: Pedir, _cliente: Any) -> None:
+        assert (await pedir("uma_mao.ligar", pedido))["result"]["status"] == "ok"
+        cena.outros[DOIS] = (frozenset(), 0, 255)
+        cena.tique()
+        cena.outros[DOIS] = (frozenset(), 0, 0)
+        cena.tique()
+        resposta = (await pedir("uma_mao.ligar", pedido))["result"]
+        bloco = _o_bloco(cena)
+        itens = resposta["estado"]["controles"]
+        assert len(itens) == 2 and itens[1]["travado"], itens
+        for uniq, item in zip((UM, DOIS), itens, strict=True):
+            assert bloco[uniq]["valendo"] == resposta["valendo"]
+            assert {**bloco[uniq]["estado"], "uniq": item["uniq"]} == item, (bloco, item)
+
+    _pela_porta(curto, cena, roteiro)
+    for causa, provocar in _causas(cena).items():
+        cena.nativo = False
+        uma_mao.UMA_MAO.soltar()
+        uma_mao.UMA_MAO.atender(True)
+        cena.tique()
+        _travar(cena, DOIS)
+        provocar()
+        for _ in range(3):
+            cena.tique(pronto=causa != uma_mao.SOLTOU_PELO_LACO)
+        bloco = _o_bloco(cena)
+        if uma_mao.UMA_MAO.vale() is None:
+            assert bloco == {UM: None, DOIS: None}, causa
+        else:
+            assert not any(b["estado"] and b["estado"]["travado"] for b in bloco.values()), causa
+        cena.outros.clear()
+    cena.nativo = False
+
+
+def test_o_gatilho_do_auto_clique_segue_a_rampa_com_o_repetir_ligado(cena: _Cena) -> None:
+    """Régua 22: «Repetir ao segurar» no R2 pela janela: o gatilho da mão segue a rampa do
+    pedido, não o repetir.
+
+    MORDIDA: passar o gatilho da mão pelo modo.
+    """
+    cena.pedir(auto_clique=AUTO)
+    for _ in range(HZ):
+        _apertar(cena, "direita", set(), 255)
+    sem_repetir = _cliques(cena)
+    for _ in range(3):
+        _apertar(cena, "direita", set())
+    _gravar(cena, ATIV, {"repetir": ["r2"], "repete_por_segundo": 20,
+                               "repete_apos_ms": 100})
+    cena.limpar()
+    for _ in range(HZ):
+        _apertar(cena, "direita", set(), 255)
+    assert abs(_cliques(cena) - sem_repetir) <= 1, (_cliques(cena), sem_repetir)
