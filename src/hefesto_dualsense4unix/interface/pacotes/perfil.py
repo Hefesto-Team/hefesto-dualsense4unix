@@ -610,24 +610,14 @@ def os_jogadores_de_volta(p: Any) -> tuple[Any, Any]:
     return sync, renumerou
 
 
-def o_radio_de_volta(ctx: Any, *, so_o_elo_morto: bool = False) -> tuple[int, int]:
+def o_radio_de_volta(ctx: Any) -> tuple[int, int]:
     """O rádio dos DualSense fora da mesa do Hefesto: ``(voltaram, esperam_o_ps)``.
 
-    Para cada DualSense que o BlueZ conhece (a árvore inteira, todos os
-    adaptadores, uma vez por endereço) e que NÃO está entre os controles da mesa, o dono do rádio
-    (``gesto_de_reconexao.reconectar``) derruba o elo morto e chama de volta.
-    Quem decide se o elo está morto é o kernel, lá dentro: com o HID vivo, o
-    controle fica (O-RECONECTAR-SO-DERRUBA-O-ELO-MORTO-01).
-
-    QUEM ESTÁ NA MESA NÃO É TOCADO: mexer no rádio de quem o daemon já enxerga
-    trocaria um problema que não existe por segundos sem controle.
-
-    ``so_o_elo_morto`` é a volta do rodapé: só o DualSense que o BlueZ diz
-    ``Connected`` (o caso de 22/09). O que ele diz fora, ou que não respondeu,
-    fica de fora: é o ``Connect`` de até 12 s que não traz quem está desligado.
-    O «Reconectar» chama sem ele, e tenta todos.
-
-    NUNCA LEVANTA: o rádio é acréscimo. Sem o BlueZ, ``(0, 0)``.
+    Só o DualSense que o BlueZ diz ``Connected`` a este PC, uma vez por endereço, e nunca quem
+    está na mesa: o dono do rádio (``gesto_de_reconexao.reconectar``) derruba o elo que o kernel
+    não tem e chama de volta. O pareado fora do ar pode estar noutro computador, e o ``Connect``
+    daqui o tiraria de lá (D-0412-O-RECONECTAR-SO-TOCA-O-ELO-DESTE-PC): quem este PC perdeu
+    volta pelo religador do serviço, e o resto pelo PS. Nunca levanta; sem o BlueZ, ``(0, 0)``.
     """
     from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
     from hefesto_dualsense4unix.integrations import gesto_de_reconexao as radio
@@ -648,7 +638,7 @@ def o_radio_de_volta(ctx: Any, *, so_o_elo_morto: bool = False) -> tuple[int, in
         if chave in na_mesa or chave in vistos:
             continue
         vistos.add(chave)
-        if so_o_elo_morto and conectado is not True:
+        if conectado is not True:
             continue
         try:
             desfecho = radio.reconectar(mac)
@@ -677,7 +667,7 @@ def a_volta_do_perfil(ctx: Any, p: Any) -> None:
     1. ``launch_env.refresh``: os arquivos que a Steam lê ao abrir um jogo. Não
        é o ``daemon.reload``, que para e sobe o leitor dos atalhos (um PS + L3
        no meio cairia no vão);
-    2. o rádio só do elo morto (:func:`o_radio_de_volta`, ``so_o_elo_morto``);
+    2. o rádio só do elo morto (:func:`o_radio_de_volta`);
     3. ``coop.sync`` e ``identity.renumber`` (:func:`os_jogadores_de_volta`):
        a numeração se compacta a cada Salvar, Aplicar e Importar.
 
@@ -694,7 +684,7 @@ def a_volta_do_perfil(ctx: Any, p: Any) -> None:
             _relatar_a_volta("launch_env.refresh", "o serviço não respondeu")
     except Exception as erro:
         _relatar_a_volta("launch_env.refresh", erro)
-    o_radio_de_volta(ctx, so_o_elo_morto=True)
+    o_radio_de_volta(ctx)
     try:
         os_jogadores_de_volta(p)
     except Exception as erro:

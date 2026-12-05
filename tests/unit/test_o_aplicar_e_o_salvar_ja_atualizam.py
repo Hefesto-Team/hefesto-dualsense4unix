@@ -184,10 +184,14 @@ def test_a_volta_so_chama_o_elo_morto(tocados: list[str]) -> None:
     assert tocados == ["aa:bb:cc:00:00:0a"], f"a volta chamou {tocados}"
 
 
-def test_o_reconectar_segue_tentando_todos_os_de_fora(tocados: list[str]) -> None:
-    """O botão de origem continua com a volta inteira do rádio."""
+def test_o_reconectar_chama_so_o_elo_deste_pc_como_a_volta(tocados: list[str]) -> None:
+    """O botão de origem toca o mesmo rádio da volta: só o elo que o BlueZ diz ligado aqui.
+
+    D-0412-O-RECONECTAR-SO-TOCA-O-ELO-DESTE-PC: o pareado fora do ar pode estar noutro
+    computador, e o ``Connect`` daqui o tiraria de lá.
+    """
     a01_jogar.reconectar(_ctx(), {}, PonteDoRodape())
-    assert tocados == ["aa:bb:cc:00:00:0a", "aa:bb:cc:00:00:0b", "aa:bb:cc:00:00:0c"]
+    assert tocados == ["aa:bb:cc:00:00:0a"]
 
 
 @pytest.fixture()
