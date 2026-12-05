@@ -76,7 +76,7 @@ def _atos(nativo: bool) -> tuple[Any, list[str]]:
     feitos: list[str] = []
     daemon = SimpleNamespace(
         _native_mode=nativo, _maquina=None,
-        set_emulation_suppressed=lambda *a: feitos.append("suspender"),
+        set_emulation_suppressed=lambda *a, **_k: feitos.append("suspender"),
     )
     atos = hotkey._AtosDoGesto.__new__(hotkey._AtosDoGesto)
     atos.daemon = daemon

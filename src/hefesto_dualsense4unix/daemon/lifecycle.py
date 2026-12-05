@@ -1552,7 +1552,7 @@ class Daemon:
                 relatorio["keyboard"] = "ignorado_sem_perfil"
 
             try:
-                self.set_emulation_suppressed(False, motor=False)
+                self.set_emulation_suppressed(False)
                 relatorio["supressao"] = APLICADO
             except Exception as exc:
                 relatorio["supressao"] = "falhou"
@@ -2269,7 +2269,7 @@ class Daemon:
         value: bool | None = None,
         *,
         origin: Literal["manual", "profile"] = "manual",
-        motor: bool = True,
+        motor: bool = False,
     ) -> bool:
         """Liga/desliga a supressão do mouse e teclado; a manual com `motor` vale para uma mão."""
         from hefesto_dualsense4unix.core.acessivel import ACESSIVEL

@@ -63,7 +63,7 @@ def _daemon() -> Any:
         _emulation_suppressed=False, store=None, controller=_Controle(),
         _keyboard_device=None, display_authority="daemon",
         _maquina=mq.carregar_maquina(), _hotkey_manager=None, chamados=chamados)
-    d.set_emulation_suppressed = lambda *a: chamados.append(("suspender", a))
+    d.set_emulation_suppressed = lambda *a, **_k: chamados.append(("suspender", a))
     return d
 
 

@@ -88,7 +88,7 @@ def _daemon(gestos: dict[str, Any] | None = None, *, autoridade: str = "daemon",
         _hotkey_manager=None,
         chamados=chamados,
     )
-    d.set_emulation_suppressed = lambda *a: chamados.append(("suspender", a))
+    d.set_emulation_suppressed = lambda *a, **_k: chamados.append(("suspender", a))
     return d
 
 
