@@ -91,6 +91,7 @@ CAMADA: dict[tuple[str, str], str] = {
     ("07-lancadores.html", "aba-da-modificacao"): _W,
     ("07-lancadores.html", "abrir-a-configuracao-do-lancador"): _A,
     ("07-lancadores.html", "acao-da-modificacao"): _A,
+    ("07-lancadores.html", "copiar-da-modificacao"): _A,
     ("07-lancadores.html", "adicionar-lancador"): _C,
     ("07-lancadores.html", "cancelar-modificacao"): _W,
     ("07-lancadores.html", "configurar-lancador"): _W,

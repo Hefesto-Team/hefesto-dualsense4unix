@@ -1057,7 +1057,7 @@ ele mostra; sem nenhuma das duas o manifesto é recusado. O `parar_tudo` não pe
 Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar:acessorios.estado` (ou
 `ler:acessorios.gesto`): a resposta da extensão é o estado que a extensão devolve, e é ele que tira o «Em curso».
 
-- **`acoes`**: até 8 botões, `[{id, rotulo, grupo?, icone?, responde?, cartao?, pedida?, dica?}]`. O `id` é chave (até 32 letras minúsculas, números,
+- **`acoes`**: até 8 botões, `[{id, rotulo, grupo?, icone?, responde?, cartao?, pedida?, copia?, dica?}]`. O `id` é chave (até 32 letras minúsculas, números,
   hífen e sublinhado), o `rotulo` tem até 30 letras, o `grupo` é a aba em que o botão mora (sem ele, a primeira) e o `icone`
   é `procurar`, `testar`, `esquecer`, `ligar` ou `atualizar`. Id repetido recusa o manifesto. Com `responde: true`
   (desde 16/11/2026, também nas `aparelhos_acoes`), o clique espera a resposta da extensão (ver `mods.acao` abaixo).
@@ -1067,7 +1067,10 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   Desde 20/11/2026, a ação pode levar `dica` (até 120 letras, o texto do ponteiro sobre o botão) e `pedida: true`: o
   botão só aparece quando o `acoes` do estado nomeia a ação, com o texto dele ao lado. A `pedida` mora na barra da
   aba: com `cartao`, ou numa ação dos aparelhos, recusa o manifesto. Entram na mesma `api` 2; o Hefesto de antes
-  recusa o manifesto pelo campo.
+  recusa o manifesto pelo campo. Desde 05/12/2026, a ação `pedida` pode levar `copia: true`: o clique põe na área de
+  transferência o texto que o `acoes` do estado dá àquela ação (o mesmo que aparece ao lado do botão), sem mandar
+  nada à extensão, que na caixa não alcança a área de transferência; sem texto, o botão diz que não há o que copiar.
+  A dica de fábrica do botão diz que ele copia. O `copia` fora de uma `pedida`, ou com `responde`, recusa o manifesto.
 - **`aparelhos_acoes`**: `{grupo?, acoes: [{id, rotulo, icone?}]}` (de 1 a 6 ações), as ações de cada aparelho que a extensão
   devolve em `acessorios.estado` com `id`. A ação `ligar` é a chave do cartão (o clique pede o contrário do
   `ligado` de agora); as outras são botões. A ação do aparelho não declara `grupo`, porque mora no cartão. Com

@@ -168,6 +168,7 @@ from hefesto_dualsense4unix.integrations import lista_de_exclusao
 from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 from hefesto_dualsense4unix.interface import desenho_da_janela_do_tema as dtema
 from hefesto_dualsense4unix.interface import desenho_dos_lancadores as desenho
+from hefesto_dualsense4unix.utils import area_de_transferencia as _area
 
 from . import Contexto, em_fundo, fios, perfil, registrar
 
@@ -3608,7 +3609,7 @@ def _aba_dos_controles(manifesto: Any) -> str:
 
 def _acao_da_janela(a: Any) -> exp.AcaoDaJanela:
     return exp.AcaoDaJanela(a.id, a.rotulo, a.grupo or "", a.icone or "", a.cartao or "",
-                            a.pedida, a.dica or "")
+                            a.pedida, a.dica or "", a.copia)
 
 
 def _aparelhos_da_janela(manifesto: Any) -> exp.AparelhosDaJanela | None:
@@ -3747,6 +3748,18 @@ def acao_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, A
     _VIVA.marcar(mod_id, acao, alvo, serie if isinstance(serie, int) else 0)
     _AGORA.esquecer()
     return _a_pintura_agora(ctx)
+
+
+@gesto("07-lancadores.html", exp.GESTO_DE_COPIAR,
+       grava="põe o texto da ação na área de transferência")
+def copiar_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
+    """O «Copiar» da ação ``copia``: o texto do estado vai à área, sem ir à extensão."""
+    mod_id, acao, _alvo = _partes_do_clique(o, exp.GESTO_DE_COPIAR, 3)
+    texto = exp.textos_ao_lado(_AGORA.ler(mod_id, p)).get(acao, "")
+    if not texto:
+        raise RuntimeError("Não há o que copiar agora.")
+    if not _area.por(texto):
+        raise RuntimeError("Não consegui usar a área de transferência.")
 
 
 def _redesenhar_a_janela(mod_id: str) -> None:

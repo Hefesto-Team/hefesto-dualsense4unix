@@ -694,8 +694,8 @@ class Opcao(BaseModel):
 class Acao(BaseModel):
     """Um botão da janela que AGE: o clique vai à extensão como o evento ``extensao.acao``.
 
-    ``pedida`` desenha o botão só quando o estado que a extensão publica o pede; ``dica`` é o
-    texto do ponteiro sobre o botão."""
+    ``pedida`` desenha o botão só quando o estado o pede (``copia`` copia o texto dele à
+    área de transferência); ``dica`` é o texto do ponteiro sobre o botão."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -706,6 +706,7 @@ class Acao(BaseModel):
     responde: bool = False
     cartao: Texto | None = Field(default=None, min_length=1, max_length=30)
     pedida: bool = False
+    copia: bool = False
     dica: Texto | None = Field(default=None, min_length=1, max_length=120)
 
     @field_validator("id")
@@ -714,6 +715,12 @@ class Acao(BaseModel):
         if not _CHAVE_DE_LANCADOR.match(valor):
             raise ValueError("id da ação fora da forma de chave")
         return valor
+
+    @model_validator(mode="after")
+    def _copia_so_pedida(self) -> Acao:
+        if self.copia and (not self.pedida or self.responde):
+            raise ValueError(f"a ação {self.id} copia o texto do estado: é pedida e não responde")
+        return self
 
 
 class BarraDoAparelho(BaseModel):
