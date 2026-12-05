@@ -697,14 +697,20 @@ def _passos(job: str) -> list[dict[str, object]]:
 
 
 def test_as_duas_matrizes_sao_espelho() -> None:
-    def chaves(job: str) -> list[tuple[object, object, object]]:
+    """As duas matrizes, com o mesmo experimental: o portão duro do smoke é o do install.
+
+    MORDIDA: tire o ``experimental: true`` do Tumbleweed só no ``smoke-multi-distro``.
+    """
+    def chaves(job: str) -> list[tuple[object, object, object, bool]]:
         return sorted(
-            (e["distro"], e["image"], e.get("fontes")) for e in _matriz(job)
+            (e["distro"], e["image"], e.get("fontes"), bool(e.get("experimental")))
+            for e in _matriz(job)
         )
 
     assert chaves("install-multi-distro") == chaves("smoke-multi-distro"), (
         "o install-multi-distro e o smoke-multi-distro são a mesma promessa "
-        "medida por duas perguntas; a matriz de um mudou sem a do outro"
+        "medida por duas perguntas; a matriz de um mudou sem a do outro, "
+        "ou uma distro experimental num virou portão duro no outro"
     )
 
 
