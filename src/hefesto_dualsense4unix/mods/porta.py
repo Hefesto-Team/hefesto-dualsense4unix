@@ -101,6 +101,7 @@ PRAZO_DA_CAPTURA_SAIR_S = 2.0
 JOGOS_POR_LANCADOR = 5000
 
 ESTADOS_DO_ACESSORIO = ("ligado", "procurando", "desligado", "falhou")
+PERMISSOES_DO_CANAL_DE_ACESSORIO = frozenset({"aparelhos", "ler:acessorios.gesto"})
 ESTADOS_DA_CONEXAO = (*ESTADOS_DO_ACESSORIO, "esperando")
 TRANSPORTES_DA_CONEXAO = ("usb", "bluetooth", "rede", "local")
 TEXTO_DA_ACAO = 120
@@ -975,16 +976,17 @@ def _conexao_do_estado(bruto: Any) -> dict[str, Any]:
 
 
 def estado_dos_acessorios(mod_id: str, params: dict[str, Any], *,
-                          acoes_dos_aparelhos: frozenset[str] = frozenset()) -> dict[str, Any]:
+                          acoes_dos_aparelhos: frozenset[str] = frozenset(),
+                          de_acessorio: bool = True) -> dict[str, Any]:
     """O ``acessorios.estado`` validado, com o ``mod`` de quem o mandou.
 
     Cada aparelho sai ``{nome, tipo, estado, bateria, forca}`` (o texto solto vira o nome) e cada
     conexão ``{id, tipo, transporte, estado, motivo}``, até ``ITENS_DO_ESTADO`` de cada. ``ajustes``
-    leva só o que a modificação declara e o Hefesto entende (limiar do fundo do L2, acelerador,
-    camada, lado único, gestos no Modo Nativo, toque de confirmação, pulso da barra e «Sem pisca»);
-    o resto cai. Nenhum controle de aparelho repete um dos ``acoes_dos_aparelhos``.
+    leva só o que a modificação declara e o Hefesto entende (``AJUSTES_DO_ACESSORIO``); o resto
+    cai. Nenhum controle de aparelho repete um dos ``acoes_dos_aparelhos``. O ``ligado`` que falta
+    vale falso no canal de acessório (``de_acessorio``) e verdadeiro no estado de toda extensão.
     """
-    ligado = params.get("ligado", False)
+    ligado = params.get("ligado", not de_acessorio)
     nivel = params.get("nivel", 0)
     perfil = params.get("perfil")
     aparelhos = params.get("aparelhos", [])
@@ -1010,7 +1012,7 @@ def estado_dos_acessorios(mod_id: str, params: dict[str, Any], *,
         "perfil": perfil,
         "aparelhos": [_aparelho(a, acoes_dos_aparelhos) for a in aparelhos[:ITENS_DO_ESTADO]],
         "conexoes": as_conexoes,  # (noqa-acento)
-        "ajustes": {k: v for k, v in opcoes.items() if k in OPCOES_DOS_GESTOS},
+        "ajustes": {k: v for k, v in opcoes.items() if k in AJUSTES_DO_ACESSORIO},
         **_linhas_e_presentes(params),
     }
 
@@ -1099,7 +1101,7 @@ def _leitura_do_estado(bruto: Any) -> dict[str, Any]:
             "cego": cego}
 
 
-OPCOES_DOS_GESTOS = frozenset({
+AJUSTES_DO_ACESSORIO = frozenset({
     "limiar_fundo", "acelerador", "camada", "camada_s", "lado_unico", "gestos_no_nativo",
     "toque_de_confirmacao", "pulso_da_barra", "sem_pisca",
 })
@@ -2349,7 +2351,8 @@ class Porta:
         """O estado que a extensão devolve: a janela da extensão e a aba Conexões o mostram.
 
         Só com ``ler:acessorios.gesto`` ele vai ao barramento e liga os gestos do PS; com
-        ``publicar:acessorios.estado`` ele só se mostra, e os gestos ficam os de sempre.
+        ``publicar:acessorios.estado`` ele só se mostra, e os gestos ficam os de sempre. O
+        ``ligado`` que não é verdadeiro apaga as escritas lembradas para a janela.
         """
         assert con.sessao is not None
         if not con.sessao.permissoes & set(PERMISSOES_DO_ESTADO):
@@ -2357,8 +2360,9 @@ class Porta:
                 CODE_SEM_PERMISSAO,
                 "falta a permissão publicar:acessorios.estado ou ler:acessorios.gesto",
             )
-        estado = estado_dos_acessorios(con.sessao.mod_id, params,
-                                       acoes_dos_aparelhos=con.sessao.acoes_dos_aparelhos)
+        estado = estado_dos_acessorios(
+            con.sessao.mod_id, params, acoes_dos_aparelhos=con.sessao.acoes_dos_aparelhos,
+            de_acessorio=bool(con.sessao.permissoes & PERMISSOES_DO_CANAL_DE_ACESSORIO))
         con.deu_o_estado = True
         serie = self._series[con.sessao.mod_id] = self._series.get(con.sessao.mod_id, 0) + 1
         self._estados_dos_acessorios[con.sessao.mod_id] = {**estado, "serie": serie}
@@ -3783,6 +3787,7 @@ def _tamanho_da_mensagem(dados: Any) -> int:
 
 
 __all__ = [
+    "AJUSTES_DO_ACESSORIO",
     "APARELHOS_POR_SEGUNDO",
     "APELIDO_SEM_EXTENSAO",
     "CODE_NAO_ESCREVEU",
@@ -3804,6 +3809,7 @@ __all__ = [
     "LIVRE_POR_SEGUNDO",
     "MENSAGENS_POR_SEGUNDO",
     "MOVIMENTO_POR_SEGUNDO",
+    "PERMISSOES_DO_CANAL_DE_ACESSORIO",
     "PISO_DAS_RECUSAS",
     "PRAZO_DA_RESPOSTA_S",
     "PREFIXO_DO_APELIDO",
