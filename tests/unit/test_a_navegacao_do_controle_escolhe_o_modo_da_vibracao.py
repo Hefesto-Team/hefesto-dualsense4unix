@@ -196,19 +196,31 @@ def _frente_e_faixa(a: nav.Caixa, b: nav.Caixa, direcao: str) -> tuple[float, bo
     return frente, cobre
 
 
+LER_OS_LETREIROS = """() => JSON.stringify([...document.querySelectorAll('[role="marquee"]')]
+  .map(el => { const r = el.getBoundingClientRect(); return [r.top, r.bottom]; }))"""
+
+
+def _no_letreiro(b: nav.Caixa, faixas: list[list[float]]) -> bool:
+    """A caixa que corre num ``role="marquee"``: fica fora da vista de propósito, não cortada."""
+    meio = b.y + b.altura / 2
+    return any(topo <= meio <= baixo for topo, baixo in faixas)
+
+
 def _paginas() -> list[pathlib.Path]:
     return sorted(p for p in MOCKUP.glob("*.html")
                   if 'id="base-comum"' in p.read_text(encoding="utf-8"))
 
 
 def test_o_direcional_nunca_pula_a_caixa_da_frente(navegador: Any) -> None:
-    """Prova da D-2210-O-DIRECIONAL-NAO-PULA-A-CAIXA-DA-FRENTE; a caixa fora da vista e de outra
-    lista não está à frente (D-0512-A-LISTA-ROLA-O-MINIMO-ATE-A-CAIXA)."""
+    """Prova da D-2210-O-DIRECIONAL-NAO-PULA-A-CAIXA-DA-FRENTE; fora da vista, só a caixa de outra
+    lista que rola ou a do letreiro não está à frente (D-0512-A-LISTA-ROLA-O-MINIMO-ATE-A-CAIXA);
+    a cortada pela janela conta."""
     pulos: list[str] = []
     for pagina in _paginas():
         pg = _abrir(navegador, pagina)
         try:
             leiaute = _leiaute(pg)
+            faixas = json.loads(pg.evaluate(LER_OS_LETREIROS))
         finally:
             pg.close()
         for pref in ("", *ASSENTOS):
@@ -220,7 +232,8 @@ def test_o_direcional_nunca_pula_a_caixa_da_frente(navegador: Any) -> None:
                         continue
                     frente_escolhida, _ = _frente_e_faixa(a, caixas[j], direcao)
                     for k, b in enumerate(caixas):
-                        if not (b.aparece or (b.rolo and b.rolo == a.rolo)):
+                        if not b.aparece and ((b.rolo and b.rolo != a.rolo)
+                                              or _no_letreiro(b, faixas)):
                             continue
                         frente, cobre = _frente_e_faixa(a, b, direcao)
                         if k not in (i, j) and cobre and 0.5 < frente < frente_escolhida - 0.5:
