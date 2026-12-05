@@ -226,7 +226,14 @@ def test_a_falta_que_vigia_nome_de_modulo_que_a_interface_nao_importa_reprova(
 
 
 @pytest.mark.parametrize("sinal", ['data-campo="rato-estado"', "desktop.status.set",
-                                   "nome_que_nao_existe_em_lugar_nenhum"])
+                                   'data-hef="editor.window_class"'])
 def test_a_falta_que_vigia_a_peca_da_pagina_passa(portao: ModuleType, sinal: str) -> None:
     falhas = portao.conferir([_linha_falta(sinal)], portao.Arvore())
-    assert not any(f.startswith("sinal-de-outro-lado:") for f in falhas)
+    assert not any(f.startswith(("sinal-de-outro-lado:", "sinal-inexistente:")) for f in falhas)
+
+
+def test_a_falta_que_vigia_nome_que_nao_existe_em_src_reprova(portao: ModuleType) -> None:
+    """A-FALTA-NO-HTML-NAO-VIGIA-NOME-QUE-NAO-EXISTE-01: 41 linhas vigiavam nome que saiu de src."""
+    for sinal in ("on_player_led_toggled", "texto_do_preco_da_mascara(flavor)"):
+        falhas = portao.conferir([_linha_falta(sinal)], portao.Arvore())
+        assert any(f.startswith("sinal-inexistente:") for f in falhas), sinal

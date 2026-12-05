@@ -88,10 +88,10 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | 05-vibracao | 31 | 12 | 11 | 5 | 3 | 0 | 39% |
 | 06-navegacao | 40 | 7 | 15 | 9 | 9 | 0 | 18% |
 | 07-lancadores | 24 | 8 | 11 | 2 | 3 | 0 | 33% |
-| 08-conexoes | 44 | 11 | 22 | 11 | 0 | 0 | 25% |
+| 08-conexoes | 44 | 11 | 23 | 10 | 0 | 0 | 25% |
 | 09-sistema | 38 | 12 | 19 | 4 | 3 | 0 | 32% |
-| 10-perfis | 47 | 12 | 21 | 9 | 5 | 0 | 26% |
-| TODAS | 377 | 102 | 169 | 63 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
+| 10-perfis | 47 | 12 | 22 | 8 | 5 | 0 | 26% |
+| TODAS | 377 | 102 | 171 | 61 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
 
 A tabela é **gerada da contagem do CSV** e conferida pelo portão (regra
 `numero-publicado`): quem mexer no dado e não regerar esta seção é barrado
@@ -787,3 +787,12 @@ vai de `FALTA_NO_HTML` a `DIFERENTE`: o pacote da Jogar pede as catorze alturas 
 nunca usaria: o leitor novo chegou por outro nome e a régua não viu. O sinal agora é o `alturas_do_no`, PRESENTE no
 pacote. A tabela acima foi recontada do CSV: `02-controles` vai de `23 DIFER · 7 FALTA` para `24 · 6`, e `TODAS` de
 `168 · 64` para `169 · 63`, sem mudar os 27%.
+
+**05/12/2026 — a `FALTA_NO_HTML` não vigia nome que não existe.** Quarenta e uma linhas vigiavam um nome que saiu de `src/`
+(a janela GTK aposentada, ou o pacote que perdeu a peça), e nenhuma cura do lado HTML o faria aparecer. Medidas pela
+história de cada nome e pela página de hoje: **«O `?` de cada linha»** (08) e **«Mostrar a prioridade»** (10) vão de
+`FALTA_NO_HTML` a `DIFERENTE` (o cartão de `dicas_da_conexao` e a ordem «Qual vale primeiro» fazem com outra forma); as
+outras 39 seguem `FALTA_NO_HTML`, com o sinal trocado pela peça que a página teria (um `data-campo`, `data-gesto` ou
+`data-hef`). O portão ganhou a regra que reprova a volta. A tabela acima foi recontada do CSV: `08-conexoes` vai de
+`22 DIFER · 11 FALTA` para `23 · 10`, `10-perfis` de `21 · 9` para `22 · 8`, e `TODAS` de `169 · 63` para `171 · 61`,
+sem mudar os 27%.
