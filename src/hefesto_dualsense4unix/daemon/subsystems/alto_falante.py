@@ -847,7 +847,6 @@ class AltoFalanteSubsystem:
         self._fontes_em_cache: tuple[dict[str, str], Any] = ({}, None)
         self._fonte_viva: dict[str, str] = {}
         self._fonte_pedida: dict[str, str] = {}
-        self._so_efeitos_vivos: dict[str, bool] = {}
         self._pc_inteiro_no_controle: frozenset[str] = frozenset()
         self._store: Any = None
         self._passos: Any = None
@@ -1028,10 +1027,7 @@ class AltoFalanteSubsystem:
         :meth:`_quem_pediu_o_pc_inteiro`) fica sem o separador: a tela promete a música ali.
         Nunca levanta.
         """
-        chave = _uniq_de_perfil(uniq)
-        return self._so_efeitos_vivos.get(chave, SO_EFEITOS_DE_FABRICA) and (
-            chave not in self._pc_inteiro_no_controle
-        )
+        return SO_EFEITOS_DE_FABRICA and _uniq_de_perfil(uniq) not in self._pc_inteiro_no_controle
 
     def _quem_pediu_o_pc_inteiro(self, alvos: list[Any]) -> frozenset[str]:
         """Os controles cuja caixa recebe o som INTEIRO do PC por escolha de quem joga.
@@ -1067,16 +1063,6 @@ class AltoFalanteSubsystem:
             ):
                 pediram.add(_uniq_de_perfil(uniq))
         return frozenset(pediram)
-
-    def escolher_so_efeitos(self, uniq: str, ligado: bool) -> bool:
-        """Liga ou desliga «Só efeitos» de ESTE controle, valendo na caixa que já toca."""
-        chave = _uniq_de_perfil(uniq)
-        if not chave:
-            return False
-        self._so_efeitos_vivos[chave] = bool(ligado)
-        logger.info("som_so_efeitos_escolhido", uniq=uniq, ligado=bool(ligado))
-        self._acordar_a_volta("so_efeitos")
-        return True
 
     def _fontes_do_perfil(self) -> dict[str, str]:
         """`{uniq: fonte}` do perfil ativo — e `{}` é resposta honesta."""

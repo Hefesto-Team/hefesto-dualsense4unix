@@ -639,13 +639,13 @@ def test_na_mesa_misturada_cada_cabo_toca_pela_caixa_separada_e_cada_chave_e_do_
 
     if cabos:
         desligado = cabos[-1]
-        sub.escolher_so_efeitos(desligado, False)
+        sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(desligado)})
         ger.reconciliar(_mesa(transportes))
         assert servidor.saidas() == {
             (f"{af.nome_do_sink(desligado)}.monitor", PLACA.format(CONTROLES.index(desligado)))
         }
         assert sorted(c.uniq for c in _CaixaDeMentira.vivas) == sorted(cabos[:-1])
-        sub.escolher_so_efeitos(desligado, True)
+        sub._pc_inteiro_no_controle = frozenset()
         ger.reconciliar(_mesa(transportes))
         assert servidor.saidas() == set()
         assert sorted(c.uniq for c in _CaixaDeMentira.vivas) == sorted(cabos)
@@ -738,12 +738,11 @@ def test_a_chave_e_de_cada_controle_e_nasce_ligada_nos_canais_nativos() -> None:
     assert [sub.so_efeitos(u) for u in CONTROLES] == [True] * 4, (
         "«Canais sonoros nativos - Padrão» promete só os efeitos do jogo no controle"
     )
-    sub.escolher_so_efeitos(CONTROLES[2], False)
+    sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(CONTROLES[2])})
     assert [sub.so_efeitos(u) for u in CONTROLES] == [True, True, False, True]
     assert sub.so_efeitos(CONTROLES[2].upper().replace(":", "")) is False
-    sub.escolher_so_efeitos(CONTROLES[2], True)
+    sub._pc_inteiro_no_controle = frozenset()
     assert [sub.so_efeitos(u) for u in CONTROLES] == [True] * 4
-    assert sub.escolher_so_efeitos("", True) is False
 
 
 class _PonteDeMentira:
@@ -807,7 +806,7 @@ def test_cada_ponte_do_radio_leva_a_chave_viva_do_seu_controle(
     pontes = {p.uniq: p for p in _PonteDeMentira.criadas}
     assert sorted(pontes) == sorted([CONTROLES[0], CONTROLES[2], CONTROLES[3]])
     assert all(callable(p.so_efeitos) and p.so_efeitos() for p in pontes.values())
-    sub.escolher_so_efeitos(CONTROLES[2], False)
+    sub._pc_inteiro_no_controle = frozenset({mod._uniq_de_perfil(CONTROLES[2])})
     assert {u: p.so_efeitos() for u, p in pontes.items()} == {
         CONTROLES[0]: True, CONTROLES[2]: False, CONTROLES[3]: True,
     }
