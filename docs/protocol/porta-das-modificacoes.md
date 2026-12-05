@@ -270,7 +270,8 @@ Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, 
 - `bateria` (`nome: "battery.change"`): a carga de QUALQUER controle, de P1 a P4, cabo ou Bluetooth:
   `{uniq, jogador, transporte, pct, estado}`, com o `uniq` também no envelope. `pct` vai de 0 a 100; `estado` é
   `descarregando`, `carregando`, `cheio`, `fora_de_faixa`, `erro` ou `null` (o controle ainda não disse);
-  `transporte` é `usb` ou `bt`. Cada controle sai quando a carga anda 1 ponto ou a cada 5 s, e o que entra (ou volta)
+  `transporte` é `usb` ou `bt`. O controle cujo endereço o serviço não sabe sai com `uniq` e `jogador` nulos,
+  também no envelope. Cada controle sai quando a carga anda 1 ponto ou a cada 5 s, e o que entra (ou volta)
   sai na primeira leitura; a mesa se relê no máximo uma vez por segundo. Até 04/12/2026 a carga era só o número do
   controle do posto;
 - `conexao`: o controle que entra ou sai.
