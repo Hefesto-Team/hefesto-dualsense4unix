@@ -23,7 +23,7 @@ O supervisor abre o processo com este ambiente, e com mais nada da sessão:
 | `HEFESTO_MOD_FICHA` | a ficha desta execução (aleatória, nova a cada abertura) |
 | `HEFESTO_MOD_ID` | o `id` do manifesto |
 | `HEFESTO_MOD_DADOS` | a pasta gravável da modificação |
-| `HEFESTO_MOD_OPCOES` | o `opcoes.json` com as escolhas de quem usa, numa pasta que a caixa recebe só de leitura |
+| `HEFESTO_MOD_OPCOES` | o `opcoes-de-agora.json`: as escolhas de quem usa que valem agora, com o valor do jogo em cena por cima, numa pasta que a caixa recebe só de leitura |
 | `HEFESTO_MOD_API` | a versão da porta que este Hefesto fala |
 | `HEFESTO_MOD_JOGOS` | só com a permissão `jogos`: as pastas `steamapps` de toda biblioteca da Steam, separadas por `:`; na caixa, cada uma aparece só de leitura, mesmo a que mora na `HOME` |
 
@@ -881,9 +881,10 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   Sem a frase, a aba desligada não ganha a faixa. O Hefesto de antes recusa o manifesto pelo campo.
 - **onde ficam os valores**: a tela grava cada opção em `<config>/mods/<id>/opcoes.json`, ao lado do registro,
   um objeto `{id: valor}`, em `0600`, depois de validar contra o manifesto. Só a janela e a linha de comando gravam
-  essa pasta; a caixa a recebe só de leitura, e a extensão lê o arquivo pelo caminho de `HEFESTO_MOD_OPCOES`.
-  Enquanto as extensões migram, a tela deixa também uma cópia em `HEFESTO_MOD_DADOS/opcoes.json`, que a extensão
-  lê e a janela nunca lê. Valor ausente, ou que o manifesto não aceita mais, vale o `padrao` (sem `padrao`: a
+  essa pasta, e só a janela lê esse arquivo; a caixa a recebe só de leitura. A extensão lê o que vale agora no arquivo
+  de `HEFESTO_MOD_OPCOES`, o `opcoes-de-agora.json` da mesma pasta (abaixo, «a opção por jogo»), e o
+  `ler_as_opcoes` do kit o abre. Enquanto as extensões migram, o mesmo conteúdo fica também em
+  `HEFESTO_MOD_DADOS/opcoes.json`, que a janela nunca lê. Valor ausente, ou que o manifesto não aceita mais, vale o `padrao` (sem `padrao`: a
   primeira `escolha`, `false`, `0`, `#ffffff`, a lista vazia ou o endereço vazio). Link, FIFO ou arquivo acima de
   1 MiB valem como ausentes, e a recusa vai ao log (`src/hefesto_dualsense4unix/mods/leitura_da_caixa.py`). Na
   primeira leitura depois da mudança de pasta, o `opcoes.json` de cada extensão instalada vem de `<dados>/<id>`,
@@ -891,12 +892,13 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   desligado e os importados vazios.
 - **a opção por jogo**: a opção de valor simples (`ligado`, `escolha`, `cor`, `deslizante`, `numero`, `endereco`) pode
   valer só num jogo, menos a `chave` da extensão. O valor próprio mora em `<config>/mods/<id>/por-jogo.json`,
-  `{<chave do jogo>: {id: valor}}`, ao lado do `opcoes.json`, que segue com o padrão. A cópia em
-  `HEFESTO_MOD_DADOS/opcoes.json` traz o que vale agora: o padrão, com o valor do jogo em cena por cima; o serviço
-  a refaz a cada `jogo.identidade` e deixa o jogo em `<config>/mods/<id>/em-cena`. O arquivo de
-  `HEFESTO_MOD_OPCOES` segue só com o padrão: o valor por jogo chega pela cópia. O jogo é o do serviço, igual
-  para P1 a P4, no cabo e no rádio. Valor próprio que o manifesto não aceita mais vale o padrão, na janela e na
-  cópia.
+  `{<chave do jogo>: {id: valor}}`, ao lado do `opcoes.json`, que segue com o padrão. O arquivo de
+  `HEFESTO_MOD_OPCOES` (`<config>/mods/<id>/opcoes-de-agora.json`) e a cópia em `HEFESTO_MOD_DADOS/opcoes.json`
+  trazem o que vale agora: o padrão, com o valor do jogo em cena por cima; o serviço os refaz a cada
+  `jogo.identidade` e a cada gravação, e deixa o jogo em `<config>/mods/<id>/em-cena`. O jogo é o do serviço, igual
+  para P1 a P4, no cabo e no rádio. Valor próprio que o manifesto não aceita mais vale o padrão, na janela e no que
+  a extensão lê. Até 04/12/2026 o arquivo de `HEFESTO_MOD_OPCOES` era o `opcoes.json`, só com o padrão, e o valor
+  por jogo chegava só pela cópia.
 - **`agora`**: a lista do que a coluna «Agora» mostra, ao vivo, do `acessorios.estado` da extensão:
   `nivel`, `perfil`, `aparelhos`, `conexoes` e `linhas` (os pares que a extensão publica), sem repetir.
   Desde 16/11/2026, também `controle` e `clima`, o controle vivo. O `controle` é o desenho do «Mapa dos
