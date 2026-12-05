@@ -42,10 +42,7 @@ LUGARES_DE_PERFIL = (
 CATALOGO_DO_PRODUTO = ("assets/profiles_default/", "assets/estilos_de_jogo/")
 ONDE_O_APPID_E_FICTICIO = ("tests/fixtures/", "scripts/tela/perfis-duble.json")
 
-DIVIDA = {
-    # sai com: A-HISTORIA-SEM-A-BIBLIOTECA-PESSOAL-01
-    "docs/data/decisoes-de-produto.csv": "a costura de O-INSTALL-NASCE-SEM-PERFIL-PESSOAL-01",
-}
+DIVIDA: dict[str, str] = {}
 
 APPID_FICTICIO = range(9_900_000, 10_000_000)
 STEAM_APP = re.compile(r"steam_app_(\d+)")
