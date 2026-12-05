@@ -1,13 +1,11 @@
 """A trava da navegação se desfaz pelo controle (A-TRAVA-DA-NAVEGACAO-SE-DESFAZ-PELO-CONTROLE-01).
 
-A escolha (``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``): o ato «Travar ou destravar a navegação»
-entra na tabela dos gestos do PS, de fábrica no PS + Triângulo. Com a janela na frente, ele inverte
-a ``ligada`` do mesmo ``navegacao_interna.flag``, de qualquer controle, cabo ou rádio, P1 a P4, em
-todo modo; com a janela atrás, nada muda. A dica do cadeado diz o combo pela tabela. O lar é
-de mentira pelo ``tests/conftest.py``.
-MORDIDAS (05/12/2026): sem o ramo ``travar_a_navegacao`` do ``_AtosDoGesto.fazer`` reprovam 1, 3, 4
-e 6; sem o ``de_fabrica`` do ``gestos_ativos``, 1 e 8; com a saída cedo do ``_declarar`` sem
-``interna_ligada``, 5; sem o ``combos_do_ato`` na dica, 7.
+``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``: o ato «Travar ou destravar a navegação» nasce no
+PS + Triângulo (ou, se a pessoa já o ocupa, no primeiro gesto novo livre) e inverte a ``ligada``
+com a janela na frente, de qualquer controle, P1 a P4, em todo modo; a dica do cadeado diz o combo.
+MORDIDAS (05/12/2026): sem o ramo da trava no ``_AtosDoGesto.fazer``, 1, 3, 4 e 6; sem o
+``de_fabrica`` do ``gestos_ativos``, 1 e 8; com a saída cedo do ``_declarar``, 5; sem o
+``combos_do_ato`` na dica, 7; sem o ``_ocupado`` no ``onde_nasce_a_trava``, 9.
 """
 from __future__ import annotations
 
@@ -180,3 +178,28 @@ def test_8_a_lista_dos_gestos_oferece_o_ato_e_o_triangulo_nasce_ocupado() -> Non
     pagina = (RAIZ / "mockup/06-navegacao.html").read_text(encoding="utf-8")
     assert 'data-vale="sim" data-campo="vale-ps_triangle"' in pagina
     assert re.search(r'data-b="triangle" data-livre="nao"', pagina)
+
+
+def test_9_o_ps_triangulo_da_pessoa_vence_e_a_trava_nasce_no_primeiro_livre() -> None:
+    """D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS: o gesto que a pessoa já gravou fica valendo."""
+    import structlog
+
+    gestos = {"ps_triangle": {"faz": ag.ABRIR_A_STEAM}, "ps_cross": {"faz": ag.PARAR_O_SERVICO}}
+    d = _daemon(_Relogio(), gestos=gestos)
+    tabela = ag.tabela(d._maquina)
+    assert tabela["ps_triangle"].faz == ag.ABRIR_A_STEAM, "o gesto gravado perdeu para a trava"
+    assert ag.onde_nasce_a_trava(d._maquina) == "ps_circle"
+    assert tabela["ps_circle"].faz == ag.TRAVAR_A_NAVEGACAO
+    assert not ag.botao_livre(d._maquina, "circle")
+    assert ag.combos_do_ato(d._maquina, ag.TRAVAR_A_NAVEGACAO) == [("ps", "circle")]
+    with structlog.testing.capture_logs() as logs:
+        mgr = _o_gerente(d)
+        _apertar(mgr, ("ps", "circle"), de=P2_NO_RADIO)
+    assert d._navegacao_interna.ligada is True, "o PS + Círculo não destravou"
+    assert any(e.get("event") == "trava_da_navegacao_noutro_gesto" and e.get("gesto") == "ps_circle"
+               for e in logs), logs
+    mq.MaquinaConfig.model_validate({"gestos": {**gestos, "ps_circle": {
+        "faz": ag.TRAVAR_A_NAVEGACAO, "removido": True}}})
+    sem = {**gestos, "ps_circle": {"faz": ag.NADA}}
+    assert ag.onde_nasce_a_trava({"gestos": sem}) == "ps_circle", "a trava pulou de novo"
+    assert ag.combos_do_ato({"gestos": sem}, ag.TRAVAR_A_NAVEGACAO) == []
