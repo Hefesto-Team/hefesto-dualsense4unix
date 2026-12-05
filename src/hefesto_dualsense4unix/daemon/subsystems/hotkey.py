@@ -2460,7 +2460,7 @@ class _AtosDoGesto:
             logger.info("gesto_calado_no_nativo", gesto=gesto, acao=faz)
             return None
         if faz == "suspender_mouse_e_teclado":
-            self.daemon.set_emulation_suppressed()
+            self.daemon.set_emulation_suppressed(motor=True)
             return None
         if faz == "sair_do_modo_jogo":
             self.daemon.set_emulation_suppressed(False)

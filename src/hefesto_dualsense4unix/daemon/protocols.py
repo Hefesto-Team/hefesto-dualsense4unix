@@ -151,7 +151,7 @@ class DaemonProtocol(Protocol):
         """Liga/desliga o co-op local (FEAT-DSX-COOP-LOCAL-01)."""
         ...
 
-    def set_emulation_suppressed(self, value: bool | None = None) -> bool:
+    def set_emulation_suppressed(self, value: bool | None = None, *, motor: bool = False) -> bool:
         """Alterna/define a supressão da emulação mouse/teclado (modo jogo)."""
         ...
 

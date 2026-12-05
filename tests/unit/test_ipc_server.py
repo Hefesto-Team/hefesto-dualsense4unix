@@ -408,7 +408,7 @@ async def test_emulation_suppress_toggle_set_e_validacao(tmp_path: Path) -> None
     class _FakeDaemon:
         _emulation_suppressed: bool = False
 
-        def set_emulation_suppressed(self, value: bool | None = None) -> bool:
+        def set_emulation_suppressed(self, value: bool | None = None, **_k: bool) -> bool:
             new = (not self._emulation_suppressed) if value is None else bool(value)
             self._emulation_suppressed = new
             return new

@@ -5356,7 +5356,7 @@ class IpcHandlersMixin:
         suppressed = params.get("suppressed")
         if suppressed is not None and not isinstance(suppressed, bool):
             raise ValueError("emulation.suppress: 'suppressed' precisa ser bool")
-        new_state = self.daemon.set_emulation_suppressed(suppressed)
+        new_state = self.daemon.set_emulation_suppressed(suppressed, motor=True)
         return {"status": "ok", "emulation_suppressed": new_state}
 
     async def _handle_machine_declare(
