@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-12-04",
+      "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26668,
+      "piso": 26592,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -90,14 +90,14 @@
         "daemon/subsystems/external_identity.py": 386,
         "daemon/subsystems/external_mask.py": 14,
         "daemon/subsystems/game_signal.py": 68,
-        "daemon/subsystems/gamepad.py": 468,
+        "daemon/subsystems/gamepad.py": 420,
         "daemon/subsystems/governador_do_radio.py": 161,
         "daemon/subsystems/hotkey.py": 372,
         "daemon/subsystems/identity.py": 460,
         "daemon/subsystems/keyboard.py": 69,
         "daemon/subsystems/luz_do_mic.py": 229,
         "daemon/subsystems/mic_da_mesa.py": 77,
-        "daemon/subsystems/mouse.py": 20,
+        "daemon/subsystems/mouse.py": 11,
         "daemon/subsystems/navegacao_interna.py": 19,
         "daemon/subsystems/ouvinte_do_som.py": 13,
         "daemon/subsystems/poll.py": 45,
@@ -113,7 +113,7 @@
         "integrations/audio_control.py": 103,
         "integrations/audio_ks_dualsense.py": 109,
         "integrations/camadas_vulkan.py": 11,
-        "integrations/canal_do_microfone.py": 52,
+        "integrations/canal_do_microfone.py": 51,
         "integrations/canal_sem_imu.py": 83,
         "integrations/censo_do_barramento.py": 102,
         "integrations/censo_dos_lancadores.py": 43,
@@ -200,7 +200,7 @@
         "interface/pacotes/a10_perfis.py": 595,
         "interface/pacotes/a11_calibrar_sensores.py": 76,
         "interface/pacotes/a12_mapa_das_portas.py": 39,
-        "interface/pacotes/perfil.py": 306,
+        "interface/pacotes/perfil.py": 288,
         "interface/pacotes/ponte.py": 113,
         "interface/pacotes/rodape.py": 130,
         "interface/pagina_do_mapa.py": 25,
@@ -229,7 +229,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 474
+      "universo": 475
     },
     "docstring-longa-scripts": {
       "data": "2026-12-02",
