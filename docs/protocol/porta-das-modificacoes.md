@@ -177,7 +177,7 @@ Quem só mostra o estado (a coluna «Agora» e a aba Conexões) pede `publicar:a
 último para a janela e para a aba, e ele NÃO vai ao barramento, então os gestos do PS ficam os de sempre. Com
 `ler:acessorios.gesto` o estado vai também ao barramento, e é ele que liga os gestos.
 
-Os tópicos de leitura são estes. `estado`, `bateria` e `conexao` são do controle do posto; `botoes`, `entradas` e
+Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, `conexao`, `botoes`, `entradas` e
 `movimento` são de todo controle:
 
 - `estado`: o estado do controle do posto (o do jogador 1) a cada tique;
@@ -207,7 +207,12 @@ Os tópicos de leitura são estes. `estado`, `bateria` e `conexao` são do contr
   segundo; quem assina recebe o de agora de cada controle, e o controle que sai manda uma vez o repouso, com giro
   e aceleração zerados (a aceleração zerada é «sem leitura», nunca um controle parado). Vale em todo modo,
   inclusive o Nativo e a pausa: a leitura só vê, nunca segura o controle;
-- `bateria`: a carga;
+- `bateria` (`nome: "battery.change"`): a carga de QUALQUER controle, de P1 a P4, cabo ou Bluetooth:
+  `{uniq, jogador, transporte, pct, estado}`, com o `uniq` também no envelope. `pct` vai de 0 a 100; `estado` é
+  `descarregando`, `carregando`, `cheio`, `fora_de_faixa`, `erro` ou `null` (o controle ainda não disse);
+  `transporte` é `usb` ou `bt`. Cada controle sai quando a carga anda 1 ponto ou a cada 5 s, e o que entra (ou volta)
+  sai na primeira leitura; a mesa se relê no máximo uma vez por segundo. Até 04/12/2026 a carga era só o número do
+  controle do posto;
 - `conexao`: o controle que entra ou sai.
 
 Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
