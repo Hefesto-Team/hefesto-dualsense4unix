@@ -2067,10 +2067,7 @@ def _o_que_barra_no_perfil(
 
 
 def o_que_barra_a_comunidade(appid: str, dest_dir: Path | None = None) -> PonteDaComunidade | None:
-    """O desfecho que barra o perfil de fora neste jogo, só lendo o disco; `None` quando ele cabe.
-
-    Quem busca na rede pergunta antes: o jogo com perfil próprio ou com ponte daqui não baixa nada.
-    """
+    """O desfecho que barra o perfil de fora neste jogo, só lendo o disco; `None` se ele cabe."""
     directory = dest_dir if dest_dir is not None else profiles_dir()
     donos = _perfis_do_jogo(directory, appid) if directory.is_dir() else []
     if len(donos) > 1:
@@ -2148,10 +2145,8 @@ def aplicar_a_ponte_da_comunidade(
 ) -> PonteDaComunidade:
     """Leva ao jogo o perfil da comunidade SÓ quando o jogo não tem escolha aqui.
 
-    D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA. Jogo sem
-    perfil ganha um de jogo, com o nome que a biblioteca daqui conhece; o de fábrica ganha o que
-    vem: o `mode` da ponte e as :data:`SECOES_DA_COMUNIDADE`. `mode`, `ponte` locais e perfil
-    mexido ficam como estão. O carimbo `ponte` não se grava: diz «confirmada AQUI».
+    D-3011-A-PONTE-DA-COMUNIDADE-SO-ENTRA-EM-JOGO-SEM-PERFIL-OU-COM-O-PERFIL-DE-FABRICA. Entram o
+    `mode` da ponte e as :data:`SECOES_DA_COMUNIDADE`; o carimbo `ponte` não se grava.
     """
     frase = recusa_do_perfil_da_comunidade(dados)
     if frase is not None or not isinstance(dados, dict):

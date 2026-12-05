@@ -16,6 +16,7 @@ instala o completar pelo Tab no bash e no zsh.
 | `mouse on/off/status` | o controle como mouse e teclado |
 | `profile list/show/activate/create/delete/apply/save` | os perfis |
 | `profile historico/restore` | as versões guardadas de um perfil, e a volta |
+| `profile comunidade <appid>` | traz o perfil que a comunidade confirmou para um jogo da Steam sem perfil feito aqui |
 | `daemon start/stop/restart/status/pause/resume/enable/disable/install-service/uninstall-service` | o serviço |
 | `gamepad on/off/status` | o controle virtual |
 | `gamepad mask <sabor>` | o modo de todos os controles |

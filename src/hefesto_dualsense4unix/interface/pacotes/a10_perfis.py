@@ -2310,13 +2310,7 @@ FRASE_SEM_JOGO_DA_STEAM = "Escolha o perfil de um jogo da Steam"
 
 @gesto("10-perfis.html", "comunidade")
 def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
-    """A nuvem ao lado de «Editar»: traz o perfil da comunidade do jogo aberto no editor.
-
-    D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. O jogo é o `match` do
-    perfil do editor (UM `steam_app_<id>`); outro perfil recusa com frase. A busca e a regra de onde
-    o perfil de fora entra são de `perfis_da_comunidade.buscar_o_perfil_da_comunidade`, e a frase
-    de cada desfecho, de `FRASES_DA_BUSCA`. Não fala com o daemon: o disco muda e o tique o lê.
-    """
+    """A nuvem ao lado de «Editar»: o perfil da comunidade do jogo do editor, ou a recusa."""
     from hefesto_dualsense4unix.profiles.loader import load_profile
     from hefesto_dualsense4unix.profiles.perfis_da_comunidade import (
         FRASES_DA_BUSCA,
