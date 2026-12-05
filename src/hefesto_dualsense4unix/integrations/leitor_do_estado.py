@@ -243,14 +243,11 @@ class ChavesDaMemoria:
             not anticheat or registro.get("anticheat") == anticheat)
 
     def carregadores(self) -> dict[str, str]:
-        """``{jogo: carregador}`` dos jogos com a chave ligada e o carregador de mod gravado."""
         return {jogo: str(r["carregador"]) for jogo, r in self._ler().items()
                 if r.get("ligada") and isinstance(r.get("carregador"), str) and r["carregador"]}
 
     def gravar(self, jogo: str, ligada: bool, *, anticheat: str = "",
                aviso_visto: bool = False, carregador: str = "") -> None:
-        """Grava a chave do jogo; ``carregador`` é o que a extensão ativada para o jogo declara
-        no manifesto, e só a chave ligada o guarda."""
         if ligada and anticheat and not aviso_visto:
             raise AvisoDoAnticheatError(
                 f"Este jogo usa {anticheat}: ler a memória dele pode pôr a conta em risco.")

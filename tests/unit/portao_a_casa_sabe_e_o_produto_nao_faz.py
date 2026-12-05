@@ -176,24 +176,38 @@ _PORTAS_DE_AMBIENTE: dict[str, tuple[str, ...]] = {
 _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     "HEFESTO_PROTON_NOME": (
         "30/10/2026 — o contrato que o censo passa ao script da extensão de lançador: "
-        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1683` (`nome`); "
+        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1682` (`nome`); "
         "o produto escreve a chave no ambiente do filho e não "
         "a lê; nenhuma feature se liga pela chave. Viraria promessa se o produto passasse "
         "a ler a chave do próprio ambiente."
     ),
     "HEFESTO_PROTON_PINO": (
         "30/10/2026 — o contrato que o censo passa ao script da extensão de lançador: "
-        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1683` (`nome`); "
+        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1682` (`nome`); "
         "o produto escreve a chave no ambiente do filho e não "
         "a lê; nenhuma feature se liga pela chave. Viraria promessa se o produto passasse "
         "a ler a chave do próprio ambiente."
     ),
     "HEFESTO_PROTON_TARBALL": (
         "30/10/2026 — o contrato que o censo passa ao script da extensão de lançador: "
-        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1683` (`nome`); "
+        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1682` (`nome`); "
         "o produto escreve a chave no ambiente do filho e não "
         "a lê; nenhuma feature se liga pela chave. Viraria promessa se o produto passasse "
         "a ler a chave do próprio ambiente."
+    ),
+    "HEFESTO_CONFIGURADOR": (
+        "05/12/2026 — o contrato que o censo passa ao configurador da extensão de emulador: "
+        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1820` "
+        "(`HEFESTO_CONFIGURADOR`); "
+        "o produto escreve a chave no ambiente do filho e não a lê; nenhuma feature se liga "
+        "pela chave."
+    ),
+    "HEFESTO_DSU_PORTA": (
+        "05/12/2026 — o contrato que o censo passa ao configurador da extensão de emulador: "
+        "`src/hefesto_dualsense4unix/integrations/censo_dos_lancadores.py:1821` "
+        "(`HEFESTO_DSU_PORTA`); "
+        "o produto escreve a chave no ambiente do filho e não a lê; nenhuma feature se liga "
+        "pela chave."
     ),
     "HEFESTO_DOCTOR_CONTAGEM": (
         "25/11/2026 — o contrato que o comando `doctor` passa ao `scripts/doctor.sh`: "

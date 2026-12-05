@@ -52,7 +52,8 @@ def _frases(manifesto: Manifesto) -> list[str]:
 
 
 def test_sem_o_xdg_mudado_a_linha_e_o_sim_aceito_seguem_iguais(casa: Path) -> None:
-    """Mordida: a fonte crua no ``alcances_do_sim`` pede o «sim» de novo e mostra ``$XDG``."""
+    """D-0512-A-FONTE-DO-XDG-SE-DIZ-PELA-PASTA-RESOLVIDA. Mordida: a fonte crua no
+    ``alcances_do_sim`` pede o «sim» de novo e mostra ``$XDG``."""
     antes, agora = _manifesto(_ANTES), _manifesto(_AGORA)
     assert alcances_do_sim(agora) == alcances_do_sim(antes)
     assert not permissoes_novas(pedidos_do_sim(antes), pedidos_do_sim(agora))

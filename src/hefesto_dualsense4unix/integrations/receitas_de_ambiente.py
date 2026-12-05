@@ -396,8 +396,7 @@ def ambiente_do_jogo(
     raiz: Path | None, tabela: Iterable[Receita] | None = None, home: Path | None = None,
     *, carregador: str = "", chave_ligada: bool = False,
 ) -> dict[str, str]:
-    """As variáveis que valem: só as receitas com a peça confirmada no lugar e o override do
-    ``carregador`` que a extensão pede, só com a chave «Memória» do jogo ligada."""
+    """As receitas com a peça no lugar e, com a chave «Memória» ligada, o ``carregador``."""
     env: dict[str, str] = {}
     for leitura in ler_jogo(raiz, tabela, home):
         if leitura.peca_presente is not True:
@@ -445,8 +444,7 @@ def jogo_gdk_sem_ajudante(
 
 
 def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
-    """``{appid: ambiente}`` dos jogos instalados cujo disco liga uma receita com a peça, ou
-    cuja chave «Memória» ligada guarda o carregador que a extensão pede."""
+    """``{appid: ambiente}`` dos jogos com receita de peça ou carregador na chave ligada."""
     tabela = carregar_tabela()
     carregadores = ChavesDaMemoria(arquivo_das_chaves()).carregadores()
     if not tabela and not carregadores:
