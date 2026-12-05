@@ -104,7 +104,7 @@ def test_o_receptor_com_a_faixa_medida_pinta_a_banda_e_diz_descoberto() -> None:
     linha = _linha(html, "aaaa:bbbb")
     assert linha.count('class="b"') >= 17 and "receptor-descobrir" not in linha
     dica = re.search(r'class="rotulo vizinho" title="([^"]*)"', linha)
-    assert dica and dica.group(1).startswith("Receptor 2,4G · descoberto\n"), linha[:400]
+    assert dica and dica.group(1).startswith("Receptor 2,4G · descoberto · "), linha[:400]
 
 
 def test_o_selo_do_teclado_diz_as_teclas_presas_e_o_do_mouse_diz_sem_falhas() -> None:

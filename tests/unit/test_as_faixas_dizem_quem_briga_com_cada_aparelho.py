@@ -109,8 +109,9 @@ def test_o_balao_do_canal_perdido_diz_o_trecho_e_de_onde_o_ruido_parece_vir() ->
     html = a08.html_dos_canais(_cena(aparelhos=[_ap("c1", "controle")], evitados=[(25, 46)]))
     titulos = re.findall(r'<i class="p" data-dono="ruido:wifi-6" title="([^"]*)"', html)
     assert len(titulos) == 21, titulos[:2]
-    assert titulos[5] == ("Canal 30 · 2432 MHz · perdido para parece Wi-Fi canal 6 (canais 25 a 45)"
-                          "\nUma rede de 2,4 GHz no canal 6 ocupa esse pedaço."), titulos[5]
+    assert titulos[5] == ("Canal 30 · 2432 MHz · perdido para parece Wi-Fi canal 6 "
+                          "(canais 25 a 45).\nUma rede de 2,4 GHz no canal 6 ocupa esse pedaço."
+                          ), titulos[5]
     assert "Parece Wi-Fi canal 6 tira 21 canais" in html
 
 def test_enlace_le_tem_os_40_canais_nao_medidos_e_sem_mapa_nao_se_mede() -> None:
