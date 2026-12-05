@@ -290,6 +290,14 @@ RECARREGA = ('<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
              'stroke-linejoin="round"/></svg>')
 
 
+NUVEM = ('<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">'
+         '<path d="M3.4 8.8H3a2 2 0 0 1-.2-4 2.8 2.8 0 0 1 5.3-.8 2.1 2.1 0 0 1 1.2 4.4" '
+         'fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" '
+         'stroke-linejoin="round"/>'
+         '<path d="M6 5.8v4.6M4.5 8.9 6 10.4l1.5-1.5" fill="none" stroke="currentColor" '
+         'stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
 def icone_do_rotulo(gesto: str, desenho: str, dica: str, aria: str = "") -> str:
     """Um ícone clicável no título de um bloco; a dica é `data-dica`, o `aria` é a frase longa."""
     return (f'<button type="button" class="icone-rot" '
@@ -853,7 +861,10 @@ MIOLO = f'''
 
           <div>
             <div class="moldura">
-              <div class="sec-rot">Editar</div>
+              <div class="sec-rot">Editar{icone_do_rotulo(
+                  "comunidade", NUVEM, "Traz o que a comunidade confirmou para este jogo",
+                  "Traz o modo e os ajustes que a comunidade confirmou para este jogo. "
+                  "Só no jogo sem perfil feito aqui.")}</div>
               <div class="campos">
 
               <div class="campo">
@@ -945,6 +956,9 @@ LEGENDA = '''<div class="nota">
     <li><b>O estilo ganhou três.</b> <b>Nativo</b> (o jogo decide: gatilho, vibração e luz em
       Automático), <b>Visual novel</b> e <b>Reservado</b>; o <b>Point and click</b> trouxe a tabela
       de botões do jogo de clicar. O seletor abre em <b>—</b>.</li>
+    <li><b>A nuvem ao lado de «Editar» (05/12/2026)</b> traz o que a comunidade confirmou para o
+      jogo: o modo, a máscara, o gatilho, a troca de botões e a mira. Só baixa com o clique, e só
+      entra no jogo sem perfil feito aqui; a resposta do clique aparece onde a dos outros botões aparece.</li>
     <li><b>Quatro botões embaixo</b>, do mesmo tamanho: Duplicar, Novo, Remover e Ativar (verde).
       O botão largo sozinho saiu.</li>
     <li><b>A tabela por controle fala pela cor do plástico</b> (<b>Galactic Purple</b>, <b>White</b>),
