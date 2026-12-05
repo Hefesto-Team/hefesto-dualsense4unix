@@ -220,3 +220,50 @@ def test_o_resumo_da_10_diz_os_dois_eixos_com_as_palavras_da_calibrar() -> None:
         "O quanto um gesto anda: esquerda e direita 0, cima e baixo 7 • "
         "Ignorar tremor até: 3 graus/s • Só enquanto eu segurar: Sempre")
     assert a11.resumo_da_mira(bloco, curto=True) == "0 • 7 • 3 graus/s • Sempre"
+
+
+def test_o_perfil_antigo_abre_com_h_e_v_iguais_ao_numero_unico_gravado_uma_vez(
+    tmp_path: Path,
+) -> None:
+    """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: o número único gravado vira H = V, uma vez.
+
+    A tabela é a da leitura (`sensibilidade_da_mira_nova`): o que a pessoa sentia não muda.
+    """
+    import inspect
+    import json
+
+    from hefesto_dualsense4unix.profiles.schema import sensibilidade_da_mira_nova
+
+    antiga = {"destino": "analogico_direito", "sensibilidade": 9, "eixo_horizontal": "yaw",
+              "zona_morta_graus_s": 7.0, "teto_graus_s": 220.0, "gatilho": None}
+    velho = Profile(name="Velho", match=MatchAny(type="any")).model_dump(mode="json")
+    velho["movimento"] = antiga
+    velho["controllers"] = {"aabbcc000001": {"movimento": {**antiga, "sensibilidade": 3}},
+                            "aabbcc000002": {"movimento": {**antiga, "sensibilidade": 6}},
+                            "aabbcc000003": {"sensores": {}}}
+    (tmp_path / "velho.json").write_text(json.dumps(velho), encoding="utf-8")
+    novo = Profile(name="Novo", match=MatchAny(type="any")).model_dump(mode="json")
+    novo["movimento"] = {"destino": "analogico_direito", "sensibilidade_h": 2,
+                         "sensibilidade_v": 9}
+    (tmp_path / "novo.json").write_text(json.dumps(novo), encoding="utf-8")
+    bytes_do_novo = (tmp_path / "novo.json").read_bytes()
+    sentido_antes = Profile.model_validate(velho)
+
+    assert loader.a_mira_antiga_vai_aos_dois_eixos(tmp_path) == ["velho.json"]
+    gravado = json.loads((tmp_path / "velho.json").read_text(encoding="utf-8"))
+    for secao, numero in ((gravado["movimento"], 9),
+                          (gravado["controllers"]["aabbcc000001"]["movimento"], 3),
+                          (gravado["controllers"]["aabbcc000002"]["movimento"], 6)):
+        esperado = sensibilidade_da_mira_nova(numero)
+        assert (secao["sensibilidade_h"], secao["sensibilidade_v"]) == (esperado, esperado)
+        assert "sensibilidade" not in secao and "teto_graus_s" not in secao
+        assert secao["zona_morta_graus_s"] == 7.0
+    assert gravado["controllers"]["aabbcc000003"] == {"sensores": {}}
+    assert Profile.model_validate(gravado) == sentido_antes, "o que a pessoa sentia mudou"
+    assert list((tmp_path / ".historico").rglob("*")), "a versão de antes não foi guardada"
+
+    depois = (tmp_path / "velho.json").read_bytes()
+    assert loader.a_mira_antiga_vai_aos_dois_eixos(tmp_path) == []
+    assert (tmp_path / "velho.json").read_bytes() == depois, "regravou uma segunda vez"
+    assert (tmp_path / "novo.json").read_bytes() == bytes_do_novo
+    assert "a_mira_antiga_vai_aos_dois_eixos()" in inspect.getsource(loader._maybe_seed_presets)
