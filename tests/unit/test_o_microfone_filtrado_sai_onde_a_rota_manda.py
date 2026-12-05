@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 from typing import Any
 
@@ -908,6 +909,42 @@ class TestAVozLimpaSeReligaAoCanalCru:
         assert wireplumber.ligada(MESA[quem])
         canal_do_microfone.reerguer_o_que_sumiu()
         assert len(wireplumber.lancados) == 5, "a voz religada foi refeita de novo"
+
+    def test_a_voz_que_nunca_se_liga_se_refaz_com_espera_que_dobra(
+        self, wireplumber, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A-VOZ-LIMPA-QUE-NAO-SE-LIGA-SE-REFAZ-COM-ESPERA-QUE-CRESCE-01: sem laço de 5 s.
+
+        O servidor em que a voz nunca aparece (o cru que não chega, o som que não é o PipeWire)
+        refaz o filtro com a carência dobrando a cada queda, até o teto; a voz ligada zera a conta,
+        e o canal que fecha também.
+        """
+        carencia = 0.15
+        monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", carencia)
+        monkeypatch.setattr(microfone_filtrado, "_TETO_DA_ESPERA_S", carencia * 4)
+        assert [microfone_filtrado._carencia(n) for n in (0, 1, 2, 3, 40)] == [
+            carencia, carencia * 2, carencia * 4, carencia * 4, carencia * 4]
+        uniq = MESA[0]
+        _abrir_o_canal(uniq)
+        time.sleep(carencia * 1.2)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 2
+        time.sleep(carencia * 0.5)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 2, "o filtro seguinte não esperou a carência dobrada"
+        time.sleep(carencia * 1.7)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 3
+        wireplumber.cru_aparece(_cru(uniq))
+        time.sleep(carencia * 4.2)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 4 and wireplumber.ligada(uniq)
+        time.sleep(carencia * 4.2)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}, "a voz ligada não zerou a conta"
+        microfone_filtrado._QUEDAS_SEGUIDAS[uniq] = 5
+        canal_do_microfone.fechar(uniq)
+        assert microfone_filtrado._QUEDAS_SEGUIDAS == {}, "o canal fechado guardou a conta"
 
     def test_com_o_link_a_volta_nao_mexe(self, wireplumber, monkeypatch) -> None:
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
