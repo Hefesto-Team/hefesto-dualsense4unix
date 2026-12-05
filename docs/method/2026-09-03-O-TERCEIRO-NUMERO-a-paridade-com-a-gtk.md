@@ -82,7 +82,7 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | aba | feats | IGUAL | DIFER | FALTA | SO_HTML | ? | paridade |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 01-jogar | 40 | 10 | 23 | 4 | 2 | 1 | 25% |
-| 02-controles | 48 | 14 | 23 | 7 | 4 | 0 | 29% |
+| 02-controles | 48 | 14 | 24 | 6 | 4 | 0 | 29% |
 | 03-gatilhos | 31 | 8 | 10 | 7 | 5 | 1 | 26% |
 | 04-iluminacao | 34 | 8 | 13 | 6 | 6 | 1 | 24% |
 | 05-vibracao | 31 | 12 | 11 | 5 | 3 | 0 | 39% |
@@ -91,7 +91,7 @@ O dado mora em **[`docs/data/paridade-gtk-html.csv`](../data/paridade-gtk-html.c
 | 08-conexoes | 44 | 11 | 22 | 11 | 0 | 0 | 25% |
 | 09-sistema | 38 | 12 | 19 | 4 | 3 | 0 | 32% |
 | 10-perfis | 47 | 12 | 21 | 9 | 5 | 0 | 26% |
-| TODAS | 377 | 102 | 168 | 64 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
+| TODAS | 377 | 102 | 169 | 63 | 40 | 3 | 27% |<!-- /TABELA-DA-PARIDADE -->
 
 A tabela é **gerada da contagem do CSV** e conferida pelo portão (regra
 `numero-publicado`): quem mexer no dado e não regerar esta seção é barrado
@@ -780,3 +780,10 @@ desfazer a última gravação do perfil»** sai do CSV, como a do «Largar o cla
 11/09/2026, o gerador recusa a volta dele, e a GTK nunca o teve; o gesto segue no pacote, sem peça na página. A tabela
 acima foi recontada do CSV: `10-perfis` vai de `48 · 6 SO_HTML · 25%` para `47 · 5 · 26%`, e `TODAS` de `378 · 41` para
 `377 · 40`, sem mudar os 27%.
+
+**05/12/2026 — o medidor do microfone é lido desde 05/09/2026.** A linha **«Microfone — o medidor de onda ao vivo»**
+vai de `FALTA_NO_HTML` a `DIFERENTE`: o pacote da Jogar pede as catorze alturas ao `integrations/ondas_de_som`
+(`alturas_do_no`), e a GTK mede pelo `MicMonitor`. O sinal era `LeituraMic`, a classe do leitor da GTK, que o HTML
+nunca usaria: o leitor novo chegou por outro nome e a régua não viu. O sinal agora é o `alturas_do_no`, PRESENTE no
+pacote. A tabela acima foi recontada do CSV: `02-controles` vai de `23 DIFER · 7 FALTA` para `24 · 6`, e `TODAS` de
+`168 · 64` para `169 · 63`, sem mudar os 27%.
