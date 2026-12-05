@@ -220,7 +220,8 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
     mgr = d._hotkey_manager
     assert set(mgr._combos_configurados()) == {
         g.nome_no_gerente for c, g in ag.TODOS_OS_GESTOS.items()
-        if c != ag.GESTO_DO_PS and ag.de_fabrica(c)}
+        if c != ag.GESTO_DO_PS and ag.de_fabrica(c)
+        and ag.PADRAO[c] != ag.TRAVAR_A_NAVEGACAO}, "sem a janela na frente, a trava não cala botão"
     feitos = []
     for gesto in ("ps_cima", "ps_baixo", "ps_r3"):
         atendentes["chamou"].clear()

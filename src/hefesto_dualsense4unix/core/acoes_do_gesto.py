@@ -93,7 +93,7 @@ ACOES: dict[str, tuple[str, str]] = {
     ABRIR_O_HEFESTO: (GRUPO_HEFESTO, "Abrir o Hefesto"),
     REINICIAR_O_SERVICO: (GRUPO_HEFESTO, "Reiniciar o serviço"),
     PARAR_O_SERVICO: (GRUPO_HEFESTO, "Parar o serviço"),
-    TRAVAR_A_NAVEGACAO: (GRUPO_HEFESTO, "Travar ou destravar a navegação"),
+    TRAVAR_A_NAVEGACAO: (GRUPO_HEFESTO, "Travar a navegação"),
     SCRIPT: (GRUPO_COMANDO, "Escolher um script…"),
     NADA: (GRUPO_NENHUM, _botao.rotulo(_botao.TOKEN_NADA)),
 }
@@ -208,10 +208,11 @@ def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
     «Os botões no computador».
     """
     declarados = _declarados(maquina)
+    fabrica = fabrica_da_maquina(maquina)
     fora = {c: g for c, g in TODOS_OS_GESTOS.items()
-            if c != GESTO_DO_PS and de_fabrica(c, maquina) and not removido(maquina, c)}
+            if c != GESTO_DO_PS and c in fabrica and not removido(maquina, c)}
     fora.update({c: g for c, g in GESTOS_NOVOS.items()
-                 if not de_fabrica(c, maquina) and declarados.get(c) is not None})
+                 if c not in fabrica and declarados.get(c) is not None})
     return fora
 
 
