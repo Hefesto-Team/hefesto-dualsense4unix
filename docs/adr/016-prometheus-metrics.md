@@ -273,3 +273,8 @@ curto nunca teve lugar na tela e o PS segurado por 10 s já desliga aquele contr
 `DaemonConfig` é construído em `daemon/main.py` com quatro parâmetros: `poll_hz`,
 `keyboard_emulation_enabled`, `plugins_enabled` e `metrics_enabled`. A nota de 16/10 fica
 como estava, porque o número era esse naquele dia.
+
+Nota de 05/12/2026: o «PS segurado por 10 s já desliga aquele controle» desta nota não se
+confirmou no aparelho. Medido em 21/11/2026, pelo Bluetooth o próprio controle encerra a conexão
+de 5,04 a 5,06 s depois do aperto, e o prazo de 10 s do Hefesto vence com o controle já fora
+(O-PS-SEGURADO-PELO-RADIO-FICA-COM-O-DESLIGAR-DO-PROPRIO-CONTROLE-01).

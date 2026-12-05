@@ -76,10 +76,12 @@ echo '{"jsonrpc":"2.0","id":1,"method":"daemon.reload",
   | nc -U "$XDG_RUNTIME_DIR/hefesto-dualsense4unix/hefesto-dualsense4unix.sock"
 ```
 
-Segurar o PS sozinho por 10 segundos desliga aquele controle, e só ele, em
-qualquer modo, quando ele está ligado pelo Bluetooth; pelo cabo ele continua
-ligado. Qualquer outro botão apertado junto do PS, inclusive os gatilhos e as pás
-do Edge, faz uma combinação dos Gestos do PS e cancela os 10 segundos.
+Pelo Bluetooth, segurar o PS sozinho por uns 5 segundos faz o próprio controle se
+desligar, e só ele; pelo cabo ele continua ligado. Nota de 05/12/2026: medido em
+21/11/2026, o controle encerrou a conexão de 5,04 a 5,06 segundos depois do aperto,
+nas quatro vezes, sem pedido do Hefesto. O desligar pelo Hefesto, que viria aos 10
+segundos, nunca chegou a agir, porque o controle já tinha saído; ele ainda espera a
+medida no aparelho.
 
 Segurar o PS sozinho por 2 segundos e soltar pausa o mouse e o teclado que o controle faz
 no computador, como o PS + Options, e fazer de novo devolve: é a saída de emergência que se
