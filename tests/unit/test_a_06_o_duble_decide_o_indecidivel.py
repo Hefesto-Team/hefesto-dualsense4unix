@@ -157,19 +157,19 @@ def _gestos_da_maquina() -> dict[str, dict[str, Any]]:
     """Um script para CADA gesto — 02/10/2026, conferência final dos gestos.
 
     Desde 16/10/2026 (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01, N8) a tabela tem também os gestos
-    novos e o botão de tirar: o dublê tira os cinco de fábrica com combo e declara os cinco
-    novos, e assim toda linha (`vale-`) e todo botão do «+ Gesto» (`livre-`) discordam do
-    desenho.
+    novos e o botão de tirar: o dublê tira os de fábrica com combo (desde 05/12/2026, o PS +
+    Triângulo da trava também) e declara os novos, e assim toda linha (`vale-`) e todo botão do
+    «+ Gesto» (`livre-`) discordam do desenho.
     """
     from hefesto_dualsense4unix.core.acoes_do_gesto import (
         GESTO_DO_PS,
-        GESTOS,
         SCRIPT,
         TODOS_OS_GESTOS,
+        de_fabrica,
     )
 
     return {g: {"faz": SCRIPT, "script": f"/opt/duble/gesto-{n}.sh",
-                **({"removido": True} if g in GESTOS and g != GESTO_DO_PS else {})}
+                **({"removido": True} if de_fabrica(g) and g != GESTO_DO_PS else {})}
             for n, g in enumerate(TODOS_OS_GESTOS, 1)}
 
 
