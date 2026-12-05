@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
     rotulo_envelheceu,
 )
 from hefesto_dualsense4unix.integrations.filho_de_som import (
+    PROPRIEDADES_DE_NAO_CAIR,
     derrubar_leitor_de_pipe,
     lancar_leitor,
 )
@@ -47,8 +48,6 @@ PAPEL_DO_ALIMENTADOR = "canal-do-microfone"
 _ALIMENTADOR = "parec"
 
 NOME_DO_CLIENTE_ALIMENTADOR = "hefesto-canal-do-microfone"
-
-PROPRIEDADES_DE_NAO_CAIR = ("node.dont-fallback=true", "node.dont-reconnect=true")
 
 Eleitor = Callable[[str], str | None]
 

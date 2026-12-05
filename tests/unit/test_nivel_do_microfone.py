@@ -378,6 +378,22 @@ def test_o_argv_se_identifica_para_a_peca_a() -> None:
     assert f"--client-name={NOME_DO_MEDIDOR}" in argv
 
 
+@pytest.mark.parametrize("fonte", ["hefesto_mic_aparelho01", "alsa_output.usb-Sony.monitor"])
+def test_o_medidor_da_fonte_com_nome_nunca_cai_no_microfone_do_pc(fonte: str) -> None:
+    """AS-ONDAS-DO-MICROFONE-NUNCA-LEEM-O-MIC-DO-PC-01: o nó que some derruba o `parec`.
+
+    Medido em 04/12/2026: o `parec --device=<nó>` cujo nó some passa sozinho ao microfone padrão e
+    segue vivo; as ondas da tela mostravam então a voz do computador no lugar da do controle. O
+    monitor do padrão (``@DEFAULT_MONITOR@``, o «Ao som») segue o padrão de propósito.
+    """
+    from hefesto_dualsense4unix.integrations.filho_de_som import PROPRIEDADES_DE_NAO_CAIR
+
+    argv = argv_do_medidor(fonte, "aabbcc0000ab")
+    assert [f"--property={par}" for par in PROPRIEDADES_DE_NAO_CAIR] == argv[-2:]
+    assert set(PROPRIEDADES_DE_NAO_CAIR) == {"node.dont-fallback=true", "node.dont-reconnect=true"}
+    assert not any("dont-" in arg for arg in argv_do_medidor("@DEFAULT_MONITOR@"))
+
+
 def test_o_argv_nao_pede_media_role() -> None:
     """Medido: `media.role` faz o servidor compartilhar o estado de"""
     argv = argv_do_medidor("alsa_input.exemplo", "aabbcc0000ab")

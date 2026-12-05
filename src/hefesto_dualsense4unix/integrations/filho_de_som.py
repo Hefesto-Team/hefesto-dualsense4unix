@@ -14,6 +14,8 @@ from typing import Any
 
 ESPERA_PELO_FIM_S = 1.0
 
+PROPRIEDADES_DE_NAO_CAIR = ("node.dont-fallback=true", "node.dont-reconnect=true")
+
 _PR_SET_PDEATHSIG = 1
 
 

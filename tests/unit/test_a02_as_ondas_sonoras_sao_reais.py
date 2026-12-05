@@ -137,6 +137,29 @@ def test_o_que_sai_da_lista_e_fechado(medidor: Any) -> None:
     assert not fluxos["a"].parado
 
 
+def test_o_leitor_que_morre_com_o_no_reabre_no_mesmo_no(medidor: Any) -> None:
+    """AS-ONDAS-DO-MICROFONE-NUNCA-LEEM-O-MIC-DO-PC-01: o `parec` que não cai em outra fonte morre
+    quando o canal renasce, e as ondas reabrem no mesmo nó depois da espera, sem congelar."""
+    import os
+
+    m, fluxos, relogio = medidor
+    m.seguir({"hefesto_mic_aparelho01": "u"})
+    m.bombear(timeout_s=0)
+    primeiro = fluxos["hefesto_mic_aparelho01"]
+    os.close(primeiro._w)
+    m.bombear(timeout_s=0.2)
+    m.bombear(timeout_s=0)
+    assert m.alturas("hefesto_mic_aparelho01") is None
+    assert fluxos["hefesto_mic_aparelho01"] is primeiro, "reabriu sem esperar"
+    relogio[0] += ondas_de_som._ESPERA_APOS_MORTE_S + 0.1
+    m.bombear(timeout_s=0)
+    novo = fluxos["hefesto_mic_aparelho01"]
+    assert novo is not primeiro and not novo.parado
+    novo.manda(*([1.0] * 14))
+    m.bombear(timeout_s=0.2)
+    assert m.alturas("hefesto_mic_aparelho01") == tuple([100] * 14)
+
+
 def _publicado() -> str:
     return onde.pagina(PAGINA, publicado=True).read_text(encoding="utf-8")
 
