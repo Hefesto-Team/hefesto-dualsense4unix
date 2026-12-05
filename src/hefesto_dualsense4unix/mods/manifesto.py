@@ -61,12 +61,14 @@ TIPOS = ("processo", "lancador", "tema")
 
 NOME_DAS_ENTRADAS = "controle.entradas"
 NOME_DO_MOVIMENTO = "controle.movimento"
+NOME_DA_LUZ = "controle.luz"
 
 TOPICOS_DE_LEITURA: dict[str, tuple[str, ...]] = {
     "estado": (EventTopic.STATE_UPDATE,),
     "botoes": (EventTopic.BUTTON_DOWN, EventTopic.BUTTON_UP),
     "entradas": (NOME_DAS_ENTRADAS,),
     "movimento": (NOME_DO_MOVIMENTO,),
+    "luz": (NOME_DA_LUZ,),
     "bateria": (EventTopic.BATTERY_CHANGE,),
     "conexao": (  # (noqa-acento)
         EventTopic.CONTROLLER_CONNECTED,
@@ -109,6 +111,7 @@ _O_QUE_DEIXA: dict[str, str] = {
     "ler:botoes": "Saber quando um botão é apertado e solto.",
     "ler:entradas": "Ler os analógicos, os gatilhos e o touchpad de cada controle.",
     "ler:movimento": "Ler o giroscópio e o acelerômetro de cada controle.",
+    "ler:luz": "Saber a cor que a barra de luz de cada controle mostra agora.",
     "ler:bateria": "Saber a carga da bateria.",
     "ler:conexao": "Saber quando um controle entra ou sai.",  # (noqa-acento)
     "ler:jogo.vibracao": (
@@ -1470,6 +1473,7 @@ __all__ = [
     "MODOS_DO_LIVRE",
     "NOME_DAS_ENTRADAS",
     "NOME_DA_FUNCAO",
+    "NOME_DA_LUZ",
     "NOME_DO_MANIFESTO",
     "NOME_DO_MOVIMENTO",
     "PERMISSOES_DO_ESTADO",

@@ -76,8 +76,9 @@ def test_a_lista_leva_a_cor_quando_se_sabe(curto: pathlib.Path) -> None:  # noqa
 
     lista = _pedir_a_lista(curto, [LER_CONEXAO], controles)["result"]["controles"]
     esperada = [
-        {"uniq": apelido(UM), "jogador": 1, "cor": "Starlight Blue", "transporte": None},
-        {"uniq": apelido(DOIS), "jogador": 2, "transporte": None}]
+        {"uniq": apelido(UM), "jogador": 1, "cor": "Starlight Blue", "luz": [0, 172, 255],
+         "tom": "#7eb8d4", "modelo": "dualsense", "transporte": None},
+        {"uniq": apelido(DOIS), "jogador": 2, "modelo": "dualsense", "transporte": None}]
     assert lista == esperada, "a cor não chegou, ou a vazia virou nome"
 
 

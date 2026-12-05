@@ -117,7 +117,8 @@ desconhecida ou um processo que não foi o supervisor que abriu fecham a conexã
 | `luz.pulso` | `{uniq, cor: [r, g, b], cor_quente?, fundo (0 a 1), periodo_s}` ou `{uniq, parar: true}` | `pedir:luz.pulso` | `{aplicado, motivo, periodo_s?}` |
 | `lancador.jogos` | `{jogos: [{chave, nome, abrir: [...], janela?}]}` | `lancador` | `{recebidos}` |
 | `lancador.abrir` | `{chave}` | `pedir:lancador.abrir` | `{aberto, chave}` |
-| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, transporte}]}` |
+| `controles.lista` | `{}` | `ler:conexao` | `{controles: [{uniq, jogador, cor?, luz?, tom?, modelo, transporte}]}` |
+| `arte.controle` | `{modelo?}` | `ler:conexao` | `{modelo, svg, pecas, barra}` |
 | `chave.ligar` | `{}` | a `chave` no manifesto instalado | `{ligada}` |
 | `tela.ver` | `{tela?: {regioes: [...]}}` | `ler:jogo.tela` | `{status}` |
 | `tela.parar` | `{}` | `ler:jogo.tela` | `{status}` |
@@ -237,8 +238,8 @@ que não tem nenhuma das duas: manda só o que mostra (`linhas`, `situacao`, `le
 da extensão e a mostra desligada. Até 04/12/2026 o `ligado` que faltava valia `false` em toda extensão, e a extensão
 que só mostrava uma linha perdia na janela o que tinha escrito no controle.
 
-Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, `conexao`, `botoes`, `entradas` e
-`movimento` são de todo controle:
+Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, `conexao`, `botoes`, `entradas`,
+`movimento` e `luz` são de todo controle:
 
 - `estado`: o estado do controle do posto (o do jogador 1) a cada tique;
 - `botoes`: um botão apertado (`nome: "button.down"`) ou solto (`button.up`) em QUALQUER controle, de P1 a P4,
@@ -274,7 +275,13 @@ Os tópicos de leitura são estes. `estado` é do controle do posto; `bateria`, 
   também no envelope. Cada controle sai quando a carga anda 1 ponto ou a cada 5 s, e o que entra (ou volta)
   sai na primeira leitura; a mesa se relê no máximo uma vez por segundo. Até 04/12/2026 a carga era só o número do
   controle do posto;
-- `conexao`: o controle que entra ou sai.
+- `conexao`: o controle que entra ou sai;
+- `luz` (`ler:luz`, `nome: "controle.luz"`, desde 05/12/2026): a cor que a barra de luz de QUALQUER controle mostra
+  agora, de P1 a P4, cabo ou Bluetooth: `{uniq, jogador, rgb}`, com `rgb` de 0 a 255 e a barra apagada em
+  `[0, 0, 0]`. É a mesma cor que a tela mostra no cartão do controle (o perfil, a escolha da aba, a escrita de uma
+  extensão e a luz do Modo Nativo, quando o serviço a vê); a cor que o serviço não sabe não sai, nunca inventada.
+  Cada controle sai quando a cor muda, no máximo 30 vezes por segundo (a cor se relê a cada 0,1 s, só enquanto
+  alguém assina), e quem assina recebe logo a de agora de cada controle visto.
 
 Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
 
@@ -544,16 +551,26 @@ nesse prazo, o serviço o solta
 (`TETO_DO_RUMBLE_FIXADO_S` em `src/hefesto_dualsense4unix/daemon/subsystems/rumble.py:378`). Quem quer uma
 vibração contínua repete o pedido antes dos 3 s. A resposta de sucesso não garante o motor: no Modo Nativo, e com o `uniq` de um controle fora da
 mesa, a resposta traz `status: "recusado"`, o `desfecho` e o `motivo` na frase
-(`RUMBLE_RECUSADO_MODO_NATIVO` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3813`,
-`RUMBLE_RECUSADO_ALVO_AUSENTE` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3829`). Quem acompanha o
+(`RUMBLE_RECUSADO_MODO_NATIVO` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3826`,
+`RUMBLE_RECUSADO_ALVO_AUSENTE` em `src/hefesto_dualsense4unix/daemon/ipc_handlers.py:3842`). Quem acompanha o
 resultado lê o `status`.
 
 Quem faz CADA controle vibrar (não só o do posto) pede `controles.lista`: os controles ligados agora, cada um
 uma vez, com o `jogador` que ele acende (ou `null`) e, desde 02/11/2026, a `cor`: o nome do plástico que a
 interface mostra (o que se deu ao controle, senão o de fábrica), só quando o serviço o sabe. Desde 29/11/2026, o
 `transporte` de cada controle, `usb` ou `bt`, nulo quando o serviço não o sabe: a extensão que mostra a conexão de
-cada controle a diz por ele, e cada controle diz o seu, cabo e rádio na mesma lista. Sem a lista do serviço, vale o controle do posto; a lista
-que falha volta vazia. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
+cada controle a diz por ele, e cada controle diz o seu, cabo e rádio na mesma lista. Desde 05/12/2026, os números
+do plástico, só quando o serviço sabe o plástico: `luz`, `[r, g, b]`, a cor que a barra acende «na cor do
+plástico» (a mesma da aba Iluminação; o plástico escuro e neutro fica sem a `luz`), e `tom`, `#rrggbb`, a cor da borda
+do controle nas telas, já legível no fundo escuro; e o `modelo` (`dualsense`), que o `arte.controle` recebe. As duas
+cores saem da tabela dos plásticos do Hefesto: a extensão não leva cópia da tabela, e o modelo novo chega sem mudar a
+extensão. Sem a lista do serviço, vale o controle do posto; a lista que falha volta vazia.
+
+O `arte.controle {modelo?}` (`ler:conexao`, desde 05/12/2026) entrega o desenho do controle do Mapa, só para ler:
+`svg`, o mesmo arquivo que a tela desenha (a extensão nunca leva cópia), `pecas`, `{botão: id do grupo no svg}`
+com os nomes do tópico `botoes` (`cross`, `l2`, `dpad_up`, `create`, `touchpad_left_press`…), e `barra`, o grupo da
+barra de luz. Sem `modelo` vale `dualsense`; o modelo que o Hefesto não desenha recusa com `-32003`. O desenho tem
+uns 100 KB: a extensão o pede uma vez por modelo e o guarda. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
 não muda nada. O servidor Protocolo do próprio DualSense mora na extensão `pareado`
 (`https://github.com/Hefesto-Team/hefesto-mod-pareado`), que usa este método e o `vibracao.set`.
 
@@ -1410,7 +1427,7 @@ A permissão é uma palavra do manifesto, mostrada antes do «sim»; a que o Hef
 Cada uma abre só o que a frase de produto diz:
 
 - **Ler**, uma por tópico de `eventos.assinar`: `ler:estado`, `ler:botoes`, `ler:entradas`, `ler:movimento`,
-  `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`, `ler:jogo.som`,
+  `ler:luz`, `ler:bateria`, `ler:conexao`, `ler:jogo.vibracao`, `ler:jogo.gatilho`, `ler:jogo.haptica`, `ler:jogo.som`,
   `ler:microfone.nivel`, `ler:jogo.identidade`, `ler:jogo.memoria`, `ler:jogo.tela`, `ler:jogo.estilo`,
   `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e `ler:sistema.som`;
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,

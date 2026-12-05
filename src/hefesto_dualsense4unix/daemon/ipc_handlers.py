@@ -2665,21 +2665,7 @@ class IpcHandlersMixin:
         """
         from hefesto_dualsense4unix.daemon.o_recibo_dos_efeitos import recibo_do_controle
 
-        sysfs_map = getattr(self.controller, "_sysfs", None)
-        written_map = getattr(self.controller, "_sysfs_written", None)
-        node_by_uniq: dict[str, Any] = {}
-        written_by_uniq: dict[str, tuple[int, int, int]] = {}
-        if isinstance(sysfs_map, dict):
-            for key, node in sysfs_map.items():
-                uniq = _norm_uniq(key)
-                if uniq is not None and node is not None:
-                    node_by_uniq[uniq] = node
-        if isinstance(written_map, dict):
-            for key, raw in written_map.items():
-                uniq = _norm_uniq(key)
-                rgb = _rgb_or_none(raw)
-                if uniq is not None and rgb is not None:
-                    written_by_uniq[uniq] = rgb
+        node_by_uniq, written_by_uniq = self._os_nos_da_barra()
 
         nos_por_uniq: dict[str, str] = {}
         mapear = getattr(self.controller, "nos_hidraw_por_uniq", None)
@@ -3062,6 +3048,33 @@ class IpcHandlersMixin:
         inputs = entry.get("inputs")
         if isinstance(inputs, dict):
             inputs["speaker"] = dict(bloco)
+
+    def _os_nos_da_barra(self) -> tuple[dict[str, Any], dict[str, tuple[int, int, int]]]:
+        sysfs_map = getattr(self.controller, "_sysfs", None)
+        written_map = getattr(self.controller, "_sysfs_written", None)
+        node_by_uniq: dict[str, Any] = {}
+        written_by_uniq: dict[str, tuple[int, int, int]] = {}
+        if isinstance(sysfs_map, dict):
+            for key, node in sysfs_map.items():
+                uniq = _norm_uniq(key)
+                if uniq is not None and node is not None:
+                    node_by_uniq[uniq] = node
+        if isinstance(written_map, dict):
+            for key, raw in written_map.items():
+                uniq = _norm_uniq(key)
+                rgb = _rgb_or_none(raw)
+                if uniq is not None and rgb is not None:
+                    written_by_uniq[uniq] = rgb
+        return node_by_uniq, written_by_uniq
+
+    def luz_acesa_de(self, uniqs: list[str]) -> dict[str, tuple[int, int, int] | None]:
+        """A ``lightbar_rgb`` de cada ``uniq``; apagada é ``(0, 0, 0)``, desconhecida ``None``."""
+        nos, escritos = self._os_nos_da_barra()
+        saida: dict[str, tuple[int, int, int] | None] = {}
+        for uniq in uniqs:
+            rgb, aceso, _fonte = self._lightbar_for_uniq(uniq, nos, escritos)
+            saida[uniq] = None if rgb is None else (rgb if aceso else (0, 0, 0))
+        return saida
 
     def _lightbar_for_uniq(
         self,
