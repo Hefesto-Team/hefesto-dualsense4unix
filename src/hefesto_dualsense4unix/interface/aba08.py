@@ -1599,7 +1599,7 @@ CSS_DA_SECAO_DO_RADIO = _css_do_radio() + """
     box-sizing:border-box;border:1px solid var(--border-sutil);border-radius:8px;cursor:pointer;
     font-size:13px}
   .ac-tecla input{display:none}
-  .ac-tecla.sel,.ac-tecla:has(input:checked){border-color:var(--purple);background:var(--sel-bg)}
+  .ac-tecla:has(input:checked){border-color:var(--purple);background:var(--sel-bg)}
   .ac-de{color:var(--fg)}
   .ac-seta{color:var(--texto-mudo)}
   .ac-para{margin-left:auto;color:var(--cyan);font-weight:600}

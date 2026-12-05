@@ -2702,7 +2702,7 @@ def html_das_teclas(r: _Rascunho | None) -> str:
     if r is None:
         return ""
     return "".join(
-        f'<label class="ac-tecla{" sel" if codigo == r.sel else ""}">'
+        '<label class="ac-tecla">'
         f'<input type="radio" name="ac-t" value="{codigo}" data-linha="tecla"'
         f'{" checked" if codigo == r.sel else ""}>'
         f'<span class="ac-de">{_x(rotulo)}</span><span class="ac-seta">→</span>'
