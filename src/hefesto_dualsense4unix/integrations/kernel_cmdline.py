@@ -1,11 +1,12 @@
 """Plano de merge do cmdline de kernel para o install (PLAT-03 item 2), e o carregador de boot.
 
-O plano (``plan_tokens``) decide; :func:`ler_o_carregador` e :func:`escrever` são o dono único de
-quem lê e de quem escreve no carregador de boot
-(O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01): o kernelstub do Pop!_OS, o grub (Debian,
-Ubuntu, Mint, Fedora, Arch) e o systemd-boot pelo ``/etc/kernel/cmdline``. O módulo é 100%
-biblioteca padrão e roda como script (``python3 -I kernel_cmdline.py escrever …``), que é como o
-install, o uninstall e o ``install_usb_quirk.sh`` escrevem como root.
+O plano (``plan_tokens``) decide; :func:`ler_o_carregador` e :func:`escrever` são o dono único
+de quem lê e de quem escreve no carregador de boot
+(O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01):
+o kernelstub do Pop!_OS, o grub (Debian, Ubuntu, Mint, Fedora, Arch) e o systemd-boot pelo
+``/etc/kernel/cmdline``. O módulo é 100% biblioteca padrão e roda como script
+(``python3 -I kernel_cmdline.py escrever …``), que é como o install, o uninstall e o
+``install_usb_quirk.sh`` escrevem como root.
 """
 from __future__ import annotations
 
@@ -445,10 +446,7 @@ def carregadores_presentes(
 
 
 def ler_o_carregador(lugares: Lugares | None = None, which: Which = shutil.which) -> Carregador:
-    """O carregador de boot que manda: o kernelstub, o grub ou o ``/etc/kernel/cmdline``.
-
-    Sem nenhum deles, ``backend`` é ``none`` e quem chama diz o token e onde ele iria.
-    """
+    """O carregador de boot que manda: kernelstub, grub, ``/etc/kernel/cmdline`` ou ``none``."""
     achados = carregadores_presentes(lugares, which)
     return achados[0] if achados else Carregador(BACKEND_NENHUM)
 
