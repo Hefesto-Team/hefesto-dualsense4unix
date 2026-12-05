@@ -15,6 +15,7 @@ import pathlib
 import re
 import threading
 import time
+import unicodedata
 from collections.abc import Callable, Mapping, Sequence
 from html.parser import HTMLParser
 from typing import Any, NamedTuple
@@ -2853,6 +2854,27 @@ def textos_ao_lado(estado: Mapping[str, Any] | None) -> dict[str, str]:
             if isinstance(t, str) and t.strip()}
 
 
+TETO_DO_COPIAR = 512
+CATEGORIAS_QUE_NAO_SE_COPIAM = frozenset({"Cc", "Cf"})
+
+
+def copia_da_acao(acoes: Sequence[AcaoDaJanela], estado: Mapping[str, Any] | None,
+                  acao_id: str) -> tuple[str, str]:
+    """``(texto, recusa)`` do «Copiar»: o texto cru que o estado dá à ação ``copia`` declarada e,
+    vazia quando ele se copia, a frase da recusa. O texto vem de uma extensão na caixa: com
+    caractere de controle ou de formato, ou maior que ``TETO_DO_COPIAR``, recusa-se inteiro."""
+    if not any(a.id == acao_id and a.copia for a in acoes):
+        return "", "Esta ação não copia."
+    texto = (_acoes_pedidas(estado) or {}).get(acao_id)
+    if not isinstance(texto, str) or not texto.strip():
+        return "", "Não há o que copiar agora."
+    if len(texto) > TETO_DO_COPIAR:
+        return "", "Texto longo demais para copiar."
+    if any(unicodedata.category(c) in CATEGORIAS_QUE_NAO_SE_COPIAM for c in texto):
+        return "", "Texto com caractere que não se copia."
+    return texto, ""
+
+
 def texto_ao_lado_html(texto: str) -> str:
     """O texto ao lado do botão, escapado: o que vem da extensão nunca vira marcação."""
     return f'<span style="{ESTILO_DO_TEXTO_AO_LADO}">{_e(texto)}</span>' if texto else ""
@@ -2860,16 +2882,17 @@ def texto_ao_lado_html(texto: str) -> str:
 
 def acao_html(mod: str, acao: AcaoDaJanela, *, alvo: str = "", em_curso: bool = False,
               forte: bool = False, armada: bool = False, desligada: bool = False,
-              veredito: Veredito | None = None, ao_lado: str = "") -> str:
+              veredito: Veredito | None = None, ao_lado: str = "", recusa: str = "") -> str:
     """Um botão de ação (:func:`valor_da_acao`). Enquanto a extensão não devolve o estado, ele diz
     «Em curso»; ``armada`` é o primeiro clique numa ação que pede o segundo: ele diz «Confirmar».
     Com a chave da extensão desligada, ele fica à vista, apagado e sem gesto. ``ao_lado`` é o
     texto que a extensão publica para esta ação (:func:`texto_ao_lado_html`)."""
     junto = texto_ao_lado_html(ao_lado)
-    if desligada:
+    if desligada or recusa:
+        dica_da_recusa = f' data-dica="{_a(recusa)}"' if recusa else ""
         return (f'<span class="btn mj-acao apagado{" forte" if forte else ""}" '
-                f'aria-disabled="true">{_icone_da_acao(acao.icone)}<span>{_e(acao.rotulo)}</span>'
-                f"</span>{junto}")
+                f'aria-disabled="true"{dica_da_recusa}>{_icone_da_acao(acao.icone)}'
+                f"<span>{_e(acao.rotulo)}</span></span>{junto}")
     v = valor_da_acao(mod, acao.id, alvo)
     classe = ("btn mj-acao" + (" forte" if forte else "") + (" em-curso" if em_curso else "")
               + (" armada" if armada else ""))
@@ -2900,7 +2923,8 @@ def barra_de_acoes_html(mod: str, acoes: Sequence[AcaoDaJanela],
     textos = textos_ao_lado(estado)
     return "".join(acao_html(mod, a, em_curso=(a.id, "") in em_curso, forte=forte and n == 0,
                              armada=armada_em(armada, a.id), desligada=desligada,
-                             veredito=(vereditos or {}).get(a.id), ao_lado=textos.get(a.id, ""))
+                             veredito=(vereditos or {}).get(a.id), ao_lado=textos.get(a.id, ""),
+                             recusa=copia_da_acao(acoes, estado, a.id)[1] if a.copia else "")
                    for n, a in enumerate(acoes) if a in visiveis)
 
 

@@ -1071,6 +1071,9 @@ Três peças fazem a janela AGIR em vez de só mostrar. As três pedem `publicar
   transferência o texto que o `acoes` do estado dá àquela ação (o mesmo que aparece ao lado do botão), sem mandar
   nada à extensão, que na caixa não alcança a área de transferência; sem texto, o botão diz que não há o que copiar.
   A dica de fábrica do botão diz que ele copia. O `copia` fora de uma `pedida`, ou com `responde`, recusa o manifesto.
+  O texto se copia cru e inteiro, ou não se copia: com caractere de controle ou de formato (as categorias Unicode Cc e
+  Cf: quebra de linha, retorno, tabulação, ESC, bidi, largura zero) ou com mais de 512 caracteres, o botão fica
+  apagado com a razão na dica e o clique recusa; o clique numa ação sem `copia` no manifesto também recusa.
 - **`aparelhos_acoes`**: `{grupo?, acoes: [{id, rotulo, icone?}]}` (de 1 a 6 ações), as ações de cada aparelho que a extensão
   devolve em `acessorios.estado` com `id`. A ação `ligar` é a chave do cartão (o clique pede o contrário do
   `ligado` de agora); as outras são botões. A ação do aparelho não declara `grupo`, porque mora no cartão. Com
