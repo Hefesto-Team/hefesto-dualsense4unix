@@ -5893,7 +5893,7 @@ class IpcHandlersMixin:
         return {"status": status, "movimento": movimento.publicar()}
 
 
-    _CAMPOS_DA_MIRA = ("ligada", "sensibilidade", "sensibilidade_h", "sensibilidade_v",
+    _CAMPOS_DA_MIRA = ("ligada", "sensibilidade_h", "sensibilidade_v",
                        "zona_morta_graus_s", "gatilho", "inverter_horizontal", "inverter_vertical",
                        "toque", "mesmo_parado", "lado", "piso", "velocidade_do_jogo")
 
@@ -5992,7 +5992,6 @@ class IpcHandlersMixin:
             ControllerOverrides,
             ProfileMovimentoConfig,
             sensibilidade_da_mira_antiga,
-            sensibilidade_da_mira_nova,
         )
 
         if "inclinacao" in params:
@@ -6021,12 +6020,6 @@ class IpcHandlersMixin:
                 "analógico que o giro move"
             )
         o_virtual = "ligada" in params or "lado" in params
-        if "sensibilidade" in params:
-            valor = params["sensibilidade"]
-            if isinstance(valor, bool) or not isinstance(valor, int) or not 1 <= valor <= 12:
-                raise ValueError("mira.set: 'sensibilidade' é um inteiro de 1 a 12")
-            pedidos["sensibilidade_h"] = pedidos["sensibilidade_v"] = (
-                sensibilidade_da_mira_nova(valor))
         for eixo in ("sensibilidade_h", "sensibilidade_v"):
             if eixo in params:
                 valor = params[eixo]

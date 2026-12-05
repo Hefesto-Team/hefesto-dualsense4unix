@@ -107,13 +107,6 @@ A_PROVA_QUE_FALTA: dict[str, tuple[str, str, str]] = {
         "trilho (`audio.alto_falante.volume`, MONTOU nos dois transportes): falta a "
         "escuta no ensaio da 1.5, de P1 a P4, no cabo e no rádio",
     ),
-    "mira-sensibilidade": (
-        "médio",
-        "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
-        "a Mira da Calibrar lê o mesmo giro da `mira`, e `movimento.giroscopio@dualsense` "
-        "está em MONTOU nos dois transportes; falta o jogo aberto virar a câmera com a "
-        "sensibilidade escolhida e o controle na mão. É da MESA-DE-QUATRO-01",
-    ),
     "mira-tremor": (
         "médio",
         "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
@@ -135,12 +128,6 @@ A_PROVA_QUE_FALTA: dict[str, tuple[str, str, str]] = {
         "(`movimento.giroscopio@dualsense`, MONTOU nos dois transportes); falta o jogo "
         "aberto virar a câmera para o lado que a mão espera. É da MESA-DE-QUATRO-01",
     ),
-    "calibrar-rampa": (
-        "médio",
-        "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
-        "a rampa do início do analógico escreve no pad do jogador; falta o jogo aberto "
-        "dizer onde a câmera anda. É da MESA-DE-QUATRO-01",
-    ),
     "mira-sensibilidade-h": (
         "médio",
         "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
@@ -152,18 +139,6 @@ A_PROVA_QUE_FALTA: dict[str, tuple[str, str, str]] = {
         "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
         "a sensibilidade vertical da mira age sobre o giro (`movimento.giroscopio@dualsense`, "
         "MONTOU nos dois transportes); falta o jogo aberto. É da MESA-DE-QUATRO-01",
-    ),
-    "mira-inicio": (
-        "médio",
-        "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
-        "o início do analógico é o `piso` da saída da mira; falta o jogo aberto dizer se o "
-        "gesto pequeno vence a zona morta dele. É da MESA-DE-QUATRO-01",
-    ),
-    "mira-velocidade": (
-        "médio",
-        "2026-09-06-MESA-DE-QUATRO-01-quatro-dualsense-por-cabo-e-por-radio.md",
-        "a velocidade do jogo é o `Smáx` da saída da mira; falta o jogo aberto dizer se o "
-        "número casa com a câmera dele. É da MESA-DE-QUATRO-01",
     ),
     "calibrar-comecar": (
         "médio",

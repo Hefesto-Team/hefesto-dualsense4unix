@@ -81,7 +81,7 @@ def test_no_nativo_a_recusa_leva_o_pedido_inteiro(perfis: Path, tmp_path: Path) 
 
     servidor = _servidor_com_perfil(tmp_path)
     servidor.daemon._native_mode = True
-    corpo = _mira_set(servidor, uniq=_P2, ligada=True, sensibilidade=8)
+    corpo = _mira_set(servidor, uniq=_P2, ligada=True, sensibilidade_h=8)
     assert corpo["status"] == "nativo"
     assert not load_profile("Ensaio").controllers
 

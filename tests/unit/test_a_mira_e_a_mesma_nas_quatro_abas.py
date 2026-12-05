@@ -110,13 +110,14 @@ def _a_pagina_publicada_tem_a_mira(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a11_calibrar_sensores, "_TEM_A_MIRA", True)
 
 
-def _gestos_para_o_p3(servidor: IpcServer, uniq: str = _P3, *, anda: int = 8, tremor: int = 7,
-                      segurar: str = "l2",
+def _gestos_para_o_p3(servidor: IpcServer, uniq: str = _P3, *, anda: tuple[int, int] = (8, 3),
+                      tremor: int = 7, segurar: str = "l2",
                       inverter: tuple[str, ...] = ("lado",)) -> _PonteDoServidor:
-    """Os quatro gestos da Calibrar, chamados como o clique chama, sobre o `mira.set` real."""
+    """Os gestos da Calibrar, chamados como o clique chama, sobre o `mira.set` real."""
     ponte = _PonteDoServidor(servidor)
     ctx = _ctx(_estado(servidor))
-    a11_calibrar_sensores.mira_sensibilidade(ctx, {"uniq": uniq, "valor": str(anda)}, ponte)
+    a11_calibrar_sensores.mira_sensibilidade_h(ctx, {"uniq": uniq, "valor": str(anda[0])}, ponte)
+    a11_calibrar_sensores.mira_sensibilidade_v(ctx, {"uniq": uniq, "valor": str(anda[1])}, ponte)
     a11_calibrar_sensores.mira_tremor(ctx, {"uniq": uniq, "valor": str(tremor)}, ponte)
     a11_calibrar_sensores.mira_segurar(ctx, {"uniq": uniq, "valor": segurar}, ponte)
     for lado in inverter:
@@ -141,8 +142,11 @@ def _a_perfis(ctx: Contexto, uniq: str) -> str:
     return str(linhas[posicao][a10_perfis.SECOES_DA_COLUNA.index("movimento")])
 
 
-def _inteiro(anda: int, tremor: int, segurar: str, lados: tuple[str, ...] = ()) -> str:
-    partes = [f"{calibrar.ROTULO_SENSIBILIDADE}: {anda}",
+def _inteiro(anda: tuple[int, int], tremor: int, segurar: str,
+             lados: tuple[str, ...] = ()) -> str:
+    eixos = ", ".join(f"{rotulo.lower()} {n}" for (_g, rotulo, _c, _d), n
+                      in zip(calibrar.EIXOS_DA_MIRA, anda, strict=True))
+    partes = [f"{calibrar.ROTULO_SENSIBILIDADE}: {eixos}",
               f"{calibrar.ROTULO_TREMOR}: {tremor} {calibrar.UNIDADE_DO_TREMOR}",
               f"{calibrar.ROTULO_SEGURAR}: {segurar}"]
     if lados:
@@ -150,12 +154,13 @@ def _inteiro(anda: int, tremor: int, segurar: str, lados: tuple[str, ...] = ()) 
     return " • ".join(partes)
 
 
-def _confere_as_quatro(ctx: Contexto, uniq: str, anda: int, tremor: int, segurar: str,
+def _confere_as_quatro(ctx: Contexto, uniq: str, anda: tuple[int, int], tremor: int, segurar: str,
                        lados: tuple[str, ...] = (), gatilho: str | None = None,
                        ) -> None:
     lido = _lado_a_lado(ctx, uniq)
     cal = lido["calibrar"]
-    assert cal["mira-sensibilidade-num"] == str(anda), cal
+    assert (cal["mira-sensibilidade-h-num"], cal["mira-sensibilidade-v-num"]) == (
+        str(anda[0]), str(anda[1])), cal
     assert cal["mira-tremor-num"] == str(tremor), cal
     assert cal["mira-segurar"] == (gatilho or calibrar.SEMPRE), cal
     inteiro = _inteiro(anda, tremor, segurar, lados)
@@ -172,9 +177,9 @@ def test_mudar_na_calibrar_e_ler_nas_outras_tres(
         _mira_set(servidor, uniq=uniq, ligada=True)
     _gestos_para_o_p3(servidor)
     ctx = _ctx(_estado(servidor, transportes))
-    _confere_as_quatro(ctx, _P3, 8, 7, "L2", ("esquerda e direita",), gatilho="l2")
+    _confere_as_quatro(ctx, _P3, (8, 3), 7, "L2", ("esquerda e direita",), gatilho="l2")
     for outro in (_P1, _P2, _P4):
-        _confere_as_quatro(ctx, outro, calibrar.SENSIBILIDADE[2], calibrar.TREMOR[2],
+        _confere_as_quatro(ctx, outro, (calibrar.EIXO_DA_MIRA[2],) * 2, calibrar.TREMOR[2],
                            calibrar.ROTULO_SEMPRE)
 
 
@@ -182,7 +187,7 @@ def test_cada_um_dos_quatro_lugares_diz_o_proprio(perfis: Path, tmp_path: Path) 
     """Réguas 1 e 3. O gesto feito uma vez em CADA lugar, com números diferentes: nenhum
     controle diz o do vizinho."""
     servidor = _servidor_com_perfil(tmp_path)
-    por_lugar = {_P1: (2, 11), _P2: (4, 13), _P3: (8, 7), _P4: (12, 40)}
+    por_lugar = {_P1: ((2, 9), 11), _P2: ((4, 0), 13), _P3: ((8, 3), 7), _P4: ((10, 1), 40)}
     for uniq, (anda, tremor) in por_lugar.items():
         _mira_set(servidor, uniq=uniq, ligada=True)
         _gestos_para_o_p3(servidor, uniq, anda=anda, tremor=tremor, segurar=calibrar.SEMPRE,
@@ -198,19 +203,19 @@ def test_mudar_de_novo_chega_no_tique_seguinte_sem_reabrir(perfis: Path, tmp_pat
     servidor = _servidor_com_perfil(tmp_path)
     _mira_set(servidor, uniq=_P3, ligada=True)
     _gestos_para_o_p3(servidor, inverter=())
-    _confere_as_quatro(_ctx(_estado(servidor)), _P3, 8, 7, "L2", gatilho="l2")
-    _mira_set(servidor, uniq=_P3, sensibilidade=4)
-    _confere_as_quatro(_ctx(_estado(servidor)), _P3, 4, 7, "L2", gatilho="l2")
+    _confere_as_quatro(_ctx(_estado(servidor)), _P3, (8, 3), 7, "L2", gatilho="l2")
+    _mira_set(servidor, uniq=_P3, sensibilidade_h=4)
+    _confere_as_quatro(_ctx(_estado(servidor)), _P3, (4, 3), 7, "L2", gatilho="l2")
 
 
 def test_o_chip_apagado_nao_afirma_a_mira_nas_outras_abas(perfis: Path, tmp_path: Path) -> None:  # noqa: F811
     """O número existe com o chip apagado (a Calibrar o mostra), e nenhuma outra aba afirma uma
     Mira que não anda: a Conexões e a Navegação não a dizem mais."""
     servidor = _servidor_com_perfil(tmp_path)
-    _mira_set(servidor, uniq=_P3, ligada=False, sensibilidade=8)
+    _mira_set(servidor, uniq=_P3, ligada=False, sensibilidade_h=8)
     ctx = _ctx(_estado(servidor))
     lido = _lado_a_lado(ctx, _P3)
-    assert lido["calibrar"]["mira-sensibilidade-num"] == "8"
+    assert lido["calibrar"]["mira-sensibilidade-h-num"] == "8"
     assert "est-mira" not in a08_conexoes.pacote(ctx)["colunas"][_P3]
 
 
@@ -221,11 +226,11 @@ def test_no_nativo_os_numeros_gravam_e_as_abas_dizem_o_chip_cinza(
     servidor = _servidor_com_perfil(tmp_path)
     _mira_set(servidor, uniq=_P3, ligada=True)
     servidor.daemon._native_mode = True
-    corpo = _mira_set(servidor, uniq=_P3, sensibilidade=8)
+    corpo = _mira_set(servidor, uniq=_P3, sensibilidade_v=8)
     assert corpo["gravado"] is True
     ctx = _ctx(_estado(servidor, nativo=True))
     lido = _lado_a_lado(ctx, _P3)
-    assert lido["calibrar"]["mira-sensibilidade-num"] == "8"
+    assert lido["calibrar"]["mira-sensibilidade-v-num"] == "8"
 
 
 def _enderecos(pagina: str) -> set[str]:
@@ -240,7 +245,8 @@ def test_o_endereco_existe_dos_dois_lados(perfis: Path, tmp_path: Path) -> None:
     _mira_set(servidor, uniq=_P3, ligada=True)
     ctx = _ctx(_estado(servidor))
     lido = _lado_a_lado(ctx, _P3)
-    novos = {"calibrar-sensores.html": {"perfil", "mira-sensibilidade-h-num", "mira-tremor-num"},
+    novos = {"calibrar-sensores.html": {"perfil", "mira-sensibilidade-h-num",
+                                        "mira-sensibilidade-v-num", "mira-tremor-num"},
              "10-perfis.html": {"guarda.dica"}}
     for pagina, campos in novos.items():
         faltam = campos - _enderecos(pagina)
@@ -250,14 +256,14 @@ def test_o_endereco_existe_dos_dois_lados(perfis: Path, tmp_path: Path) -> None:
     assert "est-mira" not in _enderecos("08-conexoes.html")
 
 
-def _grava_perfil(nome: str, **sensibilidade_por_peca: int) -> Profile:
+def _grava_perfil(nome: str, **anda_por_peca: tuple[int, int]) -> Profile:
     """Um perfil no disco com a Mira acesa nas peças pedidas, cada uma com o seu «anda»."""
     perfil_novo = Profile(
         name=nome, match=MatchAny(type="any"),
         controllers={CHAVE[u]: ControllerOverrides(movimento=ProfileMovimentoConfig(
-            destino="analogico_direito", sensibilidade=n))
-            for u, n in ((_P3, sensibilidade_por_peca.get("p3")),
-                         (_P4, sensibilidade_por_peca.get("p4"))) if n is not None})
+            destino="analogico_direito", sensibilidade_h=n[0], sensibilidade_v=n[1]))
+            for u, n in ((_P3, anda_por_peca.get("p3")),
+                         (_P4, anda_por_peca.get("p4"))) if n is not None})
     save_profile(perfil_novo)
     return perfil_novo
 
@@ -274,10 +280,12 @@ def test_trocar_de_perfil_troca_os_numeros_nas_quatro(perfis: Path, tmp_path: Pa
     `definir_da_peca` por cima do mapa velho no lugar do `definir_por_peca` — o P4 do perfil B
     sobrevive à volta ao A."""
     servidor = _servidor_com_perfil(tmp_path)
-    _grava_perfil("Perfil A", p3=8)
-    _grava_perfil("Perfil B", p3=4, p4=11)
-    tremor, anda0, sempre = calibrar.TREMOR[2], calibrar.SENSIBILIDADE[2], calibrar.ROTULO_SEMPRE
-    for nome, p3, p4 in (("Perfil B", 4, 11), ("Perfil A", 8, None), ("Perfil B", 4, 11)):
+    _grava_perfil("Perfil A", p3=(8, 3))
+    _grava_perfil("Perfil B", p3=(4, 6), p4=(10, 0))
+    tremor, sempre = calibrar.TREMOR[2], calibrar.ROTULO_SEMPRE
+    anda0 = (calibrar.EIXO_DA_MIRA[2],) * 2
+    for nome, p3, p4 in (("Perfil B", (4, 6), (10, 0)), ("Perfil A", (8, 3), None),
+                         ("Perfil B", (4, 6), (10, 0))):
         _troca_para(servidor, nome)
         ctx = _ctx(_estado(servidor))
         assert perfil.nome_do_ativo(ctx.state) == nome
@@ -298,7 +306,7 @@ def test_o_nome_do_perfil_na_calibrar_e_o_perfil_que_gravou(
     servidor = _servidor_com_perfil(tmp_path)
     ponte = _PonteDoServidor(servidor)
     ctx = _ctx(_estado(servidor))
-    a11_calibrar_sensores.mira_sensibilidade(ctx, {"uniq": _P3, "valor": "8"}, ponte)
+    a11_calibrar_sensores.mira_sensibilidade_h(ctx, {"uniq": _P3, "valor": "7"}, ponte)
     gravou_em = ponte.respostas[-1]["perfil"]
     assert gravou_em == "Ensaio"
     assert pacotes.topo(ctx)["perfil"] == gravou_em
@@ -308,7 +316,7 @@ def test_o_nome_do_perfil_na_calibrar_e_o_perfil_que_gravou(
     monkeypatch.setattr(session, "resolve_boot_profile", lambda: "Ensaio")
     calado = _ctx(_estado(servidor))
     assert calado.state["active_profile"] is None
-    a11_calibrar_sensores.mira_sensibilidade(calado, {"uniq": _P3, "valor": "11"}, ponte)
+    a11_calibrar_sensores.mira_sensibilidade_h(calado, {"uniq": _P3, "valor": "9"}, ponte)
     gravou_em = ponte.respostas[-1]["perfil"]
     assert gravou_em == "Ensaio", "o marcador valia e o `mira.set` não gravou nele"
     assert pacotes.topo(calado)["perfil"] == gravou_em, (
@@ -318,9 +326,9 @@ def test_o_nome_do_perfil_na_calibrar_e_o_perfil_que_gravou(
 
 def test_a_cena_dos_geradores_diz_o_mesmo_que_o_produto() -> None:
     """A cena (06, 08 e 10) escreve o bloco de nascença da Calibrar: o número vem de
-    `calibrar.SENSIBILIDADE` e `calibrar.TREMOR`, e não digitado num gerador."""
+    `calibrar.EIXO_DA_MIRA` e `calibrar.TREMOR`, e não digitado num gerador."""
     bloco = a11_calibrar_sensores.bloco_de_nascenca()
-    assert bloco["sensibilidade"] == calibrar.SENSIBILIDADE[2]
+    assert bloco["sensibilidade_h"] == bloco["sensibilidade_v"] == calibrar.EIXO_DA_MIRA[2]
     assert bloco["zona_morta_graus_s"] == calibrar.TREMOR[2]
     assert a11_calibrar_sensores.resumo_da_mira({}) is None
     assert a11_calibrar_sensores.resumo_da_mira({"ligada": True}) is None

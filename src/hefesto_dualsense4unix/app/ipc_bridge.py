@@ -69,7 +69,7 @@ TETO_PADRAO_S: float = 0.25
 
 PERGUNTAS: frozenset[str] = frozenset({
     "daemon.status", "daemon.state_full", "controller.list", "profile.list",
-    "plugin.list", "mods.agora", "mods.jogos", "motion.sinal",
+    "plugin.list", "mods.agora", "mods.jogos",
 })
 
 ARRASTOS: frozenset[str] = frozenset({"mods.livre", "mods.opcao"})
@@ -1289,7 +1289,6 @@ def speaker_set_detalhado(
 def mira_set_detalhado(
     *,
     ligada: bool | None = None,
-    sensibilidade: int | None = None,
     sensibilidade_h: int | None = None,
     sensibilidade_v: int | None = None,
     piso: float | None = None,
@@ -1307,8 +1306,6 @@ def mira_set_detalhado(
     payload: dict[str, Any] = {}
     if ligada is not None:
         payload["ligada"] = bool(ligada)
-    if sensibilidade is not None:
-        payload["sensibilidade"] = int(sensibilidade)
     if sensibilidade_h is not None:
         payload["sensibilidade_h"] = int(sensibilidade_h)
     if sensibilidade_v is not None:
