@@ -6,7 +6,6 @@ import csv, math, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import onde  # noqa: E402
 import caixa_da_janela, tokens_do_topo  # noqa: E402
-from monta import subpath_externo  # noqa: E402
 from hefesto_dualsense4unix.utils.repo_files import (  # noqa: E402
     encontrar_glifo,
     ler_arquivo_do_repo,
@@ -105,6 +104,8 @@ def bloco_fim(s, i):
 
 def forma_cheia(svg_txt, pid):
     """O desenho da peça, com cada path reduzido ao seu contorno EXTERNO."""
+    from monta import subpath_externo
+
     marca = f'id="mp-{pid}"'
     if marca not in svg_txt:
         return ""
@@ -297,6 +298,8 @@ def _centro(peca):
 def teclas_cheias(x):
     """Cada tecla pintada por inteiro (o contorno de fora), e não só o anel: a tecla tem miolo, e
     nenhuma traz contorno de cor própria (o do touchpad era rosa em todo modelo)."""
+    from monta import subpath_externo
+
     for pid in TECLAS_CHEIAS:
         ini = x.rindex("<g ", 0, x.index(f'id="mp-{pid}"'))
         fim = bloco_fim(x, ini)

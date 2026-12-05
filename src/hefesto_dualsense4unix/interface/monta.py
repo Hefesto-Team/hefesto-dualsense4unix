@@ -949,7 +949,6 @@ EXTERNO: dict[str, int] = (
 
 
 def subpath_externo(d: str, pid: str | None = None, k: int = 0) -> str:
-    """De um path de vários subpaths, o que CONTÉM os outros."""
     partes = [p for p in re.split(r"(?<=Z)\s*(?=M)|\s(?=M\s)", d.strip()) if p.strip()]
     if len(partes) < 2:
         return d
@@ -958,7 +957,6 @@ def subpath_externo(d: str, pid: str | None = None, k: int = 0) -> str:
 
 
 def _fim_do_g(x: str, ini: int) -> int:
-    """O índice logo depois do `</g>` que fecha o `<g>` que abre em `ini`."""
     fundo, j = 0, ini
     while (m := re.compile(r"<g\b|</g>").search(x, j)) is not None:
         j = m.end()
@@ -974,7 +972,6 @@ _SO_POSICAO = ("transform-origin", "transform-box", "transform")
 
 
 def _forro(anel: str, pid: str, k: int) -> str:
-    """O contorno de fora do anel `anel`, cheio, na mesma posição; `""` quando o path não é anel."""
     d = re.search(r'\sd="([^"]*)"', anel)
     if not d or 'fill-rule="evenodd"' not in anel:
         return ""
@@ -989,12 +986,7 @@ def _forro(anel: str, pid: str, k: int) -> str:
 
 
 def vestido(x: str) -> str:
-    """O desenho vestido: cada peça de zona ganha o forro (o contorno de fora do anel, cheio, por
-    baixo do anel), que a folha das cores pinta no tom da zona, e nenhuma traz contorno de cor própria.
-
-    O forro do corpo vai por baixo de todas as peças, num grupo da zona da casca antes da face,
-    porque o corpo vem depois das peças no desenho e o forro do corpo cobriria as peças.
-    """
+    """O desenho com o forro de cada anel de peça por baixo do anel, e sem filtro de cor própria."""
     forro_do_corpo = ""
     for m in reversed(list(_PECA_DE_ZONA.finditer(x))):
         pid, ini = m.group(1), m.start()
