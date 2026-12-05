@@ -87,7 +87,8 @@ class _DaemonQueAnota(Daemon):
         return True
 
     def set_emulation_suppressed(self, value: bool | None = None, *,
-                                 origin: Literal["manual", "profile"] = "manual") -> bool:
+                                 origin: Literal["manual", "profile"] = "manual",
+                                 motor: bool = True) -> bool:
         return bool(value)
 
     async def _run_blocking(self, fn: Any, *args: Any) -> Any:  # type: ignore[override]

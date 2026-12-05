@@ -144,7 +144,7 @@ class _Daemon:
         self.mouse = bool(enabled)
         return bool(enabled)
 
-    def set_emulation_suppressed(self, value: Any = None) -> bool:
+    def set_emulation_suppressed(self, value: Any = None, **_k: Any) -> bool:
         return bool(value)
 
     def set_keyboard_emulation(self, enabled: bool, **_kw: Any) -> bool:

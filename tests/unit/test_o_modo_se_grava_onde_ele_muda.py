@@ -132,6 +132,7 @@ class _DaemonDaCasa(Daemon):
         value: bool | None = None,
         *,
         origin: Literal["manual", "profile"] = "manual",
+        motor: bool = True,
     ) -> bool:
         return bool(value)
 

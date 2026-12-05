@@ -121,9 +121,10 @@ class _DaemonQueAnota(Daemon):
         value: bool | None = None,
         *,
         origin: Literal["manual", "profile"] = "manual",
+        motor: bool = True,
     ) -> bool:
         self.recebeu.append(
-            ("set_emulation_suppressed", (value,), {"origin": origin})
+            ("set_emulation_suppressed", (value,), {"origin": origin, "motor": motor})
         )
         return bool(value)
 

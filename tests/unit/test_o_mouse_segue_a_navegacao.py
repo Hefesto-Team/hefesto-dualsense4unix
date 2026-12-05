@@ -107,6 +107,7 @@ class _DaemonDaNavegacao(Daemon):
         value: bool | None = None,
         *,
         origin: Literal["manual", "profile"] = "manual",
+        motor: bool = True,
     ) -> bool:
         self.recebeu.append(("set_emulation_suppressed", (value,)))
         self._emulation_suppressed = bool(value)
