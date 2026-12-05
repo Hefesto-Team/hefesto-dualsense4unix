@@ -203,6 +203,7 @@ CAMADA: dict[tuple[str, str], str] = {
     ("09-sistema.html", "salvar-registro"): _A,
     ("09-sistema.html", "tamanho-da-interface"): _W,
     ("10-perfis.html", "ativar"): _J,
+    ("10-perfis.html", "comunidade"): _J,
     ("10-perfis.html", "duplicar"): _J,
     ("10-perfis.html", "editor.alvo"): _J,
     ("10-perfis.html", "editor.estilo"): _J,

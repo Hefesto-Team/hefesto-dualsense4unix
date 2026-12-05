@@ -2305,6 +2305,33 @@ def recarregar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
             "relato": frase}
 
 
+FRASE_SEM_JOGO_DA_STEAM = "Escolha o perfil de um jogo da Steam"
+
+
+@gesto("10-perfis.html", "comunidade")
+def comunidade(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
+    """A nuvem ao lado de «Editar»: traz o perfil da comunidade do jogo aberto no editor.
+
+    D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO. O jogo é o `match` do
+    perfil do editor (UM `steam_app_<id>`); outro perfil recusa com frase. A busca e a regra de onde
+    o perfil de fora entra são de `perfis_da_comunidade.buscar_o_perfil_da_comunidade`, e a frase
+    de cada desfecho, de `FRASES_DA_BUSCA`. Não fala com o daemon: o disco muda e o tique o lê.
+    """
+    from hefesto_dualsense4unix.profiles.loader import load_profile
+    from hefesto_dualsense4unix.profiles.perfis_da_comunidade import (
+        FRASES_DA_BUSCA,
+        buscar_o_perfil_da_comunidade,
+    )
+    from hefesto_dualsense4unix.profiles.schema import appid_do_perfil_da_comunidade
+
+    perfil = load_profile(_perfil_do_editor(ctx))
+    appid = appid_do_perfil_da_comunidade(perfil.model_dump(mode="json"))
+    if appid is None:
+        raise RuntimeError(FRASE_SEM_JOGO_DA_STEAM)
+    busca = buscar_o_perfil_da_comunidade(appid)
+    return _dizer(FRASES_DA_BUSCA[busca.desfecho])
+
+
 @gesto("10-perfis.html", "procurar")
 def procurar(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]:
     """A lupa: guarda o que o usuário digitou, e o tique seguinte mostra a lista curta.
@@ -2390,7 +2417,7 @@ METODOS = {"launch_env.refresh", "profile.switch"}
 
 
 PAGINA = "10-perfis.html"
-PISO_DA_ABA = 16
+PISO_DA_ABA = 17
 PROVAS: list[dict[str, Any]] = [
     {"pagina": PAGINA, "gesto": "selecionar",  # (noqa-acento)
      "clique": {"hefPerfil": "Ensaio"},
@@ -2399,7 +2426,7 @@ PROVAS: list[dict[str, Any]] = [
 
 SEM_ECO = ("perfis.renomear", "editor.jogo", "editor.estilo",
            "editor.alvo", "editor.quando", "editor.ordem", "novo", "duplicar", "remover",
-           "voltar-a-de-ontem", "recarregar",
+           "voltar-a-de-ontem", "recarregar", "comunidade",
            "procurar", "ordenar", "largura-da-coluna")
 
 

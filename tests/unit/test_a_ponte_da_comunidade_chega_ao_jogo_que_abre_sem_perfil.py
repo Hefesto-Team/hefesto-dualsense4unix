@@ -261,4 +261,37 @@ def test_nada_busca_a_comunidade_sem_o_gesto() -> None:
         if "buscar_o_perfil_da_comunidade(" in p.read_text(encoding="utf-8")
         and p.name != "perfis_da_comunidade.py"
     )
-    assert chamadores == ["cli/cmd_profile.py"]
+    assert chamadores == ["cli/cmd_profile.py", "interface/pacotes/a10_perfis.py"]
+
+
+def test_a_nuvem_da_aba_perfis_busca_o_jogo_do_editor(
+    casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO: a nuvem da 10."""
+    from hefesto_dualsense4unix.interface.pacotes import a10_perfis
+
+    _escrever(casa, "meu.json", {
+        "name": "Meu", "match": {"type": "criteria", "window_class": [CHAVE]}, "priority": 80,
+    })
+    repo = Repositorio()
+    monkeypatch.setattr(pc, "baixar_da_internet", repo.baixar)
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: casa["perfis"])
+    monkeypatch.setattr(a10_perfis, "_perfil_do_editor", lambda ctx: "Meu")
+    resposta = a10_perfis.comunidade(None, {}, None)  # type: ignore[arg-type]
+    assert resposta["relato"] == pc.FRASES_DA_BUSCA["aplicada"]
+    assert _gravado(casa, "meu.json")["mode"]["kind"] == "gamepad"
+
+
+def test_a_nuvem_recusa_o_perfil_que_nao_e_de_um_jogo_da_steam(
+    casa: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hefesto_dualsense4unix.interface.pacotes import a10_perfis
+
+    _escrever(casa, "universal.json", {"name": "Universal", "match": {"type": "any"}})
+    repo = Repositorio()
+    monkeypatch.setattr(pc, "baixar_da_internet", repo.baixar)
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: casa["perfis"])
+    monkeypatch.setattr(a10_perfis, "_perfil_do_editor", lambda ctx: "Universal")
+    with pytest.raises(RuntimeError, match=a10_perfis.FRASE_SEM_JOGO_DA_STEAM):
+        a10_perfis.comunidade(None, {}, None)  # type: ignore[arg-type]
+    assert repo.pedidos == []
