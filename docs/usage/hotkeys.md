@@ -18,12 +18,13 @@ Input só o PS + R3 vale: é a porta de volta pelo controle.
 | PS + R3 | o modo à direita na barra da aba Jogar, em todos os controles: Sony DualSense, Xbox, Navegação, Nativo, Steam Input, Nintendo Pro e de volta ao Sony DualSense |
 | PS + L3 | livre: nada de fábrica; a aba Navegação lhe dá uma ação |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
+| PS, segurado sozinho por 2 segundos e solto | pausa e devolve o mouse e o teclado do controle, com uma mão só |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
 | botão do microfone | liga e desliga o microfone daquele controle |
 
-Os dois botões de uma combinação contam juntos se chegarem em até 0,15 s. O PS
-sozinho só age quando você o solta sem ter feito combinação nenhuma, então um
+Os dois botões de uma combinação contam juntos se chegarem em até 0,15 s. O toque
+no PS sozinho só age quando você o solta sem ter feito combinação nenhuma, então um
 PS + direcional nunca abre a Steam.
 
 Comece pelo PS. Com o L3 ou o R3 afundado antes do PS, o teclado na tela abre
@@ -80,7 +81,14 @@ qualquer modo, quando ele está ligado pelo Bluetooth; pelo cabo ele continua
 ligado. Qualquer outro botão apertado junto do PS, inclusive os gatilhos e as pás
 do Edge, faz uma combinação dos Gestos do PS e cancela os 10 segundos.
 
-Segurar o PS por um tempo menor não faz nada.
+Segurar o PS sozinho por 2 segundos e soltar pausa o mouse e o teclado que o controle faz
+no computador, como o PS + Options, e fazer de novo devolve: é a saída de emergência que se
+faz com uma mão só, em qualquer controle. A pausa vem ao soltar, entre os 2 e os 5 segundos;
+quem segura o PS até o controle se desligar pelo Bluetooth (perto dos 5 segundos) não pausa
+nada. Soltar antes dos 2 segundos, ou apertar outro botão com o PS já apertado, não pausa
+nada; o toque curto no PS segue abrindo a Steam. O controle que acabou de ligar com o PS
+apertado não pausa nada até o PS ser solto. Nos modos Nativo e Steam Input o gesto fica
+calado.
 
 A tabela dos botões no computador, da aba Navegação, vence o `ps_button_action`:
 com uma ação escolhida ali para o PS, essa ação é a do toque no PS, e o campo só vale
