@@ -30,8 +30,9 @@ TETO_DA_ASSINATURA = 1024
 TETO_DO_PERFIL = 64 * 1024
 PRAZO_DA_REDE_S = 15.0
 NOTA_DA_COMUNIDADE = "trazido da comunidade com o perfil do jogo"
-CONFIANCA_DO_INDICE = re.compile(r"indice \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
-CAMINHO_DO_PERFIL = re.compile(r"perfis/(steam_app_\d{1,10})/[a-z0-9][a-z0-9-]{0,63}\.json")
+CONFIANCA_DO_INDICE = re.compile(r"indice [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+APPID_DA_STEAM = re.compile(r"[0-9]{1,10}")
+CAMINHO_DO_PERFIL = re.compile(r"perfis/(steam_app_[0-9]{1,10})/[a-z0-9][a-z0-9-]{0,63}\.json")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
 Baixar = Callable[[str, int], bytes]
@@ -151,7 +152,7 @@ def buscar_o_perfil_da_comunidade(
 ) -> BuscaDaComunidade:
     """Busca, confere e aplica só onde o jogo não tem escolha aqui; nunca levanta."""
     alvo = str(appid).strip()
-    if not alvo.isdigit():
+    if not APPID_DA_STEAM.fullmatch(alvo):
         return BuscaDaComunidade(alvo, "recusada", motivo="o jogo não é da Steam")
     barrado = loader.o_que_barra_a_comunidade(alvo, dest_dir)
     if barrado is not None:

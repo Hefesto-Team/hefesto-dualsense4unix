@@ -246,6 +246,17 @@ def test_a_busca_nao_guarda_o_que_baixou(
     assert novos <= {"profiles/.perfis_de_jogo_semeados.lock"}, novos
 
 
+@pytest.mark.parametrize("hostil", ["../../etc", "42/../7", "\u0664\u0662", "4\u00b2",
+                                    "1" * 11, "", "steam_app_42"])
+def test_o_appid_que_nao_e_da_steam_nao_baixa(casa: dict[str, Any], hostil: str) -> None:
+    repo = Repositorio()
+    busca = pc.buscar_o_perfil_da_comunidade(
+        hostil, baixar=repo.baixar, dest_dir=casa["perfis"], lista_do_steam_input=casa["lista"])
+    assert busca.desfecho == "recusada"
+    assert repo.pedidos == []
+    assert list(casa["perfis"].iterdir()) == []
+
+
 def test_a_busca_so_baixa_do_repositorio_das_receitas() -> None:
     with pytest.raises(ValueError):
         pc.baixar_da_internet("https://example.invalid/indice.json", 10)
