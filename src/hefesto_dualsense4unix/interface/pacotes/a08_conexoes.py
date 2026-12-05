@@ -3574,7 +3574,9 @@ def html_do_lugar(lug: dict[str, Any], cena: dict[str, Any], com_hz: bool = Fals
         f'<button class="abre-lugar" aria-expanded="{str(aberto).lower()}" title="{ver}" '
         f'aria-label="{ver}" data-gesto="abrir-adaptador" data-alvo="{lid}"'
         f'{" disabled" if vazio else ""}><span aria-hidden="true">▾</span></button>')
-    arrasta = "" if unica else ' draggable="true" title="Arraste para mudar a ordem"'
+    arrasta = "" if unica else (
+        ' draggable="true" data-hef-ordem=".lugar" data-hef-ordem-entrega="rd-reordenar" '
+        'title="Arraste para mudar a ordem"')
     topo = (
         f'<div class="lugar-topo"{arrasta}>' + seta
         + f'<span class="lugar-ico">{_ic("hub" if lug.get("hub") else "placa")}</span>'

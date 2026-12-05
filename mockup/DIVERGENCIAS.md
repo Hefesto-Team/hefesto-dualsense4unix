@@ -47,6 +47,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 08-conexoes.html
 - **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+- **05/12/2026** — a caixa do topo de cada adaptador da sala do rádio ganha `data-hef-ordem=".lugar"` e `data-hef-ordem-entrega="rd-reordenar"`: pelo controle, o X pega o adaptador, as setas o movem, o X o solta pelo mesmo `rd-reordenar` do arrasto e o O o devolve, D-0512-A-SALA-DO-RADIO-MUDA-PELO-PAINEL-E-PELA-ORDEM. Nada muda no que se vê. Até publicar, a página publicada traz a caixa do topo sem os dois atributos, e o controle não a alcança.
 
 ## 09-sistema.html
 - **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
