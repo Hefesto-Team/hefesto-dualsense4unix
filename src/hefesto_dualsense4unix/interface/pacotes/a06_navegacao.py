@@ -939,6 +939,28 @@ def travar_navegacao(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any]
     return None
 
 
+DICA_DA_TRAVA = "Travar navegação: os controles deixam de mexer na janela do Hefesto"
+
+
+def dica_da_trava(maquina: Any = None) -> str:
+    """A dica do cadeado: o que ele faz e, se algum gesto do PS faz a trava, qual (a tabela dos
+    gestos é a fonte, ``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``)."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.core import acoes_do_gesto as ag
+
+    combos = [" + ".join(nomes_dos_botoes.na_grade(b) for b in botoes)
+              for botoes in ag.combos_do_ato(maquina, ag.TRAVAR_A_NAVEGACAO)]
+    if not combos:
+        return DICA_DA_TRAVA
+    faz = "trava e destrava" if len(combos) == 1 else "travam e destravam"
+    return f"{DICA_DA_TRAVA}. {' ou '.join(combos)} {faz}"
+
+
+def dica_da_trava_agora() -> str:
+    """A :func:`dica_da_trava` com o ``maquina.json`` de agora (um ``stat`` por tique)."""
+    return dica_da_trava(_a_maquina())
+
+
 @gesto("06-navegacao.html", "na-steam", grava="navegacao.big_picture.set")
 def na_steam(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     """«Na Steam»: no «Big Picture» o Hefesto entrega a tecla; no «Steam padrão», não. É da
@@ -1481,9 +1503,9 @@ def _avisar_se_sem_saida_de_emergencia() -> None:
 def acao_do_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | None:
     """Uma das seis listas da tabela: grava na MÁQUINA o que o gesto faz.
 
-    `data-linha` diz qual gesto (chaves de `acoes_do_gesto.GESTOS`); a página publicada antes desta
-    sprint não o tem, e o clique recusa como antes. O rótulo vira token pelo dono do vocabulário.
-    «Escolher um script…» (ou o nome de um já escolhido) abre o seletor do sistema
+    `data-linha` diz qual gesto (chaves de `acoes_do_gesto.TODOS_OS_GESTOS`); a página publicada
+    antes desta sprint não o tem, e o clique recusa como antes. O rótulo vira token pelo dono do
+    vocabulário. «Escolher um script…» (ou o nome de um já escolhido) abre o seletor do sistema
     (`D-2909-O-SCRIPT-E-UM-ARQUIVO-ESCOLHIDO`): cancelar não grava e a pintura devolve a lista ao
     que era; o arquivo é conferido aqui (`conferir_o_script`) e de novo pelo daemon na hora de
     rodar. A recusa pisca na lista e a frase vai ao diário.
@@ -1543,7 +1565,7 @@ def novo_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | Non
     chave = ag.gesto_do_botao(botao)
     if chave is None or not ag.botao_livre(maquina, botao):
         raise ValueError(f"o PS + {botao!r} não está livre para virar gesto")
-    if chave in ag.GESTOS:
+    if ag.de_fabrica(chave):
         escolha = ag.tabela(maquina)[chave]
         declarado: dict[str, Any] = {"faz": escolha.faz, "removido": False}
         if escolha.script:
@@ -1571,7 +1593,7 @@ def remover_gesto(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
     if chave not in ag.TODOS_OS_GESTOS or chave == ag.GESTO_DO_PS:
         raise ValueError(f"o botão de tirar não disse qual gesto sai ({chave!r})")
     declarado: dict[str, Any] | None = None
-    if chave in ag.GESTOS:
+    if ag.de_fabrica(chave):
         escolha = ag.tabela(_a_maquina())[chave]
         declarado = {"faz": escolha.faz, "removido": True}
         if escolha.script:

@@ -2450,11 +2450,19 @@ class _AtosDoGesto:
     def fazer(self, gesto: str, escolha: Any, quem: str | None) -> Any:
         """Faz o ato no laço; o que espera processo de fora vai ao fio do gesto.
 
-        No Modo Nativo só o «Próximo modo» sai: o laço ouve os gestos ali para o giro da barra
-        ter volta, e os outros atos esperam o controle voltar ao Hefesto.
+        No Modo Nativo só o «Próximo modo» e a trava da navegação saem: o laço ouve os gestos ali
+        para o giro da barra ter volta, a trava é da janela, e os outros atos esperam o controle
+        voltar ao Hefesto.
         """
         faz = escolha.faz
         if faz == _NADA_DO_GESTO:
+            return None
+        if faz == "travar_a_navegacao":
+            from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import (
+                alternar_pelo_gesto,
+            )
+
+            alternar_pelo_gesto(self.daemon, quem)
             return None
         if faz != "modo_seguinte" and getattr(self.daemon, "_native_mode", False) is True:
             logger.info("gesto_calado_no_nativo", gesto=gesto, acao=faz)
@@ -2501,7 +2509,7 @@ class _AtosDoGesto:
         from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 
         if faz not in self._corrotinas and faz not in (
-            "suspender_mouse_e_teclado", "sair_do_modo_jogo"
+            "suspender_mouse_e_teclado", "sair_do_modo_jogo", "travar_a_navegacao"
         ):
             self.fazer_no_fio(ag.GESTO_DO_PS, escolha, quem)
             return

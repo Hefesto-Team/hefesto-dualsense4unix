@@ -2093,13 +2093,15 @@ class LeitorDoEstado:
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
 
     def _declarar(self, st: Any) -> None:
-        """Com a Interna ligada, o foco vai ao daemon e os toques voltam.
+        """Ligada ou travada, o foco vai ao daemon e os toques voltam.
 
-        Desligada, nada vai: o foco que a janela declarou antes cai sozinho no
-        prazo do daemon (`PRAZO_DO_FOCO_S`). Uma recusa não derruba a leitura.
+        Travada, o daemon não conta toque nem cala botão, mas sabe que a janela está na frente:
+        o gesto do PS que destrava vale só aí (`D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS`). Sem
+        o bloco da navegação, nada vai: o foco declarado antes cai sozinho no prazo do daemon
+        (`PRAZO_DO_FOCO_S`). Uma recusa não derruba a leitura.
         """
         nav = st.get("navegacao") if isinstance(st, dict) else None
-        if not isinstance(nav, dict) or not nav.get("interna_ligada"):
+        if not isinstance(nav, dict) or not isinstance(nav.get("interna_ligada"), bool):
             return
         with self._trava:
             ativa = self._ativa

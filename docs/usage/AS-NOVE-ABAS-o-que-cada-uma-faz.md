@@ -10,7 +10,8 @@ um chip por controle), que escolhe a quem um ajuste se aplica. Nas abas que
 mostram os quatro controles lado a lado, ou que ajustam o computador inteiro, a
 fita fica esmaecida; na Jogar, quem escolhe o controle são as abas dos cartões.
 O cadeado **Travar navegação** faz os controles deixarem de mexer na janela do
-Hefesto.
+Hefesto. O PS + Triângulo, em qualquer controle, trava e destrava sem mouse; a aba
+Navegação troca esse gesto por outro.
 
 **O Modo automático**, na Jogar, na Gatilhos, na Iluminação e na Vibração, deixa
 o jogo decidir, e o estilo do perfil ajusta. Uma extensão pode pôr um modo próprio

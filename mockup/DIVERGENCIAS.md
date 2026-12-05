@@ -23,3 +23,33 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 <!-- Nenhuma aba em trabalho: o produto está igual ao desenho. -->
 
+## calibrar-sensores.html
+- **07/11/2026** — o desenho da mira com horizontal e vertical, o início do analógico, a velocidade do jogo e os passos do sentido e do início, em duas opções: `calibrar-sensores.html` (A, tudo na coluna da mira) e `escolha/calibrar-sensores-b.html` (B, os três passos na fita). Enquanto a escolha não vem, o produto continua com a sensibilidade única de hoje. Publicar a B é copiar esse arquivo por cima do `calibrar-sensores.html` antes do `--publicar`.
+- **02/12/2026** — a borda do corpo do controle com a cor do plástico já está na página publicada (as duas regras de 01/12, e nada mais). O resto do desenho vai com a escolha da mira: a base comum de hoje (o menu do Exportar e a chave que diz ligada), o glifo do controle com a origem assada na matriz e a meta da CSP. Até publicar, a página publicada traz a base comum, o glifo e a falta da CSP de antes.
+
+## 01-jogar.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 03-gatilhos.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 04-iluminacao.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 05-vibracao.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 06-navegacao.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo. Na tabela dos gestos, a linha do PS + Triângulo nasce valendo com «Travar ou destravar a navegação», toda lista dos gestos ganha a opção no grupo Hefesto e o Triângulo deixa de ser livre no «+ Gesto».
+
+## 07-lancadores.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 08-conexoes.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 09-sistema.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.
+
+## 10-perfis.html
+- **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.

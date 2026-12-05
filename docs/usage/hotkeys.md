@@ -19,6 +19,7 @@ Input só o PS + R3 vale: é a porta de volta pelo controle.
 | PS + L3 | livre: nada de fábrica; a aba Navegação lhe dá uma ação |
 | PS + Options | pausa e devolve o mouse e o teclado do controle |
 | PS, segurado sozinho por 2 segundos e solto | pausa e devolve o mouse e o teclado do controle, com uma mão só |
+| PS + Triângulo | trava ou destrava a navegação dos controles na janela do Hefesto, com a janela na frente |
 | PS, sozinho | abre a Steam, ou a traz para a frente se já estiver aberta |
 | L3 / R3, no modo Navegação | abre / fecha o teclado na tela |
 | botão do microfone | liga e desliga o microfone daquele controle |

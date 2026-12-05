@@ -227,6 +227,28 @@ def da_navegacao(daemon: Any) -> NavegacaoInterna | None:
     return nav if isinstance(nav, NavegacaoInterna) else None
 
 
+def alternar_pelo_gesto(daemon: Any, quem: str | None = None) -> bool | None:
+    """O ato «Travar ou destravar a navegação» do gesto do PS: inverte a ``ligada`` e guarda.
+
+    Vale com a janela na frente (o foco vivo, que a janela declara também travada), de qualquer
+    controle e em todo modo; com a janela atrás, nada muda. Devolve a ``ligada`` nova, ou
+    ``None`` quando nada mudou (``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``).
+    """
+    de = {"de": quem} if quem else {}
+    nav = da_navegacao(daemon)
+    if nav is None:
+        return None
+    if not nav.foco_vivo():
+        logger.info("navegacao_trava_sem_janela", **de)
+        return None
+    ligar = not nav.ligada
+    nav.definir(ligada=ligar)
+    logger.info(
+        "navegacao_destravada_pelo_controle" if ligar else "navegacao_travada_pelo_controle",
+        **de)
+    return ligar
+
+
 def uso_geral_vale(daemon: Any) -> bool:
     """O Uso geral aceso, ou sem a Interna no daemon: o mouse e o teclado do computador valem."""
     nav = da_navegacao(daemon)
