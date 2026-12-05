@@ -76,7 +76,7 @@ def test_a_chave_desligada_sem_o_que_ler_segue_ligando_direto() -> None:
 def test_cada_pedido_cai_no_cartao_do_grupo_dele() -> None:
     esperado = {
         "ler:estado": "controle", "ler:botoes": "controle", "ler:modo.aba": "controle",
-        "ler:microfone.nivel": "controle", "ler:sistema.som": "controle",
+        "ler:microfone.nivel": "controle", "ler:sistema.som": "computador",
         "ler:jogo.vibracao": "jogo",
         "ler:perfil.jogo": "jogo", "ler:jogo.tela": "jogo", "escrever:luz": "muda",
         "escrever:mira": "muda", "rede:nenhuma": "rede", "rede:internet": "rede",
@@ -87,12 +87,13 @@ def test_cada_pedido_cai_no_cartao_do_grupo_dele() -> None:
         assert exp.grupo_do_sim(pedido) == grupo, pedido
 
 
-def test_a_folha_do_desenho_traz_os_quatro_cartoes_com_a_contagem() -> None:
+def test_a_folha_do_desenho_traz_os_cinco_cartoes_com_a_contagem() -> None:
     miolo = exp.sim_miolo_html(
         "Modo imersão", exp.AVISO_DO_SIM_DO_DESENHO,
         [(x, x.upper()) for x in _PEDIDOS_DO_DESENHO], "imersao")
     cartoes = _cartoes(miolo)
-    assert sorted(cartoes) == sorted(["Lê do controle", "Lê do jogo", "Muda no controle", "Rede"])
+    assert sorted(cartoes) == sorted(
+        ["Lê do controle", "Lê do jogo", "Lê do computador", "Muda no controle", "Rede"])
     assert sum(len(v) for v in cartoes.values()) == len(_PEDIDOS_DO_DESENHO)
     assert exp.AVISO_DO_SIM_DO_DESENHO in miolo
 
@@ -161,13 +162,13 @@ def test_a_extensao_que_nao_pede_nada_liga_pelo_gesto_da_folha(lar, ctx, tmp_pat
     assert feito.get("armou") is None and _entrada(lar, "toque").ligada is True
 
 
-def test_a_extensao_de_22_permissoes_mostra_as_22_sem_cortar() -> None:
+def test_a_extensao_de_23_permissoes_mostra_as_23_sem_cortar() -> None:
     frases = [(p, f"Frase {i} do pedido {p}.") for i, p in enumerate(_PEDIDOS_DO_DESENHO)]
-    assert len(frases) == 22
+    assert len(frases) == 23
     miolo = exp.sim_miolo_html("Modo imersão", exp.AVISO_DO_SIM_DO_DESENHO, frases, "imersao")
     for _p, frase in frases:
         assert frase in miolo
-    assert sum(len(v) for v in _cartoes(miolo).values()) == 22
+    assert sum(len(v) for v in _cartoes(miolo).values()) == 23
     longa = [(f"escrever:x{i}", f"Frase longa {i}.") for i in range(15)]
     um_so = _cartoes(exp.sim_miolo_html("Tema", "", longa, "tema"))
     assert [len(v) for v in um_so.values()] == [15], "o cartão cortou a lista"
