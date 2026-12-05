@@ -22,6 +22,8 @@ from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
 from hefesto_dualsense4unix.testing import FakeController
 
+PRAZO_DA_SUITE_S = 30.0
+
 MAC1 = "aabbcc000001"
 MAC2 = "aabbcc000002"
 
@@ -241,8 +243,10 @@ async def daemon_vivo(tmp_path: Path, isolated_profiles_dir: Path) -> Any:
 
 
 async def _chamar(socket_path: Path, metodo: str, params: Any = None) -> Any:
-    async with IpcClient.connect(socket_path) as client:
-        return await client.call(metodo, params or {})
+    """O prazo é o da suíte: o daemon em processo divide a CPU com as outras vagas, e o prazo curto
+    do produto (o do `IpcClient`) reprovava a chamada com a máquina cheia."""
+    async with IpcClient.connect(socket_path, timeout=PRAZO_DA_SUITE_S) as client:
+        return await client.call(metodo, params or {}, timeout=PRAZO_DA_SUITE_S)
 
 
 def _entrada(payload: dict[str, Any], uniq: str) -> dict[str, Any]:
@@ -254,6 +258,18 @@ def _entrada(payload: dict[str, Any], uniq: str) -> dict[str, Any]:
 
 class TestReleaseNoProtocolo:
     """Entra pelo FIO: método não roteado é chamada que não existe."""
+
+    @pytest.mark.asyncio
+    async def test_a_chamada_do_teste_nao_usa_o_prazo_do_produto(
+        self, daemon_vivo: Any, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Com a CPU tomada, a resposta passa do prazo curto do produto; o teste não depende dele.
+        O prazo do método e o da conexão viram 1 µs e a chamada ainda chega."""
+        from hefesto_dualsense4unix.cli import ipc_client
+
+        monkeypatch.setattr(ipc_client, "_prazo_do_metodo", lambda _m: 1e-6)
+        monkeypatch.setattr(ipc_client, "_CONNECT_TIMEOUT_S", 1e-6)
+        assert "controllers" in await _chamar(daemon_vivo.socket, "daemon.state_full")
 
     @pytest.mark.asyncio
     async def test_a_chave_speaker_some_do_estado(self, daemon_vivo: Any) -> None:
