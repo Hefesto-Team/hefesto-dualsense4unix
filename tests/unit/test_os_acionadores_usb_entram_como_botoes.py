@@ -477,7 +477,8 @@ def test_a_janela_diz_as_teclas_o_plastico_e_acende_os_botoes_escolhidos(
     assert "P1" not in campos["acionador-quem"] and "P2" not in campos["acionador-quem"]
     assert ">Tecla 1<" in campos["acionador-teclas"] and ">Cruz<" in campos["acionador-teclas"]
     assert ">Tecla 2<" in campos["acionador-teclas"] and ">L2<" in campos["acionador-teclas"]
-    assert campos["acionador-brilho"].startswith("#acionador #ac-cross,#acionador #ac-l2{")
+    assert campos["acionador-brilho"].startswith(
+        "#acionador #ac-cross .peca,#acionador #ac-l2 .peca{")
     assert campos["acionador-desenho"] == "starlight-blue"
     pagina = ENSAIO.read_text()
     janela = pagina.split('id="acionador">', 1)[1].split('<div class="tela-nova"')[0]
@@ -668,8 +669,8 @@ def test_o_tique_da_pagina_escreve_a_janela_do_acionador(
     assert ">Pedal<" in campos["acionador-teclas"] and ">L2<" in campos["acionador-teclas"]
     assert 'selected>Cosmic Red' in campos["acionador-quem"]
     assert campos["acionador-brilho"] == (
-        "#acionador #ac-cross,#acionador #ac-circle,#acionador #ac-l2"
-        "{filter:drop-shadow(0 0 1.2px #bd93f9) drop-shadow(0 0 2.4px #bd93f9)}")
+        "#acionador #ac-cross .peca,#acionador #ac-circle .peca,#acionador #ac-l2 .peca"
+        "{fill:#bd93f9 !important}")
 
 
 def test_a_tecla_que_perdeu_o_botao_sai_do_maquina_json(

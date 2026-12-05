@@ -114,12 +114,13 @@ def test_o_nome_do_botao_e_o_do_controle_escolhido_e_o_desenho_acende_a_peca_del
     assert _nomes(teclas, "pro") == ["B", "A", "ZL", "D-pad cima", "L3"]
     assert _nomes(teclas, "8bitdo") == ["B", "A", "ZL", "Cima", "L3"]
     assert brilho.startswith(
-        "#acionador #ac-cross,#acionador #ac-circle,#acionador #ac-l2,#acionador #ac-dpad_up,")
+        "#acionador #ac-cross .peca,#acionador #ac-circle .peca,#acionador #ac-l2 .peca,")
     assert "#ac-pro-" not in brilho
-    assert ("#acionador #ac-pro-b,#acionador #ac-pro-a,#acionador #ac-pro-zl,"
-            "#acionador #ac-pro-dpad_up,#acionador #ac-pro-stick_l{") in de_fora
-    assert ("#acionador #ac-8bitdo-b,#acionador #ac-8bitdo-a,#acionador #ac-8bitdo-zl,"
-            "#acionador #ac-8bitdo-dpad,#acionador #ac-8bitdo-stick_l{") in de_fora
+    assert ("#acionador #ac-pro-b>.peca,#acionador #ac-pro-a>.peca,#acionador #ac-pro-zl>.peca,"
+            "#acionador #ac-pro-dpad_up>.peca,#acionador #ac-pro-stick_l>.peca{") in de_fora
+    assert ("#acionador #ac-8bitdo-b>.peca,#acionador #ac-8bitdo-a>.peca,"
+            "#acionador #ac-8bitdo-zl>.peca,#acionador #ac-8bitdo-dpad>.peca,"
+            "#acionador #ac-8bitdo-stick_l>.peca{") in de_fora
     assert campos["acionador-desenho"] == ""
     assert f'<option value="{PRO}" data-modelo="pro" selected>' in campos["acionador-quem"]
     assert f'<option value="{OITO}" data-modelo="8bitdo">8BitDo' in campos["acionador-quem"]

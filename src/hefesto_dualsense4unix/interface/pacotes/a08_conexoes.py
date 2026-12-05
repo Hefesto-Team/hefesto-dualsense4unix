@@ -2725,17 +2725,18 @@ def html_de_quem_recebe(r: _Rascunho | None, quem: list[tuple[str, str]],
 
 
 def css_do_brilho(r: _Rascunho | None, modelos: tuple[str, ...] = (MODELO_DUALSENSE,)) -> str:
-    """Os botões que já recebem uma tecla acendem (o roxo do desenho), uma regra por desenho; a
-    janela só mostra o desenho do controle escolhido no seletor. No controle de fora a peça
-    acesa também se pinta como a ``g.marcada`` do próprio arquivo (`MARCADA_DO_MODELO`): o ZL do
-    Pro é uma região transparente, e só o brilho não o mostraria."""
+    """Os botões que já recebem uma tecla acendem, uma regra por desenho; a janela só mostra o
+    desenho do controle escolhido no seletor. No DualSense a peça acesa se pinta como o visto da
+    janela que testa o controle (`pintura_dos_vistos`); no controle de fora, como a ``g.marcada``
+    do próprio arquivo (`MARCADA_DO_MODELO`). D-0512-A-PECA-DO-ACIONADOR-ACENDE-PELO-PREENCHIMENTO.
+    """
     regras = []
     for modelo in modelos:
         pecas = [] if r is None else list(dict.fromkeys(
             peca_do_botao(str(b), modelo) for _, _, b in r.teclas if b))
-        if pecas:
-            regras.append(",".join(s for p in pecas for s in onde_a_peca_acende(
-                "#acionador", PREFIXO_DA_PECA[modelo], p)) + _BRILHO_DO_DESTINO.format())
+        if pecas and modelo == MODELO_DUALSENSE:
+            regras.append(pintura_dos_vistos("#acionador", PREFIXO_DA_PECA[modelo], pecas))
+        elif pecas:
             regras.extend(",".join(f"#acionador #{PREFIXO_DA_PECA[modelo]}{p}>{filho}"
                                    for p in pecas) + "{" + cor + "}"
                           for filho, cor in MARCADA_DO_MODELO.get(modelo, ()))
@@ -6847,13 +6848,17 @@ def css_dos_vistos(vistos: frozenset[str]) -> str:
     if not pecas:
         return ""
     brilho = [s for p in pecas for s in onde_a_peca_acende("#testar-controle", PREFIXO_DO_TESTE, p)]
+    return (",".join(brilho) + _BRILHO_DO_DESTINO.format()
+            + pintura_dos_vistos("#testar-controle", PREFIXO_DO_TESTE, pecas))
+
+
+def pintura_dos_vistos(raiz: str, prefixo: str, pecas: list[str]) -> str:
+    """A peça acesa do DualSense desenhado: o preenchimento de `COR_DO_VISTO`, e o PS pelo glifo."""
     pintadas = [p for p in pecas if p not in PECAS_SO_DE_ALVO]
-    cor = (",".join(f"#testar-controle #{PREFIXO_DO_TESTE}{p} .peca" for p in pintadas)
+    cor = (",".join(f"{raiz} #{prefixo}{p} .peca" for p in pintadas)
            + COR_DO_VISTO) if pintadas else ""
-    glifos = [f"#testar-controle #{PREFIXO_DO_TESTE}glifo-{p}" for p in pecas
-              if p in PECAS_SO_DE_ALVO]
-    cor += (",".join(glifos) + COR_DO_GLIFO_VISTO) if glifos else ""
-    return ",".join(brilho) + _BRILHO_DO_DESTINO.format() + cor
+    glifos = [f"{raiz} #{prefixo}glifo-{p}" for p in pecas if p in PECAS_SO_DE_ALVO]
+    return cor + ((",".join(glifos) + COR_DO_GLIFO_VISTO) if glifos else "")
 
 
 def _quem_se_testa(ctx: Contexto) -> list[tuple[str, str, dict[str, Any]]]:

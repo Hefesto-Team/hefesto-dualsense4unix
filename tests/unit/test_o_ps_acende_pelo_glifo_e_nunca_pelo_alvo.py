@@ -109,10 +109,9 @@ def _conferir(css: str, raiz: ET.Element, fora: str, prefixo: str, pecas: list[s
                             if "sem-tinta" in _classes(n)]
                 assert not pintados, (
                     f"{seletor!r} pinta o alvo sem tinta do clique: um disco desalinhado do glifo")
-            if "filter:" in decl:
-                for no in casados:
-                    if _tem_tinta(no):
-                        acesos.add(no.get("id") or "")
+            if any(k in decl for k in ("filter:", "fill:", "color:")) and any(
+                    _tem_tinta(no) for no in casados):
+                acesos.update(t[1:] for t in re.findall(r"#[\w-]+", seletor))
     for peca in pecas:
         visto = {f"{prefixo}{peca}", f"{prefixo}glifo-{peca}"} & acesos
         assert visto, f"o brilho de `{peca}` não cai em nada que se vê (acesos: {sorted(acesos)})"
