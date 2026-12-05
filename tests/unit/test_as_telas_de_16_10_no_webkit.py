@@ -261,6 +261,37 @@ def test_a_escolha_do_gesto_mostra_so_o_glifo_dentro_da_casa(tamanho: tuple[int,
     assert lido["vista"], lido
 
 
+MEDIR_O_CORTE = r"""
+(function(){
+  const c = document.createElement('canvas').getContext('2d');
+  const fora = new Set();
+  let listas = 0;
+  for (const s of document.querySelectorAll('.ges2 select')) {
+    if (!s.getBoundingClientRect().width) continue;
+    listas++;
+    const e = getComputedStyle(s);
+    c.font = e.fontStyle + ' ' + e.fontWeight + ' ' + e.fontSize + ' ' + e.fontFamily;
+    const vao = s.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
+    for (const o of s.options) {
+      const w = c.measureText(o.text).width;
+      if (w > vao) fora.add(o.text + ': ' + Math.round(w) + ' > ' + Math.round(vao) + ' px');
+    }
+  }
+  return JSON.stringify({listas, fora: [...fora]});
+})()
+"""
+
+
+@pytest.mark.parametrize("tamanho", TAMANHOS)
+def test_nenhuma_opcao_dos_gestos_do_ps_corta(tamanho: tuple[int, int]) -> None:
+    """Na tela nada corta: o texto de toda opção das listas dos gestos do PS cabe no vão da lista.
+    MORDIDA (05/12/2026): o rótulo «Travar ou destravar a navegação» de volta mede 187 > 185 px."""
+    uri = onde.pagina("06-navegacao.html", publicado=False).as_uri()
+    lido = _no_webkit(uri, tamanho, [MEDIR_O_CORTE])[0]
+    assert lido["listas"] >= 6, lido
+    assert lido["fora"] == [], f"opção cortada na lista dos gestos: {lido['fora']}"
+
+
 VERMELHO, VERDE, AMARELO = "rgb(255, 85, 85)", "rgb(80, 250, 123)", "rgb(241, 250, 140)"
 
 
