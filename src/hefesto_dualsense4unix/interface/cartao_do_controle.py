@@ -502,12 +502,10 @@ def saida_muda_do_entry(entry: Any, mic: Any = None) -> bool | None:
        for o ``app/mic_monitor.py``, que já é o leitor de PipeWire desta
        interface e já roda fora da thread GTK.
 
-    **A posição 2 EXISTE desde então, e é por essa posição que o selo acende hoje.** O
-    ``MicMonitor`` ganhou a thread supervisora do sink (``_saidas_mudas``,
-    `app/mic_monitor.py:161`, preenchida em `:266` e servida em `:191`), e a
-    ``LeituraMic`` carrega o campo. A posição 1 (o daemon publicar
-    ``speaker.saida_muda``) continua não existindo, e continua sendo um encaixe
-    válido — quem a implementar não precisa tocar no card.
+    **A posição 1 é a da interface nova desde 05/12/2026** (O-SELO-DA-SAIDA-MUDA-ACENDE-01):
+    o daemon publica ``audio.saida_muda`` por controle, lido pelo
+    `canal_do_microfone_loop` no retrato do som, e o ``speaker`` o herda. A posição 2
+    é a da janela GTK, que monta o ``MicMonitor``; a interface nova não o monta.
 
     Isto **substitui** a afirmação anterior desta docstring ("hoje nenhuma das
     duas existe", medida em 01/08/2026), que caducou sem que ninguém percebesse
