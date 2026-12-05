@@ -375,8 +375,8 @@ def test_os_dois_caminhos_chamam_o_dono_unico() -> None:
     assert _chama("mouse.py", "com_o_modo", "_com_o_modo")
     assert _chama("mouse.py", "maos_do_computador", "com_o_modo")
     laco = (RAIZ / "src/hefesto_dualsense4unix/daemon/lifecycle.py").read_text()
-    assert "maos_do_computador(self, state, emu_buttons" in laco, (
-        "o laço sem jogo não passa os botões pelo modo")
+    assert "maos_do_computador(self, state, emu_buttons, (emu_l2, emu_r2))" in laco, (
+        "o laço sem jogo não passa os botões pelo modo, com os gatilhos sem o eixo do gesto")
 
 
 def test_perfil_sem_a_secao_nao_grava_a_chave_e_com_o_usuario_volta_igual() -> None:
@@ -590,3 +590,106 @@ def test_sem_jogo_o_modo_e_de_cada_controle_e_sair_do_caminho_esquece(
     mouse.soltar_os_virtuais_do_desktop(mesa.daemon)
     assert not ab.preso(store, P2_MAC), "a borda do computador não esqueceu o preso"
     assert mesa.uinput.saiu[-1] == ("BTN_RIGHT", 0)
+
+
+def _cliques_antes_do_atraso(mesa: _SemJogo, quem: str) -> int:
+    antes = mesa.apertos()
+    mesa.botoes[quem] = {"cross"}
+    for _ in range(round(ab.REPETE_APOS_S * HZ) - 3):
+        mesa.tique()
+    return mesa.apertos() - antes
+
+
+def test_quem_solta_e_aperta_de_novo_espera_o_atraso_outra_vez(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O relógio do botão no computador recomeça quando todos soltam: o aperto seguinte espera
+    o atraso inteiro antes de repetir, mesmo vindo logo depois.
+
+    MORDIDA: tirar o ``relogio.soltar`` do ``_repetir``.
+    """
+    store = SimpleNamespace()
+    ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"})))
+    mesa = _SemJogo(monkeypatch, store)
+    mesa.botoes[P1_MAC] = {"cross"}
+    for _ in range(HZ):
+        mesa.tique()
+    assert mesa.apertos() > 2, "o repetir não andou"
+    mesa.botoes[P1_MAC] = set()
+    for _ in range(3):
+        mesa.tique()
+    assert _cliques_antes_do_atraso(mesa, P1_MAC) == 1, "o aperto novo repetiu sem o atraso"
+
+
+def test_o_relogio_do_botao_esquece_quem_sumiu_segurando() -> None:
+    """O controle que some segurando o botão que repete sai do relógio depois da parada: quem
+    aperta o mesmo botão depois espera o atraso inteiro.
+
+    MORDIDA: tirar o ``_esquecer_os_parados`` do ``segurar``.
+    """
+    store = SimpleNamespace()
+    ab.definir_ativo(store, ab.Ativacao(repetir=F({"cross"})))
+    agora = 500.0
+    for _ in range(HZ):
+        agora += 1 / HZ
+        ab.traduzir(store, P2_MAC, F({"cross"}), 0, 0, agora, espaco="tabela")
+    agora += 2 * ab.PARADA_S
+    vistos = []
+    for _ in range(round(ab.REPETE_APOS_S * HZ) - 3):
+        agora += 1 / HZ
+        saida, _, _, _ = ab.traduzir(store, P1_MAC, F({"cross"}), 0, 0, agora, espaco="tabela")
+        vistos.append("cross" in saida)
+    assert all(vistos), "o aperto do P1 entrou na fase de quem sumiu"
+
+
+async def test_o_laco_sem_jogo_entrega_ao_teclado_o_botao_que_repete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O laço de produção na Navegação: o teclado do computador recebe a Cruz pelo modo do
+    botão, então «Repetir ao segurar» solta e aperta a tecla enquanto o dedo segura.
+
+    MORDIDA: entregar ao teclado, no laço, os botões sem as mãos do tique.
+    """
+    import asyncio
+    import time
+    from unittest.mock import MagicMock
+
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.daemon.subsystems import mouse
+    from hefesto_dualsense4unix.testing import FakeController
+    from tests.unit.test_o_gatilho_vira_clique_sem_ligar_o_cursor import _estado as _cheio
+
+    monkeypatch.setattr("hefesto_dualsense4unix.daemon.lifecycle.INPUT_GRACE_SEC", 0.0)
+    monkeypatch.setattr(mouse, "_agora", time.monotonic)
+
+    class _Snap:
+        buttons_pressed = ["cross"]  # noqa: RUF012
+
+    controle = FakeController(transport="usb", states=[_cheio() for _ in range(40)])
+    controle._evdev = MagicMock()
+    controle._evdev.is_available.return_value = True
+    controle._evdev.snapshot.return_value = _Snap()
+    daemon = Daemon(controller=controle, config=DaemonConfig(
+        poll_hz=200, ipc_enabled=False, udp_enabled=False, autoswitch_enabled=False,
+        mouse_emulation_enabled=False, keyboard_emulation_enabled=False))
+    teclado: list[bool] = []
+    daemon._keyboard_device = MagicMock()
+    daemon._dispatch_keyboard_emulation = (  # type: ignore[method-assign]
+        lambda botoes: teclado.append("cross" in botoes))
+
+    async def ate(condicao: Any, frase: str) -> None:
+        prazo = time.monotonic() + 5.0
+        while not condicao() and time.monotonic() < prazo:
+            await asyncio.sleep(0.005)
+        assert condicao(), frase
+
+    laco = asyncio.create_task(daemon.run())
+    try:
+        await ate(lambda: len(teclado) >= 3, "o laço não chegou ao teclado do computador")
+        ab.definir_ativo(daemon.store, ab.Ativacao(repetir=F({"cross"})))
+        teclado.clear()
+        await ate(lambda: sum(1 for a, b in itertools.pairwise([True, *teclado]) if b and not a)
+                  >= 2, "o teclado viu a Cruz segurada, sem o repetir")
+    finally:
+        daemon.stop()
+        await laco
