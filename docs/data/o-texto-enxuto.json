@@ -5,7 +5,7 @@
       "data": "2026-12-05",
       "nota": "825 linhas de comentário e 52881 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53706,
+      "piso": 53721,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -39,7 +39,7 @@
         "cli/cmd_lightbar_reset.py": 64,
         "cli/cmd_mic.py": 61,
         "cli/cmd_mod.py": 49,
-        "cli/cmd_profile.py": 59,
+        "cli/cmd_profile.py": 60,
         "cli/cmd_speaker.py": 63,
         "core/acoes_de_botao.py": 181,
         "core/ativacao_de_botao.py": 63,
@@ -213,7 +213,7 @@
         "interface/pacotes/a07_lancadores.py": 816,
         "interface/pacotes/a08_conexoes.py": 950,
         "interface/pacotes/a09_sistema.py": 1059,
-        "interface/pacotes/a10_perfis.py": 861,
+        "interface/pacotes/a10_perfis.py": 862,
         "interface/pacotes/a11_calibrar_sensores.py": 118,
         "interface/pacotes/a12_mapa_das_portas.py": 62,
         "interface/pacotes/a13_mapa_do_controle.py": 156,
@@ -226,7 +226,7 @@
         "mods/instalador.py": 311,
         "mods/kit/hefesto_mod.py": 49,
         "mods/manifesto.py": 138,
-        "mods/opcoes.py": 79,
+        "mods/opcoes.py": 78,
         "mods/porta.py": 405,
         "mods/supervisor.py": 321,
         "mods/tema.py": 82,
@@ -236,7 +236,7 @@
         "profiles/efeitos_de_luz.py": 196,
         "profiles/estilos_de_jogo.py": 134,
         "profiles/formas_de_haptica.py": 90,
-        "profiles/loader.py": 389,
+        "profiles/loader.py": 392,
         "profiles/manager.py": 669,
         "profiles/o_padrao_do_computador.py": 120,
         "profiles/sanidade.py": 44,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "o teto desceu sozinho com o número",
+      "razao": "a busca dos perfis da comunidade pelo gesto (D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO): o appid conferido, a chave numa fonte só e o item Da comunidade; o enxugo do fim da leva desce",
       "subidas": [
         {
           "data": "2026-10-13",
@@ -851,10 +851,16 @@
           "de": 53852,
           "para": 53853,
           "razao": "a importação das faixas do mouse vem do dono (core/limites_do_mouse) e a da velocidade padrão segue no uinput_mouse: a linha a mais é a diretiva noqa E402 da segunda importação, nenhuma prosa"
+        },
+        {
+          "data": "2026-12-05",
+          "de": 53706,
+          "para": 53721,
+          "razao": "a busca dos perfis da comunidade pelo gesto (D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO): o appid conferido, a chave numa fonte só e o item Da comunidade; o enxugo do fim da leva desce"
         }
       ],
       "unidade": "linhas",
-      "universo": 476
+      "universo": 478
     }
   }
 }
