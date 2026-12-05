@@ -379,7 +379,7 @@
       "data": "2026-12-05",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35019,
+      "piso": 35006,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -778,7 +778,6 @@
         "unit/test_as_capacidades_genericas_da_porta.py": 15,
         "unit/test_as_citacoes_andam_com_o_codigo.py": 11,
         "unit/test_as_citacoes_da_casa_sabe_ganham_regua.py": 11,
-        "unit/test_as_citacoes_da_paridade_nomeiam_o_trecho.py": 13,
         "unit/test_as_cruas_da_casa_sabe_ganham_nome.py": 11,
         "unit/test_as_dicas_sao_cartoes_na_pagina.py": 15,
         "unit/test_as_fontes_da_interface_moram_no_produto.py": 29,
