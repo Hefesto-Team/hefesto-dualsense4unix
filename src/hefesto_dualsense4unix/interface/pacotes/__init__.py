@@ -883,6 +883,8 @@ def topo(ctx: Contexto) -> dict[str, Any]:
     """
     from hefesto_dualsense4unix.interface import mesa_viva
 
+    from . import a06_navegacao as _a06
+
     _, conta_b = mesa_viva.texto_da_contagem(ctx.mesa)
     from hefesto_dualsense4unix.interface.pacotes import perfil as _perfil
 
@@ -893,6 +895,7 @@ def topo(ctx: Contexto) -> dict[str, Any]:
         "nativo": "sim" if no_nativo(ctx.state) else "nao",  # (noqa-acento)
         "servico": servico_do_menu(ctx.state),  # (noqa-acento)
         "navegacao-travada": _a_navegacao_travada(ctx.state),
+        "navegacao-trava-dica": _a06.dica_da_trava_agora(),
         "conta-b": conta_b or _o_que_o_topo_diz_da_mesa_vazia(ctx.state),
         "perfil": em_uso or "—",
         "rodape.aplicar": _dica_do_aplicar(ctx.state),

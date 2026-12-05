@@ -2,7 +2,8 @@
 """O QUE CADA GESTO DO CONTROLE FAZ: o vocabulário, o de fábrica e a tabela.
 
 :data:`GESTOS` (os seis, com o nome do ``HotkeyManager`` e as peças do mapa), :data:`ACOES` (token
-para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada») e
+para grupo e rótulo, a lista da tela), :data:`PADRAO` (o de fábrica; o PS + L3 faz «Nada» e o
+PS + Triângulo trava ou destrava a navegação, ``D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS``) e
 :func:`tabela` (o de fábrica com a declaração do ``maquina.json`` por cima, a única leitura da tela
 e do daemon). :func:`conferir_o_script` guarda o arquivo escolhido. A tabela é da máquina, não do
 perfil (``D-2909-OS-GESTOS-SAO-DA-MAQUINA``). Puro: sem daemon, sem GTK, sem disco além do
@@ -71,6 +72,7 @@ ABRIR_A_STEAM = "abrir_a_steam"
 ABRIR_O_HEFESTO = "abrir_o_hefesto"
 REINICIAR_O_SERVICO = "reiniciar_o_servico"
 PARAR_O_SERVICO = "parar_o_servico"
+TRAVAR_A_NAVEGACAO = "travar_a_navegacao"
 SCRIPT = "script"
 NADA = "nada"
 
@@ -92,6 +94,7 @@ ACOES: dict[str, tuple[str, str]] = {
     ABRIR_O_HEFESTO: (GRUPO_HEFESTO, "Abrir o Hefesto"),
     REINICIAR_O_SERVICO: (GRUPO_HEFESTO, "Reiniciar o serviço"),
     PARAR_O_SERVICO: (GRUPO_HEFESTO, "Parar o serviço"),
+    TRAVAR_A_NAVEGACAO: (GRUPO_HEFESTO, "Travar ou destravar a navegação"),
     SCRIPT: (GRUPO_COMANDO, "Escolher um script…"),
     NADA: (GRUPO_NENHUM, _botao.rotulo(_botao.TOKEN_NADA)),
 }
@@ -103,6 +106,7 @@ PADRAO: dict[str, str] = {
     "ps_r3": MODO_SEGUINTE,
     "ps_l3": NADA,
     GESTO_DO_PS: ABRIR_A_STEAM,
+    "ps_triangle": TRAVAR_A_NAVEGACAO,
 }
 
 SAIDAS_DE_EMERGENCIA: tuple[str, ...] = (MODO_SEGUINTE, SUSPENDER)
@@ -148,20 +152,27 @@ def _campo(declarado: Any, nome: str) -> Any:
 def tabela(maquina: Any) -> dict[str, EscolhaDoGesto]:
     """Gesto -> o que ele faz: o de fábrica com a declaração da máquina por cima.
 
-    Os gestos novos entram quando declarados, e fazem «Nada» até alguém escolher.
+    Os gestos novos fora do de fábrica entram quando declarados, e fazem «Nada» até alguém
+    escolher.
     """
     declarados = _declarados(maquina)
     fora: dict[str, EscolhaDoGesto] = {}
-    novos = {c: NADA for c in GESTOS_NOVOS if declarados.get(c) is not None}
-    for chave, de_fabrica in {**PADRAO, **novos}.items():
+    novos = {c: NADA for c in GESTOS_NOVOS
+             if c not in PADRAO and declarados.get(c) is not None}
+    for chave, padrao in {**PADRAO, **novos}.items():
         declarado = declarados.get(chave)
         faz = _campo(declarado, "faz") if declarado is not None else None
         if isinstance(faz, str) and faz in ACOES:
             script = _campo(declarado, "script") if faz == SCRIPT else None
             fora[chave] = EscolhaDoGesto(faz, script if isinstance(script, str) else None, True)
         else:
-            fora[chave] = EscolhaDoGesto(de_fabrica)
+            fora[chave] = EscolhaDoGesto(padrao)
     return fora
+
+
+def de_fabrica(chave: str) -> bool:
+    """O gesto vale sem declaração (está no :data:`PADRAO`): tirado, fica marcado ``removido``."""
+    return chave in PADRAO
 
 
 def removido(maquina: Any, chave: str) -> bool:
@@ -171,21 +182,32 @@ def removido(maquina: Any, chave: str) -> bool:
 
 
 def gestos_ativos(maquina: Any) -> dict[str, Gesto]:
-    """Os gestos com combo que valem agora: os de fábrica não removidos e os novos declarados.
+    """Os gestos com combo que valem agora: os de fábrica não removidos e os outros declarados.
 
     É a FONTE dos combos do detector (`HotkeyManager._combos_configurados`) e das linhas da
     tabela da tela. O PS sozinho não entra: ele não é combo, e o dono dele é a linha PS de
     «Os botões no computador».
     """
     declarados = _declarados(maquina)
-    fora = {c: g for c, g in GESTOS.items() if c != GESTO_DO_PS and not removido(maquina, c)}
-    fora.update({c: g for c, g in GESTOS_NOVOS.items() if declarados.get(c) is not None})
+    fora = {c: g for c, g in TODOS_OS_GESTOS.items()
+            if c != GESTO_DO_PS and de_fabrica(c) and not removido(maquina, c)}
+    fora.update({c: g for c, g in GESTOS_NOVOS.items()
+                 if not de_fabrica(c) and declarados.get(c) is not None})
     return fora
 
 
 def combos_ativos(maquina: Any) -> dict[str, tuple[str, ...]]:
     """Gesto -> os botões dele, só dos que valem agora (:func:`gestos_ativos`)."""
     return {c: g.botoes for c, g in gestos_ativos(maquina).items()}
+
+
+def combos_do_ato(maquina: Any, token: str) -> list[tuple[str, ...]]:
+    """Os botões de cada gesto que vale agora e faz ``token``, o PS sozinho incluído, na ordem
+    da tabela. A dica que diz o combo de um ato lê daqui, nunca de um combo escrito."""
+    escolhas = tabela(maquina)
+    valem = {**gestos_ativos(maquina), GESTO_DO_PS: GESTOS[GESTO_DO_PS]}
+    return [g.botoes for c, g in TODOS_OS_GESTOS.items()
+            if c in valem and escolhas.get(c, EscolhaDoGesto(NADA)).faz == token]
 
 
 def botao_livre(maquina: Any, botao: str) -> bool:
@@ -310,7 +332,9 @@ __all__ = [
     "Gesto",
     "botao_livre",
     "combos_ativos",
+    "combos_do_ato",
     "conferir_o_script",
+    "de_fabrica",
     "gesto_do_botao",
     "gestos_ativos",
     "nome_do_script",

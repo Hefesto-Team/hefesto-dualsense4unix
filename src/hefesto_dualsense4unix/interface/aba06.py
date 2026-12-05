@@ -250,7 +250,7 @@ def drop_do_gesto(chave, faz):
 
 def linha_combo(n, pecas, faz):
     chave = _GESTO_DA_LINHA[n]
-    vale = "nao" if chave in _acoes_do_gesto.GESTOS_NOVOS else "sim"  # (noqa-acento)
+    vale = "sim" if _acoes_do_gesto.de_fabrica(chave) else "nao"  # (noqa-acento)
     nomes = [glifo(gl_de(p), tam=18) if p == "ps" else _um(p) for p in pecas]
     combo = ' <span class="mais">+</span> '.join(nomes)
     return (f'<tr class="g g{n}" data-vale="{vale}" data-campo="{PREFIXO_DA_VALIDADE}{chave}"'
@@ -270,7 +270,7 @@ def _escolha_do_gesto():
     """
     botoes = []
     for b in _acoes_do_gesto.BOTOES_DA_ESCOLHA:
-        livre = "sim" if b in _acoes_do_gesto.BOTOES_DO_GESTO_NOVO else "nao"  # (noqa-acento)
+        livre = "sim" if _acoes_do_gesto.botao_livre(None, b) else "nao"  # (noqa-acento)
         peca = _PECA_DA_ESCOLHA.get(b, b)
         endereco = ("" if b in _acoes_do_gesto.BOTOES_PROIBIDOS else
                     f' data-campo="{PREFIXO_DA_LIBERDADE}{b}" data-hef-alvo="atributo"'

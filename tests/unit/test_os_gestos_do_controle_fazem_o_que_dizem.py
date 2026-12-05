@@ -42,6 +42,7 @@ sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
 
 from hefesto_dualsense4unix.core import acoes_do_gesto as ag
 from hefesto_dualsense4unix.daemon.subsystems import hotkey
+from hefesto_dualsense4unix.daemon.subsystems.navegacao_interna import NavegacaoInterna
 from hefesto_dualsense4unix.integrations import (
     desktop_notifications,
     fora_do_servico,
@@ -181,6 +182,8 @@ def test_todo_token_tem_atendente(atendentes: dict[str, list[Any]],
         atendentes["chamou"].clear()
         rodados.clear()
         d = _daemon()
+        d._navegacao_interna = NavegacaoInterna(ligada=False)
+        d._navegacao_interna.declarar_foco(True)
         atos = hotkey._AtosDoGesto(d)
         escolha = ag.EscolhaDoGesto(faz, "/x/y.sh" if faz == ag.SCRIPT else None, True)
         _rodar(atos.fazer("ps_options", escolha, None))
@@ -194,6 +197,8 @@ def test_todo_token_tem_atendente(atendentes: dict[str, list[Any]],
             assert d.chamados == [("suspender", (False,))]
         elif faz == ag.SCRIPT:
             assert rodados == ["/x/y.sh"]
+        elif faz == ag.TRAVAR_A_NAVEGACAO:
+            assert d._navegacao_interna.ligada is True and nomes == ()
         elif faz == ag.NADA:
             assert nomes == () and d.chamados == []
         else:  # pragma: no cover
@@ -214,7 +219,8 @@ def test_o_de_fabrica_e_o_ato_de_antes(atendentes: dict[str, list[Any]]) -> None
     hotkey.start_hotkey_manager(d)
     mgr = d._hotkey_manager
     assert set(mgr._combos_configurados()) == {
-        g.nome_no_gerente for g in ag.GESTOS.values() if g.chave != ag.GESTO_DO_PS}
+        g.nome_no_gerente for c, g in ag.TODOS_OS_GESTOS.items()
+        if c != ag.GESTO_DO_PS and ag.de_fabrica(c)}
     feitos = []
     for gesto in ("ps_cima", "ps_baixo", "ps_r3"):
         atendentes["chamou"].clear()

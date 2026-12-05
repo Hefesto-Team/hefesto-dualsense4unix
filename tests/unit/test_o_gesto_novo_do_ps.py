@@ -1,26 +1,12 @@
 #!/usr/bin/env python3
-"""O GESTO NOVO DO PS DISPARA, E O REMOVIDO SAI DE VEZ (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01,
-N8).
+"""O gesto novo do PS dispara, e o removido sai de vez (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01).
 
-O pedido de 16/10: os gestos do PS ganham um botão para adicionar gesto novo e outro para
-remover; a seção vigia o atalho proibido, não deixa repetir o que já está em uso e remove
-o gesto que é só o PS sozinho.
-
-O que se mede aqui, com o daemon de mentira e o `machine.declare` de verdade (o handler do IPC
-grava o `maquina.json` do lar de mentira da suíte):
-
-1. o «+ Gesto» com o Triângulo faz o PS + Triângulo disparar o que a tabela diz, nos dois
-   controles da régua (Starlight Blue no cabo, Galactic Purple no rádio), e o Triângulo do gesto
-   não chega ao jogo;
-2. sem a declaração, o PS + Triângulo é do jogo: nada dispara e nada se cala;
-3. o botão de tirar um gesto de fábrica tira o combo do detector: não dispara e não cala o botão;
-4. a tela recusa o botão já usado, o proibido e o PS sozinho, e o validador do `maquina.json`
-   também;
-5. os proibidos são os seis dos gestos dos acessórios, lidos do dono.
-
-MORDIDAS (feitas à mão, 16/10/2026): tirar a chamada a `_com_a_tabela_da_maquina` de
-`HotkeyManager._combos_configurados` reprova 1 e 3; tirar o `botao_livre` de `novo_gesto` reprova
-4; trocar `BOTOES_PROIBIDOS` por outra lista reprova 5.
+Com o ``machine.declare`` de verdade: o «+ Gesto» com o Quadrado dispara nos dois controles e cala o
+Quadrado ao jogo; sem declaração o PS + Quadrado é do jogo; o de fábrica tirado não dispara nem
+cala; a tela e o validador recusam o repetido, o proibido e o PS sozinho; os proibidos são os dos
+gestos dos acessórios. O Triângulo não serve de exemplo: o PS + Triângulo é de fábrica
+(D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS). A história: docs/research/o-porque-dos-modulos.md,
+seção `test_o_gesto_novo_do_ps`.
 """
 from __future__ import annotations
 
@@ -140,33 +126,33 @@ def _sem_jogo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(autoswitch, "jogo_do_wrapper_vivo", lambda **_k: None)
 
 
-def test_o_ps_mais_triangulo_dispara_nos_dois_controles(
+def test_o_ps_mais_quadrado_dispara_nos_dois_controles(
         chamou: list[tuple[str, Any]], monkeypatch: pytest.MonkeyPatch) -> None:
     _sem_jogo(monkeypatch)
     d = _daemon()
     hotkey.start_hotkey_manager(d)
     ponte = _Ponte(d)
-    _gesto("novo-gesto")({"b": "triangle"}, ponte)
+    _gesto("novo-gesto")({"b": "square"}, ponte)
     _gesto("acao-do-gesto")(
-        {"linha": "ps_triangle", "rotulo": "Próximo perfil", "valor": "Próximo perfil"}, ponte)
-    assert ponte.declarados == [{"gestos": {"ps_triangle": {"faz": ag.NADA}}},
-                                {"gestos": {"ps_triangle": {"faz": ag.PERFIL_SEGUINTE}}}]
+        {"linha": "ps_square", "rotulo": "Próximo perfil", "valor": "Próximo perfil"}, ponte)
+    assert ponte.declarados == [{"gestos": {"ps_square": {"faz": ag.NADA}}},
+                                {"gestos": {"ps_square": {"faz": ag.PERFIL_SEGUINTE}}}]
     mgr = d._hotkey_manager
     for mac, via, _n in DOIS:
         chamou.clear()
-        _apertar(mgr, ("ps", "triangle"), de=mac)
+        _apertar(mgr, ("ps", "square"), de=mac)
         assert chamou == [("perfil+", mac)], (via, chamou)
-        calados = mgr.combo_buttons_active(["ps", "triangle"], de=mac)
-        assert "triangle" in calados, f"o Triângulo do gesto chegou ao jogo ({via})"
+        calados = mgr.combo_buttons_active(["ps", "square"], de=mac)
+        assert "square" in calados, f"o Quadrado do gesto chegou ao jogo ({via})"
 
 
-def test_sem_declaracao_o_triangulo_e_do_jogo(chamou: list[tuple[str, Any]]) -> None:
+def test_sem_declaracao_o_quadrado_e_do_jogo(chamou: list[tuple[str, Any]]) -> None:
     d = _daemon()
     hotkey.start_hotkey_manager(d)
     mgr = d._hotkey_manager
     for mac, _via, _n in DOIS:
-        _apertar(mgr, ("ps", "triangle"), de=mac)
-        assert "triangle" not in mgr.combo_buttons_active(["ps", "triangle"], de=mac)
+        _apertar(mgr, ("ps", "square"), de=mac)
+        assert "square" not in mgr.combo_buttons_active(["ps", "square"], de=mac)
     assert chamou == [] and d.chamados == []
 
 

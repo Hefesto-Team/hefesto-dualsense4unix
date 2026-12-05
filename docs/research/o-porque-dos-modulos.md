@@ -3198,3 +3198,31 @@ acordava o portal em 17 das 24 partes (8 pânicos por parte). O `servicos_sem_po
 MORDIDA: arrancar uma das variáveis do `_AMBIENTE_DE_MENTIRA`, ou a chamada do
 `_lar_sem_portal`, ou o `servicos_sem_portal "$_bus"`, e a régua reprova.
 ~~~~
+## test_o_gesto_novo_do_ps
+
+A docstring até 05/12/2026, quando o exemplo do gesto novo passou do Triângulo ao Quadrado (o PS +
+Triângulo virou de fábrica pela D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS):
+
+    O GESTO NOVO DO PS DISPARA, E O REMOVIDO SAI DE VEZ (AS-TELAS-QUE-O-USUARIO-PEDIU-EM-16-10-01,
+    N8).
+
+    O pedido de 16/10: os gestos do PS ganham um botão para adicionar gesto novo e outro para
+    remover; a seção vigia o atalho proibido, não deixa repetir o que já está em uso e remove
+    o gesto que é só o PS sozinho.
+
+    O que se mede aqui, com o daemon de mentira e o `machine.declare` de verdade (o handler do IPC
+    grava o `maquina.json` do lar de mentira da suíte):
+
+    1. o «+ Gesto» com o Quadrado faz o PS + Quadrado disparar o que a tabela diz, nos dois
+       controles da régua (Starlight Blue no cabo, Galactic Purple no rádio), e o Quadrado do gesto
+       não chega ao jogo (o PS + Triângulo é de fábrica desde a
+       D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS);
+    2. sem a declaração, o PS + Quadrado é do jogo: nada dispara e nada se cala;
+    3. o botão de tirar um gesto de fábrica tira o combo do detector: não dispara e não cala o botão;
+    4. a tela recusa o botão já usado, o proibido e o PS sozinho, e o validador do `maquina.json`
+       também;
+    5. os proibidos são os seis dos gestos dos acessórios, lidos do dono.
+
+    MORDIDAS (feitas à mão, 16/10/2026): tirar a chamada a `_com_a_tabela_da_maquina` de
+    `HotkeyManager._combos_configurados` reprova 1 e 3; tirar o `botao_livre` de `novo_gesto` reprova
+    4; trocar `BOTOES_PROIBIDOS` por outra lista reprova 5.
