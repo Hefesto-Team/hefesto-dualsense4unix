@@ -1,12 +1,11 @@
 """Plano de merge do cmdline de kernel para o install (PLAT-03 item 2), e o carregador de boot.
 
-O plano (``plan_tokens``) decide; :func:`ler_o_carregador` e :func:`escrever` são o dono único
-de quem lê e de quem escreve no carregador de boot
-(O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01):
-o kernelstub do Pop!_OS, o grub (Debian, Ubuntu, Mint, Fedora, Arch) e o systemd-boot pelo
-``/etc/kernel/cmdline``. O módulo é 100% biblioteca padrão e roda como script
-(``python3 -I kernel_cmdline.py escrever …``), que é como o install, o uninstall e o
-``install_usb_quirk.sh`` escrevem como root.
+O plano (``plan_tokens``) decide; :func:`ler_o_carregador` e :func:`escrever` são o dono único de
+quem lê e de quem escreve no carregador de boot
+(O-CMDLINE-DO-DUALSENSE-SO-SE-ESCREVE-NO-KERNELSTUB-01): o kernelstub do Pop!_OS, o grub (Debian,
+Ubuntu, Mint, Fedora, Arch) e o systemd-boot pelo ``/etc/kernel/cmdline``. O módulo é 100%
+biblioteca padrão e roda como script (``python3 -I kernel_cmdline.py escrever …``), que é como o
+install, o uninstall e o ``install_usb_quirk.sh`` escrevem como root.
 """
 from __future__ import annotations
 
@@ -455,13 +454,7 @@ def ler_o_carregador(lugares: Lugares | None = None, which: Which = shutil.which
 
 
 def onde_por_a_mao(lugares: Lugares | None = None) -> str:
-    """Onde a pessoa põe o token quando nenhum carregador daqui se escreve: o arquivo e a linha.
-
-    No systemd-boot sem ``/etc/kernel/cmdline``
-    (D-0512-O-SYSTEMD-BOOT-SEM-ETC-KERNEL-CMDLINE-DIZ-A-ENTRADA), a linha ``options`` de cada
-    ``<ESP>/loader/entries/<entrada>.conf`` legível em ``/efi``, ``/boot`` ou ``/boot/efi``; sem
-    entrada legível, a mesma forma, com o ESP a achar pelo ``bootctl --print-esp-path``.
-    """
+    """Onde se põe à mão o token que carregador nenhum daqui escreve: a entrada do systemd-boot."""
     lugares = lugares or Lugares.da_raiz()
     for pasta in _PASTAS_DO_ESP:
         try:
