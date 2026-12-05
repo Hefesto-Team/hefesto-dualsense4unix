@@ -195,38 +195,61 @@ def test_os_plugins_de_antes_seguem_com_a_carga_do_primario() -> None:
     assert recebidas == [70, 69]
 
 
-def test_a_extensao_assinante_recebe_cada_carga_com_o_uniq_do_controle(
-        curto: pathlib.Path) -> None:  # noqa: F811
-    mesa = (P1, P2, P3)
-    apelidos = Apelidos(lambda: chave_dos_apelidos(curto / "config" / "mods-apelidos.chave"),
+def _eventos_na_extensao(pasta: pathlib.Path, backend: Any,
+                         mesa: tuple[str, ...]) -> tuple[list[dict[str, Any]], Apelidos]:
+    apelidos = Apelidos(lambda: chave_dos_apelidos(pasta / "config" / "mods-apelidos.chave"),
                         lambda: mesa)
 
     async def corrida() -> list[dict[str, Any]]:
         async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
             return {"status": "ok"}
 
-        porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
+        porta = Porta(pasta / "mods.sock", EventBus(), escritor=escritor,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
                       apelidos=apelidos)
         await porta.iniciar()
         porta.registrar("ficha", "exemplo", os.getpid(), ["ler:bateria"])
-        ext = _Extensao(curto / "mods.sock")
+        ext = _Extensao(pasta / "mods.sock")
         try:
             await asyncio.to_thread(ext.pedir, "mod.ola", {"ficha": "ficha"})
             assinou = await asyncio.to_thread(
                 ext.pedir, "eventos.assinar", {"topicos": ["bateria"]})
             assert "result" in assinou, assinou
-            daemon = _daemon(_Backend(_mesa(("usb", "bt", "bt"))), bus=porta.bus)
+            daemon = _daemon(backend, bus=porta.bus)
             BateriaDaMesa().publicar(daemon, _estado(), 0.0)
             return await asyncio.to_thread(_drenar, ext, 0.5)
         finally:
             ext.fechar()
             await porta.parar()
 
-    eventos = asyncio.run(corrida())
+    return asyncio.run(corrida()), apelidos
+
+
+def test_a_extensao_assinante_recebe_cada_carga_com_o_uniq_do_controle(
+        curto: pathlib.Path) -> None:  # noqa: F811
+    mesa = (P1, P2, P3)
+    eventos, apelidos = _eventos_na_extensao(curto, _Backend(_mesa(("usb", "bt", "bt"))), mesa)
     assert [e["topico"] for e in eventos] == ["bateria"] * 3
     assert all(e["uniq"] == e["dados"]["uniq"] for e in eventos), "o envelope perdeu o uniq"
     assert [apelidos.uniq_de("exemplo", e["uniq"]) for e in eventos] == list(mesa), (
         "a carga saiu com o controle errado")
     assert not {e["uniq"] for e in eventos} & set(mesa), "o endereço saiu pela porta"
     assert [e["dados"]["transporte"] for e in eventos] == ["usb", "bt", "bt"]
+
+
+def test_o_controle_sem_endereco_nao_sai_com_o_uniq_do_posto(
+        curto: pathlib.Path) -> None:  # noqa: F811
+    """O controle cujo endereço o serviço não sabe sai com ``uniq`` nulo também no envelope: com o
+    do posto, a extensão leria a carga dele como a do P1."""
+    backend = _Backend(_mesa(("usb",)))
+    descrever = backend.describe_controllers
+
+    def com_um_sem_endereco() -> list[dict[str, object]]:
+        return [*descrever(), {"index": 1, "connected": True, "transport": "usb",
+                               "is_primary": False, "uniq": None, "battery_pct": 20,
+                               "battery_state": "descarregando"}]
+
+    backend.describe_controllers = com_um_sem_endereco  # type: ignore[method-assign]
+    eventos, apelidos = _eventos_na_extensao(curto, backend, (P1,))
+    assert [(apelidos.uniq_de("exemplo", e["uniq"]) if e["uniq"] else None, e["dados"]["pct"])
+            for e in eventos] == [(P1, 60), (None, 20)], "a carga sem endereço saiu como a do P1"

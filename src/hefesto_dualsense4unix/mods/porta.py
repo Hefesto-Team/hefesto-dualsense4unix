@@ -130,6 +130,7 @@ TETO_DA_MENSAGEM = 64_000
 MENSAGENS_POR_SEGUNDO = 30
 PRAZO_DA_RESPOSTA_S = 1.0
 TOPICO_DOS_BOTOES = "botoes"
+TOPICO_DA_BATERIA = "bateria"
 TOPICO_DAS_ENTRADAS = "entradas"
 ENTRADAS_POR_SEGUNDO = 30
 FAIXA_MORTA_DO_EIXO = 2
@@ -3118,7 +3119,8 @@ class Porta:
         topico: str,
         fila: asyncio.Queue[Any],
     ) -> None:
-        """Da fila do barramento ao socket. Bloquear aqui nunca bloqueia o tique."""
+        """Da fila do barramento ao socket. Bloquear aqui nunca bloqueia o tique. O evento sem
+        ``uniq`` leva o do posto, menos a carga da bateria, que é sempre de um controle só."""
         while True:
             carga = await fila.get()
             if (
@@ -3136,7 +3138,7 @@ class Porta:
             ):
                 continue
             uniq = carga.get("uniq") if isinstance(carga, dict) else None
-            if not isinstance(uniq, str) or not uniq:
+            if (not isinstance(uniq, str) or not uniq) and publico != TOPICO_DA_BATERIA:
                 uniq = self._uniq_do_posto()
             nome = topico
             if publico == TOPICO_DOS_BOTOES:
