@@ -1552,7 +1552,7 @@ class Daemon:
                 relatorio["keyboard"] = "ignorado_sem_perfil"
 
             try:
-                self.set_emulation_suppressed(False, motor=origin == "manual")
+                self.set_emulation_suppressed(False, motor=False)
                 relatorio["supressao"] = APLICADO
             except Exception as exc:
                 relatorio["supressao"] = "falhou"
