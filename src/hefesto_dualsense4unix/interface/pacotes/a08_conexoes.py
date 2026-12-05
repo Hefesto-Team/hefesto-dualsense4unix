@@ -4278,6 +4278,8 @@ def _o_canal(c: Any, cores: dict[str, str], nomes: dict[str, str],
     if c.estado == faixas_do_ar.PERDIDO:
         cor = cores.get(c.dono, "var(--c-ruido)")
         dono = nomes.get(c.dono) or faixas_do_ar.nome_do_ruido(c.dono)
+        if faixas_do_ar.e_ruido(c.dono) and not dono.startswith(faixas_do_ar.NOME_DO_RUIDO):
+            dono = f"{faixas_do_ar.NOME_DO_RUIDO} que {dono}"
         ini, fim = trecho or (c.canal, c.canal)
         dica = f"{onde} · perdido para {dono}" + (f" (canais {ini} a {fim})" if fim > ini else "")
         explica = faixas_do_ar.explicacao_do_ruido(c.dono)
