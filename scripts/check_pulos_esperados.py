@@ -54,8 +54,18 @@ def _ha_uv() -> bool:
     return importlib.util.find_spec("uv") is not None or shutil.which("uv") is not None
 
 
+def sem_novos_privilegios(status: Path = Path("/proc/self/status")) -> bool:
+    """A regra do `exigir_caixa_com_rede` do `tests/conftest.py`: o `NoNewPrivs: 1` deste processo."""
+    try:
+        linhas = status.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return False
+    return any(linha.split()[1:2] == ["1"] for linha in linhas if linha.startswith("NoNewPrivs:"))
+
+
 JUSTIFICA: dict[str, Callable[[], bool]] = {
     "sem-uv": lambda: not _ha_uv(),
+    "sem-novos-privilegios": sem_novos_privilegios,
     "sem-tela": lambda: not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")),
     "sem-xvfb-run": lambda: shutil.which("xvfb-run") is None,
     "sem-xvfb": lambda: shutil.which("Xvfb") is None,

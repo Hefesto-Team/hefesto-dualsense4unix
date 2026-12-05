@@ -10,6 +10,7 @@ tests/**,(?i)\broot\b|\braiz\b|EACCES|gravável \(usuário|access\(2\),como-root
 tests/**,\bnode\b,sem-node
 tests/**,sem `?git`?( nesta máquina|$),sem-git
 tests/**,sem uv neste ambiente,sem-uv
+tests/conftest.py,sem novos privilégios,sem-novos-privilegios
 tests/**,fora do git|INSUMO-FORA-DO-GIT-01|vive fora do repositório|que o git ignora,insumo-fora-do-git
 tests/**,publicad[oa]|--publicar|em trabalho|DIVERGENCIAS|à frente do publicado|tirou o contador|mostra a seção|têm commit próprio|fotografada|PISO_DA_ABA|não há página|atrás do ensaio|a cena sem pintura|a cura entrou|rode o gerador|a página da aba|portão da (foto|cor),desenho-em-trabalho
 tests/**,nenhum DualSense|nó hidraw|/sys/bus/usb,sem-aparelho
