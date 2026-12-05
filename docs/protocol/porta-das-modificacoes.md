@@ -524,9 +524,9 @@ mesma fila de 256 por assinatura. Só vale para a lista fechada de tópicos publ
   conta.
 
 Um tópico publicável novo só entra quando uma segunda conversa real entre extensões o pede, nunca por adiantado
-(05/12/2026). O pedido é uma sprint que diz quem publica, quem lê e a forma de `dados`; a sprint acrescenta a linha
-em `TOPICOS_DE_PUBLICACAO` (`mods/manifesto.py`), o tópico do barramento, a frase da permissão e a seção do tópico
-neste contrato, com a régua do envelope. A lista segue fechada: a extensão não abre tópico por conta própria.
+(05/12/2026). O pedido diz quem publica, quem lê e a forma de `dados`; a mudança acrescenta a linha em
+`TOPICOS_DE_PUBLICACAO` (`mods/manifesto.py`), o tópico do barramento, a frase da permissão e a seção do tópico neste
+contrato, com o teste do envelope. A lista segue fechada: a extensão não abre tópico por conta própria.
 
 ## A vibração de um controle
 
