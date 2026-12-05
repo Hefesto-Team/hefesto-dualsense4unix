@@ -3,9 +3,9 @@
   "medidas": {
     "texto-em-src": {
       "data": "2026-12-05",
-      "nota": "825 linhas de comentário e 52881 de docstring, em src/hefesto_dualsense4unix/",
+      "nota": "825 linhas de comentário e 52892 de docstring, em src/hefesto_dualsense4unix/",
       "o_que_conta": "linhas de comentário e de docstring em src/hefesto_dualsense4unix/",
-      "piso": 53721,
+      "piso": 53717,
       "por_item": {
         "app/actions/atualizador.py": 110,
         "app/actions/carona_do_wrapper.py": 173,
@@ -84,7 +84,7 @@
         "daemon/subsystems/game_signal.py": 125,
         "daemon/subsystems/gamepad.py": 744,
         "daemon/subsystems/governador_do_radio.py": 264,
-        "daemon/subsystems/hotkey.py": 554,
+        "daemon/subsystems/hotkey.py": 555,
         "daemon/subsystems/identity.py": 620,
         "daemon/subsystems/keyboard.py": 110,
         "daemon/subsystems/luz_animada.py": 90,
@@ -137,7 +137,7 @@
         "integrations/gesto_de_reconexao.py": 113,
         "integrations/haptica_do_cabo.py": 56,
         "integrations/hidraw_broker_client.py": 97,
-        "integrations/hotkey_daemon.py": 119,
+        "integrations/hotkey_daemon.py": 113,
         "integrations/jogos_locais.py": 85,
         "integrations/kernel_cmdline.py": 67,
         "integrations/layout_de_outro_programa.py": 47,
@@ -226,7 +226,7 @@
         "mods/instalador.py": 311,
         "mods/kit/hefesto_mod.py": 49,
         "mods/manifesto.py": 138,
-        "mods/opcoes.py": 78,
+        "mods/opcoes.py": 79,
         "mods/porta.py": 405,
         "mods/supervisor.py": 321,
         "mods/tema.py": 82,
@@ -250,7 +250,7 @@
         "utils/single_instance.py": 51,
         "utils/xdg_paths.py": 71
       },
-      "razao": "a busca dos perfis da comunidade pelo gesto (D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO): o appid conferido, a chave numa fonte só e o item Da comunidade; o enxugo do fim da leva desce",
+      "razao": "o teto desceu sozinho com o número",
       "subidas": [
         {
           "data": "2026-10-13",
