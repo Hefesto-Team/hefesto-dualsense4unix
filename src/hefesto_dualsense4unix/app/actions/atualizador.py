@@ -27,6 +27,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from hefesto_dualsense4unix.app.fala_do_mapa import formata_pt_br
 
@@ -126,6 +127,25 @@ def ordem(versao: str) -> tuple[tuple[int, int | str], ...]:
     """A versão por partes: número com número, nunca como texto (``5.9`` antes de ``5.10``)."""
     return tuple((1, int(p)) if p.isdigit() else (0, p.lower())
                  for p in re.findall(r"\d+|[A-Za-z]+", versao or ""))
+
+
+_TAG_NA_PAGINA = re.compile(r"/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/releases/tag/[A-Za-z0-9._+-]+")
+
+
+def pagina_oficial(endereco: str, repo: str = "") -> str:
+    """A página da versão só se for a da tag no GitHub (do ``repo``, quando dito); vazio se não."""
+    try:
+        partes = urlsplit(endereco)
+        porta = partes.port
+    except ValueError:
+        return ""
+    if (partes.geturl() != endereco or partes.scheme != "https" or partes.netloc != "github.com"
+            or porta is not None or partes.query or partes.fragment or ".." in partes.path
+            or not _TAG_NA_PAGINA.fullmatch(partes.path)):
+        return ""
+    if repo and not partes.path.startswith(f"/{repo}/releases/tag/"):
+        return ""
+    return endereco
 
 
 @dataclass(frozen=True)
