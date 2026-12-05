@@ -12,6 +12,8 @@ SCRIPTS = RAIZ / "scripts"
 
 _CHAMA_A_GUARDA = re.compile(r"^garantir_tela_de_mentira\(", re.M)
 
+JANELAS_DO_PRODUTO = {"scripts/partida_que_falhou.py": "run.sh"}
+
 def _abre_janela_no_codigo(caminho: Path) -> bool:
     try:
         arvore = ast.parse(caminho.read_text(encoding="utf-8"))
@@ -31,6 +33,8 @@ def _instrumentos_que_abrem_janela() -> list[Path]:
     achados = []
     for p in sorted(SCRIPTS.rglob("*.py")):
         if "__pycache__" in p.parts:
+            continue
+        if str(p.relative_to(RAIZ)) in JANELAS_DO_PRODUTO:
             continue
         if _abre_janela_no_codigo(p):
             achados.append(p)
@@ -84,3 +88,14 @@ def test_a_guarda_e_idempotente_e_nao_mexe_em_sessao_ja_headless() -> None:
     segunda = tm.garantir_tela_de_mentira(anunciar=False)
     assert primeira == segunda
     assert os.environ.get("DISPLAY") == antes_display
+
+
+def test_a_janela_do_produto_em_scripts_abre_mesmo_e_o_produto_a_chama() -> None:
+    """A janela da partida que falhou é do produto e só o `run.sh` a chama."""
+    for caminho, quem_chama in JANELAS_DO_PRODUTO.items():
+        alvo = RAIZ / caminho
+        assert _abre_janela_no_codigo(alvo), f"{caminho} não abre janela: saia da lista"
+        assert not _CHAMA_A_GUARDA.search(alvo.read_text(encoding="utf-8")), (
+            f"{caminho} é a janela que a pessoa vê; a guarda a esconderia")
+        assert caminho in (RAIZ / quem_chama).read_text(encoding="utf-8"), (
+            f"{quem_chama} não chama {caminho}: a exceção virou brecha")
