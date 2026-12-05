@@ -97,23 +97,6 @@ BLOCO_DAS_MIRAS = '[data-bloco="miras"]'
 
 PONTO = " • "
 
-_TEM_A_MIRA: bool | None = None
-
-
-def _a_pagina_tem_a_mira() -> bool:
-    """A página PUBLICADA já tem o bloco da mira? Lido uma vez por processo."""
-    global _TEM_A_MIRA
-    if _TEM_A_MIRA is None:
-        from hefesto_dualsense4unix.interface import onde
-
-        try:
-            doc = onde.pagina(PAGINA, publicado=True).read_text(encoding="utf-8")
-        except OSError:
-            doc = ""
-        _TEM_A_MIRA = BLOCO_DAS_MIRAS.strip("[]") in doc
-    return _TEM_A_MIRA
-
-
 def _campos_da_mira(entrada: dict[str, Any]) -> dict[str, Any]:
     """A posição dos três deslizantes e os três números, pelo bloco `mira`.
 
@@ -192,17 +175,15 @@ def _o_segurar(b: dict[str, Any]) -> str:
     return str(calibrar.SEM_LEITURA)
 
 
-def resumo_da_mira(bloco: Any, curto: bool = False) -> str | None:
+def resumo_da_mira(bloco: Any) -> str | None:
     """Os quatro ajustes da Mira de UM controle numa frase, pelo bloco `mira` do daemon.
 
     É o irmão de leitura do `_campos_da_mira`: o MESMO bloco, os mesmos cinco campos, e as
     palavras são as da Calibrar (`calibrar.ROTULO_*`, `calibrar.nome_do_botao`) — nenhuma nasce
-    aqui. As abas Navegação, Conexões e Perfis dizem os números por esta função, e a Calibrar
-    segue sendo o lugar de MUDAR.
+    aqui. A aba Perfis diz os números por esta função, e a Calibrar segue sendo o lugar de MUDAR.
 
-    `curto` é o que cabe num cartão estreito: só os valores, na ordem da Calibrar
-    (`4 • 4 • 3 graus/s • Sempre`). O inteiro leva o rótulo de cada um, os dois eixos com as
-    palavras das barras, e os lados invertidos. Sem o bloco, `None`: a tela não inventa número.
+    Leva o rótulo de cada ajuste, os dois eixos com as palavras das barras, e os lados
+    invertidos. Sem o bloco, `None`: a tela não inventa número.
     """
     if not isinstance(bloco, dict) or not any(k in bloco for k in CHAVES_DOS_AJUSTES):
         return None
@@ -210,8 +191,6 @@ def resumo_da_mira(bloco: Any, curto: bool = False) -> str | None:
              for _gesto, rotulo, chave, _dica in calibrar.EIXOS_DA_MIRA]
     tremor = f"{_numero(bloco.get('zona_morta_graus_s'))} {calibrar.UNIDADE_DO_TREMOR}"
     segurar = _o_segurar(bloco)
-    if curto:
-        return PONTO.join([*(n for _r, n in eixos), tremor, segurar])
     anda = ", ".join(f"{rotulo[0].lower()}{rotulo[1:]} {n}" for rotulo, n in eixos)
     partes = [f"{calibrar.ROTULO_SENSIBILIDADE}: {anda}",
               f"{calibrar.ROTULO_TREMOR}: {tremor}",
@@ -291,7 +270,6 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     casar de volta o que este mesmo pacote já sabe.
     """
     colunas: dict[str, dict[str, Any]] = {}
-    tem_a_mira = _a_pagina_tem_a_mira()
     for item in ctx.mesa:
         pref = str(item.get("pref") or "")
         if not pref:
@@ -299,14 +277,12 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
         dele = ctx.por_uniq(str(item.get("uniq") or ""))
         colunas[pref] = _eixos_do_controle(dele)
         colunas[pref][CAMPO_DO_ZERO] = estado_do_zero(dele)
-        if tem_a_mira:
-            colunas[pref].update(_campos_da_mira(dele))
+        colunas[pref].update(_campos_da_mira(dele))
     nomes = nomes_de_quem_joga()
     com_quem = [{**item, "quem": quem_joga_com_o_numero(
         nomes, str(item.get("uniq") or ""), item.get("jogador"))} for item in ctx.mesa]
-    blocos = {BLOCO_DOS_CONTROLES: calibrar.controles(com_quem)}
-    if tem_a_mira:
-        blocos[BLOCO_DAS_MIRAS] = calibrar.miras(com_quem)
+    blocos = {BLOCO_DOS_CONTROLES: calibrar.controles(com_quem),
+              BLOCO_DAS_MIRAS: calibrar.miras(com_quem)}
     return {
         "blocos": blocos,
         "quantos": _a_conta_ou_a_falha(com_quem, colunas),

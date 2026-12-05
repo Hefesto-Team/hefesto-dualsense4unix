@@ -672,7 +672,7 @@ def test_o_deslizante_da_peca_calada_segue_a_mira_do_perfil(
     )
     servidor = _servidor_com_perfil(tmp_path, perfil)
     corpo = _mira_set(servidor, uniq=_P2, zona_morta_graus_s=20.0)
-    assert corpo["ligada"] is True and corpo["sensibilidade"] == 8, corpo
+    assert corpo["ligada"] is True and corpo["sensibilidade_h"] == 7, corpo
     store = servidor.store
     vivo = rot.da_peca(store, _P2, rot.ativo(store))
     assert vivo is not None and (vivo.sensibilidade_h, vivo.zona_morta_graus_s) == (7, 20.0), (
@@ -876,12 +876,6 @@ def test_a_calibrar_so_pinta_a_mira_quando_a_pagina_publicada_tem(
                      "sensibilidade_v": 0, "zona_morta_graus_s": 25.0}}
     ctx = pacotes.Contexto(state={}, mesa=mesa, conectados=[dele], estados={})
 
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", False)
-    carga = a11.pacote(ctx)
-    assert a11.BLOCO_DAS_MIRAS not in carga["blocos"]
-    assert not any(k.startswith("mira-") for k in carga["colunas"]["p1"])
-
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
     carga = a11.pacote(ctx)
     html = carga["blocos"][a11.BLOCO_DAS_MIRAS]
     campos = carga["colunas"]["p1"]

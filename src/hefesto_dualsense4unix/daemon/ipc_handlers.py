@@ -5929,7 +5929,6 @@ class IpcHandlersMixin:
     def _merge_mira(self, entries: list[dict[str, Any]]) -> None:
         """``entry["mira"]`` de cada controle: o chip e o bloco da Calibrar."""
         from hefesto_dualsense4unix.core import roteador_de_movimento as rot
-        from hefesto_dualsense4unix.profiles.schema import sensibilidade_da_mira_antiga
 
         store = getattr(self, "store", None)
         mesa = rot.ativo(store)
@@ -5948,9 +5947,6 @@ class IpcHandlersMixin:
                 "lado": rot.lado_do_virtual(vale if vale is not None else numeros),
                 "destino": mira.destino if mira is not None else rot.DESTINO_NENHUM,
                 "toque": vale.toque if vale is not None else rot.DESTINO_NENHUM,
-                "sensibilidade": sensibilidade_da_mira_antiga(
-                    numeros.sensibilidade_h, numeros.sensibilidade_v
-                ),
                 "sensibilidade_h": numeros.sensibilidade_h,
                 "sensibilidade_v": numeros.sensibilidade_v,
                 "zona_morta_graus_s": numeros.zona_morta_graus_s,
@@ -5991,7 +5987,6 @@ class IpcHandlersMixin:
         from hefesto_dualsense4unix.profiles.schema import (
             ControllerOverrides,
             ProfileMovimentoConfig,
-            sensibilidade_da_mira_antiga,
         )
 
         if "inclinacao" in params:
@@ -6202,9 +6197,6 @@ class IpcHandlersMixin:
             "ligada": arranjo.ligado,
             "virtual": rot.virtual_aceso(arranjo),
             "lado": rot.lado_do_virtual(arranjo),
-            "sensibilidade": sensibilidade_da_mira_antiga(
-                arranjo.sensibilidade_h, arranjo.sensibilidade_v
-            ),
             "sensibilidade_h": arranjo.sensibilidade_h,
             "sensibilidade_v": arranjo.sensibilidade_v,
             "zona_morta_graus_s": arranjo.zona_morta_graus_s,

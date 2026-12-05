@@ -315,7 +315,6 @@ def test_a_calibrar_nao_diz_mais_player_nem_sony() -> None:
 
 def test_a_calibrar_diz_o_nome_e_o_numero_ou_so_o_numero(monkeypatch: pytest.MonkeyPatch) -> None:
     doc = _ensaio(PCAL)
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True, raising=False)
     monkeypatch.setattr(a11, "nomes_de_quem_joga", lambda: {MAC_NORM: "Lia"})
     mesa = _ctx((1, 2)).mesa
     carga = a11.pacote(_ctx((1, 2)))

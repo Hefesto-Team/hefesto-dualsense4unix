@@ -3,7 +3,7 @@
 D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS. MORDIDAS: o gesto da horizontal gravar nos dois
 eixos reprova; a barra única de volta ao gerador reprova; o `sensibilidade` de volta ao `mira.set`
 reprova; o resumo da 10 com o número único reprova; o protocolo com o `sensibilidade` como
-deslizante reprova.
+deslizante, ou com uma chave a mais ou a menos na resposta e no bloco `mira`, reprova.
 """
 
 from __future__ import annotations
@@ -173,7 +173,7 @@ def _ctx(entradas: list[dict[str, Any]]) -> Any:
 
 def _entrada(uniq: str, h: int, v: int) -> dict[str, Any]:
     return {"uniq": uniq, "is_primary": False, "connected": True, "inputs": {},
-            "mira": {"sensibilidade": 6, "sensibilidade_h": h, "sensibilidade_v": v,
+            "mira": {"sensibilidade_h": h, "sensibilidade_v": v,
                      "zona_morta_graus_s": 3.0, "gatilho": None}}
 
 
@@ -181,7 +181,6 @@ def test_cada_jogador_ve_os_seus_dois_numeros(monkeypatch: pytest.MonkeyPatch) -
     """D-0512-A-MIRA-PARTE-O-GESTO-EM-DUAS-BARRAS: P1 a P4, cada um com o seu par."""
     import pacotes.a11_calibrar_sensores as a11
 
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
     pares = {P1: (0, 9), P2: (8, 0), P3: (3, 6), P4: (10, 1)}
     corpo = a11.pacote(_ctx([_entrada(u, h, v) for u, (h, v) in pares.items()]))
     html = corpo["blocos"][a11.BLOCO_DAS_MIRAS]
@@ -209,16 +208,32 @@ def test_o_numero_unico_saiu_da_ponte_e_do_mira_set(perfis: Path, tmp_path: Path
     with pytest.raises(ValueError, match=r"não conhece \['sensibilidade'\]"):
         asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade": 8}))
     assert not loader.load_profile("Ensaio").controllers
+    corpo = asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade_v": 3}))
+    estado = [{"uniq": P2}]
+    servidor._merge_mira(estado)
+    assert "sensibilidade" not in corpo and "sensibilidade" not in estado[0]["mira"]
 
 
-def test_o_protocolo_diz_as_duas_barras_e_o_numero_unico_so_de_leitura() -> None:
-    """A seção do `mira.set` no protocolo diz as duas barras e o `sensibilidade` só como leitura."""
+def _secao_do_mira_set() -> str:
+    doc = (RAIZ / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
+    return doc.split("### `mira.set`", 1)[1].split("\n### ", 1)[0]
+
+
+def _chaves(trecho: str) -> set[str]:
+    import re
+
+    return set(re.findall(r"[a-z_]+", trecho))
+
+
+def test_o_protocolo_diz_as_duas_barras_e_a_forma_do_mira_set_e_do_state_full(
+    perfis: Path, tmp_path: Path
+) -> None:
+    """A seção do `mira.set` diz as duas barras, e a resposta e o bloco `mira` são os do real."""
     import re
 
     import calibrar
 
-    doc = (RAIZ / "docs" / "protocol" / "ipc-unix-socket.md").read_text(encoding="utf-8")
-    secao = doc.split("### `mira.set`", 1)[1].split("\n### ", 1)[0]
+    secao = _secao_do_mira_set()
     prosa = [" ".join(p.split()) for p in re.split(r"\n\s*\n", secao)
              if not p.lstrip().startswith("|")]
     texto = " ".join(prosa)
@@ -226,19 +241,28 @@ def test_o_protocolo_diz_as_duas_barras_e_o_numero_unico_so_de_leitura() -> None
         assert f"`{chave}`" in texto and f"«{rotulo}»" in texto, chave
     for paragrafo in prosa:
         if "`sensibilidade`" in paragrafo:
-            assert "só leitura" in paragrafo, paragrafo[:160]
+            assert "recusado" in paragrafo, paragrafo[:160]
+    linha = next(ln for ln in secao.splitlines() if ln.startswith("| `mira.set`"))
+    resposta_no_doc = _chaves(linha.rsplit("|", 2)[-2])
+    lido = " ".join(texto.split("`mira: {", 1)[1].split("}`", 1)[:1])
+    servidor = _servidor(tmp_path)
+    corpo = asyncio.run(servidor._handlers["mira.set"]({"uniq": P2, "sensibilidade_h": 2}))
+    estado = [{"uniq": P2}]
+    servidor._merge_mira(estado)
+    assert resposta_no_doc == set(corpo), resposta_no_doc ^ set(corpo)
+    assert _chaves(lido) == set(estado[0]["mira"]) - {"motivo"}, (
+        _chaves(lido) ^ set(estado[0]["mira"]))
 
 
 def test_o_resumo_da_10_diz_os_dois_eixos_com_as_palavras_da_calibrar() -> None:
     """A dica da 10 diz o mesmo par que a Calibrar mostra, e não o número único de antes."""
-    import pacotes.a11_calibrar_sensores as a11
+    from pacotes import a10_perfis
 
-    bloco = {"sensibilidade": 6, "sensibilidade_h": 0, "sensibilidade_v": 7,
-             "zona_morta_graus_s": 3.0, "gatilho": None}
-    assert a11.resumo_da_mira(bloco) == (
+    bloco = {"sensibilidade_h": 0, "sensibilidade_v": 7, "zona_morta_graus_s": 3.0,
+             "gatilho": None}
+    assert a10_perfis._dica_do_agora("movimento", {"mira": bloco}) == (
         "O quanto um gesto anda: esquerda e direita 0, cima e baixo 7 • "
         "Ignorar tremor até: 3 graus/s • Só enquanto eu segurar: Sempre")
-    assert a11.resumo_da_mira(bloco, curto=True) == "0 • 7 • 3 graus/s • Sempre"
 
 
 def test_o_perfil_antigo_abre_com_h_e_v_iguais_ao_numero_unico_gravado_uma_vez(

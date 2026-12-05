@@ -81,7 +81,7 @@ Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e
 | `mouse.emulation.set` | `daemon/ipc_handlers.py:4844` (`_handle_mouse_emulation_set`) | Liga/desliga emulação de mouse+teclado. | sim |
 | `mouse.emulation.restore` | `daemon/ipc_handlers.py:4903` (`_handle_mouse_emulation_restore`) | Restaura a emulação de mouse conforme a preferência persistida. | sim |
 | `desktop.arranjo.apply` | `daemon/ipc_handlers.py:4921` (`_handle_desktop_arranjo_apply`) | Carrega no aparelho o arranjo do `desktop`: a Navegação ou o Point and click. | sim |
-| `desktop.arranjo.repor` | `daemon/ipc_handlers.py:6718` (`_handle_desktop_arranjo_repor`) | Repõe a tabela do Point and click, se é o arranjo de agora: o serviço decide. | **não** |
+| `desktop.arranjo.repor` | `daemon/ipc_handlers.py:6710` (`_handle_desktop_arranjo_repor`) | Repõe a tabela do Point and click, se é o arranjo de agora: o serviço decide. | **não** |
 | `keyboard.emulation.set` | `daemon/ipc_handlers.py:5145` (`_handle_keyboard_emulation_set`) | Liga/desliga a emulação de TECLADO. | sim |
 | `desktop.status.set` | `daemon/ipc_handlers.py:4952` (`_handle_desktop_status_set`) | O «Status do Modo» da aba Navegação: mouse e teclado, e o perfil. | sim |
 | `navegacao.interna.set` | `daemon/ipc_handlers.py:5001` (`_handle_navegacao_interna_set`) | Liga a Navegação Interna, troca o tipo, ou acende e apaga as pílulas da aba 06. | sim |
@@ -102,25 +102,25 @@ Esta tabela é **gerada**. O número acima nunca foi digitado por ninguém — e
 | `mods.agora` | `daemon/ipc_handlers.py:5452` (`_handle_mods_agora`) | A coluna «Agora» da janela de uma extensão: o último ``acessorios.estado`` publicado. | **não** |
 | `mods.parar_tudo` | `daemon/ipc_handlers.py:5467` (`_handle_mods_parar_tudo`) | O «Parar tudo» da janela: o gesto ``para`` vai só à extensão ``{mod}``. | **não** |
 | `mods.jogos` | `daemon/ipc_handlers.py:5503` (`_handle_mods_jogos`) | Os jogos da extensão de lançador ``{mod}``: o último ``lancador.jogos`` publicado. | **não** |
-| `mods.acao` | `daemon/ipc_handlers.py:6750` (`_handle_mods_acao`) | O clique numa ação da janela: ``extensao.acao`` vai só à extensão ``{mod}``. | **não** |
-| `mods.livre` | `daemon/ipc_handlers.py:6782` (`_handle_mods_livre`) | O arrastar do controle livre: ``extensao.livre`` só à extensão ``{mod}``. | **não** |
-| `mods.opcao` | `daemon/ipc_handlers.py:6813` (`_handle_mods_opcao`) | O arrastar de um deslizante da janela: ``extensao.opcao`` só à extensão ``{mod}``. | **não** |
-| `mods.mensagem` | `daemon/ipc_handlers.py:6836` (`_handle_mods_mensagem`) | O que a página da janela manda: ``extensao.mensagem`` só à extensão ``{mod}``. | **não** |
+| `mods.acao` | `daemon/ipc_handlers.py:6742` (`_handle_mods_acao`) | O clique numa ação da janela: ``extensao.acao`` vai só à extensão ``{mod}``. | **não** |
+| `mods.livre` | `daemon/ipc_handlers.py:6774` (`_handle_mods_livre`) | O arrastar do controle livre: ``extensao.livre`` só à extensão ``{mod}``. | **não** |
+| `mods.opcao` | `daemon/ipc_handlers.py:6805` (`_handle_mods_opcao`) | O arrastar de um deslizante da janela: ``extensao.opcao`` só à extensão ``{mod}``. | **não** |
+| `mods.mensagem` | `daemon/ipc_handlers.py:6828` (`_handle_mods_mensagem`) | O que a página da janela manda: ``extensao.mensagem`` só à extensão ``{mod}``. | **não** |
 | `radio.ponte.ligar_aqui` | `daemon/ipc_handlers.py:5831` (`_handle_radio_ponte_ligar_aqui`) | «Ligar aqui»: a ponte deste controle sobe além do limite do adaptador. | **não** |
 | `radio.mover` | `daemon/ipc_handlers.py:5861` (`_handle_radio_mover`) | «Mover» um aparelho para um adaptador, ou o «Conectar» (D8). | sim |
-| `mira.set` | `daemon/ipc_handlers.py:5988` (`_handle_mira_set`) | `mira.set` — o chip «Analógico Virtual» e os ajustes da Calibrar, POR CONTROLE. | sim |
-| `haptica.testar` | `daemon/ipc_handlers.py:6222` (`_handle_haptica_testar`) | `haptica.testar` — o botão «Háptica» da aba Vibração, num controle. | sim |
-| `radio.busca.set` | `daemon/ipc_handlers.py:6253` (`_handle_radio_busca_set`) | O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto. | sim |
-| `radio.dispensar` | `daemon/ipc_handlers.py:6268` (`_handle_radio_dispensar`) | O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação. | **não** |
-| `motion.calibrate` | `daemon/ipc_handlers.py:6349` (`_handle_motion_calibrate`) | `motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele. | sim |
-| `perfil.ativacao.set` | `daemon/ipc_handlers.py:6658` (`_handle_perfil_ativacao_set`) | `perfil.ativacao.set` — o modo e o filtro do botão, no perfil ou numa peça. | **não** |
-| `perfil.analogicos.set` | `daemon/ipc_handlers.py:6663` (`_handle_perfil_analogicos_set`) | `perfil.analogicos.set` — a zona morta, a curva e a mão, no perfil ou numa peça. | **não** |
-| `perfil.cursor.set` | `daemon/ipc_handlers.py:6668` (`_handle_perfil_cursor_set`) | `perfil.cursor.set` — a precisão, a permanência e o clique travado do cursor. | **não** |
-| `sequencia.gravar` | `daemon/ipc_handlers.py:6673` (`_handle_sequencia_gravar`) | `sequencia.gravar` — ouve os botões de um controle e devolve os passos e os tempos. | **não** |
-| `sequencia.tocar` | `daemon/ipc_handlers.py:6694` (`_handle_sequencia_tocar`) | `sequencia.tocar` — toca uma vez, no pad virtual, a sequência que a tela mostra. | **não** |
-| `motion.sinal` | `daemon/ipc_handlers.py:6460` (`_handle_motion_sinal`) | `motion.sinal {uniq}` — confere o gesto guiado de UM controle, sem gravar nada. | sim |
-| `motion.rampa` | `daemon/ipc_handlers.py:6516` (`_handle_motion_rampa`) | `motion.rampa {uniq, pedido}` — a rampa do «Início do analógico», num controle. | sim |
-| `rumble.padrao.provar` | `daemon/ipc_handlers.py:6858` (`_handle_rumble_padrao_provar`) | `rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`). | **não** |
+| `mira.set` | `daemon/ipc_handlers.py:5984` (`_handle_mira_set`) | `mira.set` — o chip «Analógico Virtual» e os ajustes da Calibrar, POR CONTROLE. | sim |
+| `haptica.testar` | `daemon/ipc_handlers.py:6214` (`_handle_haptica_testar`) | `haptica.testar` — o botão «Háptica» da aba Vibração, num controle. | sim |
+| `radio.busca.set` | `daemon/ipc_handlers.py:6245` (`_handle_radio_busca_set`) | O «Procurar»: liga ou desliga a busca do rádio, com valor absoluto. | sim |
+| `radio.dispensar` | `daemon/ipc_handlers.py:6260` (`_handle_radio_dispensar`) | O X do «Não Conectou»: o movimento acabado do aparelho sai da publicação. | **não** |
+| `motion.calibrate` | `daemon/ipc_handlers.py:6341` (`_handle_motion_calibrate`) | `motion.calibrate {uniq}` — mede o repouso de UM controle e guarda o zero dele. | sim |
+| `perfil.ativacao.set` | `daemon/ipc_handlers.py:6650` (`_handle_perfil_ativacao_set`) | `perfil.ativacao.set` — o modo e o filtro do botão, no perfil ou numa peça. | **não** |
+| `perfil.analogicos.set` | `daemon/ipc_handlers.py:6655` (`_handle_perfil_analogicos_set`) | `perfil.analogicos.set` — a zona morta, a curva e a mão, no perfil ou numa peça. | **não** |
+| `perfil.cursor.set` | `daemon/ipc_handlers.py:6660` (`_handle_perfil_cursor_set`) | `perfil.cursor.set` — a precisão, a permanência e o clique travado do cursor. | **não** |
+| `sequencia.gravar` | `daemon/ipc_handlers.py:6665` (`_handle_sequencia_gravar`) | `sequencia.gravar` — ouve os botões de um controle e devolve os passos e os tempos. | **não** |
+| `sequencia.tocar` | `daemon/ipc_handlers.py:6686` (`_handle_sequencia_tocar`) | `sequencia.tocar` — toca uma vez, no pad virtual, a sequência que a tela mostra. | **não** |
+| `motion.sinal` | `daemon/ipc_handlers.py:6452` (`_handle_motion_sinal`) | `motion.sinal {uniq}` — confere o gesto guiado de UM controle, sem gravar nada. | sim |
+| `motion.rampa` | `daemon/ipc_handlers.py:6508` (`_handle_motion_rampa`) | `motion.rampa {uniq, pedido}` — a rampa do «Início do analógico», num controle. | sim |
+| `rumble.padrao.provar` | `daemon/ipc_handlers.py:6850` (`_handle_rumble_padrao_provar`) | `rumble.padrao.provar` ``{uniq}``: a prévia do «Do estilo» (`provar_o_padrao`). | **não** |
 
 <!-- FIM DO BLOCO GERADO -->
 
@@ -668,7 +668,7 @@ Virtual», um só, e o giro vai ao lado escolhido. A inclinação não é rota d
 
 | Método     | Parâmetros                                                                 | Retorno                                                                                    |
 |------------|----------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
-| `mira.set` | `{uniq?: str, ligada?: bool, lado?: "analogico_esquerdo" \| "analogico_direito", sensibilidade_h?: 0-10, sensibilidade_v?: 0-10, zona_morta_graus_s?: 0-60, piso?: 0-1, velocidade_do_jogo?: até 2000, gatilho?: str \| null, inverter_horizontal?: bool, inverter_vertical?: bool, inclinacao?: "nenhum" \| "analogico_esquerdo" \| "analogico_direito", toque?: "nenhum" \| "cursor" \| "zonas", mesmo_parado?: bool}` | `{status, uniq, perfil, gravado, ligada, virtual, lado, sensibilidade, sensibilidade_h, sensibilidade_v, zona_morta_graus_s, gatilho, inverter_horizontal, inverter_vertical, toque, inclinacao, mesmo_parado, alcance, ressalva}` |
+| `mira.set` | `{uniq?: str, ligada?: bool, lado?: "analogico_esquerdo" \| "analogico_direito", sensibilidade_h?: 0-10, sensibilidade_v?: 0-10, zona_morta_graus_s?: 0-60, piso?: 0-1, velocidade_do_jogo?: até 2000, gatilho?: str \| null, inverter_horizontal?: bool, inverter_vertical?: bool, inclinacao?: "nenhum" \| "analogico_esquerdo" \| "analogico_direito", toque?: "nenhum" \| "cursor" \| "zonas", mesmo_parado?: bool}` | `{status, uniq, perfil, gravado, ligada, virtual, lado, sensibilidade_h, sensibilidade_v, zona_morta_graus_s, gatilho, inverter_horizontal, inverter_vertical, toque, mesmo_parado, piso, velocidade_do_jogo, alcance, ressalva}` |
 
 `ligada: true` grava o giro (`destino`) no
 lado guardado da peça (`lado`; o direito, se nunca se escolheu), e `false`
@@ -677,8 +677,8 @@ pela mira do perfil. `lado` grava o lado e acende o chip nele (o «Esquerdo» e
 o «Direito» da Calibrar). `mesmo_parado` é o «Mesmo parado»: com ele, a mira
 não pausa quando o controle fica largado na mesa. `sensibilidade_h` e `sensibilidade_v` são as duas barras do
 «O quanto um gesto anda» da tela Calibrar sensores («Esquerda e direita» e «Cima e baixo»; 0 para aquele eixo), e
-`zona_morta_graus_s` é o «Ignorar tremor até». O `sensibilidade` de 1 a 12 da resposta e do `state_full` é só
-leitura, derivado dos dois eixos (`sensibilidade_da_mira_antiga`), e no pedido é recusado.
+`zona_morta_graus_s` é o «Ignorar tremor até». O `sensibilidade` único de 1 a 12 saiu: o pedido com ele é
+recusado, e nem a resposta nem o `state_full` o trazem.
 `gatilho` é o «Só enquanto eu segurar» (um botão de `REMAPEAVEIS`, ou `null` para a mira
 andar sempre — o PS é recusado), e `inverter_horizontal`/`inverter_vertical`
 são os dois «Inverter». `toque` grava o destino do touchpad —
@@ -709,7 +709,7 @@ modo voltar. No controle de fora sem nó de movimento, ou de família ainda sem 
 `motivo`.
 
 **A leitura de volta é o `state_full`**: cada controle traz `mira: {ligada,
-virtual, lado, destino, toque, sensibilidade, sensibilidade_h, sensibilidade_v,
+virtual, lado, destino, toque, sensibilidade_h, sensibilidade_v,
 zona_morta_graus_s, gatilho, inverter_horizontal, inverter_vertical, parada,
 mesmo_parado, piso, velocidade_do_jogo}` — o que vale AGORA para aquela peça
 (`ligada` e `destino` são o giro; `virtual` é o chip

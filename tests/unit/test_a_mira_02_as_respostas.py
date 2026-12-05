@@ -441,7 +441,6 @@ def test_a_calibrar_pinta_o_segurar_e_o_inverter(monkeypatch: pytest.MonkeyPatch
 
     import pacotes.a02_controles as a02
 
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
     campos = a11.pacote(_ctx_calibrar(gatilho=None, inverter_horizontal=True,
                                       inverter_vertical=False))["colunas"]["p1"]
     assert campos["mira-segurar"] == "sempre"
@@ -461,7 +460,6 @@ def test_a_calibrar_pinta_cada_controle_com_o_dele(monkeypatch: pytest.MonkeyPat
 
     import pacotes.a02_controles as a02
 
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
     gatilhos = {1: None, 2: "l2", 3: "square", 4: "r1"}
     mesa = [{"pref": f"p{n}", "uniq": f"aa:bb:cc:00:00:0{n}", "jogador": n,
              "cor": "cosmic-red", "nome": "Cosmic Red", "via": "USB" if n % 2 else "BT"}

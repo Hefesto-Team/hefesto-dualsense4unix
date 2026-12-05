@@ -104,12 +104,6 @@ def _ctx(state: dict[str, Any]) -> Contexto:
     return Contexto(state=state, mesa=mesa, conectados=conectados, estados={})
 
 
-@pytest.fixture(autouse=True)
-def _a_pagina_publicada_tem_a_mira(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A Calibrar publicada ainda não tem o bloco novo; o ensaio tem (o publicar é da costura)"""
-    monkeypatch.setattr(a11_calibrar_sensores, "_TEM_A_MIRA", True)
-
-
 def _gestos_para_o_p3(servidor: IpcServer, uniq: str = _P3, *, anda: tuple[int, int] = (8, 3),
                       tremor: int = 7, segurar: str = "l2",
                       inverter: tuple[str, ...] = ("lado",)) -> _PonteDoServidor:

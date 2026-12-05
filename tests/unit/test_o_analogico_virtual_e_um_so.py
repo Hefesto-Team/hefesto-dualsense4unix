@@ -277,13 +277,11 @@ def _ctx(entradas: list[dict[str, Any]], nativo: bool = False) -> Any:
 def com_o_ensaio(monkeypatch: pytest.MonkeyPatch) -> None:
     """O pacote filtra pelo publicado; a régua lê o desenho (antes do `--publicar`)."""
     import pacotes.a02_controles as a02
-    import pacotes.a11_calibrar_sensores as a11
 
     from hefesto_dualsense4unix.interface import onde
 
     doc = onde.pagina("02-controles.html", publicado=False).read_text(encoding="utf-8")
     monkeypatch.setattr(a02, "_ENDERECOS", frozenset(re.findall(r'data-campo="([^"]+)"', doc)))
-    monkeypatch.setattr(a11, "_TEM_A_MIRA", True)
 
 
 def _gesto(pagina: str, nome: str) -> Any:
