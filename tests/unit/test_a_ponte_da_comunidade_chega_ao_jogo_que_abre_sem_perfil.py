@@ -269,6 +269,16 @@ def test_o_gesto_mora_no_menu_do_importar_e_nao_em_botao_novo() -> None:
     assert html.count('data-hef-gesto="comunidade"') == 0
 
 
+def test_a_chave_publica_das_receitas_mora_num_lugar_so() -> None:
+    """A chave que confere o índice das receitas é a da vitrine, escrita uma vez só em `src/`."""
+    chave = re.compile(r"RW[A-Za-z0-9+/]{54}")
+    copias = sorted(str(p.relative_to(RAIZ)) for p in (RAIZ / "src").rglob("*.py")
+                    if chave.search(p.read_text(encoding="utf-8")))
+    assert copias == ["src/hefesto_dualsense4unix/mods/vitrine.py"]
+    assert "from hefesto_dualsense4unix.mods.vitrine import CHAVE_PUBLICA" in pathlib.Path(
+        pc.__file__).read_text(encoding="utf-8")
+
+
 def test_a_busca_so_baixa_do_repositorio_das_receitas() -> None:
     with pytest.raises(ValueError):
         pc.baixar_da_internet("https://example.invalid/indice.json", 10)
