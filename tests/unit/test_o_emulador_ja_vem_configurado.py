@@ -138,7 +138,8 @@ def a07(emu: tuple[Path, Any], monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def test_o_item_liga_e_desfaz_pela_extensao(a07: Any, emu: tuple[Path, Any]) -> None:
-    """Mordida: sem o ``movimento`` no ``_mexer_na_modificacao``, o clique recusa a ação."""
+    """D-0512-O-EMULADOR-SE-CONFIGURA-PELO-MENU-DA-EXTENSAO. Mordida: sem o ``movimento`` no
+    ``_mexer_na_modificacao``, o clique recusa a ação."""
     casa, _ = emu
     assert a07._o_item_do_movimento("emu") == (exp.ROTULO_DO_MOVIMENTO, "")
     recado = a07._mexer_na_modificacao("emu", exp.ACAO_DO_MOVIMENTO)

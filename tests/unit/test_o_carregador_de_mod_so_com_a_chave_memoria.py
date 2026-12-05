@@ -65,7 +65,8 @@ def casa(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Pat
 
 
 def test_o_override_so_chega_ao_ambiente_com_a_chave_ligada(casa: pathlib.Path) -> None:
-    """Mordida: tire o ``carregador`` do ``ambientes_dos_jogos`` e o override não chega."""
+    """D-0512-O-CARREGADOR-SE-DECLARA-NO-MANIFESTO-E-O-HEFESTO-O-GRAVA. Mordida: tire o
+    ``carregador`` do ``ambientes_dos_jogos`` e o override não chega."""
     chaves = ChavesDaMemoria(arquivo_das_chaves())
     assert receitas.ambientes_dos_jogos() == {}
     chaves.gravar(JOGO, True, carregador="ue4ss")

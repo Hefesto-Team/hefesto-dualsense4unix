@@ -22,7 +22,10 @@ from typing import Any, cast
 from hefesto_dualsense4unix.integrations.identidade_de_janela import (
     umu_por_chave_do_heroic,
 )
-from hefesto_dualsense4unix.integrations.steam_launch_options import e_deste_lar
+from hefesto_dualsense4unix.integrations.steam_launch_options import (
+    _pasta_dos_processos,
+    e_deste_lar,
+)
 from hefesto_dualsense4unix.utils.arquivo_de_terceiro import escrever as escrever_de_terceiro
 
 NUNCA_ABERTO = "nunca_aberto"
@@ -531,9 +534,10 @@ def _proton_do_heroic(pasta: Path) -> tuple[list[str], list[str]]:
     return versoes, duvida
 
 
-def programa_aberto(comandos: Sequence[str], proc: Path = Path("/proc")) -> bool:
+def programa_aberto(comandos: Sequence[str], proc: Path | None = None) -> bool:
     """Um processo deste lar roda um dos ``comandos`` (o nome do executável, pelo ``argv[0]``)?"""
     nomes = {Path(c).name.casefold() for c in comandos if c}
+    proc = _pasta_dos_processos(proc)
     for pid in os.listdir(proc) if nomes else ():
         if not pid.isdigit():
             continue
@@ -545,7 +549,7 @@ def programa_aberto(comandos: Sequence[str], proc: Path = Path("/proc")) -> bool
     return False
 
 
-def heroic_aberto(proc: Path = Path("/proc")) -> bool:
+def heroic_aberto(proc: Path | None = None) -> bool:
     """O Heroic está rodando? Ele regrava a configuração ao sair: aberto, nada se escreve."""
     return programa_aberto(("heroic", "heroic-games-launcher"), proc)
 
@@ -915,12 +919,7 @@ class FixadorPorProcesso:
 
 @dataclass(frozen=True)
 class ConfiguradorPorProcesso:
-    """O comando que liga o movimento e o toque do controle no emulador, e os desfaz (05/12/2026).
-
-    Roda na caixa do fixador, com as ``fontes`` graváveis. Recebe a ação em
-    ``HEFESTO_CONFIGURADOR`` (``estado``, ``ligar`` ou ``desfazer``) e a porta do servidor DSU em
-    ``HEFESTO_DSU_PORTA``, e devolve ``{"aplicado": bool}``: a cópia do que estava lá é dele.
-    """
+    """O comando que liga e desfaz o movimento e o toque no emulador (a porta diz o contrato)."""
 
     modificacao: str
     rotulo: str
@@ -1811,8 +1810,7 @@ def fixar_por_processo(fixador: FixadorPorProcesso, *, nome: str, pino_dir: Path
 
 def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *, lar: Path,
                             porta_dsu: int, bwrap: str | bool | None = True) -> bool | None:
-    """Roda o configurador com a ação pedida e devolve se o movimento e o toque ficaram ligados no
-    emulador; ``None`` quando ele não respondeu a forma. Nunca levanta."""
+    """O ``aplicado`` do configurador depois da ação; ``None`` sem resposta. Nunca levanta."""
     if acao not in ACOES_DO_CONFIGURADOR:
         return None
     comando = _comando_do_leitor(configurador)
@@ -1826,8 +1824,8 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
             linha_do_fixador(configurador, comando, caixa, lar), cwd=str(configurador.pasta),
             env=ambiente, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, start_new_session=True)
-    except OSError:
-        return None
+    except OSError as exc:
+        return _configurador_mudo(configurador, str(exc))
     try:
         saida, _motivo = _saida_do_leitor(processo, configurador.prazo_s)
     finally:
@@ -1836,10 +1834,17 @@ def configurar_por_processo(configurador: ConfiguradorPorProcesso, acao: str, *,
             processo.stdout.close()
     try:
         bruto = json.loads(saida.decode("utf-8")) if saida is not None else None
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return None
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return _configurador_mudo(configurador, str(exc))
     aplicado = bruto.get("aplicado") if isinstance(bruto, dict) else None
     return aplicado if isinstance(aplicado, bool) else None
+
+
+def _configurador_mudo(configurador: ConfiguradorPorProcesso, motivo: str) -> None:
+    from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+    get_logger(__name__).warning("configurador_sem_resposta", modificacao=configurador.modificacao,
+                                 motivo=motivo)
 
 
 def _pastas_do_leitor(bruto: object) -> tuple[str, ...]:
@@ -2293,13 +2298,9 @@ class LancadorDaExtensao:
 
 
 def lancadores_das_extensoes(lugares: Any = None) -> tuple[LancadorDaExtensao, ...]:
-    """Os lançadores das extensões LIGADAS, na ordem do ``id``. Nunca levanta.
-
-    Entra a extensão ligada cujo manifesto, conferido de novo aqui, tem o tipo ``lancador``, o
-    bloco ``lancador`` e a permissão ``lancador`` que a pessoa aceitou. Desligou, sai na leitura
-    seguinte. Um registro ilegível ou um bloco torto deixa só aquela de fora.
-
-    :param lugares: o ``mods.instalador.Lugares`` a ler (padrão: o do XDG).
+    """Os lançadores das extensões LIGADAS (o manifesto conferido de novo, com o tipo, o bloco e
+    a permissão ``lancador`` aceita), na ordem do ``id``, dos ``Lugares`` dados ou do XDG. Um
+    registro ilegível ou um bloco torto deixa só aquela de fora. Nunca levanta.
     """
     from hefesto_dualsense4unix.mods.instalador import (
         InstalacaoRecusadaError,

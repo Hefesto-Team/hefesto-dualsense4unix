@@ -44,7 +44,8 @@ def test_todo_ler_que_o_manifesto_aceita_tem_o_cartao_declarado() -> None:
 def test_o_ler_que_a_tabela_nao_conhece_levanta_erro() -> None:
     """Mordida: devolva o ramo ``startswith("ler:")``, e o inventado cai em «Lê do controle».
 
-    D-0512-A-FOLHA-DO-SIM-GANHA-O-CARTAO-LE-DO-COMPUTADOR.
+    D-0512-A-FOLHA-DO-SIM-GANHA-O-CARTAO-LE-DO-COMPUTADOR, e a metade que segue de
+    D-3011-A-FOLHA-DO-SIM-TEM-LUGAR-PARA-O-SOM-DO-COMPUTADOR.
     """
     with pytest.raises(KeyError, match="ler:inventado"):
         exp.grupo_do_sim("ler:inventado")

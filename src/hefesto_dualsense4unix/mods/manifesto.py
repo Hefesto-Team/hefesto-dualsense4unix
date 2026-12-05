@@ -268,9 +268,7 @@ _CLAUSULA_DA_FAIXA = re.compile(r"^(>=|<=|==|>|<)?\s*([0-9]{1,6})\Z")
 
 
 class ManifestoRecusadoError(ValueError):
-    """O manifesto não serve; ``frase`` é o que a tela mostra, numa linha. ``pedido`` é o que a
-    versão pede e este Hefesto não tem, sem o sujeito («pede o Hefesto 2.0 ou mais novo»); vazio
-    quando a recusa não é um pedido."""
+    """O manifesto não serve; ``frase`` é o que a tela mostra, ``pedido`` o que falta."""
 
     def __init__(self, frase: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
@@ -332,7 +330,6 @@ def hefesto_aceita(minima: str, atual: str | None = None) -> bool:
 
 
 def pedido_do_hefesto(minima: str) -> str:
-    """O que pede quem pede um Hefesto mais novo, sem o sujeito."""
     return f"pede o Hefesto {minima} ou mais novo"
 
 
@@ -458,9 +455,6 @@ def tem_o_que_ajustar(manifesto: Manifesto) -> bool:
 
 
 def _fontes_do_sim(fontes: list[str]) -> list[str]:
-    """As fontes como a caixa as alcança nesta ``HOME``: a de ``$XDG_*_HOME/`` pela pasta
-    resolvida (``.config/x`` sem o XDG mudado, ``.cfg/x`` com ele), pelo mesmo dono da caixa; a
-    que não entra na caixa (o XDG fora da ``HOME``) não pede «sim»."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import _fonte_na_home
 
     lar = Path.home()
@@ -469,8 +463,7 @@ def _fontes_do_sim(fontes: list[str]) -> list[str]:
 
 def alcances_do_sim(manifesto: Manifesto) -> list[str]:
     """O que alarga o alcance da extensão sem ser permissão: cada comando aberto fora da
-    caixa, cada porta de cada lado, o fixador e cada fonte do leitor, do fixador e do
-    configurador."""
+    caixa, cada porta de cada lado, o fixador e cada fonte dos blocos do lançador."""
     lancador = manifesto.lancador or {}
     fixador = lancador.get("fixador")
     blocos = [b for b in (lancador.get("leitor"), fixador, lancador.get("configurador"))

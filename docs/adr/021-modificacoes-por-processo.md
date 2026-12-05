@@ -28,7 +28,8 @@ permissões que a pessoa aceitou.
    - Campos: `id`, `nome`, `versao`, `api` (faixa como `">=1,<3"`), `hefesto`, `licenca` (SPDX), `descricao`,
      `aviso`, `icone`, `cor`, `tipos`, `processo`, `preparar`, `desfazer`, `permissoes`, `opcoes`, `agora`,
      `conexoes`, `parar_tudo`, `chave`, `acoes`, `aparelhos_acoes`, `aparelhos_controles`, `lancador`, `tema`,
-     `aparelhos`, `substitui`, `leva_dados`, `estilos`, `modos_de_aba`, `abas`, `pagina` e `portas` (o que cada
+     `aparelhos`, `substitui`, `leva_dados`, `estilos`, `modos_de_aba`, `abas`, `pagina`, `portas` e
+     `carregador` (o que cada
      um declara está na [porta](../protocol/porta-das-modificacoes.md)).
    - `tipos` é um ou mais de `processo`, `lancador` e `tema` (o `perfil` saiu em 29/11/2026: nada o lia). O tipo
      `processo` anda com o bloco `processo`, e o `lancador` com o bloco e a permissão `lancador` (os campos do

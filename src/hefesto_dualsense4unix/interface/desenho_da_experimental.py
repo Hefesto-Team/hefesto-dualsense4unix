@@ -156,7 +156,7 @@ EXTENSOES = (
              "#modificacao"),  # (noqa-acento)
     Extensao("contador", "Contador de horas", "A 0.2.0 pede o Hefesto 1.0 ou mais novo.",
              "#modificacao", "green", ajustavel=False,  # (noqa-acento)
-             sem_atualizar="A 0.2.0 pede o Hefesto 1.0 ou mais novo."),  # (noqa-acento)
+             sem_atualizar="A 0.2.0 pede o Hefesto 1.0 ou mais novo."),
     Extensao("imersao", "Modo imersão", "O jogo no controle: vibração, gatilhos, luz e som",
              "#modificacao", ligada=False, pede="sim"),  # (noqa-acento)
 )
@@ -355,8 +355,7 @@ def grupo_do_sim(pedido: str) -> str:
 
 def sim_miolo_html(nome: str, aviso: str, pedidos: Sequence[tuple[str, str]], mod: str) -> str:
     """A folha do «sim» de uma extensão: o aviso no alto, o que a extensão pede em cartões por grupo
-    (cada um com a contagem; os três primeiros um por coluna, os outros na coluna mais curta) e, no
-    rodapé, Cancelar e o «Aceitar e ligar», que liga."""
+    (cada um com a contagem) e, no rodapé, Cancelar e o «Aceitar e ligar», que liga."""
     por_grupo: dict[str, list[str]] = {g[0]: [] for g in GRUPOS_DO_SIM}
     for pedido, frase in pedidos:
         por_grupo[grupo_do_sim(pedido)].append(frase)
@@ -419,15 +418,10 @@ ONDE_DA_CONF = "conf"
 def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: bool = False,
               fecha: bool = False, apagado: bool = False, sem_atualizar: str = "",
               movimento: tuple[str, str] = ("", "")) -> str:
-    """O conteúdo do ⋮ de uma extensão: quatro botões e, se pedido, o que a extensão pode fazer.
-
-    ``remover`` é o primeiro clique em Remover: o botão passa a dizer «Confirmar remoção».
-    ``fecha`` é o ⋮ da janela «Configurar»: a confirmação fecha a janela do lançador que sai.
-    ``apagado`` é o lançador que vem com o Hefesto: os quatro ficam à vista, sem gesto.
-    ``sem_atualizar`` é a frase da versão que espera um Hefesto mais novo: o «Atualizar» fica
-    apagado, com a frase na dica.
-    ``movimento`` é ``(rótulo, dica)`` do item do configurador do emulador, logo depois do
-    «Atualizar»: sem rótulo não nasce; com a dica (o emulador aberto) fica apagado.
+    """O conteúdo do ⋮ de uma extensão: os botões e, se pedido, o que a extensão pode fazer.
+    ``remover`` pede a confirmação; ``fecha`` é o ⋮ da janela «Configurar», que a confirmação
+    fecha; ``apagado`` é o lançador que vem com o Hefesto, sem gesto; ``sem_atualizar`` apaga o
+    «Atualizar» com a frase na dica; ``movimento`` é ``(rótulo, dica)`` do item do configurador.
     """
     if apagado:
         return "".join(f'<span class="btn mini apagado" aria-disabled="true">{rotulo}</span>'
@@ -457,7 +451,6 @@ def menu_html(chave: str, permissoes: Sequence[str] | None = None, *, remover: b
 
 
 def _item_do_movimento(alvo: str, rotulo: str, dica: str) -> str:
-    """O item do configurador do emulador: com a ``dica`` (o emulador aberto), apagado."""
     if dica:
         return (f'<span class="btn mini apagado" aria-disabled="true" data-dica="{_a(dica)}">'
                 f"{_e(rotulo)}</span>")

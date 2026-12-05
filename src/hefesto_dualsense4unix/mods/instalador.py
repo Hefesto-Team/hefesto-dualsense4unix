@@ -177,8 +177,7 @@ class SemRespostaDoGitError(InstalacaoRecusadaError):
 
 
 class VersaoRecusadaError(InstalacaoRecusadaError):
-    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta.
-    ``pedido`` é o que a versão pede e este Hefesto não tem, sem o sujeito, ou vazio."""
+    """O commit baixado traz manifesto ou lançador que não servem: recusa igual em toda volta."""
 
     def __init__(self, frase: str, commit: str, versao: str = "", pedido: str = "") -> None:
         super().__init__(frase)
@@ -188,8 +187,6 @@ class VersaoRecusadaError(InstalacaoRecusadaError):
 
     @property
     def motivo_da_linha(self) -> str:
-        """O motivo da linha: a versão como sujeito do pedido («A 0.2.0 pede o Hefesto 2.0 ou
-        mais novo.»), ou a frase da recusa."""
         if self.pedido and self.versao:
             return f"A {self.versao} {self.pedido}."
         return self.frase

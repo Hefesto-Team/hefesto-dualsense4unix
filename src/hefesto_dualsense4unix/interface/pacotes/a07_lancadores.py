@@ -1691,8 +1691,6 @@ def _extensao_de(item: _Instalada) -> Any:
 
 
 def _o_que_barra_o_atualizar(entrada: Any) -> str:
-    """O motivo da versão que este Hefesto recusou, que espera um Hefesto novo e não o clique.
-    Vazio quando o «Atualizar» tenta de verdade (nada espera, ou o Hefesto já é outro)."""
     from hefesto_dualsense4unix.mods.manifesto import versao_do_hefesto
 
     recusou = getattr(entrada, "hefesto_da_recusa", "")
@@ -2804,7 +2802,6 @@ def _mexer_na_modificacao(mod_id: str, acao: str) -> str | None:
 
 
 def _o_configurador(mod_id: str) -> Any:
-    """O bloco ``lancador`` da extensão ligada que declara o ``configurador``, ou ``None``."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import lancadores_das_extensoes
 
     return next((e.bloco for e in lancadores_das_extensoes(_lugares())
@@ -2812,7 +2809,6 @@ def _o_configurador(mod_id: str) -> Any:
 
 
 def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> bool | None:
-    """Roda o configurador do emulador com a ação pedida e diz se o movimento e o toque ficaram."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import configurar_por_processo
     from hefesto_dualsense4unix.utils.maquina import servidor_dsu_declarado
 
@@ -2821,8 +2817,6 @@ def _o_movimento_ligado(bloco: Any, acao: str = "estado") -> bool | None:
 
 
 def _o_item_do_movimento(mod_id: str) -> tuple[str, str]:
-    """``(rótulo, dica)`` do item do ⋮ que liga o movimento e o toque no emulador: «Desfazer»
-    depois de ligado e apagado com o emulador aberto; sem configurador que responda, não nasce."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import programa_aberto
 
     bloco = _o_configurador(mod_id)
@@ -2835,7 +2829,6 @@ def _o_item_do_movimento(mod_id: str) -> tuple[str, str]:
 
 
 def _ligar_ou_desfazer_o_movimento(mod_id: str) -> str:
-    """O clique no item: liga o movimento e o toque no emulador fechado, ou devolve a cópia."""
     from hefesto_dualsense4unix.integrations.censo_dos_lancadores import programa_aberto
 
     bloco = _o_configurador(mod_id)
@@ -3657,7 +3650,6 @@ def memoria_do_jogo_da_modificacao(ctx: Contexto, o: dict[str, Any], p: Any) -> 
 
 def _gravar_a_memoria_do_jogo(jogo: str, ligada: bool, anticheat: str, *,
                               aviso_visto: bool, carregador: str = "") -> None:
-    """Só o Hefesto grava a chave, e junto o carregador que a extensão declara."""
     from hefesto_dualsense4unix.integrations.leitor_do_estado import (
         ChavesDaMemoria,
         arquivo_das_chaves,
