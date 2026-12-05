@@ -611,8 +611,10 @@ def _doctor_no_dpkg(tmp_path: Path, distro: str, candidato: str = "1.0.5-1ubuntu
         f'wireplumber) printf "{WP_POP}" ;; *) exit 1 ;; esac\n',
     )
     _exe(fakes, "apt-cache",
-         f'printf "libpipewire-0.3-modules:\\n  Installed: {PW_POP}\\n"\n'
-         f'printf "  Candidate: {candidato}\\n"\n')
+         'i=Instalado c=Candidato\n'
+         'if [ "${LC_ALL:-}" = C ]; then i=Installed c=Candidate; fi\n'
+         f'printf "libpipewire-0.3-modules:\\n  %s: {PW_POP}\\n" "$i"\n'
+         f'printf "  %s: {candidato}\\n" "$c"\n')
     os_release = tmp_path / "os-release"
     os_release.write_text(OS_RELEASE[distro], encoding="utf-8")
     r = subprocess.run(
@@ -622,6 +624,7 @@ def _doctor_no_dpkg(tmp_path: Path, distro: str, candidato: str = "1.0.5-1ubuntu
             "DOCTOR_SH": str(DOCTOR),
             "HOME": str(tmp_path),
             "HEFESTO_OS_RELEASE": str(os_release),
+            "LANG": "pt_BR.UTF-8",
         },
         capture_output=True,
         text=True,
@@ -649,6 +652,8 @@ def test_sem_a_1_6_9_no_apt_o_doctor_nao_promete_o_apt_upgrade(tmp_path: Path, d
 
 
 def test_com_a_1_6_9_no_apt_o_doctor_manda_o_apt_upgrade(tmp_path: Path) -> None:
+    """MORDIDA: num sistema em português o apt diz «Candidato:», e o doctor que lia só
+    «Candidate:» dizia que a distro não traz a 1.6.9 que o apt já oferece."""
     saida = _doctor_no_dpkg(tmp_path, "ubuntu-24.04", candidato="1.6.12-1")
     assert "a cura vem da distro, que já entrega a 1.6.12: sudo apt upgrade" in saida, saida
 
