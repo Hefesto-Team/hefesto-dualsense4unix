@@ -256,6 +256,10 @@ FORA_DA_ARVORE: dict[tuple[str, str], str] = {
         "põe a ficha do teste na área de transferência de quem usa pela moldura "
         "(`utils/area_de_transferencia.por`) — o perigo é apagar o que quem usa tinha "
         "copiado, que nenhuma porta de disco nomeia",
+    ("07-lancadores.html", "copiar-da-modificacao"):
+        "põe o texto que o estado da extensão dá à ação na área de transferência de quem usa "
+        "pela moldura (`utils/area_de_transferencia.por`) — o perigo é apagar o que quem usa "
+        "tinha copiado, que nenhuma porta de disco nomeia",
     ("08-conexoes.html", "diagnostico-copiar"):
         "põe o resultado do diagnóstico na área de transferência de quem usa pela moldura "
         "(`utils/area_de_transferencia.por`) — o perigo é apagar o que quem usa tinha "

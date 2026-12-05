@@ -2646,7 +2646,7 @@ def telas() -> str:
 
 class AcaoDaJanela(NamedTuple):
     """Uma ação do manifesto: o botão que age na hora; com ``cartao``, ao pé daquele cartão.
-    ``pedida`` só aparece quando o estado a pede (:func:`acoes_que_aparecem`)."""
+    ``pedida`` só aparece quando o estado a pede; ``copia`` copia o texto ao lado."""
 
     id: str
     rotulo: str
@@ -2655,6 +2655,7 @@ class AcaoDaJanela(NamedTuple):
     cartao: str = ""
     pedida: bool = False
     dica: str = ""
+    copia: bool = False
 
 
 class Veredito(NamedTuple):
@@ -2759,6 +2760,8 @@ class Gestao(NamedTuple):
 
 
 GESTO_DA_ACAO = "acao-da-modificacao"
+GESTO_DE_COPIAR = "copiar-da-modificacao"
+DICA_DE_COPIAR = "Põe o texto ao lado na área de transferência."
 GESTO_DA_ABA = "aba-da-modificacao"
 ICONE_QUE_CONFIRMA = "esquecer"
 ROTULO_DE_CONFIRMAR = "Confirmar"
@@ -2870,10 +2873,12 @@ def acao_html(mod: str, acao: AcaoDaJanela, *, alvo: str = "", em_curso: bool = 
     v = valor_da_acao(mod, acao.id, alvo)
     classe = ("btn mj-acao" + (" forte" if forte else "") + (" em-curso" if em_curso else "")
               + (" armada" if armada else ""))
-    dica = f' data-dica="{_a(acao.dica)}"' if acao.dica else ""
+    texto_da_dica = acao.dica or (DICA_DE_COPIAR if acao.copia else "")
+    dica = f' data-dica="{_a(texto_da_dica)}"' if texto_da_dica else ""
     ocupado = ' aria-busy="true"' if em_curso else ""
     rotulo = EM_CURSO if em_curso else ROTULO_DE_CONFIRMAR if armada else _e(acao.rotulo)
-    return (f'<button class="{classe}" data-gesto="{GESTO_DA_ACAO}" data-v="{_a(v)}"'
+    gesto_ = GESTO_DE_COPIAR if acao.copia else GESTO_DA_ACAO
+    return (f'<button class="{classe}" data-gesto="{gesto_}" data-v="{_a(v)}"'
             f'{dica}{ocupado}>{_icone_da_acao(acao.icone)}<span>{rotulo}</span></button>'
             f"{junto}{veredito_html(veredito)}")
 
@@ -3494,7 +3499,8 @@ def faixa_do_livre_html(o: OpcaoDaJanela, vivo: LivreAoVivo, gestao: Gestao | No
     </div>'''
 
 
-ACOES_DO_DESENHO = (AcaoDaJanela("parear", "Parear", "Aparelhos", "procurar"),)
+ACOES_DO_DESENHO = (AcaoDaJanela("parear", "Parear", "Aparelhos", "procurar"),
+                    AcaoDaJanela("copiar_p1", "Copiar", "Aparelhos", pedida=True, copia=True))
 APARELHOS_DO_DESENHO = AparelhosDaJanela((
     AcaoDaJanela(ACAO_DE_LIGAR, "Ligar", icone="ligar"),
     AcaoDaJanela("testar", "Testar", icone="testar"),
@@ -3549,6 +3555,7 @@ LIGAS_DO_DESENHO: dict[str, Liga] = {
 }
 ESTADO_DA_CONEXAO_DO_DESENHO: dict[str, Any] = {
     **ESTADO_DOS_GERIDOS_DO_DESENHO,
+    "acoes": {"copiar_p1": "ctl-1a2b3c4d5e"},  # (noqa-acento)
     "conexoes": [  # (noqa-acento)
         *ESTADO_DO_DESENHO["conexoes"][:1],  # (noqa-acento)
         {"id": "bt", "tipo": "Bluetooth", "transporte": "bluetooth", "estado": "ligado",
