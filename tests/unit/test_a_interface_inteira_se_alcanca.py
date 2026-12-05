@@ -404,8 +404,11 @@ def medir_o_controle(navegador: Any, arquivo: pathlib.Path, abre: str) -> dict[s
     try:
         pg.evaluate(hefesto_vivo.NAV_INSTALAR)
         lei = json.loads(pg.evaluate("window.__hefNav.ler()"))
-        endereco = next(
-            (c["endereco"] for c in lei["caixas"] if f"|#{abre}|" in c["endereco"]), None)
+        r = pg.evaluate("(id) => { const a = document.querySelector(`a[href=\"#${id}\"]`);"
+                        " const b = a && a.getBoundingClientRect(); return b && [b.left, b.top]; }",
+                        abre)
+        endereco = next((c["endereco"] for c in lei["caixas"]
+                         if r and abs(c["x"] - r[0]) < 1 and abs(c["y"] - r[1]) < 1), None)
         if endereco is None:
             return {"achou": False, "voltou": False}
         pg.evaluate("(e) => window.__hefNav.aplicar([{op: 'clicar', endereco: e}], [])", endereco)

@@ -678,6 +678,7 @@ BOOTSTRAP = r"""
         mudo: d.mudo || '', micModo: d.micModo || '', v: d.v || '',
         controle: dono ? (dono.dataset.controle || dono.dataset.uniq || '')
                        : (window.__hef.alvoPadrao || ''),
+        pelo: window.__hef.peloControle || '',
         valor: (('value' in alvo) ? String(alvo.value ?? '') : ''),
         rotulo: (alvo.selectedOptions && alvo.selectedOptions[0]
                  ? alvo.selectedOptions[0].textContent.trim() : ''),
@@ -1589,9 +1590,12 @@ NAV_INSTALAR = r"""
           if(!el) continue;
           if(op.op === 'clicar'){
             if(window.__hef && op.pref) window.__hef.alvoPadrao = op.pref;
-            if(el.matches(TECLA))
-              el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
-            else el.click();
+            if(window.__hef) window.__hef.peloControle = op.pref || '';
+            try{
+              if(el.matches(TECLA))
+                el.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+              else el.click();
+            } finally { if(window.__hef) window.__hef.peloControle = ''; }
           } else if(op.op === 'desmarcar'){
             if(el.__hefAntes !== undefined) el.selectedIndex = el.__hefAntes;
             delete el.__hefAntes;

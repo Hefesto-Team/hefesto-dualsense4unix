@@ -41,6 +41,7 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ## 06-navegacao.html
 - **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo. Na tabela dos gestos, a linha do PS + Triângulo nasce valendo com «Travar ou destravar a navegação», toda lista dos gestos ganha a opção no grupo Hefesto e o Triângulo deixa de ser livre no «+ Gesto».
+- **05/12/2026** — o «Para» da janela Acessibilidade mostra um chip por controle ligado, com a borda na cor do plástico, e o clique no chip (`ac-quem`) escolhe de quem é a janela; o botão «Acessibilidade» ganha o gesto `ac-abre`, que abre a janela no controle que a abriu pelo controle (pelo mouse, no primário). Cada controle tem o próprio rascunho e o próprio «Em todo perfil»; o «Guardar» grava todos os mexidos e o «Cancelar» descarta todos, D-0512-O-PARA-DA-ACESSIBILIDADE-TEM-UM-CHIP-POR-CONTROLE. Até publicar, a página publicada traz só o chip do primário, sem gesto.
 
 ## 07-lancadores.html
 - **05/12/2026** — a dica do cadeado do topo ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava pela tabela dos gestos (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Até publicar, a página publicada traz a dica sem o combo.

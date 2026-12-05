@@ -104,6 +104,11 @@ ATOS: dict[Chave, str] = {
     ("06-navegacao.html", "ac-padrao"):
         "tela: o «Voltar ao padrão» da janela Acessibilidade enche o rascunho com o de "
         "fábrica; o que vale só muda no «Guardar» (`ac-guarda`)",
+    ("06-navegacao.html", "ac-quem"):
+        "tela: o chip do «Para» só diz de quem é a janela; cada controle guarda o rascunho dele, "
+        "e quem grava é o «Guardar» (`ac-guarda`)",
+    ("06-navegacao.html", "ac-abre"):
+        "tela: o botão «Acessibilidade» abre a janela no controle que a abriu; nada se grava",
     ("06-navegacao.html", "ac-cancela"):
         "tela: o «Cancelar» e o botão de fechar da janela Acessibilidade largam o rascunho; "
         "nada se grava",

@@ -364,7 +364,7 @@ FILA = '''
         <div class="fila2">
           <a class="btn roxo" href="mapa-do-controle.html#trocar" data-dica="O Cruz pode virar Quadrado no jogo">Trocar os botões</a>
           <a class="btn roxo" href="mapa-do-controle.html#point-and-click" data-dica="Os botões do perfil de point and click">Point and click</a>
-          <a class="btn roxo" href="#acessibilidade">Acessibilidade</a>
+          <a class="btn roxo" href="#acessibilidade" data-gesto="ac-abre">Acessibilidade</a>
           <span class="padrao2">
             <input type="checkbox" id="conf-padrao" class="abre-conf">
             <label for="conf-padrao" class="btn amarelo-padrao">Voltar ao padrão</label>
@@ -574,7 +574,7 @@ def _tela_da_acessibilidade():
   <div class="tn-cx ac2-cx" role="dialog" aria-modal="true" aria-label="Acessibilidade">
     <div class="tn-topo">
       <span class="tn-tit" data-dica="Para pouca força, pouco alcance ou uma mão só">Acessibilidade</span>
-      <span class="pc-para"><span class="ext-rot">Para</span><span data-bloco="{BLOCO_PARA_QUEM}">{chips_de_quem_navega(MESA_DA_FITA, so_o_primeiro=True)}</span></span>
+      <span class="pc-para"><span class="ext-rot">Para</span><span data-bloco="{BLOCO_PARA_QUEM}">{chips_de_quem_navega(MESA_DA_FITA)}</span></span>
       <span class="chave-jogo ac-chave" data-dica="A necessidade é de quem joga, não do jogo">{_ac_tog(AC_TODO_PERFIL, "Sim", "ac-escopo", ligado=True)}<span class="chave-rot">Em todo perfil</span></span>
       <a class="tn-x" href="#" aria-label="Fechar" data-gesto="ac-cancela">×</a>
     </div>
