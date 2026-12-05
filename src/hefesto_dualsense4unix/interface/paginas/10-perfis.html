@@ -1435,9 +1435,32 @@ button[data-dica],a[data-dica],select[data-dica],input[data-dica],[role="button"
       li.click();
     }, false);
 
+    function o_importar(){ return document.querySelector('.rodape .r-importar'); }
+    function importar_com_menu(){
+      var b = o_importar();
+      if(b) b.setAttribute('aria-haspopup', 'menu');
+    }
+    document.addEventListener('click', function(ev){
+      var b = ev.target.closest ? ev.target.closest('.rodape .r-importar[aria-haspopup="menu"]') : null;
+      if(!b) return;
+      setTimeout(function(){
+        var m = document.createElement('div');
+        m.className = 'menu-hefesto vivo'; m.id = 'menu-importar';
+        m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'Importar um perfil');
+        m.style.minWidth = '250px';
+        m.innerHTML = '<button type="button" role="menuitem" data-gesto="importar" data-dica="Um perfil do Hefesto ou do DS4Windows">De um arquivo</button>'
+          + '<button type="button" role="menuitem" data-gesto="comunidade" data-dica="O que a comunidade confirmou para o jogo do editor">Da comunidade</button>';
+        document.body.append(m);
+        var r = b.getBoundingClientRect();
+        m.style.right = (innerWidth - r.right) + 'px'; m.style.bottom = (innerHeight - r.top + 8) + 'px';
+        b.setAttribute('aria-expanded', 'true');
+      }, 0);
+    }, false);
+
     if(document.readyState === 'loading'){
       document.addEventListener('DOMContentLoaded', assentar);
-    } else { assentar(); }
+      document.addEventListener('DOMContentLoaded', importar_com_menu);
+    } else { assentar(); importar_com_menu(); }
   })();
   </script>
 
