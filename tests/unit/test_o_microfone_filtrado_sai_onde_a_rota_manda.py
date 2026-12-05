@@ -946,6 +946,41 @@ class TestAVozLimpaSeReligaAoCanalCru:
         canal_do_microfone.fechar(uniq)
         assert microfone_filtrado._QUEDAS_SEGUIDAS == {}, "o canal fechado guardou a conta"
 
+    def test_o_filtro_que_morre_ao_nascer_tambem_espera_a_carencia_dobrada(
+        self, wireplumber, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A-VOZ-LIMPA-QUE-NAO-SE-LIGA-SE-REFAZ-COM-ESPERA-QUE-CRESCE-01: o `pipewire -c` que sai
+        logo (sem o módulo do filtro, sem o servidor) não se relança a cada volta; o que já teve
+        a voz na lista e morre volta na hora."""
+        carencia = 0.15
+        monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", carencia)
+        lancar = wireplumber.lancar
+
+        def morre_ao_nascer(argv: list[str]) -> _Processo:
+            proc = lancar(argv)
+            proc.codigo = 1
+            return proc
+
+        monkeypatch.setattr(microfone_filtrado, "_lancar_processo", morre_ao_nascer)
+        uniq = MESA[1]
+        wireplumber.cru_aparece(_cru(uniq))
+        _abrir_o_canal(uniq)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 1, "o morto ao nascer voltou sem a carência"
+        time.sleep(carencia * 1.2)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        time.sleep(carencia * 0.5)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 2, "o segundo morto não esperou a carência dobrada"
+        monkeypatch.setattr(microfone_filtrado, "_lancar_processo", lancar)
+        time.sleep(carencia * 1.7)
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 3 and wireplumber.ligada(uniq)
+        assert microfone_filtrado.voz_no_ar(uniq, lambda _n: True, lambda _c: True) is True
+        wireplumber.lancados[-1].codigo = 1
+        canal_do_microfone.reerguer_o_que_sumiu()
+        assert len(wireplumber.lancados) == 4, "o filtro que já teve voz e morreu esperou"
+
     def test_com_o_link_a_volta_nao_mexe(self, wireplumber, monkeypatch) -> None:
         monkeypatch.setattr(microfone_filtrado, "_CARENCIA_DO_LINK_S", 0.0)
         wireplumber.cru_aparece(_cru(MESA[0]))

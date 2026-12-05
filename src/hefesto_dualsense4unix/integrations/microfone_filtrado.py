@@ -302,15 +302,15 @@ def voz_no_ar(
     voz nunca apareceu ou a entrada não lê o cru. ``None``: não há filtro, o servidor não
     respondeu, ou a voz está na carência. ``ligada`` troca a pergunta da entrada.
 
-    Cada filtro que cai dobra a carência do seguinte, até :data:`_TETO_DA_ESPERA_S`. A entrada
-    conferida no cru zera a conta.
+    Cada filtro que cai dobra a carência do seguinte, até :data:`_TETO_DA_ESPERA_S`; só o que já
+    teve a voz na lista cai sem esperar. A entrada conferida no cru zera a conta.
     """
     with _TRANCA:
         filtro = _DE_PE.get(uniq)
     if filtro is None:
         return None
     if not filtro.vivo():
-        return _caiu(uniq, filtro, de_saida=True)
+        return _caiu(uniq, filtro, de_saida=filtro.visto)
     na_lista = no_ar_no_servidor(filtro.voz)
     if na_lista is None:
         return None
