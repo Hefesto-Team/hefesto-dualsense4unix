@@ -31,6 +31,7 @@ from tests.unit.radio_de_mentira import AZUL, QUARTO, ROXO, SALA, VARANDA, VERDE
 
 _DORMINDO = bd.Escrita(False, "org.bluez.Error.Failed", "br-connection-page-timeout")
 _CHAVE_VELHA = bd.Escrita(False, "org.bluez.Error.AuthenticationFailed", "Authentication Failed")
+_NOUTRO_HOST = bd.Escrita(False, "org.bluez.Error.Failed", "br-connection-refused")
 _NA_ORDEM_DE_P1_A_P4 = (VERMELHO, AZUL, VERDE, ROXO)
 
 
@@ -41,13 +42,15 @@ class _Radio(rm.RadioDeMentira):
         super().__init__(**k)
         self.dormindo: set[str] = set()
         self.chave_velha: set[str] = set()
+        self.noutro_host: set[str] = set()
         self.no_connect: list[bool] = []
 
     def _no_aparelho(self, caminho: str, metodo: str) -> bd.Escrita:
         aparelho = bd.endereco_do_aparelho(caminho) or ""
         if metodo == "Connect":
             self.no_connect.append(bd.a_trava_esta_tomada())
-            for grupo, resposta in ((self.dormindo, _DORMINDO), (self.chave_velha, _CHAVE_VELHA)):
+            for grupo, resposta in ((self.noutro_host, _NOUTRO_HOST), (self.dormindo, _DORMINDO),
+                                    (self.chave_velha, _CHAVE_VELHA)):
                 if aparelho in grupo:
                     self.linha_do_tempo.append(
                         ("Connect", self._endereco_do_hci(caminho.rsplit("/", 1)[0]), aparelho))
@@ -409,6 +412,59 @@ def test_quem_joga_aqui_ha_muito_tempo_volta_depois_do_radio(
 
     assert _andar(central, relogio, 10) == [5.0]
     assert mundo.connects() == [(SALA, VERMELHO)]
+
+
+def test_quem_responde_ligado_noutro_aparelho_sai_da_janela(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
+) -> None:
+    """Perdido aqui e, dentro da janela, ligado noutro host: o ``Connection refused`` a fecha.
+
+    Medido em 04/12/2026: o controle preso a outro host recusa o ``Connect`` (111). Chamar de novo
+    é puxá-lo de lá. D-0412-O-RELIGADOR-SO-RELIGA-QUEM-ESTE-PC-PERDEU.
+    """
+    mundo.mesa[rm.HCIS[VARANDA]][bd.ADAPTADOR]["Powered"] = False
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    mundo.dormindo.add(VERMELHO)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    relogio.dormir(1.0)
+    _o_bluetoothd_recomeca(mundo, dono, VERMELHO)
+    assert _andar(central, relogio, 10) == [5.0]
+
+    mundo.noutro_host.add(VERMELHO)
+    with capture_logs() as linhas:
+        assert _andar(central, relogio, 700) == [10.0]
+
+    assert not central._chamadas
+    assert [e["por_que"] for e in linhas if e["event"] == "central_religador_largou"] == [
+        "ligado noutro aparelho"]
+    mundo._mudar(rm.HCIS[VARANDA], bd.ADAPTADOR, "Powered", True)
+    assert _andar(central, relogio, 30) == []
+
+
+def test_quem_volta_e_sai_por_vontade_dentro_da_janela_nao_e_chamado(
+    diario: Path, mundo: _Radio, dono: bd.DonoVivo, relogio: rm.Relogio,
+) -> None:
+    """Perdido pelo rádio, volta pelo PS e sai pelo controle (foi para outro aparelho) antes da
+    primeira tentativa: a janela fecha e nenhum ``Connect`` o puxa de lá."""
+    mundo.pareado(SALA, VERMELHO, conectado=True)
+    central = _central(dono, mundo, relogio)
+    central.religar()
+    relogio.dormir(1.0)
+    _o_bluetoothd_recomeca(mundo, dono, VERMELHO)
+    central.religar()
+    assert VERMELHO in central._chamadas
+
+    relogio.dormir(2.0)
+    mundo.fisicos[VERMELHO].conectado_em = SALA
+    mundo._mudar(_no(SALA, VERMELHO), bd.APARELHO, "Connected", True)
+    central.religar()
+    mundo._emitir(bd.Sinal(
+        "desconectou", caminho=_no(SALA, VERMELHO), razao=bd.RAZAO_DO_CONTROLE))
+    mundo.desligar(VERMELHO)
+
+    assert _andar(central, relogio, 700) == []
+    assert mundo.connects() == []
 
 
 def test_o_daemon_que_sobe_nao_chama_e_a_faxina_chama_a_queda(
@@ -817,6 +873,9 @@ def test_o_radio_de_volta_nao_tenta_o_mesmo_controle_duas_vezes(
     (bd.Escrita(False, "org.bluez.Error.Failed", "br-connection-key-missing"),
      bd.MOTIVO_CHAVE_VELHA),
     (bd.Escrita(False, "org.bluez.Error.AlreadyConnected", ""), bd.MOTIVO_JA_CONECTADO),
+    (bd.Escrita(False, "org.bluez.Error.Failed", "br-connection-refused"), bd.MOTIVO_NOUTRO_HOST),
+    (bd.Escrita(False, "org.bluez.Error.Failed", "Connection refused (111)"),
+     bd.MOTIVO_NOUTRO_HOST),
     (bd.Escrita(False, "org.bluez.Error.NotReady", "Resource Not Ready"), bd.MOTIVO_ADAPTADOR),
     (bd.Escrita(False, "org.bluez.Error.Failed", ""), bd.MOTIVO_ADAPTADOR),
 ])
