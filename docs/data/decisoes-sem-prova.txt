@@ -754,3 +754,8 @@ D-1510-A-LINHA-DE-BOTAO-GRAVA-NA-HORA
 # 28/10/2026: duas decisões da extensão Pareado, a validar; a prova mora no repositório da extensão
 # 30/11/2026: o perfil por jogo de emulador, decidido no chat; a prova nasce com a sprint UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR-01, que o tira daqui
 D-3011-UM-PERFIL-POR-JOGO-TAMBEM-NO-EMULADOR
+# 05/12/2026: três decisões de 30/11 citadas só nas sprints, registradas por delegação no comunidade-0512;
+# a prova nasce com a sprint de cada uma, que a tira daqui
+D-3011-O-ATALHO-ACEITA-SO-A-ROM-ACHADA
+D-3011-O-BOTTLES-VIRA-DE-FABRICA
+D-3011-O-PERFIL-CRIADO-SOZINHO-VENCE-E-A-PILULA-PRIORIZAR

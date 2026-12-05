@@ -41,7 +41,10 @@ def test_todo_ler_que_o_manifesto_aceita_tem_o_cartao_declarado() -> None:
 
 
 def test_o_ler_que_a_tabela_nao_conhece_levanta_erro() -> None:
-    """Mordida: devolva o ramo ``startswith("ler:")``, e o inventado cai em «Lê do controle»."""
+    """Mordida: devolva o ramo ``startswith("ler:")``, e o inventado cai em «Lê do controle».
+
+    D-3011-A-FOLHA-DO-SIM-TEM-LUGAR-PARA-O-SOM-DO-COMPUTADOR.
+    """
     with pytest.raises(KeyError, match="ler:inventado"):
         exp.grupo_do_sim("ler:inventado")
     with pytest.raises(KeyError, match="ler:inventado"):
@@ -49,6 +52,7 @@ def test_o_ler_que_a_tabela_nao_conhece_levanta_erro() -> None:
 
 
 def test_o_som_do_computador_fica_em_le_do_controle() -> None:
+    """D-3011-A-FOLHA-DO-SIM-TEM-LUGAR-PARA-O-SOM-DO-COMPUTADOR: até o desenho da 07."""
     frase = manifesto.o_que_a_permissao_deixa("ler:sistema.som")
     cartoes = _cartoes(exp.sim_miolo_html("Tema", "", [("ler:sistema.som", frase)], "tema"))
     assert cartoes == {"Lê do controle": [frase]}
