@@ -1068,6 +1068,16 @@ class Manifesto(BaseModel):
         default_factory=list, max_length=12)
     pagina: Pagina | None = None
     portas: Portas | None = None
+    carregador: str | None = None
+
+    @field_validator("carregador")
+    @classmethod
+    def _carregador_da_lista(cls, valor: str | None) -> str | None:
+        from hefesto_dualsense4unix.integrations.receitas_de_ambiente import CARREGADORES_DE_MOD
+
+        if valor is not None and valor not in CARREGADORES_DE_MOD:
+            raise ValueError(f"carregador fora da lista: {', '.join(sorted(CARREGADORES_DE_MOD))}")
+        return valor
 
     @field_validator("hefesto")
     @classmethod

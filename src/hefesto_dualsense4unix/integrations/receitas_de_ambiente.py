@@ -21,8 +21,10 @@ from pathlib import Path
 
 try:
     from .api_de_entrada import escolher_executavel
+    from .leitor_do_estado import ChavesDaMemoria, arquivo_das_chaves
 except ImportError:  # pragma: no cover
     from api_de_entrada import escolher_executavel  # type: ignore[no-redef]
+    from leitor_do_estado import ChavesDaMemoria, arquivo_das_chaves  # type: ignore[no-redef]
 
 _RAIZ = Path(__file__).resolve().parents[3]
 
@@ -391,15 +393,21 @@ def ler_jogo(
 
 
 def ambiente_do_jogo(
-    raiz: Path | None, tabela: Iterable[Receita] | None = None, home: Path | None = None
+    raiz: Path | None, tabela: Iterable[Receita] | None = None, home: Path | None = None,
+    *, carregador: str = "", chave_ligada: bool = False,
 ) -> dict[str, str]:
-    """As variáveis que valem: só as receitas com a peça confirmada no lugar."""
+    """As variáveis que valem: só as receitas com a peça confirmada no lugar e o override do
+    ``carregador`` que a extensão pede, só com a chave «Memória» do jogo ligada."""
     env: dict[str, str] = {}
     for leitura in ler_jogo(raiz, tabela, home):
         if leitura.peca_presente is not True:
             continue
         r = leitura.receita
         env[r.variavel] = f"{env[r.variavel]};{r.valor}" if r.variavel in env else r.valor
+    override = override_do_carregador(carregador, chave_ligada=chave_ligada)
+    if override:
+        atual = env.get("WINEDLLOVERRIDES")
+        env["WINEDLLOVERRIDES"] = f"{atual};{override}" if atual else override
     return env
 
 
@@ -437,9 +445,11 @@ def jogo_gdk_sem_ajudante(
 
 
 def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
-    """``{appid: ambiente}`` dos jogos instalados cujo disco liga uma receita com a peça."""
+    """``{appid: ambiente}`` dos jogos instalados cujo disco liga uma receita com a peça, ou
+    cuja chave «Memória» ligada guarda o carregador que a extensão pede."""
     tabela = carregar_tabela()
-    if not tabela:
+    carregadores = ChavesDaMemoria(arquivo_das_chaves()).carregadores()
+    if not tabela and not carregadores:
         return {}
     try:
         from .prontuario_dos_jogos import jogos_instalados
@@ -447,7 +457,9 @@ def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
         from prontuario_dos_jogos import jogos_instalados  # type: ignore[no-redef]
     fora: dict[str, dict[str, str]] = {}
     for appid, _nome, raiz in jogos_instalados(home):
-        env = ambiente_do_jogo(raiz, tabela, home)
+        carregador = carregadores.get(f"steam_app_{appid}", "")
+        env = ambiente_do_jogo(raiz, tabela, home, carregador=carregador,
+                               chave_ligada=bool(carregador))
         if env:
             fora[appid] = env
     return fora

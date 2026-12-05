@@ -53,6 +53,7 @@ frase e aponta a seção que o explica.
 | `leva_dados` | os dados que passam da substituída para esta | «A extensão que substitui outra» |
 | `estilos` | os estilos de jogo que só aparecem quando uma extensão os pede | «Os estilos que a extensão pede» |
 | `modos_de_aba` | o modo que a extensão acrescenta a uma aba | «O modo de aba (o que o manifesto declara)» |
+| `carregador` | o carregador de mod que o jogo recebe com a chave «Memória» ligada, da lista fechada (hoje `ue4ss`) | «A janela da extensão (o que o manifesto declara)» |
 
 ## O cabeçalho do manifesto
 
@@ -915,6 +916,11 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   jogo: uma por manifesto, sem `padrao`, e pede `ler:jogo.memoria`. Só o Hefesto a grava, pelo clique na janela;
   a chave não vai a `opcoes.json`, e a linha só aparece com um jogo em cena. No jogo com anticheat, o primeiro clique
   mostra o aviso («Aceitar e ligar», com o risco à conta na dica) e o segundo liga; vale na próxima abertura do jogo.
+  O `carregador` do manifesto (opcional, desde 05/12/2026, da lista fechada `CARREGADORES_DE_MOD`, hoje só `ue4ss`,
+  sem permissão nova) é o carregador de mod que o jogo recebe: o Hefesto grava o nome ao lado da chave quando a chave é
+  ligada pela janela da extensão, a extensão nunca o grava, e o override (`WINEDLLOVERRIDES`) chega ao ambiente do
+  jogo só com a chave ligada (D-0512-O-CARREGADOR-SE-DECLARA-NO-MANIFESTO-E-O-HEFESTO-O-GRAVA). O Hefesto de antes
+  recusa o campo: a extensão que o declara pede no `hefesto` a versão que o traz.
 - **`grupo`**: o nome (até 30 letras) da aba interna em que a opção mora. Com dois ou mais grupos a janela
   desenha uma aba por grupo, na ordem em que aparecem; a opção sem grupo vai à primeira aba; com um grupo
   só, não há aba. Ao mudar uma opção a janela reabre na aba da opção. O `ligado` cujo `rotulo` é o nome do
