@@ -47,7 +47,7 @@ permissões que a pessoa aceitou.
      `ler:sistema.som`;
    - `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`, `escrever:som`,
      `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
-   - `rede:nenhuma`, `rede:local` e `rede:internet`;
+   - `rede:nenhuma`, `rede:maquina` (desde 05/12/2026), `rede:local` e `rede:internet`;
    - `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`, `pedir:lancador.abrir` e
      `pedir:acessivel`;
    - `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.

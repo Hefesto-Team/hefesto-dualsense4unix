@@ -1220,6 +1220,11 @@ A mesma porta (e protocolo) não se repete, e `portas` sem rede recusa o manifes
 máquina já escuta fica de fora, e a extensão abre assim mesmo. Sem o `pasta`, a caixa com rede fica no espaço de rede da
 casa, e o «sim» diz que a rede inclui os serviços desta máquina.
 
+Desde 05/12/2026, `rede:maquina` é o menor alcance com rede: com o `pasta`, a caixa tira toda rota de fora (IPv4 e
+IPv6) e não põe nenhuma de volta, e sobram o loopback da caixa e as `portas` declaradas, nos dois sentidos; o DNS não entra.
+O endereço de fora, da rede da casa ou da internet, cai na hora sem rota. Sem o `pasta`, ou sem o `ip` dentro dele, a
+caixa da `rede:maquina` fica sem rede nenhuma (a sem o `ip` não liga), e o «sim» não promete rede.
+
 ## O Bluetooth da extensão
 
 Com a permissão `bluetooth`, a extensão na caixa não recebe o `/run/dbus` nem o barramento do sistema (desde
@@ -1435,7 +1440,7 @@ Cada uma abre só o que a frase de produto diz:
   `ler:jogo.acessorio`, `ler:perfil.jogo`, `ler:modo.aba`, `ler:acessorios.gesto` e `ler:sistema.som`;
 - **Escrever**, uma por canal: `escrever:luz`, `escrever:vibracao`, `escrever:gatilho`, `escrever:haptica`,
   `escrever:som`, `escrever:leds`, `escrever:corpo`, `escrever:alto_falante` e `escrever:mira`;
-- **Rede**, uma só por extensão: `rede:nenhuma`, `rede:local` ou `rede:internet`;
+- **Rede**, uma só por extensão: `rede:nenhuma`, `rede:maquina`, `rede:local` ou `rede:internet`;
 - **Publicar e pedir:** `publicar:jogo.acessorio`, `publicar:acessorios.estado`, `pedir:luz.pulso`,
   `pedir:lancador.abrir` e `pedir:acessivel`;
 - **As avulsas:** `bluetooth`, `lancador`, `tema`, `aparelhos` e `jogos`.

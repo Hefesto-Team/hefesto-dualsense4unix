@@ -689,12 +689,13 @@ def comando_na_caixa(
     ]
     if "jogos" in manifesto.permissoes:
         argv += [arg for p in jogos for arg in ("--ro-bind", str(p), str(p))]
-    if manifesto.rede == "nenhuma":
+    if manifesto.rede == "nenhuma" or (manifesto.rede == "maquina" and not propria):
         argv.append("--unshare-net")
     argv += ["--die-with-parent", "--new-session", "--chdir", str(codigo), "--", *comando]
     if propria:
         assert pasta is not None
-        so_a_casa = linha_da_rede_da_casa() if manifesto.rede == "local" else []
+        so_a_casa = {"local": linha_da_rede_da_casa(),
+                     "maquina": linha_so_da_maquina()}.get(manifesto.rede, [])
         return [*linha_do_pasta(pasta, manifesto, ocupada or ocupada_na_casa), "--", *so_a_casa,
                 *argv]
     return argv
@@ -1034,6 +1035,25 @@ def linha_da_rede_da_casa() -> list[str]:
     return ["sh", "-c", SO_A_REDE_DA_CASA, "rede-da-casa"]
 
 
+SO_A_MAQUINA = (
+    'if ! command -v ip >/dev/null 2>&1; then\n'
+    '  echo "rede:maquina pede o ip (iproute2); a extensão não liga." >&2; exit 1\n'
+    'fi\n'
+    'for v in 4 6; do\n'
+    '  ip -"$v" route flush table main 2>/dev/null || :\n'
+    '  if ip -"$v" route show table main 2>/dev/null | grep -q .; then\n'
+    '    echo "rede:maquina: as rotas de fora não saíram; a extensão não liga." >&2; exit 1\n'
+    '  fi\n'
+    'done\n'
+    'exec "$@"\n'
+)
+
+
+def linha_so_da_maquina() -> list[str]:
+    """O filtro da ``rede:maquina``: sem rota de fora, só o loopback e as ``portas``."""
+    return ["sh", "-c", SO_A_MAQUINA, "so-a-maquina"]
+
+
 A_REDE_INCLUI_A_MAQUINA = (
     "A rede da extensão inclui a internet e os serviços desta máquina, "
     "inclusive o controle pelo protocolo do DSX.")
@@ -1223,12 +1243,13 @@ def frase_da_rede(manifesto: Manifesto) -> str:
     :data:`FAIXAS_DA_CASA`) e, do ``127.0.0.1`` da casa, só as ``portas`` declaradas, pelo nome
     de cada uma. Sem ele, a caixa fica no espaço de rede da casa, e a frase diz que a rede
     inclui os serviços desta máquina: um espaço próprio sem as portas tirava das extensões a ponte
-    que o jogo alcança e o app que a pessoa abriu na máquina (medido em 14/11/2026).
+    que o jogo alcança e o app que a pessoa abriu na máquina (medido em 14/11/2026); a
+    ``rede:maquina`` sem ele fica sem rede nenhuma.
     """
     if manifesto.rede == "nenhuma":
         return ""
     if pasta_da_caixa(manifesto) is None:
-        return A_REDE_INCLUI_A_MAQUINA
+        return "" if manifesto.rede == "maquina" else A_REDE_INCLUI_A_MAQUINA
     frase = [A_REDE_INCLUI_A_INTERNET] if manifesto.rede == "internet" else []
     portas = manifesto.portas
     if portas and portas.da_casa:
@@ -1497,7 +1518,7 @@ def _devolvidos(manifesto: Manifesto, entram: Sequence[str]) -> list[str]:
     """O que volta do que não entra: o barramento com ``bluetooth``, o DNS com rede."""
     caminhos = [c for permissao, lista in DEVOLVIDO_COM_A_PERMISSAO.items()
                 if permissao in manifesto.permissoes for c in lista]
-    if manifesto.rede != "nenhuma":
+    if manifesto.rede not in ("nenhuma", "maquina"):
         caminhos += list(DEVOLVIDO_COM_A_REDE)
         resolv = os.path.realpath("/etc/resolv.conf")
         if not _sob(resolv, entram) and not _sob(resolv, DEVOLVIDO_COM_A_REDE):
