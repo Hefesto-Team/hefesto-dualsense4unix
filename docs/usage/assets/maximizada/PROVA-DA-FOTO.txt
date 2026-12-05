@@ -5,7 +5,7 @@
 # idênticas, e sem este recibo o portão das fotos ficaria vermelho
 # para sempre.
 
-ensaio:  2026-12-05 12:18
+ensaio:  2026-12-05 13:14
 abas:    9
 modo:    --todas --publicado --doc --vista 1918x840
 origem:  src/hefesto_dualsense4unix/interface/paginas
@@ -22,7 +22,7 @@ vista:   1918x840
 fa06683bf48d65a4047c7fce9c45d43581c50cd67a87fe89b050382ffc60c176  aba-04-iluminacao.png
 71fe6b6faaba33f9e3d1945100737bc5196e4489797100cc7ee909d9d62c9193  aba-05-vibracao.png
 b4706fcb2f77b733b7ad8f47ab1bb88f432cf13809cd9983458ed2e1c51ae9d8  aba-06-navegacao.png
-7a20492957923ff7f0aee9cf04624e3d5729546369a46997b0213bd92de255f4  aba-07-lancadores.png
+0392a16a5c09f07c31069b835442d40a93bef39895e34be77d62056693c43258  aba-07-lancadores.png
 9f7a756f8a34a9b4b3a5a4b6c2e1c3c5dce7d13215687a8d12fcc5da9d8e6737  aba-08-conexoes.png
 6b5d7a9f88b5c31d9a0ba9698fc3b837acb0a2c779b3d5032af83110fc815d59  aba-09-sistema.png
 b7339aff63f5d87e3ee2ff85a27d07f8aab79b2b1802f7a13b819ca6913e2108  aba-10-perfis.png
