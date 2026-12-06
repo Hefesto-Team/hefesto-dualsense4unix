@@ -144,12 +144,9 @@ def esperar_a_calma(
     teto_s: float = TETO_DA_CALMA_S,
     passo_s: float = PASSO_DA_CALMA_S,
 ) -> bool:
-    """Segura a volta do guarda até a Steam parar de escrever. Falso se o teto venceu.
-
-    A Steam que fecha regrava o `localconfig.vdf` em rajada, e cada escrita é um `PathChanged`.
-    Enquanto esta espera corre, a unidade está subindo e o `.path` não vigia: a rajada inteira
-    vira uma volta, depois da última escrita. Sem escrita recente, sai na hora.
-    """
+    """Segura a volta do guarda até a Steam parar de escrever, e a rajada vira uma volta só (o
+    `.path` não vigia com a unidade subindo). Sem escrita recente, sai na hora; falso se o teto
+    venceu."""
     caminhos = caminhos_a_vigiar(home)
     fim = time.monotonic() + teto_s
     while time.time() - _ultima_mudanca(caminhos) < calma_s:

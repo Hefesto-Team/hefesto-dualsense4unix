@@ -95,7 +95,6 @@ def inodes(nos: dict[str, int | None]) -> dict[int, str]:
 def _alvos_dos_pads(
     pads: dict[str, Any], resolver: Callable[..., dict[str, Any]], raiz_dev: str | None
 ) -> tuple[dict[int, str], dict[str, str]]:
-    """``({inode: caminho}, {caminho: chave do pad})`` de todos os nós de ``pads``."""
     raiz_dev = RAIZ_DEV if raiz_dev is None else raiz_dev
     alvos: dict[int, str] = {}
     dono_do_no: dict[str, str] = {}
@@ -114,11 +113,8 @@ def varredura_dos_pads(
     raiz_dev: str | None = None,
     meu_pid: int | None = None,
 ) -> tuple[dict[str, Segurador], bool]:
-    """``({chave: jogo}, inteira)``: o jogo que segura cada pad de ``pads`` (``{chave: vpad}``).
-
-    Uma varredura só para todos os pads; o primeiro valor é o primeiro jogo achado no ``/proc``.
-    ``inteira`` diz se a varredura chegou ao fim dentro do orçamento.
-    """
+    """``({chave: jogo}, inteira)`` dos ``pads`` (``{chave: vpad}``), numa varredura só; a
+    ``inteira`` diz se a varredura chegou ao fim dentro do orçamento."""
     raiz_proc = RAIZ_PROC if raiz_proc is None else raiz_proc
     alvos, dono_do_no = _alvos_dos_pads(pads, resolver, raiz_dev)
     eu = os.getpid() if meu_pid is None else meu_pid
@@ -141,12 +137,8 @@ def varredura_dos_pads(
 
 
 class VigiaDosNos:
-    """O ``inotify`` dos nós dos pads: alguém abriu ou fechou um deles desde a última pergunta?
-
-    O nó que não se lê (``EACCES``) fica sem olhar e se tenta de novo a cada pergunta: o jogo do
-    mesmo usuário também não o abre, e a permissão que chega depois (o ACL do ``udev``) conta como
-    mudança. Sem ``inotify``, toda pergunta responde que mudou.
-    """
+    """`mexeram`: alguém abriu ou fechou um nó dos pads, pelo ``inotify``? O nó sem leitura (o jogo
+    também não o abre) se tenta a cada pergunta; sem ``inotify``, sempre True."""
 
     def __init__(self, *, libc: Any = None, ler: Callable[[int, int], bytes] = os.read) -> None:
         self._libc = libc
@@ -155,7 +147,6 @@ class VigiaDosNos:
         self._olhados: dict[str, tuple[int, int]] = {}
 
     def mexeram(self, alvos: dict[int, str]) -> bool:
-        """True quando a resposta guardada para ``alvos`` (``{inode: caminho}``) caducou."""
         if not self._ligar():
             return True
         mexeu = self._drenar()
@@ -186,7 +177,6 @@ class VigiaDosNos:
         return self._fd >= 0
 
     def _drenar(self) -> bool:
-        """Lê a fila do kernel; True se alguém abriu ou fechou um nó, ou se a fila estourou."""
         mexeu = False
         while True:
             try:
@@ -206,14 +196,9 @@ class VigiaDosNos:
 
 
 class QuemSeguraOsPads:
-    """A `varredura_dos_pads` que só varre o ``/proc`` quando algo muda nos nós dos pads.
-
-    Muda: o conjunto de nós (o controle que entra ou sai, o pad que renasce), um processo que
-    abre ou fecha um nó (o jogo que pega o controle e o que sai, pelo `VigiaDosNos`) e a
-    varredura que não chegou ao fim. Fora disso devolve a resposta guardada, sem tocar no
-    ``/proc``: varrer os descritores de todo processo a cada tique prendia o GIL do laço que
-    entrega a entrada ao jogo (06/12/2026: 23 mil descritores, ~50 ms a cada 2 s).
-    """
+    """A `varredura_dos_pads` só quando os nós dos pads mudam, alguém abre ou fecha um deles ou
+    a varredura anterior não chegou ao fim; fora disso, a resposta guardada (06/12/2026: varrer
+    23 mil descritores a cada 2 s prendia o GIL do laço da entrada)."""
 
     def __init__(self, vigia: VigiaDosNos | None = None) -> None:
         self._vigia = vigia if vigia is not None else VigiaDosNos()
