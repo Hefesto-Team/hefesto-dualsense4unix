@@ -50,6 +50,7 @@ if __name__ != "__main__":
     from hefesto_dualsense4unix.interface import mesa_viva, pacotes
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
+from hefesto_dualsense4unix.core.o_dono_do_evento import RAIZ_DAS_ENTRADAS  # noqa: E402
 from hefesto_dualsense4unix.core.sysfs_leds import norm_mac  # noqa: E402
 from hefesto_dualsense4unix.interface.janela import (  # noqa: E402
     TETO_DO_RELATO,
@@ -67,9 +68,11 @@ ABAS_COM_O_APARELHO_VIVO: frozenset[str] = frozenset({
     "mapa-do-controle.html", "janela-do-modo-imersao.html",
 })
 
-ABAS_COM_OS_EXTERNOS: frozenset[str] = frozenset({"01-jogar.html", "08-conexoes.html"})
+ABAS_COM_AS_ENTRADAS: frozenset[str] = ABAS_COM_O_APARELHO_VIVO | {"02-controles.html"}
 
-RAIZ_DAS_ENTRADAS = "/dev/input"
+ABAS_COM_A_SAUDE: frozenset[str] = frozenset({"05-vibracao.html", "08-conexoes.html"})
+
+ABAS_COM_OS_EXTERNOS: frozenset[str] = frozenset({"01-jogar.html", "08-conexoes.html"})
 
 ESPERA_DO_HOTPLUG_MS = 300
 
@@ -2058,7 +2061,9 @@ class LeitorDoEstado:
         declarar_foco: Callable[[bool], Any] | None = None,
         avisar: Callable[[], Any] | None = None,
     ) -> None:
-        self._ler = ler if ler is not None else mesa_viva.estado_do_daemon
+        self._ler = ler if ler is not None else self._ler_o_pedido
+        self._pedido: dict[str, bool] = {}
+        self._esquecer_a_resposta = False
         self._avisar = avisar
         self._declarar_foco = (declarar_foco if declarar_foco is not None
                                else _declarar_o_foco)
@@ -2111,6 +2116,21 @@ class LeitorDoEstado:
         with self._trava:
             return self._intervalo
 
+    def definir_pedido(self, pedido: dict[str, bool]) -> None:
+        """As partes do estado que a aba mostra (O-ESTADO-QUE-A-ABA-PEDE-01); o pedido novo lê já."""
+        with self._trava:
+            mudou, self._pedido = pedido != self._pedido, dict(pedido)
+            self._esquecer_a_resposta = self._esquecer_a_resposta or mudou
+        if mudou:
+            self._pulso.set()
+
+    def pedido(self) -> dict[str, bool]:
+        with self._trava:
+            return dict(self._pedido)
+
+    def _ler_o_pedido(self) -> dict[str, Any]:
+        return mesa_viva.estado_do_daemon(params=self.pedido())
+
     def ler_ja(self) -> None:
         """O fio lê já, fora da cadência: o gesto que voltou mostra o estado novo na hora."""
         self._pulso.set()
@@ -2144,6 +2164,8 @@ class LeitorDoEstado:
 
     def retomar(self) -> None:
         """A janela voltou: o fio acorda, lê já e volta à cadência do tique."""
+        with self._trava:
+            self._esquecer_a_resposta = True
         self._a_vista.set()
         self._acordar.set()
 
@@ -2159,8 +2181,10 @@ class LeitorDoEstado:
         else:
             self._declarar(st)
             with self._trava:
-                self._estado, self._erro = st, None
-                self._geracao += 1
+                igual = (not self._esquecer_a_resposta and self._erro is None
+                         and self._estado is not None and st == self._estado)
+                self._estado, self._erro, self._esquecer_a_resposta = st, None, False
+                self._geracao += 0 if igual else 1
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
 
     def _declarar(self, st: Any) -> None:
@@ -2733,7 +2757,7 @@ class Piloto:
                 if leitor is not None:
                     leitor.ler_ja()
                 if pagina in ABAS_COM_OS_EXTERNOS:
-                    GLib.idle_add(lambda: self._pedir_os_externos("gesto") and False)
+                    GLib.idle_add(self._pedir_os_externos_no_laco, "gesto")
                 certo: bool | None = (None if so_armou or demorou
                                       else desta_vez[0] == "aplicou")
                 GLib.idle_add(lambda v=voo, c=certo: pousar_o_pedido(self, pedido, v, c))
@@ -3162,12 +3186,8 @@ class Piloto:
         return ctx, para_pref
 
     def _pedir_os_externos(self, motivo: str) -> None:
-        """Pede `controller.list {external: true}` num fio, só depois do evento — OS-EXTERNOS-SO-NO-HOTPLUG-01.
-
-        Os eventos (`motivo`): a aba que mostra os externos abriu, um nó nasceu ou saiu de
-        `/dev/input`, a Steam mudou no estado, um gesto na aba. Fora das abas que os mostram, nada;
-        com a janela parada, o pedido se guarda para a volta. Um pedido no ar por vez: o evento
-        que chega com outro no ar pede de novo quando ele voltar."""
+        """`controller.list {external: true}` num fio, depois do evento (a aba, o nó, a Steam, o
+        gesto) e só nas abas que os mostram; parada ou com um pedido no ar, guarda para depois."""
         if self.pagina not in ABAS_COM_OS_EXTERNOS:
             return
         if self._escondida or self._externos_no_ar:
@@ -3189,7 +3209,7 @@ class Piloto:
             finally:
                 self._externos_no_ar = False
                 if self._externos_sujos:
-                    GLib.idle_add(lambda: self._pedir_os_externos("de novo") and False)
+                    GLib.idle_add(self._pedir_os_externos_no_laco, "de novo")
             self._externos_no_diario.voltou()
             from hefesto_dualsense4unix.app.actions.home_actions import externos_na_mesa
 
@@ -3198,6 +3218,10 @@ class Piloto:
                 None, bruto if isinstance(bruto, list) else ())
 
         pacotes.fios.soltar(f"hefesto-externos-{motivo}", perguntar)
+
+    def _pedir_os_externos_no_laco(self, motivo: str) -> bool:
+        self._pedir_os_externos(motivo)
+        return False
 
     def _vigiar_as_entradas(self) -> None:
         """O inotify de `/dev/input` (o molde da bandeja): nó `event*`/`js*` que nasce ou sai."""
@@ -3329,6 +3353,9 @@ class Piloto:
         leitor = getattr(self, "_estado_vivo", None)
         if leitor is not None:
             leitor.definir_intervalo(TIQUE_MS / 1000.0 if viva else _segundos_do_tique_lento())
+            definir_pedido = getattr(leitor, "definir_pedido", None)
+            if definir_pedido is not None:
+                definir_pedido(o_pedido_da_aba(self.pagina, viva))
         devida = a_carga_e_devida(self, viva, geracao != getattr(self, "_geracao_vista", 0))
         if devida or getattr(self, "_para_pref_de_agora", None) is None:
             try:
@@ -4297,6 +4324,13 @@ def _esquecer_a_pintura(piloto: Any) -> None:
     montagem = getattr(piloto, "_montagem", None)
     if montagem is not None:
         montagem.esquecer()
+
+
+def o_pedido_da_aba(pagina: str, viva: bool) -> dict[str, bool]:
+    """O que a aba pede ao `daemon.state_full`: as entradas onde se pintam (ou com a Navegação Interna
+    andando), a saúde do rádio onde se lê, e nunca os contadores."""
+    return {"entradas": viva or pagina in ABAS_COM_AS_ENTRADAS,
+            "saude": pagina in ABAS_COM_A_SAUDE, "contadores": False}
 
 
 def _a_steam_mudou(piloto: Any, st: dict[str, Any]) -> None:

@@ -68,8 +68,9 @@ METODO = "daemon.state_full"
 class DaemonMudo(Exception):
     """O daemon não respondeu. NÃO é o mesmo que mesa vazia."""
 
-def estado_do_daemon(*, timeout: float = 2.0) -> dict[str, Any]:
-    """O `state_full` de agora, ou :class:`DaemonMudo`.
+def estado_do_daemon(*, timeout: float = 2.0,
+                     params: dict[str, Any] | None = None) -> dict[str, Any]:
+    """O `state_full` de agora (com as partes de `params`), ou :class:`DaemonMudo`.
 
     Os DOIS estados são diferentes e a tela os separa: daemon calado ("não sei
     quem está na mesa") e daemon vivo com mesa vazia ("sei, e não há ninguém").
@@ -83,7 +84,7 @@ def estado_do_daemon(*, timeout: float = 2.0) -> dict[str, Any]:
     except OSError as erro:
         raise DaemonMudo(str(erro)) from erro
     try:
-        pedido = {"jsonrpc": "2.0", "id": 1, "method": METODO, "params": {}}
+        pedido = {"jsonrpc": "2.0", "id": 1, "method": METODO, "params": dict(params or {})}
         sock.sendall((json.dumps(pedido) + "\n").encode())
         buf = b""
         while not buf.endswith(b"\n"):
