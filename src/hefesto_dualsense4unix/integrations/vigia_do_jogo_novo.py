@@ -1,13 +1,10 @@
 """O jogo novo recebe as configurações quando a Steam fecha.
 
-O guarda acordava em `PathChanged=…/userdata`, que não é recursivo: o
-`localconfig.vdf` mora dois níveis abaixo e a Steam o regrava ali, então o gatilho
-nunca disparava e só o relógio de 30 min rodava. Este módulo escreve o drop-in com
-o `localconfig.vdf` de cada conta, que a Steam regrava ao fechar, e guarda o
-interruptor `aplicar_a_cada_jogo_novo`. O `steamapps` fica de fora (06/12/2026): com
-a Steam aberta todo passo do guarda adia, e um manifesto regravado em laço acordava
-o guarda duas vezes por minuto durante o jogo inteiro, sem trabalho nenhum a fazer.
-100% stdlib: o guarda o roda com o `python3` do sistema.
+O guarda acordava em `PathChanged=…/userdata`, que não é recursivo: o `localconfig.vdf` mora
+dois níveis abaixo. Este módulo escreve o drop-in com o `localconfig.vdf` de cada conta, que a
+Steam regrava ao fechar, e guarda o interruptor `aplicar_a_cada_jogo_novo`. O `steamapps` fica
+de fora (06/12/2026): com a Steam aberta todo passo adia, e um manifesto regravado em laço
+acordava o guarda duas vezes por minuto. 100% stdlib: o guarda o roda com o `python3` do sistema.
 """
 from __future__ import annotations
 
