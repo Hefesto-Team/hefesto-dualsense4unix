@@ -35,6 +35,7 @@ class _Daemon:
         self.caminho = os.path.join(self.pasta, "s")
         self.aceitas = 0
         self.metodos: list[str] = []
+        self.params: list[dict[str, Any]] = []
         self.estado: dict[str, Any] = dict(TRAVADA)
         self._fechar_depois_de = fechar_depois_de
         self._srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -58,6 +59,7 @@ class _Daemon:
             for linha in arq:
                 pedido = json.loads(linha)
                 self.metodos.append(pedido["method"])
+                self.params.append(pedido.get("params"))
                 resultado = self.estado if pedido["method"] == "daemon.state_full" else {
                     "toques": {}}
                 conn.sendall((json.dumps({"jsonrpc": "2.0", "id": pedido["id"],
@@ -105,6 +107,19 @@ def test_dez_leituras_uma_conexao(daemon: _Daemon) -> None:
     assert daemon.aceitas == 1, f"dez leituras abriram {daemon.aceitas} conexões"
     assert daemon.metodos.count("daemon.state_full") == 10
     assert "navegacao.foco" in daemon.metodos, "o foco não foi pelo canal"
+
+
+def test_o_pedido_da_aba_vai_no_fio(daemon: _Daemon) -> None:
+    """O-ESTADO-QUE-A-ABA-PEDE-01 do lado do fio: o pedido da aba chega ao serviço no `params`."""
+    hv = _hv()
+    leitor = hv.LeitorDoEstado()
+    pedido = {"entradas": False, "saude": True, "contadores": False}
+    leitor.definir_pedido(pedido)
+    leitor._uma_leitura()
+    leitor._canal.fechar()
+    estados = [p for m, p in zip(daemon.metodos, daemon.params, strict=True)
+               if m == "daemon.state_full"]
+    assert estados == [pedido], f"o serviço recebeu {estados}"
 
 
 def test_o_daemon_que_reinicia_reconecta_uma_vez(monkeypatch: pytest.MonkeyPatch) -> None:

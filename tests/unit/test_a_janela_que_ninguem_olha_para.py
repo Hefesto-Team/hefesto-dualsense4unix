@@ -223,3 +223,43 @@ def test_o_leitor_parado_nao_tem_prazo() -> None:
         assert contagem[0] == 1, f"o leitor pausado leu {contagem[0]} vezes"
     finally:
         leitor.parar()
+
+
+class _JanelaComFoco:
+    """A `Gtk.Window` de mentira: guarda quem se ligou a cada sinal e o foco de agora."""
+
+    def __init__(self, ativa: bool) -> None:
+        self.ativa = ativa
+        self.ligados: dict[str, list[Any]] = {}
+
+    def is_active(self) -> bool:
+        return self.ativa
+
+    def connect(self, sinal: str, fn: Any) -> int:
+        self.ligados.setdefault(sinal, []).append(fn)
+        return len(self.ligados[sinal])
+
+    def mudar(self, ativa: bool) -> None:
+        self.ativa = ativa
+        for fn in self.ligados.get("notify::is-active", []):
+            fn(self, None)
+
+
+def test_o_foco_de_verdade_chega_pelo_notify_is_active(sem_largada: list[str]) -> None:
+    """A porta que o `Piloto.__init__` usa: o `notify::is-active` da janela de quem usa para e
+    volta a janela. A mordida: sem a ligação do sinal, a janela nunca para."""
+    leitor = SimpleNamespace(pausar=lambda: None, retomar=lambda: None,
+                             ultimo=lambda: (None, None, 0), definir_ativa=lambda _a: None)
+    piloto = _piloto(leitor)
+    piloto.tela = SimpleNamespace(oculta=False, janela=None)
+    janela = _JanelaComFoco(ativa=True)
+    piloto.tela.janela = janela
+    args = SimpleNamespace(oculta=False, na_frente=False, conta_tamanho=0, conta_mutacoes=0,
+                           prova_clique="", prova_no_aparelho=False, prova_de_mockup=False)
+    piloto._ligar_o_foco(args, janela)
+    assert not piloto._escondida, "a janela que nasce com foco parou"
+    janela.mudar(False)
+    assert piloto._escondida, "o foco que saiu pelo notify::is-active não parou a janela"
+    assert sem_largada == ["largou"], "a janela que perdeu o foco não largou o teste"
+    janela.mudar(True)
+    assert not piloto._escondida, "o foco que voltou pelo notify::is-active não acordou a janela"

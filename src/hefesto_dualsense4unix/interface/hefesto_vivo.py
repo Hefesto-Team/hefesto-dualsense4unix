@@ -2606,16 +2606,7 @@ class Piloto:
         self._leiaute_no_ar = False
         self._atos_pendentes: list[navegacao_interna.Ato] = []
         self._com_molduras = False
-        janela = getattr(self.tela, "janela", None)
-        self._vista = AVistaDaJanela(mudou=self._a_vista_mudou,
-                                     com_foco=a_janela_para_sem_foco(args, self.tela))
-        if getattr(args, "na_frente", False):
-            self._estado_vivo.definir_ativa(True)
-        elif janela is not None and hasattr(janela, "is_active"):
-            janela.connect("notify::is-active", self._o_foco_mudou)
-            self._o_foco_mudou(janela, None)
-        if self._vista.parada:
-            self._a_vista_mudou()
+        self._ligar_o_foco(args, getattr(self.tela, "janela", None))
 
         ponte.escolher_arquivo = self._escolher_arquivo
         ponte.salvar_arquivo = self._salvar_arquivo
@@ -2811,6 +2802,18 @@ class Piloto:
             if pedido is not None:
                 no_ar.pop(pedido, None)
             raise
+
+    def _ligar_o_foco(self, args: Any, janela: Any) -> None:
+        """O `notify::is-active` da janela para e acorda a janela (A-JANELA-QUE-NINGUEM-OLHA-PARA-01)."""
+        self._vista = AVistaDaJanela(mudou=self._a_vista_mudou,
+                                     com_foco=a_janela_para_sem_foco(args, self.tela))
+        if getattr(args, "na_frente", False):
+            self._estado_vivo.definir_ativa(True)
+        elif janela is not None and hasattr(janela, "is_active"):
+            janela.connect("notify::is-active", self._o_foco_mudou)
+            self._o_foco_mudou(janela, None)
+        if self._vista.parada:
+            self._a_vista_mudou()
 
     def _o_foco_mudou(self, janela: Any, _prop: Any) -> None:
         """O `notify::is-active`: a Navegação Interna e quem decide se a janela trabalha."""
@@ -3250,9 +3253,7 @@ class Piloto:
                 self._externos_no_diario.falhou(e)
                 return
             finally:
-                self._externos_no_ar = False
-                if self._externos_sujos:
-                    GLib.idle_add(self._pedir_os_externos_no_laco, "de novo")
+                GLib.idle_add(self._os_externos_voltaram)
             self._externos_no_diario.voltou()
             from hefesto_dualsense4unix.app.actions.home_actions import externos_na_mesa
 
@@ -3261,6 +3262,13 @@ class Piloto:
                 None, bruto if isinstance(bruto, list) else ())
 
         pacotes.fios.soltar(f"hefesto-externos-{motivo}", perguntar)
+
+    def _os_externos_voltaram(self) -> bool:
+        """No laço do GTK, que é quem marca o sujo: o evento que chegou com o pedido no ar pede de novo."""
+        self._externos_no_ar = False
+        if self._externos_sujos:
+            self._pedir_os_externos("de novo")
+        return False
 
     def _pedir_os_externos_no_laco(self, motivo: str) -> bool:
         self._pedir_os_externos(motivo)

@@ -64,6 +64,7 @@ class _Estado:
         self.passo = 0
         self.fixo: dict[str, Any] | None = None
         self.atraso_s = 0.0
+        self.pedidos: list[dict[str, Any]] = []
         self._trava = threading.Lock()
 
     def __call__(self, *_a: Any, **_k: Any) -> dict[str, Any]:
@@ -71,6 +72,7 @@ class _Estado:
             time.sleep(self.atraso_s)
         with self._trava:
             self.leituras += 1
+            self.pedidos.append(dict(_k.get("params") or {}))
             self.passo += 1
             i = self.passo
         if self.fixo is not None:
