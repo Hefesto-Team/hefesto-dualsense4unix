@@ -23,6 +23,7 @@ from pathlib import Path
 from types import FrameType
 from typing import Any, TextIO, TypeVar
 
+from hefesto_dualsense4unix.core.formas_do_endereco import mascarar
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir, state_dir
@@ -38,7 +39,6 @@ TETO_DAS_PILHAS_BYTES = 256 * 1024
 TETO_DE_NOMES = 32
 LINHAS_DA_PILHA = 6
 ARQUIVO_DAS_PILHAS = "vigia-do-laco.pilhas"
-PASTA_DAS_PILHAS = "pilhas"
 ARQUIVO_DOS_NUMEROS = "vigia-do-laco.json"
 SEM_AMOSTRA = "sem_amostra"
 DEMAIS_NOMES = "outras"
@@ -128,7 +128,7 @@ def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
 
 def caminho_das_pilhas(*, ensure: bool = False) -> Path:
     """Onde a pilha da parada fica: no disco do usuário, nunca no ``/run`` que o reinício apaga."""
-    pasta = state_dir(ensure=ensure) / PASTA_DAS_PILHAS
+    pasta = state_dir(ensure=ensure) / "pilhas"
     if ensure:
         pasta.mkdir(mode=0o700, exist_ok=True)
     return pasta / ARQUIVO_DAS_PILHAS
@@ -327,9 +327,9 @@ class VigiaDoLaco:
         saida = self._saida
         if saida is not None:
             with contextlib.suppress(OSError, ValueError):
-                saida.write("".join(
+                saida.write(mascarar("".join(
                     [f"# o laço parou às {hora} pid={os.getpid()} tarefa={tarefa}\n"]
-                    + [f"#   {linha}\n" for linha in pilha]))
+                    + [f"#   {linha}\n" for linha in pilha])))
                 saida.flush()
         self._avisar("laco_parado", segundos=round(idade, 1), hora=hora, tarefa=tarefa,
                      onde=onde, pilha=pilha)
