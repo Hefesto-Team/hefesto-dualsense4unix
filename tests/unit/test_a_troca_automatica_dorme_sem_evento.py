@@ -40,6 +40,11 @@ from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
 
 
+TETO_S = 0.3
+"""O aviso acorda em ms; o teto folga para a máquina carregada, longe dos 2 s da sondagem e dos
+30 s da rede."""
+
+
 class _Despertar:
     """O backend de mentira: um `socketpair` que avisa, e o `drenar` que consome o aviso."""
 
@@ -130,7 +135,7 @@ async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(
     despertar.avisar()
     t0 = time.monotonic()
     gasto = await _ate(lambda: len(leituras) == 2, 1.0)
-    assert len(leituras) == 2 and gasto < 0.1, f"o aviso leu em {gasto * 1000:.0f} ms"
+    assert len(leituras) == 2 and gasto < TETO_S, f"o aviso leu em {gasto * 1000:.0f} ms"
     assert leituras[1] >= t0
     await _parar(sw)
 
@@ -158,7 +163,7 @@ async def test_a_janela_do_jogo_troca_o_perfil_no_aviso_mais_o_debounce(perfis: 
     despertar.avisar()
     gasto = await _ate(lambda: sw._current_profile == "doom", 2.0)
     await _parar(sw)
-    assert sw._current_profile == "doom" and gasto < 0.3 + 0.1, f"{gasto * 1000:.0f} ms"
+    assert sw._current_profile == "doom" and gasto < 0.3 + TETO_S, f"{gasto * 1000:.0f} ms"
 
 
 def test_o_debounce_de_saida_vira_o_prazo_da_espera(perfis: Path) -> None:
@@ -191,15 +196,15 @@ async def test_o_perfil_gravado_e_a_escolha_acordam_sem_evento_de_janela(
         save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]),
                              priority=10))
         gasto = await _ate(lambda: sw._current_profile == "quake", 1.0)
-        assert sw._current_profile == "quake" and gasto < 0.1, f"{gasto * 1000:.0f} ms"
+        assert sw._current_profile == "quake" and gasto < TETO_S, f"{gasto * 1000:.0f} ms"
         antes = len(leituras)
         session.save_last_profile("pessoal")
         gasto = await _ate(lambda: len(leituras) > antes, 1.0)
-        assert len(leituras) > antes and gasto < 0.1, "a escolha gravada não acordou"
+        assert len(leituras) > antes and gasto < TETO_S, "a escolha gravada não acordou"
         antes = len(leituras)
         jd._mexeu()
         gasto = await _ate(lambda: len(leituras) > antes, 1.0)
-        assert len(leituras) > antes and gasto < 0.1, "a biblioteca que mudou não acordou"
+        assert len(leituras) > antes and gasto < TETO_S, "a biblioteca que mudou não acordou"
         await _parar(sw)
     finally:
         loop.remove_reader(dono.descritor)
@@ -331,7 +336,7 @@ async def test_o_dono_que_arma_depois_da_subida_liga_as_pastas(
         save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]),
                              priority=10))
         gasto = await _ate(lambda: sw._current_profile == "quake", 1.0)
-        assert sw._current_profile == "quake" and gasto < 0.1, (
+        assert sw._current_profile == "quake" and gasto < TETO_S, (
             f"o perfil gravado depois do dono armado não acordou ({gasto * 1000:.0f} ms)")
         await _parar(sw)
     finally:
