@@ -52,7 +52,12 @@ from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.daemon import caderno_do_tique as ct
 from hefesto_dualsense4unix.daemon.caderno_do_tique import CadernoDoTique, no_caderno
-from hefesto_dualsense4unix.daemon.lifecycle import ADIADO_LOCK_MANUAL, Daemon, DaemonConfig
+from hefesto_dualsense4unix.daemon.lifecycle import (
+    ADIADO_LOCK_MANUAL,
+    PERIODO_DA_PREFERENCIA_DO_PAD_S,
+    Daemon,
+    DaemonConfig,
+)
 from hefesto_dualsense4unix.daemon.subsystems import luz_animada as la
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.daemon.subsystems.eventos_do_perfil import (
@@ -67,6 +72,7 @@ from hefesto_dualsense4unix.profiles.manager import ligar_o_freestyle
 from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
+from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 from tests.unit.test_o_jogo_seguinte_veste_a_propria_roupa import _Pad
 
 DORME_S = 2.0
@@ -274,6 +280,10 @@ async def test_o_tique_nao_cai_com_cada_leitor_dormindo(
             dublar.setattr(dono, nome, lento)
             if leitor in _RELIDOS_PELA_PASTA:
                 loader.save_profile(Profile(name="Mexido", match=MatchCriteria(window_class=["x"])))
+            if leitor == "preferência do pad":
+                pasta = config_dir(ensure=True)
+                threading.Timer(PERIODO_DA_PREFERENCIA_DO_PAD_S + 0.5, lambda: (
+                    pasta / "mexido.txt").write_text("x", encoding="utf-8")).start()
 
         _vistos, tiques = await _rodar(
             daemon, 1.0, 4.5 if leitor == "preferência do pad" else 2.5, ao_subir=subir)
