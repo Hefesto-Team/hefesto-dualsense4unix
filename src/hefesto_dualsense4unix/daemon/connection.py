@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from hefesto_dualsense4unix.core import escritor_cru as _escritor_cru
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core import relogio_da_conexao as _relogio
 from hefesto_dualsense4unix.core.escritor_cru import (
@@ -864,6 +865,9 @@ async def reconnect_loop(
         registrar_gatilho_da_lightbar(daemon)
         registrar_a_chegada(daemon)
         desfazer_o_sino = _armar_o_sino(daemon)
+        olhar_da_steam = vigia_dos_nos()
+        if olhar_da_steam is not None:
+            _escritor_cru.ligar_a_memoria_da_steam(olhar_da_steam)
         watch.poll()
         if nos is not None:
             nos.poll()
@@ -1182,12 +1186,33 @@ def armar_gatilho_da_cor_por_numeracao(daemon: DaemonProtocol) -> bool:
     return True
 
 
+def vigia_dos_nos() -> Any:
+    """Um ``VigiaDosNos`` novo (o ``inotify`` de quem abre ou fecha o nó), um por freguês: o
+    ``mexeram`` esvazia o descritor. Sem o dono do evento armado (sem ``inotify``), None, e o
+    freguês fica no relógio (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01)."""
+    if _ode.dono_armado() is None:
+        return None
+    from hefesto_dualsense4unix.integrations.quem_segura_o_pad import VigiaDosNos
+
+    return VigiaDosNos()
+
+
+def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:
+    """As contas de `escritor_cru.CONTAGEM` no store, que o estado inteiro do serviço publica."""
+    store = getattr(daemon, "store", None)
+    if store is None:
+        return
+    for nome in ("varreduras", "varreduras_da_steam"):
+        chave = f"escritor_cru.{nome}"
+        store.bump(chave, _escritor_cru.CONTAGEM[nome] - store.counter(chave))
+
+
 def sentinela_de_escritor_cru_de(daemon: DaemonProtocol) -> SentinelaDeEscritorCru:
     """O `SentinelaDeEscritorCru` DESTE daemon, criado na primeira consulta."""
     sentinela = getattr(daemon, "_sentinela_de_escritor_cru", None)
     if isinstance(sentinela, SentinelaDeEscritorCru):
         return sentinela
-    sentinela = SentinelaDeEscritorCru()
+    sentinela = SentinelaDeEscritorCru(vigia=vigia_dos_nos())
     with contextlib.suppress(Exception):
         daemon._sentinela_de_escritor_cru = sentinela
     return sentinela
@@ -1293,7 +1318,7 @@ def vigia_do_sequestro_de(daemon: DaemonProtocol) -> VigiaDoSequestro:
     vigia = getattr(daemon, "_vigia_do_sequestro", None)
     if isinstance(vigia, VigiaDoSequestro):
         return vigia
-    vigia = VigiaDoSequestro()
+    vigia = VigiaDoSequestro(vigia=vigia_dos_nos())
     with contextlib.suppress(Exception):
         daemon._vigia_do_sequestro = vigia
     return vigia
@@ -1336,6 +1361,7 @@ async def vigiar_o_sequestro(
     se varre nem se reescreve; fora do Nativo, a próxima varredura retoma.
     """
     vigia = vigia_do_sequestro_de(daemon)
+    _publicar_as_varreduras(daemon)
     nos_por_uniq: dict[str, str] = {}
     mapear = getattr(daemon.controller, "nos_hidraw_por_uniq", None)
     if callable(mapear) and not _modo_nativo(daemon):
