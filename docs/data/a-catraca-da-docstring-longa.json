@@ -376,10 +376,10 @@
       "universo": 233
     },
     "docstring-longa-testes": {
-      "data": "2026-12-05",
+      "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 35006,
+      "piso": 34991,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -555,7 +555,6 @@
         "unit/test_a_funcao_do_teclado_ganha_o_sempre.py": 12,
         "unit/test_a_gestao_segue_o_jogador.py": 51,
         "unit/test_a_graca_do_jogo_nao_joga_fora_o_primeiro_efeito.py": 16,
-        "unit/test_a_guarda_da_steam_nao_dispara_em_rajada.py": 15,
         "unit/test_a_guarda_do_editor_acha_o_ajuste_de_cada_controle.py": 12,
         "unit/test_a_haptica_de_200_vira_100_sem_perder_forca.py": 11,
         "unit/test_a_haptica_do_radio_se_converte_sem_pesar_na_ponte.py": 16,
@@ -1647,7 +1646,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2987
+      "universo": 2992
     }
   }
 }
