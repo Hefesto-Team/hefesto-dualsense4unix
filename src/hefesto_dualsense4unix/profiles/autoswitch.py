@@ -317,14 +317,12 @@ class AutoSwitcher:
             laco.call_soon_threadsafe(acordou.set)
 
     def _ouvir_a_biblioteca(self) -> list[Callable[[], None]]:
-        """A biblioteca que muda acorda (o perfil de jogo desinstalado sai)."""
         from hefesto_dualsense4unix.profiles.jogo_desinstalado import ao_mexer_na_biblioteca
 
         return [ao_mexer_na_biblioteca(self.acordar)]
 
     def _ouvir_as_pastas(self) -> bool:
-        """Liga as pastas das entradas do `_tick` ao `acordar` a cada dono novo (o serviço sobe a
-        troca antes de a volta da conexão armá-lo); False = sem dono, e a espera é a da sondagem."""
+        """As pastas do `_tick` acordam, religadas a cada dono novo; False = sem dono (sonda)."""
         dono = _ode.dono_armado()
         if dono is not None and self._ouvidas is not None and self._ouvidas[0] == dono.epoca:
             return True
