@@ -243,6 +243,7 @@ _OS_LEITORES: dict[str, tuple[Any, str]] = {
     "exclusão do autoswitch": (lista_de_exclusao, "contem"),
 }
 _LIDOS_NA_SUBIDA = {"exclusão do autoswitch"}
+_RELIDOS_PELA_PASTA = {"perfil", "computador"}
 
 
 @pytest.mark.asyncio
@@ -269,9 +270,13 @@ async def test_o_tique_nao_cai_com_cada_leitor_dormindo(
     with pytest.MonkeyPatch.context() as dublar:
         if leitor in _LIDOS_NA_SUBIDA:
             dublar.setattr(dono, nome, lento)
+        def subir() -> None:
+            dublar.setattr(dono, nome, lento)
+            if leitor in _RELIDOS_PELA_PASTA:
+                loader.save_profile(Profile(name="Mexido", match=MatchCriteria(window_class=["x"])))
+
         _vistos, tiques = await _rodar(
-            daemon, 1.0, 4.5 if leitor == "preferência do pad" else 2.5,
-            ao_subir=lambda: dublar.setattr(dono, nome, lento))
+            daemon, 1.0, 4.5 if leitor == "preferência do pad" else 2.5, ao_subir=subir)
 
     assert fios, f"{leitor} não dormiu: a régua não mediu essa porta"
     assert [f for f in fios if f.startswith(threading.main_thread().name)] == []

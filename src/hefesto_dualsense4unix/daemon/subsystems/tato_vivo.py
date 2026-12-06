@@ -2907,10 +2907,12 @@ def receita_ativa(daemon: Any) -> Receita:
     nome não tem arquivo com o slug dele, cai no `load_profile` UMA vez por nome
     (A-RECEITA-DO-TATO-SE-LE-SEM-SEMEAR-NEM-VARRER-01). No laço, vale o que o caderno do tique leu.
     """
+    from hefesto_dualsense4unix.profiles.loader import pastas_do_perfil_que_vale
+
     nome = _nome_do_perfil_ativo(daemon)
     return cast("Receita", no_caderno(
         daemon, PORTA_DO_TATO, nome, partial(_ler_a_receita, nome),
-        periodo_s=RELEITURA_DA_RECEITA_S, vazio=DESLIGADA))
+        periodo_s=RELEITURA_DA_RECEITA_S, vazio=DESLIGADA, muda_com=pastas_do_perfil_que_vale()))
 
 
 def _ler_a_receita(nome: str) -> Receita:

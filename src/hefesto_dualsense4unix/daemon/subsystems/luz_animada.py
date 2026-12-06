@@ -518,10 +518,12 @@ def perfil_ativo(daemon: Any) -> Profile | None:
     (D-1610-O-TATO-LE-O-COMPUTADOR-SEM-PERFIL-ATIVO). O computador que nunca escolheu efeito dá
     um perfil sem efeito: a barra segue fixa. No laço, vale o que o caderno do tique leu.
     """
+    from hefesto_dualsense4unix.profiles.loader import pastas_do_perfil_que_vale
+
     nome = _nome_do_perfil(daemon)
     return cast("Profile | None", no_caderno(
         daemon, PORTA_DA_LUZ, nome, partial(_ler_o_perfil_ativo, nome),
-        periodo_s=RELEITURA_DO_PLANO_S))
+        periodo_s=RELEITURA_DO_PLANO_S, muda_com=pastas_do_perfil_que_vale()))
 
 
 def _nome_do_perfil(daemon: Any) -> str | None:

@@ -8,12 +8,15 @@ from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 from typing import Any
 
+from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
 TETO_DA_ESPERA_S = 1.0
+
+REDE_DA_PORTA_PELO_EVENTO_S = 30.0
 
 _TRAVA_DA_VISTA = threading.Lock()
 
@@ -46,6 +49,8 @@ class _Porta:
     lida_em: float = float("-inf")
     em_aberto: bool = True
     chegou: bool = False
+    muda_com: tuple[str, ...] = ()
+    ficha: tuple[object, ...] | None = None
 
 
 class CadernoDoTique:
@@ -66,6 +71,7 @@ class CadernoDoTique:
         self._avisos: dict[str, _Aviso] = {} if avisos is None else avisos
         self._portas: dict[str, _Porta] = {}
         self._acordar = threading.Event()
+        self._ouvidas: set[tuple[int, str]] = set()
         self._fio = threading.Thread(
             target=self._ler_sempre, name="hefesto-caderno-do-tique", daemon=True
         )
@@ -80,11 +86,12 @@ class CadernoDoTique:
 
     def resposta(
         self, porta: str, pergunta: Hashable, ler: Callable[[], Any], periodo_s: float, vazio: Any,
+        muda_com: tuple[str, ...] = (),
     ) -> Any:
         """A última resposta da `porta`, ou `vazio` antes da primeira."""
         atual = self._portas.get(porta)
         if atual is None:
-            self._portas[porta] = _Porta(pergunta, ler, periodo_s, vazio)
+            self._portas[porta] = _Porta(pergunta, ler, periodo_s, vazio, muda_com=muda_com)
             self._acordar.set()
             return vazio
         atual.ler = ler
@@ -106,9 +113,34 @@ class CadernoDoTique:
             self._acordar.clear()
             self._vigiar()
             for nome, porta in list(self._portas.items()):
-                if time.monotonic() - porta.lida_em >= porta.periodo_s:
-                    self._ler(nome, porta)
+                ficha = self._ficha(porta)
+                if self._vence(porta, ficha):
+                    self._ler(nome, porta, ficha)
             self._acordar.wait(self._a_espera())
+
+    def _ficha(self, porta: _Porta) -> tuple[object, ...] | None:
+        """A geração das pastas de que a porta depende, pelo dono do evento; None = o período."""
+        dono = _ode.dono_armado()
+        if dono is None or not porta.muda_com:
+            return None
+        for pasta in porta.muda_com:
+            if not dono.olhar_a_pasta(pasta):
+                return None
+            if (dono.epoca, pasta) not in self._ouvidas:
+                self._ouvidas.add((dono.epoca, pasta))
+                dono.ouvir_a_pasta(pasta, self._acordar.set)
+        return dono.ficha(*((pasta, _ode.NOMES) for pasta in porta.muda_com))
+
+    @staticmethod
+    def _periodo(porta: _Porta) -> float:
+        return REDE_DA_PORTA_PELO_EVENTO_S if porta.ficha is not None else porta.periodo_s
+
+    @staticmethod
+    def _vence(porta: _Porta, ficha: tuple[object, ...] | None) -> bool:
+        passou = time.monotonic() - porta.lida_em
+        if porta.em_aberto or (ficha is not None and ficha != porta.ficha):
+            return True
+        return passou >= (porta.periodo_s if ficha is None else REDE_DA_PORTA_PELO_EVENTO_S)
 
     def _vigiar(self) -> None:
         for aviso in list(self._avisos.values()):
@@ -119,11 +151,12 @@ class CadernoDoTique:
 
     def _a_espera(self) -> float:
         agora = time.monotonic()
-        faltam = [p.lida_em + p.periodo_s - agora for p in list(self._portas.values())]
+        faltam = [p.lida_em + self._periodo(p) - agora for p in list(self._portas.values())]
         return max(0.0, min([TETO_DA_ESPERA_S, *faltam]))
 
-    def _ler(self, nome: str, porta: _Porta) -> None:
+    def _ler(self, nome: str, porta: _Porta, ficha: tuple[object, ...] | None = None) -> None:
         pergunta, ler = porta.pergunta, porta.ler
+        porta.ficha = ficha
         try:
             resposta = ler()
         except Exception:
@@ -177,8 +210,10 @@ def no_caderno(
     *,
     periodo_s: float,
     vazio: Any = None,
+    muda_com: tuple[str, ...] = (),
 ) -> Any:
-    """A resposta da `porta` para o tique. Sem laço rodando não há entrada a segurar: lê na hora."""
+    """A resposta da `porta` para o tique (sem laço, lê na hora); com `muda_com` (as pastas de
+    `ler`) e o dono do evento armado, relê quando as pastas mudam e na rede de 30 s."""
     try:
         laco = asyncio.get_running_loop()
     except RuntimeError:
@@ -187,7 +222,7 @@ def no_caderno(
     if not (isinstance(caderno, CadernoDoTique) and caderno.atende_aqui()):
         caderno = CadernoDoTique(laco, _avisos_do(daemon))
         daemon._caderno_do_tique = caderno
-    return caderno.resposta(porta, pergunta, ler, periodo_s, vazio)
+    return caderno.resposta(porta, pergunta, ler, periodo_s, vazio, muda_com)
 
 
 def _avisos_do(daemon: Any) -> dict[str, _Aviso]:

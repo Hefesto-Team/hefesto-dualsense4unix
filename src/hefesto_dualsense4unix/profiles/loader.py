@@ -2732,8 +2732,15 @@ def load_profile(identifier: str) -> Profile:
     return _read_profile(_arquivo_para_carregar(identifier))
 
 
-def perfil_em_disco(identifier: str) -> Profile | None:
-    """O perfil que está NO ARQUIVO agora — sem semear, sem varrer, sem levantar."""
+def pastas_do_perfil_que_vale() -> tuple[str, ...]:
+    """As pastas de onde o perfil que vale se lê: os perfis e a configuração (o computador)."""
+    from hefesto_dualsense4unix.utils.xdg_paths import config_dir
+
+    return (str(profiles_dir()), str(config_dir()))
+
+
+def perfil_em_disco(identifier: str, *, copiar: bool = False) -> Profile | None:
+    """O perfil NO ARQUIVO agora, sem semear nem varrer; a instância guardada (só se lê)."""
     try:
         alvo = profiles_dir(ensure=True) / f"{slugify(identifier)}.json"
     except ValueError:
@@ -2742,7 +2749,8 @@ def perfil_em_disco(identifier: str) -> Profile | None:
         return None
     try:
         if _ode.armado() or _LEITURA_LIGADA_PELO_PROCESSO:
-            return _PERFIS_PELA_ASSINATURA.ler(alvo, trava=partial(_trava_da_leitura, alvo))
+            return _PERFIS_PELA_ASSINATURA.ler(
+                alvo, trava=partial(_trava_da_leitura, alvo), copiar=copiar)
         return _read_profile(alvo)
     except _PROFILE_DECODE_ERRORS as exc:
         _avisa_perfil_invalido(alvo, exc)
