@@ -81,7 +81,8 @@ def _medir(publicado: pathlib.Path, pagina: str, decisoes: int = 0) -> SimpleNam
     return SimpleNamespace(
         tiques=tiques, decididos=decidiu,
         leituras=(dentro[-1].leituras - dentro[0].leituras) / tiques,
-        montagens=feitas / tiques, montagens_por_decidido=feitas / max(decidiu, 1))
+        montagens=feitas / tiques, montagens_por_decidido=feitas / max(decidiu, 1),
+        pedido=fora.estado.pedidos[-1] if fora.estado.pedidos else None)
 
 
 def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
@@ -92,6 +93,9 @@ def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
         f"sem o aparelho vivo lê no tique lento")
     assert m.montagens <= TETO_SEM_O_APARELHO_VIVO, (
         f"a 05 montou o pacote {m.montagens:.2f} vez(es) por tique em {m.tiques} tiques")
+    assert m.pedido == {"entradas": False, "saude": True, "contadores": False}, (
+        f"a 05 pediu {m.pedido} ao serviço (O-ESTADO-QUE-A-ABA-PEDE-01): sem entradas, com a "
+        "saúde, sem os contadores")
 
 
 def test_a_aba_com_o_aparelho_vivo_le_a_cada_tique(publicado_de_hoje: pathlib.Path) -> None:
@@ -101,6 +105,9 @@ def test_a_aba_com_o_aparelho_vivo_le_a_cada_tique(publicado_de_hoje: pathlib.Pa
     assert m.montagens_por_decidido >= PISO_COM_O_APARELHO_VIVO, (
         f"a 03 montou {m.montagens_por_decidido:.2f} vez(es) por tique decidido "
         f"({m.decididos} decididos): a aba viva pede a carga a cada tique")
+    assert m.pedido == {"entradas": True, "saude": False, "contadores": False}, (
+        f"a 03 pediu {m.pedido} ao serviço (O-ESTADO-QUE-A-ABA-PEDE-01): as entradas, sem a "
+        "saúde, sem os contadores")
 
 
 def _leitor(hv: Any, intervalo: float) -> tuple[Any, list[float]]:
