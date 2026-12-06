@@ -522,7 +522,7 @@ def _volta_da_continua(
     return saida
 
 
-SEM_TIMBRE = SEM_OPINIAO | {"retro", "reservado"}
+SEM_TIMBRE = SEM_OPINIAO | {"retro"}
 SEM_CORPO = frozenset({"luta", "plataforma", "ritmo", "furtivo", "esportes"})
 SEM_GRAO = frozenset({"luta", "plataforma", "ritmo", "souls", "esportes"})
 CORPO_HZ = 40
@@ -542,12 +542,12 @@ def timbre_do_rumble(
     ``forma`` é a de :func:`forma_que_vale` do controle (a escolha dele ou a do estilo).
     """
     from hefesto_dualsense4unix.integrations import classe_do_rumble as classes
-    from hefesto_dualsense4unix.profiles.estilos_de_jogo import chave_do_catalogo
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE, chave_do_catalogo
 
     if not isinstance(estilo, str) or classe is None:
         return None
     chave = str(chave_do_catalogo(estilo))
-    if chave in SEM_TIMBRE or forma is None:
+    if chave in SEM_TIMBRE or getattr(POR_CHAVE.get(chave), "sem_timbre", False) or forma is None:
         return None
     if classe == classes.PERIODICO:
         return f"periodico:{onda}" if onda not in (None, classes.SENO) else None

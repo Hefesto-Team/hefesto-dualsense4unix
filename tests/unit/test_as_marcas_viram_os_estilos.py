@@ -1,10 +1,9 @@
-"""«Visual novel» e «Reservado» são estilos da lista, não marcas à parte — 20/10/2026.
+"""«Visual novel» é estilo da lista, não marca à parte — 20/10/2026.
 
-A AS-MARCAS-VISUAL-NOVEL-E-RESERVADO-SE-SOMAM-AO-ESTILO-01 (09/10) somava as duas ao estilo; o
-desenho de 12/10 as pôs na lista do estilo e nenhuma marca. Com as duas formas vivas, um perfil
-seria «FPS com marca Reservado» e «estilo Reservado» ao mesmo tempo, e cada leitor teria de escolher.
-Hoje `Profile.marcas` não existe: o perfil de fora que ainda o traz carrega, e a marca vira o
-estilo quando o perfil não tem um.
+A sprint de 09/10 somava as marcas ao estilo; o desenho de 12/10 as pôs na lista do estilo e
+nenhuma marca. Com as duas formas vivas, um perfil seria «FPS com marca Visual novel» e «estilo
+Visual novel» ao mesmo tempo. Hoje `Profile.marcas` não existe: o perfil de fora que ainda o traz
+carrega, a marca vira o estilo quando o perfil não tem um, e a de estilo de extensão cai (06/12).
 
 MORDIDAS: devolva o campo `marcas` ao `Profile` e a régua do esquema reprova; tire o validador
 `_a_marca_de_antes_vira_o_estilo` e o carregar do perfil antigo reprova; faça o editor da aba 10
@@ -17,7 +16,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
 
 
 from hefesto_dualsense4unix.app.actions import perfis_web
@@ -50,17 +48,17 @@ def test_o_perfil_nao_tem_o_campo_nem_o_modulo_das_marcas() -> None:
     assert quem_importa == [], f"alguém ainda cita o módulo das marcas: {quem_importa}"
 
 
-@pytest.mark.parametrize("marca", ["reservado", "visual_novel"])
-def test_a_marca_de_antes_vira_o_estilo_quando_o_perfil_nao_tem_um(marca: str) -> None:
+def test_a_marca_de_antes_vira_o_estilo_quando_o_perfil_nao_tem_um() -> None:
     """A prova da D-2010-A-MARCA-DE-ANTES-VIRA-O-ESTILO."""
-    perfil = Profile.model_validate(_de_fora(marcas=[marca]))
+    marca = "visual_novel"
+    perfil = Profile.model_validate(_de_fora(marcas=["que_saiu", marca]))
     assert perfil.estilo == marca
     assert estilos_de_jogo.POR_CHAVE[marca].rotulo
     assert "marcas" not in perfil.model_dump()
 
 
 def test_o_estilo_escrito_vence_e_a_marca_cai() -> None:
-    perfil = Profile.model_validate(_de_fora(estilo="fps", marcas=["reservado"]))
+    perfil = Profile.model_validate(_de_fora(estilo="fps", marcas=["visual_novel"]))
     assert perfil.estilo == "fps"
     assert "marcas" not in perfil.model_dump()
 
@@ -68,7 +66,7 @@ def test_o_estilo_escrito_vence_e_a_marca_cai() -> None:
 def test_a_marca_que_saiu_do_produto_nao_recusa_o_perfil() -> None:
     assert Profile.model_validate(_de_fora(marcas=["que_saiu"])).estilo is None
     assert Profile.model_validate(_de_fora(marcas=[["lista"], 3])).estilo is None
-    assert Profile.model_validate(_de_fora(marcas="reservado")).estilo is None
+    assert Profile.model_validate(_de_fora(marcas="visual_novel")).estilo is None
     assert Profile.model_validate(_de_fora(marcas=None)).estilo is None
 
 
@@ -106,7 +104,7 @@ def test_o_editor_da_aba_10_nao_manda_marcas_em_nenhum_gesto() -> None:
 
 
 def test_o_editor_mostra_o_estilo_novo_pelo_rotulo_da_lista() -> None:
-    for chave, rotulo in (("visual_novel", "Visual novel"), ("reservado", "Reservado")):
+    for chave, rotulo in (("visual_novel", "Visual novel"), ("point_and_click", "Point and click")):
         perfil = Profile.model_validate(_de_fora(estilo=chave))
         editor = perfis_web.pacote_da_aba([perfil], editado=perfil)["editor"]
         assert editor["estilo"] == rotulo

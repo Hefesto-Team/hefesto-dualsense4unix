@@ -51,7 +51,7 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(a10_perfis, "_ARMADO", None, raising=False)
     monkeypatch.setattr(a10_perfis, "_ARMADO_REBAIXAR", None, raising=False)
     monkeypatch.setattr("hefesto_dualsense4unix.mods.manifesto.estilos_pedidos",
-                        lambda *a, **kw: estilos_de_jogo.PEDIVEIS)
+                        lambda *a, **kw: frozenset())
 
 
 @pytest.fixture
@@ -105,15 +105,14 @@ def test_a_prioridade_saiu_da_pagina_e_a_faixa_segue_do_esquema() -> None:
 def test_o_select_oferece_o_que_o_motor_sabe_aplicar() -> None:
     """O CONJUNTO, e não uma contagem: uma receita nova não pode ficar fora.
 
-    O estilo que só uma extensão pede fica fora do desenho; o pacote o acrescenta com a extensão.
+    O estilo que uma extensão traz fica fora do desenho; o pacote o acrescenta com a extensão.
     """
     html = _ensaio()
     fora = [e.rotulo for e in estilos_de_jogo.estilos_a_vista()
             if f">{e.rotulo}</option>" not in html]
     assert not fora, f"o motor conhece e o `<select>` não oferece: {fora}"
-    sobra = [e.rotulo for e in estilos_de_jogo.ESTILOS
-             if e.chave in estilos_de_jogo.PEDIVEIS and f">{e.rotulo}</option>" in html]
-    assert not sobra, f"o desenho sem extensão oferece o que só a extensão pede: {sobra}"
+    assert not [e for e in estilos_de_jogo.ESTILOS if e.so_quando_pedido], (
+        "o catálogo de fábrica ganhou um estilo que só uma extensão traz")
 
 
 def test_o_estilo_grava_gatilho_vibracao_e_uma_cor_por_unidade(

@@ -194,7 +194,7 @@ def test_sem_as_pontes_do_daemon_o_estilo_nao_escreve_som() -> None:
 def test_os_outros_estilos_com_receita_nao_opinam_no_microfone() -> None:
     com_receita = [e for e in estilos_de_jogo.ESTILOS if e.receita_invisivel is not None]
     outros = [e for e in com_receita if e.chave != "terror"]
-    assert len(outros) == 16
+    assert len(outros) == 15
     for e in outros:
         assert e.receita_invisivel.microfone_ligado is None, e.chave
         mesa = Mesa()

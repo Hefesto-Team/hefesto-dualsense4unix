@@ -5,9 +5,9 @@ e que peça exige: sem appid embarcado, só com a peça no lugar (sem a peça o 
 peça») e só o que o wrapper aceita. O sinal pode ter curinga (`*_Data/Plugins/x86_64/X.dll`). A peça
 é um arquivo ao lado do executável, o próprio sinal (`@sinal`), a peça do Hefesto (`@hefesto`, a
 `xgameruntime.dll` no sha256 do `assets/gdk-runtime/pino.txt`) ou o GameInput do Hefesto
-(`@hefesto-gameinput`, complemento da peça GDK: conta com a xgameruntime no sha do pino e o
-`gameinput.dll` no sha do pino ou num dos anteriores que o pino ainda aceita, e sem ele o jogo abre
-como abria, sem falta no prontuário). 100% stdlib, como o prontuário.
+(`@hefesto-gameinput`: a xgameruntime e o `gameinput.dll` no sha do pino ou num anterior aceito;
+sem ele o jogo abre como abria). A extensão ligada traz as suas no manifesto, com a mesma forma
+(:func:`receitas_das_extensoes`). 100% stdlib, como o prontuário.
 """
 from __future__ import annotations
 
@@ -254,7 +254,10 @@ def achar_sinal(raiz: Path, sinal: str) -> Path | None:
     return next(iter(arquivos_do_sinal(raiz, sinal)), None)
 
 
-def _linha_valida(linha: dict[str, str]) -> Receita | None:
+def linha_valida(linha: dict[str, str]) -> Receita | None:
+    """A linha da tabela (ou a receita que uma extensão declara) como :class:`Receita`, ou
+    ``None`` quando a linha foge da regra: sinal fora da pasta do jogo, peça com barra, variável
+    que o wrapper não aceita ou valor fora da forma."""
     sinais = tuple(s.strip() for s in (linha.get("sinais") or "").split("|") if s.strip())
     variavel = (linha.get("variavel") or "").strip()
     valor = (linha.get("valor") or "").strip()
@@ -282,12 +285,32 @@ def carregar_tabela(caminho: Path | None = None) -> tuple[Receita, ...]:
     achadas: list[Receita] = []
     vistos: set[str] = set()
     for linha in csv.DictReader(corpo):
-        receita = _linha_valida({k: (v or "") for k, v in linha.items() if k})
+        receita = linha_valida({k: (v or "") for k, v in linha.items() if k})
         if receita is None or receita.id in vistos:
             continue
         vistos.add(receita.id)
         achadas.append(receita)
     return tuple(achadas)
+
+
+def receitas_das_extensoes() -> tuple[Receita, ...]:
+    """As receitas que as extensões ligadas declaram no manifesto, pela mesma régua da tabela.
+
+    Sem o pacote do produto à vista (o módulo solto, como o prontuário o usa), nenhuma.
+    """
+    try:
+        from hefesto_dualsense4unix.mods.manifesto import receitas_pedidas
+    except ImportError:  # pragma: no cover
+        return ()
+    achadas = (linha_valida(linha) for linha in receitas_pedidas())
+    return tuple(r for r in achadas if r is not None and not r.peca.startswith("@hefesto"))
+
+
+def tabela_inteira() -> tuple[Receita, ...]:
+    """A tabela do produto e, depois da tabela, as receitas das extensões ligadas."""
+    da_tabela = carregar_tabela()
+    ids = {r.id for r in da_tabela}
+    return (*da_tabela, *(r for r in receitas_das_extensoes() if r.id not in ids))
 
 
 def linhas_do_doctor(
@@ -356,7 +379,7 @@ def ler_jogo(
     """As receitas que o disco do jogo liga, cada uma com o veredito da peça."""
     if raiz is None:
         return ()
-    receitas = carregar_tabela() if tabela is None else tuple(tabela)
+    receitas = tabela_inteira() if tabela is None else tuple(tabela)
     achadas: list[Leitura] = []
     nomes: frozenset[str] | None = None
     instalada: bool | None = None
@@ -445,7 +468,7 @@ def jogo_gdk_sem_ajudante(
 
 def ambientes_dos_jogos(home: Path | None = None) -> dict[str, dict[str, str]]:
     """``{appid: ambiente}`` dos jogos com receita de peça ou carregador na chave ligada."""
-    tabela = carregar_tabela()
+    tabela = tabela_inteira()
     carregadores = ChavesDaMemoria(arquivo_das_chaves()).carregadores()
     if not tabela and not carregadores:
         return {}
@@ -488,6 +511,7 @@ __all__ = [
     "gameinput_do_hefesto_instalado",
     "jogo_gdk_sem_ajudante",
     "ler_jogo",
+    "linha_valida",
     "linhas_do_doctor",
     "override_do_carregador",
     "override_valido",
@@ -495,5 +519,7 @@ __all__ = [
     "peca_do_hefesto_de_antes",
     "peca_do_hefesto_instalada",
     "pecas_que_faltam",
+    "receitas_das_extensoes",
+    "tabela_inteira",
     "valor_valido",
 ]

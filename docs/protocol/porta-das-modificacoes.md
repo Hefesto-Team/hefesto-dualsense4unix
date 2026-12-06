@@ -905,7 +905,7 @@ escrever nada:
   do brilho no vale, de 0 a 0,5) e o `periodo_s`, que o serviço limita a 1 a 4 s: nunca mais de um ciclo por
   segundo, sempre em curva, no máximo 15 escritas por segundo. Com `ajustes.sem_pisca`, o brilho só acompanha
   o nível (10 % no 1, o brilho do perfil no 10), devagar. A recusa do motor volta como `aplicado: false` e um
-  `motivo` (`sem_o_estilo_reservado`, `pulso_desligado`, `modo_nativo`, `o_jogo_pinta_a_barra`); a porta recusa
+  `motivo` (`sem_o_estilo_do_pulso`, `pulso_desligado`, `modo_nativo`, `o_jogo_pinta_a_barra`); a porta recusa
   com o código de «o jogo escreve» quando o jogo pinta a barra e com o de «sem permissão» sem a palavra.
   `{parar: true}` solta. Cada controle tem a sua barra. O pulso e o medidor soltam quando a modificação manda
   `ligado: false` ou a conexão cai.

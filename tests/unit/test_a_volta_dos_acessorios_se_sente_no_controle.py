@@ -1,7 +1,8 @@
 """A-VOLTA-DOS-ACESSORIOS-SE-SENTE-NO-CONTROLE-E-NA-LUZ-01: o toque, as luzinhas e o pulso da barra.
 
 Relógio injetado e escritores de mentira que guardam o que o controle receberia. A porta é a de
-verdade, num socket de verdade, com o pulsador ligado à volta.
+verdade, num socket de verdade, com o pulsador ligado à volta. O pulso vale no estilo que uma
+extensão traz com ``pulso`` (o de mentira, posto no catálogo em cada caso).
 """
 from __future__ import annotations
 
@@ -39,12 +40,19 @@ from hefesto_dualsense4unix.mods.porta import (
     estado_dos_acessorios,
 )
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
+from tests.unit.estilo_trazido_de_mentira import CHAVE, trazido
 
 P1 = "aabbcc000001"
 P2 = "aabbcc000002"
 ORIGINAL = (False, False, True, False, False)
 COOP = (False, True, False, True, False)
 VERMELHO = [122, 0, 16]
+
+
+@pytest.fixture(autouse=True)
+def _o_estilo_do_pulso() -> Iterator[None]:
+    with trazido():
+        yield
 
 
 @dataclass
@@ -59,7 +67,7 @@ class Mesa:
     pode: bool = True
     pinta: bool = False
     numero: tuple[bool, ...] = ORIGINAL
-    estilo: str | None = "reservado"
+    estilo: str | None = CHAVE
 
     def ligacoes(self) -> Ligacoes:
         return Ligacoes(
@@ -412,11 +420,11 @@ def test_o_quadro_igual_ao_anterior_nao_sai() -> None:
     assert len(mesa.barra) == 1, "o brilho está no teto: um quadro só"
 
 
-def test_sem_o_estilo_reservado_nada_se_escreve() -> None:
+def test_sem_o_estilo_do_pulso_nada_se_escreve() -> None:
     volta, mesa = _com_o_pulso()
     mesa.estilo = "visual_novel"
     resposta = volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)
-    assert resposta == {"aplicado": False, "motivo": "sem_o_estilo_reservado"}
+    assert resposta == {"aplicado": False, "motivo": "sem_o_estilo_do_pulso"}
     _andar(volta, mesa, mesa.agora + 1.0)
     assert mesa.barra == []
 

@@ -29,8 +29,7 @@ sys.path.insert(0, str(RAIZ / "src/hefesto_dualsense4unix/interface"))
 
 MOCKUP = RAIZ / "mockup" / "mapa-do-controle.html"
 _MATCH = {"type": "manual"}
-NOMES_DOS_MOLDES = ["Point and click", "Visual novel", "Reservado", "Mouse", "Mouse e teclado"]
-NOMES_SEM_EXTENSAO = ["Point and click", "Visual novel", "Mouse", "Mouse e teclado"]
+NOMES_DOS_MOLDES = ["Point and click", "Visual novel", "Mouse", "Mouse e teclado"]
 
 
 def _doc() -> str:
@@ -61,7 +60,7 @@ def test_os_moldes_tem_o_nome_da_navegacao_e_o_mapa_nao_tem_seletor_de_perfil() 
     """Prova da D-1610-O-PERFIL-JOGO-NAVEGACAO-E-O-RESERVADO; o seletor saiu em 02/12/2026."""
     assert not re.search(r'<select[^>]*id="perfil"', _doc()), "o seletor de perfil voltou"
     assert [m.nome for m in loader.MOLDES_DE_PERFIL] == NOMES_DOS_MOLDES
-    assert [m.nome for m in loader.moldes_a_vista()] == NOMES_SEM_EXTENSAO
+    assert [m.nome for m in loader.moldes_a_vista()] == NOMES_DOS_MOLDES
 
 
 def test_o_voltar_leva_a_navegacao_e_a_tela_nao_confessa_mesa_nem_jogador() -> None:
