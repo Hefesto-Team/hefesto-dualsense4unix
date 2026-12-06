@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import io
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -66,6 +67,25 @@ def test_o_get_logger_dentro_do_capture_logs_depois_do_reset_nao_reconfigura() -
     with structlog.testing.capture_logs() as capturado:
         lc.get_logger("modulo_que_chega_depois").warning("dentro_do_capture")
     assert [e["event"] for e in capturado] == ["dentro_do_capture"]
+
+
+def test_o_stderr_trocado_e_fechado_nao_prende_o_log_dos_seguintes(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ordem da suíte: depois do reset, o `run_daemon` de um teste com `capsys` configurava o
+    log no stderr da captura, que fecha no fim do teste, e os testes seguintes davam «I/O operation
+    on closed file». MORDIDA: o `sys.stderr` da configuração no lugar do de cada escrita."""
+    lc.reset_for_tests()
+    captura = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", captura)
+    lc.configure_logging()
+    lc.get_logger("do_teste_com_capsys").warning("no_primeiro")
+    assert "no_primeiro" in captura.getvalue()
+    seguinte = io.StringIO()
+    monkeypatch.setattr(sys, "stderr", seguinte)
+    captura.close()
+    lc.configure_logging()
+    lc.get_logger("do_teste_seguinte").warning("no_seguinte")
+    assert "no_seguinte" in seguinte.getvalue()
 
 
 def test_o_reload_do_modulo_nao_perde_os_entregues() -> None:
