@@ -153,8 +153,16 @@ def test_o_estrito_recusa_e_o_do_servico_diz_quem_chamou_uma_vez(
 
 
 def test_o_servico_roda_no_laco_que_confere_o_fio() -> None:
+    """Do 3.10 em diante (o ``loop_factory`` do ``asyncio.run`` só nasceu no 3.12)."""
     fonte = inspect.getsource(main.run_daemon)
-    assert "loop_factory=LacoDoServico" in fonte
+    assert "rodar_no_laco_do_servico(vigiado(daemon.run()))" in fonte
+
+    async def qual_laco() -> type:
+        return type(asyncio.get_running_loop())
+
+    politica = asyncio.get_event_loop_policy()
+    assert laco_do_servico.rodar_no_laco_do_servico(qual_laco()) is LacoDoServico
+    assert asyncio.get_event_loop_policy() is politica
 
 
 _AGENDA_DO_LACO = {"call_soon", "call_later", "call_at", "create_task", "add_reader",
