@@ -366,7 +366,9 @@ def test_o_daemon_liga_ao_backend_o_leitor_de_quem_segura_o_pad(
     ctl = bp.PyDualSenseController()
     daemon = Daemon(controller=ctl, config=DaemonConfig(ipc_enabled=False, udp_enabled=False))
     jogo = SimpleNamespace(pid=PID_DO_JOGO, nome="Jogo.exe", no="/dev/hidraw12")
-    monkeypatch.setattr(quem_segura_o_pad, "jogos_por_pad", lambda _pads: {MACS[2]: jogo})
+    monkeypatch.setattr(
+        quem_segura_o_pad, "varredura_dos_pads", lambda _pads: ({MACS[2]: jogo}, True)
+    )
 
     daemon._wire_game_signal()
 
