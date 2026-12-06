@@ -242,9 +242,18 @@ def test_a_saida_traduzida_nao_produz_bloco_nenhum() -> None:
     assert qom.streams_de_captura(traduzido) == [], "o texto longo não é lido, nem em C"
 
 
-def test_a_leitura_usa_o_pactl_blindado_da_casa() -> None:
-    """O `pactl` sai por `_rodar`, que põe `LC_ALL=C` e tem tempo limite."""
-    assert qom._rodar is eleicao_de_microfone._rodar
+def test_a_leitura_usa_o_pactl_blindado_da_casa(monkeypatch: pytest.MonkeyPatch) -> None:
+    """O `pactl` sai pelo `_rodar` da eleição (`LC_ALL=C`, tempo limite), resolvido na chamada.
+
+    O módulo importado pela primeira vez com a eleição dublada não guarda o dublê (a ordem da
+    suíte decidia o verde de outro arquivo). MORDIDA: o ``from eleicao_de_microfone import``.
+    """
+    ele = eleicao_de_microfone
+    for resposta in ((0, "um"), (0, "outro")):
+        monkeypatch.setattr(ele, "_rodar", lambda _a, r=resposta: r)
+        monkeypatch.setattr(ele, "casamento_usb_agora", lambda _u, r=resposta: r[1])
+        assert qom._rodar(["pactl", "info"]) == resposta
+        assert qom.casamento_usb_agora([]) == resposta[1]
 
 
 def test_o_ambiente_c_chega_de_verdade_ao_pactl(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -682,3 +691,4 @@ def test_pid_ilegivel_nao_levanta() -> None:
         indice=6, fonte=600, corked=False, props={"application.process.id": "n/a"}
     )
     assert stream.pid is None
+
