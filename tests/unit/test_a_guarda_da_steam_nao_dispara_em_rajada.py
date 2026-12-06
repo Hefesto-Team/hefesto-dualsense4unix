@@ -1,18 +1,12 @@
 """A guarda da Steam não dispara em rajada (07/11/2026).
 
-Medido no diário: 14 partidas em 24 s às 13:10, e as 111 voltas do dia deram `em_dia` no
-`caminhos.conf`, parado desde 22/10. Quem dispara é a Steam regravando os `appmanifest` do
-`steamapps`. Cada escrita é um `PathChanged`, e o `.path` não vigia enquanto a unidade `oneshot`
-sobe: segurar a subida até a calma faz da rajada uma volta só. Medido no systemd 255 com a unidade
-e a sentinela de verdade: 14 escritas, 14 partidas sem a espera e 1 com a espera.
+A Steam regrava em rajada o que o `.path` vigia (hoje, só o `localconfig.vdf` de cada conta), e o
+`.path` não vigia enquanto a unidade `oneshot` sobe: segurar a subida até a calma faz da rajada uma
+volta só (systemd 255: 14 escritas, 14 partidas sem a espera e 1 com a espera). O
+`UnidadeDeMentira` é esse `.path` com o `oneshot`, sobre escritas reais e a espera do produto.
 
-`UnidadeDeMentira` é esse `.path` com o `oneshot`, sobre escritas de verdade em disco e a espera
-real do produto.
-
-MORDIDA: tirar a linha da unidade, a espera, o olhar dentro do `steamapps`, o teto, a comparação
-do `garantir` ou a opção da sentinela reprova.
-
-Faixa sintética da casa: os appid daqui não existem na Steam.
+MORDIDA: tirar a linha da unidade, a espera, o teto, a comparação do `garantir` ou a opção da
+sentinela reprova. Faixa sintética da casa: os appid daqui não existem na Steam.
 """
 from __future__ import annotations
 
@@ -83,31 +77,36 @@ def _esperar(casa: _Casa) -> bool:
     return vigia.esperar_a_calma(casa.home, calma_s=CALMA_S, teto_s=TETO_S, passo_s=PASSO_S)
 
 
-def _regravar(pasta: Path) -> None:
-    (pasta / "appmanifest_1.acf").write_text(f'"AppState" {{ "t" "{time.time()}" }}\n',
-                                             encoding="utf-8")
+def _regravar(arquivo: Path) -> None:
+    arquivo.write_text(arquivo.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-def _rajada(unidade: UnidadeDeMentira, pasta: Path, escritas: int) -> None:
+def _rajada(unidade: UnidadeDeMentira, arquivo: Path, escritas: int) -> None:
     for _ in range(escritas):
-        _regravar(pasta)
+        _regravar(arquivo)
         unidade.gatilho()
         time.sleep(CALMA_S / 5)
     unidade.esperar_o_fim()
 
 
+def _outra_conta(casa: _Casa) -> Path:
+    vdf = casa.steam / "userdata" / "999" / "config" / "localconfig.vdf"
+    vdf.parent.mkdir(parents=True)
+    vdf.write_text(casa.texto(), encoding="utf-8")
+    return vdf
+
+
 @pytest.fixture
-def pasta_de_cada_biblioteca(casa: _Casa, request: pytest.FixtureRequest) -> Path:
-    return casa.steam / "steamapps" if request.param == "principal" else (
-        casa.biblioteca / "steamapps")
+def vdf_de_cada_conta(casa: _Casa, request: pytest.FixtureRequest) -> Path:
+    return casa.vdf if request.param == "logada" else _outra_conta(casa)
 
 
-@pytest.mark.parametrize("pasta_de_cada_biblioteca", ["principal", "outra"], indirect=True)
+@pytest.mark.parametrize("vdf_de_cada_conta", ["logada", "outra"], indirect=True)
 def test_a_rajada_inteira_vira_uma_volta_depois_da_ultima_escrita(
-    casa: _Casa, pasta_de_cada_biblioteca: Path
+    casa: _Casa, vdf_de_cada_conta: Path
 ) -> None:
     unidade = UnidadeDeMentira(lambda: _esperar(casa))
-    _rajada(unidade, pasta_de_cada_biblioteca, 14)
+    _rajada(unidade, vdf_de_cada_conta, 14)
     assert unidade.voltas == 1
     assert unidade.fundidos == 13
 
@@ -115,9 +114,8 @@ def test_a_rajada_inteira_vira_uma_volta_depois_da_ultima_escrita(
 def test_sem_a_espera_a_mesma_rajada_faz_uma_volta_por_escrita(casa: _Casa) -> None:
     """A régua do dublê: é ele que mostra a rajada medida quando a subida não segura nada."""
     unidade = UnidadeDeMentira(lambda: None)
-    pasta = casa.steam / "steamapps"
     for _ in range(14):
-        _regravar(pasta)
+        _regravar(casa.vdf)
         unidade.gatilho()
         unidade.esperar_o_fim()
     assert unidade.voltas == 14
@@ -125,19 +123,18 @@ def test_sem_a_espera_a_mesma_rajada_faz_uma_volta_por_escrita(casa: _Casa) -> N
 
 def test_a_escrita_que_para_antes_da_calma_ainda_conta(casa: _Casa) -> None:
     """A volta sai DEPOIS da última escrita, e por isso enxerga a Steam já fechada."""
-    pasta = casa.steam / "steamapps"
-    _regravar(pasta)
+    _regravar(casa.vdf)
     comeco = time.monotonic()
-    fio = threading.Thread(target=_regravar_depois, args=(pasta, CALMA_S / 2))
+    fio = threading.Thread(target=_regravar_depois, args=(casa.vdf, CALMA_S / 2))
     fio.start()
     assert _esperar(casa)
     fio.join()
     assert time.monotonic() - comeco >= CALMA_S * 1.4
 
 
-def _regravar_depois(pasta: Path, atraso: float) -> None:
+def _regravar_depois(arquivo: Path, atraso: float) -> None:
     time.sleep(atraso)
-    _regravar(pasta)
+    _regravar(arquivo)
 
 
 def test_sem_escrita_recente_a_volta_nao_espera_nada(casa: _Casa) -> None:
@@ -159,7 +156,7 @@ def test_a_data_no_futuro_nao_segura_a_volta(casa: _Casa) -> None:
             if item.exists():
                 os.utime(item, (antigo, antigo))
     futuro = time.time() + 3600
-    os.utime(casa.steam / "steamapps" / "libraryfolders.vdf", (futuro, futuro))
+    os.utime(casa.vdf, (futuro, futuro))
     comeco = time.monotonic()
     assert vigia.esperar_a_calma(casa.home, calma_s=30.0, teto_s=30.0, passo_s=1.0)
     assert time.monotonic() - comeco < 1.0
@@ -179,7 +176,7 @@ def test_a_escrita_durante_a_varredura_nao_some_da_conta(
 
     def escrevendo(caminho: Path) -> Iterator[float]:
         time.sleep(PASSO_S)
-        _regravar(casa.steam / "steamapps")
+        _regravar(casa.vdf)
         return instantes(caminho)
 
     monkeypatch.setattr(vigia, "_instantes_de_escrita", escrevendo)
@@ -187,20 +184,18 @@ def test_a_escrita_durante_a_varredura_nao_some_da_conta(
 
 
 def test_a_data_no_futuro_nao_esconde_a_escrita_de_agora(casa: _Casa) -> None:
-    pasta = casa.steam / "steamapps"
     futuro = time.time() + 3600
-    os.utime(pasta / "libraryfolders.vdf", (futuro, futuro))
-    _regravar(pasta)
+    os.utime(_outra_conta(casa), (futuro, futuro))
+    _regravar(casa.vdf)
     assert vigia._ultima_mudanca(vigia.caminhos_a_vigiar(casa.home)) > time.time() - 5
 
 
-def test_o_download_sem_fim_nao_segura_a_volta_para_sempre(casa: _Casa) -> None:
-    pasta = casa.steam / "steamapps"
+def test_a_escrita_sem_fim_nao_segura_a_volta_para_sempre(casa: _Casa) -> None:
     parar = threading.Event()
 
     def baixando() -> None:
         while not parar.wait(PASSO_S):
-            _regravar(pasta)
+            _regravar(casa.vdf)
 
     respostas: list[bool] = []
 
@@ -245,7 +240,7 @@ def test_a_rajada_nao_grava_nem_recarrega_sem_mudanca(casa: _Casa) -> None:
     caminhos = casa.unidades / "hefesto-steam-input-guard.path.d" / "caminhos.conf"
     antes = caminhos.stat().st_mtime_ns
     for _ in range(14):
-        _regravar(casa.steam / "steamapps")
+        _regravar(casa.vdf)
         assert vigia.garantir(casa.home, config_home=casa.config,
                               recarregar=recarregar) == vigia.EM_DIA
     assert caminhos.stat().st_mtime_ns == antes
@@ -260,19 +255,20 @@ def test_o_jogo_novo_em_qualquer_biblioteca_segue_entrando(casa: _Casa) -> None:
     unidade.esperar_o_fim()
     assert unidade.voltas == 1
     assert vigia.jogos_novos_a_receber(casa.home, config_home=casa.config).count(NOVO) == 1
-    assert casa.biblioteca / "steamapps" in vigia.caminhos_a_vigiar(casa.home)
 
 
-def test_biblioteca_nova_entra_no_vigia_e_so_a_mudanca_regrava(casa: _Casa) -> None:
-    vigia.garantir(casa.home, config_home=casa.config)
+def test_biblioteca_nova_nao_entra_no_vigia(casa: _Casa) -> None:
+    """O jogo da biblioteca nova chega pela volta da Steam que fecha, não por um vigia na pasta."""
+    assert vigia.garantir(casa.home, config_home=casa.config) == vigia.ESCRITO
     nova = casa.home / "SSD" / "steamapps"
     nova.mkdir(parents=True)
     _manifesto(nova, "3333", "Outro Jogo")
     vdf = casa.steam / "steamapps" / "libraryfolders.vdf"
     vdf.write_text(vdf.read_text(encoding="utf-8").rstrip()[:-1]
                    + f'\t"2"\n\t{{\n\t\t"path"\t\t"{nova.parent}"\n\t}}\n}}\n', encoding="utf-8")
-    assert vigia.garantir(casa.home, config_home=casa.config) == vigia.ESCRITO
-    assert "PathChanged=%h/SSD/steamapps\n" in casa.dropin()
+    assert vigia.garantir(casa.home, config_home=casa.config) == vigia.EM_DIA
+    assert "steamapps" not in casa.dropin()
+    assert "3333" in vigia.jogos_novos_a_receber(casa.home, config_home=casa.config)
 
 
 def test_a_unidade_segura_a_subida_antes_de_todo_passo() -> None:

@@ -3,8 +3,10 @@
 O guarda acordava em `PathChanged=…/userdata`, que não é recursivo: o
 `localconfig.vdf` mora dois níveis abaixo e a Steam o regrava ali, então o gatilho
 nunca disparava e só o relógio de 30 min rodava. Este módulo escreve o drop-in com
-os caminhos que a Steam de fato toca (o `localconfig.vdf` de cada conta e o
-`steamapps` de cada biblioteca) e guarda o interruptor `aplicar_a_cada_jogo_novo`.
+o `localconfig.vdf` de cada conta, que a Steam regrava ao fechar, e guarda o
+interruptor `aplicar_a_cada_jogo_novo`. O `steamapps` fica de fora (06/12/2026): com
+a Steam aberta todo passo do guarda adia, e um manifesto regravado em laço acordava
+o guarda duas vezes por minuto durante o jogo inteiro, sem trabalho nenhum a fazer.
 100% stdlib: o guarda o roda com o `python3` do sistema.
 """
 from __future__ import annotations
@@ -23,7 +25,6 @@ try:
     from .steam_launch_options import (
         _real,
         caminho_do_localconfig,
-        pastas_steamapps,
         raizes_de_jogos,
         steam_input_allowlist_path,
     )
@@ -31,7 +32,6 @@ except ImportError:  # pragma: no cover
     from steam_launch_options import (  # type: ignore[no-redef]
         _real,
         caminho_do_localconfig,
-        pastas_steamapps,
         raizes_de_jogos,
         steam_input_allowlist_path,
     )
@@ -62,7 +62,7 @@ _CABECALHO = (
 )
 _RITMO = (
     _CABECALHO
-    + "# Baixar um jogo regrava o appmanifest o tempo todo: sem folga no limite de\n"
+    + "# A Steam regrava o localconfig.vdf em rajada ao fechar: sem folga no limite de\n"
     + "# partidas, o systemd derrubaria o vigia do caminho (unit-start-limit-hit).\n"
     + "[Unit]\nStartLimitIntervalSec=60\nStartLimitBurst=30\n"
 )
@@ -103,7 +103,7 @@ def _contas_da_raiz(raiz: Path) -> list[str]:
 
 
 def caminhos_a_vigiar(home: Path | None = None) -> list[Path]:
-    """O `localconfig.vdf` de cada conta e o `steamapps` de cada biblioteca."""
+    """O `localconfig.vdf` de cada conta de cada raiz da Steam, nunca uma pasta."""
     base = home or Path.home()
     caminhos: list[Path] = []
     vistos: set[Path] = set()
@@ -117,9 +117,6 @@ def caminhos_a_vigiar(home: Path | None = None) -> list[Path]:
     for raiz in raizes_de_jogos(base):
         for conta in _contas_da_raiz(raiz):
             anotar(caminho_do_localconfig(raiz, conta))
-    for pasta in pastas_steamapps(base):
-        if pasta.is_dir():
-            anotar(pasta)
     return caminhos
 
 
@@ -152,9 +149,9 @@ def esperar_a_calma(
 ) -> bool:
     """Segura a volta do guarda até a Steam parar de escrever. Falso se o teto venceu.
 
-    Abrir a Steam ou baixar um jogo regrava os `appmanifest` a cada dois segundos, e cada escrita
-    é um `PathChanged`. Enquanto esta espera corre, a unidade está subindo e o `.path` não vigia:
-    a rajada inteira vira uma volta, depois da última escrita. Sem escrita recente, sai na hora.
+    A Steam que fecha regrava o `localconfig.vdf` em rajada, e cada escrita é um `PathChanged`.
+    Enquanto esta espera corre, a unidade está subindo e o `.path` não vigia: a rajada inteira
+    vira uma volta, depois da última escrita. Sem escrita recente, sai na hora.
     """
     caminhos = caminhos_a_vigiar(home)
     fim = time.monotonic() + teto_s

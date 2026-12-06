@@ -100,17 +100,21 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _Casa:
     return c
 
 
-def test_o_dropin_vigia_o_arquivo_da_conta_e_o_steamapps_de_cada_biblioteca(casa: _Casa) -> None:
-    """ARRANQUE: volte o vigia a `userdata/` (a pasta do `.path` de hoje) e este teste cai."""
+def test_o_dropin_vigia_o_arquivo_da_conta_e_nunca_o_steamapps(casa: _Casa) -> None:
+    """O guarda acorda pelo `localconfig.vdf` de cada conta, e nunca por uma pasta.
+
+    ARRANQUE: volte o vigia a `userdata/` (a pasta do `.path` de hoje) e este teste cai. Devolva o
+    `steamapps` de cada biblioteca ao `caminhos_a_vigiar` e ele cai também: um manifesto regravado
+    em laço com a Steam aberta acordava o guarda duas vezes por minuto (06/12/2026).
+    """
     chamadas: list[int] = []
     assert vigia.garantir(casa.home, config_home=casa.config,
                           recarregar=lambda: chamadas.append(1) or True) == vigia.ESCRITO
     linhas = casa.dropin().splitlines()
     vigiados = [x.removeprefix("PathChanged=") for x in linhas if x.startswith("PathChanged=")]
-    assert f"%h/.steam/steam/userdata/{CONTA}/config/localconfig.vdf" in vigiados
-    assert "%h/.steam/steam/steamapps" in vigiados
-    assert f"{casa.biblioteca}/steamapps" in vigiados
-    assert not any(v.endswith("/userdata") for v in vigiados)
+    assert vigiados == [f"%h/.steam/steam/userdata/{CONTA}/config/localconfig.vdf"]
+    assert "steamapps" not in casa.dropin()
+    assert not any(c.is_dir() for c in vigia.caminhos_a_vigiar(casa.home))
     assert chamadas == [1]
     ritmo = (casa.unidades / "hefesto-steam-input-guard.service.d" / "ritmo.conf").read_text()
     assert "StartLimitBurst" in ritmo
