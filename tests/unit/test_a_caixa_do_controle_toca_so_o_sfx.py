@@ -991,3 +991,63 @@ def test_a_saida_padrao_da_volta_vem_do_retrato_sem_processo_novo(
     respostas["atual"] = retrato_do_som.NAO_SEI
     sub._pc_inteiro_no_controle = frozenset({"guardado"})
     assert sub._quem_pediu_o_pc_inteiro(mesa) == frozenset({"guardado"})
+
+
+def test_a_captura_da_caixa_e_passiva_no_pw_record_e_no_parec(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A-CAIXA-SEPARA-SO-QUANDO-O-JOGO-TOCA-01, cura de 06/12 03:55: a caixa fica de pé e a
+    captura do monitor do nó é passiva; sem fluxo do jogo o nó suspende, nada chega e o fio
+    ``som-caixa-*`` dorme no ``read``. MORDIDA: tirar a ``CAPTURA_PASSIVA`` do ``subir``."""
+    pedidos: list[tuple[str, ...]] = []
+
+    def _fonte(*_a: Any, propriedades: tuple[str, ...] = (), **_k: Any) -> tuple:
+        pedidos.append(tuple(propriedades))
+        return None, None, "de mentira"
+
+    monkeypatch.setattr(af, "fonte_do_monitor_do_no", _fonte)
+    monkeypatch.setattr(af, "rotulo_do_gravador", lambda **_k: "hefesto-ponte-teste-caixa")
+    caixa = af.CaixaQueSeparaNoCabo(
+        uniq="aa:bb:cc:00:00:c1", no="hefesto_som_teste", sink="alsa_output.placa",
+        argv_tocador=lambda sink, rotulo: ["pw-cat", f"--target={sink}", rotulo],
+    )
+    assert caixa.subir() is False
+    assert pedidos == [af.CAPTURA_PASSIVA]
+
+    monkeypatch.setattr(af, "serial_do_no", lambda _n: 77)
+    monkeypatch.setattr(af, "o_servidor_e_o_pipewire", lambda: True)
+    monkeypatch.setattr(af.shutil, "which", lambda b: f"/usr/bin/{b}")
+    pw = af.argv_do_gravador("hefesto_som_teste.monitor", rotulo="r", propriedades=pedidos[0])
+    assert pw[0] == "pw-record"
+    assert pw[pw.index("-P") + 1] == "node.name=r node.passive=true"
+    monkeypatch.setattr(af.shutil, "which", lambda b: None if b == "pw-record" else f"/x/{b}")
+    pa = af.argv_do_gravador("hefesto_som_teste.monitor", rotulo="r", propriedades=pedidos[0])
+    assert pa[0] == "parec" and "--property=node.passive=true" in pa
+
+
+def test_a_caixa_nao_desce_nem_sobe_com_o_fluxo_do_jogo(
+    servidor: _Servidor, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cura de 06/12 03:55, item 1: nada sobe nem desce durante o jogo (sem gravador novo no
+    meio da partida, sem corte do primeiro som). MORDIDA: o portão por fluxo de volta."""
+    tocando: set[str] = set()
+    monkeypatch.setattr(af, "sinks_que_tocam", lambda nomes, *_a, **_k: tocando & set(nomes))
+    feitas: list[_CaixaDeMentira] = []
+
+    def _fabrica(**k: Any) -> _CaixaDeMentira:
+        feitas.append(_CaixaDeMentira(**k))
+        return feitas[-1]
+
+    uniq = CONTROLES[2]
+    rota = af.RotaDoNo(True, sink=PLACA.format(2), por_onde=af.POR_CABO, so_efeitos=True)
+    no = af.SinkVirtualPipeWire(uniq=uniq, runner=servidor, rota=rota, caixa=_fabrica)
+    assert no.iniciar()
+    assert [c.uniq for c in _CaixaDeMentira.vivas] == [uniq], "sem fluxo a caixa já está de pé"
+    for agora in ({no.nome}, set(), {no.nome}, set()):
+        tocando.clear()
+        tocando.update(agora)
+        no.religar(rota)
+        assert [c.uniq for c in _CaixaDeMentira.vivas] == [uniq]
+    assert len(feitas) == 1 and feitas[0].viva()
+    no.parar()
+    assert _CaixaDeMentira.vivas == []

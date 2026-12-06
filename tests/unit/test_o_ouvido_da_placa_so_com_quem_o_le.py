@@ -1,12 +1,10 @@
-"""O ouvido da placa de um controle no cabo só existe com o jogo no endpoint e alguém que o leia.
+"""O ouvido da placa no cabo só existe com quem o leia, e a captura é passiva.
 
-Sprint O-OUVIDO-E-O-LACO-DA-HAPTICA-SO-COM-O-JOGO-NO-ENDPOINT-01. Leitores: um assinante de
-``jogo.haptica`` (uma extensão) ou a tela que pergunta o ``haptica_no_ar`` há menos de
-``OLHAR_S``. O primeiro assinante, o último que sai e a primeira pergunta depois do silêncio
-acordam a volta.
-
-MORDIDAS: tirar o ``_so_com_o_jogo_no_endpoint`` do ``_casar_o_cabo``; esquecer o barramento no
-leitor; tirar o aviso de assinantes do ``EventBus``; acordar a volta a cada pergunta.
+Sprint O-OUVIDO-E-O-LACO-DA-HAPTICA-SO-COM-O-JOGO-NO-ENDPOINT-01 (aviso de 06/12 04:40): o fluxo
+do jogo não sobe nem desce o ouvido. Leitor: assinante de ``jogo.haptica`` ou a tela que perguntou
+o ``haptica_no_ar`` há menos de ``OLHAR_S``. MORDIDAS: tirar o ``_so_com_quem_le``; devolver a
+condição do fluxo; esquecer o barramento; tirar o aviso de assinantes do ``EventBus``; acordar a
+volta a cada pergunta; tirar a ``CAPTURA_PASSIVA`` do ouvido da placa.
 """
 
 from __future__ import annotations
@@ -84,27 +82,37 @@ def cena(monkeypatch: pytest.MonkeyPatch) -> _Cena:
     return _Cena(monkeypatch)
 
 
-def test_sem_fluxo_no_endpoint_o_ouvido_nao_sobe_com_ou_sem_leitor(cena: _Cena) -> None:
+def test_sem_leitor_o_ouvido_nao_sobe_com_ou_sem_fluxo(cena: _Cena) -> None:
     assert cena.volta() == []
-    cena.bus.subscribe(EventTopic.JOGO_HAPTICA)
-    cena.sub.haptica_no_ar(P1)
+    cena.tocando = {f"ep-{P1}", f"ep-{P2}"}
     assert cena.volta() == []
     assert _Ouvido.subidos == []
 
 
+def test_com_leitor_o_ouvido_sobe_sem_fluxo_e_nao_desce_quando_o_fluxo_vai_e_vem(
+    cena: _Cena,
+) -> None:
+    cena.bus.subscribe(EventTopic.JOGO_HAPTICA)
+    assert cena.volta() == [P1, P2], "o endpoint calado não segura o ouvido"
+    vivos = dict(cena.sub._ouvidos_das_placas)
+    for tocando in ({f"ep-{P1}"}, set(), {f"ep-{P1}", f"ep-{P2}"}, set()):
+        cena.tocando = tocando
+        assert cena.volta() == [P1, P2]
+    assert dict(cena.sub._ouvidos_das_placas) == vivos
+    assert _Ouvido.subidos == [P1, P2], "o fluxo que vai e vem não sobe gravador novo"
+
+
 def test_o_assinante_do_barramento_sobe_e_desce_o_ouvido(cena: _Cena) -> None:
-    cena.tocando = {f"ep-{P1}"}
-    assert cena.volta() == [], "com fluxo e ninguém lendo, não sobe"
+    assert cena.volta() == [], "ninguém lendo, não sobe"
     fila = cena.bus.subscribe(EventTopic.JOGO_HAPTICA)
     assert cena.acordadas == ["assinante"], "o primeiro assinante acorda a volta"
-    assert cena.volta() == [P1], "só o controle com fluxo no endpoint"
+    assert cena.volta() == [P1, P2]
     cena.bus.unsubscribe(EventTopic.JOGO_HAPTICA, fila)
     assert cena.acordadas == ["assinante", "assinante"]
     assert cena.volta() == []
 
 
 def test_a_tela_que_pergunta_sobe_o_ouvido_e_o_silencio_da_tela_o_desce(cena: _Cena) -> None:
-    cena.tocando = {f"ep-{P1}", f"ep-{P2}"}
     for _ in range(10):
         assert cena.sub.haptica_no_ar(P1) is False
     assert cena.acordadas == ["olhar"], "dez perguntas, uma volta"
@@ -114,6 +122,24 @@ def test_a_tela_que_pergunta_sobe_o_ouvido_e_o_silencio_da_tela_o_desce(cena: _C
     assert cena.volta() == []
     cena.sub.haptica_no_ar(P2)
     assert cena.acordadas == ["olhar", "olhar"]
+
+
+def test_a_captura_do_ouvido_da_placa_e_passiva(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.integrations.envelope_da_haptica import ouvido_da_placa
+
+    pedidos: list[tuple[str, ...]] = []
+
+    def _fonte(*_a: object, propriedades: tuple[str, ...] = (), **_k: object) -> tuple:
+        pedidos.append(tuple(propriedades))
+        return None, None, "de mentira"
+
+    monkeypatch.setattr(afb, "fonte_do_monitor_do_no", _fonte)
+    do_produto = ouvido_da_placa(afb.OuvidoDaPlaca, PLACAS[P1], P1, None)
+    assert do_produto.subir() is False
+    assert afb.OuvidoDaPlaca(placa=PLACAS[P2], uniq=P2).subir() is False
+    assert afb.OuvidoDoNo(no="hefesto_som_x", uniq=P2).subir() is False
+    assert ["node.passive=true" in p for p in pedidos] == [True, True, False]
+    assert all(set(afb.RECUO_PROIBIDO_DO_OUVIDO) <= set(p) for p in pedidos)
 
 
 def test_o_aviso_dos_assinantes_toca_no_primeiro_e_no_ultimo() -> None:

@@ -2046,7 +2046,7 @@ class AltoFalanteSubsystem:
                 captura=captura, destino=destino, origem=str(endpoint.nome), dono=uniq
             )
         self._o_cabo().casar(rotas, self._ganhos_das_rotas(rotas))
-        self._casar_os_ouvidos_das_placas(self._so_com_o_jogo_no_endpoint(ouvir))
+        self._casar_os_ouvidos_das_placas(self._so_com_quem_le(ouvir))
 
     def _dizer_o_ganho_do_radio(self, vivos: Mapping[str, str]) -> None:
         """A borda do ganho da háptica de cada controle no rádio, com o ``uniq``.
@@ -2652,17 +2652,10 @@ class AltoFalanteSubsystem:
             return True
         return tem_assinante(getattr(self._daemon, "bus", None), EventTopic.JOGO_HAPTICA)
 
-    def _so_com_o_jogo_no_endpoint(self, ouvir: dict[str, str]) -> dict[str, str]:
-        """Os ouvidos com leitor e com fluxo no endpoint (na dúvida do retrato, vale o fluxo)."""
-        from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
-
-        if not ouvir or not self._alguem_le_a_haptica():
-            return {}
-        endpoints = {u: str(getattr(self._endpoint_de(u), "nome", "") or "") for u in ouvir}
-        tocando = sinks_que_tocam([n for n in endpoints.values() if n])
-        if tocando is None:
-            return dict(ouvir)
-        return {u: p for u, p in ouvir.items() if endpoints[u] and endpoints[u] in tocando}
+    def _so_com_quem_le(self, ouvir: dict[str, str]) -> dict[str, str]:
+        """Os ouvidos, se há leitor; o fluxo do jogo não sobe nem desce o ouvido (a captura
+        passiva dorme no endpoint calado, e a pausa do jogo não paga um gravador novo)."""
+        return dict(ouvir) if ouvir and self._alguem_le_a_haptica() else {}
 
     def _o_sinal_mudou(self, no: str = "") -> None:
         """A troca de sinal de um nó acorda a volta, menos a da placa de um controle no cabo:

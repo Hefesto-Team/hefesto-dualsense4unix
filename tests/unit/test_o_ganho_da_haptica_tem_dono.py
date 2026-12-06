@@ -709,9 +709,7 @@ def test_a_volta_do_cabo_casa_o_ouvido_da_placa(monkeypatch: pytest.MonkeyPatch)
 
     monkeypatch.setattr(afb, "OuvidoDaPlaca", _OuvidoQueAnota)
     monkeypatch.setattr(afb, "sink_do_controle", lambda u, _m, **_k: _placa_de(u, None))
-    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes, *_a, **_k: set(nomes))
     sub = AltoFalanteSubsystem(daemon=None)
-    monkeypatch.setattr(sub, "_endpoint_de", lambda u: SimpleNamespace(nome=f"endpoint-{u}"))
     sub.haptica_no_ar(BRANCO)
     controles = [
         SimpleNamespace(uniq=BRANCO, transporte="usb", caminho="/dev/hidraw40"),

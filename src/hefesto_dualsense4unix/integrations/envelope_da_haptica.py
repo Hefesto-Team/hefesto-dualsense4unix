@@ -363,7 +363,7 @@ def _com_envelope(base: type) -> type:
             fonte, proc, motivo = afb.fonte_do_monitor_do_no(
                 self.no, uniq=self.uniq, papel=self.papel, abrir=self._abrir,
                 taxa=afb.TAXA_DO_OUVIDO_DA_PLACA, canais=self.canais,
-                propriedades=afb.RECUO_PROIBIDO_DO_OUVIDO,
+                propriedades=self.propriedades,
             )
             if fonte is None:
                 self.motivo = motivo
