@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import json
 import random
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -544,20 +545,30 @@ def test_os_numeros_saem_com_o_laco_preso_sem_passar_pelo_laco() -> None:
     assert retrato["contadores"]["poll.laco.lentas"] == 1, retrato
 
 
-def test_a_pilha_vai_ao_arquivo_em_memoria_e_nao_ao_stderr(
+def test_a_pilha_vai_ao_disco_e_sobrevive_ao_reinicio(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
+    """A parada de 1 s de 05/12 (23:06:25) perdeu a pilha, guardada no ``/run`` que o reinício
+    apaga. O despejo do relógio de C vai ao disco do usuário, e o serviço que sobe de novo o guarda.
+
+    MORDIDA: devolva o arquivo ao ``runtime_dir()`` em ``caminho_das_pilhas``, e o ``/run``
+    apagado leva a pilha.
+    """
     daemon = _Laco(("usb", "usb", "bt", "bt"))
 
     _rodar_vigiado(daemon, lambda: _prender_em_fase_aleatoria(4, 0.8))
+    shutil.rmtree(runtime_dir())
+    _rodar_vigiado(_Laco(("usb", "usb", "bt", "bt")))
 
-    pilhas = (runtime_dir() / vl.ARQUIVO_DAS_PILHAS).read_text(encoding="utf-8")
-    assert "Timeout (" in pilhas and "_run_once" in pilhas, pilhas[:400]
+    caminho = vl.caminho_das_pilhas()
+    pilhas = caminho.read_text(encoding="utf-8")
+    assert "Timeout (" in pilhas and "_run_once" in pilhas, (caminho, pilhas[:400])
+    assert runtime_dir() not in caminho.parents, caminho
     assert "Timeout (" not in capfd.readouterr().err
 
 
-def test_a_pilha_cheia_gira_e_nao_come_a_memoria() -> None:
-    caminho = runtime_dir(ensure=True) / vl.ARQUIVO_DAS_PILHAS
+def test_a_pilha_cheia_gira_e_nao_come_o_disco() -> None:
+    caminho = vl.caminho_das_pilhas(ensure=True)
     caminho.write_bytes(b"x" * vl.TETO_DAS_PILHAS_BYTES)
     vigia = vl.VigiaDoLaco()
     vigia._abrir_as_pilhas()
