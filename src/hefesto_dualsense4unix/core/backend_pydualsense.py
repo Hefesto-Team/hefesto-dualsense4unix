@@ -5769,8 +5769,6 @@ class PyDualSenseController(IController):
 
 
     def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None]:
-        """Inscreve ``aviso()`` no sino do microfone (``IController.ouvir_o_mic``); devolve quem
-        desfaz. O aviso roda no fio do report: só agenda, nunca espera."""
         with _TRAVA_DOS_SINOS:
             _SINOS_DO_MIC.append(aviso)
 
@@ -6871,8 +6869,7 @@ _TRAVA_DOS_SINOS = threading.Lock()
 
 
 def _tocar_o_sino_do_mic() -> None:
-    """Avisa quem ouve o microfone (o botão, o bit de mudo, o controle que entra ou sai). Nunca
-    levanta: roda no fio do report."""
+    """Avisa quem ouve o microfone. Nunca levanta: roda no fio do report."""
     with _TRAVA_DOS_SINOS:
         avisos = list(_SINOS_DO_MIC)
     for aviso in avisos:

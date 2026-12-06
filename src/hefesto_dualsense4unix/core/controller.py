@@ -169,8 +169,7 @@ class IController(ABC):
         ...
 
     def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None] | None:
-        """Inscreve ``aviso()`` no sino do microfone: o botão que desce, o bit de mudo que muda e
-        o controle que entra ou sai, de qualquer fio. ``None``: este backend não tem sino."""
+        """Inscreve ``aviso()`` no sino do microfone; ``None``: sem sino."""
         del aviso
         return None
 

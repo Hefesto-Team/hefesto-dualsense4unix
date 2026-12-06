@@ -100,10 +100,7 @@ class EventBus:
             self._avisar(topic)
 
     def ao_mudar_os_assinantes(self, topic: str, aviso: Callable[[], Any]) -> Callable[[], None]:
-        """``aviso()`` toca quando ``topic`` ganha o primeiro assinante e quando perde o último.
-
-        Devolve quem desfaz a inscrição.
-        """
+        """``aviso()`` no primeiro assinante do tópico e na saída do último; devolve o desfazer."""
         self._avisos.setdefault(topic, []).append(aviso)
 
         def _desfazer() -> None:

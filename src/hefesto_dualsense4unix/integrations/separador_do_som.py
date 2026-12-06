@@ -329,11 +329,7 @@ class SeparadorDoSom:
         return list(pronto[:, :tamanho])
 
     def processar(self, pcm: bytes) -> bytes:
-        """PCM s16 little-endian intercalado → o mesmo tamanho, só o efeito.
-
-        O silêncio além de :data:`HORIZONTE_DO_SILENCIO_S` (a memória mais longa do separador,
-        com folga) não vai à FFT: a saída é a mesma, zero, e só o passo dos saltos e a chave andam.
-        """
+        """PCM s16 LE intercalado → o mesmo tamanho, só o efeito; o silêncio longo pula a FFT."""
         np = _np()
         quadro = 2 * self.canais
         util = len(pcm) - len(pcm) % quadro

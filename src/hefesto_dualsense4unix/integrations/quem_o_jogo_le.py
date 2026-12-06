@@ -432,8 +432,7 @@ def _pids_da_raiz(raiz: str) -> list[int]:
 
 
 class _MemoriaDosPads:
-    """A última varredura dos pads virtuais, refeita no nó que muda, abre, fecha ou perde o
-    segurador, e na que estourou o orçamento; sem ``inotify`` (ou sem o pacote), varre sempre."""
+    """A última varredura dos pads, refeita só no evento do nó; sem ``inotify``, sempre."""
 
     def __init__(self) -> None:
         self._trava = threading.Lock()

@@ -2328,8 +2328,7 @@ class OuvidoDoNo:
 
 
 class OuvidoDaPlaca(OuvidoDoNo):
-    """Escuta o monitor da placa de UM controle no cabo, só para o :data:`OUVIDO`; a captura é
-    passiva (:data:`CAPTURA_PASSIVA`): placa calada, nada chega e o fio dorme no ``read``."""
+    """Escuta, com captura passiva, o monitor da placa de UM controle no cabo."""
 
     propriedades = (*RECUO_PROIBIDO_DO_OUVIDO, *CAPTURA_PASSIVA)
 
