@@ -30,6 +30,7 @@ from evdev import ecodes
 
 from hefesto_dualsense4unix.cli import cmd_doctor
 from hefesto_dualsense4unix.core.controller import ControllerState
+from hefesto_dualsense4unix.core.formas_do_endereco import mascarar_endereco
 from hefesto_dualsense4unix.core.evdev_reader import EvdevReader
 from hefesto_dualsense4unix.daemon import lifecycle as lc
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
@@ -565,6 +566,29 @@ def test_a_pilha_vai_ao_disco_e_sobrevive_ao_reinicio(
     assert "Timeout (" in pilhas and "_run_once" in pilhas, (caminho, pilhas[:400])
     assert runtime_dir() not in caminho.parents, caminho
     assert "Timeout (" not in capfd.readouterr().err
+
+
+def test_a_pilha_no_disco_nao_guarda_o_endereco_do_controle() -> None:
+    """A pilha agora fica no disco e sobrevive ao reinício, e o nome da tarefa que prende pode
+    carregar o ``uniq`` (``mic_ato_confirma_{uniq}``): no arquivo, ele sai pela máscara da casa.
+
+    MORDIDA: tire o ``mascarar`` de ``_dizer_a_parada``, e o endereço inteiro fica no disco.
+    """
+    endereco = ":".join(("e8", "47", "3a", "5d", "6e", "7f"))
+
+    async def prender() -> None:
+        time.sleep(0.8)
+
+    def agendar() -> None:
+        laco = asyncio.get_running_loop()
+        laco.call_later(0.1, lambda: asyncio.ensure_future(prender()).set_name(
+            f"mic_ato_confirma_{endereco}"))
+
+    _rodar_vigiado(_Laco(("usb", "bt")), agendar)
+
+    pilhas = vl.caminho_das_pilhas().read_text(encoding="utf-8")
+    assert f"tarefa=mic_ato_confirma_{mascarar_endereco(endereco)}" in pilhas, pilhas[:600]
+    assert endereco not in pilhas, pilhas[:600]
 
 
 def test_a_pilha_cheia_gira_e_nao_come_o_disco() -> None:
