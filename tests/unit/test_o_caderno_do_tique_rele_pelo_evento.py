@@ -3,9 +3,10 @@
 Medido em 06/12/2026 (fundo-12): o fio `hefesto-caderno-do-tique` a 30,6 trocas/s, relendo o perfil
 da luz a cada 0,5 s e a receita do tato a cada 1 s, com duas cópias profundas do perfil por segundo.
 
-MORDIDAS: o caderno sem a ficha das pastas relê no período; a porta da luz sem `muda_com` volta ao
-período; o `perfil_em_disco` com a cópia de volta copia a cada leitura; o `_vence` sem a rede (com o
-fio acordando no teto de 0,25 s) relê no período.
+MORDIDAS: o caderno sem a ficha das pastas relê no período; a porta da luz (ou a da preferência do
+pad, na pasta da configuração) sem `muda_com` volta ao período; o `perfil_em_disco` com a cópia de
+volta copia a cada leitura; o `_vence` sem a rede (com o fio acordando no teto de 0,25 s) relê no
+período.
 """
 from __future__ import annotations
 
@@ -21,10 +22,12 @@ import pytest
 
 from hefesto_dualsense4unix.core import o_dono_do_evento as ode
 from hefesto_dualsense4unix.daemon import caderno_do_tique as ct
+from hefesto_dualsense4unix.daemon import lifecycle
 from hefesto_dualsense4unix.daemon.subsystems import luz_animada, tato_vivo
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.schema import MatchAny, Profile
+from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
 RAIZ = Path(__file__).resolve().parents[2] / "src" / "hefesto_dualsense4unix"
 
@@ -100,7 +103,7 @@ def test_sem_o_dono_a_porta_segue_o_periodo(caderno: ct.CadernoDoTique, tmp_path
     assert len(lidas) >= 2
 
 
-def test_a_luz_e_o_tato_dizem_as_pastas_do_perfil(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_luz_o_tato_e_o_pad_dizem_as_pastas_que_leem(monkeypatch: pytest.MonkeyPatch) -> None:
     pedidos: list[tuple[str, ...]] = []
 
     def no_caderno(_d: object, _p: str, _q: object, _l: object, **kw: object) -> None:
@@ -108,10 +111,13 @@ def test_a_luz_e_o_tato_dizem_as_pastas_do_perfil(monkeypatch: pytest.MonkeyPatc
 
     monkeypatch.setattr(luz_animada, "no_caderno", no_caderno)
     monkeypatch.setattr(tato_vivo, "no_caderno", no_caderno)
+    monkeypatch.setattr(ct, "no_caderno", no_caderno)
     daemon = threading.local()
     luz_animada.perfil_ativo(daemon)
     tato_vivo.receita_ativa(daemon)
-    assert pedidos == [loader.pastas_do_perfil_que_vale()] * 2
+    lifecycle._a_preferencia_do_pad(daemon)
+    assert pedidos == [loader.pastas_do_perfil_que_vale()] * 2 + [(str(config_dir()),)], (
+        "a porta que lê da pasta não diz a pasta: relê a cada período, e não na mudança da pasta")
 
 
 def test_o_perfil_lido_nao_se_copia_e_ninguem_o_edita(
