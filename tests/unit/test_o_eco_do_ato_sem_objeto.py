@@ -250,7 +250,6 @@ def mundo(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setattr(subprocess, "run", _recusa)
     monkeypatch.setattr(subprocess, "Popen", _recusa)
     monkeypatch.setattr(lifecycle, "INPUT_GRACE_SEC", 0.05)
-    monkeypatch.setattr(mic_da_mesa, "INTERVALO_S", 0.01)
     monkeypatch.setattr(hotkey, "MIC_SOSSEGO_S", 0.3)
     hotkey._CANAL_POR_UNIQ.clear()
     pipewire = _PipeWire(monkeypatch)

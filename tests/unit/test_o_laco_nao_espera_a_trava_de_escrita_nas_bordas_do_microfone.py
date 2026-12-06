@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from hefesto_dualsense4unix.core import backend_pydualsense as bp
 from hefesto_dualsense4unix.core.backend_pydualsense import PyDualSenseController
 from hefesto_dualsense4unix.daemon import lifecycle
 from hefesto_dualsense4unix.daemon.subsystems import mic_da_mesa
@@ -109,6 +110,7 @@ class _Handle:
         self._mic_mudo_seq += 1
         self._mic_mudo = not self._mic_mudo
         self._mic_mudo_em = time.monotonic()
+        bp._tocar_o_sino_do_mic()
 
 
 def _uniq(key: str) -> str:
@@ -172,7 +174,8 @@ async def _o_laco_das_bordas_com_a_trava_presa(
             await asyncio.sleep(0.05)
         await batimento.parar()
     daemon.parar = True
-    await asyncio.wait_for(laco, 5.0)
+    laco.cancel()
+    await asyncio.gather(laco, return_exceptions=True)
     return batimento.maior, daemon
 
 
@@ -221,14 +224,18 @@ def test_o_controle_que_sai_some_das_bordas_e_volta_sem_disparar() -> None:
         laco = asyncio.get_running_loop().create_task(mic_da_mesa.mic_da_mesa_loop(daemon))
         await asyncio.sleep(0.2)
         saiu = inst._handles.pop(RADIO_2)
+        bp._tocar_o_sino_do_mic()
         await asyncio.sleep(0.2)
         saiu.apertar()
+        await asyncio.sleep(0.05)
         inst._handles[RADIO_2] = saiu
+        bp._tocar_o_sino_do_mic()
         await asyncio.sleep(0.2)
         handles[CABO_1].apertar()
         await asyncio.sleep(0.3)
         daemon.parar = True
-        await asyncio.wait_for(laco, 5.0)
+        laco.cancel()
+        await asyncio.gather(laco, return_exceptions=True)
         return daemon.bus.publicados
 
     publicados = asyncio.run(_roda())

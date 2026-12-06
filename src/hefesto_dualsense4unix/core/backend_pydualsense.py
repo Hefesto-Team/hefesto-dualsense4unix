@@ -1594,7 +1594,8 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         o bit de mudo, que muda com qualquer escritor (O-BOTAO-DO-MIC-SO-OBEDECE-A-MAO-01). O `mudo`
         do aperto é o que ele PEDE: com a posse nossa e a escrita viva a referência é a posse
         (O-ECO-DO-ATO-SEM-OBJETO-01), senão o bit do report. A mão devolve a posse do mudo, solta
-        aqui na thread do report; o mapa por-uniq acompanha em `bordas_do_mic`.
+        aqui na thread do report; o mapa por-uniq acompanha em `bordas_do_mic`. O aperto e o bit
+        de mudo que muda (o primeiro report inclusive) tocam o sino do microfone.
         """
         from hefesto_dualsense4unix.integrations.dualsense_bt_audio import (
             STATUS_MIC_MUDO,
@@ -1602,10 +1603,13 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
 
         self._garantir_estado_da_borda_do_mic()
         mudo = bool(status & STATUS_MIC_MUDO)
+        mudou = self._mic_mudo is not mudo
         self._mic_mudo = mudo
         anterior = self._mic_botao
         self._mic_botao = bool(botao)
         if anterior is None or anterior or not botao:
+            if mudou:
+                _tocar_o_sino_do_mic()
             return
         self._mic_mudo_seq += 1
         posse = getattr(self, "_mic_mute_desejado", None)
@@ -1617,6 +1621,7 @@ class _PinnedPyDualSense(pydualsense):  # type: ignore[misc]
         if posse is not None:
             self._mic_mute_desejado = None
             self._mic_posse_solta_pela_mao = True
+        _tocar_o_sino_do_mic()
 
     def set_microphone_mute(self, muted: bool | None) -> None:
         """Assume (ou devolve) a POSSE do mudo de microfone do firmware.
@@ -2962,6 +2967,7 @@ class PyDualSenseController(IController):
             if dup is not None:
                 _fechar_ou_dizer(dup)
                 continue
+            _tocar_o_sino_do_mic()
             if antigo is not None:
                 trocados[key] = self._detect_transport(antigo)
                 _fechar_ou_dizer(antigo)
@@ -3115,6 +3121,8 @@ class PyDualSenseController(IController):
         _fechar_os_handles_juntos(handle for _key, handle in saindo)
         for key, handle in saindo:
             self._levar_ao_mapa_a_posse_que_a_mao_soltou(key, handle)
+        if saindo:
+            _tocar_o_sino_do_mic()
         if self._primary_key is not None and self._primary_key not in self._handles:
             self._reservar_o_posto_de_primario(self._primary_key)
             self._primary_key = None
@@ -3221,6 +3229,8 @@ class PyDualSenseController(IController):
                 self._reservar_o_posto_de_primario(self._primary_key)
             self._primary_key = None
             self._sysfs = {}
+        if saindo:
+            _tocar_o_sino_do_mic()
 
     def _refresh_sysfs_leds(self) -> None:
         """(Re)mapeia cada handle ao seu nó LED do kernel (FEAT-DSX-LIGHTBAR-SYSFS-01)."""
@@ -5758,6 +5768,18 @@ class PyDualSenseController(IController):
             return self._merged_desired_for_key(uniq).led
 
 
+    def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None]:
+        """Inscreve ``aviso()`` no sino do microfone (``IController.ouvir_o_mic``); devolve quem
+        desfaz. O aviso roda no fio do report: só agenda, nunca espera."""
+        with _TRAVA_DOS_SINOS:
+            _SINOS_DO_MIC.append(aviso)
+
+        def _desfazer() -> None:
+            with _TRAVA_DOS_SINOS, contextlib.suppress(ValueError):
+                _SINOS_DO_MIC.remove(aviso)
+
+        return _desfazer
+
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None, bool]]:
         """Contador de APERTOS do botão do microfone, por `uniq`: `{uniq: (seq, mudo, quando,
         em_voo)}`.
@@ -6842,6 +6864,22 @@ def numero_do_desenho(bits: object) -> int | None:
         if player_led_pattern(numero) == desenho:
             return numero
     return None
+
+
+_SINOS_DO_MIC: list[Callable[[], object]] = []
+_TRAVA_DOS_SINOS = threading.Lock()
+
+
+def _tocar_o_sino_do_mic() -> None:
+    """Avisa quem ouve o microfone (o botão, o bit de mudo, o controle que entra ou sai). Nunca
+    levanta: roda no fio do report."""
+    with _TRAVA_DOS_SINOS:
+        avisos = list(_SINOS_DO_MIC)
+    for aviso in avisos:
+        try:
+            aviso()
+        except Exception as exc:
+            logger.debug("sino_do_mic_falhou", err=str(exc))
 
 
 __all__ = [

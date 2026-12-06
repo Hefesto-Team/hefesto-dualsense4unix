@@ -10,6 +10,7 @@ no `daemon.state_full`.
 """
 from __future__ import annotations
 
+import contextlib
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -106,6 +107,8 @@ class TestLacoDoBotao:
             bus.publish(EventTopic.BUTTON_DOWN, {"button": "mic_btn"})
             await asyncio.sleep(0.15)
             parando["v"] = True
-            await asyncio.wait_for(task, timeout=2.0)
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait_for(task, timeout=2.0)
 
         pelo_recuo.assert_not_called()

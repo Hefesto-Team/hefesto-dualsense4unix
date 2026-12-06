@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from tests.unit.sino_do_mic_de_mentira import ComSinoDoMic
+
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon.lifecycle import INPUT_GRACE_SEC
 from hefesto_dualsense4unix.daemon.subsystems import (
@@ -76,7 +78,7 @@ class _EleitorDublado:
         return _Resultado(ok=True)
 
 
-class _BackendComOKernelDentro:
+class _BackendComOKernelDentro(ComSinoDoMic):
     """O backend dublado, e o que ele dubla é o `hid-playstation`."""
 
     def __init__(self, uniqs: tuple[str, ...] = (P1,)) -> None:
@@ -95,6 +97,7 @@ class _BackendComOKernelDentro:
         self._seq[uniq] += 1
         self._kernel_mudo[uniq] = not self._kernel_mudo[uniq]
         self._firmware_mudo[uniq] = self._kernel_mudo[uniq]
+        self.tocar_o_sino_do_mic()
 
 
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None]]:

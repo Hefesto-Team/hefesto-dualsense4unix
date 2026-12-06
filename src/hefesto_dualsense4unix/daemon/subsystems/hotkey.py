@@ -1035,10 +1035,7 @@ async def mic_button_loop(daemon: DaemonProtocol) -> None:
     queue = daemon.bus.subscribe(EventTopic.MIC_DA_MESA)
     try:
         while not daemon._is_stopping():
-            try:
-                payload = await asyncio.wait_for(queue.get(), timeout=0.5)
-            except asyncio.TimeoutError:
-                continue
+            payload = await queue.get()
             uniq = payload.get("uniq")
             if not isinstance(uniq, str) or not uniq:
                 logger.warning("mic_da_mesa_sem_endereco")
@@ -2295,10 +2292,7 @@ async def mic_do_jogo_loop(daemon: DaemonProtocol) -> None:
     queue = daemon.bus.subscribe(EventTopic.MIC_DO_JOGO)
     try:
         while not daemon._is_stopping():
-            try:
-                payload = await asyncio.wait_for(queue.get(), timeout=0.5)
-            except asyncio.TimeoutError:
-                continue
+            payload = await queue.get()
             if not isinstance(payload, dict):
                 continue
             chave = chave_do_mic(payload.get("uniq"))

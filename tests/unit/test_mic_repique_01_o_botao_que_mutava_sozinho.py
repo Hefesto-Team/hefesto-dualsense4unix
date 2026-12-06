@@ -42,6 +42,8 @@ from typing import Any
 
 import pytest
 
+from tests.unit.sino_do_mic_de_mentira import ComSinoDoMic
+
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.daemon.subsystems import hotkey as mod
 
@@ -114,7 +116,7 @@ async def _rodar_bordas(daemon: _Daemon, corpo: Any) -> None:
             await tarefa
 
 
-class _BackendComBordas:
+class _BackendComBordas(ComSinoDoMic):
     """Backend dublado: `bordas_do_mic()` com contador que o teste move."""
 
     def __init__(self, uniqs: tuple[str, ...]) -> None:
@@ -124,6 +126,7 @@ class _BackendComBordas:
     def apertar(self, uniq: str) -> None:
         self._seq[uniq] += 1
         self._mudo[uniq] = not self._mudo[uniq]
+        self.tocar_o_sino_do_mic()
 
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None]]:
         return {u: (self._seq[u], self._mudo[u], None) for u in self._seq}
