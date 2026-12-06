@@ -1807,14 +1807,15 @@ def editor_estilo(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str, Any] | 
         raise RuntimeError(
             "escolha um estilo de jogo na lista — um estilo de jogo não foi "
             "salvo, e o que vale continua sendo o que está nas abas.")
+    nome = _perfil_do_editor(ctx)
+    prof = _o_perfil_no_disco(nome)
+    vista = _estilos_a_vista(getattr(prof, "estilo", None))
     estilo = receitas.POR_ROTULO.get(escolhido)
     if estilo is None:
         raise RuntimeError(
             f"“{escolhido}” não é um dos estilos de jogo do produto. Nada foi "
             f"salvo, e o que vale continua sendo o que está nas abas.")
-    nome = _perfil_do_editor(ctx)
-    prof = _o_perfil_no_disco(nome)
-    if estilo.chave not in {e.chave for e in _estilos_a_vista(getattr(prof, "estilo", None))}:
+    if estilo.chave not in {e.chave for e in vista}:
         raise RuntimeError(
             f"“{escolhido}” só aparece com a extensão que o pede, instalada e ligada. Nada foi "
             f"salvo, e o que vale continua sendo o que está nas abas.")

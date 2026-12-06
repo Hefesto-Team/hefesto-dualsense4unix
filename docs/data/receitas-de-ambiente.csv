@@ -32,12 +32,9 @@
 # o Wine aceitar a nativa assim carregada. É o caminho da vibração do jogo GDK que a pede só pelo
 # GameInput (o Wwise Motion do Minecraft Dungeons II).
 #
-# A última é o kit da Pareado por Bluetooth direto (`PareadoWinrtBleDll.dll`, o kit para Unity):
-# o WinRT de Bluetooth do Wine é parcial, e a exceção C++ da DLL derruba o jogo. Desligada, o
-# P/Invoke vira `DllNotFoundException` gerenciada, que a Unity registra e segue; o aparelho vai
-# pelo Game Mode que o mesmo kit traz.
+# A receita que só uma extensão precisa mora no manifesto da extensão (`receitas_de_ambiente`,
+# com a mesma forma de uma linha daqui) e vale só com a extensão ligada.
 id,sinais,variavel,valor,peca
 gdk-xgameruntime,MicrosoftGame.config|installscript-gamingrepair.vdf,WINEDLLOVERRIDES,xgameruntime=b,@hefesto
 gdk-xgameruntime-pasta,MicrosoftGame.config|installscript-gamingrepair.vdf,WINEDLLPATH,@hefesto-wine,@hefesto
 gdk-gameinput,MicrosoftGame.config|installscript-gamingrepair.vdf,WINEDLLOVERRIDES,"gameinput=n,b",@hefesto-gameinput
-pareado-ble-winrt,*_Data/Plugins/x86_64/PareadoWinrtBleDll.dll,WINEDLLOVERRIDES,PareadoWinrtBleDll=d,@sinal

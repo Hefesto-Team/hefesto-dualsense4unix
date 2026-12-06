@@ -1519,7 +1519,7 @@ PRIORIDADE_MAXIMA = 200
 VERSAO_DO_PERFIL = 1
 
 
-_MARCAS_QUE_VIRARAM_ESTILO: frozenset[str] = frozenset({"visual_novel", "reservado"})
+_MARCAS_QUE_VIRARAM_ESTILO: frozenset[str] = frozenset({"visual_novel"})
 
 
 _MIGRACOES_JA_CONTADAS: dict[str, tuple[str, tuple[str, ...]]] = {}
@@ -1934,9 +1934,9 @@ class Profile(BaseModel):
     def _a_marca_de_antes_vira_o_estilo(cls, data: Any) -> Any:
         """O perfil de fora que ainda traz ``marcas`` carrega: a marca vira o estilo.
 
-        «Visual novel» e «Reservado» eram marcas por cima do estilo; hoje são estilos da lista.
-        Sem estilo escrito, a primeira marca conhecida passa a ser o estilo; com estilo, o
-        estilo vence e a marca cai (uma linha de log). O campo não volta ao arquivo.
+        «Visual novel» era marca por cima do estilo; hoje é estilo da lista. Sem estilo escrito,
+        a primeira marca conhecida passa a ser o estilo; com estilo, o estilo vence e a marca cai
+        (uma linha de log). O campo não volta ao arquivo.
         """
         if not isinstance(data, dict) or "marcas" not in data:
             return data

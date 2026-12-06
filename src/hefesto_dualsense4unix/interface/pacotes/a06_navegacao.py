@@ -988,10 +988,10 @@ def point_and_click_perfil(ctx: Contexto, o: dict[str, Any], p: Any) -> dict[str
 
     valor = str(o.get("valor") or o.get("rotulo") or "").strip()
     if valor.startswith(PREFIXO_DO_MOLDE):
+        vista = _moldes_a_vista(_o_point_and_click_de_hoje(ctx.state.get("active_profile")))
         if valor[len(PREFIXO_DO_MOLDE):] not in loader.MOLDE_POR_CHAVE:
             raise ValueError(f"point-and-click-perfil: o molde {valor!r} não existe.")
-        if loader.MOLDE_POR_CHAVE[valor[len(PREFIXO_DO_MOLDE):]] not in _moldes_a_vista(
-                _o_point_and_click_de_hoje(ctx.state.get("active_profile"))):
+        if loader.MOLDE_POR_CHAVE[valor[len(PREFIXO_DO_MOLDE):]] not in vista:
             raise ValueError(f"point-and-click-perfil: o molde {valor!r} só aparece com a "
                              f"extensão que o pede, instalada e ligada.")
     elif not (valor.startswith(PREFIXO_DO_PERFIL) and valor[len(PREFIXO_DO_PERFIL):].strip()):

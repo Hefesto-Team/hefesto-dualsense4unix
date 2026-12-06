@@ -184,10 +184,6 @@ MOLDES_DE_PERFIL: tuple[MoldeDePerfil, ...] = (
     MoldeDePerfil("visual_novel", "Visual novel", {
         "cross": "BTN_LEFT", "circle": "BTN_RIGHT", "square": "KEY_LEFTCTRL",
         "triangle": "KEY_ESC", "l3_direcao": "__CURSOR__", "r3_direcao": "__ROLAGEM__"}),
-    MoldeDePerfil("reservado", "Reservado", {
-        "cross": "BTN_LEFT", "circle": "BTN_RIGHT", "square": "KEY_LEFTCTRL",
-        "triangle": "KEY_ESC", "l3_direcao": "__CURSOR__", "r3_direcao": "__ROLAGEM__"},
-        so_com_o_estilo="reservado"),
     MoldeDePerfil("mouse", "Mouse", {
         "cross": "BTN_LEFT", "circle": "BTN_RIGHT",
         "l3_direcao": "__CURSOR__", "r3_direcao": "__ROLAGEM__"}),
@@ -199,11 +195,24 @@ MOLDES_DE_PERFIL: tuple[MoldeDePerfil, ...] = (
 
 MOLDE_POR_CHAVE: dict[str, MoldeDePerfil] = {m.chave: m for m in MOLDES_DE_PERFIL}
 
+MOLDES_TRAZIDOS: dict[str, MoldeDePerfil] = {}
+
+
+def trazer_moldes(moldes: Iterable[MoldeDePerfil]) -> None:
+    """Os moldes que as extensões instaladas trazem com o estilo passam a valer; os que
+    saíram deixam de valer. A chave que já é de um molde de fábrica não se troca."""
+    for velho in MOLDES_TRAZIDOS:
+        MOLDE_POR_CHAVE.pop(velho, None)
+    MOLDES_TRAZIDOS.clear()
+    for m in moldes:
+        if m.chave not in MOLDE_POR_CHAVE:
+            MOLDES_TRAZIDOS[m.chave] = MOLDE_POR_CHAVE[m.chave] = m
+
 
 def moldes_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                    guardado: str | None = None) -> tuple[MoldeDePerfil, ...]:
     """Os moldes que a tela oferece: o do estilo pedido só com o pedido, ou quando é o guardado."""
-    return tuple(m for m in MOLDES_DE_PERFIL
+    return tuple(m for m in (*MOLDES_DE_PERFIL, *MOLDES_TRAZIDOS.values())
                  if m.so_com_o_estilo is None or m.so_com_o_estilo in pedidos
                  or m.chave == guardado)
 

@@ -2,14 +2,14 @@
 
 Cinco sprints, só o desenho: o editor de Perfis (o estilo guardado, o nome Freestyle, o renomear),
 os eventos do perfil («Meu comando»), a coluna do ajuste próprio com a ativação e os analógicos,
-e a janela genérica das extensões (a janela do servidor do acessório saiu da 07 em 19/10/2026,
-com o reservado, para a extensão que o serve). As variantes não escolhidas saíram do repositório
+e a janela genérica das extensões (a janela do servidor do acessório saiu da 07 em 19/10/2026
+para a extensão que o serve). As variantes não escolhidas saíram do repositório
 (`mockup/variantes/` não existe mais); a que a recomendação escolhe é o próprio `mockup/`.
 
 MORDIDAS (cada uma foi feita e viu reprovar; a lista está no relato do tema desenho-perfis-07):
 
 * pôr «Freestyle» na lista de estilos -> `test_a_lista_de_estilos_tem_as_duas_marcas_...`;
-* pôr o «Reservado» de volta no desenho sem extensão -> o mesmo;
+* pôr um estilo que só aparece quando pedido no desenho sem extensão -> o mesmo;
 * pôr o campo «Nome» de volta no editor -> `test_o_desenho_nao_tem_campo_de_nome_do_perfil`;
 * devolver a frase longa ao rótulo da variante B -> `test_a_variante_b_do_freestyle_cabe_a_940`;
 * deixar a variante de pé depois de o gerador mudar -> `test_as_variantes_de_10_estao_em_dia`.
@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 
+from hefesto_dualsense4unix.profiles import estilos_de_jogo
 from tests.unit.pagina_pronta import abrir
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -87,12 +88,14 @@ def _estilos_da_pagina(html: str) -> list[str]:
 def test_a_lista_de_estilos_tem_as_duas_marcas_e_nao_tem_freestyle() -> None:
     """O select de estilo oferece Visual novel, abre no travessão e nunca diz Freestyle.
 
-    O Reservado só aparece com a extensão que o pede, pelo pacote, e nunca no desenho.
+    O estilo que uma extensão traz só aparece com a extensão, pelo pacote, e nunca no desenho: o
+    desenho tem só o catálogo de fábrica.
     """
     html = _ler(DEZ)
     opcoes = _estilos_da_pagina(html)
     assert opcoes[0] == "—", opcoes[:2]
-    assert "Visual novel" in opcoes and "Reservado" not in opcoes, opcoes
+    assert "Visual novel" in opcoes, opcoes
+    assert set(opcoes[1:]) <= {e.rotulo for e in estilos_de_jogo.ESTILOS}, opcoes
     assert not [o for o in opcoes if "freestyle" in o.lower()], (
         "o Freestyle é o botão do Ultra, nunca um estilo nem um perfil da aba Perfis")
     trecho = html.split('data-hef="editor.estilo"', 1)[1].split("</select>", 1)[0]

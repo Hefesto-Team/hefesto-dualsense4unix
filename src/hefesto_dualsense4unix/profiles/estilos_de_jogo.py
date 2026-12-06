@@ -81,6 +81,7 @@ e é valor de partida.
 from __future__ import annotations
 
 import colorsys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -218,6 +219,8 @@ class Estilo:
     l2: Lado | None = None
     so_quando_pedido: bool = False
     dica_na_lista: str = ""
+    sem_timbre: bool = False
+    pulso: bool = False
 
     def __post_init__(self) -> None:
         if self.r2 is not None and self.r2.modo != self.gatilho:
@@ -264,9 +267,6 @@ ESTILOS: tuple[Estilo, ...] = (
            "o texto é longo e a luz não disputa a leitura; os ombros voltam, pulam e abrem o menu",
            Receita(modo="desktop", arranjo="navegacao", molde="visual_novel", luz_base="mare",
                    luz_ritmo=1, som_quando_o_jogo_cala=False)),
-    Estilo("reservado", "Reservado", "Off", "max", (250, 128, 114), 1.0,
-           "o gatilho é do jogo; a vibração sobe e a luz fica parada, sem reação a tiro",
-           Receita(), so_quando_pedido=True),
     Estilo("terror", "Terror", "Weapon", "max", (215, 30, 55), 0.7,
            "a arma não é confiável e o coração bate na luz e nos motores; a luz baixa não denuncia",
            Receita(duracao_da_vibracao_ms=2 * DURACAO_DE_SEMPRE_MS,
@@ -348,14 +348,49 @@ def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
 SEM_OPINIAO: frozenset[str] = frozenset(e.chave for e in ESTILOS if e.gatilho is None)
 SEM_COR = SEM_OPINIAO
 
-PEDIVEIS = frozenset(e.chave for e in ESTILOS if e.so_quando_pedido)
+GATILHOS_DO_CATALOGO: frozenset[str] = frozenset(e.gatilho for e in ESTILOS if e.gatilho)
+
+TRAZIDOS: dict[str, Estilo] = {}
+
+
+def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: str = "Off",
+            vibracao: str = "balanceado", porque: str = "", sem_timbre: bool = False,
+            pulso: bool = False) -> Estilo:
+    """O estilo que uma extensão declara no manifesto, com a receita invisível de sempre.
+
+    Ele só existe com a extensão instalada (:func:`trazer`) e só aparece na lista pedido pela
+    extensão ligada (``so_quando_pedido``); sem a extensão, a chave guardada num perfil fica vazia.
+    """
+    return Estilo(chave, rotulo, gatilho, vibracao, cor, brilho, porque, Receita(),
+                  so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso)
+
+
+def trazer(estilos: Iterable[Estilo]) -> None:
+    """Os estilos das extensões instaladas passam a valer; os que saíram deixam de valer.
+
+    Troca no lugar o ``POR_CHAVE`` e o ``POR_ROTULO``: quem lê o catálogo lê também o trazido. A
+    chave ou o rótulo que já é do catálogo não se troca.
+    """
+    for velho in TRAZIDOS.values():
+        POR_CHAVE.pop(velho.chave, None)
+        POR_ROTULO.pop(velho.rotulo, None)
+    TRAZIDOS.clear()
+    for e in estilos:
+        if e.chave in POR_CHAVE or e.rotulo in POR_ROTULO:
+            continue
+        TRAZIDOS[e.chave] = POR_CHAVE[e.chave] = POR_ROTULO[e.rotulo] = e
 
 
 def estilos_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                     guardado: object = None) -> tuple[Estilo, ...]:
-    """Os estilos que a tela oferece: os de sempre, os pedidos por extensão ligada e o guardado."""
+    """Os estilos que a tela oferece: os de sempre, os pedidos por extensão ligada e o guardado.
+
+    O trazido entra antes do Personalizado, que fecha a lista.
+    """
     fica = set(pedidos) | {chave_do_catalogo(guardado)}
-    return tuple(e for e in ESTILOS if not e.so_quando_pedido or e.chave in fica)
+    vistos = tuple(e for e in TRAZIDOS.values() if e.chave in fica)
+    return (*(e for e in ESTILOS if e.chave != "personalizado"), *vistos,
+            *(e for e in ESTILOS if e.chave == "personalizado"))
 
 DE_FABRICA: tuple[Estilo, ...] = tuple(e for e in ESTILOS if e.chave != "personalizado")
 

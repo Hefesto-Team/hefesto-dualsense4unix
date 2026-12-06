@@ -139,8 +139,8 @@ def test_o_gatilho_e_a_vibracao_de_cada_estilo_valem_de_p1_a_p4(
 def test_a_cor_a_mao_vence_o_estilo_e_o_estilo_preenche_o_resto(
         registro: Any, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     provider, numeros = _mesa(registro, monkeypatch)
-    reservado = estilos.POR_CHAVE["reservado"]
-    prof = _com_o_estilo_so_no_p1(reservado, numeros)
+    terror = estilos.POR_CHAVE["terror"]
+    prof = _com_o_estilo_so_no_p1(terror, numeros)
     p2 = next(u for u, n in numeros.items() if n == 2)
     a_mao = (10, 200, 30)
     prof = a04._com_a_cor_gravada(prof, p2, a_mao, 2)
@@ -149,7 +149,7 @@ def test_a_cor_a_mao_vence_o_estilo_e_o_estilo_preenche_o_resto(
     for uniq, n in numeros.items():
         if uniq != p2:
             assert _acesa(provider, vista, uniq) == _no_brilho(
-                estilos.cor_da_unidade(reservado, n), reservado.brilho), f"P{n}"
+                estilos.cor_da_unidade(terror, n), terror.brilho), f"P{n}"
 
 
 def test_sem_estilo_que_pinta_a_luz_automatica_segue_o_plastico(

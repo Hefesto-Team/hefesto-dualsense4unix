@@ -383,7 +383,10 @@ def _cru_da_chave(ctx: Contexto, chave: str) -> dict[str, Any]:
 
 
 def _molde_da_chave(chave: str) -> Any:
+    from hefesto_dualsense4unix.mods.manifesto import estilos_pedidos
+
     loader = perfil._com_o_src()
+    estilos_pedidos()
     return loader.MOLDE_POR_CHAVE.get(chave.removeprefix(MOLDE))
 
 
@@ -403,7 +406,8 @@ def _moldes_a_vista(ativo: str | None = None) -> tuple[Any, ...]:
         if chave.startswith(MOLDE)}
     vistos = {m.chave for guardado in (guardados or {None})
               for m in loader.moldes_a_vista(pedidos, guardado)}
-    return tuple(m for m in loader.MOLDES_DE_PERFIL if m.chave in vistos)
+    return tuple(m for m in (*loader.MOLDES_DE_PERFIL, *loader.MOLDES_TRAZIDOS.values())
+                 if m.chave in vistos)
 
 
 def _base(ctx: Contexto, chave: str) -> dict[str, tuple[str, str]]:

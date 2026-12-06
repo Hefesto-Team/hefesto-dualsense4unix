@@ -92,7 +92,8 @@ def test_o_quadrante_da_direita_se_chama_opcoes_e_tem_os_tres_de_permitir() -> N
     moldes = [m.nome for m in a13._moldes_a_vista(None)]
     for nome in ("Point and click", "Visual novel"):
         assert nome in moldes, f"o molde «{nome}» saiu dos que a porta do Mapa abre"
-    assert "Reservado" not in moldes, "o molde «Reservado» só aparece com a extensão que o pede"
+    assert not [m for m in a13._moldes_a_vista(None) if m.so_com_o_estilo], (
+        "o molde de um estilo pedido só aparece com a extensão que o traz")
 
 
 def test_os_gestos_do_ps_se_acrescentam_e_tiram_sem_frase_e_sem_o_ps_sozinho() -> None:
