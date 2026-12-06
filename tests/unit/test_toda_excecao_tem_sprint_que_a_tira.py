@@ -250,6 +250,9 @@ NAO_SAO_DIVIDA: dict[str, str] = {
     "scripts/reapontar-citacoes.py::_HOJE": (
         "o cache do texto de hoje e das definições de cada arquivo, para a leitura da história não "
         "reler o mesmo arquivo: nenhum caso fica de fora de regra nenhuma"),
+    "tests/unit/test_sonda_nao_entra_no_pool_da_entrada.py::_PODEM_IR_A_ENTRADA": (
+        "os nomes do trabalho que o pool da entrada aceita (o despacho, a escrita no pad e a cura "
+        "do evdev): é o contrato que a régua cobra, e toda sonda fica de fora dele"),
     "tests/unit/test_o_laco_nao_grava_perfil_nem_espera_o_systemctl.py::_FORA_DO_LACO": (
         "o vocabulário das chamadas que tiram o trabalho do laço (to_thread, run_in_executor, "
         "Thread, submit): é o contrato que a régua cobra, não caso isento"),
