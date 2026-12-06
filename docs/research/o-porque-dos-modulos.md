@@ -2751,6 +2751,42 @@ aba       lentos  IPC médio   IPC pior
 custo. Seis segundos de janela morta é o que se chama de travar.
 ~~~~
 
+A docstring inteira de 15/09/2026, movida em 06/12/2026 (A-JANELA-QUE-NINGUEM-OLHA-PARA-01)
+para o texto da classe caber no volume:
+
+~~~~text
+O `state_full` lido FORA do laço do GTK — A-TELA-QUE-TRAVA-01, 15/09/2026.
+
+A QUEIXA DE USO, com os dois controles na mesa: algo muito estranho
+travava a interface do app como um todo.
+
+A CAUSA JÁ ESTAVA ESCRITA DENTRO DO PRÓPRIO TIQUE, na A-TELA-SAMBA-01 de
+03/09: *"as DUAS VIAGENS de IPC do começo deste método são SÍNCRONAS — as duas
+seguram o laço do GTK inteiro"*. O que aquela leva fez foi PULAR o tique
+seguinte, que encurta a fila e não desbloqueia nada: enquanto o
+`estado_do_daemon()` não volta, o laço do GTK não roda, e a janela inteira
+— rolagem, clique, `:hover`, o cursor de texto — fica parada.
+
+O número medido (14/09) mora em docs/research/o-porque-dos-modulos.md.
+
+A CURA É DE FORMA, e não de velocidade: a leitura passa a um fio próprio,
+que lê na mesma cadência de antes (uma por tique) e deixa a resposta num
+escaninho. O tique pega o que está lá e segue — **nunca espera**. Um daemon
+que demore seis segundos deixa a tela com dado de seis segundos atrás, que é
+exatamente o que a tela já mostrava enquanto congelava; o que muda é que a
+janela continua andando.
+
+A FOLGA CONTINUA CONTANDO RESPOSTAS, E NÃO TIQUES, e é por isso que existe a
+`self._geracao`: sem a geração, uma leitura que falhasse seria entregue a dez
+tiques por segundo, e os `MUDOS_SEGUIDOS_QUE_VOLTARAM` da
+`FolgaDoServicoMudo` — três respostas mudas — queimariam em 300 ms. O
+tique só mexe na folga quando a geração ANDA; entre duas respostas ele
+repinta o que já tinha.
+
+A CADÊNCIA É A DA ABA (`definir_intervalo`, 01/12/2026): o tique na aba que pinta o
+aparelho vivo, o tique lento nas outras; nunca mais depressa que o tique. Parada, não lê.
+~~~~
+
 ## test_a_janela_le_o_estado_na_cadencia_da_aba
 
 `tests/unit/test_a_janela_le_o_estado_na_cadencia_da_aba.py` e `interface/hefesto_vivo.py`

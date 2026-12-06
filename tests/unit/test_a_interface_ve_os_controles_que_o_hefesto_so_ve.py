@@ -233,24 +233,23 @@ class _PilotoDeMentira:
     """O mínimo do piloto que a leitura dos externos toca."""
 
     def __init__(self) -> None:
+        self.pagina = "01-jogar.html"
+        self._escondida = False
         self._externos: list[dict[str, Any]] = []
-        self._externos_lidos_em = 0.0
         self._externos_no_ar = False
+        self._externos_sujos = False
         self._externos_no_diario = __import__(
             "hefesto_dualsense4unix.interface.hefesto_vivo",
             fromlist=["UmaLinhaPorMudanca"]).UmaLinhaPorMudanca("[externos]")
         self.leitor = _LeitorDeMentira()
 
-    SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS = (
-        __import__("hefesto_dualsense4unix.interface.hefesto_vivo",
-                   fromlist=["Piloto"]).Piloto.SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS)
     SEGUNDOS_DE_ESPERA_DOS_EXTERNOS = (
         __import__("hefesto_dualsense4unix.interface.hefesto_vivo",
                    fromlist=["Piloto"]).Piloto.SEGUNDOS_DE_ESPERA_DOS_EXTERNOS)
 
-    _talvez_ler_os_externos = (
+    _pedir_os_externos = (
         __import__("hefesto_dualsense4unix.interface.hefesto_vivo",
-                   fromlist=["Piloto"]).Piloto._talvez_ler_os_externos)
+                   fromlist=["Piloto"]).Piloto._pedir_os_externos)
 
 
 class _LeitorDeMentira:
@@ -267,7 +266,7 @@ class _LeitorDeMentira:
 
 
 def _ler(piloto: _PilotoDeMentira, resposta: Any, levanta: bool = False) -> None:
-    """Roda `_talvez_ler_os_externos` com um `controller.list` de mentira."""
+    """Roda `_pedir_os_externos` (um evento) com um `controller.list` de mentira."""
     import threading
 
     from hefesto_dualsense4unix.interface import hefesto_vivo
@@ -285,7 +284,7 @@ def _ler(piloto: _PilotoDeMentira, resposta: Any, levanta: bool = False) -> None
     antes = ponte.resultado
     ponte.resultado = falso  # type: ignore[assignment]
     try:
-        hefesto_vivo.Piloto._talvez_ler_os_externos(piloto)  # type: ignore[arg-type]
+        hefesto_vivo.Piloto._pedir_os_externos(piloto, "régua")  # type: ignore[arg-type]
         for t in threading.enumerate():
             if t not in vivas:
                 t.join(timeout=5)
@@ -302,20 +301,19 @@ def test_o_piloto_pergunta_pelos_externos_com_o_opt_in() -> None:
     assert p._externos == [UM_8BITDO]
 
 
-def test_o_piloto_nao_repete_a_pergunta_dentro_do_teto() -> None:
-    """Uma leitura por `SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS`, e não uma por tique."""
+def test_cada_evento_pede_e_a_resposta_nova_vale() -> None:
+    """Um pedido por evento, e a lista é a da última resposta."""
     p = _PilotoDeMentira()
     _ler(p, {"external": [UM_8BITDO]})
     _ler(p, {"external": [UM_PRO]})
-    assert len(p.chamadas) == 1  # type: ignore[attr-defined]
-    assert p._externos == [UM_8BITDO]
+    assert len(p.chamadas) == 2  # type: ignore[attr-defined]
+    assert p._externos == [UM_PRO]
 
 
 def test_o_daemon_mudo_nao_apaga_a_lista_boa() -> None:
     """**A MORDIDA.** *"Não consegui perguntar"* não vira *"não há controle"*."""
     p = _PilotoDeMentira()
     _ler(p, {"external": [UM_8BITDO]})
-    p._externos_lidos_em = 0.0
     _ler(p, None, levanta=True)
     assert p._externos == [UM_8BITDO]
     assert p._externos_no_ar is False
@@ -325,7 +323,6 @@ def test_a_resposta_sem_a_chave_external_esvazia_a_lista() -> None:
     """Um daemon que responde SEM a chave é resposta boa: não há externo."""
     p = _PilotoDeMentira()
     _ler(p, {"external": [UM_8BITDO]})
-    p._externos_lidos_em = 0.0
     _ler(p, {"controllers": []})
     assert p._externos == []
 
@@ -341,8 +338,8 @@ def test_o_contexto_do_tique_carrega_os_externos_lidos() -> None:
     assert ctx.conectados == []
 
 
-def test_o_tique_pergunta_sozinho_pelos_externos() -> None:
-    """`_contexto` DISPARA a leitura — senão a lista nunca sai de vazia."""
+def test_o_tique_nao_pergunta_pelos_externos() -> None:
+    """`_contexto` não pergunta: o inventário se pede só depois do evento."""
     from hefesto_dualsense4unix.interface import hefesto_vivo
     from hefesto_dualsense4unix.interface.pacotes import ponte
 
@@ -357,11 +354,12 @@ def test_o_tique_pergunta_sozinho_pelos_externos() -> None:
     ponte.resultado = falso  # type: ignore[assignment]
     try:
         fios_antes = set(__import__("threading").enumerate())
-        hefesto_vivo.Piloto._contexto(p, dict(VIVO))  # type: ignore[arg-type]
+        for _ in range(10):
+            hefesto_vivo.Piloto._contexto(p, dict(VIVO))  # type: ignore[arg-type]
         for t in set(__import__("threading").enumerate()) - fios_antes:
             t.join(timeout=5)
     finally:
         ponte.resultado = antes  # type: ignore[assignment]
-    assert chamadas == ["controller.list"]
+    assert chamadas == []
 
 
