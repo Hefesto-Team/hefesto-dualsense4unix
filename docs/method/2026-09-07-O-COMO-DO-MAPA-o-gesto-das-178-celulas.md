@@ -8544,6 +8544,76 @@ if __name__ == "__main__":
 
 ---
 
+## mapa-plataforma.porta.luz-cabo — Porta das extensões — ler a cor que a barra de luz de cada controle mostra (`luz`) · cabo
+
+*Célula:* `plataforma.porta.luz @ cabo`
+
+**O que isto prova.** Prova que uma extensão com `ler:luz` recebe a cor da barra de luz dos controles do cabo, a mesma que a aba Iluminação mostra no código de cor de cada coluna, e uma linha nova quando a cor muda. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e o código de cor embaixo da linha «Cor» é a cor que a linha `controle.luz` tem de trazer.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:luz"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra a aba Iluminação e confira na linha «Modelo» que as colunas do P1 e do P2 terminam em USB. Anote o código de cor de cada uma das quatro colunas.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` de cada controle, com o `jogador` dele e o `rgb` igual ao código de cor anotado: é a cor de agora, que chega na assinatura.
+6. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P1.
+7. Clique no quadradinho ciano (o sexto) da linha «Cor», na coluna do P2.
+8. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` nova do P1 com o `rgb` do código de cor amarelo da coluna dele, e uma do P2 com o do ciano.
+9. Confira que, depois do clique, nenhuma linha `controle.luz` nova chegou do P3 nem do P4.
+10. Devolva a «Cor» do P1 e a do P2 à que você anotou no quarto passo.
+11. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A cor de cada controle chega na assinatura igual ao código de cor da coluna dele, e a troca de cor de cada um dos dois controles do cabo chega como uma linha nova, com o `jogador` certo; os do rádio, parados, não mandam linha nova.
+
+**Por controle.**
+
+* **P1** — No CABO, e é o primeiro alvo: amarelo, e as linhas dele trazem o `jogador` 1.
+* **P2** — No CABO, e é o segundo: ciano. Se o P1 chegar e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P3** — No RÁDIO, testemunha: só a linha da assinatura. Uma linha nova dele depois do clique quer dizer que a cor de um pegou outro. A volta dele é a linha do rádio.
+* **P4** — No RÁDIO, testemunha: só a linha da assinatura.
+
+**A armadilha.** Três. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo.
+
+---
+
+## mapa-plataforma.porta.luz-radio — Porta das extensões — ler a cor que a barra de luz de cada controle mostra (`luz`) · rádio
+
+*Célula:* `plataforma.porta.luz @ rádio`
+
+**O que isto prova.** Prova que uma extensão com `ler:luz` recebe a cor da barra de luz dos controles do rádio, a mesma que a aba Iluminação mostra no código de cor de cada coluna, e uma linha nova quando a cor muda. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
+
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e o código de cor embaixo da linha «Cor» é a cor que a linha `controle.luz` tem de trazer.
+
+**Os passos.**
+
+1. No terminal, monte a extensão de prova como diz a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`, com `"permissoes": ["ler:luz"]` no `hefesto-mod.json` da extensão.
+2. Rode `hefesto-dualsense4unix mod instalar ~/prova-porta --sim` e depois `hefesto-dualsense4unix mod ligar prova-porta --sim`.
+3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
+4. Abra a aba Iluminação e confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT. Anote o código de cor de cada uma das quatro colunas.
+5. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` de cada controle, com o `jogador` dele e o `rgb` igual ao código de cor anotado: é a cor de agora, que chega na assinatura.
+6. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P3.
+7. Clique no quadradinho ciano (o sexto) da linha «Cor», na coluna do P4.
+8. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` nova do P3 com o `rgb` do código de cor amarelo da coluna dele, e uma do P4 com o do ciano.
+9. Confira que, depois do clique, nenhuma linha `controle.luz` nova chegou do P1 nem do P2.
+10. Devolva a «Cor» do P3 e a do P4 à que você anotou no quarto passo.
+11. Rode `hefesto-dualsense4unix mod remover prova-porta`.
+
+**Passa quando.** A cor de cada controle chega na assinatura igual ao código de cor da coluna dele, e a troca de cor de cada um dos dois controles do rádio chega como uma linha nova, com o `jogador` certo; os do cabo, parados, não mandam linha nova.
+
+**Por controle.**
+
+* **P3** — No RÁDIO, e é o primeiro alvo: amarelo, e as linhas dele trazem o `jogador` 3.
+* **P4** — No RÁDIO, e é o segundo: ciano. Se o P3 chegar e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P1** — No CABO, testemunha: só a linha da assinatura. Uma linha nova dele depois do clique quer dizer que a cor de um pegou outro. A volta dele é a linha do cabo.
+* **P2** — No CABO, testemunha: só a linha da assinatura.
+
+**A armadilha.** Três. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle do rádio sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo.
+
+---
+
 ## mapa-plataforma.porta.jogo_vibracao-cabo — Porta das extensões — ler a vibração que o jogo pede a cada controle (`jogo.vibracao`) · cabo
 
 *Célula:* `plataforma.porta.jogo_vibracao @ cabo`
