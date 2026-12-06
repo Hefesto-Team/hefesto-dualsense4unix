@@ -3075,14 +3075,8 @@ def _marcar_o_gadget_no_deposito(pad: UhidDualSense, gadget: _GadgetDoPad) -> No
 
 
 def _o_gadget_da_graca(pad: UhidDualSense) -> _GadgetDoPad | None:
-    """O gadget que o serviço anterior tinha, pedido ao broker antes da espera pelo endereço.
-
-    Com a marca do serial no depósito (:func:`_marcar_o_gadget_no_deposito`), o endereço que
-    o kernel ainda guarda é o do gadget que o broker segura na graça, e não o de um gêmeo:
-    esperar por ele e vestir o próximo endereço mudaria o serial, e o jogo veria outro
-    controle. O broker devolve o mesmo gadget (``herdado``). None = sem marca, e o pad segue
-    como sempre. OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01.
-    """
+    """O gadget que o broker segura na graça, pelo serial da marca do depósito e com o pad vestindo
+    o MAC da marca: outro serial é outro controle no jogo. None = sem marca."""
     if pad._sem_gadget or pad.blueprint is None or pad._gadget_na_mao is not None:
         return None
     if len(pad_usb._so_hex(pad.mac)) != 12:
@@ -3115,13 +3109,7 @@ def _o_gadget_da_graca(pad: UhidDualSense) -> _GadgetDoPad | None:
 
 
 def _a_marca_do_jogador(pad: UhidDualSense) -> tuple[str | None, str]:
-    """A marca herdada do gadget deste jogador e o MAC do serial da marca; a do MAC de agora vence.
-
-    O serial do gadget leva o MAC que o pad vestia quando o gadget nasceu, e o pad pode ter se
-    ancorado noutro aparelho depois (a identidade lembrada no boot, o aparelho que chegou): o
-    serviço que volta nasce com a identidade nova e outro MAC, e só o número do jogador no
-    serial acha a marca. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01.
-    """
+    """A marca herdada do gadget pelo número do jogador e o MAC do serial."""
     exato = _nome_do_gadget_no_deposito(pad_usb.serial_do_pad(pad.mac, pad.player))
     if exato in sd_notify.herdados_com_prefixo(exato):
         return exato, pad.mac.lower()
@@ -3997,15 +3985,13 @@ def _report_neutro(pad: UhidDualSense) -> bytes:
 
 
 def _nome_do_uhid_no_deposito(pad: UhidDualSense, mac: str | None = None) -> str:
-    """O ``FDNAME`` do nó uhid do pad: a roupa, o jogador e o MAC que ele veste (o kernel guarda
-    a roupa e o MAC); ``mac=""`` dá o prefixo do jogador, que acha o nó de um MAC antigo."""
+    """O ``FDNAME`` do nó uhid: roupa, jogador e MAC; ``mac=""`` dá o prefixo do jogador."""
     digitos = re.sub(r"[^0-9a-f]", "", (pad.mac if mac is None else mac).lower())
     return sd_notify.nome_no_deposito(
         "hefesto-uhid", f"{pad.product:04x}", f"{pad.player:02d}", digitos)
 
 
 def _o_mac_do_nome(nome: str) -> str:
-    """O MAC dos 12 hex do fim de um ``FDNAME`` do depósito; vazio sem eles."""
     digitos = nome.rsplit("-", 1)[-1]
     if len(digitos) != 12 or digitos.strip("0123456789abcdef"):
         return ""
