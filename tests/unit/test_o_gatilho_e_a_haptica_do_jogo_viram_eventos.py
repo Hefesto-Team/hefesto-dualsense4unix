@@ -552,6 +552,26 @@ def test_o_ouvido_do_cabo_diz_o_envelope_sem_segundo_gravador(
     ouvido.descer()
 
 
+def test_com_assinante_e_fluxo_a_volta_do_cabo_publica_o_jogo_haptica(
+    ensaio: Any, mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O-OUVIDO-E-O-LACO-DA-HAPTICA-SO-COM-O-JOGO-NO-ENDPOINT-01: o ouvido da placa só sobe com
+    leitor, e a extensão que assina ``jogo.haptica`` é leitor. MORDIDA: o leitor que esquece o
+    barramento cala as extensões aqui."""
+    placa = "alsa_output.placa-de-mentira"
+    monkeypatch.setattr(afb, "sink_do_controle", lambda *_a, **_k: placa)
+    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes, *_a, **_k: set(nomes))
+    monkeypatch.setattr(ensaio.sub, "_endpoint_de", lambda u: SimpleNamespace(nome=f"ep-{u}"))
+    escuta = _Escuta(mesa.daemon.bus, EventTopic.JOGO_HAPTICA)
+
+    ensaio.sub._casar_o_cabo([_Controle(UNIQS[0], "/dev/hidraw1", "usb")], [placa])
+    ouvido = ensaio.sub._ouvidos_das_placas[UNIQS[0]]
+    ouvido._fio.join(timeout=3)
+
+    assert [e["intensidade"] for e in escuta.tudo()] == [[0.5, 0.5], [0.0, 0.0]]
+    ouvido.descer()
+
+
 def test_o_ouvido_dublado_entra_como_veio() -> None:
     class _Dubla:
         def __init__(self, *, placa: str, uniq: str) -> None:

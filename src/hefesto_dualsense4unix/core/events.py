@@ -13,7 +13,7 @@ import asyncio
 import contextlib
 import logging
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -76,6 +76,7 @@ class EventBus:
     _estado: dict[str, Any] = field(default_factory=dict)
     _publicados: dict[str, int] = field(default_factory=dict)
     _trava_da_contagem: threading.Lock = field(default_factory=threading.Lock)
+    _avisos: dict[str, list[Callable[[], Any]]] = field(default_factory=dict)
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         """Marca qual loop o bus serve. Chamado uma vez no start do daemon."""
@@ -88,11 +89,35 @@ class EventBus:
         self._subs.setdefault(topic, []).append(sub)
         if topic in self._estado:
             queue.put_nowait(self._estado[topic])
+        if len(self._subs[topic]) == 1:
+            self._avisar(topic)
         return queue
 
     def unsubscribe(self, topic: str, queue: asyncio.Queue[Any]) -> None:
         subs = self._subs.get(topic, [])
         self._subs[topic] = [s for s in subs if s.queue is not queue]
+        if subs and not self._subs[topic]:
+            self._avisar(topic)
+
+    def ao_mudar_os_assinantes(self, topic: str, aviso: Callable[[], Any]) -> Callable[[], None]:
+        """``aviso()`` toca quando ``topic`` ganha o primeiro assinante e quando perde o último.
+
+        Devolve quem desfaz a inscrição.
+        """
+        self._avisos.setdefault(topic, []).append(aviso)
+
+        def _desfazer() -> None:
+            with contextlib.suppress(ValueError):
+                self._avisos.get(topic, []).remove(aviso)
+
+        return _desfazer
+
+    def _avisar(self, topic: str) -> None:
+        for aviso in list(self._avisos.get(topic, ())):
+            try:
+                aviso()
+            except Exception as exc:
+                logger.debug("aviso de assinantes falhou em %s: %s", topic, exc)
 
     def publish(self, topic: str, payload: Any) -> None:
         """Publica um evento. Seguro para chamar de threads não-loop."""
