@@ -268,6 +268,7 @@ class AutoSwitcher:
     _laco: asyncio.AbstractEventLoop | None = None
     _acordou: asyncio.Event | None = None
     _prazo_do_debounce: float | None = None
+    _ouvidas: tuple[int, list[Callable[[], None]]] | None = None
 
     def disabled(self) -> bool:
         return os.environ.get("HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT") == "1"
@@ -282,7 +283,7 @@ class AutoSwitcher:
         loop = asyncio.get_running_loop()
         self._laco = loop
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hefesto-autoswitch")
-        soltar = self._ouvir_as_entradas()
+        soltar = self._ouvir_a_biblioteca()
         try:
             while not self._stop_event.is_set():
                 self._acordou.clear()
@@ -301,8 +302,9 @@ class AutoSwitcher:
 
                 await self._esperar(loop, executor)
         finally:
-            for passo in soltar:
+            for passo in [*soltar, *(self._ouvidas[1] if self._ouvidas else ())]:
                 passo()
+            self._ouvidas = None
             self._laco = None
             executor.shutdown(wait=False, cancel_futures=True)
 
@@ -314,18 +316,27 @@ class AutoSwitcher:
         with contextlib.suppress(RuntimeError):
             laco.call_soon_threadsafe(acordou.set)
 
-    def _ouvir_as_entradas(self) -> list[Callable[[], None]]:
-        """Liga cada entrada do `_tick` que mora em disco ao `acordar`."""
+    def _ouvir_a_biblioteca(self) -> list[Callable[[], None]]:
+        """A biblioteca que muda acorda (o perfil de jogo desinstalado sai)."""
         from hefesto_dualsense4unix.profiles.jogo_desinstalado import ao_mexer_na_biblioteca
 
-        soltar = [ao_mexer_na_biblioteca(self.acordar)]
+        return [ao_mexer_na_biblioteca(self.acordar)]
+
+    def _ouvir_as_pastas(self) -> bool:
+        """Liga as pastas das entradas do `_tick` ao `acordar` a cada dono novo (o serviço sobe a
+        troca antes de a volta da conexão armá-lo); False = sem dono, e a espera é a da sondagem."""
         dono = _ode.dono_armado()
+        if dono is not None and self._ouvidas is not None and self._ouvidas[0] == dono.epoca:
+            return True
+        for passo in self._ouvidas[1] if self._ouvidas else ():
+            passo()
+        self._ouvidas = None
         if dono is None:
-            return soltar
-        for pasta in _pastas_das_entradas():
-            if dono.olhar_a_pasta(pasta):
-                soltar.append(dono.ouvir_a_pasta(pasta, self.acordar))
-        return soltar
+            return False
+        soltar = [dono.ouvir_a_pasta(pasta, self.acordar)
+                  for pasta in _pastas_das_entradas() if dono.olhar_a_pasta(pasta)]
+        self._ouvidas = (dono.epoca, soltar)
+        return True
 
     def _drenar_e_os_fds(self) -> tuple[bool, list[int] | None]:
         """Roda no executor: consome os avisos da janela e diz os descritores de agora."""
@@ -362,6 +373,8 @@ class AutoSwitcher:
             if mudou:
                 return
             espera = self.poll_interval_sec if fds is None else self.rede_sec
+            if not self._ouvir_as_pastas():
+                espera = min(espera, self.poll_interval_sec)
             prazo = self._proximo_prazo()
             if prazo is not None:
                 espera = min(espera, max(0.0, prazo - loop.time()))

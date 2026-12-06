@@ -1,12 +1,12 @@
 """A troca automática de perfil acorda pelo foco, pelas pastas e pela memória do serviço.
 
-Medido em 06/12/2026 (fundo-03): o fio `hefesto-autoswitch` a 2,8 % de um núcleo e 404 trocas/s,
-lendo a janela e os perfis a cada 0,5 s com o foco parado. Agora dorme no descritor do backend, no
-dono do evento e no aviso do caderno, com os prazos do `_tick` e a rede de 30 s.
+Medido em 06/12/2026 (fundo-03): o fio `hefesto-autoswitch` a 2,8 % de um núcleo e 404 trocas/s.
 
-MORDIDAS: ignorar os descritores volta à sondagem; tirar o `_prazo_do_debounce` perde a troca sem
-evento; tirar uma pasta de `_pastas_das_entradas` perde o perfil gravado; o `drenar` do X que lê um
-evento só deixa o resto no buffer; a régua da lista reprova entrada nova sem despertar.
+MORDIDAS: ignorar os descritores volta à sondagem; sem o `_prazo_do_debounce` a troca sem evento
+se perde; sem uma pasta de `_pastas_das_entradas` o perfil gravado se perde; o `drenar` do X que
+lê um evento só deixa o resto no buffer; a régua reprova entrada nova sem despertar; ligar as
+pastas só na subida perde o dono que arma depois; a subida sem o aviso do caderno perde a memória
+do serviço; a lista dos perfis sem a ficha relê a pasta a cada volta.
 """
 from __future__ import annotations
 
@@ -118,7 +118,9 @@ async def _parar(sw: AutoSwitcher) -> None:
 
 
 @pytest.mark.asyncio
-async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(perfis: Path) -> None:
+async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(
+    perfis: Path, dono: ode.DonoDoEvento,
+) -> None:
     despertar = _Despertar()
     sw = _troca({"wm_class": "firefox"}, despertar, poll_interval_sec=0.1, debounce_sec=0.0)
     sw.start()
@@ -303,3 +305,84 @@ def test_o_drenar_do_cosmic_ve_o_titulo_da_janela_ativa() -> None:
     finally:
         cosmic.fechar()
         dele.close()
+
+
+@pytest.mark.asyncio
+async def test_o_dono_que_arma_depois_da_subida_liga_as_pastas(
+    perfis: Path, tmp_path: Path,
+) -> None:
+    sw = _troca({"wm_class": "Quake"}, _Despertar(), poll_interval_sec=0.1, debounce_sec=0.0)
+    sw.start()
+    await asyncio.sleep(0.35)
+    leituras = sw.leituras  # type: ignore[attr-defined]
+    assert len(leituras) >= 3, "sem o dono armado, a espera não ficou na da sondagem"
+    (tmp_path / "e").mkdir()
+    (tmp_path / "n").mkdir()
+    assert ode.armar(entradas=str(tmp_path / "e"), nos=str(tmp_path / "n"))
+    dono = ode.dono_armado()
+    assert dono is not None
+    loop = asyncio.get_running_loop()
+    loop.add_reader(dono.descritor, dono.drenar)
+    try:
+        await asyncio.sleep(0.3)
+        antes = len(leituras)
+        await asyncio.sleep(0.5)
+        assert len(leituras) == antes, "com o dono armado, a troca seguiu sondando"
+        save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]),
+                             priority=10))
+        gasto = await _ate(lambda: sw._current_profile == "quake", 1.0)
+        assert sw._current_profile == "quake" and gasto < 0.1, (
+            f"o perfil gravado depois do dono armado não acordou ({gasto * 1000:.0f} ms)")
+        await _parar(sw)
+    finally:
+        loop.remove_reader(dono.descritor)
+        ode.desarmar()
+
+
+def test_a_subida_liga_o_aviso_do_caderno(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.profiles import manager as gerente
+
+    class _Captura:
+        def __init__(self, **kwargs: Any) -> None:
+            self.jogo_em_cena_reader = kwargs["jogo_em_cena_reader"]
+            self.despertar = kwargs["despertar"]
+
+        def disabled(self) -> bool:
+            return False
+
+        def start(self) -> None:
+            return None
+
+        def acordar(self) -> None:
+            return None
+
+    leitor = SimpleNamespace(fds=lambda: None, drenar=lambda: False)
+    monkeypatch.setattr(sub, "_ensure_display_env", lambda: None)
+    monkeypatch.setattr(sub, "_build_diag_window_reader", lambda store: leitor)
+    monkeypatch.setattr(auto, "AutoSwitcher", _Captura)
+    monkeypatch.setattr(gerente, "gerente_do_daemon", lambda *a, **k: object())
+    daemon = SimpleNamespace(store=StateStore(), controller=None)
+    asyncio.run(sub.start_autoswitch(daemon))  # type: ignore[arg-type]
+    assert daemon._autoswitch.despertar is leitor
+    assert "autoswitch" in daemon._avisos_do_tique, "a subida não ligou o aviso do caderno"
+    assert callable(daemon._tirar_o_aviso_do_autoswitch)
+
+
+def test_a_lista_dos_perfis_se_guarda_pela_ficha_da_pasta(
+    perfis: Path, dono: ode.DonoDoEvento, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(loader, "_maybe_seed_presets", lambda: None)
+    real = loader._ler_todos_os_perfis
+    lidas: list[int] = []
+
+    def contar(*, copiar: bool) -> Any:
+        lidas.append(1)
+        return real(copiar=copiar)
+
+    monkeypatch.setattr(loader, "_ler_todos_os_perfis", contar)
+    for _ in range(10):
+        nomes = {p.name for p in loader.perfis_para_consulta()}
+    assert lidas == [1], f"{len(lidas)} leituras da pasta em 10 consultas sem mudança"
+    save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]), priority=10))
+    nomes = {p.name for p in loader.perfis_para_consulta()}
+    assert len(lidas) == 2 and "quake" in nomes, "o perfil gravado não releu a lista"
