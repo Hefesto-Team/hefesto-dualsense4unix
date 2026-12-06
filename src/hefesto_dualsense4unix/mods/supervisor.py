@@ -111,6 +111,9 @@ PRAZO_PARA_PARAR_S = 3.0
 
 INTERVALO_DO_REGISTRO_S = 1.0
 
+REDE_DO_REGISTRO_S = 60.0
+"""A rede da vigia que dorme no evento: o editor que grava sem renomear, o uevent perdido."""
+
 PRAZO_DO_PARAR_CURTO_S = 0.3
 
 TETO_DA_MEMORIA = "512M"
@@ -1609,6 +1612,10 @@ def _instalacao(entrada: Entrada) -> tuple[str, str, str, bool]:
     return (entrada.commit, entrada.instalada_em, entrada.ligada_em, entrada.sem_caixa)
 
 
+def _acordar_com(evento: asyncio.Event) -> Callable[[object], None]:
+    return lambda _tarefa: evento.set()
+
+
 def _registrar_o_termino_da_vigia(tarefa: asyncio.Task[None]) -> None:
     """A vigia do registro só termina cancelada, por :meth:`Supervisor.parar`; qualquer outro fim
     entra no diário: sem a vigia, ligar, desligar, instalar e atualizar deixam de valer."""
@@ -1696,6 +1703,8 @@ class Supervisor:
         self._atualizando: asyncio.Task[bool] | None = None
         self._ouvido: asyncio.Task[None] | None = None
         self._vez_da_vigia = asyncio.Lock()
+        self._o_barramento_ouve = False
+        self._acordar_a_vigia: asyncio.Event | None = None
 
     def estado_de(self, mod_id: str) -> EstadoDaModificacao | None:
         return self._estados.get(mod_id)
@@ -1859,14 +1868,62 @@ class Supervisor:
         return self.porta.ultimo_estado_de(mod)
 
     async def _vigiar_o_registro(self) -> None:
-        while True:
-            await asyncio.sleep(self.intervalo_s)
-            try:
-                await self._conferir_o_registro()
-                await self._conferir_os_aparelhos()
-                self._talvez_atualizar()
-            except Exception as exc:
-                logger.error("mods_vigia_falhou", err=str(exc), exc_info=True)
+        laco = asyncio.get_running_loop()
+        acordar = self._acordar_a_vigia = asyncio.Event()
+        ouvida: tuple[int, Callable[[], None]] | None = None
+        try:
+            while True:
+                ouvida = self._ouvir_o_registro(laco, acordar, ouvida)
+                if ouvida is None or not self._o_barramento_ouve:
+                    await asyncio.sleep(self.intervalo_s)
+                else:
+                    with contextlib.suppress(asyncio.TimeoutError):
+                        await asyncio.wait_for(acordar.wait(), self._ate_o_proximo_prazo())
+                acordar.clear()
+                await self._uma_volta_da_vigia()
+        finally:
+            if ouvida is not None:
+                ouvida[1]()
+
+    def _ouvir_o_registro(
+        self, laco: asyncio.AbstractEventLoop, acordar: asyncio.Event,
+        ouvida: tuple[int, Callable[[], None]] | None,
+    ) -> tuple[int, Callable[[], None]] | None:
+        """A pasta do registro sob o dono do evento (de novo a cada dono novo); None = sem ele."""
+        from hefesto_dualsense4unix.core import o_dono_do_evento as ode
+
+        dono = ode.dono_armado()
+        if dono is not None and ouvida is not None and ouvida[0] == dono.epoca:
+            return ouvida
+        if ouvida is not None:
+            ouvida[1]()
+        pasta = str(self.lugares.registro.parent)
+        if dono is None or not dono.olhar_a_pasta(pasta, self.lugares.registro.name):
+            return None
+        def avisar() -> None:
+            laco.call_soon_threadsafe(acordar.set)
+
+        return dono.epoca, dono.ouvir_a_pasta(pasta, avisar)
+
+    def _ate_o_proximo_prazo(self) -> float:
+        """A troca em curso (a cada volta), a próxima conferência do git, ou a rede."""
+        agora = time.monotonic()
+        prazos = [agora + REDE_DO_REGISTRO_S]
+        if any(e.estado == "atualizando" for e in self._estados.values()):
+            prazos.append(agora + self.intervalo_s)
+        if self._atualizando is None or self._atualizando.done():
+            prazos.extend(
+                self._proxima_conferencia.get(e.id, agora) for e in self._registro_lido.values()
+                if e.origem != "local" and e.atualiza_sozinha)
+        return max(0.0, min(prazos) - agora)
+
+    async def _uma_volta_da_vigia(self) -> None:
+        try:
+            await self._conferir_o_registro()
+            await self._conferir_os_aparelhos()
+            self._talvez_atualizar()
+        except Exception as exc:
+            logger.error("mods_vigia_falhou", err=str(exc), exc_info=True)
 
     async def _ouvir_o_barramento(self) -> None:
         """Cada aparelho USB que entra e cada HID que entra ou sai acorda a vigia na hora
@@ -1879,12 +1936,14 @@ class Supervisor:
         if sock is None:
             return
         laco = asyncio.get_running_loop()
+        self._o_barramento_ouve = True
         try:
             while True:
                 campos = eventos_de(await laco.sock_recv(sock, 1 << 16))
                 if a_caixa_quer_saber(campos):
                     await self._conferir_os_aparelhos()
         finally:
+            self._o_barramento_ouve = False
             sock.close()
 
     async def _conferir_os_aparelhos(self) -> None:
@@ -1986,6 +2045,8 @@ class Supervisor:
             self._atualizando = asyncio.create_task(
                 self.atualizar_sozinha(entrada), name="mods-atualizar-sozinha"
             )
+            if self._acordar_a_vigia is not None:
+                self._atualizando.add_done_callback(_acordar_com(self._acordar_a_vigia))
             return
 
     def _espera_curta(self, entrada: Entrada) -> float:

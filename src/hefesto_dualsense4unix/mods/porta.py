@@ -147,6 +147,7 @@ FAIXA_MORTA_DO_GIRO = 2.0
 FAIXA_MORTA_DA_ACEL = 0.02
 ARQUIVO_DO_PESO_DA_MIRA = "peso_da_mira_dos_jogos.json"
 ESPERA_DO_LEITOR_S = 1.0
+TETO_DA_ESPERA_DO_LEITOR_S = 30.0
 PRAZO_DO_LEITOR_S = 30.0
 
 Escritor = Callable[[str, dict[str, Any]], Awaitable[Any]]
@@ -3215,29 +3216,50 @@ class Porta:
         return self._arbitro() if self._arbitro is not None else None
 
     async def _ler_a_memoria(self, fila: asyncio.Queue[Any], pedido: dict[str, Any]) -> None:
-        """Pede ao leitor, pai do jogo, os valores declarados; sem leitor (sem jogo, ou com a
-        chave desligada), espera e tenta de novo, sem nada publicar."""
+        """Pede ao leitor, pai do jogo, os valores declarados. Sem jogo em cena, espera a
+        identidade de um; sem leitor ou com a recusa (a chave desligada), espera a identidade
+        seguinte ou o recuo (1, 2, 4 … 30 s), sem nada publicar."""
         passo = 1.0 / max(float(e.get("hz", 30)) for e in pedido["entradas"])
-        while True:
-            try:
-                reader, writer = await asyncio.open_unix_connection(str(caminho_do_soquete()))
-            except OSError:
-                await asyncio.sleep(ESPERA_DO_LEITOR_S)
-                continue
-            try:
-                while True:
-                    resposta = await _perguntar(reader, writer, {"verbo": "ler", **pedido})
-                    valores = resposta.get("valores")
-                    if isinstance(valores, dict) and len(valores) > 1:
-                        _por_na_fila(fila, valores)
-                    elif "recusa" in resposta:
-                        await asyncio.sleep(ESPERA_DO_LEITOR_S)
-                        continue
-                    await asyncio.sleep(passo)
-            except (OSError, ValueError, asyncio.IncompleteReadError, asyncio.TimeoutError):
-                await asyncio.sleep(ESPERA_DO_LEITOR_S)
-            finally:
-                writer.close()
+        identidades = self.bus.subscribe(EventTopic.JOGO_IDENTIDADE)
+        with contextlib.suppress(asyncio.QueueEmpty):
+            identidades.get_nowait()
+        recuo = ESPERA_DO_LEITOR_S
+        try:
+            while True:
+                if self._jogo_aberto() is None:
+                    await identidades.get()
+                    continue
+                if await self._ler_do_leitor(fila, pedido, passo):
+                    recuo = ESPERA_DO_LEITOR_S
+                with contextlib.suppress(asyncio.TimeoutError):
+                    await asyncio.wait_for(identidades.get(), recuo)
+                recuo = min(recuo * 2, TETO_DA_ESPERA_DO_LEITOR_S)
+        finally:
+            self.bus.unsubscribe(EventTopic.JOGO_IDENTIDADE, identidades)
+
+    @staticmethod
+    async def _ler_do_leitor(fila: asyncio.Queue[Any], pedido: dict[str, Any],
+                             passo: float) -> bool:
+        """Uma conexão ao leitor, lendo até cair ou recusar; True = chegou valor."""
+        chegou = False
+        try:
+            reader, writer = await asyncio.open_unix_connection(str(caminho_do_soquete()))
+        except OSError:
+            return False
+        try:
+            while True:
+                resposta = await _perguntar(reader, writer, {"verbo": "ler", **pedido})
+                valores = resposta.get("valores")
+                if isinstance(valores, dict) and len(valores) > 1:
+                    _por_na_fila(fila, valores)
+                    chegou = True
+                elif "recusa" in resposta:
+                    return chegou
+                await asyncio.sleep(passo)
+        except (OSError, ValueError, asyncio.IncompleteReadError, asyncio.TimeoutError):
+            return chegou
+        finally:
+            writer.close()
 
     async def _varrer(self, sessao: _Credencial, metodo: str,
                       params: dict[str, Any]) -> dict[str, Any]:

@@ -617,18 +617,37 @@ def _responder(cliente: socket.socket, buffers: dict[socket.socket, bytes],
     return True
 
 
+ESPERA_SEM_PIDFD_S = 0.25
+_FIM_DO_FILHO = object()
+
+
+def _ouvir_o_fim(espera: selectors.BaseSelector, filho: int) -> int | None:
+    """O ``pidfd`` do jogo no seletor (legível quando ele acaba); None = sem ele (kernel antes do
+    5.3), e a espera volta a perguntar a cada 0,25 s."""
+    try:
+        pidfd = os.pidfd_open(filho)
+    except (AttributeError, OSError):
+        return None
+    espera.register(pidfd, selectors.EVENT_READ, _FIM_DO_FILHO)
+    return pidfd
+
+
 def _atender_enquanto_vive(filho: int, servico: ServicoDoLeitor, caminho: Path) -> int:
     servidor = _abrir_o_soquete(caminho)
     clientes: dict[socket.socket, bytes] = {}
     espera = selectors.DefaultSelector()
     espera.register(servidor, selectors.EVENT_READ, servidor)
+    pidfd = _ouvir_o_fim(espera, filho)
+    prazo = None if pidfd is not None else ESPERA_SEM_PIDFD_S
     try:
         while True:
             pid, status = os.waitpid(filho, os.WNOHANG)
             if pid == filho:
                 return os.waitstatus_to_exitcode(status)
-            for chave, _ in espera.select(0.25):
+            for chave, _ in espera.select(prazo):
                 pronto: socket.socket = chave.data
+                if chave.data is _FIM_DO_FILHO:
+                    continue
                 if pronto is servidor:
                     with contextlib.suppress(BlockingIOError, InterruptedError):
                         cliente, _ = servidor.accept()
@@ -641,6 +660,8 @@ def _atender_enquanto_vive(filho: int, servico: ServicoDoLeitor, caminho: Path) 
                     pronto.close()
     finally:
         espera.close()
+        if pidfd is not None:
+            os.close(pidfd)
         for cliente in clientes:
             cliente.close()
         servidor.close()
