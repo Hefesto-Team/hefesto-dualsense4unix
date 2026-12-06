@@ -3236,11 +3236,12 @@ class Piloto:
         gesto) e só nas abas que os mostram; parada ou com um pedido no ar, guarda para depois."""
         if self.pagina not in ABAS_COM_OS_EXTERNOS:
             return
-        if self._escondida or self._externos_no_ar:
-            self._externos_sujos = True
-            return
-        self._externos_sujos = False
-        self._externos_no_ar = True
+        with Piloto._TRAVA_DOS_EXTERNOS:
+            if self._escondida or self._externos_no_ar:
+                self._externos_sujos = True
+                return
+            self._externos_sujos = False
+            self._externos_no_ar = True
 
         def perguntar() -> None:
             try:
@@ -3253,7 +3254,10 @@ class Piloto:
                 self._externos_no_diario.falhou(e)
                 return
             finally:
-                GLib.idle_add(self._os_externos_voltaram)
+                with Piloto._TRAVA_DOS_EXTERNOS:
+                    self._externos_no_ar, de_novo = False, self._externos_sujos
+                if de_novo:
+                    GLib.idle_add(self._pedir_os_externos_no_laco, "de novo")
             self._externos_no_diario.voltou()
             from hefesto_dualsense4unix.app.actions.home_actions import externos_na_mesa
 
@@ -3263,14 +3267,10 @@ class Piloto:
 
         pacotes.fios.soltar(f"hefesto-externos-{motivo}", perguntar)
 
-    def _os_externos_voltaram(self) -> bool:
-        """No laço do GTK, que é quem marca o sujo: o evento que chegou com o pedido no ar pede de novo."""
-        self._externos_no_ar = False
-        if self._externos_sujos:
-            self._pedir_os_externos("de novo")
-        return False
+    _TRAVA_DOS_EXTERNOS = threading.Lock()
 
     def _pedir_os_externos_no_laco(self, motivo: str) -> bool:
+        """O evento pelo laço do GTK; o «no ar» e o «sujo» andam sob `_TRAVA_DOS_EXTERNOS`."""
         self._pedir_os_externos(motivo)
         return False
 
