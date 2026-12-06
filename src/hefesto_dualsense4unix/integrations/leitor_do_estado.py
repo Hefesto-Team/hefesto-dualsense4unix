@@ -626,7 +626,8 @@ def _ouvir_o_fim(espera: selectors.BaseSelector, filho: int) -> int | None:
     5.3), e a espera volta a perguntar a cada 0,25 s."""
     try:
         pidfd = os.pidfd_open(filho)
-    except (AttributeError, OSError):
+    except (AttributeError, OSError) as erro:
+        logger.debug("sem pidfd para o jogo (%s): a espera pergunta a cada 0,25 s", erro)
         return None
     espera.register(pidfd, selectors.EVENT_READ, _FIM_DO_FILHO)
     return pidfd
