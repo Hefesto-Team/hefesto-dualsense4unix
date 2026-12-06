@@ -1,32 +1,17 @@
 """O servidor DSU (cemuhook): leva o toque e o movimento do controle ao emulador.
 
-Uma thread com um socket UDP em 127.0.0.1. O formato dos pacotes é do
-`core/protocolo_dsu.py` (e, com a fonte de cada byte, de
-`docs/protocol/o-protocolo-dsu.md`); aqui moram as regras de QUANDO e PARA QUEM
-mandar.
-
-**A thread só LÊ.** Quem monta a tabela de slots e resolve o hub de sensores é
-uma tarefa do laço do daemon (`daemon/subsystems/dsu.py`), que chama
-:meth:`ServidorDsu.publicar` a no máximo 10 Hz; a thread guarda o par
-(tabela, hub) por atribuição e nunca chama `_garantir_*` nem toca o IPC. A
-tabela é imutável depois de publicada.
-
-Regras (§3.3 da sprint, a fonte é o documento do protocolo):
-
-- Cliente é (IP, porta de origem), nunca o `client_id`.
-- A inscrição vem do pedido de dados, vence em 5 s e é limpa a cada 1 s.
-- Um pacote por amostra nova, no máximo 250 por segundo por slot e no mínimo um
-  a cada 100 ms; amostra `None` rende «conectado» com pacote neutro.
-- O timestamp nunca recua por slot; o contador nunca recua por cliente.
-- O interruptor da peça vale: sensor desligado e peça que mira perdem o giro ou a
-  aceleração; o toque segue.
-- Antes de parar um slot sai um pacote neutro (o Azahar guarda o último estado,
-  e um dedo ficaria «apertado» para sempre).
+Uma thread com um socket UDP em 127.0.0.1; os pacotes são do `core/protocolo_dsu.py`, e as regras
+de QUANDO e PARA QUEM mandar são as do §4 de `docs/protocol/o-protocolo-dsu.md`. A thread só LÊ:
+a tabela de slots e o hub vêm da tarefa do laço (`daemon/subsystems/dsu.py`) por
+:meth:`ServidorDsu.publicar`, e o ``avisar`` diz à tarefa quando o primeiro cliente entra, quando o
+último sai e quando chega um pedido sem cliente. Sem cliente, a thread dorme no socket sem prazo,
+e o `parar` a acorda pelo despertador (O-DSU-SEM-CLIENTE-DORME-01).
 """
 
 from __future__ import annotations
 
 import contextlib
+import os
 import socket
 import threading
 import time
@@ -38,6 +23,7 @@ from hefesto_dualsense4unix.core import protocolo_dsu as dsu
 from hefesto_dualsense4unix.core.ritmo_do_fio import PISO_DA_VOLTA_S
 from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
 from hefesto_dualsense4unix.daemon.udp_server import RateLimiter
+from hefesto_dualsense4unix.utils.espera import prontos_ou_acordado
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -54,8 +40,11 @@ MAXIMO_DE_INSCRICOES_POR_CLIENTE: Final = 1 + 3 * dsu.SLOTS
 SALTO_MAXIMO_DO_RELOGIO_US: Final = 1_000_000
 _MASCARA_DO_CONTADOR: Final = 0xFFFFFFFF
 PRAZO_DA_THREAD_S: Final = 2.0
-_ESPERA_OCIOSA_S: Final = 0.1
 _ESPERA_COM_CLIENTE_S: Final = 0.002
+
+PRIMEIRO_CLIENTE: Final = "primeiro"
+ULTIMO_CLIENTE: Final = "último"
+PEDIDO_SEM_CLIENTE: Final = "pedido"
 
 
 @dataclass(frozen=True)
@@ -113,6 +102,8 @@ class ServidorDsu:
         limitador: RateLimiter | None = None,
         registro: Any = None,
         id_do_servidor: int | None = None,
+        avisar: Callable[[str], None] | None = None,
+        esperar: Callable[[Any, int, float | None], list[Any]] | None = None,
     ) -> None:
         self._host = host
         self._porta_pedida = porta
@@ -131,6 +122,9 @@ class ServidorDsu:
         self._sock: socket.socket | None = None
         self._thread: threading.Thread | None = None
         self._parar = threading.Event()
+        self._avisar = avisar
+        self._esperar = esperar or prontos_ou_acordado
+        self._despertador: tuple[int, int] = (-1, -1)
         self._ultima_limpeza = 0.0
         self._ultimo_tique = float("-inf")
 
@@ -151,8 +145,9 @@ class ServidorDsu:
             sock.close()
             self._bump("dsu.porta_ocupada")
             raise
-        sock.settimeout(_ESPERA_OCIOSA_S)
+        sock.setblocking(False)
         self._sock = sock
+        self._despertador = os.pipe()
         self._parar.clear()
         self._thread = threading.Thread(target=self._laco, name="hefesto-dsu", daemon=True)
         self._thread.start()
@@ -164,10 +159,16 @@ class ServidorDsu:
         if sock is None:
             return
         self._parar.set()
+        with contextlib.suppress(OSError):
+            os.write(self._despertador[1], b"\0")
         thread = self._thread
         self._thread = None
         if thread is not None and thread is not threading.current_thread():
             thread.join(timeout=PRAZO_DA_THREAD_S)
+        for fd in self._despertador:
+            with contextlib.suppress(OSError):
+                os.close(fd)
+        self._despertador = (-1, -1)
         try:
             self._neutro_para_todos(sock, self._agora())
         except Exception as exc:
@@ -192,21 +193,35 @@ class ServidorDsu:
     def _agora(self) -> float:
         return float(self._relogio())
 
+    def _dizer(self, o_que: str) -> None:
+        if self._avisar is None:
+            return
+        try:
+            self._avisar(o_que)
+        except Exception as exc:
+            logger.debug("dsu_aviso_falhou", o_que=o_que, err=str(exc))
+
     def _laco(self) -> None:
         sock = self._sock
         assert sock is not None
         while not self._parar.is_set():
-            sock.settimeout(_ESPERA_COM_CLIENTE_S if self._clientes else _ESPERA_OCIOSA_S)
+            prazo = _ESPERA_COM_CLIENTE_S if self._clientes else None
             try:
-                dados, endereco = sock.recvfrom(2048)
-            except TimeoutError:
-                dados = b""
-                endereco = ("", 0)
-            except OSError:
-                if self._parar.is_set():
-                    return
-                dados = b""
-                endereco = ("", 0)
+                prontos = self._esperar(sock, self._despertador[0], prazo)
+            except (OSError, ValueError):
+                prontos = []
+            if self._parar.is_set():
+                return
+            dados = b""
+            endereco = ("", 0)
+            if sock in prontos:
+                try:
+                    dados, endereco = sock.recvfrom(2048)
+                except (BlockingIOError, InterruptedError, TimeoutError):
+                    pass
+                except OSError:
+                    if self._parar.is_set():
+                        return
             agora = self._agora()
             try:
                 aceito = self._atender(sock, dados, endereco, agora) if dados else True
@@ -228,6 +243,8 @@ class ServidorDsu:
             self._bump("dsu.recusado")
             return False
         tabela, hub = self._estado
+        if not isinstance(pedido, dsu.PedidoDeDados) and not self._clientes:
+            self._dizer(PEDIDO_SEM_CLIENTE)
         if isinstance(pedido, dsu.PedidoDeVersao):
             sock.sendto(dsu.montar_versao(self._id), endereco)
         elif isinstance(pedido, dsu.PedidoDePortas):
@@ -274,6 +291,8 @@ class ServidorDsu:
                 return False
             cliente = self._clientes[cliente_id] = _Cliente(endereco)
             self._bump("dsu.clientes")
+            if len(self._clientes) == 1:
+                self._dizer(PRIMEIRO_CLIENTE)
         chave = (slot, mac)
         if chave not in cliente.inscricoes and len(cliente.inscricoes) >= (
             MAXIMO_DE_INSCRICOES_POR_CLIENTE
@@ -321,11 +340,14 @@ class ServidorDsu:
             self._enviar_o_slot(sock, numero, tabela, hub, desejados, agora)
 
     def _limpar(self, agora: float) -> None:
+        havia = bool(self._clientes)
         for cliente_id in list(self._clientes):
             cliente = self._clientes[cliente_id]
             cliente.inscricoes = {k: v for k, v in cliente.inscricoes.items() if v > agora}
             if not cliente.inscricoes and not cliente.enviando:
                 del self._clientes[cliente_id]
+        if havia and not self._clientes:
+            self._dizer(ULTIMO_CLIENTE)
 
     def _enviar_o_slot(
         self,

@@ -98,7 +98,8 @@ def _servidor(publicados: int = 1) -> tuple[ServidorDsu, Contador, Relogio, Any]
     contador = Contador()
     relogio = Relogio()
     servidor = ServidorDsu(
-        porta=0, store=contador, relogio=relogio, limitador=SemLimite(), id_do_servidor=1
+        porta=0, store=contador, relogio=relogio, limitador=SemLimite(), id_do_servidor=1,
+        esperar=lambda sock, _despertador, _prazo: [sock],
     )
     tabela = {
         n: SlotDsu(

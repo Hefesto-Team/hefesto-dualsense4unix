@@ -1,13 +1,9 @@
-"""Subsystem DSU: o servidor que leva o toque e o movimento ao emulador.
+"""Subsystem DSU: a tabela de slots que o servidor (``daemon/servidor_dsu.py``) lê.
 
-O servidor (``daemon/servidor_dsu.py``) mora numa thread e só LÊ. Quem monta a
-tabela de slots e resolve o hub de sensores é a tarefa deste módulo, no laço do
-daemon, a no máximo 10 Hz: o ``resolve_player_numbers`` e o
-``_garantir_sensor_hub`` não são seguros fora do laço.
-
-Slot é o número que o jogo vê menos um, o mesmo que o ``Controle N`` da casa.
-Controle sem número («Controlar o PC») não tem slot, e o MAC que o emulador vê é
-o do vpad (``vpad_mac``), nunca o do físico.
+A tabela se monta no laço (o ``resolve_player_numbers`` e o ``_garantir_sensor_hub`` não são
+seguros fora dele) e só enquanto um emulador pede: quando um controle entra ou sai e, de rede, a
+cada ``INTERVALO_DA_TABELA_S`` (O-DSU-SEM-CLIENTE-DORME-01). Slot é o número que o jogo vê menos
+um; controle sem número não tem slot, e o MAC que o emulador vê é o do vpad (``vpad_mac``).
 """
 
 from __future__ import annotations
@@ -17,8 +13,16 @@ import contextlib
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any, Final
 
+from hefesto_dualsense4unix.core.events import EventTopic
 from hefesto_dualsense4unix.core.jogadores_na_mesa import JOGADORES_NA_MESA
-from hefesto_dualsense4unix.daemon.servidor_dsu import ServidorDsu, SlotDsu
+from hefesto_dualsense4unix.daemon.servidor_dsu import (
+    PEDIDO_SEM_CLIENTE,
+    PRAZO_DA_INSCRICAO_S,
+    PRIMEIRO_CLIENTE,
+    ULTIMO_CLIENTE,
+    ServidorDsu,
+    SlotDsu,
+)
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -26,7 +30,8 @@ if TYPE_CHECKING:
 
 logger = get_logger(__name__)
 
-INTERVALO_DA_TABELA_S: Final = 0.1
+INTERVALO_DA_TABELA_S: Final = 1.0
+_TOPICOS_DA_MESA: Final = (EventTopic.CONTROLLER_CONNECTED, EventTopic.CONTROLLER_DISCONNECTED)
 SLOTS: Final = JOGADORES_NA_MESA
 
 
@@ -86,11 +91,73 @@ def _publicar_uma_vez(daemon: Any, servidor: ServidorDsu) -> None:
         logger.debug("dsu_tabela_falhou", err=str(exc))
 
 
-async def _manter_a_tabela(daemon: Any, servidor: ServidorDsu) -> None:
-    """Publica (tabela, hub) no servidor a cada ``INTERVALO_DA_TABELA_S``."""
-    while True:
-        _publicar_uma_vez(daemon, servidor)
-        await asyncio.sleep(INTERVALO_DA_TABELA_S)
+class TabelaDoDsu:
+    """A tarefa da tabela, viva só com emulador: um cliente inscrito ou um pedido sem cliente há
+    menos de ``PRAZO_DA_INSCRICAO_S``. ``ouvir`` recebe o aviso do servidor, no laço."""
+
+    def __init__(self, daemon: Any) -> None:
+        self._daemon = daemon
+        self.servidor: ServidorDsu | None = None
+        self._com_cliente = False
+        self._pedido_ate = float("-inf")
+        self._acordar = asyncio.Event()
+        self._tarefa: asyncio.Task[None] | None = None
+        self._fechada = False
+
+    @property
+    def viva(self) -> bool:
+        return self._tarefa is not None and not self._tarefa.done()
+
+    def ouvir(self, o_que: str) -> None:
+        if self._fechada:
+            return
+        if o_que == PRIMEIRO_CLIENTE:
+            self._com_cliente = True
+        elif o_que == ULTIMO_CLIENTE:
+            self._com_cliente = False
+        elif o_que == PEDIDO_SEM_CLIENTE:
+            self._pedido_ate = asyncio.get_running_loop().time() + PRAZO_DA_INSCRICAO_S
+        self._acordar.set()
+        if self._quer() and not self.viva:
+            self._tarefa = asyncio.get_running_loop().create_task(self._manter(), name="dsu_tabela")
+
+    def _quer(self) -> bool:
+        return not self._fechada and (
+            self._com_cliente or asyncio.get_running_loop().time() < self._pedido_ate
+        )
+
+    async def _manter(self) -> None:
+        bus = getattr(self._daemon, "bus", None)
+        filas = [(t, bus.subscribe(t)) for t in _TOPICOS_DA_MESA] if bus is not None else []
+        try:
+            while self._quer() and self.servidor is not None:
+                self._acordar.clear()
+                _publicar_uma_vez(self._daemon, self.servidor)
+                esperas = {asyncio.ensure_future(self._acordar.wait())}
+                esperas |= {asyncio.ensure_future(fila.get()) for _t, fila in filas}
+                try:
+                    await asyncio.wait(
+                        esperas, timeout=INTERVALO_DA_TABELA_S, return_when=asyncio.FIRST_COMPLETED
+                    )
+                finally:
+                    for espera in esperas:
+                        espera.cancel()
+        finally:
+            for topico, fila in filas:
+                if bus is not None:
+                    bus.unsubscribe(topico, fila)
+
+    async def fechar(self) -> None:
+        self._fechada = True
+        tarefa, self._tarefa = self._tarefa, None
+        if tarefa is None:
+            return
+        tarefa.cancel()
+        try:
+            with contextlib.suppress(asyncio.CancelledError):
+                await tarefa
+        except Exception as exc:
+            logger.debug("dsu_tarefa_da_tabela_falhou", err=str(exc))
 
 
 def _porta_ocupada(porta: int, exc: OSError) -> OSError:
@@ -102,27 +169,32 @@ def _porta_ocupada(porta: int, exc: OSError) -> OSError:
 
 
 async def start_dsu(daemon: DaemonProtocol) -> None:
-    """Abre a porta e liga a tarefa da tabela. Porta ocupada levanta ``OSError``."""
+    """Abre a porta, publica a tabela uma vez e deixa a tarefa da tabela à espera do emulador. Porta
+    ocupada levanta ``OSError``."""
     porta = int(daemon.config.dsu_port)
-    servidor = ServidorDsu(porta=porta, store=daemon.store)
+    laco = asyncio.get_running_loop()
+    tabela = TabelaDoDsu(daemon)
+
+    def avisar(o_que: str) -> None:
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(tabela.ouvir, o_que)
+
+    servidor = ServidorDsu(porta=porta, store=daemon.store, avisar=avisar)
     try:
         servidor.iniciar()
     except OSError as exc:
         raise _porta_ocupada(porta, exc) from exc
+    tabela.servidor = servidor
+    _publicar_uma_vez(daemon, servidor)
     daemon._servidor_dsu = servidor
-    daemon._tarefa_dsu = asyncio.create_task(_manter_a_tabela(daemon, servidor), name="dsu_tabela")
+    daemon._tarefa_dsu = tabela
 
 
 async def stop_dsu(daemon: DaemonProtocol) -> None:
     """Para a tarefa da tabela e o servidor (com o pacote neutro). Idempotente."""
-    tarefa, daemon._tarefa_dsu = getattr(daemon, "_tarefa_dsu", None), None
-    if tarefa is not None:
-        tarefa.cancel()
-        try:
-            with contextlib.suppress(asyncio.CancelledError):
-                await tarefa
-        except Exception as exc:
-            logger.debug("dsu_tarefa_da_tabela_falhou", err=str(exc))
+    tabela, daemon._tarefa_dsu = getattr(daemon, "_tarefa_dsu", None), None
+    if isinstance(tabela, TabelaDoDsu):
+        await tabela.fechar()
     servidor, daemon._servidor_dsu = daemon._servidor_dsu, None
     if servidor is not None:
         try:
@@ -132,6 +204,7 @@ async def stop_dsu(daemon: DaemonProtocol) -> None:
 
 
 __all__ = [
+    "TabelaDoDsu",
     "hub_do_laco",
     "montar_a_tabela",
     "start_dsu",
