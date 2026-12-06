@@ -1,7 +1,7 @@
 """vigia_do_laco.py — o laço do serviço que para se denuncia (O-CONECTAR-ABRE-INTEIRO-TODA-VEZ-01).
 
-A pilha e os números moram em ``$XDG_RUNTIME_DIR``: a parada procurada pode ser o disco que os
-guardaria, e o arquivo dos números se lê sem passar pelo IPC que a medida compara.
+A pilha mora no disco (``$XDG_STATE_HOME/.../pilhas``), com teto e uma volta: a parada deixa
+prova depois do reinício. Os números moram em ``$XDG_RUNTIME_DIR`` e se leem sem o IPC.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from typing import Any, TextIO, TypeVar
 
 from hefesto_dualsense4unix.utils import sd_notify
 from hefesto_dualsense4unix.utils.logging_config import get_logger
-from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir
+from hefesto_dualsense4unix.utils.xdg_paths import runtime_dir, state_dir
 
 logger = get_logger(__name__)
 
@@ -39,6 +39,7 @@ TETO_DAS_PILHAS_BYTES = 256 * 1024
 TETO_DE_NOMES = 32
 LINHAS_DA_PILHA = 6
 ARQUIVO_DAS_PILHAS = "vigia-do-laco.pilhas"
+PASTA_DAS_PILHAS = "pilhas"
 ARQUIVO_DOS_NUMEROS = "vigia-do-laco.json"
 SEM_AMOSTRA = "sem_amostra"
 DEMAIS_NOMES = "outras"
@@ -124,6 +125,14 @@ def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
     tarefa = asyncio.current_task(laco)
     nome = _nome_da_tarefa(tarefa) if tarefa is not None else _callback_em_curso(quadro)
     return nome or SEM_AMOSTRA, _onde(quadro)
+
+
+def caminho_das_pilhas(*, ensure: bool = False) -> Path:
+    """Onde a pilha da parada fica: no disco do usuário, nunca no ``/run`` que o reinício apaga."""
+    pasta = state_dir(ensure=ensure) / PASTA_DAS_PILHAS
+    if ensure:
+        pasta.mkdir(mode=0o700, exist_ok=True)
+    return pasta / ARQUIVO_DAS_PILHAS
 
 
 POOL_DA_ENTRADA = "entrada"
@@ -246,12 +255,11 @@ class VigiaDoLaco:
 
 
     def _abrir_as_pilhas(self) -> None:
-        """A pilha vai a arquivo próprio em memória; sem ele, ao stderr de sempre."""
+        """A pilha vai a arquivo próprio no disco, que o reinício não apaga; sem ele, ao stderr."""
         if self._saida is not None:
             return
         with contextlib.suppress(OSError):
-            pasta = runtime_dir(ensure=True)
-            self._pilhas = (pasta / ARQUIVO_DAS_PILHAS).open("a", encoding="utf-8")
+            self._pilhas = caminho_das_pilhas(ensure=True).open("a", encoding="utf-8")
             self._saida = self._pilhas
 
 
@@ -481,6 +489,7 @@ __all__ = [
     "VOLTA_LENTA_S",
     "PoolQueDizQuem",
     "VigiaDoLaco",
+    "caminho_das_pilhas",
     "nome_do_chamavel",
     "pilha_do_fio",
     "quem_prende",
