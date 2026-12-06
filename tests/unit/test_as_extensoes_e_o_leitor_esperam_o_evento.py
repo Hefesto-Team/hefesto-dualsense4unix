@@ -7,7 +7,7 @@ com a extensão inscrita e sem jogo.
 
 MORDIDAS: a vigia de volta ao `sleep(1)` relê sem o registro mudar; sem a rede da troca em curso a
 troca que acaba não reconcilia; o `select(0.25)` de volta no leitor espera com prazo; a porta de
-volta à tentativa de 1 s tenta sem jogo.
+volta à tentativa de 1 s tenta sem jogo; a espera sem piso gira o laço com a conferência vencida.
 """
 # ruff: noqa: F811
 from __future__ import annotations
@@ -122,6 +122,19 @@ async def test_a_troca_que_acaba_reconcilia_no_prazo_sem_evento(
         vigia.cancel()
         with pytest.raises(asyncio.CancelledError):
             await vigia
+
+
+def test_a_conferencia_vencida_nao_gira_o_laco(
+    lar: Lugares, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    supervisor, _ = _vigia_contando(lar, monkeypatch)
+    supervisor._registro_lido = {
+        "x": SimpleNamespace(id="x", origem="git", atualiza_sozinha=True)}
+    supervisor._proxima_conferencia["x"] = time.monotonic() - 10.0
+    assert supervisor._ate_o_proximo_prazo() >= supervisor.intervalo_s, (
+        "a conferência vencida que a volta não abriu daria espera zero no laço principal")
 
 
 def test_sem_o_dono_a_vigia_segue_a_volta(lar: Lugares, monkeypatch: pytest.MonkeyPatch) -> None:
