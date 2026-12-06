@@ -148,17 +148,21 @@ def _mesmo_controle(a: object, b: object) -> bool:
     return (norm_mac(str(a)) or str(a).lower()) == (norm_mac(str(b)) or str(b).lower())
 
 
-RECONCILIA_S = 5.0
+RECONCILIA_S = 60.0
+
+CONFIRMA_A_SAIDA_S = 5.0
 
 ESPERA_DA_VOLTA_S = 2.0
 
-_O_QUE_A_VOLTA_OUVE: tuple[str, ...] = ("sinks", "sink-inputs")
+_O_QUE_A_VOLTA_OUVE: tuple[str, ...] = ("sinks", "sink-inputs", "server")
+
+_O_QUE_ACORDA_A_VOLTA: tuple[str, ...] = ("sinks", "server")
 
 RECUSA_DA_PONTE_S = 60.0
 
 SO_EFEITOS_DE_FABRICA = True
 
-RECUO_DO_OUVIDO_SEM_FONTE_S = RECONCILIA_S
+RECUO_DO_OUVIDO_SEM_FONTE_S = 5.0
 
 PAR_DO_TESTE_DA_HAPTICA: tuple[int, int] = (127, 127)
 
@@ -365,7 +369,7 @@ class GerenciadorDeNosDeSom:
         um :func:`rota_do_no` por nó de pé, por varredura. No cabo isso é um
         ``pactl list sinks short`` (mais o longo, quando há placa de DualSense
         na lista) e, em ``mix``, um ``pactl get-default-sink``. Com a mesa de
-        quatro cheia e :data:`RECONCILIA_S` em 5 s, são menos de um subprocesso
+        quatro cheia e a volta de 5 s de antes, eram menos de um subprocesso
         por segundo. **Não é a tempestade de syscalls do mapa de motores do
         `gamepad.py`**, e o preço de não pagá-lo é a escolha do usuário presa até o
         daemon reiniciar, que é o defeito que esta sprint fechou.
@@ -668,6 +672,12 @@ class GerenciadorDeNosDeSom:
             no.parar()
         logger.info("som_no_derrubado", uniq=uniq)
 
+    def prazo(self) -> float | None:
+        """O instante mais perto em que um nó quer a volta de novo (a caixa recusada que tenta)."""
+        declarados = [getattr(no, "prazo", None) for no in list(self._nos.values())]
+        prazos = [float(v) for d in declarados if callable(d) and (v := d()) is not None]
+        return min(prazos) if prazos else None
+
     def dormir(self, segundos: float) -> bool:
         """True quando é para parar. Bloqueia num Event, nunca num sleep."""
         return self._acordar.wait(segundos)
@@ -783,6 +793,19 @@ def controles_na_lista(raiz: str | None = None) -> list[ControleNaLista]:
     return achados
 
 
+def _de_pe(coisa: Any) -> bool:
+    """A ponte, o ouvido, a caixa ou o nó segue vivo? Quem não diz, conta como vivo."""
+    for nome in ("esta_de_pe", "caixa_de_pe", "viva", "vivo"):
+        valor = getattr(coisa, nome, None)
+        if valor is None:
+            continue
+        try:
+            return bool(valor() if callable(valor) else valor)
+        except Exception:
+            return False
+    return True
+
+
 class AltoFalanteSubsystem:
     """Mantém um nó de som por DualSense presente, em qualquer transporte."""
 
@@ -792,6 +815,11 @@ class AltoFalanteSubsystem:
     _no_radio: frozenset[str] = frozenset()
     _o_que_a_volta_viu: frozenset[str] | None = None
     _volta_pedida: bool = False
+    _pela_rede: bool = False
+    _marca_da_volta: int | None = None
+    _assinatura: tuple[Any, ...] | None = None
+    _fim_da_volta: float = 0.0
+    _a_confirmar: frozenset[str] = frozenset()
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
@@ -861,7 +889,7 @@ class AltoFalanteSubsystem:
         self._ouvinte: threading.Thread | None = None
         from hefesto_dualsense4unix.integrations.alto_falante_bt import OUVIDO
 
-        OUVIDO.escutar(self._acordar_a_volta)
+        OUVIDO.escutar(self._o_sinal_mudou)
 
 
     def is_enabled(self, config: DaemonConfig) -> bool:
@@ -993,6 +1021,7 @@ class AltoFalanteSubsystem:
             return False
         self._fonte_viva[_uniq_de_perfil(uniq)] = fonte
         logger.info("som_fonte_escolhida", uniq=uniq, fonte=fonte)
+        self._acordar_a_volta("fonte_escolhida")
         return True
 
     def pedir_a_fonte(self, uniq: str, fonte: str | None) -> bool:
@@ -2593,6 +2622,14 @@ class AltoFalanteSubsystem:
         )
         self._acordar_a_volta()
 
+    def _o_sinal_mudou(self, no: str = "") -> None:
+        """A troca de sinal de um nó acorda a volta, menos a da placa de um controle no cabo:
+        nenhum passo da volta a lê (só o ``haptica_no_ar``, fora da volta)."""
+        placas = {str(getattr(o, "placa", "") or "") for o in self._ouvidos_das_placas.values()}
+        if no and no in placas:
+            return
+        self._acordar_a_volta("sinal")
+
     def _acordar_a_volta(self, _por_quem: str = "") -> None:
         """Pede a volta AGORA, sem esperar o relógio. Nunca levanta."""
         self._volta_pedida = True
@@ -2829,10 +2866,88 @@ class AltoFalanteSubsystem:
         if gerenciador is None:
             return
         while not self._parar.is_set():
-            with self._passos_da_volta().isolado("som.volta"):
-                self._reconciliar(gerenciador)
+            if self._pela_rede and self._assinatura == self._assinatura_da_volta(gerenciador):
+                self._contar("som.volta.puladas")
+            else:
+                from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+                self._marca_da_volta = RETRATO.marca(_O_QUE_ACORDA_A_VOLTA)
+                with self._passos_da_volta().isolado("som.volta"):
+                    self._reconciliar(gerenciador)
+                self._contar("som.volta.voltas")
+                self._fim_da_volta = time.monotonic()
+                self._assinatura = self._assinatura_da_volta(gerenciador)
             if self._esperar_a_mesa_do_som(gerenciador):
                 return
+
+    def _contar(self, contador: str) -> None:
+        bump = getattr(self._store, "bump", None)
+        if callable(bump):
+            bump(contador)
+
+    def _assinatura_da_volta(self, gerenciador: Any) -> tuple[Any, ...] | None:
+        """O que a volta leu e o que deixou de pé; ``None`` (nunca igual) sem o retrato vivo."""
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        if not RETRATO.vivo:
+            return None
+        try:
+            controles = tuple(
+                sorted(
+                    (str(getattr(c, "uniq", "") or ""), str(getattr(c, "transporte", "") or ""),
+                     str(getattr(c, "caminho", "") or ""))
+                    for c in self._fonte()
+                )
+            )
+        except Exception:
+            return None
+        return (
+            RETRATO.marca(_O_QUE_A_VOLTA_OUVE),
+            controles,
+            self._as_placas_de_agora(),
+            self._o_que_segue_de_pe(gerenciador),
+        )
+
+    def _o_que_segue_de_pe(self, gerenciador: Any) -> frozenset[str]:
+        """As pontes, os ouvidos e as caixas que a volta deixou de pé e seguem vivos."""
+        grupos: dict[str, Mapping[str, Any]] = {
+            "ponte": dict(self._pontes),
+            "placa": self._ouvidos_das_placas,
+            "radio": self._ouvidos_do_radio,
+            "no": dict(getattr(gerenciador, "nos", {}) or {}),
+        }
+        return frozenset(
+            f"{grupo}:{chave}"
+            for grupo, coisas in grupos.items()
+            for chave, coisa in list(coisas.items())
+            if _de_pe(coisa)
+        )
+
+    def _proximo_prazo(self, gerenciador: Any) -> float | None:
+        """O instante mais perto que alguém da volta declarou (recusa, recuo, confirmação)."""
+        from hefesto_dualsense4unix.daemon.subsystems.rumble import TETO_DO_RUMBLE_FIXADO_S
+        from hefesto_dualsense4unix.integrations import dualsense_bt_audio
+
+        recusadas = list(getattr(self, "_ponte_recusada", {}).values())
+        prazos = [t + RECUSA_DA_PONTE_S for t in recusadas]
+        recuos = list(getattr(self, "_ouvido_sem_fonte", {}).values())
+        prazos += [q + RECUO_DO_OUVIDO_SEM_FONTE_S for _u, q in recuos]
+        prazos += [t + TETO_DO_RUMBLE_FIXADO_S for t in list(self._teste_da_haptica.values())]
+        if self._a_confirmar:
+            prazos.append(self._fim_da_volta + CONFIRMA_A_SAIDA_S)
+        try:
+            falta = float(dualsense_bt_audio.PACTL.falta_s())
+            declarar = getattr(gerenciador, "prazo", None)
+            declarado = declarar() if callable(declarar) else None
+        except Exception:
+            logger.debug("som_prazo_ilegivel", exc_info=True)
+            falta, declarado = 0.0, None
+        if falta > 0:
+            prazos.append(time.monotonic() + falta)
+        if declarado is not None:
+            prazos.append(float(declarado))
+        futuros = [p for p in prazos if p > self._fim_da_volta]
+        return min(futuros) if futuros else None
 
     def _ouvir_o_retrato(self) -> None:
         """O ouvinte: o retrato do som mudou nas saídas ou nos fluxos, e o laço acorda."""
@@ -2846,21 +2961,36 @@ class AltoFalanteSubsystem:
                 self._acordar.set()
 
     def _esperar_a_mesa_do_som(self, gerenciador: Any) -> bool:
-        """Espera até a próxima volta, e volta CEDO se o que a volta leu mudou. True = parar."""
-        fim = time.monotonic() + RECONCILIA_S
+        """Espera o evento que muda o som, ou o menor prazo declarado. True = parar.
+
+        Quem muda o som acorda a volta: o pedido (controle, fonte, tela, sinal), as saídas e a
+        saída padrão no retrato, o fluxo de um nó do rádio, a placa que nasce. O
+        :data:`RECONCILIA_S` é só a rede para evento perdido; a volta acordada pela rede sem nada
+        mudado (:meth:`_assinatura_da_volta`) é pulada.
+        """
+        from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+
+        self._pela_rede = False
+        rede = time.monotonic() + RECONCILIA_S
         acordar = self._acordar
         while True:
-            falta = fim - time.monotonic()
+            prazo = self._proximo_prazo(gerenciador)
+            limite = rede if prazo is None else min(rede, prazo)
+            falta = limite - time.monotonic()
             if falta <= 0:
+                self._pela_rede = limite == rede
                 return False
             avisado = acordar.wait(falta)
             if self._parar.is_set() or gerenciador.dormir(0.0):
                 return True
             if not avisado:
-                return False
+                continue
             acordar.clear()
             if self._volta_pedida:
                 self._volta_pedida = False
+                return False
+            marca = self._marca_da_volta
+            if marca is not None and RETRATO.marca(_O_QUE_ACORDA_A_VOLTA) != marca:
                 return False
             if self._a_mesa_do_som_mudou() or self._as_placas_mudaram():
                 return False
@@ -2971,6 +3101,7 @@ class AltoFalanteSubsystem:
             and not any(_mesmo_controle(u, p) for p in self._pontes)
         }
         confirmados = sem_rota & self._sem_rota_antes
+        self._a_confirmar = frozenset(sem_rota - self._sem_rota_antes)
         self._sem_rota_antes = frozenset(sem_rota)
         if not confirmados and not self._saida_devolvida:
             return

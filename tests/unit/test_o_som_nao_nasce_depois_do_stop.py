@@ -327,3 +327,191 @@ def test_tocador_e_ouvidos_depois_do_parar_nao_ficam(monkeypatch: pytest.MonkeyP
 
     assert dict(sub._ouvidos_do_radio) == {} and dict(sub._ouvidos_das_placas) == {}
     assert [o.vivo for o in criados] == [False] * len(criados)
+
+
+class _Relogio:
+    def __init__(self) -> None:
+        self.t = 0.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
+class _SinoDeMentira:
+    """O `_acordar` da volta num relógio de mentira: o `wait` anda o relógio até o prazo ou o
+    próximo evento da régua; passado o fim, para a volta."""
+
+    def __init__(self, relogio: _Relogio, sub: Any, fim: float, eventos: list[Any]) -> None:
+        self._relogio, self._sub, self._fim = relogio, sub, fim
+        self._eventos = sorted(eventos, key=lambda e: e[0])
+        self._tocado = False
+
+    def set(self) -> None:
+        self._tocado = True
+
+    def clear(self) -> None:
+        self._tocado = False
+
+    def is_set(self) -> bool:
+        return self._tocado
+
+    def wait(self, falta: float) -> bool:
+        if self._tocado:
+            return True
+        alvo = self._relogio.t + falta
+        if self._eventos and self._eventos[0][0] <= min(alvo, self._fim):
+            quando, acao = self._eventos.pop(0)
+            self._relogio.t = quando
+            acao()
+            return self._tocado
+        if alvo >= self._fim:
+            self._relogio.t = self._fim
+            self._sub._parar.set()
+            return True
+        self._relogio.t = alvo
+        return False
+
+
+class _RetratoVivo:
+    vivo = True
+
+    def __init__(self) -> None:
+        self.marcas: dict[str, int] = {}
+
+    def marca(self, tipos: Any = None) -> int:
+        return sum(self.marcas.get(t, 0) for t in (tipos or ()))
+
+    def mudou(self, tipo: str) -> None:
+        self.marcas[tipo] = self.marcas.get(tipo, 0) + 1
+
+
+class _Loja:
+    def __init__(self) -> None:
+        self.contadores: dict[str, int] = {}
+
+    def bump(self, nome: str, delta: int = 1) -> int:
+        self.contadores[nome] = self.contadores.get(nome, 0) + delta
+        return self.contadores[nome]
+
+
+def _a_volta_no_relogio(
+    monkeypatch: pytest.MonkeyPatch, eventos: list[Any], *, fim: float = 125.0, prazo: Any = None
+) -> tuple[list[float], _Loja, Any, _RetratoVivo]:
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    relogio = _Relogio()
+    retrato = _RetratoVivo()
+    monkeypatch.setattr(retrato_do_som, "RETRATO", retrato)
+    monkeypatch.setattr(mod, "time", SimpleNamespace(monotonic=relogio))
+    controles: list[Any] = []
+    sub = mod.AltoFalanteSubsystem(fonte_de_controles=lambda: list(controles))
+    loja = _Loja()
+    sub._store = loja
+    sub._passos = SimpleNamespace(isolado=lambda _n: _Nada())
+    monkeypatch.setattr(sub, "_as_placas_de_agora", lambda: frozenset())
+    monkeypatch.setattr(sub, "_a_mesa_do_som_mudou", lambda: False)
+    monkeypatch.setattr(sub, "_as_placas_mudaram", lambda: False)
+    voltas: list[float] = []
+    monkeypatch.setattr(sub, "_reconciliar", lambda _g: voltas.append(relogio.t))
+    gerenciador = SimpleNamespace(nos={}, dormir=lambda _s: False, prazo=lambda: prazo)
+    sub._gerenciador = gerenciador
+    sub._acordar = _SinoDeMentira(relogio, sub, fim, [
+        (t, (lambda a=acao: a(sub, retrato, controles))) for t, acao in eventos
+    ])
+    sub._loop()
+    return voltas, loja, sub, retrato
+
+
+class _Nada:
+    def __enter__(self) -> None:
+        return None
+
+    def __exit__(self, *_a: Any) -> None:
+        return None
+
+
+def test_sem_evento_a_volta_dorme_e_a_rede_sem_mudanca_e_pulada(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A-VOLTA-DO-SOM-SO-DEPOIS-DO-EVENTO-01, itens 2 e 3: em 125 s sem evento, uma volta (a da
+    subida) e as duas redes puladas. MORDIDAS: o `RECONCILIA_S` de volta a 5 s (24 voltas); tirar
+    o pulo da rede (3 voltas)."""
+    voltas, loja, _sub, _r = _a_volta_no_relogio(monkeypatch, [])
+    assert voltas == [0.0]
+    assert loja.contadores == {"som.volta.voltas": 1, "som.volta.puladas": 2}
+
+
+def test_o_evento_do_som_gera_uma_volta_na_hora(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _as_saidas_mudaram(sub: Any, retrato: _RetratoVivo, _c: Any) -> None:
+        retrato.mudou("sinks")
+        sub._acordar.set()
+
+    def _so_um_fluxo(sub: Any, retrato: _RetratoVivo, _c: Any) -> None:
+        retrato.mudou("sink-inputs")
+        sub._acordar.set()
+
+    def _pedido(sub: Any, _r: Any, _c: Any) -> None:
+        sub._acordar_a_volta("mesa")
+
+    voltas, loja, _s, _r = _a_volta_no_relogio(
+        monkeypatch, [(30.0, _as_saidas_mudaram), (40.0, _so_um_fluxo), (50.0, _pedido)]
+    )
+    assert voltas == [0.0, 30.0, 50.0], "o fluxo de um nó do cabo não pede a volta sozinho"
+    assert loja.contadores == {"som.volta.voltas": 3, "som.volta.puladas": 1}
+
+
+def test_a_rede_com_algo_mudado_volta_e_o_prazo_declarado_acorda_na_hora(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _controle_entrou_sem_aviso(_s: Any, _r: Any, controles: list[Any]) -> None:
+        controles.append(mod.ControleNaLista(uniq=P1, caminho="/dev/hidraw-x", transporte="usb"))
+
+    voltas, _l, _s, _r = _a_volta_no_relogio(monkeypatch, [(20.0, _controle_entrou_sem_aviso)])
+    assert voltas == [0.0, 60.0], "a rede volta quando o que a volta leu mudou"
+    voltas, _l, _s, _r = _a_volta_no_relogio(monkeypatch, [], prazo=10.0)
+    assert voltas == [0.0, 10.0], "a caixa recusada declarou 10 s; o prazo vencido não repete"
+
+
+def test_o_sinal_da_placa_do_cabo_nao_acorda_a_volta_e_o_do_radio_acorda() -> None:
+    """Item 5. MORDIDA: devolver o `OUVIDO.escutar(self._acordar_a_volta)`."""
+    from hefesto_dualsense4unix.integrations.alto_falante_bt import OUVIDO
+
+    sub = mod.AltoFalanteSubsystem(daemon=SimpleNamespace())
+    placa = "alsa_output.usb-Sony-placa-de-mentira"
+    sub._ouvidos_das_placas = mod.MappingProxyType({P1: SimpleNamespace(placa=placa, vivo=True)})
+    sub._acordar.clear()
+    OUVIDO.ouvir(placa, True)
+    assert not sub._acordar.is_set() and not sub._volta_pedida
+    OUVIDO.ouvir(af.nome_do_sink(P3), True)
+    assert sub._acordar.is_set() and sub._volta_pedida
+    OUVIDO.ouvir(placa, False)
+    OUVIDO.ouvir(af.nome_do_sink(P3), False)
+
+
+def test_a_volta_le_o_sinal_so_nas_pontes_do_radio() -> None:
+    """A caracterização do item 5: dentro do serviço de som, o sinal de um nó só se lê no
+    ``_casar_as_pontes`` (que só passa pelos controles do rádio) e no ``haptica_no_ar``, fora da
+    volta. Um passo novo que leia o sinal reprova aqui, e o item 5 se revê."""
+    import ast
+    import inspect
+
+    arvore = ast.parse(inspect.getsource(mod.AltoFalanteSubsystem))
+    leitores = {
+        metodo.name
+        for metodo in ast.walk(arvore)
+        if isinstance(metodo, ast.FunctionDef)
+        for no in ast.walk(metodo)
+        if isinstance(no, ast.Attribute) and no.attr in ("_o_no_tem_sinal", "_a_frente_toca")
+        and isinstance(no.ctx, ast.Load)
+    }
+    assert leitores == {"_casar_as_pontes", "haptica_no_ar", "_a_frente_toca"}
+    pontes = inspect.getsource(mod.AltoFalanteSubsystem._casar_as_pontes)
+    assert "e_radio(" in pontes
+
+
+def test_a_fonte_escolhida_pede_a_volta() -> None:
+    """Com a rede de 60 s, a escolha de Mix ou Efeitos na tela não espera a rede."""
+    sub = mod.AltoFalanteSubsystem(daemon=SimpleNamespace())
+    sub._acordar.clear()
+    assert sub.escolher_a_fonte(P1, af.FONTE_MIX)
+    assert sub._acordar.is_set() and sub._volta_pedida
