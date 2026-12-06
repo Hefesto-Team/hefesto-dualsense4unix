@@ -29,7 +29,7 @@ from hefesto_dualsense4unix.integrations import jogos_locais as jl
 
 CLASSE = "jogo-de-fora"
 HERTZ = 240
-TETO_DA_PERGUNTA_S = 0.02
+TETO_DA_PERGUNTA_S = 0.5
 
 
 def _jogo(chave: str = CLASSE) -> jl.JogoLocal:
@@ -66,7 +66,11 @@ def _esperar_a_releitura(prazo_s: float = 8.0) -> None:
 
 
 def _perguntar(daemon: Any, segundos: float, *, jogo_de: Any = tato_vivo.ha_jogo) -> list[bool]:
-    """A pergunta do tique no fio do laço, por ``segundos``, sem deixar o relógio parar."""
+    """A pergunta do tique no fio do laço, por ``segundos``, sem deixar o relógio parar.
+
+    O teto separa a espera do disco (5 s nos leitores presos dos dublês) da preempção da máquina
+    cheia: com um doze avos de núcleo a pergunta levou 24 a 33 ms (06/12/2026).
+    """
 
     async def corpo() -> list[bool]:
         respostas: list[bool] = []
