@@ -254,6 +254,31 @@ def test_o_no_uhid_de_quem_mudou_de_dono_volta_pelo_numero_do_jogador(
         depois.stop()
 
 
+def test_o_no_uhid_guardado_pela_versao_de_antes_volta_no_reinicio_do_install(
+    systemd: _Systemd, no_uhid: _Uhid
+) -> None:
+    """O install reinicia o serviço com o depósito guardado pela versão de antes, cujo nome do nó
+    não levava o jogador: o serviço novo o readota pelo MAC, sem ``UHID_CREATE2``.
+    O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
+    antes = _pad(3)
+    assert antes.start() is True
+    systemd.receber()
+    nome = uhid._nome_do_uhid_no_deposito(antes)
+    sem_jogador = sd_notify.nome_no_deposito(
+        "hefesto-uhid", f"{antes.product:04x}", antes.mac.replace(":", "").lower())
+    systemd.deposito[sem_jogador] = systemd.deposito.pop(nome)
+    _cair(antes)
+
+    systemd.entregar()
+    depois = _pad(3)
+    try:
+        assert depois.start() is True
+        assert no_uhid.aberturas == 1, "o nó da versão de antes ficou de fora: o jogo perde o pad"
+        assert sd_notify.herdados_com_prefixo("hefesto-uhid") == []
+    finally:
+        depois.stop()
+
+
 def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:

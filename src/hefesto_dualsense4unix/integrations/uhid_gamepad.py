@@ -967,8 +967,12 @@ class UhidDualSense:
         if nome not in sd_notify.herdados_com_prefixo(nome):
             antigos = sd_notify.herdados_com_prefixo(_nome_do_uhid_no_deposito(self, ""))
             mac = _o_mac_do_nome(antigos[0]) if antigos else ""
+            sem_jogador = sd_notify.nome_no_deposito(
+                "hefesto-uhid", f"{self.product:04x}", re.sub(r"[^0-9a-f]", "", self.mac.lower()))
             if mac and _MACS_DOS_VPADS_VIVOS.vestir_este(self, mac):
                 nome, features = antigos[0], self._features_com_mac_proprio()
+            elif sem_jogador in sd_notify.herdados_com_prefixo(sem_jogador):
+                nome = sem_jogador
         fd = sd_notify.tomar_herdado(nome)
         if fd is None:
             return False
