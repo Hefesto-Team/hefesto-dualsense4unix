@@ -114,7 +114,7 @@ def test_quem_pergunta_nao_espera_pela_leitura_lenta() -> None:
 
 
 def test_a_geracao_anda_uma_vez_por_resposta() -> None:
-    """Boa ou muda, cada resposta sobe a geração UMA vez — nem zero, nem duas."""
+    """Boa e diferente da anterior, ou muda: cada resposta sobe a geração UMA vez, nunca duas."""
     respostas: list[Any] = [{"a": 1}, RuntimeError("caiu"), {"a": 2}]
 
     def uma() -> dict[str, Any]:

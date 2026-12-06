@@ -184,16 +184,32 @@ COOP_SEMPRE_LIGADO_MOTIVO = (
 
 def _pontes_confirmadas_seguro() -> dict[str, Any]:
     """As pontes confirmadas, e NUNCA uma exceção: perfil malformado devolve vazio e não apaga a aba
-    a cada tique do `state_full`."""
+    a cada tique do `state_full`. Lê os perfis de consulta, sem cópia profunda."""
     try:
+        from hefesto_dualsense4unix.profiles import loader as _pl
         from hefesto_dualsense4unix.profiles import manager as _pm
 
         fn = getattr(_pm, "pontes_confirmadas", None)
         if fn is None:
             return {}
-        return dict(fn() or {})
+        return dict(fn(_pl.perfis_para_consulta()) or {})
     except Exception:
         return {}
+
+
+CHAVES_DO_PEDIDO_DO_ESTADO = ("entradas", "saude", "contadores")
+
+
+def _o_pedido_do_estado(params: dict[str, Any]) -> dict[str, bool]:
+    """O pedido `{entradas, saude, contadores}` (padrão `true`): sem `entradas`, nada de `inputs`
+    nem demanda no `SensorHub`; sem `saude`, nada de leitura viva do rádio nem receptores 2.4G."""
+    pedido = {}
+    for chave in CHAVES_DO_PEDIDO_DO_ESTADO:
+        valor = params.get(chave, True)
+        if not isinstance(valor, bool):
+            raise ValueError(f"daemon.state_full: '{chave}' precisa ser boolean")
+        pedido[chave] = valor
+    return pedido
 
 
 class _LeituraForaDoLaco:
@@ -2125,7 +2141,8 @@ class IpcHandlersMixin:
         return {"status": "ok", "native_mode": bool(new_state)}
 
     async def _handle_daemon_state_full(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Estado completo pra GUI consumir a 20Hz."""
+        """Estado completo pra GUI consumir a 20Hz; só as partes pedidas (`_o_pedido_do_estado`)."""
+        pedido = _o_pedido_do_estado(params)
         snap = self.store.snapshot()
         state = (
             getattr(self.daemon, "_last_state", None) if self.daemon else None
@@ -2144,7 +2161,7 @@ class IpcHandlersMixin:
             "rx": state.raw_rx if state else 128,
             "ry": state.raw_ry if state else 128,
             "buttons": buttons,
-            "counters": snap.counters,
+            **({"counters": snap.counters} if pedido["contadores"] else {}),
             "paused": bool(self.daemon is not None and self.daemon.is_paused()),
             "freestyle_ligado": bool(self.store.freestyle_ligado),
             "native_mode": bool(
@@ -2198,7 +2215,9 @@ class IpcHandlersMixin:
                 with contextlib.suppress(Exception):
                     entradas = [c for c in controllers if isinstance(c, dict)]
                     await self._esperar_as_leituras_frias(entradas)
-                    self._enriquecer_e_medir_o_ar(result, entradas, state)
+                    self._enriquecer_e_medir_o_ar(result, entradas, state,
+                                                  entradas=pedido["entradas"],
+                                                  saude=pedido["saude"])
                     await self._esperar_o_orcamento_frio(result)
 
         entradas_de_controle = result.get("controllers")
@@ -2616,7 +2635,7 @@ class IpcHandlersMixin:
         return dict(resposta) if isinstance(resposta, dict) else None
 
     def _enrich_controllers_per_controller(
-        self, entries: list[dict[str, Any]], state: Any
+        self, entries: list[dict[str, Any]], state: Any, *, entradas: bool = True
     ) -> None:
         """Enriquece cada entrada de `controllers` com o estado POR CONTROLE (shape estável para
         GUI/CLI; campos antigos não mudam).
@@ -2700,13 +2719,18 @@ class IpcHandlersMixin:
             entry["nascimento"] = self._nascimento_para(uniq)
             entry.update(self._brilhos_acesos(uniq))
 
-            if entry.get("is_primary") and state is not None:
+            if not entradas:
+                pass
+            elif entry.get("is_primary") and state is not None:
                 entry["inputs"] = self._inputs_from_state(state)
             elif uniq is not None and uniq in snapshots:
                 entry["inputs"] = self._inputs_from_snapshot(snapshots[uniq])
             else:
                 entry["inputs"] = self._inputs_passivos(entry, uniq, com_leitor_coop)
-            self._merge_sensores(entry, uniq)
+            if entradas:
+                self._merge_sensores(entry, uniq)
+            else:
+                self._merge_sensores(entry, uniq, ler_o_hub=False)
             self._merge_audio(entry, uniq)
             entry["efeitos"] = recibo_do_controle(self.daemon, self.controller, uniq)
 
@@ -2853,16 +2877,18 @@ class IpcHandlersMixin:
                 }
             self._agenda_de_identidade().registrar(uniq, achado)
 
-    def _merge_sensores(self, entry: dict[str, Any], uniq: str | None) -> None:
-        """Acrescenta `gyro`/`touchpad` ao `inputs` deste controle (S2)."""
+    def _merge_sensores(self, entry: dict[str, Any], uniq: str | None, *,
+                        ler_o_hub: bool = True) -> None:
+        """Põe `gyro`/`touchpad` no `inputs` (S2) e o bloco `sensores` (só ele sem `ler_o_hub`)."""
         inputs = entry.get("inputs")
-        if uniq is None or not isinstance(inputs, dict):
+        if uniq is None or (ler_o_hub and not isinstance(inputs, dict)):
             return
         hub = self._sensor_hub or self._garantir_sensor_hub()
         leitura: Any = None
-        with contextlib.suppress(Exception):
-            leitura = hub.leitura(uniq)
-        if isinstance(leitura, dict):
+        if ler_o_hub:
+            with contextlib.suppress(Exception):
+                leitura = hub.leitura(uniq)
+        if isinstance(leitura, dict) and isinstance(inputs, dict):
             inputs.update(leitura)
         with contextlib.suppress(Exception):
             from hefesto_dualsense4unix.core.virtual_motion import REGISTRO
@@ -5548,16 +5574,18 @@ class IpcHandlersMixin:
     _varrer_os_receptores: Any = None
 
     def _enriquecer_e_medir_o_ar(
-        self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any
+        self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
+        entradas: bool = True, saude: bool = True,
     ) -> None:
-        """O enriquecimento POR CONTROLE e, depois dele, o ar."""
+        """O enriquecimento POR CONTROLE e, depois dele, o ar (o pedido: `_o_pedido_do_estado`)."""
         with contextlib.suppress(Exception):
-            self._enrich_controllers_per_controller(entries, state)
+            self._enrich_controllers_per_controller(entries, state, entradas=entradas)
         with contextlib.suppress(Exception):
-            self._merge_radio(entries)
+            self._merge_radio(entries, saude=saude)
             result["radio_ar"] = self._ar_por_adaptador(entries)
-        with contextlib.suppress(Exception):
-            result["radio_receptores"] = self._os_receptores_publicam()
+        if saude:
+            with contextlib.suppress(Exception):
+                result["radio_receptores"] = self._os_receptores_publicam()
         from hefesto_dualsense4unix.profiles.schema import HAPTICA_PCT_PADRAO
 
         result["haptica_pct_padrao"] = HAPTICA_PCT_PADRAO
@@ -5621,8 +5649,8 @@ class IpcHandlersMixin:
     _ADAPTADOR_TTL_S = 2.0
     _AFH_PERIODO_S = 10.0
 
-    def _merge_radio(self, entries: list[dict[str, Any]]) -> None:
-        """Quatro chaves por controle, SEMPRE presentes, ``None`` = não sei."""
+    def _merge_radio(self, entries: list[dict[str, Any]], *, saude: bool = True) -> None:
+        """Quatro chaves por controle, SEMPRE presentes, ``None`` = não sei (e sem `saude`)."""
         from hefesto_dualsense4unix.core.sysfs_leds import norm_mac
 
         def chave(valor: Any) -> str:
@@ -5631,7 +5659,7 @@ class IpcHandlersMixin:
         no_radio = self._uniqs_no_radio(entries)
         enderecos = self._adaptadores_do_radio(no_radio)
         hub = self._sensor_hub
-        if hub is None:
+        if hub is None and saude:
             from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
             if not fake_mode_enabled():
@@ -5645,6 +5673,8 @@ class IpcHandlersMixin:
             with contextlib.suppress(Exception):
                 pontes = {chave(u): m for u, m in dict(pontes_fn()).items() if chave(u)}
         perguntar_hz = getattr(hub, "hz_do_movimento", None)
+        if not saude:
+            perguntar_hz = voz = None
         from hefesto_dualsense4unix.daemon.ganho_da_haptica import GANHO
 
         nativo = False
@@ -5654,7 +5684,7 @@ class IpcHandlersMixin:
             nativo = bool(rumble.modo_nativo_manda_nos_motores(self.daemon))
         no_ar_fn = getattr(
             getattr(self.daemon, "_alto_falante_subsystem", None), "haptica_no_ar", None
-        )
+        ) if saude else None
         queda = getattr(getattr(getattr(self.daemon, "_tato_vivo", None), "queda", None),
                         "estados", None)
         pelo_motor = {chave(u): e for u, e in queda.items()} if queda else {}
