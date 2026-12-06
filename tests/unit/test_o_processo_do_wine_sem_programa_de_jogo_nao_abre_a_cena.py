@@ -85,13 +85,13 @@ class Proc:
         def resolvedor(**_kw: Any) -> dict[str, Any]:
             return {"evdev": str(self.no), "ino": ino}
 
-        return qsp.jogos_por_pad(
+        return qsp.varredura_dos_pads(
             {"p1": pad},
             raiz_proc=self.proc,
             resolver=resolvedor,
             raiz_dev=str(self.raiz / "dev"),
             meu_pid=MEU_PID,
-        )
+        )[0]
 
 
 @pytest.fixture
@@ -244,13 +244,13 @@ def _jogos_dos_quatro(proc: Proc, pads: dict[str, Any], nos: dict[str, Path]) ->
     def resolvedor(*, uniq: str, **_kw: Any) -> dict[str, Any]:
         return {"evdev": str(nos[uniq]), "ino": nos[uniq].stat().st_ino}
 
-    return qsp.jogos_por_pad(
+    return qsp.varredura_dos_pads(
         pads,
         raiz_proc=proc.proc,
         resolver=resolvedor,
         raiz_dev=str(proc.raiz / "dev"),
         meu_pid=MEU_PID,
-    )
+    )[0]
 
 
 def _segura_os_quatro(proc: Proc, pid: int, nos: dict[str, Path]) -> None:

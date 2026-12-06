@@ -112,7 +112,7 @@ def test_o_jogo_que_segura_o_pad_xbox_e_o_dono_dele(raiz: Path, jogador: int, vi
     pads, nos = _mesa(raiz, 4, via)
     try:
         _processo(raiz, 5000, *JOGO, nos[jogador - 1])
-        por_pad = qsp.jogos_por_pad(pads, meu_pid=MEU_PID)
+        por_pad = qsp.varredura_dos_pads(pads, meu_pid=MEU_PID)[0]
         dono = IDENTIDADES[via][jogador - 1]
         assert set(por_pad) == {dono}, (
             "o jogo que segura o nó do pad Xbox não aparece como dono dele"
@@ -130,10 +130,10 @@ def test_ninguem_no_pad_xbox_e_nenhum_jogo(raiz: Path, jogadores: int, via: str)
     """Sem processo nos nós, ou só a Steam neles: nenhum pad tem jogo."""
     pads, nos = _mesa(raiz, jogadores, via)
     try:
-        assert qsp.jogos_por_pad(pads, meu_pid=MEU_PID) == {}
+        assert qsp.varredura_dos_pads(pads, meu_pid=MEU_PID)[0] == {}
         _processo(raiz, 5001, "steam", "/home/u/.steam/ubuntu12_32/steam", *nos)
         _processo(raiz, MEU_PID, "hefesto-dualsen", "/venv/bin/python hefesto", *nos)
-        assert qsp.jogos_por_pad(pads, meu_pid=MEU_PID) == {}
+        assert qsp.varredura_dos_pads(pads, meu_pid=MEU_PID)[0] == {}
     finally:
         _parar(pads)
 
@@ -143,7 +143,7 @@ def test_o_jogo_que_segura_todos_os_pads_xbox_e_dono_de_cada_um(raiz: Path) -> N
     pads, nos = _mesa(raiz, 4, "cabo")
     try:
         _processo(raiz, 5002, *JOGO, *nos)
-        por_pad = qsp.jogos_por_pad(pads, meu_pid=MEU_PID)
+        por_pad = qsp.varredura_dos_pads(pads, meu_pid=MEU_PID)[0]
         assert set(por_pad) == set(IDENTIDADES["cabo"])
         assert {segurador.pid for segurador in por_pad.values()} == {5002}
     finally:

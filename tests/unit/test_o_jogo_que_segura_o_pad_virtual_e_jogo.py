@@ -210,7 +210,8 @@ def _mesa(
 
 
 def _o_jogo(pads: list[Any]) -> Any:
-    por_pad = qsp.jogos_por_pad({str(i): pad for i, pad in enumerate(pads)}, meu_pid=MEU_PID)
+    por_chave = {str(i): pad for i, pad in enumerate(pads)}
+    por_pad, _ = qsp.varredura_dos_pads(por_chave, meu_pid=MEU_PID)
     return next(iter(por_pad.values()), None)
 
 
