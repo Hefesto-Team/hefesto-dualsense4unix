@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, Literal, cast, get_args
 
+from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.core.controller import ControllerState, IController
 from hefesto_dualsense4unix.core.ds_output_report import (
     SAIDA_L_FONE_R_ALTO_FALANTE,
@@ -73,7 +74,12 @@ from hefesto_dualsense4unix.daemon.subsystems.rumble import (
     escrever_rumble_no_dono,
     soltar_os_que_vibram,
 )
-from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import PoolQueDizQuem, vigia_ativo
+from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import (
+    POOL_DE_FUNDO,
+    PoolQueDizQuem,
+    rodar_no_fundo,
+    vigia_ativo,
+)
 from hefesto_dualsense4unix.integrations.uinput_mouse import (
     DEFAULT_MOUSE_SPEED,
     DEFAULT_SCROLL_SPEED,
@@ -733,6 +739,7 @@ class Daemon:
 
     _stop_event: asyncio.Event | None = field(default_factory=asyncio.Event)
     _executor: ThreadPoolExecutor | None = None
+    _executor_de_fundo: ThreadPoolExecutor | None = None
     _external_executor: ThreadPoolExecutor | None = None
     _tick_executor: ThreadPoolExecutor | None = None
     _tasks: list[asyncio.Task[Any]] = field(default_factory=list)
@@ -844,6 +851,7 @@ class Daemon:
         if self._is_stopping():
             return
         self._executor = PoolQueDizQuem(max_workers=2, thread_name_prefix="hefesto-hid")
+        self._executor_de_fundo = _pool_de_fundo()
         self._external_executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="hefesto-ext"
         )
@@ -4383,7 +4391,7 @@ class Daemon:
 
         inputs: dict[str, Any] | None = None
         try:
-            inputs = await self._run_blocking(self._gather_game_signal_inputs)
+            inputs = await rodar_no_fundo(self, self._gather_game_signal_inputs)
         except Exception as exc:
             logger.warning("game_signal_degradado", motivo=str(exc))
             anterior = signal.authority
@@ -4469,7 +4477,7 @@ class Daemon:
         )
 
         try:
-            appid = await self._run_blocking(steam_game_running_appid)
+            appid = await rodar_no_fundo(self, steam_game_running_appid)
         except Exception as exc:
             logger.debug("steam_jogo_sonda_falhou", err=str(exc))
             return
@@ -4484,13 +4492,14 @@ class Daemon:
         bateria = BateriaDaMesa()
         loop = asyncio.get_running_loop()
         next_rumble_assert_at: float = 0.0
-        evdev_watchdog_next_at: float = 0.0
         grab_reconcile_next_at: float = 0.0
         relogios = _RelogiosLentos(loop.time())
         medidor = _MedidorDoTique(
-            self.store, pool=getattr(self, "_executor", None), poll_hz=self.config.poll_hz)
+            self.store, pool=getattr(self, "_executor", None), poll_hz=self.config.poll_hz,
+            fundo=getattr(self, "_executor_de_fundo", None))
         aperto = _o_aperto_do_laco(self)
         passos = _PassosDoLaco(self.store)
+        cura_do_evdev = CuraDoEvdev(self, passos)
         from hefesto_dualsense4unix.daemon.subsystems.coop import get_coop_manager
         previous_buttons: frozenset[str] = frozenset()
         was_connected = False
@@ -4629,15 +4638,7 @@ class Daemon:
                     self._reassert_rumble(tick_started)
                 next_rumble_assert_at = tick_started + 0.200
 
-            if tick_started >= evdev_watchdog_next_at:
-                evdev_watchdog_next_at = tick_started + EVDEV_WATCHDOG_SEC
-                heal = getattr(self.controller, "heal_evdev_if_stale", None)
-                if heal is not None:
-                    reabriu = await passos.passo_async(
-                        "heal_evdev", functools.partial(self._run_blocking, heal)
-                    )
-                    if reabriu is not _FALHOU and reabriu:
-                        self.store.bump("evdev.watchdog.reopen")
+            cura_do_evdev.no_tique(tick_started)
 
             if tick_started >= grab_reconcile_next_at:
                 grab_reconcile_next_at = tick_started + GRAB_RECONCILE_SEC
@@ -4882,6 +4883,7 @@ class Daemon:
                     await _esperar_o_tique(self, stop_event, sleep_for)
                     break
 
+        cura_do_evdev.desligar()
         tick_task = self._external_tick_task
         if tick_task is not None and not tick_task.done():
             tick_task.cancel()
@@ -4902,6 +4904,17 @@ class Daemon:
         assert self._executor is not None, "executor não inicializado"
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._executor, fn, *args)
+
+    async def _run_fundo(self, fn: Callable[..., Any], *args: Any) -> Any:
+        """Como `_run_blocking`, no pool `hefesto-fundo` das sondas (quem segura o hidraw, o sinal
+        de jogo, a Steam): o `connect` e a escrita no controle nunca esperam a sonda
+        (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01)."""
+        if self._executor_de_fundo is None:
+            if self._is_stopping():
+                raise RuntimeError("o serviço está parando")
+            self._executor_de_fundo = _pool_de_fundo()
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self._executor_de_fundo, fn, *args)
 
     async def _run_external_blocking(self, fn: Callable[..., Any], *args: Any) -> Any:
         """Como `_run_blocking`, mas no pool DEDICADO `hefesto-ext` (HANG-01)."""
@@ -5412,6 +5425,82 @@ def _gravar_o_modo_sob_a_trava(ativo: str | None, *, kind: str, **modo: Any) -> 
     return getattr(salvo, "name", None)
 
 
+def _pool_de_fundo() -> PoolQueDizQuem:
+    return PoolQueDizQuem(max_workers=1, thread_name_prefix="hefesto-fundo", rotulo=POOL_DE_FUNDO)
+
+
+class CuraDoEvdev:
+    """O leitor de evdev preso num nó velho se cura só depois do evento «`/dev/input` mudou».
+
+    O tique nunca espera a cura: o ouvinte do dono do evento a agenda no pool da entrada, uma só
+    em voo, e o evento que chega no meio da cura pede mais uma. Sem dono armado (kernel sem
+    ``inotify``), o relógio de ``EVDEV_WATCHDOG_SEC`` é a rede, também sem ``await`` no tique
+    (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01).
+    """
+
+    def __init__(self, daemon: Any, passos: PassosDoLaco) -> None:
+        self._daemon = daemon
+        self._passos = passos
+        self._dono: Any = None
+        self._soltar: Callable[[], None] | None = None
+        self._em_voo: asyncio.Task[None] | None = None
+        self._de_novo = False
+        self._proxima = 0.0
+
+    def no_tique(self, agora: float) -> None:
+        dono = _ode.dono_armado()
+        if dono is not self._dono:
+            self._trocar_de_dono(dono)
+        if dono is None and agora >= self._proxima:
+            self._proxima = agora + EVDEV_WATCHDOG_SEC
+            self.pedir()
+
+    def _trocar_de_dono(self, dono: Any) -> None:
+        if self._soltar is not None:
+            self._soltar()
+            self._soltar = None
+        self._dono = dono
+        if dono is not None:
+            laco = asyncio.get_running_loop()
+
+            def ouvir() -> None:
+                with contextlib.suppress(RuntimeError):
+                    laco.call_soon_threadsafe(self.pedir)
+
+            self._soltar = dono.ouvir(ouvir)
+
+    def pedir(self) -> None:
+        if self._em_voo is not None:
+            self._de_novo = True
+            return
+        if getattr(self._daemon.controller, "heal_evdev_if_stale", None) is None:
+            return
+        self._em_voo = asyncio.get_running_loop().create_task(self._curar(), name="cura_do_evdev")
+
+    async def _curar(self) -> None:
+        try:
+            while True:
+                self._de_novo = False
+                controle = self._daemon.controller
+                if getattr(controle, "heal_evdev_if_stale", None) is None:
+                    return
+                reabriu = await self._passos.passo_async(
+                    "heal_evdev",
+                    functools.partial(self._daemon._run_blocking, controle.heal_evdev_if_stale),
+                )
+                if reabriu is not _FALHOU and reabriu:
+                    self._daemon.store.bump("evdev.watchdog.reopen")
+                if not self._de_novo:
+                    return
+        finally:
+            self._em_voo = None
+
+    def desligar(self) -> None:
+        self._trocar_de_dono(None)
+        if self._em_voo is not None and not self._em_voo.done():
+            self._em_voo.cancel()
+
+
 class _MedidorDoTique:
     """Mede cada tique do `_poll_loop` e o publica nos contadores, só ao fechar a janela.
 
@@ -5425,15 +5514,18 @@ class _MedidorDoTique:
     """
 
     __slots__ = (
-        "_atrasos", "_duracoes", "_maior_intervalo", "_orcamento_s", "_pior_por_relogio", "_pool",
-        "_store",
+        "_atrasos", "_duracoes", "_fundo", "_maior_intervalo", "_orcamento_s", "_pior_por_relogio",
+        "_pool", "_store",
         "_tique_anterior",
     )
 
-    def __init__(self, store: Any, pool: Any = None, poll_hz: int = DEFAULT_POLL_HZ) -> None:
+    def __init__(
+        self, store: Any, pool: Any = None, poll_hz: int = DEFAULT_POLL_HZ, fundo: Any = None
+    ) -> None:
         self._store = store
         self._orcamento_s = orcamento_do_tique_s(poll_hz)
         self._pool = pool if isinstance(pool, PoolQueDizQuem) else None
+        self._fundo = fundo if isinstance(fundo, PoolQueDizQuem) else None
         self._duracoes: list[float] = []
         self._pior_por_relogio: dict[str, float] = {}
         self._atrasos: list[float] = []
@@ -5469,8 +5561,9 @@ class _MedidorDoTique:
             medidas["poll.tique.atraso_pior_us"] = round(ordenados[-1] * 1e6)
         if self._maior_intervalo > 0.0:
             medidas["poll.tique.intervalo_pior_us"] = round(self._maior_intervalo * 1e6)
-        if self._pool is not None:
-            medidas.update(self._pool.colher_a_janela())
+        for pool in (self._pool, self._fundo):
+            if pool is not None:
+                medidas.update(pool.colher_a_janela())
         self._atrasos.clear()
         self._maior_intervalo = 0.0
         return medidas

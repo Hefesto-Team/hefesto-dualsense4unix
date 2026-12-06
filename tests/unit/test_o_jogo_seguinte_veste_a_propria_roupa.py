@@ -605,7 +605,7 @@ def test_o_tique_que_cruza_o_encerramento_reenvia_as_saidas_retidas(
         }
         return mesa._ler()
 
-    monkeypatch.setattr(mesa.d, "_run_blocking", _no_meio_da_varredura)
+    monkeypatch.setattr(mesa.d, "_run_fundo", _no_meio_da_varredura)
     asyncio.run(mesa.d._sync_game_signal())
 
     assert eventos == ["defend", "replay"], eventos

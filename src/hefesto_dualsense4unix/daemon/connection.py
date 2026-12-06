@@ -34,6 +34,7 @@ from hefesto_dualsense4unix.core.lightbar_gatilho import (
 )
 from hefesto_dualsense4unix.daemon.battery_journal import registrar_queda_da_bateria
 from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
+from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import rodar_no_fundo
 from hefesto_dualsense4unix.integrations.sinal_da_barra import (
     CONFIANCA_NAO_SEI,
     CartorioDoNascimento,
@@ -1228,11 +1229,8 @@ async def vigiar_escritor_cru(daemon: DaemonProtocol, *, forcar: bool) -> int:
     Devolve quantos eventos armaram o gatilho (0 = nada a fazer). Best-effort:
     nada aqui pode derrubar o laço de reconexão.
 
-    Preço declarado: a sonda vai pelo `_run_blocking` (executor de 2 threads,
-    o mesmo do `connect`/`read_state`) e o pior caso da sonda são os dois `pgrep`
-    com 1 s de timeout cada. É o mesmo custo que a sonda de holders do
-    inventário de externos já paga; fica registrado porque um `pgrep`
-    pendurado ocupa um worker, e este laço divide o executor com o poll loop.
+    Preço declarado: a sonda vai ao pool `hefesto-fundo` (`rodar_no_fundo`), que o `connect` e a
+    escrita no controle nunca esperam (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01).
     """
     with contextlib.suppress(Exception):
         if daemon.is_native_mode():
@@ -1259,7 +1257,7 @@ async def vigiar_escritor_cru(daemon: DaemonProtocol, *, forcar: bool) -> int:
         return sentinela.sondar(nos, agora, forcar=forcar)
 
     try:
-        veredito, novos = await daemon._run_blocking(_sondar)
+        veredito, novos = await rodar_no_fundo(daemon, _sondar)
     except Exception as exc:
         logger.debug("escritor_cru_vigia_falhou", err=str(exc))
         return 0
@@ -1352,7 +1350,7 @@ async def vigiar_o_sequestro(
             def _passo() -> PassoDaVigia:
                 return vigia.passo(nos, agora, sondar=True)
 
-            passo = await daemon._run_blocking(_passo)
+            passo = await rodar_no_fundo(daemon, _passo)
         else:
             passo = vigia.passo(nos, agora, sondar=False)
     except Exception as exc:
@@ -1492,7 +1490,7 @@ async def carimbar_o_nascimento(
     if not nossos:
         return 0
     try:
-        vivas = await daemon._run_blocking(instancias_dualsense)
+        vivas = await rodar_no_fundo(daemon, instancias_dualsense)
     except Exception as exc:
         logger.debug("carimbo_do_nascimento_sysfs_falhou", err=str(exc))
         return 0
@@ -1516,7 +1514,7 @@ async def carimbar_o_nascimento(
             return veredito_do_nascimento(instancias=faltam)
 
         try:
-            leituras = await daemon._run_blocking(_diagnosticar)
+            leituras = await rodar_no_fundo(daemon, _diagnosticar)
         except Exception as exc:
             logger.debug("carimbo_do_nascimento_diario_falhou", err=str(exc))
             return 0
@@ -1726,6 +1724,10 @@ async def soltar_o_controle(daemon: DaemonProtocol) -> None:
     if daemon._executor is not None:
         daemon._executor.shutdown(wait=False, cancel_futures=True)
         daemon._executor = None
+    fundo = getattr(daemon, "_executor_de_fundo", None)
+    if fundo is not None:
+        fundo.shutdown(wait=False, cancel_futures=True)
+        daemon._executor_de_fundo = None
     if daemon._external_executor is not None:
         daemon._external_executor.shutdown(wait=False, cancel_futures=True)
         daemon._external_executor = None
