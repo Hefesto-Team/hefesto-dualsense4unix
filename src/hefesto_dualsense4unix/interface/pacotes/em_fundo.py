@@ -180,6 +180,25 @@ def ler_o_bluez() -> tuple[tuple[Any, ...], tuple[Any, ...]] | None:
     return tuple(adaptadores), tuple(aparelhos or ())
 
 
+REDE_DO_BLUEZ_S = 60.0
+_MUDANCAS_VISTAS: list[int | None] = [None]
+
+
+def o_bluez() -> Any:
+    """O BlueZ da tela pelo sinal: com o dono vivo, relê quando a foto dele muda (a rede de 60 s
+    cobre o sinal perdido); sem ele, a cada 3 s, como antes."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.integrations import bluez_dbus
+
+    mudancas = bluez_dbus.mudancas_do_dono()
+    if mudancas is None:
+        return em_fundo("bluez", ler_o_bluez, 3.0)
+    if mudancas != _MUDANCAS_VISTAS[0]:
+        _MUDANCAS_VISTAS[0] = mudancas
+        esquecer("bluez")
+    return em_fundo("bluez", ler_o_bluez, REDE_DO_BLUEZ_S)
+
+
 def e_controle_do_bluez(a: Any) -> bool:
     """Pergunta à CLASSE (o dono é `gesto_de_pareamento.e_controle`); sem a classe, ao ícone."""
     perfil._com_o_src()

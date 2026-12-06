@@ -21,10 +21,12 @@ import contextlib
 import dataclasses as _dataclasses
 import html
 import json
+import os
 import re
 import sys
 import threading
 import time
+from contextvars import ContextVar
 from typing import Any
 
 from hefesto_dualsense4unix.app.actions import external_controllers as _marcas
@@ -1475,15 +1477,20 @@ def _olho_da_coleta(fase: str, _info: dict[str, Any]) -> None:
         _COLETA[0] += time.perf_counter() - comeco
 
 
+_MEDIDA_DO_TIQUE: ContextVar[Any] = ContextVar("medida_do_tique", default=None)
+
+
 class _MedidaDoTique:
     """O relógio do :func:`pacote` e das partes dele — e a linha ``[08 lento]``."""
 
     PARTES = ("rádio", "exame", "mapa", "gestão")
+    SUBPARTES = ("cena", "bluez", "máquina", "wifi", "mesa", "seção", "cerimônia", "acionador")
 
     def __init__(self) -> None:
         self.partes: dict[str, float] = {}
         self.total = self.cpu = self.coleta = 0.0
         self._marcas = (0.0, 0.0, 0.0)
+        self._vez: Any = None
 
     def __enter__(self) -> _MedidaDoTique:
         import gc
@@ -1491,9 +1498,11 @@ class _MedidaDoTique:
         if _olho_da_coleta not in gc.callbacks:
             gc.callbacks.append(_olho_da_coleta)
         self._marcas = (time.perf_counter(), time.thread_time(), _COLETA[0])
+        self._vez = _MEDIDA_DO_TIQUE.set(self)
         return self
 
     def __exit__(self, *_erro: object) -> None:
+        _MEDIDA_DO_TIQUE.reset(self._vez)
         parede, cpu, coleta = self._marcas
         self.total = (time.perf_counter() - parede) * 1000
         self.cpu = (time.thread_time() - cpu) * 1000
@@ -1514,9 +1523,13 @@ class _MedidaDoTique:
     def linha(self) -> str:
         """``[08 lento] 312 ms · cpu 20 · rádio 12 · exame 3 · mapa 2 · gestão 4 · resto 11"""
         partes = [f"{nome} {round(self.partes.get(nome, 0.0))}" for nome in self.PARTES]
-        resto = max(0.0, self.total - sum(self.partes.values()))
+        resto = max(0.0, self.total - sum(self.partes.get(n, 0.0) for n in self.PARTES))
+        dentro = [f"{nome} {round(self.partes[nome])}" for nome in self.SUBPARTES
+                  if nome in self.partes]
+        rotulo = [f"(rádio: {' · '.join(dentro)})"] if dentro else []
         return " · ".join([f"[08 lento] {round(self.total)} ms", f"cpu {round(self.cpu)}",
-                           *partes, f"resto {round(resto)}", f"coleta {round(self.coleta)}"])
+                           *partes, f"resto {round(resto)}", f"coleta {round(self.coleta)}",
+                           *rotulo])
 
     def dizer(self) -> None:
         """A linha vai ao ``stderr`` da janela (o ``interface.log``), logo antes"""
@@ -4891,8 +4904,42 @@ def _modelo_do_radio(radio: Any) -> str:
     return f"{vid}:{pid}" if vid or pid else ""
 
 
+REDE_DO_WIFI_S = 60.0
+"""O Wi-Fi e as quedas não têm sinal barato nesta janela: a 08 à vista os relê a cada minuto."""
+
+_SELO_DA_MAQUINA: list[object] = [None]
+
+
+def _a_maquina_pelo_selo() -> Any:
+    """O `maquina.json` relido quando o arquivo muda (o selo do `stat`), não a cada 5 s."""
+    perfil._com_o_src()
+    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
+
+    try:
+        st = os.stat(caminho_da_maquina())
+        selo: object = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        selo = None
+    if selo != _SELO_DA_MAQUINA[0]:
+        _SELO_DA_MAQUINA[0] = selo
+        em_fundo.esquecer("maquina")
+    return em_fundo.em_fundo("maquina", _ler_a_maquina, REDE_DO_WIFI_S)
+
+
+class _SemMedida:
+    @contextlib.contextmanager
+    def parte(self, _nome: str) -> Any:
+        yield
+
+
+def _a_medida() -> Any:
+    """A medida do tique que monta o pacote agora; fora dele, nenhuma."""
+    return _MEDIDA_DO_TIQUE.get() or _SemMedida()
+
+
 def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     """A cena da seção pela máquina do usuário — os donos, e nada estimado (R10)."""
+    medir = _a_medida()
     perfil._com_o_src()
     from hefesto_dualsense4unix.integrations import entrada_a_entrada
     from hefesto_dualsense4unix.utils.maquina import MaquinaConfig, nome_dado_ao_adaptador
@@ -4901,15 +4948,20 @@ def cena_do_radio(ctx: Contexto) -> dict[str, Any]:
     ar: dict[str, Any] = _dicionario(st.get("radio_ar"))
     governador: dict[str, Any] = _dicionario(st.get("radio_governador"))
     central: dict[str, Any] = _dicionario(st.get("radio_central"))
-    bluez = em_fundo.em_fundo("bluez", em_fundo.ler_o_bluez, 3.0)
-    lida = em_fundo.em_fundo("maquina", _ler_a_maquina, 5.0)
-    wifi = _o_wifi_com_as_quedas(em_fundo.em_fundo("wifi", _ler_o_wifi, 10.0) or [],
-                                 em_fundo.em_fundo("wifi-quedas", _ler_as_quedas, 30.0))
+    with medir.parte("bluez"):
+        bluez = em_fundo.o_bluez()
+    with medir.parte("máquina"):
+        lida = _a_maquina_pelo_selo()
+    with medir.parte("wifi"):
+        wifi = _o_wifi_com_as_quedas(em_fundo.em_fundo("wifi", _ler_o_wifi, REDE_DO_WIFI_S) or [],
+                                     em_fundo.em_fundo("wifi-quedas", _ler_as_quedas,
+                                                       REDE_DO_WIFI_S))
     maquina, controladores = lida if lida else (None, {})
-    if _DESCOBERTA.ativa:
-        em_fundo.em_fundo("mesa-do-gesto", lambda: _mesa_do_radio(recarregar=True),
-                  RELER_A_PORTA_NO_GESTO_S)
-    mesa = _mesa_do_radio()
+    with medir.parte("mesa"):
+        if _DESCOBERTA.ativa:
+            em_fundo.em_fundo("mesa-do-gesto", lambda: _mesa_do_radio(recarregar=True),
+                              RELER_A_PORTA_NO_GESTO_S)
+        mesa = _mesa_do_radio()
     adaptadores_bz, aparelhos_bz = bluez if bluez else ((), ())
 
     por_hci = {str(getattr(a, "interface", "")): a for a in getattr(mesa, "adaptadores", ()) or ()}
@@ -5702,14 +5754,18 @@ def _campos_da_cerimonia() -> dict[str, Any]:
 def campos_do_radio(ctx: Contexto) -> dict[str, Any]:
     """Os campos da seção rádio e adaptadores, pela cena da máquina do usuário."""
     global _CENA_NA_TELA
-    cena = cena_do_radio(ctx)
+    medir = _a_medida()
+    with medir.parte("cena"):
+        cena = cena_do_radio(ctx)
     _CENA_NA_TELA = cena
     if cena.get("destino_do_conectar"):
         _O_DESTINO_CHEGOU.set()
-    campos = campos_da_secao(cena, segurar=True)
-    with contextlib.suppress(Exception):
+    with medir.parte("seção"):
+        campos = campos_da_secao(cena, segurar=True)
+    with medir.parte("cerimônia"), contextlib.suppress(Exception):
         campos.update(_campos_da_cerimonia())
-    campos.update(campos_do_acionador(cena))
+    with medir.parte("acionador"):
+        campos.update(campos_do_acionador(cena))
     return campos
 
 
