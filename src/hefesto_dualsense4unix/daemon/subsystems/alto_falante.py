@@ -2148,8 +2148,7 @@ class AltoFalanteSubsystem:
             return True
 
     def haptica_no_ar(self, uniq: str) -> bool:
-        """Há háptica chegando a ESTE controle agora? Leitura pura; a primeira pergunta depois
-        de :data:`OLHAR_S` acorda a volta, que sobe o ouvido da placa."""
+        """Há háptica chegando a ESTE controle agora? Nunca levanta; marca quem olha."""
         agora = time.monotonic()
         olhado, self._olhado_em = self._olhado_em, agora
         if olhado is None or agora - olhado >= OLHAR_S:
@@ -2177,7 +2176,7 @@ class AltoFalanteSubsystem:
         Sem o gadget do pad (TODO-PAD-TEM-PORTA-PROPRIA-01), nenhum endpoint com o nome da
         Sony nasce; fora do Modo Nativo nasce o nó sem porta, só do Hefesto
         (TODAS-AS-FEATURES-VALEM-EM-TODO-MODO-LIGADO-01). A linha sai na mudança do motivo
-        (:func:`pad_usb.porque_sem_porta`), porque a volta roda a cada :data:`RECONCILIA_S`.
+        (:func:`pad_usb.porque_sem_porta`), porque a volta roda a cada evento do som.
         """
         from hefesto_dualsense4unix.integrations.pad_usb import porque_sem_porta
 
@@ -2632,8 +2631,7 @@ class AltoFalanteSubsystem:
         self._acordar_a_volta()
 
     def _ouvir_os_assinantes_da_haptica(self) -> None:
-        """O primeiro assinante de ``jogo.haptica`` (uma extensão) e o último que sai acordam a
-        volta: o ouvido da placa sobe e desce com quem o lê."""
+        """O primeiro assinante de ``jogo.haptica`` e o último que sai acordam a volta."""
         from hefesto_dualsense4unix.core.events import EventTopic
 
         registrar = getattr(getattr(self._daemon, "bus", None), "ao_mudar_os_assinantes", None)
@@ -2643,8 +2641,7 @@ class AltoFalanteSubsystem:
             )
 
     def _alguem_le_a_haptica(self) -> bool:
-        """Há quem leia o ouvido da placa: um assinante de ``jogo.haptica`` ou uma tela que
-        perguntou o ``haptica_no_ar`` há menos de :data:`OLHAR_S`."""
+        """Assinante de ``jogo.haptica``, ou tela que perguntou há menos de :data:`OLHAR_S`."""
         from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
 
         olhado = self._olhado_em
@@ -2653,13 +2650,11 @@ class AltoFalanteSubsystem:
         return tem_assinante(getattr(self._daemon, "bus", None), EventTopic.JOGO_HAPTICA)
 
     def _so_com_quem_le(self, ouvir: dict[str, str]) -> dict[str, str]:
-        """Os ouvidos, se há leitor; o fluxo do jogo não sobe nem desce o ouvido (a captura
-        passiva dorme no endpoint calado, e a pausa do jogo não paga um gravador novo)."""
+        """Os ouvidos, só se há leitor: o fluxo do jogo não os sobe nem desce."""
         return dict(ouvir) if ouvir and self._alguem_le_a_haptica() else {}
 
     def _o_sinal_mudou(self, no: str = "") -> None:
-        """A troca de sinal de um nó acorda a volta, menos a da placa de um controle no cabo:
-        nenhum passo da volta a lê (só o ``haptica_no_ar``, fora da volta)."""
+        """A troca de sinal acorda a volta, menos a da placa no cabo, que a volta não lê."""
         placas = {str(getattr(o, "placa", "") or "") for o in self._ouvidos_das_placas.values()}
         if no and no in placas:
             return
@@ -3004,10 +2999,7 @@ class AltoFalanteSubsystem:
                 self._acordar.set()
 
     def _esperar_a_mesa_do_som(self, gerenciador: Any) -> bool:
-        """Espera o evento que muda o som, ou o menor prazo declarado. True = parar.
-
-        :data:`RECONCILIA_S` é a rede do evento perdido; a volta da rede sem mudança é pulada.
-        """
+        """Espera o evento que muda o som ou o menor prazo declarado. True = parar."""
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
         self._pela_rede = False

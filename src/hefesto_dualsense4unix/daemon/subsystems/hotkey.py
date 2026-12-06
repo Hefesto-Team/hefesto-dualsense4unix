@@ -994,8 +994,7 @@ def _fonte_esta_muda(fonte: str) -> bool | None:
 
 
 async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
-    """Relê o canal de cada controle na subida, no retrato do som, na mesa que muda e na
-    conferência armada; `CANAL_TTL_S` é só a rede do aviso perdido."""
+    """Relê o canal de cada controle pelo aviso; `CANAL_TTL_S` é a rede do perdido."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import saida_muda_do_controle
 
     sino = asyncio.Event()
@@ -1031,53 +1030,14 @@ async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
 
 
 async def mic_button_loop(daemon: DaemonProtocol) -> None:
-    """Consome `MIC_DA_MESA` e ELEGE o microfone do controle que apertou.
+    """Consome `MIC_DA_MESA` e ELEGE o microfone do controle que apertou (MIC-DA-MESA-ELEICAO-01).
 
-    MIC-DA-MESA-ELEICAO-01 (01/09/2026) — ESTE LAÇO MUDOU DE DONO E DE EIXO.
-
-    Decisão de produto: apertar o botão físico do microfone e vê-lo acender
-    significa querer o canal de áudio do microfone no controle. Um botão de
-    silenciar que mexe nos dois canais de áudio é confuso e
-    ruim.
-
-    O QUE SAIU, e as três medições que mandaram sair:
-
-    (a) **`audio.toggle_default_source_mute`.** Ele opera em
-        `@DEFAULT_AUDIO_SOURCE@` — GLOBAL, sem `uniq` — e muta o microfone de
-        quem quer que seja o padrão. Isso é o oposto do gesto do usuário, que é
-        *escolher* um canal, não silenciar dois.
-
-    (b) **A guarda `fonte_padrao_e_o_controle`.** A guarda pergunta por SUBSTRING
-        "dualsense" (guarda hoje removida), logo responde *"a fonte
-        padrão é ALGUM DualSense"* e nunca *"é ESTE"* — numa mesa de quatro os
-        quatro respondem `True`. E está escrita **de costas para o gesto
-        novo**: só deixava agir quando a fonte padrão JÁ era o controle, que é
-        exatamente o caso em que eleger não teria efeito nenhum.
-        O que a guarda protegia (BT-E-VPAD-01: o botão do controle não pode mutar
-        aparelho de terceiro) continua protegido **por construção** — o gesto
-        novo não muta nada, ele elege.
-
-    (c) **O `BUTTON_DOWN`.** O botão do mic não chega lá: o `hid-playstation`
-        CONSOME a borda e a borda não vira evdev. E o `BUTTON_DOWN` não carrega
-        `uniq`, então o Jogador 2 apertando elegeria o Jogador 1. A borda com
-        endereço vem de `daemon/subsystems/mic_da_mesa.py`.
-
-    O QUE FICOU: `mic_button_toggles_system` continua sendo o interruptor de
-    *"o botão é nosso"*, consultado A CADA borda (e não no boot), para que a
-    seção `mic` do perfil valha no próximo toque sem restart. Desligado, não
-    elegemos nada e o kernel segue dono do mudo e da luz.
-
-    E O LED SÓ ACENDE — E SÓ APAGA — DEPOIS DA RELEITURA.
-    `set_mic_led(..., uniq=)` é chamado com o resultado CONFERIDO, nunca com o
-    que mandamos, nos DOIS sentidos. Um LED pintado da escrita seria a mentira
-    de segunda geração: o plástico dizendo "estou no ar" sobre um nó que o
-    WirePlumber já desfez. E um LED apagado da INTENÇÃO é a mesma mentira ao
-    contrário — foi o que acontecia na devolução recusada, com o canal
-    continuando a ser o do controle e a luz caindo assim mesmo.
-
-    O sossego e a carência não estão aqui: eles moram no laço das bordas, que
-    é onde a borda nasce. Duas réguas sobre o mesmo estado é o defeito que esta
-    casa já pagou onze vezes.
+    Apertar o botão físico e vê-lo acender é querer o canal de áudio do microfone no controle; o
+    gesto elege, não muta. `mic_button_toggles_system` é o interruptor de «o botão é nosso», lido
+    a cada borda: desligado, nada se elege e o kernel segue dono do mudo e da luz. O LED só acende,
+    e só apaga, com o resultado CONFERIDO depois da releitura, nunca com o que se mandou. O sossego
+    e a carência moram no laço das bordas (`mic_da_mesa`). A espera da fila não tem prazo: a parada
+    cancela a tarefa. O que saiu e por quê: `docs/research/o-porque-dos-modulos.md`.
     """
     from hefesto_dualsense4unix.core.events import EventTopic
 
@@ -2244,8 +2204,7 @@ _MARCA_DO_CANAL: list[int | None] = [None]
 async def _esperar_o_som_mudar(
     prazo: float, daemon: Any = None, sino: asyncio.Event | None = None
 ) -> None:
-    """Dorme até o retrato do som mudar nas fontes ou no padrão, o `sino` tocar, a
-    conferência armada vencer ou o prazo."""
+    """Dorme até o retrato mudar, o `sino`, a conferência armada ou o prazo."""
     from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
     armado = getattr(daemon, "_canal_conferir_em", None)
@@ -2282,8 +2241,7 @@ def _armar_a_conferencia(daemon: Any, hora: float | None) -> None:
 
 
 async def _conferir_no_prazo(daemon: Any, uniqs: list[str]) -> list[str]:
-    """A conferência do ar, no máximo uma por `CONFERE_O_AR_S`; a pulada e a falta pendente
-    armam a próxima."""
+    """A conferência do ar, no máximo uma por `CONFERE_O_AR_S`; a pendente arma a próxima."""
     agora = asyncio.get_running_loop().time()
     conferido = getattr(daemon, "_canal_conferido_em", None)
     if isinstance(conferido, float) and agora - conferido < CONFERE_O_AR_S:

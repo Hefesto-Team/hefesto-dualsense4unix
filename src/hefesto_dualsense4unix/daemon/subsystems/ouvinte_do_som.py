@@ -254,8 +254,7 @@ def _podar(tarefas: list[asyncio.Task[None]]) -> None:
 
 
 def _contar_o_aviso(daemon: Any) -> None:
-    """`daemon.avisos_do_som` conta as rajadas que importam (sink, source, server), mude o
-    padrão ou não: a janela relê a rota de som de cada controle pela contagem, sem relógio."""
+    """Conta em `daemon.avisos_do_som` cada rajada que importa: a janela relê pela contagem."""
     avisos = getattr(daemon, "avisos_do_som", 0)
     try:
         daemon.avisos_do_som = (avisos if isinstance(avisos, int) else 0) + 1

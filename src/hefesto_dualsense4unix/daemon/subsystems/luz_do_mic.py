@@ -743,11 +743,7 @@ async def _dormir(sino: asyncio.Event, falta: float) -> None:
 
 
 async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
-    """Decide o estado de cada controle da mesa e escreve — só na MUDANÇA.
-
-    Dorme até um aviso (o cabeçalho do módulo os lista) ou um prazo da luz; `REDE_S` só pega
-    o aviso perdido.
-    """
+    """Escreve a luz de cada controle só na MUDANÇA; dorme até um aviso ou um prazo."""
     from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import _acordar_com
     from hefesto_dualsense4unix.integrations import retrato_do_som
 

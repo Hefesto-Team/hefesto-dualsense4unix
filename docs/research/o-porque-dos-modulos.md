@@ -956,6 +956,61 @@ pedisse (ESCOLHA-DO-USUARIO-VENCE-01, E1). O catálogo de máscaras válidas é 
 declarada em dois lugares.
 ~~~~
 
+## O `mic_button_loop` (`daemon/subsystems/hotkey.py`), 06/12/2026
+
+`src/hefesto_dualsense4unix/daemon/subsystems/hotkey.py` (`mic_button_loop`). A docstring virou contrato na leva da otimização (fundo-05, a fila sem prazo); o texto de antes, sem corte:
+
+~~~~text
+Consome `MIC_DA_MESA` e ELEGE o microfone do controle que apertou.
+
+MIC-DA-MESA-ELEICAO-01 (01/09/2026) — ESTE LAÇO MUDOU DE DONO E DE EIXO.
+
+Decisão de produto: apertar o botão físico do microfone e vê-lo acender
+significa querer o canal de áudio do microfone no controle. Um botão de
+silenciar que mexe nos dois canais de áudio é confuso e
+ruim.
+
+O QUE SAIU, e as três medições que mandaram sair:
+
+(a) **`audio.toggle_default_source_mute`.** Ele opera em
+    `@DEFAULT_AUDIO_SOURCE@` — GLOBAL, sem `uniq` — e muta o microfone de
+    quem quer que seja o padrão. Isso é o oposto do gesto do usuário, que é
+    *escolher* um canal, não silenciar dois.
+
+(b) **A guarda `fonte_padrao_e_o_controle`.** A guarda pergunta por SUBSTRING
+    "dualsense" (guarda hoje removida), logo responde *"a fonte
+    padrão é ALGUM DualSense"* e nunca *"é ESTE"* — numa mesa de quatro os
+    quatro respondem `True`. E está escrita **de costas para o gesto
+    novo**: só deixava agir quando a fonte padrão JÁ era o controle, que é
+    exatamente o caso em que eleger não teria efeito nenhum.
+    O que a guarda protegia (BT-E-VPAD-01: o botão do controle não pode mutar
+    aparelho de terceiro) continua protegido **por construção** — o gesto
+    novo não muta nada, ele elege.
+
+(c) **O `BUTTON_DOWN`.** O botão do mic não chega lá: o `hid-playstation`
+    CONSOME a borda e a borda não vira evdev. E o `BUTTON_DOWN` não carrega
+    `uniq`, então o Jogador 2 apertando elegeria o Jogador 1. A borda com
+    endereço vem de `daemon/subsystems/mic_da_mesa.py`.
+
+O QUE FICOU: `mic_button_toggles_system` continua sendo o interruptor de
+*"o botão é nosso"*, consultado A CADA borda (e não no boot), para que a
+seção `mic` do perfil valha no próximo toque sem restart. Desligado, não
+elegemos nada e o kernel segue dono do mudo e da luz.
+
+E O LED SÓ ACENDE — E SÓ APAGA — DEPOIS DA RELEITURA.
+`set_mic_led(..., uniq=)` é chamado com o resultado CONFERIDO, nunca com o
+que mandamos, nos DOIS sentidos. Um LED pintado da escrita seria a mentira
+de segunda geração: o plástico dizendo "estou no ar" sobre um nó que o
+WirePlumber já desfez. E um LED apagado da INTENÇÃO é a mesma mentira ao
+contrário — foi o que acontecia na devolução recusada, com o canal
+continuando a ser o do controle e a luz caindo assim mesmo.
+
+O sossego e a carência não estão aqui: eles moram no laço das bordas, que
+é onde a borda nasce. Duas réguas sobre o mesmo estado é o defeito que esta
+casa já pagou onze vezes.
+
+~~~~
+
 ## bt_mic
 
 `src/hefesto_dualsense4unix/daemon/subsystems/bt_mic.py (docstring do módulo)`. O canal de captura de cada DualSense por Bluetooth, como subsystem.
