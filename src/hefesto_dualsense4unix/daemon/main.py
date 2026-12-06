@@ -118,10 +118,11 @@ def run_daemon(poll_hz: int | None = None) -> int:
     daemon = Daemon(controller=controller, config=config)
 
     logger.info("daemon_main", fake=fake_mode_enabled())
+    from hefesto_dualsense4unix.daemon.laco_do_servico import LacoDoServico
     from hefesto_dualsense4unix.daemon.subsystems.vigia_do_laco import vigiado
 
     try:
-        asyncio.run(vigiado(daemon.run()))
+        asyncio.run(vigiado(daemon.run()), loop_factory=LacoDoServico)
         return 0
     except IpcIndisponivel as exc:
         print(exc.recado(), file=sys.stderr)

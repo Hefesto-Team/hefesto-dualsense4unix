@@ -676,9 +676,9 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "Liga/desliga o teclado emulado (`HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION` em "
-        "`src/hefesto_dualsense4unix/daemon/main.py:143`). É feature "
+        "`src/hefesto_dualsense4unix/daemon/main.py:144`). É feature "
         "de quem usa e "
-        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:142-142` "
+        "o próprio comentário de `src/hefesto_dualsense4unix/daemon/main.py:143-143` "
         "(`keyboard_emulation_enabled`) escreve a "
         "precedência: default < esta env "
         "< o `keyboard_emulation.flag`, que é a decisão de quem usa. MEDIDO em "
@@ -802,7 +802,7 @@ _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
     "HEFESTO_DUALSENSE4UNIX_KEYBOARD_EMULATION": (
         "utils/session.py::save_keyboard_emulation",
         "MEDIDO em 12/08/2026: a env é o degrau do MEIO de uma precedência de "
-        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:142-142` "
+        "três, escrita em `src/hefesto_dualsense4unix/daemon/main.py:143-143` "
         "(`keyboard_emulation_enabled`) "
         "— default da dataclass "
         "(True) < "
