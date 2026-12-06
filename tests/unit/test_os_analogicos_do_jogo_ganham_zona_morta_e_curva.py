@@ -399,7 +399,7 @@ def _lados(saida: dict[str, int]) -> tuple[int, int]:
 
 def test_trocar_de_lado_com_o_r1_segurado_no_primeiro_e_no_segundo(
         monkeypatch: pytest.MonkeyPatch) -> None:
-    """Régua 19 (fatia 2 do motor acessível): com a mão direita e ``trocar_com: [r1]``, o
+    """Régua 19 (fatia 2 do motor do Modo acessível): com a mão direita e ``trocar_com: [r1]``, o
     analógico direito sai pelo esquerdo solto e pelo direito com o R1 segurado; o R1 chega ao
     pad; com o R1 alternado, um toque prende a troca; sem o campo, nada muda.
 

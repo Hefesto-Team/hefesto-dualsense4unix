@@ -270,7 +270,7 @@ _MOTION_NEUTRAL = bytes(
 _GIRO_NA_JANELA = slice(0, 6)
 
 CAUSA_DA_PECA_MUDA = "peca_muda"
-CAUSA_DE_ACESSIVEL = "acessivel"
+CAUSA_DO_ACESSIVEL = "acessivel"  # (noqa-acento)
 
 
 def janela_em_repouso(janela: bytes) -> bytes:
@@ -1240,11 +1240,11 @@ class UhidDualSense:
         return self._motion_streaming
 
     def soltar_por_mudo(self, causa: str = CAUSA_DA_PECA_MUDA) -> None:
-        """A peça calou ou o modo acessível vale: o jogo recebe o repouso até a última
+        """A peça calou ou o Modo acessível vale: o jogo recebe o repouso até a última
         causa acabar. Analógicos no centro; botões, gatilhos, clique do touchpad e microfone soltos;
         o giro em zero com a última aceleração. Em repouso nada disso se reescreve, e o que sair (a
         reentrega do gadget, a bateria) sai em repouso. Idempotente por causa: a da peça vem do
-        `PhysicalReportReader`, a de uma mão do laço.
+        `PhysicalReportReader`, a do Modo acessível, do laço.
         """
         with self._lock:
             if causa in self._causas_do_repouso:

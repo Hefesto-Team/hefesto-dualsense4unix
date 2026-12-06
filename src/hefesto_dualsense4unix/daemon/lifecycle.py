@@ -759,8 +759,8 @@ class Daemon:
     _hotkey_manager: Any = None
     _emulation_suppressed: bool = False
     _tabela_no_jogo: Any = None
-    _motor_de_acessivel: Any = None
-    _acessivel_suspensa: bool = False
+    _motor_acessivel: Any = None
+    _acessivel_suspenso: bool = False
     _arranjo_do_perfil: str | None = None
     _arranjo_lido_no_arme: tuple[Any, tuple[Any, ...]] | None = None
     _teclado_so_no_jogo: bool = False
@@ -1036,7 +1036,7 @@ class Daemon:
             from hefesto_dualsense4unix.core import acessivel
 
             acessivel.ACESSIVEL.soltar(motivo=acessivel.SOLTOU_PELO_LACO)
-            motor_acessivel, self._motor_de_acessivel = self._motor_de_acessivel, None
+            motor_acessivel, self._motor_acessivel = self._motor_acessivel, None
             if motor_acessivel is not None:
                 motor_acessivel.fechar()
             big_picture = self._big_picture
@@ -2279,7 +2279,7 @@ class Daemon:
         origin: Literal["manual", "profile"] = "manual",
         motor: bool = False,
     ) -> bool:
-        """Liga/desliga a supressão do mouse e teclado; a manual com `motor` vale para uma mão."""
+        """Liga/desliga a supressão do mouse e teclado; com `motor`, a manual do Modo acessível."""
         from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
         from hefesto_dualsense4unix.integrations.desktop_notifications import (
             notify_emulation_suppressed,
@@ -2287,11 +2287,11 @@ class Daemon:
 
         motor = motor and origin == "manual"
         com_o_motor = motor and ACESSIVEL.dono() is not None
-        atual = self._acessivel_suspensa if com_o_motor else self._emulation_suppressed
+        atual = self._acessivel_suspenso if com_o_motor else self._emulation_suppressed
         new_state = (not atual) if value is None else bool(value)
         self._emulation_suppressed = new_state
         if motor:
-            self._acessivel_suspensa = new_state
+            self._acessivel_suspenso = new_state
         if origin == "manual":
             self._suppress_manual_ts = time.monotonic()
             self._suppress_from_profile = False
@@ -4652,10 +4652,10 @@ class Daemon:
             current_buttons = state.buttons_pressed
 
             grace_passed = tick_started >= self._input_ready_at
-            from hefesto_dualsense4unix.daemon.subsystems.mouse import atender_a_acessivel
+            from hefesto_dualsense4unix.daemon.subsystems.mouse import atender_ao_acessivel
 
-            with passos.isolado("acessivel"):
-                atender_a_acessivel(self, grace_passed and not self._paused)
+            with passos.isolado("acessivel"):  # (noqa-acento)
+                atender_ao_acessivel(self, grace_passed and not self._paused)
             gamepad_dispatched = False
             if grace_passed and self._gamepad_device is not None:
                 with passos.isolado("pad"):
@@ -4748,9 +4748,9 @@ class Daemon:
                 despachar_no_jogo,
             )
 
-            com_acessivel = ACESSIVEL.vale() is not None
+            com_o_acessivel = ACESSIVEL.vale() is not None
             emu_active = (
-                not self._emulation_suppressed and uso_geral_vale(self) and not com_acessivel)
+                not self._emulation_suppressed and uso_geral_vale(self) and not com_o_acessivel)
 
             emu_buttons = botoes_com_os_gatilhos(emu_buttons, emu_l2, emu_r2)
             alimentar_o_desktop(emu_active and not gamepad_dispatched)
@@ -4781,7 +4781,7 @@ class Daemon:
                     soltar_o_touchpad_do_desktop(self, destruir=True)
             if not gamepad_dispatched:
                 with passos.isolado("big_picture"):
-                    if com_acessivel:
+                    if com_o_acessivel:
                         levar_o_big_picture(self, None, frozenset())
                     else:
                         emu_buttons = levar_o_big_picture(self, None, emu_buttons)[0]
@@ -4827,7 +4827,7 @@ class Daemon:
                 if self._keyboard_device is not None:
                     with passos.isolado("teclado"):
                         no_teclado = botoes_para_o_teclado(self, emu_buttons, maos)
-                        if com_acessivel:
+                        if com_o_acessivel:
                             self._prime_keyboard_emulation(no_teclado)
                         elif not emu_active:
                             self._dispatch_so_a_saida_do_modo_jogo(no_teclado)

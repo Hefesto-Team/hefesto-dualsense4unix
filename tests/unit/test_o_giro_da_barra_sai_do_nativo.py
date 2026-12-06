@@ -161,7 +161,7 @@ def test_o_jogo_da_vez_do_gesto_inclui_o_jogo_aberto_sem_o_wrapper(
 def test_o_ps_segurado_pelo_laco_suspende_fora_do_nativo_e_cala_no_nativo(
     monkeypatch: pytest.MonkeyPatch, transporte: str, nativo: bool,
 ) -> None:
-    """D-0312-A-SAIDA-COM-UMA-MAO-E-O-PS-SEGURADO-POR-2-S: o PS segurado chega pelo laço.
+    """D-0312-A-SAIDA-DO-MODO-ACESSIVEL-E-O-PS-SEGURADO-POR-2-S: o PS segurado chega pelo laço.
 
     Fora do Nativo a supressão vira uma vez; no Nativo o gesto é ouvido e a supressão não muda.
     MORDIDAS: desligar o ``on_saida`` no ``start_hotkey_manager`` reprova o caso fora do Nativo;

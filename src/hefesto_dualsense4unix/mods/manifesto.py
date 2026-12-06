@@ -163,7 +163,7 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Saber o volume do som que toca no computador, sem receber o áudio."
     ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
-    "pedir:acessivel": (
+    "pedir:acessivel": (  # (noqa-acento)
         "Mover o cursor, clicar e apertar teclas no computador pelos botões do controle, e "
         "deixar o controle parado para o jogo, só enquanto a extensão pede."
     ),
