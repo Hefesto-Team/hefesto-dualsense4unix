@@ -1188,13 +1188,15 @@ def armar_gatilho_da_cor_por_numeracao(daemon: DaemonProtocol) -> bool:
 
 def vigia_dos_nos() -> Any:
     """Um ``VigiaDosNos`` novo (o ``inotify`` de quem abre ou fecha o nó), um por freguês: o
-    ``mexeram`` esvazia o descritor. Sem o dono do evento armado (sem ``inotify``), None, e o
-    freguês fica no relógio (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01)."""
+    ``mexeram`` esvazia o descritor. Sem o dono do evento armado, ou sem ``inotify`` para este
+    (o teto de instâncias do usuário), None, e o freguês fica no relógio
+    (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01)."""
     if _ode.dono_armado() is None:
         return None
     from hefesto_dualsense4unix.integrations.quem_segura_o_pad import VigiaDosNos
 
-    return VigiaDosNos()
+    vigia = VigiaDosNos()
+    return None if vigia.mexeram({}) else vigia
 
 
 def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:

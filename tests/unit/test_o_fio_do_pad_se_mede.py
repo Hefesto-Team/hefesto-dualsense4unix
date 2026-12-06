@@ -65,12 +65,14 @@ def test_o_quadro_depois_do_syn_dropped_nao_entra_com_o_carimbo_velho() -> None:
     queda = [
         (1_040_000, m.EV_MSC, m.MSC_TIMESTAMP, velho),
         (1_040_000, m.EV_SYN, m.SYN_DROPPED, 0),
+        (1_140_000, m.EV_MSC, m.MSC_TIMESTAMP, velho + 7_000),
         (1_140_000, m.EV_SYN, m.SYN_REPORT, 0),
     ]
     depois = _eventos([(1_144_000 + i * 4000, 644_000 + i * 4000) for i in range(10)])
     q = m.quadros(antes + queda + depois)
     assert q.descartados == 1
     assert len(q.lista) == 20
+    assert q.sem_carimbo == 0, "o resto do quadro descartado não é quadro sem carimbo"
     assert m.estatisticas(q.lista)["atraso_max_ms"] < 0.01
 
 
