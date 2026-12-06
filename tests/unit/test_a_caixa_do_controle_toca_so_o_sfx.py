@@ -241,6 +241,100 @@ def test_abaixo_de_250_hz_a_caixa_cala_mesmo_no_golpe() -> None:
     assert _db(saida[atraso:], cliques[:tamanho - atraso]) >= -3.0
 
 
+def _contar_a_fft(monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    chamadas = [0]
+    original = np.fft.rfft
+
+    def _contando(*a: Any, **k: Any) -> Any:
+        chamadas[0] += 1
+        return original(*a, **k)
+
+    monkeypatch.setattr(np.fft, "rfft", _contando)
+    return chamadas
+
+
+def test_o_silencio_alem_do_horizonte_nao_passa_pela_fft(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A-CAIXA-SEPARA-SO-QUANDO-O-JOGO-TOCA-01, item 3: o silêncio longo custa só a conferência."""
+    from hefesto_dualsense4unix.integrations import separador_do_som as sep
+
+    separador = SeparadorDoSom(TAXA_DO_CABO)
+    chamadas = _contar_a_fft(monkeypatch)
+    zero = bytes(4 * BLOCO)
+    blocos_ate_o_horizonte = int(sep.HORIZONTE_DO_SILENCIO_S * TAXA_DO_CABO) // BLOCO
+    for _ in range(blocos_ate_o_horizonte - 2):
+        assert separador.processar(zero) == zero
+    assert chamadas[0] > 0, "antes do horizonte o silêncio passa pela FFT, como sempre passou"
+    for _ in range(3):
+        separador.processar(zero)
+    chamadas[0] = 0
+    for _ in range(50):
+        assert separador.processar(zero) == zero
+    assert chamadas[0] == 0
+    acorde, cliques = _sinal(TAXA_DO_CABO, segundos=2.0)
+    som = acorde + cliques
+    assert any(separador.processar(_pcm(som[p:p + BLOCO])) for p in range(0, 40 * BLOCO, BLOCO))
+    assert chamadas[0] > 0, "o primeiro som depois do silêncio volta à FFT"
+
+
+def test_o_horizonte_cobre_a_memoria_mais_longa_do_separador() -> None:
+    from hefesto_dualsense4unix.integrations import separador_do_som as sep
+
+    assert sep.HORIZONTE_DO_SILENCIO_S > sep.JANELA_DOS_PICOS_S
+    assert sep.HORIZONTE_DO_SILENCIO_S > sep.PORTA_ABERTA_NO_MAXIMO_S
+    assert 20 * max(
+        sep.SOBE_DO_HARMONICO_MS, sep.DESCE_DO_HARMONICO_MS, sep.SOLTURA_DA_PORTA_MS
+    ) / 1000.0 < sep.HORIZONTE_DO_SILENCIO_S
+
+
+@pytest.mark.parametrize("taxa", [TAXA_DO_CABO, TAXA_DO_RADIO], ids=["cabo-48k", "radio-45k"])
+def test_o_atalho_do_silencio_sai_igual_ao_caminho_de_sempre(taxa: int) -> None:
+    from hefesto_dualsense4unix.integrations import separador_do_som as sep
+
+    acorde, cliques = _sinal(taxa, segundos=2.0, semente=5)
+    golpe = np.zeros_like(acorde)
+    golpe[int(0.3 * taxa):int(0.3 * taxa) + 200] = 0.4 * np.exp(-np.arange(200) / 40.0)
+    for silencio_s in (1.0, 2.5, sep.HORIZONTE_DO_SILENCIO_S + 0.5):
+        antes = _pcm(np.concatenate((acorde + cliques, np.zeros(int(silencio_s * taxa)))))
+        depois = _pcm(acorde + golpe)
+        com, sem = SeparadorDoSom(taxa), SeparadorDoSom(taxa)
+        sem.atalho_do_silencio = False
+        passo = 3 * BLOCO * 4 + 4
+        saidas = [
+            b"".join(s.processar(antes[p:p + passo]) for p in range(0, len(antes), passo))
+            for s in (com, sem)
+        ]
+        limiares = [s._porta._limiar(s._porta._t) for s in (com, sem)]
+        assert limiares[0] == limiares[1], "os picos de antes do silêncio valem igual nos dois"
+        saidas = [
+            x + b"".join(s.processar(depois[p:p + passo]) for p in range(0, len(depois), passo))
+            for x, s in zip(saidas, (com, sem), strict=True)
+        ]
+        final = 2 * len(acorde)
+        a, b = (np.frombuffer(x, dtype="<i2")[-final:].astype(int) for x in saidas)
+        assert np.max(np.abs(a - b)) <= 1, f"silêncio de {silencio_s} s"
+        assert np.max(np.abs(b)) > 1000
+
+
+def test_a_chave_trocada_no_silencio_longo_vale_no_primeiro_som() -> None:
+    from hefesto_dualsense4unix.integrations import separador_do_som as sep
+
+    acorde, cliques = _sinal(TAXA_DO_CABO, segundos=2.0)
+    chave = {"ligada": True}
+    com = SeparadorDoSom(TAXA_DO_CABO, so_efeitos=lambda: chave["ligada"])
+    sem = SeparadorDoSom(TAXA_DO_CABO, so_efeitos=lambda: chave["ligada"])
+    sem.atalho_do_silencio = False
+    zero = bytes(4 * BLOCO)
+    for s in (com, sem):
+        s.processar(_pcm(acorde + cliques))
+    blocos = int((sep.HORIZONTE_DO_SILENCIO_S + 1.0) * TAXA_DO_CABO) // BLOCO
+    for indice in range(blocos):
+        com.processar(zero)
+        sem.processar(zero)
+        chave["ligada"] = indice < blocos - 3
+    som = _pcm(acorde[:BLOCO * 10] + cliques[:BLOCO * 10])
+    assert com.processar(som) == sem.processar(som)
+
+
 def test_um_separador_por_controle_nao_mistura_o_estado_dos_quatro() -> None:
     acorde, cliques = _sinal(TAXA_DO_RADIO, segundos=3.0)
     sozinho = SeparadorDoSom(TAXA_DO_RADIO)

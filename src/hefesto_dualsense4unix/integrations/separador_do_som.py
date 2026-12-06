@@ -36,6 +36,7 @@ SOLTURA_DA_PORTA_MS = 60.0
 TROCA_DA_CHAVE_MS = 20.0
 FUNDO_SILENCIOSO_DBFS = -60.0
 SILENCIO_LSB = 2
+HORIZONTE_DO_SILENCIO_S = max(JANELA_DOS_PICOS_S, PORTA_ABERTA_NO_MAXIMO_S) + 0.5
 
 
 def o_separador_cabe_aqui() -> bool:
@@ -193,6 +194,8 @@ class SeparadorDoSom:
     estéreo, e o som em oposição de fase não se cancela.
     """
 
+    atalho_do_silencio = True
+
     def __init__(
         self,
         taxa_hz: int,
@@ -227,6 +230,8 @@ class SeparadorDoSom:
         self._janelas: Any = None
         self._somas: Any = None
         self._saida: Any = None
+        self._silencio_n = 0
+        self._horizonte_n = int(HORIZONTE_DO_SILENCIO_S * self.taxa_hz)
 
     @property
     def latencia_amostras(self) -> int:
@@ -249,6 +254,18 @@ class SeparadorDoSom:
         self._janelas = np.zeros((quantos, self._janela_n))
         self._somas = np.zeros((quantos, self._janela_n))
         self._saida = np.zeros((quantos, 0))
+
+    def _passar_o_silencio(self, quantas: int) -> None:
+        """A conta de :meth:`separar` sem a FFT: o passo dos saltos e a chave andam como lá."""
+        np = _np()
+        if self._sinais != self.canais:
+            self._preparar(self.canais)
+        sobra = self._entrada.shape[1] + quantas
+        pronto = self._saida.shape[1] + sobra // self._salto * self._salto
+        self._entrada = np.zeros((self.canais, sobra % self._salto))
+        self._saida = np.zeros((self.canais, max(0, pronto - quantas)))
+        self._ligada = self._a_chave()
+        self._mistura = 1.0 if self._ligada else 0.0
 
     def _mascara(self, modulo: Any) -> Any:
         separacao = self._porta.mascara(modulo) * self._harmonico.mascara(modulo)
@@ -312,13 +329,26 @@ class SeparadorDoSom:
         return list(pronto[:, :tamanho])
 
     def processar(self, pcm: bytes) -> bytes:
-        """PCM s16 little-endian intercalado → o mesmo tamanho, só o efeito."""
+        """PCM s16 little-endian intercalado → o mesmo tamanho, só o efeito.
+
+        O silêncio além de :data:`HORIZONTE_DO_SILENCIO_S` (a memória mais longa do separador,
+        com folga) não vai à FFT: a saída é a mesma, zero, e só o passo dos saltos e a chave andam.
+        """
         np = _np()
         quadro = 2 * self.canais
         util = len(pcm) - len(pcm) % quadro
         if util <= 0:
             return bytes(len(pcm))
-        amostras = np.frombuffer(pcm[:util], dtype="<i2").reshape(-1, self.canais) / 32768.0
+        crus = np.frombuffer(pcm[:util], dtype="<i2")
+        if self.atalho_do_silencio:
+            if int(crus.max()) < SILENCIO_LSB and int(crus.min()) > -SILENCIO_LSB:
+                self._silencio_n += util // quadro
+                if self._silencio_n > self._horizonte_n:
+                    self._passar_o_silencio(util // quadro)
+                    return bytes(len(pcm))
+            else:
+                self._silencio_n = 0
+        amostras = crus.reshape(-1, self.canais) / 32768.0
         saidas = self.separar(*amostras.T, canais_da_mascara=self.canais)
         inteiros = np.clip(np.rint(np.stack(saidas, axis=1) * 32768.0), -32768, 32767)
         inteiros[np.abs(inteiros) < SILENCIO_LSB] = 0
