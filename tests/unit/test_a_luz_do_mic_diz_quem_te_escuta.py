@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import sys
+import threading
+import time
 import types
 from typing import Any
 
@@ -95,8 +97,8 @@ class _Daemon:
 @pytest.fixture(autouse=True)
 def _ensaio(monkeypatch: pytest.MonkeyPatch) -> None:
     """Encolhe as cadências, e deixa o MUNDO do lado de fora."""
-    monkeypatch.setattr(mod, "INTERVALO_S", 0.001)
-    monkeypatch.setattr(mod, "INTERVALO_DE_QUEM_OUVE_S", 0.0)
+    monkeypatch.setattr(mod, "REDE_S", 0.001)
+    monkeypatch.setattr(mod, "SEM_RETRATO_S", 0.001)
     monkeypatch.setattr(mod, "SEM_RESPOSTA_ATE_SOLTAR_S", 0.05)
     monkeypatch.setattr(mod, "_fontes_para", lambda _uniqs, _mesa: {})
     for caminho in (mod.MODULO_DE_QUEM_OUVE, mod.MODULO_DO_NIVEL):
@@ -772,3 +774,255 @@ async def test_o_pactl_nunca_roda_no_event_loop(
     assert "_fontes_para" in daemon.no_executor, (
         "a resolução de fonte (dois `pactl`) rodou no event loop"
     )
+
+
+class _RetratoParado:
+    """O retrato do som vivo e parado: a marca só anda no ``mudar()`` do teste."""
+
+    vivo = True
+
+    def __init__(self) -> None:
+        self.n = 0
+        self._esperas: list[asyncio.Event] = []
+
+    def marca(self, _tipos: Any = None) -> int:
+        return self.n
+
+    async def esperar_async(self, desde: int, prazo: float, _tipos: Any = None) -> int:
+        if self.n != desde:
+            return self.n
+        evento = asyncio.Event()
+        self._esperas.append(evento)
+        try:
+            with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
+                await asyncio.wait_for(evento.wait(), prazo)
+        finally:
+            self._esperas.remove(evento)
+        return self.n
+
+    def mudar(self) -> None:
+        self.n += 1
+        for evento in list(self._esperas):
+            evento.set()
+
+
+class _MedidorQueAvisa(_MedidorFalso):
+    """A PEÇA B com o aviso do próprio fio: ``ao_mudar`` e ``avisar_os_picos``."""
+
+    def __init__(self, responder: Any) -> None:
+        super().__init__(responder)
+        self.avisos: list[Any] = []
+        self.picos_pedidos: list[float | None] = []
+
+    def ao_mudar(self, aviso: Any) -> Any:
+        self.avisos.append(aviso)
+        return lambda: self.avisos.remove(aviso)
+
+    def avisar_os_picos(self, a_cada_s: float | None) -> None:
+        self.picos_pedidos.append(a_cada_s)
+
+    def virar_de_outro_fio(self, responder: Any) -> None:
+        def _no_fio() -> None:
+            self._responder = responder
+            for aviso in list(self.avisos):
+                aviso()
+
+        fio = threading.Thread(target=_no_fio)
+        fio.start()
+        fio.join()
+
+
+@pytest.fixture
+def retrato_parado(monkeypatch: pytest.MonkeyPatch) -> _RetratoParado:
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    retrato = _RetratoParado()
+    monkeypatch.setattr(retrato_do_som, "RETRATO", retrato)
+    monkeypatch.setattr(mod, "REDE_S", 30.0)
+    monkeypatch.setattr(mod, "SEM_RETRATO_S", 1.0)
+    return retrato
+
+
+def _pecas_que_avisam(
+    monkeypatch: pytest.MonkeyPatch, perguntas: list[int], captando: Any
+) -> _MedidorQueAvisa:
+    def _ouvintes(_uniqs: Any) -> dict[str, list[str]]:
+        perguntas.append(1)
+        return {UM: ["chrome"]}
+
+    _pecas(monkeypatch, ouvintes=_ouvintes)
+    medidor = _MedidorQueAvisa(captando)
+    peca_b = types.ModuleType(mod.MODULO_DO_NIVEL)
+    peca_b.NivelDoMicrofone = lambda: medidor  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, mod.MODULO_DO_NIVEL, peca_b)
+    return medidor
+
+
+@contextlib.asynccontextmanager
+async def _no_ar(daemon: _Daemon) -> Any:
+    tarefa = asyncio.create_task(mod.luz_do_mic_loop(daemon))  # type: ignore[arg-type]
+    try:
+        await asyncio.sleep(0.1)
+        yield tarefa
+    finally:
+        tarefa.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await tarefa
+
+
+@pytest.mark.asyncio
+async def test_sem_evento_o_laco_dorme_tres_segundos_sem_decidir(
+    monkeypatch: pytest.MonkeyPatch, retrato_parado: _RetratoParado
+) -> None:
+    """A-LUZ-DO-MICROFONE-ACORDA-PELO-QUE-MUDA-01. MORDIDA: o relógio de 0,25 s de volta."""
+    perguntas: list[int] = []
+    _pecas_que_avisam(monkeypatch, perguntas, lambda s: dict.fromkeys(s, False))
+    decisoes: list[int] = []
+    decidir = mod.decidir
+
+    def _contando(**kw: Any) -> Any:
+        decisoes.append(1)
+        return decidir(**kw)
+
+    monkeypatch.setattr(mod, "decidir", _contando)
+    controle = _Controle(uniqs=[UM], mudo={UM: False}, bateria={UM: 90})
+    async with _no_ar(_Daemon(controle)):
+        depois_da_primeira = len(decisoes)
+        await asyncio.sleep(3.0)
+        assert len(decisoes) == depois_da_primeira, "o laço decidiu sem evento"
+    assert perguntas == [1]
+    assert controle.escritas == [(UM, mod.ACESA), (UM, None)]
+
+
+@pytest.mark.asyncio
+async def test_quem_ouve_so_se_pergunta_quando_a_marca_do_retrato_muda(
+    monkeypatch: pytest.MonkeyPatch, retrato_parado: _RetratoParado
+) -> None:
+    """Voltas acordadas pela bateria não perguntam. MORDIDA: o ``or … >= 1,0`` de volta."""
+    perguntas: list[int] = []
+    _pecas_que_avisam(monkeypatch, perguntas, lambda s: dict.fromkeys(s, False))
+    controle = _Controle(uniqs=[UM], mudo={UM: False}, bateria={UM: 90})
+    daemon = _Daemon(controle)
+    async with _no_ar(daemon):
+        voltas = controle.voltas
+        for _ in range(6):
+            daemon.bus.publish(str(EventTopic.BATTERY_CHANGE), {"uniq": UM, "pct": 90})
+            await asyncio.sleep(0.3)
+        assert controle.voltas >= voltas + 6, "a bateria não acordou a luz"
+        assert len(perguntas) == 1
+        retrato_parado.mudar()
+        await asyncio.sleep(0.1)
+        assert len(perguntas) == 2
+
+
+@pytest.mark.asyncio
+async def test_o_captando_que_vira_no_fio_do_medidor_pisca_a_luz_na_hora(
+    monkeypatch: pytest.MonkeyPatch, retrato_parado: _RetratoParado
+) -> None:
+    """MORDIDA: o aviso do medidor fora do sino da luz (a luz só repinta na rede)."""
+    perguntas: list[int] = []
+    medidor = _pecas_que_avisam(monkeypatch, perguntas, lambda s: dict.fromkeys(s, False))
+    controle = _Controle(uniqs=[UM], mudo={UM: False}, bateria={UM: 90})
+    escrito_em: list[tuple[Any, float]] = []
+    escrever = controle.set_microphone_led
+
+    def _com_hora(valor: Any, *, uniq: str | None = None) -> bool:
+        escrito_em.append((valor, time.monotonic()))
+        return escrever(valor, uniq=uniq)
+
+    controle.set_microphone_led = _com_hora  # type: ignore[method-assign]
+    async with _no_ar(_Daemon(controle)):
+        assert [v for v, _ in escrito_em] == [mod.ACESA]
+        virou = time.monotonic()
+        medidor.virar_de_outro_fio(lambda s: dict.fromkeys(s, True))
+        for _ in range(100):
+            if len(escrito_em) > 1:
+                break
+            await asyncio.sleep(0.002)
+    assert escrito_em[1][0] == mod.PISCANDO
+    assert escrito_em[1][1] - virou < 0.05
+
+
+@pytest.mark.asyncio
+async def test_a_borda_acorda_a_luz_e_o_prazo_da_borda_a_reescreve(
+    monkeypatch: pytest.MonkeyPatch, retrato_parado: _RetratoParado
+) -> None:
+    """MORDIDA: o `SEGURA_A_BORDA_S` fora das horas do laço (a reescrita espera a rede)."""
+    monkeypatch.setattr(mod, "SEGURA_A_BORDA_S", 0.3)
+    perguntas: list[int] = []
+    _pecas_que_avisam(monkeypatch, perguntas, lambda s: dict.fromkeys(s, False))
+    controle = _Controle(uniqs=[UM], mudo={UM: False}, bateria={UM: 90})
+    daemon = _Daemon(controle)
+    async with _no_ar(daemon):
+        voltas = controle.voltas
+        borda = time.monotonic()
+        daemon.bus.publish(str(EventTopic.MIC_DA_MESA), {"uniq": UM, "mudo": False, "seq": 1})
+        await asyncio.sleep(0.05)
+        assert controle.voltas > voltas, "a borda não acordou a luz"
+        assert len(controle.escritas) == 1, "a luz escreveu em cima da eleição"
+        while len(controle.escritas) < 2 and time.monotonic() - borda < 1.0:
+            await asyncio.sleep(0.005)
+        reescrita = time.monotonic() - borda
+    assert controle.escritas[:2] == [(UM, mod.ACESA), (UM, mod.ACESA)]
+    assert 0.3 <= reescrita < 0.45, reescrita
+
+
+class _ServicoComDoisFios:
+    def __init__(self, *, com_fundo: bool) -> None:
+        self.fundo: list[str] = []
+        self.entrada: list[str] = []
+        if com_fundo:
+            self._run_fundo = self._fundo
+
+    async def _fundo(self, fn: Any, *args: Any) -> Any:
+        self.fundo.append(fn.__name__)
+        return fn(*args)
+
+    async def _run_blocking(self, fn: Any, *args: Any) -> Any:
+        self.entrada.append(fn.__name__)
+        return fn(*args)
+
+
+@pytest.mark.parametrize("com_fundo", [True, False])
+def test_a_sonda_da_luz_vai_ao_fio_de_fundo_quando_o_servico_o_tem(com_fundo: bool) -> None:
+    """MORDIDA: o `_fora_do_laco` de volta ao `_run_blocking` (o pool da entrada)."""
+    servico = _ServicoComDoisFios(com_fundo=com_fundo)
+
+    def _sonda(x: int) -> int:
+        return x + 1
+
+    assert asyncio.run(mod._fora_do_laco(servico, _sonda, 1)) == 2
+    if com_fundo:
+        assert (servico.fundo, servico.entrada) == (["_sonda"], [])
+    else:
+        assert (servico.fundo, servico.entrada) == ([], ["_sonda"])
+
+
+def test_o_medidor_de_verdade_avisa_a_troca_do_captando_e_os_picos(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O fio do `NivelDoMicrofone` toca o aviso na troca, e não a cada dado igual."""
+    for caminho in (mod.MODULO_DO_NIVEL, mod.MODULO_DE_QUEM_OUVE):
+        monkeypatch.delitem(sys.modules, caminho)
+    from hefesto_dualsense4unix.integrations.nivel_do_microfone import NivelDoMicrofone
+    from tests.unit.test_nivel_do_microfone import _alimentar, _Fabrica, _Relogio
+
+    fabrica, relogio = _Fabrica(), _Relogio()
+    avisos: list[int] = []
+    with NivelDoMicrofone(abrir=fabrica, agora=relogio, automatico=False) as medidor:
+        desfazer = medidor.ao_mudar(lambda: avisos.append(1))
+        medidor.seguir({UM: "alsa_input.exemplo"})
+        medidor.bombear(timeout_s=0.0)
+        assert len(avisos) == 1, "o «não sei» do canal novo é a primeira resposta"
+        _alimentar(medidor, relogio, {0: 0.30}, fabrica)
+        assert medidor.captando() == {UM: True}
+        assert 2 <= len(avisos) <= 3, "cada troca (não sei, calado, falando) é um aviso"
+        trocas = len(avisos)
+        _alimentar(medidor, relogio, {0: 0.30}, fabrica, voltas=10)
+        assert len(avisos) == trocas, "dado igual não avisa"
+        medidor.avisar_os_picos(0.0)
+        _alimentar(medidor, relogio, {0: 0.30}, fabrica, voltas=3)
+        assert len(avisos) == trocas + 3
+        desfazer()
+        _alimentar(medidor, relogio, {0: 0.30}, fabrica, voltas=3)
+        assert len(avisos) == trocas + 3

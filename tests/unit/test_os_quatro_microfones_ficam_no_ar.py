@@ -229,6 +229,7 @@ def _voltas_do_canal(m: Any, voltas: int) -> None:
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(hotkey, "_uniqs_conectados", _contando)
         mp.setattr(hotkey, "CANAL_TTL_S", 0.0)
+        mp.setattr(hotkey, "CONFERE_O_AR_S", 0.0)
         asyncio.run(hotkey.canal_do_microfone_loop(m.daemon))
     m.daemon._parando = False
 

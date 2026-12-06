@@ -206,8 +206,8 @@ def test_o_laco_inteiro_pisca_o_a_pelo_gravador_da_placa(
     peca_b.NivelDoMicrofone = lambda: medidor  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, luz.MODULO_DO_NIVEL, peca_b)
     for nome, valor in (
-        ("INTERVALO_S", 0.001),
-        ("INTERVALO_DE_QUEM_OUVE_S", 0.0),
+        ("REDE_S", 0.001),
+        ("SEM_RETRATO_S", 0.001),
         ("SEM_RESPOSTA_ATE_SOLTAR_S", 0.05),
     ):
         monkeypatch.setattr(luz, nome, valor)

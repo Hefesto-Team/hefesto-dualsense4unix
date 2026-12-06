@@ -97,8 +97,8 @@ class _Daemon:
 
 @pytest.fixture
 def _ensaio(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(mod, "INTERVALO_S", 0.001)
-    monkeypatch.setattr(mod, "INTERVALO_DE_QUEM_OUVE_S", 0.0)
+    monkeypatch.setattr(mod, "REDE_S", 0.001)
+    monkeypatch.setattr(mod, "SEM_RETRATO_S", 0.001)
     monkeypatch.setattr(mod, "SEM_RESPOSTA_ATE_SOLTAR_S", 60.0)
     monkeypatch.setattr(mod, "_fontes_para", lambda _uniqs, _mesa: {})
     for caminho in (mod.MODULO_DE_QUEM_OUVE, mod.MODULO_DO_NIVEL):
