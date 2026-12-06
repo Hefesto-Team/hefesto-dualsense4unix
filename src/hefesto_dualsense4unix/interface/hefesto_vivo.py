@@ -2066,10 +2066,8 @@ class LeitorDoEstado:
     repinta o que já tinha.
 
     A CADÊNCIA É A DA ABA (`definir_intervalo`, 01/12/2026): o tique na aba que pinta o
-    aparelho vivo, o tique lento nas outras; nunca mais depressa que o tique.
+    aparelho vivo, o tique lento nas outras; nunca mais depressa que o tique. Parada, não lê.
     """
-
-    SEGUNDOS_ENTRE_LEITURAS_ESCONDIDA = 1.0
 
     def __init__(
         self,
@@ -2159,7 +2157,7 @@ class LeitorDoEstado:
         self._pulso.set()
 
     def pausar(self) -> None:
-        """A janela foi escondida: o fio passa a ler de segundo em segundo."""
+        """A janela parou: o fio não lê até o `retomar`."""
         self._a_vista.clear()
         self._acordar.clear()
 
@@ -2216,8 +2214,7 @@ class LeitorDoEstado:
                 self._pulso.wait(self.intervalo())
                 self._pulso.clear()
             else:
-                self._acordar.wait(max(self._intervalo,
-                                       self.SEGUNDOS_ENTRE_LEITURAS_ESCONDIDA))
+                self._acordar.wait()
                 self._acordar.clear()
             if self._parar.is_set():
                 return
@@ -2377,6 +2374,73 @@ def _a_carga_montada_no_fundo(piloto: Any, ctx: Any, para_pref: dict[str, str],
     return pronta  # type: ignore[no-any-return]
 
 
+TIQUES_ATE_O_REPOUSO = 30
+
+ENTRADAS_EM_REPOUSO: dict[str, Any] = {
+    "lx": 128, "ly": 128, "rx": 128, "ry": 128, "l2_raw": 0, "r2_raw": 0, "buttons": []}
+
+
+def _em_repouso(st: dict[str, Any]) -> dict[str, Any]:
+    """O estado com toda entrada solta: a última pintura antes de parar não deixa peça acesa."""
+    solto = {**st, **{k: v for k, v in ENTRADAS_EM_REPOUSO.items() if k in st}}
+    if isinstance(st.get("controllers"), list):
+        controles = []
+        for c in st["controllers"]:
+            if isinstance(c, dict) and isinstance(c.get("inputs"), dict):
+                entradas = {k: v for k, v in c["inputs"].items() if k not in ("gyro", "touchpad")}
+                c = {**c, "inputs": {**entradas, **ENTRADAS_EM_REPOUSO}}
+            controles.append(c)
+        solto["controllers"] = controles
+    return solto
+
+
+def a_janela_para_sem_foco(args: Any, tela: Any) -> bool:
+    """A janela de quem usa para sem foco; a dos instrumentos (`--oculta`, `--na-frente`, as
+    provas e as contas, que rodam sem gerente de janelas) não tem o sinal e anda sempre."""
+    janela = getattr(tela, "janela", None)
+    return bool(not getattr(args, "na_frente", False)
+                and not getattr(tela, "oculta", getattr(args, "oculta", False))
+                and not getattr(args, "conta_tamanho", 0)
+                and not getattr(args, "conta_mutacoes", 0)
+                and not _em_modo_de_prova(args)
+                and janela is not None and hasattr(janela, "is_active"))
+
+
+class AVistaDaJanela:
+    """A janela trabalha só com o foco — A-JANELA-QUE-NINGUEM-OLHA-PARA-01, decidido em 06/12/2026.
+
+    Parada: sem foco (`notify::is-active`), ou com a página escondida (`visibilitychange`, que
+    a janela `--oculta` dos instrumentos recebe quando some). A janela sem o sinal do foco
+    (`--oculta`, `--na-frente`) conta como focada. `mudou()` avisa quando `parada` muda; nada
+    aqui roda por relógio.
+    """
+
+    def __init__(self, *, mudou: Callable[[], Any], com_foco: bool = True) -> None:
+        self._mudou = mudou
+        self.com_foco = com_foco
+        self.foco = not com_foco
+        self.pagina_escondida = False
+        self.parada = self._decidir()
+
+    def focou(self, foco: bool) -> None:
+        if self.com_foco:
+            self.foco = bool(foco)
+        self._reavaliar()
+
+    def pagina(self, escondida: bool) -> None:
+        self.pagina_escondida = bool(escondida)
+        self._reavaliar()
+
+    def _decidir(self) -> bool:
+        return self.pagina_escondida or not self.foco
+
+    def _reavaliar(self) -> None:
+        parada = self._decidir()
+        if parada != self.parada:
+            self.parada = parada
+            self._mudou()
+
+
 class Piloto:
     SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS = 4.0
     SEGUNDOS_DE_ESPERA_DOS_EXTERNOS = 3.0
@@ -2449,6 +2513,9 @@ class Piloto:
         self.custo_do_ipc: deque[float] = deque(maxlen=self.CUSTOS_GUARDADOS)
         self._escondida = False
         self._escondida_desde = 0.0
+        self._repouso_pintado = True
+        self._tiques_em_repouso = 0
+        self._tique_armado = False
         self._geracao_na_volta: int | None = 0
         self._pintada: dict[tuple[str, ...], tuple[Any, Any]] | None = None
         self._ate_a_inteira = 0
@@ -2490,12 +2557,15 @@ class Piloto:
         self._atos_pendentes: list[navegacao_interna.Ato] = []
         self._com_molduras = False
         janela = getattr(self.tela, "janela", None)
+        self._vista = AVistaDaJanela(mudou=self._a_vista_mudou,
+                                     com_foco=a_janela_para_sem_foco(args, self.tela))
         if getattr(args, "na_frente", False):
             self._estado_vivo.definir_ativa(True)
         elif janela is not None and hasattr(janela, "is_active"):
-            janela.connect("notify::is-active",
-                           lambda w, _p: self._estado_vivo.definir_ativa(w.is_active()))
-            self._estado_vivo.definir_ativa(bool(janela.is_active()))
+            janela.connect("notify::is-active", self._o_foco_mudou)
+            self._o_foco_mudou(janela, None)
+        if self._vista.parada:
+            self._a_vista_mudou()
 
         ponte.escolher_arquivo = self._escolher_arquivo
         ponte.salvar_arquivo = self._salvar_arquivo
@@ -2614,7 +2684,7 @@ class Piloto:
     def _gesto(self, o: dict[str, Any]) -> None:
         """tela → Python, já em JSON. Quem recusa o que não é objeto é a ponte."""
         if "gesto" not in o and o.get("visibilidade") in ("escondida", "vista"):
-            self._a_janela_mudou(o.get("visibilidade") == "escondida")
+            self._vista.pagina(o.get("visibilidade") == "escondida")
             return
         if "gesto" not in o and isinstance(o.get("lembrar"), dict):
             self._lembrar_a_aba(str(o.get("pagina") or ""), o["lembrar"])  # (noqa-acento)
@@ -2690,11 +2760,22 @@ class Piloto:
                 no_ar.pop(pedido, None)
             raise
 
-    def _a_janela_mudou(self, escondida: bool) -> None:
-        """A página disse se alguém pode vê-la. Escondida, a janela não trabalha, e esconder larga o teste.
+    def _o_foco_mudou(self, janela: Any, _prop: Any) -> None:
+        """O `notify::is-active`: a Navegação Interna e quem decide se a janela trabalha."""
+        ativa = bool(janela.is_active())
+        self._estado_vivo.definir_ativa(ativa)
+        self._vista.focou(ativa)
 
-        A largada devolve ao jogo o que as abas seguravam (o teste da vibração, o padrão em repetição e
-        a háptica), por controle, cabo e rádio: com a janela escondida nada mais renova o teste."""
+    def _a_vista_mudou(self) -> None:
+        self._a_janela_mudou(self._vista.parada)
+
+    def _a_janela_mudou(self, escondida: bool) -> None:
+        """A janela parou (sem foco ou escondida) ou voltou. Parada, não trabalha, e parar larga o teste.
+
+        Parada, o leitor não lê, o tique pinta uma última vez com as entradas em repouso e se
+        desarma (A-JANELA-QUE-NINGUEM-OLHA-PARA-01). A largada devolve ao jogo o que as abas
+        seguravam (o teste da vibração, o padrão em repetição e a háptica), por controle, cabo e
+        rádio: com a janela parada nada mais renova o teste. A volta lê já e rearma o tique."""
         if escondida == self._escondida:
             return
         self._escondida = escondida
@@ -2702,6 +2783,8 @@ class Piloto:
         if escondida:
             self._geracao_na_volta = None
             self._escondida_desde = _agora(self)
+            self._repouso_pintado = False
+            self._tiques_em_repouso = 0
             self._estado_vivo.pausar()
             _soltar_as_ondas()
             pacotes.largar_o_que_as_abas_seguram(ponte, mesa=self._mesa_de_agora)
@@ -2709,6 +2792,7 @@ class Piloto:
             return
         self._geracao_na_volta = self._estado_vivo.ultimo()[2]
         self._estado_vivo.retomar()
+        _armar_o_tique(self)
         desde = getattr(self, "_escondida_desde", 0.0)
         ficou = _agora(self) - desde if desde else 0.0
         self._escondida_desde = 0.0
@@ -3065,9 +3149,9 @@ class Piloto:
         pacotes.a_aba_abriu(self.pagina)
         _soltar_as_ondas()
         self._tique()
+        _armar_o_tique(self)
         if not self.agendado:
             self.agendado = True
-            self._agendar_o_tique(TIQUE_MS, self._tique)
             self._agendar()
 
     def _contexto(self, st: dict[str, Any], *,
@@ -3150,18 +3234,6 @@ class Piloto:
             self._st_de_agora = self._da_resposta(st_lido, erro_lido)
         return self._st_de_agora
 
-    def _o_contexto_anda_escondido(self) -> None:
-        """Com a janela escondida, o CONTEXTO anda com o leitor; a pintura não."""
-        if self._estado_vivo.ultimo()[2] == self._geracao_vista:
-            return
-        st = self._estado_do_tique()
-        try:
-            ctx, _ = self._contexto(st, perguntar=False)
-        except Exception as e:
-            print(f"[mesa] não montou: {e}", file=sys.stderr)
-            return
-        self._mesa_de_agora, self._ctx_de_agora = ctx.mesa, ctx
-
     def _esperando_o_estado_novo(self) -> bool:
         """A janela voltou e o leitor ainda não trouxe resposta depois disso?"""
         if self._geracao_na_volta is None:
@@ -3185,12 +3257,23 @@ class Piloto:
             return carga
         return dif
 
+    def _tique_do_relogio(self) -> bool:
+        """O tique do temporizador: o `False` do tique parado desarma o temporizador."""
+        seguir = bool(self._tique())
+        if not seguir:
+            self._tique_armado = False
+        return seguir
+
     def _tique(self) -> bool:
         if not self.pronto:
             return True
-        if self._escondida or self._esperando_o_estado_novo():
-            self._o_contexto_anda_escondido()
-            pacotes.bater_os_coracoes(self._ctx_de_agora, ponte)
+        parada = bool(getattr(self, "_escondida", False))
+        if parada:
+            if (getattr(self, "_repouso_pintado", True)
+                    or self._tiques_em_repouso >= TIQUES_ATE_O_REPOUSO):
+                return False
+            self._tiques_em_repouso += 1
+        elif self._esperando_o_estado_novo():
             return True
         if self._pintura_no_ar:
             self._pulados_por_voo += 1
@@ -3214,6 +3297,8 @@ class Piloto:
         t0 = time.perf_counter()
         geracao = getattr(self, "_geracao_vista", 0)
         st = self._estado_do_tique()
+        if parada:
+            st = _em_repouso(st)
         viva = a_aba_mostra_o_aparelho_vivo(self, st)
         leitor = getattr(self, "_estado_vivo", None)
         if leitor is not None:
@@ -3221,7 +3306,8 @@ class Piloto:
         devida = a_carga_e_devida(self, viva, geracao != getattr(self, "_geracao_vista", 0))
         if devida or getattr(self, "_para_pref_de_agora", None) is None:
             try:
-                ctx, para_pref = self._contexto(st)
+                ctx, para_pref = (self._contexto(st, perguntar=False) if parada
+                                  else self._contexto(st))
             except Exception as e:
                 print(f"[mesa] não montou: {e}", file=sys.stderr)
                 return True
@@ -3274,6 +3360,9 @@ class Piloto:
                     Piloto._contar_a_abertura(self)
 
         enviar = self._o_que_mandar(carga)
+        if parada:
+            self._repouso_pintado = True
+            _soltar_as_ondas()
         if enviar:
             pedido = PEDIR_A_PINTURA.replace("CARGA", _json(enviar, pagina=self.pagina))
             self._pintura_no_ar = True
@@ -4182,6 +4271,14 @@ def _esquecer_a_pintura(piloto: Any) -> None:
     montagem = getattr(piloto, "_montagem", None)
     if montagem is not None:
         montagem.esquecer()
+
+
+def _armar_o_tique(piloto: Any) -> None:
+    """O temporizador do tique, se a página está de pé e ele não está armado."""
+    if not getattr(piloto, "pronto", False) or getattr(piloto, "_tique_armado", True):
+        return
+    piloto._tique_armado = True
+    piloto._agendar_o_tique(TIQUE_MS, piloto._tique_do_relogio)
 
 
 def _soltar_as_ondas() -> None:
