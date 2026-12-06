@@ -83,8 +83,7 @@ def test_o_tique_sem_resposta_nao_pinta_a_mesa_vazia(monkeypatch: pytest.MonkeyP
         raise RuntimeError("a régua não monta mesa")
 
     piloto._contexto = montar
-    for metodo in ("_esperando_o_estado_novo", "_o_contexto_anda_escondido"):
-        setattr(piloto, metodo, getattr(hv.Piloto, metodo).__get__(piloto))
+    piloto._esperando_o_estado_novo = hv.Piloto._esperando_o_estado_novo.__get__(piloto)
     assert hv.Piloto._tique(piloto) is True
     assert contou == [], f"o tique trabalhou sem resposta do serviço: {contou}"
 

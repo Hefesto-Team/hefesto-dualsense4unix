@@ -85,8 +85,8 @@ TIQUES_DEPOIS_DE_SAIR = 20
 
 
 def _depois_de_sair(fora: Any) -> float:
-    """De onde a régua de quem saiu conta: uma leitura escondida e um batimento"""
-    return float(fora.marcos["saiu"] + 2 * fora.leitura_escondida_s)
+    """De onde a régua de quem saiu conta: a saída, com a janela parada (sem tique nem leitura)."""
+    return float(fora.marcos["saiu"])
 
 
 def _roteiro_o_controle_sai_escondido(fora: Any, piloto: Any, _t: float) -> bool:
@@ -109,7 +109,7 @@ def _roteiro_o_controle_sai_escondido(fora: Any, piloto: Any, _t: float) -> bool
         return True
     quantos = TIQUES_DEPOIS_DE_SAIR
     return not _fase(fora, "depois de sair", _depois_de_sair(fora), quantos,
-                     _teto_da_fase_s(fora, quantos))
+                     _teto_da_fase_s(fora, quantos), pelo_passo=True)
 
 
 @pytest.fixture(scope="module")
@@ -124,15 +124,15 @@ def test_r1_o_coracao_nao_bate_por_quem_saiu_escondido(
     fora = o_controle_sai_escondido
     assert "saiu" in fora.marcos, "a janela nunca se escondeu para o controle sair"
     _sem_fome(fora, "antes de esconder", "depois de sair")
-    depois = [x for x in fora.ticks if x.t >= _depois_de_sair(fora)]
+    depois = [x for x in fora.no_passo if x.t >= _depois_de_sair(fora)]
     assert len(depois) >= TIQUES_DEPOIS_DE_SAIR, (
-        f"poucos tiques depois da saída: {len(depois)}")
+        f"poucos passos depois da saída: {len(depois)}")
     assert all(x.escondida for x in depois), "a janela voltou à vista no meio"
     batidas = depois[-1].batidas - depois[0].batidas
     assert batidas == 0, (
         f"{batidas} batida(s) do coração por um controle que saiu da mesa com a "
         "janela escondida — o par cairia no controle que ficou")
-    escondida = [x for x in fora.ticks if x.t >= fora.marcos["saiu"]]
+    escondida = [x for x in fora.no_passo if x.t >= fora.marcos["saiu"]]
     externos = escondida[-1].externos - escondida[0].externos
     assert externos == 0, (
         f"{externos} pergunta(s) do inventário dos externos com a janela escondida")

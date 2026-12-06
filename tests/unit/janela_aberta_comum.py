@@ -161,6 +161,11 @@ def _razao(fora: Any) -> float:
     return float(TIQUE_REAL_MS) / float(getattr(fora, "cadencia_ms", None) or TIQUE_REAL_MS)
 
 
+def _passo_s(fora: Any) -> float:
+    """A cadência do passo do roteiro, em segundos."""
+    return max(5, int(50 / _razao(fora))) / 1000.0
+
+
 def _teto_da_fase_s(fora: Any, quantos: int) -> float:
     """O teto de uma fase de `quantos` tiques: `VEZES_O_NOMINAL` o nominal da fase."""
     proprio = getattr(fora, "teto_da_fase_s", None)
@@ -174,11 +179,16 @@ def _maior_buraco(de: float, tiques: list[float], agora: float) -> float:
 
 
 def _fase(fora: Any, nome: str, de: float, quantos: int, teto_s: float, *,
-          ate: float = float("inf"), agora: float | None = None) -> bool:
-    """A fase `nome` acabou? Acaba quando junta `quantos` tiques em `[de, ate]`."""
+          ate: float = float("inf"), agora: float | None = None,
+          pelo_passo: bool = False) -> bool:
+    """A fase `nome` acabou? Acaba quando junta `quantos` tiques em `[de, ate]`.
+
+    `pelo_passo` conta os passos do roteiro em vez dos tiques: a janela parada não tem tique
+    (A-JANELA-QUE-NINGUEM-OLHA-PARA-01), e essa fase anda pelo relógio do roteiro."""
     agora = time.monotonic() if agora is None else agora
     fora.fases[nome] = quantos
-    tiques = [x.t for x in fora.ticks if de <= x.t <= ate]
+    marcas = fora.passos if pelo_passo else [x.t for x in fora.ticks]
+    tiques = [t for t in marcas if de <= t <= ate]
     if len(tiques) >= quantos:
         return True
     if agora - de < teto_s:
@@ -227,9 +237,7 @@ def _na_cadencia(mp: pytest.MonkeyPatch, hv: Any, ms: int) -> None:
 
     razao = float(TIQUE_REAL_MS) / float(ms)
     mp.setattr(hv, "TIQUE_MS", ms)
-    leitor = hv.LeitorDoEstado
-    for dono, nome in ((leitor, "SEGUNDOS_ENTRE_LEITURAS_ESCONDIDA"),
-                       (hv.Piloto, "SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS"),
+    for dono, nome in ((hv.Piloto, "SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS"),
                        (a05, "SEGUNDOS_ENTRE_BATIMENTOS")):
         mp.setattr(dono, nome, getattr(dono, nome) / razao)
     original = hv.LeitorDoEstado.__init__
@@ -272,8 +280,8 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
     fora = SimpleNamespace(ticks=[], pinturas=[], marcos={}, estado=estado,
                            pactl=[], ponte=_PonteDeMentira(), mudas=False,
                            avaliados={}, piloto=None, avisos=[], acabou=False,
-                           leitura_escondida_s=0.0, comeco=0.0, fases={}, famintas={},
-                           passos=[], lacos={}, voos=[], fim=0.0, drenando=0.0,
+                           comeco=0.0, fases={}, famintas={},
+                           passos=[], no_passo=[], lacos={}, voos=[], fim=0.0, drenando=0.0,
                            teto_da_fase_s=teto_da_fase_s, cadencia_ms=cadencia_ms)
     if teto_s is None:
         teto_s = 8 * max(_teto_da_fase_s(fora, TIQUES_POR_FASE), _teto_da_espera_s(fora)) + 30.0
@@ -301,7 +309,6 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
             _na_cadencia(mp, hv, cadencia_ms)
         if ajuste is not None:
             ajuste(mp, hv)
-        fora.leitura_escondida_s = hv.LeitorDoEstado.SEGUNDOS_ENTRE_LEITURAS_ESCONDIDA
         piloto = hv.Piloto(_args())
         fora.piloto = piloto
         original_perguntar = piloto.ponte.perguntar
@@ -360,6 +367,8 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
                 batidas=fora.ponte.chamadas.count("rumble_set_checked"),
                 externos=fora.ponte.chamadas.count("resultado"),
                 ondas=len(ondas_de_som.o_de_sempre()._desejado)))
+            if not volta and piloto._escondida:
+                fora.marcos["desarmou"] = fora.ticks[-1].t
             return volta
 
         piloto._tique = tique
@@ -375,6 +384,11 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
 
         def passo() -> bool:
             fora.passos.append(time.monotonic())
+            fora.no_passo.append(SimpleNamespace(
+                t=fora.passos[-1], leituras=estado.leituras, escondida=piloto._escondida,
+                batidas=fora.ponte.chamadas.count("rumble_set_checked"),
+                externos=fora.ponte.chamadas.count("resultado"),
+                ondas=len(ondas_de_som.o_de_sempre()._desejado)))
             if fora.drenando:
                 no_ar = any(v[1] is None for v in fora.voos)
                 if no_ar and time.monotonic() - fora.drenando < _teto_da_espera_s(fora):
@@ -406,7 +420,7 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
             return False
 
         guarda = GLib.timeout_add(int(teto_s * 1000), gtk.main_quit)
-        GLib.timeout_add(max(5, int(50 / _razao(fora))), passo)
+        GLib.timeout_add(int(_passo_s(fora) * 1000), passo)
         try:
             gtk.main()
         finally:
@@ -460,7 +474,7 @@ def _roteiro_esconde_e_volta(fora: Any, piloto: Any, _t: float) -> bool:
             else:
                 return _mostrar(fora, piloto)
         de, ate = _janela_escondida(fora)
-        if not _fase(fora, "escondida", de, quantos, teto, ate=ate):
+        if not _fase(fora, "escondida", de, quantos, teto, ate=ate, pelo_passo=True):
             return True
         return _mostrar(fora, piloto)
     if "voltou" not in marcos:
@@ -484,7 +498,8 @@ CENARIOS = [(p, n) for p in ("01-jogar.html", "08-conexoes.html")
 
 def _janela_escondida(fora: Any) -> tuple[float, float]:
     """A fase escondida, com UM dono: `(de, ate)`, para o roteiro contar e as"""
-    de = fora.marcos["escondeu"] + ASSENTAR_S / _razao(fora)
+    de = max(fora.marcos["escondeu"] + ASSENTAR_S / _razao(fora),
+             fora.marcos.get("desarmou", 0.0) + 1e-6)
     ate = next((t for t, escondida, _ in fora.avisos
                 if not escondida and t >= fora.marcos["esconde"]),
                fora.marcos.get("mostra", float("inf")))
@@ -493,6 +508,11 @@ def _janela_escondida(fora: Any) -> tuple[float, float]:
 
 def _entre(fora: Any, de: float, ate: float) -> list[Any]:
     return [x for x in fora.ticks if de <= x.t <= ate]
+
+
+def _passos_entre(fora: Any, de: float, ate: float) -> list[Any]:
+    """O que o roteiro anotou a cada passo em `[de, ate]`: anda com a janela parada."""
+    return [x for x in fora.no_passo if de <= x.t <= ate]
 
 
 def _os_primeiros(fora: Any, de: float, quantos: int) -> list[Any]:
@@ -507,18 +527,20 @@ def _a_escondida_nao_trabalha(fora: Any) -> None:
         "não chegou ao `document.hidden`, ou o aviso não chegou ao piloto")
     _sem_fome(fora, "escondida")
     de, ate = _janela_escondida(fora)
-    dentro = _entre(fora, de, ate)
-    assert len(dentro) >= 25, f"poucos tiques escondidos para medir: {len(dentro)}"
+    dentro = _passos_entre(fora, de, ate)
+    assert len(dentro) >= 25, f"poucos passos escondidos para medir: {len(dentro)}"
+    tiques = _entre(fora, de, ate)
+    assert not tiques, (
+        f"{len(tiques)} tique(s) com a janela parada em {fora.pagina} com {fora.n} "
+        "controle(s): o temporizador do tique não se desarmou")
     pinturas = [p for p in fora.pinturas if de <= p[0] <= ate]
     assert not pinturas, (
         f"{len(pinturas)} pintura(s) com a janela escondida em "
         f"{fora.pagina} com {fora.n} controle(s)")
     leituras = dentro[-1].leituras - dentro[0].leituras
-    passo = fora.leitura_escondida_s
-    teto = int((dentro[-1].t - dentro[0].t) / passo) + 1
-    assert leituras <= teto, (
+    assert leituras <= 1, (
         f"{leituras} leitura(s) do estado em {dentro[-1].t - dentro[0].t:.1f} s "
-        f"com a janela escondida — o teto é uma a cada {passo} s ({teto})")
+        "com a janela parada: o leitor espera a volta, sem prazo (no máximo a que estava no ar)")
     pactl = [c for t, c in fora.pactl if de <= t <= ate]
     assert not pactl, f"`pactl` com a janela escondida: {pactl[:4]}"
     assert all(x.ondas == 0 for x in dentro), (
@@ -535,7 +557,7 @@ def _o_teste_para_escondido(fora: Any) -> None:
     antes = [x for x in fora.ticks if x.t < fora.marcos["esconde"]]
     assert antes and antes[-1].batidas >= 1, (
         "o coração nem bateu com a janela à vista: a régua não provaria nada")
-    dentro = _entre(fora, de, ate)
+    dentro = _passos_entre(fora, de, ate)
     batidas = dentro[-1].batidas - dentro[0].batidas
     assert batidas == 0, (
         f"{batidas} batida(s) do coração em {ate - de:.1f} s com a janela escondida: "

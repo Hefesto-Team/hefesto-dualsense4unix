@@ -22,10 +22,11 @@ from tests.unit.janela_aberta_comum import (
     _a_escondida_nao_trabalha,
     _com_carga,
     _correr,
-    _entre,
     _janela_escondida,
     _nominal_s,
     _o_teste_para_escondido,
+    _passo_s,
+    _passos_entre,
     _roteiro_esconde_e_volta,
     _roteiro_so_o_giro,
     _so_o_giro_vai,
@@ -60,10 +61,12 @@ def test_r1_sob_carga_a_janela_escondida_mede_o_mesmo(sob_carga: Any) -> None:
     _a_escondida_nao_trabalha(fora)
     _o_teste_para_escondido(fora)
     de, _ate = _janela_escondida(fora)
-    relogio = _entre(fora, de, fora.marcos["esconde"] + _nominal_s(TIQUES_POR_FASE, fora))
-    assert len(relogio) < 25, (
-        f"a carga {fora.carga!r} não atrasou o laço: o relógio de 28/09 teria "
-        f"juntado {len(relogio)} tiques, e esta régua não provaria nada")
+    fim = fora.marcos["esconde"] + _nominal_s(TIQUES_POR_FASE, fora)
+    relogio = _passos_entre(fora, de, fim)
+    esperados = _nominal_s(TIQUES_POR_FASE, fora) / _passo_s(fora)
+    assert len(relogio) < 0.8 * esperados, (
+        f"a carga {fora.carga!r} não atrasou o laço: o roteiro juntou {len(relogio)} passos "
+        f"de {esperados:.0f}, e esta régua não provaria nada")
 
 
 @pytest.fixture(scope="module")
