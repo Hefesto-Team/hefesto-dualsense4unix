@@ -74,28 +74,28 @@ def test_a_porta_da_pasta_rele_na_geracao_nova_e_na_rede(
     dono: ode.DonoDoEvento, caderno: ct.CadernoDoTique, tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(ct, "REDE_DA_PORTA_PELO_EVENTO_S", 2.5)
+    monkeypatch.setattr(ct, "REDE_DA_PORTA_PELO_EVENTO_S", 1.0)
     pasta = tmp_path / "perfis"
     pasta.mkdir()
     lidas = _porta(caderno, pasta)
-    time.sleep(1.5)
-    assert len(lidas) == 1, f"{len(lidas)} leituras em 1,5 s sem a pasta mudar"
+    time.sleep(0.6)
+    assert len(lidas) == 1, f"{len(lidas)} leituras em 0,6 s sem a pasta mudar (período 0,2 s)"
     (pasta / "doom.json").write_text("{}")
     t0 = time.monotonic()
     dono.drenar()
     while len(lidas) < 2 and time.monotonic() - t0 < 1.0:
         time.sleep(0.005)
     assert len(lidas) == 2 and lidas[1] - t0 < 0.05, "a geração nova não releu na hora"
-    time.sleep(2.0)
+    time.sleep(0.5)
     assert len(lidas) == 2
-    time.sleep(1.2)
+    time.sleep(0.7)
     assert len(lidas) == 3, "a rede não releu"
 
 
 def test_sem_o_dono_a_porta_segue_o_periodo(caderno: ct.CadernoDoTique, tmp_path: Path) -> None:
     lidas = _porta(caderno, tmp_path)
-    time.sleep(1.1)
-    assert len(lidas) >= 4
+    time.sleep(0.5)
+    assert len(lidas) >= 2
 
 
 def test_a_luz_e_o_tato_dizem_as_pastas_do_perfil(monkeypatch: pytest.MonkeyPatch) -> None:
