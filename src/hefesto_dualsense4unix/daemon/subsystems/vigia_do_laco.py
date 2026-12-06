@@ -9,6 +9,7 @@ import asyncio
 import contextlib
 import faulthandler
 import functools
+import inspect
 import json
 import os
 import re
@@ -125,14 +126,20 @@ def quem_prende(laco: asyncio.AbstractEventLoop, fio: int) -> tuple[str, str]:
     return nome or SEM_AMOSTRA, _onde(quadro)
 
 
+POOL_DA_ENTRADA = "entrada"
+POOL_DE_FUNDO = "fundo"
+
+
 class PoolQueDizQuem(ThreadPoolExecutor):
     """O pool que mede a fila de cada pedido e lembra quem ocupava os fios quando ele chegou.
 
-    Pedido nenhum escreve no store: o tique colhe a janela ao fechá-la.
+    Pedido nenhum escreve no store: o tique colhe a janela ao fechá-la. O ``rotulo`` diz de qual
+    pool veio a linha ``pool_lento`` e a medida (``entrada`` guarda os nomes de sempre).
     """
 
-    def __init__(self, max_workers: int, **ajustes: Any) -> None:
+    def __init__(self, max_workers: int, *, rotulo: str = POOL_DA_ENTRADA, **ajustes: Any) -> None:
         super().__init__(max_workers=max_workers, **ajustes)
+        self.rotulo = rotulo
         self._vagas = max_workers
         self._ocupantes: dict[int, str] = {}
         self._trava_da_medida = threading.Lock()
@@ -160,7 +167,7 @@ class PoolQueDizQuem(ThreadPoolExecutor):
                     chave = DEMAIS_NOMES
                 self._por_ocupante[chave] = max(self._por_ocupante.get(chave, 0.0), espera)
         _linhas_do_pool.append({"ms": round(espera * 1000), "esperou": nome,
-                                "ocupado_por": sorted(set(ocupantes))})
+                                "ocupado_por": sorted(set(ocupantes)), "pool": self.rotulo})
 
     def _rodar(
         self, nome: str, chegou: float, ocupantes: list[str], fn: Callable[..., T], /,
@@ -176,13 +183,27 @@ class PoolQueDizQuem(ThreadPoolExecutor):
 
     def colher_a_janela(self) -> dict[str, int]:
         """A maior fila desde a última colheita e o que vale desde que o serviço subiu."""
+        espera, prefixo = (
+            ("poll.tique.espera_pool_pior_us", "poll.pool")
+            if self.rotulo == POOL_DA_ENTRADA
+            else (f"poll.tique.espera_{self.rotulo}_pior_us", f"poll.{self.rotulo}")
+        )
         with self._trava_da_medida:
             pior, self._pior_da_janela = self._pior_da_janela, 0.0
-            medidas = {"poll.tique.espera_pool_pior_us": round(pior * 1e6),
-                       "poll.pool.lentas": self._lentas}
-            for nome, espera in self._por_ocupante.items():
-                medidas[f"poll.pool.ocupante.{nome}"] = round(espera * 1e6)
+            medidas = {espera: round(pior * 1e6), f"{prefixo}.lentas": self._lentas}
+            for nome, demora in self._por_ocupante.items():
+                medidas[f"{prefixo}.ocupante.{nome}"] = round(demora * 1e6)
         return medidas
+
+
+async def rodar_no_fundo(daemon: Any, fn: Callable[..., T], *args: Any) -> T:
+    """Roda a sonda no pool ``hefesto-fundo``, que o ``connect`` e a escrita no controle nunca
+    esperam (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01); sem ele (um dublê), no ``_run_blocking``."""
+    rodar = getattr(daemon, "_run_fundo", None)
+    if not inspect.iscoroutinefunction(rodar):
+        rodar = daemon._run_blocking
+    resultado: T = await rodar(fn, *args)
+    return resultado
 
 
 class VigiaDoLaco:
@@ -454,6 +475,8 @@ __all__ = [
     "ESPERA_LENTA_S",
     "LIMITE_S",
     "PASSO_S",
+    "POOL_DA_ENTRADA",
+    "POOL_DE_FUNDO",
     "SEM_AMOSTRA",
     "VOLTA_LENTA_S",
     "PoolQueDizQuem",
@@ -461,6 +484,7 @@ __all__ = [
     "nome_do_chamavel",
     "pilha_do_fio",
     "quem_prende",
+    "rodar_no_fundo",
     "vigia_ativo",
     "vigiado",
 ]

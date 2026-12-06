@@ -29,6 +29,7 @@ class DaemonProtocol(Protocol):
 
     _stop_event: asyncio.Event | None
     _executor: ThreadPoolExecutor | None
+    _executor_de_fundo: ThreadPoolExecutor | None
     _external_executor: ThreadPoolExecutor | None
     _tick_executor: ThreadPoolExecutor | None
     _tasks: list[asyncio.Task[Any]]
@@ -74,6 +75,10 @@ class DaemonProtocol(Protocol):
 
     async def _run_blocking(self, fn: Callable[..., _T], *args: Any) -> _T:
         """Executa `fn` no executor compartilhado, mantendo a loop GTK livre."""
+        ...
+
+    async def _run_fundo(self, fn: Callable[..., _T], *args: Any) -> _T:
+        """Executa `fn` no pool `hefesto-fundo` das sondas, que a entrada nunca espera."""
         ...
 
     def _is_stopping(self) -> bool:

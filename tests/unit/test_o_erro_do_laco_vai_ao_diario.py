@@ -257,8 +257,14 @@ def test_o_log_volta_quando_o_passo_da_certo_de_novo() -> None:
 async def test_o_heal_do_evdev_e_a_reconciliacao_do_grab_que_levantam_vao_ao_diario(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Os outros dois passos antes calados: o heal do evdev e o grab do primário."""
+    """Os outros dois passos antes calados: o heal do evdev e o grab do primário.
+
+    Sem o dono do evento, a cura do evdev roda pela rede de relógio, fora do tique
+    (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01); com ele, só depois de `/dev/input` mudar.
+    """
     from hefesto_dualsense4unix.daemon.subsystems import gamepad
+
+    monkeypatch.setattr(lifecycle._ode, "dono_armado", lambda: None)
 
     fc = FakeController(transport="usb", states=_estados())
 
