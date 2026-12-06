@@ -91,7 +91,7 @@ if [[ -r "$(dirname "${BASH_SOURCE[0]}")/steam_viva.sh" ]]; then
     source "$(dirname "${BASH_SOURCE[0]}")/steam_viva.sh"
 else
     steam_viva() {
-        pgrep -af 'steamrt64/steam' >/dev/null 2>&1 || pgrep -x steamwebhelper >/dev/null 2>&1
+        pgrep -u "$(id -u)" -af 'steamrt64/steam' >/dev/null 2>&1 || pgrep -u "$(id -u)" -x steamwebhelper >/dev/null 2>&1
     }
 fi
 
