@@ -85,6 +85,26 @@ class MascaraDoDiario(logging.Filter):
         return True
 
 
+class _StderrDeAgora:
+    """O `sys.stderr` de cada escrita, e não o da configuração: quem o troca não deixa o log preso
+    num arquivo que fechou (a captura de um teste)."""
+
+    def write(self, texto: str) -> int:
+        saida = sys.stderr
+        if saida is None or getattr(saida, "closed", False):
+            return len(texto)
+        return int(saida.write(texto))
+
+    def flush(self) -> None:
+        saida = sys.stderr
+        if saida is not None and not getattr(saida, "closed", False):
+            saida.flush()
+
+    def isatty(self) -> bool:
+        saida = sys.stderr
+        return bool(saida is not None and not getattr(saida, "closed", False) and saida.isatty())
+
+
 def _escrever_no_stderr(texto: str) -> None:
     """O texto no stderr de agora, já pelo dono; sem stderr aberto, não há onde escrever.
 
@@ -580,7 +600,7 @@ def configure_logging(
 
     level_name = (level or os.getenv("HEFESTO_DUALSENSE4UNIX_LOG_LEVEL") or "INFO").upper()
     log_fmt = (fmt or os.getenv("HEFESTO_DUALSENSE4UNIX_LOG_FORMAT") or "console").lower()
-    stream = stream or sys.stderr
+    stream = stream or _StderrDeAgora()
 
     global _nivel_minimo
     log_level = getattr(logging, level_name, logging.INFO)
