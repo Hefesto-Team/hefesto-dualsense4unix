@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, fields
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
 Transport = Literal["usb", "bt"]
 Side = Literal["left", "right"]
@@ -167,6 +167,12 @@ class IController(ABC):
     def set_mic_led(self, aceso: bool) -> None:
         """Acende (`aceso=True`) ou apaga (`aceso=False`) o LED do microfone."""
         ...
+
+    def ouvir_o_mic(self, aviso: Callable[[], object]) -> Callable[[], None] | None:
+        """Inscreve ``aviso()`` no sino do microfone: o botão que desce, o bit de mudo que muda e
+        o controle que entra ou sai, de qualquer fio. ``None``: este backend não tem sino."""
+        del aviso
+        return None
 
     @abstractmethod
     def get_battery(self) -> int: ...

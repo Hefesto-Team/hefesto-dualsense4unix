@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+from tests.unit.sino_do_mic_de_mentira import ComSinoDoMic
 import structlog
 
 from hefesto_dualsense4unix.core.events import EventBus, EventTopic
@@ -84,7 +86,7 @@ class _Eleitor:
         return self.eleger_o_controle(uniq, [])
 
 
-class _Kernel(FakeController):  # type: ignore[misc]
+class _Kernel(ComSinoDoMic, FakeController):  # type: ignore[misc]
     """O `hid-playstation` por trás de um `FakeController` de verdade."""
 
     def __init__(
@@ -111,6 +113,7 @@ class _Kernel(FakeController):  # type: ignore[misc]
         self._seq[uniq] += 1
         self._kernel_mudo[uniq] = not self._kernel_mudo[uniq]
         self._firmware_mudo[uniq] = self._kernel_mudo[uniq]
+        self.tocar_o_sino_do_mic()
 
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None]]:
         self.varreduras.append(time.monotonic())
@@ -285,8 +288,8 @@ async def _as_confirmacoes(daemon: _Daemon, teto_s: float) -> None:
 async def _apertar(daemon: _Daemon, *uniqs: str) -> None:
     """Os dois laços do produto no ar, as guardas vencidas, e os apertos de quem usa.
 
-    Cada espera é por um evento: a carência vence quando o laço das bordas já varreu por
-    `INPUT_GRACE_SEC`, e o aperto acaba quando o ato dele termina e as tarefas que ele
+    Cada espera é por um evento: a carência vence `INPUT_GRACE_SEC` depois da primeira leitura
+    do laço das bordas, e o aperto acaba quando o ato dele termina e as tarefas que ele
     pendurou acabam.
     """
     kernel = daemon.controller
@@ -309,7 +312,7 @@ async def _apertar(daemon: _Daemon, *uniqs: str) -> None:
         bordas = asyncio.create_task(mic_da_mesa.mic_da_mesa_loop(daemon))
         await _ate(lambda: len(kernel.varreduras) > varridas, 2.0, "o laço das bordas não varreu")
         primeira = kernel.varreduras[varridas]
-        await _ate(lambda: kernel.varreduras[-1] - primeira >= INPUT_GRACE_SEC, 2.0,
+        await _ate(lambda: time.monotonic() - primeira >= INPUT_GRACE_SEC, 2.0,
                    "a carência não venceu")
         for uniq in uniqs:
             feitos = len(atos)

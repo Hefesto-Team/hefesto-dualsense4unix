@@ -666,6 +666,7 @@ class _KernelComLuz(_Kernel):
 
     def soltar_a_borda(self, uniq: str) -> None:
         self._seq_visto[uniq] = self._seq[uniq]
+        self.tocar_o_sino_do_mic()
 
     def bordas_do_mic(self) -> dict[str, tuple[int, bool, float | None]]:
         return {

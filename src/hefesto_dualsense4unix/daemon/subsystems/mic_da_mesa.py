@@ -67,6 +67,7 @@ apertam junto virarem um gesto, e o do segundo sumiria calado.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import TYPE_CHECKING, Any
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
@@ -75,8 +76,6 @@ if TYPE_CHECKING:  # pragma: no cover
     from hefesto_dualsense4unix.daemon.protocols import DaemonProtocol
 
 logger = get_logger(__name__)
-
-INTERVALO_S: float = 0.05
 
 
 def _bordas(backend: Any) -> dict[str, tuple[Any, ...]]:
@@ -97,68 +96,112 @@ def _bordas(backend: Any) -> dict[str, tuple[Any, ...]]:
 
 
 async def mic_da_mesa_loop(daemon: DaemonProtocol) -> None:
-    """Vê as bordas por `uniq`, aplica as guardas, publica `MIC_DA_MESA`.
+    """Vê as bordas por `uniq`, aplica as guardas, publica `MIC_DA_MESA`. Não escreve nada.
 
-    Este laço **não escreve nada**: ele só dá endereço ao gesto. Quem elege é
-    `integrations/eleicao_de_microfone.py` e quem acende é
-    `backend.set_mic_led(..., uniq=)` — separados de propósito, porque a
-    eleição toca no áudio da máquina do usuário e tem de poder ser recusada sem que
-    a leitura do gesto se perca.
-
-    A PRIMEIRA VARREDURA NÃO DISPARA NADA, e isso é a carência: quando o laço
-    começa (ou quando um controle chega), o contador daquele `uniq` já pode
-    estar em qualquer número — tratá-lo como "borda nova" seria eleger no
-    hotplug, que é literalmente o micBtn fantasma com outro nome.
+    Quem elege é `integrations/eleicao_de_microfone.py` e quem acende é `backend.set_mic_led`.
+    A primeira leitura de cada controle não dispara (a carência: o contador do hotplug não é
+    gesto). Lê na subida e depois de cada sino do backend (``ouvir_o_mic``: o aperto, o bit de
+    mudo, o controle que entra ou sai) ou conexão que muda; backend sem sino só nessas duas.
     """
-    from hefesto_dualsense4unix.daemon.lifecycle import INPUT_GRACE_SEC
-    from hefesto_dualsense4unix.daemon.subsystems.hotkey import MIC_SOSSEGO_S
+    from hefesto_dualsense4unix.core.events import EventTopic
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import _acordar_com
 
-    relogio = asyncio.get_running_loop().time
+    laco = asyncio.get_running_loop()
+    relogio = laco.time
+    sino = asyncio.Event()
+
+    def _tocar() -> None:
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(sino.set)
+
     visto: dict[str, int] = {}
     ultimo_por_uniq: dict[str, float] = {}
     nasceu_em = relogio()
     repiques = 0
-    while not daemon._is_stopping():
-        await asyncio.sleep(INTERVALO_S)
-        backend = getattr(daemon, "controller", None)
-        if backend is None:
-            continue
-        agora = relogio()
-        atual = await asyncio.to_thread(_bordas, backend)
-        for uniq in list(visto):
-            if uniq not in atual:
-                visto.pop(uniq, None)
-                ultimo_por_uniq.pop(uniq, None)
-        for uniq, borda in atual.items():
-            seq, mudo, quando = borda[:3]
-            em_voo = bool(borda[3]) if len(borda) > 3 else False
-            anterior = visto.get(uniq)
-            visto[uniq] = seq
-            if anterior is None or seq == anterior:
-                continue
-            if (agora - nasceu_em) < INPUT_GRACE_SEC:
-                logger.debug("mic_da_mesa_carencia", uniq=uniq)
-                continue
-            desde = agora - ultimo_por_uniq.get(uniq, float("-inf"))
-            if desde < MIC_SOSSEGO_S:
-                repiques += 1
-                logger.debug(
-                    "mic_da_mesa_repique_engolido", uniq=uniq, desde_s=round(desde, 3)
+    ouvido: Any = None
+    desfazer: Any = None
+    inscrever = getattr(daemon.bus, "subscribe", None)
+    filas = [
+        (topico, inscrever(topico))
+        for topico in (EventTopic.CONTROLLER_CONNECTED, EventTopic.CONTROLLER_DISCONNECTED)
+        if callable(inscrever)
+    ]
+    for _topico, fila in filas:
+        _acordar_com(fila, sino.set)
+    try:
+        while not daemon._is_stopping():
+            for _topico, fila in filas:
+                while not fila.empty():
+                    fila.get_nowait()
+            backend = getattr(daemon, "controller", None)
+            if backend is not ouvido:
+                if callable(desfazer):
+                    desfazer()
+                ouvir = getattr(backend, "ouvir_o_mic", None)
+                desfazer = ouvir(_tocar) if callable(ouvir) else None
+                ouvido = backend
+            if backend is not None:
+                repiques = await _uma_leitura(
+                    daemon, backend, relogio(), nasceu_em, visto, ultimo_por_uniq, repiques
                 )
-                continue
-            ultimo_por_uniq[uniq] = agora
-            logger.info(
-                "mic_da_mesa_borda",
-                uniq=uniq,
-                mudo=mudo,
-                seq=seq,
-                repiques_engolidos=repiques,
+            await sino.wait()
+            sino.clear()
+    finally:
+        if callable(desfazer):
+            desfazer()
+        for topico, fila in filas:
+            daemon.bus.unsubscribe(topico, fila)
+
+
+async def _uma_leitura(
+    daemon: DaemonProtocol,
+    backend: Any,
+    agora: float,
+    nasceu_em: float,
+    visto: dict[str, int],
+    ultimo_por_uniq: dict[str, float],
+    repiques: int,
+) -> int:
+    """Uma leitura das bordas e as guardas de sempre (carência, sossego por controle)."""
+    from hefesto_dualsense4unix.daemon.lifecycle import INPUT_GRACE_SEC
+    from hefesto_dualsense4unix.daemon.subsystems.hotkey import MIC_SOSSEGO_S
+
+    atual = await asyncio.to_thread(_bordas, backend)
+    for uniq in list(visto):
+        if uniq not in atual:
+            visto.pop(uniq, None)
+            ultimo_por_uniq.pop(uniq, None)
+    for uniq, borda in atual.items():
+        seq, mudo, quando = borda[:3]
+        em_voo = bool(borda[3]) if len(borda) > 3 else False
+        anterior = visto.get(uniq)
+        visto[uniq] = seq
+        if anterior is None or seq == anterior:
+            continue
+        if (agora - nasceu_em) < INPUT_GRACE_SEC:
+            logger.debug("mic_da_mesa_carencia", uniq=uniq)
+            continue
+        desde = agora - ultimo_por_uniq.get(uniq, float("-inf"))
+        if desde < MIC_SOSSEGO_S:
+            repiques += 1
+            logger.debug(
+                "mic_da_mesa_repique_engolido", uniq=uniq, desde_s=round(desde, 3)
             )
-            repiques = 0
-            daemon.bus.publish(
-                _TOPICO,
-                {"uniq": uniq, "mudo": mudo, "seq": seq, "em": quando, "em_voo": em_voo},
-            )
+            continue
+        ultimo_por_uniq[uniq] = agora
+        logger.info(
+            "mic_da_mesa_borda",
+            uniq=uniq,
+            mudo=mudo,
+            seq=seq,
+            repiques_engolidos=repiques,
+        )
+        repiques = 0
+        daemon.bus.publish(
+            _TOPICO,
+            {"uniq": uniq, "mudo": mudo, "seq": seq, "em": quando, "em_voo": em_voo},
+        )
+    return repiques
 
 
 def start_mic_da_mesa(daemon: DaemonProtocol) -> None:
@@ -177,4 +220,4 @@ def _topico() -> str:
 _TOPICO = _topico()
 
 
-__all__ = ["INTERVALO_S", "mic_da_mesa_loop", "start_mic_da_mesa"]
+__all__ = ["mic_da_mesa_loop", "start_mic_da_mesa"]

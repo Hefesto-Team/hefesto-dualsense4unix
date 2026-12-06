@@ -27,6 +27,8 @@ from typing import Any
 
 import pytest
 
+from tests.unit.sino_do_mic_de_mentira import ComSinoDoMic
+
 from hefesto_dualsense4unix.core.events import EventTopic
 from hefesto_dualsense4unix.daemon.lifecycle import Daemon
 from hefesto_dualsense4unix.daemon.subsystems import hotkey, luz_do_mic
@@ -102,7 +104,7 @@ async def test_o_mudo_do_jogo_chega_ao_controle_de_cada_jogador(
     assert sorted(chegaram) == esperado, chegaram
 
 
-class _BordasDoPlastico:
+class _BordasDoPlastico(ComSinoDoMic):
     """O ``bordas_do_mic`` do backend: o contador do aperto de cada controle."""
 
     def __init__(self) -> None:
@@ -137,9 +139,11 @@ async def test_com_o_interruptor_desligado_o_aperto_derruba_a_luz_do_jogo(
         antes = time.monotonic()
         assert luz_do_mic._o_jogo_pede_a_luz(chave, 1, antes)
         plastico.bordas[uniq] = (1, True, antes + 0.5)
+        plastico.tocar_o_sino_do_mic()
 
     fc = FakeController(states=[_make_state()])
     fc.bordas_do_mic = plastico  # type: ignore[attr-defined]
+    fc.ouvir_o_mic = plastico.ouvir_o_mic  # type: ignore[method-assign]
     daemon = Daemon(controller=fc, config=_config_base(mic_button_toggles_system=False))
     await _rodar_com(daemon, _jogo_e_aperto)
 
