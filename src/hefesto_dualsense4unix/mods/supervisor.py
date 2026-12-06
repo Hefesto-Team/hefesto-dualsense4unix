@@ -1906,7 +1906,7 @@ class Supervisor:
         return dono.epoca, dono.ouvir_a_pasta(pasta, avisar)
 
     def _ate_o_proximo_prazo(self) -> float:
-        """A troca em curso (a cada volta), a próxima conferência do git, ou a rede."""
+        """A troca em curso, a próxima conferência do git ou a rede; o piso é uma volta."""
         agora = time.monotonic()
         prazos = [agora + REDE_DO_REGISTRO_S]
         if any(e.estado == "atualizando" for e in self._estados.values()):
@@ -1915,7 +1915,7 @@ class Supervisor:
             prazos.extend(
                 self._proxima_conferencia.get(e.id, agora) for e in self._registro_lido.values()
                 if e.origem != "local" and e.atualiza_sozinha)
-        return max(0.0, min(prazos) - agora)
+        return max(self.intervalo_s, min(prazos) - agora)
 
     async def _uma_volta_da_vigia(self) -> None:
         try:
