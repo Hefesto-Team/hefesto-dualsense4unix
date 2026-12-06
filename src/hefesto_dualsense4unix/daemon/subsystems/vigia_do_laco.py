@@ -1,7 +1,6 @@
 """vigia_do_laco.py — o laço do serviço que para se denuncia (O-CONECTAR-ABRE-INTEIRO-TODA-VEZ-01).
 
-A pilha mora no disco (``$XDG_STATE_HOME/.../pilhas``), com teto e uma volta: a parada deixa
-prova depois do reinício. Os números moram em ``$XDG_RUNTIME_DIR`` e se leem sem o IPC.
+A pilha mora no disco, que o reinício não apaga; os números, no ``/run``, se leem sem o IPC.
 """
 from __future__ import annotations
 
