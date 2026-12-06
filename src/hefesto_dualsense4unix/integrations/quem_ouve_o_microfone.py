@@ -70,11 +70,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hefesto_dualsense4unix.integrations import porta_do_som
-from hefesto_dualsense4unix.integrations.eleicao_de_microfone import (
-    _rodar,
-    casamento_usb_agora,
-)
+from hefesto_dualsense4unix.integrations import eleicao_de_microfone, porta_do_som
 from hefesto_dualsense4unix.integrations.fontes_de_captura import (
     PREFIXO_SOURCE_CANAL_DO_MIC,
     PREFIXO_SOURCE_PONTE_BT,
@@ -87,6 +83,16 @@ from hefesto_dualsense4unix.integrations.fontes_de_captura import (
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
+
+
+def _rodar(argv: list[str]) -> tuple[int, str]:
+    """O executor da eleição, resolvido na hora da chamada, nunca na do import."""
+    return eleicao_de_microfone._rodar(argv)
+
+
+def casamento_usb_agora(uniqs: list[str]) -> CasamentoUSB | None:
+    """O casamento USB da eleição, resolvido na hora da chamada, nunca na do import."""
+    return eleicao_de_microfone.casamento_usb_agora(uniqs)
 
 MARCA_HEFESTO = "hefesto"
 
