@@ -5640,11 +5640,15 @@ class IpcHandlersMixin:
         try:
             laco = asyncio.get_running_loop()
         except RuntimeError:
-            return None
+            import threading
+
+            fora_do_laco = threading.Timer(segundos, self._o_prazo_dos_receptores_venceu)
+            fora_do_laco.daemon = True
+            fora_do_laco.start()
+            return fora_do_laco
         return laco.call_later(segundos, self._o_prazo_dos_receptores_venceu)
 
     def _o_prazo_dos_receptores_venceu(self) -> None:
-        """Sem pergunta no prazo, o monitor para; com pergunta, o prazo se rearma pelo que falta."""
         self._prazo_dos_receptores = None
         prazo = self._receptores_olhados_em + self.PRAZO_DOS_RECEPTORES_S
         falta = prazo - self._relogio_dos_receptores()

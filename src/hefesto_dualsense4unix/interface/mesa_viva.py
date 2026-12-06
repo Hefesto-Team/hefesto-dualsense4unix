@@ -68,41 +68,89 @@ METODO = "daemon.state_full"
 class DaemonMudo(Exception):
     """O daemon não respondeu. NÃO é o mesmo que mesa vazia."""
 
-def estado_do_daemon(*, timeout: float = 2.0,
-                     params: dict[str, Any] | None = None) -> dict[str, Any]:
+class _Caiu(Exception):
+    """A conexão que já existia caiu (o daemon reiniciou): vale uma volta nova."""
+
+
+class CanalDoEstado:
+    """Um soquete que fica até o daemon, de um fio só; a conexão velha que cai reconecta uma vez."""
+
+    def __init__(self, *, timeout: float = 2.0) -> None:
+        self._timeout = timeout
+        self._sock: socket.socket | None = None
+        self._id = 0
+
+    def pedir(self, metodo: str, params: dict[str, Any] | None = None, *,
+              timeout: float | None = None) -> Any:
+        for _volta in range(2):
+            nova = self._sock is None
+            try:
+                return self._viagem(metodo, params, timeout or self._timeout)
+            except _Caiu as erro:
+                self.fechar()
+                if nova:
+                    raise DaemonMudo(str(erro)) from erro
+            except DaemonMudo:
+                self.fechar()
+                raise
+        raise DaemonMudo("o daemon caiu duas vezes seguidas")
+
+    def _viagem(self, metodo: str, params: dict[str, Any] | None, timeout: float) -> Any:
+        if self._sock is None:
+            try:
+                sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                sock.settimeout(timeout)
+                sock.connect(socket_do_daemon())
+            except OSError as erro:
+                raise DaemonMudo(str(erro)) from erro
+            self._sock = sock
+        self._sock.settimeout(timeout)
+        self._id += 1
+        pedido = {"jsonrpc": "2.0", "id": self._id, "method": metodo, "params": dict(params or {})}
+        buf = b""
+        try:
+            self._sock.sendall((json.dumps(pedido) + "\n").encode())
+            while not buf.endswith(b"\n"):
+                pedaco = self._sock.recv(65536)
+                if not pedaco:
+                    raise _Caiu("o daemon fechou a conexão")
+                buf += pedaco
+        except TimeoutError as erro:
+            raise DaemonMudo(f"sem resposta em {timeout} s") from erro
+        except OSError as erro:
+            raise _Caiu(str(erro)) from erro
+        try:
+            resposta = json.loads(buf.decode())
+        except ValueError as erro:
+            raise DaemonMudo(f"resposta ilegível: {erro}") from erro
+        if resposta.get("id") != self._id:
+            raise DaemonMudo(f"resposta de outro pedido: {resposta.get('id')}")
+        if "result" not in resposta:
+            raise DaemonMudo(str(resposta.get("error")))
+        return resposta["result"]
+
+    def fechar(self) -> None:
+        sock, self._sock = self._sock, None
+        if sock is not None:
+            sock.close()
+
+
+def estado_do_daemon(*, timeout: float = 2.0, params: dict[str, Any] | None = None,
+                     canal: CanalDoEstado | None = None) -> dict[str, Any]:
     """O `state_full` de agora (com as partes de `params`), ou :class:`DaemonMudo`.
 
     Os DOIS estados são diferentes e a tela os separa: daemon calado ("não sei
     quem está na mesa") e daemon vivo com mesa vazia ("sei, e não há ninguém").
-    Confundi-los é o defeito que o `_render_offline` do produto existe para não
-    cometer.
+    Sem `canal`, uma conexão só para esta pergunta.
     """
+    if canal is not None:
+        resultado: dict[str, Any] = canal.pedir(METODO, params, timeout=timeout)
+        return resultado
+    avulso = CanalDoEstado(timeout=timeout)
     try:
-        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        sock.settimeout(timeout)
-        sock.connect(socket_do_daemon())
-    except OSError as erro:
-        raise DaemonMudo(str(erro)) from erro
-    try:
-        pedido = {"jsonrpc": "2.0", "id": 1, "method": METODO, "params": dict(params or {})}
-        sock.sendall((json.dumps(pedido) + "\n").encode())
-        buf = b""
-        while not buf.endswith(b"\n"):
-            pedaco = sock.recv(65536)
-            if not pedaco:
-                break
-            buf += pedaco
-    except OSError as erro:
-        raise DaemonMudo(str(erro)) from erro
+        resultado = avulso.pedir(METODO, params)
     finally:
-        sock.close()
-    try:
-        resposta = json.loads(buf.decode())
-    except ValueError as erro:
-        raise DaemonMudo(f"resposta ilegível: {erro}") from erro
-    if "result" not in resposta:
-        raise DaemonMudo(str(resposta.get("error")))
-    resultado: dict[str, Any] = resposta["result"]
+        avulso.fechar()
     return resultado
 
 

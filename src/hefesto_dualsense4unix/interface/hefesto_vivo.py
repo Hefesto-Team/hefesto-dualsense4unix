@@ -2040,9 +2040,7 @@ class FolgaDoServicoMudo:
         return {}
 
 
-def _declarar_o_foco(ativa: bool) -> Any:
-    """O `navegacao.foco` do daemon: o pulso e a renovação do prazo."""
-    return ponte.navegacao_foco(ativa)
+RENOVAR_O_FOCO_S = 0.4
 
 
 class LeitorDoEstado:
@@ -2060,13 +2058,20 @@ class LeitorDoEstado:
         intervalo: float = TIQUE_MS / 1000.0,
         declarar_foco: Callable[[bool], Any] | None = None,
         avisar: Callable[[], Any] | None = None,
+        relogio: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._canal = mesa_viva.CanalDoEstado()
         self._ler = ler if ler is not None else self._ler_o_pedido
         self._pedido: dict[str, bool] = {}
         self._esquecer_a_resposta = False
         self._avisar = avisar
         self._declarar_foco = (declarar_foco if declarar_foco is not None
-                               else _declarar_o_foco)
+                               else self._o_foco_pelo_canal)
+        self._relogio = relogio
+        self._foco_declarado: bool | None = None
+        self._foco_em = float("-inf")
+        self._renovar = False
+        self._proxima_leitura = float("-inf")
         self._ativa = False
         self._toques: dict[str, dict[str, int]] = {}
         self._pulso = threading.Event()
@@ -2129,7 +2134,16 @@ class LeitorDoEstado:
             return dict(self._pedido)
 
     def _ler_o_pedido(self) -> dict[str, Any]:
-        return mesa_viva.estado_do_daemon(params=self.pedido())
+        return mesa_viva.estado_do_daemon(params=self.pedido(), canal=self._canal)
+
+    def _o_foco_pelo_canal(self, ativa: bool) -> Any:
+        from hefesto_dualsense4unix.app.ipc_bridge import teto
+
+        try:
+            return self._canal.pedir("navegacao.foco", {"ativa": bool(ativa)},
+                                     timeout=teto("navegacao.foco"))
+        except mesa_viva.DaemonMudo as erro:
+            return {"recusa": str(erro)}
 
     def ler_ja(self) -> None:
         """O fio lê já, fora da cadência: o gesto que voltou mostra o estado novo na hora."""
@@ -2188,18 +2202,28 @@ class LeitorDoEstado:
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
 
     def _declarar(self, st: Any) -> None:
-        """Ligada ou travada, o foco vai ao daemon e os toques voltam.
+        """O foco vai ao daemon no ritmo que importa, e os toques voltam (UM-FIO-SO-ATE-O-DAEMON-01).
 
-        Travada, o daemon não conta toque nem cala botão, mas sabe que a janela está na frente:
-        o gesto do PS que destrava vale só aí (`D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS`). Sem
-        o bloco da navegação, nada vai: o foco declarado antes cai sozinho no prazo do daemon
-        (`PRAZO_DO_FOCO_S`). Uma recusa não derruba a leitura.
+        Na borda (o foco mudou); a cada leitura com a Interna agindo (os toques); com a janela na
+        frente e a navegação travada ou sem a Interna, só a renovação a cada `RENOVAR_O_FOCO_S`,
+        porque o gesto do PS que destrava vale só com o foco vivo
+        (`D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS`). Sem o bloco da navegação, nada vai.
         """
         nav = st.get("navegacao") if isinstance(st, dict) else None
         if not isinstance(nav, dict) or not isinstance(nav.get("interna_ligada"), bool):
+            self._renovar = False
             return
         with self._trava:
             ativa = self._ativa
+        agindo = nav.get("interna_ligada") is True and nav.get("interna") is True
+        self._renovar = ativa and not agindo
+        if not (ativa != self._foco_declarado or (ativa and agindo)
+                or (ativa and self._relogio() - self._foco_em >= RENOVAR_O_FOCO_S)):
+            return
+        self._mandar_o_foco(ativa)
+
+    def _mandar_o_foco(self, ativa: bool) -> None:
+        self._foco_declarado, self._foco_em = ativa, self._relogio()
         resposta = self._declarar_foco(ativa)
         toques = resposta.get("toques") if isinstance(resposta, dict) else None
         if isinstance(toques, dict):
@@ -2216,14 +2240,33 @@ class LeitorDoEstado:
                 print(f"[estado] o aviso da primeira leitura falhou: {erro}", file=sys.stderr)
         while not self._parar.is_set():
             if self._a_vista.is_set():
-                self._pulso.wait(self.intervalo())
-                self._pulso.clear()
+                if self._esperar_a_leitura():
+                    continue
             else:
+                self._canal.fechar()
                 self._acordar.wait()
                 self._acordar.clear()
             if self._parar.is_set():
-                return
+                break
             self._uma_leitura()
+            self._proxima_leitura = self._relogio() + self.intervalo()
+        self._canal.fechar()
+
+    def _esperar_a_leitura(self) -> bool:
+        """Espera a próxima leitura; True = acordou só para renovar o foco, que já foi."""
+        agora = self._relogio()
+        if self._proxima_leitura == float("-inf"):
+            self._proxima_leitura = agora + self.intervalo()
+        espera = self._proxima_leitura - agora
+        renova = self._foco_em + RENOVAR_O_FOCO_S - agora if self._renovar else espera
+        if self._pulso.wait(max(0.0, min(espera, renova))):
+            self._pulso.clear()
+            return False
+        if renova >= espera:
+            return False
+        if self._renovar and self.ativa():
+            self._mandar_o_foco(True)
+        return True
 
 
 def _pintar_a_atualizacao(piloto: Any, ctx: Any) -> None:
