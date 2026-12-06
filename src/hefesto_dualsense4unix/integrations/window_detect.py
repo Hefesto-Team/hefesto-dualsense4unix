@@ -235,6 +235,27 @@ class _WaylandCascadeBackend:
         self.last_failure_reason = MOTIVO_CASCATA_SEM_LEITURA
         return None
 
+    def fds(self) -> list[int] | None:
+        """O soquete do COSMIC; o wlrctl e o KWin não avisam, e a cascata sem ele sonda (None)."""
+        if not self._cosmic.available:
+            return None
+        return self._cosmic.fds()
+
+    def drenar(self) -> bool:
+        return self._cosmic.drenar() if self._cosmic.available else True
+
+
+def fds_de(backend: object) -> list[int] | None:
+    """Os descritores que acordam quem espera a janela; None = este backend só se sonda."""
+    fds = getattr(backend, "fds", None)
+    return fds() if callable(fds) else None
+
+
+def drenar_o(backend: object) -> bool:
+    """Consome os avisos do backend; True = a janela pode ter mudado (sem avisos, sempre)."""
+    drenar = getattr(backend, "drenar", None)
+    return bool(drenar()) if callable(drenar) else True
+
 
 class _XlibComCosmicBackend:
     """XWayland: o `xlib` na frente, e o Wayland nativo atrás dele."""
@@ -265,6 +286,18 @@ class _XlibComCosmicBackend:
         """Delega ao `xlib`: é dele que a pergunta fala (T-01, ONDA0-Z7)."""
         fn = getattr(self._xlib, "conexao_provada", None)
         return fn() if callable(fn) else None
+
+    def fds(self) -> list[int] | None:
+        """Os dois avisos: o X (janela XWayland) e o compositor (janela Wayland nativa)."""
+        do_x, do_wayland = fds_de(self._xlib), fds_de(self._wayland)
+        if do_x is None or do_wayland is None:
+            return None
+        return [*do_x, *do_wayland]
+
+    def drenar(self) -> bool:
+        """Drena os dois: o soquete que só se lê quando o X falha não fica legível para sempre."""
+        do_x = drenar_o(self._xlib)
+        return drenar_o(self._wayland) or do_x
 
     def get_active_window_info(self) -> WindowInfo | None:
         info = self._xlib.get_active_window_info()
@@ -422,6 +455,14 @@ class WindowReaderDiag:
             return MOTIVO_JANELA_SEM_CLASSE
         return MOTIVO_BACKEND_SEM_MOTIVO
 
+    def fds(self) -> list[int] | None:
+        """Os descritores do backend que avisam a troca de janela; None = sondar."""
+        return fds_de(self._backend)
+
+    def drenar(self) -> bool:
+        """Consome os avisos do backend; True = a janela pode ter mudado."""
+        return drenar_o(self._backend)
+
     def conexao_provada(self) -> bool | None:
         """Delega a `XlibBackend.conexao_provada` (T-01, ONDA0-Z7)."""
         fn = getattr(self._backend, "conexao_provada", None)
@@ -442,35 +483,8 @@ class WindowReaderDiag:
         return self._xwayland_morto_com_wayland_vivo()
 
     def maybe_recover(self) -> bool:
-        """Troca o backend em-place quando o atual está cego e há alternativa.
-
-        AUTOSWITCH-HEAL-01 (22/07): no login o daemon pode nascer ANTES de o
-        compositor exportar WAYLAND_DISPLAY/DISPLAY para o systemd --user —
-        o backend era fixado em Null UMA vez e o perfil-por-jogo ficava morto
-        a sessão inteira (medido: `window_detect_diag_seeded backend=null` no
-        boot com o env presente minutos depois). O poll chama este método
-        (rate-limitado no chamador) DEPOIS de re-importar o env; quando a
-        re-detecção sai do Null, o backend é trocado em-place e o autoswitch
-        volta à vida sem restart. Retorna True quando recuperou.
-
-        D-TROCA-DE-PERFIL-CEGA (25/08/2026): o segundo caso é o XWayland
-        MORTO numa sessão Wayland (ver `_xwayland_morto_com_wayland_vivo`).
-        Aqui NÃO se chama `detect_window_backend()` — a função devolveria `xlib` de
-        novo se o env ainda não tiver o `WAYLAND_DISPLAY` que este método
-        acabou de ver; o resgate monta o composto direto.
-
-        **A troca DEIXOU de ser de mão única — 02/09/2026.** A detecção trocava o
-        `xlib` pela cascata Wayland e pronto: quem casava perfil por
-        `process_name` perdia o casamento até o próximo start do daemon, mesmo
-        que o XWayland ressuscitasse no minuto seguinte. Agora o resgate
-        monta o `_XlibComCosmicBackend` com o MESMO `xlib` dentro — ele volta a
-        ser o preferido no instante em que voltar a responder, e o
-        `exe_basename` volta junto. O que se perde enquanto o X está morto é o
-        mesmo de antes (a cascata é cega ao processo), e o
-        `window_detect_backend` publicado no `state_full` continua dizendo por
-        onde a leitura veio — é o que `backend_ve_nome_do_processo` lê para a
-        tela.
-        """
+        """Troca o backend cego (o Null, ou o XWayland morto com Wayland vivo) pela alternativa;
+        True quando recuperou. O porquê: `o-porque-dos-modulos.md`."""
         if isinstance(self._backend, NullBackend):
             novo = detect_window_backend()
             if isinstance(novo, NullBackend):

@@ -1462,10 +1462,8 @@ PRIORIDADE_DO_PERFIL_DE_JOGO = 80
 INTERVALO_MINIMO_DA_VARREDURA_S = 300.0
 
 REDE_DA_SEMEADURA_S = 6 * 3600.0
-"""Com o dono do evento armado, a conferência sem evento: a rede do evento de pasta perdido."""
 
 SOSSEGO_DA_BIBLIOTECA_S = 10.0
-"""A biblioteca mudou: a semeadura espera a rajada da instalação assentar."""
 
 DesfechoDaSemeadura = Literal[
     "criado",
@@ -2005,9 +2003,7 @@ def _talvez_semear_jogos() -> None:
 
     No laço do serviço não semeia: quem anda a semeadura ali é o passo fora do laço da troca
     automática (`AutoSwitcher._ler_fora_do_laco`). Vale para toda leitura de perfil feita no laço,
-    a varredura e a carga do perfil que a troca ativa. Com o dono do evento armado, semeia
-    pelo evento (:func:`_semear_pelo_evento`); sem ele, confere a cada
-    `INTERVALO_MINIMO_DA_VARREDURA_S`.
+    a varredura e a carga do perfil que a troca ativa. Com o dono do evento, pelo evento.
     """
     global _ultima_varredura_de_jogos
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
@@ -2039,9 +2035,7 @@ def _talvez_semear_jogos() -> None:
 
 
 def _semear_pelo_evento() -> None:
-    """No serviço, a semeadura roda na subida, quando um jogo entra ou sai de uma biblioteca
-    (depois de `SOSSEGO_DA_BIBLIOTECA_S` sem outra mudança) e, sem evento, a cada
-    `REDE_DA_SEMEADURA_S`. A pergunta sem mudança custa a ficha das pastas, sem disco."""
+    """Semeia na subida, no jogo que entra ou sai (depois do sossego) e na rede de 6 h."""
     global _ultima_varredura_de_jogos, _mudanca_pendente
     from hefesto_dualsense4unix.profiles import jogo_desinstalado
 
@@ -2814,7 +2808,25 @@ def perfis_para_consulta() -> list[Profile]:
         return lidos
     _maybe_seed_presets()
     _talvez_semear_jogos()
-    return _ler_todos_os_perfis(copiar=False)
+    pasta = str(profiles_dir(ensure=True))
+    ficha = _a_ficha_da_pasta_dos_perfis(pasta)
+    guardada = _LISTA_PELA_FICHA[0]
+    if ficha is not None and guardada is not None and guardada[0] == (pasta, ficha):
+        return list(guardada[1])
+    perfis = _ler_todos_os_perfis(copiar=False)
+    _LISTA_PELA_FICHA[0] = None if ficha is None else ((pasta, ficha), perfis)
+    return list(perfis)
+
+
+_LISTA_PELA_FICHA: list[tuple[tuple[str, tuple[int, ...]], list[Profile]] | None] = [None]
+_ode.ao_desarmar(lambda: _LISTA_PELA_FICHA.__setitem__(0, None))
+
+
+def _a_ficha_da_pasta_dos_perfis(pasta: str) -> tuple[int, ...] | None:
+    dono = _ode.dono_armado()
+    if dono is None or not dono.olhar_a_pasta(pasta):
+        return None
+    return dono.ficha((pasta, _ode.NOMES))
 
 
 def _no_laco_do_servico() -> bool:

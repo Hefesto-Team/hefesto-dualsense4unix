@@ -162,6 +162,34 @@ class CosmicToplevelBackend:
         """Larga o soquete. Existe para o teste e para quem quiser ser limpo."""
         self._largar_conexao()
 
+    def fds(self) -> list[int] | None:
+        """O soquete do compositor, que fica legível quando uma janela muda; None = sem conexão.
+
+        Liga se ainda não ligou (atrás do X, o compositor só se pergunta quando o X falha).
+        """
+        if self._soquete is None and (self._desligado_de_vez or not self._ligar()):
+            return None
+        if self._soquete is None:
+            return None
+        fd = self._soquete.fileno()
+        return [fd] if fd >= 0 else None
+
+    def drenar(self) -> bool:
+        """Lê o que o compositor já mandou; True = mudou a janela ativa, o nome ou o título
+        (ou a conexão caiu, e a pergunta seguinte religa)."""
+        if self._soquete is None:
+            return False
+        antes = self._a_ativa()
+        if not self._esvaziar():
+            return True
+        return self._a_ativa() != antes
+
+    def _a_ativa(self) -> tuple[str, str] | None:
+        for janela in self._janelas.values():
+            if janela.ativada:
+                return janela.app_id, janela.titulo
+        return None
+
 
     def _ligar(self) -> bool:
         """Aperto de mão completo: registry, ligação e a primeira lista."""

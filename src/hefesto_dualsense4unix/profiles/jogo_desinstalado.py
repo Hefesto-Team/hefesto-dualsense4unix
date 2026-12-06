@@ -1,9 +1,7 @@
 """O perfil de jogo cujo jogo saiu do disco: quem o reconhece e quem o troca pelo padrão.
 
-Leitura única para a aba Perfis (que esconde) e para o serviço (que troca o ativo). O catálogo é
-memoizado pela assinatura da biblioteca, e o censo é relido só na mudança dessa assinatura. É
-também o dono de «a biblioteca mudou»: com o dono do evento armado, cada assinatura se guarda
-até uma das pastas lidas mudar, e quem quer saber na hora ouve :func:`ao_mexer_na_biblioteca`.
+Leitura única para a aba Perfis (que esconde) e para o serviço (que troca o ativo), e o dono de
+«a biblioteca mudou»: cada assinatura se guarda pelo dono do evento até uma pasta lida mudar.
 """
 from __future__ import annotations
 
@@ -16,6 +14,9 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+from hefesto_dualsense4unix.utils.logging_config import get_logger
+
+logger = get_logger(__name__)
 
 ESPERA_DEPOIS_DA_FALHA_S = 5.0
 
@@ -142,12 +143,10 @@ def fora_do_disco(todos: list[Any], foto: FotoDoCatalogo, janela: str = "") -> l
 
 
 def _sem_escrita(_nome: str, mascara: int) -> bool:
-    """O filtro da pasta cuja assinatura é o mtime: só o nome que entra ou sai a muda."""
     return mascara != _ode.IN_CLOSE_WRITE
 
 
 def _linhas_com_caminho(valor: object) -> Iterator[tuple[str, object]]:
-    """As linhas ``(caminho absoluto, impressão, ...)`` de uma assinatura, em qualquer fundura."""
     if not isinstance(valor, tuple):
         return
     if len(valor) >= 2 and isinstance(valor[0], str) and valor[0].startswith("/"):
@@ -158,12 +157,8 @@ def _linhas_com_caminho(valor: object) -> Iterator[tuple[str, object]]:
 
 
 def _olhar(dono: _ode.DonoDoEvento, caminho: str, impressao: object) -> str | None:
-    """Põe ``caminho`` sob o olhar do dono, e devolve a pasta olhada; None = não se deixou olhar.
-
-    A `steamapps` (impressão = os nomes dos manifestos) se olha com o filtro próprio; a pasta, por
-    dentro, pelos nomes que entram e saem; o arquivo, e o que ainda não existe, pela pasta mais
-    próxima que existe, com o nome do degrau seguinte por prefixo.
-    """
+    """A pasta olhada por ``caminho`` (o arquivo e o ausente, pela pasta mais próxima que existe);
+    None = não se deixou olhar."""
     alvo = Path(caminho)
     if isinstance(impressao, frozenset):
         from hefesto_dualsense4unix.integrations.jogos_locais import filtro_dos_manifestos
@@ -185,8 +180,7 @@ _ode.ao_desarmar(_OUVIDAS.clear)
 
 
 def ao_mexer_na_biblioteca(ouvinte: Callable[[], None]) -> Callable[[], None]:
-    """Chama ``ouvinte`` quando uma pasta de onde uma assinatura daqui lê muda, de qualquer fio
-    e sob a trava do dono do evento: não pode demorar. Devolve quem solta."""
+    """Chama ``ouvinte`` (de qualquer fio, sem demora) quando uma pasta lida muda."""
     with _OUVIDAS_TRAVA:
         _AO_MEXER.append(ouvinte)
 
@@ -199,8 +193,10 @@ def ao_mexer_na_biblioteca(ouvinte: Callable[[], None]) -> Callable[[], None]:
 
 def _mexeu() -> None:
     for ouvinte in list(_AO_MEXER):
-        with contextlib.suppress(Exception):
+        try:
             ouvinte()
+        except Exception as exc:
+            logger.debug("biblioteca_ouvinte_falhou", err=str(exc))
 
 
 def _ouvir(dono: _ode.DonoDoEvento, pastas: Iterable[str]) -> None:
@@ -213,13 +209,8 @@ def _ouvir(dono: _ode.DonoDoEvento, pastas: Iterable[str]) -> None:
 
 
 class PeloEvento:
-    """Um valor caro do disco, guardado enquanto o dono do evento diz que as pastas não mudaram.
-
-    As pastas saem das linhas com caminho do próprio valor, ou de ``caminhos`` (o valor que não as
-    diz). Sem dono armado (a janela, a linha de comando) ou com uma pasta que não se deixa olhar,
-    calcula a cada pergunta, como antes. A ficha se tira antes do cálculo: a mudança no meio dele
-    aparece na pergunta seguinte.
-    """
+    """Um valor caro do disco, guardado enquanto as pastas dele (as linhas com caminho do valor, ou
+    ``caminhos``) não mudam; sem dono armado ou sem olhar, calcula a cada pergunta."""
 
     def __init__(self, calcular: Callable[[], Any],
                  caminhos: Callable[[], Iterable[str]] | None = None) -> None:
@@ -233,7 +224,6 @@ class PeloEvento:
         _ode.ao_desarmar(self.esquecer)
 
     def esquecer(self) -> None:
-        """A próxima pergunta calcula do disco."""
         with self._trava:
             self._pastas = None
             self._ficha = None
@@ -303,23 +293,17 @@ _DA_MAQUINA = PeloEvento(_lancadores_sem_perfil, _caminho_da_maquina)
 
 
 def esquecer_as_assinaturas() -> None:
-    """A rede de último recurso: a próxima pergunta de cada assinatura vai ao disco."""
     for memoria in (_DA_STEAM, _DOS_LANCADORES, _DOS_ATALHOS, _DA_MAQUINA):
         memoria.esquecer()
 
 
 def assinatura_das_bibliotecas() -> tuple[object, ...]:
-    """A impressão barata das bibliotecas: muda quando um jogo entra ou sai.
-
-    Com o dono do evento armado, a guardada volta sem tocar o disco enquanto nenhuma das pastas
-    lidas mudou.
-    """
+    """A impressão barata das bibliotecas: muda quando um jogo entra ou sai."""
     return (_DA_STEAM(), _DOS_LANCADORES())
 
 
 def assinatura_da_semeadura() -> tuple[object, ...]:
-    """O que decide semear os perfis de jogo: as bibliotecas, os atalhos `.desktop` e os
-    lançadores com «Cada jogo ganha o seu perfil» desligado, cada um guardado pelo evento."""
+    """O que decide semear: as bibliotecas, os atalhos e os lançadores sem perfil por jogo."""
     return (*assinatura_das_bibliotecas(), _DOS_ATALHOS(), _DA_MAQUINA())
 
 
@@ -356,6 +340,11 @@ class VigiaDoPadrao:
         if not alvo:
             return False
         return bool(fora_do_disco(alvo, foto_do_catalogo(), janela))
+
+    def prazo(self) -> float | None:
+        if self._falhou_em is None:
+            return None
+        return self._falhou_em + ESPERA_DEPOIS_DA_FALHA_S
 
     def falhou(self) -> None:
         """A troca não assumiu: a chave se esquece e a próxima tentativa sai depois da espera."""

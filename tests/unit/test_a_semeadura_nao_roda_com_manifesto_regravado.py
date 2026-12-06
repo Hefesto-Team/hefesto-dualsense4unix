@@ -143,11 +143,17 @@ def test_o_inotify_conta_so_o_manifesto_que_entra_ou_sai(casa: SimpleNamespace) 
         jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 1, "o temporário ou o manifesto regravado recalculou"
         assert acordou == [], "o temporário ou o manifesto regravado acordou quem ouve"
+        (casa.steamapps / "common").mkdir()
+        jd.assinatura_das_bibliotecas()
+        assert casa.contas["steam"] == 1, "a subpasta nova recalculou"
         _manifesto(casa.steamapps, 30)
         assinatura = jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 2
         assert acordou, "o jogo novo não acordou quem ouve"
         assert "appmanifest_30.acf" in assinatura[0][0][1]
+        (casa.steamapps / "libraryfolders.vdf").write_text('"libraryfolders"\n{\n}\n')
+        jd.assinatura_das_bibliotecas()
+        assert casa.contas["steam"] == 3, "a lista das bibliotecas regravada não recalculou"
     finally:
         soltar()
 

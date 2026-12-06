@@ -35,6 +35,11 @@ def _exe_basename_from_pid(pid: int) -> str:
         return ""
 
 
+def _calado(*_args: object) -> bool:
+    """O erro assíncrono do X (a janela que fechou antes do pedido) não é de ninguém."""
+    return True
+
+
 class XlibBackend:
     """Backend de detecção de janela ativa usando X11 + python-xlib."""
 
@@ -51,6 +56,8 @@ class XlibBackend:
         self._connect_backoff_sec: float = _RECONNECT_BACKOFF_SEC
         self._connect_fail_warned: bool = False
         self._desacordo_ativo: str | None = None
+        self._atomos_que_acordam: frozenset[int] | None = None
+        self._janela_escutada: Any = None
         self.last_failure_reason: str | None = None
 
     def _sem_leitura(self, motivo: str) -> None:
@@ -86,6 +93,7 @@ class XlibBackend:
 
             self._display = xdisplay.Display()
             self._connected = True
+            self._escutar_a_raiz()
             self._query_failures = 0
             self._connect_backoff_sec = _RECONNECT_BACKOFF_SEC
             self._connect_fail_warned = False
@@ -108,6 +116,68 @@ class XlibBackend:
 
         return self._connected
 
+    def _escutar_a_raiz(self) -> None:
+        """Pede ao X o aviso das propriedades da raiz: o `_NET_ACTIVE_WINDOW` que muda acorda."""
+        from Xlib import X
+
+        self._atomos_que_acordam = None
+        self._janela_escutada = None
+        try:
+            self._display.screen().root.change_attributes(event_mask=X.PropertyChangeMask)
+            self._display.flush()
+        except Exception as exc:
+            logger.debug("x11_raiz_sem_aviso", err=str(exc))
+
+    def _escutar_a_janela(self, wid: int, win: Any) -> None:
+        """O título da janela em foco também acorda (o perfil casa por ele); a anterior se cala."""
+        from Xlib import X
+
+        if self._janela_escutada is not None and self._janela_escutada[0] == wid:
+            return
+        calar = None if self._janela_escutada is None else self._janela_escutada[1]
+        self._janela_escutada = (wid, win)
+        try:
+            if calar is not None:
+                calar.change_attributes(event_mask=X.NoEventMask, onerror=_calado)
+            win.change_attributes(event_mask=X.PropertyChangeMask, onerror=_calado)
+        except Exception as exc:
+            logger.debug("x11_titulo_sem_aviso", err=str(exc))
+
+    def fds(self) -> list[int] | None:
+        """O descritor que fica legível quando a janela ativa muda; None = sem conexão (sonde)."""
+        if not self._connected or self._display is None:
+            return None
+        return [int(self._display.fileno())]
+
+    def drenar(self) -> bool:
+        """Consome os avisos que o X já mandou, os do buffer do `python-xlib` também.
+
+        True = mudou a janela ativa ou o título (ou a conexão caiu); a pergunta seguinte lê.
+        """
+        if not self._connected or self._display is None:
+            return False
+        from Xlib import X, Xatom
+
+        mudou = False
+        try:
+            if self._atomos_que_acordam is None:
+                self._atomos_que_acordam = frozenset({
+                    int(self._display.intern_atom("_NET_ACTIVE_WINDOW")),
+                    int(self._display.intern_atom("_NET_WM_NAME")),
+                    int(Xatom.WM_NAME),
+                })
+            while self._display.pending_events():
+                evento = self._display.next_event()
+                if (getattr(evento, "type", None) == X.PropertyNotify
+                        and int(getattr(evento, "atom", 0)) in self._atomos_que_acordam):
+                    mudou = True
+        except Exception as exc:
+            logger.debug("x11_drenar_falhou", err=str(exc))
+            if self._is_connection_error(exc):
+                self._drop_connection()
+            return True
+        return mudou
+
     @staticmethod
     def _is_connection_error(exc: Exception) -> bool:
         """Erro de CONEXÃO (display morto) — nunca um BadWindow pontual."""
@@ -127,6 +197,8 @@ class XlibBackend:
                 self._display.close()
         self._display = None
         self._connected = False
+        self._atomos_que_acordam = None
+        self._janela_escutada = None
         self._init_attempted = False
         self._query_failures = 0
         self._last_connect_fail = float("-inf")
@@ -201,6 +273,7 @@ class XlibBackend:
                 self._sem_leitura(MOTIVO_FOCO_SEM_TOP_LEVEL)
                 return None
             foco_wid, win, wm_class_tuple = resolvido
+            self._escutar_a_janela(foco_wid, win)
 
             root = self._display.screen().root
             net_active_window = self._display.intern_atom("_NET_ACTIVE_WINDOW")

@@ -272,7 +272,31 @@ def _anunciando(
     return _le
 
 
-def _build_diag_window_reader(store: StateStore) -> Callable[[], dict[str, Any]]:
+class _LeitorDaJanela:
+    """O leitor da janela com diagnóstico e os avisos do backend."""
+
+    def __init__(self, ler: Callable[[], dict[str, Any]], reader: Any) -> None:
+        self._ler = ler
+        self._reader = reader
+
+    def __call__(self) -> dict[str, Any]:
+        return self._ler()
+
+    def fds(self) -> list[int] | None:
+        from hefesto_dualsense4unix.integrations.window_detect import fds_de
+
+        precisa = getattr(self._reader, "precisa_de_resgate", None)
+        if callable(precisa) and precisa():
+            return None
+        return fds_de(self._reader)
+
+    def drenar(self) -> bool:
+        from hefesto_dualsense4unix.integrations.window_detect import drenar_o
+
+        return drenar_o(self._reader)
+
+
+def _build_diag_window_reader(store: StateStore) -> _LeitorDaJanela:
     """Constrói o window reader e o instrumenta com diagnóstico no store."""
     from hefesto_dualsense4unix.integrations.window_detect import build_window_reader
 
@@ -329,7 +353,32 @@ def _build_diag_window_reader(store: StateStore) -> Callable[[], dict[str, Any]]
         )
         return info
 
-    return _read
+    return _LeitorDaJanela(_read, reader)
+
+
+def _o_que_o_tique_le_do_servico(daemon: Any, jogo_em_cena: Callable[[], int | None]) -> object:
+    """A memória do serviço que o `_tick` e o anunciador leem; mudou, a troca automática acorda."""
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import controles_do_daemon
+    from hefesto_dualsense4unix.daemon.subsystems.vibracao_do_jogo import _jogador_de
+
+    store = daemon.store
+    controles = tuple((c.uniq, _jogador_de(daemon, c.uniq)) for c in controles_do_daemon(daemon))
+    return (
+        store.active_profile, store.freestyle_ligado, store.native_mode_active,
+        store.native_mode_origin, store.manual_profile_lock_active(time.monotonic()),
+        jogo_em_cena(), getattr(daemon, "display_authority", None), controles,
+    )
+
+
+def _avisar_a_troca_automatica(daemon: Any, autoswitch: Any) -> None:
+    from functools import partial
+
+    from hefesto_dualsense4unix.daemon.caderno_do_tique import avisar_quem_espera
+
+    leitor = autoswitch.jogo_em_cena_reader or (lambda: None)
+    daemon._tirar_o_aviso_do_autoswitch = avisar_quem_espera(
+        daemon, "autoswitch", autoswitch.acordar,
+        partial(_o_que_o_tique_le_do_servico, daemon, leitor))
 
 
 async def start_autoswitch(daemon: DaemonProtocol) -> None:
@@ -354,9 +403,11 @@ async def start_autoswitch(daemon: DaemonProtocol) -> None:
         exclusao_reverter=getattr(daemon, "reverter_a_exclusao", None),
         exclusao_reader=lista_de_exclusao.contem,
         jogo_em_cena_reader=_o_jogo_em_cena_do_servico(daemon),
+        despertar=leitor_da_janela,
     )
     if not daemon._autoswitch.disabled():
         daemon._autoswitch.start()
+        _avisar_a_troca_automatica(daemon, daemon._autoswitch)
 
 
 __all__ = ["AnunciadorDoJogo", "start_autoswitch"]
