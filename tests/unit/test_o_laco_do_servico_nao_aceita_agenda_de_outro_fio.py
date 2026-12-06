@@ -5,16 +5,18 @@ mexe no heap junto com o fio do laço, e o heap sai fora de ordem, duplicado ou 
 ``RuntimeError: list changed size during iteration``. O :class:`LacoDoServico` leva o pedido ao
 fio do laço e diz no diário quem chamou.
 
-MORDIDAS: sem o ``call_at`` próprio, o timer de outro fio entra no heap na hora, o martelo de
-quatro fios quebra o heap e o estrito não recusa; sem o ``loop_factory``, o serviço não confere.
+MORDIDAS: sem o ``call_at`` próprio, o timer de fora entra no heap e o martelo o quebra; sem o
+``loop_factory``, o serviço não confere; a régua reprova o fechamento que agenda sem ``threadsafe``.
 """
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import inspect
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -153,3 +155,79 @@ def test_o_estrito_recusa_e_o_do_servico_diz_quem_chamou_uma_vez(
 def test_o_servico_roda_no_laco_que_confere_o_fio() -> None:
     fonte = inspect.getsource(main.run_daemon)
     assert "loop_factory=LacoDoServico" in fonte
+
+
+_AGENDA_DO_LACO = {"call_soon", "call_later", "call_at", "create_task", "add_reader",
+                   "remove_reader", "add_writer", "remove_writer"}
+
+_CALLBACKS_DO_PROPRIO_LACO = {
+    ("daemon/connection.py", "laco.remove_reader"),
+    ("daemon/subsystems/telemetria_do_jogo.py", "self._laco.add_reader"),
+    ("daemon/subsystems/telemetria_do_jogo.py", "self._laco.remove_reader"),
+    ("daemon/subsystems/vigia_do_laco.py", "self._laco.create_task"),
+    ("mods/supervisor.py", "loop.remove_reader"),
+}
+
+
+def _agendas_suspeitas(arvore: ast.AST) -> list[tuple[int, str]]:
+    """A agenda do laço num laço guardado (``self._laco``) ou num fechamento (o laço de uma
+    função de fora, numa função de dentro): os dois são o que se entrega a outro fio."""
+    achados: list[tuple[int, str]] = []
+
+    def locais(no: ast.AST) -> set[str]:
+        args = getattr(no, "args", None)
+        nomes = {a.arg for a in (args.posonlyargs + args.args + args.kwonlyargs)} if args else set()
+        for filho in ast.walk(no):
+            if isinstance(filho, ast.Name) and isinstance(filho.ctx, ast.Store):
+                nomes.add(filho.id)
+        return nomes
+
+    def visitar(no: ast.AST, escopos: list[set[str]]) -> None:
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            escopos = [*escopos, locais(no)]
+        if isinstance(no, ast.Call) and isinstance(no.func, ast.Attribute) \
+                and no.func.attr in _AGENDA_DO_LACO:
+            alvo = no.func.value
+            if isinstance(alvo, ast.Name) and escopos and alvo.id not in escopos[-1] \
+                    and any(alvo.id in e for e in escopos[:-1]):
+                achados.append((no.lineno, f"{alvo.id}.{no.func.attr}"))
+            if isinstance(alvo, ast.Attribute) and isinstance(alvo.value, ast.Name) \
+                    and alvo.value.id == "self" and ("laco" in alvo.attr or "loop" in alvo.attr):
+                achados.append((no.lineno, f"self.{alvo.attr}.{no.func.attr}"))
+        for filho in ast.iter_child_nodes(no):
+            visitar(filho, escopos)
+
+    visitar(arvore, [])
+    return achados
+
+
+def test_a_agenda_do_laco_entregue_a_outro_fio_passa_pelo_threadsafe() -> None:
+    """Régua: o laço guardado ou fechado numa função de dentro só agenda pelo
+    ``call_soon_threadsafe``; a exceção listada é callback do próprio laço, conferida."""
+    raiz = Path(main.__file__).resolve().parents[1]
+    achados = set()
+    for arquivo in sorted(raiz.rglob("*.py")):
+        relativo = arquivo.relative_to(raiz).as_posix()
+        if relativo.startswith(("interface/", "app/", "gui/")):
+            continue
+        for linha, chamada in _agendas_suspeitas(ast.parse(arquivo.read_text(), relativo)):
+            if (relativo, chamada) not in _CALLBACKS_DO_PROPRIO_LACO:
+                achados.add(f"{relativo}:{linha} {chamada}")
+    assert not achados, sorted(achados)
+
+
+def test_a_regua_da_agenda_morde_o_fechamento_entregue_a_um_fio() -> None:
+    errado = ast.parse(
+        "def f():\n"
+        "    laco = asyncio.get_running_loop()\n"
+        "    def no_fio():\n"
+        "        laco.call_later(1, print)\n"
+        "    threading.Thread(target=no_fio).start()\n")
+    certo = ast.parse(
+        "def f():\n"
+        "    laco = asyncio.get_running_loop()\n"
+        "    def no_fio():\n"
+        "        laco.call_soon_threadsafe(print)\n"
+        "    laco.call_later(1, print)\n")
+    assert _agendas_suspeitas(errado) == [(4, "laco.call_later")]
+    assert _agendas_suspeitas(certo) == []
