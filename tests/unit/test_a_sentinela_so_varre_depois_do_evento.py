@@ -200,6 +200,43 @@ def test_cada_fregues_tem_o_seu_vigia(monkeypatch: pytest.MonkeyPatch) -> None:
     assert cn.vigia_do_sequestro_de(daemon)._vigia is not None
 
 
+class _LibcSemInotify:
+    def inotify_init1(self, _flags: int) -> int:
+        return -1
+
+
+def test_sem_inotify_para_o_vigia_o_fregues_fica_no_relogio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """O teto de instâncias do ``inotify`` estourado: o vigia cego diria «mexeu» a cada pergunta
+    e a vigia varreria a cada fatia; sem vigia, vale a rede de 5 s."""
+    from hefesto_dualsense4unix.integrations import quem_segura_o_pad as qsp
+
+    monkeypatch.setattr(cn._ode, "dono_armado", lambda: SimpleNamespace())
+    monkeypatch.setattr(qsp, "VigiaDosNos", lambda: VigiaDosNos(libc=_LibcSemInotify()))
+    assert cn.vigia_dos_nos() is None
+    daemon = SimpleNamespace(_sentinela_de_escritor_cru=None, _vigia_do_sequestro=None)
+    assert cn.vigia_do_sequestro_de(daemon)._vigia is None
+
+
+def test_as_contas_das_varreduras_vao_ao_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    from hefesto_dualsense4unix.daemon.state_store import StateStore
+    from hefesto_dualsense4unix.integrations import uhid_gamepad as ug
+
+    monkeypatch.setitem(ec.CONTAGEM, "varreduras", 7)
+    monkeypatch.setitem(ec.CONTAGEM, "varreduras_da_steam", 3)
+    monkeypatch.setitem(ug.CONTAGEM, "queda_lenta", 2)
+    daemon = SimpleNamespace(store=StateStore())
+    for _ in range(2):
+        cn._publicar_as_varreduras(daemon)
+    contas = {c: daemon.store.counter(c) for c in (
+        "escritor_cru.varreduras", "escritor_cru.varreduras_da_steam", "pad_usb.queda_lenta")}
+    assert contas == {
+        "escritor_cru.varreduras": 7, "escritor_cru.varreduras_da_steam": 3,
+        "pad_usb.queda_lenta": 2,
+    }
+
+
 def test_um_open_de_verdade_chega_aos_tres_fregueses(tmp_path: Path) -> None:
     """``inotify`` real num arquivo: um ``open`` só, e cada freguês varre uma vez a mais."""
     no = tmp_path / "hidraw9"

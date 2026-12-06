@@ -5,7 +5,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26499,
+      "piso": 26483,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -51,7 +51,7 @@
         "core/banco_do_udev.py": 15,
         "core/controller.py": 20,
         "core/ds_output_report.py": 29,
-        "core/escritor_cru.py": 202,
+        "core/escritor_cru.py": 186,
         "core/evdev_reader.py": 613,
         "core/external_leds.py": 151,
         "core/faixa_sintetica.py": 29,
