@@ -18,7 +18,6 @@ from hefesto_dualsense4unix.utils.logging_config import (
     guardar_o_registro_do_servico,
     ligar_a_pilha_da_queda_nativa,
 )
-from hefesto_dualsense4unix.utils.numero_do_ambiente import numero_do_ambiente
 from hefesto_dualsense4unix.utils.xdg_paths import fake_mode_enabled
 
 
@@ -113,13 +112,6 @@ def run_daemon(poll_hz: int | None = None) -> int:
     acquire_or_takeover(instancia)
     if instancia == "daemon":
         guardar_o_registro_do_servico()
-
-    nice_level = numero_do_ambiente("HEFESTO_DUALSENSE4UNIX_NICE", 5, piso=-20, teto=19)
-    try:
-        if nice_level > 0:
-            os.nice(nice_level)
-    except OSError:
-        logger.warning("daemon_nice_unavailable")
 
     controller = build_controller()
     config = montar_a_configuracao(poll_hz)

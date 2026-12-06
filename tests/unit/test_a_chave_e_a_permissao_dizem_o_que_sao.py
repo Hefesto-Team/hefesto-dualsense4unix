@@ -80,7 +80,6 @@ def _roda_o_main(monkeypatch: pytest.MonkeyPatch) -> int:
     from hefesto_dualsense4unix.daemon.subsystems import vigia_do_laco
     from hefesto_dualsense4unix.utils import migrate_legacy_paths, single_instance
 
-    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_NICE", "0")
     monkeypatch.setattr(migrate_legacy_paths, "migrate_legacy_paths", lambda: None)
     monkeypatch.setattr(single_instance, "acquire_or_takeover", lambda nome: None)
     monkeypatch.setattr(daemon_main, "build_controller", lambda: FakeController())

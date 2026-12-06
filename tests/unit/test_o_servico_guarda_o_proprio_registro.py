@@ -327,7 +327,6 @@ def _rodar_ate_o_controle(monkeypatch: pytest.MonkeyPatch, instancia: str) -> li
     def controle() -> Any:
         raise _ParouError
 
-    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_NICE", "0")
     monkeypatch.setattr(migrate_legacy_paths, "migrate_legacy_paths", lambda: None)
     monkeypatch.setattr(single_instance, "acquire_or_takeover", lambda nome: feitos.append(nome))
     monkeypatch.setattr(daemon_main, "single_instance_name", lambda: instancia)
