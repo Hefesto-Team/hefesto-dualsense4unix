@@ -1,15 +1,12 @@
 """O-PERFIL-IMPORTADO-DE-NOME-REPETIDO-GANHA-NOME-PROPRIO-01: o importado repetido ganha nome.
 
-O «Importar» do rodapé gravava o repetido como `<slug>-2.json` com o MESMO `name`: o resto do
-produto acha o perfil pelo slug do `name`, e a lista passava a ter dois «Corrida», um aberto no
-editor e o outro gravado. Agora o `name` muda junto («Corrida 2»), a gravação é a do `save_profile`
-e o importado vira o perfil aberto no editor. O gêmeo que já está no disco ganha nome próprio, uma
-vez, na primeira leitura do processo. O disco é o de verdade, no lar isolado da suíte; o último
-teste clica no «Importar» da aba publicada, no WebKit sob Xvfb, no relógio do piloto.
+O repetido ganha `name` próprio («Corrida 2»), grava pelo `save_profile` e abre no editor; o
+gêmeo antigo do disco se renomeia uma vez. O último clica, na 10 publicada sob Xvfb, no Importar
+e em «De um arquivo» do menu que ele abre:
+D-0512-OS-PERFIS-DA-COMUNIDADE-MORAM-NAS-RECEITAS-E-SE-BUSCAM-PELO-GESTO.
 
-MORDIDAS: voltar o `-N` só no nome do arquivo reprova o primeiro, o segundo e o da tela; tirar o
-aberto no editor reprova o primeiro e o da tela; tirar a renomeação do gêmeo da primeira leitura
-(`_maybe_seed_presets`) reprova o quarto.
+MORDIDAS: o `-N` só no nome do arquivo reprova o 1º, o 2º e o da tela; sem abrir no editor, o 1º
+e o da tela; sem a renomeação do gêmeo (`_maybe_seed_presets`), o 4º.
 """
 from __future__ import annotations
 
@@ -47,7 +44,11 @@ LE_A_LISTA = """
 })()
 """
 
-CLICA_NO_IMPORTAR = "(function(){ document.querySelector('.r-importar').click(); return 'ok'; })()"
+DE_UM_ARQUIVO = '#menu-importar [data-gesto="importar"]'
+ABRE_O_IMPORTAR = "(function(){ document.querySelector('.r-importar').click(); return 'ok'; })()"
+O_MENU_ABRIU = f"JSON.stringify(!!document.querySelector('{DE_UM_ARQUIVO}'))"
+CLICA_DE_UM_ARQUIVO = (f"(function(){{ document.querySelector('{DE_UM_ARQUIVO}').click(); "
+                       "return 'ok'; })()")
 
 
 class _Ponte:
@@ -159,8 +160,13 @@ def corrida(tmp_path_factory: pytest.TempPathFactory) -> SimpleNamespace:
             if FOTOGRAFAR is not None:
                 FOTOGRAFAR(piloto, "antes")
             fora.ponte.escolher_arquivo = lambda *_a, **_k: marcos["arquivo"]
+            piloto.ponte.rodar(ABRE_O_IMPORTAR)
+            return True
+        if "clicou" not in marcos:
+            if not marcos.le_ate(piloto, "menu", bool, js=O_MENU_ABRIU):
+                return True
             marcos["clicou"] = time.monotonic()
-            piloto.ponte.rodar(CLICA_NO_IMPORTAR)
+            piloto.ponte.rodar(CLICA_DE_UM_ARQUIVO)
             return True
         if not marcos.le_ate(piloto, "depois", lambda v: "Corrida 2" in v["nomes"]
                              and v["abertos"] == ["Corrida 2"]):
@@ -183,6 +189,7 @@ def test_o_botao_importar_da_tela_traz_o_nome_proprio_marcado_como_aberto(
         corrida: SimpleNamespace) -> None:
     """D-1911-O-IMPORTADO-DE-NOME-REPETIDO-GANHA-NOME-PROPRIO: na tela, «Corrida 2» e aberto."""
     m = corrida.marcos
+    assert m["lido"].get("menu"), "o Importar não abriu o menu com «De um arquivo»"
     assert "depois" in m["lido"], "o roteiro nunca leu a lista depois do clique"
     antes, depois = m["lido"]["antes"], m["lido"]["depois"]
     assert "Corrida" in antes["nomes"] and "Corrida 2" not in antes["nomes"], antes
