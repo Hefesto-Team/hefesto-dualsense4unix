@@ -921,8 +921,10 @@ class UhidDualSense:
             return False
         if self._adotar_o_herdado(features):
             return True
+        mac = self.mac
         retomado = _retomar_o_estacionado(self) or _o_gadget_da_graca(self)
-        if _esperar_o_kernel_soltar_o_endereco(self, esperar_o_kernel_s, retomado):
+        if (_esperar_o_kernel_soltar_o_endereco(self, esperar_o_kernel_s, retomado)
+                or self.mac != mac):
             features = self._features_com_mac_proprio()
             create_event = self._create2_event(self.blueprint["descriptor"])
         if _o_pad_em_usb(self, features, retomado):
@@ -2377,6 +2379,20 @@ class _MacsDosVpadsVivos:
         logger.warning("uhid_mac_sem_alternativa_livre", pedido=atual, player=pad.player)
         return atual or vpad_mac(pad.identity, pad.player)
 
+    def vestir_este(self, pad: UhidDualSense, mac: str) -> bool:
+        """Veste ``mac`` em `pad` no lugar do que ele veste; False = outro pad vivo o veste."""
+        import weakref
+
+        with self._lock:
+            dono = self._vestido_por.get(mac)
+            if dono is not None and dono() is not None and dono() is not pad:
+                return False
+            atual = self._de(pad)
+            if atual is not None and atual != mac:
+                del self._vestido_por[atual]
+            self._vestido_por[mac] = weakref.ref(pad)
+        return True
+
     def despir(self, pad: UhidDualSense) -> None:
         """Devolve o MAC que `pad` veste. Idempotente."""
         with self._lock:
@@ -3066,12 +3082,19 @@ def _o_gadget_da_graca(pad: UhidDualSense) -> _GadgetDoPad | None:
         return None
     if len(pad_usb._so_hex(pad.mac)) != 12:
         return None
-    nome = _nome_do_gadget_no_deposito(pad_usb.serial_do_pad(pad.mac, pad.player))
+    nome, mac_da_marca = _a_marca_do_jogador(pad)
+    if nome is None:
+        return None
     marca = sd_notify.tomar_herdado(nome)
     if marca is None:
         return None
     with contextlib.suppress(OSError):
         os.close(marca)
+    mac_de_antes = pad.mac
+    if mac_da_marca != mac_de_antes.lower() and not _MACS_DOS_VPADS_VIVOS.vestir_este(
+            pad, mac_da_marca):
+        sd_notify.soltar_descritor(nome)
+        return None
     pedido = _o_pedido_do_gadget(pad)
     gadget = (
         _a_resposta_do_broker(pad, pedido[0], _pedir_na_vez(PEDIR_O_PAD_USB, pedido))
@@ -3079,9 +3102,30 @@ def _o_gadget_da_graca(pad: UhidDualSense) -> _GadgetDoPad | None:
     )
     if gadget is None:
         sd_notify.soltar_descritor(nome)
+        _MACS_DOS_VPADS_VIVOS.vestir_este(pad, mac_de_antes)
         return None
-    logger.info("pad_usb_volta_da_graca", gadget=gadget.gadget, player=pad.player)
+    logger.info("pad_usb_volta_da_graca", gadget=gadget.gadget, player=pad.player,
+                veste_o_mac_da_marca=mac_da_marca != mac_de_antes.lower())
     return gadget
+
+
+def _a_marca_do_jogador(pad: UhidDualSense) -> tuple[str | None, str]:
+    """A marca herdada do gadget deste jogador e o MAC do serial da marca; a do MAC de agora vence.
+
+    O serial do gadget leva o MAC que o pad vestia quando o gadget nasceu, e o pad pode ter se
+    ancorado noutro aparelho depois (a identidade lembrada no boot, o aparelho que chegou): o
+    serviço que volta nasce com a identidade nova e outro MAC, e só o número do jogador no
+    serial acha a marca. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01.
+    """
+    exato = _nome_do_gadget_no_deposito(pad_usb.serial_do_pad(pad.mac, pad.player))
+    if exato in sd_notify.herdados_com_prefixo(exato):
+        return exato, pad.mac.lower()
+    prefixo = _nome_do_gadget_no_deposito(f"{pad_usb.SERIAL_PREFIXO}{pad.player:02d}-")
+    for nome in sd_notify.herdados_com_prefixo(prefixo):
+        digitos = nome[len(prefixo):]
+        if len(digitos) == 12 and not digitos.strip("0123456789abcdef"):
+            return nome, ":".join(digitos[i:i + 2] for i in range(0, 12, 2))
+    return None, ""
 
 
 def _pedir_o_gadget(pad: UhidDualSense) -> _GadgetDoPad | None:

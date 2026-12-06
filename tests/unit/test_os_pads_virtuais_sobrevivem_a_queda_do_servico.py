@@ -470,6 +470,41 @@ def test_o_gadget_do_servico_que_volta_e_o_mesmo_serial_da_graca(
         uhid.esperar_as_descidas(5.0)
 
 
+def test_o_servico_que_cai_depois_de_o_pad_mudar_de_dono_volta_no_mesmo_gadget(
+    systemd: _Systemd, monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    """A queda de 06/12/2026 (SIGSEGV, sem ``stop``): o P1 nasceu com a identidade lembrada e
+    depois se ancorou no aparelho que chegou; o serviço novo nasce já com a identidade do
+    aparelho, cujo MAC dá outro serial. A marca do depósito é a do serial com que o gadget
+    nasceu: o serviço novo pede esse serial e veste o MAC dele, e o jogo segue no mesmo
+    controle. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
+    from tests.unit.test_o_pad_nasce_no_mesmo_usb_do_som import EnsaioDoGadget
+
+    ensaio = EnsaioDoGadget(monkeypatch, tmp_path)
+    monkeypatch.setattr(uhid, "_enderecos_no_kernel", lambda: frozenset())
+    antes = ensaio.pad(player=1, identity="aa:bb:cc:00:00:0a")
+    assert antes.start() is True and antes._gadget is not None
+    serial = ensaio.pedidos[0][0]
+    mac_do_gadget = antes.mac
+    antes.ancorar_no_aparelho("aa:bb:cc:00:00:0b")
+    systemd.receber()
+    assert uhid._nome_do_gadget_no_deposito(serial) in systemd.deposito
+    antes._parar_o_fio_do_uhid()
+    uhid._MACS_DOS_VPADS_VIVOS.despir(antes)
+
+    systemd.entregar()
+    depois = ensaio.pad(player=1, identity="aa:bb:cc:00:00:0b")
+    try:
+        assert depois.start() is True
+        assert ensaio.pedidos[1][0] == serial, (
+            "o serviço que voltou pediu o serial da identidade nova: o jogo vê outro controle")
+        assert depois.mac == mac_do_gadget
+        assert ensaio.guardadas[0x09][1:7] == uhid._mac_to_report_bytes(mac_do_gadget)
+    finally:
+        depois.stop()
+        uhid.esperar_as_descidas(5.0)
+
+
 def _a_classe_do_uinput() -> type:
     """A classe `UInput` do python-evdev, que a vigia da suíte troca por uma fábrica que
     recusa: o herdado só a aloca em volta do fd (``__new__``), sem `UI_DEV_CREATE`."""

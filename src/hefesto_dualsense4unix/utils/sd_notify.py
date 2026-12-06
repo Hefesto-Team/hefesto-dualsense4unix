@@ -137,6 +137,12 @@ def tomar_herdado(nome: str | None) -> int | None:
         return _herdados.pop(nome, None)
 
 
+def herdados_com_prefixo(prefixo: str) -> list[str]:
+    """Os nomes herdados (ainda não tomados) que começam por ``prefixo``, em ordem."""
+    with _trava:
+        return sorted(nome for nome in _herdados if nome.startswith(prefixo))
+
+
 def fechar_os_herdados_que_sobraram() -> list[str]:
     """Fecha o herdado que nenhum controle tomou e o tira do depósito: o nó dele sai do kernel."""
     with _trava:
