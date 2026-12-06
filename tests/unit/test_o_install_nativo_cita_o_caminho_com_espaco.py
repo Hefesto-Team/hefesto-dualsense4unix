@@ -107,9 +107,13 @@ def _exec_do(atalho: Path) -> str:
     return linha[len("Exec="):]
 
 
+PORTAO_COM_A_STEAM_FECHADA = '#!/usr/bin/env bash\nshift\nexec "$@"\n'
+
+
 def _arvore(tmp_path: Path, pasta: str) -> Path:
-    """Uma árvore de mentira numa pasta difícil: os modelos e o renderizador de verdade, e um
-    gravador no lugar de cada executável que os atalhos e o guarda chamam."""
+    """Uma árvore de mentira numa pasta difícil: os modelos e o renderizador de verdade, um
+    gravador no lugar de cada executável que os atalhos e o guarda chamam, e o portão da Steam
+    viva (``scripts/steam_viva.sh``) que passa adiante, como com a Steam fechada."""
     arvore = tmp_path / pasta / "hefesto"
     for rel in (MENU, BANDEJA, GUARDA, "scripts/atalho_do_pacote.sh",
                 "assets/hefesto-steam-input-guard.path", "assets/hefesto-steam-input-guard.timer"):
@@ -123,6 +127,7 @@ def _arvore(tmp_path: Path, pasta: str) -> Path:
     for rel in ("run.sh", "scripts/disable_steam_input.sh", ".venv/bin/python"):
         (arvore / rel).write_text(GRAVADOR_SH, encoding="utf-8")
         (arvore / rel).chmod(0o755)
+    (arvore / "scripts/steam_viva.sh").write_text(PORTAO_COM_A_STEAM_FECHADA, encoding="utf-8")
     return arvore
 
 

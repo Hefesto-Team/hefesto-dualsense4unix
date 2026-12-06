@@ -44,7 +44,8 @@ class TestOSegundoPasso:
     def test_adiar_nao_pode_derrubar_o_guard(self, service: str) -> None:
         """O 3 de rotina é o que separa "adiei" de "quebrei": só ele passa sem ir para as falhas."""
         assert re.search(
-            r"^ExecStart=.* -- 3 /usr/bin/env python3 __SENTINELA__ --reparar$", service, re.M
+            r"^ExecStart=.* -- 3 /usr/bin/env bash __STEAM_VIVA__ --senao "
+            r"/usr/bin/env python3 __SENTINELA__ --reparar$", service, re.M
         )
 
     def test_roda_no_python3_do_sistema(self, execstarts: list[str]) -> None:

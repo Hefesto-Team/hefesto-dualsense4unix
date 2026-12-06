@@ -50,23 +50,23 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "src/hefesto_dualsense4unix/integrations/sentinela_do_wrapper.py",
         "`install.sh:4153` (`SENTINELA_PY`) substitui __SENTINELA__ na unit, cujo ExecStart é "
         "`python3 __SENTINELA__ --reparar` "
-        "(`__SENTINELA__` em `assets/hefesto-steam-input-guard.service:42`); o "
+        "(`__SENTINELA__` em `assets/hefesto-steam-input-guard.service:47`); o "
         "`scripts/doctor.sh:1723` (`check_sentinela_wrapper`, --censo) também o roda",
     ),
     "integrations/steam_input_ponte.py": (
         "scripts/disable_steam_input.sh",
         "integrations/steam_input_ponte.py",
         "roda como `python3 ${PONTE_PY} --ligar` em "
-        "`scripts/disable_steam_input.sh:212` (`ligar`) e "
-        "`scripts/disable_steam_input.sh:220` (`desligar`), e esse roteiro é "
+        "`scripts/disable_steam_input.sh:224` (`ligar`) e "
+        "`scripts/disable_steam_input.sh:232` (`desligar`), e esse roteiro é "
         "o ExecStart "
-        "de `assets/hefesto-steam-input-guard.service:27` (`__SCRIPT__`), que o "
+        "de `assets/hefesto-steam-input-guard.service:32` (`__SCRIPT__`), que o "
         "`install.sh:4152` (`__SCRIPT__`) troca pelo caminho dele",
     ),
     "integrations/steam_launch_options.py": (
         "install.sh",
         "src/hefesto_dualsense4unix/integrations/steam_launch_options.py",
-        "`install.sh:4184` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
+        "`install.sh:4185` (`LAUNCH_MIGRATE_PY`) o roda com `--migrate`; "
         "`uninstall.sh:1903` (`LAUNCH_STRIP_PY`) o roda para tirar o wrapper; "
         "`scripts/doctor.sh:1927` (`steam_launch_options`) o publica como cura",
     ),
@@ -83,7 +83,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "`install.sh:4140` (`OPCOES_POR_JOGO_PY`) substitui __OPCOES_POR_JOGO__ na unit, cujo "
         "ExecStart "
         "é `python3 __OPCOES_POR_JOGO__ --aplicar` "
-        "(`__OPCOES_POR_JOGO__` em `assets/hefesto-steam-input-guard.service:68`) — o mesmo "
+        "(`__OPCOES_POR_JOGO__` em `assets/hefesto-steam-input-guard.service:73`) — o mesmo "
         "caminho dos "
         "irmãos __SENTINELA__ e __PROTON_PIN__, que rodam na mesma unit",
     ),
@@ -100,7 +100,7 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/doctor.sh",
         "src/hefesto_dualsense4unix/integrations/exame_da_mesa.py",
         "`scripts/doctor.sh:3973` (`check_exame_da_mesa`) o roda — e o "
-        "`install.sh:4308` (`bash`) roda o doctor",
+        "`install.sh:4309` (`bash`) roda o doctor",
     ),
     "mods/por_dentro_da_caixa.py": (
         "src/hefesto_dualsense4unix/mods/supervisor.py",
@@ -564,6 +564,12 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
 }
 
 _PROMESSA_DE_AMBIENTE: dict[str, str] = {
+    "HEFESTO_STEAM_VIVA": (
+        "06/12/2026, fundo-10 — o Hefesto PÕE esta chave no ambiente do passo 3 do guarda da "
+        "Steam: o `scripts/steam_viva.sh --marcar` a exporta com a Steam viva, e o "
+        "`proton_pin.py --manter` (`MARCA_DA_STEAM_VIVA`) faz então só a parte dos lançadores, "
+        "sem perguntar de novo à Steam. Quem a liga é o portão da unidade, a cada partida."
+    ),
     "HEFESTO_JOGADOR": (
         "02/10/2026 — o Hefesto PÕE esta chave no ambiente do script que quem usa escolhe para um "
         "gesto do controle (OS-GESTOS-DO-CONTROLE-FAZEM-O-QUE-DIZEM-01): o script lê de qual"
@@ -689,6 +695,14 @@ _PROMESSA_DE_AMBIENTE: dict[str, str] = {
 }
 
 _MAO_FORA_DO_AMBIENTE: dict[str, tuple[str, str]] = {
+    "HEFESTO_STEAM_VIVA": (
+        "integrations/proton_pin.py::main",
+        "06/12/2026 — a mão é o portão da unidade do guarda: a linha do passo 3 em "
+        "`assets/hefesto-steam-input-guard.service` roda o `--manter` pelo "
+        "`scripts/steam_viva.sh --marcar`, que exporta a chave só com a Steam viva. Não há "
+        "`Environment=` a escrever: a chave nasce a cada partida, para o passo, e não para a "
+        "unidade.",
+    ),
     "HEFESTO_MOD_ID": (
         "mods/supervisor.py::Supervisor",
         "13/10/2026 — a mão é o supervisor das modificações: o `Supervisor._abrir` "
