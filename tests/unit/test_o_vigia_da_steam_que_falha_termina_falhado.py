@@ -279,10 +279,12 @@ def test_todo_passo_leva_o_seu_comando_pelo_passo_sem_o_menos() -> None:
         assert palavras[4] == "--", palavras
         assert not palavras[0].startswith("-")
         comandos.append(palavras[6:])
-    assert comandos[0] == ["/usr/bin/env", "bash", "__SCRIPT__", "--apply-quiet"]
-    assert comandos[1] == ["/usr/bin/env", "python3", "__SENTINELA__", "--reparar"]
-    assert comandos[2] == ["__PYTHON_DO_PINO__", "__PROTON_PIN__", "--manter"]
-    assert comandos[3] == ["/usr/bin/env", "python3", "__OPCOES_POR_JOGO__", "--aplicar"]
+    senao = ["/usr/bin/env", "bash", "__STEAM_VIVA__", "--senao"]
+    assert comandos[0] == [*senao, "/usr/bin/env", "bash", "__SCRIPT__", "--apply-quiet"]
+    assert comandos[1] == [*senao, "/usr/bin/env", "python3", "__SENTINELA__", "--reparar"]
+    assert comandos[2] == ["/usr/bin/env", "bash", "__STEAM_VIVA__", "--marcar",
+                           "__PYTHON_DO_PINO__", "__PROTON_PIN__", "--manter"]
+    assert comandos[3] == [*senao, "/usr/bin/env", "python3", "__OPCOES_POR_JOGO__", "--aplicar"]
 
 
 def _roda_a_partida(tmp_path: Path, saidas: list[int]) -> tuple[int, list[str], str]:

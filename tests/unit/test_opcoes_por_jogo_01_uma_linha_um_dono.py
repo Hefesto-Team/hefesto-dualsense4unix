@@ -194,7 +194,8 @@ def test_o_vigia_aplica_a_tabela_e_o_install_resolve_o_caminho() -> None:
     unidade = (RAIZ / "assets" / "hefesto-steam-input-guard.service").read_text(
         encoding="utf-8")
     assert re.search(
-        r"^ExecStart=.* -- 3 /usr/bin/env python3 __OPCOES_POR_JOGO__ --aplicar$",
+        r"^ExecStart=.* -- 3 /usr/bin/env bash __STEAM_VIVA__ --senao "
+        r"/usr/bin/env python3 __OPCOES_POR_JOGO__ --aplicar$",
         unidade,
         re.M,
     )

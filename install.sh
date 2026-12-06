@@ -4154,6 +4154,7 @@ else
         "__PYTHON_DO_PINO__=$(_palavras_para_a_unit "${PYTHON_DO_PINO[@]}")" \
         "__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")" \
         "__OPCOES_POR_JOGO__=$(_palavras_para_a_unit "${OPCOES_POR_JOGO_PY}")" \
+        "__STEAM_VIVA__=$(_palavras_para_a_unit "${ROOT_DIR}/scripts/steam_viva.sh")" \
        && [[ -s "${_guard_tmp}" ]]; then
         install -Dm644 "${_guard_tmp}" "${USER_UNIT_DIR}/hefesto-steam-input-guard.service" \
             2>/dev/null || _guard_ok=0

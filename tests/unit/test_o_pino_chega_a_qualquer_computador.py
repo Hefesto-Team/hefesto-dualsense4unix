@@ -631,8 +631,10 @@ class TestOVigiaTravaSozinho:
         """MORDIDA: tire a linha do `--manter` da unidade."""
         execs = self._execstarts()
         assert len(execs) == 5, execs
-        assert execs[2].endswith('-- "2 3 4 7" __PYTHON_DO_PINO__ __PROTON_PIN__ --manter'), execs
-        assert execs[3].endswith("-- 3 /usr/bin/env python3 __OPCOES_POR_JOGO__ --aplicar"), execs
+        assert execs[2].endswith('-- "2 3 4 7" /usr/bin/env bash __STEAM_VIVA__ --marcar '
+                                 '__PYTHON_DO_PINO__ __PROTON_PIN__ --manter'), execs
+        assert execs[3].endswith("-- 3 /usr/bin/env bash __STEAM_VIVA__ --senao "
+                                 "/usr/bin/env python3 __OPCOES_POR_JOGO__ --aplicar"), execs
 
     def test_o_install_substitui_o_placeholder(self) -> None:
         assert '"__PROTON_PIN__=$(_palavras_para_a_unit "${PROTON_PIN_PY}")"' in INSTALL
@@ -702,8 +704,8 @@ class TestOVigiaTravaSozinho:
         execs = [ln for ln in unidade.splitlines() if ln.startswith("ExecStart=")]
         assert len(execs) == esperado, execs
         assert any("disable_steam_input.sh" in e for e in execs) is (keep == 0), execs
-        assert any(e.endswith('-- "2 3 4 7" /x/.venv/bin/python /x/proton_pin.py --manter')
-                   for e in execs) is (no_pin == 0), execs
+        pino = "steam_viva.sh --marcar /x/.venv/bin/python /x/proton_pin.py --manter"
+        assert any(e.endswith(pino) for e in execs) is (no_pin == 0), execs
         assert any("sentinela_do_wrapper.py" in e for e in execs), execs
         assert any("opcoes_por_jogo.py --aplicar" in e for e in execs), execs
         assert not any(re.search(r"__[A-Z_]+__", e) for e in execs), execs

@@ -2907,6 +2907,9 @@ def _cmd_podar_as_copias(args: argparse.Namespace) -> int:
     return 0
 
 
+MARCA_DA_STEAM_VIVA = "HEFESTO_STEAM_VIVA"
+
+
 def _cmd_manter(args: argparse.Namespace) -> int:
     """O vigia da Steam: atualiza o Proton, trava todo jogo, fixa os lançadores, apaga as sobras."""
     conf = _conf_ou_rc(args)
@@ -2914,7 +2917,11 @@ def _cmd_manter(args: argparse.Namespace) -> int:
         return conf
     quieto = escreve_no_diario()
     _atualizar_o_proton(conf, args, "manter", forcar=False, quieto=quieto)
-    rc = _manter_a_steam(conf, args, quieto=quieto)
+    if os.environ.get(MARCA_DA_STEAM_VIVA) == "1":
+        print("[proton-pin] manter: a Steam está viva — a parte da Steam espera a saída da Steam")
+        rc = 3
+    else:
+        rc = _manter_a_steam(conf, args, quieto=quieto)
     _manter_os_lancadores(conf, args, "manter", quieto=quieto)
     if rc == 0:
         _apagar_e_dizer("manter")
