@@ -2,10 +2,10 @@
   "_LEIA": "O PISO DAS CATRACAS. Não se edita à mão: `--aceitar` desce, `--forcar-piso «razão»` sobe com razão e data.",
   "medidas": {
     "docstring-longa": {
-      "data": "2026-12-05",
+      "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26526,
+      "piso": 26499,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -72,14 +72,13 @@
         "core/trigger_effects.py": 67,
         "core/virtual_motion.py": 81,
         "daemon/battery_journal.py": 89,
-        "daemon/connection.py": 125,
+        "daemon/connection.py": 122,
         "daemon/ipc_handlers.py": 533,
         "daemon/launch_env.py": 362,
         "daemon/lifecycle.py": 762,
         "daemon/main.py": 16,
         "daemon/protocols.py": 18,
         "daemon/sensor_hub.py": 127,
-        "daemon/servidor_dsu.py": 24,
         "daemon/state_store.py": 26,
         "daemon/subsystems/__init__.py": 22,
         "daemon/subsystems/alto_falante.py": 211,

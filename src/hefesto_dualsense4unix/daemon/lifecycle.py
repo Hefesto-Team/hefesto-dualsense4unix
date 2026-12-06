@@ -4906,9 +4906,7 @@ class Daemon:
         return await loop.run_in_executor(self._executor, fn, *args)
 
     async def _run_fundo(self, fn: Callable[..., Any], *args: Any) -> Any:
-        """Como `_run_blocking`, no pool `hefesto-fundo` das sondas (quem segura o hidraw, o sinal
-        de jogo, a Steam): o `connect` e a escrita no controle nunca esperam a sonda
-        (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01)."""
+        """Como `_run_blocking`, no pool `hefesto-fundo`: a entrada nunca espera uma sonda."""
         if self._executor_de_fundo is None:
             if self._is_stopping():
                 raise RuntimeError("o serviço está parando")
@@ -5430,13 +5428,8 @@ def _pool_de_fundo() -> PoolQueDizQuem:
 
 
 class CuraDoEvdev:
-    """O leitor de evdev preso num nó velho se cura só depois do evento «`/dev/input` mudou».
-
-    O tique nunca espera a cura: o ouvinte do dono do evento a agenda no pool da entrada, uma só
-    em voo, e o evento que chega no meio da cura pede mais uma. Sem dono armado (kernel sem
-    ``inotify``), o relógio de ``EVDEV_WATCHDOG_SEC`` é a rede, também sem ``await`` no tique
-    (O-POOL-DA-ENTRADA-SO-LEVA-ENTRADA-01).
-    """
+    """O leitor de evdev preso num nó velho se cura depois do evento «`/dev/input` mudou», uma
+    cura em voo e sem ``await`` no tique; sem ``inotify``, a rede é ``EVDEV_WATCHDOG_SEC``."""
 
     def __init__(self, daemon: Any, passos: PassosDoLaco) -> None:
         self._daemon = daemon

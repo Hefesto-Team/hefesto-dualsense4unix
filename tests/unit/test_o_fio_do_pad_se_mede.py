@@ -142,7 +142,7 @@ def test_as_marcas_do_pad_sao_as_do_produto(tmp_path: Path) -> None:
     assert m.MARCA_DO_SERIAL == SERIAL_PREFIXO
     casos = (
         ("event3", "hefesto-vpad/0", "", "Motion Sensors"),
-        ("event4", "", "02:fe:aa:00:00:01", "DualSense Motion Sensors"),
+        ("event4", "", "02:fe:00:00:00:01", "DualSense Motion Sensors"),
         ("event5", "usb-0000:00:14.0-1/input0", "aa:bb:cc:00:00:01", "Motion Sensors"),
         ("event6", "hefesto-vpad/1", "", "DualSense Wireless Controller"),
     )
