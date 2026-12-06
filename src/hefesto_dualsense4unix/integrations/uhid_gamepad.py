@@ -964,6 +964,11 @@ class UhidDualSense:
         OS-PADS-VIRTUAIS-SOBREVIVEM-A-QUEDA-DO-SERVICO-01.
         """
         nome = _nome_do_uhid_no_deposito(self)
+        if nome not in sd_notify.herdados_com_prefixo(nome):
+            antigos = sd_notify.herdados_com_prefixo(_nome_do_uhid_no_deposito(self, ""))
+            mac = _o_mac_do_nome(antigos[0]) if antigos else ""
+            if mac and _MACS_DOS_VPADS_VIVOS.vestir_este(self, mac):
+                nome, features = antigos[0], self._features_com_mac_proprio()
         fd = sd_notify.tomar_herdado(nome)
         if fd is None:
             return False
@@ -3122,9 +3127,9 @@ def _a_marca_do_jogador(pad: UhidDualSense) -> tuple[str | None, str]:
         return exato, pad.mac.lower()
     prefixo = _nome_do_gadget_no_deposito(f"{pad_usb.SERIAL_PREFIXO}{pad.player:02d}-")
     for nome in sd_notify.herdados_com_prefixo(prefixo):
-        digitos = nome[len(prefixo):]
-        if len(digitos) == 12 and not digitos.strip("0123456789abcdef"):
-            return nome, ":".join(digitos[i:i + 2] for i in range(0, 12, 2))
+        mac = _o_mac_do_nome(nome)
+        if mac and len(nome) == len(prefixo) + 12:
+            return nome, mac
     return None, ""
 
 
@@ -3991,11 +3996,20 @@ def _report_neutro(pad: UhidDualSense) -> bytes:
     return bytes([_INPUT_REPORT_USB]) + bytes(body)
 
 
-def _nome_do_uhid_no_deposito(pad: UhidDualSense) -> str:
-    """O ``FDNAME`` do nó uhid do pad: a roupa e o MAC que ele veste (o kernel guarda os dois)."""
+def _nome_do_uhid_no_deposito(pad: UhidDualSense, mac: str | None = None) -> str:
+    """O ``FDNAME`` do nó uhid do pad: a roupa, o jogador e o MAC que ele veste (o kernel guarda
+    a roupa e o MAC); ``mac=""`` dá o prefixo do jogador, que acha o nó de um MAC antigo."""
+    digitos = re.sub(r"[^0-9a-f]", "", (pad.mac if mac is None else mac).lower())
     return sd_notify.nome_no_deposito(
-        "hefesto-uhid", f"{pad.product:04x}", re.sub(r"[^0-9a-f]", "", pad.mac.lower())
-    )
+        "hefesto-uhid", f"{pad.product:04x}", f"{pad.player:02d}", digitos)
+
+
+def _o_mac_do_nome(nome: str) -> str:
+    """O MAC dos 12 hex do fim de um ``FDNAME`` do depósito; vazio sem eles."""
+    digitos = nome.rsplit("-", 1)[-1]
+    if len(digitos) != 12 or digitos.strip("0123456789abcdef"):
+        return ""
+    return ":".join(digitos[i:i + 2] for i in range(0, 12, 2))
 
 
 def _desfazer_o_fd(

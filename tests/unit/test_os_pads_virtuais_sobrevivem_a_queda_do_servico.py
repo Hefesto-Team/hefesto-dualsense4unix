@@ -229,6 +229,31 @@ def test_o_servico_que_volta_readota_os_quatro_nos_sem_criar_de_novo(
             pad.stop()
 
 
+def test_o_no_uhid_de_quem_mudou_de_dono_volta_pelo_numero_do_jogador(
+    systemd: _Systemd, no_uhid: _Uhid
+) -> None:
+    """O par do gadget no uhid: o P2 nasceu com uma identidade e o serviço novo nasce com outra
+    (outro MAC); o nó guardado se acha pelo número do jogador e o pad veste o MAC dele, sem
+    ``UHID_CREATE2``. O-PAD-VOLTA-DA-GRACA-PELA-MARCA-DO-JOGADOR-01."""
+    antes = _pad(2)
+    assert antes.start() is True
+    mac_do_no = antes.mac
+    systemd.receber()
+    _cair(antes)
+
+    systemd.entregar()
+    depois = UhidDualSense(player=2, blueprint=_blueprint())
+    depois.identity = "aa:bb:cc:00:00:0b"
+    depois._sem_gadget = True
+    try:
+        assert depois.start() is True
+        assert no_uhid.aberturas == 1, "o serviço que voltou recriou o device com outro MAC"
+        assert depois.mac == mac_do_no
+        assert depois._features[0x09][1:7] == uhid._mac_to_report_bytes(mac_do_no)
+    finally:
+        depois.stop()
+
+
 def test_o_herdado_de_um_controle_que_nao_voltou_se_fecha(
     systemd: _Systemd, no_uhid: _Uhid
 ) -> None:
