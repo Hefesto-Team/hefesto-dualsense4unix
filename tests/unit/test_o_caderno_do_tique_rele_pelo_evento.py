@@ -4,7 +4,8 @@ Medido em 06/12/2026 (fundo-12): o fio `hefesto-caderno-do-tique` a 30,6 trocas/
 da luz a cada 0,5 s e a receita do tato a cada 1 s, com duas cópias profundas do perfil por segundo.
 
 MORDIDAS: o caderno sem a ficha das pastas relê no período; a porta da luz sem `muda_com` volta ao
-período; o `perfil_em_disco` com a cópia de volta copia a cada leitura.
+período; o `perfil_em_disco` com a cópia de volta copia a cada leitura; o `_vence` sem a rede (com o
+fio acordando no teto de 0,25 s) relê no período.
 """
 from __future__ import annotations
 
@@ -75,6 +76,7 @@ def test_a_porta_da_pasta_rele_na_geracao_nova_e_na_rede(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(ct, "REDE_DA_PORTA_PELO_EVENTO_S", 1.0)
+    monkeypatch.setattr(ct, "TETO_DA_ESPERA_S", 0.25)
     pasta = tmp_path / "perfis"
     pasta.mkdir()
     lidas = _porta(caderno, pasta)

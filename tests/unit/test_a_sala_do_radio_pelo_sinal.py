@@ -9,6 +9,7 @@ mudar; o Wi-Fi de volta aos 10 s relê dentro do minuto; a linha sem as subparte
 """
 from __future__ import annotations
 
+import inspect
 import time
 import types
 from pathlib import Path
@@ -109,6 +110,10 @@ def test_o_wifi_e_as_quedas_na_rede_de_um_minuto(
     _cem_tiques(relogio, lambda: (ler("wifi"), ler("wifi-quedas")))
     assert lidas == ["wifi", "wifi-quedas"]
     assert a08.REDE_DO_WIFI_S == 60.0
+    fonte = inspect.getsource(a08.cena_do_radio)
+    assert '"wifi", _ler_o_wifi, REDE_DO_WIFI_S' in fonte, "o Wi-Fi da cena saiu da rede de 60 s"
+    assert "_ler_as_quedas,\n" in fonte and fonte.count("REDE_DO_WIFI_S") == 2, (
+        "as quedas da cena saíram da rede de 60 s")
 
 
 def test_a_linha_do_08_lento_diz_as_subpartes_do_radio() -> None:
