@@ -702,11 +702,8 @@ def reler_o_som_na_proxima_pintura() -> None:
 
 def _camada_1(entradas: tuple[tuple[str, int | None], ...],
               na_mesa: tuple[str, ...], avisos: int | None = None) -> dict[str, Any]:
-    """O cache da camada 1, renovado em THREAD só quando algo pede.
-
-    Pede a abertura (e a poda da mesa), o gesto de som e a contagem nova dos `avisos` do servidor
-    (:func:`avisos_do_som`); sem `avisos` (daemon velho), só os dois primeiros. Relógio não há.
-    """
+    """O cache da camada 1, renovado em THREAD na abertura, na poda, no gesto de som e nos
+    `avisos` novos do servidor (:func:`avisos_do_som`). Relógio não há."""
     import time
 
     if not na_mesa or _CAMADA_1_EM_VOO[0]:

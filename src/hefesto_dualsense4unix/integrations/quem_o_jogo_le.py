@@ -432,13 +432,8 @@ def _pids_da_raiz(raiz: str) -> list[int]:
 
 
 class _MemoriaDosPads:
-    """A última varredura dos pads virtuais, refeita só depois do evento.
-
-    Varre de novo quando o conjunto de nós muda, o ``inotify`` diz que alguém abriu ou fechou um
-    deles, a anterior estourou o orçamento ou um segurador guardado saiu do ``/proc``. O vigia é
-    desta memória (o ``mexeram`` esvazia o descritor); sem o pacote (o ``python3 -I`` do
-    ``--ha-jogo``) ou sem ``inotify``, varre sempre.
-    """
+    """A última varredura dos pads virtuais, refeita no nó que muda, abre, fecha ou perde o
+    segurador, e na que estourou o orçamento; sem ``inotify`` (ou sem o pacote), varre sempre."""
 
     def __init__(self) -> None:
         self._trava = threading.Lock()

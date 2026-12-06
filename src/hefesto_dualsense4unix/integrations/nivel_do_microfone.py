@@ -263,11 +263,8 @@ class NivelDoMicrofone:
         self._picos_avisados_em = float("-inf")
 
     def ao_mudar(self, aviso: Callable[[], object]) -> Callable[[], None]:
-        """``aviso()`` toca no fio do medidor quando o «captando» de alguém troca.
-
-        Com :meth:`avisar_os_picos` pedido, toca também com o dado novo, no máximo uma vez por
-        período. Devolve quem desfaz.
-        """
+        """``aviso()`` toca no fio do medidor na troca do «captando» (e nos picos pedidos por
+        :meth:`avisar_os_picos`). Devolve quem desfaz."""
         with self._lock:
             self._avisos.append(aviso)
 

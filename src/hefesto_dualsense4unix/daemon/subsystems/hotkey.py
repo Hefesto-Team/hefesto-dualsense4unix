@@ -994,13 +994,8 @@ def _fonte_esta_muda(fonte: str) -> bool | None:
 
 
 async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
-    """Relê o canal de cada controle na subida e quando algo muda.
-
-    Acorda pelo retrato do som (fontes e padrão), pela mesa que muda (conexão e desconexão) e
-    pela conferência do ar que `_conferir_no_prazo` armou. `CANAL_TTL_S` é só a rede do aviso
-    perdido: cada releitura são dois pedidos ao pool por controle, e a 2 s eram o ruído do
-    `pool_lento`.
-    """
+    """Relê o canal de cada controle na subida, no retrato do som, na mesa que muda e na
+    conferência armada; `CANAL_TTL_S` é só a rede do aviso perdido."""
     from hefesto_dualsense4unix.integrations.alto_falante_bt import saida_muda_do_controle
 
     sino = asyncio.Event()
@@ -2287,10 +2282,8 @@ def _armar_a_conferencia(daemon: Any, hora: float | None) -> None:
 
 
 async def _conferir_no_prazo(daemon: Any, uniqs: list[str]) -> list[str]:
-    """A conferência de quem saiu do ar, no máximo uma vez por `CONFERE_O_AR_S`.
-
-    A pulada, e a falta que ainda pede a segunda leitura, armam a hora da próxima.
-    """
+    """A conferência do ar, no máximo uma por `CONFERE_O_AR_S`; a pulada e a falta pendente
+    armam a próxima."""
     agora = asyncio.get_running_loop().time()
     conferido = getattr(daemon, "_canal_conferido_em", None)
     if isinstance(conferido, float) and agora - conferido < CONFERE_O_AR_S:

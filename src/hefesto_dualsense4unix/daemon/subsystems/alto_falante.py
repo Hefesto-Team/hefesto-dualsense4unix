@@ -2148,11 +2148,8 @@ class AltoFalanteSubsystem:
             return True
 
     def haptica_no_ar(self, uniq: str) -> bool:
-        """Há háptica chegando a ESTE controle agora? LEITURA pura, nunca levanta.
-
-        A pergunta marca quem olha: a primeira depois de :data:`OLHAR_S` sem pergunta acorda a
-        volta, que sobe o ouvido da placa (a resposta certa chega na leitura seguinte).
-        """
+        """Há háptica chegando a ESTE controle agora? Leitura pura; a primeira pergunta depois
+        de :data:`OLHAR_S` acorda a volta, que sobe o ouvido da placa."""
         agora = time.monotonic()
         olhado, self._olhado_em = self._olhado_em, agora
         if olhado is None or agora - olhado >= OLHAR_S:
@@ -2656,10 +2653,7 @@ class AltoFalanteSubsystem:
         return tem_assinante(getattr(self._daemon, "bus", None), EventTopic.JOGO_HAPTICA)
 
     def _so_com_o_jogo_no_endpoint(self, ouvir: dict[str, str]) -> dict[str, str]:
-        """Os ouvidos que a volta quer: só com leitor e com fluxo no endpoint do controle.
-
-        Na dúvida do retrato (``None``), vale o fluxo.
-        """
+        """Os ouvidos com leitor e com fluxo no endpoint (na dúvida do retrato, vale o fluxo)."""
         from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
 
         if not ouvir or not self._alguem_le_a_haptica():
@@ -2952,6 +2946,7 @@ class AltoFalanteSubsystem:
                 )
             )
         except Exception:
+            logger.debug("som_assinatura_ilegivel", exc_info=True)
             return None
         return (
             RETRATO.marca(_O_QUE_A_VOLTA_OUVE),
@@ -3018,10 +3013,7 @@ class AltoFalanteSubsystem:
     def _esperar_a_mesa_do_som(self, gerenciador: Any) -> bool:
         """Espera o evento que muda o som, ou o menor prazo declarado. True = parar.
 
-        Quem muda o som acorda a volta: o pedido (controle, fonte, tela, sinal), as saídas e a
-        saída padrão no retrato, o fluxo de um nó do rádio, a placa que nasce. O
-        :data:`RECONCILIA_S` é só a rede para evento perdido; a volta acordada pela rede sem nada
-        mudado (:meth:`_assinatura_da_volta`) é pulada.
+        :data:`RECONCILIA_S` é a rede do evento perdido; a volta da rede sem mudança é pulada.
         """
         from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
