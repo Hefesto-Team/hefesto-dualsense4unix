@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from hefesto_dualsense4unix.core.events import EventBus
+from hefesto_dualsense4unix.core.events import EventBus, EventTopic
 from hefesto_dualsense4unix.integrations import leitor_do_estado as leitor
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
@@ -178,7 +178,9 @@ def test_a_extensao_assinante_recebe_o_valor_pela_porta(lar, curto, monkeypatch)
         async def escritor(metodo: str, pedido: dict[str, Any]) -> Any:
             return {"status": "ok"}
 
-        porta = Porta(curto / "mods.sock", EventBus(), escritor=escritor,
+        barramento = EventBus()
+        barramento.publish(EventTopic.JOGO_IDENTIDADE, {"chave": "steam_app_1"})
+        porta = Porta(curto / "mods.sock", barramento, escritor=escritor,
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: None,
                       apelidos=ApelidosQueLembram())
         await porta.iniciar()
