@@ -132,18 +132,28 @@ def test_a_janela_parada_guarda_o_pedido_para_a_volta(pedidos: list[str]) -> Non
 
 
 def test_o_evento_com_um_pedido_no_ar_pede_de_novo_quando_ele_volta(
-        pedidos: list[str]) -> None:
-    """O evento que chega com um pedido no ar se guarda, e o pedido que volta (no laço do GTK, que
-    é quem marca o sujo) pede de novo uma vez. A mordida: sem o «de novo», o nó novo se perde."""
+        pedidos: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    """O evento que chega com um pedido no ar se guarda, e o pedido que volta pede de novo uma vez
+    (o «no ar» e o «sujo» andam sob uma trava só). A mordida: sem o «de novo», o nó se perde."""
     piloto = _piloto()
     piloto._externos_no_ar = True
     piloto._pedir_os_externos("hotplug")
     assert pedidos == [] and piloto._externos_sujos
-    piloto._os_externos_voltaram()
-    assert pedidos == ["controller.list"], "o evento guardado não pediu quando o outro voltou"
+    piloto._externos_no_ar = False
+
+    def no_meio(metodo: str, timeout: float | None = None, **_params: Any) -> Any:
+        pedidos.append(metodo)
+        if len(pedidos) == 1:
+            piloto._pedir_os_externos("hotplug")
+        return {"external": []}
+
+    monkeypatch.setattr(hv.ponte, "resultado", no_meio)
+    piloto._pedir_os_externos("aba")
+    assert pedidos == ["controller.list"] and not piloto._externos_no_ar
     _rodar_o_laco(0.1)
-    assert not piloto._externos_no_ar, "o pedido que voltou ficou marcado no ar"
-    assert pedidos == ["controller.list"], "o pedido que voltou sem evento guardado pediu de novo"
+    assert pedidos == ["controller.list"] * 2, "o evento guardado não pediu quando o outro voltou"
+    _rodar_o_laco(0.1)
+    assert len(pedidos) == 2, "o pedido que voltou sem evento guardado pediu de novo"
 
 
 def _paginas_que_leem_os_externos() -> set[str]:
