@@ -15,6 +15,7 @@ import socket
 import stat
 import struct
 import sys
+import threading
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -430,6 +431,50 @@ def _pids_da_raiz(raiz: str) -> list[int]:
     return [int(nome) for nome in nomes if nome.isdigit()]
 
 
+class _MemoriaDosPads:
+    """A última varredura dos pads virtuais, refeita só depois do evento.
+
+    Varre de novo quando o conjunto de nós muda, o ``inotify`` diz que alguém abriu ou fechou um
+    deles, a anterior estourou o orçamento ou um segurador guardado saiu do ``/proc``. O vigia é
+    desta memória (o ``mexeram`` esvazia o descritor); sem o pacote (o ``python3 -I`` do
+    ``--ha-jogo``) ou sem ``inotify``, varre sempre.
+    """
+
+    def __init__(self) -> None:
+        self._trava = threading.Lock()
+        self._vigia: object = None
+        self._chave: tuple[str, frozenset[tuple[int, str]]] | None = None
+        self._achados: list[Segurador] = []
+
+    def _mexeram(self, alvos: dict[int, str]) -> bool:
+        if self._vigia is None:
+            try:
+                from hefesto_dualsense4unix.integrations.quem_segura_o_pad import VigiaDosNos
+            except ImportError:
+                self._vigia = False
+            else:
+                self._vigia = VigiaDosNos()
+        mexeram = getattr(self._vigia, "mexeram", None)
+        return True if mexeram is None else bool(mexeram(alvos))
+
+    def varrer(self, alvos: dict[int, str], raiz_proc: str) -> tuple[list[Segurador], bool]:
+        with self._trava:
+            chave = (raiz_proc, frozenset(alvos.items()))
+            mexeram = self._mexeram(alvos)
+            saiu = any(
+                not os.path.isdir(os.path.join(raiz_proc, str(s.pid))) for s in self._achados
+            )
+            if chave == self._chave and not mexeram and not saiu:
+                return list(self._achados), True
+            achados, inteira = _varrer(alvos, raiz_proc, False)
+            self._achados = achados
+            self._chave = chave if inteira else None
+            return list(achados), inteira
+
+
+_MEMORIA = _MemoriaDosPads()
+
+
 def ha_jogo_aberto(
     raiz_proc: str | None = None,
     raiz_sys: str | None = None,
@@ -441,8 +486,10 @@ def ha_jogo_aberto(
     """Há jogo: a assinatura de jogo no ambiente, ou quem segura um pad virtual e conta como jogo.
 
     «Não sei» é jogo: a raiz do ``/proc`` que não se lê e a varredura que estoura o orçamento.
-    Com ``levanta_na_duvida``, o «não sei» levanta ``NaoSeiError``.
+    Com ``levanta_na_duvida``, o «não sei» levanta ``NaoSeiError``. Sem raiz explícita, a
+    varredura dos pads sai da memória (:class:`_MemoriaDosPads`).
     """
+    memoria = raiz_proc is None and raiz_sys is None and raiz_dev is None
     raiz = raiz_dos_processos() if raiz_proc is None else raiz_proc
     eu = os.getpid() if meu_pid is None else meu_pid
     try:
@@ -454,7 +501,7 @@ def ha_jogo_aberto(
     candidatos = {pid for pid in pids if _assinatura_de_jogo(raiz, pid)}
     alvos = nos_dos_pads_virtuais(raiz_sys, raiz_dev)
     if alvos:
-        achados, inteira = _varrer(alvos, raiz, False)
+        achados, inteira = _MEMORIA.varrer(alvos, raiz) if memoria else _varrer(alvos, raiz, False)
         if not inteira:
             if levanta_na_duvida:
                 raise NaoSeiError("a varredura dos pads virtuais estourou o orçamento")

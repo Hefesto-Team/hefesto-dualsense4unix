@@ -1090,6 +1090,16 @@ class SinkVirtualPipeWire:
         for argv in _enquanto_o_servidor_atende(argv_das_rotas(self.nome, rota)):
             self._subir_o_fio(argv)
 
+    def caixa_de_pe(self) -> bool:
+        """A caixa separada que este nó subiu segue viva (ou não há caixa)?"""
+        caixa = self._caixa
+        return caixa is None or bool(caixa.viva())
+
+    def prazo(self) -> float | None:
+        """Quando a caixa recusada pode tentar de novo (:data:`RECUSA_DA_CAIXA_S`), ou ``None``."""
+        recusada = self._caixa_recusada_em
+        return None if recusada is None else recusada + RECUSA_DA_CAIXA_S
+
     def _descer_a_caixa(self) -> None:
         caixa, self._caixa = self._caixa, None
         if caixa is None:
