@@ -1741,7 +1741,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 > |---|---|---|
 > | lê o byte 53 do report cru do físico | `core/physical_report_reader.py:327` (`extract_jack_status`), offset (`JACK_STATUS_OFFSET`) em `:54` | **ALTA** — lido no código |
 > | entrega ao vpad na borda | `core/physical_report_reader.py:955-990` (`_observe_jack`) | **ALTA** |
-> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1366` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:291` | **ALTA** |
+> | o vpad espelha, mascarado nos três bits conhecidos | `integrations/uhid_gamepad.py:1372` (`forward_jack`), com `_STATUS1_BITS_CONHECIDOS = 0x07` em `:297` | **ALTA** |
 > | o byte sai no report do vpad | `integrations/uhid_gamepad.py:1352 (`_STATUS1_OFFSET`)`, offset `_STATUS1_OFFSET = 53` em `:294 (`_STATUS1_OFFSET`)` | **ALTA** |
 >
 > **(2) A conclusão estava INVERTIDA — e este é o erro mais perigoso dos
@@ -1749,7 +1749,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 > são de **detecção**: `HP_DETECT` **ligado** significa *"há fone"*. Com o byte
 > em `0x00`, o vpad não anunciava *"fone e microfone sempre plugados"* —
 > anunciava **"nada plugado"**, que é o oposto. O código diz isso com todas as
-> letras em `integrations/uhid_gamepad.py:234-236`: *"O valor neutro do byte
+> letras em `integrations/uhid_gamepad.py:240-242`: *"O valor neutro do byte
 > 53: nada plugado, nada mudo (...) é honesto, porque 'não sei' e 'não há'
 > levam o jogo à mesma decisão (usar o alto-falante do controle)"*.
 >
@@ -1780,7 +1780,7 @@ ATENÇÃO: **O gamepad virtual deste projeto nunca escreve o byte 53** — ele s
 >
 > A escala **não é percentual**: são **11 níveis** (5, 15, ..., 95, 100) num
 > nibble. E este byte também é espelhado ao vpad desde 09/08
-> (`integrations/uhid_gamepad.py:1377` `forward_battery`, saindo em `:1377 (`forward_battery`)`,
+> (`integrations/uhid_gamepad.py:1383` `forward_battery`, saindo em `:1377 (`forward_battery`)`,
 > offset `_STATUS_OFFSET = 52` em `:254`) — a mesma leva do byte 53.
 >
 > **Grau: FONTE DESTA MÁQUINA** — o `switch` de `charging_status` dentro de

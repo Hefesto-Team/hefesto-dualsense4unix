@@ -158,6 +158,12 @@ _MAX_EVENTS_PER_PUMP = 64
 
 _UHID_FIO_ACORDA_S = 1.0
 
+_FIO_NO_TIQUE_S = 0.005
+
+_QUEDA_LENTA_MS = 17.0
+
+CONTAGEM: dict[str, int] = {"queda_lenta": 0}
+
 _ANEL_DE_VIBRACAO_MAX = 8
 
 RAMO_V1 = "v1"
@@ -2074,8 +2080,17 @@ class UhidDualSense:
                         logger.warning("uhid_evento_falhou", err=str(exc),
                                        player=self.player)
 
-    def _parar_o_fio_do_uhid(self) -> None:
-        """Acorda o fio, espera ele sair e fecha o despertador. Idempotente."""
+    def _acordar_o_fio_do_uhid(self) -> None:
+        """Pede ao fio que saia, sem esperar por ele: o `_parar_o_fio_do_uhid` fecha depois."""
+        if self._pare_o_fio is not None:
+            self._pare_o_fio.set()
+        despertador: tuple[int, int] | None = self.__dict__.get("_despertador")
+        if despertador is not None:
+            with contextlib.suppress(OSError):
+                os.write(despertador[1], b"x")
+
+    def _parar_o_fio_do_uhid(self, espera_s: float = _UHID_FIO_ACORDA_S + 0.5) -> None:
+        """Acorda o fio, espera ele sair (até ``espera_s``) e fecha o despertador. Idempotente."""
         fio = self._fio_do_uhid
         if fio is None:
             return
@@ -2086,7 +2101,7 @@ class UhidDualSense:
             with contextlib.suppress(OSError):
                 os.write(despertador[1], b"x")
         if fio is not threading.current_thread():
-            fio.join(timeout=_UHID_FIO_ACORDA_S + 0.5)
+            fio.join(timeout=espera_s)
             if fio.is_alive():
                 logger.warning("uhid_fio_nao_saiu", player=self.player)
         if self._fio_do_uhid is fio:
@@ -3309,24 +3324,62 @@ def _fio_do_gadget(pad: UhidDualSense) -> Callable[[int, int, threading.Event], 
     return atender_e_fechar
 
 
+def _o_fio_do_gadget_ainda_sai(pad: UhidDualSense) -> bool:
+    """Acorda o fio do gadget que caiu e diz se ele ainda não saiu; o tique não o espera.
+
+    O repasse chama o `pump_ff` com a trava da entrada na mão: a espera aqui é de
+    ``_FIO_NO_TIQUE_S``, e o fio que demora mais se confere no tique seguinte. Vencido o prazo
+    do `join` de antes (``_UHID_FIO_ACORDA_S + 0.5``), a descida segue sem ele.
+    """
+    fio = pad._fio_do_uhid
+    if fio is None or fio is threading.current_thread() or not fio.is_alive():
+        pad.__dict__.pop("_fio_acordado_em", None)
+        return False
+    agora = time.monotonic()
+    desde = pad.__dict__.setdefault("_fio_acordado_em", agora)
+    if desde == agora:
+        pad._acordar_o_fio_do_uhid()
+        fio.join(timeout=_FIO_NO_TIQUE_S)
+        if not fio.is_alive():
+            pad.__dict__.pop("_fio_acordado_em", None)
+            return False
+        return True
+    if agora - desde < _UHID_FIO_ACORDA_S + 0.5:
+        return True
+    pad.__dict__.pop("_fio_acordado_em", None)
+    pad._parar_o_fio_do_uhid(espera_s=0.0)
+    return False
+
+
+def _descer_ao_uhid(pad: UhidDualSense) -> None:
+    """O pad cujo gadget caiu (ou não enumerou) renasce no uhid; a descida se cronometra."""
+    comeco = time.monotonic()
+    motivo = "nao_enumerou" if pad._gadget_falhou else "caiu"
+    falhas = pad_usb.anotar_falha_da_porta(pad.player) if pad._gadget_falhou else 0
+    outra_vez = falhas < pad_usb.FALHAS_ATE_A_PORTA_SAIR
+    pad._destruir_o_device()
+    pad._sem_gadget = True
+    pad._criar_o_device()
+    pad._gadget_outra_vez = outra_vez
+    pad._gadget_outra_vez_em = pad.time_fn() + _GADGET_VARRE_S
+    ms = round((time.monotonic() - comeco) * 1000, 1)
+    if motivo == "nao_enumerou":
+        logger.warning("pad_usb_nao_enumerou_fica_o_uhid", player=pad.player,
+                       prazo_s=_GADGET_ENUMERA_S, ms=ms)
+        if not outra_vez:
+            logger.warning("pad_usb_porta_fora", player=pad.player, falhas=falhas)
+    logger.info("pad_usb_desceu_ao_uhid", player=pad.player, motivo=motivo, ms=ms)
+    if ms > _QUEDA_LENTA_MS:
+        CONTAGEM["queda_lenta"] += 1
+
+
 def _bombear_o_gadget(pad: UhidDualSense) -> None:
-    """O `pump_ff` do gadget: o mesmo serviço, e a volta ao uhid se não enumerou."""
+    """O `pump_ff` do gadget: o mesmo serviço, e a volta ao uhid se caiu ou não enumerou."""
     import select
 
     if pad._gadget_caiu or pad._gadget_falhou:
-        outra_vez = True
-        if pad._gadget_falhou:
-            logger.warning("pad_usb_nao_enumerou_fica_o_uhid", player=pad.player,
-                           prazo_s=_GADGET_ENUMERA_S)
-            falhas = pad_usb.anotar_falha_da_porta(pad.player)
-            if falhas >= pad_usb.FALHAS_ATE_A_PORTA_SAIR:
-                logger.warning("pad_usb_porta_fora", player=pad.player, falhas=falhas)
-                outra_vez = False
-        pad._destruir_o_device()
-        pad._sem_gadget = True
-        pad._criar_o_device()
-        pad._gadget_outra_vez = outra_vez
-        pad._gadget_outra_vez_em = pad.time_fn() + _GADGET_VARRE_S
+        if not _o_fio_do_gadget_ainda_sai(pad):
+            _descer_ao_uhid(pad)
         return
     fd = pad._fd
     if fd is None:
@@ -3356,7 +3409,7 @@ def _enviar_pelo_gadget(pad: UhidDualSense, report: bytes) -> bool:
     """
     with pad._lock:
         gadget, fd = pad._gadget, pad._fd
-        if gadget is None or fd is None:
+        if gadget is None or fd is None or pad._gadget_caiu or pad._gadget_falhou:
             return False
         gadget.fila.append((pad.time_fn(), report))
         if len(gadget.fila) > gadget.maior_fundura:
@@ -4027,6 +4080,7 @@ def _soltar_o_gadget(pad: UhidDualSense) -> bool:
 
 
 __all__ = [
+    "CONTAGEM",
     "UHID_NODE",
     "VPAD_HID_PHYS",
     "VPAD_MAC_PREFIXO",
