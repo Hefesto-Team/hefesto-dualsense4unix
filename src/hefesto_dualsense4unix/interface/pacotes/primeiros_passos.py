@@ -25,11 +25,12 @@ from hefesto_dualsense4unix.interface import caixa_da_janela
 from hefesto_dualsense4unix.interface import primeiros_passos as tela
 
 from . import Contexto, fios, gesto
+from .em_fundo import VigiaDasPastas
 
 PAGINA = "*"
 PAGINA_DO_MAPEAR = "08-conexoes.html"
 ARQUIVO_DA_MARCA = "primeiros-passos.json"
-INTERVALO_DA_LEITURA_S = 0.5
+REDE_DO_MAPEAR_S = 0.5
 FORCAR = "\0"
 SEM_CAIXA = json.dumps(["", None])
 ULTIMO = len(tela.PASSOS)
@@ -37,7 +38,8 @@ PASSO_DAS_ENTRADAS = 3
 
 TELA: dict[str, Any] = {"aberta": False, "decidido": False, "passo": 1, "calada": False,
                         "entradas": False, "mapeando": False, "enviado": "", "aba": "",
-                        "lido_em": 0.0, "vez": 0, "calculado": None, "calculando": False}
+                        "sujo": True, "vez": 0, "calculado": None, "calculando": False,
+                        "lido_em": 0.0}
 
 
 @dataclass
@@ -223,11 +225,36 @@ def _calcular(pagina: str, vez: int) -> None:
         TELA["calculando"] = False
 
 
+def _sujar() -> None:
+    TELA["sujo"] = True
+
+
+_VIGIA = VigiaDasPastas(_sujar)
+
+
+def _pastas_e_nomes() -> dict[str, frozenset[str]]:
+    """Os arquivos que a caixa lê, por pasta."""
+    from hefesto_dualsense4unix.utils import xdg_paths
+    from hefesto_dualsense4unix.utils.maquina import caminho_da_maquina
+
+    pastas: dict[str, set[str]] = {}
+    escolha = xdg_paths.config_dir() / at.ARQUIVO_DA_ESCOLHA
+    for arquivo in (rdi.caminho(), caminho_da_marca(), escolha, caminho_da_maquina(),
+                    xdg_paths.mods_registro_path()):
+        pastas.setdefault(str(arquivo.parent), set()).add(arquivo.name)
+    return {pasta: frozenset(nomes) for pasta, nomes in pastas.items()}
+
+
 def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
-    """Repinta só com conteúdo ou aba nova (que nasce sem a caixa); o disco se lê fora do fio."""
+    """Entrega o conteúdo pronto e só calcula outro com a caixa suja (o arquivo lido que muda, o
+    gesto, a aba nova, que nasce sem a caixa); o Mapear aberto se relê a cada 0,5 s."""
+    if not TELA.get("vigiado"):
+        TELA["vigiado"] = True
+        for pasta, nomes in _pastas_e_nomes().items():
+            _VIGIA.vigiar(pasta, nomes.__contains__)
     if pagina != TELA["aba"]:
         TELA["aba"], TELA["enviado"] = pagina, SEM_CAIXA
-        TELA["lido_em"] = 0.0
+        TELA["sujo"] = True
         TELA["vez"] += 1
     pronto = TELA["calculado"]
     if pronto is not None:
@@ -238,9 +265,10 @@ def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = Tr
             TELA["enviado"] = chave
             ponte.rodar(tela.js_da_caixa(caixa, miolo))
     agora = time.monotonic()
-    if TELA["calculando"] or agora - TELA["lido_em"] < INTERVALO_DA_LEITURA_S:
+    vivo = TELA["mapeando"] and agora - TELA["lido_em"] >= REDE_DO_MAPEAR_S
+    if TELA["calculando"] or not (TELA["sujo"] or vivo):
         return
-    TELA["lido_em"], TELA["calculando"] = agora, True
+    TELA["sujo"], TELA["lido_em"], TELA["calculando"] = False, agora, True
     if em_fundo:
         fios.soltar("primeiros-passos-caixa", _calcular, pagina, TELA["vez"])
     else:
@@ -249,7 +277,7 @@ def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = Tr
 
 def _repintar() -> None:
     TELA["vez"] += 1
-    TELA["lido_em"] = 0.0
+    TELA["sujo"] = True
     TELA["calculado"] = None
     TELA["calculando"] = False
     TELA["enviado"] = FORCAR

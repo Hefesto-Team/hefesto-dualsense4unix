@@ -11,6 +11,8 @@ a 08 nem o ``nome_do_jogador``: os dois o importam, e o ciclo (o import tardio) 
 from __future__ import annotations
 
 import contextlib
+import os
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -211,3 +213,49 @@ def e_controle_do_bluez(a: Any) -> bool:
     if icone:
         return icone == "input-gaming"
     return f"V{VID_SONY_TEXTO.upper()}" in str(getattr(a, "modalias", "") or "").upper()
+
+
+ESPERA_DA_MUDANCA_MS = 300
+
+
+class VigiaDasPastas:
+    """Um ``Gio.FileMonitor`` por pasta; o arquivo que importa e muda chama `ao_mudar` uma vez,
+    300 ms depois (a espera da bandeja), no laço do GTK. É o evento das caixas por cima da aba."""
+
+    def __init__(self, ao_mudar: Callable[[], None]) -> None:
+        self._ao_mudar = ao_mudar
+        self._vigias: dict[str, Any] = {}
+        self._agendado = False
+
+    def vigiar(self, pasta: str, importa: Callable[[str], bool]) -> bool:
+        """Liga a pasta (criada: a que falta não dá evento); False = segue sem esse evento."""
+        if pasta in self._vigias:
+            return True
+        try:
+            os.makedirs(pasta, exist_ok=True)
+            from gi.repository import Gio
+
+            vigia = Gio.File.new_for_path(pasta).monitor_directory(
+                Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except (ImportError, RuntimeError, OSError) as erro:
+            print(f"[caixas] a pasta {pasta} ficou sem vigia: {erro}", file=sys.stderr)
+            return False
+        vigia.connect("changed", self._mudou, importa)
+        self._vigias[pasta] = vigia
+        return True
+
+    def _mudou(self, _vigia: Any, arquivo: Any, outro: Any, evento: Any,
+               importa: Callable[[str], bool]) -> None:
+        from gi.repository import Gio, GLib
+
+        if evento == Gio.FileMonitorEvent.CHANGED or self._agendado:
+            return
+        nomes = [a.get_basename() for a in (arquivo, outro) if a is not None]
+        if any(nome and importa(nome) for nome in nomes):
+            self._agendado = True
+            GLib.timeout_add(ESPERA_DA_MUDANCA_MS, self._disparar)
+
+    def _disparar(self) -> bool:
+        self._agendado = False
+        self._ao_mudar()
+        return False

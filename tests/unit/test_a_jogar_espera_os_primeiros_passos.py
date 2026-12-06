@@ -35,7 +35,7 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOME", str(casa))
     monkeypatch.setattr(pp, "TELA", {**pp.TELA, "aberta": False, "decidido": False, "passo": 1,
                                      "calada": False, "entradas": False, "mapeando": False,
-                                     "enviado": "", "aba": "", "lido_em": 0.0, "vez": 0,
+                                     "enviado": "", "aba": "", "sujo": True, "vez": 0,
                                      "calculado": None, "calculando": False})
     monkeypatch.setattr(rdi, "boot_de_agora", lambda raiz=None: "boot-a")
     for nome in ("mapear-comecar", "mapear-parar"):

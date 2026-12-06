@@ -19,17 +19,18 @@ from hefesto_dualsense4unix.integrations import curas_da_casa
 from hefesto_dualsense4unix.interface import atualizacoes as tela
 
 from . import Contexto, fios, gesto
+from .em_fundo import VigiaDasPastas
 
 PAGINA = "*"
-INTERVALO_DA_LEITURA_S = 0.5
+REDE_DA_FILA_S = 2.0
 VALIDADE_DO_FIM_S = 3600.0
 IDADE_DA_CONFERENCIA_S = 600.0
 
 FORCAR = "\0"
 
-TELA: dict[str, Any] = {"vista": "", "perguntou": False, "escondida": 0.0, "lido_em": 0.0,
+TELA: dict[str, Any] = {"vista": "", "perguntou": False, "escondida": 0.0, "sujo": True,
                         "enviado": "", "aba": "", "vez": 0, "calculado": None,
-                        "calculando": False}
+                        "calculando": False, "prazo": None, "rede_em": None, "do_ctx": None}
 
 
 def _com_a_escolha(conferencia: dict[str, Any], escolha: at.Escolha,
@@ -124,11 +125,21 @@ def _andamento_a_mostrar(andamento: dict[str, Any], rodando: bool, agora: float)
         return False
     if rodando:
         return True
+    return not andamento.get("visto") and agora - _fim(andamento, inicio) < VALIDADE_DO_FIM_S
+
+
+def _fim(andamento: dict[str, Any], inicio: float) -> float:
     try:
-        fim = float(andamento.get("fim_em") or inicio)
+        return float(andamento.get("fim_em") or inicio)
     except (TypeError, ValueError):
-        fim = inicio
-    return not andamento.get("visto") and agora - fim < VALIDADE_DO_FIM_S
+        return inicio
+
+
+def _prazo_da_pergunta(agora: float) -> float | None:
+    """Quando vence o prazo da pergunta (relógio de parede), se ainda vai vencer."""
+    escolha = at.ler_a_escolha()
+    vence = escolha.perguntada_em + escolha.dias * at.DIA_S
+    return None if escolha.sozinho or vence <= agora else vence
 
 
 def _o_reinicio(andamento: dict[str, Any], rodando: bool) -> str:
@@ -152,11 +163,15 @@ def conteudo(ctx: Contexto | None, *, agora: float | None = None) -> str:
     momento = time.time() if agora is None else agora
     andamento = at.ler_o_andamento()
     rodando = at.em_curso()
+    TELA["prazo"] = None
+    TELA["rede_em"] = time.monotonic() + REDE_DA_FILA_S if rodando else None
     espera = rodando and andamento.get("fase") in (at.ESPERA, at.ESPERA_O_JOGO)
     if TELA["vista"] == "registro":
         return tela.html_do_registro(_o_registro())
     if _andamento_a_mostrar(andamento, rodando, momento) \
             and not (espera and TELA["vista"] in ("pergunta", "voltar")):
+        if not rodando:
+            TELA["prazo"] = _fim(andamento, _inicio(andamento)) + VALIDADE_DO_FIM_S
         reinicio = _o_reinicio(andamento, rodando)
         if TELA["vista"] == "reiniciar" and tela.oferece_o_reinicio(
                 andamento, rodando=rodando, pede_reinicio=reinicio):
@@ -168,9 +183,12 @@ def conteudo(ctx: Contexto | None, *, agora: float | None = None) -> str:
                                       fecha_a_steam=espera and _a_steam_segura(andamento, ctx))
     if TELA["vista"] in ("andamento", "reiniciar"):
         TELA["vista"] = ""
-    if not TELA["vista"] and not TELA["perguntou"] and at.hora_da_pergunta(momento):
-        TELA["perguntou"] = True
-        TELA["vista"] = "pergunta"
+    if not TELA["vista"] and not TELA["perguntou"]:
+        if at.hora_da_pergunta(momento):
+            TELA["perguntou"] = True
+            TELA["vista"] = "pergunta"
+        else:
+            TELA["prazo"] = _prazo_da_pergunta(momento)
     if TELA["vista"] == "pergunta":
         escolha = at.ler_a_escolha()
         aberto = _jogo_aberto(ctx)
@@ -194,15 +212,49 @@ def _calcular(ctx: Contexto | None, vez: int) -> None:
         TELA["calculando"] = False
 
 
-def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
-    """Repinta a caixa só quando o conteúdo ou a aba muda; o motor se lê fora do fio da janela.
+def _sujar() -> None:
+    TELA["sujo"] = True
 
-    A cada tique: o conteúdo pronto da leitura anterior vai à página, se mudou, e uma leitura
-    nova parte no máximo duas vezes por segundo. A aba nova nasce sem a caixa.
-    """
+
+_VIGIA = VigiaDasPastas(_sujar)
+
+
+def _pastas_do_motor() -> list[str]:
+    from hefesto_dualsense4unix.utils import xdg_paths
+
+    return [str(xdg_paths.state_dir()), str(xdg_paths.config_dir()),
+            str(xdg_paths.runtime_dir())]
+
+
+def _do_motor(nome: str) -> bool:
+    return nome.startswith("atualizador")
+
+
+def _o_jogo_do_ctx(ctx: Contexto | None) -> tuple[bool, object]:
+    estado = getattr(ctx, "state", None)
+    jogo = estado.get("jogo_steam") if isinstance(estado, dict) else None
+    return _jogo_aberto(ctx), jogo.get("appid") if isinstance(jogo, dict) else None
+
+
+def _venceu() -> bool:
+    prazo, rede_em = TELA["prazo"], TELA["rede_em"]
+    return (prazo is not None and time.time() >= prazo) or (
+        rede_em is not None and time.monotonic() >= rede_em)
+
+
+def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = True) -> None:
+    """Calcula só com a caixa suja (o arquivo do motor, o gesto, a aba nova, o jogo, o prazo da
+    pergunta e do fim) e, com a fila em curso, a cada 2 s: a fila que morre sem gravar é calada."""
+    if not TELA.get("vigiado"):
+        TELA["vigiado"] = True
+        for pasta in _pastas_do_motor():
+            _VIGIA.vigiar(pasta, _do_motor)
     if pagina != TELA["aba"]:
         TELA["aba"], TELA["enviado"] = pagina, ""
-        TELA["lido_em"] = 0.0
+        TELA["sujo"] = True
+    do_ctx = _o_jogo_do_ctx(ctx)
+    if do_ctx != TELA["do_ctx"]:
+        TELA["do_ctx"], TELA["sujo"] = do_ctx, True
     pronto = TELA["calculado"]
     if pronto is not None:
         TELA["calculado"] = None
@@ -210,10 +262,10 @@ def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = Tr
         if vez == TELA["vez"] and novo != TELA["enviado"]:
             TELA["enviado"] = novo
             ponte.rodar(tela.js_da_caixa(novo))
-    agora = time.monotonic()
-    if TELA["calculando"] or agora - TELA["lido_em"] < INTERVALO_DA_LEITURA_S:
+    if TELA["calculando"] or not (TELA["sujo"] or _venceu()):
         return
-    TELA["lido_em"], TELA["calculando"] = agora, True
+    TELA["sujo"], TELA["calculando"] = False, True
+    TELA["prazo"] = TELA["rede_em"] = None
     if em_fundo:
         fios.soltar("atualizador-caixa", _calcular, ctx, TELA["vez"])
     else:
@@ -222,7 +274,7 @@ def pintar(ponte: Any, pagina: str, ctx: Contexto | None, *, em_fundo: bool = Tr
 
 def _repintar() -> None:
     TELA["vez"] += 1
-    TELA["lido_em"] = 0.0
+    TELA["sujo"] = True
     TELA["calculado"] = None
     TELA["calculando"] = False
     TELA["enviado"] = FORCAR
