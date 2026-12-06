@@ -573,8 +573,17 @@ def test_a_semeadura_le_os_lancadores_e_declara_as_classes() -> None:
 
 def test_o_gatilho_automatico_assina_as_duas_bibliotecas() -> None:
     assert "_semear_os_jogos_se_a_biblioteca_mudou" in _chamados_por("_talvez_semear_jogos")
-    chamados = _chamados_por("_semear_os_jogos_se_a_biblioteca_mudou")
+    assert "assinatura_da_semeadura" in _chamados_por("_semear_os_jogos_se_a_biblioteca_mudou")
+    from hefesto_dualsense4unix.profiles import jogo_desinstalado as jd
 
+    chamados = {
+        filho.attr
+        for no in ast.walk(ast.parse(inspect.getsource(jd)))
+        if isinstance(no, ast.FunctionDef)
+        and no.name in ("_assinatura_da_steam", "_assinatura_dos_lancadores")
+        for filho in ast.walk(no)
+        if isinstance(filho, ast.Attribute)
+    }
     assert "assinatura_da_biblioteca" in chamados
     assert "assinatura_das_bibliotecas" in chamados, (
         "o freio voltou a assinar só a Steam: o jogo que quem usa baixa pelo Heroic "

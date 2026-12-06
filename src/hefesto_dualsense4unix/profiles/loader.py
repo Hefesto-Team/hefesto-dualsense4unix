@@ -1461,6 +1461,12 @@ PRIORIDADE_DO_PERFIL_DE_JOGO = 80
 
 INTERVALO_MINIMO_DA_VARREDURA_S = 300.0
 
+REDE_DA_SEMEADURA_S = 6 * 3600.0
+"""Com o dono do evento armado, a conferência sem evento: a rede do evento de pasta perdido."""
+
+SOSSEGO_DA_BIBLIOTECA_S = 10.0
+"""A biblioteca mudou: a semeadura espera a rajada da instalação assentar."""
+
 DesfechoDaSemeadura = Literal[
     "criado",
     "ja_tinha_perfil",
@@ -1505,6 +1511,7 @@ class ResultadoDaSemeadura:
 
 _ultima_varredura_de_jogos: float | None = None
 _assinatura_da_biblioteca_vista: tuple[object, ...] | None = None
+_mudanca_pendente: tuple[tuple[object, ...], float] | None = None
 
 
 def _caminho_da_marca(directory: Path) -> Path:
@@ -1998,10 +2005,15 @@ def _talvez_semear_jogos() -> None:
 
     No laço do serviço não semeia: quem anda a semeadura ali é o passo fora do laço da troca
     automática (`AutoSwitcher._ler_fora_do_laco`). Vale para toda leitura de perfil feita no laço,
-    a varredura e a carga do perfil que a troca ativa.
+    a varredura e a carga do perfil que a troca ativa. Com o dono do evento armado, semeia
+    pelo evento (:func:`_semear_pelo_evento`); sem ele, confere a cada
+    `INTERVALO_MINIMO_DA_VARREDURA_S`.
     """
     global _ultima_varredura_de_jogos
     if os.environ.get(SEED_SKIP_ENV_VAR) == "1" or _no_laco_do_servico():
+        return
+    if _ode.armado():
+        _semear_pelo_evento()
         return
     agora = time.monotonic()
     if (
@@ -2026,25 +2038,55 @@ def _talvez_semear_jogos() -> None:
     threading.Thread(target=semear, name="hefesto-semeadura", daemon=True).start()
 
 
+def _semear_pelo_evento() -> None:
+    """No serviço, a semeadura roda na subida, quando um jogo entra ou sai de uma biblioteca
+    (depois de `SOSSEGO_DA_BIBLIOTECA_S` sem outra mudança) e, sem evento, a cada
+    `REDE_DA_SEMEADURA_S`. A pergunta sem mudança custa a ficha das pastas, sem disco."""
+    global _ultima_varredura_de_jogos, _mudanca_pendente
+    from hefesto_dualsense4unix.profiles import jogo_desinstalado
+
+    if not _SEMEADURA_NO_AR.acquire(blocking=False):
+        return
+    try:
+        agora = time.monotonic()
+        rede = (_ultima_varredura_de_jogos is None
+                or agora - _ultima_varredura_de_jogos >= REDE_DA_SEMEADURA_S)
+        if not rede:
+            assinatura = jogo_desinstalado.assinatura_da_semeadura()
+            if assinatura == _assinatura_da_biblioteca_vista:
+                _mudanca_pendente = None
+                return
+            if _mudanca_pendente is None or _mudanca_pendente[0] != assinatura:
+                _mudanca_pendente = (assinatura, agora)
+                return
+            if agora - _mudanca_pendente[1] < SOSSEGO_DA_BIBLIOTECA_S:
+                return
+        elif _ultima_varredura_de_jogos is not None:
+            jogo_desinstalado.esquecer_as_assinaturas()
+        _ultima_varredura_de_jogos = agora
+        _mudanca_pendente = None
+        _semear_os_jogos_se_a_biblioteca_mudou()
+    finally:
+        _SEMEADURA_NO_AR.release()
+
+
+def prazo_da_semeadura() -> float | None:
+    """O instante (``time.monotonic``) em que a semeadura pendente vence; None = nenhuma."""
+    if _mudanca_pendente is None:
+        return None
+    return _mudanca_pendente[1] + SOSSEGO_DA_BIBLIOTECA_S
+
+
 def _semear_os_jogos_se_a_biblioteca_mudou() -> None:
     """A biblioteca mudou: semeia e reaponta com uma leitura do censo só; best-effort sempre."""
     global _assinatura_da_biblioteca_vista
     try:
         from hefesto_dualsense4unix.integrations.censo_dos_lancadores import (
-            assinatura_das_bibliotecas,
             uma_leitura_das_chaves_de_janela,
         )
-        from hefesto_dualsense4unix.integrations.jogos_locais import (
-            assinatura_da_biblioteca,
-            assinatura_das_janelas,
-        )
+        from hefesto_dualsense4unix.profiles.jogo_desinstalado import assinatura_da_semeadura
 
-        assinatura = (
-            assinatura_da_biblioteca(),
-            assinatura_das_bibliotecas(),
-            assinatura_das_janelas(),
-            lancadores_sem_perfil_por_jogo(),
-        )
+        assinatura = assinatura_da_semeadura()
         if assinatura == _assinatura_da_biblioteca_vista:
             return
         with uma_leitura_das_chaves_de_janela():
@@ -3425,8 +3467,10 @@ __all__ = [
     "MOLDE_POR_CHAVE",
     "PREFIXO_DA_CHAVE_DE_JANELA",
     "PRIORIDADE_DO_PERFIL_DE_JOGO",
+    "REDE_DA_SEMEADURA_S",
     "SEED_MARKER_NAME",
     "SEED_SKIP_ENV_VAR",
+    "SOSSEGO_DA_BIBLIOTECA_S",
     "MoldeDePerfil",
     "OFreestyleNaoSeApagaError",
     "PerfilDeVersaoMaisNova",
@@ -3471,6 +3515,7 @@ __all__ = [
     "perfis_ilegiveis",
     "perfis_para_consulta",
     "perfis_que_casam_com_o_cliente_steam",
+    "prazo_da_semeadura",
     "reapontar_perfis_com_chave_de_executavel",
     "restaurar_do_historico",
     "save_profile",
