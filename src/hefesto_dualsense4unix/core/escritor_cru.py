@@ -74,10 +74,13 @@ from __future__ import annotations
 
 import contextlib
 import os
+import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from typing import Protocol
 
+from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 from hefesto_dualsense4unix.integrations.steam_launch_options import cmdline_de_pid
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
@@ -96,6 +99,15 @@ _COMM_EXATO_DA_STEAM = "steam"
 VALIDADE_DO_VEREDITO_S: float = 5.0
 
 _ultima_foto_de_pids: tuple[float, tuple[int, ...]] | None = None
+
+CONTAGEM: dict[str, int] = {"varreduras": 0, "varreduras_da_steam": 0, "truncadas": 0}
+
+
+class OlharDosNos(Protocol):
+    """O ``VigiaDosNos`` (``integrations/quem_segura_o_pad``), injetado por quem monta: ``mexeram``
+    diz se alguém abriu ou fechou um dos nós ``{inode: caminho}`` desde a última pergunta."""
+
+    def mexeram(self, alvos: dict[int, str]) -> bool: ...
 
 
 def invalidar_pids_da_steam() -> None:
@@ -255,11 +267,26 @@ def holders_de_hidraw(
     inteiro (``controller.list`` → aqui → :func:`pids_da_steam`) obedecer a um
     relógio só, inclusive o falso dos testes.
     """
-    interesse = {str(n) for n in nos} if nos is not None else None
+    memoria = _MEMORIA_DA_STEAM
+    if memoria is not None:
+        bruto = memoria()
+    else:
+        agora = time.monotonic()
+        bruto = _varrer_a_steam(pids_da_steam(agora=agora), agora)[0]
+    if nos is None:
+        return {no: list(pids) for no, pids in bruto.items()}
+    interesse = {str(n) for n in nos}
+    return {no: list(pids) for no, pids in bruto.items() if no in interesse}
+
+
+def _varrer_a_steam(
+    pids: Iterable[int], agora: float
+) -> tuple[dict[str, list[int]], bool]:
+    """``(holders, inteira)``: todo ``/dev/hidraw*`` que estes PIDs seguram, no orçamento."""
     holders: dict[str, list[int]] = {}
-    agora = time.monotonic()
     deadline = agora + ORCAMENTO_DA_VARREDURA_S
-    for pid in pids_da_steam(agora=agora):
+    CONTAGEM["varreduras_da_steam"] += 1
+    for pid in pids:
         fd_dir = f"/proc/{pid}/fd"
         try:
             entries = os.listdir(fd_dir)
@@ -267,18 +294,108 @@ def holders_de_hidraw(
             continue
         for fd in entries:
             if time.monotonic() > deadline:
-                return holders
+                CONTAGEM["truncadas"] += 1
+                return holders, False
             target = ""
             with contextlib.suppress(OSError):
                 target = os.readlink(os.path.join(fd_dir, fd))
             if not target.startswith("/dev/hidraw"):
                 continue
-            if interesse is not None and target not in interesse:
-                continue
             pids_do_no = holders.setdefault(target, [])
             if pid not in pids_do_no:
                 pids_do_no.append(pid)
-    return holders
+    return holders, True
+
+
+def _ficha_dos_hidraw() -> tuple[int, ...] | None:
+    """A geração dos ``/dev/hidraw*`` no dono do evento; None sem ele (sem memória)."""
+    dono = _ode.dono_armado()
+    if dono is None:
+        return None
+    raiz = dono.raiz_dos_nos
+    return dono.ficha((raiz, _ode.NOMES), (raiz, _ode.CRIACOES), (raiz, _ode.PERMISSOES))
+
+
+def _os_hidraw(raiz: str = _ode.RAIZ_DOS_NOS) -> list[str]:
+    try:
+        nomes = os.listdir(raiz)
+    except OSError:
+        return []
+    return sorted(os.path.join(raiz, n) for n in nomes if n.startswith(_ode.PREFIXO_DOS_NOS))
+
+
+def _por_inode(nos: Iterable[str], firma: Callable[[str], object | None]) -> dict[int, str]:
+    alvos: dict[int, str] = {}
+    for no in nos:
+        f = firma(no)
+        if isinstance(f, tuple) and f and isinstance(f[0], int):
+            alvos[f[0]] = no
+    return alvos
+
+
+_Holders = tuple[dict[str, list[int]], bool]
+
+
+class MemoriaDaSteam:
+    """Quem da Steam segura cada hidraw, varrido só depois do evento.
+
+    Varre quando o conjunto de ``/dev/hidraw*`` muda (o dono do evento), alguém abre ou fecha um
+    deles (o ``vigia``), os PIDs da Steam mudam ou a varredura anterior estourou o orçamento;
+    fora disso, a resposta guardada. Sem hidraw nenhum ou sem Steam, nada se varre
+    (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
+    """
+
+    def __init__(
+        self,
+        vigia: OlharDosNos,
+        *,
+        ficha: Callable[[], tuple[int, ...] | None] = _ficha_dos_hidraw,
+        nos: Callable[[], list[str]] = _os_hidraw,
+        pids: Callable[..., list[int]] = pids_da_steam,
+        varrer: Callable[[Iterable[int], float], _Holders] = _varrer_a_steam,
+        firma: Callable[[str], object | None] | None = None,
+    ) -> None:
+        self._vigia = vigia
+        self._ficha, self._nos, self._pids, self._varrer = ficha, nos, pids, varrer
+        self._firma = firma if firma is not None else firma_do_no
+        self._trava = threading.Lock()
+        self._ficha_vista: tuple[int, ...] | None = None
+        self._lista: list[str] = []
+        self._pids_vistos: tuple[int, ...] | None = None
+        self._resposta: dict[str, list[int]] = {}
+        self._pendente = True
+
+    def __call__(self) -> dict[str, list[int]]:
+        with self._trava:
+            agora = time.monotonic()
+            ficha = self._ficha()
+            if ficha is None or ficha != self._ficha_vista:
+                self._lista = self._nos()
+                self._ficha_vista = ficha
+                self._pendente = True
+            if not self._lista:
+                self._resposta = {}
+                return {}
+            mexeu = self._vigia.mexeram(_por_inode(self._lista, self._firma))
+            pids = tuple(self._pids(agora=agora))
+            if not pids:
+                self._pids_vistos, self._resposta = pids, {}
+                return {}
+            if ficha is None or mexeu or self._pendente or pids != self._pids_vistos:
+                self._resposta, inteira = self._varrer(pids, agora)
+                self._pids_vistos = pids
+                self._pendente = not inteira
+            return {no: list(p) for no, p in self._resposta.items()}
+
+
+_MEMORIA_DA_STEAM: MemoriaDaSteam | None = None
+
+
+def ligar_a_memoria_da_steam(vigia: OlharDosNos) -> None:
+    """Liga, uma vez por processo, a memória de :func:`holders_de_hidraw` sobre este ``vigia``."""
+    global _MEMORIA_DA_STEAM
+    if _MEMORIA_DA_STEAM is None:
+        _MEMORIA_DA_STEAM = MemoriaDaSteam(vigia)
 
 
 ORCAMENTO_DA_VARREDURA_AMPLA_S: float = 0.5
@@ -291,6 +408,7 @@ def holders_de_hidraw_de_qualquer_um(
     interesse = {str(n) for n in nos} if nos is not None else None
     holders: dict[str, list[int]] = {}
     deadline = time.monotonic() + ORCAMENTO_DA_VARREDURA_AMPLA_S
+    CONTAGEM["varreduras"] += 1
     try:
         pids = os.listdir("/proc")
     except OSError:
@@ -305,6 +423,7 @@ def holders_de_hidraw_de_qualquer_um(
             continue
         for fd in entries:
             if time.monotonic() > deadline:
+                CONTAGEM["truncadas"] += 1
                 return holders
             target = ""
             with contextlib.suppress(OSError):
@@ -575,13 +694,20 @@ Sonda = Callable[[Iterable[str] | None], Mapping[str, list[int]]]
 
 
 class SentinelaDeEscritorCru:
-    """Guarda o último veredito e diz **quando um nó GANHOU** um escritor cru."""
+    """Guarda o último veredito e diz **quando um nó GANHOU** um escritor cru.
+
+    Com o ``vigia`` (o ``inotify`` dos nós), só varre depois do evento: alguém abriu ou fechou um
+    nó, a mesa mudou ou a varredura anterior estourou o orçamento; sem evento, a foto guardada
+    vale sem prazo, mesmo com ``forcar`` (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
+    """
 
     def __init__(
         self,
         *,
         sonda: Sonda | None = None,
         validade_s: float = VALIDADE_DO_VEREDITO_S,
+        vigia: OlharDosNos | None = None,
+        firma: Callable[[str], object | None] | None = None,
     ) -> None:
         self._sonda: Sonda = (
             sonda if sonda is not None else escritores_crus_alheios
@@ -589,6 +715,10 @@ class SentinelaDeEscritorCru:
         self._validade_s = float(validade_s)
         self._veredito = Veredito()
         self._ja_sondou = False
+        self._vigia = vigia
+        self._firma: Callable[[str], object | None] = firma if firma is not None else firma_do_no
+        self._pendente = True
+        self._mesa_sondada: frozenset[str] = frozenset()
 
     @property
     def veredito(self) -> Veredito:
@@ -607,15 +737,23 @@ class SentinelaDeEscritorCru:
         alvos = [str(n) for n in nos if n]
         if not alvos:
             return self._veredito, ()
+        if self._vigia is not None:
+            mexeu = self._vigia.mexeram(_por_inode(alvos, self._firma))
+            self._pendente = self._pendente or mexeu or frozenset(alvos) != self._mesa_sondada
+            if not self._pendente:
+                return self._veredito, ()
         if not forcar and self.fresco(agora):
             return self._veredito, ()
         if forcar:
             invalidar_pids_da_steam()
+        truncadas = CONTAGEM["truncadas"]
         try:
             bruto = self._sonda(alvos)
         except Exception as exc:
             logger.debug("escritor_cru_sonda_falhou", err=str(exc))
             return self._veredito, ()
+        self._pendente = CONTAGEM["truncadas"] != truncadas
+        self._mesa_sondada = frozenset(alvos)
         por_no = {
             str(no): tuple(int(p) for p in pids)
             for no, pids in dict(bruto).items()
@@ -635,9 +773,9 @@ PASSO_DA_VIGIA_S: float = 0.5
 
 INTERVALO_DA_REAFIRMACAO_S: float = 0.9
 
-INTERVALO_DA_SONDA_S: float = 0.5
-
 INTERVALO_DA_SONDA_COM_SEQUESTRO_S: float = 2.0
+
+INTERVALO_DA_SONDA_SEM_INOTIFY_S: float = 5.0
 
 
 def no_alcancavel(no: str) -> bool:
@@ -669,7 +807,14 @@ class PassoDaVigia:
 
 
 class VigiaDoSequestro:
-    """Diz, a cada fatia, QUAIS nós do físico reescrever — e só isso."""
+    """Diz, a cada fatia, QUAIS nós do físico reescrever — e só isso.
+
+    Com o ``vigia`` (o ``inotify`` dos nós) varre só depois do evento (alguém abriu ou fechou um
+    nó, a firma mudou) e, com sequestro aberto, no relógio de ``intervalo_com_sequestro_s`` (o nó
+    que o usuário não abre não se olha, e o fim do sequestro nele só a varredura vê). Sem ele (sem
+    ``inotify``), o nó aberto sem dono varre a cada ``INTERVALO_DA_SONDA_SEM_INOTIFY_S``, a rede de
+    último recurso (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
+    """
 
     def __init__(
         self,
@@ -678,7 +823,8 @@ class VigiaDoSequestro:
         alcancavel: Callable[[str], bool] | None = None,
         vivo: Callable[[int], bool] | None = None,
         firma: Callable[[str], object | None] | None = None,
-        intervalo_da_sonda_s: float = INTERVALO_DA_SONDA_S,
+        vigia: OlharDosNos | None = None,
+        intervalo_da_sonda_s: float = INTERVALO_DA_SONDA_SEM_INOTIFY_S,
         intervalo_com_sequestro_s: float = INTERVALO_DA_SONDA_COM_SEQUESTRO_S,
         intervalo_da_reafirmacao_s: float = INTERVALO_DA_REAFIRMACAO_S,
     ) -> None:
@@ -698,6 +844,8 @@ class VigiaDoSequestro:
         self._reescritas: dict[str, int] = {}
         self._anunciados: dict[str, tuple[int, ...]] = {}
         self._vigilante = False
+        self._vigia = vigia
+        self._pendente = False
 
     @property
     def vigilante(self) -> bool:
@@ -718,13 +866,18 @@ class VigiaDoSequestro:
         alvos = {str(n) for n in nos if n}
         self._esquecer_fora(alvos)
         self._soltar_os_mortos()
-        abertos_sem_dono = [
-            n for n in alvos if n not in self._por_no and self._alcancavel(n)
-        ]
-        self._vigilante = bool(abertos_sem_dono or self._por_no)
+        self._vigilante = bool(self._por_no)
+        if self._vigia is not None:
+            mexeu = self._vigia.mexeram(_por_inode(alvos, self._firma))
+            self._pendente = self._pendente or mexeu
         if self._firmas_mudaram(alvos):
             return True
-        if not self._vigilante:
+        if self._vigia is not None and self._pendente and alvos:
+            return True
+        abertos_sem_dono = self._vigia is None and any(
+            n not in self._por_no and self._alcancavel(n) for n in alvos
+        )
+        if not (abertos_sem_dono or self._por_no):
             return False
         if self._sondado_em is None:
             return True
@@ -750,6 +903,7 @@ class VigiaDoSequestro:
                 logger.debug("vigia_do_sequestro_sonda_falhou", err=str(exc))
             else:
                 sondou = True
+                self._pendente = False
                 self._sondado_em = agora
                 self._firma_sondada = {
                     n: f for n, f in firmas.items() if f is not None
@@ -831,9 +985,10 @@ class VigiaDoSequestro:
 
 
 __all__ = [
+    "CONTAGEM",
     "INTERVALO_DA_REAFIRMACAO_S",
     "INTERVALO_DA_SONDA_COM_SEQUESTRO_S",
-    "INTERVALO_DA_SONDA_S",
+    "INTERVALO_DA_SONDA_SEM_INOTIFY_S",
     "MAX_PIDS_DA_STEAM",
     "ORCAMENTO_DA_VARREDURA_AMPLA_S",
     "ORCAMENTO_DA_VARREDURA_DE_PIDS_S",
@@ -841,6 +996,8 @@ __all__ = [
     "PASSO_DA_VIGIA_S",
     "PGREP_TIMEOUT_S",
     "VALIDADE_DO_VEREDITO_S",
+    "MemoriaDaSteam",
+    "OlharDosNos",
     "PassoDaVigia",
     "SentinelaDeEscritorCru",
     "Sonda",
@@ -851,6 +1008,7 @@ __all__ = [
     "holders_de_hidraw",
     "holders_de_hidraw_de_qualquer_um",
     "invalidar_pids_da_steam",
+    "ligar_a_memoria_da_steam",
     "no_alcancavel",
     "pids_da_steam",
     "processo_vivo",

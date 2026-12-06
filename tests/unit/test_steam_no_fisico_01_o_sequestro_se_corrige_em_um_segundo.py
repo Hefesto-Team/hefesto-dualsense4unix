@@ -38,9 +38,11 @@ COR_DO_NUMERO_2 = (255, 40, 40)
 
 
 class _Mesa:
-    """O `/proc` e o `/dev` de mentira que a vigia consulta."""
+    """O `/proc`, o `/dev` e o ``inotify`` de mentira que a vigia consulta: segurar e soltar um
+    nó é abrir e fechar, e o ``mexeram`` conta (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01)."""
 
     def __init__(self) -> None:
+        self.evento = False
         self.donos: dict[str, list[int]] = {}
         self.abertos: set[str] = set()
         self.vivos: set[int] = set()
@@ -70,14 +72,21 @@ class _Mesa:
     def segurar(self, no: str, pid: int) -> None:
         self.donos.setdefault(no, []).append(pid)
         self.vivos.add(pid)
+        self.evento = True
 
     def soltar(self, no: str, pid: int) -> None:
         self.donos[no] = [p for p in self.donos.get(no, []) if p != pid]
+        self.evento = True
+
+    def mexeram(self, _alvos: dict[int, str]) -> bool:
+        mexeu, self.evento = self.evento, False
+        return mexeu
 
 
 def _vigia(mesa: _Mesa) -> ec.VigiaDoSequestro:
     return ec.VigiaDoSequestro(
-        sonda=mesa.sonda, alcancavel=mesa.alcancavel, vivo=mesa.vivo, firma=mesa.firma
+        sonda=mesa.sonda, alcancavel=mesa.alcancavel, vivo=mesa.vivo, firma=mesa.firma,
+        vigia=mesa,
     )
 
 
