@@ -3948,45 +3948,45 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do cabo diminuindo a própria cor — a ilusão que você escolheu em 09/09, porque a barra não tem brilho de hardware —, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que o «Desligar», que é o mesmo trilho em 0%, continua apagado depois da troca de perfil.
 
-**Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: um trilho roxo com puxador e o número em porcento ao lado; a dica diz que ele grava no perfil ao soltar, sem esperar o «Salvar perfil». Linha «Cor»: onze quadradinhos; os oito primeiros são as cores dos jogadores 1 a 8 — 1 azul, 2 vermelho, 3 verde, 4 rosa, 5 amarelo, 6 ciano, 7 laranja, 8 roxo — e os três últimos são tons a mais. A cor de cada controle é o quadradinho com borda na coluna dele e com um X nas colunas dos outros três. A prova é a barra no aparelho: as duas tiras dos lados do touchpad, e as marcas da linha «Cor».
+**Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: um trilho roxo com puxador e o número em porcento ao lado; a dica diz que ele grava no perfil ao soltar, sem esperar o «Salvar perfil». Linha «Cor»: oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo. A cor de cada controle é o quadradinho com uma linha embaixo, na cor do plástico dele, e com um X nas colunas dos outros três; com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida (#FFFF00 no amarelo), a de antes do brilho. A prova é a barra no aparelho: as duas tiras dos lados do touchpad, e as marcas da linha «Cor».
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Anote o número em porcento da linha «Brilho» e a «Cor» das quatro colunas.
-3. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P1.
-4. Confira que o amarelo ganhou a borda na coluna do P1 e um X nas colunas do P2, do P3 e do P4.
+3. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
+4. Confira que o amarelo ganhou a linha embaixo, sem X, na coluna do P1, e um X nas colunas do P2, do P3 e do P4.
 5. Arraste o puxador da linha «Brilho» do P1 até o fim da direita, em 100%.
 6. Arraste o mesmo puxador até mais ou menos a metade.
 7. Confira que a barra do P1 ficou visivelmente mais fraca e continua amarela.
-8. Confira, logo ao soltar e de novo depois de dois segundos, que a borda continua no amarelo do P1 e o X no amarelo continua nas outras três colunas.
+8. Confira, logo ao soltar e de novo depois de dois segundos, que a linha continua embaixo do amarelo do P1 e o X no amarelo continua nas outras três colunas.
 9. Arraste o puxador até o fim da esquerda, em 0%.
 10. Anote se a barra do P1 apagou por completo ou ficou acesa fraquinha.
-11. Confira que, com a barra apagada, a coluna do P1 continua com a borda no amarelo e o código embaixo da linha «Cor» diz #FFFF00, e o X no amarelo continua nas outras três.
+11. Confira que, com a barra apagada, a coluna do P1 continua com a linha embaixo do amarelo e a dica da linha «Cor», com o mouse entre os quadradinhos, diz #FFFF00 (a cor escolhida, não a acesa), e o X no amarelo continua nas outras três.
 12. Arraste o puxador do P1 de volta a 100%.
 13. Confira que a barra do P1 voltou ao amarelo cheio, e que as barras do P2, do P3 e do P4 não mudaram de brilho em nenhum momento.
-14. Clique no quadradinho ciano (o sexto) da linha «Cor», na coluna do P2.
-15. Arraste o puxador do P2 até a metade, depois até 0% e de volta a 100%, olhando em cada parada a barra dele e o X no ciano nas outras três colunas.
+14. Clique no quadradinho roxo (o oitavo) da linha «Cor», na coluna do P2.
+15. Arraste o puxador do P2 até a metade, depois até 0% e de volta a 100%, olhando em cada parada a barra dele e o X no roxo nas outras três colunas.
 16. Confira que o brilho do P1 não mudou enquanto você arrastava o do P2, e que o X no amarelo do P1 não saiu do lugar.
 17. Arraste o puxador do P1 até mais ou menos a metade, e o do P2 também.
 18. Olhe as quatro barras e guarde como estão: é contra as barras que os próximos passos comparam.
 19. Clique em «Salvar perfil», no rodapé, e depois em «Aplicar», também no rodapé.
 20. Na aba Perfis, anote o nome em «Perfil ativo», escolha outro perfil em «Perfis salvos» e clique em «Ativar»; depois escolha o que você anotou e clique em «Ativar» de novo.
-21. Volte à aba Iluminação e confira que as quatro barras estão como no passo 18: a do P1 amarela e a do P2 ciano, as duas pela metade, e as do P3 e do P4 no brilho de antes.
+21. Volte à aba Iluminação e confira que as quatro barras estão como no passo 18: a do P1 amarela e a do P2 roxa, as duas pela metade, e as do P3 e do P4 no brilho de antes.
 22. Repita os passos 19 a 21 mais duas vezes.
 23. Clique em «Desligar», na linha «Opções» da coluna do P1, e confira que a barra dele apaga e que o número da linha «Brilho» vai a 0%.
 24. Na aba Perfis, ative outro perfil e depois o anotado, como no passo 20.
-25. Volte à aba Iluminação e confira que a barra do P1 continua apagada, a linha «Brilho» dele continua em 0%, e a borda continua no amarelo.
+25. Volte à aba Iluminação e confira que a barra do P1 continua apagada, a linha «Brilho» dele continua em 0%, e a linha continua embaixo do amarelo.
 26. Clique no quadradinho amarelo da coluna do P1 e confira que a barra volta acesa, amarela.
 27. Devolva os quatro números de brilho aos valores anotados.
 28. Devolva a «Cor» do P1 e a do P2 à que você anotou no segundo passo.
 
-**Passa quando.** Nos dois controles do cabo a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100, sem mudar de cor. Mexer no brilho de um nunca mexe no de outro. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a borda fica na cor do próprio controle, e o X da marca fica nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P1 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
+**Passa quando.** Nos dois controles do cabo a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100, sem mudar de cor. Mexer no brilho de um nunca mexe no de outro. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P1 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
 
 **Por controle.**
 
 * **P1** — No cabo, e é um dos dois desta célula. Amarelo, e o trilho em 100, na metade, em 0 e de volta.
-* **P2** — No cabo, e é o outro. Ciano, o mesmo caminho. Enquanto arrasta o do P2, olhe o P1.
+* **P2** — No cabo, e é o outro. Roxo, o mesmo caminho. Enquanto arrasta o do P2, olhe o P1.
 * **P3** — No rádio, testemunha. Não toque na coluna dele. O porcento, a barra e o X no amarelo da coluna dele ficam como estavam.
 * **P4** — No rádio, segunda testemunha. A mesma conferência do P3.
 
@@ -4000,48 +4000,48 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do rádio diminuindo a própria cor, como no cabo, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que o «Desligar», que é o mesmo trilho em 0%, continua apagado depois da troca de perfil.
 
-**Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: o trilho roxo com o número em porcento; a dica diz que ele grava no perfil ao soltar. Linha «Cor»: os onze quadradinhos (5 é amarelo, 6 é ciano); a cor de cada controle tem borda na coluna dele e um X nas colunas dos outros três. O nome da coluna, na linha «Modelo», termina em BT para quem está no rádio. A prova é a barra no aparelho, e as marcas da linha «Cor».
+**Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: o trilho roxo com o número em porcento; a dica diz que ele grava no perfil ao soltar. Linha «Cor»: os oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo; a cor de cada controle tem uma linha embaixo, na cor do plástico dele, e um X nas colunas dos outros três; com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida (#FFFF00 no amarelo), a de antes do brilho. O nome da coluna, na linha «Modelo», termina em BT para quem está no rádio. A prova é a barra no aparelho, e as marcas da linha «Cor».
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT.
 3. Anote o número em porcento da linha «Brilho» e a «Cor» das quatro colunas.
-4. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P3.
+4. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3.
 5. Confira que a barra do P3 ficou amarela — sem isto o teste não roda.
-6. Confira que o amarelo ganhou a borda na coluna do P3 e um X nas colunas do P1, do P2 e do P4.
+6. Confira que o amarelo ganhou a linha embaixo, sem X, na coluna do P3, e um X nas colunas do P1, do P2 e do P4.
 7. Arraste o puxador da linha «Brilho» do P3 até 100%.
 8. Arraste o mesmo puxador até mais ou menos a metade.
 9. Confira que a barra do P3 ficou visivelmente mais fraca e continua amarela.
-10. Confira, logo ao soltar e de novo depois de dois segundos, que a borda continua no amarelo do P3 e o X no amarelo continua nas outras três colunas.
+10. Confira, logo ao soltar e de novo depois de dois segundos, que a linha continua embaixo do amarelo do P3 e o X no amarelo continua nas outras três colunas.
 11. Arraste o puxador até 0%.
 12. Anote se a barra do P3 apagou por completo ou ficou acesa fraquinha.
-13. Confira que, com a barra apagada, a coluna do P3 continua com a borda no amarelo e o código embaixo da linha «Cor» diz #FFFF00, e o X no amarelo continua nas outras três.
+13. Confira que, com a barra apagada, a coluna do P3 continua com a linha embaixo do amarelo e a dica da linha «Cor», com o mouse entre os quadradinhos, diz #FFFF00 (a cor escolhida, não a acesa), e o X no amarelo continua nas outras três.
 14. Arraste o puxador do P3 de volta a 100%.
 15. Confira que a barra do P3 voltou ao amarelo cheio, e que as do P1, do P2 e do P4 não mudaram.
-16. Clique no quadradinho ciano (o sexto) da linha «Cor», na coluna do P4.
-17. Arraste o puxador do P4 até a metade, depois até 0% e de volta a 100%, olhando em cada parada a barra dele e o X no ciano nas outras três colunas.
+16. Clique no quadradinho roxo (o oitavo) da linha «Cor», na coluna do P4.
+17. Arraste o puxador do P4 até a metade, depois até 0% e de volta a 100%, olhando em cada parada a barra dele e o X no roxo nas outras três colunas.
 18. Arraste o puxador do P3 até mais ou menos a metade, e o do P4 também.
 19. Olhe as quatro barras e guarde como estão: é contra as barras que os próximos passos comparam.
 20. Clique em «Salvar perfil», no rodapé, e depois em «Aplicar», também no rodapé.
 21. Na aba Perfis, anote o nome em «Perfil ativo», escolha outro perfil em «Perfis salvos» e clique em «Ativar»; depois escolha o que você anotou e clique em «Ativar» de novo.
-22. Volte à aba Iluminação e confira que as quatro barras estão como no passo 19: a do P3 amarela e a do P4 ciano, as duas pela metade, e as do P1 e do P2 no brilho de antes.
+22. Volte à aba Iluminação e confira que as quatro barras estão como no passo 19: a do P3 amarela e a do P4 roxa, as duas pela metade, e as do P1 e do P2 no brilho de antes.
 23. Repita os passos 20 a 22 mais duas vezes.
 24. Clique em «Desligar», na linha «Opções» da coluna do P3, e confira que a barra dele apaga e que o número da linha «Brilho» vai a 0%.
 25. Na aba Perfis, ative outro perfil e depois o anotado, como no passo 21.
-26. Volte à aba Iluminação e confira que a barra do P3 continua apagada, a linha «Brilho» dele continua em 0%, e a borda continua no amarelo.
+26. Volte à aba Iluminação e confira que a barra do P3 continua apagada, a linha «Brilho» dele continua em 0%, e a linha continua embaixo do amarelo.
 27. Clique no quadradinho amarelo da coluna do P3 e confira que a barra volta acesa, amarela.
 28. Devolva os quatro números de brilho aos valores anotados.
 29. Devolva a «Cor» do P3 e a do P4 à que você anotou no terceiro passo.
 
-**Passa quando.** Nos dois controles do rádio a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100. Mexer no brilho de um nunca mexe no de outro nem nos dois do cabo. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a borda fica na cor do próprio controle, e o X da marca fica nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P3 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
+**Passa quando.** Nos dois controles do rádio a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100. Mexer no brilho de um nunca mexe no de outro nem nos dois do cabo. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P3 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
 
 **Por controle.**
 
 * **P1** — No cabo, testemunha e comparação. Não toque. Se o trilho não mexer nada no P3 nem no P4, arraste o do P1: se a barra DELE responder, o defeito é do rádio; se nem a barra, o defeito não é do transporte.
 * **P2** — No cabo, testemunha. Não toque. O porcento dele fica o mesmo, e o X no amarelo da coluna dele também.
 * **P3** — No rádio, e é um dos dois desta célula. Amarelo, e o trilho em 100, na metade, em 0 e de volta.
-* **P4** — No rádio, e é o outro. Ciano, o mesmo caminho.
+* **P4** — No rádio, e é o outro. Roxo, o mesmo caminho.
 
 **A armadilha.** Sete. (1) O trilho multiplica a cor: acesa fraquinha no 0 é o achado. (2) UMA CONEXÃO DE RÁDIO PODE NASCER COM A BARRA TRAVADA, ignorando toda escrita, e nada avisa: se o P3 e o P4 não responderem a nada e o P1 responder, o suspeito é esse, e o que já foi medido devolvendo a barra é «Reiniciar o serviço», na aba Sistema. Não conclua que a culpa é de ter reconectado — «reconectar cura» já caiu nesta casa mais de uma vez. (3) O brilho de três degraus do aparelho é das cinco lâmpadas, não da barra (medido por você em 09/09). (4) Arrastar grava no perfil ativo na hora, e a cor escolhida também: devolva as duas. (5) Olhe as marcas LOGO AO SOLTAR, e não só depois: até 24/09 o X sumia das outras colunas por meio segundo ao soltar, e no 0 sumia de vez. (6) Até 25/09 o brilho entrava DUAS vezes quando o perfil era aplicado de novo: a barra ficava mais fraca a cada «Salvar perfil» seguido de troca de perfil, e a cada troca de jogo em quem nunca escolheu cor. O número do trilho não muda nesse defeito — só a barra —, e é por isso que os passos 20 a 23 olham a barra e não o número. (7) Até 25/09 o «Desligar» gravava o preto como a COR do controle, e o preto não é cor desde 22/09: a troca de perfil acendia a barra de novo e a cor escolhida estava perdida. Se a barra do P3 acender no passo 26, é o achado.
 
@@ -4053,7 +4053,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que a cor que você clica na coluna de um controle do cabo acende de verdade na barra de luz dele, e só na dele.
 
-**Onde olhar.** Na aba Iluminação, cada controle tem uma coluna, e o nome dele na linha «Modelo» termina em USB ou BT. A linha «Cor» tem onze quadradinhos: os oito primeiros são as cores dos jogadores 1 a 8 — 1 azul, 2 vermelho, 3 verde, 4 rosa, 5 amarelo, 6 ciano, 7 laranja, 8 roxo — e os três últimos são tons a mais. Um quadradinho com um X é a cor de outro controle, e o produto não a repete. Embaixo fica o código da cor (por exemplo #0000FF); clicar nele manda a mesma cor de novo. A PROVA é a barra no aparelho — as duas tiras dos lados do touchpad. A linha «LEDs» desenha as tiras na cor pedida, e as desenha TRACEJADAS quando o Hefesto não afirma a cor de agora.
+**Onde olhar.** Na aba Iluminação, cada controle tem uma coluna, e o nome dele na linha «Modelo» termina em USB ou BT. A linha «Cor» tem oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo. Um quadradinho com um X é a cor de outro controle, e o produto não a repete; o quadradinho do próprio controle tem uma linha embaixo, na cor do plástico dele, e clicar nele manda a mesma cor de novo. Com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida (por exemplo #0000FF). A PROVA é a barra no aparelho — as duas tiras dos lados do touchpad. A linha «LEDs» desenha as tiras na cor pedida, e as desenha TRACEJADAS quando o Hefesto não afirma a cor de agora.
 
 **Os passos.**
 
@@ -4061,14 +4061,14 @@ if __name__ == "__main__":
 2. Confira na linha «Modelo» que as colunas do P1 e do P2 terminam em USB.
 3. Ponha os quatro controles virados para cima, onde você veja as quatro barras de uma vez.
 4. Anote a cor da barra dos quatro.
-5. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P1.
+5. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
 6. Confira que a barra do P1 ficou amarela e que as outras três não mudaram.
-7. Clique no quadradinho ciano (o sexto), na coluna do P2.
-8. Confira que a barra do P2 ficou ciano, que a do P1 continua amarela e que as do P3 e do P4 continuam como anotado.
-9. Clique no código de cor embaixo da linha «Cor», na coluna do P1.
+7. Clique no quadradinho roxo (o oitavo), na coluna do P2.
+8. Confira que a barra do P2 ficou roxa, que a do P1 continua amarela e que as do P3 e do P4 continuam como anotado.
+9. Clique de novo no quadradinho amarelo da coluna do P1, o que tem a linha embaixo: é o clique que manda a mesma cor de novo.
 10. Confira que a barra do P1 continua amarela.
 11. Espere um minuto sem mexer em nada.
-12. Confira que as barras do P1 e do P2 continuam amarela e ciano, e que as tiras da linha «LEDs» deles estão lisas, não tracejadas.
+12. Confira que as barras do P1 e do P2 continuam amarela e roxa, e que as tiras da linha «LEDs» deles estão lisas, não tracejadas.
 13. Abra a Steam e espere a Steam terminar de abrir.
 14. Desencaixe o cabo do P1, espere cinco segundos e encaixe de volta.
 15. Confira que, em poucos segundos, a barra do P1 volta amarela e as lâmpadas dele mostram o desenho do 1, e que ficam assim.
@@ -4084,11 +4084,11 @@ if __name__ == "__main__":
 **Por controle.**
 
 * **P1** — No CABO, e é um dos dois que têm de obedecer. Amarelo, na hora, até o fim — e é ele que volta pelo cabo com a Steam aberta.
-* **P2** — No CABO, e é o outro. Ciano. No instante em que você o pinta, olhe o P1: ele não pode mudar. É ele que recebe cor no modo nativo.
+* **P2** — No CABO, e é o outro. Roxo. No instante em que você o pinta, olhe o P1: ele não pode mudar. É ele que recebe cor no modo nativo.
 * **P3** — No RÁDIO, testemunha. Não toque na coluna dele. Se a barra dele mudar quando você pinta um do cabo, o clique pegou o transporte inteiro.
 * **P4** — No RÁDIO, segunda testemunha. A cor antes e depois tem de ser a mesma.
 
-**A armadilha.** Cinco. (1) A TELA NÃO É A PROVA: o código e o desenho mostram a cor PEDIDA; já se mediu o mesmo valor com a barra verde e com a barra apagada. Quem responde é o plástico. (2) USE UMA COR QUE NINGUÉM MAIS QUEIRA: amarelo e ciano são dos números 5 e 6, e ninguém aqui tem esses números. Azul no P1 seria o pior teste — é a cor que o produto já dá ao 1. Se a barra voltar sozinha à cor de antes em menos de um minuto, anote: o seu clique não ficou. (3) Um quadradinho com X é a cor de outro controle: o clique nele é recusado, com a borda piscando laranja — escolha sua de 09/09. (4) A Steam não disputa mais a barra: o controle de verdade nasce escondido da barra, e o Hefesto devolve a cor a quem pintar por cima em até um segundo — é o que os passos da Steam medem, e uma barra que fica apagada ou noutra cor depois disso é o achado. A tira tracejada na linha «LEDs» quer dizer que o Hefesto não afirma a cor daquele instante: com a Steam aberta, anote. No modo nativo a tira fica lisa e na cor, como em todo modo, desde 24/09 — e quem responde continua sendo o plástico. (5) Desde 23/09 a luz é do Hefesto também no modo nativo, no cabo e no rádio: se a barra do P2 não mudar ali, anote.
+**A armadilha.** Cinco. (1) A TELA NÃO É A PROVA: a dica da linha «Cor» e o desenho mostram a cor PEDIDA; já se mediu o mesmo valor com a barra verde e com a barra apagada. Quem responde é o plástico. (2) USE UMA COR QUE NINGUÉM MAIS QUEIRA: amarelo e roxo são as cores dos números 5 e 8, e ninguém aqui tem esses números. Azul no P1 seria o pior teste — é a cor que o produto já dá ao 1. Se a barra voltar sozinha à cor de antes em menos de um minuto, anote: o seu clique não ficou. (3) Um quadradinho com X é a cor de outro controle e não aceita clique — escolha sua de 09/09. (4) A Steam não disputa mais a barra: o controle de verdade nasce escondido da barra, e o Hefesto devolve a cor a quem pintar por cima em até um segundo — é o que os passos da Steam medem, e uma barra que fica apagada ou noutra cor depois disso é o achado. A tira tracejada na linha «LEDs» quer dizer que o Hefesto não afirma a cor daquele instante: com a Steam aberta, anote. No modo nativo a tira fica lisa e na cor, como em todo modo, desde 24/09 — e quem responde continua sendo o plástico. (5) Desde 23/09 a luz é do Hefesto também no modo nativo, no cabo e no rádio: se a barra do P2 não mudar ali, anote.
 
 ---
 
@@ -4098,7 +4098,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que a cor que você clica na coluna de um controle do rádio acende de verdade na barra de luz dele, e só na dele.
 
-**Onde olhar.** Na aba Iluminação, a coluna de cada controle; o nome na linha «Modelo» termina em BT para quem está no rádio. A linha «Cor» tem onze quadradinhos: 1 azul, 2 vermelho, 3 verde, 4 rosa, 5 amarelo, 6 ciano, 7 laranja, 8 roxo, e três tons a mais; um quadradinho com X é a cor de outro controle. Embaixo, o código da cor, que manda a mesma cor de novo quando clicado. A prova é a barra no aparelho. A linha «LEDs» desenha as tiras TRACEJADAS quando o Hefesto não afirma a cor de agora.
+**Onde olhar.** Na aba Iluminação, a coluna de cada controle; o nome na linha «Modelo» termina em BT para quem está no rádio. A linha «Cor» tem oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo; um quadradinho com X é a cor de outro controle, e o do próprio controle tem uma linha embaixo e manda a mesma cor de novo quando clicado. Com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida. A prova é a barra no aparelho. A linha «LEDs» desenha as tiras TRACEJADAS quando o Hefesto não afirma a cor de agora.
 
 **Os passos.**
 
@@ -4106,14 +4106,14 @@ if __name__ == "__main__":
 2. Confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT.
 3. Ponha os quatro controles virados para cima, onde você veja as quatro barras de uma vez.
 4. Anote a cor da barra dos quatro.
-5. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P3.
+5. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3.
 6. Confira que a barra do P3 ficou amarela e que as outras três não mudaram.
-7. Clique no quadradinho ciano (o sexto), na coluna do P4.
-8. Confira que a barra do P4 ficou ciano, que a do P3 continua amarela e que as do P1 e do P2 continuam como anotado.
-9. Clique no código de cor embaixo da linha «Cor», na coluna do P3.
+7. Clique no quadradinho roxo (o oitavo), na coluna do P4.
+8. Confira que a barra do P4 ficou roxa, que a do P3 continua amarela e que as do P1 e do P2 continuam como anotado.
+9. Clique de novo no quadradinho amarelo da coluna do P3, o que tem a linha embaixo: é o clique que manda a mesma cor de novo.
 10. Confira que a barra do P3 continua amarela.
 11. Espere um minuto sem mexer em nada.
-12. Confira que as barras do P3 e do P4 continuam amarela e ciano, e que as tiras da linha «LEDs» deles estão lisas, não tracejadas.
+12. Confira que as barras do P3 e do P4 continuam amarela e roxa, e que as tiras da linha «LEDs» deles estão lisas, não tracejadas.
 13. Abra a Steam e espere a Steam terminar de abrir.
 14. Segure o PS do P3 até todas as luzes dele apagarem, espere cinco segundos e dê um toque curto no PS.
 15. Confira que, em poucos segundos, a barra do P3 volta amarela e as lâmpadas dele mostram o desenho do 3, e que ficam assim.
@@ -4129,9 +4129,9 @@ if __name__ == "__main__":
 **Por controle.**
 
 * **P1** — No CABO, testemunha. Não toque. Se a barra dele mudar quando você pinta um do rádio, o clique pegou mais do que o controle escolhido.
-* **P2** — No CABO, testemunha e comparação. Se NADA obedecer no rádio, pinte o P2 de roxo (o oitavo) e veja se ele obedece: se obedecer, o defeito é do rádio; se nem ele, não é do transporte. Devolva a cor dele no fim.
+* **P2** — No CABO, testemunha e comparação. Se NADA obedecer no rádio, pinte o P2 num quadradinho sem X e veja se ele obedece: se obedecer, o defeito é do rádio; se nem ele, não é do transporte. Devolva a cor dele no fim.
 * **P3** — No RÁDIO, e é um dos dois que têm de obedecer. Amarelo, igual ao que chega a quem está no cabo — e é ele que volta pelo rádio com a Steam aberta, que é o caso em que a barra apagava até 23/09.
-* **P4** — No RÁDIO, e é o outro. Ciano. É ele que recebe cor no modo nativo.
+* **P4** — No RÁDIO, e é o outro. Roxo. É ele que recebe cor no modo nativo.
 
 **A armadilha.** Cinco. (1) A TELA NÃO É A PROVA: quem responde é o plástico. (2) UMA CONEXÃO DE RÁDIO PODE NASCER COM A BARRA TRAVADA, ignorando toda escrita, e o produto não tem como saber — nada na tela avisa. Se o P3 e o P4 não obedecerem a nada e o P2 obedecer, o suspeito é esse; o que já foi medido devolvendo a barra é «Reiniciar o serviço», na aba Sistema, não desligar o controle. (3) Não conclua que a culpa é de ter reconectado: «reconectar cura» já caiu nesta casa mais de uma vez. (4) Use cor que ninguém mais queira: verde no P3 seria o pior teste, porque é a cor que o produto já dá ao 3. (5) A Steam aberta antes da conexão, a causa conhecida da barra apagada até 23/09, não apaga mais nada: o controle de verdade nasce escondido da barra, e o Hefesto devolve a cor e o número a quem pintar por cima em até um segundo. Se na volta com a Steam aberta a barra do P3 não acender cor nenhuma, refaça a volta com a Steam fechada: se a barra continuar apagada, é a barra travada do item 2, e não a Steam. No modo nativo, julgue só pelo plástico.
 
@@ -4252,14 +4252,14 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, nos controles do cabo, a barra de luz troca de cor e apaga em corte seco — o produto nunca pede o acender e o apagar suaves que o aparelho sabe fazer.
 
-**Onde olhar.** A prova é a barra no aparelho, olhada de LADO, pelo canto do olho — de frente o brilho fica na retina e inventa transição. Na tela, a aba Iluminação: a linha «Cor» de cada coluna (5 é amarelo, 8 é roxo) e a linha «Opções», que só tem o botão «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
+**Onde olhar.** A prova é a barra no aparelho, olhada de LADO, pelo canto do olho — de frente o brilho fica na retina e inventa transição. Na tela, a aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Opções», que só tem o botão «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Confira na linha «Modelo» que as colunas do P1 e do P2 terminam em USB, e anote a «Cor» de cada uma.
 3. Ponha o P1 de lado, onde você o veja pelo canto do olho.
-4. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P1.
+4. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
 5. Anote se a barra acendeu de uma vez ou cresceu aos poucos.
 6. Clique no quadradinho roxo (o oitavo), na mesma coluna.
 7. Anote se a cor velha sumiu de uma vez ou foi desaparecendo.
@@ -4291,13 +4291,13 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, nos controles do rádio, a barra de luz troca de cor e apaga em corte seco — o produto nunca pede o acender e o apagar suaves que o aparelho sabe fazer.
 
-**Onde olhar.** A prova é a barra no aparelho, olhada de lado, pelo canto do olho. Na aba Iluminação: a linha «Cor» de cada coluna (5 é amarelo, 8 é roxo) e a linha «Opções», que só tem «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
+**Onde olhar.** A prova é a barra no aparelho, olhada de lado, pelo canto do olho. Na aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Opções», que só tem «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT, e anote a «Cor» de cada uma.
-3. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P3, e confira que a barra dele obedeceu — sem isto o teste não roda.
+3. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3, e confira que a barra dele obedeceu — sem isto o teste não roda.
 4. Ponha o P3 de lado, onde você o veja pelo canto do olho.
 5. Clique no quadradinho roxo (o oitavo), na mesma coluna.
 6. Anote se a cor velha sumiu de uma vez ou foi desaparecendo.
@@ -4334,7 +4334,7 @@ if __name__ == "__main__":
 
 1. Abra a aba Iluminação.
 2. Anote a cor da barra e o desenho das cinco lâmpadas dos quatro aparelhos.
-3. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P1.
+3. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
 4. Confira que a barra do P1 ficou amarela.
 5. Rode o comando que devolve a barra SÓ ao P1.
 6. Anote o que a barra do P1 fez: continuou amarela, apagou ou mudou de cor.
@@ -4370,17 +4370,17 @@ if __name__ == "__main__":
 1. Confira que o P3 e o P4 estão ligados há mais de um minuto.
 2. Abra a aba Iluminação.
 3. Anote a cor da barra e o desenho das cinco lâmpadas dos quatro aparelhos.
-4. Clique no quadradinho amarelo (o quinto) da linha «Cor», na coluna do P3, e confira que a barra dele ficou amarela.
+4. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3, e confira que a barra dele ficou amarela.
 5. Rode o comando que devolve a barra SÓ ao P3.
 6. Anote o que a barra do P3 fez: continuou amarela, apagou ou mudou de cor.
 7. Anote o que as cinco lâmpadas do P3 fizeram.
 8. Confira que a barra e as lâmpadas do P1, do P2 e do P4 não mudaram.
-9. Clique no quadradinho ciano (o sexto), na coluna do P3.
-10. Confira que a barra do P3 ficou ciano — é aqui que se vê se a barra travou.
+9. Clique no quadradinho roxo (o oitavo), na coluna do P3.
+10. Confira que a barra do P3 ficou roxa — é aqui que se vê se a barra travou.
 11. Devolva a «Cor» do P3 à que você anotou no terceiro passo.
 12. Se as lâmpadas do P3 apagaram, abra a aba Sistema, clique em «Reiniciar o serviço» e anote se as lâmpadas voltaram.
 
-**Passa quando.** Depois do comando, a barra do P3 continua obedecendo às cores — a barra vira ciano quando você clica —, e nenhum dos outros três muda. As cinco lâmpadas apagarem é o preço já medido: anota-se, não reprova. Barra que não obedece mais depois do comando reprova.
+**Passa quando.** Depois do comando, a barra do P3 continua obedecendo às cores — a barra vira roxa quando você clica —, e nenhum dos outros três muda. As cinco lâmpadas apagarem é o preço já medido: anota-se, não reprova. Barra que não obedece mais depois do comando reprova.
 
 **Por controle.**
 
@@ -5171,7 +5171,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, pelo cabo, o que o Hefesto manda e o que ele lê chegam inteiros mesmo sem nenhum selo de conferência no caminho.
 
-**Onde olhar.** O selo de conferência não tem campo em aba nenhuma — pelo cabo ele simplesmente não existe. O que se lê é o EFEITO, em três lugares. No aparelho: a barra de luz (as duas tiras acesas dos lados do touchpad) e o tremor na sua mão. Na tela: a linha «Cor» da coluna de cada controle, na aba Iluminação — onze quadradinhos de cor, com o código da cor escrito embaixo deles; o botão «Testar» da linha «Testar agora», na aba Vibração; e, na aba Controles, o cartão de cada controle, onde cada analógico tem um pontinho que anda com a sua mão, o desenho do botão acende quando você o aperta e a bateria mostra um número.
+**Onde olhar.** O selo de conferência não tem campo em aba nenhuma — pelo cabo ele simplesmente não existe. O que se lê é o EFEITO, em três lugares. No aparelho: a barra de luz (as duas tiras acesas dos lados do touchpad) e o tremor na sua mão. Na tela: a linha «Cor» da coluna de cada controle, na aba Iluminação — oito quadradinhos de cor, e a dica da linha, com o mouse entre os quadradinhos, mostra o código da cor escolhida; o botão «Testar» da linha «Testar agora», na aba Vibração; e, na aba Controles, o cartão de cada controle, onde cada analógico tem um pontinho que anda com a sua mão, o desenho do botão acende quando você o aperta e a bateria mostra um número.
 
 **Os passos.**
 
@@ -5210,7 +5210,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, pelo rádio, o que o Hefesto manda vai assinado direito — porque um pedido com a assinatura errada o controle joga fora em silêncio, sem uma palavra.
 
-**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela: a linha «Cor» da coluna de cada controle, na aba Iluminação — onze quadradinhos de cor, com o código da cor escrito embaixo; o chip de cada controle na fita do topo, que traz o nome da cor do plástico e a borda pintada nessa cor — essa cor é uma resposta que veio do aparelho e, pelo rádio, veio assinada; e o cartão do controle na aba Controles, onde o pontinho do analógico anda com a sua mão. O selo em si não tem campo em tela nenhuma.
+**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela: a linha «Cor» da coluna de cada controle, na aba Iluminação — oito quadradinhos de cor, e a dica da linha, com o mouse entre os quadradinhos, mostra o código da cor escolhida; o chip de cada controle na fita do topo, que traz o nome da cor do plástico e a borda pintada nessa cor — essa cor é uma resposta que veio do aparelho e, pelo rádio, veio assinada; e o cartão do controle na aba Controles, onde o pontinho do analógico anda com a sua mão. O selo em si não tem campo em tela nenhuma.
 
 **Os passos.**
 
@@ -5240,7 +5240,7 @@ if __name__ == "__main__":
 * **P3** — BT, e é ESTE que prova a ida (a cor que sai) e a volta (a cor do plástico que chega). Todos os gestos de cor são nele primeiro.
 * **P4** — BT, e é o segundo. Confira nele as mesmas duas coisas. Se o P3 responder e o P4 não, o achado é daquele aparelho, e não do rádio.
 
-**A armadilha.** O silêncio é a resposta padrão do erro aqui, e é isso que engana. Pelo rádio um pedido mal assinado é DESCARTADO pelo controle sem erro nenhum: o código embaixo dos quadradinhos pode mudar e o plástico não. Foi assim que «a cor nunca funcionou pelo rádio» viveu meses nesta casa. Por isso o P1, no cabo, entra nos passos: se ele obedecer e os do rádio não, o achado é do rádio; se nenhum obedecer, é outra coisa. Segunda: escolha sempre um tom livre — um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era; isso não é o rádio falhando. Terceira: o nome da cor do plástico pelo rádio está provado em DUAS unidades desta máquina de teste, não nas quatro — se um terceiro controle vier sem cor, o achado é a assinatura daquele aparelho, e a tela devolve «não sei» em vez de inventar uma cor, que é o comportamento certo. E o degrau: esta linha do mapa não tem degrau escrito de propósito. O que foi medido em 06 de setembro foi a VOLTA — duzentos quadros de cada controle do rádio, todos conferindo, com a régua mordida de propósito (virando um bit de três bytes diferentes) para ver a conferência reprovar. A IDA é o que os seus dedos medem aqui.
+**A armadilha.** O silêncio é a resposta padrão do erro aqui, e é isso que engana. Pelo rádio um pedido mal assinado é DESCARTADO pelo controle sem erro nenhum: a linha «Cor» e a dica da linha podem mudar e o plástico não. Foi assim que «a cor nunca funcionou pelo rádio» viveu meses nesta casa. Por isso o P1, no cabo, entra nos passos: se ele obedecer e os do rádio não, o achado é do rádio; se nenhum obedecer, é outra coisa. Segunda: escolha sempre um tom livre — um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era; isso não é o rádio falhando. Terceira: o nome da cor do plástico pelo rádio está provado em DUAS unidades desta máquina de teste, não nas quatro — se um terceiro controle vier sem cor, o achado é a assinatura daquele aparelho, e a tela devolve «não sei» em vez de inventar uma cor, que é o comportamento certo. E o degrau: esta linha do mapa não tem degrau escrito de propósito. O que foi medido em 06 de setembro foi a VOLTA — duzentos quadros de cada controle do rádio, todos conferindo, com a régua mordida de propósito (virando um bit de três bytes diferentes) para ver a conferência reprovar. A IDA é o que os seus dedos medem aqui.
 
 ---
 
@@ -5585,7 +5585,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que o caminho de saída que o Hefesto sabe montar chega ao controle pelo rádio nos DOIS aparelhos do ar — que é exatamente a amostra que faltava.
 
-**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela, na aba Iluminação: cada controle tem uma coluna; a linha «Modelo» diz de quem a linha é («P3 • <cor do plástico> • BT»); a linha «Cor» traz onze quadradinhos, com o código da cor escrito embaixo; a linha «Opções» traz o botão «Desligar»; e a linha «LEDs» desenha a barra e as lâmpadas que o Hefesto PEDIU, não as que estão acesas. Os caminhos maiores de saída não têm botão em tela nenhuma: o produto só sabe montar o menor.
+**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela, na aba Iluminação: cada controle tem uma coluna; a linha «Modelo» diz de quem a linha é («P3 • <cor do plástico> • BT»); a linha «Cor» traz oito quadradinhos, e a dica da linha, com o mouse entre os quadradinhos, mostra o código da cor escolhida; a linha «Opções» traz o botão «Desligar»; e a linha «LEDs» desenha a barra e as lâmpadas que o Hefesto PEDIU, não as que estão acesas. Os caminhos maiores de saída não têm botão em tela nenhuma: o produto só sabe montar o menor.
 
 **Os passos.**
 
@@ -5612,7 +5612,7 @@ if __name__ == "__main__":
 * **P3** — BT, e é ESTE que repete o que já foi visto: um aparelho como ele obedeceu com o seu olho em 15 de agosto.
 * **P4** — BT, e é o que INTERESSA MAIS. A obediência pelo rádio está vista em UMA unidade só; este é o segundo aparelho. Se ele obedecer, a amostra fecha; se não, o achado é dele — anote o modelo.
 
-**A armadilha.** A tela não é a prova. A linha «LEDs» e o código embaixo dos quadradinhos mostram o que o Hefesto PEDIU, e pelo rádio um pedido mal montado é jogado fora pelo controle sem uma palavra: a tela pode dizer que pediu e o plástico não mudar. Quem responde é a faixa acesa no plástico. Segunda: não mexa no interruptor «Cores automáticas por controle», no alto da aba — ele é do perfil e vale para os quatro de uma vez, e este teste é sobre a coluna de cada um. E escolha sempre um tom livre: um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era. Terceira, e é sobre o alcance: os caminhos GRANDES de saída não têm botão nesta tela. Dois deles já obedeceram, com o seu olho, em 15 de agosto, num aparelho branco — mas o Hefesto de hoje só sabe carimbar o menor para a luz; um grande sairia sem selo e o controle o jogaria fora enquanto o registro diria «escrito». Não procure por eles aqui. E o degrau: esta linha do mapa está com o degrau VAZIO de propósito — a obediência foi vista, mas o caderno de ensaio ainda não tem o ensaio que a registra. O que você fizer aqui é o que vai preenchê-lo.
+**A armadilha.** A tela não é a prova. A linha «LEDs» e a dica da linha «Cor» mostram o que o Hefesto PEDIU, e pelo rádio um pedido mal montado é jogado fora pelo controle sem uma palavra: a tela pode dizer que pediu e o plástico não mudar. Quem responde é a faixa acesa no plástico. Segunda: não mexa no interruptor «Cores automáticas por controle», no alto da aba — ele é do perfil e vale para os quatro de uma vez, e este teste é sobre a coluna de cada um. E escolha sempre um tom livre: um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era. Terceira, e é sobre o alcance: os caminhos GRANDES de saída não têm botão nesta tela. Dois deles já obedeceram, com o seu olho, em 15 de agosto, num aparelho branco — mas o Hefesto de hoje só sabe carimbar o menor para a luz; um grande sairia sem selo e o controle o jogaria fora enquanto o registro diria «escrito». Não procure por eles aqui. E o degrau: esta linha do mapa está com o degrau VAZIO de propósito — a obediência foi vista, mas o caderno de ensaio ainda não tem o ensaio que a registra. O que você fizer aqui é o que vai preenchê-lo.
 
 ---
 
@@ -5843,7 +5843,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que o Hefesto não perde o último clique quando você muda a mesma coisa muitas vezes seguidas num controle do cabo.
 
-**Onde olhar.** Na aba Iluminação, a coluna do P1 e a do P2: a linha «Cor», com onze quadradinhos de cor lado a lado, e o código da cor escrito logo abaixo deles — é a cor que vai ao aparelho. A resposta é a barra de luz no plástico — as duas tiras acesas dos lados do touchpad. O passo com que o Hefesto junta os pedidos e os manda ao aparelho não tem campo na tela. O que a sua mão mede é só o resultado — se o último clique chegou, e em quanto tempo.
+**Onde olhar.** Na aba Iluminação, a coluna do P1 e a do P2: a linha «Cor», com oito quadradinhos de cor lado a lado; com o mouse entre eles, a dica da linha mostra o código da cor escolhida — é a cor que vai ao aparelho, antes do brilho. A resposta é a barra de luz no plástico — as duas tiras acesas dos lados do touchpad. O passo com que o Hefesto junta os pedidos e os manda ao aparelho não tem campo na tela. O que a sua mão mede é só o resultado — se o último clique chegou, e em quanto tempo.
 
 **Os passos.**
 
@@ -5853,20 +5853,20 @@ if __name__ == "__main__":
 3. Olhe as quatro colunas e anote a «Cor» de cada uma: a rajada só pode usar quadradinhos que nenhum dos outros três controles tenha.
 4. Clique num quadradinho livre, de cor bem diferente da atual, na linha «Cor» da coluna do P1.
 5. Confirme que a barra do P1 acendeu nessa cor.
-6. Clique agora, um atrás do outro e o mais rápido que você conseguir, em seis quadradinhos livres DIFERENTES da linha «Cor» do P1, terminando num que você reconheça de longe.
+6. Clique agora, um atrás do outro e o mais rápido que você conseguir, em quatro quadradinhos livres DIFERENTES da linha «Cor» do P1, terminando num que você reconheça de longe.
 7. Tire a mão do mouse e olhe a barra do P1: a barra tem de estar na cor do ÚLTIMO clique.
 8. Confira que a cor não parou numa cor do meio da sequência.
-9. Leia o código da cor escrito abaixo dos quadradinhos e confira que ele é o do último clique.
+9. Passe o mouse entre os quadradinhos da linha «Cor» do P1 e confira que a dica diz o código do último clique.
 10. Olhe as barras do P2, do P3 e do P4: nenhuma pode ter mudado.
 11. Repita os passos 6 a 10 na coluna do P2.
 12. Anote, mais ou menos, quanto tempo a barra levou para assentar na última cor depois de você parar de clicar.
 13. Devolva a «Cor» do P1 e a do P2 à que você anotou no terceiro passo.
 
-**Passa quando.** Depois da rajada de cliques, a barra do controle em que você clicou fica na cor do ÚLTIMO quadradinho, e não numa do meio. O código escrito abaixo dos quadradinhos concorda com a barra acesa. As barras dos outros três não mudam. E a barra assenta em menos de um segundo depois do último clique.
+**Passa quando.** Depois da rajada de cliques, a barra do controle em que você clicou fica na cor do ÚLTIMO quadradinho, e não numa do meio. A dica da linha «Cor» diz o código do último quadradinho, e ele concorda com a barra acesa. As barras dos outros três não mudam. E a barra assenta em menos de um segundo depois do último clique.
 
 **Por controle.**
 
-* **P1** — USB, é o primeiro a receber a rajada. Seis quadradinhos livres diferentes, o mais rápido que você conseguir, e o último tem de ser o que fica.
+* **P1** — USB, é o primeiro a receber a rajada. Quatro quadradinhos livres diferentes, o mais rápido que você conseguir, e o último tem de ser o que fica.
 * **P2** — USB, o segundo. Faça nele a mesma rajada, depois que o P1 já tiver assentado: os dois do cabo têm de se comportar igual, e uma diferença entre eles é achado do aparelho.
 * **P3** — BT, testemunha aqui — ele tem linha própria. Não clique na coluna dele; só confira que a barra não mudou durante as duas rajadas.
 * **P4** — BT, testemunha. Mesma coisa. Se a cor da rajada do P1 aparecer nele, o pedido foi para o controle errado.
@@ -5881,7 +5881,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que a rajada de cliques também não se perde nos dois controles do rádio, e separa o que é do passo de envio do que é do sem fio.
 
-**Onde olhar.** Na aba Iluminação, as colunas do P1, do P3 e do P4: a linha «Cor», com onze quadradinhos de cor, e o código da cor escrito logo abaixo — é a cor que vai ao aparelho. A resposta é a barra de luz no plástico, as duas tiras acesas dos lados do touchpad. O passo com que o Hefesto junta os pedidos e os manda não tem campo na tela — e ele é o MESMO número no cabo e no rádio, o que é justamente o que torna a comparação entre os dois útil.
+**Onde olhar.** Na aba Iluminação, as colunas do P1, do P3 e do P4: a linha «Cor», com oito quadradinhos de cor; com o mouse entre eles, a dica da linha mostra o código da cor escolhida — é a cor que vai ao aparelho, antes do brilho. A resposta é a barra de luz no plástico, as duas tiras acesas dos lados do touchpad. O passo com que o Hefesto junta os pedidos e os manda não tem campo na tela — e ele é o MESMO número no cabo e no rádio, o que é justamente o que torna a comparação entre os dois útil.
 
 **Os passos.**
 
@@ -5889,24 +5889,24 @@ if __name__ == "__main__":
 2. Feche a Steam e qualquer jogo aberto.
 * Abra a aba Iluminação.
 3. Olhe as quatro colunas e anote a «Cor» de cada uma: a rajada só pode usar quadradinhos que nenhum dos outros tenha.
-4. Clique, um atrás do outro e o mais rápido que conseguir, em seis quadradinhos livres DIFERENTES da linha «Cor» da coluna do P1, terminando num que você reconheça de longe.
+4. Clique, um atrás do outro e o mais rápido que conseguir, em quatro quadradinhos livres DIFERENTES da linha «Cor» da coluna do P1, terminando num que você reconheça de longe.
 5. Olhe a barra do P1 e anote se a barra ficou na cor do último clique e quanto tempo levou para assentar.
-6. Faça a mesma rajada de seis quadradinhos livres diferentes na coluna do P3.
+6. Faça a mesma rajada de quatro quadradinhos livres diferentes na coluna do P3.
 7. Tire a mão do mouse e olhe a barra do P3: a barra tem de estar na cor do ÚLTIMO clique.
 8. Confira que a cor não parou numa cor do meio da sequência.
-9. Leia o código da cor abaixo dos quadradinhos do P3 e confira que ele é o do último clique.
+9. Passe o mouse entre os quadradinhos da linha «Cor» do P3 e confira que a dica diz o código do último clique.
 10. Olhe as barras do P1, do P2 e do P4: nenhuma pode ter mudado por causa da rajada do P3.
 11. Repita os passos 6 a 10 na coluna do P4.
 12. Compare o que você anotou do P1 com o que aconteceu no P3 e no P4, e anote a diferença de tempo.
 13. Devolva a «Cor» do P1, a do P3 e a do P4 à que você anotou no terceiro passo.
 
-**Passa quando.** Depois da rajada, a barra do controle do rádio fica na cor do último quadradinho, e não numa do meio — exatamente como aconteceu no do cabo. O código escrito abaixo dos quadradinhos concorda com a barra. As barras dos outros três não mudam.
+**Passa quando.** Depois da rajada, a barra do controle do rádio fica na cor do último quadradinho, e não numa do meio — exatamente como aconteceu no do cabo. A dica da linha «Cor» diz o código do último quadradinho, e ele concorda com a barra. As barras dos outros três não mudam.
 
 **Por controle.**
 
 * **P1** — USB, e é a régua: faça a rajada NELE primeiro e anote o tempo. Sem esse antes não há com o que comparar, e o teste não separa nada.
 * **P2** — USB, testemunha. Não clique na coluna dele; só confira que a barra não mudou durante as rajadas dos outros.
-* **P3** — BT, é o primeiro a receber a rajada. Seis quadradinhos livres diferentes, e o último tem de ser o que fica na barra.
+* **P3** — BT, é o primeiro a receber a rajada. Quatro quadradinhos livres diferentes, e o último tem de ser o que fica na barra.
 * **P4** — BT, o segundo. Faça a rajada nele depois que o P3 assentar; se só ele perder cliques, confira em «Rádio e adaptadores», na aba Conexões, se ele está no mesmo adaptador do P3 — a diferença pode ser do enlace dele, não do envio.
 
 **A armadilha.** O número com que o Hefesto espaça os envios é o MESMO no cabo e no rádio — não existe um valor por transporte. Então, se a rajada se perder só no rádio, a causa não é esse passo: é o enlace sem fio, e é para separar as duas coisas que a rajada no P1 vem primeiro. Sem a rajada, o teste não mede nada. As outras de sempre: clicar duas vezes no mesmo quadradinho não manda nada de novo, de propósito, então use quadradinhos diferentes; use só os livres, porque um tom que já é de outro controle não fica no que você clicou; e o passo cresce com o número de controles ligados, então com quatro ligados tudo assenta um pouco mais devagar do que assentaria com um. O ensaio roda sem jogo e com a Steam fechada, mas nenhum dos dois disputa mais a barra: a cor que você clica vence a do jogo, e o Hefesto a devolve a quem pintar por cima em até um segundo.
@@ -7832,26 +7832,26 @@ if __name__ == "__main__":
 2. Confira que o «Modo automático» está desligado e que o «Modelo» das colunas do P1 e do P2 termina em USB.
 3. Ponha os quatro controles virados para cima, onde você veja as quatro barras de uma vez.
 4. Anote a cor da barra dos quatro.
-5. Clique no quadradinho amarelo (o quinto) da linha «Cor» do P1 e no ciano (o sexto) da do P2.
-6. Confira que a barra do P1 ficou amarela e a do P2, ciano.
+5. Clique no quadradinho amarelo (o sexto) da linha «Cor» do P1 e no roxo (o oitavo) da do P2.
+6. Confira que a barra do P1 ficou amarela e a do P2, roxa.
 7. Clique em «Modo automático» e confira que ele ficou ciano e que as colunas esmaeceram.
 8. Confira que as barras do P1 e do P2 foram para a cor automática de cada um.
 9. Anote a cor das barras do P3 e do P4.
 10. Espere um minuto sem mexer em nada e confira que as barras do P1 e do P2 continuam na cor automática de cada um.
 11. Clique em «Modo automático» de novo e confira que ele apagou e que as colunas voltaram.
-12. Confira que a barra do P1 voltou amarela e a do P2, ciano, sem você clicar em cor nenhuma.
+12. Confira que a barra do P1 voltou amarela e a do P2, roxa, sem você clicar em cor nenhuma.
 13. Devolva a «Cor» do P1 e a do P2 à que você anotou no quarto passo.
 
-**Passa quando.** Com o «Modo automático» ligado, as barras do P1 e do P2 deixam o amarelo e o ciano e vão para a cor automática de cada um, e ficam na cor. Com ele desligado, o amarelo e o ciano voltam aos dois do cabo sem novo clique: a escolha não se perdeu ao passar pelo Automático.
+**Passa quando.** Com o «Modo automático» ligado, as barras do P1 e do P2 deixam o amarelo e o roxo e vão para a cor automática de cada um, e ficam na cor. Com ele desligado, o amarelo e o roxo voltam aos dois do cabo sem novo clique: a escolha não se perdeu ao passar pelo Automático.
 
 **Por controle.**
 
 * **P1** — No CABO, e é o primeiro alvo: amarelo, a cor automática dele no Automático, amarelo de novo depois.
-* **P2** — No CABO, e é o segundo: ciano, a cor automática dele no Automático, ciano de novo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
+* **P2** — No CABO, e é o segundo: roxo, a cor automática dele no Automático, roxo de novo. Se o P1 obedecer e o P2 não, o defeito é daquele controle, e não do cabo.
 * **P3** — No RÁDIO. O botão vale para os quatro, então a barra dele também vai para a cor automática dele no Automático. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, mesma leitura do P3.
 
-**A armadilha.** Três. (1) NINGUÉM OLHOU AINDA a barra trocar de modo pelo botão: o mapa diz «inferido do código». Anote a cor que vir, sem ajustar ao que a página espera. (2) A cor do teste tem de ser uma que o Automático não dê àquele controle: escolher a cor do plástico dele, ou a do número sem o plástico lido, seria o pior teste, porque nada mudaria. Se o plástico do P1 ou do P2 for amarelo ou ciano, troque no quinto passo pelo laranja (o sétimo). (3) A tela não é a prova: a linha «LEDs» desenha o pedido, e quem responde é o plástico. Faça a volta com o jogo fechado: no Automático, um jogo que pinte a barra manda na barra.
+**A armadilha.** Três. (1) NINGUÉM OLHOU AINDA a barra trocar de modo pelo botão: o mapa diz «inferido do código». Anote a cor que vir, sem ajustar ao que a página espera. (2) A cor do teste tem de ser uma que o Automático não dê àquele controle: escolher a cor do plástico dele, ou a do número sem o plástico lido, seria o pior teste, porque nada mudaria. Se o plástico do P1 ou do P2 for amarelo ou roxo, troque no quinto passo pelo laranja (o sétimo). (3) A tela não é a prova: a linha «LEDs» desenha o pedido, e quem responde é o plástico. Faça a volta com o jogo fechado: no Automático, um jogo que pinte a barra manda na barra.
 
 ---
 
@@ -7869,26 +7869,26 @@ if __name__ == "__main__":
 2. Confira que o «Modo automático» está desligado e que o «Modelo» das colunas do P3 e do P4 termina em BT.
 3. Ponha os quatro controles virados para cima, onde você veja as quatro barras de uma vez.
 4. Anote a cor da barra dos quatro.
-5. Clique no quadradinho amarelo (o quinto) da linha «Cor» do P3 e no ciano (o sexto) da do P4.
-6. Confira que a barra do P3 ficou amarela e a do P4, ciano.
+5. Clique no quadradinho amarelo (o sexto) da linha «Cor» do P3 e no roxo (o oitavo) da do P4.
+6. Confira que a barra do P3 ficou amarela e a do P4, roxa.
 7. Clique em «Modo automático» e confira que ele ficou ciano e que as colunas esmaeceram.
 8. Confira que as barras do P3 e do P4 foram para a cor automática de cada um.
 9. Anote a cor das barras do P1 e do P2.
 10. Espere um minuto sem mexer em nada e confira que as barras do P3 e do P4 continuam na cor automática de cada um.
 11. Clique em «Modo automático» de novo e confira que ele apagou e que as colunas voltaram.
-12. Confira que a barra do P3 voltou amarela e a do P4, ciano, sem você clicar em cor nenhuma.
+12. Confira que a barra do P3 voltou amarela e a do P4, roxa, sem você clicar em cor nenhuma.
 13. Devolva a «Cor» do P3 e a do P4 à que você anotou no quarto passo.
 
-**Passa quando.** Com o «Modo automático» ligado, as barras do P3 e do P4 deixam o amarelo e o ciano e vão para a cor automática de cada um, igual às do cabo, e ficam na cor. Com ele desligado, o amarelo e o ciano voltam aos dois do rádio sem novo clique.
+**Passa quando.** Com o «Modo automático» ligado, as barras do P3 e do P4 deixam o amarelo e o roxo e vão para a cor automática de cada um, igual às do cabo, e ficam na cor. Com ele desligado, o amarelo e o roxo voltam aos dois do rádio sem novo clique.
 
 **Por controle.**
 
 * **P3** — No RÁDIO, e é o primeiro alvo: amarelo, a cor automática dele no Automático, amarelo de novo depois.
-* **P4** — No RÁDIO, e é o segundo: ciano, a cor automática dele no Automático, ciano de novo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
+* **P4** — No RÁDIO, e é o segundo: roxo, a cor automática dele no Automático, roxo de novo. Se o P3 obedecer e o P4 não, o defeito é daquele controle, e não do rádio.
 * **P1** — No CABO. O botão vale para os quatro, então a barra dele também vai para a cor automática dele no Automático. A volta dele é a linha do cabo.
 * **P2** — No CABO, mesma leitura do P1.
 
-**A armadilha.** Três. (1) NINGUÉM OLHOU AINDA a barra trocar de modo pelo botão: anote a cor que vir. (2) A cor automática do P3 ou a do P4 seria o pior teste, porque nada mudaria: por isso o quinto passo usa amarelo e ciano, e se o plástico de um deles for amarelo ou ciano, troque pelo laranja (o sétimo). (3) Uma conexão de rádio pode nascer com a barra travada, ignorando toda escrita: se o P3 e o P4 não obedecerem nem ao quinto passo, a linha que responde é a da cor da barra pelo rádio, não esta. Faça a volta com o jogo fechado.
+**A armadilha.** Três. (1) NINGUÉM OLHOU AINDA a barra trocar de modo pelo botão: anote a cor que vir. (2) A cor automática do P3 ou a do P4 seria o pior teste, porque nada mudaria: por isso o quinto passo usa amarelo e roxo, e se o plástico de um deles for amarelo ou roxo, troque pelo laranja (o sétimo). (3) Uma conexão de rádio pode nascer com a barra travada, ignorando toda escrita: se o P3 e o P4 não obedecerem nem ao quinto passo, a linha que responde é a da cor da barra pelo rádio, não esta. Faça a volta com o jogo fechado.
 
 ---
 
@@ -8550,7 +8550,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que uma extensão com `ler:luz` recebe a cor que a barra de luz dos controles do cabo acende, a que a linha «Cor» da aba Iluminação escolhe, e uma linha nova quando a cor muda. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
 
-**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e a linha «Cor» tem oito quadradinhos; a cor de cada controle é o quadradinho com borda na coluna dele. Com o «Brilho» em 100%, o `rgb` da linha `controle.luz` é o de cada quadradinho, na ordem: branco `[255, 255, 255]`, azul do 1 `[0, 0, 255]`, vermelho do 2 `[255, 0, 0]`, verde do 3 `[0, 255, 0]`, rosa do 4 `[255, 0, 128]`, amarelo `[255, 255, 0]`, laranja `[255, 128, 0]` e roxo `[128, 0, 255]`.
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e a linha «Cor» tem oito quadradinhos; a cor de cada controle é o quadradinho com a linha embaixo, sem X, na coluna dele. Com o «Brilho» em 100%, o `rgb` da linha `controle.luz` é o de cada quadradinho, na ordem: branco `[255, 255, 255]`, azul do 1 `[0, 0, 255]`, vermelho do 2 `[255, 0, 0]`, verde do 3 `[0, 255, 0]`, rosa do 4 `[255, 0, 128]`, amarelo `[255, 255, 0]`, laranja `[255, 128, 0]` e roxo `[128, 0, 255]`.
 
 **Os passos.**
 
@@ -8559,7 +8559,7 @@ if __name__ == "__main__":
 3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
 4. Abra a aba Iluminação e confira que o «Modo automático», na faixa do título, está desligado, e na linha «Modelo» que as colunas do P1 e do P2 terminam em USB.
 5. Confira na linha «Brilho» que as quatro colunas dizem 100%. Na que não disser, anote o número e arraste o trilho até 100%.
-6. Anote qual quadradinho da linha «Cor» tem a borda em cada uma das quatro colunas.
+6. Anote qual quadradinho da linha «Cor» tem a linha embaixo, sem X, em cada uma das quatro colunas.
 7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` de cada controle, com o `jogador` dele e o `rgb` do quadradinho anotado (no controle que está na cor automática, a luz do plástico dele: ver a armadilha): é a cor de agora, que chega quando a extensão assina.
 8. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
 9. Clique no quadradinho laranja (o sétimo) da linha «Cor», na coluna do P2.
@@ -8577,7 +8577,7 @@ if __name__ == "__main__":
 * **P3** — No RÁDIO, testemunha: só a linha da assinatura. Uma linha nova dele depois do clique quer dizer que a cor de um pegou outro. A volta dele é a linha do rádio.
 * **P4** — No RÁDIO, testemunha: só a linha da assinatura.
 
-**A armadilha.** Cinco. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) O `rgb` é a cor ACESA, já com o brilho: abaixo de 100% ele vem mais escuro que o quadradinho (a 50%, o azul `[0, 0, 255]` vem `[0, 0, 127]`), e por isso o quinto passo. (4) No controle sem cor escolhida à mão, a barra acende a cor automática, que é a luz do plástico dele (Cosmic Red `[255, 0, 82]`, Starlight Blue `[0, 172, 255]`), e a linha «Cor» marca só o quadradinho mais perto: aí o `rgb` da assinatura é o do plástico, não o do quadradinho, e é o certo. (5) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo. Um quadradinho com X é a cor de outro controle e não aceita o clique, e com o «Modo automático» ligado nenhum aceita.
+**A armadilha.** Cinco. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) O `rgb` é a cor ACESA, já com o brilho: abaixo de 100% ele vem mais escuro que o quadradinho (a 50%, o azul `[0, 0, 255]` vem `[0, 0, 153]`, porque o brilho tem piso), e por isso o quinto passo. (4) No controle sem cor escolhida à mão, a barra acende a cor automática, que é a luz do plástico dele (Cosmic Red `[255, 0, 82]`, Starlight Blue `[0, 172, 255]`), e a linha «Cor» marca só o quadradinho mais perto: aí o `rgb` da assinatura é o do plástico, não o do quadradinho, e é o certo. (5) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo. Um quadradinho com X é a cor de outro controle e não aceita o clique, e com o «Modo automático» ligado nenhum aceita.
 
 ---
 
@@ -8587,7 +8587,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que uma extensão com `ler:luz` recebe a cor que a barra de luz dos controles do rádio acende, a que a linha «Cor» da aba Iluminação escolhe, e uma linha nova quando a cor muda. Até hoje isto só foi provado pela régua do manifesto e do despachante da porta: o caminho até a extensão de verdade é o que esta volta mede.
 
-**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e a linha «Cor» tem oito quadradinhos; a cor de cada controle é o quadradinho com borda na coluna dele. Com o «Brilho» em 100%, o `rgb` da linha `controle.luz` é o de cada quadradinho, na ordem: branco `[255, 255, 255]`, azul do 1 `[0, 0, 255]`, vermelho do 2 `[255, 0, 0]`, verde do 3 `[0, 255, 0]`, rosa do 4 `[255, 0, 128]`, amarelo `[255, 255, 0]`, laranja `[255, 128, 0]` e roxo `[128, 0, 255]`.
+**Onde olhar.** No terminal, a saída de `hefesto-dualsense4unix mod diario prova-porta`: cada evento que a porta entrega é uma linha com o `topico`, o `nome`, o `uniq` e os `dados`, e cada pedido da extensão é uma linha com o método e a resposta. A extensão de prova (`prova-porta`) é a receita «A extensão de prova da porta», no começo de `docs/method/2026-09-07-O-COMO-DO-MAPA-o-gesto-das-178-celulas.md`. Na aba Iluminação, a linha «Modelo» de cada coluna termina em USB ou BT, e a linha «Cor» tem oito quadradinhos; a cor de cada controle é o quadradinho com a linha embaixo, sem X, na coluna dele. Com o «Brilho» em 100%, o `rgb` da linha `controle.luz` é o de cada quadradinho, na ordem: branco `[255, 255, 255]`, azul do 1 `[0, 0, 255]`, vermelho do 2 `[255, 0, 0]`, verde do 3 `[0, 255, 0]`, rosa do 4 `[255, 0, 128]`, amarelo `[255, 255, 0]`, laranja `[255, 128, 0]` e roxo `[128, 0, 255]`.
 
 **Os passos.**
 
@@ -8596,7 +8596,7 @@ if __name__ == "__main__":
 3. Rode `hefesto-dualsense4unix mod diario prova-porta` e confira que nenhuma linha diz `recusa`.
 4. Abra a aba Iluminação e confira que o «Modo automático», na faixa do título, está desligado, e na linha «Modelo» que as colunas do P3 e do P4 terminam em BT.
 5. Confira na linha «Brilho» que as quatro colunas dizem 100%. Na que não disser, anote o número e arraste o trilho até 100%.
-6. Anote qual quadradinho da linha «Cor» tem a borda em cada uma das quatro colunas.
+6. Anote qual quadradinho da linha «Cor» tem a linha embaixo, sem X, em cada uma das quatro colunas.
 7. Rode `hefesto-dualsense4unix mod diario prova-porta --linhas 20` e confira uma linha `controle.luz` de cada controle, com o `jogador` dele e o `rgb` do quadradinho anotado (no controle que está na cor automática, a luz do plástico dele: ver a armadilha): é a cor de agora, que chega quando a extensão assina.
 8. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3.
 9. Clique no quadradinho laranja (o sétimo) da linha «Cor», na coluna do P4.
@@ -8614,7 +8614,7 @@ if __name__ == "__main__":
 * **P1** — No CABO, testemunha: só a linha da assinatura. Uma linha nova dele depois do clique quer dizer que a cor de um pegou outro. A volta dele é a linha do cabo.
 * **P2** — No CABO, testemunha: só a linha da assinatura.
 
-**A armadilha.** Cinco. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle do rádio sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) O `rgb` é a cor ACESA, já com o brilho: abaixo de 100% ele vem mais escuro que o quadradinho (a 50%, o azul `[0, 0, 255]` vem `[0, 0, 127]`), e por isso o quinto passo. (4) No controle sem cor escolhida à mão, a barra acende a cor automática, que é a luz do plástico dele (Cosmic Red `[255, 0, 82]`, Starlight Blue `[0, 172, 255]`), e a linha «Cor» marca só o quadradinho mais perto: aí o `rgb` da assinatura é o do plástico, não o do quadradinho, e é o certo. (5) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo. Um quadradinho com X é a cor de outro controle e não aceita o clique, e com o «Modo automático» ligado nenhum aceita.
+**A armadilha.** Cinco. (1) A linha diz a cor que o Hefesto conhece (a que ele lê do LED do controle ou a que ele pediu), não o plástico: a prova do plástico é a célula `luz.lightbar.cor`. (2) A cor que não muda não manda linha, a desconhecida não sai, e a barra apagada vem `[0, 0, 0]`: um controle do rádio sem nenhuma linha na assinatura é o Hefesto sem cor conhecida para ele, e é o achado. (3) O `rgb` é a cor ACESA, já com o brilho: abaixo de 100% ele vem mais escuro que o quadradinho (a 50%, o azul `[0, 0, 255]` vem `[0, 0, 153]`, porque o brilho tem piso), e por isso o quinto passo. (4) No controle sem cor escolhida à mão, a barra acende a cor automática, que é a luz do plástico dele (Cosmic Red `[255, 0, 82]`, Starlight Blue `[0, 172, 255]`), e a linha «Cor» marca só o quadradinho mais perto: aí o `rgb` da assinatura é o do plástico, não o do quadradinho, e é o certo. (5) A porta manda no máximo 30 trocas por segundo por controle: cliques seguidos depressa chegam como a última cor, e é o certo. Um quadradinho com X é a cor de outro controle e não aceita o clique, e com o «Modo automático» ligado nenhum aceita.
 
 ---
 
