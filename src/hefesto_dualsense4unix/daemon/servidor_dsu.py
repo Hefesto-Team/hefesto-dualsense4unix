@@ -218,7 +218,7 @@ class ServidorDsu:
                 try:
                     dados, endereco = sock.recvfrom(2048)
                 except (BlockingIOError, InterruptedError, TimeoutError):
-                    pass
+                    dados = b""
                 except OSError:
                     if self._parar.is_set():
                         return

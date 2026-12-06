@@ -251,21 +251,11 @@ def pids_da_steam(*, agora: float | None = None, forcar: bool = False) -> list[i
 def holders_de_hidraw(
     nos: Iterable[str] | None = None,
 ) -> dict[str, list[int]]:
-    """Mapa ``/dev/hidrawN`` -> PIDs do Steam que seguram o nó.
+    """Mapa ``/dev/hidrawN`` -> PIDs do Steam que seguram o nó (só os PIDs do Steam, sem sudo).
 
-    Sonda OPCIONAL e degradável, restrita aos PIDs do Steam (nunca
-    ``/proc/*/fd`` de todos os processos) — funciona sem sudo para processos
-    do mesmo usuário. Estourou o orçamento/permissão, devolve o que tem; quem
-    consome trata ausência como "não sondado", NUNCA como "ninguém segura".
-
-    ``nos`` filtra o resultado aos nós que interessam (os DualSense da mesa);
-    ``None`` devolve todos os hidraw que a Steam segura — é a forma que o
-    inventário de externos (8BIT-01) usa.
-
-    O relógio é lido **uma vez** e serve às duas contas — o orçamento da
-    varredura e a validade da foto de PIDs. É o que faz o caminho da janela
-    inteiro (``controller.list`` → aqui → :func:`pids_da_steam`) obedecer a um
-    relógio só, inclusive o falso dos testes.
+    Degradável: o que estourou o orçamento é «não sondado», NUNCA «ninguém segura». ``nos``
+    filtra aos nós que interessam; ``None`` devolve todos (o inventário de externos, 8BIT-01).
+    Com a :class:`MemoriaDaSteam` ligada, a resposta vem da memória; sem, varre com um relógio só.
     """
     memoria = _MEMORIA_DA_STEAM
     if memoria is not None:
@@ -337,13 +327,8 @@ _Holders = tuple[dict[str, list[int]], bool]
 
 
 class MemoriaDaSteam:
-    """Quem da Steam segura cada hidraw, varrido só depois do evento.
-
-    Varre quando o conjunto de ``/dev/hidraw*`` muda (o dono do evento), alguém abre ou fecha um
-    deles (o ``vigia``), os PIDs da Steam mudam ou a varredura anterior estourou o orçamento;
-    fora disso, a resposta guardada. Sem hidraw nenhum ou sem Steam, nada se varre
-    (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
-    """
+    """Quem da Steam segura cada hidraw, varrido só quando os ``/dev/hidraw*``, um `open`/`close`
+    neles, os PIDs da Steam ou a varredura truncada mudam (QUEM-SEGURA-O-HIDRAW-...-INOTIFY-01)."""
 
     def __init__(
         self,
@@ -696,9 +681,8 @@ Sonda = Callable[[Iterable[str] | None], Mapping[str, list[int]]]
 class SentinelaDeEscritorCru:
     """Guarda o último veredito e diz **quando um nó GANHOU** um escritor cru.
 
-    Com o ``vigia`` (o ``inotify`` dos nós), só varre depois do evento: alguém abriu ou fechou um
-    nó, a mesa mudou ou a varredura anterior estourou o orçamento; sem evento, a foto guardada
-    vale sem prazo, mesmo com ``forcar`` (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
+    Com o ``vigia`` (``inotify`` dos nós), só varre depois do evento, da mesa nova ou da varredura
+    truncada; sem isso, a foto guardada vale sem prazo, mesmo com ``forcar``.
     """
 
     def __init__(
@@ -809,11 +793,9 @@ class PassoDaVigia:
 class VigiaDoSequestro:
     """Diz, a cada fatia, QUAIS nós do físico reescrever — e só isso.
 
-    Com o ``vigia`` (o ``inotify`` dos nós) varre só depois do evento (alguém abriu ou fechou um
-    nó, a firma mudou) e, com sequestro aberto, no relógio de ``intervalo_com_sequestro_s`` (o nó
-    que o usuário não abre não se olha, e o fim do sequestro nele só a varredura vê). Sem ele (sem
-    ``inotify``), o nó aberto sem dono varre a cada ``INTERVALO_DA_SONDA_SEM_INOTIFY_S``, a rede de
-    último recurso (QUEM-SEGURA-O-HIDRAW-SE-SABE-PELO-INOTIFY-01).
+    Com o ``vigia`` varre depois do evento ou da firma nova, e no relógio só com sequestro aberto
+    (o fim dele num nó que não se olha só a varredura vê); sem ``inotify``, o nó aberto sem dono
+    varre a cada ``INTERVALO_DA_SONDA_SEM_INOTIFY_S``.
     """
 
     def __init__(

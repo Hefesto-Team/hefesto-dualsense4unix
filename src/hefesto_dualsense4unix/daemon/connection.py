@@ -1198,8 +1198,7 @@ def vigia_dos_nos() -> Any:
 
 
 def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:
-    """As contas de `escritor_cru.CONTAGEM` e das quedas lentas do gadget
-    (`uhid_gamepad.CONTAGEM`) no store, que o estado inteiro do serviço publica."""
+    """As contas de `escritor_cru.CONTAGEM` e de `uhid_gamepad.CONTAGEM` no store."""
     from hefesto_dualsense4unix.integrations import uhid_gamepad
 
     store = getattr(daemon, "store", None)

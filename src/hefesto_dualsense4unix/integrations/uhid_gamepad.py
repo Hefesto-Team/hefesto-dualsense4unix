@@ -3325,12 +3325,8 @@ def _fio_do_gadget(pad: UhidDualSense) -> Callable[[int, int, threading.Event], 
 
 
 def _o_fio_do_gadget_ainda_sai(pad: UhidDualSense) -> bool:
-    """Acorda o fio do gadget que caiu e diz se ele ainda não saiu; o tique não o espera.
-
-    O repasse chama o `pump_ff` com a trava da entrada na mão: a espera aqui é de
-    ``_FIO_NO_TIQUE_S``, e o fio que demora mais se confere no tique seguinte. Vencido o prazo
-    do `join` de antes (``_UHID_FIO_ACORDA_S + 0.5``), a descida segue sem ele.
-    """
+    """Acorda o fio do gadget que caiu e diz se ainda não saiu: com a trava da entrada na mão,
+    espera só ``_FIO_NO_TIQUE_S``; vencido ``_UHID_FIO_ACORDA_S + 0.5``, desce sem ele."""
     fio = pad._fio_do_uhid
     if fio is None or fio is threading.current_thread() or not fio.is_alive():
         pad.__dict__.pop("_fio_acordado_em", None)
