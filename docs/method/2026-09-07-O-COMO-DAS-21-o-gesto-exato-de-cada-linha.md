@@ -325,22 +325,22 @@ roteiro.
 
 **O que isto prova.** Prova que cada controle obedece à cor que você escolheu na coluna dele, inclusive os que estão por rádio, sem mexer na cor dos outros, e que a troca automática de perfil continua valendo depois disso.
 
-**Onde olhar.** Na aba Iluminação do Hefesto. Cada controle tem uma coluna, e a linha «Modelo» diz de quem a linha é («P1 • nome • USB»). As linhas, nomeadas na coluna da esquerda, são Controle, Modelo, Cor, Brilho, Jogador, LEDs e Opções. A linha «Cor» tem onze tons, sempre na mesma ordem: azul, vermelho, verde, rosa, amarelo, ciano, laranja, roxo, verde-limão, verde-água e branco. O tom que um OUTRO controle está acendendo aparece com um X, e não se escolhe; o tom escolhido ganha uma borda na cor do plástico. A prova, porém, é no aparelho: a barra de luz é a faixa que acende dos dois lados do touchpad. O perfil que está valendo se lê no alto, à direita, em «Perfil ativo», e ele é igual nas dez abas.
+**Onde olhar.** Na aba Iluminação do Hefesto. Cada controle tem uma coluna, e a linha «Modelo» diz de quem a linha é («P1 • nome • USB»). As linhas, nomeadas na coluna da esquerda, são Controle, Modelo, Cor, Brilho, Jogador, LEDs e Opções. A linha «Cor» tem oito tons, sempre na mesma ordem: branco, azul, vermelho, verde, rosa, amarelo, laranja e roxo. O tom que um OUTRO controle está acendendo aparece com um X, e não se escolhe; o tom de cada controle ganha uma linha embaixo, na cor do plástico dele. A prova, porém, é no aparelho: a barra de luz é a faixa que acende dos dois lados do touchpad. O perfil que está valendo se lê no alto, à direita, em «Perfil ativo», e ele é igual nas dez abas.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Leia a linha «Modelo» das quatro colunas e anote quais terminam em USB e quais em BT.
-3. Clique no amarelo, o quinto tom, na linha Cor da coluna do P1 — é um passo de passagem, para soltar o azul que o P2 vai receber.
+3. Clique no amarelo, o sexto tom, na linha Cor da coluna do P1 — é um passo de passagem, para soltar o azul que o P2 vai receber.
 4. Confira, no aparelho, que a barra de luz do P1 acendeu amarela.
-5. Clique no azul, o primeiro tom, na linha Cor da coluna do P2.
+5. Clique no azul, o segundo tom, na linha Cor da coluna do P2.
 6. Confira a barra do P2 e veja que a do P1 continua amarela.
-7. Clique no vermelho, o segundo tom, na linha Cor da coluna do P1.
+7. Clique no vermelho, o terceiro tom, na linha Cor da coluna do P1.
 8. Confira que a barra do P1 ficou vermelha e que a do P2 continua azul.
 9. Confira que a barra do P3 continua no verde do número 3 — ninguém clica na coluna dele.
-10. Clique no verde-limão, o nono tom, na linha Cor da coluna do P4.
-11. Veja os quatro controles juntos: vermelho, azul, verde e verde-limão, acesos ao mesmo tempo.
-12. Clique no rosa, o quarto tom, na linha Cor da coluna do P4, para devolvê-lo à cor do número dele.
+10. Clique no laranja, o sétimo tom, na linha Cor da coluna do P4.
+11. Veja os quatro controles juntos: vermelho, azul, verde e laranja, acesos ao mesmo tempo.
+12. Clique no rosa, o quinto tom, na linha Cor da coluna do P4, para devolvê-lo à cor do número dele.
 13. Confira que a barra do P4 voltou ao rosa.
 14. Clique na aba Jogar e confira que o «Modo Freestyle», no canto direito do quadro Modo, está apagado.
 15. Traga para a frente a janela de um jogo que tenha perfil próprio no Hefesto.
@@ -354,9 +354,9 @@ roteiro.
 * **P1** — Põe VERMELHO. Passa antes pelo amarelo, porque o vermelho é a cor do P2 até o P2 sair da cor. A barra dele tem de acender em cada tom no clique e ficar no vermelho até o fim.
 * **P2** — Põe AZUL, que fica livre quando o P1 vai para o amarelo. No instante em que você pintar este, olhe o P1: ele não pode mudar.
 * **P3** — Fica no AUTOMÁTICO: ninguém clica na coluna dele. A barra tem de continuar no verde do número 3 enquanto os outros mudam — e ele está no rádio.
-* **P4** — Põe VERDE — o verde-limão, porque o verde puro é o do P3 e está com X — e depois volta à cor automática dele, o rosa do número 4. É o segundo do rádio: a cor tem de chegar igual à de quem está por cabo.
+* **P4** — Põe LARANJA, uma cor que ninguém tem — o verde é o do P3 e está com X — e depois volta à cor automática dele, o rosa do número 4. É o segundo do rádio: a cor tem de chegar igual à de quem está por cabo.
 
-**A armadilha.** A tela não é a prova: o desenho da linha LEDs mostra a cor que o Hefesto pediu, e quem responde é a faixa acesa no plástico. Um tom com X é a cor de outro controle: o clique nele pisca e nada muda, e isso é a regra, não defeito. Não mexa no interruptor «Cores automáticas por controle», no alto da aba: ele é do perfil e vale para os quatro de uma vez, e desligá-lo grava na hora a cor de todos. Pintar uma cor à mão não segura mais a troca de perfil — quem segura é o «Modo Freestyle», da aba Jogar: aceso, nem o perfil próprio de um jogo entra. Ele está nos passos apagado para medir a troca automática sem ele no meio. Quando o perfil do jogo entra, as barras podem mudar de cor: são as cores daquele perfil, não o teste falhando. E antes de dar vermelho na última parte, olhe a aba Sistema: se a linha «Trocar de perfil ao abrir o jogo» disser que o Hefesto não está vendo a janela, esta metade não tem como ser medida hoje.
+**A armadilha.** A tela não é a prova: o desenho da linha LEDs mostra a cor que o Hefesto pediu, e quem responde é a faixa acesa no plástico. Um tom com X é a cor de outro controle: o clique nele não faz nada, e isso é a regra, não defeito. Não mexa no interruptor «Cores automáticas por controle», no alto da aba: ele é do perfil e vale para os quatro de uma vez, e desligá-lo grava na hora a cor de todos. Pintar uma cor à mão não segura mais a troca de perfil — quem segura é o «Modo Freestyle», da aba Jogar: aceso, nem o perfil próprio de um jogo entra. Ele está nos passos apagado para medir a troca automática sem ele no meio. Quando o perfil do jogo entra, as barras podem mudar de cor: são as cores daquele perfil, não o teste falhando. E antes de dar vermelho na última parte, olhe a aba Sistema: se a linha «Trocar de perfil ao abrir o jogo» disser que o Hefesto não está vendo a janela, esta metade não tem como ser medida hoje.
 
 ---
 
@@ -607,7 +607,7 @@ roteiro.
 7. Preencha o campo «Nome:» com o nome do jogo.
 8. Confira que o «Nome do Jogo:» traz o seu jogo e que o «Funciona em:» diz «Steam» — se não, clique em «Detectar», ao lado do «Nome do Jogo:», e confira de novo.
 9. Clique em «Ativar».
-10. Clique na aba Iluminação e clique no amarelo, o quinto tom da linha «Cor», na coluna do P1.
+10. Clique na aba Iluminação e clique no amarelo, o sexto tom da linha «Cor», na coluna do P1.
 11. Confira que a barra de luz do P1 ficou amarela.
 12. Feche o jogo agora.
 13. Se no passo 5 o seu jogo estava na lista do cartão da Steam, vá à aba Sistema e clique em «Aplicar aos jogos da Steam», em Avançado, e clique de novo no mesmo botão para confirmar — ele fecha a Steam por uns 20 segundos.
@@ -824,19 +824,19 @@ roteiro.
 
 **O que isto prova.** Prova que dar uma cor à barra de luz funciona num controle ligado por rádio, e que a cor não volta atrás sozinha.
 
-**Onde olhar.** No Hefesto: aba Iluminação, coluna do P4 — a linha «Modelo» traz P4 e termina em BT; na linha «Cor» ficam os onze tons, com um X nos que outro controle está acendendo e o código da cor embaixo deles; na linha «Opções», o botão «Desligar». No aparelho: a barra de luz do P4, as duas tiras acesas dos dois lados do touchpad.
+**Onde olhar.** No Hefesto: aba Iluminação, coluna do P4 — a linha «Modelo» traz P4 e termina em BT; na linha «Cor» ficam os oito tons, com um X nos que outro controle está acendendo, e a dica da linha, com o mouse entre os tons, mostra o código da cor escolhida; na linha «Opções», o botão «Desligar». No aparelho: a barra de luz do P4, as duas tiras acesas dos dois lados do touchpad.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
 2. Confira na linha «Modelo» que a coluna do P4 termina em BT.
 3. Olhe a barra de luz do P4 no aparelho e anote a cor que a barra tem agora.
-4. Clique, na linha «Cor» da coluna do P4, num tom sem X e bem diferente da cor de agora — o amarelo, o quinto dos onze, costuma estar livre.
+4. Clique, na linha «Cor» da coluna do P4, num tom sem X e bem diferente da cor de agora — o amarelo, o sexto dos oito, costuma estar livre.
 5. Confira que a barra de luz do P4 virou a cor escolhida na hora.
 6. Confira que as barras de luz do P1, do P2 e do P3 não mudaram.
 7. Espere 15 segundos sem clicar em nada, olhando a barra do P4.
 8. Confira que a barra continua na cor escolhida.
-9. Clique no rosa, o quarto tom, na coluna do P4, para devolvê-lo à cor do número dele.
+9. Clique no rosa, o quinto tom, na coluna do P4, para devolvê-lo à cor do número dele.
 
 **Passa quando.** A barra de luz do P4 vira a cor escolhida no ato, mesmo ele estando por rádio, e continua nessa cor 15 segundos depois. As barras dos outros três não mudam.
 
@@ -847,4 +847,4 @@ roteiro.
 * **P3** — Rádio, não pode mudar de cor — é a testemunha do mesmo tipo de conexão do P4. Se a cor nova acender nele também, o comando foi para o rádio inteiro.
 * **P4** — Rádio, é ESTE. Recebe a cor nova pelo tom da coluna dele, e tem de ficar com a coluna até você devolvê-lo ao rosa.
 
-**A armadilha.** O falso verde é escolher uma cor parecida com a que já estava: sem escolha à mão cada barra fica na cor do número do controle, e a do número 4 é rosa — clicando no rosa a barra não muda e não dá para saber se o clique chegou ao aparelho. Escolha uma cor que você reconhece de longe. Um tom com X é a cor de outro controle: o clique nele pisca e nada muda. O falso vermelho é usar a chave «Cores automáticas por controle» em vez do tom da coluna: aquela chave é do perfil inteiro, e desligá-la grava na hora a cor de todos os controles. Trocar para outra janela durante a espera pode trocar o perfil, e o perfil novo traz a cor dele — isso não é a cor voltando atrás; fique com o Hefesto na frente. E «Desligar» apaga a barra: não é o gesto deste teste.
+**A armadilha.** O falso verde é escolher uma cor parecida com a que já estava: sem escolha à mão cada barra fica na cor do número do controle, e a do número 4 é rosa — clicando no rosa a barra não muda e não dá para saber se o clique chegou ao aparelho. Escolha uma cor que você reconhece de longe. Um tom com X é a cor de outro controle: o clique nele não faz nada. O falso vermelho é usar a chave «Cores automáticas por controle» em vez do tom da coluna: aquela chave é do perfil inteiro, e desligá-la grava na hora a cor de todos os controles. Trocar para outra janela durante a espera pode trocar o perfil, e o perfil novo traz a cor dele — isso não é a cor voltando atrás; fique com o Hefesto na frente. E «Desligar» apaga a barra: não é o gesto deste teste.
