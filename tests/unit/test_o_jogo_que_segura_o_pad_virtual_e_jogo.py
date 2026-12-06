@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import builtins
 import os
+import shutil
 import socket
 from dataclasses import dataclass
 from pathlib import Path
@@ -520,7 +521,7 @@ def cheio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProcCheio:
 
 def test_o_tique_so_varre_o_proc_quando_um_no_do_pad_muda(cheio: ProcCheio) -> None:
     """20 mil descritores: uma varredura por mudança (o jogo pega, o jogo sai, o pad sai), nunca
-    uma por tique (06/12/2026: ~50 ms a cada 2 s sob o GIL do laço da entrada).
+    uma por tique (06/12/2026: ~50 ms a cada 2 s, num dos dois fios do pool do serviço).
 
     MORDIDA: devolver o `QuemSeguraOsPads.__call__` à varredura de todo tique reprova aqui.
     """
@@ -569,3 +570,41 @@ def test_o_no_que_nao_se_le_espera_a_permissao_e_a_varredura_incompleta_nao_se_g
     for _ in range(3):
         cheio.tique(surdo)
     assert cheio.varreduras == 3
+
+
+def test_o_jogo_que_sai_sem_fechar_o_no_sai_da_resposta(cheio: ProcCheio) -> None:
+    """O filho que herdou o descritor segura o nó quando o pai sai, e o nó não fecha: a resposta
+    guardada não fica com o pai morto. MORDIDA: tirar o `saiu` do `QuemSeguraOsPads` reprova."""
+    leitor = qsp.QuemSeguraOsPads()
+    cheio.o_jogo_pega_o_pad()
+    assert cheio.tique(leitor)["p1"].pid == 9000
+    cheio._processo(9001, "jogo.exe", "C:\\jogo\\jogo.exe")
+    (cheio.raiz / "proc" / "9001" / "fd" / "3").symlink_to(cheio.no)
+    shutil.rmtree(cheio.raiz / "proc" / "9000")
+    for _ in range(5):
+        assert cheio.tique(leitor)["p1"].pid == 9001
+    assert cheio.varreduras == 2
+
+
+def test_o_daemon_guarda_a_resposta_entre_os_tiques(
+    raizes: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O leitor do daemon é um só: dez tiques sem mudança nos nós, uma varredura do `/proc`.
+    MORDIDA: um `QuemSeguraOsPads` novo por pergunta no `_jogos_nos_pads` reprova aqui."""
+    from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
+    from hefesto_dualsense4unix.testing import FakeController
+
+    mesa, pads = _mesa(raizes, 2, "dualsense", "uhid", "cabo")
+    mesa.processo("forja", JOGOS["forja"], mesa.nos[2][1])
+    daemon = Daemon(
+        controller=FakeController(transport="usb"),
+        config=DaemonConfig(ipc_enabled=False, udp_enabled=False),
+    )
+    daemon._gamepad_device = pads[0]
+    daemon._coop_manager = SimpleNamespace(_players={"b": SimpleNamespace(vpad=pads[1])})
+    varreduras: list[int] = []
+    varrer = qsp._varrer
+    monkeypatch.setattr(qsp, "_varrer", lambda *a, **k: varreduras.append(1) or varrer(*a, **k))
+    for _ in range(10):
+        assert daemon._processo_no_pad() == "forja"
+    assert len(varreduras) == 1

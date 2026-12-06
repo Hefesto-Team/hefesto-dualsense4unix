@@ -196,9 +196,9 @@ class VigiaDosNos:
 
 
 class QuemSeguraOsPads:
-    """A `varredura_dos_pads` só quando os nós dos pads mudam, alguém abre ou fecha um deles ou
-    a varredura anterior não chegou ao fim; fora disso, a resposta guardada (06/12/2026: varrer
-    23 mil descritores a cada 2 s prendia o GIL do laço da entrada)."""
+    """A `varredura_dos_pads` só quando os nós dos pads mudam, alguém abre ou fecha um deles, um
+    jogo da resposta saiu (o descritor herdado não fecha o nó) ou a varredura anterior não chegou
+    ao fim; fora disso, a resposta guardada (06/12/2026: 23 mil descritores, ~50 ms a cada 2 s)."""
 
     def __init__(self, vigia: VigiaDosNos | None = None) -> None:
         self._vigia = vigia if vigia is not None else VigiaDosNos()
@@ -213,7 +213,12 @@ class QuemSeguraOsPads:
             )
             chave = frozenset((ino, caminho, dono[caminho]) for ino, caminho in alvos.items())
             mexeram = self._vigia.mexeram(alvos)
-            if chave != self._chave or mexeram:
+            raiz_proc = opcoes.get("raiz_proc") or RAIZ_PROC
+            saiu = any(
+                not os.path.isdir(os.path.join(raiz_proc, str(jogo.pid)))
+                for jogo in self._resposta.values()
+            )
+            if chave != self._chave or mexeram or saiu:
                 self._resposta, inteira = varredura_dos_pads(pads, **opcoes)
                 self._chave = chave if inteira else None
             return dict(self._resposta)
