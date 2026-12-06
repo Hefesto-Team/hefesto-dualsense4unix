@@ -1198,13 +1198,18 @@ def vigia_dos_nos() -> Any:
 
 
 def _publicar_as_varreduras(daemon: DaemonProtocol) -> None:
-    """As contas de `escritor_cru.CONTAGEM` no store, que o estado inteiro do serviço publica."""
+    """As contas de `escritor_cru.CONTAGEM` e das quedas lentas do gadget
+    (`uhid_gamepad.CONTAGEM`) no store, que o estado inteiro do serviço publica."""
+    from hefesto_dualsense4unix.integrations import uhid_gamepad
+
     store = getattr(daemon, "store", None)
     if store is None:
         return
-    for nome in ("varreduras", "varreduras_da_steam"):
-        chave = f"escritor_cru.{nome}"
-        store.bump(chave, _escritor_cru.CONTAGEM[nome] - store.counter(chave))
+    contas = [(f"escritor_cru.{nome}", _escritor_cru.CONTAGEM[nome])
+              for nome in ("varreduras", "varreduras_da_steam")]
+    contas.append(("pad_usb.queda_lenta", uhid_gamepad.CONTAGEM["queda_lenta"]))
+    for chave, valor in contas:
+        store.bump(chave, valor - store.counter(chave))
 
 
 def sentinela_de_escritor_cru_de(daemon: DaemonProtocol) -> SentinelaDeEscritorCru:
