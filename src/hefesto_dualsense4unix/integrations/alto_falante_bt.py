@@ -2237,6 +2237,8 @@ RECUO_PROIBIDO_DO_OUVIDO: tuple[str, ...] = (
     "node.dont-fallback=true",
 )
 
+CAPTURA_PASSIVA: tuple[str, ...] = ("node.passive=true",)
+
 TAXA_DO_OUVIDO_DA_PLACA = 8_000
 
 
@@ -2248,6 +2250,8 @@ class OuvidoDoNo:
     formato do nó (dois no alto-falante, quatro no endpoint da háptica) e
     ``papel`` separa o rótulo do gravador do da ponte do mesmo controle.
     """
+
+    propriedades: tuple[str, ...] = RECUO_PROIBIDO_DO_OUVIDO
 
     def __init__(
         self,
@@ -2284,7 +2288,7 @@ class OuvidoDoNo:
             abrir=self._abrir,
             taxa=TAXA_DO_OUVIDO_DA_PLACA,
             canais=self.canais,
-            propriedades=RECUO_PROIBIDO_DO_OUVIDO,
+            propriedades=self.propriedades,
         )
         if fonte is None:
             self.motivo = motivo
@@ -2324,7 +2328,10 @@ class OuvidoDoNo:
 
 
 class OuvidoDaPlaca(OuvidoDoNo):
-    """Escuta o monitor da placa de UM controle no cabo, só para o :data:`OUVIDO`."""
+    """Escuta o monitor da placa de UM controle no cabo, só para o :data:`OUVIDO`; a captura é
+    passiva (:data:`CAPTURA_PASSIVA`): placa calada, nada chega e o fio dorme no ``read``."""
+
+    propriedades = (*RECUO_PROIBIDO_DO_OUVIDO, *CAPTURA_PASSIVA)
 
     def __init__(
         self,
@@ -2686,6 +2693,7 @@ class CaixaQueSeparaNoCabo:
             papel="caixa",
             abrir=self._lancar_gravador,
             taxa=TAXA_DA_CAIXA_NO_CABO,
+            propriedades=CAPTURA_PASSIVA,
         )
         if fonte is None:
             if gravador is not None:
@@ -3521,6 +3529,7 @@ __all__ = [
     "BYTES_POR_QUADRO_OPUS",
     "CANAIS_DO_ALTO_FALANTE",
     "CANAIS_DO_ENCODER",
+    "CAPTURA_PASSIVA",
     "CRC_BYTES",
     "DEGRAU_COMBINADO",
     "DEGRAU_DO_KERNEL",

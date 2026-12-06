@@ -552,7 +552,7 @@ def test_o_ouvido_do_cabo_diz_o_envelope_sem_segundo_gravador(
     ouvido.descer()
 
 
-def test_com_assinante_e_fluxo_a_volta_do_cabo_publica_o_jogo_haptica(
+def test_com_assinante_a_volta_do_cabo_publica_o_jogo_haptica(
     ensaio: Any, mesa: _Mesa, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """O-OUVIDO-E-O-LACO-DA-HAPTICA-SO-COM-O-JOGO-NO-ENDPOINT-01: o ouvido da placa só sobe com
@@ -560,8 +560,6 @@ def test_com_assinante_e_fluxo_a_volta_do_cabo_publica_o_jogo_haptica(
     barramento cala as extensões aqui."""
     placa = "alsa_output.placa-de-mentira"
     monkeypatch.setattr(afb, "sink_do_controle", lambda *_a, **_k: placa)
-    monkeypatch.setattr(afb, "sinks_que_tocam", lambda nomes, *_a, **_k: set(nomes))
-    monkeypatch.setattr(ensaio.sub, "_endpoint_de", lambda u: SimpleNamespace(nome=f"ep-{u}"))
     escuta = _Escuta(mesa.daemon.bus, EventTopic.JOGO_HAPTICA)
 
     ensaio.sub._casar_o_cabo([_Controle(UNIQS[0], "/dev/hidraw1", "usb")], [placa])
