@@ -620,6 +620,8 @@ CLASSIFICACAO: dict[str, tuple[str, str]] = {
     "mods-estado.json": ("install", "o estado vivo das modificações (pasta de execução)"),
     "install-ao-fechar.log": (CASA, "a saída do último install que o fecho da janela soltou"),
     "vigia-do-laco.json": ("install", "os números do laço do serviço (pasta de execução)"),
+    "pilhas": (CASA, "a pilha de cada parada do laço do serviço, já pela máscara; não "
+                     "identifica controle"),
     "hefesto-mod.json": ("fora", "o manifesto que vem dentro de cada modificação"),
     "winevulkan.json": ("fora", "o driver Vulkan do Wine, lido no prefixo"),
     "PROVA-DA-FOTO.txt": ("fora", "saída do instrumento de fotos (olhar.py)"),
