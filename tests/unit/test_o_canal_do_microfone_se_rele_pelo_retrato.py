@@ -6,7 +6,8 @@ os ocupantes ``_ler_o_canal`` e ``saida_muda_do_controle`` do ``pool_lento``. Ag
 subida, na marca do retrato (fontes e padrão), na mesa que muda e na conferência armada; os
 pedidos vão ao ``_run_fundo`` quando o serviço o tem.
 
-MORDIDAS: ``CANAL_TTL_S`` de volta a 2 s; a mesa fora do sino; o ``_run_blocking`` direto.
+MORDIDAS: ``CANAL_TTL_S`` de volta a 2 s (o prazo pedido ao retrato); a mesa fora do sino;
+o ``_run_blocking`` direto.
 """
 
 from __future__ import annotations
@@ -70,16 +71,29 @@ async def _ate(condicao: Any, prazo: float) -> bool:
     return bool(condicao())
 
 
-def test_parado_le_na_subida_e_depois_so_pelo_retrato_e_pela_mesa(lidas: list[str]) -> None:
+def test_parado_le_na_subida_e_depois_so_pelo_retrato_e_pela_mesa(
+    lidas: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A espera do canal parado é a rede inteira (o prazo que ele pede ao retrato)."""
     servico = _Servico()
     marcos: dict[str, int] = {}
+    prazos: list[float] = []
+    esperar = rs.RETRATO.esperar_async
+
+    async def _esperar_anotando(desde: int, prazo: float, tipos: Any = None) -> int:
+        prazos.append(prazo)
+        return await esperar(desde, prazo, tipos)
+
+    monkeypatch.setattr(rs.RETRATO, "esperar_async", _esperar_anotando)
 
     async def cenario() -> None:
         servico.bus.bind_loop(asyncio.get_running_loop())
         tarefa = asyncio.create_task(hotkey.canal_do_microfone_loop(servico))  # type: ignore[arg-type]
         try:
-            await asyncio.sleep(2.5)
+            assert await _ate(lambda: bool(prazos), 0.5)
+            await asyncio.sleep(0.3)
             marcos["parado"] = len(lidas)
+            assert min(prazos) >= 30.0, f"o canal parado esperou só {min(prazos)} s"
             rs.RETRATO._avisar({"sources"})
             assert await _ate(lambda: len(lidas) >= 4, 0.5)
             await asyncio.sleep(0.1)
