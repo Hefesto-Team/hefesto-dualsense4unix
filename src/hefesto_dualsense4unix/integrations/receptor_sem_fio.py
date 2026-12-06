@@ -191,9 +191,8 @@ class MonitorDosReceptores:
 
     Roda em UMA thread do daemon, longe do fio da janela. ``varrer`` devolve
     ``{usb:vid:pid: (caminho do evento, …)}`` do que o censo reconheceu; os nós que somem ou
-    param de responder são fechados; o censo se refaz quando o ``dono`` do evento diz que
-    ``/dev/input`` mudou (sem dono, a cada ``varredura_s``), e a espera não tem prazo. Sem
-    permissão para abrir o nó, ``lendo`` falso: o que não se sabe não vira número.
+    param de responder são fechados; o censo se refaz pelo hotplug do ``dono`` (sem dono, a cada
+    ``varredura_s``), a espera não tem prazo, e sem permissão para abrir o nó, ``lendo`` falso.
     """
 
     def __init__(
@@ -268,7 +267,6 @@ class MonitorDosReceptores:
                 self._drenar(fd)
 
     def acordar(self) -> None:
-        """Acorda o fio da espera sem prazo; de qualquer fio."""
         if self._despertador is not None:
             with contextlib.suppress(OSError):
                 os.write(self._despertador[1], b"\0")
