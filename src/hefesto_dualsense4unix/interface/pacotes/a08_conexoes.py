@@ -1182,7 +1182,7 @@ def _html_dos_externos(ctx: Contexto) -> str:
     """Uma linha por controle que o Hefesto VÊ e NÃO adota — ``""`` sem nenhum.
 
     Linha 305 do CSV da paridade: *"uma aba chamada Conexões que não lista metade dos controles
-    conectados"*. Quem pergunta é o piloto, no tique lento (`hefesto_vivo._talvez_ler_os_externos`),
+    conectados"*. Quem pergunta é o piloto, depois do evento (`hefesto_vivo._pedir_os_externos`),
     e a resposta chega por `ctx.externos`, campo PRÓPRIO do contexto.
 
     O conteúdo é o mesmo da aba 01, de propósito: as três frases têm UM dono cada
