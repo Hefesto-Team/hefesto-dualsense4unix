@@ -3,7 +3,7 @@
 O jogo escreve o número e a cor na abertura, antes de o tique do sinal de jogo abrir o portão: a
 escrita fica retida sob ``daemon``. Na abertura, chega o retido do processo que segura o pad e é o
 jogo; o do cliente da Steam continua descartado. Quem segura cada pad é o leitor do produto
-(`quem_segura_o_pad.jogos_por_pad`) sobre um ``/proc`` de mentira, com um nó por pad.
+(`quem_segura_o_pad.varredura_dos_pads`) sobre um ``/proc`` de mentira, com um nó por pad.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from hefesto_dualsense4unix.core.led_control import player_led_pattern, player_s
 from hefesto_dualsense4unix.daemon.subsystems import gamepad as gp_mod
 from hefesto_dualsense4unix.daemon.subsystems.coop import CoopManager
 from hefesto_dualsense4unix.integrations import uhid_gamepad
-from hefesto_dualsense4unix.integrations.quem_segura_o_pad import jogos_por_pad
+from hefesto_dualsense4unix.integrations.quem_segura_o_pad import varredura_dos_pads
 from hefesto_dualsense4unix.integrations.uhid_gamepad import (
     _GAME_REPLICA_GRACE_S,
     HID_MAX_DESCRIPTOR_SIZE,
@@ -101,13 +101,13 @@ class _Proc:
         nos = {
             f"02:fe:00:00:00:0{n}": (str(self.nos[n]), os.stat(self.nos[n]).st_ino) for n in MACS
         }
-        return lambda: jogos_por_pad(
+        return lambda: varredura_dos_pads(
             vpads,
             raiz_proc=str(self.proc),
             resolver=lambda uniq, **_k: {"hidraw": nos[uniq][0], "hidraw_ino": nos[uniq][1]},
             raiz_dev=str(self.dev),
             meu_pid=1,
-        )
+        )[0]
 
 
 def _handle(via: str) -> SimpleNamespace:

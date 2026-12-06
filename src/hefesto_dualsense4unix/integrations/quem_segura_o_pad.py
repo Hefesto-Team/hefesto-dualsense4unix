@@ -106,23 +106,6 @@ def _alvos_dos_pads(
     return alvos, dono_do_no
 
 
-def jogos_por_pad(
-    pads: dict[str, Any],
-    *,
-    raiz_proc: str | None = None,
-    resolver: Callable[..., dict[str, Any]] = resolver_no_do_vpad,
-    raiz_dev: str | None = None,
-    meu_pid: int | None = None,
-) -> dict[str, Segurador]:
-    """``{chave: jogo}`` de cada pad de ``pads`` (``{chave: vpad}``) que um jogo segura.
-
-    Uma varredura só para todos os pads; o primeiro valor é o primeiro jogo achado no ``/proc``.
-    """
-    return varredura_dos_pads(
-        pads, raiz_proc=raiz_proc, resolver=resolver, raiz_dev=raiz_dev, meu_pid=meu_pid
-    )[0]
-
-
 def varredura_dos_pads(
     pads: dict[str, Any],
     *,
@@ -131,7 +114,11 @@ def varredura_dos_pads(
     raiz_dev: str | None = None,
     meu_pid: int | None = None,
 ) -> tuple[dict[str, Segurador], bool]:
-    """O `jogos_por_pad` e se a varredura do ``/proc`` chegou ao fim dentro do orçamento."""
+    """``({chave: jogo}, inteira)``: o jogo que segura cada pad de ``pads`` (``{chave: vpad}``).
+
+    Uma varredura só para todos os pads; o primeiro valor é o primeiro jogo achado no ``/proc``.
+    ``inteira`` diz se a varredura chegou ao fim dentro do orçamento.
+    """
     raiz_proc = RAIZ_PROC if raiz_proc is None else raiz_proc
     alvos, dono_do_no = _alvos_dos_pads(pads, resolver, raiz_dev)
     eu = os.getpid() if meu_pid is None else meu_pid
@@ -219,7 +206,7 @@ class VigiaDosNos:
 
 
 class QuemSeguraOsPads:
-    """O `jogos_por_pad` que só varre o ``/proc`` quando algo muda nos nós dos pads.
+    """A `varredura_dos_pads` que só varre o ``/proc`` quando algo muda nos nós dos pads.
 
     Muda: o conjunto de nós (o controle que entra ou sai, o pad que renasce), um processo que
     abre ou fecha um nó (o jogo que pega o controle e o que sai, pelo `VigiaDosNos`) e a
@@ -308,7 +295,6 @@ __all__ = [
     "VigiaDosNos",
     "conta_como_jogo",
     "inodes",
-    "jogos_por_pad",
     "leitor_do_dono",
     "nos_do_pad",
     "quem_segura",
