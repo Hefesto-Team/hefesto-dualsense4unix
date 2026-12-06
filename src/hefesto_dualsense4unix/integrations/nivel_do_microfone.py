@@ -257,6 +257,31 @@ class NivelDoMicrofone:
         self._seletor = selectors.DefaultSelector()
         self._parar = threading.Event()
         self._thread: threading.Thread | None = None
+        self._avisos: list[Callable[[], object]] = []
+        self._captando_avisado: dict[str, bool | None] = {}
+        self._picos_a_cada_s: float | None = None
+        self._picos_avisados_em = float("-inf")
+
+    def ao_mudar(self, aviso: Callable[[], object]) -> Callable[[], None]:
+        """``aviso()`` toca no fio do medidor quando o «captando» de alguém troca.
+
+        Com :meth:`avisar_os_picos` pedido, toca também com o dado novo, no máximo uma vez por
+        período. Devolve quem desfaz.
+        """
+        with self._lock:
+            self._avisos.append(aviso)
+
+        def _desfazer() -> None:
+            with self._lock:
+                if aviso in self._avisos:
+                    self._avisos.remove(aviso)
+
+        return _desfazer
+
+    def avisar_os_picos(self, a_cada_s: float | None) -> None:
+        """Pede (ou cancela, com `None`) o aviso dos picos novos a cada `a_cada_s`."""
+        with self._lock:
+            self._picos_a_cada_s = a_cada_s
 
 
     def seguir(self, alvos: Mapping[str, str | None]) -> None:
@@ -321,6 +346,25 @@ class NivelDoMicrofone:
         agora = self._agora()
         for chave, _mascara in eventos:
             self._comer(str(chave.data), agora)
+        self._avisar_se_mudou(agora, comeu=bool(eventos))
+
+    def _avisar_se_mudou(self, agora: float, *, comeu: bool) -> None:
+        with self._lock:
+            if not self._avisos:
+                return
+            captando = {u: self._resposta(u, agora) for u in self._desejado}
+            mudou = captando != self._captando_avisado
+            self._captando_avisado = captando
+            ritmo = self._picos_a_cada_s
+            picos = comeu and ritmo is not None and agora - self._picos_avisados_em >= ritmo
+            if picos:
+                self._picos_avisados_em = agora
+            avisos = list(self._avisos) if (mudou or picos) else []
+        for aviso in avisos:
+            try:
+                aviso()
+            except Exception as exc:
+                logger.debug("nivel_do_mic_aviso_falhou", err=str(exc))
 
     def _rodar(self) -> None:  # pragma: no cover
         while not self._parar.is_set():

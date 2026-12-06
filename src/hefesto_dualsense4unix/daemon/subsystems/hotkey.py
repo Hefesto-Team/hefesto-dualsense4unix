@@ -886,7 +886,41 @@ def start_mic_hotkey(daemon: DaemonProtocol) -> None:
     logger.info("mic_hotkey_iniciado")
 
 
-CANAL_TTL_S: float = 2.0
+CANAL_TTL_S: float = 30.0
+
+CONFERE_O_AR_S: float = 2.0
+
+_O_QUE_MUDA_A_MESA: tuple[str, ...] = ("controller.connected", "controller.disconnected")
+
+
+def _o_fio_de_fundo(daemon: Any) -> Any:
+    """O `_run_fundo` do serviço (o pool que não é o da entrada), ou o `_run_blocking`."""
+    import inspect
+
+    fundo = getattr(daemon, "_run_fundo", None)
+    if inspect.iscoroutinefunction(fundo):
+        return fundo
+    return getattr(daemon, "_run_blocking", None)
+
+
+def _ouvir_a_mesa(daemon: Any, sino: asyncio.Event) -> list[tuple[str, asyncio.Queue[Any]]]:
+    """As filas de conexão e desconexão no barramento, cada uma tocando `sino`."""
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import _acordar_com
+
+    inscrever = getattr(getattr(daemon, "bus", None), "subscribe", None)
+    filas: list[tuple[str, asyncio.Queue[Any]]] = []
+    if not callable(inscrever):
+        return filas
+    for topico in _O_QUE_MUDA_A_MESA:
+        try:
+            fila = inscrever(topico)
+        except Exception as exc:
+            logger.debug("canal_do_mic_sem_fila", topico=topico, err=str(exc))
+            continue
+        if isinstance(fila, asyncio.Queue):
+            _acordar_com(fila, sino.set)
+            filas.append((topico, fila))
+    return filas
 
 _CANAL_POR_UNIQ: dict[str, dict[str, Any]] = {}
 
@@ -960,25 +994,45 @@ def _fonte_esta_muda(fonte: str) -> bool | None:
 
 
 async def canal_do_microfone_loop(daemon: DaemonProtocol) -> None:
-    """Relê o canal de cada controle quando o som muda, ou a cada `CANAL_TTL_S`."""
+    """Relê o canal de cada controle na subida e quando algo muda.
+
+    Acorda pelo retrato do som (fontes e padrão), pela mesa que muda (conexão e desconexão) e
+    pela conferência do ar que `_conferir_no_prazo` armou. `CANAL_TTL_S` é só a rede do aviso
+    perdido: cada releitura são dois pedidos ao pool por controle, e a 2 s eram o ruído do
+    `pool_lento`.
+    """
     from hefesto_dualsense4unix.integrations.alto_falante_bt import saida_muda_do_controle
 
-    while not daemon._is_stopping():
-        await _esperar_o_som_mudar(CANAL_TTL_S, daemon)
-        uniqs = _uniqs_conectados(daemon)
-        if not uniqs:
-            _a_mesa_vazia_esquece_o_canal(daemon)
-            continue
-        for uniq in uniqs:
-            if daemon._is_stopping():
-                return
-            with contextlib.suppress(Exception):
-                _CANAL_POR_UNIQ[uniq] = lido = await _ler_o_canal_deste(daemon, uniq)
-                lido["saida_muda"] = await daemon._run_blocking(
-                    saida_muda_do_controle, uniq, tuple(uniqs))
-        for fora in [u for u in _CANAL_POR_UNIQ if u not in uniqs]:
-            _CANAL_POR_UNIQ.pop(fora, None)
-        await _conferir_no_prazo(daemon, uniqs)
+    sino = asyncio.Event()
+    filas = _ouvir_a_mesa(daemon, sino)
+    primeira = True
+    try:
+        while not daemon._is_stopping():
+            if not primeira:
+                await _esperar_o_som_mudar(CANAL_TTL_S, daemon, sino)
+            primeira = False
+            for _topico, fila in filas:
+                while not fila.empty():
+                    fila.get_nowait()
+            uniqs = _uniqs_conectados(daemon)
+            if not uniqs:
+                _a_mesa_vazia_esquece_o_canal(daemon)
+                continue
+            for uniq in uniqs:
+                if daemon._is_stopping():
+                    return
+                with contextlib.suppress(Exception):
+                    _CANAL_POR_UNIQ[uniq] = lido = await _ler_o_canal_deste(daemon, uniq)
+                    lido["saida_muda"] = await _o_fio_de_fundo(daemon)(
+                        saida_muda_do_controle, uniq, tuple(uniqs))
+            for fora in [u for u in _CANAL_POR_UNIQ if u not in uniqs]:
+                _CANAL_POR_UNIQ.pop(fora, None)
+            await _conferir_no_prazo(daemon, uniqs)
+    finally:
+        desinscrever = getattr(getattr(daemon, "bus", None), "unsubscribe", None)
+        if callable(desinscrever):
+            for topico, fila in filas:
+                desinscrever(topico, fila)
 
 
 async def mic_button_loop(daemon: DaemonProtocol) -> None:
@@ -2102,7 +2156,7 @@ async def passar_o_padrao_do_no_morto(
 
 async def _ler_o_canal_deste(daemon: DaemonProtocol, uniq: str) -> dict[str, Any]:
     """`_ler_o_canal` numa thread — e o `canal_ativo` de quem está NO AR."""
-    lido: dict[str, Any] = await daemon._run_blocking(_ler_o_canal, uniq)
+    lido: dict[str, Any] = await _o_fio_de_fundo(daemon)(_ler_o_canal, uniq)
     if lido.get("fonte") and _no_ar_da_sessao(daemon).esta(uniq):
         lido["canal_ativo"] = True
     return lido
@@ -2131,7 +2185,7 @@ async def _conferir_quem_saiu_do_ar(daemon: DaemonProtocol, uniqs: list[str]) ->
             elif isinstance(lido, dict) and lido.get("fonte"):
                 publicado = True
             else:
-                resposta = await daemon._run_blocking(canal_publicado, uniq, list(uniqs))
+                resposta = await _o_fio_de_fundo(daemon)(canal_publicado, uniq, list(uniqs))
                 publicado = resposta if isinstance(resposta, bool) else None
             if not no_ar.anotar_leitura(uniq, publicado, na_mesa=na_mesa):
                 continue
@@ -2192,29 +2246,63 @@ _O_QUE_O_CANAL_LE: tuple[str, ...] = ("sources", "server")
 _MARCA_DO_CANAL: list[int | None] = [None]
 
 
-async def _esperar_o_som_mudar(prazo: float, daemon: Any = None) -> None:
-    """Dorme até o retrato do som mudar nas fontes ou no padrão, ou até o prazo."""
+async def _esperar_o_som_mudar(
+    prazo: float, daemon: Any = None, sino: asyncio.Event | None = None
+) -> None:
+    """Dorme até o retrato do som mudar nas fontes ou no padrão, o `sino` tocar, a
+    conferência armada vencer ou o prazo."""
     from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
 
-    conferido = getattr(daemon, "_canal_conferido_em", None)
-    if isinstance(conferido, float):
-        falta = conferido + CANAL_TTL_S - asyncio.get_running_loop().time()
-        prazo = min(prazo, max(0.0, falta))
+    armado = getattr(daemon, "_canal_conferir_em", None)
+    if isinstance(armado, float):
+        prazo = min(prazo, max(0.0, armado - asyncio.get_running_loop().time()))
+        _armar_a_conferencia(daemon, None)
     vista = _MARCA_DO_CANAL[0]
     if vista is None:
         vista = RETRATO.marca(_O_QUE_O_CANAL_LE)
-    _MARCA_DO_CANAL[0] = await RETRATO.esperar_async(vista, prazo, _O_QUE_O_CANAL_LE)
+    if sino is None:
+        _MARCA_DO_CANAL[0] = await RETRATO.esperar_async(vista, prazo, _O_QUE_O_CANAL_LE)
+        return
+    if not sino.is_set():
+        espera = asyncio.ensure_future(RETRATO.esperar_async(vista, prazo, _O_QUE_O_CANAL_LE))
+        acorde = asyncio.ensure_future(sino.wait())
+        try:
+            await asyncio.wait({espera, acorde}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            espera.cancel()
+            acorde.cancel()
+    sino.clear()
+    _MARCA_DO_CANAL[0] = RETRATO.marca(_O_QUE_O_CANAL_LE)
+
+
+def _armar_a_conferencia(daemon: Any, hora: float | None) -> None:
+    """A hora da próxima conferência do ar (a mais cedo ganha); `None` desarma."""
+    armado = getattr(daemon, "_canal_conferir_em", None)
+    if hora is not None and isinstance(armado, float) and armado <= hora:
+        return
+    try:
+        daemon._canal_conferir_em = hora
+    except (AttributeError, TypeError) as exc:
+        logger.debug("canal_do_mic_sem_hora", err=str(exc))
 
 
 async def _conferir_no_prazo(daemon: Any, uniqs: list[str]) -> list[str]:
-    """A conferência de quem saiu do ar, no máximo uma vez por `CANAL_TTL_S`."""
+    """A conferência de quem saiu do ar, no máximo uma vez por `CONFERE_O_AR_S`.
+
+    A pulada, e a falta que ainda pede a segunda leitura, armam a hora da próxima.
+    """
     agora = asyncio.get_running_loop().time()
     conferido = getattr(daemon, "_canal_conferido_em", None)
-    if isinstance(conferido, float) and agora - conferido < CANAL_TTL_S:
+    if isinstance(conferido, float) and agora - conferido < CONFERE_O_AR_S:
+        _armar_a_conferencia(daemon, conferido + CONFERE_O_AR_S)
         return []
     with contextlib.suppress(Exception):
         daemon._canal_conferido_em = agora
-    return await _conferir_quem_saiu_do_ar(daemon, uniqs)
+    sairam = await _conferir_quem_saiu_do_ar(daemon, uniqs)
+    no_ar = getattr(daemon, "_microfones_no_ar", None)
+    if isinstance(no_ar, MicrofonesNoAr) and no_ar._sem_canal:
+        _armar_a_conferencia(daemon, agora + CONFERE_O_AR_S)
+    return sairam
 
 
 def _mudo_pelo_retrato(fonte: str) -> _sp.CompletedProcess[str] | None:
@@ -2345,6 +2433,7 @@ def _a_mesa_vazia_esquece_o_canal(daemon: Any) -> None:
     _CANAL_POR_UNIQ.clear()
     with contextlib.suppress(Exception):
         daemon._canal_conferido_em = None
+    _armar_a_conferencia(daemon, None)
 
 
 _NADA_DO_GESTO = "nada"

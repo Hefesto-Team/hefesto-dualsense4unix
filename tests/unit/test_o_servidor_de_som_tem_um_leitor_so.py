@@ -968,13 +968,13 @@ def test_o_canal_do_microfone_acorda_pelo_evento_das_fontes(
         tarefa = asyncio.create_task(hotkey.canal_do_microfone_loop(daemon))  # type: ignore[arg-type]
         try:
             await asyncio.sleep(0.05)
-            assert voltas == []
+            assert voltas == [UNIQS[0]], "a leitura da subida"
             rs.RETRATO._avisar({"sink-inputs"})
             await asyncio.sleep(0.2)
-            assert voltas == [], "um fluxo de saída acordou o canal do microfone"
+            assert voltas == [UNIQS[0]], "um fluxo de saída acordou o canal do microfone"
             rs.RETRATO._avisar({"sources"})
-            await _ate(lambda: voltas == [UNIQS[0]], "o canal acordar pelo evento das fontes",
-                       prazo=1.0)
+            await _ate(lambda: voltas == [UNIQS[0]] * 2,
+                       "o canal acordar pelo evento das fontes", prazo=1.0)
         finally:
             daemon.parar = True
             rs.RETRATO._avisar({"sources"})
@@ -1155,7 +1155,7 @@ def test_o_evento_nao_encurta_o_prazo_de_quem_sai_do_ar(
     monkeypatch.setattr(hotkey, "_ler_o_canal_deste", ler)
     monkeypatch.setattr(hotkey, "_conferir_quem_saiu_do_ar", conferir)
     monkeypatch.setattr(hotkey, "_CANAL_POR_UNIQ", {})
-    monkeypatch.setattr(hotkey, "CANAL_TTL_S", 0.6)
+    monkeypatch.setattr(hotkey, "CONFERE_O_AR_S", 0.6)
     monkeypatch.setattr(hotkey, "_MARCA_DO_CANAL", [None])
 
     class _D:
@@ -1168,17 +1168,17 @@ def test_o_evento_nao_encurta_o_prazo_de_quem_sai_do_ar(
         daemon = _D()
         tarefa = asyncio.create_task(hotkey.canal_do_microfone_loop(daemon))  # type: ignore[arg-type]
         try:
-            await asyncio.sleep(0.02)
-            for n in range(1, 6):
+            await _ate(lambda: len(voltas) >= 1, "a leitura da subida", prazo=1.0)
+            for n in range(2, 7):
                 rs.RETRATO._avisar({"sources"})
                 await _ate(lambda n=n: len(voltas) >= n, "a volta pelo evento", prazo=1.0)
-            assert len(voltas) == 5
+            assert len(voltas) == 6
             assert len(conferencias) == 1, (
                 f"cinco voltas pelo evento conferiram {len(conferencias)} vezes quem saiu do ar")
             laco = asyncio.get_running_loop()
             await asyncio.sleep(max(0.0, conferencias[0] + 0.45 - laco.time()))
             rs.RETRATO._avisar({"sources"})
-            await _ate(lambda: len(voltas) >= 6, "a volta pelo evento", prazo=1.0)
+            await _ate(lambda: len(voltas) >= 7, "a volta pelo evento", prazo=1.0)
             await _ate(lambda: len(conferencias) >= 2, "a conferência no prazo", prazo=2.0)
             intervalo = conferencias[1] - conferencias[0]
             assert 0.6 - 0.02 <= intervalo < 0.9, (

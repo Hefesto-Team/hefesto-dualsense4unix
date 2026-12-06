@@ -66,21 +66,21 @@ fixa onde devia piscar, que se lê como *"a PEÇA B não está detectando som"*.
 `PyDualSenseController.set_microphone_led(aceso, *, uniq=)`
 (`core/backend_pydualsense.py:3291`), medido: `0->0, 1->1, 2->2, 3->3`.
 
-**DUAS CADÊNCIAS NUM LAÇO SÓ, e o número tem razão.** A decisão roda a
-`INTERVALO_S` (4 Hz) porque o `2` é atividade de voz e a 1 Hz a luz acompanha o
-parágrafo, não a fala. A PEÇA A é a cara — três `pactl` por leitura, 6,8 ms de
-CPU medidos, e a própria sprint pede *"leitura de ~1 Hz"* — então a peça é
-perguntada a cada `INTERVALO_DE_QUEM_OUVE_S` e a resposta fica guardada entre
-uma pergunta e outra. As leituras de mudo e bateria são `getattr` sobre o que a
-thread de report já atualizou, sem HID I/O, e a da PEÇA B é um `dict` sob
-`lock` — nenhuma das três paga processo por tique.
+**O LAÇO DORME ATÉ ALGO MUDAR (06/12/2026).** A decisão rodava a 4 Hz e a PEÇA A
+(três `pactl` por leitura) a cada segundo, com ou sem mudança. Agora acorda pelo
+que muda a luz: a borda e o jogo (filas), a mesa e a bateria (eventos), o sino do
+botão do backend, as fontes no retrato do som (só então a PEÇA A é perguntada), o
+«captando» que vira no fio da PEÇA B (`ao_mudar`) e os prazos que a própria luz
+armou. Com a tela do nível aberta, o nível sai no ritmo dos picos que a PEÇA B
+avisa. `REDE_S` só pega o aviso perdido; sem o retrato vivo, a PEÇA A volta a ser
+perguntada a cada `SEM_RETRATO_S`.
 
 **TODO `pactl` SAI DO EVENT LOOP, e isto é requisito.** A PEÇA A dispara três
 subprocessos com `timeout` de 3 s cada, e a resolução de fonte mais dois;
 chamá-los de dentro da corrotina congelaria o mesmo loop que serve o IPC e
 reafirma o report de saída — até 9 s no pior caso, com a máquina do usuário parecendo
 travada. Tudo que fala com o mundo passa por `_fora_do_laco`, que é o
-`daemon._run_blocking` com queda tolerante.
+`daemon._run_fundo` (ou o `_run_blocking`) com queda tolerante.
 
 **COMO AS PEÇAS IRMÃS SÃO CHAMADAS, e as duas têm forma DIFERENTE.** Medido em
 03/09/2026 contra os módulos de verdade — este laço já nasceu procurando quatro
@@ -149,6 +149,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib
+import inspect
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -221,9 +222,11 @@ def _lembrar_quem_ouve(uniq: str, ouvintes: list[str] | None) -> None:
     else:
         _OUVINTES[chave] = [str(x) for x in ouvintes]
 
-INTERVALO_S: float = 0.25
+REDE_S: float = 30.0
 
-INTERVALO_DE_QUEM_OUVE_S: float = 1.0
+SEM_RETRATO_S: float = 1.0
+
+RITMO_DO_NIVEL_S: float = 0.25
 
 _O_QUE_A_LUZ_LE: tuple[str, ...] = ("source-outputs", "sources")
 
@@ -436,9 +439,17 @@ def _da_peca(caminho: str, nome: str, cache: dict[str, Any]) -> Any:
     return achado
 
 
+def _o_fio_de_fundo(daemon: Any) -> Any:
+    """O `_run_fundo` do serviço (o pool que não é o da entrada), ou o `_run_blocking`."""
+    fundo = getattr(daemon, "_run_fundo", None)
+    if inspect.iscoroutinefunction(fundo):
+        return fundo
+    return getattr(daemon, "_run_blocking", None)
+
+
 async def _fora_do_laco(daemon: Any, fn: Any, *args: Any) -> Any:
     """Roda `fn` fora do event loop, caindo para a chamada direta se não der."""
-    correr = getattr(daemon, "_run_blocking", None)
+    correr = _o_fio_de_fundo(daemon)
     if callable(correr):
         try:
             return await correr(fn, *args)
@@ -561,6 +572,16 @@ def _captando(medidor: Any) -> dict[str, Any] | None:
     return valor if isinstance(valor, dict) else None
 
 
+def _pedir_os_picos(medidor: Any, a_cada_s: float | None) -> None:
+    pedir = getattr(medidor, "avisar_os_picos", None)
+    if not callable(pedir):
+        return
+    try:
+        pedir(a_cada_s)
+    except Exception as exc:
+        logger.debug("luz_do_mic_picos_sem_aviso", err=str(exc))
+
+
 def _picos(medidor: Any) -> dict[str, Any]:
     ler = getattr(medidor, "picos", None)
     if not callable(ler):
@@ -672,11 +693,77 @@ def _devolver(
     return len(alvos)
 
 
-async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
-    """Decide o estado de cada controle da mesa e escreve — só na MUDANÇA."""
-    from hefesto_dualsense4unix.integrations.retrato_do_som import RETRATO
+def _inscrever(bus: Any, topico: str) -> Any:
+    """A fila de `topico` no barramento, ou `None` quando o barramento não a dá."""
+    inscrever = getattr(bus, "subscribe", None)
+    if not callable(inscrever):
+        return None
+    try:
+        return inscrever(topico)
+    except Exception as exc:
+        logger.debug("luz_do_mic_sem_fila", topico=topico, err=str(exc))
+        return None
 
-    relogio = asyncio.get_running_loop().time
+
+def _esvaziar(fila: Any) -> None:
+    while fila is not None:
+        try:
+            fila.get_nowait()
+        except Exception:
+            return
+
+
+def _ouvir(fonte: Any, nome: str, aviso: Any) -> Any:
+    """``fonte.<nome>(aviso)`` e o desfazer devolvido; `None` quando não avisa."""
+    ouvir = getattr(fonte, nome, None)
+    if not callable(ouvir):
+        return None
+    try:
+        desfazer = ouvir(aviso)
+    except Exception as exc:
+        logger.debug("luz_do_mic_sem_aviso", fonte=nome, err=str(exc))
+        return None
+    return desfazer if callable(desfazer) else None
+
+
+def _desfazer(desfazer: Any) -> None:
+    if not callable(desfazer):
+        return
+    try:
+        desfazer()
+    except Exception as exc:
+        logger.debug("luz_do_mic_desfazer_falhou", err=str(exc))
+
+
+async def _dormir(sino: asyncio.Event, falta: float) -> None:
+    if not sino.is_set():
+        with contextlib.suppress(TimeoutError, asyncio.TimeoutError):
+            await asyncio.wait_for(sino.wait(), timeout=max(0.0, falta))
+    sino.clear()
+
+
+async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
+    """Decide o estado de cada controle da mesa e escreve — só na MUDANÇA.
+
+    Dorme até um aviso: a borda e o jogo (filas), a mesa e a bateria (eventos), o sino do
+    botão (``ouvir_o_mic``), as fontes no retrato do som, o «captando» do medidor que vira,
+    o assinante do nível que chega ou sai, e os prazos que a luz armou. `REDE_S` só pega o
+    aviso perdido: a luz é um estado, e repintar o mesmo valor não escreve. Sem o retrato do
+    som vivo, quem ouve se pergunta a cada `SEM_RETRATO_S`.
+    """
+    from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import _acordar_com
+    from hefesto_dualsense4unix.integrations import retrato_do_som
+
+    retrato = retrato_do_som.RETRATO
+    laco = asyncio.get_running_loop()
+    relogio = laco.time
+    sino = asyncio.Event()
+    sino.set()
+
+    def _tocar(*_args: object) -> None:
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(sino.set)
+
     marca_vista: int | None = None
     escrito: dict[str, int] = {}
     posse: set[str] = set()
@@ -686,26 +773,67 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
     ouvintes_por_uniq: dict[str, Any] | None = None
     perguntei_em = float("-inf")
     medidor: Any = None
+    medidor_avisa = False
+    picos_pedidos: bool | None = None
     seguidos: list[str] | None = None
     o_jogo_ouve: dict[str, bool | None] = {}
     jogo_lido_em = float("-inf")
+    volta_em = float("-inf")
+    ritmo = False
+    backend_ouvido: Any = None
+    desfazeres: dict[str, Any] = {}
 
-    fila: Any = None
-    fila_do_jogo: Any = None
-    inscrever = getattr(getattr(daemon, "bus", None), "subscribe", None)
-    if callable(inscrever):
-        with contextlib.suppress(Exception):
-            fila = inscrever(_TOPICO_DA_BORDA)
-        with contextlib.suppress(Exception):
-            fila_do_jogo = inscrever(_TOPICO_DO_JOGO)
+    bus = getattr(daemon, "bus", None)
+    filas = {
+        topico: _inscrever(bus, topico)
+        for topico in (
+            _TOPICO_DA_BORDA, _TOPICO_DO_JOGO, str(EventTopic.CONTROLLER_CONNECTED),
+            str(EventTopic.CONTROLLER_DISCONNECTED), str(EventTopic.BATTERY_CHANGE),
+        )
+    }
+    for aberta in filas.values():
+        if aberta is not None:
+            _acordar_com(aberta, sino.set)
+    fila, fila_do_jogo = filas[_TOPICO_DA_BORDA], filas[_TOPICO_DO_JOGO]
+    mudar_os_assinantes = getattr(bus, "ao_mudar_os_assinantes", None)
+    if callable(mudar_os_assinantes):
+        try:
+            desfazeres["assinantes"] = mudar_os_assinantes(EventTopic.MICROFONE_NIVEL, _tocar)
+        except Exception as exc:
+            logger.debug("luz_do_mic_sem_aviso", fonte="assinantes", err=str(exc))
+
+    async def _vigiar_o_retrato() -> None:
+        vista = retrato.marca(_O_QUE_A_LUZ_LE)
+        while True:
+            nova = await retrato.esperar_async(vista, REDE_S, _O_QUE_A_LUZ_LE)
+            if nova != vista:
+                vista = nova
+                sino.set()
+
+    vigia = laco.create_task(_vigiar_o_retrato(), name="luz_do_mic_retrato")
 
     try:
         while not daemon._is_stopping():
-            await asyncio.sleep(INTERVALO_S)
+            horas = [volta_em + REDE_S]
+            horas += [d + SEGURA_A_BORDA_S for d in segura_desde.values()]
+            horas += [d + SEM_RESPOSTA_ATE_SOLTAR_S for d in sem_resposta_desde.values()]
+            if not retrato.vivo:
+                horas.append(perguntei_em + SEM_RETRATO_S)
+            if ritmo:
+                horas.append(volta_em + RITMO_DO_NIVEL_S)
+            hora = min([h for h in horas if h > volta_em] or [volta_em + REDE_S])
+            await _dormir(sino, hora - relogio())
+            for topico in _OS_QUE_SO_ACORDAM:
+                _esvaziar(filas.get(topico))
+            agora = volta_em = relogio()
+            ritmo = False
             backend = getattr(daemon, "controller", None)
             if backend is None:
                 continue
-            agora = relogio()
+            if backend is not backend_ouvido:
+                _desfazer(desfazeres.pop("botao", None))
+                desfazeres["botao"] = _ouvir(backend, "ouvir_o_mic", _tocar)
+                backend_ouvido = backend
 
             if fila is not None:
                 while True:
@@ -738,8 +866,11 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
                 segura_desde.pop(uniq, None)
                 sem_resposta_desde.pop(uniq, None)
 
-            marca = RETRATO.marca(_O_QUE_A_LUZ_LE)
-            if marca != marca_vista or (agora - perguntei_em) >= INTERVALO_DE_QUEM_OUVE_S:
+            marca = retrato.marca(_O_QUE_A_LUZ_LE)
+            perguntar = marca != marca_vista or (
+                not retrato.vivo and (agora - perguntei_em) >= SEM_RETRATO_S
+            )
+            if perguntar:
                 ouvintes_por_uniq = await _fora_do_laco(
                     daemon, _quem_ouve, mesa, cache_das_pecas
                 )
@@ -747,22 +878,28 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
                 marca_vista = marca
                 seguidos = None
             mudos = {uniq: _mudo(backend, uniq) for uniq in mesa}
-            assinado = tem_assinante(getattr(daemon, "bus", None), EventTopic.MICROFONE_NIVEL)
+            assinado = tem_assinante(bus, EventTopic.MICROFONE_NIVEL)
             a_medir = _a_medir(
                 mesa, ouvintes_por_uniq, _transportes(backend), mudos, assinado)
             if a_medir != seguidos:
                 seguidos = a_medir
                 if a_medir and medidor is None:
                     medidor = _medidor(cache_das_pecas)
+                    desfazeres["medidor"] = _ouvir(medidor, "ao_mudar", _tocar)
+                    medidor_avisa = desfazeres["medidor"] is not None
                 if medidor is not None:
                     _seguir(
                         medidor,
                         await _fora_do_laco(daemon, _fontes_para, a_medir, mesa),
                     )
+            if medidor_avisa and picos_pedidos is not assinado:
+                picos_pedidos = assinado
+                _pedir_os_picos(medidor, RITMO_DO_NIVEL_S if assinado else None)
+            ritmo = medidor is not None and not medidor_avisa and bool(seguidos or assinado)
             captando_por_uniq = _captando(medidor)
             baterias = _baterias(backend)
             if assinado:
-                if (agora - jogo_lido_em) >= INTERVALO_DE_QUEM_OUVE_S:
+                if perguntar or jogo_lido_em == float("-inf"):
                     o_jogo_ouve = await _fora_do_laco(daemon, _o_jogo_le, mesa) or {}
                     jogo_lido_em = agora
                 for carga in niveis_do_microfone(
@@ -811,10 +948,13 @@ async def luz_do_mic_loop(daemon: DaemonProtocol) -> None:
                     posse.add(uniq)
                     logger.info("luz_do_mic_escrita", uniq=uniq, estado=alvo)
     finally:
+        vigia.cancel()
+        for chave in list(desfazeres):
+            _desfazer(desfazeres.pop(chave))
         try:
-            desinscrever = getattr(getattr(daemon, "bus", None), "unsubscribe", None)
+            desinscrever = getattr(bus, "unsubscribe", None)
             if callable(desinscrever):
-                for topico, aberta in ((_TOPICO_DA_BORDA, fila), (_TOPICO_DO_JOGO, fila_do_jogo)):
+                for topico, aberta in filas.items():
                     if aberta is not None:
                         with contextlib.suppress(Exception):
                             desinscrever(topico, aberta)
@@ -847,6 +987,13 @@ def _topico_do_jogo() -> str:
 
 
 _TOPICO_DO_JOGO = _topico_do_jogo()
+
+_OS_QUE_SO_ACORDAM: tuple[str, ...] = tuple(
+    str(t) for t in (
+        EventTopic.CONTROLLER_CONNECTED, EventTopic.CONTROLLER_DISCONNECTED,
+        EventTopic.BATTERY_CHANGE,
+    )
+)
 
 
 def mesa_de_agora(daemon: Any) -> list[str] | None:
@@ -955,16 +1102,17 @@ def _drenar_o_jogo(fila: Any) -> list[str]:
 __all__ = [
     "ACESA",
     "APAGADA",
-    "INTERVALO_DE_QUEM_OUVE_S",
-    "INTERVALO_S",
     "MODULO_DE_QUEM_OUVE",
     "MODULO_DO_NIVEL",
     "NOME_DE_QUEM_OUVE",
     "NOME_DO_MEDIDOR",
     "PISCANDO",
     "PISCANDO_LENTO",
+    "REDE_S",
+    "RITMO_DO_NIVEL_S",
     "SEGURA_A_BORDA_S",
     "SEM_RESPOSTA_ATE_SOLTAR_S",
+    "SEM_RETRATO_S",
     "a_pessoa_mandou",
     "chave_do_mic",
     "decidir",
