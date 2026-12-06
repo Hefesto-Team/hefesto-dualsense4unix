@@ -1886,15 +1886,15 @@ if __name__ == "__main__":
 
 *Célula:* `energia.desligar @ cabo`
 
-**O que isto prova.** Prova que o Hefesto não oferece nenhum jeito de desligar um controle do cabo pela tela, e que os três botões que parecem isso são outra coisa.
+**O que isto prova.** Prova que o Hefesto não oferece nenhum jeito de desligar um controle do cabo pela tela, e que os três lugares que parecem isso são outra coisa.
 
-**Onde olhar.** Em três lugares, e nenhum dos três desliga controle do cabo. Na aba Sistema, o botão «Parar o serviço» — passe o mouse e a dica diz que o Hefesto deixa de rodar, que os controles viram gamepads comuns do Linux e que ele pergunta antes. Na aba Iluminação, o botão «Desligar» na linha «Opções» de cada coluna — a dica diz que ele apaga a barra de luz daquele controle. Na aba Conexões, seção «Gestão de controles», dentro da linha aberta de um controle, o botão «A luz não acende» — no cabo ele fica apagado, e a dica diz que ele só vale no BT. O único desligamento que existe hoje para o cabo é com o dedo, no botão PS do aparelho. Para acompanhar o que acontece, use a fita do topo que começa com «Selecionar:» e a contagem no alto à direita, que diz só os transportes que têm controle — «2 USB · 2 BT» com os quatro.
+**Onde olhar.** Em três lugares, e nenhum dos três desliga controle do cabo. Na aba Sistema, o botão «Parar o serviço» — passe o mouse e a dica diz que o Hefesto deixa de rodar, que os controles viram gamepads comuns do Linux e que ele pergunta antes. Na aba Iluminação, o trilho da linha «Brilho» de cada coluna — em 0% ele apaga só a barra de luz daquele controle, e a dica fala do brilho da barra, não do controle. Na aba Conexões, seção «Gestão de controles», dentro da linha aberta de um controle, o botão «A luz não acende» — no cabo ele fica apagado, e a dica diz que ele só vale no BT. O único desligamento que existe hoje para o cabo é com o dedo, no botão PS do aparelho. Para acompanhar o que acontece, use a fita do topo que começa com «Selecionar:» e a contagem no alto à direita, que diz só os transportes que têm controle — «2 USB · 2 BT» com os quatro.
 
 **Os passos.**
 
 * Abra a aba Sistema.
 1. Passe o mouse no botão «Parar o serviço», leia a dica e NÃO clique.
-2. Na aba Iluminação, passe o mouse no botão «Desligar» da coluna do P1, na linha «Opções», leia a dica e NÃO clique.
+2. Na aba Iluminação, passe o mouse no trilho da linha «Brilho» da coluna do P1, leia a dica e NÃO arraste.
 3. Na aba Conexões, clique no título «Gestão de controles», clique na linha do P1 para abri-la e passe o mouse no botão «A luz não acende» para ler a dica.
 4. Percorra as dez abas e anote se existe, em alguma, um botão que prometa desligar um controle.
 5. Anote os quatro chips da fita do topo e o que a contagem no alto à direita diz.
@@ -1905,7 +1905,7 @@ if __name__ == "__main__":
 10. Se o P1 saiu, anote o número que cada um dos outros três mostra, reconhecendo cada um pela cor do plástico.
 11. Se o P1 ficou apagado e fora da fita, dê um toque no botão PS dele para trazê-lo de volta, e confira que os quatro voltaram aos números de antes.
 
-**Passa quando.** Nenhuma das dez abas oferece desligar um controle, e as três coisas parecidas se explicam sozinhas na dica: uma para o serviço inteiro, outra apaga a barra de luz, e a terceira só vale no BT. O P1 responde ao PS longo com o cabo encaixado, e o que ele faz fica ANOTADO — apagou e voltou sozinho, ou apagou e ficou fora. Se ele saiu, os outros três ficaram com o número deles nos primeiros trinta segundos da ausência, desceram um número passado esse prazo, e voltaram aos seus quando ele voltou.
+**Passa quando.** Nenhuma das dez abas oferece desligar um controle, e as três coisas parecidas se explicam sozinhas na dica: uma para o serviço inteiro, outra é o brilho da barra de luz, e a terceira só vale no BT. O P1 responde ao PS longo com o cabo encaixado, e o que ele faz fica ANOTADO — apagou e voltou sozinho, ou apagou e ficou fora. Se ele saiu, os outros três ficaram com o número deles nos primeiros trinta segundos da ausência, desceram um número passado esse prazo, e voltaram aos seus quando ele voltou.
 
 **Por controle.**
 
@@ -1924,13 +1924,13 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que nenhuma aba do Hefesto oferece «desligar» um controle do rádio pelo nome, e mede o que acontece no aparelho pelos dois caminhos que tiram um controle do ar: o botão «A luz não acende», que derruba o controle do rádio, e o dedo no PS.
 
-**Onde olhar.** Em três lugares da tela. Na aba Sistema, o botão «Parar o serviço» — a dica diz que o Hefesto deixa de rodar e que ele pergunta antes. Na aba Iluminação, o botão «Desligar» na linha «Opções» de cada coluna — a dica diz que ele apaga a barra de luz daquele controle. Na aba Conexões, seção «Gestão de controles», dentro da linha aberta de um controle do rádio, o botão «A luz não acende» — a dica diz que ele derruba aquele controle do BT e que o PS o traz de volta: é o único botão da tela que tira um controle do ar. Para acompanhar a saída e a volta, use a fita do topo que começa com «Selecionar:», a contagem no alto à direita («2 USB · 2 BT» com os quatro), e a linha «Modelo» da aba Iluminação, onde o lugar vazio diz o número e «Desconectado». No aparelho, olhe as cinco lâmpadas brancas em fileira embaixo do touchpad e a barra de luz.
+**Onde olhar.** Em três lugares da tela. Na aba Sistema, o botão «Parar o serviço» — a dica diz que o Hefesto deixa de rodar e que ele pergunta antes. Na aba Iluminação, o trilho da linha «Brilho» de cada coluna — em 0% ele apaga só a barra de luz daquele controle, e a dica fala do brilho da barra, não do controle. Na aba Conexões, seção «Gestão de controles», dentro da linha aberta de um controle do rádio, o botão «A luz não acende» — a dica diz que ele derruba aquele controle do BT e que o PS o traz de volta: é o único botão da tela que tira um controle do ar. Para acompanhar a saída e a volta, use a fita do topo que começa com «Selecionar:», a contagem no alto à direita («2 USB · 2 BT» com os quatro), e a linha «Modelo» da aba Iluminação, onde o lugar vazio diz o número e «Desconectado». No aparelho, olhe as cinco lâmpadas brancas em fileira embaixo do touchpad e a barra de luz.
 
 **Os passos.**
 
 * Abra a aba Sistema.
 1. Passe o mouse no botão «Parar o serviço», leia a dica e NÃO clique.
-2. Na aba Iluminação, passe o mouse no botão «Desligar» da coluna do P4, na linha «Opções», leia a dica e NÃO clique.
+2. Na aba Iluminação, passe o mouse no trilho da linha «Brilho» da coluna do P4, leia a dica e NÃO arraste.
 3. Percorra as dez abas e anote se existe, em alguma, um botão que prometa desligar um controle.
 4. Anote os quatro chips da fita do topo e o que a contagem no alto à direita diz.
 5. Na aba Conexões, clique no título «Gestão de controles» e clique na linha do P4 para abri-la.
@@ -1945,7 +1945,7 @@ if __name__ == "__main__":
 14. Dê um toque no botão PS do P4 e confira que ele voltou com o número 4.
 15. Anote lado a lado o que o aparelho fez nos dois caminhos: o botão da tela e o dedo.
 
-**Passa quando.** Nenhuma das dez abas oferece desligar um controle pelo nome, e os botões parecidos se explicam na dica: um para o serviço inteiro, outro apaga a barra de luz, e o «A luz não acende» derruba o controle do rádio. Pelos dois caminhos o P4 sai do ar: o chip sai da fita, a contagem cai para um BT e o lugar dele fica vazio, sem ninguém tomá-lo. O que o aparelho fez no clique da tela — apagou por inteiro ou ficou aceso procurando — fica ANOTADO, e é a resposta que esta linha não tinha. E ele volta com o número 4 nas duas vezes.
+**Passa quando.** Nenhuma das dez abas oferece desligar um controle pelo nome, e os lugares parecidos se explicam na dica: um para o serviço inteiro, outro é o brilho da barra de luz, e o «A luz não acende» derruba o controle do rádio. Pelos dois caminhos o P4 sai do ar: o chip sai da fita, a contagem cai para um BT e o lugar dele fica vazio, sem ninguém tomá-lo. O que o aparelho fez no clique da tela — apagou por inteiro ou ficou aceso procurando — fica ANOTADO, e é a resposta que esta linha não tinha. E ele volta com o número 4 nas duas vezes.
 
 **Por controle.**
 
@@ -3946,7 +3946,7 @@ if __name__ == "__main__":
 
 *Célula:* `luz.lightbar.brilho @ cabo`
 
-**O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do cabo diminuindo a própria cor — a ilusão que você escolheu em 09/09, porque a barra não tem brilho de hardware —, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que o «Desligar», que é o mesmo trilho em 0%, continua apagado depois da troca de perfil.
+**O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do cabo diminuindo a própria cor — a ilusão que você escolheu em 09/09, porque a barra não tem brilho de hardware —, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que a barra apagada pelo trilho em 0% continua apagada depois da troca de perfil.
 
 **Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: um trilho roxo com puxador e o número em porcento ao lado; a dica diz que ele grava no perfil ao soltar, sem esperar o «Salvar perfil». Linha «Cor»: oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo. A cor de cada controle é o quadradinho com uma linha embaixo, na cor do plástico dele, e com um X nas colunas dos outros três; com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida (#FFFF00 no amarelo), a de antes do brilho. A prova é a barra no aparelho: as duas tiras dos lados do touchpad, e as marcas da linha «Cor».
 
@@ -3974,14 +3974,14 @@ if __name__ == "__main__":
 20. Na aba Perfis, anote o nome em «Perfil ativo», escolha outro perfil em «Perfis salvos» e clique em «Ativar»; depois escolha o que você anotou e clique em «Ativar» de novo.
 21. Volte à aba Iluminação e confira que as quatro barras estão como no passo 18: a do P1 amarela e a do P2 roxa, as duas pela metade, e as do P3 e do P4 no brilho de antes.
 22. Repita os passos 19 a 21 mais duas vezes.
-23. Clique em «Desligar», na linha «Opções» da coluna do P1, e confira que a barra dele apaga e que o número da linha «Brilho» vai a 0%.
+23. Arraste de novo o puxador da linha «Brilho» do P1 até o fim da esquerda, em 0%, e confira que a barra dele apaga: é assim que se apaga a barra de um controle.
 24. Na aba Perfis, ative outro perfil e depois o anotado, como no passo 20.
 25. Volte à aba Iluminação e confira que a barra do P1 continua apagada, a linha «Brilho» dele continua em 0%, e a linha continua embaixo do amarelo.
 26. Clique no quadradinho amarelo da coluna do P1 e confira que a barra volta acesa, amarela.
 27. Devolva os quatro números de brilho aos valores anotados.
 28. Devolva a «Cor» do P1 e a do P2 à que você anotou no segundo passo.
 
-**Passa quando.** Nos dois controles do cabo a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100, sem mudar de cor. Mexer no brilho de um nunca mexe no de outro. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P1 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
+**Passa quando.** Nos dois controles do cabo a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100, sem mudar de cor. Mexer no brilho de um nunca mexe no de outro. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P1 apagado pelo trilho atravessa a troca de perfil sem acender, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
 
 **Por controle.**
 
@@ -3990,7 +3990,7 @@ if __name__ == "__main__":
 * **P3** — No rádio, testemunha. Não toque na coluna dele. O porcento, a barra e o X no amarelo da coluna dele ficam como estavam.
 * **P4** — No rádio, segunda testemunha. A mesma conferência do P3.
 
-**A armadilha.** Sete. (1) O trilho multiplica a cor, e por isso no 0 a barra apaga inteira: se a barra ficar acesa fraquinha no 0, isso é o achado. (2) O brilho de três degraus que o aparelho tem por dentro é das CINCO LÂMPADAS, não da barra — você mediu em 09/09 —, e o Hefesto não o comanda. Os três degraus da aba Vibração («Economia», «Balanceado», «Máximo») são força de tremor. (3) Arrastar grava no perfil ativo NA HORA, e a cor escolhida também fica: devolva as duas no fim. (4) Se as tiras da linha «LEDs» da coluna estiverem tracejadas, o Hefesto não afirma a cor de agora (a Steam segurando o controle, o modo nativo, ou cor desconhecida): o número vai para o disco e a barra pode não mudar — não é defeito do trilho. (5) Olhe as marcas LOGO AO SOLTAR, e não só depois: até 24/09 o X sumia das outras colunas por meio segundo ao soltar, e no 0 sumia de vez. (6) Até 25/09 o brilho entrava DUAS vezes quando o perfil era aplicado de novo: a barra ficava mais fraca a cada «Salvar perfil» seguido de troca de perfil, e a cada troca de jogo em quem nunca escolheu cor. O número do trilho não muda nesse defeito — só a barra —, e é por isso que os passos 19 a 22 olham a barra e não o número. (7) Até 25/09 o «Desligar» gravava o preto como a COR do controle, e o preto não é cor desde 22/09: a troca de perfil acendia a barra de novo e a cor escolhida estava perdida. Se a barra do P1 acender no passo 25, é o achado.
+**A armadilha.** Sete. (1) O trilho multiplica a cor, e por isso no 0 a barra apaga inteira: se a barra ficar acesa fraquinha no 0, isso é o achado. (2) O brilho de três degraus que o aparelho tem por dentro é das CINCO LÂMPADAS, não da barra — você mediu em 09/09 —, e o Hefesto não o comanda. Os três degraus da aba Vibração («Economia», «Balanceado», «Máximo») são força de tremor. (3) Arrastar grava no perfil ativo NA HORA, e a cor escolhida também fica: devolva as duas no fim. (4) Se as tiras da linha «LEDs» da coluna estiverem tracejadas, o Hefesto não afirma a cor de agora (a Steam segurando o controle, o modo nativo, ou cor desconhecida): o número vai para o disco e a barra pode não mudar — não é defeito do trilho. (5) Olhe as marcas LOGO AO SOLTAR, e não só depois: até 24/09 o X sumia das outras colunas por meio segundo ao soltar, e no 0 sumia de vez. (6) Até 25/09 o brilho entrava DUAS vezes quando o perfil era aplicado de novo: a barra ficava mais fraca a cada «Salvar perfil» seguido de troca de perfil, e a cada troca de jogo em quem nunca escolheu cor. O número do trilho não muda nesse defeito — só a barra —, e é por isso que os passos 19 a 22 olham a barra e não o número. (7) Até 25/09 apagar a barra gravava o preto como a COR do controle, e o preto não é cor desde 22/09: a troca de perfil acendia a barra de novo e a cor escolhida estava perdida. Hoje a barra se apaga pelo trilho em 0%, e a cor fica guardada. Se a barra do P1 acender no passo 25, é o achado.
 
 ---
 
@@ -3998,7 +3998,7 @@ if __name__ == "__main__":
 
 *Célula:* `luz.lightbar.brilho @ rádio`
 
-**O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do rádio diminuindo a própria cor, como no cabo, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que o «Desligar», que é o mesmo trilho em 0%, continua apagado depois da troca de perfil.
+**O que isto prova.** Prova que o trilho «Brilho» escurece a barra dos controles do rádio diminuindo a própria cor, como no cabo, que ele apaga a barra de vez no 0, que a marca da cor de cada controle não sai do lugar enquanto isso, que o perfil aplicado de novo — «Salvar perfil», «Aplicar», trocar de perfil e voltar — não escurece barra nenhuma, e que a barra apagada pelo trilho em 0% continua apagada depois da troca de perfil.
 
 **Onde olhar.** Na aba Iluminação, linha «Brilho» de cada coluna: o trilho roxo com o número em porcento; a dica diz que ele grava no perfil ao soltar. Linha «Cor»: os oito quadradinhos, na ordem: branco, azul (a cor do Player 1), vermelho (a do 2), verde (a do 3), rosa (a do 4), amarelo, laranja e roxo; a cor de cada controle tem uma linha embaixo, na cor do plástico dele, e um X nas colunas dos outros três; com o mouse entre os quadradinhos, a dica da linha «Cor» mostra o código da cor escolhida (#FFFF00 no amarelo), a de antes do brilho. O nome da coluna, na linha «Modelo», termina em BT para quem está no rádio. A prova é a barra no aparelho, e as marcas da linha «Cor».
 
@@ -4027,14 +4027,14 @@ if __name__ == "__main__":
 21. Na aba Perfis, anote o nome em «Perfil ativo», escolha outro perfil em «Perfis salvos» e clique em «Ativar»; depois escolha o que você anotou e clique em «Ativar» de novo.
 22. Volte à aba Iluminação e confira que as quatro barras estão como no passo 19: a do P3 amarela e a do P4 roxa, as duas pela metade, e as do P1 e do P2 no brilho de antes.
 23. Repita os passos 20 a 22 mais duas vezes.
-24. Clique em «Desligar», na linha «Opções» da coluna do P3, e confira que a barra dele apaga e que o número da linha «Brilho» vai a 0%.
+24. Arraste de novo o puxador da linha «Brilho» do P3 até o fim da esquerda, em 0%, e confira que a barra dele apaga: é assim que se apaga a barra de um controle.
 25. Na aba Perfis, ative outro perfil e depois o anotado, como no passo 21.
 26. Volte à aba Iluminação e confira que a barra do P3 continua apagada, a linha «Brilho» dele continua em 0%, e a linha continua embaixo do amarelo.
 27. Clique no quadradinho amarelo da coluna do P3 e confira que a barra volta acesa, amarela.
 28. Devolva os quatro números de brilho aos valores anotados.
 29. Devolva a «Cor» do P3 e a do P4 à que você anotou no terceiro passo.
 
-**Passa quando.** Nos dois controles do rádio a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100. Mexer no brilho de um nunca mexe no de outro nem nos dois do cabo. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P3 «Desligado» atravessa a troca de perfil apagado, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
+**Passa quando.** Nos dois controles do rádio a barra escurece junto com o número, some POR COMPLETO no 0 e volta cheia no 100. Mexer no brilho de um nunca mexe no de outro nem nos dois do cabo. A marca da cor não sai do lugar em parada nenhuma, nem no 0: a linha fica embaixo da cor do próprio controle, e o X fica nessa cor nas colunas dos outros três. As três voltas de «Salvar perfil», «Aplicar» e troca de perfil deixam as quatro barras exatamente como estavam — nenhuma fica mais fraca a cada volta. E o P3 apagado pelo trilho atravessa a troca de perfil sem acender, com o trilho em 0% e a cor dele guardada, e um clique na cor o acende de novo.
 
 **Por controle.**
 
@@ -4043,7 +4043,7 @@ if __name__ == "__main__":
 * **P3** — No rádio, e é um dos dois desta célula. Amarelo, e o trilho em 100, na metade, em 0 e de volta.
 * **P4** — No rádio, e é o outro. Roxo, o mesmo caminho.
 
-**A armadilha.** Sete. (1) O trilho multiplica a cor: acesa fraquinha no 0 é o achado. (2) UMA CONEXÃO DE RÁDIO PODE NASCER COM A BARRA TRAVADA, ignorando toda escrita, e nada avisa: se o P3 e o P4 não responderem a nada e o P1 responder, o suspeito é esse, e o que já foi medido devolvendo a barra é «Reiniciar o serviço», na aba Sistema. Não conclua que a culpa é de ter reconectado — «reconectar cura» já caiu nesta casa mais de uma vez. (3) O brilho de três degraus do aparelho é das cinco lâmpadas, não da barra (medido por você em 09/09). (4) Arrastar grava no perfil ativo na hora, e a cor escolhida também: devolva as duas. (5) Olhe as marcas LOGO AO SOLTAR, e não só depois: até 24/09 o X sumia das outras colunas por meio segundo ao soltar, e no 0 sumia de vez. (6) Até 25/09 o brilho entrava DUAS vezes quando o perfil era aplicado de novo: a barra ficava mais fraca a cada «Salvar perfil» seguido de troca de perfil, e a cada troca de jogo em quem nunca escolheu cor. O número do trilho não muda nesse defeito — só a barra —, e é por isso que os passos 20 a 23 olham a barra e não o número. (7) Até 25/09 o «Desligar» gravava o preto como a COR do controle, e o preto não é cor desde 22/09: a troca de perfil acendia a barra de novo e a cor escolhida estava perdida. Se a barra do P3 acender no passo 26, é o achado.
+**A armadilha.** Sete. (1) O trilho multiplica a cor: acesa fraquinha no 0 é o achado. (2) UMA CONEXÃO DE RÁDIO PODE NASCER COM A BARRA TRAVADA, ignorando toda escrita, e nada avisa: se o P3 e o P4 não responderem a nada e o P1 responder, o suspeito é esse, e o que já foi medido devolvendo a barra é «Reiniciar o serviço», na aba Sistema. Não conclua que a culpa é de ter reconectado — «reconectar cura» já caiu nesta casa mais de uma vez. (3) O brilho de três degraus do aparelho é das cinco lâmpadas, não da barra (medido por você em 09/09). (4) Arrastar grava no perfil ativo na hora, e a cor escolhida também: devolva as duas. (5) Olhe as marcas LOGO AO SOLTAR, e não só depois: até 24/09 o X sumia das outras colunas por meio segundo ao soltar, e no 0 sumia de vez. (6) Até 25/09 o brilho entrava DUAS vezes quando o perfil era aplicado de novo: a barra ficava mais fraca a cada «Salvar perfil» seguido de troca de perfil, e a cada troca de jogo em quem nunca escolheu cor. O número do trilho não muda nesse defeito — só a barra —, e é por isso que os passos 20 a 23 olham a barra e não o número. (7) Até 25/09 apagar a barra gravava o preto como a COR do controle, e o preto não é cor desde 22/09: a troca de perfil acendia a barra de novo e a cor escolhida estava perdida. Hoje a barra se apaga pelo trilho em 0%, e a cor fica guardada. Se a barra do P3 acender no passo 26, é o achado.
 
 ---
 
@@ -4252,31 +4252,32 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, nos controles do cabo, a barra de luz troca de cor e apaga em corte seco — o produto nunca pede o acender e o apagar suaves que o aparelho sabe fazer.
 
-**Onde olhar.** A prova é a barra no aparelho, olhada de LADO, pelo canto do olho — de frente o brilho fica na retina e inventa transição. Na tela, a aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Opções», que só tem o botão «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
+**Onde olhar.** A prova é a barra no aparelho, olhada de LADO, pelo canto do olho — de frente o brilho fica na retina e inventa transição. Na tela, a aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Brilho», cujo trilho em 0% é o que apaga a barra. A linha «Efeito» tem de estar em «—», a cor parada: um efeito aceso troca a cor aos poucos de propósito. Não existe em aba nenhuma um ajuste de acender ou apagar suave.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
-2. Confira na linha «Modelo» que as colunas do P1 e do P2 terminam em USB, e anote a «Cor» de cada uma.
+2. Confira na linha «Modelo» que as colunas do P1 e do P2 terminam em USB, e anote a «Cor» e o «Brilho» de cada uma.
 3. Ponha o P1 de lado, onde você o veja pelo canto do olho.
 4. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P1.
 5. Anote se a barra acendeu de uma vez ou cresceu aos poucos.
 6. Clique no quadradinho roxo (o oitavo), na mesma coluna.
 7. Anote se a cor velha sumiu de uma vez ou foi desaparecendo.
-8. Clique em «Desligar», na linha «Opções» da coluna do P1.
+8. Clique no puxador da linha «Brilho» do P1 e aperte a tecla Home: o puxador vai a 0% de uma vez. Não arraste, que arrastar escurece aos poucos e imita o apagar suave.
 9. Anote se a barra apagou de uma vez ou foi sumindo devagar.
 10. Clique de novo no quadradinho amarelo da coluna do P1.
 11. Anote se a barra acendeu de uma vez ou cresceu aos poucos.
-12. Faça os mesmos quatro cliques na coluna do P2 — amarelo, roxo, «Desligar», amarelo —, anotando cada troca.
-13. Faça os quatro cliques no P1 uma segunda vez, para descartar impressão sua.
+12. Faça os mesmos quatro gestos na coluna do P2 — amarelo, roxo, o Home no puxador do «Brilho», amarelo —, anotando cada troca.
+13. Faça os quatro gestos no P1 uma segunda vez, para descartar impressão sua.
 14. Confira que as barras do P3 e do P4 não acenderam, não apagaram nem mudaram de cor em momento nenhum.
-15. Devolva a «Cor» do P1 e a do P2 à que você anotou no segundo passo.
+15. Devolva o «Brilho» do P1 e o do P2 ao que você anotou no segundo passo: a cor clicada numa barra apagada acende no brilho do perfil.
+16. Devolva a «Cor» do P1 e a do P2 à que você anotou no segundo passo.
 
 **Passa quando.** Nos dois controles do cabo a barra acende, troca de cor e apaga em corte seco, nas duas voltas. Uma transição suave que se repita nas duas voltas é o ACHADO, porque hoje ninguém a pede ao aparelho.
 
 **Por controle.**
 
-* **P1** — No CABO, e é um dos dois desta célula. Os quatro cliques, olhando de lado, duas vezes.
+* **P1** — No CABO, e é um dos dois desta célula. Os quatro gestos, olhando de lado, duas vezes.
 * **P2** — No CABO, e é o outro. Dois aparelhos iguais têm de se comportar igual: se um esmaecer e o outro cortar seco, o achado é do aparelho.
 * **P3** — No RÁDIO, testemunha. Não toque na coluna dele.
 * **P4** — No RÁDIO, segunda testemunha. A mesma conferência do P3.
@@ -4291,23 +4292,24 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que, nos controles do rádio, a barra de luz troca de cor e apaga em corte seco — o produto nunca pede o acender e o apagar suaves que o aparelho sabe fazer.
 
-**Onde olhar.** A prova é a barra no aparelho, olhada de lado, pelo canto do olho. Na aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Opções», que só tem «Desligar». Não existe em aba nenhuma um ajuste de acender ou apagar suave.
+**Onde olhar.** A prova é a barra no aparelho, olhada de lado, pelo canto do olho. Na aba Iluminação: a linha «Cor» de cada coluna (6 é amarelo, 8 é roxo) e a linha «Brilho», cujo trilho em 0% é o que apaga a barra. A linha «Efeito» tem de estar em «—», a cor parada. Não existe em aba nenhuma um ajuste de acender ou apagar suave.
 
 **Os passos.**
 
 1. Abra a aba Iluminação.
-2. Confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT, e anote a «Cor» de cada uma.
+2. Confira na linha «Modelo» que as colunas do P3 e do P4 terminam em BT, e anote a «Cor» e o «Brilho» de cada uma.
 3. Clique no quadradinho amarelo (o sexto) da linha «Cor», na coluna do P3, e confira que a barra dele obedeceu — sem isto o teste não roda.
 4. Ponha o P3 de lado, onde você o veja pelo canto do olho.
 5. Clique no quadradinho roxo (o oitavo), na mesma coluna.
 6. Anote se a cor velha sumiu de uma vez ou foi desaparecendo.
-7. Clique em «Desligar», na linha «Opções» da coluna do P3.
+7. Clique no puxador da linha «Brilho» do P3 e aperte a tecla Home: o puxador vai a 0% de uma vez. Não arraste, que arrastar escurece aos poucos e imita o apagar suave.
 8. Anote se a barra apagou de uma vez ou foi sumindo devagar.
 9. Clique de novo no quadradinho amarelo da coluna do P3.
 10. Anote se a barra acendeu de uma vez ou cresceu aos poucos.
-11. Faça o mesmo na coluna do P4: amarelo e conferir que obedeceu, roxo, «Desligar», amarelo, anotando cada troca.
-12. Faça os cliques do P3 uma segunda vez, para descartar impressão sua.
-13. Devolva a «Cor» do P3 e a do P4 à que você anotou no segundo passo.
+11. Faça o mesmo na coluna do P4: amarelo e conferir que obedeceu, roxo, o Home no puxador do «Brilho», amarelo, anotando cada troca.
+12. Faça os gestos do P3 uma segunda vez, para descartar impressão sua.
+13. Devolva o «Brilho» do P3 e o do P4 ao que você anotou no segundo passo: a cor clicada numa barra apagada acende no brilho do perfil.
+14. Devolva a «Cor» do P3 e a do P4 à que você anotou no segundo passo.
 
 **Passa quando.** Nos dois controles do rádio a barra acende, troca de cor e apaga em corte seco, nas duas voltas. Uma transição suave que se repita é o ACHADO. Se a barra do P3 ou a do P4 não obedecer a clique nenhum, o teste NÃO reprovou: ele não mediu fade nenhum, e tem de ser refeito depois de destravar a barra.
 
@@ -4353,7 +4355,7 @@ if __name__ == "__main__":
 * **P3** — No RÁDIO, testemunha — e aqui a barra é o ponto do teste: se a barra ou as lâmpadas dele mudarem quando o comando vai ao P1, ele saiu para mais do que o controle escolhido.
 * **P4** — No RÁDIO, segunda testemunha. A mesma conferência do P3.
 
-**A armadilha.** Três. (1) O comando existe para o rádio; a casa decidiu que no cabo ele não se aplica — mas o produto o manda a qualquer controle sem olhar o transporte, e é por isso que este teste do cabo vale. (2) O PREÇO JÁ ESTÁ MEDIDO: esse comando APAGA as cinco lâmpadas de jogador, e as lâmpadas não voltam sozinhas; o último passo mede se «Reiniciar o serviço» as devolve. (3) Não é o interruptor «Cores automáticas por controle», no alto da aba: aquele é do perfil e vale para os quatro — não mexa nele.
+**A armadilha.** Três. (1) O comando existe para o rádio; a casa decidiu que no cabo ele não se aplica — mas o produto o manda a qualquer controle sem olhar o transporte, e é por isso que este teste do cabo vale. (2) O PREÇO JÁ ESTÁ MEDIDO: esse comando APAGA as cinco lâmpadas de jogador, e as lâmpadas não voltam sozinhas; o último passo mede se «Reiniciar o serviço» as devolve. (3) Não é o botão «Modo automático», na faixa do título da aba Iluminação: aquele é do perfil e vale para os quatro — não mexa nele.
 
 ---
 
@@ -4399,7 +4401,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que os controles do cabo não têm turbo nem lâmpada de modo, e que o Hefesto não inventa nenhum dos dois: as luzes do aparelho são três, e só três.
 
-**Onde olhar.** No APARELHO, com o P1 e o P2 na mão: as três luzes são a barra de luz (as duas tiras dos lados do touchpad), a fileira de cinco lâmpadas brancas entre o touchpad e o botão PS, e a luz dentro do botãozinho de microfone, abaixo do botão PS. Na TELA, a aba Iluminação: a coluna da esquerda nomeia as sete linhas de cada controle — «Controle», «Modelo», «Cor», «Brilho», «Jogador», «LEDs» e «Opções». Nenhuma fala em turbo nem em lâmpada de modo.
+**Onde olhar.** No APARELHO, com o P1 e o P2 na mão: as três luzes são a barra de luz (as duas tiras dos lados do touchpad), a fileira de cinco lâmpadas brancas entre o touchpad e o botão PS, e a luz dentro do botãozinho de microfone, abaixo do botão PS. Na TELA, a aba Iluminação: a coluna da esquerda nomeia as sete linhas de cada controle — «Controle», «Modelo», «Cor», «Brilho», «Jogador», «LEDs» e «Efeito». Nenhuma fala em turbo nem em lâmpada de modo.
 
 **Os passos.**
 
@@ -4434,7 +4436,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que os controles do rádio não têm turbo nem lâmpada de modo, e que trocar de fio não faz aparecer nenhuma luz que o cabo não tenha.
 
-**Onde olhar.** No APARELHO, com o P3 e o P4 na mão: a barra de luz (as duas tiras dos lados do touchpad), a fileira de cinco lâmpadas entre o touchpad e o botão PS, e a luz dentro do botãozinho de microfone, abaixo do botão PS. Na TELA, a aba Iluminação: as sete linhas de cada controle — «Controle», «Modelo», «Cor», «Brilho», «Jogador», «LEDs» e «Opções» —, nenhuma sobre turbo ou lâmpada de modo.
+**Onde olhar.** No APARELHO, com o P3 e o P4 na mão: a barra de luz (as duas tiras dos lados do touchpad), a fileira de cinco lâmpadas entre o touchpad e o botão PS, e a luz dentro do botãozinho de microfone, abaixo do botão PS. Na TELA, a aba Iluminação: as sete linhas de cada controle — «Controle», «Modelo», «Cor», «Brilho», «Jogador», «LEDs» e «Efeito» —, nenhuma sobre turbo ou lâmpada de modo.
 
 **Os passos.**
 
@@ -5585,7 +5587,7 @@ if __name__ == "__main__":
 
 **O que isto prova.** Prova que o caminho de saída que o Hefesto sabe montar chega ao controle pelo rádio nos DOIS aparelhos do ar — que é exatamente a amostra que faltava.
 
-**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela, na aba Iluminação: cada controle tem uma coluna; a linha «Modelo» diz de quem a linha é («P3 • <cor do plástico> • BT»); a linha «Cor» traz oito quadradinhos, e a dica da linha, com o mouse entre os quadradinhos, mostra o código da cor escolhida; a linha «Opções» traz o botão «Desligar»; e a linha «LEDs» desenha a barra e as lâmpadas que o Hefesto PEDIU, não as que estão acesas. Os caminhos maiores de saída não têm botão em tela nenhuma: o produto só sabe montar o menor.
+**Onde olhar.** No aparelho: a barra de luz do P3 e a do P4 (as duas tiras acesas dos lados do touchpad). Na tela, na aba Iluminação: cada controle tem uma coluna; a linha «Modelo» diz de quem a linha é («P3 • <cor do plástico> • BT»); a linha «Cor» traz oito quadradinhos, e a dica da linha, com o mouse entre os quadradinhos, mostra o código da cor escolhida; o trilho da linha «Brilho», em 0%, apaga a barra; e a linha «LEDs» desenha a barra e as lâmpadas que o Hefesto PEDIU, não as que estão acesas. Os caminhos maiores de saída não têm botão em tela nenhuma: o produto só sabe montar o menor.
 
 **Os passos.**
 
@@ -5596,14 +5598,15 @@ if __name__ == "__main__":
 4. Clique numa cor livre bem diferente na linha «Cor» da coluna do P3.
 5. Olhe a barra de luz do P3 no aparelho e confirme que a barra acendeu nessa cor.
 6. Clique numa terceira cor livre na mesma coluna do P3 e confirme que a barra dele trocou.
-7. Clique em «Desligar», na linha «Opções» da coluna do P3, e confirme que a barra dele apaga.
+7. Anote o número da linha «Brilho» do P3, arraste o puxador da linha até o fim da esquerda, em 0%, e confirme que a barra dele apaga.
 8. Clique numa cor de novo na coluna do P3 e confirme que a coluna volta a acender.
 9. Repita os passos 4 a 8 na coluna do P4.
 10. Olhe os quatro controles juntos: quatro barras acesas, quatro cores diferentes.
-11. Devolva a «Cor» do P1, a do P3 e a do P4 à que você anotou no segundo passo.
-12. Anote o modelo de cada um dos dois do rádio ao lado do resultado.
+11. Devolva o «Brilho» do P3 e o do P4 ao que você anotou no sétimo passo: a cor clicada numa barra apagada acende no brilho do perfil.
+12. Devolva a «Cor» do P1, a do P3 e a do P4 à que você anotou no segundo passo.
+13. Anote o modelo de cada um dos dois do rádio ao lado do resultado.
 
-**Passa quando.** A barra de luz do P3 e a do P4 obedecem à cor escolhida, trocam quando você troca, apagam no «Desligar» e voltam quando você pinta de novo. As duas são do rádio, e é nas DUAS que a prova precisava existir: até hoje a prova existia num aparelho só.
+**Passa quando.** A barra de luz do P3 e a do P4 obedecem à cor escolhida, trocam quando você troca, apagam com o trilho «Brilho» em 0% e voltam quando você pinta de novo. As duas são do rádio, e é nas DUAS que a prova precisava existir: até hoje a prova existia num aparelho só.
 
 **Por controle.**
 
@@ -5612,7 +5615,7 @@ if __name__ == "__main__":
 * **P3** — BT, e é ESTE que repete o que já foi visto: um aparelho como ele obedeceu com o seu olho em 15 de agosto.
 * **P4** — BT, e é o que INTERESSA MAIS. A obediência pelo rádio está vista em UMA unidade só; este é o segundo aparelho. Se ele obedecer, a amostra fecha; se não, o achado é dele — anote o modelo.
 
-**A armadilha.** A tela não é a prova. A linha «LEDs» e a dica da linha «Cor» mostram o que o Hefesto PEDIU, e pelo rádio um pedido mal montado é jogado fora pelo controle sem uma palavra: a tela pode dizer que pediu e o plástico não mudar. Quem responde é a faixa acesa no plástico. Segunda: não mexa no interruptor «Cores automáticas por controle», no alto da aba — ele é do perfil e vale para os quatro de uma vez, e este teste é sobre a coluna de cada um. E escolha sempre um tom livre: um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era. Terceira, e é sobre o alcance: os caminhos GRANDES de saída não têm botão nesta tela. Dois deles já obedeceram, com o seu olho, em 15 de agosto, num aparelho branco — mas o Hefesto de hoje só sabe carimbar o menor para a luz; um grande sairia sem selo e o controle o jogaria fora enquanto o registro diria «escrito». Não procure por eles aqui. E o degrau: esta linha do mapa está com o degrau VAZIO de propósito — a obediência foi vista, mas o caderno de ensaio ainda não tem o ensaio que a registra. O que você fizer aqui é o que vai preenchê-lo.
+**A armadilha.** A tela não é a prova. A linha «LEDs» e a dica da linha «Cor» mostram o que o Hefesto PEDIU, e pelo rádio um pedido mal montado é jogado fora pelo controle sem uma palavra: a tela pode dizer que pediu e o plástico não mudar. Quem responde é a faixa acesa no plástico. Segunda: não mexa no botão «Modo automático», na faixa do título da aba — ele é do perfil e vale para os quatro de uma vez, ligado ele deixa a linha «Cor» sem aceitar clique, e este teste é sobre a coluna de cada um. E escolha sempre um tom livre: um tom que já é de outro controle não fica no que você clicou, e a tela diz de quem ele era. Terceira, e é sobre o alcance: os caminhos GRANDES de saída não têm botão nesta tela. Dois deles já obedeceram, com o seu olho, em 15 de agosto, num aparelho branco — mas o Hefesto de hoje só sabe carimbar o menor para a luz; um grande sairia sem selo e o controle o jogaria fora enquanto o registro diria «escrito». Não procure por eles aqui. E o degrau: esta linha do mapa está com o degrau VAZIO de propósito — a obediência foi vista, mas o caderno de ensaio ainda não tem o ensaio que a registra. O que você fizer aqui é o que vai preenchê-lo.
 
 ---
 
