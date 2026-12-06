@@ -164,6 +164,8 @@ SO_EFEITOS_DE_FABRICA = True
 
 RECUO_DO_OUVIDO_SEM_FONTE_S = 5.0
 
+OLHAR_S = 5.0
+
 PAR_DO_TESTE_DA_HAPTICA: tuple[int, int] = (127, 127)
 
 ENERGIA_DO_TESTE = 1.0
@@ -820,6 +822,8 @@ class AltoFalanteSubsystem:
     _assinatura: tuple[Any, ...] | None = None
     _fim_da_volta: float = 0.0
     _a_confirmar: frozenset[str] = frozenset()
+    _olhado_em: float | None = None
+    _desfazer_o_aviso: Callable[[], None] | None = None
     _placas_vistas: frozenset[str] | None = None
     _aparelho_de: Mapping[str, str] = MappingProxyType({})
     _endpoint_da_ponte: Mapping[str, str] = MappingProxyType({})
@@ -2042,7 +2046,7 @@ class AltoFalanteSubsystem:
                 captura=captura, destino=destino, origem=str(endpoint.nome), dono=uniq
             )
         self._o_cabo().casar(rotas, self._ganhos_das_rotas(rotas))
-        self._casar_os_ouvidos_das_placas(ouvir)
+        self._casar_os_ouvidos_das_placas(self._so_com_o_jogo_no_endpoint(ouvir))
 
     def _dizer_o_ganho_do_radio(self, vivos: Mapping[str, str]) -> None:
         """A borda do ganho da háptica de cada controle no rádio, com o ``uniq``.
@@ -2144,7 +2148,15 @@ class AltoFalanteSubsystem:
             return True
 
     def haptica_no_ar(self, uniq: str) -> bool:
-        """Há háptica chegando a ESTE controle agora? LEITURA pura, nunca levanta."""
+        """Há háptica chegando a ESTE controle agora? LEITURA pura, nunca levanta.
+
+        A pergunta marca quem olha: a primeira depois de :data:`OLHAR_S` sem pergunta acorda a
+        volta, que sobe o ouvido da placa (a resposta certa chega na leitura seguinte).
+        """
+        agora = time.monotonic()
+        olhado, self._olhado_em = self._olhado_em, agora
+        if olhado is None or agora - olhado >= OLHAR_S:
+            self._acordar_a_volta("olhar")
         try:
             if GANHO.fator(uniq) <= 0:
                 return False
@@ -2622,6 +2634,42 @@ class AltoFalanteSubsystem:
         )
         self._acordar_a_volta()
 
+    def _ouvir_os_assinantes_da_haptica(self) -> None:
+        """O primeiro assinante de ``jogo.haptica`` (uma extensão) e o último que sai acordam a
+        volta: o ouvido da placa sobe e desce com quem o lê."""
+        from hefesto_dualsense4unix.core.events import EventTopic
+
+        registrar = getattr(getattr(self._daemon, "bus", None), "ao_mudar_os_assinantes", None)
+        if callable(registrar) and self._desfazer_o_aviso is None:
+            self._desfazer_o_aviso = registrar(
+                EventTopic.JOGO_HAPTICA, functools.partial(self._acordar_a_volta, "assinante")
+            )
+
+    def _alguem_le_a_haptica(self) -> bool:
+        """Há quem leia o ouvido da placa: um assinante de ``jogo.haptica`` ou uma tela que
+        perguntou o ``haptica_no_ar`` há menos de :data:`OLHAR_S`."""
+        from hefesto_dualsense4unix.core.events import EventTopic, tem_assinante
+
+        olhado = self._olhado_em
+        if olhado is not None and time.monotonic() - olhado < OLHAR_S:
+            return True
+        return tem_assinante(getattr(self._daemon, "bus", None), EventTopic.JOGO_HAPTICA)
+
+    def _so_com_o_jogo_no_endpoint(self, ouvir: dict[str, str]) -> dict[str, str]:
+        """Os ouvidos que a volta quer: só com leitor e com fluxo no endpoint do controle.
+
+        Na dúvida do retrato (``None``), vale o fluxo.
+        """
+        from hefesto_dualsense4unix.integrations.alto_falante_bt import sinks_que_tocam
+
+        if not ouvir or not self._alguem_le_a_haptica():
+            return {}
+        endpoints = {u: str(getattr(self._endpoint_de(u), "nome", "") or "") for u in ouvir}
+        tocando = sinks_que_tocam([n for n in endpoints.values() if n])
+        if tocando is None:
+            return dict(ouvir)
+        return {u: p for u, p in ouvir.items() if endpoints[u] and endpoints[u] in tocando}
+
     def _o_sinal_mudou(self, no: str = "") -> None:
         """A troca de sinal de um nó acorda a volta, menos a da placa de um controle no cabo:
         nenhum passo da volta a lê (só o ``haptica_no_ar``, fora da volta)."""
@@ -2745,6 +2793,7 @@ class AltoFalanteSubsystem:
                 self.governador = None
         self._parar.clear()
         self._acordar.clear()
+        self._ouvir_os_assinantes_da_haptica()
         self._ouvinte = threading.Thread(
             target=self._ouvir_o_retrato, name="hefesto-som-fluxos", daemon=True
         )
@@ -2764,6 +2813,9 @@ class AltoFalanteSubsystem:
         """
         with self._porta:
             self._parar.set()
+        desfazer, self._desfazer_o_aviso = self._desfazer_o_aviso, None
+        if desfazer is not None:
+            desfazer()
         fechar = getattr(self._gerenciador, "fechar", None)
         if callable(fechar):
             with contextlib.suppress(Exception):
@@ -2935,6 +2987,9 @@ class AltoFalanteSubsystem:
         prazos += [t + TETO_DO_RUMBLE_FIXADO_S for t in list(self._teste_da_haptica.values())]
         if self._a_confirmar:
             prazos.append(self._fim_da_volta + CONFIRMA_A_SAIDA_S)
+        olhado = self._olhado_em
+        if self._ouvidos_das_placas and olhado is not None:
+            prazos.append(olhado + OLHAR_S)
         try:
             falta = float(dualsense_bt_audio.PACTL.falta_s())
             declarar = getattr(gerenciador, "prazo", None)
