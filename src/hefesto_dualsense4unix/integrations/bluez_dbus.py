@@ -1672,6 +1672,7 @@ class DonoVivo(LeitorDoBluez):
         self._tranca_do_agente = threading.Lock()
         self._ouvintes: list[Ouvinte] = []
         self._entradas: dict[str, int] = {}
+        self.mudancas = 0
 
 
     def ligar(self) -> bool:
@@ -1718,6 +1719,7 @@ class DonoVivo(LeitorDoBluez):
             with self._tranca:
                 self._objetos = foto or {}
                 self._bluez_de_pe = foto is not None
+                self.mudancas += 1
                 if dono:
                     self._dono_do_bluez = dono
                 fila, self._fila = self._fila or [], None
@@ -1737,6 +1739,7 @@ class DonoVivo(LeitorDoBluez):
                 self._objetos = {}
                 self._bluez_de_pe = False
                 self._dono_do_bluez = ""
+                self.mudancas += 1
             with self._tranca_do_agente:
                 if self._agente is not None:
                     self._agente.invalidar()
@@ -1754,6 +1757,7 @@ class DonoVivo(LeitorDoBluez):
 
     def _aplicar(self, sinal: Sinal) -> list[tuple[str, dict[str, Any]]]:
         """Um sinal na foto. Chamado com :attr:`_tranca` na mão. Devolve os"""
+        self.mudancas += 1
         avisos: list[tuple[str, dict[str, Any]]] = []
         if sinal.tipo == "entrou":
             objeto = self._objetos.setdefault(sinal.caminho, {})
@@ -1998,6 +2002,12 @@ def _ligar_o_dono_do_sistema() -> DonoVivo | None:
     atexit.register(vivo.fechar)
     _registrar("bluez_dono_vivo", nome=barramento.nome_unico())
     return vivo
+
+
+def mudancas_do_dono() -> int | None:
+    """Quantas vezes a foto do dono vivo mudou (sinal aplicado, foto nova); None sem dono vivo.
+    Não liga o dono: quem pergunta a cada tique não espera o barramento."""
+    return getattr(_DONO, "mudancas", None)
 
 
 def e_o_dono_de_verdade(leitor: LeitorDoBluez | None) -> bool:
