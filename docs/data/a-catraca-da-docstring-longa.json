@@ -5,7 +5,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26483,
+      "piso": 26316,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -91,11 +91,11 @@
         "daemon/subsystems/game_signal.py": 68,
         "daemon/subsystems/gamepad.py": 420,
         "daemon/subsystems/governador_do_radio.py": 161,
-        "daemon/subsystems/hotkey.py": 372,
+        "daemon/subsystems/hotkey.py": 324,
         "daemon/subsystems/identity.py": 460,
         "daemon/subsystems/keyboard.py": 69,
         "daemon/subsystems/luz_do_mic.py": 229,
-        "daemon/subsystems/mic_da_mesa.py": 77,
+        "daemon/subsystems/mic_da_mesa.py": 64,
         "daemon/subsystems/navegacao_interna.py": 19,
         "daemon/subsystems/ouvinte_do_som.py": 13,
         "daemon/subsystems/poll.py": 45,
@@ -169,7 +169,6 @@
         "integrations/varredura_do_radio.py": 56,
         "integrations/vestido_de_dualsense.py": 34,
         "integrations/virtual_pad.py": 141,
-        "integrations/window_detect.py": 29,
         "interface/aba01.py": 151,
         "interface/aba02.py": 149,
         "interface/aba04.py": 88,
@@ -180,7 +179,7 @@
         "interface/cartao_do_controle.py": 211,
         "interface/conexoes.py": 33,
         "interface/desenho_dos_lancadores.py": 229,
-        "interface/hefesto_vivo.py": 176,
+        "interface/hefesto_vivo.py": 145,
         "interface/janela.py": 37,
         "interface/mesa_viva.py": 154,
         "interface/monta.py": 144,
@@ -207,7 +206,6 @@
         "mods/instalador.py": 16,
         "plugin_api/__init__.py": 18,
         "plugin_api/plugin.py": 17,
-        "profiles/autoswitch.py": 46,
         "profiles/curva_propria.py": 38,
         "profiles/estilos_de_jogo.py": 77,
         "profiles/loader.py": 78,
@@ -378,7 +376,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 34979,
+      "piso": 34966,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1428,7 +1426,6 @@
         "unit/test_o_testar_do_som_no_corpo_segue_a_barra.py": 13,
         "unit/test_o_testar_leva_a_barra_de_cada_motor.py": 67,
         "unit/test_o_teste_anterior_nao_deixa_pad_na_mesa_do_seguinte.py": 21,
-        "unit/test_o_teste_de_vibracao_para_quando_a_janela_se_esconde.py": 13,
         "unit/test_o_teste_devolve_os_motores_ao_jogo.py": 31,
         "unit/test_o_teto_da_extensao_e_de_cada_aparelho.py": 20,
         "unit/test_o_teto_da_vibracao_e_por_controle.py": 90,
@@ -1644,7 +1641,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2994
+      "universo": 3019
     }
   }
 }
