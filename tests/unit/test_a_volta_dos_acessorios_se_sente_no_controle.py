@@ -148,7 +148,7 @@ def test_o_para_apaga_as_luzinhas() -> None:
     assert mesa.luzinhas[-1][1] == (False,) * 5
 
 
-def test_na_camada_de_acessivel_o_medidor_fica_enquanto_o_usuario_vale() -> None:
+def test_na_camada_acessivel_o_medidor_fica_enquanto_o_usuario_vale() -> None:
     volta, mesa = _volta()
     volta.ao_estado(_estado(4), mesa.agora)
     inicio = mesa.agora

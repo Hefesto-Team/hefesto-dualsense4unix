@@ -191,9 +191,9 @@ Steam Input o jogo fala direto com o controle: o pedido recusa (`-32011`, com `{
 `alto_falante` `valendo`, ou `cedeu` com o `motivo` (`sem_aparelho`, `sem_endpoint`: o Pro e o 8BitDo não têm alto-falante
 nosso). Vale de um a quatro controles, no cabo e no rádio, e o controle que sai e volta recebe o pedido de novo.
 
-O `acessivel.ligar` (desde 03/12/2026) liga o modo acessível: enquanto o pedido vale, o serviço move o cursor, clica e <!-- ref-externa: método da porta das extensões, não do daemon -->
+O `acessivel.ligar` (desde 03/12/2026) liga o Modo acessível: enquanto o pedido vale, o serviço move o cursor, clica e <!-- ref-externa: método da porta das extensões, não do daemon -->
 aperta teclas num mouse e num teclado virtuais só do modo, e o controle virtual de cada jogador fica ligado e em
-repouso, sem botão, eixo, gatilho, toque nem movimento (ver «O modo acessível»).
+repouso, sem botão, eixo, gatilho, toque nem movimento (ver «O Modo acessível»).
 
 Cada `aparelhos[]` é `{nome, tipo, estado, bateria, forca, id?, ligado?, controles?}`: `nome` (até 60 letras) é o único obrigatório, e um
 texto solto vale `{nome}`; `tipo` é livre (até 30 letras); `estado` é `ligado` (o padrão), `procurando`,
@@ -442,10 +442,10 @@ perde eventos velhos, e o tique do serviço nunca espera. Em `botoes`, o aperto 
 na ordem do tique, e a fila cheia tira juntas as duas bordas seguidas mais antigas de um mesmo botão: quem lê
 devagar perde toques velhos, nunca a última borda de um botão.
 
-## O modo acessível
+## O Modo acessível
 
 Com a permissão `pedir:acessivel` (desde 03/12/2026), a extensão pede `acessivel.ligar` e o serviço vira o controle em <!-- ref-externa: método da porta das extensões, não do daemon -->
-mouse e teclado para quem joga com uma mão só. O modo é um para todos os controles, de um a quatro, no cabo e no
+mouse e teclado para quem joga no Modo acessível. O modo é um para todos os controles, de um a quatro, no cabo e no
 rádio: o pedido não leva `uniq`, e o controle que sai e volta, na mesma porta ou em outra, entra no modo ao voltar.
 Cada chamada traz o estado inteiro e troca o anterior da mesma extensão; renovar é chamar de novo. Uma extensão por
 vez.
@@ -897,7 +897,7 @@ escrever nada:
   máximo 12 por segundo por controle. Soma por 40 ms ao que o jogo pede e nunca o cala: se o jogo vibra, o
   serviço não escreve o zero do fim;
 - as luzinhas medidor, por 2 s depois de cada gesto: `ceil(nível / 2)` lâmpadas, no brilho forte e sem o
-  esmaecer (`0x20` do byte 43), e depois o número do jogador. Na camada acessível ficam no medidor enquanto
+  esmaecer (`0x20` do byte 43), e depois o número do jogador. Na camada do Modo acessível ficam no medidor enquanto
   a camada vale; `para` as apaga;
 - o pulso da barra, só com o perfil no estilo «Reservado», `ajustes.pulso_da_barra` ligado e a permissão
   `pedir:luz.pulso`. Vale também para a extensão que declara `estilos`: o estilo pedido aparece na tela, mas o pulso

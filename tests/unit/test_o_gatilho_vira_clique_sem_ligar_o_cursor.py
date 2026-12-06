@@ -748,7 +748,7 @@ def _acessivel(d: Any) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("borda", [_pausar, _nativo, _suspender, _pad, _acessivel],
-                         ids=["pausa", "nativo", "suspensa", "pad-virtual", "uma-mao"])
+                         ids=["pausa", "nativo", "suspensa", "pad-virtual", "modo-acessível"])
 async def test_o_clique_escolhido_solta_nas_bordas_do_computador(
     monkeypatch: pytest.MonkeyPatch, uinput: _UinputGravador, borda: Any,
 ) -> None:
