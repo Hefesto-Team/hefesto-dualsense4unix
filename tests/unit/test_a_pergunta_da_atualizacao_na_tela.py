@@ -35,10 +35,11 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         (casa / sub).mkdir(parents=True, exist_ok=True)
         monkeypatch.setenv(var, str(casa / sub))
     monkeypatch.setenv("HOME", str(casa))
-    monkeypatch.setattr(gestos, "TELA", {"vista": "", "perguntou": False, "escondida": 0.0,
-                                         "lido_em": 0.0, "enviado": "", "aba": "",
-                                         "vez": 0, "calculado": None,
-                                         "calculando": False})
+    monkeypatch.setattr(gestos, "TELA", {**gestos.TELA, "vista": "", "perguntou": False,
+                                         "escondida": 0.0, "sujo": True, "enviado": "",
+                                         "aba": "", "vez": 0, "calculado": None,
+                                         "calculando": False, "prazo": None, "rede_em": None,
+                                         "do_ctx": None})
     return casa
 
 
@@ -194,7 +195,7 @@ def test_a_falha_diz_o_porque_na_dica_e_oferece_tentar_de_novo() -> None:
 
 def _tique(ponte: _Ponte, pagina: str) -> None:
     gestos.pintar(ponte, pagina, None, em_fundo=False)
-    gestos.TELA["lido_em"] = 0.0
+    gestos.TELA["sujo"] = True
     gestos.pintar(ponte, pagina, None, em_fundo=False)
 
 
