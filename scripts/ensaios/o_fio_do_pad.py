@@ -361,7 +361,7 @@ def resumo(resultado: Mapping[str, object], linhas_de_fios: Sequence[Mapping[str
     saida = []
     if not resultado.get("valida", True):
         saida.append("MEDIDA INVÁLIDA: " + "; ".join(resultado.get("motivos", [])))  # type: ignore[arg-type]
-        saida.append("rode fora do cgroup limitado: systemd-run --user --scope -p CPUQuota= … ou no terminal de quem coordena")
+        saida.append("rode fora do cgroup limitado: systemd-run --user --scope -p CPUQuota= … ou num terminal da sessão gráfica")
     saida.append(str(resultado.get("o_que_mede", O_QUE_MEDE)))
     for no, n in dict(resultado.get("nos", {})).items():  # type: ignore[call-overload]
         saida.append(
