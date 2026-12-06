@@ -4253,10 +4253,10 @@ class Daemon:
         return any(bool(getattr(vpad, "game_open", False)) for vpad in _os_pads_virtuais(self))
 
     def _jogos_nos_pads(self) -> dict[str, Any]:
-        """``{identidade do físico: Segurador}`` de cada pad que um jogo segura, numa varredura."""
-        from hefesto_dualsense4unix.integrations.quem_segura_o_pad import jogos_por_pad
+        """``{identidade do físico: Segurador}`` de cada pad que um jogo segura (o do dono)."""
+        from hefesto_dualsense4unix.integrations.quem_segura_o_pad import leitor_do_dono
 
-        return jogos_por_pad(_os_pads_por_alvo(self))
+        return leitor_do_dono(self)(_os_pads_por_alvo(self))
 
     def _processo_no_pad(self) -> str | None:
         """O nome do primeiro jogo que segura um pad virtual, ou ``None``.

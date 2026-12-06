@@ -450,3 +450,121 @@ def test_o_tique_do_daemon_le_o_pad(raizes: Path, monkeypatch: pytest.MonkeyPatc
     asyncio.run(daemon._sync_game_signal())
     assert daemon._game_signal.authority == "game"
     assert {"evidencia": "processo_no_pad", "processo": "forja"}.items() <= registros[0].items()
+
+
+class ProcCheio:
+    """Um ``/proc`` de 20 mil descritores e um pad cujo nó é um arquivo real, que o inotify vê."""
+
+    def __init__(self, raiz: Path, processos: int = 40, descritores: int = 500) -> None:
+        self.raiz = raiz
+        self.no = raiz / "dev" / "hidraw9"
+        self.no.parent.mkdir(parents=True)
+        self.no.write_bytes(b"")
+        outro = raiz / "dev" / "outro"
+        outro.write_bytes(b"")
+        for pid in range(100, 100 + processos):
+            self._processo(pid, "ferramenta", "/usr/bin/ferramenta")
+            for fd in range(descritores):
+                (self.raiz / "proc" / str(pid) / "fd" / str(fd)).symlink_to(outro)
+        self.pad = SimpleNamespace(mac="aa:bb:cc:00:00:01", name="pad (Hefesto)")
+        self.varreduras = 0
+
+    def _processo(self, pid: int, comm: str, cmdline: str) -> None:
+        pasta = self.raiz / "proc" / str(pid)
+        (pasta / "fd").mkdir(parents=True)
+        (pasta / "comm").write_text(comm + "\n")
+        (pasta / "cmdline").write_bytes(cmdline.encode() + b"\0")
+        (pasta / "stat").write_text(f"{pid} ({comm}) S 1 {pid} {pid} 0\n")
+        (pasta / "environ").write_bytes(b"")
+
+    def o_jogo_pega_o_pad(self) -> None:
+        self._processo(9000, "jogo.exe", "C:\\jogo\\jogo.exe")
+        (self.raiz / "proc" / "9000" / "fd" / "3").symlink_to(self.no)
+        with open(self.no, "rb"):
+            pass
+
+    def o_jogo_sai(self) -> None:
+        (self.raiz / "proc" / "9000" / "fd" / "3").unlink()
+        with open(self.no, "rb"):
+            pass
+
+    def tique(self, leitor: qsp.QuemSeguraOsPads, pads: dict[str, Any] | None = None) -> Any:
+        ino = self.no.stat().st_ino
+
+        def resolvedor(**_kw: Any) -> dict[str, Any]:
+            return {"hidraw": str(self.no), "hidraw_ino": ino}
+
+        return leitor(
+            {"p1": self.pad} if pads is None else pads,
+            raiz_proc=str(self.raiz / "proc"),
+            resolver=resolvedor,
+            raiz_dev=str(self.raiz / "dev"),
+            meu_pid=MEU_PID,
+        )
+
+
+@pytest.fixture
+def cheio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProcCheio:
+    proc = ProcCheio(tmp_path)
+    varrer = qsp._varrer
+
+    def contando(*args: Any, **kwargs: Any) -> Any:
+        proc.varreduras += 1
+        return varrer(*args, **kwargs)
+
+    monkeypatch.setattr(qsp, "_varrer", contando)
+    monkeypatch.setattr(qsp, "_APROVADOS_NO_DIARIO", {})
+    return proc
+
+
+def test_o_tique_so_varre_o_proc_quando_um_no_do_pad_muda(cheio: ProcCheio) -> None:
+    """20 mil descritores: uma varredura por mudança (o jogo pega, o jogo sai, o pad sai), nunca
+    uma por tique (06/12/2026: ~50 ms a cada 2 s sob o GIL do laço da entrada).
+
+    MORDIDA: devolver o `QuemSeguraOsPads.__call__` à varredura de todo tique reprova aqui.
+    """
+    leitor = qsp.QuemSeguraOsPads()
+    for _ in range(10):
+        assert cheio.tique(leitor) == {}
+    assert cheio.varreduras == 1
+    cheio.o_jogo_pega_o_pad()
+    for _ in range(10):
+        assert cheio.tique(leitor)["p1"].pid == 9000
+    assert cheio.varreduras == 2
+    cheio.o_jogo_sai()
+    for _ in range(10):
+        assert cheio.tique(leitor) == {}
+    assert cheio.varreduras == 3
+    for _ in range(10):
+        assert cheio.tique(leitor, pads={}) == {}
+    assert cheio.varreduras == 3
+
+
+def test_o_no_que_nao_se_le_espera_a_permissao_e_a_varredura_incompleta_nao_se_guarda(
+    cheio: ProcCheio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """O nó sem leitura não varre a cada tique; a permissão que chega varre uma vez. A varredura
+    que estourou o orçamento não vira resposta guardada. Sem inotify, varre a cada tique."""
+    if os.geteuid() == 0:
+        pytest.skip("root lê qualquer nó")
+    leitor = qsp.QuemSeguraOsPads()
+    cheio.no.chmod(0)
+    for _ in range(5):
+        cheio.tique(leitor)
+    assert cheio.varreduras == 1
+    cheio.no.chmod(0o600)
+    for _ in range(5):
+        cheio.tique(leitor)
+    assert cheio.varreduras == 2
+    varrer = qsp._varrer
+    monkeypatch.setattr(qsp, "_varrer", lambda *a, **k: (varrer(*a, **k)[0], False))
+    leitor = qsp.QuemSeguraOsPads()
+    for _ in range(3):
+        cheio.tique(leitor)
+    assert cheio.varreduras == 5
+    monkeypatch.setattr(qsp, "_varrer", varrer)
+    surdo = qsp.QuemSeguraOsPads(qsp.VigiaDosNos(libc=SimpleNamespace(inotify_init1=lambda _f: -1)))
+    cheio.varreduras = 0
+    for _ in range(3):
+        cheio.tique(surdo)
+    assert cheio.varreduras == 3
