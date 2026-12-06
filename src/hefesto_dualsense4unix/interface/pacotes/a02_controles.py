@@ -593,10 +593,9 @@ def _byte_da_rota(entry: Any) -> int | None:
     return None if isinstance(rota, bool) or not isinstance(rota, int) else rota
 
 
-CAMADA_1_S = 2.0
-
 _CAMADA_1: dict[str, Any] = {}
 _CAMADA_1_QUANDO = [0.0]
+_CAMADA_1_AVISOS: list[int | None] = [None]
 _CAMADA_1_EM_VOO = [False]
 
 _CAMADA_1_SELO = [0]
@@ -689,18 +688,34 @@ def sono_do_canal(uniq: str) -> str:
     return _SONO.get(uniq, "") if uniq else ""
 
 
+def avisos_do_som(estado: Any) -> int | None:
+    """Os `avisos` do som do sistema no estado do daemon: a contagem dos avisos do servidor."""
+    bloco = estado.get("som_do_sistema") if isinstance(estado, dict) else None
+    avisos = bloco.get("avisos") if isinstance(bloco, dict) else None
+    return avisos if isinstance(avisos, int) and not isinstance(avisos, bool) else None
+
+
+def reler_o_som_na_proxima_pintura() -> None:
+    """O gesto de som pede a releitura da camada 1 (o daemon sem `avisos` não avisa)."""
+    _CAMADA_1_QUANDO[0] = 0.0
+
+
 def _camada_1(entradas: tuple[tuple[str, int | None], ...],
-              na_mesa: tuple[str, ...]) -> dict[str, Any]:
-    """O cache da camada 1, renovado em THREAD a cada :data:`CAMADA_1_S`."""
+              na_mesa: tuple[str, ...], avisos: int | None = None) -> dict[str, Any]:
+    """O cache da camada 1, renovado em THREAD só quando algo pede.
+
+    Pede a abertura (e a poda da mesa), o gesto de som e a contagem nova dos `avisos` do servidor
+    (:func:`avisos_do_som`); sem `avisos` (daemon velho), só os dois primeiros. Relógio não há.
+    """
     import time
 
     if not na_mesa or _CAMADA_1_EM_VOO[0]:
         return _CAMADA_1
-    agora = time.monotonic()
-    if _CAMADA_1_QUANDO[0] and agora - _CAMADA_1_QUANDO[0] < CAMADA_1_S:
+    if _CAMADA_1_QUANDO[0] and avisos == _CAMADA_1_AVISOS[0]:
         return _CAMADA_1
     _CAMADA_1_EM_VOO[0] = True
-    _CAMADA_1_QUANDO[0] = agora
+    _CAMADA_1_QUANDO[0] = time.monotonic()
+    _CAMADA_1_AVISOS[0] = avisos
     selo = _CAMADA_1_SELO[0]
 
     def renovar() -> None:
@@ -1293,6 +1308,7 @@ def pacote(ctx: Contexto) -> dict[str, Any]:
     _camada_1(
         tuple((str(c.get("uniq") or ""), _byte_da_rota(c)) for c in ctx.conectados),
         na_mesa,
+        avisos_do_som(getattr(ctx, "state", None)),
     )
     _seguir_o_retorno(ctx.conectados, na_mesa)
     nos_das_ondas: dict[str, str] = {}
@@ -2162,6 +2178,7 @@ def rota(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     padrão do sistema. Fazer só a ida deixaria o som do PC preso no controle sem
     botão nenhum que o soltasse.
     """
+    reler_o_som_na_proxima_pintura()
     uniq, qual = _uniq(o), str(o.get("rota") or "")
     if not uniq:
         raise ValueError("rota: o clique não disse em qual controle")
@@ -2431,6 +2448,7 @@ def volume(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     converter à mão aqui faria o número arrastado e o número lido
     discordarem.
     """
+    reler_o_som_na_proxima_pintura()
     uniq, qual = _uniq(o), str(o.get("volume") or "")
     if not uniq:
         raise ValueError("volume: o clique não disse em qual controle")
@@ -2489,6 +2507,7 @@ def volume_padrao(ctx: Contexto, o: dict[str, Any], p: Any) -> None:
     """
     from hefesto_dualsense4unix.core.speaker_scale import volume_do_percentual as _reg
 
+    reler_o_som_na_proxima_pintura()
     uniq = _uniq(o)
     if not uniq:
         raise ValueError("volume-padrao: o clique não disse em qual controle")

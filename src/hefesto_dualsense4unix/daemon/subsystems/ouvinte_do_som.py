@@ -175,6 +175,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
         await _carregar_o_retrato(retrato)
         anterior = await ler_o_padrao()
         _guardar(daemon, anterior)
+        _contar_o_aviso(daemon)
         await _publicar(daemon, anterior)
         if retrato.vivo or anterior.saida or anterior.entrada:
             anunciar(anterior)
@@ -189,6 +190,7 @@ async def _uma_volta(daemon: Any, *, voltando: bool = False) -> bool:
                 retrato.assumir(asyncio.get_running_loop())
             if not tipos & _TIPOS_DO_PADRAO:
                 return
+            _contar_o_aviso(daemon)
             agora = await ler_o_padrao()
             if agora == anterior:
                 return
@@ -251,22 +253,37 @@ def _podar(tarefas: list[asyncio.Task[None]]) -> None:
     tarefas[:] = vivas
 
 
+def _contar_o_aviso(daemon: Any) -> None:
+    """`daemon.avisos_do_som` conta as rajadas que importam (sink, source, server), mude o
+    padrão ou não: a janela relê a rota de som de cada controle pela contagem, sem relógio."""
+    avisos = getattr(daemon, "avisos_do_som", 0)
+    try:
+        daemon.avisos_do_som = (avisos if isinstance(avisos, int) else 0) + 1
+    except (AttributeError, TypeError) as exc:
+        logger.debug("ouvinte_do_som_sem_contagem", err=str(exc))
+
+
 def _guardar(daemon: Any, agora: SomDoSistema) -> None:
     with contextlib.suppress(Exception):
         daemon.som_do_sistema = agora
 
 
-def som_do_sistema_payload(daemon: Any) -> dict[str, str]:
+def som_do_sistema_payload(daemon: Any) -> dict[str, Any]:
     """O bloco do `state_full` — `{"saida": …, "entrada": …}`.
 
     Sem ouvinte de pé (daemon velho, `pactl` fora do PATH), os dois campos
     voltam vazios — que é *"não sei"*, e não *"não há"*. A tela já sabe pintar
-    a diferença, e afirmar o segundo faria a pessoa parar de procurar.
+    a diferença, e afirmar o segundo faria a pessoa parar de procurar. Os `avisos`
+    (a contagem de :func:`_contar_o_aviso`) só vêm com o ouvinte de pé.
     """
     guardado = getattr(daemon, "som_do_sistema", None)
-    if isinstance(guardado, SomDoSistema):
-        return guardado.como_dicionario()
-    return SomDoSistema().como_dicionario()
+    if not isinstance(guardado, SomDoSistema):
+        return dict(SomDoSistema().como_dicionario())
+    bloco: dict[str, Any] = dict(guardado.como_dicionario())
+    avisos = getattr(daemon, "avisos_do_som", None)
+    if isinstance(avisos, int) and not isinstance(avisos, bool):
+        bloco["avisos"] = avisos
+    return bloco
 
 
 def start_ouvinte_do_som(daemon: Any) -> None:
