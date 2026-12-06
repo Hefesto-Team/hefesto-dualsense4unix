@@ -2041,6 +2041,18 @@ class FolgaDoServicoMudo:
 
 
 RENOVAR_O_FOCO_S = 0.4
+SO_ENVELHECEM = ("visto_ha_s",)
+
+
+def _o_que_muda_a_geracao(st: Any) -> Any:
+    """A resposta sem o que só envelhece e a janela não lê: o `visto_ha_s` de cada vpad."""
+    ff = st.get("rumble_ff") if isinstance(st, dict) else None
+    pads = ff.get("per_vpad") if isinstance(ff, dict) else None
+    if not isinstance(pads, list):
+        return st
+    pads = [{k: v for k, v in p.items() if k not in SO_ENVELHECEM} if isinstance(p, dict) else p
+            for p in pads]
+    return {**st, "rumble_ff": {**ff, "per_vpad": pads}}
 
 
 class LeitorDoEstado:
@@ -2196,7 +2208,8 @@ class LeitorDoEstado:
             self._declarar(st)
             with self._trava:
                 igual = (not self._esquecer_a_resposta and self._erro is None
-                         and self._estado is not None and st == self._estado)
+                         and self._estado is not None
+                         and _o_que_muda_a_geracao(st) == _o_que_muda_a_geracao(self._estado))
                 self._estado, self._erro, self._esquecer_a_resposta = st, None, False
                 self._geracao += 0 if igual else 1
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000

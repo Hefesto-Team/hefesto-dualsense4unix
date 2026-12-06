@@ -200,3 +200,24 @@ def test_resposta_igual_nao_anda_a_geracao() -> None:
     leitor._uma_leitura()
     assert leitor.ultimo()[2] == 3, "o pedido novo não esqueceu a resposta guardada"
     assert leitor.pedido() == {"saude": True}
+
+
+def test_o_visto_ha_s_que_envelhece_nao_anda_a_geracao() -> None:
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    def resposta(idade: float, par: list[int]) -> dict[str, Any]:
+        pad = {"uniq": "aa:bb:cc:00:00:01", "visto_ha_s": {"rumble": idade},
+               "rumble_no_fisico": par}
+        return {"rumble_ff": {"vpads": 1, "per_vpad": [pad]}}
+
+    respostas = [resposta(i / 10, [0, 0]) for i in range(10)] + [resposta(1.0, [9, 9])]
+    leitor = hv.LeitorDoEstado(lambda: respostas.pop(0), declarar_foco=lambda _a: None)
+    for _ in range(10):
+        leitor._uma_leitura()
+    assert leitor.ultimo()[2] == 1, "o visto_ha_s que só envelhece andou a geração"
+    assert leitor.ultimo()[0]["rumble_ff"]["per_vpad"][0]["visto_ha_s"] == {"rumble": 0.9}
+    leitor._uma_leitura()
+    assert leitor.ultimo()[2] == 2, "o que a janela lê mudou e a geração não andou"
