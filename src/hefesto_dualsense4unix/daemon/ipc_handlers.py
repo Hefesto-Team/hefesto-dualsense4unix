@@ -201,8 +201,7 @@ CHAVES_DO_PEDIDO_DO_ESTADO = ("entradas", "saude", "contadores")
 
 
 def _o_pedido_do_estado(params: dict[str, Any]) -> dict[str, bool]:
-    """O pedido `{entradas, saude, contadores}` (padrão `true`): sem `entradas`, nada de `inputs`
-    nem demanda no `SensorHub`; sem `saude`, nada de leitura viva do rádio nem receptores 2.4G."""
+    """`{entradas, saude, contadores}`, `true` por padrão (docs/protocol/ipc-unix-socket.md)."""
     pedido = {}
     for chave in CHAVES_DO_PEDIDO_DO_ESTADO:
         valor = params.get(chave, True)
@@ -5572,6 +5571,11 @@ class IpcHandlersMixin:
     _leitor_proprio_do_sinal: Any = None
     _monitor_de_receptores: Any = None
     _varrer_os_receptores: Any = None
+    _receptores_olhados_em: float = float("-inf")
+    _prazo_dos_receptores: Any = None
+    _receptores_parados = False
+    PRAZO_DOS_RECEPTORES_S = 60.0
+    _relogio_dos_receptores = staticmethod(time.monotonic)
 
     def _enriquecer_e_medir_o_ar(
         self, result: dict[str, Any], entries: list[dict[str, Any]], state: Any, *,
@@ -5606,9 +5610,8 @@ class IpcHandlersMixin:
         """``state_full["radio_receptores"]``: a saúde de cada receptor 2.4G (a última hora).
 
         Só números: teclas apertadas repetindo e buracos no movimento do mouse, por ``usb:vid:pid``,
-        nunca o código de uma tecla (``integrations/receptor_sem_fio``). O monitor nasce na primeira
-        pergunta e lê o evdev numa thread; sob a suíte e no modo falso a chave sai vazia, salvo a
-        régua que injeta a própria.
+        nunca o código de uma tecla. O monitor lê o evdev numa thread só com pergunta nos últimos
+        60 s; sob a suíte e no modo falso a chave sai vazia, salvo a régua que injeta a própria.
         """
         monitor = self._monitor_de_receptores
         if monitor is None:
@@ -5623,8 +5626,36 @@ class IpcHandlersMixin:
             monitor = receptor_sem_fio.MonitorDosReceptores(varrer)
             self._monitor_de_receptores = monitor
             monitor.iniciar()
+        elif self._receptores_parados:
+            monitor.iniciar()
+        self._receptores_parados = False
+        self._receptores_olhados_em = self._relogio_dos_receptores()
+        if self._prazo_dos_receptores is None:
+            self._prazo_dos_receptores = self._agendar_o_prazo_dos_receptores(
+                self.PRAZO_DOS_RECEPTORES_S)
         publicado: dict[str, Any] = monitor.publicar()
         return publicado
+
+    def _agendar_o_prazo_dos_receptores(self, segundos: float) -> Any:
+        try:
+            laco = asyncio.get_running_loop()
+        except RuntimeError:
+            return None
+        return laco.call_later(segundos, self._o_prazo_dos_receptores_venceu)
+
+    def _o_prazo_dos_receptores_venceu(self) -> None:
+        """Sem pergunta no prazo, o monitor para; com pergunta, o prazo se rearma pelo que falta."""
+        self._prazo_dos_receptores = None
+        prazo = self._receptores_olhados_em + self.PRAZO_DOS_RECEPTORES_S
+        falta = prazo - self._relogio_dos_receptores()
+        monitor = self._monitor_de_receptores
+        if monitor is None:
+            return
+        if falta > 0:
+            self._prazo_dos_receptores = self._agendar_o_prazo_dos_receptores(falta)
+            return
+        monitor.parar()
+        self._receptores_parados = True
 
     @staticmethod
     def _receptores_do_censo() -> dict[str, tuple[str, ...]]:
