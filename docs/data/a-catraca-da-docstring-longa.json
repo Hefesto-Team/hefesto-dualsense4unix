@@ -379,7 +379,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 34991,
+      "piso": 34979,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1312,7 +1312,6 @@
         "unit/test_o_perfil_do_jogo_vale_ao_abrir_o_jogo.py": 23,
         "unit/test_o_perfil_feito_fora_da_janela_vale_inteiro.py": 11,
         "unit/test_o_perfil_guarda_a_data_em_que_nasceu.py": 13,
-        "unit/test_o_perfil_importado_de_nome_repetido_ganha_nome_proprio.py": 12,
         "unit/test_o_perfil_para_compartilhar_sai_sem_o_endereco_dos_controles.py": 20,
         "unit/test_o_perfil_que_vale_se_remove_com_a_pergunta.py": 15,
         "unit/test_o_perfil_se_acha_pelo_nome_do_jogo.py": 13,
@@ -1646,7 +1645,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 2992
+      "universo": 2994
     }
   }
 }
