@@ -57,8 +57,8 @@ _PONTOS_DE_ENTRADA: dict[str, tuple[str, str, str]] = {
         "scripts/disable_steam_input.sh",
         "integrations/steam_input_ponte.py",
         "roda como `python3 ${PONTE_PY} --ligar` em "
-        "`scripts/disable_steam_input.sh:224` (`ligar`) e "
-        "`scripts/disable_steam_input.sh:232` (`desligar`), e esse roteiro é "
+        "`scripts/disable_steam_input.sh:221` (`ligar`) e "
+        "`scripts/disable_steam_input.sh:229` (`desligar`), e esse roteiro é "
         "o ExecStart "
         "de `assets/hefesto-steam-input-guard.service:32` (`__SCRIPT__`), que o "
         "`install.sh:4152` (`__SCRIPT__`) troca pelo caminho dele",

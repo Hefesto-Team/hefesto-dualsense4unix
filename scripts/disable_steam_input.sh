@@ -86,9 +86,6 @@ report_state() {
     printf '    UseSteamControllerConfig="1"|"2": %s\n' "$uscc"
 }
 
-# O critério mora no steam_viva.sh, ao lado (a unidade do guarda pergunta a ele antes de cada
-# passo, e os dois não podem discordar); o pacote que copia só este script fica com o recuo, que
-# a régua test_o_guarda_nao_sobe_python_com_a_steam_viva mantém igual.
 if [[ -r "$(dirname "${BASH_SOURCE[0]}")/steam_viva.sh" ]]; then
     # shellcheck source=steam_viva.sh
     source "$(dirname "${BASH_SOURCE[0]}")/steam_viva.sh"

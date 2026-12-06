@@ -3445,3 +3445,24 @@ mesmo de antes (a cascata é cega ao processo), e o
 onde a leitura veio — é o que `backend_ve_nome_do_processo` lê para a
 tela.
 ~~~~
+
+## scripts/steam_viva.sh — o dono do critério «a Steam está viva» em shell (fundo-10, 06/12/2026)
+
+O cliente (`steamrt64/steam`) ou o webhelper que ele pôs de pé, pelo `pgrep` (~10 ms, sem Python).
+Sozinho, o script sai 0 com a Steam viva e 1 com a Steam fechada. Na unidade do guarda
+(`assets/hefesto-steam-input-guard.service`):
+
+- `--senao <comando…>`: com a Steam viva sai 3 («adiado», a rotina dos passos) sem subir o comando,
+  que só adiaria depois do custo de um Python; fechada, o comando roda no lugar do script. Vai na
+  frente dos passos 1, 2 e 4.
+- `--marcar <comando…>`: o comando roda sempre, com `HEFESTO_STEAM_VIVA=1` quando a Steam está viva;
+  o passo 3 (`proton_pin --manter`) faz então só a parte dos lançadores, que não depende da Steam.
+
+O `disable_steam_input.sh` lê o critério daqui (`source` do arquivo ao lado), para a unidade e o
+script nunca discordarem. O pacote que copia só o `disable_steam_input.sh` fica com o recuo, a mesma
+linha do `pgrep`, que a régua `tests/unit/test_o_guarda_nao_sobe_python_com_a_steam_viva.py`
+mantém igual à do `steam_viva.sh`.
+
+Medido em 06/12/2026: 170 partidas do guarda num dia, ~3 s de CPU cada, todas adiadas com a Steam
+aberta. No lar de mentira, a sentinela `--reparar` passou de 270 ms de CPU para 2 ms, e as opções
+por jogo `--aplicar` de 187 ms para 2 ms.
