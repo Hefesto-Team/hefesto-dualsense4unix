@@ -191,8 +191,9 @@ class MonitorDosReceptores:
 
     Roda em UMA thread do daemon, longe do fio da janela. ``varrer`` devolve
     ``{usb:vid:pid: (caminho do evento, …)}`` do que o censo reconheceu; os nós que somem ou
-    param de responder são fechados. Sem permissão para abrir o nó, o receptor fica com
-    ``lendo`` falso — a tela diz o que sabe, e o que não sabe não vira número.
+    param de responder são fechados; o censo se refaz quando o ``dono`` do evento diz que
+    ``/dev/input`` mudou (sem dono, a cada ``varredura_s``), e a espera não tem prazo. Sem
+    permissão para abrir o nó, ``lendo`` falso: o que não se sabe não vira número.
     """
 
     def __init__(
@@ -204,36 +205,77 @@ class MonitorDosReceptores:
         fechar: Callable[[int], None] = os.close,
         relogio: Callable[[], float] = time.time,
         varredura_s: float = 10.0,
+        dono: Any = None,
     ) -> None:
         self._varrer = varrer
         self._abrir, self._ler, self._fechar = abrir, ler, fechar
         self._relogio = relogio
         self._varredura_s = varredura_s
+        self._dono_dado = dono
         self._contadores: dict[str, ContadorDaSaude] = {}
         self._abertos: dict[int, tuple[str, str]] = {}
         self._lidos_em = float("-inf")
+        self._ficha: tuple[int, ...] | None = None
         self._trava = threading.Lock()
         self._parar = threading.Event()
         self._fio: threading.Thread | None = None
+        self._despertador: tuple[int, int] | None = None
+        self._surdo: Callable[[], None] | None = None
 
-    def passo(self, prazo_s: float = 0.25) -> None:
-        """Uma volta: refaz a varredura se venceu, espera os nós e conta o que chegou."""
+    def _dono(self) -> Any:
+        if self._dono_dado is not None:
+            return self._dono_dado
+        from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+
+        return _ode.dono_armado()
+
+    def _a_ficha(self) -> tuple[int, ...] | None:
+        from hefesto_dualsense4unix.core.o_dono_do_evento import NOMES, RAIZ_DAS_ENTRADAS
+
+        dono = self._dono()
+        return None if dono is None else dono.ficha((RAIZ_DAS_ENTRADAS, NOMES))
+
+    def passo(self, prazo_s: float | None = None) -> None:
+        """Uma volta: refaz o censo se ``/dev/input`` mudou, espera os nós e conta o que chegou."""
         from hefesto_dualsense4unix.utils.espera import prontos_para_ler
 
-        agora = time.monotonic()
-        if agora >= self._lidos_em + self._varredura_s:
-            self._lidos_em = agora
+        agora, ficha = time.monotonic(), self._a_ficha()
+        if ficha is None:
+            venceu = agora >= self._lidos_em + self._varredura_s
+            if prazo_s is None:
+                prazo_s = max(0.0, self._lidos_em + self._varredura_s - agora)
+        else:
+            venceu = ficha != self._ficha or self._lidos_em == float("-inf")
+        if venceu:
+            self._lidos_em, self._ficha = agora, ficha
             self._reabrir()
-        if not self._abertos:
-            self._parar.wait(prazo_s)
+        alvos = list(self._abertos)
+        if self._despertador is not None:
+            alvos.append(self._despertador[0])
+        if not alvos:
+            self._parar.wait(self._varredura_s if prazo_s is None else prazo_s)
             return
         try:
-            prontos = prontos_para_ler(list(self._abertos), prazo_s)
+            prontos = prontos_para_ler(alvos, prazo_s)
         except (OSError, ValueError):
             self._lidos_em = float("-inf")
             return
         for fd in prontos:
-            self._drenar(fd)
+            if self._despertador is not None and fd == self._despertador[0]:
+                with contextlib.suppress(OSError):
+                    os.read(fd, 4096)
+            else:
+                self._drenar(fd)
+
+    def acordar(self) -> None:
+        """Acorda o fio da espera sem prazo; de qualquer fio."""
+        if self._despertador is not None:
+            with contextlib.suppress(OSError):
+                os.write(self._despertador[1], b"\0")
+
+    @property
+    def vivo(self) -> bool:
+        return self._fio is not None and self._fio.is_alive()
 
     def _reabrir(self) -> None:
         try:
@@ -294,9 +336,17 @@ class MonitorDosReceptores:
                     for c, k in self._contadores.items()}
 
     def iniciar(self) -> None:
-        if self._fio is not None and self._fio.is_alive():
+        if self.vivo:
             return
         self._parar.clear()
+        self._lidos_em, self._ficha = float("-inf"), None
+        r, w = os.pipe()
+        os.set_blocking(r, False)
+        os.set_blocking(w, False)
+        self._despertador = (r, w)
+        dono = self._dono()
+        if dono is not None:
+            self._surdo = dono.ouvir(self.acordar)
         self._fio = threading.Thread(target=self._laco, name="receptores-2-4g", daemon=True)
         self._fio.start()
 
@@ -310,10 +360,18 @@ class MonitorDosReceptores:
 
     def parar(self) -> None:
         self._parar.set()
+        if self._surdo is not None:
+            self._surdo()
+            self._surdo = None
+        self.acordar()
         if self._fio is not None:
             self._fio.join(timeout=ESPERA_DO_FIO_S)
         for fd in list(self._abertos):
             self._soltar(fd)
+        despertador, self._despertador = self._despertador, None
+        for fd in despertador or ():
+            with contextlib.suppress(OSError):
+                os.close(fd)
 
 
 PRESAS_QUE_SOFREM = 3
