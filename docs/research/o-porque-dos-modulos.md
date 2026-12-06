@@ -3358,3 +3358,90 @@ comum; sem o tipo `ordem`
 do `ler()`; sem o clique que entrega o lugar novo no `soltar`; com o esmaecer do arrasto no
 `pegar`; com um duplo clique novo numa página. A da seleção em Python arranca o `ORDEM` do
 `Selecoes.aplicar`: o X deixa de pegar o item.
+
+## O `_perfil_corrente` da troca automática (`profiles/autoswitch.py`), 06/12/2026
+
+`src/hefesto_dualsense4unix/profiles/autoswitch.py` (`AutoSwitcher._perfil_corrente`). A docstring virou contrato na leva da otimização (fundo-03); o texto de antes, sem corte:
+
+~~~~text
+Nome do perfil ATIVO de verdade, sincronizando a crença do autoswitch.
+
+PERFIL-REESCRITO-NA-PARTIDA-01, item 1 (o de maior alcance da leva).
+`_current_profile` era escrito num único lugar — o commit do próprio
+`_activate` — e NADA o sincronizava com `store.active_profile`. Um
+`profile.switch` do usuário (janela, CLI, PS+D-pad) trocava o perfil de
+verdade e o autoswitch seguia acreditando no que ELE tinha ativado por
+último. A prova está no journal: `profile_autoswitch from_=None
+to=jogo_nativo` com outro perfil ativo havia horas — o autoswitch
+"entrando" num perfil que já era o ativo, reescrevendo gatilhos, LEDs,
+modo e política de rumble por cima do que o usuário tinha escolhido na mão.
+
+A decisão passa a ser tomada contra o estado REAL: `ProfileManager
+.activate` publica `store.set_active_profile(...)` em TODA ativação, de
+qualquer origem, então o store já era a única fonte honesta — faltava
+lê-lo.
+
+Quando a crença diverge, a especificidade (`_current_especifico`, que
+arma o lado lento do debounce assimétrico UX-04) vira `True` —
+"trate como perfil específico" — porque um nome novo com a
+especificidade do perfil ANTIGO seria uma terceira crença errada.
+`True` é o palpite seguro e o único gratuito: ele apenas torna mais
+CARO sair do perfil rumo a um genérico (12 s em vez de 0,5 s), e depois
+de um gesto explícito do usuário ficar tem custo zero, enquanto sair rápido
+reabre o flap que a UX-04 fechou. Nada de reler o disco aqui: o
+`ProfileManager.get` varre o diretório de perfis, e a docstring do
+`_current_especifico` já proíbe I/O nesta decisão. O palpite é
+corrigido de graça no próprio tique — ver `_tick`, quando o candidato
+selecionado é o perfil corrente.
+
+`active_profile` vazio/ausente/não-string (store parcial, dublê
+`MagicMock`) NÃO derruba a crença: sem evidência positiva, vale o
+comportamento histórico.
+
+O EFEITO COLATERAL, declarado porque é real: o restore de boot também
+publica em `store.active_profile`, então o autoswitch deixa de "entrar"
+no perfil que o boot acabou de restaurar (antes, a crença `None` fazia
+o primeiro tique re-ativá-lo ~1 s depois). Isso não é perda — é o
+`BUG-BOOT-RESTORE-FLIPS-EMULATION-01` sendo respeitado: o restore de
+boot monta o manager com `mouse_applier=None` e `mode_applier=None` de
+propósito, porque no boot quem governa a emulação são os FLAGS
+PERSISTIDOS, não o perfil (com o applier ligado, um `point_and_click`
+como last_profile matava o gamepad restaurado e invertia a escolha do usuário
+a cada boot). A re-ativação pelo autoswitch reintroduzia por acidente
+exatamente o que aquela cura removeu.
+~~~~
+
+## O resgate da janela cega (`integrations/window_detect.py`, `WindowReaderDiag.maybe_recover`), 06/12/2026
+
+`src/hefesto_dualsense4unix/integrations/window_detect.py` (`WindowReaderDiag.maybe_recover`). A docstring virou contrato na leva da otimização (fundo-03); o texto de antes, sem corte:
+
+~~~~text
+Troca o backend em-place quando o atual está cego e há alternativa.
+
+AUTOSWITCH-HEAL-01 (22/07): no login o daemon pode nascer ANTES de o
+compositor exportar WAYLAND_DISPLAY/DISPLAY para o systemd --user —
+o backend era fixado em Null UMA vez e o perfil-por-jogo ficava morto
+a sessão inteira (medido: `window_detect_diag_seeded backend=null` no
+boot com o env presente minutos depois). O poll chama este método
+(rate-limitado no chamador) DEPOIS de re-importar o env; quando a
+re-detecção sai do Null, o backend é trocado em-place e o autoswitch
+volta à vida sem restart. Retorna True quando recuperou.
+
+D-TROCA-DE-PERFIL-CEGA (25/08/2026): o segundo caso é o XWayland
+MORTO numa sessão Wayland (ver `_xwayland_morto_com_wayland_vivo`).
+Aqui NÃO se chama `detect_window_backend()` — a função devolveria `xlib` de
+novo se o env ainda não tiver o `WAYLAND_DISPLAY` que este método
+acabou de ver; o resgate monta o composto direto.
+
+**A troca DEIXOU de ser de mão única — 02/09/2026.** A detecção trocava o
+`xlib` pela cascata Wayland e pronto: quem casava perfil por
+`process_name` perdia o casamento até o próximo start do daemon, mesmo
+que o XWayland ressuscitasse no minuto seguinte. Agora o resgate
+monta o `_XlibComCosmicBackend` com o MESMO `xlib` dentro — ele volta a
+ser o preferido no instante em que voltar a responder, e o
+`exe_basename` volta junto. O que se perde enquanto o X está morto é o
+mesmo de antes (a cascata é cega ao processo), e o
+`window_detect_backend` publicado no `state_full` continua dizendo por
+onde a leitura veio — é o que `backend_ve_nome_do_processo` lê para a
+tela.
+~~~~

@@ -33,6 +33,7 @@ IN_DELETE_SELF = 0x00000400
 IN_MOVE_SELF = 0x00000800
 IN_Q_OVERFLOW = 0x00004000
 IN_IGNORED = 0x00008000
+IN_ISDIR = 0x40000000
 IN_ONLYDIR = 0x01000000
 
 MASCARA_DO_OLHAR = (
@@ -58,6 +59,8 @@ MASCARA_DA_PASTA = (
 )
 
 FiltroDoNome = Callable[[str, int], bool]
+
+_NOMES_QUE_NAO_MUDAM_A_PASTA = (".lock", ".tmp")
 
 _CABECALHO = struct.Struct("iIII")
 _TAMANHO_DA_LEITURA = 64 * 1024
@@ -318,9 +321,12 @@ class DonoDoEvento:
                 self._subir(raiz, PERMISSOES)
 
     def _conta(self, raiz: str, nome: str, mascara: int) -> bool:
-        """O evento conta para algum olhar da raiz; todo filtro o vê, que filtro guarda estado."""
+        """O evento conta para algum olhar da raiz; todo filtro o vê, que filtro guarda estado.
+        Na pasta, a trava e o temporário não contam: o conteúdo muda no `rename` do nome final."""
         if raiz not in self._pastas:
             return nome.startswith(self._prefixos[raiz])
+        if nome.endswith(_NOMES_QUE_NAO_MUDAM_A_PASTA):
+            return False
         aceitos = [nome.startswith(prefixo) and (filtro is None or filtro(nome, mascara))
                    for prefixo, filtro in self._olhares.get(raiz, ())]
         return any(aceitos)
@@ -408,6 +414,7 @@ __all__ = [
     "IN_CREATE",
     "IN_DELETE",
     "IN_IGNORED",
+    "IN_ISDIR",
     "IN_Q_OVERFLOW",
     "MASCARA_DA_PASTA",
     "MASCARA_DO_OLHAR",

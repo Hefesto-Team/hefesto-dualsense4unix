@@ -42,7 +42,13 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-DEFAULT_POLL_INTERVAL_SEC = 0.5
+DEFAULT_POLL_INTERVAL_SEC = 2.0
+"""A sondagem do backend de janela que não avisa a troca (wlrctl, KWin, null, X sem conexão)."""
+
+REDE_SEM_EVENTO_SEC = 30.0
+"""Com o backend que avisa, a volta sem evento nenhum: a rede do evento perdido de janela ou de
+pasta."""
+
 DEFAULT_DEBOUNCE_SEC = 0.5
 
 DEFAULT_DEBOUNCE_SAIDA_SEC = 12.0
@@ -63,6 +69,56 @@ OWN_GUI_WM_CLASSES: frozenset[str] = frozenset(
 
 
 WindowReader = Callable[[], dict[str, Any]]
+
+DESPERTAR_DE_CADA_ENTRADA: dict[str, str] = {
+    "perfis": "a pasta dos perfis, pelo dono do evento",
+    "janela": "o descritor do backend da janela (o X e o compositor)",
+    "na_exclusao": "a pasta da configuração, pelo dono do evento",
+    "escolha": "a pasta da configuração (a sessão), pelo dono do evento",
+    "freestyle_diz_o_modo": "a pasta dos perfis e o aviso do serviço",
+    "o_desinstalado_sai": "a biblioteca que muda (jogo_desinstalado.ao_mexer_na_biblioteca)",
+    "active_profile": "o aviso do serviço (o caderno do tique)",
+    "freestyle_ligado": "o aviso do serviço",
+    "manual_profile_lock_active": "o aviso do serviço",
+    "native_mode_active": "o aviso do serviço",
+    "native_mode_origin": "o aviso do serviço",
+    "window_detect_last_class": "o próprio leitor da janela, que grava na leitura",
+    "window_detect_current_class": "o próprio leitor da janela, que grava na leitura",
+    "jogo_em_cena": "o aviso do serviço (o jogo em cena e a autoridade)",
+    "jogo_vivo": "a pasta do lançamento, pelo dono do evento, e o aviso do serviço",
+}
+"""Cada entrada do `_tick` e quem acorda o fio da troca automática na mudança."""
+
+
+def _pastas_das_entradas() -> list[str]:
+    """As pastas de onde o `_tick` lê: os perfis, a configuração (a sessão, a escolha, a lista de
+    exclusão) e o lançamento (o jogo do wrapper)."""
+    from hefesto_dualsense4unix.profiles import loader
+    from hefesto_dualsense4unix.utils import xdg_paths
+
+    pastas: list[str] = []
+    perfis: Callable[..., Path] = getattr(loader, "profiles_dir")  # noqa: B009
+    for ler in (perfis, xdg_paths.config_dir, xdg_paths.launch_env_dir):
+        try:
+            pastas.append(str(ler(ensure=True)))
+        except OSError as exc:
+            logger.debug("autoswitch_pasta_sem_olhar", err=str(exc))
+    return pastas
+
+
+def _ligar_os_fds(
+    laco: asyncio.AbstractEventLoop, fds: Any, avisar: Callable[[], None]
+) -> list[int]:
+    """Pendura cada descritor no laço enquanto se dorme; o que não se pendura fica de fora."""
+    ligados: list[int] = []
+    for fd in fds:
+        try:
+            laco.add_reader(fd, avisar)
+        except (OSError, ValueError, NotImplementedError) as exc:
+            logger.debug("autoswitch_fd_nao_pendurou", fd=fd, err=str(exc))
+            continue
+        ligados.append(fd)
+    return ligados
 
 
 def _cmdline_confirma_appid(
@@ -174,6 +230,8 @@ class AutoSwitcher:
     exclusao_applier: Callable[..., object] | None = None
     exclusao_reverter: Callable[..., object] | None = None
     exclusao_reader: Callable[[str], bool] | None = None
+    despertar: Any = None
+    rede_sec: float = REDE_SEM_EVENTO_SEC
 
     _last_candidate: str | None = None
     _candidate_since: float = 0.0
@@ -207,6 +265,9 @@ class AutoSwitcher:
     _entrou_pelo_jogo: str | None = None
     _lido: _OQueOTiqueLeu | None = None
     _vigia_do_padrao: VigiaDoPadrao = field(default_factory=VigiaDoPadrao, repr=False)
+    _laco: asyncio.AbstractEventLoop | None = None
+    _acordou: asyncio.Event | None = None
+    _prazo_do_debounce: float | None = None
 
     def disabled(self) -> bool:
         return os.environ.get("HEFESTO_DUALSENSE4UNIX_NO_WINDOW_DETECT") == "1"
@@ -217,10 +278,14 @@ class AutoSwitcher:
             return
 
         self._stop_event = asyncio.Event()
+        self._acordou = asyncio.Event()
         loop = asyncio.get_running_loop()
+        self._laco = loop
         executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="hefesto-autoswitch")
+        soltar = self._ouvir_as_entradas()
         try:
             while not self._stop_event.is_set():
+                self._acordou.clear()
                 try:
                     info = await loop.run_in_executor(executor, self._ler_fora_do_laco)
                 except Exception as exc:
@@ -234,12 +299,87 @@ class AutoSwitcher:
                         "autoswitch_tick_falhou", err=str(exc), tipo=type(exc).__name__
                     )
 
-                with contextlib.suppress(asyncio.TimeoutError):
-                    await asyncio.wait_for(
-                        self._stop_event.wait(), timeout=self.poll_interval_sec
-                    )
+                await self._esperar(loop, executor)
         finally:
+            for passo in soltar:
+                passo()
+            self._laco = None
             executor.shutdown(wait=False, cancel_futures=True)
+
+    def acordar(self) -> None:
+        """Uma entrada do `_tick` mudou: a volta seguinte sai já. De qualquer fio, sem demora."""
+        laco, acordou = self._laco, self._acordou
+        if laco is None or acordou is None or laco.is_closed():
+            return
+        with contextlib.suppress(RuntimeError):
+            laco.call_soon_threadsafe(acordou.set)
+
+    def _ouvir_as_entradas(self) -> list[Callable[[], None]]:
+        """Liga cada entrada do `_tick` que mora em disco ao `acordar`."""
+        from hefesto_dualsense4unix.profiles.jogo_desinstalado import ao_mexer_na_biblioteca
+
+        soltar = [ao_mexer_na_biblioteca(self.acordar)]
+        dono = _ode.dono_armado()
+        if dono is None:
+            return soltar
+        for pasta in _pastas_das_entradas():
+            if dono.olhar_a_pasta(pasta):
+                soltar.append(dono.ouvir_a_pasta(pasta, self.acordar))
+        return soltar
+
+    def _drenar_e_os_fds(self) -> tuple[bool, list[int] | None]:
+        """Roda no executor: consome os avisos da janela e diz os descritores de agora."""
+        from hefesto_dualsense4unix.integrations.window_detect import drenar_o, fds_de
+
+        if self.despertar is None:
+            return False, None
+        return drenar_o(self.despertar), fds_de(self.despertar)
+
+    def _proximo_prazo(self) -> float | None:
+        """O próximo instante (relógio monotônico) em que o `_tick` decide sem evento novo."""
+        from hefesto_dualsense4unix.profiles.loader import prazo_da_semeadura
+
+        prazos = [p for p in (self._prazo_do_debounce, self._vigia_do_padrao.prazo(),
+                              prazo_da_semeadura()) if p is not None]
+        return min(prazos) if prazos else None
+
+    async def _esperar(
+        self, loop: asyncio.AbstractEventLoop, executor: ThreadPoolExecutor
+    ) -> None:
+        """Dorme até uma entrada do `_tick` mudar, o próximo prazo dele ou a rede.
+
+        O backend que avisa a troca de janela entra pelo descritor; o aviso que não muda a janela
+        nem o título volta a dormir. O backend que não avisa se sonda a `poll_interval_sec`.
+        """
+        assert self._stop_event is not None and self._acordou is not None
+        legivel = asyncio.Event()
+        while not (self._stop_event.is_set() or self._acordou.is_set()):
+            try:
+                mudou, fds = await loop.run_in_executor(executor, self._drenar_e_os_fds)
+            except Exception as exc:
+                logger.debug("autoswitch_despertar_falhou", err=str(exc))
+                mudou, fds = False, None
+            if mudou:
+                return
+            espera = self.poll_interval_sec if fds is None else self.rede_sec
+            prazo = self._proximo_prazo()
+            if prazo is not None:
+                espera = min(espera, max(0.0, prazo - loop.time()))
+            legivel.clear()
+            ligados = _ligar_os_fds(loop, fds or (), legivel.set)
+            if fds and not ligados:
+                espera = min(espera, self.poll_interval_sec)
+            esperas = [asyncio.ensure_future(e.wait())
+                       for e in (self._stop_event, self._acordou, legivel)]
+            try:
+                await asyncio.wait(esperas, timeout=espera, return_when=asyncio.FIRST_COMPLETED)
+            finally:
+                for tarefa in esperas:
+                    tarefa.cancel()
+                for fd in ligados:
+                    loop.remove_reader(fd)
+            if not legivel.is_set():
+                return
 
     def _ler_fora_do_laco(self) -> dict[str, Any]:
         """O passo do tique que bloqueia: a janela e tudo o que o `_tick` pergunta ao disco.
@@ -330,52 +470,8 @@ class AutoSwitcher:
         return getattr(self.manager, "store", None)
 
     def _perfil_corrente(self) -> str | None:
-        """Nome do perfil ATIVO de verdade, sincronizando a crença do autoswitch.
-
-        PERFIL-REESCRITO-NA-PARTIDA-01, item 1 (o de maior alcance da leva).
-        `_current_profile` era escrito num único lugar — o commit do próprio
-        `_activate` — e NADA o sincronizava com `store.active_profile`. Um
-        `profile.switch` do usuário (janela, CLI, PS+D-pad) trocava o perfil de
-        verdade e o autoswitch seguia acreditando no que ELE tinha ativado por
-        último. A prova está no journal: `profile_autoswitch from_=None
-        to=jogo_nativo` com outro perfil ativo havia horas — o autoswitch
-        "entrando" num perfil que já era o ativo, reescrevendo gatilhos, LEDs,
-        modo e política de rumble por cima do que o usuário tinha escolhido na mão.
-
-        A decisão passa a ser tomada contra o estado REAL: `ProfileManager
-        .activate` publica `store.set_active_profile(...)` em TODA ativação, de
-        qualquer origem, então o store já era a única fonte honesta — faltava
-        lê-lo.
-
-        Quando a crença diverge, a especificidade (`_current_especifico`, que
-        arma o lado lento do debounce assimétrico UX-04) vira `True` —
-        "trate como perfil específico" — porque um nome novo com a
-        especificidade do perfil ANTIGO seria uma terceira crença errada.
-        `True` é o palpite seguro e o único gratuito: ele apenas torna mais
-        CARO sair do perfil rumo a um genérico (12 s em vez de 0,5 s), e depois
-        de um gesto explícito do usuário ficar tem custo zero, enquanto sair rápido
-        reabre o flap que a UX-04 fechou. Nada de reler o disco aqui: o
-        `ProfileManager.get` varre o diretório de perfis, e a docstring do
-        `_current_especifico` já proíbe I/O nesta decisão. O palpite é
-        corrigido de graça no próprio tique — ver `_tick`, quando o candidato
-        selecionado é o perfil corrente.
-
-        `active_profile` vazio/ausente/não-string (store parcial, dublê
-        `MagicMock`) NÃO derruba a crença: sem evidência positiva, vale o
-        comportamento histórico.
-
-        O EFEITO COLATERAL, declarado porque é real: o restore de boot também
-        publica em `store.active_profile`, então o autoswitch deixa de "entrar"
-        no perfil que o boot acabou de restaurar (antes, a crença `None` fazia
-        o primeiro tique re-ativá-lo ~1 s depois). Isso não é perda — é o
-        `BUG-BOOT-RESTORE-FLIPS-EMULATION-01` sendo respeitado: o restore de
-        boot monta o manager com `mouse_applier=None` e `mode_applier=None` de
-        propósito, porque no boot quem governa a emulação são os FLAGS
-        PERSISTIDOS, não o perfil (com o applier ligado, um `point_and_click`
-        como last_profile matava o gamepad restaurado e invertia a escolha do usuário
-        a cada boot). A re-ativação pelo autoswitch reintroduzia por acidente
-        exatamente o que aquela cura removeu.
-        """
+        """O perfil ativo de verdade (`store.active_profile`); a crença do autoswitch se acerta
+        por ele, e a crença divergente vira específica. O porquê: `o-porque-dos-modulos.md`."""
         store = self._store_de_estado()
         if store is None:
             return self._current_profile
@@ -419,6 +515,7 @@ class AutoSwitcher:
         """Um ciclo de decisão do autoswitch (leitura já feita pelo caller)."""
         from hefesto_dualsense4unix.profiles.loader import com_os_perfis_lidos
 
+        self._prazo_do_debounce = None
         try:
             if self._lido is not None and self._lido.o_desinstalado_sai is not None:
                 self._o_desinstalado_sai(self._lido.o_desinstalado_sai)
@@ -528,6 +625,8 @@ class AutoSwitcher:
         if self._saida_para_a_escolha(profile, veio_da_escolha):
             limite = max(self.debounce_sec, self.debounce_saida_sec)
         stable = now - self._candidate_since >= limite
+        if not stable and candidate and candidate != self._current_profile:
+            self._prazo_do_debounce = self._candidate_since + limite
         if not self._suppression_active():
             self._suppress_log_key = None
         if stable and candidate and candidate != self._current_profile:

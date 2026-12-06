@@ -1,0 +1,305 @@
+"""A troca automática de perfil acorda pelo foco, pelas pastas e pela memória do serviço.
+
+Medido em 06/12/2026 (fundo-03): o fio `hefesto-autoswitch` a 2,8 % de um núcleo e 404 trocas/s,
+lendo a janela e os perfis a cada 0,5 s com o foco parado. Agora dorme no descritor do backend, no
+dono do evento e no aviso do caderno, com os prazos do `_tick` e a rede de 30 s.
+
+MORDIDAS: ignorar os descritores volta à sondagem; tirar o `_prazo_do_debounce` perde a troca sem
+evento; tirar uma pasta de `_pastas_das_entradas` perde o perfil gravado; o `drenar` do X que lê um
+evento só deixa o resto no buffer; a régua da lista reprova entrada nova sem despertar.
+"""
+from __future__ import annotations
+
+import ast
+import asyncio
+import dataclasses
+import inspect
+import socket
+import time
+from collections.abc import Iterator
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from hefesto_dualsense4unix.core import o_dono_do_evento as ode
+from hefesto_dualsense4unix.daemon import caderno_do_tique
+from hefesto_dualsense4unix.daemon.state_store import StateStore
+from hefesto_dualsense4unix.daemon.subsystems import autoswitch as sub
+from hefesto_dualsense4unix.integrations.window_backends import cosmic_toplevel as ct
+from hefesto_dualsense4unix.integrations.window_backends.xlib import XlibBackend
+from hefesto_dualsense4unix.profiles import autoswitch as auto
+from hefesto_dualsense4unix.profiles import jogo_desinstalado as jd
+from hefesto_dualsense4unix.profiles import loader
+from hefesto_dualsense4unix.profiles.autoswitch import AutoSwitcher
+from hefesto_dualsense4unix.profiles.loader import save_profile
+from hefesto_dualsense4unix.profiles.manager import ProfileManager
+from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
+from hefesto_dualsense4unix.testing import FakeController
+from hefesto_dualsense4unix.utils import session
+
+
+class _Despertar:
+    """O backend de mentira: um `socketpair` que avisa, e o `drenar` que consome o aviso."""
+
+    def __init__(self) -> None:
+        self.nosso, self.dele = socket.socketpair()
+        self.nosso.setblocking(False)
+        self.sem_evento = False
+
+    def fds(self) -> list[int] | None:
+        return None if self.sem_evento else [self.nosso.fileno()]
+
+    def drenar(self) -> bool:
+        lido = b""
+        try:
+            while True:
+                lido += self.nosso.recv(64)
+        except BlockingIOError:
+            pass
+        return bool(lido)
+
+    def avisar(self) -> None:
+        self.dele.send(b"x")
+
+
+@pytest.fixture
+def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    alvo = tmp_path / "perfis"
+    alvo.mkdir()
+    monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
+    monkeypatch.setenv(loader.SEED_SKIP_ENV_VAR, "1")
+    save_profile(Profile(name="doom", match=MatchCriteria(window_class=["Doom"]), priority=10))
+    save_profile(Profile(name="pessoal", match=MatchAny(), priority=0))
+    return alvo
+
+
+@pytest.fixture
+def dono(tmp_path: Path) -> Iterator[ode.DonoDoEvento]:
+    (tmp_path / "e").mkdir()
+    (tmp_path / "n").mkdir()
+    assert ode.armar(entradas=str(tmp_path / "e"), nos=str(tmp_path / "n"))
+    try:
+        armado = ode.dono_armado()
+        assert armado is not None
+        yield armado
+    finally:
+        ode.desarmar()
+
+
+def _troca(janela: dict[str, str], despertar: _Despertar | None, **kw: Any) -> AutoSwitcher:
+    fc = FakeController()
+    fc.connect()
+    leituras: list[float] = []
+
+    def ler() -> dict[str, str]:
+        leituras.append(time.monotonic())
+        return dict(janela)
+
+    sw = AutoSwitcher(manager=ProfileManager(controller=fc), window_reader=ler,
+                      despertar=despertar, **kw)
+    sw.leituras = leituras  # type: ignore[attr-defined]
+    return sw
+
+
+async def _ate(condicao: Any, teto_s: float) -> float:
+    t0 = time.monotonic()
+    while not condicao():
+        if time.monotonic() - t0 > teto_s:
+            break
+        await asyncio.sleep(0.005)
+    return time.monotonic() - t0
+
+
+async def _parar(sw: AutoSwitcher) -> None:
+    sw.stop()
+    await asyncio.wait_for(sw._task, 2.0)  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(perfis: Path) -> None:
+    despertar = _Despertar()
+    sw = _troca({"wm_class": "firefox"}, despertar, poll_interval_sec=0.1, debounce_sec=0.0)
+    sw.start()
+    await asyncio.sleep(1.5)
+    leituras = sw.leituras  # type: ignore[attr-defined]
+    assert len(leituras) == 1, f"{len(leituras)} leituras em 1,5 s sem evento"
+    despertar.avisar()
+    t0 = time.monotonic()
+    gasto = await _ate(lambda: len(leituras) == 2, 1.0)
+    assert len(leituras) == 2 and gasto < 0.1, f"o aviso leu em {gasto * 1000:.0f} ms"
+    assert leituras[1] >= t0
+    await _parar(sw)
+
+
+@pytest.mark.asyncio
+async def test_o_backend_sem_aviso_segue_sondando(perfis: Path) -> None:
+    assert auto.DEFAULT_POLL_INTERVAL_SEC == 2.0
+    despertar = _Despertar()
+    despertar.sem_evento = True
+    sw = _troca({"wm_class": "firefox"}, despertar, poll_interval_sec=0.1)
+    sw.start()
+    await asyncio.sleep(0.65)
+    await _parar(sw)
+    assert len(sw.leituras) >= 5  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_a_janela_do_jogo_troca_o_perfil_no_aviso_mais_o_debounce(perfis: Path) -> None:
+    janela = {"wm_class": "firefox"}
+    despertar = _Despertar()
+    sw = _troca(janela, despertar, debounce_sec=0.3)
+    sw.start()
+    await asyncio.sleep(0.2)
+    janela["wm_class"] = "Doom"
+    despertar.avisar()
+    gasto = await _ate(lambda: sw._current_profile == "doom", 2.0)
+    await _parar(sw)
+    assert sw._current_profile == "doom" and gasto < 0.3 + 0.1, f"{gasto * 1000:.0f} ms"
+
+
+def test_o_debounce_de_saida_vira_o_prazo_da_espera(perfis: Path) -> None:
+    save_profile(Profile(name="desenho", match=MatchCriteria(window_class=["Inkscape"]),
+                         priority=10))
+    session.save_last_profile("pessoal")
+    sw = _troca({}, None, debounce_sec=0.5, debounce_saida_sec=12.0)
+    sw._tick({"wm_class": "Inkscape"}, 0.0)
+    assert sw._proximo_prazo() == 0.5
+    sw._tick({"wm_class": "Inkscape"}, 0.6)
+    assert sw._current_profile == "desenho" and sw._proximo_prazo() is None
+    sw._tick({"wm_class": "firefox"}, 10.0)
+    assert sw._proximo_prazo() == 22.0
+    sw._tick({"wm_class": "firefox"}, 22.1)
+    assert sw._current_profile == "pessoal"
+
+
+@pytest.mark.asyncio
+async def test_o_perfil_gravado_e_a_escolha_acordam_sem_evento_de_janela(
+    perfis: Path, dono: ode.DonoDoEvento,
+) -> None:
+    loop = asyncio.get_running_loop()
+    loop.add_reader(dono.descritor, dono.drenar)
+    try:
+        sw = _troca({"wm_class": "Quake"}, _Despertar(), debounce_sec=0.0)
+        sw.start()
+        await asyncio.sleep(0.2)
+        leituras = sw.leituras  # type: ignore[attr-defined]
+        assert len(leituras) == 1
+        save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]),
+                             priority=10))
+        gasto = await _ate(lambda: sw._current_profile == "quake", 1.0)
+        assert sw._current_profile == "quake" and gasto < 0.1, f"{gasto * 1000:.0f} ms"
+        antes = len(leituras)
+        session.save_last_profile("pessoal")
+        gasto = await _ate(lambda: len(leituras) > antes, 1.0)
+        assert len(leituras) > antes and gasto < 0.1, "a escolha gravada não acordou"
+        antes = len(leituras)
+        jd._mexeu()
+        gasto = await _ate(lambda: len(leituras) > antes, 1.0)
+        assert len(leituras) > antes and gasto < 0.1, "a biblioteca que mudou não acordou"
+        await _parar(sw)
+    finally:
+        loop.remove_reader(dono.descritor)
+
+
+def test_a_memoria_do_servico_acorda_pelo_caderno() -> None:
+    store = StateStore()
+    acordou: list[int] = []
+    jogo = {"appid": None}
+    daemon = SimpleNamespace(store=store, controller=None, display_authority="daemon")
+    sw = SimpleNamespace(acordar=lambda: acordou.append(1),
+                         jogo_em_cena_reader=lambda: jogo["appid"])
+    sub._avisar_a_troca_automatica(daemon, sw)
+    mudancas = [
+        lambda: store.set_active_profile("doom"),
+        lambda: store.set_freestyle_ligado(True),
+        lambda: store.set_native_mode_active(True, "manual"),
+        lambda: store.mark_manual_profile_lock(time.monotonic() + 60),
+        lambda: jogo.__setitem__("appid", 440),
+        lambda: setattr(daemon, "display_authority", "game"),
+    ]
+    for i, mudar in enumerate(mudancas, start=1):
+        mudar()
+        caderno_do_tique.acordar_quem_espera(daemon)
+        assert len(acordou) == i, f"a mudança {i} não acordou a troca automática"
+    caderno_do_tique.acordar_quem_espera(daemon)
+    assert len(acordou) == len(mudancas), "a memória parada acordou"
+
+
+def _lidos_do_store() -> set[str]:
+    arvore = ast.parse(inspect.getsource(auto))
+    nomes: set[str] = set()
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Attribute) and isinstance(no.value, (ast.Name, ast.Attribute)):
+            dono_do_nome = no.value.attr if isinstance(no.value, ast.Attribute) else no.value.id
+            if dono_do_nome == "store" and not no.attr.startswith("set_"):
+                nomes.add(no.attr)
+        if (isinstance(no, ast.Call) and getattr(no.func, "id", "") == "getattr"
+                and len(no.args) >= 2 and isinstance(no.args[1], ast.Constant)
+                and "store" in ast.unparse(no.args[0])):
+            nomes.add(str(no.args[1].value))
+    return nomes
+
+
+def test_toda_entrada_do_tique_tem_quem_acorde() -> None:
+    entradas = {c.name for c in dataclasses.fields(auto._OQueOTiqueLeu)} | _lidos_do_store()
+    sem = sorted(entradas - set(auto.DESPERTAR_DE_CADA_ENTRADA))
+    assert not sem, f"entradas do _tick sem despertar em DESPERTAR_DE_CADA_ENTRADA: {sem}"
+    lidos = set(inspect.getsource(sub._o_que_o_tique_le_do_servico).split("store.")[1:])
+    lidos_da_memoria = {t.split("(")[0].split(",")[0].strip() for t in lidos}
+    da_memoria = {k for k, v in auto.DESPERTAR_DE_CADA_ENTRADA.items()
+                  if v.startswith("o aviso do serviço") and k != "jogo_em_cena"}
+    assert da_memoria <= lidos_da_memoria, sorted(da_memoria - lidos_da_memoria)
+
+
+class _DisplayDeMentira:
+    def __init__(self, eventos: list[Any]) -> None:
+        self.eventos = list(eventos)
+
+    def pending_events(self) -> int:
+        return len(self.eventos)
+
+    def next_event(self) -> Any:
+        return self.eventos.pop(0)
+
+    def intern_atom(self, nome: str) -> int:
+        return {"_NET_ACTIVE_WINDOW": 300, "_NET_WM_NAME": 301}[nome]
+
+
+def test_o_drenar_do_x_esvazia_o_buffer_e_ve_so_a_janela_e_o_titulo() -> None:
+    from Xlib import X
+
+    x = XlibBackend()
+    x._connected = True
+    outro = SimpleNamespace(type=X.PropertyNotify, atom=999)
+    ativa = SimpleNamespace(type=X.PropertyNotify, atom=300)
+    x._display = _DisplayDeMentira([outro, outro, ativa, outro])
+    assert x.drenar() is True
+    assert x._display.eventos == [], "o drenar deixou evento no buffer do python-xlib"
+    x._display.eventos = [outro, SimpleNamespace(type=X.ConfigureNotify, atom=300)]
+    assert x.drenar() is False
+
+
+def _mensagem_do_titulo(objeto: int, titulo: str) -> bytes:
+    corpo = ct._texto_no_fio(titulo)
+    return ct._mensagem(objeto, ct._TOP_EV_TITLE, corpo)
+
+
+def test_o_drenar_do_cosmic_ve_o_titulo_da_janela_ativa() -> None:
+    nosso, dele = socket.socketpair()
+    nosso.setblocking(False)
+    cosmic = ct.CosmicToplevelBackend()
+    cosmic._soquete = nosso
+    janela = ct._Janela()
+    janela.app_id, janela.ativada = "jogo", True
+    cosmic._janelas = {7: janela}
+    try:
+        assert cosmic.fds() == [nosso.fileno()]
+        dele.send(_mensagem_do_titulo(7, "Fase 2"))
+        assert cosmic.drenar() is True
+        dele.send(_mensagem_do_titulo(7, "Fase 2"))
+        assert cosmic.drenar() is False
+    finally:
+        cosmic.fechar()
+        dele.close()

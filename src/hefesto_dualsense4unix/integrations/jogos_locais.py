@@ -206,24 +206,22 @@ def appids_instalados_na_steam(home: Path | None = None) -> frozenset[str] | Non
 
 
 class OsManifestosDaPasta:
-    """O filtro do dono do evento para UMA `steamapps`: conta o `appmanifest_<N>.acf` que entra
-    ou sai e o `libraryfolders.vdf`. O temporário da Steam e o `rename` sobre um manifesto que já
-    existia (a Steam regrava o manifesto a cada jogo aberto ou fechado) não contam."""
+    """O filtro do dono do evento numa `steamapps`: o manifesto que entra ou sai e o arquivo que
+    lista as bibliotecas contam; o manifesto regravado e as subpastas, não."""
 
     def __init__(self) -> None:
         self._nomes: set[str] = set()
 
     def acertar(self, nomes: Iterable[str]) -> None:
-        """Os manifestos que a pasta tem agora, lidos por quem calculou a assinatura."""
         self._nomes = set(nomes)
 
     def __call__(self, nome: str, mascara: int) -> bool:
         from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
 
-        if nome == "libraryfolders.vdf":
-            return True
-        if _MANIFESTO_DA_STEAM_RE.match(nome) is None:
+        if mascara & _ode.IN_ISDIR:
             return False
+        if _MANIFESTO_DA_STEAM_RE.match(nome) is None:
+            return not nome.startswith("appmanifest_")
         if mascara & (_ode.IN_CREATE | _ode.IN_MOVED_TO):
             novo = nome not in self._nomes
             self._nomes.add(nome)
@@ -239,7 +237,7 @@ _FILTROS_DOS_MANIFESTOS: dict[str, OsManifestosDaPasta] = {}
 
 
 def filtro_dos_manifestos(pasta: str) -> OsManifestosDaPasta:
-    """O filtro único de cada `steamapps` (o dono do evento não soma o mesmo olhar duas vezes)."""
+    """O filtro único de cada `steamapps`."""
     return _FILTROS_DOS_MANIFESTOS.setdefault(os.path.normpath(pasta), OsManifestosDaPasta())
 
 
@@ -251,14 +249,8 @@ def _mtime(caminho: Path) -> tuple[str, int]:
 
 
 def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, object], ...]:
-    """Impressão BARATA da biblioteca da Steam: muda quando um jogo entra ou sai.
-
-    De cada `steamapps`, o CONJUNTO dos nomes `appmanifest_<N>.acf` e o mtime do
-    `libraryfolders.vdf`; de cada conta, o mtime do `shortcuts.vdf`, onde moram os jogos de fora.
-    ``-1`` no que não existe. O mtime da pasta `steamapps` ficou de fora: a Steam regrava cada
-    manifesto por temporário e `rename` a cada jogo aberto ou fechado, e a pasta mudava sem
-    jogo nenhum entrar nem sair.
-    """
+    """Impressão BARATA da biblioteca da Steam: as `steamapps`, os nomes dos manifestos de cada uma
+    (o mtime da pasta muda a cada manifesto regravado) e o mtime dos atalhos; ``-1`` no ausente."""
     linhas: list[tuple[str, object]] = []
     for pasta in pastas_steamapps(home):
         try:
@@ -269,7 +261,6 @@ def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, objec
         if isinstance(nomes, frozenset):
             filtro_dos_manifestos(str(pasta)).acertar(nomes)
         linhas.append((str(pasta), nomes))
-        linhas.append(_mtime(pasta / "libraryfolders.vdf"))
     linhas.extend(_mtime(atalho) for atalho in atalhos_das_contas(home))
     return tuple(linhas)
 
