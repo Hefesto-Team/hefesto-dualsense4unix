@@ -409,7 +409,6 @@ def test_o_main_entrega_ao_daemon_o_que_o_maquina_json_diz(
     from hefesto_dualsense4unix.utils import chave, migrate_legacy_paths, single_instance
 
     _com_o_arquivo(monkeypatch, tmp_path, documento)
-    monkeypatch.setenv("HEFESTO_DUALSENSE4UNIX_NICE", "0")
     monkeypatch.setattr(chave, "motivo_do_desligamento", lambda: None)
     monkeypatch.setattr(migrate_legacy_paths, "migrate_legacy_paths", lambda: None)
     monkeypatch.setattr(single_instance, "acquire_or_takeover", lambda nome: None)
