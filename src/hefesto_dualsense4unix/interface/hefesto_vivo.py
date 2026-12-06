@@ -67,6 +67,12 @@ ABAS_COM_O_APARELHO_VIVO: frozenset[str] = frozenset({
     "mapa-do-controle.html", "janela-do-modo-imersao.html",
 })
 
+ABAS_COM_OS_EXTERNOS: frozenset[str] = frozenset({"01-jogar.html", "08-conexoes.html"})
+
+RAIZ_DAS_ENTRADAS = "/dev/input"
+
+ESPERA_DO_HOTPLUG_MS = 300
+
 TIQUES_DO_TIQUE_LENTO = 10
 
 
@@ -2037,36 +2043,11 @@ def _declarar_o_foco(ativa: bool) -> Any:
 
 
 class LeitorDoEstado:
-    """O `state_full` lido FORA do laço do GTK — A-TELA-QUE-TRAVA-01, 15/09/2026.
+    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01.
 
-    A QUEIXA DE USO, com os dois controles na mesa: algo muito estranho
-    travava a interface do app como um todo.
-
-    A CAUSA JÁ ESTAVA ESCRITA DENTRO DO PRÓPRIO TIQUE, na A-TELA-SAMBA-01 de
-    03/09: *"as DUAS VIAGENS de IPC do começo deste método são SÍNCRONAS — as duas
-    seguram o laço do GTK inteiro"*. O que aquela leva fez foi PULAR o tique
-    seguinte, que encurta a fila e não desbloqueia nada: enquanto o
-    `estado_do_daemon()` não volta, o laço do GTK não roda, e a janela inteira
-    — rolagem, clique, `:hover`, o cursor de texto — fica parada.
-
-    O número medido (14/09) mora em docs/research/o-porque-dos-modulos.md.
-
-    A CURA É DE FORMA, e não de velocidade: a leitura passa a um fio próprio,
-    que lê na mesma cadência de antes (uma por tique) e deixa a resposta num
-    escaninho. O tique pega o que está lá e segue — **nunca espera**. Um daemon
-    que demore seis segundos deixa a tela com dado de seis segundos atrás, que é
-    exatamente o que a tela já mostrava enquanto congelava; o que muda é que a
-    janela continua andando.
-
-    A FOLGA CONTINUA CONTANDO RESPOSTAS, E NÃO TIQUES, e é por isso que existe a
-    `self._geracao`: sem a geração, uma leitura que falhasse seria entregue a dez
-    tiques por segundo, e os `MUDOS_SEGUIDOS_QUE_VOLTARAM` da
-    `FolgaDoServicoMudo` — três respostas mudas — queimariam em 300 ms. O
-    tique só mexe na folga quando a geração ANDA; entre duas respostas ele
-    repinta o que já tinha.
-
-    A CADÊNCIA É A DA ABA (`definir_intervalo`, 01/12/2026): o tique na aba que pinta o
-    aparelho vivo, o tique lento nas outras; nunca mais depressa que o tique. Parada, não lê.
+    O tique pega a última resposta do escaninho e nunca espera. A folga conta respostas, não
+    tiques: `_geracao` anda uma vez por resposta. A cadência é a da aba (`definir_intervalo`);
+    parada, a janela não lê (`pausar`). A história mora em docs/research/o-porque-dos-modulos.md.
     """
 
     def __init__(
@@ -2442,7 +2423,6 @@ class AVistaDaJanela:
 
 
 class Piloto:
-    SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS = 4.0
     SEGUNDOS_DE_ESPERA_DOS_EXTERNOS = 3.0
 
     TIQUES_ENTRE_CARGAS_INTEIRAS = 10
@@ -2521,8 +2501,11 @@ class Piloto:
         self._ate_a_inteira = 0
         self._moldes: dict[str, frozenset[str]] = {}
         self._externos: list[dict[str, Any]] = []
-        self._externos_lidos_em = 0.0
         self._externos_no_ar = False
+        self._externos_sujos = False
+        self._steam_vista: tuple[Any, Any] | None = None
+        self._vigia_das_entradas: Any = None
+        self._hotplug_agendado = False
         self._carga_pedida_em = 0.0
         self._para_pref_de_agora: dict[str, str] | None = None
 
@@ -2749,6 +2732,8 @@ class Piloto:
                 leitor = getattr(self, "_estado_vivo", None)
                 if leitor is not None:
                     leitor.ler_ja()
+                if pagina in ABAS_COM_OS_EXTERNOS:
+                    GLib.idle_add(lambda: self._pedir_os_externos("gesto") and False)
                 certo: bool | None = (None if so_armou or demorou
                                       else desta_vez[0] == "aplicou")
                 GLib.idle_add(lambda v=voo, c=certo: pousar_o_pedido(self, pedido, v, c))
@@ -2793,6 +2778,8 @@ class Piloto:
         self._geracao_na_volta = self._estado_vivo.ultimo()[2]
         self._estado_vivo.retomar()
         _armar_o_tique(self)
+        if getattr(self, "_externos_sujos", False):
+            self._pedir_os_externos("volta")
         desde = getattr(self, "_escondida_desde", 0.0)
         ficou = _agora(self) - desde if desde else 0.0
         self._escondida_desde = 0.0
@@ -3147,6 +3134,10 @@ class Piloto:
         self._estado_vivo.comecar()
         _esquecer_a_pintura(self)
         pacotes.a_aba_abriu(self.pagina)
+        self._vigiar_as_entradas()
+        if self.pagina != vars(self).get("_aba_instalada"):
+            self._aba_instalada = self.pagina
+            self._pedir_os_externos("aba")
         _soltar_as_ondas()
         self._tique()
         _armar_o_tique(self)
@@ -3164,23 +3155,25 @@ class Piloto:
         if perguntar:
             self.leitor.disparar(ctx_conectados)
         conectados = ctx_conectados
-        if perguntar:
-            self._talvez_ler_os_externos()
         mesa = mesa_viva.mesa_do_estado(st, self.leitor.conhecidos())
         para_pref = {str(c.get("uniq") or ""): c["pref"] for c in mesa}
         ctx = pacotes.Contexto(state=st, mesa=mesa, conectados=conectados, estados={},
                                externos=list(self._externos), escolhido=_pref_escolhido(mesa))
         return ctx, para_pref
 
-    def _talvez_ler_os_externos(self) -> None:
-        """Pede `controller.list {external: true}` no tique LENTO, em thread."""
-        agora = _agora(self)
-        if self._externos_no_ar:
+    def _pedir_os_externos(self, motivo: str) -> None:
+        """Pede `controller.list {external: true}` num fio, só depois do evento — OS-EXTERNOS-SO-NO-HOTPLUG-01.
+
+        Os eventos (`motivo`): a aba que mostra os externos abriu, um nó nasceu ou saiu de
+        `/dev/input`, a Steam mudou no estado, um gesto na aba. Fora das abas que os mostram, nada;
+        com a janela parada, o pedido se guarda para a volta. Um pedido no ar por vez: o evento
+        que chega com outro no ar pede de novo quando ele voltar."""
+        if self.pagina not in ABAS_COM_OS_EXTERNOS:
             return
-        if (agora - self._externos_lidos_em
-                < self.SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS):
+        if self._escondida or self._externos_no_ar:
+            self._externos_sujos = True
             return
-        self._externos_lidos_em = agora
+        self._externos_sujos = False
         self._externos_no_ar = True
 
         def perguntar() -> None:
@@ -3195,6 +3188,8 @@ class Piloto:
                 return
             finally:
                 self._externos_no_ar = False
+                if self._externos_sujos:
+                    GLib.idle_add(lambda: self._pedir_os_externos("de novo") and False)
             self._externos_no_diario.voltou()
             from hefesto_dualsense4unix.app.actions.home_actions import externos_na_mesa
 
@@ -3202,7 +3197,36 @@ class Piloto:
             self._externos = externos_na_mesa(
                 None, bruto if isinstance(bruto, list) else ())
 
-        pacotes.fios.soltar("hefesto-externos", perguntar)
+        pacotes.fios.soltar(f"hefesto-externos-{motivo}", perguntar)
+
+    def _vigiar_as_entradas(self) -> None:
+        """O inotify de `/dev/input` (o molde da bandeja): nó `event*`/`js*` que nasce ou sai."""
+        if self._vigia_das_entradas is not None:
+            return
+        from gi.repository import Gio
+
+        try:
+            vigia = Gio.File.new_for_path(RAIZ_DAS_ENTRADAS).monitor_directory(
+                Gio.FileMonitorFlags.WATCH_MOVES, None)
+        except (GLib.Error, OSError) as erro:
+            print(f"[externos] sem vigia de {RAIZ_DAS_ENTRADAS}: {erro}", file=sys.stderr)
+            self._vigia_das_entradas = False
+            return
+        vigia.connect("changed", self._uma_entrada_mudou)
+        self._vigia_das_entradas = vigia
+
+    def _uma_entrada_mudou(self, _vigia: Any, arquivo: Any, outro: Any, _evento: Any) -> None:
+        nomes = [a.get_basename() or "" for a in (arquivo, outro) if a is not None]
+        if not any(n.startswith(("event", "js")) for n in nomes) or self._hotplug_agendado:
+            return
+        self._hotplug_agendado = True
+
+        def pedir() -> bool:
+            self._hotplug_agendado = False
+            self._pedir_os_externos("hotplug")
+            return False
+
+        GLib.timeout_add(ESPERA_DO_HOTPLUG_MS, pedir)
 
     def _da_resposta(
         self, st: dict[str, Any] | None, erro: BaseException | None
@@ -3299,6 +3323,8 @@ class Piloto:
         st = self._estado_do_tique()
         if parada:
             st = _em_repouso(st)
+        elif geracao != getattr(self, "_geracao_vista", 0):
+            _a_steam_mudou(self, st)
         viva = a_aba_mostra_o_aparelho_vivo(self, st)
         leitor = getattr(self, "_estado_vivo", None)
         if leitor is not None:
@@ -4271,6 +4297,20 @@ def _esquecer_a_pintura(piloto: Any) -> None:
     montagem = getattr(piloto, "_montagem", None)
     if montagem is not None:
         montagem.esquecer()
+
+
+def _a_steam_mudou(piloto: Any, st: dict[str, Any]) -> None:
+    """A Steam que abre, fecha ou troca o Steam Input muda quem segura o hidraw: os externos se
+    pedem de novo. A primeira leitura só guarda, e o estado sem a Steam (o serviço mudo) não conta."""
+    if "jogo_steam" not in st and "steam_input" not in st:
+        return
+    agora = (json.dumps(st.get("jogo_steam"), sort_keys=True, default=str),
+             json.dumps(st.get("steam_input"), sort_keys=True, default=str))
+    antes = vars(piloto).get("_steam_vista")
+    piloto._steam_vista = agora
+    pedir = getattr(piloto, "_pedir_os_externos", None)
+    if antes is not None and antes != agora and pedir is not None:
+        pedir("steam")
 
 
 def _armar_o_tique(piloto: Any) -> None:

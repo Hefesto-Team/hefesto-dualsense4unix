@@ -44,7 +44,7 @@ def esconde_e_volta(request: pytest.FixtureRequest,
 
 
 def test_r1_a_janela_escondida_nao_pinta_nem_pergunta(esconde_e_volta: Any) -> None:
-    """Escondida, zero pintura, zero `pactl` e uma leitura do estado por segundo."""
+    """Parada, zero tique, zero pintura, zero `pactl` e nenhuma leitura do estado."""
     _a_escondida_nao_trabalha(esconde_e_volta)
 
 

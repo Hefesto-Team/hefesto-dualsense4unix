@@ -237,9 +237,7 @@ def _na_cadencia(mp: pytest.MonkeyPatch, hv: Any, ms: int) -> None:
 
     razao = float(TIQUE_REAL_MS) / float(ms)
     mp.setattr(hv, "TIQUE_MS", ms)
-    for dono, nome in ((hv.Piloto, "SEGUNDOS_ENTRE_LEITURAS_DOS_EXTERNOS"),
-                       (a05, "SEGUNDOS_ENTRE_BATIMENTOS")):
-        mp.setattr(dono, nome, getattr(dono, nome) / razao)
+    mp.setattr(a05, "SEGUNDOS_ENTRE_BATIMENTOS", a05.SEGUNDOS_ENTRE_BATIMENTOS / razao)
     original = hv.LeitorDoEstado.__init__
 
     def init(self: Any, *args: Any, **kwargs: Any) -> None:
