@@ -57,6 +57,8 @@ MASCARA_DA_PASTA = (
     | IN_ONLYDIR
 )
 
+FiltroDoNome = Callable[[str, int], bool]
+
 _CABECALHO = struct.Struct("iIII")
 _TAMANHO_DA_LEITURA = 64 * 1024
 
@@ -108,6 +110,8 @@ class DonoDoEvento:
         }
         self._ouvintes: list[Callable[[], None]] = []
         self._pastas: set[str] = set()
+        self._olhares: dict[str, list[tuple[str, FiltroDoNome | None]]] = {}
+        self._ouvintes_da_pasta: dict[str, list[Callable[[], None]]] = {}
 
     @property
     def armado(self) -> bool:
@@ -166,6 +170,8 @@ class DonoDoEvento:
                 self._prefixos.pop(pasta, None)
                 self._geracoes.pop(pasta, None)
             self._pastas = set()
+            self._olhares = {}
+            self._ouvintes_da_pasta = {}
             with contextlib.suppress(OSError):
                 os.close(fd)
         _limpar_os_caches()
@@ -187,18 +193,40 @@ class DonoDoEvento:
 
         return soltar
 
+    def ouvir_a_pasta(self, raiz: str, ouvinte: Callable[[], None]) -> Callable[[], None]:
+        """Chama ``ouvinte`` a cada geração que sobe na pasta ``raiz`` (a de :meth:`olhar_a_pasta`),
+        de qualquer fio e sob a trava deste dono: não pode demorar nem chamar o dono."""
+        chave = _normal(raiz)
+        with self._trava:
+            self._ouvintes_da_pasta.setdefault(chave, []).append(ouvinte)
+
+        def soltar() -> None:
+            with self._trava, contextlib.suppress(ValueError):
+                self._ouvintes_da_pasta.get(chave, []).remove(ouvinte)
+
+        return soltar
+
     def drenar(self) -> None:
         """Lê o que o kernel enfileirou agora, e os ouvintes ficam sabendo."""
         with self._trava:
             self._drenar()
 
-    def olhar_a_pasta(self, raiz: str, prefixo: str = "") -> bool:
+    def olhar_a_pasta(
+        self, raiz: str, prefixo: str = "", filtro: FiltroDoNome | None = None
+    ) -> bool:
         """Põe a pasta ``raiz`` sob o olhar dos arquivos que fecham, entram, saem ou trocam de
-        nome, só os que começam por ``prefixo``. False = desarmado ou pasta ausente."""
+        nome, só os que começam por ``prefixo`` e que ``filtro(nome, máscara)`` aceita. Quem olha
+        a mesma pasta com outro prefixo soma o seu: o evento conta se um deles aceita. False =
+        desarmado ou pasta ausente."""
         chave = _normal(raiz)
         with self._trava:
             if self._armes == 0:
                 return False
+            if chave in self._vivas and chave in self._pastas:
+                olhares = self._olhares.setdefault(chave, [])
+                if (prefixo, filtro) not in olhares:
+                    olhares.append((prefixo, filtro))
+                return True
             if chave in self._vivas:
                 return True
             libc = self._libc if self._libc is not None else _libc_do_processo()
@@ -210,6 +238,9 @@ class DonoDoEvento:
                 return False
             self._pastas.add(chave)
             self._prefixos[chave] = prefixo
+            olhares = self._olhares.setdefault(chave, [])
+            if (prefixo, filtro) not in olhares:
+                olhares.append((prefixo, filtro))
             self._geracoes.setdefault(chave, dict.fromkeys(_TIPOS, 0))
             self._raiz_do_wd[wd] = chave
             self._vivas.add(chave)
@@ -275,7 +306,7 @@ class DonoDoEvento:
                 self._vivas.discard(raiz)
                 continue
             nome = bruto.split(b"\0", 1)[0].decode("utf-8", "replace")
-            if not nome or not nome.startswith(self._prefixos[raiz]):
+            if not nome or not self._conta(raiz, nome, mascara):
                 continue
             if mascara & IN_CLOSE_WRITE:
                 self._subir(raiz, NOMES)
@@ -286,12 +317,19 @@ class DonoDoEvento:
             if mascara & IN_ATTRIB:
                 self._subir(raiz, PERMISSOES)
 
+    def _conta(self, raiz: str, nome: str, mascara: int) -> bool:
+        """O evento conta para algum olhar da raiz; todo filtro o vê, que filtro guarda estado."""
+        if raiz not in self._pastas:
+            return nome.startswith(self._prefixos[raiz])
+        aceitos = [nome.startswith(prefixo) and (filtro is None or filtro(nome, mascara))
+                   for prefixo, filtro in self._olhares.get(raiz, ())]
+        return any(aceitos)
+
     def _subir(self, raiz: str, *tipos: str) -> None:
         for tipo in tipos:
             self._geracoes[raiz][tipo] += 1
-        if raiz in self._pastas:
-            return
-        for ouvinte in self._ouvintes:
+        ouvintes = self._ouvintes_da_pasta.get(raiz, ()) if raiz in self._pastas else self._ouvintes
+        for ouvinte in ouvintes:
             try:
                 ouvinte()
             except Exception as exc:
@@ -379,6 +417,7 @@ __all__ = [
     "RAIZ_DAS_ENTRADAS",
     "RAIZ_DOS_NOS",
     "DonoDoEvento",
+    "FiltroDoNome",
     "ao_desarmar",
     "armado",
     "armar",

@@ -205,17 +205,72 @@ def appids_instalados_na_steam(home: Path | None = None) -> frozenset[str] | Non
     return frozenset(appids) if pastas else None
 
 
-def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, int], ...]:
-    """Impressão BARATA da biblioteca: ``(caminho, mtime_ns)``, ``-1`` no que não existe.
+class OsManifestosDaPasta:
+    """O filtro do dono do evento para UMA `steamapps`: conta o `appmanifest_<N>.acf` que entra
+    ou sai e o `libraryfolders.vdf`. O temporário da Steam e o `rename` sobre um manifesto que já
+    existia (a Steam regrava o manifesto a cada jogo aberto ou fechado) não contam."""
 
-    Entram cada `steamapps` e o `shortcuts.vdf` de cada conta, onde moram os jogos de fora.
+    def __init__(self) -> None:
+        self._nomes: set[str] = set()
+
+    def acertar(self, nomes: Iterable[str]) -> None:
+        """Os manifestos que a pasta tem agora, lidos por quem calculou a assinatura."""
+        self._nomes = set(nomes)
+
+    def __call__(self, nome: str, mascara: int) -> bool:
+        from hefesto_dualsense4unix.core import o_dono_do_evento as _ode
+
+        if nome == "libraryfolders.vdf":
+            return True
+        if _MANIFESTO_DA_STEAM_RE.match(nome) is None:
+            return False
+        if mascara & (_ode.IN_CREATE | _ode.IN_MOVED_TO):
+            novo = nome not in self._nomes
+            self._nomes.add(nome)
+            return novo
+        if mascara & (_ode.IN_DELETE | _ode.IN_MOVED_FROM):
+            saiu = nome in self._nomes
+            self._nomes.discard(nome)
+            return saiu
+        return False
+
+
+_FILTROS_DOS_MANIFESTOS: dict[str, OsManifestosDaPasta] = {}
+
+
+def filtro_dos_manifestos(pasta: str) -> OsManifestosDaPasta:
+    """O filtro único de cada `steamapps` (o dono do evento não soma o mesmo olhar duas vezes)."""
+    return _FILTROS_DOS_MANIFESTOS.setdefault(os.path.normpath(pasta), OsManifestosDaPasta())
+
+
+def _mtime(caminho: Path) -> tuple[str, int]:
+    try:
+        return (str(caminho), os.stat(caminho).st_mtime_ns)
+    except OSError:
+        return (str(caminho), -1)
+
+
+def assinatura_da_biblioteca(home: Path | None = None) -> tuple[tuple[str, object], ...]:
+    """Impressão BARATA da biblioteca da Steam: muda quando um jogo entra ou sai.
+
+    De cada `steamapps`, o CONJUNTO dos nomes `appmanifest_<N>.acf` e o mtime do
+    `libraryfolders.vdf`; de cada conta, o mtime do `shortcuts.vdf`, onde moram os jogos de fora.
+    ``-1`` no que não existe. O mtime da pasta `steamapps` ficou de fora: a Steam regrava cada
+    manifesto por temporário e `rename` a cada jogo aberto ou fechado, e a pasta mudava sem
+    jogo nenhum entrar nem sair.
     """
-    linhas: list[tuple[str, int]] = []
-    for pasta in [*pastas_steamapps(home), *atalhos_das_contas(home)]:
+    linhas: list[tuple[str, object]] = []
+    for pasta in pastas_steamapps(home):
         try:
-            linhas.append((str(pasta), os.stat(pasta).st_mtime_ns))
+            nomes: object = frozenset(
+                n for n in os.listdir(pasta) if _MANIFESTO_DA_STEAM_RE.match(n))
         except OSError:
-            linhas.append((str(pasta), -1))
+            nomes = -1
+        if isinstance(nomes, frozenset):
+            filtro_dos_manifestos(str(pasta)).acertar(nomes)
+        linhas.append((str(pasta), nomes))
+        linhas.append(_mtime(pasta / "libraryfolders.vdf"))
+    linhas.extend(_mtime(atalho) for atalho in atalhos_das_contas(home))
     return tuple(linhas)
 
 
@@ -554,14 +609,13 @@ def assinatura_das_janelas(
         assinatura_das_bibliotecas,
     )
 
-    linhas: list[object] = [assinatura_das_bibliotecas(lar)]
+    return (assinatura_das_bibliotecas(lar), *assinatura_dos_atalhos(pastas))
+
+
+def assinatura_dos_atalhos(pastas: Sequence[Path] | None = None) -> tuple[tuple[str, int], ...]:
+    """``(pasta, mtime_ns)`` de cada pasta de `.desktop`, ``-1`` na que não existe."""
     alvos = list(pastas) if pastas is not None else pastas_de_atalhos()
-    for pasta in alvos:
-        try:
-            linhas.append((str(pasta), os.stat(pasta).st_mtime_ns))
-        except OSError:
-            linhas.append((str(pasta), -1))
-    return tuple(linhas)
+    return tuple(_mtime(pasta) for pasta in alvos)
 
 
 def _publicar_o_caderno(assinatura: object, jogos: list[JogoLocal]) -> tuple[
@@ -738,12 +792,15 @@ __all__ = [
     "TETO_DA_RELEITURA_S",
     "JogoLocal",
     "LeituraDosJogos",
+    "OsManifestosDaPasta",
     "appids_instalados_na_steam",
     "assinatura_da_biblioteca",
     "assinatura_das_janelas",
+    "assinatura_dos_atalhos",
     "catalogo_de_jogos",
     "chave_de_busca",
     "e_ferramenta_da_steam",
+    "filtro_dos_manifestos",
     "frase_do_campo_do_jogo",
     "jogo_da_janela",
     "jogos_com_janela",
