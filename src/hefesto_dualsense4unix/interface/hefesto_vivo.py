@@ -2491,6 +2491,10 @@ class AVistaDaJanela:
 
 class Piloto:
     SEGUNDOS_DE_ESPERA_DOS_EXTERNOS = 3.0
+    _externos_sujos = False
+    _steam_vista: tuple[Any, Any] | None = None
+    _vigia_das_entradas: Any = None
+    _hotplug_agendado = False
 
     TIQUES_ENTRE_CARGAS_INTEIRAS = 10
     CUSTOS_GUARDADOS = 6000
@@ -2569,10 +2573,6 @@ class Piloto:
         self._moldes: dict[str, frozenset[str]] = {}
         self._externos: list[dict[str, Any]] = []
         self._externos_no_ar = False
-        self._externos_sujos = False
-        self._steam_vista: tuple[Any, Any] | None = None
-        self._vigia_das_entradas: Any = None
-        self._hotplug_agendado = False
         self._carga_pedida_em = 0.0
         self._para_pref_de_agora: dict[str, str] | None = None
 
