@@ -3,17 +3,23 @@ from __future__ import annotations
 
 import asyncio
 import heapq
+import sys
 import threading
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from contextvars import Context
-from typing import TypeVarTuple, Unpack
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-_Ts = TypeVarTuple("_Ts")
+_T = TypeVar("_T")
+
+if TYPE_CHECKING:
+    from typing_extensions import TypeVarTuple, Unpack
+
+    _Ts = TypeVarTuple("_Ts")
 
 _RAIZ_DO_PACOTE = "hefesto_dualsense4unix"
 
@@ -80,4 +86,20 @@ class LacoDoServico(asyncio.SelectorEventLoop):
         object.__setattr__(timer, "_scheduled", True)
 
 
-__all__ = ["AgendaDeOutroFioError", "LacoDoServico"]
+def rodar_no_laco_do_servico(corrotina: Coroutine[Any, Any, _T]) -> _T:
+    if sys.version_info >= (3, 12):
+        return asyncio.run(corrotina, loop_factory=LacoDoServico)
+
+    class _Politica(asyncio.DefaultEventLoopPolicy):
+        def new_event_loop(self) -> asyncio.AbstractEventLoop:
+            return LacoDoServico()
+
+    de_antes = asyncio.get_event_loop_policy()
+    asyncio.set_event_loop_policy(_Politica())
+    try:
+        return asyncio.run(corrotina)
+    finally:
+        asyncio.set_event_loop_policy(de_antes)
+
+
+__all__ = ["AgendaDeOutroFioError", "LacoDoServico", "rodar_no_laco_do_servico"]
