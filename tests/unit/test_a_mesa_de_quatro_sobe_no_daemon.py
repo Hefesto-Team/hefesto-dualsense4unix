@@ -1,4 +1,4 @@
-"""A cena de quatro jogadores, medida no daemon: 3 no rádio + 1 no cabo, cada um com o SEU som.
+"""A cena de quatro jogadores no daemon, em cada mistura de `MISTURAS`, cada um com o SEU som.
 
 A CENA, com as palavras (10/09/2026)
 ------------------------------------------
@@ -18,7 +18,7 @@ O QUE A RÉGUA TRAVA, e cada item já foi um defeito nesta casa
 1. **os QUATRO ganham nó** — não o primário, não "o que estiver no cabo";
 2. **cada nó tem nome próprio** (`hefesto_som_<hex6>` do `uniq`): quatro
    entradas de nome igual na lista de som do usuário é o defeito de 07/09;
-3. **os três do rádio ganham UMA ponte CADA**, com o hidraw daquele controle —
+3. **cada um do rádio ganha UMA ponte**, com o hidraw daquele controle —
    uma ponte compartilhada manda o som do P2 no alto-falante do P1;
 4. **o do cabo NÃO ganha ponte de rádio**, e ainda assim tem rota;
 5. **nenhum nó nasce sumidouro**: todo `module-null-sink` publicado tem
