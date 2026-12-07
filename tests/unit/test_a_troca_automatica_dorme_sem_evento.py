@@ -141,15 +141,29 @@ async def test_sem_evento_a_janela_se_le_uma_vez_e_o_aviso_le_na_hora(
 
 
 @pytest.mark.asyncio
-async def test_o_backend_sem_aviso_segue_sondando(perfis: Path) -> None:
+@pytest.mark.parametrize("despertar", ["sem-descritor", "nulo-da-subida"])
+async def test_o_backend_sem_aviso_segue_sondando(perfis: Path, despertar: str) -> None:
+    """O backend sem descritor (o nulo da subida sem `DISPLAY`, o wlrctl, o KWin) se sonda a
+    `poll_interval_sec`. Medido em 06/12/2026 (20h31 a 20h32): o `drenar` dele diz sempre «pode
+    ter mudado», a espera voltava na hora, e o fio `hefesto-autoswitch` girou a 100 % de um núcleo
+    o minuto inteiro do nulo (45 s de CPU; no lar, 51 leituras em 3 s). MORDIDA: voltar a cada
+    `drenar` verdadeiro, com ou sem descritor, dá centenas de leituras."""
+    from hefesto_dualsense4unix.integrations.window_backends.null import NullBackend
+    from hefesto_dualsense4unix.integrations.window_detect import WindowReaderDiag
+
     assert auto.DEFAULT_POLL_INTERVAL_SEC == 2.0
-    despertar = _Despertar()
-    despertar.sem_evento = True
-    sw = _troca({"wm_class": "firefox"}, despertar, poll_interval_sec=0.1)
+    if despertar == "nulo-da-subida":
+        aviso: Any = WindowReaderDiag(NullBackend())
+    else:
+        aviso = _Despertar()
+        aviso.sem_evento = True
+        aviso.drenar = lambda: True
+    sw = _troca({"wm_class": "firefox"}, aviso, poll_interval_sec=0.1)
     sw.start()
     await asyncio.sleep(0.65)
     await _parar(sw)
-    assert len(sw.leituras) >= 5  # type: ignore[attr-defined]
+    leituras = len(sw.leituras)  # type: ignore[attr-defined]
+    assert 5 <= leituras <= 9, f"{leituras} leituras em 0,65 s sondando a cada 0,1 s"
 
 
 @pytest.mark.asyncio

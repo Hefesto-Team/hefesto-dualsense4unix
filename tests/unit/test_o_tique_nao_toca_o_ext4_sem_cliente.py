@@ -66,6 +66,7 @@ from hefesto_dualsense4unix.daemon.subsystems.eventos_do_perfil import (
     EventosDoPerfil,
 )
 from hefesto_dualsense4unix.integrations import lista_de_exclusao, virtual_pad, window_detect
+from hefesto_dualsense4unix.profiles import autoswitch as auto
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 from hefesto_dualsense4unix.profiles.manager import ligar_o_freestyle
@@ -215,7 +216,10 @@ async def test_o_tique_sem_cliente_nao_toca_arquivo_no_fio_do_laco(
 async def test_o_autoswitch_nao_toca_arquivo_no_fio_do_laco(
     monkeypatch: pytest.MonkeyPatch, cena: str,
 ) -> None:
-    """Em toda janela o tique do autoswitch só lê memória, também com o Freestyle ligado."""
+    """Em toda janela o tique do autoswitch só lê memória, também com o Freestyle ligado.
+
+    A janela de mentira não avisa: a troca se sonda, e a medida começa depois da sondagem e do
+    debounce que decidem a janela (a ativação não é o tique)."""
     monkeypatch.setattr(
         window_detect, "build_window_reader", lambda *_a, **_k: _Janela(_JANELAS[cena]))
     if cena == "jogo na lista de exclusão":
@@ -228,7 +232,8 @@ async def test_o_autoswitch_nao_toca_arquivo_no_fio_do_laco(
         if cena == "com o Freestyle":
             ligar_o_freestyle(daemon.store, True)
 
-    vistos, tiques = await _rodar(daemon, 1.0, 2.0, ao_subir=ao_subir)
+    aquecer = auto.DEFAULT_POLL_INTERVAL_SEC + auto.DEFAULT_DEBOUNCE_SEC + 0.5
+    vistos, tiques = await _rodar(daemon, aquecer, 2.0, ao_subir=ao_subir)
 
     assert vistos == []
     assert tiques > 40, f"a régua não mediu nada: {tiques:.1f} tiques por segundo"
