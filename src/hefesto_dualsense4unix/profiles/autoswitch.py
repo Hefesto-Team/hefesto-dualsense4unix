@@ -358,7 +358,8 @@ class AutoSwitcher:
         """Dorme até uma entrada do `_tick` mudar, o próximo prazo dele ou a rede.
 
         O backend que avisa a troca de janela entra pelo descritor; o aviso que não muda a janela
-        nem o título volta a dormir. O backend que não avisa se sonda a `poll_interval_sec`.
+        nem o título volta a dormir. O backend que não avisa (sem descritor, e o `drenar` dele
+        diz sempre que pode ter mudado) se sonda a `poll_interval_sec`, e nunca volta na hora.
         """
         assert self._stop_event is not None and self._acordou is not None
         legivel = asyncio.Event()
@@ -368,7 +369,7 @@ class AutoSwitcher:
             except Exception as exc:
                 logger.debug("autoswitch_despertar_falhou", err=str(exc))
                 mudou, fds = False, None
-            if mudou:
+            if mudou and fds is not None:
                 return
             espera = self.poll_interval_sec if fds is None else self.rede_sec
             if not self._ouvir_as_pastas():
