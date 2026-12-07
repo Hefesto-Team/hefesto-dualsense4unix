@@ -4481,6 +4481,44 @@ def _os_fios_da_interface_morrem_com_o_teste(
         )
 
 
+_DONO_DA_RELEITURA_DO_CADERNO = "hefesto_dualsense4unix.integrations.jogos_locais"
+_FOLGA_DA_RELEITURA_S = 5.0
+
+
+@pytest.fixture(autouse=True)
+def _a_releitura_do_caderno_morre_com_o_teste(
+    _hefesto_fake_env: None, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """A releitura de fundo do caderno das janelas que o teste disparou termina dentro dele.
+
+    Toda pergunta do serviço a `jogos_de_janela_prontos` (o tato, o ouvido, a troca automática)
+    solta a releitura num fio sem dono. Ele atravessava a fronteira do teste e publicava o
+    caderno da leitura real no módulo, por cima do que o teste seguinte tinha publicado: na
+    ordem do lote, `test_a_assinatura_roda_no_relogio_lento_e_fora_do_fio_do_laco` via a
+    resposta virar `False` no meio do segundo (07/12/2026). A espera vem antes da volta do
+    ambiente, pela mesma razão da dos fios da interface; o prazo é o teto conjunto da releitura
+    com folga, e o fio que passa dele reprova o teste com o nome dele.
+    """
+    import time
+
+    antes = set(threading.enumerate())
+    yield
+    dono = sys.modules.get(_DONO_DA_RELEITURA_DO_CADERNO)
+    if dono is None:
+        return
+    nome = dono.FIO_DA_RELEITURA
+    soltos = [f for f in threading.enumerate() if f.name == nome and f not in antes]
+    limite = time.monotonic() + dono.TETO_DA_RELEITURA_S + _FOLGA_DA_RELEITURA_S
+    for fio in soltos:
+        fio.join(max(0.0, limite - time.monotonic()))
+    if any(fio.is_alive() for fio in soltos):
+        pytest.fail(
+            f"a releitura do caderno ({nome}) segue viva depois do teste: "
+            "solte o que a prende antes de o teste acabar.",
+            pytrace=False,
+        )
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _a_tela_da_suite_e_uma_so_e_esta_ligada(
     tmp_path_factory: pytest.TempPathFactory,

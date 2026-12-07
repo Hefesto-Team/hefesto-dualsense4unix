@@ -584,6 +584,7 @@ _NOMES_DAS_JANELAS: tuple[object, list[JogoLocal], dict[str, str]] | None = None
 
 RELOGIO_DO_CADERNO_S = 5.0
 TETO_DA_RELEITURA_S = 10.0
+FIO_DA_RELEITURA = "hefesto-caderno-das-janelas"
 
 _TRAVA_DA_RELEITURA = threading.Lock()
 _relendo = False
@@ -674,7 +675,7 @@ def _pedir_a_releitura() -> None:
             return
         _relendo, _relido_em = True, agora
     threading.Thread(
-        target=_reler_em_fundo, name="hefesto-caderno-das-janelas", daemon=True
+        target=_reler_em_fundo, name=FIO_DA_RELEITURA, daemon=True
     ).start()
 
 
@@ -775,6 +776,7 @@ def frase_do_campo_do_jogo(
 
 
 __all__ = [
+    "FIO_DA_RELEITURA",
     "LANCADOR_DIRETO",
     "MSG_FORA_DA_MAQUINA",
     "MSG_NAO_RECONHECI",
