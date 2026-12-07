@@ -1724,7 +1724,6 @@ tests/unit/test_o_guarda_da_steam_so_escreve_o_que_mudou.py,2549,medido
 tests/unit/test_o_guarda_do_steam_input_escreve_o_vdf_pelo_dono.py,8589,medido
 tests/unit/test_o_guardar_do_gatilho_nao_reaplica_o_perfil_inteiro.py,474,medido
 tests/unit/test_o_hefesto_abre_na_escolha.py,1116,medido
-tests/unit/test_o_hefesto_e_para_toda_idade.py,1036,medido
 tests/unit/test_o_hefesto_e_servidor_protocolo.py,558,medido
 tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py,4943,medido
 tests/unit/test_o_hefesto_se_atualiza_inteiro.py,1851,medido

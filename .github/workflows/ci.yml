@@ -74,6 +74,12 @@ jobs:
           HEFESTO_EXIGE_BIBLIOTECA_VEDADA: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
         run: bash scripts/portoes.sh --so biblioteca-pessoal
 
+      - name: O vocabulário das extensões próprias fica fora (os termos vêm do segredo)
+        env:
+          HEFESTO_VOCABULARIO_VEDADO: ${{ secrets.HEFESTO_VOCABULARIO_VEDADO }}
+          HEFESTO_EXIGE_VOCABULARIO_VEDADO: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
+        run: bash scripts/portoes.sh --so vocabulario-vedado
+
   acentuacao:
     name: Acentuação PT-BR estrita (py${{ matrix.python }})
     runs-on: ubuntu-latest

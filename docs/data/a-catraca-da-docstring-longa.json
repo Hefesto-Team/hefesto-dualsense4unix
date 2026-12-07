@@ -1160,7 +1160,6 @@
         "unit/test_o_guarda_da_steam_so_escreve_o_que_mudou.py": 14,
         "unit/test_o_guarda_do_steam_input_escreve_o_vdf_pelo_dono.py": 15,
         "unit/test_o_guardar_do_gatilho_nao_reaplica_o_perfil_inteiro.py": 33,
-        "unit/test_o_hefesto_e_para_toda_idade.py": 12,
         "unit/test_o_hefesto_e_servidor_protocolo.py": 11,
         "unit/test_o_hefesto_se_atualiza_inteiro.py": 18,
         "unit/test_o_hub_de_sensores_nao_atravessa_o_caso.py": 20,
