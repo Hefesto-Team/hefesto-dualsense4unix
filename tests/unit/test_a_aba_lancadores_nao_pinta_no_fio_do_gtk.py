@@ -31,6 +31,18 @@ from tests.unit.test_o_pacote_de_toda_aba_se_monta_fora_do_fio_do_gtk import (
 MOD = "toque"
 TETO_S = 0.02
 PRESO_S = 1.0
+TETO_DO_TIQUE_S = 0.1
+"""Os tetos contam o relógio do fio de quem lê (thread_time): a parede cresce com a vez na fila do
+núcleo (260 ms no tique da 07 com 16 laços nice 19 no mesmo núcleo, 06/12/2026). A espera pelo
+serviço ou pelo registro não gasta processador: a parede fica contra a trava, abaixo de 1 s."""
+TETO_DA_TRAVA_S = PRESO_S / 2
+
+
+def _medir(fazer: Any) -> tuple[float, float]:
+    """`(processador do fio, parede)` de `fazer()`."""
+    t0, gasto0 = time.perf_counter(), time.thread_time()
+    fazer()
+    return time.thread_time() - gasto0, time.perf_counter() - t0
 
 
 class _PontePresa:
@@ -67,10 +79,9 @@ def test_o_que_o_tique_le_da_extensao_nao_espera_o_servico() -> None:
         for nome, ler in (("esperando", lambda: viva.esperando(MOD, None)),
                           ("modo_de", lambda: viva.modo_de(MOD)),
                           ("ao_vivo", lambda: viva.ao_vivo(MOD))):
-            t0 = time.perf_counter()
-            ler()
-            gasto = time.perf_counter() - t0
-            assert gasto < TETO_S, f"`{nome}` esperou o serviço: {gasto * 1000:.0f} ms"
+            gasto, parede = _medir(ler)
+            assert gasto < TETO_S, f"`{nome}` gastou {gasto * 1000:.0f} ms no fio"
+            assert parede < TETO_DA_TRAVA_S, f"`{nome}` esperou o serviço: {parede * 1000:.0f} ms"
         assert viva.esperando(MOD, None) == frozenset({("acender", "")})
         assert viva.ao_vivo(MOD).valor == 0.5
     finally:
@@ -110,10 +121,9 @@ def test_o_registro_lento_nao_prende_o_tique_e_o_diario_diz_a_etapa(
     try:
         piloto = _piloto(monkeypatch, da_07)  # type: ignore[arg-type]
         piloto.pagina = "07-lancadores.html"
-        t0 = time.perf_counter()
-        _tique(piloto)
-        gasto = time.perf_counter() - t0
-        assert gasto < 0.1, f"o tique da 07 esperou o registro: {gasto * 1000:.0f} ms"
+        gasto, parede = _medir(lambda: _tique(piloto))
+        assert gasto < TETO_DO_TIQUE_S, f"o tique da 07 gastou {gasto * 1000:.0f} ms no fio"
+        assert parede < TETO_DA_TRAVA_S, f"o tique da 07 esperou o registro: {parede * 1000:.0f} ms"
         _esperar_a_montagem(piloto)
     finally:
         fios.ligar_a_janela(False)
