@@ -20,7 +20,7 @@ from hefesto_dualsense4unix.mods.manifesto import Manifesto
 
 TIPOS = ["Vibração", "Resistência", "Arco", "Vibração por posição"]
 ESTILOS = ("terror", "geral")
-JOGO = "steam_app_1912410"
+JOGO = "steam_app_9912410"
 
 
 def _herda(lado: str, cru: bool = True) -> dict[str, dict[str, str | bool]]:

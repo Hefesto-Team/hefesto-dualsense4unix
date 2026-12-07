@@ -49,7 +49,7 @@ def casa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[SimpleName
     """Uma `steamapps` de mentira, o dono do evento armado em pastas de mentira e as contas."""
     steamapps = tmp_path / "Steam" / "steamapps"
     steamapps.mkdir(parents=True)
-    _manifesto(steamapps, 10)
+    _manifesto(steamapps, 9900010)
     lancadores = tmp_path / "heroic" / "store_cache"
     lancadores.mkdir(parents=True)
     contas = {"steam": 0, "lancadores": 0}
@@ -100,9 +100,9 @@ def semeadura(casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> SimpleN
 def test_o_manifesto_regravado_nao_muda_a_assinatura(casa: SimpleNamespace) -> None:
     antes = jogos_locais.assinatura_da_biblioteca()
     for _ in range(10):
-        _regravar(casa.steamapps, 10)
+        _regravar(casa.steamapps, 9900010)
         assert jogos_locais.assinatura_da_biblioteca() == antes
-    _manifesto(casa.steamapps, 20)
+    _manifesto(casa.steamapps, 9900020)
     assert jogos_locais.assinatura_da_biblioteca() != antes
 
 
@@ -112,12 +112,12 @@ def test_o_manifesto_regravado_nao_semeia_e_o_jogo_novo_semeia_uma_vez(
     loader._talvez_semear_jogos()
     assert semeadura.semeou == [1], "a subida do serviço não semeou"
     for _ in range(10):
-        _regravar(casa.steamapps, 10)
+        _regravar(casa.steamapps, 9900010)
         loader._talvez_semear_jogos()
         semeadura.relogio.agora += loader.SOSSEGO_DA_BIBLIOTECA_S + 1
         loader._talvez_semear_jogos()
     assert semeadura.semeou == [1], f"{len(semeadura.semeou) - 1} semeaduras sem jogo novo"
-    _manifesto(casa.steamapps, 20)
+    _manifesto(casa.steamapps, 9900020)
     loader._talvez_semear_jogos()
     assert loader.prazo_da_semeadura() == semeadura.relogio.agora + loader.SOSSEGO_DA_BIBLIOTECA_S
     semeadura.relogio.agora += loader.SOSSEGO_DA_BIBLIOTECA_S - 1
@@ -139,18 +139,18 @@ def test_o_inotify_conta_so_o_manifesto_que_entra_ou_sai(casa: SimpleNamespace) 
         temporario.write_text("x")
         temporario.unlink()
         for _ in range(5):
-            _regravar(casa.steamapps, 10)
+            _regravar(casa.steamapps, 9900010)
         jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 1, "o temporário ou o manifesto regravado recalculou"
         assert acordou == [], "o temporário ou o manifesto regravado acordou quem ouve"
         (casa.steamapps / "common").mkdir()
         jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 1, "a subpasta nova recalculou"
-        _manifesto(casa.steamapps, 30)
+        _manifesto(casa.steamapps, 9900030)
         assinatura = jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 2
         assert acordou, "o jogo novo não acordou quem ouve"
-        assert "appmanifest_30.acf" in assinatura[0][0][1]
+        assert "appmanifest_9900030.acf" in assinatura[0][0][1]
         (casa.steamapps / "libraryfolders.vdf").write_text('"libraryfolders"\n{\n}\n')
         jd.assinatura_das_bibliotecas()
         assert casa.contas["steam"] == 3, "a lista das bibliotecas regravada não recalculou"
@@ -161,8 +161,8 @@ def test_o_inotify_conta_so_o_manifesto_que_entra_ou_sai(casa: SimpleNamespace) 
 def test_o_vigia_do_padrao_le_a_assinatura_guardada(
     casa: SimpleNamespace, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    manifesto = casa.steamapps / "appmanifest_40.acf"
-    _manifesto(casa.steamapps, 40)
+    manifesto = casa.steamapps / "appmanifest_9900040.acf"
+    _manifesto(casa.steamapps, 9900040)
     monkeypatch.setattr(jd, "foto_do_catalogo", lambda: None)
     monkeypatch.setattr(jd, "fora_do_disco", lambda alvo, foto, janela: [] if manifesto.exists()
                         else alvo)
@@ -196,10 +196,10 @@ def test_a_biblioteca_que_aparece_depois_muda_a_assinatura(
     jd.assinatura_das_bibliotecas()
     assert casa.contas["steam"] == 1
     disco.mkdir(parents=True)
-    _manifesto(disco, 50)
+    _manifesto(disco, 9900050)
     depois = jd.assinatura_das_bibliotecas()
     assert depois != antes
-    _manifesto(disco, 60)
+    _manifesto(disco, 9900060)
     assert jd.assinatura_das_bibliotecas() != depois, "a pasta nova não ficou sob o olhar"
 
 

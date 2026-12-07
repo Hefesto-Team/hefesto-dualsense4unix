@@ -29,7 +29,7 @@ from tests.unit.test_o_diario_da_modificacao_tem_teto_enquanto_roda import (  # 
 )
 from tests.unit.test_o_kit_de_quem_faz_extensao import kit
 
-JOGO = "steam_app_10"
+JOGO = "steam_app_9900010"
 ID = "forca-kit"
 
 
