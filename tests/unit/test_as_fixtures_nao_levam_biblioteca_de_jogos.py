@@ -87,11 +87,15 @@ def test_nenhum_appid_real_nos_testes() -> None:
             texto = arquivo.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        for numero_da_linha, linha in enumerate(texto.splitlines(), start=1):
-            violacoes.extend(
-                f"{arquivo.relative_to(_TESTES)}:{numero_da_linha}"
-                for achado in R.APPID_NO_TESTE.finditer(linha)
-                if not R.appid_de_teste(achado.group(1)))
+        linhas = {
+            numero_da_linha
+            for numero_da_linha, linha in enumerate(texto.splitlines(), start=1)
+            for achado in R.APPID_NO_TESTE.finditer(linha)
+            if not R.appid_de_teste(achado.group(1))}
+        if arquivo.suffix == ".py":
+            linhas.update(n for n, valor in R.appids_inteiros(texto)
+                          if not R.appid_de_teste(str(valor)))
+        violacoes.extend(f"{arquivo.relative_to(_TESTES)}:{n}" for n in sorted(linhas))
     assert violacoes == [], (
         f"{len(violacoes)} appid(s) de jogo de verdade nos testes — a Steam numera os apps de "
         "dez em dez, e o teste do comportamento por número de jogo usa a faixa fictícia "
