@@ -174,8 +174,15 @@ def _daemon(*, com_perfil: bool) -> Daemon:
 async def _rodar(
     daemon: Daemon, aquecer_s: float, medir_s: float, ao_subir: Callable[[], None] = lambda: None,
 ) -> tuple[list[str], float]:
-    """O `Daemon.run` por `medir_s`, depois de subir: o que o fio do laço tocou e os tiques/s."""
+    """O `Daemon.run` por `medir_s`, depois de subir: o que o fio do laço tocou e os tiques/s.
+
+    O aquecer conta do fim da subida, e não do `run()`: a primeira subida fria do processo leva
+    segundos na máquina carregada, e o que a subida lê não é o tique."""
     tarefa = asyncio.create_task(daemon.run())
+    prazo = time.monotonic() + 60.0
+    while daemon._reconnect_task is None and not tarefa.done() and time.monotonic() < prazo:
+        await asyncio.sleep(0.01)
+    assert daemon._reconnect_task is not None, "o run() não chegou ao fim da subida"
     await asyncio.sleep(aquecer_s)
     ao_subir()
     _ESPIA.vistos = []
