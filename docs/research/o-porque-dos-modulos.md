@@ -2807,6 +2807,13 @@ volta pede leitura já (`ler_ja`). Antes/depois, CPU em 60 s: 04 5,07/3,19 s; 05
 03 5,73/5,54, 08 6,31/6,03); leituras por minuto nas outras, ~580 para ~69; tique mediano dessas,
 ~1 ms para 0,1 a 0,5 ms. Total das nove abas: 52,4 s para 41,4 s. A janela escondida segue
 lendo de segundo em segundo, como antes: a régua do controle que sai escondido depende disso.
+NOTA DATADA (06/12/2026, O-ESTADO-QUE-A-ABA-PEDE-01, parte D): o tique anda pelo evento (cada
+geração nova do leitor, a carga pronta, o gesto que voltou e a pintura que voltou com tique
+pulado); o relógio do tique passa de `TIQUE_MS` a `TIQUE_MS * TIQUES_DO_TIQUE_LENTO` (1 s) e é só a
+rede, menos para os instrumentos que contam tiques (`ms_do_relogio_do_tique`). A aba viva lê a cada
+tique nominal e monta a cada estado novo; a régua mede as leituras por tique nominal, com a 03 de
+analógicos andando. Com o estado imóvel, a fase à vista das réguas da janela aberta conta passos
+do roteiro, e não tiques.
 ~~~~
 
 ## test_o_prazo_vencido_nao_diz_desligado

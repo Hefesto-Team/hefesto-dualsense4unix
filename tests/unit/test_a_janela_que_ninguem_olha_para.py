@@ -112,7 +112,8 @@ def test_o_tique_da_janela_parada_se_desarma_e_o_foco_o_rearma(sem_largada: list
     piloto = _piloto(leitor)
     hv._armar_o_tique(piloto)
     hv._armar_o_tique(piloto)
-    assert [ms for ms, _ in piloto.agendados] == [hv.TIQUE_MS], "o tique se armou duas vezes"
+    assert [ms for ms, _ in piloto.agendados] == [hv.ms_do_relogio_do_tique(piloto)], (
+        "o tique se armou duas vezes")
     _foco(piloto, False)
     piloto._repouso_pintado = True
     assert piloto._tique_do_relogio() is False, "o tique da janela parada seguiu armado"
