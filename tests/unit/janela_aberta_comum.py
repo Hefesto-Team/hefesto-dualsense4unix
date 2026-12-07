@@ -454,13 +454,25 @@ def _teto_da_espera_s(fora: Any = None) -> float:
     return VEZES_O_NOMINAL * _nominal_s(TIQUES_POR_FASE, fora)
 
 
+def _pinturas_voltaram(fora: Any, de: float, teto_s: float, quantas: int = 1) -> bool:
+    """`quantas` pinturas mandadas desde `de` voltaram, ou a fase bateu o teto (e a régua reprova).
+
+    Na cadência acelerada 40 tiques são 0,4 s, e com a máquina cheia a ida e a volta do WebKit
+    passam disso (06/12/2026, 4 laços no núcleo: «40 de 40 tiques pulados por voo»). Pular o
+    tique com a pintura no ar é o produto certo: a fase espera as voltas que a régua cobra."""
+    voltaram = sum(1 for envio, volta in fora.voos if envio >= de and volta is not None)
+    return voltaram >= quantas or time.monotonic() - de >= teto_s
+
+
 def _roteiro_esconde_e_volta(fora: Any, piloto: Any, _t: float) -> bool:
-    """40 tiques à vista, 40 escondida, 40 de volta — contados."""
+    """40 tiques à vista, 40 escondida, 40 de volta — contados, e as fases à vista com a volta
+    de uma pintura."""
     marcos = fora.marcos
     quantos = TIQUES_POR_FASE
     teto = _teto_da_fase_s(fora, quantos)
     if "esconde" not in marcos:
-        if not _fase(fora, "à vista", fora.comeco, quantos, teto):
+        if not (_fase(fora, "à vista", fora.comeco, quantos, teto)
+                and _pinturas_voltaram(fora, fora.comeco, teto)):
             return True
         marcos["esconde"] = time.monotonic()
         piloto.tela.janela.hide()
@@ -481,7 +493,9 @@ def _roteiro_esconde_e_volta(fora: Any, piloto: Any, _t: float) -> bool:
         if piloto._escondida or "escondeu" not in marcos:
             return bool(time.monotonic() - marcos["mostra"] < _teto_da_espera_s(fora))
         marcos["voltou"] = time.monotonic()
-    return not _fase(fora, "de volta", _janela_escondida(fora)[1], quantos, teto)
+    de_volta = _janela_escondida(fora)[1]
+    return not (_fase(fora, "de volta", de_volta, quantos, teto)
+                and _pinturas_voltaram(fora, de_volta, teto))
 
 
 def _mostrar(fora: Any, piloto: Any) -> bool:
@@ -513,11 +527,6 @@ def _entre(fora: Any, de: float, ate: float) -> list[Any]:
 def _passos_entre(fora: Any, de: float, ate: float) -> list[Any]:
     """O que o roteiro anotou a cada passo em `[de, ate]`: anda com a janela parada."""
     return [x for x in fora.no_passo if de <= x.t <= ate]
-
-
-def _os_primeiros(fora: Any, de: float, quantos: int) -> list[Any]:
-    """Os `quantos` primeiros tiques desde `de`: a fase que a régua cobra."""
-    return [x for x in fora.ticks if x.t >= de][:quantos]
 
 
 def _a_escondida_nao_trabalha(fora: Any) -> None:
@@ -672,7 +681,7 @@ def _a_aba_quieta_nao_e_muda(fora: Any) -> None:
     de_volta = _janela_escondida(fora)[1]
     depois = next((x.produtivos for x in reversed(fora.ticks) if x.t < de_volta), 0)
     fases = (("à vista", _entre(fora, fora.comeco, fora.marcos["esconde"]), antes),
-             ("de volta", _os_primeiros(fora, de_volta, TIQUES_POR_FASE), depois))
+             ("de volta", [x for x in fora.ticks if x.t >= de_volta], depois))
     for nome, ticks, base in fases:
         for inicio, tamanho, volta, ultimo in _sequencias_no_ar(fora, ticks):
             onde_ = (f"{fora.pagina} ({fora.n} controle(s)), fase {nome}: {tamanho} tique(s) "
@@ -694,8 +703,9 @@ def _roteiro_so_o_giro(fora: Any, _piloto: Any, _t: float) -> bool:
         if _fase(fora, "aquecendo", fora.comeco, 15, _teto_da_fase_s(fora, 15)):
             fora.marcos["medindo"] = time.monotonic()
         return True
-    return not _fase(fora, "giro", fora.marcos["medindo"], TIQUES_POR_FASE,
-                     _teto_da_fase_s(fora, TIQUES_POR_FASE))
+    teto = _teto_da_fase_s(fora, TIQUES_POR_FASE)
+    return not (_fase(fora, "giro", fora.marcos["medindo"], TIQUES_POR_FASE, teto)
+                and _pinturas_voltaram(fora, fora.marcos["medindo"], teto, quantas=2))
 
 
 def _o_giro_que_mudou_pintou(fora: Any, de: float, ate: float) -> int:
@@ -721,14 +731,14 @@ def _so_o_giro_vai(fora: Any) -> None:
     """Todo giro novo pinta, e toda pintura que não é inteira leva só as chaves do giroscópio."""
     _sem_fome(fora, "aquecendo", "giro")
     de = fora.marcos["medindo"]
-    ate = _os_primeiros(fora, de, TIQUES_POR_FASE)[-1].t
+    ate = [x for x in fora.ticks if x.t >= de][-1].t
     pinturas = [c for t, c, _ in fora.pinturas if de <= t <= ate]
     mudaram = _o_giro_que_mudou_pintou(fora, de, ate)
     assert mudaram, "nenhum tique livre viu o giro mudar: a régua não provou nada"
     assert any(not _inteira(c) for c in pinturas), (
         f"{len(pinturas)} pintura(s), todas inteiras: a diferença do giro nunca saiu sozinha")
     inteiras = [c for c in pinturas if _inteira(c)]
-    assert len(inteiras) <= 5, f"{len(inteiras)} cargas inteiras em 40 tiques"
+    assert len(inteiras) <= 5, f"{len(inteiras)} cargas inteiras na fase do giro"
     outras: set[str] = set()
     for c in pinturas:
         if _inteira(c):
