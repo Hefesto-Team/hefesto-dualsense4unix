@@ -10,12 +10,12 @@ from hefesto_dualsense4unix.interface.pacotes import a08_conexoes
 from hefesto_dualsense4unix.mods import porta
 
 CONEXOES = "conexoes"  # (noqa-acento)
-LIGUE = "Ligue o adaptador USB da Pareado"
+LIGUE = "Ligue o adaptador USB do Pareado"
 SEM_PERMISSAO = "O adaptador USB está sem permissão"
 
 
 def _estado(estado: str, motivo: str) -> dict[str, Any]:
-    return porta.estado_dos_acessorios("servidor", {
+    return porta.estado_dos_acessorios("pareado", {
         "ligado": True,
         "nivel": 0,
         "aparelhos": [],

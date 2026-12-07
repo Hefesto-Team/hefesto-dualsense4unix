@@ -83,7 +83,7 @@ def test_a_pilha_nativa_sai_mesmo_com_o_stderr_desviado(tmp_path: Path) -> None:
 
 
 def test_o_arquivo_do_webkit_morre_sozinho_e_diz_onde(tmp_path: Path) -> None:
-    """A suíte de aparelho: um arquivo comum, dois do WebKit que morrem (um no"""
+    """A suíte de mentira: um arquivo comum, dois do WebKit que morrem (um no"""
     _compilada(tmp_path)
     raiz = tmp_path / "arvore"
     for pasta in ("scripts", "tests/unit", "src/pacote4unix"):

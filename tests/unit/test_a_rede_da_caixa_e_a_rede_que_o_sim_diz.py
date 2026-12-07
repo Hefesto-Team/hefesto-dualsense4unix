@@ -1,8 +1,8 @@
 """A rede da caixa e a rede que o «sim» diz (A-REDE-DA-CAIXA-E-A-REDE-QUE-O-SIM-DIZ-01).
 
 Sem o ``pasta``, a caixa com rede fica no espaço de rede da casa: o jogo alcança a ponte que a
-extensão abre no ``127.0.0.1`` (o Game Mode da Pareado em 20010 e 30010), e a extensão alcança o app
-que a pessoa abriu na máquina (o Servidor Central em 12345). Com ele, só pelas ``portas`` declaradas
+extensão abre no ``127.0.0.1`` (o Game Mode do Pareado em 20010 e 30010), e a extensão alcança o
+app aberto na máquina (o servidor de aparelhos em 12345). Com ele, só pelas ``portas`` declaradas
 (test_a_caixa_com_rede_abre_so_as_portas_declaradas). A frase da rede diz o que o «sim» abre.
 """
 from __future__ import annotations

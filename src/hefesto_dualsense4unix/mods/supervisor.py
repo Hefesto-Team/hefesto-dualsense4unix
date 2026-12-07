@@ -61,6 +61,7 @@ from hefesto_dualsense4unix.mods.leitura_da_caixa import abrir_o_no_sem_seguir, 
 from hefesto_dualsense4unix.mods.manifesto import (
     Manifesto,
     ManifestoRecusadoError,
+    estilos_pedidos,
     ler_manifesto,
     o_que_a_permissao_deixa,
     passa_pela_porta,
@@ -2122,7 +2123,7 @@ class Supervisor:
         return (st.st_mtime_ns, st.st_ino)
 
     async def reconciliar(self) -> None:
-        """Lê o registro e põe os processos de acordo com ele."""
+        """Lê o registro, traz os estilos das extensões e põe os processos de acordo com ele."""
         self._marca_do_registro = self._marca()
         try:
             registro = ler_registro(self.lugares.registro)
@@ -2148,6 +2149,7 @@ class Supervisor:
                     self._registro_lido = {}
                     return
         antes, self._registro_lido = self._registro_lido, registro
+        estilos_pedidos(self.lugares)
         for mod_id, entrada in registro.items():
             parada = self._vigiadas.get(mod_id)
             if parada is not None and parada.na_espera_longa and antes.get(mod_id) != entrada:

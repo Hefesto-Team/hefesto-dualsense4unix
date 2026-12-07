@@ -6,8 +6,8 @@ import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any, NamedTuple
 
+from hefesto_dualsense4unix.core import acessivel, ativacao_de_botao, filtro_de_botao
 from hefesto_dualsense4unix.core import acoes_de_botao as acoes
-from hefesto_dualsense4unix.core import ativacao_de_botao, filtro_de_botao, acessivel
 from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 if TYPE_CHECKING:
@@ -97,8 +97,8 @@ def soltar_os_virtuais_do_desktop(daemon: Any) -> None:
     """Solta toda tecla e todo clique que o mouse e o teclado do desktop seguram. Nunca levanta.
 
     Um dono só da borda em que o laço deixa de alimentá-los: a queda do controle, a pausa,
-    o Modo Nativo, a emulação suspensa, o pad virtual que assume e o pedido de uma mão. O modo
-    do botão do computador se esquece aqui, e o clique escolhido solta.
+    o Modo Nativo, a emulação suspensa, o pad virtual que assume e o pedido do Modo acessível. O
+    modo do botão do computador se esquece aqui, e o clique escolhido solta.
     """
     store = getattr(daemon, "store", None)
     ativacao_de_botao.esquecer(store, espaco=ESPACO_DO_COMPUTADOR)
@@ -241,7 +241,7 @@ def botoes_com_os_gatilhos(botoes: frozenset[str], l2: int, r2: int) -> frozense
 
 
 ESPACO_DO_COMPUTADOR = "tabela"
-ESPACO_DO_MOTOR = "acessivel"
+ESPACO_DO_MOTOR = "acessivel"  # (noqa-acento)
 
 
 class Mao(NamedTuple):
@@ -536,7 +536,7 @@ class TabelaNoJogo:
         return acoes.direcoes_apertadas(self._teclas_dos_analogicos, [m.eixos for m in maos])
 
 
-class MotorDeAcessivel(TabelaNoJogo):
+class MotorAcessivel(TabelaNoJogo):
     """A :class:`TabelaNoJogo` com a tabela do pedido, de P1 a P4: o estado é de cada controle e
     a batida é uma só, no maior ritmo. A rolagem alternada é de todos; o acorde de um controle a
     inverte só para o analógico dele, enquanto dura."""
@@ -616,7 +616,8 @@ class MotorDeAcessivel(TabelaNoJogo):
         if auto is not None:
             curso = {"l2": l2, "r2": r2}.get(auto.botao)
             self._cursos[uniq] = (
-                curso if curso is not None else acessivel.CURSO_CHEIO if auto.botao in botoes else 0)
+                curso if curso is not None
+                else acessivel.CURSO_CHEIO if auto.botao in botoes else 0)
         return botoes - fora, 0 if "l2" in fora else l2, 0 if "r2" in fora else r2
 
     def _depois_do_modo(
@@ -647,8 +648,8 @@ def _o_modo_cala(daemon: Any) -> bool:
     return not o_hefesto_fala_no_modo(modo_do_servico(daemon))
 
 
-class ServicoDeAcessivel:
-    """O que a porta das extensões pergunta ao serviço antes de guardar o pedido de uma mão."""
+class ServicoAcessivel:
+    """O que a porta das extensões pergunta ao serviço antes de guardar o pedido acessível."""
 
     def __init__(self, daemon: Any) -> None:
         self._daemon = daemon
@@ -663,7 +664,7 @@ class ServicoDeAcessivel:
         return int(self._daemon.config.mouse_scroll_speed)
 
     def publicar(self, uniq: str | None = None) -> dict[str, Any] | None:
-        """O ``valendo`` e o ``estado`` do pedido que vale, pela função única do ``acessivel``."""
+        """O ``valendo`` e o ``estado`` do pedido que vale, pela função única do Modo acessível."""
         return acessivel.ACESSIVEL.publicar(self.velocidade(), self.rolagem(), uniq)
 
     def modo(self) -> str:
@@ -672,27 +673,27 @@ class ServicoDeAcessivel:
     def abrir(self, pedido: acessivel.Pedido) -> bool:
         """Abre o par de ``pedido`` (o que existe troca); ``False`` sem par; suspenso, só aceita."""
         daemon = self._daemon
-        if getattr(daemon, "_acessivel_suspensa", False):
+        if getattr(daemon, "_acessivel_suspenso", False):
             return True
-        anterior: Any = getattr(daemon, "_motor_de_acessivel", None)
+        anterior: Any = getattr(daemon, "_motor_acessivel", None)
         novo = anterior is None
-        motor: MotorDeAcessivel = MotorDeAcessivel(pedido) if novo else anterior
+        motor: MotorAcessivel = MotorAcessivel(pedido) if novo else anterior
         if not novo:
             motor.trocar(pedido)
         if not motor.abrir(daemon):
-            daemon._motor_de_acessivel = None
+            daemon._motor_acessivel = None
             return False
-        daemon._motor_de_acessivel = motor
+        daemon._motor_acessivel = motor
         if novo:
             logger.info("acessivel_ligou", mao=pedido.mao)
         return True
 
 
-def atender_a_acessivel(daemon: Any, pronto: bool) -> None:
-    """No começo do tique: o laço atende ao pedido de uma mão fora da pausa, da carência e da
+def atender_ao_acessivel(daemon: Any, pronto: bool) -> None:
+    """No começo do tique: o laço atende ao pedido do Modo acessível fora da pausa, da carência e da
     suspensão do usuário (que o guarda), e o Modo Nativo ou o Steam Input derrubam o que valia."""
     mesa = acessivel.ACESSIVEL
-    mesa.atender(pronto and not getattr(daemon, "_acessivel_suspensa", False))
+    mesa.atender(pronto and not getattr(daemon, "_acessivel_suspenso", False))
     if mesa.dono() is not None and _o_modo_cala(daemon):
         mesa.soltar(motivo=acessivel.SOLTOU_PELO_MODO)
 
@@ -702,11 +703,11 @@ def _mover_o_motor(
 ) -> bool:
     """O motor no tique, ``True`` com pedido valendo; sem pedido fecha o par, sem leitura solta."""
     pedido = acessivel.ACESSIVEL.vale()
-    motor = getattr(daemon, "_motor_de_acessivel", None)
+    motor = getattr(daemon, "_motor_acessivel", None)
     if pedido is None:
         if motor is not None:
             motor.fechar()
-            daemon._motor_de_acessivel = None
+            daemon._motor_acessivel = None
             logger.info("acessivel_soltou", motivo=acessivel.ACESSIVEL.motivo())
         return False
     if state is None:
@@ -714,9 +715,9 @@ def _mover_o_motor(
             motor.soltar()
         return False
     if motor is None or motor.pedido is not pedido:
-        if not ServicoDeAcessivel(daemon).abrir(pedido):
+        if not ServicoAcessivel(daemon).abrir(pedido):
             return True
-        motor = daemon._motor_de_acessivel
+        motor = daemon._motor_acessivel
     motor.tick(daemon, state, botoes, gatilhos)
     return True
 
@@ -1041,14 +1042,15 @@ def despachar_no_jogo(
     A tabela ligada age e o teclado do desktop não despacha junto; sem tabela, «Só dentro do
     jogo» e «Sempre» o despacham. Sair do jogo solta tudo. A supressão que o USUÁRIO ligou (a do
     perfil não) cala os dois e deixa passar só :func:`so_a_saida_do_modo_jogo`, de todo controle.
-    Com o pedido de uma mão valendo só o motor age (``gatilhos``: os do primeiro sem o gesto do PS).
+    Com o pedido do Modo acessível valendo só o motor age (``gatilhos``: os do primeiro sem o
+    gesto do PS).
     """
-    com_acessivel = _mover_o_motor(daemon, state, emu_buttons, gatilhos)
+    com_o_acessivel = _mover_o_motor(daemon, state, emu_buttons, gatilhos)
     if no_jogo:
         _soltar_o_travado(getattr(daemon, "_mouse_device", None))
         soltar_as_teclas_do_analogico(daemon)
-    suspenso = no_jogo and not com_acessivel and _suspenso_pelo_usuario(daemon)
-    if suspenso or com_acessivel:
+    suspenso = no_jogo and not com_o_acessivel and _suspenso_pelo_usuario(daemon)
+    if suspenso or com_o_acessivel:
         no_jogo = False
     tabela = getattr(daemon, "_tabela_no_jogo", None)
     so_dentro = bool(getattr(daemon, "_teclado_so_no_jogo", False)) or bool(
@@ -1178,9 +1180,9 @@ def discard_touchpad_motion(daemon: DaemonProtocol) -> None:
 
 
 __all__ = [
-    "MotorDeAcessivel",
-    "ServicoDeAcessivel",
-    "atender_a_acessivel",
+    "MotorAcessivel",
+    "ServicoAcessivel",
+    "atender_ao_acessivel",
     "discard_touchpad_motion",
     "dispatch_mouse",
     "dispatch_touchpad_no_desktop",

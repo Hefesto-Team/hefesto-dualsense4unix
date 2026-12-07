@@ -1,7 +1,7 @@
 """Toda escolha da janela da extensão vale na hora e fica gravada.
 
 A-ESCOLHA-DA-JANELA-DA-EXTENSAO-GRAVA-NA-HORA-01 (28/10/2026). Medido no ``interface.log``: a janela
-da Pareado mostrava o Touchpad, o Sacudir e o Inclinar em «Direto» e a barra «Força» dos toques
+do Pareado mostrava o Touchpad, o Sacudir e o Inclinar em «Direto» e a barra «Força» dos toques
 mais baixa, e o ``opcoes.json`` seguia com «Nenhum» e 100: a escolha ia ao rascunho e esperava um
 Guardar que ninguém apertava. Agora cada gesto de escolha grava na hora, e a régua percorre todo
 controle que a janela desenha, de todo tipo, nas abas todas, inclusive o que só aparece quando
@@ -51,9 +51,9 @@ SUAVE = {"escolhas": ["Nenhum", "Direto", "Suave"]}
 OPCOES = [
     _opcao("ligar", "Ligar", "ligado", "Aparelhos", True),
     _opcao("servidor", "Servidor", "escolha", "Ligação", "Adaptador USB",
-           escolhas=["Adaptador USB", "Servidor Central"]),
+           escolhas=["Adaptador USB", "servidor de aparelhos"]),
     _opcao("endereco", "Endereço", "endereco", "Ligação", "127.0.0.1:12345",
-           aparece_com={"servidor": "Servidor Central"}),
+           aparece_com={"servidor": "servidor de aparelhos"}),
     _opcao("toques", "Toque de cada botão", "por_botao", "Toques", {"cross": "Pulso"},
            botoes=["cross", "circle"], formas=FORMAS),
     _opcao("touchpad", "Touchpad", "escolha", "Toques", "Nenhum", **SUAVE),

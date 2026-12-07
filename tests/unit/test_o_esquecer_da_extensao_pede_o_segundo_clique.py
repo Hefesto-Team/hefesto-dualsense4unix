@@ -44,7 +44,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 ESQUECER = {"id": "esquecer", "rotulo": "Esquecer", "icone": "esquecer"}
@@ -53,7 +53,7 @@ ACAO = "mods.acao"
 
 
 def _pecas(onde: str) -> dict[str, Any]:
-    pecas = pecas_da_pareado()
+    pecas = pecas_do_pareado()
     geridos = pecas["aparelhos_acoes"]
     geridos = {**geridos, "acoes": [*geridos["acoes"], ESQUECER]}  # (noqa-acento)
     if onde == "coluna":
@@ -175,8 +175,8 @@ _ABRIR = """(function(endereco, h){
 })(%s, %s)"""
 _PINTAR = "(function(b){ window.__hef.pintar({blocos: b}); return 'ok'; })(%s)"
 _LER = """(function(){
-  const b = document.querySelector('[data-v="servidor:esquecer:ap-1"]');
-  const outro = document.querySelector('[data-v="servidor:esquecer:ap-2"]');
+  const b = document.querySelector('[data-v="pareado:esquecer:ap-1"]');
+  const outro = document.querySelector('[data-v="pareado:esquecer:ap-2"]');
   const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
   return JSON.stringify({texto: b.textContent.trim(), outro: outro.textContent.trim(),
     cor: getComputedStyle(b).color, borda: getComputedStyle(b).borderColor,

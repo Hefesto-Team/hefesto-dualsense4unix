@@ -23,7 +23,7 @@ comparação — `test_metodo_novo_no_dispatcher_faz_o_check_reprovar`,
 `test_documentar_o_metodo_na_prosa_muda_a_coluna_de_contrato` —, todos com
 `saiu 0`. Cura devolvida, os oito verdes.
 
-A árvore de aparelho tem a mesma FORMA da real (um `_handlers` num
+A árvore de mentira tem a mesma FORMA da real (um `_handlers` num
 `__post_init__`, um mixin com `async def _handle_*`, um documento com os
 marcadores) e não a real por um motivo: o número da árvore real muda a cada
 método novo, e um teste que o fixasse mediria a data da última leva.
@@ -81,7 +81,7 @@ O `profile.switch` troca o perfil ativo, e é o único com contrato em prosa aqu
 
 @pytest.fixture
 def arvore(tmp_path: Path) -> Path:
-    """Árvore de aparelho, já com o bloco recém-gerado."""
+    """Árvore de mentira, já com o bloco recém-gerado."""
     (tmp_path / "scripts").mkdir()
     daemon = tmp_path / "src" / "hefesto_dualsense4unix" / "daemon"
     daemon.mkdir(parents=True)

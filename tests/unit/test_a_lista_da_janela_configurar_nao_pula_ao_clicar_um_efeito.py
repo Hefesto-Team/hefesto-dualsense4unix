@@ -25,7 +25,7 @@ from tests.unit.test_a_janela_da_extensao_age_e_gere_os_aparelhos import (  # no
     janela,
 )
 
-MOD = "servidor"
+MOD = "pareado"
 BOTOES = ["cross", "circle", "square", "triangle", "l1", "r1", "l3", "r3", "dpad_up",
           "dpad_down", "dpad_left", "dpad_right", "options", "create", "touchpad_left_press",
           "touchpad_middle_press", "touchpad_right_press"]
@@ -48,8 +48,8 @@ def _chave(id_: str, rotulo: str, grupo: str) -> dict[str, Any]:
             "padrao": True, "grupo": grupo}  # (noqa-acento)
 
 
-def pecas_da_pareado() -> dict[str, Any]:
-    """A forma do manifesto da Pareado: três grupos de opções, as ações, os aparelhos e o livre."""
+def pecas_do_pareado() -> dict[str, Any]:
+    """A forma do manifesto do Pareado: três grupos de opções, as ações, os aparelhos e o livre."""
     escolha = {"tipo": "escolha", "escolhas": ["Nenhum", "Direto", "Suave"],
                "padrao": "Nenhum", "grupo": "Toques"}  # (noqa-acento)
     por_botao = {"id": "toques_dos_botoes", "rotulo": "Botões", "tipo": "por_botao",
@@ -63,10 +63,10 @@ def pecas_da_pareado() -> dict[str, Any]:
         _deslizante("cena_do_jogo", "Cena do jogo (%)", "Força"),
         _deslizante("teto", "Teto (%)", "Força"),
         _chave("vibrar_os_controles", "Vibrar os controles", "Força"),
-        _chave("usar_o_servidor", "Aparelho", "Ligação"),
+        _chave("usar_o_pareado", "Aparelho", "Ligação"),
         _chave("usar_o_telefone", "Telefone", "Ligação"),
         _chave("porta_20010", "Game Mode · 20010", "Ligação"),
-        _chave("servidor_protocolo", "DualSense como aparelho", "Ligação"),
+        _chave("servidor_de_aparelhos", "DualSense como aparelho", "Ligação"),
         {"id": "ao_vivo", "rotulo": "Ao vivo", "tipo": "livre", "modos": True},
     ]
     parear = {"id": "parear", "rotulo": "Parear", "grupo": "Aparelhos", "icone": "procurar"}
@@ -82,13 +82,13 @@ def pecas_da_pareado() -> dict[str, Any]:
 
 CLIQUES = {
     "efeito": ("guardar_opcao_da_modificacao", "toques_dos_botoes:circle", "Duplo", "Toques",
-               "j.querySelector('[data-v=\"servidor:toques_dos_botoes:circle\"]').value"),
+               "j.querySelector('[data-v=\"pareado:toques_dos_botoes:circle\"]').value"),
     "entrada": ("guardar_opcao_da_modificacao", "entrada_r2", "Suave", "Toques",
-                "j.querySelector('[data-v=\"servidor:entrada_r2\"]').value"),
+                "j.querySelector('[data-v=\"pareado:entrada_r2\"]').value"),
     "forca": ("guardar_opcao_da_modificacao", "forca_dos_toques", "65", "Toques",
-              "j.querySelector('[data-v=\"servidor:forca_dos_toques\"]').value"),
-    "chave": ("guardar_opcao_da_modificacao", "servidor_protocolo", None, "Ligação",
-              "j.querySelector('[data-v=\"servidor:servidor_protocolo\"]').textContent"),
+              "j.querySelector('[data-v=\"pareado:forca_dos_toques\"]').value"),
+    "chave": ("guardar_opcao_da_modificacao", "servidor_de_aparelhos", None, "Ligação",
+              "j.querySelector('[data-v=\"pareado:servidor_de_aparelhos\"]').textContent"),
     "modo": ("modo_do_livre_da_modificacao", "ao_vivo:repetir", None, "Toques",
              "j.querySelector('.mj-modos .on').dataset.modo"),
 }
@@ -151,7 +151,7 @@ def _da_janela(blocos: dict[str, Any]) -> dict[str, str]:
 def cliques(janela: Any, ctx: Any) -> dict[str, Medida]:  # noqa: F811
     """A janela montada e, para cada clique, os blocos da janela que o gesto e o tique mandam."""
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     ponte = _Ponte(VIVO)
     montada = str(abrir(ponte, mod_id=MOD)["blocos"]["#mod-janela"])
     saida = {}
@@ -214,10 +214,10 @@ def test_a_tela_segue_a_janela_do_servidor_a_cada_clique_mesmo_o_que_volta(
     from hefesto_dualsense4unix.interface import desenho_da_experimental as exp
 
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     ponte = _Ponte(VIVO)
     aberta = abrir(ponte, mod_id=MOD)["blocos"]["#mod-janela"]
-    passos = [("servidor_protocolo", None), ("servidor_protocolo", None),
+    passos = [("servidor_de_aparelhos", None), ("servidor_de_aparelhos", None),
               ("toques_dos_botoes:circle", "Duplo"), ("toques_dos_botoes:circle", "Toque"),
               ("entrada_l2", "Direto")]
     for v, valor in passos:

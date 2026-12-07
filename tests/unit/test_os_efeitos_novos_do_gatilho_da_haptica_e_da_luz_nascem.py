@@ -551,7 +551,7 @@ def test_as_tres_imersoes_novas_estao_na_frente_do_estilo_que_a_pagina_pede(
 
 def test_cada_estilo_segue_com_um_a_cinco_na_frente() -> None:
     for e in ej.DE_FABRICA:
-        if e.chave in ("nativo", "reservado"):
+        if e.chave == "nativo":
             continue
         da_frente = [i.chave for i in ei.IMERSOES if e.chave in i.na_frente]
         assert 1 <= len(da_frente) <= 5, (e.chave, da_frente)

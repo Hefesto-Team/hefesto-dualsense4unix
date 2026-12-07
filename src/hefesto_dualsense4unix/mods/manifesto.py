@@ -138,7 +138,8 @@ _O_QUE_DEIXA: dict[str, str] = {
         "aparelhos, que aparecem também na aba Conexões."
     ),
     "pedir:luz.pulso": (
-        "Pedir que a barra de luz de um controle pulse na cor escolhida, nos perfis «Reservado»."
+        "Pedir que a barra de luz de um controle pulse na cor escolhida, nos perfis do estilo "
+        "que a extensão traz."
     ),
     "ler:jogo.som": (
         "Saber quando o som do jogo estala, de que lado e com que timbre, sem receber o áudio."
@@ -163,7 +164,7 @@ _O_QUE_DEIXA: dict[str, str] = {
         "Saber o volume do som que toca no computador, sem receber o áudio."
     ),
     "pedir:lancador.abrir": "Abrir um jogo que a própria extensão lista, pelo Hefesto.",
-    "pedir:acessivel": (
+    "pedir:acessivel": (  # (noqa-acento)
         "Mover o cursor, clicar e apertar teclas no computador pelos botões do controle, e "
         "deixar o controle parado para o jogo, só enquanto a extensão pede."
     ),
@@ -926,6 +927,152 @@ class ModoDeAba(BaseModel):
         return valor
 
 
+ROTULO_DO_ESTILO = 30
+PORQUE_DO_ESTILO = 120
+
+
+class EstiloDeclarado(BaseModel):
+    """O estilo que a extensão traz: ``cor`` é a família, ``botoes`` o molde do Mapa do controle."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    chave: str
+    rotulo: Texto = Field(min_length=1, max_length=ROTULO_DO_ESTILO)
+    cor: tuple[int, int, int]
+    brilho: float = Field(default=1.0, gt=0, le=1)
+    gatilho: str = "Off"
+    vibracao: Literal["economia", "balanceado", "max"] = "balanceado"
+    porque: Texto = Field(default="", max_length=PORQUE_DO_ESTILO)
+    sem_timbre: bool = False
+    pulso: bool = False
+    botoes: dict[str, str] | None = None
+    chaves_antigas: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("chave")
+    @classmethod
+    def _chave_fora_do_catalogo(cls, valor: str) -> str:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS, SAIU_DO_CATALOGO
+
+        if not _CHAVE_DE_LANCADOR.match(valor):
+            raise ValueError("estilos: chave fora da forma: minúsculas, dígitos, - e _, até 32")
+        if valor in {e.chave for e in ESTILOS} or valor in SAIU_DO_CATALOGO:
+            raise ValueError(f"estilos: «{valor}» já é um estilo do Hefesto")
+        return valor
+
+    @field_validator("chaves_antigas")
+    @classmethod
+    def _antigas_fora_do_catalogo(cls, valor: list[str]) -> list[str]:
+        for antiga in valor:
+            cls._chave_fora_do_catalogo(antiga)
+        if len(set(valor)) != len(valor):
+            raise ValueError("estilos: chave antiga repetida")
+        return valor
+
+    @field_validator("rotulo")
+    @classmethod
+    def _rotulo_fora_do_catalogo(cls, valor: str) -> str:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import ESTILOS
+
+        if valor in {e.rotulo for e in ESTILOS}:
+            raise ValueError(f"estilos: o rótulo «{valor}» já é de um estilo do Hefesto")
+        return valor
+
+    @field_validator("cor")
+    @classmethod
+    def _cor_de_luz(cls, valor: tuple[int, int, int]) -> tuple[int, int, int]:
+        if not all(0 <= c <= 255 for c in valor):
+            raise ValueError("estilos: a cor pede três números de 0 a 255")
+        return valor
+
+    @field_validator("gatilho")
+    @classmethod
+    def _gatilho_do_catalogo(cls, valor: str) -> str:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import GATILHOS_DO_CATALOGO
+
+        if valor not in GATILHOS_DO_CATALOGO:
+            raise ValueError(
+                f"estilos: gatilho fora da lista: {', '.join(sorted(GATILHOS_DO_CATALOGO))}")
+        return valor
+
+    @field_validator("botoes")
+    @classmethod
+    def _botoes_de_um_perfil(cls, valor: dict[str, str] | None) -> dict[str, str] | None:
+        from hefesto_dualsense4unix.profiles.schema import MatchManual, Profile
+
+        if valor is None:
+            return None
+        if not valor:
+            raise ValueError("estilos: botoes vazio; sem molde, omita o campo")
+        try:
+            Profile(name="molde", match=MatchManual(), button_actions=valor)
+        except ValidationError as exc:
+            raise ValueError("estilos: botoes fora do que um perfil aceita") from exc
+        return valor
+
+    @model_validator(mode="after")
+    def _quatro_cores_distintas(self) -> EstiloDeclarado:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import as_quatro
+
+        if self.chave in self.chaves_antigas:
+            raise ValueError("estilos: a chave antiga é a própria chave")
+        as_quatro(self.estilo())
+        return self
+
+    def estilo(self) -> Any:
+        from hefesto_dualsense4unix.profiles.estilos_de_jogo import trazido
+
+        return trazido(self.chave, self.rotulo, cor=self.cor, brilho=self.brilho,
+                       gatilho=self.gatilho, vibracao=self.vibracao, porque=self.porque,
+                       sem_timbre=self.sem_timbre, pulso=self.pulso,
+                       chaves_antigas=tuple(self.chaves_antigas))
+
+    def molde(self) -> Any:
+        from hefesto_dualsense4unix.profiles.loader import MoldeDePerfil
+
+        if self.botoes is None:
+            return None
+        return MoldeDePerfil(self.chave, self.rotulo, dict(self.botoes),
+                             so_com_o_estilo=self.chave)
+
+
+SINAIS_DA_RECEITA = 8
+
+
+class ReceitaDeAmbiente(BaseModel):
+    """A receita de ambiente da extensão, na forma de uma linha de ``receitas-de-ambiente.csv``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    sinais: list[str] = Field(min_length=1, max_length=SINAIS_DA_RECEITA)
+    variavel: Literal["WINEDLLOVERRIDES"] = "WINEDLLOVERRIDES"
+    valor: str = Field(min_length=1, max_length=200)
+    peca: str = "@sinal"
+
+    @model_validator(mode="after")
+    def _pela_regra_da_tabela(self) -> ReceitaDeAmbiente:
+        from hefesto_dualsense4unix.integrations.receitas_de_ambiente import (
+            PECA_E_O_SINAL,
+            linha_valida,
+        )
+
+        if not _CHAVE_DE_LANCADOR.match(self.id):
+            raise ValueError(
+                "receitas_de_ambiente: id fora da forma: minúsculas, dígitos, - e _, até 32")
+        if self.peca.startswith("@") and self.peca != PECA_E_O_SINAL:
+            raise ValueError("receitas_de_ambiente: a peça é o próprio sinal (@sinal) ou um "
+                             "arquivo ao lado do executável")
+        if linha_valida(self.linha()) is None:
+            raise ValueError(f"receitas_de_ambiente: «{self.id}» fora da regra da tabela (o "
+                             "sinal fica dentro da pasta do jogo e o valor é um override do Wine)")
+        return self
+
+    def linha(self, dono: str = "") -> dict[str, str]:
+        """A receita na forma da linha da tabela; com ``dono``, o id leva o da extensão."""
+        return {"id": f"{dono}:{self.id}" if dono else self.id, "sinais": "|".join(self.sinais),
+                "variavel": self.variavel, "valor": self.valor, "peca": self.peca}
+
+
 PORTAS_POR_LADO = 8
 
 PRIMEIRA_PORTA_DA_PONTE = 1024
@@ -1057,7 +1204,8 @@ class Manifesto(BaseModel):
                                                max_length=APARELHOS_DECLARADOS)
     substitui: list[str] = Field(default_factory=list)
     leva_dados: list[str] = Field(default_factory=list, max_length=LEVA_DADOS_MAXIMO)
-    estilos: list[str] = Field(default_factory=list)
+    estilos: list[EstiloDeclarado] = Field(default_factory=list)
+    receitas_de_ambiente: list[ReceitaDeAmbiente] = Field(default_factory=list, max_length=16)
     modos_de_aba: list[ModoDeAba] = Field(default_factory=list, max_length=1)
     abas: list[Annotated[str, Field(min_length=1, max_length=30)]] = Field(
         default_factory=list, max_length=12)
@@ -1159,18 +1307,20 @@ class Manifesto(BaseModel):
                     f"leva_dados: «{nome[:40]}» não é o nome de um arquivo ou pasta de dados")
         return valor
 
+    @field_validator("estilos", mode="before")
+    @classmethod
+    def _estilos_se_declaram(cls, valor: Any) -> Any:
+        if isinstance(valor, list) and any(isinstance(e, str) for e in valor):
+            raise ValueError(
+                "estilos: o estilo se declara inteiro (chave, rotulo, cor…), não só pela chave")
+        return valor
+
     @field_validator("estilos")
     @classmethod
-    def _estilos_que_se_pedem(cls, valor: list[str]) -> list[str]:
-        from hefesto_dualsense4unix.profiles.estilos_de_jogo import PEDIVEIS, POR_CHAVE
-
-        if len(set(valor)) != len(valor):
+    def _estilos_sem_repetir(cls, valor: list[EstiloDeclarado]) -> list[EstiloDeclarado]:
+        chaves = [c for e in valor for c in (e.chave, *e.chaves_antigas)]
+        if len(set(chaves)) != len(chaves) or len({e.rotulo for e in valor}) != len(valor):
             raise ValueError("estilos: estilo repetido")
-        for chave in valor:
-            if chave not in POR_CHAVE:
-                raise ValueError(f"estilos: «{chave}» não é um estilo de jogo")
-            if chave not in PEDIVEIS:
-                raise ValueError(f"estilos: o estilo «{chave}» aparece sempre e não se pede")
         return valor
 
     @model_validator(mode="after")
@@ -1438,7 +1588,7 @@ def ler_manifesto(pasta: Path, *, exigir_api: bool = True) -> Manifesto:
     return manifesto
 
 
-_PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": ()}
+_PEDIDOS: dict[str, Any] = {"marca": None, "estilos": frozenset(), "modos": (), "receitas": ()}
 
 
 def _marca_dos_pedidos(lg: Any, registro: dict[str, Any]) -> tuple[Any, ...]:
@@ -1450,8 +1600,8 @@ def _marca_dos_pedidos(lg: Any, registro: dict[str, Any]) -> tuple[Any, ...]:
         return (st.st_mtime_ns, st.st_size)
 
     return (str(lg.codigo), carimbo(lg.registro), *sorted(
-        (e.id, carimbo(lg.codigo / e.id / NOME_DO_MANIFESTO)) for e in registro.values()
-        if e.ligada))
+        (e.id, e.ligada, carimbo(lg.codigo / e.id / NOME_DO_MANIFESTO))
+        for e in registro.values()))
 
 
 def _o_que_a_extensao_pede(pasta: Path) -> list[Manifesto]:
@@ -1469,26 +1619,42 @@ def _pedidos(lugares: Any) -> dict[str, Any]:
     try:
         registro = instalador.ler_registro(lg.registro)
     except instalador.InstalacaoRecusadaError:
-        return {"estilos": frozenset(), "modos": ()}
+        return {"estilos": frozenset(), "modos": (), "receitas": ()}
     marca = _marca_dos_pedidos(lg, registro)
     if _PEDIDOS["marca"] == marca:
         return _PEDIDOS
-    lidos = [m for entrada in sorted(registro.values(), key=lambda e: e.id) if entrada.ligada
-             for m in _o_que_a_extensao_pede(lg.codigo / entrada.id)]
+    instaladas = [(entrada, m) for entrada in sorted(registro.values(), key=lambda e: e.id)
+                  for m in _o_que_a_extensao_pede(lg.codigo / entrada.id)]
+    _trazer_os_estilos([m for _entrada, m in instaladas])
+    lidos = [m for entrada, m in instaladas if entrada.ligada]
     _PEDIDOS.update(
         marca=marca,
-        estilos=frozenset(chave for m in lidos for chave in m.estilos),
+        estilos=frozenset(e.chave for m in lidos for e in m.estilos),
         modos=tuple(
             {"valor": f"{PREFIXO_DO_MODO_DE_EXTENSAO}{m.id}", "rotulo": modo.rotulo,
              "dica": modo.dica, "abas": tuple(modo.abas)}
             for m in lidos for modo in m.modos_de_aba),
+        receitas=tuple(r.linha(m.id) for m in lidos for r in m.receitas_de_ambiente),
     )
     return _PEDIDOS
 
 
+def _trazer_os_estilos(manifestos: list[Manifesto]) -> None:
+    from hefesto_dualsense4unix.profiles import estilos_de_jogo, loader
+
+    declarados = [e for m in manifestos for e in m.estilos]
+    estilos_de_jogo.trazer(e.estilo() for e in declarados)
+    loader.trazer_moldes(m for e in declarados if (m := e.molde()) is not None)
+
+
 def estilos_pedidos(lugares: Any = None) -> frozenset[str]:
-    """Os estilos que as extensões instaladas e ligadas pedem; a desligada não pede nada."""
+    """Os estilos que as extensões ligadas pedem; põe no catálogo os de toda extensão instalada."""
     return frozenset(_pedidos(lugares)["estilos"])
+
+
+def receitas_pedidas(lugares: Any = None) -> tuple[dict[str, str], ...]:
+    """As receitas de ambiente das extensões ligadas, com o id da extensão no id da receita."""
+    return tuple(dict(r) for r in _pedidos(lugares)["receitas"])
 
 
 def modos_pedidos(lugares: Any = None) -> tuple[dict[str, Any], ...]:
@@ -1539,6 +1705,7 @@ __all__ = [
     "AcoesDosAparelhos",
     "AparelhoDeclarado",
     "BarraDoAparelho",
+    "EstiloDeclarado",
     "Manifesto",
     "ManifestoRecusadoError",
     "ModoDeAba",
@@ -1548,6 +1715,7 @@ __all__ = [
     "PortaDeclarada",
     "Portas",
     "Processo",
+    "ReceitaDeAmbiente",
     "aceita_a_api",
     "aceitos_do_sim",
     "alcances_do_sim",
@@ -1567,6 +1735,7 @@ __all__ = [
     "pedidos_do_sim",
     "permissao_valida",
     "permissoes_novas",
+    "receitas_pedidas",
     "tem_o_que_ajustar",
     "texto_da_pagina",
     "versao_do_hefesto",

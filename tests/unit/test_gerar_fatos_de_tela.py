@@ -6,7 +6,7 @@ a sprint `ONDA0-Z6-COMUNHAO-COM-O-SPECS-01`
 diff. (2) Pôr coluna de texto livre na *allowlist* → o teste da fronteira
 reprova."
 
-Os dois testes de mordida rodam contra uma árvore de aparelho (cabeçalho real
+Os dois testes de mordida rodam contra uma árvore de mentira (cabeçalho real
 recortado, poucas linhas) — a árvore de verdade tem 308 linhas e um teste que
 dependesse da árvore real mediria a hora da última regeração, não o portão.
 """

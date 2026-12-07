@@ -40,7 +40,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     ENTRADAS,
     MOD,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -57,7 +57,7 @@ def _glifos_do_mapa() -> set[str]:
 
 def _montada(janela: Any) -> str:  # noqa: F811
     _a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     return str(abrir(_Ponte(VIVO), mod_id=MOD)["blocos"]["#mod-janela"])
 
 

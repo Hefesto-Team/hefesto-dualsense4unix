@@ -1,7 +1,7 @@
 """A pasta instala só o que o git conhece (29/11/2026).
 
 A sprint A-PASTA-INSTALA-SO-O-QUE-O-GIT-CONHECE-01. D-2911-A-PASTA-INSTALA-SO-O-QUE-O-GIT-CONHECE:
-instalar de uma pasta que é repositório git copia a lista do ``git ls-files`` (a Pareado levava
+instalar de uma pasta que é repositório git copia a lista do ``git ls-files`` (o Pareado levava
 33 MB para 1,3 MB versionados); a pasta sem git copia tudo, como antes. Medida de antes da cura
 (``_copiar_a_pasta`` sobre um repositório com ``estudo/`` ignorado e um arquivo novo sem ``git
 add``): a cópia trazia os dois. O instalador, o registro e o git de verdade, num lar de mentira.

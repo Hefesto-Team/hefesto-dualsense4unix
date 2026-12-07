@@ -2605,27 +2605,28 @@ def _bater_os_eventos_do_jogo(daemon: Any) -> None:
 
 
 def o_pad_da_peca_muda_repousa(device: Any, leitor: Any) -> bool:
-    """A peça calou ou o modo acessível vale: o pad repousa, só a vibração do jogo segue.
+    """A peça calou ou o Modo acessível vale: o pad repousa, só a vibração do jogo segue.
 
     Uma pergunta por causa, sem relógio e sem gravar «calado»: `a_peca_calou` e `ACESSIVEL.vale`
     (D-0312-O-MODO-ACESSIVEL-CALA-O-CONTROLE-PARA-O-JOGO); o pad que nasce no modo já repousa.
     Vale para o P1 (`dispatch_gamepad`) e do P2 ao P4 (`CoopManager.forward_all`). Nunca levanta.
     """
+    from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
     from hefesto_dualsense4unix.core.physical_report_reader import (
         a_peca_calou,
         soltar_o_pad_da_peca_muda,
     )
-    from hefesto_dualsense4unix.core.acessivel import ACESSIVEL
-    from hefesto_dualsense4unix.integrations.uhid_gamepad import CAUSA_DE_ACESSIVEL
+    from hefesto_dualsense4unix.integrations.uhid_gamepad import CAUSA_DO_ACESSIVEL
 
-    com_acessivel = ACESSIVEL.vale() is not None
+    com_o_acessivel = ACESSIVEL.vale() is not None
     causas = getattr(device, "causas_do_repouso", None)
-    if isinstance(causas, frozenset) and com_acessivel != (CAUSA_DE_ACESSIVEL in causas):
+    if isinstance(causas, frozenset) and com_o_acessivel != (CAUSA_DO_ACESSIVEL in causas):
         try:
-            (device.soltar_por_mudo if com_acessivel else device.voltar_do_mudo)(CAUSA_DE_ACESSIVEL)
+            gesto = device.soltar_por_mudo if com_o_acessivel else device.voltar_do_mudo
+            gesto(CAUSA_DO_ACESSIVEL)
         except Exception as exc:
-            logger.warning("pad_repouso_de_acessivel_falhou", err=str(exc))
-    if not com_acessivel and not a_peca_calou(leitor):
+            logger.warning("pad_repouso_do_acessivel_falhou", err=str(exc))
+    if not com_o_acessivel and not a_peca_calou(leitor):
         return False
     soltar_o_pad_da_peca_muda(device)
     pump = getattr(device, "pump_ff", None)

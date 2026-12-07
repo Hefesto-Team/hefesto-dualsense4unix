@@ -3,8 +3,8 @@
 O `perfil.trocou` diz QUAL jogo é (`jogo`), o perfil, o `estilo` e o jogador de cada controle, e
 nunca leva marca; o manifesto declara o `deslizante` (faixa, passo e a posição inicial obrigatória
 na faixa) e os `jogos`; a janela da extensão desenha o `input[type=range]` e uma caixa por jogo
-que tem perfil, e o gesto guarda o valor. A janela dos acessórios do desenho saiu em 19/10/2026 com
-o reservado (a extensão `servidor` desenha a própria pelo manifesto).
+que tem perfil, e o gesto guarda o valor. A janela dos acessórios do desenho saiu em 19/10/2026 para
+a extensão que a serve, que desenha a própria pelo manifesto.
 
 MORDIDAS (executadas aqui): o `perfil.trocou` sem `jogo` reprova
 `test_abrir_um_jogo_publica_jogo_perfil_estilo_e_jogador`; o manifesto que aceita o `deslizante`
@@ -61,7 +61,7 @@ def _store(nome: str | None) -> SimpleNamespace:
 
 
 def test_abrir_um_jogo_publica_jogo_perfil_estilo_e_jogador() -> None:
-    save_profile(Profile(name="Elden Ring", priority=5, estilo="terror", marcas=["reservado"],
+    save_profile(Profile(name="Elden Ring", priority=5, estilo="terror", marcas=["visual_novel"],
                          match=MatchCriteria(window_class=["steam_app_9924912"])))
     bus = EventBus()
     fila = bus.subscribe(EventTopic.PERFIL_TROCOU)
@@ -150,11 +150,11 @@ def test_nenhum_evento_do_src_publica_marcas() -> None:
 def test_o_pulso_da_barra_le_o_estilo_do_arquivo_e_nao_do_evento() -> None:
     from hefesto_dualsense4unix.daemon.subsystems.volta_dos_acessorios import volta_de_producao
 
-    save_profile(Profile(name="noite", match=MatchAny(), priority=5, estilo="reservado"))
+    save_profile(Profile(name="noite", match=MatchAny(), priority=5, estilo="terror"))
     bus = EventBus()
     AnunciadorDoJogo(bus, _store("noite"), _daemon(None, bus)).ver()
     volta = volta_de_producao(SimpleNamespace(bus=bus, controller=None))
-    assert volta._l.estilo() == "reservado"
+    assert volta._l.estilo() == "terror"
 
 
 def _opcao(**campos: Any) -> dict[str, Any]:

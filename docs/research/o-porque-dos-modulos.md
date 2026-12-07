@@ -1652,7 +1652,7 @@ reprova um aparelho com dois pads vivos fora da autoridade do jogo.
 
 ## O AnunciadorDoJogo (autoswitch.py), 18/10/2026
 
-Nasceu em A-VIBRACAO-DO-CONTROLE-CHEGA-AOS-ACESSORIOS-PELO-PROTOCOLO-01 e olha o que o serviço já sabe a cada
+Nasceu em A-VIBRACAO-DO-CONTROLE-CHEGA-AOS-ACESSORIOS-PELO-PROTOCOLO-DE-APARELHOS-01 e olha o que o serviço já sabe a cada
 tique do autoswitch: o perfil ativo do store (que toda ativação publica, de qualquer origem) e o `appid_em_cena`.
 Em OS-ACESSORIOS-SEGUEM-OS-JOGOS-ESCOLHIDOS-COM-A-FORCA-NO-DESLIZANTE-01 o evento deixou de levar a categoria do
 jogo (`marcas`) e passou a dizer QUAL jogo é, porque a extensão segue uma lista de jogos escolhidos. O estilo é

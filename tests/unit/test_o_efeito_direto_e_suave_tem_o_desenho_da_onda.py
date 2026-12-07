@@ -44,7 +44,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENTRADAS,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 VALORES = ("Nenhum", "Direto", "Suave")
@@ -98,7 +98,7 @@ def test_valor_sem_desenho_deixa_o_lugar_vazio_do_mesmo_tamanho() -> None:
 def test_o_desenho_vem_no_pedaco_da_linha_e_nao_repinta_a_lista(
         janela: Any, ctx: Any) -> None:  # noqa: F811
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     ponte = _Ponte(VIVO)
     abrir(ponte, mod_id=MOD)
     for valor, esperado in (("Suave", "Suave"), ("Direto", "Direto"), ("Nenhum", "Nenhum")):
@@ -147,7 +147,7 @@ def lidas(janela: Any, ctx: Any,  # noqa: F811
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     ponte = _Ponte(SEM_APARELHOS)
     inicial = str(abrir(ponte, mod_id=MOD)["blocos"]["#mod-janela"])
     passos: list[list[Any]] = [["js", hefesto_vivo.BOOTSTRAP],

@@ -66,7 +66,7 @@ from tests.unit.test_os_atalhos_na_espera import (  # noqa: F401
 GESTO = "ler:acessorios.gesto"
 CONEXOES = "conexoes"  # (noqa-acento)
 ESTADO = "publicar:acessorios.estado"
-APARELHO = {"nome": "Motor", "tipo": "atuador", "estado": "ligado", "bateria": 80, "forca": 0.5}
+APARELHO = {"nome": "Motor", "tipo": "motor", "estado": "ligado", "bateria": 80, "forca": 0.5}
 CONEXAO = {"id": "cabo", "tipo": "Adaptador", "transporte": "usb", "estado": "procurando",
            "motivo": "Sem o adaptador no cabo"}
 

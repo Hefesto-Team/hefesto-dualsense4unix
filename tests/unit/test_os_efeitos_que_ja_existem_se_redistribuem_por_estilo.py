@@ -78,7 +78,6 @@ FRENTE: dict[str, set[str]] = {
     "maratona": {"mira-firme", "golpe-leve"},
     "point_and_click": {"golpe-leve"},
     "visual_novel": {"golpe-leve"},
-    "reservado": set(),
 }
 
 MESA = [
@@ -139,13 +138,12 @@ def test_os_dois_lados_chegam_ao_perfil_e_a_imersao_dos_numeros_os_reconhece() -
 
 
 def test_a_frente_de_cada_estilo_tem_de_um_a_cinco_efeitos() -> None:
-    """Régua 3: a frente da lista é a da página, entre um e cinco efeitos (o Reservado, nenhum)."""
+    """Régua 3: a frente da lista é a da página, entre um e cinco efeitos."""
     for chave, esperado in FRENTE.items():
         da_frente = {i.chave for i in ei.IMERSOES if chave in i.na_frente}
         assert da_frente == esperado, f"{chave}: {sorted(da_frente ^ esperado)}"
         assert len(da_frente) <= 5, chave
-        if chave != "reservado":
-            assert da_frente, f"{chave}: a frente ficou vazia"
+        assert da_frente, f"{chave}: a frente ficou vazia"
 
 
 def test_o_arco_carrega_como_acao_e_nao_esta_no_catalogo() -> None:

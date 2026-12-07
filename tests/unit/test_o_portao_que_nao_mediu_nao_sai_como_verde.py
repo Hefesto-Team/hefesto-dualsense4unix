@@ -39,7 +39,7 @@ def _arvore_de_mentira(tmp_path: Path) -> Path:
     sem_dado = tmp_path / "scripts" / "falso-sem-dado.sh"
     sem_dado.write_text(
         "#!/usr/bin/env bash\n"
-        f"echo '{ROTULO}: o dado deste portão de aparelho não está no disco.'\n"
+        f"echo '{ROTULO}: o dado deste portão de mentira não está no disco.'\n"
         "echo '  e esta segunda linha é a razão, que tem de chegar junto.'\n"
         "exit 0\n", encoding="utf-8")
     sem_dado.chmod(0o755)
@@ -59,7 +59,7 @@ def _arvore_de_mentira(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def relatorio(tmp_path: Path) -> subprocess.CompletedProcess[str]:
-    """A corrida do `portoes.sh` real sobre os dois portões de aparelho."""
+    """A corrida do `portoes.sh` real sobre os dois portões de mentira."""
     arvore = _arvore_de_mentira(tmp_path)
     ambiente = dict(os.environ)
     ambiente.pop("HEFESTO_PY", None)
@@ -90,7 +90,7 @@ def test_quem_nao_mediu_sai_rotulado_e_nao_como_ok(relatorio):
 
 def test_a_razao_de_nao_ter_medido_chega_junto(relatorio):
     """A saída dele é mostrada. Sem a razão, o rótulo é só outro silêncio."""
-    assert "o dado deste portão de aparelho não está no disco" in relatorio.stdout
+    assert "o dado deste portão de mentira não está no disco" in relatorio.stdout
     assert "e esta segunda linha é a razão" in relatorio.stdout, (
         "só a primeira linha chegou; a razão vem depois da primeira e é o que "
         f"transforma o rótulo em conserto:\n{relatorio.stdout}")

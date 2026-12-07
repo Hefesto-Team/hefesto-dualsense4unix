@@ -3,11 +3,11 @@
 A extensão sem ``aparelhos`` e sem ``ler:acessorios.gesto`` manda o ``acessorios.estado`` sem o
 ``ligado`` e segue ligada: a escrita da extensão fica na memória da janela e as ``linhas``
 chegam à coluna «Agora». O ``ligado: false`` dito apaga a memória em toda extensão; no canal de
-acessório, o ``ligado`` que falta segue valendo falso. O pulso da barra segue só no «Reservado»,
-também com ``estilos`` declarados (05/12/2026, D-2010-A-MARCA-DE-ANTES-VIRA-O-ESTILO).
+acessório, o ``ligado`` que falta segue valendo falso; o pulso da barra, só no estilo com ``pulso``.
 
 MORDIDA (05/12/2026, md5 conferido): o ``ligado`` que falta de volta a falso para todas reprova o
-caso da extensão de luz; o pulso liberado fora do Reservado reprova o caso do Terror.
+caso da extensão de luz; o pulso liberado fora do estilo declarado reprova o caso do Terror, e o
+estilo declarado sem ``pulso`` que libera o pulso reprova o mesmo caso.
 """
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.core.events import EventBus
 from hefesto_dualsense4unix.mods.manifesto import Manifesto
 from hefesto_dualsense4unix.mods.porta import Porta
 from tests.unit.apelidos_de_mentira import ApelidosQueLembram
+from tests.unit.estilo_trazido_de_mentira import DECLARADO, trazidos
 from tests.unit.test_a_coluna_agora_e_o_parar_tudo_vem_do_servico import (  # noqa: F401
     P1,
     _Extensao,
@@ -92,20 +93,24 @@ def test_no_canal_de_acessorio_o_ligado_que_falta_segue_falso(curto, canal: str)
     assert (escritas, guardado["ligado"]) == (0, False)
 
 
-def test_a_extensao_que_declara_estilos_pede_o_pulso_e_ele_segue_so_no_reservado() -> None:
+def test_a_extensao_que_declara_o_estilo_com_pulso_pulsa_so_nele() -> None:
     manifesto = Manifesto.model_validate({
-        "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "estilos": ["reservado"],
+        "id": "exemplo", "nome": "Exemplo", "api": ">=2,<3", "estilos": [DECLARADO],
         "versao": "1.0.0",  # (noqa-acento)
         "licenca": "MIT", "tipos": ["processo"], "processo": {"executar": ["python3", "x.py"]},
         "permissoes": ["pedir:luz.pulso", "ler:acessorios.gesto"]})  # (noqa-acento)
-    assert manifesto.estilos == ["reservado"]
-    volta, mesa = _com_o_pulso()
-    mesa.estilo = "terror"
-    assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora) == {
-        "aplicado": False, "motivo": "sem_o_estilo_reservado"}
-    _andar(volta, mesa, mesa.agora + 1.0)
-    assert mesa.barra == [], "fora do Reservado nada se escreve na barra"
-    mesa.estilo = "reservado"
-    assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)["aplicado"] is True
-    _andar(volta, mesa, mesa.agora + 1.0)
-    assert mesa.barra, "no Reservado a barra pulsa"
+    assert [e.pulso for e in manifesto.estilos] == [True]
+    sem_pulso = {**DECLARADO, "chave": "calmo", "rotulo": "Calmo", "cor": [40, 120, 255],
+                 "pulso": False}
+    with trazidos(DECLARADO, sem_pulso) as (estilo, calmo):
+        volta, mesa = _com_o_pulso()
+        for fora in ("terror", calmo.chave):
+            mesa.estilo = fora
+            assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora) == {
+                "aplicado": False, "motivo": "sem_o_estilo_do_pulso"}, fora
+            _andar(volta, mesa, mesa.agora + 1.0)
+            assert mesa.barra == [], f"no estilo {fora} nada se escreve na barra"
+        mesa.estilo = estilo.chave
+        assert volta.pulsar(P1, {"cor": VERMELHO, "periodo_s": 2}, mesa.agora)["aplicado"]
+        _andar(volta, mesa, mesa.agora + 1.0)
+        assert mesa.barra, "no estilo declarado com pulso a barra pulsa"

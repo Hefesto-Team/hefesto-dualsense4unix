@@ -41,7 +41,7 @@ def montar_a_tabela(
     """Slot (0..3) -> controle, pelos números que o jogo vê. Roda no laço.
 
     Co-op desligado: o ``resolve_player_numbers`` devolve 1 para todos, e o slot
-    0 fica com o primário; os outros ficam sem slot. Com o modo acessível valendo,
+    0 fica com o primário; os outros ficam sem slot. Com o Modo acessível valendo,
     nenhum controle tem slot: o toque e o movimento não vão ao emulador
     (D-0312-O-MODO-ACESSIVEL-CALA-O-CONTROLE-PARA-O-JOGO).
     """

@@ -211,7 +211,7 @@ def test_a_regua_acusa_a_leitura_da_arvore_real(fonte: str) -> None:
     'raiz = repo_falso / "docs" / "process"',
     '"o gesto morava em docs/process/sprints/ e saiu em 20/09"',
 ])
-def test_a_regua_deixa_passar_a_arvore_de_aparelho(fonte: str) -> None:
+def test_a_regua_deixa_passar_a_arvore_de_mentira(fonte: str) -> None:
     """E o que a régua NÃO pode acusar, que é metade de uma régua boa."""
     assert not _le_o_processo_real(ast.parse(fonte)), (
         f"a régua acusou o que é legítimo: {fonte}")

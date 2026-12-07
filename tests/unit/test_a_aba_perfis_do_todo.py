@@ -2,14 +2,13 @@
 
 Medido antes de curar (15/10/2026): o editor tinha Nome, Preferência (um slider), Funciona em,
 Detectar e um rótulo de jogo; a lista não tinha data; o clique na linha só ABRIA o perfil, e o
-cabeçalho dizia um perfil enquanto o editor mostrava outro; o Nativo, o Visual novel e o Reservado não
+cabeçalho dizia um perfil enquanto o editor mostrava outro; o Nativo e o Visual novel não
 estavam na lista de estilos; a barra de baixo tinha botões de larguras diferentes; a coluna Nome
 esticava as de data (104 px viravam 151). Os esperados são escritos à mão.
 
 MORDIDAS (cada uma foi feita e viu reprovar):
 
 * devolver o `.um-so` ao desenho -> `test_o_desenho_perde_o_que_a_tela_nova_nao_tem`;
-* dar ao Reservado a família rosa da Luta -> `test_o_reservado_tem_uma_cor_que_nenhum_outro_estilo_tem`;
 * trocar a grade da barra por `auto` -> `test_os_quatro_botoes_tem_a_mesma_largura`;
 * devolver o `<col>` de 185 px do Nome -> `test_as_datas_medem_o_que_o_desenho_manda`;
 * medir o rótulo da coluna uma vez só no `caber` ->
@@ -73,7 +72,7 @@ def test_o_desenho_perde_o_que_a_tela_nova_nao_tem() -> None:
     assert 'class="conta"' not in html, "a contagem de perfis saiu"
 
 
-def test_o_estilo_de_jogo_abre_em_traco_e_oferece_o_nativo_e_o_visual_novel_sem_o_reservado() -> None:
+def test_o_estilo_de_jogo_abre_em_traco_e_oferece_o_nativo_e_o_visual_novel() -> None:
     html = _desenho()
     bloco = html[html.index('data-hef="editor.estilo"'):]
     bloco = bloco[:bloco.index("</select>")]
@@ -82,7 +81,6 @@ def test_o_estilo_de_jogo_abre_em_traco_e_oferece_o_nativo_e_o_visual_novel_sem_
     assert rotulos[0] == "—" and "disabled" in opcoes[0][0] and "selected" in opcoes[0][0]
     assert rotulos[1] == "Nativo", "o Nativo abre a lista, logo depois do «—»"
     assert {"Visual novel", "Point and click", "Terror"} <= set(rotulos)
-    assert "Reservado" not in rotulos, "o Reservado só aparece com a extensão que o pede"
     do_produto = [e.rotulo for e in estilos_de_jogo.estilos_a_vista()]
     assert rotulos[1:] == do_produto, "a lista do desenho é a do produto, na ordem"
 
@@ -96,23 +94,6 @@ def test_o_aplicar_em_tem_os_quatro_alvos_e_o_quando_so_aparece_nos_eventos() ->
     for momento in ("Cena", "Menu", "Pausa", "Controle conectado", "Programa aberto",
                     "Hora marcada", "Meu comando"):
         assert f">{momento}<" in html, f"falta o momento {momento!r}"
-
-
-def test_o_reservado_tem_uma_cor_que_nenhum_outro_estilo_tem() -> None:
-    """MORDIDA: dar ao Reservado a família rosa da Luta (255, 40, 180) reprova aqui."""
-    reservado = estilos_de_jogo.POR_CHAVE["reservado"]
-    assert reservado.familia == (250, 128, 114), "rosa-salmão: nem o rosa da Luta, nem o vermelho"
-    for outro in estilos_de_jogo.ESTILOS:
-        if outro.chave in estilos_de_jogo.SEM_COR or outro is reservado:
-            continue
-        longe = estilos_de_jogo._distancia(reservado.familia, outro.familia)
-        assert longe > 90, f"o Reservado está a {longe} do {outro.rotulo}: a luz não separa os dois"
-    assert len(set(estilos_de_jogo.as_quatro(reservado))) == 4
-
-
-def test_o_reservado_traz_gatilho_desligado_e_vibracao_maxima() -> None:
-    reservado = estilos_de_jogo.POR_CHAVE["reservado"]
-    assert reservado.gatilho == "Off" and reservado.vibracao == "max"
 
 
 class Ponte:

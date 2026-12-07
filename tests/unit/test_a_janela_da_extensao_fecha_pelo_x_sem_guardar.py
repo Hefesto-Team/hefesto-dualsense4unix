@@ -72,7 +72,7 @@ def test_a_escolha_grava_na_hora_e_a_janela_nao_tem_guardar(janela: Any, ctx: An
     assert _guardado(a07) != antes, "a escolha não gravou na hora"
     assert not hasattr(a07._MEXIDA, "rascunho"), "o rascunho voltou"
     alvo = re.search(rf'data-gesto="acao-da-modificacao" data-v="({MOD}:testar:[^"]+)"', html)
-    assert alvo, "a janela da Pareado não tem o Testar"
+    assert alvo, "a janela do Pareado não tem o Testar"
     testou = _blocos(a07.acao_da_modificacao(ctx, {"v": alvo.group(1)}, ponte))
     assert [c for c in ponte.chamadas if c[0] == "mods.acao"], "o Testar não foi à extensão"
     for pintado in testou.values():

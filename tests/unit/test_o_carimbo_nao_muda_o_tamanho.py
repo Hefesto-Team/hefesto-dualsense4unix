@@ -50,7 +50,7 @@ def _git_existe() -> bool:
     return shutil.which("git") is not None
 
 
-def _arvore_de_aparelho(raiz: Path, ganchos_vazios: Path) -> None:
+def _arvore_de_mentira(raiz: Path, ganchos_vazios: Path) -> None:
     """Um repositório de verdade, com um commit, na branch `dev`."""
     raiz.mkdir(parents=True, exist_ok=True)
 
@@ -65,20 +65,20 @@ def _arvore_de_aparelho(raiz: Path, ganchos_vazios: Path) -> None:
             cwd=raiz, capture_output=True, text=True, timeout=30,
         )
         assert pronto.returncode == 0, (
-            f"git {' '.join(args)} falhou no repositório de aparelho:\n"
+            f"git {' '.join(args)} falhou no repositório de mentira:\n"
             f"{pronto.stdout}{pronto.stderr}"
         )
 
     git("init", "-q", "-b", "dev")
-    git("config", "user.email", "aparelho@exemplo.invalido")
-    git("config", "user.name", "Repositório de aparelho")
+    git("config", "user.email", "exemplo@exemplo.invalido")
+    git("config", "user.name", "Repositório de mentira")
     (raiz / "a.txt").write_text("a\n", encoding="utf-8")
     git("add", "a.txt")
-    git("commit", "-qm", "o commit que dá um HEAD ao aparelho")
+    git("commit", "-qm", "o commit que dá um HEAD ao exemplo")
 
 
 def _rodar_git(raiz: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """Um `git` no aparelho, com os ganchos da casa fora do caminho."""
+    """Um `git` no exemplo, com os ganchos da casa fora do caminho."""
     return subprocess.run(
         [
             "git",
@@ -117,33 +117,33 @@ def _devolvendo(raiz: Path) -> None:
     (raiz / "a.txt").write_text("a\n", encoding="utf-8")
     _rodar_git(raiz, "reset", "-q")
     assert not _rodar_git(raiz, "status", "--porcelain").stdout.strip(), (
-        "o aparelho não voltou a ficar limpo entre dois estados — as medições "
+        "o exemplo não voltou a ficar limpo entre dois estados — as medições "
         "seguintes mediriam outra coisa."
     )
 
 
 @pytest.fixture()
-def aparelho(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def exemplo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     if not _git_existe():
         pytest.skip("sem `git` nesta máquina: a sujeira da árvore não se mede")
     monkeypatch.setattr(carimbo_da_casa, "agora", lambda: "13/10/2026 às 00:57")
     ganchos = tmp_path / "sem-ganchos"
     ganchos.mkdir()
     raiz = tmp_path / "arvore"
-    _arvore_de_aparelho(raiz, ganchos)
+    _arvore_de_mentira(raiz, ganchos)
     return raiz
 
 
-def test_o_carimbo_nao_muda_com_a_sujeira_da_arvore(aparelho: Path) -> None:
+def test_o_carimbo_nao_muda_com_a_sujeira_da_arvore(exemplo: Path) -> None:
     """Os CINCO estados de árvore dão o MESMO carimbo, byte a byte."""
     esperado_sujo = {e for e in ESTADOS if e != "limpa"}
     colhido: dict[str, str] = {}
     for estado in ESTADOS:
-        _pondo(aparelho, estado)
-        porcelana = _rodar_git(aparelho, "status", "--porcelain").stdout.strip()
-        rastreado = _rodar_git(aparelho, "diff-index", "--quiet", "HEAD", "--")
+        _pondo(exemplo, estado)
+        porcelana = _rodar_git(exemplo, "status", "--porcelain").stdout.strip()
+        rastreado = _rodar_git(exemplo, "diff-index", "--quiet", "HEAD", "--")
         assert bool(porcelana) == (estado in esperado_sujo), (
-            f"o estado {estado!r} não chegou ao aparelho: "
+            f"o estado {estado!r} não chegou ao exemplo: "
             f"`git status --porcelain` devolveu {porcelana!r}."
         )
         if "rastreado," in estado:
@@ -153,9 +153,9 @@ def test_o_carimbo_nao_muda_com_a_sujeira_da_arvore(aparelho: Path) -> None:
                 "este teste voltaria a medir só o arranjo fácil."
             )
         colhido[estado] = carimbo_da_casa.carimbo(
-            "scripts/gerar-mapa.py", raiz=aparelho
+            "scripts/gerar-mapa.py", raiz=exemplo
         )
-        _devolvendo(aparelho)
+        _devolvendo(exemplo)
 
     tamanhos = {e: len(linha.encode("utf-8")) for e, linha in colhido.items()}
     assert len(set(colhido.values())) == 1, (
@@ -170,7 +170,7 @@ def test_o_carimbo_nao_muda_com_a_sujeira_da_arvore(aparelho: Path) -> None:
 
 
 def test_o_carimbo_nao_pergunta_o_estado_da_arvore(
-    aparelho: Path, monkeypatch: pytest.MonkeyPatch
+    exemplo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Montar o carimbo não roda um só comando que leia o estado da árvore."""
     perguntas: list[list[str]] = []
@@ -182,8 +182,8 @@ def test_o_carimbo_nao_pergunta_o_estado_da_arvore(
         return original(args, *resto, **chaves)
 
     monkeypatch.setattr(carimbo_da_casa.subprocess, "run", espiao)
-    _pondo(aparelho, "1 arquivo rastreado, modificado no disco")
-    carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=aparelho)
+    _pondo(exemplo, "1 arquivo rastreado, modificado no disco")
+    carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=exemplo)
 
     achados = [" ".join(p) for p in perguntas if _pergunta_o_estado(p)]
     assert not achados, (
@@ -195,10 +195,10 @@ def test_o_carimbo_nao_pergunta_o_estado_da_arvore(
     )
 
 
-def test_a_procedencia_declara_so_a_fonte(aparelho: Path) -> None:
+def test_a_procedencia_declara_so_a_fonte(exemplo: Path) -> None:
     """`procedencia()` devolve o commit — e nada sobre a mesa de quem gerou."""
-    _pondo(aparelho, "1 arquivo rastreado, modificado e no índice")
-    p = carimbo_da_casa.procedencia(raiz=aparelho)
+    _pondo(exemplo, "1 arquivo rastreado, modificado e no índice")
+    p = carimbo_da_casa.procedencia(raiz=exemplo)
     assert set(p) == {"commit"}, (
         f"`procedencia()` devolve {sorted(p)}; esperado ['commit'].\n"
         "Toda chave a mais aqui vira texto no rodapé das páginas geradas. Se a chave "
@@ -206,25 +206,25 @@ def test_a_procedencia_declara_so_a_fonte(aparelho: Path) -> None:
         "— o tamanho do arquivo passa a depender de onde alguém apertou o botão "
         "(ver o docstring de `procedencia()`)."
     )
-    inteiro = _rodar_git(aparelho, "rev-parse", "HEAD").stdout.strip()
+    inteiro = _rodar_git(exemplo, "rev-parse", "HEAD").stdout.strip()
     assert inteiro.startswith(p["commit"]) and p["commit"] != "?", (
         f"`procedencia()` leu o commit {p['commit']!r}, que não é um prefixo do "
-        f"HEAD do aparelho ({inteiro!r}) — a régua não está falando com o "
+        f"HEAD do exemplo ({inteiro!r}) — a régua não está falando com o "
         "repositório que a própria régua montou."
     )
 
 
-def test_trocar_o_commit_nao_muda_o_tamanho_do_carimbo(aparelho: Path) -> None:
+def test_trocar_o_commit_nao_muda_o_tamanho_do_carimbo(exemplo: Path) -> None:
     """O commit FICA no carimbo, e pode: o hash curto tem largura fixa."""
-    antes = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=aparelho)
-    (aparelho / "b.txt").write_text("b\n", encoding="utf-8")
-    ganchos = aparelho.parent / "sem-ganchos"
+    antes = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=exemplo)
+    (exemplo / "b.txt").write_text("b\n", encoding="utf-8")
+    ganchos = exemplo.parent / "sem-ganchos"
     for args in (("add", "b.txt"), ("commit", "-qm", "o segundo commit")):
         subprocess.run(
             ["git", "-c", f"core.hooksPath={ganchos}", "-c", "commit.gpgsign=false", *args],
-            cwd=aparelho, capture_output=True, text=True, timeout=30, check=True,
+            cwd=exemplo, capture_output=True, text=True, timeout=30, check=True,
         )
-    depois = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=aparelho)
+    depois = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=exemplo)
 
     assert antes != depois, (
         "o carimbo não mudou com o commit — ele deixou de dizer de que fonte a "
@@ -240,18 +240,18 @@ def test_trocar_o_commit_nao_muda_o_tamanho_do_carimbo(aparelho: Path) -> None:
     )
 
 
-def test_o_carimbo_nao_muda_com_o_nome_da_branch(aparelho: Path) -> None:
+def test_o_carimbo_nao_muda_com_o_nome_da_branch(exemplo: Path) -> None:
     """A mesma árvore, no mesmo commit, em duas branches: o MESMO carimbo."""
-    em_dev = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=aparelho)
+    em_dev = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=exemplo)
     assert _rodar_git(
-        aparelho, "checkout", "-q", "-b", "worktree-wf_7917c453-7ab-2"
+        exemplo, "checkout", "-q", "-b", "worktree-wf_7917c453-7ab-2"
     ).returncode == 0
-    agora_em = _rodar_git(aparelho, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    agora_em = _rodar_git(exemplo, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     assert agora_em == "worktree-wf_7917c453-7ab-2", (
-        f"o aparelho não trocou de branch (está em {agora_em!r}) — esta régua "
+        f"o exemplo não trocou de branch (está em {agora_em!r}) — esta régua "
         "estaria comparando o mesmo cenário consigo mesmo."
     )
-    na_worktree = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=aparelho)
+    na_worktree = carimbo_da_casa.carimbo("scripts/gerar-mapa.py", raiz=exemplo)
 
     assert em_dev == na_worktree, (
         "o carimbo muda com o NOME DA BRANCH de quem gerou "

@@ -47,14 +47,14 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(a10_perfis, nome, valor, raising=False)
 
 
-def _reservado() -> Any:
-    return estilos_de_jogo.POR_CHAVE["reservado"]
+def _terror() -> Any:
+    return estilos_de_jogo.POR_CHAVE["terror"]
 
 
 def _o_disco() -> None:
-    """O Ficticio03 com o estilo Reservado e o Elden Ring sem estilo."""
+    """O Ficticio03 com o estilo Terror e o Elden Ring sem estilo."""
     loader.save_profile(Profile(name=FICTICIO03, match=MatchCriteria(window_class=["ficticio03"]),
-                                estilo=_reservado().chave), origem="régua")
+                                estilo=_terror().chave), origem="régua")
     loader.save_profile(Profile(name=ELDEN, match=MatchCriteria(window_class=["eldenring"])),
                         origem="régua")
 
@@ -73,19 +73,19 @@ def _pintado(pacote: dict[str, Any], chave: str) -> Any:
 
 
 def test_cada_perfil_mostra_o_proprio_estilo() -> None:
-    """Ficticio03 diz Reservado; Elden Ring volta ao travessão; Ficticio03 de novo repinta Reservado."""
+    """Ficticio03 diz Terror; Elden Ring volta ao travessão; Ficticio03 de novo repinta Terror."""
     _o_disco()
-    assert _pintado(_abrir(FICTICIO03), "editor.estilo") == _reservado().rotulo
+    assert _pintado(_abrir(FICTICIO03), "editor.estilo") == _terror().rotulo
     assert _pintado(_abrir(ELDEN), "editor.estilo") in (None, "", "—"), (
         "o Elden Ring não tem estilo e a tela afirmou um")
-    assert _pintado(_abrir(FICTICIO03), "editor.estilo") == _reservado().rotulo
+    assert _pintado(_abrir(FICTICIO03), "editor.estilo") == _terror().rotulo
 
 
 def test_o_tique_sobre_o_mesmo_perfil_traz_o_estilo_guardado() -> None:
     """O tique traz o estilo do disco; quem guarda a escolha sob o dedo é o pintor."""
     _o_disco()
     _abrir(FICTICIO03)
-    assert _pintado(a10_perfis.pacote(_ctx()), "editor.estilo") == _reservado().rotulo
+    assert _pintado(a10_perfis.pacote(_ctx()), "editor.estilo") == _terror().rotulo
 
 
 @pytest.mark.parametrize("digitado", ["Freestyle", "freestyle ", "FREESTYLE"])

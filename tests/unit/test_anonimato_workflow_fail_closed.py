@@ -1,6 +1,6 @@
 """O workflow `autoria` do servidor não aprova mais quando NÃO CONSEGUE medir.
 
-Os passos de verdade são extraídos do YAML e rodados num repositório de aparelho, com a
+Os passos de verdade são extraídos do YAML e rodados num repositório de mentira, com a
 régua real e uma lista sintética: o que o CI executa é o que o teste executa.
 """
 from __future__ import annotations

@@ -43,7 +43,7 @@ aparelho.
 
 ### `pareado-p0` (1: 1 P0)
 
-- P0 `A-PAGINA-DE-FORA-NAO-COMANDA-A-PAREADO-SEM-O-ACEITE-01`: A página de fora não comanda a Pareado sem o aceite
+- P0 `A-PAGINA-DE-FORA-NAO-COMANDA-O-PAREADO-SEM-O-ACEITE-01`: A página de fora não comanda o Pareado sem o aceite
 
 ## Onda 2: conjuntos com P1 (128 sprints)
 
@@ -163,13 +163,13 @@ aparelho.
 
 ### `pareado` (8: 4 P1, 1 P2, 3 P?)
 
-- P1 `A-RECUSA-DO-TETO-NAO-CEGA-O-CONTROLE-DA-PAREADO-POR-UM-SEGUNDO-01`: A recusa do teto não cega o controle da Pareado por um segundo
-- P1 `O-APARELHO-DA-PAREADO-PARA-SOZINHO-COM-O-LINK-CAIDO-01`: O aparelho da Pareado para sozinho com o link caído
-- P1 `O-ESTUDO-DA-PAREADO-NAO-FALA-DE-QUEM-USA-01`: O estudo da Pareado não fala de quem usa
-- P1 `O-SERVIDOR-PROTOCOLO-SEGURA-O-NIVEL-DE-CADA-APP-01`: O servidor Protocolo segura o nível de cada app
-- P? `A-PAREADO-ACHA-TODOS-OS-SERVICOS-PELO-BLUETOOTH-01`: A Pareado acha todos os serviços pelo Bluetooth
-- P2 `A-PAREADO-NAO-FICA-VIVA-E-MUDA-01`: A Pareado não fica viva e muda
-- P? `A-PAREADO-TEM-UM-NOME-SO-01`: A Pareado tem um nome só
+- P1 `A-RECUSA-DO-TETO-NAO-CEGA-O-CONTROLE-DO-PAREADO-POR-UM-SEGUNDO-01`: A recusa do teto não cega o controle do Pareado por um segundo
+- P1 `O-APARELHO-DO-PAREADO-PARA-SOZINHO-COM-O-LINK-CAIDO-01`: O aparelho do Pareado para sozinho com o link caído
+- P1 `O-ESTUDO-DO-PAREADO-NAO-FALA-DE-QUEM-USA-01`: O estudo do Pareado não fala de quem usa
+- P1 `O-SERVIDOR-DE-APARELHOS-SEGURA-O-NIVEL-DE-CADA-APP-01`: O servidor de aparelhos segura o nível de cada app
+- P? `O-PAREADO-ACHA-TODOS-OS-SERVICOS-PELO-BLUETOOTH-01`: O Pareado acha todos os serviços pelo Bluetooth
+- P2 `O-PAREADO-NAO-FICA-VIVA-E-MUDA-01`: O Pareado não fica viva e muda
+- P? `O-PAREADO-TEM-UM-NOME-SO-01`: O Pareado tem um nome só
 - P? `O-SACUDIR-SE-SOLTA-COM-O-CONTROLE-PARADO-MESMO-COM-GIRO-RESIDUAL-01`: O «Sacudir» se solta com o controle parado, mesmo com giro residual
 
 ### `instalacao-2` (8: 2 P1, 5 P2, 1 P?)
@@ -403,7 +403,7 @@ aparelho.
 - P? `AS-MEDIDAS-DO-MODO-IMERSAO-VEM-ANTES-DO-CODIGO-01`: O que o Modo imersão supõe se prova no aparelho
 - P2 `AS-PROVAS-DO-IMERSAO-MORDEM-NO-CONTRATO-COM-A-PORTA-01`: As provas do Modo imersão mordem no contrato com a porta
 - P2 `O-JOGO-HAPTICA-DIZ-SO-O-QUE-O-JOGO-MANDOU-01`: O jogo.haptica diz só o que o jogo mandou
-- P2 `OS-DADOS-DA-PAREADO-NASCEM-FECHADOS-01`: Os dados da Pareado nascem fechados
+- P2 `OS-DADOS-DO-PAREADO-NASCEM-FECHADOS-01`: Os dados do Pareado nascem fechados
 
 ### `ext-pequenas-p2` (7: 6 P2, 1 P?)
 
