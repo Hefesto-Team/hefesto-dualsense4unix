@@ -258,3 +258,24 @@ def test_o_piloto_sobe_o_fio_junto_com_o_timer() -> None:
     assert "_estado_vivo.parar()" in inspect.getsource(hv.Piloto._relatar), (
         "o relato não para mais o fio — a janela iria embora perguntando ao "
         "daemon")
+
+
+def test_a_parada_com_espera_volta_com_o_fio_ja_morto() -> None:
+    """A janela que sai espera a leitura no ar: quem devolve o `estado_do_daemon` depois não o
+    vê chamado de novo (o leitor do piloto seguia lendo e criava a pasta do serviço, 07/12/2026).
+
+    MORDIDA: tire o `join` de `LeitorDoEstado.parar`.
+    """
+    lendo = threading.Event()
+
+    def ler() -> dict[str, Any]:
+        lendo.set()
+        time.sleep(0.3)
+        return {}
+
+    leitor = hv.LeitorDoEstado(ler, intervalo=10.0)
+    leitor.comecar()
+    assert lendo.wait(5.0), "a primeira leitura não começou"
+    leitor.parar(esperar_s=5.0)
+    assert leitor._fio is not None and not leitor._fio.is_alive(), (
+        "o `parar(esperar_s=…)` voltou com a leitura ainda no ar")

@@ -47,15 +47,11 @@ def _daemon(classe: str = CLASSE) -> Any:
 
 
 @pytest.fixture(autouse=True)
-def _caderno_limpo(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _caderno_limpo(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(jl, "_NOMES_DAS_JANELAS", None)
     monkeypatch.setattr(jl, "_relendo", False)
     monkeypatch.setattr(jl, "_relido_em", float("-inf"))
     monkeypatch.setattr(jl, "_assinatura_que_estourou", None)
-    yield
-    prazo = time.monotonic() + 8.0
-    while jl._relendo and time.monotonic() < prazo:
-        time.sleep(0.01)
 
 
 def _esperar_a_releitura(prazo_s: float = 8.0) -> None:
@@ -108,6 +104,36 @@ def test_a_assinatura_roda_no_relogio_lento_e_fora_do_fio_do_laco(
     assert all(respostas)
     assert 1 <= len(fios) <= 6, fios
     assert set(fios) == {"hefesto-caderno-das-janelas"}, fios
+
+
+LEITURA_LENTA_S = 0.3
+
+
+def test_a_releitura_solta_por_um_teste_termina_nele(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A primeira metade da fronteira: solta uma releitura lenta e sai sem esperá-la.
+
+    MORDIDA: tire a `_a_releitura_do_caderno_morre_com_o_teste` do conftest, e o teste seguinte
+    vê o caderno desta releitura por cima do dele.
+    """
+    monkeypatch.setattr(jl, "RELOGIO_DO_CADERNO_S", 0.0)
+    monkeypatch.setattr(jl, "assinatura_das_janelas", lambda *_a, **_k: ("deste teste",))
+
+    def ler_devagar(*_a: Any, **_k: Any) -> list[jl.JogoLocal]:
+        time.sleep(LEITURA_LENTA_S)
+        return []
+
+    monkeypatch.setattr(jl, "jogos_com_janela", ler_devagar)
+    jl._publicar_o_caderno(("velha",), [_jogo()])
+    jl._pedir_a_releitura()
+    assert jl._relendo
+
+
+def test_o_caderno_do_teste_seguinte_nao_e_pisado_pela_releitura_de_antes() -> None:
+    """A segunda metade: o caderno publicado aqui segue valendo depois da leitura lenta de antes."""
+    jl._publicar_o_caderno(("seguinte",), [_jogo()])
+    time.sleep(2 * LEITURA_LENTA_S)
+    assert jl._NOMES_DAS_JANELAS is not None
+    assert jl._NOMES_DAS_JANELAS[0] == ("seguinte",), jl._NOMES_DAS_JANELAS[0]
 
 
 def test_a_resposta_segue_certa_com_a_janela_mudando() -> None:
