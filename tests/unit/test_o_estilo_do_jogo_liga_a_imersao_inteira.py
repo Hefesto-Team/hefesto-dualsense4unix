@@ -49,7 +49,7 @@ class _Ponte:
 def disco(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     """Um perfil na "pasta" de mentira; o que o gesto grava fica aqui."""
     monkeypatch.setattr("hefesto_dualsense4unix.mods.manifesto.estilos_pedidos",
-                        lambda *a, **kw: ej.PEDIVEIS)
+                        lambda *a, **kw: frozenset())
     guardado: dict[str, Any] = {
         "perfil": Profile(name="Ficticio03", match=MatchAny(), priority=40),
         "salvos": [],

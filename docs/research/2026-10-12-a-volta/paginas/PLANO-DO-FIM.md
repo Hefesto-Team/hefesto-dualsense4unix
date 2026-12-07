@@ -189,7 +189,7 @@ parênteses, o destino: o conjunto (ver a seção 5) ou o que espera.
 - `O-EM-TODOS-DO-GATILHO-CHEGA…` — O «Em todos» do gatilho chega a cada controle da mesa. *(costurada na fds-1: entra na fds-2)*
 - `O-GATILHO-QUE-O-CONTROLE-NAO…` — O gatilho que o controle não aceita não derruba o perfil. *(conjunto carga)*
 - `O-DESLIGADO-DEIXA-O-JOGO-DECIDIR` — O «Desligado» deixa o jogo decidir. [ensaio] *(espera o usuário)*
-- `A-VIBRACAO-DO-CONTROLE-CHEGA-AOS…` — A vibração do controle chega aos acessórios pelo Protocolo. [ensaio] *(conjunto evento)*
+- `A-VIBRACAO-DO-CONTROLE-CHEGA-AOS…` — A vibração do controle chega aos acessórios pelo protocolo de aparelhos. [ensaio] *(conjunto evento)*
 - `O-GATILHO-E-A-HAPTICA-DO…` — O gatilho e a háptica do jogo viram eventos para as extensões. [ensaio] *(conjunto evento)*
 - `O-TEXTO-DO-GATILHO-DIZ-O…` — O texto do gatilho diz o que o código faz hoje. *(conjunto ipc)*
 - `O-TOQUE-CURTO-DO-JOGO-CHEGA…` — O toque curto do jogo chega ao controle mesmo entre dois tiques. *(conjunto pad)*
@@ -234,7 +234,7 @@ parênteses, o destino: o conjunto (ver a seção 5) ou o que espera.
 ### Perfis e modificações (17)
 
 - `A-COR-E-O-NUMERO-DO…` — A cor e o número do perfil chegam por toda rota. *(costurada na fds-1: entra na fds-2)*
-- `AS-MARCAS-VISUAL-NOVEL-E-RESERVADO…` — As marcas Visual novel e Reservado se somam ao estilo. *(costurada na fds-1: entra na fds-2)*
+- `AS-MARCAS-VISUAL-NOVEL-E-SERENO…` — As marcas Visual novel e Sereno se somam ao estilo. *(costurada na fds-1: entra na fds-2)*
 - `AS-MODIFICACOES-RODAM-FORA-DO-DAEMON` — As modificações rodam fora do daemon, com manifesto, permissão e versão. *(costurada na fds-1: entra na fds-2)*
 - `O-EDITOR-DA-ABA-PERFIS-SO…` — O editor da aba Perfis só grava no perfil que mostra. *(costurada na fds-1: entra na fds-2)*
 - `O-ESTILO-CHEGA-AO-GATILHO-E…` — O estilo chega ao gatilho e à vibração de cada controle. *(costurada na fds-1: entra na fds-2)*
@@ -428,7 +428,7 @@ não podem voar juntos, então pedem cinco ondas, uma para cada. Os outros se en
 | **4** a FILA 1 que nunca voou | legado (2), install (3, com final), papeis (2: P11 a canônica, a página das portas, o CI que não trava no apt) | nova `integra/volta-1` do `dev`; legado primeiro: é o que mais colide (com laco, terminal, diario, evento, dsu, v-usb, v-toque, v-jogos) | portões completos | 7 |
 | **5** | laco (2), tato-do-jogo (2), v-perfis (2: Ativar, guarda do editor, modificações, `controllers.json`) | laco e legado tocam o `lifecycle.py` | idem | 6 |
 | **6** | diario (2), terminal (2), v-janela (2: P6–P8) | diario × laco e terminal × laco | idem | 6 |
-| **7** | dsu (2; curar o frontmatter antes), evento (2: a do Protocolo e a P10 dos eventos), v-jogos (2: P2–P5) | dsu × diario; evento × terminal; v-jogos × legado e terminal (`launch_env.py`) | idem | 6 |
+| **7** | dsu (2; curar o frontmatter antes), evento (2: a do protocolo de aparelhos e a P10 dos eventos), v-jogos (2: P2–P5) | dsu × diario; evento × terminal; v-jogos × legado e terminal (`launch_env.py`) | idem | 6 |
 | **8** | v-usb (2: a cadeia USB), v-toque (2: P1) | v-usb × dsu (`lifecycle.py`); v-toque depende de v-jogos (dado, não posse: não se inverte) | idem | 4 |
 | **FECHO B** | `integra/volta-1` → `dev` | ondas 4–8 | suíte 24, install, push, CI | — |
 | **9** subsystem e o que pede ensaio | **subsystem (2, Opus: O-SUBSYSTEM-SOBE-E-DESCE, defeito de produto, sai sem esperar desenho nem o usuário)**, F2-no-de-som (2; resposta 0.1), F2-degrau (2; respostas A3, C1, N2), F2-emuladores (2), tela-b (2: T4, T5, T6). Mais 4 só de ensaio, sem agente (rádio no Wine, Big Picture, básico medido, Forja) | `integra/volta-2`; o subsystem toca os mesmos arquivos do clique de cinco (vem depois dele) e tem de vir antes da F2-controle, que o espera; tela-b só com os mockups do todo escolhidos | cada F2 fecha no item do usuário do ensaio; tela com foto, clique e mordida em lar de mentira | 10 |

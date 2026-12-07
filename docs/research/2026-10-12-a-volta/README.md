@@ -240,10 +240,10 @@ mudança que a foto da aba não mostra. A página refeita ficou com 101 mudança
 - 06 redesenhada (os botões do DualSense primeiro; Steam com Big Picture ou Steam
   padrão; Acessibilidade). 07 vira «Experimental» (Extensões em cima, Lançadores
   embaixo; Identificar, Criar perfis e Configurar), e «Meus toques» vai para a
-  engrenagem da Pareado.
+  engrenagem do Pareado.
 - 09: «Funcionamento do app», a coluna Interface, «Permitir correções
   automáticas», «Restaurar de fábrica» com borda vermelha. 10: Visual novel e
-  Reservado como estilos, clique para ativar, duplo clique para ordenar, datas,
+  Sereno como estilos, clique para ativar, duplo clique para ordenar, datas,
   «Aplicar em» e Eventos.
 
 ### 3.4 A terceira revisão (177/177)
@@ -268,7 +268,7 @@ e o portão é zero divergência acima de 1 px.
 - 03: o L2 e o R2 desenhados à esquerda do Modelo, e a linha divisória de ponta a
   ponta.
 - 07: cada extensão com uma descrição curta; os lançadores em cartões 2×4; o
-  «Quando» da Pareado começa em «Os jogos que eu escolher».
+  «Quando» do Pareado começa em «Os jogos que eu escolher».
 - 08: saem os botões Econômico e Máximo. 09: «Parar o serviço» vira «Parar».
 
 ### 3.6 O que ficou aberto
@@ -350,7 +350,7 @@ filhas:
   `A-VIBRACAO-DE-CADA-ESTILO-SEGUE-O-GESTO-DO-GENERO-01` e
   `A-LUZ-DE-CADA-ESTILO-REAGE-AO-GESTO-DO-GENERO-01`
 - `OS-ACESSORIOS-SEGUEM-OS-JOGOS-ESCOLHIDOS-COM-A-FORCA-NO-DESLIZANTE-01`
-- `AS-MARCAS-VIRAM-OS-ESTILOS-VISUAL-NOVEL-E-RESERVADO-01` e
+- `AS-MARCAS-VIRAM-OS-ESTILOS-VISUAL-NOVEL-E-SERENO-01` e
   `O-POINT-AND-CLICK-SERVE-A-VISUAL-NOVEL-01`
 
 A ordem do código: acionamento → Terror → alto-falante → vibração → luz.
@@ -369,7 +369,7 @@ A ordem do código: acionamento → Terror → alto-falante → vibração → l
 | Esportes | R2 ponto duro 2 f3; L2 desligado | azul, parada | balanceado |
 | Point and click | desligado (L2 e R2 viram clique) | ciano, parada | economia |
 | Visual novel | desligado (L2 e R2 viram clique) | ciano, brilho 0,5, parada | economia |
-| Reservado | o do jogo | família própria, parada | máximo |
+| Sereno | o do jogo | família própria, parada | máximo |
 | Terror | R2 arma 4→7 f6; L2 ponto duro 3 f4, com rajada | vermelho-escura, brilho 0,7, pisca 2/s | máximo, 400 ms, toque de 60 ms; o som do jogo também no controle; microfone aberto com ou sem fone |
 | Luta | desligado: o gatilho é botão de golpe | rosa, pulsa no golpe | máximo |
 | Ritmo | desligado | magenta, segue a batida, até 3/s | máximo, sem lado do som; o alto-falante nunca duplica |
@@ -398,7 +398,7 @@ do Ren'Py.
   microfone;
 - nenhum dos três guarda uma tabela «o que cada gênero manda»; a tabela é nossa.
 
-**As decisões do dia:** Visual novel e Reservado são estilos (não há dado a migrar);
+**As decisões do dia:** Visual novel e Sereno são estilos (não há dado a migrar);
 os acessórios valem nos jogos escolhidos numa caixa de marcar na engrenagem da
 extensão, com um deslizante por canal por aparelho (Vibração, Gatilho e Háptica,
 de 0 a 20), e o aparelho recebe o maior dos três. FPS a 20 Hz, Luta sem
@@ -440,7 +440,7 @@ A lista da seção 1.8, num roteiro só (`A-PROVA-DO-PAR-NOS-JOGOS-DA-SONY-01`).
 
 - D2: o Pro Jank Footy. D3: o ambiente do processo do Minecraft Dungeons II.
 - D4: a máscara Nintendo Pro. D5: a velocidade 12 e a piscada.
-- D6: a Pareado. D7: o Kyty com um e com dois controles.
+- D6: o Pareado. D7: o Kyty com um e com dois controles.
 - D8: o cache fantasma e a pulsação.
 - E as avulsas: o toque com o jogo aberto, o jogo novo, o login, o envelope da
   háptica, o toque por controle, o registro, a captura de botão e o USB.

@@ -29,7 +29,7 @@ DUBLES = {
 
 @pytest.fixture
 def arvore(tmp_path: Path) -> Path:
-    """Árvore de aparelho com o módulo citado e a pasta `docs/data/` vazia."""
+    """Árvore de mentira com o módulo citado e a pasta `docs/data/` vazia."""
     modulo = tmp_path / "src" / "hefesto_dualsense4unix" / "core"
     modulo.mkdir(parents=True)
     (modulo / "exemplo.py").write_text(FONTE, encoding="utf-8")

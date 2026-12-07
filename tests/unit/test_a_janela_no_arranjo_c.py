@@ -55,7 +55,7 @@ VIVO = {"ligado": True,
         "conexoes": [  # (noqa-acento)
             {"id": "cabo", "tipo": "Adaptador", "transporte": "usb", "estado": "ligado",
              "motivo": None}],
-        "aparelhos": [{"nome": "Motor", "tipo": "atuador", "estado": "ligado",
+        "aparelhos": [{"nome": "Motor", "tipo": "motor", "estado": "ligado",
                        "bateria": 80, "forca": 0.5}]}
 
 

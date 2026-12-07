@@ -70,7 +70,7 @@ _LER = """(function(){
 })()"""
 _TERCEIRA = """(function(){
   const j = document.getElementById('mod-janela');
-  const s = j.querySelector('[data-v="servidor:toques_dos_botoes:square"]');
+  const s = j.querySelector('[data-v="pareado:toques_dos_botoes:square"]');
   const linhas = [...s.closest('.tq-lista').querySelectorAll('.tql')];
   const xs = [...new Set(linhas.map(r => Math.round(r.getBoundingClientRect().left)))]
     .sort((a, b) => a - b);

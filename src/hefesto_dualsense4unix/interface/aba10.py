@@ -965,9 +965,9 @@ LEGENDA = '''<div class="nota">
     <li><b>Qual vale primeiro.</b> Com dois perfis do mesmo jogo, arrastar um acima do outro
       decide qual entra quando os dois servem. O perfil que o Hefesto criou sozinho cede a vez
       ao seu.</li>
-    <li><b>O estilo ganhou três.</b> <b>Nativo</b> (o jogo decide: gatilho, vibração e luz em
-      Automático), <b>Visual novel</b> e <b>Reservado</b>; o <b>Point and click</b> trouxe a tabela
-      de botões do jogo de clicar. O seletor abre em <b>—</b>.</li>
+    <li><b>O estilo ganhou dois.</b> <b>Nativo</b> (o jogo decide: gatilho, vibração e luz em
+      Automático) e <b>Visual novel</b>; o <b>Point and click</b> trouxe a tabela de botões do
+      jogo de clicar. O seletor abre em <b>—</b>.</li>
     <li><b>O Importar abre um menu (05/12/2026):</b> <b>De um arquivo</b> e <b>Da comunidade</b>,
       que traz o que a comunidade confirmou para o jogo do editor: o modo, a máscara, o gatilho, a
       troca de botões e a mira. Só baixa com o clique, e só entra no jogo sem perfil feito aqui; a
@@ -1288,11 +1288,6 @@ def _conferir(html: str) -> None:
            "substituem")
 
     for e in ESTILOS_DO_MOTOR:
-        if e.so_quando_pedido:
-            exigir(f">{e.rotulo}</option>" not in html,
-                   f"o estilo '{e.rotulo}' só aparece com a extensão que o pede, e o desenho "
-                   f"sem extensão o mostra")
-            continue
         exigir(f">{e.rotulo}</option>" in html,
                f"o estilo '{e.rotulo}' está no motor e não está no `<select>` "
                f"— o gesto saberia aplicá-lo e o usuário não teria como pedir")

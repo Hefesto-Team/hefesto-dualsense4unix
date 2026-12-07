@@ -24,8 +24,6 @@ from hefesto_dualsense4unix.utils.logging_config import get_logger
 
 logger = get_logger(__name__)
 
-ESTILO_DO_PULSO = "reservado"
-
 JANELA_DO_MEDIDOR_S = 2.0
 DEGRAU_DO_MEDIDOR = 0
 LAMPADAS = 5
@@ -93,6 +91,13 @@ class _Pulso:
     brilho: float = 1.0
     escrito: RGB | None = None
     escrito_em: float = float("-inf")
+
+
+def estilo_com_pulso(chave: object) -> bool:
+    """O estilo em que o ``luz.pulso`` vale: o que a extensão traz com ``pulso`` no manifesto."""
+    from hefesto_dualsense4unix.profiles.estilos_de_jogo import POR_CHAVE
+
+    return isinstance(chave, str) and getattr(POR_CHAVE.get(chave), "pulso", False) is True
 
 
 def lampadas_do_nivel(nivel: int) -> int:
@@ -272,8 +277,8 @@ class VoltaDosAcessorios:
             return "modo_nativo"
         if self._l.o_jogo_pinta(uniq):
             return "o_jogo_pinta_a_barra"
-        if self._l.estilo() != ESTILO_DO_PULSO:
-            return "sem_o_estilo_reservado"
+        if not estilo_com_pulso(self._l.estilo()):
+            return "sem_o_estilo_do_pulso"
         if self._ajustes.get("pulso_da_barra") is not True:
             return "pulso_desligado"
         return None
@@ -470,7 +475,6 @@ def volta_de_producao(daemon: Any) -> VoltaDosAcessorios:
 
 __all__ = [
     "DEGRAU_DO_MEDIDOR",
-    "ESTILO_DO_PULSO",
     "JANELA_DO_MEDIDOR_S",
     "PERIODO_MAXIMO_S",
     "PERIODO_MINIMO_S",
@@ -480,6 +484,7 @@ __all__ = [
     "TOQUE_SOBE",
     "Ligacoes",
     "VoltaDosAcessorios",
+    "estilo_com_pulso",
     "lampadas_do_nivel",
     "somar_ao_par_do_jogo",
     "volta_de_producao",

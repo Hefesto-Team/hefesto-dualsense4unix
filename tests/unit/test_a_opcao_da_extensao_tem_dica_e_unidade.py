@@ -41,7 +41,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 DICA = "Para sozinho depois desse tempo"
@@ -82,7 +82,7 @@ def test_a_unidade_tem_ate_quatro_letras() -> None:
 
 
 def _pecas() -> dict[str, Any]:
-    pecas = pecas_da_pareado()
+    pecas = pecas_do_pareado()
     lista = []
     for o in pecas["opcoes"]:  # (noqa-acento)
         if o["id"] == "forca_dos_toques":
@@ -123,7 +123,7 @@ _ABRIR = """(function(endereco, h){
 })(%s, %s)"""
 _ARRASTAR = """(function(id, valor){
   const j = document.getElementById('mod-janela');
-  const s = j.querySelector('[data-v="servidor:' + id + '"]');
+  const s = j.querySelector('[data-v="pareado:' + id + '"]');
   s.value = valor;
   s.dispatchEvent(new Event('input', {bubbles: true}));
   const linha = document.getElementById('mod-op-' + id);

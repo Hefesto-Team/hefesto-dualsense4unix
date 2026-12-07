@@ -121,7 +121,7 @@ def _passo_que_imprime() -> dict[str, Any]:
 
 
 def test_o_passo_imprime_so_a_parte_vermelha(tmp_path: Path) -> None:
-    """Num SAIDA de aparelho, a parte vermelha sai com o assert e a verde não."""
+    """Num SAIDA de mentira, a parte vermelha sai com o assert e a verde não."""
     passo = _passo_que_imprime()
     saida = next(
         str((p.get("env") or {}).get("SAIDA"))
@@ -162,7 +162,7 @@ def test_o_passo_imprime_so_a_parte_vermelha(tmp_path: Path) -> None:
     assert "#0 morre_ao_sair" in r.stdout
 
 
-def _job_de_aparelho(**mudancas: Any) -> dict[str, Any]:
+def _job_de_mentira(**mudancas: Any) -> dict[str, Any]:
     job = {
         "steps": [
             {"run": "bash scripts/rodar-a-suite.sh", "env": {"SAIDA": "/tmp/suite-ci"}},
@@ -179,33 +179,33 @@ def _job_de_aparelho(**mudancas: Any) -> dict[str, Any]:
 
 
 def test_a_regua_morde_em_cada_falta() -> None:
-    """Cada uma das três curas, arrancada, reprova; o aparelho inteiro passa."""
-    assert faltas_do_job("j", _job_de_aparelho()) == []
+    """Cada uma das três curas, arrancada, reprova; o exemplo inteiro passa."""
+    assert faltas_do_job("j", _job_de_mentira()) == []
 
-    sem_saida = _job_de_aparelho()
+    sem_saida = _job_de_mentira()
     del sem_saida["steps"][0]["env"]
     assert any("SAIDA" in f for f in faltas_do_job("j", sem_saida))
 
-    sem_impressao = _job_de_aparelho()
+    sem_impressao = _job_de_mentira()
     del sem_impressao["steps"][1]
     assert any("FAILURES" in f for f in faltas_do_job("j", sem_impressao))
 
-    sem_artefato = _job_de_aparelho()
+    sem_artefato = _job_de_mentira()
     del sem_artefato["steps"][2]
     assert any("upload-artifact" in f for f in faltas_do_job("j", sem_artefato))
 
-    sem_condicao = _job_de_aparelho()
+    sem_condicao = _job_de_mentira()
     del sem_condicao["steps"][2]["if"]
     assert any("upload-artifact" in f for f in faltas_do_job("j", sem_condicao))
 
-    impressao_sem_condicao = _job_de_aparelho()
+    impressao_sem_condicao = _job_de_mentira()
     del impressao_sem_condicao["steps"][1]["if"]
     assert any("FAILURES" in f for f in faltas_do_job("j", impressao_sem_condicao))
 
-    artefato_sem_o_log = _job_de_aparelho()
+    artefato_sem_o_log = _job_de_mentira()
     artefato_sem_o_log["steps"][2]["with"]["path"] = "/tmp/suite-ci/*.txt"
     assert any("upload-artifact" in f for f in faltas_do_job("j", artefato_sem_o_log))
 
-    com_expressao = _job_de_aparelho()
+    com_expressao = _job_de_mentira()
     com_expressao["steps"][2]["if"] = "${{ failure() }}"
     assert faltas_do_job("j", com_expressao) == []

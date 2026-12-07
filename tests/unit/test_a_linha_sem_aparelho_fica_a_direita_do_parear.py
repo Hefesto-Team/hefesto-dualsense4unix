@@ -43,7 +43,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     MOD,
     VISTAS,
     pagina_fresca,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
@@ -74,7 +74,7 @@ def no_webkit(pagina: pathlib.Path, casos: dict[str, tuple[int, int, list[list[A
 
 def montada(janela: Any, estado: dict[str, Any]) -> str:  # noqa: F811
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     a07._MEXIDA.limpar()
     return str(abrir(_Ponte(estado), mod_id=MOD)["blocos"]["#mod-janela"])
 

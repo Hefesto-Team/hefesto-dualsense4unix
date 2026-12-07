@@ -436,7 +436,7 @@ tests/unit/test_a_lista_de_perfis_so_rele_a_pasta_que_mudou.py,1228,medido
 tests/unit/test_a_lista_do_webkit_tem_teto.py,10360,medido
 tests/unit/test_a_lista_sem_escolha_segue_o_estilo_do_perfil.py,494,medido
 tests/unit/test_a_logo_ganha_o_disco_no_tema_claro.py,539,medido
-tests/unit/test_a_pareado_se_usa_sem_manual.py,476,medido
+tests/unit/test_o_pareado_se_usa_sem_manual.py,476,medido
 tests/unit/test_a_luz_animada_ganha_a_lista_boa.py,1258,medido
 tests/unit/test_a_luz_animada_obedece_a_bateria_longa.py,460,medido
 tests/unit/test_a_luz_danca_com_o_som.py,516,medido
@@ -1620,7 +1620,7 @@ tests/unit/test_o_estado_diz_o_que_o_jogo_ve_de_cada_controle.py,494,medido
 tests/unit/test_o_estado_do_aparelho_se_ve_igual_na_janela.py,6930,medido
 tests/unit/test_o_estado_do_servico_se_le_sem_parar_o_laco.py,12203,medido
 tests/unit/test_o_estado_se_grava_inteiro.py,468,medido
-tests/unit/test_o_estilo_reservado_so_aparece_com_a_extensao_que_o_pede.py,753,medido
+tests/unit/test_o_estilo_pedido_vem_da_extensao_que_o_traz.py,753,medido
 tests/unit/test_o_estilo_chega_ao_gatilho_e_a_vibracao_de_cada_controle.py,508,medido
 tests/unit/test_o_estilo_do_jogo_liga_a_imersao_inteira.py,764,medido
 tests/unit/test_o_estilo_do_perfil_liga_o_motor_do_tato.py,531,medido
@@ -1724,8 +1724,7 @@ tests/unit/test_o_guarda_da_steam_so_escreve_o_que_mudou.py,2549,medido
 tests/unit/test_o_guarda_do_steam_input_escreve_o_vdf_pelo_dono.py,8589,medido
 tests/unit/test_o_guardar_do_gatilho_nao_reaplica_o_perfil_inteiro.py,474,medido
 tests/unit/test_o_hefesto_abre_na_escolha.py,1116,medido
-tests/unit/test_o_hefesto_e_para_toda_idade.py,1036,medido
-tests/unit/test_o_hefesto_e_servidor_protocolo.py,558,medido
+tests/unit/test_o_hefesto_e_servidor_de_aparelhos.py,558,medido
 tests/unit/test_o_hefesto_mantem_o_atalho_no_menu_de_cada_jogo_da_extensao_de_lancador.py,4943,medido
 tests/unit/test_o_hefesto_se_atualiza_inteiro.py,1851,medido
 tests/unit/test_o_heredoc_do_install_nao_executa_o_comentario.py,443,medido
@@ -1779,9 +1778,9 @@ tests/unit/test_o_ir_zera_o_pronto_da_aba_que_sai.py,1160,medido
 tests/unit/test_o_jogador_1_do_jogo_segue_o_numero_trocado_pela_tela.py,17631,medido
 tests/unit/test_o_jogador_que_sai_nao_prende_o_tique_no_broker.py,24296,medido
 tests/unit/test_o_jogo_abre_pronto_para_trocar_dentro_dele.py,481,medido
-tests/unit/test_o_jogo_reservado_liga_a_chave_da_extensao.py,449,medido
+tests/unit/test_a_extensao_liga_a_propria_chave.py,449,medido
 tests/unit/test_o_jogo_apaga_o_que_o_computador_diz.py,1680,medido
-tests/unit/test_o_jogo_com_pareado_por_bluetooth_abre_no_proton.py,4006,medido
+tests/unit/test_a_receita_de_ambiente_da_extensao_desliga_a_dll_pela_pasta.py,4006,medido
 tests/unit/test_o_jogo_da_biblioteca_fora_do_alcance_nao_se_declara_desinstalado.py,778,medido
 tests/unit/test_o_jogo_da_janela_steam_app_e_o_mesmo_do_appid.py,489,medido
 tests/unit/test_o_jogo_de_fora_da_steam_recebe_o_atalho.py,619,medido

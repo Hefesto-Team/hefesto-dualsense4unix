@@ -542,8 +542,8 @@ def _daemon_com_bus(*, nativo: bool = False) -> Any:
 
 def _estado(**mais: Any) -> dict[str, Any]:
     estado: dict[str, Any] = {
-        "mod": "aparelhos", "ligado": False, "nivel": 0, "perfil": None,
-        "aparelhos": ["Aparelho"], "ajustes": {},
+        "mod": "exemplos", "ligado": False, "nivel": 0, "perfil": None,
+        "aparelhos": ["Exemplo"], "ajustes": {},
     }
     estado.update(mais)
     return estado
@@ -619,7 +619,7 @@ async def _porta(curto: Path, bus: EventBus, permissoes: list[str]) -> Porta:
         o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: P1,
         apelidos=ApelidosQueLembram())
     await porta.iniciar()
-    porta.registrar("ficha", "aparelhos", os.getpid(), permissoes)
+    porta.registrar("ficha", "exemplos", os.getpid(), permissoes)
     return porta
 
 
@@ -638,7 +638,7 @@ def test_a_porta_recebe_o_estado_dos_acessorios_e_apaga_quando_a_conexao_cai(
             assert ok["result"] == {"recebido": True}
             estado = bus.ultimo(EventTopic.ACESSORIOS_ESTADO)
             assert estado is not None
-            assert estado["mod"] == "aparelhos" and estado["nivel"] == 4
+            assert estado["mod"] == "exemplos" and estado["nivel"] == 4
             assert estado["ajustes"] == {"camada": True}, "só as opções que o Hefesto lê"
             ruim = await asyncio.to_thread(
                 cliente.pedir, "acessorios.estado", {"ligado": True, "nivel": 99})
@@ -713,7 +713,7 @@ def test_o_para_sem_ligado_false_em_300_ms_encerra_a_modificacao_pelo_pid(curto:
         bus = EventBus()
         sup = _supervisor(bus, curto)
         processo, marca = await _filho(curto)
-        sup._vigiadas["aparelhos"] = _Vigiada("aparelhos", processo=processo)
+        sup._vigiadas["exemplos"] = _Vigiada("exemplos", processo=processo)
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado(ligado=True))
         fila = bus.subscribe(EventTopic.ACESSORIOS_GESTO)
         ouvinte = asyncio.create_task(sup._ouvir_o_parar(fila))
@@ -741,7 +741,7 @@ def test_o_para_com_ligado_false_a_tempo_deixa_a_modificacao_viva(curto: Path) -
         bus = EventBus()
         sup = _supervisor(bus, curto)
         processo, _marca = await _filho(curto)
-        sup._vigiadas["aparelhos"] = _Vigiada("aparelhos", processo=processo)
+        sup._vigiadas["exemplos"] = _Vigiada("exemplos", processo=processo)
         bus.publish(EventTopic.ACESSORIOS_ESTADO, _estado(ligado=True))
         conferencia = asyncio.create_task(sup.conferir_o_parar())
         await asyncio.sleep(0.1)

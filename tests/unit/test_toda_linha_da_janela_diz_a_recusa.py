@@ -1,7 +1,7 @@
 """O-GESTO-DE-GRAVAR-A-OPCAO-DIZ-QUANDO-FALHA-01 — toda linha da janela, a extensão junto.
 
 A recusa de gravar só aparecia nas linhas de rótulo à esquerda: o ``por_botao``, os ``jogos`` e as
-entradas com glifo são o miolo da janela da Toque e da Pareado, e ali o botão só piscava. A nota
+entradas com glifo são o miolo da janela da Toque e do Pareado, e ali o botão só piscava. A nota
 ficava depois de um gesto que gravou, e a extensão seguia no último arrastar de uma barra que a
 janela devolvera ao guardado.
 
@@ -71,7 +71,7 @@ def test_todo_controle_diz_a_recusa_na_linha(
     instalar(opcoes=_COM_A_ENTRADA)
     ponte = _Ponte(VIVO)
     a07.guardar_opcao_da_modificacao(
-        ctx, {"v": f"{MOD}:servidor", "evento": "change", "valor": "Servidor Central"}, ponte)
+        ctx, {"v": f"{MOD}:servidor", "evento": "change", "valor": "servidor de aparelhos"}, ponte)
     controles = _controles(_janela(abrir, ponte))
     assert {f"{MOD}:toques:circle", f"{MOD}:entrada_l2", f"{MOD}:endereco"} <= controles.keys()
     _sem_escrita(monkeypatch)

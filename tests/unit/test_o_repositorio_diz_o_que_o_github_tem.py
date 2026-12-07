@@ -978,7 +978,7 @@ def test_os_marcos_chegam_e_a_deriva_volta(gh: Mentira) -> None:
 
 
 def _repositorio_com_tags(pasta: Path, *tags: str) -> Path:
-    """Um git de aparelho com uma tag por versão: a série que o aplicador lê para os marcos."""
+    """Um git de mentira com uma tag por versão: a série que o aplicador lê para os marcos."""
     pasta.mkdir()
     ambiente = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t.invalido",
                 "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t.invalido",
@@ -1922,7 +1922,7 @@ INSTALAR = RAIZ / "scripts" / "instalar-hooks.sh"
 
 @pytest.fixture
 def lar(tmp_path: Path) -> Path:
-    """Um lar de mentira com uma chave SSH de aparelho, gerada aqui (nunca a de quem roda)."""
+    """Um lar de mentira com uma chave SSH de mentira, gerada aqui (nunca a de quem roda)."""
     return _lar_com_chave(tmp_path / "lar")
 
 
@@ -1937,7 +1937,7 @@ def _lar_com_chave(casa: Path) -> Path:
             "-N",
             "",
             "-C",
-            "aparelho",
+            "exemplo",
             "-f",
             str(casa / ".ssh" / "id_ed25519"),
         ],
@@ -2049,7 +2049,7 @@ def test_o_assinar_nao_roda_com_sudo_nem_com_argumento_estranho(lar: Path) -> No
 
 @pytest.fixture
 def casa_dos_ganchos(tmp_path: Path) -> Path:
-    """O repositório de aparelho com o instalador, a régua, os ganchos e o conferidor copiados."""
+    """O repositório de mentira com o instalador, a régua, os ganchos e o conferidor copiados."""
     repo = tmp_path / "repo"
     (repo / "scripts" / "github").mkdir(parents=True)
     for origem, destino in (

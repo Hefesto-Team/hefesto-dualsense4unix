@@ -54,9 +54,9 @@ def _memoria_limpa(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def _o_disco() -> None:
-    reservado = estilos_de_jogo.POR_CHAVE["reservado"]
+    terror = estilos_de_jogo.POR_CHAVE["terror"]
     loader.save_profile(Profile(name=ALFA, match=MatchCriteria(process_name=["jogoalfa.exe"]),
-                                estilo=reservado.chave), origem="régua")
+                                estilo=terror.chave), origem="régua")
     loader.save_profile(Profile(name=BETA, match=MatchCriteria(process_name=["jogobeta.exe"])),
                         origem="régua")
 
@@ -77,7 +77,7 @@ def test_o_segundo_tique_traz_o_jogo_e_o_estilo() -> None:
     """A primeira carga do perfil pode morrer na montagem: a segunda traz o mesmo valor."""
     _o_disco()
     _abrir(ALFA)
-    rotulo = estilos_de_jogo.POR_CHAVE["reservado"].rotulo
+    rotulo = estilos_de_jogo.POR_CHAVE["terror"].rotulo
     for volta in range(3):
         mesa = _mesa(a10_perfis.pacote(_ctx()))
         assert mesa.get("editor.jogo") == "jogoalfa.exe", (volta, mesa.get("editor.jogo"))

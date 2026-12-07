@@ -3,7 +3,7 @@
 
 A opção ``importar`` vira «Importar» sem arquivo e «Trocar» e «Tirar» com ele; o nome do arquivo
 mora só na dica, nunca como texto embaixo. A opção ``css`` ganha «Importar» ao lado de «Editar».
-A janela da extensão que pinta o tema (bloco ``tema`` preenchido) tem a organização da Pareado:
+A janela da extensão que pinta o tema (bloco ``tema`` preenchido) tem a organização do Pareado:
 à esquerda o tema em uso (a prévia, o nome e de onde vem), as abas à direita (Cores, Destaque,
 Janela e CSS) e a faixa «Ao vivo» embaixo, com a paleta que a tela aplica e o menor contraste do
 texto; a das outras extensões continua nos cartões.
@@ -18,7 +18,7 @@ MORDIDAS (30/10/2026, executadas sobre a cura e devolvidas):
 - o ``escolher_arquivo`` ignorado (o gesto importa sempre o mesmo caminho) reprova
   ``test_o_gesto_importa_o_escolhido_e_cancelar_nao_fala``;
 - o desvio para ``janela_do_tema_html`` arrancado do ``_montar_a_janela_da_extensao`` reprova
-  ``test_a_janela_do_tema_vai_em_abas_como_a_da_pareado`` e
+  ``test_a_janela_do_tema_vai_em_abas_como_a_do_pareado`` e
   ``test_a_coluna_diz_o_tema_em_uso_e_de_onde_ele_vem``;
 - o ``_escolher_o_importado`` arrancado do gesto reprova
   ``test_importar_o_tema_o_escolhe_e_o_exportado_volta_pelo_importar``;
@@ -161,7 +161,7 @@ def test_o_destaque_ilegivel_aparece_na_linha_dele(a07: Any, lg: Lugares,
     assert "tm-recusa" not in a07._MEXIDA.html_mod
 
 
-def test_a_janela_do_tema_vai_em_abas_como_a_da_pareado(a07: Any, lg: Lugares,
+def test_a_janela_do_tema_vai_em_abas_como_a_do_pareado(a07: Any, lg: Lugares,
                                                         tmp_path: Path) -> None:
     _ligada(lg, _pasta(tmp_path, _manifesto()))
     a07._montar_a_janela_da_extensao(NOVA)

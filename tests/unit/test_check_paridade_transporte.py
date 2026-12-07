@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 def _specs_de(raiz: Path) -> Path:
-    """O caminho do `specs.html` numa árvore de aparelho, com a pasta criada."""
+    """O caminho do `specs.html` numa árvore de mentira, com a pasta criada."""
     caminho = raiz / _specs_relativo()
     caminho.parent.mkdir(parents=True, exist_ok=True)
     return caminho

@@ -41,24 +41,9 @@ um LED difuso atrás de plástico leitoso, não uma tela calibrada. O que se que
 grosseira é a honesta — uma métrica fina prometeria uma precisão que o aparelho
 não entrega.
 
-A MARATONA É A ÚNICA EXCEÇÃO À COR, E NÃO À REGRA
---------------------------------------------------
-O estilo pede economia de bateria, e a proposta original era a luz APAGADA. Apagada,
-os quatro ficam iguais — o que a regra de produto proíbe. A leitura que fica: brilho
-MÍNIMO com as quatro cores distintas. Gasta quase nada e a mesa continua
-legível. **Se o usuário preferir apagada mesmo, é uma palavra e uma linha.**
-
-O «CO-OP LOCAL» SAIU — 25/09/2026, O-CO-OP-LOCAL-SAI-01
---------------------------------------------------------
-O pedido é de produto (`D-2409-O-CO-OP-LOCAL-SAI`): o perfil ou modo de jogo
-coop sai, porque não faz sentido. O Hefesto dá um
-controle virtual a cada jogador SEMPRE, do P1 ao P4, e o co-op não é um modo
-que se escolhe — um Estilo com esse nome prometia ligar o que nunca desliga.
-O que ele fazia (gatilho `SimpleRigid`,
-vibração `balanceado`, a família azul da paleta de jogador) não some de perfil
-nenhum: até 09/10 o estilo não se guardava, e o perfil que o recebeu guarda
-os três ajustes como valores. A régua que impede a volta é
-`tests/unit/test_o_co_op_local_saiu.py`.
+A Maratona, que economiza bateria, fica com o brilho MÍNIMO e as quatro cores distintas, nunca
+apagada (apagada, os quatro ficam iguais). O «Co-op local» saiu em 25/09/2026
+(D-2409-O-CO-OP-LOCAL-SAI, régua `tests/unit/test_o_co_op_local_saiu.py`).
 
 A RECEITA INVISÍVEL — 08/10/2026, O-ESTILO-DO-JOGO-LIGA-A-IMERSAO-INTEIRA-EM-TODO-MODO-01
 ------------------------------------------------------------------------------------------
@@ -81,6 +66,7 @@ e é valor de partida.
 from __future__ import annotations
 
 import colorsys
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -218,6 +204,9 @@ class Estilo:
     l2: Lado | None = None
     so_quando_pedido: bool = False
     dica_na_lista: str = ""
+    sem_timbre: bool = False
+    pulso: bool = False
+    chaves_antigas: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.r2 is not None and self.r2.modo != self.gatilho:
@@ -264,9 +253,6 @@ ESTILOS: tuple[Estilo, ...] = (
            "o texto é longo e a luz não disputa a leitura; os ombros voltam, pulam e abrem o menu",
            Receita(modo="desktop", arranjo="navegacao", molde="visual_novel", luz_base="mare",
                    luz_ritmo=1, som_quando_o_jogo_cala=False)),
-    Estilo("reservado", "Reservado", "Off", "max", (250, 128, 114), 1.0,
-           "o gatilho é do jogo; a vibração sobe e a luz fica parada, sem reação a tiro",
-           Receita(), so_quando_pedido=True),
     Estilo("terror", "Terror", "Weapon", "max", (215, 30, 55), 0.7,
            "a arma não é confiável e o coração bate na luz e nos motores; a luz baixa não denuncia",
            Receita(duracao_da_vibracao_ms=2 * DURACAO_DE_SEMPRE_MS,
@@ -320,8 +306,10 @@ POR_CHAVE.update({velha: POR_CHAVE[nova] for velha, nova in SAIU_DO_CATALOGO.ite
 
 
 def chave_do_catalogo(chave: object) -> object:
-    """A chave de hoje do estilo: a que saiu do catálogo vira a do estilo que a recebeu."""
-    return SAIU_DO_CATALOGO.get(chave, chave) if isinstance(chave, str) else chave
+    """A chave de hoje do estilo: a que saiu do catálogo ou a antiga de um trazido vira a nova."""
+    if not isinstance(chave, str):
+        return chave
+    return SAIU_DO_CATALOGO.get(chave) or ANTIGAS_DOS_TRAZIDOS.get(chave, chave)
 
 
 def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
@@ -348,14 +336,47 @@ def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
 SEM_OPINIAO: frozenset[str] = frozenset(e.chave for e in ESTILOS if e.gatilho is None)
 SEM_COR = SEM_OPINIAO
 
-PEDIVEIS = frozenset(e.chave for e in ESTILOS if e.so_quando_pedido)
+GATILHOS_DO_CATALOGO: frozenset[str] = frozenset(e.gatilho for e in ESTILOS if e.gatilho)
+
+TRAZIDOS: dict[str, Estilo] = {}
+ANTIGAS_DOS_TRAZIDOS: dict[str, str] = {}
+
+
+def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: str = "Off",
+            vibracao: str = "balanceado", porque: str = "", sem_timbre: bool = False,
+            pulso: bool = False, chaves_antigas: tuple[str, ...] = ()) -> Estilo:
+    """O estilo que o manifesto de uma extensão declara; aparece só pedido pela extensão ligada."""
+    return Estilo(chave, rotulo, gatilho, vibracao, cor, brilho, porque, Receita(),
+                  so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso,
+                  chaves_antigas=chaves_antigas)
+
+
+def trazer(estilos: Iterable[Estilo]) -> None:
+    """Os estilos das extensões instaladas, com as chaves antigas, entram no lugar dos de antes."""
+    for velho in TRAZIDOS.values():
+        POR_CHAVE.pop(velho.chave, None)
+        POR_ROTULO.pop(velho.rotulo, None)
+    for antiga in ANTIGAS_DOS_TRAZIDOS:
+        POR_CHAVE.pop(antiga, None)
+    TRAZIDOS.clear()
+    ANTIGAS_DOS_TRAZIDOS.clear()
+    for e in estilos:
+        if e.chave in POR_CHAVE or e.rotulo in POR_ROTULO:
+            continue
+        TRAZIDOS[e.chave] = POR_CHAVE[e.chave] = POR_ROTULO[e.rotulo] = e
+        for antiga in e.chaves_antigas:
+            if antiga not in POR_CHAVE:
+                ANTIGAS_DOS_TRAZIDOS[antiga] = e.chave
+                POR_CHAVE[antiga] = e
 
 
 def estilos_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                     guardado: object = None) -> tuple[Estilo, ...]:
-    """Os estilos que a tela oferece: os de sempre, os pedidos por extensão ligada e o guardado."""
+    """Os estilos que a tela oferece: os de sempre e, antes do Personalizado, o pedido e o salvo."""
     fica = set(pedidos) | {chave_do_catalogo(guardado)}
-    return tuple(e for e in ESTILOS if not e.so_quando_pedido or e.chave in fica)
+    vistos = tuple(e for e in TRAZIDOS.values() if e.chave in fica)
+    return (*(e for e in ESTILOS if e.chave != "personalizado"), *vistos,
+            *(e for e in ESTILOS if e.chave == "personalizado"))
 
 DE_FABRICA: tuple[Estilo, ...] = tuple(e for e in ESTILOS if e.chave != "personalizado")
 

@@ -1,4 +1,4 @@
-"""O conferidor das extensões (`scripts/conferir_as_extensoes.py`), contra extensões de aparelho.
+"""O conferidor das extensões (`scripts/conferir_as_extensoes.py`), contra extensões de mentira.
 
 Cada teste arruma uma extensão em ordem numa pasta e estraga UMA coisa: a versão do
 ``pyproject.toml``, a do topo do CHANGELOG, a licença, uma seção do README, o manifesto ou a forma
@@ -18,17 +18,17 @@ RAIZ = Path(__file__).resolve().parents[2]
 SCRIPT = RAIZ / "scripts" / "conferir_as_extensoes.py"
 
 MANIFESTO = {
-    "id": "aparelho", "nome": "Aparelho", "versao": "1.2.0", "api": ">=2,<3",  # (noqa-acento)
+    "id": "exemplo", "nome": "Exemplo", "versao": "1.2.0", "api": ">=2,<3",  # (noqa-acento)
     "licenca": "MIT", "tipos": ["lancador"], "permissoes": ["lancador"],  # (noqa-acento)
-    "lancador": {"rotulo": "Aparelho", "atalhos": ["aparelho"], "comandos": ["aparelho"],
+    "lancador": {"rotulo": "Exemplo", "atalhos": ["exemplo"], "comandos": ["exemplo"],
                  "leitor": {"executar": ["python3", "-I", "leitor.py"], "prazo_s": 5,
-                            "fontes": [".config/aparelho/config.ini"]}},
+                            "fontes": [".config/exemplo/config.ini"]}},
 }
-README = ("# hefesto-mod-aparelho\n\n## O que faz\n\nNada.\n\n## Instalar\n\nUm comando.\n\n"
+README = ("# hefesto-mod-exemplo\n\n## O que faz\n\nNada.\n\n## Instalar\n\nUm comando.\n\n"
           "## Testes\n\n`pytest`.\n\n## Licença\n\nMIT.\n")
 LICENSE_MIT = "MIT License\n\nCopyright (c) 2026\n"
 CHANGELOG = "# Mudanças\n\n## Na próxima versão\n\n- nada\n\n## 1.2.0 (01/11/2026)\n\n- um\n"
-PYPROJECT = ('[project]\nname = "hefesto-mod-aparelho"\nversion = "1.2.0"\n\n'
+PYPROJECT = ('[project]\nname = "hefesto-mod-exemplo"\nversion = "1.2.0"\n\n'
              '[tool.ruff]\nline-length = 100\n')
 LEITOR = "import json\nprint(json.dumps([]))\n"
 
@@ -59,7 +59,7 @@ def extensao(tmp_path: Path) -> Path:
 
 def _recusas(conferidor: ModuleType, pasta: Path) -> list[str]:
     nome, recusas = conferidor.conferir(pasta, False)
-    assert nome == "aparelho 1.2.0"
+    assert nome == "exemplo 1.2.0"
     return list(recusas)
 
 
@@ -160,7 +160,7 @@ def test_a_linha_de_saida_e_o_codigo_de_retorno(extensao: Path, capsys: pytest.C
                                                conferidor: ModuleType) -> None:
     """O `main` diz uma linha por extensão e devolve 1 quando alguma recusa."""
     assert conferidor.main(["--sem-caixa", str(extensao)]) == 0
-    assert capsys.readouterr().out.strip() == "ok aparelho 1.2.0"
+    assert capsys.readouterr().out.strip() == "ok exemplo 1.2.0"
     (extensao / "pyproject.toml").write_text(PYPROJECT.replace("1.2.0", "0.1.0"), encoding="utf-8")
     assert conferidor.main(["--sem-caixa", str(extensao)]) == 1
-    assert capsys.readouterr().out.startswith("recusa aparelho 1.2.0: a versão diverge")
+    assert capsys.readouterr().out.startswith("recusa exemplo 1.2.0: a versão diverge")

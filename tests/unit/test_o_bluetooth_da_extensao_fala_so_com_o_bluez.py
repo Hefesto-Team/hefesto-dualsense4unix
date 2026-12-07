@@ -173,7 +173,7 @@ def test_de_dentro_da_caixa_so_o_bluez_responde(
                 bluez.bluez.conexao.emit_signal(
                     None, "/", "org.freedesktop.DBus.ObjectManager", "InterfacesAdded",
                     variante("(oa{sa{sv}})", ("/org/bluez/hci9/dev_AA_BB_CC_00_00_01", {
-                        "org.bluez.Device1": {"Name": variante("s", "Aparelho")}})))
+                        "org.bluez.Device1": {"Name": variante("s", "Exemplo")}})))
                 await _ate(lambda: (lar.dados / "exemplo" / "relato.json").exists(), prazo=20.0)
                 visto.update(json.loads((lar.dados / "exemplo" / "relato.json").read_text()))
                 vigiada = sup_._vigiadas["exemplo"]

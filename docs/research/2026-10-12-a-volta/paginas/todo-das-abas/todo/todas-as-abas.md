@@ -166,7 +166,7 @@ rolagem vertical (também em 1918x840; a 09 também em 1212x700, com o registro 
 Base da 06: o publicado da `integra/1-11`, com as duas janelas do desenho A da acessibilidade transplantadas
 (`leva-extensoes/acessibilidade/desenho/opcao-a.html`). Base da 07: o desenho B aprovado
 (`leva-extensoes/jogo/desenho/kyty-config.html`, cujo head contém tudo o que o head da 1-11 tem), com a janela
-dos acessórios do `servidor-config.html`. Medido em 1212x809 com a folha da casa: as duas abas e todas as
+dos acessórios do `pareado-config.html`. Medido em 1212x809 com a folha da casa: as duas abas e todas as
 janelas (06: point-and-click, acessibilidade, definições, atalhos, trocar botões; 07: kyty, acessórios,
 impedimentos, novo lançador) sem rolagem vertical.
 
@@ -190,7 +190,7 @@ impedimentos, novo lançador) sem rolagem vertical.
 - **Lista que pode crescer** (as modificações na 07): `max-height` e `overflow:auto` na própria lista, nunca na
   janela. A prova é uma cópia com seis modificações: só a lista rola (375/186), e a página não.
 - **Maiúscula.** A 1-11 já tem a regra. Os textos novos seguem só a primeira letra («Perfil de point and
-  click», «Instalar de um endereço»). Ficam como estão os nomes próprios (Steam, Kyty, Servidor) e os botões
+  click», «Instalar de um endereço»). Ficam como estão os nomes próprios (Steam, Kyty, servidor de aparelhos) e os botões
   (L1, R2).
 - **Tema.** As peças novas usam só os tokens da página. O laranja de impedimento é `--orange`, igual ao
   `.selo.alerta`.

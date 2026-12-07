@@ -1464,7 +1464,7 @@ class Porta:
     ) -> None:
         self.caminho = caminho
         self.apelidos = apelidos
-        self._servico_de_acessivel: Callable[[], Any] | None = (
+        self._servico_acessivel: Callable[[], Any] | None = (
             servico_acessivel if servico_acessivel is not None
             else escritor.acessivel if isinstance(escritor, EscritorDoServico) else None)
         self.ao_recusar: Callable[[str], None] | None = None
@@ -1836,7 +1836,7 @@ class Porta:
             if metodo == "corpo.ligar":
                 return _resposta(req_id, self._ligar_o_corpo(con.sessao, params))
             if metodo == "acessivel.ligar":
-                return _resposta(req_id, self._ligar_a_acessivel(con.sessao, params))
+                return _resposta(req_id, self._ligar_o_acessivel(con.sessao, params))
             if metodo == "alto_falante.ligar":
                 return _resposta(req_id, self._ligar_o_alto_falante(con.sessao, params))
             if metodo in _DA_MEMORIA:
@@ -2551,19 +2551,19 @@ class Porta:
             self._anotar_a_escrita(sessao.mod_id, "vibracao", uniq)
         return resposta
 
-    def _ligar_a_acessivel(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
-        """O ``acessivel.ligar``: o estado inteiro do modo acessível até ``ate_ms`` (renova-se
+    def _ligar_o_acessivel(self, sessao: _Credencial, params: dict[str, Any]) -> dict[str, Any]:
+        """O ``acessivel.ligar``: o estado inteiro do Modo acessível até ``ate_ms`` (renova-se
         pedindo de novo; ``desligada`` solta). Um modo para todos: o pedido não leva ``uniq``.
         Responde o ``cps_maximo``, o ``valendo`` (botões físicos) e o ``estado`` do último
         tique (o analógico e cada controle); ``desligada`` diz se atende.
         Nativo, Steam Input e outra extensão no modo recusam com ``CODE_O_JOGO_ESCREVE``."""
         from hefesto_dualsense4unix.daemon.subsystems.tato_vivo import o_modo_cala_a_extensao
 
-        if "pedir:acessivel" not in sessao.permissoes:
-            raise RecusaError(CODE_SEM_PERMISSAO, "falta a permissão pedir:acessivel")
-        servico = self._servico_de_acessivel() if self._servico_de_acessivel is not None else None
+        if acessivel.PERMISSAO not in sessao.permissoes:
+            raise RecusaError(CODE_SEM_PERMISSAO, f"falta a permissão {acessivel.PERMISSAO}")
+        servico = self._servico_acessivel() if self._servico_acessivel is not None else None
         if servico is None:
-            raise RecusaError(CODE_NAO_ESCREVEU, "o motor acessível não subiu")
+            raise RecusaError(CODE_NAO_ESCREVEU, "o motor do Modo acessível não subiu")
         teto = servico.cps_maximo()
         try:
             pedido = acessivel.ler(params, cps_maximo=teto)
@@ -2578,12 +2578,13 @@ class Porta:
         if cala:
             acessivel.ACESSIVEL.soltar(sessao.mod_id, acessivel.SOLTOU_PELO_MODO)
             raise RecusaError(CODE_O_JOGO_ESCREVE, _FRASE_DO_MODO_QUE_CALA.get(
-                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]), {"canal": "acessivel", "modo": modo})
+                str(modo), _FRASE_DO_MODO_QUE_CALA["nativo"]),
+                {"canal": acessivel.CANAL, "modo": modo})
         outro = acessivel.ACESSIVEL.dono()
         if outro not in (None, sessao.mod_id):
             raise RecusaError(
-                CODE_O_JOGO_ESCREVE, "outra extensão já tem o modo acessível valendo",
-                {"canal": "acessivel", "vence": f"extensao:{outro}"})  # (noqa-acento)
+                CODE_O_JOGO_ESCREVE, "outra extensão já tem o Modo acessível valendo",
+                {"canal": acessivel.CANAL, "vence": f"extensao:{outro}"})  # (noqa-acento)
         if not servico.abrir(pedido):
             raise RecusaError(CODE_NAO_ESCREVEU, "o mouse e o teclado virtuais não abriram")
         acessivel.ACESSIVEL.pedir(sessao.mod_id, pedido)
@@ -3492,10 +3493,10 @@ class EscritorDoServico:
         return None if motor is None else motor.de_fora
 
     def acessivel(self) -> Any:
-        """Quem responde pelo motor acessível neste serviço."""
-        from hefesto_dualsense4unix.daemon.subsystems.mouse import ServicoDeAcessivel
+        """Quem responde pelo motor do Modo acessível neste serviço."""
+        from hefesto_dualsense4unix.daemon.subsystems.mouse import ServicoAcessivel
 
-        return ServicoDeAcessivel(self._daemon)
+        return ServicoAcessivel(self._daemon)
 
     def luzes_do_numero(self, uniq: str) -> Any:
         ler = getattr(getattr(self._daemon, "controller", None), "resolved_player_leds_for", None)

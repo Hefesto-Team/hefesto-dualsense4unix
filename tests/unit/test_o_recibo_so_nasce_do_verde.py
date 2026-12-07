@@ -381,7 +381,7 @@ def _casa_com_suite(repo: Path, testes: dict[str, str]) -> None:
 
 
 def _suite(repo: Path, *args: str, **env: str) -> subprocess.CompletedProcess[str]:
-    """A suíte de aparelho, com a saída FORA da árvore (dentro, seria arquivo fora do git)."""
+    """A suíte de mentira, com a saída FORA da árvore (dentro, seria arquivo fora do git)."""
     ambiente = _ambiente()
     ambiente.pop("SUITE_PYTEST_ARGS", None)
     ambiente.update({"PY": sys.executable, "PARTES": "1",

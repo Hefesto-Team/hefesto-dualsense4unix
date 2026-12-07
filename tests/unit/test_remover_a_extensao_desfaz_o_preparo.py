@@ -3,8 +3,8 @@
 Sprint REMOVER-A-EXTENSAO-DESFAZ-O-PREPARO-01. Decisão D-2911-REMOVER-A-EXTENSAO-DESFAZ-O-PREPARO.
 
 Medido em 06/11/2026: o ``conferir_remocao`` olhava só o código, os dados e o registro, e uma
-extensão com ``preparar`` deixava o que o preparo pôs fora deles (a Pareado, 48 MB em
-``~/.local/share/hefesto-mod-servidor``): o ``mod remover`` fechava verde. A cura: o campo
+extensão com ``preparar`` deixava o que o preparo pôs fora deles (o Pareado, 48 MB em
+``~/.local/share/hefesto-mod-pareado``): o ``mod remover`` fechava verde. A cura: o campo
 ``desfazer`` do manifesto, a contraparte do ``preparar`` (as mesmas regras de comando dentro da
 pasta), que o ``remover`` roda com o processo já parado e antes de apagar o código. Só roda se o
 preparo foi aceito: o que nunca rodou fora da caixa não se desfaz. Se falha, nada se apaga: a

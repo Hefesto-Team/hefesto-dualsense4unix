@@ -355,7 +355,7 @@ def test_a_inversao_e_a_troca_seguem_valendo_para_a_mira(
     ("mao", "destino"),  # (noqa-acento)
     [("esquerda", "analogico_esquerdo"), ("direita", "analogico_direito")],
 )
-def test_com_acessivel_a_mira_sai_no_olhar_com_a_zona_morta_ligada(
+def test_com_o_acessivel_a_mira_sai_no_olhar_com_a_zona_morta_ligada(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     transporte: str,

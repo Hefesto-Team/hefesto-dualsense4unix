@@ -278,7 +278,7 @@ def test_o_declarado_pela_porta_nunca_entra_na_caixa(tmp_path: Path) -> None:
     assert sup.aparelhos_que_casam(misto, _aceitos(misto), sys_) == ("/dev/ttyACM0",)
 
 
-def test_a_pareado_sem_pela_porta_segue_com_o_no_montado(tmp_path: Path) -> None:
+def test_o_pareado_sem_pela_porta_segue_com_o_no_montado(tmp_path: Path) -> None:
     sys_ = _sys_de_mentira(tmp_path)
     velha = _manifesto(["aparelhos"], [_ADAPTADOR, {**_ADAPTADOR, "vid": "1915", "pid": "520a"}])
     assert sup.aparelhos_que_casam(velha, _aceitos(velha), sys_) == ("/dev/hidraw3",)

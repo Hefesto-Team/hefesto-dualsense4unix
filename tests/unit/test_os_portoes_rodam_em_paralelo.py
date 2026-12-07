@@ -2,7 +2,7 @@
 
 OS-PORTOES-RODAM-EM-PARALELO-E-LEMBRAM-O-VERDE-01 (06/10/2026). O `scripts/portoes.sh` rodava 66
 portões um por um e não lembrava nada: a mesma árvore, verde há cinco minutos, rodava de novo. Estas
-réguas rodam o `portoes.sh` REAL (com a tabela trocada por portões de aparelho, numa árvore git de
+réguas rodam o `portoes.sh` REAL (com a tabela trocada por portões de mentira, numa árvore git de
 mentira) e conferem:
 
 - o veredito da corrida paralela é o da corrida em série, sobre a árvore verde e com uma mordida
@@ -897,6 +897,8 @@ _DECLARADOS = {
     "codigo-sem-comentario": ("@sempre", "git ls-files: os arquivos versionados do índice"),
     "biblioteca-pessoal": (
         "@sempre", "git ls-files, os nomes dos ramos e a lista vedada que mora fora do git"),
+    "vocabulario-vedado": (
+        "@sempre", "git ls-files e a lista do vocabulário que mora fora do git"),
     "o-ignorado-fica-fora-do-indice": ("@head", "git ls-files --cached --ignored: o índice"),
     "citacoes-novas": ("@sempre", "merge-base com o dev: a linha acrescentada desde o pé"),
     "texto-enxuto": ("@sempre", "merge-base com o dev e os não rastreados: o que mudou desde o pé"),
