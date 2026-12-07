@@ -22,6 +22,7 @@ from hefesto_dualsense4unix.integrations import ficha_declarada as fd
 _GRANDE = 512 << 20
 _TICK = 0.01
 _TETO_DO_ATRASO = 0.05
+_TETO_DA_TRAVA = 1.0
 _UMA_HORA_ATRAS = time.time_ns() - 3600 * 10**9
 _METADATA = "Jogo_Data/il2cpp_data/Metadata/global-metadata.dat"
 
@@ -52,25 +53,34 @@ def _esparso(caminho: Path, agulha: bytes, onde: int, tamanho: int = _GRANDE) ->
 
 
 def _o_maior_atraso(ler: Callable[[], Any]) -> tuple[Any, float]:
-    """O que `ler` devolve e o maior atraso de um fio que dorme `_TICK` durante a leitura."""
+    """O que `ler` devolve e o maior atraso de um fio que dorme `_TICK` durante a leitura.
+
+    O atraso conta o processador que o fio da leitura gastou entre duas voltas do fio que dorme
+    (o relógio do fio, ``pthread_getcpuclockid``): é o tempo em que a leitura pode ter segurado
+    o GIL. A parede de uma volta cresce também com a vez de cada fio na fila do núcleo (243 ms
+    com a máquina a load 20, 06/12/2026), e fica só como teto contra a trava.
+    """
     parar = threading.Event()
-    maior = [0.0]
+    maior = [0.0, 0.0]
+    relogio = time.pthread_getcpuclockid(threading.get_ident())
 
     def _fio() -> None:
         while not parar.is_set():
-            antes = time.perf_counter()
+            antes, gasto_antes = time.perf_counter(), time.clock_gettime(relogio)
             time.sleep(_TICK)
-            maior[0] = max(maior[0], time.perf_counter() - antes - _TICK)
+            maior[0] = max(maior[0], time.clock_gettime(relogio) - gasto_antes - _TICK)
+            maior[1] = max(maior[1], time.perf_counter() - antes - _TICK)
 
     fio = threading.Thread(target=_fio, daemon=True)
     fio.start()
     time.sleep(5 * _TICK)
-    maior[0] = 0.0
+    maior[0] = maior[1] = 0.0
     try:
         resposta = ler()
     finally:
         parar.set()
         fio.join()
+    assert maior[1] < _TETO_DA_TRAVA, f"a volta do fio levou {maior[1] * 1000:.0f} ms de parede"
     return resposta, maior[0]
 
 
