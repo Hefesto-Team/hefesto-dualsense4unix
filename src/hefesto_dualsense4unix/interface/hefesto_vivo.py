@@ -2173,11 +2173,16 @@ class LeitorDoEstado:
             return
         self._fio = pacotes.fios.soltar("hefesto-estado", self._laco)
 
-    def parar(self) -> None:
-        """Pede o fim do fio. Ele é `daemon`, então o processo não o espera."""
+    def parar(self, esperar_s: float = 0.0) -> None:
+        """Pede o fim do fio e, com `esperar_s`, o espera até esse prazo (nunca de dentro dele).
+
+        Sem a espera, o processo não o espera: o fio é `daemon`."""
         self._parar.set()
         self._acordar.set()
         self._pulso.set()
+        fio = self._fio
+        if esperar_s > 0 and fio is not None and fio is not threading.current_thread():
+            fio.join(esperar_s)
 
     def pausar(self) -> None:
         """A janela parou: o fio não lê até o `retomar`."""
@@ -2615,6 +2620,7 @@ class Piloto:
         self._montagem = em_fundo.Montagem(avisar=self._a_carga_ficou_pronta)
         self._ctx_de_agora = pacotes.Contexto(state={})
         self._estado_vivo = LeitorDoEstado(avisar=self._o_estado_mudou)
+        self.tela.janela.connect("destroy", self._a_janela_saiu)
         if getattr(args, "cenario", "parado") == "mudo":
             self._tornar_o_servico_mudavel()
         self.leitor = mesa_viva.LeitorDeCor(ligado=not args.sem_cor)
@@ -3333,6 +3339,10 @@ class Piloto:
         bom = st if isinstance(st, dict) else {}
         self._folga.respondeu(bom)
         return bom
+
+    def _a_janela_saiu(self, _janela: Any) -> None:
+        """A janela destruída leva o fio do estado: sem janela, ninguém pergunta ao serviço."""
+        self._estado_vivo.parar(esperar_s=SEGUNDOS_DO_LEITOR_NA_SAIDA)
 
     def _o_estado_mudou(self) -> None:
         """No fio do leitor: cada geração nova pede o tique (O-ESTADO-QUE-A-ABA-PEDE-01, parte D)."""
@@ -4532,6 +4542,8 @@ _TEXTOS_LIDOS_PELO_FUNIL: dict[str, tuple[str, ...]] = {}
 
 
 SEGUNDOS_DA_LARGADA_NA_SAIDA = 2.0
+
+SEGUNDOS_DO_LEITOR_NA_SAIDA = 2.0
 
 
 INTERVALO_DO_GIL_DA_JANELA_S = 0.001

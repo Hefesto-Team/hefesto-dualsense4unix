@@ -4481,7 +4481,35 @@ def _os_fios_da_interface_morrem_com_o_teste(
         )
 
 
-_DONO_DA_RELEITURA_DO_CADERNO = "hefesto_dualsense4unix.integrations.jogos_locais"
+@pytest.fixture(autouse=True, scope="module")
+def _os_fios_da_interface_morrem_com_o_modulo() -> Iterator[None]:
+    """O fio da interface que nasce numa fixture de módulo termina antes de o módulo acabar.
+
+    A régua de cada caso não o vê: a fixture de módulo sobe antes, e o fio entra no `antes`.
+    O leitor do estado do piloto de `test_o_recado_de_sucesso_pousa_no_cartao` seguia lendo
+    depois do `finally` que devolve o `estado_do_daemon` de verdade, e a leitura criava a pasta
+    do serviço no `XDG_RUNTIME_DIR` da sessão, fora de um caso (07/12/2026). O fio que passa do
+    prazo reprova o último caso do módulo com o nome dele.
+    """
+    import time
+
+    antes = _fios_da_interface_vivos()
+    yield
+    soltos = [fio for fio in _fios_da_interface_vivos() if fio not in antes]
+    limite = time.monotonic() + _PRAZO_DOS_FIOS_S
+    for fio in soltos:
+        fio.join(max(0.0, limite - time.monotonic()))
+    presos = sorted(fio.name for fio in soltos if fio.is_alive())
+    if presos:
+        pytest.fail(
+            f"fio da interface vivo depois do módulo (prazo {_PRAZO_DOS_FIOS_S:g} s): "
+            + ", ".join(presos)
+            + ". Pare o que o mantém de pé no fim da fixture que o soltou.",
+            pytrace=False,
+        )
+
+
+_DONO_DA_RELEITURA_DO_CADERNO ="hefesto_dualsense4unix.integrations.jogos_locais"
 _FOLGA_DA_RELEITURA_S = 5.0
 
 
