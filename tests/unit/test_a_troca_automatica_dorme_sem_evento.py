@@ -37,7 +37,7 @@ from hefesto_dualsense4unix.profiles.loader import save_profile
 from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.testing import FakeController
-from hefesto_dualsense4unix.utils import session
+from hefesto_dualsense4unix.utils import escrita_inteira, session
 
 
 TETO_S = 0.3
@@ -71,12 +71,16 @@ class _Despertar:
 
 @pytest.fixture
 def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Os perfis semeados, já fechados no disco: o ``save_profile`` deixa o ``fsync`` e o fecho
+    do fd ao fio da durabilidade, e o fecho que chega depois do olhar da pasta (com a fila
+    herdada do teste anterior) sobe a geração no meio da medida (06/12/2026)."""
     alvo = tmp_path / "perfis"
     alvo.mkdir()
     monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
     monkeypatch.setenv(loader.SEED_SKIP_ENV_VAR, "1")
     save_profile(Profile(name="doom", match=MatchCriteria(window_class=["Doom"]), priority=10))
     save_profile(Profile(name="pessoal", match=MatchAny(), priority=0))
+    assert escrita_inteira.esperar_a_fila(10.0), "o fsync dos perfis semeados não terminou"
     return alvo
 
 
