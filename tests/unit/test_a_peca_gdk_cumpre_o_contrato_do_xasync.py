@@ -216,14 +216,17 @@ def test_o_ensaio_do_contrato_passa_no_wine(
     saida = capsys.readouterr().out
     assert feito == 0, saida
     assert "PASSA  dados_do_provedor_vivem" in saida, saida
+    assert "PASSA  dowork_sem_pendente_conclui" in saida, saida
 
 
 @_precisa_do_wine
-def test_os_dados_do_provedor_na_pilha_derrubam_a_prova(
-    _prefixo_do_ensaio: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("mordida", ["provedor", "dowork"])
+def test_a_cura_da_saida_do_dungeons_ii_morde_no_wine(
+    _prefixo_do_ensaio: Path, capsys: pytest.CaptureFixture[str], mordida: str
 ) -> None:
-    """O XSAPI dá o XAsyncProviderData ao término; na pilha, o Dungeons II caía ao sair."""
+    """`provedor`: o XAsyncProviderData na pilha, que o XSAPI dá ao término na saída do jogo.
+    `dowork`: o DoWork que volta sem E_PENDING deixando a operação pendente para sempre."""
     feito = _ensaio().main(["--wine", str(_WINE), "--prefixo", str(_prefixo_do_ensaio),
-                            "--mordida", "provedor"])
+                            "--mordida", mordida])
     saida = capsys.readouterr().out
-    assert feito == 0, f"com os dados do provedor na pilha a prova devia reprovar:\n{saida}"
+    assert feito == 0, f"com a mordida {mordida} a prova devia reprovar:\n{saida}"

@@ -42,6 +42,7 @@ PROVAS = (
     "composto_de_composto",
     "terminate_espera",
     "dados_do_provedor_vivem",
+    "dowork_sem_pendente_conclui",
 )
 
 MORDIDAS: dict[str, tuple[str, str, str, str]] = {
@@ -65,9 +66,15 @@ MORDIDAS: dict[str, tuple[str, str, str, str]] = {
     ),
     "provedor": (
         "xgameruntime.c",
-        "    st->provider(OP_DOWORK, &st->pdata);",
-        "    { XAsyncProviderData d = st->pdata; st->provider(OP_DOWORK, &d); }",
+        "    hr = st->provider(OP_DOWORK, &st->pdata);",
+        "    { XAsyncProviderData d = st->pdata; hr = st->provider(OP_DOWORK, &d); }",
         "dados_do_provedor_vivem",
+    ),
+    "dowork": (
+        "xgameruntime.c",
+        "    if (hr != E_PENDING_) complete_async(&st->prov, SUCCEEDED(hr) ? E_UNEXPECTED_ : hr, 0);",
+        "    (void)hr;",
+        "dowork_sem_pendente_conclui",
     ),
     "dllpath": ("", "", "", "peca_carregada"),
 }

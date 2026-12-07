@@ -337,7 +337,65 @@ static void prova_dados_do_provedor_vivem(void)
     if (alvo) VT(Close_t, 17)(g_self, alvo);
 }
 
-/* 7. O módulo carregado é a peça do Hefesto (marca builtin no 0x40 e a exportação de identidade),
+/* 7. O DoWork que volta sem E_PENDING e sem XAsyncComplete conclui a operação (AsyncLib.cpp,
+ * WorkerCallback): com o erro que devolveu, ou E_UNEXPECTED se devolveu sucesso. O E_PENDING segue
+ * pendente até o XAsyncComplete. */
+typedef struct caso_dowork { HRESULT devolve; volatile LONG concluiu; } caso_dowork;
+
+static HRESULT __stdcall provedor_que_so_devolve(UINT32 op, const XAsyncProviderData *data)
+{
+    caso_dowork *c = data->context;
+    if (op == OP_BEGIN) return VT(Schedule_t, 9)(g_self, data->async, 0);
+    if (op == OP_DOWORK) return c->devolve;
+    return S_OK;
+}
+
+static void __stdcall ao_concluir_o_caso(XAsyncBlock *b)
+{
+    InterlockedExchange(&((caso_dowork *)b->context)->concluiu, 1);
+}
+
+static HRESULT caso_do_dowork(queue_obj *q, XAsyncBlock *b, caso_dowork *c, HRESULT devolve, DWORD ms)
+{
+    HRESULT hb;
+    memset(b, 0, sizeof *b);
+    c->devolve = devolve;
+    c->concluiu = 0;
+    b->queue = q;
+    b->context = c;
+    b->callback = ao_concluir_o_caso;
+    hb = VT(Begin_t, 7)(g_self, b, c, NULL, "sonda.dowork", provedor_que_so_devolve);
+    if (FAILED(hb)) return hb;
+    espera(&c->concluiu, ms);
+    return VT(GetStatus_t, 3)(g_self, b, FALSE);
+}
+
+static void prova_dowork_sem_pendente_conclui(void)
+{
+    queue_obj *q = NULL;
+    XAsyncBlock ba, bb, bc;
+    caso_dowork ca, cb, cc;
+    HRESULT sa = E_FAIL, sb = E_FAIL, sc = E_FAIL, sc_fim = E_FAIL;
+    VT(QueueCreate_t, 12)(g_self, MODE_THREADPOOL, MODE_THREADPOOL, &q);
+    if (q) {
+        sa = caso_do_dowork(q, &ba, &ca, S_OK, 2000);
+        sb = caso_do_dowork(q, &bb, &cb, E_ACCESSDENIED, 2000);
+        sc = caso_do_dowork(q, &bc, &cc, E_PENDING, 300);
+        if (sc == E_PENDING) {
+            VT(Complete_t, 10)(g_self, &bc, S_OK, 0);
+            espera(&cc.concluiu, 2000);
+            sc_fim = VT(GetStatus_t, 3)(g_self, &bc, FALSE);
+        }
+    }
+    provas_linha("dowork_sem_pendente_conclui",
+                 sa == E_UNEXPECTED && sb == E_ACCESSDENIED && sc == E_PENDING && sc_fim == S_OK,
+                 "\"devolveu_ok\": \"0x%08lX\", \"devolveu_erro\": \"0x%08lX\", \"devolveu_pendente\": \"0x%08lX\", "
+                 "\"pendente_depois_do_complete\": \"0x%08lX\"",
+                 (unsigned long)sa, (unsigned long)sb, (unsigned long)sc, (unsigned long)sc_fim);
+    if (q) VT(Close_t, 17)(g_self, q);
+}
+
+/* 8. O módulo carregado é a peça do Hefesto (marca builtin no 0x40 e a exportação de identidade),
  * mesmo com uma DLL forjada ao lado do exe. O GetModuleFileName do builtin aponta para a pasta do
  * app, então ele vai junto só como informação. */
 static void prova_peca_carregada(HMODULE mod)
@@ -387,6 +445,7 @@ int main(void)
     prova_composto_de_composto();
     prova_terminate_espera();
     prova_dados_do_provedor_vivem();
+    prova_dowork_sem_pendente_conclui();
     printf("{\"fim\": true}\n");
     fflush(stdout);
     return 0;
