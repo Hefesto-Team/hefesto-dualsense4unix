@@ -20,6 +20,7 @@
 #define E_ABORT_        ((HRESULT)0x80004004)
 #define E_FAIL_         ((HRESULT)0x80004005)
 #define E_PENDING_      ((HRESULT)0x8000000A)
+#define E_UNEXPECTED_   ((HRESULT)0x8000FFFF)
 #define E_INVALIDARG_   ((HRESULT)0x80070057)
 #define E_INSUFFICIENT_ ((HRESULT)0x8007007A)
 #define E_NO_TASK_QUEUE_ ((HRESULT)0x800701AB)
@@ -129,7 +130,7 @@ typedef struct async_state {
     queue_obj *held[QUEUE_HELD];   /* as filas do caminho, com o término suspenso */
     int nheld;
     int holding;
-    int in_callback;
+    LONG refs;                     /* a operação, e quem roda o DoWork ou a conclusão */
 } async_state;
 
 static CRITICAL_SECTION g_lock;
@@ -653,6 +654,15 @@ static void queue_release(async_state *st)
     thr_Close(NULL, q);
 }
 
+static void complete_async(XAsyncBlock *block, HRESULT result, SIZE_T required);
+
+static void state_unref(async_state *st)
+{
+    if (InterlockedDecrement(&st->refs) > 0) return;
+    st->magic = 0;
+    free(st);
+}
+
 static void cleanup_state(async_state *st)
 {
     XAsyncProvider provider;
@@ -672,34 +682,31 @@ static void cleanup_state(async_state *st)
 
     if (provider) provider(OP_CLEANUP, &st->pdata);
     queue_release(st);
-    /* Dentro do callback de conclusão (que costuma chamar o GetResult), quem libera é o
-     * run_completion, depois que o callback volta. */
-    if (st->in_callback) return;
-    st->magic = 0;
-    free(st);
+    state_unref(st);
 }
 
+/* O DoWork que não devolve E_PENDING terminou: sem XAsyncComplete, a operação conclui com o erro
+ * dele, ou E_UNEXPECTED se ele disse sucesso (AsyncLib.cpp, WorkerCallback). */
 static void run_dowork(async_state *st)
 {
+    HRESULT hr;
     if (!st || st->cleaned || st->canceled || st->complete || !st->provider) return;
-    st->provider(OP_DOWORK, &st->pdata);
+    InterlockedIncrement(&st->refs);
+    hr = st->provider(OP_DOWORK, &st->pdata);
+    if (hr != E_PENDING_) complete_async(&st->prov, SUCCEEDED(hr) ? E_UNEXPECTED_ : hr, 0);
+    state_unref(st);
 }
 
 static void run_completion(async_state *st)
 {
     XAsyncBlock *block;
     if (!st || st->cleaned) return;
+    InterlockedIncrement(&st->refs);
     block = st->block;
-    st->in_callback = 1;
     if (block && block->callback) block->callback(block);
-    st->in_callback = 0;
     queue_release(st);
-    if (st->cleaned) {
-        st->magic = 0;
-        free(st);
-        return;
-    }
     cleanup_state(st);
+    state_unref(st);
 }
 
 static void run_item(task_item *it)
@@ -960,6 +967,7 @@ static HRESULT async_begin(XAsyncBlock *async, void *context, const void *identi
     }
     LeaveCriticalSection(&g_lock);
     st->magic = ASYNC_MAGIC;
+    st->refs = 1;
     st->block = async;
     st->context = context;
     st->identity = identity;
