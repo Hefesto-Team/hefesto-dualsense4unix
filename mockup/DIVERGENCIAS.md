@@ -21,4 +21,5 @@ seção daqui**: a aba deixou de estar em trabalho.
 
 ---
 
-<!-- Nenhuma aba em trabalho: o produto está igual ao desenho. -->
+## janela-do-modo-imersao.html
+- **06/12/2026** — a janela sai de novo do `janela_do_imersao.py`, com o topo da 07 já publicada: a dica do cadeado ganha o endereço `navegacao-trava-dica` e diz o combo que trava e destrava (de fábrica, «PS + Triângulo trava e destrava»), D-0512-A-TRAVA-SE-DESFAZ-PELO-GESTO-DO-PS. Nenhum pixel muda fora da dica. Até publicar, a página publicada da janela traz a dica sem o combo.
