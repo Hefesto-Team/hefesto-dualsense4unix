@@ -228,10 +228,10 @@
       "universo": 478
     },
     "docstring-longa-scripts": {
-      "data": "2026-12-02",
+      "data": "2026-12-07",
       "nota": "linhas em docstrings de mais de 10 linhas, em scripts",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em scripts",
-      "piso": 6570,
+      "piso": 6554,
       "por_item": {
         "abrir_interface.py": 11,
         "banco_de_prova/sonda_plastico.py": 28,
@@ -305,7 +305,6 @@
         "ensaios/o_caminho_do_mic_no_cabo.py": 277,
         "ensaios/o_canal_l2cap_direto.py": 76,
         "ensaios/o_contrato_da_peca_gameinput.py": 22,
-        "ensaios/o_contrato_da_peca_gdk.py": 16,
         "ensaios/o_dsu_chega_ao_emulador.py": 12,
         "ensaios/o_fone_tem_volume_proprio.py": 59,
         "ensaios/o_formato_do_audio_no_cabo.py": 59,
@@ -370,7 +369,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 233
+      "universo": 235
     },
     "docstring-longa-testes": {
       "data": "2026-12-06",
