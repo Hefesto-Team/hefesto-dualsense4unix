@@ -38,6 +38,9 @@ from tests.unit.test_o_pacote_de_toda_aba_se_monta_fora_do_fio_do_gtk import (
 PERFIS = 46
 PRESA_S = 1.0
 TETO_DO_TIQUE_S = 0.1
+"""O que o tique gasta no fio do GTK, pelo relógio do fio: a parede cresce com a vez na fila do
+núcleo (127 ms com 16 laços nice 19 no mesmo núcleo, 06/12/2026), e isso não é pintura."""
+TETO_DA_TRAVA_S = PRESA_S / 2
 
 
 @pytest.fixture
@@ -73,10 +76,11 @@ def test_a_leitura_presa_dos_perfis_nao_prende_o_tique_da_janela(
     try:
         piloto = _piloto(monkeypatch, da_10)  # type: ignore[arg-type]
         piloto.pagina = "10-perfis.html"
-        t0 = time.perf_counter()
+        t0, gasto_antes = time.perf_counter(), time.thread_time()
         _tique(piloto)
-        gasto = time.perf_counter() - t0
-        assert gasto < TETO_DO_TIQUE_S, f"o tique da 10 esperou a leitura: {gasto * 1000:.0f} ms"
+        gasto, parede = time.thread_time() - gasto_antes, time.perf_counter() - t0
+        assert gasto < TETO_DO_TIQUE_S, f"o tique da 10 gastou {gasto * 1000:.0f} ms no fio"
+        assert parede < TETO_DA_TRAVA_S, f"o tique da 10 esperou a leitura: {parede * 1000:.0f} ms"
         _esperar_a_montagem(piloto)
         _tique(piloto)
         _esperar_a_montagem(piloto)
