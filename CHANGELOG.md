@@ -14,7 +14,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 ### Corrigido
 
 - Nenhuma extensão abre controle, teclado ou mouse: o manifesto que declara um controle é recusado, e um aparelho que se apresenta como teclado, mouse ou controle nunca é entregue.
-- O adaptador USB do Pareado volta a funcionar depois de se reiniciar com outro endereço, sem reiniciar a extensão.
 
 ## [0.9.5.3] — 2026-11-15
 
@@ -166,8 +165,8 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - Em jogos com som posicional, o toque do tiro passa a vir do lado esquerdo ou direito do controle, conforme o lado de onde o som chega.
 - A aba Lançadores ganha uma seção recolhível com as modificações instaladas, de onde vêm, o que fazem no controle, e a chave para ligar ou desligar cada uma.
 - Uma modificação com permissão pode acompanhar a vibração que o jogo manda a cada controle, com o número do jogador, e sabe quando o jogo fecha.
-- Cada gesto dos acessórios dá um toque curto no controle e acende as luzinhas no nível escolhido; num jogo marcado «Sereno», a barra pode pulsar na cor escolhida, mais rápido conforme o nível, nunca mais que uma vez por segundo.
-- Um perfil pode levar as marcas Visual novel e Sereno, além do estilo; o campo do estilo mostra o estilo escolhido em vez do travessão.
+- Cada gesto dos acessórios dá um toque curto no controle e acende as luzinhas no nível escolhido; no estilo que uma extensão traz com o pulso, a barra pode pulsar na cor escolhida, mais rápido conforme o nível, nunca mais que uma vez por segundo.
+- Um perfil pode levar a marca Visual novel, além do estilo; o campo do estilo mostra o estilo escolhido em vez do travessão.
 - Dá para instalar uma modificação a partir de um endereço git ou de uma pasta. A modificação roda separada do serviço, só faz o que as permissões mostradas permitem e pode ser desligada ou removida sem deixar resto.
 - Cada botão pode passar a alternar em vez de segurar, repetir enquanto segurado, ou dar outra ação no toque longo e no toque duplo, por jogador e em todo jogo.
 - O cursor do controle pode ir devagar enquanto um botão está apertado, clicar sozinho quando para, e prender o clique para arrastar sem segurar; a zona morta e a curva passam a se ajustar.
@@ -201,11 +200,9 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - com a máscara Pro Controller, o diagnóstico diz que o jogo recebe os botões, os analógicos e a vibração, sem o giroscópio e as luzes de jogador, porque o Proton só abre o acesso direto ao DualSense e ao DualShock 4
 - A linha Efeito da aba Iluminação mostra oito efeitos com uma frase dizendo o que se vê em cada um. Um interruptor Sem piscar deixa toda a luz do controle em transição lenta, para quem é sensível a luz.
 - Duas linhas novas na aba Vibração: Efeito háptico, abaixo do Sensor háptico, e Efeito imersão, abaixo dos motores esquerdo e direito. Cada controle escolhe o seu.
-- Na lista de jogos da extensão Pareado, os jogos com suporte ao Pareado aparecem marcados, e quem não alcança o computador mostra o que mudar no menu do jogo.
 - Doze efeitos novos de imersão no gatilho: Golpe leve, Golpe pesado, Golpe carregado, Escudo que aguenta, Besta, Agarrar, Energia que cresce, Clique no meio, Mira firme, Motor no acelerador, Duas travas e Pique que cansa. Cada um sente a mão do jogador e se adapta ao tempo do aperto.
 - Além do toque seco de hoje, o controle passa a ter cinco formas de sentir a háptica: Impacto, Estalo, Guarda, Aparo e Som no corpo. A forma escolhida vale nos quatro controles, e o Sensor háptico segue como o ganho de todas.
 - O efeito de imersão dos motores passa a ter cinco padrões: Tranco, Batida, Onda, Coice e Pancada do lado. Eles tocam quando o jogo não vibra, junto do gesto que o estilo já reconhece, e param enquanto a Metralhadora vibra o gatilho.
-- O Hefesto reconhece pela pasta os jogos que conversam com aparelhos Pareado e lê, sem alterar nada, o endereço e a porta que o jogo guardou, para saber se ele alcança o computador.
 - O que um jogo pede a um aparelho, recebido por uma extensão, pode chegar a outra extensão que a pessoa ligou, sem as duas se falarem por fora do Hefesto. Quando a extensão que mandou sai, a outra recebe o zero.
 - Quem desinstala o Hefesto ouve a pergunta se quer voltar o PipeWire às versões que a máquina tinha antes do install; a resposta sim devolve os pacotes, e a trava do apt que o install pôs sai nos dois casos. Com a Steam aberta, o passo recusa e diz por quê.
 - Os efeitos de imersão da aba Gatilhos ganham o tempo do aperto: o pino que falha endurece ao apertar, a rajada sobe a força enquanto você segura e o cano esquenta depois de três segundos, com a variante do estilo do jogo. Só nos jogos que não escrevem os gatilhos, por cabo e por Bluetooth, em cada controle.
@@ -218,9 +215,7 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - Ao conectar, o controle acende a barra na cor dele, dá um toque e clica o gatilho uma vez. O toque de cada um tem uma nota diferente, e no escuro a mão sabe qual controle é qual.
 - Uma extensão nova deixa a interface do Hefesto em fundo claro, com os textos e os destaques escurecidos para continuar legíveis.
 - O Point and click ganha um gatilho que clica como um mouse, o Furtivo prende o fôlego na mira, o Souls/RPG faz o golpe forte ecoar, a Simulação sente o chão pelo corpo do controle, o Retrô vibra como os consoles antigos, a Corrida acende a barra com o acelerador e a Maratona só avisa a bateria, devagar.
-- A extensão do Pareado passa a ser uma só, com o servidor de aparelhos do controle e a ponte do Game Mode juntos; ao atualizar, a antiga sai sozinha e as suas escolhas passam para a nova.
 - A janela Configurar de uma extensão ganha a coluna «Agora», com o estado ao vivo de cada ponte e de cada aparelho, ao lado dos ajustes em abas; os toques por botão valem para os quatro controles, e a aba Conexões mostra os aparelhos que as extensões ligadas trazem.
-- A extensão do Pareado passa a levar a cena do jogo ao aparelho de verdade, pelo adaptador USB do Pareado ou pelo Bluetooth do computador, e cada botão do DualSense pode ter o seu toque no aparelho.
 - A aba Iluminação ganha o efeito «Ao som»: o brilho da barra segue a energia do som que toca no computador, e os graves puxam a cor escolhida e os agudos o branco. Ele ouve só a saída de som, nunca o microfone, e só enquanto um controle usa o efeito.
 - A aba Iluminação ganha a Aurora, um degradê lento entre cores que você escolhe; as Estrelas, que cintilam nas luzinhas do jogador; a cor da bateria de cada controle, de verde a vermelho; e a cor da temperatura, do azul ao vermelho, pela leitura mais quente da máquina.
 - A aba Iluminação ganha o grupo «Que reage»: a barra acende na cor do símbolo apertado, gira de cor conforme você inclina o controle, ou segue a posição do dedo no touchpad. Cada controle reage à própria mão, e apertos rápidos não viram estrobo.
@@ -233,12 +228,8 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - A lista de efeitos da aba Iluminação ganha Ondulação, Vaivém, Enche e Respira em cores; os três primeiros correm também pelas luzinhas do jogador, por cabo e por Bluetooth, em cada controle.
 - A lista «Padrão dos motores» da aba Vibração ganha Ressoar, um golpe nos dois motores com uma cauda grave que decai no esquerdo, e Ricochete, um golpe num lado com respostas mais fracas no outro, como uma bola quicando. A força respeita o multiplicador e o teto do perfil de bateria.
 - A janela «Configurar» de uma extensão pode ter um botão que age na hora, a lista dos aparelhos que a extensão comanda, com ligar, testar e esquecer, e uma área para comandar o efeito ao vivo.
-- Na extensão do Pareado, «Sacudir» e «Inclinar» dão força ao aparelho pelo movimento de qualquer controle.
-- No Pareado, apertar o gatilho devagar, empurrar o analógico ou deslizar o dedo no touchpad muda a força do aparelho na hora, em qualquer DualSense.
-- Os aparelhos do Pareado com luz ganham, na janela da extensão, uma aba para acender, apagar e escolher a cor de cada um, pelo adaptador USB.
 - Uma extensão pode reagir ao analógico, à pressão do gatilho e ao dedo no touchpad de cada controle, no cabo e no Bluetooth, e não só aos botões.
 - Na janela «Configurar» de uma extensão, cada aparelho pode ter controles próprios, como uma chave ou uma paleta de cores, e o aparelho que não os tem não ganha nada.
-- No Pareado, arrastar na janela muda a força do aparelho na hora; dá para segurar a força, repetir o desenho e gravá-lo como um efeito novo para um botão.
 - Na janela de uma extensão com controle ao vivo, três botões escolhem o que acontece ao soltar: a força volta a zero, fica onde estava, ou repete o desenho.
 - Uma extensão pode pedir o giroscópio e o acelerômetro de cada controle, no cabo ou no Bluetooth, para reagir a sacudir ou inclinar.
 - Sem a permissão de ler um teclado ou um pedal, o acionador da aba Conexões não funcionava, e o diagnóstico não dizia por quê.
@@ -275,13 +266,13 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - O mapa do controle vira a tela de configurar os botões: escolha o perfil, clique num botão e diga o que ele vira, entre outro botão, mouse ou tecla. O botão trocado ganha a cor do tipo na linha e no desenho.
 - As explicações dos dois mapas aparecem ao passar o mouse no título, em vez de um «?», e os dois passam a usar o mesmo menu do botão direito do restante do app.
 - Cada botão do DualSense aparece com o que faz no computador, e a Steam pode navegar no lugar do Hefesto. Setas, touchpad e botões do touchpad também aparecem na aba, e as janelas separadas dão lugar ao mapa do controle.
-- Clicar num perfil já o ativa e abre no editor. Visual novel e Sereno passam a ser estilos de jogo, e o editor pede o nome do jogo e onde aplicar o perfil.
+- Clicar num perfil já o ativa e abre no editor. Visual novel passa a ser estilo de jogo, e o editor pede o nome do jogo e onde aplicar o perfil.
 - Um interruptor cuida das correções automáticas a cada jogo novo, em vez de quatro botões para a mesma ideia, e a coluna Interface aumenta letras e botões em três tamanhos: 100, 125 e 150%.
 - O Modo automático deixa o jogo decidir a força, ajustada pelo estilo do perfil, e você cria efeitos de vibração como uma batida de coração.
 - Os botões de interrogação saíram; a dica aparece ao passar o mouse. O botão direito abre o menu do Hefesto, e o Modo automático deixa o jogo mandar, ajustado pelo estilo do perfil.
 - A força da vibração vai de 0 a 200% e a aba Gatilhos ganha a linha «Intensidade do gatilho», também de 0 a 200% por controle. Até 100%, o ajuste é aplicado pelo firmware do controle e vale também sobre o que o jogo manda; acima de 100%, o Hefesto reforça por software.
 - A janela diz o que calibra, sem botões de interrogação; a ajuda aparece ao passar o mouse no título.
-- Visual novel e Sereno aparecem na lista de estilos da aba Perfis, como FPS ou Corrida, em vez de marcas à parte.
+- Visual novel aparece na lista de estilos da aba Perfis, como FPS ou Corrida, em vez de marca à parte.
 - Cada ajuste se muda num lugar só; as outras abas só mostram o estado dele.
 - A prova das versões novas do Proton passa a exigir a peça do GE-Proton que esconde o controle Sony do caminho do SDL; sem a peça, a versão não entra no lugar da fixada, e o jogo segue vendo só o controle do Hefesto, também com o Proton em Wayland.
 - O Piscar passa a subir e descer suave em vez de acender e apagar de uma vez, e o Arco-íris gira com uma cor diferente em cada controle, para você reconhecer o seu. Entram a Batida do coração, a Chama e a Maré. Nenhum efeito passa de três trocas por segundo.
@@ -291,7 +282,7 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - A aba Sistema deixa de sugerir um perfil de bateria por controle em outra aba; o perfil de bateria vale para todos os controles
 - Configurar um lançador volta a escolher onde ele está e a ligar o perfil por jogo, e só grava no Guardar
 - Cada jogador pode configurar o próprio bloco pelo próprio controle, com R1 e L1 dando a volta nas abas, mas a Navegação Interna nascia desligada. Agora a Navegação Interna nasce ligada, as listas dão a volta ao chegar ao fim, e quem escolhe ganha um anel na cor oposta à do plástico.
-- O Hefesto passa a ser para qualquer idade; o suporte aos acessórios Pareado e ao servidor de aparelhos se instala à parte, como extensão.
+- O suporte a acessórios de outros fabricantes se instala à parte, como extensão.
 - O estilo escolhe o R2 e o L2 separados, o toque, os motores e a luz da barra. A Luta separa o golpe forte do fraco, o FPS separa o tiro da mira, o Terror tem o coração na luz e nos motores, a Corrida tem o motor no acelerador e a Simulação sente o chão no L2. Nascem os estilos Souls/RPG e Furtivo, e o Arco vira uma escolha dentro de Ação e Aventura.
 - O Hefesto traz a Steam, o Heroic e o Flatpak; o Lutris, o RetroArch, o Dolphin, o mGBA, o Azahar e o Kyty se instalam como extensões, cada uma do seu repositório.
 - Quando o Hefesto reinicia (numa atualização, por exemplo), cada controle ligado acende a luz e toca a sua nota, como se tivesse acabado de chegar.
@@ -306,7 +297,6 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - O Proton fixado passa a ser sempre a versão mais recente que passa na ficha de qualificação; todo jogo vai para essa versão, e as outras versões saem do disco.
 - No jogo Xbox, todo rumble virava dois senos fixos, igual em qualquer estilo, e só o golpe ganhava a forma do estilo. Agora o rumble médio e o contínuo também ganham o timbre do estilo, sem perder energia. Sem estilo, no Nativo e no Personalizado segue o seno de antes.
 - Com a Navegação Interna, o Options salva e aplica o perfil mesmo quando o mouse do controle está ligado; antes, com o mouse ligado, ele era só a tecla do teclado.
-- A extensão do Pareado mostra na hora o que está ligado, o aparelho e cada controle, e cada escolha responde na tela.
 - A janela de cada extensão mostrava campos que não faziam nada com a escolha feita; agora eles só aparecem quando valem.
 - O alto-falante e a vibração do controle liam o som da máquina cada um por conta própria; agora pedem a uma leitura só.
 - Jogar e Controles viram uma aba só; o modo DualSense, Xbox ou Nintendo Pro vale para todos os controles
@@ -418,7 +408,6 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - Sem perfil ativo, a aba Iluminação passa a mostrar o modo e o brilho guardados, em vez de valores vazios. O efeito da barra é conferido no cabo e no Bluetooth, nos quatro controles.
 - Com a economia «Bateria longa» ligada, a barra de luz fica fixa na cor do perfil e o efeito (respirar, piscar, mudar de cor) para; ao sair da economia, o efeito volta sozinho. A aba Iluminação mostra o efeito guardado mesmo sem perfil ativo.
 - Com o serviço parado, a aba Jogar marca Desligado e explica por que nenhum controle aparece, em vez de mostrar Ligado com os controles sumidos
-- Jogos Unity que trazem o kit do Pareado por Bluetooth direto (ExemploBleDll.dll) caíam na abertura sob o Proton. O Hefesto reconhece o kit na pasta do jogo e desliga só essa DLL no lançamento; o jogo abre, e o aparelho passa a ir pela ponte do Game Mode que a extensão Pareado abre no próprio computador.
 - O efeito que repete batidas deixa de reescrever o mesmo gatilho várias vezes por segundo, e os efeitos de gatilho passam a perceber quando o Disparo passou do clique. Na Bateria longa, ao calar o jogo ou ao soltar o outro gatilho, o gatilho volta sozinho para a mão.
 - o Hefesto traz uma receita do PipeWire 1.6.9 e do WirePlumber 0.5.18, as versões mais novas do upstream, com a correção para o caso em que a Steam ficava presa ao fechar depois de um reinício do serviço de som, e o diagnóstico avisa quando o PipeWire instalado não tem a correção
 - Quando o instalador troca o servidor de som, o painel do COSMIC volta a mostrar a saída e a entrada de som na hora, sem precisar sair da sessão. O diagnóstico avisa se o painel perdeu o som e diz como trazê-lo de volta.
@@ -499,12 +488,10 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - Digitar o nome de um lançador que já tem cartão, como a Steam, manda você ao «Configurar» do cartão dele, e não a um botão que a aba não tem mais.
 - A Iluminação, a Vibração e a Conexões nasciam com um nome de pessoa no controle 1, antes de ler o seu. Agora o lugar fica com «P1» até você dar um nome.
 - Ao conectar, a extensão recebia um aviso sem dizer de qual controle era, com o transporte do controle 1 valendo para todos. Agora cada controle avisa por si, com o cabo ou o Bluetooth dele.
-- Depois de atualizar a extensão Pareado pelo Hefesto, faltava o programa que a extensão usa para falar com o aparelho, e era preciso instalar de novo à mão. Agora o Hefesto prepara a extensão ao instalar e ao atualizar.
+- Depois de atualizar uma extensão pelo Hefesto, faltava o programa que a extensão usa para falar com o aparelho, e era preciso instalar de novo à mão. Agora o Hefesto prepara a extensão ao instalar e ao atualizar.
 - Em «Rádio e adaptadores», o «Segure PS + Create» ficava apagado atrás do «Onde fica?», o aviso ficava por cima dos dois e o «Onde fica?» quebrava em duas linhas. Agora cada um tem o seu lugar.
-- Com «Sacudir» e «Inclinar» de volta a «Nenhum», a extensão do Pareado para de pedir o movimento do controle.
 - Uma extensão que deixa de usar o movimento ou o touchpad do controle avisa o Hefesto, que para de lê-los.
 - Três linhas do mapa dos controles não diziam como se confere cada uma no aparelho. Agora dizem, no cabo e no rádio.
-- Com o adaptador USB do Pareado mais novo, a extensão subia o servidor e nenhum aparelho aparecia. Agora o adaptador conecta o aparelho, ou a janela diz que ele não tem suporte.
 - ao parar, o serviço não registra mais um erro de escrita sem sentido
 - Atualizar, ver as permissões e remover ficam só no menu dos três pontinhos, que flutua sem esticar os cartões; ligar uma extensão que pede permissão mostra «Aceitar e ligar» na própria chave, com o que a extensão pede na dica
 - Com o DualSense no cabo, o som da vibração andava no ritmo da placa de som do controle, e o jogo podia congelar quando reabria a vibração. Agora ele anda no ritmo próprio, como no Bluetooth.
@@ -514,14 +501,9 @@ A 0.9.5.2 foi publicada com tudo o que a 0.9.5.3 lista acima, e a 0.9.5.3 saiu n
 - Em jogos com ™, ® ou acento no nome, o Hefesto ouvia o som do jogo e largava a cada 10 segundos.
 - Jogos com ™, ® ou acento no nome apareciam como «audio stream» no Hefesto; agora aparecem com o nome certo.
 - Logo depois de ligar o computador, o controle que já estava conectado podia ficar sem a háptica própria no jogo até o Hefesto reiniciar. Agora ele ganha a porta dele assim que a sessão abre, no cabo e no Bluetooth.
-- Com vários aparelhos no adaptador USB do Pareado, um toque curto vibra todos, não só os primeiros.
-- Ao ligar a extensão, o adaptador USB do Pareado não fica caindo e voltando antes de achar os aparelhos.
-- A extensão do Pareado tratava mal alguns valores vazios do adaptador e do servidor; agora cada um tem resposta certa.
 - Se o computador ligava antes de o sistema liberar o DualSense virtual, o controle 2, 3 ou 4 ficava como Xbox no jogo, sem gatilhos adaptativos nem giroscópio, até ser desconectado. Agora ele volta a ser DualSense sozinho, como o controle 1, no cabo e no Bluetooth.
-- Com vários aparelhos ligados, só um recebia por vez. Agora todos recebem juntos, a janela tem um botão para parear e uma lista para ligar, testar e esquecer cada um, e as opções não dependem mais de quantos DualSense estão ligados.
 - Quando o teclado ou o pedal sumia no meio do «Esperar a próxima tecla», a aba Conexões dizia uma frase diferente das outras recusas.
 - A janela da extensão dizia que não havia opções logo acima dos modos Soltar, Segurar e Repetir, e a barra Ao vivo só avisava que a extensão estava desligada depois de arrastada.
-- Na extensão do Pareado, um «Parear» às vezes não buscava, a bateria piscava em zero e a escolha «Ligado» se perdia ao reconectar.
 - Para usar um teclado ou um pedal como botões do controle, o Hefesto pedia para entrar no grupo input, que deixa ler todo teclado da máquina.
 - O serviço do Hefesto deixava avisos falsos no diário do sistema várias vezes por hora; agora só ele fala com o sistema.
 - Trocar Soltar, Segurar ou Repetir e depois Cancelar deixava a extensão no modo novo, e uma recusa da extensão não aparecia.
