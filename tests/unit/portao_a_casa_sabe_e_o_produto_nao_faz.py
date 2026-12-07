@@ -322,7 +322,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "está sempre ligada`. Ausente = LIGADA, e é isolamento de suíte: a suíte "
         "roda na máquina de quem usa e um teste de GUI que chamasse `Salvar` com a "
         "carona ligada varreria o `localconfig.vdf` REAL. Quem a desliga é o "
-        "`tests/conftest.py:2168` (`HEFESTO_CARONA_WRAPPER`), em todo teste. MEDIDO em 18/08/2026."
+        "`tests/conftest.py:2169` (`HEFESTO_CARONA_WRAPPER`), em todo teste. MEDIDO em 18/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_ASSETS_DIR": (
         "Onde procurar os arquivos de `assets/` "
@@ -1676,13 +1676,13 @@ _NAO_E_PROMESSA: dict[str, str] = {
     "integrations/audio_control.py::esperar_os_avisos": (
         "23/11/2026 — instrumento de teste: o docstring diz «Todo fio de aviso terminou dentro de "
         "``teto_s``?», e quem pergunta é a fixture que separa um caso do outro "
-        "(`tests/conftest.py:2335` (`esperar_os_avisos`)) e a régua do volume do microfone. O "
+        "(`tests/conftest.py:2336` (`esperar_os_avisos`)) e a régua do volume do microfone. O "
         "produto não espera esses fios: cada um nasce com `daemon=True`, morre com o serviço e "
         "se aposenta sozinho quando a geração do aviso muda."
     ),
     "integrations/audio_control.py::esquecer_os_volumes_dos_controles": (
         "23/11/2026 — instrumento de teste: o docstring diz «a régua começa limpa», e o único "
-        "chamador fora da régua é a fixture de `tests/conftest.py:2334` "
+        "chamador fora da régua é a fixture de `tests/conftest.py:2335` "
         "(`esquecer_os_volumes_dos_controles`). No produto o volume guardado por controle tem de "
         "atravessar a queda e a volta do canal; esquecê-lo é exatamente o defeito que a cura de "
         "37b02e221 fechou."

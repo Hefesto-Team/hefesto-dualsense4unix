@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
@@ -1756,7 +1757,7 @@ def _sessionfinish_das_guardas(session: Any) -> None:
             "no intervalo"
         ] if any(d in no_config for d in deltas) else []),
         *[f"  - {d}" for d in deltas],
-        *([f"  filho lançado com o lar real: {f}" for f in _FILHOS_COM_O_LAR_REAL[:3]]),
+        *([f"  filho lançado com o lar real: {f.args}" for f in _FILHOS_COM_O_LAR_REAL[:3]]),
         "  Um teste hermético não deixa rastro em $HOME. Procure constante de",
         "  módulo com Path.home() avaliada no import (monkeypatch de HOME não a",
         "  alcança) — mova para função e injete o caminho.",
@@ -3844,18 +3845,40 @@ def _instalar_popen_da_sessao() -> None:
         except TypeError:
             return _POPEN_INIT_REAL[0](self, *args, **kwargs)
         _desviar_a_placa(amarrado.arguments)
-        _anotar_o_filho_que_alcanca_o_lar_real(amarrado.arguments)
+        filho = _anotar_o_filho_que_alcanca_o_lar_real(amarrado.arguments)
         if som is not None:
             _desviar_para_o_duble(amarrado.arguments, som)
         if lancador is not None:
             _desviar_para_o_lancador(amarrado.arguments, lancador)
         _POPEN_INIT_REAL[0](*amarrado.args, **amarrado.kwargs)
+        if filho is not None:
+            self._filho_com_o_lar_real = filho
         if lancador is not None and _vai_ao_duble(amarrado.arguments, lancador):
             _FILHOS_NO_DUBLE.append(self)
         return None
 
     _POPEN_INIT_REAL.append(real)
     subprocess.Popen.__init__ = _init_da_sessao  # type: ignore[method-assign]
+    _anotar_a_morte_dos_filhos(subprocess.Popen)
+
+
+def _anotar_a_morte_dos_filhos(popen: Any) -> None:
+    """O `Popen` que colhe a saída do filho com o lar real anota a hora: fecha a janela dele."""
+    real = getattr(popen, "_handle_exitstatus", None)
+    if real is None or getattr(real, "_da_sessao", False):
+        return
+
+    @functools.wraps(real)
+    def _colher(self: Any, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return real(self, *args, **kwargs)
+        finally:
+            filho = getattr(self, "_filho_com_o_lar_real", None)
+            if filho is not None and filho.morreu_ns is None:
+                filho.morreu_ns = time.time_ns()
+
+    _colher._da_sessao = True  # type: ignore[attr-defined]
+    popen._handle_exitstatus = _colher
 
 
 def _vai_ao_duble(argumentos: dict[str, Any], duble: Path) -> bool:
@@ -4261,10 +4284,33 @@ def _caminho_do_delta(delta: str) -> str:
 
 _FIM_DA_SESSAO: list[bool] = []
 
-_FILHOS_COM_O_LAR_REAL: list[str] = []
+_FOLGA_DA_JANELA_DO_FILHO_NS = 1_000_000_000
 
 
-def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> None:
+@dataclass
+class FilhoComOLarReal:
+    """O filho que nasceu com o lar real: o que ele rodou e a janela em que podia escrever.
+
+    A janela vai do nascimento à colheita da saída, com a folga do relógio dos dois lados; sem a
+    colheita (o filho ainda vivo, ou o `Popen` sem o gancho), a janela não se fecha.
+    """
+
+    args: str
+    nasceu_ns: int
+    morreu_ns: int | None = None
+
+    def cobre(self, mtime_ns: int | None) -> bool:
+        if mtime_ns is None:
+            return True
+        if mtime_ns < self.nasceu_ns - _FOLGA_DA_JANELA_DO_FILHO_NS:
+            return False
+        return self.morreu_ns is None or mtime_ns <= self.morreu_ns + _FOLGA_DA_JANELA_DO_FILHO_NS
+
+
+_FILHOS_COM_O_LAR_REAL: list[FilhoComOLarReal] = []
+
+
+def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> FilhoComOLarReal | None:
     """Anota o filho que a suíte lança com um ambiente que resolve as pastas reais do produto.
 
     O `HOME` e os `XDG_*` da sessão são de mentira e o filho os herda; só quem monta o `env` por
@@ -4272,36 +4318,51 @@ def _anotar_o_filho_que_alcanca_o_lar_real(argumentos: dict[str, Any]) -> None:
     do próprio fim da sessão (o canário lê o diário com o ambiente real) não contam.
     """
     if not _GUARDA_DA_SESSAO or _FIM_DA_SESSAO:
-        return
+        return None
     env = argumentos.get("env")
     base = os.environ if env is None else env
     if not hasattr(base, "get"):
-        return
+        return None
     home = base.get("HOME") or str(lar_real())
     pastas = {os.path.join(home, *folha) for folha in _DIRS_DO_PRODUTO}
     for var, _padrao in _VARS_DO_LAR[1:]:
         bruto = (base.get(var) or "").strip()
         if bruto:
             pastas.add(os.path.join(bruto, _NOME_DO_PRODUTO))
-    if set(_as_duas_formas(pastas)) & set(_GUARDA_DA_SESSAO[0].pastas):
-        _FILHOS_COM_O_LAR_REAL.append(str(argumentos.get("args")))
+    if not set(_as_duas_formas(pastas)) & set(_GUARDA_DA_SESSAO[0].pastas):
+        return None
+    filho = FilhoComOLarReal(str(argumentos.get("args")), time.time_ns())
+    _FILHOS_COM_O_LAR_REAL.append(filho)
+    return filho
+
+
+def _mtime_do_delta(delta: str) -> int | None:
+    """A hora da última escrita do caminho do delta; `None` se ele não existe mais."""
+    try:
+        return os.lstat(_caminho_do_delta(delta)).st_mtime_ns
+    except OSError:
+        return None
 
 
 def _escritas_que_a_suite_nao_podia_fazer(deltas: list[str]) -> list[str]:
     """Os deltas em pasta da guarda que nenhum escrevente da suíte alcançou, com o serviço vivo.
 
-    O escrevente é medido, não adivinhado, nos dois lados. Do lado da suíte, a guarda vê todo
-    `open`, `rename` e `unlink` do processo dos testes (e recusa), e o `Popen` da sessão vê o filho
-    que nasce com o lar real. Do lado de fora, o serviço de quem roda falou no diário dele durante
-    a sessão. A guarda não vê a escrita em C nem o filho lançado sem o `Popen`: sem o serviço vivo,
-    nada se atribui a fora, e o canário continua a régua independente da guarda.
+    O escrevente é medido nos dois lados. Do lado da suíte, a guarda vê todo `open`, `rename` e
+    `unlink` do processo dos testes (e recusa), e o filho com o lar real leva só o delta escrito
+    na janela dele (o apagado, sem hora, fica com ele). Do lado de fora, o serviço de quem roda
+    falou no diário durante a sessão. A guarda não vê a escrita em C, o filho lançado sem o
+    `Popen` nem o neto que sobrevive ao filho: sem o serviço vivo, nada se atribui a fora.
     """
-    if not _GUARDA_DA_SESSAO or _FILHOS_COM_O_LAR_REAL or not _INICIO_DA_SESSAO:
+    if not _GUARDA_DA_SESSAO or not _INICIO_DA_SESSAO:
         return []
     guarda = _GUARDA_DA_SESSAO[0]
     if guarda.recusas:
         return []
-    de_fora = [d for d in deltas if guarda.protege(_caminho_do_delta(d))]
+    de_fora = [
+        d for d in deltas
+        if guarda.protege(_caminho_do_delta(d))
+        and not any(filho.cobre(_mtime_do_delta(d)) for filho in _FILHOS_COM_O_LAR_REAL)
+    ]
     if de_fora and not o_servico_falou_desde(_INICIO_DA_SESSAO[0]):
         return []
     return de_fora
