@@ -196,10 +196,10 @@ def test_a_biblioteca_que_aparece_depois_muda_a_assinatura(
     jd.assinatura_das_bibliotecas()
     assert casa.contas["steam"] == 1
     disco.mkdir(parents=True)
-    _manifesto(disco, 50)
+    _manifesto(disco, 9900050)
     depois = jd.assinatura_das_bibliotecas()
     assert depois != antes
-    _manifesto(disco, 60)
+    _manifesto(disco, 9900060)
     assert jd.assinatura_das_bibliotecas() != depois, "a pasta nova não ficou sob o olhar"
 
 
