@@ -178,20 +178,25 @@ def test_abrir_o_painel_liga_a_busca_no_adaptador_da_tela(
     diario: Path, a08: Any, monkeypatch: pytest.MonkeyPatch, aberto: str,
 ) -> None:
     """O «Conectar» procura e conecta (02/12/2026): abre o painel e liga a busca no adaptador
-    da tela, sem mover nada; o interruptor da busca mora no cabeçalho do painel."""
-    ensaio, _parada = montar(a08, monkeypatch)
+    da tela, sem mover nada; o interruptor da busca mora no cabeçalho do painel. O fio da central
+    fica parado com a janela aberta: solto, o relógio de mentira o leva ao fim da busca na hora, e
+    o tique via «Conectar» ou «Procurando» conforme a carga da máquina (06/12/2026)."""
+    ensaio, parada = montar(a08, monkeypatch)
     try:
         a08._ABERTO["lugar"] = id_da_tela(aberto)
         ensaio.cena()
+        parada.segurar_em(0.0)
         assert ensaio.gesto("conectar-aparelho") == {"armou": True}
+        assert parada.parou.wait(5.0), "a central não abriu a janela"
         assert ensaio.ponte.chamadas == [
             ("radio.busca.set", {"ligada": True, "destino": id_da_tela(aberto)})]
         assert all(m.aparelho == "" for m in ensaio.central.movimentos()), (
             "abrir o painel moveu um aparelho")
         campos = ensaio.tique()
-        assert 'data-painel="conectar" data-alvo="" data-titulo="Conectar">' in (
+        assert 'data-painel="conectar" data-alvo="" data-titulo="Procurando"' in (
             campos["radio-moldes"])
     finally:
+        parada.soltar()
         ensaio.fechar()
 
     mockup = (RAIZ / "mockup" / "08-conexoes.html").read_text(encoding="utf-8")

@@ -1,11 +1,11 @@
 """A janela lê o estado na cadência da aba (A-JANELA-LE-O-ESTADO-NA-CADENCIA-DA-ABA-01).
 
-A aba que pinta o aparelho vivo lê o serviço e monta o pacote a cada tique; a outra, no tique
-lento, e o gesto que volta lê já. O piloto oculto de verdade corre a 05 e a 03 com dois
-controles. O piso da 03 conta por tique decidido, e a medida anda até juntar as decisões: o
-tique que a pintura no ar ou o custo pulam não pede carga em aba nenhuma. A mordida: sem o
-`definir_intervalo` do `_tique`, a 05 lê a cada tique e reprova; a carga da aba viva pedida só
-no tique lento reprova a 03. A história: docs/research/o-porque-dos-modulos.md.
+A aba viva lê a cada tique nominal e monta a cada estado novo; a outra, no tique lento, e o gesto
+que volta lê já. O piloto oculto corre a 05 parada e a 03 com os analógicos andando: a medida dura
+`TIQUES_DA_MEDIDA` passos, as leituras contam por tique nominal (`TIQUE_MS`), as montagens da 03
+por tique decidido, até juntar as decisões. A mordida: sem o `definir_intervalo` do `_tique`, a 05
+lê a cada tique nominal e reprova; a carga da aba viva pedida só no tique lento reprova a 03. A
+história: docs/research/o-porque-dos-modulos.md.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ import pytest
 from tests.unit.janela_aberta_comum import (
     _correr,
     _fase,
+    _nominal_s,
     _sem_fome,
     _teto_da_fase_s,
     publicar_as_de_hoje,
@@ -39,7 +40,8 @@ def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
     return publicar_as_de_hoje(tmp_path_factory)
 
 
-def _medir(publicado: pathlib.Path, pagina: str, decisoes: int = 0) -> SimpleNamespace:
+def _medir(publicado: pathlib.Path, pagina: str, decisoes: int = 0,
+           anda: str = "") -> SimpleNamespace:
     montagens = [0]
     decididos = [0]
 
@@ -64,23 +66,23 @@ def _medir(publicado: pathlib.Path, pagina: str, decisoes: int = 0) -> SimpleNam
             fora.marcos["montagens"] = montagens[0]
             fora.marcos["decididos"] = decididos[0]
         teto = _teto_da_fase_s(fora, TIQUES_DA_MEDIDA)
-        if not _fase(fora, "medida", fora.marcos["de"], TIQUES_DA_MEDIDA, teto):
+        if not _fase(fora, "medida", fora.marcos["de"], TIQUES_DA_MEDIDA, teto, pelo_passo=True):
             return True
         poucas = decididos[0] - fora.marcos["decididos"] < decisoes
         return poucas and time.monotonic() - fora.marcos["de"] < 2 * teto
 
-    fora = _correr(publicado, pagina, 2, roteiro, ajuste=ajuste)
+    fora = _correr(publicado, pagina, 2, roteiro, ajuste=ajuste, anda=anda)
     _sem_fome(fora, "medida")
-    dentro = [x for x in fora.ticks if x.t >= fora.marcos["de"]][:TIQUES_DA_MEDIDA]
-    tiques = len(dentro)
+    passos = [x for x in fora.no_passo if fora.marcos["de"] <= x.t <= fora.drenando]
+    tiques = max(1.0, (passos[-1].t - passos[0].t) / _nominal_s(1, fora))
     feitas = montagens[0] - fora.marcos["montagens"]
     decidiu = decididos[0] - fora.marcos["decididos"]
     assert decidiu >= decisoes, (
         f"o piloto decidiu {decidiu} carga(s) no dobro do teto da fase (os outros tiques, pulados "
         "pela pintura no ar ou pelo custo): o laço andou devagar demais para medir a cadência")
     return SimpleNamespace(
-        tiques=tiques, decididos=decidiu,
-        leituras=(dentro[-1].leituras - dentro[0].leituras) / tiques,
+        tiques=round(tiques), decididos=decidiu,
+        leituras=(passos[-1].leituras - passos[0].leituras) / tiques,
         montagens=feitas / tiques, montagens_por_decidido=feitas / max(decidiu, 1),
         pedido=fora.estado.pedidos[-1] if fora.estado.pedidos else None)
 
@@ -89,22 +91,24 @@ def test_a_aba_sem_o_aparelho_vivo_le_e_monta_no_tique_lento(
         publicado_de_hoje: pathlib.Path) -> None:
     m = _medir(publicado_de_hoje, "05-vibracao.html")
     assert m.leituras <= TETO_SEM_O_APARELHO_VIVO, (
-        f"a 05 leu o serviço {m.leituras:.2f} vez(es) por tique em {m.tiques} tiques: a aba "
+        f"a 05 leu o serviço {m.leituras:.2f} vez(es) por tique nominal em {m.tiques}: a aba "
         f"sem o aparelho vivo lê no tique lento")
     assert m.montagens <= TETO_SEM_O_APARELHO_VIVO, (
-        f"a 05 montou o pacote {m.montagens:.2f} vez(es) por tique em {m.tiques} tiques")
+        f"a 05 montou o pacote {m.montagens:.2f} vez(es) por tique nominal em {m.tiques}")
     assert m.pedido == {"entradas": False, "saude": True, "contadores": False}, (
         f"a 05 pediu {m.pedido} ao serviço (O-ESTADO-QUE-A-ABA-PEDE-01): sem entradas, com a "
         "saúde, sem os contadores")
 
 
 def test_a_aba_com_o_aparelho_vivo_le_a_cada_tique(publicado_de_hoje: pathlib.Path) -> None:
-    m = _medir(publicado_de_hoje, "03-gatilhos.html", decisoes=MINIMO_DE_DECIDIDOS)
+    m = _medir(publicado_de_hoje, "03-gatilhos.html", decisoes=MINIMO_DE_DECIDIDOS,
+               anda="analogico")
     assert m.leituras >= PISO_COM_O_APARELHO_VIVO, (
-        f"a 03 leu o serviço {m.leituras:.2f} vez(es) por tique: o medidor do gatilho é vivo")
+        f"a 03 leu o serviço {m.leituras:.2f} vez(es) por tique nominal: o medidor do gatilho "
+        "é vivo")
     assert m.montagens_por_decidido >= PISO_COM_O_APARELHO_VIVO, (
         f"a 03 montou {m.montagens_por_decidido:.2f} vez(es) por tique decidido "
-        f"({m.decididos} decididos): a aba viva pede a carga a cada tique")
+        f"({m.decididos} decididos): a aba viva pede a carga a cada estado novo")
     assert m.pedido == {"entradas": True, "saude": False, "contadores": False}, (
         f"a 03 pediu {m.pedido} ao serviço (O-ESTADO-QUE-A-ABA-PEDE-01): as entradas, sem a "
         "saúde, sem os contadores")

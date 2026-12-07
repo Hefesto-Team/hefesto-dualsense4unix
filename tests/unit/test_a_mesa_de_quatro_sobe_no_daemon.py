@@ -1,4 +1,4 @@
-"""A cena de quatro jogadores, medida no daemon: 3 no rádio + 1 no cabo, cada um com o SEU som.
+"""A cena de quatro jogadores no daemon, em cada mistura de `MISTURAS`, cada um com o SEU som.
 
 A CENA, com as palavras (10/09/2026)
 ------------------------------------------
@@ -18,7 +18,7 @@ O QUE A RÉGUA TRAVA, e cada item já foi um defeito nesta casa
 1. **os QUATRO ganham nó** — não o primário, não "o que estiver no cabo";
 2. **cada nó tem nome próprio** (`hefesto_som_<hex6>` do `uniq`): quatro
    entradas de nome igual na lista de som do usuário é o defeito de 07/09;
-3. **os três do rádio ganham UMA ponte CADA**, com o hidraw daquele controle —
+3. **cada um do rádio ganha UMA ponte**, com o hidraw daquele controle —
    uma ponte compartilhada manda o som do P2 no alto-falante do P1;
 4. **o do cabo NÃO ganha ponte de rádio**, e ainda assim tem rota;
 5. **nenhum nó nasce sumidouro**: todo `module-null-sink` publicado tem
@@ -47,12 +47,22 @@ from hefesto_dualsense4unix.daemon.lifecycle import Daemon, DaemonConfig
 from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.testing import FakeController
 
-_MESA = (
-    ("aa:bb:cc:00:00:a1", "radio"),
-    ("aa:bb:cc:00:00:a2", "radio"),
-    ("aa:bb:cc:00:00:a3", "radio"),
-    ("aa:bb:cc:00:00:a4", "cabo"),
-)
+_ENDERECOS = ("aa:bb:cc:00:00:a1", "aa:bb:cc:00:00:a2", "aa:bb:cc:00:00:a3", "aa:bb:cc:00:00:a4")
+
+
+def _mistura(*transportes: str) -> tuple[tuple[str, str], ...]:
+    return tuple(zip(_ENDERECOS, transportes, strict=True))
+
+
+MISTURAS = {
+    "1-cabo-3-radios": _mistura("radio", "radio", "radio", "cabo"),
+    "4-cabos": _mistura("cabo", "cabo", "cabo", "cabo"),
+    "4-radios": _mistura("radio", "radio", "radio", "radio"),
+    "3-cabos-1-radio": _mistura("cabo", "radio", "cabo", "cabo"),
+    "2-cabos-2-radios": _mistura("cabo", "radio", "radio", "cabo"),
+}
+"""Toda mistura de quatro (06/12/2026): cabo e rádio em toda combinação, e o cabo ora no P1, ora
+no meio, ora no fim da ordem de ligar."""
 from tests.unit.o_alto_falante_que_toca import todo_alto_falante_toca
 
 _BUS_BT = 0x05
@@ -61,11 +71,11 @@ _VENDOR = 0x054C
 _PRODUTO = 0x0CE6
 
 
-def _forjar_sysfs(raiz: Path) -> Path:
+def _forjar_sysfs(raiz: Path, quatro: tuple[tuple[str, str], ...]) -> Path:
     """Uma árvore `/sys/class/hidraw` com os quatro. Nada aqui existe no disco do usuário."""
     classe = raiz / "hidraw"
     classe.mkdir(parents=True)
-    for n, (uniq, transporte) in enumerate(_MESA):
+    for n, (uniq, transporte) in enumerate(quatro):
         no = classe / f"hidraw{n}"
         (no / "device").mkdir(parents=True)
         bus = _BUS_BT if transporte == "radio" else _BUS_USB
@@ -95,14 +105,16 @@ def _config() -> DaemonConfig:
     )
 
 
-@pytest.fixture
-def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[dict[str, Any]]:
-    """Os quatro no sysfs, o `pactl` gravado e o rádio sem tocar em aparelho."""
+@pytest.fixture(params=list(MISTURAS.values()), ids=list(MISTURAS))
+def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+         request: pytest.FixtureRequest) -> Iterator[dict[str, Any]]:
+    """Os quatro no sysfs, numa das misturas, o `pactl` gravado e o rádio sem tocar em aparelho."""
     from hefesto_dualsense4unix.integrations import alto_falante_bt as af
     from hefesto_dualsense4unix.integrations import dualsense_bt_audio as entrada
     from hefesto_dualsense4unix.integrations import hidraw_broker_client as broker
 
-    monkeypatch.setattr(entrada, "_SYSFS_HIDRAW", str(_forjar_sysfs(tmp_path)))
+    quatro = request.param
+    monkeypatch.setattr(entrada, "_SYSFS_HIDRAW", str(_forjar_sysfs(tmp_path, quatro)))
     monkeypatch.setattr(
         "hefesto_dualsense4unix.utils.session.load_paused_state", lambda: False
     )
@@ -161,7 +173,7 @@ def mesa(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[dict[str, 
     monkeypatch.setattr(af, "CaixaQueSeparaNoCabo", _CaixaSeparada)
     todo_alto_falante_toca(monkeypatch)
     try:
-        yield {"mandados": mandados, "abertos": abertos, "caixas": caixas}
+        yield {"mandados": mandados, "abertos": abertos, "caixas": caixas, "quatro": quatro}
     finally:
         for fd in fds:
             with contextlib.suppress(OSError):
@@ -182,7 +194,7 @@ async def _subir_o_daemon(mesa: dict[str, Any]) -> tuple[Any, list[str]]:
     for _ in range(200):
         sub = getattr(daemon, "_alto_falante_subsystem", None)
         ger = getattr(sub, "_gerenciador", None) if sub is not None else None
-        if ger is not None and len(ger.nos) >= len(_MESA):
+        if ger is not None and len(ger.nos) >= len(mesa["quatro"]):
             break
         await asyncio.sleep(0.01)
     return daemon, run_task  # type: ignore[return-value]
@@ -201,12 +213,12 @@ async def test_os_quatro_ganham_no_com_nome_proprio(mesa: dict[str, Any]) -> Non
             "as TRÊS pontas: o registry, o `_safe_start` e o `_stop_*`"
         )
         nos = sub._gerenciador.nos
-        assert sorted(nos) == sorted(u for u, _ in _MESA), (
+        assert sorted(nos) == sorted(u for u, _ in mesa["quatro"]), (
             f"os quatro DualSense não viraram quatro nós: {sorted(nos)}"
         )
         nomes = {no.nome for no in nos.values()}
         assert len(nomes) == 4, f"dois controles dividem o mesmo nó: {nomes}"
-        assert nomes == {nome_do_sink(u) for u, _ in _MESA}
+        assert nomes == {nome_do_sink(u) for u, _ in mesa["quatro"]}
     finally:
         daemon.stop()
         await run_task
@@ -218,17 +230,18 @@ async def test_cada_um_do_radio_tem_a_sua_ponte(mesa: dict[str, Any]) -> None:
     daemon, run_task = await _subir_o_daemon(mesa)
     try:
         pontes = daemon._alto_falante_subsystem._pontes
-        assert sorted(pontes) == [u for u, t in _MESA if t == "radio"], (
+        no_radio = [u for u, t in mesa["quatro"] if t == "radio"]
+        assert sorted(pontes) == no_radio, (
             f"as pontes não casam com quem está no rádio: {sorted(pontes)}"
         )
-        assert len(set(id(p) for p in pontes.values())) == 3, (
+        assert len(set(id(p) for p in pontes.values())) == len(no_radio), (
             "os três do rádio dividem a MESMA ponte — o som do P2 sairia no "
             "alto-falante do P1"
         )
         assert all(p.uniq == u for u, p in pontes.items()), (
             "uma ponte está registrada sob o `uniq` de outro controle"
         )
-        for n, (uniq, transporte) in enumerate(_MESA):
+        for n, (uniq, transporte) in enumerate(mesa["quatro"]):
             if transporte == "radio":
                 assert f"/dev/hidraw{n}" in mesa["abertos"], (
                     f"a ponte de {uniq} não pediu o hidraw dele"
@@ -261,7 +274,7 @@ async def test_nenhum_no_da_mesa_nasce_sumidouro(mesa: dict[str, Any]) -> None:
             f"aceita o áudio e o joga fora. sinks={len(sinks)} loopbacks={len(loopbacks)} "
             f"caixas={len(caixas)} pontes={len(pontes)}"
         )
-        for uniq, transporte in _MESA:
+        for uniq, transporte in mesa["quatro"]:
             if transporte == "cabo":
                 placa = f"usb-{uniq[-2:]}"
                 assert any(placa in linha for linha in loopbacks) or any(
@@ -278,7 +291,8 @@ async def test_o_shutdown_leva_no_e_ponte_junto(mesa: dict[str, Any]) -> None:
     daemon, run_task = await _subir_o_daemon(mesa)
     sub = daemon._alto_falante_subsystem
     pontes = list(sub._pontes.values())
-    assert pontes, "sem ponte não há o que medir neste teste"
+    no_radio = sum(1 for _, t in mesa["quatro"] if t == "radio")
+    assert len(pontes) == no_radio, f"{len(pontes)} ponte(s) para {no_radio} no rádio"
 
     daemon.stop()
     await run_task
@@ -313,7 +327,7 @@ async def test_quem_nao_tem_ponte_nao_ganha_no_mudo(
             "subiu ponte sem fonte de PCM — a ponte entregaria silêncio para sempre"
         )
         nos = sub._gerenciador.nos
-        assert sorted(nos) == ["aa:bb:cc:00:00:a4"], (
+        assert sorted(nos) == sorted(u for u, t in mesa["quatro"] if t == "cabo"), (
             "os do RÁDIO viraram nó sem rota nenhuma: cada um é um "
             f"`module-null-sink` que aceita o áudio e o joga fora. nós={sorted(nos)}"
         )
@@ -332,7 +346,7 @@ async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
     from hefesto_dualsense4unix.integrations import alto_falante_bt as af
     from hefesto_dualsense4unix.profiles.loader import profiles_dir
 
-    p1 = _MESA[0][0]
+    p1 = mesa["quatro"][0][0]
     nome = "mesa-de-quatro"
     pasta = Path(profiles_dir(ensure=True))
     (pasta / f"{nome}.json").write_text(
@@ -363,7 +377,7 @@ async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
         assert fontes[p1] == "mix", (
             f"o P1 pediu o mix inteiro e o nó dele nasceu com {fontes[p1]!r}"
         )
-        for uniq, _ in _MESA[1:]:
+        for uniq, _ in mesa["quatro"][1:]:
             assert fontes[uniq] == af.FONTE_PADRAO, (
                 f"o {uniq} herdou a fonte do P1 ({fontes[uniq]!r}) — a escolha "
                 "de um jogador mudou o som do vizinho"
@@ -371,7 +385,7 @@ async def test_o_mix_de_um_nao_vira_o_mix_do_vizinho(
         assert nos[p1].rota.monitor_do_mix, (
             "o nó do P1 está em `mix` e não sabe de qual monitor puxar"
         )
-        for uniq, _ in _MESA[1:]:
+        for uniq, _ in mesa["quatro"][1:]:
             assert not nos[uniq].rota.monitor_do_mix, (
                 f"o {uniq} ficou com o monitor do sistema sem ter pedido"
             )
