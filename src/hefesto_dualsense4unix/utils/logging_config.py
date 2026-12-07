@@ -86,8 +86,7 @@ class MascaraDoDiario(logging.Filter):
 
 
 class _StderrDeAgora:
-    """O `sys.stderr` de cada escrita, e não o da configuração: quem o troca não deixa o log preso
-    num arquivo que fechou (a captura de um teste)."""
+    """O `sys.stderr` de cada escrita: o log não fica preso num arquivo que fechou."""
 
     def write(self, texto: str) -> int:
         saida = sys.stderr

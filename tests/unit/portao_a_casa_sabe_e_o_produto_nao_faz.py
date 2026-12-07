@@ -371,7 +371,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
         "sob si; em produção a raiz é fixa. MEDIDO em 12/08/2026."
     ),
     "HEFESTO_DUALSENSE4UNIX_LOG_FORMAT": (
-        "Formato do log (`log_fmt` em `src/hefesto_dualsense4unix/utils/logging_config.py:602`). "
+        "Formato do log (`log_fmt` em `src/hefesto_dualsense4unix/utils/logging_config.py:601`). "
         "Chave de "
         "diagnóstico de "
         "quem lê log, não superfície de produto — não muda o que o aparelho faz. "
@@ -379,7 +379,7 @@ _INSTRUMENTO_DE_AMBIENTE: dict[str, str] = {
     ),
     "HEFESTO_DUALSENSE4UNIX_LOG_LEVEL": (
         "Verbosidade do log (`level_name` em "
-        "`src/hefesto_dualsense4unix/utils/logging_config.py:601`). Mesma "
+        "`src/hefesto_dualsense4unix/utils/logging_config.py:600`). Mesma "
         "família da "
         "anterior: instrumento de quem investiga um defeito, e o caminho "
         "publicado para investigar é o `doctor`, não esta chave. MEDIDO em "
@@ -1497,7 +1497,7 @@ _NAO_E_PROMESSA: dict[str, str] = {
         "(instrumento). A "
         "janela "
         "viva desenha a onda do microfone por `integrations/ondas_de_som` "
-        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:4700`) e o daemon "
+        "(`ligar` em `src/hefesto_dualsense4unix/interface/hefesto_vivo.py:4693`) e o daemon "
         "publica o estado "
         "do "
         "mudo; as funções soltas do módulo (`sinks_dualsense`, `muted_de_saida`) "
