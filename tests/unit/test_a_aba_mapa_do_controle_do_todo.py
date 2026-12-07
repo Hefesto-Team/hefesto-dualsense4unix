@@ -57,7 +57,7 @@ def test_cada_linha_tem_a_peca_do_usuario_no_desenho() -> None:
 
 
 def test_os_moldes_tem_o_nome_da_navegacao_e_o_mapa_nao_tem_seletor_de_perfil() -> None:
-    """Prova da D-1610-O-PERFIL-JOGO-NAVEGACAO-E-O-RESERVADO; o seletor saiu em 02/12/2026."""
+    """Prova da D-1610-O-PERFIL-JOGO-NAVEGACAO-E-O-SERENO; o seletor saiu em 02/12/2026."""
     assert not re.search(r'<select[^>]*id="perfil"', _doc()), "o seletor de perfil voltou"
     assert [m.nome for m in loader.MOLDES_DE_PERFIL] == NOMES_DOS_MOLDES
     assert [m.nome for m in loader.moldes_a_vista()] == NOMES_DOS_MOLDES

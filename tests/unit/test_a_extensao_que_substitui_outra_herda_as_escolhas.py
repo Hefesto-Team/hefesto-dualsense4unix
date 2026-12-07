@@ -127,7 +127,7 @@ def _publicar_a_nova(tmp_path: Path, **mais: Any) -> Path:
 
 def test_a_escolha_que_a_nova_aceita_passa_e_a_que_nao_aceita_fica_no_padrao(
         lg: Lugares, tmp_path: Path, antiga_com_escolhas: None) -> None:
-    """Prova da D-2210-A-PAREADO-E-UMA-EXTENSAO-SO."""
+    """Prova da D-2210-O-PAREADO-E-UMA-EXTENSAO-SO."""
     _nova_que_ja_estava(lg, tmp_path, ligada=False)
     instalador.instalar(str(_publicar_a_nova(tmp_path)), lugares=lg)
     nova = instalador.manifesto_instalado(NOVA, lugares=lg)
@@ -413,5 +413,5 @@ def test_o_mecanismo_nao_cita_extensao_nenhuma() -> None:
     raiz = Path(instalador.__file__).parent
     for arquivo in ("instalador.py", "opcoes.py", "manifesto.py"):
         texto = (raiz / arquivo).read_text(encoding="utf-8").lower()
-        for nome in ("servidor", "pareado", "protocolo"):
+        for nome in ("pareado", "kytyps5"):
             assert nome not in texto, (arquivo, nome)

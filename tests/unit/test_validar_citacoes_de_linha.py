@@ -25,7 +25,7 @@ def rodar(raiz: Path) -> subprocess.CompletedProcess[str]:
 
 @pytest.fixture
 def arvore(tmp_path: Path) -> Path:
-    """Uma árvore de aparelho com um módulo de dez linhas e um documento vazio."""
+    """Uma árvore de mentira com um módulo de dez linhas e um documento vazio."""
     modulo = tmp_path / "src" / "hefesto_dualsense4unix" / "core"
     modulo.mkdir(parents=True)
     (modulo / "exemplo.py").write_text(

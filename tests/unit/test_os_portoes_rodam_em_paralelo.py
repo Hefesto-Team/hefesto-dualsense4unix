@@ -2,7 +2,7 @@
 
 OS-PORTOES-RODAM-EM-PARALELO-E-LEMBRAM-O-VERDE-01 (06/10/2026). O `scripts/portoes.sh` rodava 66
 portões um por um e não lembrava nada: a mesma árvore, verde há cinco minutos, rodava de novo. Estas
-réguas rodam o `portoes.sh` REAL (com a tabela trocada por portões de aparelho, numa árvore git de
+réguas rodam o `portoes.sh` REAL (com a tabela trocada por portões de mentira, numa árvore git de
 mentira) e conferem:
 
 - o veredito da corrida paralela é o da corrida em série, sobre a árvore verde e com uma mordida

@@ -55,7 +55,7 @@ def test_morde_a_falta_declarada_cuja_prova_ja_chegou(regua, monkeypatch, capsys
     monkeypatch.setitem(
         regua.A_PROVA_QUE_FALTA, "cor",
         ("horas", "2026-09-08-TUDO-FUNCIONA-01-o-que-falta"
-         "-para-nada-ser-de-aparelho.md",
+         "-para-nada-ser-de-mentira.md",
          "esta falta não existe: a cor OBEDECEU nos dois desde 12/08"))
     assert regua.main() == 1
     saida = capsys.readouterr().out
@@ -69,7 +69,7 @@ def test_morde_a_declaracao_de_gesto_que_a_tela_nao_oferece(regua, monkeypatch,
     monkeypatch.setitem(
         regua.A_PROVA_QUE_FALTA, "lightbar-em-rgb-invertido",
         ("horas", "2026-09-08-TUDO-FUNCIONA-01-o-que-falta"
-         "-para-nada-ser-de-aparelho.md", "gesto que a tela nunca ofereceu"))
+         "-para-nada-ser-de-mentira.md", "gesto que a tela nunca ofereceu"))
     assert regua.main() == 1
     assert "já não oferece" in capsys.readouterr().out
 

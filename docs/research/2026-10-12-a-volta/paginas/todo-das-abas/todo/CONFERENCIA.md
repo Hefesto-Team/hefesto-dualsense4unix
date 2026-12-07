@@ -23,7 +23,7 @@ Conferente que corrige, `wf_eec4e930-fe0`. Tudo medido em Chrome sem janela (goo
 
 ## Rodada 3 (13/10)
 
-As escolhas do usuário de 13/10, uma mudança por item, com a origem «escolha do usuário de 13/10» em cada uma (`"rodada": 3` nos `*-mudancas.json`, `data-r3="<n>"` no html). Medido em Chrome sem janela (google-chrome do sistema), em 1212x809, 1212x740 e 1918x840: nenhuma página rola no corpo; as janelas novas (Protocolo, impedimentos, acionador, tipo do aparelho, Sequência) também não rolam por dentro. As fotos são `fotos/<aba>-m<n>-antes.png` e `fotos/<aba>-m<n>.png` (e `-a`/`-b` nas duas leituras), 56 ao todo, listadas em `fotos/rodada-3.json` e na chave `rodada3` do `fotos/indice.json`. O `index.html` mostra a rodada 3 em cima, mudança por mudança, com a chave `r3-<aba>-<n>`.
+As escolhas do usuário de 13/10, uma mudança por item, com a origem «escolha do usuário de 13/10» em cada uma (`"rodada": 3` nos `*-mudancas.json`, `data-r3="<n>"` no html). Medido em Chrome sem janela (google-chrome do sistema), em 1212x809, 1212x740 e 1918x840: nenhuma página rola no corpo; as janelas novas (protocolo de aparelhos, impedimentos, acionador, tipo do aparelho, Sequência) também não rolam por dentro. As fotos são `fotos/<aba>-m<n>-antes.png` e `fotos/<aba>-m<n>.png` (e `-a`/`-b` nas duas leituras), 56 ao todo, listadas em `fotos/rodada-3.json` e na chave `rodada3` do `fotos/indice.json`. O `index.html` mostra a rodada 3 em cima, mudança por mudança, com a chave `r3-<aba>-<n>`.
 
 | página | n | o que muda | sprint |
 | --- | --- | --- | --- |
@@ -33,10 +33,10 @@ As escolhas do usuário de 13/10, uma mudança por item, com a origem «escolha 
 | 05 | 12 | a força vira os quatro passos do firmware (**duas leituras**: com o trilho até 100% ou só os passos) | A-INTENSIDADE-DA-VIBRACAO-E-DO-GATILHO-SAI-DO-FIRMWARE-COMO-NO-PS5-01 |
 | 06 | 26 | o «i» volta (**duas leituras**: com o título «Navegação» ou só o «i» no canto) | A-ABA-NAVEGACAO-DO-TODO-01 |
 | 06 | 27 | os quatro moldes: Point and click, Visual novel, Mouse, Mouse e teclado | A-ABA-NAVEGACAO-DO-TODO-01 |
-| 07 | 29 | «Pareado pelo Servidor», nas duas direções | A-ABA-EXPERIMENTAL-DO-TODO-01 |
+| 07 | 29 | «Pareado pelo servidor de aparelhos», nas duas direções | A-ABA-EXPERIMENTAL-DO-TODO-01 |
 | 07 | 30 | a extensão «Pareado pelo celular» (Game Mode, porta 20010) | A-ABA-EXPERIMENTAL-DO-TODO-01 |
-| 07 | 31 | a extensão «DualSense como aparelho», nascida desligada | O-HEFESTO-E-SERVIDOR-PROTOCOLO-DO-PROPRIO-DUALSENSE-01 |
-| 07 | 32 | a janela de configurações da extensão, com as quatro etapas | O-HEFESTO-E-SERVIDOR-PROTOCOLO-DO-PROPRIO-DUALSENSE-01 |
+| 07 | 31 | a extensão «DualSense como aparelho», nascida desligada | O-HEFESTO-E-SERVIDOR-DE-APARELHOS-DO-PROPRIO-DUALSENSE-01 |
+| 07 | 32 | a janela de configurações da extensão, com as quatro etapas | O-HEFESTO-E-SERVIDOR-DE-APARELHOS-DO-PROPRIO-DUALSENSE-01 |
 | 07 | 33 | «Detectar o jogo aberto» e «Procurar de novo» sobem ao título dos Lançadores | A-ABA-EXPERIMENTAL-DO-TODO-01 |
 | 07 B | 34 | o B ajustado em página própria, `07-lancadores-b.html` (**duas leituras**: o Experimental ou o B) | A-ABA-LANCADORES-GANHA-AS-MODIFICACOES-01 |
 | 07 B | 35 | seis modificações cabem sem rolar (a foto usa `#seis`) | A-ABA-LANCADORES-GANHA-AS-MODIFICACOES-01 |
@@ -213,7 +213,7 @@ Conflitos:
 
 - «No Modo Nativo» virou «No modo nativo».
 - Mudança 10 nova: a aba «Meus toques» da janela Acessórios só lê (valores e o link «Mudar na aba Vibração», que leva à 05). Clicado no Chrome sem janela: a página abre a 05.
-- Por baixo: o motor dos acessórios (Protocolo, gestos do PS, a volta no controle e na luz), o prontuário e as marcas do gesto. Fora: reaplicar, receita do jogo e servidor DSU, que não têm tela.
+- Por baixo: o motor dos acessórios (protocolo de aparelhos, gestos do PS, a volta no controle e na luz), o prontuário e as marcas do gesto. Fora: reaplicar, receita do jogo e servidor DSU, que não têm tela.
 - Fica em dúvida: a aba Touchpad da janela ainda tem a «Leitura» (Pelos lados/Mistura) editável, que repete a da 05; mantive porque a «Leitura» diz qual motor de qual aparelho, o que é da janela.
 - Os dados da Steam são de demonstração (Ficticio07 e Jogo Fictício 08).
 
@@ -342,7 +342,7 @@ OR-QUE-O-MOD-PEDE-01.md 2026-10-09-O-DSX-PINTA-COMO-JOGO-E-O-RESET-DEVOLVE-O-PER
 
 A lista por página é a da seção «Rodada 3 (13/10)» acima; as leituras A/B são 05 n12, 06 n26 e 07 B n34.
 
-**Medida.** Nenhuma página rola no documento em 1212x809, 1212x740 e 1918x840, inclusive nas janelas (`#protocolo`, `#seis`, `#impedimentos`, `#acionador`, `#tipo-do-aparelho`, `#sequencia`, `#point-and-click`) e nas leituras B. A régua da conferência mede também a rolagem por dentro e o texto cortado em lista e folha: o único resto é a lista de perfis da 10 em 740 (anterior, abaixo).
+**Medida.** Nenhuma página rola no documento em 1212x809, 1212x740 e 1918x840, inclusive nas janelas (`#aparelhos`, `#seis`, `#impedimentos`, `#acionador`, `#tipo-do-aparelho`, `#sequencia`, `#point-and-click`) e nas leituras B. A régua da conferência mede também a rolagem por dentro e o texto cortado em lista e folha: o único resto é a lista de perfis da 10 em 740 (anterior, abaixo).
 
 **O que a conferência corrigiu:**
 

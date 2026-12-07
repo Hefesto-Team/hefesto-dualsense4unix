@@ -932,8 +932,7 @@ PORQUE_DO_ESTILO = 120
 
 
 class EstiloDeclarado(BaseModel):
-    """O estilo de jogo que a extensão traz (D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ):
-    ``cor`` é a família da luz, ``pulso`` libera o ``luz.pulso`` e ``botoes`` é o molde do Mapa."""
+    """O estilo que a extensão traz: ``cor`` é a família, ``botoes`` o molde do Mapa do controle."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1027,8 +1026,7 @@ SINAIS_DA_RECEITA = 8
 
 
 class ReceitaDeAmbiente(BaseModel):
-    """A receita de ambiente da extensão, na forma de uma linha de ``receitas-de-ambiente.csv``;
-    a peça é o sinal (``@sinal``) ou um arquivo ao lado do executável, nunca a do Hefesto."""
+    """A receita de ambiente da extensão, na forma de uma linha de ``receitas-de-ambiente.csv``."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1629,7 +1627,6 @@ def _pedidos(lugares: Any) -> dict[str, Any]:
 
 
 def _trazer_os_estilos(manifestos: list[Manifesto]) -> None:
-    """Os estilos e os moldes que as extensões instaladas declaram passam a valer no catálogo."""
     from hefesto_dualsense4unix.profiles import estilos_de_jogo, loader
 
     declarados = [e for m in manifestos for e in m.estilos]

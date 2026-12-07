@@ -68,7 +68,7 @@ def test_nenhuma_linha_repete_o_nome_da_aba(janela: Any) -> None:  # noqa: F811
         assert nome not in _rotulos_das_linhas(corpo), f"a aba {nome} repete o título numa linha"
     assert 'id="mod-op-toques"' not in html
     rotulo = re.search(r'<label for="mj-aba-\d+">Toques(.*?)</label>', html, re.S)
-    assert rotulo and 'data-v="servidor:toques"' in rotulo.group(1), "a chave não está na aba"
+    assert rotulo and 'data-v="pareado:toques"' in rotulo.group(1), "a chave não está na aba"
     assert 'class="mj-bolinha on"' in rotulo.group(1)
 
 

@@ -275,7 +275,7 @@ def test_a_versao_com_outro_aviso_espera_e_o_atualizar_volta_a_pedir_o_sim(
     pasta = _pasta_com_aviso(curto)
     instalar(str(pasta), lugares=lar, aviso_visto=AVISO)
     ligar("avisada", permissoes_vistas=["tema"], lugares=lar)
-    _pasta_com_aviso(curto, "Para público restrito.")
+    _pasta_com_aviso(curto, "Pede uma conta no site do fabricante.")
     sozinha = instalar(str(pasta), lugares=lar, sozinha=True)
     assert not sozinha.trocou and "outro aviso" in sozinha.entrada.motivo_da_espera
     assert manifesto_instalado("avisada", lugares=lar).aviso == AVISO

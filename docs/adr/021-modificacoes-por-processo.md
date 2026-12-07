@@ -28,8 +28,8 @@ permissões que a pessoa aceitou.
    - Campos: `id`, `nome`, `versao`, `api` (faixa como `">=1,<3"`), `hefesto`, `licenca` (SPDX), `descricao`,
      `aviso`, `icone`, `cor`, `tipos`, `processo`, `preparar`, `desfazer`, `permissoes`, `opcoes`, `agora`,
      `conexoes`, `parar_tudo`, `chave`, `acoes`, `aparelhos_acoes`, `aparelhos_controles`, `lancador`, `tema`,
-     `aparelhos`, `substitui`, `leva_dados`, `estilos`, `modos_de_aba`, `abas`, `pagina`, `portas` e
-     `carregador` (o que cada
+     `aparelhos`, `substitui`, `leva_dados`, `estilos`, `receitas_de_ambiente`, `modos_de_aba`, `abas`,
+     `pagina`, `portas` e `carregador` (o que cada
      um declara está na [porta](../protocol/porta-das-modificacoes.md)).
    - `tipos` é um ou mais de `processo`, `lancador` e `tema` (o `perfil` saiu em 29/11/2026: nada o lia). O tipo
      `processo` anda com o bloco `processo`, e o `lancador` com o bloco e a permissão `lancador` (os campos do
@@ -75,7 +75,7 @@ permissões que a pessoa aceitou.
        morre com a modificação;
      - `--unshare-net` entra quando a rede é `nenhuma`; com rede e com o `pasta` no `PATH`, a caixa
        ganha um espaço de rede próprio (`--no-map-gw`, `-D none`), e do `127.0.0.1` da casa só as
-       `portas` do manifesto: `-T`/`-U` para cada `da_casa` (o Servidor da máquina) e `-t`/`-u` em
+       `portas` do manifesto: `-T`/`-U` para cada `da_casa` (o servidor de aparelhos da máquina) e `-t`/`-u` em
        `127.0.0.1/<porta>` para cada `para_a_casa` (a ponte que os jogos usam); toda outra porta, o
        socket abstrato (X11, D-Bus) e o gateway seguem fechados. A ponte que outro programa já ocupa
        fica de fora, e a extensão abre. Dentro do `pasta` o `bwrap` devolve o `uid` e o `gid` de quem
@@ -94,7 +94,7 @@ permissões que a pessoa aceitou.
        os nós dos aparelhos declarados e, do `/sys`, cada aparelho declarado (também o
        `pela_porta`, cujo nó fica fora) com `aparelhos`: o USB vem pelo hub, vivo, com os outros
        aparelhos do hub cobertos, para o adaptador que sai do USB e volta na mesma porta seguir à
-       vista (medido em 20/11/2026 com a Pareado). O hub vivo mostraria o aparelho ligado depois
+       vista (medido em 20/11/2026 com o Pareado). O hub vivo mostraria o aparelho ligado depois
        da abertura e o coberto que sai e volta (a montagem que o cobria sai com o nó que morreu).
        A vigia, acordada pelo uevent do kernel (e a cada volta do registro, de reserva), confere
        os filhos de cada hub (o `inode` do coberto, que o kernfs nunca repete, e o VID:PID do
@@ -171,7 +171,7 @@ porque é só ele que o barramento publica.
   diz o que abre: com o `pasta`, a internet e as `portas` pelo nome de cada uma; sem ele, a caixa fica
   no espaço de rede da casa, e a frase diz que a rede inclui a internet e os serviços desta máquina,
   inclusive o controle pelo protocolo do DSX.
-- Com o `pasta`, a extensão alcança no `127.0.0.1` da casa só a porta declarada: o Servidor que a
+- Com o `pasta`, a extensão alcança no `127.0.0.1` da casa só a porta declarada: o servidor de aparelhos que a
   pessoa mudou de porta na máquina fica fora até a extensão declarar a porta nova.
 - Nota de 29/11/2026, sobre o `bluetooth` na caixa. Desde 25/11/2026 a extensão com `bluetooth` não recebe o
   `/run/dbus` nem o barramento do sistema: o supervisor abre, por extensão, um `xdg-dbus-proxy` com o

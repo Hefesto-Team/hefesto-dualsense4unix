@@ -1,4 +1,4 @@
-"""OS-DADOS-DA-PAREADO-NASCEM-FECHADOS-01 (D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS).
+"""OS-DADOS-DO-PAREADO-NASCEM-FECHADOS-01 (D-2911-OS-DADOS-DA-EXTENSAO-NASCEM-FECHADOS).
 
 O supervisor cria a pasta de dados de toda extensão em 0700, mesmo com umask 002, e acerta a que
 já existe 0775. O filho é de verdade (o supervisor abre o processo), num lar de mentira.

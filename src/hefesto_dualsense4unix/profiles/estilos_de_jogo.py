@@ -41,24 +41,9 @@ um LED difuso atrás de plástico leitoso, não uma tela calibrada. O que se que
 grosseira é a honesta — uma métrica fina prometeria uma precisão que o aparelho
 não entrega.
 
-A MARATONA É A ÚNICA EXCEÇÃO À COR, E NÃO À REGRA
---------------------------------------------------
-O estilo pede economia de bateria, e a proposta original era a luz APAGADA. Apagada,
-os quatro ficam iguais — o que a regra de produto proíbe. A leitura que fica: brilho
-MÍNIMO com as quatro cores distintas. Gasta quase nada e a mesa continua
-legível. **Se o usuário preferir apagada mesmo, é uma palavra e uma linha.**
-
-O «CO-OP LOCAL» SAIU — 25/09/2026, O-CO-OP-LOCAL-SAI-01
---------------------------------------------------------
-O pedido é de produto (`D-2409-O-CO-OP-LOCAL-SAI`): o perfil ou modo de jogo
-coop sai, porque não faz sentido. O Hefesto dá um
-controle virtual a cada jogador SEMPRE, do P1 ao P4, e o co-op não é um modo
-que se escolhe — um Estilo com esse nome prometia ligar o que nunca desliga.
-O que ele fazia (gatilho `SimpleRigid`,
-vibração `balanceado`, a família azul da paleta de jogador) não some de perfil
-nenhum: até 09/10 o estilo não se guardava, e o perfil que o recebeu guarda
-os três ajustes como valores. A régua que impede a volta é
-`tests/unit/test_o_co_op_local_saiu.py`.
+A Maratona, que economiza bateria, fica com o brilho MÍNIMO e as quatro cores distintas, nunca
+apagada (apagada, os quatro ficam iguais). O «Co-op local» saiu em 25/09/2026
+(D-2409-O-CO-OP-LOCAL-SAI, régua `tests/unit/test_o_co_op_local_saiu.py`).
 
 A RECEITA INVISÍVEL — 08/10/2026, O-ESTILO-DO-JOGO-LIGA-A-IMERSAO-INTEIRA-EM-TODO-MODO-01
 ------------------------------------------------------------------------------------------
@@ -362,8 +347,7 @@ def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: 
 
 
 def trazer(estilos: Iterable[Estilo]) -> None:
-    """Os estilos das extensões instaladas entram no ``POR_CHAVE`` e no ``POR_ROTULO``, no lugar
-    dos de antes; a chave ou o rótulo que já é do catálogo não se troca."""
+    """Os estilos das extensões instaladas entram no catálogo no lugar dos de antes."""
     for velho in TRAZIDOS.values():
         POR_CHAVE.pop(velho.chave, None)
         POR_ROTULO.pop(velho.rotulo, None)

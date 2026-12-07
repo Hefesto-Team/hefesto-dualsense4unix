@@ -203,7 +203,7 @@ COLISOES_DECLARADAS = {
     ),
     "D-2310-O-ATUALIZAR-QUE-PEDE-SIM-ABRE-A-LISTA": (
         "É de PRODUTO: o «Atualizar» do ⋮ que pede um sim novo deixa o ⋮ aberto com a lista, e "
-        "`test_a_pareado_se_usa_sem_manual.py::test_atualizar_com_permissao_nova_mostra_a_lista_e_"
+        "`test_o_pareado_se_usa_sem_manual.py::test_atualizar_com_permissao_nova_mostra_a_lista_e_"
         "um_clique_liga` mede o clique. A triagem a chama de processo pela palavra «versão» na "
         "pergunta e na escolha, que aqui é a da extensão instalada, e «⋮», «lista», «chave» e "
         "«clique» não casam o vocabulário de produto. Tirar «versão» muda quinze decisões; mais "

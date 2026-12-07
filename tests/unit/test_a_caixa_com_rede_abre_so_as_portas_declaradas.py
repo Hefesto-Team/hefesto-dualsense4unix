@@ -1,10 +1,10 @@
 """A caixa com rede abre só as portas declaradas (A-CAIXA-COM-REDE-ABRE-SO-AS-PORTAS-DECLARADAS-01).
 
 Com o ``pasta``, a caixa com rede ganha um espaço de rede próprio, e do ``127.0.0.1`` da casa só
-as ``portas`` do manifesto: ``da_casa`` (o Servidor da máquina, que a extensão alcança) e
-``para_a_casa`` (a ponte que os jogos da máquina alcançam). O resto do loopback, o socket abstrato
-e o caminho do gateway até a casa ficam fechados. Sem o ``pasta``, a caixa fica no espaço de rede
-da casa, e o «sim» diz isso. O ``pasta`` real vem do ``PATH`` ou de ``HEFESTO_PASTA``.
+as ``portas`` do manifesto: ``da_casa`` (o servidor de aparelhos que a extensão alcança) e
+``para_a_casa`` (a ponte que os jogos alcançam). O resto do loopback, o socket abstrato e o
+caminho do gateway até a casa ficam fechados. Sem o ``pasta``, a caixa fica no espaço de rede da
+casa, e o «sim» diz isso. O ``pasta`` real vem do ``PATH`` ou de ``HEFESTO_PASTA``.
 """
 from __future__ import annotations
 
@@ -49,9 +49,9 @@ def _manifesto(permissoes: list[str], portas: dict[str, Any] | None = None) -> M
     return Manifesto.model_validate(bruto)
 
 
-def _pareado(servidor: int = 12345, ponte: tuple[int, ...] = (20010, 30010)) -> Manifesto:
+def _pareado(pareado: int = 12345, ponte: tuple[int, ...] = (20010, 30010)) -> Manifesto:
     return _manifesto(["rede:internet"], {
-        "da_casa": [{"porta": servidor, "nome": "o Servidor desta máquina"}],
+        "da_casa": [{"porta": pareado, "nome": "o servidor de aparelhos desta máquina"}],
         "para_a_casa": [{"porta": p, "nome": "a ponte que os jogos usam"} for p in ponte],
     })
 
@@ -163,7 +163,7 @@ def test_o_sim_lista_as_portas_pelo_nome(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(sup, "o_pasta_entrega_a_ponte", lambda _pasta: True)
     frase = sup.frase_da_rede(_pareado())
     assert frase.startswith(sup.A_REDE_INCLUI_A_INTERNET)
-    assert "o Servidor desta máquina (12345)" in frase
+    assert "o servidor de aparelhos desta máquina (12345)" in frase
     assert "a ponte que os jogos usam (20010, 30010)" in frase
     assert "DSX" not in frase
     assert sup.frase_da_rede(_manifesto(["rede:local"])) == ""
@@ -285,7 +285,7 @@ def test_com_o_pasta_real_a_caixa_alcanca_so_a_porta_declarada(curto: Path) -> N
         abstrato.bind("\0" + nome)
         abstrato.listen(1)
         declarada, outra = (s.getsockname()[1] for s in servicos)
-        argv = _caixa(curto, _pareado(servidor=declarada, ponte=(_porta_livre(),)),
+        argv = _caixa(curto, _pareado(pareado=declarada, ponte=(_porta_livre(),)),
                       ["/usr/bin/python3", "-c", _SONDA, str(declarada), str(outra),
                        str(udp.getsockname()[1]), nome], pasta=pasta)
         feito = subprocess.run(argv, capture_output=True, text=True, timeout=60, check=False)
@@ -345,7 +345,7 @@ def test_com_o_pasta_real_o_jogo_da_casa_alcanca_a_ponte_declarada(curto: Path) 
         pytest.skip("este pasta não entrega o -t: a sonda do supervisor tira a ponte dele")
     ponte = _porta_livre()
     filho = subprocess.Popen(
-        _o_pasta_falando(_caixa(curto, _pareado(servidor=_porta_livre(), ponte=(ponte,)),
+        _o_pasta_falando(_caixa(curto, _pareado(pareado=_porta_livre(), ponte=(ponte,)),
                                      ["/usr/bin/python3", "-c", _PONTE, str(ponte)],
                                      pasta=pasta)),
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -377,7 +377,7 @@ def test_com_o_pasta_real_a_ponte_nao_se_abre_para_a_rede_da_casa(curto: Path) -
     pasta = _o_pasta()
     ponte = _porta_livre()
     filho = subprocess.Popen(
-        _caixa(curto, _pareado(servidor=_porta_livre(), ponte=(ponte,)),
+        _caixa(curto, _pareado(pareado=_porta_livre(), ponte=(ponte,)),
                ["/usr/bin/python3", "-c", "import time; print('ouvindo', flush=True); "
                 "time.sleep(8)"], pasta=pasta),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

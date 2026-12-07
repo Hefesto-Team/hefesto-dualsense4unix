@@ -44,7 +44,7 @@ def _rodar(*extra: str, raiz: Path = RAIZ_REAL) -> subprocess.CompletedProcess[s
     )
 
 
-def _arvore_de_aparelho(tmp_path: Path) -> Path:
+def _arvore_de_mentira(tmp_path: Path) -> Path:
     """Uma cópia do que o gerador lê: o documento, e todo arquivo que ele mede."""
     texto = DOCUMENTO.read_text(encoding="utf-8")
     relativos = {"docs/data/mapa-controles.csv", "docs/data/ensaios.csv"}
@@ -112,7 +112,7 @@ def test_o_documento_confere_com_a_medicao_de_agora() -> None:
 
 def test_numero_trocado_a_mao_reprova_nomeando(tmp_path: Path) -> None:
     """As colunas de volta às 47 que o documento publicava — e ele grita."""
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     _troca_a_mao(documento, "colunas-do-mapa", "47")
     processo = _rodar(raiz=tmp_path)
     assert processo.returncode == 1, processo.stdout
@@ -122,7 +122,7 @@ def test_numero_trocado_a_mao_reprova_nomeando(tmp_path: Path) -> None:
 
 
 def test_tamanho_trocado_a_mao_reprova_nomeando(tmp_path: Path) -> None:
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     _troca_a_mao(documento, "bytes:docs/data/ensaios.csv", "149.862")
     processo = _rodar(raiz=tmp_path)
     assert processo.returncode == 1, processo.stdout
@@ -132,7 +132,7 @@ def test_tamanho_trocado_a_mao_reprova_nomeando(tmp_path: Path) -> None:
 
 def test_caminho_que_nao_existe_reprova(tmp_path: Path) -> None:
     """Endereço podre na tabela: o documento manda abrir o que ninguém abre."""
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     documento.write_text(
         documento.read_text(encoding="utf-8")
         + "\n| `specs.html` | <!--@bytes:specs.html-->1<!--/--> | mudou de lugar |\n",
@@ -145,7 +145,7 @@ def test_caminho_que_nao_existe_reprova(tmp_path: Path) -> None:
 
 
 def test_escrever_conserta_e_diz_o_que_mudou(tmp_path: Path) -> None:
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     _troca_a_mao(documento, "linhas-do-caderno", "1")
 
     escrita = _rodar("--escrever", raiz=tmp_path)
@@ -156,7 +156,7 @@ def test_escrever_conserta_e_diz_o_que_mudou(tmp_path: Path) -> None:
 
 def test_documento_sem_marca_nenhuma_reprova(tmp_path: Path) -> None:
     """A régua tem de gritar quando a cura é ARRANCADA, não só quando caduca."""
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     documento.write_text(
         _MARCA.sub(lambda casamento: casamento.group(2), documento.read_text(encoding="utf-8")),
         encoding="utf-8",
@@ -168,10 +168,10 @@ def test_documento_sem_marca_nenhuma_reprova(tmp_path: Path) -> None:
 
 def test_a_marcacao_arrancada_reprova(tmp_path: Path) -> None:
     """O buraco medido em 08/09/2026, e ele é o que deixou NOVE envelhecerem."""
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     texto = documento.read_text(encoding="utf-8")
     alvo = _MARCA.search(texto)
-    assert alvo is not None, "o documento de aparelho nasceu sem marca nenhuma"
+    assert alvo is not None, "o documento de mentira nasceu sem marca nenhuma"
     documento.write_text(texto.replace(alvo.group(0), alvo.group(2), 1), encoding="utf-8")
 
     processo = _rodar(raiz=tmp_path)
@@ -181,7 +181,7 @@ def test_a_marcacao_arrancada_reprova(tmp_path: Path) -> None:
 
 def test_um_numero_novo_e_solto_reprova(tmp_path: Path) -> None:
     """É esta metade que pega a PRÓXIMA, e não as 43 declaradas de hoje."""
-    documento = _arvore_de_aparelho(tmp_path)
+    documento = _arvore_de_mentira(tmp_path)
     documento.write_text(
         documento.read_text(encoding="utf-8") + "\n\nO caderno tem 999 ensaios.\n",
         encoding="utf-8",

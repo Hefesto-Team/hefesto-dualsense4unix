@@ -4,7 +4,7 @@ O quadro «Extensões» traz uma linha por modificação instalada (no desenho, 
 extensão de exemplo), cada uma com a chave de ligar, a engrenagem das configurações e o menu «⋮»;
 o quadro «Lançadores» fica com as filas. A instalação é de um endereço ou de uma pasta. Os
 impedimentos da Steam moram na janela de configurar o lançador, e não em aviso fixo na aba. A
-janela da Pareado, com os três jeitos de ligar, saiu em 19/10/2026 com o reservado: é da extensão.
+janela do Pareado, com os três jeitos de ligar, saiu em 19/10/2026 com o Pareado: é da extensão.
 
 Só o desenho (`mockup/07-lancadores.html`); a segunda passagem liga o produto.
 

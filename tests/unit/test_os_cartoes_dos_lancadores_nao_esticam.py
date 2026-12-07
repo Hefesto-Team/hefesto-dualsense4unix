@@ -37,7 +37,7 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 DESENHO = RAIZ / "mockup" / "07-lancadores.html"
 VISTAS = ((1212, 809), (1600, 855), (1900, 887))
 QUANTAS = (2, 4, 8)
-_NOMES = ("Azahar", "Dolphin", "Protocolo", "KytyPS5", "Lutris", "mGBA", "RetroArch", "Cemu")
+_NOMES = ("Azahar", "Dolphin", "Pareado", "KytyPS5", "Lutris", "mGBA", "RetroArch", "Cemu")
 
 
 def _extensoes(n: int) -> str:

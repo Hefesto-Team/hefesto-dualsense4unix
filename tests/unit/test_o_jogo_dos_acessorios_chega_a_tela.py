@@ -3,7 +3,7 @@
 Os toques do jogador saíram da 05 em 12/10/2026 (`todo-05`), voltaram por controle em 29/11/2026
 e saíram do produto em 01/12/2026 (D-3011-MEUS-TOQUES-SAI-DO-PRODUTO). A janela dos acessórios
 saiu da 07 em 19/10/2026: o
-que a janela fazia é da extensão `servidor`, na janela genérica «Configurar · <extensão>». Só o
+que a janela fazia é da extensão `pareado`, na janela genérica «Configurar · <extensão>». Só o
 desenho: rótulos com só a primeira letra maiúscula, e nem a 05 nem a janela da extensão rolam na
 vertical a 1212x809, a 1918x840 e a 1212x740. MORDIDAS: uma maiúscula no meio da janela e outra
 numa dica reprovam a régua; a 07 com «Meus toques» também."""

@@ -1,4 +1,4 @@
-"""A régua de autoria (`scripts/check_autoria.py`), contra repositórios de aparelho.
+"""A régua de autoria (`scripts/check_autoria.py`), contra repositórios de mentira.
 
 A lista é sintética: um canário sem sentido e um fornecedor inventado. O canário se
 monta em tempo de execução porque a régua mede o próprio repositório, e o arquivo que
@@ -563,7 +563,7 @@ def test_uso_errado_sai_2(repo: Path) -> None:
 
 @pytest.fixture()
 def casa(repo: Path, tmp_path: Path) -> Path:
-    """O repositório de aparelho com a régua, os ganchos e o instalador copiados."""
+    """O repositório de mentira com a régua, os ganchos e o instalador copiados."""
     import shutil
 
     (repo / "scripts").mkdir()

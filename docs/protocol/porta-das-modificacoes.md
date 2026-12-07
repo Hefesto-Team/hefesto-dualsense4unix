@@ -51,7 +51,8 @@ frase e aponta a seção que o explica.
 | `portas` | as portas de rede da caixa | «As portas da caixa com rede (o que o manifesto declara)» |
 | `substitui` | as extensões que esta substitui | «A extensão que substitui outra» |
 | `leva_dados` | os dados que passam da substituída para esta | «A extensão que substitui outra» |
-| `estilos` | os estilos de jogo que só aparecem quando uma extensão os pede | «Os estilos que a extensão pede» |
+| `estilos` | os estilos de jogo que a extensão traz inteiros, que só aparecem com a extensão ligada | «Os estilos que a extensão pede» |
+| `receitas_de_ambiente` | as receitas de ambiente dos jogos da extensão, valendo com a extensão ligada | «Os estilos que a extensão pede» |
 | `modos_de_aba` | o modo que a extensão acrescenta a uma aba | «O modo de aba (o que o manifesto declara)» |
 | `carregador` | o carregador de mod que o jogo recebe com a chave «Memória» ligada, da lista fechada (hoje `ue4ss`) | «A janela da extensão (o que o manifesto declara)» |
 
@@ -225,7 +226,7 @@ palavra `null`), corta-se em 120 letras sem recusar o estado e se mostra como te
 
 `falhou` é só o que a pessoa tem de consertar: a permissão, o endereço que falta, o aparelho sem suporte, o serviço
 que não abre. O aparelho, o adaptador ou o serviço que só não está ligado ao computador é `desligado`, com o `motivo`
-dizendo o gesto («Ligue o adaptador USB da Pareado»). A aba Conexões não desenha a conexão `desligado`, e a janela da
+dizendo o gesto («Ligue o adaptador USB do Pareado»). A aba Conexões não desenha a conexão `desligado`, e a janela da
 extensão a mostra apagada, com o `motivo` na dica.
 
 Quem só mostra o estado (a coluna «Agora» e a aba Conexões) pede `publicar:acessorios.estado`: o serviço guarda o
@@ -311,7 +312,7 @@ Os demais são do jogo e do perfil, e cada um é uma permissão à parte:
   `memoria` (desde 02/11/2026) diz se a chave «Memória» do jogo em cena está ligada, pelo mesmo arquivo que o
   leitor lê ao abrir o jogo (`false` fora de jogo), e sai de novo quando a chave muda;
   É estado, não evento: o serviço guarda o último, e quem assina depois recebe o de agora logo na assinatura.
-  O `estilo` é a chave da lista de estilos de jogo, `visual_novel` e `reservado` inclusive, e o envelope leva o
+  O `estilo` é a chave da lista de estilos de jogo, a do estilo trazido por extensão inclusive, e o envelope leva o
   `uniq` do posto;
 - `jogo.gatilho` (`ler:jogo.gatilho`) entrega `nome: "jogo.gatilho"`: o efeito que o jogo escreveu no gatilho de
   UM controle, de P1 a P4, `{uniq, jogador, lado, modo, forca, posicao, t}`. `lado` é `esquerdo` ou `direito`;
@@ -572,7 +573,7 @@ O `arte.controle {modelo?}` (`ler:conexao`, desde 05/12/2026) entrega o desenho 
 com os nomes do tópico `botoes` (`cross`, `l2`, `dpad_up`, `create`, `touchpad_left_press`…), e `barra`, o grupo da
 barra de luz. Sem `modelo` vale `dualsense`; o modelo que o Hefesto não desenha recusa com `-32003`. O desenho tem
 uns 100 KB: a extensão o pede uma vez por modelo e o guarda. O método entrou na versão 2 da porta sem mudar a faixa: quem pede `>=2,<3` e não o usa
-não muda nada. O servidor Protocolo do próprio DualSense mora na extensão `pareado`
+não muda nada. O servidor de aparelhos do próprio DualSense mora na extensão `pareado`
 (`https://github.com/Hefesto-Team/hefesto-mod-pareado`), que usa este método e o `vibracao.set`.
 
 ## O teto e o mais forte
@@ -899,9 +900,9 @@ escrever nada:
 - as luzinhas medidor, por 2 s depois de cada gesto: `ceil(nível / 2)` lâmpadas, no brilho forte e sem o
   esmaecer (`0x20` do byte 43), e depois o número do jogador. Na camada do Modo acessível ficam no medidor enquanto
   a camada vale; `para` as apaga;
-- o pulso da barra, só com o perfil no estilo «Reservado», `ajustes.pulso_da_barra` ligado e a permissão
-  `pedir:luz.pulso`. Vale também para a extensão que declara `estilos`: o estilo pedido aparece na tela, mas o pulso
-  segue só no «Reservado» (05/12/2026, D-2010-A-MARCA-DE-ANTES-VIRA-O-ESTILO). O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
+- o pulso da barra, só com o perfil num estilo que uma extensão declara com `pulso: true`,
+  `ajustes.pulso_da_barra` ligado e a permissão `pedir:luz.pulso` (06/12/2026,
+  D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ). O `luz.pulso` leva a cor, a `cor_quente` (a cor esquenta com o nível), o `fundo` (a fração
   do brilho no vale, de 0 a 0,5) e o `periodo_s`, que o serviço limita a 1 a 4 s: nunca mais de um ciclo por
   segundo, sempre em curva, no máximo 15 escritas por segundo. Com `ajustes.sem_pisca`, o brilho só acompanha
   o nível (10 % no 1, o brilho do perfil no 10), devagar. A recusa do motor volta como `aplicado: false` e um
@@ -1049,7 +1050,7 @@ código da extensão na tela. Cada `opcoes[]` tem `id`, `rotulo`, `tipo` e, opci
   chave Ligado/Desligado do topo da janela, sem texto e no lugar do «Parar tudo», e sai das abas de opções. O
   clique grava a opção na hora, como toda escolha da janela, e a janela segue gravada ao reabrir. Desligar manda o
   gesto `para`, como o «Parar tudo»; ligar só grava, e a extensão relê as opções. A extensão liga a própria chave
-  pelo `chave.ligar` (desde 28/10/2026, para ligar sozinha no jogo reservado em que funciona); desligar é só da janela. Com a janela desligada, os botões de
+  pelo `chave.ligar` (desde 28/10/2026, para ligar sozinha no jogo do estilo pedido em que funciona); desligar é só da janela. Com a janela desligada, os botões de
   ação da janela (os da barra e os de cada aparelho), a chave de cada aparelho e os `controles` dele (a luz)
   ficam à vista, apagados e sem gesto. Pede `ler:acessorios.gesto` ou `publicar:acessorios.estado`. A extensão desligada publica
   `ligado: false` e só manda zero aos aparelhos até ser ligada de novo.
@@ -1239,7 +1240,7 @@ Com `rede:local` ou `rede:internet` e com o `pasta` na máquina, a caixa tem um 
 rede da casa respondem, e do `127.0.0.1` da máquina só as portas que o manifesto declara.
 
 ```json
-"portas": {"da_casa": [{"porta": 12345, "nome": "o Servidor desta máquina"}],
+"portas": {"da_casa": [{"porta": 12345, "nome": "o servidor de aparelhos desta máquina"}],
            "para_a_casa": [{"porta": 20010, "nome": "a ponte que os jogos usam"},
                            {"porta": 30010, "nome": "a ponte que os jogos usam"}]}
 ```
@@ -1356,12 +1357,20 @@ pedido. O que a extensão escreve na seção passa pela porta, como qualquer esc
 
 ## Os estilos que a extensão pede
 
-O campo `estilos` é a lista dos estilos de jogo que só aparecem quando uma extensão os pede (hoje, o `reservado`). Com
-a extensão instalada e ligada, o estilo aparece onde se escolhe o estilo do perfil (Perfis, Navegação, o Mapa do
-controle); com a extensão desligada, o estilo não aparece, e o perfil que já guardou o estilo segue mostrando-o. O
-estilo que não existe, o que aparece sempre e o repetido recusam o manifesto com a frase. O estilo do jogo em cena chega à
-extensão pelo tópico `jogo.estilo` (`ler:jogo.estilo`); o pulso da barra pede o estilo `reservado` no perfil
-(«A volta dos acessórios no controle»).
+O campo `estilos` declara inteiros os estilos de jogo que a extensão traz (06/12/2026,
+D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ): `chave`, `rotulo`, `cor` (a família da luz), `brilho`,
+`gatilho` (um dos do catálogo), `vibracao`, `porque`, `sem_timbre` (o rumble sem timbre), `pulso` (libera o
+`luz.pulso`) e, se quiser, `botoes` (o molde do Mapa do controle). Instalada, a extensão põe o estilo no catálogo;
+ligada, ele aparece onde se escolhe o estilo do perfil (Perfis, Navegação, o Mapa do controle); desligada, não
+aparece, e o perfil que já guardou o estilo segue mostrando-o. Sem a extensão instalada, o perfil guarda a chave e o
+estilo fica vazio. A chave ou o rótulo do catálogo, o gatilho fora da lista, a cor que não separa quatro jogadores, os
+botões que um perfil não aceita, o repetido e o estilo só pela chave recusam o manifesto com a frase. O estilo do jogo
+em cena chega à extensão pelo tópico `jogo.estilo` (`ler:jogo.estilo`).
+
+O campo `receitas_de_ambiente` traz as receitas de ambiente que só os jogos da extensão precisam, na forma de uma
+linha de `docs/data/receitas-de-ambiente.csv` (`id`, `sinais`, `variavel` `WINEDLLOVERRIDES`, `valor`, `peca` no
+próprio sinal ou ao lado do executável); valem só com a extensão ligada, com o id da extensão no id da receita
+(D-0612-A-RECEITA-DE-AMBIENTE-DE-UMA-EXTENSAO-MORA-NO-MANIFESTO).
 
 ## A extensão de tema
 

@@ -72,7 +72,7 @@ def _sem_a_hora(linha: str) -> str:
 
 def test_toda_linha_do_diario_comeca_pela_data_e_a_hora(tmp_path: Path) -> None:
     """Prova da D-2610-O-DIARIO-DE-CADA-EXTENSAO-TEM-A-HORA-DE-CADA-LINHA e da sprint
-    O-DIARIO-DA-PAREADO-NAO-APAGA-A-NOITE-01: a data vai em toda linha, não só na primeira."""
+    O-DIARIO-DO-PAREADO-NAO-APAGA-A-NOITE-01: a data vai em toda linha, não só na primeira."""
     linhas = _copiar(tmp_path / "diario.log")
     assert len(linhas) == 4, linhas
     assert all(_DATA_E_HORA.match(linha) for linha in linhas), linhas
