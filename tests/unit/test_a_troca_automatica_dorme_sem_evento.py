@@ -38,6 +38,7 @@ from hefesto_dualsense4unix.profiles.manager import ProfileManager
 from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
+from hefesto_dualsense4unix.utils.escrita_inteira import esperar_a_fila
 
 
 TETO_S = 0.3
@@ -77,6 +78,7 @@ def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv(loader.SEED_SKIP_ENV_VAR, "1")
     save_profile(Profile(name="doom", match=MatchCriteria(window_class=["Doom"]), priority=10))
     save_profile(Profile(name="pessoal", match=MatchAny(), priority=0))
+    assert esperar_a_fila(10.0), "o fsync adiado dos perfis da fixture não fechou"
     return alvo
 
 
