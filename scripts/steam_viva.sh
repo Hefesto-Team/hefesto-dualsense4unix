@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 steam_viva() {
-    pgrep -af 'steamrt64/steam' >/dev/null 2>&1 || pgrep -x steamwebhelper >/dev/null 2>&1
+    pgrep -u "$(id -u)" -af 'steamrt64/steam' >/dev/null 2>&1 || pgrep -u "$(id -u)" -x steamwebhelper >/dev/null 2>&1
 }
 
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0

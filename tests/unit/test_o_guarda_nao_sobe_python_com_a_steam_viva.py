@@ -6,7 +6,8 @@ Python para descobrir isso sozinho.
 
 MORDIDAS: o passo sem o portão roda o programa com a Steam viva; o portão que pula com a Steam
 morta não roda o programa; o passo 3 sem a marca faz a parte da Steam; o critério do
-disable_steam_input.sh que se afasta do steam_viva.sh reprova a régua.
+disable_steam_input.sh que se afasta do steam_viva.sh reprova a régua; o pgrep sem `-u` conta a
+Steam de outro usuário da máquina.
 """
 from __future__ import annotations
 
@@ -125,6 +126,23 @@ def test_o_disable_steam_input_le_o_criterio_do_steam_viva() -> None:
     criterio = re.search(r"steam_viva\(\) \{\n(.*?)\n\}", STEAM_VIVA.read_text(), re.S)
     assert criterio is not None
     assert criterio.group(1).strip() in texto, "o recuo do disable_steam_input.sh se afastou"
+
+
+def test_a_steam_de_outro_usuario_nao_conta(tmp_path: Path) -> None:
+    """O pgrep só vê a Steam do dono: a de outro usuário da máquina não adia o guarda deste."""
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    dono = tmp_path / "dono"
+    falso = pasta / "pgrep"
+    falso.write_text(f'#!/bin/sh\n[ "$1" = "-u" ] && [ "$2" = "$(cat "{dono}")" ] && exit 0\n'
+                     f'[ "$1" = "-u" ] && exit 1\nexit 0\n')
+    falso.chmod(0o755)
+    env = {**os.environ, "PATH": f"{pasta}:{os.environ['PATH']}"}
+    for uid, viva in ((os.getuid() + 1, False), (os.getuid(), True)):
+        dono.write_text(str(uid))
+        feito = subprocess.run(["bash", str(STEAM_VIVA)], env=env, timeout=30)
+        assert (feito.returncode == 0) is viva, (
+            f"a Steam do usuário {uid} {'não ' if viva else ''}contou para o usuário {os.getuid()}")
 
 
 def test_o_disable_steam_input_adia_com_a_steam_viva(tmp_path: Path, pgrep: dict[str, Any]) -> None:

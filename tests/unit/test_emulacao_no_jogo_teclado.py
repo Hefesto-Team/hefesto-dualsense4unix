@@ -42,6 +42,7 @@ from hefesto_dualsense4unix.utils import session
 
 
 TIQUES_MINIMOS = 3
+TETO_CONTRA_TRAVA_S = 60.0
 
 
 @pytest.fixture()
@@ -176,11 +177,15 @@ def _mk_states(n: int) -> list[Any]:
 
 
 async def _subida_inteira(daemon: Daemon) -> None:
+    """Espera a subida chegar à reconexão. O teto só impede a régua de pendurar: a primeira
+    subida do processo importa o que a subida usa e, com o disco frio e a máquina cheia, passou
+    dos 5 s de antes (06/12/2026, duas vezes na suíte; 6 s a mais na importação dão o mesmo
+    `TimeoutError`)."""
     async def _ate_subir() -> None:
         while daemon._reconnect_task is None:
             await asyncio.sleep(0.005)
 
-    await asyncio.wait_for(_ate_subir(), 5)
+    await asyncio.wait_for(_ate_subir(), TETO_CONTRA_TRAVA_S)
 
 
 async def _boot_com_preferencia(

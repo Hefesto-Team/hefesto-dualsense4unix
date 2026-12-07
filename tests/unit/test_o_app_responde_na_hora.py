@@ -344,6 +344,7 @@ async def _pergunta_de_mentira(_params: dict[str, Any]) -> dict[str, Any]:
 
 QUEIMA_S = 1.5
 TETO_DA_PERGUNTA_MS = 300.0
+TETO_CONTRA_TRAVA_S = 30.0
 
 
 class TestOLacoRespondeEnquantoOEscreventeTrabalha:
@@ -357,7 +358,8 @@ class TestOLacoRespondeEnquantoOEscreventeTrabalha:
         MORDIDA: tire o `armar_o_escrevente` do `IpcServer.start` — o trabalho
         volta ao laço, e a primeira pergunta espera a queima inteira. Um dublê
         trocado por `sleep` não passaria calado: a régua confere a CPU que o
-        fio queimou e diz qual dos dois rodou.
+        fio queimou e diz qual dos dois rodou. A queima conta CPU, não parede: com um
+        terço de núcleo, 1,5 s de parede eram 0,49 s de CPU (06/12/2026, 4 de 4).
         """
         comecou = threading.Event()
         acabaram = threading.Event()
@@ -367,11 +369,10 @@ class TestOLacoRespondeEnquantoOEscreventeTrabalha:
         def queimar(_foto: Any, devolver: Any) -> None:
             comecou.set()
             cpu0 = time.thread_time()
-            minimo = time.perf_counter() + QUEIMA_S
-            teto = minimo + 1.5
+            teto = time.perf_counter() + TETO_CONTRA_TRAVA_S
             conta = 0
             while time.perf_counter() < teto and (
-                    time.perf_counter() < minimo or not acabaram.is_set()):
+                    time.thread_time() - cpu0 < QUEIMA_S or not acabaram.is_set()):
                 conta += 1
             queimas.append((time.thread_time() - cpu0, time.perf_counter()))
             devolver(lambda: devolvidas.append(threading.get_ident()))
@@ -390,7 +391,7 @@ class TestOLacoRespondeEnquantoOEscreventeTrabalha:
             tempos = [_pedir(servidor.socket_path, "daemon.state_full")[0] for _ in range(20)]
             fim_das_perguntas = time.perf_counter()
             acabaram.set()
-            fio.join(15)
+            fio.join(TETO_CONTRA_TRAVA_S)
         assert queimas, "a parte de fora não terminou"
         cpu, fim_da_queima = queimas[0]
         pior = max(tempos)

@@ -2041,15 +2041,23 @@ class FolgaDoServicoMudo:
 
 
 RENOVAR_O_FOCO_S = 0.4
+SO_ENVELHECEM = ("visto_ha_s",)
+
+
+def _o_que_muda_a_geracao(st: Any) -> Any:
+    """A resposta sem o que só envelhece e a janela não lê: o `visto_ha_s` de cada vpad."""
+    ff = st.get("rumble_ff") if isinstance(st, dict) else None
+    pads = ff.get("per_vpad") if isinstance(ff, dict) else None
+    if not isinstance(ff, dict) or not isinstance(pads, list):
+        return st
+    pads = [{k: v for k, v in p.items() if k not in SO_ENVELHECEM} if isinstance(p, dict) else p
+            for p in pads]
+    return {**st, "rumble_ff": {**ff, "per_vpad": pads}}
 
 
 class LeitorDoEstado:
-    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01.
-
-    O tique pega a última resposta do escaninho e nunca espera. A folga conta respostas, não
-    tiques: `_geracao` anda uma vez por resposta. A cadência é a da aba (`definir_intervalo`);
-    parada, a janela não lê (`pausar`). A história mora em docs/research/o-porque-dos-modulos.md.
-    """
+    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01: cada resposta
+    diferente anda `_geracao` e chama o `avisar`; a cadência é a da aba, e parada não lê."""
 
     def __init__(
         self,
@@ -2196,7 +2204,8 @@ class LeitorDoEstado:
             self._declarar(st)
             with self._trava:
                 igual = (not self._esquecer_a_resposta and self._erro is None
-                         and self._estado is not None and st == self._estado)
+                         and self._estado is not None
+                         and _o_que_muda_a_geracao(st) == _o_que_muda_a_geracao(self._estado))
                 self._estado, self._erro, self._esquecer_a_resposta = st, None, False
                 self._geracao += 0 if igual else 1
                 self._ultima_viagem_ms = (time.perf_counter() - t0) * 1000
@@ -2231,13 +2240,18 @@ class LeitorDoEstado:
                 self._toques = {str(u): {str(k): int(v or 0) for k, v in t.items()}
                                 for u, t in toques.items() if isinstance(t, dict)}
 
-    def _laco(self) -> None:
+    def _ler_e_avisar(self) -> None:
+        antes = self.ultimo()[2]
         self._uma_leitura()
-        if self._avisar is not None:
-            try:
-                self._avisar()
-            except Exception as erro:
-                print(f"[estado] o aviso da primeira leitura falhou: {erro}", file=sys.stderr)
+        if self._avisar is None or self.ultimo()[2] == antes:
+            return
+        try:
+            self._avisar()
+        except Exception as erro:
+            print(f"[estado] o aviso da geração nova falhou: {erro}", file=sys.stderr)
+
+    def _laco(self) -> None:
+        self._ler_e_avisar()
         while not self._parar.is_set():
             if self._a_vista.is_set():
                 if self._esperar_a_leitura():
@@ -2248,7 +2262,7 @@ class LeitorDoEstado:
                 self._acordar.clear()
             if self._parar.is_set():
                 break
-            self._uma_leitura()
+            self._ler_e_avisar()
             self._proxima_leitura = self._relogio() + self.intervalo()
         self._canal.fechar()
 
@@ -2383,9 +2397,9 @@ def _marcar_o_carregando(piloto: Any) -> None:
     piloto.ponte.rodar(MARCAR_O_CARREGANDO)
 
 
-def a_carga_e_devida(piloto: Any, viva: bool, estado_novo: bool) -> bool:
-    """A carga se pede: na aba viva, com estado novo, pintura esquecida ou no tique lento."""
-    if viva or estado_novo or getattr(piloto, "_pintada", None) is None:
+def a_carga_e_devida(piloto: Any, estado_novo: bool) -> bool:
+    """A carga se pede com estado novo, pintura esquecida ou no tique lento."""
+    if estado_novo or getattr(piloto, "_pintada", None) is None:
         return True
     pedida_em = getattr(piloto, "_carga_pedida_em", 0.0)
     return _agora(piloto) - pedida_em >= _segundos_do_tique_lento()
@@ -2418,7 +2432,7 @@ def _a_carga_montada_no_fundo(piloto: Any, ctx: Any, para_pref: dict[str, str],
 
     pronta = montagem.pegar(pagina)
     if pedir:
-        montagem.pedir(pagina, montar)
+        piloto._montagem_devida = not montagem.pedir(pagina, montar)
     return pronta  # type: ignore[no-any-return]
 
 
@@ -2567,6 +2581,9 @@ class Piloto:
         self._repouso_pintado = True
         self._tiques_em_repouso = 0
         self._tique_armado = False
+        self._tique_pedido = False
+        self._tique_depois_do_voo = False
+        self._montagem_devida = False
         self._geracao_na_volta: int | None = 0
         self._pintada: dict[tuple[str, ...], tuple[Any, Any]] | None = None
         self._ate_a_inteira = 0
@@ -2597,7 +2614,7 @@ class Piloto:
 
         self._montagem = em_fundo.Montagem(avisar=self._a_carga_ficou_pronta)
         self._ctx_de_agora = pacotes.Contexto(state={})
-        self._estado_vivo = LeitorDoEstado(avisar=self._a_primeira_resposta_chegou)
+        self._estado_vivo = LeitorDoEstado(avisar=self._o_estado_mudou)
         if getattr(args, "cenario", "parado") == "mudo":
             self._tornar_o_servico_mudavel()
         self.leitor = mesa_viva.LeitorDeCor(ligado=not args.sem_cor)
@@ -2792,6 +2809,7 @@ class Piloto:
                     leitor.ler_ja()
                 if pagina in ABAS_COM_OS_EXTERNOS:
                     GLib.idle_add(self._pedir_os_externos_no_laco, "gesto")
+                _pedir_o_tique(self, montar=True)
                 certo: bool | None = (None if so_armou or demorou
                                       else desta_vez[0] == "aplicou")
                 GLib.idle_add(lambda v=voo, c=certo: pousar_o_pedido(self, pedido, v, c))
@@ -2843,6 +2861,7 @@ class Piloto:
             self._estado_vivo.pausar()
             _soltar_as_ondas()
             pacotes.largar_o_que_as_abas_seguram(ponte, mesa=self._mesa_de_agora)
+            _pedir_o_tique(self)
             print("[janela] escondida: o tique parou", file=sys.stderr)
             return
         self._geracao_na_volta = self._estado_vivo.ultimo()[2]
@@ -3315,15 +3334,14 @@ class Piloto:
         self._folga.respondeu(bom)
         return bom
 
-    def _a_primeira_resposta_chegou(self) -> None:
-        """No fio do leitor: a primeira pintura vai ao laço do GTK, sem esperar o tique."""
+    def _o_estado_mudou(self) -> None:
+        """No fio do leitor: cada geração nova pede o tique (O-ESTADO-QUE-A-ABA-PEDE-01, parte D)."""
         _marcar_a_abertura(self, "estado")
-        GLib.idle_add(lambda: self._tique() and False)
+        _pedir_o_tique(self)
 
     def _a_carga_ficou_pronta(self) -> None:
-        """No fio do pacote: a carga inteira (a primeira, a da aba nova, a de depois do gesto) pinta já."""
-        if self._pintada is None:
-            GLib.idle_add(lambda: self._tique() and False)
+        """No fio do pacote: a carga pronta pinta já, sem esperar relógio."""
+        _pedir_o_tique(self)
 
     def _estado_do_tique(self) -> dict[str, Any]:
         """O estado que ESTE tique pinta — e ele não espera por ninguém."""
@@ -3376,10 +3394,12 @@ class Piloto:
             return True
         if self._pintura_no_ar:
             self._pulados_por_voo += 1
+            self._tique_depois_do_voo = True
             return True
         if self._pular > 0:
             self._pular -= 1
             self._pulados_por_custo += 1
+            _pedir_o_tique(self)
             return True
         if self.args.prova_de_mockup:
             if self.pagina not in self.pristino:
@@ -3407,7 +3427,8 @@ class Piloto:
             definir_pedido = getattr(leitor, "definir_pedido", None)
             if definir_pedido is not None:
                 definir_pedido(o_pedido_da_aba(self.pagina, viva))
-        devida = a_carga_e_devida(self, viva, geracao != getattr(self, "_geracao_vista", 0))
+        devida = (a_carga_e_devida(self, geracao != getattr(self, "_geracao_vista", 0))
+                  or bool(getattr(self, "_montagem_devida", False)))
         if devida or getattr(self, "_para_pref_de_agora", None) is None:
             try:
                 ctx, para_pref = (self._contexto(st, perguntar=False) if parada
@@ -3432,6 +3453,7 @@ class Piloto:
             montada = _a_carga_montada_no_fundo(self, ctx, para_pref, pedir=devida)
         else:
             montada = _a_carga_na_hora(self.pagina, ctx, para_pref) if devida else None
+            self._montagem_devida = False
         t_pacote = (time.perf_counter() - t_pacote0) * 1000
         if montada is None:
             _marcar_o_carregando(self)
@@ -3441,6 +3463,9 @@ class Piloto:
 
         def contou(valor: Any, erro: Any) -> None:
             self._pintura_no_ar = False
+            if getattr(self, "_tique_depois_do_voo", False):
+                self._tique_depois_do_voo = False
+                _pedir_o_tique(self)
             if erro is not None:
                 _esquecer_a_pintura(self)
                 print(f"[{self.pagina}] a pintura falhou: {erro}", file=sys.stderr)
@@ -4403,7 +4428,31 @@ def _armar_o_tique(piloto: Any) -> None:
     if not getattr(piloto, "pronto", False) or getattr(piloto, "_tique_armado", True):
         return
     piloto._tique_armado = True
-    piloto._agendar_o_tique(TIQUE_MS, piloto._tique_do_relogio)
+    piloto._agendar_o_tique(ms_do_relogio_do_tique(piloto), piloto._tique_do_relogio)
+
+
+def ms_do_relogio_do_tique(piloto: Any) -> int:
+    """O relógio do tique é a rede do tique lento; os instrumentos que contam tiques, `TIQUE_MS`."""
+    args = getattr(piloto, "args", None)
+    conta = (_em_modo_de_prova(args) or bool(getattr(args, "conta_mutacoes", 0))
+             or bool(getattr(args, "conta_tamanho", 0)))
+    return TIQUE_MS if conta else TIQUE_MS * TIQUES_DO_TIQUE_LENTO
+
+
+def _pedir_o_tique(piloto: Any, *, montar: bool = False) -> None:
+    """Um tique no laço do GTK, de qualquer fio, sem somar; `montar` pede a carga nova."""
+    if montar:
+        piloto._montagem_devida = True
+    if getattr(piloto, "_tique_pedido", False):
+        return
+    piloto._tique_pedido = True
+
+    def rodar() -> bool:
+        piloto._tique_pedido = False
+        piloto._tique()
+        return False
+
+    GLib.idle_add(rodar)
 
 
 def _soltar_as_ondas() -> None:

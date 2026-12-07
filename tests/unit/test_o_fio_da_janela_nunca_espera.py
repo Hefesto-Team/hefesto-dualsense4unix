@@ -47,7 +47,9 @@ TETO_REAL_DE_UMA_ESPERA_S = 30.0
 
 TETO_DO_TIQUE_MS = 400.0
 
-TIQUES_MINIMOS_POR_ABA = 90
+PISO_DO_RELOGIO_DO_TIQUE = 0.9
+"""Cada aba junta ao menos 90 % dos tiques do relógio do tique: o tique anda pelo estado novo e
+o relógio é a rede (O-ESTADO-QUE-A-ABA-PEDE-01, parte D)."""
 
 ESPERAM = ("subprocess.Popen", "os.system", "os.posix_spawn", "os.exec", "socket.connect",
            "time.sleep")
@@ -209,10 +211,12 @@ def _tres_minutos(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     tiques_por_aba = math.ceil(SEGUNDOS_POR_ABA * 1000 / hv.TIQUE_MS)
     fora = SimpleNamespace(tiques={aba: [] for aba in ABAS}, achados=[], i=-1,
                            antes=[], parada="", t0=relogio.agora, morreu=None,
-                           disparos=0, agendados=0, segundos=0.0)
+                           disparos=0, agendados=0, segundos=0.0, minimo=0)
     acordador = GLib.timeout_add(20, lambda: True)
     with hv._o_processo_da_janela():
         piloto = hv.Piloto(_args(sem_ondas=True), relogio=relogio, agendar=relogio.agendar)
+        fora.minimo = math.floor(PISO_DO_RELOGIO_DO_TIQUE * SEGUNDOS_POR_ABA * 1000
+                                 / hv.ms_do_relogio_do_tique(piloto))
         tique_original = piloto._tique
 
         def tique() -> bool:
@@ -291,9 +295,9 @@ def test_tres_minutos_sem_o_fio_da_janela_esperar(
     assert not acima, f"tique acima do teto de {TETO_DO_TIQUE_MS:.0f} ms: {acima}"
     assert max(fora.antes, default=0) <= TETO_DO_TIQUE_MS, (
         f"tique fora das abas acima do teto de {TETO_DO_TIQUE_MS:.0f} ms: {fora.parada}")
-    famintas = {aba: len(t) for aba, t in fora.tiques.items() if len(t) < TIQUES_MINIMOS_POR_ABA}
+    famintas = {aba: len(t) for aba, t in fora.tiques.items() if len(t) < fora.minimo}
     assert not famintas, (
-        f"abas com menos de {TIQUES_MINIMOS_POR_ABA} tiques em {SEGUNDOS_POR_ABA:.1f} s: "
+        f"abas com menos de {fora.minimo} tiques em {SEGUNDOS_POR_ABA:.1f} s: "
         f"{famintas} (o tique parou, ou o laço andou devagar); {fora.parada or 'sem parada'}; "
         f"tiques fora das abas: {len(fora.antes)}, o maior de "
         f"{max(fora.antes, default=0):.0f} ms")

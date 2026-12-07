@@ -424,13 +424,13 @@ def _o_caminho_global_do_usuario() -> str | None:
 
 
 def _a_preferencia_do_pad(daemon: Any, *, vazio: Any = None) -> Any:
-    """A preferência persistida do pad, do caderno do tique; `vazio` é a que a subida leu."""
+    """A preferência do pad, do caderno, relida quando a configuração muda; `vazio`: a da subida."""
     from hefesto_dualsense4unix.daemon.caderno_do_tique import no_caderno
     from hefesto_dualsense4unix.utils.session import load_gamepad_preference
+    from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 
-    return no_caderno(
-        daemon, "preferência do pad", None, load_gamepad_preference,
-        periodo_s=PERIODO_DA_PREFERENCIA_DO_PAD_S, vazio=vazio)
+    return no_caderno(daemon, "preferência do pad", None, load_gamepad_preference, vazio=vazio,
+                      periodo_s=PERIODO_DA_PREFERENCIA_DO_PAD_S, muda_com=(str(config_dir()),))
 
 
 @dataclass

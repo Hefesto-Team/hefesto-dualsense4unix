@@ -27,6 +27,7 @@ from tests.unit.janela_aberta_comum import (
     _fase,
     _gtk,
     _inteira,
+    _passos_de,
     _roteiro_so_o_giro,
     _sem_fome,
     _so_o_giro_vai,
@@ -93,7 +94,8 @@ def _roteiro_o_controle_sai_escondido(fora: Any, piloto: Any, _t: float) -> bool
     """10 tiques à vista; a janela se esconde; escondida, o controle do teste"""
     marcos = fora.marcos
     if "esconde" not in marcos:
-        if not _fase(fora, "antes de esconder", fora.comeco, 10, _teto_da_fase_s(fora, 10)):
+        if not _fase(fora, "antes de esconder", fora.comeco, _passos_de(fora, 10),
+                     _teto_da_fase_s(fora, 10), pelo_passo=True):
             return True
         marcos["esconde"] = time.monotonic()
         piloto.tela.janela.hide()
@@ -154,12 +156,13 @@ def um_controle_chega(publicado_de_hoje: pathlib.Path) -> SimpleNamespace:
     """A 01 com um controle; depois de 20 tiques chega o segundo, e a fase"""
     def roteiro(fora: Any, _piloto: Any, _t: float) -> bool:
         if "chegou" not in fora.marcos:
-            if _fase(fora, "antes de chegar", fora.comeco, 20, _teto_da_fase_s(fora, 20)):
+            if _fase(fora, "antes de chegar", fora.comeco, _passos_de(fora, 20),
+                     _teto_da_fase_s(fora, 20), pelo_passo=True):
                 fora.marcos["chegou"] = time.monotonic()
                 fora.estado.fixo = _estado_da_fixture(2)
             return True
-        return not _fase(fora, "chegada", fora.marcos["chegou"], 20,
-                         _teto_da_fase_s(fora, 20))
+        return not _fase(fora, "chegada", fora.marcos["chegou"], _passos_de(fora, 20),
+                         _teto_da_fase_s(fora, 20), pelo_passo=True)
 
     def sem_a_inteira_de_1_s(mp: pytest.MonkeyPatch, hv: Any) -> None:
         mp.setattr(hv.Piloto, "TIQUES_ENTRE_CARGAS_INTEIRAS", 10**6)
@@ -506,19 +509,20 @@ def os_pontinhos(publicado_de_hoje: pathlib.Path) -> SimpleNamespace:
     def leu_o_vazio_depois(fora: Any, piloto: Any) -> None:
         _perguntar_e_guardar(piloto, LER_AS_FOLHAS, fora, "vazio-depois")
 
-    etapas = [("observa", FASES_DOS_PONTINHOS[0], 10, observar),
-              ("leu-andando", FASES_DOS_PONTINHOS[1], TIQUES_POR_FASE, leu_andando),
-              ("extremos", FASES_DOS_PONTINHOS[2], 20, leu_os_extremos),
-              ("vazio", FASES_DOS_PONTINHOS[3], 20, leu_o_vazio),
-              ("vazio-depois", FASES_DOS_PONTINHOS[4], 20, leu_o_vazio_depois)]
+    etapas = [("observa", FASES_DOS_PONTINHOS[0], 10, observar, False),
+              ("leu-andando", FASES_DOS_PONTINHOS[1], TIQUES_POR_FASE, leu_andando, False),
+              ("extremos", FASES_DOS_PONTINHOS[2], 20, leu_os_extremos, True),
+              ("vazio", FASES_DOS_PONTINHOS[3], 20, leu_o_vazio, True),
+              ("vazio-depois", FASES_DOS_PONTINHOS[4], 20, leu_o_vazio_depois, True)]
 
     def roteiro(fora: Any, piloto: Any, _t: float) -> bool:
         de = fora.comeco
-        for marco, fase, quantos, fazer in etapas:
+        for marco, fase, quantos, fazer, imovel in etapas:
             if marco in fora.marcos:
                 de = fora.marcos[marco]
                 continue
-            if _fase(fora, fase, de, quantos, _teto_da_fase_s(fora, quantos)):
+            if _fase(fora, fase, de, _passos_de(fora, quantos) if imovel else quantos,
+                     _teto_da_fase_s(fora, quantos), pelo_passo=imovel):
                 fora.marcos[marco] = time.monotonic()
                 fazer(fora, piloto)
             return True

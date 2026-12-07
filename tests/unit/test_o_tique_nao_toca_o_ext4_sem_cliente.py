@@ -52,7 +52,12 @@ from hefesto_dualsense4unix.app.actions import troca_no_fim_do_jogo as troca
 from hefesto_dualsense4unix.core.controller import ControllerState
 from hefesto_dualsense4unix.daemon import caderno_do_tique as ct
 from hefesto_dualsense4unix.daemon.caderno_do_tique import CadernoDoTique, no_caderno
-from hefesto_dualsense4unix.daemon.lifecycle import ADIADO_LOCK_MANUAL, Daemon, DaemonConfig
+from hefesto_dualsense4unix.daemon.lifecycle import (
+    ADIADO_LOCK_MANUAL,
+    PERIODO_DA_PREFERENCIA_DO_PAD_S,
+    Daemon,
+    DaemonConfig,
+)
 from hefesto_dualsense4unix.daemon.subsystems import luz_animada as la
 from hefesto_dualsense4unix.daemon.subsystems import tato_vivo as tv
 from hefesto_dualsense4unix.daemon.subsystems.eventos_do_perfil import (
@@ -61,12 +66,14 @@ from hefesto_dualsense4unix.daemon.subsystems.eventos_do_perfil import (
     EventosDoPerfil,
 )
 from hefesto_dualsense4unix.integrations import lista_de_exclusao, virtual_pad, window_detect
+from hefesto_dualsense4unix.profiles import autoswitch as auto
 from hefesto_dualsense4unix.profiles import loader
 from hefesto_dualsense4unix.profiles import o_padrao_do_computador as opc
 from hefesto_dualsense4unix.profiles.manager import ligar_o_freestyle
 from hefesto_dualsense4unix.profiles.schema import MatchAny, MatchCriteria, Profile
 from hefesto_dualsense4unix.testing import FakeController
 from hefesto_dualsense4unix.utils import session
+from hefesto_dualsense4unix.utils.xdg_paths import config_dir
 from tests.unit.test_o_jogo_seguinte_veste_a_propria_roupa import _Pad
 
 DORME_S = 2.0
@@ -209,7 +216,10 @@ async def test_o_tique_sem_cliente_nao_toca_arquivo_no_fio_do_laco(
 async def test_o_autoswitch_nao_toca_arquivo_no_fio_do_laco(
     monkeypatch: pytest.MonkeyPatch, cena: str,
 ) -> None:
-    """Em toda janela o tique do autoswitch só lê memória, também com o Freestyle ligado."""
+    """Em toda janela o tique do autoswitch só lê memória, também com o Freestyle ligado.
+
+    A janela de mentira não avisa: a troca se sonda, e a medida começa depois da sondagem e do
+    debounce que decidem a janela (a ativação não é o tique)."""
     monkeypatch.setattr(
         window_detect, "build_window_reader", lambda *_a, **_k: _Janela(_JANELAS[cena]))
     if cena == "jogo na lista de exclusão":
@@ -222,7 +232,8 @@ async def test_o_autoswitch_nao_toca_arquivo_no_fio_do_laco(
         if cena == "com o Freestyle":
             ligar_o_freestyle(daemon.store, True)
 
-    vistos, tiques = await _rodar(daemon, 1.0, 2.0, ao_subir=ao_subir)
+    aquecer = auto.DEFAULT_POLL_INTERVAL_SEC + auto.DEFAULT_DEBOUNCE_SEC + 0.5
+    vistos, tiques = await _rodar(daemon, aquecer, 2.0, ao_subir=ao_subir)
 
     assert vistos == []
     assert tiques > 40, f"a régua não mediu nada: {tiques:.1f} tiques por segundo"
@@ -274,6 +285,10 @@ async def test_o_tique_nao_cai_com_cada_leitor_dormindo(
             dublar.setattr(dono, nome, lento)
             if leitor in _RELIDOS_PELA_PASTA:
                 loader.save_profile(Profile(name="Mexido", match=MatchCriteria(window_class=["x"])))
+            if leitor == "preferência do pad":
+                pasta = config_dir(ensure=True)
+                threading.Timer(PERIODO_DA_PREFERENCIA_DO_PAD_S + 0.5, lambda: (
+                    pasta / "mexido.txt").write_text("x", encoding="utf-8")).start()
 
         _vistos, tiques = await _rodar(
             daemon, 1.0, 4.5 if leitor == "preferência do pad" else 2.5, ao_subir=subir)

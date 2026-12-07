@@ -168,6 +168,12 @@ def _passo_s(fora: Any) -> float:
     return max(5, int(50 / _razao(fora))) / 1000.0
 
 
+def _passos_de(fora: Any, tiques: int) -> int:
+    """Quantos passos do roteiro duram `tiques` tiques nominais: a fase de estado imóvel, que não
+    tem tique a contar, anda pelo relógio do roteiro (`_fase(..., pelo_passo=True)`)."""
+    return round(tiques * _nominal_s(1, fora) / _passo_s(fora))
+
+
 def _teto_da_fase_s(fora: Any, quantos: int) -> float:
     """O teto de uma fase de `quantos` tiques: `VEZES_O_NOMINAL` o nominal da fase."""
     proprio = getattr(fora, "teto_da_fase_s", None)
@@ -186,7 +192,9 @@ def _fase(fora: Any, nome: str, de: float, quantos: int, teto_s: float, *,
     """A fase `nome` acabou? Acaba quando junta `quantos` tiques em `[de, ate]`.
 
     `pelo_passo` conta os passos do roteiro em vez dos tiques: a janela parada não tem tique
-    (A-JANELA-QUE-NINGUEM-OLHA-PARA-01), e essa fase anda pelo relógio do roteiro."""
+    (A-JANELA-QUE-NINGUEM-OLHA-PARA-01), e a aba à vista com o estado imóvel só tem o do relógio
+    do tique lento (O-ESTADO-QUE-A-ABA-PEDE-01, parte D); essas fases andam pelo relógio do
+    roteiro."""
     agora = time.monotonic() if agora is None else agora
     fora.fases[nome] = quantos
     marcas = fora.passos if pelo_passo else [x.t for x in fora.ticks]
@@ -311,6 +319,7 @@ def _correr(publicado: pathlib.Path, pagina: str, n: int, roteiro: Any, *,
             ajuste(mp, hv)
         piloto = hv.Piloto(_args())
         fora.piloto = piloto
+        fora.relogio_s = float(hv.TIQUE_MS * hv.TIQUES_DO_TIQUE_LENTO) / 1000.0
         original_perguntar = piloto.ponte.perguntar
         no_tique = [False]
 
@@ -455,12 +464,14 @@ def _teto_da_espera_s(fora: Any = None) -> float:
 
 
 def _roteiro_esconde_e_volta(fora: Any, piloto: Any, _t: float) -> bool:
-    """40 tiques à vista, 40 escondida, 40 de volta — contados."""
+    """40 tiques nominais à vista, 40 passos escondida, 40 tiques nominais de volta, contados em
+    passos do roteiro: o estado imóvel não anda o tique."""
     marcos = fora.marcos
     quantos = TIQUES_POR_FASE
     teto = _teto_da_fase_s(fora, quantos)
     if "esconde" not in marcos:
-        if not _fase(fora, "à vista", fora.comeco, quantos, teto):
+        if not _fase(fora, "à vista", fora.comeco, _passos_de(fora, quantos), teto,
+                     pelo_passo=True):
             return True
         marcos["esconde"] = time.monotonic()
         piloto.tela.janela.hide()
@@ -481,7 +492,8 @@ def _roteiro_esconde_e_volta(fora: Any, piloto: Any, _t: float) -> bool:
         if piloto._escondida or "escondeu" not in marcos:
             return bool(time.monotonic() - marcos["mostra"] < _teto_da_espera_s(fora))
         marcos["voltou"] = time.monotonic()
-    return not _fase(fora, "de volta", _janela_escondida(fora)[1], quantos, teto)
+    return not _fase(fora, "de volta", _janela_escondida(fora)[1], _passos_de(fora, quantos),
+                     teto, pelo_passo=True)
 
 
 def _mostrar(fora: Any, piloto: Any) -> bool:
@@ -631,12 +643,18 @@ def _trocar_de_aba_nao_e_esconder(fora: Any) -> None:
 
 
 def _parada_pinta_so_as_cargas_inteiras(fora: Any) -> None:
+    """Com o estado imóvel, a fase à vista tem só os tiques do relógio do tique lento, cada um com
+    o da carga pronta que ele pediu (mais as gerações que a abertura ainda traz), e no máximo 5
+    pinturas. O relógio de `TIQUE_MS` daria dez vezes os do relógio."""
     _sem_fome(fora, "à vista")
-    antes = [x for x in fora.ticks if fora.comeco <= x.t < fora.marcos["esconde"]]
-    janela = antes[-TIQUES_POR_FASE:]
-    assert len(janela) == TIQUES_POR_FASE, (
-        f"{len(janela)} tiques à vista antes de esconder, e a fase junta "
-        f"{TIQUES_POR_FASE}")
+    de, ate = fora.comeco, fora.marcos["esconde"]
+    janela = [x for x in fora.ticks if de <= x.t < ate]
+    relogio_s = fora.relogio_s
+    teto = 2 * int((ate - de) / relogio_s) + 5
+    assert len(janela) <= teto, (
+        f"{len(janela)} tiques em {_virgula(ate - de)} s com o estado imóvel em {fora.pagina} "
+        f"({fora.n} controle(s)), e o relógio do tique é de {_virgula(relogio_s)} s: o tique "
+        "voltou a andar pelo relógio, e não pelo estado novo")
     pintaram = sum(1 for x in janela if x.pintou)
     assert pintaram <= 5, (
         f"{pintaram} pinturas em {len(janela)} tiques com o estado imóvel em "
@@ -672,7 +690,7 @@ def _a_aba_quieta_nao_e_muda(fora: Any) -> None:
     de_volta = _janela_escondida(fora)[1]
     depois = next((x.produtivos for x in reversed(fora.ticks) if x.t < de_volta), 0)
     fases = (("à vista", _entre(fora, fora.comeco, fora.marcos["esconde"]), antes),
-             ("de volta", _os_primeiros(fora, de_volta, TIQUES_POR_FASE), depois))
+             ("de volta", _entre(fora, de_volta, fora.drenando or fora.fim), depois))
     for nome, ticks, base in fases:
         for inicio, tamanho, volta, ultimo in _sequencias_no_ar(fora, ticks):
             onde_ = (f"{fora.pagina} ({fora.n} controle(s)), fase {nome}: {tamanho} tique(s) "

@@ -200,3 +200,66 @@ def test_resposta_igual_nao_anda_a_geracao() -> None:
     leitor._uma_leitura()
     assert leitor.ultimo()[2] == 3, "o pedido novo não esqueceu a resposta guardada"
     assert leitor.pedido() == {"saude": True}
+
+
+def test_o_visto_ha_s_que_envelhece_nao_anda_a_geracao() -> None:
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    def resposta(idade: float, par: list[int]) -> dict[str, Any]:
+        pad = {"uniq": "aa:bb:cc:00:00:01", "visto_ha_s": {"rumble": idade},
+               "rumble_no_fisico": par}
+        return {"rumble_ff": {"vpads": 1, "per_vpad": [pad]}}
+
+    respostas = [resposta(i / 10, [0, 0]) for i in range(10)] + [resposta(1.0, [9, 9])]
+    leitor = hv.LeitorDoEstado(lambda: respostas.pop(0), declarar_foco=lambda _a: None)
+    for _ in range(10):
+        leitor._uma_leitura()
+    assert leitor.ultimo()[2] == 1, "o visto_ha_s que só envelhece andou a geração"
+    assert leitor.ultimo()[0]["rumble_ff"]["per_vpad"][0]["visto_ha_s"] == {"rumble": 0.9}
+    leitor._uma_leitura()
+    assert leitor.ultimo()[2] == 2, "o que a janela lê mudou e a geração não andou"
+
+
+def test_o_tique_anda_pelo_evento_e_o_relogio_e_so_a_rede(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Parte D: cada geração nova avisa uma vez, a carga pronta pede o tique, e o relógio é o do
+    tique lento (5 s de mesa parada: 5 tiques, e não 50); os instrumentos que contam tiques seguem
+    a cada `TIQUE_MS`. MORDIDAS: o relógio em `TIQUE_MS`; o aviso só na primeira resposta; a carga
+    pronta que só pinta com a pintura esquecida; a aba viva que pede a carga sem estado novo."""
+    from tests.conftest import exigir_gi_real
+
+    exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
+    import argparse
+
+    from hefesto_dualsense4unix.interface import hefesto_vivo as hv
+
+    sem_conta = argparse.Namespace(prova_clique="", prova_no_aparelho=False,
+                                   prova_de_mockup=False, conta_mutacoes=0, conta_tamanho=0)
+    piloto = object.__new__(hv.Piloto)
+    piloto.args, piloto.pronto, piloto._tique_armado = sem_conta, True, False
+    agendados: list[int] = []
+    piloto._agendar_o_tique = lambda ms, _fn: agendados.append(ms)
+    hv._armar_o_tique(piloto)
+    assert [5000 // ms for ms in agendados] == [5], f"o relógio do tique a cada {agendados} ms"
+    piloto.args = argparse.Namespace(**{**vars(sem_conta), "conta_mutacoes": 3})
+    assert hv.ms_do_relogio_do_tique(piloto) == hv.TIQUE_MS
+
+    avisos: list[int] = []
+    respostas = [{"a": 1}] * 10 + [{"a": 2}]
+    leitor = hv.LeitorDoEstado(lambda: respostas.pop(0), declarar_foco=lambda _a: None,
+                               avisar=lambda: avisos.append(1))
+    for _ in range(11):
+        leitor._ler_e_avisar()
+    assert len(avisos) == 2, f"{len(avisos)} aviso(s) para duas gerações"
+
+    pedidos: list[int] = []
+    monkeypatch.setattr(hv, "_pedir_o_tique", lambda *_a, **_k: pedidos.append(1))
+    piloto._pintada = {}
+    hv.Piloto._a_carga_ficou_pronta(piloto)
+    assert pedidos == [1], "a carga pronta esperou o relógio para pintar"
+    piloto._carga_pedida_em = hv._agora(piloto)
+    assert not hv.a_carga_e_devida(piloto, False), (
+        "sem estado novo a carga se pede de novo: a carga pronta pede o tique, e o tique a carga")
+    assert hv.a_carga_e_devida(piloto, True)
