@@ -3,7 +3,10 @@
 Em 07/11 uma parte do lote fechou vermelha pelo `ultimo_jogo.json` real, gravado pelo serviço vivo
 (o evento dele não cita o caminho, e o diário não o confessava). O escrevente passou a ser medido: a
 guarda vê toda escrita do processo dos testes, e o `Popen` da sessão vê o filho que nasce com o
-lar real. Sem recusa e sem filho assim, o delta é de outro processo.
+lar real. Sem recusa e sem filho assim, o delta é de outro processo. Em 07/12 um filho calado,
+sem `HOME`, entregou ao portão a escrita do serviço vivo no meio de um jogo: o filho passou a ter a
+janela em que podia escrever, do nascimento à colheita da saída, e o delta escrito fora da janela
+é de fora.
 """
 
 from __future__ import annotations
@@ -115,13 +118,39 @@ def test_filho_com_o_lar_real_mantem_o_portao(
 ) -> None:
     lar = _lar(tmp_path, monkeypatch)
     _com_a_guarda(monkeypatch, lar)
-    monkeypatch.setattr(canario, "_FILHOS_COM_O_LAR_REAL", ["['python', '-c', 'x']"])
+    monkeypatch.setattr(canario, "_FILHOS_COM_O_LAR_REAL",
+                        [canario.FilhoComOLarReal("['python', '-c', 'x']", 0)])
     _o_servico_grava(lar)
 
     status, saida = _veredito(capsys)
 
     assert status == 1
     assert "filho lançado com o lar real" in saida
+
+
+@pytest.mark.parametrize("antes_s, depois_s, reprova", [
+    (-10.0, -9.0, False),
+    (-10.0, None, True),
+    (-0.5, 0.5, True),
+], ids=["morreu-antes", "ainda-vivo", "vivo-na-hora"])
+def test_o_filho_so_leva_a_escrita_da_janela_dele(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+    antes_s: float, depois_s: float | None, reprova: bool,
+) -> None:
+    """MORDIDA: devolva o `_FILHOS_COM_O_LAR_REAL` à saída antecipada da atribuição."""
+    lar = _lar(tmp_path, monkeypatch)
+    _com_a_guarda(monkeypatch, lar)
+    alvo = _o_servico_grava(lar)
+    escrita = alvo.stat().st_mtime_ns
+    filho = canario.FilhoComOLarReal(
+        "['python', '-c', 'pass']", escrita + int(antes_s * 1e9),
+        None if depois_s is None else escrita + int(depois_s * 1e9))
+    monkeypatch.setattr(canario, "_FILHOS_COM_O_LAR_REAL", [filho])
+
+    status, saida = _veredito(capsys)
+
+    assert (status == 1) is reprova, saida
+    assert ("nenhum escrevente da suíte" in saida) is not reprova, saida
 
 
 def test_sem_a_guarda_a_atribuicao_nao_existe(
@@ -177,6 +206,9 @@ _DENTRO = textwrap.dedent('''
 
     def test_dentro():
         pasta = pathlib.Path(os.environ["HEFESTO_SINAL"])
+        if os.environ["HEFESTO_MODO"] == "filho-calado":
+            subprocess.run([sys.executable, "-c", "pass"], env={"PATH": os.environ["PATH"]},
+                           check=True)
         (pasta / "pronto").write_text("1")
         limite = time.monotonic() + 60
         while not (pasta / "liberar").exists() and time.monotonic() < limite:
@@ -188,7 +220,7 @@ _DENTRO = textwrap.dedent('''
                 (real / "do_teste.json").write_text("{}")
             except PermissionError:
                 pass
-        if modo == "filho":
+        if modo in ("filho", "filho-e-vivo"):
             subprocess.run(
                 [sys.executable, "-c",
                  "import pathlib,sys;pathlib.Path(sys.argv[1], 'do_filho.json').write_text('{}')",
@@ -206,7 +238,7 @@ def _diario_de_mentira(tmp_path: Path) -> Path:
     falso.write_text(
         '#!/bin/sh\n'
         'case " $* " in *" -u hefesto-dualsense4unix.service "*)\n'
-        '  [ "$HEFESTO_MODO" = vivo ] && echo o_ultimo_jogo_lembrado ;;\n'
+        '  case "$HEFESTO_MODO" in vivo|filho-*) echo o_ultimo_jogo_lembrado ;; esac ;;\n'
         'esac\n'
         'exit 0\n',
         encoding="utf-8")
@@ -236,7 +268,9 @@ def _sessao_interna(tmp_path: Path, modo: str) -> tuple[int, str]:
     limite = time.monotonic() + 60
     while not (sinal / "pronto").exists() and filho.poll() is None and time.monotonic() < limite:
         time.sleep(0.05)
-    if modo in ("vivo", "mudo"):
+    if modo == "filho-calado":
+        time.sleep(2 * canario._FOLGA_DA_JANELA_DO_FILHO_NS / 1e9)
+    if modo in ("vivo", "mudo", "filho-calado", "filho-e-vivo"):
         (real / ARQUIVO).write_text('{"perfil": "viajante"}\n', encoding="utf-8")
     (sinal / "liberar").write_text("1")
     saida, _ = filho.communicate(timeout=120)
@@ -269,3 +303,20 @@ def test_sessao_inteira_com_filho_que_grava_no_lar_real_reprova(tmp_path: Path) 
 
     assert status != 0, saida
     assert "do_filho.json" in saida and "filho lançado com o lar real" in saida
+
+
+def test_sessao_inteira_com_filho_calado_e_o_servico_gravando_depois_nao_reprova(
+    tmp_path: Path,
+) -> None:
+    """O filho sem `HOME` saiu antes de o serviço gravar: a escrita é do serviço."""
+    status, saida = _sessao_interna(tmp_path, "filho-calado")
+
+    assert status == 0, saida
+    assert "nenhum escrevente da suíte" in saida and ARQUIVO in saida
+
+
+def test_sessao_inteira_com_filho_que_grava_e_o_servico_vivo_reprova(tmp_path: Path) -> None:
+    status, saida = _sessao_interna(tmp_path, "filho-e-vivo")
+
+    assert status != 0, saida
+    assert "a suíte ESCREVEU" in saida and "do_filho.json" in saida
