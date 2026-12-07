@@ -19,6 +19,7 @@ Uso:
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -52,6 +53,7 @@ APPID_NO_TESTE = re.compile(
     r"|rungameid/|jogo\ da\ steam\ |appid\w*[\"']?\s*[:=]\s*[\"']?|appid\s+"
     r"|steam(?:app|game)id[\"']?\s*[:=]\s*[\"']?|steam_compat_app_id[\"']?\s*[:=]\s*[\"']?)"
     r"(\d+)(?!\d)")
+NOME_DE_APPID = re.compile(r"(?i)app_?id")
 _REGEX_ENVOLTA = re.compile(r"(?:\.\*)?\((.*)\)(?:\.\*)?")
 _NAO_ALFANUMERICO = re.compile(r"[\W_]+")
 
@@ -94,6 +96,45 @@ def appid_ficticio(numero: str) -> bool:
 def appid_de_teste(numero: str) -> bool:
     valor = int(numero)
     return valor == 0 or valor >= APPID_FICTICIO.start or valor % 10 != 0
+
+
+def _parametros_de_appid(funcao: ast.FunctionDef | ast.AsyncFunctionDef) -> set[int]:
+    nomes = [p.arg for p in funcao.args.posonlyargs + funcao.args.args]
+    if nomes[:1] in (["self"], ["cls"]):
+        nomes = nomes[1:]
+    return {i for i, nome in enumerate(nomes) if NOME_DE_APPID.search(nome)}
+
+
+def appids_inteiros(texto: str) -> list[tuple[int, int]]:
+    """(linha, número) de todo inteiro literal que o código dá a um parâmetro de appid.
+
+    Conta a posição do parâmetro nas funções do próprio arquivo (`_manifesto(pasta, 30)`), o
+    argumento nomeado (`app_id=30`) e o valor padrão (`appid: int = 30`).
+    """
+    try:
+        arvore = ast.parse(texto)
+    except (SyntaxError, ValueError):
+        return []
+    posicoes: dict[str, set[int]] = {}
+    valores: list[ast.expr] = []
+    for no in ast.walk(arvore):
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            posicoes.setdefault(no.name, set()).update(_parametros_de_appid(no))
+            args = no.args
+            posicionais = args.posonlyargs + args.args
+            com_padrao = posicionais[len(posicionais) - len(args.defaults):]
+            pares = [*zip(com_padrao, args.defaults, strict=True),
+                     *zip(args.kwonlyargs, args.kw_defaults, strict=True)]
+            valores.extend(v for p, v in pares if v is not None and NOME_DE_APPID.search(p.arg))
+    for no in ast.walk(arvore):
+        if not isinstance(no, ast.Call):
+            continue
+        alvo = no.func
+        nome = alvo.id if isinstance(alvo, ast.Name) else getattr(alvo, "attr", None)
+        valores.extend(no.args[i] for i in posicoes.get(nome or "", ()) if i < len(no.args))
+        valores.extend(k.value for k in no.keywords if k.arg and NOME_DE_APPID.search(k.arg))
+    return sorted({(v.lineno, v.value) for v in valores
+                   if isinstance(v, ast.Constant) and type(v.value) is int})
 
 
 def nome_neutro(nome: str) -> bool:
