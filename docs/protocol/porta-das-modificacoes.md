@@ -1367,6 +1367,11 @@ estilo fica vazio. A chave ou o rótulo do catálogo, o gatilho fora da lista, a
 botões que um perfil não aceita, o repetido e o estilo só pela chave recusam o manifesto com a frase. O estilo do jogo
 em cena chega à extensão pelo tópico `jogo.estilo` (`ler:jogo.estilo`).
 
+A extensão que troca a chave de um estilo declara as de antes em `chaves_antigas` (até 8, na forma da chave, fora
+do catálogo e sem a própria; D-0612-O-ESTILO-TRAZIDO-GUARDA-AS-CHAVES-ANTIGAS): com a extensão instalada, o perfil que
+guarda uma chave antiga segue no estilo, e o `jogo.estilo` diz a chave de hoje. O arquivo do perfil não se
+reescreve; o `perfil.jogo` leva a chave que o arquivo guarda, e a extensão que o lê reconhece também as antigas.
+
 O campo `receitas_de_ambiente` traz as receitas de ambiente que só os jogos da extensão precisam, na forma de uma
 linha de `docs/data/receitas-de-ambiente.csv` (`id`, `sinais`, `variavel` `WINEDLLOVERRIDES`, `valor`, `peca` no
 próprio sinal ou ao lado do executável); valem só com a extensão ligada, com o id da extensão no id da receita

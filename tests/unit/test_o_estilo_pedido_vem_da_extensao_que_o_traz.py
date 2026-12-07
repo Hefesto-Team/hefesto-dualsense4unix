@@ -134,6 +134,10 @@ def test_o_manifesto_aceita_o_estilo_que_se_declara() -> None:
     ([{**DECLARADO, "botoes": {}}], "sem molde, omita o campo"),
     ([{**DECLARADO, "botoes": {"cross": "BTN_QUE_NAO_EXISTE"}}], "fora do que um perfil aceita"),
     ([DECLARADO, DECLARADO], "estilo repetido"),
+    ([{**DECLARADO, "chaves_antigas": ["fps"]}], "«fps» já é um estilo do Hefesto"),
+    ([{**DECLARADO, "chaves_antigas": [CHAVE]}], "a chave antiga é a própria chave"),
+    ([{**DECLARADO, "chaves_antigas": ["quieto", "quieto"]}], "chave antiga repetida"),
+    ([{**DECLARADO, "chaves_antigas": ["Quieto!"]}], "chave fora da forma"),
 ])
 def test_o_manifesto_recusa(tmp_path: Path, estilos: list[Any], frase: str) -> None:
     (tmp_path / "hefesto-mod.json").write_text(json.dumps({**BASE, "estilos": estilos}),
@@ -393,3 +397,31 @@ def test_o_estilo_trazido_sem_timbre_cala_o_timbre_e_o_outro_o_toca() -> None:
     with trazidos(DECLARADO, com_timbre):
         assert formas.timbre_do_rumble(CHAVE, formas.IMPACTO, classes.GOLPE) is None
         assert formas.timbre_do_rumble("calmo", formas.IMPACTO, classes.GOLPE) == "golpe:impacto"
+
+
+ANTIGA = "quieto"
+
+
+def test_o_perfil_com_a_chave_antiga_segue_no_estilo_que_a_declara(
+        lg: instalador.Lugares) -> None:
+    """D-0612-O-ESTILO-TRAZIDO-GUARDA-AS-CHAVES-ANTIGAS: o alias mora no manifesto da extensão."""
+    from hefesto_dualsense4unix.mods.porta import _estilo_do_catalogo
+
+    loader.save_profile(Profile(name=NOITE, match=MatchCriteria(window_class=["noite"]),
+                                estilo=ANTIGA), origem="régua")
+    _instalada(lg)
+    estilos_pedidos()
+    assert estilos_de_jogo.chave_do_catalogo(ANTIGA) == ANTIGA, "sem o alias, nada muda"
+    assert ANTIGA not in estilos_de_jogo.POR_CHAVE
+    assert _escolhido(_opcoes_do_estilo(NOITE)) == ["—"]
+    _instalada(lg, estilos=[{**DECLARADO, "chaves_antigas": [ANTIGA]}])
+    estilos_pedidos()
+    assert estilos_de_jogo.chave_do_catalogo(ANTIGA) == CHAVE
+    assert estilos_de_jogo.POR_CHAVE[ANTIGA] is estilos_de_jogo.POR_CHAVE[CHAVE]
+    assert _estilo_do_catalogo(ANTIGA) == CHAVE, "o jogo.estilo diz a chave de hoje"
+    assert _escolhido(_opcoes_do_estilo(NOITE)) == [ROTULO], "o perfil velho segue no estilo"
+    assert loader.load_profile(NOITE).estilo == ANTIGA, "o arquivo do perfil não se reescreve"
+    _desinstalada(lg)
+    estilos_pedidos()
+    assert ANTIGA not in estilos_de_jogo.POR_CHAVE
+    assert estilos_de_jogo.chave_do_catalogo(ANTIGA) == ANTIGA

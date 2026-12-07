@@ -946,6 +946,7 @@ class EstiloDeclarado(BaseModel):
     sem_timbre: bool = False
     pulso: bool = False
     botoes: dict[str, str] | None = None
+    chaves_antigas: list[str] = Field(default_factory=list, max_length=8)
 
     @field_validator("chave")
     @classmethod
@@ -956,6 +957,15 @@ class EstiloDeclarado(BaseModel):
             raise ValueError("estilos: chave fora da forma: minúsculas, dígitos, - e _, até 32")
         if valor in {e.chave for e in ESTILOS} or valor in SAIU_DO_CATALOGO:
             raise ValueError(f"estilos: «{valor}» já é um estilo do Hefesto")
+        return valor
+
+    @field_validator("chaves_antigas")
+    @classmethod
+    def _antigas_fora_do_catalogo(cls, valor: list[str]) -> list[str]:
+        for antiga in valor:
+            cls._chave_fora_do_catalogo(antiga)
+        if len(set(valor)) != len(valor):
+            raise ValueError("estilos: chave antiga repetida")
         return valor
 
     @field_validator("rotulo")
@@ -1003,6 +1013,8 @@ class EstiloDeclarado(BaseModel):
     def _quatro_cores_distintas(self) -> EstiloDeclarado:
         from hefesto_dualsense4unix.profiles.estilos_de_jogo import as_quatro
 
+        if self.chave in self.chaves_antigas:
+            raise ValueError("estilos: a chave antiga é a própria chave")
         as_quatro(self.estilo())
         return self
 
@@ -1011,7 +1023,8 @@ class EstiloDeclarado(BaseModel):
 
         return trazido(self.chave, self.rotulo, cor=self.cor, brilho=self.brilho,
                        gatilho=self.gatilho, vibracao=self.vibracao, porque=self.porque,
-                       sem_timbre=self.sem_timbre, pulso=self.pulso)
+                       sem_timbre=self.sem_timbre, pulso=self.pulso,
+                       chaves_antigas=tuple(self.chaves_antigas))
 
     def molde(self) -> Any:
         from hefesto_dualsense4unix.profiles.loader import MoldeDePerfil
@@ -1305,8 +1318,8 @@ class Manifesto(BaseModel):
     @field_validator("estilos")
     @classmethod
     def _estilos_sem_repetir(cls, valor: list[EstiloDeclarado]) -> list[EstiloDeclarado]:
-        if len({e.chave for e in valor}) != len(valor) or len({e.rotulo for e in valor}) != len(
-                valor):
+        chaves = [c for e in valor for c in (e.chave, *e.chaves_antigas)]
+        if len(set(chaves)) != len(chaves) or len({e.rotulo for e in valor}) != len(valor):
             raise ValueError("estilos: estilo repetido")
         return valor
 

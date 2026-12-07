@@ -206,6 +206,7 @@ class Estilo:
     dica_na_lista: str = ""
     sem_timbre: bool = False
     pulso: bool = False
+    chaves_antigas: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.r2 is not None and self.r2.modo != self.gatilho:
@@ -305,8 +306,10 @@ POR_CHAVE.update({velha: POR_CHAVE[nova] for velha, nova in SAIU_DO_CATALOGO.ite
 
 
 def chave_do_catalogo(chave: object) -> object:
-    """A chave de hoje do estilo: a que saiu do catálogo vira a do estilo que a recebeu."""
-    return SAIU_DO_CATALOGO.get(chave, chave) if isinstance(chave, str) else chave
+    """A chave de hoje do estilo: a que saiu do catálogo ou a antiga de um trazido vira a nova."""
+    if not isinstance(chave, str):
+        return chave
+    return SAIU_DO_CATALOGO.get(chave) or ANTIGAS_DOS_TRAZIDOS.get(chave, chave)
 
 
 def numeros_do_lado(estilo: Estilo, lado: Lado) -> dict[str, int]:
@@ -336,26 +339,35 @@ SEM_COR = SEM_OPINIAO
 GATILHOS_DO_CATALOGO: frozenset[str] = frozenset(e.gatilho for e in ESTILOS if e.gatilho)
 
 TRAZIDOS: dict[str, Estilo] = {}
+ANTIGAS_DOS_TRAZIDOS: dict[str, str] = {}
 
 
 def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: str = "Off",
             vibracao: str = "balanceado", porque: str = "", sem_timbre: bool = False,
-            pulso: bool = False) -> Estilo:
+            pulso: bool = False, chaves_antigas: tuple[str, ...] = ()) -> Estilo:
     """O estilo que o manifesto de uma extensão declara; aparece só pedido pela extensão ligada."""
     return Estilo(chave, rotulo, gatilho, vibracao, cor, brilho, porque, Receita(),
-                  so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso)
+                  so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso,
+                  chaves_antigas=chaves_antigas)
 
 
 def trazer(estilos: Iterable[Estilo]) -> None:
-    """Os estilos das extensões instaladas entram no catálogo no lugar dos de antes."""
+    """Os estilos das extensões instaladas, com as chaves antigas, entram no lugar dos de antes."""
     for velho in TRAZIDOS.values():
         POR_CHAVE.pop(velho.chave, None)
         POR_ROTULO.pop(velho.rotulo, None)
+    for antiga in ANTIGAS_DOS_TRAZIDOS:
+        POR_CHAVE.pop(antiga, None)
     TRAZIDOS.clear()
+    ANTIGAS_DOS_TRAZIDOS.clear()
     for e in estilos:
         if e.chave in POR_CHAVE or e.rotulo in POR_ROTULO:
             continue
         TRAZIDOS[e.chave] = POR_CHAVE[e.chave] = POR_ROTULO[e.rotulo] = e
+        for antiga in e.chaves_antigas:
+            if antiga not in POR_CHAVE:
+                ANTIGAS_DOS_TRAZIDOS[antiga] = e.chave
+                POR_CHAVE[antiga] = e
 
 
 def estilos_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
