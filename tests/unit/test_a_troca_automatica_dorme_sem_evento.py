@@ -44,6 +44,10 @@ from hefesto_dualsense4unix.utils.escrita_inteira import esperar_a_fila
 TETO_S = 0.3
 """O aviso acorda em ms; o teto folga para a máquina carregada, longe dos 2 s da sondagem e dos
 30 s da rede."""
+TETO_DO_AVISO_S = 1.5
+"""O aviso do disco faz a volta inteira (o fio da troca lê a pasta, a escolha e a biblioteca):
+com 8 laços no mesmo núcleo a volta leva 0,75 s de parede (06/12/2026). Sem o aviso nada lê
+antes dos 30 s da rede, e o relógio mais perto é o dos 2 s da sondagem: o teto fica abaixo dele."""
 
 
 class _Despertar:
@@ -214,16 +218,18 @@ async def test_o_perfil_gravado_e_a_escolha_acordam_sem_evento_de_janela(
         assert len(leituras) == 1
         save_profile(Profile(name="quake", match=MatchCriteria(window_class=["Quake"]),
                              priority=10))
-        gasto = await _ate(lambda: sw._current_profile == "quake", 1.0)
-        assert sw._current_profile == "quake" and gasto < TETO_S, f"{gasto * 1000:.0f} ms"
+        gasto = await _ate(lambda: sw._current_profile == "quake", 2 * TETO_DO_AVISO_S)
+        assert sw._current_profile == "quake" and gasto < TETO_DO_AVISO_S, (
+            f"{gasto * 1000:.0f} ms")
         antes = len(leituras)
         session.save_last_profile("pessoal")
-        gasto = await _ate(lambda: len(leituras) > antes, 1.0)
-        assert len(leituras) > antes and gasto < TETO_S, "a escolha gravada não acordou"
+        gasto = await _ate(lambda: len(leituras) > antes, 2 * TETO_DO_AVISO_S)
+        assert len(leituras) > antes and gasto < TETO_DO_AVISO_S, "a escolha gravada não acordou"
         antes = len(leituras)
         jd._mexeu()
-        gasto = await _ate(lambda: len(leituras) > antes, 1.0)
-        assert len(leituras) > antes and gasto < TETO_S, "a biblioteca que mudou não acordou"
+        gasto = await _ate(lambda: len(leituras) > antes, 2 * TETO_DO_AVISO_S)
+        assert len(leituras) > antes and gasto < TETO_DO_AVISO_S, (
+            "a biblioteca que mudou não acordou")
         await _parar(sw)
     finally:
         loop.remove_reader(dono.descritor)
