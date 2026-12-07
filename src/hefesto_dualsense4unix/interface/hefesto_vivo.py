@@ -2048,7 +2048,7 @@ def _o_que_muda_a_geracao(st: Any) -> Any:
     """A resposta sem o que só envelhece e a janela não lê: o `visto_ha_s` de cada vpad."""
     ff = st.get("rumble_ff") if isinstance(st, dict) else None
     pads = ff.get("per_vpad") if isinstance(ff, dict) else None
-    if not isinstance(pads, list):
+    if not isinstance(ff, dict) or not isinstance(pads, list):
         return st
     pads = [{k: v for k, v in p.items() if k not in SO_ENVELHECEM} if isinstance(p, dict) else p
             for p in pads]
@@ -2056,13 +2056,8 @@ def _o_que_muda_a_geracao(st: Any) -> Any:
 
 
 class LeitorDoEstado:
-    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01.
-
-    O tique pega a última resposta do escaninho e nunca espera. A folga conta respostas, não
-    tiques: `_geracao` anda uma vez por resposta diferente, e cada geração nova chama o `avisar`
-    (o tique anda pelo evento). A cadência é a da aba (`definir_intervalo`); parada, a janela não
-    lê (`pausar`). A história mora em docs/research/o-porque-dos-modulos.md.
-    """
+    """O `state_full` lido num fio próprio, fora do laço do GTK — A-TELA-QUE-TRAVA-01: cada resposta
+    diferente anda `_geracao` e chama o `avisar`; a cadência é a da aba, e parada não lê."""
 
     def __init__(
         self,
@@ -4437,17 +4432,15 @@ def _armar_o_tique(piloto: Any) -> None:
 
 
 def ms_do_relogio_do_tique(piloto: Any) -> int:
-    """O relógio do tique é a rede do tique lento: o tique anda pelo evento (a geração nova, a
-    carga pronta, o gesto). Só os instrumentos que contam tiques andam a cada `TIQUE_MS`."""
+    """O relógio do tique é a rede do tique lento; os instrumentos que contam tiques, `TIQUE_MS`."""
     args = getattr(piloto, "args", None)
-    conta = (_em_modo_de_prova(args) or getattr(args, "conta_mutacoes", 0)
-             or getattr(args, "conta_tamanho", 0))
+    conta = (_em_modo_de_prova(args) or bool(getattr(args, "conta_mutacoes", 0))
+             or bool(getattr(args, "conta_tamanho", 0)))
     return TIQUE_MS if conta else TIQUE_MS * TIQUES_DO_TIQUE_LENTO
 
 
 def _pedir_o_tique(piloto: Any, *, montar: bool = False) -> None:
-    """Um tique no laço do GTK, de qualquer fio; o pedido que chega com outro na fila não soma.
-    `montar` pede a carga nova (o gesto que voltou)."""
+    """Um tique no laço do GTK, de qualquer fio, sem somar; `montar` pede a carga nova."""
     if montar:
         piloto._montagem_devida = True
     if getattr(piloto, "_tique_pedido", False):
