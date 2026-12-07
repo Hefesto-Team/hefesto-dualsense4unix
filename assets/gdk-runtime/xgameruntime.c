@@ -124,6 +124,7 @@ typedef struct async_state {
     void *payload;
     char name[48];
     XAsyncBlock prov;              /* a cópia que o provedor recebe, com .queue resolvida */
+    XAsyncProviderData pdata;      /* o mesmo ponteiro em toda chamada do provedor, vivo até o fim (o XSAPI o guarda) */
     queue_obj *queue;              /* a fila resolvida no begin */
     queue_obj *held[QUEUE_HELD];   /* as filas do caminho, com o término suspenso */
     int nheld;
@@ -656,8 +657,6 @@ static void cleanup_state(async_state *st)
 {
     XAsyncProvider provider;
     XAsyncBlock *block;
-    void *context;
-    XAsyncProviderData data;
 
     if (!st) return;
     EnterCriticalSection(&g_lock);
@@ -665,19 +664,13 @@ static void cleanup_state(async_state *st)
     st->cleaned = 1;
     provider = st->provider;
     block = st->block;
-    context = st->context;
     if (block) {
         if (st->complete) state_mark_done(block, st->result, st->required);
         else state_unbind(block);
     }
     LeaveCriticalSection(&g_lock);
 
-    if (provider) {
-        memset(&data, 0, sizeof(data));
-        data.async = &st->prov;
-        data.context = context;
-        provider(OP_CLEANUP, &data);
-    }
+    if (provider) provider(OP_CLEANUP, &st->pdata);
     queue_release(st);
     /* Dentro do callback de conclusão (que costuma chamar o GetResult), quem libera é o
      * run_completion, depois que o callback volta. */
@@ -688,12 +681,8 @@ static void cleanup_state(async_state *st)
 
 static void run_dowork(async_state *st)
 {
-    XAsyncProviderData data;
     if (!st || st->cleaned || st->canceled || st->complete || !st->provider) return;
-    memset(&data, 0, sizeof(data));
-    data.async = &st->prov;
-    data.context = st->context;
-    st->provider(OP_DOWORK, &data);
+    st->provider(OP_DOWORK, &st->pdata);
 }
 
 static void run_completion(async_state *st)
@@ -949,7 +938,6 @@ static HRESULT async_begin(XAsyncBlock *async, void *context, const void *identi
 {
     async_state *st;
     queue_obj *q;
-    XAsyncProviderData data;
     HRESULT hr;
     if (!async || !provider || !g_lock_ready) return E_INVALIDARG_;
     if (state_of(async)) return E_INVALIDARG_;
@@ -982,10 +970,9 @@ static HRESULT async_begin(XAsyncBlock *async, void *context, const void *identi
     st->prov.queue = q;
     state_bind(async, st);
     state_bind(&st->prov, st);
-    memset(&data, 0, sizeof(data));
-    data.async = &st->prov;
-    data.context = context;
-    hr = provider(OP_BEGIN, &data);
+    st->pdata.async = &st->prov;
+    st->pdata.context = context;
+    hr = provider(OP_BEGIN, &st->pdata);
     if (FAILED(hr)) {
         xlog("begin failed %s %08lX", st->name, (unsigned long)hr);
         cleanup_state(st);
@@ -1061,16 +1048,10 @@ static HRESULT WINAPI thr_GetResultSize(void *self, XAsyncBlock *async, SIZE_T *
 static void WINAPI thr_Cancel(void *self, XAsyncBlock *async)
 {
     async_state *st = state_of(async);
-    XAsyncProviderData data;
     (void)self;
     if (!st || st->cleaned || st->complete) return;
     st->canceled = 1;
-    if (st->provider) {
-        memset(&data, 0, sizeof(data));
-        data.async = &st->prov;
-        data.context = st->context;
-        st->provider(OP_CANCEL, &data);
-    }
+    if (st->provider) st->provider(OP_CANCEL, &st->pdata);
     complete_async(&st->prov, E_ABORT_, 0);
 }
 
@@ -1115,19 +1096,15 @@ static HRESULT WINAPI thr_GetResult(void *self, XAsyncBlock *async, const void *
                                     SIZE_T bufferSize, void *buffer, SIZE_T *bufferUsed)
 {
     async_state *st = state_of(async);
-    XAsyncProviderData data;
     HRESULT hr;
     (void)self;
     if (!st) return E_INVALIDARG_;
     if (!st->complete) return E_PENDING_;
     if (identity && st->identity && identity != st->identity) return E_INVALIDARG_;
     if (bufferSize < st->required) return E_INSUFFICIENT_;
-    memset(&data, 0, sizeof(data));
-    data.async = &st->prov;
-    data.bufferSize = bufferSize;
-    data.buffer = buffer;
-    data.context = st->context;
-    hr = st->provider ? st->provider(OP_GETRESULT, &data) : S_OK;
+    st->pdata.bufferSize = bufferSize;
+    st->pdata.buffer = buffer;
+    hr = st->provider ? st->provider(OP_GETRESULT, &st->pdata) : S_OK;
     if (bufferUsed) *bufferUsed = st->required;
     cleanup_state(st);
     return hr;

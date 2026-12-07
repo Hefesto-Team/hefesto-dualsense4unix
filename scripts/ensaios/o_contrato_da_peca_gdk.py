@@ -1,26 +1,18 @@
 #!/usr/bin/env python3
 """O contrato da peça GDK: a sonda roda num prefixo de teste e cada prova vira uma linha JSON.
 
-Compila a peça e a sonda (`assets/gdk-runtime/construir.sh`), põe uma DLL forjada ao lado do
-exe da sonda, como a do usuário fica ao lado do exe do jogo, e roda a sonda com a receita do
-Hefesto (`xgameruntime=b` e o `WINEDLLPATH` na pasta da peça). Julga as seis provas:
-
-- `peca_carregada`: o processo carregou a peça (marca builtin no 0x40 e a exportação de identidade),
-  não a forjada;
-- `fila_nula`: o `XAsyncBegin` de fila nula entrega ao provedor uma cópia com a fila do processo;
-- `sem_fila_do_processo`: depois do `SetCurrentProcessTaskQueue(NULL)`, 0x800701AB sem provedor;
-- `duplicate_close`: cem pares num composto, e o `CreateComposite` sobre ele dá S_OK;
-- `composto_de_composto`: o trabalho e a conclusão andam;
-- `terminate_espera`: o `XTaskQueueTerminate(wait)` volta só depois da conclusão.
-
-`--mordida` quebra a cura numa cópia do fonte (nunca no repo) e confere que a prova reprova.
-O prefixo é sempre de teste, fora do HOME: nunca o do jogo, nunca o `~/.wine`. Nada abre janela.
+Compila a peça e a sonda (`assets/gdk-runtime/construir.sh`), põe uma DLL forjada ao lado do exe da
+sonda, como a do usuário fica ao lado do exe do jogo, e roda a sonda com a receita do Hefesto
+(`xgameruntime=b` e o `WINEDLLPATH` na pasta da peça). Julga as `PROVAS`; o que cada prova mede está
+no comentário da função em `sonda-gdk.c`. `--mordida` quebra a cura numa cópia do fonte (nunca no repo) e
+confere que a prova reprova. O prefixo é sempre de teste, fora do HOME. Nada abre janela.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -30,7 +22,17 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "assets" / "gdk-runtime"
-WINE_PADRAO = Path.home() / ".steam/steam/compatibilitytools.d/GE-Proton11-7-x86_64/files/bin/wine"
+
+
+def _wine_padrao() -> Path:
+    """O wine do GE-Proton mais novo da Steam; sem nenhum, um caminho que não existe."""
+    pasta = Path.home() / ".steam/steam/compatibilitytools.d"
+    achados = sorted(pasta.glob("GE-Proton*/files/bin/wine"),
+                     key=lambda w: [int(n) for n in re.findall(r"\d+", w.parents[2].name)])
+    return achados[-1] if achados else pasta / "GE-Proton/files/bin/wine"
+
+
+WINE_PADRAO = _wine_padrao()
 
 PROVAS = (
     "peca_carregada",
@@ -39,13 +41,14 @@ PROVAS = (
     "duplicate_close",
     "composto_de_composto",
     "terminate_espera",
+    "dados_do_provedor_vivem",
 )
 
 MORDIDAS: dict[str, tuple[str, str, str, str]] = {
     "V1": (
         "xgameruntime.c",
-        "    data.async = &st->prov;\n    data.context = context;\n    hr = provider(OP_BEGIN, &data);",
-        "    data.async = async;\n    data.context = context;\n    hr = provider(OP_BEGIN, &data);",
+        "    st->pdata.async = &st->prov;\n    st->pdata.context = context;\n    hr = provider(OP_BEGIN, &st->pdata);",
+        "    st->pdata.async = async;\n    st->pdata.context = context;\n    hr = provider(OP_BEGIN, &st->pdata);",
         "fila_nula",
     ),
     "V2": (
@@ -59,6 +62,12 @@ MORDIDAS: dict[str, tuple[str, str, str, str]] = {
         'marcar "$saida/xgameruntime.dll"\n',
         ": sem marca\n",
         "peca_carregada",
+    ),
+    "provedor": (
+        "xgameruntime.c",
+        "    st->provider(OP_DOWORK, &st->pdata);",
+        "    { XAsyncProviderData d = st->pdata; st->provider(OP_DOWORK, &d); }",
+        "dados_do_provedor_vivem",
     ),
     "dllpath": ("", "", "", "peca_carregada"),
 }

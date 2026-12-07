@@ -1,10 +1,11 @@
 """A peça GDK do Hefesto cumpre o contrato do XAsync, e todo jogo GDK a recebe pelo sinal.
 
 O contrato em si (fila nula, sem fila do processo, Duplicate/Close, composto de composto,
-Terminate que espera, a peça certa carregada) se prova no Wine pelo ensaio
-`scripts/ensaios/o_contrato_da_peca_gdk.py`, que precisa do mingw e de um Proton. Aqui fica o que a
-suíte alcança sem eles: o pino, a marca builtin, o juiz do ensaio, as mordidas que medem um trecho
-que existe no fonte, e as três pontas (install, wrapper, tabela) concordando na mesma pasta.
+Terminate que espera, os dados do provedor vivos até o fim, a peça certa carregada) se prova no Wine
+pelo ensaio `scripts/ensaios/o_contrato_da_peca_gdk.py`, que precisa do mingw e de um Proton; com os
+dois na máquina, a suíte roda o ensaio e a mordida dos dados do provedor. Sem eles fica o pino, a
+marca builtin, o juiz do ensaio, as mordidas que medem um trecho que existe no fonte, e as três
+pontas (install, wrapper, tabela) concordando na mesma pasta.
 """
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from types import ModuleType
 
@@ -182,3 +185,45 @@ def test_o_fonte_de_hoje_compila_no_binario_do_pino(tmp_path: Path) -> None:
     assert feito.returncode == 0, feito.stderr
     dll = (tmp_path / "saida" / "xgameruntime.dll").read_bytes()
     assert dll[0x40:0x51] == b"Wine builtin DLL\0"
+
+
+_WINE = _ensaio().WINE_PADRAO
+
+_precisa_do_wine = pytest.mark.skipif(
+    shutil.which(_CC) is None or not _WINE.exists(),
+    reason="sem o mingw-w64 no PATH ou sem um GE-Proton na Steam",
+)
+
+
+@pytest.fixture(scope="module")
+def _prefixo_do_ensaio() -> Iterator[Path]:
+    ensaio = _ensaio()
+    raiz = Path(tempfile.mkdtemp(prefix="gdkcontrato-", dir="/tmp"))
+    try:
+        yield ensaio.prefixo_seguro(raiz / "pfx")
+    finally:
+        env = ensaio.ambiente_wine(raiz / "pfx")
+        subprocess.run([str(_WINE.with_name("wineserver")), "-k"], env=env, check=False,
+                       timeout=60, capture_output=True)
+        shutil.rmtree(raiz, ignore_errors=True)
+
+
+@_precisa_do_wine
+def test_o_ensaio_do_contrato_passa_no_wine(
+    _prefixo_do_ensaio: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    feito = _ensaio().main(["--wine", str(_WINE), "--prefixo", str(_prefixo_do_ensaio)])
+    saida = capsys.readouterr().out
+    assert feito == 0, saida
+    assert "PASSA  dados_do_provedor_vivem" in saida, saida
+
+
+@_precisa_do_wine
+def test_os_dados_do_provedor_na_pilha_derrubam_a_prova(
+    _prefixo_do_ensaio: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """O XSAPI dá o XAsyncProviderData ao término; na pilha, o Dungeons II caía ao sair."""
+    feito = _ensaio().main(["--wine", str(_WINE), "--prefixo", str(_prefixo_do_ensaio),
+                            "--mordida", "provedor"])
+    saida = capsys.readouterr().out
+    assert feito == 0, f"com os dados do provedor na pilha a prova devia reprovar:\n{saida}"
