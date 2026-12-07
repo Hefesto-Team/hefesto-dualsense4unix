@@ -3,6 +3,7 @@
  * Roda num prefixo de teste, sem jogo; quem julga é scripts/ensaios/o_contrato_da_peca_gdk.py. */
 
 #define WIN32_LEAN_AND_MEAN
+#define _WIN32_WINNT 0x0602
 #include <windows.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -255,7 +256,88 @@ static void prova_terminate_espera(void)
     if (q) VT(Close_t, 17)(g_self, q);
 }
 
-/* 6. O módulo carregado é a peça do Hefesto (marca builtin no 0x40 e a exportação de identidade),
+/* 6. O XAsyncProviderData vive a operação inteira, como o state->providerData do AsyncLib.cpp: o
+ * XSAPI (GlobalState::CleanupAsync) o entrega como contexto de um XTaskQueueTerminate no DoWork, e o
+ * callback de término, que roda depois, lê data->context e data->async. É o mesmo ponteiro no Begin,
+ * no DoWork e no Cleanup, e não mora na pilha de quem chamou o provedor. */
+static int g_marca_do_contexto;
+static const XAsyncProviderData *volatile g_pd_begin, *volatile g_pd_dowork, *volatile g_pd_cleanup;
+static XAsyncBlock *volatile g_pd_bloco;
+static queue_obj *volatile g_pd_alvo;
+static volatile LONG g_pd_na_pilha, g_pd_term_ok, g_pd_term_rodou, g_pd_limpo;
+static volatile HRESULT g_pd_terminate = E_FAIL;
+
+static int na_pilha(const void *p)
+{
+    ULONG_PTR baixo, alto;
+    GetCurrentThreadStackLimits(&baixo, &alto);
+    return (ULONG_PTR)p >= baixo && (ULONG_PTR)p < alto;
+}
+
+static void __stdcall ao_terminar_com_os_dados(void *ctx)
+{
+    const XAsyncProviderData *data = ctx;
+    InterlockedExchange(&g_pd_term_ok, data == g_pd_dowork && data->context == &g_marca_do_contexto &&
+                                       data->async == g_pd_bloco);
+    InterlockedExchange(&g_pd_term_rodou, 1);
+    VT(Complete_t, 10)(g_self, g_pd_bloco, S_OK, 0);
+}
+
+static HRESULT __stdcall provedor_que_guarda_os_dados(UINT32 op, const XAsyncProviderData *data)
+{
+    if (na_pilha(data)) InterlockedExchange(&g_pd_na_pilha, 1);
+    if (op == OP_BEGIN) {
+        g_pd_begin = data;
+        g_pd_bloco = data->async;
+        return VT(Schedule_t, 9)(g_self, data->async, 0);
+    }
+    if (op == OP_DOWORK) {
+        g_pd_dowork = data;
+        g_pd_terminate = VT(Terminate_t, 22)(g_self, g_pd_alvo, FALSE, (void *)data, ao_terminar_com_os_dados);
+        return E_PENDING;
+    }
+    if (op == OP_CLEANUP) {
+        g_pd_cleanup = data;
+        InterlockedExchange(&g_pd_limpo, 1);
+    }
+    return S_OK;
+}
+
+static void prova_dados_do_provedor_vivem(void)
+{
+    queue_obj *alvo = NULL, *q = NULL;
+    XAsyncBlock voo, b;
+    HRESULT hv = E_FAIL, hb = E_FAIL;
+    int mesmo, limpo;
+    VT(QueueCreate_t, 12)(g_self, MODE_THREADPOOL, MODE_THREADPOOL, &alvo);
+    VT(QueueCreate_t, 12)(g_self, MODE_THREADPOOL, MODE_THREADPOOL, &q);
+    g_pd_alvo = alvo;
+    memset(&voo, 0, sizeof voo);
+    voo.queue = alvo;
+    g_work_ms = 300;
+    if (alvo) hv = VT(Begin_t, 7)(g_self, &voo, NULL, NULL, "sonda.em_voo", provedor);
+    Sleep(20);
+    memset(&b, 0, sizeof b);
+    b.queue = q;
+    b.callback = ao_concluir;
+    if (q && SUCCEEDED(hv))
+        hb = VT(Begin_t, 7)(g_self, &b, &g_marca_do_contexto, NULL, "sonda.dados", provedor_que_guarda_os_dados);
+    limpo = SUCCEEDED(hb) && espera(&g_pd_limpo, 5000);
+    VT(GetStatus_t, 3)(g_self, &voo, TRUE);
+    g_work_ms = 0;
+    mesmo = g_pd_begin && g_pd_begin == g_pd_dowork && g_pd_dowork == g_pd_cleanup;
+    provas_linha("dados_do_provedor_vivem",
+                 limpo && mesmo && !g_pd_na_pilha && g_pd_term_rodou && g_pd_term_ok && g_pd_terminate == S_OK,
+                 "\"begin\": \"0x%08lX\", \"mesmo_ponteiro\": %s, \"na_pilha\": %s, \"termino_rodou\": %s, "
+                 "\"termino_leu_os_dados\": %s, \"cleanup\": %s, \"ponteiros\": [\"%p\", \"%p\", \"%p\"]",
+                 (unsigned long)hb, mesmo ? "true" : "false", g_pd_na_pilha ? "true" : "false",
+                 g_pd_term_rodou ? "true" : "false", g_pd_term_ok ? "true" : "false", limpo ? "true" : "false",
+                 (void *)g_pd_begin, (void *)g_pd_dowork, (void *)g_pd_cleanup);
+    if (q) VT(Close_t, 17)(g_self, q);
+    if (alvo) VT(Close_t, 17)(g_self, alvo);
+}
+
+/* 7. O módulo carregado é a peça do Hefesto (marca builtin no 0x40 e a exportação de identidade),
  * mesmo com uma DLL forjada ao lado do exe. O GetModuleFileName do builtin aponta para a pasta do
  * app, então ele vai junto só como informação. */
 static void prova_peca_carregada(HMODULE mod)
@@ -304,6 +386,7 @@ int main(void)
     prova_duplicate_close();
     prova_composto_de_composto();
     prova_terminate_espera();
+    prova_dados_do_provedor_vivem();
     printf("{\"fim\": true}\n");
     fflush(stdout);
     return 0;

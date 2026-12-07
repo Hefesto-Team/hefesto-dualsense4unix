@@ -14,10 +14,10 @@
 # entra na lista.
 name=peca-gdk-1
 url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/xgameruntime.dll
-sha256=9b11967ae3e522ea3da942aa0853eac405c8ad806efe752124a7a05f03365f96
-sha256_anteriores=
+sha256=14cc807366d41d19f7800cf1a56c497cd03fc0bdcffe89852ce1bedc08924501
+sha256_anteriores=9b11967ae3e522ea3da942aa0853eac405c8ad806efe752124a7a05f03365f96
 sonda_url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/sonda-gdk.exe
-sonda_sha256=728d4f23359af74d820acb0dbde03f2c4f1e4913400ea144e1873a9a7ccde724
+sonda_sha256=09167bd0295c6b045b8ce41548139319e95f0f4b7fe6424549dd8e59305ff117
 gameinput_url=https://github.com/Hefesto-Team/hefesto-dualsense4unix/releases/download/v{versao}/gameinput.dll
 gameinput_sha256=c3abaaa008b7f36d95e8688f4a392301c2c084c5a3ace6e29ed84f56951a3a4d
 gameinput_sha256_anteriores=1e81d25a4cb55c86610b690ba721f7edd1a15cc219d126a73601f841aaf1f76b
