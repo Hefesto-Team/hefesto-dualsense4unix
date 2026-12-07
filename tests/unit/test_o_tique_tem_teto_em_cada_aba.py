@@ -77,7 +77,7 @@ def _trabalho_de_referencia() -> float:
 
 
 def _medir_as_dez(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[float]]:
-    """O piloto oculto passa pelas abas do produto e anota a CPU de cada tique."""
+    """O piloto oculto passa pelas abas e anota a CPU de cada tique, no relógio da medida."""
     gtk = _gtk()
     from gi.repository import GLib
 
@@ -88,6 +88,7 @@ def _medir_as_dez(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[float]]:
 
     estado = _Estado(4)
     _na_cadencia(monkeypatch, hv, CADENCIA_DA_MEDIDA_MS)
+    monkeypatch.setattr(hv, "ms_do_relogio_do_tique", lambda _piloto: hv.TIQUE_MS)
     monkeypatch.setattr(hv.mesa_viva, "estado_do_daemon", estado)
     monkeypatch.setattr(hv, "ponte", _PonteDeMentira())
     monkeypatch.setattr(audio_saida, "rodar_leitura", lambda _argv: "")
