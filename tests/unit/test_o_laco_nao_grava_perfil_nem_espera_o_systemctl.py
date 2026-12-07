@@ -43,7 +43,9 @@ from hefesto_dualsense4unix.profiles.schema import (
 
 DORME_S = 0.8
 TETO_TIQUE_S = 0.05
-TETO_IPC_S = 0.4
+TETO_IPC_S = DORME_S * 0.75
+"""A resposta que espera o disco leva ao menos ``DORME_S``, e a carga da máquina só soma; o teto
+folga para a máquina carregada (0,48 s medidos num lote, 06/12/2026) abaixo desse piso."""
 APPID = 9931101
 JOGO = "Jogo da Régua do Laço"
 _P1 = "aa:bb:cc:00:00:01"
