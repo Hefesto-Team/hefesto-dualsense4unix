@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -64,12 +65,13 @@ def dono_armado(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_o_leitor_lento_nao_para_o_relogio_de_60_hz(dono_armado: None) -> None:
-    """Leitor de 200 ms, 40 perfis e um relógio a 60 Hz no mesmo laço: nenhum quadro passa de 40 ms.
+    """Leitor de 200 ms, 40 perfis e um relógio a 60 Hz no mesmo laço: nenhum quadro gasta 40 ms.
 
-    Os perfis entram frios: a primeira leitura decodifica os 40, e também anda fora do laço.
-    A ativação do perfil da janela segue no laço; é aquecida antes, porque no serviço os
-    módulos que a primeira ativação importa (o backend, a identidade) já estão carregados, e a
-    importação fria de um processo de teste não é o custo do serviço.
+    Os perfis entram frios: a primeira leitura decodifica os 40, também fora do laço. A ativação
+    do perfil da janela segue no laço e é aquecida antes (a importação fria não é o serviço).
+    O gasto conta pelo relógio do fio do laço (``thread_time``): na máquina carregada a parede
+    cresce com a espera na fila do núcleo (56 ms com 16 laços no núcleo, 06/12/2026). O leitor
+    que dorme conta pelo fio em que roda; a parede fica como teto contra a espera presa.
     """
     _quarenta_perfis_parados()
     aquecer = AutoSwitcher(manager=_gerente(), window_reader=lambda: dict(JANELA), debounce_sec=0.0)
@@ -78,30 +80,37 @@ def test_o_leitor_lento_nao_para_o_relogio_de_60_hz(dono_armado: None) -> None:
     assert aquecer._current_profile == "jogo07"
     loader._PERFIS_PELA_ASSINATURA.esquecer()
 
+    fios_do_leitor: list[int] = []
+
     def leitor_lento() -> dict[str, Any]:
+        fios_do_leitor.append(threading.get_ident())
         time.sleep(0.2)
         return dict(JANELA)
 
     sw = AutoSwitcher(manager=_gerente(), window_reader=leitor_lento, poll_interval_sec=0.05)
     intervalos: list[float] = []
+    gastos: list[float] = []
 
     async def cena() -> None:
         tarefa = sw.start()
         loop = asyncio.get_running_loop()
-        antes = loop.time()
+        antes, gasto_antes = loop.time(), time.thread_time()
         fim = antes + 3.0
         while loop.time() < fim:
             await asyncio.sleep(QUADRO_S)
-            agora = loop.time()
+            agora, gasto = loop.time(), time.thread_time()
             intervalos.append(agora - antes)
-            antes = agora
+            gastos.append(gasto - gasto_antes)
+            antes, gasto_antes = agora, gasto
         sw.stop()
         await asyncio.wait_for(tarefa, timeout=5.0)
 
     asyncio.run(cena())
 
-    assert len(intervalos) > 60
-    assert max(intervalos) < 0.040, f"o maior quadro levou {max(intervalos) * 1000:.0f} ms"
+    assert len(intervalos) > 60 and len(fios_do_leitor) > 3
+    assert threading.get_ident() not in fios_do_leitor, "o leitor de janela rodou no laço"
+    assert max(gastos) < 0.040, f"o laço gastou {max(gastos) * 1000:.0f} ms num quadro"
+    assert max(intervalos) < 0.150, f"o maior quadro levou {max(intervalos) * 1000:.0f} ms"
 
 
 def test_a_escolha_copia_so_o_perfil_escolhido(

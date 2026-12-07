@@ -24,6 +24,7 @@ o hidraw do físico é um `os.pipe()` e o /dev/uhid é um dublê por fd.
 from __future__ import annotations
 
 import os
+import socket
 import struct
 import time
 from collections.abc import AsyncIterator, Callable, Iterator
@@ -200,8 +201,14 @@ def _esperar(cond: Callable[[], bool], timeout_s: float = 3.0) -> bool:
 
 
 def _rodar_pelo_pipe(fake: _UhidPorFd, reports: list[bytes]) -> list[bytes]:
-    """O laço de leitura DE PRODUÇÃO, com o hidraw do físico num pipe."""
-    lido, escrita = os.pipe()
+    """O laço de leitura DE PRODUÇÃO, com o hidraw do físico num par de sockets de pacote.
+
+    O hidraw entrega um report por leitura; o pipe é um fluxo, e com o fio do leitor atrasado na
+    fila do núcleo dois reports de 64 bytes saíam numa leitura de 128 (06/12/2026, 16 laços no
+    núcleo: o bit do microfone nunca acendia). O ``SOCK_SEQPACKET`` guarda a borda de cada um.
+    """
+    par = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    lido, escrita = (lado.detach() for lado in par)
     pad = _vpad()
     fd = pad._fd
     assert fd is not None

@@ -72,6 +72,9 @@ class _Despertar:
 
 @pytest.fixture
 def perfis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Os perfis semeados, já fechados no disco: o ``save_profile`` deixa o ``fsync`` e o fecho
+    do fd ao fio da durabilidade, e o fecho que chega depois do olhar da pasta (com a fila
+    herdada do teste anterior) sobe a geração no meio da medida (06/12/2026)."""
     alvo = tmp_path / "perfis"
     alvo.mkdir()
     monkeypatch.setattr(loader, "profiles_dir", lambda ensure=False: alvo)
@@ -224,6 +227,28 @@ async def test_o_perfil_gravado_e_a_escolha_acordam_sem_evento_de_janela(
         await _parar(sw)
     finally:
         loop.remove_reader(dono.descritor)
+
+
+@pytest.mark.asyncio
+async def test_a_biblioteca_que_mudou_acorda_so_pelo_ouvinte(perfis: Path) -> None:
+    """A biblioteca que muda acorda a troca pelo próprio ouvinte, com os outros caminhos calados.
+
+    Sem dono do evento nem prazo perto (sondagem e rede a 60 s), só o ouvinte da biblioteca
+    acorda a volta. No caso do perfil gravado a volta seguinte vinha por outro caminho, e tirar o
+    ouvinte não reprovava. MORDIDA: `_ouvir_a_biblioteca` sem o ouvinte não lê em 3 s."""
+    sw = _troca({"wm_class": "Quake"}, _Despertar(), debounce_sec=0.0,
+                poll_interval_sec=60.0, rede_sec=60.0)
+    sw.start()
+    leituras = sw.leituras  # type: ignore[attr-defined]
+    await _ate(lambda: len(leituras) >= 1, 5.0)
+    await asyncio.sleep(0.5)
+    antes = len(leituras)
+    assert antes >= 1, "a troca não leu a janela na subida"
+    assert loader.prazo_da_semeadura() is None
+    jd._mexeu()
+    gasto = await _ate(lambda: len(leituras) > antes, 3.0)
+    await _parar(sw)
+    assert len(leituras) > antes, f"a biblioteca que mudou não acordou a troca em {gasto:.1f} s"
 
 
 def test_a_memoria_do_servico_acorda_pelo_caderno() -> None:
