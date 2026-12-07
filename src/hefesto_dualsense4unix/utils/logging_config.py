@@ -615,10 +615,13 @@ def _soltar_os_entregues() -> None:
     """O logger entregue que guardou a montagem volta a montar no próximo uso.
 
     O guardado prende a lista de processadores, o nível e o destino da configuração de antes, e
-    cada ``configure`` do structlog troca a lista por outra.
+    cada ``configure`` do structlog troca a lista por outra. Guardado é o ``bind`` do primeiro
+    uso e todo método que ficou no logger, como o que o ``monkeypatch`` devolve ao desfazer.
     """
     for logger in list(_ENTREGUES):
-        vars(logger).pop("bind", None)
+        guardados = vars(logger)
+        for nome in [n for n in guardados if not n.startswith("_")]:
+            guardados.pop(nome, None)
 
 
 def caminho_do_registro() -> Path:

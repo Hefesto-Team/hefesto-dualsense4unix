@@ -48,6 +48,21 @@ def test_o_capture_logs_depois_do_reset_ve_o_logger_ja_usado() -> None:
     assert [e["event"] for e in capturado] == ["depois_do_reset"]
 
 
+def test_o_aviso_dublado_e_desfeito_aparece_no_capture_logs_depois_do_reset() -> None:
+    """O ``monkeypatch`` do ``warning`` de um logger de módulo, ao desfazer, deixa no logger o
+    método da montagem de então; depois do reset o ``capture_logs`` via o ``info`` e perdia o
+    ``warning`` (os 12 vermelhos da fila do gadget na ordem do lote, 06/12/2026)."""
+    lc.configure_logging(stream=io.StringIO())
+    logger = lc.get_logger("modulo_do_pad")
+    with pytest.MonkeyPatch.context() as dublar:
+        dublar.setattr(logger, "warning", lambda *_a, **_k: None)
+    lc.reset_for_tests()
+    with structlog.testing.capture_logs() as capturado:
+        logger.info("escoou")
+        logger.warning("parada")
+    assert [e["event"] for e in capturado] == ["escoou", "parada"]
+
+
 def test_o_destino_novo_recebe_o_logger_ja_usado() -> None:
     primeiro, segundo = io.StringIO(), io.StringIO()
     lc.configure_logging(stream=primeiro)
