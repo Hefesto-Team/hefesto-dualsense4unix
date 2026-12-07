@@ -23,7 +23,13 @@ exigir_gi_real("importa `interface.hefesto_vivo`, que carrega o GTK")
 from gi.repository import GLib
 
 from hefesto_dualsense4unix.interface import hefesto_vivo as hv
-from tests.unit.janela_aberta_comum import _correr, _fase, _teto_da_fase_s, publicar_as_de_hoje
+from tests.unit.janela_aberta_comum import (
+    _correr,
+    _fase,
+    _passos_de,
+    _teto_da_fase_s,
+    publicar_as_de_hoje,
+)
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 PACOTES = RAIZ / "src/hefesto_dualsense4unix/interface/pacotes"
@@ -180,8 +186,8 @@ def publicado_de_hoje(tmp_path_factory: pytest.TempPathFactory) -> pathlib.Path:
 
 
 def _um_minuto(fora: Any, _piloto: Any, _t: float) -> bool:
-    return not _fase(fora, "um minuto", fora.comeco, TIQUES_DE_UM_MINUTO,
-                     _teto_da_fase_s(fora, TIQUES_DE_UM_MINUTO))
+    return not _fase(fora, "um minuto", fora.comeco, _passos_de(fora, TIQUES_DE_UM_MINUTO),
+                     _teto_da_fase_s(fora, TIQUES_DE_UM_MINUTO), pelo_passo=True)
 
 
 @pytest.mark.parametrize(("aba", "esperados"), [("01-jogar.html", 1),
@@ -193,7 +199,7 @@ def test_um_minuto_de_aba_parada_pede_so_ao_abrir(
     fora = _correr(publicado_de_hoje, aba, 2, _um_minuto,
                    ajuste=lambda mp, h: mp.setattr(h, "RAIZ_DAS_ENTRADAS", str(tmp_path)))
     assert "um minuto" not in fora.famintas, fora.famintas
-    dentro = [x for x in fora.ticks if x.t >= fora.comeco]
+    dentro = [x for x in fora.no_passo if x.t >= fora.comeco]
     medidos = dentro[-1].externos - (0 if aba == "01-jogar.html" else dentro[0].externos)
     assert medidos == esperados, (
-        f"{medidos} pedido(s) do inventário em {len(dentro)} tiques na {aba}")
+        f"{medidos} pedido(s) do inventário em {len(dentro)} passos na {aba}")
