@@ -199,8 +199,7 @@ MOLDES_TRAZIDOS: dict[str, MoldeDePerfil] = {}
 
 
 def trazer_moldes(moldes: Iterable[MoldeDePerfil]) -> None:
-    """Os moldes que as extensões instaladas trazem com o estilo passam a valer; os que
-    saíram deixam de valer. A chave que já é de um molde de fábrica não se troca."""
+    """Os moldes das extensões instaladas, no lugar dos de antes; o de fábrica não se troca."""
     for velho in MOLDES_TRAZIDOS:
         MOLDE_POR_CHAVE.pop(velho, None)
     MOLDES_TRAZIDOS.clear()
