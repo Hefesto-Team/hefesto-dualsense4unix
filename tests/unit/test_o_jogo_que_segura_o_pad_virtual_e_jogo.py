@@ -507,6 +507,10 @@ class ProcCheio:
 
 @pytest.fixture
 def cheio(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ProcCheio:
+    """O ``/proc`` cheio, com a varredura sem orçamento de parede: com a máquina carregada os 20
+    mil descritores passam dos 0,5 s, a varredura sai incompleta e se refaz a cada tique (10 em
+    10 com 16 laços no núcleo, 06/12/2026). A incompleta tem régua própria, que a força."""
+    monkeypatch.setattr(qjl, "ORCAMENTO_DA_VARREDURA_S", 60.0)
     proc = ProcCheio(tmp_path)
     varrer = qsp._varrer
 
