@@ -2174,9 +2174,7 @@ class LeitorDoEstado:
         self._fio = pacotes.fios.soltar("hefesto-estado", self._laco)
 
     def parar(self, esperar_s: float = 0.0) -> None:
-        """Pede o fim do fio e, com `esperar_s`, o espera até esse prazo (nunca de dentro dele).
-
-        Sem a espera, o processo não o espera: o fio é `daemon`."""
+        """Pede o fim do fio e, com `esperar_s`, o espera até o prazo (nunca de dentro dele); sem prazo, o fio é `daemon`."""
         self._parar.set()
         self._acordar.set()
         self._pulso.set()
@@ -3341,7 +3339,6 @@ class Piloto:
         return bom
 
     def _a_janela_saiu(self, _janela: Any) -> None:
-        """A janela destruída leva o fio do estado: sem janela, ninguém pergunta ao serviço."""
         self._estado_vivo.parar(esperar_s=SEGUNDOS_DO_LEITOR_NA_SAIDA)
 
     def _o_estado_mudou(self) -> None:
