@@ -1,6 +1,6 @@
 """A permissão ``jogos`` mostra à extensão as bibliotecas da Steam, só de leitura.
 
-A-PAREADO-MOSTRA-QUE-O-JOGO-APONTA-PARA-OUTRA-MAQUINA-01 (28/10/2026). A extensão roda na caixa do
+O-PAREADO-MOSTRA-QUE-O-JOGO-APONTA-PARA-OUTRA-MAQUINA-01 (28/10/2026). A extensão roda na caixa do
 ``bwrap`` com a ``HOME`` vazia, e não enxergava o ``steamapps`` da ``HOME`` nem a lista das
 bibliotecas: a configuração que o jogo grava (o endereço do kit) ficava fora do alcance. Com a
 permissão, cada ``steamapps`` aparece só de leitura e o ``HEFESTO_MOD_JOGOS`` as lista.

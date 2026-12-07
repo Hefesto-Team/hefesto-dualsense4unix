@@ -11,7 +11,7 @@ SSH (o selo «Verified» do GitHub). O ruleset da história do `dev` e do `main`
   bash scripts/github/assinar-commits.sh --aplicar              grava a configuração no git GLOBAL de quem roda
   bash scripts/github/assinar-commits.sh --aplicar --chave ~/.ssh/id_ed25519.pub
   bash scripts/github/assinar-commits.sh --conferir --provar   além da configuração, faz um commit de
-                                                                aparelho (descartável) e confere a assinatura
+                                                                exemplo (descartável) e confere a assinatura
 AJUDA
 }
 
@@ -58,10 +58,10 @@ provar() {
   email="${email:-assinatura@example.invalid}"
   printf '%s %s\n' "$email" "$(cut -d' ' -f1,2 "$pub")" > "$d/permitidas"
   (
-    cd "$d" && git init -q aparelho && cd aparelho && mkdir "$d/sem-ganchos" \
-      && printf 'aparelho\n' > a.txt && git add a.txt \
-      && timeout 30 git -c core.hooksPath="$d/sem-ganchos" -c user.email="$email" -c user.name=aparelho \
-           commit -q -m "o commit de aparelho, assinado" </dev/null >/dev/null 2>&1 \
+    cd "$d" && git init -q exemplo && cd exemplo && mkdir "$d/sem-ganchos" \
+      && printf 'exemplo\n' > a.txt && git add a.txt \
+      && timeout 30 git -c core.hooksPath="$d/sem-ganchos" -c user.email="$email" -c user.name=exemplo \
+           commit -q -m "o commit de mentira, assinado" </dev/null >/dev/null 2>&1 \
       && git cat-file commit HEAD | grep -q '^gpgsig ' \
       && git -c gpg.ssh.allowedSignersFile="$d/permitidas" verify-commit HEAD >/dev/null 2>&1
   )
@@ -72,10 +72,10 @@ provar() {
 
 provar_e_sair() {
   if provar "$atual"; then
-    echo "um commit de aparelho saiu assinado e a assinatura confere com $atual"
+    echo "um commit de mentira saiu assinado e a assinatura confere com $atual"
     exit 0
   fi
-  echo "o commit de aparelho NÃO saiu assinado com $atual (a chave privada tem senha e não foi carregada com ssh-add?)"
+  echo "o commit de mentira NÃO saiu assinado com $atual (a chave privada tem senha e não foi carregada com ssh-add?)"
   exit 1
 }
 

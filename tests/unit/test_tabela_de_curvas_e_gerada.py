@@ -69,7 +69,7 @@ CURVA = {
 
 @pytest.fixture
 def arvore(tmp_path: Path) -> Path:
-    """Árvore de aparelho com o gerador e o `src/` real ao lado."""
+    """Árvore de mentira com o gerador e o `src/` real ao lado."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "docs" / "protocol").mkdir(parents=True)
     (tmp_path / "docs" / "data").mkdir(parents=True)

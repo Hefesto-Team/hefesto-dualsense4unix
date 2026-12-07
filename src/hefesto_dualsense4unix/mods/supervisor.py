@@ -2123,8 +2123,7 @@ class Supervisor:
         return (st.st_mtime_ns, st.st_ino)
 
     async def reconciliar(self) -> None:
-        """Lê o registro, põe no catálogo os estilos que as extensões instaladas trazem e os
-        processos de acordo com ele."""
+        """Lê o registro, traz os estilos das extensões e põe os processos de acordo com ele."""
         self._marca_do_registro = self._marca()
         try:
             registro = ler_registro(self.lugares.registro)

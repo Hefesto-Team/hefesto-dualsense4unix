@@ -1,6 +1,6 @@
 """A aba «Toques» da extensão é uma grade só.
 
-A-ABA-TOQUES-DA-EXTENSAO-E-UMA-GRADE-SO-01 (31/10/2026). Com o manifesto da Pareado 2.10.0, os
+A-ABA-TOQUES-DA-EXTENSAO-E-UMA-GRADE-SO-01 (31/10/2026). Com o manifesto do Pareado 2.10.0, os
 botões do ``por_botao`` e as entradas com glifo saíam em duas ``.tq-lista``: o «Inclinar», primeiro
 no dado, caía na segunda grade. A onda da entrada só desenhava Nenhum, Direto e Suave, e a forma
 gravada no «Ao vivo» não entrava na escolha de uma entrada. Agora a grade é uma só, na ordem do
@@ -48,7 +48,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 EFEITOS = ["Nenhum", "Curto", "Toque", "Duplo", "Triplo", "Longo", "Onda", "Subida", "Pulso",
@@ -89,7 +89,7 @@ OPCOES_2_10_0 = [
      "minimo": 0, "maximo": 100,  # (noqa-acento)
      "padrao": 60, "grupo": "Toques", "degraus": 20},  # (noqa-acento)
     {"id": "servidor_do_aparelho", "rotulo": "Aparelhos por", "tipo": "escolha",
-     "escolhas": ["Adaptador USB", "Bluetooth do computador", "Servidor Central"],
+     "escolhas": ["Adaptador USB", "Bluetooth do computador", "servidor de aparelhos"],
      "padrao": "Adaptador USB", "grupo": "Ligação"},  # (noqa-acento)
     {"id": "ao_vivo", "rotulo": "Ao vivo", "tipo": "livre", "modos": True},
 ]
@@ -100,7 +100,7 @@ PASSOS_GRAVADOS = [[0.3, 0.1], [0.9, 0.2], [0.5, 0.1]]
 def _instalar(janela: Any, opcoes: list[dict[str, Any]] = OPCOES_2_10_0  # noqa: F811
               ) -> tuple[Any, _Ponte, str]:
     a07, instalar, abrir = janela
-    pecas = {**pecas_da_pareado(), "chave": "ligada",
+    pecas = {**pecas_do_pareado(), "chave": "ligada",
              "opcoes": opcoes}  # (noqa-acento)
     instalar(mod_id=MOD, **pecas)
     a07._MEXIDA.limpar()
@@ -181,7 +181,7 @@ def test_a_forma_gravada_vale_numa_entrada(janela: Any, ctx: Any, lar: Any) -> N
     assert _onda(linha) == exp._onda_da_forma([tuple(p) for p in PASSOS_GRAVADOS])
     for opcao, _rotulo in ENTRADAS[1:]:
         assert f"<option>{GRAVADA}</option>" in _linha(html, opcao), opcao
-    assert GRAVADA not in re.search(r'data-v="servidor:servidor_do_aparelho".*?</select>',
+    assert GRAVADA not in re.search(r'data-v="pareado:servidor_do_aparelho".*?</select>',
                                     html, re.S).group(0)
     try:
         opcoes.guardar(manifesto, "servidor_do_aparelho", GRAVADA, lar)

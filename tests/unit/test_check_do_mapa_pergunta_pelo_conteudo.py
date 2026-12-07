@@ -17,12 +17,12 @@ from tests.unit.test_check_paridade_transporte import _specs_de
 RAIZ = Path(__file__).resolve().parents[2]
 GERADOR = RAIZ / "scripts" / "gerar-mapa.py"
 
-LINHAS_DO_APARELHO = 3
+LINHAS_DO_EXEMPLO = 3
 
 
 @pytest.fixture
 def arvore(tmp_path: Path) -> Path:
-    """Uma árvore de aparelho, já com o `specs.html` recém-gerado."""
+    """Uma árvore de mentira, já com o `specs.html` recém-gerado."""
     (tmp_path / "scripts").mkdir()
     (tmp_path / "docs" / "data").mkdir(parents=True)
     (tmp_path / "assets" / "control-svg").mkdir(parents=True)
@@ -41,7 +41,7 @@ def arvore(tmp_path: Path) -> Path:
     original = (RAIZ / "docs" / "data" / "mapa-controles.csv").read_text(encoding="utf-8")
     cabecalho, *linhas = original.splitlines(keepends=True)
     (tmp_path / "docs" / "data" / "mapa-controles.csv").write_text(
-        cabecalho + "".join(linhas[:LINHAS_DO_APARELHO]), encoding="utf-8")
+        cabecalho + "".join(linhas[:LINHAS_DO_EXEMPLO]), encoding="utf-8")
 
     caderno = (RAIZ / "docs" / "data" / "ensaios.csv").read_text(encoding="utf-8")
     (tmp_path / "docs" / "data" / "ensaios.csv").write_text(

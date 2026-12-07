@@ -52,7 +52,7 @@ VISTAS = ((1918, 840), (1212, 809))
 _DICA = ("O {n} na aba Experimental do Hefesto, com os jogos das pastas e das listas dele, "
          "abertos com o perfil do controle")
 _PERMISSAO = "Acrescentar um lançador de jogos e abrir os jogos que ele lista."
-_NOMES = ("Azahar", "Dolphin", "Protocolo", "KytyPS5", "Lutris", "mGBA", "RetroArch")
+_NOMES = ("Azahar", "Dolphin", "Pareado", "KytyPS5", "Lutris", "mGBA", "RetroArch")
 
 
 def _extensoes(aberta: int, n: int = len(_NOMES)) -> str:

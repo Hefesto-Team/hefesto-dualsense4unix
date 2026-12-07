@@ -135,9 +135,9 @@ def test_a_peca_fora_do_pino_tambem_nao_conta(casa: Path) -> None:
     assert pdj.SEM_CONTA not in _chaves(_ficha("800006"))
 
 
-def test_o_kit_da_pareado_nao_recebe_a_peca_e_nao_ganha_o_estorvo(casa: Path) -> None:
+def test_o_kit_do_pareado_nao_recebe_a_peca_e_nao_ganha_o_estorvo(casa: Path) -> None:
     raiz = _jogo(_biblioteca(casa), "800007", sinal=None)
-    dll = raiz / "Jogo_Data" / "Plugins" / "x86_64" / "PareadoWinrtBleDll.dll"
+    dll = raiz / "Jogo_Data" / "Plugins" / "x86_64" / "ExemploBleDll.dll"
     dll.parent.mkdir(parents=True)
     dll.write_bytes(b"MZ")
     assert pdj.SEM_CONTA not in _chaves(_ficha("800007"))

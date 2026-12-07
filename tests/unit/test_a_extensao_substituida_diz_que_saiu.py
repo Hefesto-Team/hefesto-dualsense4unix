@@ -1,6 +1,6 @@
 """A atualização que manda embora a extensão substituída diz «saiu a <nome>», na CLI e na aba.
 
-A sprint é a A-PAREADO-VIBRA-O-APARELHO-PELO-ADAPTADOR-E-PELOS-BOTOES-01. O ``Resultado`` do
+A sprint é a O-PAREADO-VIBRA-O-APARELHO-PELO-ADAPTADOR-E-PELOS-BOTOES-01. O ``Resultado`` do
 instalador traz os ids que o ``substitui`` mandou embora; quem instala lê o nome deles ANTES, porque
 a substituída sai do registro. Extensões FALSAS, de tema e sem processo, num lar de mentira no
 ``tmp_path``: o mecanismo é de qualquer extensão, e nenhum nome de extensão real entra aqui.

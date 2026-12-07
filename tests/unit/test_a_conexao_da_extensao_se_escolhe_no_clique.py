@@ -1,6 +1,6 @@
 """A coluna das conexões da extensão se escolhe no clique.
 
-A-PAREADO-PELO-BLUETOOTH-E-A-CONEXAO-QUE-SE-ESCOLHE-01 (01/11/2026). O manifesto ganha
+O-PAREADO-PELO-BLUETOOTH-E-A-CONEXAO-QUE-SE-ESCOLHE-01 (01/11/2026). O manifesto ganha
 o mapa das conexões (o id de cada uma para ``{liga, escolha?}``): a coluna passa a se chamar
 «Conexão», cada linha declarada é a chave da própria conexão (o clique grava a opção ``liga``
 ao contrário, e a ligada fica marcada), e a linha com ``escolha`` oferece os nomes que a

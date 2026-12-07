@@ -54,7 +54,7 @@ def _achados(saida: str) -> list[tuple[str, int, int, int]]:
 
 @pytest.fixture()
 def sandbox(tmp_path: Path) -> Path:
-    """Repositório de aparelho com o script dentro, para os testes de mordida."""
+    """Repositório de mentira com o script dentro, para os testes de mordida."""
     subprocess.run(["git", "init", "-q"], cwd=str(tmp_path), check=True)
     destino = tmp_path / "scripts"
     destino.mkdir()

@@ -376,7 +376,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 34966,
+      "piso": 34865,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -445,7 +445,7 @@
         "unit/test_a_aba_lancadores_diz_a_verdade.py": 98,
         "unit/test_a_aba_lancadores_ganha_as_modificacoes.py": 12,
         "unit/test_a_aba_navegacao_tem_os_dois_point_and_click.py": 12,
-        "unit/test_a_aba_perfis_do_todo.py": 30,
+        "unit/test_a_aba_perfis_do_todo.py": 29,
         "unit/test_a_aba_perfis_manda_para_um_endereco_que_existe.py": 75,
         "unit/test_a_aba_perfis_nao_pinta_no_fio_do_gtk.py": 13,
         "unit/test_a_aba_perfis_nomeia_o_alvo_que_vai_apagar.py": 72,
@@ -603,7 +603,6 @@
         "unit/test_a_lista_de_perfis_cabe_inteira.py": 42,
         "unit/test_a_lista_do_webkit_tem_teto.py": 25,
         "unit/test_a_logo_ganha_o_disco_no_tema_claro.py": 12,
-        "unit/test_a_pareado_se_usa_sem_manual.py": 22,
         "unit/test_a_luz_danca_com_o_som.py": 14,
         "unit/test_a_luz_de_ambiente_e_de_aviso.py": 16,
         "unit/test_a_luz_do_efeito_morde_cabo_e_radio.py": 11,
@@ -783,7 +782,6 @@
         "unit/test_as_imersoes_novas_de_arma_golpe_e_motor.py": 13,
         "unit/test_as_lampadas_do_jogador_seguem_a_mesa.py": 28,
         "unit/test_as_lampadas_esperam_a_cor.py": 43,
-        "unit/test_as_marcas_viram_os_estilos.py": 11,
         "unit/test_as_modificacoes_marcam_o_gesto_e_saem_no_uninstall.py": 17,
         "unit/test_as_pastas_do_produto_nascem_fechadas.py": 14,
         "unit/test_as_pecas_da_casa_sobem_pelo_atualizador.py": 21,
@@ -1111,7 +1109,6 @@
         "unit/test_o_esquecer_da_extensao_pede_o_segundo_clique.py": 18,
         "unit/test_o_estado_da_borda_do_mic_tem_um_dono.py": 33,
         "unit/test_o_estado_do_aparelho_se_ve_igual_na_janela.py": 19,
-        "unit/test_o_estilo_reservado_so_aparece_com_a_extensao_que_o_pede.py": 24,
         "unit/test_o_estilo_do_perfil_so_vale_com_o_jogo_aberto.py": 11,
         "unit/test_o_estilo_nativo_deixa_o_jogo_decidir.py": 13,
         "unit/test_o_evdev_travado_cabe_na_cura_do_pad.py": 11,
@@ -1160,7 +1157,6 @@
         "unit/test_o_guarda_da_steam_so_escreve_o_que_mudou.py": 14,
         "unit/test_o_guarda_do_steam_input_escreve_o_vdf_pelo_dono.py": 15,
         "unit/test_o_guardar_do_gatilho_nao_reaplica_o_perfil_inteiro.py": 33,
-        "unit/test_o_hefesto_e_servidor_protocolo.py": 11,
         "unit/test_o_hefesto_se_atualiza_inteiro.py": 18,
         "unit/test_o_hub_de_sensores_nao_atravessa_o_caso.py": 20,
         "unit/test_o_hz_tem_a_cor_do_que_chega.py": 25,
@@ -1426,7 +1422,6 @@
         "unit/test_o_testar_leva_a_barra_de_cada_motor.py": 67,
         "unit/test_o_teste_anterior_nao_deixa_pad_na_mesa_do_seguinte.py": 21,
         "unit/test_o_teste_devolve_os_motores_ao_jogo.py": 31,
-        "unit/test_o_teto_da_extensao_e_de_cada_aparelho.py": 20,
         "unit/test_o_teto_da_vibracao_e_por_controle.py": 90,
         "unit/test_o_tique_nao_muda_a_altura_do_cartao.py": 13,
         "unit/test_o_tique_nao_toca_o_ext4_sem_cliente.py": 34,
@@ -1640,7 +1635,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 3019
+      "universo": 3020
     }
   }
 }

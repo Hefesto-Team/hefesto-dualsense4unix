@@ -78,7 +78,7 @@ def test_o_repositorio_limpo_passa(repo: Path, lista: Path, tmp_path: Path) -> N
 def test_o_termo_no_conteudo_reprova_sem_dizer_o_termo(
         repo: Path, lista: Path, tmp_path: Path) -> None:
     """D-0612-O-VOCABULARIO-DAS-EXTENSOES-PROPRIAS-FICA-FORA, que segura a
-    D-1910-O-HEFESTO-E-PARA-TODA-IDADE-E-O-RESERVADO-MORA-NA-EXTENSAO."""
+    D-1910-O-HEFESTO-GUARDA-SO-A-PORTA-E-O-PAREADO-MORA-NA-EXTENSAO."""
     _escreve(repo, "src/modulo.py", 'ROTULO = "o ZumbaLuz liga"\n')
     _escreve(repo, "docs/a.md", "um\no motor  de trevo gira\n")
     r = _roda(repo, "--lista", str(lista), env=_ambiente(tmp_path))

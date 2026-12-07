@@ -78,7 +78,7 @@ def test_o_valor_gravado_e_o_gesto_nao_mudam(janela: Any) -> None:  # noqa: F811
     botoes = botoes_do_html(montada(janela, VIVO))
     for modo, (atributos, _) in botoes.items():
         assert 'data-gesto="modo-do-livre-da-modificacao"' in atributos, modo
-        assert re.search(rf'data-v="servidor:ao_vivo:{modo}"', atributos), (modo, atributos)
+        assert re.search(rf'data-v="pareado:ao_vivo:{modo}"', atributos), (modo, atributos)
         assert 'aria-pressed="' in atributos, modo
     aceso = [m for m, (atributos, _) in botoes.items() if re.search(r'class="on"', atributos)]
     assert len(aceso) == 1, aceso

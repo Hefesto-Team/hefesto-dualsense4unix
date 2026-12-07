@@ -141,7 +141,7 @@ def test_o_jogo_com_a_dll_recebe_o_override_mesmo_com_o_nome_da_pasta_diferente(
     lar: Path,
 ) -> None:
     """Prova da D-0612-A-RECEITA-DE-AMBIENTE-DE-UMA-EXTENSAO-MORA-NO-MANIFESTO e da
-    D-1610-A-DLL-DO-KIT-DA-PAREADO-SE-DESLIGA-PELA-PASTA, pela pasta."""
+    D-1610-A-DLL-DO-KIT-DO-PAREADO-SE-DESLIGA-PELA-PASTA, pela pasta."""
     raiz = _jogo_unity(lar, "710001", produto="Jogo Fictício Unity")
     assert rda.ambiente_do_jogo(raiz) == {"WINEDLLOVERRIDES": _ESPERADO}
     assert rda.pecas_que_faltam(raiz) == (), "a DLL do sinal é a própria peça: nada falta"

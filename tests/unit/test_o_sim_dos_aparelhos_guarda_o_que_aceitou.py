@@ -306,9 +306,9 @@ def test_sem_o_sim_de_aparelhos_a_migracao_nao_aceita_nenhum(lar: Lugares, curto
     assert registro["exemplo"].aparelhos_aceitos == []
 
 
-def test_a_pareado_publicada_segue_aceita() -> None:
+def test_o_pareado_publicada_segue_aceita() -> None:
     pareado = _manifesto([
-        {**E429, "pela_porta": True}, ANTIGO, {**ANTIGO, "classe": "tty"}], mod_id="servidor")
+        {**E429, "pela_porta": True}, ANTIGO, {**ANTIGO, "classe": "tty"}], mod_id="pareado")
     manifesto = Manifesto.model_validate(pareado)
     assert [p for p in pedidos_do_sim(manifesto) if p.startswith("aparelho:")] == [
         "aparelho:hidraw:1a86:e429", "aparelho:hidraw:1915:520a", "aparelho:tty:1915:520a"]

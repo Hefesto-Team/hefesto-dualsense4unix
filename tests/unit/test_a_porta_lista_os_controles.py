@@ -1,7 +1,7 @@
 """O ``controles.lista`` da porta: a extensão sabe quais controles estão ligados, de P1 a P4.
 
 Os tópicos de estado e de entrada e saída são do controle do posto; quem faz cada controle vibrar (o
-servidor Protocolo da extensão ``servidor``) precisa da lista inteira, com o número que cada um
+servidor de aparelhos da extensão ``pareado``) precisa da lista inteira, com o número que cada um
 acende. O método pede a permissão de ler a entrada e a saída, repete cada controle uma vez só e,
 sem a lista do serviço, devolve o controle do posto.
 
@@ -32,7 +32,7 @@ LER_CONEXAO = "ler:conexao"  # (noqa-acento)
 CHAVE = b"chave-de-teste"
 
 
-def apelido(uniq: str, mod_id: str = "servidor") -> str:
+def apelido(uniq: str, mod_id: str = "pareado") -> str:
     """O apelido que a extensão ``mod_id`` recebe no lugar de ``uniq``."""
     return Apelidos(CHAVE).de(mod_id, uniq)
 
@@ -47,7 +47,7 @@ def _pedir_a_lista(curto: Path, permissoes: list[str], controles: Any = None) ->
                       o_jogo_escreve=lambda uniq, canal: False, uniq_do_posto=lambda: UM,
                       controles=controles, apelidos=Apelidos(CHAVE))
         await porta.iniciar()
-        porta.registrar("ficha", "servidor", os.getpid(), permissoes)
+        porta.registrar("ficha", "pareado", os.getpid(), permissoes)
         cliente = _Cliente(curto / "mods.sock")
         try:
             await asyncio.to_thread(cliente.pedir, "mod.ola", {"ficha": "ficha"})

@@ -48,7 +48,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 FORCAS = ("forca_dos_toques", "cena_do_jogo", "teto")
@@ -121,7 +121,7 @@ def test_o_arrastar_e_o_numero_que_nasce_sao_a_mesma_conta(tmp_path: pathlib.Pat
 
 
 def _pecas() -> dict[str, Any]:
-    pecas = pecas_da_pareado()
+    pecas = pecas_do_pareado()
     lista = [{**o, "passo": 1, "degraus": 20} if o["id"] in FORCAS else o
              for o in pecas["opcoes"]]  # (noqa-acento)
     return {**pecas, "opcoes": lista}  # (noqa-acento)
@@ -153,7 +153,7 @@ _ABRIR = """(function(endereco, h){
 })(%s, %s)"""
 _ARRASTAR = """(function(id, valor){
   const j = document.getElementById('mod-janela');
-  const s = j.querySelector('[data-v="servidor:' + id + '"]');
+  const s = j.querySelector('[data-v="pareado:' + id + '"]');
   s.value = valor;
   s.dispatchEvent(new Event('input', {bubbles: true}));
   return JSON.stringify({numero: s.nextElementSibling.textContent, valor: s.value,

@@ -1,13 +1,9 @@
 """As receitas de ambiente por sinal: o jogo que só abre com uma variável a recebe pelo wrapper.
 
-A tabela `docs/data/receitas-de-ambiente.csv` diz, por sinal no disco do jogo, qual variável vale
-e que peça exige: sem appid embarcado, só com a peça no lugar (sem a peça o prontuário diz «falta a
-peça») e só o que o wrapper aceita. O sinal pode ter curinga (`*_Data/Plugins/x86_64/X.dll`). A peça
-é um arquivo ao lado do executável, o próprio sinal (`@sinal`), a peça do Hefesto (`@hefesto`, a
-`xgameruntime.dll` no sha256 do `assets/gdk-runtime/pino.txt`) ou o GameInput do Hefesto
-(`@hefesto-gameinput`: a xgameruntime e o `gameinput.dll` no sha do pino ou num anterior aceito;
-sem ele o jogo abre como abria). A extensão ligada traz as suas no manifesto, com a mesma forma
-(:func:`receitas_das_extensoes`). 100% stdlib, como o prontuário.
+`docs/data/receitas-de-ambiente.csv` diz, por sinal no disco do jogo (com curinga), a variável e a
+peça: um arquivo ao lado do executável, o sinal (`@sinal`), a peça do Hefesto (`@hefesto`, no sha
+do `assets/gdk-runtime/pino.txt`) ou o GameInput dele (`@hefesto-gameinput`); sem a peça, o
+prontuário diz «falta a peça». A extensão ligada traz as suas no manifesto. 100% stdlib.
 """
 from __future__ import annotations
 

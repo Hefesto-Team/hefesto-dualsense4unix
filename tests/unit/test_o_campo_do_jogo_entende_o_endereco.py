@@ -33,7 +33,7 @@ FORMAS_QUE_VIRAM_APPID: list[tuple[str, str]] = [
     ("o número cru, que sempre valeu", "9917022"),
     ("a wm_class colada de um journal, que sempre valeu", "steam_app_9917022"),
     ("espaço em volta do que se colou", "  https://store.steampowered.com/app/9917022  "),
-    ("a página de aviso de idade, que é a que a loja abre em jogo reservado",
+    ("a página de aviso de idade, que é a que a loja abre em jogo com classificaÃ§Ã£o etÃ¡ria",
      "https://store.steampowered.com/agecheck/app/9917022/"),
 ]
 

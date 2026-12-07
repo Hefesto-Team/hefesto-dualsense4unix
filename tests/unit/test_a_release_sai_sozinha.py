@@ -1,6 +1,6 @@
 """A release sai sozinha: um dono da versão, o CHANGELOG do fechado, e o que se baixa se confere.
 
-Cada bloco prova uma peça de `scripts/release/` num repositório de aparelho (git de verdade, tags e
+Cada bloco prova uma peça de `scripts/release/` num repositório de mentira (git de verdade, tags e
 commits de cada tipo, cópias dos alvos de versão do repositório real) e o `release.yml` contra o
 `gh` de mentira de `tests/fixtures/github/gh_de_mentira.py`, que recusa o que o GitHub recusa (a
 release imutável, o ruleset com a exceção de administrador). Nada daqui fala com o GitHub nem com o
@@ -53,7 +53,7 @@ ALVOS_DE_VERSAO = (
     "scripts/check_texto_publico.py",
 )
 
-CHANGELOG_DO_APARELHO = """# Changelog
+CHANGELOG_DO_EXEMPLO = """# Changelog
 
 ## [Unreleased]
 
@@ -72,7 +72,7 @@ Quem usa um controle de cada vez nota a diferença na hora.
 - Item antigo.
 """
 
-REPOSITORIO_DO_APARELHO = """versão: 1
+REPOSITORIO_DO_EXEMPLO = """versão: 1
 release:
   serie: "{serie}"
 rotulos:
@@ -139,24 +139,24 @@ def primeira_linha(r: subprocess.CompletedProcess[str]) -> str:
 
 
 @pytest.fixture
-def aparelho(tmp_path: Path) -> Path:
-    """Um aparelho na série 0.9: a tag v0.9.4.5, a v4.0.0 (outra série) e os alvos de versão."""
-    raiz = tmp_path / "aparelho"
+def exemplo(tmp_path: Path) -> Path:
+    """Um exemplo na série 0.9: a tag v0.9.4.5, a v4.0.0 (outra série) e os alvos de versão."""
+    raiz = tmp_path / "exemplo"
     raiz.mkdir()
     git(raiz, "init", "-q", "-b", "dev")
     for rel in ALVOS_DE_VERSAO:
         destino = raiz / rel
         destino.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(RAIZ / rel, destino)
-    (raiz / "CHANGELOG.md").write_text(CHANGELOG_DO_APARELHO, encoding="utf-8")
+    (raiz / "CHANGELOG.md").write_text(CHANGELOG_DO_EXEMPLO, encoding="utf-8")
     (raiz / ".github").mkdir()
     (raiz / ".github" / "repositorio.yml").write_text(
-        REPOSITORIO_DO_APARELHO.format(serie="0.9"), encoding="utf-8"
+        REPOSITORIO_DO_EXEMPLO.format(serie="0.9"), encoding="utf-8"
     )
     base = rodar(VERSAO, "gravar", "0.9.4.5", "--data", "2026-08-20", raiz=raiz)
     assert base.returncode == 0, base.stdout + base.stderr
     git(raiz, "add", "-A")
-    commitar(raiz, "chore: base do aparelho", data="2026-08-20")
+    commitar(raiz, "chore: base do exemplo", data="2026-08-20")
     git(raiz, "tag", "v0.9.4.5")
     git(
         raiz, "tag", "v4.0.0"
@@ -176,32 +176,32 @@ def aparelho(tmp_path: Path) -> Path:
     ],
 )
 def test_na_serie_0_9_feat_e_fix_sobem_a_mesma_casa(
-    aparelho: Path, commits: list[str], esperada: str
+    exemplo: Path, commits: list[str], esperada: str
 ) -> None:
     for c in commits:
-        commitar(aparelho, c)
-    r = rodar(VERSAO, "seguinte", "--so-o-numero", raiz=aparelho)
+        commitar(exemplo, c)
+    r = rodar(VERSAO, "seguinte", "--so-o-numero", raiz=exemplo)
     assert r.returncode == 0 and r.stdout.splitlines()[-1] == esperada, r.stdout
 
 
-def test_commit_que_nao_lanca_nada_nao_propoe_versao(aparelho: Path) -> None:
+def test_commit_que_nao_lanca_nada_nao_propoe_versao(exemplo: Path) -> None:
     for c in ("docs: um texto", "test: um teste", "chore: faxina", "refactor: arruma"):
-        commitar(aparelho, c)
-    r = rodar(VERSAO, "seguinte", raiz=aparelho)
+        commitar(exemplo, c)
+    r = rodar(VERSAO, "seguinte", raiz=exemplo)
     assert r.returncode == 0 and "nada a lançar" in r.stdout
 
 
-def _na_serie_0_9_5(aparelho: Path) -> None:
+def _na_serie_0_9_5(exemplo: Path) -> None:
     """A série da ordem de 06/10: a base é a tag `v0.9.5` e tudo depois sobe a quarta casa."""
-    (aparelho / ".github" / "repositorio.yml").write_text(
-        REPOSITORIO_DO_APARELHO.format(serie="0.9.5"), encoding="utf-8"
+    (exemplo / ".github" / "repositorio.yml").write_text(
+        REPOSITORIO_DO_EXEMPLO.format(serie="0.9.5"), encoding="utf-8"
     )
-    commitar(aparelho, "chore(release): 0.9.5")
-    git(aparelho, "tag", "v0.9.5")
+    commitar(exemplo, "chore(release): 0.9.5")
+    git(exemplo, "tag", "v0.9.5")
 
 
-def _proposta(aparelho: Path) -> str:
-    return rodar(VERSAO, "seguinte", "--so-o-numero", raiz=aparelho).stdout.splitlines()[-1]
+def _proposta(exemplo: Path) -> str:
+    return rodar(VERSAO, "seguinte", "--so-o-numero", raiz=exemplo).stdout.splitlines()[-1]
 
 
 @pytest.mark.parametrize(
@@ -216,60 +216,60 @@ def _proposta(aparelho: Path) -> str:
     ],
 )
 def test_depois_da_0_9_5_toda_proposta_sobe_a_quarta_casa(
-    aparelho: Path, commits: list[str]
+    exemplo: Path, commits: list[str]
 ) -> None:
     """A ordem de 06/10 era 0.9.5.1, não 0.9.6: nem `feat` pula para a terceira casa."""
-    _na_serie_0_9_5(aparelho)
+    _na_serie_0_9_5(exemplo)
     for c in commits:
-        commitar(aparelho, c)
-    assert _proposta(aparelho) == "0.9.5.1"
+        commitar(exemplo, c)
+    assert _proposta(exemplo) == "0.9.5.1"
 
 
-def test_a_ultima_tag_e_a_mais_alta_da_serie_e_a_proxima_parte_do_usuario(aparelho: Path) -> None:
-    _na_serie_0_9_5(aparelho)
-    commitar(aparelho, "feat: um")
-    assert _proposta(aparelho) == "0.9.5.1"
-    git(aparelho, "tag", "v0.9.5.1")
-    commitar(aparelho, "fix: dois")
-    assert _proposta(aparelho) == "0.9.5.2", "a quarta casa segue subindo"
-    commitar(aparelho, "feat: três")
-    assert _proposta(aparelho) == "0.9.5.2", "feat e fix juntos sobem uma casa só"
-    git(aparelho, "tag", "v0.9.5.2")
-    commitar(aparelho, "docs: um texto")
-    assert "nada a lançar" in rodar(VERSAO, "seguinte", raiz=aparelho).stdout
+def test_a_ultima_tag_e_a_mais_alta_da_serie_e_a_proxima_parte_do_usuario(exemplo: Path) -> None:
+    _na_serie_0_9_5(exemplo)
+    commitar(exemplo, "feat: um")
+    assert _proposta(exemplo) == "0.9.5.1"
+    git(exemplo, "tag", "v0.9.5.1")
+    commitar(exemplo, "fix: dois")
+    assert _proposta(exemplo) == "0.9.5.2", "a quarta casa segue subindo"
+    commitar(exemplo, "feat: três")
+    assert _proposta(exemplo) == "0.9.5.2", "feat e fix juntos sobem uma casa só"
+    git(exemplo, "tag", "v0.9.5.2")
+    commitar(exemplo, "docs: um texto")
+    assert "nada a lançar" in rodar(VERSAO, "seguinte", raiz=exemplo).stdout
 
 
-def test_a_tag_da_propria_serie_e_de_onde_o_usuario_parte(aparelho: Path) -> None:
+def test_a_tag_da_propria_serie_e_de_onde_o_usuario_parte(exemplo: Path) -> None:
     """Sem a `v0.9.5` entre as tags da série, o changelog da 0.9.5.1 leria a história inteira."""
-    _na_serie_0_9_5(aparelho)
+    _na_serie_0_9_5(exemplo)
     spec = importlib.util.spec_from_file_location("comum_da_release", RELEASE / "_comum.py")
     assert spec is not None and spec.loader is not None
     comum = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(comum)
-    assert comum.tags_da_serie(aparelho, "0.9.5") == ["0.9.5"]
-    assert comum.tags_da_serie(aparelho, "0.9") == ["0.9.4.5", "0.9.5"]
+    assert comum.tags_da_serie(exemplo, "0.9.5") == ["0.9.5"]
+    assert comum.tags_da_serie(exemplo, "0.9") == ["0.9.4.5", "0.9.5"]
 
 
-def test_trocar_a_serie_e_trocar_a_linha_do_arquivo(aparelho: Path) -> None:
-    (aparelho / ".github" / "repositorio.yml").write_text(
-        REPOSITORIO_DO_APARELHO.format(serie="4"), encoding="utf-8"
+def test_trocar_a_serie_e_trocar_a_linha_do_arquivo(exemplo: Path) -> None:
+    (exemplo / ".github" / "repositorio.yml").write_text(
+        REPOSITORIO_DO_EXEMPLO.format(serie="4"), encoding="utf-8"
     )
-    commitar(aparelho, "feat: um")
+    commitar(exemplo, "feat: um")
     assert (
-        rodar(VERSAO, "seguinte", "--so-o-numero", raiz=aparelho).stdout.splitlines()[-1]
+        rodar(VERSAO, "seguinte", "--so-o-numero", raiz=exemplo).stdout.splitlines()[-1]
         == "4.1.0"
     )
-    commitar(aparelho, "fix: dois")
+    commitar(exemplo, "fix: dois")
     assert (
-        rodar(VERSAO, "seguinte", "--so-o-numero", raiz=aparelho).stdout.splitlines()[-1]
+        rodar(VERSAO, "seguinte", "--so-o-numero", raiz=exemplo).stdout.splitlines()[-1]
         == "4.1.0"
     )
 
 
-def test_a_proposta_e_idempotente(aparelho: Path) -> None:
-    commitar(aparelho, "feat: um")
-    a = rodar(VERSAO, "seguinte", raiz=aparelho).stdout
-    b = rodar(VERSAO, "seguinte", raiz=aparelho).stdout
+def test_a_proposta_e_idempotente(exemplo: Path) -> None:
+    commitar(exemplo, "feat: um")
+    a = rodar(VERSAO, "seguinte", raiz=exemplo).stdout
+    b = rodar(VERSAO, "seguinte", raiz=exemplo).stdout
     assert a == b
 
 
@@ -291,18 +291,18 @@ def _texto_dos_alvos(raiz: Path) -> dict[str, str]:
 
 
 def test_gravar_poe_a_mesma_versao_em_todos_os_alvos_e_a_regua_do_repositorio_concorda(
-    aparelho: Path,
+    exemplo: Path,
 ) -> None:
-    assert _conferencia(aparelho).returncode == 0
+    assert _conferencia(exemplo).returncode == 0
     assert (
-        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho).returncode == 0
+        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo).returncode == 0
     )
-    r = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+    r = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     assert r.returncode == 0, r.stdout
     assert "gravada em" in primeira_linha(r)
-    depois = _conferencia(aparelho)
+    depois = _conferencia(exemplo)
     assert depois.returncode == 0, depois.stdout
-    textos = _texto_dos_alvos(aparelho)
+    textos = _texto_dos_alvos(exemplo)
     assert 'version = "0.9.5"' in textos["pyproject.toml"]
     assert "pkgver=0.9.5" in textos["packaging/arch/PKGBUILD"]
     assert re.search(r"^Version:\s*0\.9\.5\s*$", textos["packaging/debian/control"], re.M)
@@ -315,34 +315,34 @@ def test_gravar_poe_a_mesma_versao_em_todos_os_alvos_e_a_regua_do_repositorio_co
     assert '<release version="0.9.4.5"' in metainfo, "a release anterior fica onde estava"
 
 
-def test_gravar_sem_a_secao_do_changelog_a_regua_do_repositorio_acusa(aparelho: Path) -> None:
+def test_gravar_sem_a_secao_do_changelog_a_regua_do_repositorio_acusa(exemplo: Path) -> None:
     """A data do AppStream tem de ser a da seção do CHANGELOG: sem a seção, a régua acusa."""
-    assert rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=aparelho).returncode == 0
-    r = _conferencia(aparelho)
+    assert rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=exemplo).returncode == 0
+    r = _conferencia(exemplo)
     assert r.returncode == 1 and "metainfo x CHANGELOG" in r.stdout
     assert (
-        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho).returncode == 0
+        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo).returncode == 0
     )
-    assert _conferencia(aparelho).returncode == 0
+    assert _conferencia(exemplo).returncode == 0
 
 
-def test_gravar_de_novo_nao_muda_nada_e_o_conferir_diz_o_que_faria(aparelho: Path) -> None:
-    antes = _texto_dos_alvos(aparelho)
-    c = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=aparelho)
+def test_gravar_de_novo_nao_muda_nada_e_o_conferir_diz_o_que_faria(exemplo: Path) -> None:
+    antes = _texto_dos_alvos(exemplo)
+    c = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=exemplo)
     assert c.returncode == 1 and "mudaria" in primeira_linha(c)
-    assert _texto_dos_alvos(aparelho) == antes, "o --conferir não escreve"
-    assert rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=aparelho).returncode == 0
-    depois = _texto_dos_alvos(aparelho)
-    segunda = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+    assert _texto_dos_alvos(exemplo) == antes, "o --conferir não escreve"
+    assert rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=exemplo).returncode == 0
+    depois = _texto_dos_alvos(exemplo)
+    segunda = rodar(VERSAO, "gravar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     assert segunda.returncode == 0 and "já está em todos os alvos" in primeira_linha(segunda)
-    assert _texto_dos_alvos(aparelho) == depois
-    assert rodar(VERSAO, "gravar", "0.9.5", "--conferir", raiz=aparelho).returncode == 0
+    assert _texto_dos_alvos(exemplo) == depois
+    assert rodar(VERSAO, "gravar", "0.9.5", "--conferir", raiz=exemplo).returncode == 0
 
 
-def test_gravar_abre_a_entrada_do_changelog_do_spec_com_o_epoch(aparelho: Path) -> None:
+def test_gravar_abre_a_entrada_do_changelog_do_spec_com_o_epoch(exemplo: Path) -> None:
     """O dnf lê o topo do `%changelog`: subir o Version sem a entrada conta duas versões."""
-    assert rodar(VERSAO, "gravar", "0.9.6", "--data", "2026-10-20", raiz=aparelho).returncode == 0
-    spec_arq = aparelho / "packaging" / "fedora" / "hefesto-dualsense4unix.spec"
+    assert rodar(VERSAO, "gravar", "0.9.6", "--data", "2026-10-20", raiz=exemplo).returncode == 0
+    spec_arq = exemplo / "packaging" / "fedora" / "hefesto-dualsense4unix.spec"
     spec = spec_arq.read_text(encoding="utf-8")
     topo = re.search(r"^%changelog\n(\*[^\n]*)", spec, re.MULTILINE)
     assert topo is not None
@@ -350,51 +350,51 @@ def test_gravar_abre_a_entrada_do_changelog_do_spec_com_o_epoch(aparelho: Path) 
     assert cabeca.startswith("* Tue Oct 20 2026 ") and cabeca.endswith(" - 1:0.9.6-1"), cabeca
 
 
-def test_gravar_sem_versao_grava_a_proposta(aparelho: Path) -> None:
-    commitar(aparelho, "feat: um")
-    r = rodar(VERSAO, "gravar", "--data", "2026-10-07", raiz=aparelho)
+def test_gravar_sem_versao_grava_a_proposta(exemplo: Path) -> None:
+    commitar(exemplo, "feat: um")
+    r = rodar(VERSAO, "gravar", "--data", "2026-10-07", raiz=exemplo)
     assert r.returncode == 0 and "0.9.5 gravada" in primeira_linha(r)
-    assert 'version = "0.9.5"' in (aparelho / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'version = "0.9.5"' in (exemplo / "pyproject.toml").read_text(encoding="utf-8")
 
 
-def test_gravar_recusa_versao_fora_da_serie(aparelho: Path) -> None:
-    r = rodar(VERSAO, "gravar", "4.1.0", raiz=aparelho)
+def test_gravar_recusa_versao_fora_da_serie(exemplo: Path) -> None:
+    r = rodar(VERSAO, "gravar", "4.1.0", raiz=exemplo)
     assert r.returncode == 2 and "não é da série 0.9" in r.stdout
-    assert 'version = "0.9.4.5"' in (aparelho / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'version = "0.9.4.5"' in (exemplo / "pyproject.toml").read_text(encoding="utf-8")
 
 
-def test_mordida_um_alvo_com_versao_diferente_reprova_e_o_dono_o_acha(aparelho: Path) -> None:
-    pkg = aparelho / "packaging" / "arch" / "PKGBUILD"
+def test_mordida_um_alvo_com_versao_diferente_reprova_e_o_dono_o_acha(exemplo: Path) -> None:
+    pkg = exemplo / "packaging" / "arch" / "PKGBUILD"
     pkg.write_text(
         pkg.read_text(encoding="utf-8").replace("pkgver=0.9.4.5", "pkgver=0.9.4.4"),
         encoding="utf-8",
     )
-    assert _conferencia(aparelho).returncode == 1
-    r = rodar(VERSAO, "gravar", "0.9.4.5", "--conferir", raiz=aparelho)
+    assert _conferencia(exemplo).returncode == 1
+    r = rodar(VERSAO, "gravar", "0.9.4.5", "--conferir", raiz=exemplo)
     assert r.returncode == 1 and "packaging/arch/PKGBUILD" in r.stdout
-    assert rodar(VERSAO, "gravar", "0.9.4.5", raiz=aparelho).returncode == 0
-    assert _conferencia(aparelho).returncode == 0
+    assert rodar(VERSAO, "gravar", "0.9.4.5", raiz=exemplo).returncode == 0
+    assert _conferencia(exemplo).returncode == 0
 
 
-def test_a_tag_tem_de_dizer_a_versao_do_pacote(aparelho: Path) -> None:
-    assert rodar(VERSAO, "conferir-tag", "v0.9.4.5", raiz=aparelho).returncode == 0
-    assert rodar(VERSAO, "conferir-tag", "refs/tags/v0.9.4.5", raiz=aparelho).returncode == 0
-    r = rodar(VERSAO, "conferir-tag", "v0.9.5", raiz=aparelho)
+def test_a_tag_tem_de_dizer_a_versao_do_pacote(exemplo: Path) -> None:
+    assert rodar(VERSAO, "conferir-tag", "v0.9.4.5", raiz=exemplo).returncode == 0
+    assert rodar(VERSAO, "conferir-tag", "refs/tags/v0.9.4.5", raiz=exemplo).returncode == 0
+    r = rodar(VERSAO, "conferir-tag", "v0.9.5", raiz=exemplo)
     assert r.returncode == 1 and "a tag diz 0.9.5 e o pacote tem 0.9.4.5" in r.stdout
-    assert rodar(VERSAO, "conferir-tag", "main", raiz=aparelho).returncode == 1
+    assert rodar(VERSAO, "conferir-tag", "main", raiz=exemplo).returncode == 1
 
 
-def test_o_hash_do_tarball_entra_no_pkgbuild_uma_vez(aparelho: Path, tmp_path: Path) -> None:
+def test_o_hash_do_tarball_entra_no_pkgbuild_uma_vez(exemplo: Path, tmp_path: Path) -> None:
     tarball = tmp_path / "fonte.tar.gz"
     tarball.write_bytes(b"o tarball da tag")
     esperado = hashlib.sha256(b"o tarball da tag").hexdigest()
-    r = rodar(VERSAO, "hash", str(tarball), raiz=aparelho)
+    r = rodar(VERSAO, "hash", str(tarball), raiz=exemplo)
     assert r.returncode == 0 and esperado[:12] in r.stdout
-    assert f"sha256sums=('{esperado}')" in (aparelho / "packaging/arch/PKGBUILD").read_text(
+    assert f"sha256sums=('{esperado}')" in (exemplo / "packaging/arch/PKGBUILD").read_text(
         encoding="utf-8"
     )
-    assert rodar(VERSAO, "hash", str(tarball), "--conferir", raiz=aparelho).returncode == 0
-    assert "já tem" in primeira_linha(rodar(VERSAO, "hash", str(tarball), raiz=aparelho))
+    assert rodar(VERSAO, "hash", str(tarball), "--conferir", raiz=exemplo).returncode == 0
+    assert "já tem" in primeira_linha(rodar(VERSAO, "hash", str(tarball), raiz=exemplo))
 
 
 def test_a_serie_do_repositorio_real_existe_e_a_proposta_roda_nele() -> None:
@@ -475,7 +475,7 @@ def test_o_bloco_publico_e_lido_e_o_resto_da_sprint_fica_em_casa(
     ],
 )
 def test_a_regua_do_publico_reprova_palavra_da_casa_e_campo_torto(
-    aparelho: Path, campo: str, valor: str, trecho: str, monkeypatch: pytest.MonkeyPatch
+    exemplo: Path, campo: str, valor: str, trecho: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.syspath_prepend(str(RELEASE))
     import publico as modulo
@@ -487,9 +487,9 @@ def test_a_regua_do_publico_reprova_palavra_da_casa_e_campo_torto(
         "muda": "O botão liga.",
         "pronto": "Liga.",
     }
-    assert modulo.validar(bloco, aparelho) == [], "o bloco de partida é válido"
+    assert modulo.validar(bloco, exemplo) == [], "o bloco de partida é válido"
     bloco[campo] = valor
-    erros = modulo.validar(bloco, aparelho)
+    erros = modulo.validar(bloco, exemplo)
     assert any(trecho in e for e in erros), erros
 
 
@@ -508,13 +508,13 @@ def test_o_vazamento_nao_acusa_a_palavra_do_produto(
 
 
 def test_mordida_o_vazamento_tambem_barra_o_texto_solto(
-    aparelho: Path, monkeypatch: pytest.MonkeyPatch
+    exemplo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.syspath_prepend(str(RELEASE))
     import publico as modulo
 
-    assert modulo.erros_de_texto("Entregue na versão 0.9.5.1.", aparelho, autoria=False) == []
-    erros = modulo.erros_de_texto("Entregue em /mnt/x pelo workflow.", aparelho, autoria=False)
+    assert modulo.erros_de_texto("Entregue na versão 0.9.5.1.", exemplo, autoria=False) == []
+    erros = modulo.erros_de_texto("Entregue em /mnt/x pelo workflow.", exemplo, autoria=False)
     assert any("caminho da máquina" in e for e in erros) and any("ferramenta" in e for e in erros)
     assert not any("/mnt/x" in e or "workflow" in e for e in erros), "o erro não repete o vazamento"
 
@@ -540,41 +540,41 @@ def test_o_marco_da_issue_nasce_do_estado_da_sprint_e_o_que_sai_nao_vale(
 
 
 def test_o_publico_passa_pela_regua_de_autoria_quando_o_usuario_existe(
-    aparelho: Path, monkeypatch: pytest.MonkeyPatch
+    exemplo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A régua é o `check_autoria.py texto` da árvore: se recusa, o bloco não vai a quem usa."""
     monkeypatch.syspath_prepend(str(RELEASE))
     import publico as modulo
 
-    (aparelho / "scripts" / "check_autoria.py").write_text(
+    (exemplo / "scripts" / "check_autoria.py").write_text(
         "import sys\ntexto = sys.stdin.read()\n"
         "print('autoria: REPROVADO: texto' if 'proibida' in texto else 'autoria: OK: texto.')\n"
         "sys.exit(1 if 'proibida' in texto else 0)\n",
         encoding="utf-8",
     )
     bom = {"titulo": "Um", "tipo": "adicionado", "muda": "O botão liga.", "pronto": "Liga."}
-    assert modulo.validar(bom, aparelho) == []
+    assert modulo.validar(bom, exemplo) == []
     ruim = dict(bom, muda="O botão liga a palavra proibida.")
-    assert any("autoria" in e for e in modulo.validar(ruim, aparelho))
-    assert modulo.validar(ruim, aparelho, autoria=False) == []
+    assert any("autoria" in e for e in modulo.validar(ruim, exemplo))
+    assert modulo.validar(ruim, exemplo, autoria=False) == []
 
 
 def test_o_changelog_nasce_do_que_estava_escrito_das_sprints_fechadas_e_dos_prs(
-    aparelho: Path,
+    exemplo: Path,
 ) -> None:
-    sprint(aparelho, "UMA-SPRINT-01")
+    sprint(exemplo, "UMA-SPRINT-01")
     sprint(
-        aparelho,
+        exemplo,
         "OUTRA-SPRINT-01",
         tipo="corrigido",
         muda="Um controle no cabo volta sozinho depois do erro de USB.",
     )
-    commitar(aparelho, "feat(tela): a aba nova abre mais rápido (#12)", data="2026-10-06")
-    commitar(aparelho, "fix(som): o microfone voltava mudo (#13)", data="2026-10-06")
-    commitar(aparelho, "feat: sem número de PR não entra na lista de PRs")
-    r = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+    commitar(exemplo, "feat(tela): a aba nova abre mais rápido (#12)", data="2026-10-06")
+    commitar(exemplo, "fix(som): o microfone voltava mudo (#13)", data="2026-10-06")
+    commitar(exemplo, "feat: sem número de PR não entra na lista de PRs")
+    r = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     assert r.returncode == 0, r.stdout
-    texto = (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
+    texto = (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
     secao = texto.split("## [0.9.5] — 2026-10-07")[1].split("## [0.9.4.5]")[0]
     assert secao.strip().startswith("Esta versão traz o microfone"), "o resumo abre a seção"
     assert "- Item escrito à mão." in secao, "o que estava em Unreleased entra"
@@ -588,28 +588,28 @@ def test_o_changelog_nasce_do_que_estava_escrito_das_sprints_fechadas_e_dos_prs(
     assert "## [0.9.4.5] — 2026-08-20\n\n### Adicionado\n\n- Item antigo." in texto
 
 
-def test_o_changelog_e_idempotente_e_o_conferir_nao_escreve(aparelho: Path) -> None:
-    sprint(aparelho, "UMA-SPRINT-01")
-    antes = (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
-    c = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=aparelho)
-    assert c.returncode == 1 and (aparelho / "CHANGELOG.md").read_text(encoding="utf-8") == antes
+def test_o_changelog_e_idempotente_e_o_conferir_nao_escreve(exemplo: Path) -> None:
+    sprint(exemplo, "UMA-SPRINT-01")
+    antes = (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
+    c = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=exemplo)
+    assert c.returncode == 1 and (exemplo / "CHANGELOG.md").read_text(encoding="utf-8") == antes
     assert (
-        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho).returncode == 0
+        rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo).returncode == 0
     )
-    feito = (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
-    segunda = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+    feito = (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
+    segunda = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     assert segunda.returncode == 0 and "já está completa" in primeira_linha(segunda)
-    assert (aparelho / "CHANGELOG.md").read_text(encoding="utf-8") == feito
+    assert (exemplo / "CHANGELOG.md").read_text(encoding="utf-8") == feito
     assert (
         rodar(
-            CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=aparelho
+            CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", "--conferir", raiz=exemplo
         ).returncode
         == 0
     )
 
 
-def test_sprint_fechada_sem_publico_nao_entra_e_e_avisada(aparelho: Path, tmp_path: Path) -> None:
-    sprint(aparelho, "SEM-BLOCO-01", muda=None)
+def test_sprint_fechada_sem_publico_nao_entra_e_e_avisada(exemplo: Path, tmp_path: Path) -> None:
+    sprint(exemplo, "SEM-BLOCO-01", muda=None)
     detalhe = tmp_path / "detalhe.txt"
     r = rodar(
         CHANGELOG,
@@ -619,27 +619,27 @@ def test_sprint_fechada_sem_publico_nao_entra_e_e_avisada(aparelho: Path, tmp_pa
         "2026-10-07",
         "--detalhe",
         str(detalhe),
-        raiz=aparelho,
+        raiz=exemplo,
     )
     assert r.returncode == 0
-    texto = (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
+    texto = (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "SEM-BLOCO" not in texto
     assert "aviso: SEM-BLOCO-01 fechou em 07/10/2026 sem bloco `publico`" in detalhe.read_text(
         encoding="utf-8"
     )
 
 
-def test_so_entra_sprint_fechada_depois_da_ultima_tag(aparelho: Path) -> None:
-    sprint(aparelho, "ANTIGA-01", fechada="01/08/2026", muda="Isto saiu na versão anterior.")
+def test_so_entra_sprint_fechada_depois_da_ultima_tag(exemplo: Path) -> None:
+    sprint(exemplo, "ANTIGA-01", fechada="01/08/2026", muda="Isto saiu na versão anterior.")
     sprint(
-        aparelho, "ABERTA-01", estado="aberta", fechada=None, muda="Isto ainda não está pronto."
+        exemplo, "ABERTA-01", estado="aberta", fechada=None, muda="Isto ainda não está pronto."
     )
     sprint(
-        aparelho, "SEM-DATA-01", fechada=None, muda="Sem data de fecho não se sabe de quando é."
+        exemplo, "SEM-DATA-01", fechada=None, muda="Sem data de fecho não se sabe de quando é."
     )
-    sprint(aparelho, "NOVA-01", muda="Isto saiu agora.")
-    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
-    texto = (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
+    sprint(exemplo, "NOVA-01", muda="Isto saiu agora.")
+    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
+    texto = (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "Isto saiu agora." in texto
     for fora in (
         "Isto saiu na versão anterior.",
@@ -649,8 +649,8 @@ def test_so_entra_sprint_fechada_depois_da_ultima_tag(aparelho: Path) -> None:
         assert fora not in texto, fora
 
 
-def test_bloco_com_palavra_da_casa_nao_entra_no_changelog(aparelho: Path, tmp_path: Path) -> None:
-    sprint(aparelho, "CASEIRA-01", muda="A mesa mostra o resultado do agente.")
+def test_bloco_com_palavra_da_casa_nao_entra_no_changelog(exemplo: Path, tmp_path: Path) -> None:
+    sprint(exemplo, "CASEIRA-01", muda="A mesa mostra o resultado do agente.")
     detalhe = tmp_path / "detalhe.txt"
     rodar(
         CHANGELOG,
@@ -660,28 +660,28 @@ def test_bloco_com_palavra_da_casa_nao_entra_no_changelog(aparelho: Path, tmp_pa
         "2026-10-07",
         "--detalhe",
         str(detalhe),
-        raiz=aparelho,
+        raiz=exemplo,
     )
-    assert "mesa" not in (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "mesa" not in (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "o bloco `publico` de CASEIRA-01 não entra" in detalhe.read_text(encoding="utf-8")
 
 
-def test_linha_que_uma_versao_anterior_ja_tem_nao_se_repete(aparelho: Path) -> None:
-    sprint(aparelho, "REPETIDA-01", muda="Item antigo.")
-    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
-    assert (aparelho / "CHANGELOG.md").read_text(encoding="utf-8").count("- Item antigo.") == 1
+def test_linha_que_uma_versao_anterior_ja_tem_nao_se_repete(exemplo: Path) -> None:
+    sprint(exemplo, "REPETIDA-01", muda="Item antigo.")
+    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
+    assert (exemplo / "CHANGELOG.md").read_text(encoding="utf-8").count("- Item antigo.") == 1
 
 
-def test_sem_nada_a_dizer_a_secao_nao_nasce_vazia(aparelho: Path) -> None:
+def test_sem_nada_a_dizer_a_secao_nao_nasce_vazia(exemplo: Path) -> None:
     texto = (
-        (aparelho / "CHANGELOG.md")
+        (exemplo / "CHANGELOG.md")
         .read_text(encoding="utf-8")
         .replace("### Corrigido\n\n- Item escrito à mão.\n", "")
     )
-    (aparelho / "CHANGELOG.md").write_text(texto, encoding="utf-8")
-    r = rodar(CHANGELOG, "montar", "0.9.5", raiz=aparelho)
+    (exemplo / "CHANGELOG.md").write_text(texto, encoding="utf-8")
+    r = rodar(CHANGELOG, "montar", "0.9.5", raiz=exemplo)
     assert r.returncode == 4 and "nada a dizer" in primeira_linha(r)
-    assert "## [0.9.5]" not in (aparelho / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "## [0.9.5]" not in (exemplo / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
 def _em_casa(arq: Path) -> None:
@@ -693,21 +693,21 @@ def _em_casa(arq: Path) -> None:
 
 
 def test_a_nota_so_diz_o_que_muda_para_quem_usa_sob_a_area_e_abaixo_do_resumo(
-    aparelho: Path, tmp_path: Path
+    exemplo: Path, tmp_path: Path
 ) -> None:
     """D-2511-A-NOTA-DE-VERSAO-DIZ-SO-O-QUE-MUDA-PARA-QUEM-USA: só o de produto entra."""
-    _em_casa(sprint(aparelho, "SO-DE-CASA-01", muda=None))
+    _em_casa(sprint(exemplo, "SO-DE-CASA-01", muda=None))
     nada = "Nada muda para quem usa; o fecho deixa de reprovar a catraca."
-    sprint(aparelho, "NADA-MUDA-01", muda=nada)
-    sprint(aparelho, "DE-PRODUTO-01", muda="O microfone de cada controle liga sozinho.")
+    sprint(exemplo, "NADA-MUDA-01", muda=nada)
+    sprint(exemplo, "DE-PRODUTO-01", muda="O microfone de cada controle liga sozinho.")
     detalhe = tmp_path / "detalhe.txt"
     montar = ("montar", "0.9.5", "--data", "2026-10-07", "--detalhe", str(detalhe))
-    r = rodar(CHANGELOG, *montar, raiz=aparelho)
+    r = rodar(CHANGELOG, *montar, raiz=exemplo)
     assert r.returncode == 0, r.stdout
     avisos = detalhe.read_text(encoding="utf-8")
     assert "o bloco `publico` de NADA-MUDA-01 não entra" in avisos and "nada muda" in avisos
     assert "SO-DE-CASA-01" not in avisos, "a sprint em casa não é defeito: sai calada"
-    notas = rodar(CHANGELOG, "notas", "0.9.5", raiz=aparelho).stdout
+    notas = rodar(CHANGELOG, "notas", "0.9.5", raiz=exemplo).stdout
     assert "O microfone de cada controle liga sozinho." in notas
     assert "fecho" not in notas and "catraca" not in notas
     assert notas.index("Esta versão traz o microfone") < notas.index("### Som") < notas.index(
@@ -727,24 +727,24 @@ def test_a_nota_so_diz_o_que_muda_para_quem_usa_sob_a_area_e_abaixo_do_resumo(
     ],
 )
 def test_sem_resumo_de_tres_a_cinco_linhas_a_montagem_recusa(
-    aparelho: Path, resumo: str, motivo: str
+    exemplo: Path, resumo: str, motivo: str
 ) -> None:
     """D-2511-A-NOTA-DE-VERSAO-DIZ-SO-O-QUE-MUDA-PARA-QUEM-USA: sem resumo, recusa."""
-    arq = aparelho / "CHANGELOG.md"
+    arq = exemplo / "CHANGELOG.md"
     texto = arq.read_text(encoding="utf-8")
     antigo = texto.split("## [Unreleased]\n\n")[1].split("### Corrigido")[0]
     arq.write_text(texto.replace(antigo, resumo + ("\n" if resumo else ""), 1), encoding="utf-8")
     antes = arq.read_text(encoding="utf-8")
-    sprint(aparelho, "UMA-SPRINT-01")
-    r = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+    sprint(exemplo, "UMA-SPRINT-01")
+    r = rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     assert r.returncode == 1 and motivo in primeira_linha(r), r.stdout
     assert arq.read_text(encoding="utf-8") == antes, "recusou: não escreveu nada"
 
 
-def test_as_notas_trazem_a_secao_e_como_conferir_o_que_se_baixa(aparelho: Path) -> None:
-    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=aparelho)
+def test_as_notas_trazem_a_secao_e_como_conferir_o_que_se_baixa(exemplo: Path) -> None:
+    rodar(CHANGELOG, "montar", "0.9.5", "--data", "2026-10-07", raiz=exemplo)
     r = rodar(
-        CHANGELOG, "notas", "0.9.5", "--repo", "Hefesto-Team/hefesto-dualsense4unix", raiz=aparelho
+        CHANGELOG, "notas", "0.9.5", "--repo", "Hefesto-Team/hefesto-dualsense4unix", raiz=exemplo
     )
     assert r.returncode == 0
     assert "- Item escrito à mão." in r.stdout and not r.stdout.startswith("## [")
@@ -753,7 +753,7 @@ def test_as_notas_trazem_a_secao_e_como_conferir_o_que_se_baixa(aparelho: Path) 
         "gh attestation verify NOME-DO-ARQUIVO --repo Hefesto-Team/hefesto-dualsense4unix"
         in r.stdout
     )
-    assert rodar(CHANGELOG, "notas", "9.9.9", raiz=aparelho).returncode == 3
+    assert rodar(CHANGELOG, "notas", "9.9.9", raiz=exemplo).returncode == 3
 
 
 def _pasta_de_artefatos(tmp_path: Path) -> Path:
@@ -1459,14 +1459,14 @@ def test_o_arquivo_recusa_serie_torta() -> None:
     assert any(e.startswith("release.serie") for e in aplicar.validar(dados))
 
 
-def _aparelho_na_versao(aparelho: Path, numero: str = "0.9.5") -> None:
-    assert rodar(VERSAO, "gravar", numero, "--data", "2026-10-07", raiz=aparelho).returncode == 0
+def _exemplo_na_versao(exemplo: Path, numero: str = "0.9.5") -> None:
+    assert rodar(VERSAO, "gravar", numero, "--data", "2026-10-07", raiz=exemplo).returncode == 0
 
 
 def test_os_pacotes_saem_na_versao_da_tag_com_o_hash_do_tarball(
-    aparelho: Path, tmp_path: Path
+    exemplo: Path, tmp_path: Path
 ) -> None:
-    _aparelho_na_versao(aparelho)
+    _exemplo_na_versao(exemplo)
     tarball = tmp_path / "fonte.tar.gz"
     tarball.write_bytes(b"o tarball da tag v0.9.5")
     saida = tmp_path / "pacotes"
@@ -1479,7 +1479,7 @@ def test_os_pacotes_saem_na_versao_da_tag_com_o_hash_do_tarball(
         str(tarball),
         "--saida",
         str(saida),
-        raiz=aparelho,
+        raiz=exemplo,
     )
     assert r.returncode == 0, r.stdout
     esperado = hashlib.sha256(b"o tarball da tag v0.9.5").hexdigest()
@@ -1494,7 +1494,7 @@ def test_os_pacotes_saem_na_versao_da_tag_com_o_hash_do_tarball(
         r"^Version:\s*0\.9\.5$", (saida / "debian" / "control").read_text(encoding="utf-8"), re.M
     )
     assert 'version = "0.9.5";' in (saida / "nix" / "package.nix").read_text(encoding="utf-8")
-    assert "sha256sums=('SKIP')" in (aparelho / "packaging/arch/PKGBUILD").read_text(
+    assert "sha256sums=('SKIP')" in (exemplo / "packaging/arch/PKGBUILD").read_text(
         encoding="utf-8"
     )
     segunda = rodar(
@@ -1506,7 +1506,7 @@ def test_os_pacotes_saem_na_versao_da_tag_com_o_hash_do_tarball(
         str(tarball),
         "--saida",
         str(saida),
-        raiz=aparelho,
+        raiz=exemplo,
     )
     assert segunda.returncode == 0 and "já tem os arquivos" in primeira_linha(segunda)
     assert (
@@ -1520,17 +1520,17 @@ def test_os_pacotes_saem_na_versao_da_tag_com_o_hash_do_tarball(
             "--saida",
             str(saida),
             "--conferir",
-            raiz=aparelho,
+            raiz=exemplo,
         ).returncode
         == 0
     )
 
 
 def test_mordida_arquivo_de_pacote_numa_versao_que_nao_e_a_da_tag_reprova(
-    aparelho: Path, tmp_path: Path
+    exemplo: Path, tmp_path: Path
 ) -> None:
-    _aparelho_na_versao(aparelho)
-    spec = aparelho / "packaging/fedora/hefesto-dualsense4unix.spec"
+    _exemplo_na_versao(exemplo)
+    spec = exemplo / "packaging/fedora/hefesto-dualsense4unix.spec"
     spec.write_text(
         spec.read_text(encoding="utf-8").replace(
             "Version:        0.9.5", "Version:        0.9.4.5"
@@ -1548,7 +1548,7 @@ def test_mordida_arquivo_de_pacote_numa_versao_que_nao_e_a_da_tag_reprova(
         str(tarball),
         "--saida",
         str(tmp_path / "p"),
-        raiz=aparelho,
+        raiz=exemplo,
     )
     assert (
         r.returncode == 1
@@ -1558,11 +1558,11 @@ def test_mordida_arquivo_de_pacote_numa_versao_que_nao_e_a_da_tag_reprova(
 
 
 def test_o_pr_de_atualizacao_abre_no_repositorio_de_pacote_com_o_autor_do_commit_da_tag(
-    aparelho: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    exemplo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _aparelho_na_versao(aparelho)
-    git(aparelho, "add", "-A")
-    commitar(aparelho, "chore(release): 0.9.5")
+    _exemplo_na_versao(exemplo)
+    git(exemplo, "add", "-A")
+    commitar(exemplo, "chore(release): 0.9.5")
     tarball = tmp_path / "fonte.tar.gz"
     tarball.write_bytes(b"fonte")
     saida = tmp_path / "pacotes"
@@ -1576,7 +1576,7 @@ def test_o_pr_de_atualizacao_abre_no_repositorio_de_pacote_com_o_autor_do_commit
             str(tarball),
             "--saida",
             str(saida),
-            raiz=aparelho,
+            raiz=exemplo,
         ).returncode
         == 0
     )
@@ -1618,7 +1618,7 @@ def test_o_pr_de_atualizacao_abre_no_repositorio_de_pacote_com_o_autor_do_commit
         str(saida),
         "--repos",
         "Hefesto-Team/pacote-arch:arch",
-        raiz=aparelho,
+        raiz=exemplo,
         env=env,
     )
     assert r.returncode == 0, r.stdout + r.stderr
@@ -1639,7 +1639,7 @@ def test_o_pr_de_atualizacao_abre_no_repositorio_de_pacote_com_o_autor_do_commit
         str(saida),
         "--repos",
         "Hefesto-Team/pacote-arch:arch",
-        raiz=aparelho,
+        raiz=exemplo,
         env={**env, **outro_dia},
     )
     assert de_novo.returncode == 0, de_novo.stdout + de_novo.stderr
@@ -1654,7 +1654,7 @@ def test_o_pr_de_atualizacao_abre_no_repositorio_de_pacote_com_o_autor_do_commit
         str(saida),
         "--repos",
         "Hefesto-Team/x:gentoo",
-        raiz=aparelho,
+        raiz=exemplo,
         env=env,
     )
     assert ruim.returncode == 2

@@ -45,7 +45,7 @@ from tests.unit.test_a_lista_da_janela_configurar_nao_pula_ao_clicar_um_efeito i
     ENDERECO,
     MOD,
     VISTAS,
-    pecas_da_pareado,
+    pecas_do_pareado,
 )
 
 LUZ = {"id": "acesa", "tipo": "chave", "valor": True, "rotulo": "Acesa", "icone": "lampada"}
@@ -62,9 +62,9 @@ def _estado(*aparelhos: dict[str, Any], serie: int = 1) -> dict[str, Any]:
 
 def _abrir(janela: Any, ctx: Any, lar: Any,  # noqa: F811
            estado: dict[str, Any]) -> tuple[Any, _Ponte, str]:
-    """A janela da forma da Pareado aberta com a extensão rodando (na porta)."""
+    """A janela da forma do Pareado aberta com a extensão rodando (na porta)."""
     a07, instalar, abrir = janela
-    instalar(mod_id=MOD, **pecas_da_pareado())
+    instalar(mod_id=MOD, **pecas_do_pareado())
     if a07.ligar_modificacao(ctx, {"v": MOD}, None).get("armou"):
         a07.ligar_modificacao(ctx, {"v": MOD}, None)
     lar.estado.parent.mkdir(parents=True, exist_ok=True)
@@ -116,7 +116,7 @@ def test_a_chave_da_luz_tem_o_glifo_e_a_chave_ligado_nao(
         janela: Any, ctx: Any, lar: Any) -> None:  # noqa: F811
     _a07, _ponte, html = _abrir(janela, ctx, lar, _estado(_aparelho(1), _aparelho(2)))
     luz = re.findall(r'<span class="mj-cc-chave"><svg class="mj-cc-gl"[^>]*>(.*?)</svg>'
-                     r'<span class="mj-chave[^"]*" role="switch"[^>]*data-v="servidor:acesa:g\d"',
+                     r'<span class="mj-chave[^"]*" role="switch"[^>]*data-v="pareado:acesa:g\d"',
                      html)
     assert len(luz) == 2 and all("M9 18h6" in g for g in luz), "a chave da luz sem o glifo"
     cartao = re.search(r'<div class="mj-ap" data-alvo="g1">.*?</div></div>', html, re.S)

@@ -27,7 +27,7 @@ _MOLDURA_LIMPA = (
 
 
 def _carregar(raiz: Path):
-    """O portão, com a raiz apontada para o repositório de aparelho."""
+    """O portão, com a raiz apontada para o repositório de mentira."""
     spec = importlib.util.spec_from_file_location("_grafia_sob_teste", PORTAO)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
@@ -40,7 +40,7 @@ def _carregar(raiz: Path):
 
 @pytest.fixture()
 def casa(tmp_path: Path) -> Path:
-    """Um repositório de aparelho com a moldura JÁ CURADA."""
+    """Um repositório de mentira com a moldura JÁ CURADA."""
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     for rel in _MOLDURA_LIMPA:
         alvo = tmp_path / rel

@@ -202,7 +202,7 @@ _PINTAR = "(function(b){ window.__hef.pintar({blocos: b}); return 'ok'; })(%s)"
 def _medir(pagina: pathlib.Path) -> dict[str, Any]:
     from hefesto_dualsense4unix.interface import hefesto_vivo
 
-    html = exp.modificacao_miolo_html("Aparelho", OPCOES, mod=MOD, agora=AGORA,
+    html = exp.modificacao_miolo_html("Exemplo", OPCOES, mod=MOD, agora=AGORA,
                                       estado=_estado(), parar_tudo=True, ligas=LIGAS)
     tique = {"#mod-agora": exp.agora_html(AGORA, _estado(forca=0.65), ligas=LIGAS)}
     escolha = '.cx-escolha[value="Direita"]'
