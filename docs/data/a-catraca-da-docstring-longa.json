@@ -5,7 +5,7 @@
       "data": "2026-12-06",
       "nota": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em src/hefesto_dualsense4unix",
-      "piso": 26316,
+      "piso": 26301,
       "por_item": {
         "app/__init__.py": 11,
         "app/actions/ambiente_na_tela.py": 17,
@@ -207,7 +207,7 @@
         "plugin_api/__init__.py": 18,
         "plugin_api/plugin.py": 17,
         "profiles/curva_propria.py": 38,
-        "profiles/estilos_de_jogo.py": 77,
+        "profiles/estilos_de_jogo.py": 62,
         "profiles/loader.py": 78,
         "profiles/manager.py": 397,
         "profiles/o_padrao_do_computador.py": 26,
