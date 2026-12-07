@@ -255,9 +255,7 @@ def achar_sinal(raiz: Path, sinal: str) -> Path | None:
 
 
 def linha_valida(linha: dict[str, str]) -> Receita | None:
-    """A linha da tabela (ou a receita que uma extensão declara) como :class:`Receita`, ou
-    ``None`` quando a linha foge da regra: sinal fora da pasta do jogo, peça com barra, variável
-    que o wrapper não aceita ou valor fora da forma."""
+    """A linha da tabela ou da extensão como :class:`Receita`; ``None`` fora da regra."""
     sinais = tuple(s.strip() for s in (linha.get("sinais") or "").split("|") if s.strip())
     variavel = (linha.get("variavel") or "").strip()
     valor = (linha.get("valor") or "").strip()
@@ -294,10 +292,7 @@ def carregar_tabela(caminho: Path | None = None) -> tuple[Receita, ...]:
 
 
 def receitas_das_extensoes() -> tuple[Receita, ...]:
-    """As receitas que as extensões ligadas declaram no manifesto, pela mesma régua da tabela.
-
-    Sem o pacote do produto à vista (o módulo solto, como o prontuário o usa), nenhuma.
-    """
+    """As receitas das extensões ligadas, pela régua da tabela; sem o pacote à vista, nenhuma."""
     try:
         from hefesto_dualsense4unix.mods.manifesto import receitas_pedidas
     except ImportError:  # pragma: no cover

@@ -356,21 +356,14 @@ TRAZIDOS: dict[str, Estilo] = {}
 def trazido(chave: str, rotulo: str, *, cor: RGB, brilho: float = 1.0, gatilho: str = "Off",
             vibracao: str = "balanceado", porque: str = "", sem_timbre: bool = False,
             pulso: bool = False) -> Estilo:
-    """O estilo que uma extensão declara no manifesto, com a receita invisível de sempre.
-
-    Ele só existe com a extensão instalada (:func:`trazer`) e só aparece na lista pedido pela
-    extensão ligada (``so_quando_pedido``); sem a extensão, a chave guardada num perfil fica vazia.
-    """
+    """O estilo que o manifesto de uma extensão declara; aparece só pedido pela extensão ligada."""
     return Estilo(chave, rotulo, gatilho, vibracao, cor, brilho, porque, Receita(),
                   so_quando_pedido=True, sem_timbre=sem_timbre, pulso=pulso)
 
 
 def trazer(estilos: Iterable[Estilo]) -> None:
-    """Os estilos das extensões instaladas passam a valer; os que saíram deixam de valer.
-
-    Troca no lugar o ``POR_CHAVE`` e o ``POR_ROTULO``: quem lê o catálogo lê também o trazido. A
-    chave ou o rótulo que já é do catálogo não se troca.
-    """
+    """Os estilos das extensões instaladas entram no ``POR_CHAVE`` e no ``POR_ROTULO``, no lugar
+    dos de antes; a chave ou o rótulo que já é do catálogo não se troca."""
     for velho in TRAZIDOS.values():
         POR_CHAVE.pop(velho.chave, None)
         POR_ROTULO.pop(velho.rotulo, None)
@@ -383,10 +376,7 @@ def trazer(estilos: Iterable[Estilo]) -> None:
 
 def estilos_a_vista(pedidos: frozenset[str] | set[str] = frozenset(),
                     guardado: object = None) -> tuple[Estilo, ...]:
-    """Os estilos que a tela oferece: os de sempre, os pedidos por extensão ligada e o guardado.
-
-    O trazido entra antes do Personalizado, que fecha a lista.
-    """
+    """Os estilos que a tela oferece: os de sempre e, antes do Personalizado, o pedido e o salvo."""
     fica = set(pedidos) | {chave_do_catalogo(guardado)}
     vistos = tuple(e for e in TRAZIDOS.values() if e.chave in fica)
     return (*(e for e in ESTILOS if e.chave != "personalizado"), *vistos,

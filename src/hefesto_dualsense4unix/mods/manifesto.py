@@ -932,12 +932,8 @@ PORQUE_DO_ESTILO = 120
 
 
 class EstiloDeclarado(BaseModel):
-    """O estilo de jogo que a extensão traz: existe com a extensão instalada e aparece ligada.
-
-    ``cor`` é a família da luz (as quatro cores dos jogadores nascem da família), ``gatilho`` um dos
-    acionamentos que o catálogo já usa, ``sem_timbre`` deixa o rumble sem timbre, ``pulso`` libera
-    o ``luz.pulso`` neste estilo e ``botoes`` dá o molde de botões do Mapa do controle.
-    """
+    """O estilo de jogo que a extensão traz (D-0612-O-ESTILO-PEDIDO-VEM-DA-EXTENSAO-QUE-O-TRAZ):
+    ``cor`` é a família da luz, ``pulso`` libera o ``luz.pulso`` e ``botoes`` é o molde do Mapa."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1012,7 +1008,6 @@ class EstiloDeclarado(BaseModel):
         return self
 
     def estilo(self) -> Any:
-        """O :class:`Estilo` que o catálogo passa a conhecer."""
         from hefesto_dualsense4unix.profiles.estilos_de_jogo import trazido
 
         return trazido(self.chave, self.rotulo, cor=self.cor, brilho=self.brilho,
@@ -1020,7 +1015,6 @@ class EstiloDeclarado(BaseModel):
                        sem_timbre=self.sem_timbre, pulso=self.pulso)
 
     def molde(self) -> Any:
-        """O molde de botões do Mapa do controle que vem com o estilo, ou ``None``."""
         from hefesto_dualsense4unix.profiles.loader import MoldeDePerfil
 
         if self.botoes is None:
@@ -1033,11 +1027,8 @@ SINAIS_DA_RECEITA = 8
 
 
 class ReceitaDeAmbiente(BaseModel):
-    """A receita de ambiente que a extensão traz, com a forma de uma linha da tabela do produto
-    (``docs/data/receitas-de-ambiente.csv``): o sinal no disco do jogo liga o
-    ``WINEDLLOVERRIDES`` daquele jogo enquanto a extensão está ligada. A peça é o próprio sinal
-    (``@sinal``) ou um arquivo ao lado do executável; a peça do Hefesto é só da tabela.
-    """
+    """A receita de ambiente da extensão, na forma de uma linha de ``receitas-de-ambiente.csv``;
+    a peça é o sinal (``@sinal``) ou um arquivo ao lado do executável, nunca a do Hefesto."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1647,17 +1638,12 @@ def _trazer_os_estilos(manifestos: list[Manifesto]) -> None:
 
 
 def estilos_pedidos(lugares: Any = None) -> frozenset[str]:
-    """Os estilos que as extensões instaladas e ligadas pedem; a desligada não pede nada.
-
-    Também põe no catálogo os estilos que toda extensão instalada declara (ligada ou não): é o
-    que faz o perfil que guarda o estilo de uma extensão achá-lo com a extensão instalada.
-    """
+    """Os estilos que as extensões ligadas pedem; põe no catálogo os de toda extensão instalada."""
     return frozenset(_pedidos(lugares)["estilos"])
 
 
 def receitas_pedidas(lugares: Any = None) -> tuple[dict[str, str], ...]:
-    """As receitas de ambiente das extensões instaladas e ligadas, na forma da linha da tabela
-    e com o id da extensão no id da receita; a desligada não traz nenhuma."""
+    """As receitas de ambiente das extensões ligadas, com o id da extensão no id da receita."""
     return tuple(dict(r) for r in _pedidos(lugares)["receitas"])
 
 
