@@ -283,7 +283,8 @@ def test_o_nome_do_jogo_mostra_o_nome_e_grava_o_numero(
 def test_qual_vale_primeiro_aparece_so_com_dois_perfis_do_jogo(lar: Path) -> None:
     """A classe `on` vem do pacote; o `:has(ol:empty)` não se recalcula no WebKitGTK.
 
-    Medido no ensaio (15/10/2026): com «Ficticio03» e «Ficticio03 online», os dois `<li>` chegavam ao
+    Medido no ensaio (15/10/2026): com «Ficticio03» e «Ficticio03 online», os dois `<li>` chegavam
+    ao
     `<ol>` e o bloco seguia `display:none`, pois o `:has` ficou com a leitura do `<ol>` vazio.
     """
     _guardar("Ficticio03", 30, "steam_app_9967153")

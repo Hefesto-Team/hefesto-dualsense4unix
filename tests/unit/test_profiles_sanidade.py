@@ -262,7 +262,7 @@ def test_empate_entre_especificos_e_achado() -> None:
         "prioridades_empatadas",
     )
     assert len(achados) == 1
-    assert achados[0].perfis == ("navegacao", "ficticio07")
+    assert achados[0].perfis == ("ficticio07", "navegacao")
     assert "50" in achados[0].mensagem
 
 

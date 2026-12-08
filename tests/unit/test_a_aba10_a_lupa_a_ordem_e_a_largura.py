@@ -46,7 +46,7 @@ LISTA = [
 def test_a_lupa_acha_o_nome_do_jogo_sem_acento_e_sem_caixa(
         monkeypatch: pytest.MonkeyPatch) -> None:
     """A busca acha o jogo, e é o `Quando usar` que o guarda."""
-    monkeypatch.setattr(a10_perfis, "_PROCURA", "MORTAL")
+    monkeypatch.setattr(a10_perfis, "_PROCURA", "FICTICIO01")
     assert [x["nome"] for x in a10_perfis._filtrada(LISTA)] == ["Ficticio01"]
 
     monkeypatch.setattr(a10_perfis, "_PROCURA", "acao")  # (noqa-acento)

@@ -44,7 +44,7 @@ class TestComparacaoSemCaixa:
     def test_titulo_ignora_caixa(self) -> None:
         """Título de janela é texto de marketing — "FICTICIO07" acontece."""
         m = MatchCriteria(window_title_regex="ficticio07")
-        assert m.matches({"wm_name": "Jogo Fictício 07"}) is True
+        assert m.matches({"wm_name": "Ficticio07"}) is True
         assert m.matches({"wm_name": "FICTICIO07"}) is True
         assert m.matches({"wm_name": "Doom Eternal"}) is False
 

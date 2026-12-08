@@ -132,7 +132,8 @@ def test_renomear_outro_perfil_nao_toca_as_lembrancas() -> None:
 
     _renomear("Lure", "Lure 2")
 
-    assert session.load_last_profile() == "Ficticio07" and session._ultimo_jogo_cru() == "Ficticio07"
+    assert session.load_last_profile() == "Ficticio07"
+    assert session._ultimo_jogo_cru() == "Ficticio07"
     assert _do_computador() == "perfil:Ficticio07"
     assert loader.load_profile("Ficticio03").model_dump(mode="json") == antes
 
@@ -144,8 +145,10 @@ def test_trocar_so_a_caixa_do_nome_tambem_leva_as_lembrancas() -> None:
 
     _renomear("Ficticio07", "Ficticio07")
 
-    assert session.load_last_profile() == "Ficticio07" and session._ultimo_jogo_cru() == "Ficticio07"
-    assert _do_computador() == "perfil:Ficticio07" and _do_perfil("Ficticio03") == "perfil:Ficticio07"
+    assert session.load_last_profile() == "Ficticio07"
+    assert session._ultimo_jogo_cru() == "Ficticio07"
+    assert _do_computador() == "perfil:Ficticio07"
+    assert _do_perfil("Ficticio03") == "perfil:Ficticio07"
 
 
 def test_a_lembranca_escrita_pelo_slug_tambem_segue_o_nome_novo() -> None:

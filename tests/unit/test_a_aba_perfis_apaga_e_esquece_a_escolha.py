@@ -60,7 +60,8 @@ def test_apagar_pela_aba_esquece_a_escolha_e_o_ultimo_jogo(monkeypatch) -> None:
     _no_disco("Ficticio03", "Ficticio07")
     session.gravar_a_escolha("Ficticio07")
     session.lembrar_o_ultimo_jogo("Ficticio07")
-    assert session.load_last_profile() == "Ficticio07" and session._ultimo_jogo_cru() == "Ficticio07"
+    assert session.load_last_profile() == "Ficticio07"
+    assert session._ultimo_jogo_cru() == "Ficticio07"
 
     ponte = _remover_duas_vezes(monkeypatch, "Ficticio07", valendo="Ficticio03")
 
@@ -76,7 +77,8 @@ def test_apagar_outro_perfil_nao_toca_as_lembrancas(monkeypatch) -> None:
 
     _remover_duas_vezes(monkeypatch, "Lure", valendo="Ficticio03")
 
-    assert session.load_last_profile() == "Ficticio07" and session._ultimo_jogo_cru() == "Ficticio07"
+    assert session.load_last_profile() == "Ficticio07"
+    assert session._ultimo_jogo_cru() == "Ficticio07"
 
 
 def test_a_aba_e_a_linha_de_comando_esquecem_pelo_mesmo_dono() -> None:

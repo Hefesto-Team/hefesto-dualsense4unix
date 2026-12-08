@@ -3,7 +3,7 @@
 Sprint O-PROCURAR-UM-JOGO-FILTRA-A-LISTA-01.
 
 Medido em 19/11/2026: o ``<input class="cj-busca">`` saía do gerador sem ouvinte; com a Steam de
-48 jogos, digitar «resident» deixava os 48 na lista. A cura mora no ``comportamento.js``: a cada
+48 jogos, digitar «ficticio 08» deixava os 48 na lista. A cura mora no ``comportamento.js``: a cada
 ``input`` o ``li`` cujo ``.cj-nome`` não casa some (sem acento, sem caixa), e o filtro volta quando
 o produto repinta o miolo da janela (o campo nasce de novo, o trecho digitado é lembrado).
 
@@ -76,9 +76,9 @@ def _digitar(pg: Any, texto: str) -> list[str]:
 
 
 def test_digitar_deixa_so_os_jogos_que_casam(pg: Any) -> None:
-    """«resident» deixa os dois Ficticio08 dos 48; apagar traz os 48 de volta."""
+    """«ficticio 08» deixa os dois Jogo Fictício 08 dos 48; apagar traz os 48 de volta."""
     assert len(pg.evaluate(_VISIVEIS)) == 48
-    assert _digitar(pg, "resident") == ["Jogo Fictício 08", "Jogo Fictício 08"]
+    assert _digitar(pg, "ficticio 08") == ["Jogo Fictício 08", "Jogo Fictício 08"]
     assert len(_digitar(pg, "")) == 48
 
 
@@ -94,18 +94,18 @@ def test_a_busca_ignora_acento_e_caixa(pg: Any) -> None:
 def test_repintar_o_miolo_mantem_o_filtro(pg: Any) -> None:
     """O produto repinta o miolo (o campo nasce vazio): o trecho digitado volta e a lista segue
     filtrada, com a linha já criada trocada por «Tem perfil»."""
-    _digitar(pg, "resident")
+    _digitar(pg, "ficticio 08")
     novo = _jogos()
     novo[0] = exp.JogoDaLista(novo[0].chave, novo[0].nome, tem=True)
     pg.evaluate(_REPINTAR, exp.escolha_miolo_html("Steam", novo))
-    pg.wait_for_function("() => document.querySelector('.cj-busca').value === 'resident'")
+    pg.wait_for_function("() => document.querySelector('.cj-busca').value === 'ficticio 08'")
     assert list(pg.evaluate(_VISIVEIS)) == ["Jogo Fictício 08", "Jogo Fictício 08"]
     assert len(_digitar(pg, "")) == 48
 
 
 def test_outro_lancador_comeca_sem_filtro(pg: Any) -> None:
     """A janela de outro lançador (outro título) não herda o trecho do anterior."""
-    _digitar(pg, "resident")
+    _digitar(pg, "ficticio 08")
     pg.evaluate(_REPINTAR, exp.escolha_miolo_html("Lutris", _jogos()))
     assert pg.evaluate("() => document.querySelector('.cj-busca').value") == ""
     assert len(pg.evaluate(_VISIVEIS)) == 48

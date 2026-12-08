@@ -253,7 +253,8 @@ def test_o_botao_da_tela_pergunta_com_a_borda_vermelha_e_tira_o_perfil_que_vale(
     assert pergunta["rotulo"] == "Remover o que vale?", pergunta
     assert pergunta["pergunta"] and pergunta["borda_vermelha"], pergunta
     assert "«Ficticio07» está valendo" in pergunta["dica"], pergunta
-    assert "Ficticio07" in pergunta["nomes"] and "Ficticio07" not in depois["nomes"], (pergunta, depois)
+    assert "Ficticio07" in pergunta["nomes"], (pergunta, depois)
+    assert "Ficticio07" not in depois["nomes"], (pergunta, depois)
     assert m["trocas_na_pergunta"] == 0, "a pergunta já trocou o perfil do serviço"
     assert m["trocas_depois"] == 1, "o segundo clique não passou ao perfil do computador"
     assert "Ficticio07" not in corrida.no_disco and loader.NOME_DO_PADRAO in corrida.no_disco

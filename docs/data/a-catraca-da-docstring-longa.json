@@ -372,10 +372,10 @@
       "universo": 235
     },
     "docstring-longa-testes": {
-      "data": "2026-12-06",
+      "data": "2026-12-07",
       "nota": "linhas em docstrings de mais de 10 linhas, em tests",
       "o_que_conta": "linhas em docstrings de mais de 10 linhas, em tests",
-      "piso": 34865,
+      "piso": 34819,
       "por_item": {
         "conftest.py": 162,
         "unit/barramento_de_mentira.py": 18,
@@ -1606,7 +1606,6 @@
         "unit/test_todo_texto_publico_pede_o_doctor_para_colar.py": 12,
         "unit/test_todo_texto_que_abre_uma_linha_comeca_com_maiuscula.py": 30,
         "unit/test_touchpad_ponteiro_do_sistema.py": 45,
-        "unit/test_tres_controles_no_ficticio03_01.py": 46,
         "unit/test_tres_rotas_concordam_apos_a_queda.py": 27,
         "unit/test_trigger_canon_01.py": 18,
         "unit/test_troca_de_player_01_a_escolha_sobrepoe.py": 52,
@@ -1634,7 +1633,7 @@
       },
       "razao": "o teto desceu sozinho com o número",
       "unidade": "linhas",
-      "universo": 3020
+      "universo": 3021
     }
   }
 }
