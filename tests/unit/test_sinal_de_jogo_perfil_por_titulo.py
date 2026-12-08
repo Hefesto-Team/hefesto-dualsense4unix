@@ -12,7 +12,7 @@ from hefesto_dualsense4unix.daemon.state_store import StateStore
 from hefesto_dualsense4unix.daemon.subsystems.game_signal import classify
 from hefesto_dualsense4unix.testing import FakeController
 
-TITULO_COOP = "Jogo Fictício 07"
+TITULO_COOP = "Ficticio07"
 TITULO_FPS = "Cyberpunk 2077 (c) CD PROJEKT RED"
 EXE_FPS = "Cyberpunk2077.exe"
 

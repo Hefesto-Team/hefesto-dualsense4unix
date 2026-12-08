@@ -166,7 +166,7 @@ def test_quem_conhece_os_dois_responde_pelos_dois(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("caso", sorted(_OS_DOIS_MODELOS))
 def test_a_biblioteca_sony_com_os_dois_modelos_segue_no_edge(tmp_path: Path, caso: str) -> None:
-    """O Ficticio07 conhece os dois modelos e leva a biblioteca Sony: o gadget só sobe com o Edge."""
+    """O Ficticio07 tem os dois modelos e leva a biblioteca Sony: o gadget só sobe com o Edge."""
     arquivos = dict(_OS_DOIS_MODELOS[caso][0])
     arquivos["Jogo_Data/Plugins/libScePad.dll"] = b"x"
 

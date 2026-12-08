@@ -135,7 +135,7 @@ def test_o_nome_que_nao_serve_se_recusa_e_o_perfil_fica_como_estava(novo: str, f
         _renomear("Jogo", novo)
     assert str(erro.value) == frase
     assert (profiles_dir() / "jogo.json").read_bytes() == antes, "o arquivo do perfil mudou"
-    assert sorted(p.stem for p in profiles_dir().glob("*.json")) == ["jogo", "ficticio03"]
+    assert sorted(p.stem for p in profiles_dir().glob("*.json")) == ["ficticio03", "jogo"]
     ctx = Contexto(state={"active_profile": "Ficticio03"}, mesa=[], conectados=[], estados={})
     assert a10_perfis.pacote(ctx)["perfis.desfecho"] == frase, "a faixa do alto não diz o motivo"
 

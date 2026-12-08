@@ -1,9 +1,9 @@
 """O gesto de qualquer aba pergunta o perfil ativo ao DONO, não ao daemon cru.
 
 A QUEIXA, 19/09/2026: na aba Vibração, os botões Máximo, Economia e Balanceado travaram. O diário
-dizia «[gesto falhou] 05-vibracao.html · forca: não há perfil ativo agora», com **FICTICIO03** no chip
+dizia «[gesto falhou] 05-vibracao.html · forca: não há perfil ativo agora», e **FICTICIO03** no chip
 «Perfil ativo» da mesma tela e o estado completo do daemon com ``active_profile: None`` (medido pelo
-IPC vivo). A tira do topo lia `perfil.nome_do_ativo` (daemon + escolha em disco: FICTICIO03); a guarda
+IPC vivo). A tira do topo lia `perfil.nome_do_ativo` (daemon + escolha salva: FICTICIO03); a guarda
 do gesto lia `ctx.state["active_profile"]` CRU (None). O daemon responde ``None`` em toda sessão por
 desenho: FICTICIO03 é perfil escopado a janela de jogo e o `RESTORE-ESCOPO-01` o recusa no boot
 (`daemon/state_store.PERFIL-ADIADO-POR-JANELA-01`). Não é falha do daemon: é a pergunta errada.

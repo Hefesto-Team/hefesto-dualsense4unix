@@ -1,49 +1,7 @@
 """TRES-CONTROLES-01 — o jogo via três controles, e um deles era espelho de espelho.
 
-O QUE O USUÁRIO VIU, EM 10/08/2026
-============================
-*"ok inputs ainda tão duplicado na hora do ficticio03 mesmo clicando lá em
-entregar o controle pra steam"* — com a caixinha marcada, com a exceção armada e
-com o físico escondido, o controle continuava dobrado.
-
-O QUE O `/dev/input` DO USUÁRIO TINHA, MEDIDO COM O JOGO ABERTO
-=========================================================
-Quatro aparelhos para UM controle físico::
-
-    event2   Sony ... DualSense Wireless Controller       054c:0ce6   físico
-    event6   DualSense Wireless Controller (Hefesto P1)   054c:0df2   nosso vpad
-    event21  Microsoft X-Box 360 pad 0                    28de:11ff   Steam Input
-    event23  Microsoft X-Box 360 pad 1                    28de:11ff   Steam Input
-
-O `steam` (pid 3699757) era o único processo com `/dev/uinput` aberto além do
-`input-remapper` do sistema, e o `pad 0` nasceu no MESMO segundo em que o daemon
-logou ``steam_input_excecao_ativada appid=9967153`` (02:13:40). São **dois**
-espelhos porque o Steam Input enxerga **dois** controles — o físico e o nosso
-vpad — e faz um Xbox virtual para cada.
-
-O env que o wrapper entregava ao Ficticio03 escondia só o `054c:0ce6`. Os espelhos
-da Valve nunca estiveram em lista nenhuma deste projeto (`28de` não aparecia em
-uma linha sequer do caminho de launch), então o jogo ficava com TRÊS: o nosso
-vpad e os dois espelhos.
-
-POR QUE ISTO EXPLICA O QUE JÁ FUNCIONAVA
-========================================
-A regra desta casa é que hipótese tem de explicar o que funcionava antes, senão
-é contorno. Explica: até 09/08 a exceção do Steam Input **suspendia o nosso
-vpad**. O Steam via um controle só, criava um espelho só, e o jogo via um. A
-decisão de 09/08 (ESCONDER-EM-VEZ-DE-SAIR-01) manteve o vpad de pé para não
-derrubar o jogador 2 do co-op junto — fechou aquela conta e reabriu esta pelo
-outro lado. O invariante da JOGO-01 (25/07) é o mesmo dos dois lados: *"a
-allowlist muda QUAL dispositivo o jogo vê, nunca QUANTOS"*.
-
-O QUE **NÃO** SE FEZ, E POR QUÊ
-===============================
-A saída elegante seria ``SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT`` ("aceite só
-o nosso vpad"). Está ERRADA aqui, e o motivo é de produto: tem de ser universal, com quatro
-DualSense ou quatro controles de outra marca. Os externos são read-only por decisão de produto —
-numeramos e
-acendemos o LED, não os adotamos —, então eles chegam ao jogo POR SI, e um
-`_EXCEPT` os apagaria todos. Ver `test_o_except_mataria_os_externos_do_usuario`.
+A história (o que se mediu, por que explica o que já funcionava e o que não se fez) mora em
+`docs/research/o-porque-dos-modulos.md`.
 """
 
 from __future__ import annotations
