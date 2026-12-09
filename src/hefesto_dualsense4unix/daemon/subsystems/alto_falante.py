@@ -1349,6 +1349,8 @@ class AltoFalanteSubsystem:
         do_jogo: bool,
     ) -> bool:
         if not self._tocadores and not (fraco or forte) and not vivo:
+            if do_jogo:
+                self._esquecer_o_rumble(uniq)
             return False
         chave = self._chave_do_rumble(uniq)
         quer = chave is not None and self._quer_o_rumble_pelo_audio(chave)
