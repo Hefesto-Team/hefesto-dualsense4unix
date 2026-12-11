@@ -43,6 +43,7 @@ CONTA_DA_CASA = "vitoria" + "mariadb"
 DONOS_PERMITIDOS = ("Hefesto-Team", CONTA_DA_CASA)
 ARQUIVO_PADRAO = Path(__file__).resolve().parents[2] / ".github" / "repositorio.yml"
 PAPEL_ADMIN = 5
+PAPEL_MANTENEDOR = 2
 
 FUNCOES_COM_INTERRUPTOR = {
     "issues": "has_issues",
@@ -75,7 +76,11 @@ REGRAS_DE_RULESET = {
     "checks": "required_status_checks",
 }
 CHAVES_DO_RULESET = ("nome", "ramos", "tags", "excecao")
-EXCECOES = ("administradores",)
+PAPEIS_DA_EXCECAO = {
+    "administradores": (PAPEL_ADMIN,),
+    "mantenedores": (PAPEL_ADMIN, PAPEL_MANTENEDOR),
+}
+EXCECOES = tuple(PAPEIS_DA_EXCECAO)
 MESCLAGEM = {
     "merge_commit": "allow_merge_commit",
     "squash": "allow_squash_merge",
@@ -1288,8 +1293,8 @@ def corpo_do_ruleset(r: dict[str, Any]) -> dict[str, Any]:
         "target": "tag" if de_tag else "branch",
         "enforcement": "active",
         "conditions": {"ref_name": {"include": incluir, "exclude": []}},
-        "bypass_actors": ([{"actor_id": PAPEL_ADMIN, "actor_type": "RepositoryRole",
-                            "bypass_mode": "always"}] if r.get("excecao") == "administradores" else []),
+        "bypass_actors": [{"actor_id": papel, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+                          for papel in PAPEIS_DA_EXCECAO.get(r.get("excecao") or "", ())],
         "rules": regras,
     }
 
