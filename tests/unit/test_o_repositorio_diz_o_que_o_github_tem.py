@@ -78,10 +78,11 @@ def test_tudo_o_que_o_github_oferece_esta_ligado() -> None:
 
 
 def test_o_ruleset_exige_o_check_de_autoria_e_o_lint_test() -> None:
-    porta = [r for r in _dados()["rulesets"] if "checks" in r]
-    assert len(porta) == 1
-    assert "autoria" in porta[0]["checks"]
-    assert any(c.startswith("lint-test") for c in porta[0]["checks"])
+    portas = [r for r in _dados()["rulesets"] if "checks" in r]
+    assert sorted(b for r in portas for b in r["ramos"]) == ["dev", "main"]
+    for porta in portas:
+        assert "autoria" in porta["checks"]
+        assert any(c.startswith("lint-test") for c in porta["checks"])
     assert {r["nome"] for r in _dados()["rulesets"] if r.get("sem_push_forcado")}
 
 
@@ -513,6 +514,11 @@ def test_aplicar_deixa_o_repositorio_como_o_arquivo_diz(gh: Mentira) -> None:
     assert porta["bypass_actors"] == [
         {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
     ]
+    porta_do_main = _porta_do_main(e)
+    assert porta_do_main["bypass_actors"] == [
+        {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"},
+        {"actor_id": 2, "actor_type": "RepositoryRole", "bypass_mode": "always"},
+    ], "quem mantém avança o main por push direto"
     historia = next(r for r in e["rulesets"] if r["name"].startswith("A história"))
     assert {x["type"] for x in historia["rules"]} == {"deletion", "non_fast_forward"}
     assert sorted(historia["conditions"]["ref_name"]["include"]) == [
@@ -558,6 +564,14 @@ def _porta(e: dict[str, Any]) -> dict[str, Any]:
     return next(r for r in e["rulesets"] if any(x["type"] == "pull_request" for x in r["rules"]))
 
 
+def _porta_do_main(e: dict[str, Any]) -> dict[str, Any]:
+    return next(
+        r for r in e["rulesets"]
+        if any(x["type"] == "pull_request" for x in r["rules"])
+        and r["conditions"]["ref_name"]["include"] == ["refs/heads/main"]
+    )
+
+
 def _aprovacoes_a_zero(e: dict[str, Any]) -> None:
     for x in _porta(e)["rules"]:
         if x["type"] == "pull_request":
@@ -577,7 +591,8 @@ def _check_renomeado(e: dict[str, Any]) -> None:
         _check_renomeado,
         lambda e: _porta(e).update(bypass_actors=[]),
         lambda e: _porta(e).update(enforcement="evaluate"),
-        lambda e: _porta(e)["conditions"]["ref_name"].update(include=["refs/heads/dev"]),
+        lambda e: _porta(e)["conditions"]["ref_name"].update(include=["refs/heads/main"]),
+        lambda e: _porta_do_main(e).update(bypass_actors=_porta_do_main(e)["bypass_actors"][:1]),
     ],
 )
 def test_a_deriva_de_valor_do_ruleset_volta_ao_arquivo(gh_aplicado: Mentira, deriva: Any) -> None:
@@ -658,7 +673,7 @@ def test_sem_rulesets_deixa_os_rulesets_para_depois_do_push(gh: Mentira) -> None
     assert gh.estado["rulesets"] == []
     assert rodar("--conferir") == 1
     assert rodar("--aplicar") == 0
-    assert len(gh.estado["rulesets"]) == 5
+    assert len(gh.estado["rulesets"]) == len(_dados()["rulesets"])
 
 
 def test_falha_de_escrita_aparece_e_nao_vira_verde(gh: Mentira, capsys: Capsys) -> None:
