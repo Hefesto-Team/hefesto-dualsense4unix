@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from click.testing import Result
+from typing import Any
 from typer.testing import CliRunner
 
 from hefesto_dualsense4unix.cli.app import app
@@ -64,7 +64,7 @@ def _com_os_ruins(pasta: Path) -> None:
     (pasta / "bom.json").write_text(json.dumps(_perfil("Bom")), encoding="utf-8")
 
 
-def _sem_traceback(res: Result) -> None:
+def _sem_traceback(res: Any) -> None:
     assert res.exception is None or isinstance(res.exception, SystemExit), repr(res.exception)
     assert "Traceback" not in res.output
 

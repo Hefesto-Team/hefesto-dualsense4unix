@@ -16,7 +16,7 @@ import tarfile
 import time
 import urllib.request
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -951,7 +951,7 @@ def _pip(*args: str, linha: Callable[[str], None] | None = None) -> tuple[int, s
 def _so_antes_de(corte: float | None) -> list[str]:
     if corte is None:
         return []
-    quando = datetime.fromtimestamp(corte, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    quando = datetime.fromtimestamp(corte, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return ["--uploaded-prior-to", quando]
 
 

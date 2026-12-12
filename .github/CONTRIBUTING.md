@@ -41,7 +41,7 @@ kernel), `docs/usage/` é de quem usa e `docs/protocol/` é o protocolo dos cont
 
 ```bash
 bash scripts/portoes.sh        # formato, tipos, empacotamento e dados pessoais
-.venv/bin/python -m pytest -q tests
+bash scripts/rodar-a-suite.sh  # a suíte inteira; com caminhos depois, só aqueles testes
 ```
 
 A suíte inteira cabe em 20 minutos de processamento, e teste novo não pode passar disso.

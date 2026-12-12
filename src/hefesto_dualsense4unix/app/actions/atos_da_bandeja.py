@@ -118,6 +118,8 @@ def caminho_da_vez() -> Path:
 
 
 _VEZ: list[int] = []
+_F_OFD_GETLK = getattr(fcntl, "F_OFD_GETLK", 36)
+_F_OFD_SETLK = getattr(fcntl, "F_OFD_SETLK", 37)
 _TRAVA = struct.Struct("hhqqi4x")
 
 
@@ -134,7 +136,7 @@ def _a_trava(tipo: int) -> bytes:
 def tomar_a_vez() -> bool:
     fd = _abrir_a_vez()
     try:
-        fcntl.fcntl(fd, fcntl.F_OFD_SETLK, _a_trava(fcntl.F_WRLCK))
+        fcntl.fcntl(fd, _F_OFD_SETLK, _a_trava(fcntl.F_WRLCK))
     except BlockingIOError:
         os.close(fd)
         return False
@@ -172,7 +174,7 @@ def bandeja_viva() -> int | None:
         console.print(f"[yellow]não consegui perguntar pela vez da bandeja:[/] {erro}")
         return None
     try:
-        tipo = _TRAVA.unpack(fcntl.fcntl(fd, fcntl.F_OFD_GETLK, _a_trava(fcntl.F_RDLCK)))[0]
+        tipo = _TRAVA.unpack(fcntl.fcntl(fd, _F_OFD_GETLK, _a_trava(fcntl.F_RDLCK)))[0]
         if tipo == fcntl.F_UNLCK:
             return None
         texto = os.read(fd, 32).decode("ascii", "replace").strip()
