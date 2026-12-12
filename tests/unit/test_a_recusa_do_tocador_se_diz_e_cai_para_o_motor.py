@@ -33,16 +33,24 @@ class _Relogio:
 
 class _Cano:
     def __init__(self) -> None:
+        self._trava = threading.Lock()
         self.leitura, self.escrita = os.pipe()
 
     def fileno(self) -> int:
         return self.escrita
 
+    def fechar_a_leitura(self) -> None:
+        with self._trava:
+            fd, self.leitura = self.leitura, -1
+        if fd >= 0:
+            os.close(fd)
+
     def close(self) -> None:
-        for fd in (self.escrita, self.leitura):
-            if fd >= 0:
-                os.close(fd)
-        self.escrita = self.leitura = -1
+        self.fechar_a_leitura()
+        with self._trava:
+            fd, self.escrita = self.escrita, -1
+        if fd >= 0:
+            os.close(fd)
 
 
 class _Processo:
@@ -361,9 +369,7 @@ def test_o_estalo_sem_tocador_recusa_e_o_alto_falante_diz_que_nao_tocou(
 class _ProcessoQueFechaAoMorrer(_Processo):
     def kill(self) -> None:
         super().kill()
-        if self.stdin.leitura >= 0:
-            os.close(self.stdin.leitura)
-            self.stdin.leitura = -1
+        self.stdin.fechar_a_leitura()
 
 
 def _tocar_ate_sair(alvo: Any, tocador: Any, lancados: list[_Processo]) -> None:

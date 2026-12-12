@@ -364,7 +364,7 @@ def _byte_da_rota(entry: Any) -> int | None:
 
 _CAMADA_1: dict[str, Any] = {}
 _CAMADA_1_QUANDO = [0.0]
-_CAMADA_1_AVISOS: list[int | None] = [None]
+_CAMADA_1_LIDA_DE: list[Any] = [None]
 _CAMADA_1_EM_VOO = [False]
 
 _CAMADA_1_SELO = [0]
@@ -450,11 +450,12 @@ def _camada_1(entradas: tuple[tuple[str, int | None], ...],
 
     if not na_mesa or _CAMADA_1_EM_VOO[0]:
         return _CAMADA_1
-    if _CAMADA_1_QUANDO[0] and avisos == _CAMADA_1_AVISOS[0]:
+    de_quem = (avisos, entradas, na_mesa)
+    if _CAMADA_1_QUANDO[0] and de_quem == _CAMADA_1_LIDA_DE[0]:
         return _CAMADA_1
     _CAMADA_1_EM_VOO[0] = True
     _CAMADA_1_QUANDO[0] = time.monotonic()
-    _CAMADA_1_AVISOS[0] = avisos
+    _CAMADA_1_LIDA_DE[0] = de_quem
     selo = _CAMADA_1_SELO[0]
 
     def renovar() -> None:

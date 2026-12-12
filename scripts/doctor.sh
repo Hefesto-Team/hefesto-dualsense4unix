@@ -4684,10 +4684,10 @@ s.settimeout(2.0)
 s.connect("/run/hefesto-hidraw-broker/broker.sock")
 s.sendall(json.dumps({"cmd": "ping"}).encode("utf-8") + b"\n")
 buf = s.recv(4096)
-sys.exit(0 if buf else 1)
+sys.exit(0 if json.loads(buf or b"{}").get("ok") else 1)
 PYEOF
         then
-            warn "broker respondeu ping para outro uid (nobody) — recusa por SO_PEERCRED/DAC NÃO está funcionando"
+            warn "broker atendeu outro uid (nobody) — recusa por SO_PEERCRED/DAC NÃO está funcionando"
         else
             pass "broker recusa outro uid (nobody) — DAC do socket + SO_PEERCRED ok"
         fi
