@@ -1,7 +1,7 @@
 # DualSense — a referência canônica do protocolo
 
-Os ensaios citados aqui (`docs/data/ensaios.csv`, `scripts/ensaios/` e afins) ficaram na tag
-[`antes-da-limpeza`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/antes-da-limpeza).
+Os ensaios citados aqui (`docs/data/ensaios.csv`, `scripts/ensaios/` e afins) ficaram no commit
+[`c0d5ee7b0f`](https://github.com/Hefesto-Team/hefesto-dualsense4unix/tree/c0d5ee7b0f).
 
 **A fonte única de verdade deste projeto sobre o que o controle entende.**
 
