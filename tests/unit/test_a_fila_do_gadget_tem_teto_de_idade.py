@@ -268,3 +268,104 @@ async def test_o_bloco_chega_ao_state_full_do_servico(
     filas = estado["gamepad_emulation"]["filas_do_gadget"]
     assert [f["player"] for f in filas] == [1, 2, 3, 4]
     assert all(f["fundura"] == 1 for f in filas)
+
+
+def test_bt_alta_taxa_mantem_atraso_no_teto_de_oito_ms(
+    mesa: list[_Peca], os_falso: _OsDoGadget
+) -> None:
+    """BT a ~740 Hz contra gadget drenando a ~430 Hz mantém a fila abaixo de 8 ms."""
+    relogio = _Relogio()
+    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    mesa.append(peca)
+    periodo_bt = 1.0 / 740.0
+    periodo_usb = 1.0 / 430.0
+    prox_bt = relogio.agora
+    prox_usb = relogio.agora + periodo_usb
+    fim = relogio.agora + 1.0
+    pico_idade_s = 0.0
+    ultimo = b""
+    while min(prox_bt, prox_usb) <= fim:
+        if prox_bt <= prox_usb:
+            relogio.agora = prox_bt
+            ultimo = peca.manda()
+            pico_idade_s = max(pico_idade_s, peca.idade_da_cabeca())
+            prox_bt += periodo_bt
+        else:
+            relogio.agora = prox_usb
+            peca.host_le()
+            prox_usb += periodo_usb
+    for _ in range(len(peca.gadget.fila) + 2):
+        relogio.agora += periodo_usb
+        peca.host_le()
+    assert pico_idade_s <= uhid._GADGET_FILA_IDADE_S + 1e-9
+    assert peca.gadget.descartados > 0
+    assert peca.endpoint.no_jogo[-1] == ultimo
+    numeros = [int.from_bytes(r[1:9], "little") for r in peca.endpoint.no_jogo]
+    assert numeros == sorted(numeros)
+
+
+@pytest.mark.parametrize("taxa_hz", [250.0, 400.0])
+def test_cenario_normal_e_cabo_nao_descartam_com_teto_de_oito_ms(
+    mesa: list[_Peca], os_falso: _OsDoGadget, taxa_hz: float
+) -> None:
+    """No cabo ou BT normal abaixo da drenagem do gadget, nenhum report é descartado."""
+    relogio = _Relogio()
+    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    mesa.append(peca)
+    periodo_entrada = 1.0 / taxa_hz
+    periodo_usb = 1.0 / 430.0
+    prox_entrada = relogio.agora
+    prox_usb = relogio.agora + periodo_usb
+    fim = relogio.agora + 1.0
+    mandados: list[bytes] = []
+    while min(prox_entrada, prox_usb) <= fim:
+        if prox_entrada <= prox_usb:
+            relogio.agora = prox_entrada
+            mandados.append(peca.manda())
+            prox_entrada += periodo_entrada
+        else:
+            relogio.agora = prox_usb
+            peca.host_le()
+            prox_usb += periodo_usb
+    for _ in range(len(peca.gadget.fila) + 2):
+        relogio.agora += periodo_usb
+        peca.host_le()
+    assert peca.gadget.descartados == 0
+    assert peca.endpoint.no_jogo == mandados
+    assert len(peca.gadget.fila) == 0
+
+
+def test_cooldown_evita_spam_nos_logs_de_fila_parada_e_escoou(
+    mesa: list[_Peca], os_falso: _OsDoGadget
+) -> None:
+    """Episódios repetidos dentro de 60 s logam só uma vez e voltam a logar após o cooldown."""
+    relogio = _Relogio()
+    peca = _Peca(1, _DUALSENSE, relogio, os_falso)
+    mesa.append(peca)
+
+    def provocar_ciclo() -> None:
+        for _ in range(12):
+            peca.manda()
+            relogio.agora += 0.002
+        for _ in range(len(peca.gadget.fila) + 2):
+            peca.host_le()
+            relogio.agora += 0.002
+
+    with structlog.testing.capture_logs() as registros:
+        for _ in range(5):
+            provocar_ciclo()
+            relogio.agora += 0.2
+        paradas_antes = [r for r in registros if r["event"] == "pad_usb_fila_parada"]
+        escoou_antes = [r for r in registros if r["event"] == "pad_usb_fila_escoou"]
+        descartados_parcial = peca.gadget.descartados
+        assert len(paradas_antes) == 1
+        assert len(escoou_antes) == 1
+        assert descartados_parcial > escoou_antes[0]["descartados"]
+
+        relogio.agora += uhid._GADGET_LOG_FILA_S + 1.0
+        provocar_ciclo()
+        paradas_depois = [r for r in registros if r["event"] == "pad_usb_fila_parada"]
+        escoou_depois = [r for r in registros if r["event"] == "pad_usb_fila_escoou"]
+        assert len(paradas_depois) == 2
+        assert len(escoou_depois) == 2
+        assert peca.gadget.descartados > descartados_parcial
