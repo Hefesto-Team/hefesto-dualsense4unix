@@ -4,6 +4,17 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). 
 
 ## [Unreleased]
 
+### Mudado
+
+- O repositório ficou com um terço do tamanho para quem lê, e a suíte inteira roda em cinco minutos de processamento. O guia em `.github/CONTRIBUTING.md` diz onde está cada coisa.
+
+### Corrigido
+
+- A vibração que o jogo já parou não volta mais quando a háptica fina troca de caminho no meio da partida.
+- Na aba Jogar, o botão da rota do alto-falante acende sempre a rota que o controle está usando.
+- A janela de Atualizações e o ícone da bandeja funcionam no Python 3.10.
+- O diagnóstico deixa de acusar o broker quando ele recusa, como deve, um pedido de outra conta do computador.
+
 ## [0.9.5.4] — 2026-11-16
 
 ### Mudado
