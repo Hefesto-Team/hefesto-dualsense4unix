@@ -103,7 +103,6 @@ jobs:
           HEFESTO_EXIGE_GTK_REAL: "1"
           GDK_BACKEND: x11
           NO_AT_BRIDGE: "1"
-          SUITE_SOB_DBUS_PROPRIO: "1"
         run: bash scripts/rodar-a-suite.sh
 
   runtime-smoke:

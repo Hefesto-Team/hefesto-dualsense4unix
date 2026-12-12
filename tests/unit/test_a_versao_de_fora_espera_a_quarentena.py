@@ -4,7 +4,7 @@ import json
 import shutil
 import socket
 import time
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,7 @@ from hefesto_dualsense4unix.integrations import proton_pin as pp
 from hefesto_dualsense4unix.interface import atualizacoes as tela
 from hefesto_dualsense4unix.interface.pacotes import atualizacoes as gestos
 
-AGORA = datetime(2026, 11, 19, 12, 0, tzinfo=UTC).timestamp()
+AGORA = datetime(2026, 11, 19, 12, 0, tzinfo=timezone.utc).timestamp()
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +37,7 @@ def lar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _iso(segundos: float) -> str:
-    return datetime.fromtimestamp(segundos, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.fromtimestamp(segundos, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _conferir_o_mangohud(monkeypatch: pytest.MonkeyPatch, dias: float) -> dict[str, Any]:
