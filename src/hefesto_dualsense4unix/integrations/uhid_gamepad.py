@@ -2484,7 +2484,8 @@ _GADGET_ENUMERA_S = 15.0
 _GADGET_VARRE_S = 5.0
 _GADGET_RETOMA_S = 10.0
 _GADGET_VIGIA_S = 0.25
-_GADGET_FILA_IDADE_S = 0.1
+_GADGET_FILA_IDADE_S = 0.008
+_GADGET_LOG_FILA_S = 60.0
 _GADGET_LEITURA = 512
 _GADGET_PERGUNTA_A_CADA = 8
 _GADGET_RAJADA_LONGA_S = 60.0
@@ -2518,6 +2519,8 @@ class _GadgetDoPad:
     descartados: int = 0
     maior_fundura: int = 0
     maior_idade_s: float = 0.0
+    ultimo_log_fila: float = float("-inf")
+    episodio_logado: bool = False
     par: tuple[int, int] = (DUALSENSE_VENDOR, VPAD_PRODUCT)
 
     def desmontar(self) -> None:
@@ -3449,6 +3452,7 @@ def _enviar_pelo_gadget(pad: UhidDualSense, report: bytes) -> bool:
         if gadget is None or fd is None or pad._gadget_caiu or pad._gadget_falhou:
             return False
         gadget.fila.append((pad.time_fn(), report))
+        _podar_a_fila(pad, gadget)
         if len(gadget.fila) > gadget.maior_fundura:
             gadget.maior_fundura = len(gadget.fila)
         if _escoar_a_fila(pad, gadget, fd):
@@ -3460,9 +3464,9 @@ def _enviar_pelo_gadget(pad: UhidDualSense, report: bytes) -> bool:
 def _podar_a_fila(pad: UhidDualSense, gadget: _GadgetDoPad) -> None:
     """Tira da frente da fila o report mais velho que `_GADGET_FILA_IDADE_S`.
 
-    O último report fica sempre: é o estado de agora do controle. A primeira poda do
-    episódio vira `pad_usb_fila_parada`; o fim dele, `pad_usb_fila_escoou`
-    (:func:`_escoar_a_fila`).
+    O último report fica sempre: é o estado de agora do controle. O aviso
+    `pad_usb_fila_parada` respeita o intervalo `_GADGET_LOG_FILA_S` e faz par
+    com `pad_usb_fila_escoou` (:func:`_escoar_a_fila`).
     """
     fila = gadget.fila
     agora = pad.time_fn()
@@ -3474,9 +3478,11 @@ def _podar_a_fila(pad: UhidDualSense, gadget: _GadgetDoPad) -> None:
             gadget.maior_idade_s = idade
     if not podados:
         return
-    if not gadget.fila_cheia:
+    if not gadget.fila_cheia and agora - gadget.ultimo_log_fila >= _GADGET_LOG_FILA_S:
         logger.warning("pad_usb_fila_parada", player=pad.player, fila=len(fila) + podados,
                        teto_s=_GADGET_FILA_IDADE_S)
+        gadget.ultimo_log_fila = agora
+        gadget.episodio_logado = True
     gadget.fila_cheia += podados
     gadget.descartados += podados
 
@@ -3517,7 +3523,6 @@ def filas_dos_gadgets() -> list[dict[str, Any]]:
 def _escoar_a_fila(pad: UhidDualSense, gadget: _GadgetDoPad, fd: int) -> bool:
     """Escreve a fila do gadget pela ordem até o endpoint encher. False = a escrita falhou."""
     fila = gadget.fila
-    _podar_a_fila(pad, gadget)
     while fila:
         try:
             os.write(fd, fila[0][1])
@@ -3538,9 +3543,10 @@ def _escoar_a_fila(pad: UhidDualSense, gadget: _GadgetDoPad, fd: int) -> bool:
         if idade > gadget.maior_idade_s:
             gadget.maior_idade_s = idade
         gadget.falhas_seguidas = 0
-    if gadget.fila_cheia:
+    if gadget.fila_cheia and gadget.episodio_logado:
         logger.info("pad_usb_fila_escoou", player=pad.player, descartados=gadget.fila_cheia)
     gadget.fila_cheia = 0
+    gadget.episodio_logado = False
     return True
 
 
