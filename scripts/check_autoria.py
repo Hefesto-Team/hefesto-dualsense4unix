@@ -293,35 +293,22 @@ def _arvore_no_topo(sha: str) -> Path | None:
     return Path(arvores[0]) if arvores else None
 
 
-def _recibo_do_completo(raiz: Path, arvore: str) -> Path:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import recibo_da_medida
-    return recibo_da_medida.pasta_dos_recibos(raiz) / f"{arvore}.portoes-completo"
-
-
 def _o_completo(sha: str) -> list[str]:
     if not _existe(f"{sha}:scripts/portoes.sh"):
         return []
     raiz = _arvore_no_topo(sha)
     if raiz is None:
-        return [f"{sha[:9]}: sem o recibo do completo, e nenhuma árvore desta máquina está nesse topo"]
-    recibo = _recibo_do_completo(raiz, git("rev-parse", f"{sha}^{{tree}}").strip())
-    if recibo.is_file():
-        return []
+        return [f"{sha[:9]}: nenhuma árvore desta máquina está nesse topo para conferir"]
     env = {k: v for k, v in os.environ.items() if k not in GIT_DE_OUTRA_ARVORE}
-    falta = [] if shutil.which("shellcheck", path=env.get("PATH")) else ["bin:shellcheck"]
-    cabeca = subprocess.run(["bash", "scripts/portoes.sh", "--interpretador"], cwd=raiz, env=env,
-                            capture_output=True, text=True)
-    if cabeca.returncode != 0:
-        falta += re.findall(r"falta: (.*)", cabeca.stdout) or ["o interpretador dos portões"]
-    if falta:
-        return [f"{sha[:9]}: sem o recibo do completo, e o completo não roda aqui: falta {' '.join(falta)}"]
-    print(f"autoria: {sha[:9]} sem o recibo do completo; rodando `bash scripts/portoes.sh` em {raiz}",
-          flush=True)
-    subprocess.run(["bash", "scripts/portoes.sh"], cwd=raiz, env=env)
-    if recibo.is_file():
-        return []
-    return [f"{sha[:9]}: o completo não deixou recibo (vermelho, ou mudança fora do índice)"]
+    sujo = subprocess.run(["git", "status", "--porcelain"], cwd=raiz, env=env, capture_output=True, text=True)
+    if sujo.returncode != 0 or sujo.stdout.strip():
+        return [f"{sha[:9]}: {raiz} tem mudança fora do commit, e o conferido não seria o enviado"]
+    if not shutil.which("shellcheck", path=env.get("PATH")):
+        return [f"{sha[:9]}: falta o shellcheck para conferir"]
+    print(f"autoria: conferindo {sha[:9]} com scripts/portoes.sh em {raiz}", flush=True)
+    if subprocess.run(["bash", "scripts/portoes.sh"], cwd=raiz, env=env).returncode != 0:
+        return [f"{sha[:9]}: scripts/portoes.sh está vermelho"]
+    return []
 
 
 def modo_pre_push(remoto: str, lista: Lista | None) -> int:
